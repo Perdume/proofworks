@@ -1,0 +1,5 @@
+n=8 prefix=Green3 unsorted_after_prefix=11 total_depth=6 vars=580 clauses=6656 -> SAT in 0.00s
+n=8 prefix=Green3 unsorted_after_prefix=11 total_depth=5 vars=416 clauses=4496 -> UNSAT in 0.00s
+n=16 prefix=Green4 unsorted_after_prefix=151 total_depth=9 vars=16216 clauses=575872 -> SAT in 1.48s
+n=16 prefix=Green4 unsorted_after_prefix=151 total_depth=8 vars=13456 clauses=461664 -> UNSAT in 0.92s
+n=32 Green5 estimate: vectors=7548 layers=8 vars~1,936,256 clauses~183,567,360
