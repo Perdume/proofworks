@@ -13,17 +13,21 @@ re-checked by `covarr verify` and `tools/verify_ca.py` in `make verify`, and
 
 ## CA(32;4,13,2): what has been tried
 
-arXiv:1711.10040 describes a "tower" CA(8;2,11,2) -> CA(16;3,12,2) ->
-CA(32;4,13,2) in which each step is `[B, 0; ~B, 1]`, i.e. a fold-over array
-(closed under complementing rows). covarr's search space for that structure
-is `cyclic::search(4, 13, 2, Spec { group: Cyclic, constant_rows: false }, ..)`
-with 16 base rows.
+arXiv:1711.10040 settles CAN(4,13,2) = 32 by splitting a CA(31 or 30;4,13,2)
+on one column into two CA(n;3,12,2) halves (juxtaposition `[A, 0; B, 1]`) and
+ruling out every pair; it also lists CA(32;4,13,2) in a "tower"
+CA(8;2,11,2) -> CA(16;3,12,2) -> CA(32;4,13,2) where each step doubles the
+rows. So a 32-row array is two CA(16;3,12,2) halves A, B whose union has
+strength 4 on the 12 columns. The fold-over special case B = ~A is what
+covarr's `cyclic` module (Z_2, 16 base rows) and `examples/fold_hunt.rs`
+search; the general case is what the reducer searches.
 
 | attempt | budget | result |
 |---|---|---|
 | general annealing (reducer), several seeds | up to 25 min x 3 threads | 33 rows; fixed-N 32 stalls at 4-5 uncovered tuples |
-| fold-over base array, 16 rows, Z_2 development | 3 seeds x 25 min | not solved |
-| PB12 rows (row complements chosen by S, 12th column = S) + 4 free rows, exhaustive DFS (`examples/tower_probe.rs`) | 15 min, incomplete | none found in the part searched |
+| fold-over base array (B = ~A), 16 rows, Z_2 development | 3 seeds x 25 min | not solved |
+| fold-over, constant-temperature bit flips incl. the first column of each set (`examples/fold_hunt.rs`) | 4 temperatures x 15 s | best 9 complementary classes uncovered |
+| fold-over with A = PB12 rows (row complements chosen by S, 12th column = S) + 4 free rows, exhaustive DFS (`examples/tower_probe.rs`) | 15 min, incomplete | none found in the part searched |
 | column-cyclic orbits, two cosets of a linear code, tabu | see research/covarr/phase0 | far from complete |
 
 The 32-row array is still the target of the search loop; when found it goes

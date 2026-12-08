@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Scan the 'tower' structure for CA(32;4,13,2) (arXiv:1711.10040):
-[B,0; ~B,1] is a CA(32;4,13,2) iff B (16x12) has strength 3 and B u ~B has
-strength 4 on its 12 columns. Taking 12 rows of B from the Plackett-Burman
+"""Scan a fold-over family for CA(32;4,13,2). arXiv:1711.10040 splits such an
+array as [A,0; B,1] with A, B two CA(16;3,12,2); this script looks only at the
+special case B = ~A: [A,0; ~A,1] is a CA(32;4,13,2) iff A (16x12) has
+strength 3 and A u ~A has strength 4 on its 12 columns. Taking 12 rows of B from the Plackett-Burman
 design PB12 with a 12th column given by a row-complement pattern S makes the
 second condition automatic; the 4 remaining rows must cover what is missing.
 This script reports, for every S, the per-triple deficiency of the 12 rows."""
