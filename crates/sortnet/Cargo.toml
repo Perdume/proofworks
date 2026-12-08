@@ -1,0 +1,15 @@
+[package]
+name = "sortnet"
+version = "0.1.0"
+description = "Zero-dependency sorting networks: 2^n bitsliced verifier, SAT-based depth search, and branchless/SIMD small-sort, batch-sort and top-k kernels"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[[bin]]
+name = "sortnet"
+path = "src/main.rs"

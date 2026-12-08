@@ -1,0 +1,1 @@
+2^20 arrays x 32 u32: Batcher network (191 CE, depth 15) 83.6 ms = 79.8 ns/array | std::sort 613.1 ms = 584.7 ns/array | 7.3x | mismatches=0

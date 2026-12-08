@@ -1,0 +1,4 @@
+comparators=191
+inputs=2^32 time=0.677s rate=6.34e+09 inputs/s  failing_blocks=0 first_block=-1 -> SORTS ALL INPUTS
+comparators=190
+inputs=2^32 time=0.684s rate=6.28e+09 inputs/s  failing_blocks=262144 first_block=557184 -> NOT SORTING
