@@ -1,0 +1,4 @@
+Green5 prefix: 7581 distinct outputs (7548 unsorted), built in 0.01s
+greedy layer 6: 14 comparators [(3, 5), (11, 13), (10, 12), (19, 21), (18, 20), (26, 28), (7, 14), (9, 17), (6, 24), (22, 25), (2, 4), (27, 29), (8, 16), (23, 30)]
+after layer 6: 2552 distinct outputs (2519 unsorted) in 1.8s
+SAT instance for layers 7..13 (7 layers): vars~567,728 clauses~53,604,320
