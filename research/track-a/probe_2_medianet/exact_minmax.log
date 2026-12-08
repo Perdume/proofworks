@@ -1,0 +1,9 @@
+MAJ_3: best CE network verified, live min/max ops = 4
+  gates= 4 vars=     92 clauses=     908 -> SAT in 0.02s
+  gates= 3 vars=     56 clauses=     454 -> UNSAT in 0.00s
+MAJ_5: best CE network verified, live min/max ops = 10
+  gates=10 vars=   1090 clauses=   47527 -> SAT in 63.82s
+  gates= 9 vars=    888 clauses=   35853 -> UNSAT in 22.70s
+MAJ_7: best CE network verified, live min/max ops = 20
+  gates=20 vars=   7180 clauses= 1173323 -> TIMEOUT in 900.10s
+MAJ_9: best CE network verified=True, live min/max ops = 30

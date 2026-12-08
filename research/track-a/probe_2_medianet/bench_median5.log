@@ -1,0 +1,1 @@
+5x5 median u8 4096x4096: network(146 live min/max, 64 lanes) 42.3 ms = 396 Mpix/s | Huang histogram 381.1 ms = 44 Mpix/s | speedup 9.0x | mismatches=0

@@ -1,0 +1,1 @@
+RS(10,4) stripe=80 KiB x 20000 reps | XOR schedule (509 xors): 7.53 GB/s | GFNI affine (40 mul): 48.23 GB/s | gfni_check=OK

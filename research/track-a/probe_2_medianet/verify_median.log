@@ -1,0 +1,2 @@
+median9 (Paeth/Devillard, 19 CE): CE=19 minmax_naive=38 minmax_live=30 | 2^9 inputs in 0.0000s -> CORRECT | single-CE deletions caught: 19/19
+median25 (OpenCV 4.x / Dobbelaere, 85 CE): CE=85 minmax_naive=170 minmax_live=146 | 2^25 inputs in 0.0144s -> CORRECT | single-CE deletions caught: 85/85

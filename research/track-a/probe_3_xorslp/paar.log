@@ -1,0 +1,3 @@
+RS(10,4) Cauchy bitmatrix 32x80: ones=1266 naive_xors=1234 paar_xors=524 (42.5% of naive) in 0.22s
+randomized Paar: 245 restarts in 60s (4.1/s) -> best 509 xors (41.2% of naive)
+schedule check passed
