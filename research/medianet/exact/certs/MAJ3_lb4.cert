@@ -1,0 +1,6 @@
+# MAJ_3 lower bound 4: every h < 4 refuted (exact synthesis, research/medianet/exact/maj_cnf.py)
+# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+3  UNSAT  0.02  0.13  ae76aa04027c61ac  727dbc4ae372aa8c  s VERIFIED
+2  UNSAT  0.01  0.17  4935fe7b2044de64  e6b02f1bca1144dc  s VERIFIED
+1  UNSAT  0.01  0.07  6e75b15fb177e9cb  54ae16cd643f83a9  s VERIFIED
+MAJ_3: all h < 4 refuted and verified
