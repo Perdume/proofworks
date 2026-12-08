@@ -103,9 +103,10 @@ def pick_window(s, users, size, rng):
     seed = n + rng.randrange(len(s.ops))
     win = {seed}
     frontier = [seed]
+    cone = rng.random() < 0.5      # fan-in cone of one value, or a random connected blob
     while len(win) < size and frontier:
-        v = frontier.pop(rng.randrange(len(frontier)))
-        nb = [x for x in s.ops[v - n][1:] if x >= n] + users[v]
+        v = frontier.pop(0 if cone else rng.randrange(len(frontier)))
+        nb = [x for x in s.ops[v - n][1:] if x >= n] + ([] if cone else users[v])
         rng.shuffle(nb)
         for x in nb:
             if x not in win and len(win) < size:
@@ -296,6 +297,7 @@ def live_count(s):
 def main():
     src, dst, secs, seed = sys.argv[1], sys.argv[2], float(sys.argv[3]), int(sys.argv[4])
     maxw = int(sys.argv[5]) if len(sys.argv) > 5 else 9
+    maxin = int(os.environ.get("RESYNTH_MAXIN", "12"))
     rng = random.Random(seed)
     p0 = parse(open(src).read())
     s = SSA.from_prog(p0)
@@ -309,6 +311,20 @@ def main():
         return np.packbits(B, axis=1, bitorder="little").view(np.uint64)
     XP = to_words(X.T)
     want = to_words((X.sum(axis=1) >= k)[None, :])[0]
+    # optional sample for window analysis (patterns, don't-cares); every splice is still
+    # verified on the full care set, so sampling only costs rejected candidates
+    sample = int(os.environ.get("RESYNTH_SAMPLE", "0"))
+    if sample and sample < nvec:
+        sel = np.random.default_rng(seed).choice(nvec, sample, replace=False)
+        sel.sort()
+        Xs = X[sel]
+        XP_full, want_full, nvec_full = XP, want, nvec
+        nvec = sample
+        pad = (-nvec) % 64
+        XP = to_words(Xs.T)
+        want = to_words((Xs.sum(axis=1) >= k)[None, :])[0]
+    else:
+        XP_full, want_full = XP, want
     del X
     best, _ = live_count(s)
     print(f"start: live={best} care_vectors={nvec}", flush=True)
@@ -318,12 +334,12 @@ def main():
     while time.time() - t0 < secs:
         V = s.eval(XP)
         users = s.users()
-        size = rng.randint(4, maxw)
+        size = rng.randint(3, maxw)
         win = pick_window(s, users, size, rng)
         if not win:
             continue
         ins, outs = window_io(s, users, win)
-        if len(ins) > 12 or not outs or len(outs) > 4:
+        if len(ins) > maxin or not outs or len(outs) > 4:
             continue
         tries += 1
         code = np.zeros(nvec, dtype=np.int32)
@@ -354,9 +370,8 @@ def main():
         if found is None:
             continue
         cand = splice(s, win, ins, outs, *found)
-        Vc = cand.eval(XP)
-        if not np.array_equal(Vc[cand.out], want):
-            print("  rejected splice (verification failed)", flush=True)
+        if not np.array_equal(cand.eval_forced(XP_full, {}), want_full):
+            print("  rejected splice (full care-set check failed)", flush=True)
             continue
         lc, _ = live_count(cand)
         if lc < best or (lc == best and len(cand.ops) <= len(s.ops)):

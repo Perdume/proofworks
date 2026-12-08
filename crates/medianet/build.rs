@@ -80,9 +80,9 @@ fn emit(out: &mut String, stem: &str, p: &Program) {
             cur[r] = format!("x{r}");
         }
     }
-    for r in 0..n {
-        if cur[r].is_empty() {
-            cur[r] = format!("x[{r}][i]");
+    for (r, c) in cur.iter_mut().enumerate().take(n) {
+        if c.is_empty() {
+            *c = format!("x[{r}][i]");
         }
     }
     let mut next = 0usize;

@@ -18,8 +18,8 @@ fn every_shipped_kernel_verifies_and_claims_its_live_count() {
 fn deletions_caught(p: &Program) -> (usize, usize) {
     let live = p.liveness();
     let (mut caught, mut total) = (0, 0);
-    for k in 0..p.instrs.len() {
-        if live[k] == (false, false) {
+    for (k, &lv) in live.iter().enumerate() {
+        if lv == (false, false) {
             continue;
         }
         total += 1;

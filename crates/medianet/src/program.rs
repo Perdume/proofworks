@@ -212,14 +212,14 @@ impl Program {
         if self.n == 0 || self.n > 64 {
             return Err(format!("input count {} out of range 1..=64", self.n));
         }
-        if let Pre::Cols { cols, height } = self.pre {
-            if cols.checked_mul(height) != Some(self.n) {
-                return Err(format!("pre cols {cols} {height} does not match n = {}", self.n));
-            }
+        if let Pre::Cols { cols, height } = self.pre
+            && cols.checked_mul(height) != Some(self.n)
+        {
+            return Err(format!("pre cols {cols} {height} does not match n = {}", self.n));
         }
         match &self.spec {
             Spec::Median => {
-                if self.n % 2 == 0 {
+                if self.n.is_multiple_of(2) {
                     return Err("spec median needs an odd input count".into());
                 }
                 if self.outputs.len() != 1 {
