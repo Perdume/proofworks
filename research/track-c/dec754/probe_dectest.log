@@ -1,0 +1,3 @@
+dd: pass=12828 fail=0 skipped=1601
+dq: pass=13211 fail=0 skipped=1588
+total cases=29228 in 0.19s = 150012 cases/s (libmpdec 4.0.0)

@@ -1,0 +1,7 @@
+sqrt checked=2147440694 mismatches=0 near-tie-skipped=42954 19.70s 108.999 Mevals/s
+exp checked=1466337 mismatches=0 near-tie-skipped=22 0.60s 2.429 Mevals/s
+ln checked=2147440694 mismatches=0 near-tie-skipped=42953 233.76s 9.187 Mevals/s
+sin checked=4294882032 mismatches=0 near-tie-skipped=85264 107.01s 40.134 Mevals/s
+atan checked=268429346 mismatches=0 near-tie-skipped=6110 27.57s 9.735 Mevals/s
+# near-tie re-check (inputs within 1e-5 ulp of a rounding midpoint, skipped above), mpmath 300-bit:
+checked={'sqrt': 42954, 'exp': 22, 'ln': 42953, 'sin': 85264, 'atan': 6110} mismatches={} 3.5s

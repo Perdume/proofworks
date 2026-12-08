@@ -1,0 +1,8 @@
+           PANIC dqfma0004 fma half_even ['9', '9', '9'] want=90 flags=0 got=PANIC flags=0
+           PANIC dqfma0008 fma half_even ['-9', '9', '9'] want=-72 flags=0 got=PANIC flags=0
+           PANIC dqfma0014 fma half_even ['9', '-9', '9'] want=-72 flags=0 got=PANIC flags=0
+dq cases=4628 by-op={'add': 974, 'divide': 685, 'fma': 1371, 'multiply': 471, 'quantize': 609, 'subtract': 518}
+results={'ok': 4167, 'panic': 461} failing-by-op={'fma': 461} eval 44084 cases/s
+# single case: echo "fma half_even 9 9 9" | probe_dm
+thread 'main' (2034) panicked at /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/decmathlib-rs-0.4.0/src/bid128_fma.rs:3408:13:
+goto delta_ge_zero;

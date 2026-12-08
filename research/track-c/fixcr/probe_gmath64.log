@@ -1,0 +1,2 @@
+checked={'sin': 500000, 'exp': 500000, 'ln': 500000, 'atan': 500000} mismatches={} 56.2s
+g_math Q32.32: 2000000 calls in 0.988s = 2023664 calls/s

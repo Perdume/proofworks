@@ -1,0 +1,6 @@
+# run 1: uniform random operands (mantissa width 0..96 bits, scale 0..28)
+rust_decimal ops: 400000 in 0.345s
+checked=389868 mismatches={} by(op,ulp)={} 18.3s
+# run 2: tie-forcing multiplier/divisor (0.5, 1.5, 2.5, 0.125, 0.05, 2, 4, 8, 16) on half the ops
+rust_decimal ops: 400000 in 0.291s
+checked=399929 mismatches={} by(op,ulp)={} 19.7s
