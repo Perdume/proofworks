@@ -79,6 +79,7 @@ pub enum Magic {
     Gnu,
     V7,
     Weird,
+    OldUstar,
 }
 
 #[derive(Clone, Debug)]
@@ -100,6 +101,10 @@ pub struct H {
     /// (offset, byte) pokes applied before the checksum
     pub pokes: Vec<(usize, u8)>,
     pub dev: (u64, u64),
+    /// GNU tar --format=v7 fills the device fields
+    pub v7_dev: bool,
+    /// node-tar writes atime/ctime after a short prefix
+    pub node_times: bool,
 }
 
 impl H {
@@ -121,6 +126,8 @@ impl H {
             csum: Csum::Canon,
             pokes: Vec::new(),
             dev: (0, 0),
+            v7_dev: false,
+            node_times: false,
         }
     }
 
@@ -139,6 +146,10 @@ impl H {
             Magic::Gnu => h[257..265].copy_from_slice(b"ustar  \x00"),
             Magic::V7 => {}
             Magic::Weird => h[257..265].copy_from_slice(b"ustar\x00  "),
+            Magic::OldUstar => h[257..265].copy_from_slice(b"ustar\x00\x00\x00"),
+        }
+        if self.magic == Magic::V7 && self.v7_dev {
+            h[329..345].copy_from_slice(b"0000000\x000000000\x00");
         }
         if self.magic != Magic::V7 {
             put(&mut h[265..297], &self.uname);
@@ -149,7 +160,13 @@ impl H {
             if self.magic != Magic::Gnu || self.enc[6] != Num::Empty {
                 num(&mut h[337..345], self.dev.1, self.enc[6]);
             }
-            put(&mut h[345..500], &self.prefix);
+            if self.magic == Magic::Posix {
+                put(&mut h[345..500], &self.prefix);
+                if self.node_times && self.prefix.len() <= 130 {
+                    h[476..488].copy_from_slice(b"14000000000 ");
+                    h[488..500].copy_from_slice(b"14000000001 ");
+                }
+            }
         }
         for &(o, b) in &self.pokes {
             h[o] = b;
@@ -456,7 +473,13 @@ fn benign_num(r: &mut Rng, field: usize) -> Num {
 
 fn benign_name(r: &mut Rng, i: u64) -> Vec<u8> {
     let base = format!("f{i}");
-    match r.below(20) {
+    match r.below(26) {
+        20 => format!("e\u{301}-nfd/{base}").into(),
+        21 => format!("tab\there/{base}").into(),
+        22 => format!("{}/{base}", "p".repeat(131 + r.below(24) as usize)).into(),
+        23 => format!("{base}{}", "x".repeat(100 - base.len())).into(),
+        24 => format!("dir{}/sub dir/{base}", r.below(2)).into(),
+        25 => format!("{}/{base}", "q".repeat(155)).into(),
         0..=8 => base.into(),
         9..=11 => format!("dir{}/{base}", r.below(3)).into(),
         12 => format!("./{base}").into(),
@@ -570,6 +593,12 @@ fn entry(r: &mut Rng, out: &mut Vec<u8>, i: u64, magic: Magic, corner: Option<Co
                 v.extend_from_slice(&smuggle(i + 7000, magic));
                 v
             }
+            7 if r.p(400) => vec![0u8; 512 * (1 + r.below(3) as usize)],
+            7 if r.p(500) => {
+                let mut v = vec![0u8; 1024];
+                v.extend_from_slice(&smuggle(i + 8000, magic));
+                v
+            }
             _ => (0..r.below(1500) as usize).map(|k| b'a' + ((k as u64 + i) % 26) as u8).collect(),
         }
     } else {
@@ -593,6 +622,15 @@ fn entry(r: &mut Rng, out: &mut Vec<u8>, i: u64, magic: Magic, corner: Option<Co
         h.enc[5] = Num::Empty;
         h.enc[6] = Num::Empty;
     }
+    if r.p(40) {
+        h.enc[4] = Num::Empty;
+    }
+    if r.p(30) {
+        h.enc[1] = Num::Empty;
+        h.enc[2] = Num::Empty;
+    }
+    h.v7_dev = r.p(300);
+    h.node_times = r.p(150);
     if r.p(150) {
         h.uid = r.pick(&[0u64, 65534, 3_000_000_000]);
     }
@@ -699,7 +737,10 @@ fn entry(r: &mut Rng, out: &mut Vec<u8>, i: u64, magic: Magic, corner: Option<Co
     if c(C::LongNameFormat) {
         want_l = true;
     }
-    let pm = if magic == Magic::V7 { Magic::Posix } else { magic };
+    let mut pm = if matches!(magic, Magic::V7 | Magic::OldUstar) { Magic::Posix } else { magic };
+    if r.p(20) {
+        pm = r.pick(&[Magic::V7, Magic::OldUstar]); // tar-rs ignores extension headers under these
+    }
     if r.p(50) {
         meta(out, b'g', b"pax_global_header", &pax_record(b"comment", b"abc"), Magic::Posix);
     }
@@ -722,7 +763,7 @@ fn entry(r: &mut Rng, out: &mut Vec<u8>, i: u64, magic: Magic, corner: Option<Co
         } else {
             d.push(0);
         }
-        meta(out, b'L', b"././@LongLink", &d, Magic::Gnu);
+        meta(out, b'L', b"././@LongLink", &d, if pm == Magic::Gnu || pm == Magic::Posix { Magic::Gnu } else { pm });
     };
     if want_l && l_first {
         emit_l(out, r);
@@ -756,6 +797,22 @@ fn entry(r: &mut Rng, out: &mut Vec<u8>, i: u64, magic: Magic, corner: Option<Co
             ]);
             if !recs.iter().any(|(k, _)| k == kv.0) {
                 recs.push((kv.0.to_vec(), kv.1.to_vec()));
+            }
+        }
+        if r.p(100) {
+            recs.push((b"comment".to_vec(), "long comment ".repeat(150).into_bytes()));
+            recs.dedup_by(|a, b| a.0 == b.0);
+        }
+        if t == b'5' && r.p(200) && !recs.iter().any(|(k, _)| k == b"size") {
+            recs.push((b"size".to_vec(), b"0".to_vec()));
+        }
+        if recs.iter().any(|(k, _)| k == b"path") && r.p(300) {
+            h.name = format!("junk-{i}").into_bytes();
+            if t == b'5' {
+                h.name.push(b'/');
+            }
+            if r.p(500) && magic == Magic::Posix {
+                h.prefix = b"junkprefix".to_vec();
             }
         }
         if c(C::PaxDup) {
@@ -873,7 +930,7 @@ pub fn random(seed: u64) -> Vec<u8> {
         7..=16 => 1,
         _ => 2,
     };
-    let n = 1 + r.below(4) as usize;
+    let n = if r.p(80) { 5 + r.below(10) as usize } else { 1 + r.below(4) as usize };
     let mut slots: Vec<Option<Corner>> = vec![None; n];
     let mut archive_corner = None;
     for _ in 0..corners {
@@ -892,7 +949,7 @@ pub fn random(seed: u64) -> Vec<u8> {
     ctx.headers.push(out.len());
     plain(&mut out, b"pre", b"pre!", magic);
     for (k, slot) in slots.iter().enumerate() {
-        let m = if r.p(80) { r.pick(&[Magic::Posix, Magic::Gnu, Magic::V7]) } else { magic };
+        let m = if r.p(80) { r.pick(&[Magic::Posix, Magic::Gnu, Magic::V7, Magic::OldUstar]) } else { magic };
         entry(&mut r, &mut out, seed % 1_000_000 * 10 + k as u64, m, *slot, &mut ctx);
     }
     ctx.headers.push(out.len());
@@ -910,11 +967,7 @@ pub fn random(seed: u64) -> Vec<u8> {
         }
         Some(Corner::AfterEnd) => {
             end(&mut out, r.below(3) as usize);
-            if r.p(500) {
-                out.extend_from_slice(&smuggle(9, magic));
-            } else {
-                out.extend_from_slice(&[0, 0, 1]);
-            }
+            out.extend_from_slice(&smuggle(9, magic));
         }
         Some(Corner::Partial) => {
             if r.p(500) {
@@ -933,6 +986,10 @@ pub fn random(seed: u64) -> Vec<u8> {
             end(&mut out, if r.p(300) { r.below(18) as usize } else { 0 });
             if r.p(50) {
                 out.extend_from_slice(&[0u8; 300]); // zero partial tail after the end marker
+            }
+            if r.p(40) {
+                // stale buffer contents after the end marker (not a header)
+                out.extend((0..1024u32).map(|k| b'a' + (k % 26) as u8));
             }
         }
     }

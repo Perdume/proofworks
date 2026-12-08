@@ -12,8 +12,12 @@ pub enum Format {
     Posix,
     /// GNU: magic `ustar `, version ` \0`. Bytes 345.. hold GNU-only fields.
     Gnu,
-    /// Unix v7: magic and everything after `linkname` is zero.
+    /// Unix v7: magic and everything after `linkname` is zero, except
+    /// device fields that GNU tar `--format=v7` fills.
     V7,
+    /// Old ustar: magic `ustar\0`, version `\0\0`. Go treats it as v7, GNU
+    /// tar and CPython as POSIX, so the prefix must be empty.
+    OldUstar,
 }
 
 #[inline]
@@ -87,6 +91,13 @@ pub(crate) fn is_zero(b: &Block) -> bool {
     b.iter().all(|&c| c == 0)
 }
 
+/// True if `b` passes the header checksum (signed or unsigned), so some
+/// reader could take it for a header.
+pub(crate) fn looks_like_header(b: &Block) -> bool {
+    let (u, s) = sums(b);
+    octal(slice(b, Field::Checksum)).is_some_and(|c| c == u || i64::try_from(c).ok() == Some(s))
+}
+
 /// Unsigned and signed header sums with the checksum field read as spaces.
 pub(crate) fn sums(h: &Block) -> (u64, i64) {
     let (mut u, mut s) = (0u64, 0i64);
@@ -105,6 +116,24 @@ fn cstr(h: &Block, f: Field, off: u64) -> Result<&[u8], Ambiguity> {
         Some(n) if b[n..].iter().all(|&c| c == 0) => Ok(&b[..n]),
         Some(_) => Err(Ambiguity::field(Rule::StringField, off, f)),
     }
+}
+
+/// The POSIX prefix up to its NUL. After the NUL only two layouts are
+/// accepted: all zero, or the star/node-tar layout with atime and ctime as
+/// octal at 476..488 and 488..500 (node-tar writes it; GNU tar parses those
+/// times when it sees that layout and fails on anything that is not octal).
+fn prefix_str(h: &Block, off: u64) -> Result<&[u8], Ambiguity> {
+    let b = slice(h, Field::Prefix);
+    let n = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+    let rest = &h[345 + n..500];
+    if rest.iter().all(|&c| c == 0) {
+        return Ok(&b[..n]);
+    }
+    let star = n <= 130
+        && h[345 + n..476].iter().all(|&c| c == 0)
+        && octal(&h[476..488]).is_some()
+        && octal(&h[488..500]).is_some();
+    if star { Ok(&b[..n]) } else { Err(Ambiguity::field(Rule::StringField, off, Field::Prefix)) }
 }
 
 fn num(h: &Block, f: Field, off: u64, b256: bool, empty_ok: bool) -> Result<u64, Ambiguity> {
@@ -135,20 +164,17 @@ impl<'a> Header<'a> {
         let format = match magic {
             b"ustar\x0000" => Format::Posix,
             b"ustar  \x00" => Format::Gnu,
+            b"ustar\x00\x00\x00" => Format::OldUstar,
             [0, 0, 0, 0, 0, 0, 0, 0] => Format::V7,
             _ => return Err(Ambiguity::field(Rule::Magic, off, Field::Magic)),
         };
-        let reserved_from = match format {
-            Format::Posix => 500,
-            Format::Gnu => 345,
-            Format::V7 => 257,
-        };
+        let reserved_from = if format == Format::Posix { 500 } else { 345 };
         if raw[reserved_from..].iter().any(|&c| c != 0) {
-            let field = match format {
-                Format::Posix => Field::Reserved,
-                _ => Field::Prefix,
-            };
+            let field = if format == Format::Posix { Field::Reserved } else { Field::Prefix };
             return Err(Ambiguity::field(Rule::ReservedBytes, off, field));
+        }
+        if format == Format::V7 && raw[257..329].iter().any(|&c| c != 0) {
+            return Err(Ambiguity::field(Rule::ReservedBytes, off, Field::Uname));
         }
 
         let typeflag = raw[156];
@@ -156,21 +182,18 @@ impl<'a> Header<'a> {
         let linkname = cstr(raw, Field::Linkname, off)?;
         let (uname, gname, prefix) = match format {
             Format::V7 => (&raw[0..0], &raw[0..0], &raw[0..0]),
-            Format::Gnu => (cstr(raw, Field::Uname, off)?, cstr(raw, Field::Gname, off)?, &raw[0..0]),
-            Format::Posix => (
-                cstr(raw, Field::Uname, off)?,
-                cstr(raw, Field::Gname, off)?,
-                cstr(raw, Field::Prefix, off)?,
-            ),
+            Format::Gnu | Format::OldUstar => (cstr(raw, Field::Uname, off)?, cstr(raw, Field::Gname, off)?, &raw[0..0]),
+            Format::Posix => (cstr(raw, Field::Uname, off)?, cstr(raw, Field::Gname, off)?, prefix_str(raw, off)?),
         };
         Ok(Header {
             format,
             typeflag,
             mode: num(raw, Field::Mode, off, false, false)?,
-            uid: num(raw, Field::Uid, off, true, false)?,
-            gid: num(raw, Field::Gid, off, true, false)?,
+            // cargo (tar-rs) and npm (node-tar) leave uid/gid all-NUL
+            uid: num(raw, Field::Uid, off, true, true)?,
+            gid: num(raw, Field::Gid, off, true, true)?,
             size: num(raw, Field::Size, off, true, false)?,
-            mtime: num(raw, Field::Mtime, off, true, false)?,
+            mtime: num(raw, Field::Mtime, off, true, true)?,
             devmajor: num(raw, Field::DevMajor, off, false, true)?,
             devminor: num(raw, Field::DevMinor, off, false, true)?,
             name,

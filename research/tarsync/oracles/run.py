@@ -20,27 +20,32 @@ CMDS = {
     'node8': ['node', os.path.join(HERE, 'node', 'oracle.js'), '8'],
 }
 ORACLES = list(CMDS)
+# Secondary reader, not part of the agreement claim: GNU tar --ignore-zeros
+# reads past the end marker (concatenated archives). Used to classify S04/S05.
+CMDS['gnui'] = CMDS['gnu']
+ENV = {'gnui': {'GNU_TAR_EXTRA': '--ignore-zeros'}}
 
 def _batch(name, paths, chunk=2000):
     out = []
     for i in range(0, len(paths), chunk):
         part = paths[i:i + chunk]
+        env = {**os.environ, **ENV.get(name, {})}
         r = subprocess.run(CMDS[name], input='\n'.join(part) + '\n', capture_output=True, text=True,
-                           encoding='utf-8', errors='surrogateescape')
+                           encoding='utf-8', errors='surrogateescape', env=env)
         lines = r.stdout.splitlines()
         if len(lines) != len(part):
             # the oracle process itself crashed: retry one by one to isolate
             lines = []
             for p in part:
                 rr = subprocess.run(CMDS[name], input=p + '\n', capture_output=True, text=True,
-                                    encoding='utf-8', errors='surrogateescape')
+                                    encoding='utf-8', errors='surrogateescape', env=env)
                 ls = rr.stdout.splitlines()
                 lines.append(ls[0] if ls else json.dumps({'m': [], 'err': 'oracle crashed: ' + rr.stderr[-200:]}))
         out += [json.loads(l) for l in lines]
     return out
 
-def run(paths, only=None):
-    names = [o for o in ORACLES if not only or o in only]
+def run(paths, only=None, extra=()):
+    names = [o for o in ORACLES if not only or o in only] + list(extra)
     with ThreadPoolExecutor(len(names)) as ex:
         res = dict(zip(names, ex.map(lambda n: _batch(n, paths), names)))
     return [{n: res[n][i] for n in names} for i in range(len(paths))]

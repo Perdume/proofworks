@@ -8,6 +8,7 @@ import calendar, hashlib, json, os, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 TAR = os.environ.get('GNU_TAR', 'tar')
+EXTRA = os.environ.get('GNU_TAR_EXTRA', '').split()
 KIND = {'-': 'F', 'd': 'D', 'l': 'S', 'h': 'H', 'c': 'C', 'b': 'B', 'p': 'P'}
 ESC = {'a': 7, 'b': 8, 'f': 12, 'n': 10, 'r': 13, 't': 9, 'v': 11, '\\': 92, '"': 34, '?': 63}
 
@@ -45,7 +46,7 @@ def mode_bits(m):
     return v
 
 def listing(p):
-    r = subprocess.run([TAR, '-xvvO', '--numeric-owner', '--full-time', '--quoting-style=c', '-f', p],
+    r = subprocess.run([TAR, *EXTRA, '-xvvO', '--numeric-owner', '--full-time', '--quoting-style=c', '-f', p],
                        capture_output=True, env={**os.environ, 'TZ': 'UTC', 'LC_ALL': 'C'})
     lines = r.stderr.decode('latin-1').splitlines()
     m, err, data, off = [], None, r.stdout, 0

@@ -1,0 +1,10 @@
+# name	url	sha256(download)	raw_size	strict	ambiguity	members
+git-archive.tar	file:///tmp/tarsync-local/git-archive.tar	2ed08e2ac16e928c8f18e06988c18b674014549db1db00edf4780dede5031bdb	194560	OK	OK	56
+gnutar-gnu.tar	file:///tmp/tarsync-local/gnutar-gnu.tar	89f2a835438a297a7bae274352878a6db387754128b9f0c92eb252a0f16970e3	225280	OK	OK	57
+gnutar-oldgnu.tar	file:///tmp/tarsync-local/gnutar-oldgnu.tar	89f2a835438a297a7bae274352878a6db387754128b9f0c92eb252a0f16970e3	225280	OK	OK	57
+gnutar-posix.tar	file:///tmp/tarsync-local/gnutar-posix.tar	b8ffe399116ce5afadb1f6a70e58a14f5f827d1357740bc4ae49d4e9c4cec034	286720	OK	OK	57
+gnutar-ustar.tar	file:///tmp/tarsync-local/gnutar-ustar.tar	96368f93ab968d40984de5d376c5a8e6dfaa5d3d9c2d46a1f9c949171fef603f	225280	OK	OK	57
+gnutar-v7.tar	file:///tmp/tarsync-local/gnutar-v7.tar	6143df94bec1cf631cbe80cd0c3a6f7c19f0f8f5f2992d7f56f37de8b3369567	225280	OK	OK	57
+python-gnu.tar	file:///tmp/tarsync-local/python-gnu.tar	950fba8e09368cc48a9d44c87ee842adc52dc92848cac6fd0649844668415e87	143360	OK	OK	24
+python-pax.tar	file:///tmp/tarsync-local/python-pax.tar	aeafef72db82748a9426eb31c346e23043c9ffcc151c39b8e9b3da87b238a1f0	163840	OK	OK	24
+python-ustar.tar	file:///tmp/tarsync-local/python-ustar.tar	8c41f6bea4d04f210246073f3fa79a84a8e333778c5155b8c26b7cca728374f8	143360	OK	OK	24

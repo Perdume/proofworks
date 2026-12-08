@@ -124,8 +124,11 @@ rules! {
     /// One zero block followed by a non-zero block. CPython and GNU tar stop at
     /// the first zero block, node-tar keeps reading, Go reports an error.
     LoneZeroBlock = "S04", "lone-zero-block";
-    /// Non-zero bytes after the end marker. `tar --ignore-zeros` and some
-    /// lenient readers see members there; most readers do not.
+    /// A block after the end marker passes the header checksum. Readers that
+    /// go on past the end marker (`tar --ignore-zeros`, readers of
+    /// concatenated archives) list it as a member; the others stop. Other
+    /// bytes after the end marker (stale buffer contents, padding) are
+    /// accepted.
     DataAfterEnd = "S05", "data-after-end";
 
     /// The stored checksum is not the unsigned byte sum of the header.
@@ -137,19 +140,26 @@ rules! {
     /// resynchronizes inside the member data.
     ChecksumSigned = "H02", "checksum-signed";
     /// A numeric field is not plain octal (optional leading spaces, digits,
-    /// then only NUL/space) or positive base-256 where GNU allows it. Parsers
+    /// then only NUL/space), positive base-256 where GNU allows it, or
+    /// all-NUL where real writers leave it empty (uid, gid, mtime, devmajor,
+    /// devminor). Parsers
     /// disagree on leading NULs, garbage after the terminator, `+` signs and
     /// on which high bit marks base-256.
     NumericField = "H03", "numeric-field";
-    /// A string field has non-NUL bytes after its NUL terminator. Readers that
-    /// split at the first NUL and readers that use the whole field differ.
+    /// A string field has non-NUL bytes after its NUL terminator. The one
+    /// exception is the star/node-tar layout of the POSIX prefix field
+    /// (atime and ctime in octal at 476..500), which node-tar writes and GNU
+    /// tar parses; other bytes there make GNU tar fail.
     StringField = "H04", "string-field";
     /// `magic`/`version` is none of POSIX `ustar\0` `00`, GNU `ustar ` ` \0`,
-    /// or all-zero v7. Readers decide prefix and GNU fields from this.
+    /// old ustar `ustar\0` `\0\0`, or all-zero v7. Readers decide prefix and
+    /// GNU fields from this.
     Magic = "H05", "magic";
-    /// Bytes the header format leaves unused are not zero. CPython reads
-    /// bytes 345..500 as a path prefix even in GNU and v7 headers, Go reads
-    /// them as GNU atime/ctime or ignores them, node reads 476..500 as times.
+    /// Bytes the header format leaves unused are not zero: 500..512 in POSIX
+    /// headers (Go switches to the star layout on `tar\0` at 508), 345..512
+    /// in GNU, old-ustar and v7 headers (CPython reads 345.. as a path prefix
+    /// whatever the magic, Go reads GNU atime/ctime there or nothing), and
+    /// 257..329 in v7 headers.
     ReservedBytes = "H06", "reserved-bytes";
     /// A typeflag outside `0 \0 1 2 3 4 5 6 x g L K`. Contiguous files,
     /// GNU sparse/volume/dumpdir/multivolume and vendor types are handled
@@ -161,6 +171,11 @@ rules! {
     /// A character or block device with non-zero device numbers in a GNU
     /// header. node-tar reads device numbers only from POSIX ustar headers.
     DeviceNumbers = "H09", "device-numbers";
+    /// A pax `x` or GNU `L`/`K` header with v7 or old-ustar magic. tar-rs
+    /// applies extension headers only under POSIX or GNU magic and otherwise
+    /// returns them as ordinary entries, ignoring the long name or pax path;
+    /// every other reader applies them.
+    ExtensionMagic = "H10", "extension-magic";
 
     /// The resolved member name is empty.
     EmptyName = "M01", "empty-name";
@@ -228,13 +243,10 @@ rules! {
     LongNameFormat = "X12", "longname-format";
     /// A global header between an `x`/`L`/`K` header and its member.
     GlobalInsideMeta = "X13", "global-inside-meta";
-    /// pax `mtime` (whole seconds) differs from the header mtime. tar-rs
-    /// ignores pax `mtime` and extracts the header value; the others apply it.
-    PaxMtimeMismatch = "X14", "pax-mtime-mismatch";
     /// A pax value contains a newline. Records are length-delimited, but
     /// tar-rs splits them at newlines and then ignores the `size`, `uid`
     /// and `gid` records that follow, while every other reader applies them.
-    PaxNewline = "X15", "pax-newline";
+    PaxNewline = "X14", "pax-newline";
 
     /// Policy: a backslash in a path or link target, a separator for
     /// node-tar and others on Windows.

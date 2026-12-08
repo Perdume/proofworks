@@ -23,9 +23,10 @@
 //! What "agree" means and how it is checked: the crate's `make verify`
 //! replays a recorded differential run of the six reader builds over a
 //! bounded-exhaustive grammar plus random archives, and requires that every
-//! accepted archive is read identically (kind, path, link, size, mode,
-//! content hash) by all of them, without errors. See `CANDIDATES.md` §2.1
-//! and `crates/tarsync/README.md`.
+//! accepted archive is read identically (kind, path, link target, size,
+//! permission bits, content hash, uid, gid, device numbers; not mtime) by all
+//! of them, without errors. See `CANDIDATES.md` §2.1 and
+//! `crates/tarsync/README.md`.
 //!
 //! `no_std` + `alloc`, no dependencies, no `unsafe`.
 #![no_std]
@@ -111,7 +112,9 @@ pub struct Member {
     pub mode: u32,
     pub uid: u64,
     pub gid: u64,
-    /// Whole seconds since the epoch.
+    /// Whole seconds since the epoch: the pax `mtime` if present, else the
+    /// header field. Not part of the agreement guarantee: tar-rs ignores pax
+    /// `mtime`, and CPython writes the header as the rounded pax value.
     pub mtime: u64,
     pub uname: String,
     pub gname: String,
@@ -123,7 +126,7 @@ pub struct Member {
     pub data_offset: u64,
 }
 
-/// Path-safety checks on top of the ambiguity rules.
+/// Policy checks on top of the ambiguity rules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Policy {
     /// Reject backslashes in paths and link targets (P01).
@@ -186,8 +189,11 @@ pub fn verify_with(archive: &[u8], policy: Policy) -> Result<Canonical, Ambiguit
             continue;
         }
         if v.at_end() {
-            if let Some(nz) = archive[i..whole].iter().position(|&c| c != 0) {
-                return Err(Ambiguity::at(Rule::DataAfterEnd, ((i + nz) / BLOCK * BLOCK) as u64));
+            for (k, b) in archive[i..whole].chunks_exact(BLOCK).enumerate() {
+                let b: &[u8; BLOCK] = b.try_into().expect("whole block");
+                if header::looks_like_header(b) {
+                    return Err(Ambiguity::at(Rule::DataAfterEnd, (i + k * BLOCK) as u64));
+                }
             }
             break;
         }
@@ -199,11 +205,7 @@ pub fn verify_with(archive: &[u8], policy: Policy) -> Result<Canonical, Ambiguit
         }
     }
     let tail = &archive[whole..];
-    if v.at_end() {
-        if tail.iter().any(|&c| c != 0) {
-            return Err(Ambiguity::at(Rule::DataAfterEnd, whole as u64));
-        }
-    } else {
+    if !v.at_end() {
         v.finish(tail.len(), tail.iter().all(|&c| c == 0))?;
     }
     Ok(Canonical { members, end_offset: end_offset.unwrap_or(0) })

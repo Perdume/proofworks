@@ -1,5 +1,5 @@
 //! tarsync as an oracle: reads archive paths on stdin, prints per line
-//! `ACCEPT <digest> <archive-id>` or `REJECT <code> <archive-id>`.
+//! `ACCEPT <digest> <archive-id> <mtimes>` or `REJECT <code> <archive-id>`.
 //! `--policy strict` (default ambiguity: the soundness claim is about the
 //! ambiguity rules; policy rules only reject more).
 #[path = "../tests/common/mod.rs"]
@@ -16,7 +16,9 @@ fn main() {
         let a = std::fs::read(&p).unwrap();
         let id = common::archive_id(&a);
         match tarsync::verify_with(&a, pol) {
-            Ok(c) => writeln!(out, "ACCEPT {} {id}", common::digest(&common::listing_text(&a, &c))).unwrap(),
+            Ok(c) => {
+                writeln!(out, "ACCEPT {} {id} {}", common::digest(&common::listing_text(&a, &c)), common::mtimes(&c)).unwrap()
+            }
             Err(e) => writeln!(out, "REJECT {} {id}", e.rule.code()).unwrap(),
         }
     }

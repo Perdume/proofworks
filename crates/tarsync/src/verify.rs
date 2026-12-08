@@ -1,6 +1,6 @@
 //! The block-at-a-time verifier: one state machine for slices and streams.
 
-use crate::header::{is_zero, Block, Format, Header, BLOCK};
+use crate::header::{is_zero, looks_like_header, Block, Format, Header, BLOCK};
 use crate::pax::{self, Pax};
 use crate::rules::{Ambiguity, Field, Rule};
 use crate::{Kind, Member, Policy};
@@ -94,7 +94,7 @@ impl Verifier {
         }
     }
 
-    /// True once the end marker has been seen; only zero blocks may follow.
+    /// True once the end marker has been seen.
     pub fn at_end(&self) -> bool {
         matches!(self.state, State::End)
     }
@@ -115,7 +115,7 @@ impl Verifier {
         self.off += BLOCK as u64;
         match self.state {
             State::End => {
-                if is_zero(b) { Ok(Event::Nothing) } else { Err(Ambiguity::at(Rule::DataAfterEnd, off)) }
+                if looks_like_header(b) { Err(Ambiguity::at(Rule::DataAfterEnd, off)) } else { Ok(Event::Nothing) }
             }
             State::Zero1 { off: z } => {
                 if is_zero(b) {
@@ -169,11 +169,10 @@ impl Verifier {
 
     /// Call at end of input. `partial` is the number of bytes after the last
     /// whole block, `partial_zero` whether they are all zero.
-    pub fn finish(&self, partial: usize, partial_zero: bool) -> Result<(), Ambiguity> {
+    pub fn finish(&self, partial: usize, _partial_zero: bool) -> Result<(), Ambiguity> {
         let off = self.off;
         match self.state {
-            State::End if partial == 0 || partial_zero => Ok(()),
-            State::End => Err(Ambiguity::at(Rule::DataAfterEnd, off)),
+            State::End => Ok(()),
             State::Data { .. } | State::Meta { .. } => Err(Ambiguity::at(Rule::TruncatedData, off)),
             _ if partial != 0 => Err(Ambiguity::at(Rule::PartialBlock, off)),
             State::Header if !self.pending.is_empty() => {
@@ -194,6 +193,9 @@ impl Verifier {
             b'K' if p.long_link.is_some() => return Err(Ambiguity::at(Rule::MetaRepeated, off)),
             b'L' | b'K' if p.pax.is_some() => return Err(Ambiguity::at(Rule::MetaMixed, off)),
             _ => {}
+        }
+        if t != b'g' && !matches!(h.format, Format::Posix | Format::Gnu) {
+            return Err(Ambiguity::field(Rule::ExtensionMagic, off, Field::Magic));
         }
         if h.size > MAX_META {
             return Err(Ambiguity::field(Rule::MetaTooLarge, off, Field::Size));
@@ -299,9 +301,6 @@ impl Verifier {
             && h.format != Format::Posix
         {
             return Err(Ambiguity::field(Rule::DeviceNumbers, off, Field::DevMajor));
-        }
-        if pax.mtime.is_some_and(|t| t != h.mtime) {
-            return Err(at(Rule::PaxMtimeMismatch));
         }
         let type_bits = h.mode & !0o7777;
         if type_bits != 0 && type_bits != kind.mode_bits() {

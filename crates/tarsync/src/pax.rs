@@ -39,16 +39,17 @@ fn decimal(v: &[u8]) -> Option<u64> {
     if n > i64::MAX as u64 { None } else { Some(n) }
 }
 
-/// `digits` or `digits.digits`; returns the whole seconds.
-fn time(v: &[u8]) -> Option<u64> {
+/// `digits` or `digits.digits`; returns the whole seconds and whether the
+/// fraction is non-zero.
+fn time(v: &[u8]) -> Option<(u64, bool)> {
     match v.iter().position(|&c| c == b'.') {
-        None => decimal(v),
+        None => Some((decimal(v)?, false)),
         Some(i) => {
             let frac = &v[i + 1..];
             if frac.is_empty() || !frac.iter().all(u8::is_ascii_digit) {
                 return None;
             }
-            decimal(&v[..i])
+            Some((decimal(&v[..i])?, frac.iter().any(|&c| c != b'0')))
         }
     }
 }
@@ -110,7 +111,7 @@ pub(crate) fn parse(data: &[u8], global: bool, off: u64) -> Result<Pax, Ambiguit
             b"size" => pax.size = Some(decimal(value).ok_or(bad)?),
             b"uid" => pax.uid = Some(decimal(value).ok_or(bad)?),
             b"gid" => pax.gid = Some(decimal(value).ok_or(bad)?),
-            b"mtime" => pax.mtime = Some(time(value).ok_or(bad)?),
+            b"mtime" => pax.mtime = Some(time(value).ok_or(bad)?.0),
             b"atime" | b"ctime" => {
                 time(value).ok_or(bad)?;
             }

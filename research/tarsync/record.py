@@ -14,11 +14,12 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(HERE, 'oracles'))
 import run as R  # noqa: E402
 
-LETTER = {'gnu': 'g', 'python': 'p', 'go': 'o', 'rust': 'r', 'node7': '7', 'node8': '8'}
+LETTER = {'gnu': 'g', 'python': 'p', 'go': 'o', 'rust': 'r', 'node7': '7', 'node8': '8', 'gnui': 'i'}
 
 def digest_text(members):
+    # mtime (t) is not part of the agreement claim: tar-rs ignores pax mtime
     return ''.join(f"{k}\x1f{n.encode('latin-1').hex()}\x1f{l.encode('latin-1').hex()}\x1f{s}\x1f{m}\x1f{h}"
-                   f"\x1f{u}\x1f{g}\x1f{t}\x1f{d}\x1e"
+                   f"\x1f{u}\x1f{g}\x1f{d}\x1e"
                    for k, n, l, s, m, h, u, g, t, d in members)
 
 def digest(members):
@@ -58,7 +59,8 @@ def main():
     rules = collections.Counter()
     lines = []
     for (s, i, p), r, tl in zip(items, res, ts):
-        verdict, val, aid = tl.split()
+        verdict, val, aid, *rest = tl.split()
+        ts_mtimes = [int(x) for x in rest[0].split(',')] if rest and rest[0] != '-' else []
         groups = collections.defaultdict(list)
         errs = []
         for o, x in r.items():
@@ -67,6 +69,7 @@ def main():
             else:
                 groups[digest(x['m'])].append(LETTER[o])
         g = ' '.join(f"{d}={''.join(v)}" for d, v in sorted(groups.items()))
+        aid = aid[:12]
         if errs:
             g += ' E=' + ''.join(errs)
         lines.append(f'{s}\t{i}\t{aid}\t{g}')
@@ -97,10 +100,17 @@ def main():
         print(f'  {k} {c:6d}  consensus {over[k]:6d}')
     if a.write:
         with open(a.write, 'w') as f:
-            f.write('# tarsync differential record: set index archive-id digest=oracles... [E=errored]\n')
-            f.write('# oracles: g=GNU tar 1.35 p=CPython 3.13 tarfile o=Go 1.24 archive/tar '
-                    'r=tar-rs 0.4.46 7=node-tar 7.5.24 8=node-tar 8.1.5\n')
-            f.write('\n'.join(lines) + '\n')
+            f.write('# tarsync oracle record v1: per archive <archive-id> <listing-digest>=<oracles>... [E=<errored>]\n')
+            f.write('# oracles: g=GNU tar 1.35 p=CPython 3.13 tarfile o=Go 1.24.7 archive/tar r=tar-rs 0.4.46 '
+                    '7=node-tar 7.5.24 8=node-tar 8.1.5\n')
+            f.write('# regenerate: research/tarsync/record.py --x --r N --write <this file>\n')
+            cur = None
+            for (s, i, _), line in zip(items, lines):
+                if s != cur:
+                    cur = s
+                    n = sum(1 for x in items if x[0] == s)
+                    f.write(f'@{s} {i} {n}\n')
+                f.write(line.split('\t', 2)[2] + '\n')
         print('wrote', a.write)
     sys.exit(1 if nv else 0)
 

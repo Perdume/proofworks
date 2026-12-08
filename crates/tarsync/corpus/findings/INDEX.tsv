@@ -1,0 +1,9 @@
+# file	finding	tarsync verdict (--policy ambiguity)
+F1-tarrs-pax-newline.tar	F1	X14
+F2-tarrs-v7-pax.tar	F2	H10
+F3-tarrs-pax-mtime.tar	F3	OK
+F4-node7-longname-carryover.tar	F4	M05
+F5-node-badsum-resync.tar	F5	H01
+F6-node-gnu-devnums.tar	F6	H09
+F7-gnu-star-times.tar	F7	H04
+F8-tarrs-symlink-size.tar	F8	M04
