@@ -24,12 +24,12 @@ def care_vectors(n, pre):
     """Admissible 0-1 inputs on the two slices around the median, as a bool matrix."""
     k = (n + 1) // 2
     if pre is None:
-        from itertools import combinations
-        rows = []
-        for w in (k - 1, k):
-            for c in combinations(range(n), w):
-                v = np.zeros(n, dtype=bool); v[list(c)] = True; rows.append(v)
-        return np.array(rows)
+        codes = np.arange(1 << n, dtype=np.int64)
+        w = np.zeros(codes.shape, dtype=np.int8)
+        for j in range(n):
+            w += ((codes >> j) & 1).astype(np.int8)
+        codes = codes[(w == k - 1) | (w == k)]
+        return ((codes[:, None] >> np.arange(n)) & 1).astype(bool)
     cols, h = pre
     import itertools
     rows = []
@@ -70,6 +70,25 @@ class SSA:
         for i, (kind, a, b) in enumerate(self.ops):
             np.bitwise_and(V[a], V[b], out=V[self.n + i]) if kind == "min" else np.bitwise_or(V[a], V[b], out=V[self.n + i])
         return V
+
+    def eval_forced(self, XP, forced):
+        """Final output when the values in `forced` (id -> 0/1) are replaced by constants."""
+        V = np.empty((self.n + len(self.ops), XP.shape[1]), dtype=np.uint64)
+        V[: self.n] = XP
+        ones = np.full(XP.shape[1], ~np.uint64(0), dtype=np.uint64)
+        zeros = np.zeros(XP.shape[1], dtype=np.uint64)
+        for v, c in forced.items():
+            if v < self.n:
+                V[v] = ones if c else zeros
+        for i, (kind, a, b) in enumerate(self.ops):
+            d = self.n + i
+            if d in forced:
+                V[d] = ones if forced[d] else zeros
+            elif kind == "min":
+                np.bitwise_and(V[a], V[b], out=V[d])
+            else:
+                np.bitwise_or(V[a], V[b], out=V[d])
+        return V[self.out]
 
     def users(self):
         u = [[] for _ in range(self.n + len(self.ops))]
@@ -120,9 +139,10 @@ def window_io(s, users, win):
 
 
 # ----------------------------------------------------------------------------- exact synth
-def synth(patterns, targets, m, g, budget_conflicts=200000):
-    """Multi-output AND/OR circuit with at most g gates over m inputs reproducing targets
-    (list of output columns) on the given input patterns (list of tuples). Returns ops
+def synth(patterns, allowed, n_out, m, g, budget_conflicts=200000):
+    """Multi-output AND/OR circuit with at most g gates over m inputs whose outputs, on each
+    input pattern p, form one of the combos in allowed[p] (a set of n_out-bit tuples; with
+    observability don't-cares this is larger than the single current combo). Returns ops
     [(kind, a, b)] on node ids (0..m-1 inputs, m.. gates) and output node ids, or None."""
     P = len(patterns)
     top = [0]
@@ -177,20 +197,21 @@ def synth(patterns, targets, m, g, budget_conflicts=200000):
                     if w > v:
                         cl.append([-rjv, -riw])
     osel = []
-    for j, col in enumerate(targets):
-        cands = {}
-        for node in range(N):
-            if node < m:
-                if all(bool(patterns[p][node]) == bool(col[p]) for p in range(P)):
-                    cands[node] = new()
-            else:
-                s = new(); cands[node] = s
-                for p in range(P):
-                    cl.append([-s, x[node][p] if col[p] else -x[node][p]])
-        if not cands:
-            return None
+    Y = []
+    for j in range(n_out):
+        cands = {node: new() for node in range(N)}
         cl.append(list(cands.values()))
+        y = [new() for _ in range(P)]
+        for node, sv in cands.items():
+            for p in range(P):
+                lit_eq(sv, y[p], node, p)
         osel.append(cands)
+        Y.append(y)
+    all_combos = [tuple((c >> j) & 1 for j in range(n_out)) for c in range(1 << n_out)]
+    for p in range(P):
+        for c in all_combos:
+            if c not in allowed[p]:
+                cl.append([(-Y[j][p] if c[j] else Y[j][p]) for j in range(n_out)])
     with Cadical153(bootstrap_with=cl) as S:
         S.conf_budget(budget_conflicts)
         res = S.solve_limited()
@@ -302,19 +323,31 @@ def main():
         if not win:
             continue
         ins, outs = window_io(s, users, win)
-        if len(ins) > 12 or not outs:
+        if len(ins) > 12 or not outs or len(outs) > 4:
             continue
         tries += 1
         code = np.zeros(nvec, dtype=np.int32)
         for j, v in enumerate(ins):
             code |= unpack(V[v]).astype(np.int32) << j
-        uniq, idx = np.unique(code, return_index=True)
+        uniq, idx, inv = np.unique(code, return_index=True, return_inverse=True)
         patterns = [tuple((int(c) >> j) & 1 for j in range(len(ins))) for c in uniq]
-        outv = [unpack(V[o]) for o in outs]
-        targets = [[bool(ov[i]) for i in idx] for ov in outv]
+        # observability don't-cares: for every forced output combo c, which care vectors
+        # still get the right final answer?
+        combos = [tuple((c >> j) & 1 for j in range(len(outs))) for c in range(1 << len(outs))]
+        ok = []
+        for c in combos:
+            Fc = s.eval_forced(XP, dict(zip(outs, c)))
+            ok.append(unpack(~(Fc ^ want)).astype(bool))
+        allowed = [set() for _ in uniq]
+        for ci, c in enumerate(combos):
+            # pattern p allows c iff every vector with pattern p is still right
+            bad = np.zeros(len(uniq), dtype=bool)
+            np.logical_or.at(bad, inv, ~ok[ci])
+            for p in np.nonzero(~bad)[0]:
+                allowed[p].add(c)
         found = None
         for g in range(len(win) - 1, 0, -1):
-            res = synth(patterns, targets, len(ins), g)
+            res = synth(patterns, allowed, len(outs), len(ins), g)
             if res is None:
                 break
             found = res
