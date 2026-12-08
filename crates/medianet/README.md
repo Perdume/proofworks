@@ -41,7 +41,7 @@ Two strategies, chosen by `Method::Auto`:
 | window | strategy | kernels | live min/max ops per pixel |
 |---|---|---|---:|
 | 3x3 | direct: one median network per window | `median9` | 30 |
-| 5x5 | separable: sort each column once, then select from 5 sorted columns | `sort5` + `sel5x5` | 18 + 98 = 116 |
+| 5x5 | separable: sort each column once, then select from 5 sorted columns | `sort5` + `sel5x5` | 18 + 94 = 112 |
 | 7x7 | separable | `sort7` + `sel7x7` | 32 + 308 = 340 |
 
 For reference, OpenCV's 5x5 kernel is the 85-comparator network with 146 live ops per
