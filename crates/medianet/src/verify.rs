@@ -140,7 +140,13 @@ fn verify_plain(p: &Program) -> Result<Report, VerifyError> {
         for (oi, (&o, &rank)) in c.outputs.iter().zip(&c.ranks).enumerate() {
             // rank-r output is 1 iff weight >= n - r
             let need = n as i64 - rank as i64 - w_hi;
-            let want = if need <= 0 { valid } else if need > low as i64 { 0 } else { ge[need as usize] };
+            let want = if need <= 0 {
+                valid
+            } else if need > low as i64 {
+                0
+            } else {
+                ge[need as usize]
+            };
             let bad = (r[o as usize] ^ want) & valid;
             if bad != 0 {
                 let lane = bad.trailing_zeros() as u64;

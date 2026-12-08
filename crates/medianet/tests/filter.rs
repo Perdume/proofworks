@@ -1,7 +1,7 @@
 //! Differential tests: every type x window size x method x code path against the
 //! sort-based reference filter, on random images whose widths straddle the lane counts.
 use medianet::reference::median_filter_ref;
-use medianet::{median_filter_on, KernelSize, Method, Pixel};
+use medianet::{KernelSize, Method, Pixel, median_filter_on};
 
 struct Rng(u64);
 impl Rng {
@@ -53,8 +53,21 @@ fn check<T: Pixel>(make: &mut dyn FnMut(&mut Rng) -> T, dims: &[(usize, usize)],
     }
 }
 
-const DIMS: &[(usize, usize)] =
-    &[(1, 1), (1, 9), (9, 1), (2, 3), (7, 7), (15, 4), (16, 17), (31, 5), (63, 3), (64, 8), (65, 6), (100, 13), (129, 9)];
+const DIMS: &[(usize, usize)] = &[
+    (1, 1),
+    (1, 9),
+    (9, 1),
+    (2, 3),
+    (7, 7),
+    (15, 4),
+    (16, 17),
+    (31, 5),
+    (63, 3),
+    (64, 8),
+    (65, 6),
+    (100, 13),
+    (129, 9),
+];
 
 #[test]
 fn u8_matches_reference() {

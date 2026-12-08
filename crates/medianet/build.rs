@@ -56,11 +56,7 @@ fn emit(out: &mut String, stem: &str, p: &Program) {
     let m = q.outputs.len();
     writeln!(out, "/// `kernels/{stem}.mm`: {} inputs, {} outputs, {} live min/max ops.", n, m, q.live_ops()).unwrap();
     writeln!(out, "#[inline(always)]\n#[allow(clippy::too_many_lines, unused_variables)]").unwrap();
-    writeln!(
-        out,
-        "pub(crate) fn {stem}<T: Pixel, const L: usize>(x: &[[T; L]; {n}]) -> [[T; L]; {m}] {{"
-    )
-    .unwrap();
+    writeln!(out, "pub(crate) fn {stem}<T: Pixel, const L: usize>(x: &[[T; L]; {n}]) -> [[T; L]; {m}] {{").unwrap();
     // One scalar program per lane inside a loop over lanes: LLVM's loop vectorizer turns
     // the whole body into vector code (robust even for 400-op kernels, where SLP
     // vectorization of per-op lane loops gives up and falls back to scalar code).

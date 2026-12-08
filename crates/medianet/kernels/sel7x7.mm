@@ -1,189 +1,262 @@
 # Median of 7 sorted columns of height 7 (column-major, each column ascending).
-# careprune.py: Dobbelaere median network (229 CE, cost 410) with every
-# comparator that never swaps on column-sorted inputs removed; window-to-wire assignment
-# hill-climbed for 1500s, seed 1.
+# tableau.py: rank-row sorts (7 x sort7) leave 29 candidates whose rank bounds allow
+# them to be the median; Dobbelaere median-29 network on them, care-pruned (live 294).
+# resynth.py: SAT window resynthesis with observability don't-cares, seed 51,
+# windows up to 10 ops (live 294 -> 250). Verified on all 8^7 sorted-column states.
 medianet 1
-name sel7x7-careprune
+name sel7x7
 n 49
 pre cols 7 7
 spec median
-live 308
-cx 0 15
-cx 21 13
-cx 17 22
-cx 18 23
-cx 30 35
-cx 38 31
-cx 33 39
-cx 15 4
-cx 10 21
-cx 14 17
-cx 23 20
-cx 36 33
-cx 40 42
-cx 41 44
-cx 4 6
-cx 7 10
-cx 24 28
-cx 26 32
-cx 25 29
-cx 27 34
-cx 35 37
-cx 42 47
-cx 44 48
-cx 0 7
-cx 15 9
-cx 2 8
-cx 4 11
-cx 1 10
-cx 5 12
-cx 3 21
-cx 6 13
-cx 14 24
-cx 16 26
-cx 17 25
-cx 22 27
-cx 23 32
-cx 19 29
-cx 20 34
-cx 30 40
-cx 35 41
-cx 38 42
-cx 31 44
-cx 36 45
-cx 37 46
-cx 39 48
-cx 15 35
-cx 2 38
-cx 4 31
-cx 1 36
-cx 5 37
-cx 3 33
-cx 6 39
-cx 7 40
-cx 9 41
-cx 8 42
-cx 11 44
-cx 10 45
-cx 12 46
-cx 21 47
-cx 22 23
-cx 25 28
-cx 4 17
-cx 3 18
-cx 6 28
-cx 9 16
-cx 11 25
-cx 10 24
-cx 22 40
-cx 23 36
-cx 20 31
-cx 27 41
-cx 32 45
-cx 29 33
-max 3 0 3
-max 10 4 10
-max 22 1 22
-cx 6 26
-max 30 9 30
-cx 11 38
-cx 12 36
-min 13 13 33
-cx 16 18
-cx 17 24
-cx 19 40
-cx 20 32
-cx 27 29
-min 28 28 44
-min 31 31 45
-min 41 41 48
-cx 5 19
-max 30 3 30
-cx 6 8
-cx 21 29
-min 13 13 41
-cx 16 35
-cx 17 23
-cx 18 20
-cx 24 27
-cx 26 42
-cx 25 32
-cx 37 40
-max 5 2 5
-max 14 6 14
-max 17 7 17
-cx 8 23
-max 16 10 16
-cx 21 19
-cx 26 35
-cx 25 37
-min 32 32 39
-min 29 29 31
-min 34 34 40
-min 42 42 46
-max 14 15 14
-cx 5 18
-cx 8 24
-max 17 11 17
-cx 12 35
-cx 21 38
-cx 22 26
-cx 19 28
-cx 20 37
-cx 27 42
-min 32 32 36
-min 34 34 47
-max 16 5 16
-cx 12 23
-cx 21 18
-max 22 17 22
-cx 25 38
-cx 27 35
-min 28 28 32
-min 29 29 42
-cx 12 18
-max 14 21 14
-cx 16 26
-cx 22 24
-cx 19 29
-cx 20 28
-cx 27 38
-min 34 34 35
-max 22 12 22
-min 13 13 29
-cx 14 25
-max 30 16 30
-cx 23 34
-min 28 28 38
-cx 13 20
-max 22 14 22
-cx 18 25
-cx 23 27
-cx 24 30
-min 28 28 34
-max 18 8 18
-cx 13 23
-max 24 22 24
-min 20 20 28
-cx 25 30
-min 27 27 37
-cx 18 26
-cx 23 20
-cx 19 27
-cx 24 25
-max 18 13 18
-cx 23 26
-cx 19 25
-min 27 27 30
-max 24 18 24
-max 19 23 19
-min 20 20 27
-min 26 26 25
-cx 19 20
-cx 24 26
-max 24 19 24
-min 20 20 26
-cx 20 24
-min 24 24 43
-max 24 20 24
-out 24
+live 250
+max 49 0 42
+min 50 14 21
+max 51 14 21
+min 52 51 49
+max 53 51 49
+min 54 0 42
+max 55 35 28
+min 56 28 35
+max 57 54 56
+max 58 50 57
+max 59 7 58
+min 60 52 59
+max 61 52 59
+min 62 7 58
+min 63 61 53
+max 64 61 53
+max 65 62 60
+min 66 63 55
+max 67 63 55
+max 68 65 66
+max 69 67 64
+min 70 1 43
+max 71 1 43
+min 72 15 22
+max 73 15 22
+min 74 29 36
+max 75 29 36
+min 76 70 72
+max 77 70 72
+min 78 8 74
+max 79 8 74
+min 80 73 71
+max 81 73 71
+max 82 76 78
+min 83 77 75
+max 84 77 75
+min 85 80 79
+max 86 80 79
+max 87 82 83
+min 88 86 81
+max 89 86 81
+max 90 88 84
+max 91 90 89
+min 92 2 44
+max 93 2 44
+min 94 16 23
+max 95 16 23
+min 96 30 37
+max 97 30 37
+min 98 92 94
+max 99 92 94
+min 100 9 96
+max 101 9 96
+min 102 95 93
+max 103 95 93
+max 104 98 100
+min 105 99 97
+max 106 99 97
+min 107 102 101
+max 108 102 101
+min 109 108 103
+min 110 109 106
+max 111 108 103
+min 112 3 45
+max 113 3 45
+min 114 17 24
+max 115 17 24
+min 116 31 38
+max 117 31 38
+min 118 112 114
+max 119 112 114
+min 120 10 116
+max 121 10 116
+min 122 115 113
+max 123 115 113
+max 124 118 120
+min 125 119 117
+max 126 119 117
+min 127 122 121
+max 128 122 121
+min 129 124 125
+max 130 124 125
+max 131 128 123
+min 132 130 127
+max 133 129 132
+min 134 4 46
+max 135 4 46
+min 136 18 25
+max 137 18 25
+min 138 32 39
+max 139 32 39
+min 140 134 136
+max 141 134 136
+max 142 11 138
+min 143 137 135
+max 144 137 135
+min 145 141 139
+max 146 141 139
+min 147 143 142
+max 148 143 142
+min 149 148 144
+min 150 149 146
+min 151 5 47
+max 152 5 47
+min 153 19 26
+max 154 19 26
+min 155 33 40
+max 156 33 40
+min 157 151 153
+max 158 151 153
+min 159 12 155
+max 160 12 155
+min 161 154 152
+max 162 154 152
+min 163 157 159
+max 164 157 159
+min 165 158 156
+max 166 158 156
+min 167 161 160
+max 168 161 160
+min 169 164 165
+max 170 164 165
+min 171 168 162
+min 172 170 167
+max 173 169 172
+min 174 6 48
+max 175 6 48
+min 176 20 27
+max 177 20 27
+min 178 34 41
+max 179 34 41
+min 180 174 176
+max 181 174 176
+min 182 13 178
+max 183 13 178
+min 184 177 175
+min 185 180 182
+max 186 180 182
+min 187 181 179
+min 188 184 183
+min 189 186 187
+max 190 186 187
+min 191 190 188
+min 192 189 191
+max 193 173 192
+min 194 88 84
+min 195 11 138
+max 196 140 195
+max 197 196 145
+max 198 197 147
+max 199 198 150
+max 200 194 163
+min 201 89 90
+min 202 201 133
+max 203 201 133
+max 204 202 68
+max 205 170 167
+min 206 171 166
+max 207 189 191
+min 208 128 123
+max 209 208 126
+min 210 209 131
+min 211 126 208
+min 212 173 192
+max 213 130 127
+max 214 109 106
+min 215 67 64
+min 216 196 145
+min 217 210 216
+max 218 147 217
+min 219 197 218
+min 220 147 217
+max 221 215 220
+min 222 198 150
+min 223 214 222
+min 224 221 223
+max 225 223 221
+min 226 199 225
+max 227 104 105
+max 228 227 107
+max 229 228 110
+min 230 228 110
+max 231 69 230
+min 232 231 207
+min 233 205 232
+min 234 206 233
+min 235 219 232
+max 236 234 219
+min 237 235 200
+max 238 235 200
+min 239 104 105
+min 240 107 227
+max 241 239 240
+max 242 212 241
+min 243 111 242
+min 244 229 243
+max 245 229 243
+max 246 204 244
+min 247 245 226
+max 248 91 245
+min 249 140 195
+min 250 129 132
+max 251 203 249
+max 252 87 85
+min 253 69 230
+max 254 193 252
+min 255 91 254
+max 256 255 226
+min 257 255 247
+min 258 193 252
+max 259 250 258
+max 260 253 259
+min 261 213 256
+min 262 236 211
+max 263 236 211
+min 264 169 172
+max 265 237 260
+min 266 246 224
+max 267 246 224
+min 268 248 263
+min 269 261 264
+max 270 261 264
+max 271 266 265
+min 272 238 267
+max 273 238 267
+min 274 268 270
+min 275 269 262
+max 276 269 262
+min 277 257 271
+max 278 257 271
+min 279 272 275
+max 280 272 275
+min 281 273 276
+max 282 273 276
+min 283 274 251
+max 284 274 251
+max 285 277 280
+max 286 279 283
+min 287 281 284
+min 288 278 282
+min 289 287 288
+max 290 287 288
+min 291 286 285
+max 292 286 285
+max 293 289 291
+min 294 290 292
+min 295 294 293
+max 296 294 293
+min 297 296 185
+max 298 295 297
+out 298

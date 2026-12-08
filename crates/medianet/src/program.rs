@@ -148,9 +148,10 @@ impl Program {
                 "pre" => {
                     p.pre = match t.next() {
                         Some("none") => Pre::None,
-                        Some("cols") => {
-                            Pre::Cols { cols: num(t.next(), ln, "column count")?, height: num(t.next(), ln, "column height")? }
-                        }
+                        Some("cols") => Pre::Cols {
+                            cols: num(t.next(), ln, "column count")?,
+                            height: num(t.next(), ln, "column height")?,
+                        },
                         other => return Err(perr(ln, format!("unknown precondition {other:?}"))),
                     }
                 }

@@ -1,6 +1,6 @@
 //! Pixel types and their lane widths.
 
-use crate::filter::{run_generic, Job};
+use crate::filter::{Job, run_generic};
 
 mod sealed {
     pub trait Sealed {}

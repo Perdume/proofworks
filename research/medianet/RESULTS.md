@@ -29,7 +29,15 @@ What is already known, so that nothing below is claimed twice:
 |---:|---:|---:|---|---|
 | 3 | 4 | 4 | **exact** | `exact/certs/MAJ3_lb4.cert`: h = 1..3 UNSAT, DRAT VERIFIED |
 | 5 | 10 | 10 | **exact** | `exact/certs/MAJ5_lb10.cert`: h = 1..9 UNSAT, DRAT VERIFIED (h = 9: 5.6 s solve, 5.9 s check, 7.6 MB proof); 10-op program `crates/medianet/kernels/median5_exact.mm` |
-| 7 | 20 | pending | g = 19 and g = 18 running | Dobbelaere 13-CE network, cost 20 |
+| 7 | 20 | open | not settled on this machine (see below) | Dobbelaere 13-CE network, cost 20 |
+
+**MAJ_7 is not settled here.** The instances use the weight-slice principle (only the
+70 inputs of weight 3 and 4 constrain the circuit) and the same symmetry breaking as MAJ_5.
+kissat 4.0.4 with DRAT logging ran "exactly 19 gates" and "exactly 18 gates" for
+1 h 25 min each and the first step of the lower-bound chain ("exactly 17 gates", which
+`prove_lower_bound.sh 7 18` must refute) for 45 min, all without an answer (proof files
+at 2.2, 2.0 and 1.5 GB). Whether the median of 7 needs 20 min/max ops stays open; no
+claim is made for n = 7, and `sel7x7`/`median7` do not depend on it.
 
 Encoding improvements over the phase-0 probe (MAJ_5, same machine): separate operand
 selectors with operand-value auxiliaries cut clauses 47,527 -> 13,462 (g = 10); SAT time
@@ -47,21 +55,56 @@ All verified exhaustively by `medianet verify` (counts recomputed from the files
 | median5_exact | 5 | none | 10 | SAT, optimal (section 2) |
 | median25 | 25 | none | 146 | Dobbelaere / OpenCV 4.x 5x5 network |
 | sel3x3 | 9 | 3 sorted columns | 12 | classic med3(max lows, med3 mids, min highs) |
-| sel5x5 | 25 | 5 sorted columns | 94 | careprune (100) + SAT window resynthesis with observability don't-cares |
-| sel7x7 | 49 | 7 sorted columns | 308 | careprune from the 229-CE, cost-410 network |
+| sel5x5 | 25 | 5 sorted columns | 86 | tableau construction (98) + SAT window resynthesis with observability don't-cares |
+| sel7x7 | 49 | 7 sorted columns | 250 | tableau construction (294) + SAT window resynthesis with observability don't-cares |
 
-Per-pixel cost of the filters: 3x3 direct 30; 5x5 separable 18 + 94 = 112 (OpenCV's
-direct network: 146); 7x7 separable 32 + 308 = 340 (best direct network: 410).
+Per-pixel cost of the filters: 3x3 direct 30 or separable 6 + 12 = 18; 5x5 separable
+18 + 86 = 104 (OpenCV's direct network: 146); 7x7 separable 32 + 250 = 282 (best direct
+network: 410).
 
-Selection-kernel search, 5x5 (live ops): odd-even merge tree 124, Young-tableau
-pruning 120, randomized greedy (`selhunt`, 30 s) 106, careprune 100, + resynthesis 94.
+### Selection-kernel search history (live ops)
+
+| method | 5x5 | 7x7 |
+|---|---:|---:|
+| odd-even merge tree of the sorted columns (`tools/selnet.py`) | 124 | |
+| Young-tableau pruning + merges (`tools/selnet.py`) | 120 | |
+| randomized greedy (`search/selhunt.cpp`, 30 s) | 106 | |
+| careprune: best 25/49-input median network, comparators that never swap on sorted columns deleted, wire assignment hill-climbed (`search/careprune.py`) | 100 | 308 |
+| careprune + SAT window resynthesis (`search/resynth.py`) | 94 | 282 |
+| tableau construction (`search/tableau.py`) | 98 | 294 |
+| **tableau + SAT window resynthesis** | **86** | **250** |
+| multi-start: 8 random tableau starts x 90 s resynthesis (`search/multistart.sh`) | 86-90 | |
+
+The tableau construction sorts the rank-rows across the columns, which turns the k x k
+window into a Young tableau. Cell (i, j) then has at least (i+1)(j+1)-1 elements below
+it and (k-i)(k-j)-1 above, so only 13 cells (5x5) or 29 cells (7x7) can be the median,
+and the answer is the median of those candidates, which goes to one of Dobbelaere's
+median networks on 13 or 29 inputs. Those networks are far smaller than the 25/49-input
+ones, and resynthesis then removes another 12 (5x5) and 44 (7x7) ops. The resynthesis
+picks a random window of 3-10 connected ops, collects the window's input/output
+behaviour on every admissible 0-1 vector plus the output combinations the rest of the
+program cannot tell apart (observability don't-cares), and asks CaDiCaL for a smaller
+AND/OR replacement. On both kernels the search stalled early: 5x5 reached 86 after 5 s
+and tried 3,200 more windows over 10 minutes without a gain; 7x7 reached 250 after 141 s
+and tried 4,700 more windows over 23 minutes without a gain. These are local optima of
+this neighbourhood, not lower bounds.
+
+In the filter, 7x7 went from 624 to 697 Mpix/s (u8), 331 to 383 (u16) and 180 to 213 (f32)
+in an interleaved A/B run of the 308- and 250-op builds (2048x2048, best of 8 x 5); the
+5x5 change (94 -> 86) is within this VM's noise (-6% to +5%).
 
 ## 4. Filter throughput
 
 See `crates/medianet/README.md` for the table. Summary, one thread, AVX-512, vs OpenCV
-5.1.0 `cv::medianBlur` on the same machine: 3x3 u8 0.96x, 3x3 u16 1.86x, 3x3 f32 1.38x,
-5x5 u8 1.77x, 5x5 u16 1.71x, 5x5 f32 1.64x, 7x7 u8 19.9x (OpenCV falls back to a
-histogram filter). Outputs byte-identical to OpenCV for u8 (3, 5, 7) and u16 (3, 5).
+5.1.0 `cv::medianBlur` on the same machine, interleaved runs: 3x3 u8 0.74x, 3x3 u16 1.58x,
+3x3 f32 1.18x, 5x5 u8 1.65x, 5x5 u16 1.73x, 5x5 f32 1.39x, 7x7 u8 27.5x (OpenCV falls back
+to a histogram filter). Outputs byte-identical to OpenCV for u8 (3, 5, 7) and u16 (3, 5).
+
+An earlier, non-interleaved run had put 3x3 u8 at 0.96x; OpenCV's 3x3 u8 speed alone varied
+from 4,414 to 6,287 Mpix/s between runs on this VM, so only interleaved ratios are reported.
+For 8-bit pixels the separable 3x3 path (6 + 12 ops) beats the direct one (30 ops) by
+about 8% on AVX-512 and 2% on AVX2, so `Method::Auto` now takes it for `u8`; for 16- and
+32-bit pixels the direct path stays ahead (1,949 vs 1,469 Mpix/s for u16).
 
 Code-generation findings worth keeping:
 - Passing kernels as `impl Fn` fn items left them in `Fn::call` shims compiled for the

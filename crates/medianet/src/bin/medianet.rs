@@ -9,7 +9,7 @@
 //!   medianet isa                      code path selected on this CPU
 use medianet::program::{Pre, Program, Spec};
 use medianet::verify::verify;
-use medianet::{kernels, median_filter_strided, KernelSize, Method};
+use medianet::{KernelSize, Method, kernels, median_filter_strided};
 use std::process::ExitCode;
 use std::time::Instant;
 

@@ -96,7 +96,13 @@ pub struct Job<'a, T> {
 }
 
 /// Median-filter a `width x height` image with contiguous rows.
-pub fn median_filter<T: Pixel>(src: &[T], dst: &mut [T], width: usize, height: usize, size: KernelSize) -> Result<(), Error> {
+pub fn median_filter<T: Pixel>(
+    src: &[T],
+    dst: &mut [T],
+    width: usize,
+    height: usize,
+    size: KernelSize,
+) -> Result<(), Error> {
     median_filter_strided(src, width, dst, width, width, height, size, Method::Auto)
 }
 
@@ -146,7 +152,7 @@ fn run_checked<T: Pixel>(
     isa: Option<&str>,
 ) -> Result<(), Error> {
     validate(src.len(), src_stride, dst.len(), dst_stride, width, height)?;
-    let method = resolve_method(method, size)?;
+    let method = resolve_method::<T>(method, size)?;
     let mut job = Job { src, src_stride, dst, dst_stride, width, height, size, method, y_begin: 0, y_end: height };
     match isa {
         None => crate::dispatch::run(&mut job),
@@ -159,7 +165,14 @@ fn run_checked<T: Pixel>(
     Ok(())
 }
 
-fn validate(src_len: usize, src_stride: usize, dst_len: usize, dst_stride: usize, width: usize, height: usize) -> Result<(), Error> {
+fn validate(
+    src_len: usize,
+    src_stride: usize,
+    dst_len: usize,
+    dst_stride: usize,
+    width: usize,
+    height: usize,
+) -> Result<(), Error> {
     if width == 0 || height == 0 || src_stride < width || dst_stride < width {
         return Err(Error::BadDimensions);
     }
@@ -170,12 +183,13 @@ fn validate(src_len: usize, src_stride: usize, dst_len: usize, dst_stride: usize
     Ok(())
 }
 
-fn resolve_method(method: Method, size: KernelSize) -> Result<Method, Error> {
+fn resolve_method<T>(method: Method, size: KernelSize) -> Result<Method, Error> {
     Ok(match (method, size) {
-        // measured on AVX-512 and AVX2 (research/medianet/RESULTS.md): for 3x3 the direct
-        // network wins because the separable buffers cost more memory traffic than the
-        // 12 ops they save; from 5x5 up the shared column sorts win
-        (Method::Auto, KernelSize::K3) => Method::Direct,
+        // measured on AVX-512 and AVX2 (research/medianet/RESULTS.md): for 3x3 with 16- and
+        // 32-bit pixels the direct network wins because the separable buffers cost more
+        // memory traffic than the 12 ops they save; for 8-bit pixels (64 lanes per vector)
+        // the separable path wins by about 10%; from 5x5 up the shared column sorts win
+        (Method::Auto, KernelSize::K3) if core::mem::size_of::<T>() > 1 => Method::Direct,
         (Method::Auto, _) => Method::Separable,
         (Method::Direct, KernelSize::K7) => return Err(Error::Unsupported),
         (m, _) => m,
@@ -200,7 +214,7 @@ pub fn median_filter_threads<T: Pixel>(
     threads: usize,
 ) -> Result<(), Error> {
     validate(src.len(), src_stride, dst.len(), dst_stride, width, height)?;
-    let method = resolve_method(method, size)?;
+    let method = resolve_method::<T>(method, size)?;
     let threads = if threads == 0 { std::thread::available_parallelism().map_or(1, |n| n.get()) } else { threads };
     let band = height.div_ceil(threads.max(1)).max(8);
     std::thread::scope(|sc| {

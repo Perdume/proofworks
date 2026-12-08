@@ -140,7 +140,10 @@ def window_io(s, users, win):
 
 
 # ----------------------------------------------------------------------------- exact synth
-def synth(patterns, allowed, n_out, m, g, budget_conflicts=200000):
+BUDGET = int(os.environ.get("RESYNTH_BUDGET", "200000"))
+
+
+def synth(patterns, allowed, n_out, m, g, budget_conflicts=None):
     """Multi-output AND/OR circuit with at most g gates over m inputs whose outputs, on each
     input pattern p, form one of the combos in allowed[p] (a set of n_out-bit tuples; with
     observability don't-cares this is larger than the single current combo). Returns ops
@@ -214,7 +217,7 @@ def synth(patterns, allowed, n_out, m, g, budget_conflicts=200000):
             if c not in allowed[p]:
                 cl.append([(-Y[j][p] if c[j] else Y[j][p]) for j in range(n_out)])
     with Cadical153(bootstrap_with=cl) as S:
-        S.conf_budget(budget_conflicts)
+        S.conf_budget(budget_conflicts or BUDGET)
         res = S.solve_limited()
         if not res:
             return None
@@ -331,7 +334,11 @@ def main():
     unpack = lambda w: np.unpackbits(w.view(np.uint8), bitorder="little")[:nvec]
     t0 = time.time()
     tries = wins = 0
+    last_report = time.time()
     while time.time() - t0 < secs:
+        if time.time() - last_report > 300:
+            print(f"[{time.time() - t0:7.1f}s] progress: live={best} windows={tries}", flush=True)
+            last_report = time.time()
         V = s.eval(XP)
         users = s.users()
         size = rng.randint(3, maxw)
@@ -380,6 +387,10 @@ def main():
                 wins += 1
                 print(f"[{time.time() - t0:7.1f}s] window {len(win)} ops, {len(ins)} in, "
                       f"{len(outs)} out -> {len(found[0])} gates: live {best} -> {lc}", flush=True)
+                # checkpoint (verified on the full care set above; the Rust verifier
+                # re-checks before a kernel is committed)
+                open(dst, "w").write(s.to_prog(p0.name.split("-")[0] + "-resynth", p0.comments + [
+                    f"resynth.py checkpoint: live {lc}, seed {seed}"]).to_text())
             best = lc
     p = s.to_prog(p0.name.split("-")[0] + "-resynth", p0.comments + [
         f"resynth.py: SAT window resynthesis from {os.path.basename(src)} "
