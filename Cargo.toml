@@ -1,0 +1,22 @@
+# Root Cargo workspace. Every candidate lives in crates/<name>/ and joins automatically.
+# Rule (CANDIDATES.md §2): no external normal dependencies; `make hygiene` enforces it.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Perdume/proofworks"
+
+[profile.release]
+opt-level = 3
+debug = false
+codegen-units = 1
+lto = "thin"
+panic = "unwind"
+
+# Fast debug-mode gates still want optimized hot loops.
+[profile.test]
+opt-level = 2

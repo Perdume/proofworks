@@ -1,0 +1,15 @@
+[package]
+name = "tarsync"
+version = "0.1.0"
+description = "Reject-if-ambiguous tar verifier: accepts only archives every major tar parser reads the same way"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
