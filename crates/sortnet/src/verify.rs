@@ -52,7 +52,10 @@ pub fn verify(net: &Network) -> Report {
 pub fn verify_with(net: &Network, threads: usize, track_redundant: bool) -> Report {
     let t0 = Instant::now();
     let n = net.channels();
-    assert!(n <= 64, "exhaustive verification supports at most 64 channels");
+    assert!(
+        n <= 64,
+        "exhaustive verification supports at most 64 channels"
+    );
     if n <= 1 {
         return Report {
             sorts: true,
@@ -67,7 +70,9 @@ pub fn verify_with(net: &Network, threads: usize, track_redundant: bool) -> Repo
     let plan = Plan::new(net);
     let total = plan.total_blocks;
     let threads = if threads == 0 {
-        std::thread::available_parallelism().map(|p| p.get()).unwrap_or(1)
+        std::thread::available_parallelism()
+            .map(|p| p.get())
+            .unwrap_or(1)
     } else {
         threads
     };
@@ -81,7 +86,8 @@ pub fn verify_with(net: &Network, threads: usize, track_redundant: bool) -> Repo
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
-                let mut local_sw = vec![[0u64; 4]; if track_redundant { plan.body.len() } else { 0 }];
+                let mut local_sw =
+                    vec![[0u64; 4]; if track_redundant { plan.body.len() } else { 0 }];
                 loop {
                     if failed.load(Ordering::Relaxed) {
                         break;
@@ -91,7 +97,13 @@ pub fn verify_with(net: &Network, threads: usize, track_redundant: bool) -> Repo
                         break;
                     }
                     let end = (start + chunk).min(total);
-                    let bad = crate::arch::verify_blocks(&plan, start, end, &mut local_sw, track_redundant);
+                    let bad = crate::arch::verify_blocks(
+                        &plan,
+                        start,
+                        end,
+                        &mut local_sw,
+                        track_redundant,
+                    );
                     if let Some((blk, input)) = bad {
                         failed.store(true, Ordering::Relaxed);
                         let mut fb = first_bad.lock().unwrap();
@@ -211,7 +223,15 @@ impl Plan {
             }
         }
         let total_blocks = 3u64.pow(pairs.len() as u32) << singles.len();
-        Plan { n, inner, pairs, singles, body, body_flat, total_blocks }
+        Plan {
+            n,
+            inner,
+            pairs,
+            singles,
+            body,
+            body_flat,
+            total_blocks,
+        }
     }
 
     /// Reconstruct a binary *input* for lane `lane` of block `blk`.
@@ -381,7 +401,11 @@ mod tests {
                 assert_eq!(r.sorts, brute(&m), "n={n} drop {k}");
                 if let Some(x) = r.counterexample {
                     let o = m.apply_bits(x);
-                    assert_ne!(o, sorted_vector(n, o.count_ones()), "counterexample must fail");
+                    assert_ne!(
+                        o,
+                        sorted_vector(n, o.count_ones()),
+                        "counterexample must fail"
+                    );
                 }
             }
         }

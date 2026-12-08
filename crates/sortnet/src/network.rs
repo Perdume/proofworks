@@ -20,7 +20,11 @@ pub type Comparator = (u8, u8);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NetworkError {
     /// A comparator names a channel `>= n`.
-    ChannelOutOfRange { layer: usize, comparator: Comparator, n: usize },
+    ChannelOutOfRange {
+        layer: usize,
+        comparator: Comparator,
+        n: usize,
+    },
     /// A comparator connects a channel to itself.
     SelfLoop { layer: usize, channel: u8 },
     /// A channel is used twice inside one layer.
@@ -34,13 +38,20 @@ pub enum NetworkError {
 impl fmt::Display for NetworkError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            NetworkError::ChannelOutOfRange { layer, comparator, n } => write!(
+            NetworkError::ChannelOutOfRange {
+                layer,
+                comparator,
+                n,
+            } => write!(
                 f,
                 "layer {layer}: comparator ({},{}) out of range for {n} channels",
                 comparator.0, comparator.1
             ),
             NetworkError::SelfLoop { layer, channel } => {
-                write!(f, "layer {layer}: comparator connects channel {channel} to itself")
+                write!(
+                    f,
+                    "layer {layer}: comparator connects channel {channel} to itself"
+                )
             }
             NetworkError::ChannelReused { layer, channel } => {
                 write!(f, "layer {layer}: channel {channel} used twice")
@@ -62,14 +73,23 @@ pub struct Network {
 
 impl fmt::Debug for Network {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Network(n={}, depth={}, size={})", self.n, self.depth(), self.size())
+        write!(
+            f,
+            "Network(n={}, depth={}, size={})",
+            self.n,
+            self.depth(),
+            self.size()
+        )
     }
 }
 
 impl Network {
     /// An empty network on `n` channels.
     pub fn empty(n: usize) -> Self {
-        Network { n, layers: Vec::new() }
+        Network {
+            n,
+            layers: Vec::new(),
+        }
     }
 
     /// Build a network from layers, checking that every layer is a partial matching.
@@ -81,14 +101,24 @@ impl Network {
             let mut seen = vec![false; n];
             for &(i, j) in layer {
                 if i as usize >= n || j as usize >= n {
-                    return Err(NetworkError::ChannelOutOfRange { layer: l, comparator: (i, j), n });
+                    return Err(NetworkError::ChannelOutOfRange {
+                        layer: l,
+                        comparator: (i, j),
+                        n,
+                    });
                 }
                 if i == j {
-                    return Err(NetworkError::SelfLoop { layer: l, channel: i });
+                    return Err(NetworkError::SelfLoop {
+                        layer: l,
+                        channel: i,
+                    });
                 }
                 for c in [i, j] {
                     if seen[c as usize] {
-                        return Err(NetworkError::ChannelReused { layer: l, channel: c });
+                        return Err(NetworkError::ChannelReused {
+                            layer: l,
+                            channel: c,
+                        });
                     }
                     seen[c as usize] = true;
                 }
@@ -141,7 +171,10 @@ impl Network {
                     while k < bytes.len() && bytes[k].is_ascii_digit() {
                         v = v * 10 + (bytes[k] - b'0') as usize;
                         if v > 1 << 20 {
-                            return Err(NetworkError::Parse { line: ln + 1, message: "number too large".into() });
+                            return Err(NetworkError::Parse {
+                                line: ln + 1,
+                                message: "number too large".into(),
+                            });
                         }
                         k += 1;
                     }
@@ -175,11 +208,18 @@ impl Network {
                 k += 1;
             }
             if !nums.is_empty() {
-                return Err(NetworkError::Parse { line: ln + 1, message: "dangling number".into() });
+                return Err(NetworkError::Parse {
+                    line: ln + 1,
+                    message: "dangling number".into(),
+                });
             }
             layers.push(layer);
         }
-        let n = n.unwrap_or(if layers.iter().all(|l| l.is_empty()) { 0 } else { max_ch + 1 });
+        let n = n.unwrap_or(if layers.iter().all(|l| l.is_empty()) {
+            0
+        } else {
+            max_ch + 1
+        });
         Network::from_layers(n, layers)
     }
 
@@ -259,7 +299,11 @@ impl Network {
         let layers = self
             .layers
             .iter()
-            .map(|l| l.iter().map(|&(i, j)| (p[i as usize], p[j as usize])).collect())
+            .map(|l| {
+                l.iter()
+                    .map(|&(i, j)| (p[i as usize], p[j as usize]))
+                    .collect()
+            })
             .collect();
         Network { n: self.n, layers }
     }
@@ -356,7 +400,11 @@ impl Network {
                     .collect()
             })
             .collect();
-        Network { n: self.n - 1, layers }.compact()
+        Network {
+            n: self.n - 1,
+            layers,
+        }
+        .compact()
     }
 }
 
@@ -457,7 +505,13 @@ mod tests {
 
     #[test]
     fn batcher_depths() {
-        for (n, d, s) in [(2, 1, 1), (4, 3, 5), (8, 6, 19), (16, 10, 63), (32, 15, 191)] {
+        for (n, d, s) in [
+            (2, 1, 1),
+            (4, 3, 5),
+            (8, 6, 19),
+            (16, 10, 63),
+            (32, 15, 191),
+        ] {
             let net = batcher_odd_even(n);
             assert_eq!((net.depth(), net.size()), (d, s), "n={n}");
         }

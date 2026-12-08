@@ -3,9 +3,11 @@
 //! * [`sort_small`]: sort one short slice (`len <= 64`) with a sorting network and branchless
 //!   `min`/`max`, so the running time does not depend on the data (no mispredictions, and
 //!   data-oblivious for constant-time code).
-//! * [`batch_sort`]: sort many fixed-size arrays at once. Arrays are transposed in groups of 16
-//!   so that each comparator becomes one vector `min` and one vector `max` over 16 arrays
-//!   (AVX2 when the CPU has it, chosen at run time).
+//! * [`batch_sort`]: sort many fixed-size arrays at once. Arrays are transposed into SIMD
+//!   lanes so that each comparator becomes one vector `min` and one vector `max` over several
+//!   arrays (AVX2 when the CPU has it, chosen at run time). For 8, 16 and 32 keys of 32 bits the
+//!   network is straight-line code over registers ([`fixed`]); other shapes walk the
+//!   comparator list over a transposed block in memory.
 //! * [`batch_top_k`] / [`top_k_network`]: the same, on a network pruned to the `k` smallest
 //!   outputs, which needs far fewer comparators than a full sort.
 //!
@@ -13,6 +15,8 @@
 
 use crate::network::Network;
 use std::sync::OnceLock;
+
+pub(crate) mod fixed;
 
 /// Keys the kernels can sort. `min`/`max` must implement a total order consistent with
 /// [`Key::key_lt`] and should compile to branch-free code.
@@ -23,6 +27,24 @@ pub trait Key: Copy + Default + Send + Sync + 'static {
     fn kmax(a: Self, b: Self) -> Self;
     /// Strict order used by the reference sort in tests.
     fn key_lt(a: &Self, b: &Self) -> bool;
+    /// How the SIMD kernels may treat this key (an implementation detail; the default, `Any`,
+    /// always works).
+    #[doc(hidden)]
+    const LANES: LaneKind = LaneKind::Any;
+}
+
+/// Key representations the SIMD kernels handle natively.
+#[doc(hidden)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LaneKind {
+    /// Use the generic `kmin`/`kmax` code.
+    Any,
+    /// 32-bit unsigned integer.
+    U32,
+    /// 32-bit signed integer.
+    I32,
+    /// `f32` under IEEE 754 totalOrder (compared as the signed integer `ord32`).
+    F32,
 }
 
 macro_rules! int_key {
@@ -37,7 +59,38 @@ macro_rules! int_key {
         }
     )*};
 }
-int_key!(u8, u16, u32, u64, i8, i16, i32, i64, usize, isize);
+int_key!(u8, u16, u64, i8, i16, i64, usize, isize);
+
+impl Key for u32 {
+    #[inline(always)]
+    fn kmin(a: Self, b: Self) -> Self {
+        a.min(b)
+    }
+    #[inline(always)]
+    fn kmax(a: Self, b: Self) -> Self {
+        a.max(b)
+    }
+    #[inline(always)]
+    fn key_lt(a: &Self, b: &Self) -> bool {
+        a < b
+    }
+    const LANES: LaneKind = LaneKind::U32;
+}
+impl Key for i32 {
+    #[inline(always)]
+    fn kmin(a: Self, b: Self) -> Self {
+        a.min(b)
+    }
+    #[inline(always)]
+    fn kmax(a: Self, b: Self) -> Self {
+        a.max(b)
+    }
+    #[inline(always)]
+    fn key_lt(a: &Self, b: &Self) -> bool {
+        a < b
+    }
+    const LANES: LaneKind = LaneKind::I32;
+}
 
 #[inline(always)]
 fn ord32(x: f32) -> i32 {
@@ -55,19 +108,32 @@ fn ord64(x: f64) -> i64 {
 // -NaN < -inf < ... < -0.0 < +0.0 < ... < +inf < +NaN.
 impl Key for f32 {
     #[inline(always)]
-    fn kmin(a: Self, b: Self) -> Self { if ord32(b) < ord32(a) { b } else { a } }
+    fn kmin(a: Self, b: Self) -> Self {
+        if ord32(b) < ord32(a) { b } else { a }
+    }
     #[inline(always)]
-    fn kmax(a: Self, b: Self) -> Self { if ord32(b) < ord32(a) { a } else { b } }
+    fn kmax(a: Self, b: Self) -> Self {
+        if ord32(b) < ord32(a) { a } else { b }
+    }
     #[inline(always)]
-    fn key_lt(a: &Self, b: &Self) -> bool { a.total_cmp(b).is_lt() }
+    fn key_lt(a: &Self, b: &Self) -> bool {
+        a.total_cmp(b).is_lt()
+    }
+    const LANES: LaneKind = LaneKind::F32;
 }
 impl Key for f64 {
     #[inline(always)]
-    fn kmin(a: Self, b: Self) -> Self { if ord64(b) < ord64(a) { b } else { a } }
+    fn kmin(a: Self, b: Self) -> Self {
+        if ord64(b) < ord64(a) { b } else { a }
+    }
     #[inline(always)]
-    fn kmax(a: Self, b: Self) -> Self { if ord64(b) < ord64(a) { a } else { b } }
+    fn kmax(a: Self, b: Self) -> Self {
+        if ord64(b) < ord64(a) { a } else { b }
+    }
     #[inline(always)]
-    fn key_lt(a: &Self, b: &Self) -> bool { a.total_cmp(b).is_lt() }
+    fn key_lt(a: &Self, b: &Self) -> bool {
+        a.total_cmp(b).is_lt()
+    }
 }
 
 /// Largest slice length handled by the built-in network table.
@@ -112,7 +178,7 @@ pub fn sort_small<T: Key>(keys: &mut [T]) {
 }
 
 /// Arrays per transposed group in [`batch_sort`].
-pub const GROUP: usize = 16;
+pub const GROUP: usize = 32;
 
 /// Sort every array in `arrays` (each of length `N <= 64`) using the built-in network for `N`.
 pub fn batch_sort<T: Key, const N: usize>(arrays: &mut [[T; N]]) {
@@ -123,7 +189,12 @@ pub fn batch_sort<T: Key, const N: usize>(arrays: &mut [[T; N]]) {
 /// Like [`batch_sort`] with a caller-supplied network (e.g. a pruned top-k network). The network
 /// must have `N` channels.
 pub fn batch_apply<T: Key, const N: usize>(net: &Network, arrays: &mut [[T; N]]) {
-    assert_eq!(net.channels(), N, "network has {} channels, arrays have {N}", net.channels());
+    assert_eq!(
+        net.channels(),
+        N,
+        "network has {} channels, arrays have {N}",
+        net.channels()
+    );
     let comps: Vec<(u8, u8)> = net.comparators().collect();
     crate::arch::batch::<T, N>(&comps, arrays);
 }
@@ -200,7 +271,9 @@ pub fn top_k_network(net: &Network, k: usize) -> Network {
             need[j as usize] = true;
         }
     }
-    Network::from_layers(n, layers).expect("pruned network is valid").compact()
+    Network::from_layers(n, layers)
+        .expect("pruned network is valid")
+        .compact()
 }
 
 /// Put the `k` smallest keys of every array into positions `0..k`, in ascending order.
@@ -216,7 +289,9 @@ mod tests {
     use super::*;
 
     fn lcg(s: &mut u64) -> u64 {
-        *s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        *s = s
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         *s >> 17
     }
 
@@ -236,7 +311,17 @@ mod tests {
 
     #[test]
     fn floats_total_order() {
-        let mut v = [3.5f32, -0.0, 0.0, f32::NAN, -f32::INFINITY, 1e-30, -2.0, f32::INFINITY, -f32::NAN];
+        let mut v = [
+            3.5f32,
+            -0.0,
+            0.0,
+            f32::NAN,
+            -f32::INFINITY,
+            1e-30,
+            -2.0,
+            f32::INFINITY,
+            -f32::NAN,
+        ];
         let mut r = v;
         r.sort_unstable_by(|a, b| a.total_cmp(b));
         sort_small(&mut v);
@@ -261,13 +346,22 @@ mod tests {
     fn simd_transpose_matches_scalar_path() {
         let mut s = 31;
         let net: Vec<(u8, u8)> = crate::networks::best_size(32).comparators().collect();
-        let base: Vec<[f32; 32]> = (0..77).map(|_| std::array::from_fn(|_| f32::from_bits(lcg(&mut s) as u32))).collect();
+        let base: Vec<[f32; 32]> = (0..77)
+            .map(|_| std::array::from_fn(|_| f32::from_bits(lcg(&mut s) as u32)))
+            .collect();
         let mut a = base.clone();
         let mut b = base.clone();
         batch_generic::<f32, 32>(&net, &mut a);
         crate::arch::batch::<f32, 32>(&net, &mut b);
-        assert!(a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| x.to_bits() == y.to_bits()));
-        let base: Vec<[u64; 16]> = (0..77).map(|_| std::array::from_fn(|_| lcg(&mut s))).collect();
+        assert!(
+            a.iter()
+                .flatten()
+                .zip(b.iter().flatten())
+                .all(|(x, y)| x.to_bits() == y.to_bits())
+        );
+        let base: Vec<[u64; 16]> = (0..77)
+            .map(|_| std::array::from_fn(|_| lcg(&mut s)))
+            .collect();
         let net16: Vec<(u8, u8)> = crate::networks::best_size(16).comparators().collect();
         let mut a = base.clone();
         let mut b = base.clone();
@@ -282,7 +376,9 @@ mod tests {
         for k in [1usize, 2, 4, 8, 16] {
             let net = top_k_network(&crate::networks::best_size(32), k);
             assert!(net.size() < crate::networks::best_size(32).size());
-            let mut arrs: Vec<[u32; 32]> = (0..100).map(|_| std::array::from_fn(|_| lcg(&mut s) as u32)).collect();
+            let mut arrs: Vec<[u32; 32]> = (0..100)
+                .map(|_| std::array::from_fn(|_| lcg(&mut s) as u32))
+                .collect();
             let r: Vec<[u32; 32]> = arrs
                 .iter()
                 .map(|a| {

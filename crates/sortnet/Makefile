@@ -13,7 +13,7 @@ build:
 
 # `unsafe` may only appear in src/arch.rs (runtime AVX2 dispatch of safe code).
 unsafe-audit:
-	@if grep -n "unsafe" src/*.rs src/search/*.rs | grep -v "^src/arch.rs:" | grep -v "deny(unsafe_code)" | grep -v "^src/lib.rs:.*//" ; then \
+	@if grep -n "unsafe" src/*.rs src/*/*.rs | grep -v "^src/arch.rs:" | grep -v "deny(unsafe_code)" | grep -v "^src/lib.rs:.*//" ; then \
 		echo "unsafe outside src/arch.rs" >&2; exit 1; else echo "unsafe-audit: only src/arch.rs"; fi
 
 # 1. every stored network sorts all 2^n inputs (each well under 1 s for n <= 32);

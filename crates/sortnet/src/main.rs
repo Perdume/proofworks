@@ -33,7 +33,10 @@ fn opt<T: std::str::FromStr>(args: &[String], name: &str) -> Option<T> {
     args.iter()
         .position(|a| a == name)
         .and_then(|i| args.get(i + 1))
-        .map(|v| v.parse().unwrap_or_else(|_| die(&format!("bad value for {name}"))))
+        .map(|v| {
+            v.parse()
+                .unwrap_or_else(|_| die(&format!("bad value for {name}")))
+        })
 }
 
 fn positional(args: &[String]) -> Vec<&String> {
@@ -45,7 +48,10 @@ fn positional(args: &[String]) -> Vec<&String> {
             continue;
         }
         if a.starts_with("--") {
-            skip = matches!(a.as_str(), "--threads" | "--beam" | "--seed" | "--out" | "--n" | "--k");
+            skip = matches!(
+                a.as_str(),
+                "--threads" | "--beam" | "--seed" | "--out" | "--n" | "--k"
+            );
             continue;
         }
         out.push(a);
@@ -79,15 +85,25 @@ fn main() -> ExitCode {
                     r.states_checked,
                     r.elapsed.as_secs_f64(),
                     sortnet::simd_level(),
-                    if red { format!(" never_swaps={:?}", r.never_swaps) } else { String::new() }
+                    if red {
+                        format!(" never_swaps={:?}", r.never_swaps)
+                    } else {
+                        String::new()
+                    }
                 );
                 if let Some(x) = r.counterexample {
-                    let bits: String = (0..net.channels()).map(|c| if (x >> c) & 1 == 1 { '1' } else { '0' }).collect();
+                    let bits: String = (0..net.channels())
+                        .map(|c| if (x >> c) & 1 == 1 { '1' } else { '0' })
+                        .collect();
                     println!("  counterexample input (channel 0 first): {bits}");
                 }
                 ok &= r.sorts;
             }
-            if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+            if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         "info" => {
             for path in positional(rest) {
@@ -106,7 +122,10 @@ fn main() -> ExitCode {
         "gen" => {
             let p = positional(rest);
             let kind = p.first().map(|s| s.as_str()).unwrap_or("batcher");
-            let n: usize = p.get(1).and_then(|s| s.parse().ok()).unwrap_or_else(|| die("gen <kind> <n>"));
+            let n: usize = p
+                .get(1)
+                .and_then(|s| s.parse().ok())
+                .unwrap_or_else(|| die("gen <kind> <n>"));
             let net = match kind {
                 "batcher" => batcher_odd_even(n),
                 "bitonic" => bitonic(n),
@@ -123,7 +142,12 @@ fn main() -> ExitCode {
                 die("not a sorting network");
             }
             let pruned = net.without(&r.never_swaps);
-            eprintln!("removed {} never-swapping comparators: size {} -> {}", r.never_swaps.len(), net.size(), pruned.size());
+            eprintln!(
+                "removed {} never-swapping comparators: size {} -> {}",
+                r.never_swaps.len(),
+                net.size(),
+                pruned.size()
+            );
             print!("{pruned}");
             ExitCode::SUCCESS
         }
@@ -152,15 +176,27 @@ fn main() -> ExitCode {
                     "{path}: n={n} depth={d} size={s} verified={} best_known_depth={} -> {}",
                     r.sorts,
                     ub.map(|u| u.to_string()).unwrap_or("-".into()),
-                    if r.sorts { sortnet::records::classify(n, d, s) } else { "INVALID" }
+                    if r.sorts {
+                        sortnet::records::classify(n, d, s)
+                    } else {
+                        "INVALID"
+                    }
                 );
                 ok &= r.sorts;
             }
-            if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+            if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         "selftest" => {
             let ok = sortnet::selftest::run(opt(rest, "--n").unwrap_or(10_000_000usize));
-            if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+            if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         "bench" => sortnet_bench(flag(rest, "--quick")),
         "search" => sortnet::search::cli::run(rest),
@@ -169,7 +205,14 @@ fn main() -> ExitCode {
 }
 
 fn sortnet_bench(quick: bool) -> ExitCode {
-    let min = std::env::var("SORTNET_MIN_SPEEDUP").ok().and_then(|v| v.parse().ok()).unwrap_or(5.0);
+    let min = std::env::var("SORTNET_MIN_SPEEDUP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5.0);
     let ok = sortnet::bench::run(quick, min);
-    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }

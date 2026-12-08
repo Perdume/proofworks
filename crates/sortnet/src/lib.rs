@@ -16,14 +16,14 @@
 #![warn(missing_docs)]
 
 mod arch;
+pub mod bench;
 pub mod kernels;
 pub mod network;
-pub mod records;
 pub mod networks;
+pub mod records;
 pub mod search;
 pub mod selftest;
 pub mod verify;
-pub mod bench;
 
 pub use arch::simd_level;
 pub use network::{Comparator, Network, NetworkError, batcher_odd_even, bitonic};

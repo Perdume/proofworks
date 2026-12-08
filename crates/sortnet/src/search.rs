@@ -87,7 +87,11 @@ pub fn outputs(net: &Network) -> VecSet {
         touched.sort_unstable();
         touched.dedup();
         for id in touched {
-            let cmps: Vec<Comparator> = layer.iter().copied().filter(|&(i, _)| comp[i as usize] == id).collect();
+            let cmps: Vec<Comparator> = layer
+                .iter()
+                .copied()
+                .filter(|&(i, _)| comp[i as usize] == id)
+                .collect();
             let s = sets[id].take().unwrap();
             sets[id] = Some(apply_layer(&s, &cmps));
         }
@@ -185,7 +189,13 @@ pub fn all_vectors(n: usize) -> VecSet {
 /// `depth` layers; each layer is built by [`beam_layer`] (symmetric under `tau` if given) from
 /// each of the `beam` best prefixes of the previous depth, and the `beam` prefixes with the
 /// fewest outputs (distinct by [`signature`]) survive. Returns `(prefix, outputs)` best first.
-pub fn grow_prefixes(n: usize, depth: usize, beam: usize, tau: Option<&[u8]>, threads: usize) -> Vec<(Network, VecSet)> {
+pub fn grow_prefixes(
+    n: usize,
+    depth: usize,
+    beam: usize,
+    tau: Option<&[u8]>,
+    threads: usize,
+) -> Vec<(Network, VecSet)> {
     grow_from(Network::empty(n), depth, beam, tau, threads)
 }
 
@@ -211,7 +221,13 @@ pub fn symmetric_first_layer(n: usize, k: usize) -> Network {
 }
 
 /// [`grow_prefixes`] starting from a given prefix (e.g. a fixed first layer).
-pub fn grow_from(start: Network, depth: usize, beam: usize, tau: Option<&[u8]>, threads: usize) -> Vec<(Network, VecSet)> {
+pub fn grow_from(
+    start: Network,
+    depth: usize,
+    beam: usize,
+    tau: Option<&[u8]>,
+    threads: usize,
+) -> Vec<(Network, VecSet)> {
     let n = start.channels();
     let set0 = outputs(&start);
     let mut level: Vec<(Network, VecSet)> = vec![(start.clone(), set0)];
@@ -286,9 +302,19 @@ pub struct Partial {
 /// output set closed under `v -> tau(not v)`), keep the `beam` partial layers with the fewest
 /// outputs (ties: more comparators), and stop when no addition helps. `tau = None` adds single
 /// comparators.
-pub fn beam_layer(n: usize, base: &[u64], beam: usize, tau: Option<&[u8]>, threads: usize) -> Vec<Partial> {
-    let mirror = |(i, j): Comparator| -> Option<Comparator> { tau.map(|t| (t[j as usize], t[i as usize])) };
-    let mut frontier = vec![Partial { layer: Vec::new(), set: base.to_vec() }];
+pub fn beam_layer(
+    n: usize,
+    base: &[u64],
+    beam: usize,
+    tau: Option<&[u8]>,
+    threads: usize,
+) -> Vec<Partial> {
+    let mirror =
+        |(i, j): Comparator| -> Option<Comparator> { tau.map(|t| (t[j as usize], t[i as usize])) };
+    let mut frontier = vec![Partial {
+        layer: Vec::new(),
+        set: base.to_vec(),
+    }];
     let mut seen: HashSet<Vec<u64>> = HashSet::new();
     seen.insert(signature(base, n));
     let mut all = frontier.clone();
@@ -365,7 +391,11 @@ pub fn beam_layer(n: usize, base: &[u64], beam: usize, tau: Option<&[u8]>, threa
         if children.is_empty() {
             break;
         }
-        children.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.layer.len().cmp(&a.1.layer.len())).then(a.1.layer.cmp(&b.1.layer)));
+        children.sort_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then(b.1.layer.len().cmp(&a.1.layer.len()))
+                .then(a.1.layer.cmp(&b.1.layer))
+        });
         let mut next = Vec::new();
         for (_, p) in children {
             if next.len() >= beam {
@@ -382,7 +412,12 @@ pub fn beam_layer(n: usize, base: &[u64], beam: usize, tau: Option<&[u8]>, threa
         all.extend(next.iter().cloned());
         frontier = next;
     }
-    all.sort_by(|a, b| a.set.len().cmp(&b.set.len()).then(b.layer.len().cmp(&a.layer.len())));
+    all.sort_by(|a, b| {
+        a.set
+            .len()
+            .cmp(&b.set.len())
+            .then(b.layer.len().cmp(&a.layer.len()))
+    });
     all.truncate(beam);
     all
 }
@@ -405,7 +440,11 @@ pub fn window_permutation(set: &[u64], n: usize, tau: Option<&[u8]>) -> Vec<u8> 
             .filter(|&c| (tau[c] as usize) > c)
             .map(|c| {
                 let m = tau[c] as usize;
-                if col[c] <= col[m] { (col[c], c, m) } else { (col[m], m, c) }
+                if col[c] <= col[m] {
+                    (col[c], c, m)
+                } else {
+                    (col[m], m, c)
+                }
             })
             .collect();
         pairs.sort_unstable();
@@ -414,7 +453,10 @@ pub fn window_permutation(set: &[u64], n: usize, tau: Option<&[u8]>) -> Vec<u8> 
             perm[bot] = (n - 1 - pos) as u8;
         }
         let fixed: Vec<usize> = (0..n).filter(|&c| tau[c] as usize == c).collect();
-        assert!(fixed.len() <= n % 2, "mirror involution may fix at most n % 2 channels");
+        assert!(
+            fixed.len() <= n % 2,
+            "mirror involution may fix at most n % 2 channels"
+        );
         if let Some(&f) = fixed.first() {
             perm[f] = (n / 2) as u8;
         }
@@ -592,10 +634,15 @@ impl Builder {
 
 /// Encode "a comparator network of `opts.depth` layers sorts every vector in `set`" (vectors
 /// are already in the channel order the suffix works in).
+#[allow(clippy::needless_range_loop)]
 pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
     let d = opts.depth;
     let r = |c: usize| n - 1 - c;
-    let mut b = Builder { vars: 0, lits: Vec::new(), clauses: 0 };
+    let mut b = Builder {
+        vars: 0,
+        lits: Vec::new(),
+        clauses: 0,
+    };
     // comparator variables
     let allowed = |k: usize, i: usize, j: usize| -> bool {
         if !opts.end_constraints {
@@ -734,7 +781,11 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
         }
     }
     // vectors
-    let mut vecs: Vec<u64> = set.iter().copied().filter(|&v| !is_sorted_vec(v, n)).collect();
+    let mut vecs: Vec<u64> = set
+        .iter()
+        .copied()
+        .filter(|&v| !is_sorted_vec(v, n))
+        .collect();
     if opts.symmetric && opts.dual_reduction {
         vecs.retain(|&v| v <= dual(v, n));
     }
@@ -747,7 +798,9 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
             continue;
         }
         window_total += hi - lo + 1;
-        let mut x: Vec<L> = (0..n).map(|c| if (v >> c) & 1 == 1 { L::T } else { L::F }).collect();
+        let mut x: Vec<L> = (0..n)
+            .map(|c| if (v >> c) & 1 == 1 { L::T } else { L::F })
+            .collect();
         for k in 0..d {
             let last = k + 1 == d;
             let y: Vec<L> = (0..n)
@@ -790,7 +843,14 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
             x = y;
         }
     }
-    Cnf { vars: b.vars, lits: b.lits, clauses: b.clauses, gmap, vectors: vecs.len(), window_total }
+    Cnf {
+        vars: b.vars,
+        lits: b.lits,
+        clauses: b.clauses,
+        gmap,
+        vectors: vecs.len(),
+        window_total,
+    }
 }
 
 impl Cnf {

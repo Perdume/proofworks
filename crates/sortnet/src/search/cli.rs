@@ -19,7 +19,10 @@ fn die(msg: &str) -> ! {
 }
 
 fn opt(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
 }
 
 fn flag(args: &[String], name: &str) -> bool {
@@ -27,7 +30,16 @@ fn flag(args: &[String], name: &str) -> bool {
 }
 
 fn positional(args: &[String]) -> Vec<String> {
-    let takes = ["--beam", "--keep", "--threads", "--out", "--depth", "--tau", "--first-k"];
+    let takes = [
+        "--beam",
+        "--keep",
+        "--threads",
+        "--out",
+        "--depth",
+        "--tau",
+        "--first-k",
+        "--from",
+    ];
     let mut out = Vec::new();
     let mut skip = false;
     for a in args {
@@ -58,11 +70,18 @@ pub fn tau_spec(spec: &str, n: usize) -> Vec<u8> {
     if let Some(k) = spec.strip_prefix("hyper") {
         let d = n.trailing_zeros();
         let k: usize = k.parse().unwrap_or_else(|_| die("hyper<k>"));
-        let t = hypercube_involutions(d).get(k).unwrap_or_else(|| die("too many swaps")).1.clone();
+        let t = hypercube_involutions(d)
+            .get(k)
+            .unwrap_or_else(|| die("too many swaps"))
+            .1
+            .clone();
         check_tau(&t, n);
         return t;
     }
-    let t: Vec<u8> = spec.split(',').map(|x| x.parse().unwrap_or_else(|_| die("bad --tau"))).collect();
+    let t: Vec<u8> = spec
+        .split(',')
+        .map(|x| x.parse().unwrap_or_else(|_| die("bad --tau")))
+        .collect();
     check_tau(&t, n);
     t
 }
@@ -75,14 +94,29 @@ fn check_tau(t: &[u8], n: usize) {
     }
     let fixed = (0..n).filter(|&c| t[c] as usize == c).count();
     if fixed > n % 2 {
-        die(&format!("--tau has {fixed} fixed channels; a mirror may fix at most {}", n % 2));
+        die(&format!(
+            "--tau has {fixed} fixed channels; a mirror may fix at most {}",
+            n % 2
+        ));
     }
 }
 
 /// Build a prefix from a spec string.
 pub fn prefix_spec(spec: &str) -> Network {
+    if let Some(rest) = spec.strip_prefix("head") {
+        // head<k>:<spec> = first k layers of <spec>
+        if let Some((k, inner)) = rest.split_once(':') {
+            if let Ok(k) = k.parse::<usize>() {
+                let net = prefix_spec(inner);
+                let layers = net.layers().iter().take(k).cloned().collect();
+                return Network::from_layers(net.channels(), layers).unwrap();
+            }
+        }
+    }
     if let Some(rest) = spec.strip_prefix("nest:") {
-        let (a, b) = rest.split_once('+').unwrap_or_else(|| die("nest:<outer>+<inner>"));
+        let (a, b) = rest
+            .split_once('+')
+            .unwrap_or_else(|| die("nest:<outer>+<inner>"));
         return nest(&prefix_spec(a), &prefix_spec(b));
     }
     if let Some(rest) = spec.strip_prefix("stack:") {
@@ -104,15 +138,24 @@ pub fn prefix_spec(spec: &str) -> Network {
 
 /// Entry point for `sortnet search`.
 pub fn run(args: &[String]) -> ExitCode {
-    let Some(cmd) = args.first() else { die("outputs|prefix|encode|decode") };
+    let Some(cmd) = args.first() else {
+        die("outputs|prefix|encode|decode")
+    };
     let rest = &args[1..];
     let pos = positional(rest);
     let threads: usize = opt(rest, "--threads")
         .map(|t| t.parse().unwrap_or_else(|_| die("--threads")))
-        .unwrap_or_else(|| std::thread::available_parallelism().map(|p| p.get()).unwrap_or(1));
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|p| p.get())
+                .unwrap_or(1)
+        });
     match cmd.as_str() {
         "outputs" => {
-            let net = prefix_spec(&format!("file:{}", pos.first().unwrap_or_else(|| die("outputs <net>"))));
+            let net = prefix_spec(&format!(
+                "file:{}",
+                pos.first().unwrap_or_else(|| die("outputs <net>"))
+            ));
             let t = std::time::Instant::now();
             let o = outputs(&net);
             let n = net.channels();
@@ -130,23 +173,42 @@ pub fn run(args: &[String]) -> ExitCode {
             let spec = pos.first().unwrap_or_else(|| die("prefix <spec>"));
             let base = prefix_spec(spec);
             let n = base.channels();
-            let beam: usize = opt(rest, "--beam").map(|b| b.parse().unwrap()).unwrap_or(64);
+            let beam: usize = opt(rest, "--beam")
+                .map(|b| b.parse().unwrap())
+                .unwrap_or(64);
             let keep: usize = opt(rest, "--keep").map(|b| b.parse().unwrap()).unwrap_or(8);
             let tau: Option<Vec<u8>> = if flag(rest, "--asym") {
                 None
             } else {
-                Some(opt(rest, "--tau").map(|t| tau_spec(&t, n)).unwrap_or_else(|| reflection(n)))
+                Some(
+                    opt(rest, "--tau")
+                        .map(|t| tau_spec(&t, n))
+                        .unwrap_or_else(|| reflection(n)),
+                )
             };
             let t = std::time::Instant::now();
             let o = outputs(&base);
-            println!("base {spec}: n={n} depth={} outputs={} ({:.2}s)", base.depth(), o.len(), t.elapsed().as_secs_f64());
+            println!(
+                "base {spec}: n={n} depth={} outputs={} ({:.2}s)",
+                base.depth(),
+                o.len(),
+                t.elapsed().as_secs_f64()
+            );
             if let Some(t) = &tau {
                 if !closed_under(&o, n, t) {
                     die("base outputs are not closed under the chosen involution");
                 }
             }
             let res = beam_layer(n, &o, beam, tau.as_deref(), threads);
-            println!("beam={beam} tau={:?}: {:.2}s", opt(rest, "--tau").unwrap_or_else(|| if tau.is_some() { "refl".into() } else { "none".into() }), t.elapsed().as_secs_f64());
+            println!(
+                "beam={beam} tau={:?}: {:.2}s",
+                opt(rest, "--tau").unwrap_or_else(|| if tau.is_some() {
+                    "refl".into()
+                } else {
+                    "none".into()
+                }),
+                t.elapsed().as_secs_f64()
+            );
             let out = opt(rest, "--out");
             if let Some(dir) = &out {
                 std::fs::create_dir_all(dir).unwrap_or_else(|e| die(&format!("{dir}: {e}")));
@@ -156,11 +218,23 @@ pub fn run(args: &[String]) -> ExitCode {
                 layers.push(p.layer.clone());
                 let net = Network::from_layers(n, layers).unwrap();
                 let uns = p.set.iter().filter(|&&v| !is_sorted_vec(v, n)).count();
-                println!("  #{rank}: outputs={} unsorted={} layer({} cmp)={:?}", p.set.len(), uns, p.layer.len(), p.layer);
+                println!(
+                    "  #{rank}: outputs={} unsorted={} layer({} cmp)={:?}",
+                    p.set.len(),
+                    uns,
+                    p.layer.len(),
+                    p.layer
+                );
                 if let Some(dir) = &out {
                     let path = format!("{dir}/p{rank:02}_o{}.txt", p.set.len());
-                    std::fs::write(&path, format!("# prefix {spec} + beam layer, outputs={}\n{net}", p.set.len()))
-                        .unwrap_or_else(|e| die(&format!("{path}: {e}")));
+                    std::fs::write(
+                        &path,
+                        format!(
+                            "# prefix {spec} + beam layer, outputs={}\n{net}",
+                            p.set.len()
+                        ),
+                    )
+                    .unwrap_or_else(|e| die(&format!("{path}: {e}")));
                 }
             }
             ExitCode::SUCCESS
@@ -195,22 +269,57 @@ pub fn run(args: &[String]) -> ExitCode {
         }
         "grow" => {
             // sortnet search grow <n> --depth D --beam B [--asym] [--keep K] [--out DIR]
-            let n: usize = pos.first().unwrap_or_else(|| die("grow <n>")).parse().unwrap();
-            let depth: usize = opt(rest, "--depth").map(|d| d.parse().unwrap()).unwrap_or(5);
-            let beam: usize = opt(rest, "--beam").map(|b| b.parse().unwrap()).unwrap_or(16);
-            let keep: usize = opt(rest, "--keep").map(|b| b.parse().unwrap()).unwrap_or(8);
-            let tau = if flag(rest, "--asym") { None } else { Some(reflection(n)) };
-            let t = std::time::Instant::now();
-            let res = match opt(rest, "--first-k") {
-                Some(k) => grow_from(symmetric_first_layer(n, k.parse().unwrap()), depth, beam, tau.as_deref(), threads),
-                None => grow_prefixes(n, depth, beam, tau.as_deref(), threads),
+            let from = opt(rest, "--from").map(|f| prefix_spec(&f));
+            let n: usize = match &from {
+                Some(f) => f.channels(),
+                None => pos
+                    .first()
+                    .unwrap_or_else(|| die("grow <n>"))
+                    .parse()
+                    .unwrap(),
             };
-            println!("grow n={n} depth={depth} beam={beam} symmetric={}: {:.1}s", tau.is_some(), t.elapsed().as_secs_f64());
+            let depth: usize = opt(rest, "--depth")
+                .map(|d| d.parse().unwrap())
+                .unwrap_or(5);
+            let beam: usize = opt(rest, "--beam")
+                .map(|b| b.parse().unwrap())
+                .unwrap_or(16);
+            let keep: usize = opt(rest, "--keep").map(|b| b.parse().unwrap()).unwrap_or(8);
+            let tau = if flag(rest, "--asym") {
+                None
+            } else {
+                Some(reflection(n))
+            };
+            let t = std::time::Instant::now();
+            let res = match (from, opt(rest, "--first-k")) {
+                (Some(f), _) => grow_from(f, depth, beam, tau.as_deref(), threads),
+                (None, k) => match k {
+                    Some(k) => grow_from(
+                        symmetric_first_layer(n, k.parse().unwrap()),
+                        depth,
+                        beam,
+                        tau.as_deref(),
+                        threads,
+                    ),
+                    None => grow_prefixes(n, depth, beam, tau.as_deref(), threads),
+                },
+            };
+            println!(
+                "grow n={n} depth={depth} beam={beam} symmetric={}: {:.1}s",
+                tau.is_some(),
+                t.elapsed().as_secs_f64()
+            );
             if let Some(dir) = opt(rest, "--out") {
                 std::fs::create_dir_all(&dir).unwrap();
                 for (rank, (net, set)) in res.iter().take(keep).enumerate() {
-                    let tag = opt(rest, "--first-k").map(|k| format!("_k{k}")).unwrap_or_default();
-                    std::fs::write(format!("{dir}/n{n}_d{depth}{tag}_r{rank:02}_o{}.txt", set.len()), net.to_string()).unwrap();
+                    let tag = opt(rest, "--first-k")
+                        .map(|k| format!("_k{k}"))
+                        .unwrap_or_default();
+                    std::fs::write(
+                        format!("{dir}/n{n}_d{depth}{tag}_r{rank:02}_o{}.txt", set.len()),
+                        net.to_string(),
+                    )
+                    .unwrap();
                 }
             }
             for (rank, (net, set)) in res.iter().take(keep).enumerate() {
@@ -221,7 +330,10 @@ pub fn run(args: &[String]) -> ExitCode {
         "encode" => {
             let prefix = load(pos.first().unwrap_or_else(|| die("encode <prefix>")));
             let n = prefix.channels();
-            let depth: usize = opt(rest, "--depth").unwrap_or_else(|| die("--depth")).parse().unwrap();
+            let depth: usize = opt(rest, "--depth")
+                .unwrap_or_else(|| die("--depth"))
+                .parse()
+                .unwrap();
             let base = opt(rest, "--out").unwrap_or_else(|| die("--out"));
             let opts = EncodeOptions {
                 depth,
@@ -242,11 +354,16 @@ pub fn run(args: &[String]) -> ExitCode {
             };
             if let Some(t) = &tau {
                 if !closed_under(&o, n, t) {
-                    die("prefix outputs are not closed under the chosen involution; use --asym or another --tau");
+                    die(
+                        "prefix outputs are not closed under the chosen involution; use --asym or another --tau",
+                    );
                 }
             }
             let perm = if flag(rest, "--noperm") {
-                if tau.as_deref().is_some_and(|t| t != reflection(n).as_slice()) {
+                if tau
+                    .as_deref()
+                    .is_some_and(|t| t != reflection(n).as_slice())
+                {
                     die("--noperm needs the plain reflection");
                 }
                 (0..n as u8).collect()
@@ -264,11 +381,19 @@ pub fn run(args: &[String]) -> ExitCode {
             }
             std::fs::write(format!("{base}.lits"), bin).unwrap_or_else(|e| die(&e.to_string()));
             if flag(rest, "--dimacs") {
-                std::fs::write(format!("{base}.cnf"), cnf.dimacs()).unwrap_or_else(|e| die(&e.to_string()));
+                std::fs::write(format!("{base}.cnf"), cnf.dimacs())
+                    .unwrap_or_else(|e| die(&e.to_string()));
             }
             let mut m = String::new();
             let _ = writeln!(m, "n {n}\ndepth {depth}");
-            let _ = writeln!(m, "perm {}", perm.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(" "));
+            let _ = writeln!(
+                m,
+                "perm {}",
+                perm.iter()
+                    .map(|p| p.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
             for &(k, i, j, v) in &cnf.gmap {
                 let _ = writeln!(m, "g {k} {i} {j} {v}");
             }
@@ -306,7 +431,9 @@ pub fn run(args: &[String]) -> ExitCode {
                 let f: Vec<&str> = line.split_whitespace().collect();
                 match f.first().copied() {
                     Some("depth") => depth = f[1].parse().unwrap(),
-                    Some("perm") => perm = f[1..].iter().map(|x| x.parse::<u8>().unwrap()).collect(),
+                    Some("perm") => {
+                        perm = f[1..].iter().map(|x| x.parse::<u8>().unwrap()).collect()
+                    }
                     Some("g") => gmap.push((
                         f[1].parse::<usize>().unwrap(),
                         f[2].parse::<u8>().unwrap(),
@@ -316,12 +443,22 @@ pub fn run(args: &[String]) -> ExitCode {
                     _ => {}
                 }
             }
-            let cnf = Cnf { vars: 0, lits: Vec::new(), clauses: 0, gmap, vectors: 0, window_total: 0 };
+            let cnf = Cnf {
+                vars: 0,
+                lits: Vec::new(),
+                clauses: 0,
+                gmap,
+                vectors: 0,
+                window_total: 0,
+            };
             let suffix = cnf.decode(depth, n, &truth);
             let full = assemble(&prefix, &perm, &suffix);
             let r = verify_with(&full, threads, true);
             if !r.sorts {
-                println!("decoded network does NOT sort (counterexample {:?})", r.counterexample);
+                println!(
+                    "decoded network does NOT sort (counterexample {:?})",
+                    r.counterexample
+                );
                 return ExitCode::FAILURE;
             }
             let pruned = full.without(&r.never_swaps).untangle();

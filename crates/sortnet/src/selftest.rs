@@ -7,7 +7,9 @@
 use crate::kernels::{Key, batch_sort, batch_top_k, sort_small};
 
 fn lcg(s: &mut u64) -> u64 {
-    *s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    *s = s
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407);
     *s >> 11
 }
 
@@ -62,9 +64,15 @@ fn zero_one<const N: usize>() -> bool {
     true
 }
 
-fn random_batch<T: Key + Bits, const N: usize>(count: usize, seed: u64, make: impl Fn(&mut u64) -> T) -> bool {
+fn random_batch<T: Key + Bits, const N: usize>(
+    count: usize,
+    seed: u64,
+    make: impl Fn(&mut u64) -> T,
+) -> bool {
     let mut s = seed;
-    let mut arrays: Vec<[T; N]> = (0..count).map(|_| std::array::from_fn(|_| make(&mut s))).collect();
+    let mut arrays: Vec<[T; N]> = (0..count)
+        .map(|_| std::array::from_fn(|_| make(&mut s)))
+        .collect();
     let mut expect = arrays.clone();
     for a in expect.iter_mut() {
         reference(a);
@@ -75,11 +83,17 @@ fn random_batch<T: Key + Bits, const N: usize>(count: usize, seed: u64, make: im
     batch_top_k(&mut topk, k);
     for i in 0..count {
         if !same(&arrays[i], &expect[i]) {
-            println!("  batch_sort {} x{N} mismatch at array {i}", std::any::type_name::<T>());
+            println!(
+                "  batch_sort {} x{N} mismatch at array {i}",
+                std::any::type_name::<T>()
+            );
             return false;
         }
         if !same(&topk[i][..k], &expect[i][..k]) {
-            println!("  batch_top_k {} x{N} k={k} mismatch at array {i}", std::any::type_name::<T>());
+            println!(
+                "  batch_top_k {} x{N} k={k} mismatch at array {i}",
+                std::any::type_name::<T>()
+            );
             return false;
         }
     }
@@ -87,7 +101,16 @@ fn random_batch<T: Key + Bits, const N: usize>(count: usize, seed: u64, make: im
 }
 
 fn special_f32(s: &mut u64) -> f32 {
-    const SPECIAL: [f32; 8] = [0.0, -0.0, f32::INFINITY, f32::NEG_INFINITY, f32::NAN, 1.0, -1.0, f32::MIN_POSITIVE];
+    const SPECIAL: [f32; 8] = [
+        0.0,
+        -0.0,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::NAN,
+        1.0,
+        -1.0,
+        f32::MIN_POSITIVE,
+    ];
     let r = lcg(s);
     if r % 8 == 0 {
         let x = SPECIAL[(r >> 3) as usize % 8];
@@ -103,7 +126,10 @@ pub fn run(count: usize) -> bool {
     let mut ok = true;
     macro_rules! zo { ($($n:literal),*) => {$( ok &= zero_one::<$n>(); )*}; }
     zo!(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
-    println!("selftest: all 0-1 inputs for n=1..16 (sort_small + batch_sort): {}", if ok { "ok" } else { "FAIL" });
+    println!(
+        "selftest: all 0-1 inputs for n=1..16 (sort_small + batch_sort): {}",
+        if ok { "ok" } else { "FAIL" }
+    );
     let per = (count / 8).max(1);
     let mut r = true;
     r &= random_batch::<u32, 32>(per, 1, |s| (lcg(s) % 1000) as u32);
