@@ -1,0 +1,20 @@
+P0: a0, a1, a2
+P1: a0, a1, a2
+P2: a0, a1, a2
+P3: a0, a1, a2
+P4: a0, a1, a2
+P5: a0, a1, a2
+P6: a0, a1
+P7: a0, a1
+P8: a0, a1
+P9: a0, a1
+P10: a0, a1
+P11: a0, a1
+P12: a0, a1
+P13: a0, a1
+
+NOT ([P0] = "a0" AND [P1] = "a0");
+NOT ([P2] = "a2" AND [P3] = "a1");
+NOT ([P6] = "a0" AND [P7] = "a0" AND [P8] = "a1");
+NOT ([P9] = "a1" AND [P10] = "a1");
+NOT ([P4] = "a0" AND [P11] = "a0" AND [P12] = "a0");

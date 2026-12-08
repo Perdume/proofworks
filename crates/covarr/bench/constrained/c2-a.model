@@ -1,0 +1,31 @@
+P0: a0, a1, a2
+P1: a0, a1, a2
+P2: a0, a1, a2
+P3: a0, a1, a2
+P4: a0, a1, a2
+P5: a0, a1, a2
+P6: a0, a1, a2
+P7: a0, a1, a2
+P8: a0, a1, a2
+P9: a0, a1, a2
+P10: a0, a1, a2
+P11: a0, a1, a2
+P12: a0, a1, a2
+P13: a0, a1, a2
+P14: a0, a1, a2
+P15: a0, a1, a2
+P16: a0, a1, a2
+P17: a0, a1, a2
+P18: a0, a1, a2
+P19: a0, a1, a2
+
+NOT ([P0] = "a0" AND [P1] = "a0");
+NOT ([P2] = "a1" AND [P3] = "a2");
+NOT ([P4] = "a0" AND [P5] = "a0");
+NOT ([P6] = "a2" AND [P7] = "a2");
+NOT ([P8] = "a1" AND [P9] = "a1");
+NOT ([P10] = "a0" AND [P11] = "a2");
+NOT ([P12] = "a1" AND [P13] = "a0");
+NOT ([P14] = "a2" AND [P15] = "a1");
+NOT ([P16] = "a0" AND [P17] = "a1");
+NOT ([P18] = "a2" AND [P19] = "a0");

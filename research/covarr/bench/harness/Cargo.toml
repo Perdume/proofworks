@@ -1,0 +1,15 @@
+# Benchmark harness: runs the Rust baselines (pict-engine = Rust port of
+# Microsoft PICT, lattice-engine) on bench/instances.tsv and checks every
+# result with covarr's verifier. Research only; not part of the workspace.
+[package]
+name = "covarr-bench-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+covarr = { path = "../../../../crates/covarr" }
+pict-engine = "=0.1.0"
+lattice-engine = { version = "=0.1.0", default-features = false }
