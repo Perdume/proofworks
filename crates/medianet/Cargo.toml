@@ -1,0 +1,25 @@
+[package]
+name = "medianet"
+version = "0.1.0"
+description = "Zero-dependency SIMD median filters built from machine-verified min/max kernels"
+edition.workspace = true
+# avx512 target features are stable from 1.89; the rest of the workspace needs only 1.85.
+rust-version = "1.89"
+license.workspace = true
+repository.workspace = true
+publish = false
+build = "build.rs"
+keywords = ["median", "filter", "simd", "sorting-network", "image"]
+categories = ["multimedia::images", "no-std", "algorithms"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# `std` adds runtime CPU feature detection (AVX2 / AVX-512BW dispatch) and the CLI.
+std = []
+
+[[bin]]
+name = "medianet"
+path = "src/bin/medianet.rs"
+required-features = ["std"]
