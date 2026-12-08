@@ -1,0 +1,16 @@
+throughput zips/s: {'cd-python': 67531, 'unzip': 322, 'cd-go': 91754, 'cd-rust': 118361, 'cd-yauzl': 4849, 'stream-lfh': 164186}
+zips=2000 desync=1750 (87.5%) classes=7
+  250  LFH!=CD-name           cd-go+cd-python+cd-rust+cd-yauzl+unzip=[EVILN.sh] vs stream-lfh=[goodN.txt]
+  250  extra-LFH-not-in-CD    cd-go+cd-python+cd-rust+cd-yauzl+unzip=[goodN.txt] vs stream-lfh=[goodN.txt,EVILN.sh]
+  250  CD-entry-no-LFH        cd-go+cd-python+cd-yauzl+unzip=[goodN.txt,EVILN.sh] vs stream-lfh=[goodN.txt]
+  250  EOCD-in-comment        cd-go+cd-python+cd-rust+cd-yauzl=[] vs stream-lfh=[goodN.txt] vs unzip=[Empty zipfile.]
+  250  prepended-junk         cd-go+cd-python+cd-rust+cd-yauzl+unzip=[goodN.txt] vs stream-lfh=[]
+  250  double-EOCD            cd-go+cd-python+cd-rust+cd-yauzl=[] vs stream-lfh=[goodN.txt] vs unzip=[Empty zipfile.]
+  250  EOCD-count-mismatch    cd-python+stream-lfh=[goodN.txt,EVILN.sh] vs cd-rust+cd-yauzl=[goodN.txt]
+EX LFH!=CD-name {"cd-python": ["EVIL1.sh"], "unzip": ["EVIL1.sh"], "cd-go": ["EVIL1.sh"], "cd-rust": ["EVIL1.sh"], "cd-yauzl": ["EVIL1.sh"], "stream-lfh": ["good1.txt"]}
+EX extra-LFH-not-in-CD {"cd-python": ["good2.txt"], "unzip": ["good2.txt"], "cd-go": ["good2.txt"], "cd-rust": ["good2.txt"], "cd-yauzl": ["good2.txt"], "stream-lfh": ["good2.txt", "EVIL2.sh"]}
+EX CD-entry-no-LFH {"cd-python": ["good3.txt", "EVIL3.sh"], "unzip": ["good3.txt", "EVIL3.sh"], "cd-go": ["good3.txt", "EVIL3.sh"], "cd-yauzl": ["good3.txt", "EVIL3.sh"], "stream-lfh": ["good3.txt"]}
+EX EOCD-in-comment {"cd-python": [], "unzip": ["Empty zipfile."], "cd-go": [], "cd-rust": [], "cd-yauzl": [], "stream-lfh": ["good4.txt"]}
+EX prepended-junk {"cd-python": ["good5.txt"], "unzip": ["good5.txt"], "cd-go": ["good5.txt"], "cd-rust": ["good5.txt"], "cd-yauzl": ["good5.txt"], "stream-lfh": []}
+EX double-EOCD {"cd-python": [], "unzip": ["Empty zipfile."], "cd-go": [], "cd-rust": [], "cd-yauzl": [], "stream-lfh": ["good6.txt"]}
+EX EOCD-count-mismatch {"cd-python": ["good7.txt", "EVIL7.sh"], "cd-rust": ["good7.txt"], "cd-yauzl": ["good7.txt"], "stream-lfh": ["good7.txt", "EVIL7.sh"]}

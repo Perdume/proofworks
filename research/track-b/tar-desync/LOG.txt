@@ -1,0 +1,32 @@
+throughput archives/s: {'python': 12435, 'gnu': 355, 'go': 47039, 'rust': 111978, 'node': 16808}
+archives=3000 desync=1000 (33.3%) distinct (shape, split) classes=24
+  167  csum signed=True             node | python+gnu+go
+  143  pax-then-gnuL                gnu+go+rust | python
+   81  pax-size ps=False hs=False   node | python
+   64  pax-size ps=False hs=True    node | python
+   54  csum signed=True             node | python+gnu
+   47  pax-then-gnuL                gnu+rust | python
+   40  type3-nonzero-size           python | rust
+   38  type2-nonzero-size           python | rust
+   36  type6-nonzero-size           python | rust
+   35  type4-nonzero-size           python | rust
+   33  type2-nonzero-size           python+gnu+go | rust
+   32  type5-nonzero-size           python | rust+node
+   31  type1-nonzero-size           python | rust
+   31  type5-nonzero-size           python+gnu+go+node | rust
+   29  type6-nonzero-size           python+gnu+go | rust
+   26  type4-nonzero-size           python+gnu+go | rust
+   23  type3-nonzero-size           python+gnu+go | rust
+   22  type1-nonzero-size           python+gnu+go | rust
+   16  type6-nonzero-size           python+gnu | rust
+   13  type2-nonzero-size           python+gnu | rust
+   12  type1-nonzero-size           python+gnu | rust
+   11  type3-nonzero-size           python+gnu | rust
+   10  type5-nonzero-size           python+gnu+node | rust
+    6  type4-nonzero-size           python+gnu | rust
+EXAMPLE /tmp/tarfz/1.tar csum signed=True eof3 {"python": ["pre", "f1", "post"], "gnu": ["pre", "f1", "post"], "node": ["pre", "SMUG1", "post"]}
+EXAMPLE /tmp/tarfz/12.tar type5-nonzero-size eof2 {"python": ["pre", "f12"], "rust": ["pre", "f12", "post"], "node": ["pre", "f12", "post"]}
+EXAMPLE /tmp/tarfz/13.tar pax-then-gnuL eof3 {"python": ["pre", "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNf13", "SMUG13", "post"], "gnu": ["pre", "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNf13", "post"], "rust": ["pre", "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNf13", "post"]}
+EXAMPLE /tmp/tarfz/14.tar type1-nonzero-size eof3 {"python": ["pre", "f14"], "rust": ["pre", "f14", "post"]}
+EXAMPLE /tmp/tarfz/15.tar type3-nonzero-size eof3 {"python": ["pre", "f15"], "rust": ["pre", "f15", "post"]}
+EXAMPLE /tmp/tarfz/25.tar type2-nonzero-size eof0 {"python": ["pre", "f25", "SMUG25", "post"], "gnu": ["pre", "f25", "SMUG25", "post"], "go": ["pre", "f25", "SMUG25", "post"], "rust": ["pre", "f25", "post"]}

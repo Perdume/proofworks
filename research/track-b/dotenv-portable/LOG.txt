@@ -1,0 +1,24 @@
+EX inline-comment {"python-dotenv": {"A": "1", "B": "2# tight"}, "npm-dotenv": {"A": "1", "B": "2"}, "util.parseEnv": {"A": "1", "B": "2"}, "godotenv": {"A": "1", "B": "2# tight"}, "compose-go": {"A": "1", "B": "2# tight"}}
+EX hash-in-unquoted {"python-dotenv": {"A": "foo#bar", "B": "a b"}, "npm-dotenv": {"A": "foo", "B": "a b"}, "util.parseEnv": {"A": "foo", "B": "a b"}, "godotenv": {"A": "foo#bar", "B": "a b"}, "compose-go": {"A": "foo#bar", "B": "a b"}}
+EX dq-expand {"python-dotenv": {"B": "x", "A": "xy"}, "npm-dotenv": {"B": "x", "A": "${B}y"}, "util.parseEnv": {"A": "${B}y", "B": "x"}, "godotenv": {"A": "xy", "B": "x"}, "compose-go": {"A": "xy", "B": "x"}, "dotenvy": {"B": "x", "A": "xy"}}
+EX sq-no-expand {"python-dotenv": {"B": "x", "A": "xy"}, "npm-dotenv": {"B": "x", "A": "${B}y"}, "util.parseEnv": {"A": "${B}y", "B": "x"}, "godotenv": {"A": "${B}y", "B": "x"}, "compose-go": {"A": "${B}y", "B": "x"}, "dotenvy": {"B": "x", "A": "${B}y"}}
+EX unquoted-expand {"python-dotenv": {"B": "x", "A": "xy"}, "npm-dotenv": {"B": "x", "A": "${B}y"}, "util.parseEnv": {"A": "${B}y", "B": "x"}, "godotenv": {"A": "xy", "B": "x"}, "compose-go": {"A": "xy", "B": "x"}, "dotenvy": {"B": "x", "A": "xy"}}
+EX empty-and-bare {"python-dotenv": {"A": "", "B": "", "C": "3"}, "npm-dotenv": {"A": "", "C": "3"}, "util.parseEnv": {"A": "", "C": "3"}, "compose-go": {"A": "", "C": "3"}}
+EX quote-then-garbage {"python-dotenv": {}, "npm-dotenv": {"A": "\"q\"trail"}, "util.parseEnv": {"A": "q"}, "compose-go": {"A": "q"}, "dotenvy": {"A": "qtrail"}}
+EX colon-and-yaml {"python-dotenv": {"B": "2"}, "npm-dotenv": {"A": "1", "B": "2"}, "util.parseEnv": {"B": "2"}, "godotenv": {"A": "1", "B": "2"}, "compose-go": {"A": "1", "B": "2"}}
+EX escaped-dollar {"python-dotenv": {"B": "x", "A": "\\x"}, "npm-dotenv": {"B": "x", "A": "\\${B}"}, "util.parseEnv": {"A": "\\${B}", "B": "x"}, "godotenv": {"A": "${B}", "B": "x"}, "compose-go": {"A": "\\x", "B": "x"}, "dotenvy": {"B": "x", "A": "${B}"}}
+EX backtick {"python-dotenv": {"A": "`cmd`"}, "npm-dotenv": {"A": "cmd"}, "util.parseEnv": {"A": "cmd"}, "godotenv": {"A": "`cmd`"}, "compose-go": {"A": "`cmd`"}, "dotenvy": {"A": "`cmd`"}}
+EX utf8-bom {"python-dotenv": {"A": "1"}, "npm-dotenv": {"A": "1"}, "util.parseEnv": {"﻿A": "1"}, "compose-go": {"A": "1"}}
+throughput files/s: {'python-dotenv': 4128, 'go(x2)': 75024, 'node(x2)': 23146, 'dotenvy': 211268}
+files=2000 desync=1100 (55.0%)  constructs-with-any-disagreement=11/20
+  100  inline-comment
+  100  hash-in-unquoted
+  100  dq-expand
+  100  sq-no-expand
+  100  unquoted-expand
+  100  empty-and-bare
+  100  quote-then-garbage
+  100  colon-and-yaml
+  100  escaped-dollar
+  100  backtick
+  100  utf8-bom
