@@ -5,3 +5,6 @@
 __pycache__/
 *.pyc
 .DS_Store
+# Zero-dependency workspace: the lockfile lists only our own crates and would
+# only cause merge conflicts between parallel crate branches.
+/Cargo.lock
