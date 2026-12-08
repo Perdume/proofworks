@@ -1,0 +1,8 @@
+{
+  "name": "tarsync-node-oracles",
+  "private": true,
+  "dependencies": {
+    "tar7": "npm:tar@7.5.24",
+    "tar8": "npm:tar@8.1.5"
+  }
+}

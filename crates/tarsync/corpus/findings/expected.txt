@@ -1,0 +1,28 @@
+F1-tarrs-pax-newline.tar
+  g+p+o+7+8    F 'readme.txt' size=1024 mtime=1700000000 ; F 'post.txt' size=5 mtime=1700000000
+  r            F 'readme.txt' size=0 mtime=1700000000 ; F 'smuggled.sh' size=5 mtime=1700000000 ; F 'post.txt' size=5 mtime=1700000000
+F2-tarrs-v7-pax.tar
+  g+p+o+7+8    F 'readme.txt' size=1024 mtime=1700000000 ; F 'post.txt' size=5 mtime=1700000000
+  r            ?x 'PaxHeaders/x' size=0 mtime=1700000000 ; F 'readme.txt' size=0 mtime=1700000000 ; F 'smuggled.sh' size=5 mtime=1700000000 ; F 'post.txt' size=5 mtime=1700000000
+F3-tarrs-pax-mtime.tar
+  g+p+o+7+8    F 'readme.txt' size=6 mtime=1234567890
+  r            F 'readme.txt' size=6 mtime=1700000000
+F4-node7-longname-carryover.tar
+  g+p+o+r+8    F 'pre.txt' size=4 mtime=1700000000 ; F 'long-name-for-the-first-file' size=6 mtime=1700000000 ; F 'second' size=7 mtime=1700000000
+  7            F 'pre.txt' size=4 mtime=1700000000 ; F 'long-name-for-the-first-file' size=7 mtime=1700000000
+F5-node-badsum-resync.tar
+  7+8          F 'hello.txt' size=6 mtime=1700000000 ; F 'smuggled.sh' size=5 mtime=1700000000 ; F 'post.txt' size=5 mtime=1700000000
+  p            F 'hello.txt' size=6 mtime=1700000000
+  r            error: archive header checksum mismatch
+  o            error: archive/tar: invalid tar header
+  g            error: tar: Skipping to next header
+F6-node-gnu-devnums.tar
+  g+p+o+r      C 'null' size=0 mtime=1700000000 dev=1,3
+  7+8          C 'null' size=0 mtime=1700000000 dev=0,0
+F7-gnu-star-times.tar
+  p+o+r+7+8    F 'readme.txt' size=6 mtime=1700000000
+  g            error: tar: Archive contains '1x345670123 ' where numeric time_t value expected
+F8-tarrs-symlink-size.tar
+  g+p+o        S 'link' size=0 mtime=1700000000 ; F 'smuggled.sh' size=5 mtime=1700000000 ; F 'post.txt' size=5 mtime=1700000000
+  r+7          S 'link' size=0 mtime=1700000000 ; F 'post.txt' size=5 mtime=1700000000
+  8            error: TAR_BAD_ARCHIVE: SymbolicLink entry with a body

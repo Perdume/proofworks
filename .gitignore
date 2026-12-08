@@ -8,3 +8,6 @@ __pycache__/
 # Zero-dependency workspace: the lockfile lists only our own crates and would
 # only cause merge conflicts between parallel crate branches.
 /Cargo.lock
+# tarsync oracle builds (research/tarsync/oracles/build.sh)
+/research/tarsync/oracles/bin/
+node_modules/
