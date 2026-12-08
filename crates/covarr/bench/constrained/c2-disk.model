@@ -1,0 +1,11 @@
+P0: a0, a1, a2, a3, a4, a5, a6
+P1: a0, a1, a2, a3, a4, a5, a6
+P2: a0, a1
+P3: a0, a1, a2
+P4: a0, a1, a2, a3, a4, a5, a6, a7
+P5: a0, a1
+
+NOT ([P3] = "a0" AND [P1] = "a4");
+NOT ([P3] = "a0" AND [P1] = "a5");
+NOT ([P3] = "a0" AND [P1] = "a6");
+NOT ([P3] = "a1" AND [P1] = "a6");

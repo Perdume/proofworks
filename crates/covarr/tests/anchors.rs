@@ -1,0 +1,50 @@
+//! Gate 4: known exact covering array numbers are reproduced.
+#![allow(clippy::needless_range_loop)]
+use covarr::anneal::NoStop;
+use covarr::array::Array;
+use covarr::cyclic::{Group, Spec, search};
+use covarr::engine::{Options, Problem, generate};
+use covarr::rng::Rng;
+use covarr::seeds::Constructor;
+use covarr::verify::verify_uniform;
+
+#[test]
+fn can_2_13_3_is_15_by_search() {
+    // No construction gives 15 here: the annealer must find it from the greedy start.
+    let o = Options { seed: 1, max_moves: 4_000_000, constructions: false, ..Default::default() };
+    let out = generate(&Problem::uniform(2, 13, 3), &o, &mut NoStop).unwrap();
+    assert!(verify_uniform(&out.array, 2).ok());
+    assert_eq!(out.array.rows(), 15);
+}
+
+#[test]
+fn can_3_20_2_is_18_by_construction() {
+    // Roux doubling of the 12-run Plackett-Burman design and Kleitman-Spencer CA(6;2,10,2).
+    let b = Constructor::new().best(3, 20, 2).unwrap();
+    assert_eq!(b.array.rows(), 18, "{}", b.how);
+    assert!(verify_uniform(&b.array, 3).ok());
+    let out = generate(&Problem::uniform(3, 20, 2), &Options { max_moves: 100_000, structured_moves: 0, ..Default::default() }, &mut NoStop).unwrap();
+    assert_eq!(out.array.rows(), 18);
+}
+
+#[test]
+fn ca_45_3_14_3_by_affine_symbol_group() {
+    // Best known size (arXiv:2510.17596 lists CAN(3,14,3) = 45): a 7-row base
+    // array developed under AGL(1,3) plus the 3 constant rows, 6*7 + 3 = 45.
+    let spec = Spec { group: Group::Affine, constant_rows: true };
+    let mut rng = Rng::new(1);
+    let a = search(3, 14, 3, spec, 9, 7, 20_000_000, 500_000, &mut rng, &mut NoStop).unwrap();
+    assert_eq!(a.rows(), 45);
+    assert!(verify_uniform(&a, 3).ok());
+}
+
+#[test]
+#[ignore = "CA(32;4,13,2) not found yet (best 33); see catalog/anchors/README.md"]
+fn can_4_13_2_is_32_certificate() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/catalog/anchors/CA_32_4_13_2.ca");
+    let text = std::fs::read_to_string(path).expect("anchor certificate CA_32_4_13_2.ca");
+    let text = text.as_str();
+    let (a, t) = Array::parse_certificate(text).unwrap();
+    assert_eq!((a.rows(), t, a.cols(), a.uniform_level()), (32, 4, 13, Some(2)));
+    assert!(verify_uniform(&a, 4).ok());
+}

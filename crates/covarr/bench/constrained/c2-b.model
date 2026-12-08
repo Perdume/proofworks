@@ -1,0 +1,44 @@
+P0: a0, a1, a2, a3
+P1: a0, a1, a2, a3
+P2: a0, a1, a2, a3
+P3: a0, a1, a2, a3
+P4: a0, a1, a2, a3
+P5: a0, a1, a2
+P6: a0, a1, a2
+P7: a0, a1, a2
+P8: a0, a1, a2
+P9: a0, a1, a2
+P10: a0, a1, a2
+P11: a0, a1, a2
+P12: a0, a1, a2
+P13: a0, a1, a2
+P14: a0, a1, a2
+P15: a0, a1
+P16: a0, a1
+P17: a0, a1
+P18: a0, a1
+P19: a0, a1
+P20: a0, a1
+P21: a0, a1
+P22: a0, a1
+P23: a0, a1
+P24: a0, a1
+
+NOT ([P0] = "a0" AND [P5] = "a0");
+NOT ([P0] = "a1" AND [P6] = "a1");
+NOT ([P1] = "a2" AND [P7] = "a2");
+NOT ([P2] = "a3" AND [P8] = "a0");
+NOT ([P3] = "a0" AND [P9] = "a1");
+NOT ([P4] = "a1" AND [P10] = "a2");
+NOT ([P5] = "a2" AND [P11] = "a0");
+NOT ([P6] = "a0" AND [P12] = "a1");
+NOT ([P7] = "a1" AND [P13] = "a2");
+NOT ([P8] = "a2" AND [P14] = "a0");
+NOT ([P15] = "a0" AND [P16] = "a1");
+NOT ([P17] = "a1" AND [P18] = "a0");
+NOT ([P19] = "a0" AND [P20] = "a0");
+NOT ([P21] = "a1" AND [P22] = "a1");
+NOT ([P23] = "a0" AND [P24] = "a1");
+NOT ([P0] = "a2" AND [P1] = "a2" AND [P2] = "a2");
+NOT ([P5] = "a1" AND [P6] = "a1" AND [P7] = "a1");
+NOT ([P15] = "a1" AND [P16] = "a1" AND [P17] = "a1");

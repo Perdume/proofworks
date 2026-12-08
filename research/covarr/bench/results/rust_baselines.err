@@ -1,0 +1,45 @@
+
+thread 'main' (3703) panicked at /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pict-engine-0.1.0/src/model.rs:698:76:
+index out of bounds: the len is 300 but the index is 300
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: core::panicking::panic_bounds_check
+   3: <pict::model::Model>::process_exclusions::{closure#7}
+   4: core::slice::sort::stable::drift::sort::<usize, <[usize]>::sort_by_key<u32, <pict::parameter::Parameter>::sort_combinations::{closure#0}>::{closure#0}>
+   5: core::slice::sort::stable::driftsort_main::<usize, <[usize]>::sort_by_key<u32, <pict::parameter::Parameter>::sort_combinations::{closure#0}>::{closure#0}, alloc::vec::Vec<usize>>
+   6: <pict::model::Model>::gcd
+   7: <pict::model::Model>::generate
+   8: <pict::task::Task>::generate
+   9: PictGenerate
+  10: covarr_bench_harness::main
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+thread 'main' (3703) panicked at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/core/src/panicking.rs:225:5:
+panic in a function that cannot unwind
+stack backtrace:
+   0:     0x55d609616798 - <<std[bcb96dfbba0ab899]::sys::backtrace::BacktraceLock>::print::DisplayBacktrace as core[940e698046960fd5]::fmt::Display>::fmt
+   1:     0x55d609628b3a - core[940e698046960fd5]::fmt::write
+   2:     0x55d60961a5c2 - <std[bcb96dfbba0ab899]::sys::stdio::unix::Stderr as std[bcb96dfbba0ab899]::io::Write>::write_fmt
+   3:     0x55d6096013a6 - std[bcb96dfbba0ab899]::panicking::default_hook::{closure#0}
+   4:     0x55d609612181 - std[bcb96dfbba0ab899]::panicking::default_hook
+   5:     0x55d60961233b - std[bcb96dfbba0ab899]::panicking::panic_with_hook
+   6:     0x55d609601494 - std[bcb96dfbba0ab899]::panicking::panic_handler::{closure#0}
+   7:     0x55d6095f8f09 - std[bcb96dfbba0ab899]::sys::backtrace::__rust_end_short_backtrace::<std[bcb96dfbba0ab899]::panicking::panic_handler::{closure#0}, !>
+   8:     0x55d609601dcd - __rustc[6c289b9f9c454d21]::rust_begin_unwind
+   9:     0x55d6096290ad - core[940e698046960fd5]::panicking::panic_nounwind_fmt
+  10:     0x55d60962902b - core[940e698046960fd5]::panicking::panic_nounwind
+  11:     0x55d6096291b7 - core[940e698046960fd5]::panicking::panic_cannot_unwind
+  12:     0x55d6095cda04 - PictGenerate
+  13:     0x55d6095a1949 - covarr_bench_harness[343df207ead0366e]::main
+  14:     0x55d60959f243 - std[bcb96dfbba0ab899]::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()>
+  15:     0x55d60959f979 - std[bcb96dfbba0ab899]::rt::lang_start::<()>::{closure#0}
+  16:     0x55d609611707 - std[bcb96dfbba0ab899]::rt::lang_start_internal
+  17:     0x55d6095a38a5 - main
+  18:     0x7f751422a1ca - __libc_start_call_main
+                               at ./csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+  19:     0x7f751422a28b - __libc_start_main_impl
+                               at ./csu/../csu/libc-start.c:360:3
+  20:     0x55d60959e215 - _start
+  21:                0x0 - <unknown>
+thread caused non-unwinding panic. aborting.

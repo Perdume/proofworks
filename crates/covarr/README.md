@@ -1,0 +1,96 @@
+# covarr
+
+Zero-dependency t-wise covering arrays: a PICT-compatible combinatorial test
+generator whose engine is a covering-array upper-bound search, and whose every
+result is a certificate that anyone can re-check in seconds.
+
+- **Smaller test suites.** A covering array CA(N; t, k, v) is an N x k table in
+  which every t columns show every combination of values; N is the number of
+  test cases. covarr starts from the best of a greedy build and algebraic
+  constructions (Bush orthogonal arrays over GF(q), Hadamard / Plackett-Burman
+  designs, Kleitman-Spencer, product and Roux doubling) and, for strength 3
+  and up, a search over arrays with a symbol group (difference covering
+  arrays under Z_v, and AGL(1,q) developments with constant rows, the
+  structure behind the best known ternary strength-3 arrays). Then it deletes
+  rows and repairs them by simulated annealing until the time or move budget
+  runs out.
+  On the 39-instance benchmark in [`bench/`](bench/) it never loses to the
+  greedy tools (NIST IPOG-F tables, AETG, allpairspy, a Rust port of PICT) and
+  is smaller than the best of them by the geometric mean shown in
+  [`bench/BENCH.md`](bench/BENCH.md).
+- **Certificates.** `covarr verify` and the independent
+  [`tools/verify_ca.py`](tools/verify_ca.py) recount every t-subset of columns
+  from scratch. `catalog/` holds verified arrays: every benchmark result and
+  the anchors CAN(2,13,3) = 15, CAN(3,20,2) = 18 and the best known
+  CA(45;3,14,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)
+  for CA(32;4,13,2)).
+- **Real models.** PICT model files: aliases, negative values, weights,
+  parameter references, sub-models with their own strength, and constraints
+  (`IF/THEN/ELSE`, `AND/OR/NOT`, `=, <>, <, <=, >, >=`, `IN {..}`, `LIKE`,
+  parameter-to-parameter comparisons). Tuples that no valid row can contain are
+  detected exactly and left out of the coverage requirement; every emitted row
+  satisfies every constraint. Seed rows (`/e:file`) are kept.
+- **Deterministic.** The same model, seed, move budget and thread count give a
+  byte-identical result on every machine (`--time` trades that for wall-clock
+  control).
+- **Zero dependencies, no unsafe.** `cargo tree -e normal` is one line,
+  `#![forbid(unsafe_code)]`, and the core (everything except the CLI, wall
+  clock and threads) is `no_std + alloc` and builds for `wasm32-unknown-unknown`.
+
+## Command line
+
+```text
+covarr gen model.txt -t 2                 # PICT-style model -> TSV test cases
+covarr model.txt /o:3 /r:7 /e:seeds.txt   # PICT-compatible flags
+covarr ca 3 20 3 --time 30 --threads 4 -o ca.ca   # pure CA(N;3,20,3) certificate
+covarr ca 2 --levels 5,3,3,3,3,3,3,3,3,2,2        # mixed-level array
+covarr construct 3 20 2                   # algebraic construction only: CA(18;3,20,2)
+covarr verify catalog/*/*.ca              # recount coverage
+covarr check model.txt other-tool.tsv -t 2   # audit any tool's output against a model
+```
+
+`gen` writes `tsv` (default), `csv`, `json` or `ca`. Statistics go to stderr:
+start size and source, lower bound, required and excluded tuples, moves, time.
+
+## Library
+
+```rust
+use covarr::engine::{generate, Options, Problem};
+use covarr::anneal::NoStop;
+
+let model = covarr::model::Model::parse(text, ',', false)?;
+let out = generate(&model.problem(2), &Options::default(), &mut NoStop)?;
+print!("{}", model.format_tsv(&out.array));
+```
+
+`covarr::par::generate_parallel` adds threads and a wall-clock limit.
+
+## Certificate format (`.ca`)
+
+```text
+# comments
+ca <N> <t> <k> <v>                  (or: ca <N> <t> levels <v1> ... <vk>)
+<N rows of k symbols; digits may be written without separators when every v <= 10>
+```
+
+## Gates
+
+`make verify` (from this directory, or `make verify.covarr` at the root):
+hygiene (zero dependencies), `forbid(unsafe_code)` + `no_std` + wasm32 build,
+unit and integration tests (anchors, determinism, constraints against brute
+force, seed rows), both verifiers over `catalog/`, the benchmark gate
+(`tools/bench_gate.py`), `records.toml`, and a CLI determinism check.
+`make verify-full` re-runs the benchmark (60 s per instance).
+
+## How it works
+
+| module | role |
+|---|---|
+| `space` | interaction sets (uniform strength or PICT sub-models), dense tuple index |
+| `verify` | from-scratch coverage recount |
+| `gf`, `construct`, `seeds` | GF(q) arithmetic, algebraic constructions, smallest verified construction per instance |
+| `constraint`, `model` | compiled three-valued constraint formulas, backtracking completion, PICT parser |
+| `greedy` | constraint-aware density greedy (AETG/PICT family) |
+| `cyclic` | symbol-group search: base arrays whose Z_v / AGL(1,q) development (plus constant rows) is a covering array |
+| `anneal` | O(1) uncovered-tuple sampling, targeted single-cell moves scored over the best-matching rows, Metropolis acceptance, row deletion with restarts |
+| `engine`, `par` | end-to-end pipeline, epoch-synchronised worker threads |

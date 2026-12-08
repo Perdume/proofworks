@@ -1,0 +1,25 @@
+[package]
+name = "covarr"
+version = "0.1.0"
+description = "Zero-dependency t-wise covering array engine: algebraic seeds + simulated-annealing row reduction, PICT-style models with constraints, verifiable certificates"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["covering-array", "pairwise", "combinatorial-testing", "t-wise", "pict"]
+categories = ["development-tools::testing", "mathematics"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds wall-clock budgets, worker threads and the CLI. The core
+# (constructions, verifier, annealer, greedy, constraints, model parser) is
+# no_std + alloc and builds for wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "covarr"
+path = "src/bin/covarr.rs"
+required-features = ["std"]
