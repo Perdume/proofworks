@@ -77,12 +77,13 @@ pub(crate) fn run<T: Pixel>(job: &mut Job<'_, T>) {
 }
 
 #[cfg(all(feature = "std", target_arch = "x86_64"))]
-pub(crate) fn run_x86<T: Pixel, const L: usize>(job: &mut Job<'_, T>, level: Level) {
+pub(crate) fn run_x86<T: Pixel, const L256: usize, const L512: usize>(job: &mut Job<'_, T>, level: Level) {
     match level {
-        // SAFETY: detect() returned Avx512 only after checking avx512f and avx512bw.
-        Level::Avx512 => unsafe { avx512::<T, L>(job) },
-        // SAFETY: detect() returned Avx2 only after checking avx2.
-        Level::Avx2 => unsafe { avx2::<T, L>(job) },
+        // SAFETY: callers pass Avx512 only after checking avx512f and avx512bw
+        // (detect() and run_on()).
+        Level::Avx512 => unsafe { avx512::<T, L512>(job) },
+        // SAFETY: callers pass Avx2 only after checking avx2.
+        Level::Avx2 => unsafe { avx2::<T, L256>(job) },
     }
 }
 

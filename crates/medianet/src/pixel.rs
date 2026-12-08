@@ -26,7 +26,7 @@ pub trait Pixel: Copy + Default + PartialOrd + Send + Sync + core::fmt::Debug + 
 }
 
 macro_rules! int_pixel {
-    ($t:ty, $lanes:expr) => {
+    ($t:ty, $l128:expr, $l256:expr, $l512:expr) => {
         impl sealed::Sealed for $t {}
         impl Pixel for $t {
             #[inline(always)]
@@ -41,18 +41,18 @@ macro_rules! int_pixel {
                 a.cmp(b)
             }
             fn run_portable(job: &mut Job<'_, Self>) {
-                run_generic::<Self, { $lanes }>(job)
+                run_generic::<Self, { $l128 }>(job)
             }
             #[cfg(all(feature = "std", target_arch = "x86_64"))]
             fn run_x86(job: &mut Job<'_, Self>, level: crate::dispatch::Level) {
-                crate::dispatch::run_x86::<Self, { $lanes }>(job, level)
+                crate::dispatch::run_x86::<Self, { $l256 }, { $l512 }>(job, level)
             }
         }
     };
 }
 
 macro_rules! float_pixel {
-    ($t:ty, $lanes:expr) => {
+    ($t:ty, $l128:expr, $l256:expr, $l512:expr) => {
         impl sealed::Sealed for $t {}
         impl Pixel for $t {
             #[inline(always)]
@@ -67,21 +67,23 @@ macro_rules! float_pixel {
                 a.total_cmp(b)
             }
             fn run_portable(job: &mut Job<'_, Self>) {
-                run_generic::<Self, { $lanes }>(job)
+                run_generic::<Self, { $l128 }>(job)
             }
             #[cfg(all(feature = "std", target_arch = "x86_64"))]
             fn run_x86(job: &mut Job<'_, Self>, level: crate::dispatch::Level) {
-                crate::dispatch::run_x86::<Self, { $lanes }>(job, level)
+                crate::dispatch::run_x86::<Self, { $l256 }, { $l512 }>(job, level)
             }
         }
     };
 }
 
-// Lane counts: one 512-bit vector per lane array.
-int_pixel!(u8, 64);
-int_pixel!(u16, 32);
-int_pixel!(i16, 32);
-int_pixel!(u32, 16);
-int_pixel!(i32, 16);
-float_pixel!(f32, 16);
-float_pixel!(f64, 8);
+// Lanes per kernel invocation: one 128-bit vector on the portable path (SSE2, NEON,
+// wasm simd128 register width), one 256-bit vector for AVX2, one 512-bit for AVX-512.
+// Matching the register width keeps the ~25-50 live values of a kernel in registers.
+int_pixel!(u8, 16, 32, 64);
+int_pixel!(u16, 8, 16, 32);
+int_pixel!(i16, 8, 16, 32);
+int_pixel!(u32, 4, 8, 16);
+int_pixel!(i32, 4, 8, 16);
+float_pixel!(f32, 4, 8, 16);
+float_pixel!(f64, 2, 4, 8);

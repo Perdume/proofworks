@@ -61,24 +61,48 @@ fn emit(out: &mut String, stem: &str, p: &Program) {
         "pub(crate) fn {stem}<T: Pixel, const L: usize>(x: &[[T; L]; {n}]) -> [[T; L]; {m}] {{"
     )
     .unwrap();
-    // SSA renaming
-    let mut cur: Vec<String> = (0..q.registers() as usize).map(|r| if r < n { format!("x[{r}]") } else { String::new() }).collect();
+    // One scalar program per lane inside a loop over lanes: LLVM's loop vectorizer turns
+    // the whole body into vector code (robust even for 400-op kernels, where SLP
+    // vectorization of per-op lane loops gives up and falls back to scalar code).
+    writeln!(out, "    let mut o = [[T::default(); L]; {m}];\n    for i in 0..L {{").unwrap();
+    let mut cur: Vec<String> = vec![String::new(); q.registers() as usize];
+    let mut used = vec![false; n];
+    for ins in &q.instrs {
+        for r in [ins.a, ins.b] {
+            if (r as usize) < n {
+                used[r as usize] = true;
+            }
+        }
+    }
+    for (r, &u) in used.iter().enumerate() {
+        if u {
+            writeln!(out, "        let x{r} = x[{r}][i];").unwrap();
+            cur[r] = format!("x{r}");
+        }
+    }
+    for r in 0..n {
+        if cur[r].is_empty() {
+            cur[r] = format!("x[{r}][i]");
+        }
+    }
     let mut next = 0usize;
     for ins in &q.instrs {
         let a = cur[ins.a as usize].clone();
         let b = cur[ins.b as usize].clone();
         assert!(!a.is_empty() && !b.is_empty());
         if let Some(d) = ins.min_dst {
-            writeln!(out, "    let v{next} = vmin({a}, {b});").unwrap();
+            writeln!(out, "        let v{next} = T::min2({a}, {b});").unwrap();
             cur[d as usize] = format!("v{next}");
             next += 1;
         }
         if let Some(d) = ins.max_dst {
-            writeln!(out, "    let v{next} = vmax({a}, {b});").unwrap();
+            writeln!(out, "        let v{next} = T::max2({a}, {b});").unwrap();
             cur[d as usize] = format!("v{next}");
             next += 1;
         }
     }
-    let outs: Vec<String> = q.outputs.iter().map(|&o| cur[o as usize].clone()).collect();
-    writeln!(out, "    [{}]\n}}\n", outs.join(", ")).unwrap();
+    for (j, &o) in q.outputs.iter().enumerate() {
+        writeln!(out, "        o[{j}][i] = {};", cur[o as usize]).unwrap();
+    }
+    writeln!(out, "    }}\n    o\n}}\n").unwrap();
 }

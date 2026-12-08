@@ -47,7 +47,7 @@ impl KernelSize {
 /// Evaluation strategy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Method {
-    /// Fastest known strategy for the window size (currently [`Method::Separable`]).
+    /// Fastest measured strategy for the window size: direct for 3x3, separable otherwise.
     Auto,
     /// One median network per window. Available for 3x3 and 5x5.
     Direct,
@@ -150,6 +150,10 @@ fn run_checked<T: Pixel>(
         return Err(Error::BufferTooSmall);
     }
     let method = match (method, size) {
+        // measured on AVX-512 and AVX2 (research/medianet/RESULTS.md): for 3x3 the direct
+        // network wins because the separable buffers cost more memory traffic than the
+        // 12 ops they save; from 5x5 up the shared column sorts win
+        (Method::Auto, KernelSize::K3) => Method::Direct,
         (Method::Auto, _) => Method::Separable,
         (Method::Direct, KernelSize::K7) => return Err(Error::Unsupported),
         (m, _) => m,
@@ -176,11 +180,70 @@ pub(crate) fn run_generic<T: Pixel, const L: usize>(job: &mut Job<'_, T>) {
 #[inline(always)]
 pub(crate) fn run_inline<T: Pixel, const L: usize>(job: &mut Job<'_, T>) {
     match (job.size, job.method) {
-        (KernelSize::K3, Method::Direct) => direct::<T, L, 3, 9>(job, kernels::median9::<T, L>),
-        (KernelSize::K5, Method::Direct) => direct::<T, L, 5, 25>(job, kernels::median25::<T, L>),
-        (KernelSize::K3, _) => separable::<T, L, 3, 9>(job, kernels::sort3::<T, L>, kernels::sel3x3::<T, L>),
-        (KernelSize::K5, _) => separable::<T, L, 5, 25>(job, kernels::sort5::<T, L>, kernels::sel5x5::<T, L>),
-        (KernelSize::K7, _) => separable::<T, L, 7, 49>(job, kernels::sort7::<T, L>, kernels::sel7x7::<T, L>),
+        (KernelSize::K3, Method::Direct) => direct::<T, L, 3, 9, W3>(job),
+        (KernelSize::K5, Method::Direct) => direct::<T, L, 5, 25, W5>(job),
+        (KernelSize::K3, _) => separable::<T, L, 3, 9, W3>(job),
+        (KernelSize::K5, _) => separable::<T, L, 5, 25, W5>(job),
+        (KernelSize::K7, _) => separable::<T, L, 7, 49, W7>(job),
+    }
+}
+
+/// Kernels of one window size. Static dispatch through a trait (rather than passing the
+/// kernel fn items as `impl Fn`) keeps every kernel inlined into the target-feature
+/// wrapper: the `Fn::call` shim of a fn item is not inlined and would run at the baseline
+/// ISA.
+trait Window<T: Pixel, const L: usize, const K: usize, const KK: usize> {
+    fn sort(x: &[[T; L]; K]) -> [[T; L]; K];
+    fn select(x: &[[T; L]; KK]) -> [[T; L]; 1];
+    fn median(x: &[[T; L]; KK]) -> [[T; L]; 1];
+}
+
+struct W3;
+struct W5;
+struct W7;
+
+impl<T: Pixel, const L: usize> Window<T, L, 3, 9> for W3 {
+    #[inline(always)]
+    fn sort(x: &[[T; L]; 3]) -> [[T; L]; 3] {
+        kernels::sort3(x)
+    }
+    #[inline(always)]
+    fn select(x: &[[T; L]; 9]) -> [[T; L]; 1] {
+        kernels::sel3x3(x)
+    }
+    #[inline(always)]
+    fn median(x: &[[T; L]; 9]) -> [[T; L]; 1] {
+        kernels::median9(x)
+    }
+}
+
+impl<T: Pixel, const L: usize> Window<T, L, 5, 25> for W5 {
+    #[inline(always)]
+    fn sort(x: &[[T; L]; 5]) -> [[T; L]; 5] {
+        kernels::sort5(x)
+    }
+    #[inline(always)]
+    fn select(x: &[[T; L]; 25]) -> [[T; L]; 1] {
+        kernels::sel5x5(x)
+    }
+    #[inline(always)]
+    fn median(x: &[[T; L]; 25]) -> [[T; L]; 1] {
+        kernels::median25(x)
+    }
+}
+
+impl<T: Pixel, const L: usize> Window<T, L, 7, 49> for W7 {
+    #[inline(always)]
+    fn sort(x: &[[T; L]; 7]) -> [[T; L]; 7] {
+        kernels::sort7(x)
+    }
+    #[inline(always)]
+    fn select(x: &[[T; L]; 49]) -> [[T; L]; 1] {
+        kernels::sel7x7(x)
+    }
+    #[inline(always)]
+    fn median(_: &[[T; L]; 49]) -> [[T; L]; 1] {
+        unreachable!("no verified direct 49-input kernel; Method::Direct is rejected for 7x7")
     }
 }
 
@@ -229,9 +292,14 @@ fn load<T: Pixel, const L: usize>(s: &[T], x: usize) -> [T; L] {
 
 #[inline(always)]
 fn store_row<T: Pixel, const L: usize>(job: &mut Job<'_, T>, y: usize, x: usize, v: &[T; L]) {
-    let n = L.min(job.width - x);
     let base = y * job.dst_stride + x;
-    job.dst[base..base + n].copy_from_slice(&v[..n]);
+    if x + L <= job.width {
+        // full vector: fixed-size copy, compiles to one vector store
+        job.dst[base..base + L].copy_from_slice(v);
+    } else {
+        let n = job.width - x;
+        job.dst[base..base + n].copy_from_slice(&v[..n]);
+    }
 }
 
 fn buffer_len(width: usize, r: usize, lanes: usize) -> usize {
@@ -240,10 +308,7 @@ fn buffer_len(width: usize, r: usize, lanes: usize) -> usize {
 }
 
 #[inline(always)]
-fn direct<T: Pixel, const L: usize, const K: usize, const KK: usize>(
-    job: &mut Job<'_, T>,
-    med: impl Fn(&[[T; L]; KK]) -> [[T; L]; 1],
-) {
+fn direct<T: Pixel, const L: usize, const K: usize, const KK: usize, W: Window<T, L, K, KK>>(job: &mut Job<'_, T>) {
     debug_assert_eq!(K * K, KK);
     let len = buffer_len(job.width, K / 2, L);
     let mut rows = Rows::<T, K>::new(len);
@@ -253,12 +318,14 @@ fn direct<T: Pixel, const L: usize, const K: usize, const KK: usize>(
         while x < job.width {
             let mut v = [[T::default(); L]; KK];
             for dy in 0..K {
-                let row = &rows.buf[slots[dy]];
+                // one bounds check per row; the K constant-offset loads below are then
+                // provably in range
+                let win = &rows.buf[slots[dy]][x..x + L + K - 1];
                 for dx in 0..K {
-                    v[dy * K + dx] = load::<T, L>(row, x + dx);
+                    v[dy * K + dx] = load::<T, L>(win, dx);
                 }
             }
-            let o = med(&v);
+            let o = W::median(&v);
             store_row(job, y, x, &o[0]);
             x += L;
         }
@@ -266,11 +333,7 @@ fn direct<T: Pixel, const L: usize, const K: usize, const KK: usize>(
 }
 
 #[inline(always)]
-fn separable<T: Pixel, const L: usize, const K: usize, const KK: usize>(
-    job: &mut Job<'_, T>,
-    sort: impl Fn(&[[T; L]; K]) -> [[T; L]; K],
-    sel: impl Fn(&[[T; L]; KK]) -> [[T; L]; 1],
-) {
+fn separable<T: Pixel, const L: usize, const K: usize, const KK: usize, W: Window<T, L, K, KK>>(job: &mut Job<'_, T>) {
     debug_assert_eq!(K * K, KK);
     let r = K / 2;
     let len = buffer_len(job.width, r, L);
@@ -284,9 +347,9 @@ fn separable<T: Pixel, const L: usize, const K: usize, const KK: usize>(
         while x < padded {
             let mut v = [[T::default(); L]; K];
             for d in 0..K {
-                v[d] = load::<T, L>(&rows.buf[slots[d]], x);
+                v[d] = load::<T, L>(&rows.buf[slots[d]][x..x + L], 0);
             }
-            let s = sort(&v);
+            let s = W::sort(&v);
             for (j, col) in sorted.iter_mut().enumerate() {
                 col[x..x + L].copy_from_slice(&s[j]);
             }
@@ -295,12 +358,13 @@ fn separable<T: Pixel, const L: usize, const K: usize, const KK: usize>(
         let mut x = 0;
         while x < job.width {
             let mut v = [[T::default(); L]; KK];
-            for c in 0..K {
-                for j in 0..K {
-                    v[c * K + j] = load::<T, L>(&sorted[j], x + c);
+            for j in 0..K {
+                let win = &sorted[j][x..x + L + K - 1];
+                for c in 0..K {
+                    v[c * K + j] = load::<T, L>(win, c);
                 }
             }
-            let o = sel(&v);
+            let o = W::select(&v);
             store_row(job, y, x, &o[0]);
             x += L;
         }

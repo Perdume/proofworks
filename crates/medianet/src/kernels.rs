@@ -4,24 +4,6 @@ use crate::pixel::Pixel;
 use crate::program::Program;
 use alloc::vec::Vec;
 
-#[inline(always)]
-fn vmin<T: Pixel, const L: usize>(a: [T; L], b: [T; L]) -> [T; L] {
-    let mut o = a;
-    for i in 0..L {
-        o[i] = T::min2(a[i], b[i]);
-    }
-    o
-}
-
-#[inline(always)]
-fn vmax<T: Pixel, const L: usize>(a: [T; L], b: [T; L]) -> [T; L] {
-    let mut o = a;
-    for i in 0..L {
-        o[i] = T::max2(a[i], b[i]);
-    }
-    o
-}
-
 include!(concat!(env!("OUT_DIR"), "/kernels_gen.rs"));
 
 /// Parse every embedded kernel file. Panics only if `build.rs` accepted a file that the
