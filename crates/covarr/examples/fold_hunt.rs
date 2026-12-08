@@ -15,7 +15,7 @@ fn main() {
     let secs: f64 = a[5].parse().unwrap();
     let mut rng = Rng::new(a[6].parse().unwrap());
     let mut sets: Vec<Vec<usize>> = Vec::new();
-    covarr::space::for_each_combination(k, t, |c| sets.push(c.iter().map(|&x| x as usize).collect()));
+    covarr::space::for_each_combination(k, t, |c| sets.push(c.to_vec()));
     let nc = 1usize << (t - 1);
     let mut by_col: Vec<Vec<usize>> = vec![Vec::new(); k];
     for (s, c) in sets.iter().enumerate() {
