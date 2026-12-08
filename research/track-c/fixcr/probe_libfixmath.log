@@ -1,0 +1,9 @@
+sqrt  in-range=2147483648 CR=99.9934% 1ulp=141794 >1ulp=0 max=1 ulp @raw=1090782342(x=16644.017670) amb=0 out=0  18.9s 114 Mevals/s
+exp   in-range=1467824 CR=55.6367% 1ulp=100903 >1ulp=550272 max=49920 ulp @raw=679389(x=10.366653) amb=0 out=39504  0.1s 22 Mevals/s
+log   in-range=2147483647 CR=70.8672% 1ulp=618560231 >1ulp=7061340 max=483 ulp @raw=1(x=0.000015) amb=3 out=0  234.6s 9 Mevals/s
+sin   in-range=4294967296 CR=0.0748% 1ulp=5836087 >1ulp=4285916781 max=4845 ulp @raw=-2147195550(x=-32763.603973) amb=6 out=0  198.7s 22 Mevals/s
+
+real	7m32.161s
+user	27m39.619s
+sys	0m0.182s
+sin |x|<=pi: inputs=411775 CR=46.419% >1ulp=84210 max=508 ulp @x=3.141174

@@ -1,0 +1,9 @@
+u32 /10^1  M: 32b s= 35 | LIA PROVED    0.01s                    | mutant M-1 LIA REFUTED    0.00s cex x=10
+u32 /10^1              | BV  TIMEOUT   60.01s                   | mutant M-1 BV  REFUTED    0.05s cex x=1037865470
+u32 /10^9  M: 33b s= 62 | LIA PROVED    0.00s                    | mutant M-1 LIA REFUTED    0.00s cex x=1000000000
+u64 /10^1  M: 64b s= 67 | LIA PROVED    0.00s                    | mutant M-1 LIA REFUTED    0.00s cex x=10
+u64 /10^1              | BV  TIMEOUT   60.01s                   | mutant M-1 BV  REFUTED    0.09s cex x=18014408173158400
+u64 /10^19 M: 63b s=126 | LIA PROVED    0.00s                    | mutant M-1 LIA REFUTED    0.00s cex x=10000000000000000000
+u128/10^1  M:128b s=131 | LIA PROVED    0.00s                    | mutant M-1 LIA REFUTED    0.00s cex x=10
+u128/10^17 M:128b s=184 | LIA PROVED    0.00s                    | mutant M-1 LIA REFUTED    0.00s cex x=100000000000000000
+u128/10^34 M:128b s=240 | LIA PROVED    0.00s                    | mutant M-1 LIA REFUTED    0.00s cex x=10000000000000000000000000000000000

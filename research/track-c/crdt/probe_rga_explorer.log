@@ -1,0 +1,8 @@
+RGA R=2 K=2: 864 executions, counterexample=False, 0.00s, 209158 exec/s
+mutant (tiebreak w/o replica id): counterexample after 3 executions, 0.1 ms -> '11011000ab' vs '01111000ab'
+RGA R=3 K=1: 162 executions, counterexample=False, 0.00s, 203375 exec/s
+mutant (tiebreak w/o replica id): counterexample after 2 executions, 0.0 ms -> '201000ab' vs '102000ab'
+RGA R=3 K=2: 155520 executions, counterexample=False, 1.09s, 142431 exec/s
+mutant (tiebreak w/o replica id): counterexample after 3 executions, 0.1 ms -> '211101201000ab' vs '112101201000ab'
+RGA R=2 K=3: 72000 executions, counterexample=False, 0.45s, 160357 exec/s
+mutant (tiebreak w/o replica id): counterexample after 4 executions, 0.2 ms -> '120211011000ab' vs '021211011000ab'
