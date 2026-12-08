@@ -1,0 +1,34 @@
+# SA, 60 s per instance, seed 5, 4 in parallel
+CA(N=15;t=2,k=13,v=3) FOUND moves=8367716 time=3.88s rate=2155105 moves/s verify_missing=0
+  best_uncovered_seen=0
+  completed_size=15 (SA rows 15 + patch rows 0)
+CA(N=16;t=2,k=20,v=3) FOUND moves=12161983 time=10.53s rate=1154558 moves/s verify_missing=0
+  best_uncovered_seen=0
+  completed_size=16 (SA rows 16 + patch rows 0)
+CA(N=18;t=3,k=20,v=2) FAIL moves=18255872 time=60.01s rate=304231 moves/s verify_missing=36
+  best_uncovered_seen=32
+  completed_size=22 (SA rows 18 + patch rows 4)
+CA(N=17;t=3,k=16,v=2) FAIL moves=11976704 time=60.02s rate=199535 moves/s verify_missing=4
+  best_uncovered_seen=2
+  completed_size=19 (SA rows 17 + patch rows 2)
+CA(N=32;t=4,k=13,v=2) FAIL moves=5513216 time=60.00s rate=91879 moves/s verify_missing=6
+  best_uncovered_seen=4
+  completed_size=35 (SA rows 32 + patch rows 3)
+CA(N=20;t=2,k=50,v=3) FAIL moves=19865600 time=60.01s rate=331052 moves/s verify_missing=16
+  best_uncovered_seen=15
+  completed_size=22 (SA rows 20 + patch rows 2)
+CA(N=60;t=3,k=12,v=3) FAIL moves=14258176 time=60.09s rate=237293 moves/s verify_missing=1
+  best_uncovered_seen=1
+  completed_size=61 (SA rows 60 + patch rows 1)
+CA(N=20;t=3,k=20,v=2) FAIL moves=9048064 time=60.22s rate=150242 moves/s verify_missing=1
+  best_uncovered_seen=1
+  completed_size=21 (SA rows 20 + patch rows 1)
+# Nurmela-style tabu, 40 s per instance, seed 7 (comparison)
+CA(N=15;t=2,k=13,v=3) FOUND moves=2273 time=0.02s rate=124595 moves/s rowEvals/s=1868920 verify_missing=0
+  best_uncovered_seen=0
+CA(N=16;t=2,k=20,v=3) FAIL moves=3392512 time=40.00s rate=84807 moves/s rowEvals/s=1356914 verify_missing=41
+  best_uncovered_seen=13
+CA(N=60;t=3,k=12,v=3) FAIL moves=313856 time=40.01s rate=7845 moves/s rowEvals/s=470724 verify_missing=48
+  best_uncovered_seen=15
+CA(N=18;t=3,k=20,v=2) FAIL moves=436736 time=40.02s rate=10913 moves/s rowEvals/s=196439 verify_missing=75
+  best_uncovered_seen=46

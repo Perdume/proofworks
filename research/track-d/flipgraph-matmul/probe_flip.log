@@ -1,0 +1,33 @@
+## ./flip 3 20 200000 1
+  rank 26 at 0.00s after 3819 flips
+  rank 25 at 0.00s after 7555 flips
+  rank 24 at 0.00s after 8373 flips
+  rank 23 at 0.03s after 153330 flips
+n=3 best_rank=23 (t=0.03s) flips=54984704 rate=2.75M flips/s plus=2078 verify=OK
+## ./flip 4 60 2000000 1
+  rank 63 at 0.00s after 6119 flips
+  rank 62 at 0.01s after 54637 flips
+  rank 61 at 0.05s after 180830 flips
+  rank 60 at 0.06s after 229908 flips
+  rank 59 at 0.08s after 316947 flips
+  rank 58 at 0.10s after 372727 flips
+  rank 57 at 0.11s after 406809 flips
+  rank 56 at 0.12s after 443774 flips
+  rank 55 at 0.18s after 576721 flips
+  rank 54 at 0.47s after 1312602 flips
+n=4 best_rank=54 (t=0.47s) flips=126550016 rate=2.11M flips/s plus=348 verify=OK
+## ./flip 4 60 2000000 2
+  rank 63 at 0.11s after 413694 flips
+  rank 62 at 0.12s after 428427 flips
+  rank 61 at 0.12s after 448251 flips
+  rank 60 at 0.18s after 648639 flips
+  rank 59 at 0.19s after 697998 flips
+  rank 58 at 0.22s after 795592 flips
+  rank 57 at 0.30s after 1021176 flips
+  rank 56 at 0.56s after 1716264 flips
+  rank 55 at 0.70s after 2100558 flips
+  rank 54 at 1.12s after 3242340 flips
+  rank 53 at 1.14s after 3303738 flips
+n=4 best_rank=53 (t=1.14s) flips=123535360 rate=2.06M flips/s plus=350 verify=OK
+## ./flip 5 60 2000000 1
+n=5 best_rank=125 (t=0.00s) flips=123404288 rate=2.06M flips/s plus=175 verify=OK
