@@ -1,0 +1,8 @@
+curve25519_p  bits=255 wt=253 probe=300 addchain=266 best_known=265 gap_to_best=+35 schonhage_LB=261 valid=True evals=127760 (12776/s)
+p256_p        bits=256 wt=128 probe=281 addchain=266 best_known=266 gap_to_best=+15 schonhage_LB=261 valid=True evals=160694 (16069/s)
+p384_p        bits=384 wt=318 probe=440 addchain=397 best_known=396 gap_to_best=+44 schonhage_LB=391 valid=True evals=94485 (9448/s)
+secp256k1_p   bits=256 wt=249 probe=301 addchain=269 best_known=269 gap_to_best=+32 schonhage_LB=262 valid=True evals=137856 (13786/s)
+curve25519_l  bits=253 wt= 73 probe=286 addchain=283 best_known=284 gap_to_best=+2 schonhage_LB=257 valid=True evals=149524 (14952/s)
+p256_n        bits=256 wt=169 probe=303 addchain=294 best_known=292 gap_to_best=+11 schonhage_LB=262 valid=True evals=128286 (12829/s)
+p384_n        bits=384 wt=288 probe=457 addchain=434 best_known=433 gap_to_best=+24 schonhage_LB=391 valid=True evals=78609 (7861/s)
+secp256k1_n   bits=256 wt=196 probe=307 addchain=293 best_known=290 gap_to_best=+17 schonhage_LB=262 valid=True evals=122961 (12296/s)

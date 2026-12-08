@@ -1,0 +1,7 @@
+CA(t=2,k=13,v=3) | allpairspy N=17 miss=0 0.01s | AETG-greedy N=20 miss=0 0.3s
+CA(t=2,k=20,v=3) | allpairspy N=21 miss=0 0.03s | AETG-greedy N=21 miss=0 0.8s
+CA(t=2,k=50,v=3) | allpairspy N=27 miss=0 0.40s | AETG-greedy N=27 miss=0 10.4s
+CA(t=3,k=12,v=3) | AETG-greedy N=67 miss=0 1.3s
+CA(t=3,k=16,v=2) | AETG-greedy N=23 miss=0 0.8s
+CA(t=3,k=20,v=2) | AETG-greedy N=26 miss=0 2.3s
+CA(t=4,k=13,v=2) | AETG-greedy N=48 miss=0 2.5s
