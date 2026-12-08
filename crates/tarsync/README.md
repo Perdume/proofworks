@@ -97,6 +97,7 @@ truncation at a member boundary.
 | check | result |
 |---|---|
 | soundness: generated archives (10,935 bounded-exhaustive + 20,000 random) run through all six readers | 8,717 accepted, 0 accepted archives read differently by any reader; all 18,432 reader splits rejected |
+| soundness on seeds never recorded (`make fresh FRESH_N=100000 FRESH_SEED=2000000`) | 41,743 of 100,000 accepted, 0 read differently by any reader |
 | real archives: crates.io 400, npm 400, PyPI 300, Debian 200, GNU 99, Docker Hub layers 60, local writers 9 | 1,464 of 1,468 accepted by the ambiguity rules; the 4 rejections are real reader splits ([corpus/real/REJECTED.md](corpus/real/REJECTED.md)) |
 | strict policy on the same archives | 1,459 accepted; 5 more rejected for P02 (the same path stored twice) |
 | mutated inputs (bit flips, truncation, block splices, zero blocks, re-checksummed header edits) | 1,000,000 inputs, no panic |
@@ -115,9 +116,10 @@ network and no oracles: it replays the recorded reader verdicts in
 `tests/data/oracle-record.tsv` against regenerated archives, and the real
 corpus from header-only skeletons (`corpus/real/*.skel.gz`, the blocks
 tarsync reads with member data elided, which tarsync never looks at).
-`verify-full` builds the six readers, re-runs them over the whole recorded
-set and requires byte-identical verdicts, runs fresh random seeds with zero
-violations allowed, and re-reproduces every finding. `make refetch`
+`verify-full` (about 90 s once the oracle toolchains are installed) builds
+the six readers, re-runs them over the whole recorded set and requires
+byte-identical verdicts, runs 20,000 fresh random seeds with zero violations
+allowed, and re-reproduces every finding. `make refetch`
 re-downloads real archives and checks them against their sha256, verdicts
 and skeletons.
 

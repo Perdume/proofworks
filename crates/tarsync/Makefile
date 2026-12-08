@@ -20,6 +20,7 @@
 #   record    re-run all six readers over the recorded 30,935 archives and
 #             require byte-identical verdicts (detects oracle drift)
 #   fresh     FRESH_N random archives from seeds never recorded: 0 violations
+#             (20,000 by default, about 30 s; the readers run at ~750 archives/s)
 #
 # refetch (network, not part of any gate): re-download REFETCH_K real archives
 # per source, check sha256, verdicts and skeletons against the committed corpus.
@@ -30,7 +31,7 @@ PY ?= python3
 ROOT := ../..
 R := $(ROOT)/research/tarsync
 FRESH_SEED ?= 1000000
-FRESH_N ?= 5000
+FRESH_N ?= 20000
 REFETCH_K ?= 10
 
 .PHONY: verify verify-full hygiene wasm test oracles findings record fresh refetch
@@ -68,7 +69,7 @@ record:
 	@echo 'tarsync: recorded reader verdicts reproduce byte for byte'
 
 fresh:
-	$(PY) $(R)/record.py --r $(FRESH_N) --r-start $(FRESH_SEED) | tee /tmp/tarsync-fresh.log | grep -E '^(archives|accepted|SOUNDNESS)'
+	set -o pipefail; $(PY) $(R)/record.py --r $(FRESH_N) --r-start $(FRESH_SEED) | tee /tmp/tarsync-fresh.log | grep -E '^(archives|accepted|SOUNDNESS)'
 
 refetch:
 	$(PY) $(R)/corpus/refetch.py --per-source $(REFETCH_K)
