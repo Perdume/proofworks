@@ -90,6 +90,9 @@ pub struct Job<'a, T> {
     height: usize,
     size: KernelSize,
     method: Method,
+    /// Output rows `y_begin..y_end` are computed; `dst` starts at row `y_begin`.
+    y_begin: usize,
+    y_end: usize,
 }
 
 /// Median-filter a `width x height` image with contiguous rows.
@@ -142,23 +145,9 @@ fn run_checked<T: Pixel>(
     method: Method,
     isa: Option<&str>,
 ) -> Result<(), Error> {
-    if width == 0 || height == 0 || src_stride < width || dst_stride < width {
-        return Err(Error::BadDimensions);
-    }
-    let need = |stride: usize| stride.checked_mul(height - 1).and_then(|x| x.checked_add(width));
-    if need(src_stride).is_none_or(|n| src.len() < n) || need(dst_stride).is_none_or(|n| dst.len() < n) {
-        return Err(Error::BufferTooSmall);
-    }
-    let method = match (method, size) {
-        // measured on AVX-512 and AVX2 (research/medianet/RESULTS.md): for 3x3 the direct
-        // network wins because the separable buffers cost more memory traffic than the
-        // 12 ops they save; from 5x5 up the shared column sorts win
-        (Method::Auto, KernelSize::K3) => Method::Direct,
-        (Method::Auto, _) => Method::Separable,
-        (Method::Direct, KernelSize::K7) => return Err(Error::Unsupported),
-        (m, _) => m,
-    };
-    let mut job = Job { src, src_stride, dst, dst_stride, width, height, size, method };
+    validate(src.len(), src_stride, dst.len(), dst_stride, width, height)?;
+    let method = resolve_method(method, size)?;
+    let mut job = Job { src, src_stride, dst, dst_stride, width, height, size, method, y_begin: 0, y_end: height };
     match isa {
         None => crate::dispatch::run(&mut job),
         Some(i) => {
@@ -167,6 +156,69 @@ fn run_checked<T: Pixel>(
             }
         }
     }
+    Ok(())
+}
+
+fn validate(src_len: usize, src_stride: usize, dst_len: usize, dst_stride: usize, width: usize, height: usize) -> Result<(), Error> {
+    if width == 0 || height == 0 || src_stride < width || dst_stride < width {
+        return Err(Error::BadDimensions);
+    }
+    let need = |stride: usize| stride.checked_mul(height - 1).and_then(|x| x.checked_add(width));
+    if need(src_stride).is_none_or(|n| src_len < n) || need(dst_stride).is_none_or(|n| dst_len < n) {
+        return Err(Error::BufferTooSmall);
+    }
+    Ok(())
+}
+
+fn resolve_method(method: Method, size: KernelSize) -> Result<Method, Error> {
+    Ok(match (method, size) {
+        // measured on AVX-512 and AVX2 (research/medianet/RESULTS.md): for 3x3 the direct
+        // network wins because the separable buffers cost more memory traffic than the
+        // 12 ops they save; from 5x5 up the shared column sorts win
+        (Method::Auto, KernelSize::K3) => Method::Direct,
+        (Method::Auto, _) => Method::Separable,
+        (Method::Direct, KernelSize::K7) => return Err(Error::Unsupported),
+        (m, _) => m,
+    })
+}
+
+/// Multi-threaded [`median_filter_strided`]: output rows are split into `threads` bands
+/// computed in parallel with `std::thread::scope` (each band reads the source rows it
+/// needs, so results are identical to the single-threaded call). `threads = 0` uses
+/// `std::thread::available_parallelism()`.
+#[cfg(feature = "std")]
+#[allow(clippy::too_many_arguments)]
+pub fn median_filter_threads<T: Pixel>(
+    src: &[T],
+    src_stride: usize,
+    dst: &mut [T],
+    dst_stride: usize,
+    width: usize,
+    height: usize,
+    size: KernelSize,
+    method: Method,
+    threads: usize,
+) -> Result<(), Error> {
+    validate(src.len(), src_stride, dst.len(), dst_stride, width, height)?;
+    let method = resolve_method(method, size)?;
+    let threads = if threads == 0 { std::thread::available_parallelism().map_or(1, |n| n.get()) } else { threads };
+    let band = height.div_ceil(threads.max(1)).max(8);
+    std::thread::scope(|sc| {
+        let mut rest: &mut [T] = dst;
+        let mut y = 0;
+        while y < height {
+            let y_end = (y + band).min(height);
+            let take = if y_end == height { rest.len() } else { (y_end - y) * dst_stride };
+            let (mine, tail) = core::mem::take(&mut rest).split_at_mut(take);
+            rest = tail;
+            sc.spawn(move || {
+                let mut job =
+                    Job { src, src_stride, dst: mine, dst_stride, width, height, size, method, y_begin: y, y_end };
+                crate::dispatch::run(&mut job);
+            });
+            y = y_end;
+        }
+    });
     Ok(())
 }
 
@@ -292,7 +344,7 @@ fn load<T: Pixel, const L: usize>(s: &[T], x: usize) -> [T; L] {
 
 #[inline(always)]
 fn store_row<T: Pixel, const L: usize>(job: &mut Job<'_, T>, y: usize, x: usize, v: &[T; L]) {
-    let base = y * job.dst_stride + x;
+    let base = (y - job.y_begin) * job.dst_stride + x;
     if x + L <= job.width {
         // full vector: fixed-size copy, compiles to one vector store
         job.dst[base..base + L].copy_from_slice(v);
@@ -312,7 +364,7 @@ fn direct<T: Pixel, const L: usize, const K: usize, const KK: usize, W: Window<T
     debug_assert_eq!(K * K, KK);
     let len = buffer_len(job.width, K / 2, L);
     let mut rows = Rows::<T, K>::new(len);
-    for y in 0..job.height {
+    for y in job.y_begin..job.y_end {
         let slots = rows.window(job, y);
         let mut x = 0;
         while x < job.width {
@@ -341,7 +393,7 @@ fn separable<T: Pixel, const L: usize, const K: usize, const KK: usize, W: Windo
     let mut rows = Rows::<T, K>::new(len);
     // sorted[j][x] = rank-j value of padded column x
     let mut sorted: Vec<Vec<T>> = vec![vec![T::default(); len]; K];
-    for y in 0..job.height {
+    for y in job.y_begin..job.y_end {
         let slots = rows.window(job, y);
         let mut x = 0;
         while x < padded {

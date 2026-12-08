@@ -224,5 +224,16 @@ fn cmd_bench(args: &[String]) -> Result<(), String> {
             );
         }
     }
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    for size in [KernelSize::K3, KernelSize::K5, KernelSize::K7] {
+        let mut dst = vec![0u8; w * h];
+        let mut best = f64::INFINITY;
+        for _ in 0..5 {
+            let t0 = Instant::now();
+            medianet::median_filter_threads(&u8img, w, &mut dst, w, w, h, size, Method::Auto, 0).unwrap();
+            best = best.min(t0.elapsed().as_secs_f64());
+        }
+        println!("{}x{} Auto, {threads} threads  u8 {:8.1}", size.side(), size.side(), (w * h) as f64 / best / 1e6);
+    }
     Ok(())
 }

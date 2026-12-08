@@ -34,5 +34,7 @@ pub mod reference;
 pub mod verify;
 
 pub use filter::{median_filter, median_filter_on, median_filter_strided, Error, KernelSize, Method};
+#[cfg(feature = "std")]
+pub use filter::median_filter_threads;
 pub use dispatch::selected_isa;
 pub use pixel::Pixel;

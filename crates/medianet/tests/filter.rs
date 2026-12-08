@@ -95,3 +95,46 @@ fn rejects_bad_buffers() {
         Err(medianet::Error::Unsupported)
     );
 }
+
+/// CANDIDATES.md gate 4: 1,000 random images (random sizes, value ranges and window
+/// sizes, including 1-pixel-wide and constant images) match the reference byte for byte.
+#[test]
+fn thousand_random_images() {
+    let mut rng = Rng(0x9e3779b97f4a7c15);
+    for i in 0..1000 {
+        let w = 1 + (rng.next() % 70) as usize;
+        let h = 1 + (rng.next() % 40) as usize;
+        let size = SIZES[(rng.next() % 3) as usize];
+        let range = [2u64, 16, 256][(rng.next() % 3) as usize];
+        let src: Vec<u8> = (0..w * h).map(|_| (rng.next() % range) as u8).collect();
+        let mut want = vec![0u8; w * h];
+        let mut got = vec![0u8; w * h];
+        median_filter_ref(&src, &mut want, w, h, size);
+        medianet::median_filter(&src, &mut got, w, h, size).unwrap();
+        assert_eq!(got, want, "image {i}: {w}x{h} {size:?} range {range}");
+        let srcf: Vec<f32> = src.iter().map(|&v| v as f32 * 0.37 - 20.0).collect();
+        let mut wantf = vec![0f32; w * h];
+        let mut gotf = vec![0f32; w * h];
+        median_filter_ref(&srcf, &mut wantf, w, h, size);
+        medianet::median_filter(&srcf, &mut gotf, w, h, size).unwrap();
+        assert_eq!(gotf, wantf, "f32 image {i}: {w}x{h} {size:?}");
+    }
+}
+
+#[test]
+fn threaded_equals_single_threaded() {
+    let mut rng = Rng(77);
+    for &(w, h) in &[(1usize, 1usize), (37, 3), (130, 61), (257, 100)] {
+        let src: Vec<u16> = (0..w * h).map(|_| rng.next() as u16).collect();
+        for &size in SIZES {
+            let mut a = vec![0u16; w * h];
+            let mut b = vec![0u16; w * h];
+            medianet::median_filter(&src, &mut a, w, h, size).unwrap();
+            for threads in [0, 1, 2, 3, 7] {
+                b.fill(0);
+                medianet::median_filter_threads(&src, w, &mut b, w, w, h, size, Method::Auto, threads).unwrap();
+                assert_eq!(a, b, "{w}x{h} {size:?} threads={threads}");
+            }
+        }
+    }
+}
