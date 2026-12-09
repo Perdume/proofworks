@@ -1,4 +1,5 @@
-# aidoc gate (product bundle: mdparse + docxwrite + hwpxwrite + gongmun + zipkit).
+# aidoc gate (product bundle: mdparse + docxwrite + hwpxwrite + gongmun + zipkit;
+# doctext reads the files back in the tests).
 # Run from the repository root as `make verify.aidoc`, or here as `make verify`.
 #
 # verify (quick, no network):
@@ -8,7 +9,9 @@
 #            answers as Markdown and as the browser's HTML copy, a 공문 draft,
 #            edge cases) x 3 forms -> .hwpx and .docx, every file checked by the
 #            engines' own package checks and read back (outline = recorded);
-#            Markdown = HTML copy in every form; clean text without marks; the
+#            Markdown = HTML copy in every form; clean text without marks; every
+#            file read back by doctext (R3-02) = the clean text with list
+#            numbers, headings at the model's levels, numbered alike; the
 #            공문 form passes the gongmun checker; 600 mutated answers, deep
 #            nesting on a small stack, empty answers
 #   wasm     the library builds for wasm32-unknown-unknown
