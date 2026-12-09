@@ -1,0 +1,14 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case esc2-Qstar
+name: gf-esc2-Qstar
+on:
+  push:
+    branches: ["oracle/gha-filters-canary4"]
+    paths:
+      - "zz/\\Q*"
+      - "README"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
