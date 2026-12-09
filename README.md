@@ -158,7 +158,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [tomlguard](crates/tomlguard) | TOML 1.0/1.1 버전 고정 파서 + 1.1→1.0 다운그레이드 + 이식성 린트 |
 | [yamlguard](crates/yamlguard) | yaml-test-suite 402개 사례를 전부 맞히는 YAML 1.2 파서(이벤트·노드 트리·core schema JSON) + 별칭 폭탄·깊이 한도, 참조 파서·libfyaml·eemeli/yaml과 차분 검증 |
 | [cronspec](crates/cronspec) | cronie·Kubernetes·Quartz·GitHub Actions·EventBridge 방언별 cron 엔진·린트 |
-| [datefmt](crates/datefmt) | 날짜 형식 문자열을 java.time·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP가 읽는 그대로 풀이·렌더링(실제 라이브러리 출력 33만 건과 바이트 일치)·방언 간 번역·함정 린트(`YYYY`, `DD`, `mm`, `%G`, `%s`) |
+| [datefmt](crates/datefmt) | 날짜 형식 문자열을 java.time·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP strftime·moment·Day.js·Go·PHP `date()`·PostgreSQL `to_char`·MySQL `DATE_FORMAT`·.NET이 읽는 그대로 풀이·렌더링(15개 라이브러리 실제 출력 60만 건과 바이트 일치)·방언 간 번역·함정 린트(`YYYY`, `DD`, `mm`, `%G`, `%s`, moment `dd`, PostgreSQL `HH`, MySQL `%M`, Go `2006-01-02`) |
 | [dockerguard](crates/dockerguard) | buildkit과 바이트 단위로 같은 Dockerfile 파서 + 스캐너 오독 린터 |
 | [hclguard](crates/hclguard) | Terraform(hashicorp/hcl v2)과 같은 HCL 파서 + 스캐너 불일치 린터 |
 | [k8squantity](crates/k8squantity) | Kubernetes resource.Quantity를 apimachinery와 비트 단위로 재현(+ [C ABI/WASM](crates/k8squantity-ffi)) |

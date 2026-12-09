@@ -93,6 +93,12 @@ if d1b; then
     record_b "$f" "$DATA/contexts-ext.tsv" "$DATA/patterns-$f.txt" "$DATA/"
     record_b "$f" "$DATA/sweep-contexts.tsv" "$DATA/patterns-sweep-$f.txt" "$DATA/sweep-"
   done
+  # The zones of the "tzif" contexts, from the tz database the oracles ran
+  # with (the corpus test loads them instead of the built-in rules).
+  awk -F'\t' '$6 == "tzif" {print $4}' "$DATA/contexts-ext.tsv" | sort -u | while read -r z; do
+    mkdir -p "$DATA/tzif/$(dirname "$z")"
+    cp "${TZDIR:-/usr/share/zoneinfo}/$z" "$DATA/tzif/$z"
+  done
   if [ "${DATEFMT_SQL_KEEP:-1}" = 0 ]; then
     docker rm -f datefmt-oracle-postgres datefmt-oracle-mysql >/dev/null 2>&1 || true
   fi

@@ -148,6 +148,17 @@ need_php() {
   pin_check php "$v" "$ORACLE_PHP"
   ORACLES+=("PHP $v")
 }
+need_dotnet() {
+  command -v dotnet >/dev/null || unverified "dotnet not found (pinned .NET SDK $ORACLE_DOTNET)"
+  local v
+  v="$(dotnet --version 2>/dev/null)"
+  pin_check dotnet "$v" "$ORACLE_DOTNET"
+  ORACLES+=(".NET SDK $v")
+}
+need_docker() { # image...
+  command -v docker >/dev/null && docker info >/dev/null 2>&1 || unverified "no Docker daemon (needed for the pinned images $*)"
+  ORACLES+=("$@")
+}
 need_net() { # host...
   command -v curl >/dev/null || unverified "curl not found"
   local h
@@ -545,27 +556,36 @@ recipe() {
     ;;
 
   datefmt)
-    # Eight formatters over the committed contexts x patterns
+    # Fifteen formatters over the committed contexts x patterns
     # (research/datefmt/record.sh): java.time and SimpleDateFormat (JDK),
     # ICU4J 78.3 (Maven Central, sha256-checked), date-fns 4.4.0 (npm ci),
-    # glibc strftime (gcc), CPython, Ruby and PHP strftime. zonenames.tsv
+    # glibc strftime (gcc), CPython, Ruby and PHP strftime; moment and
+    # Day.js (npm ci), Go layouts, PHP date(), .NET formats (SDK build) and
+    # PostgreSQL to_char / MySQL DATE_FORMAT (Docker images). zonenames.tsv
     # also carries TZif footers of the system tz database, so a tzdata
     # release that changes a rule shows up here; src/zonenames.rs is
-    # generated from it.
+    # generated from it, and tests/data/tzif is copied from it.
     need_python
     need_npm
     need_cc
     need_java
     need_ruby
     need_php
+    need_go
+    need_dotnet
+    need_docker "$ORACLE_POSTGRES_IMAGE" "$ORACLE_MYSQL_IMAGE"
     need_net registry.npmjs.org repo1.maven.org
-    stage research/datefmt crates/datefmt/tests/data
+    stage research/datefmt crates/datefmt/tests/data scripts/oracle-pins.env
     local d=crates/datefmt/tests/data f
-    for f in java java-sdf icu date-fns glibc python ruby php; do
+    for f in java java-sdf icu date-fns glibc python ruby php moment dayjs go php-date postgres mysql dotnet; do
       expect "$d/$f.tsv" "$d/sweep-$f.tsv"
+    done
+    for f in $(awk -F'\t' '$6 == "tzif" {print $4}' "$ROOT/$d/contexts-ext.tsv" | sort -u); do
+      expect "$d/tzif/$f"
     done
     expect "$d/zonenames.tsv" crates/datefmt/src/zonenames.rs
     npm_ci research/datefmt/oracles/datefns
+    npm_ci research/datefmt/oracles/moment
     run research/datefmt env DATEFMT_ORACLE_BUILD="$CACHE/datefmt-oracles" ./record.sh "$TMP/$d"
     run research/datefmt python3 -I gen_zonenames.py
     ORACLES+=("ICU4J 78.3" "tzdata $(sed -n 's/^# version //p;q' "${TZDIR:-/usr/share/zoneinfo}/tzdata.zi" 2>/dev/null || echo unknown)")

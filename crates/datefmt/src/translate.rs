@@ -12,9 +12,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::civil::{Instant, Moment};
-use crate::spec::Spec;
+use crate::spec::{Case, Sign, Spec};
 use crate::tz::Zone;
-use crate::{Dialect, Family, Locale, PatternError, TokenKind, render, tokens_in};
+use crate::{Dialect, Family, Locale, PatternError, RenderError, Token, TokenKind, dotnet_local, render_moment, tokens_in};
 
 /// A source token without an equivalent in the target dialect. It is copied
 /// into the translation as a quoted literal of its source text.
@@ -78,6 +78,255 @@ fn samples() -> Vec<(Instant, Zone)> {
     out
 }
 
+/// moment tokens, most familiar first.
+const MOMENT: &[&str] = &[
+    "YYYY",
+    "YY",
+    "Y",
+    "YYYYY",
+    "YYYYYY",
+    "MM",
+    "M",
+    "MMMM",
+    "MMM",
+    "Mo",
+    "DD",
+    "D",
+    "Do",
+    "DDDD",
+    "DDD",
+    "DDDo",
+    "dddd",
+    "ddd",
+    "dd",
+    "d",
+    "do",
+    "E",
+    "e",
+    "HH",
+    "H",
+    "hh",
+    "h",
+    "kk",
+    "k",
+    "mm",
+    "m",
+    "ss",
+    "s",
+    "SSS",
+    "S",
+    "SS",
+    "SSSS",
+    "SSSSS",
+    "SSSSSS",
+    "SSSSSSS",
+    "SSSSSSSS",
+    "SSSSSSSSS",
+    "A",
+    "a",
+    "Z",
+    "ZZ",
+    "X",
+    "x",
+    "Q",
+    "Qo",
+    "WW",
+    "W",
+    "Wo",
+    "GGGG",
+    "GG",
+    "GGGGG",
+    "ww",
+    "w",
+    "wo",
+    "gggg",
+    "gg",
+    "ggggg",
+    "yyyy",
+    "yy",
+    "y",
+    "yyy",
+    "yo",
+    "N",
+    "NNNN",
+    "LTS",
+    "LT",
+    "L",
+    "LL",
+    "LLL",
+    "LLLL",
+    "l",
+    "ll",
+    "lll",
+    "llll",
+];
+
+/// Day.js tokens (no plugins).
+const DAYJS: &[&str] =
+    &["YYYY", "YY", "MM", "M", "MMMM", "MMM", "DD", "D", "dddd", "ddd", "dd", "d", "HH", "H", "hh", "h", "mm", "m", "ss", "s", "SSS", "A", "a", "Z", "ZZ"];
+
+/// Go reference elements (fractions are added by `candidates`).
+const GO: &[&str] = &[
+    "2006",
+    "06",
+    "01",
+    "1",
+    "January",
+    "Jan",
+    "02",
+    "2",
+    "_2",
+    "Monday",
+    "Mon",
+    "15",
+    "03",
+    "3",
+    "04",
+    "4",
+    "05",
+    "5",
+    "PM",
+    "pm",
+    "MST",
+    "Z07:00",
+    "-07:00",
+    "Z0700",
+    "-0700",
+    "Z07",
+    "-07",
+    "Z07:00:00",
+    "-07:00:00",
+    "Z070000",
+    "-070000",
+    "002",
+    "__2",
+];
+
+/// PostgreSQL keywords tried before the rest of the table.
+const PG_FIRST: &[&str] = &["YYYY", "MM", "DD", "HH24", "HH12", "MI", "SS", "MS", "US", "Month", "Mon", "Day", "Dy", "AM", "TZ", "OF", "TZH", "TZM"];
+
+/// .NET custom format runs (one-letter runs are written `%c` alone).
+const DOTNET: &[&str] = &[
+    "yyyy", "yy", "y", "yyy", "yyyyy", "MM", "M", "MMMM", "MMM", "dd", "d", "dddd", "ddd", "HH", "H", "hh", "h", "mm", "m", "ss", "s", "fff", "f", "ff",
+    "ffff", "fffff", "ffffff", "fffffff", "FFF", "F", "FF", "FFFF", "FFFFF", "FFFFFF", "FFFFFFF", "tt", "t", "zzz", "zz", "z", "K", "g",
+];
+
+/// Candidates of several tokens, read as one composite.
+const MULTI: &[(Dialect, &str)] = &[(Dialect::PhpDate, "jS"), (Dialect::Postgres, "TZH:TZM"), (Dialect::Postgres, "TZHTZM")];
+
+/// The text to tokenize for a piece of a pattern: a .NET format of one
+/// character is a standard format, so a lone field letter is read as `%c`.
+fn probe(d: Dialect, piece: &str) -> String {
+    if d == Dialect::Dotnet && piece.chars().count() == 1 { format!("%{piece}") } else { String::from(piece) }
+}
+
+/// What a sequence of tokens prints, as specs with adjacent literals merged.
+fn flat_tokens(toks: &[Token]) -> Vec<Spec> {
+    let mut out = Vec::new();
+    for t in toks {
+        match &t.kind {
+            TokenKind::Literal(s) => add_spec(&mut out, Spec::Literal(s.clone())),
+            TokenKind::Field(s) => add_spec(&mut out, s.clone()),
+            TokenKind::Composite(v) => v.iter().for_each(|s| add_spec(&mut out, s.clone())),
+            // A quirk is kept apart from the literals around it.
+            TokenKind::Quirk { text, .. } => out.push(Spec::Literal(format!("\u{1}{text}"))),
+            TokenKind::PadNext(_) | TokenKind::Optional => out.push(Spec::Literal(format!("\u{2}{}", t.text))),
+        }
+    }
+    out
+}
+
+fn add_spec(out: &mut Vec<Spec>, s: Spec) {
+    if let Spec::Literal(t) = &s {
+        if t.is_empty() {
+            return;
+        }
+        if let Some(Spec::Literal(prev)) = out.last_mut() {
+            if !prev.starts_with(['\u{1}', '\u{2}']) {
+                prev.push_str(t);
+                return;
+            }
+        }
+    }
+    out.push(s);
+}
+
+/// The specs a piece of a pattern prints, or None when the dialect rejects it.
+fn flat(d: Dialect, piece: &str, locale: Locale) -> Option<Vec<Spec>> {
+    tokens_in(d, &probe(d, piece), locale).ok().map(|t| flat_tokens(&t))
+}
+
+/// `b` written right after `a` keeps both meanings (`D` then `DD` would
+/// read as `DDD`, Go `1` then `5` as `15`).
+fn joins(d: Dialect, a: &str, b: &str, locale: Locale) -> bool {
+    let (Some(x), Some(y), Some(both)) = (flat(d, a, locale), flat(d, b, locale), flat(d, &format!("{a}{b}"), locale)) else { return false };
+    let mut sep = x;
+    for s in y {
+        add_spec(&mut sep, s);
+    }
+    sep == both
+}
+
+/// Text that prints nothing and separates two tokens, where the dialect has it.
+fn empty_separator(d: Dialect) -> Option<&'static str> {
+    match d {
+        Dialect::Moment => Some("[]"),
+        Dialect::Postgres => Some("\"\""),
+        Dialect::Dotnet => Some("''"),
+        _ => None,
+    }
+}
+
+/// `n` then the suffix of `n` (PHP `jS`, MySQL `%D`, PostgreSQL `FMDDth`)
+/// is the English ordinal of `n` (moment `Do`).
+fn fuse_ordinal(a: &Spec, b: &Spec) -> Option<Spec> {
+    match (a, b) {
+        (Spec::Num { field, min: 1, two_digits: false, sign: Sign::Normal, .. }, Spec::OrdinalSuffix(f, Case::AsIs)) if field == f => Some(Spec::Ordinal(*f)),
+        _ => None,
+    }
+}
+
+fn fuse_parts(parts: &[Spec]) -> Vec<Spec> {
+    let mut out: Vec<Spec> = Vec::new();
+    for p in parts {
+        if let Some(f) = out.last().and_then(|l| fuse_ordinal(l, p)) {
+            out.pop();
+            out.push(f);
+        } else {
+            out.push(p.clone());
+        }
+    }
+    out
+}
+
+/// Source tokens with ordinals fused (see [`fuse_ordinal`]).
+fn fuse_ordinals(toks: Vec<Token>) -> Vec<Token> {
+    let mut out: Vec<Token> = Vec::new();
+    for mut t in toks {
+        if let TokenKind::Composite(parts) = &t.kind {
+            let fused = fuse_parts(parts);
+            if fused.len() != parts.len() {
+                t.kind = match fused.as_slice() {
+                    [one] => TokenKind::Field(one.clone()),
+                    _ => TokenKind::Composite(fused),
+                };
+            }
+        }
+        if let (Some(prev), TokenKind::Field(b)) = (out.last_mut(), &t.kind) {
+            if let TokenKind::Field(a) = &prev.kind {
+                if let (Some(f), true) = (fuse_ordinal(a, b), prev.end == t.start) {
+                    prev.kind = TokenKind::Field(f);
+                    prev.end = t.end;
+                    prev.text.push_str(&t.text);
+                    continue;
+                }
+            }
+        }
+        out.push(t);
+    }
+    out
+}
+
 fn renders_equal(a: &Spec, b: &Spec, locale: Locale, samples: &[(Instant, Zone)]) -> bool {
     samples.iter().all(|(t, z)| {
         let m = Moment::new(*t, z);
@@ -109,6 +358,9 @@ fn candidates(d: Dialect, locale: Locale) -> Vec<(String, TokenKind)> {
                     texts.push(core::iter::repeat_n(c, n).collect());
                 }
             }
+            for n in 7..=9 {
+                texts.push(core::iter::repeat_n('S', n).collect());
+            }
             if d == Dialect::DateFns {
                 for c in "dyMQqLwIDecihHKkms".chars() {
                     texts.push(format!("{c}o"));
@@ -129,14 +381,54 @@ fn candidates(d: Dialect, locale: Locale) -> Vec<(String, TokenKind)> {
                 texts.push(String::from(s));
             }
         }
-        _ => {}
-    }
-    let mut out = Vec::new();
-    for t in texts {
-        if let Ok(toks) = tokens_in(d, &t, locale) {
-            if toks.len() == 1 && matches!(toks[0].kind, TokenKind::Field(_) | TokenKind::Composite(_)) {
-                out.push((t, toks[0].kind.clone()));
+        Family::Moment => {
+            let list: &[&str] = if d == Dialect::Dayjs { DAYJS } else { MOMENT };
+            texts.extend(list.iter().map(|t| String::from(*t)));
+        }
+        Family::Go => {
+            texts.extend(GO.iter().map(|t| String::from(*t)));
+            for n in 1..=9 {
+                for (sep, digit) in [('.', "0"), (',', "0"), ('.', "9"), (',', "9")] {
+                    texts.push(format!("{sep}{}", digit.repeat(n)));
+                }
             }
+        }
+        Family::PhpDate => texts.extend("YymnMFdjDlHGhgisvuAaPOpeTZUNwzWoStLxXBIcr".chars().map(String::from)),
+        Family::Postgres => {
+            let kws = crate::pgchar::KEYWORDS.iter().filter(|k| !k.eq_ignore_ascii_case("FX"));
+            for k in PG_FIRST.iter().copied().chain(kws.clone().copied()) {
+                texts.push(String::from(k));
+                texts.push(format!("FM{k}"));
+            }
+            for k in kws {
+                for th in ["th", "TH"] {
+                    texts.push(format!("FM{k}{th}"));
+                    texts.push(format!("{k}{th}"));
+                }
+            }
+        }
+        Family::Mysql => {
+            texts.extend("YymcMbdeDWaHkhlisfpTrjwUuVvXxIS".chars().map(|c| format!("%{c}")));
+        }
+        Family::Dotnet => {
+            texts.extend(DOTNET.iter().map(|t| String::from(*t)));
+            for n in 1..=7 {
+                texts.push(format!(".{}", "F".repeat(n)));
+            }
+        }
+    }
+    texts.extend(MULTI.iter().filter(|(x, _)| *x == d).map(|(_, t)| String::from(*t)));
+    let mut out: Vec<(String, TokenKind)> = Vec::new();
+    for t in texts {
+        let Ok(toks) = tokens_in(d, &probe(d, &t), locale) else { continue };
+        let kind = match toks.as_slice() {
+            [one] if matches!(one.kind, TokenKind::Field(_) | TokenKind::Composite(_)) => one.kind.clone(),
+            // PHP `jS`: the day and its suffix, two letters.
+            [_, _, ..] if MULTI.contains(&(d, t.as_str())) => TokenKind::Composite(flat_tokens(&toks)),
+            _ => continue,
+        };
+        if !out.iter().any(|(_, k)| *k == kind) {
+            out.push((t, kind));
         }
     }
     // java.time pads with `p`: `ppd` is the day of month padded with spaces.
@@ -159,21 +451,51 @@ fn quoted_whole(d: Dialect, text: &str) -> String {
     match d.family() {
         Family::Strftime => text.replace('%', "%%"),
         Family::Ldml => format!("'{}'", text.replace('\'', "''")),
-        _ => String::from(text),
+        // Go has no quoting: the text is copied as it is.
+        _ => literal(d, text).unwrap_or_else(|_| String::from(text)),
     }
 }
 
-/// Literal text in the target dialect's syntax, or None when the dialect
-/// cannot print it (date-fns drops line breaks).
-fn literal(d: Dialect, s: &str) -> Option<String> {
-    if s.is_empty() {
-        return Some(String::new());
+/// Quote the runs of `s` that hold a `special` character with `open` and
+/// `close`, escaping inside with `esc`; copy the rest.
+fn quote_runs(s: &str, special: impl Fn(char) -> bool, open: &str, close: &str, esc: impl Fn(char) -> Option<&'static str>) -> String {
+    let mut out = String::new();
+    let mut run = String::new();
+    let flush = |out: &mut String, run: &mut String| {
+        if !run.is_empty() {
+            out.push_str(open);
+            out.push_str(run);
+            out.push_str(close);
+            run.clear();
+        }
+    };
+    for c in s.chars() {
+        if special(c) {
+            match esc(c) {
+                Some(e) => run.push_str(e),
+                None => run.push(c),
+            }
+        } else {
+            flush(&mut out, &mut run);
+            out.push(c);
+        }
     }
+    flush(&mut out, &mut run);
+    out
+}
+
+/// Literal text in the target dialect's syntax, or why the dialect cannot
+/// print it (date-fns drops line breaks, Go has no escape).
+fn literal(d: Dialect, s: &str) -> Result<String, String> {
+    if s.is_empty() {
+        return Ok(String::new());
+    }
+    let line_break = |c: char| matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}');
     match d.family() {
-        Family::Strftime => Some(s.replace('%', "%%")),
+        Family::Strftime => Ok(s.replace('%', "%%")),
         Family::Ldml => {
-            if d == Dialect::DateFns && s.chars().any(|c| matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')) {
-                return None;
+            if d == Dialect::DateFns && s.chars().any(line_break) {
+                return Err(format!("{d} cannot print line breaks"));
             }
             let special = |c: char| c.is_ascii_alphabetic() || (d == Dialect::Java && matches!(c, '[' | ']' | '{' | '}' | '#'));
             let mut out = String::new();
@@ -198,9 +520,74 @@ fn literal(d: Dialect, s: &str) -> Option<String> {
                 }
             }
             flush(&mut out, &mut run);
-            Some(out)
+            Ok(out)
         }
-        _ => None,
+        Family::Moment if d == Dialect::Dayjs => {
+            // A bracket holds at least one character and no `]`; Day.js
+            // copies every character its tokens do not match.
+            let mut out = String::new();
+            for (i, run) in s.split(']').enumerate() {
+                if i > 0 {
+                    out.push(']');
+                }
+                out.push_str(&quote_runs(run, |c| c.is_ascii_alphabetic() || c == '[', "[", "]", |_| None));
+            }
+            Ok(out)
+        }
+        Family::Moment => {
+            // A bracket runs to the last `]` before the next `[`; outside
+            // brackets `\[` prints `[`, backslashes vanish and so do line
+            // breaks.
+            let special = |c: char| c.is_ascii_alphabetic() || matches!(c, '\\' | ']') || line_break(c);
+            let mut out = String::new();
+            for (i, run) in s.split('[').enumerate() {
+                if i > 0 {
+                    out.push_str("\\[");
+                }
+                out.push_str(&quote_runs(run, special, "[", "]", |_| None));
+            }
+            Ok(out)
+        }
+        Family::Go => {
+            let toks = tokens_in(d, s, Locale::En).map_err(|e| e.message)?;
+            match toks.iter().find(|t| !matches!(t.kind, TokenKind::Literal(_))) {
+                None => Ok(String::from(s)),
+                Some(t) => Err(format!("Go has no escape and reads {:?} in the text as a reference element", t.text)),
+            }
+        }
+        Family::PhpDate => {
+            let mut out = String::new();
+            for c in s.chars() {
+                if c == '\\' || crate::phpdate::letter(c).is_some() {
+                    out.push('\\');
+                }
+                out.push(c);
+            }
+            Ok(out)
+        }
+        Family::Postgres => Ok(quote_runs(
+            s,
+            |c| c.is_ascii_alphabetic() || c == '"' || c == '\\',
+            "\"",
+            "\"",
+            |c| match c {
+                '"' => Some("\\\""),
+                '\\' => Some("\\\\"),
+                _ => None,
+            },
+        )),
+        Family::Mysql => Ok(s.replace('%', "%%")),
+        Family::Dotnet => Ok(quote_runs(
+            s,
+            |c| c.is_ascii_alphabetic() || matches!(c, '%' | '\\' | '\'' | '"'),
+            "'",
+            "'",
+            |c| match c {
+                '\'' => Some("\\'"),
+                '\\' => Some("\\\\"),
+                _ => None,
+            },
+        )),
     }
 }
 
@@ -215,13 +602,32 @@ fn last_field_letter(piece: &str) -> Option<char> {
 /// week rules differ between locales, so a translation can hold in en-GB and
 /// not in en-US).
 pub fn translate(from: Dialect, to: Dialect, src: &str, locale: Locale) -> Result<Translation, PatternError> {
-    let toks = tokens_in(from, src, locale)?;
+    let toks = fuse_ordinals(tokens_in(from, src, locale)?);
     let samples = samples();
     let cands = candidates(to, locale);
     let find = |s: &Spec| -> Option<String> {
-        [true, false].into_iter().find_map(|strict| {
-            cands.iter().find(|(_, k)| matches!(k, TokenKind::Field(t) if equivalent(s, t, locale, &samples, strict))).map(|(t, _)| t.clone())
-        })
+        if matches!(s, Spec::Literal(_)) {
+            return None;
+        }
+        [true, false]
+            .into_iter()
+            .find_map(|strict| {
+                cands.iter().find(|(_, k)| matches!(k, TokenKind::Field(t) if equivalent(s, t, locale, &samples, strict))).map(|(t, _)| t.clone())
+            })
+            .or_else(|| {
+                // A field the target writes as several (PHP `jS`, PostgreSQL
+                // `FMDDth` for moment `Do`).
+                cands
+                    .iter()
+                    .find(|(_, k)| match k {
+                        TokenKind::Composite(q) => samples.iter().all(|(t, z)| {
+                            let m = Moment::new(*t, z);
+                            s.render(&m, locale) == q.iter().map(|p| p.render(&m, locale)).collect::<String>()
+                        }),
+                        _ => false,
+                    })
+                    .map(|(t, _)| t.clone())
+            })
     };
     let find_composite = |parts: &[Spec]| -> Option<String> {
         cands
@@ -238,9 +644,38 @@ pub fn translate(from: Dialect, to: Dialect, src: &str, locale: Locale) -> Resul
             })
             .map(|(t, _)| t.clone())
     };
+    // Go writes a fraction together with the '.' or ',' before it: take that
+    // separator off the text written so far.
+    let go_fraction = |s: &Spec, before: &mut Vec<String>| -> Option<String> {
+        if to.family() != Family::Go || !matches!(s, Spec::Fraction { .. } | Spec::FractionTrimmed { separator: None, .. }) {
+            return None;
+        }
+        let last = before.last_mut()?;
+        let sep = last.chars().last().filter(|c| matches!(c, '.' | ','))?;
+        let want: Vec<Spec> = match s {
+            Spec::FractionTrimmed { digits, .. } => alloc::vec![Spec::FractionTrimmed { digits: *digits, separator: Some(sep) }],
+            _ => alloc::vec![Spec::Literal(String::from(sep)), s.clone()],
+        };
+        let hit = cands.iter().find(|(_, k)| match (k, want.as_slice()) {
+            (TokenKind::Field(f), [w]) => f == w,
+            (TokenKind::Composite(q), [Spec::Literal(l), w]) => {
+                q.len() == 2 && q[0] == Spec::Literal(l.clone()) && equivalent(&q[1], w, locale, &samples, false)
+            }
+            _ => false,
+        })?;
+        last.pop();
+        if last.is_empty() {
+            before.pop();
+        }
+        Some(hit.0.clone())
+    };
+    let new_family = !matches!(to.family(), Family::Ldml | Family::Strftime);
     let mut pieces: Vec<String> = Vec::new();
     let mut bad: Vec<Untranslatable> = Vec::new();
-    let push = |pieces: &mut Vec<String>, bad: &mut Vec<Untranslatable>, piece: String, tok: &crate::Token| {
+    let push = |pieces: &mut Vec<String>, bad: &mut Vec<Untranslatable>, piece: String, tok: &Token| {
+        if piece.is_empty() {
+            return;
+        }
         if to.family() == Family::Ldml {
             if let (Some(prev), Some(first)) = (pieces.last().and_then(|p| last_field_letter(p)), piece.chars().next()) {
                 if prev == first {
@@ -255,6 +690,25 @@ pub fn translate(from: Dialect, to: Dialect, src: &str, locale: Locale) -> Resul
                 }
             }
         }
+        if new_family {
+            if let Some(prev) = pieces.last() {
+                if !joins(to, prev, &piece, locale) {
+                    match empty_separator(to) {
+                        Some(sep) if joins(to, &format!("{prev}{sep}"), &piece, locale) => pieces.push(String::from(sep)),
+                        _ => {
+                            bad.push(Untranslatable {
+                                start: tok.start,
+                                end: tok.end,
+                                text: tok.text.clone(),
+                                reason: format!("{to} would read {piece:?} together with the {prev:?} before it"),
+                            });
+                            pieces.push(quoted_whole(to, &tok.text));
+                            return;
+                        }
+                    }
+                }
+            }
+        }
         pieces.push(piece);
     };
     for tok in &toks {
@@ -263,8 +717,9 @@ pub fn translate(from: Dialect, to: Dialect, src: &str, locale: Locale) -> Resul
         };
         match &tok.kind {
             TokenKind::Literal(s) => match literal(to, s) {
-                Some(l) => pieces.push(l),
-                None => mark(&mut bad, format!("{to} cannot print line breaks")),
+                Ok(l) if new_family => push(&mut pieces, &mut bad, l, tok),
+                Ok(l) => pieces.push(l),
+                Err(why) => mark(&mut bad, why),
             },
             TokenKind::Optional => {}
             TokenKind::PadNext(_) => {
@@ -278,7 +733,7 @@ pub fn translate(from: Dialect, to: Dialect, src: &str, locale: Locale) -> Resul
                 mark(&mut bad, format!("{from} quirk: {note}"));
                 pieces.push(quoted_whole(to, &tok.text));
             }
-            TokenKind::Field(s) => match find(s) {
+            TokenKind::Field(s) => match find(s).or_else(|| go_fraction(s, &mut pieces)) {
                 Some(t) => push(&mut pieces, &mut bad, t, tok),
                 None => {
                     // Locale week fields are ISO weeks in en-GB: say so when
@@ -306,12 +761,12 @@ pub fn translate(from: Dialect, to: Dialect, src: &str, locale: Locale) -> Resul
                 for p in parts {
                     match p {
                         Spec::Literal(s) => match literal(to, s) {
-                            Some(l) => sub.push(l),
-                            None => missing = Some(String::from("line break")),
+                            Ok(l) => sub.push(l),
+                            Err(why) => missing = Some(why),
                         },
-                        s => match find(s) {
+                        s => match find(s).or_else(|| go_fraction(s, &mut sub)) {
                             Some(t) => sub.push(t),
-                            None => missing = Some(s.describe()),
+                            None => missing = Some(format!("no {to} token prints the {} inside {}", s.describe(), tok.text)),
                         },
                     }
                 }
@@ -321,8 +776,8 @@ pub fn translate(from: Dialect, to: Dialect, src: &str, locale: Locale) -> Resul
                             push(&mut pieces, &mut bad, s, tok);
                         }
                     }
-                    Some(what) => {
-                        mark(&mut bad, format!("no {to} token prints the {what} inside {}", tok.text));
+                    Some(why) => {
+                        mark(&mut bad, why);
                         pieces.push(quoted_whole(to, &tok.text));
                     }
                 }
@@ -339,14 +794,33 @@ pub fn translate(from: Dialect, to: Dialect, src: &str, locale: Locale) -> Resul
             out.push_str(&p);
         }
     }
+    // An empty pattern means the default format in moment and .NET, and a
+    // .NET format of one character is a standard format.
+    match (to, out.chars().count()) {
+        (Dialect::Moment, 0) if !toks.is_empty() => out.push_str("[]"),
+        (Dialect::Dotnet, 0) if !toks.is_empty() => out.push_str("''"),
+        (Dialect::Dotnet, 1) => {
+            let c = out.chars().next().unwrap_or(' ');
+            out = if "dfFghHKmMstyz".contains(c) { format!("%{c}") } else { format!("\\{c}") };
+        }
+        _ => {}
+    }
     let verified = bad.is_empty() && differs(from, src, to, &out, locale, &samples).is_none();
     Ok(Translation { pattern: out, untranslatable: bad, verified })
 }
 
+/// Render both patterns at each sample; the zone conversion is done once,
+/// .NET's (whole-minute local mean time) when either side is .NET, so that
+/// the patterns are compared on the same wall clock.
 fn differs(from: Dialect, src: &str, to: Dialect, dst: &str, locale: Locale, samples: &[(Instant, Zone)]) -> Option<String> {
     for (t, z) in samples {
-        let a = render(from, src, *t, z, locale);
-        let b = render(to, dst, *t, z, locale);
+        let m = Moment::new(*t, z);
+        let m = if from == Dialect::Dotnet || to == Dialect::Dotnet { dotnet_local(m, z) } else { m };
+        let (a, b) = if (1583..=9999).contains(&m.year) {
+            (render_moment(from, src, &m, locale), render_moment(to, dst, &m, locale))
+        } else {
+            (Err(RenderError::OutOfRange), Err(RenderError::OutOfRange))
+        };
         if a != b {
             return Some(format!("{} in {}", t.to_rfc3339(), z.id()));
         }

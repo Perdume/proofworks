@@ -1,7 +1,7 @@
-//! Date format patterns as eight libraries read them.
+//! Date format patterns as fifteen libraries read them.
 //!
 //! `datefmt` tokenizes, renders, translates and lints the pattern strings of
-//! two families:
+//! eight families:
 //!
 //! * LDML: java.time `DateTimeFormatter` ([`Dialect::Java`], also Kotlin),
 //!   `java.text.SimpleDateFormat` ([`Dialect::JavaSdf`]), ICU / Unicode TR35
@@ -9,14 +9,23 @@
 //!   date-fns ([`Dialect::DateFns`]);
 //! * strftime: C / glibc ([`Dialect::Glibc`]), Python `datetime.strftime`
 //!   ([`Dialect::Python`]), Ruby `Time#strftime` ([`Dialect::Ruby`]) and PHP
-//!   `strftime` ([`Dialect::Php`]).
+//!   `strftime` ([`Dialect::Php`]);
+//! * moment ([`Dialect::Moment`]) and Day.js ([`Dialect::Dayjs`]), whose
+//!   letters mean other things than LDML's (`DD` is the day, `dd` the
+//!   weekday name);
+//! * Go reference-time layouts ([`Dialect::Go`]), PHP `date()` letters
+//!   ([`Dialect::PhpDate`]), PostgreSQL `to_char` ([`Dialect::Postgres`]),
+//!   MySQL `DATE_FORMAT` ([`Dialect::Mysql`]) and .NET custom and standard
+//!   formats ([`Dialect::Dotnet`]).
 //!
 //! Every rendering rule was checked against the real libraries (Java 21,
-//! ICU4J 78.3, date-fns 4.4.0, glibc 2.39, Python 3.13, Ruby 3.3, PHP 8.3):
-//! the crate's corpus test replays 331,488 recorded outputs (1,186 patterns
-//! at 28 instants chosen for week-year edges, midnight and noon, DST gaps and
-//! folds, and 32 everyday patterns at 1,552 instants across 52 zones and three
-//! locales) and requires byte-identical results.
+//! ICU4J 78.3, date-fns 4.4.0, glibc 2.39, Python 3.13, Ruby 3.3, PHP 8.3,
+//! moment 2.31.0, Day.js 1.11.23, Go 1.24, PostgreSQL 17.7, MySQL 8.4.7,
+//! .NET 8): the crate's corpus test replays 601,196 recorded outputs (4,837
+//! patterns at 28 to 44 instants chosen for week-year edges, midnight and
+//! noon, DST gaps and folds and local mean time with seconds, and 77
+//! everyday patterns at 1,552 instants across 52 zones and three locales)
+//! and requires byte-identical results.
 //!
 //! ```
 //! use datefmt::{render, Dialect, Instant, Locale, Zone};
@@ -415,23 +424,27 @@ pub fn render(dialect: Dialect, pattern: &str, at: Instant, zone: &Zone, locale:
     if !(1583..=9999).contains(&m.year) {
         return Err(RenderError::OutOfRange);
     }
+    let m = if dialect.family() == Family::Dotnet { dotnet_local(m, zone) } else { m };
+    render_moment(dialect, pattern, &m, locale)
+}
+
+/// .NET keeps whole-minute offsets: local mean time loses its seconds,
+/// truncated relative to the zone's base offset.
+pub(crate) fn dotnet_local(m: Moment, zone: &Zone) -> Moment {
+    let base = zone.base_offset();
+    let off = base + (m.offset - base) / 60 * 60;
+    if off == m.offset { m } else { m.with_offset(off) }
+}
+
+/// Render at local time `m` (already converted the way the dialect does).
+pub(crate) fn render_moment(dialect: Dialect, pattern: &str, m: &Moment, locale: Locale) -> Result<String, RenderError> {
     match dialect.family() {
-        Family::Ldml => ldml::render(dialect, pattern, &m, locale),
-        Family::Strftime => strftime::render(dialect, pattern, &m, locale),
-        Family::Dotnet => {
-            // .NET keeps whole-minute offsets: local mean time loses its
-            // seconds, truncated relative to the zone's base offset.
-            let base = zone.base_offset();
-            let off = base + (m.offset - base) / 60 * 60;
-            let m = if off == m.offset { m } else { m.with_offset(off) };
-            Ok(render_tokens(&dotnet::tokens(pattern, locale)?, &m, locale))
-        }
-        _ => Ok(render_tokens(&tokens_in(dialect, pattern, locale)?, &m, locale)),
+        Family::Ldml => ldml::render(dialect, pattern, m, locale),
+        Family::Strftime => strftime::render(dialect, pattern, m, locale),
+        _ => Ok(render_tokens(&tokens_in(dialect, pattern, locale)?, m, locale)),
     }
 }
 
-/// Concatenate what each token prints (the dialects whose output is a pure
-/// function of their tokens).
 pub(crate) fn render_tokens(toks: &[Token], m: &Moment, locale: Locale) -> String {
     let mut out = String::new();
     for t in toks {

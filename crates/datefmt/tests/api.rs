@@ -2,7 +2,7 @@
 //! practical patterns rechecked at the corpus instants (independent of the
 //! sample set translate verifies with).
 
-use datefmt::{Dialect, Instant, Locale, Severity, Zone, check_translation, lint, lint_in, render, tokens, translate};
+use datefmt::{Dialect, Instant, Locale, Moment, Severity, Zone, check_translation, lint, lint_in, render, tokens, translate};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
 
@@ -31,6 +31,28 @@ fn translate_cases() {
     ok("python", "date-fns", "%G-W%V-%u", "RRRR-'W'II-i", en);
     ok("ruby", "python", "%Y%m%d", "%Y%m%d", en);
     ok("c", "java", "%c", "EEE MMM ppd HH:mm:ss yyyy", en);
+
+    // moment, Day.js, Go, PHP date(), PostgreSQL, MySQL, .NET.
+    ok("java", "moment", "yyyy-MM-dd'T'HH:mm:ss.SSSxxx", "YYYY-MM-DD[T]HH:mm:ss.SSSZ", en);
+    ok("java", "dayjs", "EEEE, d MMMM yyyy h:mm a", "dddd, D MMMM YYYY h:mm A", en);
+    ok("java", "go", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "2006-01-02T15:04:05.000Z07:00", en);
+    ok("java", "php-date", "EEE, dd MMM yyyy HH:mm:ss Z", "D, d M Y H:i:s O", en);
+    ok("java", "postgres", "yyyy-MM-dd HH:mm:ss xxx", "YYYY-MM-DD HH24:MI:SS TZH:TZM", en);
+    ok("java", "mysql", "MMMM d, yyyy h:mm a", "%M %e, %Y %l:%i %p", en);
+    ok("java", "dotnet", "yyyy-MM-dd'T'HH:mm:ss.SSSSSSSxxx", "yyyy-MM-dd'T'HH:mm:ss.fffffffzzz", en);
+    ok("dotnet", "java", "d", "M/d/yyyy", en);
+    ok("dotnet", "java", "d", "dd/MM/yyyy", Locale::EnGb);
+    ok("java", "dotnet", "d", "%d", en);
+    ok("go", "python", "Mon Jan _2 15:04:05 MST 2006", "%a %b %e %H:%M:%S %Z %Y", en);
+    ok("go", "dotnet", "2006-01-02T15:04:05.9999999-07:00", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz", en);
+    // Ordinals: PHP jS, PostgreSQL FMDDth, MySQL %D and moment Do.
+    ok("php-date", "moment", "jS F Y", "Do MMMM YYYY", en);
+    ok("moment", "php-date", "Do MMMM YYYY", "jS F Y", en);
+    ok("mysql", "postgres", "%D %M %Y", "FMDDth FMMonth YYYY", en);
+    ok("postgres", "dayjs", "FMDD FMMonth YYYY", "D MMMM YYYY", en);
+    // Adjacent fields kept apart with an empty quote where the dialect has one.
+    ok("java", "moment", "dD", "D[]DDD", en);
+    ok("python", "dotnet", "%d%-d", "dd''d", en);
 
     // No equivalent: copied as a quoted literal and reported.
     let (p, verified, bad) = tr("python", "java", "%G-W%V-%u", en);
@@ -102,6 +124,55 @@ fn lint_cases() {
     has(Python, "%-d", "gnu-extension", Low);
     has(Python, "%q", "unknown-conversion", High);
 
+    // moment and Day.js
+    has(Moment, "yyyy-MM-dd", "weekday-as-day", High);
+    has(Moment, "gggg-MM-DD", "week-year", High);
+    has(Moment, "YYYY-MM-DD HH:mm z", "quirk", High);
+    has(Moment, "D MMMM YYYY at h:mm A", "letters-in-word", High);
+    has(Moment, "HH:mm:ss.SSSSSS", "fraction-zeros", Medium);
+    has(Dayjs, "Do MMMM YYYY", "not-a-token", High);
+    has(Dayjs, "yyyy-MM-DD", "not-a-token", High);
+    // Go
+    has(Go, "YYYY-MM-DD", "no-reference", High);
+    has(Go, "2006-MM-DD", "not-a-reference", High);
+    has(Go, "2006-01-02T15:04:05Z", "literal-z", High);
+    has(Go, "2006-01-02 at 10:30", "stray-digit", High);
+    has(Go, "2006-01-02 03:04", "hour12-without-marker", Medium);
+    // PHP date()
+    has(PhpDate, "Y-m-dTH:i:s", "unescaped-t", High);
+    has(PhpDate, "jS F Y at g:ia", "letters-in-word", High);
+    has(PhpDate, "H:m", "month-as-minute", High);
+    has(PhpDate, "o-m-d", "week-year", High);
+    has(PhpDate, "Y-\\WW", "week-with-calendar-year", High);
+    // PostgreSQL
+    has(Postgres, "YYYY-MM-DD HH:MI:SS", "hour12-without-marker", High);
+    has(Postgres, "HH24:MM:SS", "month-as-minute", High);
+    has(Postgres, "YYYY-MM-DDTHH24:MI:SS", "th-suffix", High);
+    has(Postgres, "Day, DD Month YYYY", "padded-name", Medium);
+    has(Postgres, "Date: YYYY-MM-DD", "letters-in-word", High);
+    has(Postgres, "HH24:MI:SS.SSSS", "seconds-of-day", Medium);
+    // MySQL
+    has(Mysql, "%Y-%m-%d %H:%M:%S", "month-name-as-minute", High);
+    has(Mysql, "%Y-%m-%d %T%z", "unknown-conversion", High);
+    has(Mysql, "YYYY-MM-DD", "no-specifier", High);
+    has(Mysql, "%s", "seconds-not-epoch", Medium);
+    // .NET
+    has(Dotnet, "YYYY-MM-DD", "not-a-specifier", High);
+    has(Dotnet, "yyyy-MM-ddTHH:mm:ssZ", "literal-z", High);
+    has(Dotnet, "dd/MM/yyyy hh:mm", "hour12-without-marker", Medium);
+    has(Dotnet, "dd/MM/yyyy", "culture-separator", Low);
+    has(Dotnet, "d", "locale-dependent", Low);
+    has(Dotnet, "U", "rejected", High);
+
+    clean(Moment, "YYYY-MM-DDTHH:mm:ss.SSSZ", Low);
+    clean(Dayjs, "YYYY-MM-DDTHH:mm:ssZ", Low);
+    clean(Go, "2006-01-02T15:04:05.000Z07:00", Low);
+    clean(PhpDate, "Y-m-d\\TH:i:sP", Low);
+    clean(Postgres, "YYYY-MM-DD\"T\"HH24:MI:SS.MSOF", Low);
+    clean(Mysql, "%Y-%m-%d %H:%i:%s.%f", Low);
+    clean(Dotnet, "yyyy-MM-dd'T'HH:mm:ss.fffK", Low);
+    clean(Dotnet, "o", Low);
+
     clean(Java, "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Low);
     clean(Java, "uuuu-MM-dd HH:mm:ss", Low);
     clean(Icu, "yyyy-MM-dd HH:mm:ss.SSS", Low);
@@ -153,6 +224,12 @@ fn translations_hold_at_corpus_instants() {
     for (file, ds) in [
         ("patterns-sweep-ldml.txt", &[Dialect::Java, Dialect::JavaSdf, Dialect::Icu, Dialect::DateFns][..]),
         ("patterns-sweep-strftime.txt", &[Dialect::Glibc, Dialect::Python, Dialect::Ruby, Dialect::Php][..]),
+        ("patterns-sweep-moment.txt", &[Dialect::Moment, Dialect::Dayjs][..]),
+        ("patterns-sweep-go.txt", &[Dialect::Go][..]),
+        ("patterns-sweep-php-date.txt", &[Dialect::PhpDate][..]),
+        ("patterns-sweep-postgres.txt", &[Dialect::Postgres][..]),
+        ("patterns-sweep-mysql.txt", &[Dialect::Mysql][..]),
+        ("patterns-sweep-dotnet.txt", &[Dialect::Dotnet][..]),
     ] {
         let text = std::fs::read_to_string(format!("{DATA}/{file}")).unwrap();
         for p in text.lines().filter(|l| !l.is_empty()) {
@@ -177,6 +254,11 @@ fn translations_hold_at_corpus_instants() {
                 }
                 verified += 1;
                 for (i, z) in &at {
+                    // .NET keeps whole minutes of local mean time; translate
+                    // compares the patterns on .NET's wall clock there.
+                    if (*from == Dialect::Dotnet || to == Dialect::Dotnet) && Moment::new(*i, z).offset % 60 != 0 {
+                        continue;
+                    }
                     let a = render(*from, p, *i, z, locale);
                     let b = render(to, &t.pattern, *i, z, locale);
                     assert_eq!(a, b, "{from} {p:?} -> {to} {:?} ({locale}) at {} in {}", t.pattern, i.to_rfc3339(), z.id());
