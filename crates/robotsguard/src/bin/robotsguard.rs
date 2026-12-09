@@ -6,6 +6,9 @@ use std::process::ExitCode;
 use robotsguard::lint::{self, Severity};
 use robotsguard::{Answer, Dialect, Options, Why, line_text};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "robotsguard: robots.txt answered the way Googlebot and Python's urllib.robotparser answer it
 
 usage:
@@ -321,10 +324,11 @@ fn cmd_lint(args: &[String]) -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(cmd) = args.first() else {
-        println!("{USAGE}");
-        return ExitCode::SUCCESS;
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
     };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {

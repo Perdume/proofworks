@@ -10,9 +10,13 @@ use covarr::par::{ParOptions, generate_parallel};
 use covarr::seeds::Constructor;
 use covarr::verify::{verify_space, verify_uniform};
 
-const USAGE: &str = "covarr: t-wise covering arrays / combinatorial test generation (zero dependencies)
+#[path = "../cli_std.rs"]
+mod cli;
 
-USAGE:
+const USAGE: &str = "\
+covarr - t-wise covering arrays / combinatorial test generation (zero dependencies)
+
+usage:
   covarr gen <model.txt> [-t N] [opts]       test cases for a PICT-style model (TSV on stdout)
   covarr <model.txt> [/o:N] [/r[:S]] [/e:F] [/c] [/d:C]   PICT-compatible invocation
   covarr ca <t> <k> <v> [opts] [-o out.ca]   pure covering array CA(N;t,k,v) as a certificate
@@ -27,7 +31,7 @@ USAGE:
   covarr verify <file.ca>... [-t N]          recount coverage of certificates
   covarr check <model.txt> <tests.tsv> [-t N]  check a test table (any tool's) against a model
 
-OPTIONS:
+options:
   -t, --strength N   interaction strength (default 2)
   --seed S           random seed (default 1)
   --moves M          annealing move budget per thread (default 4000000; deterministic)
@@ -46,6 +50,11 @@ OPTIONS:
   --format F         gen output: tsv (default), csv, json, ca
   --no-construct     do not use algebraic starting arrays
   --quiet            no statistics on stderr
+  -h, --help         print this help
+  -V, --version      print the version
+
+exit status: 0 success (verify/check: full coverage), 1 verify/check found
+missing coverage or an invalid row, 2 usage or I/O error
 ";
 
 struct Opts {
@@ -148,7 +157,6 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
             }
             "--no-construct" => o.construct = false,
             "--quiet" | "-q" => o.quiet = true,
-            "-h" | "--help" => return Err(String::new()),
             _ if lower.starts_with("/o:") => o.t = a[3..].parse().map_err(|_| "bad /o:")?,
             _ if lower == "/r" => o.seed = Instant::now().elapsed().as_nanos() as u64 ^ std::process::id() as u64,
             _ if lower.starts_with("/r:") => o.seed = a[3..].parse().map_err(|_| "bad /r:")?,
@@ -496,10 +504,11 @@ fn cmd_check(o: &Opts) -> Result<bool, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        eprint!("{USAGE}");
-        return ExitCode::from(2);
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
     }
     let (cmd, rest) = match args[0].as_str() {
         "gen" | "ca" | "construct" | "cphf" | "coset" | "verify" | "check" => (args[0].clone(), &args[1..]),
@@ -507,13 +516,7 @@ fn main() -> ExitCode {
     };
     let o = match parse_args(rest) {
         Ok(o) => o,
-        Err(e) => {
-            if !e.is_empty() {
-                eprintln!("covarr: {e}");
-            }
-            eprint!("{USAGE}");
-            return ExitCode::from(2);
-        }
+        Err(e) => cli::usage_error(e),
     };
     let res = match cmd.as_str() {
         "gen" | "pict" => match o.pos.first() {

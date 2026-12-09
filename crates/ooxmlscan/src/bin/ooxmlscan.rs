@@ -9,7 +9,13 @@ use ooxmlscan::{Package, Place, json, scan};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage:
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+ooxmlscan - hidden content in an unpacked Office file (.xlsx, .docx, .pptx)
+
+usage:
   ooxmlscan scan <dir> [--json] [--texts]     what is where (exit 1 if hidden places hold content)
   ooxmlscan clean <dir> <out-dir> [--only a,b] [--keep a,b]
                                               write a copy without hidden content
@@ -21,6 +27,12 @@ const USAGE: &str = "usage:
     clear-hidden-cells strip-image-metadata remove-thumbnail remove-printer-settings
     remove-external-cache remove-revisions remove-custom-xml remove-unused-strings
     remove-orphan-parts remove-hidden-names
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 ok, 1 scan: hidden places hold content, 2 usage or I/O error
 ";
 
 fn load(dir: &Path) -> Result<Package, String> {
@@ -55,6 +67,7 @@ fn save(pkg: &Package, out: &Path) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let flag = |f: &str| args.iter().any(|a| a == f);
     let value = |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
