@@ -190,6 +190,110 @@ impl StdEnv {
         }
     }
 
+    /// The files a git command run here reads, in git's order
+    /// (`do_git_config_sequence`), for [`load`](super::load), which skips
+    /// the missing ones as git does:
+    ///
+    /// 1. the system file: `$GIT_CONFIG_SYSTEM`, else `/etc/gitconfig`
+    ///    (`<prefix>/etc/gitconfig` when the prefix is not `/usr`); none
+    ///    when `$GIT_CONFIG_NOSYSTEM` is true;
+    /// 2. the global files: `$GIT_CONFIG_GLOBAL` alone, else
+    ///    `$XDG_CONFIG_HOME/git/config` (`~/.config/git/config` when that
+    ///    is unset or empty) and then `~/.gitconfig`;
+    /// 3. the repository's `config`, in its common directory
+    ///    (`$GIT_COMMON_DIR`, or the `commondir` file of a linked worktree);
+    /// 4. the worktree's `config.worktree`, when the repository's `config`
+    ///    sets `extensions.worktreeConfig`.
+    ///
+    /// `var` looks up an environment variable (`std::env::var_os` for the
+    /// current process). The error is git's for a `$GIT_CONFIG_NOSYSTEM`
+    /// that is not a boolean.
+    pub fn config_files(
+        &mut self,
+        mut var: impl FnMut(&str) -> Option<Vec<u8>>,
+    ) -> std::io::Result<Vec<Vec<u8>>> {
+        let mut out = Vec::new();
+        let no_system = match var("GIT_CONFIG_NOSYSTEM") {
+            None => false,
+            Some(v) => crate::value::boolean(Some(&v)).map_err(|_| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    std::format!(
+                        "bad boolean environment value '{}' for 'GIT_CONFIG_NOSYSTEM'",
+                        std::string::String::from_utf8_lossy(&v)
+                    ),
+                )
+            })?,
+        };
+        if !no_system {
+            out.push(match var("GIT_CONFIG_SYSTEM") {
+                Some(v) => v,
+                None if self.prefix == b"/usr" => b"/etc/gitconfig".to_vec(),
+                None => {
+                    let mut p = self.prefix.clone();
+                    p.extend_from_slice(b"/etc/gitconfig");
+                    p
+                }
+            });
+        }
+        match var("GIT_CONFIG_GLOBAL") {
+            Some(v) => out.push(v),
+            None => {
+                let home = self.home.clone();
+                match var("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
+                    Some(mut x) => {
+                        x.extend_from_slice(b"/git/config");
+                        out.push(x);
+                    }
+                    None => {
+                        if let Some(mut h) = home.clone() {
+                            h.extend_from_slice(b"/.config/git/config");
+                            out.push(h);
+                        }
+                    }
+                }
+                if let Some(mut h) = home {
+                    h.extend_from_slice(b"/.gitconfig");
+                    out.push(h);
+                }
+            }
+        }
+        let Some((held, base)) = &self.git else {
+            return Ok(out);
+        };
+        let git_dir = match &held[..] {
+            b"." => base.clone(),
+            h if os(h).is_absolute() => os(h),
+            h => base.join(os(h)),
+        };
+        let common = match var("GIT_COMMON_DIR") {
+            Some(c) => self.resolve(&c),
+            None => match std::fs::read(git_dir.join("commondir")) {
+                Ok(mut t) => {
+                    while matches!(t.last(), Some(b'\n' | b'\r')) {
+                        t.pop();
+                    }
+                    let p = os(&t);
+                    let p = if p.is_absolute() { p } else { git_dir.join(p) };
+                    std::fs::canonicalize(&p).unwrap_or(p)
+                }
+                Err(_) => git_dir.clone(),
+            },
+        };
+        let config = common.join("config");
+        let worktree_config = std::fs::read(&config).ok().is_some_and(|b| {
+            crate::parse_with(&b, crate::Dialect::default())
+                .ok()
+                .and_then(|c| c.get_bool("extensions.worktreeconfig"))
+                .is_some_and(|r| r == Ok(true))
+        });
+        out.push(bytes(&config));
+        if worktree_config {
+            out.push(bytes(&git_dir.join("config.worktree")));
+        }
+        Ok(out)
+    }
+
     fn resolve(&self, p: &[u8]) -> PathBuf {
         let path = os(p);
         if path.is_absolute() {

@@ -41,6 +41,12 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    go-git read the values git reads
   lint FILE...                     report constructs other readers misread,
                                    and values git would die on
+  doctor [--all | --files]         lint every file git reads here: system,
+                                   global, repository, worktree and the
+                                   files they include; without --all, only
+                                   what breaks or misleads git itself
+                                   (and passwords), not portability notes;
+                                   --files lists the files instead
 
   --git244   read as git <= 2.44 does: its value whitespace rules,
              and no #rgb colors (default: current git)
@@ -579,7 +585,13 @@ fn main() -> ExitCode {
                 match lint::lint(&input) {
                     Ok(findings) => {
                         for f in &findings {
-                            let _ = writeln!(stdout, "{path}:{}: {:?}", f.line, f.hazard);
+                            let _ = writeln!(
+                                stdout,
+                                "{path}:{}: {:?}: {}",
+                                f.line,
+                                f.hazard,
+                                f.hazard.summary()
+                            );
                         }
                         if !findings.is_empty() {
                             status = status.max(1);
@@ -598,6 +610,113 @@ fn main() -> ExitCode {
             }
             ExitCode::from(status)
         }
+        "doctor" => doctor(args, dialect),
         _ => die(USAGE, 129),
     }
+}
+
+/// `gitconfig doctor`: lint every file git reads here.
+fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
+    use gitconfig::include::{self, Env, Fetch, Options, StdEnv};
+    use gitconfig::lint::Severity;
+    let all = take_flag(&mut args, "--all");
+    let list_files = take_flag(&mut args, "--files");
+    if !args.is_empty() {
+        return die(USAGE, 129);
+    }
+    let mut env = match StdEnv::from_process() {
+        Ok(e) => e,
+        Err(e) => return die(&format!("fatal: {e}"), 128),
+    };
+    let roots = match env.config_files(|k| std::env::var_os(k).map(|v| v.into_encoded_bytes())) {
+        Ok(r) => r,
+        Err(e) => return die(&format!("fatal: {e}"), 128),
+    };
+    let refs: Vec<&[u8]> = roots.iter().map(Vec::as_slice).collect();
+    let loaded = include::load(&mut env, &refs, Options::git(dialect, false));
+    let mut files: Vec<&[u8]> = Vec::new();
+    for f in loaded.files() {
+        if !files.contains(&f.as_slice()) {
+            files.push(f);
+        }
+    }
+    let mut stdout = std::io::stdout().lock();
+    if list_files {
+        for f in &files {
+            let _ = stdout.write_all(f);
+            let _ = stdout.write_all(b"\n");
+        }
+        let _ = stdout.flush();
+        return match loaded.result() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => die(&format!("fatal: {e}"), e.exit_code() as u8),
+        };
+    }
+    let (mut shown, mut hidden, mut status) = (0usize, 0usize, 0u8);
+    for &path in &files {
+        let name = String::from_utf8_lossy(path);
+        let Fetch::Found(input) = env.fetch(path) else {
+            continue;
+        };
+        match lint::lint(&input) {
+            Ok(findings) => {
+                for f in findings {
+                    if !all && f.hazard.severity() == Severity::Portability {
+                        hidden += 1;
+                        continue;
+                    }
+                    shown += 1;
+                    let _ = writeln!(
+                        stdout,
+                        "{name}:{}: {:?}: {}",
+                        f.line,
+                        f.hazard,
+                        f.hazard.summary()
+                    );
+                }
+            }
+            Err(e) => {
+                shown += 1;
+                status = 2;
+                let _ = writeln!(
+                    stdout,
+                    "{name}:{}: git cannot parse this line ({:?}): every git command dies",
+                    e.line(),
+                    e.reason()
+                );
+            }
+        }
+    }
+    if let Err(e) = loaded.result() {
+        // A file git cannot parse was reported above, with its line.
+        if !matches!(e.kind, include::LoadErrorKind::Syntax(_)) {
+            shown += 1;
+            status = 2;
+            let file = String::from_utf8_lossy(&e.file);
+            let at = if e.line > 0 {
+                format!("{file}:{}", e.line)
+            } else {
+                file.into_owned()
+            };
+            let _ = writeln!(stdout, "{at}: every git command dies here: {e}");
+        }
+    }
+    if status == 0 && shown > 0 {
+        status = 1;
+    }
+    let _ = stdout.flush();
+    let mut note = format!(
+        "doctor: {} file{} read, {shown} finding{}",
+        files.len(),
+        if files.len() == 1 { "" } else { "s" },
+        if shown == 1 { "" } else { "s" },
+    );
+    if hidden > 0 {
+        note += &format!(
+            ", {hidden} portability note{} (--all)",
+            if hidden == 1 { "" } else { "s" }
+        );
+    }
+    eprintln!("{note}");
+    ExitCode::from(status)
 }
