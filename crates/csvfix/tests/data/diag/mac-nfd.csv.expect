@@ -1,0 +1,30 @@
+encoding utf-8 (detected utf-8, High, bom false, errors 0, first error line None)
+delimiter ',' header true rows 3 line ends LineEnds { crlf: 0, lf: 3, cr: 0 }
+irregular Irregular { quote_in_unquoted: 0, text_after_quote: 0, unterminated_quote: 0, bare_cr: 0 }
+
+[xlsx]
+excel_open garbled harmful 0 width 2 ragged []
+headline 엑셀에서 바로 열면 한글이 깨져요
+bad garbled: 요즘 방식(UTF-8)으로 저장됐지만 엑셀이 알아보는 표시가 없어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g. 이름 → �대쫫
+info decomposed: 맥에서 만든 한글처럼 자음·모음이 따로 저장된 칸이 1개 있어요. 받을 파일에서는 합쳐서 저장해요(검색·정렬이 제대로 돼요)
+    e.g. 한글
+col A "이름": text=false (text) none=2
+col B "메모": text=false (text) none=2
+preview A1:garbled, B1:garbled
+preview A2:garbled after "한글", B2:garbled
+preview A3:garbled, B3:garbled
+
+[legacy-csv]
+excel_open garbled harmful 0 width 2 ragged []
+headline 엑셀에서 바로 열면 한글이 깨져요
+bad garbled: 요즘 방식(UTF-8)으로 저장됐지만 엑셀이 알아보는 표시가 없어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g. 이름 → �대쫫
+warn unmappable: 옛 방식에 없는 글자가 2칸에 4개 있어요(😀 é — ✔). 옛 프로그램용 CSV에서는 비슷한 글자(없으면 ?)로 바꿔요
+    e.g. 😀 → ?
+info decomposed: 맥에서 만든 한글처럼 자음·모음이 따로 저장된 칸이 1개 있어요. 받을 파일에서는 합쳐서 저장해요(검색·정렬이 제대로 돼요)
+    e.g. 한글
+info beyond-ksx1001: 아주 오래된 프로그램(EUC-KR만 아는 곳)에서는 '똠', '햏' 같은 드문 글자가 있는 1칸이 깨질 수 있어요
+preview A1:garbled, B1:garbled
+preview A2:garbled after "한글", B2:garbled after "좋아요 ?"
+preview A3:garbled, B3:garbled after "cafe - ok √"
