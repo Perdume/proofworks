@@ -387,6 +387,22 @@ pub(crate) fn facts(d: &[u8]) -> Option<Facts> {
     Some(Tiff::new(d)?.facts())
 }
 
+/// Where the JPEG thumbnail of IFD1 lies in the TIFF block `d` (JPEGInterchangeFormat 0x0201
+/// and JPEGInterchangeFormatLength 0x0202): `None` when there is none, when it does not start
+/// inside the block after the header, or when its first bytes are not a JPEG SOI. A length
+/// that runs past the block is cut at the block's end (the bytes the file holds).
+pub(crate) fn thumbnail(d: &[u8]) -> Option<core::ops::Range<usize>> {
+    let t = Tiff::new(d)?;
+    let w = t.walk();
+    let (_, es) = w.ifd1.as_ref()?;
+    let off = es.iter().find(|e| e.tag == TAG_THUMB_OFFSET).and_then(|e| t.long(e))? as usize;
+    let len = es.iter().find(|e| e.tag == TAG_THUMB_LEN).and_then(|e| t.long(e))? as usize;
+    if len == 0 || off < 8 || d.get(off..off.checked_add(2)?) != Some(&[0xFF, 0xD8][..]) {
+        return None;
+    }
+    Some(off..off.saturating_add(len).min(d.len()))
+}
+
 /// Byte ranges a directory occupies: its table (with the next-IFD field) and its out-of-line values.
 fn ranges(t: &Tiff, off: usize, es: &[Entry], out: &mut Vec<(usize, usize)>) {
     let end = (off + 2 + 12 * es.len() + 4).min(t.d.len());

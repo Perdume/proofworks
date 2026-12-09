@@ -175,6 +175,8 @@ JSON_CASES = [
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
     ("yamlguard", ["check", "--json", "{f:k: [v, &a w, *a]\n}", "{f:k: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": x\n}", "{f:" + NASTY + "}"]),
+    ("yamlguard", ["readers", "--json", "{f:on: push\nmode: 0755\nk: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": no\n}", "{f:" + NASTY + "}"]),
+    ("yamlguard", ["scalar", "--json", "--", "no", NASTY, "010"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
     ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
     ("textmeasure", ["--json", NASTY, "a\u200d\U0001F600"]), ("textmeasure", ["--json", "--unit", "js", "--max", "3", NASTY]),
@@ -294,7 +296,15 @@ JSON_CASES = [
     ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
     ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
                                                                "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
+    ("surveystat", ["--json", "--by", "2", "{r:crates/surveystat/tests/data/form06.csv}", "{r:crates/surveystat/tests/data/google-shape.csv}"]),
+    ("surveystat", ["--json", "--options", "2=" + NASTY + "|b", "{f:" + NASTY + ",\"q, " + NASTY + "\"\n" + NASTY + ",\"" + NASTY + ", b\"\nx,b\n}"]),
+    ("surveystat", ["--json", "{f:a,\"" + NASTY + "}"]),
     ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
+    ("kanon", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "--l", "2",
+               "{f:나이,주소,비고\n34,서울 종로구," + NASTY + "\n35," + NASTY + ",x\n" + NASTY + ",부산 중구,y\n}"]),
+    ("kanon", ["--json", "--qi", NASTY + ":keep", "{f:\"" + NASTY.replace('"', '""') + "\"\n\"" + NASTY.replace('"', '""') + "\n}"]),
+    ("kanon", ["--json", "--qi", "나이:age,성별:keep,주소:region,진료일:date", "--sensitive", "진단", "--id", "번호",
+               "--l", "2", "{r:crates/kanon/tests/data/people300.csv}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

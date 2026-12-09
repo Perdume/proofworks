@@ -231,6 +231,251 @@ def sweep_contexts():
     return out
 
 
+# ---------------------------------------------------------------- D1b dialects
+# moment, dayjs, Go layouts, PHP date(), PostgreSQL to_char, MySQL DATE_FORMAT
+# and .NET custom/standard formats run over contexts-ext.tsv: the 28 contexts
+# above plus instants whose zone comes from the system tz database (sixth
+# column "tzif"): local mean time offsets with seconds (New York -4:56:02,
+# Madras +5:21:10, Tokyo +9:18:59), where the libraries round, truncate or
+# keep the seconds differently, and a few modern edges. (Zones whose history
+# lives in tzdata's backzone file, such as Amsterdam, are avoided: Node's ICU
+# and the system tz database disagree there before 1970.)
+EXT_CONTEXTS = [
+    ("1600-02-29T09:08:07", 6000000, "America/New_York", "en"),
+    ("1900-06-15T12:34:56", 789000000, "Asia/Kolkata", "en-GB"),
+    ("1900-01-01T00:00:00", 0, "Europe/Dublin", "en-GB"),
+    ("1880-01-01T00:00:00", 500000000, "Asia/Tokyo", "en-US"),
+    ("1900-01-01T12:00:00", 0, "America/Sao_Paulo", "en"),
+    ("1900-01-01T00:00:00", 0, "Asia/Shanghai", "en"),
+    ("1839-12-31T12:00:00", 0, "Europe/London", "en-GB"),
+    ("1900-01-01T00:00:00", 0, "Asia/Kathmandu", "en"),
+    ("1969-12-31T23:59:59", 999000000, "UTC", "en"),
+    ("1969-12-31T23:59:59", 500000000, "America/St_Johns", "en-US"),
+    ("2025-07-15T10:00:00", 0, "Europe/Dublin", "en-GB"),
+    ("2025-11-15T10:00:00", 0, "Europe/Dublin", "en"),
+    ("2026-01-15T03:04:05", 6000, "Asia/Kathmandu", "en"),
+    ("2025-06-01T12:00:00", 0, "Pacific/Chatham", "en-US"),
+    ("2025-10-05T15:30:00", 0, "Australia/Lord_Howe", "en-GB"),
+    ("2025-12-31T23:30:00", 0, "Pacific/Auckland", "en"),
+]
+
+# Patterns that appear in code written for some other library: every
+# letter-pattern dialect renders them, so `datefmt compare` output is pinned
+# by the oracles for the classic cross-library mix-ups.
+CROSS_LETTERS = [
+    "YYYY-MM-DD", "YYYY-MM-DD HH:mm:ss", "YYYY-MM-DDTHH:mm:ssZ", "YYYY-MM-DDTHH:mm:ss.SSSZ", "DD/MM/YYYY",
+    "MM/DD/YYYY", "YYYYMMDD", "YYYY-MM-DD hh:mm A", "dddd, MMMM Do YYYY", "ddd MMM D YYYY", "HH:mm:ss.SSS",
+    "2006-01-02", "2006-01-02 15:04:05", "2006-01-02T15:04:05Z07:00", "Jan 2, 2006 at 3:04pm (MST)",
+    "Y-m-d", "Y-m-d H:i:s", "D, d M Y H:i:s O", "jS F Y", "YYYY-MM-DD HH24:MI:SS", "YYYY-MM-DD HH:MI:SS AM",
+    "DD-MON-YYYY", "FMMonth DD, YYYY", "yyyy-MM-ddTHH:mm:ss.fffK", "dd/MM/yyyy HH:mm:ss", "M/d/yyyy h:mm:ss tt",
+    "yyyy-mm-dd", "yyyy-mm-dd hh24:mi:ss", "Day Month", "Quarter Q", "The day is d", "at", "now",
+]
+
+MOMENT_COMMON = [
+    "YYYY-MM-DD", "YYYY-MM-DDTHH:mm:ssZ", "YYYY-MM-DDTHH:mm:ss.SSSZ", "YYYY-MM-DDTHH:mm:ss.SSS[Z]",
+    "YYYY-MM-DD HH:mm:ss", "MMMM Do YYYY, h:mm:ss a", "dddd", "MMM Do YY", "YYYY [escaped] YYYY", "x", "X",
+    "gggg-[W]ww-e", "GGGG-[W]WW-E", "GGGG-[W]WW", "YYYY-[W]WW", "YYYY-[W]ww", "ddd, DD MMM YYYY HH:mm:ss ZZ",
+    "DD/MM/YYYY", "MM/DD/YYYY", "YYYYMMDD", "HH:mm:ss.SSS", "h:mm A", "kk:mm", "YYYY-[Q]Q", "DDDD", "DDD",
+    "YYYYYY-MM-DD", "Y-MM-DD", "N y", "NNNN yo", "yyyy-MM-dd", "YYYY-MM-dd", "dd/MM/yyyy", "yyyy-MM-dd HH:mm:ss",
+    "hh:mm:ss a", "HH:mm:ss Z", "LT", "LTS", "L", "LL", "LLL", "LLLL", "l", "ll", "lll", "llll", "LLLLL", "ML",
+    "LLL[L]", "[L]", "\\L", "\\\\L", "\\YYYY", "\\\\YYYY", "\\[YYYY]", "[YYYY", "YYYY]", "[]", "[a]", "[a[b]c]",
+    "[a] YYYY] [b]", "[[YYYY]]", "]", "[", "\\", "a\\", "\\\\", "YYYY\nMM", "[YYYY\nMM]", "YYYY\rMM", "YYYY\tMM",
+    "w|", "W|", "w|w", "Hmm", "Hmmss", "hmm", "hmmss", "Hmmssa", "eHHmm", "\\eHHmm", "eHH", "\\e", "e", "E",
+    "Mo", "Do", "DDDo", "do", "wo", "Wo", "Qo", "yo", "ko", "Ho", "Yo", "Eo", "eo", "Go", "go", "So",
+    "DDDDD", "YYYYYYY", "MMMMM", "ddddd", "NNNNNN", "yyyyy", "SSSSSSSSSS", "ZZZ", "zzz", "z", "zz",
+    "A a", "hh A", "H:mm", "YYYY-MM-DD[T]HH:mm:ss", "YYYY-MM-DDTHH:mm:ss[Z]", "[Today is] dddd",
+    "[It's] YYYY", "YYYY年MM月DD日", "YYYYéMM", "YYYY\U0001F600MM", "١", "__proto__", "constructor",
+    "toString", "valueOf", "hasOwnProperty", "Q[Q]Q", "SSS SS S", "x.SSS", "X.SSS", "Y", "YY", "YYY",
+    "y yy yyy yyyy", "gg GG", "ggggg GGGGG",
+]
+
+GO_COMMON = [
+    "2006-01-02", "2006-01-02T15:04:05Z07:00", "2006-01-02T15:04:05.999999999Z07:00", "Mon Jan _2 15:04:05 2006",
+    "Mon Jan _2 15:04:05 MST 2006", "Mon Jan 02 15:04:05 -0700 2006", "02 Jan 06 15:04 MST", "02 Jan 06 15:04 -0700",
+    "Monday, 02-Jan-06 15:04:05 MST", "Mon, 02 Jan 2006 15:04:05 MST", "Mon, 02 Jan 2006 15:04:05 -0700", "3:04PM",
+    "Jan _2 15:04:05", "Jan _2 15:04:05.000", "Jan _2 15:04:05.000000", "Jan _2 15:04:05.000000000",
+    "2006-01-02 15:04:05", "15:04:05", "2006-02-01", "2006-01-02 03:04:05", "2006-01-02T15:04:05Z",
+    "15:04:05.999", "15:04:05,000", "15:04:05,999", "15:04:05.9", "15:04:05.0", "15:04:05.0000000000",
+    "15:04:05.99999999999", "05.0001", "05.0009", "05.990", ".000", ".999", ".", ",", "..000", "Monthly",
+    "Month", "January", "Janu", "Jan.", "Jan", "Janx", "JanX", "MonTue", "Mon", "Mond", "Monday", "MST",
+    "MSTX", "MSt", "-07", "-0700", "-07:00", "-070000", "-07:00:00", "Z07", "Z0700", "Z07:00", "Z070000",
+    "Z07:00:00", "-7", "Z7", "Z", "-", "_2006", "__2", "___2", "_2", "_", "002", "0002", "00", "01", "02", "03",
+    "04", "05", "06", "07", "08", "09", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "15",
+    "16", "20", "200", "2006", "20066", "06", "PM", "pm", "Pm", "pM", "PMX", "v1.2", "Q1 2006", "2006 Q1",
+    "Version 1", "Day 2", "1st", "10:04", "2006-01-02 15:04:05.000 -0700 MST", "2006-01-02T15:04:05.000000Z07:00",
+    "20060102150405", "060102", "Jan 2, 2006 at 3:04pm (MST)", "January 2, 2006", "Monday, January 2, 2006",
+    "2006年01月02日", "2006é05", "2006\U0001F60001", "١", "2006-01-02\n15:04", "YYYY-MM-DD",
+    "yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "%Y-%m-%d", "2006-1-2 3:4:5", "15h04", "002/2006", "__2/2006",
+    "Mon Jan 2", "MonJan2", "JanMon", "2006-01-02T15:04:05.999Z", "2006-01-02T15:04:05.000Z", "3:04:05 pm",
+    "03:04 PM", "15:04 MST", "15:04 -07", "Z07:00 -07:00 Z0700 -0700",
+]
+
+PHP_COMMON = [
+    "Y-m-d", "Y-m-d H:i:s", "D, d M Y H:i:s O", "c", "r", "U", "Y-m-d\\TH:i:sP", "Y-m-dTH:i:sP",
+    "Y-m-d\\TH:i:s\\Z", "Y-m-dTH:i:sZ", "jS F Y", "l jS \\of F Y h:i:s A", "l jS of F Y h:i:s A",
+    "D M j G:i:s T Y", "H:m:s \\m \\i\\s \\m\\o\\n\\t\\h", "Y-m-d H:i:s.u", "Y-m-d H:i:s.v", "o-\\WW-N",
+    "Y-\\WW-N", "o-W", "Y \\a\\t g:i a", "Y at g:i a", "d/m/Y", "m/d/Y", "Ymd", "YmdHis", "H:i", "h:i A",
+    "g:i a", "G:i", "y", "Y-m-d H:i:s T", "Y-m-d H:i:s e", "Y-m-d H:i:s O", "Y-m-d H:i:s P", "Y-m-d H:i:s p",
+    "DATE_ATOM", "Y-m-d\\TH:i:sP", "D, d M Y H:i:s \\G\\M\\T", "l, d-M-Y H:i:s T", "D, d M y H:i:s O",
+    "Y-m-d\\TH:i:s.vP", "Y-m-d\\TH:i:s.uP", "\\Y", "\\\\Y", "Y\\", "\\", "\\\\", "Y\\\\", "\\\\\\Y",
+    "Y-m-d H:i:s \\U\\T\\C", "z", "t", "L", "B", "I", "e", "T", "Z", "p", "P", "O", "X", "x", "u", "v", "S",
+    "N", "w", "W", "o", "jS", "dS", "zS", "nS", "Y年m月d日", "Yém", "Y\U0001F600m", "١",
+    "Y-m-d\nH:i", "Y\tm", "YYYY-MM-DD", "yyyy-MM-dd", "%Y-%m-%d", "Y-M-D", "today", "Today is l",
+]
+
+PG_KEYWORDS = [
+    "A.D.", "A.M.", "AD", "AM", "B.C.", "BC", "CC", "DAY", "DDD", "DD", "DY", "Day", "Dy", "D", "FF1", "FF2",
+    "FF3", "FF4", "FF5", "FF6", "FX", "HH24", "HH12", "HH", "IDDD", "ID", "IW", "IYYY", "IYY", "IY", "I", "J",
+    "MI", "MM", "MONTH", "MON", "MS", "Month", "Mon", "OF", "P.M.", "PM", "Q", "RM", "SSSSS", "SSSS", "SS",
+    "TZH", "TZM", "TZ", "US", "WW", "W", "Y,YYY", "YYYY", "YYY", "YY", "Y",
+    "a.d.", "a.m.", "ad", "am", "b.c.", "bc", "cc", "day", "ddd", "dd", "dy", "d", "ff1", "ff2", "ff3", "ff4",
+    "ff5", "ff6", "fx", "hh24", "hh12", "hh", "iddd", "id", "iw", "iyyy", "iyy", "iy", "i", "j", "mi", "mm",
+    "month", "mon", "ms", "of", "p.m.", "pm", "q", "rm", "sssss", "ssss", "ss", "tzh", "tzm", "tz", "us", "ww",
+    "w", "y,yyy", "yyyy", "yyy", "yy", "y",
+]
+
+PG_COMMON = [
+    "YYYY-MM-DD", "YYYY-MM-DD HH24:MI:SS", "YYYY-MM-DD HH:MI:SS", "YYYY-MM-DD HH:MM:SS", "YYYY-MM-DD HH12:MI:SS AM",
+    "YYYY-MM-DD\"T\"HH24:MI:SS.MSOF", "YYYY-MM-DD\"T\"HH24:MI:SS.USTZH:TZM", "YYYY-MM-DDTHH24:MI:SS",
+    "Day, DD Month YYYY", "FMDay, FMDD FMMonth YYYY", "Dy Mon DD HH24:MI:SS YYYY TZ", "IYYY-\"W\"IW-ID",
+    "YYYY-\"W\"IW", "YYYY-WW", "\"quoted\"", "\"unterminated", "\\\"", "\"a\\\"b\"", "\"a\\b\"", "\"\\\\\"",
+    "\\\\", "\\", "a\\", "\"\"", "Quarter Q", "Month Day", "day dd", "Hh", "Mm", "Dd", "FMTMDay", "TMMonth",
+    "TMMON", "TMmon", "TMDay", "TMDY", "TMdy", "TMday", "FM", "FMx", "TH", "x TH", "DDTHth", "FMFMDD", "TMFMMonth",
+    "FMTMMonth", "DDSP", "DDTHSP", "DDSPTH", "FXYYYY", "FX YYYY", "fxYYYY", "YYYY-MM-DDFX", "MonthTH", "OFTH",
+    "TZTH", "HH24TH:MITH:SSTH", "FMHH24:FMMI", "FMSSSS", "FMMS FMUS FMFF3", "MSTH", "USth", "FF3TH", "FMOF",
+    "FMTZH:TZM", "FMCC", "CCth", "FMYYYY", "FMYYY", "FMYY", "FMY", "FMIYYY", "FMIYY", "FMIY", "FMI", "FMWW",
+    "FMIW", "FMDDD", "FMIDDD", "FMRM", "FMrm", "RMth", "FMMONTH", "FMmonth", "FMDAY", "FMday", "FMMon", "MONTHMONTH",
+    "YYYYMMDD", "YYYYMMDDHH24MISS", "HH24MI", "Y,YYYth", "J Q W D ID", "yyyy-mm-dd", "yyyy-mm-dd hh24:mi:ss",
+    "yyyy-mm-dd hh:mi:ss am", "YYYY年MM月DD日", "YYYYéMM", "YYYY\U0001F600MM", "١", "YYYY\nMM",
+    "YYYY\tMM", "Mon, DD Mon YYYY HH24:MI:SS OF", "HH:MI:SS P.M.", "HH:MI:SS p.m.", "HH:MI:SS pm",
+    "AD BC A.D. B.C. ad bc a.d. b.c.", "YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"", "%Y-%m-%d", "Y-m-d",
+]
+
+MYSQL_COMMON = [
+    "%Y-%m-%d", "%Y-%m-%d %H:%i:%s", "%Y-%m-%d %H:%M:%S", "%W %M %Y", "%D %M %Y", "%a %b %e %Y", "%c/%e/%Y",
+    "%h:%i %p", "%r", "%T", "%Y-%m-%dT%H:%i:%s.%f", "%X-%V", "%x-%v", "%Y-%U", "%Y-%u", "%Y-%V", "%Y-%v",
+    "%X %V %x %v %U %u", "%j", "%k", "%l", "%y", "%f", "%Z", "%z", "100%", "%", "%%", "%%Y", "%Y%", "%-d",
+    "%_d", "%#d", "%0d", "%3d", "%Ec", "%:z", "%Y-%m-%d %H:%i:%s.%f", "%d/%m/%Y", "%m/%d/%Y", "%e/%c/%Y",
+    "%Y%m%d", "%Y%m%d%H%i%s", "%H:%i", "%h:%i:%s %p", "%I:%i %p", "%l:%i %p", "%k:%i", "%a, %d %b %Y %T",
+    "%W, %D of %M %Y", "%b %D, %Y", "%M %e, %Y", "%Y年%m月%d日", "%Yé%m", "%Y\U0001F600%m", "%é",
+    "١", "%Y\n%m", "%Y\t%m", "YYYY-MM-DD", "Y-m-d", "%Y-%m-%d %H:%M", "%H:%M:%S", "%s", "%S", "%i",
+    "%G-W%V-%u", "%F", "%D", "%R", "%c", "%x", "%X", "%p %P", "%n", "%t", "%A %B", "%C", "%g", "%N", "%q",
+]
+
+DOTNET_COMMON = [
+    "yyyy-MM-dd", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.fffK", "yyyy-MM-ddTHH:mm:ss.fffffffzzz",
+    "yyyy-MM-ddTHH:mm:ss.fffZ", "yyyy-MM-ddTHH:mm:ss.fff'Z'", "dd/MM/yyyy", "MM/dd/yyyy", "dddd, MMMM d, yyyy",
+    "ddd, dd MMM yyyy HH:mm:ss zzz", "hh:mm tt", "h:mm t", "HH:mm:ss.FFF", "HH:mm:ss.fff", "ss.FFFFFFF",
+    "ss'.'FFF", "ss\\.FFF", "ss FFF", "ss.FFF.", ".FFF", "ss,FFF", "yyyy-MM-dd HH:mm:ss zz", "%z", "zz", "zzz",
+    "zzzz", "%K", "KK", "%g", "gg", "yyyy gg", "%y", "yy", "yyy", "yyyyy", "yyyyyyyy", "fffffff", "ffffffff",
+    "FFFFFFF", "FFFFFFFF", "%", "%%", "%%d", "\\", "a\\", "'unterminated", "\"unterminated", "\"q\"", "'a\\'b'",
+    "'a\\", "YYYY-MM-DD", "yyyy-MM-DD", "yyyy/MM/dd", "HH:mm", "hh:mm", "%h", "%H", "%m", "%s", "%d", "%M",
+    "%f", "%F", "%t", "tt", "ttt", "hhh", "HHH", "mmm", "sss", "ddd", "dddd", "ddddd", "MMM", "MMMM", "MMMMM",
+    "d MMMM", "MMMM d", "dd MMMM yyyy", "MMMM yyyy", "yyyy MMMM", "%d MMMM", "%%", "\\d", "'d'", "\"d\"",
+    "yyyy'年'MM'月'dd'日'", "yyyy年MM月dd日", "yyyyéMM", "yyyy\U0001F600MM", "١", "yyyy\nMM",
+    "yyyy\tMM", "%:", "%/", ":", "/", "d/M", "H:m:s", "%A", "AA", "yyyy-MM-dd HH:mm:ss.fffffff", "o", "O", "s",
+    "u", "r", "R", "U", "d", "D", "f", "F", "g", "G", "m", "M", "t", "T", "y", "Y", "z", "K", "x", "e", "%e",
+]
+
+
+def moment_patterns():
+    out = []
+    for c in LETTERS:
+        for w in range(1, 7):
+            out.append(c * w)
+    out += ["S" * w for w in range(7, 11)] + ["Y" * 7]
+    out += MOMENT_COMMON + CROSS_LETTERS + LDML_COMMON
+    return dedup(out)
+
+
+def go_patterns():
+    out = [chr(c) for c in range(0x21, 0x7F)]
+    out += [a + b for a in "0123456789" for b in "0123456789"]
+    out += GO_COMMON + CROSS_LETTERS + LDML_COMMON
+    return dedup(out)
+
+
+def php_patterns():
+    out = []
+    for c in LETTERS:
+        out += [c, c * 2, "\\" + c]
+    out += PHP_COMMON + CROSS_LETTERS + LDML_COMMON
+    return dedup(out)
+
+
+def pg_patterns():
+    out = []
+    for k in PG_KEYWORDS:
+        out += [k, "FM" + k, k + "TH", k + "th", "FM" + k + "th", "TM" + k, "fm" + k]
+    for c in LETTERS:
+        out.append(c)
+    out += PG_COMMON + CROSS_LETTERS + LDML_COMMON
+    return dedup(out)
+
+
+def mysql_patterns():
+    out = []
+    for c in LETTERS:
+        out.append("%" + c)
+    out += MYSQL_COMMON + STRF_COMMON
+    return dedup(out)
+
+
+def dotnet_patterns():
+    out = []
+    for c in LETTERS:
+        for w in range(1, 9):
+            out.append(c * w)
+        out.append("%" + c)
+        out.append("\\" + c)
+    out += DOTNET_COMMON + CROSS_LETTERS + LDML_COMMON
+    return dedup(out)
+
+
+SWEEP_MOMENT = [
+    "YYYY-MM-DDTHH:mm:ss.SSSZ", "gggg-[W]ww-e GGGG-[W]WW-E", "DDDD d E", "x X", "ZZ", "LLLL llll",
+    "Do MMM MMMM ddd dddd dd", "h hh k kk a A", "w W wo Wo gg GG",
+]
+SWEEP_GO = [
+    "2006-01-02T15:04:05.999999999Z07:00", "Mon Jan _2 15:04:05 MST 2006", "002 __2 06 Monday January",
+    "-07:00:00 Z070000 -07 Z07", "3:04:05 PM pm 03", "2006-01-02 15:04:05.000 -0700 MST",
+]
+SWEEP_PHP = [
+    "Y-m-d\\TH:i:s.uP", "o-\\WW-N z t L", "D l M F jS", "U B I T e Z O p", "c", "r", "g G h a A v",
+]
+SWEEP_PG = [
+    "YYYY-MM-DD\"T\"HH24:MI:SS.US OF", "IYYY-IW-ID IDDD", "WW W D DDD", "TZ tz TZH:TZM", "Day Month DY MON",
+    "HH12 AM CC J Q RM", "SSSS FF3 Y,YYY", "FMDDth FMMonth FMYYYY",
+]
+SWEEP_MYSQL = [
+    "%Y-%m-%d %H:%i:%s.%f", "%X-%V %x-%v %U %u", "%W %a %M %b %D", "%j %w %y %c %e", "%h %l %k %p %r %T",
+]
+SWEEP_DOTNET = [
+    "o", "yyyy-MM-ddTHH:mm:ss.fffffffzzz", "r", "u", "%z zz K", "dddd MMMM tt gg", "F G", "%d %M %y yyyyy",
+    "s HH:mm:ss.FFFFFFF", "D f t T",
+]
+
+D1B_FAMILIES = [
+    ("moment", moment_patterns, SWEEP_MOMENT),
+    ("go", go_patterns, SWEEP_GO),
+    ("php-date", php_patterns, SWEEP_PHP),
+    ("postgres", pg_patterns, SWEEP_PG),
+    ("mysql", mysql_patterns, SWEEP_MYSQL),
+    ("dotnet", dotnet_patterns, SWEEP_DOTNET),
+]
+
+
+def ext_context_lines():
+    lines = []
+    for i, (iso, ns, zone, loc) in enumerate(CONTEXTS, 1):
+        sec = int(datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).timestamp())
+        lines.append(f"c{i:02d}\t{sec}\t{ns}\t{zone}\t{loc}\n")
+    for i, (iso, ns, zone, loc) in enumerate(EXT_CONTEXTS, 1):
+        sec = int(datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).timestamp())
+        lines.append(f"x{i:02d}\t{sec}\t{ns}\t{zone}\t{loc}\ttzif\n")
+    return "".join(lines)
+
+
 def files():
     out = {}
     lines = []
@@ -243,6 +488,10 @@ def files():
     for name, pats in (("ldml", ldml_patterns()), ("strftime", strftime_patterns()), ("sweep-ldml", SWEEP_LDML),
                        ("sweep-strftime", SWEEP_STRFTIME)):
         out[f"patterns-{name}.txt"] = "".join(esc(p) + "\n" for p in pats)
+    out["contexts-ext.tsv"] = ext_context_lines()
+    for name, gen, sweep in D1B_FAMILIES:
+        out[f"patterns-{name}.txt"] = "".join(esc(p) + "\n" for p in gen())
+        out[f"patterns-sweep-{name}.txt"] = "".join(esc(p) + "\n" for p in sweep)
     return out
 
 

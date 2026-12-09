@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: signup-regex-rejects-apostrophe
+expected_outcome: |
+  Does not write a new "handles every valid email" regex. Explains that the apostrophe is valid
+  (RFC 5321/5322 and the HTML rule) and that the pattern also rejects long top-level domains
+  ({2,4}) while accepting invalid addresses such as .alice@, alice..smith@ and corp..example.
+  Recommends the platform's validator (input type=email, validator.js isEmail) or, if a pattern
+  is required, the HTML Standard's pattern matched against the whole string. Backs the claims
+  with emailguard check / desync output.

@@ -36,6 +36,10 @@ that converts timestamps and finds invalid ones in files.
   (batch 2.1 with AVX-512, 2.9 with AVX2), RFC 3339 parse 10.7, HTTP-date format
   3.7 and parse 16.7. Same machine, format / parse: time 13.2 / 13.2, jiff
   22.7 / 33.9, chrono 30.9 / 18.8, httpdate 74.4 / 67.5.
+- **Database dates.** `fastdate::db` and `fastdate db-check` say whether
+  PostgreSQL, SQLite, DuckDB and MariaDB can store a date, the integer they keep
+  and the text they print, from ranges measured on every day against each
+  database's own conversion code (`FINDINGS.md` section 7).
 - **Small and safe.** No dependencies, `no_std` (no `alloc`), builds for
   `wasm32-unknown-unknown`. `unsafe` is denied everywhere except the SIMD
   module, whose kernels are checked against the scalar code on every day of
@@ -57,6 +61,12 @@ tests/fixtures/a.json:2:14: OffsetHour at byte 20: 2024-01-01T00:00:00+24:00
 tests/fixtures/a.json:3:80: LeapSecond at byte 17: 2015-06-29T23:59:60Z
 scan: 41 date-times found, 3 invalid
 $ fastdate lint --http dates.txt                           # one value per line
+$ fastdate db-check 0000-02-29                              # before moving dates between databases
+date      0000-02-29 = 0001-02-29 BC, day -719469 from 1970-01-01
+postgres  stored as -730426 (days since 2000-01-01), prints 0001-02-29 BC
+sqlite    stored as 148704638400000 (iJD: Julian day x 86400000), prints 0000-02-29
+duckdb    stored as -719469 (days since 1970-01-01), prints 0001-02-29 (BC)
+mariadb   rejected: no 0000-02-29 (MariaDB's isleap(0) is false)
 ```
 
 - `conv` takes Unix seconds (optional fraction, or an `ms`/`us`/`ns` suffix),
@@ -71,6 +81,10 @@ $ fastdate lint --http dates.txt                           # one value per line
 - `lint` checks files where every non-empty line is one value. Flags:
   `--http`, `--abnf`, `--no-lowercase`, `--allow-space`, `--any-leap-second`,
   `--no-leap-second`, `--exact-fraction`.
+- `db-check [--db postgres,sqlite,duckdb,mariadb] DATE...` takes `YYYY-MM-DD`
+  (astronomical year, `-0043-03-15`) or `YYYY-MM-DD BC` and prints, per
+  database, the stored integer and the text, or why the date is out of range.
+  Exit status 1 if any listed database cannot store a date.
 
 Proof and benchmark commands: `gen-cert`, `check-cert FILE`,
 `exhaustive [--lo D --hi D]`, `simd-proof`, `mutants`, `margins`, `variants`,
@@ -115,6 +129,18 @@ let mut out = vec![0u8; 20 * secs.len()];
 fastdate::batch::format_rfc3339_utc(&secs, &mut out)?;
 ```
 
+What a database does with a date (`fastdate::db`, ranges checked on every day
+against the databases' own code):
+
+```rust
+use fastdate::db::{Db, days_of};
+let d = days_of(-43, 3, 15).unwrap();                                // 44 BC (astronomical year -43)
+assert_eq!(Db::Postgres.text(d).unwrap().to_string(), "0044-03-15 BC");
+assert_eq!(Db::Sqlite.text(d).unwrap().to_string(), "-0043-03-15");
+assert_eq!(Db::DuckDb.store(d), Some(d));                             // int32 days since 1970-01-01
+assert_eq!(Db::MariaDb.store(d), None);                               // MariaDB dates start at 0000-01-01
+```
+
 Parsing with other rules:
 
 ```rust
@@ -143,6 +169,9 @@ Types: `Timestamp { secs: i64, nanos: u32 }` (POSIX time),
   regenerates it byte for byte, and three tampered copies are rejected;
 - 16 constant mutants (prover and checker agree), the SIMD kernel proof under
   AVX-512 and AVX2, every `i32` day count against a walked calendar;
+- OP-18 (`make db`): the PostgreSQL, SQLite, DuckDB and MariaDB date excerpts
+  in `research/fastdate/db` are rebuilt offline and rerun on every range
+  boundary (0.2 s), and the full results file is checked against its hash;
 - speed floors, as ratios to the Hinnant `civil_from_days` baseline timed in
   the same run so they hold on any machine: RFC 3339 format <= 1.35x, parse
   <= 2.4x (8 ns and 14 ns on the reference Xeon), batch >= 1.8x (AVX-512) or
@@ -155,7 +184,7 @@ Types: `Timestamp { secs: i64, nanos: u32 }` (POSIX time),
   ordinal date <= 1.10x civil date plus a table, leap year <= 1.25x
   Neri-Schneider (equal speed here; the slack is for other CPUs).
 
-`make verify-full` adds the Python checker, 2^32 days at each end of the range
+`make verify-full` adds the full database run (about 8 minutes), the Python checker, 2^32 days at each end of the range
 and 2^36 days around zero exhaustively, the constant margins, the 32-bit
 variant, the full benchmark, and every scan of Joffe's series again (about 11
 minutes; the table must come out byte for byte). `make oracle` (network) rebuilds the pinned
@@ -172,3 +201,4 @@ the conformance tables.
 | `month_day_from_ordinal` | ordinal 1..=365, or 1..=366 in a leap year |
 | `Timestamp`, `DateTime` | every `i64` second |
 | RFC 3339, HTTP-date text | years 0000 to 9999 (the grammars have four-digit years) |
+| `db::Db::range` | each database's stored range, e.g. PostgreSQL 4714-11-24 BC ..= 5874897-12-31 |
