@@ -1,0 +1,249 @@
+# FINDINGS.md reproducers (research/ignorespec/findings/findings.py); expect = git 2.56.1 check-ignore -v
+### lg-crash
+--- .gitignore
+*
+!//
+--- tree
+a
+--- expect
+I .gitignore ⇐ .gitignore:1:*
+I a ⇐ .gitignore:1:*
+### lg-crash2
+--- .gitignore
+*.o
+!\/
+--- tree
+a.o
+--- expect
+I a.o ⇐ .gitignore:1:*.o
+### negate-in-excluded-dir
+--- .gitignore
+build/
+!build/keep.txt
+--- tree
+build/keep.txt
+build/a.o
+--- expect
+I build/ ⇐ .gitignore:1:build/
+I build/a.o ⇐ .gitignore:1:build/
+I build/keep.txt ⇐ .gitignore:1:build/
+### nested-file-in-excluded-dir
+--- .gitignore
+build
+--- build/.gitignore
+!keep.txt
+--- tree
+build/keep.txt
+--- expect
+I build/ ⇐ .gitignore:1:build
+I build/.gitignore ⇐ .gitignore:1:build
+I build/keep.txt ⇐ .gitignore:1:build
+### negate-dir-in-excluded-dir
+--- .gitignore
+/out/
+!logs/
+--- tree
+out/logs/a
+--- expect
+I out/ ⇐ .gitignore:1:/out/
+I out/logs/ ⇐ .gitignore:1:/out/
+I out/logs/a ⇐ .gitignore:1:/out/
+### trailing-tab
+--- .gitignore
+build⟨09⟩
+--- tree
+build
+--- expect
+### trailing-backslash-next-line
+--- .gitignore
+x\
+secret
+--- tree
+secret
+x\
+--- expect
+I secret ⇐ .gitignore:2:secret
+### lone-backslash
+--- .gitignore
+\
+--- tree
+\
+a/\
+--- expect
+### escaped-dash-in-class
+--- .gitignore
+[a\-c]
+--- tree
+-
+b
+--- expect
+I - ⇐ .gitignore:1:[a\-c]
+### escaped-bracket-in-class
+--- .gitignore
+[\]]
+--- tree
+]
+--- expect
+I ] ⇐ .gitignore:1:[\]]
+### escaped-slash-dir
+--- .gitignore
+\/
+--- tree
+a
+d/b
+--- expect
+### three-stars
+--- .gitignore
+***/logs
+--- tree
+logs
+x/y/logs
+--- expect
+I logs ⇐ .gitignore:1:***/logs
+I x/y/logs ⇐ .gitignore:1:***/logs
+### negated-class
+--- .gitignore
+[!a]
+--- tree
+a
+b
+--- expect
+I b ⇐ .gitignore:1:[!a]
+### posix-class
+--- .gitignore
+[[:digit:]]
+--- tree
+7
+x
+--- expect
+I 7 ⇐ .gitignore:1:[[:digit:]]
+### root-file-dir-pattern
+--- .gitignore
+*/
+--- tree
+a
+d/b
+--- expect
+I d/ ⇐ .gitignore:1:*/
+I d/b ⇐ .gitignore:1:*/
+### glued-starstar
+--- .gitignore
+/B**
+--- tree
+B
+Bx
+--- expect
+I B ⇐ .gitignore:1:/B**
+I Bx ⇐ .gitignore:1:/B**
+### excludesfile-anchored
+--- core.excludesFile
+/secret
+--- tree
+secret
+sub/secret
+--- expect
+I secret ⇐ core.excludesFile:1:/secret
+### icase-excludesfile
+config ignorecase
+--- core.excludesFile
+*.LOG
+--- tree
+a.log
+--- expect
+I a.log ⇐ core.excludesFile:1:*.LOG
+### icase-info-exclude
+config ignorecase
+--- .git/info/exclude
+*.LOG
+--- tree
+a.log
+--- expect
+I a.log ⇐ .git/info/exclude:1:*.LOG
+### icase-gitignore
+config ignorecase
+--- .gitignore
+*.LOG
+--- tree
+a.log
+--- expect
+I a.log ⇐ .gitignore:1:*.LOG
+### icase-class-quirk
+config ignorecase
+--- .gitignore
+[A]
+\B
+--- tree
+A
+a
+B
+b
+--- expect
+### double-slash
+--- .gitignore
+src//**
+--- tree
+src
+--- expect
+### dangling-backslash-line
+--- .gitignore
+*.o
+build/\
+--- tree
+a.o
+build/x
+--- expect
+I a.o ⇐ .gitignore:1:*.o
+### bang-alone
+--- .gitignore
+!
+*.o
+--- tree
+a.o
+--- expect
+I a.o ⇐ .gitignore:2:*.o
+### starstar-root
+--- .gitignore
+/**
+--- tree
+a
+--- expect
+I .gitignore ⇐ .gitignore:1:/**
+I a ⇐ .gitignore:1:/**
+### wildcard-negate-in-excluded-dir
+--- .gitignore
+tmp/
+!**/.gitkeep
+--- tree
+tmp/.gitkeep
+tmp/a
+--- expect
+I tmp/ ⇐ .gitignore:1:tmp/
+I tmp/.gitkeep ⇐ .gitignore:1:tmp/
+I tmp/a ⇐ .gitignore:1:tmp/
+### nested-wildcard-negate
+--- .gitignore
+out/
+--- out/.gitignore
+!*
+--- tree
+out/keep
+--- expect
+I out/ ⇐ .gitignore:1:out/
+I out/.gitignore ⇐ .gitignore:1:out/
+I out/keep ⇐ .gitignore:1:out/
+### slash-in-bracket
+--- .gitignore
+[a/b]
+--- tree
+a
+c
+--- expect
+I a ⇐ .gitignore:1:[a/b]
+### excludesfile-relative
+--- core.excludesFile
+sub/secret
+--- tree
+secret
+sub/secret
+--- expect
+I sub/secret ⇐ core.excludesFile:1:sub/secret

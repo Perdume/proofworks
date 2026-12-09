@@ -1,0 +1,28 @@
+# make verify-full.ignorespec, 2026-12-09, 4 vCPU Xeon 2.3GHz container, rustc 1.97.0
+hygiene: ignorespec has 0 external dependencies
+ignorespec: no_std, forbid(unsafe_code), no unsafe blocks
+ignorespec: wasm32-unknown-unknown no_std build ok
+cli: 550 working trees on disk, check -v -n -z --stdin agrees with recorded git answers
+conformance: SPEC.md 32 examples, 0 mismatches
+conformance: spec/cases 2929 cases, 53715 paths (9765 matched by a pattern), 0 mismatches
+oracles in /tmp/ignorespec-oracles:
+git version 2.56.1
+git version 2.43.0
+go-harness
+ignorespec-bench
+rs-harness
+git version 2.56.1: 2329 cases re-checked, 0 changed
+git version 2.43.0: 600 cases re-checked, 0 changed
+SPEC.md: all 32 examples agree with git version 2.56.1 / git version 2.43.0
+fresh (git 2.56.1, seed 20261209): cases 20000, paths 376244, mismatching cases 0
+cli vs git version 2.56.1: 1000 repositories x 5 commands, 0 with differences
+cli vs git version 2.43.0: 500 repositories x 5 commands, 0 with differences
+29 reproducer repositories materialized
+ripgrep global excludes (/secret): {"version": "ripgrep 14.1.0", "git": ["sub/secret"], "rg at root": ["sub/secret"], "rg in sub/": [], "rg with absolute path": ["secret", "sub/secret"]}
+findings: 14 implementations re-run, 0 skipped [], 0 answers changed, git drift 0
+100000 paths, 398 .gitignore files (2577 lines), best of 5
+top   ignorespec   173.9 ns/path (7805 ignored)   ignore   197.5 ns/path (7805 ignored)   ratio 1.14x
+tree  ignorespec   560.3 ns/path (7804 ignored)   ignore   898.3 ns/path (7804 ignored)   ratio 1.60x
+build ignorespec 0.57 ms   ignore 4.92 ms
+vs git (7804 ignored): ignorespec 0 differ, ignore 0 differ
+bench gate: PASS

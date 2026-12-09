@@ -48,3 +48,19 @@ git 2.43, ripgrep 14.1, GNU patch 2.7.6, dpkg 1.22.6, bash 5.2, dash는 컨테�
 실사용 근거: ripgrep, serde, requests, express, cobra, flask의 최근 커밋 1,800개에서 `git diff`가 만든 8,002개 헝크 중 109개(1.36%, requests는 4.53%)가 이미 만들어질 때부터 파일 안 두 곳 이상에 맞는다. 고유 앵커를 위해 3줄보다 넓은 문맥이 필요했던 헝크는 7,874개 중 862개(10.9%, 문맥 +4,262줄)다.
 
 한계: 편집된 블록을 그대로 복사한 뒤 원본을 바꾸는 적대적 드리프트(300건)는 어떤 적용기도 구별할 수 없다(파일이 블록을 옮긴 결과와 바이트 단위로 같다). patchguard 63건, git 64건 오적용이며 게이트에서 제외하고 보고만 한다(THEOREMS.md 명제 5).
+
+## 구현 결과: ignorespec (`crates/ignorespec`, 2026-12-09)
+
+§2.1 후보를 무의존 `no_std` + `alloc` 크레이트와 `ignorespec` 바이너리(why, check, ls, conform)로 구현했다. git의 `wildmatch.c`와 `dir.c` 제외 로직을 줄 단위로 옮겼고, git 2.52의 `match_pathname` 변경 전후를 둘 다 지원한다(`Dialect::Before2_52`). 게이트는 `make -C crates/ignorespec verify`(약 4초)와 `verify-full`(오라클 설치 후 약 80초)이다.
+
+| 게이트 (CANDIDATES-2 §2.1) | 결과 |
+|---|---|
+| 위생: 의존성 0, `no_std` + `alloc`, `forbid(unsafe_code)`, wasm32 | 통과 |
+| `spec/cases` 스위트, 고정 2,000건 이상 불일치 0 | 2,929건(경로 53,715개) 불일치 0, SPEC.md 예제 32개 |
+| verify-full이 설치된 git으로 기대값 재생성 | git 2.56.1로 2,329건, 2.43.0으로 600건 다시 물어 변화 0 |
+| 새 시드 20,000건 git 비교 불일치 0 | 20,000건(경로 376,244개) 불일치 0 |
+| 계층 케이스 | hier 600건, 디스크 작업 트리 550개, CLI 차분 1,500개 저장소 × 5개 명령 바이트 동일(SHA-1/256, 인덱스 v2~v4) |
+| FINDINGS 항목마다 고정 버전, 최소 재현, git 출력, verify-full 재현 | 14건, 재현 29개, 14개 구현의 기록된 답 대비 변화 0 |
+| Linux 커널 `.gitignore` × 경로 10만 개가 `ignore` crate 이상 속도 | Linux 6.19 `.gitignore` 398개 × 100,000 경로에서 단일 목록 1.14배, 전체 트리 1.60배 빠르고 git과 차이 0 |
+
+오라클은 위 `/tmp/r2`와 별도다. `research/ignorespec/build-oracles.sh`가 git 2.56.1과 2.43.0을 kernel.org 소스에서 빌드하고, 비교 대상 구현(libgit2 1.9.7, `ignore` 0.4.35, gix-ignore, go-git, git-pkgs/gitignore, dulwich, pathspec 등)과 Linux 6.19 벤치 데이터를 `/tmp/ignorespec-oracles`에 설치한다. 버전과 사용법은 `research/ignorespec/README.md`에 있다.
