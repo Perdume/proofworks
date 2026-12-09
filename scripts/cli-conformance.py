@@ -224,6 +224,7 @@ JSON_OWN = {
     "ignorespec": "why --json follows git check-ignore: no ok, one judgment per path",
     "patchguard": "apply --json is all or nothing: one object for the run",
     "mdparse": "--json is the parsed document tree, an output format, not a report",
+    "hwp5read": "--json is the document read from the .hwp file, an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
     # Joined after the second round; their reports still have their own shape.
     "img2pdf": "pending", "inkmask": "pending", "sheetform": "pending", "stampcut": "pending",
