@@ -1,0 +1,23 @@
+[package]
+name = "mcpserve"
+version = "0.1.0"
+description = "Zero-third-party-dependency Model Context Protocol (MCP) stdio server layer: 2026-07-28 stateless protocol and the 2024-11-05..2025-11-25 initialize handshake, tool input/output schema checks, panic isolation"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/mcpserve"
+readme = "README.md"
+publish = false
+keywords = ["mcp", "modelcontextprotocol", "json-rpc", "stdio", "ai-tools"]
+categories = ["development-tools", "command-line-interface", "network-programming"]
+# The SDK interoperability harness is Node tooling for `make verify-full`, not crate content.
+exclude = ["interop/"]
+
+# mcpserve builds on the workspace's own JSON crate (jcs) and on nothing else;
+# scripts/hygiene.sh checks that every dependency is a path inside this repository.
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+jcs = { path = "../jcs", version = "=0.1.0", default-features = false }

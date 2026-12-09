@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: upload-filename-path
+expected_outcome: |
+  Explains that Go's multipart parser hands the WAF only the last path component of a
+  filename while Starlette hands the application the whole value, so the WAF's filename
+  check does not see what the app writes. Shows it with multiguard (verify on a body with
+  filename="../../etc/cron.d/x", explain F02, or multiguard filename). Fixes it in the app:
+  store under a server-generated name and never build a path from the client's filename.
