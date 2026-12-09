@@ -41,6 +41,10 @@ fn cli() {
     check(&["match", "-d", "bash", "@(a|b)", "a"], None, 2, "n/a", "");
     check(&["match", "-d", "gitignore", "--stdin", "*.js"], Some("a.js\nb.js\n"), 0, "yes\tb.js", "");
     check(&["list", "-d", "gitignore", "-p", "*.js", "-p", "!b/*.js", "a.js", "b/c.js"], None, 1, "line 2: !b/*.js", "");
+    check(&["*.js"], Some("a.js\nb.js\r\n\n"), 0, "b.js", "");
+    check(&["*.js"], Some(""), 2, "", "missing PATH");
+    check(&["match", "-d", "gitignore", "--json", "*.js", "a.js"], None, 0, "{\"input\":\"a.js\",\"ok\":true,", "");
+    check(&["list", "-d", "gitignore", "--json", "-p", "*.js", "b.ts"], None, 1, "{\"input\":\"b.ts\",\"ok\":false,", "");
     check(&["dialects"], None, 0, "picomatch403", "");
     check(&["dialects", "--json"], None, 0, "\"id\":\"editorconfig\"", "");
     check(&["--bogus"], None, 2, "", "unknown option '--bogus'");
@@ -52,6 +56,7 @@ fn cli() {
     let lines: Vec<&str> = o.lines().collect();
     assert_eq!(lines.len(), 2, "{o}");
     assert!(lines.iter().all(|l| l.starts_with('{') && l.ends_with('}') && l.contains("\"nocase\":true")), "{o}");
+    assert!(lines[0].starts_with("{\"input\":\".env\",\"ok\":false,"), "{o}");
     checks += 1;
     println!("cli: {checks} checks of exit codes, errors and JSON lines");
 }

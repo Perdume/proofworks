@@ -89,11 +89,13 @@ globdiff list -d DIALECT (-f FILE | -p PATTERN...) PATH...   pattern-file semant
 globdiff dialects [--json]
 ```
 
-Options: `--dot`, `--nocase`, `--match-base`, `--posix`, `--dir`, `--stdin`
-(paths from standard input), `--json` (one JSON object per path). Exit
-status 0 yes / agree, 1 no / differ, 2 usage error or a pattern a dialect
-cannot model; errors are `globdiff: <message>` and `Try 'globdiff --help'.`
-on stderr.
+Options: `--dot`, `--nocase`, `--match-base`, `--posix`, `--dir`, `--json`
+(JSON Lines, one object per path: `input`, `ok`, then the answers). With no
+PATH operand the paths are read from standard input, one per line (`--stdin`
+adds them to the operands). Exit status 0 yes / agree, 1 no / differ, 2 usage
+error or a pattern a dialect cannot model; errors are `globdiff: <message>`
+and `Try 'globdiff --help'.` on stderr. The conventions are the repository's
+(CLI.md, `make cli`).
 
 ## Verified against the real programs
 

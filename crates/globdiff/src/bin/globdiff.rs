@@ -10,8 +10,11 @@
 
 #![forbid(unsafe_code)]
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 use globdiff::{compare, dialect, matches, Dialect, Options, PatternError, PatternList, TABLE};
-use std::io::{self, BufRead, IsTerminal, Write};
+use std::io::{self, Write};
 use std::process::ExitCode;
 
 const USAGE: &str = "globdiff: does this glob pattern match this path, per tool
@@ -38,8 +41,10 @@ Options:
                       it: `[!a]` means not-a (picomatch's default reads it
                       as `!` or `a`)
       --dir           PATH is a directory (a trailing `/` says the same)
-      --stdin         read PATHs from standard input, one per line
-      --json          one JSON object per PATH
+      --stdin         also read PATHs from standard input, one per line (with
+                      no PATH operand they are read from it anyway)
+      --json          one JSON object per PATH (JSON Lines): `input` the path,
+                      `ok` the exit-0 condition for it, then the answers
   -f, --file FILE     (list) the pattern file, one pattern per line
   -p, --pattern PAT   (list) a pattern; repeatable
   -h, --help          this help
@@ -49,9 +54,7 @@ Exit status: 0 yes, 1 no, 2 usage error or a pattern a dialect cannot model.
 ";
 
 fn usage_error(msg: &str) -> ExitCode {
-    eprintln!("globdiff: {msg}");
-    eprintln!("Try 'globdiff --help'.");
-    ExitCode::from(2)
+    cli::usage_error(msg)
 }
 
 #[derive(Default)]
@@ -116,21 +119,7 @@ fn parse(argv: &[String], list_mode: bool) -> Result<Args, String> {
 }
 
 fn json_str(out: &mut String, s: &str) {
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 || c == '\u{2028}' || c == '\u{2029}' => {
-                out.push_str(&format!("\\u{:04x}", c as u32))
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
+    out.push_str(&cli::json_str(s));
 }
 
 fn json_opts(out: &mut String, o: &Options) {
@@ -168,13 +157,16 @@ fn answer_text(r: &Result<bool, PatternError>) -> (String, String) {
     }
 }
 
+/// The PATH operands; with none (or with `--stdin`), one path per line of
+/// standard input (a terminal gets the usage instead, CLI.md).
 fn paths(a: &Args) -> Result<Vec<String>, String> {
     let mut v: Vec<String> = a.rest.clone();
-    if a.stdin {
-        let stdin = io::stdin();
-        for line in stdin.lock().lines() {
-            let line = line.map_err(|e| format!("reading standard input: {e}"))?;
-            v.push(line.strip_suffix('\r').unwrap_or(&line).to_string());
+    if a.stdin || v.is_empty() {
+        for line in cli::read_stdin_text(USAGE).split('\n') {
+            let line = line.strip_suffix('\r').unwrap_or(line);
+            if !line.is_empty() {
+                v.push(line.to_string());
+            }
         }
     }
     Ok(v)
@@ -207,7 +199,9 @@ fn cmd_compare(argv: &[String]) -> ExitCode {
         let agree = answers.windows(2).all(|w| w[0] == w[1]);
         all_agree &= agree;
         if rest.json {
-            let mut s = String::from("{\"pattern\":");
+            let mut s = String::from("{\"input\":");
+            json_str(&mut s, path);
+            s.push_str(&format!(",\"ok\":{agree},\"pattern\":"));
             json_str(&mut s, &pattern);
             s.push_str(",\"path\":");
             json_str(&mut s, path);
@@ -276,7 +270,9 @@ fn cmd_match(argv: &[String]) -> ExitCode {
             Err(PatternError::Unsupported(_)) => code = 2,
         }
         if rest.json {
-            let mut s = String::from("{\"pattern\":");
+            let mut s = String::from("{\"input\":");
+            json_str(&mut s, path);
+            s.push_str(&format!(",\"ok\":{},\"pattern\":", r == Ok(true)));
             json_str(&mut s, &pattern);
             s.push_str(",\"path\":");
             json_str(&mut s, path);
@@ -318,10 +314,7 @@ fn cmd_list(argv: &[String]) -> ExitCode {
                     patterns.pop();
                 }
             }
-            Err(e) => {
-                eprintln!("globdiff: {f}: {e}");
-                return ExitCode::from(2);
-            }
+            Err(e) => cli::fatal(format_args!("{f}: {e}")),
         }
     }
     if patterns.is_empty() {
@@ -342,7 +335,9 @@ fn cmd_list(argv: &[String]) -> ExitCode {
                     code = code.max(1);
                 }
                 if a.json {
-                    let mut s = String::from("{\"path\":");
+                    let mut s = String::from("{\"input\":");
+                    json_str(&mut s, path);
+                    s.push_str(&format!(",\"ok\":{},\"path\":", dec.selected));
                     json_str(&mut s, path);
                     s.push_str(&format!(",\"selected\":{}", dec.selected));
                     if let Some(k) = dec.by {
@@ -365,8 +360,17 @@ fn cmd_list(argv: &[String]) -> ExitCode {
             }
             Err(e) => {
                 code = 2;
-                let (ans, why) = answer_text(&Err(e));
-                let _ = writeln!(out, "{ans}\t{path}\t{why}");
+                if a.json {
+                    let mut s = String::from("{\"input\":");
+                    json_str(&mut s, path);
+                    s.push_str(",\"ok\":false,\"error\":");
+                    json_str(&mut s, &e.to_string());
+                    s.push('}');
+                    let _ = writeln!(out, "{s}");
+                } else {
+                    let (ans, why) = answer_text(&Err(e));
+                    let _ = writeln!(out, "{ans}\t{path}\t{why}");
+                }
             }
         }
     }
@@ -412,33 +416,21 @@ fn cmd_dialects(argv: &[String]) -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let argv: Vec<String> = std::env::args().skip(1).collect();
     if argv.is_empty() {
-        if io::stdin().is_terminal() {
-            print!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
+        cli::stdin_or_usage(USAGE);
         return usage_error("missing PATTERN");
     }
     match argv[0].as_str() {
-        "-h" | "--help" | "help" => {
+        "help" => {
             print!("{USAGE}");
-            ExitCode::SUCCESS
-        }
-        "-V" | "--version" => {
-            println!("globdiff {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
         "compare" => cmd_compare(&argv[1..]),
         "match" => cmd_match(&argv[1..]),
         "list" => cmd_list(&argv[1..]),
         "dialects" => cmd_dialects(&argv[1..]),
-        _ => {
-            if argv.iter().any(|a| a == "-h" || a == "--help") {
-                print!("{USAGE}");
-                return ExitCode::SUCCESS;
-            }
-            cmd_compare(&argv)
-        }
+        _ => cmd_compare(&argv),
     }
 }
