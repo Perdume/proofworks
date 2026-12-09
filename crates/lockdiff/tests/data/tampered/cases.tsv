@@ -1,0 +1,22 @@
+# case	before (tests/data)	signals the change must raise, in report order	what changed
+cargo-integrity-changed	cargo/cargo-new-v4.lock	integrity-changed	the same memchr 2.7.4 with another checksum
+cargo-new-registry	cargo/cargo-new-v4.lock	new-host	semver 1.0.23 now from a registry on another host
+cargo-git-fork	cargo/cargo-new-v4.lock	non-registry-source	smallvec from a fork of its git repository
+cargo-integrity-removed	cargo/cargo-new-v4.lock	integrity-removed	itoa 1.0.11 without its checksum
+uv-integrity-changed	python/uv-new.lock	integrity-changed	the attrs 23.2.0 wheel with another hash
+uv-new-index	python/uv-new.lock	new-host	requests 2.34.2 from another index
+uv-resolved-mismatch	python/uv-new.lock	resolved-mismatch	the attrs wheel is a file of another project
+uv-install-script	python/uv-new.lock	install-script	pyyaml 6.0.2 without its wheels: installing builds it
+uv-insecure-url	python/uv-new.lock	insecure-url	the attrs sdist over plain http
+uv-range-mismatch	python/uv-new.lock	range-mismatch	the project now asks for attrs==23.1.0; the lock still has 23.2.0
+poetry-integrity-changed	python/poetry-new.lock	integrity-changed	the attrs 23.2.0 wheel with another hash
+poetry-new-index	python/poetry-new.lock	new-host	requests 2.32.5 from a legacy source on another host
+pdm-integrity-changed	python/pdm-new.lock	integrity-changed	the attrs 23.2.0 wheel with another hash
+pdm-git-fork	python/pdm-new.lock	non-registry-source	six from a fork of its git repository
+pip-integrity-changed	python/pip-new.txt	integrity-changed	requests 2.34.2 with another wheel hash
+pip-extra-index	python/pip-new.txt	new-host	an extra index: pip takes the best match from either
+pip-integrity-removed	python/pip-new.txt	integrity-removed	docopt without its --hash
+gosum-integrity-changed	go/gosum-new.sum	integrity-changed	the uuid v1.6.0 zip with another hash
+gosum-duplicate-line	go/gosum-new.sum	duplicate-key	a second uuid v1.6.0 zip line with another hash
+gomod-replace-module	go/gomod-new.mod	non-registry-source	uuid replaced by another module
+gomod-replace-dir	go/gomod-new.mod	non-registry-source	x/text replaced by a directory outside the module

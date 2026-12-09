@@ -1,0 +1,13 @@
+start: live=250 care_vectors=269024 maxw=12 plateau=0.5 stall=1500
+[  300.8s] progress: best=250 cur=250 windows=412 plateau_moves=180
+[  602.5s] progress: best=250 cur=250 windows=707 plateau_moves=305
+[  902.8s] progress: best=250 cur=250 windows=1099 plateau_moves=467
+[ 1204.2s] progress: best=250 cur=250 windows=1590 plateau_moves=662
+[ 1294.4s] window 6 ops, 7 in, 3 out -> 5 gates: live 250 -> 248
+[ 1376.1s] window 8 ops, 9 in, 3 out -> 7 gates: live 248 -> 247
+[ 1392.9s] window 5 ops, 5 in, 2 out -> 4 gates: live 247 -> 246
+[ 1504.4s] progress: best=246 cur=246 windows=2003 plateau_moves=845
+[ 1526.9s] window 10 ops, 9 in, 3 out -> 9 gates: live 246 -> 244
+[ 1804.9s] progress: best=244 cur=244 windows=2394 plateau_moves=1002
+[ 2105.6s] progress: best=244 cur=244 windows=2803 plateau_moves=1181
+done: live=244 windows tried=3218 plateau_moves=1348

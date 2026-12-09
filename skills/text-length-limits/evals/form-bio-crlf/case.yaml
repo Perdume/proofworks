@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: form-bio-crlf
+expected_outcome: |
+  Explains that maxlength and the counter count a line break as one UTF-16 unit while the
+  form submits every line break as CRLF, so the server's .length is one higher per line
+  break; shows it with a measured example (textmeasure reports line_breaks, or the same
+  text measured with LF and with CRLF) instead of reasoning about counts. Fixes it on the
+  server by normalizing \r\n to \n before counting (or allowing for line breaks), keeps
+  the server as the real check, and states the unit of the limit (UTF-16 code units, so
+  an emoji counts 2 on both sides).

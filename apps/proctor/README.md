@@ -1,0 +1,23 @@
+# apps/proctor: 시험 감독 배정 화면
+
+- `dist/proctor.html`: 단독 파일. 내려받아 더블클릭하면 인터넷 없이 동작합니다
+  ([바로 받기](https://github.com/Perdume/proofworks/raw/main/apps/proctor/dist/proctor.html)).
+- `dist/proctor.artifact.html`: 같은 화면에서 CSP 메타만 뺀 판(Claude 아티팩트 뷰어용, 받기는 뷰어의 downloads 기능).
+- `src/`: `index.html`, `style.css`, `app.js`, `glue.js`(WASM 호출). `build.py`가 이것들과 `crates/proctor`의 WASM,
+  예시 학교(`crates/proctor/tests/fixtures/easy.json`)를 한 파일로 묶습니다.
+- `tests/`: 기록값(`golden.json`, `crates/proctor/tests/golden.rs`가 기록), Node 시험(`dist.test.js`), Playwright 시험(`e2e.js`).
+
+화면 순서: ① 양식 엑셀을 놓거나(시험 시간표·교사 명단·고사실 시트) 표를 붙여넣기 → 표를 보고 고치기 →
+② 규칙(꼭 지키기·되도록 맞추기) → 규칙 체크(세어서 바로 아는 불가능) → 감독 배정하기(Web Worker, 진행 막대,
+정한 시간 안의 가장 고른 배정을 바로 보여 주고 계속 다듬음) → 교사별·고사실별 표, 고르게 나눴나(막대와 몫) →
+칸 고치기(바로 규칙 다시 확인), 📌 고정하고 다시 배정 → 인쇄, 감독표 엑셀, 교사별 .ics, 작업 파일.
+안 되면 부딪치는 조건만 말로 보여 주고 "하루 최대 3번으로" 같은 고치는 단추를 붙입니다.
+
+쓰는 법과 푸는 방법은 [crates/proctor/README.md](../../crates/proctor/README.md)에 있습니다.
+
+```sh
+python3 apps/proctor/build.py           # dist 두 판 다시 만들기 (엔진이나 화면을 고친 뒤)
+PROCTOR_GOLDEN=write cargo test --release -p proctor --test golden   # 엔진 출력이 바뀐 것이 의도일 때 기록값 다시 쓰기
+make verify.proctor                     # 빠른 게이트
+make verify-full.proctor                # + 긴 대조, 브라우저 시험
+```

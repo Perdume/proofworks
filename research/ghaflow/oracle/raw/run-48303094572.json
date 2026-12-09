@@ -1,0 +1,22 @@
+{
+ "conclusion": "success",
+ "head_sha": "51c0481330b30eb5ad887a1bea63143a269506c5",
+ "id": 48303094572,
+ "jobs": [
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s10b idx=0 total=1 m=ewogICJ2IjogbnVsbAp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298597,
+   "name": "s10b"
+  }
+ ],
+ "name": "ghaflow-oracle-s10b",
+ "path": ".github/workflows/ghaflow-oracle-s10b.yml",
+ "status": "completed"
+}

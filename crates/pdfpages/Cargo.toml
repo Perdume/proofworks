@@ -1,0 +1,28 @@
+[package]
+name = "pdfpages"
+version = "0.1.0"
+description = "Zero-dependency PDF page engine: merge, split, pick, reorder, delete and turn pages at the object level, and put JPEG/PNG photos on pages without re-encoding; plus a read-only object API and image extraction/replacement; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/pdfpages"
+publish = false
+keywords = ["pdf", "merge", "split", "jpeg", "no_std"]
+categories = ["encoding", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[dev-dependencies]
+# Cross-check only (R5-02 brief: the engine's own inflate must agree with
+# zipkit's independent one). Not a normal dependency: `make hygiene` still
+# sees pdfpages alone.
+zipkit = { path = "../zipkit" }
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "pdfpages"
+required-features = ["std"]

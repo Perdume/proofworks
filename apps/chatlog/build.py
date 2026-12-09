@@ -45,7 +45,7 @@ CSP = (
     'img-src data: blob:; worker-src blob:">'
 )
 ENGINE = ("crates/chatlog",)
-SUPPORT = ("crates/ooxml", "crates/zipkit", "crates/hanenc", "crates/kpii")
+SUPPORT = ("crates/kakaolog", "crates/ooxml", "crates/zipkit", "crates/hanenc", "crates/kpii")
 STAMP = re.compile(
     r"<!-- chatlog build: engine (?P<engine>[0-9a-f]{64}) deps (?P<deps>[0-9a-f]{64}) "
     r"rustc (?P<rustc>[^ ]+) -->"

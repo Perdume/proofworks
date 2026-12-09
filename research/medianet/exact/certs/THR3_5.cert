@@ -1,0 +1,24 @@
+# THR_3^5 exact monotone (AND/OR, fan-in 2) circuit size: maj_cnf.py -k 3 
+# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+1  UNSAT  0.00  0.07  0d53c59e5b61b2a0  1e97db020e06f7da  s VERIFIED
+2  UNSAT  0.00  0.07  61e21cc1878de2c0  abb2af1a7b15813e  s VERIFIED
+3  UNSAT  0.00  0.07  548cc2bcc08d4210  f81a8458280c18cb  s VERIFIED
+4  UNSAT  0.01  0.07  51f5d92d26a93081  570efd9be43b8d0a  s VERIFIED
+5  UNSAT  0.03  0.11  de8bd42946ee1e0e  f3f79a64f3802c15  s VERIFIED
+6  UNSAT  0.03  0.08  948be16006166fc5  30318a66f0518193  s VERIFIED
+7  UNSAT  0.08  0.16  7788e243976bd47f  b7179a972a226aab  s VERIFIED
+8  UNSAT  0.50  0.39  00bdeada6404a94c  2856cebbcf66dfbb  s VERIFIED
+9  UNSAT  4.17  4.82  b86908f9d5704f01  8dd6343309f47b5e  s VERIFIED
+10  SAT  13.33  -  f4fae3b303c81254  -  circuit checked on all 2^5 inputs
+THR_3^5: exact size 10
+# min 5 0 1
+# max 6 0 1
+# min 7 2 3
+# max 8 2 3
+# max 9 5 7
+# min 10 4 9
+# max 11 4 9
+# min 12 8 11
+# min 13 6 12
+# max 14 10 13
+# out 14

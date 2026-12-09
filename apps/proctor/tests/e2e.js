@@ -1,0 +1,202 @@
+// End-to-end in Chromium (Playwright): open each edition of dist/ from file://, read a school
+// from an Excel workbook, check the rules, assign, change a duty by hand (a broken rule is
+// shown at once, and goes away when changed back), lock three duties and assign again (they
+// stay), download the Excel workbook, a teacher's calendar file and the work file and compare
+// the first two byte for byte with the CLI given the same problem and duties, open the work
+// file again, show the clash of the impossible school in words and apply a suggested fix,
+// paste a teacher list. Fails on any network request, console error or page error.
+//
+//   node apps/proctor/tests/e2e.js [screenshot dir]
+'use strict';
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { chromium } = require('playwright');
+
+const APP = path.join(__dirname, '..');
+const ROOT = path.join(APP, '..', '..');
+const FIX = path.join(ROOT, 'crates', 'proctor', 'tests', 'fixtures');
+const CLI = path.join(ROOT, 'target', 'release', 'proctor');
+const shots = process.argv[2];
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'proctor-e2e-'));
+const must = (ok, msg) => { if (!ok) throw new Error(msg); };
+const cli = (args) => { try { execFileSync(CLI, args, { stdio: 'pipe' }); return 0; } catch (e) { return e.status; } };
+
+(async () => {
+  execFileSync('cargo', ['build', '-q', '--release', '-p', 'proctor', '--bin', 'proctor'], { cwd: ROOT, stdio: 'inherit' });
+  // the impossible school as the command line's PROBLEM.json, opened like a work file
+  const impossible = path.join(tmp, 'impossible.json');
+  fs.copyFileSync(path.join(FIX, 'impossible.json'), impossible);
+  // a UTF-8 locale, or Chromium on Linux names Korean downloads "download"
+  const browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
+  let steps = 0;
+  for (const edition of ['proctor.html', 'proctor.artifact.html']) {
+    const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
+    const page = await ctx.newPage();
+    const requests = [], errors = [];
+    page.on('request', (r) => { const u = r.url(); if (!/^(file|blob|data):/.test(u)) requests.push(u); });
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto('file://' + path.join(APP, 'dist', edition));
+    const shot = async (name) => { if (shots && edition === 'proctor.html') await page.screenshot({ path: path.join(shots, name + '.png'), fullPage: true }); };
+    // click something that ends in an answer or a check, and wait for it (not the one on screen)
+    const runBy = async (act) => {
+      const n = await page.evaluate(() => +document.querySelector('#out').dataset.runs || 0);
+      await act();
+      await page.waitForFunction((k) => (+document.querySelector('#out').dataset.runs || 0) > k, n, { timeout: 60000 }).catch(async (e) => {
+        const st = await page.evaluate(() => ({ runs: document.querySelector('#out').dataset.runs, go: document.querySelector('#go').disabled, status: document.querySelector('#status').textContent, headline: document.querySelector('#headline').textContent }));
+        throw new Error(`${e.message}\n  page: ${JSON.stringify(st)}\n  errors: ${errors.join(' | ')}`);
+      });
+    };
+    const headline = async (part) => {
+      await page.waitForFunction((p) => !document.querySelector('#out').hidden && document.querySelector('#headline').textContent.includes(p), part, { timeout: 60000 });
+      steps++;
+    };
+    const download = async (act) => {
+      const [dl] = await Promise.all([page.waitForEvent('download'), act()]);
+      const p = path.join(tmp, edition + '.' + dl.suggestedFilename());
+      await dl.saveAs(p);
+      return [p, dl.suggestedFilename()];
+    };
+
+    // 1. the blank template is the CLI's, byte for byte
+    const [tpl, tplName] = await download(() => page.click('#get-template'));
+    const refTpl = path.join(tmp, 'template.xlsx');
+    cli(['template', refTpl]);
+    must(tplName.endsWith('.xlsx') && Buffer.compare(fs.readFileSync(tpl), fs.readFileSync(refTpl)) === 0, 'template differs from the CLI: ' + tplName);
+    steps++;
+
+    // 2. an Excel workbook (written by openpyxl): timetable, teachers, rooms
+    await page.setInputFiles('#in', path.join(FIX, 'easy.xlsx'));
+    await page.waitForFunction(() => document.querySelector('#sum-teachers').textContent.startsWith('42명'));
+    must((await page.textContent('#sum-exams')).includes('4일'), 'exams: ' + await page.textContent('#sum-exams'));
+    must((await page.textContent('#sum-rooms')).includes('고사실 18개'), 'rooms: ' + await page.textContent('#sum-rooms'));
+    await page.waitForFunction(() => document.querySelector('#precheck').textContent.includes('✓'));
+    steps++;
+
+    // 3. assign: every rule kept, the fairest answer proven
+    await runBy(() => page.click('#go'));
+    await headline('규칙을 모두 지키고, 가장 고르게');
+    const facts = await page.textContent('#facts');
+    must(facts.includes('자리를 모두 채웠어요') && facts.includes('담임 반') && facts.includes('하루 최대 2번'), 'facts: ' + facts);
+    must((await page.$$('#by-teacher tbody tr')).length === 42, 'a row per teacher');
+    await shot('assigned');
+
+    // 4. a hand edit that breaks a rule is shown at once, and changing it back clears it
+    await page.click('[data-tab=room]');
+    const cell = await page.$('#by-room [data-edit]');
+    const i = await cell.getAttribute('data-edit');
+    const was = await cell.textContent();
+    await cell.click();
+    const sel = await page.$('#by-room select');
+    const own = await sel.$$eval('option', (o) => o.filter((x) => x.textContent.includes('(자기 과목)')).map((x) => x.value));
+    must(own.length > 0, 'no own-subject teacher offered');
+    await runBy(() => sel.selectOption(own[0]));
+    const viol = await page.$$eval('#violations li', (l) => l.map((x) => x.textContent));
+    must(viol.length >= 1 && viol.some((t) => t.includes('과목')), 'edit not flagged: ' + viol);
+    must((await page.$$('#by-room .cell.bad')).length >= 1, 'broken cell not marked');
+    await shot('edit-flagged');
+    await page.click(`#by-room [data-edit="${i}"]`);
+    const back = await page.$eval('#by-room select', (s, name) => [...s.options].find((o) => o.textContent.split(' (')[0] === name).value, was);
+    await runBy(() => page.selectOption('#by-room select', back));
+    must((await page.textContent('#violations')).includes('규칙을 모두 지켜요'), 'changed back but still flagged');
+    steps++;
+
+    // 5. lock three duties and assign again: they stay where they were
+    await page.click('[data-tab=teacher]');
+    const lockIds = await page.$$eval('#by-teacher [data-lock]', (l) => l.map((b) => b.dataset.lock));
+    const picked = [];
+    for (const k of [lockIds[0], lockIds[7], lockIds[20]]) {
+      const sel = `#by-teacher [data-lock="${k}"]`;
+      picked.push(await page.getAttribute(sel, 'title'));
+      await page.click(sel); // the table is drawn again: find each button afresh
+    }
+    must((await page.$$('#by-teacher .cell.locked')).length === 3, 'three locked cells');
+    must((await page.textContent('#again')).includes('고정한 3칸'), 'again button: ' + await page.textContent('#again'));
+    await runBy(() => page.click('#again'));
+    await headline('규칙을 모두 지키고');
+    const lockedNow = await page.$$eval('#by-teacher .cell.locked', (l) => l.map((x) => x.getAttribute('title')));
+    must(lockedNow.length === 3 && picked.every((t) => lockedNow.includes(t)), `locks moved: ${picked} -> ${lockedNow}`);
+    must((await page.textContent('#facts')).includes('고정한 칸 3개'), 'locks in the facts');
+    await shot('locked');
+
+    // 6. downloads, compared with the CLI on the problem and duties of the work file
+    await page.fill('#title', '2학기 기말 감독');
+    const [work, workName] = await download(() => page.click('#get-work'));
+    must(workName === '2학기 기말 감독.proctor.json', 'work file name ' + workName);
+    const w = JSON.parse(fs.readFileSync(work, 'utf8'));
+    must(w.problem.locks.length === 3 && w.duties.length > 100, 'work file content');
+    const pfile = path.join(tmp, 'problem.json');
+    fs.writeFileSync(pfile, JSON.stringify(w.problem));
+    const [xlsx, xlsxName] = await download(() => page.click('#get-xlsx'));
+    must(xlsxName === '2학기 기말 감독.xlsx', 'xlsx name ' + xlsxName);
+    const ref = path.join(tmp, 'ref.xlsx');
+    must(cli(['check', pfile, work, '--xlsx', ref, '--title', '2학기 기말 감독']) === 0, 'the CLI checker refuses the page\'s duties');
+    must(Buffer.compare(fs.readFileSync(xlsx), fs.readFileSync(ref)) === 0, 'Excel download differs from the CLI');
+    const who = await page.$eval('#ics-who', (s) => s.options[3].value);
+    await page.selectOption('#ics-who', who);
+    const [ics, icsName] = await download(() => page.click('#get-ics'));
+    must(icsName.endsWith(' 감독.ics'), 'ics name ' + icsName);
+    const text = fs.readFileSync(ics, 'utf8');
+    const stamp = /DTSTAMP:(\d{8}T\d{6}Z)/.exec(text)[1];
+    const refIcs = path.join(tmp, 'ref.ics');
+    cli(['check', pfile, work, '--ics', refIcs, '--teacher', who, '--title', '2학기 기말 감독', '--stamp', stamp]);
+    must(Buffer.compare(fs.readFileSync(ics), fs.readFileSync(refIcs)) === 0, 'calendar download differs from the CLI');
+    must(text.startsWith('BEGIN:VCALENDAR\r\n') && (text.match(/BEGIN:VEVENT/g) || []).length >= 1, 'calendar shape');
+    const [zip] = await download(async () => { await page.selectOption('#ics-who', ''); await page.click('#get-ics'); });
+    must(fs.readFileSync(zip).subarray(0, 2).toString() === 'PK', 'all calendars in a zip');
+    steps++;
+
+    // 7. the fairness view: a bar per teacher who proctors
+    await page.click('[data-tab=fair]');
+    must((await page.$$('#fair .fairlist li')).length >= 39, 'fair bars');
+    await shot('fair');
+
+    // 8. the work file opened again: the same duties and locks
+    await page.setInputFiles('#in', work);
+    await headline('저장한 배정을 열었어요');
+    await page.waitForFunction(() => document.querySelector('#data-status').textContent.includes('고정 3칸'));
+    await page.click('[data-tab=teacher]');
+    must((await page.$$('#by-teacher .cell.locked')).length === 3, 'locks restored');
+    must((await page.textContent('#facts')).includes('규칙을 모두 지켜요'), 'reopened work checked');
+    must(await page.inputValue('#title') === '2학기 기말 감독', 'title restored');
+
+    // 9. the impossible school: the clash in words, then a suggested fix
+    await page.setInputFiles('#in', impossible);
+    await page.waitForFunction(() => document.querySelector('#precheck').textContent.includes('✗'));
+    await runBy(() => page.click('#go'));
+    await headline('함께 지킬 수 없어요');
+    const clash = await page.$$eval('#facts li.bad', (l) => l.map((x) => x.textContent));
+    must(clash.length >= 2 && clash[0].includes('12/16'), 'clash: ' + clash);
+    await shot('clash');
+    const fix = await page.$('#facts [data-fix=daily]');
+    must(fix, 'no suggested fix for the daily limit');
+    // 3 a day still meets "at most 2 in a row" in a 3-period day: the clash now names that,
+    // and its fix assigns
+    await runBy(() => fix.click());
+    await headline('함께 지킬 수 없어요');
+    must(await page.inputValue('#r-day') === '3', 'daily limit raised');
+    const run = await page.$('#facts [data-fix=run]');
+    must(run, 'no suggested fix for the run limit: ' + await page.textContent('#facts'));
+    await runBy(() => run.click());
+    await headline('규칙을 모두 지키고');
+    must(await page.inputValue('#r-run') === '3', 'run limit raised');
+    steps++;
+
+    // 10. a pasted teacher list
+    await page.click('#paste-open');
+    await page.click('[data-kind=teachers]');
+    await page.fill('#paste', '이름\t과목\t담임\t감면\t제외\n김하늘\t국어\t1-1\t\t12/16\n이바다\t수학\t\t50\t\n박구름\t영어\t1-2\t\t');
+    await page.click('#paste-go');
+    await page.waitForFunction(() => document.querySelector('#sum-teachers').textContent.startsWith('3명'));
+    must((await page.textContent('#sum-teachers')).includes('감면 1명'), 'pasted teachers: ' + await page.textContent('#sum-teachers'));
+    steps++;
+
+    must(requests.length === 0, `${edition}: network requests: ${requests.join(' ')}`);
+    must(errors.length === 0, `${edition}: console errors: ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+  await browser.close();
+  console.log(`proctor e2e: both pages, ${steps} checks, template, Excel and calendar downloads equal the CLI byte for byte, 0 network requests, 0 console errors`);
+})().catch((e) => { console.error('FAIL ' + (e.stack || e)); process.exit(1); });

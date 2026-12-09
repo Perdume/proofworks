@@ -1,6 +1,7 @@
 //! The fixed parts of the package around the header and the section.
 
 use crate::header::{NAMESPACES, XML_DECL};
+use crate::image::Format;
 use crate::options::Options;
 use crate::xml::push_text;
 use alloc::string::String;
@@ -46,8 +47,10 @@ pub(crate) const MANIFEST_XML: &str = concat!(
     r#"<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>"#
 );
 
-/// `Contents/content.hpf`: metadata, manifest and spine.
-pub(crate) fn content_hpf(title: &str, opts: &Options) -> String {
+/// `Contents/content.hpf`: metadata, manifest and spine. `pictures` are the
+/// formats of `BinData/image1..`, listed between the header and the section
+/// as Hangul does.
+pub(crate) fn content_hpf(title: &str, opts: &Options, pictures: &[Format]) -> String {
     let mut o = String::with_capacity(2048);
     o.push_str(XML_DECL);
     o.push_str("<opf:package");
@@ -83,6 +86,16 @@ pub(crate) fn content_hpf(title: &str, opts: &Options) -> String {
     o.push_str(concat!(
         "</opf:metadata><opf:manifest>",
         r#"<opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>"#,
+    ));
+    for (i, f) in pictures.iter().enumerate() {
+        let n = i + 1;
+        o.push_str(&alloc::format!(
+            r#"<opf:item id="image{n}" href="BinData/image{n}.{}" media-type="{}" isEmbeded="1"/>"#,
+            f.ext(),
+            f.mime()
+        ));
+    }
+    o.push_str(concat!(
         r#"<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>"#,
         r#"<opf:item id="settings" href="settings.xml" media-type="application/xml"/>"#,
         "</opf:manifest><opf:spine>",
