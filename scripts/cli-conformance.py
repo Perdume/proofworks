@@ -173,6 +173,7 @@ JSON_CASES = [
     ("multiguard", ["verify", "--json", "-b", "x", "{f:" + NASTY + "}"]),
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
+    ("yamlguard", ["check", "--json", "{f:k: [v, &a w, *a]\n}", "{f:k: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": x\n}", "{f:" + NASTY + "}"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
     ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
     ("textmeasure", ["--json", NASTY, "a\u200d\U0001F600"]), ("textmeasure", ["--json", "--unit", "js", "--max", "3", NASTY]),
@@ -241,6 +242,13 @@ JSON_CASES = [
     ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
     ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
+    ("kakaolog", ["--json", "{r:crates/kakaolog/tests/data/android-ko-pasted.txt}"]),
+    ("kakaolog", ["--json", "{f:[" + NASTY + "] [오후 3:04] " + NASTY + "\n[x] [오후 3:05] " + NASTY + "\n}"]),
+    ("kakaolog", ["--json", "{f:" + NASTY + "}"]),
+    ("doctext", ["--json", "--revisions", "show", "{r:crates/doctext/tests/data/hand-word.docx}",
+                 "{r:crates/doctext/tests/data/old-word.doc}"]),
+    ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),
+    ("doctext", ["--sniff", "--json", "{f:" + NASTY + "}", "{r:crates/doctext/tests/data/hand-hangul.hwpx}"]),
     ("photosort", ["plan", "--json", "{r:apps/photosort/tests/fixtures/album}"]),
     ("photosort", ["plan", "--json", "--folders", "flat", "{f:" + NASTY + "}", "{r:apps/photosort/tests/fixtures/album/phone/IMG_0001.JPG}"]),
 ]
@@ -254,6 +262,7 @@ JSON_OWN = {
     "hwp5read": "--json is the document read from the .hwp file, an output format, not a report",
     "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
+    "aidoc": "show --json is what the page shows (preview, clean text, summary, 공문 check), the WASM's own object",
 }
 
 

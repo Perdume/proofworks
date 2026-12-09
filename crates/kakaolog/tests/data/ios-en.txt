@@ -1,0 +1,14 @@
+KakaoTalk Chats with Study Group
+Date Saved : Jun 1, 2024 at 9:00 PM
+
+Friday, May 31, 2024
+May 31, 2024 at 11:59 PM, Jay : almost midnight
+Saturday, June 1, 2024
+Jun 1, 2024 at 12:00 AM, Jay : midnight 🌙
+Jun 1, 2024 at 12:00 PM: Kim: Lee joined this chatroom.
+Jun 1, 2024 at 12:00 PM, Kim: Lee : noon, with a colon in my name
+Jun 1, 2024 at 12:05 PM, [Bot] : Photo
+Jun 1, 2024 at 12:06 PM, Jay : two
+lines
+Jun 1, 2024 14:30, Jay : 24-hour clock line
+Jun 1, 2024 at 2:31 PM, Jay : narrow no-break space before PM
