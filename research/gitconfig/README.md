@@ -23,6 +23,11 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `crates/gitconfig/tests/data/readers-divergent.txt`, the set
   `tests/readers.rs` holds `lint` to, and feeds every `write_portable`
   output to the five (`readers-portable.txt`). FINDINGS.md §8.
+- `color/`: `run.sh` → `LOG.txt`. The CLI's `get`/`get-urlmatch --type
+  color` against git byte for byte (stdout, stderr, exit status;
+  `cli_diff.py`), and gix-config-value 0.21.2's color parser against
+  `gitconfig::color` over 64,091 generated values (`gix_diff.py`, harness
+  kept as `.txt`). FINDINGS.md §9.
 - The differential runner itself is `crates/gitconfig/examples/oracle.rs`
   (`cargo run --release -p gitconfig --example oracle -- check`, and
   `inc-check` for includes).

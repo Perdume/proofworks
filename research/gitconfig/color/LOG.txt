@@ -1,0 +1,46 @@
+== gitconfig get/get-urlmatch --type color vs git version 2.43.0
+6000 cases from seed 0x5eed0c01: git exit {0: 1713, 1: 3250, 128: 1037}, 0 mismatches
+== gix-config-value 0.21.2 Color vs gitconfig::color::parse (git 2.46+)
+64091 values, 58058 read alike, 6033 differently
+  1966 git ok  gix err NUL
+         e.g. b'red\x00bold': git ok false a1 - 0 / gix err
+  1366 git err gix ok  VT
+         e.g. b'\x0b': git err / gix ok false - - 0
+   744 git ok  gix err -0
+         e.g. b'-0': git ok false a0 - 0 / gix err
+   710 git err gix ok  FF
+         e.g. b'red\x0cbold': git err / gix ok false a1 - 2
+   710 git err gix ok  NBSP
+         e.g. b'red\xc2\xa0bold': git err / gix ok false a1 - 2
+   133 git ok  gix err NUL+-0
+         e.g. b'-0 red\x00bold': git ok false a0 a1 0 / gix err
+    87 git ok  gix err VT+NUL
+         e.g. b'red\x00bold red\x0bbold': git ok false a1 - 0 / gix err
+    87 git ok  gix err FF+NUL
+         e.g. b'red\x00bold red\x0cbold': git ok false a1 - 0 / gix err
+    87 git ok  gix err NBSP+NUL
+         e.g. b'red\x00bold red\xc2\xa0bold': git ok false a1 - 0 / gix err
+    38 git err gix ok  VT+FF
+         e.g. b'red\x0bbold red\x0cbold': git err / gix ok false a1 a1 2
+    38 git err gix ok  VT+NBSP
+         e.g. b'red\x0bbold red\xc2\xa0bold': git err / gix ok false a1 a1 2
+    38 git err gix ok  FF+NBSP
+         e.g. b'red\x0cbold red\xc2\xa0bold': git err / gix ok false a1 a1 2
+     7 git ok  gix err VT+-0
+         e.g. b'\x0b-0': git ok false a0 - 0 / gix err
+     6 git ok  gix err -01
+         e.g. b'-01': git ok false normal - 0 / gix err
+     3 git ok  gix err VT+NUL+-0
+         e.g. b'-0 red\x00bold red\x0bbold': git ok false a0 a1 0 / gix err
+     3 git ok  gix err FF+NUL+-0
+         e.g. b'-0 red\x00bold red\x0cbold': git ok false a0 a1 0 / gix err
+     3 git ok  gix err NBSP+NUL+-0
+         e.g. b'-0 red\x00bold red\xc2\xa0bold': git ok false a0 a1 0 / gix err
+     2 git ok  gix err VT+FF+NUL
+         e.g. b'red\x00bold red\x0bbold red\x0cbold': git ok false a1 - 0 / gix err
+     2 git ok  gix err VT+NBSP+NUL
+         e.g. b'red\x00bold red\x0bbold red\xc2\xa0bold': git ok false a1 - 0 / gix err
+     2 git ok  gix err FF+NBSP+NUL
+         e.g. b'red\x00bold red\x0cbold red\xc2\xa0bold': git ok false a1 - 0 / gix err
+     1 git ok  gix err VT+-01
+         e.g. b'\x0b-01': git ok false normal - 0 / gix err

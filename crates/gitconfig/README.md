@@ -98,6 +98,25 @@ let url = gitconfig::urlmatch::Url::parse("HTTPS://Git.Corp.Example:443/a/./b/..
 assert_eq!(url.as_bytes(), b"https://git.corp.example/a/c");
 ```
 
+Colors (`color.diff.meta`, `color.branch.current`, ... and
+`git config --type=color`):
+
+```rust
+use gitconfig::color::{self, Spec};
+let c = color::parse(b"bold brightred #1e1e2e")?;
+assert_eq!((c.fg, c.bg), (Spec::Ansi(91), Spec::Rgb(0x1e, 0x1e, 0x2e)));
+assert_eq!(c.to_ansi(), b"\x1b[1;91;48;2;30;30;46m");  // what git prints
+assert!(color::parse_before_2_46(b"#f80").is_err());     // #rgb is new in 2.46
+```
+
+`color::parse` is a port of git's `color_parse_mem`: words split on git's
+four blanks only (space, tab, line feed, carriage return), names and `reset`
+in any case, attributes only in lower case, numbers the way C's `strtol`
+reads them (`+7`, `007`, `-0`, a leading vertical tab), at most two colors,
+and the value cut at a NUL. A value git rejects here makes every command
+that reads the key die (FINDINGS.md §9), so `#rgb` in a shared
+`~/.gitconfig` stops `git status` on a machine with git 2.45 or older.
+
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
 whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores
 because their URL does not parse (`[http "example.com"]`).
@@ -107,7 +126,7 @@ CLI:
 ```
 gitconfig list [-z] [--includes] [--show-origin] FILE   # git config -f FILE --list
 gitconfig get-urlmatch [-z] [--type T] FILE NAME URL     # git config -f FILE --get-urlmatch
-gitconfig get [--type bool|int|bool-or-int] [--all] FILE KEY
+gitconfig get [--type bool|int|bool-or-int|color] [--all] FILE KEY
 gitconfig set|add FILE KEY VALUE
 gitconfig unset|unset-all FILE KEY [--fixed-value V]
 gitconfig replace-all FILE KEY VALUE [--fixed-value V]
@@ -166,7 +185,7 @@ to that recorded set).
 ## What "same as git" means and how it is checked
 
 The oracle is git 2.43 (Ubuntu's build with the 2.43.7 security fixes).
-`make verify` replays a recorded differential run of 187,130 cases, without
+`make verify` replays a recorded differential run of 225,660 cases, without
 needing git:
 
 | family | cases | what |
@@ -182,11 +201,14 @@ needing git:
 | urlq<=4 | 30,941 | `--get-urlmatch http http://S` for **every** S of up to 4 bytes over `a A 0 . : / @ % * [ ? # ~`, against 22 config keys that cover each normalization and ranking rule |
 | urlp<=3 | 14,280 | **every** config key URL `http://S` (S up to 3 bytes, same alphabet) after two glob keys it has to outrank, asked about 6 URLs (4 derived from S) |
 | urlmatch | 12,000 | random `http`/`https`/`credential` configs (half the keys derived from the URL asked about: globbed hosts, path prefixes, users, ports, case), `--type`, `-z`, malformed URLs |
+| colorw<=3 | 14,425 | `--get --type=color` for **every** value of up to 3 words from 24 that cover each rule of `color_parse_mem` (names, case, `bright`, `default`, `normal`, `reset`, attributes and `no`/`no-`, numbers -2 to 256, `+3`, `#rrggbb`, `#rgb`, junk) |
+| colorb<=4 | 16,105 | **every** color value of up to 4 bytes over `0 1 9 - + # a f` SP TAB VT |
+| color | 8,000 | random color values (names, attributes, numbers, hex, junk, line feeds and carriage returns between words), several per key, valueless entries, a bad line after them, `--get-all` |
 
 For each case git's exit status, standard output, the file afterwards,
 the line number in `bad config line N` and, for `--get-urlmatch`, the URL
 error git died with are folded into one digest per 500 cases; gitconfig has
-to reproduce every digest. `make verify-full` runs git on all 187,130 cases
+to reproduce every digest. `make verify-full` runs git on all 225,660 cases
 again (0 mismatches, and the record reproduces byte for byte) and on 20,000
 cases from a seed that was never recorded (0 mismatches).
 

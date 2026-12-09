@@ -16,7 +16,7 @@ const RECORD: &str = include_str!("data/readers-divergent.txt");
 fn corpus() -> Vec<Vec<u8>> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    for fam in common::families() {
+    for fam in common::reader_families() {
         for i in 0..fam.len {
             let Some(doc) = (fam.make)(i, 0).doc else {
                 continue;

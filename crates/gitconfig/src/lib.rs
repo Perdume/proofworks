@@ -7,7 +7,8 @@
 //! - [`parse`] accepts exactly the files git accepts, gives the same
 //!   `key -> values` list in the same order (what `git config --list` prints)
 //!   and, for a file git rejects, the same `bad config line N`.
-//! - [`value`] reads booleans and integers like `git config --type=bool|int`.
+//! - [`value`] reads booleans and integers like `git config --type=bool|int`,
+//!   and [`color`] reads color values like `--type=color`.
 //! - [`edit`] makes the changes `git config <key> <value>`, `--add`,
 //!   `--unset`, `--replace-all`, `--rename-section` and `--remove-section`
 //!   make, producing the same bytes, so comments and layout survive.
@@ -51,6 +52,7 @@ extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
 
+pub mod color;
 pub mod edit;
 pub mod include;
 mod key;
