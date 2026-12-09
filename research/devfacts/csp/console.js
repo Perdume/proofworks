@@ -25,10 +25,14 @@
 //            rendered; null when not observable
 //   net      as in cspguard's record: the URLs Chromium requested (sorted)
 //
+// A load is set up as in cspguard's oracle: connect goes through fetch()
+// unless via says xhr, eventsource or beacon (ws: and wss: URLs open a
+// WebSocket); an object is <object data type="image/png"> serving a PNG
+// unless mime gives the type attribute and the Content-Type ("" leaves the
+// attribute out), or tag says embed.
+//
 // devfacts' own cases (crates/devfacts/tests/data/csp_extra.jsonl: fetch()
-// and upgrade-insecure-requests, <object> documents; a load may carry mime,
-// the object's type attribute and the Content-Type it is served with) go the
-// same way:
+// and upgrade-insecure-requests, <object> documents) go the same way:
 //   node console.js ../../../crates/devfacts/tests/data/csp_extra.jsonl \
 //     ../../../crates/devfacts/tests/data/csp_extra_chromium.jsonl
 //
@@ -86,10 +90,15 @@ function documentFor(c) {
     case 'style':
       if (!dyn) body += `<link rel="stylesheet" href="${esc(L.url)}"${attr('nonce', L.nonce)}>`;
       break;
-    case 'object':
-      // mime (devfacts' extra cases): what the object shows; a PNG otherwise.
-      body += `<object data="${esc(L.url)}" type="${esc(L.mime || 'image/png')}"></object>`;
+    case 'object': {
+      // mime: the type attribute and the Content-Type it is served with (a
+      // PNG image by default); "" leaves the type attribute out (the server
+      // still sends a PNG). tag embed uses <embed src>.
+      const type = L.mime === '' ? '' : ` type="${esc(L.mime || 'image/png')}"`;
+      if (L.tag === 'embed') body += `<embed src="${esc(L.url)}"${type}>`;
+      else body += `<object data="${esc(L.url)}"${type}></object>`;
       break;
+    }
     case 'inline-script':
       if (!dyn) body += `<script${attr('nonce', L.nonce)}${L.attrs || ''}>${L.content}</script>`;
       break;
@@ -152,9 +161,24 @@ function act(L) {
         }
         break;
       case 'connect':
+        // via: fetch (default), xhr, eventsource or beacon.
         if (/^wss?:/.test(url)) {
           try {
             new WebSocket(url);
+          } catch (e) {}
+        } else if (L.via === 'xhr') {
+          try {
+            const x = new XMLHttpRequest();
+            x.open('GET', url);
+            x.send();
+          } catch (e) {}
+        } else if (L.via === 'eventsource') {
+          try {
+            new EventSource(url);
+          } catch (e) {}
+        } else if (L.via === 'beacon') {
+          try {
+            navigator.sendBeacon(url, 'x');
           } catch (e) {}
         } else {
           fetch(url, { mode: 'no-cors' }).catch(() => {});
@@ -224,7 +248,7 @@ function observe(L) {
 }
 
 function responseFor(kind, L) {
-  if (kind === 'object' && L.mime && !L.mime.startsWith('image/png')) {
+  if (kind === 'object' && L.mime && L.mime !== 'image/png') {
     const svg = L.mime === 'image/svg+xml';
     return { contentType: L.mime, body: svg ? '<svg xmlns="http://www.w3.org/2000/svg"/>' : '<!doctype html><p>object</p>' };
   }

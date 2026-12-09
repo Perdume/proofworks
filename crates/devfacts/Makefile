@@ -22,11 +22,11 @@
 #               console message) through cors_check as JSON arguments; its
 #               requirements and fixes, written back into the responses, make
 #               the requests readable
-#             - oracle (CSP): cspguard's 6,270 cases and 30 of devfacts' own,
+#             - oracle (CSP): cspguard's 6,670 cases and 42 of devfacts' own,
 #               recorded from Chromium 158 (console messages, JavaScript
 #               errors, what ran or was requested), through csp_check as JSON
 #               arguments; its fixes, written back into the arguments, leave
-#               no violation, and the 4,239 fixed pages recorded from Chromium
+#               no violation, and the 4,587 fixed pages recorded from Chromium
 #               log none
 #             - oracle: cron_schedule on cronspec's recorded cronie, robfig/cron
 #               (Kubernetes) and Quartz runs; semver_check on node-semver 7.8.6

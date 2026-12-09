@@ -28,3 +28,15 @@
 {"csp":["object-src data:; default-src 'none'"],"group":"object-document","id":100027,"load":{"kind":"object","url":"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"},"meta":[],"page":"http://a.test/p","ro":[]}
 {"csp":["object-src data:; default-src 'none'"],"group":"object-document","id":100028,"load":{"kind":"object","url":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"},"meta":[],"page":"http://a.test/p","ro":[]}
 {"csp":["default-src *"],"group":"object-document","id":100029,"load":{"kind":"object","url":"data:text/plain,x"},"meta":[],"page":"http://a.test/p","ro":[]}
+{"csp":["media-src https://b.test; upgrade-insecure-requests"],"group":"upgrade-media","id":100030,"load":{"kind":"media","url":"http://b.test/r/v.mp4?c=100030"},"meta":[],"page":"http://a.test/p","ro":[]}
+{"csp":["upgrade-insecure-requests"],"group":"upgrade-media","id":100031,"load":{"kind":"media","url":"http://b.test/r/v.mp4?c=100031"},"meta":[],"page":"http://a.test/p","ro":["media-src https://b.test"]}
+{"csp":["default-src *"],"group":"star-frame","id":100032,"load":{"kind":"frame","url":"data:text/html,x"},"meta":[],"page":"http://a.test/p","ro":[]}
+{"csp":[],"group":"star-frame","id":100033,"load":{"kind":"frame","url":"data:text/html,x"},"meta":[],"page":"http://a.test/p","ro":["frame-src *"]}
+{"csp":[],"group":"star-frame","id":100034,"load":{"kind":"frame","url":"data:text/html,x"},"meta":[],"page":"http://a.test/p","ro":["default-src *"]}
+{"csp":["object-src data:; default-src *"],"group":"star-frame","id":100035,"load":{"kind":"object","url":"data:text/html,x","mime":""},"meta":[],"page":"http://a.test/p","ro":[]}
+{"csp":["img-src https://b.test; upgrade-insecure-requests"],"group":"upgrade-fetch","id":100036,"load":{"kind":"img","url":"http://b.test/r/x.png?c=100036"},"meta":[],"page":"http://a.test/p","ro":[]}
+{"csp":["connect-src https://b.test; upgrade-insecure-requests"],"group":"via","id":100037,"load":{"kind":"connect","via":"beacon","url":"http://b.test/r/x.js?c=100037"},"meta":[],"page":"http://a.test/p","ro":[]}
+{"csp":["connect-src https://b.test; upgrade-insecure-requests"],"group":"via","id":100038,"load":{"kind":"connect","via":"xhr","url":"http://b.test/r/x.js?c=100038"},"meta":[],"page":"http://a.test/p","ro":[]}
+{"csp":["connect-src https://c.test"],"group":"via","id":100039,"load":{"kind":"connect","via":"beacon","url":"https://b.test/r/x.js?c=100039"},"meta":[],"page":"http://a.test/p","ro":[]}
+{"csp":["connect-src https://c.test"],"group":"via","id":100040,"load":{"kind":"connect","via":"xhr","url":"https://b.test/r/x.js?c=100040"},"meta":[],"page":"http://a.test/p","ro":[]}
+{"csp":["connect-src https://c.test"],"group":"via","id":100041,"load":{"kind":"connect","via":"eventsource","url":"https://b.test/r/x.js?c=100041"},"meta":[],"page":"http://a.test/p","ro":[]}

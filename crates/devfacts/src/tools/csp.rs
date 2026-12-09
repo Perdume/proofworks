@@ -10,7 +10,7 @@
 //!   re-checked before it is offered; and the policies' lint.
 //!
 //! Engine: `cspguard` (Chromium 158's CSP checks, compared with Chromium itself
-//! on 6,270 recorded cases on every gate run). The console messages and
+//! on 6,670 recorded cases on every gate run). The console messages and
 //! JavaScript errors are compared with the ones Chromium printed for the same
 //! cases (`tests/csp_oracle.rs`).
 
@@ -102,11 +102,12 @@ fn csp_check() -> Tool {
 "nonce":{{"type":"string","maxLength":1024,"description":"The element's nonce attribute (<script>, <style>, <link rel=stylesheet>)."}},
 "integrity":{{"type":"string","maxLength":4096,"description":"The script's integrity attribute (sha256-..., sha384-..., sha512-...)."}},
 "dynamic":{{"type":"boolean","description":"Scripts: inserted by another script (document.createElement + append) instead of written in the HTML; 'strict-dynamic' trusts only these. Default false."}},
-"mime":{{"type":"string","maxLength":256,"description":"object: its type attribute (or else the Content-Type the URL serves). Declared as an image (PNG, GIF, JPEG, WebP, AVIF, BMP, ICO), the element draws it; anything else but a plugin type such as application/pdf (HTML, SVG, text) is a document in a nested frame, which frame-src must allow too, and so is a data: URL declared as an image that holds no image. Default: a data: URL's own type, else the type of the URL's file extension, else a document."}}
+"via":{{"type":"string","enum":["fetch","xhr","eventsource","beacon"],"description":"connect to an http(s) URL: the API that makes the request. fetch() (the default) and sendBeacon() check the URL as written before upgrade-insecure-requests rewrites it, and again after; XMLHttpRequest and EventSource only after. A ws: or wss: URL is a WebSocket."}},
+"mime":{{"type":"string","maxLength":256,"description":"object: its type attribute (or else the Content-Type the URL serves). Declared as an image (PNG, GIF, JPEG, WebP, AVIF, BMP, ICO), the element draws it; anything else but a plugin type such as application/pdf (HTML, SVG, text) is a document in a nested frame, which frame-src must allow too, and so is, in an <object>, a data: URL declared as an image that holds no image. Default: a data: URL's own type, else the type of the URL's file extension, else a document."}}
 }},"required":["type"],"additionalProperties":false}}}}
 }},"required":["page_url"],"additionalProperties":false}}"#
     );
-    let check = r#"{"type":"object","properties":{"step":{"type":"string","enum":["main","as-written","redirect","nested-frame","nested-frame-redirect"],"description":"Which check: main (the request after any upgrade, or the one check of inline code, eval or framing); as-written (fetch() checks the URL before upgrade-insecure-requests rewrites it); redirect (the redirect target); nested-frame (an object's document loads in a nested frame, checked against frame-src) and nested-frame-redirect."},"url":{"type":["string","null"],"description":"The URL this check is for: the request's URL, or the redirect's."},"policy":{"type":"integer","description":"The policy, counted from 1 in the order of policies."},"disposition":{"type":"string","enum":["enforce","report"]},"directive":{"type":["string","null"],"description":"The directive of this policy that decided, after fallback; null when none applies."},"directive_text":{"type":["string","null"],"description":"That directive as written in the policy."},"fallback":{"type":"boolean","description":"The directive is a fallback for the effective directive, which the policy does not set."},"decision":{"type":"string","enum":["allowed","blocked","reported"],"description":"reported: a report-only policy's violation, which does not block."},"reason":{"type":"string","description":"cspguard's reason code: no-directive, star, self, source, nonce, hash, integrity, strict-dynamic, strict-dynamic-worker, unsafe-inline, unsafe-eval, trusted-types-eval, about-url, no-match, strict-dynamic-ignores-hosts, inline-blocked, eval-blocked, trusted-types-sink, wasm-blocked."},"explanation":{"type":"string"},"console":{"type":["string","null"],"description":"A violation: the message Chromium prints in the console, exactly (null where Chromium prints none, or where this tool does not know its wording)."}},"required":["step","url","policy","disposition","directive","directive_text","fallback","decision","reason","explanation","console"],"additionalProperties":false}"#;
+    let check = r#"{"type":"object","properties":{"step":{"type":"string","enum":["main","as-written","redirect","nested-frame","nested-frame-redirect"],"description":"Which check: main (the request, or the one check of inline code, eval or framing; under upgrade-insecure-requests enforced policies check the upgraded URL and report-only ones the URL as written, and a frame that goes ahead is checked against report-only policies again with the upgraded URL); as-written (fetch() and sendBeacon() first check every policy against the URL as written, before upgrade-insecure-requests rewrites it, then main checks the enforced ones with the upgraded URL); redirect (the redirect target); nested-frame (an object's document loads in a nested frame, checked against frame-src) and nested-frame-redirect."},"url":{"type":["string","null"],"description":"The URL this check is for: as written, after upgrade-insecure-requests, or the redirect's."},"policy":{"type":"integer","description":"The policy, counted from 1 in the order of policies."},"disposition":{"type":"string","enum":["enforce","report"]},"directive":{"type":["string","null"],"description":"The directive of this policy that decided, after fallback; null when none applies."},"directive_text":{"type":["string","null"],"description":"That directive as written in the policy."},"fallback":{"type":"boolean","description":"The directive is a fallback for the effective directive, which the policy does not set."},"decision":{"type":"string","enum":["allowed","blocked","reported"],"description":"reported: a report-only policy's violation, which does not block."},"reason":{"type":"string","description":"cspguard's reason code: no-directive, star, self, source, nonce, hash, integrity, strict-dynamic, strict-dynamic-worker, unsafe-inline, unsafe-eval, trusted-types-eval, about-url, no-match, strict-dynamic-ignores-hosts, inline-blocked, eval-blocked, trusted-types-sink, wasm-blocked."},"explanation":{"type":"string"},"console":{"type":["string","null"],"description":"A violation: the message Chromium prints in the console, exactly (null where Chromium prints none, or where this tool does not know its wording)."}},"required":["step","url","policy","disposition","directive","directive_text","fallback","decision","reason","explanation","console"],"additionalProperties":false}"#;
     let fix = r#"{"type":"object","properties":{"policy":{"type":"integer"},"enforced":{"type":"boolean","description":"false: the policy is report-only; the change only stops the report."},"kind":{"type":"string","enum":["policy","markup","code"],"description":"policy: change the policy as shown; markup: change the element (a nonce attribute); code: change how the page's code does it."},"edits":{"type":"array","description":"The directives to change: a directive the policy has, or one it adds for the type (starting from the sources of the directive it fell back to, so that other types keep what they had).","items":{"type":"object","properties":{"directive":{"type":"string"},"add":{"type":"array","items":{"type":"string"},"description":"Source expressions to add."},"directive_after":{"type":"string","description":"The directive as it should read."}},"required":["directive","add","directive_after"],"additionalProperties":false}},"policy_after":{"type":["string","null"],"description":"The whole policy (this one policy of the header) with the change."},"markup":{"type":["string","null"]},"load_after":{"type":["object","null"],"description":"markup and code fixes: the load's arguments that change, to check it again.","properties":{"nonce":{"type":"string"},"dynamic":{"type":"boolean"},"type":{"type":"string"},"url":{"type":"string"}},"additionalProperties":false},"why":{"type":"string"}},"required":["policy","enforced","kind","edits","policy_after","markup","load_after","why"],"additionalProperties":false}"#;
     let output = format!(
         r#"{{"type":"object","properties":{{
@@ -212,6 +213,34 @@ pub struct Load {
     pub dynamic: bool,
     /// object: the type of what it shows (empty: not given).
     pub mime: String,
+    /// connect: the API that makes the request.
+    pub via: Via,
+}
+
+/// The API a `connect` load uses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Via {
+    /// `fetch()`.
+    Fetch,
+    /// `XMLHttpRequest`.
+    Xhr,
+    /// `EventSource`.
+    EventSource,
+    /// `navigator.sendBeacon()`.
+    Beacon,
+}
+
+impl Via {
+    /// The `via` argument.
+    pub fn parse(t: &str) -> Option<Via> {
+        Some(match t {
+            "fetch" => Via::Fetch,
+            "xhr" => Via::Xhr,
+            "eventsource" => Via::EventSource,
+            "beacon" => Via::Beacon,
+            _ => return None,
+        })
+    }
 }
 
 /// `<meta http-equiv="Content-Security-Policy" content="...">` -> the
@@ -363,6 +392,7 @@ pub fn setup(args: &Json) -> Result<(Page, Vec<Load>, Vec<String>), String> {
             integrity: get_str(item, "integrity").unwrap_or_default().to_string(),
             dynamic: get_bool(item, "dynamic").unwrap_or(false),
             mime: get_str(item, "mime").unwrap_or_default().to_string(),
+            via: Via::Fetch,
         };
         let mut unused: Vec<&str> = Vec::new();
         let has = |k: &str| get(item, k).is_some();
@@ -394,6 +424,15 @@ pub fn setup(args: &Json) -> Result<(Page, Vec<Load>, Vec<String>), String> {
                 if d != Destination::Object && has("mime") {
                     unused.push("mime");
                 }
+                if let Some(v) = get_str(item, "via") {
+                    let u = load.url.as_ref().unwrap();
+                    if d != Destination::Connect || !matches!(u.scheme(), "http" | "https") {
+                        unused.push("via");
+                    } else {
+                        load.via = Via::parse(v)
+                            .ok_or_else(|| format!("{at}.via: {v:?} is not fetch, xhr, eventsource or beacon"))?;
+                    }
+                }
             }
             What::Inline(k) => {
                 if let Some(c) = get_str(item, "content") {
@@ -406,7 +445,7 @@ pub fn setup(args: &Json) -> Result<(Page, Vec<Load>, Vec<String>), String> {
                         c.to_string()
                     };
                 }
-                for key in ["url", "redirect_to", "ancestors", "integrity", "mime"] {
+                for key in ["url", "redirect_to", "ancestors", "integrity", "mime", "via"] {
                     if has(key) {
                         unused.push(key);
                     }
@@ -419,7 +458,9 @@ pub fn setup(args: &Json) -> Result<(Page, Vec<Load>, Vec<String>), String> {
                 }
             }
             What::Eval(_) => {
-                for key in ["url", "redirect_to", "ancestors", "content", "nonce", "integrity", "dynamic", "mime"] {
+                for key in
+                    ["url", "redirect_to", "ancestors", "content", "nonce", "integrity", "dynamic", "mime", "via"]
+                {
                     if has(key) {
                         unused.push(key);
                     }
@@ -441,7 +482,7 @@ pub fn setup(args: &Json) -> Result<(Page, Vec<Load>, Vec<String>), String> {
                         url_arg.ok_or_else(|| format!("{at}: framed needs url (the embedding page) or ancestors"))?;
                     load.ancestors.push(parse_url(u, &format!("{at}.url"))?);
                 }
-                for key in ["redirect_to", "content", "nonce", "integrity", "dynamic", "mime"] {
+                for key in ["redirect_to", "content", "nonce", "integrity", "dynamic", "mime", "via"] {
                     if has(key) {
                         unused.push(key);
                     }
@@ -482,8 +523,8 @@ pub struct Step {
 /// Which of a load's checks a step is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepKind {
-    /// fetch()'s check of the URL as written, before
-    /// upgrade-insecure-requests.
+    /// The check of the URL as written, before upgrade-insecure-requests,
+    /// that fetch(), sendBeacon() and media elements make first.
     AsWritten,
     /// The request (after any upgrade), or the one check of inline code,
     /// eval or framing.
@@ -523,63 +564,28 @@ pub fn run(page: &Page, load: &Load) -> Vec<Step> {
                 parser_inserted: !load.dynamic,
                 redirected: false,
             };
-            let mut steps = Vec::new();
-            if d == Destination::Object && object_document(load) {
-                // Blink checks object-src on the URL as written; the
-                // document then loads in a nested frame, which the browser
-                // checks against frame-src after any upgrade, and again
-                // after a redirect.
-                let v = without_upgrade(page).check_request(&req);
-                let ok = v.allowed;
-                steps.push(Step { kind: StepKind::Main, what: load.what, url: Some(url.clone()), verdict: v });
-                if !ok {
-                    return steps;
+            // fetch(), sendBeacon() and <audio>/<video> check the URL as
+            // written before upgrade-insecure-requests, then again after; an
+            // object that shows a document checks object-src, then its
+            // nested frame against frame-src.
+            let fetch = (d == Destination::Connect
+                && matches!(url.scheme(), "http" | "https")
+                && matches!(load.via, Via::Fetch | Via::Beacon))
+                || d == Destination::Media;
+            let document = d == Destination::Object && object_document(load);
+            let check = |r: &Request| {
+                if fetch {
+                    page.check_fetch(r)
+                } else if document {
+                    page.check_object_document(r)
+                } else {
+                    page.check_request(r)
                 }
-                let frame = What::Request(Destination::Frame);
-                let freq = Request { destination: Destination::Frame, ..req };
-                let v = page.check_request(&freq);
-                let ok = v.allowed;
-                steps.push(Step { kind: StepKind::Nested, what: frame, url: Some(url.clone()), verdict: v });
-                if let (true, Some(target)) = (ok, &load.redirect) {
-                    let r = Request { url: target, redirected: true, ..freq };
-                    steps.push(Step {
-                        kind: StepKind::NestedRedirect,
-                        what: frame,
-                        url: Some(target.clone()),
-                        verdict: page.check_request(&r),
-                    });
-                }
-                return steps;
-            }
-            let v = page.check_request(&req);
-            if d == Destination::Connect && v.upgraded_url.is_some() && matches!(url.scheme(), "http" | "https") {
-                // fetch() checks the URL as written before
-                // upgrade-insecure-requests rewrites it, then the request is
-                // checked again after the upgrade.
-                let pre = without_upgrade(page).check_request(&req);
-                let stop = !pre.allowed;
-                if stop || pre.violations().next().is_some() {
-                    steps.push(Step {
-                        kind: StepKind::AsWritten,
-                        what: load.what,
-                        url: Some(url.clone()),
-                        verdict: pre,
-                    });
-                }
-                if stop {
-                    return steps;
-                }
-            }
-            let allowed = v.allowed;
-            steps.push(Step { kind: StepKind::Main, what: load.what, url: Some(url.clone()), verdict: v });
-            if let (true, Some(target)) = (allowed, &load.redirect) {
-                let req2 = Request { url: target, redirected: true, ..req };
-                steps.push(Step {
-                    kind: StepKind::Redirect,
-                    what: load.what,
-                    url: Some(target.clone()),
-                    verdict: page.check_request(&req2),
-                });
+            };
+            let mut steps = steps_of(load.what, url, check(&req), false, fetch);
+            if let (true, Some(target)) = (allowed(&steps), &load.redirect) {
+                let r = Request { url: target, redirected: true, ..req };
+                steps.extend(steps_of(load.what, target, check(&r), true, fetch));
             }
             steps
         }
@@ -599,13 +605,49 @@ pub fn run(page: &Page, load: &Load) -> Vec<Step> {
     }
 }
 
-/// The page without upgrade-insecure-requests.
-fn without_upgrade(page: &Page) -> Page {
-    let mut p = page.clone();
-    for policy in &mut p.policies {
-        policy.directives.retain(|d| d.name != DirectiveName::UpgradeInsecureRequests);
+/// A request's verdict cut into its checks: the check of the URL as written
+/// (fetch(), sendBeacon(), media), the request, an object's nested frame
+/// (frame-src decisions).
+fn steps_of(what: What, url: &Url, v: Verdict, redirected: bool, fetch: bool) -> Vec<Step> {
+    let kind_of = |pv: &PolicyVerdict| -> (StepKind, What) {
+        if pv.effective == DirectiveName::FrameSrc && what == What::Request(Destination::Object) {
+            let k = if redirected { StepKind::NestedRedirect } else { StepKind::Nested };
+            (k, What::Request(Destination::Frame))
+        } else if redirected {
+            (StepKind::Redirect, what)
+        } else if fetch && v.upgraded_url.is_some() && !pv.upgraded {
+            (StepKind::AsWritten, what)
+        } else {
+            (StepKind::Main, what)
+        }
+    };
+    let main = if redirected { StepKind::Redirect } else { StepKind::Main };
+    let mut steps: Vec<Step> = Vec::new();
+    for pv in &v.policies {
+        let (kind, w) = kind_of(pv);
+        match steps.last_mut() {
+            Some(st) if st.kind == kind => st.verdict.policies.push(pv.clone()),
+            _ => steps.push(Step {
+                kind,
+                what: w,
+                url: Some(url.clone()),
+                verdict: Verdict { allowed: true, upgraded_url: v.upgraded_url.clone(), policies: vec![pv.clone()] },
+            }),
+        }
     }
-    p
+    if steps.is_empty() {
+        steps.push(Step { kind: main, what, url: Some(url.clone()), verdict: v.clone() });
+    }
+    for st in &mut steps {
+        st.verdict.allowed = !st.verdict.policies.iter().any(PolicyVerdict::blocks);
+    }
+    steps
+}
+
+/// The URL policy decision `pv` of `step` is about: the upgraded one or the
+/// one as written.
+fn pv_url<'a>(step: &'a Step, pv: &PolicyVerdict) -> Option<&'a Url> {
+    if pv.upgraded { step.verdict.upgraded_url.as_ref().or(step.url.as_ref()) } else { step.url.as_ref() }
 }
 
 /// The essence of a MIME type (`text/html` of `text/html; charset=utf-8`).
@@ -748,6 +790,18 @@ fn fallback_note(effective: DirectiveName, operative: DirectiveName) -> String {
     }
 }
 
+/// The note on `*` when it is what failed to match `url`.
+fn star_note(policy: &Policy, operative: DirectiveName, url: &Url) -> String {
+    if policy.sources(operative).is_some_and(|l| l.allow_star) {
+        format!(
+            " Note that '*' matches only URLs with network schemes ('http', 'https', 'ws', 'wss'), or URLs whose scheme matches `self`'s scheme. The scheme '{}:' must be added explicitly.",
+            url.scheme()
+        )
+    } else {
+        String::new()
+    }
+}
+
 fn is_network_scheme(scheme: &str) -> bool {
     matches!(scheme, "http" | "https" | "ws" | "wss")
 }
@@ -826,19 +880,15 @@ pub fn console_message(page: &Page, load: &Load, step: &Step, pv: &PolicyVerdict
     let report = pv.disposition == Disposition::Report;
     let operative = pv.directive?;
     let effective = pv.effective;
-    let url = step.verdict.upgraded_url.as_ref().or(step.url.as_ref());
+    let url = pv_url(step, pv);
     match step.what {
         What::Request(d @ (Destination::Frame | Destination::FormAction)) => {
             let url = url?;
             let what = request_phrase(d)?;
             let shown = if d == Destination::Frame { browser_url(page, url) } else { url.to_string() };
-            Some(browser_message(
-                what,
-                &shown,
-                &network_text(policy, operative),
-                report,
-                &fallback_note(effective, operative),
-            ))
+            let mut notes = fallback_note(effective, operative);
+            notes.push_str(&star_note(policy, operative, url));
+            Some(browser_message(what, &shown, &network_text(policy, operative), report, &notes))
         }
         What::Request(d) => {
             let url = url?;
@@ -849,12 +899,7 @@ pub fn console_message(page: &Page, load: &Load, step: &Step, pv: &PolicyVerdict
                 m.push_str(" Note that 'strict-dynamic' is present, so host-based allowlisting is disabled.");
             }
             m.push_str(&fallback_note(effective, operative));
-            if policy.sources(operative).is_some_and(|l| l.allow_star) {
-                m.push_str(&format!(
-                    " Note that '*' matches only URLs with network schemes ('http', 'https', 'ws', 'wss'), or URLs whose scheme matches `self`'s scheme. The scheme '{}:' must be added explicitly.",
-                    url.scheme()
-                ));
-            }
+            m.push_str(&star_note(policy, operative, url));
             m.push_str(if report { REPORT_ONLY_TAIL } else { BLOCKED_TAIL });
             Some(m)
         }
@@ -924,14 +969,14 @@ pub fn console_message(page: &Page, load: &Load, step: &Step, pv: &PolicyVerdict
 }
 
 /// The message the browser process prints (frames, forms, frame-ancestors).
-fn browser_message(what: &str, url: &str, text: &str, report: bool, fallback: &str) -> String {
+fn browser_message(what: &str, url: &str, text: &str, report: bool, notes: &str) -> String {
     if report {
         format!(
-            "{what} '{url}' violates the following report-only Content Security Policy directive: \"{text}\". The violation has been logged, but no further action has been taken.{fallback}\n"
+            "{what} '{url}' violates the following report-only Content Security Policy directive: \"{text}\". The violation has been logged, but no further action has been taken.{notes}\n"
         )
     } else {
         format!(
-            "{what} '{url}' violates the following Content Security Policy directive: \"{text}\". The request has been blocked.{fallback}\n"
+            "{what} '{url}' violates the following Content Security Policy directive: \"{text}\". The request has been blocked.{notes}\n"
         )
     }
 }
@@ -949,14 +994,16 @@ fn eval_disabled(page: &Page, wasm: bool) -> Option<String> {
 
 /// What the page's JavaScript gets when the load is blocked.
 pub fn js_error(page: &Page, load: &Load, steps: &[Step]) -> Option<String> {
-    let k = steps.iter().position(|st| !st.verdict.allowed)?;
-    let blocked = &steps[k];
+    let blocked = steps.iter().find(|st| !st.verdict.allowed)?;
     match load.what {
         What::Request(Destination::Connect) => {
-            // fetch() logs this when its own check (before any upgrade or
-            // redirect) refuses the URL; a refusal later logs nothing.
+            // fetch() logs this when its own check of the URL as written
+            // refuses it; a refusal after the upgrade or a redirect logs
+            // nothing.
             let url = blocked.url.as_ref()?;
-            (k == 0 && matches!(url.scheme(), "http" | "https") && blocked.verdict.upgraded_url.is_none()).then(|| {
+            let early = matches!(blocked.kind, StepKind::Main | StepKind::AsWritten)
+                && blocked.verdict.policies.iter().any(|pv| pv.blocks() && !pv.upgraded);
+            (load.via == Via::Fetch && matches!(url.scheme(), "http" | "https") && early).then(|| {
                 format!(
                     "Fetch API cannot load {url}. Refused to connect because it violates the document's Content Security Policy."
                 )
@@ -1042,7 +1089,7 @@ pub enum LoadChange {
     Dynamic,
     /// Pass a TrustedScript.
     TrustedScript,
-    /// Request this URL instead (the https one fetch() would have been
+    /// Request this URL instead (the https one the request would have been
     /// upgraded to).
     Url(Url),
 }
@@ -1206,20 +1253,21 @@ fn first_violation(steps: &[Step], i: usize) -> Option<(&Step, &PolicyVerdict)> 
         .find_map(|st| st.verdict.policies.iter().find(|pv| pv.policy == i && pv.is_violation()).map(|pv| (st, pv)))
 }
 
-/// The URL a request step was checked with.
-fn checked_url(step: &Step) -> Option<&Url> {
-    step.verdict.upgraded_url.as_ref().or(step.url.as_ref())
+/// Who checks a URL as written before the upgrade.
+fn as_written_checker(what: What) -> &'static str {
+    if what == What::Request(Destination::Media) { "an <audio> or <video> element" } else { "fetch() or sendBeacon()" }
 }
 
 /// What a source is added for, in a fix's text.
-fn role(st: &Step, url: &Url) -> String {
+fn role(st: &Step, pv: &PolicyVerdict, url: &Url) -> String {
+    let upgrade = st.verdict.upgraded_url.is_some();
     match st.kind {
-        StepKind::AsWritten => {
-            format!("{url} as written (fetch() checks it before upgrade-insecure-requests makes it https)")
-        }
-        StepKind::Main if st.verdict.upgraded_url.is_some() => {
-            format!("{url} (the URL after upgrade-insecure-requests)")
-        }
+        StepKind::AsWritten => format!(
+            "{url} as written ({} checks it before upgrade-insecure-requests makes it https)",
+            as_written_checker(st.what)
+        ),
+        StepKind::Main if upgrade && pv.upgraded => format!("{url} (the URL after upgrade-insecure-requests)"),
+        StepKind::Main if upgrade => format!("{url} as written (report-only policies check it before the upgrade)"),
         StepKind::Main => String::new(),
         StepKind::Redirect => {
             format!("{url}, where the request redirects (after a redirect only the origin counts)")
@@ -1261,9 +1309,9 @@ fn request_sources(page: &Page, load: &Load, i: usize) -> Option<Vec<(Want, Vec<
                 groups.len() - 1
             }
         };
-        let url = checked_url(st)?.clone();
+        let url = pv_url(st, pv)?.clone();
         let here = (st.kind, url.to_string());
-        let what = role(st, &url);
+        let what = role(st, pv, &url);
         let mut moved = false;
         for x in sources_for(page, &url) {
             if groups[gi].0.add.contains(&x) {
@@ -1274,7 +1322,7 @@ fn request_sources(page: &Page, load: &Load, i: usize) -> Option<Vec<(Want, Vec<
             trial[gi].1.push(what.clone());
             let after = steps_with(&trial);
             let still =
-                first_violation(&after, i).and_then(|(s2, _)| checked_url(s2).map(|u| (s2.kind, u.to_string())));
+                first_violation(&after, i).and_then(|(s2, p2)| pv_url(s2, p2).map(|u| (s2.kind, u.to_string())));
             if still.as_ref() != Some(&here) {
                 groups = trial;
                 moved = true;
@@ -1445,8 +1493,13 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
                         redirected: false,
                     };
                     if let Some(https) = page.check_request(&req).upgraded_url {
+                        let (who, place) = if *d == Destination::Media {
+                            ("the media element", "markup")
+                        } else {
+                            (as_written_checker(load.what), "code")
+                        };
                         let why = format!(
-                            "fetch() checks the URL as written, before upgrade-insecure-requests makes it https, so the upgrade does not help it; write the https URL in the code: {https}."
+                            "{who} checks the URL as written, before upgrade-insecure-requests makes it https, so the upgrade does not help it; write the https URL in the {place}: {https}."
                         );
                         out.extend(markup_fix(page, load, i, LoadChange::Url(https), None, why));
                     }
@@ -1618,24 +1671,70 @@ pub fn fixes_for(page: &Page, load: &Load, steps: &[Step], i: usize) -> Vec<Fix>
     out
 }
 
-/// One fix per policy that does not allow `load` (the first that works),
-/// and the other working fixes. The fixes together are checked to allow it.
+/// One fix per violating policy, and the alternatives. An enforced policy
+/// that blocks a request hides the checks after it (the redirect, the
+/// upgraded URL, an object's frame) from the others, so each policy's fix is
+/// worked out again with the other policies' fixes applied, until together
+/// they leave nothing.
 pub fn all_fixes(page: &Page, load: &Load, steps: &[Step]) -> (Vec<Fix>, Vec<Fix>) {
-    let mut fixes = Vec::new();
-    let mut alternatives = Vec::new();
-    let mut violating: Vec<usize> = steps
-        .iter()
-        .flat_map(|st| st.verdict.policies.iter().filter(|pv| pv.is_violation()).map(|pv| pv.policy))
-        .collect();
-    violating.sort_unstable();
-    violating.dedup();
-    for i in violating {
+    let violating = |steps: &[Step]| {
+        let mut v: Vec<usize> = steps
+            .iter()
+            .flat_map(|st| st.verdict.policies.iter().filter(|pv| pv.is_violation()).map(|pv| pv.policy))
+            .collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    };
+    let mut chosen: Vec<(Fix, Vec<Fix>)> = Vec::new();
+    for i in violating(steps) {
         let mut options = fixes_for(page, load, steps, i);
-        if options.is_empty() {
-            continue;
+        if !options.is_empty() {
+            let first = options.remove(0);
+            chosen.push((first, options));
         }
-        fixes.push(options.remove(0));
-        alternatives.extend(options);
+    }
+    let primaries = |chosen: &[(Fix, Vec<Fix>)], skip: Option<usize>| -> Vec<Fix> {
+        chosen.iter().map(|c| c.0.clone()).filter(|f| Some(f.policy) != skip).collect()
+    };
+    for _ in 0..4 {
+        let (p, l) = apply(page, load, &primaries(&chosen, None));
+        let still = violating(&run(&p, &l));
+        let mut changed = false;
+        for i in still {
+            let (p, l) = apply(page, load, &primaries(&chosen, Some(i)));
+            let steps = run(&p, &l);
+            let mut options = fixes_for(&p, &l, &steps, i);
+            if options.is_empty() {
+                continue;
+            }
+            let first = options.remove(0);
+            match chosen.iter().position(|c| c.0.policy == i) {
+                Some(k) if chosen[k].0 == first => continue,
+                Some(k) => chosen[k] = (first, options),
+                None => chosen.push((first, options)),
+            }
+            changed = true;
+        }
+        if !changed {
+            break;
+        }
+    }
+    chosen.sort_by_key(|c| c.0.policy);
+    let fixes = primaries(&chosen, None);
+    // An alternative stands in for its policy's fix: keep those that, with
+    // the other fixes, still leave that policy nothing to report.
+    let mut alternatives = Vec::new();
+    for (f, options) in &chosen {
+        let others = primaries(&chosen, Some(f.policy));
+        for alt in options {
+            let mut set = others.clone();
+            set.push(alt.clone());
+            let (p, l) = apply(page, load, &set);
+            if !violating(&run(&p, &l)).contains(&f.policy) {
+                alternatives.push(alt.clone());
+            }
+        }
     }
     (fixes, alternatives)
 }
@@ -1752,7 +1851,7 @@ fn fix_phrase(f: &Fix) -> String {
             Some(LoadChange::Dynamic) => "insert it from an allowed script".into(),
             Some(LoadChange::TrustedScript) if f.edits.is_empty() => "pass a TrustedScript".into(),
             Some(LoadChange::TrustedScript) => format!("pass a TrustedScript and {}", edits()),
-            Some(LoadChange::Url(ref u)) => format!("request {u} in the code"),
+            Some(LoadChange::Url(ref u)) => format!("request {u} instead"),
             _ => "change the code".into(),
         },
     }
@@ -1792,7 +1891,7 @@ pub fn evaluate(page: &Page, load: &Load) -> Outcome {
             };
             checks.push(obj(vec![
                 ("step", s(st.kind.name())),
-                ("url", opt_s(st.url.as_ref().map(|u| u.to_string()))),
+                ("url", opt_s(pv_url(st, pv).map(|u| u.to_string()))),
                 ("policy", n(pv.policy + 1)),
                 ("disposition", s(disposition(pv.disposition))),
                 ("directive", opt_s(pv.directive.map(|d| d.as_str()))),
@@ -2004,5 +2103,67 @@ mod tests {
         assert_eq!(edit_policy("img-src a;", DirectiveName::ScriptSrc, "x"), "img-src a; script-src x");
         assert_eq!(value_with("'none'", &["https://a".into()]), "https://a");
         assert_eq!(value_with("'self' https://a", &["https://A".into()]), "'self' https://a");
+    }
+
+    fn verdicts(policy: &str, load: Json) -> (bool, Vec<(String, String, String)>) {
+        let args = obj(vec![("page_url", s("http://a.test/p")), ("policy", s(policy)), ("loads", arr(vec![load]))]);
+        let (page, loads, _) = setup(&args).unwrap();
+        let steps = run(&page, &loads[0]);
+        let checks = steps
+            .iter()
+            .flat_map(|st| {
+                st.verdict.policies.iter().map(move |pv| {
+                    (st.kind.name().to_string(), pv_url(st, pv).unwrap().to_string(), decision(pv).to_string())
+                })
+            })
+            .collect();
+        (allowed(&steps), checks)
+    }
+
+    #[test]
+    fn checked_before_the_upgrade() {
+        let policy = "connect-src https://b.test; media-src https://b.test; upgrade-insecure-requests";
+        let load = |t: &str, via: Option<&str>| {
+            let mut l = vec![("type", s(t)), ("url", s("http://b.test/x"))];
+            l.extend(via.map(|v| ("via", s(v))));
+            obj(l)
+        };
+        // fetch(), sendBeacon() and media check the URL as written and stop.
+        for (t, via) in [("connect", None), ("connect", Some("beacon")), ("media", None)] {
+            let (ok, checks) = verdicts(policy, load(t, via));
+            assert!(!ok, "{t} {via:?}");
+            assert_eq!(checks, vec![("as-written".into(), "http://b.test/x".into(), "blocked".into())]);
+        }
+        // XMLHttpRequest and EventSource are checked after it.
+        for via in ["xhr", "eventsource"] {
+            let (ok, checks) = verdicts(policy, load("connect", Some(via)));
+            assert!(ok, "{via}");
+            assert_eq!(checks, vec![("main".into(), "https://b.test/x".into(), "allowed".into())]);
+        }
+        let args = obj(vec![
+            ("page_url", s("http://a.test/p")),
+            ("policy", s("")),
+            ("loads", arr(vec![obj(vec![("type", s("connect")), ("url", s("x")), ("via", s("ajax"))])])),
+        ]);
+        assert!(setup(&args).unwrap_err().contains("via"));
+    }
+
+    #[test]
+    fn object_documents() {
+        let policy = "object-src http://b.test; frame-src 'none'";
+        let load = |url: &str, mime: Option<&str>| {
+            let mut l = vec![("type", s("object")), ("url", s(url))];
+            l.extend(mime.map(|m| ("mime", s(m))));
+            obj(l)
+        };
+        // An image is the object's own; a document loads in a frame.
+        assert!(verdicts(policy, load("http://b.test/a.png", None)).0);
+        assert!(verdicts(policy, load("http://b.test/a", Some("image/png"))).0);
+        assert!(verdicts(policy, load("http://b.test/a.pdf", None)).0);
+        let (ok, checks) = verdicts(policy, load("http://b.test/a.svg", None));
+        assert!(!ok);
+        let steps: Vec<&str> = checks.iter().map(|c| c.0.as_str()).collect();
+        assert_eq!(steps, ["main", "nested-frame"]);
+        assert!(!verdicts(policy, load("http://b.test/a", Some("text/html"))).0);
     }
 }

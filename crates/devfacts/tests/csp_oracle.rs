@@ -1,6 +1,6 @@
 //! csp_check against Chromium.
 //!
-//! cspguard's oracle corpus (crates/cspguard/tests/data/cases.jsonl: 6,270
+//! cspguard's oracle corpus (crates/cspguard/tests/data/cases.jsonl: 6,670
 //! pages with their policies and one thing to try) was run in Chromium 158 by
 //! research/devfacts/csp/console.js, which recorded every console message of
 //! a violation, the error the page's JavaScript got, whether the code ran and
@@ -97,9 +97,19 @@ fn case_args(case: &Json) -> Json {
         }
         if kind == "object" {
             // console.js writes <object type="image/png"> and serves a PNG
-            // unless the case says otherwise; a data: URL shows what its own
-            // type says.
-            l.push(("mime", s(if st(load, "mime").is_empty() { "image/png" } else { st(load, "mime") })));
+            // unless the case gives mime, the type attribute and the
+            // Content-Type; mime "" leaves the attribute out, so a data: URL
+            // shows what its own type says (and the server still sends a
+            // PNG).
+            match get(load, "mime").and_then(as_str) {
+                None => l.push(("mime", s("image/png"))),
+                Some("") if raw.starts_with("data:") => {}
+                Some("") => l.push(("mime", s("image/png"))),
+                Some(m) => l.push(("mime", s(m))),
+            }
+        }
+        if !st(load, "via").is_empty() {
+            l.push(("via", s(st(load, "via"))));
         }
     } else if kind == "framed" {
         l.push(("url", s(st(load, "parent"))));
@@ -247,11 +257,12 @@ fn console_messages_and_verdicts() {
     );
 }
 
-/// Chromium behaviour cspguard's corpus does not cover, recorded the same
-/// way (tests/data/csp_extra.jsonl, csp_extra_chromium.jsonl): fetch()
-/// checks the URL before upgrade-insecure-requests rewrites it (other
-/// requests are checked after), and an <object> that shows a document loads
-/// it in a nested frame, which frame-src must allow too.
+/// More Chromium behaviour, recorded the same way (tests/data/csp_extra.jsonl,
+/// csp_extra_chromium.jsonl): fetch(), sendBeacon() and <audio>/<video>
+/// check the URL before upgrade-insecure-requests rewrites it, while
+/// XMLHttpRequest, EventSource and images are checked after it; an <object>
+/// that shows a document loads it in a nested frame, which frame-src must
+/// allow too; and frame messages carry the note on `*` and data: URLs.
 #[test]
 fn extra_cases() {
     let cases = lines(&own_data("csp_extra.jsonl"));
