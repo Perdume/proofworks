@@ -431,7 +431,7 @@ Unicode white space (vertical tab, form feed, no-break space), which git
 does not, it rejects `-0` and `-01`, which git's `strtol` reads as 0 and
 -1, and it rejects a value with a NUL where git stops reading at the NUL.
 
-## 10. Typed values: one typo stops every command, and a documented value aborts `git merge`
+## 10. Typed values: one typo stops every command, and documented values abort `git merge`
 
 git reads most settings through `git_config_bool`, `git_config_int` and
 `git_config_ulong`, which die on a value they cannot parse. For the keys in
@@ -451,26 +451,37 @@ finds 149 keys that at least one command reads; 33 of them stop
 `git rev-parse` and nearly everything else. It then probes each of the 149
 with 43 values (the boolean words in several cases, numbers with `k`/`m`/`g`
 units, octal and hex, out of range for `int` and for 64 bits, a trailing
-blank, no value, and words other keys accept). `lint`'s `BadValue` predicts
-every one of the 6,407 verdicts (`tests/typed.rs`): 3,652 rejections, and
-no finding on the values git takes. It does not cover range checks done
-after parsing (`core.compression = 10`, `core.abbrev = 3`), which die with
-messages of their own.
+blank, no value, and words other keys accept), and the 48 keys read as
+numbers with 31 more numbers from -1000 to 2^31-1, to find the range
+checks git makes after parsing (`core.compression` -1 to 9, `core.abbrev`
+4 to 40, `pack.indexVersion` up to 2, no negative `diff.context`,
+`fetch.parallel`, `grep.threads`, `pack.threads`, `merge.summary`).
+`lint` predicts every one of the 7,771 verdicts (`tests/typed.rs`): 3,676
+values the parser rejects (`BadValue`), 181 numbers refused after parsing
+(`OutOfRange`), 47 aborts (`MergeAbort`, below), and no finding on any
+value git takes.
 
-The probes also found a crash. The documentation of `merge.verbosity`
-says "Level 5 and above outputs debugging information", but merge-ort.c
-reads the value without a range check and later asserts
-`opt->verbosity >= 0 && opt->verbosity <= 5`:
+The probes also found git aborting on its own assertions. The
+documentation of `merge.verbosity` says "Level 5 and above outputs
+debugging information", but merge-ort.c reads the value without a range
+check and asserts `opt->verbosity >= 0 && opt->verbosity <= 5` when a
+merge starts; it asserts `opt->rename_limit >= -1` on `diff.renameLimit`
+and `merge.renameLimit` the same way:
 
 ```sh
 git -c merge.verbosity=6 merge main
-# git: merge-ort.c:4786: merge_start: Assertion `opt->verbosity >= 0 && opt->verbosity <= 5' failed.
-# exit 134, and .git/index.lock stays behind: the next `git add`,
-# `commit` or `merge` fails until it is removed by hand
+# git: merge-ort.c:4987: merge_start: Assertion `opt->verbosity >= 0 && opt->verbosity <= 5' failed.
+git -c merge.renameLimit=-2 merge main
+# git: merge-ort.c:4969: merge_start: Assertion `opt->rename_limit >= -1' failed.
+# exit 134 both times, and .git/index.lock stays behind: the next
+# `git add`, `commit` or `merge` fails until it is removed by hand
 ```
 
 `git merge`, `pull`, `rebase` (which also leaves `.git/rebase-merge`),
-`cherry-pick` and `revert` abort this way on 2.43 for any value outside 0
-to 5, from the config or from `GIT_MERGE_VERBOSITY`; v2.52.0 has the same
-`repo_config_get_int` and the same assert. `lint` reports it as
-`MergeVerbosityAbort`. Not reported upstream.
+`cherry-pick` and `revert` abort this way on 2.43, from the config or, for
+the verbosity, from `GIT_MERGE_VERBOSITY`; a v2.52.0 built from source
+aborts at the lines quoted above. On 2.43 a negative `core.maxTreeDepth`
+also aborts `cherry-pick` (the failed tree walk reaches
+`assert(opt->priv == NULL)` in `merge_switch_to_result`); 2.52.0 fails
+cleanly there. `lint` reports all of these as `MergeAbort`. Not reported
+upstream.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Typed config values git dies on (lint's BadValue, MergeVerbosityAbort;
+# Typed config values git dies on (lint's BadValue, OutOfRange, MergeAbort;
 # crates/gitconfig/FINDINGS.md §10).
 #
 #   extract.py  keys git 2.52's sources read with git_config_bool/int/ulong/
@@ -7,8 +7,10 @@
 #               a callback accepts first          -> keys-git-2.52.tsv
 #   battery.sh  50 everyday commands with -c KEY=nonsense and KEY=true: which
 #               of them reject the value, naming the key -> battery-git-2.43.tsv
-#   probe.py    43 values per key reached, on up to 4 of those commands
-#               (rejected, accepted, or git killed by a signal)
+#   probe.py    43 values per key reached (31 more numbers for numeric keys),
+#               on up to 4 of those commands, one of them a merge if any
+#               (rejected by the parser, refused after parsing, killed by a
+#               signal, or fine)
 #   gen.py      the model (type + words) must predict every probe; writes
 #               crates/gitconfig/src/lint/known.rs and
 #               crates/gitconfig/tests/data/typed-keys-git-2.43.txt

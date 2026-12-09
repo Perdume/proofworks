@@ -193,7 +193,8 @@ fn portable_writer() {
         Hazard::PlaintextPassword,
         // What the values mean to git, not how they are read.
         Hazard::BadValue,
-        Hazard::MergeVerbosityAbort,
+        Hazard::OutOfRange,
+        Hazard::MergeAbort,
         Hazard::BadColor,
         Hazard::ShortHexColor,
         Hazard::UnknownGrepColor,

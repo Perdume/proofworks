@@ -34,8 +34,9 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   dies on a bad value, which everyday commands reach on git 2.43
   (`battery-git-2.43.tsv`), and 43 values probed per key; `gen.py` writes
   `crates/gitconfig/src/lint/known.rs` and the test data
-  `tests/typed.rs` holds `lint` to. Found `merge.verbosity` > 5 aborting
-  `git merge`. FINDINGS.md §10.
+  `tests/typed.rs` holds `lint` to. Found `merge.verbosity` above 5 and
+  `diff.renameLimit`/`merge.renameLimit` below -1 aborting `git merge`
+  (2.43 and 2.52.0). FINDINGS.md §10.
 - The differential runner itself is `crates/gitconfig/examples/oracle.rs`
   (`cargo run --release -p gitconfig --example oracle -- check`, and
   `inc-check` for includes).
