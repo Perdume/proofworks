@@ -9,6 +9,8 @@
 #                       number styles, links with and without the address) -> parts ->
 #                       package rules (check.rs) hold, and the body read back from the XML
 #                       (readback.rs) equals the outline the model predicts (outline.rs)
+#                     - additions: merged cells, cells holding blocks and nested tables,
+#                       aligned paragraphs, run size and font, pictures in BinData
 #                     - escape: every BMP code point and astral samples through runs; 3,000
 #                       hostile strings in title, headings, runs, links, code, cells, fonts
 #                     - json: 1,000 documents through JSON and back; 50,000 mutated inputs
@@ -54,7 +56,7 @@ wasm:
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p hwpxwrite -- --nocapture --test-threads 4 > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '^\.*(roundtrip|escape|json|check|fixtures):.*' $(LOG) | sed 's/^\.*//'
+	@grep -oE '^\.*(roundtrip|additions|escape|json|check|fixtures):.*' $(LOG) | sed 's/^\.*//'
 	@grep -E '^test result' $(LOG) | awk '{p+=$$4; f+=$$6} END {print "hwpxwrite: " p " tests passed, " f " failed"}'
 
 oracle:
