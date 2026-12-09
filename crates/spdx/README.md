@@ -49,6 +49,10 @@ assert!(!spdx::is_valid("GPL-2.0 WITH MIT"));   // WITH binds an exception id on
 
 assert!(spdx::is_known_license("Apache-2.0"));
 assert!(spdx::is_known_exception("LLVM-exception"));
+
+// deprecated ids are still valid, but the SPDX list replaces them
+assert!(spdx::is_valid("GPL-3.0") && spdx::is_deprecated_license("GPL-3.0"));
+assert!(spdx::license_ids().contains(&"GPL-3.0-only"));
 ```
 
 ### License policy checks (`satisfies`)

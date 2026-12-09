@@ -572,6 +572,30 @@ pub fn is_known_exception(id: &str) -> bool {
     is_exception(id)
 }
 
+/// Whether `id` is a deprecated SPDX license identifier. npm still accepts
+/// these, but the SPDX list replaces them: `GPL-3.0` with `GPL-3.0-only` or
+/// `GPL-3.0-or-later`, `GPL-2.0-with-classpath-exception` with
+/// `GPL-2.0-only WITH Classpath-exception-2.0`.
+///
+/// ```
+/// assert!(spdx::is_known_license("GPL-3.0") && spdx::is_deprecated_license("GPL-3.0"));
+/// assert!(!spdx::is_deprecated_license("GPL-3.0-only"));
+/// ```
+pub fn is_deprecated_license(id: &str) -> bool {
+    data::DEPRECATED.binary_search_by(|x| (*x).cmp(id)).is_ok()
+}
+
+/// Every license identifier the parser accepts (current and deprecated),
+/// sorted by byte order. Useful to suggest the right spelling of an unknown id.
+pub fn license_ids() -> &'static [&'static str] {
+    data::LICENSES
+}
+
+/// Every license exception identifier the parser accepts, sorted by byte order.
+pub fn exception_ids() -> &'static [&'static str] {
+    data::EXCEPTIONS
+}
+
 // ---------------------------------------------------------------------------
 // Satisfaction — "does this expression satisfy a policy of approved licenses?"
 // A faithful port of npm `spdx-satisfies` v6.0.1 (spdx-compare 1.0.0 +
