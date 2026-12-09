@@ -75,7 +75,7 @@ def die(msg: str) -> None:
 def metadata(cwd: Path = ROOT) -> dict:
     out = subprocess.run(
         ["cargo", "metadata", "--no-deps", "--format-version", "1"],
-        cwd=cwd, check=True, capture_output=True, text=True,
+        cwd=cwd, check=True, capture_output=True, text=True, encoding="utf-8",
     ).stdout
     return json.loads(out)
 
@@ -157,10 +157,10 @@ def dry_run() -> None:
     latched = latched_total = 0
     for manifest in sorted(ws.glob("crates/*/Cargo.toml")):
         latched_total += 1
-        text = manifest.read_text()
+        text = manifest.read_text(encoding="utf-8")
         lifted = re.sub(r"(?m)^publish = false\n", "", text)
         latched += text != lifted
-        manifest.write_text(lifted)
+        manifest.write_text(lifted, encoding="utf-8")
     print(f"publish-check: {latched} of {latched_total} crates latched with `publish = false`; "
           f"latch lifted in {ws.relative_to(ROOT)}")
 
@@ -295,7 +295,7 @@ def cmd_bundle(args: list[str]) -> None:
               "on PATH, or rename it, if you also use the coreutils one.", "",
               "Licensed under either of MIT (LICENSE-MIT) or Apache-2.0 (LICENSE-APACHE) at your option.", ""]
     readme += [f"{n:<{width}}  {d}" for n, _, d in rows]
-    (stage / "README.txt").write_text("\n".join(readme) + "\n")
+    (stage / "README.txt").write_text("\n".join(readme) + "\n", encoding="utf-8")
 
     if "windows" in target:
         archive = out / f"{stem}.zip"
