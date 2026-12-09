@@ -81,7 +81,7 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - `fname plan --json`은 폴더 하나의 바꾸기 계획이므로 실행 전체에 계획 객체 하나(`files`, `steps`, `issues`, `roster`)를 쓴다.
 - `patchguard apply --json`은 여러 파일을 한 번에 적용하거나 전부 거부하므로 실행 전체에 객체 하나(`ok`, `files`, `hunks`, `refused`, `written`)를 쓴다.
 - `ignorespec why --json`은 git check-ignore 종료 코드를 따르므로 `ok` 없이 경로마다 판정 근거(`path`, `ignored`, `decided_by` 등)를 쓴다.
-- 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
+- 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`, `devfacts tools`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
 - `tablediff merge --json`은 표를 표준출력에 쓰므로 `-o`가 없으면 JSON 줄을 표준오류에 쓴다.
 - `mdparse --json`은 보고서가 아니라 파싱한 문서 트리(출력 형식)다.
 - 이번 통일 뒤에 들어온 img2pdf, inkmask, sheetdiff, sheetform, stampcut, wdiff의 `--json`은 아직 각자의 보고서 모양이다.

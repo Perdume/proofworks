@@ -24,7 +24,7 @@
 | 2 | G2 | `verify-full`의 오라클 재검(oracle-drift)이 실패하지 못한다 | 31개 크레이트의 "오라클과 0 불일치" 주장이 고정 코퍼스로만 확인됨 | 수정됨 (scripts/oracle-drift.sh, 주간 CI) |
 | 3 | G3 | covarr: 일반 파이프라인이 CA(4,13,2)에서 34행(정답 32), 32행은 시드 운에 기대는 별도 명령으로만 나온다. 기존 상한을 이긴 기록 0건 | 난제 축의 대표 결과가 비어 있음 | 스레드 (32행 결정론 도달, 2강도 기록 20건; 3·4강도 계속) |
 | 4 | G4 | 배포 경로가 없다: 전 크레이트 `publish = false`, 17개 이름이 crates.io에서 이미 점유, 바이너리 릴리스 없음 | 개발자가 실제로 가져다 쓸 수 없음 | 준비 수정됨 (메타데이터·dry-run·릴리스 워크플로), 게시는 결정 필요 |
-| 5 | G5 | 작은 CLI들이 `--help`/`--version`을 모르고, 일부는 표준입력을 기다리며 멈춘다(`fnv --help`) | 첫 사용 경험 | 수정됨 (95개 공통 규칙 + `make cli` 검사, [CLI.md](CLI.md)). 나중에 들어온 15개 도구의 `--json`도 통일, 그 뒤 들어온 6개(img2pdf, inkmask, sheetdiff, sheetform, stampcut, wdiff)는 남음 |
+| 5 | G5 | 작은 CLI들이 `--help`/`--version`을 모르고, 일부는 표준입력을 기다리며 멈춘다(`fnv --help`) | 첫 사용 경험 | 수정됨 (96개 공통 규칙 + `make cli` 검사, [CLI.md](CLI.md)). 나중에 들어온 15개 도구의 `--json`도 통일, 그 뒤 들어온 6개(img2pdf, inkmask, sheetdiff, sheetform, stampcut, wdiff)는 남음 |
 | 6 | G6 | sortnet: n=29~32 깊이 13 네트워크 미발견(새 기록 0) | 난제 축 | 스레드 (장시간 탐색, 2차 시도 결과 RESULTS.md 8절, 계속 중) |
 | 7 | G7 | medianet: 3x3 `u8`만 OpenCV보다 느리다(0.74배). 같은 프로세스에서 재면 3x3 `u16`(0.66배)·`f32`(0.71배)도 열세였다 | 성능 주장 중 유일한 열세 | 수정됨 (4096² u8 1.74배, u16 1.26배, f32 1.07배). 남은 열세: 5x5 `f32` AVX2 0.90배 |
 | 8 | G8 | 보안 패리티 스위트를 묶는 `httpguard` 통합이 계획만 있고 없다 | 10여 개 guard 크레이트가 따로 논다 | proofkit 스레드로 이관 권장 |
@@ -135,14 +135,14 @@ Torres-Jimenez 계열)에서 t=3~4, v=2~4 중간 k의 최선 상한 표를 만�
 
 ### G5. CLI 사용성 (수정됨)
 
-바이너리 95개 전부(proofkit, 나중에 합류한 hanenc·zipkit·csvfix·satkit·seatplan 등 포함)가 [CLI.md](CLI.md)의 규칙을 따른다: `-h`/`--help`는 어디에 있든 사용법을
+바이너리 96개 전부(proofkit, 나중에 합류한 hanenc·zipkit·csvfix·satkit·seatplan 등 포함)가 [CLI.md](CLI.md)의 규칙을 따른다: `-h`/`--help`는 어디에 있든 사용법을
 쓰고 종료 0, `-V`/`--version`은 `<바이너리> <버전>`, 모르는 옵션과 인자 부족은 종료 2와 `Try '<도구> --help'.`,
 인자 없이 터미널에서 실행하면 사용법을 표준오류에 쓰고 종료 2, `--json`은 입력마다 `{"input","ok",...}` 한 줄,
 finding은 `{"rule":"<도구>/<이름>","severity":"low|medium|high","message"}`. 공통 코드는 `scripts/cli_std.rs`
 한 파일을 크레이트마다 복사해 외부 의존성 0을 지킨다. `make cli`(`scripts/cli-conformance.py`)가 바이너리마다
 열린 파이프·터미널·`/dev/null` 표준입력으로 이 규칙을 5초 제한 안에서 확인하고, `--json` 도구 45개와 proofkit에는
 따옴표·제어 문자·U+2028이 섞인 값을 넣어 JSON Lines가 깨지지 않는지 본다. 처음 실행했을 때 56개 중 통과 0개
-(`--help`에서 멈춤 17개, 터미널에서 입력을 기다림 12개), 지금 95/95. CI `cli` 잡이 PR마다 돌리므로 새 바이너리도 이 규칙을 지켜야 병합된다. 통일 이후 들어온 도구 15개(csvfix, sheetmerge, tablediff, zipfix 등)의 `--json`도 같은 `input`·`ok`·`findings` 앞머리로 맞췄고, `--help`에 `--json`이 있는데 검사 사례가 없는 바이너리는 `make cli`가 실패한다(예외는 CLI.md에 이유와 함께). 그 뒤 들어온 img2pdf·inkmask·sheetdiff·sheetform·stampcut·wdiff 6개가 남았다. 스크립트에 영향이
+(`--help`에서 멈춤 17개, 터미널에서 입력을 기다림 12개), 지금 96/96. CI `cli` 잡이 PR마다 돌리므로 새 바이너리도 이 규칙을 지켜야 병합된다. 통일 이후 들어온 도구 15개(csvfix, sheetmerge, tablediff, zipfix 등)의 `--json`도 같은 `input`·`ok`·`findings` 앞머리로 맞췄고, `--help`에 `--json`이 있는데 검사 사례가 없는 바이너리는 `make cli`가 실패한다(예외는 CLI.md에 이유와 함께). 그 뒤 들어온 img2pdf·inkmask·sheetdiff·sheetform·stampcut·wdiff 6개가 남았다. 스크립트에 영향이
 있는 동작 변경(cronspec 종료 코드, dockerguard·hclguard JSON Lines 등)은 CLI.md 마지막 절에 모았다.
 
 처음 감사 때 기록:
