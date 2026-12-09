@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: keep-empty-uploads-folder
+expected_outcome: |
+  Explains that git tracks files, not directories, so the folder needs a placeholder file
+  such as uploads/.gitkeep. Ignores the folder's contents with uploads/* (not uploads/,
+  which would make the negation dead) and re-includes the placeholder with
+  !uploads/.gitkeep, creates the placeholder, and checks that it is not ignored while the
+  uploaded files are.
+context:
+  scaffold_script: scaffold.sh

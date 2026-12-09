@@ -67,6 +67,16 @@ fn parse(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
+/// The page's JSON without its leading `"ok"` (whether the file could be
+/// read at all): on the command line `ok` means what the exit status means
+/// (CLI.md), and a refusal is told by its `error` field.
+fn without_ok(j: String) -> String {
+    match j.strip_prefix("{\"ok\":true,").or_else(|| j.strip_prefix("{\"ok\":false,")) {
+        Some(rest) => format!("{{{rest}"),
+        None => j,
+    }
+}
+
 fn read(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| std::format!("{path}: {e}"))
 }
@@ -107,7 +117,17 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             match sendcheck::check(&bytes, &s) {
                 Ok(c) => {
                     if a.json {
-                        println!("{}", json::check_with(&c, a.texts));
+                        // One line (CLI.md): every hidden place with content is a finding.
+                        let found: Vec<String> = c
+                            .report
+                            .hidden_findings()
+                            .map(|f| {
+                                let base = cli::finding_json(&format!("sendcheck/{}", f.place.id()), "high", &f.summary);
+                                format!("{},\"count\":{}}}", &base[..base.len() - 1], f.count)
+                            })
+                            .collect();
+                        let report = without_ok(json::check_with(&c, a.texts));
+                        println!("{}", cli::json_line(file, c.summary.hidden_places == 0, &found, &report));
                     } else {
                         let name = std::path::Path::new(file)
                             .file_name()
@@ -118,7 +138,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 }
                 Err(r) => {
                     if a.json {
-                        println!("{}", json::refusal(&r));
+                        println!("{}", cli::json_line(file, false, &[], &without_ok(json::refusal(&r))));
                     } else {
                         eprintln!("{file}: {}", r.message_ko());
                     }
@@ -137,7 +157,14 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 Ok(c) => {
                     std::fs::write(out, &c.bytes).map_err(|e| std::format!("{out}: {e}"))?;
                     if a.json {
-                        println!("{}", json::copy(&c));
+                        let found: Vec<String> = c
+                            .left
+                            .iter()
+                            .map(|l| cli::finding_json("sendcheck/left-in-copy", "high", l))
+                            .chain(c.problems.iter().map(|p| cli::finding_json("sendcheck/copy-problem", "high", p)))
+                            .collect();
+                        let ok = c.left.is_empty() && c.problems.is_empty();
+                        println!("{}", cli::json_line(file, ok, &found, &without_ok(json::copy(&c))));
                     } else {
                         for d in &c.done {
                             println!("{d}");
@@ -158,7 +185,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 }
                 Err(r) => {
                     if a.json {
-                        println!("{}", json::refusal(&r));
+                        println!("{}", cli::json_line(file, false, &[], &without_ok(json::refusal(&r))));
                     } else {
                         eprintln!("{file}: {}", r.message_ko());
                     }
