@@ -26,7 +26,8 @@ Commands:
            its matrix values. Exit 1 if GitHub would reject a matrix.
   check    Report matrices GitHub rejects, include entries that add a job
            instead of extending one, exclude entries that remove nothing,
-           duplicate jobs, and values such as 3.10 that GitHub reads as 3.1.
+           duplicate jobs, an exclude that removes every job, and values such
+           as 3.10 that GitHub reads as 3.1.
            Exit 1 if there is anything to report.
 
 Options:
@@ -238,6 +239,8 @@ fn note_parts(n: &Note, include: &[Value], exclude: &[Value]) -> (String, String
             format!("include[{}] replaces '{}' added by an earlier include in {} job{}", index, key, jobs, if *jobs == 1 { "" } else { "s" }),
         ),
         Note::DuplicateJob { first, second } => ("duplicate-job".into(), format!("jobs {} and {} have the same matrix values", first + 1, second + 1)),
+        Note::AllExcluded => ("all-excluded".into(), "exclude removes every combination, so the job runs once with a null matrix".into()),
+        Note::KeyIgnored { key, kept } => ("key-ignored".into(), format!("matrix key '{}' repeats '{}' (keys are case-insensitive); GitHub keeps the first and ignores it", key, kept)),
     }
 }
 

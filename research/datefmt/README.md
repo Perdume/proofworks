@@ -5,7 +5,7 @@ reproduce byte for byte.
 
 ```
 python3 -I research/datefmt/gen_cases.py      # case lists (--check compares)
-research/datefmt/record.sh                     # every oracle over every case (~8 s warm)
+research/datefmt/record.sh                     # every oracle over every case (DATEFMT_ORACLES=d1 or d1b for one group)
 python3 -I research/datefmt/gen_zonenames.py   # src/zonenames.rs from zonenames.tsv (--check)
 make oracle-drift.datefmt                      # all of the above in a scratch tree, compared
 ```
@@ -29,6 +29,16 @@ make oracle-drift.datefmt                      # all of the above in a scratch t
   to 2030 at -1 s, 0 s and +30 min in ten zones including Dublin, Lord Howe and
   Chatham; 240 random instants 2024-2037 in the 52 zones of `zones.txt`) with
   `patterns-sweep-*.txt`, 22 LDML and 10 strftime everyday patterns.
+- the D1b set: `contexts-ext.tsv` (the 28 contexts plus 16 whose zone is
+  loaded from the system tz database, sixth column `tzif`: local mean time
+  with seconds in New York 1600, Madras 1900, Tokyo 1880, Dublin 1900 and
+  others, where the libraries keep, drop, round or shift the seconds) with
+  `patterns-{moment,go,php-date,postgres,mysql,dotnet}.txt` (574, 535, 426,
+  1,110, 267 and 739: every token and its neighbours, quoting and escape
+  edges, the other families' patterns read in this one, real-code patterns),
+  and 45 everyday patterns over the sweep instants. `record.sh` copies the
+  TZif files of those zones into `tests/data/tzif`, which the corpus test
+  loads.
 
 ## Oracles
 
@@ -47,6 +57,13 @@ line per pattern: the escaped outputs at each context joined by tabs, or
 | `oracles/strftime/probe.py` | CPython 3.13 `datetime.strftime` with `zoneinfo` | |
 | `oracles/strftime/probe.rb` | Ruby 3.3 `Time#strftime` | `TZ` per context |
 | `oracles/strftime/probe.php` | PHP 8.3 `strftime` (deprecated since 8.1; deprecation notices off) | `date_default_timezone_set` per context |
+| `oracles/moment/probe.js moment` | moment 2.31.0 `format()` | one Node process per zone with `TZ` set (moment keeps zone-dependent state between calls); `en` / `en-gb`; lockfile |
+| `oracles/moment/probe.js dayjs` | Day.js 1.11.23 `format()`, no plugins | as moment |
+| `oracles/go/probe.go` | Go 1.24 `time.Time.Format` | `time.LoadLocation` from the system tz database |
+| `oracles/php-date/probe.php` | PHP 8.3 `DateTimeImmutable::format` | `DateTimeZone` per context; microseconds set |
+| `oracles/sql/probe.py postgres` | PostgreSQL 17.7 `to_char(timestamptz, text)` | Docker image of `scripts/oracle-pins.env`, the host's tz database mounted over the image's, `SET timezone` per context |
+| `oracles/sql/probe.py mysql` | MySQL 8.4.7 `DATE_FORMAT(DATETIME(6), p)` | same image setup; `DATE_FORMAT` has no zone, so the context's wall clock (Python `zoneinfo`) is passed in; `lc_time_names` `en_US` / `en_GB` |
+| `oracles/dotnet/Program.cs` | .NET 8 `DateTimeOffset.ToString(format, culture)` | `TimeZoneInfo` from the system tz database, ICU cultures `en`, `en-US`, `en-GB` |
 
 `JavaZoneNames.java` and `IcuZoneNames.java` print the zone names (`z`, `zzzz`,
 `v`, `vvvv`, `VVVV`, `O`, `OOOO`) of every built-in zone in winter and summer
@@ -57,8 +74,9 @@ switches to a partial-location generic name. `gen_zonenames.py` turns
 
 ## Pins
 
-JDK 21, Ruby 3.3, PHP 8.3, CPython 3.13, Node 22 lines in
-`scripts/oracle-pins.env`; ICU4J by version and sha256; date-fns by lockfile;
+JDK 21, Ruby 3.3, PHP 8.3, CPython 3.13, Node 22, Go 1.24 and .NET 8 lines
+and the PostgreSQL and MySQL image tags in `scripts/oracle-pins.env`; ICU4J
+by version and sha256; date-fns, moment and Day.js by lockfile;
 glibc and tzdata are reported (glibc 2.39, tzdata 2026e when recorded), so a
 change in either shows up as drift. tzdata 2026e made America/Vancouver
 permanent MST from 2026-11-01; the zone was dropped from the built-in table

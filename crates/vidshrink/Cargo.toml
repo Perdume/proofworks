@@ -1,0 +1,29 @@
+[package]
+name = "vidshrink"
+version = "0.1.0"
+description = "동영상 용량 줄이기: make phone videos fit a size limit without uploading them. Plans the H.264 re-encode for a size or quality goal, writes the browser's WebCodecs output and the original AAC (copied, not re-encoded) into a faststart MP4 with the rotation kept, and checks a result against its original. CLI and a WebAssembly module for the offline single-file web app (engine: mp4kit)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/vidshrink"
+publish = false
+keywords = ["video", "mp4", "compress", "webcodecs", "wasm"]
+categories = ["command-line-utilities", "multimedia::video", "wasm"]
+
+# vidshrink is a product: it bundles mp4kit (MP4 / MOV reading with FFmpeg's
+# timeline, faststart writing that copies audio by reference). It may depend
+# on crates inside this workspace and on nothing else; scripts/hygiene.sh
+# enforces that for crates marked `bundle`.
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mp4kit = { version = "=0.1.0", path = "../mp4kit", default-features = false }
+
+[[bin]]
+name = "vidshrink"
+path = "src/main.rs"

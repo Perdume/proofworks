@@ -1,6 +1,6 @@
 # Oracle drift
 
-37 crates claim "0 mismatches against the reference implementation". Each such
+38 crates claim "0 mismatches against the reference implementation". Each such
 claim rests on a corpus that a reference implementation (the *oracle*) produced
 and that the crate's tests compare against. `make oracle-drift.<crate>` (also
 the last step of `make verify-full.<crate>`) re-runs that oracle and checks
@@ -72,7 +72,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C17 `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | fnv | Go `hash/fnv` | `tests/corpus.rs` |
 | ghaflow | github.com workflow runs (recorded once; re-run by hand, research/ghaflow/README.md) | `research/ghaflow/oracle/{cases.json,workflows/*.yml,observed.json}` re-derived from `cases.py` and the stored API answers in `raw/` |
-| globdiff | npm minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2 (Node 22); bash 5.3 + patches 001-020 and git 2.56.1 built from release tarballs; PyPI editorconfig 0.17.1 | `tests/corpus/{random,suites,findings}.txt` |
+| globdiff | npm minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2 (Node 22); bash 5.3 + patches 001-020 and git 2.56.1 built from release tarballs; PyPI editorconfig 0.17.1; CPython 3.13 (repo pin) + 3.11.15/3.12.13 recorded and 3.14.6/3.15.0b4 compared (uv, `research/globdiff/pins.env`); Go 1.27.5 toolchain with moby/patternmatcher 0.6.1 + fsutil (`research/globdiff/go/go.mod`, BuildKit v0.35.1 pins); github.com workflow runs and CODEOWNERS syntax check (recorded once; re-run by hand, research/globdiff/github/README.md) and a Go 1.24 `regexp` model that must agree with every recorded run | `tests/corpus/{random,suites,findings}.txt`; `tests/corpus/{github,codeowners}.txt` re-derived from the stored API answers in `research/globdiff/github/raw/`, `tests/corpus/github-model.txt` from the model |
 | hexguard | Go `encoding/hex`, Python `bytes.fromhex`, Node `Buffer` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | httpdate | Go `net/http` | `tests/corpus.rs` |
 | imgref | Go distribution/reference v0.6.0, containerd v1.7.36, go-containerregistry v0.22.1 | `golden.tsv`, `tests/golden.rs` |
@@ -89,6 +89,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | purl | Go packageurl-go v0.1.7 | `tests/corpus.rs` |
 | qprint | CPython `binascii` | `tests/corpus.rs` |
 | qsguard | Go `ParseQuery`, Python `parse_qs`, Node `querystring` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs` |
+| robotsguard | google/robotstxt@22b355f (abseil 20260107.1) + CPython `urllib.robotparser` 3.12.13, 3.13 pin, 3.13.13, 3.14.4, 3.14.6 | `tests/data/oracle.txt`, `src/pytables.rs` |
 | semverreq | npm semver 7.8.6 | `tests/corpus.rs`, `tests/data/desugar.tsv` |
 | sfield | RFC 8941 suite, httpwg/structured-field-tests@d263143 | 11 suite files, `tests/corpus.rs` |
 | shlex | CPython `shlex` | `tests/corpus.rs` |
@@ -96,7 +97,8 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | uriref | Go `net/url` (go1.24.7), CPython 3.13 `urljoin` | `tests/corpus.rs`, `tests/join_corpus.rs` |
 | uritemplate | RFC 6570 suite, uri-templates/uritemplate-test@4171dac | 4 suite files, `tests/corpus.rs` |
 | uucode | CPython `binascii` | `tests/corpus.rs` |
-| verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv` |
+| verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv`, `tests/data/pep508-{reqs,markers,envs}.tsv` (PEP 508 requirements and markers; `requires_dist.txt` is a committed PyPI snapshot, not re-fetched) |
+| wheeltags | PyPI packaging 26.3 + pip 26.3 (`packaging.tags`, `pip install --dry-run` on built wheels), CPython 3.13 `str` tables | 7 `tests/data/*.tsv`, `src/unicode.rs` |
 
 The seven crates whose tests used hand-transcribed tables (floatparse,
 hexguard, imgref, jsonguard, numguard, pctguard, qsguard) now have a generated

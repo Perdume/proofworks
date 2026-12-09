@@ -38,8 +38,8 @@
 #               `covarr verify` and covarr's Python verify_ca.py
 #             - oracle (lockfiles): lockdiff's 18 npm 6/8/12 lockfile pairs
 #               (node-semver change lists) through lockfile_diff as texts,
-#               commit vs working tree and commit vs commit; its 12 tampered
-#               lockfiles raise exactly their signals through git
+#               commit vs working tree and commit vs commit; its 33 tampered
+#               npm, yarn and pnpm lockfiles raise exactly their signals through git
 #             - oracle: date_format against datefmt's recorded runs of
 #               java.time, SimpleDateFormat, ICU4J, date-fns, glibc, CPython,
 #               Ruby and PHP (267,932 outputs, through `renders` and
@@ -50,6 +50,15 @@
 #               cp949/euc_kr, Chromium EUC-KR form bytes, and 6,592 inserts
 #               into MySQL, PostgreSQL, SQL Server and Oracle; every cut fits
 #               when measured again
+#             - oracle (Python requirements): verdiff's PEP 508 corpus through
+#               python_requirement_check: Requirement() on 7,977 strings,
+#               Marker.evaluate() on 3,441 markers x 16 environments and
+#               SpecifierSet.filter() on 3,609 lists x 3 pre-release policies,
+#               all recorded from packaging 26.3 (pip 26.3's vendored copy)
+#             - oracle (Python wheels): wheeltags' corpus through wheel_compat:
+#               5,483 file names (packaging 26.3), 2,336 real tag strings x 34
+#               environments ranked as pip 26.3 ranks them, and the wheel 38
+#               `pip install --dry-run` scenarios picked
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP
