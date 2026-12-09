@@ -87,6 +87,12 @@ dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.
   the profile and the argument.
 * **fmt is safe.** Its output passes `check` (it is checked before it is returned), is read
   back as the input table by all eight models, and is canonical.
+* **Linear time.** `parse`, `check`, the eight models and `lint_summary` take time in
+  proportion to the input, on a file of one line too: eight times the input costs under 24
+  times the time on rows of quoted fields and on three one-line shapes of 2 MiB
+  (`tests/robust.rs`). The models keep their readers' answers and not their cost: the
+  papaparse model does not repeat the searches that made papaparse before 5.7.1 take the
+  square of the size (CVE-2026-127056).
 
 ## Conformance suite
 
@@ -110,3 +116,8 @@ one symbol deeper.
 * The models take text: decoding (U01) is described, not modelled.
 * Readers are modelled with the default options of the call shown above; other options
   (pandas' `skip_blank_lines=False`, csv-parse's `relax_quotes`, ...) are other readers.
+* Where pandas 3.0 reads the same lines again and again (finding 2), the model follows it
+  up to an allowance of 128 MiB for the rows that makes. Past it the reading ends with the
+  error kind `runaway`, which is the model's limit and not an answer of pandas:
+  `Reading::beyond_model()` tells the two apart, and `lint` says that the file was not
+  followed to its end. Every document of the corpus stays within the allowance.

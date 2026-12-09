@@ -881,6 +881,8 @@ fn csv(content: &[u8], show_values: bool) -> Vec<Finding> {
             Difference::Rows { .. } => (None, Severity::High),
         };
         let text = match difference {
+            // Not the reader's error: the model stopped following a reader that goes on.
+            Difference::Error { error, .. } if error == csvguard::dialect::RUNAWAY => "the same lines read again and again, which this check does not follow to its end,".to_string(),
             Difference::Error { error, rows } => format!("an error after {} ({})", if *rows == 1 { "1 row".to_string() } else { format!("{rows} rows") }, visible(error, 120)),
             Difference::Rows { got, want } => format!("{got} rows instead of {want}"),
             Difference::Fields { row, got, want } => format!("row {} with {got} fields instead of {want}", row + 1),
