@@ -4,7 +4,7 @@
 실제 레퍼런스 구현(브라우저, git, Go/Python/Node 표준 라이브러리, 공식 적합성 스위트)과
 바이트 단위로 대조한 기록을 저장소에 함께 두고, `make verify`가 그 기록을 다시 확인한다.
 
-- 57개 크레이트(엔진 56개와 이를 묶는 proofkit), 외부 의존성 0. 엔진은 전부 `cargo tree -e normal` 한 줄이고, 대부분 `no_std` + `wasm32` 빌드.
+- 58개 크레이트(엔진 56개, 이를 묶는 proofkit, MCP 서버 층 mcpserve), 외부 의존성 0. 엔진은 전부 `cargo tree -e normal` 한 줄이고, 대부분 `no_std` + `wasm32` 빌드.
 - 크레이트마다 CLI 하나와 `README.md`, `Makefile`(`verify` / `verify-full` 게이트).
 - 아직 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md), 발굴 라운드별 기록은 [PROGRESS.md](PROGRESS.md).
 
@@ -122,6 +122,12 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [patchguard](crates/patchguard) | 모호한 hunk를 거부하는 unified diff 적용기 + 유일 위치 diff 생성기 |
 | [codeowners](crates/codeowners) | GitHub·gitignore 두 방언으로 CODEOWNERS 소유자를 해석하고 갈리는 곳 표시 |
 
+### AI 에이전트 도구 (MCP)
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [mcpserve](crates/mcpserve) | 외부 의존성 0 MCP stdio 서버 층: 2026-07-28 무상태 프로토콜과 2024-11-05~2025-11-25 `initialize`를 한 프로세스에서, 공식 schema·SDK 클라이언트와 대조 |
+
 ### 패키지·버전·SBOM
 
 | 크레이트 | 한 줄 정의 |
@@ -165,6 +171,12 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [checksum](crates/checksum) | CRC-32·CRC-32C·Adler-32·CRC-64/XZ |
 | [fnv](crates/fnv) | FNV-1/FNV-1a 32·64·128비트, Go hash/fnv와 일치 |
 | [shlex](crates/shlex) | POSIX 셸 단어 분리 + 셸 안전 인용, Python shlex와 일치 |
+
+### 사무 문서·개인정보 (안올림: 파일을 올리지 않는 도구)
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [kpii](crates/kpii) | 검증하는 한국 개인정보 탐지기(주민·외국인번호 검증숫자·880 바코드 제외, 전화, 카드 Luhn, 계좌 문맥, 주소, 이름) + 표시제한·전체·복원 가능한 가명 가리기 |
 
 ## 검증 게이트
 

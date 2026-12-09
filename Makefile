@@ -10,6 +10,8 @@
 #   make list            crates that take part in the gate
 #   make publish-check   crates.io readiness: manifest lint + `cargo publish --dry-run`
 #                        of every crate (RELEASING.md)
+#   make lean            Lean 4 proofs in lean/: `lake build --wfail` (lean/README.md;
+#                        needs elan, not part of `make verify`)
 #   make skills          agent skills in skills/: build the binaries their examples run,
 #                        then check format, links, evals and every console example
 #                        (scripts/skills-check.py, skills/README.md)
@@ -20,7 +22,7 @@
 
 CRATES := $(sort $(patsubst crates/%/Makefile,%,$(wildcard crates/*/Makefile)))
 
-.PHONY: verify verify-full hygiene list toolchain publish-check skills
+.PHONY: verify verify-full hygiene list toolchain publish-check skills lean
 verify: $(CRATES:%=verify.%)
 verify-full: $(CRATES:%=verify-full.%)
 hygiene: $(CRATES:%=hygiene.%)
@@ -30,6 +32,9 @@ list:
 
 hygiene.%:
 	@scripts/hygiene.sh $*
+
+lean:
+	@$(MAKE) --no-print-directory -C lean verify
 
 publish-check:
 	@python3 scripts/release.py check
