@@ -65,6 +65,13 @@ pub fn generate_parallel(p: &Problem, o: &Options, po: &ParOptions, progress: &m
     let prep = p.prepare()?;
     let mut rng = Rng::new(o.seed);
     let (mut start, mut how) = prep.start_basic(p, o, &mut rng)?;
+    {
+        let mut dl = Deadline(po.time_limit.map(|d| t0 + d.mul_f64(0.10)));
+        if let Some((a, h)) = prep.cphf_start(p, o, start.rows(), &mut dl) {
+            start = a;
+            how = h;
+        }
+    }
     // Coset-union jobs, spread over the threads; each job has its own random
     // stream and work budget, so the result does not depend on the thread
     // count. With a time limit the stage ends at 15% of it.
