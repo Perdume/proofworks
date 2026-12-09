@@ -708,6 +708,85 @@ fn commands_not_installed() {
 }
 
 #[test]
+fn commands_git_runs_without_a_shell() {
+    let s = Scenario {
+        name: "noshell",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[gpg]\n\tprogram = signer --batch\n[gpg \"ssh\"]\n\
+                 \tprogram = /opt/No Such Dir/ssh-keygen\n\tdefaultKeyCommand = no-such-key-xyz -L\n\
+                 [core]\n\tgitProxy = none for example.com\n\
+                 \tgitProxy = no-such-proxy-xyz for example.org\n\tgitProxy = signer\n\
+                 \taskPass = ~/bin/askpass\n[merge \"x\"]\n\tdriver = no-such-merge-xyz %O %A %B\n",
+            ),
+            ("bin/signer", "#!/bin/sh\n"),
+            ("home/bin/askpass", "#!/bin/sh\n"),
+        ],
+        dirs: &["exec"],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["bin/signer", "home/bin/askpass"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let run = |extra: &[(&str, &str)]| {
+        let mut c = command(BIN, &s, &root);
+        for &(k, v) in extra {
+            c.env(k, v);
+        }
+        let out = c.arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let out = run(&[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:2: LiteralProgram: git runs 'signer --batch' as one program, \
+         without a shell, so signing (commit -S, commit.gpgSign, tag -s) dies: set \
+         gpg.program to 'signer' alone, or to a script that adds the arguments\n\
+         {root}/home/.gitconfig:4: MissingCommand: gpg.ssh.program runs /opt/No Such \
+         Dir/ssh-keygen, which is not installed (not on PATH): signing with gpg.format = ssh \
+         (commit -S, commit.gpgSign, tag -s) dies\n\
+         {root}/home/.gitconfig:5: MissingCommand: gpg.ssh.defaultKeyCommand runs \
+         no-such-key-xyz, which is not installed (not on PATH): signing with gpg.format = ssh \
+         and no user.signingKey dies\n\
+         {root}/home/.gitconfig:8: MissingCommand: core.gitProxy runs no-such-proxy-xyz, which \
+         is not installed (not on PATH): fetch, pull and clone of git:// URLs die\n\
+         {root}/home/.gitconfig:10: LiteralProgram: git runs '~/bin/askpass' as is, without \
+         expanding ~, so fetch and push that need a password ask on the terminal instead, and \
+         die without one (an editor's git panel, a script): write the full path\n\
+         {root}/home/.gitconfig:12: MissingCommand: merge.x.driver runs no-such-merge-xyz, which \
+         is not installed (not on PATH): git merge of files with this merge driver stops with a \
+         conflict and leaves this side's version\n"
+    );
+    // GIT_PROXY_COMMAND takes precedence over core.gitProxy; a signing key
+    // means git never runs gpg.ssh.defaultKeyCommand.
+    let config = root.join("home/.gitconfig");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("[user]\n\tsigningKey = ~/.ssh/id.pub\n");
+    std::fs::write(&config, text).unwrap();
+    let out = run(&[("GIT_PROXY_COMMAND", "signer")]);
+    assert!(
+        !out.contains("gitProxy") && !out.contains("defaultKeyCommand"),
+        "{out}"
+    );
+    assert!(out.contains("gpg.ssh.program"), "{out}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn valueless_crash() {
     let s = Scenario {
         name: "valueless",
@@ -816,4 +895,80 @@ fn insteadof_rules() {
          uses this rule\n"
     );
     assert_eq!(code, 1);
+}
+
+#[test]
+fn credential_helpers_not_installed() {
+    let s = Scenario {
+        name: "credential helpers",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[credential]\n\thelper = osxkeychain\n\thelper = cache --timeout=60\n\
+                 \thelper = !gh auth git-credential\n\thelper = !no-such-tool-xyz get\n\
+                 \thelper = /no/such/helper\n\thelper =\n\
+                 [credential \"https://example.com\"]\n\thelper = installed --flag\n\
+                 \thelper = manager\n",
+            ),
+            ("bin/gh", "#!/bin/sh\n"),
+            ("exec/git-credential-installed", "#!/bin/sh\n"),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["bin/gh", "exec/git-credential-installed"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let out = command(BIN, &s, &root).arg("doctor").output().unwrap();
+    let out = String::from_utf8(out.stdout)
+        .unwrap()
+        .replace(&*root.to_string_lossy(), "{root}");
+    let note = |line: u32, key: &str, cmd: &str, why: &str| {
+        format!(
+            "{{root}}/home/.gitconfig:{line}: MissingHelper: {key} runs '{cmd}', which is not \
+             installed: each time git asks it for a password {why}, and goes on with the next \
+             helper\n"
+        )
+    };
+    assert_eq!(
+        out,
+        [
+            note(
+                2,
+                "credential.helper",
+                "git credential-osxkeychain get",
+                "git says \"git: 'credential-osxkeychain' is not a git command\""
+            ),
+            note(
+                5,
+                "credential.helper",
+                "no-such-tool-xyz get get",
+                "the shell says 'no-such-tool-xyz: not found'"
+            ),
+            note(
+                6,
+                "credential.helper",
+                "/no/such/helper get",
+                "the shell says '/no/such/helper: not found'"
+            ),
+            note(
+                10,
+                "credential.https://example.com.helper",
+                "git credential-manager get",
+                "git says \"git: 'credential-manager' is not a git command\""
+            ),
+        ]
+        .concat()
+    );
 }

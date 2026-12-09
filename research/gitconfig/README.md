@@ -66,9 +66,14 @@ Evidence behind `crates/gitconfig` (candidates/CANDIDATES-5.md ②).
 - `commands/probe.py` → `commands-git-*.tsv`: for each key whose value
   git runs as a command, what the git command that runs it does when the
   command is not installed (directly and through the shell; pagers on a
-  pseudo-terminal), with a control script proving git runs it;
+  pseudo-terminal), with a control script proving git runs it, and
+  whether the control still runs with an argument after it and as
+  `~/bin/<control>` (how git starts the value: shell, its own word
+  split, or the whole value as one program);
   `crates/gitconfig/tests/commands.rs` holds `lint::command_key` to it.
-  FINDINGS.md §16.
+  Run git 2.52.0 from its build tree with `GIT_EXEC_PATH` set to that
+  tree (difftool, mergetool and `git daemon` come from there).
+  FINDINGS.md §16 and §25.
 - `valueless/probe.py` → `valueless-git-*.tsv`: each of the 1,173 keys in
   `keys/` written with no `=` to the global config of a small fixture
   (a clone with an origin, a side branch, an alternate, a remote group),
@@ -102,6 +107,9 @@ Evidence behind `crates/gitconfig` (candidates/CANDIDATES-5.md ②).
   `git2 = { version = "=0.21.0", default-features = false, features =
   ["vendored-libgit2", "cred"] }` and `url = "2"`) →
   `credential-git2-0.21.0.tsv`. FINDINGS.md §22.
+  `credential/missing.sh` → `missing.LOG.txt`: what git does with a
+  helper that is not installed (each form), on git 2.43 and 2.52.0.
+  FINDINGS.md §24.
 - `aliasdefs/probe.py` → `aliasdefs-git-*.tsv`: 147 sets of `alias.*`
   entries run as `git <name>` (quoting, every global option at the start
   of an alias, empty values, recursion, loops, chains), with git's exit
