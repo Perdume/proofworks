@@ -1,12 +1,14 @@
 //! Parser-confusion analysis: which host does each parser extract?
 //!
-//! The WHATWG reading is what browsers and `fetch`/undici connect to. The
-//! backend readings are what an SSRF filter written with Go `net/url` or
-//! Python `urllib.parse` checks. When they differ, the filter checks one
-//! host and the request goes to another.
+//! The WHATWG reading is what browsers and `fetch`/undici connect to; the
+//! `requests` reading is where Python's `requests` connects. The other
+//! readings are what an SSRF filter written with Go `net/url`, Python
+//! `urllib.parse` or urllib3 `parse_url` checks. When a filter's reading
+//! and the client's reading differ, the filter checks one host and the
+//! request goes to another.
 
 use crate::host::{self, Host};
-use crate::models::{go, python};
+use crate::models::{go, python, requests, urllib3};
 use crate::url::{default_port, ParseError, Url};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -101,6 +103,73 @@ pub fn key_of_text(h: &[u8]) -> HostKey {
     HostKey::Name(s.to_ascii_lowercase())
 }
 
+/// glibc `__inet_aton_exact`, the IPv4 literal parser of `getaddrinfo`
+/// (musl and the BSDs accept the same forms): one to four dot-separated
+/// parts, each a C integer (`0x` hex, leading `0` octal, else decimal); every
+/// part but the last is one byte, the last fills the remaining bytes. So a
+/// client that resolves `127.1`, `0x7f.1` or `2130706433` connects to
+/// 127.0.0.1 without any DNS query.
+pub fn inet_aton(s: &str) -> Option<u32> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    let mut head: Vec<u32> = Vec::new();
+    let last = loop {
+        if !b.get(i)?.is_ascii_digit() {
+            return None;
+        }
+        // strtoul(cp, &end, 0)
+        let (radix, start) = if b[i] == b'0' && matches!(b.get(i + 1), Some(b'x' | b'X')) && b.get(i + 2).is_some_and(u8::is_ascii_hexdigit) {
+            (16, i + 2)
+        } else if b[i] == b'0' {
+            (8, i)
+        } else {
+            (10, i)
+        };
+        let mut v: u64 = 0;
+        i = start;
+        while let Some(d) = b.get(i).and_then(|&c| (c as char).to_digit(radix)) {
+            v = v.saturating_mul(radix as u64).saturating_add(d as u64);
+            i += 1;
+        }
+        if v > 0xffff_ffff {
+            return None;
+        }
+        if b.get(i) != Some(&b'.') {
+            break v as u32;
+        }
+        if head.len() > 2 || v > 0xff {
+            return None;
+        }
+        head.push(v as u32);
+        i += 1;
+    };
+    if i != b.len() || last > [u32::MAX, 0xff_ffff, 0xffff, 0xff][head.len()] {
+        return None;
+    }
+    Some(head.iter().enumerate().fold(last, |a, (k, &x)| a | x << (24 - 8 * k)))
+}
+
+/// Normalize the host a *client* hands to `getaddrinfo`: a numeric host is
+/// the address the resolver reads from it (IPv4 by [`inet_aton`], IPv6 by
+/// `inet_pton`), anything else is a name looked up in DNS. Scoped IPv6
+/// (`%zone`) stays text: zone names are per machine.
+pub fn key_of_resolved(h: &str) -> HostKey {
+    if h.is_empty() {
+        return HostKey::Empty;
+    }
+    if !h.contains('%') {
+        if let Some(v4) = inet_aton(h) {
+            return HostKey::Ipv4(v4);
+        }
+        if h.contains(':') {
+            if let Some(v6) = host::parse_ipv6(h) {
+                return HostKey::Ipv6(pieces_to_u128(&v6));
+            }
+        }
+    }
+    HostKey::Name(h.to_ascii_lowercase())
+}
+
 /// The key of a WHATWG host.
 pub fn key_of_host(h: Option<&Host>) -> HostKey {
     match h {
@@ -112,24 +181,45 @@ pub fn key_of_host(h: Option<&Host>) -> HostKey {
     }
 }
 
-/// A backend parser.
+/// A backend parser (or client).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, PartialOrd, Ord)]
 pub enum Backend {
     /// Go 1.24.7 `net/url.Parse` + `Hostname()` / `Port()`.
     Go,
     /// CPython 3.13.18 `urllib.parse.urlsplit` + `.hostname` / `.port`.
     Python,
+    /// urllib3 2.8.0 `urllib3.util.parse_url` + `.host` / `.port`.
+    Urllib3,
+    /// requests 2.34.2 `Session().get`: the host and port it connects to
+    /// (http and https URLs only).
+    Requests,
 }
 
 impl Backend {
-    /// Both backends.
-    pub const ALL: [Backend; 2] = [Backend::Go, Backend::Python];
+    /// Every backend.
+    pub const ALL: [Backend; 4] = [Backend::Go, Backend::Python, Backend::Urllib3, Backend::Requests];
     /// Display name.
     pub fn name(self) -> &'static str {
         match self {
             Backend::Go => "go net/url",
             Backend::Python => "python urllib",
+            Backend::Urllib3 => "urllib3 parse_url",
+            Backend::Requests => "python requests",
         }
+    }
+    /// Short name (CLI, JSON keys).
+    pub fn short(self) -> &'static str {
+        match self {
+            Backend::Go => "go",
+            Backend::Python => "python",
+            Backend::Urllib3 => "urllib3",
+            Backend::Requests => "requests",
+        }
+    }
+    /// Whether the backend handles URLs of this (lowercase) scheme at all:
+    /// requests only fetches http and https.
+    pub fn handles(self, scheme: &str) -> bool {
+        self != Backend::Requests || matches!(scheme, "http" | "https")
     }
 }
 
@@ -180,6 +270,9 @@ pub enum Finding {
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Finding::HostMismatch { backend: Backend::Requests, whatwg, other } => {
+                write!(f, "HOST MISMATCH: python requests connects to {other}, WHATWG (browser/fetch) connects to {whatwg}")
+            }
             Finding::HostMismatch { backend, whatwg, other } => {
                 write!(f, "HOST MISMATCH: {} sees host {other}, WHATWG (browser/fetch) connects to {whatwg}", backend.name())
             }
@@ -214,11 +307,21 @@ pub struct Analysis {
     pub go: Result<go::GoUrl, go::GoError>,
     /// Python model.
     pub python: Result<python::PyUrl, python::PyError>,
+    /// urllib3 model.
+    pub urllib3: Result<urllib3::U3Url, urllib3::U3Error>,
+    /// requests model.
+    pub requests: Result<requests::Destination, requests::ReqError>,
 }
 
 /// Run every parser on `input`.
 pub fn analyze(input: &str) -> Analysis {
-    Analysis { whatwg: Url::parse(input), go: go::parse(input), python: python::urlsplit(input) }
+    Analysis {
+        whatwg: Url::parse(input),
+        go: go::parse(input),
+        python: python::urlsplit(input),
+        urllib3: urllib3::parse_url(input),
+        requests: requests::destination(input),
+    }
 }
 
 fn port(p: Option<u32>) -> String {
@@ -273,14 +376,55 @@ impl Analysis {
                     has_userinfo: u.has_user(),
                 })
             }
+            Backend::Urllib3 => {
+                let u = self.urllib3.as_ref().ok()?;
+                let scheme = u.scheme.as_deref().unwrap_or("http"); // urllib3 treats no scheme as http
+                Some(Reading {
+                    host: u.host_unbracketed().map(|h| key_of_text(h.as_bytes())).unwrap_or(HostKey::Empty),
+                    raw: u.host.clone().unwrap_or_default(),
+                    port: u.port.map(u32::from).or_else(|| default_port(scheme).map(u32::from)),
+                    port_invalid: false,
+                    has_userinfo: u.auth.is_some(),
+                })
+            }
+            Backend::Requests => {
+                let d = self.requests.as_ref().ok()?;
+                Some(Reading {
+                    host: key_of_resolved(&d.host),
+                    raw: d.host.clone(),
+                    port: Some(u32::from(d.port)),
+                    port_invalid: false,
+                    has_userinfo: d.has_userinfo,
+                })
+            }
         }
+    }
+
+    /// The parsers that read a host, grouped by the host they read (in the
+    /// order WHATWG, then [`Backend::ALL`]). More than one group means some
+    /// filter/client pair disagrees about the destination.
+    pub fn host_groups(&self) -> Vec<(HostKey, Vec<&'static str>)> {
+        let mut g: Vec<(HostKey, Vec<&'static str>)> = Vec::new();
+        let all = core::iter::once(("whatwg", self.whatwg_reading())).chain(Backend::ALL.iter().map(|&b| (b.short(), self.reading(b))));
+        for (name, r) in all {
+            let Some(r) = r else { continue };
+            match g.iter_mut().find(|e| e.0 == r.host) {
+                Some(e) => e.1.push(name),
+                None => g.push((r.host, alloc::vec![name])),
+            }
+        }
+        g
     }
 
     /// Every difference between WHATWG and the backends.
     pub fn findings(&self) -> Vec<Finding> {
         let w = self.whatwg_reading();
+        let scheme = self.whatwg.as_ref().map(|u| u.scheme().to_string()).unwrap_or_default();
         let mut out = Vec::new();
         for b in Backend::ALL {
+            if self.whatwg.is_ok() && !b.handles(&scheme) {
+                continue;
+            }
             match (&w, self.reading(b)) {
                 (Some(w), Some(o)) => {
                     if w.host != o.host {

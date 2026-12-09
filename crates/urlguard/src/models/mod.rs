@@ -8,5 +8,9 @@
 
 pub mod go;
 pub mod python;
+pub mod requests;
+pub mod urllib3;
+#[allow(missing_docs)]
+mod idna2008_tables;
 #[allow(missing_docs)]
 mod py_tables;

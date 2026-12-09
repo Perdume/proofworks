@@ -9,9 +9,11 @@ const USAGE: &str = "urlguard: WHATWG URL parser and SSRF parser-confusion detec
 
 usage:
   urlguard diff  [--json] [URL...]
-      Which host does each parser extract? WHATWG (browsers, fetch, undici)
-      vs. Go net/url (1.24) vs. Python urllib.parse (3.13). Exit 1 if any
-      URL is DIVERGENT (a backend sees a different host or port).
+      Which host does each parser extract, and where do clients connect?
+      WHATWG (browsers, fetch, undici), Go net/url (1.24), Python
+      urllib.parse (3.13), urllib3 parse_url (2.8) and the destination of
+      Python requests (2.34). Exit 1 if any URL is DIVERGENT (some parser
+      or client reads a different host or port).
   urlguard check [--json] [--schemes http,https] [URL...]
       Reject-if-ambiguous: accept only URLs every parser reads the same way,
       print the canonical URL, host and port. Exit 1 if any URL is rejected.
@@ -64,19 +66,31 @@ fn diff(urls: &[String], json: bool, out: &mut impl Write) -> io::Result<bool> {
         let v = a.verdict();
         divergent |= v == Verdict::Divergent;
         let findings = a.findings();
-        let go_err = a.go.as_ref().err().map(|e| e.to_string());
-        let py_err = a.python.as_ref().err().map(|e| e.to_string());
+        let err = |b: Backend| -> Option<String> {
+            match b {
+                Backend::Go => a.go.as_ref().err().map(|e| e.to_string()),
+                Backend::Python => a.python.as_ref().err().map(|e| e.to_string()),
+                Backend::Urllib3 => a.urllib3.as_ref().err().map(|e| e.to_string()),
+                Backend::Requests => a.requests.as_ref().err().map(|e| e.to_string()),
+            }
+        };
         let w_err = a.whatwg.as_ref().err().map(|e| e.to_string());
+        let groups = a.host_groups();
         if json {
             let f: Vec<String> = findings.iter().map(|f| json_str(&f.to_string())).collect();
+            let b: Vec<String> = Backend::ALL.iter().map(|&b| format!("\"{}\":{}", b.short(), reading_json(a.reading(b), err(b)))).collect();
+            let g: Vec<String> = groups
+                .iter()
+                .map(|(h, ps)| format!("{{\"host\":{},\"parsers\":[{}]}}", json_str(&h.to_string()), ps.iter().map(|p| json_str(p)).collect::<Vec<_>>().join(",")))
+                .collect();
             writeln!(
                 out,
-                "{{\"input\":{},\"verdict\":{},\"whatwg\":{},\"go\":{},\"python\":{},\"findings\":[{}]}}",
+                "{{\"input\":{},\"verdict\":{},\"whatwg\":{},{},\"hosts\":[{}],\"findings\":[{}]}}",
                 json_str(u),
                 json_str(&v.to_string()),
                 reading_json(a.whatwg_reading(), w_err),
-                reading_json(a.reading(Backend::Go), go_err),
-                reading_json(a.reading(Backend::Python), py_err),
+                b.join(","),
+                g.join(","),
                 f.join(",")
             )?;
             continue;
@@ -88,8 +102,14 @@ fn diff(urls: &[String], json: bool, out: &mut impl Write) -> io::Result<bool> {
             (None, None) => "error".into(),
         };
         writeln!(out, "  whatwg (browser/fetch)  {}", line(a.whatwg_reading(), w_err))?;
-        writeln!(out, "  go net/url              {}", line(a.reading(Backend::Go), go_err))?;
-        writeln!(out, "  python urllib           {}", line(a.reading(Backend::Python), py_err))?;
+        writeln!(out, "  go net/url              {}", line(a.reading(Backend::Go), err(Backend::Go)))?;
+        writeln!(out, "  python urllib           {}", line(a.reading(Backend::Python), err(Backend::Python)))?;
+        writeln!(out, "  urllib3 parse_url       {}", line(a.reading(Backend::Urllib3), err(Backend::Urllib3)))?;
+        writeln!(out, "  requests connects to    {}", line(a.reading(Backend::Requests), err(Backend::Requests)))?;
+        if groups.len() > 1 {
+            let g: Vec<String> = groups.iter().map(|(h, ps)| format!("{h} <- {}", ps.join(", "))).collect();
+            writeln!(out, "  hosts: {}", g.join(" | "))?;
+        }
         for f in &findings {
             let mark = if matches!(f, Finding::HostMismatch { .. } | Finding::PortMismatch { .. }) { "!" } else { "-" };
             writeln!(out, "  {mark} {f}")?;

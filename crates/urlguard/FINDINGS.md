@@ -2,8 +2,8 @@
 
 Where the WHATWG URL parser (browsers, `fetch`, undici, headless Chrome)
 and the backend parsers SSRF filters are built on (Go 1.24.7 `net/url`,
-CPython 3.13.18 `urllib.parse`) extract **different hosts from the same
-string**. Every row below is asserted by `tests/findings.rs` twice: against
+CPython 3.13.18 `urllib.parse`, urllib3 2.8.0 `parse_url`), or Python
+requests 2.34.2, extract **different hosts from the same string**. Every row below is asserted by `tests/findings.rs` twice: against
 urlguard's models and against the readings of the real libraries stored in
 `tests/data/oracle-record.tsv` (which `make verify-full` re-records).
 
@@ -19,7 +19,7 @@ at the end) have not been checked against node's upstream or reported.
 
 ```sh
 make -C crates/urlguard verify        # models + recorded real parsers agree with every row below
-make -C crates/urlguard verify-full   # re-run node 22, go1.24.7, CPython 3.13.18 (byte-identical record)
+make -C crates/urlguard verify-full   # re-run node 22, go1.24.7, CPython 3.13.18, urllib3, requests (byte-identical records)
 cargo run --release -p urlguard --example findings_table -- \
   crates/urlguard/tests/data/oracle-record.tsv research/urlguard/payloads.txt   # all numbers and the full payload table
 ```
@@ -43,6 +43,46 @@ One edit to a clean URL is enough: a fifth of the near misses that WHATWG
 still accepts are read as a different host by Python. Every input where Go
 disagrees, Python disagrees too. No input had the same host but a
 different port.
+
+## Filter × client
+
+The same record, read as pairs: a filter that checks the host with one
+parser, a client that fetches with WHATWG (`fetch`, a headless browser) or
+with Python `requests`. For `requests` the client reading is where it
+really connects: the host and port it passes to `getaddrinfo`, numeric
+hosts read the way glibc reads them (`127.1` is 127.0.0.1). A cell counts
+the recorded inputs both sides accept and read differently.
+
+| filter ↓ / client → | WHATWG fetch | requests 2.34.2 |
+|---|---|---|
+| WHATWG | — | 74 host + 2 port of 8,197 |
+| Go net/url | 1,409 host of 8,862 | 252 host + 2 port of 7,820 |
+| Python urllib.parse | 1,978 host + 13 port of 9,983 | 471 host + 16 port of 8,467 |
+| urllib3 parse_url | 1,513 host of 9,602 | 142 host + 2 port of 8,479 |
+
+```sh
+cargo run --release -p urlguard --example pair_matrix -- crates/urlguard/tests/data/oracle-record.tsv
+```
+
+What drives the `requests` column:
+
+- **urllib.parse as the filter.** urllib3, which requests parses with, ends
+  the authority at `\` like WHATWG, so F1 holds against requests as well;
+  and requests' resolver turns the numeric spellings of F2 into addresses
+  that `urllib.parse` reports as names.
+- **urllib3 `parse_url` as the filter.** Nearly the same reading as the
+  client. What remains: characters `requote_uri` percent-encodes in the
+  host (names that then do not resolve), IPv6 zone IDs that are quoted
+  again, and port 0, which requests replaces with the scheme's default
+  port. `check` now rejects port 0 (U13) for this reason.
+- **WHATWG as the filter.** UTS #46 (WHATWG) and IDNA 2008 after
+  `str.lower()` (urllib3 with idna 3.20) give different A-labels for some
+  labels, e.g. Greek final sigma, so the two sides look up different DNS
+  names; and a few IPv4 spellings WHATWG accepts (an empty `0x` part, a
+  trailing dot) are not numeric to glibc.
+- requests refuses host labels longer than 63 octets before connecting
+  (the `idna` codec check), which WHATWG and the other parsers accept;
+  `check` rejects them (U16).
 
 ## The attack shape
 

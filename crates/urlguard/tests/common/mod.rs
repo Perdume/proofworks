@@ -79,11 +79,17 @@ fn lead(o: String) -> String {
 }
 
 /// Rows of a data file (comments skipped), split on tabs.
-/// `URLGUARD_RECORD=<path>` replaces `oracle-record.tsv` (fresh runs of
+/// `URLGUARD_RECORD=<path>` replaces `oracle-record.tsv` and
+/// `URLGUARD_IDNA_RECORD=<path>` `pyclients-idna-record.tsv` (fresh runs of
 /// `make verify-full`).
 pub fn rows(name: &str) -> Vec<Vec<String>> {
-    let path = match std::env::var("URLGUARD_RECORD") {
-        Ok(p) if name == "oracle-record.tsv" => p,
+    let var = match name {
+        "oracle-record.tsv" => "URLGUARD_RECORD",
+        "pyclients-idna-record.tsv" => "URLGUARD_IDNA_RECORD",
+        _ => "",
+    };
+    let path = match std::env::var(var) {
+        Ok(p) if !var.is_empty() => p,
         _ => format!("{}/tests/data/{name}", env!("CARGO_MANIFEST_DIR")),
     };
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
@@ -128,6 +134,9 @@ pub fn random_url(r: &mut Rng) -> String {
         "[::1", "::1", "[]", "１２７.０.０.１", "①②⑦.⓪.⓪.①", "a。b", "xn--ls8h.la", "xn--", "faß.de", "İ.com", "Σ.com",
         "%2e", "%41.com", "a%E3%80%82b", "%00", "a b", "a\\b", "a@b", "a:b", "a#b", "a?b", "", "a..b", ".a", "a.", "09",
         "4294967295", "a$b", "a!b", "a~b", "a%b", "a^b", "a|b", "\u{2100}", "a\u{ff0f}b", "ß",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+        "*.a", "a.*", "[fe80::1%25eth0]", "[::1%41]", "\u{212a}.com", "xn--bcher-kva", "a\u{3002}",
     ];
     const PORTS: &[&str] = &["", "", "", "", ":80", ":443", ":8080", ":0080", ":", ":65535", ":65536", ":8a", ":0", ":00", ":1:2", ": 80", ":99999"];
     const PATHS: &[&str] = &["", "/", "/x", "/a/b?c=d#e", "\\x", "/%2", "/%zz", "/@evil.com", "/..", "?q", "#f", "?@x#@y", "/ x", "/[x]", "#a#b", "/%41", "/^", "/`"];

@@ -45,6 +45,6 @@ mod unicode;
 mod url;
 
 pub use check::{check, Checked, Rule, HTTP_SCHEMES};
-pub use confusion::{analyze, Analysis, Backend, Finding, HostKey, Verdict};
+pub use confusion::{analyze, inet_aton, key_of_resolved, key_of_text, Analysis, Backend, Finding, HostKey, Verdict};
 pub use host::{Host, HostError};
 pub use url::{default_port, is_special_scheme, ParseError, Url};

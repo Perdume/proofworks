@@ -1,10 +1,12 @@
 //! Reject-if-ambiguous URL check.
 //!
 //! [`check`] accepts a URL only if it lies in a canonical subset on which
-//! WHATWG (browsers, `fetch`), Go `net/url` and Python `urllib.parse` all
-//! parse it and extract the same host and port. Everything else is rejected
-//! with a stable [`Rule`] code, so a filter that calls `check` first can use
-//! any of those parsers afterwards without a confusion gap.
+//! WHATWG (browsers, `fetch`), Go `net/url`, Python `urllib.parse`, urllib3
+//! `parse_url` and the destination of Python `requests` all agree on the
+//! host and port. Everything else is rejected with a stable [`Rule`] code,
+//! so a filter that calls `check` first can use any of those parsers
+//! afterwards without a confusion gap. (requests only fetches http and
+//! https; for `ws`, `wss` and `ftp` the guarantee covers the others.)
 //!
 //! The subset (all of it must hold):
 //! * printable ASCII only (no space, no controls, no non-ASCII);
@@ -13,15 +15,16 @@
 //! * no userinfo (`@` in the authority);
 //! * host: a canonical RFC 5952 IPv6 literal in brackets, or a canonical
 //!   dotted-quad IPv4 address, or a name of non-empty labels made of
-//!   `A-Z a-z 0-9 - _` whose last label is not a number (WHATWG would read
-//!   `1.2.3`, `0x7f`, `2130706433` as IPv4 addresses);
-//! * port: empty or absent is not allowed after a `:`; 1 to 5 digits, no
-//!   leading zero, at most 65535;
+//!   `A-Z a-z 0-9 - _`, at most 63 octets each, whose last label is not a
+//!   number (WHATWG would read `1.2.3`, `0x7f`, `2130706433` as IPv4
+//!   addresses);
+//! * port: empty or absent is not allowed after a `:`; 1 to 65535, written
+//!   with 1 to 5 digits and no leading zero (so no port 0);
 //! * `xn--` labels must be valid IDNA that round-trips (old and new WHATWG
 //!   parsers then agree);
 //! * `[` `]` only around an IPv6 host; at most one `#`.
 //!
-//! Soundness is checked, not assumed: `tests/soundness.rs` runs the three
+//! Soundness is checked, not assumed: `tests/soundness.rs` runs the five
 //! parser models (bit-exact against the real libraries) on every accepted
 //! input of a bounded-exhaustive authority grammar and random URLs, and
 //! `make verify-full` re-checks accepted inputs against the real parsers.
@@ -61,7 +64,8 @@ pub enum Rule {
     EmptyLabel,
     /// U12: an IPv6 literal that is not in canonical RFC 5952 form.
     Ipv6,
-    /// U13: an empty, non-decimal, zero-padded or out-of-range port.
+    /// U13: an empty, non-decimal, zero, zero-padded or out-of-range port
+    /// (requests replaces port 0 with the scheme's default port).
     Port,
     /// U14: a character RFC 3986 does not allow here.
     Char(char),
@@ -69,10 +73,13 @@ pub enum Rule {
     /// passes ASCII hosts through, but earlier WHATWG parsers (Node 22,
     /// older browsers) run UTS #46 on them and fail.
     Punycode,
+    /// U16: a host label longer than 63 octets (requests refuses it before
+    /// connecting; WHATWG and the other parsers accept it).
+    LongLabel,
 }
 
 impl Rule {
-    /// Stable code, `U01`..`U14`.
+    /// Stable code, `U01`..`U16`.
     pub fn code(self) -> &'static str {
         match self {
             Rule::NonAscii(_) => "U01",
@@ -90,6 +97,7 @@ impl Rule {
             Rule::Port => "U13",
             Rule::Char(_) => "U14",
             Rule::Punycode => "U15",
+            Rule::LongLabel => "U16",
         }
     }
 }
@@ -110,9 +118,10 @@ impl fmt::Display for Rule {
             Rule::NumericHost => f.write_str("numeric host that is not a canonical dotted quad"),
             Rule::EmptyLabel => f.write_str("empty host label"),
             Rule::Ipv6 => f.write_str("IPv6 literal not in canonical RFC 5952 form"),
-            Rule::Port => f.write_str("port must be 1-5 digits, no leading zero, <= 65535"),
+            Rule::Port => f.write_str("port must be 1-65535, 1-5 digits, no leading zero"),
             Rule::Char(c) => write!(f, "character {c:?} not allowed here"),
             Rule::Punycode => f.write_str("xn-- label that is not valid IDNA"),
+            Rule::LongLabel => f.write_str("host label longer than 63 octets"),
         }
     }
 }
@@ -140,8 +149,8 @@ fn is_rfc3986(c: u8) -> bool {
         )
 }
 
-/// Accept `input` only if WHATWG, Go `net/url` and Python `urllib.parse`
-/// read the same host and port. `schemes` are lowercase scheme names with a
+/// Accept `input` only if WHATWG, Go `net/url`, Python `urllib.parse`,
+/// urllib3 and requests read the same host and port. `schemes` are lowercase scheme names with a
 /// default port (`http`, `https`, `ws`, `wss`, `ftp`).
 pub fn check(input: &str, schemes: &[&str]) -> Result<Checked, Rule> {
     for c in input.chars() {
@@ -215,6 +224,9 @@ pub fn check(input: &str, schemes: &[&str]) -> Result<Checked, Rule> {
         if host.split('.').any(str::is_empty) {
             return Err(Rule::EmptyLabel);
         }
+        if host.split('.').any(|l| l.len() > 63) {
+            return Err(Rule::LongLabel);
+        }
         let lower = host.to_ascii_lowercase();
         if ends_in_number(&lower) && python::ipv4(host).is_none() {
             return Err(Rule::NumericHost);
@@ -224,7 +236,7 @@ pub fn check(input: &str, schemes: &[&str]) -> Result<Checked, Rule> {
         }
     }
     if let Some(p) = port {
-        if p.is_empty() || p.len() > 5 || !p.bytes().all(|d| d.is_ascii_digit()) || (p.len() > 1 && p.starts_with('0')) {
+        if p.is_empty() || p.len() > 5 || !p.bytes().all(|d| d.is_ascii_digit()) || p.starts_with('0') {
             return Err(Rule::Port);
         }
         if p.parse::<u32>().map_err(|_| Rule::Port)? > 65535 {
