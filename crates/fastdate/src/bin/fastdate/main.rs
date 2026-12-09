@@ -15,6 +15,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 mod bench;
+mod series;
 mod tools;
 
 struct Args {
@@ -384,9 +385,17 @@ fn main() -> ExitCode {
         "mutants" => mutants(a.threads),
         "margins" => margins(a.threads),
         "variants" => variants(a.threads),
+        "series" => series::table(a.quick, a.threads, a.rest.first().map(String::as_str)),
+        "ord64-range" => series::ord64_range(a.threads),
+        "series-cert" => series::gen_cert(a.threads),
+        "series-mutants" => series::mutants(a.threads),
+        "series-digest" => series::digest(),
+        "series-bench" => bench::series(a.quick),
+        "series-verify" => series::verify(a.rest.first().map(String::as_str).unwrap_or("proofs/series.tsv"), a.quick, a.threads),
+        "check-series" => series::check_cert(a.rest.first().map(String::as_str).unwrap_or("proofs/series64.cert"), a.threads),
         _ => {
             eprintln!(
-                "usage: fastdate conv [VALUE...] | lint [--http] [FILE...] | scan [FILE...]\n       fastdate gen-cert | check-cert FILE | exhaustive [--lo D --hi D] | bench [--quick] | simd-proof | mutants | margins | variants  [--threads N]"
+                "usage: fastdate conv [VALUE...] | lint [--http] [FILE...] | scan [FILE...]\n       fastdate gen-cert | check-cert FILE | exhaustive [--lo D --hi D] | bench [--quick] | simd-proof | mutants | margins | variants  [--threads N]\n       fastdate series [--quick] [NAME] | series-verify [--quick] [TSV] | series-cert | check-series [CERT] | series-mutants | series-digest | series-bench [--quick] | ord64-range  [--threads N]"
             );
             ExitCode::FAILURE
         }
