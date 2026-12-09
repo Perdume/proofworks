@@ -46,6 +46,7 @@
 | 33 | cbor | 무의존 RFC 8949 CBOR 디코더 + Core Deterministic 인코더 (COSE·WebAuthn·CoAP·임베디드) | 공식 RFC 8949 Appendix A 테스트 벡터 (cbor/test-vectors) | **구현됨 (crates/cbor, 이 스레드, 공식 벡터 82개(비선호17) 0 불일치·디코드+결정론 재인코딩 바이트일치·EDN 60건·50만/20만 퍼즈 무패닉·멱등, make verify 통과)** |
 | 34 | jsonpatch | 무의존 RFC 6902 JSON Patch 엔진 + RFC 6901 Pointer (자체 JSON 파서; k8s·설정·HTTP PATCH) | 공식 json-patch/json-patch-tests 스위트 (크로스 구현) | **구현됨 (crates/jsonpatch, 이 스레드, 공식 스위트 108 케이스(성공74·오류34) 0 불일치·50만/30만 퍼즈 무패닉·파서 왕복 멱등, make verify 통과)** |
 | 35 | jsonpatch::merge_patch | 무의존 RFC 7386 JSON Merge Patch (34차 jsonpatch 확장; application/merge-patch+json) | RFC 7386 부록 A + npm json-merge-patch 레퍼런스 차분 | **구현됨 (crates/jsonpatch에 merge_patch 추가, 이 스레드, 부록15+차분4000=4015 케이스 0 불일치·RFC6902 108 케이스 유지, make verify 통과)** |
+| 36 | jcs | 무의존 RFC 8785 JSON Canonicalization Scheme (서명·해시 입력용 정준 바이트열; JWS·검증가능 자격증명) | cyberphone/json-canonicalization 공식 벡터 + ECMAScript JSON.stringify 숫자 차분 | **구현됨 (crates/jcs, 이 스레드, 공식 벡터 6/6 + 숫자 30032/30032 0 불일치·50만 텍스트 멱등·100만 더블 왕복, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -121,7 +122,7 @@
 
 ## 웹/API 인프라 레이어 (31차~)
 
-식별자/공급망 레이어에서 **웹·API 인프라 포맷**으로 인접 확장. 지금까지 중 가장 크리스프한 오라클 유형 — 스펙 저자가 관리하는 **공식 적합성 스위트**(실행 프로세스 불필요, 기대 출력이 JSON에 공개).
+식별자/공급망 레이어에서 **웹·API 인프라 포맷**으로 인접 확장. 지금까지 중 가장 크리스프한 오라클 유형 — 스펙 저자가 관리하는 **공식 적합성 스위트**(실행 프로세스 불필요, 기대 출력이 JSON에 공개). 36차 jcs는 여기에 **ECMAScript 레퍼런스 고정 숫자 차분**을 더함(부동소수 정준화 = big-integer 정확 산술이 코어).
 
 | 크레이트 | 레이어 | 오라클 / 핵심 |
 |---|---|---|
@@ -129,8 +130,9 @@
 | sfield | RFC 8941 HTTP Structured Fields 파서·직렬화기(Cache-Status·Priority·Signature 등) | 공식 httpwg/structured-field-tests 스위트(HTTP WG 관리). Item·List·Dictionary + Integer·Decimal(이진부동소수 금지, i64 천분위)·String·Token·ByteSeq(엄격 base64)·Boolean + 파라미터·inner list. `canonical`이 파싱값에서 유도돼 **파서·직렬화기 동시 검증**(수용→정규형 재직렬화, 거부→실패). 최상위 SP-only vs 내부 OWS, 중복키 위치/승리, Boolean 축약. no_std·wasm. 807 케이스(거부538·can-fail5·정규형왕복264) 0 불일치·2.7M ops/s. |
 | cbor | RFC 8949 CBOR 디코더 + Core Deterministic 인코더(COSE·WebAuthn·CoAP·임베디드) | 공식 RFC 8949 Appendix A 벡터(cbor/test-vectors). 전 major type·indefinite→definite·태그 보존(bignum 포함)·simple/undefined·half/single/double. 결정론 인코딩(§4.2.1): 최단 정수·**값 보존 최단 부동소수**(NaN→캐노니컬 half)·맵 키 바이트열 정렬. 디코드 + 결정론 재인코딩 바이트일치로 **디코더·인코더 동시 검증**. no_std·wasm. 벡터 82개(비선호17) 0 불일치·EDN 60건·멱등. |
 | jsonpatch | RFC 6902 JSON Patch + RFC 7386 Merge Patch 엔진 + RFC 6901 Pointer(k8s·설정·HTTP PATCH) | 공식 json-patch/json-patch-tests 스위트(크로스 구현) + RFC 7386 부록 A·npm json-merge-patch 레퍼런스. 6연산(add·remove·replace·move·copy·test)·**오류 경계**(부모 존재·재귀 금지·배열 인덱스 규칙·대상 존재·심층 동치) + RFC 7386 재귀 오버레이(null 키 제거·배열 비병합) + 자체 RFC 8259 JSON 파서·RFC 6901 포인터 2단계 이스케이프. no_std·wasm. RFC6902 108 + RFC7386 4015 케이스 0 불일치. |
+| jcs | RFC 8785 JSON Canonicalization Scheme(서명·해시 입력; JWS·검증가능 자격증명·결정론 로그) | cyberphone/json-canonicalization 공식 벡터(스펙 저자 관리) + ECMAScript JSON.stringify 숫자 차분. 공백 제거·객체 키 UTF-16 코드유닛 정렬·문자열 최소 이스케이프 + **ECMAScript Number::toString 숫자 포맷**. 핵심 난제: 정확 등거리에서 Rust 최단-부동소수(홀수 택) vs ECMAScript(round-half-to-even) 분기 → **정확 big-integer tie 판정기**(`halfway_partner`/`eq_scaled`/base-2³² `Big`)로 `2a==C·10^p` 무오차 검출·짝수 보정. 기존 Rust JCS 크레이트의 serde_json·ryu 의존 제거(자체 파서+포매터, 의존성 0). no_std·wasm. 공식 벡터 6/6 + 숫자 30032/30032 0 불일치·50만 멱등·100만 왕복. |
 
-남은 미소유/인접 시드: JSON Merge Patch(RFC 7386)·relative JSON Pointer·JSONPath(RFC 9535 CTS 공식 스위트)·JSON Schema(JSON-Schema-Test-Suite), dCBOR/CDE(RFC 8949 §4.2.2)·COSE(RFC 9052)·CBOR 시퀀스(RFC 8742, `decode_prefix` 기 지원), RFC 9651(SF 개정 — Date·Display String), RFC 3986 URI 참조 분해·정규화, RFC 7239 Forwarded, RFC 8288 Link, 버전 범위 번역(cargo/pip/maven; npm은 27차 semverreq 완료), CPE(cpe:2.3) 파싱·바인딩. glob(ignorespec PR #56)·보안 스위트는 소유됨.
+남은 미소유/인접 시드: relative JSON Pointer·JSONPath(RFC 9535 CTS 공식 스위트)·JSON Schema(JSON-Schema-Test-Suite), dCBOR/CDE(RFC 8949 §4.2.2)·COSE(RFC 9052)·CBOR 시퀀스(RFC 8742, `decode_prefix` 기 지원), RFC 9651(SF 개정 — Date·Display String), RFC 3986 URI 참조 분해·정규화, RFC 7239 Forwarded, RFC 8288 Link, 버전 범위 번역(cargo/pip/maven; npm은 27차 semverreq 완료), CPE(cpe:2.3) 파싱·바인딩. JSON 계열은 파싱(jsonguard)·포인터/패치/머지(jsonpatch)·정규화(jcs)로 성숙 — 다음은 쿼리(JSONPath)나 스키마. glob(ignorespec PR #56)·보안 스위트는 소유됨.
 
 ## 개발 설정 레이어 (24차~)
 
