@@ -1,0 +1,30 @@
+[package]
+name = "chatlog"
+version = "0.1.0"
+description = "카톡 대화 정리: a KakaoTalk chat export as a searchable message table, participation counts and an evidence document (printable HTML and .xlsx) with original line numbers, the original file's SHA-256 and pasted-chat warnings. CLI and a WebAssembly module for the offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/chatlog"
+publish = false
+keywords = ["kakaotalk", "chat", "evidence", "korean", "wasm"]
+categories = ["command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let a
+# publish dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+ooxml = { version = "=0.1.0", path = "../ooxml" }
+zipkit = { version = "=0.1.0", path = "../zipkit" }
+hanenc = { version = "=0.1.0", path = "../hanenc" }
+kpii = { version = "=0.1.0", path = "../kpii" }
+
+[[bin]]
+name = "chatlog"
+path = "src/main.rs"
