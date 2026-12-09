@@ -514,7 +514,9 @@ fn posix_join(a: &str, b: &str) -> String {
 // ---------------------------------------------------------------------------
 
 struct Parsed {
-    options: Vec<(String, String)>, // in order, last write per key wins
+    // in order, last write per key wins; the third field is the header of the
+    // section that wrote the value
+    options: Vec<(String, String, String)>,
     root: bool,
 }
 
@@ -585,10 +587,11 @@ fn parse_option(line: &str) -> Option<(String, String)> {
 }
 
 fn parse_config(config_path: &str, text: &str, target: &str) -> Parsed {
-    let mut options: Vec<(String, String)> = Vec::new();
+    let mut options: Vec<(String, String, String)> = Vec::new();
     let mut root = false;
     let mut in_section = false;
     let mut matching = false;
+    let mut section = "";
 
     for raw in text.split('\n') {
         let line = raw.strip_suffix('\r').unwrap_or(raw);
@@ -604,6 +607,7 @@ fn parse_config(config_path: &str, text: &str, target: &str) -> Parsed {
         if let Some(header) = parse_section_header(trimmed) {
             in_section = true;
             matching = section_matches(config_path, header, target);
+            section = header;
             continue;
         }
         if let Some((name, value)) = parse_option(line) {
@@ -612,10 +616,11 @@ fn parse_config(config_path: &str, text: &str, target: &str) -> Parsed {
             }
             if matching {
                 // last write wins: remove existing, push
-                if let Some(slot) = options.iter_mut().find(|(k, _)| *k == name) {
+                if let Some(slot) = options.iter_mut().find(|(k, _, _)| *k == name) {
                     slot.1 = value;
+                    slot.2 = section.to_string();
                 } else {
-                    options.push((name, value));
+                    options.push((name, value, section.to_string()));
                 }
             }
         }
@@ -651,39 +656,82 @@ fn is_ancestor_dir(dir: &str, target_dir: &str) -> bool {
 /// discovered on the path (any order; only those in an ancestor directory of
 /// `target` apply). Returns the final key/value pairs.
 pub fn resolve(target: &str, files: &[EcFile]) -> Vec<(String, String)> {
+    resolve_traced(target, files).properties
+}
+
+/// Where a resolved property came from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Origin {
+    /// Written in `files[file]`, in the section whose header is `section`.
+    Section { file: usize, section: String },
+    /// Not written anywhere: derived from another property by the reference
+    /// preprocessing (`tab_width` from `indent_size`, `indent_size` from
+    /// `indent_style = tab` and `tab_width`).
+    Derived,
+}
+
+/// The result of [`resolve_traced`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Resolution {
+    /// The final properties, exactly as [`resolve`] returns them.
+    pub properties: Vec<(String, String)>,
+    /// For each entry of `properties` (same order), where its value came from.
+    /// A value the preprocessing rewrote in place (lowercased, or
+    /// `indent_size = tab` replaced by the `tab_width` value) still points at
+    /// the section that wrote the key.
+    pub origins: Vec<Origin>,
+    /// Indexes into `files` of the files that were read, nearest first, up to
+    /// and including the one that says `root = true`.
+    pub used: Vec<usize>,
+    /// Index into `files` of the file that stopped the walk with `root = true`.
+    pub root: Option<usize>,
+}
+
+/// Like [`resolve`], and also say which file and section set each property and
+/// which files were consulted.
+pub fn resolve_traced(target: &str, files: &[EcFile]) -> Resolution {
     let target = normpath(target);
     let target_dir = posix_dirname(&target).to_string();
 
     // Applicable files, nearest directory first.
-    let mut applicable: Vec<&EcFile> = files
-        .iter()
-        .filter(|f| {
-            let d = normpath(posix_dirname(&f.path));
+    let mut applicable: Vec<usize> = (0..files.len())
+        .filter(|&i| {
+            let d = normpath(posix_dirname(&files[i].path));
             is_ancestor_dir(&d, &target_dir)
         })
         .collect();
-    applicable.sort_by(|a, b| {
-        let da = normpath(posix_dirname(&a.path));
-        let db = normpath(posix_dirname(&b.path));
+    applicable.sort_by(|&a, &b| {
+        let da = normpath(posix_dirname(&files[a].path));
+        let db = normpath(posix_dirname(&files[b].path));
         db.len().cmp(&da.len())
     });
 
     let mut acc: Vec<(String, String)> = Vec::new();
-    for f in applicable {
+    let mut origins: Vec<Origin> = Vec::new();
+    let mut used = Vec::new();
+    let mut root = None;
+    for i in applicable {
+        let f = &files[i];
+        used.push(i);
         let parsed = parse_config(&f.path, &f.text, &target);
         // nearer (already in acc) wins: add only keys not present.
-        for (k, v) in parsed.options {
+        for (k, v, section) in parsed.options {
             if !acc.iter().any(|(ak, _)| *ak == k) {
                 acc.push((k, v));
+                origins.push(Origin::Section { file: i, section });
             }
         }
         if parsed.root {
+            root = Some(i);
             break;
         }
     }
 
+    // preprocessing rewrites values in place and appends derived keys; it
+    // never removes or reorders a key
     preprocess(&mut acc);
-    acc
+    origins.resize(acc.len(), Origin::Derived);
+    Resolution { properties: acc, origins, used, root }
 }
 
 fn get<'a>(opts: &'a [(String, String)], k: &str) -> Option<&'a str> {

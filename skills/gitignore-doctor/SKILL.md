@@ -24,11 +24,14 @@ silent `git check-ignore`.** Run the tool, then report the file, line and patter
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tools**, if connected: `gitignore_check` (`root`, `paths`, `ignore_case`)
-   returns for each path whether it is ignored, whether it is tracked, the deciding
-   source, line and pattern, the excluded directory, the rules that match but are never
-   applied, and a fix; `gitignore_whatif` (`root`, `edits: [{file, append | replace}]`,
-   `limit`) lists the files an edit would newly ignore or un-ignore without writing anything.
+1. **devfacts MCP tools**, if the server is connected (the plugin registers it):
+   `gitignore_check` (`paths`, optional `root`, `ignore_case`, `git_version`) returns for
+   each path whether it is ignored, whether it is tracked, the deciding source, line and
+   pattern, the rules that match but are never applied, and a fix; `gitignore_whatif`
+   (`edits: [{file, append | replace}]`, optional `root`, `limit`) lists the files an edit
+   would newly ignore or stop ignoring, the tracked files it cannot affect, and added rules
+   git would never apply, without writing anything. Use it for step 3 instead of the
+   snapshot-and-diff.
 2. **`ignorespec` CLI** (same engine, checked against git on 2,929 recorded cases and
    20,000 random ones). If it is not on `PATH` and `cargo` is, install it (one binary, no
    dependencies):
@@ -321,7 +324,8 @@ git only. In `.dockerignore` every pattern is relative to the build context root
 skips only top-level Markdown files ([Docker docs](https://docs.docker.com/build/building/context/#dockerignore-files)).
 When a directory has a `.npmignore`, npm stops using `.gitignore` there, so a file kept out
 of git can still be published ([npm docs](https://docs.npmjs.com/cli/v11/using-npm/developers#keeping-files-out-of-your-package));
-check with `npm pack --dry-run`. Do not carry conclusions from one format to another.
+check with `npm pack --dry-run`. Do not carry conclusions from one format to another; the
+`glob-dialects` skill of this plugin covers those formats.
 
 ## More
 

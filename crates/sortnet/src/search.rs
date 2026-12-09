@@ -58,10 +58,24 @@ pub fn apply_layer(set: &[u64], layer: &[Comparator]) -> VecSet {
 /// channel components and multiplying them out only when a comparator connects two of them, so
 /// e.g. a 32-channel 5-layer hypercube prefix costs about 30k vector operations, not 2^32.
 pub fn outputs(net: &Network) -> VecSet {
+    outputs_fixed(net, &[])
+}
+
+/// [`outputs`] over the inputs whose channels in `fixed` hold the given bit (`true` = 1). With
+/// 0-1 inputs, fixing channel `c` to 1 is the same as feeding it `+inf` and then removing it
+/// ([`Network::remove_fixed_channels`]), so a suffix that sorts these vectors gives a network on
+/// fewer channels: e.g. a 30-channel prefix with one channel fixed to 1 for a 29-channel search.
+pub fn outputs_fixed(net: &Network, fixed: &[(usize, bool)]) -> VecSet {
     let n = net.channels();
     // comp[c] = component id; sets[id] = Some(vectors over that component's channels)
     let mut comp: Vec<usize> = (0..n).collect();
-    let mut sets: Vec<Option<VecSet>> = (0..n).map(|c| Some(vec![0, 1u64 << c])).collect();
+    let mut sets: Vec<Option<VecSet>> = (0..n)
+        .map(|c| match fixed.iter().find(|&&(f, _)| f == c) {
+            Some(&(_, true)) => Some(vec![1u64 << c]),
+            Some(&(_, false)) => Some(vec![0]),
+            None => Some(vec![0, 1u64 << c]),
+        })
+        .collect();
     for layer in net.layers() {
         for &(i, j) in layer {
             let (a, b) = (comp[i as usize], comp[j as usize]);
@@ -475,6 +489,46 @@ pub fn reflection(n: usize) -> Vec<u8> {
     (0..n).map(|c| (n - 1 - c) as u8).collect()
 }
 
+/// `set` together with `tau(not v)` for each of its vectors. A `tau`-symmetric suffix sorts `v`
+/// iff it sorts `tau(not v)`, so for symmetric suffixes this closure is an equivalent (not a
+/// weaker) requirement. Used after fixing input channels, which breaks closure.
+pub fn close_under(set: &[u64], n: usize, tau: &[u8]) -> VecSet {
+    let mask = if n == 64 { !0 } else { (1u64 << n) - 1 };
+    let mut out: Vec<u64> = set.to_vec();
+    out.extend(set.iter().map(|&v| {
+        let c = !v & mask;
+        let mut w = 0u64;
+        for (k, &t) in tau.iter().enumerate() {
+            w |= ((c >> k) & 1) << t;
+        }
+        w
+    }));
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Parse `c=1,d=0`: input channel `c` fixed to 1 (`+inf`), `d` to 0 (`-inf`).
+pub fn parse_fixed(spec: &str, n: usize) -> Result<Vec<(usize, bool)>, String> {
+    let mut out: Vec<(usize, bool)> = Vec::new();
+    for part in spec.split(',').filter(|p| !p.is_empty()) {
+        let (c, v) = part
+            .split_once('=')
+            .ok_or_else(|| format!("bad --fix item {part:?} (want c=0 or c=1)"))?;
+        let c: usize = c.parse().map_err(|_| format!("bad channel in {part:?}"))?;
+        let v = match v {
+            "0" => false,
+            "1" => true,
+            _ => return Err(format!("bad value in {part:?}")),
+        };
+        if c >= n || out.iter().any(|&(f, _)| f == c) {
+            return Err(format!("channel {c} out of range or repeated"));
+        }
+        out.push((c, v));
+    }
+    Ok(out)
+}
+
 /// Whether `set` is closed under `v -> tau(not v)` (needed for a `tau`-symmetric suffix).
 pub fn closed_under(set: &[u64], n: usize, tau: &[u8]) -> bool {
     let mask = if n == 64 { !0 } else { (1u64 << n) - 1 };
@@ -545,6 +599,14 @@ pub struct EncodeOptions {
     pub both_directions: bool,
     /// With `symmetric`, keep only one vector of each dual pair (sound for symmetric suffixes).
     pub dual_reduction: bool,
+    /// Channels (in suffix order) the first suffix layer may not use. Set to the channels of a
+    /// partial last prefix layer, so that the solver completes that layer instead of adding one
+    /// (`--merge-last`). Empty: no restriction.
+    pub first_blocked: Vec<bool>,
+    /// With `symmetric`, only the first `sym_layers` suffix layers are tied to their mirror
+    /// images; later layers are free (`--sym-layers K`). Dual reduction is then off, since an
+    /// asymmetric layer no longer sorts `v` and its dual together. `None`: every layer.
+    pub sym_layers: Option<usize>,
 }
 
 /// A CNF formula with the comparator-variable map needed to decode models.
@@ -645,6 +707,12 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
     };
     // comparator variables
     let allowed = |k: usize, i: usize, j: usize| -> bool {
+        if k == 0
+            && !opts.first_blocked.is_empty()
+            && (opts.first_blocked[i] || opts.first_blocked[j])
+        {
+            return false;
+        }
         if !opts.end_constraints {
             return true;
         }
@@ -665,7 +733,7 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
                     continue;
                 }
                 let (mi, mj) = (r(j), r(i));
-                if opts.symmetric && (mi, mj) < (i, j) {
+                if opts.symmetric && opts.sym_layers.is_none_or(|s| k < s) && (mi, mj) < (i, j) {
                     gk[i][j] = gk[mi][mj];
                 } else {
                     let v = b.var();
@@ -786,7 +854,7 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
         .copied()
         .filter(|&v| !is_sorted_vec(v, n))
         .collect();
-    if opts.symmetric && opts.dual_reduction {
+    if opts.symmetric && opts.dual_reduction && opts.sym_layers.is_none_or(|s| s >= d) {
         vecs.retain(|&v| v <= dual(v, n));
     }
     let mut window_total = 0;
@@ -898,3 +966,87 @@ pub fn assemble(prefix: &Network, perm: &[u8], suffix: &Network) -> Network {
 }
 
 pub mod cli;
+
+#[cfg(test)]
+mod fixed_tests {
+    use super::*;
+    use crate::network::batcher_odd_even;
+
+    #[test]
+    fn outputs_fixed_matches_brute_force() {
+        let full = batcher_odd_even(10);
+        let net = Network::from_layers(10, full.layers()[..4].to_vec()).unwrap();
+        for fixed in [
+            vec![],
+            vec![(3, true)],
+            vec![(0, false), (9, true)],
+            vec![(5, true), (2, true)],
+        ] {
+            let mut want: Vec<u64> = (0..1u64 << 10)
+                .filter(|&v| fixed.iter().all(|&(c, b)| ((v >> c) & 1 == 1) == b))
+                .map(|v| net.apply_bits(v))
+                .collect();
+            want.sort_unstable();
+            want.dedup();
+            assert_eq!(outputs_fixed(&net, &fixed), want, "{fixed:?}");
+        }
+        let t = reflection(10);
+        let o = outputs_fixed(&net, &[(3, true)]);
+        let c = close_under(&o, 10, &t);
+        assert!(closed_under(&c, 10, &t) && c.len() >= o.len());
+        assert_eq!(
+            parse_fixed("3=1,0=0", 10).unwrap(),
+            vec![(3, true), (0, false)]
+        );
+        assert!(parse_fixed("3=1,3=0", 10).is_err());
+    }
+
+    fn opts(depth: usize) -> EncodeOptions {
+        EncodeOptions {
+            depth,
+            symmetric: true,
+            end_constraints: true,
+            both_directions: false,
+            dual_reduction: true,
+            first_blocked: Vec::new(),
+            sym_layers: None,
+        }
+    }
+
+    #[test]
+    fn first_blocked_and_sym_layers() {
+        let n = 8;
+        let set = outputs(&green(3));
+        let mut o = opts(4);
+        let mut blocked = vec![false; n];
+        for c in [0, 3, 4, 7] {
+            blocked[c] = true;
+        }
+        o.first_blocked = blocked.clone();
+        let cnf = encode(&set, n, &o);
+        for &(k, i, j, _) in &cnf.gmap {
+            assert!(k > 0 || !(blocked[i as usize] || blocked[j as usize]));
+        }
+        // fully symmetric: every layer shares mirror variables and duals are merged
+        let full = encode(&set, n, &opts(4));
+        let shared = |c: &Cnf, layer: usize| {
+            let vars: HashSet<u32> = c
+                .gmap
+                .iter()
+                .filter(|g| g.0 == layer)
+                .map(|g| g.3)
+                .collect();
+            vars.len() < c.gmap.iter().filter(|g| g.0 == layer).count()
+        };
+        assert!((0..4).all(|k| shared(&full, k)));
+        let mut half = opts(4);
+        half.sym_layers = Some(2);
+        let part = encode(&set, n, &half);
+        assert!(shared(&part, 0) && shared(&part, 1));
+        assert!(!shared(&part, 2) && !shared(&part, 3));
+        assert!(
+            part.vectors > full.vectors,
+            "no dual reduction with free layers"
+        );
+    }
+}
