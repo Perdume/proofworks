@@ -1,0 +1,19 @@
+[package]
+name = "urlguard"
+version = "0.1.0"
+description = "WHATWG URL parser with zero dependencies, plus a detector for URLs whose host differs between WHATWG (browsers, fetch) and backend parsers (Go net/url, Python urllib)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "urlguard"
+required-features = ["std"]
