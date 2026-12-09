@@ -89,6 +89,13 @@ binary64 path in August 2026 (with `extra_shift = 9`); the Rust port keeps
 `extra_shift = 6` and also has f32, subnormal and power-of-two paths, which
 this certificate covers.
 
+The same result is a Lean 4 theorem: `zmij_f64_correct` and `zmij_f32_correct`
+in [`lean/Floatproof.lean`](../../lean/Floatproof.lean) state that for every
+positive finite bit pattern the decimal zmij prints is the shortest one that
+round-trips and the correctly rounded one among those, checked by the Lean
+kernel alone (no Mathlib, no `native_decide`; `make lean`, about 95 s on 4
+cores). [PROOF.md](PROOF.md) §7 explains it.
+
 ## 3. A corpus for anyone who writes a float printer
 
 `corpus/f64_hard.tsv.gz` (48,587 values) and `corpus/f32_hard.tsv` (5,837)

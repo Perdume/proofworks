@@ -17,9 +17,9 @@ member either; and `d` cannot end in a zero, or `d/10 · 10^(k+1)` would be a me
 *correctly rounded* when no point of its own grid `10^k` inside the interval is closer to the
 value, and an equally close one exists only if `d` is even.
 
-This is the specification of Ryu, Schubfach and zmij, and the one the C++ zmij Lean proof
-(vitaut/zmij `test/Core.lean`) states as `Shortest` and `CorrectlyRounded`, extended here by
-the `narrow` interval of powers of two. Outside powers of two the interval is at least one
+This is the specification of Ryu, Schubfach and zmij; `Shortest` and `CorrectlyRounded` are
+modelled on the predicates of the same names in the C++ zmij Lean proof (vitaut/zmij), extended
+here by the `narrow` interval of powers of two. Outside powers of two the interval is at least one
 grid step wide, so the nearest grid point always lies in it and the restriction to points of
 the interval changes nothing; at a power of two the nearest grid point can fall below the
 narrow interval, and then the nearest one inside it is the correct answer.
