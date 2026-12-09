@@ -207,20 +207,12 @@ impl Cx<'_> {
                 Value::Map(m) => Ok(Value::Map(m)),
                 Value::Str(s) => {
                     let arr: Vec<&str> = s.split(':').collect();
-                    let (mut src, mut dst, mut perm) = ("", "", "rwm");
-                    match arr.len() {
-                        3 => {
-                            perm = arr[2];
-                            dst = arr[1];
-                            src = arr[0];
-                        }
-                        2 => {
-                            dst = arr[1];
-                            src = arr[0];
-                        }
-                        1 => src = arr[0],
+                    let (src, mut dst, perm) = match arr.len() {
+                        3 => (arr[0], arr[1], arr[2]),
+                        2 => (arr[0], arr[1], "rwm"),
+                        1 => (arr[0], "", "rwm"),
                         _ => return Err(format!("confusing device mapping, please use long syntax: {s}")),
-                    }
+                    };
                     if dst.is_empty() {
                         dst = src;
                     }

@@ -48,7 +48,7 @@ pub fn run(case: &J) -> Outcome {
             yaml: String::new(),
             unsupported: e.kind == composespec::ErrorKind::Unsupported,
             error: e.message,
-            warnings: Vec::new(),
+            warnings: e.warnings.iter().map(|w| format!("warning: {}", w.message)).collect(),
         },
     }
 }

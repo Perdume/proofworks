@@ -517,16 +517,23 @@ fn load_document(cx: &mut Ctx<'_>, mc: &mut ModelCx, filename: &str, d: &YDoc, b
         DecodeError::Other(m) => err(m),
     })?;
     let Value::Map(cfg) = raw else { return Err(err("top-level object must be a mapping")) };
-    for feature in ["include", "jobs"] {
-        if cfg.contains_key(feature) {
-            return Err(Error::unsupported(match feature {
-                "include" => "the top-level `include` attribute",
-                _ => "the top-level `jobs` attribute",
-            }));
-        }
+    if cfg.contains_key("jobs") {
+        return Err(Error::unsupported("the top-level `jobs` attribute"));
     }
     let mut cfg = cx.interpolate(cfg).map_err(err)?;
     promote_aliases(&mut cfg).map_err(err)?;
+    // ApplyInclude: a null or empty list is dropped; anything else needs other files
+    match cfg.get("include") {
+        None => {}
+        Some(Value::Null) => {
+            cfg.remove("include");
+        }
+        Some(Value::Seq(items)) if items.is_empty() => {
+            cfg.remove("include");
+        }
+        Some(Value::Seq(_)) => return Err(Error::unsupported("the top-level `include` attribute")),
+        Some(v) => return Err(err(format!("`include` must be a list, got {}", gostd::fmt_verb(v, 's')))),
+    }
     // expand: processor.Apply(l.dict), then extends
     let mut dict = dict;
     apply_null_overrides(&mut dict, &d.reset_paths);

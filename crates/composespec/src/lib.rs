@@ -154,16 +154,18 @@ pub struct Error {
     pub kind: ErrorKind,
     /// The message docker compose prints (for `Config` / `MissingRequired`).
     pub message: String,
+    /// Warnings logged before the error.
+    pub warnings: Vec<Warning>,
 }
 
 impl Error {
     pub fn config(message: String) -> Error {
         let kind = missing_required(&message).unwrap_or(ErrorKind::Config);
-        Error { kind, message }
+        Error { kind, message, warnings: Vec::new() }
     }
 
     pub fn unsupported(what: &str) -> Error {
-        Error { kind: ErrorKind::Unsupported, message: alloc::format!("unsupported: {what}") }
+        Error { kind: ErrorKind::Unsupported, message: alloc::format!("unsupported: {what}"), warnings: Vec::new() }
     }
 }
 
@@ -257,10 +259,27 @@ pub struct Project {
 pub fn config(o: &Options, fs: &dyn Fs) -> Result<Project, Error> {
     let schema = schema::Schema::new();
     let mut cx = loader::Ctx::new(fs, &schema, o.env.clone(), o.cwd.clone());
-    let prep = loader::prepare(&mut cx, o)?;
-    let loaded = loader::load(&mut cx, &prep)?;
-    let mut warnings = core::mem::take(&mut cx.warnings);
-    let mut p = project::bind(loaded.dict, &loaded.name, &mut warnings).map_err(Error::config)?;
+    let mut warnings = Vec::new();
+    let r = run(&mut cx, o, fs, &mut warnings);
+    warnings.append(&mut cx.warnings);
+    let warnings: Vec<Warning> = warnings.into_iter().map(warning).collect();
+    match r {
+        Ok(mut p) => {
+            p.warnings = warnings;
+            Ok(p)
+        }
+        Err(mut e) => {
+            e.warnings = warnings;
+            Err(e)
+        }
+    }
+}
+
+fn run(cx: &mut loader::Ctx<'_>, o: &Options, fs: &dyn Fs, warnings: &mut Vec<String>) -> Result<Project, Error> {
+    let prep = loader::prepare(cx, o)?;
+    let loaded = loader::load(cx, &prep)?;
+    warnings.append(&mut cx.warnings);
+    let mut p = project::bind(loaded.dict, &loaded.name, warnings).map_err(Error::config)?;
     p.with_profiles(&prep.profiles);
     p.check_consistency().map_err(Error::config)?;
     {
@@ -288,7 +307,7 @@ pub fn config(o: &Options, fs: &dyn Fs) -> Result<Project, Error> {
             VarUse { name: l.name.clone(), value: l.value.clone(), source, path: l.path.clone() }
         })
         .collect();
-    Ok(Project { name: p.name.clone(), yaml, tree, variables, warnings: warnings.into_iter().map(warning).collect() })
+    Ok(Project { name: p.name.clone(), yaml, tree, variables, warnings: Vec::new() })
 }
 
 fn node_value(n: &emit::Node) -> Value {

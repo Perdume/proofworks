@@ -141,7 +141,7 @@ impl Volume {
     /// out, `bind`/`volume` as nested maps, `create_host_path` as a `types.OptOut`).
     pub fn encode(&self) -> Map {
         let mut m = Map::new();
-        let mut put = |m: &mut Map, k: &str, s: &str| {
+        let put = |m: &mut Map, k: &str, s: &str| {
             if !s.is_empty() {
                 m.insert(String::from(k), Value::str(s));
             }
@@ -309,7 +309,9 @@ mod tests {
         assert_eq!(v.bind, Some((String::from("z"), String::new(), true)));
         let v = parse_volume("c:\\x:/y").unwrap();
         assert_eq!(v.source, "c:\\x");
-        assert_eq!(parse_volume("a:b:c:d").unwrap_err(), "invalid spec: a:b:c:d: too many colons");
+        // the oracle splits at the colon that starts a target: source `a:b`, target `c:d`
+        let v = parse_volume("a:b:c:d").unwrap();
+        assert_eq!((v.source.as_str(), v.target.as_str()), ("a:b", "c:d"));
         let v = parse_volume("db:/var/lib/db:nocopy").unwrap();
         assert_eq!(v.volume, Some(true));
     }

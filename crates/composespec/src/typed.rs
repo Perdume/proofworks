@@ -1280,7 +1280,7 @@ pub fn marshal_any(v: &Value) -> Node {
 }
 
 /// `time.Time.Format(time.RFC3339Nano)` from the `%v` form kept by the decoder.
-fn rfc3339nano(go: &str) -> String {
+pub(crate) fn rfc3339nano(go: &str) -> String {
     // "2006-01-02 15:04:05[.frac] +0000 UTC" or "... -0700 -0700"
     let mut parts = go.split(' ');
     let date = parts.next().unwrap_or("");
