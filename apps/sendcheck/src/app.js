@@ -337,11 +337,39 @@ function renderCopy() {
   show("result", true);
 }
 
+// The artifact viewer saves files through its downloads capability (a page
+// in its frame cannot start a download itself); the standalone page uses a
+// blob link. use() is asked once, early, because it can take a while.
+let downloadsNs;
+function downloads() {
+  if (downloadsNs === undefined) {
+    const use = window.claude && window.claude.use;
+    downloadsNs = use ? Promise.resolve(use("downloads")).catch(() => null) : Promise.resolve(null);
+  }
+  return downloadsNs;
+}
+
+function downloadNote(text) {
+  let p = document.getElementById("download-note");
+  if (!p) {
+    p = el("p", { id: "download-note", class: "caution-note" });
+    $("result").append(p);
+  }
+  p.textContent = text;
+}
+
 async function download() {
   const { data, name } = current.copy;
-  const dl = await window.claude?.use?.("downloads");
+  const dl = await downloads();
   if (dl) {
-    await dl.save({ filename: name, data });
+    try {
+      await dl.save({ filename: name, data });
+    } catch (e) {
+      const code = e && e.code;
+      if (code === "declined") return;
+      if (code === "rate_limited") downloadNote("저장 확인 창이 이미 떠 있어요. 잠시 뒤 다시 눌러 주세요.");
+      else downloadNote("이 화면에서는 사본을 저장하지 못했어요. 단독판(sendcheck.html)을 내려받아 열면 바로 저장돼요." + (code ? ` (${code})` : ""));
+    }
     return;
   }
   const blob = new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -388,6 +416,7 @@ function init() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
   startWorker();
+  downloads();
   ready.catch((e) => fail("이 브라우저에서는 점검 엔진을 시작하지 못했어요. 최신 크롬·엣지·사파리·파이어폭스에서 열어 주세요. (" + e.message + ")"));
 }
 
