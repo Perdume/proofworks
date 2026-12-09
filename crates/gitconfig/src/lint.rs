@@ -265,6 +265,16 @@ pub enum Hazard {
     /// `http.<url>` (research/gitconfig/credential; see
     /// [`crate::credential`]).
     CredentialGlob,
+    /// An alias that `git <alias>` cannot run (see [`alias_run`]): its
+    /// value does not split (an unclosed quote), starts with a global
+    /// option that changes the environment (`--no-pager`, `-P`,
+    /// `--git-dir=...`, `-C dir`: write `!git --no-pager log` instead) or
+    /// one git does not know, holds only options, runs itself, loops
+    /// through other aliases, or runs the empty string (an empty value, or
+    /// one that starts with a quoted space). Also an alias that starts with
+    /// `--exec-path` or `--html-path`, which print a path and run nothing
+    /// else (research/gitconfig/aliasdefs).
+    BadAlias,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -288,9 +298,8 @@ impl Hazard {
         use Hazard::*;
         match self {
             BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort
-            | OptionalPath | MissingPath | MissingCommand | ValuelessCrash | RewritesEveryUrl => {
-                Severity::Breaks
-            }
+            | OptionalPath | MissingPath | MissingCommand | ValuelessCrash | RewritesEveryUrl
+            | BadAlias => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope
             | ShadowedInsteadOf | CredentialGlob => Severity::Silent,
@@ -374,6 +383,7 @@ impl Hazard {
             CredentialGlob => {
                 "* without scheme://: git compares the host as text and never matches"
             }
+            BadAlias => "git cannot run this alias: it stops before running a command",
         }
     }
 }
@@ -501,6 +511,18 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
     }
 
     let shadowed = crate::remote::shadowed_rules(new.entries());
+    // Each alias's last definition, by lower-case name.
+    let mut aliases = alloc::collections::BTreeMap::new();
+    for (i, e) in new.entries().iter().enumerate() {
+        if let (b"alias", None) = (e.section(), e.subsection()) {
+            aliases.insert(e.name().to_ascii_lowercase(), i);
+        }
+    }
+    let alias_lookup = |n: &[u8]| {
+        aliases
+            .get(&n.to_ascii_lowercase())
+            .and_then(|&i| new.entries()[i].value())
+    };
     for (i, raw) in doc.entries.iter().enumerate() {
         let e = &new.entries()[i];
         if let (b"url", Some(base), b"insteadof" | b"pushinsteadof") =
@@ -595,6 +617,11 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if let (b"alias", None) = (e.section(), e.subsection()) {
             if builtin_command(e.name()).is_some() {
                 push(at, Hazard::ShadowedAlias);
+            } else if e.value().is_some()
+                && aliases.get(&e.name().to_ascii_lowercase()) == Some(&i)
+                && alias_run(alias_lookup, e.name(), false).is_some()
+            {
+                push(at, Hazard::BadAlias);
             }
         }
         match color_slot(e.section(), e.subsection(), e.name()) {
@@ -1340,6 +1367,8 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
     false
 }
 
+mod alias;
+pub use alias::{AliasFailure, AliasRun, alias_run, split_cmdline};
 mod choices;
 mod commands;
 mod keys;
@@ -2010,6 +2039,7 @@ mod tests {
             RewritesEveryUrl,
             ShadowedInsteadOf,
             CredentialGlob,
+            BadAlias,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -2022,7 +2052,7 @@ mod tests {
             .iter()
             .filter(|h| h.severity() == Severity::Breaks)
             .count();
-        assert_eq!(breaks, 11);
+        assert_eq!(breaks, 12);
         assert_eq!(PlaintextPassword.severity(), Severity::Secret);
         assert_eq!(IgnoredUrlSection.severity(), Severity::Silent);
     }

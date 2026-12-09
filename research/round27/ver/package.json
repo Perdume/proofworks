@@ -1,0 +1,7 @@
+{
+  "name": "semverreq-oracle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "npm semver range oracle probe (round 27)",
+  "dependencies": { "semver": "7.8.6" }
+}

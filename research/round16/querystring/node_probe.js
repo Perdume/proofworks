@@ -1,6 +1,6 @@
 const fs = require("fs");
 const querystring = require("querystring");
-const data = JSON.parse(fs.readFileSync("/tmp/probe_r16/qs/cases.json", "utf8"));
+const data = JSON.parse(fs.readFileSync(require("path").join(__dirname, "cases.json"), "utf8"));
 const outQS = {}, outUSP = {};
 for (const [name, q] of Object.entries(data.cases)) {
   // legacy querystring.parse (sep '&', eq '=')
@@ -21,6 +21,6 @@ for (const [name, q] of Object.entries(data.cases)) {
     outUSP[name] = norm;
   } catch (e) { outUSP[name] = "ERR:" + e.name; }
 }
-fs.writeFileSync("/tmp/probe_r16/qs/o_node.json",
+fs.writeFileSync(require("path").join(__dirname, "o_node.json"),
   JSON.stringify({ "node querystring.parse": outQS, "node URLSearchParams": outUSP }));
 console.log("node done");

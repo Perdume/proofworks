@@ -136,18 +136,60 @@ fn thousand_random_images() {
 
 #[test]
 fn threaded_equals_single_threaded() {
+    threaded_case::<u16>(&mut |r| r.next() as u16);
+    threaded_case::<u8>(&mut |r| r.next() as u8);
+}
+
+fn threaded_case<T: Pixel + PartialEq>(make: &mut dyn FnMut(&mut Rng) -> T) {
     let mut rng = Rng(77);
     for &(w, h) in &[(1usize, 1usize), (37, 3), (130, 61), (257, 100)] {
-        let src: Vec<u16> = (0..w * h).map(|_| rng.next() as u16).collect();
+        let src: Vec<T> = (0..w * h).map(|_| make(&mut rng)).collect();
         for &size in SIZES {
-            let mut a = vec![0u16; w * h];
-            let mut b = vec![0u16; w * h];
+            let mut a = vec![T::default(); w * h];
+            let mut b = vec![T::default(); w * h];
             medianet::median_filter(&src, &mut a, w, h, size).unwrap();
             for threads in [0, 1, 2, 3, 7] {
-                b.fill(0);
+                b.fill(T::default());
                 medianet::median_filter_threads(&src, w, &mut b, w, w, h, size, Method::Auto, threads).unwrap();
                 assert_eq!(a, b, "{w}x{h} {size:?} threads={threads}");
             }
         }
     }
+}
+
+/// 3x3 on every code path for every width from 1 to 200 and heights 1 to 4: covers each
+/// position of the right edge inside a 16-, 32- and 64-lane vector, the partial last
+/// vector, and the overlapped last vector of the portable rows.
+#[test]
+fn k3_every_width_to_200() {
+    let mut rng = Rng(31);
+    let dims: Vec<(usize, usize)> = (1..=200).flat_map(|w| (1..=4).map(move |h| (w, h))).collect();
+    for (w, h) in dims {
+        let range = [2u64, 3, 256][(w + h) % 3];
+        let src: Vec<u8> = (0..w * h).map(|_| (rng.next() % range) as u8).collect();
+        let mut want = vec![0u8; w * h];
+        median_filter_ref(&src, &mut want, w, h, KernelSize::K3);
+        for &method in METHODS {
+            for &isa in ISAS {
+                let mut got = vec![0u8; w * h];
+                match median_filter_on(&src, w, &mut got, w, w, h, KernelSize::K3, method, isa) {
+                    Ok(()) => assert_eq!(got, want, "{w}x{h} {method:?} {isa}"),
+                    Err(medianet::Error::Unsupported) => {}
+                    Err(e) => panic!("{e}"),
+                }
+            }
+        }
+    }
+}
+
+/// Rows wider than one strip of the portable 3x3 path (2048 bytes): strip boundaries, the
+/// widened last strip, and strides with padding, for every pixel width.
+#[test]
+fn k3_wide_rows_cross_strips() {
+    let widths =
+        [255usize, 256, 257, 511, 512, 513, 1023, 1024, 1025, 2047, 2048, 2049, 2111, 2112, 2113, 4096, 4161, 5000];
+    check::<u8>(&mut |r| r.next() as u8, &widths.map(|w| (w, 3)), 11);
+    check::<u16>(&mut |r| r.next() as u16, &widths.map(|w| (w, 3)), 12);
+    check::<f32>(&mut |r| (r.next() % 1000) as f32 - 500.0, &widths.map(|w| (w, 2)), 13);
+    check::<f64>(&mut |r| (r.next() % 1000) as f64 / 7.0, &widths.map(|w| (w, 2)), 14);
 }

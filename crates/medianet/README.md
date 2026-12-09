@@ -9,11 +9,13 @@ images, built from min/max kernels that are machine-checked with the 0-1 princip
   [`kernels/*.mm`](kernels). `medianet verify` checks each one on *every* admissible 0-1
   input (2^25 vectors for the 25-input network in 0.09 s), and `build.rs` generates the
   SIMD code from the same files, so the code that runs is the code that was proved.
-- **Fast.** One core of a 4 vCPU Xeon (AVX-512): 5x5 `u8` at 1,808 Mpix/s, 1.65x
-  OpenCV 5.1's `cv::medianBlur` on the same machine; 7x7 `u8` 27x. OpenCV stays ahead
-  on 3x3 `u8` (0.74x); see the table below.
-- **Safe.** `unsafe` is denied crate-wide except in `src/dispatch.rs`, which only calls
-  `#[target_feature]` functions after `is_x86_feature_detected!`.
+- **Fast.** One core of a 4 vCPU Xeon (AVX-512): 3x3 `u8` at 9,772 Mpix/s and 5x5 `u8`
+  at 2,063 Mpix/s, 1.7x and 1.9x OpenCV 5.1's `cv::medianBlur` on the same machine;
+  7x7 `u8` 26x. Every window and type OpenCV supports is faster, except 5x5 `f32` on
+  CPUs without AVX-512 (0.9x); see the tables below.
+- **Safe.** `unsafe` is denied crate-wide except in `src/dispatch.rs`, which calls
+  `#[target_feature]` functions after `is_x86_feature_detected!` and holds the
+  bounds-checked vector loads, stores and prefetch those functions use.
 
 ```rust
 use medianet::{median_filter, KernelSize};
@@ -41,16 +43,23 @@ Two strategies, chosen by `Method::Auto`:
 
 | window | strategy | kernels | live min/max ops per pixel |
 |---|---|---|---:|
-| 3x3, 16/32/64-bit pixels | direct: one median network per window | `median9` | 30 |
-| 3x3, 8-bit pixels | separable: sort each column once, then select from 3 sorted columns | `sort3` + `sel3x3` | 6 + 12 = 18 |
+| 3x3 | separable: sort each column once, then select from 3 sorted columns | `sort3` + `sel3x3` | 6 + 12 = 18 |
 | 5x5 | separable | `sort5` + `sel5x5` | 18 + 86 = 104 |
 | 7x7 | separable | `sort7` + `sel7x7` | 32 + 250 = 282 |
 
-For reference, OpenCV's 5x5 kernel is the 85-comparator network with 146 live ops per
-pixel (`kernels/median25.mm`, also available here as `Method::Direct`), and the best known
-49-input median network costs 410. Each column sort is reused by the k windows that
-contain that column, the arrangement of classic FPGA median filters (J. L. Smith,
-*Implementing Median Filters in XC4000E FPGAs*, Xilinx Xcell 23, 1996).
+`Method::Direct` runs one median network per window instead: `median9` (30 ops, OpenCV's
+3x3 network) or `median25` (146 ops, OpenCV's 5x5 network); the best known 49-input median
+network costs 410. Each column sort is reused by the k windows that contain that column,
+the arrangement of classic FPGA median filters (J. L. Smith, *Implementing Median Filters
+in XC4000E FPGAs*, Xilinx Xcell 23, 1996).
+
+On AVX-512 and AVX2 the 3x3 filter works one output row at a time and never stores the
+sorted columns: it sorts the three columns of one vector of pixels in registers, gets the
+left and right neighbour columns by shifting those sorted vectors one pixel against the
+previous and next vector (`valignq` + `vpalignr` and friends), runs `sel3x3`, and writes
+the row. Each source row is loaded three times (from cache) and each output row stored once; the row two
+below is prefetched. The other windows and the portable path sort columns into an
+L1-sized strip buffer and select from it.
 
 The 7x7 kernel cannot be checked on all 2^49 inputs. It is verified compositionally:
 `sort7` is a sorting network (2^7 vectors) and `sel7x7` returns the median for every input
@@ -66,31 +75,43 @@ shrinks the result from 98 to 86 ops (5x5) and from 294 to 250 (7x7).
 
 ## Throughput
 
-`medianet bench 4096 4096`, one thread, Mpix/s, 4 vCPU Intel Xeon 2.3 GHz (AVX-512BW),
-`Method::Auto`. OpenCV 5.1.0 (`opencv-python-headless`, `cv2.setNumThreads(1)`) on the
-same machine. This shared VM drifts by 15-30% from minute to minute, so medianet and OpenCV
-runs were interleaved (4 rounds, each medianet cell best of 5 x 9 runs, each OpenCV cell
-best of 7 x 4 runs) and the table keeps the best of each.
+One thread, Mpix/s, 4096x4096, on a 4 vCPU KVM guest of an Intel Xeon (Granite Rapids,
+2.3 GHz nominal, 2 MB L2 per core, AVX-512BW), `Method::Auto`, against OpenCV 5.1.0
+(`opencv-python-headless`, `cv2.setNumThreads(1)`) in the same process on the same numpy
+arrays. This shared VM drifts by 15-30% from minute to minute, so
+[`research/medianet/bench/interleaved.py`](../../research/medianet/bench/interleaved.py)
+`--rounds 7` alternates the contenders case by case; the table keeps each contender's best
+round and gives the per-round ratio's median in parentheses. OpenCV has no AVX-512 code for
+`medianBlur` and does not use IPP for it here (same speed with either disabled), so the
+AVX2 column is the like-for-like comparison.
 
-| window | type | medianet (AVX-512) | medianet (AVX2) | OpenCV 5.1 | ratio (AVX-512) |
-|---|---|---:|---:|---:|---:|
-| 3x3 | u8  | 4,654 | 3,037 | 6,287 | 0.74 |
-| 3x3 | u16 | 1,949 | 1,799 | 1,234 | 1.58 |
-| 3x3 | f32 |   884 |   826 |   752 | 1.18 |
-| 5x5 | u8  | 1,808 | 1,692 | 1,098 | 1.65 |
-| 5x5 | u16 |   838 |   803 |   484 | 1.73 |
-| 5x5 | f32 |   450 |   373 |   323 | 1.39 |
-| 7x7 | u8  |   743 |   682 |  27.0 | 27.5 |
-| 7x7 | u16 |   370 |   354 | n/a (8-bit only) | |
-| 7x7 | f32 |   215 |   161 | n/a | |
+| window | type | OpenCV 5.1 | medianet AVX-512 | ratio | medianet AVX2 | ratio |
+|---|---|---:|---:|---:|---:|---:|
+| 3x3 | u8  | 5,733 | 9,772 | 1.70 (1.74) | 9,342 | 1.63 (1.66) |
+| 3x3 | u16 | 3,668 | 4,708 | 1.28 (1.26) | 4,543 | 1.24 (1.19) |
+| 3x3 | f32 | 1,364 | 1,513 | 1.11 (1.07) | 1,603 | 1.17 (1.08) |
+| 5x5 | u8  | 1,097 | 2,063 | 1.88 (1.84) | 1,902 | 1.73 (1.71) |
+| 5x5 | u16 |   593 |   924 | 1.56 (1.54) |   872 | 1.47 (1.45) |
+| 5x5 | f32 |   436 |   459 | 1.05 (1.06) |   389 | 0.89 (0.90) |
+| 7x7 | u8  |  31.3 |   800 | 25.6 (26.6) |   754 | 24.1 (25.0) |
+| 7x7 | u16 | n/a (8-bit only) | 383 | | 356 | |
+| 7x7 | f32 | n/a | 234 | | 160 | |
 
-All four cores (`median_filter_threads`, AVX-512, `u8`): 3x3 10,578, 5x5 5,550,
-7x7 2,419 Mpix/s.
+The 7x7 `u16`/`f32` cells come from `medianet bench 4096 4096`. Smaller images fit in L2
+and the 3x3 ratios grow; larger ones are bound by memory bandwidth that other tenants of
+this VM share, so their ratios move between sessions (1080p `u8` ranged from 0.9x to 1.6x
+before the prefetch was added). 3x3, AVX-512, median per-round ratio, 7 rounds:
 
-OpenCV's 3x3 `u8` path loads its 9 inputs straight from the source rows; medianet copies
-each row once into a padded ring buffer (for the replicate border) and, for 8-bit pixels,
-writes the sorted columns to a buffer between the two stages. That traffic, not the
-min/max count (18 ops per pixel against OpenCV's 30), is what it loses on.
+| image | u8 | u16 | f32 |
+|---|---:|---:|---:|
+| 640x480   | 1.87 | 1.71 | 1.53 |
+| 1920x1080 | 1.34 | 1.34 | 1.27 |
+| 3840x2160 | 1.53 | 1.42 | 1.22 |
+| 4096x4096 | 1.74 | 1.26 | 1.07 |
+
+Outputs are byte-identical to OpenCV for every `u8` and `u16` cell above (checked by the
+same script before timing). All four cores (`median_filter_threads`, AVX-512, `u8`):
+3x3 20,975, 5x5 5,349, 7x7 2,412 Mpix/s.
 
 Rust alternatives for comparison: `imageproc::filter::median_filter` uses a sliding
 histogram (Huang, O(r) per pixel); the phase-0 probe measured that family at 36-44 Mpix/s
@@ -100,8 +121,10 @@ for 5x5 `u8` on this machine.
 
 `make verify` (from this directory, or `make verify.medianet` at the repository root):
 unsafe audit, `no_std` and `wasm32` builds, exhaustive verification of every kernel with
-its live-op header rechecked, and the differential tests (every type x size x method x ISA
-path against the sort-based reference, plus 1,000 random images). `make verify-full` adds
+its live-op header rechecked, and the differential tests against the sort-based reference:
+every type x size x method x ISA path, every 3x3 width from 1 to 200 (each vector-tail
+case) and widths up to 5,000 (strip boundaries), threaded against single-threaded, plus
+1,000 random images. `make verify-full` adds
 the throughput floor (5x5 `u8` >= 396 Mpix/s) and re-proves the DRAT lower-bound
 certificates of `research/medianet/exact/certs/`.
 
