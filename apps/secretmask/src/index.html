@@ -96,7 +96,7 @@
     <table class="kinds">
       <thead><tr><th>종류</th><th>찾는 방법</th></tr></thead>
       <tbody>
-        <tr><td>GitHub 토큰</td><td>ghp_ 같은 머리말 뒤 36자. 끝 6자리가 앞 30자의 검증 숫자(CRC-32)와 맞는지 확인해요. 한 글자만 바뀌어도 알아봐요.</td></tr>
+        <tr><td>GitHub 토큰</td><td>ghp_ 같은 머리말 뒤 36자. 끝 6자리가 앞 30자의 검증 숫자(CRC-32)와 맞는지 확인해요. 한 글자만 바뀌어도 알아봐요. GitHub 앱 설치 토큰의 새 형식(ghs_앱번호_JWT)도 찾아요.</td></tr>
         <tr><td>npm 토큰</td><td>npm_ 뒤 36자. GitHub과 같은 방식의 검증 숫자가 맞으면 진짜형이에요.</td></tr>
         <tr><td>개인 키(PEM)</td><td>-----BEGIN … PRIVATE KEY----- 블록. 본문을 풀어 키 구조와 길이가 맞는지 확인해요. 줄여 쓴 예시(… 로 끝나는 본문)는 예시로 봐요.</td></tr>
         <tr><td>JWT</td><td>점으로 나뉜 세 부분 중 머리 부분을 풀어 서명 방식(alg)이 적혀 있는지 확인해요. jwt.io 예시 토큰은 예시로 봐요.</td></tr>
