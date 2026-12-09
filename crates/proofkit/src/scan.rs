@@ -652,20 +652,22 @@ struct Place {
 }
 
 /// Places of the hazards in a document, and its twin: the document with every
-/// `NaN`, `Infinity` and `-Infinity` literal replaced by `[]` and spaces (the
-/// same length, so the same offsets and lines). An empty array is valid
-/// exactly where Python's json module takes one of those literals, where a
-/// value stands and nowhere else: `0` would also make `1NaN` and `-NaN`
-/// valid, and a string would make `{NaN: 1}` valid, and Python refuses all
-/// three. This only locates: which hazards a document has is the engine's
-/// answer, and numbers are classified by the engine.
+/// `NaN`, `Infinity` and `-Infinity` literal replaced by a `0` between spaces
+/// (the same length, so the same offsets and lines). That is valid exactly
+/// where Python's json module takes one of those literals, where a value
+/// stands and nowhere else: a `0` without the space before it would also make
+/// `1NaN` and `-NaN` valid, and a string would make `{NaN: 1}` valid, and
+/// Python refuses all three. It also nests no deeper than the document does,
+/// which an empty array in the literal's place would. This only locates:
+/// which hazards a document has is the engine's answer, and numbers are
+/// classified by the engine.
 fn json_places(doc: &[u8]) -> (Vec<Place>, Vec<u8>) {
     use jsonguard::NumberKind;
     let mut places: Vec<Place> = Vec::new();
     let mut twin = doc.to_vec();
     let mut blank = |from: usize, len: usize| {
-        twin[from..from + 2].copy_from_slice(b"[]");
-        twin[from + 2..from + len].fill(b' ');
+        twin[from..from + len].fill(b' ');
+        twin[from + 1] = b'0';
     };
     let mut record = |hazard: &'static str, line: usize, token: &[u8]| match places.iter_mut().find(|p| p.hazard == hazard) {
         Some(place) => place.count += 1,
@@ -1608,6 +1610,10 @@ mod tests {
         assert!(rules_of("json", "{\"x\": \"NaN\", \"y\": \"Infinity\"}").is_empty());
         // A surrogate escape without its pair.
         assert_eq!(rules_of("json", "[\"ok \\ud83d\\ude00\",\n \"\\ud83d\"]"), [("json/lone-surrogate".to_string(), Some(2), Severity::High)]);
+        // The literal as deep as the engine reads: still compared, and one level further it is not.
+        let nested = |levels: usize| format!("{}\nNaN{}", "[".repeat(levels), "]".repeat(levels));
+        assert_eq!(rules_of("json", &nested(128)), [("json/nan-infinity-literal".to_string(), Some(2), Severity::Medium)]);
+        assert_eq!(rules_of("json", &nested(129)), [("json/not-checked".to_string(), Some(1), Severity::Medium)]);
     }
 
     #[test]
