@@ -5,8 +5,10 @@ import Sortnet.ZeroOne
 
 `check n layers` decides whether the network `layers.flatten` sorts all 0-1 inputs on `n`
 channels, and `check_sound` proves that a `true` answer means the network sorts every input
-(via the 0-1 principle). The checker is written for speed so that `native_decide` can run it
-on 32-channel networks; nothing about its strategy is trusted, only the theorem.
+(via the 0-1 principle). This checker is shaped for compiled code (`#eval`, or `native_decide`
+with `precompileModules`): about 5 s for a 32-channel network. The proofs of the shipped networks
+use the kernel checker `kcheck` (`Sortnet.KChecker`) instead, so that they need no
+`native_decide`; nothing about either checker's strategy is trusted, only its theorem.
 
 **Strategy** (the same reduction as `crates/sortnet/src/verify.rs`).
 
