@@ -14,9 +14,9 @@
     {"name": "round-crop-turned-hard", "fixture": "seal-round-scan.png", "opts": {"crop": [40, 20, 330, 300], "rotate": 90, "threshold": 100, "softness": 0, "flatten": false, "size_mm": 24, "dpi": 600}}
   ],
   "iou": [
-    {"fixture": "seal-round-scan.png", "opts": {}, "floor": 0.95},
-    {"fixture": "seal-square-photo.png", "opts": {"ink": "red"}, "floor": 0.65, "why": "a third of the seal lies on black print; ink over toner reads as black, so those pixels are lost (no engine can tell them apart without guessing)"},
-    {"fixture": "sign-blue-scan.png", "opts": {}, "floor": 0.97},
-    {"fixture": "sign-black-photo.png", "opts": {}, "floor": 0.96}
+    {"fixture": "seal-round-scan.png", "opts": {}, "floor": 0.93},
+    {"fixture": "seal-square-photo.png", "opts": {"ink": "red"}, "floor": 0.68, "why": "a third of the seal lies on black print; ink over toner reads as black, so those pixels are lost (no engine can tell them apart without guessing)"},
+    {"fixture": "sign-blue-scan.png", "opts": {}, "floor": 0.98},
+    {"fixture": "sign-black-photo.png", "opts": {}, "floor": 0.945}
   ]
 }

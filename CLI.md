@@ -52,7 +52,7 @@ Try 'tarsync --help'.
 
 ## `--json`
 
-아래 형식을 쓰는 도구는 처음 통일한 24개, globdiff, lockdiff, unorm, textmeasure와 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
+아래 형식을 쓰는 도구는 처음 통일한 24개, globdiff, lockdiff, unorm, emailguard, textmeasure와 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
 
 ```
 $ numguard detect --json 010

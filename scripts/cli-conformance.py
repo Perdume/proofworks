@@ -166,6 +166,8 @@ JSON_CASES = [
     ("textmeasure", ["scan", "--json", NASTY + "\u200b\U000E0041", "ok"]), ("textmeasure", ["graphemes", "--json", NASTY]),
     ("textmeasure", ["fit", "--json", "--unit", "width", "--max", "2", NASTY, "a"]),
     ("unorm", ["compare", "--json", NASTY, "a"]), ("unorm", ["explain", "-f", "nfd", "--json", NASTY + "\u00e9"]),
+    ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
+    ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
 ]
 
 
