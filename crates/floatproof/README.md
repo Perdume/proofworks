@@ -5,8 +5,11 @@ pattern, checked certificates that two production f64/f32 printers, the
 one inside serde_json (`zmij` 1.0.23) and the one inside ssrJSON (`xjb`),
 print the shortest round-trip decimal for every finite input, and
 certificates that Go 1.27's float printing and parsing (`strconv`, fast
-unrounded scaling) are exact, and a certificate that SQLite 3.55's
-`CAST(CAST(x AS TEXT) AS REAL)` returns every finite double.
+unrounded scaling) are exact, a certificate that SQLite 3.55's
+`CAST(CAST(x AS TEXT) AS REAL)` returns every finite double, and a proof
+that all 36 integer <-> float conversions of Rust's `compiler_builtins`
+(what `u128 as f64`, `f64 as i128` and every `f128` cast call) are correct
+for every argument.
 No dependencies, `no_std` + `alloc`, `#![forbid(unsafe_code)]`, builds for
 wasm32.
 
@@ -180,7 +183,59 @@ rejected. Real SQLite 3.55.0 (both product branches) agrees with the model on
 every certificate value, the f64 corpus, 10,000,000 random values printed and
 read back and 100,000,000 random decimal strings (`make verify-full`).
 
-## 6. A corpus for anyone who writes a float printer
+## 6. Rust's integer <-> float conversions (compiler-builtins)
+
+When the target has no instruction, `as` between integers and floats calls
+`compiler_builtins` (`src/float/conv.rs`): every 128-bit integer <-> float
+cast and every `f128` cast on x86-64, the 64-bit ones on 32-bit targets.
+Mara Bos's branch-free rewrite (2022) is tested upstream by hand-picked
+values and random samples. Here every function is proved for every
+argument: integer -> float rounds to nearest, ties to even, and float ->
+integer truncates and saturates exactly as Rust's `as` says; no operation
+on the path overflows. Pinned: compiler_builtins 0.1.160 (the copy in
+rustc 1.97 has the same code). Method: [PROOF.md section 11](PROOF.md).
+
+| | f32 | f64 | f128 |
+|---|---|---|---|
+| u32 -> | `__floatunsisf` proved | `__floatunsidf` proved | `__floatunsitf` proved |
+| u64 -> | `__floatundisf` proved | `__floatundidf` proved | `__floatunditf` proved |
+| u128 -> | `__floatuntisf` proved | `__floatuntidf` proved | `__floatuntitf` proved |
+| i32 -> | `__floatsisf` proved | `__floatsidf` proved | `__floatsitf` proved |
+| i64 -> | `__floatdisf` proved | `__floatdidf` proved | `__floatditf` proved |
+| i128 -> | `__floattisf` proved | `__floattidf` proved | `__floattitf` proved |
+| -> u32 | `__fixunssfsi` proved | `__fixunsdfsi` proved | `__fixunstfsi` proved |
+| -> u64 | `__fixunssfdi` proved | `__fixunsdfdi` proved | `__fixunstfdi` proved |
+| -> u128 | `__fixunssfti` proved | `__fixunsdfti` proved | `__fixunstfti` proved |
+| -> i32 | `__fixsfsi` proved | `__fixdfsi` proved | `__fixtfsi` proved |
+| -> i64 | `__fixsfdi` proved | `__fixdfdi` proved | `__fixtfdi` proved |
+| -> i128 | `__fixsfti` proved | `__fixdfti` proved | `__fixtfti` proved |
+
+Counterexamples: none. Two independent proofs of each function:
+
+* a case-split certificate (`proofs/conv/intconv.cert`, 5,589 classes):
+  inside each class every shift is constant, so the transcription runs
+  exactly over BDDs and is compared with the specification built from its
+  definition. `floatproof conv-cert check` re-derives it in 0.2 s and a
+  separate Python implementation (own transcription, BDDs and
+  specification) reprints it byte for byte in 4 s;
+* z3 on 36 SMT-LIB queries generated from the same transcription against
+  the SMT-LIB floating-point theory (`proofs/conv/*.smt2`): all `unsat`,
+  3 min 39 s.
+
+11 injected defects (rounding, sticky and round bits, exponent, saturation,
+NaN, sign) are each rejected by both. All 2^32 arguments of the 12
+functions that take 32 bits agree with the specification. The pinned crate,
+the running toolchain's own symbols and `as` (x86-64 instructions for
+64-bit and narrower) agree with the specification on every class boundary
+and on 100,000,000 random arguments per function
+([research/floatproof/intconv](../../research/floatproof/intconv)).
+
+.NET's `UInt128`/`Int128` conversions credit the same author but are a
+different algorithm (a port of `floatconv`'s `u128_to_f64_round`, which
+adds two doubles). Its four `double` conversions are proved separately with
+z3 in research/floatproof/intconv/dotnet.
+
+## 7. A corpus for anyone who writes a float printer
 
 `corpus/f64_hard.tsv.gz` (48,587 values) and `corpus/f32_hard.tsv` (5,837)
 hold, for every binade, the significands whose exact decimal expansion sits
@@ -216,6 +271,9 @@ floatproof gouscale-cert f32-all             Go model vs certified zmij model, a
 floatproof sqlite-cert gen|check|mutate|counts [DIR]   SQLite 3.55 REAL <-> TEXT (SQLITE.md)
 floatproof sqlite-cert values|lines          certificate values; model answers to harness lines
 floatproof sqlite-cert render-digest|parse-digest N SEED   model side of the random harness runs
+floatproof conv-cert gen|check|mutate [DIR] integer <-> float conversions: case-split certificate
+floatproof conv-cert smt|smt-check [DIR]     the z3 queries
+floatproof conv-cert exhaustive [DIR] [STRIDE]  32-bit arguments vs the specification
 floatproof corpus [DIR] [f32|f64]            rebuild the boundary-hard corpus
 ```
 
@@ -230,11 +288,15 @@ mutations rejected, the token alignment, the real zmij 1.0.23 source
 linked in the default configuration (needs the cargo cache or
 static.crates.io; without them it fails as UNVERIFIED), and the four Go
 certificates with lemma U, cross-checks, 8/8 mutations and their Python
-checker, and the SQLite certificate with lemma W, cross-checks, 8/8
-mutations and its Python checker. `make verify-full`
+checker, the SQLite certificate with lemma W, cross-checks, 8/8
+mutations and its Python checker, and the conversion certificate (Rust and
+Python), its 11/11 mutations, the z3 queries regenerated byte for byte and
+every 256th 32-bit argument. `make verify-full`
 adds the real-crate harness (zmij, half), nightly std `f16`,
 numpy/ml_dtypes, the f64 corpus rebuild, the printer differential, the link
 in the other five build configurations, other languages' printers on the
-corpus (research/floatproof/oracles/langs), the xjb C++ harness and the
-real-Go oracle for the uscale certificates (go1.27.5) and the real SQLite
-3.55.0 harness (amalgamation pinned by SHA3, built twice).
+corpus (research/floatproof/oracles/langs), the xjb C++ harness, the
+real-Go oracle for the uscale certificates (go1.27.5), the real SQLite
+3.55.0 harness (amalgamation pinned by SHA3, built twice), all 2^32
+arguments of the 32-bit conversions, z3 on the conversion queries and their
+mutants, and the compiler-builtins harness.

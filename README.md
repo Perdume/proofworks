@@ -187,7 +187,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [gitconfig](crates/gitconfig) | git 바이너리와 바이트 단위로 같게 읽고 쓰는 .gitconfig 파서·편집기·doctor |
 | [ignorespec](crates/ignorespec) | git과 모든 경로를 같게 판정하는 gitignore 매처 + 적합성 스위트 |
 | [ecfg](crates/ecfg) | EditorConfig 코어(글롭·root 워크·속성 해석), 공식 구현과 일치 |
-| [globdiff](crates/globdiff) | 이 글롭이 이 경로에 맞는가: minimatch 9/10/11·picomatch 2/4·bash·gitignore·EditorConfig·Python fnmatch/pathlib/glob·Go path/filepath·.dockerignore 각각의 답(실제 프로그램 94만 답과 일치) + 불일치 표 |
+| [globdiff](crates/globdiff) | 이 글롭이 이 경로에 맞는가: minimatch 9/10/11·picomatch 2/4·bash·gitignore·EditorConfig·Python fnmatch/pathlib/glob·Go path/filepath·.dockerignore·GitHub Actions `paths`/`branches` 필터·CODEOWNERS 각각의 답(실제 프로그램 94만 답과 일치, GitHub 답은 github.com에서 워크플로 실행 1,247회로 기록한 8,600여 답과 일치) + 불일치 표, `list -d gha --filter paths`로 워크플로가 도는지 판정 |
 | [dotenv-canon](crates/dotenv-canon) | 6개 .env 로더가 같게 읽는 문법: 엄격 파서, 정규 포매터, 런타임별 린트 |
 | [tomlguard](crates/tomlguard) | TOML 1.0/1.1 버전 고정 파서 + 1.1→1.0 다운그레이드 + 이식성 린트 |
 | [yamlguard](crates/yamlguard) | yaml-test-suite 402개 사례를 전부 맞히는 YAML 1.2 파서(이벤트·노드 트리·core schema JSON) + 별칭 폭탄·깊이 한도, 참조 파서·libfyaml·eemeli/yaml과 차분 검증. `yamlguard readers`: PyYAML·Psych·SnakeYAML·go-yaml·kubectl·compose·js-yaml·GitHub Actions 등 리더 13종이 같은 파일을 어떻게 다르게 읽는지(`no`, `010`, `1:30`, 날짜, `<<`, 중복 키, `on:`) 위치별로 보고, 실제 라이브러리 기록 49,452건 중 49,449건과 바이트 단위 일치 |
@@ -292,6 +292,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [maskcheck](crates/maskcheck) | **가린 사진·PDF가 정말 가려졌나** 판정 엔진: 사진 상자가 불투명인지(JPEG 잡음 문턱 1.3), 아니면 반투명·모자이크(블록 크기)·흐림인지, 손대지 않은 상자 찾기, 가리기 전 EXIF 썸네일 대조. PDF 칠하기 기록에서 덮개 밑 글자·반투명 덮개·그림 위 덮개(픽셀 남음)·가린 스캔 위 OCR 글자층·적용 안 한 Redact, 증분 저장 이전 판(difflib와 같은 단계). 숨은 글자는 돌려주지 않고 자리와 개수만. P32·P33 고정 파일 17/17, 카드 100장 불투명 판정 1,100/1,100. `no_std`·wasm |
 | [surveystat](crates/surveystat) | 설문 응답 정리 엔진: 구글 설문지·네이버 폼 응답 표에서 문항 유형(객관식·체크박스·말 척도·숫자 척도·그리드·숫자·자유 응답·날짜·응답 시각)을 이유와 함께 추정하고, 보기 안 쉼표(`기타(학원, 과외 등)`) 때문에 쉼표로 자르면 60.6%가 틀리는 체크박스 응답을 보기를 배워 0개 틀리게 나눈다. 기타 직접 입력은 따로, 빈도·비율(분모는 답한 사람, 0.5 위로 반올림), 정확한 평균·표준편차·중앙값, 학년별 교차표, 그리드 표, '없음'을 뺀 자유 응답. 설문 30개 411문항 유형 411/411, 수치 32,117개가 pandas·정확한 분수와 일치, P30 380/380. `no_std`·wasm |
 | [surveyreport](crates/surveyreport) | **설문 결과 보고서**: 구글 설문지·네이버 폼·엑셀 응답 파일(CSV 어느 한글 인코딩이든, .xlsx)을 넣으면 문항별 표와 ■ 막대, 학년(또는 아무 문항)별 교차표가 든 한글(.hwpx)·워드(.docx)·엑셀(.xlsx) 보고서를 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/surveyreport/dist/surveyreport.html)) + CLI. 쉼표가 든 체크박스 보기(엑셀로 나누면 P30에서 46.0% 틀림)를 응답에서 배우거나 붙여 넣은 목록으로 세고, 이름·연락처 열은 빼고, 자유 응답 속 전화번호 등은 `010-****-5678`로 가리고, 5명 미만 집단은 `응답 적음` |
+| [kanon](crates/kanon) | **k-익명성·l-다양성** 엔진: 표 자료(행 = 사람)에서 혼자인 사람·k명 미만 무리·l 미만 무리를 세고, 나이(5·10·20세)·날짜(월·분기·연)·지역(시군구→시도→권역, 법정동코드 2026-09-29 표: 일반구는 시로, 강원도·전라북도·광주·전남 옛 이름, 2026 인천 분구는 동으로)·우편번호·직업분류·사용자 대응표 계층의 격자에서 최소 통과 조합을 모두 찾아(가운데부터 반씩 방문, 아래 무리 표를 합치는 롤업) 지운 행·무리 수·손실과 함께 보여 주고 고른 조합으로 바꾼다(지움·`*`). 파이썬 전수 오라클과 58개 설정 일치, 10만 명·준식별자 8개 5.3초(wasm 7.8초). 적정 여부와 결합 위험은 재지 않음. `no_std`·wasm |
 
 #### 보내기 전 30초 점검
 

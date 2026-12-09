@@ -49,3 +49,5 @@ node_modules/
 /research/datefmt/oracles/dotnet/bin/
 # yamlguard reader oracles (research/yamlguard/readers/install.sh)
 /research/yamlguard/readers/bin/
+# globdiff GitHub model binary (research/globdiff/github/model)
+/research/globdiff/github/model/ghamodel
