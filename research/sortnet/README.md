@@ -33,6 +33,8 @@
 | `phase0_probe/` | Phase 0 프로브 원본 (트랙 A) |
 | `calibration/` | Wang 2025의 28채널 네트워크(인코더 보정용)와 자체 재현 결과 |
 
+탐욕 층 빔(`sortnet search prefix`)은 `--extend-last`(접두부의 부분 마지막 층을 마저 채운다)와 `--nowithin "A;B"`(그룹 사이 비교기만 더한다)를 받는다.
+
 인코더 옵션(`sortnet search encode`, `solve.py --enc-flags=...`):
 
 | 옵션 | 뜻 |
@@ -44,6 +46,7 @@
 | `--fix c=1,d=0` | 입력 채널을 +∞(1)/−∞(0)로 고정한 출력만 정렬. 디코딩이 그 채널을 지워 n−k채널 네트워크를 검증한다 |
 | `--idle c,...` | 첫 SAT 층이 채널 c(와 거울)를 쓰지 못하게 한다 (`--merge-last`와 함께 큐브 분할용) |
 | `--groups` | `<base>.groups`에 벡터마다 첫 절 번호와 벡터 값을 쓴다 (`cegar.py`용) |
+| `--first-nowithin "0-7,22-29;8-21"` | 첫 SAT 층이 같은 그룹(`;`로 나눔) 안의 두 채널을 비교하지 못한다. 예: 두 중첩 부분을 가로지르는 비교기만 (RESULTS.md 8.10절) |
 
 `solve.py --config "elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3"`처럼 CaDiCaL 옵션을 줄 수 있고, `batch.py` 작업 목록의 다섯 번째 열도 같은 값이다. 풀이 시간의 시드 편차가 커서(RESULTS.md 8.9절) 시드 목록을 적당한 제한 시간으로 돌리는 편이 낫다.
 
