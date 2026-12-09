@@ -8,6 +8,7 @@ pub mod compose;
 pub mod cors;
 pub mod dates;
 pub mod gitconfig;
+pub mod glob;
 pub mod lockfile;
 pub mod matrix;
 pub mod patch;
@@ -37,5 +38,6 @@ pub fn all() -> Vec<Tool> {
     tools.extend(wheel::tools());
     tools.extend(gitconfig::tools());
     tools.extend(compose::tools());
+    tools.extend(glob::tools());
     tools
 }
