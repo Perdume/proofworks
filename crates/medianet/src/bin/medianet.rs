@@ -13,8 +13,34 @@ use medianet::{KernelSize, Method, kernels, median_filter_strided};
 use std::process::ExitCode;
 use std::time::Instant;
 
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+medianet - SIMD median filters built from machine-verified min/max kernels
+
+usage:
+  medianet verify [FILE.mm ...]     prove kernels (default: every embedded kernel)
+  medianet compose SORT.mm SEL.mm   flatten sort-columns + select and prove the result
+  medianet live FILE.mm             print the program with dead halves removed
+  medianet filter K IN.pgm OUT.pgm  median-filter a binary PGM (8 or 16 bit), K = 3, 5, 7...
+  medianet bench [W H]              throughput of every type / size / method
+  medianet perf-gate MPIXS          fail if 5x5 u8 throughput is below MPIXS
+  medianet isa                      code path selected on this CPU
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 success / proved, 1 a proof, gate or file failed, 2 usage error
+";
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    cli::std_flags(USAGE);
+    let args = cli::operands(std::env::args().skip(1).collect());
+    if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
+    }
     let r = match args.first().map(String::as_str) {
         Some("verify") => cmd_verify(&args[1..]),
         Some("compose") if args.len() == 3 => cmd_compose(&args[1], &args[2]),
@@ -26,9 +52,11 @@ fn main() -> ExitCode {
             println!("{}", medianet::selected_isa());
             Ok(())
         }
-        _ => Err("usage: medianet verify [FILE.mm ...] | compose SORT.mm SEL.mm | live FILE.mm | \
-                  filter K IN.pgm OUT.pgm | bench [W H] | isa"
-            .into()),
+        Some(c @ ("compose" | "live" | "filter" | "perf-gate")) => {
+            cli::usage_error(format_args!("wrong arguments for '{c}'"))
+        }
+        Some(c) => cli::usage_error(format_args!("unknown command '{c}'")),
+        None => cli::usage_error("missing command"),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,

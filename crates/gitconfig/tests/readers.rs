@@ -191,6 +191,9 @@ fn portable_writer() {
         Hazard::ControlWhitespace,
         Hazard::LoneCarriageReturn,
         Hazard::PlaintextPassword,
+        Hazard::PlaintextSecret,
+        // Which TLS library a machine's libcurl has, not how it is read.
+        Hazard::SslBackend,
         // What the values mean to git, not how they are read.
         Hazard::BadValue,
         Hazard::OutOfRange,
