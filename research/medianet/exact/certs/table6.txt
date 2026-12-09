@@ -1,0 +1,16 @@
+# Proven lower bounds on s(k, n) = monotone size of THR_k^n, for maj_cnf.py --restrict (n = 6 instances).
+# n k size   source (certs/THR_table.md)
+2 1 1        # L3 (n - 1)
+2 2 1        # L3
+3 1 2        # L3
+3 2 4        # certs/THR2_3.cert (= MAJ3_lb4.cert)
+3 3 2        # L3
+4 1 3        # L3
+4 2 7        # certs/THR2_4.cert
+4 3 7        # certs/THR3_4.cert
+4 4 3        # L3
+5 1 4        # L3
+5 2 10       # certs/THR2_5.cert
+5 3 10       # certs/THR3_5.cert (= MAJ5_lb10.cert)
+5 4 10       # certs/THR4_5.cert
+5 5 4        # L3

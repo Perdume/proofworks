@@ -43,11 +43,13 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 ## devfacts: AI 에이전트용 MCP 서버
 
-[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
 CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
 robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
-각 도구는 실제 git·Python과 엔진의 기록 사례로 대조 검증된다.
+cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함),
+npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값도 답한다.
+각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery와 엔진의 기록 사례로 대조 검증된다.
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks devfacts
@@ -71,6 +73,9 @@ claude mcp add devfacts -- devfacts mcp
 - [parser-mismatch-review](skills/parser-mismatch-review/SKILL.md): SSRF 필터·리다이렉트 검사·쿠키·JSON 서명·업로드
   파일명·tar 압축 해제처럼 검사기와 사용처가 같은 입력을 따로 파싱하는 코드를 리뷰할 때, 두 파서가 실제로 다르게
   읽는 입력을 `proofkit`·`multiguard`·`tarsync`로 찾아 재현 입력과 함께 보고
+- [shell-quoting](skills/shell-quoting/SKILL.md): `subprocess(shell=True)`·`sh -c`·`ssh host "…"`·`sudo sh -c`·
+  CI `run:`·Makefile처럼 셸이 읽는 명령 문자열을 만들 때 손으로 이스케이프하지 않고, 셸을 빼거나 값을 위치
+  인자로 넘기거나 `proofkit sh quote`로 인용한 뒤 `sh split`과 `printf` 시험 실행으로 단계마다 단어를 확인(POSIX 셸 한정)
 - [dependency-update-review](skills/dependency-update-review/SKILL.md): Dependabot·Renovate 같은 의존성 업데이트
   PR을 리뷰할 때 수천 줄 lockfile diff를 읽지 않고 `lockdiff`로 요약한 뒤, 변조 신호(같은 버전의 해시 변경, 다른
   호스트의 URL, 새 설치 스크립트)·메이저 변경·새 전이 의존성만 깊게 보고 공식 changelog 링크와 병합 판단을 내게 함
@@ -226,6 +231,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [aidoc](crates/aidoc) | **AI 답변을 한글·워드 문서로**: ChatGPT·Claude·Gemini 답변(마크다운이나 웹 화면 복사)을 붙여넣으면 `**`·`#`·`|---|` 없이 제목·목록·표·코드가 살아 있는 .hwpx와 .docx로. 기본·보고서(1. 가. 1) 제목 번호)·공문(항목 기호, 붙임, 끝., 날짜·금액 표기) 양식, 기호 없는 깨끗한 글 복사. 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/aidoc/dist/aidoc.html)) + CLI. `mdparse`·`docxwrite`·`hwpxwrite`·`gongmun`·`zipkit` 묶음 |
 | [doctext](crates/doctext) | 문서 본문 추출 엔진: 워드(.docx)·한글(.hwpx)·ODT·TXT에서 문단과 제목 수준, 보이는 그대로의 목록 번호(`제1조`, `1.`, `가.`, `①`), 표(병합 칸 격자 유지), 각주·미주, 머리말·꼬리말을 따로, 변경 내용 추적은 반영·거부·둘 다 표시로, 숨은 글은 표시해 꺼냄. 옛 .hwp·.doc는 알아보고 HWPX·DOCX로 저장하라고 안내. LibreOffice가 저장한 무작위 문서 500개와 python-hwpx 문서 500개에서 원본 모델과 차이 0 |
 | [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 검증 숫자·구조로 진짜형과 문서 예시를 가름 |
+| [kakaolog](crates/kakaolog) | 카카오톡 대화 내보내기 판독 엔진: PC·안드로이드·아이폰 `.txt`(한국어·영어)와 PC·맥 `.csv`를 메시지 표(시각·보낸 사람·종류·글·원래 줄 번호)로 읽는다. 형식은 출처 달린 데이터 표([SPEC.md](crates/kakaolog/SPEC.md)), 메시지 안에 붙여 넣은 대화 줄은 고르지 않고 의심 표시(재현율: 한 줄 인용 99%, 묶음 99%) |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
 | [seatplan](crates/seatplan) | **자리 배치·모둠 편성**: 떨어뜨리기·짝으로·앞쪽 줄·자리 고정·지난번 짝 피하기를 모두 지키고 남녀·수준을 고르게 맞춘 배치를 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 골라(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/seatplan/dist/seatplan.html)) + CLI. 다시 섞기, 손으로 바꾸기, 인쇄·엑셀·기록 파일 |
 | [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
@@ -242,6 +248,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
 | [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
 | [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
+| [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
 
 #### 보내기 전 30초 점검
 
