@@ -139,6 +139,12 @@ fn changes_equal_node_semver_in_every_mode() {
     let mut want: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for line in text("changes.tsv").lines().filter(|l| !l.starts_with('#')) {
         let id = line.split('\t').next().unwrap();
+        // Pairs named with a directory (`yarn/...>yarn/...`, `npm/...>pnpm/...`) are
+        // yarn and pnpm lockfiles; lockdiff's own tests compare those. This test
+        // writes package-lock.json, so it takes the npm pairs.
+        if id.contains('/') {
+            continue;
+        }
         assert!(PAIRS.contains(&id), "changes.tsv has pair {id} that this test does not know");
         want.entry(id.to_string()).or_default().push(line.to_string());
     }
@@ -199,19 +205,33 @@ fn every_attack_raises_exactly_its_signals() {
     let d = repo("lock-attacks");
     let mut n_cases = 0;
     let mut kinds = std::collections::BTreeSet::new();
+    let mut names = std::collections::BTreeSet::new();
     for line in text("signals/cases.tsv").lines().filter(|l| !l.starts_with('#')) {
+        // after and before are paths under lockdiff's tests/data; the before
+        // file's directory says which package manager wrote it
         let f: Vec<&str> = line.split('\t').collect();
-        let (case, before_name, want) = (f[0], f[1], f[2]);
-        let before = data(&format!("npm/{before_name}.json"));
-        let after = data(&format!("signals/{case}.json"));
-        // the PR shape: base branch, then the tampered commit checked out
-        write(&d, "package-lock.json", &before);
+        let (case, before_path, want) = (f[0], f[1], f[2]);
+        let name = match before_path.split('/').next().unwrap() {
+            "npm" => "package-lock.json",
+            "yarn" => "yarn.lock",
+            "pnpm" => "pnpm-lock.yaml",
+            other => panic!("{case}: no lockfile name for {other}/"),
+        };
+        names.insert(name);
+        let before = data(before_path);
+        let after = data(case);
+        // the PR shape: base branch, then the tampered commit checked out; one
+        // lockfile in the repository at a time, so discovery finds this one
+        for old in ["package-lock.json", "yarn.lock", "pnpm-lock.yaml"] {
+            let _ = std::fs::remove_file(d.join(old));
+        }
+        write(&d, name, &before);
         let base = commit(&d, "base");
-        write(&d, "package-lock.json", &after);
+        write(&d, name, &after);
         commit(&d, case);
         let v = ok("lockfile_diff", obj(vec![root_arg(&d), ("base_ref", s(&base)), ("top", n(0))]));
         assert_eq!(signal_kinds(&v).join(","), want, "{case}");
-        same_as_engine(case, &v, &before, &after);
+        same_as_engine_named(case, &v, name, &before, &after);
         let worst = arr_of(&v, "signals").iter().map(|x| str_of(x, "severity")).min_by_key(|sev| match *sev {
             "high" => 0,
             "medium" => 1,
@@ -228,10 +248,11 @@ fn every_attack_raises_exactly_its_signals() {
         kinds.extend(signal_kinds(&v));
         n_cases += 1;
     }
-    assert_eq!(n_cases, 12);
+    assert!(n_cases >= 12, "only {n_cases} cases");
+    assert_eq!(names.len(), 3, "npm, yarn and pnpm cases: {names:?}");
     assert_eq!(kinds.len(), lockdiff::SignalKind::ALL.len(), "every signal kind is raised by some case: {kinds:?}");
     println!(
-        "oracle: lockfile_diff raises exactly the signals of all {n_cases} tampered lockfiles (research/lockdiff/attacks.py), all {} kinds, through git",
+        "oracle: lockfile_diff raises exactly the signals of all {n_cases} tampered lockfiles (npm, yarn and pnpm; research/lockdiff/attacks.py), all {} kinds, through git",
         kinds.len()
     );
 }
