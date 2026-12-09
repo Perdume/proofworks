@@ -511,6 +511,8 @@ function renderVerdict(v) {
 }
 
 // ---- start
+// the artifact viewer ignores window.print: no print button there
+if (window.claude?.use) $('print-card').hidden = true;
 (async () => {
   const h = (location.hash || '').slice(1);
   show(TABS.includes(h) ? h : 'prepare');
