@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엑셀 합치기</title>
+<meta name="claude:search" content="지점별·반별·월별로 흩어진 엑셀(.xlsx)과 CSV 파일 수십 개를 한 표로 합치는 도구. 머리글 순서가 달라도, 제목 줄이 있어도, 연락처와 전화번호처럼 이름이 달라도 같은 열로 맞추고, 합계·소계 줄과 빈 줄을 빼고, 완전히 같은 줄은 하나만 남긴다. CP949와 UTF-8이 섞인 CSV, 시트가 여러 개인 엑셀, 압축파일(.zip)도 된다. 출처 파일·시트 열을 붙여 엑셀 파일이나 CSV로 받는다.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>엑셀 합치기</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band">
+  <label class="drop" id="drop">
+    <input type="file" id="in" multiple accept=".xlsx,.xlsm,.csv,.tsv,.txt,.tab,.zip,text/csv,text/plain,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+    <svg class="art" viewBox="0 0 240 120" aria-hidden="true">
+      <rect x="10" y="10" width="60" height="30" rx="5" class="paper"/>
+      <rect x="10" y="45" width="60" height="30" rx="5" class="paper"/>
+      <rect x="10" y="80" width="60" height="30" rx="5" class="paper"/>
+      <path d="M10 22h60M10 57h60M10 92h60" class="grid"/>
+      <path d="M78 25l40 30M78 60h40M78 95l40-30" class="arrow"/>
+      <rect x="128" y="14" width="102" height="92" rx="8" class="paper"/>
+      <path d="M128 32h102M128 50h102M128 68h102M128 86h102M162 14v92M196 14v92" class="grid"/>
+    </svg>
+    <span class="big">합칠 엑셀·CSV 파일을 여기에 놓으세요</span>
+    <span class="small">또는 눌러서 고르기 · 수십 개도 한 번에 · 압축파일(.zip)도 돼요</span>
+    <span class="more-files">+ 파일 더 넣기 <span class="small">(여기에 놓거나 눌러서 고르기)</span></span>
+  </label>
+
+  <div id="out" hidden>
+    <div class="filebar">
+      <p class="file" id="file-line"></p>
+      <button type="button" class="link" id="clear">모두 지우고 새로 하기</button>
+    </div>
+    <div class="diag">
+      <h2 id="headline"></h2>
+      <ul class="facts" id="facts"></ul>
+    </div>
+
+    <section class="step" id="sheets-step" hidden>
+      <h3><span class="n">1</span>어떤 시트를 합칠까요</h3>
+      <div class="choices" role="radiogroup" aria-label="합칠 시트">
+        <label><input type="radio" name="sheets" value="first" checked> 파일마다 첫 시트만</label>
+        <label><input type="radio" name="sheets" value="all"> 모든 시트 <span class="hint">월별 시트를 한 표로</span></label>
+        <label><input type="radio" name="sheets" value="same"> 이름이 같은 시트만
+          <select id="same-name" aria-label="시트 이름"></select></label>
+        <label class="sub"><input type="checkbox" id="hidden-sheets"> 숨긴 시트도 넣기</label>
+      </div>
+    </section>
+
+    <section class="step">
+      <h3><span class="n" id="n-tables">1</span>합칠 표와 머리글 줄</h3>
+      <p class="hint-p">머리글(열 이름이 적힌 줄)은 자동으로 찾았어요. 틀리면 고쳐 주세요.</p>
+      <div class="scroll"><table class="stack" id="picks">
+        <thead><tr><th scope="col">넣기</th><th scope="col">표</th><th scope="col">머리글 줄</th><th scope="col">줄 수</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <section class="step">
+      <h3><span class="n" id="n-cols">2</span>열 맞추기</h3>
+      <div id="suggest"></div>
+      <p class="hint-p">같은 내용인 열은 <b>끌어서 겹치면</b> 한 열이 돼요(또는 칸 아래 ‘합치기’). 필요 없는 열은 <b>빼기</b>, 이름은 눌러서 바꿀 수 있어요.</p>
+      <ol class="cols" id="cols"></ol>
+    </section>
+
+    <section class="step">
+      <h3><span class="n" id="n-opts">3</span>합치고 받기</h3>
+      <div class="controls">
+        <fieldset>
+          <legend>함께 할 것</legend>
+          <label><input type="checkbox" id="opt-source" checked> 출처 열 붙이기 <span class="hint">줄마다 어느 파일·시트에서 왔는지 첫 열에 적어요</span></label>
+          <label class="sub" id="source-name-box">열 이름 <input type="text" id="opt-source-name" value="출처" maxlength="40"></label>
+          <label><input type="checkbox" id="opt-blank" checked> 빈 줄 빼기</label>
+          <label><input type="checkbox" id="opt-total" checked> 합계·소계 줄 빼기 <span class="hint">첫 칸이 합계, 소계, 총계, Total인 줄</span></label>
+          <label><input type="checkbox" id="opt-dedupe"> 완전히 같은 줄은 하나만 <span class="hint">모든 칸이 같은 줄이 또 나오면 빼요</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>어떤 파일로 받을까요</legend>
+          <label><input type="radio" name="target" value="xlsx" checked> 엑셀 파일 (.xlsx) <span class="hint">권장 · 맨 앞의 0, 긴 번호가 그대로 남고, 빠진 줄 목록도 시트로 담겨요</span></label>
+          <label><input type="radio" name="target" value="excel-csv"> 엑셀용 CSV <span class="hint">한글은 깨지지 않아요. 엑셀이 0이나 긴 번호는 바꿀 수 있어요</span></label>
+          <label><input type="radio" name="target" value="legacy-csv"> 옛 프로그램용 CSV <span class="hint">관공서·은행·옛 프로그램에 올릴 때 (옛 윈도우 방식)</span></label>
+        </fieldset>
+        <div class="get">
+          <button id="get" class="primary">합쳐서 받기</button>
+          <p class="hint" id="get-name"></p>
+          <p class="status" id="status" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <div class="result">
+      <h3 id="result-line"></h3>
+      <p class="legend" id="legend"></p>
+      <div class="scroll grid-wrap"><table class="sheet" id="sheet"></table></div>
+      <p class="more" id="more"></p>
+      <details class="tech" id="left-box" hidden>
+        <summary id="left-sum"></summary>
+        <div class="scroll"><table class="sheet small" id="left"></table></div>
+      </details>
+      <details class="tech">
+        <summary>자세히 (파일마다 읽은 방법)</summary>
+        <div class="scroll"><table class="tech-t stack" id="tech"></table></div>
+      </details>
+    </div>
+  </div>
+</main>
+
+<section class="band how">
+  <div>
+    <h2>머리글이 달라도 돼요</h2>
+    <p>열 순서가 달라도 이름으로 맞춰요. <b>금액(원)</b>과 <b>금액</b>, <b>주문 번호</b>와 <b>주문번호</b>처럼 띄어쓰기나 단위만 다르면 알아서 같은 열로 두고, <b>연락처</b>와 <b>전화번호</b>처럼 뜻이 같아 보이는 열은 합칠지 물어봐요. 제목 줄이 위에 있어도 머리글을 찾아요.</p>
+  </div>
+  <div>
+    <h2>값은 그대로</h2>
+    <p>전화번호·우편번호 앞의 0, 16자리 송장번호가 바뀌지 않게 엑셀 파일에 글자로 적어요. 계산할 숫자는 숫자로 남겨요. 옛 윈도우 방식(CP949)과 요즘 방식(UTF-8)이 섞인 CSV도 한글이 깨지지 않게 읽어요.</p>
+  </div>
+  <div>
+    <h2>파일은 어디로 가나요</h2>
+    <p>어디로도 가지 않아요. 이 페이지는 인터넷 연결 없이 이 컴퓨터 안에서만 파일을 읽고 합쳐요. 인터넷을 끄고 써도 똑같이 동작해요.</p>
+  </div>
+</section>
+<script>/*JS*/</script>
+</body>
+</html>

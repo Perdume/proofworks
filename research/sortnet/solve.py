@@ -2,7 +2,7 @@
 """Encode -> SAT -> decode -> exhaustive verify, for one prefix and one suffix depth.
 
     python3 research/sortnet/solve.py PREFIX.txt DEPTH [--solver cadical195] [--timeout 600]
-            [--enc-flags "--both"] [--work DIR] [--log results.jsonl] [--out NET.txt]
+            [--enc-flags "--both"] [--config "k=v,..."] [--work DIR] [--log results.jsonl] [--out NET.txt]
 
 The CNF is produced by `sortnet search encode` (raw i32 clause file), solved in-process with a
 pysat solver (CaDiCaL 1.9.5 by default), and a model is decoded and checked over all 2^n inputs by
@@ -25,11 +25,22 @@ def load_lits(path):
     return nvars, ncl, lits, ends
 
 
-def worker(base, solver):
+def parse_config(spec):
+    """"elimreleff=10,phase=0" -> {"elimreleff": 10, "phase": 0} (CaDiCaL options)."""
+    out = {}
+    for kv in filter(None, spec.split(",")):
+        k, v = kv.split("=")
+        out[k.strip()] = int(v)
+    return out
+
+
+def worker(base, solver, config=""):
     """Child process: load the raw clause file, solve, write <base>.status (+ <base>.model)."""
     t0 = time.time()
     nvars, ncl, lits, ends = load_lits(base + ".lits")
     s = Solver(name=solver)
+    if config:
+        s.configure(parse_config(config))
     start = 0
     lst = lits.tolist()
     for e in ends.tolist():
@@ -50,8 +61,8 @@ def worker(base, solver):
 
 
 def main():
-    if len(sys.argv) == 4 and sys.argv[1] == "--worker":
-        worker(sys.argv[2], sys.argv[3])
+    if len(sys.argv) in (4, 5) and sys.argv[1] == "--worker":
+        worker(*sys.argv[2:])
         return
     ap = argparse.ArgumentParser()
     ap.add_argument("prefix")
@@ -63,6 +74,7 @@ def main():
     ap.add_argument("--log", default=None)
     ap.add_argument("--out", default=None)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--config", default="", help='CaDiCaL options, e.g. "elimreleff=10,stabilizeonly=1"')
     a = ap.parse_args()
 
     os.makedirs(a.work, exist_ok=True)
@@ -85,7 +97,8 @@ def main():
     for f in (status_file, base + ".model"):
         if os.path.exists(f):
             os.remove(f)
-    child = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker", base, a.solver])
+    child = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker", base, a.solver]
+                             + ([a.config] if a.config else []))
     try:
         child.wait(timeout=a.timeout)
     except subprocess.TimeoutExpired:
@@ -101,7 +114,8 @@ def main():
     t_solve = info.get("solve_s", round(t_total - t_load, 2))
     status = {True: "SAT", False: "UNSAT", None: "TIMEOUT"}[res]
     row = {
-        "prefix": a.prefix, "depth": a.depth, "solver": a.solver, "flags": a.enc_flags, "status": status,
+        "prefix": a.prefix, "depth": a.depth, "solver": a.solver + (f" [{a.config}]" if a.config else ""),
+        "flags": a.enc_flags, "status": status,
         "vars": nvars, "clauses": ncl, "encode_s": round(t_enc, 2), "load_s": t_load,
         "solve_s": round(t_solve, 2), "timeout_s": a.timeout, "encode": enc_line,
         "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

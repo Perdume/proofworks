@@ -20,13 +20,15 @@
 //! assert_eq!(canon.data(&tar, &canon.members[0]), b"hello\n");
 //! ```
 //!
-//! What "agree" means and how it is checked: the crate's `make verify`
-//! replays a recorded differential run of the six reader builds over a
-//! bounded-exhaustive grammar plus random archives, and requires that every
-//! accepted archive is read identically (kind, path, link target, size,
-//! permission bits, content hash, uid, gid, device numbers; not mtime) by all
-//! of them, without errors. See `CANDIDATES.md` §2.1 and
-//! `crates/tarsync/README.md`.
+//! What "agree" means and how it is checked: every accepted archive is read
+//! identically (kind, path, link target, size, permission bits, content
+//! hash, uid, gid, device numbers; not mtime) by all six pinned reader
+//! builds, without errors. The crate's `make verify` checks this exhaustively
+//! over a finite space of 181,510 archives against executable models of the
+//! six readers (which must reproduce 185,610 recorded verdicts of the real
+//! readers), and replays a recorded differential run of the real readers
+//! over generated archives; `make verify-full` re-runs the real readers.
+//! See `crates/tarsync/README.md`.
 //!
 //! `no_std` + `alloc`, no dependencies, no `unsafe`.
 #![no_std]

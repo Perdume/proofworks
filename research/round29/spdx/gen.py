@@ -22,6 +22,7 @@ dump = subprocess.run(
      "const L=[].concat(require('spdx-license-ids'),require('spdx-license-ids/deprecated.json'));"
      "const E=require('spdx-exceptions');"
      "process.stdout.write(JSON.stringify({licenses:L, exceptions:E, "
+     "deprecated:require('spdx-license-ids/deprecated.json'), "
      "v:{ids:require('spdx-license-ids/package.json').version,"
      "exc:require('spdx-exceptions/package.json').version,"
      "parse:require('spdx-expression-parse/package.json').version}}))"],
@@ -32,6 +33,7 @@ if dump.returncode != 0:
 data = json.loads(dump.stdout)
 licenses = sorted(set(data["licenses"]))
 exceptions = sorted(set(data["exceptions"]))
+deprecated = sorted(set(data["deprecated"]))
 ver = data["v"]
 
 # ---- emit src/data.rs ----
@@ -47,7 +49,9 @@ with open(DATA, "w") as f:
         f"spdx-exceptions {ver['exc']}, spdx-expression-parse {ver['parse']}.\n"
         "// Membership is tested by binary search (see src/lib.rs).\n\n"
         + rs_arr("LICENSES", licenses) + "\n"
-        + rs_arr("EXCEPTIONS", exceptions))
+        + rs_arr("EXCEPTIONS", exceptions) + "\n"
+        + "// The deprecated subset of LICENSES (spdx-license-ids/deprecated.json).\n"
+        + rs_arr("DEPRECATED", deprecated))
 
 # ---- build inputs ----
 rng = random.Random(29017)

@@ -1,0 +1,22 @@
+encoding ascii (detected ascii, High, bom false, errors 0, first error line None)
+delimiter '|' header true rows 3 line ends LineEnds { crlf: 0, lf: 3, cr: 0 }
+irregular Irregular { quote_in_unquoted: 0, text_after_quote: 0, unterminated_quote: 0, bare_cr: 0 }
+
+[xlsx]
+excel_open one-column harmful 1 width 3 ragged []
+headline 엑셀에서 바로 열면 칸이 나뉘지 않고, 1칸의 값이 바뀌어요
+bad one-column: 칸이 세로줄(|)로 나뉜 파일이라, 엑셀에서 바로 열면 한 줄이 A열 한 칸에 몰려 보여요
+bad leading-zero: 1칸: 맨 앞의 0이 사라져요 ('zip' 열)
+    e.g. 01234 → 1234
+col A "id": text=false (numbers) typed=2
+col B "name": text=false (text) none=2
+col C "zip": text=true (header) leading-zero=1 typed=1
+preview C2:leading-zero
+
+[legacy-csv]
+excel_open one-column harmful 1 width 3 ragged []
+headline 엑셀에서 바로 열면 칸이 나뉘지 않고, 1칸의 값이 바뀌어요
+bad one-column: 칸이 세로줄(|)로 나뉜 파일이라, 엑셀에서 바로 열면 한 줄이 A열 한 칸에 몰려 보여요
+bad leading-zero: 1칸: 맨 앞의 0이 사라져요 ('zip' 열)
+    e.g. 01234 → 1234
+preview C2:leading-zero

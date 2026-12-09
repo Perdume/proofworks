@@ -1,0 +1,2 @@
+# PEP 440 specifier oracle for crates/verdiff (pip 26.3 vendors this version).
+packaging==26.3

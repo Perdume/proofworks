@@ -51,10 +51,49 @@ target, size, permission bits, content, uid, gid and device numbers. mtime is
 not part of the guarantee: tar-rs ignores pax `mtime` (FINDINGS.md F3), and
 CPython rounds the header field.
 
-This is a tested claim, not a proof. It rests on the differential run below,
-on the readers' pinned versions, and on the rules being conservative where
-the run found no split. tarsync also rejects 3,786 generated archives on
-which the six readers agreed; those are the price of simple rules.
+How far that is checked:
+
+- **Bounded model check, exhaustive over a finite space B** (`tests/bounded.rs`,
+  part of `make verify`, about 2 s). `tests/models/` holds an executable model
+  of each reader, transcribed from its source: GNU tar 1.35 (the Ubuntu 24.04
+  build, `1.35+dfsg-3ubuntu0.4`), CPython 3.13 `tarfile`, Go 1.24.7
+  `archive/tar`, tar-rs 0.4.46, node-tar 7.5.24 and 8.1.5. B holds 181,510
+  archives, the union of 21 full products (`tests/common/bounded.rs`):
+  every typeflag byte under 8 magics; 20 encodings of 16 boundary values in
+  each numeric field; 96 checksum forms; names, link targets and prefixes;
+  40 pax keys x 32 values on every member type; every pair of 12 pax keys
+  x 8 values; 32 pax record syntaxes; every chain of up to three extension
+  headers over 13 header kinds, and of exactly four over five; 32 changes to an extension header's own fields; device
+  numbers, modes against typeflags, two related members, long names and
+  ustar prefix splits at their exact lengths, 32 unusual names, extension
+  data around block boundaries, extension and member headers under
+  different magics; end-of-archive layouts; record padding. For
+  every one of the 41,561 archives of B that tarsync accepts, all six models list exactly
+  tarsync's members.
+- **The models are held to the real readers.** They reproduce all 185,610
+  recorded verdicts of the six real readers on the 30,935-archive soundness
+  record (`tests/models_fidelity.rs`, in `make verify`), and `make
+  verify-full` runs the six real readers over all 41,561 accepted archives
+  of B and requires the same listing as tarsync and as each model
+  (`research/tarsync/bounded.py`, 249,366 reader runs, 0 differences).
+- **Outside B** the claim rests on the differential runs below and on the
+  rules being conservative where no split was found. It is a statement
+  about these six pinned builds; another reader version can disagree where
+  these do not.
+
+The bounded check found accepted archives of B that the readers read
+differently, in seven constructions the random runs had never produced: a
+uid or gid above 2^32-1, a base-256 value from 2^53, a pax key that starts
+with a blank, a checksum of eight digits with no terminator, a v7 first
+header that starts with a compression signature, a global header with no
+member after it, and an extension header with an empty name (or an `L`/`K`
+header with a link name), which node-tar 7 drops along with the path it
+carries. S06, M09 and stricter H03, X01, X10, M01 and M05 close them. The eight-digit checksum also occurs in two real Debian archives that
+node-tar lists as empty; tarsync accepted both before and rejects them now
+([corpus/real/REJECTED.md](corpus/real/REJECTED.md)).
+
+tarsync also rejects 3,786 generated archives on which the six readers
+agreed; those are the price of simple rules.
 
 ## Rules
 
@@ -67,9 +106,10 @@ which the six readers agreed; those are the price of simple rules.
 | S03 | missing-end-marker | | M03 | trailing-slash |
 | S04 | lone-zero-block | | M04 | size-on-non-file |
 | S05 | data-after-end | | M05 | link-on-non-link |
-| H01 | checksum-mismatch | | M06 | empty-link-target |
-| H02 | checksum-signed | | M07 | absolute-path |
-| H03 | numeric-field | | M08 | parent-component |
+| S06 | compression-magic | | M06 | empty-link-target |
+| H01 | checksum-mismatch | | M07 | absolute-path |
+| H02 | checksum-signed | | M08 | parent-component |
+| H03 | numeric-field | | M09 | owner-range |
 | H04 | string-field | | X01 | pax-syntax |
 | H05 | magic | | X02 | pax-duplicate-key |
 | H06 | reserved-bytes | | X03 | pax-empty-value |
@@ -96,10 +136,13 @@ truncation at a member boundary.
 
 | check | result |
 |---|---|
+| bounded model check: all 181,510 archives of B against the six reader models | 41,561 accepted, 0 read differently by any model |
+| the same 41,561 accepted archives through the six real readers (`make verify-full`) | 0 read differently by any reader; every model matches its reader |
+| model fidelity: the six models on the 30,935-archive soundness record | 185,610 of 185,610 recorded reader verdicts reproduced |
 | soundness: generated archives (10,935 bounded-exhaustive + 20,000 random) run through all six readers | 8,717 accepted, 0 accepted archives read differently by any reader; all 18,432 reader splits rejected |
 | soundness on seeds never recorded (`make fresh FRESH_N=100000 FRESH_SEED=2000000`) | 41,743 of 100,000 accepted, 0 read differently by any reader |
-| real archives: crates.io 400, npm 400, PyPI 300, Debian 200, GNU 99, Docker Hub layers 60, local writers 9 | 1,464 of 1,468 accepted by the ambiguity rules; the 4 rejections are real reader splits ([corpus/real/REJECTED.md](corpus/real/REJECTED.md)) |
-| strict policy on the same archives | 1,459 accepted; 5 more rejected for P02 (the same path stored twice) |
+| real archives: crates.io 400, npm 400, PyPI 300, Debian 200, GNU 99, Docker Hub layers 60, local writers 9 | 1,462 of 1,468 accepted by the ambiguity rules; the 6 rejections are real reader splits ([corpus/real/REJECTED.md](corpus/real/REJECTED.md)) |
+| strict policy on the same archives | 1,457 accepted; 5 more rejected for P02 (the same path stored twice) |
 | mutated inputs (bit flips, truncation, block splices, zero blocks, re-checksummed header edits) | 1,000,000 inputs, no panic |
 | time | linear: 4x the members takes 4-5x the time |
 | reader bugs found | 8, in tar-rs 0.4.46, node-tar 7.5.24 and 8.1.5, and GNU tar 1.35 ([FINDINGS.md](FINDINGS.md)) |
@@ -113,13 +156,15 @@ make -C crates/tarsync verify-full
 
 `verify` (about 30 s on 4 vCPU from a cold build, about 10 s warm) needs no
 network and no oracles: it replays the recorded reader verdicts in
-`tests/data/oracle-record.tsv` against regenerated archives, and the real
-corpus from header-only skeletons (`corpus/real/*.skel.gz`, the blocks
-tarsync reads with member data elided, which tarsync never looks at).
-`verify-full` (about 90 s once the oracle toolchains are installed) builds
-the six readers, re-runs them over the whole recorded set and requires
-byte-identical verdicts, runs 20,000 fresh random seeds with zero violations
-allowed, and re-reproduces every finding. `make refetch`
+`tests/data/oracle-record.tsv` against regenerated archives, checks the six
+reader models against the same record, runs the bounded model check over B,
+and replays the real corpus from header-only skeletons
+(`corpus/real/*.skel.gz`, the blocks tarsync reads with member data elided,
+which tarsync never looks at). `verify-full` (about 2 minutes once the
+oracle toolchains are installed) builds the six readers, re-runs them over
+the whole recorded set and requires byte-identical verdicts, runs them over
+every accepted archive of B, runs 20,000 fresh random seeds with zero
+violations allowed, and re-reproduces every finding. `make refetch`
 re-downloads real archives and checks them against their sha256, verdicts
 and skeletons.
 
@@ -128,9 +173,13 @@ and skeletons.
 - `src/` the verifier: `header.rs` (fields and checksums), `pax.rs`,
   `verify.rs` (the state machine and member rules), `rules.rs`, `gz.rs`,
   `reader.rs`, `bin/tarsync.rs`
-- `tests/` the gate; `tests/common/archgen.rs` is the archive generator
-- `examples/` `gen`, `listing` and `corpus`, used by the research scripts
+- `tests/` the gate; `tests/common/archgen.rs` is the archive generator,
+  `tests/common/bounded.rs` the bounded space B, `tests/models/` the six
+  executable reader models
+- `examples/` `gen`, `listing`, `corpus` and `bounded`, used by the research
+  scripts
 - `corpus/ambiguous`, `corpus/real`, `corpus/findings`
 - `../../research/tarsync/` the oracles (`oracles/`), the differential
-  recorder (`record.py`), witness minimizer (`witness.py`), corpus fetch and
+  recorder (`record.py`), the real-reader leg of the bounded check
+  (`bounded.py`), witness minimizer (`witness.py`), corpus fetch and
   refetch (`corpus/`), and the finding reproducers (`findings/`)

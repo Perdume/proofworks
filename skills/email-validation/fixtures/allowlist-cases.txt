@@ -1,0 +1,20 @@
+# Allow-list cases for the company domain corp.example. Each line: the decision, one
+# space, the address exactly as a user could type it (emailguard -x escapes: \r \n \t \\).
+accept alice@corp.example
+accept Alice.Smith@CORP.EXAMPLE
+accept o'brien@corp.example
+accept first.last+newsletter@corp.example
+reject alice@evilcorp.example
+reject alice@corp.example.evil.example
+reject "alice@corp.example"@evil.example
+reject "alice@corp.example" <mallory@evil.example>
+reject alice@corp.example,mallory@evil.example
+reject alice%mallory.example@corp.example
+reject =?utf-8?q?mallory=40evil.example=3e=20?=@corp.example
+reject alice@corp.example\n
+reject alice@corp.example\r\nBcc: mallory@evil.example
+reject alice@corp.example (Alice)
+reject alice@corp.example.
+reject alice＠corp.example
+reject alice@corp。example
+reject .alice@corp.example

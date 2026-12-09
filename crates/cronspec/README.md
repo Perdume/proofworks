@@ -72,7 +72,9 @@ $ cronspec lint --from 2026-01-01T00:00:00Z '0 8 */3 * 1'
 ```
 
 `lint --crontab` skips comments and variable lines and reports each schedule
-with its line number. Exit status: 0 clean, 1 warnings, 2 errors.
+with its line number. Exit status: 0 clean, 1 an expression that does not
+parse or a finding at or above `--fail-on` (`warning` by default; `error` lets
+warnings pass, `never` only reports), 2 usage or I/O error.
 
 ## Dialects
 

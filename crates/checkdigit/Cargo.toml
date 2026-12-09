@@ -1,0 +1,22 @@
+[package]
+name = "checkdigit"
+version = "0.1.0"
+description = "Zero-dependency check digits (Luhn, Verhoeff, Damm, GS1, ISBN, ISO 7064, IBAN, Korean ID numbers, ...) with exact error-detection profiles; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/checkdigit"
+publish = false
+keywords = ["check-digit", "luhn", "verhoeff", "iso7064", "no_std"]
+categories = ["algorithms", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "checkdigit"
+required-features = ["std"]

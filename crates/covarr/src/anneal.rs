@@ -468,6 +468,11 @@ impl<'a> State<'a> {
         let cons = self.cons.unwrap();
         let k = self.k;
         let cols = self.sp.set_cols(s);
+        // The whole tuple is forced into the row, so a fixed (seeded) cell
+        // that disagrees with it rules this row out.
+        if !self.fixed.is_empty() && cols.iter().zip(tup).any(|(&c, &x)| self.fixed[r * k + c as usize] && self.cells[r * k + c as usize] != x) {
+            return;
+        }
         let mut row = core::mem::take(&mut self.rowbuf);
         row.copy_from_slice(&self.cells[r * k..(r + 1) * k]);
         let cur: Vec<Sym> = row.clone();

@@ -2,10 +2,15 @@
 //!
 //! ```text
 //! sortnet search outputs <net.txt>
+//! sortnet search dump <spec> --out <file> [--fix c=1,..]   (outputs as raw little-endian u64)
 //! sortnet search prefix <spec> [--beam B] [--keep K] [--asym] [--threads T] [--out DIR]
+//!     [--extend-last] [--nowithin "0-7,22-29;8-21"]
 //!     spec: green<d> | vv16 | vv16x2 | file:<path> | stack:<specA>+<specB>
-//! sortnet search encode <prefix.txt> --depth D [--asym] [--noend] [--both] --out <base>
-//!     writes <base>.lits (raw i32 clauses), <base>.map, and with --dimacs <base>.cnf
+//! sortnet search encode <prefix.txt> --depth D [--asym] [--noend] [--both] [--fix c=1,..]
+//!     [--merge-last] [--sym-layers K] [--idle c,..] [--first-nowithin "0-7,22-29;8-21"]
+//!     [--groups] --out <base>
+//!     writes <base>.lits (raw i32 clauses), <base>.map, with --dimacs <base>.cnf, and with
+//!     --groups <base>.groups (first clause index and vector of each encoded vector)
 //! sortnet search decode <prefix.txt> <base.map> <model.txt> --out <net.txt>
 //!     model: whitespace-separated signed literals (DIMACS "v" lines accepted)
 //! ```
@@ -25,6 +30,23 @@ fn opt(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
+/// "0-7,22-29" -> channels (dies on a bad item or a channel >= n).
+fn parse_channels(spec: &str, n: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    for item in spec.split(',').filter(|x| !x.is_empty()) {
+        let (a, b) = match item.split_once('-') {
+            Some((a, b)) => (a, b),
+            None => (item, item),
+        };
+        let (a, b): (usize, usize) = match (a.trim().parse(), b.trim().parse()) {
+            (Ok(a), Ok(b)) if a <= b && b < n => (a, b),
+            _ => die(&format!("bad channel list item {item:?}")),
+        };
+        out.extend(a..=b);
+    }
+    out
+}
+
 fn flag(args: &[String], name: &str) -> bool {
     args.iter().any(|a| a == name)
 }
@@ -39,6 +61,11 @@ fn positional(args: &[String]) -> Vec<String> {
         "--tau",
         "--first-k",
         "--from",
+        "--fix",
+        "--sym-layers",
+        "--idle",
+        "--first-nowithin",
+        "--nowithin",
     ];
     let mut out = Vec::new();
     let mut skip = false;
@@ -98,6 +125,22 @@ fn check_tau(t: &[u8], n: usize) {
             "--tau has {fixed} fixed channels; a mirror may fix at most {}",
             n % 2
         ));
+    }
+}
+
+/// `--fix c=1,d=0`, if given.
+fn fixed_opt(rest: &[String], n: usize) -> Vec<(usize, bool)> {
+    opt(rest, "--fix")
+        .map(|s| parse_fixed(&s, n).unwrap_or_else(|e| die(&e)))
+        .unwrap_or_default()
+}
+
+/// Outputs of `net` with the `--fix` inputs, closed under `tau` when a symmetric suffix is wanted.
+fn fixed_outputs(net: &Network, fixed: &[(usize, bool)], tau: Option<&[u8]>) -> VecSet {
+    let o = outputs_fixed(net, fixed);
+    match tau {
+        Some(t) if !fixed.is_empty() => close_under(&o, net.channels(), t),
+        _ => o,
     }
 }
 
@@ -169,6 +212,20 @@ pub fn run(args: &[String]) -> ExitCode {
             );
             ExitCode::SUCCESS
         }
+        "dump" => {
+            // sortnet search dump <spec> --out <file> [--fix ..]: outputs as raw little-endian u64
+            let spec = pos
+                .first()
+                .unwrap_or_else(|| die("dump <spec> --out <file>"));
+            let net = prefix_spec(spec);
+            let fixed = fixed_opt(rest, net.channels());
+            let o = outputs_fixed(&net, &fixed);
+            let out = opt(rest, "--out").unwrap_or_else(|| die("--out"));
+            let bytes: Vec<u8> = o.iter().flat_map(|v| v.to_le_bytes()).collect();
+            std::fs::write(&out, bytes).unwrap_or_else(|e| die(&e.to_string()));
+            println!("n={} outputs={} -> {out}", net.channels(), o.len());
+            ExitCode::SUCCESS
+        }
         "prefix" => {
             let spec = pos.first().unwrap_or_else(|| die("prefix <spec>"));
             let base = prefix_spec(spec);
@@ -187,11 +244,13 @@ pub fn run(args: &[String]) -> ExitCode {
                 )
             };
             let t = std::time::Instant::now();
-            let o = outputs(&base);
+            let fixed = fixed_opt(rest, n);
+            let o = fixed_outputs(&base, &fixed, tau.as_deref());
             println!(
-                "base {spec}: n={n} depth={} outputs={} ({:.2}s)",
+                "base {spec}: n={n} depth={} outputs={} fixed={:?} ({:.2}s)",
                 base.depth(),
                 o.len(),
+                fixed,
                 t.elapsed().as_secs_f64()
             );
             if let Some(t) = &tau {
@@ -199,7 +258,37 @@ pub fn run(args: &[String]) -> ExitCode {
                     die("base outputs are not closed under the chosen involution");
                 }
             }
-            let res = beam_layer(n, &o, beam, tau.as_deref(), threads);
+            // --extend-last: the spec's last layer is partial; the beam completes it instead of
+            // adding a new layer. --nowithin "A;B": only comparators between different groups.
+            let extend = flag(rest, "--extend-last");
+            let start: Vec<Comparator> = if extend {
+                base.layers().last().cloned().unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            let group: Option<Vec<u8>> = opt(rest, "--nowithin").map(|spec| {
+                let mut g = vec![0u8; n];
+                for (k, part) in spec.split(';').filter(|p| !p.is_empty()).enumerate() {
+                    for c in parse_channels(part, n) {
+                        g[c] = (k + 1) as u8;
+                    }
+                }
+                g
+            });
+            let res = beam_layer_from(
+                n,
+                &o,
+                beam,
+                tau.as_deref(),
+                threads,
+                &start,
+                group.as_deref(),
+            );
+            let base = if extend {
+                Network::from_layers(n, base.layers()[..base.depth() - 1].to_vec()).unwrap()
+            } else {
+                base
+            };
             println!(
                 "beam={beam} tau={:?}: {:.2}s",
                 opt(rest, "--tau").unwrap_or_else(|| if tau.is_some() {
@@ -341,9 +430,14 @@ pub fn run(args: &[String]) -> ExitCode {
                 end_constraints: !flag(rest, "--noend"),
                 both_directions: flag(rest, "--both"),
                 dual_reduction: !flag(rest, "--nodual"),
+                first_blocked: Vec::new(),
+                first_group: Vec::new(),
+                sym_layers: opt(rest, "--sym-layers")
+                    .map(|k| k.parse().unwrap_or_else(|_| die("--sym-layers"))),
             };
+            let mut opts = opts;
+            let merge_last = flag(rest, "--merge-last");
             let t = std::time::Instant::now();
-            let o = outputs(&prefix);
             // the involution the suffix must be symmetric under (in prefix channels)
             let tau: Option<Vec<u8>> = if !opts.symmetric {
                 None
@@ -352,6 +446,8 @@ pub fn run(args: &[String]) -> ExitCode {
             } else {
                 Some(reflection(n))
             };
+            let fixed = fixed_opt(rest, n);
+            let o = fixed_outputs(&prefix, &fixed, tau.as_deref());
             if let Some(t) = &tau {
                 if !closed_under(&o, n, t) {
                     die(
@@ -370,6 +466,47 @@ pub fn run(args: &[String]) -> ExitCode {
             } else {
                 window_permutation(&o, n, tau.as_deref())
             };
+            if merge_last {
+                // the first suffix layer completes the prefix's (partial) last layer
+                let mut blocked = vec![false; n];
+                for &(i, j) in prefix
+                    .layers()
+                    .last()
+                    .unwrap_or_else(|| die("empty prefix"))
+                {
+                    blocked[perm[i as usize] as usize] = true;
+                    blocked[perm[j as usize] as usize] = true;
+                }
+                opts.first_blocked = blocked;
+            }
+            if let Some(list) = opt(rest, "--idle") {
+                // prefix channels that stay idle in the first suffix layer (for cube splitting);
+                // a symmetric suffix leaves their mirror images idle too
+                if opts.first_blocked.is_empty() {
+                    opts.first_blocked = vec![false; n];
+                }
+                for c in list.split(',').filter(|c| !c.is_empty()) {
+                    let c: usize = c.parse().unwrap_or_else(|_| die("--idle c,d,..."));
+                    if c >= n {
+                        die("--idle channel out of range");
+                    }
+                    let p = perm[c] as usize;
+                    opts.first_blocked[p] = true;
+                    if opts.symmetric && opts.sym_layers.is_none_or(|k| k > 0) {
+                        opts.first_blocked[n - 1 - p] = true;
+                    }
+                }
+            }
+            if let Some(spec) = opt(rest, "--first-nowithin") {
+                // groups of prefix channels, ';'-separated, each a list of channels and ranges
+                // ("0-7,22-29;8-21"): the first suffix layer compares no two channels of one group
+                opts.first_group = vec![0; n];
+                for (g, part) in spec.split(';').filter(|p| !p.is_empty()).enumerate() {
+                    for c in parse_channels(part, n) {
+                        opts.first_group[perm[c] as usize] = (g + 1) as u8;
+                    }
+                }
+            }
             let po = permute_set(&o, &perm);
             let cnf = encode(&po, n, &opts);
             // Raw little-endian i32 literals with 0 terminators (fast to load); DIMACS on request.
@@ -384,8 +521,28 @@ pub fn run(args: &[String]) -> ExitCode {
                 std::fs::write(format!("{base}.cnf"), cnf.dimacs())
                     .unwrap_or_else(|e| die(&e.to_string()));
             }
+            if flag(rest, "--groups") {
+                // one line per encoded vector: first clause index and the vector (suffix channel
+                // order, hex); a last "end" line gives the clause count
+                let mut g = String::with_capacity(cnf.groups.len() * 24);
+                for &(v, start) in &cnf.groups {
+                    let _ = writeln!(g, "{start} {v:x}");
+                }
+                let _ = writeln!(g, "end {}", cnf.clauses);
+                std::fs::write(format!("{base}.groups"), g).unwrap_or_else(|e| die(&e.to_string()));
+            }
             let mut m = String::new();
             let _ = writeln!(m, "n {n}\ndepth {depth}");
+            if merge_last {
+                let _ = writeln!(m, "merge_last 1");
+            }
+            if !fixed.is_empty() {
+                let f: Vec<String> = fixed
+                    .iter()
+                    .map(|&(c, v)| format!("{c}={}", v as u8))
+                    .collect();
+                let _ = writeln!(m, "fix {}", f.join(","));
+            }
             let _ = writeln!(
                 m,
                 "perm {}",
@@ -399,9 +556,10 @@ pub fn run(args: &[String]) -> ExitCode {
             }
             std::fs::write(format!("{base}.map"), m).unwrap_or_else(|e| die(&e.to_string()));
             println!(
-                "encoded n={n} prefix_depth={} suffix_depth={depth} outputs={} vectors={} avg_window={:.1} vars={} clauses={} opts={:?} ({:.2}s)",
+                "encoded n={n} prefix_depth={} suffix_depth={depth} outputs={} fixed={:?} vectors={} avg_window={:.1} vars={} clauses={} opts={:?} ({:.2}s)",
                 prefix.depth(),
                 o.len(),
+                fixed,
                 cnf.vectors,
                 cnf.window_total as f64 / cnf.vectors.max(1) as f64,
                 cnf.vars,
@@ -425,12 +583,19 @@ pub fn run(args: &[String]) -> ExitCode {
                 .filter(|&l| l > 0)
                 .collect();
             let mut depth = 0;
+            let mut fixed: Vec<(usize, bool)> = Vec::new();
+            let mut merge_last = false;
             let mut perm = Vec::new();
             let mut gmap = Vec::new();
             for line in map.lines() {
                 let f: Vec<&str> = line.split_whitespace().collect();
                 match f.first().copied() {
                     Some("depth") => depth = f[1].parse().unwrap(),
+                    Some("merge_last") => merge_last = true,
+                    Some("fix") => {
+                        fixed = parse_fixed(f.get(1).copied().unwrap_or(""), n)
+                            .unwrap_or_else(|e| die(&e))
+                    }
                     Some("perm") => {
                         perm = f[1..].iter().map(|x| x.parse::<u8>().unwrap()).collect()
                     }
@@ -450,9 +615,51 @@ pub fn run(args: &[String]) -> ExitCode {
                 gmap,
                 vectors: 0,
                 window_total: 0,
+                groups: Vec::new(),
             };
             let suffix = cnf.decode(depth, n, &truth);
-            let full = assemble(&prefix, &perm, &suffix);
+            let mut full = if merge_last {
+                // fold the first suffix layer into the prefix's partial last layer (disjoint
+                // channels by construction), then untangle as usual
+                let rel = prefix.relabel(&perm);
+                let mut layers = rel.layers().to_vec();
+                let last = layers.len() - 1;
+                for &(i, j) in &suffix.layers()[0] {
+                    assert!(
+                        layers[last]
+                            .iter()
+                            .all(|&(a, b)| a != i && a != j && b != i && b != j)
+                    );
+                    layers[last].push((i, j));
+                }
+                layers.extend(suffix.layers()[1..].iter().cloned());
+                Network::from_layers(n, layers)
+                    .unwrap_or_else(|e| die(&format!("merged network: {e:?}")))
+                    .untangle()
+            } else {
+                assemble(&prefix, &perm, &suffix)
+            };
+            let n = if fixed.is_empty() {
+                n
+            } else {
+                // the fixed prefix inputs sit on channel perm[c] of the assembled network
+                let f: Vec<(usize, bool)> =
+                    fixed.iter().map(|&(c, v)| (perm[c] as usize, v)).collect();
+                let Some(red) = full.remove_fixed_channels(&f) else {
+                    println!(
+                        "decoded network does NOT sort the fixed inputs (infinities misplaced)"
+                    );
+                    return ExitCode::FAILURE;
+                };
+                println!(
+                    "removed fixed channels {:?}: {} -> {} channels",
+                    fixed,
+                    n,
+                    red.channels()
+                );
+                full = red;
+                full.channels()
+            };
             let r = verify_with(&full, threads, true);
             if !r.sorts {
                 println!(

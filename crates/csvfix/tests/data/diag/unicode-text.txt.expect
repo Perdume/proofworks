@@ -1,0 +1,45 @@
+encoding utf-16le (detected utf-16le, Certain, bom true, errors 0, first error line None)
+delimiter '\t' header true rows 4 line ends LineEnds { crlf: 4, lf: 0, cr: 0 }
+irregular Irregular { quote_in_unquoted: 0, text_after_quote: 0, unterminated_quote: 0, bare_cr: 0 }
+
+[xlsx]
+excel_open fine harmful 14 width 8 ragged []
+headline 엑셀에서 바로 열면 14칸의 값이 바뀌어요
+bad digits-lost: 3칸: 15자리가 넘어 16번째 자리부터 0으로 바뀌고, 원래 값은 되돌릴 수 없어요 ('카드번호' 열)
+    e.g. 1234567812345678 → 1.23457E+15
+bad leading-zero: 4칸: 맨 앞의 0이 사라져요 ('전화번호' 열, '우편번호' 열)
+    e.g. 01012345678 → 1012345678
+bad date: 2칸: 날짜로 바뀌어요 ('날짜' 열)
+    e.g. 1-2 → (날짜)
+bad formula: 2칸: 수식으로 실행돼서 #NAME? 같은 오류나 계산 결과로 바뀌어요 ('메모' 열)
+    e.g. =SUM(A1) → (수식 결과 또는 #NAME?)
+bad exponent: 3칸: 1.23E+11처럼 지수로 보이고, 그대로 CSV로 다시 저장하면 그 모양으로 저장돼요 ('주문번호' 열)
+    e.g. 202412090001 → 2.02412E+11
+col A "이름": text=false (text) none=3
+col B "전화번호": text=true (header) leading-zero=2 none=1
+col C "우편번호": text=true (header) leading-zero=2 typed=1
+col D "카드번호": text=true (header) digits-lost=3
+col E "주문번호": text=true (values) exponent=3
+col F "금액": text=false (numbers) typed=3
+col G "날짜": text=false (numbers) date=2 typed=1
+col H "메모": text=false (text) formula=2 none=1
+preview B2:leading-zero, C2:leading-zero, D2:digits-lost, E2:exponent, G2:date, H2:formula
+preview D3:digits-lost, E3:exponent, H3:formula
+preview B4:leading-zero, C4:leading-zero, D4:digits-lost, E4:exponent, G4:date
+
+[legacy-csv]
+excel_open fine harmful 14 width 8 ragged []
+headline 엑셀에서 바로 열면 14칸의 값이 바뀌어요
+bad digits-lost: 3칸: 15자리가 넘어 16번째 자리부터 0으로 바뀌고, 원래 값은 되돌릴 수 없어요 ('카드번호' 열)
+    e.g. 1234567812345678 → 1.23457E+15
+bad leading-zero: 4칸: 맨 앞의 0이 사라져요 ('전화번호' 열, '우편번호' 열)
+    e.g. 01012345678 → 1012345678
+bad date: 2칸: 날짜로 바뀌어요 ('날짜' 열)
+    e.g. 1-2 → (날짜)
+bad formula: 2칸: 수식으로 실행돼서 #NAME? 같은 오류나 계산 결과로 바뀌어요 ('메모' 열). 받을 CSV에서도 그대로예요. '수식 실행 막기'를 켜면 앞에 '를 붙여요
+    e.g. =SUM(A1) → (수식 결과 또는 #NAME?)
+bad exponent: 3칸: 1.23E+11처럼 지수로 보이고, 그대로 CSV로 다시 저장하면 그 모양으로 저장돼요 ('주문번호' 열)
+    e.g. 202412090001 → 2.02412E+11
+preview B2:leading-zero, C2:leading-zero, D2:digits-lost, E2:exponent, G2:date, H2:formula
+preview D3:digits-lost, E3:exponent, H3:formula
+preview B4:leading-zero, C4:leading-zero, D4:digits-lost, E4:exponent, G4:date

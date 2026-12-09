@@ -1,0 +1,28 @@
+[package]
+name = "globdiff"
+version = "0.1.0"
+description = "Does this glob match this path? The answer of each tool that reads globs (minimatch 9/10/11, picomatch 2/4, bash, gitignore, EditorConfig), ported from their sources and checked against them, with the cases where they disagree"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/globdiff"
+publish = false
+keywords = ["glob", "minimatch", "picomatch", "gitignore", "no_std"]
+categories = ["filesystem", "development-tools", "no-std"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+ignorespec = { version = "=0.1.0", path = "../ignorespec", default-features = false }
+ecfg = { version = "=0.1.0", path = "../ecfg", default-features = false }
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "globdiff"
+path = "src/bin/globdiff.rs"
+required-features = ["std"]
