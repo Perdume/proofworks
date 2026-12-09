@@ -27,6 +27,9 @@ of git's own tokenizer and editor, checked against the git binary.
 - `include.path` and `includeIf` (`gitdir:`, `gitdir/i:`, `onbranch:`,
   `hasconfig:remote.*.url:`) resolved as git resolves them, with git's
   `wildmatch`, `interpolate_path` and real-path rules.
+- `http.<url>.*`-style lookups (`git config --get-urlmatch`): git's URL
+  normalization, `*` host components, path prefixes, user names and
+  ranking.
 
 ## Use
 
@@ -75,10 +78,27 @@ does. Everything outside the bytes goes through the `Env` trait, so the
 resolver is `no_std` too; `StdEnv` is the file system implementation
 (git's `strbuf_realpath`, `$PWD` handling, repository discovery, `HEAD`).
 
+URL-scoped settings:
+
+```rust
+let cfg = gitconfig::parse(b"[http]\n\tsslVerify = true\n\
+    [http \"https://*.corp.example\"]\n\tsslVerify = false\n")?;
+let m = cfg.get_urlmatch("http.sslVerify", "https://git.corp.example/team/repo.git")?;
+assert_eq!(m.get(b"sslverify").unwrap().value(), Some(&b"false"[..]));
+let url = gitconfig::urlmatch::Url::parse("HTTPS://Git.Corp.Example:443/a/./b/../c")?;
+assert_eq!(url.as_bytes(), b"https://git.corp.example/a/c");
+```
+
+`lint` also reports `url`/`pushurl` values with a plaintext password
+(including the ones git's own `transfer.credentialsInUrl` misses, see
+[FINDINGS.md](FINDINGS.md) §7) and `http.<url>.*` sections git ignores
+because their URL does not parse (`[http "example.com"]`).
+
 CLI:
 
 ```
 gitconfig list [-z] [--includes] [--show-origin] FILE   # git config -f FILE --list
+gitconfig get-urlmatch [-z] [--type T] FILE NAME URL     # git config -f FILE --get-urlmatch
 gitconfig get [--type bool|int|bool-or-int] [--all] FILE KEY
 gitconfig set|add FILE KEY VALUE
 gitconfig unset|unset-all FILE KEY [--fixed-value V]
@@ -92,7 +112,7 @@ gitconfig lint FILE...                         # exit 1 if anything found
 ## What "same as git" means and how it is checked
 
 The oracle is git 2.43 (Ubuntu's build with the 2.43.7 security fixes).
-`make verify` replays a recorded differential run of 129,909 cases, without
+`make verify` replays a recorded differential run of 187,130 cases, without
 needing git:
 
 | family | cases | what |
@@ -105,13 +125,16 @@ needing git:
 | canonical | 5,000 | `write_canonical` output of accepted files |
 | get | 6,000 | `--get`/`--get-all` with `--type=bool|int|bool-or-int` |
 | edit | 20,000 | set, `--add`, `--replace-all`, `--unset`, `--unset-all`, `--fixed-value`, `--rename-section`, `--remove-section`, on existing and missing files, with valid and invalid keys and names |
+| urlq<=4 | 30,941 | `--get-urlmatch http http://S` for **every** S of up to 4 bytes over `a A 0 . : / @ % * [ ? # ~`, against 22 config keys that cover each normalization and ranking rule |
+| urlp<=3 | 14,280 | **every** config key URL `http://S` (S up to 3 bytes, same alphabet) after two glob keys it has to outrank, asked about 6 URLs (4 derived from S) |
+| urlmatch | 12,000 | random `http`/`https`/`credential` configs (half the keys derived from the URL asked about: globbed hosts, path prefixes, users, ports, case), `--type`, `-z`, malformed URLs |
 
-For each case git's exit status, standard output, the file afterwards and
-the line number in `bad config line N` are folded into one digest per 500
-cases; gitconfig has to reproduce every digest. `make verify-full` runs git
-on all 129,909 cases again (0 mismatches, and the record reproduces byte for
-byte) and on 20,000 cases from a seed that was never recorded (0
-mismatches).
+For each case git's exit status, standard output, the file afterwards,
+the line number in `bad config line N` and, for `--get-urlmatch`, the URL
+error git died with are folded into one digest per 500 cases; gitconfig has
+to reproduce every digest. `make verify-full` runs git on all 187,130 cases
+again (0 mismatches, and the record reproduces byte for byte) and on 20,000
+cases from a seed that was never recorded (0 mismatches).
 
 Includes are checked the same way, on 34,061 generated directory trees. Each
 tree has a repository (odd names: `[`, `*`, `?`, `\`, spaces, mixed case),

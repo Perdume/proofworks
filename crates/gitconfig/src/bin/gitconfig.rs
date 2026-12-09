@@ -20,6 +20,10 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    from the current directory's repository
   get [--type T] [--all] FILE KEY  like git config -f FILE --get[-all] KEY
                                    T: bool | int | bool-or-int
+  get-urlmatch [-z] [--type T] FILE NAME URL
+                                   like git config -f FILE --get-urlmatch:
+                                   the http.<url>.* (or any section) entry
+                                   that matches URL best, git's ranking
   set FILE KEY VALUE               like git config -f FILE KEY VALUE
   add FILE KEY VALUE               like git config -f FILE --add KEY VALUE
   replace-all FILE KEY VALUE [--fixed-value V]
@@ -100,6 +104,98 @@ fn take_opt(args: &mut Vec<String>, flag: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+/// `--type=bool|int|bool-or-int` formatting, dying like git on bad values.
+fn format_typed(v: Option<&[u8]>, ty: &str, key: &str, path: &str) -> Result<Vec<u8>, ExitCode> {
+    let tf = |b: bool| {
+        if b {
+            b"true".to_vec()
+        } else {
+            b"false".to_vec()
+        }
+    };
+    let shown = String::from_utf8_lossy(v.unwrap_or_default()).into_owned();
+    match ty {
+        "bool" => value::boolean(v)
+            .map(tf)
+            .map_err(|_| die(&format!("fatal: bad boolean config value '{shown}' for '{key}'"), 128)),
+        "int" => value::int64(Some(v.unwrap_or_default()))
+            .map(|n| n.to_string().into_bytes())
+            .map_err(|err| {
+                die(
+                    &format!("fatal: bad numeric config value '{shown}' for '{key}' in file {path}: {err}"),
+                    128,
+                )
+            }),
+        "bool-or-int" => match value::bool_or_int(v) {
+            Ok(BoolOrInt::Bool(b)) => Ok(tf(b)),
+            Ok(BoolOrInt::Int(n)) => Ok(n.to_string().into_bytes()),
+            Err(err) => Err(die(
+                &format!("fatal: bad numeric config value '{shown}' for '{key}' in file {path}: {err}"),
+                128,
+            )),
+        },
+        other => Err(die(&format!("error: unsupported type {other}"), 129)),
+    }
+}
+
+fn get_urlmatch(
+    path: &str,
+    name: &str,
+    url: &str,
+    ty: Option<&str>,
+    nul: bool,
+    dialect: Dialect,
+) -> ExitCode {
+    if let Err(e) = gitconfig::urlmatch::Url::parse(url) {
+        return die(&format!("fatal: {e}"), 128);
+    }
+    let input = match read(path) {
+        Ok(b) => b.unwrap_or_default(),
+        Err(c) => return c,
+    };
+    let cfg = match gitconfig::parse_with(&input, dialect) {
+        Ok(c) => c,
+        Err(e) => {
+            return die(
+                &format!("fatal: bad config line {} in file {path}", e.line()),
+                128,
+            );
+        }
+    };
+    let Ok(found) = cfg.get_urlmatch(name, url) else {
+        return ExitCode::from(128);
+    };
+    if found.is_empty() {
+        return ExitCode::from(1);
+    }
+    let show_keys = !name.contains('.');
+    let (delim, term) = if nul { (b'\n', 0u8) } else { (b' ', b'\n') };
+    let mut stdout = std::io::stdout().lock();
+    for m in found.iter() {
+        let mut buf = Vec::new();
+        if show_keys {
+            buf.extend_from_slice(m.key);
+        }
+        let key = String::from_utf8_lossy(m.key).into_owned();
+        let v = match ty {
+            Some(t) => match format_typed(m.entry.value(), t, &key, path) {
+                Ok(b) => Some(b),
+                Err(c) => return c,
+            },
+            None => m.entry.value().map(<[u8]>::to_vec),
+        };
+        if let Some(v) = v {
+            if show_keys {
+                buf.push(delim);
+            }
+            buf.extend_from_slice(&v);
+        }
+        buf.push(term);
+        let _ = stdout.write_all(&buf);
+    }
+    ExitCode::SUCCESS
 }
 
 /// Prefix every record of `--list` output with `file:PATH`.
@@ -241,61 +337,23 @@ fn main() -> ExitCode {
                 let v = e.value();
                 let mut line: Vec<u8> = match ty.as_deref() {
                     None => v.unwrap_or_default().to_vec(),
-                    Some("bool") => match value::boolean(v) {
-                        Ok(b) => {
-                            if b {
-                                b"true".to_vec()
-                            } else {
-                                b"false".to_vec()
-                            }
-                        }
-                        Err(_) => {
-                            return die(
-                                &format!(
-                                    "fatal: bad boolean config value '{}' for '{key}'",
-                                    String::from_utf8_lossy(v.unwrap_or_default())
-                                ),
-                                128,
-                            );
-                        }
+                    Some(t) => match format_typed(v, t, key, path) {
+                        Ok(b) => b,
+                        Err(c) => return c,
                     },
-                    Some("int") => match value::int64(Some(v.unwrap_or_default())) {
-                        Ok(n) => n.to_string().into_bytes(),
-                        Err(err) => {
-                            return die(
-                                &format!(
-                                    "fatal: bad numeric config value '{}' for '{key}' in file {path}: {err}",
-                                    String::from_utf8_lossy(v.unwrap_or_default())
-                                ),
-                                128,
-                            );
-                        }
-                    },
-                    Some("bool-or-int") => match value::bool_or_int(v) {
-                        Ok(BoolOrInt::Bool(b)) => {
-                            if b {
-                                b"true".to_vec()
-                            } else {
-                                b"false".to_vec()
-                            }
-                        }
-                        Ok(BoolOrInt::Int(n)) => n.to_string().into_bytes(),
-                        Err(err) => {
-                            return die(
-                                &format!(
-                                    "fatal: bad numeric config value '{}' for '{key}' in file {path}: {err}",
-                                    String::from_utf8_lossy(v.unwrap_or_default())
-                                ),
-                                128,
-                            );
-                        }
-                    },
-                    Some(other) => return die(&format!("error: unsupported type {other}"), 129),
                 };
                 line.push(b'\n');
                 let _ = stdout.write_all(&line);
             }
             ExitCode::SUCCESS
+        }
+        "get-urlmatch" => {
+            let ty = take_opt(&mut args, "--type");
+            let nul = take_flag(&mut args, "-z");
+            let [path, name, url] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            get_urlmatch(path, name, url, ty.as_deref(), nul, dialect)
         }
         "set" | "add" | "replace-all" | "unset" | "unset-all" => {
             let fixed = take_opt(&mut args, "--fixed-value");

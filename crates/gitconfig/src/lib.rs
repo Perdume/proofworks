@@ -15,6 +15,9 @@
 //!   unchanged.
 //! - [`include::load`] follows `include.path` and `includeIf` like
 //!   `git config --includes`, with [`wildmatch`] as git's matcher.
+//! - [`Config::get_urlmatch`] answers `http.<url>.*` lookups like
+//!   `git config --get-urlmatch`, with [`urlmatch::Url`] as git's URL
+//!   normalization.
 //!
 //! ```
 //! let text = b"[core]\n\tbare = false\n\teditor = \"vim -f\" ; quoted\n\
@@ -51,6 +54,7 @@ pub mod include;
 mod key;
 pub mod lint;
 mod parse;
+pub mod urlmatch;
 pub mod value;
 pub mod wildmatch;
 pub mod write;

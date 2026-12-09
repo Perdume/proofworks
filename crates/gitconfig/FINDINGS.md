@@ -233,3 +233,74 @@ Found by the include oracle (39 crashing trees in the corpus). The source of git
 git's current master checks `value` first (`!strcmp(key, "url") && value`).
 gitconfig skips the URL like master does; `ValuelessUrl::Fail` reports the
 crash instead, which is how the test predicts git 2.43.
+
+## 6. git's URL normalizer compares against a stale pointer
+
+`url_normalize()` (urlmatch.c, unchanged up to 2.52) builds the normalized
+URL in a strbuf and, before resolving the path, saves
+`path_start = norm.buf + path_off`. The path loop then appends to the same
+strbuf and compares segment pointers with `path_start` to decide whether a
+`.` or `..` segment is the first one. When an append makes the strbuf
+reallocate and the block moves, `path_start` points into freed memory, the
+comparisons are false, a leading `..` is no longer rejected, and the scan
+for the previous `/` runs back into the host and user parts:
+
+```text
+git config -f c --get-urlmatch http.k 'http://<N spaces>@h/..'
+N = 0..3, 5..20:  fatal: invalid '..' path segment      (exit 128)
+N = 4:            slash   (accepted, matched [http "http://h/"])
+'http://%20%20%20%20@h/..' (the same URL, escaped):  fatal: invalid '..'
+```
+
+With four spaces the 16-byte URL gets git's initial 24-byte buffer; the
+four escaped spaces (`%20` each) fill it exactly when the path's `..` is
+appended, so the realloc happens inside the path loop. The normalized URL
+that results has its path offset past the end of the string. Whether the
+block moves is up to the allocator, so for such URLs git's answer is not a
+function of the URL. `url_normalize` also decides `http.<url>.*` and
+`credential.<url>.*` matching for every HTTP remote, `remote.*.url`
+password detection (§7) and submodule URL checks. Reproducer:
+`research/gitconfig/urlmatch.sh`.
+
+gitconfig gives the answer git gives when the buffer does not move, and
+`urlmatch::git_may_realloc_in_path` says when git's answer may differ; the
+generated corpus avoids those URLs.
+
+A smaller surprise in the same file: among matching keys git prefers the
+longer *host pattern string*, so an exact host only outranks a wildcard
+when it is longer. For `https://a.example.com/`, a later
+`[http "https://*.example.com"]` wins over `[http "https://a.example.com"]`
+(both 13 bytes, the tie goes to the later key); for `ab.example.com` the
+exact key wins wherever it is.
+
+## 7. `transfer.credentialsInUrl=die` misses passwords git cannot normalize
+
+`transfer.credentialsInUrl` (git 2.37+) is meant to stop git from using a
+configured URL that carries a plaintext password. The check in
+`remote.c` asks `url_normalize()` for the password offset and skips the URL
+when normalization fails:
+
+```c
+if (!url_normalize(remote->url.v[i], &url_info) || !url_info.passwd_off)
+        goto loop_cleanup;
+```
+
+so any password URL the normalizer rejects goes through, and git carries on
+to connect with it:
+
+```text
+git -c transfer.credentialsInUrl=die ls-remote URL
+http://u:pass@127.0.0.1:1/x.git    -> fatal: URL 'http://u:<redacted>@...' uses plaintext credentials
+http://u:pa%ss@127.0.0.1:1/x.git   -> fatal: unable to access ...: Couldn't connect   (went ahead)
+http://u:pass@127.0.0.1:1/../x.git -> fatal: unable to access ...                    (went ahead)
+http://u:pass@127.0.0.1:1/x.git#%  -> fatal: unable to access ...                    (went ahead)
+```
+
+A `%` in a password that is not followed by two hex digits is enough;
+nothing about such a URL is exotic. The guard fails open; it should treat
+an unparsable URL with `:` before `@` as carrying credentials. Present in
+git 2.43 (tested) and in the 2.52 source. `gitconfig lint` reports
+`PlaintextPassword` for every `url`/`pushurl` with a password, whether or
+not git can normalize it, and `IgnoredUrlSection` for `http.<url>.*`
+sections git silently ignores because their URL does not normalize
+(`[http "example.com"]` without a scheme is the common case).

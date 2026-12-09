@@ -64,11 +64,19 @@ fn run_git(dir: &Path, case: &Case) -> Outcome {
         .and_then(|i| stderr[i + 16..].split(' ').next())
         .and_then(|n| n.parse().ok());
     let file_after = std::fs::read(&file).ok();
+    let url_err = match case.op {
+        Op::UrlMatch { .. } => url::URL_ERRORS
+            .iter()
+            .find(|m| stderr.contains(&format!("fatal: {m}")))
+            .map(|m| m.to_string()),
+        _ => None,
+    };
     Outcome {
         status,
         stdout: out.stdout,
         file: file_after,
         bad_line,
+        url_err,
     }
 }
 
@@ -224,7 +232,8 @@ fn fresh(n: usize, seed: u64) -> usize {
     let bad = Mutex::new(Vec::new());
     let stats = parallel(n, |dir, i| {
         let mut r = Rng::new(seed, i as u64);
-        let case = match r.below(4) {
+        let case = match r.below(5) {
+            4 => url::random_case(&mut r),
             0 => Case {
                 doc: Some(grammar_doc(&mut r)),
                 op: Op::List,
