@@ -3,7 +3,7 @@
 use crate::model::{Align, Block, Inline, ListItem, Style, Table};
 use crate::options::Options;
 use crate::text::{
-    STEP, TASK_DONE, TASK_OPEN, Target, code_lines, column_widths, link_suffix, link_target, plain, table_cols,
+    HeadingLevels, STEP, TASK_DONE, TASK_OPEN, Target, code_lines, column_widths, link_suffix, link_target, plain, table_cols,
 };
 use crate::xml::{attr, keep_char, push_text, val_str};
 use alloc::string::String;
@@ -81,8 +81,8 @@ pub(crate) struct Body<'a> {
     page_break: bool,
     /// The last thing written to the body was a table.
     last_table: bool,
-    /// Level of the last heading (0 before the first).
-    last_heading: u8,
+    /// Open heading levels (numbered headings only).
+    headings: HeadingLevels,
 }
 
 /// Mode of a paragraph's runs.
@@ -102,7 +102,7 @@ impl<'a> Body<'a> {
             links: Vec::new(),
             page_break: false,
             last_table: false,
-            last_heading: 0,
+            headings: HeadingLevels::default(),
         }
     }
 
@@ -205,9 +205,9 @@ impl<'a> Body<'a> {
             Block::Heading { level, content } => {
                 let mut level = (*level).clamp(1, 6);
                 if self.opts.heading_numbers {
-                    // numbered headings never skip a level: 1. then 가. then 1)
-                    level = level.min(self.last_heading + 1);
-                    self.last_heading = level;
+                    // numbered headings follow the outline: siblings stay
+                    // siblings and no level is skipped (1. then 가. then 1))
+                    level = self.headings.next(level);
                 }
                 let p = PPr { style: Some(sid::HEADING[level as usize - 1]), left: self.indent(ctx), ..PPr::default() };
                 self.para(&p, content, Mode::Normal);
