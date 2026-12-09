@@ -33,7 +33,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
+  base32 base85 cbor checksum codeowners composespec corsguard datefmt ecfg floatparse fnv ghaflow globdiff
   hexguard httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
@@ -684,6 +684,27 @@ recipe() {
     runsh research/unorm/oracle 'node node_probe.js > ../../../crates/unorm/tests/data/oracle-node.txt'
     runsh research/unorm/oracle 'python3 -I py_probe.py > ../../../crates/unorm/tests/data/oracle-python.txt'
     ORACLES+=("unicode.org UCD 18.0.0 (sha256-pinned)" "$(node -p '"ICU " + process.versions.icu + " (Unicode " + process.versions.unicode + ")"')")
+    ;;
+
+  composespec)
+    # docker compose v5.8.1's own `config` command (with the compose-go v2.17.0
+    # loader it embeds), pinned in research/composespec/oracle/go.mod and run
+    # in-process over every generated case, on the toolchain that go.mod
+    # requires. record.py runs it twice and refuses results that depend on Go
+    # map order. src/gotypes.rs (the Go struct layout the engine binds to) is
+    # re-derived from compose-go's own types by typedump + gentypes.py.
+    need_python
+    need_go_toolchain "$ORACLE_GO_COMPOSESPEC"
+    stage research/composespec
+    expect crates/composespec/tests/data/cases.jsonl crates/composespec/tests/data/oracle.jsonl \
+      crates/composespec/src/gotypes.rs
+    runsh research/composespec/typedump 'go run . > ../types.json'
+    runsh research/composespec 'python3 -I gentypes.py types.json > ../../crates/composespec/src/gotypes.rs'
+    run research/composespec python3 -I gen.py ../../crates/composespec/tests/data/cases.jsonl
+    run research/composespec python3 -I record.py ../../crates/composespec/tests/data/cases.jsonl \
+      ../../crates/composespec/tests/data/oracle.jsonl --runs 2
+    ORACLES+=("$(awk '$1 ~ /docker\/compose\/v5$|compose-spec\/compose-go\/v2$/ {print $1"@"$2}' \
+      "$ROOT/research/composespec/oracle/go.mod" | tr '\n' ' ')")
     ;;
 
   yamlguard)

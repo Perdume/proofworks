@@ -1,13 +1,26 @@
 #![no_std]
 #![forbid(unsafe_code)]
 //! composespec: the effective configuration `docker compose config` prints, computed
-//! without Docker. A port of compose-go v2.17.0's loader and of docker compose
-//! v5.7.1's `config` command: interpolation, `.env` and `env_file` precedence,
-//! multi-file merge with `!reset` / `!override`, `extends`, profiles, defaults,
-//! normalization and the exact YAML output.
+//! without Docker. A port of docker compose v5.8.1's `config` command and of the
+//! compose-go v2.17.0 loader it embeds: interpolation, `.env` and `env_file`
+//! precedence, multi-file merge with `!reset` / `!override`, `extends`, profiles,
+//! defaults, normalization, the warnings docker compose logs and the exact YAML
+//! output.
 //!
 //! The file system is a callback ([`Fs`]), so the engine also runs in `no_std` and
 //! WebAssembly hosts; [`MemFs`] is an in-memory implementation.
+//!
+//! ```
+//! use composespec::{config, MemFs, Options, VarSource};
+//!
+//! let mut fs = MemFs::new();
+//! fs.insert("/srv/app/compose.yaml", "services:\n  web:\n    image: nginx:${TAG}\n");
+//! fs.insert("/srv/app/.env", "TAG=1.27\n");
+//! let o = Options { cwd: "/srv/app".into(), ..Options::default() };
+//! let p = config(&o, &fs).unwrap();
+//! assert!(p.yaml.contains("image: nginx:1.27"));
+//! assert_eq!(p.variables[0].source, VarSource::DotEnv("/srv/app/.env".into()));
+//! ```
 
 extern crate alloc;
 #[cfg(feature = "std")]
@@ -27,6 +40,7 @@ pub mod paths;
 pub mod project;
 pub mod schema;
 pub mod shortsyntax;
+pub mod swarm;
 pub mod typed;
 pub mod validation;
 pub mod value;
@@ -214,6 +228,8 @@ pub enum WarningKind {
     ObsoleteVersion,
     /// A YAML 1.1 boolean (`yes`, `on`, …) cast to a boolean.
     Yaml11Boolean,
+    /// An attribute only Swarm honors (`deploy.placement`, `ports[].mode: host`, …).
+    SwarmOnly,
     Other,
 }
 
@@ -236,6 +252,8 @@ fn warning(message: String) -> Warning {
         WarningKind::ObsoleteVersion
     } else if message.contains("for boolean is not supported by YAML 1.2") {
         WarningKind::Yaml11Boolean
+    } else if swarm::is_swarm_warning(&message) {
+        WarningKind::SwarmOnly
     } else {
         WarningKind::Other
     };
@@ -246,6 +264,8 @@ fn warning(message: String) -> Warning {
 #[derive(Clone, Debug)]
 pub struct Project {
     pub name: String,
+    /// The compose files read, in order (absolute paths; `-f`, `COMPOSE_FILE` or found).
+    pub files: Vec<String>,
     /// Exactly what `docker compose config` prints.
     pub yaml: String,
     /// The same document as a value tree (scalars resolved as YAML 1.2 core would).
@@ -307,7 +327,7 @@ fn run(cx: &mut loader::Ctx<'_>, o: &Options, fs: &dyn Fs, warnings: &mut Vec<St
             VarUse { name: l.name.clone(), value: l.value.clone(), source, path: l.path.clone() }
         })
         .collect();
-    Ok(Project { name: p.name.clone(), yaml, tree, variables, warnings: Vec::new() })
+    Ok(Project { name: p.name.clone(), files: prep.config_files.clone(), yaml, tree, variables, warnings: Vec::new() })
 }
 
 fn node_value(n: &emit::Node) -> Value {

@@ -1,6 +1,6 @@
 //! What `docker compose config` does before it binds the model to Go structs: the
 //! project options (environment, `.env` files, compose file discovery, project name,
-//! profiles) of docker compose v5.7.1 and compose-go's `cli` package, then compose-go's
+//! profiles) of docker compose v5.8.1 and compose-go's `cli` package, then compose-go's
 //! `loader` pipeline per file and per YAML document (interpolation, `!reset`,
 //! `extends`, merge, schema validation, canonical form), default values, path
 //! resolution and normalization.
@@ -51,6 +51,8 @@ pub struct Ctx<'a> {
     pub cwd: String,
     pub warnings: Vec<String>,
     pub lookups: Vec<Lookup>,
+    /// `COMPOSE_*` variables docker compose exported from the env files into `shell`.
+    pub exported: BTreeMap<String, Source>,
     version_warned: BTreeSet<String>,
 }
 
@@ -71,6 +73,7 @@ impl<'a> Ctx<'a> {
             cwd,
             warnings: Vec::new(),
             lookups: Vec::new(),
+            exported: BTreeMap::new(),
             version_warned: BTreeSet::new(),
         }
     }
@@ -99,7 +102,7 @@ impl<'a> Ctx<'a> {
 }
 
 // ---------------------------------------------------------------------------------------
-// Project options (docker compose v5.7.1 + compose-go cli)
+// Project options (docker compose v5.8.1 + compose-go cli)
 
 /// What the project options resolve to before loading.
 pub struct Prepared {
@@ -150,8 +153,9 @@ fn with_env_files(cx: &mut Ctx<'_>, given: &[String], env_files: &mut Vec<String
     Ok(())
 }
 
-/// `dotenv.GetEnvFromFile(o.Environment, o.EnvFiles)` merged into the environment.
-fn with_dot_env(cx: &mut Ctx<'_>, env_files: &[String]) -> Result<(), Error> {
+/// `dotenv.GetEnvFromFile(current, files)`: the variables the files define and the file
+/// each one last changed in. Unset variables the files reference are logged.
+fn get_env_from_file(cx: &mut Ctx<'_>, current: &Env, env_files: &[String]) -> Result<(Env, BTreeMap<String, String>), Error> {
     let mut vars: Env = Env::new();
     let mut origin: BTreeMap<String, String> = BTreeMap::new();
     for f in env_files {
@@ -163,7 +167,6 @@ fn with_dot_env(cx: &mut Ctx<'_>, env_files: &[String]) -> Result<(), Error> {
             return Err(err(format!("{abs} is a directory")));
         }
         let Some(text) = cx.read_text(&abs) else { return Err(err(format!("couldn't read env file: {abs}"))) };
-        let current = &cx.env;
         let lookup = |k: &str| current.get(k).cloned();
         let (r, unset) = cx.it.parse_dotenv_into(&text, vars.clone(), &lookup, true);
         for u in unset {
@@ -181,6 +184,13 @@ fn with_dot_env(cx: &mut Ctx<'_>, env_files: &[String]) -> Result<(), Error> {
             Err(e) => return Err(err(format!("failed to read {abs}: {}", dotenv_error(&e)))),
         }
     }
+    Ok((vars, origin))
+}
+
+/// `WithDotEnv`: the env files merged under the environment.
+fn with_dot_env(cx: &mut Ctx<'_>, env_files: &[String]) -> Result<(), Error> {
+    let current = cx.env.clone();
+    let (vars, origin) = get_env_from_file(cx, &current, env_files)?;
     for (k, v) in vars {
         if !cx.env.contains_key(&k) {
             let src = origin.get(&k).cloned().unwrap_or_default();
@@ -189,6 +199,45 @@ fn with_dot_env(cx: &mut Ctx<'_>, env_files: &[String]) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// docker compose's `setEnvWithDotEnv` (the root command's pre-run): the env files, as
+/// given on the command line, read once by `cli.NewProjectOptions(..., WithDotEnv)` and
+/// once more against the caller's environment; every `COMPOSE_*` variable they define
+/// that the caller's environment lacks is exported into it (`os.Setenv`).
+fn set_env_with_dot_env(cx: &mut Ctx<'_>, o: &Options) -> Result<(), Error> {
+    let working_dir = if o.project_dir.is_empty() { None } else { Some(gostd::abs(&cx.cwd, &o.project_dir)) };
+    let mut env_files: Vec<String> = Vec::new();
+    with_env_files(cx, &o.env_files, &mut env_files, &working_dir, &o.config_files)?;
+    let shell = cx.shell.clone();
+    get_env_from_file(cx, &shell, &env_files)?;
+    let (vars, origin) = get_env_from_file(cx, &shell, &env_files)?;
+    for (k, v) in vars {
+        if k.starts_with("COMPOSE_") && !cx.shell.contains_key(&k) {
+            let src = origin.get(&k).cloned().unwrap_or_default();
+            cx.exported.insert(k.clone(), Source::DotEnv(src));
+            cx.shell.insert(k, v);
+        }
+    }
+    Ok(())
+}
+
+/// docker compose's `normalizeProjectOptions`: `--env-file` paths with `~` expanded,
+/// made absolute against the working directory of the process.
+fn normalize_env_files(cx: &mut Ctx<'_>, files: &[String]) -> Vec<String> {
+    let home = cx.shell.get("HOME").cloned();
+    files
+        .iter()
+        .map(|f| {
+            let mut r = Resolver { working_dir: "", home: home.as_deref(), warnings: &mut cx.warnings };
+            let f = r.expand_user(f);
+            if gostd::is_abs(&f) {
+                f
+            } else {
+                gostd::abs(&cx.cwd, &f)
+            }
+        })
+        .collect()
 }
 
 pub fn dotenv_error(e: &DotenvError) -> String {
@@ -219,6 +268,8 @@ const DEFAULT_OVERRIDE_FILE_NAMES: [&str; 4] =
 /// The project options of `docker compose config`, in the order docker compose applies
 /// them, and the configuration files read.
 pub fn prepare(cx: &mut Ctx<'_>, o: &Options) -> Result<Prepared, Error> {
+    set_env_with_dot_env(cx, o)?;
+    let given_env_files = normalize_env_files(cx, &o.env_files);
     let mut config_paths: Vec<String> = o.config_files.clone();
     let mut origin: BTreeMap<String, &'static str> = BTreeMap::new();
     let mut working_dir: Option<String> = None;
@@ -229,7 +280,8 @@ pub fn prepare(cx: &mut Ctx<'_>, o: &Options) -> Result<Prepared, Error> {
     // WithOsEnv
     for (k, v) in cx.shell.clone() {
         if !cx.env.contains_key(&k) {
-            cx.env_source.insert(k.clone(), Source::Shell);
+            let src = cx.exported.get(&k).cloned().unwrap_or(Source::Shell);
+            cx.env_source.insert(k.clone(), src);
             cx.env.insert(k, v);
         }
     }
@@ -238,7 +290,7 @@ pub fn prepare(cx: &mut Ctx<'_>, o: &Options) -> Result<Prepared, Error> {
         cx.env_source.insert(String::from("PWD"), Source::Compose);
     }
     let mut env_files: Vec<String> = Vec::new();
-    with_env_files(cx, &o.env_files, &mut env_files, &working_dir, &config_paths)?;
+    with_env_files(cx, &given_env_files, &mut env_files, &working_dir, &config_paths)?;
     with_dot_env(cx, &env_files)?;
     // WithConfigFileEnv
     if config_paths.is_empty() {
@@ -288,7 +340,7 @@ pub fn prepare(cx: &mut Ctx<'_>, o: &Options) -> Result<Prepared, Error> {
             pwd = parent;
         }
     }
-    with_env_files(cx, &o.env_files, &mut env_files, &working_dir, &config_paths)?;
+    with_env_files(cx, &given_env_files, &mut env_files, &working_dir, &config_paths)?;
     with_dot_env(cx, &env_files)?;
     // WithDefaultProfiles
     let profiles: Vec<String> = if o.profiles.is_empty() {
@@ -490,6 +542,9 @@ pub fn load(cx: &mut Ctx<'_>, prep: &Prepared) -> Result<Loaded, Error> {
     if project.is_empty() {
         return Err(err("project name must not be empty"));
     }
+    // docker compose's OnUnsupportedAttribute report, once on the merged model
+    let swarm = crate::swarm::warnings(&dict, cx.schema.attribute_paths());
+    cx.warnings.extend(swarm);
     dict.insert(String::from("name"), Value::Str(project.clone()));
     normalize::normalize(&mut dict, &cx.env, &mut cx.warnings).map_err(err)?;
     Ok(Loaded { dict, name: project })

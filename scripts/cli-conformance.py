@@ -249,6 +249,9 @@ JSON_CASES = [
                  "{r:crates/doctext/tests/data/old-word.doc}"]),
     ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),
     ("doctext", ["--sniff", "--json", "{f:" + NASTY + "}", "{r:crates/doctext/tests/data/hand-hangul.hwpx}"]),
+    ("composespec", ["config", "--json", "-f", "{f:services:\n  web:\n    image: " + json.dumps(NASTY) +
+                     "\n    environment: [" + json.dumps("X=${UNSET_" + "CLI}") + "]\n    deploy: {mode: global}\n}"]),
+    ("composespec", ["config", "--json", "-f", "{f:" + NASTY + "}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

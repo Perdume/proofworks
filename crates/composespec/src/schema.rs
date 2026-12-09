@@ -271,6 +271,8 @@ struct Sch {
 /// The embedded compose-spec schema, compiled.
 pub struct Schema {
     nodes: Vec<Sch>,
+    /// `schema.AttributePaths()`, sorted.
+    attribute_paths: Vec<Vec<String>>,
 }
 
 const TYPE_ORDER: [&str; 7] = ["null", "boolean", "number", "integer", "string", "array", "object"];
@@ -838,7 +840,20 @@ impl Schema {
         };
         let mut c = Compiler { nodes: Vec::new(), defs, def_idx: BTreeMap::new() };
         c.add(&root);
-        Schema { nodes: c.nodes }
+        let mut paths = BTreeSet::new();
+        if let J::Obj(o) = &root {
+            collect_paths(o, defs, &mut Vec::new(), &mut BTreeSet::new(), &mut paths);
+        }
+        // tree.Path strings sort with the separator inside: compare as joined strings
+        let mut attribute_paths: Vec<Vec<String>> = paths.into_iter().collect();
+        attribute_paths.sort_by(|a, b| a.join(".").cmp(&b.join(".")));
+        Schema { nodes: c.nodes, attribute_paths }
+    }
+
+    /// compose-go's `schema.AttributePaths()`: every attribute path the schema declares,
+    /// `*` for pattern-keyed or typed-additional mappings, `[]` for sequence items.
+    pub fn attribute_paths(&self) -> &[Vec<String>] {
+        &self.attribute_paths
     }
 
     /// `schema.Validate(dict)`.
@@ -857,6 +872,63 @@ impl Schema {
                 Err(message(most_specific(&top)))
             }
         }
+    }
+}
+
+/// `pathCollector.walk`.
+fn collect_paths(node: &BTreeMap<String, J>, defs: &BTreeMap<String, J>, path: &mut Vec<String>, active: &mut BTreeSet<String>, out: &mut BTreeSet<Vec<String>>) {
+    if let Some(J::Str(r)) = node.get("$ref") {
+        let name = r.strip_prefix("#/$defs/").unwrap_or(r);
+        if active.contains(name) {
+            return;
+        }
+        if let Some(J::Obj(def)) = defs.get(name) {
+            active.insert(String::from(name));
+            collect_paths(def, defs, path, active, out);
+            active.remove(name);
+        }
+        return;
+    }
+    for comb in ["oneOf", "anyOf", "allOf"] {
+        if let Some(J::Arr(alts)) = node.get(comb) {
+            for a in alts {
+                if let J::Obj(sub) = a {
+                    collect_paths(sub, defs, path, active, out);
+                }
+            }
+        }
+    }
+    let descend = |name: &str, sub: Option<&BTreeMap<String, J>>, path: &mut Vec<String>, active: &mut BTreeSet<String>, out: &mut BTreeSet<Vec<String>>| {
+        path.push(String::from(name));
+        out.insert(path.clone());
+        if let Some(sub) = sub {
+            collect_paths(sub, defs, path, active, out);
+        }
+        path.pop();
+    };
+    if let Some(J::Obj(props)) = node.get("properties") {
+        for (name, sub) in props {
+            let sub = if let J::Obj(o) = sub { Some(o) } else { None };
+            descend(name, sub, path, active, out);
+        }
+    }
+    if let Some(J::Obj(pp)) = node.get("patternProperties") {
+        for (key, sub) in pp {
+            if key.contains("x-") {
+                continue;
+            }
+            if let J::Obj(sub) = sub {
+                descend("*", Some(sub), path, active, out);
+            }
+        }
+    }
+    if let Some(J::Obj(ap)) = node.get("additionalProperties") {
+        descend("*", Some(ap), path, active, out);
+    }
+    if let Some(J::Obj(items)) = node.get("items") {
+        path.push(String::from("[]"));
+        collect_paths(items, defs, path, active, out);
+        path.pop();
     }
 }
 
