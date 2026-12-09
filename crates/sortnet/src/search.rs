@@ -623,6 +623,10 @@ pub struct Cnf {
     pub vectors: usize,
     /// Sum of window sizes over encoded vectors.
     pub window_total: usize,
+    /// `(vector, first clause index)` for every encoded vector, in clause order. Each vector's
+    /// clauses run up to the next entry's start (or the end); the clauses before the first entry
+    /// constrain the network alone. Used to add vectors lazily (counterexample-guided solving).
+    pub groups: Vec<(u64, usize)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -858,6 +862,7 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
         vecs.retain(|&v| v <= dual(v, n));
     }
     let mut window_total = 0;
+    let mut groups = Vec::with_capacity(vecs.len());
     for &v in &vecs {
         let w = v.count_ones() as usize;
         let lo = v.trailing_zeros() as usize; // leading zeros = lowest channels
@@ -866,6 +871,7 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
             continue;
         }
         window_total += hi - lo + 1;
+        groups.push((v, b.clauses));
         let mut x: Vec<L> = (0..n)
             .map(|c| if (v >> c) & 1 == 1 { L::T } else { L::F })
             .collect();
@@ -918,6 +924,7 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
         gmap,
         vectors: vecs.len(),
         window_total,
+        groups,
     }
 }
 
@@ -1047,6 +1054,22 @@ mod fixed_tests {
         assert!(
             part.vectors > full.vectors,
             "no dual reduction with free layers"
+        );
+    }
+
+    #[test]
+    fn groups_partition_vector_clauses() {
+        let n = 8;
+        let set = outputs(&green(3));
+        let cnf = encode(&set, n, &opts(4));
+        assert_eq!(cnf.groups.len(), cnf.vectors);
+        assert!(cnf.groups[0].1 > 0, "network-only clauses come first");
+        assert!(cnf.groups.windows(2).all(|w| w[0].1 < w[1].1));
+        assert!(cnf.groups.last().unwrap().1 < cnf.clauses);
+        assert!(
+            cnf.groups
+                .iter()
+                .all(|&(v, _)| set.contains(&v) && !is_sorted_vec(v, n))
         );
     }
 }

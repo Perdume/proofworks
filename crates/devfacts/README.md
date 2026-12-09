@@ -1,19 +1,23 @@
 # devfacts
 
-**An MCP server that tells an AI agent what git, GitHub and EditorConfig actually do**, instead of letting it guess. One binary, no third-party code.
+**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes and date libraries actually do**, instead of letting it guess. One binary, no third-party code.
 
 Ask a model whether a file is ignored, who has to review a path, or what indentation a file uses, and it answers from a mental model of the tool. The model is wrong in exactly the cases that matter:
 
 - a file that git already tracks is **not** affected by `.gitignore`;
 - `!build/keep.txt` after `build/` re-includes nothing, because git never looks inside an excluded directory;
 - in CODEOWNERS the **last** matching line wins, and on GitHub `/apps/*` owns only the direct children of `apps/`;
-- an `.editorconfig` that sets `indent_style = tab` for `Makefile` still takes `indent_size` from `[*]`.
+- an `.editorconfig` that sets `indent_style = tab` for `Makefile` still takes `indent_size` from `[*]`;
+- in robots.txt `Disallow: /private` also blocks `/private-notes`, a `User-agent: GPTBot` group replaces the `*` group for GPTBot instead of adding to it, and Googlebot takes the longest matching rule while Python's `urllib.robotparser` before 3.13.14 takes the first;
+- the cron line `0 0 1 * MON` runs on the 1st **and** on every Monday, and a 02:30 job on a DST night runs at 03:00 under cronie but not at all in a Kubernetes CronJob;
+- npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`;
+- a hand-made pairwise table that puts every browser on two systems still misses pairs, a Safari-on-Linux row tests nothing when Safari runs only on macOS, and a constraint naming `"Mac OS"` instead of `"macOS"` silently does nothing.
 
 The same goes for date format strings: `YYYY-MM-dd` in Java prints **2026**-12-29 on 29 December 2025 (`YYYY` is the week-based year), `SSSSSS` in SimpleDateFormat pads milliseconds instead of printing microseconds, date-fns refuses `YYYY` outright, and `%Y-%m-%d` handed to an LDML library prints `%2026-%5-%29`.
 
 Each devfacts tool answers from an engine of this workspace that is checked against the real program, and names the rule that decided.
 
-> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, 날짜 형식 문자열이 각 라이브러리(Java·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP)에서 실제로 찍는 값과 함정(주 기준 연도 `YYYY`, 연중 일 `DD`, 분 `mm`, 다른 계열 문법)·번역을 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
+> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·날짜 형식 문자열의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값, 날짜 형식 문자열이 각 라이브러리(Java·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP)에서 실제로 찍는 값과 함정(주 기준 연도 `YYYY`, 연중 일 `DD`, 분 `mm`, 다른 계열 문법)·번역을 알려 주고, 조합 테스트(pairwise·t-wise) 표를 만들거나 기존 테스트 표가 빠뜨린 값 조합과 제약을 어긴 행을 찾아 줍니다(돌려주는 표는 매번 전수 재검). 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
 
 ## Install and register
 
@@ -42,6 +46,12 @@ Paths are relative to the project root: the tool's `root` argument, else `$CLAUD
 | `gitignore_whatif` | the files a proposed `.gitignore` edit would ignore or un-ignore, tracked files it cannot affect, added rules that match nothing; nothing is written | adding `*.log` to stop committing a log that is already tracked |
 | `codeowners_lookup` | GitHub's owners of each path (search order `.github/`, root, `docs/`), the deciding line, earlier lines it overrides, lines GitHub skips, where gitignore-style readers disagree | "the first match wins"; "`/apps/*` covers `apps/web/index.ts`" |
 | `editorconfig_resolve` | the effective properties of each file and the file and `[section]` that set each one, up to `root = true` | taking indentation from a neighbouring file, or assuming `[Makefile]` tabs are 8 wide |
+| `robots_check` | whether each crawler may fetch each URL under the project's robots.txt (or given text), as Googlebot and each CPython `urllib.robotparser` release decide it: the deciding line, whether the readers disagree, lines they read differently | "`Disallow: /private` only blocks the directory"; "a `GPTBot` group adds to the `*` rules"; "the first matching rule wins" (it does only in Python before 3.13.14) |
+| `cron_schedule` | the next (or previous) runs of a cron line in cronie, Kubernetes, Quartz, GitHub Actions or AWS, in UTC and local time, each field in words, the day-of-month/day-of-week rule, what happens at DST changes, and where the other schedulers would run it differently (with dates) | "`0 0 1 * MON` is the first Monday"; GitHub schedules in local time; a 02:30 job runs every night |
+| `semver_check` | for each version whether npm's range accepts it and why not (outside the range, or only npm's prerelease rule), the range desugared as node-semver prints it, the version npm would pick | `^0.2.3` allows 0.3.0; `>=1.0.0` matches `2.0.0-rc.1`; Cargo's reading of a bare `1.2` |
+| `license_check` | whether a package.json `license` is valid for npm, each problem with a suggested fix, the parsed tree, deprecated ids, and whether it satisfies an approved list exactly as npm spdx-satisfies decides, through which alternative | `Apache 2.0`, `mit`, `GPL-2.0 +`; treating `GPL-2.0` as a current id; "MIT OR GPL-3.0 needs GPL approved" |
+| `k8s_quantity` | whether the Kubernetes API server accepts each quantity, what it stores (`String()`), the exact value, `Value()`/`MilliValue()`, and the order of the quantities | `0.5` CPU is kept as written; `1G` equals `1Gi`; `1e3` and `1k` differ |
+| `test_matrix` | `generate`: a small table in which every combination of values of every 2 (or 3, 4) parameters appears, every row satisfies the PICT constraints and given rows are kept; `check`: the combinations an existing table misses, the rows that break a constraint, the fewest rows any complete table needs, constraints that remove a value or do nothing. Every table is recounted before it is returned | "this table covers every pair"; counting a row that cannot run; a misspelled value in a constraint that silently removes or keeps combinations |
 | `date_format` | what a date pattern prints in a given library at trap instants (or yours, in any zone), each token's meaning, the traps, what the other libraries of the family print for the same pattern, and translations checked at 110 instants | `YYYY` for the year, `DD` for the day, `mm` for the month, SimpleDateFormat `SSSSSS`, a strftime pattern given to Java (or the reverse), Python's `%s` |
 
 Every result carries a one-sentence `summary` and a structured result that matches the tool's `outputSchema`; clients that do not read structured content get the same JSON as a second text block.
@@ -122,6 +132,78 @@ EditorConfig: `[Makefile]` switches to tabs, and the indent size still comes fro
 $ printf 'root = true\n\n[*]\nindent_style = space\nindent_size = 2\n\n[Makefile]\nindent_style = tab\n' > .editorconfig
 $ devfacts call --summary editorconfig_resolve '{"paths":["Makefile","src/app.py"]}'
 Makefile: indent_style=tab indent_size=2 tab_width=2; src/app.py: indent_style=space indent_size=2 tab_width=2
+```
+
+robots.txt: `Disallow: /private` is a prefix, so it also blocks `/private-notes`; for `/private/a.html` Google takes the longest rule while Python 3.13.14+ ranks `/*.html` by how much of the URL it matched, and older Pythons take the first rule. The tool finds `public/robots.txt` by itself:
+
+```console
+$ mkdir -p public && printf 'User-agent: *\nDisallow: /private\nAllow: /*.html\n\nUser-agent: GPTBot\nDisallow: /blog/\n' > public/robots.txt
+$ devfacts call --summary robots_check '{"urls":["/private-notes"],"lint":false}'
+public/robots.txt: Every reader disallows /private-notes for Googlebot: line 2 `Disallow: /private`.
+$ devfacts call robots_check '{"urls":["/private/a.html"]}' | python3 -c 'import json,sys; [print(a["dialect"], a["allowed"], a["rule"]) for a in json.load(sys.stdin)["results"][0]["answers"]]'
+google False Disallow: /private
+python3.12 False Disallow: /private
+python3.13.8 False Disallow: /private
+python3.14.1 False Disallow: /private
+python3.13.15 True Allow: /*.html
+python3.14.5 True Allow: /*.html
+```
+
+A group that names a crawler replaces the `*` group for it, so GPTBot may fetch `/private/x`:
+
+```console
+$ devfacts call --summary robots_check '{"urls":["/private/x","/blog/a"],"user_agents":["GPTBot"],"lint":false}'
+public/robots.txt: Every reader allows /private/x for GPTBot (google: a group names GPTBot (line 5), so `*` groups do not apply to it, and none of its rules matches; python3.12, python3.13.8, python3.14.1, python3.13.15, python3.14.5: no rule of the group at line 5 matches). Every reader disallows /blog/a for GPTBot: line 6 `Disallow: /blog/`.
+```
+
+Schedules, versions, licenses and quantities need no files:
+
+```console
+$ devfacts call --summary cron_schedule '{"expression":"0 0 1 * MON","dialect":"cronie","from":"2026-12-26T00:00:00Z","count":3}'
+`0 0 1 * MON` as cronie in UTC: next runs 2026-12-28T00:00:00+00:00, 2027-01-01T00:00:00+00:00, 2027-01-04T00:00:00+00:00. Day rule: a day runs when EITHER its day of the month OR its weekday matches, not only days that match both. Warnings: github-undocumented (github: both day fields are restricted; GitHub does not document whether they combine with OR (crontab) or AND).
+$ devfacts call --summary cron_schedule '{"expression":"30 2 * * *","dialect":"k8s","timezone":"America/New_York","from":"2027-03-13T00:00:00Z","count":3}'
+`30 2 * * *` as k8s in America/New_York: next runs 2027-03-13T02:30:00-05:00, 2027-03-15T02:30:00-04:00, 2027-03-16T02:30:00-04:00. Warnings: dst-differs (America/New_York 2027-03-14: wall-clock 02:00-03:00 is skipped; cronie: 1 match runs once when the gap ends (fixed-time job) -> 2027-03-14T03:00:00-04:00; k8s: 1 match skipped; github: 1 match runs when the gap ends -> 2027-03-14T03:00:00-04:00); dst-differs (America/New_York 2028-03-12: wall-clock 02:00-03:00 is skipped; cronie: 1 match runs once when the gap ends (fixed-time job) -> 2028-03-12T03:00:00-04:00; k8s: 1 match skipped; github: 1 match runs when the gap ends -> 2028-03-12T03:00:00-04:00).
+$ devfacts call --summary semver_check '{"range":"^0.2.3","versions":["0.2.9","0.3.0","0.2.4-beta.1"]}'
+`^0.2.3` means `>=0.2.3 <0.3.0-0` in npm. 1 of 3 versions satisfies it; max satisfying: 0.2.9. 0.2.4-beta.1 excluded only by npm's prerelease rule.
+$ devfacts call --summary license_check '{"expression":"Apache 2.0 OR mit"}'
+`Apache 2.0 OR mit` is not a valid SPDX expression for npm: `Apache 2.0`: not a license id: SPDX ids contain no spaces (did you mean Apache-2.0?); `mit`: unknown license id (ids are case-sensitive) (did you mean MIT?).
+$ devfacts call --summary license_check '{"expression":"(MIT OR GPL-3.0-or-later) AND Apache-2.0","approved":["MIT","Apache-2.0"]}'
+`(MIT OR GPL-3.0-or-later) AND Apache-2.0` is valid; it parses as (and (or MIT GPL-3.0-or-later) Apache-2.0). It satisfies the approved list through MIT AND Apache-2.0.
+$ devfacts call --summary k8s_quantity '{"quantities":["500m","0.5","1Gi","1G","1e3","0.1m"],"compare":true}'
+500m = 0.5; 0.5 is stored as 500m (= 0.5); 1Gi = 1073741824; 1G = 1000000000; 1e3 = 1000; 0.1m is stored as 100u (= 0.0001). Order: 0.1m < 500m = 0.5 < 1e3 < 1G < 1Gi.
+```
+
+The structured result says more than the sentence. For the DST case it names what each scheduler does on that night: cronie and GitHub run the 02:30 job at 03:00, Kubernetes skips it, so a CronJob that must run daily should avoid 02:00-03:00 in zones with DST.
+
+Combinatorial tests: a hand-made table that runs every browser on two systems and both locales, with Safari only on macOS. `check` finds the pairs it misses and the row that cannot run (it counts for nothing); `generate` keeps the good rows and adds the fewest it finds:
+
+```console
+$ printf '%s\n' '{"mode": "check", "parameters": {"Browser": ["Chrome", "Firefox", "Safari"], "OS": ["Linux", "macOS", "Windows"], "Locale": ["en", "ko"]}, "constraints": ["IF [Browser] = \"Safari\" THEN [OS] = \"macOS\""], "existing_rows": [{"Browser": "Chrome", "OS": "Linux", "Locale": "en"}, {"Browser": "Chrome", "OS": "Windows", "Locale": "ko"}, {"Browser": "Firefox", "OS": "macOS", "Locale": "ko"}, {"Browser": "Firefox", "OS": "Windows", "Locale": "en"}, {"Browser": "Safari", "OS": "macOS", "Locale": "en"}, {"Browser": "Safari", "OS": "Linux", "Locale": "ko"}]}' > table.json
+$ devfacts call --summary test_matrix - < table.json
+The 6 rows do not pass: 4 of 19 required 2-way value combinations are missing; 1 row breaks a constraint and is not counted. Fix or drop the rows in invalid_rows, then call mode=generate with the rest to add the fewest rows that close the gaps.
+$ devfacts call test_matrix - < table.json | python3 -c 'import json,sys; r=json.load(sys.stdin); print(*r["missing"], r["invalid_rows"], sep="\n")'
+{'Browser': 'Chrome', 'OS': 'macOS'}
+{'Browser': 'Firefox', 'OS': 'Linux'}
+{'Browser': 'Safari', 'Locale': 'ko'}
+{'OS': 'Linux', 'Locale': 'ko'}
+[{'index': 5, 'violates': ['constraints[0]: IF [Browser] = "Safari" THEN [OS] = "macOS"']}]
+$ python3 -c 'import json; r=json.load(open("table.json")); r["mode"]="generate"; del r["existing_rows"][5]; json.dump(r, open("fixed.json","w"))'
+$ devfacts call --summary test_matrix - < fixed.json
+Kept the 5 existing rows and added 3 rows; the 8 rows cover all 19 required 2-way value combinations of 3 parameters (recounted: 0 missing, every row satisfies the constraints; no table can have fewer than 7 rows).
+$ devfacts call test_matrix - < fixed.json | python3 -c 'import json,sys; r=json.load(sys.stdin); [print(*row, sep="\t") for row in [r["columns"]] + r["rows"][5:]]'
+Browser	OS	Locale
+Firefox	Linux	ko
+Safari	macOS	ko
+Chrome	macOS	ko
+```
+
+Each missing combination is a partial row: pass the `missing` list back as `existing_rows` to force exactly those cases in. PICT model text works as well as `parameters` (sub-models such as `{A, B, C} @ 3`, `~invalid` values, `IN`, `LIKE`, parameter-to-parameter comparisons). Constraint mistakes do not fail silently: a contradiction names the constraints involved, and a value no row can hold or a constraint that excludes nothing is a warning:
+
+```console
+$ devfacts call --summary test_matrix '{"mode":"generate","parameters":{"Retries":[0,1,3],"Timeout":["1s","30s"],"Cache":["on","off"]},"constraints":["IF [Retries] > 0 THEN [Timeout] = \"30s\"","[Cache] = \"on\"","[Retries] >= 1","[Timeout] = \"1s\""]}'
+devfacts: no row satisfies the constraints: these 3 contradict each other (removing any one of them makes a row possible): constraints[0]: IF [Retries] > 0 THEN [Timeout] = "30s" | constraints[2]: [Retries] >= 1 | constraints[3]: [Timeout] = "1s"
+$ devfacts call test_matrix '{"mode":"generate","parameters":{"OS":["Linux","macOS","Windows"],"Browser":["Chrome","Edge","Safari"]},"constraints":["IF [OS] <> \"macOS\" THEN [Browser] <> \"Safari\"","IF [OS] = \"Mac OS\" THEN [Browser] <> \"Edge\""]}' | python3 -c 'import json,sys; print(*json.load(sys.stdin)["warnings"], sep="\n")'
+constraints[1]: IF [OS] = "Mac OS" THEN [Browser] <> "Edge" excludes no row: it holds for every combination (is a value or parameter in its condition misspelled?)
 ```
 
 Date format strings: without `instants`, `date_format` renders four trap instants as wall-clock times in `timezone` (default UTC): the last Monday of 2025 (already in week 1 of 2026), New Year 2027 at midnight (ISO week 53 of 2026), a leap day at noon, and single-digit fields with half a second.
@@ -212,6 +294,12 @@ gitignore_check       Is this path ignored by git, and why
 gitignore_whatif      Preview what a .gitignore edit changes
 codeowners_lookup     Who owns this path under CODEOWNERS
 editorconfig_resolve  Effective EditorConfig settings for a file
+robots_check          May this crawler fetch this URL under robots.txt
+cron_schedule         When a cron line really runs, per scheduler
+semver_check          Which versions an npm range accepts
+license_check         Is this license expression valid and approved
+k8s_quantity          What Kubernetes stores for a quantity
+test_matrix           Pairwise / t-wise test table (generate or check)
 date_format           What a date format pattern prints, and its traps
 ```
 
@@ -226,7 +314,14 @@ date_format           What a date format pattern prints, and its traps
 - **gitignore_check against git**: 60 random working trees (nested `.gitignore` files, `.git/info/exclude`, tracked files, names such as `#h`, `!b`, `d e`): for 1,342 files, directories and missing paths the deciding rule equals `git check-ignore -v -n --no-index`, and the tracked state equals `git ls-files`.
 - **gitignore_whatif against git**: 200 random edits (append or replace; root, nested and new `.gitignore`, `.git/info/exclude`): the predicted changes equal the difference of `git ls-files -o -i --exclude-standard` before and after the edit is written to a copy, and the tracked files whose verdict changes equal `git check-ignore --no-index` before and after.
 - **Recorded engine cases through the tools**: ignorespec's 2,629 conformance cases (answers recorded from git 2.56.1, and 2.43.0 for `legacy/`) laid out on disk, 48,125 paths; ecfg's 1,092 EditorConfig Python core cases (the 5 whose recorded answer depends on the names of the directories above the case are left out) written to disk and found by walking up from the target; codeowners' 5,352 recorded cases (hmarr/codeowners for GitHub, codeowners-utils for the gitignore reading) in 461 files.
+- **robots_check against the real readers**: every file and query of robotsguard's oracle corpus (4,101 files, 27,576 queries, answers recorded from google/robotstxt at its pinned commit and from CPython 3.12.13, 3.13.13, 3.13.18, 3.14.4 and 3.14.6) goes through the tool, half of the files as text and the rest (every non-UTF-8 one among them) read from disk; each reader's verdict, Google's deciding line and named-group flag, and Python's errors, `crawl_delay()` and `request_rate()` equal the record. Then 400 fresh random files and 4,800 queries go through the tool and through the `urllib.robotparser` of the `python3` on PATH, on the dialect that stands for that release.
+- **cron_schedule against the schedulers**: cronspec's 11,052 runs recorded from cronie (3,824), robfig/cron v3.0.1 as Kubernetes CronJob uses it (3,824) and Quartz 2.5.2 (3,404), with DST changes in New York, Berlin, Sydney, Santiago and Lord Howe, replayed through the tool. The 12 Quartz cases that hit its `W` defect (cronspec FINDINGS F5) are answered correctly and must carry a `quartz-w` warning. GitHub Actions and AWS readings follow their documentation.
+- **semver_check against node-semver 7.8.6**: 9,274 satisfies cases (7,577 ranges), 3,088 desugared ranges and 2,983 maxSatisfying pools recorded from node-semver.
+- **license_check against npm**: 11,471 expressions (validity and tree) recorded from spdx-expression-parse 5.0.0 and 8,047 policy cases from spdx-satisfies 6.0.1, including where spdx-satisfies throws (it parses with spdx-expression-parse 3.0.1, so lower-case `or` and `LicenseRef-x WITH y` throw there): the tool then gives no verdict and says why.
+- **k8s_quantity against apimachinery v0.37.3**: 40,713 strings (accepted or not, `String()`, `Value()`, `MilliValue()`, exact value) and 7,183 `Cmp` pairs recorded from `k8s.io/apimachinery/pkg/api/resource`.
+- **test_matrix against brute force and covarr**: on 147 random constrained models with random tables (some rows partial, some breaking a constraint), `check` equals a brute-force count that enumerates every valid row: required and missing combinations (the full list), excluded combinations, invalid and incomplete rows, the lower bound; `generate` with those rows keeps them and covers everything, or names the first row no valid row extends. Every generated table in the tests is recounted with covarr's `verify_space` outside the tool. `generate` equals `covarr gen` byte for byte on 10 models (the PICT user guide's disk model, covarr's documented model with aliases, a negative value, a sub-model and `LIKE`, uniform models, covarr's constrained benchmark models) and with seed rows; `check` equals `covarr check` on 17 tables; uniform tables for t = 2 to 4 pass `covarr verify` and covarr's independent Python `verify_ca.py` as certificates.
 - **date_format against the libraries**: datefmt's recorded runs of java.time (Java 21), SimpleDateFormat, ICU4J 78.3, date-fns 4.4.0, glibc 2.39, CPython 3.13, Ruby 3.3 and PHP 8.3 (1,186 patterns at 28 trap instants, 32 everyday patterns at 1,552 instants in 52 zones) replayed through the tool as a client calls it, the instants as RFC 3339 text and the zones loaded by name: all 267,932 outputs equal the libraries, 66,943 as the library asked for and 200,989 as `other_dialects` of the same call, and every rejection agrees. `make verify-full` records the eight libraries again on 500 fresh patterns (corpus patterns joined two or three at a time) at 60 fresh instants (New Year weeks from 1584 to 9998, DST transitions, random times, random zones and locales) plus the everyday patterns at 150 fresh instants, and replays that too: on 23 seeds (about 92,000 outputs each), every output equals the library except zone names that the tool flags itself (`zone-history`, `zone-name-fold`, see Limits).
+- **Live, beyond the recordings** (`make verify-full`, needs node, npm and Go): random ranges, versions, SPDX expressions and policies sent to `devfacts mcp` over stdio and compared with the real semver 7.8.6, spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1 (13,000 ranges and 13,000 expressions with policies over six seeds while building this, all equal), and fresh quantities and pairs labelled by the pinned apimachinery oracle (60,000 strings and 8,467 `Cmp` pairs over three seeds, all equal).
 - **Contract**: every structured result in every test matches the tool's `outputSchema`; every schema stays inside the subset `mcpserve::schema::validate` checks; arguments outside the schema are tool errors; `..`, outside absolute paths and escaping symbolic links are refused by every tool; `gitignore_whatif` writes nothing; the binary answers `initialize`, `tools/list` and `tools/call` over stdio; every console example in this README reproduces.
 
 ## Limits
@@ -237,4 +332,10 @@ date_format           What a date format pattern prints, and its traps
 - git's `includeIf` config sections are not evaluated when looking for `core.excludesFile` and `core.ignoreCase`.
 - `codeowners_lookup` checks owner syntax, not whether an owner exists or has write access (that needs the GitHub API).
 - The EditorConfig search continues above the root up to a `root = true` file, as editors do; files read there are marked `outside_root`.
+- `robots_check` reads robots.txt from the project or from the text given; it does not fetch a live site, and it does not model what Googlebot does around the file (HTTP status codes, redirects, caching). Googlebot's 500 KiB read limit is applied (`googlebot_size_limit: false` turns it off). URLs are compared as given: pass them percent-encoded, as crawlers request them (the tool notes URLs that are not). At most 1,000 URL × crawler pairs per call.
+- `cron_schedule` lists at most 50 runs and compares the schedulers over the year after `from`; cronie's random `~` fields, `@reboot`, robfig's `@every` and Quartz's `0W` are refused with the reason rather than guessed. Without `timezone`, a `CRON_TZ=`/`TZ=` prefix or UTC is used; zone rules come from the system tzdata (or a POSIX TZ string).
+- `semver_check` follows npm only (node-semver with default options, no `includePrerelease` or `loose`); Cargo, pip and Go ranges read differently and the tool says where.
+- `license_check` uses the license list bundled with npm's packages (spdx-license-ids 3.0.24, spdx-exceptions 2.5.0); it does not read license files or decide compatibility between licenses.
+- `k8s_quantity` takes at most 100 quantities per call.
+- `test_matrix` takes strengths 2 to 4 (sub-models `{A, B} @ n` for more on some parameters) and models of at most 20,000,000 required combinations. The search stops at its move budget (default 1,000,000, `budget.moves`) or after 10 s (`budget.seconds`, at most 60); a table the clock stopped is still recounted but may differ between runs (`search.deterministic: false`). Tables are small, not proven minimal: `lower_bound` is the proven floor. Parameter and value names from `parameters` may not contain `,`, `|`, `:` (names) or tabs, since PICT models cannot express them.
 - `date_format`: zone names (`z`, `zzzz`, `v`, `vvvv`, `VVVV`) and Python/PHP `%s` were checked in named zones for 2024 to 2037. Before or after, in a zone whose rules changed (Mexico City kept daylight saving until 2022, Perth tried it in 1991-92 and 2006-09), the real library can print another name (`Central Daylight Time` where the tool says `Central Standard Time`), and the tool adds a low `zone-history` finding. Offsets and every other field are exact in any year from 1583 to 9999. ICU also prints generic names (`v`, `vvvv`) in a partial-location form (`AKT (Anchorage)`) during the first pass of an hour that repeats when the clocks go back; the tool shows the plain name there and adds a low `zone-name-fold` finding. At most 100 instants per call.

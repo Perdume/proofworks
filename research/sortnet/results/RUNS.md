@@ -23,6 +23,16 @@ python3 research/sortnet/solve.py research/sortnet/results/prefixes/<prefix file
 | 26 | 13 | SAT | 930 | 457 | 242,752 | symmetric (reflection) | 6.73 | `c8fed26307_p60_o930.txt` | verified 2^26: depth 13, size 154 |
 | 26 | 13 | SAT | 1000 | 490 | 284,545 | symmetric (reflection) | 20.19 | `6bee9723a3_w02_o1000.txt` | verified 2^26: depth 13, size 152 |
 | 26 | 13 | UNSAT | 1120 | 550 | 348,062 | symmetric (reflection) | 380.88 | `1687c79f1b_w03_o1120.txt` | weakened n=26 prefix (mirror pairs removed from layer 6) |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | cegar(init=64,add=32,seed=1) | 271.77 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 155 |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | cegar(init=300,add=64,seed=2) | 232.09 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 155 |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | symmetric (reflection) | 85.59 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 156 |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | symmetric (reflection) [elimreleff=10,stabilizeonly=1,subsumereleff=60] | 12.46 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 158 |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | symmetric (reflection) [phase=0] | 31.03 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 153 |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | symmetric (reflection) [elimreleff=10,stabilizeonly=1,subsumereleff=60,phase=0] | 34.77 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 151 |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | symmetric (reflection) [seed=2] | 101.06 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 156 |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | symmetric (reflection) [seed=3] | 24.5 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 154 |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | symmetric (reflection) [elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2] | 106.78 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 156 |
+| 26 | 13 | SAT | 1826 | 902 | 680,806 | symmetric (reflection) [elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3] | 6.75 | `c97802b1ac_n26_nest5.txt` | verified 2^26: depth 13, size 158 |
 | 28 | 13 | SAT | 928 | 453 | 273,283 | symmetric (reflection) | 43.94 | `e0ab03615c_wang28_p6.txt` | verified 2^28: depth 13, size 167 |
 | 28 | 13 | SAT | 928 | 453 | 273,283 | symmetric (reflection) | 62.39 | `85085e7331_p00_o928.txt` | verified 2^28: depth 13, size 167 |
 | 28 | 13 | TIMEOUT | 928 | 901 | 530,721 | --asym | 1800.02 | `85085e7331_p00_o928.txt` | calibration: the symmetric run on this prefix is SAT in 62 s |
@@ -38,6 +48,7 @@ python3 research/sortnet/solve.py research/sortnet/results/prefixes/<prefix file
 | 28 | 13 | TIMEOUT | 2905 | 1442 | 1,190,508 | --merge-last --idle 0 | 900.01 | `3b99cd8eaf_n28_empty6.txt` |  |
 | 28 | 13 | SAT | 2897 | 1438 | 1,170,857 | --merge-last | 877.66 | `bcfcba7b9f_n28_empty6_c0_0-18.txt` | verified 2^28: depth 13, size 174 |
 | 28 | 13 | TIMEOUT | 2905 | 1442 | 2,915,921 | --both | 1500.03 | `5b09a83692_n28_nest5_o2905.txt` |  |
+| 28 | 13 | SAT | 2905 | 1442 | 1,191,181 | symmetric (reflection) [elimreleff=10,stabilizeonly=1,subsumereleff=60] | 325.39 | `5b09a83692_n28_nest5_o2905.txt` | verified 2^28: depth 13, size 168 |
 | 30 | 13 | UNSAT | 1853 | 917 | 634,897 | symmetric (reflection) | 152.49 | `93895428b1_p00_o1853.txt` |  |
 | 30 | 13 | UNSAT | 1693 | 837 | 596,247 | symmetric (reflection) | 129.58 | `d4936ac46a_p00_o1693.txt` |  |
 | 30 | 13 | UNSAT | 1693 | 837 | 592,835 | symmetric (reflection) | 121.29 | `83e2fd5de8_p01_o1693.txt` |  |

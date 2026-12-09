@@ -4,12 +4,18 @@
 use mcpserve::Tool;
 
 pub mod dates;
+pub mod matrix;
 pub mod repo;
+pub mod robots;
+pub mod schedule;
 
 /// Every tool, in registration order (the order of `tools/list`).
 pub fn all() -> Vec<Tool> {
     let mut tools = Vec::new();
     tools.extend(repo::tools());
+    tools.extend(robots::tools());
+    tools.extend(schedule::tools());
+    tools.extend(matrix::tools());
     tools.extend(dates::tools());
     tools
 }

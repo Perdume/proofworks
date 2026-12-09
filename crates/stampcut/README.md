@@ -58,6 +58,9 @@ stampcut 스캔.png                                       # 크기 그대로, �
 stampcut inspect 사진.jpg                                # 형식, 크기, DPI, 방향
 ```
 
+`--json`과 `inspect`는 [CLI.md](../../CLI.md)의 모양으로 한 줄에 `input`, `ok`, `findings`를 먼저 쓰고 그 뒤에 찾은 잉크·만든 크기(또는
+파일 정보)를 씁니다. 종료 코드: 0 저장, 1 읽을 수 없는 그림이거나 잉크가 없음(`--json`이면 `ok: false` 한 줄), 2 사용법·입출력 오류.
+
 입력은 PNG입니다(JPEG는 웹 페이지가 읽습니다). `--help`에 모든 옵션이 있습니다.
 
 ## WASM 호출 (`op_*`, 공통 규약 `[u32 LE JSON 길이][JSON][바이트]`)

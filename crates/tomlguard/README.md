@@ -145,8 +145,10 @@ and C1 controls in strings) were dropped; they stay in the corpus as
   1.2.3 do; it then counts as defined by that dotted key. Lint
   `dotted-into-implicit-table`.
 - Fractional seconds are kept to the nanosecond and truncated beyond.
-- Arrays and inline tables nest at most 256 deep (`MAX_NESTING`); deeper
-  input is an error, not a stack overflow.
+- Nesting is capped at 256 levels (`MAX_NESTING`), counting header parts,
+  dotted-key parts, arrays and inline tables together; deeper input is a
+  `TooDeep` error, not a stack overflow. Documents at the limit parse, lint and
+  print on a 1 MiB stack (Windows, WebAssembly).
 
 ## Verification
 

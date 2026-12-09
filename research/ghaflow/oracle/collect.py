@@ -89,7 +89,10 @@ def build(raw):
     for c in cases.values():
         if "jobs" in c:
             c["jobs"].sort(key=lambda r: r["index"])
-    json.dump(cases, sys.stdout, indent=1, sort_keys=True, ensure_ascii=False)
+    # Case ids sorted; inside a case keep GitHub's order (toJSON key order is
+    # part of what is observed).
+    out = {k: cases[k] for k in sorted(cases)}
+    json.dump(out, sys.stdout, indent=1, ensure_ascii=False)
     sys.stdout.write("\n")
 
 

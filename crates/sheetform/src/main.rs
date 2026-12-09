@@ -2,6 +2,9 @@
 use sheetform::{Error, OpenOptions, Plan, json, sheetmap};
 use std::process::ExitCode;
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "sheetform: turn one table into another system's upload form with a saved recipe
 
 usage:
@@ -16,7 +19,8 @@ usage:
   sheetform -V | --version                                     version
 
 options:
-  --json         print the report as JSON (inspect, form, convert)
+  --json         one JSON line (inspect, form, convert): input, ok, findings (convert: each
+                 value to check, required empty cells high), then the report
 
 exit status: 0 done (convert: findings are listed on stderr), 1 the file or recipe was rejected,
 2 usage or I/O error";
@@ -30,6 +34,18 @@ impl From<Error> for Fail {
 
 fn read(p: &str) -> Result<Vec<u8>, Fail> {
     std::fs::read(p).map_err(|e| Fail(2, format!("{p}: {e}")))
+}
+
+/// A file the tool rejects (exit 1): with --json its line, `ok` false and the reason.
+fn rejected<T>(r: Result<T, Error>, input: &str, as_json: bool) -> Result<T, Fail> {
+    r.map_err(|e| {
+        if as_json {
+            let why = e.to_string();
+            let f = cli::finding_json("sheetform/rejected", "high", &why);
+            println!("{}", cli::json_line(input, false, &[f], &format!("{{\"error\":{}}}", cli::json_str(&why))));
+        }
+        Fail::from(e)
+    })
 }
 
 fn take(args: &mut Vec<String>, flag: &str) -> Result<Option<String>, Fail> {
@@ -67,9 +83,10 @@ fn run(mut args: Vec<String>) -> Result<(), Fail> {
     let cmd = args.first().cloned().unwrap_or_default();
     match (cmd.as_str(), args.len()) {
         ("inspect", 2) => {
-            let l = sheetform::open(&read(&args[1])?, &opts)?;
+            let l = rejected(sheetform::open(&read(&args[1])?, &opts), &args[1], as_json)?;
             if as_json {
-                println!("{}", sheetform::loaded_meta(&l).to_string());
+                let notes: Vec<String> = l.notes.iter().map(|n| cli::finding_json("sheetform/note", "low", n)).collect();
+                println!("{}", cli::json_line(&args[1], true, &notes, &sheetform::loaded_meta(&l).to_string()));
                 return Ok(());
             }
             println!("kind: {}{}", l.kind.id(), l.encoding.map(|e| format!(" ({e})")).unwrap_or_default());
@@ -95,9 +112,9 @@ fn run(mut args: Vec<String>) -> Result<(), Fail> {
             Ok(())
         }
         ("form", 2) => {
-            let t = sheetform::template(&read(&args[1])?, &opts)?;
+            let t = rejected(sheetform::template(&read(&args[1])?, &opts), &args[1], as_json)?;
             if as_json {
-                println!("{}", sheetform::template_meta(&t).to_string());
+                println!("{}", cli::json_line(&args[1], true, &[], &sheetform::template_meta(&t).to_string()));
             } else {
                 println!("sheet: {}\ncolumns: {}", t.sheet, t.headers.join(" | "));
             }
@@ -132,8 +149,8 @@ fn run(mut args: Vec<String>) -> Result<(), Fail> {
         }
         ("convert", 3) => {
             let src = read(&args[1])?;
-            let plan = Plan::from_json(&String::from_utf8_lossy(&read(&args[2])?))?;
-            let (l, c, w) = sheetform::run_file(&src, &plan)?;
+            let plan = rejected(Plan::from_json(&String::from_utf8_lossy(&read(&args[2])?)), &args[2], as_json)?;
+            let (l, c, w) = rejected(sheetform::run_file(&src, &plan), &args[1], as_json)?;
             let path = out.unwrap_or_else(|| {
                 let p = std::path::Path::new(&args[1]);
                 let stem =
@@ -142,7 +159,23 @@ fn run(mut args: Vec<String>) -> Result<(), Fail> {
             });
             std::fs::write(&path, &w.bytes).map_err(|e| Fail(2, format!("{path}: {e}")))?;
             if as_json {
-                println!("{}", sheetform::converted_meta(&l, &plan, &c, Some(&w)).to_string());
+                let found: Vec<String> = c
+                    .warnings
+                    .iter()
+                    .chain(w.warnings.iter())
+                    .map(|x| {
+                        let sev = match x.kind {
+                            "required" => "high",
+                            "cp949" => "low",
+                            _ => "medium",
+                        };
+                        let col = c.table.header.get(x.col).map(String::as_str).unwrap_or("?");
+                        let extra = format!("\"row\":{},\"column\":{}", x.row + 1, cli::json_str(col));
+                        cli::finding_with(&format!("sheetform/{}", x.kind), sev, &x.message(&c.table.header), &extra)
+                    })
+                    .collect();
+                let meta = sheetform::converted_meta(&l, &plan, &c, Some(&w)).to_string();
+                println!("{}", cli::json_line(&args[1], true, &found, &meta));
             } else {
                 let mut all: Vec<&sheetform::Warn> = c.warnings.iter().chain(w.warnings.iter()).collect();
                 all.sort_by_key(|x| (x.row, x.col));

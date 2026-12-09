@@ -4,7 +4,7 @@
 **안올림**(파일을 올리지 않는 사무 도구) 묶음의 하나로, HTML 파일 하나를 더블클릭하면 인터넷 없이 동작하고
 파일은 그 컴퓨터 밖으로 나가지 않습니다. 명단처럼 개인정보가 든 파일도 어디에 올리지 않고 비교할 수 있습니다.
 
-> **[sheetdiff.html 내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)** (약 830 KB, 설치 없음)
+> **[sheetdiff.html 내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)** (약 930 KB, 설치 없음)
 
 엑셀에 있는 Spreadsheet Compare는 Office Professional Plus에만 들어 있고, 웹·AI 비교 도구는 파일을 올려야 합니다.
 
@@ -47,7 +47,7 @@ cargo run -q -p sheetdiff -- 옛판.xlsx 새판.xlsx --xlsx 보고서.xlsx
 ```
 
 선택: `--key 열이름[,열이름]`, `--order`(키 없이 줄 순서), `--sheet-a N`/`--sheet-b N`, `--header-a N`/`--header-b N`(1부터),
-`--exact`(공백·숫자 표기도 그대로), `--ignore-case`, `--any-order`, `--xlsx 파일`, `--csv 파일`, `--json`(비교 결과 객체 하나, 웹 페이지가 받는 모양),
+`--exact`(공백·숫자 표기도 그대로), `--ignore-case`, `--any-order`, `--xlsx 파일`, `--csv 파일`, `--json`(한 줄: `input`, `ok`, `findings`(바뀐 종류마다 하나) 뒤에 웹 페이지가 받는 비교 결과, [CLI.md](../../CLI.md)),
 `-h`/`--help`, `-V`/`--version`. 파일 하나는 `-`로 주면 표준입력에서 읽고, `-`로 시작하는 파일 이름은 `--` 뒤에 줍니다.
 종료 코드는 0 같음, 1 다름, 2 사용 오류 또는 읽을 수 없는 파일이라서 스크립트에서 "바뀐 게 있으면" 조건으로 쓸 수 있습니다.
 저장소 공통 [명령줄 규칙](../../CLI.md)을 따릅니다(`src/cli_std.rs`는 `scripts/cli_std.rs`의 복사본).
@@ -56,8 +56,7 @@ cargo run -q -p sheetdiff -- 옛판.xlsx 새판.xlsx --xlsx 보고서.xlsx
 
 | 부분 | 하는 일 |
 |---|---|
-| `src/lib.rs` | 파일 읽기(xlsx는 zipkit으로 풀고 셀 판독기로, CSV는 hanenc로 인코딩을 알아내 csvguard로), 머리글 행 찾기, 키 추천, 비교 결과 정리, 보고서(ooxml + zipkit)와 CSV(csvguard). 줄·칸 비교와 키 후보, 열 맞추기는 [tablediff](../tablediff) |
-| `src/fake/` | 아직 병합되지 않은 엔진의 대역: `xlsxread`(R2-01, 엑셀 셀 판독). 그 스레드가 알린 API 모양 그대로라서, 엔진이 병합되면 `use` 경로만 바꾸고 이 폴더를 지웁니다 |
+| `src/lib.rs` | 파일 읽기(xlsx는 zipkit으로 풀고 [xlsxread](../xlsxread)로 엑셀 화면에 보이는 글자 그대로, CSV는 hanenc로 인코딩을 알아내 csvguard로), 머리글 행 찾기, 키 추천, 비교 결과 정리, 보고서(ooxml + zipkit)와 CSV(csvguard). 줄·칸 비교와 키 후보, 열 맞추기는 [tablediff](../tablediff) |
 | `src/wasm.rs` | WebAssembly 내보내기 `op_inspect`, `op_compare`, `op_report`, `op_csv` (안올림 호출 규약: `[u32 LE JSON 길이][JSON][바이트]`) |
 | `src/main.rs`, `src/cli_std.rs` | 명령줄 |
 

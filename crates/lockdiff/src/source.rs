@@ -16,6 +16,9 @@ pub enum Source {
     Local,
     /// A symlink to another package in the same tree (npm workspaces).
     Link,
+    /// Another module's code under this module's name (a Go `replace`
+    /// directive that points at a different module path or version).
+    Replaced,
     /// Nothing recorded (bundled packages, some npm v1 entries).
     Unknown,
 }
@@ -29,6 +32,7 @@ impl Source {
             Source::Tarball => "tarball",
             Source::Local => "local",
             Source::Link => "link",
+            Source::Replaced => "replaced",
             Source::Unknown => "unknown",
         }
     }
@@ -36,6 +40,18 @@ impl Source {
 
 /// Registry hosts every npm lockfile may use without a signal.
 pub const DEFAULT_REGISTRY_HOSTS: [&str; 2] = ["registry.npmjs.org", "registry.yarnpkg.com"];
+
+/// The two spellings of the crates.io source in `Cargo.lock`.
+pub const CRATES_IO_SOURCES: [&str; 2] = [
+    "registry+https://github.com/rust-lang/crates.io-index",
+    "sparse+https://index.crates.io/",
+];
+
+/// The host [`host`] reports for [`CRATES_IO_SOURCES`].
+pub const CRATES_IO: &str = "crates.io";
+
+/// PyPI: its index and the host that serves its files.
+pub const PYPI_HOSTS: [&str; 2] = ["pypi.org", "files.pythonhosted.org"];
 
 const HOSTED_SHORTCUTS: [(&str, &str); 5] = [
     ("github:", "github.com"),
@@ -97,6 +113,11 @@ fn is_registry_download(r: &str) -> bool {
 /// host of an scp-style `git@host:path`, and the service host of a hosted git
 /// shortcut (`github:u/r` is `github.com`). `None` for local paths.
 pub fn host(resolved: &str) -> Option<String> {
+    // Cargo names crates.io by its index, a git repository on github.com or
+    // the sparse index; both are the crates.io registry.
+    if CRATES_IO_SOURCES.contains(&resolved) {
+        return Some(String::from(CRATES_IO));
+    }
     for (prefix, h) in HOSTED_SHORTCUTS {
         if resolved.starts_with(prefix) {
             return Some(h.to_string());
@@ -216,12 +237,14 @@ pub fn normalized_semver(v: &str) -> Option<String> {
     Some(out)
 }
 
-/// Subresource-integrity digests: `(algorithm, digest)` pairs of an
-/// `integrity` string (`sha512-… sha1-…`), options after `?` dropped.
-pub fn integrity_digests(s: &str) -> Vec<(String, String)> {
+/// `(algorithm, digest)` pairs of a whitespace-separated hash list whose
+/// tokens are `algorithm<sep>digest` (npm SRI `sha512-… sha1-…` uses `-`, its
+/// options after `?` dropped; Cargo, Python and Go hashes are written
+/// `sha256:…`, `h1:…`).
+pub fn digests(s: &str, sep: char) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for tok in s.split_ascii_whitespace() {
-        if let Some((alg, rest)) = tok.split_once('-') {
+        if let Some((alg, rest)) = tok.split_once(sep) {
             let digest = rest.split('?').next().unwrap_or("");
             if !alg.is_empty() && !digest.is_empty() {
                 out.push((alg.to_ascii_lowercase(), digest.to_string()));
@@ -229,6 +252,45 @@ pub fn integrity_digests(s: &str) -> Vec<(String, String)> {
         }
     }
     out
+}
+
+/// Whether two hash lists name different content.
+///
+/// npm (`sep` `-`): some algorithm present in both has a different digest.
+/// The other formats (`sep` `:`) may list several acceptable digests per
+/// algorithm (pip accepts any `--hash` of a requirement): the content changed
+/// when, for an algorithm in both, the old and new digest sets differ and
+/// neither contains the other. A list that only gains digests (a wheel for a
+/// new platform) or only loses some is not a change of content.
+pub fn hashes_differ(x: &str, y: &str, sep: char) -> bool {
+    let dx = digests(x, sep);
+    let dy = digests(y, sep);
+    if sep == '-' {
+        return dx
+            .iter()
+            .any(|(alg, d)| dy.iter().any(|(alg2, d2)| alg == alg2 && d != d2));
+    }
+    for (alg, _) in &dx {
+        let a: Vec<&str> = dx
+            .iter()
+            .filter(|(g, _)| g == alg)
+            .map(|(_, d)| d.as_str())
+            .collect();
+        let b: Vec<&str> = dy
+            .iter()
+            .filter(|(g, _)| g == alg)
+            .map(|(_, d)| d.as_str())
+            .collect();
+        if b.is_empty() {
+            continue;
+        }
+        let a_in_b = a.iter().all(|d| b.contains(d));
+        let b_in_a = b.iter().all(|d| a.contains(d));
+        if !a_in_b && !b_in_a {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
