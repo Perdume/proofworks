@@ -13,7 +13,7 @@
 | 2 | dotenv-canon | 이식성 있는 .env 로더 | 6종 구현 차분 | 구현됨 |
 | 3 | fastdate | Joffe 2025 64비트 날짜 알고리즘 증명 + RFC3339 커널 | 전범위 차분 | 구현됨 |
 | 3 | floatproof | serde_json 실수 포맷(Żmij) 증명 | ryu 차분 | 구현됨 (crates/floatproof, PR #30) |
-| 4 | hclguard | Terraform(hashicorp/hcl v2) 호환 HCL 파서 + 스캐너 안전성 | hcl v2 | 요청됨 |
+| 4 | hclguard | Terraform(hashicorp/hcl v2) 호환 HCL 파서 + 스캐너 안전성 | hcl v2.25.0 + go-cty v1.19.0, Checkov 3.4.14 | 구현됨 (crates/hclguard, 차분 17,681건+새 시드 10만 건 0 불일치, Checkov 우회 재현·자동수정) |
 | 4 | k8squantity | apimachinery 일치 Quantity 엔진 (+ C ABI/WASM, 린터) | apimachinery v0.37.3 | 구현됨 (crates/k8squantity, 오라클 152,072건 0 불일치, FINDINGS 10건) |
 | 5 | dockerguard | buildkit 호환 Dockerfile 파서 + 스캐너 안전성 | buildkit v0.35.1 파서·dockerfile2llb, docker run | 구현됨 (crates/dockerguard, 차분 14만 건+공식 이미지 1,078개 0 불일치) |
 | 5 | gitconfig | git과 일치하는 git-config 파서·라이터 | `git config` | 구현됨 (crates/gitconfig, PR #28/#31) |
@@ -75,9 +75,9 @@
 
 ## 구현 현황 요약 (2026-12-09)
 
-- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard**(이 스레드).
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard**(이 스레드).
 - **진행중(-core 브랜치)**: b64strict·multiguard.
-- **요청됨(스레드 대기)**: hclguard, idnaguard, cookieguard.
+- **요청됨(스레드 대기)**: idnaguard, cookieguard.
 - **csvguard**(12차): 구현 완료 (claude/csvguard-core). 8개 CSV 리더 실행 모델 + 이식성 프로필 19규칙 + lint/fmt CLI.
 - qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
 

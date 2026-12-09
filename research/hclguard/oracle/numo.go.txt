@@ -1,0 +1,77 @@
+// Numeric oracle for crates/hclguard/src/num.rs: Go math/big.Float.
+//
+//	P <s>                          ParseFloat(s, 10, 512) -> Text('f',-1) prec minprec
+//	B <op> <pa> <a> <pb> <b>       parse a, b at 512, SetPrec(pa/pb), then
+//	                               new(big.Float).<op>(a, b) -> Text prec | NaN
+//	                               op in add sub mul quo cmp int
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"math/big"
+	"os"
+	"strconv"
+	"strings"
+)
+
+func parse(s string, p uint) *big.Float {
+	f, _, err := big.ParseFloat(s, 10, 512, big.ToNearestEven)
+	if err != nil {
+		return nil
+	}
+	return f.SetPrec(p)
+}
+
+func main() {
+	in := bufio.NewScanner(os.Stdin)
+	in.Buffer(make([]byte, 1<<20), 1<<26)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for in.Scan() {
+		f := strings.Fields(in.Text())
+		switch f[0] {
+		case "P":
+			v, _, err := big.ParseFloat(f[1], 10, 512, big.ToNearestEven)
+			if err != nil {
+				fmt.Fprintln(w, "E")
+				continue
+			}
+			fmt.Fprintln(w, v.Text('f', -1), v.Prec(), v.MinPrec())
+		case "B":
+			pa, _ := strconv.Atoi(f[2])
+			pb, _ := strconv.Atoi(f[4])
+			a, b := parse(f[3], uint(pa)), parse(f[5], uint(pb))
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						fmt.Fprintln(w, "NaN")
+					}
+				}()
+				z := new(big.Float)
+				switch f[1] {
+				case "add":
+					z.Add(a, b)
+				case "sub":
+					z.Sub(a, b)
+				case "mul":
+					z.Mul(a, b)
+				case "quo":
+					z.Quo(a, b)
+				case "cmp":
+					fmt.Fprintln(w, a.Cmp(b))
+					return
+				case "int":
+					i, acc := a.Int(nil)
+					if i == nil {
+						fmt.Fprintln(w, "nil", acc)
+					} else {
+						fmt.Fprintln(w, i.String(), acc)
+					}
+					return
+				}
+				fmt.Fprintln(w, z.Text('f', -1), z.Prec(), z.MinPrec())
+			}()
+		}
+	}
+}
