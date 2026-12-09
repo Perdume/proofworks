@@ -89,6 +89,8 @@ fn lint_cases() {
     has(Java, "yy", "two-digit-year", Low);
     has(Java, "EEE MMM", "locale-dependent", Low);
     has(Icu, "OO", "quirk", High);
+    has(Java, "''''", "quote-escaping", Low);
+    has(Icu, "''''", "quote-escaping", Low);
     has(Python, "%s", "epoch-wall-clock", High);
     has(Php, "%s", "epoch-wall-clock", High);
     has(Glibc, "%G-%m-%d", "iso-week-year", High);

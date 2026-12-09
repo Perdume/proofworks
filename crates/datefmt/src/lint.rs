@@ -242,16 +242,13 @@ fn ldml(d: Dialect, p: &str, toks: &[Token], locale: Locale) -> Vec<Finding> {
                 );
             }
             (TokenKind::Field(Spec::Text { field: TextField::DayPeriod(_), .. }), 'b' | 'B') => {
-                push(
-                    &mut out,
-                    "day-period-rules",
-                    Severity::Low,
-                    t,
-                    format!(
-                        "{} day periods differ by library: at 00:00 java.time prints \"midnight\", ICU 78 \"in the morning\", date-fns \"at night\"",
-                        t.text
-                    ),
-                );
+                // What each library prints at midnight, from the renderers.
+                let midnight = Instant::new(1766966400, 0); // 2025-12-29T00:00:00Z
+                let seen: Vec<String> = [Dialect::Java, Dialect::Icu, Dialect::DateFns]
+                    .into_iter()
+                    .filter_map(|o| render(o, &t.text, midnight, &Zone::utc(), locale).ok().map(|s| format!("{o} {s:?}")))
+                    .collect();
+                push(&mut out, "day-period-rules", Severity::Low, t, format!("{} day periods differ by library; at 00:00: {}", t.text, seen.join(", ")));
             }
             _ => {}
         }
@@ -262,14 +259,16 @@ fn ldml(d: Dialect, p: &str, toks: &[Token], locale: Locale) -> Vec<Finding> {
             }
         }
     }
-    if p.contains("''''") && d != Dialect::DateFns {
+    if p.contains("''''") {
         let at = p.find("''''").unwrap();
         out.push(Finding {
             rule: "quote-escaping",
             severity: Severity::Low,
             start: at,
             end: at + 4,
-            message: String::from("'''' prints ' in java.time, SimpleDateFormat and date-fns but '' in ICU"),
+            message: String::from(
+                "'''' prints one quote in java.time (a quoted section holding '') and two in SimpleDateFormat, ICU and date-fns (two '' pairs)",
+            ),
         });
     }
     if !localized.is_empty() {
@@ -385,7 +384,7 @@ fn strftime(d: Dialect, toks: &[Token]) -> Vec<Finding> {
                 Severity::High,
                 t,
                 format!(
-                    "{} %s ignores the time zone: it reads the local wall clock as the process's local time (UTC here), off by the UTC offset and by an hour more in daylight saving time; use {}",
+                    "{} %s ignores the time zone of the value: glibc runs mktime() on the wall-clock fields in the process's TZ (the recorded runs use TZ=UTC), so the result is off by the UTC offset, an hour less during daylight saving time; use {}",
                     if d == Dialect::Python { "Python" } else { "PHP" },
                     if d == Dialect::Python { "int(dt.timestamp())" } else { "$dt->getTimestamp()" }
                 ),

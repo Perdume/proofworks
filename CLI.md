@@ -89,6 +89,7 @@ rostermodel, seatplan, secretmask, sendcheck, sheetmerge, stampcut, tablediff, z
 | [dockerguard](crates/dockerguard) `lint` | `error` (`error`, `warning`, `info`, `never`) |
 | [dataurlguard](crates/dataurlguard) | `medium` (`low`, `medium`, `high`) |
 | [cronspec](crates/cronspec) `lint` | `warning` (`error`, `warning`, `never`) |
+| [datefmt](crates/datefmt) `lint` | `medium` (`low`, `medium`, `high`, `never`) |
 | [lockdiff](crates/lockdiff) | `high` (`low`, `medium`, `high`, `never`) |
 
 ## 구현

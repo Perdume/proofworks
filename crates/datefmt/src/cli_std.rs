@@ -106,7 +106,12 @@ pub fn operands_or_lines(ops: Vec<String>, usage: &str) -> Vec<String> {
     if !ops.is_empty() {
         return ops;
     }
-    read_stdin_text(usage).lines().map(|l| l.strip_suffix('\r').unwrap_or(l)).filter(|l| !l.trim().is_empty()).map(str::to_string).collect()
+    read_stdin_text(usage)
+        .lines()
+        .map(|l| l.strip_suffix('\r').unwrap_or(l))
+        .filter(|l| !l.trim().is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 /// When standard input is a terminal, a program that is about to read its
@@ -191,5 +196,10 @@ pub fn kebab(name: &str) -> String {
 /// One finding as a JSON object, `{"rule", "severity", "message"}`. Severity
 /// is `low`, `medium` or `high`; the rule id is `<tool>/<kebab-name>`.
 pub fn finding_json(rule: &str, severity: &str, message: &str) -> String {
-    format!("{{\"rule\":{},\"severity\":{},\"message\":{}}}", json_str(rule), json_str(severity), json_str(message))
+    format!(
+        "{{\"rule\":{},\"severity\":{},\"message\":{}}}",
+        json_str(rule),
+        json_str(severity),
+        json_str(message)
+    )
 }

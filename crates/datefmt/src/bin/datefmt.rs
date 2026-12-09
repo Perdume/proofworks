@@ -1,5 +1,6 @@
 //! `datefmt`: date format patterns as eight libraries read them.
 
+#[rustfmt::skip] // shared copy of scripts/cli_std.rs (scripts/cli-sync.sh)
 #[path = "../cli_std.rs"]
 mod cli;
 
@@ -319,7 +320,7 @@ fn cmd_render(o: Opts) -> bool {
             println!("{}", json_line(&f));
             continue;
         }
-        if outs.len() == 1 && o.patterns.len() >= 1 && explicit {
+        if outs.len() == 1 && explicit {
             match &outs[0].1 {
                 Ok(s) => println!("{s}"),
                 Err(e) => println!("{p}: {e}"),

@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Write the datefmt oracle inputs (deterministic; run with python3 -I).
 
+    python3 -I research/datefmt/gen_cases.py [--check]
+
+--check compares instead of writing (the sweep contexts follow DST
+transitions of the system tz database, so a tzdata change shows up here).
+
 crates/datefmt/tests/data/
   contexts.tsv          id, epoch seconds, nanoseconds, IANA zone, locale
   patterns-ldml.txt     one LDML-family pattern per line (escaped, see esc())
@@ -11,6 +16,7 @@ prints one line per pattern: the escaped outputs joined by tabs, "!ERR <kind>"
 where the library rejects the pattern.
 """
 import random
+import sys
 from datetime import datetime, timezone
 
 HERE = __file__.rsplit("/", 1)[0] if "/" in __file__ else "."
@@ -225,19 +231,36 @@ def sweep_contexts():
     return out
 
 
-def main():
-    with open(f"{DATA}/contexts.tsv", "w", encoding="utf-8") as f:
-        for i, (iso, ns, zone, loc) in enumerate(CONTEXTS, 1):
-            sec = int(datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).timestamp())
-            f.write(f"c{i:02d}\t{sec}\t{ns}\t{zone}\t{loc}\n")
-    with open(f"{DATA}/sweep-contexts.tsv", "w", encoding="utf-8") as f:
-        for i, (sec, ns, zone, loc) in enumerate(sweep_contexts(), 1):
-            f.write(f"s{i:04d}\t{sec}\t{ns}\t{zone}\t{loc}\n")
+def files():
+    out = {}
+    lines = []
+    for i, (iso, ns, zone, loc) in enumerate(CONTEXTS, 1):
+        sec = int(datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).timestamp())
+        lines.append(f"c{i:02d}\t{sec}\t{ns}\t{zone}\t{loc}\n")
+    out["contexts.tsv"] = "".join(lines)
+    out["sweep-contexts.tsv"] = "".join(
+        f"s{i:04d}\t{sec}\t{ns}\t{zone}\t{loc}\n" for i, (sec, ns, zone, loc) in enumerate(sweep_contexts(), 1))
     for name, pats in (("ldml", ldml_patterns()), ("strftime", strftime_patterns()), ("sweep-ldml", SWEEP_LDML),
                        ("sweep-strftime", SWEEP_STRFTIME)):
-        with open(f"{DATA}/patterns-{name}.txt", "w", encoding="utf-8") as f:
-            for p in pats:
-                f.write(esc(p) + "\n")
+        out[f"patterns-{name}.txt"] = "".join(esc(p) + "\n" for p in pats)
+    return out
+
+
+def main():
+    check = "--check" in sys.argv
+    stale = []
+    for name, text in files().items():
+        path = f"{DATA}/{name}"
+        if check:
+            with open(path, encoding="utf-8") as f:
+                if f.read() != text:
+                    stale.append(name)
+        else:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+    if stale:
+        sys.exit(f"gen_cases: differs from the committed case lists: {' '.join(stale)}")
+    print("gen_cases: case lists " + ("up to date" if check else "written"))
 
 
 if __name__ == "__main__":
