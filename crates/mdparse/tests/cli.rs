@@ -55,11 +55,18 @@ fn json_runs_and_files() {
 fn errors() {
     let (code, _, err) = mdparse(&["--nope"], "");
     assert_eq!(code, 2);
-    assert!(err.contains("unknown option --nope"));
+    assert!(err.contains("unknown option '--nope'") && err.contains("Try 'mdparse --help'."));
+    assert_eq!(mdparse(&["a.md", "b.md"], "").0, 2);
     let (code, _, err) = mdparse(&["/nonexistent/x.md"], "");
-    assert_eq!(code, 1);
+    assert_eq!(code, 2);
     assert!(err.contains("/nonexistent/x.md"));
     let (code, out, _) = mdparse(&["--help"], "");
     assert_eq!(code, 0);
-    assert!(out.starts_with("usage: mdparse"));
+    assert!(out.starts_with("usage: mdparse") && out.contains("exit status"));
+    let (code, out, _) = mdparse(&["-V"], "");
+    assert_eq!((code, out.as_str()), (0, concat!("mdparse ", env!("CARGO_PKG_VERSION"), "\n")));
+    // After `--` an argument is a file name, even when it starts with `--`.
+    let (code, _, err) = mdparse(&["--", "--nope"], "");
+    assert!(code == 2 && err.contains("--nope:"), "{err}");
+    assert_eq!(mdparse(&["--gfm", "--", "-"], "~a~\n").1, "<p><del>a</del></p>\n");
 }
