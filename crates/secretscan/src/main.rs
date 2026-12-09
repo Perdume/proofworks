@@ -1,91 +1,123 @@
 //! `secretscan` command line: find, mask and restore secrets.
-use std::io::{Read, Write};
+use std::io::Write;
 use std::process::ExitCode;
 
 use secretscan::{
     Kind, KindSet, Map, MaskOptions, Mode, Options, Verdict, mask_opts, partial, restore, scan,
 };
 
-const USAGE: &str = "usage:
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+secretscan - find, mask and restore API keys, tokens, private keys and passwords
+
+usage:
   secretscan scan    [--kinds LIST] [FILE]
   secretscan mask    [--kinds LIST] [--mode partial|full|token] [--mask-invalid] [--map OUT] [FILE]
   secretscan restore --map MAP [FILE]
 
-Reads FILE or standard input (UTF-8). LIST is comma-separated kind ids or `all`:
+Reads FILE, or standard input when FILE is missing or `-` (UTF-8). LIST is
+comma-separated kind ids or `all`:
 github,gitlab,npm,pypi,slack,slack_webhook,stripe,openai,anthropic,google,
 aws_key_id,aws_secret,huggingface,sendgrid,age,api_key,jwt,private_key,
 db_password,url_password,password,secret.
 
 `scan` prints one finding per line, tab-separated: start, end (byte offsets),
 kind, verdict (valid|invalid|unverifiable), code, a masked preview, and why.
-It never prints a secret. Exit status: 0 nothing to hide, 1 secrets found
-(valid or unverifiable), 2 error.
+It never prints a secret.
 
 `mask` hides valid and unverifiable findings (and invalid ones with
 --mask-invalid). `--mode token` needs --map: the token map is written there
-(keep it private); `restore --map` puts the values back.";
+(keep it private); `restore --map` puts the values back.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 nothing to hide (scan) or done (mask, restore), 1 scan found
+secrets (valid or unverifiable), 2 usage or I/O error
+";
 
 fn run() -> Result<u8, String> {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let cmd = args.first().ok_or(USAGE)?.as_str();
-    if cmd == "-h" || cmd == "--help" {
-        println!("{USAGE}");
-        return Ok(0);
+    let Some(cmd) = args.first().map(String::as_str) else {
+        eprint!("{USAGE}");
+        std::process::exit(cli::EXIT_USAGE);
+    };
+    if !matches!(cmd, "scan" | "mask" | "restore") {
+        cli::reject_option(cmd);
+        cli::usage_error(format_args!("unknown command '{cmd}'"));
     }
     let mut opts = Options::default();
     let mut mo = MaskOptions::default();
     let mut map_path: Option<String> = None;
     let mut file: Option<String> = None;
     let mut i = 1;
+    let operand = |f: &str, file: &mut Option<String>| {
+        if file.is_some() {
+            cli::usage_error(format_args!("only one FILE, got '{f}' too"));
+        }
+        *file = Some(f.to_string());
+    };
     while i < args.len() {
         let a = args[i].as_str();
-        let mut val = || -> Result<String, String> {
-            i += 1;
-            args.get(i)
-                .cloned()
-                .ok_or_else(|| format!("{a} needs a value"))
+        let val = |i: &mut usize| -> String {
+            *i += 1;
+            match args.get(*i) {
+                Some(v) => v.clone(),
+                None => cli::usage_error(format_args!("{a} needs a value")),
+            }
         };
         match a {
             "--kinds" => {
-                let v = val()?;
+                let v = val(&mut i);
                 opts.kinds = if v == "all" {
                     KindSet::all()
                 } else {
                     let mut s = KindSet::EMPTY;
                     for k in v.split(',') {
-                        s = s.with(
-                            Kind::from_id(k.trim()).ok_or_else(|| format!("unknown kind {k}"))?,
-                        );
+                        match Kind::from_id(k.trim()) {
+                            Some(k) => s = s.with(k),
+                            None => cli::usage_error(format_args!("unknown kind '{k}'")),
+                        }
                     }
                     s
                 };
             }
             "--mode" => {
-                let v = val()?;
-                mo.mode = Mode::from_id(&v).ok_or_else(|| format!("unknown mode {v}"))?;
+                let v = val(&mut i);
+                mo.mode = Mode::from_id(&v)
+                    .unwrap_or_else(|| cli::usage_error(format_args!("unknown mode '{v}'")));
             }
             "--mask-invalid" => mo.mask_invalid = true,
-            "--map" => map_path = Some(val()?),
-            "-h" | "--help" => {
-                println!("{USAGE}");
-                return Ok(0);
+            "--map" => map_path = Some(val(&mut i)),
+            "--" => {
+                for f in &args[i + 1..] {
+                    operand(f, &mut file);
+                }
+                break;
             }
             _ if a.starts_with('-') && a != "-" => {
-                return Err(format!("unknown option {a}\n{USAGE}"));
+                cli::usage_error(format_args!("unknown option '{a}'"))
             }
-            _ => file = Some(a.to_string()),
+            _ => operand(a, &mut file),
         }
         i += 1;
     }
-    let mut input = Vec::new();
-    match file.as_deref() {
-        None | Some("-") => {
-            std::io::stdin()
-                .read_to_end(&mut input)
-                .map_err(|e| e.to_string())?;
-        }
-        Some(f) => input = std::fs::read(f).map_err(|e| format!("{f}: {e}"))?,
+    if cmd == "mask" && mo.mode == Mode::Token && map_path.is_none() {
+        cli::usage_error(
+            "--mode token needs --map OUT (the map undoes the masking; keep it private)",
+        );
     }
+    if cmd == "restore" && map_path.is_none() {
+        cli::usage_error("restore needs --map MAP");
+    }
+    let input = match file.as_deref() {
+        None | Some("-") => cli::read_stdin(USAGE),
+        Some(f) => std::fs::read(f).map_err(|e| format!("{f}: {e}"))?,
+    };
     let text = String::from_utf8_lossy(&input).into_owned();
     let mut out = std::io::stdout().lock();
     match cmd {
@@ -110,12 +142,6 @@ fn run() -> Result<u8, String> {
             Ok(found as u8)
         }
         "mask" => {
-            if mo.mode == Mode::Token && map_path.is_none() {
-                return Err(
-                    "--mode token needs --map OUT (the map undoes the masking; keep it private)"
-                        .into(),
-                );
-            }
             let base = match &map_path {
                 Some(p) if std::path::Path::new(p).exists() => {
                     Map::from_text(&std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?)
@@ -133,7 +159,7 @@ fn run() -> Result<u8, String> {
             Ok(0)
         }
         "restore" => {
-            let p = map_path.ok_or("restore needs --map MAP")?;
+            let p = map_path.unwrap_or_default();
             let map =
                 Map::from_text(&std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"))?)
                     .map_err(|e| format!("{p}: {e}"))?;
@@ -148,7 +174,7 @@ fn run() -> Result<u8, String> {
             }
             Ok(0)
         }
-        _ => Err(format!("unknown command {cmd}\n{USAGE}")),
+        _ => unreachable!(),
     }
 }
 
