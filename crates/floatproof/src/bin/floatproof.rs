@@ -379,6 +379,9 @@ fn main() -> ExitCode {
             }
             if floatproof::gouscale_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
+        "swiftdtoa-cert" => {
+            if floatproof::swiftdtoa_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
         "corpus" => corpus(&args[1..]),
         "dump" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
