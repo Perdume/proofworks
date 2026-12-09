@@ -1,18 +1,23 @@
 //! unorm: Unicode normalization from the command line, and the questions
 //! people actually have about it ("is this the same text?", "why does this
-//! Korean file name look broken?").
+//! Korean file name look broken?"). Follows the repository's CLI rules
+//! (CLI.md, src/cli_std.rs).
 use std::fmt::Write as _;
-use std::io::{IsTerminal, Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
 use unorm::{Equivalence, Form, IsNormalized};
 
+#[path = "../cli_std.rs"]
+mod cli;
+use cli::json_str;
+
 const USAGE: &str = "unorm: Unicode normalization (NFC, NFD, NFKC, NFKD) with Unicode 18.0.0 tables
 
 usage:
-  unorm nfc|nfd|nfkc|nfkd [-u] [TEXT...]
+  unorm nfc|nfd|nfkc|nfkd [-u] [--json] [TEXT...]
   unorm check [-f FORM] [--json] [TEXT...]
   unorm compare [--json] A B
   unorm explain [-f FORM] [--json] TEXT
@@ -28,56 +33,43 @@ nfc, nfd, nfkc, nfkd
         standard input as a whole and write it to standard output.
         -u prints code points (U+D55C ...) instead of text.
 check   Which of the four forms each TEXT (or each line of standard input)
-        is already in. Exit 1 if one is not in FORM (default NFC).
+        is already in.
 compare Are A and B the same text? identical, canonical (same text, different
         code points: NFC of both is equal), compatibility (equal only after
         NFKC: look-alikes such as full-width letters or ligatures), or
-        different. Exit 0 for identical or canonical, 1 otherwise.
+        different.
 explain Every code point of TEXT with its combining class and decompositions,
         then the runs FORM changes and why (decomposes, composes, reordered).
 names   File and directory names under each PATH that are not in FORM
         (default NFC; macOS writes NFD, which shows up elsewhere as separated
-        Hangul jamo such as \u{1112}\u{1161}\u{11AB}), and names in one directory that become equal
-        after FORM. -r recurses. --fix renames each name to FORM unless
-        another entry already has that name. Exit 1 if anything was found.
+        Hangul jamo), and names in one directory that become equal after
+        FORM. -r recurses. --fix renames each name to FORM unless another
+        entry already has that name; it never overwrites.
 conformance
         Run a NormalizationTest.txt file (any version; the Part 1
         unlisted-code-point rule only when it is 18.0.0).
 batch   For oracles: each line of standard input is hex code points
         (\"1112 1161\"); prints NFC;NFD;NFKC;NFKD of it the same way.
-bench   Throughput in MB/s per form; with --min-rate, exit 1 below it.
+bench   Throughput in MB/s per form and input.
 stress  N random strings (default 200000) through every function, checking
         the invariants UAX #15 implies.
 
-FORM    nfc, nfd, nfkc or nfkd.
---json  One JSON object per input (check, compare, explain, names).
+FORM    nfc, nfd, nfkc or nfkd (default nfc).
+--json  JSON Lines: one object per input with \"input\" and \"ok\" (CLI.md);
+        nfc..nfkd, check, compare, explain, names.
+--      Everything after it is TEXT, even if it starts with '-'.
 
-Exit status: 0 success, 1 a finding (see each command), 2 usage error.";
+Exit status:
+  0  success: check, every TEXT is in FORM; compare, identical or canonical;
+     explain, TEXT is already in FORM; names, nothing found (or all fixed);
+     conformance and stress, no failure; bench, at or above --min-rate
+  1  the answer is no: a TEXT not in FORM, A and B not the same text, a
+     name not in FORM or a collision, a failed conformance line, bad hex in
+     batch
+  2  usage error, or a file or directory that cannot be read";
 
 fn usage_error(msg: &str) -> ExitCode {
-    eprintln!("unorm: {msg}");
-    eprintln!("Try 'unorm --help'.");
-    ExitCode::from(2)
-}
-
-fn json_str(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
+    cli::usage_error(msg)
 }
 
 fn cps(s: &str) -> String {
@@ -95,8 +87,8 @@ fn cps_chars(s: &[char]) -> String {
     cps(&s.iter().collect::<String>())
 }
 
-/// Text for a terminal: control and other invisible characters are shown as
-/// code points so the line stays readable.
+/// Text for a terminal: control characters are shown as code points so the
+/// line stays readable.
 fn printable(s: &str) -> String {
     let mut out = String::new();
     for c in s.chars() {
@@ -107,6 +99,12 @@ fn printable(s: &str) -> String {
         }
     }
     out
+}
+
+/// One `{"rule","severity","message"}` finding plus extra `"key":value` pairs.
+fn finding(rule: &str, severity: &str, message: &str, extra: &str) -> String {
+    let f = cli::finding_json(&format!("unorm/{rule}"), severity, message);
+    format!("{}{extra}}}", &f[..f.len() - 1])
 }
 
 struct Opts {
@@ -170,27 +168,17 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(cmd) = args.first() else {
-        if std::io::stdin().is_terminal() {
-            println!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
+        cli::stdin_or_usage(USAGE);
         return usage_error("missing command");
     };
-    let rest = &args[1..];
-    if matches!(cmd.as_str(), "-h" | "--help" | "help")
-        || rest.iter().any(|a| a == "-h" || a == "--help")
-    {
+    if cmd == "help" {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
     }
-    if matches!(cmd.as_str(), "-V" | "--version") {
-        let (a, b, c) = unorm::UNICODE_VERSION;
-        println!("unorm {} (Unicode {a}.{b}.{c})", env!("CARGO_PKG_VERSION"));
-        return ExitCode::SUCCESS;
-    }
-    let o = match parse_opts(rest) {
+    let o = match parse_opts(&args[1..]) {
         Ok(o) => o,
         Err(e) => return usage_error(&e),
     };
@@ -206,12 +194,14 @@ fn main() -> ExitCode {
         "batch" => cmd_batch(&o),
         "bench" => cmd_bench(&o),
         "stress" => cmd_stress(&o),
+        c if c.starts_with('-') => return usage_error(&format!("unknown option '{c}'")),
         _ => return usage_error(&format!("unknown command '{cmd}'")),
     };
     match r {
         Ok(code) => code,
         Err(Failure::Usage(e)) => usage_error(&e),
-        Err(Failure::Runtime(e)) => {
+        Err(Failure::Io(e)) => cli::fatal(e),
+        Err(Failure::Reject(e)) => {
             eprintln!("unorm: {e}");
             ExitCode::from(1)
         }
@@ -219,71 +209,59 @@ fn main() -> ExitCode {
 }
 
 enum Failure {
+    /// Exit 2 with the --help hint.
     Usage(String),
-    Runtime(String),
+    /// A file, directory or stream that cannot be read or written: exit 2.
+    Io(String),
+    /// Input the command rejects: exit 1.
+    Reject(String),
 }
 
 type R = Result<ExitCode, Failure>;
 
-fn read_stdin_text() -> Result<String, Failure> {
-    let mut v = Vec::new();
-    std::io::stdin()
-        .read_to_end(&mut v)
-        .map_err(|e| Failure::Runtime(format!("cannot read standard input: {e}")))?;
-    String::from_utf8(v).map_err(|e| {
-        Failure::Runtime(format!(
-            "standard input is not UTF-8 (first bad byte at offset {})",
-            e.utf8_error().valid_up_to()
-        ))
+fn exit(ok: bool) -> R {
+    Ok(if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
     })
 }
 
-/// TEXT arguments, or the lines of standard input when there are none.
-fn inputs(o: &Opts) -> Result<Vec<String>, Failure> {
-    if !o.args.is_empty() {
-        return Ok(o.args.clone());
-    }
-    if std::io::stdin().is_terminal() {
-        return Err(Failure::Usage(
-            "no TEXT given and standard input is a terminal".into(),
-        ));
-    }
-    let text = read_stdin_text()?;
-    Ok(text
-        .lines()
-        .map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
-        .collect())
+fn io(e: std::io::Error) -> Failure {
+    Failure::Io(format!("cannot write output: {e}"))
 }
 
 fn cmd_normalize(form: Form, o: &Opts) -> R {
     let out = std::io::stdout();
     let mut out = out.lock();
-    if o.args.is_empty() {
-        if std::io::stdin().is_terminal() {
-            return Err(Failure::Usage(
-                "no TEXT given and standard input is a terminal".into(),
-            ));
-        }
-        let text = read_stdin_text()?;
+    if o.args.is_empty() && !o.json {
+        let text = cli::read_stdin_text(USAGE);
         let n = unorm::normalize_cow(form, &text);
-        let res = if o.codepoints {
-            writeln!(out, "{}", cps(&n))
+        if o.codepoints {
+            writeln!(out, "{}", cps(&n)).map_err(io)?;
         } else {
-            out.write_all(n.as_bytes())
-        };
-        res.map_err(|e| Failure::Runtime(e.to_string()))?;
-    } else {
-        for t in &o.args {
-            let n = unorm::normalize_cow(form, t);
-            let line = if o.codepoints {
-                cps(&n)
-            } else {
-                n.into_owned()
-            };
-            writeln!(out, "{line}").map_err(|e| Failure::Runtime(e.to_string()))?;
+            out.write_all(n.as_bytes()).map_err(io)?;
         }
+        return exit(true);
     }
-    Ok(ExitCode::SUCCESS)
+    for t in cli::operands_or_lines(o.args.clone(), USAGE) {
+        let n = unorm::normalize_cow(form, &t);
+        let line = if o.json {
+            format!(
+                "{{\"input\":{},\"ok\":true,\"form\":\"{form}\",\"changed\":{},\"normalized\":{},\"codepoints\":{}}}",
+                json_str(&t),
+                n != t.as_str(),
+                json_str(&n),
+                json_str(&cps(&n))
+            )
+        } else if o.codepoints {
+            cps(&n)
+        } else {
+            n.into_owned()
+        };
+        writeln!(out, "{line}").map_err(io)?;
+    }
+    exit(true)
 }
 
 fn yes_no(b: bool) -> &'static str {
@@ -291,31 +269,46 @@ fn yes_no(b: bool) -> &'static str {
 }
 
 fn cmd_check(o: &Opts) -> R {
-    let mut bad = 0usize;
-    for t in inputs(o)? {
+    let mut all_ok = true;
+    for t in cli::operands_or_lines(o.args.clone(), USAGE) {
         let in_form: Vec<bool> = Form::ALL
             .iter()
             .map(|&f| unorm::is_normalized(f, &t))
             .collect();
         let ok = in_form[Form::ALL.iter().position(|&f| f == o.form).unwrap_or(0)];
-        if !ok {
-            bad += 1;
-        }
+        all_ok &= ok;
         let normalized = unorm::normalize(o.form, &t);
+        let stable = unorm::is_stable(&t);
         if o.json {
+            let mut findings = Vec::new();
+            if !ok {
+                findings.push(finding(
+                    &format!("not-{}", o.form.name().to_ascii_lowercase()),
+                    "medium",
+                    &format!("not in {}: {} -> {}", o.form, cps(&t), cps(&normalized)),
+                    "",
+                ));
+            }
+            if !stable {
+                findings.push(finding(
+                    "unassigned",
+                    "low",
+                    "has code points unassigned in Unicode 18.0.0: their normalization may change in a later version",
+                    "",
+                ));
+            }
             println!(
-                "{{\"input\":{},\"codepoints\":{},\"form\":\"{}\",\"ok\":{},\"nfc\":{},\"nfd\":{},\"nfkc\":{},\"nfkd\":{},\"normalized\":{},\"normalized_codepoints\":{},\"stable\":{}}}",
+                "{{\"input\":{},\"ok\":{ok},\"form\":\"{}\",\"codepoints\":{},\"nfc\":{},\"nfd\":{},\"nfkc\":{},\"nfkd\":{},\"normalized\":{},\"normalized_codepoints\":{},\"stable\":{stable},\"findings\":[{}]}}",
                 json_str(&t),
-                json_str(&cps(&t)),
                 o.form,
-                ok,
+                json_str(&cps(&t)),
                 in_form[0],
                 in_form[1],
                 in_form[2],
                 in_form[3],
                 json_str(&normalized),
                 json_str(&cps(&normalized)),
-                unorm::is_stable(&t)
+                findings.join(",")
             );
         } else {
             let status = if ok {
@@ -334,17 +327,13 @@ fn cmd_check(o: &Opts) -> R {
             if !ok {
                 let _ = write!(line, "  ({} -> {}: {})", cps(&t), o.form, cps(&normalized));
             }
-            if !unorm::is_stable(&t) {
+            if !stable {
                 line.push_str("  [has code points unassigned in Unicode 18.0.0]");
             }
             println!("{line}");
         }
     }
-    Ok(if bad > 0 {
-        ExitCode::from(1)
-    } else {
-        ExitCode::SUCCESS
-    })
+    exit(all_ok)
 }
 
 fn cmd_compare(o: &Opts) -> R {
@@ -354,12 +343,22 @@ fn cmd_compare(o: &Opts) -> R {
         ));
     };
     let e = unorm::equivalence(a, b);
+    let ok = matches!(e, Equivalence::Identical | Equivalence::Canonical);
     let (na, nb) = (unorm::nfc(a), unorm::nfc(b));
     let (ka, kb) = (unorm::nfkc(a), unorm::nfkc(b));
     if o.json {
+        let findings = match e {
+            Equivalence::Compatibility => finding(
+                "compatibility-only",
+                "medium",
+                "equal only after NFKC: different text that looks alike or means the same",
+                "",
+            ),
+            Equivalence::Different => finding("different", "low", "not equal even after NFKC", ""),
+            _ => String::new(),
+        };
         println!(
-            "{{\"verdict\":\"{}\",\"a\":{},\"b\":{},\"a_codepoints\":{},\"b_codepoints\":{},\"a_nfc\":{},\"b_nfc\":{},\"a_nfkc\":{},\"b_nfkc\":{}}}",
-            e,
+            "{{\"input\":[{},{}],\"ok\":{ok},\"verdict\":\"{e}\",\"a_codepoints\":{},\"b_codepoints\":{},\"a_nfc\":{},\"b_nfc\":{},\"a_nfkc\":{},\"b_nfkc\":{},\"findings\":[{findings}]}}",
             json_str(a),
             json_str(b),
             json_str(&cps(a)),
@@ -397,13 +396,7 @@ fn cmd_compare(o: &Opts) -> R {
             }
         }
     }
-    Ok(
-        if matches!(e, Equivalence::Identical | Equivalence::Canonical) {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::from(1)
-        },
-    )
+    exit(ok)
 }
 
 fn qc_word(q: IsNormalized) -> &'static str {
@@ -424,7 +417,7 @@ fn char_line(c: char) -> (String, String) {
         i.ccc
     );
     let tag = i.tag.map(|t| t.name()).unwrap_or("none");
-    let _ = write!(text, " {:<10}", tag);
+    let _ = write!(text, " {tag:<10}");
     let _ = write!(
         json,
         ",\"decomposition_type\":{}",
@@ -451,23 +444,16 @@ fn char_line(c: char) -> (String, String) {
             json_str(&s)
         );
     }
+    let q = i.quick_check.map(qc_word);
     let _ = write!(
         text,
         " QC NFC={} NFD={} NFKC={} NFKD={}",
-        qc_word(i.quick_check[0]),
-        qc_word(i.quick_check[1]),
-        qc_word(i.quick_check[2]),
-        qc_word(i.quick_check[3])
+        q[0], q[1], q[2], q[3]
     );
     let _ = write!(
         json,
         ",\"quick_check\":{{\"nfc\":\"{}\",\"nfd\":\"{}\",\"nfkc\":\"{}\",\"nfkd\":\"{}\"}},\"composition_excluded\":{},\"unassigned\":{}}}",
-        qc_word(i.quick_check[0]),
-        qc_word(i.quick_check[1]),
-        qc_word(i.quick_check[2]),
-        qc_word(i.quick_check[3]),
-        i.composition_excluded,
-        i.unassigned
+        q[0], q[1], q[2], q[3], i.composition_excluded, i.unassigned
     );
     if i.composition_excluded {
         text.push_str(" [composition excluded]");
@@ -485,26 +471,33 @@ fn cmd_explain(o: &Opts) -> R {
     let changes = unorm::explain(o.form, t);
     if o.json {
         let chars: Vec<String> = t.chars().map(|c| char_line(c).1).collect();
-        let ch: Vec<String> = changes
+        let findings: Vec<String> = changes
             .iter()
             .map(|c| {
-                format!(
-                    "{{\"start\":{},\"end\":{},\"reason\":\"{}\",\"before\":{},\"after\":{}}}",
-                    c.start,
-                    c.end,
+                let before = cps(&t[c.start..c.end]);
+                let after = cps(&c.normalized);
+                finding(
                     c.reason.name(),
-                    json_str(&cps(&t[c.start..c.end])),
-                    json_str(&cps(&c.normalized))
+                    "low",
+                    &format!("{}: {before} -> {after}", o.form),
+                    &format!(
+                        ",\"start\":{},\"end\":{},\"before\":{},\"after\":{}",
+                        c.start,
+                        c.end,
+                        json_str(&before),
+                        json_str(&after)
+                    ),
                 )
             })
             .collect();
         println!(
-            "{{\"input\":{},\"form\":\"{}\",\"normalized\":{},\"chars\":[{}],\"changes\":[{}]}}",
+            "{{\"input\":{},\"ok\":{},\"form\":\"{}\",\"normalized\":{},\"chars\":[{}],\"findings\":[{}]}}",
             json_str(t),
+            changes.is_empty(),
             o.form,
             json_str(&unorm::normalize(o.form, t)),
             chars.join(","),
-            ch.join(",")
+            findings.join(",")
         );
     } else {
         for c in t.chars() {
@@ -512,25 +505,20 @@ fn cmd_explain(o: &Opts) -> R {
         }
         if changes.is_empty() {
             println!("{}: already in {}", o.form, o.form);
-        } else {
-            for c in &changes {
-                println!(
-                    "{}: bytes {}..{} {} -> {} ({})",
-                    o.form,
-                    c.start,
-                    c.end,
-                    cps(&t[c.start..c.end]),
-                    cps(&c.normalized),
-                    c.reason.name()
-                );
-            }
+        }
+        for c in &changes {
+            println!(
+                "{}: bytes {}..{} {} -> {} ({})",
+                o.form,
+                c.start,
+                c.end,
+                cps(&t[c.start..c.end]),
+                cps(&c.normalized),
+                c.reason.name()
+            );
         }
     }
-    Ok(if changes.is_empty() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::from(1)
-    })
+    exit(changes.is_empty())
 }
 
 #[derive(Default)]
@@ -544,14 +532,42 @@ struct NameStats {
     errors: usize,
 }
 
-fn report_name(o: &Opts, kind: &str, path: &Path, extra: &str, text: &str) {
-    if o.json {
-        println!(
-            "{{\"kind\":\"{kind}\",\"path\":{}{extra}}}",
-            json_str(&path.to_string_lossy())
-        );
-    } else {
-        println!("{}: {text}", path.display());
+/// One reported name. Text: one line per finding; JSON: one object per name.
+struct NameReport {
+    path: PathBuf,
+    ok: bool,
+    lines: Vec<String>,
+    findings: Vec<String>,
+    renamed_to: Option<PathBuf>,
+}
+
+impl NameReport {
+    fn new(path: &Path) -> NameReport {
+        NameReport {
+            path: path.to_path_buf(),
+            ok: false,
+            lines: Vec::new(),
+            findings: Vec::new(),
+            renamed_to: None,
+        }
+    }
+    fn emit(&self, o: &Opts) {
+        if o.json {
+            let renamed = match &self.renamed_to {
+                Some(p) => format!(",\"renamed_to\":{}", json_str(&p.to_string_lossy())),
+                None => String::new(),
+            };
+            println!(
+                "{{\"input\":{},\"ok\":{}{renamed},\"findings\":[{}]}}",
+                json_str(&self.path.to_string_lossy()),
+                self.ok,
+                self.findings.join(",")
+            );
+        } else {
+            for l in &self.lines {
+                println!("{}: {l}", self.path.display());
+            }
+        }
     }
 }
 
@@ -575,88 +591,76 @@ fn scan_dir(o: &Opts, dir: &Path, st: &mut NameStats) {
         entries.push((ent.path(), name, is_dir));
     }
     entries.sort_by(|a, b| a.0.cmp(&b.0));
-    // Collisions: names that differ but normalize to the same string.
+    // Names that differ but normalize to the same string: (name -> the other).
     let mut by_norm: Vec<(String, String)> = entries
         .iter()
         .filter_map(|(_, n, _)| n.as_ref().map(|n| (unorm::normalize(o.form, n), n.clone())))
         .collect();
     by_norm.sort();
-    let mut colliding: Vec<String> = Vec::new();
+    let mut collides: Vec<(String, String)> = Vec::new();
     for w in by_norm.windows(2) {
         if w[0].0 == w[1].0 {
-            st.collisions += 1;
-            colliding.push(w[0].1.clone());
-            colliding.push(w[1].1.clone());
             // Report the name that is not in the form, next to the one that is.
             let (a, b) = if w[0].1 == w[0].0 {
                 (&w[1].1, &w[0].1)
             } else {
                 (&w[0].1, &w[1].1)
             };
-            report_name(
-                o,
-                "collision",
-                &dir.join(a),
-                &format!(
-                    ",\"other\":{},\"normalized\":{}",
-                    json_str(b),
-                    json_str(&w[0].0)
-                ),
-                &format!(
-                    "same name as '{b}' after {} ({} / {}); on macOS and in most archives and sync tools only one survives",
-                    o.form,
-                    cps(a),
-                    cps(b)
-                ),
-            );
+            collides.push((a.clone(), b.clone()));
+            st.collisions += 1;
         }
     }
     for (path, name, is_dir) in &entries {
         st.names += 1;
+        let mut r = NameReport::new(path);
         match name {
             None => {
                 st.not_utf8 += 1;
-                report_name(
-                    o,
-                    "not-utf8",
-                    path,
-                    "",
-                    "name is not valid UTF-8 (cannot be normalized)",
-                );
+                let m = "name is not valid UTF-8 (cannot be normalized)";
+                r.lines.push(m.into());
+                r.findings.push(finding("not-utf8", "medium", m, ""));
             }
             Some(n) => {
+                for (_, other) in collides.iter().filter(|(a, _)| a == n) {
+                    let m = format!(
+                        "same name as '{other}' after {} ({} / {}); on macOS and in most archives and sync tools only one survives",
+                        o.form,
+                        cps(n),
+                        cps(other)
+                    );
+                    r.findings.push(finding(
+                        "collision",
+                        "high",
+                        &m,
+                        &format!(",\"other\":{}", json_str(other)),
+                    ));
+                    r.lines.push(m);
+                }
                 if !unorm::is_normalized(o.form, n) {
                     st.not_normalized += 1;
                     let target = unorm::normalize(o.form, n);
-                    report_name(
-                        o,
-                        "not-normalized",
-                        path,
-                        &format!(
-                            ",\"form\":\"{}\",\"name\":{},\"normalized\":{},\"codepoints\":{}",
-                            o.form,
-                            json_str(n),
-                            json_str(&target),
-                            json_str(&cps(n))
-                        ),
-                        &format!("not {} ({}) -> '{}'", o.form, cps(n), target),
-                    );
+                    let m = format!("not {} ({}) -> '{target}'", o.form, cps(n));
+                    r.findings.push(finding(
+                        &format!("not-{}", o.form.name().to_ascii_lowercase()),
+                        "medium",
+                        &m,
+                        &format!(",\"normalized\":{}", json_str(&target)),
+                    ));
+                    r.lines.push(m);
                     if o.fix {
                         let dest = dir.join(&target);
-                        if colliding.contains(n) || dest.exists() {
+                        let collision = collides.iter().any(|(a, b)| a == n || b == n);
+                        if collision || dest.exists() {
                             st.skipped += 1;
-                            report_name(
-                                o,
-                                "skipped",
-                                path,
-                                "",
-                                &format!("not renamed: '{target}' already exists here"),
-                            );
+                            r.lines
+                                .push(format!("not renamed: '{target}' already exists here"));
                         } else {
                             match std::fs::rename(path, &dest) {
                                 Ok(()) => {
                                     st.renamed += 1;
-                                    report_name(o, "renamed", &dest, "", "renamed");
+                                    r.lines.push(format!("renamed to '{target}'"));
+                                    r.renamed_to = Some(dest);
+                                    r.ok = true;
                                 }
                                 Err(e) => {
                                     st.errors += 1;
@@ -668,15 +672,11 @@ fn scan_dir(o: &Opts, dir: &Path, st: &mut NameStats) {
                 }
             }
         }
+        if !r.lines.is_empty() {
+            r.emit(o);
+        }
         if o.recursive && *is_dir {
-            // After a rename the directory lives under its new name.
-            let p = match name {
-                Some(n) if o.fix && !unorm::is_normalized(o.form, n) => {
-                    let d = dir.join(unorm::normalize(o.form, n));
-                    if d.is_dir() { d } else { path.clone() }
-                }
-                _ => path.clone(),
-            };
+            let p = r.renamed_to.clone().unwrap_or_else(|| path.clone());
             scan_dir(o, &p, st);
         }
     }
@@ -690,36 +690,40 @@ fn cmd_names(o: &Opts) -> R {
     for p in &o.args {
         let path = Path::new(p);
         let meta = std::fs::symlink_metadata(path)
-            .map_err(|e| Failure::Runtime(format!("cannot read {p}: {e}")))?;
+            .map_err(|e| Failure::Io(format!("cannot read {p}: {e}")))?;
         if meta.is_dir() {
             scan_dir(o, path, &mut st);
-        } else {
-            st.names += 1;
-            let name = path.file_name().and_then(|n| n.to_str());
-            match name {
-                Some(n) if !unorm::is_normalized(o.form, n) => {
-                    st.not_normalized += 1;
-                    report_name(
-                        o,
-                        "not-normalized",
-                        path,
-                        &format!(
-                            ",\"form\":\"{}\",\"name\":{},\"normalized\":{}",
-                            o.form,
-                            json_str(n),
-                            json_str(&unorm::normalize(o.form, n))
-                        ),
-                        &format!(
-                            "not {} ({}) -> '{}'",
-                            o.form,
-                            cps(n),
-                            unorm::normalize(o.form, n)
-                        ),
-                    );
-                }
-                None => st.not_utf8 += 1,
-                _ => {}
+            continue;
+        }
+        st.names += 1;
+        let mut r = NameReport::new(path);
+        match path.file_name().and_then(|n| n.to_str()) {
+            Some(n) if !unorm::is_normalized(o.form, n) => {
+                st.not_normalized += 1;
+                let m = format!(
+                    "not {} ({}) -> '{}'",
+                    o.form,
+                    cps(n),
+                    unorm::normalize(o.form, n)
+                );
+                r.findings.push(finding(
+                    &format!("not-{}", o.form.name().to_ascii_lowercase()),
+                    "medium",
+                    &m,
+                    "",
+                ));
+                r.lines.push(m);
             }
+            None => {
+                st.not_utf8 += 1;
+                let m = "name is not valid UTF-8 (cannot be normalized)";
+                r.findings.push(finding("not-utf8", "medium", m, ""));
+                r.lines.push(m.into());
+            }
+            _ => {}
+        }
+        if !r.lines.is_empty() {
+            r.emit(o);
         }
     }
     if !o.json {
@@ -738,13 +742,8 @@ fn cmd_names(o: &Opts) -> R {
         }
         println!("{line}");
     }
-    let found = st.not_normalized + st.collisions + st.not_utf8 + st.errors;
-    let left = found - if o.fix { st.renamed } else { 0 };
-    Ok(if left > 0 {
-        ExitCode::from(1)
-    } else {
-        ExitCode::SUCCESS
-    })
+    let left = st.not_normalized + st.collisions + st.not_utf8 + st.errors - st.renamed;
+    exit(left == 0)
 }
 
 fn cmd_conformance(o: &Opts) -> R {
@@ -752,7 +751,7 @@ fn cmd_conformance(o: &Opts) -> R {
         return Err(Failure::Usage("conformance needs one FILE".into()));
     };
     let text = std::fs::read_to_string(file)
-        .map_err(|e| Failure::Runtime(format!("cannot read {file}: {e}")))?;
+        .map_err(|e| Failure::Io(format!("cannot read {file}: {e}")))?;
     let t = Instant::now();
     let r = unorm::conformance::run(&text);
     for f in &r.failures {
@@ -770,11 +769,7 @@ fn cmd_conformance(o: &Opts) -> R {
         r.failed,
         t.elapsed().as_secs_f64()
     );
-    Ok(if r.passed() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::from(1)
-    })
+    exit(r.passed())
 }
 
 fn cmd_batch(o: &Opts) -> R {
@@ -783,7 +778,7 @@ fn cmd_batch(o: &Opts) -> R {
             "batch reads standard input and takes no arguments".into(),
         ));
     }
-    let text = read_stdin_text()?;
+    let text = cli::read_stdin_text(USAGE);
     let out = std::io::stdout();
     let mut out = std::io::BufWriter::new(out.lock());
     let hex = |s: &str| {
@@ -799,7 +794,7 @@ fn cmd_batch(o: &Opts) -> R {
                 .ok()
                 .and_then(char::from_u32)
                 .ok_or_else(|| {
-                    Failure::Runtime(format!("batch: line {}: not a code point: '{h}'", n + 1))
+                    Failure::Reject(format!("batch: line {}: not a code point: '{h}'", n + 1))
                 })?;
             s.push(c);
         }
@@ -807,12 +802,11 @@ fn cmd_batch(o: &Opts) -> R {
             .iter()
             .map(|&f| hex(&unorm::normalize(f, &s)))
             .collect();
-        writeln!(out, "{}", f.join(";")).map_err(|e| Failure::Runtime(e.to_string()))?;
+        writeln!(out, "{}", f.join(";")).map_err(io)?;
     }
-    Ok(ExitCode::SUCCESS)
+    exit(true)
 }
 
-/// Small deterministic generator (xorshift64*).
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u64 {

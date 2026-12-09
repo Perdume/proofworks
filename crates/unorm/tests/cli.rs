@@ -43,9 +43,14 @@ fn help_version_and_usage_errors() {
     let o = unorm(&["check", "--help"]);
     assert_eq!(o.status.code(), Some(0));
     let o = unorm(&["--version"]);
+    assert_eq!(out(&o), format!("unorm {}\n", env!("CARGO_PKG_VERSION")));
+    let o = unorm(&["nfc", "--", "-x", "--json"]);
+    assert_eq!(out(&o), "-x\n--json\n");
+    let o = unorm(&["check", "--no-such-option"]);
+    assert_eq!(o.status.code(), Some(2));
     assert_eq!(
-        out(&o),
-        format!("unorm {} (Unicode 18.0.0)\n", env!("CARGO_PKG_VERSION"))
+        String::from_utf8_lossy(&o.stderr),
+        "unorm: unknown option '--no-such-option'\nTry 'unorm --help'.\n"
     );
     let o = unorm(&["frobnicate"]);
     assert_eq!(o.status.code(), Some(2));
@@ -112,7 +117,11 @@ fn check_and_compare() {
     assert_eq!(o.status.code(), Some(0));
     assert!(out(&o).starts_with("identical:"));
     let o = unorm(&["compare", "--json", "a", "b"]);
-    assert!(out(&o).starts_with("{\"verdict\":\"different\""));
+    let j = out(&o);
+    assert!(
+        j.starts_with("{\"input\":[\"a\",\"b\"],\"ok\":false,\"verdict\":\"different\""),
+        "{j}"
+    );
 }
 
 #[test]
@@ -130,7 +139,18 @@ fn explain_command() {
     assert!(out(&o).ends_with("NFC: already in NFC\n"));
     let o = unorm(&["explain", "--json", HAN_NFD]);
     let j = out(&o);
-    assert!(j.contains("\"reason\":\"composes\""), "{j}");
+    assert!(j.contains("\"ok\":false"), "{j}");
+    assert!(j.contains("\"rule\":\"unorm/composes\""), "{j}");
+    let o = unorm(&["nfkc", "--json", "ﬁ", "a"]);
+    assert_eq!(o.status.code(), Some(0));
+    let j = out(&o);
+    assert!(
+        j.starts_with(
+            "{\"input\":\"ﬁ\",\"ok\":true,\"form\":\"NFKC\",\"changed\":true,\"normalized\":\"fi\""
+        ),
+        "{j}"
+    );
+    assert_eq!(j.lines().count(), 2);
 }
 
 fn scratch(name: &str) -> PathBuf {

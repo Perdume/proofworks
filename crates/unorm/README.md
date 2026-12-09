@@ -110,14 +110,18 @@ U+0301  ccc 230 none       QC NFC=M NFD=Y NFKC=M NFKD=Y
 NFC: bytes 0..3 U+0065 U+0301 -> U+00E9 (composes)
 
 $ unorm check -f nfd --json 한    # one JSON object per input
-{"input":"한","codepoints":"U+D55C","form":"NFD","ok":false,...}
+{"input":"한","ok":false,"form":"NFD","codepoints":"U+D55C",...,"findings":[{"rule":"unorm/not-nfd",...}]}
 ```
 
 Commands: `nfc|nfd|nfkc|nfkd`, `check`, `compare`, `explain`, `names`,
 `conformance FILE` (any NormalizationTest.txt), `batch` (hex in, four forms
-out, for oracles), `bench`, `stress`. `--help` prints usage on stdout and
-exits 0; usage errors print `unorm: <message>` and `Try 'unorm --help'.` and
-exit 2; findings exit 1.
+out, for oracles), `bench`, `stress`. The tool follows the repository's
+[command line rules](../../CLI.md) (shared `src/cli_std.rs`, checked by
+`make cli`): `--help` and `--version` anywhere, `--` before text that starts
+with `-`, exit 0 for "yes", 1 for "no" (not normalized, not the same text, a
+name to fix), 2 for usage and I/O errors, and `--json` as JSON Lines with
+`input`, `ok` and `findings` (`unorm/not-nfc`, `unorm/collision`,
+`unorm/compatibility-only`, `unorm/decomposes`, ...).
 
 ## Library
 
