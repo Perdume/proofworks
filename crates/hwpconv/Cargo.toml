@@ -1,0 +1,28 @@
+[package]
+name = "hwpconv"
+version = "0.1.0"
+description = "Hangul .hwp (HWP 5.0) documents to HWPX, Word (.docx), Markdown, plain text and a zip of their pictures, with a conversion report of what is kept, approximated and left out; CLI and an offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/hwpconv"
+publish = false
+keywords = ["hwp", "hwpx", "docx", "hangul", "korean"]
+categories = ["command-line-utilities", "text-processing"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hwp5read = { version = "0.1.0", path = "../hwp5read", default-features = false }
+docxwrite = { version = "0.1.0", path = "../docxwrite", default-features = false }
+hwpxwrite = { version = "0.1.0", path = "../hwpxwrite", default-features = false }
+zipkit = { version = "0.1.0", path = "../zipkit" }
+
+[dev-dependencies]
+# read the written files back with an independent reader (R3-02)
+doctext = { version = "0.1.0", path = "../doctext" }
