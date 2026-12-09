@@ -12,7 +12,7 @@ usage: cube_prove.py N H OUTDIR [-k K] [--restrict FILE] [--rdepth R] [--depth D
                      [--timeout S] [--sample M]   (--sample: solve M random cubes, no cover; a probe)
 writes OUTDIR/<name>.cert (hashes, times, verdicts) and OUTDIR/<name>.cubes
 """
-import argparse, hashlib, itertools, json, os, random, subprocess, sys, time
+import argparse, collections, hashlib, itertools, json, os, random, subprocess, sys, time
 from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +22,7 @@ CADICAL = os.environ.get("CADICAL", "/tmp/cadical/build/cadical")
 LRATCHECK = os.environ.get("LRATCHECK", "/tmp/drat-trim/lrat-check")
 KISSAT = os.environ.get("KISSAT", "/tmp/kissat/build/kissat")
 DRATTRIM = os.environ.get("DRATTRIM", "/tmp/drat-trim/drat-trim")
+SOLVER_OF = {"drat-trim": "kissat --unsat + drat-trim", "lrat-check": "cadical --lrat + lrat-check"}
 
 
 def sha(path):
@@ -74,7 +75,8 @@ def refute(job):
         else:
             c = subprocess.run([DRATTRIM, cnf, prf, "-t", "200000"], capture_output=True)
             ok = any(l.strip() == b"s VERIFIED" for l in c.stdout.replace(b"\r", b"\n").splitlines())
-        row.update(check=round(time.time() - t1, 2), proof=sha(prf), verified=ok)
+        row.update(check=round(time.time() - t1, 2), proof=sha(prf), verified=ok,
+                   checker="lrat-check" if lrat else "drat-trim")
     if os.path.exists(prf):
         os.remove(prf)
     os.remove(cnf)
@@ -268,15 +270,18 @@ def main():
                 + (f" --split {a.split:g} --max-depth {a.max_depth}" if a.split else "") + "\n")
         f.write(f"# base_cnf_sha256 {base_sha}  cubes {len(cubes)} (+{len(allcubes) - len(cubes) - 1} from splits)"
                 f"  cubes_sha256 {sha(cfile)}\n")
-        f.write("# solver: " + ("cadical --lrat, lrat-check" if a.lrat else "kissat --unsat, drat-trim") + "\n")
+        used = collections.Counter(r.get("checker", "drat-trim") for r in rows if "check" in r)
+        f.write("# solver: " + (", ".join(f"{SOLVER_OF[c]} ({used[c]} proofs)" for c in sorted(used)) if used
+                                else SOLVER_OF["lrat-check" if a.lrat else "drat-trim"]) + "\n")
         f.write("# a SPLIT cube is replaced by its sub-cubes <tag>.<j> plus 'cover <tag>' (cube AND no sub-cube)\n")
-        f.write("# columns: kind  tag  status  solve_s  check_s  cnf_sha256  proof_sha256\n")
+        f.write("# columns: kind  tag  status  solve_s  check_s  cnf_sha256  proof_sha256  checker\n")
         def key(r):
             t = r["tag"].split(":", 1)[1]
             return (t == "top", [int(x) for x in t.lstrip("c").split(".")] if t != "top" else [], r["kind"] == "cover")
         for r in sorted(rows, key=key):
             f.write(f"{r['kind']}  {r['tag'].split(':', 1)[1]}  {r['status']}  {r['solve']:.2f}  {r.get('check', '-')}  "
-                    f"{r['cnf']}  {r.get('proof', '-')}\n")
+                    f"{r['cnf']}  {r.get('proof', '-')}  "
+                    f"{r.get('checker', 'drat-trim') if 'check' in r else '-'}\n")
         tot = sum(r["solve"] for r in rows)
         f.write(f"# total solve {tot:.0f}s over {len(rows)} CNFs, wall {time.time() - t_start:.0f}s on {a.j} jobs\n")
         if allok:

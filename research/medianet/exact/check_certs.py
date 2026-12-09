@@ -90,7 +90,7 @@ def check_cubes(path, n, h, k, opts, a, log):
             kids.setdefault(parent, []).append(tag)
     rows = [l.split() for l in lines if l and not l.startswith("#") and l.split()[0] in ("cube", "cover")]
     leaves = []
-    for kind, tag, st, solve, check, want, proof in rows:
+    for kind, tag, st, solve, check, want, proof, *_checker in rows:
         lits = cubes[tag]
         extra = [[x] for x in lits]
         if kind == "cover":
