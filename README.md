@@ -180,6 +180,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [hanenc](crates/hanenc) | 한국어 글자 저장 방식 엔진: UTF-8·UTF-16·CP949 판별(이유와 확신도 포함), WHATWG euc-kr과 다이제스트 일치하는 CP949 코덱(못 담는 글자 보고), Unicode 17 NFC/NFD/NFKC/NFKD, 윈도우 파일 이름 검사 |
 | [ooxml](crates/ooxml) | 칸 값을 그대로 지키는 엑셀(.xlsx) 작성기와 판독기: 글자 칸·15자리 숫자·자릿수 서식·고정 머리글·거르기·시트 나누기·칸별 배경색. 표 1만 개 50만 칸을 openpyxl·LibreOffice가 그대로 읽음 |
 | [csvfix](crates/csvfix) | **CSV 엑셀 깨짐 고치기**: CSV를 엑셀에서 열면 깨지는 한글, 사라지는 0, 15자리 넘는 번호, 날짜로 바뀌는 값을 칸마다 미리 보여 주고, 값이 그대로 남는 .xlsx나 엑셀용·옛 프로그램용(CP949)·웹용 CSV로 바꾸는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/csvfix/dist/csvfix.html)) + CLI |
+| [dutyroster](crates/dutyroster) | **근무표 짜기**: 병동 3교대·2교대·당직 근무표를 조건(필요 인원, 경력자, 금지 순서, 연속 제한, 휴무 수, 요청, 공정성)대로 MaxSAT([satkit](crates/satkit))으로 짜고, 사람이 모자라면 부족한 자리를 알려 주며, 손으로 고친 칸을 다시 점검하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/dutyroster/dist/dutyroster.html)) + CLI |
 
 #### 보내기 전 30초 점검
 
@@ -188,6 +189,10 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 #### CSV를 엑셀에서 깨지지 않게
 
 받은 CSV를 엑셀에서 열기 전에 [`apps/csvfix/dist/csvfix.html`](apps/csvfix/dist/csvfix.html)을 내려받아 더블클릭하고 CSV 파일을 끌어다 놓는다(여러 개, 붙여넣기도 된다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "엑셀에서 바로 열면 한글이 깨지고, 14칸의 값이 바뀌어요"처럼 무엇이 몇 칸 바뀌는지와 예(`01012345678 → 1012345678`, `1234567812345678 → 1.23457E+15`, `1-2 → 날짜`)를 보여 주고, 표 미리보기에서 바뀌는 칸을 빨갛게 표시한다. **바꿔서 받기**를 누르면 번호 열은 글자로 지키고 계산할 숫자는 숫자로 남긴 엑셀 파일이 저장된다. 관공서·은행에 올릴 옛 방식(CP949) CSV, 웹용 CSV로도 받을 수 있다. 명령줄에서는 `csvfix check 고객.csv`, `csvfix convert 고객.csv`.
+
+#### 다음 달 근무표 짜기
+
+[`apps/dutyroster/dist/dutyroster.html`](apps/dutyroster/dist/dutyroster.html)을 내려받아 더블클릭한다. 인터넷이 없어도 되고 이름과 요청은 그 컴퓨터 밖으로 나가지 않는다. 사람(등급, 못 하는 근무, 지난달 마지막 사흘), 근무별 필요 인원(평일·주말), 규칙(꼭/가능하면), 요청 휴무 달력을 채우고 **근무표 짜기**를 누르면 더 나은 근무표가 나올 때마다 보여 주고, 사람이 모자라면 "5일(화) N 1명 부족"처럼 부족한 자리를 알려 준다. 칸을 고치면 바로 다시 점검하고(빨간 테두리와 이유), 고친 칸은 고정한 채 다시 짤 수 있다. 인쇄용 엑셀과 다음 달에 다시 쓸 설정 파일로 받는다. 명령줄에서는 `dutyroster solve 병동.json`, `dutyroster xlsx 병동.json 근무표.json`.
 
 ## 검증 게이트
 

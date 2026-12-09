@@ -186,7 +186,11 @@ fn run(args: &[String]) -> Result<bool, String> {
                     write(&p, &bytes)?;
                     eprintln!("{p}: {meta}");
                 }
-                None => print!("{}", String::from_utf8_lossy(&bytes)),
+                None => {
+                    use std::io::Write as _;
+                    // a closed pipe (`| head`) is not an error
+                    let _ = std::io::stdout().write_all(&bytes);
+                }
             }
             Ok(true)
         }
