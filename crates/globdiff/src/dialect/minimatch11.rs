@@ -10,7 +10,6 @@
 //! (to any pattern) used the same path.
 
 use alloc::collections::{BTreeMap, BTreeSet};
-use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -36,7 +35,7 @@ pub fn matches(pattern: &str, path: &str, o: &Options) -> Result<bool, PatternEr
 pub fn paths_agree(pattern: &str, path: &str, o: &Options) -> Result<Option<(bool, bool)>, PatternError> {
     let pattern = js::w(pattern);
     let path = js::w(path);
-    let Prepared::Mm(mut mm) = prepare(&pattern, o)? else { return Ok(None) };
+    let Prepared::Mm(mm) = prepare(&pattern, o)? else { return Ok(None) };
     let can = mm.can_match(&path)?;
     let full = mm.match_full(&path)?;
     Ok(match can {
@@ -101,10 +100,6 @@ fn includes(s: &[u16], t: &[u16]) -> bool {
 
 fn fold(c: u32) -> u32 {
     jsre::canonicalize(c, Flags { ignore_case: true, unicode: true })
-}
-
-fn is_line_terminator(c: u16) -> bool {
-    matches!(c, 0x0a | 0x0d | 0x2028 | 0x2029)
 }
 
 fn is_digit(c: u16) -> bool {

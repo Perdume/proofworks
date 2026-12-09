@@ -99,7 +99,7 @@ pub static TABLE: &[Row] = &[
     Row {
         dialect: Dialect::Bash,
         id: "bash",
-        name: "bash 5.3 (globstar)",
+        name: "bash 5.3 (globstar, extglob)",
         used_by: "shell scripts and CI steps: `for f in **/*.js`, `ls src/*.{c,h}` (shopt -s globstar)",
         options: &["dot", "nocase"],
         list: ListRule::AnyMatches,

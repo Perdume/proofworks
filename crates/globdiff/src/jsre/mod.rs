@@ -853,7 +853,7 @@ enum Inst {
     Jmp(usize),
     Save(usize),
     Assert(Assert),
-    Look { next: usize, behind: bool, negate: bool },
+    Look { next: usize, negate: bool },
     Backref { group: usize, back: bool },
     Mark(usize),
     Progress(usize),
@@ -955,11 +955,11 @@ impl Compiler {
                 self.emit(Inst::Assert(*a))?;
             }
             Node::Look { node, behind, negate } => {
-                let at = self.emit(Inst::Look { next: 0, behind: *behind, negate: *negate })?;
+                let at = self.emit(Inst::Look { next: 0, negate: *negate })?;
                 self.compile(node, *behind)?;
                 self.emit(Inst::Match)?;
                 let next = self.prog.len();
-                self.prog[at] = Inst::Look { next, behind: *behind, negate: *negate };
+                self.prog[at] = Inst::Look { next, negate: *negate };
             }
             Node::Backref(g) => {
                 self.emit(Inst::Backref { group: *g, back })?;
@@ -1262,7 +1262,7 @@ impl Regex {
                     };
                     pc += 1;
                 }
-                Inst::Look { next, behind: _, negate } => {
+                Inst::Look { next, negate } => {
                     let mut caps2 = caps.to_vec();
                     let mut regs2 = regs.to_vec();
                     let matched = self.run(pc + 1, pos, text, &mut caps2, &mut regs2, budget)?;

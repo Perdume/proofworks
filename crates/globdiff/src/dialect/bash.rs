@@ -1,11 +1,13 @@
-//! bash 5.3 pathname expansion with `shopt -s globstar` (and `dotglob`,
-//! `nocaseglob` from the options), through `ignorespec::glob`: brace
-//! expansion, then each word is a literal or a pattern.
+//! bash 5.3 pathname expansion with `shopt -s globstar extglob` (and
+//! `dotglob`, `nocaseglob` from the options), through `ignorespec::glob`:
+//! brace expansion, then each word is a literal or a pattern.
 //!
 //! The pattern is one shell word as typed in a script, unquoted. Shell
 //! syntax that is not part of a glob (`(`, `|`, quotes, `$`, a leading `~`
-//! or `#`) and the `extglob` operators are outside this model and give
-//! [`PatternError::Unsupported`]. A path is relative to where the word is
+//! or `#`, a trailing `\`) and therefore the `extglob` operators `?(…)`,
+//! `*(…)`, `+(…)`, `@(…)`, `!(…)` give [`PatternError::Unsupported`]: the
+//! oracle records bash with extglob on, and for every other word extglob
+//! does not change the answer. A path is relative to where the word is
 //! expanded, without `.`, `..` or empty components.
 
 use crate::{Options, PatternError};
@@ -16,10 +18,13 @@ pub fn matches(pattern: &str, path: &str, o: &Options) -> Result<bool, PatternEr
     let mut i = 0;
     while i < p.len() {
         match p[i] {
+            b'\\' if matches!(p.get(i + 1), None | Some(b'\n')) => {
+                return Err(PatternError::Unsupported("bash: a trailing backslash continues the line".into()));
+            }
             b'\\' => i += 1,
             b'(' | b')' | b'|' | b';' | b'&' | b'<' | b'>' | b' ' | b'\t' | b'\n' | b'\'' | b'"' | b'$' | b'`' => {
                 return Err(PatternError::Unsupported(alloc::format!(
-                    "bash: `{}` is shell syntax, not part of a glob word (extglob is not modelled)",
+                    "bash: `{}` is shell syntax, not part of a glob word (extglob operators are not modelled)",
                     p[i] as char
                 )));
             }

@@ -75,12 +75,13 @@ fn parse(text: &str) -> Vec<Group> {
 }
 
 /// Directories of the laid-out tree: a path with a trailing `/`, or a
-/// prefix of another path of the group.
+/// prefix of another path of the group (`ab` is a directory when `ab/` is
+/// also recorded).
 fn is_dir(path: &str, all: &[String]) -> bool {
     if path.ends_with('/') {
         return true;
     }
-    all.iter().any(|q| q.len() > path.len() + 1 && q.starts_with(path) && q.as_bytes()[path.len()] == b'/')
+    all.iter().any(|q| q.len() > path.len() && q.starts_with(path) && q.as_bytes()[path.len()] == b'/')
 }
 
 fn check(name: &str, text: &str) {
@@ -106,6 +107,12 @@ fn check(name: &str, text: &str) {
                 }
                 let opts = Options { is_dir: is_dir(path, &g.paths), ..g.opts };
                 let got = matches(dialect, &g.pattern, path, &opts);
+                if d == "editorconfig" && matches!(got, Err(PatternError::Unsupported(_))) {
+                    // A bracket expression whose meaning core-py leaves to
+                    // Python's `re` (FINDINGS.md); globdiff does not answer.
+                    stats.entry("editorconfig-python-class".into()).or_default().0 += 1;
+                    continue;
+                }
                 let ok = match (want, &got) {
                     ('1', Ok(true)) | ('0', Ok(false)) | ('E', Err(PatternError::Rejected(_))) => true,
                     _ => false,
@@ -126,7 +133,7 @@ fn check(name: &str, text: &str) {
                 e.0 += 1;
                 if !ok {
                     e.1 += 1;
-                    if shown < 40 {
+                    if shown < std::env::var("GLOBDIFF_SHOW").ok().and_then(|v| v.parse().ok()).unwrap_or(40) {
                         shown += 1;
                         println!("MISMATCH {d} {:?} {:?} opts={:?}: want {want}, got {got:?}", g.pattern, path, g.opts);
                     }
@@ -144,4 +151,14 @@ fn check(name: &str, text: &str) {
 #[test]
 fn random() {
     check("random", include_str!("corpus/random.txt"));
+}
+
+#[test]
+fn suites() {
+    check("suites", include_str!("corpus/suites.txt"));
+}
+
+#[test]
+fn findings() {
+    check("findings", include_str!("corpus/findings.txt"));
 }

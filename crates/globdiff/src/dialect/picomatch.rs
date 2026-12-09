@@ -70,7 +70,8 @@ fn posix_class(name: &[u16]) -> Option<&'static str> {
 }
 
 /// Object.prototype members: picomatch 4.0.3's POSIX class table is a plain
-/// object, so `[[:constructor:]]` finds a function there.
+/// object, so `[[:constructor:]]` finds a function there and pastes its
+/// string form (V8's `Function.prototype.toString`) into the class.
 const PROTO_KEYS: &[&str] = &[
     "constructor",
     "__defineGetter__",
@@ -85,6 +86,17 @@ const PROTO_KEYS: &[&str] = &[
     "__proto__",
     "toLocaleString",
 ];
+
+/// What `pre + POSIX_REGEX_SOURCE[name]` pastes for an Object.prototype
+/// member in picomatch 4.0.3 (node 22 / V8).
+fn proto_source(name: &str) -> Option<String> {
+    match name {
+        "__proto__" => Some("[object Object]".into()),
+        "constructor" => Some("function Object() { [native code] }".into()),
+        n if PROTO_KEYS.contains(&n) => Some(alloc::format!("function {n}() {{ [native code] }}")),
+        _ => None,
+    }
+}
 
 /// Why picomatch throws (or globdiff cannot answer).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -185,7 +197,6 @@ struct Ext {
     ty: T,
     close: JsStr,
     inner: JsStr,
-    prev: usize,
     parens: i32,
     output: JsStr,
     start_index: isize,
@@ -351,7 +362,6 @@ impl<'a> Parser<'a> {
             ty,
             close,
             inner: Vec::new(),
-            prev: self.prev,
             parens: self.parens,
             output: self.output.clone(),
             start_index: self.index,
@@ -632,12 +642,7 @@ impl<'a> Parser<'a> {
                             let rest = slice_from(&pv, idx + 2);
                             let mut posix = posix_class(&rest).map(w);
                             if posix.is_none() && self.v == Version::V4_0_3 {
-                                let name = js::to_string(&rest);
-                                if PROTO_KEYS.contains(&name.as_str()) {
-                                    return Err(Fail::Unsupported(alloc::format!(
-                                        "picomatch 4.0.3 reads [[:{name}:]] from Object.prototype"
-                                    )));
-                                }
+                                posix = proto_source(&js::to_string(&rest)).map(|t| w(&t));
                             }
                             if let Some(px) = posix.take() {
                                 self.arena[prev].value = cat(&[&pre, &px]);

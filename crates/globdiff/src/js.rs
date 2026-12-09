@@ -48,17 +48,6 @@ pub fn includes(s: &[u16], c: char) -> bool {
     s.contains(&(c as u16))
 }
 
-pub fn includes_str(s: &[u16], t: &[u16]) -> bool {
-    index_of(s, t, 0).is_some()
-}
-
-pub fn index_of(s: &[u16], t: &[u16], from: usize) -> Option<usize> {
-    if t.is_empty() {
-        return Some(from.min(s.len()));
-    }
-    (from..=s.len().saturating_sub(t.len())).find(|&i| i + t.len() <= s.len() && s[i..i + t.len()] == t[..])
-}
-
 /// `s.lastIndexOf(c, from)` (`from` = None searches the whole string).
 pub fn last_index_of(s: &[u16], c: u16, from: Option<isize>) -> Option<usize> {
     if s.is_empty() {
@@ -130,24 +119,6 @@ pub fn trim(s: &[u16]) -> JsStr {
     let a = s.iter().position(|&c| !is_js_space(c)).unwrap_or(s.len());
     let b = s.iter().rposition(|&c| !is_js_space(c)).map_or(a, |i| i + 1);
     s[a..b.max(a)].to_vec()
-}
-
-/// Split into code points the way `for (const ch of s)` does: a surrogate
-/// pair is one element, a lone surrogate is one element.
-pub fn code_points(s: &[u16]) -> Vec<JsStr> {
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < s.len() {
-        let c = s[i];
-        if (0xD800..0xDC00).contains(&c) && s.get(i + 1).is_some_and(|&d| (0xDC00..0xE000).contains(&d)) {
-            out.push(s[i..i + 2].to_vec());
-            i += 2;
-        } else {
-            out.push(s[i..i + 1].to_vec());
-            i += 1;
-        }
-    }
-    out
 }
 
 /// Apply a `str` case mapping to the well-formed parts of a JavaScript

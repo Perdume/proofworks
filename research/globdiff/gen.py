@@ -268,7 +268,7 @@ def run_bash(groups, bash, work):
         script.append("printf '\\001g%d\\000'; for f in %s; do printf '%%s\\000' \"$f\"; done" % (gi, g['p']))
         marks.append(tree)
     env = {'LC_ALL': 'C', 'PATH': '/usr/bin:/bin', 'HOME': work}
-    src = 'shopt -s globstar nullglob\n' + '\n'.join(script) + '\n'
+    src = 'shopt -s globstar extglob nullglob\n' + '\n'.join(script) + '\n'
     out = subprocess.run([bash, '--norc', '--noprofile', '-s'], input=src.encode('utf-8', 'surrogateescape'),
                          capture_output=True, env=env)
     if out.returncode != 0:
@@ -361,28 +361,32 @@ def ec_pattern_ok(p):
 
 
 def run_editorconfig(groups, work):
-    import editorconfig
+    """core-py's own section parser and matcher, with the .editorconfig at
+    the root of the file system: core-py matches a section name without `/`
+    against the absolute path ('**/' + name), so a real directory above the
+    .editorconfig would leak into the answers (FINDINGS.md)."""
+    import io
+    from editorconfig.ini import EditorConfigParser
     out = []
-    for gi, g in enumerate(groups):
+    for g in groups:
         if not ec_pattern_ok(g['p']):
             out.append('-' * len(g['f']))
             continue
-        d = os.path.join(work, 'e%d' % gi)
-        os.makedirs(d)
-        with open(os.path.join(d, '.editorconfig'), 'w', encoding='utf-8') as f:
-            f.write('root = true\n[%s]\nglobdiff_hit = 1\n' % g['p'])
+        text = 'root = true\n[%s]\nglobdiff_hit = 1\n' % g['p']
         s = ''
         for p in g['f']:
             if not rel_ok(p) or p.endswith('/'):
                 s += '-'
                 continue
+            parser = EditorConfigParser('/' + p)
             try:
-                props = editorconfig.get_properties(os.path.join(d, p))
-                s += '1' if 'globdiff_hit' in props else '0'
+                parser._read(io.StringIO(text), '/.editorconfig')
+                s += '1' if 'globdiff_hit' in parser.options else '0'
             except Exception:
                 s += 'E'
         out.append(s)
     return out
+
 
 # ---------------------------------------------------------------- output
 
