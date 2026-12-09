@@ -35,8 +35,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CRATES=(
   base32 base85 cbor checksum codeowners ecfg floatparse fnv ghaflow hexguard httpdate
   imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard pctguard
-  punycode purl qprint qsguard semverreq sfield shlex spdx uriref uritemplate
-  uucode verdiff
+  punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx uriref
+  uritemplate uucode verdiff
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -509,6 +509,27 @@ recipe() {
     runsh research/round23/img 'go run gen.go > golden.tsv'
     run research/round23/img python3 -I gen.py
     gomod research/round23/img
+    ;;
+
+  robotsguard)
+    # google/robotstxt at a pinned commit (CMake build, abseil pinned) and
+    # five CPython interpreters: the 3.13 pin plus 3.12.13, 3.13.13, 3.14.4
+    # and 3.14.6 from `uv python install` (research/robotsguard/oracle/pins.env).
+    need_python
+    command -v cmake >/dev/null || unverified "cmake not found (google/robotstxt is built with CMake)"
+    command -v c++ >/dev/null || unverified "c++ not found (google/robotstxt is C++17)"
+    need_net github.com pypi.org files.pythonhosted.org
+    stage research/robotsguard
+    py_venv research/robotsguard/oracle/requirements.txt
+    expect crates/robotsguard/tests/data/oracle.txt crates/robotsguard/src/pytables.rs
+    run research/robotsguard oracle/pythons.sh
+    runsh research/robotsguard "oracle/build.sh '$CACHE/robotsguard' > .gprobe"
+    ORACLES+=("$(head -1 "$TMP/research/robotsguard/.gprobe")")
+    run research/robotsguard python3 -I gen_cases.py cases.txt
+    runsh research/robotsguard 'python3 -I oracle/run.py cases.txt run.out --gprobe "$(tail -1 .gprobe)"'
+    say "$(grep -h '^run.py:' "$TMP"/.step*.log | tail -1)"
+    run research/robotsguard python3 -I record.py run.out
+    run research/robotsguard python3 -I gen_tables.py
     ;;
 
   *)
