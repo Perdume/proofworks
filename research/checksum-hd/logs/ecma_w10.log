@@ -1,0 +1,6 @@
+### 2026-12-09T17:15:58Z $ hdsearch mitm 0x42f0e1eba9ea3693 64 10 562
+mitm w=10 N=562 a=4 (1+3) b=5 (2+3) kbits=16 |A|=4.083e9 |B|=4.549e11 |A_t|~62303 U-overhead=1.03e10 mode=hash-probe threads=4
+tables built in 2.2s (U_a=561, V_a=29269240, U_b=157080, V_b=29269240)
+HIT w=10 D=524 exps=0,6,31,144,265,320,383,389,402,524
+FOUND weight=10 count=1 min_degree=524
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=10 N=562 L_w=524 (exact: every weight-10 multiple of degree < 562 enumerated) secs=2869.1 probes=454852770372

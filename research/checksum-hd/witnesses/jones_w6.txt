@@ -1,0 +1,6 @@
+# jones: shortest weight-6 multiple of the CRC polynomial
+# found by: zech 0xad93d23594c935a9 6 21100 4  (2026-12-09T16:35:33Z, 454.8 s)
+# exhaustive: every weight-6 multiple with lowest term x^0 and degree < 21100 was enumerated;
+# the minimum degree among them is 21011, so a 6-bit error is undetected from data length 20948 bits
+poly=0xad93d23594c935a9 width=64 weight=6 degree=21011 bound=21100
+exps=0,1420,10812,13775,15075,21011
