@@ -300,6 +300,8 @@ JSON_CASES = [
     ("surveystat", ["--json", "--options", "2=" + NASTY + "|b", "{f:" + NASTY + ",\"q, " + NASTY + "\"\n" + NASTY + ",\"" + NASTY + ", b\"\nx,b\n}"]),
     ("surveystat", ["--json", "{f:a,\"" + NASTY + "}"]),
     ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
+    ("surveyreport", ["--json", "--by", "학년", "{r:crates/surveyreport/tests/data/survey_utf8.csv}"]),
+    ("surveyreport", ["--json", "--title", NASTY, "--options", "2=" + NASTY + "|b", "{f:학년,\"q, " + NASTY + "\",말\n1학년,\"" + NASTY + ", b\",010-1234-5678 " + NASTY.replace(",", "") + "\n2학년,b,x\n}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

@@ -479,8 +479,18 @@ fn pack<'a>(parts: impl IntoIterator<Item = (&'a str, &'a [u8], bool)>) -> Resul
 
 // ------------------------------------------------------------------ workbook
 
+/// A number cell when `numeric` and the text is a plain decimal. Trailing zeros
+/// after the point are dropped (`53.0` → 53, `3.60` → 3.6) so the cell is a
+/// number Excel can sum, not text that keeps the zero.
 fn cell(s: &str, numeric: bool) -> Value<'_> {
-    if numeric && ooxml::number_shape(s).is_some() { Value::Number(s) } else { Value::Text(s) }
+    let t = match s.contains('.') {
+        true => {
+            let t = s.trim_end_matches('0');
+            t.strip_suffix('.').unwrap_or(t)
+        }
+        false => s,
+    };
+    if numeric && ooxml::number_shape(t).is_some() { Value::Number(t) } else { Value::Text(s) }
 }
 
 fn push_grid(w: &mut WorkbookWriter, g: &Grid) {

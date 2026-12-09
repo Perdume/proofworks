@@ -338,7 +338,7 @@ fn print_text(input: &str, s: &surveyreport::Survey, a: &surveyreport::Analysis,
         for i in ids {
             let r = &a.results[i];
             let q = &s.questions[r.q];
-            println!("{n}. {} ({})", q.title, q.kind.label());
+            println!("{n}. {} ({})", surveyreport::report::bare_title(&q.title), q.kind.label());
             if let Some(f) = &r.freq {
                 for (l, &k) in q.choices.iter().zip(&f.counts) {
                     let pc = surveystat::pct(k, f.answered);

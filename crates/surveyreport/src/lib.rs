@@ -18,20 +18,20 @@
 //! Operations, shared by the command line and the WebAssembly module of the
 //! offline web app ([`run`]): `inspect`, `analyze`, `report`.
 //!
-//! The statistics engine is `surveystat` (R10-05). Until it is merged,
-//! [`surveystat_stub`] implements its contract.
+//! The statistics engine (kinds, options, counts, cross tables) is the
+//! [`surveystat`] crate (R10-05); this crate reads files, masks, lays out and
+//! writes.
 #![deny(unsafe_code)]
 
 pub mod json;
 pub mod report;
-pub mod surveystat_stub;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
+pub use ::surveystat;
 use json::{Json, push_str};
 use std::fmt::Write as _;
 use surveystat::{ColumnOptions, Kind, Question, Table};
-pub use surveystat_stub as surveystat;
 use xlsxread::{SheetState, Workbook};
 
 /// An operation's result: metadata (a JSON object) and the bytes it produced.
