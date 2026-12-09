@@ -219,6 +219,9 @@ $ neiscount rules
 `--json` 출력(`neiscount::json`)은 앱이 그대로 씁니다. 찾은 것마다 바이트 범위(`start`, `end`), 글자
 범위(`char_start`, `char_end`), JavaScript 문자열 위치(`utf16_start`, `utf16_end`), `text`, `rule`,
 `category`, `label`, `message`, `source`가 있습니다. `limits --json`에는 한도, 범주, 영역 목록이 있습니다.
+명령줄의 `count`·`check`·`trim --json`은 다른 도구와 같은 모양([CLI.md](../../CLI.md))으로 한 줄에 `input`(파일,
+표준입력이면 `-`), `ok`, `findings`(`neiscount/<규칙>`, 한도 초과는 `neiscount/over-limit`)를 먼저 쓰고, 위 목록
+전체는 `details`에 둡니다.
 
 ## 게이트
 

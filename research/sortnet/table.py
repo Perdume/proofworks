@@ -51,13 +51,17 @@ def main():
             name = r["archived"]  # a merged log from an earlier run of this script
         else:
             name = archive(r["prefix"])
-        key = (name, r["depth"], r["flags"].strip(), r["status"])
+        solver = r.get("solver", "")
+        cfg = solver[solver.index("["):] if "[" in solver else ""  # CaDiCaL options, if any
+        key = (name, r["depth"], r["flags"].strip(), cfg, r["status"])
         if key in seen:
             continue
         seen.add(key)
         r["archived"] = name
         kept.append(r)
         flags = r["flags"].strip() or "symmetric (reflection)"
+        if cfg:
+            flags += f" {cfg}"
         verified = ""
         if r["status"] == "SAT":
             d = r.get("decode", "")

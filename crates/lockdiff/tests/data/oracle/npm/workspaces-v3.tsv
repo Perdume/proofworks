@@ -1,0 +1,8 @@
+node_modules/@fx/a	@fx/a	1.0.0	file:../../packages/a		link	packages/a
+node_modules/@fx/b	@fx/b	1.2.0	file:../../packages/b		link	packages/b
+node_modules/is-number	is-number	6.0.0	https://registry.npmjs.org/is-number/-/is-number-6.0.0.tgz	sha512-Wu1VHeILBK8KAWJUAiSZQX94GmOE45Rg6/538fKwiloUu21KncEkYGPqob2oSZ5mUT73vLGrHQjKw3KMPwfDzg==		
+node_modules/is-odd	is-odd	3.0.1	https://registry.npmjs.org/is-odd/-/is-odd-3.0.1.tgz	sha512-CQpnWPrDwmP1+SMHXZhtLtJv90yiyVfluGsX5iNCVkrhQtU3TQHsUWPG9wkdk9Lgd5yNpAg9jQEo90CBaXgWMA==	dev	
+node_modules/left-pad	left-pad	1.3.0	https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz	sha512-XI5MPzVNApjAyhQzphX8BkmKsKUxD4LdyK24iZeQGinBN9yTQT3bFlCBy/aVx2HrNcqQGsdot8ghrjyrvMCoEA==		
+packages/a	@fx/a	1.0.0				
+packages/b	@fx/b	1.2.0				
+packages/b/node_modules/is-number	is-number	7.0.0	https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz	sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==		

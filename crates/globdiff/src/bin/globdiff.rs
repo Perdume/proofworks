@@ -344,16 +344,26 @@ fn cmd_list(argv: &[String]) -> ExitCode {
                         s.push_str(&format!(",\"line\":{},\"pattern\":", k + 1));
                         json_str(&mut s, &patterns[k]);
                     }
-                    if let Some(k) = dec.via_parent {
+                    if let (Some(n), Some(k)) = (dec.via_parent, dec.by) {
+                        // via_parent is the byte length of the excluded
+                        // ancestor directory within the path; `by` is the
+                        // line that excluded it.
+                        s.push_str(",\"excluded_parent\":");
+                        json_str(&mut s, path.get(..n).unwrap_or(path));
                         s.push_str(&format!(",\"excluded_parent_line\":{}", k + 1));
                     }
                     s.push('}');
                     let _ = writeln!(out, "{s}");
                 } else {
                     let why = match (dec.by, dec.via_parent) {
-                        (_, Some(k)) => format!("\tparent directory excluded by line {}: {}", k + 1, patterns[k]),
+                        (Some(k), Some(n)) => format!(
+                            "\tparent directory {}/ excluded by line {}: {}",
+                            path.get(..n).unwrap_or(path),
+                            k + 1,
+                            patterns[k]
+                        ),
                         (Some(k), None) => format!("\tline {}: {}", k + 1, patterns[k]),
-                        (None, None) => String::new(),
+                        (None, _) => String::new(),
                     };
                     let _ = writeln!(out, "{}\t{path}{why}", if dec.selected { "yes" } else { "no" });
                 }

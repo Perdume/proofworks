@@ -1,0 +1,13 @@
+//! Every devfacts tool, one module per group. A group module exports
+//! `tools() -> Vec<Tool>`; [`all`] lists them in the order clients see.
+
+use mcpserve::Tool;
+
+pub mod repo;
+
+/// Every tool, in registration order (the order of `tools/list`).
+pub fn all() -> Vec<Tool> {
+    let mut tools = Vec::new();
+    tools.extend(repo::tools());
+    tools
+}

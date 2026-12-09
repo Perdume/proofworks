@@ -1,0 +1,10 @@
+%G-W%V-%u %g
+%Y %U %W %w %j
+%Y-%m-%d %H:%M:%S %z %Z
+%a %A %b %B %p %P
+%I %l %k %e
+%s
+%C %y %D %F %T %r %R
+%c
+%:z %-d %-m %-H %_d %_H
+%N %L %f

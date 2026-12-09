@@ -11,6 +11,11 @@ rounds for each contender and the median over rounds of the per-round ratio. Eve
 medianet output is checked byte for byte against OpenCV first (u8 and u16 only; OpenCV's
 float path rounds -0.0 differently).
 
+OpenCV dispatches medianBlur to AVX-512 (AVX512-SKX) on CPUs that have it; the header line
+prints OpenCV's CPU feature line (`?` marks a disabled feature). For the AVX2-against-AVX2
+comparison run the script with OPENCV_CPU_DISABLE=AVX512-SKX,AVX512-CLX (OpenCV reads it
+at import; the underscore spelling AVX512_SKX is not recognised and changes nothing).
+
 The ctypes call costs about 2 us more than the cv2 binding's (measured with a 1x1 image),
 which only matters for images below ~0.1 Mpix; it is subtracted from neither side.
 """
@@ -57,6 +62,7 @@ def best_of(f, budget=0.25, cap=50):
 
 
 print(f"OpenCV {cv2.__version__}, numpy {np.__version__}, 1 thread, {args.rounds} interleaved rounds")
+print(f"OpenCV CPU features: {cv2.getCPUFeaturesLine()}")
 rng = np.random.default_rng(12345)
 for size in args.sizes.split(","):
     W, H = map(int, size.split("x"))

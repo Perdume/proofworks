@@ -154,10 +154,30 @@ fn run() -> Result<u8, String> {
             json::write(&mut ptext, &problem);
             let out = seatplan::run("solve", ptext.as_bytes(), b"");
             let res = meta(&out)?;
-            if has("--json") {
-                println!("{}", out.meta);
-            }
             let status = res.get("status").and_then(Json::as_str).unwrap_or("");
+            if has("--json") {
+                // One line (CLI.md): rules that cannot hold together, or no
+                // seating found in time, are the findings.
+                let mut found = Vec::new();
+                if status == "conflict" {
+                    let c = res.get("conflict").cloned().unwrap_or(Json::Null);
+                    let labels: Vec<&str> = c
+                        .get("rules")
+                        .and_then(Json::as_arr)
+                        .unwrap_or(&[])
+                        .iter()
+                        .filter_map(|r| r.get("label").and_then(Json::as_str))
+                        .collect();
+                    let mut msg = format!("이 조건들은 함께 지킬 수 없어요: {}", labels.join(", "));
+                    if let Some(r) = c.get("reason").and_then(Json::as_str) {
+                        msg = format!("{msg} ({r})");
+                    }
+                    found.push(cli::finding_json("seatplan/rules-clash", "high", &msg));
+                } else if status == "unknown" {
+                    found.push(cli::finding_json("seatplan/out-of-time", "medium", "정한 작업량 안에 배치를 찾지 못했어요"));
+                }
+                println!("{}", cli::json_line(path, status == "placed", &found, &out.meta));
+            }
             for w in res.get("warnings").and_then(Json::as_arr).unwrap_or(&[]) {
                 eprintln!("note: {}", w.as_str().unwrap_or(""));
             }

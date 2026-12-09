@@ -179,6 +179,10 @@ changes git's environment: write `!git --no-pager log`), an unclosed
 quote, only options (`-c k=v`), an empty value or a quoted leading space,
 `--exec-path` at the start, recursion and loops through other aliases.
 
+An `init.defaultBranch` that is no branch name (`foo bar`, `main/`, an
+empty value) makes `git init` die, and on git 2.43 every `git clone` too
+(FINDINGS.md §30); `lint` reports it as `BadValue`.
+
 HTTPS settings travel badly (FINDINGS.md §28, measured with a local HTTPS
 server on git 2.43, whose libcurl uses GnuTLS, and 2.52.0 with OpenSSL).
 `http.sslBackend = openssl` makes Debian and Ubuntu's git die on every
