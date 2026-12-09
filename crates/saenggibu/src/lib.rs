@@ -479,6 +479,10 @@ mod tests {
         assert!(award.get("findings").unwrap().as_arr().unwrap().is_empty());
         let subject = meta("check", t, r#"{"area":"subject_note"}"#);
         assert!(!subject.get("findings").unwrap().as_arr().unwrap().is_empty());
+        // 경시대회 is a school contest, not a 시(市) 대회 (neiscount PR #274)
+        let t = "교내 수학경시대회 금상".as_bytes();
+        let award = meta("check", t, r#"{"area":"award_name"}"#);
+        assert!(award.get("findings").unwrap().as_arr().unwrap().is_empty(), "{award:?}");
     }
 
     #[test]
