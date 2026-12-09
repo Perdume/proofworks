@@ -57,3 +57,27 @@ fn full_and_token_labels() {
     assert_eq!(m.text, "[이름_1] 메모: [이름_2]님, [이름_2]님 그리고 [이름_3]님");
     assert_eq!(kpii::restore(&m.text, &m.table).text, t);
 }
+
+#[test]
+fn a_continued_table_keeps_earlier_pseudonyms() {
+    let o = Options::default();
+    let a = "고객 홍길동님 010-1234-5678";
+    let b = "고객 김철수님 010-9999-0000, 담당 홍길동 과장";
+    let ma = mask(a, &scan(a, &o), Style::Token);
+    assert_eq!(ma.text, "고객 [이름_1]님 [전화번호_1]");
+    let mb = kpii::mask_with(b, &scan(b, &o), Style::Token, &ma.table);
+    // 홍길동 keeps 1, the new values take the next numbers
+    assert_eq!(mb.text, "고객 [이름_2]님 [전화번호_2], 담당 [이름_1] 과장");
+    assert_eq!(mb.table.entries.len(), 4);
+    assert_eq!(&mb.table.entries[..2], &ma.table.entries[..]);
+    // the grown table still restores the first text, and both together
+    assert_eq!(kpii::restore(&ma.text, &mb.table).text, a);
+    assert_eq!(kpii::restore(&mb.text, &mb.table).text, b);
+    // masking the same text again with its own table changes nothing
+    let again = kpii::mask_with(b, &scan(b, &o), Style::Token, &mb.table);
+    assert_eq!(again.text, mb.text);
+    assert_eq!(again.table, mb.table);
+    // other styles neither use nor return a table
+    let p = kpii::mask_with(b, &scan(b, &o), Style::Partial, &mb.table);
+    assert!(p.table.entries.is_empty());
+}
