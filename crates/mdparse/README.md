@@ -50,7 +50,7 @@ let html = to_html(&doc, &opts);
 | `to_html(&doc, &Options)`, `markdown_to_html` | HTML as cmark (CommonMark) and cmark-gfm (GFM) write it, including tables, task lists, footnote sections and the tag filter |
 | `to_json(&doc)` | The tree as one line of JSON |
 | `Options` | `tables`, `strikethrough`, `autolinks`, `tasklists`, `footnotes`, `math`, `cjk_friendly`, `tagfilter`, `gfm_strong`, `raw_html` (`Pass`, `Omit` like cmark's safe mode, `Escape`; the last two also blank `javascript:`/`vbscript:`/`file:`/non-image `data:` URLs and keep `<br>`). Presets: `commonmark()`, `gfm()`, `ai()` |
-| `mdparse` (binary) | `mdparse [--commonmark\|--gfm\|--ai] [--html\|--json\|--runs] [--safe\|--escape\|--pass-html] [FILE]` |
+| `mdparse` (binary) | `mdparse [--commonmark\|--gfm\|--ai] [--html\|--json\|--runs] [--safe\|--escape\|--pass-html] [FILE]`, standard input when FILE is missing or `-`. Follows the repository's [command-line conventions](../../CLI.md): `--help`, `--version`, exit 0, or 2 on a usage error or when the input cannot be read |
 
 Math (`$..$`, `$$..$$`, `\(..\)`, `\[..\]`) is kept verbatim: no emphasis, escapes or links
 inside it. `$` math needs no space after the opening `$`, none before the closing one, and no
