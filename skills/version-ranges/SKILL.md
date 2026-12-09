@@ -30,23 +30,22 @@ range between ecosystems from memory.** Run the tool, then report what it printe
    `prerelease_excluded`), the range as the comparators npm actually tests (`desugared`), and
    `max_satisfying`. Without an MCP client the same tool runs as
    `proofkit mcp call --summary semver_check '{"range": ..., "versions": [...]}'`.
-2. **Command-line tools** from this repository (single binaries, no dependencies). If one is
-   not on `PATH` and `cargo` is, install it:
+2. **Command-line tools**, all in the one `proofkit` binary (no dependencies). If it is not
+   on `PATH` and `cargo` is, install it:
 
    ```sh
-   cargo install --git https://github.com/Perdume/proofworks semverreq
-   cargo install --git https://github.com/Perdume/proofworks verdiff
    cargo install --git https://github.com/Perdume/proofworks proofkit
    ```
 
-   - `semverreq RANGE VERSION...` prints `VERSION<TAB>true|false` for an **npm** range. It
-     gives node-semver's answer on all 9,274 recorded cases
+   - `proofkit semverreq RANGE VERSION...` prints `VERSION<TAB>true|false` for an **npm**
+     range. It gives node-semver's answer on all 9,274 recorded cases
      ([semverreq](https://github.com/Perdume/proofworks/tree/main/crates/semverreq)). An
      invalid range prints nothing on standard output and exits non-zero.
-   - `verdiff VERSION` says how SemVer (npm, Cargo), PEP 440 (pip) and Go read **one version
-     string**, and prints a `HAZARD` line when they disagree.
+   - `proofkit verdiff VERSION` says how SemVer (npm, Cargo), PEP 440 (pip) and Go read
+     **one version string**, and prints a `HAZARD` line when they disagree.
    - `proofkit check version VERSION...` is the same check with an explanation, and
      `--json` for scripts. `proofkit mcp call semver_check` is tool 1 above.
+   - Standalone `semverreq` and `verdiff` binaries from an earlier install behave the same.
 3. **pip ranges** (`requirements.txt`, `pyproject.toml` `[project]`, `setup.cfg`,
    `Requires-Dist`): the MCP tool **`python_requirement_check`** of the same server, decided
    as Python packaging 26.3 (pip 26.3's copy) decides it. Pass a whole requirement line
@@ -56,7 +55,7 @@ range between ecosystems from memory.** Run the tool, then report what it printe
    version is out (the specifier, or the pre-release rule) and the one pip picks; with
    `python`, `platform` or `environment` it decides the marker, comparison by comparison.
    On the command line: `proofkit mcp call --summary python_requirement_check '{...}'`, or
-   `verdiff pep440 match|filter|range|compare` for a specifier set alone.
+   `proofkit verdiff pep440 match|filter|range|compare` for a specifier set alone.
 4. **Cargo ranges** have no engine in this repository yet. Use Cargo itself
    (`cargo update -p CRATE --precise VERSION --dry-run`; the exact commands are in
    [reference/ecosystems.md](reference/ecosystems.md#cargo)) and the measured tables there.
@@ -84,7 +83,7 @@ may parse and mean something else. Check every range of a `package.json` at once
 that parses prints a line for the probe version):
 
 ```console
-$ python3 -c 'import json; d=json.load(open("package.json")); [print(k, v, sep="\t") for s in ("dependencies", "devDependencies") for k, v in d.get(s, {}).items()]' | while IFS=$'\t' read -r name range; do semverreq "$range" 0.0.0 2>/dev/null | grep -q . && echo "parses   $name  $range" || echo "INVALID  $name  $range"; done
+$ python3 -c 'import json; d=json.load(open("package.json")); [print(k, v, sep="\t") for s in ("dependencies", "devDependencies") for k, v in d.get(s, {}).items()]' | while IFS=$'\t' read -r name range; do proofkit semverreq "$range" 0.0.0 2>/dev/null | grep -q . && echo "parses   $name  $range" || echo "INVALID  $name  $range"; done
 parses   acme-log  ^0.2.3
 parses   acme-http  1.0
 parses   acme-schema  ~=3.22
@@ -101,7 +100,7 @@ Give the tool the boundary versions: the lower bound, the highest one the user e
 inside, the first one outside, and any pre-release or odd suffix involved. For `acme-log`:
 
 ```console
-$ semverreq '^0.2.3' 0.2.3 0.2.99 0.3.0
+$ proofkit semverreq '^0.2.3' 0.2.3 0.2.99 0.3.0
 0.2.3	true
 0.2.99	true
 0.3.0	false
@@ -140,7 +139,7 @@ range only decides what the next install or update may choose.
 `^0.2.3` stops before 0.3.0 (above), and `^0.0.3` admits only 0.0.3:
 
 ```console
-$ semverreq '^0.0.3' 0.0.3 0.0.4
+$ proofkit semverreq '^0.0.3' 0.0.3 0.0.4
 0.0.3	true
 0.0.4	false
 ```
@@ -152,11 +151,11 @@ is false for `^0.2.3`.
 ### Pre-releases stay out unless the range names the same major.minor.patch
 
 ```console
-$ semverreq '^1.2.0' 1.9.0 1.3.0-beta.1 2.0.0-rc.1
+$ proofkit semverreq '^1.2.0' 1.9.0 1.3.0-beta.1 2.0.0-rc.1
 1.9.0	true
 1.3.0-beta.1	false
 2.0.0-rc.1	false
-$ semverreq '^1.3.0-beta.1' 1.3.0-beta.2 1.3.0 1.4.0-alpha.1 1.9.0
+$ proofkit semverreq '^1.3.0-beta.1' 1.3.0-beta.2 1.3.0 1.4.0-alpha.1 1.9.0
 1.3.0-beta.2	true
 1.3.0	true
 1.4.0-alpha.1	false
@@ -172,10 +171,10 @@ installs a pre-release
 ### A bare version: npm and Cargo read it differently
 
 ```console
-$ semverreq 1.0 1.0.5 1.1.0
+$ proofkit semverreq 1.0 1.0.5 1.1.0
 1.0.5	true
 1.1.0	false
-$ semverreq 1.2.3 1.2.3 1.2.4
+$ proofkit semverreq 1.2.3 1.2.3 1.2.4
 1.2.3	true
 1.2.4	false
 ```
@@ -190,10 +189,10 @@ Poetry's `[tool.poetry.dependencies]` a bare `1.2.3` is exact again.
 `~3.22`:
 
 ```console
-$ semverreq '~=3.22' 3.22.4 3.23.0
+$ proofkit semverreq '~=3.22' 3.22.4 3.23.0
 3.22.4	true
 3.23.0	false
-$ semverreq '>=8.0, <9.0' 8.1.0 2>/dev/null | grep . || echo "npm rejects this range"
+$ proofkit semverreq '>=8.0, <9.0' 8.1.0 2>/dev/null | grep . || echo "npm rejects this range"
 npm rejects this range
 ```
 
@@ -204,7 +203,7 @@ a comma and reject the space. The full table of which syntax each one takes is i
 ### A hyphen range with a partial upper bound
 
 ```console
-$ semverreq '1.2 - 2.3' 2.3.9 2.4.0
+$ proofkit semverreq '1.2 - 2.3' 2.3.9 2.4.0
 2.3.9	true
 2.4.0	false
 ```
@@ -217,11 +216,11 @@ An advisory says "fixed in 1.7.0" and the installed version is `1.7.0-1`. npm's 
 leaves a pre-release out of both sides:
 
 ```console
-$ semverreq '<1.7.0' 1.7.0-1
+$ proofkit semverreq '<1.7.0' 1.7.0-1
 1.7.0-1	false
-$ semverreq '>=1.7.0' 1.7.0-1
+$ proofkit semverreq '>=1.7.0' 1.7.0-1
 1.7.0-1	false
-$ semverreq '>=1.7.0-0 <1.7.0' 1.7.0-1
+$ proofkit semverreq '>=1.7.0-0 <1.7.0' 1.7.0-1
 1.7.0-1	true
 ```
 
@@ -258,11 +257,11 @@ the one that may grow:
 ```console
 $ proofkit mcp call --summary python_requirement_check '{"requirement": "~=1.4.0", "versions": ["1.4.9", "1.5.0"]}'
 `~=1.4.0` is ~=1.4.0 in packaging's normal form, versions [1.4.0, 1.5.dev0). Allowed: 1 of 2 versions; pip picks 1.4.9.
-$ verdiff pep440 match '>1.7.0,<2.0' 1.7.0.post1 1.7.1 2.0rc1
+$ proofkit verdiff pep440 match '>1.7.0,<2.0' 1.7.0.post1 1.7.1 2.0rc1
 1.7.0.post1	no match: excluded by >1.7.0 (accepts (1.7.0[AFTER_POSTS], +inf)); >V does not match V's post-releases or local versions (PEP 440)
 1.7.1	match
 2.0rc1	no match: excluded by <2.0 (accepts (-inf, 2.0.dev0)); <V does not match pre-releases of V itself unless V is one (PEP 440)
-$ verdiff pep440 match '==1.2' 1.2.0 1.2.0+build.5
+$ proofkit verdiff pep440 match '==1.2' 1.2.0 1.2.0+build.5
 1.2.0	match
 1.2.0+build.5	match (==V without a local label matches every V+local)
 ```
@@ -289,7 +288,7 @@ $ proofkit mcp call --summary python_requirement_check '{"requirement": "tomli>=
 ### Version strings that only some ecosystems accept
 
 ```console
-$ verdiff 1.0
+$ proofkit verdiff 1.0
 semver=false pep440=true go=true
 pep440: 1.0 (is its release)
 HAZARD	AcceptanceDiverges
@@ -315,7 +314,7 @@ nothing upgrades on its own. In `go get` queries `@v1.2` is the highest v1.2.x b
   `>=1.2, <3` (Cargo) or `>=1.2,<3` (pip).
 
   ```console
-  $ semverreq '^1.2.0 || ^2.0.0' 1.9.0 2.5.0 3.0.0
+  $ proofkit semverreq '^1.2.0 || ^2.0.0' 1.9.0 2.5.0 3.0.0
   1.9.0	true
   2.5.0	true
   3.0.0	false

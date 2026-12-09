@@ -32,18 +32,18 @@ silent `git check-ignore`.** Run the tool, then report the file, line and patter
    would newly ignore or stop ignoring, the tracked files it cannot affect, and added rules
    git would never apply, without writing anything. Use it for step 3 instead of the
    snapshot-and-diff.
-2. **`ignorespec` CLI** (same engine, checked against git on 2,929 recorded cases and
-   20,000 random ones). If it is not on `PATH` and `cargo` is, install it (one binary, no
-   dependencies):
+2. **`proofkit ignorespec`** (same engine, checked against git on 2,929 recorded cases and
+   20,000 random ones). If `proofkit` is not on `PATH` and `cargo` is, install it (one binary
+   with every tool of this workspace, no dependencies):
 
    ```sh
-   cargo install --git https://github.com/Perdume/proofworks ignorespec
+   cargo install --git https://github.com/Perdume/proofworks proofkit
    ```
 
-   `ignorespec why [--json] PATH...` explains each path (exit 0 if some path is ignored, 1 if
-   none); `ignorespec check -v [--no-index] PATH...` prints exactly what `git check-ignore`
-   prints; `ignorespec ls [-i] [--directory]` lists untracked files (`-i`: the ignored ones)
-   like `git ls-files -o [-i] --exclude-standard`. Global options go before the command:
+   `proofkit ignorespec why [--json] PATH...` explains each path (exit 0 if some path is
+   ignored, 1 if none); `proofkit ignorespec check -v [--no-index] PATH...` prints exactly what
+   `git check-ignore` prints; `proofkit ignorespec ls [-i] [--directory]` lists untracked files
+   (`-i`: the ignored ones) like `git ls-files -o [-i] --exclude-standard`. Global options go before the command:
    `-C DIR`, `--ignore-case` / `--no-ignore-case`, `--before-2.52` (see step 2).
 3. **git alone**, when neither is available, and say that the explanation is partial:
    `git ls-files -- PATH` (prints it only if tracked), `git check-ignore -v --no-index PATH`
@@ -80,7 +80,7 @@ Pass every path the user asked about, including the ones they expect to be ignor
 
 ```console
 $ sh make-example-repo.sh
-$ ignorespec why .env build/keep.txt packages/web/config/local.json
+$ proofkit ignorespec why .env build/keep.txt packages/web/config/local.json
 .env: tracked (ignore rules do not apply)
   git tracks this path, so no ignore rule affects it.
   it would be ignored by .gitignore:7: .env; run `git rm --cached` to stop tracking it.
@@ -116,9 +116,9 @@ it never shows up as a file of the project:
 
 ```console
 $ sh make-example-repo.sh
-$ ignorespec ls -i > .git/ignored.before
+$ proofkit ignorespec ls -i > .git/ignored.before
 $ perl -pi -e 's{^build/$}{build/*}; s{^config/local\.json$}{**/config/local.json}; s{[ \t]+$}{}' .gitignore
-$ ignorespec ls -i | diff .git/ignored.before - | grep '^[<>]'
+$ proofkit ignorespec ls -i | diff .git/ignored.before - | grep '^[<>]'
 < build/keep.txt
 > cache.tmp
 > packages/web/config/local.json
@@ -128,7 +128,7 @@ $ ignorespec ls -i | diff .git/ignored.before - | grep '^[<>]'
 commit them); `>` lines are newly ignored. In a large tree add `--directory` to both
 `ls` runs so an ignored directory is one line. Then:
 
-- re-run `ignorespec why` on the paths the user asked about;
+- re-run `proofkit ignorespec why` on the paths the user asked about;
 - run `git ls-files -ci --exclude-standard`: tracked files that the new rules match stay
   tracked until someone runs `git rm --cached`;
 - if a `<` or `>` line is a surprise, show it to the user before keeping the edit
@@ -184,7 +184,7 @@ and re-include each directory on the way down to a deeper file:
 ```console
 $ sh make-example-repo.sh
 $ perl -pi -e 's{^build/$}{build/*}' .gitignore
-$ ignorespec why build/keep.txt build/assets/logo.svg
+$ proofkit ignorespec why build/keep.txt build/assets/logo.svg
 build/keep.txt: not ignored
   re-included by .gitignore:4: !build/keep.txt
     overrides .gitignore:3: build/* for build/keep.txt
@@ -192,7 +192,7 @@ build/assets/logo.svg: ignored
   the directory build/assets/ is excluded by .gitignore:3: build/*
   git does not look inside an excluded directory, so everything below it is ignored.
 $ printf '!build/assets/\nbuild/assets/*\n!build/assets/logo.svg\n' >> .gitignore
-$ ignorespec why build/assets/logo.svg build/app.js
+$ proofkit ignorespec why build/assets/logo.svg build/app.js
 build/assets/logo.svg: not ignored
   re-included by .gitignore:18: !build/assets/logo.svg
   build/assets/: re-included by .gitignore:16: !build/assets/
@@ -223,14 +223,14 @@ ignore the contents, not the folder:
 
 ```console
 $ sh make-example-repo.sh
-$ ignorespec why logs/.gitkeep logs/app.log
+$ proofkit ignorespec why logs/.gitkeep logs/app.log
 logs/.gitkeep: not ignored
   re-included by .gitignore:15: !logs/.gitkeep
     overrides .gitignore:14: logs/* for logs/.gitkeep
 logs/app.log: ignored
   matched by .gitignore:14: logs/*
 $ perl -pi -e 's{^logs/\*$}{logs/}' .gitignore
-$ ignorespec why logs/.gitkeep
+$ proofkit ignorespec why logs/.gitkeep
 logs/.gitkeep: ignored
   the directory logs/ is excluded by .gitignore:14: logs/
   git does not look inside an excluded directory, so everything below it is ignored;
@@ -248,13 +248,13 @@ started with `/`:
 
 ```console
 $ sh make-example-repo.sh
-$ ignorespec why config/local.json packages/web/config/local.json
+$ proofkit ignorespec why config/local.json packages/web/config/local.json
 config/local.json: ignored
   matched by .gitignore:8: config/local.json
 packages/web/config/local.json: not ignored
   no pattern matches it.
 $ perl -pi -e 's{^config/local\.json$}{**/config/local.json}' .gitignore
-$ ignorespec why packages/web/config/local.json
+$ proofkit ignorespec why packages/web/config/local.json
 packages/web/config/local.json: ignored
   matched by .gitignore:8: **/config/local.json
 ```
@@ -280,7 +280,7 @@ right, look at the bytes (`cat -et` shows a tab as `^I`, the line end as `$`, a 
 
 ```console
 $ sh make-example-repo.sh
-$ ignorespec why cache.tmp
+$ proofkit ignorespec why cache.tmp
 cache.tmp: not ignored
   no pattern matches it.
 $ grep -n 'tmp' .gitignore | cat -et
@@ -299,7 +299,7 @@ CRLF line ends and a UTF-8 byte order mark are fine. A file written by Windows P
 
 ```console
 $ sh make-example-repo.sh
-$ ignorespec why notes.swp packages/web/dist/index.js
+$ proofkit ignorespec why notes.swp packages/web/dist/index.js
 notes.swp: ignored
   matched by .git/info/exclude:1: *.swp
 packages/web/dist/index.js: ignored

@@ -62,18 +62,23 @@ fn add(rules: &mut Vec<(Vec<u8>, Vec<Vec<u8>>)>, base: &[u8], prefix: &[u8]) {
     }
 }
 
-fn alias(rules: &[(Vec<u8>, Vec<Vec<u8>>)], url: &[u8]) -> Option<Vec<u8>> {
-    let mut best: Option<(&[u8], usize)> = None;
+/// The rule that rewrites `url`: its base and prefix.
+fn winner<'r>(rules: &'r [(Vec<u8>, Vec<Vec<u8>>)], url: &[u8]) -> Option<(&'r [u8], &'r [u8])> {
+    let mut best: Option<(&[u8], &[u8])> = None;
     for (base, prefixes) in rules {
         for p in prefixes {
-            if url.starts_with(p) && best.is_none_or(|(_, len)| len < p.len()) {
-                best = Some((base, p.len()));
+            if url.starts_with(p) && best.is_none_or(|(_, b)| b.len() < p.len()) {
+                best = Some((base, p));
             }
         }
     }
-    let (base, len) = best?;
+    best
+}
+
+fn alias(rules: &[(Vec<u8>, Vec<Vec<u8>>)], url: &[u8]) -> Option<Vec<u8>> {
+    let (base, prefix) = winner(rules, url)?;
     let mut out = base.to_vec();
-    out.extend_from_slice(&url[len..]);
+    out.extend_from_slice(&url[prefix.len()..]);
     Some(out)
 }
 
@@ -123,6 +128,30 @@ impl Rewrites {
     /// `url` rewritten by `pushInsteadOf`, or `None` when no rule matches.
     pub fn rewrite_push(&self, url: &[u8]) -> Option<Vec<u8>> {
         alias(&self.push, url)
+    }
+
+    /// The rule [`rewrite`](Self::rewrite) (`push` false) or
+    /// [`rewrite_push`](Self::rewrite_push) (`push` true) applies to `url`:
+    /// its base and the prefix that matched, or `None` when no rule
+    /// matches. The first `url.<base>.insteadOf` (or `pushInsteadOf`)
+    /// entry with that base and that prefix is the one that decided.
+    ///
+    /// ```
+    /// use gitconfig::{parse, remote::Rewrites};
+    /// let cfg = parse(
+    ///     b"[url \"git@github.com:\"]\n\tinsteadOf = https://github.com/\n\
+    ///       [url \"git@github.com:corp/\"]\n\tinsteadOf = https://github.com/corp/\n",
+    /// )
+    /// .unwrap();
+    /// let r = Rewrites::new(&cfg).unwrap();
+    /// assert_eq!(
+    ///     r.rule(b"https://github.com/corp/x", false),
+    ///     Some((&b"git@github.com:corp/"[..], &b"https://github.com/corp/"[..]))
+    /// );
+    /// assert_eq!(r.rule(b"https://github.com/corp/x", true), None);
+    /// ```
+    pub fn rule(&self, url: &[u8], push: bool) -> Option<(&[u8], &[u8])> {
+        winner(if push { &self.push } else { &self.fetch }, url)
     }
 
     /// The rules: each base with its prefixes, `insteadOf` when `push` is
