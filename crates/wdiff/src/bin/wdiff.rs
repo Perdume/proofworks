@@ -17,7 +17,9 @@ usage:
   FILE may be - for standard input; -- ends the options.
 
 options:
-  --json                 machine-readable output: byte and UTF-16 offsets, classes, parts
+  --json                 one JSON line: input (OLD and NEW), ok (no change), findings (one per
+                         class of change: amount, date, ...), then stats and hunks with byte
+                         and UTF-16 offsets, classes, parts
   --summary              counts only
   --key-terms            only changes of amounts, dates, periods, ratios and clause numbers
   --exact                also report spacing changes (띄어쓰기, line breaks)
@@ -171,7 +173,24 @@ fn run(args: Args) -> Result<bool, String> {
     }
     let changed = !d.is_empty();
     if args.json {
-        let _ = writeln!(out, "{}", json::diff_json(&a, &b, &d));
+        let s = d.stats();
+        let found: Vec<String> = Class::ALL
+            .iter()
+            .filter(|&&c| s.count(c) > 0)
+            .map(|&c| {
+                let n = s.count(c);
+                let sev = if c.is_key_term() {
+                    "high"
+                } else if matches!(c, Class::Format | Class::Space) {
+                    "low"
+                } else {
+                    "medium"
+                };
+                let msg = format!("{} 바뀐 곳 {n}곳", c.label_ko());
+                cli::finding_with(&format!("wdiff/{}", c.name()), sev, &msg, &format!("\"count\":{n}"))
+            })
+            .collect();
+        let _ = writeln!(out, "{}", cli::json_line_all(&args.files, !changed, &found, &json::diff_json(&a, &b, &d)));
         return Ok(changed);
     }
     let oa = json::Offsets::new(&a);

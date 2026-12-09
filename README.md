@@ -41,6 +41,20 @@ proofkit --help
 proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다
 (`scripts/hygiene.sh`의 번들 규칙이 확인한다).
 
+## devfacts: AI 에이전트용 MCP 서버
+
+[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
+CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처를 알려 준다.
+각 도구는 실제 git과 엔진의 기록 사례로 대조 검증된다.
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks devfacts
+claude mcp add devfacts -- devfacts mcp
+```
+
+아래 skill 플러그인(`proofworks`)을 설치하면 devfacts MCP 서버도 함께 등록된다(바이너리는 위 `cargo install`로 설치).
+
 ## Claude Code skill: 추측 대신 도구 실행
 
 [skills/](skills/README.md)는 AI 에이전트가 cron, git, npm 같은 도구의 동작을 추측하지 않고 이 저장소의
@@ -166,6 +180,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [punycode](crates/punycode) | RFC 3492 Punycode(IDN `xn--`) 변환, 오버플로 검사 |
 | [textmeasure](crates/textmeasure) | 글자 수를 단위마다 정확히: UTF-8 바이트·UTF-16(JS `.length`, HTML `maxlength`)·코드 포인트(Python `len`)·자소 클러스터(UAX #29, Unicode 17, GraphemeBreakTest 766건·`Intl.Segmenter` 61만 건 일치)·터미널 폭(Python wcwidth와 전 코드 포인트 일치), 숨은·방향 제어·태그 문자 탐지, 자소 경계에서 자르기 |
 | [unorm](crates/unorm) | 유니코드 정규화 NFC/NFD/NFKC/NFKD(18.0, NormalizationTest 전 줄 통과) + "같은 글자인가" 판정 + macOS NFD 파일 이름 탐지 |
+| [corsguard](crates/corsguard) | 요청과 응답 헤더만으로 Chromium과 같게 CORS 판정(preflight·리다이렉트·읽을 수 있는 헤더): 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더 |
 
 ### 코덱·해시·이메일
 
@@ -207,6 +222,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
 | [wdiff](crates/wdiff) | 한국어 문서 비교 엔진: 계약서·규정 두 판에서 바뀐 곳을 어절·글자 단위로 짚고(`30일 → 60일`, `9,400,000원 → 9,900,000원`) 금액·날짜·기간·비율·조항 번호 변경을 따로 표시. 문단 patience 정렬 → 어절 Myers → 글자 차이, 옮긴 문단(번호 바뀐 조항 포함), 띄어쓰기·숫자 표기만 바뀐 곳 거르기. 100쪽 25 ms |
 | [sheetdiff](crates/sheetdiff) | **엑셀 비교**: 명단·재고·정산 파일의 옛 판과 새 판에서 추가된 줄, 삭제된 줄, 바뀐 칸을 찾아 색칠한 .xlsx 보고서로 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)) + CLI. 키 열 추천, 머리글 행·열 순서 맞추기, CSV(CP949)와 엑셀 섞어 비교 |
+| [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
 
 #### 보내기 전 30초 점검
 
@@ -227,6 +243,10 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 #### 엑셀 여러 개를 한 표로
 
 지점·반·월별 파일을 합칠 때 [`apps/sheetmerge/dist/sheetmerge.html`](apps/sheetmerge/dist/sheetmerge.html)을 내려받아 더블클릭하고 엑셀·CSV 파일(또는 압축파일)을 한꺼번에 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 표마다 찾은 머리글 줄(제목 줄이 위에 있으면 그 아래)과 열 맞춤을 보여 주고, `연락처`와 `전화번호`처럼 뜻이 같아 보이는 열은 합칠지 묻는다. 열은 끌어서 겹치면 합쳐지고, 빼거나 이름을 바꿀 수 있다. **합쳐서 받기**를 누르면 출처 열이 붙은 엑셀 파일이 저장되고, 뺀 줄(빈 줄, 합계 줄, 중복)은 둘째 시트에 남는다. 명령줄에서는 `sheetmerge plan *.xlsx`, `sheetmerge merge --join 연락처=전화번호 *.xlsx *.csv`.
+
+#### 엑셀 두 판 비교
+
+명단·재고·정산 파일이 고쳐져 돌아왔을 때 [`apps/sheetdiff/dist/sheetdiff.html`](apps/sheetdiff/dist/sheetdiff.html)을 내려받아 더블클릭하고 옛 판과 새 판을 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 사번·학번·주문번호처럼 줄마다 다른 열을 찾아 짝지을 열로 추천하고(없으면 줄 순서로 비교), 열 순서가 다르거나 `연락처`가 `전화번호`로 바뀌어도 같은 열로 맞춘다. 화면에는 추가(초록)·삭제(빨강)·바뀐 칸(노랑, 이전 값 함께)이 개수와 함께 나오고, **비교 보고서 받기**를 누르면 새 판에 바뀐 곳을 칠한 엑셀 파일이 저장된다. 한쪽이 옛 한글 CSV(CP949)여도 된다. 명령줄에서는 `sheetdiff 옛판.xlsx 새판.xlsx --xlsx 보고서.xlsx`.
 
 #### 자리 바꾸기·모둠 나누기
 

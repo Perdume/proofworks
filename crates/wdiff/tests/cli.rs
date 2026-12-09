@@ -55,7 +55,8 @@ fn cli() {
 
     let o = exe().args(["--json", &pa, &pb]).output().unwrap();
     let s = String::from_utf8(o.stdout).unwrap();
-    assert!(s.starts_with("{\"stats\":{\"changes\":2,") && s.contains("\"class\":\"amount\""), "{s}");
+    assert!(s.starts_with(&format!("{{\"input\":[{pa:?},{pb:?}],\"ok\":false,\"findings\":[{{\"rule\":\"wdiff/amount\",\"severity\":\"high\"")), "{s}");
+    assert!(s.contains(",\"stats\":{\"changes\":2,") && s.contains("\"class\":\"amount\""), "{s}");
 
     let o = exe().args(["--key-terms", "--summary", &pa, &pb]).output().unwrap();
     let s = String::from_utf8(o.stdout).unwrap();

@@ -31,11 +31,11 @@ secretmask --mode full app.log                         # [GITHUB_TOKEN]
 secretmask --map map.json app.log > safe.log           # [GITHUB_TOKEN_1], 대응표 map.json (권한 600, 있으면 이어 씀)
 secretmask --restore map.json reply.txt > restored.txt # AI 답의 [GITHUB_TOKEN_1]을 원래 키로
 secretmask --pii app.log                               # 한국 개인정보(이름·전화·이메일·주민번호 …)도 함께 (kpii)
-secretmask --json app.log                              # {"text": 가린 글, "findings": [...]}
+secretmask --json app.log                              # {"input","ok","findings":[...],"text": 가린 글,...}
 
 secretmask --check src/ config/ .env                   # 보고서, 진짜형·검증 불가가 있으면 종료 코드 1
 secretmask --check --fail-on valid .                   # 검증된 것만 실패
-secretmask --check --json .                            # {"files":[...],"counts":{...},"failed":true}
+secretmask --check --json .                            # 비밀이 있는 파일마다 한 줄 {"input","ok","findings":[...]}
 ```
 
 `--check` 보고서에는 키 자체를 쓰지 않습니다(`app.env:3:14: 진짜형 GitHub 토큰 ghp_********Ab12 (검증 숫자(CRC-32)가 맞아요)`).
