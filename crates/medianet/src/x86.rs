@@ -1,16 +1,26 @@
-//! Hand-scheduled 3x3 median rows on x86-64 (AVX-512 and AVX2), for every pixel type.
+//! Hand-scheduled 3x3 and 5x5 median rows on x86-64 (AVX-512 and AVX2), for every pixel
+//! type.
 //!
-//! The portable separable path (`filter.rs`) sorts every column into a buffer and then
-//! reads three neighbouring sorted columns back with unaligned loads. Here the column
+//! 3x3: the portable separable path (`filter.rs`) sorts every column into a buffer and
+//! then reads three neighbouring sorted columns back with unaligned loads. Here the column
 //! sorts of one vector of output pixels stay in registers instead: the left and right
 //! neighbour columns are the same sorted vectors shifted by one pixel across the vector
 //! boundary, so a vector of output pixels costs three source loads, one store, `6 + 12`
 //! min/max ops and six one-pixel shifts, with no buffer traffic.
 //!
-//! The min/max programs are expanded by `build.rs` from `kernels/sort3.mm` and
-//! `kernels/sel3x3.mm`, the files `make verify` proves. This module is safe code: the
-//! intrinsics are safe to call inside `#[target_feature]` functions, and the only memory
-//! accesses are the bounds-checked helpers in `dispatch::mem`.
+//! 5x5: the same in registers needs 15 carried sorted vectors plus the selection's
+//! temporaries, more than AVX2's 16 registers (34 spills per vector, and slower than the
+//! buffer it replaces). The 5x5 rows instead sort the columns of a 1 KiB strip into five
+//! rank rows that stay in L1 and feed `sel5x5` from unaligned loads, which x86 folds into
+//! the min/max instructions: per vector five source loads, `18 + 86` min/max ops, five
+//! buffer stores, 25 buffer loads and one store, no spills and almost no scalar work
+//! (research/medianet/RESULTS.md 4.3).
+//!
+//! The min/max programs are expanded by `build.rs` from `kernels/sort3.mm`,
+//! `kernels/sel3x3.mm`, `kernels/sort5.mm` and `kernels/sel5x5.mm`, the files `make verify`
+//! proves. This module is safe code: the intrinsics are safe to call inside
+//! `#[target_feature]` functions, and the only memory accesses are the bounds-checked
+//! helpers in `dispatch::mem`.
 
 use crate::dispatch::mem;
 use crate::filter::{AnyJob, Job};
@@ -44,6 +54,47 @@ pub(crate) fn median3x3_avx2(job: AnyJob<'_, '_>) {
         AnyJob::I32(j) => rows(j, row_i32_256),
         AnyJob::F32(j) => rows(j, row_f32_256),
         AnyJob::F64(j) => rows(j, row_f64_256),
+    }
+}
+
+/// Run the 5x5 separable filter of `job` with AVX-512 (F + BW) rows.
+#[target_feature(enable = "avx512f,avx512bw")]
+pub(crate) fn median5x5_avx512(job: AnyJob<'_, '_>) {
+    match job {
+        AnyJob::U8(j) => rows5(j, row5_u8_512),
+        AnyJob::U16(j) => rows5(j, row5_u16_512),
+        AnyJob::I16(j) => rows5(j, row5_i16_512),
+        AnyJob::U32(j) => rows5(j, row5_u32_512),
+        AnyJob::I32(j) => rows5(j, row5_i32_512),
+        AnyJob::F32(j) => rows5(j, row5_f32_512),
+        AnyJob::F64(j) => rows5(j, row5_f64_512),
+    }
+}
+
+/// Run the 5x5 separable filter of `job` with AVX2 rows.
+#[target_feature(enable = "avx2")]
+pub(crate) fn median5x5_avx2(job: AnyJob<'_, '_>) {
+    match job {
+        AnyJob::U8(j) => rows5(j, row5_u8_256),
+        AnyJob::U16(j) => rows5(j, row5_u16_256),
+        AnyJob::I16(j) => rows5(j, row5_i16_256),
+        AnyJob::U32(j) => rows5(j, row5_u32_256),
+        AnyJob::I32(j) => rows5(j, row5_i32_256),
+        AnyJob::F32(j) => rows5(j, row5_f32_256),
+        AnyJob::F64(j) => rows5(j, row5_f64_256),
+    }
+}
+
+/// A 5x5 row function: window rows, output row, strip buffer (see `row5_fn!`).
+type Row5<T, const B: usize> = fn([&[T]; 5], &mut [T], &mut [[T; B]; 5]);
+
+/// [`rows`] for the 5x5 rows, with the strip buffer they share.
+#[inline(always)]
+fn rows5<T: Pixel, const B: usize>(job: &mut Job<'_, T>, row: Row5<T, B>) {
+    let mut buf = [[T::default(); B]; 5];
+    for y in job.rows() {
+        let (r, out) = job.window5(y);
+        row(r, out, &mut buf);
     }
 }
 
@@ -138,6 +189,139 @@ macro_rules! row_fn {
                     ),
                     |o| $store(&mut out[x..], o)
                 );
+            }
+        }
+    };
+}
+
+/// Columns per strip of the 5x5 rows, in bytes of pixel data (five rank rows of this size
+/// plus two vectors of padding stay in L1). Measured on AVX2 f32 (research/medianet/
+/// RESULTS.md 4.3): 512 and 1024 bytes are equally fast, 2048 is 5% slower at 4096x4096
+/// and 8192 loses most of the gain.
+const STRIP5_BYTES: usize = 1024;
+
+/// One output row of the 5x5 filter through a small sorted-column strip in L1: for each
+/// strip of `S` columns, sort the five window rows of every column (`sort5`) into five
+/// rank rows, then run `sel5x5` on five unaligned loads from each rank row per vector.
+macro_rules! row5_fn {
+    ($name:ident, $feat:literal, $t:ty, $lanes:expr, $splat:ident, $load:ident, $load_full:ident, $store:ident,
+     $store_full:ident, $min:ident, $max:ident) => {
+        /// `buf[j][N + i]` = rank `j` of column `x0 + i` of the current strip `x0 .. x0 + S`;
+        /// `buf[j][..N]` holds the vector before the strip and `buf[j][N + S..]` the vector
+        /// after it (only their two columns next to the strip are read). Every position the
+        /// selection reads is written first in the same row, so the caller allocates `buf`
+        /// once per job.
+        #[target_feature(enable = $feat)]
+        fn $name(r: [&[$t]; 5], out: &mut [$t], buf: &mut [[$t; STRIP5_BYTES / size_of::<$t>() + 2 * $lanes]; 5]) {
+            const N: usize = $lanes;
+            const S: usize = STRIP5_BYTES / size_of::<$t>();
+            let w = out.len();
+            let r = [&r[0][..w], &r[1][..w], &r[2][..w], &r[3][..w], &r[4][..w]];
+            let last = [r[0][w - 1], r[1][w - 1], r[2][w - 1], r[3][w - 1], r[4][w - 1]];
+            macro_rules! put {
+                ($q:expr, $v:expr) => {{
+                    let v = $v;
+                    let q = $q;
+                    $store_full(&mut buf[0][q..q + N], v[0]);
+                    $store_full(&mut buf[1][q..q + N], v[1]);
+                    $store_full(&mut buf[2][q..q + N], v[2]);
+                    $store_full(&mut buf[3][q..q + N], v[3]);
+                    $store_full(&mut buf[4][q..q + N], v[4]);
+                }};
+            }
+            macro_rules! sorted_at {
+                ($x:expr) => {{
+                    let x: usize = $x;
+                    if x + N <= w {
+                        sort5_regs!(
+                            $min,
+                            $max,
+                            [
+                                $load_full(&r[0][x..x + N]),
+                                $load_full(&r[1][x..x + N]),
+                                $load_full(&r[2][x..x + N]),
+                                $load_full(&r[3][x..x + N]),
+                                $load_full(&r[4][x..x + N]),
+                            ]
+                        )
+                    } else {
+                        sort5_regs!(
+                            $min,
+                            $max,
+                            [
+                                $load(r[0], x, last[0]),
+                                $load(r[1], x, last[1]),
+                                $load(r[2], x, last[2]),
+                                $load(r[3], x, last[3]),
+                                $load(r[4], x, last[4]),
+                            ]
+                        )
+                    }
+                }};
+            }
+            // column -1, -2: copies of column 0
+            put!(
+                0,
+                sort5_regs!(
+                    $min,
+                    $max,
+                    [$splat(r[0][0]), $splat(r[1][0]), $splat(r[2][0]), $splat(r[3][0]), $splat(r[4][0])]
+                )
+            );
+            put!(N, sorted_at!(0));
+            let mut x0 = 0;
+            while x0 < w {
+                let n = (w - x0).min(S);
+                let nv = n.div_ceil(N);
+                // sort vectors 1 ..= nv of the strip (vector 0 is carried over); `i <= S / N`
+                // is implied by `n <= S` and lets the compiler drop the bounds checks
+                let mut i = 1;
+                while i <= nv && i <= S / N {
+                    put!(N + i * N, sorted_at!(x0 + i * N));
+                    i += 1;
+                }
+                // select: columns x - 2 ..= x + N + 1 of each rank row
+                let mut i = 0;
+                while i < nv && i < S / N {
+                    let p = N + i * N - 2;
+                    let a = &buf[0][p..p + N + 4];
+                    let b = &buf[1][p..p + N + 4];
+                    let c = &buf[2][p..p + N + 4];
+                    let d = &buf[3][p..p + N + 4];
+                    let e = &buf[4][p..p + N + 4];
+                    macro_rules! col {
+                        ($k:expr) => {
+                            [
+                                $load_full(&a[$k..$k + N]),
+                                $load_full(&b[$k..$k + N]),
+                                $load_full(&c[$k..$k + N]),
+                                $load_full(&d[$k..$k + N]),
+                                $load_full(&e[$k..$k + N]),
+                            ]
+                        };
+                    }
+                    let (c0, c1, c2, c3, c4) = (col!(0), col!(1), col!(2), col!(3), col!(4));
+                    let o = sel5x5_regs!(
+                        $min,
+                        $max,
+                        [
+                            c0[0], c0[1], c0[2], c0[3], c0[4], c1[0], c1[1], c1[2], c1[3], c1[4], c2[0], c2[1], c2[2],
+                            c2[3], c2[4], c3[0], c3[1], c3[2], c3[3], c3[4], c4[0], c4[1], c4[2], c4[3], c4[4]
+                        ]
+                    );
+                    let x = x0 + i * N;
+                    if x + N <= w {
+                        $store_full(&mut out[x..x + N], o[0]);
+                    } else {
+                        $store(&mut out[x..], o[0]);
+                    }
+                    i += 1;
+                }
+                // carry the last vector and the one after the strip to the front
+                for j in 0..5 {
+                    buf[j].copy_within(S..S + 2 * N, 0);
+                }
+                x0 += S;
             }
         }
     };
@@ -665,4 +849,187 @@ row_fn!(
     pre_256,
     left64_256,
     right64_256
+);
+
+row5_fn!(
+    row5_u8_512,
+    "avx512f,avx512bw",
+    u8,
+    64,
+    splat_u8_512,
+    load_512,
+    load_512_full,
+    store_512,
+    store_512_full,
+    min_u8_512,
+    max_u8_512
+);
+row5_fn!(
+    row5_u16_512,
+    "avx512f,avx512bw",
+    u16,
+    32,
+    splat_u16_512,
+    load_512,
+    load_512_full,
+    store_512,
+    store_512_full,
+    min_u16_512,
+    max_u16_512
+);
+row5_fn!(
+    row5_i16_512,
+    "avx512f,avx512bw",
+    i16,
+    32,
+    splat_i16_512,
+    load_512,
+    load_512_full,
+    store_512,
+    store_512_full,
+    min_i16_512,
+    max_i16_512
+);
+row5_fn!(
+    row5_u32_512,
+    "avx512f,avx512bw",
+    u32,
+    16,
+    splat_u32_512,
+    load_512,
+    load_512_full,
+    store_512,
+    store_512_full,
+    min_u32_512,
+    max_u32_512
+);
+row5_fn!(
+    row5_i32_512,
+    "avx512f,avx512bw",
+    i32,
+    16,
+    splat_i32_512,
+    load_512,
+    load_512_full,
+    store_512,
+    store_512_full,
+    min_i32_512,
+    max_i32_512
+);
+row5_fn!(
+    row5_f32_512,
+    "avx512f,avx512bw",
+    f32,
+    16,
+    splat_f32_512,
+    load_512,
+    load_512_full,
+    store_512,
+    store_512_full,
+    min_f32_512,
+    max_f32_512
+);
+row5_fn!(
+    row5_f64_512,
+    "avx512f,avx512bw",
+    f64,
+    8,
+    splat_f64_512,
+    load_512,
+    load_512_full,
+    store_512,
+    store_512_full,
+    min_f64_512,
+    max_f64_512
+);
+row5_fn!(
+    row5_u8_256,
+    "avx2",
+    u8,
+    32,
+    splat_u8_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_u8_256,
+    max_u8_256
+);
+row5_fn!(
+    row5_u16_256,
+    "avx2",
+    u16,
+    16,
+    splat_u16_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_u16_256,
+    max_u16_256
+);
+row5_fn!(
+    row5_i16_256,
+    "avx2",
+    i16,
+    16,
+    splat_i16_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_i16_256,
+    max_i16_256
+);
+row5_fn!(
+    row5_u32_256,
+    "avx2",
+    u32,
+    8,
+    splat_u32_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_u32_256,
+    max_u32_256
+);
+row5_fn!(
+    row5_i32_256,
+    "avx2",
+    i32,
+    8,
+    splat_i32_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_i32_256,
+    max_i32_256
+);
+row5_fn!(
+    row5_f32_256,
+    "avx2",
+    f32,
+    8,
+    splat_f32_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_f32_256,
+    max_f32_256
+);
+row5_fn!(
+    row5_f64_256,
+    "avx2",
+    f64,
+    4,
+    splat_f64_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_f64_256,
+    max_f64_256
 );

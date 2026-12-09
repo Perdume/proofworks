@@ -1,0 +1,367 @@
+# framework	flask
+# versions	flask 3.1.3, flask-cors 6.0.5, werkzeug 3.1.9
+# config	defaults	"CORS(app)"
+# config	any	"CORS(app, origins='*')"
+# config	any-creds	"CORS(app, origins='*', supports_credentials=True)"
+# config	any-all	"CORS(app, origins='*', methods='*', allow_headers='*')"
+# config	any-all-creds	"CORS(app, origins='*', supports_credentials=True, methods='*', allow_headers='*')"
+# config	list	"CORS(app, origins=['https://app.example'])"
+# config	list-creds	"CORS(app, origins=['https://app.example'], supports_credentials=True)"
+# config	list-full	"CORS(app, origins=['https://app.example'], supports_credentials=True, methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Content-Type', 'Authorization', 'X-Custom'], expose_headers=['X-Total-Count'], max_age=600)"
+# config	list-star-creds	"CORS(app, origins=['https://app.example'], supports_credentials=True, methods='*', allow_headers='*', expose_headers='*')"
+# config	null-origin	"CORS(app, origins=['null'])"
+# config	subdomain-pattern	"CORS(app, origins=['^https://.+\\\\.example\\\\.com$'])"
+# config	regex-unanchored	"CORS(app, origins=['https://.*\\\\.example\\\\.com'])"
+# config	pna	"CORS(app, origins=['https://app.example'], allow_private_network=True)"
+config	request	status	handler	acao	acac	acam	acah	aceh	acma	acapn	vary
+defaults	get-none	200	hit	*	-	-	-	-	-	-	-
+defaults	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin
+defaults	get-evil	200	hit	https://evil.example	-	-	-	-	-	-	Origin
+defaults	get-null	200	hit	null	-	-	-	-	-	-	Origin
+defaults	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+defaults	get-evil-cookie	200	hit	https://evil.example	-	-	-	-	-	-	Origin
+defaults	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+defaults	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+defaults	get-suffix	200	hit	https://a.example.com.evil.net	-	-	-	-	-	-	Origin
+defaults	get-nodot	200	hit	https://evilexample.com	-	-	-	-	-	-	Origin
+defaults	get-http-sub	200	hit	http://a.example.com	-	-	-	-	-	-	Origin
+defaults	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin
+defaults	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin
+defaults	get-app-500	500	-	https://app.example	-	-	-	-	-	-	Origin
+defaults	pf-app-put	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+defaults	pf-app-post-ct	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type	-	-	-	Origin
+defaults	pf-app-get-auth	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	authorization	-	-	-	Origin
+defaults	pf-app-delete-custom	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type, x-custom	-	-	-	Origin
+defaults	pf-app-patch-lower	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+defaults	pf-evil-put	200	-	https://evil.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+defaults	pf-null-put	200	-	null	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+defaults	pf-sub-put	200	-	https://a.example.com	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+defaults	pf-suffix-put	200	-	https://a.example.com.evil.net	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+defaults	pf-app-pna	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	false	Origin
+defaults	pf-app-404	404	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+defaults	opt-app-noacrm	200	-	https://app.example	-	-	-	-	-	-	Origin
+defaults	pf-none-put	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+any	get-none	200	hit	*	-	-	-	-	-	-	-
+any	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin
+any	get-evil	200	hit	https://evil.example	-	-	-	-	-	-	Origin
+any	get-null	200	hit	null	-	-	-	-	-	-	Origin
+any	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+any	get-evil-cookie	200	hit	https://evil.example	-	-	-	-	-	-	Origin
+any	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+any	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+any	get-suffix	200	hit	https://a.example.com.evil.net	-	-	-	-	-	-	Origin
+any	get-nodot	200	hit	https://evilexample.com	-	-	-	-	-	-	Origin
+any	get-http-sub	200	hit	http://a.example.com	-	-	-	-	-	-	Origin
+any	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin
+any	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin
+any	get-app-500	500	-	https://app.example	-	-	-	-	-	-	Origin
+any	pf-app-put	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any	pf-app-post-ct	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type	-	-	-	Origin
+any	pf-app-get-auth	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	authorization	-	-	-	Origin
+any	pf-app-delete-custom	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type, x-custom	-	-	-	Origin
+any	pf-app-patch-lower	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any	pf-evil-put	200	-	https://evil.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any	pf-null-put	200	-	null	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any	pf-sub-put	200	-	https://a.example.com	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any	pf-suffix-put	200	-	https://a.example.com.evil.net	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any	pf-app-pna	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	false	Origin
+any	pf-app-404	404	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any	opt-app-noacrm	200	-	https://app.example	-	-	-	-	-	-	Origin
+any	pf-none-put	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+any-creds	get-none	200	hit	-	-	-	-	-	-	-	-
+any-creds	get-app	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-creds	get-evil	200	hit	https://evil.example	true	-	-	-	-	-	Origin
+any-creds	get-null	200	hit	null	true	-	-	-	-	-	Origin
+any-creds	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-creds	get-evil-cookie	200	hit	https://evil.example	true	-	-	-	-	-	Origin
+any-creds	get-sub	200	hit	https://a.example.com	true	-	-	-	-	-	Origin
+any-creds	get-sub2	200	hit	https://a.b.example.com	true	-	-	-	-	-	Origin
+any-creds	get-suffix	200	hit	https://a.example.com.evil.net	true	-	-	-	-	-	Origin
+any-creds	get-nodot	200	hit	https://evilexample.com	true	-	-	-	-	-	Origin
+any-creds	get-http-sub	200	hit	http://a.example.com	true	-	-	-	-	-	Origin
+any-creds	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-creds	get-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin
+any-creds	get-app-500	500	-	https://app.example	true	-	-	-	-	-	Origin
+any-creds	pf-app-put	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any-creds	pf-app-post-ct	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type	-	-	-	Origin
+any-creds	pf-app-get-auth	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	authorization	-	-	-	Origin
+any-creds	pf-app-delete-custom	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type, x-custom	-	-	-	Origin
+any-creds	pf-app-patch-lower	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any-creds	pf-evil-put	200	-	https://evil.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any-creds	pf-null-put	200	-	null	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any-creds	pf-sub-put	200	-	https://a.example.com	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any-creds	pf-suffix-put	200	-	https://a.example.com.evil.net	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any-creds	pf-app-pna	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	false	Origin
+any-creds	pf-app-404	404	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+any-creds	opt-app-noacrm	200	-	https://app.example	true	-	-	-	-	-	Origin
+any-creds	pf-none-put	200	-	-	-	-	-	-	-	-	-
+any-all	get-none	200	hit	*	-	-	-	-	-	-	-
+any-all	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin
+any-all	get-evil	200	hit	https://evil.example	-	-	-	-	-	-	Origin
+any-all	get-null	200	hit	null	-	-	-	-	-	-	Origin
+any-all	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+any-all	get-evil-cookie	200	hit	https://evil.example	-	-	-	-	-	-	Origin
+any-all	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+any-all	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+any-all	get-suffix	200	hit	https://a.example.com.evil.net	-	-	-	-	-	-	Origin
+any-all	get-nodot	200	hit	https://evilexample.com	-	-	-	-	-	-	Origin
+any-all	get-http-sub	200	hit	http://a.example.com	-	-	-	-	-	-	Origin
+any-all	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin
+any-all	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin
+any-all	get-app-500	500	-	https://app.example	-	-	-	-	-	-	Origin
+any-all	pf-app-put	200	-	https://app.example	-	-	-	-	-	-	Origin
+any-all	pf-app-post-ct	200	-	https://app.example	-	-	-	-	-	-	Origin
+any-all	pf-app-get-auth	200	-	https://app.example	-	-	-	-	-	-	Origin
+any-all	pf-app-delete-custom	200	-	https://app.example	-	-	-	-	-	-	Origin
+any-all	pf-app-patch-lower	200	-	https://app.example	-	-	-	-	-	-	Origin
+any-all	pf-evil-put	200	-	https://evil.example	-	-	-	-	-	-	Origin
+any-all	pf-null-put	200	-	null	-	-	-	-	-	-	Origin
+any-all	pf-sub-put	200	-	https://a.example.com	-	-	-	-	-	-	Origin
+any-all	pf-suffix-put	200	-	https://a.example.com.evil.net	-	-	-	-	-	-	Origin
+any-all	pf-app-pna	200	-	https://app.example	-	-	-	-	-	false	Origin
+any-all	pf-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin
+any-all	opt-app-noacrm	200	-	https://app.example	-	-	-	-	-	-	Origin
+any-all	pf-none-put	200	-	*	-	-	-	-	-	-	-
+any-all-creds	get-none	200	hit	-	-	-	-	-	-	-	-
+any-all-creds	get-app	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	get-evil	200	hit	https://evil.example	true	-	-	-	-	-	Origin
+any-all-creds	get-null	200	hit	null	true	-	-	-	-	-	Origin
+any-all-creds	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	get-evil-cookie	200	hit	https://evil.example	true	-	-	-	-	-	Origin
+any-all-creds	get-sub	200	hit	https://a.example.com	true	-	-	-	-	-	Origin
+any-all-creds	get-sub2	200	hit	https://a.b.example.com	true	-	-	-	-	-	Origin
+any-all-creds	get-suffix	200	hit	https://a.example.com.evil.net	true	-	-	-	-	-	Origin
+any-all-creds	get-nodot	200	hit	https://evilexample.com	true	-	-	-	-	-	Origin
+any-all-creds	get-http-sub	200	hit	http://a.example.com	true	-	-	-	-	-	Origin
+any-all-creds	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	get-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	get-app-500	500	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	pf-app-put	200	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	pf-app-post-ct	200	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	pf-app-get-auth	200	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	pf-app-delete-custom	200	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	pf-app-patch-lower	200	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	pf-evil-put	200	-	https://evil.example	true	-	-	-	-	-	Origin
+any-all-creds	pf-null-put	200	-	null	true	-	-	-	-	-	Origin
+any-all-creds	pf-sub-put	200	-	https://a.example.com	true	-	-	-	-	-	Origin
+any-all-creds	pf-suffix-put	200	-	https://a.example.com.evil.net	true	-	-	-	-	-	Origin
+any-all-creds	pf-app-pna	200	-	https://app.example	true	-	-	-	-	false	Origin
+any-all-creds	pf-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	opt-app-noacrm	200	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	pf-none-put	200	-	-	-	-	-	-	-	-	-
+list	get-none	200	hit	https://app.example	-	-	-	-	-	-	-
+list	get-app	200	hit	https://app.example	-	-	-	-	-	-	-
+list	get-evil	200	hit	-	-	-	-	-	-	-	-
+list	get-null	200	hit	-	-	-	-	-	-	-	-
+list	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	-
+list	get-evil-cookie	200	hit	-	-	-	-	-	-	-	-
+list	get-sub	200	hit	-	-	-	-	-	-	-	-
+list	get-sub2	200	hit	-	-	-	-	-	-	-	-
+list	get-suffix	200	hit	-	-	-	-	-	-	-	-
+list	get-nodot	200	hit	-	-	-	-	-	-	-	-
+list	get-http-sub	200	hit	-	-	-	-	-	-	-	-
+list	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	-
+list	get-app-404	404	-	https://app.example	-	-	-	-	-	-	-
+list	get-app-500	500	-	https://app.example	-	-	-	-	-	-	-
+list	pf-app-put	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+list	pf-app-post-ct	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type	-	-	-	-
+list	pf-app-get-auth	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	authorization	-	-	-	-
+list	pf-app-delete-custom	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type, x-custom	-	-	-	-
+list	pf-app-patch-lower	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+list	pf-evil-put	200	-	-	-	-	-	-	-	-	-
+list	pf-null-put	200	-	-	-	-	-	-	-	-	-
+list	pf-sub-put	200	-	-	-	-	-	-	-	-	-
+list	pf-suffix-put	200	-	-	-	-	-	-	-	-	-
+list	pf-app-pna	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	false	-
+list	pf-app-404	404	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+list	opt-app-noacrm	200	-	https://app.example	-	-	-	-	-	-	-
+list	pf-none-put	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+list-creds	get-none	200	hit	https://app.example	true	-	-	-	-	-	-
+list-creds	get-app	200	hit	https://app.example	true	-	-	-	-	-	-
+list-creds	get-evil	200	hit	-	-	-	-	-	-	-	-
+list-creds	get-null	200	hit	-	-	-	-	-	-	-	-
+list-creds	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	-
+list-creds	get-evil-cookie	200	hit	-	-	-	-	-	-	-	-
+list-creds	get-sub	200	hit	-	-	-	-	-	-	-	-
+list-creds	get-sub2	200	hit	-	-	-	-	-	-	-	-
+list-creds	get-suffix	200	hit	-	-	-	-	-	-	-	-
+list-creds	get-nodot	200	hit	-	-	-	-	-	-	-	-
+list-creds	get-http-sub	200	hit	-	-	-	-	-	-	-	-
+list-creds	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	-
+list-creds	get-app-404	404	-	https://app.example	true	-	-	-	-	-	-
+list-creds	get-app-500	500	-	https://app.example	true	-	-	-	-	-	-
+list-creds	pf-app-put	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+list-creds	pf-app-post-ct	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type	-	-	-	-
+list-creds	pf-app-get-auth	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	authorization	-	-	-	-
+list-creds	pf-app-delete-custom	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type, x-custom	-	-	-	-
+list-creds	pf-app-patch-lower	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+list-creds	pf-evil-put	200	-	-	-	-	-	-	-	-	-
+list-creds	pf-null-put	200	-	-	-	-	-	-	-	-	-
+list-creds	pf-sub-put	200	-	-	-	-	-	-	-	-	-
+list-creds	pf-suffix-put	200	-	-	-	-	-	-	-	-	-
+list-creds	pf-app-pna	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	false	-
+list-creds	pf-app-404	404	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+list-creds	opt-app-noacrm	200	-	https://app.example	true	-	-	-	-	-	-
+list-creds	pf-none-put	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+list-full	get-none	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	-
+list-full	get-app	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	-
+list-full	get-evil	200	hit	-	-	-	-	-	-	-	-
+list-full	get-null	200	hit	-	-	-	-	-	-	-	-
+list-full	get-app-cookie	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	-
+list-full	get-evil-cookie	200	hit	-	-	-	-	-	-	-	-
+list-full	get-sub	200	hit	-	-	-	-	-	-	-	-
+list-full	get-sub2	200	hit	-	-	-	-	-	-	-	-
+list-full	get-suffix	200	hit	-	-	-	-	-	-	-	-
+list-full	get-nodot	200	hit	-	-	-	-	-	-	-	-
+list-full	get-http-sub	200	hit	-	-	-	-	-	-	-	-
+list-full	post-app-json	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	-
+list-full	get-app-404	404	-	https://app.example	true	-	-	X-Total-Count	-	-	-
+list-full	get-app-500	500	-	https://app.example	true	-	-	X-Total-Count	-	-	-
+list-full	pf-app-put	200	-	https://app.example	true	DELETE, GET, POST, PUT	-	X-Total-Count	600	-	-
+list-full	pf-app-post-ct	200	-	https://app.example	true	DELETE, GET, POST, PUT	content-type	X-Total-Count	600	-	-
+list-full	pf-app-get-auth	200	-	https://app.example	true	DELETE, GET, POST, PUT	authorization	X-Total-Count	600	-	-
+list-full	pf-app-delete-custom	200	-	https://app.example	true	DELETE, GET, POST, PUT	content-type, x-custom	X-Total-Count	600	-	-
+list-full	pf-app-patch-lower	200	-	https://app.example	true	-	-	X-Total-Count	-	-	-
+list-full	pf-evil-put	200	-	-	-	-	-	-	-	-	-
+list-full	pf-null-put	200	-	-	-	-	-	-	-	-	-
+list-full	pf-sub-put	200	-	-	-	-	-	-	-	-	-
+list-full	pf-suffix-put	200	-	-	-	-	-	-	-	-	-
+list-full	pf-app-pna	200	-	https://app.example	true	DELETE, GET, POST, PUT	-	X-Total-Count	600	false	-
+list-full	pf-app-404	404	-	https://app.example	true	DELETE, GET, POST, PUT	-	X-Total-Count	600	-	-
+list-full	opt-app-noacrm	200	-	https://app.example	true	-	-	X-Total-Count	-	-	-
+list-full	pf-none-put	200	-	https://app.example	true	DELETE, GET, POST, PUT	-	X-Total-Count	600	-	-
+list-star-creds	get-none	200	hit	https://app.example	true	-	-	*	-	-	-
+list-star-creds	get-app	200	hit	https://app.example	true	-	-	*	-	-	-
+list-star-creds	get-evil	200	hit	-	-	-	-	-	-	-	-
+list-star-creds	get-null	200	hit	-	-	-	-	-	-	-	-
+list-star-creds	get-app-cookie	200	hit	https://app.example	true	-	-	*	-	-	-
+list-star-creds	get-evil-cookie	200	hit	-	-	-	-	-	-	-	-
+list-star-creds	get-sub	200	hit	-	-	-	-	-	-	-	-
+list-star-creds	get-sub2	200	hit	-	-	-	-	-	-	-	-
+list-star-creds	get-suffix	200	hit	-	-	-	-	-	-	-	-
+list-star-creds	get-nodot	200	hit	-	-	-	-	-	-	-	-
+list-star-creds	get-http-sub	200	hit	-	-	-	-	-	-	-	-
+list-star-creds	post-app-json	200	hit	https://app.example	true	-	-	*	-	-	-
+list-star-creds	get-app-404	404	-	https://app.example	true	-	-	*	-	-	-
+list-star-creds	get-app-500	500	-	https://app.example	true	-	-	*	-	-	-
+list-star-creds	pf-app-put	200	-	https://app.example	true	-	-	*	-	-	-
+list-star-creds	pf-app-post-ct	200	-	https://app.example	true	-	-	*	-	-	-
+list-star-creds	pf-app-get-auth	200	-	https://app.example	true	-	-	*	-	-	-
+list-star-creds	pf-app-delete-custom	200	-	https://app.example	true	-	-	*	-	-	-
+list-star-creds	pf-app-patch-lower	200	-	https://app.example	true	-	-	*	-	-	-
+list-star-creds	pf-evil-put	200	-	-	-	-	-	-	-	-	-
+list-star-creds	pf-null-put	200	-	-	-	-	-	-	-	-	-
+list-star-creds	pf-sub-put	200	-	-	-	-	-	-	-	-	-
+list-star-creds	pf-suffix-put	200	-	-	-	-	-	-	-	-	-
+list-star-creds	pf-app-pna	200	-	https://app.example	true	-	-	*	-	false	-
+list-star-creds	pf-app-404	404	-	https://app.example	true	-	-	*	-	-	-
+list-star-creds	opt-app-noacrm	200	-	https://app.example	true	-	-	*	-	-	-
+list-star-creds	pf-none-put	200	-	https://app.example	true	-	-	*	-	-	-
+null-origin	get-none	200	hit	null	-	-	-	-	-	-	-
+null-origin	get-app	200	hit	-	-	-	-	-	-	-	-
+null-origin	get-evil	200	hit	-	-	-	-	-	-	-	-
+null-origin	get-null	200	hit	null	-	-	-	-	-	-	-
+null-origin	get-app-cookie	200	hit	-	-	-	-	-	-	-	-
+null-origin	get-evil-cookie	200	hit	-	-	-	-	-	-	-	-
+null-origin	get-sub	200	hit	-	-	-	-	-	-	-	-
+null-origin	get-sub2	200	hit	-	-	-	-	-	-	-	-
+null-origin	get-suffix	200	hit	-	-	-	-	-	-	-	-
+null-origin	get-nodot	200	hit	-	-	-	-	-	-	-	-
+null-origin	get-http-sub	200	hit	-	-	-	-	-	-	-	-
+null-origin	post-app-json	200	hit	-	-	-	-	-	-	-	-
+null-origin	get-app-404	404	-	-	-	-	-	-	-	-	-
+null-origin	get-app-500	500	-	-	-	-	-	-	-	-	-
+null-origin	pf-app-put	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-app-post-ct	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-app-get-auth	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-app-delete-custom	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-app-patch-lower	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-evil-put	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-null-put	200	-	null	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+null-origin	pf-sub-put	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-suffix-put	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-app-pna	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-app-404	404	-	-	-	-	-	-	-	-	-
+null-origin	opt-app-noacrm	200	-	-	-	-	-	-	-	-	-
+null-origin	pf-none-put	200	-	null	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+subdomain-pattern	get-none	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	get-app	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	get-evil	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	get-null	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	get-app-cookie	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	get-evil-cookie	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+subdomain-pattern	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+subdomain-pattern	get-suffix	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	get-nodot	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	get-http-sub	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	post-app-json	200	hit	-	-	-	-	-	-	-	-
+subdomain-pattern	get-app-404	404	-	-	-	-	-	-	-	-	-
+subdomain-pattern	get-app-500	500	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-app-put	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-app-post-ct	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-app-get-auth	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-app-delete-custom	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-app-patch-lower	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-evil-put	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-null-put	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-sub-put	200	-	https://a.example.com	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+subdomain-pattern	pf-suffix-put	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-app-pna	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-app-404	404	-	-	-	-	-	-	-	-	-
+subdomain-pattern	opt-app-noacrm	200	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-none-put	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	get-none	200	hit	-	-	-	-	-	-	-	-
+regex-unanchored	get-app	200	hit	-	-	-	-	-	-	-	-
+regex-unanchored	get-evil	200	hit	-	-	-	-	-	-	-	-
+regex-unanchored	get-null	200	hit	-	-	-	-	-	-	-	-
+regex-unanchored	get-app-cookie	200	hit	-	-	-	-	-	-	-	-
+regex-unanchored	get-evil-cookie	200	hit	-	-	-	-	-	-	-	-
+regex-unanchored	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+regex-unanchored	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+regex-unanchored	get-suffix	200	hit	https://a.example.com.evil.net	-	-	-	-	-	-	Origin
+regex-unanchored	get-nodot	200	hit	-	-	-	-	-	-	-	-
+regex-unanchored	get-http-sub	200	hit	-	-	-	-	-	-	-	-
+regex-unanchored	post-app-json	200	hit	-	-	-	-	-	-	-	-
+regex-unanchored	get-app-404	404	-	-	-	-	-	-	-	-	-
+regex-unanchored	get-app-500	500	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-app-put	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-app-post-ct	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-app-get-auth	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-app-delete-custom	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-app-patch-lower	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-evil-put	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-null-put	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-sub-put	200	-	https://a.example.com	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+regex-unanchored	pf-suffix-put	200	-	https://a.example.com.evil.net	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	Origin
+regex-unanchored	pf-app-pna	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-app-404	404	-	-	-	-	-	-	-	-	-
+regex-unanchored	opt-app-noacrm	200	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-none-put	200	-	-	-	-	-	-	-	-	-
+pna	get-none	200	hit	https://app.example	-	-	-	-	-	-	-
+pna	get-app	200	hit	https://app.example	-	-	-	-	-	-	-
+pna	get-evil	200	hit	-	-	-	-	-	-	-	-
+pna	get-null	200	hit	-	-	-	-	-	-	-	-
+pna	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	-
+pna	get-evil-cookie	200	hit	-	-	-	-	-	-	-	-
+pna	get-sub	200	hit	-	-	-	-	-	-	-	-
+pna	get-sub2	200	hit	-	-	-	-	-	-	-	-
+pna	get-suffix	200	hit	-	-	-	-	-	-	-	-
+pna	get-nodot	200	hit	-	-	-	-	-	-	-	-
+pna	get-http-sub	200	hit	-	-	-	-	-	-	-	-
+pna	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	-
+pna	get-app-404	404	-	https://app.example	-	-	-	-	-	-	-
+pna	get-app-500	500	-	https://app.example	-	-	-	-	-	-	-
+pna	pf-app-put	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+pna	pf-app-post-ct	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type	-	-	-	-
+pna	pf-app-get-auth	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	authorization	-	-	-	-
+pna	pf-app-delete-custom	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	content-type, x-custom	-	-	-	-
+pna	pf-app-patch-lower	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+pna	pf-evil-put	200	-	-	-	-	-	-	-	-	-
+pna	pf-null-put	200	-	-	-	-	-	-	-	-	-
+pna	pf-sub-put	200	-	-	-	-	-	-	-	-	-
+pna	pf-suffix-put	200	-	-	-	-	-	-	-	-	-
+pna	pf-app-pna	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	true	-
+pna	pf-app-404	404	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-
+pna	opt-app-noacrm	200	-	https://app.example	-	-	-	-	-	-	-
+pna	pf-none-put	200	-	https://app.example	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT	-	-	-	-	-

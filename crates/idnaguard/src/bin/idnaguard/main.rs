@@ -7,8 +7,11 @@ use std::time::Instant;
 use idnaguard::compare::{self, Verdict};
 use idnaguard::{idna2003, idna2008, uts46};
 
+#[path = "../../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
-idnaguard: IDNA under every standard, and where they disagree
+idnaguard - IDNA under every standard, and where they disagree
 
 usage:
   idnaguard check DOMAIN...          compare browsers / IDNA2003 / IDNA2008 on each domain
@@ -25,15 +28,28 @@ usage:
 
 profiles P: browser (default; WHATWG URL domain parser), browser-strict, uts46 (UTS #46 with
             browser flags, no ASCII pass-through), strict, transitional, idna2008, idna2008-strict, idna2003
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 success / the standards agree, 1 a domain is rejected or
+DIVERGENT, or a check failed, 2 usage or I/O error
 ";
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(cmd) = args.first() else {
-        eprint!("{USAGE}");
-        return ExitCode::from(2);
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
     };
     let rest = &args[1..];
+    if let Some(o) =
+        rest.iter().find(|a| a.starts_with("--") && !matches!(a.as_str(), "--all" | "--profile" | "--quick" | "--min-rate"))
+    {
+        cli::usage_error(format_args!("unknown option '{o}'"));
+    }
     let r = match cmd.as_str() {
         "check" => cmd_check(rest),
         "scan" => cmd_scan(rest),
@@ -43,14 +59,11 @@ fn main() -> ExitCode {
         "conformance" => cmd_conformance(rest),
         "bench" => cmd_bench(rest),
         "stress" => cmd_stress(rest),
-        "-h" | "--help" | "help" => {
+        "help" => {
             print!("{USAGE}");
             Ok(ExitCode::SUCCESS)
         }
-        _ => {
-            eprint!("{USAGE}");
-            Ok(ExitCode::from(2))
-        }
+        _ => cli::usage_error(format_args!("unknown command '{cmd}'")),
     };
     match r {
         Ok(c) => c,
@@ -191,6 +204,7 @@ fn cmd_scan(args: &[String]) -> R {
     let files: Vec<&String> = args.iter().filter(|a| *a != "--all").collect();
     let mut readers: Vec<(String, Box<dyn BufRead>)> = Vec::new();
     if files.is_empty() {
+        cli::stdin_or_usage(USAGE);
         readers.push(("-".into(), Box::new(io::BufReader::new(io::stdin()))));
     }
     for f in files {
@@ -253,6 +267,7 @@ fn cmd_scan(args: &[String]) -> R {
 
 fn cmd_batch(args: &[String]) -> R {
     let p = args.first().ok_or("batch needs a profile")?;
+    cli::stdin_or_usage(USAGE);
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = io::BufWriter::new(stdout.lock());
