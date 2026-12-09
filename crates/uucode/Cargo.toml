@@ -1,0 +1,21 @@
+[package]
+name = "uucode"
+version = "0.1.0"
+description = "Zero-dependency uuencode / uudecode matching Python binascii b2a_uu/a2b_uu (RFC 976 / POSIX uuencode); line codec + begin/end file framing, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["uuencode", "uudecode", "binascii", "codec", "no_std"]
+categories = ["encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "uucode"
+required-features = ["std"]
