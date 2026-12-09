@@ -210,6 +210,8 @@ JSON_CASES = [
                   "{r:crates/lockdiff/tests/data/npm/basic-v3.json}"]),
     ("lockdiff", ["list", "--json", "--format", "npm", "{f:" + json.dumps(
         {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
+    ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
+    ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
 ]
 
@@ -223,7 +225,7 @@ JSON_OWN = {
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
     # Joined after the second round; their reports still have their own shape.
     "img2pdf": "pending", "inkmask": "pending", "sheetdiff": "pending", "sheetform": "pending",
-    "stampcut": "pending", "wdiff": "pending",
+    "stampcut": "pending",
 }
 
 
