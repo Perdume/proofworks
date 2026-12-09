@@ -35,9 +35,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CRATES=(
   base32 base85 cbor checksum codeowners ecfg floatparse fnv ghaflow globdiff
   hexguard httpdate
-  imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard pctguard
+  imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx uriref
-  uritemplate uucode verdiff
+  uritemplate uucode verdiff unorm
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -468,6 +468,22 @@ recipe() {
     run research/round28/purl python3 -I gen.py
     gomod research/round28/purl
     ;;
+  lockdiff)
+    # npm 12's Arborist (loadVirtual) re-reads every committed lockfile,
+    # node-semver re-derives the change lists and version answers, and
+    # attacks.py re-derives the tampered lockfiles from the npm fixtures.
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/lockdiff crates/lockdiff/tests/data
+    local f
+    for f in "$ROOT"/crates/lockdiff/tests/data/oracle/*/*.tsv "$ROOT"/crates/lockdiff/tests/data/signals/*; do
+      expect "${f#"$ROOT"/}"
+    done
+    expect crates/lockdiff/tests/data/changes.tsv crates/lockdiff/tests/data/semver.tsv
+    npm_ci research/lockdiff
+    run research/lockdiff python3 -I gen.py
+    ;;
   semverreq)
     need_python
     need_npm
@@ -554,6 +570,28 @@ recipe() {
     say "$(grep -h '^run.py:' "$TMP"/.step*.log | tail -1)"
     run research/robotsguard python3 -I record.py run.out
     run research/robotsguard python3 -I gen_tables.py
+    ;;
+
+  unorm)
+    # The official UCD 18.0.0 files from unicode.org (sha256-pinned in
+    # research/unorm/SOURCES.sha256) re-derive the tables, the stripped
+    # NormalizationTest.txt and the oracle inputs; Node's
+    # String.prototype.normalize (ICU) and CPython's unicodedata re-derive the
+    # recorded answers.
+    need_python
+    need_node
+    need_net www.unicode.org
+    stage research/unorm
+    expect crates/unorm/src/tables.rs crates/unorm/tests/data/NormalizationTest.txt \
+      crates/unorm/tests/data/oracle-cases.txt \
+      crates/unorm/tests/data/oracle-node.txt crates/unorm/tests/data/oracle-python.txt
+    run research/unorm ./fetch.sh "$CACHE/unorm-ucd"
+    run research/unorm python3 -I gen_tables.py "$CACHE/unorm-ucd" ../../crates/unorm/src/tables.rs
+    run research/unorm python3 -I make_test_data.py "$CACHE/unorm-ucd" ../../crates/unorm/tests/data
+    runsh research/unorm/oracle "python3 -I cases.py '$CACHE/unorm-ucd' > ../../../crates/unorm/tests/data/oracle-cases.txt"
+    runsh research/unorm/oracle 'node node_probe.js > ../../../crates/unorm/tests/data/oracle-node.txt'
+    runsh research/unorm/oracle 'python3 -I py_probe.py > ../../../crates/unorm/tests/data/oracle-python.txt'
+    ORACLES+=("unicode.org UCD 18.0.0 (sha256-pinned)" "$(node -p '"ICU " + process.versions.icu + " (Unicode " + process.versions.unicode + ")"')")
     ;;
 
   *)
