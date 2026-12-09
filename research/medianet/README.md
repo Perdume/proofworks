@@ -44,7 +44,8 @@ python3 research/medianet/exact/sel_reduction.py              # sel3x3 >= L(medi
 ENC_ARGS="--heights 2,2,3" CERT=SEL3x3_lb12 TITLE="median of 7 on sorted columns 2,2,3 lower bound 10" \
   research/medianet/exact/prove_lower_bound.sh 7 10 /tmp/sel3   # ... >= 10, so sel3x3 >= 12, ~3.5 min
 research/medianet/exact/check_certs.py --solve 10 --cubes 3   # all records vs the encoder, ~1 min
-# MAJ_7 >= 17 from scratch (THR table first, then the restricted MAJ_7 chain), ~10 min on 4 cores:
+# MAJ_7 >= 17 from scratch (THR table first, then the restricted MAJ_7 chain), ~10 min on 4 cores
+# (MAJ_7 >= 18 needs s(3,6) = 15 first, ~5 h on 4 cores: make -C crates/medianet certs-maj7):
 cd research/medianet/exact/certs
 for nk in "3 2" "4 2" "4 3" "5 2" "5 3" "5 4"; do ../thr_exact.sh $nk /tmp/thr; done
 RESTRICT=table6.txt RDEPTH=1 STRUCTURAL=1 CUBES=13 HMAX=13 ../thr_exact.sh 6 3 /tmp/thr
@@ -66,7 +67,8 @@ gates; (3) no two nodes equal on the care set (replacing one by the other keeps 
 circuit that is right on the two middle weight slices, hence computes MAJ_n, with fewer
 gates). Because (2) and (3) exclude padded circuits, the script refutes every h < G, not
 only G - 1. The n = 6 and n = 7 records add restriction counting (L5), whose constants are
-proven lower bounds from the THR records (`certs/table6.txt`, `certs/table7_s14.txt`). The SAT side never needs trust: decoded circuits are re-checked on all 2^n
+proven lower bounds from the THR records (`certs/table6.txt`, `certs/table7_s14.txt`,
+`certs/table7_s15.txt`). The SAT side never needs trust: decoded circuits are re-checked on all 2^n
 inputs and again by the Rust verifier.
 
 Selection kernels (OP-02) add four rules, used only with `--cols`/`--heights`/`--ranks` (the

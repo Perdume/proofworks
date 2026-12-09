@@ -1,0 +1,12 @@
+; .NET explicit operator UInt128(double): result != truncation with saturation
+(set-logic QF_FPBV)
+(declare-const b (_ BitVec 64))
+(define-fun v () (_ FloatingPoint 11 53) ((_ to_fp 11 53) b))
+(define-fun ab () (_ BitVec 64) (bvand b #x7fffffffffffffff))
+(define-fun hi () (_ BitVec 64) (bvor (bvlshr (bvshl ab #x000000000000000c) #x0000000000000001) #x8000000000000000))
+(define-fun sh () (_ BitVec 128) (bvsub #x0000000000000000000000000000047e ((_ zero_extend 64) (bvlshr ab #x0000000000000034))))
+(define-fun r () (_ BitVec 128) (ite (fp.geq (fp.abs v) ((_ to_fp 11 53) #x3ff0000000000000)) (bvlshr (concat hi #x0000000000000000) (bvand sh #x0000000000000000000000000000007f)) #x00000000000000000000000000000000))
+(define-fun got () (_ BitVec 128) (ite (or (fp.isNegative v) (fp.isNaN v)) #x00000000000000000000000000000000 (ite (fp.geq v ((_ to_fp 11 53) #x47f0000000000000)) #xffffffffffffffffffffffffffffffff r)))
+(define-fun spec () (_ BitVec 128) (ite (fp.isNaN v) #x00000000000000000000000000000000 (ite (fp.leq v (fp.neg ((_ to_fp 11 53) #x3ff0000000000000))) #x00000000000000000000000000000000 (ite (fp.geq v ((_ to_fp 11 53) #x47f0000000000000)) #xffffffffffffffffffffffffffffffff ((_ fp.to_ubv 128) RTZ v)))))
+(assert (not (= got spec)))
+(check-sat)
