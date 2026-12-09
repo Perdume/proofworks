@@ -91,6 +91,22 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `pushurl` lines, with what `git remote get-url [--push] --all` and
   `git ls-remote --get-url` print; `crates/gitconfig/tests/insteadof.rs`
   holds `gitconfig::remote` to it. FINDINGS.md §19.
+- `credential/probe.py` → `credential-git-*.tsv`: 4,176 configs of
+  `credential.*` / `credential.<url>.*` entries (48 patterns against 24
+  URLs, then random lists) with the helpers `git credential fill` ran,
+  the lines each got, and git's stderr; `crates/gitconfig/tests/credential.rs`
+  holds `gitconfig::credential` to it. FINDINGS.md §21.
+  `credential/git2.py` replays those cases (and 22 more) through git2-rs
+  0.21.0's `Cred::credential_helper`, as cargo calls it, with the program
+  in `git2-harness.rs.txt` (build: a scratch crate depending on
+  `git2 = { version = "=0.21.0", default-features = false, features =
+  ["vendored-libgit2", "cred"] }` and `url = "2"`) →
+  `credential-git2-0.21.0.tsv`. FINDINGS.md §22.
+- `aliasdefs/probe.py` → `aliasdefs-git-*.tsv`: 147 sets of `alias.*`
+  entries run as `git <name>` (quoting, every global option at the start
+  of an alias, empty values, recursion, loops, chains), with git's exit
+  status, first line of output and stderr; `crates/gitconfig/tests/aliasdefs.rs`
+  holds `lint::alias_run` to it. FINDINGS.md §23.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.

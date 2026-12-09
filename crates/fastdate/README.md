@@ -123,8 +123,10 @@ Types: `Timestamp { secs: i64, nanos: u32 }` (POSIX time),
   regenerates it byte for byte, and three tampered copies are rejected;
 - 16 constant mutants (prover and checker agree), the SIMD kernel proof under
   AVX-512 and AVX2, every `i32` day count against a walked calendar;
-- speed floors: RFC 3339 format <= 8 ns, parse <= 14 ns, batch >= 1.8x
-  (AVX-512) or 1.3x (AVX2) the scalar batch loop.
+- speed floors, as ratios to the Hinnant `civil_from_days` baseline timed in
+  the same run so they hold on any machine: RFC 3339 format <= 1.35x, parse
+  <= 2.4x (8 ns and 14 ns on the reference Xeon), batch >= 1.8x (AVX-512) or
+  1.3x (AVX2) the scalar batch loop.
 
 `make verify-full` adds the Python checker, 2^32 days at each end of the range
 and 2^36 days around zero exhaustively, the constant margins, the 32-bit

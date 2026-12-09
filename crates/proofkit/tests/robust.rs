@@ -30,6 +30,11 @@ impl Rng {
 fn alphabet(kind: &str) -> &'static [u8] {
     match kind {
         "url" => b"http://HTtps:fle@\\/.:[]?#%0127x-_aZ \t",
+        "ip" => b"0123456789.xXabcdefF:[]% 0127localhost-",
+        "domain" => "abcXYZ.-0189xn--ßςÅéⅧ。．\u{200d}\u{1f600}".as_bytes(),
+        "content-type" => b"text/html;charset=utf-8,\"\\ *gbkTEXT'%;  =",
+        "data-url" => b"data:text/html;base64,charset=PGI+%3C AZ=\t/",
+        "cookie" => b"a=1; b=2;\"\\ ,=$Version sid%3D__Host-\t",
         "base64" => b"aGk=AQ-_+/=\n !zZ09",
         "hex" => b"0123456789abcdefABCDEF x\n_",
         "int" => b"0123456789+-_xob \tabcXOBe.",
@@ -123,6 +128,45 @@ fn the_verdict_is_the_engines_verdict() {
                 "url" => {
                     let verdict = urlguard::analyze(core::str::from_utf8(&input).unwrap()).verdict();
                     matches!(verdict, urlguard::Verdict::Divergent | urlguard::Verdict::PartiallyRejected)
+                }
+                "ip" => {
+                    use ipresolve::{Form, Policy, Reason, Verdict as V};
+                    let blocked = match ipresolve::check(&input, &Policy::default()) {
+                        V::Block(Reason::NotPublic { ip, .. }) => ipresolve::form(&input, ip) == Form::Legacy,
+                        V::Block(Reason::LegacyForm(_) | Reason::LibcsDisagree | Reason::InetAtonPrefix(_) | Reason::Nul | Reason::NumericName) => true,
+                        _ => false,
+                    };
+                    // Or the table itself shows it: a URL parser reads an
+                    // address that the C libraries, agreeing, do not dial.
+                    // "dials 1.2.3.4" as it is; "asks DNS ..." and "fails (...)" by their first word.
+                    let libcs: Vec<&str> = report
+                        .readings
+                        .iter()
+                        .filter(|r| r.reader.contains("getaddrinfo"))
+                        .map(|r| if r.result.starts_with("dials ") { r.result.as_str() } else { r.result.split(' ').next().unwrap() })
+                        .collect();
+                    let url_reads = report.readings.iter().find(|r| r.reader.starts_with("WHATWG")).and_then(|r| r.result.strip_prefix("reads "));
+                    blocked || url_reads.is_some_and(|ip| libcs.windows(2).all(|w| w[0] == w[1]) && libcs[0] != format!("dials {ip}"))
+                }
+                "content-type" => {
+                    // Every disagreement the engine reports, except "outside the model".
+                    mimeguard::guard::analyze(&input).findings.iter().any(|f| f.kind != mimeguard::guard::Kind::Unmodeled)
+                }
+                "data-url" => {
+                    let analysis = dataurlguard::check(core::str::from_utf8(&input).unwrap());
+                    let nobody = analysis.browser.is_err() && analysis.backends.iter().all(|(_, decoded)| decoded.is_err());
+                    !nobody && analysis.max_severity() >= Some(dataurlguard::Severity::Medium)
+                }
+                "domain" => {
+                    use idnaguard::compare::{compare, Standard, Verdict as V};
+                    let cmp = compare(core::str::from_utf8(&input).unwrap());
+                    let only_strict = cmp.outcomes.iter().all(|o| o.result.is_ok() || o.standard == Standard::Idna2008Strict);
+                    cmp.verdict == V::Divergent || (cmp.verdict == V::PartlyRejected && !only_strict)
+                }
+                "cookie" => {
+                    let analysis = cookieguard::desync::analyze(&input);
+                    let all_reject = cookieguard::models::Model::ALL.iter().all(|&m| analysis.view(m).is_none());
+                    !analysis.differences.is_empty() && !all_reject
                 }
                 "base64" => {
                     let lint = b64strict::lint::lint(&input);

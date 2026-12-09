@@ -10,12 +10,14 @@ verdiff - how SemVer 2.0.0, PEP 440 and Go module semver read a version string
 usage:
   verdiff [--json] [VERSION]
 
-Prints which of the three accept VERSION, then 'portable' or one HAZARD line
-per way they read it differently. Without VERSION, it is read from standard
+Prints which of the three accept VERSION, PEP 440's normalized form and
+whether it sorts before, at or after its release, then 'portable' or one
+HAZARD line per way they read it differently. Without VERSION, it is read from standard
 input (trailing newlines are removed).
 
 options:
-  --json         print one JSON object: {\"input\", \"ok\", \"semver\", \"pep440\", \"go\", \"findings\"}
+  --json         print one JSON object: {\"input\", \"ok\", \"semver\", \"pep440\",
+                 \"go\", \"pep440_normalized\", \"pep440_position\", \"findings\"}
   -h, --help     print this help
   -V, --version  print the version
 
@@ -51,19 +53,34 @@ fn main() {
         accepts(Ecosystem::Go, &s),
     );
     let hz = hazards(&s);
+    let pep = verdiff::pep440::parse(&s).map(|p| {
+        let position = match p.position() {
+            std::cmp::Ordering::Less => "before",
+            std::cmp::Ordering::Equal => "is",
+            std::cmp::Ordering::Greater => "after",
+        };
+        (p.to_string(), position)
+    });
     if json {
         let f: Vec<String> = hz
             .iter()
             .map(|h| cli::finding_json(&format!("verdiff/{}", cli::kebab(&format!("{h:?}"))), "medium", message(*h)))
             .collect();
+        let (norm, position) = match &pep {
+            Some((n, p)) => (cli::json_str(n), cli::json_str(p)),
+            None => ("null".to_string(), "null".to_string()),
+        };
         println!(
-            "{{\"input\":{},\"ok\":{},\"semver\":{sv},\"pep440\":{pp},\"go\":{go},\"findings\":[{}]}}",
+            "{{\"input\":{},\"ok\":{},\"semver\":{sv},\"pep440\":{pp},\"go\":{go},\"pep440_normalized\":{norm},\"pep440_position\":{position},\"findings\":[{}]}}",
             cli::json_str(&s),
             hz.is_empty(),
             f.join(",")
         );
     } else {
         println!("semver={sv} pep440={pp} go={go}");
+        if let Some((n, position)) = &pep {
+            println!("pep440: {n} ({position} its release)");
+        }
         if hz.is_empty() {
             println!("portable: all three agree");
         } else {

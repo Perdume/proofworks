@@ -39,7 +39,7 @@ LOG := $(ROOT)/target/spdx-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p spdx -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(oracle|satisfies|robustness|documented):.*' $(LOG)
+	@grep -oE '(oracle|satisfies|robustness|documented|infix):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
