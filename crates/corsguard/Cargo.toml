@@ -1,0 +1,22 @@
+[package]
+name = "corsguard"
+version = "0.1.0"
+description = "Chromium-exact CORS verdicts from request and response headers alone: whether the browser preflights, whether the preflight passes, whether JavaScript can read the response and which headers, with the console message Chromium prints and the headers that fix it"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/corsguard"
+publish = false
+keywords = ["cors", "fetch", "preflight", "chromium", "no_std"]
+categories = ["web-programming", "development-tools::debugging", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "corsguard"
+required-features = ["std"]
