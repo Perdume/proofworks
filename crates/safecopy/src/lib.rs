@@ -10,11 +10,10 @@
 //! - [`photo`]: what a photo carries besides its picture, how each box was
 //!   covered, whether the EXIF thumbnail shows what a cover hides, and the
 //!   check of a JPEG or PNG copy.
-//! - [`pdfout`]: the PDF copy (pdfpages), the AES-256 lock, and its check.
+//! - [`pdfout`]: the PDF copy (pdfpages), the AES-256 lock (lockkit), and its check.
 //! - [`pdfcheck`]: a PDF's pages and revisions judged by maskcheck; places,
 //!   glyph counts and kinds of data (kpii), never the text.
-//! - [`standin`]: lockkit's PDF security handler and pdftext's paint log
-//!   until those engines are merged.
+//! - [`paint`]: a page's paint log from pdftext, read from pdfpages.
 //!
 //! The page talks to the WebAssembly build through [`run`]: one operation
 //! name, input bytes, JSON options; the answer is JSON metadata and bytes
@@ -25,9 +24,9 @@
 
 pub mod json;
 pub mod pdfcheck;
+pub mod paint;
 pub mod pdfout;
 pub mod photo;
-pub mod standin;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
@@ -97,7 +96,7 @@ fn split<'a>(input: &'a [u8], o: &Json, key: &str) -> Result<(&'a [u8], &'a [u8]
 /// | `inspect` | a photo file | | [`photo::Facts`]; bytes: the EXIF thumbnail |
 /// | `judge` | grey pixels | `w`, `h`, `boxes` (none: find them), `lossless` | the verdict of each box |
 /// | `thumbleak` | grey photo, then grey thumbnail | `w`, `h`, `tw`, `th`, `boxes` | boxes the thumbnail still shows |
-/// | `pdf` | the JPEG copy | `width_mm`, `margin_mm`, `password`, `rng` (hex) | bytes: the PDF |
+/// | `pdf` | the JPEG copy | `width_mm`, `margin_mm`, `password`, `rng` (hex, at least [`pdfout::SEED_BYTES`] random bytes) | bytes: the PDF |
 /// | `embedded` | a PDF copy | `password` | bytes: its JPEG |
 /// | `check` | the copy, then grey pixels of its picture | `file_len`, `kind` (`jpeg`, `png`, `pdf`), `w`, `h`, `boxes`, `password` | the checks; `ok` when all pass |
 /// | `pdfneeds` | a PDF to check | | `needs` [{`id`, `len`}]; bytes: those JPEGs |

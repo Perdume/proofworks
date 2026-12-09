@@ -19,7 +19,10 @@
 //! - [`shell`]: POSIX shell word splitting and quoting;
 //! - [`scan`]: whole files (Dockerfile, `.env`, Terraform, TOML, JSON, CSV,
 //!   git config), with findings by line; [`walk`] finds them as git does;
-//! - [`mcp`]: the same checks as tools of a Model Context Protocol server;
+//! - [`mcp`]: the same checks as tools of a Model Context Protocol server,
+//!   together with the devfacts tools;
+//! - [`tools`]: the workspace's developer tools (`globdiff`, `lockdiff`,
+//!   `cronspec`, ...) as subcommands, `proofkit globdiff ARGS`;
 //! - [`rules`]: what every finding means.
 //!
 //! ```
@@ -50,6 +53,7 @@ pub mod report;
 pub mod rules;
 pub mod scan;
 pub mod shell;
+pub mod tools;
 pub mod walk;
 
 /// The version of this build.

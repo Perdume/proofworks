@@ -32,7 +32,7 @@ options:
 exit status: 0 every expression is valid, 1 at least one is invalid, 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
     let (flags, ops) = cli::flags_and_operands(&["--json", "--infix"]);
     let json = flags.iter().any(|f| f == "--json");

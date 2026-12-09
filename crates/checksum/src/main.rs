@@ -30,9 +30,9 @@ options:
 exit status: 0 success, 2 usage or I/O error
 ";
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let args = cli::operands(std::env::args().skip(1).collect());
+    let args = cli::operands(cli::args().skip(1).collect());
     let which = match args.as_slice() {
         [] => "all".to_string(),
         [w] if matches!(w.as_str(), "all" | "crc32" | "crc32c" | "adler32" | "crc64xz") => w.clone(),

@@ -444,11 +444,11 @@ fn cmd_list(o: Opts) -> i32 {
     0
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
-        eprint!("{USAGE}");
+        eprint!("{}", cli::usage_text(USAGE));
         exit(cli::EXIT_USAGE);
     }
     let cmd = args.remove(0);

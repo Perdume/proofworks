@@ -1,5 +1,8 @@
 //! corsguard command line: what Chromium does with a cross-origin fetch().
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
@@ -57,8 +60,8 @@ give (PENDING); 1 blocked, invalid request, network error, or a --read header
 is hidden; 2 usage error.";
 
 fn usage(msg: &str) -> ExitCode {
-    eprintln!("corsguard: {msg}");
-    eprintln!("Try 'corsguard --help'.");
+    eprintln!("{}: {msg}", cli::tool());
+    eprintln!("Try '{} --help'.", cli::invocation());
     ExitCode::from(2)
 }
 
@@ -71,7 +74,7 @@ fn status(v: Option<String>) -> Option<u16> {
     v?.parse::<u16>().ok().filter(|s| (100..=999).contains(s))
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     let mut sc = Scenario { method: "GET".into(), ..Scenario::default() };
     let (mut origin, mut url) = (None, None);
     let (mut pre_status, mut res_status) = (None, None);
@@ -80,20 +83,20 @@ fn main() -> ExitCode {
     let (mut scenario_file, mut session, mut json_out, mut req_only) = (None, false, false, false);
     let mut target_space = None;
     // --help / --version win wherever they appear (CLI.md).
-    for a in std::env::args().skip(1).take_while(|a| a != "--") {
+    for a in cli::args().skip(1).take_while(|a| a != "--") {
         match a.as_str() {
             "-h" | "--help" => {
-                println!("{HELP}");
+                println!("{}", cli::usage_text(HELP));
                 return ExitCode::SUCCESS;
             }
             "-V" | "--version" => {
-                println!("corsguard {}", env!("CARGO_PKG_VERSION"));
+                println!("{} {}", cli::invocation(), cli::VERSION);
                 return ExitCode::SUCCESS;
             }
             _ => {}
         }
     }
-    let mut args = std::env::args().skip(1);
+    let mut args = cli::args().skip(1);
     while let Some(a) = args.next() {
         let (flag, inline) = match a.split_once('=') {
             Some((f, v)) if f.starts_with("--") => (f.to_string(), Some(v.to_string())),
@@ -111,11 +114,11 @@ fn main() -> ExitCode {
         }
         match flag.as_str() {
             "-h" | "--help" => {
-                println!("{HELP}");
+                println!("{}", cli::usage_text(HELP));
                 return ExitCode::SUCCESS;
             }
             "-V" | "--version" => {
-                println!("corsguard {}", env!("CARGO_PKG_VERSION"));
+                println!("{} {}", cli::invocation(), cli::VERSION);
                 return ExitCode::SUCCESS;
             }
             "--origin" => origin = Some(v!()),

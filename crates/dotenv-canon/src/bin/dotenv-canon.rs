@@ -36,9 +36,9 @@ options:
 exit status: 0 clean, 1 findings, 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
@@ -137,7 +137,7 @@ fn run(args: &[String]) -> Result<bool, String> {
         "read" => cmd_read(opts(rest)?),
         "explain" => cmd_explain(rest),
         "help" => {
-            print!("{USAGE}");
+            print!("{}", cli::usage_text(USAGE));
             Ok(true)
         }
         c => cli::usage_error(format_args!("unknown command '{c}'")),

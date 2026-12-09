@@ -283,6 +283,34 @@ Int128 -> double, double -> UInt128, double -> Int128)를 C# 전사본 + SMT 부
 달라 클래스가 지수 쌍이 되고, 곱셈은 113x113비트 곱이 BDD로 폭발한다. 덧셈은 지수 차이 0..115 + "멀다" 한 묶음으로
 z3 비트벡터 질의를 나누는 방법, 곱셈은 SMT 곱셈 + 반올림 단계만 분리해 증명하는 방법이 후보다.
 
+## Swift 표준 라이브러리 실수 출력 SwiftDtoa v2 (OP-12, 2026-12-09)
+
+대상: `stdlib/public/runtime/SwiftDtoa.cpp`(+헤더) swift-6.2.4-RELEASE(C 파일이 들어 있는 마지막 릴리스)의
+binary64·float80 경로, 그리고 Swift 6.3에서 그 파일을 대체한 Swift 이식 `FloatingPointToString.swift`
+swift-6.4.3-RELEASE의 binary64 경로. 세 파일 모두 SHA-256으로 고정했고, 두 버전의 10의 거듭제곱 표 4개는 단어 단위로
+같다(`swiftdtoa/extract_tables.py`). 두 버전의 binary64 결정 코드 차이는 한 곳(2의 거듭제곱에서 "자릿수 과다" 분기의
+중점: C는 1/3 지점, Swift는 `d.significand == 0`을 검사해 0이 아닌 값에서는 늘 중점)이고 모델이 둘 다 따른다.
+
+정리 A(증명): 모든 유한값에서 출력이 반올림 구간 안에 있고(짝수 가수일 때만 끝점 포함, 즉 다시 읽으면 같은 값),
+구간 안의 어떤 십진수보다도 유효숫자가 많지 않다. 같은 길이 중 가장 가까운 것인지는 주장하지 않는다.
+방법은 [SWIFTDTOA.md](../../crates/floatproof/SWIFTDTOA.md): 지수 필드마다 위치 `x`의 컷 20개와 오차 반경
+`R = 3 * 2^-B * 10^(-p-k-1)`, 반경 안 가수 전부 열거, 큰 창은 컷 위에 정확히 놓인 잉여류, 나머지는 보조정리 S·A2와
+절마다 정확히 확인하는 전제 7개.
+
+| | binary64 | float80 |
+|---|---|---|
+| 닫힌 지수 필드 | 2,047 / 2,047 | 32,767 / 32,767 (닫히지 않은 지수 없음) |
+| 하나씩 확인한 가수 | 컷 근처 11,238, 잉여류 1,150, 비정규 2^24 미만 16,777,215 | 컷 근처 6,100, 잉여류 1,490, 비정규 2^10 미만 1,023 |
+| 간격 대표(해시) | 85,539 | 1,375,779 |
+| 재유도 | Rust 2.3초, 독립 Python 1초(바이트 일치) | Rust 24초, 독립 Python 33초(바이트 일치) |
+| 변이 | 6/6 거부 | |
+| 실제 코드 대조 | C 6.2.4(g++)와 Swift 6.4.3 `Double.description`: 1,272,443건 | C 6.2.4: 2,417,127건 |
+
+실제 코드 대조 입력은 인증서가 모델에 넣은 모든 값(binary64 272,934, float80 1,417,158)과 형식마다 무작위 비트 패턴
+1,000,000개(시드 20261209)다. 출력 텍스트가 전부 같다(`make verify-full`의 `harness-swiftdtoa`, Swift 툴체인
+`swift-6.4.3-RELEASE-ubuntu24.04.tar.gz` SHA-256 `9456e95b…a202`; `swiftc`가 없으면 Swift 부분은 UNVERIFIED로 표시).
+float80 인증서는 C 파일이 대상이다.
+
 ## 재현 경로
 
 | 무엇 | 명령 | 시간(4 vCPU) |
@@ -305,6 +333,8 @@ z3 비트벡터 질의를 나누는 방법, 곱셈은 SMT 곱셈 + 반올림 단
 | 정수 <-> 실수 z3 질의 | `python3 -I crates/floatproof/tools/run_z3_conv.py crates/floatproof/proofs/conv` | 3분 39초 |
 | 32비트 변환 전수 | `floatproof conv-cert exhaustive proofs/conv` | 5분 38초 |
 | compiler-builtins 하네스 | `sh research/floatproof/intconv/run.sh` | 51초 + 빌드 |
+| SwiftDtoa 인증서 재유도 | `floatproof swiftdtoa-cert check proofs all`, `python3 tools/check_swiftdtoa.py proofs [--f80]` | Rust binary64 2.3초, float80 24초; Python 1초, 33초 |
+| SwiftDtoa 실제 코드 대조 | `make -C crates/floatproof harness-swiftdtoa` (`SWIFTC=.../swiftc`) | 약 35초 + 빌드 |
 
 ## 남은 일
 

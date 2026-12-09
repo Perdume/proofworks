@@ -269,9 +269,11 @@
 
   function placeholders() {
     const p = ['{학번}', '{이름}', '{과제}'];
-    for (const f of (S.rosterInfo && S.rosterInfo.fields) || []) p.push(`{${f}}`);
-    p.push('{번호}', '{날짜}', '{원래이름}');
-    return p;
+    const fields = (S.rosterInfo && S.rosterInfo.fields) || [];
+    for (const f of fields) p.push(`{${f}}`);
+    // a class list's 번호 column fills {번호}; the file's place in the folder is then {순번}
+    p.push(fields.includes('번호') ? '{순번}' : '{번호}', '{날짜}', '{원래이름}');
+    return [...new Set(p)];
   }
 
   function ruleBody(r) {
@@ -339,7 +341,6 @@
       S.rosterInfo = m;
       const cols = ['학번', '이름'].concat(m.fields);
       let t = `${from}: 명단 ${m.people.length}명 (${cols.join(', ')})`;
-      for (const r of m.renamed) t += `. 명단의 '${r.column}' 열은 {${r.field}}로 쓰세요`;
       for (const w of m.warnings) t += `. ${w}`;
       setStatus('roster-status', t, 'ok');
       renderRules();

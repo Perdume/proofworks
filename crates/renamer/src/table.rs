@@ -131,25 +131,6 @@ fn is_header_word(c: &str) -> bool {
     matches!(c.trim().to_lowercase().as_str(), "학번" | "id" | "번호표" | "사번" | "이름" | "성명" | "name")
 }
 
-/// Template placeholders fname fills itself (`{번호}` is the file's place in name order, not
-/// a roster column; crates/fname/src/plan.rs `BUILTIN`).
-pub const BUILTIN: &[&str] = &[
-    "원래이름",
-    "original",
-    "현재이름",
-    "current",
-    "번호",
-    "n",
-    "날짜",
-    "date",
-    "찍은날짜",
-    "taken",
-    "수정날짜",
-    "modified",
-    "확장자",
-    "ext",
-];
-
 /// A roster read from a table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RosterTable {
@@ -157,30 +138,14 @@ pub struct RosterTable {
     pub roster: Roster,
     /// The header row, if one was found.
     pub header: Option<usize>,
-    /// Columns renamed because fname fills a placeholder of that name itself: `(column, field)`.
-    /// A class list's `번호` (attendance number) becomes `출석번호`, so `{출석번호}` is the
-    /// student's number while `{번호}` stays the file's place in name order.
-    pub renamed: Vec<(String, String)>,
 }
 
 /// A roster from table rows: rows above the header (a title such as `2학년 3반 명렬표`) are
-/// dropped when one of the first ten rows names a `학번`/`이름` column.
+/// dropped when one of the first ten rows names a `학번`/`이름` column. A class list's `번호`
+/// column stays `번호`: fname fills `{번호}` from it (and says so), `{순번}` is the file number.
 pub fn roster(rows: &[Vec<String>]) -> RosterTable {
     let header = rows.iter().take(10).position(|r| r.iter().any(|c| is_header_word(c)));
-    let mut r = Roster::from_rows(&rows[header.unwrap_or(0)..]);
-    let mut renamed: Vec<(String, String)> = Vec::new();
-    for p in &mut r.people {
-        for (k, _) in &mut p.fields {
-            if BUILTIN.contains(&k.as_str()) {
-                let to = if k == "번호" { String::from("출석번호") } else { format!("{k}열") };
-                if !renamed.iter().any(|(a, _)| a == k) {
-                    renamed.push((k.clone(), to.clone()));
-                }
-                *k = to;
-            }
-        }
-    }
-    RosterTable { roster: r, header, renamed }
+    RosterTable { roster: Roster::from_rows(&rows[header.unwrap_or(0)..]), header }
 }
 
 fn is_pair_header(a: &str, b: &str) -> bool {
@@ -306,9 +271,7 @@ mod tests {
         assert_eq!(ro.people.len(), 2);
         assert_eq!(ro.people[1].name, "이두리");
         assert_eq!(ro.people[1].id, "20302");
-        // `{번호}` is fname's file number: the column is read as 출석번호
-        assert_eq!(ro.people[1].get("출석번호"), Some("2"));
-        assert_eq!(t.renamed, [("번호".to_string(), "출석번호".to_string())]);
+        assert_eq!(ro.people[1].get("번호"), Some("2"));
     }
 
     #[test]
