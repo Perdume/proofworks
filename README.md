@@ -141,6 +141,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 |---|---|
 | [verdiff](crates/verdiff) | SemVer·PEP 440·Go semver가 다르게 수용·정렬하는 버전 문자열 탐지, PEP 440 지정자(`~=`, `==1.*`, `!=`, `===`, 프리릴리스·로컬 버전 규칙) 판정과 버전 순서(pip 26.3이 쓰는 packaging 26.3과 대조) |
 | [semverreq](crates/semverreq) | node-semver와 같은 npm 범위 매처(`satisfies`) |
+| [lockdiff](crates/lockdiff) | lockfile 변경 요약(추가·제거·semver 등급·직접/전이) + 줄 diff가 숨기는 변조 신호, npm 12와 같게 읽음 |
 | [purl](crates/purl) | packageurl-go와 바이트 단위로 같은 Package URL 파서·정규화기 |
 | [spdx](crates/spdx) | npm과 같은 SPDX 라이선스 표현식 파서 + 라이선스 만족 판정 |
 | [imgref](crates/imgref) | 컨테이너 이미지 레퍼런스 정규화 + distribution/containerd/ggcr 불일치 탐지 |
@@ -186,6 +187,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [ooxml](crates/ooxml) | 칸 값을 그대로 지키는 엑셀(.xlsx) 작성기와 판독기: 글자 칸·15자리 숫자·자릿수 서식·고정 머리글·거르기·시트 나누기·칸별 배경색. 표 1만 개 50만 칸을 openpyxl·LibreOffice가 그대로 읽음 |
 | [csvfix](crates/csvfix) | **CSV 엑셀 깨짐 고치기**: CSV를 엑셀에서 열면 깨지는 한글, 사라지는 0, 15자리 넘는 번호, 날짜로 바뀌는 값을 칸마다 미리 보여 주고, 값이 그대로 남는 .xlsx나 엑셀용·옛 프로그램용(CP949)·웹용 CSV로 바꾸는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/csvfix/dist/csvfix.html)) + CLI |
 | [docxwrite](crates/docxwrite) | 워드(.docx) 작성기: 제목은 Word 내장 "제목 1~6"(탐색 창·목차), 9단계 목록은 `numbering.xml`(1. 가. 1)), 표·인용·코드·링크, 한글 글꼴(맑은 고딕, eastAsia) 기본, 보고서·공문 양식. 무작위 문서 2,000개를 LibreOffice가 같은 구조로 읽고 ECMA-376 스키마 통과. `hwpxwrite`와 같은 문서 모델·JSON |
+| [hwpxwrite](crates/hwpxwrite) | 한글(.hwpx) 작성기: 제목은 한글 "개요 1~6"(개요 보기·차례), 10단계 문단 번호(1. 가. 1) 가) (1) (가) ① ㉮), 표(머리 행 반복)·인용·코드·링크, 함초롬바탕·함초롬돋움 기본, 보고서·공문(휴먼명조, 공문 여백) 양식. 무작위 문서 1,000개를 python-hwpx 7.3.1이 OWPML 스키마·열기 안전 검사 통과로 같게 읽음. `docxwrite`와 같은 문서 모델·JSON |
 | [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 검증 숫자·구조로 진짜형과 문서 예시를 가름 |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
 | [seatplan](crates/seatplan) | **자리 배치·모둠 편성**: 떨어뜨리기·짝으로·앞쪽 줄·자리 고정·지난번 짝 피하기를 모두 지키고 남녀·수준을 고르게 맞춘 배치를 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 골라(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/seatplan/dist/seatplan.html)) + CLI. 다시 섞기, 손으로 바꾸기, 인쇄·엑셀·기록 파일 |
@@ -193,6 +195,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [gongmunapp](crates/gongmunapp) | **공문서 점검기**: 공문 본문을 붙여 넣으면 편람 표기 위반마다 밑줄과 이유·근거 쪽수를 보여 주고, 하나씩·종류별·전부 고쳐 처음 글과 비교한 뒤 복사하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/gongmun/dist/gongmun.html)) + CLI. 금액 한글 변환, 날짜·시각 변환, 민원 문서 모드 |
 | [neiscount](crates/neiscount) | 학교생활기록부 글자수 엔진: 나이스 바이트(기재요령 각주대로 한글 3·영문·숫자 1·엔터 1), 학교급·학년도별 영역 한도(2024 고, 2025·2026 초·중·고), 한도에 맞춰 문장 끝에서 자르기, 기재요령이 금지한 표현 16개 범주(공인어학시험·교외대회·대학명·부모 직업 등)를 근거 쪽수와 함께 찾음. 규칙은 학년도별 데이터 파일 |
 | [sheetmap](crates/sheetmap) | **양식 변환 규칙** 엔진: 주문서를 택배·마켓 업로드 양식으로 바꾸는 레시피(버전 있는 JSON: 출력 열마다 단계, 취소 줄 빼기·한 칸 여러 상품 펼치기·중복 빼기·정렬). 전화(+82·빠진 0·전각)·우편번호 5자리·날짜(오전/오후·엑셀 일련번호)·숫자 정리, 못 고친 값은 그대로 두고 알림, 레시피를 한국어로 설명. 파이썬 2차 구현과 400만 입력 일치 |
+| [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
 
 #### 보내기 전 30초 점검
 
