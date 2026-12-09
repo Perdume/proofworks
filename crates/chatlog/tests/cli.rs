@@ -68,4 +68,22 @@ fn not_a_chat_exits_1() {
     let o = bin().arg(fixture("not-chat.txt")).output().unwrap();
     assert_eq!(o.status.code(), Some(1));
     assert!(String::from_utf8(o.stderr).unwrap().contains("대화 내보내기"));
+    let o = bin().arg(fixture("not-chat.txt")).arg("--json").output().unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    let s = String::from_utf8(o.stdout).unwrap();
+    assert_eq!(s.lines().count(), 1, "{s}");
+    assert!(s.contains("\"ok\":false") && s.contains("\"rule\":\"chatlog/not-chat\"") && s.contains("\"code\":\"not_chat\""), "{s}");
+}
+
+#[test]
+fn json_is_one_line_with_findings() {
+    let f = fixture("pc-ko.txt");
+    let o = bin().arg(&f).args(["--json", "--hide", "김민수"]).output().unwrap();
+    assert!(o.status.success());
+    let s = String::from_utf8(o.stdout).unwrap();
+    assert_eq!(s.lines().count(), 1, "{s}");
+    let input = format!("{{\"input\":\"{}\",\"ok\":true,\"findings\":[{{\"rule\":\"chatlog/possibly-pasted\"", f.display());
+    assert!(s.starts_with(&input), "{s}");
+    assert!(s.contains("\"line\":22,\"reasons\":[\"order\"]") && s.contains("\"load\":{") && s.contains("\"query\":{"), "{s}");
+    assert!(s.contains("[이름_1]"), "rows are masked: {s}");
 }

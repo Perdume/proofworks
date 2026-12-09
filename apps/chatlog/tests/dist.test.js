@@ -117,9 +117,14 @@ function bigChat(n) {
       assert.equal(sha(x.data), c.xlsx.sha256);
       assert.equal(h.meta.sha256, sha(bytes));
       if (c.opts.mask) {
+        // a name in Latin letters is hidden as a whole word (`Jun`, not `June`)
+        const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const has = (doc, who) => /^[A-Za-z0-9 ]+$/.test(who)
+          ? new RegExp('(?<![A-Za-z0-9])' + esc(who) + '(?![A-Za-z0-9])').test(doc)
+          : doc.includes(who);
         for (const who of c.opts.mask.people) {
-          assert.ok(!text.includes(who), who + ' is hidden in the html');
-          assert.ok(!JSON.stringify(q.meta.shown).includes(who), who + ' is hidden in the rows shown');
+          assert.ok(!has(text, who), who + ' is hidden in the html');
+          assert.ok(!has(JSON.stringify(q.meta.shown), who), who + ' is hidden in the rows shown');
         }
       }
     });
