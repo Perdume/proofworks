@@ -1,0 +1,21 @@
+[package]
+name = "verdiff"
+version = "0.1.0"
+description = "Zero-dependency detector for version strings that SemVer 2.0.0, PEP 440 and Go module semver accept or order differently (strict SemVer parser/comparator + cross-ecosystem divergence hazards)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["semver", "pep440", "version", "supply-chain", "no_std"]
+categories = ["parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "verdiff"
+required-features = ["std"]

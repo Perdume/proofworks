@@ -1,0 +1,38 @@
+=== Round 25: version-string interpretation — 3-ecosystem differential ===
+Date: 2026-12-09
+Oracles (runnable reference implementations):
+  - SemVer 2.0.0: node-semver (npm `semver`), .valid()/.compare()
+  - PEP 440:      Python `packaging.version.Version` (the pip/PyPI reference)
+  - Go module:    golang.org/x/mod/semver IsValid("v"+s)/Canonical
+
+gen.py builds 1155 version strings (crafted edge cases + 1200 fuzzed, deduped),
+records each ecosystem's acceptance + PEP 440 normalized form + node-semver
+comparison for 96 semver-valid pairs -> crates/verdiff/tests/corpus.rs.
+
+=== DIVERGENCE (923/1155 acceptance-divergent) ===
+- component count: SemVer requires X.Y.Z; Go accepts vMAJOR[.MINOR[.PATCH]]
+  (1-3) but only allows -pre/+build on a full 3-component core; PEP 440 accepts
+  any number of release segments (1.0, 1, 1.2.3.4).
+- leading zeros: 01.2.3 / 1.02.3 -> SemVer & Go reject, PEP 440 normalizes to 1.2.3.
+- numeric suffix: 1.2.3-1 -> SemVer pre-release (<1.2.3) BUT PEP 440 POST-release
+  (>1.2.3); opposite ordering. 1.2.3-01 -> SemVer/Go reject, PEP 440 post 1.
+- build metadata: 1.2.3+b -> SemVer/Go ignore for precedence; PEP 440 LOCAL
+  version, sorts AFTER 1.2.3.
+- prerelease spelling: 1.2.3-alpha.beta -> SemVer/Go valid, PEP 440 invalid;
+  1.2.3-alpha -> PEP 440 reinterprets as 1.2.3a0.
+- epoch 1!2.0.0, big numbers (SemVer caps at 2^53-1; Go/PEP 440 unbounded),
+  v-prefix (SemVer/PEP 440 tolerate, Go requires it).
+
+verdiff (crates/verdiff): strict SemVer 2.0.0 parser/comparator (node-semver
+semantics) + PEP 440 acceptance (faithful VERSION_PATTERN matcher) + Go
+acceptance; hazards() flags AcceptanceDiverges / Pep440PostNotPre /
+Pep440BuildIsLocal.
+
+RESULT: accepts == all three oracles on 1155 strings; compare == node-semver on
+96 pairs (0 mismatches). Fuzz-found bug: Go rejects -pre/+build unless the core
+has all 3 components. Robustness: 300k random strings, no panic.
+
+Red-team: polyglot supply-chain tooling (SBOM, audit, monorepo, mirrors) must
+agree on what a version string means; these ecosystems do not. No no_std Rust
+tool flags the cross-ecosystem divergence. Oracles are runnable references;
+a third party reruns gen.py. SURVIVES.
