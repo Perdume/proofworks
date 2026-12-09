@@ -16,20 +16,19 @@
 //!
 //! Engines: `xlsxread` (cells as Excel shows them), `tablediff` (keyed and
 //! row-order comparison), `ooxml` (the report), `zipkit`, `hanenc`,
-//! `csvguard`. Until xlsxread is merged, [`fake`] holds a stand-in with its
-//! announced API.
+//! `csvguard`. All are crates of this workspace with no dependencies of
+//! their own.
 #![deny(unsafe_code)]
 
-pub mod fake;
 pub mod json;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
-use fake::xlsxread::{self, SheetState, Workbook};
 use json::{Json, push_str};
 use ooxml::{Fill, Look, SheetOptions, Value as XValue, WorkbookWriter};
 use std::fmt::Write as _;
 use tablediff::{self as td, AlignOptions, DiffOptions, KOREAN_SYNONYMS, KeyOptions, Normalize, Table};
+use xlsxread::{SheetState, Workbook};
 
 /// An operation's result: metadata (a JSON object) and the bytes it produced.
 pub struct Output {
@@ -168,10 +167,17 @@ fn read_xlsx(input: &[u8]) -> Result<Book, Problem> {
     if get("xl/workbook.xml").is_none() && get("_rels/.rels").is_none() {
         return Err(problem("not_xlsx", "엑셀 통합 문서(.xlsx)가 아닌 압축 파일이에요."));
     }
-    let wb = Workbook::open(&get).map_err(|_| problem("not_xlsx", "엑셀 통합 문서의 내용을 읽지 못했어요."))?;
+    let too_big = || problem("too_big", "엑셀 파일 안의 칸이 너무 많아요.");
+    let wb = Workbook::open(&get).map_err(|e| match e {
+        xlsxread::Error::Limit(_) => too_big(),
+        _ => problem("not_xlsx", "엑셀 통합 문서의 내용을 읽지 못했어요."),
+    })?;
     let mut sheets = Vec::new();
     for info in wb.sheets() {
-        let t = wb.read(info.index).map_err(|_| problem("sheet", format!("'{}' 시트를 읽지 못했어요.", info.name)))?;
+        let t = wb.read(info.index).map_err(|e| match e {
+            xlsxread::Error::Limit(_) => too_big(),
+            _ => problem("sheet", format!("'{}' 시트를 읽지 못했어요.", info.name)),
+        })?;
         let grid = t.rows.into_iter().map(|r| r.into_iter().map(|c| c.display).collect()).collect();
         sheets.push(Sheet { name: info.name.clone(), hidden: info.state != SheetState::Visible, grid: trim_grid(grid) });
     }
