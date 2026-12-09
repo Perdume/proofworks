@@ -31,3 +31,5 @@ node_modules/
 # `claude plugin eval` results (skills/README.md)
 /skills/*/evals/results/
 /evals/results/
+# collatz SRS prover scratch
+/research/collatz/srs/__pycache__/
