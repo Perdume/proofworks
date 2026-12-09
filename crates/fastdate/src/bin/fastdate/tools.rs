@@ -4,7 +4,7 @@
 use fastdate::httpdate::{self, HttpOptions};
 use fastdate::rfc3339::{self, LeapSeconds, ParseOptions, Precision};
 use fastdate::{DateTime, Offset, Timestamp};
-use std::io::{BufRead, Read};
+use std::io::{BufRead, IsTerminal, Read};
 use std::process::ExitCode;
 
 fn ymd(dt: &DateTime) -> String {
@@ -92,8 +92,13 @@ fn describe(input: &str, now: Timestamp) -> Result<String, String> {
 /// `fastdate conv [VALUE...]`: one block per value (stdin lines if none).
 pub fn conv(values: &[String]) -> ExitCode {
     let now = Timestamp::now();
-    let inputs: Vec<String> =
-        if values.is_empty() { std::io::stdin().lock().lines().map_while(Result::ok).filter(|l| !l.trim().is_empty()).collect() } else { values.to_vec() };
+    let values = crate::cli::operands(values.to_vec());
+    let interactive = values.is_empty() && std::io::stdin().is_terminal();
+    let inputs: Vec<String> = if values.is_empty() && !interactive {
+        std::io::stdin().lock().lines().map_while(Result::ok).filter(|l| !l.trim().is_empty()).collect()
+    } else {
+        values
+    };
     if inputs.is_empty() {
         let v = describe(&now.secs().to_string(), now).unwrap();
         println!("{v}");
@@ -132,7 +137,7 @@ fn lint_opts(flags: &[String]) -> Result<(LintOpts, Vec<String>), String> {
             "--any-leap-second" => o.rfc.leap_seconds = LeapSeconds::Syntax,
             "--no-leap-second" => o.rfc.leap_seconds = LeapSeconds::Reject,
             "--exact-fraction" => o.rfc.exact_fraction = true,
-            x if x.starts_with("--") => return Err(format!("unknown flag {x}")),
+            x if x.starts_with("--") => return Err(format!("unknown option '{x}'")),
             _ => files.push(f.clone()),
         }
     }
@@ -144,6 +149,7 @@ fn lint_opts(flags: &[String]) -> Result<(LintOpts, Vec<String>), String> {
 
 fn read_input(path: &str) -> std::io::Result<Vec<u8>> {
     if path == "-" {
+        crate::cli::stdin_or_usage(crate::USAGE);
         let mut v = vec![];
         std::io::stdin().lock().read_to_end(&mut v)?;
         Ok(v)
@@ -161,20 +167,14 @@ fn line_starts(text: &[u8]) -> impl Iterator<Item = (usize, &[u8])> {
 pub fn lint(flags: &[String]) -> ExitCode {
     let (o, files) = match lint_opts(flags) {
         Ok(x) => x,
-        Err(e) => {
-            eprintln!("lint: {e}");
-            return ExitCode::FAILURE;
-        }
+        Err(e) => crate::cli::usage_error(format_args!("lint: {e}")),
     };
     let now = Timestamp::now();
     let (mut n, mut bad) = (0u64, 0u64);
     for f in &files {
         let text = match read_input(f) {
             Ok(t) => t,
-            Err(e) => {
-                eprintln!("lint: {f}: {e}");
-                return ExitCode::FAILURE;
-            }
+            Err(e) => crate::cli::fatal(format_args!("lint: {f}: {e}")),
         };
         for (ln, line) in line_starts(&text) {
             if line.is_empty() {
@@ -229,19 +229,13 @@ pub fn scan(flags: &[String]) -> ExitCode {
     let rest: Vec<String> = flags.iter().filter(|f| *f != "--strict-space" && *f != "--allow-local").cloned().collect();
     let (o, files) = match lint_opts(&rest) {
         Ok(x) => x,
-        Err(e) => {
-            eprintln!("scan: {e}");
-            return ExitCode::FAILURE;
-        }
+        Err(e) => crate::cli::usage_error(format_args!("scan: {e}")),
     };
     let (mut n, mut bad) = (0u64, 0u64);
     for f in &files {
         let text = match read_input(f) {
             Ok(t) => t,
-            Err(e) => {
-                eprintln!("scan: {f}: {e}");
-                return ExitCode::FAILURE;
-            }
+            Err(e) => crate::cli::fatal(format_args!("scan: {f}: {e}")),
         };
         for (ln, line) in line_starts(&text) {
             let mut i = 0;

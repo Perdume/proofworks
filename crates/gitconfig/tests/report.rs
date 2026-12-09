@@ -263,13 +263,13 @@ fn formats_agree() {
         }
     );
 
-    // An unknown format, or none, is a usage error.
-    assert_eq!(lint(&["--format=sarif"], &files[..1]).1, 129);
-    assert_eq!(lint(&[], &[]).1, 129);
+    // An unknown format, or none, is a usage error (exit 2, CLI.md).
+    assert_eq!(lint(&["--format=sarif"], &files[..1]).1, 2);
+    assert_eq!(lint(&[], &[]).1, 2);
     let out = Command::new(BIN)
         .args(["lint", "--format"])
         .output()
         .unwrap();
-    assert_eq!(out.status.code(), Some(129));
+    assert_eq!(out.status.code(), Some(2));
     let _ = std::fs::remove_dir_all(&dir);
 }

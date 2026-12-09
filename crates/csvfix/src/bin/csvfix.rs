@@ -4,6 +4,9 @@ use std::process::ExitCode;
 
 use csvfix::{Encoding, Fallback, FileOptions, Level, Settings, Target, analyze, commas, convert, load};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
 csvfix: open CSV files in Excel without breaking them
 
@@ -32,6 +35,10 @@ write options:
   --trim                remove spaces around values
   --no-nfc              keep decomposed (Mac) Hangul as is
   --fallback similar|question|drop|ncr   legacy-csv: unmappable characters
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
 
 exit status: 0 nothing breaks, 1 Excel would change or garble something (check)
 or characters were replaced (convert to legacy-csv), 2 usage or I/O error";
@@ -201,10 +208,11 @@ fn run(a: &Args) -> Result<u8, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        println!("{USAGE}");
-        return ExitCode::from(if args.is_empty() { 2 } else { 0 });
+    if args.is_empty() {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
     }
     match parse_args(args.into_iter()).and_then(|a| run(&a)) {
         Ok(s) => ExitCode::from(s),
