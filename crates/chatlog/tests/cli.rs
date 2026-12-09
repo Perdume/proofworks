@@ -69,3 +69,17 @@ fn not_a_chat_exits_1() {
     assert_eq!(o.status.code(), Some(1));
     assert!(String::from_utf8(o.stderr).unwrap().contains("대화 내보내기"));
 }
+
+#[test]
+fn json_line_follows_cli_md() {
+    let f = fixture("pc-ko.txt");
+    let o = bin().arg(&f).arg("--json").output().unwrap();
+    assert!(o.status.success());
+    let s = String::from_utf8(o.stdout).unwrap();
+    let head = format!("{{\"input\":{:?},\"ok\":true,\"findings\":[{{\"rule\":\"chatlog/doubt\"", f.to_str().unwrap());
+    assert!(s.starts_with(&head) && s.contains(",\"load\":{\"file\":") && s.ends_with("}\n"), "{s}");
+    let o = bin().arg(fixture("not-chat.txt")).arg("--json").output().unwrap();
+    assert_eq!(o.status.code(), Some(1));
+    let s = String::from_utf8(o.stdout).unwrap();
+    assert!(s.contains("\"ok\":false,\"findings\":[{\"rule\":\"chatlog/not-a-chat-export\""), "{s}");
+}

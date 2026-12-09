@@ -45,7 +45,7 @@ chatlog 대화.txt --list --person 김민수 --find 회비   # 거른 메시지�
 chatlog 대화.txt --stats --from 2024-03-01 --to 2024-03-31
 chatlog 대화.txt --doubt --context 2 --html 확인할_줄.html
 chatlog 대화.zip --hide 김민수 --hide-numbers --html 증거.html --xlsx 증거.xlsx
-chatlog 대화.txt --json                            # 파일 정보, 사람, 참여도, 거른 메시지 전부
+chatlog 대화.txt --json                            # input·ok·findings(확인 필요 메시지) 뒤에 파일 정보, 사람, 참여도, 거른 메시지 전부
 ```
 
 종료 코드: 0 성공, 1 카카오톡 대화 내보내기 파일이 아님, 2 사용 오류나 입출력 오류. `--list`의 열은

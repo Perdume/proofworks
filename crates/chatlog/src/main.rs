@@ -7,6 +7,9 @@ use chatlog::{
 use std::io::{IsTerminal, Read, Write};
 use std::process::ExitCode;
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "사용법: chatlog 대화.txt [선택]
 
 카카오톡 '대화 내보내기' 파일(.txt, .csv, 휴대폰이 만든 .zip)을 읽어
@@ -16,7 +19,8 @@ const USAGE: &str = "사용법: chatlog 대화.txt [선택]
   --list               거른 메시지를 TSV로 출력
                        (원본 줄, 끝 줄, 날짜, 시각, 보낸 사람, 종류, 확인, 내용)
   --stats              사람별·날짜별 메시지 수 출력
-  --json               파일 정보, 사람, 거른 결과를 JSON 한 줄로 출력
+  --json               JSON 한 줄: input, ok, findings(확인이 필요한 메시지 등), 그 뒤에
+                       파일 정보, 사람, 거른 결과
   --person 이름        이 사람의 메시지만 (여러 번 줄 수 있음)
   --from 날짜          이날부터 (2024-01-31)
   --to 날짜            이날까지
@@ -163,9 +167,16 @@ fn real(args: &[String]) -> Result<ExitCode, Fail> {
     if bytes.is_empty() && file.is_none() {
         return Err(Usage("입력이 비어 있어요".into()));
     }
+    let input = file.as_deref().unwrap_or("-");
     let l = match load(&bytes, &name) {
         Ok(l) => l,
         Err(p) => {
+            if json {
+                // Not a chat export is a line too (CLI.md), still exit 1.
+                let f = cli::finding_json("chatlog/not-a-chat-export", "high", &p.message);
+                let report = format!("{{\"error\":{}}}", cli::json_str(&p.message));
+                println!("{}", cli::json_line(input, false, &[f], &report));
+            }
             eprintln!("chatlog: {}", p.message);
             return Ok(ExitCode::from(1));
         }
@@ -176,7 +187,19 @@ fn real(args: &[String]) -> Result<ExitCode, Fail> {
     let w = |out: &mut std::io::StdoutLock<'_>, s: &str| out.write_all(s.as_bytes()).map_err(|e| Io(e.to_string()));
     if json {
         let q = query_json(&l, &e.filter, &e.mask, 0, usize::MAX);
-        w(&mut out, &format!("{{\"load\":{},\"query\":{q}}}\n", load_json(&l)))?;
+        let report = format!("{{\"load\":{},\"query\":{q}}}", load_json(&l));
+        let doubt = sel.hits.iter().filter(|&&i| l.chat.messages[i].doubt.is_some()).count();
+        let unparsed = l.chat.unparsed.len();
+        let mut found = Vec::new();
+        if doubt > 0 {
+            let msg = format!("붙여 넣은 대화일 수 있어 확인이 필요한 메시지 {doubt}건 (--doubt로 보기)");
+            found.push(cli::finding_with("chatlog/doubt", "medium", &msg, &format!("\"count\":{doubt}")));
+        }
+        if unparsed > 0 {
+            let msg = format!("메시지로 읽지 못한 줄 {unparsed}개");
+            found.push(cli::finding_with("chatlog/unparsed-lines", "low", &msg, &format!("\"count\":{unparsed}")));
+        }
+        w(&mut out, &format!("{}\n", cli::json_line(input, true, &found, &report)))?;
     } else if list {
         w(&mut out, &table_tsv(&l, &sel, &chatlog::Masker::new(&e.mask, &l.names())))?;
     } else if show_stats {
