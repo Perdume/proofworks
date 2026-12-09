@@ -1,0 +1,13 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case q2-ds-readme
+name: gf-q2-ds-readme
+on:
+  push:
+    branches: ["oracle/gha-filters-q/g000", "oracle/gha-filters-q/g001", "oracle/gha-filters-q/g002"]
+    paths:
+      - "**/README.md"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
