@@ -1,0 +1,6 @@
+# ecma: shortest weight-10 multiple of the CRC polynomial
+# found by: hdsearch mitm 0x42f0e1eba9ea3693 64 10 562  (2026-12-09T17:15:58Z, 2869.1 s)
+# exhaustive: every weight-10 multiple with lowest term x^0 and degree < 562 was enumerated;
+# the minimum degree among them is 524, so a 10-bit error is undetected from data length 461 bits
+poly=0x42f0e1eba9ea3693 width=64 weight=10 degree=524 bound=562
+exps=0,6,31,144,265,320,383,389,402,524

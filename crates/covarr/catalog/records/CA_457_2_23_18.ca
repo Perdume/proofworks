@@ -1,7 +1,7 @@
 # CA(457;2,23,18): below the best known size 482, projection (C) postop NCK (table entry k=23), in the living covering array table
 # (github.com/chrispbsmolen/ca-tools, table/ca_frame.csv and ca_table.csv, fetched 2026-12-09).
 # Start: table/arrays/CA_360_2_21_18.txt (sha256 82d7c7b1136b82aba4eb12a21c9527adb1f4c70a0cca17961dee86ed331a603c).
-# Method: `covarr extend CA_360_2_21_18.txt -t 2 --add 1 --moves 3000000` (covarr 0.1.0) (416 rows), then the same command with `--seed 3` on that array (462), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 2) (459), then examples/postopt_hunt.rs (the reducer alone, 1.5e8 moves, seed 2).
+# Method: `covarr extend CA_360_2_21_18.txt -t 2 --add 1 --steps 20000 --moves 3000000 --seed 1` (covarr 0.1.0) (416 rows), then `covarr extend` on that array (--add 1 --steps 20000 --moves 3000000 --seed 3, covarr 0.1.0) (462 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 2) (459 rows), then examples/postopt_hunt.rs (the reducer alone, 1.5e8 moves, seed 2).
 ca 457 2 23 18
 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 17 5 9 13
 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 7 4 9 9

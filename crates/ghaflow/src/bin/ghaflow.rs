@@ -26,7 +26,8 @@ Commands:
            its matrix values. Exit 1 if GitHub would reject a matrix.
   check    Report matrices GitHub rejects, include entries that add a job
            instead of extending one, exclude entries that remove nothing,
-           duplicate jobs, and values such as 3.10 that GitHub reads as 3.1.
+           duplicate jobs, an exclude that removes every job, and values such
+           as 3.10 that GitHub reads as 3.1.
            Exit 1 if there is anything to report.
 
 Options:
@@ -62,22 +63,22 @@ struct Opts {
 
 fn usage_error(msg: &str) -> ExitCode {
     eprintln!("ghaflow: {}", msg);
-    eprintln!("Try 'ghaflow --help'.");
+    eprintln!("Try '{} --help'.", cli::invocation());
     ExitCode::from(2)
 }
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub fn main() -> ExitCode {
+    let args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
-        eprint!("{}", HELP);
+        eprint!("{}", cli::usage_text(HELP));
         return ExitCode::from(2);
     }
     if args.iter().any(|a| a == "-h" || a == "--help") {
-        print!("{}", HELP);
+        print!("{}", cli::usage_text(HELP));
         return ExitCode::SUCCESS;
     }
     if args.iter().any(|a| a == "-V" || a == "--version") {
-        println!("ghaflow {}", env!("CARGO_PKG_VERSION"));
+        println!("{} {}", cli::invocation(), cli::VERSION);
         return ExitCode::SUCCESS;
     }
     let mut o = Opts { cmd: String::new(), job: None, matrix: None, sets: Vec::new(), name: None, json: false, files: Vec::new() };
@@ -238,6 +239,8 @@ fn note_parts(n: &Note, include: &[Value], exclude: &[Value]) -> (String, String
             format!("include[{}] replaces '{}' added by an earlier include in {} job{}", index, key, jobs, if *jobs == 1 { "" } else { "s" }),
         ),
         Note::DuplicateJob { first, second } => ("duplicate-job".into(), format!("jobs {} and {} have the same matrix values", first + 1, second + 1)),
+        Note::AllExcluded => ("all-excluded".into(), "exclude removes every combination, so the job runs once with a null matrix".into()),
+        Note::KeyIgnored { key, kept } => ("key-ignored".into(), format!("matrix key '{}' repeats '{}' (keys are case-insensitive); GitHub keeps the first and ignores it", key, kept)),
     }
 }
 

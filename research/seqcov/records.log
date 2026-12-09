@@ -1,0 +1,25 @@
+N=10 v=17 seed=1 best_uncovered=16 iters=78921728 secs=300.0 rate=0.26M/s
+N=10 v=17 seed=2 best_uncovered=10 iters=63041536 secs=300.0 rate=0.21M/s
+N=11 v=18 seed=1 best_uncovered=0 iters=19091456 secs=103.0 rate=0.19M/s
+N=11 v=18 seed=2 best_uncovered=0 iters=2531328 secs=13.0 rate=0.19M/s
+N=11 v=19 seed=1 best_uncovered=0 iters=67121152 secs=276.8 rate=0.24M/s
+N=11 v=20 seed=1 best_uncovered=6 iters=64937984 secs=300.0 rate=0.22M/s
+N=11 v=20 seed=2 best_uncovered=6 iters=66686976 secs=300.0 rate=0.22M/s
+N=12 v=23 seed=1 best_uncovered=0 iters=7274496 secs=40.0 rate=0.18M/s
+N=12 v=24 seed=1 best_uncovered=0 iters=37031936 secs=220.6 rate=0.17M/s
+N=12 v=25 seed=1 best_uncovered=2 iters=46206976 secs=300.0 rate=0.15M/s
+N=12 v=25 seed=2 best_uncovered=2 iters=48230400 secs=300.0 rate=0.16M/s
+N=13 v=25 seed=1 best_uncovered=0 iters=2867200 secs=18.2 rate=0.16M/s
+N=13 v=26 seed=1 best_uncovered=0 iters=1835008 secs=12.4 rate=0.15M/s
+N=13 v=27 seed=1 best_uncovered=0 iters=6078464 secs=45.2 rate=0.13M/s
+N=13 v=28 seed=1 best_uncovered=0 iters=38768640 secs=294.3 rate=0.13M/s
+N=13 v=29 seed=1 best_uncovered=6 iters=36085760 secs=300.0 rate=0.12M/s
+N=13 v=29 seed=2 best_uncovered=7 iters=36278272 secs=300.0 rate=0.12M/s
+done
+N=10 v=16 seed=3 best_uncovered=6 iters=99278848 secs=300.0 rate=0.33M/s
+N=10 v=16 seed=4 best_uncovered=6 iters=99397632 secs=300.0 rate=0.33M/s
+v=40 N=15 skipped: product construction already gives 15
+done3
+N=13 v=29 seed=3 best_uncovered=2 iters=73646080 secs=600.0 rate=0.12M/s
+N=11 v=20 seed=3 best_uncovered=4 iters=133591040 secs=600.0 rate=0.22M/s
+done4

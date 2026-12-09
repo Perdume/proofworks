@@ -60,7 +60,7 @@
 | 7 | 3 | 22 | UNSAT (plain), 66.64 s, 1760121 lemmas |
 | 7 | 2 | 29 | UNSAT (deg+sb), 2.87 s, 769 lemmas; also lemma F1 |
 | 7 | 1 | 36 | UNSAT (deg+sb), 6.56 s, 8065 lemmas; also lemma F1 |
-| 5 | 8 | 3 | open (not tried) |
+| 5 | 8 | 3 | UNSAT (deg+sb3, cube-and-conquer: 215 cubes, 27 by propagation), 14999 CPU-s, 82406638 lemmas |
 | 5 | 7 | 8 | UNSAT (deg+sb2), 140.17 s, 1439186 lemmas |
 | 5 | 6 | 13 | UNSAT (deg+sb2), 18.69 s, 564449 lemmas |
 | 5 | 5 | 18 | UNSAT (deg+sb2), 9.88 s, 367975 lemmas |
@@ -70,9 +70,9 @@
 | 5 | 1 | 38 | lemma F1 |
 | 3 | 14 | 1 | open (not tried) |
 | 3 | 13 | 4 | open (not tried) |
-| 3 | 12 | 7 | open (not tried) |
-| 3 | 11 | 10 | open (not tried) |
-| 3 | 10 | 13 | open (tried: deg+sb2 TIMEOUT 600s) |
+| 3 | 12 | 7 | open (tried: deg+sb2 TIMEOUT 600s) |
+| 3 | 11 | 10 | UNSAT (deg+sb2, cube-and-conquer: 169 cubes, 113 by propagation), 4886 CPU-s, 33079713 lemmas |
+| 3 | 10 | 13 | UNSAT (deg+sb2, cube-and-conquer: 57 cubes, 42 by propagation), 782 CPU-s, 7606745 lemmas |
 | 3 | 9 | 16 | UNSAT (deg+sb2), 28.03 s, 825805 lemmas |
 | 3 | 8 | 19 | UNSAT (deg+sb2), 19.66 s, 939584 lemmas |
 | 3 | 7 | 22 | UNSAT (deg+sb2), 3.56 s, 7546 lemmas |
@@ -91,11 +91,11 @@
 | 2 | 15 | 13 | open (not tried) |
 | 2 | 14 | 15 | open (not tried) |
 | 2 | 13 | 17 | open (not tried) |
-| 2 | 12 | 19 | open (not tried) |
-| 2 | 11 | 21 | open (not tried) |
+| 2 | 12 | 19 | open (tried: deg+sb2 TIMEOUT 300s) |
+| 2 | 11 | 21 | open (tried: deg+sb2 TIMEOUT 300s) |
 | 2 | 10 | 23 | open (tried: deg+sb2 TIMEOUT 300s) |
 | 2 | 9 | 25 | open (tried: deg+sb2 TIMEOUT 300s) |
-| 2 | 8 | 27 | open (not tried) |
+| 2 | 8 | 27 | open (tried: deg+sb2 TIMEOUT 300s) |
 | 2 | 7 | 29 | open (not tried) |
 | 2 | 6 | 31 | open (not tried) |
 | 2 | 5 | 33 | open (not tried) |
@@ -104,7 +104,7 @@
 | 2 | 2 | 39 | lemma F2 |
 | 2 | 1 | 41 | lemma F2 |
 
-39 of 65 cycle types closed.
+42 of 65 cycle types closed.
 <!-- /TABLE -->
 
 ## 해석과 한계

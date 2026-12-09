@@ -1,4 +1,5 @@
-//! The `proofkit` binary: a thin shell around [`proofkit::cli::run`].
+//! The `proofkit` binary: a thin shell around [`proofkit::cli::run`], and
+//! around [`proofkit::tools::run`] for `proofkit <tool> ARGS`.
 
 #![forbid(unsafe_code)]
 
@@ -11,6 +12,14 @@ use std::process::ExitCode;
 const STACK_BYTES: usize = 64 << 20;
 
 fn main() -> ExitCode {
+    // `proofkit globdiff ARGS`: a developer tool of the workspace, run as its
+    // own binary would run (same arguments, output and exit status, on the
+    // main thread).
+    if let Some(name) = std::env::args_os().nth(1).and_then(|word| word.into_string().ok()) {
+        if let Some(code) = proofkit::tools::run(&name) {
+            return code;
+        }
+    }
     let mut args = Vec::new();
     for arg in std::env::args_os().skip(1) {
         match arg.into_string() {

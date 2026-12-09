@@ -137,6 +137,23 @@ Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 
 
 반례 0, 닫히지 않은 `p` 0. 변이 8개 모두 거부, Python 독립 재유도 바이트 일치. 실제 go1.27.5는 양의 유한 f32 전부(21억 개, 다이제스트 비교 + 되읽기), 인증서 값 4,350줄, 무작위 600만 줄에서 모델과 같다. 모델은 인증된 zmij f32 모델과도 f32 전부에서 같다. Go 결함은 찾지 못했다. 범위 밖: `fixedWidthFloat`(정밀도 지정 출력), 문자열 → `(d, p)` 읽기, 자릿수 → 문자열 렌더링(시험만).
 
+## SQLite 실수 ↔ 문자열 (OP-16, 2026-12-09)
+
+대상: SQLite 3.55.0(2026-12-07) 아말가메이션, ZIP SHA3-256 `d1ae05ff…b824214`, `sqlite3.c` SHA-256 `d16663a4…1df5a`. 3.52.0에서 실수 변환이 64비트 정수 산술로 다시 쓰였고 `CAST(x AS TEXT)` 기본값이 왕복하는 17자리가 됐다(3.51.3은 `%!.15g`, 더블-더블 곱). 문서(floatingpoint.html)는 "15자리로 반올림, 안 되돌아오면 17자리"라고 설명하지만 3.55.0 코드는 18자리 분해 → 17자리 반올림 → `99`/`000` 꼬리일 때만 SQLite 자신의 재파싱으로 확인해 줄이는 방식이고, 인증은 이 코드에 대해 했다. 자세한 내용은 [crates/floatproof/SQLITE.md](../../crates/floatproof/SQLITE.md).
+
+- **보조정리 W**: `sqlite3Fp10Convert2`(96비트 거듭제곱, 32비트 중간 워드, `mid1 - mid2 > 1` 스티키)의 비반올림 값은 정확한 값에서 `(2 + |pm - P|)·2^-32`(곱의 마지막 비트 단위) 안에 있는 어떤 `t`의 비반올림 값이다. `pm - P`가 `[0, 1)`이고 정확한 값이 정수면 정확하다. 단어 크기 일반 손 증명 + (7, 4)까지 2억 8천만 경우 전수.
+- **파싱**: SQLite 표에서 `|pm - P| <= 2.297`이라 오차는 `2^-39.8` ulp 미만이다. 반올림 경계에서 `2^-38` ulp보다 멀거나 경계 위(정확한 동점, `p`가 -4..23일 때만 생기고 그 표 값은 모두 정확값이나 올림값)인 모든 `d < 2^64`, 모든 `p`에서 정확히 반올림된다. 이 창 안의 입력은 인증 범위 밖이다(결과는 비공개 노트).
+- **출력·왕복**: 이진 지수 구간 2,729개마다 17자리 출력이 반올림 구간 안에 `2^-38` ulp 여유를 두고 든다는 부등식을 정확한 유리수로 확인하고(최소 여유 반 ulp의 9%), 2의 거듭제곱 2,045개는 하나씩, 줄인 출력은 SQLite 자신의 확인 호출과 읽기 호출이 같거나(정수 고정 표기, 한 자리 지수 표기) 같은 값을 냄을 보였다.
+
+| 질문 | 결과 |
+|---|---|
+| `CAST(CAST(x AS TEXT) AS REAL) == x` | 모든 유한 double에서 **인증** (`-0.0`만 `+0.0`으로 돌아옴) |
+| `sqlite3Fp10Convert2(d, p)` 정확한 반올림 | 동점과 경계 `2^-38` ulp 밖에서 **인증** |
+| 경계 창 안의 입력, n자리 `printf` 자릿수 | 인증 범위 밖 (`sqlite-cert counts`로 정확히 셈, 결과는 비공개 노트) |
+| 올바르게 반올림한 15자리가 되돌아오는 양의 유한 double | 555,582,171,566,793,542개 / 9,218,868,437,227,405,311개 (6.03%) |
+
+변이 8개 모두 거부, Python 독립 재유도 바이트 일치. 실제 SQLite 3.55.0(기본 빌드와 `SQLITE_DISABLE_INTRINSIC` 빌드)이 인증서 값 42,125줄, f64 코퍼스 97,174줄, 무작위 출력 1,000만 개(되읽기 실패 0), 무작위 십진 문자열 1억 개에서 모델과 같다. 범위 밖: `printf`의 `%f`/`%e`, `round()`.
+
 ## xjb (OP-06, 2026-12-09)
 
 대상: [xjb](https://github.com/xjb714/xjb) 커밋 `455270ae07ebef7e260ea20bc3b626e207bc95c2`(2026-11-19)의 `src/ftoa.cpp`(일반)와 `src/ftoa_json.cpp`(JSON). 저장소 README의 "algorithm correctness proof" 절은 `bench`의 `make check` 실행을 가리키고 증명 문서는 "추후"라고 적혀 있다(2026-12-09 확인). 논문(preprints.org 202511.1698 v2)은 f32를 2^32 전수로, f64는 무작위 표본으로 확인했고, 한 단계의 증명이 "not-so-perfect"하다고 스스로 적었으며 2의 거듭제곱과 비정규수는 소스로 미뤘다.
@@ -180,6 +197,120 @@ Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 
 - aarch64는 스칼라 경로를 x86-64에서 컴파일해 돌렸다. NEON 자릿수 변환은 aarch64 기계가 없어 돌리지 않았다.
 - jsoniter-scala의 Scala 이식은 다루지 않았다.
 
+## Rust `compiler_builtins` 정수 <-> 실수 변환 (OP-15, 2026-12-09)
+
+대상: crates.io `compiler_builtins` 0.1.160(2026-12-09 기준 최신 릴리스, tarball sha256 `6376049c...83612895`)의
+`src/float/conv.rs`. rustc 1.97.0의 `library/compiler-builtins` 사본은 `use` 줄만 다르다(`run.sh`가 확인). 하드웨어 명령이
+없는 `as` 변환(x86-64에서 128비트 정수 <-> 실수 전부와 `f128` 전부, 32비트 타깃의 64비트 정수 변환)이 이 함수를 부른다.
+2022년 Mara Bos가 분기 없는 비트 연산으로 다시 쓴 코드이고, 업스트림 시험(`builtins-test/tests/conv.rs`)은 경계값과
+무작위 표본이다. 전 범위 증명은 공개된 것을 찾지 못했다.
+
+명세: 정수 -> 실수는 최근접 짝수 반올림(넘치면 무한대, 0은 +0.0), 실수 -> 정수는 0 방향 절삭 + Rust `as`의 포화
+(NaN -> 0, 범위 밖 -> MIN/MAX). 추가로 실행 경로의 `<<`, `>>`, `+`, `-`, 단항 `-`, `cast_from`이 넘치지 않음(디버그
+빌드에서도 패닉 없음)을 함께 보였다. 방법은 [PROOF.md 11절](../../crates/floatproof/PROOF.md).
+
+결과: **36개 함수 전부 증명됨, 반례 0.** 증명은 두 갈래다.
+
+1. **경우 분할 인증서** (`proofs/conv/intconv.cert`, 5,589 클래스): 정수 -> 실수는 크기의 최상위 1 위치(0..B-1)와 0,
+   실수 -> 정수는 부호와 지수(정수 범위 근처는 지수마다, 나머지는 정렬된 지수 블록)로 나눈다. 클래스 안에서는 모든
+   시프트 양이 상수라 전사본을 BDD 비트 벡터 위에서 근사 없이 실행할 수 있고, 정의에서 따로 만든 명세 BDD와 비트마다
+   노드가 같아야 한다(축약 순서 BDD는 정규형). Rust 검사기 0.2초, 독립 Python 검사기(자체 전사본·BDD·명세, 덮개는
+   구간 산술로 따로 확인)가 4초에 바이트 단위로 같은 인증서를 다시 낸다.
+2. **z3 비트벡터 증명** (`proofs/conv/*.smt2`): 같은 전사본을 SMT-LIB 항으로 실행해 만든 질의 36개를 SMT-LIB 부동소수점
+   이론(`to_fp`/`to_fp_unsigned` RNE, `fp.to_ubv`/`fp.to_sbv` RTZ + 포화)과 대조한다. 질의마다 결과 불일치, 오버플로
+   두 `check-sat`이 모두 `unsat`(z3 5.5.0, 4 vCPU 병렬 3분 39초).
+
+| 함수 | 변환 | 클래스 | 인자 공간 | z3 (초) | 32비트 전수 | 결과 |
+|---|---|---:|---|---:|---|---|
+| `__floatunsisf` | u32->f32 | 33 | 2^32 | 0.9 | 2^32 전수 일치 | 증명됨 |
+| `__floatunsidf` | u32->f64 | 33 | 2^32 | 1.1 | 2^32 전수 일치 | 증명됨 |
+| `__floatundisf` | u64->f32 | 65 | 2^64 | 5.5 | - | 증명됨 |
+| `__floatundidf` | u64->f64 | 65 | 2^64 | 6.9 | - | 증명됨 |
+| `__floatuntisf` | u128->f32 | 129 | 2^128 | 38.5 | - | 증명됨 |
+| `__floatuntidf` | u128->f64 | 129 | 2^128 | 57.6 | - | 증명됨 |
+| `__floatunsitf` | u32->f128 | 33 | 2^32 | 1.3 | 2^32 전수 일치 | 증명됨 |
+| `__floatunditf` | u64->f128 | 65 | 2^64 | 10.9 | - | 증명됨 |
+| `__floatuntitf` | u128->f128 | 129 | 2^128 | 104.9 | - | 증명됨 |
+| `__floatsisf` | i32->f32 | 64 | 2^32 | 1.2 | 2^32 전수 일치 | 증명됨 |
+| `__floatsidf` | i32->f64 | 64 | 2^32 | 1.3 | 2^32 전수 일치 | 증명됨 |
+| `__floatdisf` | i64->f32 | 128 | 2^64 | 8.6 | - | 증명됨 |
+| `__floatdidf` | i64->f64 | 128 | 2^64 | 11.9 | - | 증명됨 |
+| `__floattisf` | i128->f32 | 256 | 2^128 | 72.8 | - | 증명됨 |
+| `__floattidf` | i128->f64 | 256 | 2^128 | 108.2 | - | 증명됨 |
+| `__floatsitf` | i32->f128 | 64 | 2^32 | 1.8 | 2^32 전수 일치 | 증명됨 |
+| `__floatditf` | i64->f128 | 128 | 2^64 | 14.3 | - | 증명됨 |
+| `__floattitf` | i128->f128 | 256 | 2^128 | 167.5 | - | 증명됨 |
+| `__fixunssfsi` | f32->u32 | 96 | 2^32 | 0.1 | 2^32 전수 일치 | 증명됨 |
+| `__fixunssfdi` | f32->u64 | 158 | 2^32 | 0.3 | 2^32 전수 일치 | 증명됨 |
+| `__fixunssfti` | f32->u128 | 272 | 2^32 | 0.5 | 2^32 전수 일치 | 증명됨 |
+| `__fixunsdfsi` | f64->u32 | 114 | 2^64 | 0.1 | - | 증명됨 |
+| `__fixunsdfdi` | f64->u64 | 176 | 2^64 | 0.9 | - | 증명됨 |
+| `__fixunsdfti` | f64->u128 | 302 | 2^64 | 3.1 | - | 증명됨 |
+| `__fixunstfsi` | f128->u32 | 138 | 2^128 | 0.2 | - | 증명됨 |
+| `__fixunstfdi` | f128->u64 | 200 | 2^128 | 1.1 | - | 증명됨 |
+| `__fixunstfti` | f128->u128 | 326 | 2^128 | 9.8 | - | 증명됨 |
+| `__fixsfsi` | f32->i32 | 96 | 2^32 | 0.4 | 2^32 전수 일치 | 증명됨 |
+| `__fixsfdi` | f32->i64 | 158 | 2^32 | 1.0 | 2^32 전수 일치 | 증명됨 |
+| `__fixsfti` | f32->i128 | 272 | 2^32 | 1.4 | 2^32 전수 일치 | 증명됨 |
+| `__fixdfsi` | f64->i32 | 114 | 2^64 | 0.4 | - | 증명됨 |
+| `__fixdfdi` | f64->i64 | 176 | 2^64 | 2.6 | - | 증명됨 |
+| `__fixdfti` | f64->i128 | 302 | 2^64 | 5.8 | - | 증명됨 |
+| `__fixtfsi` | f128->i32 | 138 | 2^128 | 0.3 | - | 증명됨 |
+| `__fixtfdi` | f128->i64 | 200 | 2^128 | 3.0 | - | 증명됨 |
+| `__fixtfti` | f128->i128 | 326 | 2^128 | 26.7 | - | 증명됨 |
+
+보강 근거:
+
+- 변이 11개(동률 위로/아래로, 끈적 마스크 3종, 반올림 비트 위치, 지수 1 차이, 포화 경계, NaN 포화, 음수 포화 MAX,
+  부호 시프트)를 인증서가 모두 거부(2초), z3도 모두 `sat`으로 거부(약 6분).
+- 32비트 인자를 받는 12개 함수는 2^32 전수로 명세와 일치(불일치 0, 오버플로 0, 다이제스트 `proofs/conv/exhaustive32.txt`,
+  5분 38초). 빠른 게이트는 256개마다 하나씩 다시 돈다(1초).
+- 실제 코드: 고정 tarball을 컴파일한 crate, 실행 중인 툴체인(rustc 1.97.0)의 비맹글 심볼, `as` 캐스트(64비트 이하
+  정수와 f32/f64는 x86-64 명령) 세 구현을 모든 클래스 경계값과 함수당 무작위 1억 개에서 명세·모델과 대조, 불일치 0
+  (51초, [research/floatproof/intconv](intconv/README.md)).
+
+.NET: 블로그 글(2022-05-31 갱신)은 .NET `Int128`/`UInt128`도 "이 변환"을 쓴다고 하지만, dotnet/runtime main(커밋
+`361e9e92`, 2026-12-09)의 C#은 compiler-builtins가 아니라 `m-ou-se/floatconv`의 이식이다(`u128_to_f64_round`는 double
+두 개를 더해 한 번 반올림). 그래서 위 증명은 그대로 옮겨지지 않는다. 대신 double 변환 4개(UInt128 -> double,
+Int128 -> double, double -> UInt128, double -> Int128)를 C# 전사본 + SMT 부동소수점 이론으로 z3에 물어 모두 `unsat`을
+받았다(2분 45초, `intconv/dotnet/`). `float`·`Half` 변환은 이 결과에 넣지 않았다.
+
+범위 밖: ARM VFP 어셈블리 변형(`arm/*.S`), C `compiler-rt` 대체 경로, 다른 타깃의 코드 생성, `as`에서 libcall을
+감싸는 LLVM 포화 코드(하네스로 시험만). `conv.rs`에는 `f16` 변환이 없다.
+
+다음 단계 후보(브리프 7, 착수 안 함): compiler-builtins의 `f128` 덧셈·곱셈(`__addtf3`, `__multf3`, `src/float/add.rs`,
+`mul.rs`). 같은 전사 + 클래스 분할이 그대로 서지는 않는다: 두 피연산자의 지수 차이(최대 32,767)마다 정렬 시프트가
+달라 클래스가 지수 쌍이 되고, 곱셈은 113x113비트 곱이 BDD로 폭발한다. 덧셈은 지수 차이 0..115 + "멀다" 한 묶음으로
+z3 비트벡터 질의를 나누는 방법, 곱셈은 SMT 곱셈 + 반올림 단계만 분리해 증명하는 방법이 후보다.
+
+## Swift 표준 라이브러리 실수 출력 SwiftDtoa v2 (OP-12, 2026-12-09)
+
+대상: `stdlib/public/runtime/SwiftDtoa.cpp`(+헤더) swift-6.2.4-RELEASE(C 파일이 들어 있는 마지막 릴리스)의
+binary64·float80 경로, 그리고 Swift 6.3에서 그 파일을 대체한 Swift 이식 `FloatingPointToString.swift`
+swift-6.4.3-RELEASE의 binary64 경로. 세 파일 모두 SHA-256으로 고정했고, 두 버전의 10의 거듭제곱 표 4개는 단어 단위로
+같다(`swiftdtoa/extract_tables.py`). 두 버전의 binary64 결정 코드 차이는 한 곳(2의 거듭제곱에서 "자릿수 과다" 분기의
+중점: C는 1/3 지점, Swift는 `d.significand == 0`을 검사해 0이 아닌 값에서는 늘 중점)이고 모델이 둘 다 따른다.
+
+정리 A(증명): 모든 유한값에서 출력이 반올림 구간 안에 있고(짝수 가수일 때만 끝점 포함, 즉 다시 읽으면 같은 값),
+구간 안의 어떤 십진수보다도 유효숫자가 많지 않다. 같은 길이 중 가장 가까운 것인지는 주장하지 않는다.
+방법은 [SWIFTDTOA.md](../../crates/floatproof/SWIFTDTOA.md): 지수 필드마다 위치 `x`의 컷 20개와 오차 반경
+`R = 3 * 2^-B * 10^(-p-k-1)`, 반경 안 가수 전부 열거, 큰 창은 컷 위에 정확히 놓인 잉여류, 나머지는 보조정리 S·A2와
+절마다 정확히 확인하는 전제 7개.
+
+| | binary64 | float80 |
+|---|---|---|
+| 닫힌 지수 필드 | 2,047 / 2,047 | 32,767 / 32,767 (닫히지 않은 지수 없음) |
+| 하나씩 확인한 가수 | 컷 근처 11,238, 잉여류 1,150, 비정규 2^24 미만 16,777,215 | 컷 근처 6,100, 잉여류 1,490, 비정규 2^10 미만 1,023 |
+| 간격 대표(해시) | 85,539 | 1,375,779 |
+| 재유도 | Rust 2.3초, 독립 Python 1초(바이트 일치) | Rust 24초, 독립 Python 33초(바이트 일치) |
+| 변이 | 6/6 거부 | |
+| 실제 코드 대조 | C 6.2.4(g++)와 Swift 6.4.3 `Double.description`: 1,272,443건 | C 6.2.4: 2,417,127건 |
+
+실제 코드 대조 입력은 인증서가 모델에 넣은 모든 값(binary64 272,934, float80 1,417,158)과 형식마다 무작위 비트 패턴
+1,000,000개(시드 20261209)다. 출력 텍스트가 전부 같다(`make verify-full`의 `harness-swiftdtoa`, Swift 툴체인
+`swift-6.4.3-RELEASE-ubuntu24.04.tar.gz` SHA-256 `9456e95b…a202`; `swiftc`가 없으면 Swift 부분은 UNVERIFIED로 표시).
+float80 인증서는 C 파일이 대상이다.
+
 ## 재현 경로
 
 | 무엇 | 명령 | 시간(4 vCPU) |
@@ -196,6 +327,14 @@ Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 
 | xjb 하네스(실제 C++) | `make -C crates/floatproof harness-xjb` | 5분 6초(f32 전수 5개 빌드 294초 포함) |
 | Go uscale 인증서 재생성 | `floatproof gouscale-cert gen proofs` | 0.6초 |
 | 실제 Go 대조 (go1.27.5) | `sh research/floatproof/gouscale/run_go.sh BIN proofs full` | 약 5분 |
+| SQLite 인증서 재생성 | `floatproof sqlite-cert gen proofs` | 0.2초 |
+| 실제 SQLite 대조 (3.55.0, 빌드 2개) | `make -C crates/floatproof harness-sqlite` | 약 50초 |
+| 정수 <-> 실수 변환 인증서 재유도 | `floatproof conv-cert check proofs/conv` | 0.2초 (Python 4초) |
+| 정수 <-> 실수 z3 질의 | `python3 -I crates/floatproof/tools/run_z3_conv.py crates/floatproof/proofs/conv` | 3분 39초 |
+| 32비트 변환 전수 | `floatproof conv-cert exhaustive proofs/conv` | 5분 38초 |
+| compiler-builtins 하네스 | `sh research/floatproof/intconv/run.sh` | 51초 + 빌드 |
+| SwiftDtoa 인증서 재유도 | `floatproof swiftdtoa-cert check proofs all`, `python3 tools/check_swiftdtoa.py proofs [--f80]` | Rust binary64 2.3초, float80 24초; Python 1초, 33초 |
+| SwiftDtoa 실제 코드 대조 | `make -C crates/floatproof harness-swiftdtoa` (`SWIFTC=.../swiftc`) | 약 35초 + 빌드 |
 
 ## 남은 일
 
@@ -203,3 +342,4 @@ Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 
 - aarch64 NEON, Apple, 빅엔디언, 32비트 빌드는 실행하지 않았다. 같은 소스라는 데 기댄다(NEON용 `to_digits`와 셔플 표는 이 환경에서 돌릴 수 없다).
 - 다른 언어 대조에서 결함은 나오지 않았다. C++ `{fmt}`, Rust 외 SIMD 구현(simdjson 계열) 등으로 넓힐 수 있다.
 - Go의 이전 경로(go1.24 Ryū, go1.26 Dragonbox·Eisel-Lemire)와 `fixedWidthFloat`는 인증하지 않았다. Go 1.27의 최단 출력·파싱은 위 uscale 인증서로 다뤘다.
+- SQLite: 반올림 경계 `2^-38` ulp 창 안의 파싱과 n자리 `printf` 자릿수는 인증하지 않았다(개수는 셀 수 있고 결과는 비공개 노트). aarch64 빌드는 실행하지 않았다(같은 `__uint128_t` 분기).

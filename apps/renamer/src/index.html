@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="파일 이름 일괄 정리: 걷은 과제 파일, 사진, 스캔 서류의 이름을 규칙·엑셀 대응표·명단 틀({학번}_{이름}_{과제})대로 한꺼번에 바꾸는 오프라인 도구. 미리 보기에서 겹침·명단에 없음·안 낸 사람을 보고, 크롬은 폴더에서 바로 바꾸고 되돌릴 수 있어요.">
+<title>파일 이름 정리 · 안올림</title>
+<meta name="claude:search" content="An offline batch file renamer in Korean: pick a folder (Chrome and Edge rename in place, other browsers get renamed copies as a ZIP), stack rules such as removing copy marks, find and replace, numbering, date taken, or match each file to a class roster from Excel with a template like {학번}_{이름}_{과제}, or apply an old-to-new name table. The preview flags clashes, files that match no one, and students who handed nothing in, and every rename can be undone from a CSV list.">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>파일 이름 정리</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">걷은 과제(<code>보고서 최종(1).hwp</code>), 사진(<code>KakaoTalk_20260302_1234.jpg</code>), 스캔 서류의 이름을 규칙대로, 엑셀 명단대로 한꺼번에 바꿔요. 바꾸기 전에 모두 미리 보여 드리고, 바꾼 뒤에도 되돌릴 수 있어요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="step-input" aria-labelledby="h-input">
+    <h2 id="h-input"><span class="num">1</span>파일을 넣으세요</h2>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-describedby="drop-hint">
+      <p class="drop-big"><span aria-hidden="true">🗂️</span> 이름을 바꿀 파일들을 여기에 끌어 놓으세요</p>
+      <p id="drop-hint" class="drop-hint">
+        <button type="button" id="pick-folder" class="primary" hidden>폴더 고르기 (바로 바꾸기)</button>
+        <button type="button" id="pick-files">파일 고르기</button>
+        <button type="button" id="sample" class="link">예시 넣어 보기</button>
+      </p>
+      <p id="mode-hint" class="hint"></p>
+      <input type="file" id="files" multiple hidden>
+    </div>
+    <p id="loaded" class="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="step-rules" aria-labelledby="h-rules" hidden>
+    <h2 id="h-rules"><span class="num">2</span>어떻게 바꿀까요</h2>
+    <div class="presets" role="group" aria-label="자주 쓰는 방법">
+      <button type="button" data-preset="roster">명단대로 과제 이름 맞추기</button>
+      <button type="button" data-preset="map">엑셀 대응표대로</button>
+      <button type="button" data-preset="photo">사진을 찍은 날짜로</button>
+      <button type="button" data-preset="tidy">복사본 표시·공백 정리</button>
+    </div>
+    <ol id="rules" class="rules" aria-label="규칙 (위에서부터 차례로 적용)"></ol>
+    <div class="actions">
+      <label class="addrule">규칙 더하기
+        <select id="add-rule" aria-label="더할 규칙">
+          <option value="">고르세요…</option>
+          <option value="strip_copy">복사본 표시 지우기 — (1), - 복사본</option>
+          <option value="replace">찾아 바꾸기</option>
+          <option value="insert">글자 붙이기</option>
+          <option value="number">번호 붙이기</option>
+          <option value="date">날짜 붙이기</option>
+          <option value="template">명단 틀 — {학번}_{이름}_{과제}</option>
+          <option value="map">엑셀 대응표 — 옛 이름 → 새 이름</option>
+          <option value="spaces">띄어쓰기를 _로</option>
+          <option value="underscores">_를 띄어쓰기로</option>
+          <option value="trim">공백 정리</option>
+          <option value="ext_case">확장자 소문자로</option>
+        </select>
+      </label>
+      <button type="button" id="clear-rules" class="link">규칙 모두 지우기</button>
+    </div>
+
+    <div id="roster-box" class="subcard" hidden>
+      <h3>명단</h3>
+      <p class="hint">학번·이름 열이 있는 엑셀(.xlsx)이나 CSV를 넣거나, 엑셀에서 칸을 복사해 붙여 넣으세요. 파일 이름 속 학번·이름·별명으로 사람을 찾아요.</p>
+      <div class="actions">
+        <button type="button" id="roster-file">명단 파일 넣기</button>
+        <input type="file" id="roster-input" accept=".xlsx,.csv,.tsv,.txt" hidden>
+        <label class="namebox">과제 이름 <input type="text" id="var-task" value="" placeholder="예: 독후감" spellcheck="false"></label>
+      </div>
+      <textarea id="roster-paste" rows="3" placeholder="또는 여기에 붙여 넣기 (예: 10201  홍길동)" spellcheck="false"></textarea>
+      <p id="roster-status" class="status" aria-live="polite"></p>
+    </div>
+
+    <div id="map-box" class="subcard" hidden>
+      <h3>엑셀 대응표</h3>
+      <p class="hint">첫 열에 지금 이름, 둘째 열에 바꿀 이름이 있는 표를 넣으세요. 확장자를 빼고 적은 이름도 찾아 드려요.</p>
+      <div class="actions">
+        <button type="button" id="map-file">대응표 파일 넣기</button>
+        <input type="file" id="map-input" accept=".xlsx,.csv,.tsv,.txt" hidden>
+      </div>
+      <textarea id="map-paste" rows="3" placeholder="또는 여기에 붙여 넣기 (예: 스캔0001.pdf  가정통신문_3월)" spellcheck="false"></textarea>
+      <p id="map-status" class="status" aria-live="polite"></p>
+    </div>
+
+    <details class="opts-more">
+      <summary>이름 규칙 고르기 (어느 컴퓨터에서 쓸 이름인가요)</summary>
+      <div class="opts">
+        <label>쓸 곳
+          <select id="target">
+            <option value="all">어디서나 (윈도우·맥·OneDrive 모두)</option>
+            <option value="windows">윈도우</option>
+            <option value="macos">맥</option>
+            <option value="onedrive">OneDrive·SharePoint·Teams</option>
+            <option value="linux">리눅스</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="nfc" checked> 맥에서 온 깨진 한글 이름 바로잡기</label>
+        <label>바꿀 파일
+          <input type="text" id="only-ext" placeholder="모두 (예: hwp, hwpx, pdf)" spellcheck="false">
+        </label>
+      </div>
+    </details>
+  </section>
+
+  <section class="card" id="step-preview" aria-labelledby="h-preview" hidden>
+    <h2 id="h-preview"><span class="num">3</span>미리 보기</h2>
+    <p id="summary" class="summary" aria-live="polite"></p>
+    <ul id="chips" class="chips" aria-label="살펴볼 것"></ul>
+    <div id="notes" class="notes"></div>
+    <div id="missing" class="missing" hidden></div>
+    <div class="actions">
+      <label class="filter">보기
+        <select id="filter" aria-label="목록 거르기">
+          <option value="changed">바뀌는 것만</option>
+          <option value="issues">살펴볼 것만</option>
+          <option value="all">모두</option>
+        </select>
+      </label>
+      <span id="shown" class="status"></span>
+    </div>
+    <div class="table-wrap">
+      <table id="table" class="plan">
+        <thead><tr><th scope="col">지금 이름</th><th scope="col" aria-label="바뀌는 이름"></th><th scope="col">새 이름</th><th scope="col">무엇을 했나</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="actions"><button type="button" id="more-rows" hidden>더 보기</button></div>
+  </section>
+
+  <section class="card" id="step-go" aria-labelledby="h-go" hidden>
+    <h2 id="h-go"><span class="num">4</span><span id="go-title">이름 바꾸기</span></h2>
+    <div id="go-folder" hidden>
+      <p class="hint">고른 폴더에서 파일 이름을 바로 바꿔요. 시작할 때 <b>되돌리기 목록(.csv)</b>을 먼저 내려받아 두니, 나중에 이 페이지에서 그 목록으로 원래 이름을 되찾을 수 있어요.</p>
+      <div class="actions">
+        <button type="button" id="run" class="primary big">이름 바꾸기</button>
+        <button type="button" id="undo" hidden>방금 바꾼 것 되돌리기</button>
+        <button type="button" id="save-list" class="link">되돌리기 목록 받기</button>
+      </div>
+    </div>
+    <div id="go-copy" hidden>
+      <p class="hint" id="copy-hint">이름을 바꾼 <b>사본</b>을 zip으로 드려요. 원본 파일은 그대로예요.</p>
+      <div class="actions">
+        <label class="namebox">파일 이름 <input type="text" id="zipname" spellcheck="false"></label>
+        <button type="button" id="download" class="primary big">이름 바꾼 사본 zip 받기</button>
+        <button type="button" id="save-list2" class="link">바꾼 목록 받기</button>
+      </div>
+    </div>
+    <div class="bar" id="bar-wrap" role="progressbar" aria-labelledby="go-status" hidden><span id="bar"></span></div>
+    <p id="go-status" class="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="step-restore" aria-labelledby="h-restore" hidden>
+    <h2 id="h-restore"><span class="num">↺</span>예전에 바꾼 이름 되돌리기</h2>
+    <p class="hint">이 페이지에서 받은 <b>되돌리기 목록(.csv)</b>과 그 폴더를 고르면 원래 이름으로 돌려 놓아요. 목록에 없는 파일은 건드리지 않아요.</p>
+    <div class="actions">
+      <button type="button" id="restore-list">되돌리기 목록 넣기</button>
+      <input type="file" id="restore-input" accept=".csv,.json,.txt" hidden>
+      <button type="button" id="restore-run" class="primary" disabled>폴더 고르고 되돌리기</button>
+    </div>
+    <p id="restore-status" class="status" aria-live="polite"></p>
+  </section>
+
+  <details class="card more">
+    <summary>자세히: 무엇을 어떻게 바꾸나요</summary>
+    <h3>규칙은 위에서부터 차례로</h3>
+    <p>규칙 줄은 위에서부터 차례로 이름(확장자 앞부분)에 적용돼요. 그다음 고른 컴퓨터에서 쓸 수 없는 글자(<code>: * ? " &lt; &gt; |</code>)와 이름(<code>CON</code>, 끝의 점·공백)을 <code>_</code>로 고치고, 이름이 겹치면 뒤에 <code>_2</code>, <code>_3</code>을 붙여요. 이미 폴더에 있는 이름과도 겹치지 않게 해요.</p>
+    <h3>명단 틀</h3>
+    <p>파일 이름 속 학번이나 이름(별명 열이 있으면 별명도)으로 명단의 한 사람을 찾아 <code>{학번}_{이름}_{과제}</code>처럼 틀을 채워요. <code>이민</code>과 <code>이민수</code>처럼 짧은 이름이 긴 이름 안에 있으면 긴 이름을 먼저 봐요. 동명이인이거나 두 사람이 다 맞으면 이름을 바꾸지 않고 '확인 필요'로 표시해요. 명단에 있는데 파일이 없는 사람은 '과제를 안 낸 사람'으로 보여 드려요. 명단의 다른 열도 <code>{반}</code>처럼 쓸 수 있어요. 명렬표의 <code>번호</code> 열은 <code>{번호}</code>로 쓰고, 그때 파일 순서 번호는 <code>{순번}</code>이에요.</p>
+    <h3>바꾸는 순서와 되돌리기</h3>
+    <p><code>1.txt → 2.txt</code>, <code>2.txt → 1.txt</code>처럼 서로 이름을 맞바꾸거나 대소문자만 바뀌면 잠깐 임시 이름(<code>fname-tmp-…</code>)을 거쳐요. 중간에 멈추면 그때까지 바꾼 것만 거꾸로 되돌릴 수 있어요. 되돌리기 목록은 엑셀에서 열리는 CSV(<code>순서, 지금 이름, 바꿀 이름, 이유</code>)예요.</p>
+    <h3>날짜</h3>
+    <p>'찍은 날짜'는 사진 안의 촬영 시각(EXIF)이에요. 카카오톡으로 받은 사진처럼 촬영 정보가 없으면 '수정한 날짜'를 쓰도록 고를 수 있어요.</p>
+    <h3>어떻게 동작하나요</h3>
+    <p>이 페이지 하나에 이름 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 파일 내용은 사진 날짜를 읽을 때만 앞부분을 읽고, 어디로도 보내지 않아요. 크롬·엣지는 고른 폴더 안에서 이름만 바꿔요(내용은 그대로). 다른 브라우저는 원본을 그대로 이어 붙여 사본 zip을 만들어요. 엔진과 검증 기록은 오픈소스(proofworks의 renamer, fname)로 공개되어 있어요.</p>
+  </details>
+</main>
+
+<footer class="wrap foot">안올림 · 파일 이름 정리 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

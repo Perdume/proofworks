@@ -96,6 +96,7 @@ def make(i):
                 if R.random() < 0.3:
                     sub.append((ss, 2, R.choice(["5", "45", "123", "123456", "", "x1"])))
         exif = tiff(ifd0, exif=sub or [(0xA002, 4, w)], gps=gps, ifd1=ifd1, thumb=thumb, be=R.random() < 0.5)
+        want["thumb"] = thumb
     xmp_gps = R.random() < 0.2
     xmp = xmp_packet(' exif:GPSLatitude="1,2N"') if xmp_gps else xmp_packet() if R.random() < 0.4 else None
     if xmp_gps:
@@ -177,6 +178,7 @@ def make(i):
     return name, ext, want
 
 
+thumbs = 0
 modes = {"default": [], "all": ["--drop-icc"], "location": ["--location-only"], "orientation": ["--exif=orientation"]}
 for i in range(COUNT):
     name, ext, want = make(i)
@@ -194,6 +196,15 @@ for i in range(COUNT):
         g = j["gps"]
         if not g or abs(g["lat"] - want["pos"][0]) > 1e-5 or abs(g["lon"] - want["pos"][1]) > 1e-5:
             fails.append("%s: position %s, built %s" % (name, g, want["pos"]))
+    # the EXIF thumbnail comes back as the very bytes built into the file (JPEG only here)
+    r = subprocess.run([BIN, "thumbnail", src, "-"], capture_output=True)
+    if want.get("thumb") is not None and ext == "jpg":
+        if r.returncode != 0 or r.stdout != want["thumb"]:
+            fails.append("%s: thumbnail exit %d, %d bytes, built %d" % (name, r.returncode, len(r.stdout), len(want["thumb"])))
+        else:
+            thumbs += 1
+    elif r.returncode != 1:
+        fails.append("%s: thumbnail exit %d where none was built" % (name, r.returncode))
     if ext == "avif":
         continue  # recognised and read, not edited
     m = R.choice(list(modes))
@@ -205,7 +216,7 @@ for i in range(COUNT):
         if r.returncode != 0:
             fails.append("%s: dpi failed: %s" % (name, r.stderr.strip()))
 
-print("fresh: %d random files (seed %d) built, inspected and stripped by the CLI" % (COUNT, SEED))
+print("fresh: %d random files (seed %d) built, inspected and stripped by the CLI; %d EXIF thumbnails read back byte for byte" % (COUNT, SEED, thumbs))
 for f in fails:
     print("FAIL", f)
 o = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "oracle.py"), ORIG, DUMP, BIN])

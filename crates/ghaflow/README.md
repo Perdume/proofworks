@@ -31,7 +31,12 @@ Matrix rules are short to state and easy to get wrong:
   vector values never are; later entries never extend a job an earlier entry
   created.
 * `exclude` entries are partial matches and run before `include`; a key that
-  is not a vector makes the whole workflow invalid.
+  is not a vector makes the whole workflow invalid. Excluding everything is
+  not an error: the job runs once with a null `matrix`.
+* Values compare loosely, as GitHub's `==` does: `"Ubuntu"` matches
+  `ubuntu`, `"12"` matches `12`, but `"true"` does not match `true`. An
+  object in an entry matches any object that has its keys, so
+  `{node: {version: 20}}` matches `{version: 20, env: prod}`.
 * The YAML reader is YAML 1.2 core: `python: [3.9, 3.10]` gives `3.9` and
   `3.1`, and `3.1` is what `${{ matrix.python }}` and the job name show.
 * Job names (and so the check names branch protection must list) show only
@@ -64,7 +69,8 @@ ghaflow check [--json] <WORKFLOW.yml>...
   `error`, `needs` and `notes`.
 * `check` prints only problems and exits 1 if there is a warning or a
   rejected matrix: `include-adds-job` when the new job lacks vector keys,
-  `exclude-unused`, `duplicate-job`, `yaml-number`. Deliberate patterns
+  `exclude-unused`, `duplicate-job`, `all-excluded`, `key-ignored`,
+  `yaml-number`. Deliberate patterns
   (`include` adding a complete configuration, overwriting an added value)
   are notes, not warnings.
 * Matrices built at run time (`matrix: ${{ fromJSON(...) }}`, or one vector
@@ -96,9 +102,13 @@ assert_eq!(r[0].rewrites, [(5, "3.10".to_string(), "3.1".to_string())]);
 
 * `expand(&Value) -> Result<Expansion, MatrixError>`: jobs (`values` in
   `toJSON(matrix)` order, `origin`), notes (`IncludeAddedJob`,
-  `ExcludeUnused`, `IncludeOverwrote`, `DuplicateJob`; `Note::is_warning`),
-  and errors (`VectorNotArray`, `EmptyVector`, `ExcludeUnknownKey`,
-  `DuplicateKey`, `TooManyJobs`, `NoJobs`, ...).
+  `ExcludeUnused`, `IncludeOverwrote`, `DuplicateJob`, `AllExcluded`,
+  `KeyIgnored`; `Note::is_warning`), and errors (`VectorNotArray`,
+  `EmptyVector`, `EmptyEntry`, `ExcludeUnknownKey`, `DuplicateKey`,
+  `TooManyJobs`, `NoJobs`, ...).
+* `matrix::values_match` / `value::loose_equal`: how an include or exclude
+  value matches a job's value (GitHub's `==` for primitives, subset match
+  for objects).
 * `analyze(workflow_text, &Inputs) -> Vec<JobReport>`: per job, the outcome,
   display names, YAML number rewrites and expressions kept as text.
 * `yaml::parse`: the workflow YAML subset (block and flow collections, all
@@ -107,8 +117,8 @@ assert_eq!(r[0].rewrites, [(5, "3.10".to_string(), "3.1".to_string())]);
   a guess.
 * `value::format_number` / `format_json_number`: GitHub's number formats.
   Matrix numbers are rounded to 15 significant digits on the way to the job
-  (12345678901234567890 arrives as `1.23456789012346E+19`); strings use .NET
-  `G15`; `toJSON` writes integral values in the Int64 range as integers.
+  (12345678901234567890 arrives as `1.23456789012346E+19`); names and
+  `toJSON` both use .NET `G15` (`1E+21`, `1.23456789012346E+17`).
 
 ## How it is checked
 
@@ -118,14 +128,16 @@ assert_eq!(r[0].rewrites, [(5, "3.10".to_string(), "3.1".to_string())]);
   generates workflows that record `toJSON(matrix)`, `strategy.job-index` and
   `strategy.job-total` from every matrix job; `collect.py` stores the job
   names and records from the REST API, and the test compares every case.
-  Recorded: 31 literal-YAML cases (77 matrix jobs: order, values, names,
-  `job-total`) and the four workflow files GitHub refused (unknown exclude
-  key, empty vector, `os`/`OS` in one matrix, a plain `0b11`). The
-  `fromJSON` cases that pin value comparison (case, number vs string) are
-  still queued; [research/ghaflow/README.md](../../research/ghaflow/README.md)
-  lists what they will decide.
-* `tests/robustness.rs`: 20,000 random matrices against an independent
-  reference implementation of the documented rules; 20,000 generated values
+  Recorded: 31 literal-YAML cases and 31 `fromJSON` cases (131 matrix jobs:
+  order, values, names, `job-total`), the four workflow files GitHub refused
+  (unknown exclude key, empty vector, `os`/`OS` in one matrix, a plain
+  `0b11`) and the twelve `fromJSON` matrices it refused (empty include or
+  exclude entry, `{}`, 257 jobs, wrong types, ...).
+  [research/ghaflow/README.md](../../research/ghaflow/README.md) lists every
+  rule with the cases behind it, and what is not observed yet.
+* `tests/robustness.rs`: 20,000 random matrices (mixed types, nested
+  objects, case-duplicate keys, empty entries) against an independent
+  reference implementation of the documented and observed rules; 20,000 generated values
   read back from flow and block YAML; 120,000 mutated YAML and JSON inputs
   without a panic; alias bombs refused.
 

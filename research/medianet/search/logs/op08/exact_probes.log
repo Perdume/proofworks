@@ -1,0 +1,11 @@
+# OP-08 exact-synthesis probes, kissat 4.0.4 (no proofs; a timeout is no answer)
+# pair prefix (maj_cnf.py 9 g --heights 2,2,2,2,1): g=22 sha256 2e27cc70fc5dde02, g=21 sha256 304121af955942db: both stopped by hand after 42 min, no answer
+# median25 suffix L=14 (suffix_probe.py, 7 cut values, 40 patterns), g=13 sha256 d5ca342dcce2415f: no answer, exit 124 after 1800 s (timeout)
+# CEGIS (exact/cegis.py, CaDiCaL 1.9.5): MAJ_5 g=10 SAT, g=9 UNSAT in 3 s (19 rows); MAJ_7 g=20 no answer in 600 s
+# group-prefix rest with h = 11 (maj_cnf.py 9 11 --heights ...), kissat 4.0.4 -q, no proof
+# 4,3,2 sha256 8867283eb600d34b: exit 124 after 3000s 
+# 5,1,1,1,1 sha256 7631571d6fec792f: s UNSATISFIABLE exit 20 after 1499s 
+# 2026-12-09 20:35-21:24 UTC (restart after a container restart at 19:09 killed the 18:57 runs)
+# 5,1,1,1,1 h=11 with DRAT: s UNSATISFIABLE, kissat --unsat 981 s, drat-trim 1,586 s, s VERIFIED (GRP_5_1_1_1_1_lb12.cert)
+# 5,1,1,1,1 h=1..10 with DRAT: all UNSAT and VERIFIED in 211 s
+# 4,3,2 sha256 8867283eb600d34b: kissat --sat --seed=1 and --seed=2 stopped after 2,944 s each, kissat --unsat stopped after 2,481 s (6-hour stop rule); no answer

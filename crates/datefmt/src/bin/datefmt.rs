@@ -1,4 +1,4 @@
-//! `datefmt`: date format patterns as eight libraries read them.
+//! `datefmt`: date format patterns as fifteen libraries read them.
 
 #[rustfmt::skip] // shared copy of scripts/cli_std.rs (scripts/cli-sync.sh)
 #[path = "../cli_std.rs"]
@@ -9,7 +9,7 @@ use datefmt::{Dialect, Family, Instant, Locale, Severity, Token, TokenKind, Zone
 use std::process::exit;
 
 const USAGE: &str = "\
-datefmt: date format patterns as eight libraries read them
+datefmt: date format patterns as fifteen libraries read them
 
 usage:
   datefmt tokens -d DIALECT [-l LOCALE] [--json] [PATTERN...]
@@ -24,19 +24,26 @@ commands:
   render     format instants exactly as the library does
   translate  rewrite a pattern for another dialect; tokens without an
              equivalent are copied as quoted literals and reported, and the
-             result is rendered in both dialects at 110 sample instants
-  lint       report traps: week-based year (YYYY, %G), day of year (DD),
-             minutes as month (mm), 12-hour clock without AM/PM, fraction
-             digits, Python/PHP %s, 'Z' literal, locale-dependent tokens
+             result is rendered in both dialects at 112 sample instants
+  lint       report traps: week-based year (YYYY, %G, o, IYYY), day of year
+             (DD, DDD), minutes as month (mm, %M in MySQL), 12-hour clock
+             without AM/PM (HH in PostgreSQL), moment dd, Go layouts without
+             reference fields, PHP letters in words, 'Z' literal, and more
   compare    render with every dialect of the pattern's family side by side
   dialects   list the dialects and the library versions they were recorded from
 
 Patterns come from the operands, or one per line from standard input.
 
-dialects (-d, --from, --to):
-  LDML      java (DateTimeFormatter), java-sdf (SimpleDateFormat),
+dialects (-d, --from, --to), by family:
+  ldml      java (DateTimeFormatter), java-sdf (SimpleDateFormat),
             icu (ICU/TR35, Swift, Android), date-fns
-  strftime  c (glibc), python, ruby, php
+  strftime  c (glibc), python, ruby, php (strftime)
+  moment    moment, dayjs
+  go        go (time.Time.Format layouts)
+  php-date  php-date (date(), DateTime::format)
+  postgres  postgres (to_char)
+  mysql     mysql (DATE_FORMAT)
+  dotnet    dotnet (DateTimeOffset.ToString)
 
 options:
   -d, --dialect DIALECT  dialect of the pattern
@@ -48,7 +55,8 @@ options:
                          2024-02-29T12:00:00Z, 2025-07-04T09:08:07.5Z)
   -z, --zone ZONE        IANA zone (system tz database, else built-in),
                          UTC or a fixed offset like +09:00. Default UTC
-  -f, --family FAMILY    ldml or strftime (compare; default: strftime when
+  -f, --family FAMILY    compare: ldml, strftime, moment, go, php-date,
+                         postgres, mysql or dotnet (default: strftime when
                          the pattern contains %, else ldml)
   --fail-on LEVEL        lint: exit 1 at findings of LEVEL or worse:
                          low, medium (default), high, never
@@ -66,8 +74,11 @@ exit status:
 examples:
   datefmt render -d java YYYY-MM-dd          # 2026-12-29 on 2025-12-29
   datefmt translate --from python --to java '%Y-%m-%dT%H:%M:%S%z'
+  datefmt translate --from java --to go 'yyyy-MM-dd HH:mm:ss.SSS'
   datefmt lint -d java-sdf 'yyyy-MM-dd HH:mm:ss.SSSSSS'
+  datefmt lint -d postgres 'YYYY-MM-DD HH:MI:SS'
   datefmt compare 'YYYY-ww'
+  datefmt compare -f moment 'Do MMMM YYYY'
 ";
 
 /// Parsed command line of one subcommand.
@@ -155,11 +166,9 @@ fn parse(args: Vec<String>, allowed: &[&str]) -> Opts {
             "--at" => o.at.push(instant(&v)),
             "--zone" => o.zone = Some(Zone::load(&v).unwrap_or_else(|e| cli::usage_error(format_args!("zone '{v}': {e}")))),
             "--family" => {
-                o.family = Some(match v.to_ascii_lowercase().as_str() {
-                    "ldml" => Family::Ldml,
-                    "strftime" => Family::Strftime,
-                    _ => cli::usage_error(format_args!("unknown family '{v}' (ldml or strftime)")),
-                })
+                o.family = Some(Family::parse(&v).unwrap_or_else(|| {
+                    cli::usage_error(format_args!("unknown family '{v}' (ldml, strftime, moment, go, php-date, postgres, mysql or dotnet)"))
+                }))
             }
             "--fail-on" => {
                 o.fail_on = Some(match v.as_str() {
@@ -451,7 +460,7 @@ fn cmd_compare(o: Opts) -> bool {
         let fam = o.family.unwrap_or(if p.contains('%') { Family::Strftime } else { Family::Ldml });
         let mut ds: Vec<Dialect> = Vec::new();
         let mut rejected: Vec<(Dialect, String)> = Vec::new();
-        for d in Dialect::ALL.into_iter().filter(|d| d.family() == fam) {
+        for d in fam.dialects() {
             match tokens_in(d, p, locale) {
                 Ok(_) => ds.push(d),
                 Err(e) => rejected.push((d, e.to_string())),
@@ -486,7 +495,7 @@ fn cmd_compare(o: Opts) -> bool {
             let mut f = vec![
                 ("input", json_str(p)),
                 ("ok", bool_json(same)),
-                ("family", json_str(if fam == Family::Ldml { "ldml" } else { "strftime" })),
+                ("family", json_str(fam.name())),
                 ("zone", json_str(zone.id())),
                 ("locale", json_str(locale.tag())),
             ];
@@ -522,9 +531,9 @@ fn cmd_compare(o: Opts) -> bool {
     all
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
@@ -546,8 +555,7 @@ fn main() {
             cli::usage_error("dialects takes no operands");
         }
         for d in Dialect::ALL {
-            let fam = if d.family() == Family::Ldml { "ldml" } else { "strftime" };
-            println!("{:<9} {:<9} {}", d.name(), fam, d.reference());
+            println!("{:<9} {:<9} {}", d.name(), d.family().name(), d.reference());
         }
         exit(EXIT_OK);
     }

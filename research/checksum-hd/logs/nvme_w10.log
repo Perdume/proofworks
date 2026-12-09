@@ -1,0 +1,4 @@
+### 2026-12-09T18:46:37Z $ hdsearch mitm 0xad93d23594c93659 64 10 401
+mitm w=10 N=401 a=4 (1+3) b=5 (2+3) kbits=14 |A|=1.051e9 |B|=8.322e10 |A_t|~64132 U-overhead=1.31e9 mode=hash-probe threads=4
+tables built in 0.7s (U_a=400, V_a=10586800, U_b=79800, V_b=10586800)
+RESULT poly=0xad93d23594c93659 width=64 w=10 N=401 L_w>=401 (none of degree < 401) secs=154.8 probes=83218600080

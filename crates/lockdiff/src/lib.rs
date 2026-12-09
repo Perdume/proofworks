@@ -4,7 +4,7 @@
 //! five thousand.
 //!
 //! Give it the lockfile before and after a change (a Dependabot PR, an
-//! `npm update`, a hand edit) and it reports, per package name:
+//! `npm update`, a `yarn up`, a hand edit) and it reports, per package name:
 //!
 //! * added, removed, upgraded and downgraded packages, each upgrade classified
 //!   exactly as node-semver's `semver.diff` does (`major`, `minor`, `patch`,
@@ -14,19 +14,26 @@
 //! * **security signals** a line diff hides: the same name@version with a new
 //!   `integrity`, a tarball from a host the old lockfile never used, a
 //!   registry tarball URL that names another package or version, a new
-//!   install script, a duplicated JSON key (npm keeps the last one, a reviewer
-//!   reads the first), a v2 lockfile whose two sections disagree, and more
-//!   ([`SignalKind`]).
+//!   install script, a duplicated key (the package manager keeps the last
+//!   one, a reviewer reads the first), an npm v2 lockfile whose two sections
+//!   disagree, and more ([`SignalKind`]).
 //!
 //! Each lockfile format has one parser module ([`format`]) that returns the
-//! same [`Lockfile`] model. This version reads npm's `package-lock.json`
-//! (lockfileVersion 1, 2, 3 and 4), `npm-shrinkwrap.json` and the hidden
-//! `node_modules/.package-lock.json` exactly as npm's Arborist does (tested
-//! against npm 12 on real lockfile histories), and `Cargo.lock` (every
-//! encoding cargo reads), `uv.lock`, `poetry.lock`, `pdm.lock`, hash-pinned
-//! `requirements.txt`, `go.sum` and `go.mod` as cargo, uv, Poetry, PDM, pip
-//! and go read them. Versions are compared by each ecosystem's rules:
-//! node-semver, PEP 440 (with Poetry's caret) and Go's module versions.
+//! same [`Lockfile`] model, and each reads the file the way its package
+//! manager does, tested against the package manager itself:
+//!
+//! * npm `package-lock.json` (lockfileVersion 1-4), `npm-shrinkwrap.json`
+//!   and `node_modules/.package-lock.json`, as npm 12's Arborist does;
+//! * `yarn.lock`: Yarn 1 files as Yarn 1.22.22 does, Yarn 2+ files
+//!   (`__metadata`) as Yarn 4.19.0 does;
+//! * `pnpm-lock.yaml` lockfileVersion 9 as pnpm 10.34.9 does, 5.4 and 6.0 as
+//!   pnpm 8.15.9 does;
+//! * `Cargo.lock` (every encoding cargo reads), `uv.lock`, `poetry.lock`,
+//!   `pdm.lock`, hash-pinned `requirements.txt`, `go.sum` and `go.mod` as
+//!   cargo, uv, Poetry, PDM, pip and go read them.
+//!
+//! Versions are compared by each ecosystem's rules: node-semver, PEP 440
+//! (with Poetry's caret) and Go's module versions.
 //!
 //! ```
 //! let before = br#"{"lockfileVersion":3,"packages":{
@@ -49,7 +56,8 @@
 //! `#![no_std]` + `alloc`, `#![forbid(unsafe_code)]`, no dependencies outside
 //! this workspace (strict JSON from `jsonguard`, TOML from `tomlguard`, WHATWG
 //! URLs from `urlguard`, node-semver and PEP 440 ordering from `verdiff` and
-//! ranges from `semverreq`).
+//! ranges from `semverreq`; the YAML reader is a port of the js-yaml loaders
+//! the package managers bundle).
 
 extern crate alloc;
 
@@ -79,7 +87,9 @@ pub use source::Source;
 pub struct Lockfile {
     /// The format the file was read as.
     pub format: Format,
-    /// The format's own schema number (npm: `lockfileVersion`; 1 when absent).
+    /// The format's own schema number (npm: `lockfileVersion`, 1 when absent;
+    /// yarn: 1 for Yarn 1, `__metadata.version` for Yarn 2+; pnpm: the major
+    /// of `lockfileVersion`).
     pub schema: u32,
     /// Every installed package instance, in id order.
     pub packages: Vec<Package>,
@@ -88,7 +98,9 @@ pub struct Lockfile {
     pub declared: Vec<Declared>,
     /// Whether the format records which dependencies are direct (npm v1 does not).
     pub records_direct: bool,
-    /// Whether the format records install scripts (npm v1 does not).
+    /// Whether the format records install scripts: npm v2+ does; npm v1,
+    /// yarn.lock and pnpm-lock.yaml do not (pnpm 7/8's `requiresBuild` also
+    /// marks packages pnpm never looked at).
     pub records_install_scripts: bool,
     /// Structural hazards found while reading (duplicate keys, a v2 lockfile
     /// whose `dependencies` and `packages` sections disagree, ...).
@@ -124,10 +136,15 @@ pub struct Package {
     pub peer: bool,
     /// Shipped inside another package's tarball (npm `inBundle`).
     pub bundled: bool,
-    /// Runs an install script (npm `hasInstallScript`).
+    /// Runs an install script (npm `hasInstallScript`); for pnpm v5/v6 the
+    /// `requiresBuild` flag as written, which is not compared (see
+    /// [`Lockfile::records_install_scripts`]).
     pub install_script: bool,
     /// For a symlink (npm workspace or `file:` directory), the id it points to.
     pub link: Option<String>,
+    /// Installed only on matching systems (Yarn 2+ `conditions`, such as
+    /// `os=linux & cpu=x64`); Yarn records no checksum for such a package.
+    pub conditional: bool,
     /// Where the package comes from, when the format states it outright
     /// (Cargo, Python and Go lockfiles). `None` derives it from
     /// [`Package::resolved`] the way npm does.
@@ -398,7 +415,8 @@ pub enum SignalKind {
     /// High: a package is fetched from a host that no package in the old
     /// lockfile used, and that is not the npm registry.
     NewHost,
-    /// High: the new lockfile repeats a JSON key; npm reads the last value.
+    /// High: the new lockfile repeats a key (the package manager reads the
+    /// last value), or has two Yarn 2+ entries Yarn takes for one package.
     DuplicateKey,
     /// High: the new v2 lockfile's `dependencies` and `packages` sections
     /// disagree, so npm 6 and npm 7+ install different things.
@@ -412,11 +430,13 @@ pub enum SignalKind {
     /// Medium: a name@version that had an integrity hash lost it.
     IntegrityRemoved,
     /// Medium: a directly declared dependency is locked to a version outside
-    /// its declared range (npm ls reports it invalid).
+    /// its declared range (npm ls reports it invalid). A Yarn 1 lockfile
+    /// records no declarations, so there every entry key's range is checked.
     RangeMismatch,
     /// Low: a package is fetched over plain `http:` or `git:`.
     InsecureUrl,
-    /// Low: a registry package new in a v2+ lockfile has no integrity hash.
+    /// Low: a registry package new in a lockfile that records integrity
+    /// (npm v2+, yarn, pnpm) has no integrity hash.
     IntegrityMissing,
 }
 
@@ -482,7 +502,7 @@ impl SignalKind {
                 "packages now come from a host the old lockfile never used; confirm it is your registry"
             }
             SignalKind::DuplicateKey => {
-                "something is written twice and the tool reads one copy: a JSON key (npm uses the last value), a go.sum line with a second hash (go checks the first); a diff reviewer may read the other"
+                "something is written twice and the tool reads one copy: a JSON or yarn.lock key (the package manager uses the last value), two Yarn 2+ entries that are one package (Yarn keeps the last), a go.sum line with a second hash (go checks the first); a diff reviewer may read the other"
             }
             SignalKind::SectionsDisagree => {
                 "lockfileVersion 2 keeps two copies; npm 6 installs from `dependencies`, npm 7+ from `packages`, and they differ"
@@ -497,11 +517,11 @@ impl SignalKind {
                 "the entry lost its hash, so the package manager can no longer verify the download"
             }
             SignalKind::RangeMismatch => {
-                "the locked version does not satisfy the range the project declares (npm ls: invalid; uv: the project's requires-dist); an override can explain it"
+                "the locked version does not satisfy the range the project declares (npm ls: invalid; uv: the project's requires-dist), or for yarn.lock v1 the range in the entry's key; an override (npm and pnpm `overrides`, yarn `resolutions`) can explain it"
             }
             SignalKind::InsecureUrl => "fetched over plain http: or git: (no transport security)",
             SignalKind::IntegrityMissing => {
-                "a new registry package without a hash; npm 7+, cargo, uv, Poetry, PDM and hashed requirements files always record one"
+                "a new registry package without a hash; npm 7+, yarn, pnpm, cargo, uv, Poetry, PDM and hashed requirements files always record one"
             }
         }
     }

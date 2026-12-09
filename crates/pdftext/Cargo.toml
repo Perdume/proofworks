@@ -1,0 +1,28 @@
+[package]
+name = "pdftext"
+version = "0.1.0"
+description = "Zero-dependency PDF text engine: glyphs with Unicode, position, size and direction from content streams (ToUnicode, predefined CJK CMaps, CP949, encodings, standard 14 widths), lines and words, table cells from ruling lines or alignment, and an optional paint log for redaction checks; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/pdftext"
+publish = false
+keywords = ["pdf", "text-extraction", "tables", "korean", "no_std"]
+categories = ["parser-implementations", "text-processing", "no-std"]
+
+[dependencies]
+
+[dev-dependencies]
+# Test only: the paint-log gate judges pdftext's paint log with maskcheck's
+# rules and compares the verdicts with P33's. Not a normal dependency:
+# `make hygiene` still sees pdftext alone.
+maskcheck = { path = "../maskcheck" }
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "pdftext"
+required-features = ["std"]

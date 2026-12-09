@@ -1,0 +1,22 @@
+[package]
+name = "srscert"
+version = "0.1.0"
+description = "Zero-dependency checker for string-rewriting termination certificates (natural and arctic matrix interpretations), with a Collatz semantics module for the Yolcu-Aaronson-Heule mixed-base systems"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/srscert"
+publish = false
+keywords = ["termination", "rewriting", "certificate", "collatz", "no_std"]
+categories = ["mathematics", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "srscert"
+required-features = ["std"]
