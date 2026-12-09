@@ -641,3 +641,68 @@ fn refspec_typo() {
     );
     assert_eq!(code, 1);
 }
+
+#[test]
+fn commands_not_installed() {
+    let s = Scenario {
+        name: "commands",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[core]\n\teditor = no-such-editor-xyz --wait\n\tpager = no-such-pager-xyz\n\
+                 [gpg]\n\tprogram = signer\n[filter \"lfs\"]\n\
+                 \tprocess = no-such-lfs-xyz filter-process\n\trequired = true\n\
+                 [filter \"opt\"]\n\tclean = no-such-clean-xyz\n[pager]\n\tlog = false\n\
+                 [diff \"nb\"]\n\ttextconv = ~/bin/nbconv\n",
+            ),
+            ("bin/signer", "#!/bin/sh\n"),
+            ("home/bin/nbconv", "#!/bin/sh\n"),
+        ],
+        dirs: &["exec"],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["bin/signer", "home/bin/nbconv"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let run = |extra: &[(&str, &str)]| {
+        let mut c = command(BIN, &s, &root);
+        for &(k, v) in extra {
+            c.env(k, v);
+        }
+        let out = c.arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let out = run(&[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:2: MissingCommand: core.editor runs no-such-editor-xyz, which is \
+         not installed (not on PATH): git commit without -m dies\n\
+         {root}/home/.gitconfig:3: MissingCommand: core.pager runs no-such-pager-xyz, which is \
+         not installed (not on PATH): on a terminal, git 2.52.0 dies in every paged command \
+         (log, diff, show); git 2.43 prints an error and the output unpaged\n\
+         {root}/home/.gitconfig:7: MissingCommand: filter.lfs.process runs no-such-lfs-xyz, which \
+         is not installed (not on PATH): git add and checkout of files with this filter die \
+         (filter.<driver>.required)\n"
+    );
+    // GIT_EDITOR and GIT_PAGER take precedence over the keys.
+    let out = run(&[("GIT_EDITOR", "vi"), ("GIT_PAGER", "less")]);
+    assert!(
+        !out.contains("core.editor") && !out.contains("core.pager"),
+        "{out}"
+    );
+    assert!(out.contains("filter.lfs.process"), "{out}");
+    let _ = std::fs::remove_dir_all(&root);
+}

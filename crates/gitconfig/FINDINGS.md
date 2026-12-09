@@ -790,3 +790,38 @@ rules are:
 a refspec close to it that git parses: blanks removed, or `/*` added to
 the side of a pattern that lacks it. It finds one for 522 of the refused
 refspecs.
+
+## 16. Commands that are not installed: `core.pager = delta` stops `git log` on 2.52.0
+
+Dotfiles move between machines, and with them settings that name
+programs: an editor, a pager, a signing program, a diff text converter,
+the git-lfs filters. `research/gitconfig/commands/probe.py` runs the git
+command that uses each such key three times: with a control script that
+proves git runs it, with a command that does not exist, and with that
+command plus an argument (which git hands to `sh -c`). Pagers run on a
+pseudo-terminal, because git starts a pager only for one. Results on git
+2.43 and 2.52.0:
+
+- **The command dies:** `core.editor` (`git commit` without `-m`),
+  `sequence.editor` (`git rebase -i`), `gpg.program` (signing),
+  `diff.external` and `diff.<driver>.textconv` (`git diff`), and a
+  filter's `clean`, `smudge` or `process` when `filter.<driver>.required`
+  is set (`git add`, `checkout`). That last case is what `git lfs install`
+  writes: without git-lfs, `git add` and `git checkout` of every LFS file
+  die with "fatal: the remote end hung up unexpectedly".
+- **`core.pager` and `pager.<command>` changed:**
+  - git 2.43 prints "cannot run" and shows the output unpaged;
+  - git 2.52.0 dies ("fatal: unable to execute pager"), so `core.pager = delta` without delta stops `git log`, `diff` and `show` on a terminal after an upgrade;
+  - in the shell form (`delta --dark`) both releases show nothing but the shell's "not found".
+- **A warning only:** `credential.helper` (git says the helper "is not a
+  git command" and asks for the password), and a filter that is not
+  required. These are not reported.
+
+`doctor` reports a key whose command is not on `PATH` (or in git's exec
+path) as `MissingCommand`, with what goes wrong. It counts only the value
+git uses, and skips a key when an environment variable takes precedence
+(`GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_PAGER`, `GIT_EXTERNAL_DIFF`),
+filters that are not required, and boolean `pager.<command>` values.
+`lint::command_program` finds the program the way git does: the whole
+value when it has none of git's shell characters, else the first word.
+It gives up on quotes, variables, assignments and shell builtins.

@@ -63,6 +63,12 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `remote.origin.push` in `git status`: whether git died with "invalid
   refspec". `crates/gitconfig/tests/refspecs.rs` holds lint to it.
   FINDINGS.md §15.
+- `commands/probe.py` → `commands-git-*.tsv`: for each key whose value
+  git runs as a command, what the git command that runs it does when the
+  command is not installed (directly and through the shell; pagers on a
+  pseudo-terminal), with a control script proving git runs it;
+  `crates/gitconfig/tests/commands.rs` holds `lint::command_key` to it.
+  FINDINGS.md §16.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.
