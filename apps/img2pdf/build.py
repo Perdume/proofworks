@@ -15,8 +15,8 @@ their output. It checks instead that
   * both committed pages are exactly what these sources produce around the
     engine they embed (so app.js, style.css, glue.js and index.html are current),
   * the engine source digest recorded in the page matches crates/img2pdf,
-    crates/jpegmeta and crates/zipkit today (so the engine was rebuilt after
-    its last change),
+    crates/pdfpages, crates/jpegmeta and crates/zipkit today (so the engine
+    was rebuilt after its last change),
   * the pages fit the 1.5 MB budget,
   * and, when the recorded rustc is the one installed, the embedded engine is
     byte for byte the one this checkout builds.
@@ -40,7 +40,7 @@ CSP = (
     "script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; "
     'img-src data: blob:; worker-src blob:">'
 )
-ENGINE = ("crates/img2pdf", "crates/jpegmeta", "crates/zipkit")
+ENGINE = ("crates/img2pdf", "crates/pdfpages", "crates/jpegmeta", "crates/zipkit")
 STAMP = re.compile(r"<!-- img2pdf build: engine (?P<engine>[0-9a-f]{64}) rustc (?P<rustc>[^ ]+) -->")
 B64 = re.compile(r'const IMG2PDF_WASM_B64 = "([A-Za-z0-9+/=]*)";')
 
@@ -163,7 +163,7 @@ def check():
         if pages[path.name] != html:
             bad.append(f"{path.name} differs from what apps/img2pdf/src builds")
     if m.group("engine") != digest(ENGINE):
-        bad.append("crates/img2pdf, crates/jpegmeta or crates/zipkit changed since the page was built")
+        bad.append("the engine sources (" + ", ".join(ENGINE) + ") changed since the page was built")
     local = rustc_version()
     if m.group("rustc") == local and not bad:
         fresh = base64.b64encode(build_wasm()).decode()
