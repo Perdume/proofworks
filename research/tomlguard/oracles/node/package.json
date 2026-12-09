@@ -1,0 +1,12 @@
+{
+  "name": "tomlguard-oracles",
+  "private": true,
+  "description": "Pinned JavaScript TOML parsers for tomlguard's oracle record",
+  "dependencies": {
+    "@iarna/toml": "2.2.5",
+    "@ltd/j-toml": "1.38.0",
+    "js-toml": "2.0.2",
+    "smol-toml": "1.9.1",
+    "toml": "5.0.1"
+  }
+}
