@@ -34,7 +34,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 CRATES=(
   base32 base85 cbor checkdigit checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
-  hexguard httpdate
+  hexguard httpcache httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
   uritemplate uucode verdiff unorm yamlguard
@@ -641,6 +641,32 @@ recipe() {
     run "$dir" python3 -I gen.py ../../../crates/corsguard/tests/data/corpus.jsonl
     run "$dir" node run.mjs ../../../crates/corsguard/tests/data/corpus.jsonl ../../../crates/corsguard/tests/data/chromium.jsonl
     got="$(head -1 "$TMP/crates/corsguard/tests/data/chromium.jsonl" | sed -E 's/.*"chromium": ?"([^"]*)".*/\1/')"
+    [ "$got" = "$ORACLE_CHROMIUM" ] || unverified "Chromium $got is not the pinned $ORACLE_CHROMIUM (scripts/oracle-pins.env)"
+    ORACLES+=("Chromium $got")
+    ;;
+
+  httpcache)
+    # npm http-cache-semantics (package-lock) over the generated scenarios, and
+    # Playwright's Chromium (package-lock pins playwright, which pins the
+    # browser build) over the representative cases.
+    local lib=research/httpcache/oracle chr=research/httpcache/chromium data=../../../crates/httpcache/tests/data got
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/httpcache
+    expect crates/httpcache/tests/data/corpus.jsonl crates/httpcache/tests/data/hcs.jsonl \
+      crates/httpcache/tests/data/chromium-cases.jsonl crates/httpcache/tests/data/chromium.jsonl
+    npm_ci "$lib"
+    npm_ci "$chr"
+    if ! (cd "$TMP/$chr" && node -e "process.exit(require('fs').existsSync(require('playwright').chromium.executablePath()) ? 0 : 1)"); then
+      (cd "$TMP/$chr" && npx --no-install playwright install --with-deps chromium) >"$TMP/.pw.log" 2>&1 \
+        || { tail -5 "$TMP/.pw.log"; unverified "could not install Playwright's Chromium"; }
+    fi
+    run "$lib" python3 -I gen.py "$data/corpus.jsonl"
+    run "$lib" env TZ=UTC node run.js "$data/corpus.jsonl" "$data/hcs.jsonl"
+    run "$chr" python3 -I cases.py "$data/chromium-cases.jsonl"
+    run "$chr" node run.mjs "$data/chromium-cases.jsonl" "$data/chromium.jsonl"
+    got="$(head -1 "$TMP/crates/httpcache/tests/data/chromium.jsonl" | sed -E 's/.*"chromium": ?"([^"]*)".*/\1/')"
     [ "$got" = "$ORACLE_CHROMIUM" ] || unverified "Chromium $got is not the pinned $ORACLE_CHROMIUM (scripts/oracle-pins.env)"
     ORACLES+=("Chromium $got")
     ;;

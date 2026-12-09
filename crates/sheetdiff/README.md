@@ -4,7 +4,7 @@
 **안올림**(파일을 올리지 않는 사무 도구) 묶음의 하나로, HTML 파일 하나를 더블클릭하면 인터넷 없이 동작하고
 파일은 그 컴퓨터 밖으로 나가지 않습니다. 명단처럼 개인정보가 든 파일도 어디에 올리지 않고 비교할 수 있습니다.
 
-> **[sheetdiff.html 내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)** (약 830 KB, 설치 없음)
+> **[sheetdiff.html 내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)** (약 930 KB, 설치 없음)
 
 엑셀에 있는 Spreadsheet Compare는 Office Professional Plus에만 들어 있고, 웹·AI 비교 도구는 파일을 올려야 합니다.
 
@@ -56,8 +56,7 @@ cargo run -q -p sheetdiff -- 옛판.xlsx 새판.xlsx --xlsx 보고서.xlsx
 
 | 부분 | 하는 일 |
 |---|---|
-| `src/lib.rs` | 파일 읽기(xlsx는 zipkit으로 풀고 셀 판독기로, CSV는 hanenc로 인코딩을 알아내 csvguard로), 머리글 행 찾기, 키 추천, 비교 결과 정리, 보고서(ooxml + zipkit)와 CSV(csvguard). 줄·칸 비교와 키 후보, 열 맞추기는 [tablediff](../tablediff) |
-| `src/fake/` | 아직 병합되지 않은 엔진의 대역: `xlsxread`(R2-01, 엑셀 셀 판독). 그 스레드가 알린 API 모양 그대로라서, 엔진이 병합되면 `use` 경로만 바꾸고 이 폴더를 지웁니다 |
+| `src/lib.rs` | 파일 읽기(xlsx는 zipkit으로 풀고 [xlsxread](../xlsxread)로 엑셀 화면에 보이는 글자 그대로, CSV는 hanenc로 인코딩을 알아내 csvguard로), 머리글 행 찾기, 키 추천, 비교 결과 정리, 보고서(ooxml + zipkit)와 CSV(csvguard). 줄·칸 비교와 키 후보, 열 맞추기는 [tablediff](../tablediff) |
 | `src/wasm.rs` | WebAssembly 내보내기 `op_inspect`, `op_compare`, `op_report`, `op_csv` (안올림 호출 규약: `[u32 LE JSON 길이][JSON][바이트]`) |
 | `src/main.rs`, `src/cli_std.rs` | 명령줄 |
 
