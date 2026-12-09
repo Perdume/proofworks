@@ -25,7 +25,7 @@
 | 11 | tomlguard | TOML 1.0/1.1 버전 핀 스펙 정확 파서 + 최소 버전 판정·1.1→1.0 다운그레이드·이식성 린터 | toml-test 공식 러너(1.0·1.1) + 13개 파서 기록 | 구현됨 (crates/tomlguard, toml-test 1.0·1.1 0 실패, FINDINGS 7건) |
 | 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 8개 리더 불일치 린터·이식성 검사·정규 포매터 | 실제 리더 8종(CPython csv·pandas·Go·Rust csv·papaparse·csv-parse·Ruby·PHP) 320,062건 기록 | **구현됨 (crates/csvguard, 모델 8종 0 불일치, 이식 문서 24만 건 실제 리더 0 불일치, FINDINGS 17건+, make verify 통과)** |
 | 13 | b64strict | RFC 4648 정규형 전용 base64 코덱(전단사 전수 검증) + 실제 디코더 25종 모델·lint·가변성 측정 | CPython·Go·Node·JDK·Ruby·PHP·Perl 실제 런타임 61만 문자열 기록 | **구현됨 (crates/b64strict, PR #42, FINDINGS 10건, make verify 통과)** |
-| 14 | cookieguard | RFC 6265bis 쿠키 파서 + 접두사 강제 + 불일치 탐지기 | Go net/http · Python http.cookies | 요청됨 |
+| 14 | cookieguard | RFC 6265bis 쿠키 저장·전송 알고리즘 + 접두사 강제 + Cookie 헤더 역함수 리더 + 10개 서버 스택 불일치 탐지기 | WPT cookies 886건 + 실제 파서 10종(Go·Python·Django·Werkzeug·Express cookie 0.7·cookie 2·Rack·Tomcat·PHP·Rust cookie) 673,811건 기록 | **구현됨 (crates/cookieguard, WPT 885/886(나머지 1건은 모든 브라우저도 실패하는 WPT 버그), 모델 10종 0 불일치, 감사 미탐 0, FINDINGS 16건, make verify 통과)** |
 | 15 | multiguard | RFC 7578 멀티파트 검증기(11개 파서가 같게 읽는 바디만 수용) + 파일명 traversal 검사 | Go ×2 · Starlette · Werkzeug · Django · busboy · formidable · undici · multer · Rack · PHP 실제 파서 기록 32,272건 | **구현됨 (crates/multiguard, 타깃별 건전성 위반 0, 새 시드 15.6만 건 위반 0, FINDINGS 18건+보류 1, make verify 통과)** |
 | 16 | qsguard | x-www-form-urlencoded/쿼리스트링 파서 + HPP 불일치 탐지기 | Go url.ParseQuery · Python parse_qs · Node querystring | **구현됨 (crates/qsguard, 이 스레드 PR #41, make verify 통과)** |
 | 17 | jsonguard | 무손실 JSON 파서 + Go/Python/Node 상호운용 불일치 탐지기 | Go encoding/json · Python json.loads · Node JSON.parse | **구현됨 (crates/jsonguard, 이 스레드 PR #43, make verify 통과)** |
@@ -74,7 +74,7 @@
 | mimeguard | Content-Type 헤더 | charset 혼동 XSS | `text/html;test;charset=gbk` → 브라우저 gbk / Go None |
 | dataurlguard | data: URL | CSP/XSS 우회 | `data:; base64,WA` → 브라우저 "X" / Python "WA" |
 | b64strict | base64 토큰 | 토큰 malleability (서명/JWT 우회) | `aGVsbG8=`·`aGVsbG9=` 둘 다 "hello"로 디코드(비정규) |
-| cookieguard | Cookie/Set-Cookie 헤더 | 세션 고정·쿠키 하이딩·접두사 우회 | `a=b; ; c=d` → Python이 c=d 버림 / Go 유지 |
+| cookieguard | Cookie/Set-Cookie 헤더 | 세션 고정·쿠키 하이딩·접두사 우회 | `a=b; ; c=d` → Python이 c=d 버림 / Go 유지; `__Host-sid=real; \u2000__Host-sid=evil` → Rust cookie 크레이트가 `__Host-sid=evil` |
 | multiguard | multipart/form-data 바디 | 업로드 필터 우회·필드 스머글링 | `filename=../../etc/passwd` → Go `passwd` / Python 전체 경로 |
 | qsguard | 쿼리스트링/form-urlencoded (파라미터 레이어) | HTTP 파라미터 폴루션·캐시 포이즈닝 | `a=1;b=2&c=3` → Go `{c:3}` / Python·Node `{a:"1;b=2",c:3}` |
 | jsonguard | JSON 페이로드 (수치/문자열) | 상호운용 취약성 (id/금액 불일치) | `100000000000000000001` → Python 정확 / Go·Node 반올림 |
