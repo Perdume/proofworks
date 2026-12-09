@@ -1,0 +1,14 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case rng2-Z9
+name: gf-rng2-Z9
+on:
+  push:
+    branches: ["oracle/gha-filters-canary0"]
+    paths:
+      - "zz/[Z-9]"
+      - "README"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
