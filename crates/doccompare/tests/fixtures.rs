@@ -106,9 +106,7 @@ fn one_version_in_every_format_compares_equal() {
     let v1: Vec<(&str, Options)> = OLD
         .iter()
         .map(|f| (*f, o))
-        // LibreOffice's .odt read as rejected is left out until doctext restores paragraphs that a
-        // tracked change spans (reported to doctext; the accepted reading is in NEW)
-        .chain([("contract-tracked.docx", reject), ("contract-tracked.hwpx", reject)])
+        .chain([("contract-tracked.docx", reject), ("contract-tracked.odt", reject), ("contract-tracked.hwpx", reject)])
         .collect();
     let v2: Vec<(&str, Options)> = NEW.iter().map(|f| (*f, o)).collect();
     for group in [&v1, &v2] {
@@ -132,7 +130,7 @@ fn one_version_in_every_format_compares_equal() {
     assert_eq!(c.b.tracked, 11);
     assert!(c.notes_ko()[0].contains("변경 추적 표시가 11곳"));
     let lo = cmp("contract-v1.txt", "contract-tracked.odt", &o);
-    assert_eq!(lo.b.tracked, 12);
+    assert_eq!(lo.b.tracked, 11);
     // python-hwpx's tracked replacements: accepted = the seven paragraph edits
     let c = cmp("contract-v1.txt", "contract-tracked.hwpx", &o);
     assert_eq!(c.b.tracked, 7);
@@ -149,7 +147,7 @@ fn one_version_in_every_format_compares_equal() {
         assert!(paragraph_edits.contains(e), "{e}");
     }
     println!(
-        "fixtures: {n} same-version pairs equal (tracked changes: Word 11, LibreOffice 12, python-hwpx 7; rejected readings = the old version)"
+        "fixtures: {n} same-version pairs equal (tracked changes: Word 11, LibreOffice 11, python-hwpx 7; rejected readings = the old version)"
     );
 }
 
