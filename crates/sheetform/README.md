@@ -109,7 +109,8 @@ std::fs::write(format!("송장.{}", written.ext), written.bytes)?;
 The `wasm32` build exports `mem_alloc`, `mem_free` and `op_open`, `op_form`, `op_suggest`,
 `op_check`, `op_example`, `op_convert` with the workspace convention
 (`[u32 LE JSON length][JSON][bytes]`, options one JSON object); the reports are the same JSON
-as `--json`. Only `src/wasm.rs` has `unsafe`.
+as `--json` after its `input`, `ok` and `findings` ([CLI.md](../../CLI.md); `convert` lists each
+value to check as a `sheetform/<kind>` finding, an empty required cell `high`). Only `src/wasm.rs` has `unsafe`.
 
 ## Stand-ins
 
