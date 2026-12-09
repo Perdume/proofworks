@@ -86,12 +86,12 @@ All verified exhaustively by `medianet verify` (counts recomputed from the files
 | median3 / 5 / 7 / 9 | 3..9 | none | 4 / 10 / 20 / 30 | Dobbelaere list |
 | median5_exact | 5 | none | 10 | SAT, optimal (section 2) |
 | median25 | 25 | none | 146 | Dobbelaere / OpenCV 4.x 5x5 network |
-| sel3x3 | 9 | 3 sorted columns | 12 | classic med3(max lows, med3 mids, min highs) |
+| sel3x3 | 9 | 3 sorted columns | 12 | classic med3(max lows, med3 mids, min highs); optimal (section 3.1) |
 | sel5x5 | 25 | 5 sorted columns | 86 | tableau construction (98) + SAT window resynthesis with observability don't-cares |
-| sel7x7 | 49 | 7 sorted columns | 250 | tableau construction (294) + SAT window resynthesis with observability don't-cares |
+| sel7x7 | 49 | 7 sorted columns | 240 | tableau construction (294) + SAT window resynthesis with observability don't-cares (250) + plateau moves (`resynth2.py`, section 3.1) |
 
 Per-pixel cost of the filters: 3x3 direct 30 or separable 6 + 12 = 18; 5x5 separable
-18 + 86 = 104 (OpenCV's direct network: 146); 7x7 separable 32 + 250 = 282 (best direct
+18 + 86 = 104 (OpenCV's direct network: 146); 7x7 separable 32 + 240 = 272 (best direct
 network: 410).
 
 ### Selection-kernel search history (live ops)
@@ -106,6 +106,9 @@ network: 410).
 | tableau construction (`search/tableau.py`) | 98 | 294 |
 | **tableau + SAT window resynthesis** | **86** | **250** |
 | multi-start: 8 random tableau starts x 90 s resynthesis (`search/multistart.sh`) | 86-90 | |
+| resynthesis, windows up to 16 ops / 14 inputs, 25 min (7x7) and 10 min (5x5) (OP-02) | 86 | 250 |
+| **`resynth2.py`: ODC-weighted windows, plateau moves, restarts (OP-02)** | 86 | **240** |
+| multi-start: 6 random tableau starts x 240 s `resynth2.py` (`search/multistart2.sh`) | 86-88 | |
 
 The tableau construction sorts the rank-rows across the columns, which turns the k x k
 window into a Young tableau. Cell (i, j) then has at least (i+1)(j+1)-1 elements below
@@ -124,6 +127,129 @@ this neighbourhood, not lower bounds.
 In the filter, 7x7 went from 624 to 697 Mpix/s (u8), 331 to 383 (u16) and 180 to 213 (f32)
 in an interleaved A/B run of the 308- and 250-op builds (2048x2048, best of 8 x 5); the
 5x5 change (94 -> 86) is within this VM's noise (-6% to +5%).
+
+## 3.1 OP-02 (2026-12-09): optimality and lower bounds of the selection kernels
+
+Open problem OP-02 asked whether the selection kernels can shrink and how far they are from
+optimal. Summary (min/max ops = AND/OR gates on 0-1 inputs):
+
+| kernel | before | now | proven lower bound | evidence |
+|---|---:|---:|---:|---|
+| sel3x3 | 12 | 12 | **12 (exact)** | `exact/certs/SEL3x3_lb12.cert` = restriction lemma + DRAT refutations |
+| sort3 (min, median and max together) | 6 | 6 | **6 (exact)** | `exact/certs/SORT3_lb6.cert` |
+| sel5x5 | 86 | 86 | 30 | restriction lemma + `MAJ5_lb10.cert` |
+| sel7x7 | 250 | 240 | 59 | restriction lemma + `MAJ7_lb17.cert` (OP-01) |
+
+### The restriction lemma
+
+If rho fixes m inputs of f (here: bottom entries of some columns to -inf, top entries to
++inf, so the rest are again sorted columns), every fixed input is essential and f|rho is not
+constant, then L(f) >= L(f|rho) + m. Proof (also in `exact/sel_reduction.py`): in a minimum
+circuit for f, call a node constant if it is a fixed input or a gate that the constants make
+constant, and a gate a copy if one operand is constant and the gate equals the other one.
+Removing the constant and copy gates D leaves a circuit for f|rho. Each constant node is read
+at least once (fixed inputs are essential; a minimum circuit has no unread gate but the
+output, and the output is not constant), and every reader of a constant node is in D. A copy
+gate reads one constant node and a constant gate at most two, so m + |D_const| <=
+2 |D_const| + |D_copy|, i.e. |D| >= m.
+
+### sel3x3 needs 12 ops
+
+Direct exact synthesis on the 9 sorted-column inputs (24 care rows: the admissible vectors of
+weight 4 and 5) gets slow fast even with the new rules: h = 8 0.3 s, h = 9 10.8 s, h = 10 not
+finished in 100 s, h = 11 not finished within 6 minutes with the DRAT proof growing by about
+100 MB a minute. The lemma avoids it: with a0 = -inf and b2 = +inf (two essential inputs in different
+columns), sel3x3 restricts to the median of 7 values in sorted columns of heights 2, 2, 3, so
+L(sel3x3) >= L(that) + 2. For the 7-input problem every h <= 9 is refuted with DRAT (h = 9:
+57 s solve, 95 s drat-trim check; `SEL3x3_lb12.cert`), so L(sel3x3) >= 12, which the classic
+kernel meets. The restricted problem is not "too easy": with a0 = -inf and a2 = +inf instead
+(both in column A) the median of 7 on columns 1, 3, 3 has an 8-op program, and that restriction
+only gives L(sel3x3) >= 10.
+
+`make verify-full` re-runs `sel_reduction.py` (the lemma's side conditions: both inputs
+essential, the restricted set and function by enumeration, f|rho not constant) and re-proves
+the 9 refutations, comparing CNF hashes with the certificate.
+
+### The 3x3 filter: 18 ops per pixel is optimal in the sorted-column model
+
+Model S: each image column is sorted once by a program P (shared by the three windows that
+contain it) and each output pixel runs a program Q on its three sorted columns; cost per pixel
+|P| + |Q|. P must output min, median and max of 3, which needs 6 ops (`SORT3_lb6.cert`,
+`maj_cnf.py 3 h --ranks 0,1,2`, h <= 5 refuted), and Q needs 12, so 6 + 12 = 18 is optimal in
+model S. Model G, where P may compute any set of monotone functions of a column and Q may read
+the raw pixels as well, is open: it contains P = nothing, i.e. "the median of 9 needs 18 ops",
+and the median of 7 is itself unsettled (OP-01). Reusing work between neighbouring output
+pixels beyond the column sorts (horizontal sharing) is outside both models; see the patent
+note in `crates/medianet/README.md`.
+
+### Lower bounds for sel5x5 and sel7x7
+
+`sel_reduction.py 5 2:2,2:2,2:2,2:2,2:2 10`: fix the two lowest entries of every column to
+-inf and the two highest to +inf (20 essential inputs); what is left is the median of the 5
+middle entries with no order between them, MAJ_5, which needs 10 (`MAJ5_lb10.cert`). So
+sel5x5 >= 30. For 7x7, `sel_reduction.py 7 0:7,7:0,3:3,3:3,3:3,3:3,3:3 10` fixes one column to
++inf, one to -inf and three at each end of the other five (44 inputs), again leaving MAJ_5:
+sel7x7 >= 54. With OP-01's MAJ_7 >= 17 (`MAJ7_lb17.cert`) this improves:
+`sel_reduction.py 7 3:3,3:3,3:3,3:3,3:3,3:3,3:3 17` fixes three entries at each end of every
+column (42 inputs) and leaves the median of the 7 middle entries, MAJ_7, so sel7x7 >= 59. The
+bound is 25 + s or 49 + s, s = L - n of the restricted problem; s = 5 for MAJ_5 is the largest
+found for 5x5 and s = 10 for MAJ_7 for 7x7 (5x5 has only 5 columns, so no restriction leaves
+7 unordered inputs). Other restricted problems tried (kissat, 120 s per h): T(5,2) 10
+(s = 5), T(4,2) 7 (s = 3), columns 2,1,1,1,1 with threshold 3 or 4 >= 10 (s >= 4), T(6,3)
+>= 11 (s >= 5). A restricted problem with s = 6 would need a refutation near h = 12 on 7 or
+more inputs, where these encodings stop finishing.
+
+These bounds are far below the kernels (86, 240): the method charges one op per fixed
+input, while the kernels spend about 3.4 (5x5) and 4.9 (7x7) ops per input.
+
+### Search for smaller sel5x5 / sel7x7 (OP-02)
+
+All runs on this 4 vCPU machine, logs in `search/logs/op02/` (seed, windows tried, plateau
+moves, time). Every kept program was re-verified by `medianet verify` on all admissible
+vectors (6^5 = 7,776 and 8^7 = 2,097,152).
+
+| run | start | windows / plateau | time | windows tried | result |
+|---|---|---|---:|---:|---|
+| `resynth.py`, seed 101 (baseline, larger windows) | sel7x7 250 | <= 16 ops, <= 14 in / none | 25 min | 3,628 | 250 |
+| same | sel5x5 86 | same | 10 min | 1,457 | 86 |
+| `resynth2.py` seed 1 | sel7x7 250 | <= 18 / p = 0.3 | 40 min | 4,243 | **246** (248 at 632 s) |
+| `resynth2.py` seed 2 | sel7x7 250 | <= 12 / p = 0.5 | 40 min | 3,218 | **244** (at 1,527 s) |
+| `resynth2.py` seed 3 | 248 (seed 1) | <= 18 / p = 0.4 | 30 min | 2,910 | 248 |
+| `resynth2.py` seed 21 | 244 (seed 2) | <= 18 / p = 0.4 | 50 min | 4,158 | **240** (at 832 s) |
+| `resynth2.py` seed 22 | 244 | <= 12 / p = 0.6 | 35 min | 2,531 | 244 |
+| `resynth2.py` seed 23 | 246 (seed 1) | <= 14 / p = 0.5 | 35 min | 2,951 | 242 |
+| `resynth2.py` seeds 41, 42 | 240 | <= 18, <= 14 / p = 0.5, 0.4 | 15 min each | 1,122 / 1,378 | 240 |
+| `resynth2.py` seed 1 | sel5x5 86 | <= 18 / p = 0.5 | 20 min | 3,551 | 86 |
+| `resynth2.py` seed 31 | sel5x5 86 | <= 24 ops, <= 20 in / p = 0.8 | 45 min | 4,656 | 86 |
+| `multistart2.sh` seeds 101-106 | random tableau starts 98-104 | <= 18 / p = 0.4 | 4 min each | 723-1,243 | 86, 86, 86, 88, 88, 86 |
+
+What changed for 7x7 is the plateau move: when no smaller replacement exists, the window is
+re-synthesised at its own size with random solver phases and kept if the whole program still
+verifies. Every 7x7 gain came after a few hundred such moves (the earlier search had stalled
+at 250 for 23 minutes and 4,700 windows, and again for 25 minutes with windows up to 16 ops).
+The stop rule of OP-02 (four hours without a gain on both kernels) did not trigger: 7x7 last
+improved at 13:42 UTC, and the runs were stopped at 14:21 after 40 minutes at 240 on three
+seeds. 5x5 never moved from 86 in about 100 CPU-minutes across 9 runs, from the shipped kernel
+and from 6 random starts; 86 looks like a robust local optimum of this neighbourhood, still
+not a lower bound.
+
+Throughput. The first 240-op build lost 4.5% on AVX2 `f32` (all 7 rounds below 1.0): the
+splices had raised the program's register pressure (up to 51 values live at once, mean 33,
+inputs counted from first to last use; the 250-op kernel: 50, mean 25.5), and `build.rs`
+emits the ops in file order. `tools/reorder.py` (greedy list scheduling) brought it to 30
+(mean 20.4). The shipped 240-op kernel against the 250-op one, `bench/ab_kernels.py`, one
+process, 2048x2048, 7 rounds, median per-round ratio (best Mpix/s A -> B), on the code
+after the OP-03 merge (a run before it gave 1.036 / 1.052, 1.037 / 1.034, 1.007 / 1.012):
+
+| case | AVX-512 | AVX2 |
+|---|---:|---:|
+| 7x7 u8  | 1.026 (817 -> 839) | 1.058 (765 -> 809) |
+| 7x7 u16 | 1.031 (397 -> 405) | 1.029 (373 -> 384) |
+| 7x7 f32 | 1.028 (238 -> 241) | 1.016 (163 -> 169) |
+
+Against OpenCV 5.1 (`bench/interleaved.py --rounds 7 --cases 7u8`, 4096x4096, before the
+OP-03 merge, OpenCV on its AVX-512 path): 30.8 vs 813 (medianet AVX-512, median round
+26.75x) and 759 (medianet AVX2, 25.03x).
 
 ## 4. Filter throughput
 

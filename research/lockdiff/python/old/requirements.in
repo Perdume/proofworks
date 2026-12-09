@@ -1,0 +1,4 @@
+requests>=2.31,<2.32
+attrs==23.1.0
+idna
+typing_extensions; python_version < '3.11'

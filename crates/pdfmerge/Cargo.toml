@@ -18,4 +18,5 @@ bundle = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+pdfpages = { version = "=0.1.0", path = "../pdfpages", default-features = false }
 zipkit = { version = "0.1.0", path = "../zipkit" }
