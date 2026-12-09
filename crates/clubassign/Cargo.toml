@@ -1,0 +1,32 @@
+[package]
+name = "clubassign"
+version = "0.1.0"
+description = "동아리·방과후·선택과목 희망 배정: ranked choices from Google Forms or Excel lists and club capacities in, the best assignment for a stated policy (fewest unassigned, or most 1st choices) with a certificate anyone can check, side by side with the school's usual methods (1st-choice lottery, draw order). CLI and a WebAssembly module for the offline single-file web app (engines: choicealloc, drawproof, xlsxread, ooxml, zipkit, hanenc, hwpxwrite)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/clubassign"
+publish = false
+keywords = ["assignment", "school", "clubs", "matching", "wasm"]
+categories = ["command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io (see crates/csvfix/Cargo.toml)
+choicealloc = { version = "=0.1.0", path = "../choicealloc", default-features = false }
+drawproof = { version = "=0.1.0", path = "../drawproof", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+hwpxwrite = { version = "=0.1.0", path = "../hwpxwrite", default-features = false }
+
+[[bin]]
+name = "clubassign"
+path = "src/main.rs"
