@@ -222,6 +222,10 @@ JSON_CASES = [
     ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
     ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
+    ("checkdigit", ["check", "-s", "luhn", "--json", NASTY, "79927398713", "7992739871" + NASTY]),
+    ("checkdigit", ["gen", "-s", "iban", "--json", "GBWEST12345698765432", NASTY]),
+    ("checkdigit", ["profile", "-s", "luhn", "-n", "4..5", "--json"]),
+    ("checkdigit", ["code", "--json", "{r:research/checkdigit/codes/q10_L3_all.txt}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
