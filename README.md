@@ -104,6 +104,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [qsguard](crates/qsguard) | 쿼리스트링/form 파서 + HTTP 파라미터 폴루션 불일치 탐지 |
 | [cookieguard](crates/cookieguard) | RFC 6265bis 쿠키 저장·전송 알고리즘 + `__Host-`/`__Secure-` 강제 + 서버 스택 10종 Cookie 헤더 불일치 탐지 |
 | [robotsguard](crates/robotsguard) | Google robots.txt 파서·매처 바이트 단위 포팅 + CPython robotparser 5개 버전대 모델 + 판독기별 차이 린트 |
+| [emailguard](crates/emailguard) | RFC 5321/5322/HTML 이메일 주소 판정(RFC 원문 ABNF 독립 검증과 일치) + 실제 파서·검증기 12종(Python, Go, Jakarta, validator.js, PHP, Django 등) 해석 불일치 탐지 |
 | [jsonguard](crates/jsonguard) | 무손실 숫자 모델 JSON 파서 + Go/Python/Node 상호운용 불일치 탐지 |
 | [numguard](crates/numguard) | 엄격한 정수 문자열 파서 + Go/Python/Node/C 해석 불일치 탐지 |
 | [floatparse](crates/floatparse) | 엄격한 실수 문자열 파서 + 4개 런타임 해석 불일치 탐지 |
