@@ -10,7 +10,14 @@ use unitdist::drup::{Checker, read_cnf};
 use unitdist::graph::{Graph, PointSet};
 use unitdist::split::{Star, canonical_words, check_cover, check_tree};
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
+unitdist - check unit-distance graph claims: exact unit edges in Q(zeta_n), symmetry case
+splits, DRUP/DRAT refutations of coloring formulas, coloring certificates
+
+usage:
 unitdist graph FILE [--exact-all-pairs] [--colors K]
                                                vertices, exact unit edges, triangles, coloring check;
                                                --colors K: the file must hold a proper coloring with
@@ -35,10 +42,43 @@ unitdist drup CNF PROOF|- [--core OUT] [--trim OUT]
 
 FILE format: header `<label> <n> <d> <D> <V>`, then V rows of d integers (optional color):
 the point (c0 + c1 xi + ... + c_{d-1} xi^{d-1}) / D with xi = exp(2 pi i / n).
-CUBES format: one cube per line, `<word> [split literals...]` (word: ring colors, e.g. 2223434).";
+CUBES format: one cube per line, `<word> [split literals...]` (word: ring colors, e.g. 2223434).
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 the claim checks out, 1 it does not (improper coloring, proof rejected,
+cover or certificates incomplete), 2 usage error, unreadable or malformed input
+";
+
+/// Options that take a value, and flags, accepted by some command.
+const VALUE_OPTIONS: &[&str] = &["--colors", "--step", "--units", "--ring-start", "--center", "--cubes", "--certs", "--core", "--trim"];
+const FLAGS: &[&str] = &["--exact-all-pairs"];
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if VALUE_OPTIONS.contains(&a) {
+            if i + 1 >= args.len() {
+                cli::usage_error(format_args!("option '{a}' needs a value"));
+            }
+            i += 2;
+            continue;
+        }
+        if a.len() > 1 && a.starts_with('-') && !FLAGS.contains(&a) {
+            cli::usage_error(format_args!("unknown option '{a}'"));
+        }
+        i += 1;
+    }
+    match args.first().map(String::as_str) {
+        None => cli::usage_error("missing command"),
+        Some("graph" | "edges" | "rotation" | "cnf" | "star" | "critical" | "drup") => {}
+        Some(c) => cli::usage_error(format_args!("unknown command '{c}'")),
+    }
     match run(&args) {
         Ok(code) => code,
         Err(e) => {
@@ -74,7 +114,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     let mut out = io::BufWriter::new(out.lock());
     match cmd {
         "graph" => {
-            let path = args.get(1).ok_or(USAGE)?;
+            let path = args.get(1).ok_or("missing argument; try 'unitdist --help'")?;
             let (ps, mut g) = load(path)?;
             if flag(args, "--exact-all-pairs") {
                 let all = ps.unit_edges(true).map_err(|e| e.to_string())?;
@@ -120,14 +160,14 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "edges" => {
-            let (_, g) = load(args.get(1).ok_or(USAGE)?)?;
+            let (_, g) = load(args.get(1).ok_or("missing argument; try 'unitdist --help'")?)?;
             for (i, j) in &g.edges {
                 writeln!(out, "{i} {j}").ok();
             }
             Ok(ExitCode::SUCCESS)
         }
         "rotation" => {
-            let (ps, g) = load(args.get(1).ok_or(USAGE)?)?;
+            let (ps, g) = load(args.get(1).ok_or("missing argument; try 'unitdist --help'")?)?;
             let k: i64 = num(args, "--step")?;
             match ps.rotation_map(k).map_err(|e| e.to_string())? {
                 None => {
@@ -157,7 +197,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             }
         }
         "cnf" => {
-            let (ps, g) = load(args.get(1).ok_or(USAGE)?)?;
+            let (ps, g) = load(args.get(1).ok_or("missing argument; try 'unitdist --help'")?)?;
             let k: u32 = num(args, "--colors")?;
             let units: Vec<i32> = match opt(args, "--units") {
                 None => vec![],
@@ -171,7 +211,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "star" => {
-            let (ps, g) = load(args.get(1).ok_or(USAGE)?)?;
+            let (ps, g) = load(args.get(1).ok_or("missing argument; try 'unitdist --help'")?)?;
             let k: u32 = num(args, "--colors")?;
             let step: i64 = num(args, "--step")?;
             let u: usize = num(args, "--ring-start")?;
@@ -224,7 +264,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "critical" => {
-            let (ps, g) = load(args.get(1).ok_or(USAGE)?)?;
+            let (ps, g) = load(args.get(1).ok_or("missing argument; try 'unitdist --help'")?)?;
             let k: u32 = num(args, "--colors")?;
             let step: i64 = num(args, "--step")?;
             let path = opt(args, "--certs").ok_or("missing --certs")?;
@@ -271,8 +311,8 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "drup" => {
-            let cnf_path = args.get(1).ok_or(USAGE)?;
-            let proof_path = args.get(2).ok_or(USAGE)?;
+            let cnf_path = args.get(1).ok_or("missing argument; try 'unitdist --help'")?;
+            let proof_path = args.get(2).ok_or("missing argument; try 'unitdist --help'")?;
             let t = Instant::now();
             let core_out = opt(args, "--core");
             let trim_out = opt(args, "--trim");
@@ -326,9 +366,6 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 }
             }
         }
-        _ => {
-            eprintln!("{USAGE}");
-            Ok(ExitCode::from(2))
-        }
+        _ => cli::usage_error("unknown command"),
     }
 }
