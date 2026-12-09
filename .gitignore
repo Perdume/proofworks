@@ -19,3 +19,6 @@ node_modules/
 /research/k8squantity/oracle/bin/
 # dockerguard oracle build (research/dockerguard/oracle/build.sh)
 /research/dockerguard/oracle/bin/
+# tomlguard oracles (research/tomlguard/oracles/install.sh)
+/research/tomlguard/oracles/py/site/
+/research/tomlguard/oracles/go/driver

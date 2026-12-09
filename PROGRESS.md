@@ -22,7 +22,7 @@
 | 8 | dataurlguard | WHATWG 일치 data: URL 파서 (CSP/XSS) | WPT data-urls | 구현됨 (crates/dataurlguard) |
 | 9 | ipresolve | OS connect()(glibc) 일치 IP 정규화기 (SSRF) | glibc inet_aton/gai | 요청됨 |
 | 10 | idnaguard | UTS-46(브라우저) 일치 IDNA 처리기 (호모글리프) | Unicode IdnaTestV2 | 요청됨 |
-| 11 | tomlguard | TOML 1.0 스펙 정확 파서 + 적합성 린터 | TOML 1.0 스펙 | 진행중 (claude/tomlguard-core) |
+| 11 | tomlguard | TOML 1.0/1.1 버전 핀 스펙 정확 파서 + 최소 버전 판정·1.1→1.0 다운그레이드·이식성 린터 | toml-test 공식 러너(1.0·1.1) + 13개 파서 기록 | 구현됨 (crates/tomlguard, toml-test 1.0·1.1 0 실패, FINDINGS 7건) |
 | 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 불일치 린터 | RFC 4180 | 요청됨 |
 | 13 | b64strict | RFC 4648 §3.5 canonical-by-default base64 + malleability 탐지기 | RFC 4648 canonical rule | 진행중 (claude/b64strict-core) |
 | 14 | cookieguard | RFC 6265bis 쿠키 파서 + 접두사 강제 + 불일치 탐지기 | Go net/http · Python http.cookies | 요청됨 |
@@ -71,7 +71,7 @@
 
 ## 구현 현황 요약 (2026-12-09)
 
-- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·dockerguard·gitconfig, urlguard·mimeguard·dataurlguard, **qsguard·jsonguard**(이 스레드).
-- **진행중(-core 브랜치)**: tomlguard·b64strict·multiguard.
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard, **qsguard·jsonguard**(이 스레드).
+- **진행중(-core 브랜치)**: b64strict·multiguard.
 - **요청됨(스레드 대기)**: hclguard, ipresolve, idnaguard, csvguard, cookieguard.
 - qsguard(16차)·jsonguard(17차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다. 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
