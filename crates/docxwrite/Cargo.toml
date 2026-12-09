@@ -1,0 +1,22 @@
+[package]
+name = "docxwrite"
+version = "0.1.0"
+description = "Zero-dependency Word (.docx) writer: headings with built-in styles, runs, nested lists in numbering.xml, tables, quotes, code blocks; Korean fonts by default; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/docxwrite"
+publish = false
+keywords = ["docx", "word", "ooxml", "wordprocessingml", "no_std"]
+categories = ["text-processing", "encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "docxwrite"
+required-features = ["std"]

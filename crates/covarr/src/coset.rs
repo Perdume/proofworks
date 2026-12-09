@@ -287,6 +287,8 @@ struct Quotient {
     cols: Vec<u32>,
     /// inc[c] = (set, weight of c in that set).
     inc: Vec<Vec<(u32, u32)>>,
+    /// memb[s * vt + class * h + j] = j-th pattern of a class (h = vt / ncls[s]).
+    memb: Vec<u32>,
 }
 
 impl Quotient {
@@ -310,6 +312,7 @@ impl Quotient {
             out
         };
         let mut cls = vec![u16::MAX; ns * vt];
+        let mut memb = vec![0u32; ns * vt];
         let mut ncls = vec![0u16; ns];
         let mut inc: Vec<Vec<(u32, u32)>> = (0..k).map(|_| Vec::new()).collect();
         let mut sub: Vec<usize> = Vec::new();
@@ -355,8 +358,15 @@ impl Quotient {
                 }
             }
             ncls[s] = n;
+            let h = vt / n as usize;
+            let mut fill = vec![0usize; n as usize];
+            for p in 0..vt {
+                let c = cls[s * vt + p] as usize;
+                memb[s * vt + c * h + fill[c]] = p as u32;
+                fill[c] += 1;
+            }
         }
-        Some(Quotient { vt, cls, ncls, cols: sets, inc })
+        Some(Quotient { vt, cls, ncls, cols: sets, inc, memb })
     }
 }
 
@@ -557,6 +567,289 @@ pub fn leaders_tabu_run(
     out
 }
 
+/// Tabu search for a coset union plus `r` free rows: CA(m v^d + r; t, k, v)
+/// made of the `m` cosets of the code spanned by `gens` (fixed) and `r` rows
+/// with no structure, so that any size is reachable, not only multiples of
+/// `v^d`. A pattern of a t-set is covered when a leader hits its coset or a
+/// free row shows it. Each step picks a random uncovered pattern and makes
+/// the best non-tabu one-cell change of a leader (moving its coset onto the
+/// pattern's) or of a free row (one of its cells in the t-set set to the
+/// pattern's symbol). `r = 0` is
+/// [`leaders_tabu_run`] with a finer, slower bookkeeping.
+#[allow(clippy::too_many_arguments)]
+pub fn leaders_rows_tabu_run(
+    t: usize,
+    k: usize,
+    v: u16,
+    gens: &[Sym],
+    m: usize,
+    r: usize,
+    max_steps: u64,
+    max_work: u64,
+    tenure: u64,
+    rng: &mut Rng,
+    stop: &mut dyn Stop,
+) -> TabuRun {
+    let vu = v as usize;
+    let mut out = TabuRun { array: None, best_uncovered: usize::MAX, steps: 0, work: 0 };
+    if t == 0 || t > k || v < 2 || m < 1 || gens.len() % k != 0 || gens.len() / k > 16 || gens.iter().any(|&x| x >= v) {
+        return out;
+    }
+    if !crate::gf::prime_power(vu).is_some_and(|(_, e)| e == 1) {
+        return out;
+    }
+    let d = gens.len() / k;
+    let Some(qz) = Quotient::new(t, k, vu, d, gens) else { return out };
+    let ns = qz.ncls.len();
+    let vt = qz.vt;
+    // Each leader covers one class and each free row one pattern of every set.
+    if qz.ncls.iter().any(|&n| (n as usize) > m + r) {
+        return out;
+    }
+    let mut lead = vec![0 as Sym; m * k];
+    let mut free = vec![0 as Sym; r * k];
+    let mut pl = vec![0u32; m * ns];
+    let mut pf = vec![0u32; r * ns];
+    let mut cc = vec![0u16; ns * vt]; // leaders per class
+    let mut cf = vec![0u16; ns * vt]; // free rows per pattern
+    let mut pos = vec![u32::MAX; ns * vt];
+    let mut unc: Vec<u32> = Vec::new();
+    let mut tabu = vec![0u64; (m + r) * k];
+    let (mut step, mut work) = (0u64, 0u64);
+    let patience = (((m - 1 + r) * k) as u64 * 2000).max(20_000);
+    let h_of = |s: usize| vt / qz.ncls[s] as usize;
+    let pattern = |cells: &[Sym], s: usize| -> u32 {
+        let mut p = 0u32;
+        let mut w = 1u32;
+        for j in 0..t {
+            p += cells[qz.cols[s * t + j] as usize] as u32 * w;
+            w *= v as u32;
+        }
+        p
+    };
+    'restart: while step < max_steps && work < max_work && !stop.expired() {
+        for x in lead[k..].iter_mut().chain(free.iter_mut()) {
+            *x = rng.below(vu) as Sym;
+        }
+        cc.iter_mut().for_each(|x| *x = 0);
+        cf.iter_mut().for_each(|x| *x = 0);
+        for s in 0..ns {
+            for i in 0..m {
+                let p = pattern(&lead[i * k..i * k + k], s);
+                pl[i * ns + s] = p;
+                cc[s * vt + qz.cls[s * vt + p as usize] as usize] += 1;
+            }
+            for f in 0..r {
+                let p = pattern(&free[f * k..f * k + k], s);
+                pf[f * ns + s] = p;
+                cf[s * vt + p as usize] += 1;
+            }
+        }
+        work += ((m + r) * ns) as u64;
+        unc.clear();
+        pos.iter_mut().for_each(|x| *x = u32::MAX);
+        for s in 0..ns {
+            for p in 0..vt {
+                if cc[s * vt + qz.cls[s * vt + p] as usize] == 0 && cf[s * vt + p] == 0 {
+                    pos[s * vt + p] = unc.len() as u32;
+                    unc.push((s * vt + p) as u32);
+                }
+            }
+        }
+        tabu.iter_mut().for_each(|x| *x = 0);
+        let mut best = unc.len();
+        let mut last = step;
+        while !unc.is_empty() {
+            if step >= max_steps || work >= max_work || step - last > patience {
+                out.best_uncovered = out.best_uncovered.min(best);
+                continue 'restart;
+            }
+            if step % 1024 == 0 && stop.expired() {
+                out.best_uncovered = out.best_uncovered.min(best);
+                break 'restart;
+            }
+            step += 1;
+            let key = unc[rng.below(unc.len())] as usize;
+            let (s, target) = (key / vt, key % vt);
+            let tc = qz.cls[key] as usize;
+            let mut best_d = i64::MAX;
+            let mut ties = 0usize;
+            // (row index in 0..m+r, column, new symbol)
+            let mut chosen: Option<(usize, usize, Sym)> = None;
+            let mut consider = |row: usize, c: usize, nd: usize, dl: i64, tabu_until: u64, unc_len: usize, best: usize, rng: &mut Rng| {
+                if tabu_until > step && (unc_len as i64 + dl) >= best as i64 {
+                    return;
+                }
+                if dl < best_d {
+                    best_d = dl;
+                    ties = 1;
+                    chosen = Some((row, c, nd as Sym));
+                } else if dl == best_d {
+                    ties += 1;
+                    if rng.below(ties) == 0 {
+                        chosen = Some((row, c, nd as Sym));
+                    }
+                }
+            };
+            let mut w = 1usize;
+            for j in 0..t {
+                let c = qz.cols[s * t + j] as usize;
+                // Leader moves that bring a leader's class onto `tc`.
+                for i in 1..m {
+                    let pi = pl[i * ns + s] as usize;
+                    let x = lead[i * k + c] as usize;
+                    for nd in 0..vu {
+                        if nd == x || qz.cls[s * vt + pi + nd * w - x * w] as usize != tc {
+                            continue;
+                        }
+                        let mut dl = 0i64;
+                        work += qz.inc[c].len() as u64;
+                        for &(ss, ww) in &qz.inc[c] {
+                            let (ss, ww) = (ss as usize, ww as usize);
+                            let q0 = pl[i * ns + ss] as usize;
+                            let a = qz.cls[ss * vt + q0] as usize;
+                            let b = qz.cls[ss * vt + q0 + nd * ww - x * ww] as usize;
+                            if a == b {
+                                continue;
+                            }
+                            let h = h_of(ss);
+                            if cc[ss * vt + a] == 1 {
+                                for &p in &qz.memb[ss * vt + a * h..ss * vt + a * h + h] {
+                                    dl += (cf[ss * vt + p as usize] == 0) as i64;
+                                }
+                            }
+                            if cc[ss * vt + b] == 0 {
+                                for &p in &qz.memb[ss * vt + b * h..ss * vt + b * h + h] {
+                                    dl -= (cf[ss * vt + p as usize] == 0) as i64;
+                                }
+                            }
+                        }
+                        consider(i, c, nd, dl, tabu[i * k + c], unc.len(), best, rng);
+                    }
+                }
+                w *= vu;
+            }
+            // Free-row moves: set one differing cell of S to the pattern's symbol.
+            for f in 0..r {
+                let p0 = pf[f * ns + s] as usize;
+                let mut wj = 1usize;
+                for j in 0..t {
+                    let (xd, td) = ((p0 / wj) % vu, (target / wj) % vu);
+                    wj *= vu;
+                    if xd == td {
+                        continue;
+                    }
+                    let c = qz.cols[s * t + j] as usize;
+                    let (x, nd) = (xd, td);
+                    let mut dl = 0i64;
+                    work += qz.inc[c].len() as u64;
+                    for &(ss, ww) in &qz.inc[c] {
+                        let (ss, ww) = (ss as usize, ww as usize);
+                        let q0 = pf[f * ns + ss] as usize;
+                        let q1 = q0 + nd * ww - x * ww;
+                        if cf[ss * vt + q0] == 1 && cc[ss * vt + qz.cls[ss * vt + q0] as usize] == 0 {
+                            dl += 1;
+                        }
+                        if cf[ss * vt + q1] == 0 && cc[ss * vt + qz.cls[ss * vt + q1] as usize] == 0 {
+                            dl -= 1;
+                        }
+                    }
+                    consider(m + f, c, nd, dl, tabu[(m + f) * k + c], unc.len(), best, rng);
+                }
+            }
+            let (row, c, nd) = match chosen {
+                Some(x) => x,
+                None if r > 0 => {
+                    // Nothing reaches the pattern in one cell: pull a random free row towards it.
+                    let f = rng.below(r);
+                    let p0 = pf[f * ns + s] as usize;
+                    let j = (0..t).find(|&j| (p0 / vu.pow(j as u32)) % vu != (target / vu.pow(j as u32)) % vu).unwrap_or(0);
+                    (m + f, qz.cols[s * t + j] as usize, ((target / vu.pow(j as u32)) % vu) as Sym)
+                }
+                None => continue,
+            };
+            // Apply.
+            let toggle = |key: usize, now_uncovered: bool, unc: &mut Vec<u32>, pos: &mut Vec<u32>| {
+                if now_uncovered && pos[key] == u32::MAX {
+                    pos[key] = unc.len() as u32;
+                    unc.push(key as u32);
+                } else if !now_uncovered && pos[key] != u32::MAX {
+                    let at = pos[key] as usize;
+                    let moved = *unc.last().unwrap();
+                    unc[at] = moved;
+                    pos[moved as usize] = at as u32;
+                    unc.pop();
+                    pos[key] = u32::MAX;
+                }
+            };
+            work += qz.inc[c].len() as u64;
+            if row < m {
+                let i = row;
+                let x = lead[i * k + c] as usize;
+                for &(ss, ww) in &qz.inc[c] {
+                    let (ss, ww) = (ss as usize, ww as usize);
+                    let q0 = pl[i * ns + ss] as usize;
+                    let q1 = q0 + nd as usize * ww - x * ww;
+                    pl[i * ns + ss] = q1 as u32;
+                    let a = qz.cls[ss * vt + q0] as usize;
+                    let b = qz.cls[ss * vt + q1] as usize;
+                    if a == b {
+                        continue;
+                    }
+                    let h = h_of(ss);
+                    cc[ss * vt + a] -= 1;
+                    if cc[ss * vt + a] == 0 {
+                        for &p in &qz.memb[ss * vt + a * h..ss * vt + a * h + h] {
+                            toggle(ss * vt + p as usize, cf[ss * vt + p as usize] == 0, &mut unc, &mut pos);
+                        }
+                    }
+                    cc[ss * vt + b] += 1;
+                    if cc[ss * vt + b] == 1 {
+                        for &p in &qz.memb[ss * vt + b * h..ss * vt + b * h + h] {
+                            toggle(ss * vt + p as usize, false, &mut unc, &mut pos);
+                        }
+                    }
+                }
+                lead[i * k + c] = nd;
+            } else {
+                let f = row - m;
+                let x = free[f * k + c] as usize;
+                for &(ss, ww) in &qz.inc[c] {
+                    let (ss, ww) = (ss as usize, ww as usize);
+                    let q0 = pf[f * ns + ss] as usize;
+                    let q1 = q0 + nd as usize * ww - x * ww;
+                    if q0 == q1 {
+                        continue;
+                    }
+                    pf[f * ns + ss] = q1 as u32;
+                    cf[ss * vt + q0] -= 1;
+                    if cf[ss * vt + q0] == 0 && cc[ss * vt + qz.cls[ss * vt + q0] as usize] == 0 {
+                        toggle(ss * vt + q0, true, &mut unc, &mut pos);
+                    }
+                    cf[ss * vt + q1] += 1;
+                    toggle(ss * vt + q1, false, &mut unc, &mut pos);
+                }
+                free[f * k + c] = nd;
+            }
+            tabu[row * k + c] = step + tenure;
+            if unc.len() < best {
+                best = unc.len();
+                last = step;
+            }
+        }
+        out.best_uncovered = 0;
+        let mut a = coset_array(k, vu, d, gens, &lead, m);
+        for f in 0..r {
+            a.push_row(&free[f * k..f * k + k]);
+        }
+        out.array = Some(a);
+        break;
+    }
+    out.steps = step;
+    out.work = work;
+    out
+}
+
 /// Zero-column counts worth trying for a balanced `d`-dimensional generator
 /// on `k` columns, in order: `k mod P` when it is not 0 (the other columns
 /// then repeat each of the `P` projective points equally often; CA(32; 4, 13,
@@ -702,6 +995,23 @@ mod tests {
         assert!(portfolio(4, 13, 4, 300).is_empty()); // 4 is not prime
         let a = run_job(4, 13, 2, Job { d: 2, zeros: 1 }, 40, 16, 200_000_000, &mut Rng::new(1), &mut NoStop).unwrap();
         assert_eq!(a.rows(), 32);
+    }
+
+    #[test]
+    fn coset_union_plus_free_rows() {
+        let gens = balanced_generator(13, 2, 2, 1);
+        // r = 0 is the plain coset union; r = 1 adds one row with no structure.
+        for (r, rows) in [(0, 32), (1, 33)] {
+            let res = leaders_rows_tabu_run(4, 13, 2, &gens, 8, r, u64::MAX, 100_000_000, 8, &mut Rng::new(3), &mut NoStop);
+            let a = res.array.unwrap();
+            assert_eq!(a.rows(), rows);
+            assert!(verify_uniform(&a, 4).ok());
+        }
+        // Ternary, strength 3: 4 cosets of a balanced [6,1] code plus 3 free rows.
+        let g = balanced_generator(6, 3, 1, 0);
+        let res = leaders_rows_tabu_run(3, 6, 3, &g, 10, 3, u64::MAX, 200_000_000, 8, &mut Rng::new(1), &mut NoStop);
+        let a = res.array.expect("CA(33;3,6,3) as 10 cosets + 3 rows");
+        assert!(verify_uniform(&a, 3).ok());
     }
 
     #[test]

@@ -47,6 +47,9 @@
 #               byte for byte on hazard-free files, and on all files touch
 #               exactly the named section (git's scanner is measured too)
 #             - 300,000 mutated/random inputs without a panic, linear time
+#             - lint and doctor take linear time on 11 large shapes (insteadOf
+#               rules, url sections, shadowed keys, bad values, alias chains,
+#               credential helpers, ...)
 #             - choice values: lint's BadValue matches git 2.43 and 2.52.0
 #               on every probe of the keys whose values are a list of
 #               words (research/gitconfig/enums)
@@ -99,6 +102,24 @@
 #               values git 2.43 and 2.52.0 refused when signing, of 26
 #               signing setups each (research/gitconfig/signing); doctor
 #               quotes git's own messages for signing that cannot work
+#             - merge tools: lint::TOOLS is exactly the tools git 2.43 and
+#               2.52.0 list for git mergetool and git difftool, with the
+#               programs each looks for (research/gitconfig/tools); doctor
+#               reports unknown tools and missing programs in git's words
+#             - report formats: lint --format json and github give the same
+#               findings as the text format (file, line, kind, message),
+#               with every severity and the escapes each format needs
+#             - fix: on 40,000 random and mutated configs, each repair is
+#               confirmed by lint, git reads every other entry as before,
+#               a second run repairs nothing, and repairs take linear time
+#             - tls files: of 72 configurations run against a local HTTPS
+#               server and HTTPS proxies on git 2.43 (GnuTLS) and 2.52.0
+#               (OpenSSL), lint::path_key holds the CA file, certificate,
+#               key, pinned key and the proxy's files git dies on, in the
+#               TLS library's words, the cookie file it ignores, and what
+#               rescues them; the proxy's files are not expanded (`~/`
+#               stays, LiteralPath); http.sslBackend takes one library's
+#               names, and lint reports every value (research/gitconfig/ssl)
 #             - path keys: lint::path_key holds the path-valued keys git
 #               2.43 and 2.52.0 die on or ignore when the path is missing,
 #               as recorded (research/gitconfig/paths), and the keys where
@@ -152,7 +173,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|signing|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|signing|merge tools|report formats|fix|tls files|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 
