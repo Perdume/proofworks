@@ -165,14 +165,13 @@ and npm 8 lockfiles omit the name of a workspace whose name equals its folder.
 The oracle reads each lockfile with the manifests the lockfile itself records,
 which is what lockdiff can know.
 
-npm's bundled-dependency search (`Node#getBundler`) is quadratic and runs even
-when nothing is bundled: npm 12 takes 9.5 s to read a synthetic 4,000-package
-lockfile, lockdiff 40 ms. lockdiff skips the search when no package bundles
-and searches only below packages that do (both exact). For a hostile file (a
-root that bundles a package everything depends on) it stops after 20 million
-steps, takes the `inBundle` flag the lockfile records for the remaining
-packages, and says so in a note. Real lockfiles need far less: the 65 bundling
-lockfiles of the corpus below (up to 661 bundled packages) all match npm.
+The bundled-dependency search (`Node#getBundler`, once per package) is
+skipped when no package bundles and runs only below packages that do (both
+exact). For a hostile file (a root that bundles a package everything depends
+on) lockdiff stops after 20 million steps, takes the `inBundle` flag the
+lockfile records for the remaining packages, and says so in a note. Real
+lockfiles need far less: the 65 bundling lockfiles of the corpus below (up to
+661 bundled packages) all match npm.
 
 ## Verification
 

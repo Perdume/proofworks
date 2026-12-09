@@ -321,9 +321,9 @@ fn scales_linearly() {
     assert!(ratio < 9.0, "16k/4k time ratio {ratio:.1}: superlinear");
 }
 
-/// npm's bundled-dependency search is quadratic when the root bundles a
-/// package everything depends on. lockdiff searches exactly as npm does up to
-/// a step budget, then says so in a note instead of running for minutes.
+/// A root that bundles a package everything depends on makes the
+/// bundled-dependency search long. lockdiff searches exactly up to a step
+/// budget, then says so in a note.
 #[test]
 fn bundle_search_is_bounded() {
     let bundle = |n| {
