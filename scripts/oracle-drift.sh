@@ -33,7 +33,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
+  base32 base85 cbor checkdigit checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
   hexguard httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
@@ -365,6 +365,16 @@ recipe() {
     ;;
   httpdate) go_then_py research/round42/httpdate crates/httpdate/tests/corpus.rs ;;
   checksum) go_then_py research/round43/checksum crates/checksum/tests/corpus.rs ;;
+  checkdigit)
+    # python-stdnum 2.2 (research/checkdigit/oracle/requirements.txt) and the formulas in gen.py
+    # re-derive the validation corpus and every profile count (Python brute force + pair-state program).
+    need_python
+    need_net pypi.org files.pythonhosted.org
+    stage research/checkdigit
+    py_venv research/checkdigit/oracle/requirements.txt
+    expect crates/checkdigit/tests/data/oracle.tsv crates/checkdigit/tests/data/profiles.tsv
+    run research/checkdigit/oracle python3 -I gen.py
+    ;;
   uriref) go_then_py research/round41/uriref crates/uriref/tests/corpus.rs ;;
 
   cbor)
