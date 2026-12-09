@@ -37,8 +37,7 @@ because it looks strict.** Run the value through the readers, then report what t
          "result": "127.0.0.1 port 80"
    ```
 
-   The devfacts MCP server does not carry these checks, and there is no MCP tool for
-   multipart bodies or tar archives yet.
+   There is no MCP tool for multipart bodies or tar archives yet.
 2. **The `proofkit` CLI**, and for request bodies and archives `multiguard` and `tarsync`.
    Each is one binary without dependencies. If one is missing and `cargo` is available:
 

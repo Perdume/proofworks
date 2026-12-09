@@ -23,6 +23,15 @@ Each devfacts tool answers from an engine of this workspace that is checked agai
 
 ## Install and register
 
+The same tools are part of the [proofkit](../proofkit) MCP server, next to proofkit's parser checks, so one server and one binary carry both. That is the way to install them:
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks proofkit
+claude mcp add proofkit -- proofkit mcp          # Claude Code
+```
+
+The `devfacts` binary serves only these tools and stays for setups that already register it:
+
 ```sh
 cargo install --git https://github.com/Perdume/proofworks devfacts
 claude mcp add devfacts -- devfacts mcp          # Claude Code
