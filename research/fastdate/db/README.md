@@ -32,4 +32,9 @@ make -C crates/fastdate verify-full   # includes the full rerun
 python3 research/fastdate/db/extract.py --check   # needs network: excerpts == the releases
 /tmp/fastdate-db/target/release/fastdate-db sample 3000 > /tmp/sample.tsv
 python3 research/fastdate/db/product_check.py /tmp/sample.tsv --sqlite /path/to/sqlite3-3.55.0
+# undefined behaviour: every file with -fsanitize=undefined, PostgreSQL without -fwrapv,
+# DuckDB with clang++ (g++ under UBSan runs the 400-year loops, hours per pass)
+FASTDATE_DB_CXX=clang++ research/fastdate/db/build.sh --ubsan
+/tmp/fastdate-db-ubsan/target/release/fastdate-db full > /tmp/ubsan.txt 2> /tmp/ubsan.err
+diff /tmp/ubsan.txt research/fastdate/db/results/full.txt; grep 'runtime error' /tmp/ubsan.err
 ```

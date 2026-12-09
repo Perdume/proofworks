@@ -175,7 +175,9 @@ every microsecond of the day). Details, commands and hashes:
 
 The excerpts agree with the running servers (PostgreSQL 16.15, SQLite 3.55.0,
 DuckDB 2.0.1) on 3,000 random inputs per check plus every range end, both
-directions.
+directions. Run again with `-fsanitize=undefined` on every input (PostgreSQL
+without `-fwrapv`), no excerpt reports undefined behaviour inside any of these
+ranges.
 
 `fastdate::db` turns the verified ranges into a library and the
 `fastdate db-check` command: for a date, whether each database stores it, the

@@ -143,7 +143,22 @@ mariadb   rejected: no 0000-02-29 (MariaDB's isleap(0) is false)
 
 ## Undefined behaviour
 
-UBSAN_SECTION
+Every check above ran again with `-fsanitize=undefined` (recoverable): the C
+files with gcc 13, PostgreSQL without `-fwrapv` so that overflow its `-fwrapv`
+would make defined is still reported, and DuckDB with clang++ 18 (g++ under
+UBSan runs `ExtractYearOffset`'s 400-year loops at about 12 µs a call, hours per
+pass). About 5 minutes for PostgreSQL and SQLite, 76 minutes for DuckDB and
+MariaDB (`README.md` has the commands).
+
+| excerpts | reports inside the documented ranges and the larger intervals where the tables above say the conversions are right | elsewhere |
+|---|---|---|
+| PostgreSQL | none | only for dates around 5884324 BC (Julian days next to `INT_MIN`), outside every range above |
+| SQLite | none | none |
+| DuckDB | none | none |
+| MariaDB | none | only for dates after 5883516-10-28, outside every range above |
+
+The UBSan build's DuckDB and MariaDB output equals `results/full.txt` line for
+line, so a second compiler gives the same answer on every one of those inputs.
 
 ## Gates
 

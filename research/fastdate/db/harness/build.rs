@@ -2,12 +2,13 @@
 // builds with, into one static library. No cc crate: plain compiler calls.
 //
 //   FASTDATE_DB_DIR     research/fastdate/db (set by build.sh)
-//   FASTDATE_DB_UBSAN=1 -fsanitize=undefined, recoverable, every file with gcc/g++,
+//   FASTDATE_DB_UBSAN=1 -fsanitize=undefined, recoverable, the C files with gcc,
 //                       and no -fwrapv for PostgreSQL (so overflow that -fwrapv
-//                       makes defined is still reported)
+//                       makes defined is still reported); linked with gcc's libubsan
 //   FASTDATE_DB_CXX     compiler for the DuckDB excerpt (default clang++, whose
 //                       optimizer turns ExtractYearOffset's 400-year loops into
-//                       a closed form; g++ runs them, ~100x slower at the range ends)
+//                       a closed form; g++ runs them, ~100x slower at the range ends;
+//                       with FASTDATE_DB_UBSAN the default is g++)
 use std::env;
 use std::path::PathBuf;
 use std::process::Command;
@@ -22,11 +23,7 @@ fn main() {
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let ubsan = env::var("FASTDATE_DB_UBSAN").map(|v| v == "1").unwrap_or(false);
     let have = |c: &str| Command::new(c).arg("--version").output().map(|o| o.status.success()).unwrap_or(false);
-    let cxx = if ubsan {
-        "g++".to_string()
-    } else {
-        env::var("FASTDATE_DB_CXX").unwrap_or_else(|_| if have("clang++") { "clang++".into() } else { "g++".into() })
-    };
+    let cxx = env::var("FASTDATE_DB_CXX").unwrap_or_else(|_| if ubsan || !have("clang++") { "g++".into() } else { "clang++".into() });
     for v in ["FASTDATE_DB_DIR", "FASTDATE_DB_UBSAN", "FASTDATE_DB_CXX"] {
         println!("cargo:rerun-if-env-changed={v}");
     }
@@ -58,6 +55,6 @@ fn main() {
     if ubsan {
         println!("cargo:rustc-link-lib=dylib=ubsan");
     }
-    println!("cargo:rustc-env=FASTDATE_DB_BUILD={}", if ubsan { "ubsan (gcc/g++, PostgreSQL without -fwrapv)" } else { "release" });
+    println!("cargo:rustc-env=FASTDATE_DB_BUILD={}", if ubsan { "ubsan (PostgreSQL without -fwrapv)" } else { "release" });
     println!("cargo:rustc-env=FASTDATE_DB_CXX_USED={cxx}");
 }
