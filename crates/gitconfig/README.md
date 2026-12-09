@@ -122,6 +122,12 @@ color (`BadColor`), `#rgb` that git before 2.46 dies on (`ShortHexColor`),
 a `color.grep.<slot>` typo, which kills `git log` (`UnknownGrepColor`),
 and an unquoted `#rrggbb` that git reads as a comment (`CommentedHexColor`).
 
+`lint` reports a value git's own parser rejects (`BadValue`) for 149 keys
+git reads as booleans or numbers (`core.fileMode = flase` stops every git
+command), measured on git 2.43 (FINDINGS.md §10), and a `merge.verbosity`
+outside 0 to 5, which makes `git merge` abort and leave `.git/index.lock`
+(`MergeVerbosityAbort`).
+
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
 whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores
 because their URL does not parse (`[http "example.com"]`).
