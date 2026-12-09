@@ -1,0 +1,5 @@
+# SeqCAN(3,9) >= 9: research/seqcov/sca_cnf.py 8 9 (defaults), kissat UNSAT + drat-trim VERIFIED
+cnf_sha256 0ac023c3c8895bc3
+vars 3408
+clauses 8772
+# kissat 4.0.4 (pinned commit in build_solvers.sh): 146-197 s on this VM with 4 jobs in parallel

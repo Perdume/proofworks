@@ -1,0 +1,12 @@
+# SCA(9; 3, 10)
+# exact: SeqCAN(3,v) for 5 <= v <= 10: Brain et al. ASP optimality (Table I) and Chee et al. 2013; v = 3, 4: 3! (Chee et al. 2013)
+# source: research/seqcov/sca_cnf.py + kissat (SAT model)
+0 1 2 3 4 5 6 7 8 9
+6 5 4 9 7 1 8 2 3 0
+7 4 5 3 2 1 0 9 8 6
+2 9 5 8 4 1 7 6 0 3
+3 7 6 8 1 4 9 5 0 2
+1 0 9 8 7 6 5 4 3 2
+9 4 6 3 2 0 8 7 1 5
+8 5 6 2 0 3 9 1 7 4
+8 7 9 3 0 2 6 5 4 1
