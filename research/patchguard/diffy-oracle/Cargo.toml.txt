@@ -1,0 +1,9 @@
+[package]
+name = "diffy-oracle"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+diffy = "=0.4.2"
+
+[workspace]
