@@ -1,0 +1,181 @@
+"""Build the HD tables of RESULTS.md from the witness files and search logs.
+
+    python3 -I table.py            # print the markdown tables
+    python3 -I table.py --write    # put them in RESULTS.md and crates/checksum/README.md
+    python3 -I table.py --check    # exit 1 if those files do not contain them
+
+For each generator, L_w (smallest degree of a weight-w multiple with lowest
+term x^0) is known as an interval [lo, hi]:
+  w = 2        the order of x (orders.py), exact;
+  witness      witnesses/<name>_w<w>.txt: hi = its degree, and lo = hi because
+               the search that found it enumerated every degree below its bound;
+  log only     logs/<name>_w<w>.log "none of degree < N": lo = N, hi = inf;
+  odd w        impossible when (x+1) divides g: lo = hi = inf;
+  proof        PROVEN below (ECMA weight 6, see RESULTS.md);
+  nothing      lo = w - 1 (a weight-w polynomial has degree >= w - 1).
+Koopman's entry for HD = h is min(L_2..L_{h-1}) - 64, so it is exact when the
+lower and upper ends agree, and an interval (witness above, search below)
+otherwise.
+"""
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gf2  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+INF = float("inf")
+POLYS = [  # name, title, normal form, highest HD tabulated
+    ("ecma", "ECMA-182 (CRC-64/XZ, Go `crc64.ECMA`)", 0x42F0E1EBA9EA3693, 17),
+    ("jones", "Jones (CRC-64/REDIS)", 0xAD93D23594C935A9, 17),
+    ("nvme", "Rocksoft (CRC-64/NVME)", 0xAD93D23594C93659, 17),
+    ("iso", "ISO 3309 (CRC-64/GO-ISO)", 0x1B, 5),  # Koopman's row stops at HD=5 too
+]
+SHORT = {"ecma": "XZ / ECMA-182", "jones": "Redis / Jones", "nvme": "NVMe", "iso": "Go ISO"}
+PROVEN = {("ecma", 6): 65534}
+MAXW = 16
+
+
+def koopman():
+    rows = {}
+    for line in open(os.path.join(HERE, "koopman64.tsv")):
+        if line.startswith("#") or not line.strip():
+            continue
+        k, normal, name, cls, hd, entry, status = line.rstrip("\n").split("\t")
+        if k == "koopman":
+            continue
+        rows.setdefault(int(normal, 16), {})[int(hd)] = (entry, status)
+    return rows
+
+
+def witness(name, w):
+    """(degree, exhaustive bound) of witnesses/<name>_w<w>.txt, or None."""
+    p = os.path.join(HERE, "witnesses", f"{name}_w{w}.txt")
+    if not os.path.exists(p):
+        return None
+    for line in open(p):
+        if line.startswith("poly="):
+            kv = dict(x.split("=", 1) for x in line.split())
+            return int(kv["degree"]), int(kv["bound"])
+    return None
+
+
+def logbound(name, w):
+    p = os.path.join(HERE, "logs", f"{name}_w{w}.log")
+    if not os.path.exists(p):
+        return None
+    ns = [int(m.group(1)) for m in re.finditer(r"\(none of degree < (\d+)\)", open(p).read())]
+    return max(ns) if ns else None
+
+
+def lengths(name, poly):
+    g = gf2.full(poly)
+    even = bin(g).count("1") % 2 == 0
+    out = {2: (gf2.order(g), gf2.order(g), "order of x")}
+    for w in range(3, MAXW + 1):
+        if even and w % 2:
+            out[w] = (INF, INF, "odd weight, (x+1) | g")
+            continue
+        wb = witness(name, w)
+        if wb is not None and wb[1] > wb[0]:
+            out[w] = (wb[0], wb[0], f"[witness](witnesses/{name}_w{w}.txt), exhaustive below {wb[1]:,}")
+        elif wb is not None:  # a witness, but the search has not reached its degree
+            b = logbound(name, w) or (w - 1)
+            out[w] = (b, wb[0], f"[witness](witnesses/{name}_w{w}.txt); [search](logs/{name}_w{w}.log) none below {b:,}")
+        elif (name, w) in PROVEN:
+            out[w] = (PROVEN[(name, w)], INF, "proof")
+        else:
+            b = logbound(name, w)
+            if b is not None:
+                out[w] = (b, INF, f"[search](logs/{name}_w{w}.log), none below {b:,}")
+            else:
+                out[w] = (w - 1, INF, "not searched")
+    return out
+
+
+def fmt(x):
+    return "inf" if x == INF else f"{x:,}"
+
+
+def cells(L, top):
+    """[(hd, cell text, kind)] for HD = 3 .. top."""
+    out = []
+    lo, hi = INF, INF
+    for h in range(3, top + 1):
+        lo = min(lo, L[h - 1][0])
+        hi = min(hi, L[h - 1][1])
+        if lo == hi:
+            cell, kind = fmt(lo - 64), "exact"
+        elif hi == INF:
+            cell, kind = f">= {fmt(lo - 64)}", "lower bound"
+        elif lo - 64 < 1:
+            cell, kind = f"<= {fmt(hi - 64)}", "upper bound"
+        else:
+            cell, kind = f"{fmt(lo - 64)} .. {fmt(hi - 64)}", "interval"
+        out.append((h, cell, kind))
+    return out
+
+
+def render_readme():
+    cols = [(SHORT[name], cells(lengths(name, poly), top)) for name, title, poly, top in POLYS]
+    md = ["| HD | " + " | ".join(c for c, _ in cols) + " |", "|---:|" + "---:|" * len(cols)]
+    for i in range(MAXW - 1):
+        md.append(f"| {i + 3} | " + " | ".join(cs[i][1] if i < len(cs) else "" for _, cs in cols) + " |")
+    return "\n".join(md)
+
+
+def render():
+    kp = koopman()
+    md = []
+    for name, title, poly, top in POLYS:
+        L = lengths(name, poly)
+        md.append(f"### {title}: `0x{poly:016x}`\n")
+        md.append("| HD | longest data word (bits) | | Koopman 2019 |")
+        md.append("|---:|---:|---|---:|")
+        for h, cell, kind in cells(L, top):
+            k = kp.get(poly, {}).get(h)
+            if k is None:
+                kc = "not listed"
+            else:
+                entry, status = k
+                kc = {"exact": entry, "exact-bold": f"**{entry}**", "bound>=": f">= {entry}",
+                      "open": "?", "open>=": f"? (>= {entry})"}[status]
+                if entry and entry.isdigit():
+                    kc = kc.replace(entry, f"{int(entry):,}")
+            md.append(f"| {h} | {cell} | {kind} | {kc} |")
+        md.append("")
+        md.append("| w | L_w (min. degree) | evidence |")
+        md.append("|---:|---:|---|")
+        for w in range(2, top):
+            a, b, src = L[w]
+            v = fmt(a) if a == b else (f">= {fmt(a)}" if b == INF else f"{fmt(a)} .. {fmt(b)}")
+            md.append(f"| {w} | {v} | {src} |")
+        md.append("")
+    return "\n".join(md)
+
+
+BEGIN, END = "<!-- table.py begin -->", "<!-- table.py end -->"
+TARGETS = [  # file, renderer
+    (os.path.join(HERE, "RESULTS.md"), render),
+    (os.path.join(HERE, "..", "..", "crates", "checksum", "README.md"), render_readme),
+]
+stale = []
+for path, fn in TARGETS:
+    text = fn().strip()
+    cur = open(path).read()
+    head, rest = cur.split(BEGIN, 1)
+    got, tail = rest.split(END, 1)
+    if "--write" in sys.argv:
+        open(path, "w").write(head + BEGIN + "\n\n" + text + "\n\n" + END + tail)
+        print(f"wrote the table in {os.path.relpath(path, HERE)}")
+    elif "--check" in sys.argv:
+        if got.strip() != text:
+            stale.append(os.path.relpath(path, HERE))
+    else:
+        print(text + "\n")
+if stale:
+    print("stale tables in " + ", ".join(stale) + ": run python3 -I research/checksum-hd/table.py --write")
+    sys.exit(1)
+if "--check" in sys.argv:
+    print("the HD tables in RESULTS.md and crates/checksum/README.md match the witness files and logs")

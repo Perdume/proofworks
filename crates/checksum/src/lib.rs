@@ -1,18 +1,24 @@
 //! Zero-dependency data checksums: **CRC-32** (IEEE 802.3), **CRC-32C**
-//! (Castagnoli), **Adler-32** and **CRC-64/XZ** (ECMA-182).
+//! (Castagnoli), **Adler-32**, and four **CRC-64**s: CRC-64/XZ (ECMA-182),
+//! CRC-64/NVME, CRC-64/REDIS (Jones) and CRC-64/GO-ISO.
 //!
 //! These are the integrity checks that sit under everyday formats: CRC-32 in
 //! gzip, zlib and PNG; CRC-32C in iSCSI, SCTP, ext4 and Btrfs (and the SSE4.2
 //! `crc32` instruction); Adler-32 in the zlib stream header; CRC-64/XZ in the
-//! `.xz` container. This crate computes all four and matches the reference
+//! `.xz` container and Go's `crc64.ECMA`; CRC-64/NVME in NVMe end-to-end data
+//! protection; CRC-64/REDIS in Redis RDB files; CRC-64/GO-ISO in Go's
+//! `crc64.ISO`. This crate computes all of them and matches the reference
 //! implementations bit for bit:
 //!
-//! | function      | == zlib / Go              | `"123456789"` check value |
-//! |---------------|---------------------------|---------------------------|
-//! | [`crc32`]     | `zlib.crc32`, IEEE table  | `0xcbf43926`              |
-//! | [`crc32c`]    | Go `crc32.Castagnoli`     | `0xe3069283`              |
-//! | [`adler32`]   | `zlib.adler32`            | `0x091e01de`              |
-//! | [`crc64_xz`]  | Go `crc64.ECMA`           | `0x995dc9bbdf1939fa`      |
+//! | function          | == zlib / Go / spec                 | `"123456789"` check value |
+//! |-------------------|-------------------------------------|---------------------------|
+//! | [`crc32`]         | `zlib.crc32`, IEEE table            | `0xcbf43926`              |
+//! | [`crc32c`]        | Go `crc32.Castagnoli`               | `0xe3069283`              |
+//! | [`adler32`]       | `zlib.adler32`                      | `0x091e01de`              |
+//! | [`crc64_xz`]      | Go `crc64.ECMA`                     | `0x995dc9bbdf1939fa`      |
+//! | [`crc64_nvme`]    | NVMe (Rocksoft polynomial)          | `0xae8b14860a799888`      |
+//! | [`crc64_redis`]   | Redis `crc64` (Jones polynomial)    | `0xe9c6d914c4b8d9ca`      |
+//! | [`crc64_go_iso`]  | Go `crc64.ISO`                      | `0xb90956c775a41001`      |
 //!
 //! The check value for a given algorithm (its CRC over the nine ASCII bytes
 //! `123456789`) is the standard way a third party confirms an implementation in
@@ -20,13 +26,16 @@
 //!
 //! Two shapes are offered for each algorithm: a one-shot free function, and an
 //! incremental [`Hasher`]-style struct ([`Crc32`], [`Crc32c`], [`Adler32`],
-//! [`Crc64Xz`]) whose `update` can be called repeatedly. Feeding the input in
-//! any number of chunks gives the same result as one call — a property this
-//! crate tests exhaustively.
+//! [`Crc64Xz`], [`Crc64Nvme`], [`Crc64Redis`], [`Crc64GoIso`]) whose `update`
+//! can be called repeatedly. Feeding the input in any number of chunks gives
+//! the same result as one call — a property this crate tests exhaustively.
 //!
-//! The crate is `#![no_std]`, forbids non-memory-safe code, allocates nothing,
-//! and has zero external dependencies. Tables are built at compile time with
-//! `const fn`, so there is no runtime initialization.
+//! The checksums are `#![no_std]`, forbid non-memory-safe code, allocate
+//! nothing, and have zero external dependencies. Tables are built at compile
+//! time with `const fn`, so there is no runtime initialization. With the
+//! default `std` feature, the `hd` module measures the Hamming distance of
+//! any CRC polynomial (up to 64 bits) by data length, and knows the measured
+//! profiles of the four CRC-64s (research/checksum-hd).
 //!
 //! # Empty-input values (a classic source of bugs)
 //!

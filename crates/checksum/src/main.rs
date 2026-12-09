@@ -210,7 +210,7 @@ fn cmd_hd(args: Vec<String>) -> i32 {
                         let _ = writeln!(out, "  HD>={:<3} up to {k} bits; {} flipped bits at {} go undetected from {} bits", e.hd, w.len(), exps_str(w), k + 1);
                     }
                     _ => {
-                        let _ = writeln!(out, "  HD>={:<3} at least up to {} bits{}", e.hd, e.at_least, if e.at_least < o.max_len { " (budget reached)" } else { "" });
+                        let _ = writeln!(out, "  HD>={:<3} at least up to {} bits{}", e.hd, e.at_least, if e.at_least < o.max_len { " (search stopped here: --budget, or the end of the research table)" } else { "" });
                     }
                 }
             }

@@ -32,9 +32,14 @@ def witness(name, w):
     p = os.path.join(HERE, "witnesses", f"{name}_w{w}.txt")
     if not os.path.exists(p):
         return None
+    exact = False
     for line in open(p):
+        if line.startswith("poly="):
+            kv = dict(x.split("=", 1) for x in line.split())
+            exact = int(kv["bound"]) > int(kv["degree"])
         if line.startswith("exps="):
-            return [int(x) for x in line[5:].split(",")]
+            # only a witness whose search covered every lower degree is exact
+            return [int(x) for x in line[5:].split(",")] if exact else None
     return None
 
 

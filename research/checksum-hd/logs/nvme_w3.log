@@ -1,0 +1,5 @@
+### 2026-12-09T16:52:30Z $ hdsearch tri 0xad93d23594c93659 64 6000000000 4 3
+tri N=6000000000 passes=16 threads=4
+HIT w=3 D=3279135667 exps=0,1417578363,3279135667
+FOUND weight<=3 count=2 min_degree=3279135667
+RESULT poly=0xad93d23594c93659 width=64 w=3 N=6000000000 L_w=3279135667 (exact: every weight<=3 multiple of degree < 6000000000 enumerated) secs=411.1
