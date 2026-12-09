@@ -1,0 +1,24 @@
+# WASM timing harness for kanon (not a workspace member, not shipped). Builds kanon for
+# wasm32-unknown-unknown behind a minimal export surface so node can time what a page
+# would run: CSV text -> columns -> Data::new -> search. `bench.mjs` drives it;
+# `make verify-full` in crates/kanon runs both.
+[package]
+name = "kanon-wasmbench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+kanon = { path = "../../../crates/kanon", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]
