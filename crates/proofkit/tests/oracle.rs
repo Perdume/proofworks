@@ -133,3 +133,54 @@ fn json_is_accepted_by_whom_the_reports_say() {
     assert!(all > 500 && python_only > 500 && go_refuses > 100 && none > 1500, "the corpus no longer exercises the checks: {all} read by all, {python_only} by Python only, {go_refuses} refused by Go, {none} refused by all");
     println!("oracle: {} JSON documents: check json and scan say who accepts each as Python, Go and Node do ({all} read by all three, {python_only} by Python only, {go_refuses} refused by Go alone, {none} refused by all three)", all + python_only + go_refuses + none);
 }
+
+const SH_BARE_WORDS: &str = include_str!("data/sh-bare-words.tsv");
+
+/// `tests/data/sh-bare-words.tsv` records, for 8,317 words made only of
+/// characters that need no quoting, which of dash, bash and zsh read the bare
+/// word differently from the quoted one: as an argument, and as the name of
+/// the command (`research/proofkit/sh-bare-words/record.py` writes it).
+/// `sh quote` must put quotes around exactly those, in exactly that place.
+#[test]
+fn sh_quote_quotes_the_bare_words_shells_misread_and_no_others() {
+    let (mut words, mut anywhere, mut first_only, mut aliases) = (0, 0, 0, 0);
+    for line in SH_BARE_WORDS.lines().filter(|line| !line.starts_with('#')) {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [word, as_argument, as_command] = fields[..] else { panic!("malformed corpus line {line:?}") };
+        // `mksh(alias)`: the word is an alias that shell defines by itself.
+        // Quotes would switch the alias off, and sh quote leaves it alone.
+        let by_alias = as_command.split(',').filter(|shell| shell.ends_with("(alias)")).count();
+        let (misread_as_argument, misread_as_command) = (as_argument != "-", as_command != "-" && by_alias < as_command.split(',').count());
+        aliases += usize::from(by_alias > 0 && !misread_as_command);
+        let argument = proofkit::shell::join(&["printf".to_string(), word.to_string()]);
+        let command = proofkit::shell::join(&[word.to_string(), "x".to_string()]);
+        let quoted_as_argument = match argument.strip_prefix("printf ") {
+            Some(bare) if bare == word => false,
+            Some(quoted) if quoted == format!("'{word}'") => true,
+            _ => panic!("{word:?} as an argument became {argument:?}"),
+        };
+        let quoted_as_command = match command.strip_suffix(" x") {
+            Some(bare) if bare == word => false,
+            Some(quoted) if quoted == format!("'{word}'") => true,
+            _ => panic!("{word:?} as the command became {command:?}"),
+        };
+        assert_eq!(proofkit::shell::quote(word), if quoted_as_argument { format!("'{word}'") } else { word.to_string() });
+        // Whatever is misread as an argument is misread as the command too.
+        assert!(misread_as_command || !misread_as_argument, "{word:?}");
+        if word == "=" {
+            // The one word quoted although no shell minds: every word that
+            // starts with `=` is, and zsh leaves only this one alone.
+            assert!(quoted_as_argument && quoted_as_command && !misread_as_command);
+            continue;
+        }
+        assert_eq!(quoted_as_argument, misread_as_argument, "{word:?} as an argument: read differently by {as_argument}");
+        assert_eq!(quoted_as_command, misread_as_command, "{word:?} as the command: read differently by {as_command}");
+        words += 1;
+        anywhere += usize::from(misread_as_argument);
+        first_only += usize::from(misread_as_command && !misread_as_argument);
+    }
+    assert!(words > 9000 && anywhere > 300 && first_only > 1400 && aliases > 10, "the corpus no longer exercises sh quote: {words} words, {anywhere} misread anywhere, {first_only} only as the command, {aliases} aliases");
+    println!(
+        "oracle: {words} words of harmless characters: sh quote quotes exactly those that dash, bash, zsh, ksh93, mksh, busybox sh or yash misread ({anywhere} anywhere on the line, {first_only} only as the first word), and leaves {aliases} names of aliases to the shell that defines them"
+    );
+}

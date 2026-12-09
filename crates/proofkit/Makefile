@@ -17,7 +17,11 @@
 #               research/proofkit/git-index.sh). Who accepts a JSON document
 #               (all, Python alone, all but Go, none) is what CPython, Go and
 #               Node did on 4,000 documents (tests/data/json-accept.tsv,
-#               recorded by research/proofkit/json-readers/accept.py).
+#               recorded by research/proofkit/json-readers/accept.py). `sh
+#               quote` quotes exactly the bare words that dash, bash, zsh,
+#               ksh93, mksh, busybox sh or yash read as something else, of
+#               9,729 tried in each (tests/data/sh-bare-words.tsv, recorded
+#               by research/proofkit/sh-bare-words/record.py).
 #             - robustness: hostile bytes never panic a check or a scan; every
 #               report is printable (no control or direction-override
 #               characters) and valid JSON or SARIF; every canonical form

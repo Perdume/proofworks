@@ -562,6 +562,9 @@ cbf43926
 $ proofkit sh quote rm -rf 'my file; reboot'
 rm -rf 'my file; reboot'
 
+$ proofkit sh quote -- PATH=/tmp printf '%s\n' -- =ls --json
+'PATH=/tmp' printf '%s\n' -- '=ls' --json
+
 $ proofkit sh split "git commit -m 'it works'"
 git
 commit
@@ -571,7 +574,10 @@ it works
 
 - Codecs: `base64`, `base64-nopad`, `base64url`, `base64url-pad`, `base32`, `base32hex`, `hex`, `ascii85`, `base85`, `percent`, `qp`, `uu`, `punycode`.
 - Checksums: `crc32`, `crc32c`, `adler32`, `crc64-xz`, `fnv1-32`, `fnv1a-32`, `fnv1-64`, `fnv1a-64`, `fnv1-128`, `fnv1a-128`. These catch accidental corruption; none of them resists a deliberate collision.
-- `sh split` and `sh quote` read and write words exactly as a POSIX shell (and Python's `shlex`) does. Use them instead of string concatenation when a command line is built from parts you do not control.
+- `sh split` reads words as a POSIX shell (and Python's `shlex.split`) does. `sh quote` writes a line that sh (dash, busybox, yash), bash, zsh, ksh93 and mksh split back into exactly the words given, the first as the name of the command. Use them instead of string concatenation when a command line is built from parts you do not control.
+- From the first word on, everything `sh quote` is given is a word (`--`, `--json` and `--help` too), as after `env` or `sudo`. Put `--` before the words whenever they come from somewhere else: `proofkit sh quote -- "$@"`.
+- `sh quote` quotes as Python's `shlex.quote` does, and goes further in one respect. `shlex.quote` leaves a word bare when each of its characters is harmless, and some such words a shell still does not read as themselves: zsh puts the path of `ls` where `=ls` stands, every shell takes `A=b` in front of a command for an assignment and `if` for the start of a statement, and zsh runs `until x` as a loop that never ends. Which words these are was measured in seven shells (dash, bash, zsh, ksh93, mksh, busybox sh, yash) on 9,729 words, and exactly those are put in single quotes, where it matters: a word that starts with `=` anywhere, and an assignment (for ksh93 also `a.b=c`), a reserved word or a job (`%1`) when it is the first word.
+- What `sh quote` leaves to the reading shell is its aliases. Quotes would switch an alias off, and mksh has `type`, `hash` and `local` from aliases alone, so a first word that is the name of an alias stays bare: mksh reads `r` as `fc -e -`, and any shell reads what its own startup files made an alias.
 
 ## In scripts and CI
 
@@ -632,7 +638,7 @@ proofkit's own gate (`make verify.proofkit`) adds these:
 3. files and values built to exhaust a parser (millions of levels of nesting, a hundred thousand parts in one key, a comment block that never ends) end in a report, on a stack of 1 MiB;
 4. on generated `.env`, CSV, JSON and git config files that carry a marked value, no finding quotes it;
 5. the reader of git's index lists exactly what `git ls-files` lists for index files that git wrote (format versions 2, 3 and 4, SHA-1 and SHA-256), refuses a split index, and takes no damaged file for a whole one ([`research/proofkit/git-index.sh`](../../research/proofkit/git-index.sh) records them and compares the whole walk with git in a live repository);
-6. what proofkit derives itself is compared with records of the real readers: what a URL parser makes of a host string in `check ip`, with Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs)); and who accepts a JSON document at all (everybody, Python alone because of a `NaN` or `Infinity` where a value stands, everybody but Go because of a number beyond a float64, or nobody), with CPython 3.13, Go 1.24 and Node.js 22 on 4,000 documents, for `check json` and for `scan` ([`tests/data/json-accept.tsv`](tests/data/json-accept.tsv), written by [`research/proofkit/json-readers`](../../research/proofkit/json-readers));
+6. what proofkit derives itself is compared with records of the real readers: which words `sh quote` must quote although no character in them needs it, with dash 0.5, bash 5.2, zsh 5.9, ksh 93u+m, mksh R59, busybox 1.36 and yash 2.55, each given 9,729 words bare and quoted, as an argument and as the name of the command ([`tests/data/sh-bare-words.tsv`](tests/data/sh-bare-words.tsv), written by [`research/proofkit/sh-bare-words`](../../research/proofkit/sh-bare-words)); what a URL parser makes of a host string in `check ip`, with Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs)); and who accepts a JSON document at all (everybody, Python alone because of a `NaN` or `Infinity` where a value stands, everybody but Go because of a number beyond a float64, or nobody), with CPython 3.13, Go 1.24 and Node.js 22 on 4,000 documents, for `check json` and for `scan` ([`tests/data/json-accept.tsv`](tests/data/json-accept.tsv), written by [`research/proofkit/json-readers`](../../research/proofkit/json-readers));
 7. the MCP server, started as a client starts it: both generations of the protocol, every way out of the root refused (absolute paths, `..`, symbolic links), the limits of one call, no value from a file on disk in a result; and in process, tens of thousands of tool calls with generated and hostile arguments, each answered with a result inside the tool's output schema and equal to what the command line says;
 8. every console example in this README is run and compared byte for byte.
 
