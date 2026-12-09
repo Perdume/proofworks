@@ -1,0 +1,20 @@
+[package]
+name = "ignorespec"
+version = "0.1.0"
+description = "gitignore matcher that decides every path exactly as git does, with a git-generated conformance suite and a why-ignored CLI"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "ignorespec"
+path = "src/bin/ignorespec.rs"
+required-features = ["std"]
