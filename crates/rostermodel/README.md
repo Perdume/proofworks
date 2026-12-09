@@ -106,6 +106,10 @@ the model once, one id per day). `check(...).to_json()`:
 `kind` is one of `short`, `over` (cover), `forbid`, `run`, `rest`, `too_few`, `too_many`
 (count), `request`, `unfair`, `cannot`; `rule` indexes `rules` (`null` for `cannot`).
 `tally` gives per-person days per shift, working days, weekend and holiday work.
+`rostermodel check --json` writes this report on one line after `input` (the roster file),
+`ok` and `findings` (one `rostermodel/<kind>` per violation, `high` when hard), as every
+proofworks tool does ([CLI.md](../../CLI.md)); `capacity --json` adds
+`rostermodel/not-enough-people` when the bound is above 0.
 
 ## The encoding
 

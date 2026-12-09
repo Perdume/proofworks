@@ -58,7 +58,11 @@ fn cli() {
     let (code, out, _) = run(&["check", "--json", "--fragment"], "장소:본관");
     assert_eq!(code, 1);
     assert!(
-        out.starts_with("[{\"start\":6,\"end\":7,\"u16_start\":2,\"u16_end\":3,\"rule\":\"colon\""),
+        out.starts_with("{\"input\":\"-\",\"ok\":false,\"findings\":[{\"rule\":\"gongmun/colon\",\"severity\":"),
+        "{out}"
+    );
+    assert!(
+        out.contains("\"details\":[{\"start\":6,\"end\":7,\"u16_start\":2,\"u16_end\":3,\"rule\":\"colon\""),
         "{out}"
     );
     let (code, out, _) = run(&["rules", "--json"], "");

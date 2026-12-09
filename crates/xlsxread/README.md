@@ -150,8 +150,9 @@ A directory of unzipped parts works in place of the file, and `-` (or no file) r
 workbook from standard input. The tool has its own unzip (stored and deflate, CRC-checked;
 encrypted entries refused). Exit status: 0 read, 1 not a workbook xlsxread can read (not a
 ZIP, damaged XML, a missing part, a size limit), 2 a usage or I/O error. `--help`,
-`--version` and the rest follow the workspace's [command-line rules](../../CLI.md); the
-`--json` report keeps its own shape (one object for the workbook).
+`--version` and the rest follow the workspace's [command-line rules](../../CLI.md); `--json`
+is the workbook's content rather than a report, so it is one object for the workbook, not
+the rules' JSON Lines report.
 
 ## License
 
