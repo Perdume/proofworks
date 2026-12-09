@@ -37,7 +37,7 @@ make cli          # 바이너리 전부를 빌드하고 아래 규칙을 하나�
 예외는 git과 똑같이 동작하는 것이 목적인 두 도구다. [gitconfig](crates/gitconfig)는 git config의 결과 코드(0, 1, 3, 128)를,
 [ignorespec](crates/ignorespec)의 `check`/`why`는 git check-ignore의 결과 코드(0 무시됨, 1 하나도 무시 안 됨, 128 오류)를
 그대로 쓴다. 두 도구도 사용 오류만은 git의 129 대신 2로 통일했다. [satkit](crates/satkit)은 SAT 대회 관례(`solve` 10 sat,
-20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다. [seatplan](crates/seatplan) `solve`는 시간 안에 배치를 못 찾으면 3이다.
+20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다. [seatplan](crates/seatplan) `solve`는 시간 안에 배치를 못 찾으면 3이다. [hwp5read](crates/hwp5read)는 암호·배포용·보안(DRM) 문서를 3으로 따로 알린다(손상·한글 문서 아님은 1).
 
 ## 오류 메시지
 
@@ -84,7 +84,8 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`, `devfacts tools`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
 - `tablediff merge --json`은 표를 표준출력에 쓰므로 `-o`가 없으면 JSON 줄을 표준오류에 쓴다.
 - `mdparse --json`은 보고서가 아니라 파싱한 문서 트리(출력 형식)다.
-- 이번 통일 뒤에 들어온 img2pdf, inkmask, sheetdiff, sheetform, stampcut, wdiff의 `--json`은 아직 각자의 보고서 모양이다.
+- `xlsxread --json`도 보고서가 아니라 통합문서의 시트와 셀(출력 형식)이다. 실행 전체에 객체 하나(`date1904`, `sheets`)를 쓰고, 읽을 수 없는 통합문서는 종료 1과 표준오류 한 줄이다.
+- 이번 통일 뒤에 들어온 img2pdf, inkmask, sheetdiff, sheetform, stampcut의 `--json`은 아직 각자의 보고서 모양이다.
 
 `make cli`는 `--help`에 `--json`이 있는 바이너리마다 위 형식을 실제로 확인하는 사례가 있는지 본다. 사례가 없고
 위 예외 목록(`scripts/cli-conformance.py`의 `JSON_OWN`)에도 없으면 실패하므로, 새 도구는 처음부터 이 형식으로 들어온다.
@@ -124,4 +125,5 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - [dockerguard](crates/dockerguard)·[hclguard](crates/hclguard) `lint --json`: 배열 하나 대신 파일마다 한 줄(JSON Lines), rule 이름은 `dockerguard/runs-as-root`처럼 도구 접두사 + 케밥 이름(기존 코드 `DG201`은 `code` 필드에 남음).
 - [multiguard](crates/multiguard)·[tarsync](crates/tarsync)·[mimeguard](crates/mimeguard)·[urlguard](crates/urlguard)·[dataurlguard](crates/dataurlguard)·[ipresolve](crates/ipresolve) `--json`: 기존 필드는 그대로 두고 `input`, `ok`, `findings`를 추가했다. ipresolve가 `\xNN`처럼 JSON이 아닌 이스케이프를 쓰던 문제도 고쳤다.
 - 나중에 들어온 15개 도구의 `--json`: 보고서 앞에 `input`, `ok`, `findings`가 붙었다. 이름이 겹친 필드는 옮겼다(ooxmlscan `findings`→`places`, gongmun·neiscount `check`의 목록→`details`). [kmask](crates/kmask) `scan`은 파일마다 한 줄(이전엔 항목마다 한 줄)이고 개인정보를 찾으면 종료 1(이전 0). [secretmask](crates/secretmask) `--check --json`은 비밀이 있는 파일마다 한 줄이고 끝의 요약 객체가 없어졌다(요약은 표준오류). [jpegmeta](crates/jpegmeta)·[zipfix](crates/zipfix)는 읽지 못한 파일도 `{"input","ok":false,"error"}` 한 줄을 쓴다.
+- [wdiff](crates/wdiff) `--json`: `stats`, `hunks` 앞에 `input`(두 파일), `ok`(바뀐 것 없음), `findings`(바뀐 종류마다 하나, 금액·날짜·기간·비율·조항은 `high`)가 붙었다.
 - 값을 하나씩 받는 도구는 인자가 없으면 표준입력 줄을 값으로 읽는다(`fastdate conv`는 터미널에서도 인자를 받으면 바로 출력).

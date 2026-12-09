@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: jest-testmatch-bang-bracket
+expected_outcome: |
+  Explains that Jest 30 matches testMatch with picomatch, which without posix: true reads
+  [!_] as a character class of "!" or "_" (so only names starting with _ match), while
+  fast-glob passes posix: true, where [!_] means "not _". Shows it with globdiff match -d
+  picomatch4 (with and without --posix) or jest --listTests, and fixes the pattern with
+  [^_] (for example **/[^_]*.test.ts), verified the same way.
