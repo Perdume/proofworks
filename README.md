@@ -166,6 +166,12 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [fnv](crates/fnv) | FNV-1/FNV-1a 32·64·128비트, Go hash/fnv와 일치 |
 | [shlex](crates/shlex) | POSIX 셸 단어 분리 + 셸 안전 인용, Python shlex와 일치 |
 
+### 사무 문서·개인정보 (안올림: 파일을 올리지 않는 도구)
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [kpii](crates/kpii) | 검증하는 한국 개인정보 탐지기(주민·외국인번호 검증숫자·880 바코드 제외, 전화, 카드 Luhn, 계좌 문맥, 주소, 이름) + 표시제한·전체·복원 가능한 가명 가리기 |
+
 ## 검증 게이트
 
 ```sh
