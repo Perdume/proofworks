@@ -1,0 +1,6 @@
+github.com/google/uuid	v1.6.0	registry		go.mod=h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo= zip=h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=	
+golang.org/x/mod	v0.22.0	registry		go.mod=h1:6SkKJ3Xj0I0BrPOZoBy3bdMptDDU9oJrpohJ3eWZ1fY= zip=h1:D4nJWe9zXqHOmWqj4VMOJhvzj7bEZg4wEYa759z1pH4=	
+golang.org/x/text	v0.0.0-20170915032832-14c0d48ead0c	registry		go.mod=h1:NqM8EUOU14njkJ3fqMW+pc6Ldnwhi/IjpwHt7yyuwOQ=	metadata
+golang.org/x/text	v0.21.0	registry		go.mod=h1:4IBbMaMmOPCJ8SecivzSH54+73PCFmPWxNTLm+vZkEQ= zip=h1:zyQAAkrwaneQ066sspRyJaG9VNi/YJ1NfzcGB3hZ/qo=	
+rsc.io/quote	v1.5.2	registry		go.mod=h1:LzX7hefJvL54yjefDEDHNONDjII0t9xZLPXsUe+TKr0= zip=h1:w5fcysjrx7yqtD/aO+QwRjYZOKnaM9Uh2b40tElTs3Y=	
+rsc.io/sampler	v1.3.1	registry		go.mod=h1:T1hPZKmBbMNahiBKFy5HrXp6adAjACjK9JXDnKaTXpA= zip=h1:F0c3J2nQCdk9ODsNhU3sElnvPIxM/xV1c/qZuAeZmac=	

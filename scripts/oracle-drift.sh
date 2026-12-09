@@ -33,7 +33,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
+  base32 base85 cbor checkdigit checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
   hexguard httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
@@ -365,6 +365,16 @@ recipe() {
     ;;
   httpdate) go_then_py research/round42/httpdate crates/httpdate/tests/corpus.rs ;;
   checksum) go_then_py research/round43/checksum crates/checksum/tests/corpus.rs ;;
+  checkdigit)
+    # python-stdnum 2.2 (research/checkdigit/oracle/requirements.txt) and the formulas in gen.py
+    # re-derive the validation corpus and every profile count (Python brute force + pair-state program).
+    need_python
+    need_net pypi.org files.pythonhosted.org
+    stage research/checkdigit
+    py_venv research/checkdigit/oracle/requirements.txt
+    expect crates/checkdigit/tests/data/oracle.tsv crates/checkdigit/tests/data/profiles.tsv
+    run research/checkdigit/oracle python3 -I gen.py
+    ;;
   uriref) go_then_py research/round41/uriref crates/uriref/tests/corpus.rs ;;
 
   cbor)
@@ -490,20 +500,35 @@ recipe() {
     gomod research/round28/purl
     ;;
   lockdiff)
-    # npm 12's Arborist (loadVirtual) re-reads every committed lockfile,
+    # npm 12's Arborist (loadVirtual) re-reads every committed npm lockfile,
     # node-semver re-derives the change lists and version answers, and
-    # attacks.py re-derives the tampered lockfiles from the npm fixtures.
+    # attacks.py re-derives the tampered lockfiles from the npm fixtures
+    # (gen.py). cargo metadata, uv / Poetry / PDM / pip (pinned in
+    # research/lockdiff/python/requirements.txt) and go (go mod edit -json,
+    # readGoSum, go mod graph, x/mod/semver pinned in research/lockdiff/go)
+    # re-read the Cargo, Python and Go fixtures, edge cases and tampered
+    # copies, and packaging / poetry-core / x/mod / go/version re-answer the
+    # PEP 440 and Go version tables (gen_formats.py).
     need_python
     need_npm
-    need_net registry.npmjs.org
+    need_go
+    command -v cargo >/dev/null || unverified "cargo not found (cargo metadata is the Cargo.lock oracle)"
+    ORACLES+=("$(cargo --version)")
+    need_net registry.npmjs.org pypi.org files.pythonhosted.org proxy.golang.org index.crates.io static.crates.io github.com
     stage research/lockdiff crates/lockdiff/tests/data
     local f
-    for f in "$ROOT"/crates/lockdiff/tests/data/oracle/*/*.tsv "$ROOT"/crates/lockdiff/tests/data/signals/*; do
+    for f in "$ROOT"/crates/lockdiff/tests/data/oracle/*/* "$ROOT"/crates/lockdiff/tests/data/signals/* \
+      "$ROOT"/crates/lockdiff/tests/data/tampered/* "$ROOT"/crates/lockdiff/tests/data/edge/*; do
       expect "${f#"$ROOT"/}"
     done
-    expect crates/lockdiff/tests/data/changes.tsv crates/lockdiff/tests/data/semver.tsv
+    expect crates/lockdiff/tests/data/changes.tsv crates/lockdiff/tests/data/semver.tsv \
+      crates/lockdiff/tests/data/pep440.tsv crates/lockdiff/tests/data/goversions.tsv \
+      crates/lockdiff/tests/data/cargo/cargo-old-v1.lock crates/lockdiff/tests/data/cargo/cargo-old-v2.lock \
+      crates/lockdiff/tests/data/cargo/cargo-new-v3.lock
     npm_ci research/lockdiff
+    py_venv research/lockdiff/python/requirements.txt
     run research/lockdiff python3 -I gen.py
+    run research/lockdiff python3 -I gen_formats.py
     ;;
   semverreq)
     need_python

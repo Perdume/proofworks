@@ -17,6 +17,16 @@
 #               CPythons) through robots_check, half as text and half from
 #               disk; 400 fresh files through robots_check and the
 #               urllib.robotparser of the python3 on PATH
+#             - oracle: cron_schedule on cronspec's recorded cronie, robfig/cron
+#               (Kubernetes) and Quartz runs; semver_check on node-semver 7.8.6
+#               satisfies/desugar/maxSatisfying; license_check on npm
+#               spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1;
+#               k8s_quantity on apimachinery v0.37.3 parse/String()/Cmp
+#             - oracle: test_matrix check against a brute-force count over every
+#               valid row of random constrained models; generate and check
+#               against the `covarr gen` / `covarr check` command line (built
+#               into target/devfacts-oracle) and generated tables through
+#               `covarr verify` and covarr's Python verify_ca.py
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif writes nothing, the binary speaks MCP
@@ -28,14 +38,19 @@
 #
 # verify-full: the git oracles again on ten times as many trees and edits,
 # and the live robotparser oracle on ten times as many files, from a seed
-# never recorded (the current hour unless ORACLE_SEED is given).
+# never recorded (the current hour unless ORACLE_SEED is given), and
+# live-schedule: random ranges, versions, SPDX expressions and policies
+# sent to `devfacts mcp` over stdio and compared with the real npm packages
+# (needs node + npm and the npm registry on the first run), plus fresh
+# quantities and pairs labelled by the pinned apimachinery oracle (needs Go;
+# network on the first oracle build).
 
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 ORACLE_SEED ?= $(shell date +%Y%m%d%H)
 
-.PHONY: verify verify-full hygiene tools test oracle-full
+.PHONY: verify verify-full hygiene tools test oracle-full live-schedule
 
 verify: hygiene tools test
 
@@ -55,7 +70,7 @@ test:
 	$(CARGO) test -q --release -p devfacts -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(oracle|documented|protocol):.*' $(LOG)
 
-verify-full: verify oracle-full
+verify-full: verify oracle-full live-schedule
 
 FULL_LOG := $(ROOT)/target/devfacts-oracle-full.log
 oracle-full:
@@ -65,3 +80,9 @@ oracle-full:
 	DEVFACTS_ORACLE_SEED=$(ORACLE_SEED) DEVFACTS_ROBOTS_FILES=4000 \
 	  $(CARGO) test -q --release -p devfacts --test robots_oracle live -- --nocapture > $(FULL_LOG) 2>&1 || { tail -60 $(FULL_LOG); exit 1; }
 	@grep -oE 'oracle:.*' $(FULL_LOG)
+
+LIVE := $(ROOT)/research/devfacts/schedule
+live-schedule:
+	$(CARGO) build -q --release -p devfacts
+	cd $(LIVE) && npm ci --silent --no-audit --no-fund && LIVE_SEED=$(ORACLE_SEED) node live.js $(abspath $(ROOT))/target/release/devfacts 3000
+	$(LIVE)/live-k8s.sh $(ORACLE_SEED) 20000

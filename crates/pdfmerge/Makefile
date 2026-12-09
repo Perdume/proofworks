@@ -1,9 +1,8 @@
-# pdfmerge gate (product bundle: zipkit; the pdfpages engine contract is met by
-# src/engine.rs until crates/pdfpages merges). Run from the repository root as
+# pdfmerge gate (product bundle: the pdfpages engine and zipkit). Run from the repository root as
 # `make verify.pdfmerge`, or here as `make verify`.
 #
 # verify (quick, no network, no LibreOffice; about 35 s cold on 4 vCPU):
-#   hygiene  unsafe code only in src/wasm.rs (the WASM exports), the engine module
+#   hygiene  unsafe code only in src/wasm.rs (the WASM exports), the pdfpages engine
 #            forbids it; the bundle's zero-external-dependency rule is checked by
 #            the root Makefile
 #   wasm     the library builds for wasm32-unknown-unknown
@@ -42,7 +41,7 @@ verify: hygiene wasm test readers app
 
 hygiene:
 	@grep -qx '#!\[deny(unsafe_code)\]' src/lib.rs || { echo 'pdfmerge: src/lib.rs lacks #![deny(unsafe_code)]'; exit 1; }
-	@grep -qx '#!\[forbid(unsafe_code)\]' src/engine.rs || { echo 'pdfmerge: src/engine.rs lacks #![forbid(unsafe_code)]'; exit 1; }
+	@grep -qx '#!\[forbid(unsafe_code)\]' ../pdfpages/src/lib.rs || { echo 'pdfmerge: the pdfpages engine lacks #![forbid(unsafe_code)]'; exit 1; }
 	@! grep -rln 'allow(unsafe_code)' src --include=*.rs | grep -vx 'src/wasm.rs' || { echo 'pdfmerge: unsafe allowed outside src/wasm.rs'; exit 1; }
 	@echo 'pdfmerge: unsafe code only in src/wasm.rs (WASM exports); the engine forbids it'
 

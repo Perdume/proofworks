@@ -139,7 +139,9 @@ pub fn convert(src: &str, opts: &Options) -> (Doc, Notes) {
         link_urls: opts.link_urls,
         fix_notation: opts.fix_notation,
     };
-    form::shape(doc, sh)
+    let (mut doc, notes) = form::shape(doc, sh);
+    form::boxes_in_numbered(&mut doc.blocks);
+    (doc, notes)
 }
 
 /// Pack parts with zipkit: deflated, except parts marked stored (HWPX's

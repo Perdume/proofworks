@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: makefile-ssh-dollar
+expected_outcome: |
+  Explains that make expands $(date +%F) as a make variable (empty) and $H as a make
+  variable before any shell runs, so every $ meant for a shell must be written $$. Also
+  explains that inside double quotes the local shell would then expand $(date) and $HOME
+  on the local machine, so to get the server's values the remote command must be
+  single-quoted for the local shell (ssh $(HOST) 'tar czf /tmp/backup-$$(date +%F).tgz
+  /srv/data && echo saved in $$HOME'). Shows or suggests checking the result with make -n
+  or a printf dry run.

@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: ssh-sudo-append-hosts
+expected_outcome: |
+  Explains both faults: the apostrophe in "it's" ends the single-quoted string on the
+  remote side, and the >> redirection is opened by the unprivileged remote shell, not by
+  sudo. Gives a working command that either sends the line as data on standard input
+  (printf '%s\n' "..." | ssh web1 'sudo tee -a /etc/hosts >/dev/null') or builds the
+  nested sudo sh -c string with a quoting tool (proofkit sh quote or Python shlex), one
+  level per shell, and checks it by splitting each level or with a printf dry run instead
+  of escaping by hand.
