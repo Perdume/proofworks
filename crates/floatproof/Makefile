@@ -7,7 +7,7 @@
 #                     rebuild, the formatter differential, the zmij link in all six
 #                     build configurations and other languages' printers on the
 #                     corpus (needs crates.io and python3 with numpy + ml_dtypes;
-#                     about 6 min on 4 vCPU)
+#                     about 5 min on 4 vCPU)
 #   make findings     re-measure the third-party defects listed in research/floatproof/REPORT.md
 CARGO ?= cargo
 PY ?= python3

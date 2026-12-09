@@ -19,7 +19,7 @@ floatproof는 외부 의존성 없는 실수 출력 라이브러리이자 검사
 | 5 | f32 경로 2^32 전수 | 통과 | 실제 zmij 대 모델 64초, 불일치 0 |
 | 6 | f16 포맷 10 ns 이하 | 통과 | `small::f16` 자릿수 8.1~8.4 ns. 문자열까지는 42 ns(half 68 ns) |
 
-`make verify`는 23초, `make verify-full`은 2분 43초(4 vCPU)다.
+`make verify`는 37초(렌더링 인증서·실제 zmij 연결 포함, 이전 23초), `make verify-full`은 3분 26초(4 vCPU, 하네스 빌드 캐시 있음; 이전 2분 43초)다.
 
 ## 인증서 수치
 
@@ -125,7 +125,7 @@ f16, bf16을 f32로 넓혀 출력한다. 왕복은 되지만 f16 비영 유한�
 | 무엇 | 명령 | 시간(4 vCPU) |
 |---|---|---|
 | 빠른 게이트 | `make verify.floatproof` | 37초 |
-| 전체 게이트 | `make verify-full.floatproof` | 2분 43초 |
+| 전체 게이트 | `make verify-full.floatproof` | 3분 26초 |
 | 외부 결함 재측정 | `make -C crates/floatproof findings` | 약 2분 |
 | 인증서 재생성 | `floatproof zmij-cert gen proofs` | 1초 |
 | 렌더링 인증서 재생성 | `floatproof zmij-render gen proofs` | 0.1초 |
