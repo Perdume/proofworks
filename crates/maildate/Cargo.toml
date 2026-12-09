@@ -1,0 +1,21 @@
+[package]
+name = "maildate"
+version = "0.1.0"
+description = "Zero-dependency RFC 5322 email Date: header parser matching Python email.utils (obs-zone table, 68/69 year pivot); parse to Unix time, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["rfc5322", "email", "date", "mime", "no_std"]
+categories = ["email", "date-and-time", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "maildate"
+required-features = ["std"]
