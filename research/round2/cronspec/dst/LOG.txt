@@ -1,0 +1,43 @@
+# cron DST probe (2026-12-08T23:57:12Z), America/New_York 2026-03-08 spring-forward and 2026-11-01 fall-back, window = 7h after 23:00 local the evening before
+# note: croniter rows for '0 * * * *' differ only because the Python harness adds 7h in wall-clock time (probe artifact); all other rows are real
+spring 30 2 * * *
+    croniter     ['08T07:00Z']
+    cron-parser  ['08T07:30Z']
+    croner       ['08T07:00Z']
+    robfig/cron  []
+spring 0 2 * * *
+    croniter     ['08T07:00Z']
+    cron-parser  ['08T07:00Z']
+    croner       ['08T07:00Z']
+    robfig/cron  []
+spring 0 * * * *
+    croniter     ['08T05:00Z', '08T06:00Z', '08T07:00Z', '08T08:00Z', '08T09:00Z', '08T10:00Z']
+    cron-parser  ['08T05:00Z', '08T06:00Z', '08T07:00Z', '08T08:00Z', '08T09:00Z', '08T10:00Z', '08T11:00Z']
+    croner       ['08T05:00Z', '08T06:00Z', '08T07:00Z', '08T08:00Z', '08T09:00Z', '08T10:00Z', '08T11:00Z']
+    robfig/cron  ['08T05:00Z', '08T06:00Z', '08T07:00Z', '08T08:00Z', '08T09:00Z', '08T10:00Z', '08T11:00Z']
+fall 30 1 * * *
+    croniter     ['01T05:30Z', '01T06:30Z']
+    cron-parser  ['01T05:30Z']
+    croner       ['01T05:30Z']
+    robfig/cron  ['01T05:30Z', '01T06:30Z']
+fall 0 1 * * *
+    croniter     ['01T05:00Z', '01T06:00Z']
+    cron-parser  ['01T05:00Z']
+    croner       ['01T05:00Z']
+    robfig/cron  ['01T05:00Z', '01T06:00Z']
+fall */30 1-3 * * *
+    croniter     ['01T05:00Z', '01T05:30Z', '01T06:00Z', '01T06:30Z', '01T07:00Z', '01T07:30Z', '01T08:00Z', '01T08:30Z']
+    cron-parser  ['01T05:00Z', '01T05:30Z', '01T07:00Z', '01T07:30Z', '01T08:00Z', '01T08:30Z']
+    croner       ['01T05:00Z', '01T05:30Z', '01T06:00Z', '01T06:30Z', '01T07:00Z', '01T07:30Z', '01T08:00Z', '01T08:30Z']
+    robfig/cron  ['01T05:00Z', '01T05:30Z', '01T06:00Z', '01T06:30Z', '01T07:00Z', '01T07:30Z', '01T08:00Z', '01T08:30Z']
+fall 0 * * * *
+    croniter     ['01T04:00Z', '01T05:00Z', '01T06:00Z', '01T07:00Z', '01T08:00Z', '01T09:00Z', '01T10:00Z', '01T11:00Z']
+    cron-parser  ['01T04:00Z', '01T05:00Z', '01T06:00Z', '01T07:00Z', '01T08:00Z', '01T09:00Z', '01T10:00Z']
+    croner       ['01T04:00Z', '01T05:00Z', '01T06:00Z', '01T07:00Z', '01T08:00Z', '01T09:00Z', '01T10:00Z']
+    robfig/cron  ['01T04:00Z', '01T05:00Z', '01T06:00Z', '01T07:00Z', '01T08:00Z', '01T09:00Z', '01T10:00Z']
+fall 59 1 * * *
+    croniter     ['01T05:59Z', '01T06:59Z']
+    cron-parser  ['01T05:59Z']
+    croner       ['01T05:59Z']
+    robfig/cron  ['01T05:59Z', '01T06:59Z']
+8/16 DST scenarios where croniter 7.0.0 / cron-parser 5.10.7 / croner 11.1.0 / robfig v3.0.1 disagree (6 after removing the harness artifact)

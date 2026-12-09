@@ -1,0 +1,22 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"al.essio.dev/pkg/shellescape"
+	"github.com/kballard/go-shellquote"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r2/shq/strings.json")
+	var xs []string
+	json.Unmarshal(b, &xs)
+	out := map[string][]string{}
+	for _, x := range xs {
+		out["go shellescape.Quote"] = append(out["go shellescape.Quote"], shellescape.Quote(x))
+		out["go go-shellquote.Join"] = append(out["go go-shellquote.Join"], shellquote.Join(x))
+	}
+	o, _ := json.Marshal(out)
+	os.WriteFile("/tmp/probe_r2/shq/q_go.json", o, 0644)
+}

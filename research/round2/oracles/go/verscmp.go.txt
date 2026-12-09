@@ -1,0 +1,111 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	msv "github.com/Masterminds/semver/v3"
+	npmv "github.com/aquasecurity/go-npm-version/pkg"
+	pep "github.com/aquasecurity/go-pep440-version"
+	"github.com/google/osv-scalibr/semantic"
+	debv "github.com/knqyf263/go-deb-version"
+	xsem "golang.org/x/mod/semver"
+)
+
+type E struct {
+	Pairs [][2]string `json:"pairs"`
+}
+
+func run(ps [][2]string, f func(a, b string) (int, error)) []any {
+	r := []any{}
+	for _, p := range ps {
+		func() {
+			defer func() {
+				if e := recover(); e != nil {
+					r = append(r, "PANIC")
+				}
+			}()
+			c, err := f(p[0], p[1])
+			if err != nil {
+				r = append(r, "ERR")
+			} else {
+				r = append(r, c)
+			}
+		}()
+	}
+	return r
+}
+func osv(eco string) func(a, b string) (int, error) {
+	return func(a, b string) (int, error) {
+		A, err := semantic.Parse(a, eco)
+		if err != nil {
+			return 0, err
+		}
+		B, err := semantic.Parse(b, eco)
+		if err != nil {
+			return 0, err
+		}
+		return A.Compare(B)
+	}
+}
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r2/vers/cases.json")
+	var d map[string]E
+	json.Unmarshal(b, &d)
+	out := map[string][]any{}
+	out["deb/osv-scalibr"] = run(d["deb"].Pairs, osv("Debian"))
+	out["deb/go-deb-version(trivy)"] = run(d["deb"].Pairs, func(a, b string) (int, error) {
+		A, err := debv.NewVersion(a)
+		if err != nil {
+			return 0, err
+		}
+		B, err := debv.NewVersion(b)
+		if err != nil {
+			return 0, err
+		}
+		return A.Compare(B), nil
+	})
+	out["pep440/osv-scalibr"] = run(d["pep440"].Pairs, osv("PyPI"))
+	out["pep440/go-pep440-version(trivy)"] = run(d["pep440"].Pairs, func(a, b string) (int, error) {
+		A, err := pep.Parse(a)
+		if err != nil {
+			return 0, err
+		}
+		B, err := pep.Parse(b)
+		if err != nil {
+			return 0, err
+		}
+		return A.Compare(B), nil
+	})
+	out["semver/osv-scalibr"] = run(d["semver"].Pairs, osv("npm"))
+	out["semver/go-npm-version(trivy)"] = run(d["semver"].Pairs, func(a, b string) (int, error) {
+		A, err := npmv.NewVersion(a)
+		if err != nil {
+			return 0, err
+		}
+		B, err := npmv.NewVersion(b)
+		if err != nil {
+			return 0, err
+		}
+		return A.Compare(B), nil
+	})
+	out["semver/Masterminds"] = run(d["semver"].Pairs, func(a, b string) (int, error) {
+		A, err := msv.StrictNewVersion(a)
+		if err != nil {
+			return 0, err
+		}
+		B, err := msv.StrictNewVersion(b)
+		if err != nil {
+			return 0, err
+		}
+		return A.Compare(B), nil
+	})
+	out["semver/x-mod-semver"] = run(d["semver"].Pairs, func(a, b string) (int, error) {
+		if !xsem.IsValid("v"+a) || !xsem.IsValid("v"+b) {
+			return 0, os.ErrInvalid
+		}
+		return xsem.Compare("v"+a, "v"+b), nil
+	})
+	o, _ := json.Marshal(out)
+	os.WriteFile("/tmp/probe_r2/vers/o_go.json", o, 0644)
+}

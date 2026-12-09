@@ -1,0 +1,18 @@
+# verscmp probe (2026-12-08T23:57:40Z): oracles dpkg 1.22.6, packaging 26.4, node-semver; 4000 random pairs per ecosystem
+== deb: 4000 pairs, oracle deb/dpkg(oracle), oracle rejects 0
+   deb/go-deb-version(trivy)              wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+   deb/osv-scalibr                        wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+   deb/rust-debversion                    wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+== pep440: 4000 pairs, oracle pep440/packaging(oracle), oracle rejects 0
+   pep440/go-pep440-version(trivy)        wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+   pep440/osv-scalibr                     wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+   pep440/pep440_rs(uv)                   wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+== semver: 4000 pairs, oracle semver/node-semver(oracle), oracle rejects 0
+   semver/Masterminds                     wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+   semver/go-npm-version(trivy)           wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+   semver/osv-scalibr                     wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+   semver/rust-semver(Ord)                wrong-order    2 ( 0.1%)  rejects-valid    0  accepts-invalid    0  panics 0
+        '0.2.2' vs '0.2.2+001': oracle 0, got -1
+        '10.1.0+001' vs '10.1.0': oracle 0, got 1
+   semver/rust-semver(cmp_precedence)     wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0
+   semver/x-mod-semver                    wrong-order    0 ( 0.0%)  rejects-valid    0  accepts-invalid    0  panics 0

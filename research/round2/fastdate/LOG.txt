@@ -1,0 +1,13 @@
+# fastdate probe (2026-12-08T23:57:12Z), 4 vCPU Xeon 2.3GHz, g++ -O3 -march=native
+exhaustive int32 days (2^32 values, ~±11.7M years): mismatches=0, 9.7 s on 4 threads
+sampled 2e7 days in ±6.9e14: mismatches=0
+hinnant: 6.69 ns/date (acc 398350688937)
+joffe64: 3.61 ns/date (acc 398350688937)
+
+# Rust RFC 3339 formatting (rustc 1.97, --release), 5e6 timestamps
+chrono format(): 248.7 ns/ts
+chrono to_rfc3339(): 26.4 ns/ts
+jiff Timestamp Display: 22.2 ns/ts
+humantime rfc3339: 41.5 ns/ts
+joffe64 + digit table: 6.5 ns/ts
+differential vs chrono 1e6 ts (1900-2200): mismatches 0 (chk 687500000)

@@ -1,0 +1,7 @@
+# patchguard probe (2026-12-08T23:57:12Z): 600 drifted bases, 2-4 identical copies of a 6-line block, stale hunk line numbers
+GNU patch 2.7.6              correct  416  rejected    7  SILENT WRONG  177 (29.5%)
+git apply 2.43               correct  279  rejected  215  SILENT WRONG  106 (17.7%)
+python patch-ng 1.19.1       correct   96  rejected  499  SILENT WRONG    5 (0.8%)
+jsdiff applyPatch fuzz=0     correct  279  rejected  215  SILENT WRONG  106 (17.7%)
+jsdiff applyPatch fuzz=2     correct  377  rejected    8  SILENT WRONG  215 (35.8%)
+rust diffy                   correct  277  rejected  215  SILENT WRONG  108 (18.0%)

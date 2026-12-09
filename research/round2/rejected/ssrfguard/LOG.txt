@@ -1,0 +1,11 @@
+# ssrfguard probe (2026-12-08T23:57:53Z): 302 host strings; truth = Python socket.getaddrinfo (glibc) target classified by ipaddress.is_global
+truth: glibc getaddrinfo() target is non-global for 177 of 302 host strings
+npm ip.isPublic                            allow-but-internal 110  invalid-but-glibc-resolves-internal  14  block-but-global   0
+      e.g. ['0', '0.0', '0.0.0', '0.0.0.0', '00', '00.0.0.0'] | invalid e.g. ['0。0。0。0', '100。64。0。1', '10。0。0。1']
+npm ipaddr.js process().range()!=unicast   allow-but-internal   0  invalid-but-glibc-resolves-internal  13  block-but-global  40
+      e.g. [] | invalid e.g. ['0。0。0。0', '100。64。0。1', '10。0。0。1']
+npm private-ip                             allow-but-internal  51  invalid-but-glibc-resolves-internal   0  block-but-global  20
+      e.g. ['0000::1', '0:0:0:0:0:0:0:1', '0:0:0:0:0:ffff:0.0.0.0', '0:0:0:0:0:ffff:10.0.0.1', '0:0:0:0:0:ffff:100.64.0.1', '0:0:0:0:0:ffff:127.0.0.1'] | invalid e.g. []
+python ipaddress.is_global                 allow-but-internal   0  invalid-but-glibc-resolves-internal  95  block-but-global   0
+      e.g. [] | invalid e.g. ['0', '0.0', '0.0.0']
+e2e: hosts that reach a 127.0.0.1 server with plain node http: 36 ; through ssrf-req-filter: 0 ; request-filtering-agent: 0

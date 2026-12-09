@@ -1,0 +1,50 @@
+# ignorespec probe log (2026-12-08T23:56:41Z); git 2.43.0 ground truth via ls-files -o -i --exclude-standard
+$ python3 gen.py 3000 7   # 3000 random (.gitignore, tree) cases, git truth at ~150 cases/s
+pathspec.GitIgnoreSpec 18333 cases/s
+pathspec.gitwildmatch 17491 cases/s
+gitignore_parser 2277 cases/s
+node-ignore 30928 cases/s
+go-git v5.19.4 / sabhiram 2021-09 / moby patternmatcher v0.6.1 (Go 1.26), rust ignore 0.4.35: see oracles/
+cases=3000
+gitignore_parser         wrong cases  1141 ( 38.0%)  errors  186  wrong file verdicts 1594
+go-git                   wrong cases   305 ( 10.2%)  errors    0  wrong file verdicts 681
+moby(dockerignore)       wrong cases  1568 ( 52.3%)  errors    0  wrong file verdicts 2435
+node-ignore              wrong cases     0 (  0.0%)  errors    0  wrong file verdicts 0
+pathspec.GitIgnoreSpec   wrong cases   109 (  3.6%)  errors   14  wrong file verdicts 126
+pathspec.gitwildmatch    wrong cases    97 (  3.2%)  errors   14  wrong file verdicts 124
+rust-ignore              wrong cases   133 (  4.4%)  errors    0  wrong file verdicts 200
+sabhiram                 wrong cases   478 ( 15.9%)  errors    0  wrong file verdicts 1080
+-- single-pattern examples: rust-ignore
+['**/'] {'only_impl': ['[ab]'], 'only_git': []}
+['/**/'] {'only_impl': ['!a', '.c'], 'only_git': []}
+['*/'] {'only_impl': ['#a'], 'only_git': []}
+['*/'] {'only_impl': ['[ab]', 'ba'], 'only_git': []}
+-- single-pattern examples: pathspec.GitIgnoreSpec
+['a\\  '] ERR:GitIgnorePatternError
+['a*/**/'] {'only_impl': ['a /a '], 'only_git': []}
+['a/a\\ /a\\  '] ERR:GitIgnorePatternError
+['?/a\\  '] ERR:GitIgnorePatternError
+-- single-pattern examples: go-git
+['[a-]/'] {'only_impl': [], 'only_git': ['-/!a', 'a /a/#a', 'a/-/!a']}
+['[!a]'] {'only_impl': [], 'only_git': ['a /-/ba']}
+['[!a]'] {'only_impl': [], 'only_git': ['*/x.c', '-/b', 'b/*/ab', 'x.c/-']}
+['/*/*/**'] {'only_impl': ['[ab]/a', 'a/b'], 'only_git': []}
+['a\\  '] {'only_impl': [], 'only_git': ['.c/a ']}
+['a*/**/'] {'only_impl': ['a /a '], 'only_git': []}
+-- single-pattern examples: sabhiram
+['?'] {'only_impl': [], 'only_git': ['#a/a', '.c/-', '.c/b/-', 'a']}
+['/\\a/'] {'only_impl': [], 'only_git': ['a/*']}
+['[!a]'] {'only_impl': [], 'only_git': ['a /-/ba']}
+['[!a]'] {'only_impl': [], 'only_git': ['*/x.c', '-/b', 'b/*/ab', 'x.c/-']}
+['/*/*/**'] {'only_impl': ['[ab]/a', 'a/b'], 'only_git': []}
+['/\\a'] {'only_impl': [], 'only_git': ['a']}
+-- single-pattern examples: gitignore_parser
+['/*'] {'only_impl': [], 'only_git': ['.c/#a/ab', 'a /*/!a', 'x.c/b/.c']}
+['/\\a/'] {'only_impl': [], 'only_git': ['a/*']}
+['/b'] {'only_impl': [], 'only_git': ['b/ba']}
+['[!a]'] {'only_impl': [], 'only_git': ['a /-/ba']}
+['ab'] {'only_impl': [], 'only_git': ['ab/[ab]/#a']}
+['a\\ /'] {'only_impl': ['a '], 'only_git': []}
+$ python3 rgwalk.py   # ripgrep 14.1.0 binary (real walker) on the first 1500 trees
+ripgrep 14.1.0 walker: wrong 1/1500 (0.1%) in 13s
+   (['a\\  '], ['.c/a '])

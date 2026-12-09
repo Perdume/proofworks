@@ -1,0 +1,34 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"time"
+
+	"github.com/robfig/cron/v3"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r2/cron_dst/exprs.json")
+	var E []string
+	json.Unmarshal(b, &E)
+	loc, _ := time.LoadLocation("America/New_York")
+	out := map[string]map[string][]string{"robfig/cron": {}}
+	for _, st := range []struct{ tag string; s time.Time }{{"spring", time.Date(2026, 3, 7, 23, 0, 0, 0, loc)}, {"fall", time.Date(2026, 10, 31, 23, 0, 0, 0, loc)}} {
+		for _, e := range E {
+			s, _ := cron.ParseStandard(e)
+			r := []string{}
+			t := st.s
+			for {
+				t = s.Next(t)
+				if t.After(st.s.Add(7 * time.Hour)) || t.IsZero() {
+					break
+				}
+				r = append(r, t.UTC().Format("02T15:04Z"))
+			}
+			out["robfig/cron"][st.tag+" "+e] = r
+		}
+	}
+	o, _ := json.Marshal(out)
+	os.WriteFile("/tmp/probe_r2/cron_dst/o_go.json", o, 0644)
+}
