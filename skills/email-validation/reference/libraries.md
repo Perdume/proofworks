@@ -7,8 +7,8 @@ recalling what a validator accepts:
 
 ```console
 $ emailguard models
-python           parser    Python 3.13 email.utils.parseaddr(s)
-python-legacy    parser    Python 3.13 email.utils.parseaddr(s, strict=False) (= Python <= 3.12.5)
+python           parser    Python 3.13 email.utils.parseaddr(s) [only comments and groups nested at most 100 deep (CPython raises RecursionError past its recursion limit)]
+python-legacy    parser    Python 3.13 email.utils.parseaddr(s, strict=False) (= Python <= 3.12.5) [only comments and groups nested at most 100 deep (CPython raises RecursionError past its recursion limit)]
 email-validator  validator email-validator 2.4.0 validate_email(s).normalized [only ASCII inputs without "xn--" (Unicode input goes through NFC and IDNA 2008)]
 django           validator Django 6.1.4 EmailValidator()(s)
 go               parser    Go 1.24 net/mail.ParseAddress(s).Address

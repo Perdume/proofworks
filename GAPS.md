@@ -43,6 +43,7 @@
 | 21 | G21 | dotenv-canon: 주석 줄 200만 개에서 스택 넘침(godotenv·compose 모델의 재귀 주석 건너뛰기) | `lint`가 exit 134로 죽음 | 수정됨 (반복문) |
 | 22 | G22 | dotenv-canon: compose 모델의 `${A:-${A:-…}}` 중첩이 시간·메모리 제곱(20만 단계 메모리 부족). 같은 종류로 npm 모델(빈 줄 연속)과 python 모델(닫히지 않은 `${` 연속)도 제곱 | 큰 `.env`에서 `lint`가 멈춤 | 수정됨 (compose 256 한도 오류, npm·python 선형화) |
 | 23 | G23 | csvguard `lint`가 리더 결과 8개와 RFC 표를 전부 문자열로 들고 있음(4 MB 파일 RSS 1.2 GB) | 큰 CSV에서 메모리 부족 | 수정됨 (`lint_summary`, RSS 210 MB) |
+| 24 | G24 | emailguard: 주석·그룹이 깊게 중첩되면 스택 넘침(RFC 5322 주석 파서, Python 모델) | 주소 한 줄로 CLI와 `proofkit check email`이 죽음 | 수정됨 (반복문. Python 모델은 CPython 실측에 맞춘 100단계까지, 그 밖은 "모델 밖"으로 보고) |
 
 ## 항목 상세
 
@@ -312,6 +313,20 @@ proofkit의 내구 시험(큰 입력·깊은 중첩)에서 나온 결함과, 그
   버린다. 한 바이트 필드 4 MiB에서 할당 최고치 612 MB → 137 MB(입력 바이트당 146 B → 33 B), CLI RSS
   1,168 MB → 206 MB. 출력은 바이트 단위로 같고, 무작위 입력 2만 건과 코퍼스 16개 중 1개(2만 6건) × 2 프로필에서
   `lint`와 같은 결과다. 리더 모델 자체를 행 단위 스트리밍으로 바꾸면 더 줄지만 8개 모델을 다시 짜야 해서 하지 않았다.
+
+### G24. emailguard의 중첩 깊이 (수정됨)
+
+proofkit에 `check email`을 넣으며 한 내구 시험에서 나왔다.
+
+- **G24 emailguard**: 재귀는 두 곳이었다. `rfc5322`의 주석 파서(`(((…`)와 Python 모델의 `getcomment`·그룹
+  (`a:a:a:…`). 주석 파서는 열린 주석을 목록에 두는 반복문으로 바꿨다. Python 모델은 원본이 재귀라서 한도를
+  실측했다. CPython 3.13.18(재귀 한도 1,000)에서 `parseaddr`는 스크립트 맨 위에서 불러도 주석 497겹, 그룹
+  992겹에서 `RecursionError`를 낸다(CVE-2023-36632로 공개된 동작). 모델은 주석과 그룹 각각 100겹까지 CPython과
+  같은 답을 내고(실측 205건, `tests/data/nesting-record.tsv`), 그 밖은 `Reading::Unmodeled`다. `desync`는
+  파서 모델이 읽지 못한 주소를 "일치"로 보고하지 않고 `emailguard/parser-not-modeled`(exit 1)로 알린다. 이제
+  적대적 입력 2,755종 × 20만 회가 64 KiB 스택에서 끝나고 시간은 선형이다(100만 회 반복 약 2초). CLI 길이
+  상한은 넣지 않았다. 원인이 없어졌고, RFC의 길이 한도는 `check`가 이미 보고하며, 상한은 거부 사유만 하나
+  늘린다. `%` 주소 해킹의 근거는 RFC 5321 부록 C가 아니라 RFC 1123 5.2.16절로 고쳤다.
 
 ## 게이트 실측
 

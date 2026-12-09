@@ -46,15 +46,18 @@ The command line follows the repository's [CLI.md](../../CLI.md). With no addres
 each command reads one per line from standard input (blank lines skipped, CRLF allowed); `-x`
 reads `\xHH`, `\t`, `\r`, `\n` and `\\` escapes. Exit status: 0 clean; 1 when an address is
 not a valid RFC 5321 Mailbox or has a hazard (`check`), or when two models read different
-mailboxes or a parser's address does not parse back (`desync`); 2 usage error.
+mailboxes, a parser's address does not parse back, or the model of a parser does not cover
+the address (`desync`); 2 usage error.
 
 `--json` writes JSON Lines with the shared fields `input`, `ok` and `findings`, then the
 tool's own fields. `check` findings are `emailguard/invalid-mailbox` (high) and one per
 hazard, `emailguard/<hazard>` with the severity of `HazardKind::severity` and its byte
 offset `at`; the line also carries `rfc5321`, `rfc5322`, `html` and `hazards`. `desync`
-findings are `emailguard/local-split` or `emailguard/domain-split` (high) and
-`emailguard/unstable-reparse` (medium); the line also carries `verdict` and `models`, one
-entry per model with its `reading`, `address`, `local`, `domain` and `stable`.
+findings are `emailguard/local-split` or `emailguard/domain-split` (high),
+`emailguard/unstable-reparse` (medium) and `emailguard/parser-not-modeled` (medium: comments
+or groups nested deeper than the models of Python's parser go, see [SPEC.md](SPEC.md)); the
+line also carries `verdict` and `models`, one entry per model with its `reading`, `address`,
+`local`, `domain` and `stable`.
 
 ```
 $ emailguard check --json 'a%b@example.com'
@@ -107,6 +110,12 @@ assert_eq!(desync::analyze("user@example.com").verdict(), desync::Verdict::Agree
 - **desync**: every split on the corpus has a hazard (except email-validator lowercasing an
   RFC 2142 role name like `INFO@`); 40,000 plain addresses are read identically by every
   library that accepts them; the published CVE-2023-27043 and PortSwigger reproducers.
+- **nesting**: the two Python models give CPython's answers on 205 addresses with comments
+  and groups nested up to 100 deep (`tests/data/nesting-record.tsv`) and say "not modeled"
+  beyond, where CPython raises `RecursionError` at a depth that depends on its recursion
+  limit (CVE-2023-36632); the RFC 5322 judgments read comments nested 300,000 deep; and
+  every judgment, model and scan answers for 200,000 repetitions of each character that
+  opens something on a 256 KiB stack.
 
 `make verify-full` rebuilds the real libraries at their pins
 ([research/emailguard/oracles](../../research/emailguard/oracles): `requirements.txt`,
@@ -114,8 +123,9 @@ assert_eq!(desync::analyze("user@example.com").verdict(), desync::Verdict::Agree
 Playwright's Chromium), re-runs them on the corpus and requires the recorded digests;
 re-extracts the grammar from the RFC texts and requires it to be unchanged; runs the ABNF
 reference ([research/emailguard/spec](../../research/emailguard/spec)) and requires
-line-by-line equality with emailguard; and regenerates the PCRE2 and JDK character tables
-the PHP and Jakarta models use.
+line-by-line equality with emailguard; regenerates the PCRE2 and JDK character tables
+the PHP and Jakarta models use; and re-runs CPython on the nested addresses, measuring again
+where it raises `RecursionError`.
 
 [SPEC.md](SPEC.md) lists what each judgment and model covers, and
 [FINDINGS.md](FINDINGS.md) what the comparison showed.
