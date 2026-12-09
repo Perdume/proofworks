@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="도장·서명 배경 제거: 도장이나 서명을 스캔하거나 사진으로 찍은 그림에서 종이를 투명하게 지우고 잉크만 남긴 PNG를 원하는 mm 크기와 DPI로 만드는 오프라인 도구. 견적서·계약서용.">
+<title>도장·서명 배경 제거 · 안올림</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>도장·서명 배경 제거</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">도장이나 서명을 찍은 종이를 스캔하거나 사진으로 찍어 놓으세요. 종이는 투명하게 지우고 잉크만 남긴 그림(PNG)을 원하는 크기(mm)로 만들어 드려요. 견적서·계약서에 바로 넣을 수 있어요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="step-input" aria-labelledby="h-input">
+    <h2 id="h-input"><span class="num">1</span>도장·서명 사진을 놓으세요</h2>
+    <div id="drop" class="drop" tabindex="0">
+      <p class="drop-main">사진이나 스캔 파일을 여기에 끌어 놓거나, 복사한 그림을 붙여 넣으세요 (Ctrl+V)</p>
+      <p class="muted drop-sub">JPG·PNG·WebP 등. 여러 장을 한꺼번에 놓으면 같은 설정으로 한 번에 만들어요.</p>
+      <div class="drop-actions">
+        <button type="button" id="pick" class="primary">사진 고르기</button>
+        <button type="button" id="sample" class="link">예시 도장으로 해 보기</button>
+      </div>
+      <input type="file" id="file" accept="image/*,.heic,.heif" multiple hidden>
+    </div>
+    <p id="input-status" class="status" aria-live="polite"></p>
+    <div id="files" class="files" role="listbox" aria-label="놓은 사진" hidden></div>
+  </section>
+
+  <section class="card" id="step-edit" aria-labelledby="h-edit" hidden>
+    <h2 id="h-edit"><span class="num">2</span>잉크만 남겼어요</h2>
+    <p id="summary" class="summary" aria-live="polite"></p>
+    <div class="panes">
+      <figure class="pane">
+        <figcaption>원본 <span id="src-hint" class="muted">끌어서 쓸 범위를 정할 수 있어요</span></figcaption>
+        <div class="stage" id="src-stage"><canvas id="src-canvas" aria-label="원본 그림. 끌어서 범위를 정하거나, 잉크 색 고르기 중에는 눌러서 색을 골라요"></canvas></div>
+      </figure>
+      <figure class="pane">
+        <figcaption>결과 <span class="muted">점선 안쪽만 받아요</span></figcaption>
+        <div class="stage checker" id="out-stage"><canvas id="out-canvas" aria-label="잉크만 남긴 결과"></canvas><div id="trim-box" class="trim-box" hidden></div></div>
+        <div class="bgs" role="radiogroup" aria-label="결과 바탕">
+          <label><input type="radio" name="bg" value="checker" checked>체크무늬</label>
+          <label><input type="radio" name="bg" value="paper">흰 종이</label>
+          <label><input type="radio" name="bg" value="dark">어두운 바탕</label>
+        </div>
+      </figure>
+    </div>
+
+    <div class="controls">
+      <div class="ctl">
+        <span class="ctl-label" id="l-ink">남길 잉크 색</span>
+        <div class="chips" role="radiogroup" aria-labelledby="l-ink" id="ink-chips">
+          <button type="button" class="chip" data-ink="auto" aria-pressed="true">자동</button>
+          <button type="button" class="chip" data-ink="red" aria-pressed="false"><i style="--c:#c8102e"></i>빨강(인주)</button>
+          <button type="button" class="chip" data-ink="blue" aria-pressed="false"><i style="--c:#1f3a93"></i>파랑</button>
+          <button type="button" class="chip" data-ink="black" aria-pressed="false"><i style="--c:#222"></i>검정</button>
+          <button type="button" class="chip" id="pick-ink" aria-pressed="false"><i id="picked-swatch" style="--c:transparent"></i>그림에서 고르기</button>
+        </div>
+        <p id="pick-note" class="hint" hidden>원본에서 잉크 부분을 눌러 주세요.</p>
+      </div>
+      <div class="ctl">
+        <label class="ctl-label" for="threshold">남길 잉크 범위 <button type="button" id="th-auto" class="link small">자동으로</button></label>
+        <div class="slider"><span class="muted">옅은 잉크까지</span><input type="range" id="threshold" min="10" max="240" step="1" value="128"><span class="muted">진한 잉크만</span></div>
+        <p class="hint" id="th-note">자동으로 정했어요.</p>
+      </div>
+      <div class="ctl">
+        <label class="ctl-label" for="softness">가장자리 부드럽게</label>
+        <div class="slider"><span class="muted">또렷하게</span><input type="range" id="softness" min="0" max="100" step="1" value="35"><span class="muted">부드럽게</span></div>
+      </div>
+      <div class="ctl">
+        <label class="ctl-label" for="recolor">잉크 색 통일</label>
+        <select id="recolor">
+          <option value="">원래 색 그대로</option>
+          <option value="#c8102e">인주 빨강으로</option>
+          <option value="#1f3a93">파랑으로</option>
+          <option value="#000000">검정으로</option>
+          <option value="picked" id="recolor-picked" disabled>고른 색으로</option>
+        </select>
+        <label class="check"><input type="checkbox" id="flatten" checked>그림자·조명 얼룩 고르게</label>
+      </div>
+      <div class="ctl">
+        <span class="ctl-label">회전과 범위</span>
+        <div class="row">
+          <button type="button" id="rot-left" aria-label="왼쪽으로 90도">↺ 90°</button>
+          <button type="button" id="rot-right" aria-label="오른쪽으로 90도">↻ 90°</button>
+          <button type="button" id="crop-clear" disabled>범위 해제</button>
+        </div>
+        <label class="slider" for="tilt"><span class="muted">기울기</span><input type="range" id="tilt" min="-20" max="20" step="0.5" value="0"><output id="tilt-out">0°</output></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="step-save" aria-labelledby="h-save" hidden>
+    <h2 id="h-save"><span class="num">3</span>크기를 정하고 받으세요</h2>
+    <div class="sizes" role="radiogroup" aria-label="크기">
+      <label class="size-opt"><input type="radio" name="mode" value="mm" checked><span><b>크기 지정</b>
+        <span class="row"><input type="number" id="mm" min="1" max="500" step="0.5" value="18" aria-label="크기(mm)"> mm <span class="muted">(둥근 도장은 지름, 서명은 가로)</span></span>
+        <span class="presets" id="presets"><button type="button" data-mm="12">12</button><button type="button" data-mm="15">15</button><button type="button" data-mm="18">18</button><button type="button" data-mm="21">21</button><button type="button" data-mm="24">24</button><button type="button" data-mm="40">서명 40</button><button type="button" data-mm="50">서명 50</button></span>
+      </span></label>
+      <label class="size-opt"><input type="radio" name="mode" value="native"><span><b>원본 크기 그대로</b><span class="muted" id="native-note">스캔한 해상도를 알면 실제 크기로 들어가요.</span></span></label>
+    </div>
+    <div class="row">
+      <label for="dpi">해상도</label>
+      <select id="dpi">
+        <option value="300" selected>300 DPI (인쇄용, 권장)</option>
+        <option value="600">600 DPI (고해상도)</option>
+        <option value="200">200 DPI</option>
+        <option value="150">150 DPI</option>
+        <option value="96">96 DPI (화면용)</option>
+      </select>
+    </div>
+    <div class="final">
+      <div class="final-view checker" id="final-view"><img id="final-img" alt="받을 그림 미리보기"></div>
+      <div>
+        <p id="final-info" class="summary" aria-live="polite"></p>
+        <div class="actions">
+          <button type="button" id="download" class="primary" disabled>PNG 받기</button>
+          <button type="button" id="download-all" hidden>모두 ZIP으로 받기</button>
+          <span id="save-status" class="status" aria-live="polite"></span>
+        </div>
+        <p class="note">한글·워드에 넣은 뒤 그림 크기를 '원래 크기'로 두면 정한 mm로 들어가요. 도장 그림은 위조에 쓰일 수 있으니 받은 파일은 필요한 곳에만 쓰세요.</p>
+      </div>
+    </div>
+  </section>
+
+  <details class="card more">
+    <summary>자세히: 어떻게 동작하나요</summary>
+    <h3>잉크를 골라내는 방법</h3>
+    <p>먼저 종이 색을 구역마다 따로 재서 그림자와 조명 기울기를 고르게 펴요. 그다음 잉크 색을 정해요: 종이에서 가장 멀리 떨어진 색들의 평균이고, 빨강·파랑처럼 색이 있는 잉크가 충분하면 검은 인쇄 글자보다 그쪽을 잉크로 봐요. 각 점이 종이 색과 잉크 색 사이 어디쯤인지(섞인 정도)를 재고, 다른 색(예: 검은 글자)은 점수를 깎아요. 점수의 경계는 오츠(Otsu) 방법으로 자동으로 정하고, '남길 잉크 범위'로 바꿀 수 있어요. 아주 작은 잡티 덩어리는 지워요.</p>
+    <p>가장자리의 반투명한 점은 종이 색을 빼고 잉크 색을 되살려서, 어두운 바탕에 얹어도 흰 테두리가 생기지 않아요. 회전과 크기 조절도 같은 방식(색에 투명도를 곱한 값)으로 계산해 가장자리 색이 번지지 않아요.</p>
+    <h3>크기(mm)와 해상도(DPI)</h3>
+    <p>픽셀 수 = mm ÷ 25.4 × DPI예요. 24mm를 300 DPI로 정하면 283 × 283 픽셀이 되고, PNG 파일 안의 해상도 기록(pHYs)에 300 DPI를 적어서 한글·워드·PDF 변환이 24mm로 놓아요. '원본 크기 그대로'는 스캐너가 파일에 적어 둔 DPI를 그대로 써요.</p>
+    <h3>파일은 어디에도 가지 않아요</h3>
+    <p>이 페이지 하나에 처리 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 그림은 이 브라우저 안에서만 처리되고, PNG도 이 페이지가 직접 만들어서 컴퓨터마다 같은 결과가 나와요. 받은 PNG에는 촬영 정보나 위치가 들어가지 않아요. 엔진과 검증 기록은 오픈소스(proofworks의 stampcut, jpegmeta, zipkit)로 공개되어 있어요.</p>
+    <p class="muted">아이폰 HEIC 사진은 브라우저가 열지 못해요. 사진 앱에서 JPG로 내보내거나 화면을 캡처해서 놓아 주세요.</p>
+  </details>
+</main>
+
+<footer class="wrap foot">안올림 · 도장·서명 배경 제거 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
