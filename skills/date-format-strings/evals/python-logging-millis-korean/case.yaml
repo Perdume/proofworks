@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: python-logging-millis-korean
+expected_outcome: |
+  Answers in Korean. Explains that logging formats datefmt with time.strftime (the C library's
+  strftime), which has no %f, so it is copied as text; fixes it with datefmt="%Y-%m-%d %H:%M:%S"
+  and "%(asctime)s.%(msecs)03d ..." in format. Finds that the backup name uses %m (month) where
+  the minutes belong (%H-%m-%S prints 13-12-09 at 13:05:09 in December) and fixes it to
+  %H-%M-%S; says the name has no colon, so it is a valid Windows file name. Evidence from datefmt.

@@ -6,7 +6,13 @@ use gongmun::{
     Options, RULES, amount_hangul, amount_text, check, findings_json, fix_all_with, rules_json,
 };
 
-const USAGE: &str = "usage:
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+gongmun - check and fix Korean public-document (공문서) notation
+
+usage:
   gongmun check  [--json] [--colon-both] [--petition] [--fragment] [FILE]
   gongmun fix    [--rules LIST] [--colon-both] [--petition] [--fragment] [FILE]
   gongmun amount NUMBER...
@@ -16,15 +22,22 @@ Reads FILE or standard input (UTF-8). `check` prints one finding per line:
 line:column, rule, level, the text, the fix (or -), the reason and its source,
 tab-separated, and exits 1 when anything was found. `fix` prints the text with
 every mechanical fix applied (LIST: comma-separated rule ids; default all).
---colon-both   accept `장소 : 본관` (both sides spaced)
---petition     민원 문서: allow honorifics
---fragment     the text is not a whole document: no missing-`끝.` report";
+
+options:
+  --colon-both   accept `장소 : 본관` (both sides spaced)
+  --petition     민원 문서: allow honorifics
+  --fragment     the text is not a whole document: no missing-`끝.` report
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 nothing found, 1 check found something, 2 usage or I/O error";
 
 fn read_input(file: Option<&str>) -> Result<String, String> {
     let mut buf = Vec::new();
     match file {
         Some(p) if p != "-" => buf = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?,
         _ => {
+            cli::stdin_or_usage(USAGE);
             std::io::stdin()
                 .read_to_end(&mut buf)
                 .map_err(|e| e.to_string())?;
@@ -85,7 +98,26 @@ fn run() -> Result<u8, String> {
             let text = read_input(rest.first().map(String::as_str))?;
             let found = check(&text, &opts);
             if json {
-                writeln!(out, "{}", findings_json(&text, &found)).map_err(|e| e.to_string())?;
+                // One line (CLI.md): the shared fields, then the engine's own
+                // finding objects (with UTF-16 offsets) under "details".
+                let findings: Vec<String> = found
+                    .iter()
+                    .map(|f| {
+                        let (l, c) = line_col(&text, f.span.start);
+                        let severity = if f.level.as_str() == "error" { "high" } else { "low" };
+                        let base = cli::finding_json(&format!("gongmun/{}", f.rule_id), severity, &f.message);
+                        format!(
+                            "{},\"line\":{l},\"column\":{c},\"text\":{},\"fix\":{}}}",
+                            &base[..base.len() - 1],
+                            cli::json_str(&text[f.span.clone()]),
+                            f.fix.as_deref().map_or_else(|| String::from("null"), cli::json_str)
+                        )
+                    })
+                    .collect();
+                let input = rest.first().map_or("-", String::as_str);
+                let details = format!("{{\"details\":{}}}", findings_json(&text, &found));
+                writeln!(out, "{}", cli::json_line(input, found.is_empty(), &findings, &details))
+                    .map_err(|e| e.to_string())?;
             } else {
                 for f in &found {
                     let (l, c) = line_col(&text, f.span.start);
@@ -153,6 +185,7 @@ fn run() -> Result<u8, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     match run() {
         Ok(code) => ExitCode::from(code),
         Err(e) => {

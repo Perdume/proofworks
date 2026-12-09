@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: no-cache-korean
+expected_outcome: |
+  Answers in Korean. Explains that `no-cache` means the response may be stored but must be
+  revalidated before each use (hence the disk cache entry and the 304), and that `no-store` is
+  the directive that forbids storing; for a personal page recommends `private, no-store`.
+  Explains that the back button can show the page from the back/forward cache, that Chrome
+  restores no-store pages only when cookies have not changed, so logging out (which changes the
+  session cookie) evicts it, and suggests `Clear-Site-Data: "cache"` on the logout response.
+  Verdicts from httpcache or the http_cache_check tool.

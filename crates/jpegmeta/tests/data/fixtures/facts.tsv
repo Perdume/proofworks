@@ -1,19 +1,21 @@
-# name	format	width	height	orientation	dpi_x	dpi_y	exif_gps	expect_gps	lat	lon	notes
-phone-samsung.jpg	jpeg	64	48	6	72.0000	72.0000	1	1	37.566535000	126.977969000	II EXIF, GPS, maker note, thumbnail, no JFIF
-phone-iphone.jpg	jpeg	64	48	6	72.0000	72.0000	1	1	-33.856784000	151.215297000	MM EXIF, XMP, ICC, MPF index, secondary image with GPS after EOI
-progressive.jpg	jpeg	80	60	1	96.0000	96.0000	0	0	-	-	progressive, COM between scans, JFIF dpi
-restart-xmpgps.jpg	jpeg	64	64	-	300.0000	300.0000	0	1	-	-	RST markers, fill bytes, EXIF 300 dpi, GPS only in XMP
-icc-split.jpg	jpeg	48	32	-	299.7200	299.7200	0	0	-	-	ICC over two APP2, JFIF 118 dots/cm
-cmyk-adobe-iptc.jpg	jpeg	40	40	3	-	-	0	0	-	-	CMYK, APP14 Adobe, IPTC
-motion-photo.jpg	jpeg	64	48	-	-	-	0	1	-	-	video after EOI with a location atom
-plain-grey.jpg	jpeg	33	17	-	-	-	0	0	-	-	grey, odd size, no metadata
-meta.png	png	30	20	8	72.0090	72.0090	1	1	35.681200000	139.767100000	eXIf GPS, XMP, text, zTXt, tIME, iCCP, pHYs
-palette-trns.png	png	24	24	-	299.9994	299.9994	0	0	-	-	palette, tRNS, private chunk
-anim.png	png	20	20	6	-	-	0	0	-	-	APNG, eXIf
-rawprofile.png	png	16	16	1	-	-	1	1	51.500700000	-0.124600000	tEXt raw profile EXIF with GPS
-lossy.webp	webp	48	32	6	-	-	1	1	48.858400000	2.294500000	VP8X, ICCP, EXIF GPS, XMP
-lossless.webp	webp	30	18	6	-	-	0	0	-	-	VP8L, EXIF
-anim.webp	webp	20	20	1	-	-	1	1	40.689200000	-74.044500000	animated, EXIF GPS
-simple.webp	webp	17	9	-	-	-	0	0	-	-	VP8 only
-tiny.avif	avif	16	16	-	-	-	0	0	-	-	AVIF from Pillow
-header-only.heic	heic	0	0	-	-	-	0	0	-	-	ftyp heic header only
+# name	format	width	height	orientation	dpi_x	dpi_y	exif_gps	expect_gps	lat	lon	taken	taken_tag	subsec_ms	make	model	notes
+phone-samsung.jpg	jpeg	64	48	6	72.0000	72.0000	1	1	37.566535000	126.977969000	2026-12-09T09:41:05	DateTimeOriginal	-	samsung	SM-S928N	II EXIF, GPS, maker note, thumbnail, no JFIF
+phone-iphone.jpg	jpeg	64	48	6	72.0000	72.0000	1	1	-33.856784000	151.215297000	2026-12-09T09:41:05+11:00	DateTimeOriginal	123	Apple	iPhone 17 Pro	MM EXIF, XMP, ICC, MPF index, secondary image with GPS after EOI
+progressive.jpg	jpeg	80	60	1	96.0000	96.0000	0	0	-	-	2025-01-02T03:04:05-05:00	DateTimeDigitized	700	-	-	progressive, COM between scans, JFIF dpi
+restart-xmpgps.jpg	jpeg	64	64	-	300.0000	300.0000	0	1	-	-	-	-	-	-	-	RST markers, fill bytes, EXIF 300 dpi, GPS only in XMP
+icc-split.jpg	jpeg	48	32	-	299.7200	299.7200	0	0	-	-	-	-	-	-	-	ICC over two APP2, JFIF 118 dots/cm
+cmyk-adobe-iptc.jpg	jpeg	40	40	3	-	-	0	0	-	-	-	-	-	-	-	CMYK, APP14 Adobe, IPTC
+motion-photo.jpg	jpeg	64	48	-	-	-	0	1	-	-	-	-	-	-	-	video after EOI with a location atom
+plain-grey.jpg	jpeg	33	17	-	-	-	0	0	-	-	-	-	-	-	-	grey, odd size, no metadata
+meta.png	png	30	20	8	72.0090	72.0090	1	1	35.681200000	139.767100000	2024-02-29T23:59:59	DateTime	-	-	-	eXIf GPS, XMP, text, zTXt, tIME, iCCP, pHYs
+palette-trns.png	png	24	24	-	299.9994	299.9994	0	0	-	-	-	-	-	-	-	palette, tRNS, private chunk
+anim.png	png	20	20	6	-	-	0	0	-	-	-	-	-	-	-	APNG, eXIf
+rawprofile.png	png	16	16	1	-	-	1	1	51.500700000	-0.124600000	-	-	-	-	-	tEXt raw profile EXIF with GPS
+lossy.webp	webp	48	32	6	-	-	1	1	48.858400000	2.294500000	-	-	-	-	-	VP8X, ICCP, EXIF GPS, XMP
+lossless.webp	webp	30	18	6	-	-	0	0	-	-	-	-	-	camera	-	VP8L, EXIF
+anim.webp	webp	20	20	1	-	-	1	1	40.689200000	-74.044500000	-	-	-	-	Pixel 10	animated, EXIF GPS
+simple.webp	webp	17	9	-	-	-	0	0	-	-	-	-	-	-	-	VP8 only
+tiny.avif	avif	16	16	6	-	-	1	1	37.566500000	126.978000000	2026-03-02T14:30:15+09:00	DateTimeOriginal	450	Apple	iPhone 17 Pro	AVIF from Pillow, EXIF item, orientation as irot
+iphone.heic	heic	0	0	6	-	-	1	1	35.179600000	129.075600000	2026-03-02T14:30:15+09:00	DateTimeOriginal	45	Apple	iPhone 17 Pro	HEIC: iinf v0 / infe v2, iloc file offsets, irot 3, MM EXIF item
+samsung-idat.heic	heic	0	0	1	-	-	0	0	-	-	2025-12-31T23:59:59+09:00	DateTime	-	samsung	-	HEIC: iinf v1 / infe v3, Exif in idat, no irot (EXIF orientation 6 is ignored)
+header-only.heic	heic	0	0	-	-	-	0	0	-	-	-	-	-	-	-	ftyp heic header only

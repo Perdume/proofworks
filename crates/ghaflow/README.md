@@ -9,11 +9,11 @@ builds for `wasm32-unknown-unknown`.
 ```console
 $ ghaflow matrix ci.yml
 test (ci.yml:3): 5 jobs
-    1  test (ubuntu-latest, 3.9, true)  {"os":"ubuntu-latest","python":3.9,"experimental":true}
-    2  test (ubuntu-latest, 3.1, true)  {"os":"ubuntu-latest","python":3.1,"experimental":true}
-    3  test (windows-latest, 3.9)       {"os":"windows-latest","python":3.9}
-    4  test (windows-latest, 3.1)       {"os":"windows-latest","python":3.1}
-    5  test (windows-latest, 3.12)      {"os":"windows-latest","python":3.12}
+    1  test (ubuntu-latest, 3.9)    {"os":"ubuntu-latest","python":3.9,"experimental":true}
+    2  test (ubuntu-latest, 3.1)    {"os":"ubuntu-latest","python":3.1,"experimental":true}
+    3  test (windows-latest, 3.9)   {"os":"windows-latest","python":3.9}
+    4  test (windows-latest, 3.1)   {"os":"windows-latest","python":3.1}
+    5  test (windows-latest, 3.12)  {"os":"windows-latest","python":3.12}
   warning: line 8: 3.10 is read as the number 3.1; quote it ("3.10") to keep the text
   warning: exclude[0] {"os":"macos-latest"} removes no job
   note: include[0] {"os":"windows-latest","python":3.12} matches no original combination (python not among the vector values), so it adds a separate job
@@ -34,6 +34,10 @@ Matrix rules are short to state and easy to get wrong:
   is not a vector makes the whole workflow invalid.
 * The YAML reader is YAML 1.2 core: `python: [3.9, 3.10]` gives `3.9` and
   `3.1`, and `3.1` is what `${{ matrix.python }}` and the job name show.
+* Job names (and so the check names branch protection must list) show only
+  the vector values of a job, not what an `include` added to it; objects and
+  arrays are flattened, nulls and empty strings dropped, and names longer
+  than 100 characters are cut to 97 plus `...`.
 * GitHub stops at 256 jobs.
 
 An AI assistant or a reviewer reasoning about a matrix by hand gets these
@@ -53,8 +57,9 @@ ghaflow check [--json] <WORKFLOW.yml>...
 ```
 
 * `matrix` lists the jobs of every matrix in a workflow (exit 1 if GitHub
-  would reject one). `--json` prints one object per workflow job with
-  `status` (`ok`, `rejected`, `needs-input`, `no-matrix`), `jobs[]` (`index`,
+  would reject one). `--json` prints one line per workflow job with
+  `input` (the workflow file), `ok`, `findings` (`ghaflow/rejected`, and the
+  notes as `ghaflow/<kind>`), then `status` (`ok`, `rejected`, `needs-input`, `no-matrix`), `jobs[]` (`index`,
   `name`, `matrix`, `from`: `product`, `product+include[i]`, `include[i]`),
   `error`, `needs` and `notes`.
 * `check` prints only problems and exits 1 if there is a warning or a
@@ -100,9 +105,10 @@ assert_eq!(r[0].rewrites, [(5, "3.10".to_string(), "3.1".to_string())]);
   scalar styles, block scalars, anchors and aliases with an expansion budget),
   typed like GitHub's reader. Anything outside the subset is an error, never
   a guess.
-* `value::format_number` / `format_json_number`: GitHub's two number
-  formats (string conversion uses .NET `G15`: `3.1`, `1E+21`; `toJSON` writes
-  integers in the Int64 range as integers).
+* `value::format_number` / `format_json_number`: GitHub's number formats.
+  Matrix numbers are rounded to 15 significant digits on the way to the job
+  (12345678901234567890 arrives as `1.23456789012346E+19`); strings use .NET
+  `G15`; `toJSON` writes integral values in the Int64 range as integers.
 
 ## How it is checked
 
@@ -112,11 +118,12 @@ assert_eq!(r[0].rewrites, [(5, "3.10".to_string(), "3.1".to_string())]);
   generates workflows that record `toJSON(matrix)`, `strategy.job-index` and
   `strategy.job-total` from every matrix job; `collect.py` stores the job
   names and records from the REST API, and the test compares every case.
-  Recorded so far: the four workflow files GitHub refused (unknown exclude
-  key, empty vector, `os`/`OS` in one matrix, a plain `0b11`). The runs that
-  pin value comparison, key order and names were still queued at merge time;
-  [research/ghaflow/README.md](../../research/ghaflow/README.md) lists each
-  rule that is pending and the case that will decide it.
+  Recorded: 31 literal-YAML cases (77 matrix jobs: order, values, names,
+  `job-total`) and the four workflow files GitHub refused (unknown exclude
+  key, empty vector, `os`/`OS` in one matrix, a plain `0b11`). The
+  `fromJSON` cases that pin value comparison (case, number vs string) are
+  still queued; [research/ghaflow/README.md](../../research/ghaflow/README.md)
+  lists what they will decide.
 * `tests/robustness.rs`: 20,000 random matrices against an independent
   reference implementation of the documented rules; 20,000 generated values
   read back from flow and block YAML; 120,000 mutated YAML and JSON inputs

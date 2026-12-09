@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: es5-ext-install-script-ko
+expected_outcome: |
+  Answers in Korean. Runs lockdiff on the Renovate PR's package-lock.json against origin/main
+  and reports that es5-ext 0.10.62, a patch release, now has an install script
+  (install-script, medium) that npm install runs on every machine, while 0.10.53 had none.
+  Notes that lockdiff's default exit status ignores medium signals, suggests looking at the
+  postinstall script (npm view es5-ext@0.10.62 scripts) before merging, and mentions
+  --ignore-scripts or --fail-on medium as ways to control it. Does not call the update
+  harmless just because it is a patch version.
+context:
+  scaffold_script: scaffold.sh

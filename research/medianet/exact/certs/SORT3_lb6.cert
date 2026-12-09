@@ -1,0 +1,8 @@
+# sort3 (min, median, max of 3) lower bound 6: every h < 6 refuted (exact synthesis, research/medianet/exact/maj_cnf.py --ranks 0,1,2)
+# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+5  UNSAT  0.07  0.18  fb758d3aa30b5a77  9bfcbd1e896c94d7  s VERIFIED
+4  UNSAT  0.04  0.16  b06006e4dce8c546  b16a3f3a9c46f605  s VERIFIED
+3  UNSAT  0.02  0.14  6ca20209f55ccac0  ccc31d845057c14c  s VERIFIED
+2  UNSAT  0.02  0.10  3c8d8ffca53db275  af603d7a76d37eab  s VERIFIED
+1  UNSAT  0.02  0.13  a3223e0c77860d82  aeaddfebd4bb9158  s VERIFIED
+sort3 (min, median, max of 3): all h < 6 refuted and verified
