@@ -1450,3 +1450,72 @@ skips them where a `GIT_PROXY_SSL_*` variable takes precedence. It skips
 `sha256//` pins and `cookieFile = -`.
 
 `tests/ssl.rs` holds both releases' records to this.
+
+## 30. `init.defaultBranch = foo bar` stops `git init`, and every `git clone` on git 2.43
+
+`init.defaultBranch` names the branch a new repository starts on. git
+checks it with `check_refname_format("refs/heads/<name>")` whenever it
+needs a default branch, and dies on a name that fails: "fatal: invalid
+branch name: init.defaultBranch = foo bar".
+`research/gitconfig/defaultbranch/probe.py` set 29 values in a global
+config and ran eight commands on git 2.43 and 2.52.0.
+
+- **19 values are refused:** an empty value, a blank (`foo bar`, or
+  `"x "` with a trailing blank in quotes), `..`, a trailing `/` or `.`,
+  `.lock`, a leading `/` or `.`, `//`, a component starting with `.`,
+  `@{`, and `~ ^ : ? * [ \`.
+- **What dies:** `git init` and `git var GIT_DEFAULT_BRANCH` on both
+  releases. On git 2.43, `git clone` dies too, of a repository with
+  commits as much as of an empty one: a broken `~/.gitconfig` stops every
+  clone. git 2.52.0 clones without reading the name. `git init -b main`
+  works on both, and `git status` and `git fetch` in an existing
+  repository never read the key.
+- **Names git takes that `git branch` refuses:** `HEAD` and `-x` pass
+  `check_refname_format`, so `git init` starts on a branch called `HEAD`
+  or `-x`, which `git branch` and `git switch -c` would not create. After
+  the first commit on `HEAD`, git warns "refname 'HEAD' is ambiguous" in
+  every command that reads it. A value with `;` in quotes is a branch
+  name too. Unquoted, `;` starts a comment.
+
+`lint` reports a refused name as `BadValue`. The CLI quotes git's message
+and names `git init -b NAME` as the way around it.
+`tests/defaultbranch.rs` holds both records to it.
+
+## 31. `git config --global core.fileMode false` never works; `core.symlinks = false` from Windows breaks links on Linux
+
+Some `core.*` settings describe a file system, and `git init` and `git
+clone` probe it and write what they find into each new repository's
+config. Advice such as `git config --global core.fileMode false` and
+config files copied between Windows, macOS and Linux run into this.
+`research/gitconfig/initkeys/probe.py` put one setting at a time in a
+global config, made a repository with `git init` and with `git clone`,
+and checked what git then did. git 2.43 and 2.52.0 on Linux behave alike.
+
+- **Written into every repository, so a global value never applies:**
+  `core.fileMode` (`filemode = true` where the file system keeps the
+  executable bit). With `fileMode = false` in `~/.gitconfig`, `git
+  status` still reports a `chmod +x`. `core.bare` and
+  `core.repositoryFormatVersion` are written too; git reads those only
+  from the repository's own config anyway (`WrongScope`, §18).
+- **Not written, so a global value applies:**
+  - `core.symlinks = false` (what git writes on Windows where symbolic
+    links are not enabled) makes git check out every symbolic link as a plain file
+    that holds the link's target, on a system with links.
+  - `core.ignoreCase = true` (what git writes on macOS and Windows) makes
+    git take names that differ only in case for one file on a
+    case-sensitive file system: an untracked `readme` beside a tracked
+    `README` is never shown.
+  - `core.autocrlf = true` (Windows' setting) writes CRLF into every text
+    file git checks out on Linux.
+  - `core.logAllRefUpdates = false` turns reflogs off in new
+    repositories; git writes `true` only when the key is unset.
+  - `core.precomposeUnicode` is written only on macOS.
+
+`doctor` reports `core.fileMode` in the system or global config
+(`WrongScope`). It also reports `PlatformMismatch` (silent) where the value that
+applies, in any file, belongs to another kind of machine: `core.symlinks
+= false` on a system with symbolic links, `core.ignoreCase = true` where
+the file system tells case apart, and `core.autocrlf = true` off Windows.
+It tests the file system by looking for the working directory's name in
+the other case. `lint::INIT_KEYS` holds the table. `tests/initkeys.rs`
+holds both records to it.

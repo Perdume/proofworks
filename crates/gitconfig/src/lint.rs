@@ -145,7 +145,9 @@ pub enum Hazard {
     /// `http.sslCert` (every HTTPS fetch, pull, push and clone dies, as on
     /// a missing file; see [`path_key`]), and an `http.sslBackend` that is
     /// empty or that no libcurl knows (see [`SSL_BACKENDS`]): every http
-    /// and https remote operation dies (research/gitconfig/ssl).
+    /// and https remote operation dies (research/gitconfig/ssl). Also an
+    /// `init.defaultBranch` that is no branch name (`foo bar`, `x/`):
+    /// `git init` dies (research/gitconfig/defaultbranch).
     BadValue,
     /// A number git parses and then refuses (a range check):
     /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
@@ -676,6 +678,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             .or_else(|| signing_format(e.key(), e.value()))
             .or_else(|| refspec_value(e.key(), e.value()))
             .or_else(|| tls_value(e.key(), e.value()))
+            .or_else(|| default_branch(e.key(), e.value()))
         {
             push(at, h);
         }
@@ -982,6 +985,83 @@ pub fn path_key(key: &[u8]) -> Option<&'static PathKey> {
         }
         None => p.name.as_bytes().eq_ignore_ascii_case(key),
     })
+}
+
+/// [`Hazard::BadValue`] for an `init.defaultBranch` that is no branch
+/// name (`check_refname_format("refs/heads/<name>")` fails: a blank, `..`,
+/// a trailing `/` or `.lock`, `~^:?*[\\`, an empty value): `git init`
+/// dies ("invalid branch name: init.defaultBranch = foo bar"), and git
+/// 2.43's `git clone` too, also of a repository with commits; git 2.52.0
+/// clones (research/gitconfig/defaultbranch).
+fn default_branch(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    if key != b"init.defaultbranch" {
+        return None;
+    }
+    let mut name = b"refs/heads/".to_vec();
+    name.extend_from_slice(parse::cstr(value?));
+    (!refspec::refname_ok(&name, false)).then_some(Hazard::BadValue)
+}
+
+/// A `core.*` key that `git init` and `git clone` either write into every
+/// new repository's config or leave to the file system's kind, as
+/// measured on git 2.43 and 2.52.0 (research/gitconfig/initkeys). The CLI's
+/// `doctor` reports a written key in the system or global config (it never
+/// applies in a repository git made) and a platform value on a machine of
+/// another kind (where it applies, and does harm).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InitKey {
+    /// The key as documented (`core.fileMode`).
+    pub name: &'static str,
+    /// `git init` and `git clone` write the key into every new repository's
+    /// config, which wins over the system and global config.
+    pub written: bool,
+    /// For a key git does not write: the value that belongs to another
+    /// kind of machine (`false` for `core.symlinks`), and what it does
+    /// where it applies.
+    pub foreign: Option<(&'static str, &'static str)>,
+}
+
+/// The keys of [`InitKey`]. git init also writes `core.bare` and
+/// `core.repositoryFormatVersion`, which git reads only from a
+/// repository's own config anyway ([`scoped_key`]).
+pub const INIT_KEYS: [InitKey; 4] = [
+    InitKey {
+        name: "core.fileMode",
+        written: true,
+        foreign: None,
+    },
+    InitKey {
+        name: "core.ignoreCase",
+        written: false,
+        foreign: Some((
+            "true",
+            "git takes names that differ only in case for one file: an untracked readme \
+             beside a tracked README is never shown",
+        )),
+    },
+    InitKey {
+        name: "core.symlinks",
+        written: false,
+        foreign: Some((
+            "false",
+            "git checks out symbolic links as plain files that hold the link's target",
+        )),
+    },
+    InitKey {
+        name: "core.autocrlf",
+        written: false,
+        foreign: Some((
+            "true",
+            "git writes CRLF line endings into every text file it checks out",
+        )),
+    },
+];
+
+/// The [`InitKey`] for a key (any case).
+pub fn init_key(key: &[u8]) -> Option<&'static InitKey> {
+    INIT_KEYS
+        .iter()
+        .find(|k| k.name.as_bytes().eq_ignore_ascii_case(key))
 }
 
 /// The TLS libraries libcurl can be built with, by the names

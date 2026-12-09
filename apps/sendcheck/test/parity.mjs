@@ -37,6 +37,13 @@ const tmp = mkdtempSync(join(tmpdir(), "sendcheck-parity-"));
 let files = 0, failures = [];
 const t0 = performance.now();
 let wasmMs = 0;
+// The command line puts input, ok and findings (CLI.md) before the report the
+// page gets; the report's own ok (true: the file was read) is the page's.
+function report(line, path) {
+  const { input, ok, findings, ...rest } = JSON.parse(line);
+  if (input !== path || typeof ok !== "boolean" || !Array.isArray(findings)) failures.push(`${path}: CLI line without input, ok, findings`);
+  return { ok: true, ...rest };
+}
 for (const dir of dirs) {
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".xlsx")).sort()) {
     const path = join(dir, f);
@@ -51,7 +58,7 @@ for (const dir of dirs) {
     } catch (e) {
       cli = e.stdout; // exit 1 = hidden places found
     }
-    if (!isDeepStrictEqual(JSON.parse(check.meta), JSON.parse(cli))) failures.push(`${f}: check report differs`);
+    if (!isDeepStrictEqual(JSON.parse(check.meta), report(cli, path))) failures.push(`${f}: check report differs`);
     const out = join(tmp, "copy.xlsx");
     let cliCopy;
     try {
@@ -59,7 +66,7 @@ for (const dir of dirs) {
     } catch (e) {
       cliCopy = e.stdout;
     }
-    if (!isDeepStrictEqual(JSON.parse(copy.meta), JSON.parse(cliCopy))) failures.push(`${f}: copy report differs`);
+    if (!isDeepStrictEqual(JSON.parse(copy.meta), report(cliCopy, path))) failures.push(`${f}: copy report differs`);
     if (!Buffer.from(copy.data).equals(readFileSync(out))) failures.push(`${f}: copy bytes differ`);
     files++;
   }

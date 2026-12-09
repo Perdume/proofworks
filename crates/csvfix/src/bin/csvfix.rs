@@ -128,11 +128,24 @@ fn check(a: &Args) -> Result<u8, String> {
         let bytes = read(f)?;
         let l = load(f, &bytes, &a.fo);
         let an = analyze(&l, &Settings { preview_rows: if a.json { a.st.preview_rows } else { 0 }, ..a.st.clone() });
-        if an.facts.iter().any(|x| x.level == Level::Bad) {
+        let bad = an.facts.iter().any(|x| x.level == Level::Bad);
+        if bad {
             status = 1;
         }
         if a.json {
-            println!("{}", an.to_json(&l));
+            let findings: Vec<String> = an
+                .facts
+                .iter()
+                .map(|x| {
+                    let severity = match x.level {
+                        Level::Bad => "high",
+                        Level::Warn => "medium",
+                        Level::Info => "low",
+                    };
+                    cli::finding_json(&format!("csvfix/{}", x.code), severity, &x.text)
+                })
+                .collect();
+            println!("{}", cli::json_line(f, !bad, &findings, &an.to_json(&l)));
             continue;
         }
         println!("{f}");
