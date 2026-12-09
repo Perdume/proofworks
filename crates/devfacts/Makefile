@@ -22,9 +22,13 @@
 #               satisfies/desugar/maxSatisfying; license_check on npm
 #               spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1;
 #               k8s_quantity on apimachinery v0.37.3 parse/String()/Cmp
+#             - oracle (lockfiles): lockdiff's 18 npm 6/8/12 lockfile pairs
+#               (node-semver change lists) through lockfile_diff as texts,
+#               commit vs working tree and commit vs commit; its 12 tampered
+#               lockfiles raise exactly their signals through git
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
-#               cannot be left, whatif writes nothing, the binary speaks MCP
+#               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP
 #               over stdio, the command line keeps its exit statuses, every
 #               console example in README.md reproduces byte for byte
 # No wasm32 build: the tools read the file system and the binary serves

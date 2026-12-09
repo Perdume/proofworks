@@ -10,11 +10,12 @@ Ask a model whether a file is ignored, who has to review a path, or what indenta
 - an `.editorconfig` that sets `indent_style = tab` for `Makefile` still takes `indent_size` from `[*]`;
 - in robots.txt `Disallow: /private` also blocks `/private-notes`, a `User-agent: GPTBot` group replaces the `*` group for GPTBot instead of adding to it, and Googlebot takes the longest matching rule while Python's `urllib.robotparser` before 3.13.14 takes the first;
 - the cron line `0 0 1 * MON` runs on the 1st **and** on every Monday, and a 02:30 job on a DST night runs at 03:00 under cronie but not at all in a Kubernetes CronJob;
-- npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`.
+- npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`;
+- a pull request titled "Bump dotenv from 16.4.7 to 16.6.1" can also give `ms@2.1.3` a new integrity hash, and `https://registry.npmjs.org@evil.example/debug/-/debug-4.4.3.tgz` downloads from `evil.example`; nobody sees that in a 500-line `package-lock.json` diff.
 
 Each devfacts tool answers from an engine of this workspace that is checked against the real program, and names the rule that decided.
 
-> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값을 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
+> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값, lockfile 변경이 실제로 추가·제거·업그레이드하는 패키지(semver 단계, 직접 의존성 여부)와 diff 화면에 안 보이는 변조 신호(같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트, 중복 JSON 키)를 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
 
 ## Install and register
 
@@ -48,6 +49,7 @@ Paths are relative to the project root: the tool's `root` argument, else `$CLAUD
 | `semver_check` | for each version whether npm's range accepts it and why not (outside the range, or only npm's prerelease rule), the range desugared as node-semver prints it, the version npm would pick | `^0.2.3` allows 0.3.0; `>=1.0.0` matches `2.0.0-rc.1`; Cargo's reading of a bare `1.2` |
 | `license_check` | whether a package.json `license` is valid for npm, each problem with a suggested fix, the parsed tree, deprecated ids, and whether it satisfies an approved list exactly as npm spdx-satisfies decides, through which alternative | `Apache 2.0`, `mit`, `GPL-2.0 +`; treating `GPL-2.0` as a current id; "MIT OR GPL-3.0 needs GPL approved" |
 | `k8s_quantity` | whether the Kubernetes API server accepts each quantity, what it stores (`String()`), the exact value, `Value()`/`MilliValue()`, and the order of the quantities | `0.5` CPU is kept as written; `1G` equals `1Gi`; `1e3` and `1k` differ |
+| `lockfile_diff` | what a lockfile change adds, removes, upgrades and downgrades as npm reads the files (node-semver level, outside the old caret range, direct or transitive, duplicates), and the supply-chain signals a line diff hides; the lockfile at a git revision against the working tree or another revision (finds the changed lockfile by itself), or two files, or two texts | judging a Dependabot PR by its title; reading 5,000 lockfile lines and missing the one `integrity` that changed for an unchanged version, or a `resolved` URL whose host is after the `@` |
 
 Every result carries a one-sentence `summary` and a structured result that matches the tool's `outputSchema`; clients that do not read structured content get the same JSON as a second text block.
 
@@ -168,6 +170,19 @@ $ devfacts call --summary k8s_quantity '{"quantities":["500m","0.5","1Gi","1G","
 500m = 0.5; 0.5 is stored as 500m (= 0.5); 1Gi = 1073741824; 1G = 1000000000; 1e3 = 1000; 0.1m is stored as 100u (= 0.0001). Order: 0.1m < 500m = 0.5 < 1e3 < 1G < 1Gi.
 ```
 
+Lockfiles: a one-package update that also swaps the tarball of another package. Without arguments the tool asks git which lockfile changed since `HEAD`; for a pull request pass `base_ref` (`origin/main`) and `merge_base: true`, as the PR diff compares:
+
+```console
+$ printf '{"lockfileVersion": 3, "packages": {\n "": {"dependencies": {"debug": "^4.3.0"}},\n "node_modules/debug": {"version": "4.3.4", "resolved": "https://registry.npmjs.org/debug/-/debug-4.3.4.tgz", "integrity": "sha512-AAAA", "dependencies": {"ms": "^2.1.1"}},\n "node_modules/ms": {"version": "2.1.2", "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.2.tgz", "integrity": "sha512-BBBB"}}}\n' > package-lock.json
+$ git add package-lock.json && git -c user.name=dev -c user.email=dev@example.com -c commit.gpgsign=false commit -qm 'add lockfile'
+$ sed -e 's/4\.3\.4/4.4.3/g' -e 's/AAAA/CCCC/' -e 's/BBBB/DDDD/' package-lock.json > new.json && mv new.json package-lock.json
+$ devfacts call --summary lockfile_diff '{}'
+package-lock.json, HEAD -> the working tree: npm lockfile v3, 2 -> 2 packages; 0 added, 0 removed, 1 upgraded (1 minor), 0 downgraded; names with several versions 0 -> 0. Direct: debug 4.3.4 -> 4.4.3 (minor). Signals: 1 high, 0 medium, 0 low (integrity-changed ms@2.1.2); do not merge until each high signal is explained.
+$ devfacts call lockfile_diff '{}' | python3 -c 'import json,sys; s=json.load(sys.stdin)["signals"][0]; print(s["severity"], s["kind"], s["id"]); print(s["meaning"])'
+high integrity-changed node_modules/ms
+same name and version, different tarball digest: the registry served other bytes or the lockfile was edited; compare with `npm view <name>@<version> dist.integrity`
+```
+
 The structured result says more than the sentence. For the DST case it names what each scheduler does on that night: cronie and GitHub run the 02:30 job at 03:00, Kubernetes skips it, so a CronJob that must run daily should avoid 02:00-03:00 in zones with DST.
 
 ## Command line
@@ -183,6 +198,7 @@ cron_schedule         When a cron line really runs, per scheduler
 semver_check          Which versions an npm range accepts
 license_check         Is this license expression valid and approved
 k8s_quantity          What Kubernetes stores for a quantity
+lockfile_diff         What a lockfile change adds, upgrades and hides
 ```
 
 - `devfacts mcp`: serve MCP over stdin/stdout, one JSON-RPC message per line (protocol layer: [mcpserve](../mcpserve), the 2026-07-28 stateless protocol and the `initialize` handshake of 2024-11-05 to 2025-11-25).
@@ -201,8 +217,9 @@ k8s_quantity          What Kubernetes stores for a quantity
 - **semver_check against node-semver 7.8.6**: 9,274 satisfies cases (7,577 ranges), 3,088 desugared ranges and 2,983 maxSatisfying pools recorded from node-semver.
 - **license_check against npm**: 11,471 expressions (validity and tree) recorded from spdx-expression-parse 5.0.0 and 8,047 policy cases from spdx-satisfies 6.0.1, including where spdx-satisfies throws (it parses with spdx-expression-parse 3.0.1, so lower-case `or` and `LicenseRef-x WITH y` throw there): the tool then gives no verdict and says why.
 - **k8s_quantity against apimachinery v0.37.3**: 40,713 strings (accepted or not, `String()`, `Value()`, `MilliValue()`, exact value) and 7,183 `Cmp` pairs recorded from `k8s.io/apimachinery/pkg/api/resource`.
+- **lockfile_diff against node-semver and npm**: the 18 lockfile pairs of lockdiff's oracle (lockfiles written by npm 6, 8 and 12; 172 changes whose levels were computed with npm's own node-semver) go through the tool three ways, as two texts, as a commit against the working tree and as two commits, and give the same change lists; each of lockdiff's 12 tampered lockfiles, committed as a pull request on top of its base, raises exactly its signals (all 11 kinds); every report equals the engine's, counts, order and signals. The engine itself reads lockfiles as npm 12's Arborist does (262 real lockfiles, [lockdiff](../lockdiff)).
 - **Live, beyond the recordings** (`make verify-full`, needs node, npm and Go): random ranges, versions, SPDX expressions and policies sent to `devfacts mcp` over stdio and compared with the real semver 7.8.6, spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1 (13,000 ranges and 13,000 expressions with policies over six seeds while building this, all equal), and fresh quantities and pairs labelled by the pinned apimachinery oracle (60,000 strings and 8,467 `Cmp` pairs over three seeds, all equal).
-- **Contract**: every structured result in every test matches the tool's `outputSchema`; every schema stays inside the subset `mcpserve::schema::validate` checks; arguments outside the schema are tool errors; `..`, outside absolute paths and escaping symbolic links are refused by every tool; `gitignore_whatif` writes nothing; the binary answers `initialize`, `tools/list` and `tools/call` over stdio; every console example in this README reproduces.
+- **Contract**: every structured result in every test matches the tool's `outputSchema`; every schema stays inside the subset `mcpserve::schema::validate` checks; arguments outside the schema are tool errors; `..`, outside absolute paths and escaping symbolic links are refused by every tool; `gitignore_whatif` writes nothing; `lockfile_diff` leaves every file of the work tree and `.git` as it was (git runs with `GIT_OPTIONAL_LOCKS=0` and no fsmonitor hook) and refuses revisions that start with `-`; the binary answers `initialize`, `tools/list` and `tools/call` over stdio; every console example in this README reproduces.
 
 ## Limits
 
@@ -216,3 +233,4 @@ k8s_quantity          What Kubernetes stores for a quantity
 - `semver_check` follows npm only (node-semver with default options, no `includePrerelease` or `loose`); Cargo, pip and Go ranges read differently and the tool says where.
 - `license_check` uses the license list bundled with npm's packages (spdx-license-ids 3.0.24, spdx-exceptions 2.5.0); it does not read license files or decide compatibility between licenses.
 - `k8s_quantity` takes at most 100 quantities per call.
+- `lockfile_diff` reads the formats its engine reads: npm `package-lock.json` (lockfileVersion 1 to 4), `npm-shrinkwrap.json` and `node_modules/.package-lock.json` today; formats lockdiff learns later are read with no change here. Another lockfile that changed (`yarn.lock`, `pnpm-lock.yaml`, `Cargo.lock`, `go.sum`, ...) is named in the notes, not read. It reads git's object database and never fetches: fetch the base first. Finding the changed lockfile uses `git diff`, which does not see an untracked new lockfile (give `path`). One lockfile per call, at most 32 MiB; at most 20 signals per kind are listed (the rest are counted).
