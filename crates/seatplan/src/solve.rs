@@ -254,7 +254,7 @@ fn precheck(p: &Problem) -> Option<Answer> {
                 .collect();
             let (size, owner) = matching(&allowed, seats.len());
             if size == n {
-                return None;
+                return fill_check(p, &seats, &allowed, &restricted);
             }
             // König: students reachable from an unmatched student by alternating paths
             // have fewer allowed seats than they are.
@@ -291,7 +291,17 @@ fn precheck(p: &Problem) -> Option<Answer> {
         }
         Mode::Groups => {
             for (g, &size) in p.group_sizes.iter().enumerate() {
-                let named: Vec<usize> = (0..p.rules.len()).filter(|&k| matches!(p.rules[k], Rule::Group { group, .. } if group == g)).collect();
+                // one rule per student (a student named twice for the same group counts once)
+                let mut named: Vec<usize> = Vec::new();
+                let mut who: Vec<usize> = Vec::new();
+                for (k, r) in p.rules.iter().enumerate() {
+                    if let Rule::Group { student, group } = *r {
+                        if group == g && !who.contains(&student) {
+                            who.push(student);
+                            named.push(k);
+                        }
+                    }
+                }
                 if named.len() > size {
                     return Some(Answer::Conflict {
                         rules: named.iter().map(|&k| Origin::Rule(k)).collect(),
@@ -304,6 +314,71 @@ fn precheck(p: &Problem) -> Option<Answer> {
             None
         }
     }
+}
+
+/// With "unused seats at the back", every seat in front of the back zone must be taken.
+/// The students can all be seated (checked before) and, by Mendelsohn–Dulmage, both sides
+/// can be covered at once exactly when the front seats can be covered on their own: a
+/// matching from those seats to the students who may sit there.
+fn fill_check(p: &Problem, seats: &[(usize, usize)], allowed: &[Vec<usize>], restricted: &[Vec<usize>]) -> Option<Answer> {
+    let n = p.students.len();
+    let spare = seats.len() - n;
+    if !p.fill_front || spare == 0 {
+        return None;
+    }
+    let mut zone = 0;
+    let mut first = p.layout.rows;
+    while zone < spare && first > 0 {
+        first -= 1;
+        zone += seats.iter().filter(|s| s.0 == first).count();
+    }
+    let must: Vec<usize> = (0..seats.len()).filter(|&j| seats[j].0 < first).collect();
+    if must.is_empty() {
+        return None;
+    }
+    // seat -> students who may sit there
+    let takers: Vec<Vec<usize>> = must.iter().map(|&j| (0..n).filter(|&s| allowed[s].contains(&j)).collect()).collect();
+    let (size, owner) = matching(&takers, n);
+    if size == must.len() {
+        return None;
+    }
+    // König from an uncovered front seat: the seats reachable have fewer takers than seats.
+    let free = (0..must.len()).find(|&k| !owner.iter().any(|o| *o == Some(k)))?;
+    let mut in_y = vec![false; must.len()];
+    let mut seen = vec![false; n];
+    let mut stack = vec![free];
+    in_y[free] = true;
+    while let Some(k) = stack.pop() {
+        for &s in &takers[k] {
+            if !seen[s] {
+                seen[s] = true;
+                if let Some(t) = owner[s] {
+                    if !in_y[t] {
+                        in_y[t] = true;
+                        stack.push(t);
+                    }
+                }
+            }
+        }
+    }
+    let y = in_y.iter().filter(|b| **b).count();
+    let takers_n = seen.iter().filter(|b| **b).count();
+    // the students kept out of those seats by their own rules
+    let mut rules: Vec<Origin> = vec![Origin::Fill];
+    for s in (0..n).filter(|&s| !seen[s]) {
+        rules.extend(restricted[s].iter().map(|&k| Origin::Rule(k)));
+    }
+    rules.sort();
+    rules.dedup();
+    Some(Answer::Conflict {
+        rules,
+        reason: Some(format!(
+            "빈자리를 뒤쪽에 두면 앞쪽 {}줄의 자리 {}개를 모두 채워야 하는데, 정해 둔 자리·줄 때문에 그 가운데 {}개 자리에 앉을 수 있는 학생이 {}명뿐이에요",
+            first, must.len(), y, takers_n
+        )),
+        minimal: false,
+        proof: None,
+    })
 }
 
 /// Maximum bipartite matching (augmenting paths): returns its size and the owner of each

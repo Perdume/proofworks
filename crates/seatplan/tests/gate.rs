@@ -333,7 +333,10 @@ fn random_classes_checked() {
                     Some(_) => hall_witness(&p, &rules, case),
                 }
             }
-            Answer::Unknown => unknown += 1,
+            Answer::Unknown => {
+                unknown += 1;
+                eprintln!("unknown case {case}: {p:?}");
+            }
         }
         let _ = stats;
     }
@@ -348,6 +351,9 @@ fn hall_witness(p: &Problem, rules: &[Origin], case: usize) {
     if rules.is_empty() {
         assert!(p.mode == Mode::Seats && p.layout.seats().len() < n, "case {case}: empty clash");
         return;
+    }
+    if rules.contains(&Origin::Fill) {
+        return fill_witness(p, rules, case);
     }
     match p.mode {
         Mode::Seats => {
@@ -376,9 +382,62 @@ fn hall_witness(p: &Problem, rules: &[Origin], case: usize) {
         Mode::Groups => {
             let Origin::Rule(i0) = rules[0] else { panic!() };
             let Rule::Group { group, .. } = p.rules[i0] else { panic!() };
-            assert!(rules.len() > p.group_sizes[group], "case {case}: group not overfull");
+            let mut who: Vec<usize> = Vec::new();
+            for o in rules {
+                let Origin::Rule(i) = *o else { panic!() };
+                let Rule::Group { student, group: g } = p.rules[i] else { panic!() };
+                assert_eq!(g, group);
+                if !who.contains(&student) {
+                    who.push(student);
+                }
+            }
+            assert!(who.len() > p.group_sizes[group], "case {case}: group not overfull");
         }
     }
+}
+
+/// "Unused seats at the back" clash: with only the reported rules, the seats in front of
+/// the back zone cannot all be taken (a matching written here, separately from the
+/// solver's).
+fn fill_witness(p: &Problem, rules: &[Origin], case: usize) {
+    let n = p.students.len();
+    let seats = p.layout.seats();
+    let spare = seats.len() - n;
+    let (mut zone, mut first) = (0, p.layout.rows);
+    while zone < spare && first > 0 {
+        first -= 1;
+        zone += seats.iter().filter(|s| s.0 == first).count();
+    }
+    let must: Vec<(usize, usize)> = seats.iter().copied().filter(|s| s.0 < first).collect();
+    let kept: Vec<Rule> = rules.iter().filter_map(|o| if let Origin::Rule(i) = *o { Some(p.rules[i]) } else { None }).collect();
+    let may = |s: usize, seat: (usize, usize)| {
+        kept.iter().all(|r| match *r {
+            Rule::Front { student, rows } if student == s => seat.0 < rows,
+            Rule::Seat { student, row, col } if student == s => seat == (row, col),
+            _ => true,
+        })
+    };
+    // Kuhn's algorithm: front seats to students
+    let mut owner: Vec<Option<usize>> = vec![None; n];
+    fn try_seat(k: usize, must: &[(usize, usize)], n: usize, may: &dyn Fn(usize, (usize, usize)) -> bool, owner: &mut Vec<Option<usize>>, seen: &mut Vec<bool>) -> bool {
+        for s in 0..n {
+            if may(s, must[k]) && !seen[s] {
+                seen[s] = true;
+                if owner[s].is_none() || try_seat(owner[s].unwrap(), must, n, may, owner, seen) {
+                    owner[s] = Some(k);
+                    return true;
+                }
+            }
+        }
+        false
+    }
+    let mut covered = 0;
+    for k in 0..must.len() {
+        if try_seat(k, &must, n, &may, &mut owner, &mut vec![false; n]) {
+            covered += 1;
+        }
+    }
+    assert!(covered < must.len(), "case {case}: front seats can all be taken under {rules:?}");
 }
 
 #[test]

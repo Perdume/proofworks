@@ -24,6 +24,10 @@ ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
 zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
 hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
 
+[dev-dependencies]
+zipkit = { path = "../zipkit" }
+ooxml = { path = "../ooxml" }
+
 [[bin]]
 name = "seatplan"
 path = "src/main.rs"
