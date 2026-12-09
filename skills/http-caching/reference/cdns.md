@@ -27,9 +27,10 @@ settings in the account (cache rules, TTL overrides) beat all of it, so ask for 
 - **What is cached at all**: by file extension, not by content type. "The Cloudflare CDN does not
   cache HTML or JSON by default"; a Cache Rule ("eligible for cache") changes that.
   [Default cache behavior](https://developers.cloudflare.com/cache/concepts/default-cache-behavior)
-- **Not cached**: `Cache-Control: private`, `no-store`, `no-cache` or `max-age=0`, and any
-  response with `Set-Cookie`. Requests with `Authorization` are cached only with `public`,
-  `s-maxage` or `must-revalidate`, as in RFC 9111.
+- **Never answered from the edge without the origin**: `private` and `no-store` are not stored,
+  `no-cache` and `max-age=0` are revalidated on every request, and a response with `Set-Cookie`
+  is not cached. Requests with `Authorization` are cached only with `public`, `s-maxage` or
+  `must-revalidate`, as in RFC 9111.
   [Origin Cache Control](https://developers.cloudflare.com/cache/concepts/cache-control/)
 - **`s-maxage`** overrides `max-age` at the edge, and an *Edge Cache TTL* cache rule overrides
   `s-maxage`. `immutable` is passed to browsers and ignored by the edge.
@@ -129,6 +130,13 @@ Most sites override `vcl_recv` to strip cookies, which removes the first protect
 
 ## Browsers
 
+- **Chrome's HTTP cache** follows RFC 9111 with three differences
+  ([`GetFreshnessLifetimes`](https://source.chromium.org/chromium/chromium/src/+/main:net/http/http_response_headers.cc)):
+  `Pragma: no-cache` in a *response* counts as `no-cache` (RFC 9111 gives it no meaning); the
+  10% heuristic applies only to 200, 203 and 206 without `must-revalidate` (RFC 9111 allows it
+  for 404, 405, 410 and others too); and a 300, 301, 308 or 410 without explicit freshness is
+  fresh *forever*, so a wrong permanent redirect stays in visitors' browsers until they clear the
+  cache. `httpcache --compare` shows the first difference for http-cache-semantics, which shares it.
 - **Purging a CDN does not reach browsers.** What a browser stored with `max-age=N` stays until it
   expires or the user clears it; the only fix for an already shipped long `max-age` on a fixed URL
   is a new URL (a content hash in the file name).
