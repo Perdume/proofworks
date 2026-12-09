@@ -55,9 +55,62 @@ fn corpus() -> Vec<String> {
 
 /// Pieces that matter to the YAML grammar, inserted by the mutator.
 const TOKENS: &[&str] = &[
-    " ", "  ", "\n", "\t", "- ", "-", ": ", ":", "? ", "?", "[", "]", "{", "}", ", ", ",", "#", " #c", "&a ", "*a", "&b ", "*b", "!", "!!str ", "!t ",
-    "!<tag:x> ", "|", "|-", "|+2", ">", ">-", "'", "''", "\"", "\\", "\\n", "\\x41", "...", "---", "--- ", "\n---\n", "\n...\n", "%YAML 1.2\n",
-    "%TAG !t! tag:x,1:\n", "\r\n", "\r", "\u{FEFF}", "\u{85}", "\u{2028}", "é", "a", "key", "0x1F", ".inf", "~", "null",
+    " ",
+    "  ",
+    "\n",
+    "\t",
+    "- ",
+    "-",
+    ": ",
+    ":",
+    "? ",
+    "?",
+    "[",
+    "]",
+    "{",
+    "}",
+    ", ",
+    ",",
+    "#",
+    " #c",
+    "&a ",
+    "*a",
+    "&b ",
+    "*b",
+    "!",
+    "!!str ",
+    "!t ",
+    "!<tag:x> ",
+    "|",
+    "|-",
+    "|+2",
+    ">",
+    ">-",
+    "'",
+    "''",
+    "\"",
+    "\\",
+    "\\n",
+    "\\x41",
+    "...",
+    "---",
+    "--- ",
+    "\n---\n",
+    "\n...\n",
+    "%YAML 1.2\n",
+    "%TAG !t! tag:x,1:\n",
+    "\r\n",
+    "\r",
+    "\u{FEFF}",
+    "\u{85}",
+    "\u{2028}",
+    "é",
+    "a",
+    "key",
+    "0x1F",
+    ".inf",
+    "~",
+    "null",
 ];
 
 fn mutate(r: &mut Rng, base: &[Vec<char>]) -> String {
@@ -205,7 +258,9 @@ fn well_formed(ev: &[Event]) -> Result<usize, String> {
 }
 
 fn node_events(ev: &[Event]) -> usize {
-    ev.iter().filter(|e| matches!(e.kind, EventKind::Scalar { .. } | EventKind::Alias { .. } | EventKind::SequenceStart { .. } | EventKind::MappingStart { .. })).count()
+    ev.iter()
+        .filter(|e| matches!(e.kind, EventKind::Scalar { .. } | EventKind::Alias { .. } | EventKind::SequenceStart { .. } | EventKind::MappingStart { .. }))
+        .count()
 }
 
 fn events_with(d: &str, limits: &Limits) -> Result<Vec<Event>, Error> {

@@ -185,11 +185,7 @@ impl Scanner {
     fn skip(&mut self) {
         let c = self.chars[self.pos];
         if !self.in_quoted && !is_printable(c) && self.error.is_none() {
-            self.error = Some(Error::new(
-                ErrorKind::Encoding,
-                self.mark,
-                format!("character U+{:04X} is allowed only inside quoted scalars", c as u32),
-            ));
+            self.error = Some(Error::new(ErrorKind::Encoding, self.mark, format!("character U+{:04X} is allowed only inside quoted scalars", c as u32)));
         }
         self.pos += 1;
         self.mark.index += c.len_utf8();
@@ -257,8 +253,7 @@ impl Scanner {
 
     fn is_document_marker(&self) -> bool {
         self.mark.column == 0
-            && ((self.ch(0) == '-' && self.ch(1) == '-' && self.ch(2) == '-')
-                || (self.ch(0) == '.' && self.ch(1) == '.' && self.ch(2) == '.'))
+            && ((self.ch(0) == '-' && self.ch(1) == '-' && self.ch(2) == '-') || (self.ch(0) == '.' && self.ch(1) == '.' && self.ch(2) == '.'))
             && is_blankz(self.ch(3))
     }
 
@@ -381,10 +376,7 @@ impl Scanner {
         if c == '?' && is_blankz(c1) {
             return self.fetch_key();
         }
-        if c == ':'
-            && (is_blankz(c1)
-                || (self.flow_level > 0 && (is_flow_indicator(c1) || json_like)))
-        {
+        if c == ':' && (is_blankz(c1) || (self.flow_level > 0 && (is_flow_indicator(c1) || json_like))) {
             return self.fetch_value();
         }
         match c {
@@ -969,11 +961,7 @@ impl Scanner {
         }
         let mut end = self.mark;
         let parent = self.indent;
-        let mut indent: Option<usize> = if increment > 0 {
-            Some(if parent >= 0 { parent as usize + increment } else { increment - 1 })
-        } else {
-            None
-        };
+        let mut indent: Option<usize> = if increment > 0 { Some(if parent >= 0 { parent as usize + increment } else { increment - 1 }) } else { None };
         let mut string = String::new();
         let mut leading_break = String::new();
         let mut trailing_breaks = String::new();
@@ -1208,10 +1196,7 @@ impl Scanner {
             if leading_blanks {
                 // a continuation line: indentation must be deeper than the
                 // enclosing block (s-flow-line-prefix)
-                if !(is_z(self.ch(0)) && self.pos >= self.chars.len())
-                    && self.indent >= 0
-                    && (self.line_indent() as isize) <= self.indent
-                {
+                if !(is_z(self.ch(0)) && self.pos >= self.chars.len()) && self.indent >= 0 && (self.line_indent() as isize) <= self.indent {
                     return Err(self.err(self.mark, "continuation line of a quoted scalar is not indented enough"));
                 }
                 match leading_break {

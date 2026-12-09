@@ -34,11 +34,7 @@ fn yaml_test_suite_events() {
             }
         }
     }
-    println!(
-        "suite: yaml-test-suite data-2022-01-17: {} cases ({valid} valid, {invalid} error), {} mismatches",
-        valid + invalid,
-        bad.len()
-    );
+    println!("suite: yaml-test-suite data-2022-01-17: {} cases ({valid} valid, {invalid} error), {} mismatches", valid + invalid, bad.len());
     for b in &bad {
         eprintln!("{b}");
     }
@@ -78,4 +74,43 @@ fn yaml_test_suite_json() {
     }
     assert!(bad.is_empty(), "{} mismatches", bad.len());
     assert_eq!(n, 279);
+}
+
+/// The vendored files are exactly those of suite/MANIFEST, which
+/// `make oracle-drift.yamlguard` re-derives from the pinned upstream commit.
+#[test]
+fn vendored_suite_matches_manifest() {
+    let root = suite_dir();
+    let manifest = std::fs::read_to_string(root.parent().unwrap().join("MANIFEST")).unwrap();
+    let mut listed = std::collections::BTreeSet::new();
+    let mut bad = Vec::new();
+    for l in manifest.lines().filter(|l| !l.starts_with('#')) {
+        let (hash, path) = l.split_once("  ").unwrap();
+        listed.insert(path.to_string());
+        match std::fs::read(root.join(path)) {
+            Ok(b) if common::sha256_hex(&b) == hash => {}
+            Ok(_) => bad.push(format!("{path}: content differs from MANIFEST")),
+            Err(e) => bad.push(format!("{path}: {e}")),
+        }
+    }
+    fn walk(dir: &std::path::Path, base: &std::path::Path, out: &mut Vec<String>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(&p, base, out);
+            } else {
+                out.push(p.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let mut present = Vec::new();
+    walk(&root, &root, &mut present);
+    for p in present {
+        if p != "LICENSE" && !listed.contains(&p) {
+            bad.push(format!("{p}: not in MANIFEST"));
+        }
+    }
+    println!("suite: {} vendored files match MANIFEST, {} problems", listed.len(), bad.len());
+    assert!(bad.is_empty(), "{bad:#?}");
+    assert_eq!(common::sha256_hex(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 }

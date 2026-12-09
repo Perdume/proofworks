@@ -37,11 +37,8 @@ fn data(name: &str) -> String {
 
 #[test]
 fn differential_against_three_parsers() {
-    let rows: Vec<Vec<String>> = data("differential.tsv")
-        .lines()
-        .filter(|l| l.starts_with(|c: char| c.is_ascii_digit()))
-        .map(|l| l.split('\t').map(String::from).collect())
-        .collect();
+    let rows: Vec<Vec<String>> =
+        data("differential.tsv").lines().filter(|l| l.starts_with(|c: char| c.is_ascii_digit())).map(|l| l.split('\t').map(String::from).collect()).collect();
     assert_eq!(rows.len(), 3000);
     let listed: BTreeMap<String, String> = data("divergences.tsv")
         .lines()
@@ -70,10 +67,7 @@ fn differential_against_three_parsers() {
         match (got == r[2], listed.get(&r[0])) {
             (true, None) => {}
             (true, Some(c)) => bad.push(format!("row {} ({c}) now agrees with the reference parser: remove it from divergences.tsv", r[0])),
-            (false, None) => bad.push(format!(
-                "row {}: yamlguard {got}, reference {}, libfyaml {}, eemeli/yaml {}: {input:?}",
-                r[0], r[2], r[3], r[4]
-            )),
+            (false, None) => bad.push(format!("row {}: yamlguard {got}, reference {}, libfyaml {}, eemeli/yaml {}: {input:?}", r[0], r[2], r[3], r[4])),
             (false, Some(c)) => {
                 *categories.entry(c.clone()).or_default() += 1;
                 if !others_agree {

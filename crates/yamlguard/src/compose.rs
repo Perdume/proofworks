@@ -14,15 +14,26 @@ pub type NodeId = usize;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum NodeKind {
-    Scalar { value: String, style: ScalarStyle },
-    Sequence { items: Vec<NodeId>, flow: bool },
+    Scalar {
+        value: String,
+        style: ScalarStyle,
+    },
+    Sequence {
+        items: Vec<NodeId>,
+        flow: bool,
+    },
     /// Entries in document order. Duplicate keys are kept: the YAML spec
     /// calls them an error, but readers differ on what they do with them, so
     /// the tree shows what was written.
-    Mapping { entries: Vec<(NodeId, NodeId)>, flow: bool },
+    Mapping {
+        entries: Vec<(NodeId, NodeId)>,
+        flow: bool,
+    },
     /// A reference to an earlier node with this anchor. It points to an
     /// ancestor when the structure is recursive (`&a [*a]`).
-    Alias { target: NodeId },
+    Alias {
+        target: NodeId,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -77,7 +88,11 @@ impl Document {
     /// first; it is what [`crate::to_json`] does.
     pub fn check_expansion(&self, limits: &Limits) -> Result<u64> {
         match self.expanded {
-            None => Err(Error::new(ErrorKind::Limit, self.nodes[self.root].start, "the document contains a recursive alias (an alias inside the node it refers to)")),
+            None => Err(Error::new(
+                ErrorKind::Limit,
+                self.nodes[self.root].start,
+                "the document contains a recursive alias (an alias inside the node it refers to)",
+            )),
             Some(n) if n > limits.max_alias_expansion => Err(Error::new(
                 ErrorKind::Limit,
                 self.nodes[self.root].start,
@@ -204,7 +219,11 @@ impl Builder {
         match kind {
             EventKind::Alias { anchor } => {
                 let Some(&target) = self.anchors.get(&anchor) else {
-                    return Err(Error::new(ErrorKind::UnknownAnchor, start, format!("alias *{anchor} names an anchor that is not defined before it in this document")));
+                    return Err(Error::new(
+                        ErrorKind::UnknownAnchor,
+                        start,
+                        format!("alias *{anchor} names an anchor that is not defined before it in this document"),
+                    ));
                 };
                 let size = self.sizes[target];
                 if size == RECURSIVE {
@@ -260,14 +279,6 @@ impl Builder {
         } else {
             Some(s)
         };
-        Document {
-            nodes: self.nodes,
-            root,
-            explicit_start: self.explicit_start,
-            explicit_end,
-            version: self.version,
-            tag_directives: self.tags,
-            expanded,
-        }
+        Document { nodes: self.nodes, root, explicit_start: self.explicit_start, explicit_end, version: self.version, tag_directives: self.tags, expanded }
     }
 }

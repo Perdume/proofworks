@@ -65,7 +65,8 @@ def _one(cmd):
 
 
 def run_all(texts, yamlguard):
-    """Verdicts {name: [verdict per text]} for yamlguard, ref, fy, js."""
+    """Verdicts {name: [verdict per text]} for yamlguard (None when the
+    yamlguard binary is None), ref, fy, js."""
     tmp = tempfile.mkdtemp(prefix="yamlguard-diff-")
     try:
         paths = []
@@ -81,7 +82,7 @@ def run_all(texts, yamlguard):
         fy_tool = os.path.join(ORACLES, "bin", "fy-tool")
         with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
             fy = list(ex.map(lambda p: _one([fy_tool, "--json", "no", "--testsuite", p]), paths))
-            yg = list(ex.map(lambda p: _one([yamlguard, "events", p]), paths))
+            yg = list(ex.map(lambda p: _one([yamlguard, "events", p]), paths)) if yamlguard else None
         return {"yamlguard": yg, "ref": [ref[p] for p in paths], "fy": fy, "js": [js[p] for p in paths]}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

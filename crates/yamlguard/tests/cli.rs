@@ -5,20 +5,22 @@ use std::process::{Command, Stdio};
 
 fn run(args: &[&str], stdin: &[u8]) -> (i32, String, String) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_yamlguard")).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
-    c.stdin.take().unwrap().write_all(stdin).unwrap();
+    // the tool may exit (usage error) before reading its input
+    let _ = c.stdin.take().unwrap().write_all(stdin);
     let o = c.wait_with_output().unwrap();
     (o.status.code().unwrap(), String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap())
 }
 
 #[test]
 fn help_and_version() {
-    for a in ["--help", "-h", "help"] {
+    for a in ["--help", "-h"] {
         let (code, out, err) = run(&[a], b"");
         assert_eq!(code, 0);
         assert!(out.starts_with("yamlguard - YAML 1.2 parser"), "{out}");
         assert!(err.is_empty());
     }
     assert_eq!(run(&["check", "--help"], b"").0, 0);
+    assert_eq!(run(&["no-such-command", "--help"], b"").0, 0);
     let (code, out, _) = run(&["--version"], b"");
     assert_eq!(code, 0);
     assert_eq!(out, format!("yamlguard {}\n", env!("CARGO_PKG_VERSION")));
@@ -26,7 +28,7 @@ fn help_and_version() {
 
 #[test]
 fn usage_errors_exit_2() {
-    for args in [&["frobnicate"][..], &["check", "--bogus"], &["check", "--max-depth"], &["check", "--max-depth", "x"], &["json", "a", "b"], &[]] {
+    for args in [&["frobnicate"][..], &["check", "--bogus"], &["check", "--max-depth"], &["check", "--max-depth", "x"], &["json", "a", "b"], &["help"], &[]] {
         let (code, out, err) = run(args, b"a: 1\n");
         assert_eq!(code, 2, "{args:?}");
         assert!(out.is_empty(), "{args:?}: {out}");
@@ -38,6 +40,8 @@ fn usage_errors_exit_2() {
     let (code, _, err) = run(&["check", "/nonexistent/x.yaml"], b"");
     assert_eq!(code, 2);
     assert!(err.starts_with("yamlguard: /nonexistent/x.yaml: "), "{err}");
+    let (code, _, err) = run(&["check", "--no-such-option"], b"");
+    assert_eq!((code, err.as_str()), (2, "yamlguard: unknown option '--no-such-option'\nTry 'yamlguard --help'.\n"));
 }
 
 #[test]
@@ -45,7 +49,7 @@ fn check_reports_the_first_error() {
     assert_eq!(run(&["check"], b"a: [1, 2]\nb: {c: d}\n"), (0, String::new(), String::new()));
     let (code, out, _) = run(&["check"], b"a: 1\n\tb: 2\n");
     assert_eq!(code, 1);
-    assert_eq!(out, "<stdin>:2:2: tab character used as indentation\n");
+    assert_eq!(out, "-:2:2: tab character used as indentation\n");
     // an alias to an anchor that is not defined
     let (code, out, _) = run(&["check"], b"a: *x\n");
     assert_eq!(code, 1);
@@ -70,12 +74,13 @@ fn check_json_prints_one_line_per_file() {
     assert_eq!(code, 1);
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2);
-    assert_eq!(lines[0], format!("{{\"file\":\"{}\",\"ok\":true}}", good.display()));
-    assert!(lines[1].starts_with(&format!("{{\"file\":\"{}\",\"ok\":false,\"error\":{{\"kind\":\"syntax\",\"line\":", bad.display())), "{}", lines[1]);
-    assert!(lines[1].ends_with("\"}}"), "{}", lines[1]);
+    assert_eq!(lines[0], format!("{{\"input\":\"{}\",\"ok\":true,\"findings\":[],\"documents\":1}}", good.display()));
+    assert!(lines[1].starts_with(&format!("{{\"input\":\"{}\",\"ok\":false,\"findings\":[],\"error\":\"", bad.display())), "{}", lines[1]);
+    assert!(lines[1].contains("\"kind\":\"syntax\",\"line\":"), "{}", lines[1]);
     let (code, out, _) = run(&["check", "--json"], b"x: \x01\n");
     assert_eq!(code, 1);
-    assert!(out.starts_with("{\"file\":\"<stdin>\",\"ok\":false,\"error\":{\"kind\":\"encoding\",\"line\":1,\"column\":4,\"offset\":3,"), "{out}");
+    assert!(out.starts_with("{\"input\":\"-\",\"ok\":false,\"findings\":[],\"error\":\"control character U+0001 is not allowed in YAML\","), "{out}");
+    assert!(out.ends_with("\"kind\":\"encoding\",\"line\":1,\"column\":4,\"offset\":3}\n"), "{out}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -87,7 +92,7 @@ fn events_use_the_test_suite_format() {
     let (code, out, err) = run(&["events"], b"[a\n");
     assert_eq!(code, 1);
     assert!(out.is_empty());
-    assert!(err.starts_with("<stdin>:"), "{err}");
+    assert!(err.starts_with("-:"), "{err}");
 }
 
 #[test]

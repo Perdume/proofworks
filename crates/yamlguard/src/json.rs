@@ -5,10 +5,10 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::Limits;
 use crate::compose::{Document, NodeId, NodeKind};
 use crate::error::{Error, ErrorKind, Result};
 use crate::event::ScalarStyle;
-use crate::Limits;
 
 /// What a scalar means under the YAML 1.2 core schema.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,7 +20,9 @@ pub enum CoreValue {
     Int(String),
     /// A finite float in JSON number syntax (`.5` becomes `0.5`).
     Float(String),
-    Inf { negative: bool },
+    Inf {
+        negative: bool,
+    },
     NaN,
     Str(String),
 }

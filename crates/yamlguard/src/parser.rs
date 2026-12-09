@@ -216,11 +216,7 @@ impl Parser {
             TokenKind::VersionDirective(..) | TokenKind::TagDirective(..) | TokenKind::ReservedDirective | TokenKind::DocumentStart => {
                 let is_directive = t.kind != TokenKind::DocumentStart;
                 if is_directive && !(self.first_document || self.explicit_end) {
-                    return Err(Error::new(
-                        ErrorKind::Directive,
-                        t.start,
-                        "a directive must follow the document end marker '...' of the previous document",
-                    ));
+                    return Err(Error::new(ErrorKind::Directive, t.start, "a directive must follow the document end marker '...' of the previous document"));
                 }
                 let start = t.start;
                 let (version, tags) = self.directives()?;

@@ -7,7 +7,7 @@ reference parser, libfyaml and eemeli/yaml (see run.py). The Rust test
 tests/differential.rs parses every mutant and compares. With --check the file
 is regenerated in memory and must be byte-identical to the committed one.
 
-usage: record.py [--check] [--yamlguard BIN]   (run oracles/install.sh first)
+usage: record.py [--check] [--yamlguard BIN | --no-yamlguard]   (run oracles/install.sh first)
 """
 import argparse
 import json
@@ -28,9 +28,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--yamlguard", default=os.path.join(ROOT, "target/release/yamlguard"))
+    ap.add_argument("--no-yamlguard", action="store_true", help="oracles only (scripts/oracle-drift.sh)")
     a = ap.parse_args()
     texts = mutants(SUITE, SEED, COUNT)
-    v = run_all(texts, a.yamlguard)
+    v = run_all(texts, None if a.no_yamlguard else a.yamlguard)
     lines = [
         "# yamlguard differential corpus: research/yamlguard/diff/record.py (seed %d, %d mutants of yaml-test-suite data-2022-01-17)" % (SEED, COUNT),
         "# oracles: research/yamlguard/oracles/pins.env; verdict = err | crash | timeout | ok:<FNV-1a 64 of the event text>",
@@ -39,8 +40,9 @@ def main():
     for i, t in enumerate(texts):
         lines.append(f"{i}\t{json.dumps(t, ensure_ascii=False)}\t{v['ref'][i]}\t{v['fy'][i]}\t{v['js'][i]}")
     text = "\n".join(lines) + "\n"
-    agree = {k: sum(1 for i in range(COUNT) if v[k][i] == v["yamlguard"][i]) for k in ("ref", "fy", "js")}
-    print(f"record: {COUNT} mutants; yamlguard agrees with the reference parser on {agree['ref']}, libfyaml {agree['fy']}, eemeli/yaml {agree['js']}")
+    if v["yamlguard"] is not None:
+        agree = {k: sum(1 for i in range(COUNT) if v[k][i] == v["yamlguard"][i]) for k in ("ref", "fy", "js")}
+        print(f"record: {COUNT} mutants; yamlguard agrees with the reference parser on {agree['ref']}, libfyaml {agree['fy']}, eemeli/yaml {agree['js']}")
     if a.check:
         with open(OUT, encoding="utf-8") as f:
             if f.read() != text:

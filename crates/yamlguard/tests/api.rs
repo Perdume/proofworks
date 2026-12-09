@@ -106,7 +106,10 @@ fn character_set() {
     // C0 controls are never allowed; C1 controls and DEL only inside quotes
     assert_eq!(parse_events("a: \u{1}\n").unwrap_err().kind, ErrorKind::Encoding);
     assert_eq!(parse_events("a: b\u{7F}\n").unwrap_err().kind, ErrorKind::Encoding);
-    assert_eq!(parse_events("a: b\u{85}c\n").unwrap()[4].kind, EventKind::Scalar { anchor: None, tag: None, value: "b\u{85}c".into(), style: ScalarStyle::Plain });
+    assert_eq!(
+        parse_events("a: b\u{85}c\n").unwrap()[4].kind,
+        EventKind::Scalar { anchor: None, tag: None, value: "b\u{85}c".into(), style: ScalarStyle::Plain }
+    );
     assert!(parse_events("a: \"b\u{7F}\u{90}\"\n").is_ok());
     assert!(parse_events("a: '\u{FFFE}'\n").is_ok());
     assert_eq!(parse_events("a: \u{FFFE}\n").unwrap_err().kind, ErrorKind::Encoding);
@@ -157,4 +160,18 @@ fn node_tree() {
     assert_eq!(docs[0].tag_directives, vec![("!e!".to_string(), "tag:example.com,2000:".to_string())]);
     assert!(docs[0].explicit_start && docs[0].explicit_end);
     assert_eq!(docs[0].node(docs[0].root).tag.as_deref(), Some("tag:example.com,2000:x"));
+}
+
+/// The example at the top of README.md.
+#[test]
+fn readme_example() -> Result<(), yamlguard::Error> {
+    let events = yamlguard::parse_events("a: [1, &x b]\nc: *x\n")?;
+    assert_eq!(yamlguard::to_test_events(&events), "+STR\n+DOC\n+MAP\n=VAL :a\n+SEQ []\n=VAL :1\n=VAL &x :b\n-SEQ\n=VAL :c\n=ALI *x\n-MAP\n-DOC\n-STR\n");
+    let docs = yamlguard::load("a: &x {k: v}\nb: *x\n")?;
+    let d = &docs[0];
+    let b = d.get(d.root, "b").unwrap();
+    assert_eq!(d.resolve(b), d.get(d.root, "a").unwrap());
+    let json = yamlguard::to_json("n: 0x1F\nf: .5\nt: true\nz: ~\n", 0, &yamlguard::Limits::default())?;
+    assert_eq!(json, vec![r#"{"n":31,"f":0.5,"t":true,"z":null}"#.to_string()]);
+    Ok(())
 }
