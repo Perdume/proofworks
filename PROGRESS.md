@@ -32,6 +32,7 @@
 | 15 | multiguard | RFC 7578 멀티파트 파서 + 경계 desync·파일명 traversal 탐지기 | Go mime/multipart · python-multipart | 진행중 (claude/multiguard-core) |
 | 19 | numguard | strict 정수 문자열 파서 + 4자 불일치(검증 우회) 탐지기 | Go strconv · Python int() · Node parseInt · C strtol | **구현됨 (crates/numguard, 이 스레드 PR #48, make verify 통과)** |
 | 20 | floatparse | strict float 문자열 파서 + 4자 불일치 탐지기 | Go ParseFloat · Python float() · Node Number · C strtod | **구현됨 (crates/floatparse, 이 스레드, make verify 통과)** |
+| 21 | hexguard | strict hex 디코더 + 3자 불일치 탐지기 | Go encoding/hex · Python bytes.fromhex · Node Buffer.from | **구현됨 (crates/hexguard, 이 스레드, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -74,7 +75,7 @@
 
 ## 구현 현황 요약 (2026-12-09)
 
-- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse**(이 스레드).
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard**(이 스레드).
 - **진행중(-core 브랜치)**: b64strict·multiguard.
 - **요청됨(스레드 대기)**: hclguard, idnaguard, csvguard, cookieguard.
 - qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
@@ -89,3 +90,4 @@
 | jsonguard | JSON 수치/문자열 | `100000000000000000001` → Python 정확 / Go·Node 반올림 |
 | numguard | 정수 문자열 | `010` → C/Go base-0 =8 / Python·Node =10; `١٢٣` → Python =123 |
 | floatparse | 실수 문자열 | `0x1p4` → Go·C =16 / Python·Node 거부; `Number("")`=0 |
+| hexguard | hex 디코딩 | `dead beef` → Python deadbeef(ws skip) / Go 거부 / Node dead(절삭); `dea` → Node de |

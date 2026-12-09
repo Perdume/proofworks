@@ -1,0 +1,14 @@
+GO	"deadbeef"	deadbeef
+GO	"DEADBEEF"	deadbeef
+GO	"dead beef"	ERR
+GO	"0xdead"	ERR
+GO	"dea"	ERR
+GO	"xy"	ERR
+GO	"de_ad"	ERR
+GO	"deadg"	ERR
+GO	""	
+GO	"dead  "	ERR
+GO	"  dead"	ERR
+GO	"de ad"	ERR
+GO	"d e a d"	ERR
+GO	"ab\tcd"	ERR
