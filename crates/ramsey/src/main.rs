@@ -39,6 +39,11 @@ ramsey sym-cnf N S T P K [--degree LO HI] [--sb|--sb2]
 ramsey sym-check N S T P K PROOF [--degree LO HI] [--sb|--sb2]
                                        rebuild that formula and check a DRAT proof of it
                                        (PROOF may be - for stdin; text or binary DRAT)
+ramsey cube-check N S T P K PROOF [--degree LO HI] [--sb|--sb2]
+                                       the same for a cube-and-conquer certificate: text DRAT
+                                       cut by `c cube L1 .. Lm 0` lines, one refutation of the
+                                       formula plus those units per cube; the cubes must be the
+                                       leaves of a complete decision tree
 ramsey drat FORMULA.cnf PROOF          check a DRAT proof of a DIMACS formula
 ";
 
@@ -58,6 +63,7 @@ fn main() -> ExitCode {
         "sym-cases" => cmd_sym_cases(&args[1..]),
         "sym-cnf" => cmd_sym_cnf(&args[1..]),
         "sym-check" => cmd_sym_check(&args[1..]),
+        "cube-check" => cmd_cube_check(&args[1..]),
         "drat" => cmd_drat(&args[1..]),
         "-h" | "--help" | "help" => {
             print!("{USAGE}");
@@ -526,6 +532,36 @@ fn cmd_sym_check(args: &[String]) -> Result<bool, String> {
     let c = build_sym(args, &pos[..5])?;
     println!("formula: {} variables, {} clauses", c.nvars, c.clauses.len());
     report(drat::check_reader(&c, open_proof(&pos[5])?), t0)
+}
+
+fn cmd_cube_check(args: &[String]) -> Result<bool, String> {
+    let pos = positional(args);
+    if pos.len() != 6 {
+        return Err("cube-check N S T P K PROOF".into());
+    }
+    let t0 = Instant::now();
+    let c = build_sym(args, &pos[..5])?;
+    println!("formula: {} variables, {} clauses", c.nvars, c.clauses.len());
+    match ramsey::cube::check_cubes(&c, open_proof(&pos[5])?) {
+        Ok(r) => {
+            println!(
+                "VERIFIED: {} cubes (complete decision tree, depth <= {}), {} lemmas ({} RAT), {} deletions ({} unmatched, {} of reasons kept), {:.1}s",
+                r.cubes,
+                r.max_depth,
+                r.lemmas,
+                r.rat_lemmas,
+                r.deletions,
+                r.missing_deletions,
+                r.reason_deletions,
+                t0.elapsed().as_secs_f64()
+            );
+            Ok(true)
+        }
+        Err(e) => {
+            println!("REJECTED: {e}");
+            Ok(false)
+        }
+    }
 }
 
 fn cmd_drat(args: &[String]) -> Result<bool, String> {
