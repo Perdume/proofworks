@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=45 (product [Bush OA(q=5, t=2)] x [Bush OA(q=5, t=2)] minus 4 redundant rows)
-# moves=60575744 lower_bound=25
+# moves=90345472 lower_bound=25
 ca 45 2 30 5
 000000000000000000000000000000
 000000111111222222333333444444
