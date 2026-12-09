@@ -190,21 +190,18 @@ fn optimise(p: &Problem, m: &Model, fallback: &[bool]) -> (Vec<bool>, Option<boo
         polls > polls_max
     };
     let r = maxsat::solve(&w, &Options::default(), &mut Hooks { terminate: Some(&mut stop), improved: None });
-    match r.outcome {
-        maxsat::Outcome::Optimum | maxsat::Outcome::Feasible => {
-            let cost = r.cost.unwrap_or(0);
-            let fb = w.cost(fallback).unwrap_or(u64::MAX);
-            if cost <= fb {
-                (r.model, Some(r.outcome == maxsat::Outcome::Optimum), cost, r.lower_bound, r.sat_calls)
-            } else {
-                (fallback.to_vec(), Some(false), fb, r.lower_bound, r.sat_calls)
-            }
+    // Costs by the counts (Model::cost), not by the soft clauses: a model short of the
+    // optimum can carry totalizer outputs that overstate its counts.
+    let fb = m.cost(fallback);
+    let (bits, cost) = match r.outcome {
+        maxsat::Outcome::Optimum | maxsat::Outcome::Feasible if m.cost(&r.model) <= fb => {
+            let c = m.cost(&r.model);
+            (r.model, c)
         }
-        _ => {
-            let cost = w.cost(fallback).unwrap_or(0);
-            (fallback.to_vec(), Some(false), cost, r.lower_bound, r.sat_calls)
-        }
-    }
+        _ => (fallback.to_vec(), fb),
+    };
+    let optimal = (r.outcome == maxsat::Outcome::Optimum && r.cost == Some(cost)) || cost <= r.lower_bound;
+    (bits, Some(optimal), cost, r.lower_bound.min(cost), r.sat_calls)
 }
 
 /// On UNSAT: shrink the failed selectors to a set where every member is needed, and prove

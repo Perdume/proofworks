@@ -61,5 +61,19 @@ each rule combination (homeroom only, subject only, both), each behind exactly t
 selectors it needs. An early version guarded one cut by both rules; the tiny gate
 caught a clash called minimal that was not (case 33 of 5,000): dropping the homeroom
 rule alone did not drop the cut. When a stage-1 answer still cannot be matched, a
-König violator becomes a late cut and stage 1 runs again (CEGAR); in the random gate
-this never happened.
+König violator becomes a late cut and stage 1 runs again (CEGAR); that is rare: 0 times
+in the 300 random schools of the quick gate, 2 in the 3,000 of the long one.
+
+## The reported cost (long gate, 2026-12-09)
+
+The first long run (3,000 random schools) stopped at school 990: the solver said 220,
+the timetable it gave costs 210 by the test's own count. The "over the share" counters
+(1st and last periods, corridors) are one-sided totalizers: k inputs true force output
+k true, nothing forces it false. At the MaxSAT optimum no output is needlessly true,
+but a model cut short by the budget can leave one on, and the soft-clause cost of that
+model overstates its counts. The model now keeps what each soft group counts
+(`model::Term`) and `Model::cost` reads the cost from the counts; the answer reports
+that, compares the MaxSAT model with the first SAT model by it, and calls an answer
+fairest when that cost meets the proven lower bound. `cost_is_the_timetables_when_cut_short`
+(gate) solves 80 schools on budgets of 2 to 31 polls (61 cut short) and fails without
+the fix (first school: 6,010 reported, 5,740 real).

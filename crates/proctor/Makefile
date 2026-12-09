@@ -5,6 +5,8 @@
 #   hygiene    deny(unsafe_code) in lib.rs; `unsafe` only in src/wasm.rs (the exported
 #              functions); bundle depends on workspace crates only (root Makefile)
 #   test       cargo test --release:
+#              - 80 schools cut short by a tiny MaxSAT budget report the cost of the
+#                timetable they give
 #              - 5,000 tiny schools (100,000 in verify-full) against enumeration of every
 #                timetable: assigned iff one exists, every answer passes the independent
 #                checker (crates/proctor/src/check.rs reads the rules from the problem
@@ -56,7 +58,7 @@ hygiene:
 test:
 	@mkdir -p $(ROOT)/target
 	@$(CARGO) test -q --release -p proctor -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -E '^\.*((tiny|random|mutated|golden):|fixture )' $(LOG) | cut -c1-260 | sed 's/^\.*/proctor: /'
+	@grep -E '^\.*((tiny|random|mutated|golden|cut short):|fixture )' $(LOG) | cut -c1-260 | sed 's/^\.*/proctor: /'
 	@echo "proctor: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: gate, io, golden, unit)"
 
 wasm:

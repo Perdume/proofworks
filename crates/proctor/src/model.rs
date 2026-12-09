@@ -74,6 +74,9 @@ pub struct Model {
     pub busy: Vec<Vec<Option<Lit>>>,
     /// Soft clauses and weights.
     pub soft: Vec<(Vec<Lit>, u64)>,
+    /// What the soft clauses count: the cost of an assignment, read from the counts
+    /// themselves (see [`Model::cost`]).
+    pub terms: Vec<Term>,
     /// Fair share of each teacher (duties).
     pub target: Vec<f64>,
     /// Most duties each teacher can take (days off, daily and run limits).
@@ -82,7 +85,39 @@ pub struct Model {
     pub cuts: usize,
 }
 
+/// One counted quantity of the soft goals: how many of `lits` are true, against a share.
+/// The n-th unit over `hi` weighs n × `weight`, and the n-th unit under `lo` likewise.
+#[derive(Clone, Debug)]
+pub struct Term {
+    /// The literals counted.
+    pub lits: Vec<Lit>,
+    /// Units below this cost (0: no lower side).
+    pub lo: usize,
+    /// Units above this cost.
+    pub hi: usize,
+    /// Weight of the first unit off the share.
+    pub weight: u64,
+}
+
+impl Term {
+    /// Cost of `count` true literals.
+    pub fn cost(&self, count: usize) -> u64 {
+        let over: u64 = (self.hi + 1..=count).map(|k| (k - self.hi) as u64).sum();
+        let under: u64 = (count + 1..=self.lo.min(self.lits.len())).map(|k| (self.lo - k + 1) as u64).sum();
+        self.weight * (over + under)
+    }
+}
+
 impl Model {
+    /// The cost of an assignment (indexed by variable) by the counts it makes: what the soft
+    /// clauses mean. A MaxSAT model that is not optimal can leave a one-sided totalizer
+    /// output true with fewer inputs true than it says, so its soft-clause cost can be
+    /// higher than this; at the optimum the two agree.
+    pub fn cost(&self, bits: &[bool]) -> u64 {
+        let val = |l: Lit| bits.get(l.var().index()).copied().unwrap_or(false) == l.is_positive();
+        self.terms.iter().map(|t| t.cost(t.lits.iter().filter(|&&l| val(l)).count())).sum()
+    }
+
     /// Selector of `o`.
     pub fn selector(&self, o: Origin) -> Option<Lit> {
         self.selectors.iter().find(|x| x.1 == o).map(|x| x.0)
@@ -288,6 +323,7 @@ pub fn build(p: &Problem) -> Model {
         hall: vec![vec![vec![None; nh]; ns]; nt],
         busy: vec![vec![None; ns]; nt],
         soft: Vec::new(),
+        terms: Vec::new(),
         target: Vec::new(),
         cap: Vec::new(),
         cuts: 0,
@@ -495,6 +531,7 @@ fn soft(p: &Problem, m: &mut Model) {
             for k in 1..=lo.min(o.len()) {
                 m.soft.push((vec![o[k - 1]], w.fair * (lo - k + 1) as u64));
             }
+            m.terms.push(Term { lits, lo, hi, weight: w.fair });
         }
         let over = |m: &mut Model, lits: Vec<Lit>, share: f64, weight: u64| {
             if weight == 0 || lits.is_empty() {
@@ -509,6 +546,7 @@ fn soft(p: &Problem, m: &mut Model) {
             for k in hi + 1..=o.len() {
                 m.soft.push((vec![!o[k - 1]], weight * (k - hi) as u64));
             }
+            m.terms.push(Term { lits, lo: 0, hi, weight });
         };
         let f: Vec<Lit> = (0..ns).filter(|&s| p.is_first(s) && !p.away(t, s)).filter_map(|s| m.busy[t][s]).collect();
         over(m, f, tau * first / total, w.edge);

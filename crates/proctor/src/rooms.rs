@@ -7,6 +7,7 @@
 //! [`crate::model::hall_cuts`]); when a case it does not cover leaves a teacher with no
 //! room, [`assign`] returns the set of teachers that cannot all be placed (König), which
 //! becomes one more clause, and stage 1 runs again.
+#![allow(clippy::needless_range_loop)] // index loops over parallel tables (rooms, teachers) read clearer here
 
 use crate::model::post_role;
 use crate::problem::{Duty, Place, Problem, Role};

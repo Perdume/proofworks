@@ -163,6 +163,7 @@ fn broken(p: &Problem, duties: &[Duty]) -> Option<BTreeSet<Origin>> {
 /// Cost of a timetable computed from it alone (the soft clauses of the model, in words:
 /// the n-th duty over or under the fair share weighs n, 1st/last periods and corridors
 /// over their shares likewise).
+#[allow(clippy::needless_range_loop)] // teachers index the tally and the shares alike
 fn cost_of(p: &Problem, duties: &[Duty]) -> u64 {
     let r = check::check(p, duties);
     let cap = model::caps(p);
@@ -402,6 +403,33 @@ fn random_schools_checked() {
         t0.elapsed().as_secs_f64(),
         slowest
     );
+}
+
+/// Answers cut short by a tiny MaxSAT budget still report the cost of the timetable they
+/// give (the long gate once found 220 reported for a timetable costing 210: one-sided
+/// totalizer outputs left true by a model short of the optimum).
+#[test]
+fn cost_is_the_timetables_when_cut_short() {
+    let mut rng = Rng(0x5EED_0003);
+    let (mut short, mut done) = (0, 0);
+    while done < 80 {
+        let teachers = 20 + rng.below(35) as usize;
+        let days = 2 + rng.below(3) as usize;
+        let rooms = 2 + rng.below(3) as usize;
+        let text = random_school(&mut rng, teachers, days, 3, 3, rooms, false);
+        let Some(mut p) = parse(&text) else { continue };
+        done += 1;
+        p.polls = 2 + rng.below(30);
+        if let (Answer::Assigned { duties, cost, optimal, lower_bound }, _) = solve::solve(&p) {
+            assert_eq!(cost, cost_of(&p, &duties), "cut short {done}: reported cost is not the timetable's\n{text}");
+            assert!(lower_bound <= cost);
+            if optimal == Some(false) {
+                short += 1;
+            }
+        }
+    }
+    println!("cut short: {done} schools on a tiny budget, {short} not proven fairest, every reported cost the timetable's own");
+    assert!(short >= 10, "only {short} answers cut short: the test no longer tests anything");
 }
 
 fn fixture(name: &str) -> String {
