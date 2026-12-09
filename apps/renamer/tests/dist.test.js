@@ -216,8 +216,8 @@ function modelFolder(names, existing, opts) {
     await test(label + ': tables, the date in a photo, errors as metadata', () => {
       const r = call('table', fs.readFileSync(path.join(FIX, '명단.xlsx')), { as: 'roster' });
       assert.equal(r.meta.people.length, 7);
-      assert.deepEqual(r.meta.renamed, [{ column: '번호', field: '출석번호' }]);
-      assert.deepEqual(r.meta.people[5], { id: '10206', name: '최예린', aliases: ['Yerin'], fields: { 출석번호: '6' } });
+      assert.equal(r.meta.renamed, undefined);
+      assert.deepEqual(r.meta.people[5], { id: '10206', name: '최예린', aliases: ['Yerin'], fields: { 번호: '6' } });
       const m = call('table', fs.readFileSync(path.join(FIX, '대응표-cp949.csv')), { as: 'map', names: ['스캔0002.pdf'] });
       assert.equal(m.meta.encoding, 'cp949');
       assert.deepEqual(m.meta.pairs[1], ['스캔0002.pdf', '가정통신문_4월.pdf']);

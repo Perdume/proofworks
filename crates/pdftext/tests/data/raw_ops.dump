@@ -1,0 +1,8 @@
+%pdftext-dump 1
+<< /MediaBox [0 0 595 842] /Rotate 0
+/Contents (BT /F1 12 Tf 14 TL 72 760 Td [\(Ker\) 30 \(ning\) -250 \(works\) -900 \(here\)] TJ T* \(Second line by T-star\) Tj \(Third line by quote\) ' 2 1 \(Fourth with dquote\) " 100 Tz \(Wide\) Tj 50 Tz \( narrow\) Tj 100 Tz ET BT /F2 12 Tf 72 640 Td \(AB swapped\) Tj \( \\200\\201\) Tj ET BT /F1 10 Tf 1 0 0 1 300 760 Tm \(Right column \\\(parens\\\) \\\\ back\) Tj ET /X1 Do)
+/Resources << /Font <</F1 << /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+/F2 << /Subtype /Type1 /BaseFont /Helvetica /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [65 /B /A 128 /uniAC00 /Euro] >> >>
+>> /XObject <</X1 << /Subtype /Form /Matrix [1 0 0 1 0 -200] /BBox [0 0 595 842] /Contents (BT /F1 11 Tf 72 700 Td \(Text inside form xobject\) Tj ET) /Resources << /Font <</F1 << /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+>> >> >>>> >>
+>>

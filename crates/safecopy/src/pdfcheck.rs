@@ -7,7 +7,7 @@
 //! grey pixels and judges. Pictures in other encodings are decoded here.
 
 use crate::json::push_str;
-use crate::standin::paintlog::{self, Page};
+use crate::paint::{self as paintlog, Page};
 use maskcheck::{BBox, Finding, FindingKind, GrayBuf, ImageId, Op, Rect, Tier};
 use pdfpages::{Doc, Obj};
 use std::cell::RefCell;
