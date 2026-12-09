@@ -1,0 +1,13 @@
+# format: pc-en
+# encoding: utf-8
+# room: Team: Alpha
+# saved: 2024-01-02 09:15:30
+# unparsed:
+line	last	date	time	sender	kind	doubt	text
+5	5	2023-12-31	23:59	Jay	text		last minute of 2023
+7	7	2024-01-01	00:00	Jay	text		happy new year 🎆
+8	8	2024-01-01	12:00	Lee: PM	text		noon, name with a colon
+9	9	2024-01-01	12:01	Lee: PM	photo		Photo
+10	10	2024-01-01	~12:01		system		Kim joined this chatroom.
+11	12	2024-01-01	12:05	Kim	text		hi\nmulti-line [3:04 PM] text
+13	13	2024-01-01	12:06	Kim	file		File: plan.xlsx

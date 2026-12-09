@@ -1,0 +1,5 @@
+start: live=176 care_vectors=10400600 maxw=12 maxin=14 plateau=0.3 stall=1500 stride=1 threads=1 (care set built in 0.9s)
+[  303.9s] progress: best=176 cur=176 windows=422 plateau_moves=113 rejected=0
+[  617.7s] progress: best=176 cur=176 windows=921 plateau_moves=246 rejected=0
+[  925.7s] progress: best=176 cur=176 windows=1525 plateau_moves=432 rejected=0
+# stopped by hand at about 1,000 s: no gain from the 176-op separable start in 1,525 windows

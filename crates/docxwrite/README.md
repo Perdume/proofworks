@@ -16,7 +16,7 @@ the bundle fills one model and gets both files.
 | paragraph | `Normal` | 맑은 고딕 10 pt, line 1.08, 8 pt after (Korean Word's new document) |
 | bold / italic / underline / strike / sup / sub | `w:b` `w:i` `w:u` `w:strike` `w:vertAlign` | as is |
 | inline code | Consolas (Hangul: 맑은 고딕) on a light shade | |
-| link | `w:hyperlink` + built-in `Hyperlink` character style; ` (address)` after the text | Ctrl+click opens it; printed pages keep the address |
+| link | `w:hyperlink` + built-in `Hyperlink` character style; ` (address)` after the text, unless the text already is the address (`mailto:`, `http(s)://` and a trailing `/` ignored) | Ctrl+click opens it; printed pages keep the address |
 | `#name` link | `w:hyperlink w:anchor` | jumps to a bookmark of that name |
 | numbered / bulleted list, 9 levels | `numbering.xml`: one numbering per list, items in `List Paragraph` | real Word lists: numbers restart per list and follow edits, Tab / Shift+Tab change level |
 | task item | ☐ / ☑ before the text | |
@@ -25,6 +25,19 @@ the bundle fills one model and gets both files.
 | code block | `Code` style: one paragraph per line, Consolas, shaded box, tabs to 4 spaces | |
 | rule | empty paragraph with a bottom border | |
 | page break | `w:pageBreakBefore` on the next paragraph (or the table's first cell) | no empty paragraph at the top of the new page |
+
+For converters from other formats (`hwpconv`: 한글 .hwp → .docx) the model also has:
+
+| model | written as | what Word shows |
+|---|---|---|
+| aligned paragraph (`Block::Aligned`: left, center, right, justify, distribute) | `w:jc` `left` `center` `right` `both` `distribute` | 왼쪽 / 가운데 / 오른쪽 / 양쪽 / 배분 맞춤 |
+| run size and font (`Style::size` in hundredths of a point, `Style::font`) | `w:sz`/`w:szCs` in half points, `w:rFonts` on every script slot | the size and font in the toolbar |
+| merged cells (`Table::spans`: top-left cell, rows, columns) | `w:gridSpan` on the first cell, `w:vMerge restart` / continuation cells in the rows below | 셀 병합: one cell over the merged places |
+| cells holding blocks (`Table::cells`: paragraphs, aligned paragraphs, lists, pictures, nested tables) | the blocks inside `w:tc` (paragraphs in `No Spacing`), an empty paragraph after a nested table | a table inside a cell; tables nested more than 16 deep are written as text, one paragraph per row |
+| picture (`Block::Image`: PNG, JPEG, GIF, BMP, EMF or WMF bytes, size in hundredths of a point) | `word/media/image<n>.<ext>` (identical pictures share one part), an inline `w:drawing` in its own paragraph, the description as `descr` | the picture in line with text; no size → its pixel size at 96 dpi; wider than the column → scaled down to it; other data → its description as text (or `[그림]`) |
+
+None of these change what the writer makes for a document without them (the
+recorded fixtures are byte for byte the same).
 
 ## Use
 
@@ -58,6 +71,11 @@ let doc = docxwrite::json::doc_from_json(br#"{"title":"보고서","blocks":[
   {"type":"code","lang":"rust","text":"fn main() {}\n"},
   {"type":"rule"},{"type":"pagebreak"}]}"#)?;
 ```
+
+The additions in JSON: `{"type":"paragraph","align":"center",...}`, inline
+`"size": 1200` and `"font": "바탕"`, `{"type":"image","data":"<base64>","width":7200,"height":3600,"alt":"…"}`,
+and on a table `"spans": [{"row":0,"col":0,"rows":2,"cols":1}]` (rows counted
+with the header first) and `"cells": [{"row":1,"col":0,"blocks":[...]}]`.
 
 ### Packing (for the bundle)
 
@@ -96,12 +114,18 @@ paragraph, paper and margins in twips (`options::mm`), `list_numbers`
 - **One numbering per list.** Each list gets its own `w:abstractNum` and
   `w:num`, with the list's start on its own level and its indent in the level.
   Lists that share one definition continue each other's numbers in Word.
-- **Numbered headings never skip a level.** With heading numbers on, a heading
-  is at most one level below the one before it (the first is level 1). AI
-  answers often start at `###`. Numbering an orphan level is not pinned down
-  between applications: LibreOffice counts the invisible parent, so the next
-  `#` becomes `2.` (found by the gate on 178 of 2,000 random documents), and a
-  report wants `1.` there anyway. Without heading numbers, levels are kept.
+- **Numbered headings follow the outline.** With heading numbers on, the
+  written level is the heading's depth in the outline: a heading closes every
+  open heading at its level or deeper and opens itself (`text::HeadingLevels`).
+  AI answers often start at `###`, so `### A`, `### B`, `#### C`, `## D` is
+  written as levels 1, 1, 2, 1 (`1.`, `2.`, `가.`, `3.`). Siblings stay
+  siblings, no level is skipped, and an outline that starts at `#` without
+  gaps is unchanged. Numbering an orphan level is not pinned down between
+  applications: LibreOffice counts the invisible parent, so the next `#`
+  becomes `2.` (found by the gate on 178 of 2,000 random documents). An
+  earlier rule, "at most one level below the heading before", turned siblings
+  into a staircase (`1.`, `가.`, `1)`); the aidoc bundle found it. Without
+  heading numbers, levels are kept.
 - **Tables never touch.** Word joins two tables with nothing between them, so
   an empty paragraph separates them; the body never ends with a table either.
 - **A page break is a paragraph property**, not a break character: a
@@ -124,15 +148,27 @@ paragraph, paper and margins in twips (`options::mm`), `list_numbers`
 
 - **roundtrip**: 1,000 seeded random documents in the three presets, both
   list number styles, with and without link addresses, lists 11 deep, touching
-  tables and page breaks before tables → parts → `check.rs` (content types,
+  tables and page breaks before tables, aligned paragraphs, run sizes and
+  fonts, pictures (PNG, GIF, JPEG and non-pictures, sized and unsized), merged
+  cells (overlapping and past the edge too) and cells holding blocks, nested
+  tables three deep → parts → `check.rs` (content types,
   relationships, defined styles and numbering, table shape, schema child order
   of every property element written, URI targets, W3CDTF) finds nothing, and
   `readback.rs` (styles, numbering and relationships resolved as Word does)
   reads back exactly the outline `outline.rs` predicts from the model: kind,
   heading level, list level, number format and start, indent, page break, and
   every run's text, fonts, size, colour, shade, bold, italic, underline,
-  strike, sup, sub and link. 20,000 nested quotes and lists are written on a
-  256 KiB stack.
+  strike, sup, sub and link; paragraph alignment; each cell's grid place and
+  span, with its paragraphs and nested tables; each picture's printed size
+  and relationship. 20,000 nested quotes and lists are written on a 256 KiB
+  stack.
+- **additions**: merged cells as `w:gridSpan` / `w:vMerge` read back at their
+  grid places; touching nested tables in a cell; 21 nested tables written 16
+  deep and the rest as text; a distributed paragraph, a 20.5 pt 바탕체 run,
+  pictures deduplicated, sized from their pixels and scaled to the column.
+  (LibreOffice 24.2 reads such a file with `rowspan`, `colspan`, the nested
+  table, the 72 × 36 pt picture and the alignments; python-docx 1.2 sees the
+  merged grid and the inline shape.)
 - **escape**: every BMP scalar value and astral samples through runs (the
   32 characters XML 1.0 cannot carry dropped, everything else read back
   exactly); 3,000 documents with hostile strings (`]]>`, `<!--`, `&#0;`, lone
@@ -202,9 +238,9 @@ Exit status: 0 ok, 1 a rule check failed, 2 usage or I/O error.
 
 ## Limits
 
-- No images, footnotes, merged table cells, headers / footers, comments or
-  tracked changes: the model has none (an image's alt text arrives as text
-  from `mdparse`).
+- No footnotes, headers / footers, comments or tracked changes, and no
+  floating pictures or text boxes: the model has none. Pictures are inline;
+  table column widths come from the text, not from the source document.
 - `#name` links point at a bookmark; no bookmarks are generated for headings.
 - `readback` and `outline FILE` read only what this writer writes (stored
   ZIP, its own styles); they are test tools, not a general `.docx` reader

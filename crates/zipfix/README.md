@@ -70,7 +70,8 @@ zipfix make <out.zip> <file or folder>... new archive with composed, Windows-saf
   --cp949        write CP949 names (old Windows tools, ALZip) instead of UTF-8 with the flag
   --keep-junk    keep __MACOSX, ._*, .DS_Store, Thumbs.db, desktop.ini
   --no-windows   do not change characters and names Windows refuses
-  --json         print the report as JSON
+  --json         one JSON line: input, ok, findings (names that change or are left
+                 out) and the report; a rejected archive is {"input","ok":false,"error"}
 
 exit status: 0 ok (check: nothing to fix), 1 check found names to fix or the archive was
 rejected, 2 usage or I/O error

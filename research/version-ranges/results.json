@@ -1,0 +1,1199 @@
+{
+ "results": {
+  "cargo": {
+   "and-comma": {
+    "matches": [
+     "1.0.0",
+     "1.9.0"
+    ],
+    "messages": [],
+    "pick": "1.9.0",
+    "shown_as": ">=1.0, <2.0",
+    "valid": true
+   },
+   "and-space": {
+    "matches": [],
+    "messages": [
+     "expected comma after minor version number, found '<'"
+    ],
+    "pick": null,
+    "shown_as": null,
+    "valid": false
+   },
+   "bare-0": {
+    "matches": [
+     "0.0.1",
+     "0.9.0"
+    ],
+    "messages": [],
+    "pick": "0.9.0",
+    "shown_as": "^0",
+    "valid": true
+   },
+   "bare-0.2": {
+    "matches": [
+     "0.2.0",
+     "0.2.9"
+    ],
+    "messages": [],
+    "pick": "0.2.9",
+    "shown_as": "^0.2",
+    "valid": true
+   },
+   "bare-0.2.3": {
+    "matches": [
+     "0.2.3",
+     "0.2.4"
+    ],
+    "messages": [],
+    "pick": "0.2.4",
+    "shown_as": "^0.2.3",
+    "valid": true
+   },
+   "bare-1.0": {
+    "matches": [
+     "1.0.0",
+     "1.0.5",
+     "1.1.0",
+     "1.9.0"
+    ],
+    "messages": [],
+    "pick": "1.9.0",
+    "shown_as": "^1.0",
+    "valid": true
+   },
+   "bare-1.2.3": {
+    "matches": [
+     "1.2.3",
+     "1.2.4",
+     "1.9.0"
+    ],
+    "messages": [],
+    "pick": "1.9.0",
+    "shown_as": "^1.2.3",
+    "valid": true
+   },
+   "caret-0.0": {
+    "matches": [
+     "0.0.1",
+     "0.0.9"
+    ],
+    "messages": [],
+    "pick": "0.0.9",
+    "shown_as": "^0.0",
+    "valid": true
+   },
+   "caret-00x": {
+    "matches": [
+     "0.0.3"
+    ],
+    "messages": [],
+    "pick": "0.0.3",
+    "shown_as": "^0.0.3",
+    "valid": true
+   },
+   "caret-0x": {
+    "matches": [
+     "0.2.3",
+     "0.2.9"
+    ],
+    "messages": [],
+    "pick": "0.2.9",
+    "shown_as": "^0.2.3",
+    "valid": true
+   },
+   "caret-1.2": {
+    "matches": [
+     "1.2.0",
+     "1.9.0"
+    ],
+    "messages": [],
+    "pick": "1.9.0",
+    "shown_as": "^1.2",
+    "valid": true
+   },
+   "caret-1x-pre": {
+    "matches": [
+     "1.2.0",
+     "1.9.0"
+    ],
+    "messages": [],
+    "pick": "1.9.0",
+    "shown_as": "^1.2.0",
+    "valid": true
+   },
+   "caret-pre": {
+    "matches": [
+     "1.3.0-beta.2",
+     "1.3.0",
+     "1.9.0"
+    ],
+    "messages": [],
+    "pick": "1.9.0",
+    "shown_as": "^1.3.0-beta.1",
+    "valid": true
+   },
+   "caret-rc": {
+    "matches": [
+     "2.0.0-rc.2",
+     "2.0.0",
+     "2.5.0"
+    ],
+    "messages": [],
+    "pick": "2.5.0",
+    "shown_as": "^2.0.0-rc.1",
+    "valid": true
+   },
+   "compat-1.2": {
+    "matches": [],
+    "messages": [
+     "unexpected character '=' while parsing major version number"
+    ],
+    "pick": null,
+    "shown_as": null,
+    "valid": false
+   },
+   "compat-1.2.3": {
+    "matches": [],
+    "messages": [
+     "unexpected character '=' while parsing major version number"
+    ],
+    "pick": null,
+    "shown_as": null,
+    "valid": false
+   },
+   "eq-partial": {
+    "matches": [
+     "1.2.0",
+     "1.2.9"
+    ],
+    "messages": [],
+    "pick": "1.2.9",
+    "shown_as": "=1.2",
+    "valid": true
+   },
+   "eq-wildcard": {
+    "matches": [],
+    "messages": [
+     "unexpected character '=' while parsing major version number"
+    ],
+    "pick": null,
+    "shown_as": null,
+    "valid": false
+   },
+   "eqeq-1.2": {
+    "matches": [],
+    "messages": [
+     "unexpected character '=' while parsing major version number"
+    ],
+    "pick": null,
+    "shown_as": null,
+    "valid": false
+   },
+   "ge-dash-1": {
+    "matches": [],
+    "messages": [],
+    "pick": null,
+    "shown_as": ">=1.7.0",
+    "valid": true
+   },
+   "ge-pre": {
+    "matches": [
+     "1.2.3-beta.2",
+     "1.2.3",
+     "1.3.0"
+    ],
+    "messages": [],
+    "pick": "1.3.0",
+    "shown_as": ">=1.2.3-beta.1",
+    "valid": true
+   },
+   "ge-pre-excluded": {
+    "matches": [
+     "1.0.0",
+     "1.9.0"
+    ],
+    "messages": [],
+    "pick": "1.9.0",
+    "shown_as": ">=1.0.0",
+    "valid": true
+   },
+   "gt-post": {
+    "matches": [
+     "1.7.1"
+    ],
+    "messages": [],
+    "pick": "1.7.1",
+    "shown_as": ">1.7.0",
+    "valid": true
+   },
+   "hyphen": {
+    "matches": [],
+    "messages": [
+     "expected comma after minor version number, found '-'"
+    ],
+    "pick": null,
+    "shown_as": null,
+    "valid": false
+   },
+   "lt-pre-of-bound": {
+    "matches": [
+     "1.9.0"
+    ],
+    "messages": [],
+    "pick": "1.9.0",
+    "shown_as": "<2.0.0",
+    "valid": true
+   },
+   "only-pre": {
+    "matches": [],
+    "messages": [],
+    "pick": null,
+    "shown_as": ">=1.5",
+    "valid": true
+   },
+   "or-npm": {
+    "matches": [],
+    "messages": [
+     "expected comma after patch version number, found '|'"
+    ],
+    "pick": null,
+    "shown_as": null,
+    "valid": false
+   },
+   "star": {
+    "matches": [
+     "1.0.0"
+    ],
+    "messages": [],
+    "pick": "1.0.0",
+    "shown_as": "*",
+    "valid": true
+   },
+   "tilde-1.2": {
+    "matches": [
+     "1.2.0",
+     "1.2.9"
+    ],
+    "messages": [],
+    "pick": "1.2.9",
+    "shown_as": "~1.2",
+    "valid": true
+   },
+   "tilde-1.2.3": {
+    "matches": [
+     "1.2.3",
+     "1.2.9"
+    ],
+    "messages": [],
+    "pick": "1.2.9",
+    "shown_as": "~1.2.3",
+    "valid": true
+   },
+   "two-majors": {
+    "matches": [
+     "1.9.0",
+     "2.5.0"
+    ],
+    "messages": [],
+    "pick": "2.5.0",
+    "shown_as": ">=1.2, <3",
+    "valid": true
+   },
+   "v-prefix": {
+    "matches": [],
+    "messages": [
+     "unexpected character 'v' while parsing major version number"
+    ],
+    "pick": null,
+    "shown_as": null,
+    "valid": false
+   },
+   "wildcard-1.2": {
+    "matches": [
+     "1.2.0",
+     "1.2.9"
+    ],
+    "messages": [],
+    "pick": "1.2.9",
+    "shown_as": "1.2.*",
+    "valid": true
+   },
+   "x-range": {
+    "matches": [
+     "1.0.0",
+     "1.9.0"
+    ],
+    "messages": [],
+    "pick": "1.9.0",
+    "shown_as": "1.*",
+    "valid": true
+   }
+  },
+  "go": {
+   "1.2.3": {
+    "error": "version \"1.2.3\" invalid: must be of the form v1.2.3",
+    "ok": false
+   },
+   ">=v1.2.3": {
+    "error": "version \">=v1.2.3\" invalid: must be of the form v1.2.3",
+    "ok": false
+   },
+   "V1.2.3": {
+    "error": "version \"V1.2.3\" invalid: must be of the form v1.2.3",
+    "ok": false
+   },
+   "^v1.2.3": {
+    "error": "version \"^v1.2.3\" invalid: must be of the form v1.2.3",
+    "ok": false
+   },
+   "v01.2.3": {
+    "error": "version \"v01.2.3\" invalid: must be of the form v1.2.3",
+    "ok": false
+   },
+   "v1.2": {
+    "ok": true,
+    "read_as": "v1.2.0"
+   },
+   "v1.2.3": {
+    "ok": true,
+    "read_as": "v1.2.3"
+   },
+   "v1.2.3+build.5": {
+    "ok": true,
+    "read_as": "v1.2.3"
+   },
+   "v1.2.3-beta.1": {
+    "ok": true,
+    "read_as": "v1.2.3-beta.1"
+   },
+   "v2.0.0": {
+    "error": "version \"v2.0.0\" invalid: should be v0 or v1, not v2",
+    "ok": false
+   },
+   "v2.0.0+incompatible": {
+    "ok": true,
+    "read_as": "v2.0.0+incompatible"
+   }
+  },
+  "npm": {
+   "and-comma": {
+    "desugared": null,
+    "matches": [],
+    "pick": null,
+    "valid": false
+   },
+   "and-space": {
+    "desugared": ">=1.0.0 <2.0.0-0",
+    "matches": [
+     "1.0.0",
+     "1.9.0"
+    ],
+    "pick": "1.9.0",
+    "valid": true
+   },
+   "bare-0": {
+    "desugared": "<1.0.0-0",
+    "matches": [
+     "0.0.1",
+     "0.9.0"
+    ],
+    "pick": "0.9.0",
+    "valid": true
+   },
+   "bare-0.2": {
+    "desugared": ">=0.2.0 <0.3.0-0",
+    "matches": [
+     "0.2.0",
+     "0.2.9"
+    ],
+    "pick": "0.2.9",
+    "valid": true
+   },
+   "bare-0.2.3": {
+    "desugared": "0.2.3",
+    "matches": [
+     "0.2.3"
+    ],
+    "pick": "0.2.3",
+    "valid": true
+   },
+   "bare-1.0": {
+    "desugared": ">=1.0.0 <1.1.0-0",
+    "matches": [
+     "1.0.0",
+     "1.0.5"
+    ],
+    "pick": "1.0.5",
+    "valid": true
+   },
+   "bare-1.2.3": {
+    "desugared": "1.2.3",
+    "matches": [
+     "1.2.3"
+    ],
+    "pick": "1.2.3",
+    "valid": true
+   },
+   "caret-0.0": {
+    "desugared": "<0.1.0-0",
+    "matches": [
+     "0.0.1",
+     "0.0.9"
+    ],
+    "pick": "0.0.9",
+    "valid": true
+   },
+   "caret-00x": {
+    "desugared": ">=0.0.3 <0.0.4-0",
+    "matches": [
+     "0.0.3"
+    ],
+    "pick": "0.0.3",
+    "valid": true
+   },
+   "caret-0x": {
+    "desugared": ">=0.2.3 <0.3.0-0",
+    "matches": [
+     "0.2.3",
+     "0.2.9"
+    ],
+    "pick": "0.2.9",
+    "valid": true
+   },
+   "caret-1.2": {
+    "desugared": ">=1.2.0 <2.0.0-0",
+    "matches": [
+     "1.2.0",
+     "1.9.0"
+    ],
+    "pick": "1.9.0",
+    "valid": true
+   },
+   "caret-1x-pre": {
+    "desugared": ">=1.2.0 <2.0.0-0",
+    "matches": [
+     "1.2.0",
+     "1.9.0"
+    ],
+    "pick": "1.9.0",
+    "valid": true
+   },
+   "caret-pre": {
+    "desugared": ">=1.3.0-beta.1 <2.0.0-0",
+    "matches": [
+     "1.3.0-beta.2",
+     "1.3.0",
+     "1.9.0"
+    ],
+    "pick": "1.9.0",
+    "valid": true
+   },
+   "caret-rc": {
+    "desugared": ">=2.0.0-rc.1 <3.0.0-0",
+    "matches": [
+     "2.0.0-rc.2",
+     "2.0.0",
+     "2.5.0"
+    ],
+    "pick": "2.5.0",
+    "valid": true
+   },
+   "compat-1.2": {
+    "desugared": ">=1.2.0 <1.3.0-0",
+    "matches": [
+     "1.2.0"
+    ],
+    "pick": "1.2.0",
+    "valid": true
+   },
+   "compat-1.2.3": {
+    "desugared": ">=1.2.3 <1.3.0-0",
+    "matches": [
+     "1.2.3",
+     "1.2.9"
+    ],
+    "pick": "1.2.9",
+    "valid": true
+   },
+   "eq-partial": {
+    "desugared": ">=1.2.0 <1.3.0-0",
+    "matches": [
+     "1.2.0",
+     "1.2.9"
+    ],
+    "pick": "1.2.9",
+    "valid": true
+   },
+   "eq-wildcard": {
+    "desugared": ">=1.2.0 <1.3.0-0",
+    "matches": [
+     "1.2.0",
+     "1.2.9"
+    ],
+    "pick": "1.2.9",
+    "valid": true
+   },
+   "eqeq-1.2": {
+    "desugared": ">=1.2.0 <1.3.0-0",
+    "matches": [
+     "1.2.0",
+     "1.2.0+build.5",
+     "1.2.1"
+    ],
+    "pick": "1.2.1",
+    "valid": true
+   },
+   "ge-dash-1": {
+    "desugared": ">=1.7.0",
+    "matches": [],
+    "pick": null,
+    "valid": true
+   },
+   "ge-pre": {
+    "desugared": ">=1.2.3-beta.1",
+    "matches": [
+     "1.2.3-beta.2",
+     "1.2.3",
+     "1.3.0"
+    ],
+    "pick": "1.3.0",
+    "valid": true
+   },
+   "ge-pre-excluded": {
+    "desugared": ">=1.0.0",
+    "matches": [
+     "1.0.0",
+     "1.9.0"
+    ],
+    "pick": "1.9.0",
+    "valid": true
+   },
+   "gt-post": {
+    "desugared": ">1.7.0",
+    "matches": [
+     "1.7.1"
+    ],
+    "pick": "1.7.1",
+    "valid": true
+   },
+   "hyphen": {
+    "desugared": ">=1.2.0 <2.4.0-0",
+    "matches": [
+     "1.2.0",
+     "2.3.9"
+    ],
+    "pick": "2.3.9",
+    "valid": true
+   },
+   "lt-pre-of-bound": {
+    "desugared": "<2.0.0",
+    "matches": [
+     "1.9.0"
+    ],
+    "pick": "1.9.0",
+    "valid": true
+   },
+   "only-pre": {
+    "desugared": ">=1.5.0",
+    "matches": [],
+    "pick": null,
+    "valid": true
+   },
+   "or-npm": {
+    "desugared": "<1.0.0||>=2.0.0",
+    "matches": [
+     "0.9.0",
+     "2.0.0"
+    ],
+    "pick": "2.0.0",
+    "valid": true
+   },
+   "star": {
+    "desugared": "",
+    "matches": [
+     "1.0.0"
+    ],
+    "pick": "1.0.0",
+    "valid": true
+   },
+   "tilde-1.2": {
+    "desugared": ">=1.2.0 <1.3.0-0",
+    "matches": [
+     "1.2.0",
+     "1.2.9"
+    ],
+    "pick": "1.2.9",
+    "valid": true
+   },
+   "tilde-1.2.3": {
+    "desugared": ">=1.2.3 <1.3.0-0",
+    "matches": [
+     "1.2.3",
+     "1.2.9"
+    ],
+    "pick": "1.2.9",
+    "valid": true
+   },
+   "two-majors": {
+    "desugared": null,
+    "matches": [],
+    "pick": null,
+    "valid": false
+   },
+   "v-prefix": {
+    "desugared": "1.2.3",
+    "matches": [
+     "1.2.3"
+    ],
+    "pick": "1.2.3",
+    "valid": true
+   },
+   "wildcard-1.2": {
+    "desugared": ">=1.2.0 <1.3.0-0",
+    "matches": [
+     "1.2.0",
+     "1.2.9"
+    ],
+    "pick": "1.2.9",
+    "valid": true
+   },
+   "x-range": {
+    "desugared": ">=1.0.0 <2.0.0-0",
+    "matches": [
+     "1.0.0",
+     "1.9.0"
+    ],
+    "pick": "1.9.0",
+    "valid": true
+   }
+  },
+  "pip": {
+   "and-comma": {
+    "candidates_pep440": [
+     "1.0.0",
+     "1.9.0",
+     "2.0.0"
+    ],
+    "filter": [
+     "1.0.0",
+     "1.9.0"
+    ],
+    "matches": [
+     "1.0.0",
+     "1.9.0"
+    ],
+    "normalized": "<2.0,>=1.0",
+    "pick": "1.9.0",
+    "pip": "ok",
+    "valid": true
+   },
+   "and-space": {
+    "candidates_pep440": [
+     "1.0.0",
+     "1.9.0",
+     "2.0.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "bare-0": {
+    "candidates_pep440": [
+     "0.0.1",
+     "0.9.0",
+     "1.0.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "bare-0.2": {
+    "candidates_pep440": [
+     "0.2.0",
+     "0.2.9",
+     "0.3.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "bare-0.2.3": {
+    "candidates_pep440": [
+     "0.2.3",
+     "0.2.4",
+     "0.3.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "bare-1.0": {
+    "candidates_pep440": [
+     "1.0.0",
+     "1.0.5",
+     "1.1.0",
+     "1.9.0",
+     "2.0.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "bare-1.2.3": {
+    "candidates_pep440": [
+     "1.2.3",
+     "1.2.4",
+     "1.9.0",
+     "2.0.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "caret-0.0": {
+    "candidates_pep440": [
+     "0.0.1",
+     "0.0.9",
+     "0.1.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "caret-00x": {
+    "candidates_pep440": [
+     "0.0.3",
+     "0.0.4"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "caret-0x": {
+    "candidates_pep440": [
+     "0.2.3",
+     "0.2.9",
+     "0.3.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "caret-1.2": {
+    "candidates_pep440": [
+     "1.2.0",
+     "1.9.0",
+     "2.0.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "caret-1x-pre": {
+    "candidates_pep440": [
+     "1.2.0",
+     "1.3.0b1",
+     "1.9.0",
+     "2.0.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "caret-pre": {
+    "candidates_pep440": [
+     "1.3.0b2",
+     "1.3.0",
+     "1.4.0a1",
+     "1.9.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "caret-rc": {
+    "candidates_pep440": [
+     "2.0.0rc2",
+     "2.0.0",
+     "2.1.0b1",
+     "2.5.0",
+     "3.0.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "compat-1.2": {
+    "candidates_pep440": [
+     "1.2.0",
+     "1.3.0",
+     "1.9.0",
+     "2.0.0"
+    ],
+    "filter": [
+     "1.2.0",
+     "1.3.0",
+     "1.9.0"
+    ],
+    "matches": [
+     "1.2.0",
+     "1.3.0",
+     "1.9.0"
+    ],
+    "normalized": "~=1.2",
+    "pick": "1.9.0",
+    "pip": "ok",
+    "valid": true
+   },
+   "compat-1.2.3": {
+    "candidates_pep440": [
+     "1.2.3",
+     "1.2.9",
+     "1.3.0"
+    ],
+    "filter": [
+     "1.2.3",
+     "1.2.9"
+    ],
+    "matches": [
+     "1.2.3",
+     "1.2.9"
+    ],
+    "normalized": "~=1.2.3",
+    "pick": "1.2.9",
+    "pip": "ok",
+    "valid": true
+   },
+   "eq-partial": {
+    "candidates_pep440": [
+     "1.2.0",
+     "1.2.9",
+     "1.3.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "eq-wildcard": {
+    "candidates_pep440": [
+     "1.2.0",
+     "1.2.9",
+     "1.3.0"
+    ],
+    "filter": [
+     "1.2.0",
+     "1.2.9"
+    ],
+    "matches": [
+     "1.2.0",
+     "1.2.9"
+    ],
+    "normalized": "==1.2.*",
+    "pick": "1.2.9",
+    "pip": "ok",
+    "valid": true
+   },
+   "eqeq-1.2": {
+    "candidates_pep440": [
+     "1.2.0",
+     "1.2.0+build.5",
+     "1.2.1"
+    ],
+    "filter": [
+     "1.2.0",
+     "1.2.0+build.5"
+    ],
+    "matches": [
+     "1.2.0",
+     "1.2.0+build.5"
+    ],
+    "normalized": "==1.2",
+    "pick": "1.2.0+build.5",
+    "pip": "ok",
+    "valid": true
+   },
+   "ge-dash-1": {
+    "candidates_pep440": [
+     "1.6.0",
+     "1.7.0.post1"
+    ],
+    "filter": [
+     "1.7.0-1"
+    ],
+    "matches": [
+     "1.7.0-1"
+    ],
+    "normalized": ">=1.7.0",
+    "pick": "1.7.0-1",
+    "pip": "ok",
+    "valid": true
+   },
+   "ge-pre": {
+    "candidates_pep440": [
+     "1.2.3b2",
+     "1.2.3",
+     "1.2.4a0",
+     "1.3.0"
+    ],
+    "filter": [
+     "1.2.3-beta.2",
+     "1.2.3",
+     "1.2.4-alpha",
+     "1.3.0"
+    ],
+    "matches": [
+     "1.2.3-beta.2",
+     "1.2.3",
+     "1.2.4-alpha",
+     "1.3.0"
+    ],
+    "normalized": ">=1.2.3-beta.1",
+    "pick": "1.3.0",
+    "pip": "ok",
+    "valid": true
+   },
+   "ge-pre-excluded": {
+    "candidates_pep440": [
+     "1.0.0",
+     "1.9.0",
+     "2.0.0rc1"
+    ],
+    "filter": [
+     "1.0.0",
+     "1.9.0"
+    ],
+    "matches": [
+     "1.0.0",
+     "1.9.0",
+     "2.0.0-rc.1"
+    ],
+    "normalized": ">=1.0.0",
+    "pick": "1.9.0",
+    "pip": "ok",
+    "valid": true
+   },
+   "gt-post": {
+    "candidates_pep440": [
+     "1.7.0",
+     "1.7.0.post1",
+     "1.7.1"
+    ],
+    "filter": [
+     "1.7.1"
+    ],
+    "matches": [
+     "1.7.1"
+    ],
+    "normalized": ">1.7.0",
+    "pick": "1.7.1",
+    "pip": "ok",
+    "valid": true
+   },
+   "hyphen": {
+    "candidates_pep440": [
+     "1.2.0",
+     "2.3.9",
+     "2.4.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "lt-pre-of-bound": {
+    "candidates_pep440": [
+     "1.9.0",
+     "2.0.0rc1"
+    ],
+    "filter": [
+     "1.9.0"
+    ],
+    "matches": [
+     "1.9.0"
+    ],
+    "normalized": "<2.0.0",
+    "pick": "1.9.0",
+    "pip": "ok",
+    "valid": true
+   },
+   "only-pre": {
+    "candidates_pep440": [
+     "1.0.0",
+     "2.0.0rc1"
+    ],
+    "filter": [
+     "2.0.0-rc.1"
+    ],
+    "matches": [
+     "2.0.0-rc.1"
+    ],
+    "normalized": ">=1.5",
+    "pick": "2.0.0-rc.1",
+    "pip": "ok",
+    "valid": true
+   },
+   "or-npm": {
+    "candidates_pep440": [
+     "0.9.0",
+     "1.5.0",
+     "2.0.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "star": {
+    "candidates_pep440": [
+     "1.0.0",
+     "2.0.0rc1"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "tilde-1.2": {
+    "candidates_pep440": [
+     "1.2.0",
+     "1.2.9",
+     "1.3.0",
+     "1.9.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "tilde-1.2.3": {
+    "candidates_pep440": [
+     "1.2.3",
+     "1.2.9",
+     "1.3.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "two-majors": {
+    "candidates_pep440": [
+     "1.9.0",
+     "2.5.0",
+     "3.0.0"
+    ],
+    "filter": [
+     "1.9.0",
+     "2.5.0"
+    ],
+    "matches": [
+     "1.9.0",
+     "2.5.0"
+    ],
+    "normalized": "<3,>=1.2",
+    "pick": "2.5.0",
+    "pip": "ok",
+    "valid": true
+   },
+   "v-prefix": {
+    "candidates_pep440": [
+     "1.2.3",
+     "1.2.4"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "wildcard-1.2": {
+    "candidates_pep440": [
+     "1.2.0",
+     "1.2.9",
+     "1.3.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   },
+   "x-range": {
+    "candidates_pep440": [
+     "1.0.0",
+     "1.9.0",
+     "2.0.0"
+    ],
+    "filter": [],
+    "matches": [],
+    "normalized": null,
+    "pick": null,
+    "pip": "invalid",
+    "valid": false
+   }
+  }
+ },
+ "tools": {
+  "cargo": "cargo 1.97.0 (c980f4866 2026-06-30)",
+  "go": "go version go1.24.7 linux/amd64",
+  "node": "v22.23.5",
+  "node-semver": "7.8.6",
+  "packaging": "26.3",
+  "pip": "26.3"
+ }
+}

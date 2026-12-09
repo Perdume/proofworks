@@ -64,7 +64,7 @@ HTML 파일 하나를 더블클릭하면 인터넷 없이 동작하고 글과 �
 $ kmask 상담기록.txt -o 가린글.txt            # 가명으로 바꾸고 대응표 가린글.txt.kmask-table.txt 저장
 $ kmask 고객명단.csv --style partial -o 명단_가림.csv
 $ kmask restore AI답.txt --table 가린글.txt.kmask-table.txt
-$ kmask scan 고객명단.csv                      # 찾은 항목과 이유만 보기 (--json: 한 줄에 하나씩)
+$ kmask scan 고객명단.csv                      # 찾은 항목과 이유만 보기, 있으면 종료 1 (--json: 파일마다 한 줄, 항목은 findings)
 ```
 
 입력은 UTF-8, CP949, UTF-16 어느 것이든 되고 출력은 UTF-8입니다(입력이 BOM이 있었거나 CP949·UTF-16이었으면 엑셀용 BOM을 붙임).

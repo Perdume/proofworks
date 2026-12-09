@@ -268,20 +268,31 @@ fn resolve<'r>(text: &str, st: &Stream, rules: &'r RuleSet, mut found: Vec<(usiz
         }
         active.push(i);
     }
-    // Merge overlapping findings of the same category.
+    // Merge findings of the same category that overlap or touch with no space between them
+    // (경시 + 대회 = 경시대회). Findings arrive by start, so a category's last finding has the
+    // largest end; one entry per category keeps this linear.
     let mut out: Vec<(usize, usize, u32)> = Vec::new();
+    let mut last: Vec<(&str, usize)> = Vec::new(); // (category, index into out)
     for (i, f) in found.into_iter().enumerate() {
         if !keep[i] {
             continue;
         }
-        let cat = &rules.rules[f.2 as usize].category;
-        if let Some(last) =
-            out.iter_mut().rev().take_while(|o| o.1 > f.0).find(|o| rules.rules[o.2 as usize].category == *cat)
-        {
-            last.1 = last.1.max(f.1);
-            continue;
+        let cat = rules.rules[f.2 as usize].category.as_str();
+        match last.iter_mut().find(|(c, _)| *c == cat) {
+            Some((_, at)) => {
+                let o = &mut out[*at];
+                if o.1 > f.0 || (o.1 == f.0 && !st.gap[f.0]) {
+                    o.1 = o.1.max(f.1);
+                } else {
+                    *at = out.len();
+                    out.push(f);
+                }
+            }
+            None => {
+                last.push((cat, out.len()));
+                out.push(f);
+            }
         }
-        out.push(f);
     }
     out.sort_unstable_by_key(|&(s, e, r)| (s, e, r));
     out.into_iter()

@@ -1,0 +1,7 @@
+local	local	0.1.0				
+node_modules/abbrev	abbrev	1.1.1	git+ssh://git@github.com/isaacs/abbrev-js.git#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb			
+node_modules/is-number	is-number	7.0.0	https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz	sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==		
+node_modules/local-dir	local	0.1.0	file:../local		link	local
+node_modules/lodash4	lodash	4.17.21	https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz	sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg==		
+node_modules/ms-tarball	ms	2.1.2	https://registry.npmjs.org/ms/-/ms-2.1.2.tgz	sha1-0J0fNXtEP0kzgqjrPM0YOHKuYAk=		
+node_modules/vendored	vendored	1.0.0	file:vendor/vendored-1.0.0.tgz	sha512-SNqymnzhvF3oClMjgTX9Z8e2v9rd8QC2ZCn+GGm5qnbtqOGK+IcbsdWDFk+9FRKEp15b6lN3eU/u1GCLXx8EEw==		

@@ -1,6 +1,6 @@
 # CANDIDATES-NONDEV-INDEX — 비개발자용 도구 작업 전체 목록
 
-2026-12-09 기준. 1~9회차에서 고른 작업 70개(엔진 32, 앱 38)를 한 표로 모았다. 근거·실측·의존 순서는 회차별 문서에 있다.
+2026-12-09 기준. 1~11회차에서 고른 작업 79개(엔진 36, 앱 43)를 한 표로 모았다. 12회차는 조사·실측만 하고 구현을 요청하지 않았다(아래 "보류"). 근거·실측·의존 순서는 회차별 문서에 있다.
 브리프 원문은 프로젝트 파일 `nondev/<폴더>/`에 있고, 공통 규칙은 `nondev/briefs/_common.md`다. 진행 상태는 프로젝트의 스레드 목록에서 본다.
 
 | 회차 | 작업 | 크레이트 | 종류 | 무엇 | 브리프 |
@@ -75,16 +75,33 @@
 | [9회차](CANDIDATES-NONDEV-9.md) | R9-03 | piscan | 앱 | 내 PC 개인정보 파일 찾기 | `briefs9/R9-03-piscan.md` |
 | [9회차](CANDIDATES-NONDEV-9.md) | R9-04 | tplfill | 엔진 | 워드·한글 양식 자리표시 채우기·합본 | `briefs9/R9-04-tplfill.md` |
 | [9회차](CANDIDATES-NONDEV-9.md) | R9-05 | docfill | 앱 | 명단으로 문서 채우기 | `briefs9/R9-05-docfill.md` |
+| [10회차](CANDIDATES-NONDEV-10.md) | R10-01 | maskcheck | 엔진 | 가린 사진·PDF가 정말 가려졌나 검사 | `briefs10/R10-01-maskcheck.md` |
+| [10회차](CANDIDATES-NONDEV-10.md) | R10-02 | safecopy | 앱 | 신분증 사본 안전하게 만들기·가린 파일 검사 | `briefs10/R10-02-safecopy.md` |
+| [10회차](CANDIDATES-NONDEV-10.md) | R10-03 | choicealloc | 엔진 | 희망 배정(최소 비용 흐름, 최적 증명서) | `briefs10/R10-03-choicealloc.md` |
+| [10회차](CANDIDATES-NONDEV-10.md) | R10-04 | clubassign | 앱 | 동아리·방과후·선택과목 희망 배정 | `briefs10/R10-04-clubassign.md` |
+| [10회차](CANDIDATES-NONDEV-10.md) | R10-05 | surveystat | 엔진 | 설문 응답 정리(유형 추정, 체크박스 보기 배우기, 교차표) | `briefs10/R10-05-surveystat.md` |
+| [10회차](CANDIDATES-NONDEV-10.md) | R10-06 | surveyreport | 앱 | 설문 결과 보고서 | `briefs10/R10-06-surveyreport.md` |
+| [11회차](CANDIDATES-NONDEV-11.md) | R11-01 | kanon | 엔진 | k-익명성·l-다양성 계산과 일반화 격자 탐색 | `briefs11/R11-01-kanon.md` |
+| [11회차](CANDIDATES-NONDEV-11.md) | R11-02 | pseudocheck | 앱 | 가명처리 적정성 검사 | `briefs11/R11-02-pseudocheck.md` |
+| [11회차](CANDIDATES-NONDEV-11.md) | R11-03 | panelassign | 앱 | 면접·심사 위원 배정, 면접·상담 시간 배정 | `briefs11/R11-03-panelassign.md` |
 
 ## 엔진을 함께 쓰는 곳
 
 - `ooxml`·`zipkit`·`hanenc`(1회차): 엑셀·워드를 쓰거나 zip을 다루는 거의 모든 앱
 - `xlsxread`(R2-01) + `xlslegacy`(R6-03): 엑셀을 읽는 앱 전부(.xlsx, 옛 .xls)
-- `satkit`(R4-01): 근무표, 자리 배치, 시험 감독 배정
+- `satkit`(R4-01): 근무표, 자리 배치, 시험 감독 배정(희망 배정은 choicealloc의 흐름 알고리즘이 맡고, satkit은 곁가지 조건만)
 - `pdfpages`(R5-02): PDF 합치기, 사진 → PDF, 파일 암호(PDF), PDF 용량 줄이기, PDF 표 → 엑셀, 개인정보 파일 찾기
-- `pdftext`(R9-01): PDF 표 → 엑셀, 개인정보 파일 찾기, 과제 베낀 곳 찾기·문서 비교의 PDF 입력
-- `kpii`(1회차): 개인정보 가리개, 개인정보 파일 찾기
+- `pdftext`(R9-01): PDF 표 → 엑셀, 개인정보 파일 찾기, 과제 베낀 곳 찾기·문서 비교의 PDF 입력, 가린 PDF 검사(칠하기 기록)
+- `kpii`(1회차): 개인정보 가리개, 개인정보 파일 찾기, 가린 PDF 검사(숨은 글자 종류)
 - `tplfill`(R9-04): 명단으로 문서 채우기
 - `cfbkit`(R6-01) + `lockkit`(R6-02): 파일 암호 열기·걸기, 급여명세서, 택배 양식, 한글 .hwp, 개인정보 파일 찾기(암호 걸린 사본)
 - `doctext`(R3-02) + `hwp5read`(R7-04): 문서 비교, 한글 변환, 과제 베낀 곳 찾기, 개인정보 파일 찾기
-- `jpegmeta`(R2-11): 사진 규격, 사진 → PDF, 사진 정리, 파일 이름 정리
+- `jpegmeta`(R2-11): 사진 규격, 사진 → PDF, 사진 정리, 파일 이름 정리, 신분증 사본(썸네일·파일 끝 뒤 바이트)
+- `maskcheck`(R10-01): 신분증 사본, 개인정보 가리개(kmask) 결과 확인, PDF로 내는 앱의 마지막 확인
+- `xlsxread`·`hwpxwrite`·`docxwrite`·`ooxml`: 희망 배정·설문 보고서의 명단 읽기와 결과 내보내기
+- `choicealloc`(R10-03): 희망 배정, 면접·심사 위원 배정과 면접·상담 시간 배정(b-매칭)
+- `kanon`(R11-01): 가명처리 적정성 검사
+
+## 보류 (조사·실측만)
+
+- [12회차](CANDIDATES-NONDEV-12.md): 고교학점제 선택과목 블록·분반 편성(blockplan), 지필고사 시간표(examslot), 둘을 묶은 앱. 실측은 `research/nondev/probes12/`. 사용자가 스레드를 줄이라고 해서 구현 스레드를 요청하지 않았다.

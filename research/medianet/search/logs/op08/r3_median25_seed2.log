@@ -1,0 +1,11 @@
+start: live=146 care_vectors=10400600 maxw=14 maxin=14 plateau=0.3 stall=1500 stride=1 threads=1 (care set built in 0.8s)
+[  300.0s] progress: best=146 cur=146 windows=176 plateau_moves=55 rejected=0
+[  609.1s] progress: best=146 cur=146 windows=274 plateau_moves=82 rejected=0
+[  922.8s] progress: best=146 cur=146 windows=432 plateau_moves=116 rejected=0
+[ 1253.5s] progress: best=146 cur=146 windows=587 plateau_moves=159 rejected=0
+[ 1589.2s] progress: best=146 cur=146 windows=859 plateau_moves=241 rejected=0
+[ 1891.9s] progress: best=146 cur=146 windows=1004 plateau_moves=277 rejected=0
+[ 2192.0s] progress: best=146 cur=146 windows=1164 plateau_moves=320 rejected=0
+[ 2518.7s] progress: best=146 cur=146 windows=1259 plateau_moves=347 rejected=0
+[ 2856.8s] progress: best=146 cur=146 windows=1337 plateau_moves=368 rejected=0
+# stopped by hand at about 2,900 s with no gain (CPU moved to the pair-prefix SAT runs)

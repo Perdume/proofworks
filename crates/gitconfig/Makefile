@@ -27,6 +27,10 @@
 #               `git config -f TOP --includes --show-origin --list [-z]`
 #               outcomes are recorded per 500 trees; gitconfig's
 #               include::load + StdEnv must predict every block
+#             - include records: on the same trees, Loaded::includes lists
+#               every include entry once with its outcome; the files it
+#               says were read are exactly the files git read, in order,
+#               and the missing ones are Loaded::missing
 #             - other readers: every corpus file that libgit2, gix-config,
 #               dulwich, GitPython or go-git reads differently from git
 #               (recorded by research/gitconfig/thirdparty/readers) gets a
@@ -84,7 +88,8 @@
 #             - url rewriting: gitconfig::remote prints what git 2.43 and
 #               2.52.0 print for 20,000 random insteadOf / pushInsteadOf /
 #               url / pushurl cases each (research/gitconfig/insteadof);
-#               removing a rule lint reports as shadowed changes nothing
+#               removing a rule lint reports as shadowed changes nothing;
+#               Rewrites::rule names the rule that made each rewrite
 #             - credential helpers: gitconfig::credential predicts the
 #               helpers git 2.43 and 2.52.0 run, with the lines they get,
 #               and the prompt, for 4,176 credential.<url> configs each
@@ -106,6 +111,22 @@
 #               2.52.0 list for git mergetool and git difftool, with the
 #               programs each looks for (research/gitconfig/tools); doctor
 #               reports unknown tools and missing programs in git's words
+#             - init keys: lint::INIT_KEYS says which core.* keys git init
+#               and clone write into every repository (a global value never
+#               applies) and which a global value reaches (core.symlinks,
+#               ignoreCase, autocrlf), as git 2.43 and 2.52.0 did
+#               (research/gitconfig/initkeys)
+#             - default branch: lint's BadValue at init.defaultBranch is
+#               exactly the 19 of 29 names git 2.43 and 2.52.0 refused in
+#               git init (and 2.43 in git clone) (research/gitconfig/defaultbranch)
+#             - identity: ident::Identity predicts the author and
+#               committer git 2.43 and 2.52.0 wrote, or git's fatal message,
+#               in all 56 of 59 cases where git did not guess from the
+#               account; lint's BadValue and IdentValue are exactly the
+#               values git dies on or changes (research/gitconfig/identity)
+#             - secrets: passwords in URLs (remote, proxy) and tokens in
+#               http.extraHeader, smtpPass, imap.pass and tools' keys are
+#               reported, and no output format prints them
 #             - report formats: lint --format json and github give the same
 #               findings as the text format (file, line, kind, message),
 #               with every severity and the escapes each format needs
@@ -173,7 +194,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|signing|merge tools|report formats|fix|tls files|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|signing|merge tools|report formats|fix|tls files|default branch|init keys|identity|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 

@@ -1,0 +1,22 @@
+[package]
+name = "kanon"
+version = "0.1.0"
+description = "k-anonymity and l-diversity of a table of people: risk figures, every minimal generalization that passes (lattice search with roll-up), and the generalized table; Korean hierarchies (age bands, dates, 시군구 → 시도 → 권역 from the official 법정동코드 list, postcodes, 직업분류); no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/kanon"
+publish = false
+keywords = ["k-anonymity", "l-diversity", "privacy", "korean", "no_std"]
+categories = ["algorithms", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "kanon"
+required-features = ["std"]

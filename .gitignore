@@ -33,5 +33,25 @@ node_modules/
 /evals/results/
 # collatz SRS prover scratch
 /research/collatz/srs/__pycache__/
+# ramsey campaign scratch (research/ramsey/sym_campaign.py): formulas are rebuilt
+# from their parameters; proofs that matter are copied to crates/ramsey/certs/
+/research/ramsey/sym/*.cnf
+/research/ramsey/sym/proofs/
+/research/ramsey/sym/*.g6
 # Lean build output (lean/README.md)
 /lean/.lake/
+# yamlguard oracles (research/yamlguard/oracles/install.sh)
+/research/yamlguard/oracles/bin/
+/research/yamlguard/oracles/build/
+/research/yamlguard/oracles/src/
+/research/yamlguard/oracles/ref/
+/research/yamlguard/upstream/
+# datefmt .NET oracle build output (research/datefmt/record.sh)
+/research/datefmt/oracles/dotnet/obj/
+/research/datefmt/oracles/dotnet/bin/
+# yamlguard reader oracles (research/yamlguard/readers/install.sh)
+/research/yamlguard/readers/bin/
+# globdiff GitHub model binary (research/globdiff/github/model)
+/research/globdiff/github/model/ghamodel
+# lockkit wasm benchmark build (research/lockkit/wasmbench, make -C crates/lockkit wasm-speed)
+/research/lockkit/wasmbench/Cargo.lock

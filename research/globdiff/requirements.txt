@@ -1,0 +1,4 @@
+# Oracle for the editorconfig dialect of crates/globdiff: the EditorConfig Python core.
+editorconfig==0.17.1
+# uv installs the CPython interpreters of pins.env (pythons.sh).
+uv==0.11.32

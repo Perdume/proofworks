@@ -36,7 +36,7 @@ git's own tokenizer and editor, checked against the git binary.
 - `gitconfig doctor`: finds every config file git reads where you run it
   (system, global, repository, worktree, and what they include) and
   reports what would make git die, abort or silently ignore a setting,
-  plus plaintext passwords.
+  plus plaintext passwords and tokens.
 - `include.path` and `includeIf` (`gitdir:`, `gitdir/i:`, `onbranch:`,
   `hasconfig:remote.*.url:`) resolved as git resolves them, with git's
   `wildmatch`, `interpolate_path` and real-path rules.
@@ -179,6 +179,26 @@ changes git's environment: write `!git --no-pager log`), an unclosed
 quote, only options (`-c k=v`), an empty value or a quoted leading space,
 `--exec-path` at the start, recursion and loops through other aliases.
 
+`git config --global core.fileMode false` never applies: `git init` and
+`git clone` write `core.fileMode` into every repository. A global
+`core.symlinks = false`, `core.ignoreCase = true` or `core.autocrlf = true`
+copied from Windows or macOS applies on Linux, and checks symbolic links
+out as plain files, hides new files that differ in case, or writes CRLF.
+`doctor` reports these (`WrongScope`, `PlatformMismatch`; FINDINGS.md §31).
+
+A global `author.email` beats the `user.email` a repository sets for
+itself, and `author.email` without `user.email` gives every commit an
+empty committer email (`Ann <>`); `author.name` without `user.name` stops
+`git commit` (FINDINGS.md §32, git 2.43 and 2.52.0 alike). `doctor`
+reports these (`ShadowedIdent`, `EmptyEmail`, `IdentDies`) and `lint`
+reports names and emails git changes (`user.email = Ann <ann@example.com>`
+becomes `Ann ann@example.com`, `IdentValue`) or dies on (`BadValue`).
+`gitconfig::ident` predicts the author and committer of a commit.
+
+An `init.defaultBranch` that is no branch name (`foo bar`, `main/`, an
+empty value) makes `git init` die, and on git 2.43 every `git clone` too
+(FINDINGS.md §30); `lint` reports it as `BadValue`.
+
 HTTPS settings travel badly (FINDINGS.md §28, measured with a local HTTPS
 server on git 2.43, whose libcurl uses GnuTLS, and 2.52.0 with OpenSSL).
 `http.sslBackend = openssl` makes Debian and Ubuntu's git die on every
@@ -218,8 +238,15 @@ matches no repository below the directory it names (`GitdirPattern`:
 `gitdir:~/work` without the trailing `/`, `gitdir:~/work/proj/.git/`).
 
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
-whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores
-because their URL does not parse (`[http "example.com"]`).
+whether or not the URL is otherwise well formed (`PlaintextPassword`; also
+a proxy URL with one), other passwords and tokens kept in plain text
+(`PlaintextSecret`): an `http.extraHeader` that sends credentials
+(`AUTHORIZATION: basic ...`, as `actions/checkout` writes into
+`.git/config`, or `Private-Token:`), git's own `sendemail.smtpPass`,
+`imap.pass` and `gitcvs.dbPass`, and tools' keys such as `github.token`.
+The messages name the key or header, never the secret. It also reports
+`http.<url>.*` sections git ignores because their URL does not parse
+(`[http "example.com"]`).
 
 CLI:
 
@@ -364,6 +391,11 @@ include layouts, and with `GITCONFIG_ORACLE_GIT=/path/to/git` (part of
 `make verify-full`) git's `config --list --show-origin` must name the same
 files in the same order; git 2.43 and 2.52.0 do. In a library,
 `include::StdEnv::config_files` gives the same list for `include::load`.
+`Loaded::includes` lists each `include.path` and `includeIf` entry of the
+files read, with its condition, whether the condition held, the file it
+named and whether git read it, found it missing or stopped there;
+`remote::Rewrites::rule` names the `insteadOf` or `pushInsteadOf` rule
+behind a rewrite. devfacts' `gitconfig_explain` tool is built on these.
 `Hazard::severity` and `Hazard::summary` give the grouping and the
 one-line explanations.
 
@@ -460,6 +492,12 @@ hashing, so the record does not depend on where it was made.
 | inc-branch | 4,000 | `onbranch:` patterns against branch names, detached and non-branch `HEAD`, chained symbolic refs, invalid ref names |
 | inc-url | 10,000 | `hasconfig:remote.*.url:` as a wildmatch oracle: random URLs and patterns over `a b / * ? [ ] ! ^ - \ . : A` |
 | inc-hasconfig | 4,000 | URLs in included files and after the condition, forbidden URLs in `hasconfig:`-included files, valueless URLs, conditions on keys other than `path` |
+
+On every tree, the include entries `Loaded::includes` records (71,133 in
+all) agree with the files loaded: those it marks read are exactly the
+files after the top one, in order, the missing ones are `Loaded::missing`,
+and a load that stops has at most one failing entry, at the error's file
+and line (`tests/include_records.rs`).
 
 The include oracle found git crashing too ([FINDINGS.md](FINDINGS.md) §5);
 the corpus has 39 such trees and gitconfig predicts each crash

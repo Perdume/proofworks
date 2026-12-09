@@ -1,5 +1,5 @@
 //! `mn_filter(kind, src, dst, w, h, k)`: medianet on a contiguous `w x h` image, `Method::Auto`.
-//! kind 0 = u8, 1 = u16, 2 = f32. Returns 0 on success.
+//! kind 0 = u8, 1 = u16, 2 = f32, 3 = i16, 4 = u32, 5 = i32, 6 = f64. Returns 0 on success.
 use medianet::{KernelSize, Method, Pixel, median_filter_strided};
 
 fn run<T: Pixel>(src: *const T, dst: *mut T, w: usize, h: usize, k: usize) -> i32 {
@@ -21,6 +21,10 @@ pub unsafe extern "C" fn mn_filter(kind: u32, src: *const u8, dst: *mut u8, w: u
         0 => run::<u8>(src, dst, w, h, k),
         1 => run::<u16>(src.cast(), dst.cast(), w, h, k),
         2 => run::<f32>(src.cast(), dst.cast(), w, h, k),
+        3 => run::<i16>(src.cast(), dst.cast(), w, h, k),
+        4 => run::<u32>(src.cast(), dst.cast(), w, h, k),
+        5 => run::<i32>(src.cast(), dst.cast(), w, h, k),
+        6 => run::<f64>(src.cast(), dst.cast(), w, h, k),
         _ => 3,
     }
 }

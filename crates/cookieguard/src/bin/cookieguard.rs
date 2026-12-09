@@ -19,41 +19,60 @@ use cookieguard::lint::{self, Severity};
 use cookieguard::models::Model;
 use cookieguard::{prefix, request, set_cookie};
 
-const USAGE: &str = "usage:
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+cookieguard - cookies the way RFC 6265bis browsers and ten real server stacks read them
+
+usage:
   cookieguard audit  [-x] HEADER...    Cookie request header: pieces and findings
   cookieguard desync [-x] HEADER...    what each server stack sees
   cookieguard check  [-x] URL LINE...  Set-Cookie from URL: stored or rejected, and why
   cookieguard lint   [-x] LINE...      Set-Cookie against the server grammar
-With no HEADER or LINE, reads one per line from standard input.
--x reads \\xHH, \\t, \\r, \\n and \\\\ escapes.";
 
-fn main() -> ExitCode {
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+With no HEADER or LINE, reads one per line from standard input.
+
+options:
+  -x             read \\xHH, \\t, \\r, \\n and \\\\ escapes in the input
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 clean, 1 something was found (an audit finding, a stack that
+differs, a rejected cookie, a lint error), 2 usage or I/O error
+";
+
+pub fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let (_, mut args) = cli::flags_and_operands(&[]);
     let escapes = if let Some(i) = args.iter().position(|a| a == "-x") {
         args.remove(i);
         true
     } else {
         false
     };
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
+    if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command (audit, desync, check or lint)");
     }
     let cmd = args.remove(0);
+    if !matches!(cmd.as_str(), "audit" | "desync" | "check" | "lint") {
+        cli::usage_error(format_args!("unknown command '{cmd}'"));
+    }
     let url = if cmd == "check" {
         if args.is_empty() {
-            eprintln!("{USAGE}");
-            return ExitCode::from(2);
+            cli::usage_error("check needs a URL");
         }
         Some(args.remove(0))
     } else {
         None
     };
     let inputs: Vec<Vec<u8>> = if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
         let stdin = std::io::stdin();
         let mut v = Vec::new();
         for line in stdin.lock().split(b'\n') {
-            let mut l = line.expect("read stdin");
+            let mut l = line.unwrap_or_else(|e| cli::fatal(format_args!("cannot read standard input: {e}")));
             if l.last() == Some(&b'\r') {
                 l.pop();
             }
@@ -67,8 +86,7 @@ fn main() -> ExitCode {
         match inputs.iter().map(|i| unescape(i)).collect::<Option<Vec<_>>>() {
             Some(v) => v,
             None => {
-                eprintln!("bad escape");
-                return ExitCode::from(2);
+                cli::usage_error("bad escape in the input (-x)");
             }
         }
     } else {
@@ -89,10 +107,7 @@ fn main() -> ExitCode {
             let origin = Origin { host: host.as_bytes(), path: path.as_bytes(), secure };
             inputs.iter().fold(false, |f, l| check(&mut out, &origin, l) | f)
         }
-        _ => {
-            eprintln!("{USAGE}");
-            return ExitCode::from(2);
-        }
+        _ => unreachable!("command checked above"),
     };
     let _ = out.flush();
     if found { ExitCode::from(1) } else { ExitCode::SUCCESS }

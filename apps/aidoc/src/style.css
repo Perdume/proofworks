@@ -1,0 +1,129 @@
+/* VOICE  plain Korean for office workers and teachers: what was found, what the file will hold
+   IDEA   a chat bubble full of ** and | turns into a clean printed page
+   PICTURE the paste box shows exactly that, symbols on the left, a ruled page on the right
+   COLOUR and TYPE warm paper ground, deep ink, one indigo for the action; system Korean sans,
+          the preview in the document's own face (serif for 공문)
+   LAYOUT input and choices on the left, the page as it will print on the right */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f5f2ea,#14161b);--card:light-dark(#ffffff,#1d2028);--ink:light-dark(#1b2130,#e9ecf3);
+  --soft:light-dark(#5b6272,#a3aabb);--line:light-dark(#ddd6c6,#323745);--wash:light-dark(#ece7da,#232733);
+  --act:light-dark(#3043c9,#8d9dff);--act-ink:light-dark(#ffffff,#10131c);--act-deep:light-dark(#1f2f9c,#5f72e6);
+  --ok:light-dark(#0b7a55,#5fd3a5);--bad:light-dark(#b4234f,#ff8fb4);--paper:#ffffff;--paper-ink:#1a1a1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px);max-width:1360px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;padding-bottom:0}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.suite{font-weight:800;font-size:17px;color:var(--act)}
+.sep{color:var(--soft)}
+h1{margin:0;font-size:clamp(26px,3.6vw,38px);line-height:1.15;letter-spacing:-.01em}
+.promise{margin:0;display:flex;align-items:center;gap:8px;color:var(--ok);font-weight:700;font-size:15px}
+.promise svg{width:18px;height:18px}
+.work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+@media(max-width:900px){.work{grid-template-columns:1fr}}
+.paste{background:var(--card);border:2px dashed var(--line);border-radius:20px;padding:16px;transition:border-color .2s,background .2s}
+.paste:focus-within,.paste.over{border-color:var(--act)}
+.paste-title{display:grid;justify-items:center;text-align:center;gap:4px;cursor:text}
+.paste .big{font-size:clamp(19px,2.2vw,23px);font-weight:800}
+.paste .small{color:var(--soft);font-size:14.5px}
+.paste.filled .paste-title{display:none}
+.art{width:min(260px,80%);height:auto;margin-bottom:4px}
+.art .bubble{fill:var(--wash);stroke:var(--ink);stroke-width:2}
+.art .sym{font:700 13px ui-monospace,Menlo,Consolas,monospace;fill:var(--bad)}
+.art .arrow{fill:none;stroke:var(--act);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.art .paper{fill:#fff;stroke:var(--ink);stroke-width:2}
+.art .ink{fill:var(--ink)}.art .line{fill:#c9c4b8}.art .grid{fill:none;stroke:#8a8577;stroke-width:1.4}.art .gridl{stroke:#8a8577;stroke-width:1.2}
+textarea{display:block;width:100%;min-height:150px;margin-top:10px;resize:vertical;font:14px/1.55 ui-monospace,"D2Coding",Menlo,Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+.paste.filled textarea{min-height:260px;margin-top:0}
+textarea:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.paste-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;margin-top:6px}
+.mode{color:var(--soft);font-size:14px}
+.mode b{color:var(--ok)}
+.paste-actions{display:flex;flex-wrap:wrap;gap:2px 10px}
+.link{font:inherit;font-size:15px;background:none;border:0;padding:8px 2px;min-height:44px;color:var(--act);font-weight:700;text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center}
+.file-pick input{position:absolute;width:1px;height:1px;opacity:0}
+.file-pick:focus-within{outline:3px solid var(--act);outline-offset:2px}
+.diag{margin:22px 0 6px}
+.diag h2{margin:0 0 10px;font-size:clamp(21px,2.4vw,27px);line-height:1.25;text-wrap:balance}
+.facts{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.facts li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:15px}
+.facts li b{color:var(--act)}
+fieldset{margin:14px 0 0;border:1px solid var(--line);border-radius:16px;padding:10px 16px 12px;background:var(--card)}
+legend{font-weight:800;padding:0 6px}
+fieldset label{display:block;padding:6px 0;cursor:pointer}
+fieldset input[type=radio],fieldset input[type=checkbox]{width:18px;height:18px;vertical-align:-3px;margin-right:6px;accent-color:var(--act)}
+.hint{display:block;color:var(--soft);font-size:13.5px;margin-left:28px}
+.forms label{border-radius:10px;padding:8px 8px}
+.forms label:has(input:checked){background:var(--wash)}
+.g-only{display:none!important}
+body.gongmun .g-only{display:block!important}
+.title-l{margin-top:4px}
+.title-l input{display:block;width:100%;margin-top:4px;font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.get{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:18px 0 6px}
+.get .status{grid-column:1/-1}
+.primary,.second{font:inherit;font-weight:800;min-height:56px;padding:10px 16px;border-radius:16px;cursor:pointer;display:grid;place-content:center;line-height:1.25}
+.primary small,.second small{font-weight:600;font-size:13px;opacity:.85}
+.primary{font-size:18px;border:0;background:var(--act);color:var(--act-ink);box-shadow:0 5px 0 var(--act-deep)}
+.primary:active{transform:translateY(3px);box-shadow:0 2px 0 var(--act-deep)}
+.second{font-size:17px;border:2px solid var(--act);background:var(--card);color:var(--act)}
+.primary:disabled,.second:disabled{opacity:.5;cursor:wait}
+.primary:focus-visible,.second:focus-visible,.link:focus-visible,.forms input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.status{margin:0;font-size:15px;min-height:1.6em}
+.status.err{color:var(--bad);font-weight:700}
+.status.ok{color:var(--ok);font-weight:700}
+.gm{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+.gm h3{margin:0 0 4px;font-size:17px}
+.gm p{margin:0 0 6px;color:var(--soft);font-size:14.5px}
+.gm-list{list-style:none;margin:0;padding:0;font-size:14.5px}
+.gm-list li{padding:5px 0;border-top:1px solid var(--line)}
+.gm-list del{color:var(--bad);text-decoration-thickness:1.5px}
+.gm-list ins{color:var(--ok);text-decoration:none;font-weight:700;background:light-dark(#e3f4ea,#173a2c);border-radius:3px;padding:0 1px}
+.gm-list del{background:light-dark(#fbe6e4,#4a1d28);border-radius:3px;padding:0 1px}
+.gm-list .sp{font-size:.8em;opacity:.8}
+.gm-list .rule{display:block;color:var(--soft);font-size:12.5px}
+.gm-list .why{display:block;color:var(--soft);font-size:13px}
+.tech{margin-top:14px}
+.tech summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.tech ul{margin:0;padding-left:20px;color:var(--soft);font-size:14px}
+.right{position:sticky;top:12px}
+@media(max-width:900px){.right{position:static}}
+.pv-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.pv-head h2{margin:0;font-size:19px}
+.pv-head .hint{margin:0}
+.sheet{margin-top:8px;background:var(--paper);color:var(--paper-ink);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 30px rgba(40,30,10,.12);padding:clamp(20px,4vw,56px) clamp(18px,4.5vw,64px);max-height:calc(100vh - 90px);overflow:auto;color-scheme:light}
+@media(max-width:900px){.sheet{max-height:none}}
+.sheet .empty{color:#8a8577;text-align:center;margin:60px 0}
+/* the document as the files hold it */
+.page{font:15px/1.7 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.page.form-report{font-family:"HCR Batang","함초롬바탕","Batang","바탕","AppleMyungjo","Noto Serif KR",serif}
+.page.form-gongmun{font-family:"휴먼명조","HCR Batang","함초롬바탕","Batang","AppleMyungjo","Noto Serif KR",serif;font-size:16px;line-height:1.75}
+.page h1,.page h2,.page h3,.page h4,.page h5,.page h6{font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.35;margin:1.1em 0 .45em}
+.page h1{font-size:1.6em}.page h2{font-size:1.4em}.page h3{font-size:1.25em}.page h4{font-size:1.12em}.page h5,.page h6{font-size:1em}
+.page>:first-child{margin-top:0}
+.page p{margin:.35em 0 .55em}
+.page .no{color:#1f3fb0}
+.page .list{margin:.25em 0 .5em}
+.page .li{display:grid;grid-template-columns:auto 1fr;column-gap:.5em;align-items:baseline}
+.page .li>.mk{min-width:1.4em;text-align:right;font-variant-numeric:tabular-nums}
+.page .li>.ib>p:first-child{margin-top:0}
+.page .li>.ib>p{margin:.1em 0 .25em}
+.page .task{margin-right:.35em}
+.page .tw{overflow-x:auto;margin:.6em 0 .8em}
+.page table{border-collapse:collapse;min-width:50%;font-size:.95em}
+.page th,.page td{border:1px solid #444;padding:.3em .6em;vertical-align:top;text-align:left}
+.page th{background:#eeeeee;font-weight:700}
+.page td.c,.page th.c{text-align:center}.page td.r,.page th.r{text-align:right}
+.page blockquote{margin:.5em 0;padding:.1em 0 .1em 1em;border-left:3px solid #9a9a9a;color:#444}
+.page pre{background:#f2f2f2;border:1px solid #d6d6d6;padding:.7em .9em;overflow-x:auto;font:13.5px/1.5 Consolas,"D2Coding",Menlo,monospace;white-space:pre}
+.page code{font-family:Consolas,"D2Coding",Menlo,monospace;font-size:.92em;background:#f0f0f0;padding:0 .2em}
+.page pre code{background:none;padding:0;font-size:inherit}
+.page .a{color:#0563c1;text-decoration:underline}
+.page hr{border:0;border-top:1px solid #999;margin:1em 0}
+.page hr.pb{border-top:2px dashed #bbb}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 36px;border-top:1px solid var(--line);margin-top:12px}
+.how h2{font-size:19px;margin:0 0 6px}
+.how p{margin:0;color:var(--soft)}
+.how b{color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){.paste:hover .art .arrow{animation:nudge 1s ease-in-out infinite alternate}}
+@keyframes nudge{to{transform:translateX(4px)}}

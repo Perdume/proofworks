@@ -1,0 +1,15 @@
+start: live=146 care_vectors=10400600 maxw=14 maxin=14 plateau=0.3 stall=1500 stride=1 threads=1 (care set built in 0.8s)
+[  354.8s] progress: best=146 cur=146 windows=207 plateau_moves=64 rejected=0
+[  655.5s] progress: best=146 cur=146 windows=435 plateau_moves=141 rejected=0
+[  985.8s] progress: best=146 cur=146 windows=628 plateau_moves=192 rejected=0
+[ 1298.9s] progress: best=146 cur=146 windows=827 plateau_moves=249 rejected=0
+[ 1630.9s] progress: best=146 cur=146 windows=969 plateau_moves=288 rejected=0
+[ 1969.5s] progress: best=146 cur=146 windows=1113 plateau_moves=331 rejected=0
+[ 2314.1s] progress: best=146 cur=146 windows=1153 plateau_moves=344 rejected=0
+[ 2632.5s] progress: best=146 cur=146 windows=1238 plateau_moves=371 rejected=0
+[ 2933.8s] progress: best=146 cur=146 windows=1406 plateau_moves=419 rejected=0
+[ 3234.1s] progress: best=146 cur=146 windows=1576 plateau_moves=465 rejected=0
+[ 3592.7s] progress: best=146 cur=146 windows=1703 plateau_moves=501 rejected=0
+[ 3898.1s] progress: best=146 cur=146 windows=1822 plateau_moves=542 rejected=0
+[ 4204.6s] progress: best=146 cur=146 windows=1983 plateau_moves=579 rejected=0
+# stopped by hand at about 4,300 s with no gain (CPU moved to the exact probes)

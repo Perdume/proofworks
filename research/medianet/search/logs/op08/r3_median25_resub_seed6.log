@@ -1,0 +1,13 @@
+start: live=146 care_vectors=10400600 maxw=10 maxin=14 plateau=0.5 stall=3000 stride=1 threads=1 anneal=0.0 (care set built in 1.0s)
+[  304.7s] progress: best=146 cur=146 windows=380 plateau_moves=169 rejected=0 resubs=457 resub_moves=231
+[  605.7s] progress: best=146 cur=146 windows=733 plateau_moves=331 rejected=0 resubs=816 resub_moves=406
+[  912.3s] progress: best=146 cur=146 windows=951 plateau_moves=450 rejected=0 resubs=1073 resub_moves=542
+[ 1212.4s] progress: best=146 cur=146 windows=1224 plateau_moves=588 rejected=0 resubs=1370 resub_moves=693
+[ 1512.9s] progress: best=146 cur=146 windows=1471 plateau_moves=694 rejected=0 resubs=1625 resub_moves=814
+[ 1813.0s] progress: best=146 cur=146 windows=1650 plateau_moves=778 rejected=0 resubs=1819 resub_moves=902
+[ 2132.2s] progress: best=146 cur=146 windows=1843 plateau_moves=858 rejected=0 resubs=2047 resub_moves=1021
+[ 2455.6s] progress: best=146 cur=146 windows=2158 plateau_moves=1028 rejected=0 resubs=2414 resub_moves=1198
+[ 2755.6s] progress: best=146 cur=146 windows=2498 plateau_moves=1180 rejected=0 resubs=2746 resub_moves=1373
+[ 3058.2s] progress: best=146 cur=146 windows=2716 plateau_moves=1295 rejected=0 resubs=2953 resub_moves=1468
+[ 3358.3s] progress: best=146 cur=146 windows=2937 plateau_moves=1407 rejected=0 resubs=3226 resub_moves=1604
+done: live=146 windows tried=3083 plateau_moves=1480 rejected=0 resubs=3397 resub_moves=1682 (3601s)

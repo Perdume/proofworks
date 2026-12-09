@@ -1,0 +1,23 @@
+[package]
+name = "secretscan"
+version = "0.1.0"
+description = "Offline secret finder and masker for logs, configs and error messages: API keys and tokens (GitHub, npm, PyPI, Slack, Stripe, OpenAI, Anthropic, Google, AWS, GitLab, ...), JWTs, private keys, passwords in URLs and assignments; checksums and key math tell real-format secrets from documentation examples, with partial, full and reversible token masking"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/secretscan"
+publish = false
+keywords = ["secrets", "tokens", "masking", "redaction", "no_std"]
+categories = ["text-processing", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "secretscan"
+path = "src/main.rs"
+required-features = ["std"]
