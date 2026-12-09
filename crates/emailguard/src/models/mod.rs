@@ -148,6 +148,9 @@ impl Model {
             Model::EmailValidator => {
                 Some("ASCII inputs without \"xn--\" (Unicode input goes through NFC and IDNA 2008)")
             }
+            Model::Python | Model::PythonLegacy => Some(
+                "comments and groups nested at most 100 deep (CPython raises RecursionError past its recursion limit)",
+            ),
             _ => None,
         }
     }
@@ -155,8 +158,13 @@ impl Model {
     /// What the library makes of `s`.
     pub fn read(self, s: &str) -> Reading {
         let r = match self {
-            Model::Python => python::parseaddr(s),
-            Model::PythonLegacy => python::parseaddr_legacy(s),
+            Model::Python | Model::PythonLegacy => {
+                let read = if self == Model::Python { python::parseaddr(s) } else { python::parseaddr_legacy(s) };
+                match read {
+                    Ok(address) => address,
+                    Err(python::TooDeep) => return Reading::Unmodeled,
+                }
+            }
             Model::EmailValidator => {
                 if !email_validator::in_scope(s) {
                     return Reading::Unmodeled;
