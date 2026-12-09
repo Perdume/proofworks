@@ -45,6 +45,10 @@ fn bytes_os(b: &[u8]) -> &OsStr {
 pub struct GitConfig {
     pub excludes_file: Option<PathBuf>,
     pub ignore_case: Option<bool>,
+    /// `core.quotePath` (default true).
+    pub quote_path: Option<bool>,
+    /// `extensions.objectFormat = sha256`.
+    pub sha256: bool,
 }
 
 /// A working tree and where its ignore rules live.
@@ -267,6 +271,10 @@ pub fn parse_config(text: &str, origin: Option<&Path>, out: &mut GitConfig, dept
                 out.excludes_file = value.as_deref().map(expand_tilde);
             }
             ("core", "ignorecase") => out.ignore_case = parse_bool(value.as_deref()),
+            ("core", "quotepath") => out.quote_path = parse_bool(value.as_deref()),
+            ("extensions", "objectformat") => {
+                out.sha256 = value.as_deref().is_some_and(|v| v.eq_ignore_ascii_case("sha256"))
+            }
             ("include", "path") if depth < 10 => {
                 if let Some(v) = value {
                     let mut p = expand_tilde(&v);
