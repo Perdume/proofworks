@@ -94,10 +94,13 @@ stays `Value::Num` and shows as a General number (Excel shows `####`).
 
 - **2,000 random workbooks** (`research/xlsxread/gen.py`: 56 number formats, the standard
   ones stored as built-in ids, dates in both systems, rich text, formulas, merges, hidden
-  sheets) compared cell by cell with openpyxl's
-  values, formulas, merged ranges and sheet states, with LibreOffice's CSV export "as shown",
-  and with LibreOffice's own re-save of each workbook read back. Every difference has to be
-  one of the known kinds (`research/xlsxread/oracle.py`), or the gate fails. RESULT_LINE
+  sheets) compared cell by cell with openpyxl's values, formulas, merged ranges and sheet
+  states, with LibreOffice's CSV export "as shown", and with LibreOffice's own re-save of
+  each workbook read back. Every difference has to be one of the known kinds
+  (`research/xlsxread/oracle.py`), or the gate fails. Last run: 682,437 comparisons
+  (348,976 values, 333,461 shown texts), 23,511 known differences, 0 unexplained, in
+  4.5 minutes. Most known differences are out-of-range dates: the generator puts date
+  formats on any number on purpose.
 - **Drift**: the recorded subset and the hand-written fixtures regenerate byte for byte.
 
 ### Known differences
@@ -111,6 +114,8 @@ stays `Value::Num` and shows as a General number (Excel shows `####`).
 | LibreOffice | fractions at a half round to even | Excel |
 | LibreOffice | ignores a text format on text with line breaks; shows a number in an `@` cell in full | Excel |
 | LibreOffice | shows -0 | Excel (0) |
+| LibreOffice | writes small numbers in General without an exponent when the format adds literal text (`General"개"`) | Excel |
+| LibreOffice | re-saves a few numbers rounded to 15 significant digits, which can move the last shown digit | the stored number |
 | LibreOffice | formats a `DATE()` result as a date though the file says General | the file |
 | openpyxl | keeps `_xHHHH_` escapes, reads 1900 dates before March one day off, gives `#VALUE!` for dates it cannot represent | Excel |
 | Excel | shows `####` for a date out of range or negative | the number in General |

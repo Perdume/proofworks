@@ -33,10 +33,14 @@ import os
 import re
 import subprocess
 import sys
+import warnings
 
 import openpyxl
 from openpyxl.styles.numbers import is_date_format
 from openpyxl.utils.datetime import CALENDAR_MAC_1904, to_excel
+
+# openpyxl warns for every date-formatted number it cannot represent; oracle.py classifies those
+warnings.filterwarnings('ignore', category=UserWarning, module='openpyxl')
 
 LO_PROFILE = 'file:///tmp/xlsxread-lo-profile'
 CSV_FILTER = 'csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,true,false,false,-1'
