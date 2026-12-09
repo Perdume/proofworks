@@ -1,0 +1,21 @@
+# Links the real xjb C++ (vendor/, pinned commits) and compares it with
+# floatproof's certified model. Not part of the workspace; no crates.io
+# dependencies (build.rs calls g++ directly). `make verify-full` in
+# crates/floatproof runs it.
+[package]
+name = "floatproof-xjb-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+build = "build.rs"
+
+[dependencies]
+floatproof = { path = "../../../crates/floatproof" }
+jcs = { path = "../../../crates/jcs" }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "thin"
+
+[workspace]

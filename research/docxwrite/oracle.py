@@ -66,7 +66,7 @@ def text(r, n):
 
 
 def url(r):
-    base = r.choice(["https://example.com/", "http://예시.한국/경로", "mailto:a@b.kr", "#책갈피", "#",
+    base = r.choice(["https://example.com/", "HTTP://www.a.kr/", "http://예시.한국/경로", "mailto:a@b.kr", "#책갈피", "#",
                      "https://x.y/?a=1&b=2;c#d", "", "https://example.com/a b"])
     return base + (text(r, 2) if r.random() < 0.4 else "")
 
@@ -84,6 +84,9 @@ def inlines(r):
                 t[k] = True
         if r.random() < 0.12:
             t["link"] = url(r)
+            if r.random() < 0.3:
+                # text naming the link's own address, scheme or slash dropped
+                t["text"] = r.choice(["", " "]) + web_address(t["link"]) + r.choice(["", "/"])
         out.append(t)
     return out
 
@@ -189,6 +192,15 @@ def external(u):
     return u != "" and not u.startswith("#")
 
 
+def web_address(s):
+    """s without http:// or https:// (any case) and one trailing slash."""
+    if s[:7].lower() == "http://":
+        s = s[7:]
+    elif s[:8].lower() == "https://":
+        s = s[8:]
+    return s[:-1] if s.endswith("/") else s
+
+
 def inline_text(content, link_urls):
     if isinstance(content, str):
         content = [content]
@@ -208,7 +220,8 @@ def inline_text(content, link_urls):
         if link is not None and link_urls and external(link):
             u = clean_url(link)
             bare = u[7:] if u[:7].lower() == "mailto:" else u
-            if group.strip() not in (u, bare):
+            g = group.strip()
+            if g not in (u, bare) and not (web_address(g) and web_address(g) == web_address(u)):
                 out.append(" (" + bare + ")")
         i = j
     return "".join(c for c in "".join(out) if xml_ok(c))
@@ -225,7 +238,7 @@ class Expect:
         self.pb = False
         self.last_table = False
         self.heads = [0] * 6
-        self.last_head = 0
+        self.open_heads = []
 
     def push(self, e):
         self.out.append((e, self.pb))
@@ -242,9 +255,12 @@ class Expect:
             lv = min(max(int(b.get("level", 1)), 1), 6)
             lab = ""
             if self.o["heading_numbers"]:
-                # numbered headings never skip a level
-                lv = min(lv, self.last_head + 1)
-                self.last_head = lv
+                # numbered headings follow the outline: pop open levels >= this
+                # one, push it, written level = number of open headings
+                while self.open_heads and self.open_heads[-1] >= lv:
+                    self.open_heads.pop()
+                self.open_heads.append(lv)
+                lv = len(self.open_heads)
                 self.heads[lv - 1] += 1
                 for k in range(lv, 6):
                     self.heads[k] = 0

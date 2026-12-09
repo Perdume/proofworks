@@ -139,8 +139,10 @@ pub fn strip_mailto(url: &str) -> Option<&str> {
 }
 
 /// The ` (address)` shown after a link, if any: none for bookmarks and empty
-/// links, or when the text already is the address (`mailto:` ignored). The
-/// address is shown as the model gave it (unusable characters dropped).
+/// links, or when the text already is the address. `mailto:`, `http://` and
+/// `https://` (any case) and one trailing `/` are ignored in that comparison,
+/// so `www.a.kr` linked to `http://www.a.kr/` gets no suffix. The address is
+/// shown as the model gave it (unusable characters dropped).
 pub fn link_suffix(text: &str, url: &str) -> Option<String> {
     let clean: String = url.chars().filter(|&c| keep_char(c) && c != '\n' && c != '\t').collect();
     if !matches!(link_target(&clean), Target::External(_)) {
@@ -148,13 +150,58 @@ pub fn link_suffix(text: &str, url: &str) -> Option<String> {
     }
     let bare = strip_mailto(&clean).unwrap_or(&clean);
     let t = text.trim();
-    if t == clean || t == bare {
+    if t == clean || t == bare || same_address(t, &clean) {
         return None;
     }
     let mut s = String::from(" (");
     s.push_str(bare);
     s.push(')');
     Some(s)
+}
+
+/// `s` without a leading `http://` / `https://` (any case) and one trailing `/`.
+fn web_address(s: &str) -> &str {
+    let s = match (s.get(..7), s.get(..8)) {
+        (Some(p), _) if p.eq_ignore_ascii_case("http://") => &s[7..],
+        (_, Some(p)) if p.eq_ignore_ascii_case("https://") => &s[8..],
+        _ => s,
+    };
+    s.strip_suffix('/').unwrap_or(s)
+}
+
+/// The link text names the same web address as the link.
+fn same_address(text: &str, url: &str) -> bool {
+    let t = web_address(text);
+    !t.is_empty() && t == web_address(url)
+}
+
+/// Written heading levels as an outline, used when headings are numbered.
+///
+/// The levels of the headings that are still open form a stack: a heading
+/// closes every open heading at its level or deeper, then opens itself, and
+/// its written level is the stack depth. So siblings stay siblings
+/// (`### A`, `### B`, `#### C`, `## D` → 1, 1, 2, 1) and no level is skipped
+/// (a heading is at most one level below the one before it). Input that
+/// starts at level 1 and never skips a level is unchanged.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HeadingLevels {
+    open: [u8; 6],
+    depth: u8,
+}
+
+impl HeadingLevels {
+    /// The written level (1..=6) of the next heading, given its model level
+    /// (clamped to 1..=6).
+    pub fn next(&mut self, level: u8) -> u8 {
+        let level = level.clamp(1, 6);
+        while self.depth > 0 && self.open[usize::from(self.depth) - 1] >= level {
+            self.depth -= 1;
+        }
+        // open levels are strictly increasing in 1..=6, so depth < 6 here
+        self.open[usize::from(self.depth)] = level;
+        self.depth += 1;
+        self.depth
+    }
 }
 
 /// Column count of a table.
