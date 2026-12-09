@@ -3,15 +3,22 @@ use std::process::ExitCode;
 
 use stampcut::json::{self, Json};
 
-const USAGE: &str = "도장·서명 배경 제거 (stampcut)
+#[path = "cli_std.rs"]
+mod cli;
 
+const USAGE: &str = "stampcut - 도장·서명 배경 제거: a seal or signature scan to a transparent PNG of a set size
+
+usage:
   stampcut FILE.png [-o OUT.png] [--mm MM --dpi DPI] [options] [--json]
   stampcut inspect FILE
 
 Keeps the ink, makes the paper transparent, cuts the picture to the ink and
 writes a PNG (default OUT: FILE.stamp.png). The input is a PNG (any colour type,
 not interlaced); the web page also reads JPEG, WebP, GIF and BMP.
+inspect prints the format, size, DPI and orientation of any picture file.
 
+options:
+  -o, --output OUT   where to write the PNG
   --mm MM            long side of the result (a round seal's diameter) in mm
   --dpi DPI          resolution written in the PNG, and the scale for --mm
                      (default: the input's pHYs DPI, if any)
@@ -24,8 +31,13 @@ not interlaced); the web page also reads JPEG, WebP, GIF and BMP.
   --rotate DEG       clockwise rotation in degrees
   --crop X,Y,W,H     work on this part of the picture
   --no-trim          keep the whole frame instead of cutting to the ink
-  --json             print what was found and made as JSON
-inspect prints the format, size, DPI and orientation of any picture file.";
+  --json             one JSON line: input, ok, findings, then what was found and made
+                     (inspect always writes such a line)
+  -h, --help         print this help
+  -V, --version      print the version
+
+exit status: 0 written, 1 not a picture this tool reads or no ink found, 2 usage
+or I/O error";
 
 fn take(args: &[String], i: &mut usize, flag: &str) -> Result<String, String> {
     *i += 1;
@@ -37,23 +49,46 @@ fn num(s: &str, flag: &str) -> Result<Json, String> {
 }
 
 fn run() -> Result<(), String> {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        println!("{USAGE}");
-        return Ok(());
+    if args.is_empty() {
+        eprintln!("{USAGE}");
+        std::process::exit(cli::EXIT_USAGE);
     }
     if args[0] == "inspect" {
-        let f = args.get(1).ok_or("inspect needs a FILE")?;
+        let Some(f) = args.get(1) else { cli::usage_error("inspect needs a FILE") };
         let d = std::fs::read(f).map_err(|e| format!("{f}: {e}"))?;
         let o = stampcut::inspect(&d);
-        println!("{}", o.meta);
-        return if o.meta.contains("\"error\"") { Err(format!("{f}: not a picture this tool reads")) } else { Ok(()) };
+        let bad = o.meta.contains("\"error\"");
+        let found = if bad {
+            vec![cli::finding_json("stampcut/unknown-format", "high", "not a picture this tool reads")]
+        } else {
+            Vec::new()
+        };
+        println!("{}", cli::json_line(f, !bad, &found, &o.meta));
+        if bad {
+            eprintln!("stampcut: {f}: not a picture this tool reads");
+            std::process::exit(cli::EXIT_FAIL);
+        }
+        return Ok(());
     }
     let (mut file, mut out, mut as_json) = (None, None, false);
     let mut opts: Vec<(String, Json)> = Vec::new();
     let mut i = 0;
+    let mut operands_only = false;
     while i < args.len() {
         let a = args[i].as_str();
+        if operands_only || a == "--" {
+            if a != "--" || operands_only {
+                if file.is_some() {
+                    cli::usage_error(format_args!("one FILE at a time (got {a})"));
+                }
+                file = Some(a.to_string());
+            }
+            operands_only = true;
+            i += 1;
+            continue;
+        }
         match a {
             "-o" | "--output" => out = Some(take(&args, &mut i, a)?),
             "--mm" => opts.push(("size_mm".into(), num(&take(&args, &mut i, a)?, a)?)),
@@ -70,20 +105,24 @@ fn run() -> Result<(), String> {
                 opts.push(("crop".into(), Json::Arr(parts)));
             }
             "--json" => as_json = true,
-            _ if a.starts_with('-') && a.len() > 1 => return Err(format!("unknown option {a}\n\n{USAGE}")),
+            _ if a.starts_with('-') && a.len() > 1 => cli::usage_error(format_args!("unknown option '{a}'")),
             _ if file.is_none() => file = Some(a.to_string()),
-            _ => return Err(format!("one FILE at a time (got {a})")),
+            _ => cli::usage_error(format_args!("one FILE at a time (got {a})")),
         }
         i += 1;
     }
-    let file = file.ok_or("no FILE given")?;
+    let Some(file) = file else { cli::usage_error("no FILE given") };
     let data = std::fs::read(&file).map_err(|e| format!("{file}: {e}"))?;
-    let img = stampcut::png::decode(&data).map_err(|e| match e {
-        stampcut::png::DecodeError::NotPng => {
-            format!("{file}: not a PNG (convert it to PNG first, or use the web page, which reads JPEG too)")
-        }
-        e => format!("{file}: {e:?}"),
-    })?;
+    let img = match stampcut::png::decode(&data) {
+        Ok(img) => img,
+        Err(stampcut::png::DecodeError::NotPng) => rejected(
+            &file,
+            "not-png",
+            "not a PNG (convert it to PNG first, or use the web page, which reads JPEG too)",
+            as_json,
+        ),
+        Err(e) => rejected(&file, "damaged", &format!("{e:?}"), as_json),
+    };
     if !opts.iter().any(|(k, _)| k == "dpi") {
         if let Some(d) = stampcut::png::dpi(&data) {
             opts.push(("dpi".into(), Json::Num(d.round())));
@@ -96,7 +135,10 @@ fn run() -> Result<(), String> {
     let meta = json::parse(&r.meta).map_err(|e| format!("internal: {e}"))?;
     if let Some(code) = meta.get("error").and_then(Json::as_str) {
         let msg = meta.get("message").and_then(Json::as_str).unwrap_or("");
-        return Err(format!("{file}: {msg} ({code})"));
+        if code == "options" {
+            cli::usage_error(format_args!("{msg}"));
+        }
+        rejected(&file, &code.replace('_', "-"), &format!("{msg} ({code})"), as_json);
     }
     let out = out.unwrap_or_else(|| {
         let stem = file.strip_suffix(".png").or_else(|| file.strip_suffix(".PNG")).unwrap_or(&file);
@@ -104,7 +146,13 @@ fn run() -> Result<(), String> {
     });
     std::fs::write(&out, &r.data).map_err(|e| format!("{out}: {e}"))?;
     if as_json {
-        println!("{}", r.meta);
+        let found = if meta.get("dpi").and_then(Json::as_f64).is_none() {
+            let msg = "the picture does not say its DPI, so the PNG has no printed size: give --dpi (and --mm)";
+            vec![cli::finding_json("stampcut/no-dpi", "low", msg)]
+        } else {
+            Vec::new()
+        };
+        println!("{}", cli::json_line(&file, true, &found, &r.meta));
     } else {
         let g = |k: &str| meta.get(k).and_then(Json::as_f64).unwrap_or(0.0);
         let size = match meta.get("dpi").and_then(Json::as_f64) {
@@ -119,6 +167,17 @@ fn run() -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+/// A picture this tool cannot use: with --json its line (`ok` false, the reason
+/// as a finding and as `error`), then exit 1.
+fn rejected(file: &str, code: &str, why: &str, as_json: bool) -> ! {
+    if as_json {
+        let f = cli::finding_json(&format!("stampcut/{code}"), "high", why);
+        println!("{}", cli::json_line(file, false, &[f], &format!("{{\"error\":{}}}", cli::json_str(why))));
+    }
+    eprintln!("stampcut: {file}: {why}");
+    std::process::exit(cli::EXIT_FAIL)
 }
 
 fn to_json(v: &Json) -> String {

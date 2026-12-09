@@ -6,7 +6,7 @@
 //! written in the PNG (`pHYs`) so word processors place it at that size.
 //!
 //! Product bundle of this workspace: the ink extraction engine (`inkmask`,
-//! R3-10; a stand-in with its API until it merges, see [`engine`]), `jpegmeta`
+//! R3-10, re-exported as [`engine`]), `jpegmeta`
 //! (what a dropped file is, its scan DPI; the `pHYs` chunk of the output) and
 //! `zipkit` (DEFLATE for the PNG, inflate for the CLI's PNG input, the ZIP of a
 //! batch). The PNG is written here, not by a browser canvas: a canvas stores
@@ -21,8 +21,7 @@
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
-#[path = "inkmask_fake.rs"]
-pub mod engine;
+pub use inkmask as engine;
 pub mod json;
 pub mod png;
 #[cfg(target_arch = "wasm32")]
@@ -591,7 +590,7 @@ pub fn inspect(file: &[u8]) -> Output {
 /// - `export`: RGBA pixels → the PNG.
 /// - `zip`: `[u32 LE name length][name][u32 LE data length][data]...` → a ZIP (stored).
 pub fn run(op: &str, input: &[u8], opts: &[u8]) -> Output {
-    let o = match std::str::from_utf8(opts).map_err(|e| e.to_string()).and_then(|s| json::parse(s)) {
+    let o = match std::str::from_utf8(opts).map_err(|e| e.to_string()).and_then(json::parse) {
         Ok(o) => o,
         Err(e) => return error("options", &e),
     };

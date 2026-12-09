@@ -1296,6 +1296,14 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                     ),
                 };
             }
+            if let Some(e) = at_line().find(|e| e.key() == b"init.defaultbranch") {
+                let v = String::from_utf8_lossy(e.value().unwrap_or_default());
+                return format!(
+                    "'{v}' is no branch name: git init dies (\"invalid branch name: \
+                     init.defaultBranch = {v}\"), and so does every git clone on git 2.43 \
+                     (git 2.52 clones); git init -b NAME still works"
+                );
+            }
             if let Some(e) = at_line().find(|e| e.key() == b"gpg.format") {
                 let fix = match e.value().and_then(|v| lint::suggest_value(e.key(), v)) {
                     Some(w) => format!("; did you mean '{w}'?"),
