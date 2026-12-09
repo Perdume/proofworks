@@ -1,16 +1,28 @@
-# git version 2.43.0: key, what runs it, control (ran|not-run), missing command, missing command with an argument, first message
-core.editor	commit -q -a	ran	dies	dies	
-sequence.editor	rebase -q -i HEAD~1	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
-core.pager	log -1 on a terminal	ran	warns	loses-output	error: cannot run no-such-command-xyz: No such file or directory
-pager.log	log -1 on a terminal	ran	warns	loses-output	error: cannot run no-such-command-xyz: No such file or directory
-credential.helper	credential fill	ran	warns	warns	git: 'credential-no-such-command-xyz' is not a git command. See 'git --help'.
-credential.helper	credential fill	ran	warns	warns	$W/bin/no-such-command-xyz get: 1: $W/bin/no-such-command-xyz: not found
-credential.helper	credential fill	ran	warns	warns	no-such-command-xyz get: 1: no-such-command-xyz: not found
-gpg.program	commit -q -S --allow-empty -m s	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
-diff.external	diff	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
-diff.x.textconv	diff	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
-filter.x.clean	add b.bin	ran	warns	warns	error: cannot run no-such-command-xyz: No such file or directory
-filter.x.clean	add b.bin (filter.x.required)	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
-filter.x.smudge	checkout HEAD -- b.bin (filter.x.required)	ran	dies	dies	fatal: b.bin: clean filter 'x' failed
-filter.lfs	add b.bin	-	dies	dies	fatal: the remote end hung up unexpectedly
-filter.lfs	checkout HEAD~0 -- b.bin	-	dies	dies	fatal: the remote end hung up unexpectedly
+# git version 2.43.0: key, what runs it, control (ran|not-run), missing command, missing command with an argument, first message, control with an argument (ran|not-run), control as ~/bin/control
+core.editor	commit -q -a	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+sequence.editor	rebase -q -i HEAD~1	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+core.pager	log -1 on a terminal	ran	warns	loses-output	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+pager.log	log -1 on a terminal	ran	warns	loses-output	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+credential.helper	credential fill	ran	warns	warns	git: 'credential-no-such-command-xyz' is not a git command. See 'git --help'.	ran	not-run
+credential.helper	credential fill	ran	warns	warns	$W/bin/no-such-command-xyz get: 1: $W/bin/no-such-command-xyz: not found	-	-
+credential.helper	credential fill	ran	warns	warns	no-such-command-xyz get: 1: no-such-command-xyz: not found	ran	ran
+gpg.program	commit -q -S --allow-empty -m s	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	not-run	not-run
+diff.external	diff	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+diff.x.textconv	diff	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+filter.x.clean	add b.bin	ran	warns	warns	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+filter.x.clean	add b.bin (filter.x.required)	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+filter.x.smudge	checkout HEAD -- b.bin (filter.x.required)	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+core.sshCommand	ls-remote ssh://localhost/REPO	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+gpg.ssh.program	commit -q -S --allow-empty -m s	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	not-run	not-run
+gpg.x509.program	commit -q -S --allow-empty -m s	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	not-run	not-run
+core.askPass	credential fill	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	not-run	not-run
+diff.x.command	diff	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+merge.x.driver	merge -q other	ran	conflicts	conflicts	no-such-command-xyz .merge_file_X .merge_file_X: 1: no-such-command-xyz: not found	ran	ran
+core.fsmonitor	status --porcelain	ran	warns	warns	error: cannot run no-such-command-xyz: No such file or directory	ran	ran
+gpg.openpgp.program	commit -q -S --allow-empty -m s	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	not-run	not-run
+gpg.ssh.defaultKeyCommand	commit -q -S --allow-empty -m s	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	ran	not-run
+core.gitProxy	ls-remote git://localhost/REPO	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory	not-run	not-run
+difftool.x.cmd	difftool -y -t x	ran	dies	dies	$EXEC_PATH/git-difftool--helper: 1: eval: no-such-command-xyz: not found	ran	ran
+mergetool.x.cmd	mergetool -y -t x	ran	dies	dies	$EXEC_PATH/git-mergetool: 1: eval: no-such-command-xyz: not found	ran	ran
+filter.lfs	add b.bin	-	dies	dies	fatal: the remote end hung up unexpectedly	-	-
+filter.lfs	checkout HEAD~0 -- b.bin	-	dies	dies	fatal: the remote end hung up unexpectedly	-	-
