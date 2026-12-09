@@ -23,17 +23,18 @@ pub const REL_STYLES: &str = "http://schemas.openxmlformats.org/officeDocument/2
 pub const REL_NUMBERING: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering";
 pub const REL_SETTINGS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings";
 pub const REL_LINK: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
+pub const REL_IMAGE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
 
 const RELS_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 
-/// `[Content_Types].xml`.
-pub fn content_types() -> String {
+/// `[Content_Types].xml` (with a default content type per picture format used).
+pub fn content_types(media: &[crate::image::Format]) -> String {
     let mut o = String::from(DECL);
     let _ = write!(
         o,
         concat!(
             r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">"#,
-            r#"<Default Extension="rels" ContentType="{}"/><Default Extension="xml" ContentType="application/xml"/>"#,
+            r#"<Default Extension="rels" ContentType="{}"/><Default Extension="xml" ContentType="application/xml"/>{}"#,
             r#"<Override PartName="/word/document.xml" ContentType="{}"/>"#,
             r#"<Override PartName="/word/styles.xml" ContentType="{}"/>"#,
             r#"<Override PartName="/word/numbering.xml" ContentType="{}"/>"#,
@@ -41,8 +42,27 @@ pub fn content_types() -> String {
             r#"<Override PartName="/docProps/core.xml" ContentType="{}"/>"#,
             r#"<Override PartName="/docProps/app.xml" ContentType="{}"/></Types>"#
         ),
-        CT_RELS, CT_MAIN, CT_STYLES, CT_NUMBERING, CT_SETTINGS, CT_CORE, CT_APP
+        CT_RELS,
+        media_defaults(media),
+        CT_MAIN,
+        CT_STYLES,
+        CT_NUMBERING,
+        CT_SETTINGS,
+        CT_CORE,
+        CT_APP
     );
+    o
+}
+
+fn media_defaults(media: &[crate::image::Format]) -> String {
+    let mut o = String::new();
+    let mut seen: alloc::vec::Vec<&str> = alloc::vec::Vec::new();
+    for f in media {
+        if !seen.contains(&f.ext()) {
+            seen.push(f.ext());
+            let _ = write!(o, r#"<Default Extension="{}" ContentType="{}"/>"#, f.ext(), f.mime());
+        }
+    }
     o
 }
 
@@ -61,9 +81,10 @@ pub fn package_rels() -> String {
     o
 }
 
-/// `word/_rels/document.xml.rels`: styles, numbering, settings, then one
-/// external relationship per distinct link address.
-pub fn document_rels(links: &[String]) -> String {
+/// `word/_rels/document.xml.rels`: styles, numbering, settings, one
+/// external relationship per distinct link address, then the pictures
+/// (`rImg1` → `media/image1.png`, ...).
+pub fn document_rels(links: &[String], media: &[crate::image::Format]) -> String {
     let mut o = String::from(DECL);
     let _ = write!(
         o,
@@ -78,6 +99,9 @@ pub fn document_rels(links: &[String]) -> String {
         let _ = write!(o, r#"<Relationship Id="rId{}" Type="{}" Target=""#, FIRST_LINK_RID + i, REL_LINK);
         push_attr(&mut o, url);
         o.push_str(r#"" TargetMode="External"/>"#);
+    }
+    for (i, f) in media.iter().enumerate() {
+        let _ = write!(o, r#"<Relationship Id="rImg{n}" Type="{REL_IMAGE}" Target="media/image{n}.{}"/>"#, f.ext(), n = i + 1);
     }
     o.push_str("</Relationships>");
     o

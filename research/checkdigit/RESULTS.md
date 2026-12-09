@@ -74,13 +74,19 @@ b=9          9 4 1 0 8 5 7 3 6 2
   involution alone was undecided after 300 s.
 - Z5 × 2 = ⟨(0 1 2 3 4)(5 6 7 8 9)⟩ and Z3 = ⟨(0 1 2)(3 4 5)(6 7 8)⟩: undecided after 300 s (not pursued).
 
-## 2. All five classes at once, and length 5 (running)
+## 2. Open: all five classes at length 4, and length 5
 
-| q | L | classes | symmetry | status |
-|---|---|---|---|---|
-| 10 | 4 | T, W, JT, JW | Z9 | kissat running (2 h budget) |
-| 10 | 4 | T, W, JT, JW | Z3×Z3 | kissat running (2 h budget) |
-| 10 | 5 | T, W | Z9 (11,112 orbit variables) | kissat running (2 h budget) |
+Stopped after 27 minutes of kissat 4.0.4 (`--seed=1`, one core each, 2026-12-09) without an answer. The instances
+are deterministic; anyone can resume them with `sym_cnf.py` (hashes are of the full CNF file):
+
+| q | L | classes | symmetry | CNF | status |
+|---|---|---|---|---|---|
+| 10 | 4 | T, W, JT, JW | Z9: `'(0 1 2 3 4 5 6 7 8)'` | sha256 prefix `4abd31f259c0d303` (1,112 vars) | undecided at 27 min |
+| 10 | 4 | T, W, JT, JW | Z3×Z3: `'(0 1 2)(3 4 5)(6 7 8);(0 3 6)(1 4 7)(2 5 8)'` | sha256 prefix `88891b0eb8060e23` | undecided at 27 min |
+| 10 | 5 | T, W | Z9 | sha256 prefix `b05c2ea0a33819b9` (11,112 vars, 295,062 clauses) | undecided at 27 min |
+
+A length-4 decimal code catching all five classes would also answer the stronger form of Verhoeff's question; the
+length-3 one exists (`codes/q10_L3_all.txt`). Length 5 with T and W is the next step after §1.
 
 ## 3. Alphanumeric codes with one check symbol: all five classes at every length
 
@@ -109,11 +115,22 @@ the Python oracle re-implements both from the weight formulas (not the Horner fo
 
 Base 6, length 4 cannot catch all transpositions and all twin errors (`certs/Q6_L4_T_W.cert`). Keeping every
 single error and every adjacent transposition, iterative SAT with a sequential-counter bound on the number of
-twin-related codeword pairs (`q6_min_twins.py`, CaDiCaL 1.9.5 via pysat) has found codes with 20 such pairs
-(40 of the 540 ordered twin errors missed, 7.4%) after 150 s; it is still descending and the lower bound is not
-yet proved. For comparison the transposition-only code `codes/q6_L4_T.txt` misses all 540.
+twin-related codeword pairs (`q6_min_twins.py 6 4`, CaDiCaL 1.9.5 via pysat) found
+[`codes/q6_L4_T_minW20.txt`](codes/q6_L4_T_minW20.txt): 20 such pairs, i.e. 40 of the 540 ordered twin errors
+missed (7.4%), after about 150 s. The search for 19 was stopped after 20 minutes, so **the optimum is open**
+(somewhere in 1..20). For comparison the transposition-only code `codes/q6_L4_T.txt` misses all 540.
 
-## 5. Error profiles of real schemes
+## 5. Small cases with all five classes
+
+| q | L | classes | answer | evidence |
+|---|---|---|---|---|
+| 6 | 3 | T, W, JT, JW | does not exist | `certs/Q6_L3_all.cert`: kissat DRAT proof checked by drat-trim (0.2 s), re-derived by `make verify` |
+| 26 (letters) | 3 | T, W, JT, JW | exists | [`codes/q26_L3_all.txt`](codes/q26_L3_all.txt) (676 codewords, kissat, under 5 minutes, no symmetry) |
+
+26 ≡ 2 (mod 4), so the field construction of §3 does not apply to letters; this code shows length 3 is still
+possible. Length 4 over 26 letters is not attempted.
+
+## 6. Error profiles of real schemes
 
 [`PROFILES.md`](PROFILES.md): the exact share of each error class missed by 14 variable-length schemes at lengths
 4..12 and by 25 fixed-length identifiers (ISBN, ISSN, Korean BRN/CRN/RRN/ARN, ISO 6346, ABA, VIN, CAS, IBAN for

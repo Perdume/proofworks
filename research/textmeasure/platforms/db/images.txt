@@ -1,0 +1,7 @@
+# The servers the database column oracle (run.sh) inserts into, pinned by digest
+# (docker images --digests, 2026-12-09). Default configurations otherwise.
+# engine     image@digest                                                                                  version
+mysql        mysql:8.4@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378                 MySQL 8.4.13 (strict sql_mode)
+postgres     postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9               PostgreSQL 17.12, UTF8
+sqlserver    mcr.microsoft.com/mssql/server:2022-latest@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff  SQL Server 2022 CU28 (16.0.4335.5)
+oracle       gvenzl/oracle-free:23-slim@sha256:48a3d9db7fa7c2a2fdbdf5fff7502c93e807349a2d625718fe61668cc3daa844 Oracle AI Database 26ai Free 23.26.4, AL32UTF8 / AL16UTF16
