@@ -423,6 +423,10 @@ pub struct PolicyVerdict {
     pub directive: Option<DirectiveName>,
     /// Why.
     pub reason: Reason,
+    /// The decision is about [`Verdict::upgraded_url`], the URL after
+    /// `upgrade-insecure-requests`; `false`: about the URL as written (the
+    /// same URL when nothing was upgraded).
+    pub upgraded: bool,
 }
 
 impl PolicyVerdict {
@@ -443,10 +447,13 @@ impl PolicyVerdict {
 pub struct Verdict {
     /// No enforced policy blocks it.
     pub allowed: bool,
-    /// The URL that was checked, when `upgrade-insecure-requests` changed it.
+    /// The URL that is requested, when `upgrade-insecure-requests` changed it.
     pub upgraded_url: Option<Url>,
     /// The policies' decisions in the order the browser makes them: one per
-    /// policy, except for eval under Trusted Types (see [`Page::check_eval`]).
+    /// policy, except where Chromium checks in steps (eval under Trusted
+    /// Types, see [`Page::check_eval`]; `fetch()`, frames and `<object>`
+    /// documents with `upgrade-insecure-requests`, see [`Page::check_fetch`],
+    /// [`Page::check_request`], [`Page::check_object_document`]).
     pub policies: Vec<PolicyVerdict>,
 }
 
@@ -521,33 +528,142 @@ impl Page {
     }
 
     /// Check a request.
+    ///
+    /// Chromium checks a request against different URLs depending on the
+    /// policy, and this follows it. Where `upgrade-insecure-requests` changes
+    /// the URL:
+    ///
+    /// - subresources (scripts, styles, images, fonts, `<object>` images,
+    ///   workers, `XMLHttpRequest`, `EventSource`): report-only policies see
+    ///   the URL as written, enforced policies the upgraded URL;
+    /// - `<audio>`/`<video>` (media) are checked like `fetch()`, see
+    ///   [`Page::check_fetch`]: first every policy on the URL as written,
+    ///   then the enforced policies on the upgraded URL;
+    /// - WebSocket handshakes (`ws:`/`wss:` connect): every policy sees the
+    ///   upgraded URL;
+    /// - frame navigations: report-only policies see the URL as written,
+    ///   enforced policies the upgraded URL, and when the navigation goes
+    ///   ahead the report-only policies are checked again on the upgraded URL.
+    ///
+    /// Each [`PolicyVerdict`] says which URL it is about
+    /// ([`PolicyVerdict::upgraded`]). For `fetch()` and `sendBeacon()` use
+    /// [`Page::check_fetch`], for an `<object>` or `<embed>` that shows a
+    /// document [`Page::check_object_document`].
     pub fn check_request(&self, req: &Request) -> Verdict {
+        if req.destination == Destination::Media && !req.redirected {
+            return self.check_twice(req);
+        }
         let upgraded = self.upgrade(req.destination, req.url);
-        let url = upgraded.as_ref().unwrap_or(req.url);
-        let policies = self
-            .policies
-            .iter()
-            .enumerate()
-            .map(|(i, p)| {
-                let (directive, reason) = if req.destination.matcher() == Matcher::Browser && url.scheme() == "about" {
-                    // about:blank frames commit in the renderer without a
-                    // request, and without a frame-src check.
-                    (p.operative(req.destination.effective_directive()).map(|o| o.0), Reason::AboutUrl)
-                } else if req.destination.matcher() == Matcher::Browser {
-                    self.navigation_check(p, req.destination.effective_directive(), url, req.redirected)
-                } else {
-                    self.renderer_check(p, req, url)
-                };
-                PolicyVerdict {
-                    policy: i,
-                    disposition: p.disposition,
-                    effective: req.destination.effective_directive(),
-                    directive,
-                    reason,
+        let mut out = Vec::new();
+        self.request_checks(req, upgraded.as_ref(), &mut out);
+        finish(out, upgraded)
+    }
+
+    /// Check a `fetch()` or `navigator.sendBeacon()` request (`connect-src`).
+    ///
+    /// Chromium checks these twice: first every policy against the URL as
+    /// written (before `upgrade-insecure-requests`), which can block the
+    /// request outright; then, if the upgrade changed the URL, the enforced
+    /// policies again against the upgraded URL. So `connect-src
+    /// https://api.example` blocks `fetch("http://api.example/")` even with
+    /// `upgrade-insecure-requests`, which `XMLHttpRequest` and WebSocket
+    /// would be allowed. A redirect target (`redirected`) is checked like any
+    /// other request ([`Page::check_request`]). Media elements are checked
+    /// the same way (`check_request` does it for [`Destination::Media`]).
+    pub fn check_fetch(&self, req: &Request) -> Verdict {
+        if req.redirected {
+            return self.check_request(req);
+        }
+        self.check_twice(req)
+    }
+
+    /// Every policy on the URL as written, then, if nothing blocked and the
+    /// upgrade changed the URL, the enforced policies on the upgraded URL.
+    fn check_twice(&self, req: &Request) -> Verdict {
+        let upgraded = self.upgrade(req.destination, req.url);
+        let mut out: Vec<PolicyVerdict> =
+            self.policies.iter().enumerate().map(|(i, p)| self.check_one(i, p, req, req.url, false)).collect();
+        if let Some(u) = &upgraded {
+            if !out.iter().any(PolicyVerdict::blocks) {
+                for (i, p) in self.policies.iter().enumerate() {
+                    if p.disposition == Disposition::Enforce {
+                        out.push(self.check_one(i, p, req, u, true));
+                    }
                 }
-            })
-            .collect();
-        finish(policies, upgraded)
+            }
+        }
+        finish(out, upgraded)
+    }
+
+    /// Check an `<object>` or `<embed>` that shows a document (HTML, SVG,
+    /// plain text, a `data:` URL that is not an image) rather than an image.
+    ///
+    /// Chromium first checks `object-src` against the URL as written (every
+    /// policy, no upgrade). If that allows it, the document loads in a nested
+    /// frame, which is checked like an `<iframe>`: `frame-src` (falling back
+    /// to `child-src` and `default-src`), after `upgrade-insecure-requests`.
+    /// After a redirect (`redirected`) only the frame is checked again.
+    /// [`Verdict::policies`] holds the `object-src` decisions, then the
+    /// frame's ([`PolicyVerdict::effective`] tells them apart).
+    pub fn check_object_document(&self, req: &Request) -> Verdict {
+        let frame = Request { destination: Destination::Frame, ..req.clone() };
+        let upgraded = self.upgrade(Destination::Frame, req.url);
+        let mut out = Vec::new();
+        if !req.redirected {
+            let object = Request { destination: Destination::Object, ..req.clone() };
+            out.extend(self.policies.iter().enumerate().map(|(i, p)| self.check_one(i, p, &object, req.url, false)));
+            if out.iter().any(PolicyVerdict::blocks) {
+                return finish(out, upgraded);
+            }
+        }
+        self.request_checks(&frame, upgraded.as_ref(), &mut out);
+        finish(out, upgraded)
+    }
+
+    /// The checks of [`Page::check_request`], appended to `out`.
+    fn request_checks(&self, req: &Request, upgraded: Option<&Url>, out: &mut Vec<PolicyVerdict>) {
+        let websocket = req.destination == Destination::Connect && matches!(req.url.scheme(), "ws" | "wss");
+        let start = out.len();
+        for (i, p) in self.policies.iter().enumerate() {
+            match upgraded {
+                Some(u) if websocket || p.disposition == Disposition::Enforce => {
+                    out.push(self.check_one(i, p, req, u, true))
+                }
+                _ => out.push(self.check_one(i, p, req, req.url, false)),
+            }
+        }
+        // A frame navigation that goes ahead is checked again (when the
+        // response arrives); report-only policies then see the upgraded URL.
+        if let Some(u) = upgraded {
+            if req.destination.matcher() == Matcher::Browser && !out[start..].iter().any(PolicyVerdict::blocks) {
+                for (i, p) in self.policies.iter().enumerate() {
+                    if p.disposition == Disposition::Report {
+                        out.push(self.check_one(i, p, req, u, true));
+                    }
+                }
+            }
+        }
+    }
+
+    /// One policy's decision on `url`.
+    fn check_one(&self, i: usize, p: &Policy, req: &Request, url: &Url, upgraded: bool) -> PolicyVerdict {
+        let (directive, reason) = if req.destination.matcher() == Matcher::Browser && url.scheme() == "about" {
+            // about:blank frames commit in the renderer without a
+            // request, and without a frame-src check.
+            (p.operative(req.destination.effective_directive()).map(|o| o.0), Reason::AboutUrl)
+        } else if req.destination.matcher() == Matcher::Browser {
+            self.navigation_check(p, req.destination.effective_directive(), url, req.redirected)
+        } else {
+            self.renderer_check(p, req, url)
+        };
+        PolicyVerdict {
+            policy: i,
+            disposition: p.disposition,
+            effective: req.destination.effective_directive(),
+            directive,
+            reason,
+            upgraded,
+        }
     }
 
     fn reason_for(&self, list: &SourceList, m: Option<Match>) -> Reason {
@@ -630,7 +746,14 @@ impl Page {
             .enumerate()
             .map(|(i, p)| {
                 let (directive, reason) = inline_check(p, inline);
-                PolicyVerdict { policy: i, disposition: p.disposition, effective: ty, directive, reason }
+                PolicyVerdict {
+                    policy: i,
+                    disposition: p.disposition,
+                    effective: ty,
+                    directive,
+                    reason,
+                    upgraded: false,
+                }
             })
             .collect();
         finish(policies, None)
@@ -660,6 +783,7 @@ impl Page {
                         effective: DirectiveName::RequireTrustedTypesFor,
                         directive: Some(DirectiveName::RequireTrustedTypesFor),
                         reason: Reason::TrustedTypesSink,
+                        upgraded: false,
                     });
                 }
             }
@@ -683,6 +807,7 @@ impl Page {
                 effective: DirectiveName::ScriptSrc,
                 directive: op.map(|o| o.0),
                 reason,
+                upgraded: false,
             });
         }
         finish(policies, None)
@@ -711,6 +836,7 @@ impl Page {
                     effective: DirectiveName::FrameAncestors,
                     directive: out.0,
                     reason: out.1,
+                    upgraded: false,
                 }
             })
             .collect();
@@ -887,6 +1013,73 @@ mod tests {
         let v = p.check_request(&Request::new(Destination::Image, &u));
         assert!(v.allowed);
         assert_eq!(v.upgraded_url.unwrap().to_string(), "https://b.test/i.png");
+    }
+
+    #[test]
+    fn report_only_sees_the_url_as_written() {
+        let p = Page::new(Url::parse("http://a.test/").unwrap())
+            .header("upgrade-insecure-requests")
+            .report_only("img-src https://b.test");
+        let u = Url::parse("http://b.test/i.png").unwrap();
+        let v = p.check_request(&Request::new(Destination::Image, &u));
+        assert!(v.allowed);
+        let r = &v.policies[1];
+        assert!(r.is_violation() && !r.upgraded);
+        assert!(v.policies[0].upgraded);
+        // A WebSocket handshake is checked once, after the upgrade.
+        let p = Page::new(Url::parse("http://a.test/").unwrap())
+            .header("upgrade-insecure-requests")
+            .report_only("connect-src wss://b.test");
+        let u = Url::parse("ws://b.test/s").unwrap();
+        let v = p.check_request(&Request::new(Destination::Connect, &u));
+        assert!(v.violations().next().is_none());
+    }
+
+    #[test]
+    fn fetch_checks_before_and_after_the_upgrade() {
+        let p = page("connect-src https://b.test; upgrade-insecure-requests");
+        let u = Url::parse("http://b.test/x").unwrap();
+        let req = Request::new(Destination::Connect, &u);
+        assert!(p.check_request(&req).allowed); // XMLHttpRequest
+        let v = p.check_fetch(&req);
+        assert!(!v.allowed);
+        assert_eq!(v.policies.len(), 1);
+        let p = Page::new(Url::parse("http://a.test:8000/").unwrap())
+            .header("upgrade-insecure-requests; connect-src http://b.test:8000");
+        let u = Url::parse("http://b.test:8000/x").unwrap();
+        let v = p.check_fetch(&Request::new(Destination::Connect, &u));
+        assert!(!v.allowed);
+        assert!(!v.policies[0].is_violation() && v.policies[1].blocks() && v.policies[1].upgraded);
+    }
+
+    #[test]
+    fn media_is_checked_like_fetch() {
+        let p = Page::new(Url::parse("http://a.test/").unwrap())
+            .header("media-src https://b.test; upgrade-insecure-requests");
+        let u = Url::parse("http://b.test/v.mp4").unwrap();
+        let v = p.check_request(&Request::new(Destination::Media, &u));
+        assert!(!v.allowed && !v.policies[0].upgraded);
+    }
+
+    #[test]
+    fn object_documents_are_framed() {
+        let p = page("object-src data:; default-src 'none'");
+        let u = Url::parse("data:text/html,x").unwrap();
+        let req = Request::new(Destination::Object, &u);
+        assert!(p.check_request(&req).allowed);
+        let v = p.check_object_document(&req);
+        assert!(!v.allowed);
+        assert_eq!(v.policies[0].effective, DirectiveName::ObjectSrc);
+        assert_eq!(v.policies[1].effective, DirectiveName::FrameSrc);
+        assert_eq!(v.policies[1].directive, Some(DirectiveName::DefaultSrc));
+        // object-src sees the URL as written, frame-src the upgraded one.
+        let p = page("upgrade-insecure-requests; object-src https://b.test; frame-src https://b.test");
+        let u = Url::parse("http://b.test/o").unwrap();
+        let v = p.check_object_document(&Request::new(Destination::Object, &u));
+        assert!(!v.allowed && v.policies.len() == 1);
+        let p = page("upgrade-insecure-requests; object-src http://b.test; frame-src https://b.test");
+        let v = p.check_object_document(&Request::new(Destination::Object, &u));
+        assert!(v.allowed && v.policies.len() == 2 && v.policies[1].upgraded);
     }
 
     #[test]

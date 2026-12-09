@@ -29,7 +29,12 @@ What is already known, so that nothing below is claimed twice:
 |---:|---:|---:|---|---|
 | 3 | 4 | 4 | **exact** | `exact/certs/MAJ3_lb4.cert`: h = 1..3 UNSAT, DRAT VERIFIED |
 | 5 | 10 | 10 | **exact** | `exact/certs/MAJ5_lb10.cert`: h = 1..9 UNSAT, DRAT VERIFIED (h = 9: 5.6 s solve, 5.9 s check, 7.6 MB proof); 10-op program `crates/medianet/kernels/median5_exact.mm` |
-| 7 | 20 | **18** | open (18..20) | `exact/certs/MAJ7_lb18.cert`: h = 1..17 UNSAT, DRAT VERIFIED (h = 17: 1.1 s solve); upper bound: Dobbelaere 13-CE network, cost 20 |
+| 7 | 20 | **19** | open (19..20) | `exact/certs/THR4_7.cert`: h = 1..17 UNSAT, DRAT VERIFIED (h = 17: 1.1 s solve); h = 18 UNSAT by cube-and-conquer, `exact/certs/THR4_7_g18_r2s_d3.cert` (2,657 sub-problems, every proof checked); upper bound: Dobbelaere 13-CE network, cost 20 |
+
+**MAJ_7 >= 19 (2026-12-09, OP-01).** No min/max program with 18 or fewer operations returns the
+median of 7. The 18-gate case was split into 2,657 sub-problems (2,546 cubes and 111 cover
+CNFs), each refuted with a checked proof; 14.7 CPU-hours on 4 cores (section 2.3).
+Whether 19 operations suffice is open; the best known program has 20.
 
 **MAJ_7 >= 18 (2026-12-09, OP-01).** No min/max program with 17 or fewer operations returns the
 median of 7 (first step, `MAJ7_lb17.cert`, used s(3,6) >= 14; the second uses s(3,6) = 15). The plain encoding did not get there: kissat ran "exactly 17/18/19 gates" for
@@ -53,7 +58,7 @@ is the expensive part: 13 gates refuted by 280 cubes (105 s of solving), 14 gate
 on 3 cores, every proof checked by drat-trim; the hardest region is the comparator prefix
 AND(0,1), OR(0,1), AND/OR(2,3)). With s(3,6) = 15, h = 17 for MAJ_7 takes 1.1 s.
 
-Still open: h = 18 and 19 for MAJ_7 (the median of 7 in 18 or 19 ops). See 2.3.
+Still open: h = 19 for MAJ_7 (the median of 7 in 19 ops). See 2.3.
 
 ### 2.1 Exact sizes of small threshold functions (k-th largest of n)
 
@@ -63,6 +68,7 @@ Still open: h = 18 and 19 for MAJ_7 (the median of 7 in 18 or 19 ops). See 2.3.
 | 4 | 3 | **7** | **7** | 3 | |
 | 5 | 4 | **10** | **10** | **10** | 4 |
 | 6 | 5 | 12..13 | **15** | **15** | 12..13 |
+| 7 | 6 | | | 19..20 | |
 
 Bold: exact (DRAT-checked refutations of every smaller h plus a circuit checked on all 2^n
 inputs, `exact/circuits/`). Asymptotics are known (Sergeev, Diskretnaya Matematika 32(1), 2020:
@@ -80,13 +86,41 @@ selectors with operand-value auxiliaries cut clauses 47,527 -> 13,462 (g = 10); 
 `search/resynth.py` on the 20-op Dobbelaere program, windows up to 14 ops (14 inputs), 30 min,
 590 windows: no smaller program (it also accepts equal-size moves, so it walked the plateau).
 
-### 2.3 MAJ_7 with 18 gates (in progress)
+### 2.3 MAJ_7 with 18 gates: refuted; 19 gates open
 
 `cube_prove.py 7 18 -k 4 --restrict table7_s15.txt --rdepth 2 --structural --depth 3 --split 120`
-(95 cubes on the first three gates). State at 16:50 UTC: all 95 top-level cubes tried, 63 refuted
-directly, 32 re-split after 120 s (about 30 sub-cubes each), 1.8 h of solving so far; continuing
-on 4 cores with `--resume` (journal of finished jobs). A refutation of h = 18 would give
-MAJ_7 >= 19; h = 19 would then decide between 19 and 20.
+cubes on the operands and types of the first three gates (95 cubes that survive unit
+propagation). A cube not refuted within 120 s is replaced by its extensions on the next gate plus a
+cover CNF (the cube AND none of its extensions), which must also be UNSAT.
+
+| level | cubes | refuted directly | re-split |
+|---:|---:|---:|---:|
+| 0 (gates 1-3) | 95 | 68 | 27 |
+| 1 (gate 4) | 668 | 609 | 59 |
+| 2 (gate 5) | 1,400 | 1,377 | 23 |
+| 3 (gate 6) | 481 | 480 | 1 |
+| 4 (gate 7) | 12 | 12 | 0 |
+
+2,546 cube leaves + 111 covers = 2,657 UNSAT CNFs, all proofs checked: the first 121 with kissat
+--unsat + drat-trim, the rest with CaDiCaL --lrat + lrat-check after switching mid-run
+(`--resume`), because drat-trim took 1-3x the solve time and lrat-check about 0.1x
+(cube c17.8: 35 s solve + 67 s drat-trim vs 34 s solve + 2.6 s lrat-check). Median leaf 3.6 s,
+slowest leaf 120 s (c68.6). CPU: 12.7 h solving (3.7 h of it on the 110 attempts that hit the
+120 s limit) + 2.0 h checking; about 5 h wall on 4 cores. The hard region is again the
+comparator prefix: c0 (AND(0,1), OR(0,1), ...) alone needed 14 re-splits down to level 4.
+`THR4_7.cert` chains h = 1..17 (monolithic, DRAT) with this record; `check_certs.py` regenerates
+all 2,767 CNFs (with the 110 timed-out ones) from the committed encoder and compares hashes (25 s).
+
+**h = 19** (would decide 19 vs 20) is out of reach for this encoding on 4 cores. Same encoding
+and cubing, 146 top-level cubes (base CNF sha256 `b7feca3a39d04bab`); a random sample of 8
+(`cube_prove.py 7 19 -k 4 --restrict table7_s15.txt --rdepth 2 --structural --depth 3 --sample 8
+--timeout 600 --lrat`, seed 1): c9 refuted in 143 s, c49, c57, c77, c111, c118, c125 and c139 not
+finished after 600 s each. At h = 18, 68 of the 95 top-level cubes finished within 120 s and the
+median leaf took 3.6 s, so h = 19 looks at least two orders of magnitude harder (the
+restriction counts lose one unit of slack: 19 - 15 = 4 gates may vanish under one fixed input
+instead of 3). Next ideas: a lemma that removes the comparator-prefix cubes (c0-c2, the
+hardest region at both h = 17 and 18) up front, a gate-elimination lemma for the output gate,
+or a cluster budget (by the sample, well over 1,000 CPU-hours for this encoding).
 
 ## 3. Kernels shipped in `crates/medianet/kernels/`
 
@@ -150,7 +184,7 @@ optimal. Summary (min/max ops = AND/OR gates on 0-1 inputs):
 | sel3x3 | 12 | 12 | **12 (exact)** | `exact/certs/SEL3x3_lb12.cert` = restriction lemma + DRAT refutations |
 | sort3 (min, median and max together) | 6 | 6 | **6 (exact)** | `exact/certs/SORT3_lb6.cert` |
 | sel5x5 | 86 | 86 | 30 | restriction lemma + `MAJ5_lb10.cert` |
-| sel7x7 | 250 | 240 | 59 | restriction lemma + `MAJ7_lb17.cert` (OP-01) |
+| sel7x7 | 250 | 240 | 61 | restriction lemma + `THR4_7.cert` (MAJ_7 >= 19, OP-01) |
 
 ### The restriction lemma
 
@@ -201,11 +235,12 @@ note in `crates/medianet/README.md`.
 middle entries with no order between them, MAJ_5, which needs 10 (`MAJ5_lb10.cert`). So
 sel5x5 >= 30. For 7x7, `sel_reduction.py 7 0:7,7:0,3:3,3:3,3:3,3:3,3:3 10` fixes one column to
 +inf, one to -inf and three at each end of the other five (44 inputs), again leaving MAJ_5:
-sel7x7 >= 54. With OP-01's MAJ_7 >= 17 (`MAJ7_lb17.cert`) this improves:
-`sel_reduction.py 7 3:3,3:3,3:3,3:3,3:3,3:3,3:3 17` fixes three entries at each end of every
-column (42 inputs) and leaves the median of the 7 middle entries, MAJ_7, so sel7x7 >= 59. The
+sel7x7 >= 54. With OP-01's MAJ_7 >= 19 (`THR4_7.cert`) this improves:
+`sel_reduction.py 7 3:3,3:3,3:3,3:3,3:3,3:3,3:3 19` fixes three entries at each end of every
+column (42 inputs) and leaves the median of the 7 middle entries, MAJ_7, so sel7x7 >= 61
+(59 with the earlier MAJ_7 >= 17). The
 bound is 25 + s or 49 + s, s = L - n of the restricted problem; s = 5 for MAJ_5 is the largest
-found for 5x5 and s = 10 for MAJ_7 for 7x7 (5x5 has only 5 columns, so no restriction leaves
+found for 5x5 and s = 12 for MAJ_7 for 7x7 (5x5 has only 5 columns, so no restriction leaves
 7 unordered inputs). Other restricted problems tried (kissat, 120 s per h): T(5,2) 10
 (s = 5), T(4,2) 7 (s = 3), columns 2,1,1,1,1 with threshold 3 or 4 >= 10 (s >= 4), T(6,3)
 >= 11 (s >= 5). A restricted problem with s = 6 would need a refutation near h = 12 on 7 or
@@ -262,6 +297,129 @@ after the OP-03 merge (a run before it gave 1.036 / 1.052, 1.037 / 1.034, 1.007 
 Against OpenCV 5.1 (`bench/interleaved.py --rounds 7 --cases 7u8`, 4096x4096, before the
 OP-03 merge, OpenCV on its AVX-512 path): 30.8 vs 813 (medianet AVX-512, median round
 26.75x) and 759 (medianet AVX2, 25.03x).
+
+## 3.2 OP-08 (2026-12-09): direct kernels below the compare-exchange cost
+
+Open problem OP-08 asked whether a min/max program with free fan-out (a value may be read by
+any number of later ops) computes the median of 9 in fewer than 30 ops, or the median of 25
+in fewer than 146: the live costs of the best compare-exchange (CE) networks on Dobbelaere's
+list, the 146-op one being OpenCV's 5x5 network. Either would also be a new upper bound on the
+monotone circuit size of MAJ_9 or MAJ_25. Literature check (2026-12-09): the Brno CGP and
+approximate-median papers (Sekanina 2004; Vasicek et al.; AxMED, arXiv 2502.18174) use the 19-
+and 99-element compare-swap networks as their exact references and report no smaller exact
+median circuit.
+
+**Result: no smaller program, for either kernel; the shipped kernels are unchanged.** Along the
+way: the window search is shown to reach only small windows, the last 10 ops of OpenCV's
+5x5 network are proved optimal for the values they read, and median9 programs that begin by
+sorting disjoint groups are proved to need 30 ops for 8 group shapes (7 new ones and OP-02's
+3,3,3); the 3 finer shapes tried are open.
+
+### Searches (all on this 4 vCPU VM, usually 4-7 jobs at once; logs in `search/logs/op08/`)
+
+| run | start | neighbourhood | time | moves | result |
+|---|---|---|---:|---:|---|
+| `resynth2.py` seed 11 | median9 30 (Dobbelaere) | windows <= 18 ops / 16 in, plateau p = 0.4 | 60 min | 1,002 windows, 351 plateau | 30 |
+| `resynth2.py` seed 12 | median9 30 (sort3 x 3 + sel3x3) | same | 60 min | 1,244 windows, 431 plateau | 30 |
+| `multistart9.sh` | all 388 distinct 30-op CE networks from `selhunt.cpp` seeds 1-400 | `resynth3.py` 30 s each, windows <= 12 / 12 in, p = 0.3 | 2 h (2-3 workers) | about 7,100 windows, 1,930 plateau | 30 on every start |
+| `resynth3.py` seed 1 | median25 146 | windows <= 14 ops / 14 in / 4 out, p = 0.3 | 72 min | 1,983 windows, 579 plateau | 146 |
+| `resynth3.py` seed 2 | median25 146 | same | 48 min | 1,337 windows, 368 plateau | 146 |
+| `resynth3.py` seed 4 | median25 146 | <= 14 ops / 16 in / 8 out | 22 min | 66 windows (SAT-bound) | 146 |
+| `resynth3.py` seed 5 | median25 146 | <= 12 ops, p = 0.5, annealing T = 1 | 42 min | 1,298 windows, 538 moves, up to 149 and back | 146 |
+| `resynth3.py` seed 6 | median25 146 | <= 10 ops, p = 0.5, global resubstitution 40% | 60 min | 3,083 windows, 1,480 plateau; 3,397 resubstitution steps, 1,682 taken (all plateau) | 146 |
+| `resynth3.py` seed 3 | median25 176 (sort5 x 5 + sel5x5) | <= 12 ops, p = 0.3 | 16 min | 1,525 windows, 432 plateau | 176 |
+
+`resynth3.py` is `resynth2.py` on a bit-parallel C++ backend (`search/carebits.cpp`): median25's
+10,400,600 care vectors (weights 12 and 13) are evaluated in 0.11 s and one window's patterns and
+observability don't-cares take 0.02-0.07 s, so the cost per window is the SAT call, as for the
+small kernels. The same tool reproduces OP-02's sel5x5 run (98 -> 86 in 81 s).
+
+**Global resubstitution.** For every op v, `cb_resub` lists the values u (and pairs AND/OR(u, w))
+outside v's fan-out cone that agree with v on every care vector where v is observable. On
+OpenCV's network each of the 146 ops has exactly one candidate, its own definition: no op equals
+any other value, or the AND/OR of any two other values, where it matters. The run above mixed
+these moves with window moves (plateau walks create other candidates) without a gain.
+
+### How far the window search reaches
+
+A suffix of the SSA order is a convex window with a single output, so its specification is just
+the patterns its cut values take on the care set. `search/suffix_probe.py` / `suffix_cert.sh`,
+on median25:
+
+| suffix | cut values | patterns | what the suffix computes | fewer ops? |
+|---:|---:|---:|---|---|
+| last 8 ops | 7 | 14 | | no: g = 1..7 refuted (CaDiCaL, 1.3 s) |
+| last 10 ops | 7 | 18 | MAJ_7 under 5 order relations | **no: g = 1..9 refuted, DRAT checked** (g = 9: kissat 286 s, drat-trim 405 s, 234 MB proof) |
+| last 14 ops | 7 | 40 | MAJ_7 under 1 order relation (40 of the 50 rows it allows) | open: g = 13 not decided by kissat in 30 min |
+
+`make -C crates/medianet suffix-cert` re-proves the 10-op line (about 12 minutes); the record is
+`search/logs/op08/suffix_L10_cert.log`. The encoding (`search/synth2.py`) adds rules every
+minimum circuit satisfies: no dead gate, and no gate equal to another node or constant on every
+pattern. CaDiCaL (through pysat) did not decide the 9-gate question within 3 M conflicts, with
+the rules (423 s) or without them (`resynth.synth`, 317 s); kissat refuted it in 286 s. So a
+10-op window with 7 inputs is a five-minute SAT question, while `resynth*.py` gives each call
+200,000 conflicts: in the random-window runs above, windows of about 9 ops or more mostly end in
+"budget", not "no". The neighbourhood actually searched is windows of up to about 8 ops plus
+plateau moves.
+
+**Calibration.** From a 32-op median9 (the median output of a 25-CE sorting network, dead ops
+removed), neither window resynthesis (150 s, 46 windows) nor CGP with neutral drift
+(`search/cgp.cpp`: 38 M evaluations, 1.16 M accepted neutral moves in 20 s) reached 31, while
+`selhunt.cpp`'s randomized CE search finds a 30-op median9 network in milliseconds (388 distinct
+ones from 400 seeds). The CE optima sit deep in local optima of these free-fan-out
+neighbourhoods, so "no gain" above is weak evidence that 30 and 146 are optimal. The proven
+lower bound for median9 is 21 (fix one input to -inf and one to +inf: MAJ_9 >= MAJ_7 + 2,
+restriction lemma of 3.1 on `THR4_7.cert`, MAJ_7 >= 19; it was 20 with `MAJ7_lb18.cert`).
+
+### Exact synthesis for median9
+
+* **29 gates, whole problem.** `maj_cnf.py 9 29 --structural --restrict certs/table9_op08.txt
+  --rdepth 1` (236,118 variables, 1,267,465 clauses, sha256 `ce5c9fbf94400b33`): kissat 4.0.4,
+  no answer in 2.5 hours (9,000 s timeout). `table9_op08.txt` extends the proven table to
+  n = 7, 8 with the restriction lemma (fix one input): s(4,7) >= 17 (`MAJ7_lb17.cert`), s(3,7) = s(5,7) >= 15, s(2,7) = s(6,7)
+  >= 13, s(4,8) = s(5,8) >= 18, s(3,8) = s(6,8) >= 16, s(2,8) = s(7,8) >= 14. (OP-01's
+  `MAJ7_lb18.cert` landed during the run; the table keeps the bound the run used.)
+* **Counterexample-guided synthesis** (`exact/cegis.py`, incremental CaDiCaL, rows added on
+  demand): MAJ_5 g = 10 found and g = 9 refuted in 3 s from 19 of the 20 rows, but MAJ_7 g = 20
+  (satisfiable: Dobbelaere's network) was not found in 10 minutes, so it was not run on MAJ_9.
+* **Programs that start by sorting disjoint groups.** Sort the 9 inputs in groups (sizes
+  lambda) with optimal sorting networks (2 x CE ops: 2, 6, 10, 18, 24 for sizes 2..6; for sizes
+  <= 4 no min/max program sorts with fewer, `SORT3_lb6.cert` and
+  `research/minmax-sort/certs/SORT4_lb10.cert`), then compute the median from the sorted values
+  only. The rest is a selection problem on sorted
+  columns, `maj_cnf.py --heights lambda`, and a 29-op median9 of this shape needs a rest of at
+  most 29 - prefix ops. Refuting every h up to that (`prove_lower_bound.sh` with
+  `ENC_ARGS="--heights ..."`, DRAT, drat-trim):
+
+  | groups | prefix | rest needs | evidence |
+  |---|---:|---:|---|
+  | 3,3,3 | 18 | >= 12 | `SEL3x3_lb12.cert` (OP-02, model S) |
+  | 4,4,1 | 20 | >= 10 | `GRP_4_4_1_lb10.cert` (h = 9: 8.9 s) |
+  | 5,2,1,1 | 20 | >= 10 | `GRP_5_2_1_1_lb10.cert` |
+  | 5,2,2 | 22 | >= 8 | `GRP_5_2_2_lb8.cert` |
+  | 5,3,1 | 24 | >= 6 | `GRP_5_3_1_lb6.cert` |
+  | 6,1,1,1 | 24 | >= 6 | `GRP_6_1_1_1_lb6.cert` |
+  | 6,2,1 | 26 | >= 4 | `GRP_6_2_1_lb4.cert` |
+  | 5,4 | 28 | >= 2 | `GRP_5_4_lb2.cert` |
+  | 4,3,2 | 18 | ? (needs >= 12) | h = 11 not decided: kissat 50 min, then 90 min each with `--sat` and `--unsat` |
+  | 5,1,1,1,1 | 18 | >= 12 (h = 11 UNSAT, kissat 1,499 s; DRAT record pending) | `search/logs/op08/exact_probes.log` |
+  | 2,2,2,2,1 (Dobbelaere's first layer) | 8 | ? (needs >= 22) | kissat found neither 22 (satisfiable: the network's own rest) nor 21 in 42 min each |
+
+  So no median9 program of these shapes has fewer than 30 ops (groups of 5 and 6 sorted by networks;
+  a free-fan-out sort5 below 18 ops, OP-14, would weaken those rows by the difference). The
+  records are in `exact/certs/MANIFEST.txt`, re-checked by `make verify-full`. The finer shapes,
+  where a 29-op program is most plausible, are where SAT stops: rest budgets of 11 (4,3,2) and
+  21 (2,2,2,2,1) gates on 9 inputs.
+
+### Next instances
+
+1. `--heights 4,3,2` with h = 11, and the finer shapes 3,3,2,1 / 4,2,2,1 (h <= 15),
+   3,2,2,2 (h <= 17), 2,2,2,2,1 (h <= 21), by cube-and-conquer (`exact/cube_prove.py`).
+2. MAJ_9 with 29 gates by cubes on the first 2-3 gates, satisfiable side first (one satisfiable
+   cube is enough).
+3. The 14-op tail of median25 (7 cut values, 40 patterns) with exactly 13 gates.
+4. Window synthesis that decides 9-14 op windows (cube splitting, selection-specific rules);
+   until then the random-window runs do not search that neighbourhood.
 
 ## 4. Filter throughput
 

@@ -83,7 +83,7 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 ## devfacts: proofkit MCP 서버의 프로젝트 도구
 
-[devfacts](crates/devfacts)는 AI가 git(무시 규칙과 설정)·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·HTTP 캐시·날짜 형식 문자열·URL 해석·pip 의존성 지정자·wheel 태그·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+[devfacts](crates/devfacts)는 AI가 git(무시 규칙과 설정)·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·HTTP 캐시·날짜 형식 문자열·URL 해석·pip 의존성 지정자·wheel 태그·글자 수 한도·glob 패턴의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
 CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
 robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
@@ -99,7 +99,8 @@ lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git �
 Python 의존성 줄(PEP 508)과 버전 지정자가 pip에서 받는 버전과 고를 버전, 마커가 주어진 Python·플랫폼에서 참인지와 비교마다 적용된 규칙(`python_version in` 부분 문자열, 문자열 `<`·`>`는 항상 거짓)도 답한다(`python_requirement_check`, 엔진 [verdiff](crates/verdiff)의 `pep508`). wheel이 주어진 Python·머신이나 `pip --platform`에서 설치되는지와 안 되는 이유, 여러 wheel 중 pip가 고르는 것도 답한다(`wheel_compat`, 엔진 [wheeltags](crates/wheeltags)).
 글자 수를 단위마다(UTF-8 바이트·UTF-16·코드 포인트·자소 클러스터·터미널 폭) 세고, X 게시물·SMS·CP949/EUC-KR·MySQL/PostgreSQL/SQL Server/Oracle 컬럼에 들어가는지(오류 코드, 저장 못 하는 문자, 끝 공백 버림)와 한도 안으로 자를 위치(자소 경계, 바이트·JavaScript·Python 인덱스)를 알려 준다(`text_measure`, 엔진 [textmeasure](crates/textmeasure)).
 git 설정 값이 어느 파일 몇째 줄에서 왔는지(`include`·`includeIf` 포함, 적용되지 않은 `includeIf`의 이유), URL이 `insteadOf`·`pushInsteadOf`로 어디로 바뀌는지, 그 URL에 어떤 credential helper가 실행되는지, 별칭이 git에서 왜 실패하는지도 알려 준다(`gitconfig_explain`, 엔진 [gitconfig](crates/gitconfig)).
-각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·http-cache-semantics·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
+glob 패턴 목록(또는 프로젝트의 `.gitignore`·`.dockerignore`·`CODEOWNERS`·`.editorconfig`, 파일 이름이 방언을 고른다)이 각 경로를 고르는지를 minimatch 9/10/11·picomatch 2/4·bash·git·EditorConfig·Python fnmatch/pathlib/glob·Go·BuildKit·GitHub Actions 필터·CODEOWNERS마다 그 도구의 목록 규칙으로 판정하고, 결정한 패턴, 도구끼리 갈리는 경로, GitHub 워크플로가 push에 대해 도는지를 알려 준다(`glob_match`, 엔진 [globdiff](crates/globdiff)).
+각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·http-cache-semantics·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종·BuildKit·github.com과 엔진의 기록 사례로 대조 검증된다.
 
 devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit mcp` 하나가 proofkit의 파서 검사와 devfacts 도구를 함께
 제공하므로 서버를 둘 등록할 필요가 없다(등록은 위 proofkit 절). `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
@@ -202,7 +203,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [b64strict](crates/b64strict) | 정규형 전용 base64(전단사 증명) + 실제 디코더 25종 모델로 malleability 측정 |
 | [qsguard](crates/qsguard) | 쿼리스트링/form 파서 + HTTP 파라미터 폴루션 불일치 탐지 |
 | [cookieguard](crates/cookieguard) | RFC 6265bis 쿠키 저장·전송 알고리즘 + `__Host-`/`__Secure-` 강제 + 서버 스택 10종 Cookie 헤더 불일치 탐지 |
-| [cspguard](crates/cspguard) | Chromium과 같은 CSP Level 3 판정: 파서·폴백·소스 매칭·nonce/hash·`'strict-dynamic'`·다중/report-only 정책, 효과 없는 조합 린트 (Chromium 158 실측 6,270건 일치) |
+| [cspguard](crates/cspguard) | Chromium과 같은 CSP Level 3 판정: 파서·폴백·소스 매칭·nonce/hash·`'strict-dynamic'`·다중/report-only 정책, 효과 없는 조합 린트 (Chromium 158 실측 6,750건 일치) |
 | [robotsguard](crates/robotsguard) | Google robots.txt 파서·매처 바이트 단위 포팅 + CPython robotparser 5개 버전대 모델 + 판독기별 차이 린트 |
 | [emailguard](crates/emailguard) | RFC 5321/5322/HTML 이메일 주소 판정(RFC 원문 ABNF 독립 검증과 일치) + 실제 파서·검증기 12종(Python, Go, Jakarta, validator.js, PHP, Django 등) 해석 불일치 탐지 |
 | [jsonguard](crates/jsonguard) | 무손실 숫자 모델 JSON 파서 + Go/Python/Node 상호운용 불일치 탐지 |

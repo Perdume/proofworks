@@ -23,6 +23,16 @@ Groups (the number after each is the case count):
             frame-ancestors, object about:
   extra     nonces on stylesheets, nonce whitespace and case, attribute
             hashes with 'unsafe-hashes', blob: and data: workers and scripts
+  steps     which URL each policy sees: report-only policies before
+            upgrade-insecure-requests, fetch()/sendBeacon() checked before and
+            after it, XMLHttpRequest/EventSource/WebSocket, <object>/<embed>
+            documents (object-src, then frame-src), redirects
+  media     <video> loads, which Chromium checks like fetch(): before and
+            after upgrade-insecure-requests
+
+A redirect never meets an enforced upgrade-insecure-requests: the oracle's
+redirects are Playwright responses, which Chromium follows without the
+upgrade the network stack would apply.
 """
 import base64
 import hashlib
@@ -515,6 +525,113 @@ def group_extra(n):
             add("extra", page, load, csp=[where + " " + lst])
 
 
+STEP_LISTS = [
+    "https://b.test", "http://b.test", "http://b.test:8000", "https://b.test:8000", "b.test", "b.test:8000",
+    "https:", "http:", "'self'", "*", "'none'", "wss:", "ws://b.test", "wss://b.test", "ws://b.test:8000",
+    "https://a.test", "http://a.test", "data:", "https://c.test", "http://c.test", "https://b.test http://c.test",
+]
+UIR = "upgrade-insecure-requests"
+
+
+def group_steps(n):
+    """Which URL each policy sees, for the loads Chromium checks in steps."""
+    # The two behaviours that started this group, as they were reported.
+    add("steps", "http://a.test/p", {"kind": "connect", "url": tag("http://b.test/r/x.js")}, csp=["connect-src https://b.test; " + UIR])
+    add("steps", "http://a.test/p", {"kind": "connect", "via": "xhr", "url": tag("http://b.test/r/x.js")}, csp=["connect-src https://b.test; " + UIR])
+    add("steps", "http://a.test/p", {"kind": "object", "mime": "text/html", "url": tag("http://b.test/r/page.html")}, csp=["object-src http://b.test; default-src 'none'"])
+    add("steps", "http://a.test/p", {"kind": "object", "url": "data:text/html,x"}, csp=["object-src data:; default-src 'none'"])
+    while sum(1 for c in CASES if c["group"] == "steps") < n:
+        page = R.choice(PAGES[:3])
+        secure = page.startswith("https:")
+        kind = R.choice(["connect", "connect", "connect", "img", "script", "style", "font", "media", "frame", "frame", "object", "object", "object"])
+        load = {"kind": kind}
+        host = R.choice(["b.test", "b.test", "b.test:8000", "a.test", "c.test"])
+        scheme = "https" if secure or R.random() < 0.2 else "http"
+        path = {"connect": "/r/x", "img": "/r/x.png", "script": "/r/x.js", "style": "/r/x.css", "font": "/r/f.woff2",
+                "media": "/r/v.mp4", "frame": "/r/f.html", "object": "/r/o"}[kind]
+        url = "%s://%s%s" % (scheme, host, path)
+        directive_kind = kind
+        if kind == "connect":
+            via = R.choice(["fetch", "fetch", "xhr", "eventsource", "beacon", "websocket"])
+            if via == "websocket":
+                url = "%s://%s/sock" % ("wss" if scheme == "https" else "ws", host)
+            else:
+                load["via"] = via
+        if kind == "object":
+            if R.random() < 0.25:
+                url = R.choice(["data:text/html,x", "data:text/plain,x", "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E",
+                                "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="])
+                # The type attribute names the URL's own type, or is absent.
+                load["mime"] = R.choice([url[5:].split(";")[0].split(",")[0], ""])
+            else:
+                load["mime"] = R.choice(["text/html", "text/html", "image/svg+xml", "text/plain", "image/png"])
+            if R.random() < 0.3:
+                load["tag"] = "embed"
+        upgrade = R.random() < 0.6
+        redirect = not upgrade and R.random() < 0.2 and not url.startswith(("data:", "ws"))
+        if redirect:
+            url = "%s://b.test/go" % scheme
+            load["redirect"] = R.choice(["%s://c.test%s" % (scheme, path), "%s://b.test:8000%s" % (scheme, path), "%s://a.test%s" % (scheme, path)])
+        load["url"] = tag(url)
+        csp, ro = [], []
+        if kind == "object":
+            def lists():
+                parts = []
+                if R.random() < 0.8:
+                    parts.append(R.choice(["object-src", "object-src", "default-src"]) + " " + R.choice(STEP_LISTS))
+                if R.random() < 0.7:
+                    parts.append(R.choice(["frame-src", "child-src", "default-src"]) + " " + R.choice(STEP_LISTS))
+                return "; ".join(parts)
+        else:
+            def lists():
+                return policy_for(directive_kind, R.choice(STEP_LISTS))
+        if R.random() < 0.7:
+            csp.append(lists())
+        if R.random() < 0.75:
+            ro.append(lists())
+        if upgrade:
+            if csp and R.random() < 0.5:
+                csp[0] = UIR + "; " + csp[0]
+            else:
+                csp.append(UIR)
+        elif R.random() < 0.1:
+            ro.append(UIR)
+        if not csp and not ro:
+            continue
+        add("steps", page, load, csp=csp, ro=ro)
+
+
+def group_media(n):
+    """<video> loads: every policy on the URL as written, then enforced
+    policies after upgrade-insecure-requests."""
+    add("media", "http://a.test/p", {"kind": "media", "url": tag("http://b.test/r/v.mp4")}, csp=["media-src https://b.test; " + UIR])
+    add("media", "http://a.test/p", {"kind": "media", "url": tag("http://b.test/r/v.mp4")}, csp=[UIR], ro=["media-src https://b.test"])
+    while sum(1 for c in CASES if c["group"] == "media") < n:
+        page = R.choice(PAGES[:3])
+        scheme = "https" if page.startswith("https:") or R.random() < 0.2 else "http"
+        host = R.choice(["b.test", "b.test", "b.test:8000", "a.test", "c.test"])
+        load = {"kind": "media"}
+        upgrade = R.random() < 0.6
+        if not upgrade and R.random() < 0.25:
+            load["url"] = tag("%s://b.test/go" % scheme)
+            load["redirect"] = R.choice(["%s://c.test/r/v.mp4" % scheme, "%s://b.test:8000/r/v.mp4" % scheme])
+        else:
+            load["url"] = tag("%s://%s/r/v.mp4" % (scheme, host))
+        csp, ro = [], []
+        if R.random() < 0.7:
+            csp.append(policy_for("media", R.choice(STEP_LISTS)))
+        if R.random() < 0.7:
+            ro.append(policy_for("media", R.choice(STEP_LISTS)))
+        if upgrade:
+            if csp and R.random() < 0.5:
+                csp[0] = UIR + "; " + csp[0]
+            else:
+                csp.append(UIR)
+        if not csp and not ro:
+            continue
+        add("media", page, load, csp=csp, ro=ro)
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../crates/cspguard/tests/data/cases.jsonl")
     group_match(2600)
@@ -527,6 +644,8 @@ def main():
     group_upgrade(120)
     group_misc(60)
     group_extra(200)
+    group_steps(400)
+    group_media(80)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         for c in CASES:
             f.write(json.dumps(c, ensure_ascii=False, sort_keys=True) + "\n")
