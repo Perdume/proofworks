@@ -47,6 +47,9 @@
 #               byte for byte on hazard-free files, and on all files touch
 #               exactly the named section (git's scanner is measured too)
 #             - 300,000 mutated/random inputs without a panic, linear time
+#             - doctor: the files `gitconfig doctor` reads (system, XDG,
+#               global, repository, linked worktree, bare, $GIT_DIR,
+#               includes) in 9 layouts, its findings and its exit codes
 #             - documented corners and README examples, doctests
 #
 # verify-full (needs git 2.43.x, the recorded oracle; GIT=/path/to/git):
@@ -55,6 +58,8 @@
 #   fresh     FRESH_N cases from a seed never recorded: 0 mismatches
 #   inc-*     the same three for the 34,061 include trees (inc-fresh also
 #             uses bare relative gitdir: patterns, which the record avoids)
+#   doctor    git's config --list --show-origin names the same files as
+#             `gitconfig doctor --files` in each layout of tests/doctor.rs
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -68,7 +73,7 @@ INC_REC := tests/data/oracle-includes-git-2.43.tsv
 INC_FRESH_N ?= 10000
 INC_FRESH_SEED ?= 1c1dbeef
 
-.PHONY: verify verify-full hygiene wasm test oracle-bin git-version check record fresh inc-check inc-record inc-fresh
+.PHONY: verify verify-full hygiene wasm test oracle-bin git-version check record fresh inc-check inc-record inc-fresh doctor
 
 verify: hygiene wasm test
 
@@ -87,9 +92,9 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
-verify-full: verify git-version check record fresh inc-check inc-record inc-fresh
+verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 
 oracle-bin:
 	$(CARGO) build -q --release -p gitconfig --example oracle
@@ -121,3 +126,6 @@ inc-record: oracle-bin
 
 inc-fresh: oracle-bin
 	GIT=$(GIT) $(ORACLE) inc-fresh $(INC_FRESH_N) $(INC_FRESH_SEED)
+
+doctor:
+	@set -o pipefail; GITCONFIG_ORACLE_GIT="$$(command -v $(GIT))" $(CARGO) test -q --release -p gitconfig --test doctor -- --nocapture 2>&1 | grep -E 'doctor files:|panicked|left:|right:'

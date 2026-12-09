@@ -142,6 +142,90 @@ pub enum Hazard {
     MergeAbort,
 }
 
+/// How much a [`Hazard`] matters to someone who only uses git.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Severity {
+    /// git itself dies or aborts on it (in the commands that read the key,
+    /// or in some supported release).
+    Breaks,
+    /// git silently does something other than what the file seems to say.
+    Silent,
+    /// A secret in the file.
+    Secret,
+    /// git is fine; other readers, other git releases or git's section
+    /// editor read or rewrite it differently.
+    Portability,
+}
+
+impl Hazard {
+    /// How much it matters.
+    pub fn severity(self) -> Severity {
+        use Hazard::*;
+        match self {
+            BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort => {
+                Severity::Breaks
+            }
+            IgnoredUrlSection | CommentedHexColor | NulByte => Severity::Silent,
+            PlaintextPassword => Severity::Secret,
+            _ => Severity::Portability,
+        }
+    }
+
+    /// One line on what goes wrong (the variant's documentation has more).
+    pub fn summary(self) -> &'static str {
+        use Hazard::*;
+        match self {
+            SectionScanner => {
+                "git config --rename-section/--remove-section and git branch -m/-d mis-edit this line"
+            }
+            NulByte => "NUL byte: git cuts the name or value here",
+            HeaderCase => {
+                "upper case in a section name: --rename-section and --remove-section miss it"
+            }
+            DottedSubsection => {
+                "[section.sub] lower-cases the subsection; dulwich keeps the case, go-git rejects it"
+            }
+            WhitespaceDialect => "unquoted tab or CR in a value: git 2.44 and older read a space",
+            LoneCarriageReturn => {
+                "carriage return without a line feed: gix-config rejects the file"
+            }
+            LineContinuation => {
+                "backslash-continued value: go-git, libgit2 and dulwich join it differently"
+            }
+            ContinuationGap => {
+                "continued onto an empty or comment line: libgit2 joins the following lines too"
+            }
+            BackslashQuote => {
+                "\\\\ before a quote: libgit2 reads the comment after it into the value"
+            }
+            HeaderLineVariable => {
+                "variable on its header's line: GitPython drops it, go-git rejects it"
+            }
+            UnusualHeader => "unusual header shape: dulwich and go-git reject the file",
+            SubsectionEscape => "backslash in a subsection: GitPython keeps it, go-git rejects it",
+            HeaderComment => "comment after a header: GitPython reads it as part of the name",
+            Valueless => "no '=': git reads true, go-git an empty string (false)",
+            ControlWhitespace => "vertical tab or form feed: other readers take it for a blank",
+            NotUtf8 => "not UTF-8: GitPython cannot read the file",
+            InlineComment => "comment after a value: generic INI readers keep it in the value",
+            QuotedOrEscaped => "quotes or escapes: generic INI readers and GitPython keep them",
+            NoSection => "variable before any section: most other readers drop it",
+            ByteOrderMark => "byte order mark: go-git rejects the file",
+            PlaintextPassword => "password in a URL, in plain text",
+            IgnoredUrlSection => "git cannot parse this http.<url> section's URL and ignores it",
+            BadColor => "git does not read this as a color: commands that read the key die",
+            ShortHexColor => "#rgb color: git 2.45 and older die on it",
+            UnknownGrepColor => "unknown color.grep slot: git log, show and grep die",
+            CommentedHexColor => "unquoted #rrggbb starts a comment: the color is dropped",
+            BadValue => "git cannot parse this value: commands that read the key die",
+            OutOfRange => "out of range for git: commands that read the key die",
+            MergeAbort => {
+                "git merge, rebase and cherry-pick abort on it and leave .git/index.lock behind"
+            }
+        }
+    }
+}
+
 /// One finding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Finding {
@@ -680,6 +764,56 @@ mod tests {
                 (11, Hazard::MergeAbort),
             ]
         );
+    }
+
+    #[test]
+    fn summaries() {
+        use Hazard::*;
+        let all = [
+            SectionScanner,
+            NulByte,
+            HeaderCase,
+            DottedSubsection,
+            WhitespaceDialect,
+            LoneCarriageReturn,
+            LineContinuation,
+            ContinuationGap,
+            BackslashQuote,
+            HeaderLineVariable,
+            UnusualHeader,
+            SubsectionEscape,
+            HeaderComment,
+            Valueless,
+            ControlWhitespace,
+            NotUtf8,
+            InlineComment,
+            QuotedOrEscaped,
+            NoSection,
+            ByteOrderMark,
+            PlaintextPassword,
+            IgnoredUrlSection,
+            BadColor,
+            ShortHexColor,
+            UnknownGrepColor,
+            CommentedHexColor,
+            BadValue,
+            OutOfRange,
+            MergeAbort,
+        ];
+        let mut seen = alloc::vec::Vec::new();
+        for h in all {
+            let s = h.summary();
+            assert!(!s.is_empty() && s.len() <= 90, "{h:?}: {s}");
+            assert!(!seen.contains(&s), "{h:?}: {s}");
+            seen.push(s);
+        }
+        let breaks = all
+            .iter()
+            .filter(|h| h.severity() == Severity::Breaks)
+            .count();
+        assert_eq!(breaks, 6);
+        assert_eq!(PlaintextPassword.severity(), Severity::Secret);
+        assert_eq!(IgnoredUrlSection.severity(), Severity::Silent);
     }
 
     #[test]

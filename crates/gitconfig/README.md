@@ -33,6 +33,10 @@ git's own tokenizer and editor, checked against the git binary.
   editor) disagree: on the 135,844 files of the differential corpus, every
   file that libgit2, gix-config, dulwich, GitPython or go-git reads
   differently from git gets a finding.
+- `gitconfig doctor`: finds every config file git reads where you run it
+  (system, global, repository, worktree, and what they include) and
+  reports what would make git die, abort or silently ignore a setting,
+  plus plaintext passwords.
 - `include.path` and `includeIf` (`gitdir:`, `gitdir/i:`, `onbranch:`,
   `hasconfig:remote.*.url:`) resolved as git resolves them, with git's
   `wildmatch`, `interpolate_path` and real-path rules.
@@ -122,7 +126,7 @@ color (`BadColor`), `#rgb` that git before 2.46 dies on (`ShortHexColor`),
 a `color.grep.<slot>` typo, which kills `git log` (`UnknownGrepColor`),
 and an unquoted `#rrggbb` that git reads as a comment (`CommentedHexColor`).
 
-`lint` reports a value git's own parser rejects (`BadValue`) for 149 keys
+`lint` reports a value git's own parser rejects (`BadValue`) for 156 keys
 git reads as booleans or numbers (`core.fileMode = flase` stops every git
 command), a number git parses and then refuses (`OutOfRange`:
 `core.compression = 10`, `core.abbrev = 3`), and values that make
@@ -148,7 +152,43 @@ gitconfig remove-section [--git-scanner] FILE NAME
 gitconfig canonical FILE
 gitconfig portable [--valueless-true] FILE     # every library reads what git reads
 gitconfig lint FILE...                         # exit 1 if anything found
+gitconfig doctor [--all | --files]             # every file git reads here
 ```
+
+## Checking the configuration git actually uses
+
+`gitconfig doctor` lints every file a git command run in the current
+directory reads, in git's order: the system file (`$GIT_CONFIG_SYSTEM`,
+else `/etc/gitconfig`; none with `$GIT_CONFIG_NOSYSTEM`), the global files
+(`$GIT_CONFIG_GLOBAL`, else `$XDG_CONFIG_HOME/git/config` or
+`~/.config/git/config`, then `~/.gitconfig`), the repository's `config`
+(in the common directory for a linked worktree), the worktree's
+`config.worktree` when `extensions.worktreeConfig` is set, and every file
+they include whose `includeIf` condition holds here.
+
+```
+$ gitconfig doctor
+/home/me/.gitconfig:12: ShortHexColor: #rgb color: git 2.45 and older die on it
+/work/app/.git/config:7: MergeAbort: git merge, rebase and cherry-pick abort on it and leave .git/index.lock behind
+/work/app/.git/creds.cfg:3: PlaintextPassword: password in a URL, in plain text
+doctor: 4 files read, 3 findings, 2 portability notes (--all)
+```
+
+By default it shows what breaks or misleads git itself (a value git dies
+on, a color git drops, an `http.<url>` section git ignores) and secrets;
+`--all` adds the portability notes about other readers. It exits 0 when
+nothing is shown, 1 when something is, and 2 when git itself cannot read
+the configuration (a file it cannot parse, an include of a directory), as
+`git status` would then die. `--files` only lists the files.
+
+The file list is checked against git: `tests/doctor.rs` builds system,
+`$HOME`, XDG, repository, linked worktree, bare repository, `$GIT_DIR` and
+include layouts, and with `GITCONFIG_ORACLE_GIT=/path/to/git` (part of
+`make verify-full`) git's `config --list --show-origin` must name the same
+files in the same order; git 2.43 and 2.52.0 do. In a library,
+`include::StdEnv::config_files` gives the same list for `include::load`.
+`Hazard::severity` and `Hazard::summary` give the grouping and the
+one-line explanations.
 
 ## Writing a config every library reads the same
 
