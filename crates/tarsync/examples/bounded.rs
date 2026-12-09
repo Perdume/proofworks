@@ -4,6 +4,11 @@
 //! accepts (ambiguity rules) to `DIR/b<index>.tar`, printing `b INDEX PATH`.
 //! `bounded models`: read archive paths on stdin, print each reader model's
 //! digest (`-` if the model fails), in record order `g p o r 7 8`.
+//! `bounded random START COUNT [DUMP]`: model check of the random generator
+//! (`archgen::random`, the `r` set of `record.py`) over seeds
+//! START..START+COUNT: every archive tarsync accepts must be listed exactly
+//! by the six reader models. Prints a summary; counterexamples go to
+//! `DUMP/r<seed>.tar` for the real readers.
 #[path = "../tests/common/mod.rs"]
 mod common;
 #[path = "../tests/models/mod.rs"]
@@ -38,6 +43,63 @@ fn main() {
                 writeln!(out, "{p} {}", d.join(" ")).unwrap();
             }
         }
-        _ => panic!("usage: bounded write DIR [START COUNT] | bounded models"),
+        Some("random") => {
+            let start: u64 = a[1].parse().unwrap();
+            let count: u64 = a[2].parse().unwrap();
+            let dump = a.get(3).cloned();
+            let threads = std::thread::available_parallelism().map_or(4, |p| p.get()) as u64;
+            let t0 = std::time::Instant::now();
+            let parts: Vec<(u64, Vec<String>)> = std::thread::scope(|s| {
+                let hs: Vec<_> = (0..threads)
+                    .map(|k| {
+                        let dump = dump.clone();
+                        s.spawn(move || {
+                            let (mut acc, mut cex) = (0u64, Vec::new());
+                            let mut seed = start + k;
+                            while seed < start + count {
+                                let ar = common::generate("r", seed);
+                                if let Ok(c) = tarsync::verify_with(&ar, tarsync::Policy::AMBIGUITY_ONLY) {
+                                    acc += 1;
+                                    let want = common::listing_text(&ar, &c);
+                                    for ((letter, _), l) in models::READERS.iter().zip(&models::run_all(&ar)) {
+                                        let why = match &l.err {
+                                            Some(e) => format!("fails: {e}"),
+                                            None if models::listing_text(l) != want => "lists other members".into(),
+                                            None => continue,
+                                        };
+                                        cex.push(format!("r{seed}: {letter} {why}"));
+                                        if let Some(d) = &dump {
+                                            std::fs::create_dir_all(d).unwrap();
+                                            std::fs::write(format!("{d}/r{seed}.tar"), &ar).unwrap();
+                                        }
+                                    }
+                                }
+                                seed += threads;
+                            }
+                            (acc, cex)
+                        })
+                    })
+                    .collect();
+                hs.into_iter().map(|h| h.join().unwrap()).collect()
+            });
+            let acc: u64 = parts.iter().map(|p| p.0).sum();
+            let cex: Vec<&String> = parts.iter().flat_map(|p| &p.1).collect();
+            for c in cex.iter().take(40) {
+                writeln!(out, "  {c}").unwrap();
+            }
+            writeln!(
+                out,
+                "random model check: seeds {start}..{}, {count} archives, {acc} accepted, {} counterexamples against six reader models ({:.0} s)",
+                start + count,
+                cex.len(),
+                t0.elapsed().as_secs_f64()
+            )
+            .unwrap();
+            out.flush().unwrap();
+            if !cex.is_empty() {
+                std::process::exit(1);
+            }
+        }
+        _ => panic!("usage: bounded write DIR [START COUNT] | bounded models | bounded random START COUNT [DUMP]"),
     }
 }
