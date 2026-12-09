@@ -191,3 +191,11 @@ file starts with a comment header naming the zmij version.
   f32, subnormal and irregular paths, which this certificate covers. The two
   results are independent and agree where they overlap in method, not in
   constants.
+
+## 7. Go's printing and parsing
+
+The certificates for Go 1.27's `strconv` (fast unrounded scaling) use a
+different decomposition: a lemma about Go's own `uscale` that holds off two
+windows of width `2^-64`, a count of the calls that land in those windows,
+and two short lemmas for the steps after scaling. See
+[GOUSCALE.md](GOUSCALE.md).

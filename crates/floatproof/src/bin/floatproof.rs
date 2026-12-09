@@ -6,6 +6,7 @@
 //!   floatproof show FMT HEXBITS...     one value in every style
 //!   floatproof zmij-cert gen [DIR]     derive the zmij 1.0.23 certificates into DIR (proofs/)
 //!   floatproof zmij-cert check [DIR]   re-derive and compare with the stored ones
+//!   floatproof gouscale-cert gen|check|mutate|f32-all|values [DIR]   Go's uscale printing/parsing (GOUSCALE.md)
 //!   floatproof corpus [DIR] [f32|f64]  boundary-hard f32/f64 corpus with expected outputs (corpus/)
 //!
 //! FMT is one of f16, bf16, e4m3, e5m2.
@@ -254,6 +255,9 @@ fn main() -> ExitCode {
             if exhaustive(&fmts) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "zmij-cert" => zmij_cert(&args[1..]),
+        "gouscale-cert" => {
+            if floatproof::gouscale_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
         "corpus" => corpus(&args[1..]),
         "dump" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {

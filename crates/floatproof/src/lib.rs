@@ -8,6 +8,9 @@
 //! * [`reference`]: the specification, by exact big-integer arithmetic.
 //! * [`zmij`] and [`cert`]: an integer model of zmij's `to_decimal` and the
 //!   per-exponent certificate that it is exact for every finite f64 and f32.
+//! * [`gouscale`] and [`gouscale_cert`]: an integer model of Go 1.27's
+//!   `strconv` printing and parsing (fast unrounded scaling) and the
+//!   certificates that both are exact (GOUSCALE.md).
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
 
@@ -17,6 +20,8 @@ pub mod bigint;
 pub mod cert;
 pub mod corpus;
 pub mod format;
+pub mod gouscale;
+pub mod gouscale_cert;
 pub mod reference;
 pub mod render;
 pub mod small;

@@ -2,8 +2,9 @@
 
 Shortest round-trip printing for low-precision floats, proved over every bit
 pattern, and a checked certificate that the f64/f32 printer inside serde_json
-(`zmij` 1.0.23) prints the shortest round-trip decimal for every finite input.
-No dependencies, `no_std` + `alloc`, `#![forbid(unsafe_code)]`, builds for
+(`zmij` 1.0.23) prints the shortest round-trip decimal for every finite input,
+and certificates that Go 1.27's float printing and parsing (`strconv`, fast
+unrounded scaling) are exact. No dependencies, `no_std` + `alloc`, `#![forbid(unsafe_code)]`, builds for
 wasm32.
 
 ## 1. f16, bf16 and FP8 that print like std
@@ -89,7 +90,28 @@ binary64 path in August 2026 (with `extra_shift = 9`); the Rust port keeps
 `extra_shift = 6` and also has f32, subnormal and power-of-two paths, which
 this certificate covers.
 
-## 3. A corpus for anyone who writes a float printer
+## 3. Go's float printing and parsing (uscale)
+
+Go 1.27 prints and parses floats with Russ Cox's "fast unrounded scaling"
+(`internal/strconv/uscale.go`). [GOUSCALE.md](GOUSCALE.md) checks the shipped
+code, not just the published algorithm: a lemma about Go's own `uscale`
+(the `hi<<64 - lo` table form, the fast path and the `mid-mid2 > 1` sticky
+bit) says it is exact unless the scaled fraction lies within `2^-64` of an
+integer, and four certificates count and list every call that lands there.
+
+| | f64 printing | f32 printing | f64 parsing | f32 parsing |
+|---|---:|---:|---:|---:|
+| sections | 2,098 | 277 | 2,453 | 1,576 |
+| calls in a window / wrong | 0 / 0 | 0 / 0 | 932 / 0 | 111 / 0 |
+| result | every finite value certified | every finite value certified | every `d < 2^64`, `p` in -345..310 | every `d < 2^64`, `p` in -70..40 |
+
+`floatproof gouscale-cert check` re-derives them in 0.6 s and checks the lemma
+exhaustively for word sizes 2 to 8; the Python checker re-derives them
+independently; eight injected defects are each rejected. Real go1.27.5
+agrees with the model on every positive finite f32, every certificate value
+and 6,000,000 random lines (`make verify-full`). No defect found.
+
+## 4. A corpus for anyone who writes a float printer
 
 `corpus/f64_hard.tsv.gz` (48,587 values) and `corpus/f32_hard.tsv` (5,837)
 hold, for every binade, the significands whose exact decimal expansion sits
@@ -118,13 +140,17 @@ two-line fix for lexical is in
 floatproof exhaustive [f16|bf16|e4m3|e5m2]   every bit pattern vs the reference
 floatproof show f16 3c00 0001                one value: digits, std style, both tie rules
 floatproof zmij-cert gen|check|mutate [DIR]  derive, re-check, mutation test
+floatproof gouscale-cert gen|check|mutate [DIR]   the same for Go's uscale (GOUSCALE.md)
+floatproof gouscale-cert f32-all             Go model vs certified zmij model, all f32
 floatproof corpus [DIR] [f32|f64]            rebuild the boundary-hard corpus
 ```
 
 ## Gates
 
-`make verify` (about 25 s): build, `no_std` + `forbid(unsafe_code)`, wasm32
+`make verify` (about 40 s): build, `no_std` + `forbid(unsafe_code)`, wasm32
 build, unit tests, exhaustive small formats, both certificates re-derived byte
-for byte, 6/6 mutations rejected, the Python checker, the f32 corpus rebuilt.
-`make verify-full` adds the real-crate harness (zmij, half), nightly std
-`f16`, numpy/ml_dtypes, the f64 corpus rebuild and the printer differential.
+for byte, 6/6 mutations rejected, the Python checker, the f32 corpus rebuilt,
+and the four Go certificates with lemma U, cross-checks, 8/8 mutations and
+their Python checker. `make verify-full` adds the real-crate harness (zmij,
+half), nightly std `f16`, numpy/ml_dtypes, the f64 corpus rebuild, the printer
+differential and the real-Go oracle (go1.27.5).
