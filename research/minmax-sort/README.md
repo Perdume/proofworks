@@ -22,9 +22,52 @@ Saarland)는 2-피연산자 x86 min/max 명령 + 레지스터 복사를 함께 �
 |---:|---:|---:|---:|---|
 | 3 | 3 | 6 | **6** | `certs/SORT3_lb6.cert`: h = 5..3 UNSAT, DRAT VERIFIED (각 0.1초 이하) |
 | 4 | 5 | 10 | **10** | `certs/SORT4_lb10.cert`: h = 9..4 UNSAT, DRAT VERIFIED (h = 9: 0.6초 풀이, 0.6초 검사) |
-| 5 | 9 | 18 | 18 이하 | 18개 SAT(kissat 482초). 17개는 진행 중(아래) |
+| 5 | 9 | 18 | **17 또는 18** | 하한 17: 16개 이하 프로그램이 없음을 함수 수준 전수 탐색으로 확인(`fsearch/`, 1,884초, 아래). 상한 18: CE 9개 네트워크(`fsearch/circuits/n5_1,2,3,4,5_g18.txt`). 17개는 미결 |
 
 n = 3, 4에서는 팬아웃 자유가 이득이 없다: CE 네트워크가 min/max 프로그램 중에서도 최적이다.
+
+## n = 5: 함수 수준 전수 탐색 (`fsearch/`)
+
+게이트 순서와 피연산자를 변수로 두는 CNF는 17개에서 풀리지 않았다(30분 큐브, 아래 기수 제약을 넣은 kissat도 30분에
+결과 없이 DRAT 1.7 GB). 그래서 회로를 "지금까지 계산한 서로 다른 함수(32비트 진리표)의 집합"으로 보고 전수 탐색하는
+`fsearch/msearch3.cpp`를 만들었다. 가지치기 규칙과 그 근거는 [`fsearch/METHOD.md`](fsearch/METHOD.md)에 있다. 핵심은
+순위 부분집합 J마다 최소 비용 M_m(J)를 작은 문제부터 표로 쌓아(`fsearch/TABLE.txt`) 큰 문제의 하한으로 쓰는 것이다.
+정렬 회로를 J의 관심 행(k in J에 대해 1의 개수 k-1, k인 행)으로 제한하면 그 행에서 상수인 다른 목표 게이트는 지울 수
+있고 남은 회로가 J를 계산하므로(슬라이스 원리), 예를 들어 M(5) >= M_5({2,3}) + 3이다.
+
+| 순위 J (n = 5) | M_5(J) | 근거 |
+|---|---:|---|
+| {1}, {5} | 4 | 탐색 NONE <= 3 + 회로, DRAT VERIFIED |
+| {2}, {3}, {4} | 10 | 탐색 NONE <= 9 + 회로, DRAT VERIFIED (medianet의 s(k, 5) 인증서와 일치) |
+| {1,5} | 8 | 탐색 NONE <= 7 + 회로 |
+| {1,2}, {4,5} | 11 | 탐색 NONE <= 10 + 회로, DRAT VERIFIED |
+| {1,3}, {3,5} | 12 | 탐색 NONE <= 11 + 회로 |
+| {1,4}, {2,5} | 12 | 탐색 NONE <= 11 + 회로 |
+| {2,3}, {3,4} | 13 | 탐색 NONE <= 12 (138초) + 회로 |
+| {2,4} | __M24__ |
+| {1,2,3}, {3,4,5} | 14 | 하한 M_5({2,3}) + 1 + 회로 |
+| {2,3,4} | 15 이상 | 탐색 NONE <= 14 (4,279초, 2스레드, `logs/m5_234_N14.log`) |
+| {1,2,3,4}, {2,3,4,5} | 16 이상 | M_5({2,3,4}) + 1 |
+| {1,2,3,4,5} | **17 또는 18** | 아래 |
+
+m <= 4 표 25개 항목도 같은 방식(탐색 NONE + 회로)으로 얻었고 medianet의 s(k, n) 값과 일치한다. 회로는 모두
+`check_circuit.py`(탐색기와 코드 공유 없음)가 n! 순열 전부로 다시 확인한다(`fsearch/circuits/`).
+
+**M(5) >= 17, 두 경로.**
+
+1. 직접: `msearch3 5 16 -t TABLE.txt -D 4`가 NONE <= 16을 낸다. 4게이트 접두 442개 궤도(S_5 x 쌍대), 노드 5,530만 개,
+   1,884초(2스레드). 로그 `fsearch/logs/sort5_N16.log`.
+2. 분해: M_5({2,3,4}) >= 15이고 THR_1, THR_5는 1의 개수 1..4인 행에서 상수이므로 M(5) >= 15 + 2 = 17.
+
+**17이 되는 조건.** 최소 회로에서 THR_1과 THR_5 게이트는 피연산자가 되지 않는다(METHOD.md P2). 둘을 지운 나머지
+15개는 THR_2, THR_3, THR_4를 계산한다. 따라서 M(5) = 17은 "15개짜리 {2,3,4} 회로 가운데 입력과 게이트에서 OR 하나로
+THR_1을, AND 하나로 THR_5를 만들 수 있는 것이 있다"와 같다. 특히 M_5({2,3,4}) >= 16이 나오면 M(5) = 18이다.
+
+**17개 탐색(미결).** __N17__
+
+DRAT 두 번째 경로(`prove_table.sh`, 탐색기와 코드 공유 없음): m <= 4 표 22개 항목과 n = 5의 {1}, {2}, {3}, {4}, {5},
+{1,2}, {4,5}에 대해 h = 값-1 ... |J|의 147개 인스턴스가 모두 UNSAT이고 drat-trim VERIFIED다(`certs/TABLE.cert`).
+{2,3}의 h = 12는 kissat가 10분 동안 DRAT 770 MB를 쓰고도 끝나지 않아 멈췄다. 나머지 n = 5 항목의 DRAT는 남은 일이다.
 
 ## 재현
 
@@ -33,4 +76,12 @@ research/medianet/tools/build_solvers.sh                 # kissat, CaDiCaL, drat
 research/minmax-sort/prove_lower_bound.sh 3 6 /tmp/out   # SORT3_lb6.cert
 research/minmax-sort/prove_lower_bound.sh 4 10 /tmp/out  # SORT4_lb10.cert
 python3 research/minmax-sort/sort_cnf.py 5 18 -o s.cnf && kissat s.cnf   # SAT
+
+cd research/minmax-sort/fsearch
+./verify.sh                                         # 약 1분: m <= 4 표 재구성, 회로 검사, sort5 15개 반박
+g++ -O3 -march=native -std=c++17 -pthread -o msearch3 msearch3.cpp
+./msearch3 5 16 -t TABLE.txt -D 4 -j 4 -v           # NONE <= 16, 곧 M(5) >= 17
+./msearch3 5 14 -k 2,3,4 -t TABLE.txt -j 4 -v       # NONE <= 14, 곧 M_5({2,3,4}) >= 15
+python3 check_circuit.py 5 all circuits/n5_1,2,3,4,5_g18.txt
+../prove_table.sh TABLE.txt /tmp/drat 4             # m <= 4 표의 DRAT (certs/TABLE.cert)
 ```

@@ -1,0 +1,4 @@
+# cmd: msearch3 5 17 -t TABLE.txt -j 2 -D 4 -v -P 100:104   (source: this commit; table: rows up to '5 30 16' without '5 10 14'; 2 threads; stdout last)
+Q=64 R1=10 R2=40
+n=5 N=17 ranks=1,2,3,4,5, D=4 R=2 Q=64 prefixes=442 (ran 100..104) nodes=29692344 (4:4 5:165 6:4461 7:146345 8:5367521 9:16886335 10:5919159 11:733762 12:443550 13:191042 ) prune use=0 Q=5456090 R2=2191 R1=23329958 cover=2281 exact=234166  memo hit/miss=55697240/132816 subnodes=1923793579 time=1717.61s
+NONE <= 17 in prefixes [100, 104) of 442

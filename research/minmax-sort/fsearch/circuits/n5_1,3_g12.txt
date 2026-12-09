@@ -1,0 +1,13 @@
+FOUND 12
+88888888
+eeeeeeee
+f000f000
+f888f888
+f8880000
+fff0fff0
+eee0eee0
+fee8eee0
+fffefffe
+fffffffe
+fffff888
+fee8e880

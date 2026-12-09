@@ -12,7 +12,9 @@ using namespace std;
 typedef uint32_t tt;
 
 static int NTHREADS = 4, VERB = 0, RLEVEL = 2, PREFIXD = 3;
-static int Mtab[8][256];  // proven lower bounds M_m(J) read from -t (only smaller problems)
+static size_t PFROM = 0, PTO = SIZE_MAX;  // -P from:to, run only prefixes [from, to)
+static int Mtab[8][256];
+static bool exactM4 = true;  // m = 4 table entries are exact (each has a FOUND circuit); only used to skip checks  // proven lower bounds M_m(J) read from -t (only smaller problems)
 
 // ---------------- per-arity constants ----------------
 struct Level { int L; int pt[32]; };
@@ -152,10 +154,28 @@ static Problem makeProblem(int m, const vector<int>& ranks, bool top) {
 struct Engine;
 // memo for 4-input distance problems: key = (J, sorted restricted set)
 struct MemoEntry { uint8_t lb, ub; };
-struct Memo {
-    unordered_map<string, MemoEntry> map;
+struct Memo {  // per-thread counters
     uint64_t hits = 0, misses = 0;
 };
+// memo of restricted-problem facts shared by all threads (sharded); keys are full sets
+struct SharedMemo {
+    static const int SH = 256;
+    struct Shard { mutex mu; unordered_map<string, MemoEntry> map; } sh[SH];
+    size_t capPerShard = 200000;
+    static size_t hashKey(const string& k) { return std::hash<string>()(k); }
+    bool get(const string& k, MemoEntry& e) {
+        Shard& s = sh[hashKey(k) % SH]; lock_guard<mutex> lk(s.mu);
+        auto it = s.map.find(k); if (it == s.map.end()) return false; e = it->second; return true;
+    }
+    void put(const string& k, MemoEntry e) {
+        Shard& s = sh[hashKey(k) % SH]; lock_guard<mutex> lk(s.mu);
+        auto it = s.map.find(k);
+        if (it != s.map.end()) { it->second.lb = max(it->second.lb, e.lb); it->second.ub = min(it->second.ub, e.ub); return; }
+        if (s.map.size() >= capPerShard) s.map.clear();
+        s.map.emplace(k, e);
+    }
+};
+static SharedMemo gmemo;
 
 static atomic<bool> found(false);
 static mutex outMu;
@@ -371,11 +391,11 @@ struct Engine {
         string key; key.reserve(1 + 2 * A.size());
         key.push_back((char)J);
         for (tt v : A) { key.push_back((char)(v & 255)); key.push_back((char)(v >> 8)); }
-        auto it = memo->map.find(key);
         MemoEntry e{0, 255};
-        if (it != memo->map.end()) { e = it->second; memo->hits++; }
+        if (gmemo.get(key, e)) memo->hits++;
         if (e.lb > thr) return true;
         if (e.ub <= thr || memoOnly) return false;
+        if (thr >= Mtab[4][J] && Mtab[4][J] > 0 && exactM4) return false;  // fits from scratch
         memo->misses++;
         Problem* SPp = subProblems[J];
         if (!SPp) {
@@ -384,7 +404,7 @@ struct Engine {
         }
         bool fits = child->solveFrom(SPp, A, thr);
         if (fits) e.ub = min<int>(e.ub, thr); else e.lb = max<int>(e.lb, thr + 1);
-        memo->map[key] = e;
+        gmemo.put(key, e);
         return !fits;
     }
 
@@ -556,6 +576,7 @@ int main(int argc, char** argv) {
         else if (a == "-D") PREFIXD = atoi(argv[++i]); else if (a == "-j") NTHREADS = atoi(argv[++i]);
         else if (a == "-R") RLEVEL = atoi(argv[++i]); else if (a == "-v") VERB++;
         else if (a == "-F") ++i;  /* accepted for build_table.py compatibility */
+        else if (a == "-P") { string s = argv[++i]; size_t c = s.find(':'); PFROM = stoul(s.substr(0, c)); if (c + 1 < s.size()) PTO = stoul(s.substr(c + 1)); }
         else { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     }
     if (n < 2 || n > 5) { fprintf(stderr, "n must be 2..5\n"); return 2; }
@@ -615,7 +636,8 @@ int main(int argc, char** argv) {
         }
         prefixes.push_back(out);
     }
-    atomic<size_t> next(0);
+    if (PTO > prefixes.size()) PTO = prefixes.size();
+    atomic<size_t> next(PFROM);
     vector<Engine*> E(NTHREADS);
     vector<thread> th;
     for (int ti = 0; ti < NTHREADS; ti++) {
@@ -623,7 +645,7 @@ int main(int argc, char** argv) {
         th.emplace_back([&, ti]() {
             while (!found.load()) {
                 size_t i = next.fetch_add(1);
-                if (i >= prefixes.size()) break;
+                if (i >= PTO) break;
                 E[ti]->setup(&top, prefixes[i], true, N);
                 E[ti]->dfs(E[ti]->base);
                 if (VERB >= 2 || (VERB && (i + 1) % max<size_t>(1, prefixes.size() / 20) == 0))
@@ -641,12 +663,13 @@ int main(int argc, char** argv) {
         hits += e->memo->hits; misses += e->memo->misses;
     }
     fprintf(stderr, "n=%d N=%d ranks=", n, N); for (int k : ranks) fprintf(stderr, "%d,", k);
-    fprintf(stderr, " D=%d R=%d Q=%zu prefixes=%zu nodes=%llu (", D, RLEVEL, top.Qs.size(), prefixes.size(), (unsigned long long)tot);
+    fprintf(stderr, " D=%d R=%d Q=%zu prefixes=%zu (ran %zu..%zu) nodes=%llu (", D, RLEVEL, top.Qs.size(), prefixes.size(), PFROM, PTO, (unsigned long long)tot);
     for (int d = 0; d <= N; d++) if (per[d]) fprintf(stderr, "%d:%llu ", d, (unsigned long long)per[d]);
     fprintf(stderr, ") prune use=%llu Q=%llu R2=%llu R1=%llu cover=%llu exact=%llu  memo hit/miss=%llu/%llu subnodes=%llu time=%.2fs\n",
             (unsigned long long)prs[0], (unsigned long long)prs[1], (unsigned long long)prs[2], (unsigned long long)prs[3], (unsigned long long)prs[4], (unsigned long long)prs[5],
             (unsigned long long)hits, (unsigned long long)misses, (unsigned long long)subnodes, secs);
     if (found) { printf("FOUND %zu\n", solution.size()); for (tt f : solution) printf("%08x\n", f); return 10; }
-    printf("NONE <= %d\n", N);
+    if (PFROM > 0 || PTO < prefixes.size()) printf("NONE <= %d in prefixes [%zu, %zu) of %zu\n", N, PFROM, PTO, prefixes.size());
+    else printf("NONE <= %d\n", N);
     return 20;
 }
