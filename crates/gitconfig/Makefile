@@ -37,8 +37,8 @@
 #             - color slots: lint flags a bad color at each of the 88
 #               color keys git 2.43 died on and at none of those it ignored
 #               (research/gitconfig/color/slots.sh)
-#             - typed values: lint's BadValue/MergeVerbosityAbort match
-#               git 2.43 on 6,407 probes of 149 typed keys
+#             - typed values: lint's BadValue/OutOfRange/MergeAbort match
+#               git 2.43 on every probe of 149 typed keys
 #               (research/gitconfig/typed)
 #             - canonical writer: parse(write(x)) lists like x, write is a
 #               fixed point, and both dialects read it the same

@@ -124,9 +124,11 @@ and an unquoted `#rrggbb` that git reads as a comment (`CommentedHexColor`).
 
 `lint` reports a value git's own parser rejects (`BadValue`) for 149 keys
 git reads as booleans or numbers (`core.fileMode = flase` stops every git
-command), measured on git 2.43 (FINDINGS.md §10), and a `merge.verbosity`
-outside 0 to 5, which makes `git merge` abort and leave `.git/index.lock`
-(`MergeVerbosityAbort`).
+command), a number git parses and then refuses (`OutOfRange`:
+`core.compression = 10`, `core.abbrev = 3`), and values that make
+`git merge` abort on an assertion and leave `.git/index.lock` behind
+(`MergeAbort`: `merge.verbosity = 6`, `merge.renameLimit = -2`), all
+measured on git 2.43 (FINDINGS.md §10).
 
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
 whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores

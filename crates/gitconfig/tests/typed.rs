@@ -1,7 +1,8 @@
-//! `lint`'s `BadValue` and `MergeVerbosityAbort` against git 2.43 on every
-//! probe of research/gitconfig/typed: each typed key an everyday command
-//! reads, with 43 values (booleans, numbers with and without units, out of
-//! range, octal and hex, words some keys accept, no value).
+//! `lint`'s `BadValue`, `OutOfRange` and `MergeAbort` against git 2.43 on
+//! every probe of research/gitconfig/typed: each typed key an everyday
+//! command reads, with 43 values (booleans, numbers with and without units,
+//! out of range, octal and hex, words some keys accept, no value), and 31
+//! more numbers for the keys read as numbers.
 
 use gitconfig::lint::{Hazard, lint};
 use gitconfig::write::quote_value;
@@ -28,53 +29,70 @@ fn doc(key: &str, value: Option<&[u8]>) -> Vec<u8> {
     d
 }
 
+fn values(line: &str) -> Vec<Option<Vec<u8>>> {
+    line.split(' ')
+        .skip(1)
+        .map(|v| match v {
+            "-" => None,
+            "\"\"" => Some(Vec::new()),
+            h => Some(unhex(h)),
+        })
+        .collect()
+}
+
 #[test]
 fn typed_values_match_git() {
-    let mut values: Vec<Option<Vec<u8>>> = Vec::new();
-    let (mut keys, mut probes, mut rejected, mut aborted) = (0, 0, 0, 0);
+    let mut probe: Vec<Option<Vec<u8>>> = Vec::new();
+    let mut counts = [0usize; 4];
+    let mut keys = 0;
     for line in MEASURED.lines().filter(|l| !l.starts_with('#')) {
         let mut f = line.split(' ');
         let first = f.next().unwrap();
-        if first == "values" {
-            values = f
-                .map(|v| match v {
-                    "-" => None,
-                    "\"\"" => Some(Vec::new()),
-                    h => Some(unhex(h)),
-                })
-                .collect();
-            continue;
+        match first {
+            "values" => probe = values(line),
+            "numbers" => probe.extend(values(line)),
+            key => {
+                let verdicts = f.nth(1).unwrap();
+                assert!(
+                    verdicts.len() == 43 || verdicts.len() == probe.len(),
+                    "{key}"
+                );
+                for (v, want) in probe.iter().zip(verdicts.bytes()) {
+                    let found: Vec<Hazard> = lint(&doc(key, v.as_deref()))
+                        .unwrap()
+                        .into_iter()
+                        .map(|f| f.hazard)
+                        .filter(|h| {
+                            matches!(
+                                h,
+                                Hazard::BadValue | Hazard::OutOfRange | Hazard::MergeAbort
+                            )
+                        })
+                        .collect();
+                    let expect: &[Hazard] = match want {
+                        b'0' => &[],
+                        b'1' => &[Hazard::BadValue],
+                        b'2' => &[Hazard::MergeAbort],
+                        b'3' => &[Hazard::OutOfRange],
+                        _ => panic!("verdict {want}"),
+                    };
+                    assert_eq!(
+                        found,
+                        expect,
+                        "{key} = {:?}",
+                        v.as_deref().map(String::from_utf8_lossy)
+                    );
+                    counts[usize::from(want - b'0')] += 1;
+                }
+                keys += 1;
+            }
         }
-        let (_commands, verdicts) = (f.next().unwrap(), f.next().unwrap());
-        assert_eq!(verdicts.len(), values.len(), "{first}");
-        for (v, want) in values.iter().zip(verdicts.bytes()) {
-            let found: Vec<Hazard> = lint(&doc(first, v.as_deref()))
-                .unwrap()
-                .into_iter()
-                .map(|f| f.hazard)
-                .filter(|h| matches!(h, Hazard::BadValue | Hazard::MergeVerbosityAbort))
-                .collect();
-            let expect: &[Hazard] = match want {
-                b'0' => &[],
-                b'1' => &[Hazard::BadValue],
-                b'2' => &[Hazard::MergeVerbosityAbort],
-                _ => panic!("verdict {want}"),
-            };
-            assert_eq!(
-                found,
-                expect,
-                "{first} = {:?}",
-                v.as_deref().map(String::from_utf8_lossy)
-            );
-            probes += 1;
-            rejected += usize::from(want == b'1');
-            aborted += usize::from(want == b'2');
-        }
-        keys += 1;
     }
-    assert_eq!((keys, probes), (149, 149 * 43));
+    let probes: usize = counts.iter().sum();
+    assert_eq!(keys, 149);
     println!(
         "typed values: lint agrees with git 2.43 on {probes} probes of {keys} keys \
-         ({rejected} rejected, {aborted} aborts)"
+         ({} rejected by the parser, {} out of range, {} aborts)",
+        counts[1], counts[3], counts[2]
     );
 }

@@ -6,7 +6,7 @@ record whether git rejected the value (an error naming the key).
 usage: probe.py KEYS.tsv MEASURED.tsv OUT.tsv   (GIT=... selects the binary)
 KEYS.tsv: extract.py output. MEASURED.tsv: battery.sh output (which
 commands die on 'nonsense')."""
-import os, subprocess, sys, tempfile
+import os, re, subprocess, sys, tempfile
 GIT = os.environ.get("GIT", "git")
 keys_tsv, measured_tsv, out_tsv = sys.argv[1:4]
 env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", HOME="/nonexistent", GIT_AUTHOR_NAME="a",
@@ -17,6 +17,23 @@ PROBES = [None, "", "nonsense", "true", "false", "yes", "no", "on", "off", "TRUE
           "99999999999999999999", "0x10", "010", "+1", "1 ", "1x", "input", "warn",
           "always", "inherit", "simple", "auto", "AUTO", "never", "merges", "only",
           "deep", "shallow", "whenAble", "user", "immediate", "prompt"]
+# Numbers that parse, for the keys read as numbers: range checks after parsing.
+NUMBERS = ["-1000", "-3", "-2", "5", "6", "7", "8", "9", "10", "11", "15", "16", "17", "31",
+           "32", "33", "40", "41", "63", "64", "65", "100", "127", "128", "255", "256", "1000",
+           "4096", "65535", "65536", "2147483647"]
+NUMERIC = {"int", "ulong", "int,ulong", "bool_or_int", "int64"}
+
+def number(v):
+    """The value as git_parse_int reads it (strtoimax base 0, one unit)."""
+    if not v:
+        return None
+    m = re.fullmatch(r"[ \t]*([+-]?)(0[xX][0-9a-fA-F]+|0[0-7]*|[1-9][0-9]*)([kKmMgG]?)", v)
+    if not m:
+        return None
+    sign, digits, u = m.groups()
+    n = int(digits, 16) if digits[:2].lower() == "0x" else int(digits, 8 if digits[0] == "0" else 10)
+    n *= {"": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30}[u.lower()]
+    return -n if sign == "-" else n
 W = tempfile.mkdtemp()
 def g(*a, cwd=None, check=True):
     return subprocess.run([GIT, *a], cwd=cwd, env=env, capture_output=True, check=check)
@@ -70,26 +87,46 @@ for line in open(measured_tsv):
             if c not in cmds:
                 cmds.append(c)
         cmds.sort(key=lambda c: PREF.index(c) if c in PREF else 99)
-        died_on[k] = cmds[:4]
+        chosen = cmds[:4]
+        # merges check their options with assert(): keep one merging command
+        merging = [c for c in ("cherry-pick", "revert", "pull") if c in cmds]
+        if merging and not set(merging) & set(chosen):
+            chosen = cmds[:3] + merging[:1]
+        died_on[k] = chosen
 with open(out_tsv, "w") as out:
     out.write(f"# {g('--version').stdout.decode().strip()}: does git reject KEY=VALUE "
               "(an error naming the key) in the commands that read it?\n"
-              "# key\tcommands\tvalue (- for no '=')\trejected (2: git crashed)\n")
+              "# key\tcommands\tvalue (- for no '=')\tverdict: 0 fine, 1 rejected by the parser "
+              "(an error naming the key), 2 killed by a signal, 3 parsed and then refused "
+              "(numeric keys: exit differs from no -c, error names the key or the number)\n")
     for line in open(keys_tsv):
         key = line.split("\t")[0]
         if key not in died_on:
             continue
         cmds = died_on[key]
-        for v in PROBES:
+        numeric = line.split("\t")[1] in NUMERIC
+        base = {}
+        for c in cmds:
+            p = subprocess.run([GIT, *CMDS[c].split()], cwd=r, env=env, capture_output=True,
+                               stdin=subprocess.DEVNULL)
+            base[c] = p.returncode
+            restore()
+        for v in PROBES + (NUMBERS if numeric else []):
             arg = key if v is None else f"{key}={v}"
             bad = 0
             for c in cmds:
                 p = subprocess.run([GIT, "-c", arg, *CMDS[c].split()], cwd=r, env=env,
                                    capture_output=True, stdin=subprocess.DEVNULL)
-                if f"for '{key}'".lower() in p.stderr.decode(errors="replace").lower():
+                err = p.stderr.decode(errors="replace").lower()
+                n = number(v)
+                if f"for '{key}'" in err:
                     bad = 1
                 elif p.returncode < 0:
                     bad = 2  # killed by a signal: an assertion or a crash
+                elif (numeric and n is not None and p.returncode != base[c]
+                      and (key in err or re.search(r"(?<![\w.])" + str(n) + r"(?![\w.])", err))):
+                    bad = 3  # parsed, then refused (a range check)
+                    sys.stderr.write(f"{key}={v} {c}: {err.strip().splitlines()[-1][:120]}\n")
                 restore()
                 if bad:
                     break

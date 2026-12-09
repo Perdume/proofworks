@@ -129,10 +129,17 @@ pub enum Hazard {
     /// (`fatal: bad boolean config value 'maybe' for 'core.bare'`), and for
     /// `core.*` that is every command.
     BadValue,
-    /// `merge.verbosity` outside 0 to 5. git's documentation allows "5 and
-    /// above", but `git merge`, `pull`, `rebase`, `cherry-pick` and
-    /// `revert` abort on an assertion and leave `.git/index.lock` behind.
-    MergeVerbosityAbort,
+    /// A number git parses and then refuses (a range check):
+    /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
+    /// (4 to 40), a negative `diff.context`, and so on. git dies as on
+    /// [`Hazard::BadValue`], with a message of its own.
+    OutOfRange,
+    /// A value that makes `git merge`, `pull`, `rebase`, `cherry-pick` and
+    /// `revert` abort on an assertion in merge-ort.c and leave
+    /// `.git/index.lock` behind: `merge.verbosity` outside 0 to 5 (the
+    /// documentation allows "5 and above"), `diff.renameLimit` or
+    /// `merge.renameLimit` below -1, a negative `core.maxTreeDepth`.
+    MergeAbort,
 }
 
 /// One finding.
@@ -296,12 +303,8 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, Hazard::IgnoredUrlSection);
             }
         }
-        if typed_rejects(e.key(), e.value()) {
-            push(at, Hazard::BadValue);
-        } else if e.key() == b"merge.verbosity"
-            && crate::value::int(e.value()).is_ok_and(|n| !(0..=5).contains(&n))
-        {
-            push(at, Hazard::MergeVerbosityAbort);
+        if let Some(h) = typed_value(e.key(), e.value()) {
+            push(at, h);
         }
         match color_slot(e.section(), e.subsection(), e.name()) {
             Slot::None => {}
@@ -412,27 +415,48 @@ struct Known {
     words: &'static [&'static [u8]],
     /// The same, compared ignoring ASCII case.
     words_icase: &'static [&'static [u8]],
+    /// The numbers git accepts after parsing.
+    range: (i64, i64),
+    /// The numbers merge-ort.c's assertions accept.
+    no_abort: (i64, i64),
 }
 
-/// git's parser for `key` rejects `value` ([`Hazard::BadValue`]).
-fn typed_rejects(key: &[u8], value: Option<&[u8]>) -> bool {
-    use crate::value;
-    let Ok(i) = known::KNOWN.binary_search_by(|k| k.key.cmp(key)) else {
-        return false;
-    };
+/// [`Hazard::BadValue`], [`Hazard::OutOfRange`] or [`Hazard::MergeAbort`]
+/// for a value of `key`.
+fn typed_value(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    use crate::value::{self, BoolOrInt};
+    let i = known::KNOWN.binary_search_by(|k| k.key.cmp(key)).ok()?;
     let k = &known::KNOWN[i];
     if let Some(v) = value {
         let v = parse::cstr(v);
         if k.words.contains(&v) || k.words_icase.iter().any(|w| w.eq_ignore_ascii_case(v)) {
-            return false;
+            return None;
         }
     }
-    match k.kind {
-        Kind::Bool => value::boolean(value).is_err(),
-        Kind::BoolOrInt => value::bool_or_int(value).is_err(),
-        Kind::Int => value::int(value).is_err(),
-        Kind::Ulong => value::ulong(value).is_err(),
-        Kind::IntAndUlong => value::int(value).is_err() || value::ulong(value).is_err(),
+    let n: i64 = match k.kind {
+        Kind::Bool => return value::boolean(value).is_err().then_some(Hazard::BadValue),
+        Kind::BoolOrInt => match value::bool_or_int(value) {
+            Err(_) => return Some(Hazard::BadValue),
+            Ok(BoolOrInt::Bool(_)) => return None,
+            Ok(BoolOrInt::Int(n)) => n.into(),
+        },
+        Kind::Int => match value::int(value) {
+            Ok(n) => n.into(),
+            Err(_) => return Some(Hazard::BadValue),
+        },
+        Kind::Ulong => return value::ulong(value).is_err().then_some(Hazard::BadValue),
+        Kind::IntAndUlong => match (value::int(value), value::ulong(value)) {
+            (Ok(n), Ok(_)) => n.into(),
+            _ => return Some(Hazard::BadValue),
+        },
+    };
+    let inside = |(lo, hi): (i64, i64)| lo <= n && n <= hi;
+    if !inside(k.no_abort) {
+        Some(Hazard::MergeAbort)
+    } else if !inside(k.range) {
+        Some(Hazard::OutOfRange)
+    } else {
+        None
     }
 }
 
@@ -632,12 +656,18 @@ mod tests {
         assert!(known::KNOWN.windows(2).all(|w| w[0].key < w[1].key));
         let f = lint(
             b"[core]\n\tbare = maybe\n\tabbrev = no\n\tabbrev = 3000000000\n\
-                       \tautocrlf = Input\n[merge]\n\tverbosity = 6\n\tverbosity = 5\n",
+              \tautocrlf = Input\n\tabbrev = 3\n\tcompression = 9\n\
+              [merge]\n\tverbosity = 6\n\tverbosity = 5\n\trenameLimit = -2\n",
         )
         .unwrap();
         let got: Vec<(usize, Hazard)> = f
             .iter()
-            .filter(|f| matches!(f.hazard, Hazard::BadValue | Hazard::MergeVerbosityAbort))
+            .filter(|f| {
+                matches!(
+                    f.hazard,
+                    Hazard::BadValue | Hazard::OutOfRange | Hazard::MergeAbort
+                )
+            })
             .map(|f| (f.line, f.hazard))
             .collect();
         assert_eq!(
@@ -645,7 +675,9 @@ mod tests {
             [
                 (2, Hazard::BadValue),
                 (4, Hazard::BadValue),
-                (7, Hazard::MergeVerbosityAbort)
+                (6, Hazard::OutOfRange),
+                (9, Hazard::MergeAbort),
+                (11, Hazard::MergeAbort),
             ]
         );
     }

@@ -89,13 +89,46 @@ def accepts(kind, words, v):
         "int,ulong": lambda: signed(v, I32) and unsigned(v, U64),
     }[kind]()
 
+# Range checks after parsing (the error does not come from the parser).
+LOWEST, HIGHEST = -(2**63), 2**63 - 1
+RANGES = {
+    "core.abbrev": (4, 40),             # minimum_abbrev .. the SHA-1 hex length
+    "core.compression": (-1, 9),        # zlib levels, -1 for the default
+    "core.loosecompression": (-1, 9),
+    "pack.compression": (-1, 9),
+    "diff.context": (0, HIGHEST),
+    "diff.interhunkcontext": (0, HIGHEST),
+    "fetch.parallel": (0, HIGHEST),
+    "grep.threads": (0, HIGHEST),
+    "pack.threads": (0, HIGHEST),
+    "merge.summary": (0, HIGHEST),      # as a number; the boolean words are fine
+    "pack.indexversion": (0, 2),
+}
+# merge-ort.c's merge_start() asserts these; merges, rebases, cherry-picks
+# and reverts abort and leave .git/index.lock behind.
+ABORTS = {
+    "merge.verbosity": (0, 5),
+    "merge.renamelimit": (-1, HIGHEST),
+    "diff.renamelimit": (-1, HIGHEST),
+    # every tree walk fails; in a cherry-pick, merge-ort's error path then
+    # trips assert(opt->priv == NULL) (git 2.43)
+    "core.maxtreedepth": (0, HIGHEST),
+}
+
 def predict(key, kind, words, v):
-    """1: git rejects the value; 2: git aborts (merge.verbosity outside 0-5,
-    merge-ort.c's assert); 0: fine."""
+    """1: git's parser rejects the value; 2: git aborts; 3: git parses it
+    and then refuses it (a range check); 0: fine."""
     if not accepts(kind, words, v):
         return 1
-    if key == "merge.verbosity" and not 0 <= signed_value(v, I32) <= 5:
+    n = signed_value(v, I64)
+    if n is None or btext(v) or any(cstr(v).lower() == w.split(":")[-1].lower().encode() for w in words):
+        return 0
+    lo, hi = ABORTS.get(key, (LOWEST, HIGHEST))
+    if not lo <= n <= hi:
         return 2
+    lo, hi = RANGES.get(key, (LOWEST, HIGHEST))
+    if not lo <= n <= hi:
+        return 3
     return 0
 
 model = {}
@@ -122,16 +155,22 @@ for k in sorted(probes):
             wrong.append((val, bad))
     (left_out if wrong else table).append((k, kind, words, wrong))
 
-values = [v for v, _ in probes[table[0][0]]]
+values = [v for v, _ in probes[table[0][0]]][:43]
+longest = max((p for p in probes.values()), key=len)
+numbers = [v for v, _ in longest][43:]
 with open(data_out, "w") as f:
     f.write("# research/gitconfig/typed: git 2.43 on KEY=VALUE for each typed key that an\n"
             "# everyday command reads. `values` lists the probes (hex; - is a variable\n"
-            "# without '=', \"\" the empty string); each key line has one digit per probe:\n"
-            "# 1 where git rejected the value (an error naming the key), 2 where git\n"
-            "# was killed by a signal (an assertion), 0 otherwise.\n")
+            "# without '=', \"\" the empty string), `numbers` the extra probes of the\n"
+            "# keys read as numbers; each key line has one digit per probe: 1 where\n"
+            "# git's parser rejected the value (an error naming the key), 2 where git\n"
+            "# was killed by a signal (an assertion), 3 where git parsed the number and\n"
+            "# then refused it (a range check), 0 otherwise.\n")
     f.write("values " + " ".join(values) + "\n")
+    f.write("numbers " + " ".join(numbers) + "\n")
     for k in sorted(probes):
-        assert [v for v, _ in probes[k]] == values
+        got = [v for v, _ in probes[k]]
+        assert got == values or got == values + numbers, k
         f.write(f"{k} {cmds[k]} {''.join(str(b) for _, b in probes[k])}\n")
 
 # (no measured key is an int64; lint.rs's Kind would need the variant)
@@ -149,12 +188,18 @@ with open(rust_out, "w") as f:
     for k, kind, words, _ in table:
         exact = [w for w in words if not w.startswith("i:")]
         icase = [w[2:].lower() for w in words if w.startswith("i:")]
+        def bound(b):
+            return {LOWEST: "i64::MIN", HIGHEST: "i64::MAX"}.get(b, str(b))
+        rng = RANGES.get(k, (LOWEST, HIGHEST))
+        abort = ABORTS.get(k, (LOWEST, HIGHEST))
         f.write(f"    Known {{ key: {lit(k)}, kind: Kind::{KIND[kind]}, "
                 f"words: &[{', '.join(lit(w) for w in exact)}], "
-                f"words_icase: &[{', '.join(lit(w) for w in icase)}] }},\n")
+                f"words_icase: &[{', '.join(lit(w) for w in icase)}], "
+                f"range: ({bound(rng[0])}, {bound(rng[1])}), "
+                f"no_abort: ({bound(abort[0])}, {bound(abort[1])}) }},\n")
     f.write("];\n")
 
 print(f"{len(probes)} keys probed, {len(table)} in the table, {len(left_out)} left out")
 for k, kind, words, wrong in left_out:
     print(f"  left out {k} ({kind} {words}): " +
-          ", ".join(f"{v!r} {['accepted', 'rejected', 'crashed'][b]}" for v, b in wrong[:6]))
+          ", ".join(f"{v!r} {['accepted', 'rejected', 'aborted', 'out of range'][b]}" for v, b in wrong[:6]))
