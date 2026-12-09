@@ -33,7 +33,7 @@ What emailguard says about each string. Only the first four are clean (exit 0 fo
 alone); the rest are at another domain, have a hazard, or are not addresses at all:
 
 ```console
-$ grep -v '^#' allowlist-cases.txt | cut -d' ' -f2- | emailguard check -x
+$ grep -v '^#' allowlist-cases.txt | cut -d' ' -f2- | proofkit emailguard check -x
 alice@corp.example
   rfc5321: valid, alice@corp.example
   rfc5322: addr-spec

@@ -37,7 +37,7 @@ fn owners_json(o: &[String]) -> String {
     format!("[{}]", v.join(","))
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
     let (flags, mut ops) = cli::flags_and_operands(&["--json"]);
     let json = !flags.is_empty();

@@ -77,9 +77,9 @@ exit status: check and why, as git check-ignore: 0 some path is ignored, 1 none
 is, 128 an error; conform: 0 all cases pass, 1 a case fails; 2 usage error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = cli::args().skip(1).collect();
     let mut g = Global {
         cwd: std::env::current_dir().unwrap_or_default(),
         plain: false,

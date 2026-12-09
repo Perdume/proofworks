@@ -37,7 +37,7 @@ CRATES=(
   hexguard httpcache httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
-  uritemplate uucode verdiff unorm yamlguard
+  uritemplate uucode verdiff unorm wheeltags yamlguard
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -619,6 +619,21 @@ recipe() {
     py_venv research/verdiff/pep508/requirements.txt
     run research/verdiff/pep508 python3 -I gen.py
     gomod research/round25/ver
+    ;;
+  wheeltags)
+    # packaging 26.3 + pip 26.3: file names, versions, platform and tag
+    # lists, pip --platform lists, and real `pip install --dry-run` picks
+    # from a directory of generated wheels (offline, --no-index).
+    need_python
+    need_net pypi.org files.pythonhosted.org
+    stage research/wheeltags
+    local f
+    for f in versions filenames platforms tags pip check pip_e2e; do
+      expect "crates/wheeltags/tests/data/$f.tsv"
+    done
+    expect crates/wheeltags/src/unicode.rs
+    py_venv research/wheeltags/requirements.txt
+    run research/wheeltags python3 -I gen.py
     ;;
 
   datefmt)

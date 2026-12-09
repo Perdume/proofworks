@@ -11,7 +11,7 @@ server (GitHub), the vendor's documentation is linked instead.
 ## `.gitignore`, `.git/info/exclude`, `core.excludesFile`
 
 - **Reader**: git's wildmatch. globdiff `gitignore` is one line, checked against git 2.56.1;
-  `globdiff list -d gitignore` applies a whole file.
+  `proofkit globdiff list -d gitignore` applies a whole file.
 - **Base**: the directory of the `.gitignore`. A pattern with a `/` at the start or in the
   middle is anchored there; one without (a trailing `/` does not count) matches at any depth
   ([git docs](https://git-scm.com/docs/gitignore#_pattern_format); recorded:
@@ -30,7 +30,7 @@ server (GitHub), the vendor's documentation is linked instead.
 - **Reader**: the `docker build` client and BuildKit: moby/patternmatcher's `ignorefile`
   cleans each line, `patternmatcher` turns it into a Go regular expression (`*`, `?`, `**`,
   bracket expressions passed to Go's regexp), then fsutil walks the context.
-  globdiff models it: `globdiff list -d dockerignore -f .dockerignore PATH...`.
+  globdiff models it: `proofkit globdiff list -d dockerignore -f .dockerignore PATH...`.
 - **Base**: the root of the build context, for every pattern. Leading and trailing `/` are
   dropped. A pattern without `/` therefore matches **at the root only**: `*.log` excludes
   `a.log` and sends `sub/a.log`; `**/*.log` reaches every level (recorded:
@@ -129,7 +129,7 @@ server (GitHub), the vendor's documentation is linked instead.
 
 - **Reader**: GitHub's server: the pattern becomes a Go regular expression (`*` →
   `[^/]*`, `**` → `.*`, `**/` → `.*/?`, `?` `+` `[]` `\x` kept, the rest literal,
-  anchored `^…$`). `globdiff -d gha` reproduces the answers recorded on github.com
+  anchored `^…$`). `proofkit globdiff -d gha` reproduces the answers recorded on github.com
   (1,247 runs). Rules from the
   [workflow syntax docs](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onpushpull_requestpull_request_targetpathspaths-ignore)
   and the [filter pattern cheat sheet](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#filter-pattern-cheat-sheet):
@@ -156,7 +156,7 @@ server (GitHub), the vendor's documentation is linked instead.
   evaluated for tag pushes.
 - **Check**: no dry run. Take the changed file list (`git diff --name-only BASE...HEAD`
   for a pull request, `BEFORE..AFTER` for a push) and run
-  `globdiff list -d gha --filter paths -p PATTERN... FILE...` (exit 0: the workflow runs).
+  `proofkit globdiff list -d gha --filter paths -p PATTERN... FILE...` (exit 0: the workflow runs).
   `--filter branches` / `tags` take ref names (`main`, `v1.2`), one answer each.
 
 ## CODEOWNERS
@@ -172,7 +172,7 @@ server (GitHub), the vendor's documentation is linked instead.
 - A line with a pattern and no owner removes ownership for what it matches.
 - Invalid lines are skipped silently; GitHub highlights them when the CODEOWNERS file is
   viewed, and `gh api repos/OWNER/REPO/codeowners/errors` lists them.
-- **Check**: `codeowners FILE PATH...` gives GitHub's answer next to the gitignore-based
+- **Check**: `proofkit codeowners FILE PATH...` gives GitHub's answer next to the gitignore-based
   one; the `codeowners` crate is checked against
   [hmarr/codeowners](https://github.com/hmarr/codeowners) (5,352 cases).
 
@@ -207,12 +207,12 @@ server (GitHub), the vendor's documentation is linked instead.
   `createFilter` do not:
 
 ```console
-$ globdiff -d picomatch4,picomatch2 'x[!a]' xb
+$ proofkit globdiff -d picomatch4,picomatch2 'x[!a]' xb
 x[!a]  vs  xb
   no     picomatch4    picomatch 4.0.7
   no     picomatch2    picomatch 2.3.2
   => agree
-$ globdiff -d picomatch4,picomatch2 --posix 'x[!a]' xb
+$ proofkit globdiff -d picomatch4,picomatch2 --posix 'x[!a]' xb
 x[!a]  vs  xb
   yes    picomatch4    picomatch 4.0.7
   yes    picomatch2    picomatch 2.3.2
@@ -220,5 +220,5 @@ x[!a]  vs  xb
 ```
 
 - minimatch versions differ too (`?` against an emoji is one character in 11 and two in 10,
-  minimatch 9 and 10 throw on some POSIX classes): `globdiff dialects` lists who bundles
+  minimatch 9 and 10 throw on some POSIX classes): `proofkit globdiff dialects` lists who bundles
   which version, and FINDINGS.md has the cases.

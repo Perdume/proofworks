@@ -3,8 +3,10 @@
 
 use mcpserve::Tool;
 
+pub mod cache;
 pub mod cors;
 pub mod dates;
+pub mod gitconfig;
 pub mod lockfile;
 pub mod matrix;
 pub mod patch;
@@ -14,6 +16,7 @@ pub mod robots;
 pub mod schedule;
 pub mod text;
 pub mod url;
+pub mod wheel;
 
 /// Every tool, in registration order (the order of `tools/list`).
 pub fn all() -> Vec<Tool> {
@@ -25,9 +28,12 @@ pub fn all() -> Vec<Tool> {
     tools.extend(matrix::tools());
     tools.extend(lockfile::tools());
     tools.extend(cors::tools());
+    tools.extend(cache::tools());
     tools.extend(dates::tools());
     tools.extend(url::tools());
     tools.extend(text::tools());
     tools.extend(python::tools());
+    tools.extend(wheel::tools());
+    tools.extend(gitconfig::tools());
     tools
 }

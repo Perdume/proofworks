@@ -9,9 +9,38 @@
 - 모든 바이너리가 같은 명령줄 규칙(`--help`, `--version`, 종료 코드 0/1/2, `--json` JSON Lines)을 따른다: [CLI.md](CLI.md).
 - 아직 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md), 발굴 라운드별 기록은 [PROGRESS.md](PROGRESS.md).
 
-## proofkit: 한 바이너리로 쓰기
+## proofkit: 개발자 도구는 이 바이너리 하나로
 
-[proofkit](crates/proofkit)은 아래 엔진들을 하나의 명령줄 도구로 묶은 제품이다. 값 하나를 넣으면
+[proofkit](crates/proofkit)이 개발자용 도구 전부의 단일 진입점이다. 바이너리 하나를 설치하면
+
+- 저장소의 개발자 도구 65개를 하위 명령으로 쓴다: `proofkit globdiff`, `proofkit lockdiff`, `proofkit cronspec`,
+  `proofkit ignorespec`, `proofkit corsguard`, `proofkit httpcache`, `proofkit yamlguard`, `proofkit datefmt` …
+  (`proofkit list tools`가 전부 보여 준다). 각 도구 바이너리의 코드를 그대로 넣었으므로 옵션·출력·종료 코드가 같고,
+  `make cli`가 도구마다 자기 바이너리와 같은지 확인한다.
+- `proofkit mcp` 하나가 MCP 서버 전부다: proofkit의 파서 검사와 [devfacts](crates/devfacts)의 도구(git 무시 판정,
+  CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS, 날짜 형식, 상대 URL 해석, 텍스트 길이, Python 의존성 줄)를 함께 제공한다.
+- [skill 플러그인](skills/README.md)(`proofworks`)도 이 바이너리 하나와 MCP 서버 하나만 쓴다.
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks proofkit
+claude mcp add proofkit -- proofkit mcp      # Claude Code에 MCP 서버 등록
+proofkit list tools
+```
+
+```console
+$ proofkit globdiff -d minimatch10,gitignore,fnmatch,gha '*.js' src/app.js
+*.js  vs  src/app.js
+  no     minimatch10   minimatch 10.2.6
+  yes    gitignore     gitignore (git 2.56)
+  yes    fnmatch       Python fnmatch.fnmatchcase
+  no     gha           GitHub Actions filter
+  => DIFFER
+```
+
+기존 개별 바이너리(`globdiff`, `lockdiff`, `devfacts` …)는 이미 쓰고 있는 스크립트를 위해 그대로 남겨 두었고,
+크레이트는 라이브러리로 계속 쓸 수 있다. 비개발자용 오프라인 웹 앱(아래 "사무 문서·개인정보")은 proofkit에 넣지 않았다.
+
+proofkit 자체의 검사도 같은 바이너리에 있다. 값 하나를 넣으면
 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 주고,
 `proofkit scan`은 저장소의 파일을 같은 방식으로 검사해 파일과 줄 번호로 알려 준다.
 
@@ -41,24 +70,20 @@ Parsers do not agree on where this URL points.
   ...
 ```
 
-```sh
-cargo install --git https://github.com/Perdume/proofworks proofkit
-proofkit --help
-```
-
 - `scan`: 저장소의 Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정 파일을 git이 보는 대로 훑어, 프로그램마다 다르게 읽는 줄을 보고 (7종). 값은 보고서에 나오지 않고, CI용 출력(`--format github`, `--format sarif`)이 있다
 - `check`: URL, 호스트·IP, 도메인(IDNA), 쿼리 문자열, 쿠키, Content-Type, data: URL, base64, hex, percent, 정수, 실수, JSON, 컨테이너 이미지, 버전 문자열을 실제 파서들이 어떻게 읽는지 비교 (15종)
 - `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
 - `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
 - `mcp`: 같은 검사와 아래 devfacts 도구 전부를 MCP 서버 하나로 제공한다. `claude mcp add proofkit -- proofkit mcp` 한 줄이면 Claude Code가 파서 동작, git·GitHub·cron·npm·Kubernetes·CORS 동작을 추측하지 않고 물어본다. 파일은 프로젝트 루트 아래만 읽고, 파일을 쓰거나 네트워크에 연결하는 도구는 없다
 - `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
+- `<도구>`: 위의 개발자 도구 65개. 옵션은 각 도구의 것이다(`proofkit globdiff --help`)
 
 proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다
 (`scripts/hygiene.sh`의 번들 규칙이 확인한다).
 
-## devfacts: AI 에이전트용 MCP 서버
+## devfacts: proofkit MCP 서버의 프로젝트 도구
 
-[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열·URL 해석·pip 의존성 지정자·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+[devfacts](crates/devfacts)는 AI가 git(무시 규칙과 설정)·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·HTTP 캐시·날짜 형식 문자열·URL 해석·pip 의존성 지정자·wheel 태그·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
 CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
 robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
@@ -69,20 +94,16 @@ npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인
 lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git 기준 판과 작업 트리, 두 판, 두 파일)을 패키지 관리자가 읽는 그대로 요약해 추가·제거·semver 단계별 업그레이드·직접 의존성과
 같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트 같은 변조 신호를 알려 준다(`lockfile_diff`, 엔진 [lockdiff](crates/lockdiff)).
 교차 출처 `fetch()`를 Chrome이 CORS로 막는지(preflight 여부와 이유, 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더, JavaScript가 읽을 수 있는 헤더)도 판정한다(`cors_check`, 엔진 [corsguard](crates/corsguard)).
+응답을 CDN(공유 캐시)과 브라우저(개인 캐시)가 저장하는지, 신선 기간과 그 출처, 몇 초 뒤 같은 요청이 캐시에서 나가는지 재검증되는지(보낼 `If-None-Match`·`If-Modified-Since`)와 그 답이 바뀌는 시점, npm http-cache-semantics·Chromium과 다른 곳도 알려 준다(`http_cache_check`, 엔진 [httpcache](crates/httpcache)).
 상대 URL·리다이렉트가 브라우저(WHATWG)·RFC 3986·Python `urljoin`·Go `net/url`에서 각각 어디로 풀리는지와 그 이유도 답한다(`url_resolve`, 엔진 [urlguard](crates/urlguard)·[uriref](crates/uriref)).
-Python 의존성 줄(PEP 508)과 버전 지정자가 pip에서 받는 버전과 고를 버전, 마커가 주어진 Python·플랫폼에서 참인지와 비교마다 적용된 규칙(`python_version in` 부분 문자열, 문자열 `<`·`>`는 항상 거짓)도 답한다(`python_requirement_check`, 엔진 [verdiff](crates/verdiff)의 `pep508`).
+Python 의존성 줄(PEP 508)과 버전 지정자가 pip에서 받는 버전과 고를 버전, 마커가 주어진 Python·플랫폼에서 참인지와 비교마다 적용된 규칙(`python_version in` 부분 문자열, 문자열 `<`·`>`는 항상 거짓)도 답한다(`python_requirement_check`, 엔진 [verdiff](crates/verdiff)의 `pep508`). wheel이 주어진 Python·머신이나 `pip --platform`에서 설치되는지와 안 되는 이유, 여러 wheel 중 pip가 고르는 것도 답한다(`wheel_compat`, 엔진 [wheeltags](crates/wheeltags)).
 글자 수를 단위마다(UTF-8 바이트·UTF-16·코드 포인트·자소 클러스터·터미널 폭) 세고, X 게시물·SMS·CP949/EUC-KR·MySQL/PostgreSQL/SQL Server/Oracle 컬럼에 들어가는지(오류 코드, 저장 못 하는 문자, 끝 공백 버림)와 한도 안으로 자를 위치(자소 경계, 바이트·JavaScript·Python 인덱스)를 알려 준다(`text_measure`, 엔진 [textmeasure](crates/textmeasure)).
-각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
+git 설정 값이 어느 파일 몇째 줄에서 왔는지(`include`·`includeIf` 포함, 적용되지 않은 `includeIf`의 이유), URL이 `insteadOf`·`pushInsteadOf`로 어디로 바뀌는지, 그 URL에 어떤 credential helper가 실행되는지, 별칭이 git에서 왜 실패하는지도 알려 준다(`gitconfig_explain`, 엔진 [gitconfig](crates/gitconfig)).
+각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·http-cache-semantics·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
 
 devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit mcp` 하나가 proofkit의 파서 검사와 devfacts 도구를 함께
-제공하므로 서버를 둘 등록할 필요가 없다. `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
-
-```sh
-cargo install --git https://github.com/Perdume/proofworks proofkit
-claude mcp add proofkit -- proofkit mcp
-```
-
-아래 skill 플러그인(`proofworks`)을 설치하면 이 proofkit MCP 서버 하나가 함께 등록된다(바이너리는 위 `cargo install`로 설치).
+제공하므로 서버를 둘 등록할 필요가 없다(등록은 위 proofkit 절). `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
+아래 skill 플러그인(`proofworks`)을 설치하면 이 proofkit MCP 서버 하나가 함께 등록된다(바이너리는 `cargo install ... proofkit`으로 설치).
 
 ## Claude Code skill: 추측 대신 도구 실행
 
@@ -118,6 +139,9 @@ claude mcp add proofkit -- proofkit mcp
   RFC·HTML 판정과 실제 라이브러리 12개의 해석을 확인. 허용목록에는 모든 라이브러리가 같은 주소로 읽는 평범한 주소만
   받는 6개 언어 코드(코퍼스 110,618건으로 검증)를 씀
 
+skill이 부르는 도구(`cronspec`, `globdiff`, `lockdiff`, `textmeasure`, `emailguard` …)는 모두 `proofkit <도구>` 하위
+명령으로 들어 있어서, 플러그인과 함께 설치할 바이너리는 proofkit 하나다(생기부 바이트용 `neiscount`만 따로).
+
 ```sh
 claude plugin marketplace add Perdume/proofworks
 claude plugin install proofworks@proofworks
@@ -132,9 +156,11 @@ Claude Code 세션 안에서는 `/plugin install proofworks --marketplace perdum
 56개 도구가 모두 들어 있다. 릴리스를 만드는 방법은 [RELEASING.md](RELEASING.md).
 
 crates.io에는 아직 올리지 않았다(이름 결정 대기, [GAPS.md](GAPS.md) G4). Rust가 있으면 Git에서 바로 설치한다.
+개발자 도구는 proofkit 하나면 된다(`proofkit <도구>`, MCP 서버 `proofkit mcp`). 개별 바이너리도 그대로 설치할 수 있다.
 
 ```sh
-cargo install --git https://github.com/Perdume/proofworks <크레이트>   # 예: tarsync, urlguard, covarr
+cargo install --git https://github.com/Perdume/proofworks proofkit       # 개발자 도구 전부 + MCP 서버
+cargo install --git https://github.com/Perdume/proofworks <크레이트>     # 개별 바이너리, 예: tarsync, csvfix
 ```
 
 라이브러리로 쓸 때:
@@ -146,11 +172,15 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 
 ## 크레이트 목록
 
+아래 "파서 불일치 보안 도구", "개발 환경·인프라 설정", "패키지·버전·SBOM", "웹·API 표준", "코덱·해시·이메일" 표의 CLI와
+covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `proofkit k8sq`). 크레이트는 라이브러리로도 쓴다.
+
 ### 검증된 알고리즘 커널
 
 | 크레이트 | 한 줄 정의 |
 |---|---|
 | [covarr](crates/covarr) | t-wise 커버링 어레이 생성기(PICT 호환 모델). 결과마다 수 초 안에 재검사 가능한 인증서 |
+| [seqcov](crates/seqcov) | 이벤트 순서 테스트 생성기(순서 커버링 배열): 순서 제약, 기존 테스트 유지, 검증기 2종, t=3 v≤30·t=4 v≤16 카탈로그(읽은 최선값보다 작은 후보 14개). SeqCAN(3,11) 탐색 기록 |
 | [sortnet](crates/sortnet) | 2^n 비트슬라이스 정렬망 검증기, SAT 깊이 탐색, SIMD 소형·배치 정렬과 top-k 커널 |
 | [medianet](crates/medianet) | 0-1 원리로 전수 검증한 min/max 커널로 만든 SIMD 메디안 필터(3x3, 5x5, 7x7) |
 | [ramsey](crates/ramsey) | 램지 그래프 검증기, RUP 증명을 남기는 한 정점 확장 탐색, 정규 표지, 대칭 램지 CNF 생성기, DRAT 검사기. R(5,5) 부분 결과의 인증서 |
@@ -218,6 +248,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [purl](crates/purl) | packageurl-go와 바이트 단위로 같은 Package URL 파서·정규화기 |
 | [spdx](crates/spdx) | npm과 같은 SPDX 라이선스 표현식 파서 + 라이선스 만족 판정 |
 | [imgref](crates/imgref) | 컨테이너 이미지 레퍼런스 정규화 + distribution/containerd/ggcr 불일치 탐지 |
+| [wheeltags](crates/wheeltags) | pip과 같은 wheel 호환 판정: 파일 이름·태그 우선순위(manylinux·musllinux·macOS·Windows)와 설치 안 되는 이유. `pip --platform`의 조용한 동작까지 재현 |
 
 ### 웹·API 표준
 
@@ -281,6 +312,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [neiscount](crates/neiscount) | 학교생활기록부 글자수 엔진: 나이스 바이트(기재요령 각주대로 한글 3·영문·숫자 1·엔터 1), 학교급·학년도별 영역 한도(2024 고, 2025·2026 초·중·고), 한도에 맞춰 문장 끝에서 자르기, 기재요령이 금지한 표현 16개 범주(공인어학시험·교외대회·대학명·부모 직업 등)를 근거 쪽수와 함께 찾음. 규칙은 학년도별 데이터 파일 |
 | [saenggibu](crates/saenggibu) | **생기부 점검기**: 학교생활기록부 문장의 나이스 바이트를 영역 한도와 비교하고 기재요령이 금지한 표현에 밑줄과 근거 쪽수를 다는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/saenggibu/dist/saenggibu.html)) + CLI. 한도에 맞춰 문장 끝에서 자르기, 반 전체 엑셀·CSV를 점검해 문제 칸을 칠하고 메모를 단 결과 엑셀. 규칙은 학년도마다 바뀌므로 화면의 학년도를 확인 |
 | [fname](crates/fname) | 파일 이름 규칙 엔진: 윈도우·맥·리눅스·OneDrive가 받지 않는 이름(예약어 `CON.txt`, 끝의 `.`, 금지 문자, 길이)을 출처 단 표로 검사, 찾아 바꾸기(`*`·`?`)·번호·날짜·복사 흔적 지우기·명단 틀 `{학번}_{이름}` 규칙 줄, 한국어 이름 명단 짝짓기(가장 긴 일치, 경계, 동명이인은 "확인 필요"), 겹치지 않고 순환(a→b, b→a)도 임시 이름으로 푸는 바꾸기 계획과 정확한 되돌리기. 이름을 직접 바꾸지는 않음 |
+| [renamer](crates/renamer) | **파일 이름 일괄 정리**: 걷은 과제·사진·스캔 서류의 이름을 규칙 줄(복사본 표시 지우기, 찾아 바꾸기, 번호, 찍은 날짜, 공백 정리), 엑셀 대응표(옛 이름 → 새 이름), 명단 틀(`{학번}_{이름}_{과제}`, 엑셀 명렬표에서)대로 한꺼번에 바꾸고, 미리 보기에서 겹침·명단에 없음·확인 필요·과제를 안 낸 사람을 짚는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/renamer/dist/renamer.html)) + CLI. 크롬·엣지는 고른 폴더에서 바로 바꾸고(맞바꾸기는 임시 이름을 거침) 되돌리기 목록(.csv)으로 되돌림, 다른 브라우저는 이름 바꾼 사본 zip. 엔진 fname·xlsxread·jpegmeta·zipkit·hanenc, 앱 경로 계획이 fname과 같음을 확인 |
 | [sheetmap](crates/sheetmap) | **양식 변환 규칙** 엔진: 주문서를 택배·마켓 업로드 양식으로 바꾸는 레시피(버전 있는 JSON: 출력 열마다 단계, 취소 줄 빼기·한 칸 여러 상품 펼치기·중복 빼기·정렬). 전화(+82·빠진 0·전각)·우편번호 5자리·날짜(오전/오후·엑셀 일련번호)·숫자 정리, 못 고친 값은 그대로 두고 알림, 레시피를 한국어로 설명. 파이썬 2차 구현과 400만 입력 일치 |
 | [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
 | [wdiff](crates/wdiff) | 한국어 문서 비교 엔진: 계약서·규정 두 판에서 바뀐 곳을 어절·글자 단위로 짚고(`30일 → 60일`, `9,400,000원 → 9,900,000원`) 금액·날짜·기간·비율·조항 번호 변경을 따로 표시. 문단 patience 정렬 → 어절 Myers → 글자 차이, 옮긴 문단(번호 바뀐 조항 포함), 띄어쓰기·숫자 표기만 바뀐 곳 거르기. 100쪽 25 ms |
@@ -292,6 +324,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [vidshrink](crates/vidshrink) | **동영상 용량 줄이기**: 휴대폰 동영상을 과제·공모전·보험 청구·메신저의 "n MB 이하"에 맞게. 브라우저 WebCodecs로 다시 압축(H.264)하고 소리(AAC)는 다시 압축하지 않고 원본 그대로 복사, 세로 영상의 회전과 장면 시각(가변 프레임 포함)을 지키는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/vidshrink/dist/vidshrink.html)) + 계획·점검 CLI. 아이폰 HEVC는 브라우저가 풀 수 있을 때만, ffprobe·ffmpeg로 검증 |
 | [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
 | [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
+| [pdftext](crates/pdftext) | PDF **글자·표 꺼내기** 엔진: 내용 스트림을 해석해 글자마다 유니코드·위치·크기·방향(ToUnicode, UniKS·CP949(UHC) 같은 미리 정의된 CMap, Differences, 표준 14 글꼴 폭), 줄·낱말, 테두리 선 격자와 정렬선으로 표 칸 되살리기(병합 칸은 span). 한컴 겹쳐 찍기 제거(목차 점선은 유지), 대응 없는 코드는 지어내지 않고 개수만. 가린 PDF 검사용 칠하기 기록(maskcheck 판정 P33 15/15). 정답 1,441/1,441, 표 칸 100%, 공개 한컴 PDF 234쪽 pdftotext와 글자 99.99% 이상, 네이티브 550만·wasm 520만 글자/초. `no_std`·wasm |
 | [lockkit](crates/lockkit) | 암호를 **아는** 파일 열기·걸기 엔진: 엑셀·워드·파워포인트(MS-OFFCRYPTO Agile·Standard 열기, 엑셀 2010+ 방식 AES-256·SHA-512 10만 회·HMAC 걸기), 압축파일 WinZip AES(AE-1·AE-2 열기·걸기, 옛 ZipCrypto 열기), PDF 표준 보안 R2~R6(RC4·AES-128·AES-256 열기, AES-256·AES-128 걸기, pdfpages 암호 훅). AES·SHA-1/2·MD5·RC4·HMAC·PBKDF2 직접 구현(FIPS·RFC 시험값 307개). MS 오피스·LibreOffice·libarchive·Info-ZIP·pypdf가 만든 파일을 열고, 엔진이 건 파일을 LibreOffice·poppler·pypdf가 연다. 암호 추측·복구·권한 제한 벗기기는 하지 않음. wasm32에서 SHA-512 10만 회 36~47 ms. `no_std`·wasm |
 | [photosort](crates/photosort) | **사진 정리**: 휴대폰·카메라·카톡·캡처에서 모인 사진과 동영상을 찍은 시각(EXIF·HEIC·아이폰 MOV·MP4·파일 이름·수정 시각, 근거 표시)으로 `2026-03-02_143015.jpg`처럼 이름 짓고 연/월 폴더로 나누고, 똑같은 파일(SHA-256)과 비슷한 사진(돌려도 찾는 dHash)을 골라 남길 것을 고른 뒤 정리된 사본을 ZIP으로(크롬은 폴더에 바로) 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/photosort/dist/photosort.html)) + CLI. 원본은 건드리지 않음, Pillow·ffprobe로 검증 |
 | [maskcheck](crates/maskcheck) | **가린 사진·PDF가 정말 가려졌나** 판정 엔진: 사진 상자가 불투명인지(JPEG 잡음 문턱 1.3), 아니면 반투명·모자이크(블록 크기)·흐림인지, 손대지 않은 상자 찾기, 가리기 전 EXIF 썸네일 대조. PDF 칠하기 기록에서 덮개 밑 글자·반투명 덮개·그림 위 덮개(픽셀 남음)·가린 스캔 위 OCR 글자층·적용 안 한 Redact, 증분 저장 이전 판(difflib와 같은 단계). 숨은 글자는 돌려주지 않고 자리와 개수만. P32·P33 고정 파일 17/17, 카드 100장 불투명 판정 1,100/1,100. `no_std`·wasm |
@@ -328,6 +361,10 @@ AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`]
 #### 사진 정리
 
 흩어진 사진 폴더를 정리할 때 [`apps/photosort/dist/photosort.html`](apps/photosort/dist/photosort.html)을 내려받아 더블클릭하고 사진 폴더를 끌어다 놓는다(파일 여러 개도 된다). 인터넷이 없어도 되고 사진은 그 컴퓨터 밖으로 나가지 않는다. 표에서 파일마다 새 이름(`2026/03/2026-03-02_143015.jpg`)과 찍은 시각의 근거(사진 정보, 동영상 정보, 파일 이름, 수정한 시각)를 확인하고, 폴더 나누기와 비슷한 사진 기준을 고른다. 똑같은 파일은 하나만 넣고, 비슷한 사진 묶음은 미리보기를 보며 남길 것을 고르거나 "추천만 넣기"를 누른다. **zip 받기**를 누르면 정리된 사본과 `정리 목록.csv`가 든 ZIP이 내려받아지고 원본은 그대로다(크롬·엣지는 폴더에 바로 쓸 수도 있다). 명령줄에서는 `photosort zip 사진폴더 -o 정리.zip`.
+
+#### 파일 이름 한꺼번에 바꾸기
+
+걷은 과제나 사진 이름을 맞출 때 [`apps/renamer/dist/renamer.html`](apps/renamer/dist/renamer.html)을 내려받아 더블클릭한다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 크롬·엣지에서는 **폴더 고르기**로 폴더를 고르고, 다른 브라우저는 파일을 끌어다 놓는다. "명단대로 과제 이름 맞추기"를 누르고 명렬표(.xlsx나 CSV)와 과제 이름을 넣으면 `10202_이민수_독후감.hwp`처럼 바뀔 이름이 표로 나오고, 겹치는 이름(`_2`), 명단에 없는 파일, 두 사람이 다 맞아 확인이 필요한 파일, **과제를 안 낸 사람**이 따로 보인다. 엑셀 대응표(옛 이름, 새 이름 두 열), 번호·찍은 날짜 붙이기, 복사본 표시 지우기도 규칙 줄로 쌓는다. **이름 바꾸기**를 누르면 되돌리기 목록(.csv)을 먼저 내려받고 그 폴더에서 이름을 바꾸며, "방금 바꾼 것 되돌리기"나 나중에 그 목록으로 원래 이름을 되찾는다. 다른 브라우저는 이름 바꾼 사본 zip을 받는다(원본은 그대로). 명령줄에서는 `renamer plan 요청.json 폴더`, `renamer apply 요청.json 폴더 -o 되돌리기.csv`, `renamer undo 되돌리기.csv 폴더 --apply`.
 
 #### 엑셀 여러 개를 한 표로
 

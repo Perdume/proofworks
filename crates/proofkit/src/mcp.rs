@@ -18,10 +18,9 @@
 //! After them the server registers every read-only tool of the `devfacts`
 //! crate (`gitignore_check`, `codeowners_lookup`, `cron_schedule`,
 //! `lockfile_diff`, `cors_check` and the rest; [`devfacts::tools::all`]), so
-//! one server answers both kinds of question. devfacts tools that write files
-//! (`patch_apply`) are not registered here; `devfacts mcp` serves them. A devfacts tool that reads the project
-//! takes a `root` argument; when a call leaves it out, the server passes its
-//! own root, so `--root` means the same directory for every tool.
+//! one server answers both kinds of question. A devfacts tool that reads the
+//! project takes a `root` argument; when a call leaves it out, the server
+//! passes its own root, so `--root` means the same directory for every tool.
 //!
 //! What the server can touch is small on purpose. `scan_files` checks files
 //! below one directory, the root, and refuses a path that leads out of it;

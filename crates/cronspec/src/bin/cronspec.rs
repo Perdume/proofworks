@@ -51,7 +51,7 @@ struct Args {
 }
 
 fn parse_args() -> Result<Args, String> {
-    let mut it = std::env::args().skip(1);
+    let mut it = cli::args().skip(1);
     let cmd = it.next().ok_or("missing command")?;
     let mut a = Args { cmd, dialects: None, zone: None, from: None, n: 10, years: 2, policy: None, crontab: None, tsv: false, fail_on: Some(Severity::Warning), exprs: Vec::new() };
     while let Some(x) = it.next() {
@@ -117,9 +117,9 @@ fn zone(a: &Args) -> Result<Zone, String> {
     }
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    if std::env::args().len() < 2 {
+    if cli::args().len() < 2 {
         cli::stdin_or_usage(USAGE);
     }
     let a = match parse_args() {
