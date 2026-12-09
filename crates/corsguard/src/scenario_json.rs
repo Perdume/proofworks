@@ -20,10 +20,9 @@ fn header_pairs(v: Option<&Json>, what: &str) -> Result<Vec<(String, String)>, S
                 _ => Err(format!("{what}: each header is a [name, value] pair of strings")),
             })
             .collect(),
-        Some(Json::Obj(o)) => o
-            .iter()
-            .map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string())).ok_or_else(|| format!("{what}: header values are strings")))
-            .collect(),
+        Some(Json::Obj(o)) => {
+            o.iter().map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string())).ok_or_else(|| format!("{what}: header values are strings"))).collect()
+        }
         _ => Err(format!("{what}: expected [[name, value], ...] or {{name: value}}")),
     }
 }
@@ -34,8 +33,9 @@ fn exchange(v: Option<&Json>, what: &str) -> Result<Option<Exchange>, String> {
         Some(e @ Json::Obj(_)) => {
             let status = match e.get("status") {
                 None => 200,
-                Some(n) => n.as_f64().filter(|n| *n >= 100.0 && *n <= 999.0 && *n == (*n as i64) as f64).ok_or_else(|| format!("{what}.status: 100..999"))?
-                    as u16,
+                Some(n) => {
+                    n.as_f64().filter(|n| *n >= 100.0 && *n <= 999.0 && *n == (*n as i64) as f64).ok_or_else(|| format!("{what}.status: 100..999"))? as u16
+                }
             };
             Ok(Some(Exchange { status, headers: header_pairs(e.get("headers"), what)? }))
         }
@@ -211,12 +211,8 @@ impl Verdict {
                     self.network
                         .iter()
                         .map(|n| {
-                            let mut f = vec![
-                                ("hop", Json::Num(n.hop as f64)),
-                                ("method", s(n.method.clone())),
-                                ("url", s(n.url.clone())),
-                                ("origin", opt(&n.origin)),
-                            ];
+                            let mut f =
+                                vec![("hop", Json::Num(n.hop as f64)), ("method", s(n.method.clone())), ("url", s(n.url.clone())), ("origin", opt(&n.origin))];
                             if n.preflight {
                                 f.push(("access-control-request-method", opt(&n.request_method)));
                                 f.push(("access-control-request-headers", opt(&n.request_headers)));
@@ -231,7 +227,9 @@ impl Verdict {
                 Json::Arr(
                     self.steps
                         .iter()
-                        .map(|st| obj(vec![("hop", Json::Num(st.hop as f64)), ("step", s(st.name)), ("ok", Json::Bool(st.passed)), ("detail", s(st.detail.clone()))]))
+                        .map(|st| {
+                            obj(vec![("hop", Json::Num(st.hop as f64)), ("step", s(st.name)), ("ok", Json::Bool(st.passed)), ("detail", s(st.detail.clone()))])
+                        })
                         .collect(),
                 ),
             ),

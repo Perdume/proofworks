@@ -154,6 +154,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [httpdate](crates/httpdate) | RFC 9110 HTTP-date 파서·포매터 |
 | [ipcanon](crates/ipcanon) | 엄격한 IPv4/IPv6·CIDR 파서 + RFC 5952 정준 텍스트 |
 | [punycode](crates/punycode) | RFC 3492 Punycode(IDN `xn--`) 변환, 오버플로 검사 |
+| [corsguard](crates/corsguard) | 요청과 응답 헤더만으로 Chromium과 같게 CORS 판정(preflight·리다이렉트·읽을 수 있는 헤더): 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더 |
 
 ### 코덱·해시·이메일
 

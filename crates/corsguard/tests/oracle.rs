@@ -67,8 +67,8 @@ fn check_result(id: &str, which: &str, v: &Verdict, result: &Json, console: &Jso
         }
         (o, _) => errs.push(format!("{id} {which}: corsguard {}, Chromium {}", short(o), Json::Arr(r.to_vec()).dump())),
     }
-    if console.is_some() {
-        errs.push(format!("{id} {which}: Chromium printed a CORS message, corsguard none: {}", console.unwrap()));
+    if let Some(m) = console {
+        errs.push(format!("{id} {which}: Chromium printed a CORS message, corsguard none: {m}"));
     }
 }
 

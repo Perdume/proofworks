@@ -325,7 +325,10 @@ pub enum Outcome {
     NetworkError(String),
     /// The scenario stops before an answer: this hop's preflight response or
     /// response was not given.
-    Incomplete { hop: usize, needs: &'static str },
+    Incomplete {
+        hop: usize,
+        needs: &'static str,
+    },
 }
 
 /// Something worth knowing that is not a failure (or explains one).
@@ -453,12 +456,8 @@ fn prepare(s: &Scenario) -> Result<(Prepared, HeaderList), String> {
             }
         }
     }
-    let prepared = Prepared {
-        method,
-        headers: list.entries.iter().map(|(n, v)| (from_latin1(n), from_latin1(v))).collect(),
-        dropped,
-        implied_content_type: implied,
-    };
+    let prepared =
+        Prepared { method, headers: list.entries.iter().map(|(n, v)| (from_latin1(n), from_latin1(v))).collect(), dropped, implied_content_type: implied };
     Ok((prepared, list))
 }
 
@@ -534,8 +533,7 @@ fn potentially_trustworthy(o: &Origin) -> bool {
         Origin::Opaque => true,
         Origin::Tuple { scheme, host, .. } => {
             scheme == "https"
-                || matches!(AddressSpace::of_host(host), Some(AddressSpace::Loopback))
-                    && !matches!(host, url::Host::Domain(d) if d.ends_with(".local"))
+                || matches!(AddressSpace::of_host(host), Some(AddressSpace::Loopback)) && !matches!(host, url::Host::Domain(d) if d.ends_with(".local"))
         }
     }
 }
@@ -664,15 +662,7 @@ impl Session {
             let msg = format!("Request cannot be constructed from a URL that includes credentials: {url}");
             return fail(origin.serialize(), prepared, Outcome::InvalidRequest(msg));
         }
-        let mut run = Run {
-            s,
-            origin: origin.clone(),
-            initial: url.serialize(),
-            steps: Vec::new(),
-            notes: Vec::new(),
-            network: Vec::new(),
-            cache: Vec::new(),
-        };
+        let mut run = Run { s, origin: origin.clone(), initial: url.serialize(), steps: Vec::new(), notes: Vec::new(), network: Vec::new(), cache: Vec::new() };
         for (n, why) in &prepared.dropped {
             run.note(0, format!("fetch() drops the {n} header without an error: {why}"));
         }
@@ -756,7 +746,7 @@ impl Session {
                         && (e.methods.iter().any(|m| m.as_slice() == method.as_bytes())
                             || is_safelisted_method(&method)
                             || (!e.credentials && e.methods.iter().any(|m| m.as_slice() == b"*")))
-                                && ((!e.credentials
+                        && ((!e.credentials
                             && e.headers.iter().any(|h| h.as_slice() == b"*")
                             // The cache always applies the non-wildcard rule:
                             // `*` does not cover Authorization here.
@@ -873,9 +863,7 @@ impl Session {
                     }
                     tainted = true;
                 }
-                let new_method = if (matches!(resp.status, 301 | 302) && method == "POST")
-                    || (resp.status == 303 && method != "GET" && method != "HEAD")
-                {
+                let new_method = if (matches!(resp.status, 301 | 302) && method == "POST") || (resp.status == 303 && method != "GET" && method != "HEAD") {
                     "GET".to_string()
                 } else {
                     method.clone()
@@ -926,7 +914,7 @@ impl Session {
 
     /// The preflight response checks, in Chromium's order. `Ok(Some)` is the
     /// cache entry to store.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, clippy::result_large_err)]
     fn preflight(
         &self,
         run: &mut Run<'_>,
@@ -1054,13 +1042,18 @@ impl Session {
                 "`Access-Control-Allow-Headers: *` lets Authorization through in Chromium 158 (CorsNonWildcardRequestHeadersSupport is off); the Fetch standard and Firefox require listing `Authorization` explicitly",
             );
         }
-        run.step(hop, "preflight: headers allowed", true, if wildcard {
+        run.step(
+            hop,
+            "preflight: headers allowed",
+            true,
+            if wildcard {
                 "`*`".to_string()
             } else if unsafe_h.is_empty() {
                 "none needed".to_string()
             } else {
                 needed_headers(unsafe_h)
-            });
+            },
+        );
         run.cache.push(CacheInfo { hop, max_age });
         if max_age.seconds == 0 {
             return Ok(None);
@@ -1141,7 +1134,7 @@ fn readable(run: &mut Run<'_>, hop: usize, resp: &Exchange, rh: &ResponseHeaders
     let mut exposed = Vec::new();
     let mut hidden = Vec::new();
     let expose = headers::parse_expose_list(rh.get("access-control-expose-headers").as_deref());
-    if cors && expose.is_err() {
+    if cors && expose.is_none() {
         run.note(hop, "Access-Control-Expose-Headers does not parse (names separated by commas only): it exposes nothing");
     }
     let list = expose.unwrap_or_default();

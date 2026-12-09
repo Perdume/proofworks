@@ -153,12 +153,8 @@ impl CorsError {
             ),
             PreflightInvalidStatus => String::from("It does not have HTTP ok status."),
             PreflightDisallowedRedirect => String::from("Redirect is not allowed for a preflight request."),
-            InvalidAllowMethodsPreflightResponse => {
-                String::from("Cannot parse Access-Control-Allow-Methods response header field in preflight response.")
-            }
-            InvalidAllowHeadersPreflightResponse => {
-                String::from("Cannot parse Access-Control-Allow-Headers response header field in preflight response.")
-            }
+            InvalidAllowMethodsPreflightResponse => String::from("Cannot parse Access-Control-Allow-Methods response header field in preflight response."),
+            InvalidAllowHeadersPreflightResponse => String::from("Cannot parse Access-Control-Allow-Headers response header field in preflight response."),
             MethodDisallowedByPreflightResponse => format!("Method {h} is not allowed by Access-Control-Allow-Methods in preflight response."),
             HeaderDisallowedByPreflightResponse => {
                 format!("Request header field {h} is not allowed by Access-Control-Allow-Headers in preflight response.")

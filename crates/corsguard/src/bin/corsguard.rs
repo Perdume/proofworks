@@ -72,11 +72,11 @@ fn status(v: Option<String>) -> Option<u16> {
 }
 
 fn main() -> ExitCode {
-    let mut sc = Scenario::default();
-    sc.method = "GET".into();
+    let mut sc = Scenario { method: "GET".into(), ..Scenario::default() };
     let (mut origin, mut url) = (None, None);
     let (mut pre_status, mut res_status) = (None, None);
-    let (mut pre_h, mut res_h): (Vec<(String, String)>, Vec<(String, String)>) = (Vec::new(), Vec::new());
+    let mut pre_h: Vec<(String, String)> = Vec::new();
+    let mut res_h: Vec<(String, String)> = Vec::new();
     let (mut scenario_file, mut session, mut json_out, mut req_only) = (None, false, false, false);
     let mut target_space = None;
     let mut args = std::env::args().skip(1);
@@ -85,9 +85,8 @@ fn main() -> ExitCode {
             Some((f, v)) if f.starts_with("--") => (f.to_string(), Some(v.to_string())),
             _ => (a.clone(), None),
         };
-        let mut val = |name: &str| -> Result<String, ExitCode> {
-            inline.clone().or_else(|| args.next()).ok_or_else(|| usage(&format!("option '{name}' needs a value")))
-        };
+        let mut val =
+            |name: &str| -> Result<String, ExitCode> { inline.clone().or_else(|| args.next()).ok_or_else(|| usage(&format!("option '{name}' needs a value"))) };
         macro_rules! v {
             () => {
                 match val(&flag) {
@@ -341,7 +340,17 @@ fn print_fixes(w: &mut impl Write, fixes: &[Fix]) {
     let mut last = "";
     for f in fixes {
         if f.on != last {
-            let _ = writeln!(w, "  fix ({})", if f.on == "page" { "page" } else if f.on == "preflight" { "preflight response" } else { "response" });
+            let _ = writeln!(
+                w,
+                "  fix ({})",
+                if f.on == "page" {
+                    "page"
+                } else if f.on == "preflight" {
+                    "preflight response"
+                } else {
+                    "response"
+                }
+            );
             last = f.on;
         }
         let line = if f.header.starts_with('(') {
@@ -428,4 +437,3 @@ fn print_requirements(w: &mut impl Write, s: &Scenario, v: &Verdict, fixes: &[Fi
         let _ = writeln!(w, "  note           {}", n.text);
     }
 }
-

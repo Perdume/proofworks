@@ -86,11 +86,7 @@ pub fn forbidden_reason(name: &[u8], value: &[u8]) -> Option<&'static str> {
         return Some("names starting with Sec- are forbidden request headers");
     }
     if FORBIDDEN.iter().any(|f| f.as_bytes() == n.as_slice()) {
-        return Some(if n == b"user-agent" {
-            "forbidden request header in Chromium (the Fetch standard allows it)"
-        } else {
-            "forbidden request header"
-        });
+        return Some(if n == b"user-agent" { "forbidden request header in Chromium (the Fetch standard allows it)" } else { "forbidden request header" });
     }
     if matches!(n.as_slice(), b"x-http-method" | b"x-http-method-override" | b"x-method-override") {
         for m in value.split(|&c| c == b',') {
@@ -161,10 +157,7 @@ fn mime_essence(v: &[u8]) -> Option<Vec<u8>> {
 pub fn is_safelisted_content_type(value: &[u8]) -> bool {
     let v = lower(value);
     !v.iter().any(|&c| is_cors_unsafe_byte(c))
-        && matches!(
-            mime_essence(&v).as_deref(),
-            Some(b"application/x-www-form-urlencoded" | b"multipart/form-data" | b"text/plain")
-        )
+        && matches!(mime_essence(&v).as_deref(), Some(b"application/x-www-form-urlencoded" | b"multipart/form-data" | b"text/plain"))
 }
 
 /// Fetch's "simple range header value" as Chromium checks it: exactly
@@ -422,9 +415,9 @@ fn split_quoted(v: &[u8]) -> Vec<&[u8]> {
 
 /// Blink's `Access-Control-Expose-Headers` parser: tokens separated by commas
 /// with optional spaces/tabs; any other character anywhere empties the whole
-/// list. Names are lower-cased.
-pub fn parse_expose_list(value: Option<&[u8]>) -> Result<Vec<String>, ()> {
-    let Some(v) = value else { return Ok(Vec::new()) };
+/// list (`None`). Names are lower-cased.
+pub fn parse_expose_list(value: Option<&[u8]>) -> Option<Vec<String>> {
+    let Some(v) = value else { return Some(Vec::new()) };
     let mut out: Vec<String> = Vec::new();
     let mut i = 0;
     let sp = |c: u8| c == b' ' || c == b'\t';
@@ -439,14 +432,14 @@ pub fn parse_expose_list(value: Option<&[u8]>) -> Result<Vec<String>, ()> {
             continue;
         }
         if i == v.len() {
-            return Ok(out);
+            return Some(out);
         }
         let s = i;
         while i < v.len() && v[i] <= 0x7f && is_tchar(v[i]) {
             i += 1;
         }
         if i == s {
-            return Err(());
+            return None;
         }
         let name = from_latin1(&lower(&v[s..i]));
         if !out.contains(&name) {
@@ -456,18 +449,17 @@ pub fn parse_expose_list(value: Option<&[u8]>) -> Result<Vec<String>, ()> {
             i += 1;
         }
         if i == v.len() {
-            return Ok(out);
+            return Some(out);
         }
         if v[i] != b',' {
-            return Err(());
+            return None;
         }
         i += 1;
     }
 }
 
 /// CORS-safelisted response header names (readable without Expose-Headers).
-pub const SAFELISTED_RESPONSE: [&str; 7] =
-    ["cache-control", "content-language", "content-length", "content-type", "expires", "last-modified", "pragma"];
+pub const SAFELISTED_RESPONSE: [&str; 7] = ["cache-control", "content-language", "content-length", "content-type", "expires", "last-modified", "pragma"];
 
 /// How long Chromium caches a preflight result, from `Access-Control-Max-Age`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -548,8 +540,8 @@ mod tests {
     fn lists() {
         assert_eq!(parse_allow_list(Some(b" PUT ,, GET,"), false), Ok(vec![b"PUT".to_vec(), b"GET".to_vec()]));
         assert_eq!(parse_allow_list(Some(b"PU T"), false), Err(b"PU T".to_vec()));
-        assert_eq!(parse_expose_list(Some(b",a, B ,")), Ok(vec!["a".into(), "b".into()]));
-        assert_eq!(parse_expose_list(Some(b"a b")), Err(()));
+        assert_eq!(parse_expose_list(Some(b",a, B ,")), Some(vec!["a".into(), "b".into()]));
+        assert_eq!(parse_expose_list(Some(b"a b")), None);
         assert_eq!(parse_max_age(Some(b"+5")).seconds, 5);
         assert_eq!(parse_max_age(Some(b"-1")).seconds, 0);
         assert_eq!(parse_max_age(Some(b"86400")).seconds, 7200);

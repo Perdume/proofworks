@@ -590,13 +590,7 @@ impl AddressSpace {
                 let m = |net: u32, bits: u32| (a >> (32 - bits)) == (net >> (32 - bits));
                 Some(if *a == 0 || m(0x7f00_0000, 8) {
                     Loopback
-                } else if m(0x0a00_0000, 8)
-                    || m(0xac10_0000, 12)
-                    || m(0xc0a8_0000, 16)
-                    || m(0xa9fe_0000, 16)
-                    || m(0x0000_0000, 8)
-                    || m(0x6440_0000, 10)
-                {
+                } else if m(0x0a00_0000, 8) || m(0xac10_0000, 12) || m(0xc0a8_0000, 16) || m(0xa9fe_0000, 16) || m(0x0000_0000, 8) || m(0x6440_0000, 10) {
                     Local
                 } else {
                     Public

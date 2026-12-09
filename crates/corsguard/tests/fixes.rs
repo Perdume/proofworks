@@ -97,7 +97,9 @@ fn requirements_make_the_request_readable() {
             bad.push(format!("{}: {:?}", c.id, got.outcome));
         }
     }
-    println!("requirements: {checked} cross-origin requests readable with exactly the required headers ({same_origin} same-origin, {invalid} invalid, {insecure} from an insecure public page to a more private address space, which no header fixes)");
+    println!(
+        "requirements: {checked} cross-origin requests readable with exactly the required headers ({same_origin} same-origin, {invalid} invalid, {insecure} from an insecure public page to a more private address space, which no header fixes)"
+    );
     assert!(bad.is_empty(), "{} cases not readable:\n{}", bad.len(), bad[..bad.len().min(10)].join("\n"));
 }
 
@@ -117,8 +119,7 @@ fn fixes_repair_blocked_responses() {
         }
         blocked += 1;
         let mut rounds = 0;
-        loop {
-            let Outcome::Blocked(b) = &v.outcome else { break };
+        while let Outcome::Blocked(b) = &v.outcome {
             if b.fixes.is_empty() || b.fixes.iter().all(|f| f.header == "(secure context)") {
                 *unfixable.entry(b.error.name().to_string()).or_default() += 1;
                 break;
@@ -129,9 +130,6 @@ fn fixes_repair_blocked_responses() {
                 break;
             }
             let fixes = b.fixes.clone();
-            if std::env::var("FIXDEBUG").as_deref() == Ok(c.id.as_str()) {
-                eprintln!("round {rounds}: hop {} {} {:?} {:?}\n  fixes {:?}", b.hop, b.stage, b.error, b.message, fixes);
-            }
             apply(&mut s, &fixes);
             let next = evaluate(&s);
             if let (Outcome::Blocked(nb), Outcome::Blocked(ob)) = (&next.outcome, &v.outcome) {
