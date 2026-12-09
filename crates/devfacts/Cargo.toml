@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 homepage = "https://github.com/Perdume/proofworks/tree/main/crates/devfacts"
 publish = false
-keywords = ["mcp", "gitignore", "codeowners", "editorconfig", "ai"]
+keywords = ["mcp", "gitignore", "codeowners", "patch", "ai"]
 categories = ["command-line-utilities", "development-tools"]
 
 # devfacts bundles engine crates of this workspace behind one MCP server. It
@@ -25,6 +25,8 @@ jcs = { path = "../jcs", version = "=0.1.0" }
 ignorespec = { path = "../ignorespec", version = "=0.1.0" }
 codeowners = { path = "../codeowners", version = "=0.1.0" }
 ecfg = { path = "../ecfg", version = "=0.1.0" }
+# patches (src/tools/patch.rs)
+patchguard = { path = "../patchguard", version = "=0.1.0" }
 
 [[bin]]
 name = "devfacts"

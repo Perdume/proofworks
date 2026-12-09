@@ -3,11 +3,13 @@
 
 use mcpserve::Tool;
 
+pub mod patch;
 pub mod repo;
 
 /// Every tool, in registration order (the order of `tools/list`).
 pub fn all() -> Vec<Tool> {
     let mut tools = Vec::new();
     tools.extend(repo::tools());
+    tools.extend(patch::tools());
     tools
 }
