@@ -116,6 +116,8 @@ def page(wasm_b64, stamp, standalone):
         # inline code must not close its own element early
         assert "</script" not in value.lower() and "</style" not in value.lower(), key
         html = html.replace(key, value)
+    # the artifact server refuses a literal U+FFFD; write "\\uFFFD" in JS instead
+    assert "\ufffd" not in html, "U+FFFD in the page sources"
     assert html.startswith("<!DOCTYPE html>\n")
     html = html.replace("<!DOCTYPE html>\n", "<!DOCTYPE html>\n" + stamp + "\n", 1)
     return html.replace("\r\n", "\n")
