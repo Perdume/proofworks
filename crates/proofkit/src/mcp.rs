@@ -23,12 +23,12 @@
 //! has a masked preview, and the map that would turn numbered placeholders
 //! back into values is not kept.
 //!
-//! After them the server registers every tool of the `devfacts` crate
-//! (`gitignore_check`, `codeowners_lookup`, `cron_schedule`, `lockfile_diff`,
-//! `cors_check` and the rest; [`devfacts::tools::all`]), so one server
-//! answers both kinds of question. A devfacts tool that reads the project
-//! takes a `root` argument; when a call leaves it out, the server passes its
-//! own root, so `--root` means the same directory for every tool.
+//! After them the server registers every read-only tool of the `devfacts`
+//! crate (`gitignore_check`, `codeowners_lookup`, `cron_schedule`,
+//! `lockfile_diff`, `cors_check` and the rest; [`devfacts::tools::all`]), so
+//! one server answers both kinds of question. A devfacts tool that reads the
+//! project takes a `root` argument; when a call leaves it out, the server
+//! passes its own root, so `--root` means the same directory for every tool.
 //!
 //! What the server can touch is small on purpose. `scan_files` checks files
 //! below one directory, the root, and refuses a path that leads out of it;
@@ -38,7 +38,9 @@
 //! result.) No tool writes a file or opens a connection; the one program a
 //! tool runs is `git`, read-only, when `lockfile_diff` reads a lockfile at a
 //! revision. Values from `.env`, CSV and JSON files on disk never reach a
-//! result of `scan_files`: its caller cannot ask for them.
+//! result of `scan_files`: its caller cannot ask for them. devfacts tools
+//! that write files (`patch_apply`) are not registered here ([`served`]);
+//! `devfacts mcp` serves them.
 //!
 //! One call does a bounded amount of work: a value and a text have a
 //! longest length ([`MAX_VALUE_CHARS`], [`MAX_CONTENT_CHARS`],
@@ -101,11 +103,20 @@ pub fn instructions() -> String {
 pub const OWN_TOOLS: [&str; 7] = ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets"];
 
 /// Every tool of the server, in the order of `tools/list`: proofkit's own
-/// ([`OWN_TOOLS`]), then the devfacts tools with `root` defaulting to `root`.
+/// ([`OWN_TOOLS`]), then the read-only devfacts tools with `root` defaulting
+/// to `root`.
 fn tools(root: &Path) -> Vec<Tool> {
     let mut tools = vec![check_value(), scan_files(root.to_path_buf()), scan_text(), canonical_form(), explain_rule(), find_secrets(), mask_secrets()];
-    tools.extend(devfacts::tools::all().into_iter().map(|tool| rooted(tool, root)));
+    tools.extend(devfacts::tools::all().into_iter().filter(served).map(|tool| rooted(tool, root)));
     tools
+}
+
+/// Whether this server registers a devfacts tool: only the read-only ones
+/// (by their annotations, so a devfacts tool that writes, such as
+/// `patch_apply`, stays out even when more are added). This server promises
+/// that no tool writes a file; the writing tools are served by `devfacts mcp`.
+pub fn served(tool: &Tool) -> bool {
+    tool.annotations.read_only && !tool.annotations.destructive
 }
 
 /// A devfacts tool whose `root` argument, when a call leaves it out, is the
@@ -891,9 +902,14 @@ mod tests {
         let names: Vec<&str> = server.tools().iter().map(|tool| tool.name.as_str()).collect();
         assert_eq!(OWN_TOOLS, ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets"]);
         assert_eq!(names[..OWN_TOOLS.len()], OWN_TOOLS);
-        // Then every devfacts tool, as devfacts registers it; each declares its own hints.
-        let devfacts: Vec<String> = devfacts::tools::all().into_iter().map(|tool| tool.name).collect();
+        // Then every read-only devfacts tool, as devfacts registers it; each declares its own hints.
+        let devfacts: Vec<String> = devfacts::tools::all().into_iter().filter(served).map(|tool| tool.name).collect();
         assert_eq!(names[OWN_TOOLS.len()..], devfacts);
+        // No tool of this server writes: devfacts' patch_apply stays out, its read-only diff_unique is in.
+        for tool in server.tools() {
+            assert!(tool.annotations.read_only && !tool.annotations.destructive, "{} is not read-only", tool.name);
+        }
+        assert!(!names.contains(&"patch_apply") && names.contains(&"diff_unique"));
         for tool in &server.tools()[..OWN_TOOLS.len()] {
             assert!(tool.annotations.read_only && tool.annotations.idempotent && !tool.annotations.destructive && !tool.annotations.open_world, "{}", tool.name);
             assert!(tool.output_schema.is_some(), "{}", tool.name);

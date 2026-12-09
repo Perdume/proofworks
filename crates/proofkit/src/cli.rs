@@ -1073,6 +1073,8 @@ WHAT THE SERVER CAN TOUCH
   at a revision. Values from .env, CSV and JSON files on disk are never part
   of a scan_files result. find_secrets and mask_secrets read the text of the
   call and nothing else, and no result of theirs carries a secret they found.
+  devfacts tools that write files (patch_apply) are not part of this server;
+  `devfacts mcp` serves them.
 
   The root is --root DIR; without it, the project directory that the client
   names (Claude Code sets CLAUDE_PROJECT_DIR); without that, the directory

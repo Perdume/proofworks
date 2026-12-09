@@ -1,0 +1,25 @@
+[package]
+name = "seqcov"
+version = "0.1.0"
+description = "Zero-dependency event-order test generator: sequence covering arrays with order constraints, kept tests, a verifier and a catalog of the smallest known arrays"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/seqcov"
+publish = false
+keywords = ["sequence-covering", "event-sequence", "combinatorial", "testing", "permutations"]
+categories = ["development-tools::testing", "mathematics"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the CLI. The core (verifier, generator, catalog) is no_std + alloc
+# and builds for wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "seqcov"
+path = "src/bin/seqcov.rs"
+required-features = ["std"]

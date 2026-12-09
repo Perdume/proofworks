@@ -141,8 +141,14 @@ fn a_client_of_either_generation_is_served() {
     // proofkit's own seven, then every devfacts tool: one server for both.
     let own = proofkit::mcp::OWN_TOOLS.len();
     assert_eq!(names[..own], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets"]);
-    let devfacts: Vec<String> = devfacts::tools::all().into_iter().map(|tool| tool.name).collect();
+    // Only the read-only devfacts tools: this server never writes a file.
+    let devfacts: Vec<String> = devfacts::tools::all().into_iter().filter(proofkit::mcp::served).map(|tool| tool.name).collect();
     assert_eq!(names[own..], devfacts);
+    assert!(!names.contains(&"patch_apply") && names.contains(&"diff_unique"));
+    for tool in tools {
+        let hints = json::get(tool, "annotations").expect("annotations");
+        assert!(truth(hints, "readOnlyHint") && !truth(hints, "destructiveHint"), "{} is not read-only", text(tool, "name"));
+    }
     for name in ["gitignore_check", "codeowners_lookup", "editorconfig_resolve", "cron_schedule", "lockfile_diff"] {
         assert!(names.contains(&name), "{name}");
     }
@@ -398,7 +404,7 @@ fn the_server_can_be_tried_without_a_client() {
     assert_eq!(status, 0);
     let listed: Vec<&str> = out.lines().map(|line| line.split_whitespace().next().unwrap()).collect();
     assert_eq!(listed[..proofkit::mcp::OWN_TOOLS.len()], proofkit::mcp::OWN_TOOLS);
-    assert_eq!(listed.len(), proofkit::mcp::OWN_TOOLS.len() + devfacts::tools::all().len());
+    assert_eq!(listed.len(), proofkit::mcp::OWN_TOOLS.len() + devfacts::tools::all().into_iter().filter(proofkit::mcp::served).count());
     let (_, out, _) = run(&["mcp", "tools", "--json"], "");
     assert_eq!(json::parse(out.trim_end()).as_ref().and_then(json::as_array).map(<[Json]>::len), Some(listed.len()));
 

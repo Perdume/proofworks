@@ -28,27 +28,29 @@ printed.**
 
 1. **No MCP tool carries these checks yet**: the proofkit MCP server that the plugin registers
    has none for email addresses. Use the CLI.
-2. **`emailguard` CLI.** One binary without dependencies. If it is not on `PATH` and `cargo`
-   is:
+2. **`proofkit emailguard`.** One binary without dependencies. If `proofkit` is not on
+   `PATH` and `cargo` is:
 
    ```sh
-   cargo install --git https://github.com/Perdume/proofworks emailguard
+   cargo install --git https://github.com/Perdume/proofworks proofkit
    ```
 
-   `emailguard check [-x] [--smtputf8] [--json] ADDRESS...` gives the RFC 5321 verdict and
-   canonical form, the RFC 5322 form, the HTML verdict and the hazards (22 kinds of syntax
-   that mail software routes, rewrites or displays in surprising ways); exit 0 only for a
-   valid RFC 5321 mailbox without hazards. `emailguard desync [-x] [--json] ADDRESS...`
-   shows what each of the twelve libraries reads (local part and domain, or rejected), and
-   `emailguard models` lists them with versions. With no address, both read one per line
-   from standard input; `-x` reads `\r`, `\n`, `\t`, `\xHH` and `\\` escapes. Each model
-   equals the real library at a pinned version on 110,618 strings
+   `proofkit emailguard check [-x] [--smtputf8] [--json] ADDRESS...` gives the RFC 5321
+   verdict and canonical form, the RFC 5322 form, the HTML verdict and the hazards (22 kinds
+   of syntax that mail software routes, rewrites or displays in surprising ways); exit 0 only
+   for a valid RFC 5321 mailbox without hazards.
+   `proofkit emailguard desync [-x] [--json] ADDRESS...` shows what each of the twelve
+   libraries reads (local part and domain, or rejected), and `proofkit emailguard models`
+   lists them with versions. With no address, both read one per line from standard input;
+   `-x` reads `\r`, `\n`, `\t`, `\xHH` and `\\` escapes. Each model equals the real library
+   at a pinned version on 110,618 strings
    ([README](https://github.com/Perdume/proofworks/blob/main/crates/emailguard/README.md)).
+   A standalone `emailguard` binary from an earlier install behaves the same.
 3. **A library emailguard does not model** (Zod, Yup, Hibernate Validator, Laravel,
    .NET `MailAddress`): run that validator on [should-accept.txt](fixtures/should-accept.txt),
    [should-reject.txt](fixtures/should-reject.txt) and
    [allowlist-cases.txt](fixtures/allowlist-cases.txt) in a unit test and compare with
-   `emailguard check`.
+   `proofkit emailguard check`.
 4. **Nothing can run**: say that the verdicts are unverified, give the install command, and
    apply the gate below, which needs no tool.
 
@@ -87,11 +89,11 @@ A form check should not reject real addresses. Test the one in the code with the
 lists:
 
 ```console
-$ emailguard check < should-accept.txt > /dev/null; echo "exit=$?"
+$ proofkit emailguard check < should-accept.txt > /dev/null; echo "exit=$?"
 exit=0
 $ grep -Exv '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}' should-accept.txt
 o'brien@corp.example
-$ emailguard check < should-reject.txt | grep rfc5321
+$ proofkit emailguard check < should-reject.txt | grep rfc5321
   rfc5321: invalid: a dot must sit between two atoms (at byte 0)
   rfc5321: invalid: a dot must sit between two atoms (at byte 6)
   rfc5321: invalid: a dot must sit between two atoms (at byte 5)
@@ -156,7 +158,7 @@ gate returns, never to the raw text. Checking one string and sending another is 
 CVE-2023-27043:
 
 ```console
-$ emailguard desync 'alice@example.org)<bob@example.org>'
+$ proofkit emailguard desync 'alice@example.org)<bob@example.org>'
 alice@example.org)<bob@example.org>: agree
   local "alice" domain "example.org"  python-legacy
   rejected  python email-validator django go validator-js php php-unicode jakarta jakarta-validate ruby chromium
@@ -182,7 +184,7 @@ in the domain, never as proof.
 ### 6. Report
 
 For each check: the question it answers, the library or pattern it uses, the strings it
-gets wrong (from `emailguard check`/`desync`, quoted), whether the checked string is the
+gets wrong (from `proofkit emailguard check`/`desync`, quoted), whether the checked string is the
 string used afterwards, and the fix. Say which verdicts came from emailguard models and
 which from running the project's own code.
 
@@ -191,7 +193,7 @@ which from running the project's own code.
 ### Suffix and substring checks on the domain
 
 ```console
-$ emailguard check alice@evilcorp.example alice@corp.example.evil.example
+$ proofkit emailguard check alice@evilcorp.example alice@corp.example.evil.example
 alice@evilcorp.example
   rfc5321: valid, alice@evilcorp.example
   rfc5322: addr-spec
@@ -211,13 +213,13 @@ equality, or the suffix with its leading dot.
 ### `@` inside quotes, display names and comments
 
 ```console
-$ emailguard check '"alice@corp.example"@evil.example'
+$ proofkit emailguard check '"alice@corp.example"@evil.example'
 "alice@corp.example"@evil.example
   rfc5321: valid, "alice@corp.example"@evil.example
   rfc5322: addr-spec
   html: invalid
   hazards: quoted-local (byte 0), quoted-at (byte 6)
-$ emailguard desync '"alice@corp.example" <mallory@evil.example>'
+$ proofkit emailguard desync '"alice@corp.example" <mallory@evil.example>'
 "alice@corp.example" <mallory@evil.example>: agree
   local "mallory" domain "evil.example"  python python-legacy go jakarta jakarta-validate
   rejected  email-validator django validator-js php php-unicode ruby chromium
@@ -231,7 +233,7 @@ the parsers deliver to `mallory@evil.example`. `/^\S+@\S+\.\S+$/` accepts the fi
 ### Encoded words and relay routing in the local part
 
 ```console
-$ emailguard check '=?utf-8?q?mallory=40evil.example=3e=20?=@corp.example' 'alice%mallory.example@corp.example'
+$ proofkit emailguard check '=?utf-8?q?mallory=40evil.example=3e=20?=@corp.example' 'alice%mallory.example@corp.example'
 =?utf-8?q?mallory=40evil.example=3e=20?=@corp.example
   rfc5321: valid, =?utf-8?q?mallory=40evil.example=3e=20?=@corp.example
   rfc5322: addr-spec
@@ -268,7 +270,7 @@ makes `test()` keep `lastIndex`, so the same address passes and fails on alterna
 ### Line breaks and header injection
 
 ```console
-$ emailguard check -x 'alice@corp.example\r\nBcc: mallory@evil.example'; echo "exit=$?"
+$ proofkit emailguard check -x 'alice@corp.example\r\nBcc: mallory@evil.example'; echo "exit=$?"
 alice@corp.example\r\nBcc: mallory@evil.example
   rfc5321: invalid: character not allowed here (at byte 18)
   rfc5322: invalid: character not allowed here (at byte 5)
@@ -294,9 +296,9 @@ one provider's rule.
 ### Look-alike characters, IDN and non-ASCII
 
 ```console
-$ emailguard check 'alice＠corp.example' 'alice@corp。example' > /dev/null; echo "exit=$?"
+$ proofkit emailguard check 'alice＠corp.example' 'alice@corp。example' > /dev/null; echo "exit=$?"
 exit=1
-$ emailguard check --smtputf8 'ünal@bücher.de'
+$ proofkit emailguard check --smtputf8 'ünal@bücher.de'
 ünal@bücher.de
   rfc5321 (smtputf8): valid, ünal@bücher.de
   rfc5322: addr-spec
@@ -314,7 +316,7 @@ only, which suits an allow-list.
 `alice@corp.example.` is rejected by every library except Python's `email.utils`, which
 returns the domain `corp.example.` (DNS treats it as `corp.example`), so a deny-list compared
 with `==` misses it. An address is at most 254 octets and its local part 64 (RFC 5321
-§4.5.3.1); `emailguard check` reports both.
+§4.5.3.1); `proofkit emailguard check` reports both.
 
 ### SSO: let the identity provider answer
 

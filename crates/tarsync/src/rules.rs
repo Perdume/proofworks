@@ -149,7 +149,8 @@ rules! {
     /// then only NUL/space), positive base-256 below 2^53 where GNU allows
     /// it, or all-NUL where real writers leave it empty (uid, gid, mtime,
     /// devmajor, devminor); or the checksum field fills all eight bytes
-    /// without a NUL or space terminator. Parsers disagree on leading NULs,
+    /// without a NUL or space terminator; or the size field has a space after
+    /// its NUL terminator (node-tar 8 fails the archive). Parsers disagree on leading NULs,
     /// garbage after the terminator, `+` signs and on which high bit marks
     /// base-256; node-tar reads numbers as JavaScript doubles and drops a
     /// member whose base-256 value is 2^53 or more, and reads the checksum
@@ -205,7 +206,11 @@ rules! {
     /// GNU `K`), or a GNU `L`/`K` header has a link name field. node-tar 7
     /// rejects the header and resynchronizes.
     LinkOnNonLink = "M05", "link-on-non-link";
-    /// A hard or symbolic link has an empty target.
+    /// A hard or symbolic link has an empty target, or an empty link name
+    /// field with the target given only by a pax `linkpath` or GNU `K`
+    /// header. node-tar 7 validates links on the header field alone, drops
+    /// such a member and applies its pending long name and target to the
+    /// member after it.
     EmptyLinkTarget = "M06", "empty-link-target";
     /// An absolute member path or hard link target. GNU tar strips the
     /// leading `/` and extracts somewhere else than the listing says;

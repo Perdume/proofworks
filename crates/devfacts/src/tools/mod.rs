@@ -4,10 +4,14 @@
 use mcpserve::Tool;
 
 pub mod cache;
+pub mod compose;
 pub mod cors;
 pub mod dates;
+pub mod gitconfig;
+pub mod glob;
 pub mod lockfile;
 pub mod matrix;
+pub mod patch;
 pub mod python;
 pub mod repo;
 pub mod robots;
@@ -20,6 +24,7 @@ pub mod wheel;
 pub fn all() -> Vec<Tool> {
     let mut tools = Vec::new();
     tools.extend(repo::tools());
+    tools.extend(patch::tools());
     tools.extend(robots::tools());
     tools.extend(schedule::tools());
     tools.extend(matrix::tools());
@@ -31,5 +36,8 @@ pub fn all() -> Vec<Tool> {
     tools.extend(text::tools());
     tools.extend(python::tools());
     tools.extend(wheel::tools());
+    tools.extend(gitconfig::tools());
+    tools.extend(compose::tools());
+    tools.extend(glob::tools());
     tools
 }
