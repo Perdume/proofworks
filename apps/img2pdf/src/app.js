@@ -1,5 +1,5 @@
 // 사진을 PDF로 (img2pdf) web app. The engine is the img2pdf WebAssembly module
-// (Rust crates img2pdf + jpegmeta, with a stand-in for pdfpages), run in a Web
+// (Rust crates img2pdf + pdfpages + jpegmeta + zipkit), run in a Web
 // Worker. Pictures the engine takes as they are (JPEG, opaque PNG) go into the
 // PDF byte for byte; the rest is drawn on a canvas here first. Nothing leaves
 // the browser: no network code exists in this file.

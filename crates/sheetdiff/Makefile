@@ -10,7 +10,7 @@
 #              against xlsx; 11 cases) match apps/sheetdiff/tests/golden.json;
 #              each report read back shows the same rows and marks exactly the
 #              added rows and changed cells; damaged files never panic; the
-#              xlsxread stand-in's own tests; the CLI and its CLI.md rules
+#              CLI and its CLI.md rules
 #   wasm       crates/sheetdiff builds for wasm32-unknown-unknown
 #   dist       apps/sheetdiff/build.py --check: both committed pages are what
 #              the app sources build, the engine sources did not change since,
@@ -50,7 +50,7 @@ hygiene:
 test:
 	@mkdir -p $(ROOT)/target
 	@$(CARGO) test -q -p sheetdiff > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@echo "sheetdiff: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: golden fixtures, report read back, stand-in reader, cli)"
+	@echo "sheetdiff: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: golden fixtures, report read back, cli)"
 
 wasm:
 	$(CARGO) build -q --release -p sheetdiff --lib --target wasm32-unknown-unknown

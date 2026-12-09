@@ -1,6 +1,6 @@
 ---
 name: dependency-update-review
-description: Reviews dependency update pull requests (Dependabot, Renovate, npm update, hand-edited lockfiles) by summarising the lockfile change with lockdiff instead of reading thousands of lockfile lines, so the review sees which packages were added, removed, upgraded or downgraded and by which semver level, which of them are direct, and the tampering signals a line diff hides (same version with a new integrity hash, a resolved URL on another host or for another package, a new install script, a duplicate JSON key). It then digs only into signals, major changes and new transitive packages, links the official changelog of each major change, and ends with a merge verdict. Use when reviewing a Dependabot or Renovate PR or any "bump X from A to B" PR, or when the user asks "is this lockfile change OK", "what changed in package-lock.json", "is this dependency update safe to merge". Also for Korean requests about 의존성 업데이트 PR 리뷰, 디펜다봇 PR 검토, lockfile 변경 괜찮아, package-lock 변경 확인.
+description: Reviews dependency update pull requests (Dependabot, Renovate, npm update, hand-edited lockfiles) by summarising the lockfile change with lockdiff (or the devfacts lockfile_diff MCP tool) instead of reading thousands of lockfile lines, so the review sees which packages were added, removed, upgraded or downgraded and by which semver level, which of them are direct, and the tampering signals a line diff hides (same version with a new integrity hash, a resolved URL on another host or for another package, a new install script, a duplicate JSON key). It then digs only into signals, major changes and new transitive packages, links the official changelog of each major change, and ends with a merge verdict. Use when reviewing a Dependabot or Renovate PR or any "bump X from A to B" PR, or when the user asks "is this lockfile change OK", "what changed in package-lock.json", "is this dependency update safe to merge". Also for Korean requests about 의존성 업데이트 PR 리뷰, 디펜다봇 PR 검토, lockfile 변경 괜찮아, package-lock 변경 확인.
 ---
 
 # Dependency update review
@@ -17,9 +17,41 @@ lines that matter: signals, major changes, new packages.
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tool `lockfile_diff`**, if it is connected (the same engine as below): give
-   it the lockfile path and the base ref, or the two lockfile texts. It returns the summary,
-   the top changes and the signals.
+1. **devfacts MCP tool `lockfile_diff`**, if it is connected: the same engine as below in one
+   call, with nothing to install or parse. Pick the arguments by situation:
+
+   | situation | arguments |
+   |---|---|
+   | reviewing a PR in its checkout | `{"base_ref": "origin/main", "merge_base": true}` |
+   | your own uncommitted change (after `npm update`) | `{}` |
+   | two revisions, nothing checked out | `{"base_ref": "origin/main", "head_ref": "pr-branch", "merge_base": true}` |
+   | two files on disk | `{"before_path": "old/package-lock.json", "path": "package-lock.json"}` |
+   | lockfile texts the user pasted | `{"before": "...", "after": "..."}` (add `format` if the text does not say) |
+
+   Without `path` the tool asks git which lockfile changed; when several did (a monorepo, or
+   `go.mod` and `go.sum` in a Go update) it names them and wants one `path` per call.
+   `merge_base: true` compares from where the PR branched, as the PR's own diff does; without
+   it, commits that landed on `main` since then show up reverted, and the result's `notes` say
+   so. `top` (default 20, `0` = all) limits the change list; `changes_total` counts all.
+
+   Read the `summary` sentence first: counts, the direct changes, and the signals, ending in
+   "do not merge until each high signal is explained" when there is a high one. Then
+   `signals` (each with `severity`, `id`, `before` / `after` and `meaning`), `changes`
+   (`level`, `breaking` = outside the old caret range, `direct`: `prod`, `dev`, ... or `null`
+   for transitive) and `notes` (a new or deleted lockfile, other lockfiles that changed in a
+   format the tool does not read). It only reads git, never fetches: fetch the base branch
+   first. The same answer from the command line, here on the tampered PR of the
+   [traps](#same-version-new-bytes-and-a-host-hidden-in-the-url) below:
+
+   ```console
+   $ sh pr-checkout.sh dotenv
+   $ devfacts call --summary lockfile_diff '{"base_ref":"origin/main","merge_base":true}'
+   package-lock.json, origin/main...HEAD -> the working tree: npm lockfile v3, 66 -> 66 packages; 0 added, 0 removed, 1 upgraded (1 minor), 0 downgraded; names with several versions 0 -> 0. Direct: dotenv 16.4.7 -> 16.6.1 (minor). Signals: 2 high, 0 medium, 0 low (integrity-changed ms@2.1.3; new-host debug@4.4.3 (evil.example)); do not merge until each high signal is explained.
+   ```
+
+   Install and register it once (`cargo install --git https://github.com/Perdume/proofworks devfacts`,
+   then `claude mcp add devfacts -- devfacts mcp`; the `proofworks` plugin registers the
+   server for you).
 2. **`lockdiff` CLI**. If it is not on `PATH` and `cargo` is, install it (one binary, no
    dependencies):
 
@@ -32,9 +64,11 @@ lines that matter: signals, major changes, new packages.
    the package manager reads it, `lockdiff explain [SIGNAL]` says what a signal means.
    `--top N` (default 20, `0` = all), `--json` (one line), `--fail-on high|medium|low|never`.
    Exit status: 0 no signal at the `--fail-on` level (default `high`), 1 such a signal,
-   2 a usage or input error. The `formats:` line of `lockdiff --help` lists the lockfiles this
-   build reads (npm `package-lock.json` v1-v4, `npm-shrinkwrap.json` and
-   `node_modules/.package-lock.json` today; more formats are being added).
+   2 a usage or input error. The `formats` list of `lockdiff --help` names the lockfiles this
+   build reads: npm `package-lock.json` v1-v4, `npm-shrinkwrap.json` and
+   `node_modules/.package-lock.json`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `pdm.lock`,
+   hash-pinned `requirements*.txt`, `go.mod` and `go.sum` today (not yet `yarn.lock` or
+   `pnpm-lock.yaml`). Both tools read the same formats.
 3. **Neither is available, or lockdiff does not read the format**: say plainly that the
    summary is unverified. Use the package manager's own read-only views
    (`npm ls --all --package-lock-only`, `cargo tree --locked`, `go mod graph`) and a diff

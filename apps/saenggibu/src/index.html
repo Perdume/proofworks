@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="생기부 점검기: 학교생활기록부 문장의 나이스 바이트와 영역별 한도, 기재요령의 기재 금지 사항(공인어학시험, 교외상, 논문, 대학명, 부모 직업, 학교명 등)을 인터넷 없이 확인하는 도구. 한 학생 글을 붙여 넣거나 반 전체 엑셀·CSV를 넣으면 문제 칸을 색칠하고 메모를 단 엑셀을 만들어요.">
+<title>생기부 점검기 · 안올림</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>생기부 점검기</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>학생 기록이 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">나이스 바이트 한도와 학교생활기록부 기재요령의 기재 금지 사항(공인어학시험, 교외상, 대학명, 부모 직업, 학교명 등)을 함께 확인해요. 이 페이지는 <b>인터넷 없이 동작</b>하고, 붙여 넣은 글과 넣은 파일은 어디로도 보내지 않아요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" aria-labelledby="h-rules">
+    <h2 id="h-rules">점검 기준</h2>
+    <div class="rules">
+      <label class="field"><span>학교급</span><select id="level"></select></label>
+      <label class="field"><span>학년도 기재요령</span><select id="year"></select></label>
+      <div class="field"><span>줄바꿈(엔터)</span>
+        <div class="seg" role="radiogroup" aria-label="줄바꿈 바이트">
+          <label><input type="radio" name="newline" value="1" checked>1바이트 (기재요령)</label>
+          <label><input type="radio" name="newline" value="2">2바이트</label>
+        </div>
+      </div>
+      <label class="field" id="school-field"><span>우리 학교 이름 (선택)</span><input type="text" id="school" placeholder="예: 가람고, 가람고등학교, 가람제" autocomplete="off"></label>
+    </div>
+    <p class="yearnote" id="yearnote" aria-live="polite"></p>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="점검 방식">
+    <button type="button" role="tab" id="tab-one" aria-selected="true" aria-controls="panel-one">한 학생 글 점검</button>
+    <button type="button" role="tab" id="tab-class" aria-selected="false" aria-controls="panel-class">반 전체 파일 점검</button>
+  </div>
+
+  <section class="card" id="panel-one" role="tabpanel" aria-labelledby="tab-one">
+    <div class="rules" style="grid-template-columns: 1fr">
+      <label class="field"><span>영역</span><select id="area"></select></label>
+    </div>
+    <p class="hint">생기부 문장을 아래 칸에 붙여 넣으면 바로 바이트를 세고 기재 금지 의심 표현을 찾아요.</p>
+    <textarea id="text" spellcheck="false" placeholder="예) 시의 화자가 처한 상황을 파악하고 비유적 표현의 효과를 탐구함. 수업 중 질문을 통해 해석의 근거를 넓혀 감."></textarea>
+    <div class="meter" aria-live="polite">
+      <div class="meter-line">
+        <span class="meter-num" id="m-bytes">0 <small>/ 1,500바이트</small></span>
+        <span class="meter-sub" id="m-sub">0자 · 0줄</span>
+      </div>
+      <div class="bar" id="bar"><span></span></div>
+    </div>
+    <div class="overbox" id="overbox" hidden>
+      <p id="over-text"></p>
+      <div class="actions">
+        <button type="button" id="copy-cut" class="primary">자른 글 복사</button>
+        <span id="cut-status" class="status" aria-live="polite"></span>
+      </div>
+    </div>
+    <p class="note" id="unspecified" hidden></p>
+    <p class="verdict" id="verdict" aria-live="polite"></p>
+    <div id="preview" class="preview" tabindex="0" aria-label="표시한 글" hidden></div>
+    <ul id="findings" class="findings" aria-label="기재 금지 의심 표현"></ul>
+    <label class="check"><input type="checkbox" id="keep"> 이 브라우저에 임시 저장 (새로고침해도 남아요. 함께 쓰는 컴퓨터에서는 켜지 마세요)</label>
+    <p class="hint">켜지 않으면 글은 어디에도 저장되지 않고, 새로고침하거나 탭을 닫으면 사라져요.</p>
+  </section>
+
+  <section class="card" id="panel-class" role="tabpanel" aria-labelledby="tab-class" hidden>
+    <p class="hint">학생 한 명이 한 줄, 영역이 한 열인 엑셀(.xlsx)이나 CSV를 넣으세요. 머리글(세특, 행동특성 및 종합의견, 자율, 진로, 과목 이름 …)로 영역을 알아보고, 번호·이름 열은 학생 표시에 써요.</p>
+    <div id="drop" class="drop">
+      <div id="filebox" class="filebox" hidden>
+        <span class="fileicon" aria-hidden="true">📄</span>
+        <span><b id="fname"></b> <span id="fsize" class="muted"></span><br><span id="fnote" class="muted"></span></span>
+        <button type="button" id="clearfile" class="link">다른 파일 넣기</button>
+      </div>
+      <div class="drop-hint" id="drophint">
+        <span>엑셀·CSV 파일을 여기에 끌어 놓으세요.</span>
+        <button type="button" id="pick">파일 고르기</button>
+        <button type="button" id="sample" class="link">예시 파일로 해 보기</button>
+      </div>
+      <input type="file" id="file" accept=".xlsx,.csv,.tsv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+    </div>
+    <p id="batch-error" class="note" role="alert" hidden></p>
+    <div id="batch" hidden>
+      <p id="batch-summary" class="summary" aria-live="polite"></p>
+      <details id="layout" open>
+        <summary>어느 열을 어떤 영역으로 볼까요</summary>
+        <div class="rules" style="margin-top:8px">
+          <label class="field" id="sheet-field"><span>시트</span><select id="sheet"></select></label>
+          <label class="field"><span>머리글 줄</span><select id="header"></select></label>
+        </div>
+        <div id="cols" class="cols"></div>
+      </details>
+      <div class="actions">
+        <button type="button" id="download" class="primary">결과 엑셀 받기</button>
+        <span id="save-status" class="status" aria-live="polite"></span>
+      </div>
+      <p class="hint">결과 엑셀은 한도를 넘은 칸을 빨간색, 기재 금지 의심 칸을 노란색으로 칠하고, 그 칸에 이유를 메모로 달아요. 영역마다 바이트와 점검 내용 열을 옆에 붙여요.</p>
+      <div class="tablewrap"><table class="res" id="res"></table></div>
+      <div id="detail" class="detail" hidden>
+        <h3 id="detail-title"></h3>
+        <p id="detail-sub" class="muted"></p>
+        <div id="detail-preview" class="preview"></div>
+        <ul id="detail-findings" class="findings"></ul>
+      </div>
+    </div>
+  </section>
+
+  <details class="card more">
+    <summary>자세히: 무엇을 어떻게 세고 찾나요</summary>
+    <h3>바이트 세는 법</h3>
+    <p>기재요령의 「영역별 입력 가능 최대 글자수」 표 아래 각주를 따라요: <q>교육정보시스템에서 입력 글자의 단위는 Byte이며, 한글 1자는 3Byte, 영문·숫자 1자는 1Byte, 엔터(Enter)는 1Byte임.</q> 그래서 500자 영역의 한도는 1,500바이트예요.</p>
+    <table class="kinds">
+      <thead><tr><th>문자</th><th>바이트</th></tr></thead>
+      <tbody>
+        <tr><td>한글 (가–힣)</td><td>3</td></tr>
+        <tr><td>영문, 숫자, 띄어쓰기, 마침표 같은 기본 문장부호</td><td>1</td></tr>
+        <tr><td>줄바꿈(엔터)</td><td>1 (위에서 2로 바꿀 수 있어요. 줄바꿈을 2바이트로 세는 계산기와 숫자를 맞출 때만 쓰세요)</td></tr>
+        <tr><td>·, ㆍ, ※, 한자, 전각 문자</td><td>2–3 (각주에 없어서 컴퓨터 글자 길이로 세요)</td></tr>
+        <tr><td>이모지</td><td>4 (각주에 없어요)</td></tr>
+      </tbody>
+    </table>
+    <p>각주에 없는 문자는 나이스에서 다르게 셀 수 있어서, 그런 문자가 있으면 따로 알려 드려요.</p>
+    <h3>찾는 기재 금지 사항 <span id="cat-year" class="muted"></span></h3>
+    <table class="kinds"><tbody id="cats"></tbody></table>
+    <p>표시는 <b>의심 표현</b>이에요. 같은 낱말이라도 문맥에 따라 괜찮을 수 있으니 판단은 선생님이 해 주세요. 반대로 사전에 없는 표현은 놓칠 수 있어요.</p>
+    <h3>영역별 한도 <span id="lim-year" class="muted"></span></h3>
+    <table class="kinds"><tbody id="limits"></tbody></table>
+    <h3>규칙은 학년도마다 바뀌어요</h3>
+    <p>교육부는 해마다 기재요령을 고쳐요(예: 2026학년도 고등학교 행동특성 및 종합의견은 300자, 봉사활동 활동내용은 50자). 위 '점검 기준'의 학년도가 올해 쓰는 기재요령인지 꼭 확인하세요.</p>
+    <h3>어떻게 동작하나요</h3>
+    <p>이 페이지 하나에 점검 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 글과 파일은 이 브라우저 안에서만 처리되고, 임시 저장을 켜지 않으면 어디에도 남지 않아요. 엔진과 규칙 파일, 검증 기록은 오픈소스(proofworks의 neiscount, saenggibu)로 공개되어 있어요. 명령줄 도구 <code>saenggibu</code>로도 같은 점검을 할 수 있어요.</p>
+  </details>
+</main>
+
+<footer class="wrap foot">안올림 · 생기부 점검기 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

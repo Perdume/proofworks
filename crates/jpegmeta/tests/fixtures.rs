@@ -11,7 +11,7 @@ const PRIVATE: [Kind; 6] = [Kind::Exif, Kind::Xmp, Kind::Iptc, Kind::Comment, Ki
 #[test]
 fn inspect_matches_pillow() {
     let facts = facts();
-    assert_eq!(facts.len(), 18);
+    assert_eq!(facts.len(), 20);
     for f in &facts {
         let i = inspect(&f.data).unwrap_or_else(|e| panic!("{}: {e}", f.name));
         assert_eq!(i.format.name(), f.format, "{}", f.name);
@@ -44,11 +44,67 @@ fn inspect_matches_pillow() {
             }
             (a, b) => panic!("{} position {a:?} vs Pillow {b:?}", f.name),
         }
+        assert_eq!(i.taken.map(|t| t.iso()), f.taken, "{} taken", f.name);
+        assert_eq!(i.taken.map(|t| t.tag.name().to_string()), f.taken_tag, "{} taken tag", f.name);
+        assert_eq!(i.taken.and_then(|t| t.subsec_ms), f.subsec_ms, "{} subsec", f.name);
+        assert_eq!(i.make, f.make, "{} make", f.name);
+        assert_eq!(i.model, f.model, "{} model", f.name);
         assert!(i.to_json().starts_with("{\"format\":"), "{}", f.name);
     }
     println!(
-        "fixtures: inspect agrees with Pillow on {} files (format, size, orientation, DPI, GPS, position)",
+        "fixtures: inspect agrees with Pillow on {} files (format, size, orientation, DPI, GPS, position, capture time, camera; HEIC by construction)",
         facts.len()
+    );
+}
+
+#[test]
+fn prefix_reads_what_is_there() {
+    // every prefix of every fixture: no error from a cut, segments tile the prefix, and once
+    // the EXIF block is whole the capture time, camera, orientation and position are all there
+    let mut n = 0;
+    let mut whole = 0;
+    for f in facts() {
+        let full = inspect(&f.data).unwrap();
+        if !full.format.editable() {
+            continue;
+        }
+        let exif_end = full.segments.iter().filter(|s| s.kind == Kind::Exif).map(|s| s.offset + s.len).next();
+        for cut in 0..=f.data.len() {
+            let d = &f.data[..cut];
+            let Ok(i) = jpegmeta::inspect_prefix(d) else {
+                assert!(
+                    jpegmeta::detect(d).is_none(),
+                    "{} cut at {cut}: prefix read failed on a recognised file",
+                    f.name
+                );
+                continue;
+            };
+            n += 1;
+            assert_eq!(i.segments.iter().map(|s| s.len).sum::<usize>(), cut, "{} cut at {cut}: segments tile", f.name);
+            if exif_end.is_some_and(|e| cut >= e) || cut == f.data.len() {
+                assert_eq!(
+                    (i.taken, &i.make, &i.model, i.orientation, i.gps),
+                    (full.taken, &full.make, &full.model, full.orientation, full.gps),
+                    "{} cut at {cut}",
+                    f.name
+                );
+                whole += 1;
+            }
+        }
+    }
+    // HEIC and AVIF: the EXIF item is found as long as its bytes are there
+    for name in ["iphone.heic", "samsung-idat.heic", "tiny.avif"] {
+        let f = facts().into_iter().find(|f| f.name == name).unwrap();
+        let full = inspect(&f.data).unwrap();
+        for cut in 0..=f.data.len() {
+            if let Ok(i) = jpegmeta::inspect_prefix(&f.data[..cut]) {
+                assert!(i.taken.is_none() || i.taken == full.taken, "{name} cut at {cut}");
+            }
+        }
+        assert_eq!(jpegmeta::inspect_prefix(&f.data).unwrap().taken, full.taken);
+    }
+    println!(
+        "fixtures: {n} prefixes read without an error; {whole} that hold the whole EXIF give the same capture time, camera, orientation and position"
     );
 }
 

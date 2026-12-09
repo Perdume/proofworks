@@ -330,6 +330,15 @@ pub enum Hazard {
     /// last word) that starts with `$` is not counted: git does not expand
     /// variables, so it sends the name.
     PlaintextSecret,
+    /// A name or email git writes on commits other than as set: `<`, `>`
+    /// and newlines are dropped (`user.email = Ann <ann@example.com>` puts
+    /// `Ann ann@example.com` on every commit), and an empty `user.email`
+    /// (or one of only `<>`, quotes and the like) gives commits an empty
+    /// email (`Ann <>`), on git 2.43 and 2.52.0 alike
+    /// (research/gitconfig/identity; see [`crate::ident`]). A name git
+    /// dies on (empty `user.name`, a name of only punctuation) is
+    /// [`Hazard::BadValue`].
+    IdentValue,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -357,7 +366,7 @@ impl Hazard {
             | BadAlias | LiteralProgram | LiteralPath => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope
-            | ShadowedInsteadOf | CredentialGlob => Severity::Silent,
+            | ShadowedInsteadOf | CredentialGlob | IdentValue => Severity::Silent,
             PlaintextPassword | PlaintextSecret => Severity::Secret,
             _ => Severity::Portability,
         }
@@ -445,6 +454,7 @@ impl Hazard {
             SslBackend => "git dies on every http(s) remote where libcurl lacks this TLS library",
             LiteralPath => "git does not expand ~ or :(optional) here: the file is never found",
             PlaintextSecret => "password or token, in plain text",
+            IdentValue => "git writes another name or email on commits (<, > dropped, or empty)",
         }
     }
 }
@@ -679,6 +689,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             .or_else(|| refspec_value(e.key(), e.value()))
             .or_else(|| tls_value(e.key(), e.value()))
             .or_else(|| default_branch(e.key(), e.value()))
+            .or_else(|| ident_value(e.key(), e.value()))
         {
             push(at, h);
         }
@@ -1000,6 +1011,94 @@ fn default_branch(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
     let mut name = b"refs/heads/".to_vec();
     name.extend_from_slice(parse::cstr(value?));
     (!refspec::refname_ok(&name, false)).then_some(Hazard::BadValue)
+}
+
+/// `user.name`, `user.email`, `author.*` and `committer.*`: a name `git
+/// commit` dies on (`user.name` empty, any name of only crud) is
+/// [`Hazard::BadValue`]; a value git writes without its `<`, `>` or
+/// newlines, or as an empty email, is [`Hazard::IdentValue`]. An empty
+/// `author.*` or `committer.*` is not counted: git falls back to `user.*`
+/// (research/gitconfig/identity).
+fn ident_value(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    let v = parse::cstr(value?);
+    let user = key.starts_with(b"user.");
+    match key {
+        b"user.name" | b"author.name" | b"committer.name" => {
+            if (user && v.is_empty()) || (!v.is_empty() && v.iter().all(|&c| crate::ident::crud(c)))
+            {
+                Some(Hazard::BadValue)
+            } else {
+                crate::ident::mangled(v).then_some(Hazard::IdentValue)
+            }
+        }
+        b"user.email" | b"author.email" | b"committer.email" => ((user || !v.is_empty())
+            && crate::ident::written(v).is_empty()
+            || crate::ident::mangled(v))
+        .then_some(Hazard::IdentValue),
+        _ => None,
+    }
+}
+
+/// A `core.*` key that `git init` and `git clone` either write into every
+/// new repository's config or leave to the file system's kind, as
+/// measured on git 2.43 and 2.52.0 (research/gitconfig/initkeys). The CLI's
+/// `doctor` reports a written key in the system or global config (it never
+/// applies in a repository git made) and a platform value on a machine of
+/// another kind (where it applies, and does harm).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InitKey {
+    /// The key as documented (`core.fileMode`).
+    pub name: &'static str,
+    /// `git init` and `git clone` write the key into every new repository's
+    /// config, which wins over the system and global config.
+    pub written: bool,
+    /// For a key git does not write: the value that belongs to another
+    /// kind of machine (`false` for `core.symlinks`), and what it does
+    /// where it applies.
+    pub foreign: Option<(&'static str, &'static str)>,
+}
+
+/// The keys of [`InitKey`]. git init also writes `core.bare` and
+/// `core.repositoryFormatVersion`, which git reads only from a
+/// repository's own config anyway ([`scoped_key`]).
+pub const INIT_KEYS: [InitKey; 4] = [
+    InitKey {
+        name: "core.fileMode",
+        written: true,
+        foreign: None,
+    },
+    InitKey {
+        name: "core.ignoreCase",
+        written: false,
+        foreign: Some((
+            "true",
+            "git takes names that differ only in case for one file: an untracked readme \
+             beside a tracked README is never shown",
+        )),
+    },
+    InitKey {
+        name: "core.symlinks",
+        written: false,
+        foreign: Some((
+            "false",
+            "git checks out symbolic links as plain files that hold the link's target",
+        )),
+    },
+    InitKey {
+        name: "core.autocrlf",
+        written: false,
+        foreign: Some((
+            "true",
+            "git writes CRLF line endings into every text file it checks out",
+        )),
+    },
+];
+
+/// The [`InitKey`] for a key (any case).
+pub fn init_key(key: &[u8]) -> Option<&'static InitKey> {
+    INIT_KEYS
+        .iter()
+        .find(|k| k.name.as_bytes().eq_ignore_ascii_case(key))
 }
 
 /// The TLS libraries libcurl can be built with, by the names
@@ -2599,6 +2698,7 @@ mod tests {
             SslBackend,
             LiteralPath,
             PlaintextSecret,
+            IdentValue,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {

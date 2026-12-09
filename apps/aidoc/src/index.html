@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 답변을 한글·워드 문서로</title>
+<meta name="claude:search" content="ChatGPT, Claude, Gemini 같은 AI 답변을 붙여넣으면 별표(**), 샵(#), 표 기호 없이 제목·목록·표·코드가 살아 있는 한글 문서(.hwpx)와 워드 문서(.docx)로 바꿔 주는 도구. 기본, 보고서(1. 가. 1) 제목 번호), 공문(항목 기호, 끝. 표시, 날짜·시각·금액 표기 고침) 양식. 기호 없는 깨끗한 글로 복사. 인터넷 없이 이 컴퓨터 안에서만 동작.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>AI 답변을 한글·워드 문서로</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band work">
+  <section class="left" aria-label="답변 넣기와 양식">
+    <div class="paste" id="paste-box">
+      <label for="src" class="paste-title">
+        <svg class="art" viewBox="0 0 240 92" aria-hidden="true">
+          <rect x="6" y="10" width="96" height="58" rx="14" class="bubble"/>
+          <path d="M26 68 l-6 16 l20-16z" class="bubble"/>
+          <text x="20" y="35" class="sym">**굵게**</text>
+          <text x="20" y="56" class="sym">| 표 | ## </text>
+          <path d="M116 46 h34" class="arrow"/><path d="M144 39 l8 7 l-8 7" class="arrow"/>
+          <rect x="166" y="4" width="66" height="84" rx="6" class="paper"/>
+          <rect x="176" y="16" width="34" height="7" rx="2" class="ink"/>
+          <rect x="176" y="30" width="46" height="4" rx="2" class="line"/>
+          <rect x="176" y="40" width="46" height="18" rx="2" class="grid"/>
+          <path d="M176 49h46M191 40v18M206 40v18" class="gridl"/>
+          <rect x="176" y="66" width="40" height="4" rx="2" class="line"/>
+          <rect x="176" y="75" width="30" height="4" rx="2" class="line"/>
+        </svg>
+        <span class="big">AI 답변을 여기에 붙여넣으세요</span>
+        <span class="small">답변 아래 <b>복사</b> 단추로 복사해도, 답변을 끌어서 선택해 복사해도 돼요 (Ctrl+V · ⌘V)</span>
+      </label>
+      <textarea id="src" spellcheck="false" placeholder="### 회의 결과&#10;- **일시**: 2026년 3월 2일&#10;| 항목 | 담당 |&#10;|---|---|&#10;| 예산 | 행정실 |"></textarea>
+      <div class="paste-bar">
+        <span class="mode" id="mode" role="status"></span>
+        <span class="paste-actions">
+          <button type="button" class="link" id="sample">예시 답변 넣어 보기</button>
+          <label class="link file-pick">파일 열기<input type="file" id="file" accept=".md,.markdown,.txt,.html,.htm,text/plain,text/markdown,text/html"></label>
+          <button type="button" class="link" id="clear">지우기</button>
+        </span>
+      </div>
+    </div>
+
+    <div id="out" hidden>
+      <div class="diag">
+        <h2 id="diag-title"></h2>
+        <ul class="facts" id="facts"></ul>
+      </div>
+
+      <fieldset class="forms">
+        <legend>어떤 문서로 만들까요</legend>
+        <label><input type="radio" name="form" value="basic" checked> <b>기본</b> <span class="hint">답변 모양 그대로: 제목, 목록, 표, 코드</span></label>
+        <label><input type="radio" name="form" value="report"> <b>보고서</b> <span class="hint">제목에 1. 가. 1) 번호, 맨 위 큰 제목은 문서 제목으로</span></label>
+        <label><input type="radio" name="form" value="gongmun"> <b>공문</b> <span class="hint">항목 기호 1. 가. 1) 가) (1) (가) ① ㉮, 붙임과 끝. 표시, 날짜·시각·금액 표기</span></label>
+      </fieldset>
+
+      <fieldset class="opts">
+        <legend>세부 설정</legend>
+        <label><input type="checkbox" id="opt-urls" checked> 링크 주소를 글 뒤에 함께 적기 <span class="hint">인쇄해도 주소가 남아요</span></label>
+        <label class="g-only"><input type="checkbox" id="opt-end" checked> 본문 끝에 “끝.” 붙이기</label>
+        <label class="g-only"><input type="checkbox" id="opt-fix" checked> 날짜·시각·금액·띄어쓰기 표기 고치기 <span class="hint">2026.3.2 → 2026. 3. 2., 오후 3시 → 15:00</span></label>
+        <label class="title-l">문서 이름 <input type="text" id="title" autocomplete="off"></label>
+      </fieldset>
+
+      <div class="get">
+        <button id="get-hwpx" class="primary">한글 문서 받기 <small>.hwpx</small></button>
+        <button id="get-docx" class="second">워드 문서 받기 <small>.docx</small></button>
+        <button id="copy-text" class="second">깨끗한 글로 복사 <small>기호 없이</small></button>
+        <p class="status" id="status" role="status"></p>
+      </div>
+
+      <div id="gongmun" class="gm" hidden>
+        <h3>공문 표기</h3>
+        <p id="gm-sum"></p>
+        <ul id="gm-fixes" class="gm-list"></ul>
+        <ul id="gm-check" class="gm-list"></ul>
+      </div>
+
+      <details class="tech">
+        <summary>자세히 (기술 정보)</summary>
+        <ul id="tech"></ul>
+      </details>
+    </div>
+  </section>
+
+  <section class="right" aria-label="미리보기">
+    <div class="pv-head"><h2>미리보기</h2><span class="hint" id="pv-hint">받을 문서에 이렇게 들어가요</span></div>
+    <div class="sheet" id="preview"><p class="empty">붙여넣은 답변이 문서 모양으로 여기에 보여요.</p></div>
+  </section>
+</main>
+
+<section class="band how">
+  <div>
+    <h2>어떻게 복사하나요</h2>
+    <p>ChatGPT·Claude·Gemini 답변 아래의 <b>복사</b> 단추를 누르거나, 답변을 마우스로 끌어 선택해 복사한 뒤 위 칸에 붙여넣으세요. 어느 쪽이든 <b>표는 표로, 목록은 목록으로, 코드는 고정폭 글꼴로</b> 들어가고 <b>**</b>, <b>#</b>, <b>|---|</b> 같은 기호는 남지 않아요.</p>
+  </div>
+  <div>
+    <h2>한글·워드에서 열기</h2>
+    <p><b>.hwpx</b>는 한글 2014 이후에서 바로 열려요. 옛 <b>.hwp</b>가 필요하면 한글에서 ‘다른 이름으로 저장’을 고르세요. 제목은 한글의 <b>개요</b>, 워드의 <b>제목 1·2·3</b> 스타일로 들어가서 차례 만들기에 그대로 쓸 수 있어요.</p>
+  </div>
+  <div>
+    <h2>글은 어디로 가나요</h2>
+    <p>어디로도 가지 않아요. 이 페이지는 인터넷 연결 없이 이 컴퓨터 안에서만 답변을 읽고 문서를 만들어요. 인터넷을 끄고 써도 똑같이 동작해요.</p>
+  </div>
+</section>
+<script>/*JS*/</script>
+</body>
+</html>

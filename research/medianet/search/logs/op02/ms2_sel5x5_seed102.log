@@ -1,0 +1,10 @@
+start: live=98 care_vectors=1560 maxw=18 plateau=0.4 stall=1500
+[    0.0s] window 3 ops, 4 in, 3 out -> 1 gates: live 98 -> 96
+[    0.0s] window 2 ops, 3 in, 2 out -> 1 gates: live 96 -> 95
+[    0.0s] window 5 ops, 5 in, 2 out -> 3 gates: live 95 -> 93
+[    2.3s] window 7 ops, 6 in, 3 out -> 5 gates: live 93 -> 91
+[    2.3s] window 4 ops, 5 in, 4 out -> 3 gates: live 91 -> 90
+[    5.8s] window 4 ops, 5 in, 4 out -> 2 gates: live 90 -> 88
+[   15.8s] window 3 ops, 4 in, 3 out -> 2 gates: live 88 -> 87
+[   17.7s] window 5 ops, 5 in, 3 out -> 4 gates: live 87 -> 86
+done: live=86 windows tried=723 plateau_moves=216
