@@ -5,9 +5,9 @@
 //! Policies, as in the choice allocation app: fewest people without a time → most 1st
 //! choices → most 1st-or-2nd → ... (`MinUnassigned`), or most 1st choices first
 //! (`RankMaximal`). Among equal answers, the person listed earlier (who applied first) gets
-//! the better choice. One minimum-cost flow ([`crate::alloc`]) with a certificate.
+//! the better choice. One minimum-cost flow ([`crate::flow`]) with a certificate.
 
-use crate::alloc::{self, Cost, Instance, Solution};
+use crate::flow::{self, Cost, Instance, Solution};
 use crate::json::{Json, push_str};
 use crate::table::{cell, count, heading, norm};
 
@@ -350,7 +350,7 @@ pub fn instance(p: &Problem) -> Result<Instance, String> {
     };
     maxes.extend(std::iter::repeat_n(n, d_layers));
     maxes.push(tie_max);
-    let w = alloc::layer_weights(&maxes)?;
+    let w = flow::layer_weights(&maxes)?;
     let off = usize::from(p.policy == Policy::MinUnassigned);
     let wd = |t: usize| w[off + t - 1]; // D_t, t = 1..
     let w_tie = w[w.len() - 1];
@@ -414,7 +414,7 @@ pub struct Answer {
 /// Solve.
 pub fn solve(p: &Problem) -> Result<Answer, String> {
     let inst = instance(p)?;
-    let sol = alloc::solve(&inst)?;
+    let sol = flow::solve(&inst)?;
     let assign = sol.assign.iter().map(|a| a.first().copied()).collect();
     Ok(Answer { inst, sol, assign, first_come: first_come(p) })
 }

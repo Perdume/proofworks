@@ -10,7 +10,7 @@
 - 화면: [`apps/panelassign/dist/panelassign.html`](../../apps/panelassign/dist/panelassign.html)
   ([바로 받기](https://github.com/Perdume/proofworks/raw/main/apps/panelassign/dist/panelassign.html)). 내려받아 더블클릭하면 인터넷 없이 동작한다.
 - 엔진: 표 읽기 [`xlsxread`](../xlsxread)·[`zipkit`](../zipkit)·[`hanenc`](../hanenc), 엑셀 쓰기 [`ooxml`](../ooxml),
-  한글 명단 [`hwpxwrite`](../hwpxwrite). 배정은 [`src/alloc.rs`](src/alloc.rs)(아래 "choicealloc 대역").
+  한글 명단 [`hwpxwrite`](../hwpxwrite), 배정과 증명서 [`choicealloc`](../choicealloc)(`choicealloc::flow`).
 - 외부 의존 0, `#![deny(unsafe_code)]`(WASM 내보내기 모듈만 예외), wasm32 빌드.
 
 ## 왜
@@ -49,20 +49,17 @@
 
 둘 다 최소 비용 흐름 하나다. 원천 → 사람(요구 수: 위원 배정은 r, 시간 배정은 1) → 자리(용량 1, 비용 = 정책) → 싱크
 (정원), 그리고 사람 → 싱크(채우지 못한 자리, 가장 비싼 비용). 사전식 정책은 층마다 아래 층 합의 최댓값보다 큰 가중치를
-둔 한 정수(i128)로 쌓는다(`alloc::layer_weights`). 부담 층은 위원 → 싱크를 단위 간선으로 나눠 k번째 자리의 비용을 k로
-둔다(볼록 비용). 포텐셜 + 다익스트라로 최단 경로를 찾고, 감소 비용 0인 간선 위에서 막힐 때까지 흐름을 민다.
+둔 한 정수(i128)로 쌓는다(`flow::layer_weights`, 한 간선 비용은 `flow::MAX_COST` ≈ 2^103까지). 부담 층은 위원 → 싱크를
+단위 간선으로 나눠 k번째 자리의 비용을 k로 둔다(볼록 비용). 풀이는 [`choicealloc`](../choicealloc)의 `flow::solve`:
+요구 한 단위씩 포텐셜을 둔 최단 경로로 보내고, 경로는 자리들 사이의 "사람 옮기기" 간선 위에서만 찾는다.
 
-**증명서**: 마지막 포텐셜 π. `alloc::verify`는 배정이 요구·제척·정원을 지키고 잔여 그래프의 모든 간선에서
+**증명서**: 마지막 포텐셜 π. `flow::verify`(`choicealloc::check`)는 배정이 요구·제척·정원을 지키고 잔여 그래프의 모든 간선에서
 c(u,v) + π(u) − π(v) ≥ 0인지 본다. 그러면 음수 순환이 없으므로 같은 요구를 채우는 더 싼 배정이 없다. 검증기는 풀이기와
 코드를 나누지 않는 짧은 함수다. 화면의 "이 배정이 최선인지 확인" 단추와 CLI가 이것을 돌리고, 결과 엑셀의 "증명서" 시트에
 포텐셜이 그대로 들어간다.
 
-### choicealloc 대역
-
-희망 배정 엔진 [`choicealloc`](../../CANDIDATES-NONDEV-10.md)(R10-03)이 이 앱을 위해 b-매칭과 쌍별 비용을 더하는 중이다
-(`briefs10/R10-03-choicealloc.md` 끝 절). 그 API(사람마다 요구 `demand[i]`, 쌍별 비용 `cost(i, j)`, 금지 쌍, 못 채운
-경우 이유, 같은 방식의 증명서·검증기)를 따르는 대역을 [`src/alloc.rs`](src/alloc.rs)에 두었다. `choicealloc`이 병합되면
-번들이 그것을 부르고 이 모듈은 빠진다. 게이트 시험은 그대로 남아 엔진을 같은 방식으로 확인한다.
+처음에는 `choicealloc`의 b-매칭 확장이 병합되기 전이라 같은 API의 대역(`src/alloc.rs`)으로 만들었고, 병합 뒤
+`choicealloc::flow`로 바꿨다. 게이트 시험(소형 전수 대조, P35·P31 기댓값, 증명서 거부 검사)은 그대로 엔진을 확인한다.
 
 ## 결과 파일
 
