@@ -1,0 +1,20 @@
+[package]
+name = "cronspec"
+version = "0.1.0"
+description = "Cron expressions as cronie, Kubernetes (robfig/cron), Quartz, GitHub Actions and AWS EventBridge read them: next/prev engine, DST policies, cross-dialect lint"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the command-line tool and loading zones from /usr/share/zoneinfo.
+std = []
+
+[[bin]]
+name = "cronspec"
+required-features = ["std"]
