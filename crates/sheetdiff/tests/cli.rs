@@ -39,5 +39,45 @@ fn errors() {
     let out = bin().arg(fx("roster-old.xlsx")).arg("/nonexistent/x.xlsx").output().unwrap();
     assert_eq!(out.status.code(), Some(2));
     let out = bin().arg("--help").output().unwrap();
-    assert!(String::from_utf8(out.stdout).unwrap().starts_with("사용법"));
+    assert_eq!(out.status.code(), Some(0));
+    assert!(String::from_utf8(out.stdout).unwrap().contains("\n사용법: sheetdiff"));
+}
+
+/// The repository's command-line rules (CLI.md).
+#[test]
+fn conventions() {
+    for flag in ["--version", "-V"] {
+        let out = bin().arg(flag).output().unwrap();
+        assert_eq!(
+            (out.status.code(), String::from_utf8(out.stdout).unwrap()),
+            (Some(0), format!("sheetdiff {}\n", env!("CARGO_PKG_VERSION")))
+        );
+    }
+    let help = bin().arg("-h").output().unwrap().stdout;
+    assert_eq!(bin().args(["x.xlsx", "--help"]).output().unwrap().stdout, help, "--help after a file");
+    let out = bin().args(["--no-such-option", "a", "b"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert_eq!(String::from_utf8(out.stderr).unwrap(), "sheetdiff: unknown option '--no-such-option'\nTry 'sheetdiff --help'.\n");
+    let out = bin().stdin(std::process::Stdio::null()).output().unwrap();
+    assert_eq!(out.status.code(), Some(2), "no arguments");
+    assert!(String::from_utf8(out.stderr).unwrap().contains("사용법"));
+    let out = bin().args(["--sheet-a", "0", "a", "b"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8(out.stderr).unwrap().contains("Try 'sheetdiff --help'."));
+    // - reads one of the files from standard input; -- ends the options
+    let old = std::fs::read(fx("roster-old.xlsx")).unwrap();
+    let mut child = bin()
+        .args(["--", "-", &fx("roster-new.xlsx").to_string_lossy()])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), &old).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.starts_with("표준입력 → roster-new.xlsx (키 열: 사번)"), "{text}");
+    let out = bin().args(["-", "-"]).stdin(std::process::Stdio::null()).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
 }
