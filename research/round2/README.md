@@ -7,7 +7,7 @@
 | `ignorespec/` | gitignore 적합성 스펙 + git과 똑같은 무의존 매처 | 생존 | git 대비 틀린 케이스: gitignore_parser 38.0%, sabhiram 15.9%, go-git 10.2%, Rust `ignore` API 4.4%, pathspec 3.6%(유효 패턴에 예외 14건), ripgrep 실제 walker 0.1%, node-ignore 0% |
 | `cronspec/` | cronie 기준 cron 적합성 스위트 + 방언·DST 린트 + 무의존 엔진 | 생존 | croniter 7.0.0: 요일 `5-5`를 매일로 해석, robfig(K8s): 요일 7 거부 7.2%, DST 16개 시나리오 중 6개에서 4개 라이브러리 불일치, robfig는 서머타임 시작일 02:30 작업을 건너뜀 |
 | `patchguard/` | 문맥 모호성을 거부하는 unified diff 적용기·생성기 | 생존 | 중복 문맥 600건에서 조용히 엉뚱한 곳에 적용: GNU patch 29.5%, jsdiff fuzz=2 35.8%, git apply 17.7%, diffy 18.0% |
-| `fastdate/` | Joffe 2025 64비트 날짜 알고리즘의 전 범위 증명 + 무의존 RFC 3339 커널 | 생존 | int32 전 범위 2^32개 불일치 0 (9.7초), Hinnant 6.69 ns 대 Joffe 3.61 ns, RFC 3339 포맷 6.5 ns (jiff 22.2, chrono 26.4, chrono format() 248.7) |
+| `../fastdate/` (구현 후 이동) | Joffe 2025 64비트 날짜 알고리즘의 전 범위 증명 + 무의존 RFC 3339 커널 | 생존 | int32 전 범위 2^32개 불일치 0 (9.7초), Hinnant 6.69 ns 대 Joffe 3.61 ns, RFC 3339 포맷 6.5 ns (jiff 22.2, chrono 26.4, chrono format() 248.7) |
 | `rejected/verscmp/` | 생태계별 버전 비교 | 탈락 | Debian·PEP 440·SemVer 12,000쌍에서 Trivy, osv-scalibr, uv, Masterminds, x/mod 모두 불일치 0 |
 | `rejected/shellquote/` | 셸 인용 왕복 검증 | 탈락 | go-shellquote `#` 69건, Rust shell-words `{q,z}` 1건. Rust shlex, shell-quote는 0 |
 | `rejected/ssrfguard/` | SSRF 호스트 판정 | 탈락 | 연결 시점 필터 2종은 36/36 차단. 문자열 판정 결함은 이미 CVE가 있는 `ip`(110건), `private-ip`(51건)에 몰림 |
