@@ -34,6 +34,13 @@ WHATWG mimesniff "parse a MIME type"(= 브라우저가 타입·charset을 정하
 ### 5. 토큰을 집중 소모할 핵심 반복 루프 설계
 파싱 단계(타입/서브타입, 파라미터 루프, charset 추출)별로 WPT+퍼즈 차분 → 최소 재현 축소 → 규칙 수정 → 전 코퍼스 + 혼동 페이로드 재검. 파라미터 따옴표/중복 처리와 charset 추출이 토큰을 가장 많이 먹는다. 종료: WPT 0 불일치 + charset 혼동 입력을 mimeguard가 전부 탐지.
 
+**구현 현황 (2026-12-09)**: `crates/mimeguard`로 구현, 게이트 1~5 모두 통과(`make verify.mimeguard` 27초, `verify-full` 통과).
+- WHATWG 적합성: WPT 958/958(문자열·바이트), Fetch content-types 20/20, Encoding 라벨 228/228.
+- Go·Python 모델이 실제 런타임 기록 10,309건과 일치(Go 10,309/10,309, Python 10,169/10,169, 나머지 140건은 ASCII를 바꾸는 32개 코덱이라 '미모델'로 플래그). 실제 런타임 출력 기준 불일치를 `analyze`가 전건 그대로 보고(G1). WPT 입력 956건 중 Go 397건, Python 390건이 브라우저와 다르게 읽는다.
+- 엄격 문법 `strict`: 기록된 엄격 값 268건 전부 실제 Go·Python·Node가 동일하게 읽고, 불일치 값 9,207건 전부 거부. 열거한 엄격 값 885,552건에서 모델 일치.
+- 퍼즈: 스펙 직역 참조 구현과 길이≤6 전수 1,948,717건 + 무작위 60만 건 무불일치(verify-full은 21,435,888건).
+- 발견한 실제 결함: Node 22 `util.MIMEType`가 따옴표 값 뒤 텍스트를 새 파라미터로 읽음(95건, WPT에 해당 케이스 0건), CPython `get_content_charset()`가 ASCII 헤더 `charset*=a%00b''x`에 `ValueError`(3.13·3.14·main 동일). 상세는 `research/mimeguard/README.md`.
+
 ---
 
 ## 8라운드 씨앗

@@ -1,0 +1,13 @@
+# Oracle: nightly std's own `f16` formatting (flt2dec with f16 decoding),
+# reached on a stable toolchain with RUSTC_BOOTSTRAP=1. Not part of the
+# workspace; run via research/floatproof/run_oracles.sh.
+[package]
+name = "std-f16-oracle"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+floatproof = { path = "../../../../crates/floatproof" }
+
+[workspace]

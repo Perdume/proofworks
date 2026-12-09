@@ -1,0 +1,34 @@
+// Print what go-git's config decoder reads, one key=value per line
+// (key lower-cased like git; subsection kept).
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/go-git/go-git/v5/plumbing/format/config"
+)
+
+func main() {
+	f, err := os.Open(os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	cfg := config.New()
+	if err := config.NewDecoder(f).Decode(cfg); err != nil {
+		fmt.Printf("ERROR: %v\n", err)
+		os.Exit(1)
+	}
+	for _, s := range cfg.Sections {
+		sn := strings.ToLower(s.Name)
+		for _, o := range s.Options {
+			fmt.Printf("%s.%s=%q\n", sn, strings.ToLower(o.Key), o.Value)
+		}
+		for _, sub := range s.Subsections {
+			for _, o := range sub.Options {
+				fmt.Printf("%s.%s.%s=%q\n", sn, sub.Name, strings.ToLower(o.Key), o.Value)
+			}
+		}
+	}
+}

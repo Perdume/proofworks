@@ -1,0 +1,95 @@
+package main
+
+// `oracle -image FILE...`: what docker build would put in the final image
+// config, via buildkit's own dockerfile2llb (no daemon, no network: base
+// images resolve to an empty linux/amd64 config).
+
+import (
+	"bufio"
+	"context"
+	"encoding/binary"
+	"io"
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	"github.com/moby/buildkit/client/llb/sourceresolver"
+	"github.com/moby/buildkit/frontend/dockerfile/dockerfile2llb"
+	"github.com/opencontainers/go-digest"
+)
+
+type emptyResolver struct{}
+
+func (emptyResolver) ResolveImageConfig(ctx context.Context, ref string, opt sourceresolver.Opt) (string, digest.Digest, []byte, error) {
+	cfg := []byte(`{"architecture":"amd64","os":"linux","config":{},"rootfs":{"type":"layers","diff_ids":[]}}`)
+	return ref, digest.FromBytes(cfg), cfg, nil
+}
+
+func imageLine(doc []byte) string {
+	res, err := dockerfile2llb.Dockerfile2LLB(context.Background(), doc, dockerfile2llb.ConvertOpt{MetaResolver: emptyResolver{}})
+	if err != nil {
+		msg := err.Error()
+		if i := strings.IndexByte(msg, '\n'); i >= 0 {
+			msg = msg[:i]
+		}
+		return "ERR " + msg
+	}
+	c := res.Image.Config
+	j := func(v any) string { b, _ := json.Marshal(v); return string(b) }
+	ports := []string{}
+	for p := range c.ExposedPorts {
+		ports = append(ports, p)
+	}
+	sort.Strings(ports)
+	hc := []string(nil)
+	if c.Healthcheck != nil {
+		hc = c.Healthcheck.Test
+	}
+	return fmt.Sprintf("OK user=%s entrypoint=%s cmd=%s workdir=%s healthcheck=%s onbuild=%s expose=%s",
+		j(c.User), j(c.Entrypoint), j(c.Cmd), j(c.WorkingDir), j(hc), j(c.OnBuild), j(ports))
+}
+
+func imageMain(paths []string) {
+	for _, p := range paths {
+		doc, err := os.ReadFile(p)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		fmt.Println(imageLine(doc))
+	}
+}
+
+func imageFrames(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	r := bufio.NewReaderSize(f, 1<<20)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	var hdr [4]byte
+	for {
+		if _, err := io.ReadFull(r, hdr[:]); err != nil {
+			break
+		}
+		doc := make([]byte, binary.LittleEndian.Uint32(hdr[:]))
+		if _, err := io.ReadFull(r, doc); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		line := func() (l string) {
+			defer func() {
+				if p := recover(); p != nil {
+					l = fmt.Sprintf("PANIC %v", p)
+				}
+			}()
+			return imageLine(doc)
+		}()
+		w.WriteString(strings.ReplaceAll(line, "\n", " "))
+		w.WriteByte('\n')
+	}
+}

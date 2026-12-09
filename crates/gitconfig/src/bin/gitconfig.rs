@@ -1,0 +1,345 @@
+//! `gitconfig`: read, check and edit git config files without git.
+//!
+//! Output and exit codes follow `git config --file FILE ...`.
+
+use std::io::Write;
+use std::process::ExitCode;
+
+use gitconfig::edit::{self, EditError, ValuePattern};
+use gitconfig::value::{self, BoolOrInt};
+use gitconfig::{Dialect, lint};
+
+const USAGE: &str = "\
+usage: gitconfig [--git244] <command> FILE [args]
+
+  list [-z] FILE                   like git config -f FILE --list [-z]
+  get [--type T] [--all] FILE KEY  like git config -f FILE --get[-all] KEY
+                                   T: bool | int | bool-or-int
+  set FILE KEY VALUE               like git config -f FILE KEY VALUE
+  add FILE KEY VALUE               like git config -f FILE --add KEY VALUE
+  replace-all FILE KEY VALUE [--fixed-value V]
+  unset FILE KEY [--fixed-value V]
+  unset-all FILE KEY [--fixed-value V]
+  rename-section [--git-scanner] FILE OLD NEW
+  remove-section [--git-scanner] FILE NAME
+                                   by default these use git's parser and
+                                   touch exactly the named section;
+                                   --git-scanner reproduces git byte for
+                                   byte, including its scanner bugs
+  canonical FILE                   rewrite in canonical form to stdout
+  lint FILE...                     report constructs other readers misread
+
+  --git244   use git <= 2.44 value whitespace rules (default: 2.45+)
+";
+
+fn die(msg: &str, code: u8) -> ExitCode {
+    eprintln!("{msg}");
+    ExitCode::from(code)
+}
+
+fn read(path: &str) -> Result<Option<Vec<u8>>, ExitCode> {
+    match std::fs::read(path) {
+        Ok(b) => Ok(Some(b)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(die(&format!("error: {path}: {e}"), 1)),
+    }
+}
+
+fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), ExitCode> {
+    let tmp = format!("{path}.lock");
+    let res = (|| {
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
+        if let Ok(meta) = std::fs::metadata(path) {
+            f.set_permissions(meta.permissions())?;
+        }
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, path)
+    })();
+    res.map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        die(
+            &format!("error: could not write config file {path}: {e}"),
+            4,
+        )
+    })
+}
+
+fn edit_exit(path: &str, e: EditError) -> ExitCode {
+    let msg = match &e {
+        EditError::BadConfigLine(f) => format!("fatal: bad config line {} in file {path}", f.line),
+        EditError::InvalidFile(_) => format!("error: invalid config file {path}"),
+        other => format!("error: {other}"),
+    };
+    die(&msg, e.exit_code() as u8)
+}
+
+fn take_flag(args: &mut Vec<String>, flag: &str) -> bool {
+    if let Some(i) = args.iter().position(|a| a == flag) {
+        args.remove(i);
+        true
+    } else {
+        false
+    }
+}
+
+fn take_opt(args: &mut Vec<String>, flag: &str) -> Option<String> {
+    let i = args.iter().position(|a| a == flag)?;
+    if i + 1 < args.len() {
+        let v = args.remove(i + 1);
+        args.remove(i);
+        Some(v)
+    } else {
+        None
+    }
+}
+
+fn main() -> ExitCode {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let dialect = if take_flag(&mut args, "--git244") {
+        Dialect::Git244
+    } else {
+        Dialect::Git245
+    };
+    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
+        print!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    let cmd = args.remove(0);
+    let mut stdout = std::io::stdout().lock();
+    match cmd.as_str() {
+        "list" => {
+            let nul = take_flag(&mut args, "-z");
+            let [path] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            let input = match read(path) {
+                Ok(Some(b)) => b,
+                Ok(None) => {
+                    return die(
+                        &format!(
+                            "fatal: unable to read config file '{path}': No such file or directory"
+                        ),
+                        128,
+                    );
+                }
+                Err(c) => return c,
+            };
+            let (out, res) = gitconfig::list(&input, dialect, nul);
+            let _ = stdout.write_all(&out);
+            let _ = stdout.flush();
+            match res {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => die(
+                    &format!("fatal: bad config line {} in file {path}", e.line()),
+                    128,
+                ),
+            }
+        }
+        "get" => {
+            let ty = take_opt(&mut args, "--type");
+            let all = take_flag(&mut args, "--all");
+            let [path, key] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            let input = match read(path) {
+                Ok(b) => b.unwrap_or_default(),
+                Err(c) => return c,
+            };
+            if let Err(e) = gitconfig::Key::parse(key) {
+                return die(&format!("error: {e}: {key}"), e.exit_code() as u8);
+            }
+            let cfg = match gitconfig::parse_with(&input, dialect) {
+                Ok(c) => c,
+                Err(e) => {
+                    return die(
+                        &format!("fatal: bad config line {} in file {path}", e.line()),
+                        128,
+                    );
+                }
+            };
+            let hits: Vec<_> = cfg.get_all(key).collect();
+            let hits = if all {
+                &hits[..]
+            } else {
+                &hits[hits.len().saturating_sub(1)..]
+            };
+            if hits.is_empty() {
+                return ExitCode::from(1);
+            }
+            for e in hits {
+                let v = e.value();
+                let mut line: Vec<u8> = match ty.as_deref() {
+                    None => v.unwrap_or_default().to_vec(),
+                    Some("bool") => match value::boolean(v) {
+                        Ok(b) => {
+                            if b {
+                                b"true".to_vec()
+                            } else {
+                                b"false".to_vec()
+                            }
+                        }
+                        Err(_) => {
+                            return die(
+                                &format!(
+                                    "fatal: bad boolean config value '{}' for '{key}'",
+                                    String::from_utf8_lossy(v.unwrap_or_default())
+                                ),
+                                128,
+                            );
+                        }
+                    },
+                    Some("int") => match value::int64(Some(v.unwrap_or_default())) {
+                        Ok(n) => n.to_string().into_bytes(),
+                        Err(err) => {
+                            return die(
+                                &format!(
+                                    "fatal: bad numeric config value '{}' for '{key}' in file {path}: {err}",
+                                    String::from_utf8_lossy(v.unwrap_or_default())
+                                ),
+                                128,
+                            );
+                        }
+                    },
+                    Some("bool-or-int") => match value::bool_or_int(v) {
+                        Ok(BoolOrInt::Bool(b)) => {
+                            if b {
+                                b"true".to_vec()
+                            } else {
+                                b"false".to_vec()
+                            }
+                        }
+                        Ok(BoolOrInt::Int(n)) => n.to_string().into_bytes(),
+                        Err(err) => {
+                            return die(
+                                &format!(
+                                    "fatal: bad numeric config value '{}' for '{key}' in file {path}: {err}",
+                                    String::from_utf8_lossy(v.unwrap_or_default())
+                                ),
+                                128,
+                            );
+                        }
+                    },
+                    Some(other) => return die(&format!("error: unsupported type {other}"), 129),
+                };
+                line.push(b'\n');
+                let _ = stdout.write_all(&line);
+            }
+            ExitCode::SUCCESS
+        }
+        "set" | "add" | "replace-all" | "unset" | "unset-all" => {
+            let fixed = take_opt(&mut args, "--fixed-value");
+            let needs_value = matches!(cmd.as_str(), "set" | "add" | "replace-all");
+            let (path, key, val) = match (&args[..], needs_value) {
+                ([p, k, v], true) => (p, k, Some(v.as_bytes())),
+                ([p, k], false) => (p, k, None),
+                _ => return die(USAGE, 129),
+            };
+            let input = match read(path) {
+                Ok(b) => b,
+                Err(c) => return c,
+            };
+            let pattern = match (&fixed, cmd.as_str()) {
+                (_, "add") => ValuePattern::Nothing,
+                (Some(f), _) => ValuePattern::Fixed(f.as_bytes()),
+                (None, _) => ValuePattern::Any,
+            };
+            let multi = matches!(cmd.as_str(), "replace-all" | "unset-all");
+            match edit::set_multivar(input.as_deref(), key, val, pattern, multi, dialect) {
+                Ok(out) => match write_atomic(path, &out) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(c) => c,
+                },
+                Err(e) => edit_exit(path, e),
+            }
+        }
+        "rename-section" | "remove-section" => {
+            let scanner = take_flag(&mut args, "--git-scanner");
+            let input = match args.first().map(|p| read(p)) {
+                Some(Ok(b)) => b,
+                Some(Err(c)) => return c,
+                None => return die(USAGE, 129),
+            };
+            let res = match (&args[..], scanner) {
+                ([_, old, new], true) if cmd == "rename-section" => {
+                    edit::rename_section(input.as_deref(), old, new)
+                }
+                ([_, old, new], false) if cmd == "rename-section" => {
+                    edit::rename_section_parsed(input.as_deref(), old, new)
+                }
+                ([_, name], true) if cmd == "remove-section" => {
+                    edit::remove_section(input.as_deref(), name)
+                }
+                ([_, name], false) if cmd == "remove-section" => {
+                    edit::remove_section_parsed(input.as_deref(), name)
+                }
+                _ => return die(USAGE, 129),
+            };
+            match res {
+                Ok(out) => match write_atomic(&args[0], &out) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(c) => c,
+                },
+                Err(e) => edit_exit(&args[0], e),
+            }
+        }
+        "canonical" => {
+            let [path] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            let input = match read(path) {
+                Ok(b) => b.unwrap_or_default(),
+                Err(c) => return c,
+            };
+            match gitconfig::parse_with(&input, dialect) {
+                Ok(cfg) => match cfg.to_canonical() {
+                    Ok(out) => {
+                        let _ = stdout.write_all(&out);
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => die(&format!("error: {e}"), 1),
+                },
+                Err(e) => die(
+                    &format!("fatal: bad config line {} in file {path}", e.line()),
+                    128,
+                ),
+            }
+        }
+        "lint" => {
+            if args.is_empty() {
+                return die(USAGE, 129);
+            }
+            let mut status = 0u8;
+            for path in &args {
+                let input = match read(path) {
+                    Ok(b) => b.unwrap_or_default(),
+                    Err(c) => return c,
+                };
+                match lint::lint(&input) {
+                    Ok(findings) => {
+                        for f in &findings {
+                            let _ = writeln!(stdout, "{path}:{}: {:?}", f.line, f.hazard);
+                        }
+                        if !findings.is_empty() {
+                            status = status.max(1);
+                        }
+                    }
+                    Err(e) => {
+                        let _ = writeln!(
+                            stdout,
+                            "{path}:{}: rejected by git ({:?})",
+                            e.line(),
+                            e.reason()
+                        );
+                        status = 2;
+                    }
+                }
+            }
+            ExitCode::from(status)
+        }
+        _ => die(USAGE, 129),
+    }
+}

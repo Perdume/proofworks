@@ -1,0 +1,4 @@
+FROM a
+ENV a=<<EOF
+USER 1
+EOF

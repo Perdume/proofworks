@@ -1,0 +1,79 @@
+# gitconfig gate. Run from the repository root as `make verify.gitconfig`,
+# or here as `make verify`.
+#
+# verify (quick, no git needed; about 40 s on 4 vCPU from a cold build,
+# under 15 s warm):
+#   hygiene   no_std + alloc, forbid(unsafe_code), no `unsafe` in src/
+#             (zero external dependencies is checked by the root Makefile)
+#   wasm      the library builds for wasm32-unknown-unknown without std
+#   test      cargo test --release:
+#             - recorded git verdicts: 129,909 generated cases (every value
+#               up to 5 bytes and every header up to 4 bytes over the grammar's
+#               byte classes, random and mutated files, typed --get, and
+#               set/add/unset/unset-all/replace-all/--fixed-value/rename-section/
+#               remove-section edits) whose git 2.43 outcomes (exit status,
+#               stdout, resulting file bytes, "bad config line N") are
+#               recorded as one digest per 500 cases; gitconfig must predict
+#               every block
+#             - canonical writer: parse(write(x)) lists like x, write is a
+#               fixed point, and both dialects read it the same
+#             - section ops: the parser-based rename/remove equal git's own
+#               byte for byte on hazard-free files, and on all files touch
+#               exactly the named section (git's scanner is measured too)
+#             - 300,000 mutated/random inputs without a panic, linear time
+#             - documented corners and README examples, doctests
+#
+# verify-full (needs git 2.43.x, the recorded oracle; GIT=/path/to/git):
+#   check     re-run git on all 129,909 cases: 0 mismatches
+#   record    re-record and compare with tests/data byte for byte (oracle drift)
+#   fresh     FRESH_N cases from a seed never recorded: 0 mismatches
+
+SHELL := /bin/bash
+CARGO ?= cargo
+ROOT := ../..
+GIT ?= git
+FRESH_N ?= 20000
+FRESH_SEED ?= 5eed2026
+ORACLE := $(ROOT)/target/release/examples/oracle
+REC := tests/data/oracle-git-2.43.tsv
+
+.PHONY: verify verify-full hygiene wasm test oracle-bin git-version check record fresh
+
+verify: hygiene wasm test
+
+hygiene:
+	@grep -qx '#!\[no_std\]' src/lib.rs || { echo 'gitconfig: src/lib.rs is not #![no_std]'; exit 1; }
+	@grep -qx '#!\[forbid(unsafe_code)\]' src/lib.rs || { echo 'gitconfig: missing #![forbid(unsafe_code)]'; exit 1; }
+	@! grep -rnw unsafe src --include=*.rs | grep -v 'no `unsafe`' || { echo 'gitconfig: unsafe in src/'; exit 1; }
+	@echo 'gitconfig: no_std, forbid(unsafe_code), no unsafe blocks'
+
+wasm:
+	$(CARGO) build -q -p gitconfig --lib --no-default-features --target wasm32-unknown-unknown
+	@echo 'gitconfig: wasm32-unknown-unknown no_std build ok'
+
+LOG := $(ROOT)/target/gitconfig-test.log
+test:
+	@mkdir -p $(ROOT)/target
+	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
+	@grep -oE '(recorded git verdicts|canonical writer|section ops|robustness|linear time):.*' $(LOG)
+
+verify-full: verify git-version check record fresh
+
+oracle-bin:
+	$(CARGO) build -q --release -p gitconfig --example oracle
+
+git-version:
+	@v="$$($(GIT) --version)"; echo "gitconfig: oracle $$v"; \
+	case "$$v" in "git version 2.43."*) ;; *) echo "gitconfig: verify-full needs git 2.43.x (the recorded oracle); set GIT=/path/to/git-2.43"; exit 1;; esac
+
+check: oracle-bin
+	GIT=$(GIT) $(ORACLE) check
+
+record: oracle-bin
+	GIT=$(GIT) $(ORACLE) record /tmp/gitconfig-record.tsv > /tmp/gitconfig-record.log 2>&1 || { tail -20 /tmp/gitconfig-record.log; exit 1; }
+	@cmp -s <(grep -v '^#' /tmp/gitconfig-record.tsv) <(grep -v '^#' $(REC)) \
+	  || { echo 'gitconfig: git outcomes differ from $(REC) (oracle drift?)'; exit 1; }
+	@echo 'gitconfig: recorded git outcomes reproduce byte for byte'
+
+fresh: oracle-bin
+	GIT=$(GIT) $(ORACLE) fresh $(FRESH_N) $(FRESH_SEED)
