@@ -88,7 +88,12 @@ local` (or a private IP in `--url`) adds Chrome's Local Network Access check;
 Redirect chains and several requests that share the preflight cache are
 written as JSON scenarios (`--scenario FILE`, `-` for standard input; one object,
 an array, or one object per line; `--session` shares the preflight cache across
-them). `--json` prints one verdict per line.
+them). `--json` prints one line per scenario in the shape every proofworks tool
+uses ([CLI.md](../../CLI.md)): `input` (the URL, or `FILE#N`), `ok`, `findings`
+(`corsguard/<error-name>` with the console message, `hop`, `stage` and `fix`;
+`corsguard/header-not-exposed` for a `--read` header JavaScript cannot see;
+`corsguard/invalid-request`, `corsguard/network-error`), then the verdict:
+`verdict`, the requests sent (`network`), `steps`, `fixes`, `notes` and more.
 
 ```json
 {"origin": "https://app.example", "url": "https://a.example/x", "method": "PUT",

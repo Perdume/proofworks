@@ -79,6 +79,20 @@ fn main() -> ExitCode {
     let mut res_h: Vec<(String, String)> = Vec::new();
     let (mut scenario_file, mut session, mut json_out, mut req_only) = (None, false, false, false);
     let mut target_space = None;
+    // --help / --version win wherever they appear (CLI.md).
+    for a in std::env::args().skip(1).take_while(|a| a != "--") {
+        match a.as_str() {
+            "-h" | "--help" => {
+                println!("{HELP}");
+                return ExitCode::SUCCESS;
+            }
+            "-V" | "--version" => {
+                println!("corsguard {}", env!("CARGO_PKG_VERSION"));
+                return ExitCode::SUCCESS;
+            }
+            _ => {}
+        }
+    }
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let (flag, inline) = match a.split_once('=') {
@@ -162,6 +176,8 @@ fn main() -> ExitCode {
     }
 
     let mut scenarios = Vec::new();
+    // The `input` of each --json line: the URL, or FILE#N for scenario N.
+    let mut inputs: Vec<String> = Vec::new();
     if let Some(f) = scenario_file {
         let text = if f == "-" {
             let mut t = String::new();
@@ -186,7 +202,8 @@ fn main() -> ExitCode {
                     if let Err(e) = corsguard::Origin::parse(&s.origin) {
                         return usage(&format!("scenario {}: origin: {e}", i + 1));
                     }
-                    scenarios.push(s)
+                    scenarios.push(s);
+                    inputs.push(format!("{f}#{}", i + 1));
                 }
                 Err(e) => return usage(&format!("scenario {}: {e}", i + 1)),
             }
@@ -216,6 +233,7 @@ fn main() -> ExitCode {
         if let Some(t) = target_space {
             sc.spaces.push((sc.url.clone(), t));
         }
+        inputs.push(sc.url.clone());
         scenarios.push(sc);
     }
 
@@ -234,7 +252,7 @@ fn main() -> ExitCode {
                             o[0].1 = json::s("requirements");
                             o.push(("requirements".into(), fixes_json(&fixes)));
                         }
-                        let _ = writeln!(out, "{}", j.dump());
+                        let _ = writeln!(out, "{}", report(&inputs[i], true, Vec::new(), j).dump());
                     } else {
                         if i > 0 {
                             let _ = writeln!(out);
@@ -245,8 +263,9 @@ fn main() -> ExitCode {
                 Err(e) => {
                     code = 1;
                     if json_out {
-                        let j = json::obj(vec![("verdict", json::s("invalid")), ("error", json::s(e))]);
-                        let _ = writeln!(out, "{}", j.dump());
+                        let f = finding("invalid-request", "high", format!("fetch() throws TypeError: {e}"));
+                        let j = json::obj(vec![("verdict", json::s("invalid")), ("reason", json::s(e))]);
+                        let _ = writeln!(out, "{}", report(&inputs[i], false, vec![f], j).dump());
                     } else {
                         let _ = writeln!(out, "INVALID  fetch() throws TypeError: {e}");
                     }
@@ -264,7 +283,7 @@ fn main() -> ExitCode {
             code = 1;
         }
         if json_out {
-            let _ = writeln!(out, "{}", v.to_json().dump());
+            let _ = writeln!(out, "{}", report(&inputs[i], !failed, findings(&v), v.to_json()).dump());
         } else {
             if i > 0 {
                 let _ = writeln!(out);
@@ -273,6 +292,59 @@ fn main() -> ExitCode {
         }
     }
     ExitCode::from(code)
+}
+
+/// One `--json` line in the shape every proofworks tool uses (CLI.md):
+/// `input`, `ok`, `findings`, then the verdict's own fields.
+fn report(input: &str, ok: bool, findings: Vec<Json>, verdict: Json) -> Json {
+    let mut o = vec![("input".to_string(), json::s(input)), ("ok".to_string(), Json::Bool(ok)), ("findings".to_string(), Json::Arr(findings))];
+    if let Json::Obj(rest) = verdict {
+        o.extend(rest);
+    }
+    Json::Obj(o)
+}
+
+fn finding(rule: &str, severity: &str, message: String) -> Json {
+    json::obj(vec![("rule", json::s(format!("corsguard/{rule}"))), ("severity", json::s(severity)), ("message", json::s(message))])
+}
+
+/// `PreflightWildcardOriginNotAllowed` -> `preflight-wildcard-origin-not-allowed`.
+fn kebab(name: &str) -> String {
+    let mut s = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                s.push('-');
+            }
+            s.push(c.to_ascii_lowercase());
+        } else {
+            s.push(c);
+        }
+    }
+    s
+}
+
+fn findings(v: &Verdict) -> Vec<Json> {
+    match &v.outcome {
+        Outcome::Blocked(b) => {
+            let mut f = finding(&kebab(b.error.name()), "high", b.message.clone());
+            if let Json::Obj(o) = &mut f {
+                o.push(("hop".into(), Json::Num(b.hop as f64)));
+                o.push(("stage".into(), json::s(b.stage)));
+                o.push(("fix".into(), fixes_json(&b.fixes)));
+            }
+            vec![f]
+        }
+        Outcome::Readable { unreadable, .. } => unreadable
+            .iter()
+            .map(|h| {
+                finding("header-not-exposed", "medium", format!("JavaScript cannot read the response header {h}: list it in Access-Control-Expose-Headers"))
+            })
+            .collect(),
+        Outcome::InvalidRequest(e) => vec![finding("invalid-request", "high", format!("fetch() throws TypeError: {e}"))],
+        Outcome::NetworkError(e) => vec![finding("network-error", "high", format!("fetch() fails without a CORS message: {e}"))],
+        Outcome::Incomplete { .. } => Vec::new(),
+    }
 }
 
 fn fixes_json(f: &[Fix]) -> Json {

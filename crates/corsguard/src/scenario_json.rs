@@ -235,8 +235,8 @@ impl Verdict {
             ),
         ];
         match &self.outcome {
-            Outcome::InvalidRequest(e) => o.push(("error", s(e.clone()))),
-            Outcome::NetworkError(e) => o.push(("error", s(e.clone()))),
+            Outcome::InvalidRequest(e) => o.push(("reason", s(e.clone()))),
+            Outcome::NetworkError(e) => o.push(("reason", s(e.clone()))),
             Outcome::Incomplete { hop, needs } => {
                 o.push(("needs", obj(vec![("hop", Json::Num(*hop as f64)), ("response", s(*needs))])));
             }

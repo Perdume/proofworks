@@ -28,6 +28,31 @@ fn help_and_version() {
     let (code, out, _) = run(&["-V"], "");
     assert_eq!(code, 0);
     assert!(out.starts_with("corsguard "));
+    // --help wins wherever it appears.
+    let (code, out, _) = run(&["--origin", "x", "stray", "--help"], "");
+    assert_eq!(code, 0);
+    assert!(out.starts_with("corsguard - "));
+}
+
+#[test]
+fn json_findings_shape() {
+    let (code, out, _) = run(&["--json", "--origin", APP, "--url", API, "-R", "Access-Control-Allow-Origin: *", "-R", "X-Total: 3", "--read", "X-Total"], "");
+    assert_eq!(code, 1);
+    assert!(
+        out.starts_with(concat!(
+            r#"{"input":"https://api.example/v1/items","ok":false,"findings":[{"rule":"corsguard/header-not-exposed","#,
+            r#""severity":"medium","message":"JavaScript cannot read the response header x-total: list it in Access-Control-Expose-Headers"}],"#,
+            r#""verdict":"readable","#
+        )),
+        "{out}"
+    );
+    let (code, out, _) = run(&["--json", "--origin", APP, "--url", API, "-X", "TRACE"], "");
+    assert_eq!(code, 1);
+    assert!(out.contains(r#""ok":false,"findings":[{"rule":"corsguard/invalid-request","severity":"high","message":"fetch() throws TypeError: 'TRACE' HTTP method is unsupported."}],"verdict":"invalid""#), "{out}");
+    let (code, out, _) = run(&["--json", "--origin", APP, "--url", API, "-X", "DELETE"], "");
+    assert_eq!(code, 0);
+    assert!(out.starts_with(r#"{"input":"https://api.example/v1/items","ok":true,"findings":[],"verdict":"requirements","#), "{out}");
+    assert!(!out.contains('\u{2028}'));
 }
 
 #[test]
@@ -161,10 +186,12 @@ fn json_lines_and_redirect_scenarios() {
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2, "{out}");
     // After a cross-origin redirect the origin is tainted to `null`.
-    assert!(lines[0].starts_with(r#"{"verdict":"blocked","#), "{}", lines[0]);
+    // CLI.md: input, ok, findings first, then the verdict.
+    assert!(lines[0].starts_with(r#"{"input":"-#1","ok":false,"findings":[{"rule":"corsguard/allow-origin-mismatch","severity":"high","message":"Access to fetch at 'https://b.example/y'"#), "{}", lines[0]);
+    assert!(lines[0].contains(r#","verdict":"blocked","#), "{}", lines[0]);
     assert!(lines[0].contains("(redirected from 'https://a.example/x') from origin 'https://app.example'"), "{}", lines[0]);
     assert!(lines[0].contains(r#""origin":"null""#), "{}", lines[0]);
-    assert!(lines[1].starts_with(r#"{"verdict":"readable","#), "{}", lines[1]);
+    assert!(lines[1].starts_with(r#"{"input":"-#2","ok":true,"findings":[],"verdict":"readable","#), "{}", lines[1]);
 
     let (code, _, err) = run(&["--scenario", "-"], "{\"origin\": 1}");
     assert_eq!(code, 2);
@@ -185,5 +212,5 @@ fn session_shares_the_preflight_cache() {
     // needs: the verdict waits for it (exit 0, like --requirements).
     let (code, out, _) = run(&["--scenario", "-", "--json"], &input);
     assert_eq!(code, 0);
-    assert!(out.lines().nth(1).unwrap().starts_with(r#"{"verdict":"incomplete""#), "{out}");
+    assert!(out.lines().nth(1).unwrap().starts_with(r#"{"input":"-#2","ok":true,"findings":[],"verdict":"incomplete""#), "{out}");
 }
