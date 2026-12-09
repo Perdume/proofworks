@@ -95,16 +95,60 @@ in an interleaved A/B run of the 308- and 250-op builds (2048x2048, best of 8 x 
 
 ## 4. Filter throughput
 
-See `crates/medianet/README.md` for the table. Summary, one thread, AVX-512, vs OpenCV
-5.1.0 `cv::medianBlur` on the same machine, interleaved runs: 3x3 u8 0.74x, 3x3 u16 1.58x,
-3x3 f32 1.18x, 5x5 u8 1.65x, 5x5 u16 1.73x, 5x5 f32 1.39x, 7x7 u8 27.5x (OpenCV falls back
-to a histogram filter). Outputs byte-identical to OpenCV for u8 (3, 5, 7) and u16 (3, 5).
+See `crates/medianet/README.md` for the tables. Summary (2026-12-09, GAPS.md G7), one
+thread, 4096x4096, vs OpenCV 5.1.0 `cv::medianBlur` in the same process
+(`bench/interleaved.py --rounds 7`, median of per-round ratios), AVX-512 / AVX2:
+3x3 u8 1.74 / 1.66, 3x3 u16 1.26 / 1.19, 3x3 f32 1.07 / 1.08, 5x5 u8 1.84 / 1.71,
+5x5 u16 1.54 / 1.45, 5x5 f32 1.06 / 0.90, 7x7 u8 26.6 / 25.0 (OpenCV falls back to a
+histogram filter). Outputs byte-identical to OpenCV for u8 (3, 5, 7) and u16 (3, 5).
 
-An earlier, non-interleaved run had put 3x3 u8 at 0.96x; OpenCV's 3x3 u8 speed alone varied
-from 4,414 to 6,287 Mpix/s between runs on this VM, so only interleaved ratios are reported.
-For 8-bit pixels the separable 3x3 path (6 + 12 ops) beats the direct one (30 ops) by
-about 8% on AVX-512 and 2% on AVX2, so `Method::Auto` now takes it for `u8`; for 16- and
-32-bit pixels the direct path stays ahead (1,949 vs 1,469 Mpix/s for u16).
+### 4.1 Why 3x3 lost, and what changed
+
+The earlier table (separate-process timing) had 3x3 u8 at 0.74x and u16/f32 ahead. Timed
+in one process on the same arrays, the old code was behind on all three 3x3 types on this
+machine: u8 about 1.0x, u16 0.66x, f32 0.71x. OpenCV's 3x3 kernel loads its nine inputs
+straight from the source rows and keeps everything in registers. The old medianet copied
+each row into a padded ring buffer, ran the 30-op direct network for 16/32-bit pixels, and
+for 8-bit pixels wrote the sorted columns to a buffer between the two stages. The cost was
+memory traffic, not min/max count.
+
+The new 3x3 path (`crates/medianet/src/x86.rs`) does one output row per call and stores
+nothing in between:
+
+1. load one vector from each of the three source rows (masked load for the tail, the edge
+   pixel replicated past it) and sort the three columns with `sort3` (6 ops);
+2. build the left and right neighbour columns by shifting the sorted vectors one pixel
+   against the previous / next vector: AVX-512 8/16-bit lanes `valignq` + `vpalignr`,
+   32/64-bit lanes `valignd`/`valignq`, AVX2 one shared `vperm2i128` per vector boundary
+   + `vpalignr`; 6 shifts per vector;
+3. run `sel3x3` (12 ops) on the 9 sorted vectors and store.
+
+Both kernels come from the same `.mm` files as before (`build.rs` now also emits them as
+register-only macros), so the 0-1 proofs still cover the code that runs. The vector width
+is one register (64 or 32 bytes) for every type; the column sorts of the next vector are
+computed once and carried to the next iteration.
+
+The last step was a `PREFETCHT0` of the source row two below, at the current column.
+A/B in one process: 1080p u8 1.47x -> 1.74x, 4096x4096 f32 1.16x -> 1.38x; the hardware
+prefetchers alone left bandwidth unused on this VM with three input streams and one output
+stream live.
+
+Rejected: non-temporal stores (gains were inconsistent across sizes, and they evict the
+output that the next filter in a pipeline would read); two output rows per iteration
+sharing the middle column sorts (the shared-core idea of Adams 2021, avoided for the
+patent reason in the README).
+
+### 4.2 Strategy for the other windows
+
+For every window and type the separable path now beats the direct one, so `Method::Auto`
+always takes it. On the portable path (2048x2048, `MEDIANET_ISA=portable`): 3x3 u8
+5,428 vs 3,011 Mpix/s, u16 2,011 vs 1,348, f32 1,004 vs 683; 5x5 u8 1,019 vs 766. The
+portable 3x3 path and the 5x5/7x7 blocks sort columns into an L1-sized strip (rows outer,
+strips inner); the 5x5/7x7 blocks read the source rows in place, with an aligned
+left/right border fill, instead of copying them into a ring buffer.
+
+Remaining gap: 5x5 f32 on AVX2 is 0.90x OpenCV (AVX-512 1.06x). It was not part of G7 and
+is listed in GAPS.md.
 
 Code-generation findings worth keeping:
 - Passing kernels as `impl Fn` fn items left them in `Fn::call` shims compiled for the
@@ -114,3 +158,12 @@ Code-generation findings worth keeping:
   f32 (scalar `vminss`, 6.8 Mpix/s). Emitting one scalar program inside a loop over lanes
   hands the whole kernel to the loop vectorizer (152 Mpix/s).
 - Lane width must match the register width per ISA (16/32/64 bytes), otherwise AVX2 spills.
+- Closures defined inside generic code without `#[target_feature]` compile for the
+  baseline ISA even when called from an AVX-512 function; closures defined inside the
+  `#[target_feature]` function inherit its features. The 3x3 rows therefore use a macro
+  for the loop body, not a closure helper.
+- A loop over an array of column ranges, or the same loop body written twice in one
+  function, made LLVM add alias checks and give up on vectorizing; the same work through
+  separate `#[inline(always)]` functions that take slices (noalias) vectorized.
+- LLVM rewrites `valignd` with a register-shuffle pattern into `vpermt2ps` for f32; same
+  speed.

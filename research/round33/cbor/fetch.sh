@@ -6,6 +6,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="$HERE/suite"
 mkdir -p "$DEST"
-curl -fsSL "https://raw.githubusercontent.com/cbor/test-vectors/master/appendix_a.json" \
+. "$HERE/../../../scripts/oracle-pins.env"   # pinned upstream commit
+curl -fsSL "https://raw.githubusercontent.com/${SUITE_CBOR%@*}/${SUITE_CBOR#*@}/appendix_a.json" \
   -o "$DEST/appendix_a.json"
 echo "done -> $DEST/appendix_a.json"

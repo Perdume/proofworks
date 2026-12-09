@@ -6,12 +6,16 @@
 //! that command followed by an argument (which git hands to the shell), on
 //! git 2.43 and 2.52.0; pagers on a pseudo-terminal.
 //!
-//! lint::command_key must hold exactly the keys where some release dies or
-//! loses the output, with `needs_required` for filters (which only warn
-//! unless `filter.<driver>.required`), and its effects must say what the
-//! records show for the direct and the shell form.
+//! lint::command_key must hold exactly the keys where some release dies,
+//! stops with a conflict or loses the output, with `needs_required` for
+//! filters (which only warn unless `filter.<driver>.required`), and its
+//! effects must say what the records show for the direct and the shell
+//! form. Its `launch` must say what the records show for a control with an
+//! argument after it (run unless git runs the whole value as one program)
+//! and as `~/bin/<control>` (run by the shell, and by git where it expands
+//! the value as a path).
 
-use gitconfig::lint::{command_key, command_program};
+use gitconfig::lint::{Launch, command_key, command_program, literal_program};
 
 const RECORDS: [(&str, &str); 2] = [
     (
@@ -37,13 +41,13 @@ fn keys(row: &str) -> Vec<String> {
 fn records() {
     let mut summary = Vec::new();
     for (version, record) in RECORDS {
-        let (mut rows, mut breaking) = (0, 0);
+        let (mut rows, mut breaking, mut launches) = (0, 0, 0);
         for line in record.lines().filter(|l| !l.starts_with('#')) {
             let f: Vec<&str> = line.split('\t').collect();
             let (key, what, control, direct, shell) = (f[0], f[1], f[2], f[3], f[4]);
             assert_ne!(control, "not-run", "git {version}: {line}");
             rows += 1;
-            let breaks = |o: &str| o == "dies" || o == "loses-output";
+            let breaks = |o: &str| o == "dies" || o == "loses-output" || o == "conflicts";
             let required = what.contains("filter.x.required") || key == "filter.lfs";
             for k in keys(key) {
                 let entry = command_key(k.as_bytes());
@@ -66,14 +70,35 @@ fn records() {
                         "dies" => assert!(effect.contains("die"), "{k}: {effect}"),
                         "loses-output" => assert!(effect.contains("nothing but"), "{k}: {effect}"),
                         "warns" => assert!(effect.contains("prints an error"), "{k}: {effect}"),
+                        "conflicts" => assert!(effect.contains("conflict"), "{k}: {effect}"),
                         o => panic!("{k}: {o}"),
                     }
                 }
+                let (with_arg, tilde) = (f[6], f[7]);
+                if with_arg == "-" {
+                    continue;
+                }
+                launches += 1;
+                let older = |since: &str| {
+                    let v = |s: &str| -> Vec<u32> {
+                        s.split('.').map(|n| n.parse().unwrap()).collect()
+                    };
+                    v(version) < v(since)
+                };
+                let (arg_runs, tilde_runs) = match e.launch {
+                    Launch::Shell => (true, true),
+                    Launch::Words => (true, false),
+                    Launch::Program { tilde_since } => {
+                        (false, tilde_since.is_some_and(|s| !older(s)))
+                    }
+                };
+                assert_eq!(with_arg == "ran", arg_runs, "git {version}: {k}: {line}");
+                assert_eq!(tilde == "ran", tilde_runs, "git {version}: {k}: {line}");
             }
         }
         summary.push(format!(
             "git {version}: {rows} cases, {breaking} where a missing command stops git or \
-             loses its output, each in lint::command_key"
+             loses its output, each in lint::command_key, {launches} launches as measured"
         ));
     }
     println!("commands: {}", summary.join("; "));
@@ -110,4 +135,60 @@ fn programs() {
     assert!(command_key(b"filter.lfs.smudge").is_some());
     assert!(command_key(b"credential.helper").is_none());
     assert!(command_key(b"core.pager.x").is_none());
+    assert!(command_key(b"gpg.ssh.program").is_some());
+    assert!(
+        command_key(b"gpg.SSH.program").is_none(),
+        "subsections keep their case"
+    );
+    assert!(command_key(b"merge.ours.driver").is_some());
+    assert!(command_key(b"core.fsmonitor").is_none(), "only warns");
+}
+
+#[test]
+fn literal() {
+    use gitconfig::lint::Literal::{Arguments, Tilde};
+    let cases: [(&str, &str, Option<gitconfig::lint::Literal>); 9] = [
+        ("gpg.program", "gpg2 --batch", Some(Arguments(b"gpg2"))),
+        (
+            "gpg.ssh.program",
+            "ssh-keygen\t-v",
+            Some(Arguments(b"ssh-keygen")),
+        ),
+        ("gpg.program", "~/bin/gpg", Some(Tilde(Some("2.51")))),
+        (
+            "core.gitproxy",
+            "~/bin/proxy for example.com",
+            Some(Tilde(None)),
+        ),
+        (
+            "core.gitproxy",
+            "proxy -v for example.com",
+            Some(Arguments(b"proxy")),
+        ),
+        ("gpg.ssh.defaultkeycommand", "~/bin/key", Some(Tilde(None))),
+        ("gpg.ssh.defaultkeycommand", "ssh-add -L", None),
+        (
+            "gpg.program",
+            "C:/Program Files (x86)/GnuPG/bin/gpg.exe",
+            None,
+        ),
+        ("core.sshcommand", "ssh -i ~/.ssh/id", None),
+    ];
+    for (key, value, want) in cases {
+        assert_eq!(
+            literal_program(key.as_bytes(), value.as_bytes()),
+            want,
+            "{key} = {value}"
+        );
+    }
+    let lints = |text: &str| {
+        gitconfig::lint::lint(text.as_bytes())
+            .unwrap()
+            .iter()
+            .any(|f| f.hazard == gitconfig::lint::Hazard::LiteralProgram)
+    };
+    assert!(lints("[gpg]\n\tprogram = gpg2 --batch\n"));
+    assert!(lints("[core]\n\taskPass = ~/bin/askpass\n"));
+    assert!(!lints("[core]\n\tgitProxy = none for example.com\n"));
+    assert!(!lints("[core]\n\teditor = ~/bin/vim -f\n"));
 }

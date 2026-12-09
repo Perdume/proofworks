@@ -84,7 +84,9 @@ pub(crate) fn parse(data: &[u8], global: bool, off: u64) -> Result<Pax, Ambiguit
         let body = &rest[sp + 1..len - 1];
         let eq = body.iter().position(|&c| c == b'=').ok_or(syntax)?;
         let (key, value) = (&body[..eq], &body[eq + 1..]);
-        if key.is_empty() || key.contains(&0) || key.contains(&b'\n') || core::str::from_utf8(key).is_err() {
+        // GNU tar skips blanks before the key, node-tar 8 drops the record.
+        let blank = matches!(key.first(), Some(b' ' | b'\t'));
+        if key.is_empty() || blank || key.contains(&0) || key.contains(&b'\n') || core::str::from_utf8(key).is_err() {
             return Err(syntax);
         }
         if !seen.insert(key) {
@@ -139,6 +141,8 @@ mod tests {
         assert_eq!(rule(b"013 path=abc\n"), Some(Rule::PaxSyntax));
         assert_eq!(rule(b"14 path=abcd\n"), Some(Rule::PaxSyntax));
         assert_eq!(rule(b"13 path=abcd\n\0\0"), Some(Rule::PaxSyntax));
+        assert_eq!(rule(b"14  path=abcd\n"), Some(Rule::PaxSyntax), "GNU skips the blank");
+        assert_eq!(rule(b"14 \tpath=abcd\n"), Some(Rule::PaxSyntax));
         assert_eq!(rule(b"8 size=\n"), Some(Rule::PaxEmptyValue));
         assert_eq!(rule(b"12 size=+10\n"), Some(Rule::PaxBadValue));
         assert_eq!(rule(b"12 size=1_0\n"), Some(Rule::PaxBadValue));

@@ -13,7 +13,11 @@
 #             - robustness: 120k random files parse without panic; 120k random
 #               rulesets resolve deterministically with a consistent flag
 #
-# verify-full re-captures the oracle from go + node if present.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh codeowners): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -43,4 +47,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v go >/dev/null && command -v node >/dev/null && echo 'codeowners: go + node present; research/round26/co/gen.py regenerates the corpus (needs codeowners-utils in node_modules)' || echo 'codeowners: oracle-drift needs go (hmarr/codeowners) + node (codeowners-utils); skipping'
+	@$(ROOT)/scripts/oracle-drift.sh codeowners

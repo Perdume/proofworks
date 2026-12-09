@@ -1,5 +1,5 @@
 const fs = require("fs");
-const data = JSON.parse(fs.readFileSync("/tmp/probe_r17/js/cases.json", "utf8"));
+const data = JSON.parse(fs.readFileSync(require("path").join(__dirname, "cases.json"), "utf8"));
 function render(v) {
   if (v === null) return "null";
   if (typeof v === "number") {
@@ -20,5 +20,5 @@ for (const [name, doc] of Object.entries(data.cases)) {
     out[name] = "ERR:" + e.name;
   }
 }
-fs.writeFileSync("/tmp/probe_r17/js/o_node.json", JSON.stringify({ "node JSON.parse": out }));
+fs.writeFileSync(require("path").join(__dirname, "o_node.json"), JSON.stringify({ "node JSON.parse": out }));
 console.log("node done");

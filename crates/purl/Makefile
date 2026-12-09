@@ -12,7 +12,11 @@
 #               deterministic, and every valid purl's canonical form is pure
 #               ASCII and a fixed point of parse (idempotent normalization)
 #
-# verify-full re-captures the oracle from packageurl-go if Go is present.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh purl): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -42,4 +46,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v go >/dev/null && echo 'purl: go present; research/round28/purl/gen.py regenerates the corpus (needs packageurl-go v0.1.7 via go get)' || echo 'purl: oracle-drift needs go + packageurl-go; skipping'
+	@$(ROOT)/scripts/oracle-drift.sh purl
