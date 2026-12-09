@@ -363,6 +363,9 @@ fn credential(url: &str, files: &[String], dialect: Dialect) -> ExitCode {
             out += " (partial URL, compared field by field)";
         }
         out += "\n";
+        if let Some(why) = helper_missing(e.value().unwrap(), &mut env) {
+            out += &format!("     not installed: {why}, and git goes on with the next\n");
+        }
     }
     // Helpers an empty `helper =` threw away, with the entry that did it.
     let mut dropped: Vec<(&gitconfig::Entry, &gitconfig::Entry)> = Vec::new();
@@ -952,6 +955,17 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
                     None => base.to_string(),
                 };
             }
+            if let Some(e) = at_line().find(|e| e.key() == b"gpg.format") {
+                let fix = match e.value().and_then(|v| lint::suggest_value(e.key(), v)) {
+                    Some(w) => format!("; did you mean '{w}'?"),
+                    None => String::new(),
+                };
+                return format!(
+                    "git signs only with gpg.format = openpgp, x509 or ssh, in lower case: \
+                     commit -S, commit.gpgSign and tag -s die (\"invalid value for \
+                     'gpg.format'\"), other commands ignore it{fix}"
+                );
+            }
             match at_line().find_map(|e| lint::suggest_value(e.key(), e.value()?)) {
                 Some(w) => format!("{summary}: did you mean '{w}'?"),
                 None => summary.to_string(),
@@ -1102,6 +1116,38 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::LiteralProgram => {
+            let found = at_line().find_map(|e| {
+                let v = e.value()?;
+                Some((
+                    lint::command_key(e.key())?,
+                    v,
+                    lint::literal_program(e.key(), v)?,
+                ))
+            });
+            match found {
+                Some((k, v, lint::Literal::Arguments(p))) => format!(
+                    "git runs '{}' as one program, without a shell, so {}: set {} to '{}' \
+                     alone, or to a script that adds the arguments",
+                    String::from_utf8_lossy(lint::program_value(k, v).unwrap_or(v)),
+                    k.effect,
+                    k.name,
+                    String::from_utf8_lossy(p)
+                ),
+                Some((k, v, lint::Literal::Tilde(Some(since)))) => format!(
+                    "git before {since} runs '{}' as is, without expanding ~, so {}: write the \
+                     full path if an older git reads this file",
+                    String::from_utf8_lossy(v),
+                    k.effect
+                ),
+                Some((k, v, lint::Literal::Tilde(None))) => format!(
+                    "git runs '{}' as is, without expanding ~, so {}: write the full path",
+                    String::from_utf8_lossy(v),
+                    k.effect
+                ),
+                None => summary.to_string(),
+            }
+        }
         _ => summary.to_string(),
     }
 }
@@ -1244,6 +1290,46 @@ fn command_found(program: &[u8], env: &mut gitconfig::include::StdEnv) -> bool {
     dirs.iter()
         .flat_map(|d| [d.join(name), d.join(format!("{name}.exe"))])
         .any(|p| is_program(&p))
+}
+
+/// `gpg.openpgp.program` as `gpg.program`: git keeps one openpgp program,
+/// the last of the two keys (research/gitconfig/signing).
+fn openpgp_one(key: &[u8]) -> &[u8] {
+    match key {
+        b"gpg.openpgp.program" => b"gpg.program",
+        k => k,
+    }
+}
+
+/// What git prints when the program a `credential.helper` value runs is
+/// not installed (it then goes on with the next helper), or `None` when
+/// it is installed or cannot be checked (a complex shell command, a
+/// relative path).
+fn helper_missing(helper: &[u8], env: &mut gitconfig::include::StdEnv) -> Option<String> {
+    if let Some(shell) = helper.strip_prefix(b"!") {
+        let (program, _) = lint::command_program(shell.trim_ascii_start())?;
+        return (!command_found(program, env)).then(|| {
+            let p = String::from_utf8_lossy(program);
+            format!("the shell says '{p}: not found'")
+        });
+    }
+    if helper.first() == Some(&b'/') {
+        let (program, _) = lint::command_program(helper)?;
+        return (!command_found(program, env)).then(|| {
+            format!(
+                "the shell says '{}: not found'",
+                String::from_utf8_lossy(program)
+            )
+        });
+    }
+    let name = helper.split(|c| c.is_ascii_whitespace()).next()?;
+    let mut cmd = b"credential-".to_vec();
+    cmd.extend_from_slice(name);
+    if lint::builtin_command(&cmd).is_some() || git_program(&cmd).is_some() {
+        return None;
+    }
+    let cmd = String::from_utf8_lossy(&cmd);
+    Some(format!("git says \"git: '{cmd}' is not a git command\""))
 }
 
 fn is_program(p: &std::path::Path) -> bool {
@@ -1430,6 +1516,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
     {
         let mut last: Vec<(&'static lint::CommandKey, include::Located<'_>)> = Vec::new();
         let mut required: Vec<(Vec<u8>, bool)> = Vec::new();
+        let mut signing_key = false;
         for loc in loaded.entries() {
             let key = loc.entry.key();
             if let (b"filter", Some(driver), b"required") = (
@@ -1441,13 +1528,26 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 required.retain(|(d, _)| d != driver);
                 required.push((driver.to_vec(), on));
             }
+            if key == b"user.signingkey" {
+                signing_key = loc.entry.value().is_some_and(|v| !v.is_empty());
+            }
             let Some(k) = lint::command_key(key) else {
                 continue;
             };
-            last.retain(|(_, l)| l.entry.key() != key);
+            // git takes the first core.gitProxy that matches the host, and
+            // each may name another host: every one counts.
+            // git keeps one openpgp program: the last of gpg.program and
+            // gpg.openpgp.program.
+            if k.name != "core.gitProxy" {
+                last.retain(|(_, l)| openpgp_one(l.entry.key()) != openpgp_one(key));
+            }
             last.push((k, loc));
         }
         for (k, loc) in last {
+            // git runs gpg.ssh.defaultKeyCommand only without a signing key.
+            if k.name == "gpg.ssh.defaultKeyCommand" && signing_key {
+                continue;
+            }
             if k.env.is_some_and(|v| std::env::var_os(v).is_some()) {
                 continue;
             }
@@ -1468,20 +1568,156 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             {
                 continue;
             }
-            let Some((program, shell)) = lint::command_program(value) else {
+            // A value git does not run as written is LiteralProgram's.
+            if lint::literal_program(loc.entry.key(), value).is_some() {
                 continue;
+            }
+            let words;
+            let (program, shell) = match k.launch {
+                lint::Launch::Shell => match lint::command_program(value) {
+                    Some(p) => p,
+                    None => continue,
+                },
+                lint::Launch::Program { .. } => match lint::program_value(k, value) {
+                    Some(p) => (p, false),
+                    None => continue,
+                },
+                lint::Launch::Words => {
+                    words = lint::split_cmdline(value).unwrap_or_default();
+                    match words.first().filter(|w| !w.is_empty()) {
+                        Some(w) => (&w[..], false),
+                        None => continue,
+                    }
+                }
             };
             if command_found(program, &mut env) {
                 continue;
             }
             let effect = if shell { k.shell_effect } else { k.effect };
-            let key = String::from_utf8_lossy(loc.entry.key()).into_owned();
+            // The key as git's documentation spells it, where it has no `*`.
+            let key = match k.name.contains('*') {
+                true => String::from_utf8_lossy(loc.entry.key()).into_owned(),
+                false => k.name.to_string(),
+            };
             path_notes.push((
                 loc.path.to_vec(),
                 loc.entry.span().start,
                 format!(
                     "MissingCommand: {key} runs {}, which is not installed (not on PATH): {effect}",
                     String::from_utf8_lossy(program)
+                ),
+            ));
+        }
+    }
+    // Signing that cannot work: commit.gpgSign or tag.gpgSign is on, and
+    // the format's own program (no key names another) is not installed, or
+    // ssh signing has no key (research/gitconfig/signing).
+    {
+        let mut last: Vec<(&[u8], include::Located<'_>)> = Vec::new();
+        for loc in loaded.entries() {
+            let key = openpgp_one(loc.entry.key());
+            if matches!(
+                key,
+                b"commit.gpgsign"
+                    | b"tag.gpgsign"
+                    | b"gpg.format"
+                    | b"gpg.program"
+                    | b"gpg.ssh.program"
+                    | b"gpg.x509.program"
+                    | b"user.signingkey"
+                    | b"gpg.ssh.defaultkeycommand"
+            ) {
+                last.retain(|(k, _)| *k != key);
+                last.push((key, loc));
+            }
+        }
+        let get = |k: &[u8]| last.iter().find(|(x, _)| *x == k).map(|(_, l)| l);
+        let format = get(b"gpg.format")
+            .map(|l| {
+                let v = l.entry.value().unwrap_or_default();
+                v.split(|&b| b == 0).next().unwrap_or_default()
+            })
+            .unwrap_or(b"openpgp");
+        let (program_key, program) = match format {
+            b"openpgp" => (&b"gpg.program"[..], "gpg"),
+            b"x509" => (&b"gpg.x509.program"[..], "gpgsm"),
+            b"ssh" => (&b"gpg.ssh.program"[..], "ssh-keygen"),
+            _ => (&b""[..], ""), // BadValue
+        };
+        let switches = [
+            (
+                &b"commit.gpgsign"[..],
+                "commit.gpgSign",
+                "every git commit dies",
+            ),
+            (
+                &b"tag.gpgsign"[..],
+                "tag.gpgSign",
+                "making a tag dies, even git tag NAME (tag.gpgSign makes every new tag annotated \
+                 and signed)",
+            ),
+        ];
+        let named = if get(b"gpg.format").is_some() {
+            ""
+        } else {
+            ", the default"
+        };
+        for (key, name, effect) in switches {
+            let Some(loc) = get(key) else {
+                continue;
+            };
+            if !gitconfig::value::boolean(loc.entry.value()).unwrap_or(false) || program.is_empty()
+            {
+                continue;
+            }
+            let format = String::from_utf8_lossy(format);
+            if get(program_key).is_none() && !command_found(program.as_bytes(), &mut env) {
+                path_notes.push((
+                    loc.path.to_vec(),
+                    loc.entry.span().start,
+                    format!(
+                        "MissingCommand: {name} = true signs with {program} (gpg.format = \
+                         {format}{named}), which is not installed (not on PATH): {effect} \
+                         (\"cannot run {program}\")"
+                    ),
+                ));
+            }
+            if format == "ssh"
+                && get(b"user.signingkey").is_none()
+                && get(b"gpg.ssh.defaultkeycommand").is_none()
+            {
+                path_notes.push((
+                    loc.path.to_vec(),
+                    loc.entry.span().start,
+                    format!(
+                        "NoSigningKey: {name} = true with gpg.format = ssh, and neither \
+                         user.signingKey nor gpg.ssh.defaultKeyCommand is set: {effect} \
+                         (\"either user.signingkey or gpg.ssh.defaultKeyCommand needs to be \
+                         configured\")"
+                    ),
+                ));
+            }
+        }
+    }
+    // Credential helpers that are not installed: git says so each time it
+    // asks one for a password (and on store and erase), then goes on.
+    for loc in loaded.entries() {
+        let e = loc.entry;
+        let Some(helper) = e.value().filter(|v| !v.is_empty()) else {
+            continue;
+        };
+        if e.section() != b"credential" || e.name() != b"helper" {
+            continue;
+        }
+        if let Some(why) = helper_missing(helper, &mut env) {
+            path_notes.push((
+                loc.path.to_vec(),
+                e.span().start,
+                format!(
+                    "MissingHelper: {} runs '{}', which is not installed: each time git asks it \
+                     for a password {why}, and goes on with the next helper",
+                    String::from_utf8_lossy(e.key()),
+                    String::from_utf8_lossy(&gitconfig::credential::helper_command(helper, "get"))
                 ),
             ));
         }

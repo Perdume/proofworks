@@ -244,9 +244,18 @@ fn near_misses() {
     assert_eq!(missed, [Scheme, Port, User, Port, Scheme, User, Path]);
 }
 
+/// An empty directory, for PATH and GIT_EXEC_PATH: no helper is installed.
+fn nothing_installed() -> std::path::PathBuf {
+    let d = std::env::temp_dir().join("gitconfig-credential-empty-path");
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
 fn run(args: &[&str], env: &[(&str, &std::path::Path)]) -> (i32, String, String) {
     let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_gitconfig"));
     cmd.args(args);
+    cmd.env("PATH", nothing_installed())
+        .env("GIT_EXEC_PATH", nothing_installed());
     for (k, v) in env {
         cmd.env(k, v);
     }
@@ -274,8 +283,10 @@ fn cli() {
 helpers, in the order git asks them:
   1. git credential-manager get
      (credential.https://github.com.helper, {f}:7)
+     not installed: git says \"git: 'credential-manager' is not a git command\", and git goes on with the next
   2. gh auth git-credential get
      (credential.alice@github.com.helper, {f}:11) (partial URL, compared field by field)
+     not installed: the shell says 'gh: not found', and git goes on with the next
 cleared by an empty helper value:
   cache --timeout=3600 (credential.github.com.helper, {f}:4) (partial URL)
      cleared by credential.https://github.com.helper, {f}:6
