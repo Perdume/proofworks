@@ -8,9 +8,9 @@ BIN := ../../target/release/covarr
 CERTS := $(sort $(wildcard catalog/*/*.ca))
 DET := $(or $(TMPDIR),/tmp)/covarr-det
 
-.PHONY: verify verify-full build wasm no-unsafe test catalog bench-gate records determinism reach32 cphf bench
+.PHONY: verify verify-full build wasm no-unsafe test catalog bench-gate records determinism reach32 cphf bench lean-sync
 
-verify: build no-unsafe wasm test catalog bench-gate records determinism reach32 cphf
+verify: build no-unsafe wasm test catalog bench-gate records determinism reach32 cphf lean-sync
 	@echo "covarr: all quick gates passed"
 
 build:
@@ -33,6 +33,12 @@ catalog: build
 	@$(BIN) verify $(CERTS) > $(DET)-rust.log || (grep FAIL $(DET)-rust.log; false)
 	@$(PY) tools/verify_ca.py $(CERTS) > $(DET)-py.log || (grep FAIL $(DET)-py.log; false)
 	@echo "gate: $(words $(CERTS)) certificates verified by the Rust and the Python checker"
+
+# Gate 2b: every certificate has a byte-identical Lean copy in lean/Covarr/Catalog, where
+# `make lean` proves it is the covering array its header names (lean/Covarr/README.md).
+# Python only; regenerate with lean/scripts/gen_covarr_catalog.py.
+lean-sync:
+	@$(PY) ../../lean/scripts/gen_covarr_catalog.py --check
 
 # Gate 3: benchmark table (bench/results.tsv) vs greedy baselines; every covarr
 # entry must be backed by a verified certificate in catalog/bench.
