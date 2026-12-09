@@ -38,9 +38,10 @@ fn diff_keys_align_merge() {
     let (code, out, _) = run(&["diff", &a, &b, "--key", "#1", "--json"]);
     assert_eq!(code, 1);
     assert!(
-        out.starts_with(
-            "{\"summary\":{\"rows_a\":3,\"rows_b\":3,\"added_rows\":1,\"removed_rows\":1,\"changed_rows\":2"
-        ),
+        out.starts_with(&format!("{{\"input\":[{a:?},{b:?}],\"ok\":false,\"findings\":[{{\"rule\":\"tablediff/columns-added\""))
+            && out.contains(
+                ",\"summary\":{\"rows_a\":3,\"rows_b\":3,\"added_rows\":1,\"removed_rows\":1,\"changed_rows\":2"
+            ),
         "{out}"
     );
     let (code, out, _) = run(&["diff", &a, &a]);

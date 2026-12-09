@@ -1,0 +1,6 @@
+github.com/google/uuid	v1.5.0	registry			
+go	1.21	registry			
+golang.org/x/text	v0.14.0	registry			
+!direct	github.com/google/uuid	v1.5.0
+!direct	go	1.21
+!direct	golang.org/x/text	v0.14.0

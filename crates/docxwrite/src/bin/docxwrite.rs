@@ -5,6 +5,9 @@ use std::process::ExitCode;
 
 use docxwrite::{ListNumbers, Options, check, json, readback, zip};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
 docxwrite: Word documents (.docx) from a document model
 
@@ -27,6 +30,8 @@ options:
   --arabic                        list numbers 1. at every depth (default 1. 가. 1))
   --no-link-urls                  do not add (address) after link text
   --title TEXT                    document title (metadata)
+  -h, --help                      print this help
+  -V, --version                   print the version
 
 exit status: 0 ok, 1 rule check failed, 2 usage or I/O error";
 
@@ -151,6 +156,7 @@ fn run(raw: &[String]) -> Result<u8, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let raw: Vec<String> = std::env::args().skip(1).collect();
     match run(&raw) {
         Ok(code) => ExitCode::from(code),

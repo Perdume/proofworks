@@ -51,16 +51,23 @@ unquoted field, papaparse's extra row after a final line break, papaparse's
 As a library:
 
 ```rust
-use csvguard::{parse, check, lint, format, Profile, FormatOptions, Dialect};
+use csvguard::{parse, check, lint, lint_summary, format, Profile, FormatOptions, Dialect};
 
 let doc = parse(bytes);                 // never fails, never rewrites a byte
 assert_eq!(doc.to_bytes(), bytes);      // spans tile the input
 let table = doc.rows();                 // values as RFC 4180 reads them
 let problems = check(bytes, Profile::default());
 let report = lint(bytes, Profile { strict: true });   // per-reader readings and differences
+let brief = lint_summary(bytes, Profile::default());  // the differences alone, one reading in memory at a time
 let out = format(&table, FormatOptions::default())?;   // portable bytes, or why not
 let php = Dialect::Php.read(text);       // what PHP's fgetcsv returns, error included
 ```
+
+`lint` keeps all eight readings and the RFC 4180 table as strings, about 150 bytes per input
+byte on a file of one-character fields. `lint_summary`, which the `lint` command uses, reads
+the table from the parsed document and drops each reading once compared: about 33 bytes per
+input byte on the same file (the `lint` command on a 4 MB file peaks at about 210 MB of RSS
+instead of 1.2 GB).
 
 The library is `#![no_std]` (with `alloc`), `#![forbid(unsafe_code)]`, has no
 dependencies and builds for `wasm32-unknown-unknown`; the binary needs `std`.

@@ -8,7 +8,13 @@ use std::process::ExitCode;
 
 use patchguard::{ApplyError, ApplyOptions, DiffOptions, FilePatch, HunkError, Selection, apply_file, diff_hunks, parse, unified_diff, write_hunks};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
+patchguard - apply unified diffs only where they match exactly one place, and
+write diffs whose hunks match exactly one place
+
 usage:
   patchguard apply [--check] [-p N] [--root DIR] [--unidiff-zero] [--json] [--quiet] [PATCH...]
       Apply unified diffs (git or diff -u format; stdin if no PATCH or '-').
@@ -23,11 +29,26 @@ usage:
       default .) so that every hunk matches exactly one place. Each hunk must
       match at exactly the line its header states.
 
-exit status: 0 success (diff: no differences), 1 refused (diff: differences),
-2 usage, parse or I/O error.";
+  patchguard check [...]
+      Same as apply --check.
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+options:
+  --json         apply: one JSON object for the run, {\"ok\", \"files\": [{\"file\",
+                 \"status\", \"hunks\"}], \"hunks\", \"refused\", \"written\"}
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 success (diff: no differences), 1 refused (diff: differences),
+2 usage, parse or I/O error
+";
+
+pub fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let args: Vec<String> = cli::args().skip(1).collect();
+    if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
+    }
     let r = match args.first().map(String::as_str) {
         Some("apply") => cmd_apply(&args[1..]),
         Some("check") => {
@@ -37,15 +58,12 @@ fn main() -> ExitCode {
         }
         Some("diff") => cmd_diff(&args[1..]),
         Some("reanchor") => cmd_reanchor(&args[1..]),
-        Some("--version") | Some("-V") => {
-            println!("patchguard {}", env!("CARGO_PKG_VERSION"));
+        Some("help") => {
+            print!("{}", cli::usage_text(USAGE));
             Ok(0)
         }
-        Some("--help") | Some("-h") | Some("help") => {
-            println!("{USAGE}");
-            Ok(0)
-        }
-        _ => Err(String::from(USAGE)),
+        Some(c) => cli::usage_error(format_args!("unknown command '{c}'")),
+        None => cli::usage_error("missing command"),
     };
     match r {
         Ok(c) => ExitCode::from(c),
@@ -104,7 +122,7 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
             "--label-new" => o.label_new = Some(val(&mut i, "--label-new")?),
             _ if a.starts_with("-p") && a.len() > 2 => o.strip = a[2..].parse().map_err(|_| "bad -p value")?,
             _ if a.starts_with("-U") && a.len() > 2 => o.context = a[2..].parse().map_err(|_| "bad -U value")?,
-            _ if a.starts_with('-') && a != "-" => return Err(format!("unknown option {a}\n{USAGE}")),
+            _ if a.starts_with('-') && a != "-" => cli::usage_error(format_args!("unknown option '{a}'")),
             _ => o.files.push(a.to_string()),
         }
         i += 1;
@@ -115,6 +133,7 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
 fn read_input(name: &str) -> Result<Vec<u8>, String> {
     if name == "-" {
         let mut v = Vec::new();
+        cli::stdin_or_usage(USAGE);
         std::io::stdin().read_to_end(&mut v).map_err(|e| format!("stdin: {e}"))?;
         Ok(v)
     } else {

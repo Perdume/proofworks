@@ -1,0 +1,6 @@
+abbrev@git+https://github.com/isaacs/abbrev-js.git#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb	abbrev	1.1.1	git+https://github.com/isaacs/abbrev-js.git#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb			
+is-number@7.0.0	is-number	7.0.0	https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz	sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==		
+local-dir@file:local	local-dir		file:local			
+lodash@4.17.21	lodash	4.17.21	https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz	sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg==		
+ms@2.1.2	ms	2.1.2	https://registry.npmjs.org/ms/-/ms-2.1.2.tgz	sha512-sGkPx+VjMtmA6MX27oA4FBFELFCZZ4S4XqeGOXCv68tT+jb3vk/RyaKWP0PTKyWtmLSM0b+adUTEvbs1PEaH2w==		
+vendored@file:vendor/vendored-1.0.0.tgz	vendored	1.0.0	file:vendor/vendored-1.0.0.tgz	sha512-SNqymnzhvF3oClMjgTX9Z8e2v9rd8QC2ZCn+GGm5qnbtqOGK+IcbsdWDFk+9FRKEp15b6lN3eU/u1GCLXx8EEw==		

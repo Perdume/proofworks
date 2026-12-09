@@ -473,11 +473,19 @@ fn json_str(out: &mut String, s: &str) {
 pub fn findings_json(text: &str, findings: &[Finding]) -> String {
     use core::fmt::Write;
     let mut o = String::from("[");
+    // UTF-16 offsets counted on from the previous finding: linear in the text
+    // for sorted findings (as `check` returns them), not findings × text.
+    let (mut at_byte, mut at_u16) = (0usize, 0usize);
     for (k, f) in findings.iter().enumerate() {
         if k > 0 {
             o.push(',');
         }
-        let u0 = utf16_offset(text, f.span.start);
+        if f.span.start < at_byte {
+            (at_byte, at_u16) = (0, 0);
+        }
+        at_u16 += utf16_offset(&text[at_byte..], f.span.start - at_byte);
+        at_byte = f.span.start;
+        let u0 = at_u16;
         let u1 = u0
             + text[f.span.clone()]
                 .chars()

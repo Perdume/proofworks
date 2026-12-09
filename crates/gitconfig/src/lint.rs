@@ -101,7 +101,9 @@ pub enum Hazard {
     /// A `url` or `pushurl` value with a password (`scheme://user:pass@`),
     /// whether or not the rest of the URL is well formed; or a
     /// `credential.<url>`, `http.<url>` or `url.<base>` header with one
-    /// (git ignores the password when it matches `credential.<url>`).
+    /// (git ignores the password when it matches `credential.<url>`); or a
+    /// proxy URL with one (`http.proxy`, `http.<url>.proxy`,
+    /// `remote.<name>.proxy`).
     PlaintextPassword,
     /// An `http.<url>.*` variable whose URL git's normalizer rejects (no
     /// `scheme://`, a bad port or `%` escape, `..` above the root): git never
@@ -143,7 +145,9 @@ pub enum Hazard {
     /// `http.sslCert` (every HTTPS fetch, pull, push and clone dies, as on
     /// a missing file; see [`path_key`]), and an `http.sslBackend` that is
     /// empty or that no libcurl knows (see [`SSL_BACKENDS`]): every http
-    /// and https remote operation dies (research/gitconfig/ssl).
+    /// and https remote operation dies (research/gitconfig/ssl). Also an
+    /// `init.defaultBranch` that is no branch name (`foo bar`, `x/`):
+    /// `git init` dies (research/gitconfig/defaultbranch).
     BadValue,
     /// A number git parses and then refuses (a range check):
     /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
@@ -308,6 +312,33 @@ pub enum Hazard {
     /// machine's git cannot use. An empty value, or a name no libcurl
     /// knows, dies everywhere: [`Hazard::BadValue`].
     SslBackend,
+    /// A path that starts with `~/`, `~user/`, `%(prefix)/` or
+    /// `:(optional)` at a key git reads as a plain string although its
+    /// documentation calls it a pathname ([`PathKey::literal`]): the files
+    /// for an HTTPS proxy, `http.proxySSLCAInfo`, `http.proxySSLCert` and
+    /// `http.proxySSLKey`. libcurl gets `~/certs/proxy-ca.pem` as written
+    /// and every fetch, pull, push and clone through the proxy dies
+    /// (`error setting certificate file: ~/certs/proxy-ca.pem`), on git
+    /// 2.43 and 2.52.0 alike (research/gitconfig/ssl). Write the full path.
+    LiteralPath,
+    /// A password or token in plain text outside a URL: an
+    /// `http.extraHeader` that sends credentials (`Authorization: Bearer
+    /// ...`, `Private-Token: ...`; see [`SECRET_HEADERS`]); git's own
+    /// `imap.pass`, `sendemail.smtpPass` and `gitcvs.dbPass`; and the keys
+    /// other tools keep in the git config (`github.token`,
+    /// `hub.oauthtoken`; see [`SECRET_NAMES`]). A value (or a header's
+    /// last word) that starts with `$` is not counted: git does not expand
+    /// variables, so it sends the name.
+    PlaintextSecret,
+    /// A name or email git writes on commits other than as set: `<`, `>`
+    /// and newlines are dropped (`user.email = Ann <ann@example.com>` puts
+    /// `Ann ann@example.com` on every commit), and an empty `user.email`
+    /// (or one of only `<>`, quotes and the like) gives commits an empty
+    /// email (`Ann <>`), on git 2.43 and 2.52.0 alike
+    /// (research/gitconfig/identity; see [`crate::ident`]). A name git
+    /// dies on (empty `user.name`, a name of only punctuation) is
+    /// [`Hazard::BadValue`].
+    IdentValue,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -332,11 +363,11 @@ impl Hazard {
         match self {
             BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort
             | OptionalPath | MissingPath | MissingCommand | ValuelessCrash | RewritesEveryUrl
-            | BadAlias | LiteralProgram => Severity::Breaks,
+            | BadAlias | LiteralProgram | LiteralPath => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope
-            | ShadowedInsteadOf | CredentialGlob => Severity::Silent,
-            PlaintextPassword => Severity::Secret,
+            | ShadowedInsteadOf | CredentialGlob | IdentValue => Severity::Silent,
+            PlaintextPassword | PlaintextSecret => Severity::Secret,
             _ => Severity::Portability,
         }
     }
@@ -421,6 +452,9 @@ impl Hazard {
                 "git runs this without a shell: arguments or ~ become part of the program's name"
             }
             SslBackend => "git dies on every http(s) remote where libcurl lacks this TLS library",
+            LiteralPath => "git does not expand ~ or :(optional) here: the file is never found",
+            PlaintextSecret => "password or token, in plain text",
+            IdentValue => "git writes another name or email on commits (<, > dropped, or empty)",
         }
     }
 }
@@ -615,11 +649,16 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if !e.key().contains(&b'.') {
             push(at, Hazard::NoSection);
         }
-        if matches!(e.name(), b"url" | b"pushurl") && e.value().is_some_and(has_password)
+        if (matches!(e.name(), b"url" | b"pushurl")
+            || matches!((e.section(), e.name()), (b"http" | b"remote", b"proxy")))
+            && e.value().is_some_and(has_password)
             || matches!(e.section(), b"credential" | b"http" | b"url")
                 && e.subsection().is_some_and(has_password)
         {
             push(at, Hazard::PlaintextPassword);
+        }
+        if plaintext_secret(e.section(), e.name(), e.value()) {
+            push(at, Hazard::PlaintextSecret);
         }
         if let (b"credential", Some(sub)) = (e.section(), e.subsection()) {
             if crate::urlmatch::Url::parse_pattern(sub).is_err()
@@ -649,6 +688,8 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             .or_else(|| signing_format(e.key(), e.value()))
             .or_else(|| refspec_value(e.key(), e.value()))
             .or_else(|| tls_value(e.key(), e.value()))
+            .or_else(|| default_branch(e.key(), e.value()))
+            .or_else(|| ident_value(e.key(), e.value()))
         {
             push(at, h);
         }
@@ -663,8 +704,12 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, h);
             }
         }
-        if e.value().is_some_and(|v| v.starts_with(b":(optional)")) && path_key(e.key()).is_some() {
-            push(at, Hazard::OptionalPath);
+        if let (Some(v), Some(k)) = (e.value(), path_key(e.key())) {
+            if k.literal && unexpanded(v) {
+                push(at, Hazard::LiteralPath);
+            } else if !k.literal && v.starts_with(b":(optional)") {
+                push(at, Hazard::OptionalPath);
+            }
         }
         if e.value()
             .is_some_and(|v| literal_program(e.key(), v).is_some())
@@ -743,8 +788,9 @@ pub fn builtin_command(name: &[u8]) -> Option<&'static str> {
         .map(|i| commands::BUILTINS[i].1)
 }
 
-/// A key git reads as a path (`git_config_pathname`), with what git does
-/// when the path does not exist, as measured on git 2.43 and 2.52.0
+/// A key git reads as a path (`git_config_pathname`, or as a string that
+/// libcurl opens where [`PathKey::literal`]), with what git does when the
+/// path does not exist, as measured on git 2.43 and 2.52.0
 /// (research/gitconfig/paths for local commands, research/gitconfig/ssl
 /// for the `http.*` files libcurl reads, which also apply as
 /// `http.<url>.*`). A relative path is taken from the top of the work
@@ -764,15 +810,20 @@ pub struct PathKey {
     /// git 2.52.0 crashes on a `:(optional)` path here when the path does
     /// not exist (see [`Hazard::OptionalPath`]).
     pub optional_crashes: bool,
+    /// git reads the value as a plain string although its documentation
+    /// calls it a pathname: `~/`, `%(prefix)/` and `:(optional)` are not
+    /// expanded (see [`Hazard::LiteralPath`]).
+    pub literal: bool,
 }
 
-const PATH_KEYS: [PathKey; 12] = [
+const PATH_KEYS: [PathKey; 17] = [
     PathKey {
         name: "blame.ignoreRevsFile",
         directory: false,
         dies: true,
         effect: "git blame dies",
         optional_crashes: true,
+        literal: false,
     },
     PathKey {
         name: "commit.template",
@@ -780,6 +831,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: true,
         effect: "git commit dies unless given a message (-m)",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "core.attributesFile",
@@ -787,6 +839,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: false,
         effect: "git applies none of its attributes, without a word",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "core.excludesFile",
@@ -794,6 +847,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: false,
         effect: "git applies none of its ignore patterns, without a word",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "core.hooksPath",
@@ -801,6 +855,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: false,
         effect: "git runs no hooks, not even those in .git/hooks, without a word",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "diff.orderFile",
@@ -808,6 +863,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: true,
         effect: "git diff dies",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "format.signatureFile",
@@ -815,6 +871,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: true,
         effect: "git format-patch dies",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "fsck.skipList",
@@ -822,6 +879,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: true,
         effect: "git fsck dies",
         optional_crashes: true,
+        literal: false,
     },
     PathKey {
         name: "mailmap.file",
@@ -829,6 +887,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: false,
         effect: "git maps no names from it, without a word",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "http.sslCAInfo",
@@ -838,6 +897,7 @@ const PATH_KEYS: [PathKey; 12] = [
                  (path? access rights?)\" where git's libcurl uses GnuTLS, \"error setting \
                  certificate file\" where it uses OpenSSL), unless http.sslVerify is false",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "http.sslCert",
@@ -848,6 +908,7 @@ const PATH_KEYS: [PathKey; 12] = [
                  asks for the certificate's password and stops: \"refusing to work with \
                  credential missing host field\")",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "http.sslKey",
@@ -858,8 +919,66 @@ const PATH_KEYS: [PathKey; 12] = [
                  GnuTLS; where it uses OpenSSL, git asks for the certificate's password and \
                  stops: \"refusing to work with credential missing host field\")",
         optional_crashes: false,
+        literal: false,
+    },
+    PathKey {
+        name: "http.pinnedPubkey",
+        directory: false,
+        dies: true,
+        effect: "every HTTPS fetch, pull, push and clone dies (\"SSL: public key does not match \
+                 pinned public key\"), even with http.sslVerify false",
+        optional_crashes: false,
+        literal: false,
+    },
+    PathKey {
+        name: "http.cookieFile",
+        directory: false,
+        dies: false,
+        effect: "git sends none of its cookies, without a word",
+        optional_crashes: false,
+        literal: false,
+    },
+    PathKey {
+        name: "http.proxySSLCAInfo",
+        directory: false,
+        dies: true,
+        effect: "every fetch, pull, push and clone through an HTTPS proxy dies (\"Problem with \
+                 the SSL CA cert (path? access rights?)\" where git's libcurl uses GnuTLS, \
+                 \"error setting certificate file\" where it uses OpenSSL), even with \
+                 http.sslVerify false",
+        optional_crashes: false,
+        literal: true,
+    },
+    PathKey {
+        name: "http.proxySSLCert",
+        directory: false,
+        dies: true,
+        effect: "every fetch, pull, push and clone through an HTTPS proxy dies (\"error reading \
+                 X.509 key or certificate file\" where git's libcurl uses GnuTLS; where it uses \
+                 OpenSSL, git asks for the certificate's password and stops: \"refusing to work \
+                 with credential missing host field\")",
+        optional_crashes: false,
+        literal: true,
+    },
+    PathKey {
+        name: "http.proxySSLKey",
+        directory: false,
+        dies: true,
+        effect: "with http.proxySSLCert set, every fetch, pull, push and clone through an HTTPS \
+                 proxy dies (\"error reading X.509 key or certificate file\" where git's libcurl \
+                 uses GnuTLS; where it uses OpenSSL, git asks for the certificate's password and \
+                 stops: \"refusing to work with credential missing host field\")",
+        optional_crashes: false,
+        literal: true,
     },
 ];
+
+/// A value git would expand at a pathname key (`~`, `%(prefix)/`,
+/// `:(optional)`).
+fn unexpanded(v: &[u8]) -> bool {
+    let v = parse::cstr(v);
+    v.starts_with(b"~") || v.starts_with(b"%(prefix)/") || v.starts_with(b":(optional)")
+}
 
 /// The [`PathKey`] for a key (any case), if git reads it as a path and
 /// research/gitconfig/paths or research/gitconfig/ssl measured it. The
@@ -877,6 +996,109 @@ pub fn path_key(key: &[u8]) -> Option<&'static PathKey> {
         }
         None => p.name.as_bytes().eq_ignore_ascii_case(key),
     })
+}
+
+/// [`Hazard::BadValue`] for an `init.defaultBranch` that is no branch
+/// name (`check_refname_format("refs/heads/<name>")` fails: a blank, `..`,
+/// a trailing `/` or `.lock`, `~^:?*[\\`, an empty value): `git init`
+/// dies ("invalid branch name: init.defaultBranch = foo bar"), and git
+/// 2.43's `git clone` too, also of a repository with commits; git 2.52.0
+/// clones (research/gitconfig/defaultbranch).
+fn default_branch(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    if key != b"init.defaultbranch" {
+        return None;
+    }
+    let mut name = b"refs/heads/".to_vec();
+    name.extend_from_slice(parse::cstr(value?));
+    (!refspec::refname_ok(&name, false)).then_some(Hazard::BadValue)
+}
+
+/// `user.name`, `user.email`, `author.*` and `committer.*`: a name `git
+/// commit` dies on (`user.name` empty, any name of only crud) is
+/// [`Hazard::BadValue`]; a value git writes without its `<`, `>` or
+/// newlines, or as an empty email, is [`Hazard::IdentValue`]. An empty
+/// `author.*` or `committer.*` is not counted: git falls back to `user.*`
+/// (research/gitconfig/identity).
+fn ident_value(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    let v = parse::cstr(value?);
+    let user = key.starts_with(b"user.");
+    match key {
+        b"user.name" | b"author.name" | b"committer.name" => {
+            if (user && v.is_empty()) || (!v.is_empty() && v.iter().all(|&c| crate::ident::crud(c)))
+            {
+                Some(Hazard::BadValue)
+            } else {
+                crate::ident::mangled(v).then_some(Hazard::IdentValue)
+            }
+        }
+        b"user.email" | b"author.email" | b"committer.email" => ((user || !v.is_empty())
+            && crate::ident::written(v).is_empty()
+            || crate::ident::mangled(v))
+        .then_some(Hazard::IdentValue),
+        _ => None,
+    }
+}
+
+/// A `core.*` key that `git init` and `git clone` either write into every
+/// new repository's config or leave to the file system's kind, as
+/// measured on git 2.43 and 2.52.0 (research/gitconfig/initkeys). The CLI's
+/// `doctor` reports a written key in the system or global config (it never
+/// applies in a repository git made) and a platform value on a machine of
+/// another kind (where it applies, and does harm).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InitKey {
+    /// The key as documented (`core.fileMode`).
+    pub name: &'static str,
+    /// `git init` and `git clone` write the key into every new repository's
+    /// config, which wins over the system and global config.
+    pub written: bool,
+    /// For a key git does not write: the value that belongs to another
+    /// kind of machine (`false` for `core.symlinks`), and what it does
+    /// where it applies.
+    pub foreign: Option<(&'static str, &'static str)>,
+}
+
+/// The keys of [`InitKey`]. git init also writes `core.bare` and
+/// `core.repositoryFormatVersion`, which git reads only from a
+/// repository's own config anyway ([`scoped_key`]).
+pub const INIT_KEYS: [InitKey; 4] = [
+    InitKey {
+        name: "core.fileMode",
+        written: true,
+        foreign: None,
+    },
+    InitKey {
+        name: "core.ignoreCase",
+        written: false,
+        foreign: Some((
+            "true",
+            "git takes names that differ only in case for one file: an untracked readme \
+             beside a tracked README is never shown",
+        )),
+    },
+    InitKey {
+        name: "core.symlinks",
+        written: false,
+        foreign: Some((
+            "false",
+            "git checks out symbolic links as plain files that hold the link's target",
+        )),
+    },
+    InitKey {
+        name: "core.autocrlf",
+        written: false,
+        foreign: Some((
+            "true",
+            "git writes CRLF line endings into every text file it checks out",
+        )),
+    },
+];
+
+/// The [`InitKey`] for a key (any case).
+pub fn init_key(key: &[u8]) -> Option<&'static InitKey> {
+    INIT_KEYS
+        .iter()
+        .find(|k| k.name.as_bytes().eq_ignore_ascii_case(key))
 }
 
 /// The TLS libraries libcurl can be built with, by the names
@@ -2306,6 +2528,67 @@ fn color_slot(section: &[u8], subsection: Option<&[u8]>, name: &[u8]) -> Slot {
 
 /// `scheme://user:password@...`: a `:` in the user information, which ends
 /// at the first `@` before the first `/`, `?` or `#`.
+/// The HTTP headers that carry credentials, compared ignoring case:
+/// [`Hazard::PlaintextSecret`] at `http.extraHeader`.
+pub const SECRET_HEADERS: [&str; 8] = [
+    "authorization",
+    "proxy-authorization",
+    "private-token",
+    "job-token",
+    "deploy-token",
+    "x-api-key",
+    "x-auth-token",
+    "cookie",
+];
+
+/// Variable names (the last part of a key, in lower case) that hold a
+/// password or token: git's `imap.pass`, `sendemail.smtpPass` and
+/// `gitcvs.dbPass`, and names other tools use (`github.token`,
+/// `hub.oauthtoken`). [`Hazard::PlaintextSecret`].
+pub const SECRET_NAMES: [&str; 18] = [
+    "pass",
+    "smtppass",
+    "dbpass",
+    "password",
+    "passwd",
+    "token",
+    "oauthtoken",
+    "oauth-token",
+    "accesstoken",
+    "access-token",
+    "apitoken",
+    "api-token",
+    "apikey",
+    "api-key",
+    "secret",
+    "secrettoken",
+    "clientsecret",
+    "client-secret",
+];
+
+/// [`Hazard::PlaintextSecret`]: `section` and `name` in lower case.
+fn plaintext_secret(section: &[u8], name: &[u8], value: Option<&[u8]>) -> bool {
+    let Some(v) = value.map(|v| parse::cstr(v).trim_ascii()) else {
+        return false;
+    };
+    let real = |v: &[u8]| !v.is_empty() && !v.starts_with(b"$");
+    if (section, name) == (b"http", b"extraheader") {
+        let Some(colon) = v.iter().position(|&c| c == b':') else {
+            return false;
+        };
+        let header = v[..colon].trim_ascii();
+        // The credential is the last word (`Bearer TOKEN`, `basic B64`).
+        let last = v[colon + 1..]
+            .split(u8::is_ascii_whitespace)
+            .rfind(|w| !w.is_empty());
+        return last.is_some_and(real)
+            && SECRET_HEADERS
+                .iter()
+                .any(|h| h.as_bytes().eq_ignore_ascii_case(header));
+    }
+    real(v) && SECRET_NAMES.iter().any(|n| n.as_bytes() == name)
+}
+
 fn has_password(url: &[u8]) -> bool {
     let Some(i) = url.windows(3).position(|w| w == b"://") else {
         return false;
@@ -2413,6 +2696,9 @@ mod tests {
             BadAlias,
             LiteralProgram,
             SslBackend,
+            LiteralPath,
+            PlaintextSecret,
+            IdentValue,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -2425,7 +2711,7 @@ mod tests {
             .iter()
             .filter(|h| h.severity() == Severity::Breaks)
             .count();
-        assert_eq!(breaks, 13);
+        assert_eq!(breaks, 14);
         assert_eq!(PlaintextPassword.severity(), Severity::Secret);
         assert_eq!(IgnoredUrlSection.severity(), Severity::Silent);
     }

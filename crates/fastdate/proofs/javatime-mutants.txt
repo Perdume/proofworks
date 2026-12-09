@@ -1,0 +1,34 @@
+days_per_cycle -1: counterexample  j1: epochDay 304067022013 (p 0, q 2081273): java Some(((832514897, -67996, -18), Trace { zero_day: 304067741481, adjust: 0, year_est: 832514897 })), calendar (832509200, 3, 1)
+days_per_cycle +1: counterexample  j1: epochDay 304067022013 (p 0, q 2081273): java Some(((832503502, 68014, 15), Trace { zero_day: 304067741481, adjust: 0, year_est: 832503501 })), calendar (832509200, 3, 1)
+days_0000_to_1970 -1: counterexample  j1: epochDay -719467 (p 0, q 0): java Some(((0, 3, 1), Trace { zero_day: 0, adjust: 0, year_est: 0 })), calendar (0, 3, 2)
+days_0000_to_1970 +1: counterexample  j1: epochDay -719469 (p 0, q 0): java Some(((0, 3, 1), Trace { zero_day: 0, adjust: 0, year_est: 0 })), calendar (0, 2, 29)
+march_shift -1: counterexample  j1: epochDay -719469 (p 0, q 0): java Some(((0, 3, 1), Trace { zero_day: 0, adjust: 0, year_est: 0 })), calendar (0, 2, 29)
+march_shift +1: counterexample  j1: epochDay -719467 (p 0, q 0): java Some(((0, 3, 1), Trace { zero_day: 0, adjust: 0, year_est: 0 })), calendar (0, 3, 2)
+year_est_mul -1: counterexample  j1: epochDay 304067022013 (p 0, q 2081273): java Some(((830427928, -3229542, 858993432), Trace { zero_day: 304067741481, adjust: 0, year_est: 830427927 })), calendar (832509200, 3, 1)
+year_est_mul +1: counterexample  j1: epochDay 304067022013 (p 0, q 2081273): java Some(((834590472, 3229548, -858993432), Trace { zero_day: 304067741481, adjust: 0, year_est: 834590472 })), calendar (832509200, 3, 1)
+year_est_add -1: counterexample  j1: epochDay -608801 (p 110667, q 0): java Some(((303, 2, 29), Trace { zero_day: 110667, adjust: 0, year_est: 302 })), calendar (303, 3, 1)
+year_est_add +1: equivalent on the whole domain
+month_mul -1: counterexample  j1: epochDay -719437 (p 31, q 0): java Some(((0, 3, 32), Trace { zero_day: 31, adjust: 0, year_est: 0 })), calendar (0, 4, 1)
+month_mul +1: counterexample  j1: epochDay -719442 (p 26, q 0): java Some(((0, 4, -4), Trace { zero_day: 26, adjust: 0, year_est: 0 })), calendar (0, 3, 27)
+month_add -1: counterexample  j1: epochDay -719346 (p 122, q 0): java Some(((0, 6, 31), Trace { zero_day: 122, adjust: 0, year_est: 0 })), calendar (0, 7, 1)
+month_add +1: counterexample  j1: epochDay -719438 (p 30, q 0): java Some(((0, 4, 0), Trace { zero_day: 30, adjust: 0, year_est: 0 })), calendar (0, 3, 31)
+month_div -1: counterexample  j1: epochDay -719438 (p 30, q 0): java Some(((0, 4, 0), Trace { zero_day: 30, adjust: 0, year_est: 0 })), calendar (0, 3, 31)
+month_div +1: counterexample  j1: epochDay -719407 (p 61, q 0): java Some(((0, 4, 31), Trace { zero_day: 61, adjust: 0, year_est: 0 })), calendar (0, 5, 1)
+dom_mul -1: counterexample  j1: epochDay -719284 (p 184, q 0): java Some(((0, 9, 2), Trace { zero_day: 184, adjust: 0, year_est: 0 })), calendar (0, 9, 1)
+dom_mul +1: counterexample  j1: epochDay -719346 (p 122, q 0): java Some(((0, 7, 0), Trace { zero_day: 122, adjust: 0, year_est: 0 })), calendar (0, 7, 1)
+dom_add -1: equivalent on the whole domain
+dom_add +1: counterexample  j1: epochDay -719346 (p 122, q 0): java Some(((0, 7, 0), Trace { zero_day: 122, adjust: 0, year_est: 0 })), calendar (0, 7, 1)
+dom_div -1: counterexample  j1: epochDay -719437 (p 31, q 0): java Some(((0, 4, -2), Trace { zero_day: 31, adjust: 0, year_est: 0 })), calendar (0, 4, 1)
+dom_div +1: counterexample  j1: epochDay -719437 (p 31, q 0): java Some(((0, 4, 4), Trace { zero_day: 31, adjust: 0, year_est: 0 })), calendar (0, 4, 1)
+jan_doy -1: counterexample  j1: epochDay -719163 (p 305, q 0): java Some(((1, 12, 31), Trace { zero_day: 305, adjust: 0, year_est: 0 })), calendar (0, 12, 31)
+jan_doy +1: counterexample  j1: epochDay -719162 (p 306, q 0): java Some(((0, 1, 1), Trace { zero_day: 306, adjust: 0, year_est: 0 })), calendar (1, 1, 1)
+to_month_mul -1: counterexample  j2 0: 0-02-01: java Some(-719498), calendar -719497
+to_month_mul +1: counterexample  j2 0: 0-05-01: java Some(-719406), calendar -719407
+to_month_sub -1: counterexample  j2 0: 0-07-01: java Some(-719345), calendar -719346
+to_month_sub +1: counterexample  j2 0: 0-02-01: java Some(-719498), calendar -719497
+to_month_div -1: counterexample  j2 0: 0-02-01: java Some(-719495), calendar -719497
+to_month_div +1: counterexample  j2 0: 0-02-01: java Some(-719500), calendar -719497
+epoch_day_min -1: no counterexample, side conditions fail: ["EPOCH_DAY range is the LocalDate range"]
+epoch_day_min +1: no counterexample, side conditions fail: ["EPOCH_DAY range is the LocalDate range"]
+epoch_day_max -1: no counterexample, side conditions fail: ["EPOCH_DAY range is the LocalDate range"]
+epoch_day_max +1: no counterexample, side conditions fail: ["EPOCH_DAY range is the LocalDate range"]

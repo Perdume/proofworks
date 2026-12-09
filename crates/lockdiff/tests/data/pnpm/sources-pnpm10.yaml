@@ -1,0 +1,64 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      abbrev:
+        specifier: github:isaacs/abbrev-js#v1.1.1
+        version: git+https://github.com/isaacs/abbrev-js.git#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb
+      local-dir:
+        specifier: file:./local
+        version: file:local
+      lodash4:
+        specifier: npm:lodash@4.17.21
+        version: lodash@4.17.21
+      ms-tarball:
+        specifier: https://registry.npmjs.org/ms/-/ms-2.1.2.tgz
+        version: ms@2.1.2
+      vendored:
+        specifier: file:./vendor/vendored-1.0.0.tgz
+        version: file:vendor/vendored-1.0.0.tgz
+
+packages:
+
+  abbrev@git+https://github.com/isaacs/abbrev-js.git#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb:
+    resolution: {commit: a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb, repo: https://github.com/isaacs/abbrev-js.git, type: git}
+    version: 1.1.1
+
+  is-number@7.0.0:
+    resolution: {integrity: sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==}
+    engines: {node: '>=0.12.0'}
+
+  local-dir@file:local:
+    resolution: {directory: local, type: directory}
+
+  lodash@4.17.21:
+    resolution: {integrity: sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg==}
+
+  ms@2.1.2:
+    resolution: {integrity: sha512-sGkPx+VjMtmA6MX27oA4FBFELFCZZ4S4XqeGOXCv68tT+jb3vk/RyaKWP0PTKyWtmLSM0b+adUTEvbs1PEaH2w==}
+
+  vendored@file:vendor/vendored-1.0.0.tgz:
+    resolution: {integrity: sha512-SNqymnzhvF3oClMjgTX9Z8e2v9rd8QC2ZCn+GGm5qnbtqOGK+IcbsdWDFk+9FRKEp15b6lN3eU/u1GCLXx8EEw==, tarball: file:vendor/vendored-1.0.0.tgz}
+    version: 1.0.0
+
+snapshots:
+
+  abbrev@git+https://github.com/isaacs/abbrev-js.git#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb: {}
+
+  is-number@7.0.0: {}
+
+  local-dir@file:local:
+    dependencies:
+      is-number: 7.0.0
+
+  lodash@4.17.21: {}
+
+  ms@2.1.2: {}
+
+  vendored@file:vendor/vendored-1.0.0.tgz: {}
