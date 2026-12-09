@@ -1,0 +1,37 @@
+=== Round 16: application/x-www-form-urlencoded / query-string parsing (HPP) ===
+Date: 2026-12-09
+Oracles: Go net/url.ParseQuery (go1.24) | Python urllib.parse.parse_qs (3.13, defaults) | Node querystring.parse + URLSearchParams (v22)
+16 crafted cases. Node querystring and URLSearchParams agreed on all 16 (one column shown).
+
+=== 3-way divergence table ===
+case            input           Go                    Python              Node                DIV
+semicolon       a=1;b=2         ERR[]                 a=1;b=2             a=1;b=2               <<<
+semicolon_amp   a=1;b=2&c=3     ERR[c=['3']]          a=1;b=2;c=3         a=1;b=2;c=3           <<<
+dup_key         a=1&a=2         a=1,2                 a=1,2               a=1,2               
+dup_mixed       a=1&b=2&a=3     a=1,3;b=2             a=1,3;b=2           a=1,3;b=2           
+valueless       a&b=2           a=;b=2                b=2                 a=;b=2                <<<
+no_eq_multi     a&a&b           a=,;b=                                    a=,;b=                <<<
+empty_val       a=&b=2          a=;b=2                b=2                 a=;b=2                <<<
+empty_pair      a=1&&b=2        a=1;b=2               a=1;b=2             a=1;b=2             
+leading_amp     &a=1            a=1                   a=1                 a=1                 
+trailing_amp    a=1&            a=1                   a=1                 a=1                 
+empty_key       =v&a=1          =v;a=1                =v;a=1              =v;a=1              
+plus_space      a=b+c           a=b c                 a=b c               a=b c               
+encoded_amp     a=1%26b=2       a=1&b=2               a=1&b=2             a=1&b=2             
+encoded_semi    a=1%3Bb=2       a=1;b=2               a=1;b=2             a=1;b=2             
+bracket_array   a[]=1&a[]=2     a[]=1,2               a[]=1,2             a[]=1,2             
+semicolon_lead  ;a=1            ERR[]                 ;a=1                ;a=1                  <<<
+
+=== SEMANTIC divergence classes ===
+A. Semicolon separator (semicolon, semicolon_amp, semicolon_lead):
+   Go -> ERROR 'invalid semicolon separator in query'. For 'a=1;b=2&c=3' Go PARTIAL-parses to {c:3}, DROPPING a entirely.
+   Python & Node -> ';' is a LITERAL char: a='1;b=2'.
+   => a Go front/WAF and a Python/Node backend see DIFFERENT parameter sets. HTTP parameter pollution / web-cache poisoning / WAF bypass.
+B. Valueless-key drop (valueless 'a&b=2', no_eq_multi 'a&a&b'):
+   Python parse_qs default (keep_blank_values=False) -> DROPS keys with no '=': 'a' vanishes; 'a&a&b' -> {} (empty).
+   Go & Node -> keep: a='' present.
+C. Empty-value drop (empty_val 'a=&b=2'):
+   Python -> DROPS 'a='. Go & Node -> keep a=''.
+
+Each parser is the odd-one-out on a different axis: Go on ';' (A), Python on blanks (B,C). No two layers agree -> ideal HPP surface.
+Convergent (all 3 agree): dup_key, dup_mixed, empty_pair, leading_amp, trailing_amp, empty_key, plus_space, encoded_amp, encoded_semi, bracket_array.

@@ -1,0 +1,8 @@
+HTTP Structured Field Values (RFC 8941/9651) — round 9  -> REJECTED
+===================================================================
+Oracle: httpwg/structured-field-tests (official suite, 775 base cases).
+  python http_sfv: 766/775 match; 9 divergent, all version drift (8941 vs 9651:
+    base64 padding strictness, too-long-integer, decimal fractional) or empty
+    item/list harness nuances. Mature conformant parsers exist in every ecosystem
+    (python http_sfv, rust sfv, go/js httpsfv) and all target this suite.
+Verdict: already solved to the limit; no breakthrough left. Not a survivor.

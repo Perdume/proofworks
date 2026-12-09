@@ -1,0 +1,13 @@
+JSON Patch / Pointer (RFC 6902/6901) conformance — round 6  -> REJECTED
+=======================================================================
+Oracle: json-patch-tests suite (tests.json + spec_tests.json, 108 enabled).
+  python jsonpatch        : 108/108 match (fully conformant)
+  go evanphx/json-patch v5: 102/108 (6 divergent):
+     accepts patches RFC says to reject: missing 'value' in `test`,
+       array index with leading zeros (x2), one add-case;
+     rejects a valid empty-string ("") object-member pointer, "Empty-string element".
+Verdict: the problem is largely SOLVED — a fully conformant impl exists in every
+ecosystem (python jsonpatch; rust json-patch). evanphx's 6 gaps are real (and
+notable since K8s/Argo use it) but modest strictness nits, not a breakthrough.
+Kept as a reserve: a zero-dep Rust RFC6902 engine that is provably 108/108 could
+still be a useful hardening drop-in, but novelty is thin. Not a round-6 survivor.

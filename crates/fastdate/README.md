@@ -1,0 +1,141 @@
+# fastdate
+
+Zero-dependency, `no_std` date and time kernel built on a proved algorithm:
+day counts to civil dates in about a nanosecond, strict RFC 3339 and HTTP-date
+formatting and parsing, and a batch SIMD formatter. Plus a command line tool
+that converts timestamps and finds invalid ones in files.
+
+- **Proved core.** `civil_from_days` is Ben Joffe's 64-bit algorithm
+  (2025). [`PROOF.md`](PROOF.md) proves it right on its whole range,
+  `-1890599303900-03-01 ..= +1890599308000-02-29` (every `i64` Unix second fits
+  many times over), and shows that range is exactly maximal. The certificate
+  [`proofs/joffe64.cert`](proofs/joffe64.cert) is re-derived by a black-box
+  checker in 0.4 s and by an independent Python checker in 7.5 s.
+- **Strict parsers.** RFC 3339 exactly: no space separator, no one-digit
+  fields, no `+24:00`, second 60 only at the 27 real leap seconds (the table is
+  final: UTC has no more leap seconds after CGPM 2026). HTTP-date per RFC 9110:
+  case-sensitive IMF-fixdate with the day name checked, plus the obsolete
+  rfc850 and asctime forms for parsing. Every rejection says why and at which
+  byte. Each rule is a switch in `ParseOptions` / `HttpOptions`.
+- **Measured against the libraries people use.** On a 5,094-string RFC 3339
+  corpus fastdate gets every verdict right; chrono, time, jiff, humantime,
+  fasttime and Go's `time` each accept between 6 and 190 invalid strings or
+  reject valid ones. Details in [`FINDINGS.md`](FINDINGS.md).
+- **Fast.** One thread, ns per value: civil date 1.2, RFC 3339 format 3.8
+  (batch 2.1 with AVX-512, 2.9 with AVX2), RFC 3339 parse 10.7, HTTP-date format
+  3.7 and parse 16.7. Same machine, format / parse: time 13.2 / 13.2, jiff
+  22.7 / 33.9, chrono 30.9 / 18.8, httpdate 74.4 / 67.5.
+- **Small and safe.** No dependencies, `no_std` (no `alloc`), builds for
+  `wasm32-unknown-unknown`. `unsafe` is denied everywhere except the SIMD
+  module, whose kernels are checked against the scalar code on every day of
+  years 0000-9999.
+
+## Command line
+
+```text
+$ fastdate conv 1700000000123ms "Sun, 06 Nov 1994 08:49:37 GMT" 2016-12-31T23:59:60Z
+unix      1700000000.123000000
+millis    1700000000123
+rfc3339   2023-11-14T22:13:20.123Z
+http-date Tue, 14 Nov 2023 22:13:20 GMT
+weekday   Tuesday, day 318 of the year
+...
+$ fastdate scan api/openapi.yaml tests/fixtures/*.json     # find invalid RFC 3339 in any text
+api/openapi.yaml:88:20: Day at byte 8: 2024-02-30T10:00:00Z
+tests/fixtures/a.json:2:14: OffsetHour at byte 20: 2024-01-01T00:00:00+24:00
+tests/fixtures/a.json:3:80: LeapSecond at byte 17: 2015-06-29T23:59:60Z
+scan: 41 date-times found, 3 invalid
+$ fastdate lint --http dates.txt                           # one value per line
+```
+
+- `conv` takes Unix seconds (optional fraction, or an `ms`/`us`/`ns` suffix),
+  RFC 3339, a bare date, or any HTTP-date form, and prints all forms. With no
+  argument it reads lines from stdin, or shows now.
+- `scan` finds everything that looks like a date-time (`YYYY-MM-DD` then `T`,
+  `t` or space, then `hh:mm`) in source, JSON, YAML or logs and reports the
+  ones a strict parser rejects, as `file:line:column`. `--allow-local` accepts
+  date-times without an offset (TOML local date-times), `--strict-space` also
+  flags the space separator. Exit status 1 if anything is invalid, so it can run
+  in CI.
+- `lint` checks files where every non-empty line is one value. Flags:
+  `--http`, `--abnf`, `--no-lowercase`, `--allow-space`, `--any-leap-second`,
+  `--no-leap-second`, `--exact-fraction`.
+
+Proof and benchmark commands: `gen-cert`, `check-cert FILE`,
+`exhaustive [--lo D --hi D]`, `simd-proof`, `mutants`, `margins`, `variants`,
+`bench [--quick]`.
+
+## Library
+
+```rust
+use fastdate::{rfc3339, httpdate, Offset, Timestamp};
+use fastdate::rfc3339::Precision;
+
+// day count <-> civil date (whole proved range, const fn)
+assert_eq!(fastdate::civil_from_days(19_723), (2024, 1, 1));
+assert_eq!(fastdate::days_from_civil(2024, 1, 1), 19_723);
+
+// RFC 3339
+let mut buf = [0u8; 20];
+rfc3339::format_utc_secs(1_700_000_000, &mut buf)?;                   // "2023-11-14T22:13:20Z"
+let ts = Timestamp::new(1_700_000_000, 123_000_000).unwrap();
+let s = rfc3339::format(ts, Offset::Fixed(-480), Precision::AutoSi)?; // "2023-11-14T14:13:20.123-08:00"
+let dt = rfc3339::parse(b"2016-12-31T23:59:60Z")?;                     // DateTime, second == 60
+let ts = rfc3339::parse_timestamp(b"2023-11-14T22:13:20.5+09:00")?;   // POSIX seconds + nanos
+let e = rfc3339::parse(b"2024-02-30T00:00:00Z").unwrap_err();          // ParseError { kind: Day, pos: 8 }
+
+// HTTP-date
+let mut h = [0u8; 29];
+httpdate::format(784_111_777, &mut h)?;                               // "Sun, 06 Nov 1994 08:49:37 GMT"
+let dt = httpdate::parse(b"Sunday, 06-Nov-94 08:49:37 GMT", Timestamp::now())?;
+
+// many values at once (AVX-512 / AVX2 when the CPU has them)
+let secs: Vec<i64> = (0..1000).map(|i| 1_700_000_000 + i * 37).collect();
+let mut out = vec![0u8; 20 * secs.len()];
+fastdate::batch::format_rfc3339_utc(&secs, &mut out)?;
+```
+
+Parsing with other rules:
+
+```rust
+use fastdate::rfc3339::{parse_with, ParseOptions, LeapSeconds};
+let lenient = ParseOptions { space_separator: true, leap_seconds: LeapSeconds::Syntax, ..ParseOptions::default() };
+parse_with(b"2024-01-01 12:00:60Z", &lenient)?;
+```
+
+Types: `Timestamp { secs: i64, nanos: u32 }` (POSIX time),
+`Date` (validated civil date with `weekday()` and `ordinal()`),
+`DateTime` (fields as written, including the offset and a possible second 60),
+`Offset::{Z, Fixed(minutes), Unknown}` (`-00:00`, RFC 3339 section 4.3).
+`std` (on by default) adds `Timestamp::now`, `From<SystemTime>`, the
+`std::error::Error` impls, the proof module and the command line tool.
+
+## Gates
+
+`make verify` (from this directory, or `make verify.fastdate` at the root, about
+40 s on 4 vCPUs):
+
+- unsafe audit (only `src/simd.rs`), `no_std` and `wasm32` builds;
+- tests: unit tests, the RFC 3339 and HTTP-date corpora (verdict and instant for
+  every string), the CLI, and seven 1,000,000-value differential streams
+  against committed chrono/jiff/httpdate digests;
+- the certificate: the black-box checker re-derives every field, the prover
+  regenerates it byte for byte, and three tampered copies are rejected;
+- 16 constant mutants (prover and checker agree), the SIMD kernel proof under
+  AVX-512 and AVX2, every `i32` day count against a walked calendar;
+- speed floors: RFC 3339 format <= 8 ns, parse <= 14 ns, batch >= 1.8x
+  (AVX-512) or 1.3x (AVX2) the scalar batch loop.
+
+`make verify-full` adds the Python checker, 2^32 days at each end of the range
+and 2^36 days around zero exhaustively, the constant margins, the 32-bit
+variant and the full benchmark. `make oracle` (network) rebuilds the pinned
+chrono, jiff, time, humantime, fasttime, httpdate and Go checkers and reprints
+the conformance tables.
+
+## Range
+
+| API | range |
+|---|---|
+| `civil_from_days`, `days_from_civil`, `Date` | `MIN_DAYS ..= MAX_DAYS`, years -1,890,599,303,900 to 1,890,599,308,000 |
+| `Timestamp`, `DateTime` | every `i64` second |
+| RFC 3339, HTTP-date text | years 0000 to 9999 (the grammars have four-digit years) |

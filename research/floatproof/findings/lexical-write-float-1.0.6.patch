@@ -1,0 +1,20 @@
+--- a/src/algorithm.rs
++++ b/src/algorithm.rs
+@@ -1149,7 +1149,7 @@
+     /// Or, `ceil((MANTISSA_SIZE + 1) / log2(10)) + 1`.
+     const DECIMAL_DIGITS: usize;
+     const FC_PM_HALF_LOWER: i32 = -(Self::KAPPA as i32) - floor_log5_pow2(Self::KAPPA as i32);
+-    const DIV_BY_5_THRESHOLD: i32 = floor_log2_pow10(Self::KAPPA as i32 + 1);
++    const DIV_BY_5_THRESHOLD: i32 = floor_log2_pow10(Self::KAPPA as i32 + 1 + floor_log5_pow2(Self::MANTISSA_SIZE + 2));
+ 
+     type Power;
+ 
+@@ -1262,7 +1262,7 @@
+ 
+         let r = umul96_lower64(two_f, *pow5);
+         let parity = (r >> (64 - beta)) & 1;
+-        let is_integer = r >> (32 - beta);
++        let is_integer = 0xffff_ffff & (r >> (32 - beta));
+         (parity != 0, is_integer == 0)
+     }
+ 
