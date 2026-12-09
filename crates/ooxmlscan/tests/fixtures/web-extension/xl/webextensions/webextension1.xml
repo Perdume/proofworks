@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<we:webextension xmlns:we="http://schemas.microsoft.com/office/webextensions/webextension/2010/11" id="{55555555-5555-5555-5555-555555555555}"><we:reference id="wa000001" version="1.0.0.0" store="ko-KR" storeType="OMEX"/><we:properties><we:property name="user" value="&quot;ZQwe 홍길동&quot;"/></we:properties><we:bindings/><we:snapshot xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></we:webextension>

@@ -118,6 +118,12 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [spdx](crates/spdx) | npm과 같은 SPDX 라이선스 표현식 파서 + 라이선스 만족 판정 |
 | [imgref](crates/imgref) | 컨테이너 이미지 레퍼런스 정규화 + distribution/containerd/ggcr 불일치 탐지 |
 
+### 사무 문서·개인정보
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [ooxmlscan](crates/ooxmlscan) | 엑셀(.xlsx)의 숨은 곳 41종(숨긴·아주 숨긴 시트, 숨긴 행·열, `;;;` 서식, 흰 글씨, 메모, 피벗 캐시, 외부 링크 값, 문서 속성, 사진 GPS 등)을 찾아 글 조각으로 내주고 지운 사본·가린 사본을 만드는 엔진. expat과 5만 문서 일치하는 XML 토크나이저 |
+
 ### 웹·API 표준
 
 | 크레이트 | 한 줄 정의 |
