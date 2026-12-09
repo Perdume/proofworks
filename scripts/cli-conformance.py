@@ -232,6 +232,11 @@ JSON_CASES = [
     ("stampcut", ["inspect", "{r:apps/stampcut/tests/fixtures/seal-square-photo.jpg}"]),
     ("inkmask", ["{f:P5\n4 4\n255\n" + "\x7f" * 5 + "\x05\x05\x7f\x7f\x05\x05" + "\x7f" * 5 + "}", "{f:}", "--json"]),
     ("inkmask", ["{f:" + NASTY + "}", "{f:}", "--json"]),
+    ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}",
+                   "{r:crates/sheetform/tests/data/recipes/b-upload.json}", "-o", "{f:}", "--json"]),
+    ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}", "{f:" + NASTY + "}", "--json"]),
+    ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
+    ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
 ]
 
@@ -244,8 +249,6 @@ JSON_OWN = {
     "hwp5read": "--json is the document read from the .hwp file, an output format, not a report",
     "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
-    # Joined after the second round; their reports still have their own shape.
-    "sheetform": "pending",
 }
 
 
