@@ -15,3 +15,5 @@ node_modules/
 /research/dotenv-canon/oracles/bin/
 /research/dotenv-canon/oracles/python/lib/
 /research/dotenv-canon/oracles/rust/target/
+# k8squantity oracle build (research/k8squantity/oracle/build.sh)
+/research/k8squantity/oracle/bin/
