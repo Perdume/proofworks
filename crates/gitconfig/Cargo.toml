@@ -1,0 +1,24 @@
+[package]
+name = "gitconfig"
+version = "0.1.0"
+description = "Zero-dependency git-config parser and editor that reads, lists and rewrites .gitconfig byte for byte like the git binary"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["git", "gitconfig", "config", "parser", "no_std"]
+categories = ["parser-implementations", "development-tools", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the `gitconfig` CLI. The parser, lookups, typed values, the
+# canonical writer and the in-place editor are no_std + alloc and build for
+# wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "gitconfig"
+required-features = ["std"]
