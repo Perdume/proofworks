@@ -191,6 +191,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 검증 숫자·구조로 진짜형과 문서 예시를 가름 |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
 | [seatplan](crates/seatplan) | **자리 배치·모둠 편성**: 떨어뜨리기·짝으로·앞쪽 줄·자리 고정·지난번 짝 피하기를 모두 지키고 남녀·수준을 고르게 맞춘 배치를 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 골라(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/seatplan/dist/seatplan.html)) + CLI. 다시 섞기, 손으로 바꾸기, 인쇄·엑셀·기록 파일 |
+| [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
 | [gongmunapp](crates/gongmunapp) | **공문서 점검기**: 공문 본문을 붙여 넣으면 편람 표기 위반마다 밑줄과 이유·근거 쪽수를 보여 주고, 하나씩·종류별·전부 고쳐 처음 글과 비교한 뒤 복사하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/gongmun/dist/gongmun.html)) + CLI. 금액 한글 변환, 날짜·시각 변환, 민원 문서 모드 |
 | [neiscount](crates/neiscount) | 학교생활기록부 글자수 엔진: 나이스 바이트(기재요령 각주대로 한글 3·영문·숫자 1·엔터 1), 학교급·학년도별 영역 한도(2024 고, 2025·2026 초·중·고), 한도에 맞춰 문장 끝에서 자르기, 기재요령이 금지한 표현 16개 범주(공인어학시험·교외대회·대학명·부모 직업 등)를 근거 쪽수와 함께 찾음. 규칙은 학년도별 데이터 파일 |
@@ -208,6 +209,10 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 #### CSV를 엑셀에서 깨지지 않게
 
 받은 CSV를 엑셀에서 열기 전에 [`apps/csvfix/dist/csvfix.html`](apps/csvfix/dist/csvfix.html)을 내려받아 더블클릭하고 CSV 파일을 끌어다 놓는다(여러 개, 붙여넣기도 된다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "엑셀에서 바로 열면 한글이 깨지고, 14칸의 값이 바뀌어요"처럼 무엇이 몇 칸 바뀌는지와 예(`01012345678 → 1012345678`, `1234567812345678 → 1.23457E+15`, `1-2 → 날짜`)를 보여 주고, 표 미리보기에서 바뀌는 칸을 빨갛게 표시한다. **바꿔서 받기**를 누르면 번호 열은 글자로 지키고 계산할 숫자는 숫자로 남긴 엑셀 파일이 저장된다. 관공서·은행에 올릴 옛 방식(CP949) CSV, 웹용 CSV로도 받을 수 있다. 명령줄에서는 `csvfix check 고객.csv`, `csvfix convert 고객.csv`.
+
+#### 사진 여러 장을 PDF 하나로
+
+서류 사진이나 스캔을 제출할 때 [`apps/img2pdf/dist/img2pdf.html`](apps/img2pdf/dist/img2pdf.html)을 내려받아 더블클릭하고 사진을 끌어다 놓는다(여러 장, 붙여넣기도 된다). 인터넷이 없어도 되고 사진은 그 컴퓨터 밖으로 나가지 않는다. 카드를 끌어 순서를 바꾸고 ⟲⟳로 돌리고 ✂로 문서 부분만 자른다(비스듬히 찍은 문서는 네 귀퉁이를 따로 맞추면 반듯하게 펴진다). 용지(A4·레터·사진 크기 그대로)와 여백, 컬러·흑백, "2 MB 이하" 같은 용량 상한을 고르고 **PDF 만들기**를 누른다. 상한이 없으면 사진을 다시 저장하지 않아 화질이 그대로이고, 휴대폰 사진에 든 위치정보와 촬영 정보는 PDF에 들어가지 않는다. 명령줄에서는 `img2pdf 사진1.jpg 사진2.jpg -o 제출.pdf`.
 
 #### 엑셀 여러 개를 한 표로
 

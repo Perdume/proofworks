@@ -1,0 +1,35 @@
+[package]
+name = "img2pdf"
+version = "0.1.0"
+description = "사진을 PDF로: photos and scans into one PDF without uploading them; JPEG goes in byte for byte (no re-encoding), turned by its EXIF orientation, with location and camera metadata removed. CLI and a WebAssembly module for the offline single-file web app (engines: pdfpages stand-in, jpegmeta, zipkit)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/img2pdf"
+publish = false
+keywords = ["pdf", "jpeg", "photo", "scan", "wasm"]
+categories = ["command-line-utilities", "multimedia::images", "wasm"]
+
+# img2pdf is a product: it bundles jpegmeta (orientation, metadata removal)
+# and zipkit (deflate for the PNG it writes from canvas pixels), and carries a
+# stand-in for pdfpages (R5-02) until that engine merges. It may depend on
+# crates inside this workspace and on nothing else; scripts/hygiene.sh
+# enforces that for crates marked `bundle`.
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jpegmeta = { version = "=0.1.0", path = "../jpegmeta" }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+
+[dev-dependencies]
+jpegmeta = { path = "../jpegmeta" }
+zipkit = { path = "../zipkit" }
+
+[[bin]]
+name = "img2pdf"
+path = "src/main.rs"
