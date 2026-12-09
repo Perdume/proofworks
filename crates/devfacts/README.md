@@ -541,6 +541,7 @@ A `${VAR:?message}` that is missing is the one interpolation docker compose refu
 $ printf 'services:\n  db:\n    image: postgres\n    environment:\n      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}\n' > shop/compose.yaml && rm shop/compose.override.yaml
 $ devfacts call --summary compose_config '{"dir":"shop"}'
 docker compose config fails: error while interpolating services.db.environment.POSTGRES_PASSWORD: required variable DB_PASSWORD is missing a value: set DB_PASSWORD in .env
+```
 
 `glob_match` asks every tool that reads globs, or the one a file name names. The same pattern, nine readers:
 
