@@ -1,0 +1,68 @@
+Round 43 — crates/checksum (CRC-32, CRC-32C, Adler-32, CRC-64/XZ) — LOG
+=======================================================================
+Date: 2026-12-09
+
+Target
+------
+The four data-integrity checksums that sit under everyday formats, as one
+zero-dependency crate:
+  CRC-32   (IEEE 802.3; gzip, zlib, PNG)      reflected poly 0xEDB88320
+  CRC-32C  (Castagnoli; iSCSI, ext4, Btrfs)   reflected poly 0x82F63B78
+  Adler-32 (zlib stream header)               mod 65521, NMAX 5552
+  CRC-64/XZ (ECMA-182; .xz)                   reflected poly 0xC96C5795D7870F42
+Both shapes per algorithm: a one-shot free function and an incremental hasher
+(Crc32, Crc32c, Adler32, Crc64Xz) whose update() can be called repeatedly.
+no_std, zero deps, forbid(unsafe_code), allocates nothing, wasm32. Tables built
+at compile time with const fn (no runtime init).
+
+Oracles (two independent references)
+------------------------------------
+Go stdlib is authoritative for all four (it is the canonical reference for
+crc32c and crc64/xz, which Python's stdlib does not provide):
+  crc32   = hash/crc32.ChecksumIEEE
+  crc32c  = hash/crc32.Checksum(.., Castagnoli table)
+  adler32 = hash/adler32.Checksum
+  crc64xz = hash/crc64.Checksum(.., ECMA table)
+Python zlib is a second, independent oracle for crc32 and adler32:
+  gen.py re-derives zlib.crc32 / zlib.adler32 for EVERY row (explicit inputs and
+  the seeded large inputs it rebuilds from the shared stream) and asserts they
+  equal Go before emitting the corpus. All 2201 + 64 rows agreed.
+
+Catalogue check values (CRC of ASCII "123456789"), confirmed from Go:
+  crc32=0xcbf43926  crc32c=0xe3069283  adler32=0x091e01de  crc64xz=0x995dc9bbdf1939fa
+  empty input:      0x0        0x0           0x1            0x0
+
+Corpus (gen.go -> cases.tsv -> gen.py -> crates/checksum/tests/corpus.rs)
+------------------------------------------------------------------------
+2201 explicit CASES (stored as hex): structured anchors, all 256 single bytes,
+reproducible random inputs of length 0..=160.
+64 SEEDED rows (seed, len): large / boundary inputs built from a xorshift64*
+stream that is byte-identical in gen.go, gen.py and the Rust test, so a 1 MB
+input costs one row. Lengths include 5551/5552/5553 and 11103/11104/11105 to
+straddle the Adler-32 NMAX=5552 block boundary, up to 1000000 bytes.
+
+Gate (make verify.checksum)
+---------------------------
+checksum: no_std, forbid(unsafe_code), no unsafe blocks
+checksum: wasm32-unknown-unknown no_std build ok
+documented: check values, empty=(0,0,1,0), incremental==one-shot, all four algorithms
+oracle: 2201 explicit inputs match Go hash/* (crc32 & adler32 also == Python zlib)
+oracle: 64 seeded inputs match Go (up to 1000000 bytes, across the Adler-32 NMAX=5552 boundary)
+robustness: 200000 random texts checksummed by all four algorithms without panic
+robustness: 11121-byte input fed one byte at a time matches one-shot; empty updates are no-ops
+robustness: 4000 chunk splittings over a 40000-byte buffer all equal one-shot (crc32/crc32c/adler32/crc64xz)
+==> verify checksum: PASS
+
+CLI check
+---------
+printf '123456789' | checksum
+  -> crc32=cbf43926 crc32c=e3069283 adler32=091e01de crc64xz=995dc9bbdf1939fa
+printf '123456789' | checksum crc32c -> e3069283
+
+Iteration note
+--------------
+Matched both oracles on the first build (the reflected table method is standard;
+the check values pinned it). The only design choice was representation of the
+large/boundary corpus: a shared xorshift64* stream keeps a 1 MB case to one TSV
+row and lets gen.py independently rebuild and zlib-verify it. verify-full
+re-runs gen.go + gen.py (needs go + python3 with zlib).

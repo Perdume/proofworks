@@ -1,0 +1,21 @@
+[package]
+name = "checksum"
+version = "0.1.0"
+description = "Zero-dependency CRC-32 (IEEE), CRC-32C (Castagnoli), Adler-32 and CRC-64/XZ checksums matching zlib and Go hash/*; incremental + one-shot, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["crc32", "crc32c", "adler32", "checksum", "no_std"]
+categories = ["algorithms", "encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "checksum"
+required-features = ["std"]
