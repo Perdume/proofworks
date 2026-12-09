@@ -1,0 +1,20 @@
+# MAJ_7 lower bound 17: every h < 17 refuted (exact synthesis, research/medianet/exact/maj_cnf.py)
+# maj_cnf.py options: --restrict table7_s14.txt --rdepth 2 --structural; restriction table sha256 7e539f21206563c4; kissat --unsat
+# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+16  UNSAT  0.85  8.16  68aa7814383a960a  5c1f4a7c3baa69ee  s VERIFIED
+15  UNSAT  0.02  0.20  2601ec20240c106c  590e9e749bda4aea  s VERIFIED
+14  UNSAT  0.02  0.19  6126ef5b36850df2  b04daf1acd5f4bc4  s VERIFIED
+13  UNSAT  0.02  0.14  bae9eeef42231bb4  24b8e03630569f22  s VERIFIED
+12  UNSAT  0.02  0.13  4ac97785f75a9ce6  aa4f0cff011500a9  s VERIFIED
+11  UNSAT  0.01  0.13  3b00668d006f785a  47db02572ad82f14  s VERIFIED
+10  UNSAT  0.01  0.11  8c8711052378c08c  587ba47e3b2f73f8  s VERIFIED
+9  UNSAT  0.01  0.07  34f490ea8fa7e02c  8817c7536a89ba69  s VERIFIED
+8  UNSAT  0.01  0.06  7e3eebde37f83dbd  3e97c1325ca9c449  s VERIFIED
+7  UNSAT  0.01  0.06  c00faea3bd455ff3  355b52c0529bd9df  s VERIFIED
+6  UNSAT  0.01  0.06  89e54d44d4ef9884  b526f7ed06b16838  s VERIFIED
+5  UNSAT  0.00  0.05  dfa58420830aa597  0e7265d135891ad5  s VERIFIED
+4  UNSAT  0.00  0.05  79b0a77a5ec2fa44  aaf60bb841af3f0f  s VERIFIED
+3  UNSAT  0.00  0.05  f579ce223fab07a8  16f21e2544c770ce  s VERIFIED
+2  UNSAT  0.00  0.05  6fcf9032a96f36f0  a0986fc2103505aa  s VERIFIED
+1  UNSAT  0.00  0.05  c36b96188840ac49  96aa510ab817384d  s VERIFIED
+MAJ_7: all h < 17 refuted and verified

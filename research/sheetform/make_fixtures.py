@@ -329,7 +329,7 @@ def shape_c(path):
              'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><x:sheetData>']
     for rn, cells in rows:
         attr = f' r="{rn}"' if rn else ''
-        body = ''.join(cells).replace('<c ', '<x:c ').replace('</c>', '</x:c>').replace('<v>', '<x:v>').replace('</v>', '</x:v>')
+        body = ''.join(cells).replace('<c ', '<x:c ').replace('<c>', '<x:c>').replace('</c>', '</x:c>').replace('<v>', '<x:v>').replace('</v>', '</x:v>')
         body = body.replace('<is>', '<x:is>').replace('</is>', '</x:is>').replace('<t>', '<x:t>').replace('</t>', '</x:t>')
         body = body.replace('<r>', '<x:r>').replace('</r>', '</x:r>')
         sheet.append(f'<x:row{attr}>{body}</x:row>')

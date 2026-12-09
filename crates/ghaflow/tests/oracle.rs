@@ -83,5 +83,7 @@ fn every_recorded_case() {
             }
         }
     }
+    // what has been recorded so far must stay covered
+    assert!(n_cases >= 31 && n_jobs >= 77 && n_rejected >= 4, "fewer oracle cases than recorded");
     println!("oracle: {} cases recorded on github.com, {} matrix jobs equal in order, values and name, {} rejections reproduced", n_cases, n_jobs, n_rejected);
 }
