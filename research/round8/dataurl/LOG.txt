@@ -1,0 +1,34 @@
+data: URL processor confusion probe — round 8
+==============================================
+Oracle: WHATWG "data: URL processor" — WPT fetch/data-urls/resources/data-urls.json
+(72 cases; 4 WHATWG-failure). Format [input, mimeType, bodyBytes] | [input, null].
+WHATWG == what browsers and fetch() decode (hence what renders / runs).
+Under test: python stdlib urllib.request DataHandler (RFC 2397) — a real backend
+data: URL parser used by scanners/sanitizers.
+
+  Python accepts where WHATWG rejects: 1   (data://test:test/,X)
+  Python rejects where WHATWG accepts: 8
+  Content-Type differs: 38/68   (essence differs: 32)
+  DECODED BODY BYTES differ: 7   <-- the dangerous one
+
+base64 marker handling -> DIFFERENT DECODED CONTENT:
+  data:; base64,WA        WHATWG body [88]="X" (decodes)   ; Python [87,65]="WA" (NOT decoded)
+  data:;  base64,WA       WHATWG "X"                        ; Python "WA"
+  data:;base64 ,WA        WHATWG "X"                        ; Python "WA"
+  data:;BASe64,WA         WHATWG "X" (case-insensitive)     ; Python "WA"
+  data:  ;charset=x ; base64,WA  WHATWG "X"                 ; Python "WA"
+  => WHATWG trims ws and matches ';base64' case-insensitively; Python requires exact
+     ';base64'. Same URL: browser runs the DECODED payload, backend sees raw base64 text.
+  data:,X#X               WHATWG body [88]="X" (fragment stripped) ; Python [88,35,88]="X#X"
+
+MIME essence confusion:
+  data:x/x;base64;charset=x,WA  WHATWG 'x/x;charset=x' (strips base64) ; Python 'x/x;base64;charset=x'
+  data:†/†,X                    WHATWG '%e2%80%a0/%e2%80%a0'           ; Python '†/†'
+  data:;x=x,X                   WHATWG 'text/plain;x=x'                ; Python ';x=x' (no default type)
+
+Impact: a sanitizer/scanner that inspects a data: URL's MIME type or decoded bytes
+with Python's parser sees DIFFERENT content and type than the browser that renders
+it — a data: URL that looks like inert base64 text to the backend can decode to
+active text/html in the browser (CSP/XSS bypass). Reproducible in seconds against
+WPT data-urls.json. (Suite sibling of urlguard + mimeguard: browser-vs-backend
+parser parity, a third high-value header/URL surface.)
