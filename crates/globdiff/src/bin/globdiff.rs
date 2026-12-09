@@ -25,16 +25,18 @@ Usage:
   globdiff match -d DIALECT [OPTIONS] PATTERN PATH...
         one dialect; exit 0 when every PATH matches
   globdiff list -d DIALECT [OPTIONS] (-f FILE | -p PATTERN...) PATH...
-        a pattern file with the dialect's list rule (gitignore: the last
-        matching line decides, `!` re-includes; others: any line matches)
+        a pattern file with the dialect's list rule (gitignore and
+        dockerignore: the last matching line decides, `!` re-includes;
+        others: any line matches)
   globdiff dialects [--json]
         the dialects, their versions and options
 
 Options:
   -d, --dialect IDS   dialects to ask, comma-separated (default: all)
       --dot           match names starting with `.` (minimatch/picomatch dot,
-                      bash dotglob)
-      --nocase        ignore case (nocase, nocaseglob, core.ignoreCase)
+                      bash dotglob, Python glob include_hidden)
+      --nocase        ignore case (nocase, nocaseglob, core.ignoreCase,
+                      pathlib case_sensitive=False)
       --match-base    a pattern without `/` matches the last path component
                       (minimatch/picomatch matchBase)
       --posix         picomatch `posix: true`, as fast-glob and tinyglobby pass

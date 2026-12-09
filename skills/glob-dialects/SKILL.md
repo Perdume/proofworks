@@ -18,7 +18,7 @@ file, then ask globdiff (for the glob libraries it models) or the tool's own dry
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tools**, if the server is connected (the plugin registers it). For a
+1. **MCP tools of the proofkit server** (`proofkit mcp`), if it is connected (the plugin registers it). For a
    real checkout, `gitignore_check` (`paths`) gives git's verdict, the deciding file and
    line, whether the path is tracked and rules that never apply; `gitignore_whatif` previews
    a `.gitignore` edit; `codeowners_lookup` (`paths`) gives GitHub's owners and the deciding
@@ -34,16 +34,18 @@ file, then ask globdiff (for the glob libraries it models) or the tool's own dry
    ```
 
    `globdiff [-d IDS] PATTERN PATH...` compares dialects, `globdiff match -d ID PATTERN
-   PATH...` answers for one, `globdiff list -d gitignore -f FILE PATH...` applies a whole
-   pattern file (last match wins, `!` re-includes), `globdiff dialects` lists the ids.
+   PATH...` answers for one, `globdiff list -d gitignore -f FILE PATH...` (or
+   `-d dockerignore`) applies a whole pattern file (last match wins, `!` re-includes),
+   `globdiff dialects` lists the ids.
    Options `--dot`, `--nocase`, `--match-base`, `--posix`, `--dir`, `--json`.
    `codeowners FILE PATH...` prints each path's owners as GitHub and as gitignore-based
    tools read the file.
 3. **The tool itself**, always the last word for the user's project, because it adds rules
    no glob library has (base directory, which ignore files count, defaults). Each has a
-   dry run that lists what it selects; they are in the table below. globdiff does not yet
-   model `.dockerignore`, Python's `fnmatch`/`pathlib`, Go's `path.Match` or GitHub's
-   filters: for those, use the dry run or the documentation linked in
+   dry run that lists what it selects; they are in the table below. globdiff also models
+   `.dockerignore` (BuildKit), Python's `fnmatch`, `PurePath.match` (3.11, 3.12, 3.13+),
+   `full_match` and `glob.glob`, and Go's `path.Match` / `filepath.Match`; it does not
+   model GitHub's filters: for those, use the dry run or the documentation linked in
    [reference/dialects.md](reference/dialects.md), and say that the answer is not
    tool-checked when you could not run anything.
 
@@ -160,7 +162,9 @@ file and line that decides, and a path that is already tracked is not affected b
 
 Recorded with the matcher `docker build` uses (moby/patternmatcher 0.6.1 through fsutil, the
 versions BuildKit pins; the cases are in
-[results.md](https://github.com/Perdume/proofworks/blob/main/research/glob-dialects/results.md)):
+[results.md](https://github.com/Perdume/proofworks/blob/main/research/glob-dialects/results.md);
+`globdiff list -d dockerignore -f .dockerignore PATH...` gives the same answers and names
+the deciding line):
 
 | `.dockerignore` | excluded from the context |
 |---|---|

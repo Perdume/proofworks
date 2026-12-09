@@ -1,0 +1,18 @@
+PyYAML 6.0.3
+ruamel.yaml 0.19.1
+Psych 5.1.2 (Ruby 3.3)
+CPython 3.13
+Node 22
+SnakeYAML 2.7
+gopkg.in/yaml.v2 v2.4.0
+gopkg.in/yaml.v3 v3.0.1
+sigs.k8s.io/yaml v1.6.0
+k8s.io/apimachinery v0.37.4
+github.com/compose-spec/compose-go/v2 v2.17.0
+go.yaml.in/yaml/v2 v2.4.4
+go.yaml.in/yaml/v4 v4.0.0
+js-yaml 4.1.1
+js-yaml 4.3.3
+js-yaml 5.5.1
+yaml 2.9.1
+@actions/workflow-parser 0.3.62

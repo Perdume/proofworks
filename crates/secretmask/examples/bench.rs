@@ -25,7 +25,7 @@ fn main() {
         let o = secretmask::run("scan", doc.as_bytes(), b"{}");
         let op = t.elapsed().as_secs_f64();
         let t = Instant::now();
-        let (m, map) = secretmask::engine::mask(&doc, &f, secretmask::engine::Mode::Token);
+        let m = secretmask::engine::mask(&doc, &f, secretmask::engine::Mode::Token);
         let mask = t.elapsed().as_secs_f64();
         println!(
             "{mb:.1} MB, {} findings: engine scan {:.0} MB/s, scan op (with JSON) {:.0} MB/s, mask {:.0} MB/s ({} tokens, {} bytes out, meta {} bytes)",
@@ -33,8 +33,8 @@ fn main() {
             mb / scan,
             mb / op,
             mb / mask,
-            map.entries.len(),
-            m.len(),
+            m.map.entries.len(),
+            m.text.len(),
             o.meta.len()
         );
     }
