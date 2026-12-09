@@ -44,7 +44,7 @@ CSP = (
     'img-src data: blob:; worker-src blob:">'
 )
 ENGINE = ("crates/pseudocheck",)
-SUPPORT = ("crates/xlsxread", "crates/kpii", "crates/ooxml", "crates/hwpxwrite", "crates/docxwrite", "crates/zipkit", "crates/hanenc", "crates/csvguard")
+SUPPORT = ("crates/kanon", "crates/xlsxread", "crates/kpii", "crates/ooxml", "crates/hwpxwrite", "crates/docxwrite", "crates/zipkit", "crates/hanenc", "crates/csvguard")
 STAMP = re.compile(
     r"<!-- pseudocheck build: engine (?P<engine>[0-9a-f]{64}) deps (?P<deps>[0-9a-f]{64}) "
     r"rustc (?P<rustc>[^ ]+) -->"

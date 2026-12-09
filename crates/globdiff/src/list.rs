@@ -16,10 +16,13 @@ pub struct PatternList {
 /// The verdict for one path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Decision {
-    /// Selected: ignored (gitignore) or matched (the others).
+    /// Selected: ignored (gitignore), included by the filter (GitHub
+    /// Actions; for `paths-ignore`, ignored), owned (CODEOWNERS) or matched
+    /// (the others).
     pub selected: bool,
     /// The pattern that decided (index into the list), if any. For
-    /// gitignore it may be a `!` pattern, which leaves the path selected =
+    /// gitignore and GitHub Actions it may be a `!` pattern, and for
+    /// CODEOWNERS a line without owners, which leave the path selected =
     /// false.
     pub by: Option<usize>,
     /// gitignore: the verdict comes from this ancestor directory (byte
@@ -47,6 +50,8 @@ impl PatternList {
             ListRule::LastMatchWins => match self.dialect {
                 Dialect::Gitignore => dialect::gitignore::decide(&self.patterns, path, options),
                 Dialect::Dockerignore => dialect::dockerignore::decide(&self.patterns, path, options),
+                Dialect::GithubActions => dialect::gha::decide(&self.patterns, path, options),
+                Dialect::Codeowners => dialect::codeowners::decide(&self.patterns, path, options),
                 d => Err(PatternError::Unsupported(alloc::format!("no list reader for {}", d.id()))),
             },
             ListRule::AnyMatches => {

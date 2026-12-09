@@ -127,7 +127,10 @@ server (GitHub), the vendor's documentation is linked instead.
 
 ## GitHub Actions `on.<push|pull_request|pull_request_target>.paths`, `paths-ignore`, `branches`, `tags`
 
-- **Reader**: GitHub's server; no oracle runs offline. Rules from the
+- **Reader**: GitHub's server: the pattern becomes a Go regular expression (`*` →
+  `[^/]*`, `**` → `.*`, `**/` → `.*/?`, `?` `+` `[]` `\x` kept, the rest literal,
+  anchored `^…$`). `globdiff -d gha` reproduces the answers recorded on github.com
+  (1,247 runs). Rules from the
   [workflow syntax docs](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onpushpull_requestpull_request_targetpathspaths-ignore)
   and the [filter pattern cheat sheet](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#filter-pattern-cheat-sheet):
 - Whole path from the repository root. `*` does not match `/`, `**` matches anything:
@@ -135,11 +138,15 @@ server (GitHub), the vendor's documentation is linked instead.
   `docs/*` is direct children, `docs/**` the whole tree.
 - `?` is "zero or one of the preceding character", `+` "one or more of it"
   (`'*.jsx?'` = `.js` or `.jsx`; `v[12].[0-9]+.[0-9]+` for versions). `[]` holds only
-  `a-z`, `A-Z`, `0-9` ranges. To match these characters literally, escape them with `\`.
+  `a-z`, `A-Z`, `0-9` ranges; anything else inside `[]` (`[!a]`, `[_]`) makes the workflow
+  fail to load. To match `?`, `+`, `[` literally, escape them with `\`; `\d`, `\w`, `\s`,
+  `\b` keep their regex meaning. A leading `?` makes the start optional (`?a` = ends in
+  `a`), `**/x` also matches `ax`, braces are literal.
 - `paths`: the workflow runs if at least one changed file matches. Order matters: a `!`
   pattern after a match excludes, a positive pattern after that re-includes. At least one
-  pattern must be positive. `paths-ignore`: the workflow is skipped only when every changed
-  file matches. The two cannot be combined on one event; `branches` and `paths` must both
+  pattern must be positive (a list of only `!` patterns loads and never runs).
+  `paths-ignore`: the workflow is skipped only when every changed file matches; `!`
+  re-includes there too. The two cannot be combined on one event; `branches` and `paths` must both
   pass.
 - YAML: quote patterns that start with `*`, `[` or `!` (unquoted `**/README.md` is a parse
   error and the workflow never runs).
@@ -147,16 +154,18 @@ server (GitHub), the vendor's documentation is linked instead.
   Pushes of more than 1,000 commits and diffs that time out always run; when the diff has
   more than 3,000 files, matches beyond the first 3,000 are not seen. Path filters are not
   evaluated for tag pushes.
-- **Check**: no dry run. Compare the changed file list (`git diff --name-only BASE...HEAD`
-  for a pull request, `BEFORE..AFTER` for a push) with the rules above, and say the result
-  is from the documentation.
+- **Check**: no dry run. Take the changed file list (`git diff --name-only BASE...HEAD`
+  for a pull request, `BEFORE..AFTER` for a push) and run
+  `globdiff list -d gha --filter paths -p PATTERN... FILE...` (exit 0: the workflow runs).
+  `--filter branches` / `tags` take ref names (`main`, `v1.2`), one answer each.
 
 ## CODEOWNERS
 
 - **Reader**: GitHub. The first of `.github/CODEOWNERS`, `CODEOWNERS`, `docs/CODEOWNERS`
   counts; the last matching line wins; paths are case-sensitive; files over 3 MB are not
   loaded ([GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#codeowners-syntax)).
-- Mostly gitignore rules, except: `!` negation, `[ ]` ranges and `\#` do not work, and a
+- Mostly gitignore rules, except: `!` negation and `\#` do not work, an unescaped `[` or
+  `]` makes the line invalid (GitHub's syntax check), and a
   trailing single wildcard is one level: `apps/*` owns `apps/web.js`, not
   `apps/web/index.js`, while gitignore-based tools (the `ignore` npm package,
   `codeowners-utils`, many linters) say it does.

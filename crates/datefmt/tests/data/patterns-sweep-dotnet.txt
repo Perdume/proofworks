@@ -1,0 +1,10 @@
+o
+yyyy-MM-ddTHH:mm:ss.fffffffzzz
+r
+u
+%z zz K
+dddd MMMM tt gg
+F G
+%d %M %y yyyyy
+s HH:mm:ss.FFFFFFF
+D f t T
