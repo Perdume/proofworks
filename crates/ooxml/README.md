@@ -39,6 +39,12 @@ assert!(pkg.report.is_clean());
 for part in &pkg.parts { /* zip part.name -> part.data */ }
 ```
 
+Cells can also carry a look, for reports that mark cells (a comparison, a validation):
+`push_row_styled(&[(Value, Look)])` with `Look { fill, bold, text }`, where `fill` is
+`Fill::Added` (light green), `Fill::Removed` (light red), `Fill::Changed` (light yellow) or
+`Fill::None`, and `text` gives a text cell the `@` format. Number cells keep the format that
+shows their digits; a row of default looks is written byte for byte as `push_row` writes it.
+
 ## How it is checked
 
 `make verify` (no LibreOffice, about 20 s):
