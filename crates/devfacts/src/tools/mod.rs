@@ -4,6 +4,7 @@
 use mcpserve::Tool;
 
 pub mod cors;
+pub mod dates;
 pub mod lockfile;
 pub mod matrix;
 pub mod repo;
@@ -19,5 +20,6 @@ pub fn all() -> Vec<Tool> {
     tools.extend(matrix::tools());
     tools.extend(lockfile::tools());
     tools.extend(cors::tools());
+    tools.extend(dates::tools());
     tools
 }
