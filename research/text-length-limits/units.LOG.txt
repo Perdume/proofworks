@@ -1,0 +1,78 @@
+
+## textmeasure: every unit
+$ textmeasure "$T"
+text         "👍🏽한글é"
+utf8         17    bytes (Rust/Go len, MySQL LENGTH, Content-Length)
+utf16        8     code units (JavaScript .length, HTML maxlength, Java, C#)
+code_points  6     (Python len, PostgreSQL char_length, MySQL CHAR_LENGTH)
+graphemes    4     characters as a reader sees them
+width        7     terminal cells
+
+## textmeasure fit: the longest start within 5 of each unit, cut between clusters
+$ for u in utf8 utf16 code_points graphemes; do printf "%-12s " $u; textmeasure fit --unit $u --max 5 "$T"; done
+utf8         
+utf16        👍🏽한
+code_points  👍🏽한글
+graphemes    👍🏽한글é
+
+## Python: len = code points; slicing cuts code points
+$ python3 -c 'import os; t = os.environ["T"]; print(len(t), len(t.encode()), len(t.encode("utf-16-le")) // 2); print(ascii(t[:5]), ascii(t[:1]))'
+6 17 8
+'\U0001f44d\U0001f3fd\ud55c\uae00e' '\U0001f44d'
+
+## Node.js: .length = UTF-16 units; slice cuts UTF-16 units (a lone surrogate); Intl.Segmenter = clusters
+$ node -e 'const t = process.env.T; const g = [...new Intl.Segmenter().segment(t)].map(s => s.segment);
+console.log(t.length, [...t].length, Buffer.byteLength(t), new TextEncoder().encode(t).length, g.length);
+console.log(JSON.stringify(t.slice(0, 3)), t.slice(0, 3).isWellFormed(), JSON.stringify([...t].slice(0, 5).join("")));
+let out = ""; for (const s of g) { if ((out + s).length > 5) break; out += s; } console.log(JSON.stringify(out));'
+8 6 17 17 4
+"👍\ud83c" false "👍🏽한글e"
+"👍🏽한"
+
+## Java 21: length() = UTF-16 units; substring cuts UTF-16 units (lone surrogate becomes ? in UTF-8); BreakIterator = clusters (Unicode 15.0)
+$ env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS java Units.java
+8 6 17 4
+[U+1F44D, U+D83C] -> UTF-8 bytes [-16, -97, -111, -115, 63]
+👍🏽한
+
+## Go: len = UTF-8 bytes; s[:n] cuts bytes (invalid UTF-8); []rune cuts code points; no grapheme API in the standard library
+$ go run units.go
+17 6 8
+"👍\xf0\x9f" valid=false
+"👍🏽한글e"
+
+## Ruby: length = code points; bytesize = UTF-8; grapheme_clusters (Unicode 15.0)
+$ ruby -e 't = ENV["T"].dup.force_encoding("UTF-8"); p [t.length, t.bytesize, t.encode("UTF-16LE").bytesize / 2, t.grapheme_clusters.length]; p t[0, 5]; p t.byteslice(0, 6).valid_encoding?'
+[6, 17, 8, 4]
+"👍🏽한글e"
+false
+
+## PHP 8.3: strlen = bytes, mb_strlen = code points, grapheme_strlen = clusters (intl); substr cuts bytes, mb_substr code points, grapheme_substr clusters
+$ php -r '$t = getenv("T"); echo strlen($t), " ", mb_strlen($t), " ", strlen(mb_convert_encoding($t, "UTF-16LE", "UTF-8")) / 2, " ", grapheme_strlen($t), "\n"; var_dump(mb_check_encoding(substr($t, 0, 6), "UTF-8"), mb_substr($t, 0, 5), grapheme_substr($t, 0, 3));'
+17 6 8 4
+bool(false)
+string(15) "👍🏽한글e"
+string(14) "👍🏽한글"
+
+## Perl: length = code points (after decoding); \X = clusters
+$ perl -CSA -Mutf8 -e 'my $t = $ENV{T}; utf8::decode($t); my @g = $t =~ /(\X)/g; print length($t), " ", scalar(@g), "\n";'
+6 4
+
+## Rust: len = UTF-8 bytes; &s[..n] panics off a char boundary; chars().take(n) cuts code points
+$ rustc -O -o units_rs units.rs 2>&1 && ./units_rs 2>/dev/null
+17 6 8
+false true
+t[..6] panics: true
+"👍🏽한글e"
+
+## versions
+$ python3 --version; node --version; env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS java -version 2>&1 | head -1; go version; ruby --version; php --version | head -1; perl -e 'printf qq{perl %vd\n}, $^V'; rustc --version; textmeasure --version
+Python 3.13.18
+v22.23.5
+openjdk version "21.0.13.1" 2026-11-17
+go version go1.24.7 linux/amd64
+ruby 3.3.6 (2024-11-05 revision 75015d4c1f) [x86_64-linux]
+PHP 8.3.6 (cli) (built: Nov 18 2026 23:42:07) (NTS)
+perl 5.38.2
+rustc 1.97.0 (2d8144b78 2026-07-07)
+textmeasure 0.1.0

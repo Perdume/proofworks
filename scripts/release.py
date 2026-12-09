@@ -143,6 +143,30 @@ def tracked_files() -> list[str]:
     return sorted({f for f in out.decode().split("\0") if f and os.path.lexists(ROOT / f)})
 
 
+def forget_earlier_run(target: Path, pkgs: list[dict]) -> int:
+    """Remove what an earlier dry run on this machine left that cargo would trust as current.
+
+    `cargo publish --dry-run --workspace` builds every crate against its workspace dependencies
+    as registry packages of a local registry, all at version 0.1.0. Cargo treats a registry
+    package of a given version as immutable: it reuses the copy unpacked under
+    $CARGO_HOME/registry/src/-<hash>/<name>-<version> (a registry without a host name gets the
+    leading `-`) and the library compiled from it under the target dir, without looking at the
+    new tarball. So on a machine that ran the check before, a crate was built against its
+    dependencies as they were at that first run, and anything added since was "not found".
+    Returns how many unpacked copies were dropped.
+    """
+    shutil.rmtree(target / "debug", ignore_errors=True)
+    home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
+    ours = {f"{p['name']}-{p['version']}" for p in pkgs}
+    dropped = 0
+    for registry in (home / "registry" / "src").glob("-*"):
+        for unpacked in registry.iterdir():
+            if unpacked.name in ours and unpacked.is_dir():
+                shutil.rmtree(unpacked)
+                dropped += 1
+    return dropped
+
+
 def dry_run() -> None:
     base = ROOT / "target" / "publish-check"
     ws = base / "ws"
@@ -165,6 +189,9 @@ def dry_run() -> None:
           f"latch lifted in {ws.relative_to(ROOT)}")
 
     env = dict(os.environ, CARGO_TARGET_DIR=str(base / "target"))
+    dropped = forget_earlier_run(base / "target", packages())
+    if dropped:
+        print(f"publish-check: dropped {dropped} unpacked crate(s) and the builds left by an earlier run")
     pkg_dir = base / "target" / "package"
     for old in pkg_dir.rglob("*.crate"):
         old.unlink()

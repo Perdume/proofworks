@@ -1,6 +1,5 @@
-# sheetmerge gate (product bundle: tablediff + hanenc + ooxml + zipkit, xlsxread through its
-# stand-in until it merges). Run from the repository root as `make verify.sheetmerge`, or
-# here as `make verify`.
+# sheetmerge gate (product bundle: xlsxread + tablediff + hanenc + ooxml + zipkit). Run from
+# the repository root as `make verify.sheetmerge`, or here as `make verify`.
 #
 # verify (quick, no network, no LibreOffice; about 35 s cold on 4 vCPU):
 #   hygiene  unsafe code only in src/wasm.rs (the WASM exports); the bundle's

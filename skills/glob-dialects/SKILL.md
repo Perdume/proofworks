@@ -18,7 +18,7 @@ file, then ask globdiff (for the glob libraries it models) or the tool's own dry
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tools**, if the server is connected (the plugin registers it). For a
+1. **MCP tools of the proofkit server** (`proofkit mcp`), if it is connected (the plugin registers it). For a
    real checkout, `gitignore_check` (`paths`) gives git's verdict, the deciding file and
    line, whether the path is tracked and rules that never apply; `gitignore_whatif` previews
    a `.gitignore` edit; `codeowners_lookup` (`paths`) gives GitHub's owners and the deciding
