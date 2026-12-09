@@ -324,11 +324,28 @@
     return i > 0 ? S.name.slice(i) : '.txt';
   }
 
-  async function saveFile(filename, bytes, mime) {
-    const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
-    if (dl && dl.save) {
-      await dl.save({ filename, data: new Blob([bytes], { type: mime }) });
-      return;
+  // The Claude artifact viewer blocks <a download>; its downloads capability
+  // saves instead. Elsewhere window.claude does not exist and the link works.
+  const downloadsP = window.claude && typeof window.claude.use === 'function'
+    ? Promise.resolve(window.claude.use('downloads')).catch(() => null)
+    : Promise.resolve(null);
+  const SAVE_EXT = /\.(txt|csv|md|json)$/i; // within the viewer's allowlist
+
+  async function saveFile(filename, bytes, mime, statusId) {
+    // a viewer that never answers resolves null only after a minute: do not wait
+    const dl = await Promise.race([downloadsP, new Promise((r) => setTimeout(() => r(null), 1500))]);
+    if (dl && typeof dl.save === 'function') {
+      const name = SAVE_EXT.test(filename) ? filename : filename.replace(/\.[^.]*$/, '') + '.txt';
+      try {
+        await dl.save({ filename: name, data: new Blob([bytes], { type: mime }) });
+        return true;
+      } catch (e) {
+        const code = e && e.code;
+        setStatus(statusId, code === 'declined' ? '저장을 취소했어요.'
+          : code === 'rate_limited' ? '저장 창이 이미 열려 있어요. 잠시 뒤 다시 눌러 주세요.'
+          : '이 화면에서는 파일로 저장할 수 없어요. 복사하기를 써 주세요.', 'warn');
+        return false;
+      }
     }
     const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
     const a = document.createElement('a');
@@ -338,6 +355,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return true;
   }
 
   function withBom(bytes) {
@@ -383,23 +401,23 @@
   });
   document.querySelectorAll('input[name=style]').forEach((r) => r.addEventListener('change', () => { S.style = r.value; remask(); }));
   $('copy').onclick = () => copy($('out').value, 'mask-status');
-  $('download').onclick = () => {
+  $('download').onclick = async () => {
     if (!S.masked) return;
     const csvish = S.table || /\.(csv|tsv)$/i.test(extName());
     const bytes = S.bom || S.converted || csvish ? withBom(S.masked) : S.masked;
-    saveFile(S.name ? baseName() + '_가림' + extName() : '가린글.txt', bytes, csvish ? 'text/csv' : 'text/plain');
-    setStatus('mask-status', '파일로 저장했어요.', 'ok');
+    const name = S.name ? baseName() + '_가림' + extName() : '가린글.txt';
+    if (await saveFile(name, bytes, csvish ? 'text/csv' : 'text/plain', 'mask-status')) setStatus('mask-status', '파일로 저장했어요.', 'ok');
   };
-  $('savetable').onclick = () => {
+  $('savetable').onclick = async () => {
     if (!S.tableText) return;
-    saveFile(S.name ? '대응표_' + baseName() + '.kmask.txt' : '대응표.kmask.txt', enc.encode(S.tableText), 'text/plain');
-    setStatus('mask-status', '대응표를 저장했어요. 이 파일은 보내지 마세요.', 'warn');
+    const name = S.name ? '대응표_' + baseName() + '.kmask.txt' : '대응표.kmask.txt';
+    if (await saveFile(name, enc.encode(S.tableText), 'text/plain', 'mask-status')) setStatus('mask-status', '대응표를 저장했어요. 이 파일은 보내지 마세요.', 'warn');
   };
   $('reply').addEventListener('input', debounce(restoreNow, 200));
   $('loadtable').onclick = () => $('tablefile').click();
   $('tablefile').onchange = (e) => e.target.files[0] && loadTable(e.target.files[0]);
   $('copy2').onclick = () => copy($('restored').value);
-  $('download2').onclick = () => S.restored && saveFile(S.name ? baseName() + '_되돌림.txt' : '되돌린글.txt', S.restored, 'text/plain');
+  $('download2').onclick = () => S.restored && saveFile(S.name ? baseName() + '_되돌림.txt' : '되돌린글.txt', S.restored, 'text/plain', 'table-status');
 
   engine.ready.catch((err) => {
     $('summary').textContent = '이 브라우저에서 검사 엔진을 시작하지 못했어요: ' + err;

@@ -141,6 +141,36 @@ async function run(browser, file, full) {
     await outIs(fresh, '#restored', csv.text + memo.text);
   }
 
+  if (!full) {
+    // the artifact viewer: <a download> is blocked, claude.use('downloads') saves
+    const viewer = await context.newPage();
+    await viewer.addInitScript(() => {
+      window.__saved = [];
+      window.__decline = false;
+      window.claude = {
+        use: async (name) => name !== 'downloads' ? null : {
+          save: async ({ filename, data }) => {
+            if (window.__decline) throw { code: 'declined', message: 'no' };
+            window.__saved.push({ filename, bytes: Array.from(new Uint8Array(await data.arrayBuffer())) });
+            return { status: 'saved' };
+          },
+        },
+      };
+    });
+    await viewer.goto(url);
+    await viewer.evaluate(() => window.kmask.engine.ready);
+    await viewer.fill('#src', memo.text);
+    await outIs(viewer, '#out', memo.token);
+    await viewer.click('#download');
+    await viewer.waitForFunction(() => window.__saved.length === 1);
+    const saved = await viewer.evaluate(() => window.__saved[0]);
+    assert.equal(saved.filename, '가린글.txt');
+    assert.ok(Buffer.from(saved.bytes).equals(Buffer.from(enc.encode(memo.token))), 'saved bytes');
+    await viewer.evaluate(() => { window.__decline = true; });
+    await viewer.click('#savetable');
+    await viewer.waitForFunction(() => document.querySelector('#mask-status').textContent === '저장을 취소했어요.');
+  }
+
   await context.close();
   assert.deepEqual(problems, [], 'console errors');
   assert.deepEqual(requests, [], 'network requests');
@@ -156,7 +186,7 @@ async function run(browser, file, full) {
     try {
       const t = Date.now();
       const mode = await run(browser, file, full);
-      console.log(`e2e ${file}: ok (${full ? 'full' : 'paste'} flow, engine in ${mode}, 0 network requests, ${Date.now() - t} ms)`);
+      console.log(`e2e ${file}: ok (${full ? 'full' : 'paste and viewer-save'} flow, engine in ${mode}, 0 network requests, ${Date.now() - t} ms)`);
     } catch (e) {
       failed++;
       console.log(`FAIL e2e ${file}\n  ` + String(e.stack || e).split('\n').slice(0, 8).join('\n  '));
