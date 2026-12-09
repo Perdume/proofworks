@@ -1,0 +1,29 @@
+[package]
+name = "choicealloc"
+version = "0.1.0"
+description = "Zero-dependency no_std choice allocation: people with ranked choices (or a score per place, several places each) into places with capacities, the best assignment for a stated lexicographic policy by minimum-cost flow, with a certificate of optimality (potentials) and an independent checker; school-style baselines (Boston, serial dictatorship) for comparison"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/choicealloc"
+publish = false
+keywords = ["assignment", "matching", "min-cost-flow", "certificate", "no_std"]
+categories = ["algorithms", "no-std", "wasm"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error for the error types and the command line tool.
+std = []
+
+[dependencies]
+
+# Tests solve small instances with the workspace MaxSAT solver as an independent oracle;
+# the library itself depends on nothing (engines may not depend on each other).
+[dev-dependencies]
+satkit = { path = "../satkit" }
+
+[[bin]]
+name = "choicealloc"
+path = "src/bin/choicealloc.rs"
+required-features = ["std"]

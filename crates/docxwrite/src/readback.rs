@@ -5,7 +5,7 @@
 //! numbering level, else its style chain.
 
 use crate::Part;
-use crate::model::Align;
+use crate::model::{Align, ParaAlign};
 use crate::outline::{Kind, Line, Mark, Run, normalize_runs};
 use crate::xml::{Element, Node, parse};
 use alloc::collections::BTreeMap;
@@ -231,34 +231,130 @@ fn table(cx: &mut Ctx, t: &Element, lines: &mut Vec<Line>) -> Result<(), String>
         left,
         runs: Vec::new(),
     });
+    // cells of each row at their grid columns: (grid column, span, vMerge)
+    let span = |c: &Element| c.child("w:tcPr").and_then(|p| p.child_val("w:gridSpan")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
+    let vmerge = |c: &Element| {
+        c.child("w:tcPr").and_then(|p| p.child("w:vMerge")).map(|m| match m.attr("w:val") {
+            Some("restart") => true,
+            _ => false,
+        })
+    };
+    let placed: Vec<Vec<(usize, usize, Option<bool>, &Element)>> = rows
+        .iter()
+        .map(|r| {
+            let mut gc = 0;
+            r.elements()
+                .filter(|e| e.name == "w:tc")
+                .map(|c| {
+                    let x = (gc, span(c), vmerge(c), c);
+                    gc += x.1;
+                    x
+                })
+                .collect()
+        })
+        .collect();
     for (ri, r) in rows.iter().enumerate() {
         let head = r.child("w:trPr").and_then(|p| p.child("w:tblHeader")).is_some();
-        for (ci, c) in r.elements().filter(|e| e.name == "w:tc").enumerate() {
-            let ps: Vec<&Element> = c.elements().filter(|e| e.name == "w:p").collect();
-            if ps.len() != 1 {
-                return Err(format!("cell {ri},{ci} has {} paragraphs", ps.len()));
+        for &(gc, cs, vm, c) in &placed[ri] {
+            if vm == Some(false) {
+                // a continuation of the merged cell above
+                let above = (0..ri).rev().find_map(|k| placed[k].iter().find(|x| x.0 == gc).map(|x| (x.1, x.2)));
+                match above {
+                    Some((s, Some(_))) if s == cs => {}
+                    _ => return Err(format!("cell {ri},{gc} continues no merged cell")),
+                }
+                let ps: Vec<&Element> = c.elements().filter(|e| e.name != "w:tcPr").collect();
+                if ps.len() != 1 || ps[0].name != "w:p" || !ps[0].elements().all(|e| e.name == "w:pPr") {
+                    return Err(format!("continuation cell {ri},{gc} is not one empty paragraph"));
+                }
+                continue;
             }
-            let mut l = para(cx, ps[0], true)?;
-            let align = match ps[0].child("w:pPr").and_then(|p| p.child_val("w:jc")) {
-                Some("center") => Align::Center,
-                Some("right" | "end") => Align::Right,
-                Some("left" | "start") => Align::Left,
-                _ => Align::None,
-            };
-            if l.page_break {
-                if ri == 0 && ci == 0 {
-                    // Word and LibreOffice start the table on a new page
-                    lines[at].page_break = true;
-                    l.page_break = false;
-                } else {
-                    return Err(format!("page break inside cell {ri},{ci}"));
+            let mut span_rows = 1;
+            if vm == Some(true) {
+                for below in &placed[ri + 1..] {
+                    match below.iter().find(|x| x.0 == gc) {
+                        Some(x) if x.2 == Some(false) && x.1 == cs => span_rows += 1,
+                        _ => break,
+                    }
                 }
             }
-            l.kind = Kind::Cell { row: ri as u32, col: ci as u32, header: head, align };
-            lines.push(l);
+            let kids: Vec<&Element> = c.elements().filter(|e| e.name != "w:tcPr").collect();
+            let first = ri == 0 && gc == 0;
+            let inline = kids.len() == 1 && kids[0].name == "w:p" && !has_drawing(kids[0]);
+            if inline {
+                let mut l = para(cx, kids[0], true)?;
+                let align = match kids[0].child("w:pPr").and_then(|p| p.child_val("w:jc")) {
+                    Some("center") => Align::Center,
+                    Some("right" | "end") => Align::Right,
+                    Some("left" | "start") => Align::Left,
+                    _ => Align::None,
+                };
+                if l.page_break {
+                    if first {
+                        // Word and LibreOffice start the table on a new page
+                        lines[at].page_break = true;
+                        l.page_break = false;
+                    } else {
+                        return Err(format!("page break inside cell {ri},{gc}"));
+                    }
+                }
+                l.kind = Kind::Cell { row: ri as u32, col: gc as u32, header: head, align, rows: span_rows, cols: cs as u32 };
+                lines.push(l);
+            } else {
+                lines.push(Line {
+                    kind: Kind::Cell { row: ri as u32, col: gc as u32, header: head, align: Align::None, rows: span_rows, cols: cs as u32 },
+                    page_break: false,
+                    left: 0,
+                    runs: Vec::new(),
+                });
+                let from = lines.len();
+                for k in &kids {
+                    match k.name.as_str() {
+                        "w:p" => lines.push(para(cx, k, true)?),
+                        "w:tbl" => table(cx, k, lines)?,
+                        n => return Err(format!("unexpected {n} in cell {ri},{gc}")),
+                    }
+                }
+                if first && lines.get(from).is_some_and(|l| l.page_break) {
+                    lines[from].page_break = false;
+                    lines[at].page_break = true;
+                }
+                if lines[from..].iter().any(|l| l.page_break) {
+                    return Err(format!("page break inside cell {ri},{gc}"));
+                }
+            }
         }
     }
     Ok(())
+}
+
+fn has_drawing(p: &Element) -> bool {
+    p.elements().any(|r| r.name == "w:r" && r.child("w:drawing").is_some())
+}
+
+/// The printed size of the picture in a run's `w:drawing`, after checking its
+/// picture relationship (hundredths of a point).
+fn drawing(cx: &Ctx, d: &Element) -> Result<(u32, u32), String> {
+    let inline = d.child("wp:inline").ok_or("w:drawing without wp:inline")?;
+    let ext = inline.child("wp:extent").ok_or("wp:inline without wp:extent")?;
+    let num = |k: &str| ext.attr(k).and_then(|v| v.parse::<u64>().ok()).ok_or_else(|| format!("wp:extent without {k}"));
+    let (w, h) = (num("cx")?, num("cy")?);
+    if w % 127 != 0 || h % 127 != 0 {
+        return Err("picture size is not a whole number of hundredths of a point".to_string());
+    }
+    let blip = inline
+        .child("a:graphic")
+        .and_then(|g| g.child("a:graphicData"))
+        .and_then(|g| g.child("pic:pic"))
+        .and_then(|p| p.child("pic:blipFill"))
+        .and_then(|b| b.child("a:blip"))
+        .ok_or("drawing without pic:pic/a:blip")?;
+    let id = blip.attr("r:embed").ok_or("a:blip without r:embed")?;
+    let target = cx.rels.get(id).ok_or_else(|| format!("picture {id} has no relationship"))?;
+    if !target.starts_with("media/") {
+        return Err(format!("picture {id} points to {target}"));
+    }
+    Ok(((w / 127) as u32, (h / 127) as u32))
 }
 
 fn para(cx: &mut Ctx, p: &Element, in_cell: bool) -> Result<Line, String> {
@@ -302,6 +398,25 @@ fn para(cx: &mut Ctx, p: &Element, in_cell: bool) -> Result<Line, String> {
     };
     if left.is_none() {
         left = cx.style_left(&style);
+    }
+    let kind = match (kind, ppr.and_then(|x| x.child_val("w:jc"))) {
+        (Kind::Para, Some(j)) => match j {
+            "left" => Kind::Aligned(ParaAlign::Left),
+            "center" => Kind::Aligned(ParaAlign::Center),
+            "right" => Kind::Aligned(ParaAlign::Right),
+            "both" => Kind::Aligned(ParaAlign::Justify),
+            "distribute" => Kind::Aligned(ParaAlign::Distribute),
+            other => return Err(format!("unexpected w:jc {other}")),
+        },
+        (k, _) => k,
+    };
+    if has_drawing(p) {
+        let rs: Vec<&Element> = p.elements().filter(|e| e.name != "w:pPr").collect();
+        let [r] = rs[..] else { return Err("a picture paragraph holds more than one run".to_string()) };
+        let kids: Vec<&Element> = r.elements().filter(|e| e.name != "w:rPr").collect();
+        let [d] = kids[..] else { return Err("a picture run holds more than the drawing".to_string()) };
+        let (width, height) = drawing(cx, d)?;
+        return Ok(Line { kind: Kind::Image { width, height }, page_break, left: left.unwrap_or_else(|| cx.style_left(&style).unwrap_or(0)), runs: Vec::new() });
     }
     let mut runs = Vec::new();
     for n in &p.children {

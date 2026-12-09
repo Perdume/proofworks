@@ -1,0 +1,17 @@
+# category	positives	found	negatives	false_alarms
+book	22	22	22	0
+cert-test	22	22	22	0
+contest-outside	25	25	26	0
+contest-school	22	22	22	0
+ip	22	22	22	0
+lang-test	22	22	20	0
+license	22	22	22	0
+mock-exam	22	22	22	0
+org	22	22	23	0
+outside-award	22	22	22	0
+overseas	22	22	22	0
+paper	22	22	22	0
+parent	22	22	22	0
+scholarship	22	22	22	0
+school-name	22	22	22	0
+university	22	22	22	0

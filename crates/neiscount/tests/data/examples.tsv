@@ -1,0 +1,729 @@
+# 범주별 예문. 열: 학년도, 학교급, 영역(-: 서술형 항목), 기대(+: 그 범주로 찾아야 함, -: 아무것도 찾으면 안 됨), 범주, 문장.
+# 음성 예문은 비슷하지만 허용되는 표현이다. 재현율과 오탐은 tests/data/rates.tsv 에 고정한다.
+# lang-test 공인어학시험
+2026	high	-	+	lang-test	TOEIC 900점을 취득하여 영어 실력을 입증함.
+2026	high	-	+	lang-test	토익 시험에서 고득점을 받아 영어에 대한 자신감을 얻음.
+2026	high	-	+	lang-test	TOEFL iBT 110점을 받을 만큼 영어 능력이 우수함.
+2026	high	-	+	lang-test	토플 공부를 하며 쌓은 어휘력으로 영어 토론을 주도함.
+2026	high	-	+	lang-test	TEPS 고득점자로 영어 독해 능력이 뛰어남.
+2026	high	-	+	lang-test	텝스 점수가 높아 영어 실력이 우수함.
+2026	high	-	+	lang-test	HSK 5급을 취득하여 중국어 실력을 키움.
+2026	high	-	+	lang-test	JLPT N2에 합격할 정도로 일본어에 능숙함.
+2026	high	-	+	lang-test	JPT 시험을 준비하며 일본어 문법을 꼼꼼히 익힘.
+2026	high	-	+	lang-test	DELF B1을 취득하여 프랑스어 회화가 가능함.
+2026	high	-	+	lang-test	스페인어 DELE 시험에 응시함.
+2026	high	-	+	lang-test	독일어 ZD 자격을 취득함.
+2026	high	-	+	lang-test	한자능력검정시험 2급에 합격함.
+2026	high	-	+	lang-test	한자 능력 검정 준비로 한자 어휘에 밝음.
+2026	high	-	+	lang-test	상공회의소한자시험 3급을 취득함.
+2026	high	-	+	lang-test	한자급수 시험에서 준3급을 받음.
+2026	high	-	+	lang-test	IELTS 7.0을 받아 영어 실력을 인정받음.
+2026	high	-	+	lang-test	OPIc IH 등급을 받을 정도로 영어 말하기에 능함.
+2026	high	-	+	lang-test	ＴＯＥＩＣ 점수를 바탕으로 영어 멘토로 활동함.
+2026	high	-	+	lang-test	공인 어학 성적을 바탕으로 통역 봉사에 참여함.
+2026	high	behavior	+	lang-test	꾸준히 토익을 공부하는 성실한 학생임.
+2026	middle	-	+	lang-test	TOSEL 시험에서 우수한 성적을 거둠.
+2026	high	-	-	lang-test	영어 시간에 토론 활동을 주도함.
+2026	high	-	-	lang-test	중국어 회화 수업에서 자기소개를 유창하게 함.
+2026	high	-	-	lang-test	한자 성어의 유래를 조사하여 발표함.
+2026	high	-	-	lang-test	데이터베이스의 DELETE 명령어를 익혀 실습함.
+2026	high	-	-	lang-test	영어 듣기 평가를 대비하며 꾸준히 받아쓰기를 함.
+2026	high	-	-	lang-test	일본어 문법 수업에서 경어 표현을 정리함.
+2026	high	-	-	lang-test	프랑스어 노래를 번역하여 학급에 소개함.
+2026	high	-	-	lang-test	영어 독해 지문을 분석하며 논리적 구조를 파악함.
+2026	high	-	-	lang-test	한자 교육의 필요성에 대해 토론함.
+2026	high	-	-	lang-test	MOSFET의 동작 원리를 조사하여 발표함.
+2026	high	-	-	lang-test	스페인어권 문화 축제를 조사함.
+2026	high	-	-	lang-test	영어 원서를 읽고 감상문을 작성함.
+2026	high	-	-	lang-test	중국어 성조를 정확히 발음하려고 노력함.
+2026	high	-	-	lang-test	토의 활동에서 의견을 조율하는 역할을 맡음.
+2026	high	-	-	lang-test	독일어 기초 표현을 익혀 짧은 대화를 나눔.
+2026	high	-	-	lang-test	한자 어휘를 활용하여 국어 개념어를 정리함.
+2026	high	-	-	lang-test	토플러의 미래 사회 예측을 읽고 토론함.
+2026	high	-	-	lang-test	영어 말하기 수행평가에서 자연스러운 억양으로 발표함.
+2026	high	-	-	lang-test	어학 학습 앱의 원리를 분석함.
+2026	high	-	-	lang-test	JSON 형식의 데이터를 파싱하는 프로그램을 만듦.
+# contest-outside 교외대회
+2026	high	-	+	contest-outside	교외 대회에 참가하여 문제 해결력을 키움.
+2026	high	-	+	contest-outside	전국 대회 본선에 진출할 만큼 실력이 뛰어남.
+2026	high	-	+	contest-outside	한국수학올림피아드 KMO에 응시함.
+2026	high	-	+	contest-outside	수학 올림피아드를 준비하며 정수론을 공부함.
+2026	high	-	+	contest-outside	국제 대회에 학교 대표로 참가함.
+2026	high	-	+	contest-outside	도대회에 출전하여 입상함.
+2026	high	award_name	+	contest-outside	전국 과학 전람회 금상
+2026	high	-	+	contest-outside	전국 규모의 토론 대회에 나가 논리력을 길렀음.
+2026	high	-	+	contest-outside	시도 대회에서 좋은 성적을 거둠.
+2026	high	-	+	contest-outside	교육청 주최 대회에서 발표함.
+2026	high	-	+	contest-outside	지역 대회 예선을 통과함.
+2026	high	-	+	contest-outside	학생 발명 전시회에 작품을 출품함.
+2026	high	-	+	contest-outside	외부 대회에 나가기 위해 동아리원과 연습함.
+2026	high	-	+	contest-outside	세계 대회 출전을 목표로 로봇을 제작함.
+2026	high	-	+	contest-outside	교외 경시에서 우수한 성적을 거둠.
+2026	high	-	+	contest-outside	전국 단위 대회에 팀장으로 참가함.
+2026	high	-	+	contest-outside	IMO 기출 문제를 풀며 대회를 준비함.
+2026	high	-	+	contest-outside	전국 청소년 과학 탐구 대회에 참가함.
+2026	high	-	+	contest-outside	교외 경진 대회에서 아이디어를 발표함.
+2026	high	-	+	contest-outside	지역 예선을 거쳐 전국 본선에 오름.
+2026	middle	-	+	contest-outside	전국 대회에 출전한 경험을 발표함.
+2026	high	award_name	+	contest-outside	도대회 우수상
+2026	high	-	+	contest-outside	도지사배 태권도대회에서 우승함.
+2026	high	-	+	contest-outside	경기도대회에 학교 대표로 출전함.
+2025	high	award_name	+	contest-outside	교육감배 축구대회 준우승
+2026	high	-	-	contest-outside	교과 수업 중 모둠별 탐구 발표를 함.
+2026	high	-	-	contest-outside	전국 각지의 방언을 조사하여 지도로 만듦.
+2026	high	-	-	contest-outside	국제 정세에 관한 기사를 읽고 토론함.
+2026	high	-	-	contest-outside	세계 여러 나라의 음식 문화를 비교함.
+2026	high	-	-	contest-outside	지역 사회 문제를 조사하여 해결 방안을 제시함.
+2026	high	-	-	contest-outside	조선 시대 회화의 특징을 분석함.
+2026	high	-	-	contest-outside	역시 대단한 집중력을 보임.
+2026	high	-	-	contest-outside	도시 재생 사례를 탐구함.
+2026	high	-	-	contest-outside	교외 체험 학습 계획서를 꼼꼼히 작성함.
+2026	high	-	-	contest-outside	세계 시민 교육 수업에서 난민 문제를 토의함.
+2026	high	-	-	contest-outside	전국적인 기후 변화 양상을 자료로 정리함.
+2026	high	-	-	contest-outside	국제 관계 단원에서 외교 정책을 비교함.
+2026	high	-	-	contest-outside	시도 교육청의 정책 자료를 찾아 정리함.
+2026	high	-	-	contest-outside	전국 청소년 수련 시설의 운영 방식을 조사함.
+2026	high	-	-	contest-outside	고대 올림픽의 역사를 조사하여 발표함.
+2026	high	-	-	contest-outside	지역 축제의 경제적 효과를 분석함.
+2026	high	-	-	contest-outside	국제 협력의 필요성을 주제로 글을 씀.
+2026	high	-	-	contest-outside	세계 지도를 그리며 기후대를 구분함.
+2026	high	-	-	contest-outside	전국 단위 통계 자료를 활용하여 그래프를 그림.
+2026	high	-	-	contest-outside	외부 강사의 진로 특강을 듣고 소감문을 씀.
+2026	high	-	-	contest-outside	지역 예산 편성 과정을 모의로 체험함.
+2026	high	-	-	contest-outside	도대체 왜 그런지 끝까지 질문하는 탐구 태도를 보임.
+# 교내대회 이름 안의 '시대회'·'도대회' (생기부 점검기에서 보고된 오탐)
+2026	high	award_name	-	contest-outside	교내 수학경시대회에 참가하여 장려상을 받음.
+2026	high	award_name	-	contest-outside	교내 태권도대회 금상
+2025	high	award_name	-	contest-outside	교내 동시 대회 은상
+2024	high	award_name	-	contest-outside	교내 합기도대회 우수상
+# outside-award 교외상
+2026	high	-	+	outside-award	교육감상을 받을 만큼 봉사 정신이 투철함.
+2026	high	-	+	outside-award	구청장상을 수상한 경험을 바탕으로 리더십을 발휘함.
+2026	high	-	+	outside-award	지역 봉사 단체로부터 감사장을 받음.
+2026	high	-	+	outside-award	표창장을 받을 정도로 모범적인 생활을 함.
+2026	high	-	+	outside-award	장관상을 받은 작품을 학급에 소개함.
+2026	high	-	+	outside-award	도지사상을 수상함.
+2026	high	-	+	outside-award	시장상을 받은 봉사 활동 경험이 있음.
+2026	high	-	+	outside-award	국회의원상을 받음.
+2026	high	-	+	outside-award	공로상을 받을 만큼 헌신적으로 활동함.
+2026	high	-	+	outside-award	교육장상을 받아 성실성을 인정받음.
+2026	high	-	+	outside-award	대학 총장상을 수상함.
+2026	high	-	+	outside-award	경찰청장상을 받은 선행 사례가 있음.
+2026	high	-	+	outside-award	협회장상을 수상하여 실력을 인정받음.
+2026	high	-	+	outside-award	재단 이사장상을 받음.
+2026	high	-	+	outside-award	교외상을 받은 경험을 발표함.
+2026	high	-	+	outside-award	군수상을 받을 만큼 지역 봉사에 열심임.
+2026	high	award_name	+	outside-award	교육감상(봉사 부문)
+2026	high	-	+	outside-award	외부 기관 표창을 받음.
+2026	high	-	+	outside-award	국무총리상을 수상한 발명품을 설명함.
+2026	high	-	+	outside-award	위원장상을 받음.
+2026	middle	-	+	outside-award	교육장상을 받은 글을 친구들에게 소개함.
+2026	high	behavior	+	outside-award	모범 시민으로 표창장을 받은 바른 학생임.
+2026	high	-	-	outside-award	시장 상황을 분석하여 수요와 공급 곡선을 그림.
+2026	high	-	-	outside-award	전통 시장 상인을 인터뷰하여 지역 경제를 탐구함.
+2026	high	-	-	outside-award	감사 편지 쓰기 활동에서 진심을 담아 글을 씀.
+2026	high	-	-	outside-award	주식 시장 상승의 원인을 조사함.
+2026	high	-	-	outside-award	친구에게 감사의 마음을 전하는 장면을 연출함.
+2026	high	-	-	outside-award	학급 회의 의장 역할을 맡아 회의를 진행함.
+2026	high	-	-	outside-award	공로를 인정받은 위인의 삶을 조사함.
+2026	high	-	-	outside-award	표창 제도의 역사를 조사함.
+2026	high	-	-	outside-award	장관의 역할과 권한을 정리하여 발표함.
+2026	high	-	-	outside-award	교육감 선거 제도에 대해 토론함.
+2026	high	-	-	outside-award	도지사의 역할을 조사함.
+2026	high	-	-	outside-award	시장 경제의 원리를 사례로 설명함.
+2026	high	-	-	outside-award	감사 일기를 꾸준히 씀.
+2026	high	-	-	outside-award	대통령제와 의원 내각제를 비교함.
+2026	high	-	-	outside-award	국무총리의 권한을 조사함.
+2026	high	-	-	outside-award	지역 시장 상권 활성화 방안을 제안함.
+2026	high	-	-	outside-award	청소년 위원회의 활동을 조사함.
+2026	high	-	-	outside-award	이사회 구성 방식을 탐구함.
+2026	high	-	-	outside-award	주변 사람들에게 늘 감사하는 태도를 지님.
+2026	high	-	-	outside-award	시장 상품의 가격 변동을 그래프로 나타냄.
+2026	high	-	-	outside-award	회의록 작성자로서 꼼꼼하게 기록함.
+2026	high	-	-	outside-award	공동체를 위해 헌신하는 태도가 돋보임.
+# cert-test 인증시험
+2026	high	-	+	cert-test	한국사능력검정시험 1급을 취득함.
+2026	high	-	+	cert-test	한능검 심화 과정을 공부하며 역사 지식을 넓힘.
+2026	high	-	+	cert-test	KBS 한국어능력시험에서 높은 등급을 받음.
+2026	high	-	+	cert-test	TESAT 시험을 준비하며 경제 개념을 정리함.
+2026	high	-	+	cert-test	테샛 S등급을 받음.
+2026	high	-	+	cert-test	매경TEST에 응시함.
+2026	high	-	+	cert-test	교내 인증 시험에서 우수한 성적을 거둠.
+2026	high	-	+	cert-test	영어 인증시험에 합격함.
+2026	high	-	+	cert-test	수학 능력 인증 평가 시험에 응시함.
+2026	high	-	+	cert-test	한국어능력시험 TOPIK 6급을 취득함.
+2026	high	-	+	cert-test	TOPCIT 시험을 준비하며 소프트웨어 역량을 키움.
+2026	high	-	+	cert-test	경제 이해력 검증 시험에 참여함.
+2026	high	-	+	cert-test	한국사 검정 시험에서 고득점을 받음.
+2026	high	-	+	cert-test	급수 시험에 합격하여 자신감을 얻음.
+2026	high	-	+	cert-test	실용 글쓰기 검정에서 우수한 등급을 받음.
+2026	high	-	+	cert-test	정보 능력 인증을 받음.
+2026	high	-	+	cert-test	독서 능력 검정에서 높은 점수를 받음.
+2026	high	-	+	cert-test	한국사 능력 검정 시험을 통해 역사 지식을 쌓음.
+2026	high	behavior	+	cert-test	한능검 공부를 꾸준히 하는 성실한 학생임.
+2026	middle	-	+	cert-test	한국사능력검정시험에 합격함.
+2026	high	-	+	cert-test	컴퓨터 인증 시험에 응시함.
+2026	high	-	+	cert-test	KBS 한국어 시험 준비로 맞춤법을 익힘.
+2026	high	-	-	cert-test	한국사 수업에서 독립운동가의 삶을 조사함.
+2026	high	-	-	cert-test	인증 제도의 장단점을 토론함.
+2026	high	-	-	cert-test	검정 교과서와 국정 교과서의 차이를 조사함.
+2026	high	-	-	cert-test	한국어의 높임 표현을 분석함.
+2026	high	-	-	cert-test	경제 개념을 실생활 사례로 설명함.
+2026	high	-	-	cert-test	능력을 인정받아 모둠장 역할을 맡음.
+2026	high	-	-	cert-test	소프트웨어 개발 과정을 단계별로 정리함.
+2026	high	-	-	cert-test	공인 인증서의 원리를 탐구함.
+2026	high	-	-	cert-test	수행평가 시험 범위를 친구들과 함께 복습함.
+2026	high	-	-	cert-test	인증 마크가 붙은 제품의 기준을 조사함.
+2026	high	-	-	cert-test	한국사 연표를 만들어 시대 흐름을 정리함.
+2026	high	-	-	cert-test	검정색 물감의 혼합 원리를 실험함.
+2026	high	-	-	cert-test	유전자 검사의 윤리적 문제를 토론함.
+2026	high	-	-	cert-test	시험 불안을 줄이는 방법을 조사하여 발표함.
+2026	high	-	-	cert-test	한국어 맞춤법 오류를 찾아 고쳐 씀.
+2026	high	-	-	cert-test	본인 인증 절차의 보안 문제를 탐구함.
+2026	high	-	-	cert-test	국가 수준 학업 성취도 결과 활용 방안을 토의함.
+2026	high	-	-	cert-test	경제 교과 개념을 마인드맵으로 정리함.
+2026	high	-	-	cert-test	능력주의에 대한 철학적 논쟁을 정리함.
+2026	high	-	-	cert-test	품질 검정 과정을 조사함.
+2026	high	-	-	cert-test	글쓰기 능력이 뛰어나 학급 신문을 편집함.
+2026	high	-	-	cert-test	인증 사진 촬영 기법을 익힘.
+# mock-exam 모의고사·학력평가
+2026	high	-	+	mock-exam	3월 모의고사에서 수학 1등급을 받음.
+2026	high	-	+	mock-exam	전국연합학력평가에서 국어 백분위 99를 기록함.
+2026	high	-	+	mock-exam	전국 연합 학력 평가 성적이 꾸준히 향상됨.
+2026	high	-	+	mock-exam	학력평가 성적이 크게 오름.
+2026	high	-	+	mock-exam	모평 영어 만점을 받음.
+2026	high	-	+	mock-exam	6월 모의평가에서 높은 등급을 받음.
+2026	high	-	+	mock-exam	학평 결과를 분석하여 학습 계획을 세움.
+2026	high	-	+	mock-exam	모의 고사 성적 향상을 위해 오답 노트를 만듦.
+2026	high	-	+	mock-exam	수능 모의 평가에서 상위권 성적을 거둠.
+2026	high	-	+	mock-exam	모의고사 성적 우수상을 받음.
+2026	high	-	+	mock-exam	연합학력평가 수학 원점수 96점을 받음.
+2026	high	-	+	mock-exam	모의고사 석차가 크게 향상됨.
+2026	high	-	+	mock-exam	9월 모평 결과를 토대로 탐구 과목을 변경함.
+2026	high	-	+	mock-exam	모의고사에서 전 과목 1등급을 받음.
+2026	high	behavior	+	mock-exam	모의고사 성적이 우수한 성실한 학생임.
+2026	high	-	+	mock-exam	학력평가 국어 영역에서 만점을 받음.
+2026	high	-	+	mock-exam	모의고사 오답 분석을 통해 약점을 보완함.
+2026	high	-	+	mock-exam	전국연합학력평가 영어 1등급을 유지함.
+2026	high	-	+	mock-exam	모의 평가 성적이 학년 상위 1%임.
+2026	high	-	+	mock-exam	학평 성적 향상 우수상을 받음.
+2026	high	-	+	mock-exam	모의고사 문제를 친구들에게 풀이해 줌.
+2026	high	-	+	mock-exam	고1 학력평가 수학 백분위 98을 기록함.
+2026	high	-	-	mock-exam	모의 면접 활동에서 논리적으로 답변함.
+2026	high	-	-	mock-exam	모의 유엔 활동에서 의장국 대표 역할을 맡음.
+2026	high	-	-	mock-exam	모의 재판에서 변론을 맡아 논리를 펼침.
+2026	high	-	-	mock-exam	대학평가 지표의 문제점을 토론함.
+2026	high	-	-	mock-exam	기초 학력 진단 결과를 바탕으로 보충 학습을 함.
+2026	high	-	-	mock-exam	학력 격차의 원인을 사회학적으로 분석함.
+2026	high	-	-	mock-exam	평가 계획에 따라 수행평가를 성실히 준비함.
+2026	high	-	-	mock-exam	모의 주식 투자 활동으로 경제 원리를 익힘.
+2026	high	-	-	mock-exam	모의 국회에서 법안을 발의함.
+2026	high	-	-	mock-exam	자기 평가지를 작성하며 학습을 성찰함.
+2026	high	-	-	mock-exam	모의 실험을 설계하여 변인을 통제함.
+2026	high	-	-	mock-exam	동료 평가에서 협력적인 태도를 인정받음.
+2026	high	-	-	mock-exam	학업 계획서를 작성하여 목표를 세움.
+2026	high	-	-	mock-exam	학습 평가 방법의 장단점을 비교함.
+2026	high	-	-	mock-exam	모의 선거를 통해 민주주의를 체험함.
+2026	high	-	-	mock-exam	고사성어를 활용하여 글을 씀.
+2026	high	-	-	mock-exam	평가 기준표를 스스로 만들어 글을 고쳐 씀.
+2026	high	-	-	mock-exam	모의 창업 활동에서 사업 계획을 세움.
+2026	high	-	-	mock-exam	정기 고사 대비 학습 계획을 세워 실천함.
+2026	high	-	-	mock-exam	학력 사회의 문제점을 주제로 토론함.
+2026	high	-	-	mock-exam	모의 법정 활동에서 증인 역할을 맡음.
+2026	middle	-	-	mock-exam	모의고사 문제집을 풀며 수학 개념을 복습함.
+# paper 논문 투고·학회 발표
+2026	high	-	+	paper	탐구 결과를 논문으로 작성하여 학술지에 투고함.
+2026	high	-	+	paper	논문이 학회지에 게재됨.
+2026	high	-	+	paper	학회에서 연구 결과를 발표함.
+2026	high	-	+	paper	학술대회에서 포스터 발표를 함.
+2026	high	-	+	paper	논문을 투고하여 심사를 받음.
+2026	high	-	+	paper	연구 결과가 KCI 등재지에 실림.
+2026	high	-	+	paper	학술지에 게재된 논문의 제1 저자로 참여함.
+2026	high	-	+	paper	학회 발표를 통해 연구 역량을 보여 줌.
+2026	high	-	+	paper	SCI 저널에 공동 저자로 참여함.
+2026	high	-	+	paper	논문 게재를 위해 실험을 반복함.
+2026	high	-	+	paper	보고서를 학술지에 투고함.
+2026	high	-	+	paper	청소년 학술대회에 참가하여 발표함.
+2026	high	-	+	paper	학회지에 투고한 논문이 채택됨.
+2026	high	-	+	paper	연구 성과를 학회에서 발표함.
+2026	high	-	+	paper	논문 투고 과정을 경험하며 연구 윤리를 배움.
+2026	high	-	+	paper	학술 발표를 통해 연구 결과를 공유함.
+2026	high	-	+	paper	컨퍼런스에서 구두 발표를 함.
+2026	high	-	+	paper	학회에 참가하여 포스터를 발표함.
+2026	high	-	+	paper	연구 결과를 저널에 투고함.
+2026	high	behavior	+	paper	논문을 학회지에 게재할 만큼 탐구력이 뛰어남.
+2026	middle	-	+	paper	학술대회에서 탐구 결과를 발표함.
+2026	high	-	+	paper	논문이 등재되어 연구자로서 자질을 보임.
+2026	high	-	-	paper	관련 논문을 읽고 핵심 내용을 요약하여 발표함.
+2026	high	-	-	paper	소논문을 작성하여 교내 발표회에서 발표함.
+2026	high	-	-	paper	학술지에 실린 논문을 읽고 탐구 주제를 정함.
+2026	high	-	-	paper	논문 작성법을 익혀 탐구 보고서를 씀.
+2026	high	-	-	paper	논문 검색 방법을 익혀 자료를 수집함.
+2026	high	-	-	paper	연구 결과를 그래프로 정리하여 학급에 발표함.
+2026	high	-	-	paper	학술지 논문을 읽고 실험을 설계함.
+2026	high	-	-	paper	탐구 보고서를 작성하여 제출함.
+2026	high	-	-	paper	선행 연구를 조사하여 가설을 세움.
+2026	high	-	-	paper	논문의 구조를 분석하여 글쓰기에 활용함.
+2026	high	-	-	paper	저널리즘의 역할에 대해 토론함.
+2026	high	-	-	paper	학회 동아리에서 경제 이론을 공부함.
+2026	high	-	-	paper	연구 윤리에 관한 강의를 듣고 소감을 씀.
+2026	high	-	-	paper	모둠별 탐구 결과를 포스터로 만들어 발표함.
+2026	high	-	-	paper	과학 잡지의 기사를 읽고 요약함.
+2026	high	-	-	paper	논문 속 실험 방법을 재현하여 결과를 비교함.
+2026	high	-	-	paper	보고서 작성 과정에서 출처 표기를 정확히 함.
+2026	high	-	-	paper	학술 자료를 활용하여 근거를 제시함.
+2026	high	-	-	paper	연구 결과의 한계를 스스로 분석함.
+2026	high	-	-	paper	관련 논문 세 편을 비교하여 정리함.
+2026	high	-	-	paper	데이터 분석 결과를 학급 게시판에 게시함.
+2026	high	-	-	paper	학술지를 찾아 읽으며 관심 분야를 넓힘.
+# book 도서 출간
+2026	high	-	+	book	직접 쓴 소설을 책으로 출간함.
+2026	high	-	+	book	시집을 출판하여 문학적 재능을 보임.
+2026	high	-	+	book	자신의 경험을 담은 에세이를 출간함.
+2026	high	-	+	book	ISBN이 부여된 책을 펴냄.
+2026	high	-	+	book	친구들과 함께 책을 펴내는 과정에서 협업 능력을 기름.
+2026	high	-	+	book	전자책을 출간하여 판매함.
+2026	high	-	+	book	동화책을 출판하여 지역 도서관에 기증함.
+2026	high	-	+	book	자비 출판으로 수필집을 냄.
+2026	high	-	+	book	독립 출판 방식으로 그림책을 만듦.
+2026	high	-	+	book	도서를 출간한 작가로서 글쓰기에 자신감이 있음.
+2026	high	-	+	book	공저자로 참여한 책이 서점에 판매됨.
+2026	high	-	+	book	웹소설을 연재하여 단행본으로 출간함.
+2026	high	-	+	book	1인 출판으로 여행기를 펴냄.
+2026	high	-	+	book	소설집을 발행하여 친구들에게 나눔.
+2026	high	-	+	book	저서를 출간한 경험을 발표함.
+2026	high	-	+	book	출판 계약을 맺고 책을 집필함.
+2026	high	-	+	book	작품집을 출판하여 전시회를 엶.
+2026	high	-	+	book	e북을 출간함.
+2026	high	behavior	+	book	책을 출간할 정도로 글쓰기에 열정이 있음.
+2026	middle	-	+	book	그림책을 출판하여 학급에 소개함.
+2026	high	-	+	book	단행본을 펴낸 경험이 있음.
+2026	high	-	+	book	도서를 펴내 지역 사회에 기부함.
+2026	high	-	-	book	최근 출간된 소설을 읽고 비평문을 씀.
+2026	high	-	-	book	출판사의 편집 과정을 조사함.
+2026	high	-	-	book	학급 문집을 만들어 친구들과 나눔.
+2026	high	-	-	book	정책 보고서를 읽고 요약함.
+2026	high	-	-	book	책임감을 가지고 모둠 과제를 완수함.
+2026	high	-	-	book	도서관에서 관련 자료를 찾아 탐구함.
+2026	high	-	-	book	책을 읽고 저자의 관점을 비판적으로 분석함.
+2026	high	-	-	book	출판 산업의 변화 양상을 조사함.
+2026	high	-	-	book	시집을 읽고 화자의 정서를 분석함.
+2026	high	-	-	book	에세이 쓰기 활동에서 진솔한 글을 씀.
+2026	high	-	-	book	전자책 시장의 성장 원인을 분석함.
+2026	high	-	-	book	동화책을 읽어 주는 봉사를 함.
+2026	high	-	-	book	독서 토론에서 책의 주제를 깊이 있게 다룸.
+2026	high	-	-	book	출간 예정인 신간 정보를 정리하여 학급 문고를 꾸밈.
+2026	high	-	-	book	교지 편집부에서 기사를 씀.
+2026	high	-	-	book	대책 마련을 위한 토론을 이끎.
+2026	high	-	-	book	소설의 시점을 바꿔 다시 써 봄.
+2026	high	-	-	book	그림책의 그림과 글의 관계를 분석함.
+2026	high	-	-	book	도서 추천 목록을 만들어 게시함.
+2026	high	-	-	book	출판 윤리에 대해 조사함.
+2026	high	-	-	book	책장을 정리하며 분류 체계를 익힘.
+2026	high	-	-	book	저자의 다른 저서와 비교하여 읽음.
+# ip 지식재산권
+2026	high	-	+	ip	발명품으로 특허를 출원함.
+2026	high	-	+	ip	특허를 취득하여 창의성을 인정받음.
+2026	high	-	+	ip	실용신안을 등록함.
+2026	high	-	+	ip	디자인 등록을 마침.
+2026	high	-	+	ip	상표를 출원하여 등록함.
+2026	high	-	+	ip	특허 등록을 받은 아이디어를 발표함.
+2026	high	-	+	ip	특허를 받았을 정도로 발명에 관심이 많음.
+2026	high	-	+	ip	지식재산권을 취득함.
+2026	high	-	+	ip	출원 중인 발명품을 소개함.
+2026	high	-	+	ip	발명 특허를 획득함.
+2026	high	-	+	ip	특허 출원을 위해 선행 기술을 조사함.
+2026	high	-	+	ip	디자인권을 등록함.
+2026	high	-	+	ip	저작권 등록을 마친 작품이 있음.
+2026	high	-	+	ip	특허를 보유하고 있음.
+2026	high	-	+	ip	실용 신안 출원을 함.
+2026	high	-	+	ip	상표 등록을 받은 로고를 만듦.
+2026	high	behavior	+	ip	특허를 출원할 만큼 창의적인 학생임.
+2026	middle	-	+	ip	발명품으로 특허를 받음.
+2026	high	-	+	ip	특허 취득 경험을 바탕으로 발명 동아리를 이끎.
+2026	high	-	+	ip	지재권 출원을 준비함.
+2026	high	-	+	ip	특허를 획득한 발명품을 전시함.
+2026	high	-	+	ip	특허 등록 사실을 소개함.
+2026	high	-	-	ip	특허 제도의 의의를 탐구함.
+2026	high	-	-	ip	지식재산권의 개념을 학습함.
+2026	high	-	-	ip	특허 출원 절차를 조사하여 발표함.
+2026	high	-	-	ip	상표의 역사를 조사함.
+2026	high	-	-	ip	디자인 씽킹 기법을 활용하여 문제를 해결함.
+2026	high	-	-	ip	저작권 보호의 필요성을 토론함.
+2026	high	-	-	ip	특허 분쟁 사례를 분석함.
+2026	high	-	-	ip	실용적인 아이디어를 제안함.
+2026	high	-	-	ip	발명 동아리에서 아이디어 노트를 작성함.
+2026	high	-	-	ip	특허 정보 검색 실습을 함.
+2026	high	-	-	ip	지식재산권 침해 사례를 조사함.
+2026	high	-	-	ip	상표 디자인의 색채 효과를 분석함.
+2026	high	-	-	ip	회원 등록 절차를 안내하는 포스터를 만듦.
+2026	high	-	-	ip	출석 등록을 도우며 행사를 진행함.
+2026	high	-	-	ip	특허를 받은 기술을 조사하여 원리를 설명함.
+2026	high	-	-	ip	등록금 제도에 대해 토론함.
+2026	high	-	-	ip	특허청 자료를 바탕으로 발명 동향을 정리함.
+2026	high	-	-	ip	저작물 이용 허락 표시를 확인하는 습관을 지님.
+2026	high	-	-	ip	디자인 수업에서 로고를 만듦.
+2026	high	-	-	ip	지식 공유의 장점과 한계를 토론함.
+2026	high	-	-	ip	신제품 아이디어를 모둠별로 발표함.
+2026	high	-	-	ip	상표권의 의미를 정리함.
+# overseas 해외 활동
+2026	high	-	+	overseas	방학 중 어학연수를 다녀옴.
+2026	high	-	+	overseas	필리핀 어학연수를 통해 영어 실력을 키움.
+2026	high	-	+	overseas	해외 봉사 활동에 참여하여 나눔을 실천함.
+2026	high	-	+	overseas	캄보디아에서 봉사 활동을 함.
+2026	high	-	+	overseas	미국에서 거주한 경험을 바탕으로 문화 차이를 설명함.
+2026	high	-	+	overseas	일본 방문 경험을 바탕으로 문화를 비교함.
+2026	high	-	+	overseas	해외 연수에서 배운 내용을 발표함.
+2026	high	-	+	overseas	단기 유학을 통해 시야를 넓힘.
+2026	high	-	+	overseas	교환학생으로 독일에 다녀옴.
+2026	high	-	+	overseas	홈스테이를 하며 영어 회화를 익힘.
+2026	high	-	+	overseas	중국 여행 중 느낀 점을 글로 씀.
+2026	high	-	+	overseas	해외 캠프에 참가함.
+2026	high	-	+	overseas	몽골 사막 체험을 통해 환경 문제를 깨달음.
+2026	high	-	+	overseas	외국에서 생활한 경험으로 영어에 능숙함.
+2026	high	-	+	overseas	해외 탐방 프로그램에 참여함.
+2026	high	-	+	overseas	베트남 봉사 활동에서 아이들을 가르침.
+2026	high	-	+	overseas	영국 캠프에 다녀와서 진로를 정함.
+2026	high	-	+	overseas	뉴질랜드에 살았던 경험을 이야기함.
+2026	high	behavior	+	overseas	해외 봉사를 다녀올 만큼 나눔에 적극적임.
+2026	middle	-	+	overseas	캐나다 어학연수를 다녀옴.
+2026	high	-	+	overseas	유학 생활에서 얻은 경험을 발표함.
+2026	high	-	+	overseas	국외 봉사단으로 활동함.
+2026	high	-	-	overseas	외국인 노동자의 인권 문제를 탐구함.
+2026	high	-	-	overseas	중국어 수업에서 회화 연습을 함.
+2026	high	-	-	overseas	미국 독립 혁명의 원인을 분석함.
+2026	high	-	-	overseas	일본의 경제 성장 과정을 조사함.
+2026	high	-	-	overseas	해외 사례를 비교하여 정책을 제안함.
+2026	high	-	-	overseas	외국어 학습 전략을 친구들과 공유함.
+2026	high	-	-	overseas	호주제 폐지 과정을 조사함.
+2026	high	-	-	overseas	독일어 단어의 어원을 탐구함.
+2026	high	-	-	overseas	프랑스 혁명의 의의를 정리함.
+2026	high	-	-	overseas	유학 사상이 조선 사회에 미친 영향을 분석함.
+2026	high	-	-	overseas	중국 여행 산업의 변화를 조사함.
+2026	high	-	-	overseas	외국 관광객 유치 방안을 제안함.
+2026	high	-	-	overseas	영국식 영어와 미국식 영어를 비교함.
+2026	high	-	-	overseas	지역 아동 센터에서 봉사 활동을 함.
+2026	high	-	-	overseas	다문화 가정 학생과 함께하는 봉사에 참여함.
+2026	high	-	-	overseas	베트남 전쟁의 배경을 조사함.
+2026	high	-	-	overseas	해외 문화 콘텐츠의 확산을 분석함.
+2026	high	-	-	overseas	러시아 문학 작품을 읽고 감상문을 씀.
+2026	high	-	-	overseas	캐나다의 다문화 정책을 조사함.
+2026	high	-	-	overseas	일본 방문객 증가가 지역 경제에 미친 영향을 조사함.
+2026	high	-	-	overseas	인도 위 불법 주차 문제를 조사함.
+2026	high	-	-	overseas	필리핀의 기후 특징을 정리함.
+# parent 부모 사회·경제적 지위
+2026	high	-	+	parent	의사인 아버지의 영향으로 의학에 관심을 가짐.
+2026	high	-	+	parent	어머니가 변호사로 일하는 모습을 보고 법학에 흥미를 느낌.
+2026	high	-	+	parent	아버지 회사에서 직업 체험을 함.
+2026	high	-	+	parent	대학 교수인 어머니와 함께 실험을 함.
+2026	high	-	+	parent	부모님의 직업인 약사에 관심을 가짐.
+2026	high	-	+	parent	삼촌이 운영하는 회사를 방문함.
+2026	high	-	+	parent	아버지가 국회의원으로 활동하여 정치에 관심이 많음.
+2026	high	-	+	parent	외삼촌이 판사로 일하셔서 법조인을 꿈꿈.
+2026	high	-	+	parent	어머니가 교사인 영향으로 교육에 관심이 많음.
+2026	high	-	+	parent	할아버지가 사장으로 계신 회사에서 일을 도움.
+2026	high	-	+	parent	아버지의 직장 동료를 인터뷰함.
+2026	high	-	+	parent	부친이 경찰인 영향으로 공직에 관심이 있음.
+2026	high	-	+	parent	이모가 간호사로 일하는 병원에서 체험함.
+2026	high	-	+	parent	엄마가 회계사여서 경제에 관심을 가짐.
+2026	high	-	+	parent	아버지가 대기업 임원이라 경영에 관심을 가짐.
+2026	high	-	+	parent	어머니가 연구원으로 일하는 모습을 보며 과학자를 꿈꿈.
+2026	high	-	+	parent	고모가 기자로 활동하여 언론에 관심이 많음.
+2026	high	-	+	parent	아빠가 CEO인 회사의 경영 사례를 분석함.
+2026	high	-	+	parent	할머니가 원장으로 계신 유치원에서 봉사함.
+2026	high	behavior	+	parent	의사인 부모님을 본받아 성실함.
+2026	middle	-	+	parent	아버지가 공무원이라 행정에 관심이 많음.
+2026	high	-	+	parent	어머니가 식당을 운영하셔서 요리에 관심을 가짐.
+2026	high	-	-	parent	의사소통 능력이 뛰어나 모둠 활동을 이끎.
+2026	high	-	-	parent	부모님께 감사 편지를 씀.
+2026	high	-	-	parent	아버지와 함께 산에 오르며 식물을 관찰함.
+2026	high	-	-	parent	의사 결정 과정에서 친구들의 의견을 존중함.
+2026	high	-	-	parent	어머니의 권유로 독서 습관을 들임.
+2026	high	-	-	parent	의사가 되고 싶다는 꿈을 가지고 생명과학을 공부함.
+2026	high	-	-	parent	변호사의 역할에 대해 조사함.
+2026	high	-	-	parent	학교수업에 적극적으로 참여함.
+2026	high	-	-	parent	교사의 지도에 따라 실험을 안전하게 진행함.
+2026	high	-	-	parent	가족 신문 만들기 활동에서 가족의 소중함을 느낌.
+2026	high	-	-	parent	할아버지의 6·25 전쟁 경험담을 듣고 역사에 관심을 가짐.
+2026	high	-	-	parent	부모 교육의 중요성을 주제로 토론함.
+2026	high	-	-	parent	이모티콘을 활용하여 감정을 표현하는 활동을 함.
+2026	high	-	-	parent	회사의 조직 구조를 조사함.
+2026	high	-	-	parent	직업 탐색 활동에서 다양한 직업을 조사함.
+2026	high	-	-	parent	아버지와 대화하며 진로를 고민함.
+2026	high	-	-	parent	어머니가 해 주신 이야기를 바탕으로 동화를 씀.
+2026	high	-	-	parent	과장된 광고의 문제점을 분석함.
+2026	high	-	-	parent	학생회장으로서 학생들의 의견을 모음.
+2026	high	-	-	parent	주차장 부족 문제를 해결하는 방안을 제안함.
+2026	high	-	-	parent	동아리 부장으로서 활동 계획을 세움.
+2026	high	-	-	parent	부모님의 의사를 존중하여 진로를 신중히 선택함.
+# scholarship 장학
+2026	high	-	+	scholarship	성적 우수 장학생으로 선발됨.
+2026	high	-	+	scholarship	장학금을 받아 학업에 매진함.
+2026	high	-	+	scholarship	장학재단의 지원을 받음.
+2026	high	-	+	scholarship	장학 증서를 받음.
+2026	high	-	+	scholarship	교내 장학생으로 뽑힘.
+2026	high	-	+	scholarship	장학금 수혜자로서 책임감을 느낌.
+2026	high	-	+	scholarship	지역 장학 재단의 장학생으로 선발됨.
+2026	high	-	+	scholarship	장학 혜택을 받음.
+2026	high	-	+	scholarship	장학생 선발 면접에서 포부를 밝힘.
+2026	high	-	+	scholarship	꿈 장학금을 받음.
+2026	high	-	+	scholarship	장학생 캠프에 참가함.
+2026	high	-	+	scholarship	장학 프로그램에 선발되어 멘토링을 받음.
+2026	high	-	+	scholarship	장학금을 기부하여 나눔을 실천함.
+2026	high	-	+	scholarship	OO장학회 장학생임.
+2026	high	behavior	+	scholarship	장학생으로 선발될 만큼 성실함.
+2026	middle	-	+	scholarship	장학금을 받음.
+2026	high	-	+	scholarship	재단 장학생으로 활동함.
+2026	high	-	+	scholarship	장학금 지원으로 연수에 참가함.
+2026	high	-	+	scholarship	장학생 대표로 소감을 발표함.
+2026	high	-	+	scholarship	장학 증서 수여식에 참석함.
+2026	high	-	+	scholarship	장학생 모임에서 봉사를 계획함.
+2026	high	-	+	scholarship	장학을 받아 학업을 이어감.
+2026	high	-	-	scholarship	장학사의 수업 참관 때 발표를 맡음.
+2026	high	-	-	scholarship	수업 장학 협의회에 학생 대표로 참여함.
+2026	high	-	-	scholarship	학업에 성실히 임함.
+2026	high	-	-	scholarship	교육청 장학관의 강연을 들음.
+2026	high	-	-	scholarship	학습 계획을 세워 꾸준히 실천함.
+2026	high	-	-	scholarship	학급 문고를 관리함.
+2026	high	-	-	scholarship	학생 복지 제도를 조사함.
+2026	high	-	-	scholarship	교육 복지 정책의 효과를 분석함.
+2026	high	-	-	scholarship	학교 예산의 쓰임을 조사함.
+2026	high	-	-	scholarship	학습 동아리를 만들어 친구들을 도움.
+2026	high	-	-	scholarship	학자금 대출 제도의 문제를 토론함.
+2026	high	-	-	scholarship	기부 문화를 주제로 캠페인을 함.
+2026	high	-	-	scholarship	학업 성취 동기를 높이는 방법을 조사함.
+2026	high	-	-	scholarship	교육 기회의 평등에 대해 토론함.
+2026	high	-	-	scholarship	성적 향상을 위해 꾸준히 노력함.
+2026	high	-	-	scholarship	학교 발전 기금의 운영 방식을 조사함.
+2026	high	-	-	scholarship	장점을 살려 모둠 역할을 나눔.
+2026	high	-	-	scholarship	학습 멘토링 프로그램에서 후배를 가르침.
+2026	high	-	-	scholarship	교육 격차 해소 방안을 제안함.
+2026	high	-	-	scholarship	장래 희망을 구체화함.
+2026	high	-	-	scholarship	학사 일정을 정리하여 게시함.
+2026	high	-	-	scholarship	동료 장학 협의 자료를 정리하는 일을 도움.
+# university 대학명
+2026	high	-	+	university	서울대 진학을 목표로 학업에 매진함.
+2026	high	-	+	university	서울대학교 공학 캠프에 참가함.
+2026	high	-	+	university	연세대학교 교수의 강의를 들음.
+2026	high	-	+	university	고려대 진학을 희망함.
+2026	high	-	+	university	KAIST 영재 프로그램에 참여함.
+2026	high	-	+	university	카이스트 진학을 꿈꿈.
+2026	high	-	+	university	포스텍 탐방에 참여함.
+2026	high	-	+	university	하버드 대학의 온라인 강의를 수강함.
+2026	high	-	+	university	MIT 공개 강의를 들으며 물리를 공부함.
+2026	high	-	+	university	이화여대 탐방을 다녀옴.
+2026	high	-	+	university	성균관대 캠프에서 실험을 함.
+2026	high	-	+	university	한국외대 통번역 체험에 참여함.
+2026	high	-	+	university	부산대에서 열린 과학 캠프에 참가함.
+2026	high	-	+	university	경북대 실험실을 견학함.
+2026	high	-	+	university	서울교대 진학을 희망함.
+2026	high	-	+	university	스탠퍼드 대학의 연구를 조사함.
+2026	high	-	+	university	옥스퍼드 대학 강의 영상을 시청함.
+2026	high	-	+	university	한양대 공학 체험에 참여함.
+2026	high	-	+	university	중앙대 주최 행사에 참여함.
+2026	high	behavior	+	university	서울대를 목표로 꾸준히 노력함.
+2026	middle	-	+	university	카이스트 영재교육원에서 수학을 공부함.
+2026	high	-	+	university	국립부경대학교 해양 캠프에 참가함.
+2026	high	-	-	university	서울대공원에서 동물 생태를 관찰함.
+2026	high	-	-	university	세종대왕의 업적을 조사함.
+2026	high	-	-	university	부산대교의 구조를 분석함.
+2026	high	-	-	university	고대 그리스 철학을 탐구함.
+2026	high	-	-	university	대학 진학을 위해 꾸준히 노력함.
+2026	high	-	-	university	대학 교수의 강연을 듣고 진로를 구체화함.
+2026	high	-	-	university	연대 의식을 가지고 공동체에 참여함.
+2026	high	-	-	university	성대모사로 친구들을 즐겁게 함.
+2026	high	-	-	university	고려대장경의 가치를 조사함.
+2026	high	-	-	university	국민대표 선출 방식을 토론함.
+2026	high	-	-	university	울산대교를 건너며 다리의 구조를 관찰함.
+2026	high	-	-	university	인천대교의 건설 과정을 조사함.
+2026	high	-	-	university	서울대입구역 주변 상권을 조사함.
+2026	high	-	-	university	건국대통령의 리더십을 분석함.
+2026	high	-	-	university	동서대립의 역사를 정리함.
+2026	high	-	-	university	의과대학 진학을 희망함.
+2026	high	-	-	university	교육대학교의 교육과정을 조사함.
+2026	high	-	-	university	세종대로의 역사적 의미를 탐구함.
+2026	high	-	-	university	중앙대책본부의 역할을 조사함.
+2026	high	-	-	university	인천대공원에서 생태를 관찰함.
+2026	high	-	-	university	이공계 대학의 학과를 조사함.
+2026	high	volunteer_place	-	university	서울대학교병원
+# org 기관명·상호명·강사명
+2026	high	-	+	org	삼성전자 반도체 공장을 견학함.
+2026	high	-	+	org	네이버 개발자 인터뷰를 함.
+2026	high	-	+	org	유튜브 영상을 보며 코딩을 공부함.
+2026	high	-	+	org	ChatGPT를 활용하여 글을 다듬음.
+2026	high	-	+	org	TED 강연을 듣고 소감을 발표함.
+2026	high	-	+	org	한국전자통신연구원을 방문함.
+2026	high	-	+	org	국립중앙박물관을 견학함.
+2026	high	-	+	org	김철수 교수의 특강을 들음.
+2026	high	-	+	org	이영희 작가와의 만남에 참여함.
+2026	high	-	+	org	박민수 박사의 강연을 듣고 진로를 고민함.
+2026	high	-	+	org	학원에서 배운 내용을 친구들에게 설명함.
+2026	high	-	+	org	인강을 들으며 부족한 부분을 보충함.
+2026	high	-	+	org	과외를 통해 수학 실력을 키움.
+2026	high	-	+	org	구글의 인공지능 기술을 조사함.
+2026	high	-	+	org	넷플릭스 다큐멘터리를 보고 환경 문제를 탐구함.
+2026	high	-	+	org	EBS 강의를 들으며 개념을 정리함.
+2026	high	-	+	org	서울아산병원에서 진로 체험을 함.
+2026	high	-	+	org	한국생명공학연구원의 연구를 조사함.
+2026	high	-	+	org	카카오 개발자 컨퍼런스를 시청함.
+2026	high	-	+	org	현대자동차의 전기차 전략을 분석함.
+2026	high	behavior	+	org	메가스터디 강의를 꾸준히 듣는 성실한 학생임.
+2026	middle	-	+	org	정약용 박사님의 특강을 들음.
+2026	high	-	-	org	의사소통 능력이 뛰어남.
+2026	high	-	-	org	대학원 진학을 목표로 연구 역량을 키움.
+2026	high	-	-	org	동영상 플랫폼의 추천 알고리즘을 분석함.
+2026	high	-	-	org	생성형 AI의 윤리적 문제를 토론함.
+2026	high	-	-	org	전자 기업의 반도체 공정을 조사함.
+2026	high	-	-	org	외부 강사의 특강을 듣고 소감문을 씀.
+2026	high	-	-	org	대학 교수의 강연에서 질문을 함.
+2026	high	-	-	org	박물관 견학 후 보고서를 작성함.
+2026	high	-	-	org	지역 도서관에서 자료를 찾음.
+2026	high	-	-	org	동물병원에서 수의사의 역할을 조사함.
+2026	high	-	-	org	아마존 열대우림의 파괴 원인을 분석함.
+2026	high	-	-	org	메타인지 전략을 활용하여 학습함.
+2026	high	-	-	org	메타버스의 교육적 활용을 탐구함.
+2026	high	-	-	org	애플리케이션을 직접 설계함.
+2026	high	-	-	org	파인애플의 효소 작용을 실험함.
+2026	high	-	-	org	테슬라 코일의 원리를 탐구함.
+2026	high	-	-	org	삼성동 일대의 도시 구조를 조사함.
+2026	high	-	-	org	유명한 작가의 강연 영상을 시청함.
+2026	high	-	-	org	과외 활동의 교육적 의미를 조사함.
+2026	high	-	-	org	교육청에서 주관한 진로 박람회에 참여함.
+2026	high	-	-	org	연구소의 역할과 기능을 조사함.
+2026	high	-	-	org	카카오 열매의 원산지를 조사함.
+2026	high	volunteer_place	-	org	한빛요양병원
+# school-name 재학 학교 정보
+2026	high	-	+	school-name	한빛고등학교 축제에서 공연함.
+2026	high	-	+	school-name	한빛고교 학생으로서 자부심을 가짐.
+2026	high	-	+	school-name	새솔여고 대표로 행사에 참여함.
+2026	high	-	+	school-name	가람외고 영어 토론 동아리에서 활동함.
+2026	high	-	+	school-name	누리과학고 학생들과 공동 탐구를 함.
+2026	high	-	+	school-name	다솜여자고등학교 학생회에서 활동함.
+2026	high	-	+	school-name	한빛 고등학교 동아리 발표회에서 사회를 봄.
+2026	high	-	+	school-name	미래국제고 친구들과 교류함.
+2026	high	-	+	school-name	하늘마이스터고 학생과 협업함.
+2026	high	-	+	school-name	새빛고교 학생회 활동을 함.
+2026	high	-	+	school-name	은하예고 무대에서 연주함.
+2026	high	-	+	school-name	별빛공고 실습실에서 실습함.
+2026	high	-	+	school-name	다온정보고 친구들과 앱을 만듦.
+2026	high	-	+	school-name	솔빛체고 운동장에서 훈련함.
+2026	high	-	+	school-name	푸른디자인고 학생들과 전시를 함.
+2026	high	-	+	school-name	한울고등학교의 전통을 소개함.
+2026	high	-	+	school-name	가온여상 학생들과 봉사를 함.
+2026	high	-	+	school-name	별가람과고 학생들과 실험을 함.
+2026	high	-	+	school-name	새날농고 실습장에서 작물을 길렀음.
+2026	high	-	+	school-name	다래국제고등학교 행사에 참여함.
+2026	high	behavior	+	school-name	한빛고등학교를 대표하는 모범생임.
+2026	high	-	+	school-name	청솔고등학교 축제 기획에 참여함.
+2026	high	-	-	school-name	본교 축제에서 공연함.
+2026	high	-	-	school-name	고등학교 1학년 때부터 꾸준히 노력함.
+2026	high	-	-	school-name	여고생의 시선으로 소설을 분석함.
+2026	high	-	-	school-name	외고집을 버리고 친구의 의견을 받아들임.
+2026	high	-	-	school-name	사전예고 없이 바뀐 일정에도 침착하게 대응함.
+2026	high	-	-	school-name	모집공고를 분석하여 진로를 탐색함.
+2026	high	-	-	school-name	인근 고등학교와 연합 동아리를 운영함.
+2026	high	-	-	school-name	특성화고등학교의 교육과정을 조사함.
+2026	high	-	-	school-name	일반고와 특목고의 차이를 조사함.
+2026	high	-	-	school-name	고교 학점제의 의미를 탐구함.
+2026	high	-	-	school-name	과학고등학교 진학을 준비하는 후배를 도움.
+2026	high	-	-	school-name	여자고등학교의 역사를 조사함.
+2026	high	-	-	school-name	개인정보고지 의무를 조사함.
+2026	high	-	-	school-name	입학공고 일정을 확인함.
+2026	high	-	-	school-name	고등학교 생활 적응 방법을 후배에게 알려 줌.
+2026	high	-	-	school-name	학교 축제에서 사회를 맡음.
+2026	high	-	-	school-name	광고의 설득 전략을 분석함.
+2026	high	-	-	school-name	최고의 결과를 위해 노력함.
+2026	high	-	-	school-name	참고 문헌을 정리함.
+2026	high	-	-	school-name	다른 고등학교 학생들과 토론함.
+2026	middle	-	-	school-name	한빛고등학교 진학을 희망함.
+2026	high	award_issuer	-	school-name	한빛고등학교장
+# contest-school 교내대회 (수상경력 외)
+2026	high	-	+	contest-school	교내 과학탐구대회에 참가하여 실험을 설계함.
+2026	high	-	+	contest-school	수학 경시대회에서 최우수상을 받음.
+2026	high	-	+	contest-school	백일장에서 장원을 차지함.
+2026	high	-	+	contest-school	교내 토론 대회에서 우승함.
+2026	high	-	+	contest-school	영어 말하기 대회를 준비하며 발음을 교정함.
+2026	high	-	+	contest-school	독후감 대회에서 우수상을 받음.
+2026	high	-	+	contest-school	과학 탐구 발표에서 금상을 받음.
+2026	high	-	+	contest-school	창의 공모전에 아이디어를 제출함.
+2026	high	-	+	contest-school	교내 발명 경진에 참가함.
+2026	high	-	+	contest-school	노래 경연에 참가함.
+2026	high	-	+	contest-school	교내 수학 경시에 응시함.
+2026	high	-	+	contest-school	합창대회에서 지휘를 맡음.
+2026	high	-	+	contest-school	진로 포트폴리오 대회에서 장려상을 받음.
+2026	high	-	+	contest-school	교내 대회 수상 경험을 바탕으로 자신감을 얻음.
+2026	high	-	+	contest-school	독서 퀴즈 대회에 참가함.
+2026	high	-	+	contest-school	과학 탐구 보고서로 입상함.
+2026	high	-	+	contest-school	UCC 공모전에서 특별상을 받음.
+2026	high	behavior	+	contest-school	교내 대회에서 수상할 만큼 성실함.
+2026	middle	-	+	contest-school	교내 글쓰기 대회에서 은상을 받음.
+2026	elementary	-	+	contest-school	교내 그리기 대회에 참가함.
+2026	high	-	+	contest-school	교내 토론대회 준비 과정에서 리더십을 발휘함.
+2024	high	-	+	contest-school	교내 과학탐구대회에서 최우수상을 수상함.
+2026	high	award_name	-	contest-school	과학탐구대회 최우수상
+2026	high	award_name	-	contest-school	교내 백일장 장원
+2026	high	award_participants	-	contest-school	1학년(320명)
+2026	high	-	-	contest-school	체육대회에서 반 대표로 계주에 참여함.
+2026	high	-	-	contest-school	대의원 대회에서 학급 의견을 전달함.
+2026	high	-	-	contest-school	대회의실에서 학생 자치 회의를 진행함.
+2026	high	-	-	contest-school	수상한 행동을 하는 인물의 심리를 분석함.
+2026	high	-	-	contest-school	수상 스키의 물리 원리를 탐구함.
+2026	high	-	-	contest-school	노벨상 수상자의 연구를 조사함.
+2026	high	-	-	contest-school	수상작을 읽고 감상문을 씀.
+2026	high	-	-	contest-school	생명 경시 풍조를 비판하는 글을 씀.
+2026	high	-	-	contest-school	동상의 제작 기법을 조사함.
+2026	high	-	-	contest-school	과학 탐구 실험을 설계하여 수행함.
+2026	high	-	-	contest-school	토론 수업에서 논리적으로 반박함.
+2026	high	-	-	contest-school	학급 합창제에서 반주를 맡음.
+2026	high	-	-	contest-school	독후감을 꾸준히 씀.
+2026	high	-	-	contest-school	영어 말하기 수행평가를 준비함.
+2026	high	-	-	contest-school	수상 가옥의 구조를 조사함.
+2026	high	-	-	contest-school	일본 수상의 정책을 분석함.
+2026	high	-	-	contest-school	금상첨화라는 말처럼 장점을 더함.
+2026	high	-	-	contest-school	우승 후보 팀의 전략을 분석함.
+2026	high	-	-	contest-school	수상 경력 항목의 의미를 조사함.
+# license 자격증 (자격증 항목 외)
+2026	high	-	+	license	컴퓨터활용능력 1급 자격증을 취득함.
+2026	high	-	+	license	정보처리기능사 자격을 취득함.
+2026	high	-	+	license	바리스타 자격증을 땀.
+2026	high	-	+	license	한식조리기능사 자격을 준비함.
+2026	high	-	+	license	ITQ 자격을 취득함.
+2026	high	-	+	license	MOS 자격을 취득하여 문서 작성 능력을 키움.
+2026	high	-	+	license	워드프로세서 자격을 취득함.
+2026	high	-	+	license	GTQ 시험에 합격함.
+2026	high	-	+	license	자격증 공부를 꾸준히 함.
+2026	high	-	+	license	전기기능사 실기 시험을 준비함.
+2026	high	-	+	license	제과기능사 자격을 취득함.
+2026	high	-	+	license	컴활 2급을 취득함.
+2026	high	-	+	license	드론 자격을 취득함.
+2026	high	-	+	license	DIAT 시험을 통과함.
+2026	high	-	+	license	민간 자격을 취득함.
+2026	high	-	+	license	국가기술자격 시험에 합격함.
+2026	high	behavior	+	license	자격증을 여러 개 취득한 성실한 학생임.
+2026	middle	-	+	license	컴퓨터활용능력 자격증을 취득함.
+2026	middle	license	+	license	워드프로세서 자격증을 취득함.
+2026	high	-	+	license	정보처리산업기사 자격을 준비함.
+2026	high	-	+	license	코딩 자격 시험에 합격함.
+2026	high	-	+	license	자격 취득을 위해 실습을 반복함.
+2026	high	license	-	license	컴퓨터활용능력 1급
+2026	high	license	-	license	정보처리기능사
+2026	high	license	-	license	워드프로세서
+2026	high	-	-	license	자격증 제도의 장단점을 조사함.
+2026	high	-	-	license	컴퓨터를 활용하여 데이터를 분석함.
+2026	high	-	-	license	기능을 익혀 작품을 완성함.
+2026	high	-	-	license	문서 작성 능력이 뛰어남.
+2026	high	-	-	license	자격을 갖춘 리더로서 모둠을 이끎.
+2026	high	-	-	license	조리 실습에서 위생 수칙을 지킴.
+2026	high	-	-	license	제과 제빵 실습에 참여함.
+2026	high	-	-	license	드론의 비행 원리를 탐구함.
+2026	high	-	-	license	코딩 수업에서 알고리즘을 설계함.
+2026	high	-	-	license	데이터 처리 과정을 이해함.
+2026	high	-	-	license	전기 회로를 설계하여 실험함.
+2026	high	-	-	license	정보 처리 과정을 단계별로 설명함.
+2026	high	-	-	license	디자인 프로그램을 활용하여 포스터를 만듦.
+2026	high	-	-	license	문서 편집 프로그램으로 보고서를 씀.
+2026	high	-	-	license	바리스타 직업에 대해 조사함.
+2026	high	-	-	license	기능적 문해력의 의미를 탐구함.
+2026	high	-	-	license	국가 기술 발전의 역사를 조사함.
+2026	high	-	-	license	민간 기업의 사회적 책임을 조사함.
+2026	high	-	-	license	자격 요건을 갖추기 위해 꾸준히 노력함.

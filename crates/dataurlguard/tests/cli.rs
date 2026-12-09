@@ -50,7 +50,9 @@ fn stdin_and_json() {
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2);
     assert!(lines[0].starts_with("{\"input\":\"data:,a+b\""));
-    assert!(lines[0].contains("\"backend\":\"php-data-wrapper\",\"kind\":\"body\",\"severity\":\"high\""), "{}", lines[0]);
+    assert!(lines[0].contains("\"ok\":false"), "{}", lines[0]);
+    assert!(lines[0].contains("{\"rule\":\"dataurlguard/body\",\"severity\":\"high\",\"message\":\"decodes different body bytes\",\"backend\":\"php-data-wrapper\",\"kind\":\"body\""), "{}", lines[0]);
+    assert!(lines[1].contains("\"ok\":true"), "{}", lines[1]);
     assert!(lines[1].contains("\"chromium_quirks\":[]"));
 }
 
@@ -72,5 +74,5 @@ fn canon_and_decode() {
 fn usage_error() {
     let (code, _, err) = run(&["--bogus"], "");
     assert_eq!(code, 2);
-    assert!(err.contains("usage"));
+    assert!(err.contains("unknown option '--bogus'") && err.contains("Try 'dataurlguard --help'."), "{err}");
 }

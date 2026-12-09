@@ -194,33 +194,144 @@ pub fn format_number(x: f64) -> String {
         return s.into();
     }
     if x == 0.0 {
-        return if x.is_sign_negative() { "-0".into() } else { "0".into() };
+        return "0".into(); // -0 included (observed: YAML `-0` shows as 0)
     }
     let (digits, exp) = sci_parts(x.abs(), Some(15));
     dotnet_general(x < 0.0, &digits, exp, 15)
 }
 
-/// A number as GitHub's `toJSON` writes it.
+/// A number as GitHub's `toJSON` writes it: the same `G15` text as
+/// [`format_number`], integers included (observed for a `fromJSON` value:
+/// 123456789012345678 prints as `1.23456789012346E+17`, 1e21 as `1E+21`).
 pub fn format_json_number(x: f64) -> String {
-    if let Some(s) = special(x) {
-        return s.into();
-    }
-    if x == libm_floor(x) && x <= i64::MAX as f64 && x >= i64::MIN as f64 {
-        // Int32 / Int64 path; -0.0 becomes 0.
-        return alloc::format!("{}", x as i64);
-    }
-    let (digits, exp) = sci_parts(x.abs(), None);
-    let s = dotnet_general(x < 0.0, &digits, exp, 15);
-    if s.contains(['.', 'E']) { s } else { s + ".0" }
+    format_number(x)
 }
 
-fn libm_floor(x: f64) -> f64 {
-    // no_std: f64::floor needs std. Values here are finite.
-    if x.abs() >= 4_503_599_627_370_496.0 {
-        return x; // >= 2^52: already integral
+/// A string read as a number the way GitHub expressions do
+/// (`ExpressionUtility.ParseNumber` in actions/runner): surrounding white
+/// space trimmed, empty is 0, a decimal number with optional sign, point
+/// and exponent, `0x` hex or `0o` octal that fits 32 bits (two's
+/// complement), `Infinity`, `-Infinity`; anything else is NaN.
+pub fn parse_number_text(s: &str) -> f64 {
+    let t = s.trim();
+    if t.is_empty() {
+        return 0.0;
     }
-    let t = x as i64 as f64;
-    if t > x { t - 1.0 } else { t }
+    if is_decimal(t) {
+        return t.parse().unwrap_or(f64::NAN);
+    }
+    let radix = |digits: &str, base: u32| -> f64 {
+        let d = digits.trim_start_matches('0');
+        match u64::from_str_radix(if d.is_empty() { "0" } else { d }, base) {
+            Ok(n) if d.len() <= 11 && n <= u32::MAX as u64 => n as u32 as i32 as f64,
+            _ => f64::NAN,
+        }
+    };
+    if let Some(h) = t.strip_prefix("0x") {
+        if !h.is_empty() && h.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return radix(h, 16);
+        }
+    } else if let Some(o) = t.strip_prefix("0o") {
+        if !o.is_empty() && o.bytes().all(|b| (b'0'..=b'7').contains(&b)) {
+            return radix(o, 8);
+        }
+    } else if t == "Infinity" {
+        return f64::INFINITY;
+    } else if t == "-Infinity" {
+        return f64::NEG_INFINITY;
+    }
+    f64::NAN
+}
+
+/// `[+-]digits[.digits][(e|E)[+-]digits]`, at least one digit before the
+/// exponent (what .NET accepts with AllowLeadingSign, AllowDecimalPoint and
+/// AllowExponent).
+fn is_decimal(t: &str) -> bool {
+    let b = t.as_bytes();
+    let mut i = 0;
+    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+        i += 1;
+    }
+    let mut digits = 0;
+    while i < b.len() && b[i].is_ascii_digit() {
+        i += 1;
+        digits += 1;
+    }
+    if i < b.len() && b[i] == b'.' {
+        i += 1;
+        while i < b.len() && b[i].is_ascii_digit() {
+            i += 1;
+            digits += 1;
+        }
+    }
+    if digits == 0 {
+        return false;
+    }
+    if i < b.len() && (b[i] == b'e' || b[i] == b'E') {
+        i += 1;
+        if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+            i += 1;
+        }
+        let start = i;
+        while i < b.len() && b[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == start {
+            return false;
+        }
+    }
+    i == b.len()
+}
+
+/// The number a primitive converts to when GitHub compares values of
+/// different types: null 0, booleans 1 and 0, strings by
+/// [`parse_number_text`]; arrays and objects NaN.
+fn to_number(v: &Value) -> f64 {
+    match v {
+        Value::Null => 0.0,
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        Value::Number(n) => *n,
+        Value::String(s) => parse_number_text(s),
+        _ => f64::NAN,
+    }
+}
+
+/// GitHub's `==` (`EvaluationResult.AbstractEqual` in actions/runner): like
+/// JavaScript's loose equality, except strings compare ignoring case.
+/// Values of different types compare as numbers when one side is a number,
+/// boolean or null and the other a primitive: `12 == '12'`, `true == '1'`,
+/// `null == 0`, but `true != 'true'` (NaN). Arrays and objects equal
+/// nothing here (GitHub compares them by identity).
+pub fn loose_equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        (Value::Number(x), Value::Number(y)) => x == y,
+        (Value::String(x), Value::String(y)) => eq_ignore_case(x, y),
+        (Value::Array(_) | Value::Object(_), _) | (_, Value::Array(_) | Value::Object(_)) => false,
+        // NaN compares unequal to everything, itself included.
+        _ => to_number(a) == to_number(b),
+    }
+}
+
+/// `x` rounded to 15 significant digits. Matrix values reach a job only
+/// after this rounding (observed: 12345678901234567890 arrives as
+/// 1.23456789012346E+19).
+pub fn round15(x: f64) -> f64 {
+    if !x.is_finite() || x == 0.0 {
+        return x;
+    }
+    alloc::format!("{:.14e}", x).parse().unwrap_or(x)
+}
+
+/// A copy of `v` with every number rounded by [`round15`].
+pub fn round_numbers(v: &Value) -> Value {
+    match v {
+        Value::Number(n) => Value::Number(round15(*n)),
+        Value::Array(a) => Value::Array(a.iter().map(round_numbers).collect()),
+        Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), round_numbers(x))).collect()),
+        other => other.clone(),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -504,7 +615,32 @@ mod tests {
         assert_eq!(format_json_number(-0.0), "0");
         assert_eq!(format_json_number(1e21), "1E+21");
         assert_eq!(format_json_number(1.5e-7), "1.5E-07");
-        assert_eq!(format_json_number(123456789012345678.0), "123456789012345680");
+        assert_eq!(format_json_number(round15(12345678901234567890.0)), "1.23456789012346E+19");
+        assert_eq!(format_json_number(round15(123456789012345678.0)), "1.23456789012346E+17");
+        assert_eq!(round15(0.1), 0.1);
+    }
+
+    #[test]
+    fn loose() {
+        let n = |x: f64| Value::Number(x);
+        let st = |x: &str| Value::String(x.into());
+        assert!(loose_equal(&n(12.0), &st("12")));
+        assert!(loose_equal(&st(" 1.2e1 "), &n(12.0)));
+        assert!(loose_equal(&st("Ubuntu"), &st("ubuntu")));
+        assert!(!loose_equal(&Value::Bool(true), &st("true")));
+        assert!(loose_equal(&Value::Bool(true), &st("1")));
+        assert!(loose_equal(&Value::Null, &n(0.0)));
+        assert!(loose_equal(&Value::Null, &st("")));
+        assert!(!loose_equal(&Value::Null, &st("a")));
+        assert!(loose_equal(&st("0x10"), &n(16.0)));
+        assert!(loose_equal(&st("0xFFFFFFFF"), &n(-1.0)));
+        assert!(loose_equal(&st("0o17"), &n(15.0)));
+        assert!(!loose_equal(&st("0x100000000"), &n(4294967296.0)));
+        assert!(!loose_equal(&n(f64::NAN), &n(f64::NAN)));
+        assert!(!loose_equal(&st("1e"), &n(1.0)));
+        assert!(!loose_equal(&st("."), &n(0.0)));
+        assert!(loose_equal(&st(".5"), &n(0.5)));
+        assert!(!loose_equal(&Value::Array(Vec::new()), &Value::Array(Vec::new())));
     }
 
     #[test]

@@ -154,11 +154,14 @@ pub(crate) const fn days_in_month_u32(year: u32, month: u32) -> u32 {
     DIM[(month & 15) as usize] as u32 + (month == 2 && leap) as u32
 }
 
-/// `true` for Gregorian leap years.
+/// `true` for Gregorian leap years, every `i64`.
+///
+/// The 64-bit fuzzy-century test from Joffe's leap-year article repository
+/// ([`crate::leap::is_leap_fuzzy64`]): one multiply-add, one compare, one mask.
+/// Proved for all 2^64 years by residue classes (`PROOF.md` section 9).
 #[inline]
 pub const fn is_leap_year(year: i64) -> bool {
-    // y % 100 != 0 ? y % 4 == 0 : y % 16 == 0 (since 400 = 16 * 25)
-    if year % 100 != 0 { year % 4 == 0 } else { year % 16 == 0 }
+    crate::leap::is_leap_fuzzy64(year)
 }
 
 /// Number of days in `month` (1..=12) of `year`; 0 for an invalid month.
@@ -194,10 +197,15 @@ pub enum Weekday {
 impl Weekday {
     pub const ALL: [Weekday; 7] =
         [Weekday::Monday, Weekday::Tuesday, Weekday::Wednesday, Weekday::Thursday, Weekday::Friday, Weekday::Saturday, Weekday::Sunday];
-    /// Weekday of a day count (1970-01-01 was a Thursday). Valid for every `i64`.
+    /// Weekday of a day count (1970-01-01 was a Thursday). Valid for every `i64`:
+    /// Joffe's `get_weekday_64e3` ([`crate::dow::weekday_index`]), proved for all
+    /// 2^64 inputs (`PROOF.md` section 6).
     #[inline]
     pub const fn from_days(days: i64) -> Weekday {
-        Weekday::ALL[(days.rem_euclid(7) as usize + 3) % 7]
+        // 8 entries so the 3-bit index needs no bounds check; index 7 never occurs.
+        const BY_INDEX: [Weekday; 8] =
+            [Weekday::Monday, Weekday::Tuesday, Weekday::Wednesday, Weekday::Thursday, Weekday::Friday, Weekday::Saturday, Weekday::Sunday, Weekday::Sunday];
+        BY_INDEX[crate::dow::weekday_index(days) as usize]
     }
     /// Monday = 0 .. Sunday = 6.
     #[inline]
@@ -277,6 +285,25 @@ impl Date {
     #[inline]
     pub const fn ordinal(self) -> u16 {
         (self.to_days() - days_from_civil(self.year, 1, 1) + 1) as u16
+    }
+    /// Checked ordinal date `(year, day of year, leap)` of a day count since
+    /// 1970-01-01, `None` outside `MIN_DAYS..=MAX_DAYS` (the range of [`Date`]).
+    ///
+    /// Runs [`crate::ordinal::ordinal_from_days`] on its proved range. That range has
+    /// the same length as `MIN_DAYS..=MAX_DAYS` but starts on January 1 of a year
+    /// `= 0 (mod 400)`, so it ends 36,584 days before `MAX_DAYS`; those last days go
+    /// through [`civil_from_days`] instead.
+    #[inline]
+    pub const fn ordinal_from_days(days: i64) -> Option<(i64, u16, bool)> {
+        use crate::ordinal::{ORD_MAX_DAYS, ORD_MIN_DAYS};
+        if days >= ORD_MIN_DAYS && days <= ORD_MAX_DAYS && days >= MIN_DAYS {
+            return Some(crate::ordinal::ordinal_from_days(days));
+        }
+        if days < MIN_DAYS || days > MAX_DAYS {
+            return None;
+        }
+        let (y, _, _) = civil_from_days(days);
+        Some((y, (days - days_from_civil(y, 1, 1) + 1) as u16, is_leap_year(y)))
     }
 }
 
@@ -365,5 +392,28 @@ mod tests {
         assert_eq!(Date::new(1994, 11, 6).unwrap().weekday(), Weekday::Sunday);
         assert_eq!(Date::new(2000, 12, 31).unwrap().ordinal(), 366);
         assert_eq!(Weekday::from_days(i64::MIN).index(), (i64::MIN as i128 + 3).rem_euclid(7) as u8);
+        assert_eq!(Weekday::from_days(i64::MAX).index(), (i64::MAX as i128 + 3).rem_euclid(7) as u8);
+        let textbook = |y: i64| y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+        for y in [-2000i64, -400, -100, 0, 1900, 2000, 2023, 2024, 2100, i64::MIN, i64::MAX] {
+            assert_eq!(is_leap_year(y), textbook(y), "{y}");
+        }
+        // around zero and at both ends of i64 (PROOF.md section 9 covers the rest)
+        for y in (-1_000_000..=1_000_000).chain(i64::MIN..=i64::MIN + 1_000_000).chain(i64::MAX - 1_000_000..=i64::MAX) {
+            assert_eq!(is_leap_year(y), textbook(y), "{y}");
+        }
+        assert_eq!(Date::ordinal_from_days(10_957 + 59), Some((2000, 60, true)));
+        assert_eq!(Date::ordinal_from_days(MAX_DAYS + 1), None);
+        assert_eq!(Date::ordinal_from_days(MIN_DAYS - 1), None);
+        // both ends of the Date range, across the end of the ordinal algorithm's range
+        let ord_ref = |days: i64| {
+            let (y, _, _) = civil_from_days(days);
+            (y, (days - days_from_civil(y, 1, 1) + 1) as u16, is_leap_year(y))
+        };
+        assert_eq!(crate::ordinal::ORD_MAX_DAYS, MAX_DAYS - 36_584);
+        for days in (MAX_DAYS - 40_000..=MAX_DAYS).chain(MIN_DAYS..MIN_DAYS + 40_000) {
+            assert_eq!(Date::ordinal_from_days(days), Some(ord_ref(days)), "{days}");
+        }
+        assert_eq!(Date::ordinal_from_days(MIN_DAYS), Some((-1_890_599_303_900, 60, false))); // March 1
+        assert_eq!(Date::ordinal_from_days(MAX_DAYS), Some((1_890_599_308_000, 60, true))); // February 29
     }
 }

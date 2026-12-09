@@ -1,0 +1,297 @@
+{
+ "has_revisions": true,
+ "has_hidden": true,
+ "blocks": [
+  {
+   "type": "note",
+   "kind": "header",
+   "label": "",
+   "blocks": [
+    {
+     "type": "para",
+     "style_level": 0,
+     "list_level": 0,
+     "list_label": "",
+     "text": "머리글",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "type": "note",
+   "kind": "header",
+   "label": "first",
+   "blocks": [
+    {
+     "type": "para",
+     "style_level": 0,
+     "list_level": 0,
+     "list_label": "",
+     "text": "첫 쪽 머리글",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "type": "note",
+   "kind": "footer",
+   "label": "",
+   "blocks": [
+    {
+     "type": "para",
+     "style_level": 0,
+     "list_level": 0,
+     "list_label": "",
+     "text": "바닥글 1쪽",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "제1조",
+   "text": "목적",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "제2조",
+   "text": "정의",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 2,
+   "list_level": 0,
+   "list_label": "",
+   "text": "둘째 수준 제목",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 1,
+   "list_label": "1.",
+   "text": "첫째",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 2,
+   "list_label": "가.",
+   "text": "가 항목",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 2,
+   "list_label": "나.",
+   "text": "나 항목",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 3,
+   "list_label": "1.2.1",
+   "text": "법식 번호",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 1,
+   "list_label": "III)",
+   "text": "셋부터",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 2,
+   "list_label": "•",
+   "text": "기호",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 1,
+   "list_label": "I)",
+   "text": "다시 하나",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "",
+   "text": "번호 없앰",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "쪽 7, 날짜 2026-12-09",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "내용칸 링크 태그",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "앞 글",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "상자 안 글",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "지운 표시 다음 문단",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "갑은 60일 안에 지급한다.",
+   "marks": []
+  },
+  {
+   "type": "table",
+   "rows": [
+    [
+     "",
+     "b1",
+     "c1"
+    ],
+    [
+     "새",
+     "행",
+     "x"
+    ],
+    [
+     "세로",
+     "e",
+     "셀1"
+    ],
+    [
+     "",
+     "2. 합침\n둘째 줄",
+     ""
+    ]
+   ]
+  },
+  {
+   "type": "note",
+   "kind": "footnote",
+   "label": "1",
+   "blocks": [
+    {
+     "type": "para",
+     "style_level": 0,
+     "list_level": 0,
+     "list_label": "",
+     "text": "셀 안 각주",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "숨김보임직접",
+   "marks": [
+    {
+     "kind": "hidden",
+     "start": 0,
+     "end": 2
+    },
+    {
+     "kind": "hidden",
+     "start": 4,
+     "end": 6
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "숨은 문단",
+   "marks": [
+    {
+     "kind": "hidden",
+     "start": 0,
+     "end": 5
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "a\tb\nc‑d­➔•",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "본문2 식 x=1",
+   "marks": [
+    {
+     "kind": "note-ref",
+     "start": 2,
+     "end": 3
+    }
+   ]
+  },
+  {
+   "type": "note",
+   "kind": "footnote",
+   "label": "2",
+   "blocks": [
+    {
+     "type": "para",
+     "style_level": 0,
+     "list_level": 0,
+     "list_label": "",
+     "text": "근거 법령",
+     "marks": []
+    }
+   ]
+  }
+ ]
+}

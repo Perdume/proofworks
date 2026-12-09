@@ -1,0 +1,81 @@
+# dialect	pattern	note (shown in the reference table)
+# record.sh renders each case at every instant of instants.txt, in UTC and in
+# Asia/Seoul. gen_reference.py turns recorded.tsv into the tables of
+# skills/date-format-strings/reference/other-dialects.md. Lines starting with
+# # are comments.
+moment	YYYY-MM-DD	calendar date
+moment	YYYY-MM-DDTHH:mm:ss.SSSZ	ISO 8601 with offset (`T` is not a token)
+moment	YYYYMMDD[T]HHmmss[Z]	`[Z]` is literal text: claims UTC in Seoul too
+moment	GGGG-[W]WW-E	ISO week date
+moment	GGGG-MM-DD	ISO week-based year: 2026 on 2025-12-29, 2026 on 2027-01-01
+moment	gggg-MM-DD	locale week-based year (en: weeks start on Sunday): 2026 from 2025-12-28
+moment	DDD DDDD Do	day of year, padded day of year, ordinal day of month
+moment	yyyy-MM-dd	pasted from Java: `dd` is the weekday name
+moment	YYYY-mm-DD	`mm` is the minute
+moment	hh:mm	12-hour clock without `A`: 01:05 for 13:05
+moment	kk:mm	hour 1-24: midnight prints 24
+moment	Z|ZZ	offset
+moment	X|x	Unix seconds, milliseconds
+dayjs	YYYY-MM-DD	calendar date
+dayjs	YYYY-MM-DDTHH:mm:ss.SSSZ	ISO 8601 with offset
+dayjs	GGGG-[W]WW-E	without plugins: printed as text
+dayjs	YYYY-MM-DDDD	`DDDD` is `DD` twice (day of year needs the dayOfYear plugin's method)
+dayjs	DDD DDDD Do	without advancedFormat `Do` is `D` + "o"
+dayjs	yyyy-MM-dd	pasted from Java: `yyyy` is text, `dd` the weekday name
+dayjs	YYYY-mm-DD	`mm` is the minute
+dayjs	kk:mm	without advancedFormat: printed as text
+dayjs	Z|ZZ	offset
+dayjs	X|x	without advancedFormat: printed as text
+dayjs+plugins	GGGG-[W]WW-E	advancedFormat + isoWeek: no `E` token
+dayjs+plugins	GGGG-MM-DD	ISO week-based year
+dayjs+plugins	gggg-[w]ww-e	weekYear + weekOfYear (locale weeks); no `e` token
+dayjs+plugins	DDD DDDD Do	still no day of year; `Do` is the ordinal
+dayjs+plugins	kk:mm	hour 1-24
+dayjs+plugins	X|x	Unix seconds, milliseconds
+luxon	yyyy-MM-dd	calendar date
+luxon	yyyy-MM-dd'T'HH:mm:ss.SSSZZ	ISO 8601 with offset
+luxon	YYYY-MM-DD	pasted from moment: `YYYY` is text, `D` the localized date
+luxon	kkkk-'W'WW-E	ISO week date
+luxon	kkkk-MM-dd	ISO week-based year
+luxon	iiii-MM-dd	locale week-based year (en-US: Sunday weeks)
+luxon	yyyy-mm-dd	`mm` is the minute
+luxon	ooo	day of year
+luxon	hh:mm a	12-hour clock with AM/PM
+luxon	X|x	Unix seconds, milliseconds
+go	2006-01-02	calendar date
+go	2006-01-02T15:04:05Z07:00	time.RFC3339: `Z` for UTC, else the offset
+go	2006-01-02T15:04:05.000Z07:00	milliseconds, always 3 digits
+go	2006-01-02 15:04:05.999	`.999` drops trailing zeros (and the dot)
+go	2006-01-02 15:04:05.000000	microseconds
+go	2006-01-02T15:04:05Z	`Z` not followed by `07` is literal text: claims UTC in Seoul too
+go	20060102T150405Z0700	basic format: `Z` for UTC, else +hhmm
+go	2006-02-01	day and month swapped
+go	2006-01-02 03:04:05	12-hour clock without PM: 01:05 for 13:05
+go	2006-01-02 03:04:05 PM	12-hour clock with PM
+go	Jan _2 2006	space-padded day
+go	002 __2	day of year (Go 1.20+)
+go	yyyy-MM-dd	not a layout: printed as text
+php	Y-m-d H:i:s	calendar date and time
+php	Y-m-d\TH:i:s.vP	ISO 8601 with milliseconds and offset
+php	Y-m-d\TH:i:sp	`p` prints Z for UTC (PHP 8.0+)
+php	c	ISO 8601
+php	Y-m-d H:m:s	`m` is the month: 12:12 for 12:00
+php	o-\WW-N	ISO week date
+php	o-m-d	ISO week-based year
+php	z	day of year counted from 0
+php	D, d M Y	`D` is the weekday name
+php	Y-m-d h:i	12-hour clock without A
+php	U	Unix seconds
+php	u v	microseconds, milliseconds
+php	yyyy-MM-dd	pasted from Java: every letter is a field
+pg	YYYY-MM-DD HH24:MI:SS	calendar date and 24-hour time
+pg	YYYY-MM-DD HH:MI:SS	`HH` is the 12-hour clock
+pg	YYYY-MM-DD HH:MM:SS	`MM` is the month
+pg	YYYY-MM-DD"T"HH24:MI:SS.MSTZH:TZM	ISO 8601 with milliseconds and offset
+pg	YYYY-MM-DD"T"HH24:MI:SS.US	microseconds
+pg	IYYY-"W"IW-ID	ISO week date
+pg	IYYY-MM-DD	ISO week-based year
+pg	YYYY-"W"IW	ISO week with the calendar year
+pg	DDD	day of year
+pg	yyyy-mm-dd	case does not matter here: `mm` is still the month
+pg	FMDD.FMMM.YYYY	`FM` drops padding

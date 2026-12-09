@@ -1,0 +1,1991 @@
+# kind	file	values... (\t \n \\ escaped). text: sentence in the text; table: one row (cells in order);
+# merged: one row, cells text|rows|cols or - for covered; once: occurs exactly once; dots: number of '.';
+# tables: lattice tables on page 1; unmapped: codes without Unicode; scanned: page numbers; order: lines in this order;
+# exact_line: the only text on its line
+text	cmaps	한글 똠방각하 UHC 확장 똠똠
+text	cmaps	가나다 𝐀 UTF16
+text	cmaps	Embedded CMap 임베디드
+text	cmaps	Mapped text here
+text	cmaps	TYPE THREE ABC
+text	cmaps	It’s ‘quoted’ Times
+text	cmaps	세로쓰기 칸
+unmapped	cmaps	4
+exact_line	cmaps	Mapped text here
+text	lo_doc	승인 담당자 신청서 수집 동의 학교 첨부 학생 기한.
+text	lo_doc	결과 교육청 승인 안내 기한 계획 공문 승인 서류 보호자.
+text	lo_doc	연락처 동의 서류 결과 확인 회의 동의 동의 변경 보호자 개인정보.
+text	lo_doc	집행 학교 공문 검토 안내 바랍니다 서류.
+text	lo_doc	2026년 확인 교육청 개인정보 공문 제출 일정 첨부 변경.
+text	lo_doc	2026년 회의 교육청 안내 바랍니다 신청서 공문 일정 연락처 신청서 기한.
+text	lo_doc	보호자 일정 서류 교육청 학생 교육청 회의 보호자 교육청 연락처 학교 예산.
+text	lo_doc	학생 변경 회의 확인 공문 학교 개인정보.
+text	lo_doc	학생 개인정보 바랍니다 검토 일정 교육청 학교 일정 기한 학생.
+text	lo_doc	수집 계획 공문 학생 집행 안내.
+text	lo_doc	예산 계획 공문 일정 회의 안내 연락처 일정 요청 바랍니다.
+text	lo_doc	서류 검토 수집 동의 승인 확인.
+text	lo_doc	보호자 신청서 계획 첨부 승인 학교.
+text	lo_doc	확인 신청서 확인 검토 보호자 개인정보 학교.
+text	lo_doc	연락처 교육청 변경 동의 승인 집행 보호자 확인 담당자 학교 첨부.
+text	lo_doc	검토 검토 바랍니다 서류 안내 학교 담당자 개인정보 학교 교육청.
+text	lo_doc	담당자 결과 일정 연락처 일정 검토 확인 학생 연락처 2026년.
+text	lo_doc	기한 학생 회의 개인정보 일정 변경 결과 신청서 기한 12월.
+text	lo_doc	제출 요청 제출 개인정보 집행 2026년.
+text	lo_doc	학생 연락처 바랍니다 계획 2026년 회의.
+text	lo_doc	담당자 서류 바랍니다 변경 검토 확인 안내 회의 요청.
+text	lo_doc	개인정보 바랍니다 연락처 집행 담당자 학교 계획.
+text	lo_doc	수집 첨부 제출 동의 서류 12월 교육청 신청서.
+text	lo_doc	보호자 2026년 동의 신청서 동의 개인정보.
+text	lo_doc	수집 학생 보호자 보호자 결과 일정 2026년 연락처 제출 승인.
+text	lo_doc	2026년 담당자 제출 수집 예산 계획.
+text	lo_doc	수집 안내 확인 계획 제출 서류 개인정보 안내.
+text	lo_doc	결과 수집 서류 계획 바랍니다 2026년 연락처 검토 교육청.
+text	lo_doc	동의 첨부 서류 신청서 바랍니다 승인 교육청 승인 예산 담당자 개인정보 공문.
+text	lo_doc	신청서 집행 수집 동의 2026년 요청.
+text	lo_doc	안내 동의 바랍니다 2026년 변경 학교 학생 일정 동의 예산 결과 검토.
+text	lo_doc	계획 연락처 안내 동의 계획 예산 검토 신청서 계획 안내.
+text	lo_doc	학생 검토 검토 교육청 회의 계획 제출 집행 집행 계획 요청.
+text	lo_doc	안내 교육청 요청 검토 계획 제출 안내 확인 변경 확인 수집 개인정보.
+text	lo_doc	서류 예산 결과 보호자 예산 교육청.
+text	lo_doc	확인 보호자 첨부 승인 학생 담당자 변경 교육청 결과 변경 담당자.
+text	lo_doc	확인 검토 승인 예산 교육청 변경 보호자 승인 승인 안내 승인 보호자.
+text	lo_doc	회의 회의 검토 안내 안내 일정 보호자 승인 바랍니다 동의 안내.
+text	lo_doc	학생 담당자 승인 예산 계획 계획.
+text	lo_doc	학생 서류 바랍니다 안내 기한 안내 2026년 기한 학생.
+text	lo_doc	이름
+text	lo_doc	학년
+text	lo_doc	연락처
+text	lo_doc	윤하은
+text	lo_doc	5학년
+text	lo_doc	010-3434-7325
+text	lo_doc	윤서연
+text	lo_doc	1학년
+text	lo_doc	010-6714-4789
+text	lo_doc	윤서연
+text	lo_doc	2학년
+text	lo_doc	010-4623-2782
+text	lo_doc	이민준
+text	lo_doc	1학년
+text	lo_doc	010-2222-2352
+text	lo_doc	강민준
+text	lo_doc	6학년
+text	lo_doc	010-1384-8659
+text	lo_doc	장서연
+text	lo_doc	3학년
+text	lo_doc	010-2329-4869
+text	lo_doc	김도윤
+text	lo_doc	5학년
+text	lo_doc	010-4233-1253
+text	lo_doc	윤도윤
+text	lo_doc	5학년
+text	lo_doc	010-1364-2691
+text	lo_doc	장하은
+text	lo_doc	1학년
+text	lo_doc	010-5116-8791
+text	lo_doc	강지호
+text	lo_doc	2학년
+text	lo_doc	010-1960-5508
+text	lo_doc	박도윤
+text	lo_doc	1학년
+text	lo_doc	010-4058-6790
+text	lo_doc	조민준
+text	lo_doc	3학년
+text	lo_doc	010-2546-1482
+text	lo_merged	항목 1
+text	lo_merged	4,730
+text	lo_merged	8,960
+text	lo_merged	13,690
+text	lo_merged	재검토
+text	lo_merged	항목 2
+text	lo_merged	8,870
+text	lo_merged	9,560
+text	lo_merged	18,430
+text	lo_merged	확인
+text	lo_merged	항목 3
+text	lo_merged	4,720
+text	lo_merged	5,300
+text	lo_merged	10,020
+text	lo_merged	재검토
+text	lo_merged	항목 4
+text	lo_merged	2,040
+text	lo_merged	1,990
+text	lo_merged	4,030
+text	lo_merged	재검토
+text	lo_merged	항목 5
+text	lo_merged	4,970
+text	lo_merged	6,540
+text	lo_merged	11,510
+text	lo_merged	재검토
+text	lo_merged	항목 6
+text	lo_merged	8,220
+text	lo_merged	2,000
+text	lo_merged	10,220
+merged	lo_merged	구분|2|1	2026년 상반기|1|3	-	-	비고|2|1
+merged	lo_merged	-	1분기|1|1	2분기|1|1	합계|1|1	-
+merged	lo_merged	항목 1|1|1	4,730|1|1	8,960|1|1	13,690|1|1	재검토|1|1
+merged	lo_merged	항목 2|1|1	8,870|1|1	9,560|1|1	18,430|1|1	확인|1|1
+merged	lo_merged	항목 3|1|1	4,720|1|1	5,300|1|1	10,020|1|1	재검토|1|1
+merged	lo_merged	항목 4|1|1	2,040|1|1	1,990|1|1	4,030|1|1	재검토|1|1
+merged	lo_merged	항목 5|1|1	4,970|1|1	6,540|1|1	11,510|1|1	재검토|1|1
+merged	lo_merged	항목 6|1|1	8,220|1|1	2,000|1|1	10,220|1|1	|1|1
+text	lo_tbl_border	거래일자
+text	lo_tbl_border	적요
+text	lo_tbl_border	출금
+text	lo_tbl_border	입금
+text	lo_tbl_border	잔액
+text	lo_tbl_border	거래점
+text	lo_tbl_border	2026-07-20
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	12,700
+text	lo_tbl_border	1,487,300
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-07-07
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	20,500
+text	lo_tbl_border	1,466,800
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-10-19
+text	lo_tbl_border	관리비
+text	lo_tbl_border	23,900
+text	lo_tbl_border	1,442,900
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-07-02
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	16,900
+text	lo_tbl_border	1,426,000
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-01-07
+text	lo_tbl_border	급여
+text	lo_tbl_border	27,900
+text	lo_tbl_border	1,398,100
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-11-03
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	141,000
+text	lo_tbl_border	1,539,100
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-11-24
+text	lo_tbl_border	관리비
+text	lo_tbl_border	614,000
+text	lo_tbl_border	2,153,100
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-06-03
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	790,000
+text	lo_tbl_border	2,943,100
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-09-17
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	16,600
+text	lo_tbl_border	2,926,500
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-09-07
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	292,000
+text	lo_tbl_border	3,218,500
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-01-03
+text	lo_tbl_border	급여
+text	lo_tbl_border	16,200
+text	lo_tbl_border	3,202,300
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-09-27
+text	lo_tbl_border	이자
+text	lo_tbl_border	5,000
+text	lo_tbl_border	3,197,300
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-07-19
+text	lo_tbl_border	편의점
+text	lo_tbl_border	405,000
+text	lo_tbl_border	3,602,300
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-06-09
+text	lo_tbl_border	급여
+text	lo_tbl_border	18,300
+text	lo_tbl_border	3,584,000
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-03-26
+text	lo_tbl_border	편의점
+text	lo_tbl_border	581,000
+text	lo_tbl_border	4,165,000
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-05-22
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	500
+text	lo_tbl_border	4,164,500
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-02-09
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	21,900
+text	lo_tbl_border	4,142,600
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-11-08
+text	lo_tbl_border	급여
+text	lo_tbl_border	24,600
+text	lo_tbl_border	4,118,000
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-12-20
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	17,800
+text	lo_tbl_border	4,100,200
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-10-06
+text	lo_tbl_border	편의점
+text	lo_tbl_border	27,000
+text	lo_tbl_border	4,127,200
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-04-24
+text	lo_tbl_border	편의점
+text	lo_tbl_border	17,500
+text	lo_tbl_border	4,109,700
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-09-07
+text	lo_tbl_border	이자
+text	lo_tbl_border	222,000
+text	lo_tbl_border	4,331,700
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-01-25
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	28,500
+text	lo_tbl_border	4,303,200
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-06-26
+text	lo_tbl_border	이자
+text	lo_tbl_border	3,200
+text	lo_tbl_border	4,300,000
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-11-24
+text	lo_tbl_border	급여
+text	lo_tbl_border	448,000
+text	lo_tbl_border	4,748,000
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-02-12
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	602,000
+text	lo_tbl_border	5,350,000
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-03-25
+text	lo_tbl_border	편의점
+text	lo_tbl_border	539,000
+text	lo_tbl_border	5,889,000
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-06-22
+text	lo_tbl_border	급여
+text	lo_tbl_border	553,000
+text	lo_tbl_border	6,442,000
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-04-22
+text	lo_tbl_border	이자
+text	lo_tbl_border	29,800
+text	lo_tbl_border	6,412,200
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-06-10
+text	lo_tbl_border	관리비
+text	lo_tbl_border	6,700
+text	lo_tbl_border	6,405,500
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-08-15
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	12,600
+text	lo_tbl_border	6,392,900
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-10-23
+text	lo_tbl_border	급여
+text	lo_tbl_border	7,400
+text	lo_tbl_border	6,385,500
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-09-05
+text	lo_tbl_border	이자
+text	lo_tbl_border	809,000
+text	lo_tbl_border	7,194,500
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-03-10
+text	lo_tbl_border	관리비
+text	lo_tbl_border	20,400
+text	lo_tbl_border	7,174,100
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-11-21
+text	lo_tbl_border	편의점
+text	lo_tbl_border	857,000
+text	lo_tbl_border	8,031,100
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-09-09
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	25,600
+text	lo_tbl_border	8,005,500
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-06-18
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	871,000
+text	lo_tbl_border	8,876,500
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-09-15
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	663,000
+text	lo_tbl_border	9,539,500
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-04-15
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	800
+text	lo_tbl_border	9,538,700
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-04-01
+text	lo_tbl_border	급여
+text	lo_tbl_border	15,200
+text	lo_tbl_border	9,523,500
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-11-12
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	379,000
+text	lo_tbl_border	9,902,500
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-03-24
+text	lo_tbl_border	급여
+text	lo_tbl_border	1,500
+text	lo_tbl_border	9,901,000
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-05-27
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	1,000
+text	lo_tbl_border	9,900,000
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-12-03
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	28,600
+text	lo_tbl_border	9,871,400
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-01-08
+text	lo_tbl_border	편의점
+text	lo_tbl_border	181,000
+text	lo_tbl_border	10,052,400
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-06-23
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	21,600
+text	lo_tbl_border	10,030,800
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-12-17
+text	lo_tbl_border	편의점
+text	lo_tbl_border	358,000
+text	lo_tbl_border	10,388,800
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-06-09
+text	lo_tbl_border	관리비
+text	lo_tbl_border	28,000
+text	lo_tbl_border	10,360,800
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-07-24
+text	lo_tbl_border	이자
+text	lo_tbl_border	27,300
+text	lo_tbl_border	10,333,500
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-12-22
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	18,400
+text	lo_tbl_border	10,315,100
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-08-12
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	18,700
+text	lo_tbl_border	10,296,400
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-02-21
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	9,400
+text	lo_tbl_border	10,287,000
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-05-14
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	1,000
+text	lo_tbl_border	10,286,000
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-10-16
+text	lo_tbl_border	급여
+text	lo_tbl_border	10,000
+text	lo_tbl_border	10,276,000
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-09-04
+text	lo_tbl_border	편의점
+text	lo_tbl_border	500
+text	lo_tbl_border	10,275,500
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-07-17
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	5,300
+text	lo_tbl_border	10,270,200
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-09-17
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	76,000
+text	lo_tbl_border	10,346,200
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-03-07
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	21,600
+text	lo_tbl_border	10,324,600
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-09-21
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	24,400
+text	lo_tbl_border	10,300,200
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-11-23
+text	lo_tbl_border	관리비
+text	lo_tbl_border	27,300
+text	lo_tbl_border	10,272,900
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-02-26
+text	lo_tbl_border	관리비
+text	lo_tbl_border	17,300
+text	lo_tbl_border	10,255,600
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-10-05
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	27,300
+text	lo_tbl_border	10,228,300
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-08-04
+text	lo_tbl_border	편의점
+text	lo_tbl_border	549,000
+text	lo_tbl_border	10,777,300
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-12-19
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	449,000
+text	lo_tbl_border	11,226,300
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-05-01
+text	lo_tbl_border	이자
+text	lo_tbl_border	174,000
+text	lo_tbl_border	11,400,300
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-09-25
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	22,700
+text	lo_tbl_border	11,377,600
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-12-11
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	166,000
+text	lo_tbl_border	11,543,600
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-06-23
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	4,200
+text	lo_tbl_border	11,539,400
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-05-26
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	262,000
+text	lo_tbl_border	11,801,400
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-05-14
+text	lo_tbl_border	급여
+text	lo_tbl_border	72,000
+text	lo_tbl_border	11,873,400
+text	lo_tbl_border	ATM
+text	lo_tbl_border	2026-08-17
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	19,300
+text	lo_tbl_border	11,854,100
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-10-03
+text	lo_tbl_border	카드결제
+text	lo_tbl_border	6,100
+text	lo_tbl_border	11,848,000
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-05-01
+text	lo_tbl_border	관리비
+text	lo_tbl_border	887,000
+text	lo_tbl_border	12,735,000
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-12-06
+text	lo_tbl_border	급여
+text	lo_tbl_border	458,000
+text	lo_tbl_border	13,193,000
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-02-25
+text	lo_tbl_border	이자
+text	lo_tbl_border	5,000
+text	lo_tbl_border	13,188,000
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-05-08
+text	lo_tbl_border	급여
+text	lo_tbl_border	19,100
+text	lo_tbl_border	13,168,900
+text	lo_tbl_border	모바일
+text	lo_tbl_border	2026-04-14
+text	lo_tbl_border	통신요금 자동이체
+text	lo_tbl_border	27,600
+text	lo_tbl_border	13,141,300
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-12-03
+text	lo_tbl_border	이체 홍길동
+text	lo_tbl_border	20,700
+text	lo_tbl_border	13,120,600
+text	lo_tbl_border	강남지점
+text	lo_tbl_border	2026-12-06
+text	lo_tbl_border	이자
+text	lo_tbl_border	745,000
+text	lo_tbl_border	13,865,600
+text	lo_tbl_border	인터넷
+text	lo_tbl_border	2026-03-15
+text	lo_tbl_border	관리비
+text	lo_tbl_border	391,000
+text	lo_tbl_border	14,256,600
+text	lo_tbl_border	인터넷
+table	lo_tbl_border	거래일자	적요	출금	입금	잔액	거래점
+table	lo_tbl_border	2026-07-20	이체 홍길동	12,700		1,487,300	ATM
+table	lo_tbl_border	2026-07-07	카드결제	20,500		1,466,800	강남지점
+table	lo_tbl_border	2026-10-19	관리비	23,900		1,442,900	ATM
+table	lo_tbl_border	2026-07-02	이체 홍길동	16,900		1,426,000	인터넷
+table	lo_tbl_border	2026-01-07	급여	27,900		1,398,100	강남지점
+table	lo_tbl_border	2026-11-03	이체 홍길동		141,000	1,539,100	ATM
+table	lo_tbl_border	2026-11-24	관리비		614,000	2,153,100	모바일
+table	lo_tbl_border	2026-06-03	카드결제		790,000	2,943,100	ATM
+table	lo_tbl_border	2026-09-17	카드결제	16,600		2,926,500	ATM
+table	lo_tbl_border	2026-09-07	카드결제		292,000	3,218,500	모바일
+table	lo_tbl_border	2026-01-03	급여	16,200		3,202,300	강남지점
+table	lo_tbl_border	2026-09-27	이자	5,000		3,197,300	ATM
+table	lo_tbl_border	2026-07-19	편의점		405,000	3,602,300	모바일
+table	lo_tbl_border	2026-06-09	급여	18,300		3,584,000	강남지점
+table	lo_tbl_border	2026-03-26	편의점		581,000	4,165,000	모바일
+table	lo_tbl_border	2026-05-22	카드결제	500		4,164,500	강남지점
+table	lo_tbl_border	2026-02-09	이체 홍길동	21,900		4,142,600	모바일
+table	lo_tbl_border	2026-11-08	급여	24,600		4,118,000	강남지점
+table	lo_tbl_border	2026-12-20	카드결제	17,800		4,100,200	강남지점
+table	lo_tbl_border	2026-10-06	편의점		27,000	4,127,200	인터넷
+table	lo_tbl_border	2026-04-24	편의점	17,500		4,109,700	모바일
+table	lo_tbl_border	2026-09-07	이자		222,000	4,331,700	ATM
+table	lo_tbl_border	2026-01-25	통신요금 자동이체	28,500		4,303,200	강남지점
+table	lo_tbl_border	2026-06-26	이자	3,200		4,300,000	ATM
+table	lo_tbl_border	2026-11-24	급여		448,000	4,748,000	인터넷
+table	lo_tbl_border	2026-02-12	이체 홍길동		602,000	5,350,000	모바일
+table	lo_tbl_border	2026-03-25	편의점		539,000	5,889,000	인터넷
+table	lo_tbl_border	2026-06-22	급여		553,000	6,442,000	모바일
+table	lo_tbl_border	2026-04-22	이자	29,800		6,412,200	강남지점
+table	lo_tbl_border	2026-06-10	관리비	6,700		6,405,500	인터넷
+table	lo_tbl_border	2026-08-15	통신요금 자동이체	12,600		6,392,900	인터넷
+table	lo_tbl_border	2026-10-23	급여	7,400		6,385,500	ATM
+table	lo_tbl_border	2026-09-05	이자		809,000	7,194,500	ATM
+table	lo_tbl_border	2026-03-10	관리비	20,400		7,174,100	ATM
+table	lo_tbl_border	2026-11-21	편의점		857,000	8,031,100	인터넷
+table	lo_tbl_border	2026-09-09	이체 홍길동	25,600		8,005,500	강남지점
+table	lo_tbl_border	2026-06-18	카드결제		871,000	8,876,500	모바일
+table	lo_tbl_border	2026-09-15	이체 홍길동		663,000	9,539,500	인터넷
+table	lo_tbl_border	2026-04-15	통신요금 자동이체	800		9,538,700	인터넷
+table	lo_tbl_border	2026-04-01	급여	15,200		9,523,500	ATM
+table	lo_tbl_border	2026-11-12	이체 홍길동		379,000	9,902,500	모바일
+table	lo_tbl_border	2026-03-24	급여	1,500		9,901,000	인터넷
+table	lo_tbl_border	2026-05-27	통신요금 자동이체	1,000		9,900,000	ATM
+table	lo_tbl_border	2026-12-03	카드결제	28,600		9,871,400	ATM
+table	lo_tbl_border	2026-01-08	편의점		181,000	10,052,400	모바일
+table	lo_tbl_border	2026-06-23	통신요금 자동이체	21,600		10,030,800	모바일
+table	lo_tbl_border	2026-12-17	편의점		358,000	10,388,800	ATM
+table	lo_tbl_border	2026-06-09	관리비	28,000		10,360,800	강남지점
+table	lo_tbl_border	2026-07-24	이자	27,300		10,333,500	인터넷
+table	lo_tbl_border	2026-12-22	통신요금 자동이체	18,400		10,315,100	모바일
+table	lo_tbl_border	2026-08-12	카드결제	18,700		10,296,400	ATM
+table	lo_tbl_border	2026-02-21	카드결제	9,400		10,287,000	강남지점
+table	lo_tbl_border	2026-05-14	카드결제	1,000		10,286,000	ATM
+table	lo_tbl_border	2026-10-16	급여	10,000		10,276,000	인터넷
+table	lo_tbl_border	2026-09-04	편의점	500		10,275,500	인터넷
+table	lo_tbl_border	2026-07-17	이체 홍길동	5,300		10,270,200	모바일
+table	lo_tbl_border	2026-09-17	통신요금 자동이체		76,000	10,346,200	강남지점
+table	lo_tbl_border	2026-03-07	이체 홍길동	21,600		10,324,600	ATM
+table	lo_tbl_border	2026-09-21	이체 홍길동	24,400		10,300,200	ATM
+table	lo_tbl_border	2026-11-23	관리비	27,300		10,272,900	인터넷
+table	lo_tbl_border	2026-02-26	관리비	17,300		10,255,600	모바일
+table	lo_tbl_border	2026-10-05	통신요금 자동이체	27,300		10,228,300	ATM
+table	lo_tbl_border	2026-08-04	편의점		549,000	10,777,300	인터넷
+table	lo_tbl_border	2026-12-19	카드결제		449,000	11,226,300	강남지점
+table	lo_tbl_border	2026-05-01	이자		174,000	11,400,300	강남지점
+table	lo_tbl_border	2026-09-25	이체 홍길동	22,700		11,377,600	강남지점
+table	lo_tbl_border	2026-12-11	통신요금 자동이체		166,000	11,543,600	강남지점
+table	lo_tbl_border	2026-06-23	이체 홍길동	4,200		11,539,400	인터넷
+table	lo_tbl_border	2026-05-26	카드결제		262,000	11,801,400	ATM
+table	lo_tbl_border	2026-05-14	급여		72,000	11,873,400	ATM
+table	lo_tbl_border	2026-08-17	카드결제	19,300		11,854,100	모바일
+table	lo_tbl_border	2026-10-03	카드결제	6,100		11,848,000	인터넷
+table	lo_tbl_border	2026-05-01	관리비		887,000	12,735,000	강남지점
+table	lo_tbl_border	2026-12-06	급여		458,000	13,193,000	인터넷
+table	lo_tbl_border	2026-02-25	이자	5,000		13,188,000	모바일
+table	lo_tbl_border	2026-05-08	급여	19,100		13,168,900	모바일
+table	lo_tbl_border	2026-04-14	통신요금 자동이체	27,600		13,141,300	강남지점
+table	lo_tbl_border	2026-12-03	이체 홍길동	20,700		13,120,600	강남지점
+table	lo_tbl_border	2026-12-06	이자		745,000	13,865,600	인터넷
+table	lo_tbl_border	2026-03-15	관리비		391,000	14,256,600	인터넷
+text	lo_tbl_plain	거래일자
+text	lo_tbl_plain	적요
+text	lo_tbl_plain	출금
+text	lo_tbl_plain	입금
+text	lo_tbl_plain	잔액
+text	lo_tbl_plain	거래점
+text	lo_tbl_plain	2026-10-13
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	828,000
+text	lo_tbl_plain	2,328,000
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-04-12
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	17,300
+text	lo_tbl_plain	2,310,700
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-06-19
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	100
+text	lo_tbl_plain	2,310,600
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-08-18
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	695,000
+text	lo_tbl_plain	3,005,600
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-11-19
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	263,000
+text	lo_tbl_plain	3,268,600
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-04-09
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	15,100
+text	lo_tbl_plain	3,253,500
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-01-08
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	6,300
+text	lo_tbl_plain	3,247,200
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-11-23
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	18,000
+text	lo_tbl_plain	3,265,200
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-03-14
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	413,000
+text	lo_tbl_plain	3,678,200
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-02-14
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	24,600
+text	lo_tbl_plain	3,653,600
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-03-05
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	26,000
+text	lo_tbl_plain	3,627,600
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-10-19
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	5,100
+text	lo_tbl_plain	3,622,500
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-04-26
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	2,000
+text	lo_tbl_plain	3,624,500
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-05-07
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	18,100
+text	lo_tbl_plain	3,606,400
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-04-28
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	761,000
+text	lo_tbl_plain	4,367,400
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-12-01
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	20,500
+text	lo_tbl_plain	4,346,900
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-12-24
+text	lo_tbl_plain	이자
+text	lo_tbl_plain	2,700
+text	lo_tbl_plain	4,344,200
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-09-03
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	15,600
+text	lo_tbl_plain	4,328,600
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-04-03
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	526,000
+text	lo_tbl_plain	4,854,600
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-08-27
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	2,000
+text	lo_tbl_plain	4,852,600
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-05-19
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	679,000
+text	lo_tbl_plain	5,531,600
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-05-25
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	563,000
+text	lo_tbl_plain	6,094,600
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-06-23
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	2,100
+text	lo_tbl_plain	6,092,500
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-01-09
+text	lo_tbl_plain	이자
+text	lo_tbl_plain	714,000
+text	lo_tbl_plain	6,806,500
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-01-14
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	29,700
+text	lo_tbl_plain	6,776,800
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-04-05
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	135,000
+text	lo_tbl_plain	6,911,800
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-12-20
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	16,300
+text	lo_tbl_plain	6,895,500
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-05-15
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	24,100
+text	lo_tbl_plain	6,871,400
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-08-06
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	7,300
+text	lo_tbl_plain	6,864,100
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-06-15
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	9,600
+text	lo_tbl_plain	6,854,500
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-02-27
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	139,000
+text	lo_tbl_plain	6,993,500
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-05-04
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	526,000
+text	lo_tbl_plain	7,519,500
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-07-07
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	11,000
+text	lo_tbl_plain	7,508,500
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-06-12
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	527,000
+text	lo_tbl_plain	8,035,500
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-01-11
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	2,300
+text	lo_tbl_plain	8,033,200
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-07-21
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	465,000
+text	lo_tbl_plain	8,498,200
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-12-15
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	187,000
+text	lo_tbl_plain	8,685,200
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-05-15
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	796,000
+text	lo_tbl_plain	9,481,200
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-01-07
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	20,400
+text	lo_tbl_plain	9,460,800
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-02-14
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	20,800
+text	lo_tbl_plain	9,440,000
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-06-08
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	301,000
+text	lo_tbl_plain	9,741,000
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-03-02
+text	lo_tbl_plain	이자
+text	lo_tbl_plain	423,000
+text	lo_tbl_plain	10,164,000
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-05-18
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	18,300
+text	lo_tbl_plain	10,145,700
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-07-11
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	733,000
+text	lo_tbl_plain	10,878,700
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-04-04
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	9,700
+text	lo_tbl_plain	10,869,000
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-11-03
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	610,000
+text	lo_tbl_plain	11,479,000
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-06-13
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	10,000
+text	lo_tbl_plain	11,469,000
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-05-03
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	118,000
+text	lo_tbl_plain	11,587,000
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-04-13
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	29,200
+text	lo_tbl_plain	11,557,800
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-09-11
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	19,000
+text	lo_tbl_plain	11,538,800
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-08-11
+text	lo_tbl_plain	이자
+text	lo_tbl_plain	3,000
+text	lo_tbl_plain	11,535,800
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-10-08
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	803,000
+text	lo_tbl_plain	12,338,800
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-04-19
+text	lo_tbl_plain	이자
+text	lo_tbl_plain	695,000
+text	lo_tbl_plain	13,033,800
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-05-04
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	172,000
+text	lo_tbl_plain	13,205,800
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-04-17
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	21,000
+text	lo_tbl_plain	13,226,800
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-05-28
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	3,200
+text	lo_tbl_plain	13,223,600
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-04-28
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	13,900
+text	lo_tbl_plain	13,209,700
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-06-09
+text	lo_tbl_plain	이자
+text	lo_tbl_plain	18,700
+text	lo_tbl_plain	13,191,000
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-02-21
+text	lo_tbl_plain	이자
+text	lo_tbl_plain	15,700
+text	lo_tbl_plain	13,175,300
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-03-10
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	103,000
+text	lo_tbl_plain	13,278,300
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-12-21
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	477,000
+text	lo_tbl_plain	13,755,300
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-07-08
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	5,400
+text	lo_tbl_plain	13,749,900
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-02-24
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	556,000
+text	lo_tbl_plain	14,305,900
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-09-01
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	843,000
+text	lo_tbl_plain	15,148,900
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-02-11
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	17,500
+text	lo_tbl_plain	15,131,400
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-11-18
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	8,300
+text	lo_tbl_plain	15,123,100
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-10-20
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	223,000
+text	lo_tbl_plain	15,346,100
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-04-07
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	8,800
+text	lo_tbl_plain	15,337,300
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-04-17
+text	lo_tbl_plain	관리비
+text	lo_tbl_plain	27,000
+text	lo_tbl_plain	15,364,300
+text	lo_tbl_plain	강남지점
+text	lo_tbl_plain	2026-05-03
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	1,300
+text	lo_tbl_plain	15,363,000
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-06-18
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	12,900
+text	lo_tbl_plain	15,350,100
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-01-20
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	3,700
+text	lo_tbl_plain	15,346,400
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-03-04
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	788,000
+text	lo_tbl_plain	16,134,400
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-10-26
+text	lo_tbl_plain	급여
+text	lo_tbl_plain	12,500
+text	lo_tbl_plain	16,121,900
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-04-16
+text	lo_tbl_plain	편의점
+text	lo_tbl_plain	77,000
+text	lo_tbl_plain	16,198,900
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-05-11
+text	lo_tbl_plain	통신요금 자동이체
+text	lo_tbl_plain	17,900
+text	lo_tbl_plain	16,181,000
+text	lo_tbl_plain	ATM
+text	lo_tbl_plain	2026-12-03
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	18,500
+text	lo_tbl_plain	16,162,500
+text	lo_tbl_plain	인터넷
+text	lo_tbl_plain	2026-03-10
+text	lo_tbl_plain	이자
+text	lo_tbl_plain	18,500
+text	lo_tbl_plain	16,144,000
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-08-17
+text	lo_tbl_plain	이체 홍길동
+text	lo_tbl_plain	25,400
+text	lo_tbl_plain	16,118,600
+text	lo_tbl_plain	모바일
+text	lo_tbl_plain	2026-05-16
+text	lo_tbl_plain	카드결제
+text	lo_tbl_plain	4,000
+text	lo_tbl_plain	16,114,600
+text	lo_tbl_plain	모바일
+table	lo_tbl_plain	거래일자	적요	출금	입금	잔액	거래점
+table	lo_tbl_plain	2026-10-13	관리비		828,000	2,328,000	강남지점
+table	lo_tbl_plain	2026-04-12	편의점	17,300		2,310,700	인터넷
+table	lo_tbl_plain	2026-06-19	관리비	100		2,310,600	강남지점
+table	lo_tbl_plain	2026-08-18	통신요금 자동이체		695,000	3,005,600	인터넷
+table	lo_tbl_plain	2026-11-19	이체 홍길동		263,000	3,268,600	모바일
+table	lo_tbl_plain	2026-04-09	편의점	15,100		3,253,500	모바일
+table	lo_tbl_plain	2026-01-08	편의점	6,300		3,247,200	모바일
+table	lo_tbl_plain	2026-11-23	급여		18,000	3,265,200	인터넷
+table	lo_tbl_plain	2026-03-14	통신요금 자동이체		413,000	3,678,200	강남지점
+table	lo_tbl_plain	2026-02-14	급여	24,600		3,653,600	강남지점
+table	lo_tbl_plain	2026-03-05	관리비	26,000		3,627,600	강남지점
+table	lo_tbl_plain	2026-10-19	통신요금 자동이체	5,100		3,622,500	강남지점
+table	lo_tbl_plain	2026-04-26	관리비		2,000	3,624,500	모바일
+table	lo_tbl_plain	2026-05-07	급여	18,100		3,606,400	강남지점
+table	lo_tbl_plain	2026-04-28	카드결제		761,000	4,367,400	모바일
+table	lo_tbl_plain	2026-12-01	통신요금 자동이체	20,500		4,346,900	ATM
+table	lo_tbl_plain	2026-12-24	이자	2,700		4,344,200	모바일
+table	lo_tbl_plain	2026-09-03	관리비	15,600		4,328,600	모바일
+table	lo_tbl_plain	2026-04-03	카드결제		526,000	4,854,600	인터넷
+table	lo_tbl_plain	2026-08-27	통신요금 자동이체	2,000		4,852,600	모바일
+table	lo_tbl_plain	2026-05-19	이체 홍길동		679,000	5,531,600	인터넷
+table	lo_tbl_plain	2026-05-25	통신요금 자동이체		563,000	6,094,600	강남지점
+table	lo_tbl_plain	2026-06-23	카드결제	2,100		6,092,500	모바일
+table	lo_tbl_plain	2026-01-09	이자		714,000	6,806,500	모바일
+table	lo_tbl_plain	2026-01-14	카드결제	29,700		6,776,800	강남지점
+table	lo_tbl_plain	2026-04-05	통신요금 자동이체		135,000	6,911,800	ATM
+table	lo_tbl_plain	2026-12-20	관리비	16,300		6,895,500	ATM
+table	lo_tbl_plain	2026-05-15	카드결제	24,100		6,871,400	ATM
+table	lo_tbl_plain	2026-08-06	관리비	7,300		6,864,100	인터넷
+table	lo_tbl_plain	2026-06-15	편의점	9,600		6,854,500	인터넷
+table	lo_tbl_plain	2026-02-27	이체 홍길동		139,000	6,993,500	인터넷
+table	lo_tbl_plain	2026-05-04	편의점		526,000	7,519,500	강남지점
+table	lo_tbl_plain	2026-07-07	이체 홍길동	11,000		7,508,500	ATM
+table	lo_tbl_plain	2026-06-12	급여		527,000	8,035,500	모바일
+table	lo_tbl_plain	2026-01-11	통신요금 자동이체	2,300		8,033,200	인터넷
+table	lo_tbl_plain	2026-07-21	이체 홍길동		465,000	8,498,200	인터넷
+table	lo_tbl_plain	2026-12-15	이체 홍길동		187,000	8,685,200	인터넷
+table	lo_tbl_plain	2026-05-15	급여		796,000	9,481,200	인터넷
+table	lo_tbl_plain	2026-01-07	관리비	20,400		9,460,800	인터넷
+table	lo_tbl_plain	2026-02-14	편의점	20,800		9,440,000	인터넷
+table	lo_tbl_plain	2026-06-08	카드결제		301,000	9,741,000	ATM
+table	lo_tbl_plain	2026-03-02	이자		423,000	10,164,000	강남지점
+table	lo_tbl_plain	2026-05-18	편의점	18,300		10,145,700	인터넷
+table	lo_tbl_plain	2026-07-11	통신요금 자동이체		733,000	10,878,700	ATM
+table	lo_tbl_plain	2026-04-04	관리비	9,700		10,869,000	강남지점
+table	lo_tbl_plain	2026-11-03	이체 홍길동		610,000	11,479,000	ATM
+table	lo_tbl_plain	2026-06-13	급여	10,000		11,469,000	강남지점
+table	lo_tbl_plain	2026-05-03	관리비		118,000	11,587,000	강남지점
+table	lo_tbl_plain	2026-04-13	급여	29,200		11,557,800	강남지점
+table	lo_tbl_plain	2026-09-11	급여	19,000		11,538,800	인터넷
+table	lo_tbl_plain	2026-08-11	이자	3,000		11,535,800	모바일
+table	lo_tbl_plain	2026-10-08	편의점		803,000	12,338,800	모바일
+table	lo_tbl_plain	2026-04-19	이자		695,000	13,033,800	강남지점
+table	lo_tbl_plain	2026-05-04	편의점		172,000	13,205,800	모바일
+table	lo_tbl_plain	2026-04-17	급여		21,000	13,226,800	ATM
+table	lo_tbl_plain	2026-05-28	카드결제	3,200		13,223,600	ATM
+table	lo_tbl_plain	2026-04-28	편의점	13,900		13,209,700	ATM
+table	lo_tbl_plain	2026-06-09	이자	18,700		13,191,000	인터넷
+table	lo_tbl_plain	2026-02-21	이자	15,700		13,175,300	인터넷
+table	lo_tbl_plain	2026-03-10	급여		103,000	13,278,300	인터넷
+table	lo_tbl_plain	2026-12-21	통신요금 자동이체		477,000	13,755,300	강남지점
+table	lo_tbl_plain	2026-07-08	급여	5,400		13,749,900	강남지점
+table	lo_tbl_plain	2026-02-24	편의점		556,000	14,305,900	인터넷
+table	lo_tbl_plain	2026-09-01	편의점		843,000	15,148,900	인터넷
+table	lo_tbl_plain	2026-02-11	카드결제	17,500		15,131,400	인터넷
+table	lo_tbl_plain	2026-11-18	카드결제	8,300		15,123,100	ATM
+table	lo_tbl_plain	2026-10-20	이체 홍길동		223,000	15,346,100	인터넷
+table	lo_tbl_plain	2026-04-07	관리비	8,800		15,337,300	인터넷
+table	lo_tbl_plain	2026-04-17	관리비		27,000	15,364,300	강남지점
+table	lo_tbl_plain	2026-05-03	카드결제	1,300		15,363,000	인터넷
+table	lo_tbl_plain	2026-06-18	통신요금 자동이체	12,900		15,350,100	ATM
+table	lo_tbl_plain	2026-01-20	편의점	3,700		15,346,400	인터넷
+table	lo_tbl_plain	2026-03-04	카드결제		788,000	16,134,400	모바일
+table	lo_tbl_plain	2026-10-26	급여	12,500		16,121,900	인터넷
+table	lo_tbl_plain	2026-04-16	편의점		77,000	16,198,900	인터넷
+table	lo_tbl_plain	2026-05-11	통신요금 자동이체	17,900		16,181,000	ATM
+table	lo_tbl_plain	2026-12-03	이체 홍길동	18,500		16,162,500	인터넷
+table	lo_tbl_plain	2026-03-10	이자	18,500		16,144,000	모바일
+table	lo_tbl_plain	2026-08-17	이체 홍길동	25,400		16,118,600	모바일
+table	lo_tbl_plain	2026-05-16	카드결제	4,000		16,114,600	모바일
+text	lo_two	이름
+text	lo_two	부서
+text	lo_two	내선
+text	lo_two	김민준
+text	lo_two	총무과
+text	lo_two	1203
+text	lo_two	이서연
+text	lo_two	교무과
+text	lo_two	1301
+text	lo_two	박도윤
+text	lo_two	행정실
+text	lo_two	1402
+text	lo_two	날짜
+text	lo_two	품목
+text	lo_two	수량
+text	lo_two	금액
+text	lo_two	12-01
+text	lo_two	복사지
+text	lo_two	20
+text	lo_two	96,000
+text	lo_two	12-03
+text	lo_two	토너
+text	lo_two	2
+text	lo_two	184,000
+text	lo_two	12-09
+text	lo_two	파일철
+text	lo_two	50
+text	lo_two	45,000
+text	lo_two	12-11
+text	lo_two	견출지
+text	lo_two	10
+text	lo_two	8,500
+tables	lo_two	2
+text	overprint	Overprinted heading 굵은 제목
+text	overprint	1. 개요
+text	overprint	2. 개인정보 처리 절차
+text	overprint	3. 위탁 현황과 점검
+once	overprint	Overprinted heading 굵은 제목
+dots	overprint	333
+text	raw_ops	Kerning works here
+text	raw_ops	Second line by T-star
+text	raw_ops	Third line by quote
+text	raw_ops	Fourth with dquote
+text	raw_ops	Wide narrow
+text	raw_ops	BA swapped 가€
+text	raw_ops	Right column (parens) \\ back
+text	raw_ops	Text inside form xobject
+text	rl_bank	거래일시
+text	rl_bank	적요
+text	rl_bank	출금액
+text	rl_bank	입금액
+text	rl_bank	잔액
+text	rl_bank	메모
+text	rl_bank	2026.02.18 22:40
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	2,324,000
+text	rl_bank	1,231,676,000
+text	rl_bank	2026.11.24 19:41
+text	rl_bank	급여
+text	rl_bank	59,375,000
+text	rl_bank	1,291,051,000
+text	rl_bank	2026.02.02 01:12
+text	rl_bank	급여
+text	rl_bank	8,657,000
+text	rl_bank	1,282,394,000
+text	rl_bank	2026.06.15 18:53
+text	rl_bank	급여
+text	rl_bank	7,602,000
+text	rl_bank	1,274,792,000
+text	rl_bank	2026.08.01 21:05
+text	rl_bank	이자
+text	rl_bank	4,820,000
+text	rl_bank	1,269,972,000
+text	rl_bank	강남지점
+text	rl_bank	2026.12.09 10:48
+text	rl_bank	급여
+text	rl_bank	1,364,000
+text	rl_bank	1,268,608,000
+text	rl_bank	2026.10.25 03:25
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	1,151,000
+text	rl_bank	1,267,457,000
+text	rl_bank	강남지점
+text	rl_bank	2026.11.01 06:13
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	277,000
+text	rl_bank	1,267,180,000
+text	rl_bank	ATM
+text	rl_bank	2026.07.03 18:40
+text	rl_bank	급여
+text	rl_bank	6,512,000
+text	rl_bank	1,260,668,000
+text	rl_bank	강남지점
+text	rl_bank	2026.06.01 13:48
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	5,099,000
+text	rl_bank	1,255,569,000
+text	rl_bank	모바일
+text	rl_bank	2026.01.02 14:51
+text	rl_bank	이자
+text	rl_bank	1,656,000
+text	rl_bank	1,253,913,000
+text	rl_bank	모바일
+text	rl_bank	2026.08.17 06:46
+text	rl_bank	급여
+text	rl_bank	24,693,000
+text	rl_bank	1,278,606,000
+text	rl_bank	ATM
+text	rl_bank	2026.07.14 06:00
+text	rl_bank	카드대금 결제 우리카드
+text	rl_bank	15,271,000
+text	rl_bank	1,293,877,000
+text	rl_bank	2026.04.06 12:54
+text	rl_bank	관리비 자동납부 래미안아파트 관리사무소
+text	rl_bank	322,000
+text	rl_bank	1,293,555,000
+text	rl_bank	2026.04.15 08:00
+text	rl_bank	관리비 자동납부 래미안아파트 관리사무소
+text	rl_bank	2,398,000
+text	rl_bank	1,291,157,000
+text	rl_bank	강남지점
+text	rl_bank	2026.02.03 02:13
+text	rl_bank	관리비 자동납부 래미안아파트 관리사무소
+text	rl_bank	50,617,000
+text	rl_bank	1,341,774,000
+text	rl_bank	모바일
+text	rl_bank	2026.06.20 14:08
+text	rl_bank	관리비 자동납부 래미안아파트 관리사무소
+text	rl_bank	6,041,000
+text	rl_bank	1,335,733,000
+text	rl_bank	ATM
+text	rl_bank	2026.07.06 20:09
+text	rl_bank	카드대금 결제 우리카드
+text	rl_bank	17,792,000
+text	rl_bank	1,353,525,000
+text	rl_bank	모바일
+text	rl_bank	2026.12.07 05:47
+text	rl_bank	이체 홍길동
+text	rl_bank	32,703,000
+text	rl_bank	1,386,228,000
+text	rl_bank	2026.08.20 02:26
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	6,361,000
+text	rl_bank	1,379,867,000
+text	rl_bank	인터넷
+text	rl_bank	2026.05.08 23:45
+text	rl_bank	이자
+text	rl_bank	8,395,000
+text	rl_bank	1,371,472,000
+text	rl_bank	강남지점
+text	rl_bank	2026.05.17 05:59
+text	rl_bank	이체 홍길동
+text	rl_bank	8,045,000
+text	rl_bank	1,363,427,000
+text	rl_bank	인터넷
+text	rl_bank	2026.09.21 19:39
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	7,853,000
+text	rl_bank	1,355,574,000
+text	rl_bank	강남지점
+text	rl_bank	2026.12.01 02:17
+text	rl_bank	이자
+text	rl_bank	3,342,000
+text	rl_bank	1,352,232,000
+text	rl_bank	ATM
+text	rl_bank	2026.03.10 11:33
+text	rl_bank	관리비 자동납부 래미안아파트 관리사무소
+text	rl_bank	764,000
+text	rl_bank	1,351,468,000
+text	rl_bank	모바일
+text	rl_bank	2026.08.11 21:46
+text	rl_bank	이체 홍길동
+text	rl_bank	2,268,000
+text	rl_bank	1,349,200,000
+text	rl_bank	2026.10.02 00:30
+text	rl_bank	카드대금 결제 우리카드
+text	rl_bank	2,300,000
+text	rl_bank	1,346,900,000
+text	rl_bank	강남지점
+text	rl_bank	2026.10.21 02:30
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	2,787,000
+text	rl_bank	1,349,687,000
+text	rl_bank	강남지점
+text	rl_bank	2026.02.15 17:23
+text	rl_bank	이체 홍길동
+text	rl_bank	1,187,000
+text	rl_bank	1,348,500,000
+text	rl_bank	인터넷
+text	rl_bank	2026.06.12 02:43
+text	rl_bank	이자
+text	rl_bank	16,980,000
+text	rl_bank	1,365,480,000
+text	rl_bank	인터넷
+text	rl_bank	2026.01.28 15:36
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	54,678,000
+text	rl_bank	1,420,158,000
+text	rl_bank	2026.10.01 19:04
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	49,700,000
+text	rl_bank	1,469,858,000
+text	rl_bank	인터넷
+text	rl_bank	2026.07.24 10:24
+text	rl_bank	이체 홍길동
+text	rl_bank	33,713,000
+text	rl_bank	1,503,571,000
+text	rl_bank	2026.09.03 16:48
+text	rl_bank	관리비 자동납부 래미안아파트 관리사무소
+text	rl_bank	7,580,000
+text	rl_bank	1,495,991,000
+text	rl_bank	인터넷
+text	rl_bank	2026.08.01 07:44
+text	rl_bank	통신요금 자동이체 (주)케이티 12월분
+text	rl_bank	1,438,000
+text	rl_bank	1,494,553,000
+text	rl_bank	ATM
+text	rl_bank	2026.08.09 00:23
+text	rl_bank	카드대금 결제 우리카드
+text	rl_bank	86,525,000
+text	rl_bank	1,581,078,000
+text	rl_bank	모바일
+table	rl_bank	거래일시	적요	출금액	입금액	잔액	메모
+table	rl_bank	2026.02.18 22:40	통신요금 자동이체 (주)케이티 12월분	2,324,000		1,231,676,000	
+table	rl_bank	2026.11.24 19:41	급여		59,375,000	1,291,051,000	
+table	rl_bank	2026.02.02 01:12	급여	8,657,000		1,282,394,000	
+table	rl_bank	2026.06.15 18:53	급여	7,602,000		1,274,792,000	
+table	rl_bank	2026.08.01 21:05	이자	4,820,000		1,269,972,000	강남지점
+table	rl_bank	2026.12.09 10:48	급여	1,364,000		1,268,608,000	
+table	rl_bank	2026.10.25 03:25	통신요금 자동이체 (주)케이티 12월분	1,151,000		1,267,457,000	강남지점
+table	rl_bank	2026.11.01 06:13	통신요금 자동이체 (주)케이티 12월분	277,000		1,267,180,000	ATM
+table	rl_bank	2026.07.03 18:40	급여	6,512,000		1,260,668,000	강남지점
+table	rl_bank	2026.06.01 13:48	통신요금 자동이체 (주)케이티 12월분	5,099,000		1,255,569,000	모바일
+table	rl_bank	2026.01.02 14:51	이자	1,656,000		1,253,913,000	모바일
+table	rl_bank	2026.08.17 06:46	급여		24,693,000	1,278,606,000	ATM
+table	rl_bank	2026.07.14 06:00	카드대금 결제 우리카드		15,271,000	1,293,877,000	
+table	rl_bank	2026.04.06 12:54	관리비 자동납부 래미안아파트 관리사무소	322,000		1,293,555,000	
+table	rl_bank	2026.04.15 08:00	관리비 자동납부 래미안아파트 관리사무소	2,398,000		1,291,157,000	강남지점
+table	rl_bank	2026.02.03 02:13	관리비 자동납부 래미안아파트 관리사무소		50,617,000	1,341,774,000	모바일
+table	rl_bank	2026.06.20 14:08	관리비 자동납부 래미안아파트 관리사무소	6,041,000		1,335,733,000	ATM
+table	rl_bank	2026.07.06 20:09	카드대금 결제 우리카드		17,792,000	1,353,525,000	모바일
+table	rl_bank	2026.12.07 05:47	이체 홍길동		32,703,000	1,386,228,000	
+table	rl_bank	2026.08.20 02:26	통신요금 자동이체 (주)케이티 12월분	6,361,000		1,379,867,000	인터넷
+table	rl_bank	2026.05.08 23:45	이자	8,395,000		1,371,472,000	강남지점
+table	rl_bank	2026.05.17 05:59	이체 홍길동	8,045,000		1,363,427,000	인터넷
+table	rl_bank	2026.09.21 19:39	통신요금 자동이체 (주)케이티 12월분	7,853,000		1,355,574,000	강남지점
+table	rl_bank	2026.12.01 02:17	이자	3,342,000		1,352,232,000	ATM
+table	rl_bank	2026.03.10 11:33	관리비 자동납부 래미안아파트 관리사무소	764,000		1,351,468,000	모바일
+table	rl_bank	2026.08.11 21:46	이체 홍길동	2,268,000		1,349,200,000	
+table	rl_bank	2026.10.02 00:30	카드대금 결제 우리카드	2,300,000		1,346,900,000	강남지점
+table	rl_bank	2026.10.21 02:30	통신요금 자동이체 (주)케이티 12월분		2,787,000	1,349,687,000	강남지점
+table	rl_bank	2026.02.15 17:23	이체 홍길동	1,187,000		1,348,500,000	인터넷
+table	rl_bank	2026.06.12 02:43	이자		16,980,000	1,365,480,000	인터넷
+table	rl_bank	2026.01.28 15:36	통신요금 자동이체 (주)케이티 12월분		54,678,000	1,420,158,000	
+table	rl_bank	2026.10.01 19:04	통신요금 자동이체 (주)케이티 12월분		49,700,000	1,469,858,000	인터넷
+table	rl_bank	2026.07.24 10:24	이체 홍길동		33,713,000	1,503,571,000	
+table	rl_bank	2026.09.03 16:48	관리비 자동납부 래미안아파트 관리사무소	7,580,000		1,495,991,000	인터넷
+table	rl_bank	2026.08.01 07:44	통신요금 자동이체 (주)케이티 12월분	1,438,000		1,494,553,000	ATM
+table	rl_bank	2026.08.09 00:23	카드대금 결제 우리카드		86,525,000	1,581,078,000	모바일
+text	rl_cid	개인정보 12월 2026년 연락처 바랍니다 학생 회의 안내 승인 바랍니다.
+text	rl_cid	12월 일정 집행 교육청 개인정보 확인 안내.
+text	rl_cid	일정 결과 회의 보호자 학생 바랍니다 검토 제출 기한 검토 요청 첨부.
+text	rl_cid	안내 서류 보호자 안내 예산 서류 요청.
+text	rl_cid	예산 회의 계획 검토 담당자 공문 공문 첨부 서류 예산 계획.
+text	rl_cid	요청 제출 바랍니다 확인 계획 서류 바랍니다 수집.
+text	rl_cid	집행 예산 바랍니다 결과 교육청 일정 수집 요청 집행 확인 회의 보호자.
+text	rl_cid	공문 서류 교육청 요청 동의 요청.
+text	rl_cid	수집 학생 교육청 교육청 확인 결과 2026년 변경 수집 수집 신청서 계획.
+text	rl_cid	학생 집행 회의 동의 서류 수집 12월 2026년 회의 변경.
+text	rl_cid	검토 12월 요청 검토 일정 계획 보호자 학생 서류.
+text	rl_cid	교육청 학교 2026년 서류 개인정보 일정 기한 검토 결과 보호자.
+text	rl_cid	서류 교육청 첨부 12월 변경 수집.
+text	rl_cid	12월 개인정보 제출 안내 요청 연락처 학교 제출 학생 첨부.
+text	rl_cid	담당자 바랍니다 안내 서류 공문 2026년.
+text	rl_cid	일정 변경 교육청 연락처 일정 교육청 기한 요청 2026년.
+text	rl_cid	예산 12월 결과 담당자 회의 12월.
+text	rl_cid	집행 승인 학교 확인 계획 담당자 확인 연락처.
+text	rl_cid	계획 서류 집행 변경 승인 첨부 기한 신청서 수집 공문 교육청 회의.
+text	rl_cid	2026년 검토 확인 공문 동의 공문 결과 신청서 개인정보 보호자 연락처 검토.
+text	rl_cid	검토 검토 기한 교육청 담당자 학생 신청서.
+text	rl_cid	안내 수집 결과 요청 집행 학생 회의 일정 학교 보호자.
+text	rl_cid	변경 바랍니다 바랍니다 바랍니다 집행 결과 결과 변경 수집.
+text	rl_cid	변경 학교 첨부 승인 2026년 2026년 승인 검토 첨부 결과 담당자.
+text	rl_cid	첨부 변경 안내 동의 학교 바랍니다 승인 기한 학교.
+text	rl_cid	연락처 교육청 요청 예산 승인 연락처 승인 집행 교육청.
+text	rl_cid	연락처 결과 첨부 요청 승인 안내 계획 학교 제출.
+text	rl_cid	집행 결과 동의 보호자 안내 예산 첨부 동의 교육청 일정 회의.
+text	rl_cid	첨부 요청 서류 공문 학교 요청 계획 바랍니다 교육청 계획.
+text	rl_cid	학생 기한 일정 개인정보 연락처 승인 변경 제출.
+text	rl_cid	승인 개인정보 기한 공문 보호자 첨부 변경 학교 공문 개인정보 결과 공문.
+text	rl_cid	확인 계획 12월 결과 연락처 첨부 회의 교육청 검토 요청 2026년.
+text	rl_cid	담당자 학교 신청서 요청 학생 요청 계획.
+text	rl_cid	안내 개인정보 신청서 2026년 결과 동의 담당자 신청서 일정.
+text	rl_cid	회의 개인정보 공문 계획 집행 첨부 집행.
+text	rl_cid	요청 신청서 회의 서류 보호자 2026년 기한.
+text	rl_cid	보호자 예산 계획 첨부 기한 기한 요청 안내 안내 공문.
+text	rl_cid	12월 12월 수집 보호자 회의 학교 제출 승인 승인.
+text	rl_cid	학교 개인정보 기한 확인 검토 회의 학생 일정 변경 연락처 회의 첨부.
+text	rl_cid	안내 교육청 연락처 교육청 바랍니다 집행 연락처 신청서 계획 12월 안내.
+text	rl_cid	요청 2026년 변경 첨부 첨부 요청 서류 연락처 첨부 검토 변경 담당자.
+text	rl_cid	서류 집행 교육청 서류 제출 회의 확인 2026년 개인정보 첨부 안내.
+text	rl_cid	일정 공문 제출 학교 회의 집행 연락처 연락처 교육청 검토 보호자.
+text	rl_cid	학교 확인 변경 개인정보 제출 연락처 결과.
+text	rl_cid	결과 예산 검토 검토 보호자 공문 승인 승인 보호자 연락처 동의.
+text	rl_cid	제출 검토 집행 집행 확인 안내 보호자.
+text	rl_cid	학생 공문 회의 예산 변경 요청 서류 개인정보 12월.
+text	rl_cid	교육청 확인 신청서 제출 변경 보호자.
+text	rl_cid	검토 수집 2026년 계획 12월 서류 학생 요청 제출 보호자.
+text	rl_cid	공문 회의 변경 교육청 승인 2026년 동의 첨부 연락처.
+text	rl_cid	신청서 보호자 제출 12월 12월 교육청 보호자 요청 학교 개인정보 계획 계획.
+text	rl_cid	확인 교육청 제출 변경 학교 보호자 승인.
+text	rl_cid	신청서 변경 공문 학교 동의 확인 개인정보 담당자 요청.
+text	rl_cid	예산 계획 확인 집행 연락처 보호자 학교 개인정보 수집.
+text	rl_cid	예산 담당자 교육청 확인 12월 기한 요청 일정 안내 서류 승인 담당자.
+text	rl_cid	첨부 결과 개인정보 변경 개인정보 안내 회의 12월 2026년.
+text	rl_cid	바랍니다 바랍니다 연락처 서류 신청서 동의 검토 교육청 결과 개인정보.
+text	rl_cid	바랍니다 수집 예산 보호자 계획 안내 승인.
+text	rl_cid	기한 학교 2026년 확인 첨부 바랍니다 결과 신청서 바랍니다 예산 계획 연락처.
+text	rl_cid	12월 동의 교육청 연락처 변경 신청서 검토 확인 12월 공문.
+text	rl_cid	거래일자
+text	rl_cid	적요
+text	rl_cid	출금
+text	rl_cid	입금
+text	rl_cid	잔액
+text	rl_cid	거래점
+text	rl_cid	2026-12-16
+text	rl_cid	이체 홍길동
+text	rl_cid	12,700
+text	rl_cid	1,487,300
+text	rl_cid	인터넷
+text	rl_cid	2026-04-21
+text	rl_cid	이자
+text	rl_cid	19,200
+text	rl_cid	1,468,100
+text	rl_cid	강남지점
+text	rl_cid	2026-03-19
+text	rl_cid	급여
+text	rl_cid	900
+text	rl_cid	1,467,200
+text	rl_cid	ATM
+text	rl_cid	2026-03-16
+text	rl_cid	이자
+text	rl_cid	19,800
+text	rl_cid	1,447,400
+text	rl_cid	강남지점
+text	rl_cid	2026-02-25
+text	rl_cid	관리비
+text	rl_cid	536,000
+text	rl_cid	1,983,400
+text	rl_cid	ATM
+text	rl_cid	2026-06-08
+text	rl_cid	이자
+text	rl_cid	19,700
+text	rl_cid	1,963,700
+text	rl_cid	인터넷
+text	rl_cid	2026-07-25
+text	rl_cid	통신요금 자동이체
+text	rl_cid	407,000
+text	rl_cid	2,370,700
+text	rl_cid	강남지점
+text	rl_cid	2026-01-18
+text	rl_cid	관리비
+text	rl_cid	4,200
+text	rl_cid	2,366,500
+text	rl_cid	강남지점
+text	rl_cid	2026-01-04
+text	rl_cid	카드결제
+text	rl_cid	13,900
+text	rl_cid	2,352,600
+text	rl_cid	ATM
+text	rl_cid	2026-04-11
+text	rl_cid	이체 홍길동
+text	rl_cid	9,100
+text	rl_cid	2,343,500
+text	rl_cid	모바일
+text	rl_cid	2026-02-24
+text	rl_cid	급여
+text	rl_cid	29,400
+text	rl_cid	2,314,100
+text	rl_cid	인터넷
+text	rl_cid	2026-12-03
+text	rl_cid	이체 홍길동
+text	rl_cid	694,000
+text	rl_cid	3,008,100
+text	rl_cid	모바일
+text	rl_cid	2026-09-06
+text	rl_cid	편의점
+text	rl_cid	896,000
+text	rl_cid	3,904,100
+text	rl_cid	인터넷
+text	rl_cid	2026-06-09
+text	rl_cid	통신요금 자동이체
+text	rl_cid	242,000
+text	rl_cid	4,146,100
+text	rl_cid	강남지점
+text	rl_cid	2026-08-25
+text	rl_cid	편의점
+text	rl_cid	14,400
+text	rl_cid	4,131,700
+text	rl_cid	강남지점
+text	rl_cid	2026-03-18
+text	rl_cid	통신요금 자동이체
+text	rl_cid	588,000
+text	rl_cid	4,719,700
+text	rl_cid	강남지점
+text	rl_cid	2026-03-23
+text	rl_cid	이자
+text	rl_cid	19,000
+text	rl_cid	4,738,700
+text	rl_cid	ATM
+text	rl_cid	2026-10-25
+text	rl_cid	편의점
+text	rl_cid	27,800
+text	rl_cid	4,710,900
+text	rl_cid	모바일
+text	rl_cid	2026-03-28
+text	rl_cid	이자
+text	rl_cid	204,000
+text	rl_cid	4,914,900
+text	rl_cid	강남지점
+text	rl_cid	2026-09-18
+text	rl_cid	통신요금 자동이체
+text	rl_cid	37,000
+text	rl_cid	4,951,900
+text	rl_cid	강남지점
+text	rl_cid	2026-03-08
+text	rl_cid	이자
+text	rl_cid	664,000
+text	rl_cid	5,615,900
+text	rl_cid	인터넷
+text	rl_cid	2026-09-02
+text	rl_cid	카드결제
+text	rl_cid	4,300
+text	rl_cid	5,611,600
+text	rl_cid	모바일
+text	rl_cid	2026-01-09
+text	rl_cid	급여
+text	rl_cid	5,300
+text	rl_cid	5,606,300
+text	rl_cid	ATM
+text	rl_cid	2026-05-17
+text	rl_cid	카드결제
+text	rl_cid	5,400
+text	rl_cid	5,600,900
+text	rl_cid	강남지점
+text	rl_cid	2026-02-20
+text	rl_cid	편의점
+text	rl_cid	5,700
+text	rl_cid	5,595,200
+text	rl_cid	강남지점
+text	rl_cid	2026-06-28
+text	rl_cid	편의점
+text	rl_cid	884,000
+text	rl_cid	6,479,200
+text	rl_cid	강남지점
+text	rl_cid	2026-12-26
+text	rl_cid	통신요금 자동이체
+text	rl_cid	4,700
+text	rl_cid	6,474,500
+text	rl_cid	ATM
+text	rl_cid	2026-01-21
+text	rl_cid	이자
+text	rl_cid	13,800
+text	rl_cid	6,460,700
+text	rl_cid	강남지점
+text	rl_cid	2026-02-25
+text	rl_cid	급여
+text	rl_cid	487,000
+text	rl_cid	6,947,700
+text	rl_cid	강남지점
+text	rl_cid	2026-12-22
+text	rl_cid	편의점
+text	rl_cid	350,000
+text	rl_cid	7,297,700
+text	rl_cid	ATM
+text	rl_cid	2026-08-11
+text	rl_cid	카드결제
+text	rl_cid	221,000
+text	rl_cid	7,518,700
+text	rl_cid	강남지점
+text	rl_cid	2026-09-12
+text	rl_cid	편의점
+text	rl_cid	25,300
+text	rl_cid	7,493,400
+text	rl_cid	모바일
+text	rl_cid	2026-05-03
+text	rl_cid	이자
+text	rl_cid	16,100
+text	rl_cid	7,477,300
+text	rl_cid	ATM
+text	rl_cid	2026-01-27
+text	rl_cid	이자
+text	rl_cid	352,000
+text	rl_cid	7,829,300
+text	rl_cid	ATM
+text	rl_cid	2026-01-17
+text	rl_cid	카드결제
+text	rl_cid	666,000
+text	rl_cid	8,495,300
+text	rl_cid	모바일
+text	rl_cid	2026-11-28
+text	rl_cid	급여
+text	rl_cid	73,000
+text	rl_cid	8,568,300
+text	rl_cid	강남지점
+text	rl_cid	2026-09-24
+text	rl_cid	통신요금 자동이체
+text	rl_cid	718,000
+text	rl_cid	9,286,300
+text	rl_cid	인터넷
+text	rl_cid	2026-05-26
+text	rl_cid	이자
+text	rl_cid	28,300
+text	rl_cid	9,258,000
+text	rl_cid	강남지점
+text	rl_cid	2026-03-14
+text	rl_cid	이체 홍길동
+text	rl_cid	9,700
+text	rl_cid	9,248,300
+text	rl_cid	모바일
+text	rl_cid	2026-12-25
+text	rl_cid	급여
+text	rl_cid	23,900
+text	rl_cid	9,224,400
+text	rl_cid	모바일
+table	rl_cid	거래일자	적요	출금	입금	잔액	거래점
+table	rl_cid	2026-12-16	이체 홍길동	12,700		1,487,300	인터넷
+table	rl_cid	2026-04-21	이자	19,200		1,468,100	강남지점
+table	rl_cid	2026-03-19	급여	900		1,467,200	ATM
+table	rl_cid	2026-03-16	이자	19,800		1,447,400	강남지점
+table	rl_cid	2026-02-25	관리비		536,000	1,983,400	ATM
+table	rl_cid	2026-06-08	이자	19,700		1,963,700	인터넷
+table	rl_cid	2026-07-25	통신요금 자동이체		407,000	2,370,700	강남지점
+table	rl_cid	2026-01-18	관리비	4,200		2,366,500	강남지점
+table	rl_cid	2026-01-04	카드결제	13,900		2,352,600	ATM
+table	rl_cid	2026-04-11	이체 홍길동	9,100		2,343,500	모바일
+table	rl_cid	2026-02-24	급여	29,400		2,314,100	인터넷
+table	rl_cid	2026-12-03	이체 홍길동		694,000	3,008,100	모바일
+table	rl_cid	2026-09-06	편의점		896,000	3,904,100	인터넷
+table	rl_cid	2026-06-09	통신요금 자동이체		242,000	4,146,100	강남지점
+table	rl_cid	2026-08-25	편의점	14,400		4,131,700	강남지점
+table	rl_cid	2026-03-18	통신요금 자동이체		588,000	4,719,700	강남지점
+table	rl_cid	2026-03-23	이자		19,000	4,738,700	ATM
+table	rl_cid	2026-10-25	편의점	27,800		4,710,900	모바일
+table	rl_cid	2026-03-28	이자		204,000	4,914,900	강남지점
+table	rl_cid	2026-09-18	통신요금 자동이체		37,000	4,951,900	강남지점
+table	rl_cid	2026-03-08	이자		664,000	5,615,900	인터넷
+table	rl_cid	2026-09-02	카드결제	4,300		5,611,600	모바일
+table	rl_cid	2026-01-09	급여	5,300		5,606,300	ATM
+table	rl_cid	2026-05-17	카드결제	5,400		5,600,900	강남지점
+table	rl_cid	2026-02-20	편의점	5,700		5,595,200	강남지점
+table	rl_cid	2026-06-28	편의점		884,000	6,479,200	강남지점
+table	rl_cid	2026-12-26	통신요금 자동이체	4,700		6,474,500	ATM
+table	rl_cid	2026-01-21	이자	13,800		6,460,700	강남지점
+table	rl_cid	2026-02-25	급여		487,000	6,947,700	강남지점
+table	rl_cid	2026-12-22	편의점		350,000	7,297,700	ATM
+table	rl_cid	2026-08-11	카드결제		221,000	7,518,700	강남지점
+table	rl_cid	2026-09-12	편의점	25,300		7,493,400	모바일
+table	rl_cid	2026-05-03	이자	16,100		7,477,300	ATM
+table	rl_cid	2026-01-27	이자		352,000	7,829,300	ATM
+table	rl_cid	2026-01-17	카드결제		666,000	8,495,300	모바일
+table	rl_cid	2026-11-28	급여		73,000	8,568,300	강남지점
+table	rl_cid	2026-09-24	통신요금 자동이체		718,000	9,286,300	인터넷
+table	rl_cid	2026-05-26	이자	28,300		9,258,000	강남지점
+table	rl_cid	2026-03-14	이체 홍길동	9,700		9,248,300	모바일
+table	rl_cid	2026-12-25	급여	23,900		9,224,400	모바일
+text	rl_std	Invoice No. 2026-1209 café naïve résumé
+text	rl_std	Total amount: 1,234,567 KRW (fiscal year)
+text	rl_std	The office reviews official documents.
+text	rl_std	Invoice No. 2026-1209 café naïve résumé
+text	rl_std	Total amount: 1,234,567 KRW (fiscal year)
+text	rl_std	The office reviews official documents.
+text	rl_std	Invoice No. 2026-1209 café naïve résumé
+text	rl_std	Total amount: 1,234,567 KRW (fiscal year)
+text	rl_std	The office reviews official documents.
+text	rl_std	Rotated side note
+text	rl_ttf	공문 집행 보호자 공문 서류 2026년 학교.
+text	rl_ttf	일정 학교 동의 예산 검토 결과 연락처 신청서 12월 기한 수집 서류.
+text	rl_ttf	신청서 확인 학생 2026년 12월 교육청 개인정보.
+text	rl_ttf	안내 확인 예산 신청서 계획 수집 확인 개인정보 보호자 요청 학생.
+text	rl_ttf	담당자 회의 계획 학교 신청서 수집 요청 일정 교육청 검토.
+text	rl_ttf	계획 예산 교육청 공문 12월 결과 기한 신청서 12월 담당자 확인.
+text	rl_ttf	첨부 집행 연락처 보호자 연락처 연락처 기한.
+text	rl_ttf	첨부 학교 학교 담당자 일정 담당자 예산 제출.
+text	rl_ttf	제출 학생 일정 12월 학교 12월 결과.
+text	rl_ttf	교육청 동의 변경 확인 요청 검토 승인 결과 회의 보호자 제출 회의.
+text	rl_ttf	확인 2026년 학교 바랍니다 교육청 학생.
+text	rl_ttf	변경 서류 동의 담당자 검토 개인정보 담당자 제출 검토 담당자.
+text	rl_ttf	계획 요청 12월 학생 결과 보호자 연락처 결과 교육청.
+text	rl_ttf	12월 학교 교육청 2026년 결과 2026년 확인 승인 첨부 결과 교육청.
+text	rl_ttf	연락처 서류 집행 예산 확인 회의 기한.
+text	rl_ttf	승인 안내 기한 12월 검토 서류 첨부 동의.
+text	rl_ttf	2026년 확인 연락처 예산 예산 계획 검토 학생 바랍니다 교육청 교육청 12월.
+text	rl_ttf	수집 교육청 변경 2026년 공문 교육청.
+text	rl_ttf	변경 제출 서류 학교 동의 학교 2026년 회의.
+text	rl_ttf	회의 결과 신청서 승인 동의 수집 동의 계획 제출 수집 일정 회의.
+text	rl_ttf	학생 바랍니다 보호자 집행 교육청 제출 검토 변경 예산 결과.
+text	rl_ttf	학교 회의 집행 동의 학교 서류 2026년.
+text	rl_ttf	결과 개인정보 연락처 동의 승인 기한 결과 일정 교육청 교육청 기한 결과.
+text	rl_ttf	학생 서류 담당자 확인 첨부 공문 공문 공문 기한.
+text	rl_ttf	공문 제출 동의 공문 변경 신청서.
+text	rl_ttf	안내 승인 요청 연락처 12월 수집 검토 집행 변경 변경 보호자.
+text	rl_ttf	제출 첨부 2026년 승인 기한 개인정보 첨부 안내.
+text	rl_ttf	회의 연락처 연락처 연락처 서류 제출 공문 바랍니다 결과 첨부.
+text	rl_ttf	확인 확인 변경 12월 보호자 기한 수집 계획 바랍니다 수집 계획.
+text	rl_ttf	서류 담당자 연락처 수집 서류 승인 변경.
+text	rl_ttf	담당자 결과 검토 예산 계획 담당자 바랍니다 첨부 집행.
+text	rl_ttf	12월 기한 담당자 담당자 공문 담당자 검토.
+text	rl_ttf	서류 일정 집행 예산 서류 확인.
+text	rl_ttf	학교 서류 바랍니다 12월 공문 학생 회의 결과 확인.
+text	rl_ttf	교육청 안내 확인 보호자 요청 확인 일정 보호자.
+text	rl_ttf	첨부 첨부 보호자 공문 동의 승인 결과 12월.
+text	rl_ttf	서류 안내 회의 기한 집행 계획 요청 집행 보호자 검토 회의.
+text	rl_ttf	예산 12월 학생 12월 집행 서류 집행 동의 서류 집행 수집 첨부.
+text	rl_ttf	2026년 요청 확인 기한 요청 학생 2026년 12월 첨부 요청 연락처 확인.
+text	rl_ttf	신청서 승인 12월 예산 검토 2026년 결과 회의 2026년 계획 검토.
+text	rl_ttf	동의 공문 바랍니다 보호자 변경 예산.
+text	rl_ttf	2026년 일정 일정 집행 제출 검토 요청 일정.
+text	rl_ttf	안내 집행 담당자 서류 신청서 공문.
+text	rl_ttf	서류 집행 12월 회의 변경 예산 일정 수집 기한 검토 확인.
+text	rl_ttf	신청서 수집 동의 기한 담당자 교육청 보호자 결과.
+text	rl_ttf	결과 연락처 보호자 보호자 검토 검토 학교 공문 개인정보 계획 기한.
+text	rl_ttf	서류 확인 공문 결과 연락처 보호자 신청서 수집.
+text	rl_ttf	학교 담당자 계획 공문 학교 교육청 2026년 기한 제출 학교.
+text	rl_ttf	연락처 서류 예산 결과 신청서 첨부 담당자 집행 변경.
+text	rl_ttf	담당자 보호자 첨부 요청 결과 변경 보호자 수집 승인.
+text	rl_ttf	공문 계획 보호자 2026년 공문 학교.
+text	rl_ttf	회의 2026년 신청서 담당자 예산 제출 검토.
+text	rl_ttf	교육청 공문 집행 서류 서류 서류 기한 예산 서류.
+text	rl_ttf	일정 집행 결과 연락처 2026년 검토 확인 검토 12월 계획 결과 회의.
+text	rl_ttf	개인정보 변경 요청 집행 승인 개인정보.
+text	rl_ttf	2026년 기한 기한 제출 승인 교육청.
+text	rl_ttf	2026년 보호자 제출 보호자 제출 결과.
+text	rl_ttf	담당자 개인정보 첨부 변경 안내 신청서 제출 동의.
+text	rl_ttf	첨부 2026년 보호자 공문 2026년 보호자.
+text	rl_ttf	바랍니다 변경 학교 담당자 서류 승인 학생 집행 개인정보 바랍니다 바랍니다.
+text	rl_ttf	거래일자
+text	rl_ttf	적요
+text	rl_ttf	출금
+text	rl_ttf	입금
+text	rl_ttf	잔액
+text	rl_ttf	거래점
+text	rl_ttf	2026-04-24
+text	rl_ttf	통신요금 자동이체
+text	rl_ttf	723,000
+text	rl_ttf	2,223,000
+text	rl_ttf	강남지점
+text	rl_ttf	2026-06-17
+text	rl_ttf	통신요금 자동이체
+text	rl_ttf	690,000
+text	rl_ttf	2,913,000
+text	rl_ttf	모바일
+text	rl_ttf	2026-09-09
+text	rl_ttf	통신요금 자동이체
+text	rl_ttf	212,000
+text	rl_ttf	3,125,000
+text	rl_ttf	ATM
+text	rl_ttf	2026-03-28
+text	rl_ttf	관리비
+text	rl_ttf	29,200
+text	rl_ttf	3,095,800
+text	rl_ttf	인터넷
+text	rl_ttf	2026-12-16
+text	rl_ttf	통신요금 자동이체
+text	rl_ttf	22,600
+text	rl_ttf	3,073,200
+text	rl_ttf	ATM
+text	rl_ttf	2026-06-10
+text	rl_ttf	이자
+text	rl_ttf	2,200
+text	rl_ttf	3,071,000
+text	rl_ttf	강남지점
+text	rl_ttf	2026-09-08
+text	rl_ttf	통신요금 자동이체
+text	rl_ttf	18,600
+text	rl_ttf	3,052,400
+text	rl_ttf	모바일
+text	rl_ttf	2026-08-25
+text	rl_ttf	관리비
+text	rl_ttf	28,600
+text	rl_ttf	3,023,800
+text	rl_ttf	강남지점
+text	rl_ttf	2026-05-25
+text	rl_ttf	이자
+text	rl_ttf	5,900
+text	rl_ttf	3,017,900
+text	rl_ttf	인터넷
+text	rl_ttf	2026-10-07
+text	rl_ttf	이체 홍길동
+text	rl_ttf	24,800
+text	rl_ttf	2,993,100
+text	rl_ttf	강남지점
+text	rl_ttf	2026-01-03
+text	rl_ttf	카드결제
+text	rl_ttf	14,000
+text	rl_ttf	2,979,100
+text	rl_ttf	ATM
+text	rl_ttf	2026-09-15
+text	rl_ttf	카드결제
+text	rl_ttf	410,000
+text	rl_ttf	3,389,100
+text	rl_ttf	ATM
+text	rl_ttf	2026-03-08
+text	rl_ttf	통신요금 자동이체
+text	rl_ttf	29,200
+text	rl_ttf	3,359,900
+text	rl_ttf	ATM
+text	rl_ttf	2026-09-08
+text	rl_ttf	급여
+text	rl_ttf	6,500
+text	rl_ttf	3,353,400
+text	rl_ttf	모바일
+text	rl_ttf	2026-11-16
+text	rl_ttf	카드결제
+text	rl_ttf	103,000
+text	rl_ttf	3,456,400
+text	rl_ttf	강남지점
+text	rl_ttf	2026-09-15
+text	rl_ttf	통신요금 자동이체
+text	rl_ttf	674,000
+text	rl_ttf	4,130,400
+text	rl_ttf	강남지점
+text	rl_ttf	2026-12-24
+text	rl_ttf	관리비
+text	rl_ttf	666,000
+text	rl_ttf	4,796,400
+text	rl_ttf	강남지점
+text	rl_ttf	2026-02-24
+text	rl_ttf	이체 홍길동
+text	rl_ttf	849,000
+text	rl_ttf	5,645,400
+text	rl_ttf	ATM
+text	rl_ttf	2026-02-23
+text	rl_ttf	통신요금 자동이체
+text	rl_ttf	400
+text	rl_ttf	5,645,000
+text	rl_ttf	ATM
+text	rl_ttf	2026-09-17
+text	rl_ttf	이체 홍길동
+text	rl_ttf	22,300
+text	rl_ttf	5,622,700
+text	rl_ttf	ATM
+text	rl_ttf	2026-09-24
+text	rl_ttf	카드결제
+text	rl_ttf	682,000
+text	rl_ttf	6,304,700
+text	rl_ttf	ATM
+text	rl_ttf	2026-08-02
+text	rl_ttf	카드결제
+text	rl_ttf	522,000
+text	rl_ttf	6,826,700
+text	rl_ttf	ATM
+text	rl_ttf	2026-02-24
+text	rl_ttf	급여
+text	rl_ttf	860,000
+text	rl_ttf	7,686,700
+text	rl_ttf	인터넷
+text	rl_ttf	2026-01-14
+text	rl_ttf	관리비
+text	rl_ttf	24,600
+text	rl_ttf	7,662,100
+text	rl_ttf	모바일
+text	rl_ttf	2026-05-06
+text	rl_ttf	급여
+text	rl_ttf	563,000
+text	rl_ttf	8,225,100
+text	rl_ttf	강남지점
+text	rl_ttf	2026-12-21
+text	rl_ttf	급여
+text	rl_ttf	22,900
+text	rl_ttf	8,202,200
+text	rl_ttf	인터넷
+text	rl_ttf	2026-05-28
+text	rl_ttf	카드결제
+text	rl_ttf	15,800
+text	rl_ttf	8,186,400
+text	rl_ttf	인터넷
+text	rl_ttf	2026-07-06
+text	rl_ttf	급여
+text	rl_ttf	546,000
+text	rl_ttf	8,732,400
+text	rl_ttf	인터넷
+text	rl_ttf	2026-05-24
+text	rl_ttf	급여
+text	rl_ttf	8,400
+text	rl_ttf	8,724,000
+text	rl_ttf	인터넷
+text	rl_ttf	2026-11-27
+text	rl_ttf	급여
+text	rl_ttf	19,400
+text	rl_ttf	8,704,600
+text	rl_ttf	모바일
+text	rl_ttf	2026-05-12
+text	rl_ttf	급여
+text	rl_ttf	23,900
+text	rl_ttf	8,680,700
+text	rl_ttf	강남지점
+text	rl_ttf	2026-06-18
+text	rl_ttf	편의점
+text	rl_ttf	598,000
+text	rl_ttf	9,278,700
+text	rl_ttf	ATM
+text	rl_ttf	2026-05-13
+text	rl_ttf	카드결제
+text	rl_ttf	603,000
+text	rl_ttf	9,881,700
+text	rl_ttf	강남지점
+text	rl_ttf	2026-02-11
+text	rl_ttf	이체 홍길동
+text	rl_ttf	822,000
+text	rl_ttf	10,703,700
+text	rl_ttf	ATM
+text	rl_ttf	2026-06-20
+text	rl_ttf	편의점
+text	rl_ttf	2,600
+text	rl_ttf	10,701,100
+text	rl_ttf	모바일
+text	rl_ttf	2026-07-14
+text	rl_ttf	이체 홍길동
+text	rl_ttf	685,000
+text	rl_ttf	11,386,100
+text	rl_ttf	모바일
+text	rl_ttf	2026-02-13
+text	rl_ttf	급여
+text	rl_ttf	674,000
+text	rl_ttf	12,060,100
+text	rl_ttf	인터넷
+text	rl_ttf	2026-11-07
+text	rl_ttf	급여
+text	rl_ttf	872,000
+text	rl_ttf	12,932,100
+text	rl_ttf	인터넷
+text	rl_ttf	2026-07-13
+text	rl_ttf	이자
+text	rl_ttf	4,300
+text	rl_ttf	12,927,800
+text	rl_ttf	모바일
+text	rl_ttf	2026-05-09
+text	rl_ttf	카드결제
+text	rl_ttf	3,300
+text	rl_ttf	12,924,500
+text	rl_ttf	인터넷
+table	rl_ttf	거래일자	적요	출금	입금	잔액	거래점
+table	rl_ttf	2026-04-24	통신요금 자동이체		723,000	2,223,000	강남지점
+table	rl_ttf	2026-06-17	통신요금 자동이체		690,000	2,913,000	모바일
+table	rl_ttf	2026-09-09	통신요금 자동이체		212,000	3,125,000	ATM
+table	rl_ttf	2026-03-28	관리비	29,200		3,095,800	인터넷
+table	rl_ttf	2026-12-16	통신요금 자동이체	22,600		3,073,200	ATM
+table	rl_ttf	2026-06-10	이자	2,200		3,071,000	강남지점
+table	rl_ttf	2026-09-08	통신요금 자동이체	18,600		3,052,400	모바일
+table	rl_ttf	2026-08-25	관리비	28,600		3,023,800	강남지점
+table	rl_ttf	2026-05-25	이자	5,900		3,017,900	인터넷
+table	rl_ttf	2026-10-07	이체 홍길동	24,800		2,993,100	강남지점
+table	rl_ttf	2026-01-03	카드결제	14,000		2,979,100	ATM
+table	rl_ttf	2026-09-15	카드결제		410,000	3,389,100	ATM
+table	rl_ttf	2026-03-08	통신요금 자동이체	29,200		3,359,900	ATM
+table	rl_ttf	2026-09-08	급여	6,500		3,353,400	모바일
+table	rl_ttf	2026-11-16	카드결제		103,000	3,456,400	강남지점
+table	rl_ttf	2026-09-15	통신요금 자동이체		674,000	4,130,400	강남지점
+table	rl_ttf	2026-12-24	관리비		666,000	4,796,400	강남지점
+table	rl_ttf	2026-02-24	이체 홍길동		849,000	5,645,400	ATM
+table	rl_ttf	2026-02-23	통신요금 자동이체	400		5,645,000	ATM
+table	rl_ttf	2026-09-17	이체 홍길동	22,300		5,622,700	ATM
+table	rl_ttf	2026-09-24	카드결제		682,000	6,304,700	ATM
+table	rl_ttf	2026-08-02	카드결제		522,000	6,826,700	ATM
+table	rl_ttf	2026-02-24	급여		860,000	7,686,700	인터넷
+table	rl_ttf	2026-01-14	관리비	24,600		7,662,100	모바일
+table	rl_ttf	2026-05-06	급여		563,000	8,225,100	강남지점
+table	rl_ttf	2026-12-21	급여	22,900		8,202,200	인터넷
+table	rl_ttf	2026-05-28	카드결제	15,800		8,186,400	인터넷
+table	rl_ttf	2026-07-06	급여		546,000	8,732,400	인터넷
+table	rl_ttf	2026-05-24	급여	8,400		8,724,000	인터넷
+table	rl_ttf	2026-11-27	급여	19,400		8,704,600	모바일
+table	rl_ttf	2026-05-12	급여	23,900		8,680,700	강남지점
+table	rl_ttf	2026-06-18	편의점		598,000	9,278,700	ATM
+table	rl_ttf	2026-05-13	카드결제		603,000	9,881,700	강남지점
+table	rl_ttf	2026-02-11	이체 홍길동		822,000	10,703,700	ATM
+table	rl_ttf	2026-06-20	편의점	2,600		10,701,100	모바일
+table	rl_ttf	2026-07-14	이체 홍길동		685,000	11,386,100	모바일
+table	rl_ttf	2026-02-13	급여		674,000	12,060,100	인터넷
+table	rl_ttf	2026-11-07	급여		872,000	12,932,100	인터넷
+table	rl_ttf	2026-07-13	이자	4,300		12,927,800	모바일
+table	rl_ttf	2026-05-09	카드결제	3,300		12,924,500	인터넷
+text	rotated	First line as shown
+text	rotated	Second line as shown
+text	rotated	Third line as shown
+order	rotated	First line as shown	Second line as shown	Third line as shown
+scanned	scanned	1	2

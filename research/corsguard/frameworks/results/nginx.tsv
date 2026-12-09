@@ -1,0 +1,199 @@
+# framework	nginx
+# versions	nginx nginx/1.24.0 (Ubuntu)
+# config	nginx-enable-cors-org	"location / {\n    if ($request_method = 'OPTIONS') {\n        add_header 'Access-Control-Allow-Origin' '*';\n        add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS';\n        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range';\n        add_header 'Access-Control-Max-Age' 1728000;\n        add_header 'Content-Type' 'text/plain; charset=utf-8';\n        add_header 'Content-Length' 0;\n        return 204;\n    }\n    if ($request_method = 'POST') {\n        add_header 'Access-Control-Allow-Origin' '*' always;\n        add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;\n        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range' always;\n        add_header 'Access-Control-Expose-Headers' 'Content-Length,Content-Range' always;\n    }\n    if ($request_method = 'GET') {\n        add_header 'Access-Control-Allow-Origin' '*' always;\n        add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;\n        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range' always;\n        add_header 'Access-Control-Expose-Headers' 'Content-Length,Content-Range' always;\n    }\n    proxy_pass http://app;\n    \n}"
+# config	nginx-reflect-creds	"location / {\n    add_header Access-Control-Allow-Origin $http_origin always;\n    add_header Access-Control-Allow-Credentials true always;\n    add_header Access-Control-Allow-Methods 'GET, POST, PUT, DELETE, PATCH, OPTIONS' always;\n    add_header Access-Control-Allow-Headers $http_access_control_request_headers always;\n    if ($request_method = OPTIONS) {\n        return 204;\n    }\n    proxy_pass http://app;\n    \n}"
+# config	nginx-map-allowlist	"map $http_origin $cors_origin {\n    default \"\";\n    \"https://app.example\" $http_origin;\n    \"~^https://.+\\.example\\.com$\" $http_origin;\n}\n\nlocation / {\n    add_header Access-Control-Allow-Origin $cors_origin always;\n    add_header Access-Control-Allow-Credentials true always;\n    add_header Vary Origin always;\n    if ($request_method = OPTIONS) {\n        add_header Access-Control-Allow-Origin $cors_origin always;\n        add_header Access-Control-Allow-Credentials true always;\n        add_header Access-Control-Allow-Methods 'GET, POST, PUT, DELETE, PATCH' always;\n        add_header Access-Control-Allow-Headers 'Content-Type, Authorization' always;\n        add_header Access-Control-Max-Age 600 always;\n        add_header Vary Origin always;\n        return 204;\n    }\n    proxy_pass http://app;\n    \n}"
+# config	nginx-no-always	"location / {\n    add_header Access-Control-Allow-Origin https://app.example;\n    add_header Vary Origin;\n    proxy_pass http://app;\n    \n}"
+# config	nginx-inherit	"server {\n    add_header Access-Control-Allow-Origin * always;\n    add_header Access-Control-Allow-Methods 'GET, POST, PUT, DELETE, PATCH' always;\n    \nlocation / {\n    add_header X-Frame-Options DENY always;\n    proxy_pass http://app;\n    \n}"
+# config	nginx-proxy-dup	"location / {\n    add_header Access-Control-Allow-Origin * always;\n    proxy_pass http://app_cors;\n    \n}"
+# config	nginx-proxy-hide	"location / {\n    proxy_hide_header Access-Control-Allow-Origin;\n    add_header Access-Control-Allow-Origin * always;\n    proxy_pass http://app_cors;\n    \n}"
+config	request	status	handler	acao	acac	acam	acah	aceh	acma	acapn	vary
+nginx-enable-cors-org	get-none	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-app	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-evil	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-null	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-app-cookie	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-evil-cookie	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-sub	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-sub2	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-suffix	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-nodot	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-http-sub	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	post-app-json	200	hit	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-app-404	404	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	get-app-500	500	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	Content-Length,Content-Range	-	-	-
+nginx-enable-cors-org	pf-app-put	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-app-post-ct	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-app-get-auth	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-app-delete-custom	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-app-patch-lower	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-evil-put	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-null-put	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-sub-put	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-suffix-put	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-app-pna	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-app-404	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	opt-app-noacrm	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-enable-cors-org	pf-none-put	204	-	*	-	GET, POST, OPTIONS	DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range	-	1728000	-	-
+nginx-reflect-creds	get-none	200	hit	-	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-app	200	hit	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-evil	200	hit	https://evil.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-null	200	hit	null	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-app-cookie	200	hit	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-evil-cookie	200	hit	https://evil.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-sub	200	hit	https://a.example.com	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-sub2	200	hit	https://a.b.example.com	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-suffix	200	hit	https://a.example.com.evil.net	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-nodot	200	hit	https://evilexample.com	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-http-sub	200	hit	http://a.example.com	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	post-app-json	200	hit	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-app-404	404	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	get-app-500	500	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	pf-app-put	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	pf-app-post-ct	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	content-type	-	-	-	-
+nginx-reflect-creds	pf-app-get-auth	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	authorization	-	-	-	-
+nginx-reflect-creds	pf-app-delete-custom	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	content-type,x-custom	-	-	-	-
+nginx-reflect-creds	pf-app-patch-lower	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	pf-evil-put	204	-	https://evil.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	pf-null-put	204	-	null	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	pf-sub-put	204	-	https://a.example.com	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	pf-suffix-put	204	-	https://a.example.com.evil.net	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	pf-app-pna	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	pf-app-404	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	opt-app-noacrm	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-reflect-creds	pf-none-put	204	-	-	true	GET, POST, PUT, DELETE, PATCH, OPTIONS	-	-	-	-	-
+nginx-map-allowlist	get-none	200	hit	-	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-app	200	hit	https://app.example	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-evil	200	hit	-	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-null	200	hit	-	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-evil-cookie	200	hit	-	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-sub	200	hit	https://a.example.com	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-sub2	200	hit	https://a.b.example.com	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-suffix	200	hit	-	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-nodot	200	hit	-	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-http-sub	200	hit	-	true	-	-	-	-	-	Origin
+nginx-map-allowlist	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin
+nginx-map-allowlist	get-app-500	500	-	https://app.example	true	-	-	-	-	-	Origin
+nginx-map-allowlist	pf-app-put	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-app-post-ct	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-app-get-auth	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-app-delete-custom	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-app-patch-lower	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-evil-put	204	-	-	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-null-put	204	-	-	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-sub-put	204	-	https://a.example.com	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-suffix-put	204	-	-	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-app-pna	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-app-404	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	opt-app-noacrm	204	-	https://app.example	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-map-allowlist	pf-none-put	204	-	-	true	GET, POST, PUT, DELETE, PATCH	Content-Type, Authorization	-	600	-	Origin
+nginx-no-always	get-none	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-evil	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-null	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-evil-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-sub	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-sub2	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-suffix	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-nodot	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-http-sub	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin
+nginx-no-always	get-app-404	404	-	-	-	-	-	-	-	-	-
+nginx-no-always	get-app-500	500	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-app-put	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-app-post-ct	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-app-get-auth	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-app-delete-custom	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-app-patch-lower	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-evil-put	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-null-put	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-sub-put	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-suffix-put	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-app-pna	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-app-404	404	-	-	-	-	-	-	-	-	-
+nginx-no-always	opt-app-noacrm	405	-	-	-	-	-	-	-	-	-
+nginx-no-always	pf-none-put	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	get-none	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-app	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-evil	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-null	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-app-cookie	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-evil-cookie	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-sub	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-sub2	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-suffix	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-nodot	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-http-sub	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	post-app-json	200	hit	-	-	-	-	-	-	-	-
+nginx-inherit	get-app-404	404	-	-	-	-	-	-	-	-	-
+nginx-inherit	get-app-500	500	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-app-put	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-app-post-ct	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-app-get-auth	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-app-delete-custom	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-app-patch-lower	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-evil-put	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-null-put	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-sub-put	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-suffix-put	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-app-pna	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-app-404	404	-	-	-	-	-	-	-	-	-
+nginx-inherit	opt-app-noacrm	405	-	-	-	-	-	-	-	-	-
+nginx-inherit	pf-none-put	405	-	-	-	-	-	-	-	-	-
+nginx-proxy-dup	get-none	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-app	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-evil	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-null	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-app-cookie	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-evil-cookie	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-sub	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-sub2	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-suffix	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-nodot	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-http-sub	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	post-app-json	200	hit	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-app-404	404	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	get-app-500	500	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-app-put	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-app-post-ct	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-app-get-auth	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-app-delete-custom	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-app-patch-lower	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-evil-put	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-null-put	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-sub-put	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-suffix-put	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-app-pna	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-app-404	404	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	opt-app-noacrm	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-dup	pf-none-put	405	-	* | *	-	-	-	-	-	-	-
+nginx-proxy-hide	get-none	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-app	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-evil	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-null	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-app-cookie	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-evil-cookie	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-sub	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-sub2	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-suffix	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-nodot	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-http-sub	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	post-app-json	200	hit	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-app-404	404	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	get-app-500	500	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-app-put	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-app-post-ct	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-app-get-auth	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-app-delete-custom	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-app-patch-lower	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-evil-put	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-null-put	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-sub-put	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-suffix-put	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-app-pna	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-app-404	404	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	opt-app-noacrm	405	-	*	-	-	-	-	-	-	-
+nginx-proxy-hide	pf-none-put	405	-	*	-	-	-	-	-	-	-

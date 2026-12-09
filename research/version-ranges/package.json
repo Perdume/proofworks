@@ -1,0 +1,7 @@
+{
+  "name": "version-ranges-oracle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "npm range oracle for the version-ranges skill",
+  "dependencies": { "semver": "7.8.6" }
+}

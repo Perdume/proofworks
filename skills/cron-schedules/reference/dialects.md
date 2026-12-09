@@ -30,7 +30,7 @@ syntax is the same family, but cronspec's results are verified against cronie on
 Seconds come first, one of the two day fields must be `?`, and weekday 1 is Sunday:
 
 ```console
-$ cronspec explain -d quartz '0 0 12 ? * 2-6'
+$ proofkit cronspec explain -d quartz '0 0 12 ? * 2-6'
 dialect   quartz (Quartz 2.5.2 org.quartz.CronExpression, checked against the library)
 second    0
 minute    0
@@ -40,7 +40,7 @@ days      DowOnly
 dom
 dow       Mon,Tue,Wed,Thu,Fri
 dst       skip/late (fixed-time job)
-$ cronspec lint -d quartz --from 2026-01-01T00:00:00Z '0 0 9 * * 1'
+$ proofkit cronspec lint -d quartz --from 2026-01-01T00:00:00Z '0 0 9 * * 1'
 0 0 9 * * 1
   error[rejected] quartz rejects it: exactly one of day-of-month and day-of-week must be '?'
 ```
@@ -50,15 +50,15 @@ Copying `2-6` unchanged moves the job from Monday-Friday to Tuesday-Saturday (20
 a Thursday):
 
 ```console
-$ cronspec next -d quartz --from 2026-01-01T00:00:00Z -n 3 '0 0 12 ? * 2-6'
+$ proofkit cronspec next -d quartz --from 2026-01-01T00:00:00Z -n 3 '0 0 12 ? * 2-6'
 2026-01-01T12:00:00Z  2026-01-01T12:00:00+00:00
 2026-01-02T12:00:00Z  2026-01-02T12:00:00+00:00
 2026-01-05T12:00:00Z  2026-01-05T12:00:00+00:00
-$ cronspec next -d cronie --from 2026-01-01T00:00:00Z -n 3 '0 12 * * 2-6'
+$ proofkit cronspec next -d cronie --from 2026-01-01T00:00:00Z -n 3 '0 12 * * 2-6'
 2026-01-01T12:00:00Z  2026-01-01T12:00:00+00:00
 2026-01-02T12:00:00Z  2026-01-02T12:00:00+00:00
 2026-01-03T12:00:00Z  2026-01-03T12:00:00+00:00
-$ cronspec next -d cronie --from 2026-01-01T00:00:00Z -n 3 '0 12 * * MON-FRI'
+$ proofkit cronspec next -d cronie --from 2026-01-01T00:00:00Z -n 3 '0 12 * * MON-FRI'
 2026-01-01T12:00:00Z  2026-01-01T12:00:00+00:00
 2026-01-02T12:00:00Z  2026-01-02T12:00:00+00:00
 2026-01-05T12:00:00Z  2026-01-05T12:00:00+00:00
@@ -69,7 +69,7 @@ above. `L` (last day), `W` (nearest weekday) and `#` (nth weekday) have no cront
 equivalent: `0 0 8 ? * 2#1` is the first Monday of the month.
 
 ```console
-$ cronspec next -d quartz --from 2026-01-01T00:00:00Z -n 2 '0 0 8 ? * 2#1'
+$ proofkit cronspec next -d quartz --from 2026-01-01T00:00:00Z -n 2 '0 0 8 ? * 2#1'
 2026-01-05T08:00:00Z  2026-01-05T08:00:00+00:00
 2026-02-02T08:00:00Z  2026-02-02T08:00:00+00:00
 ```
@@ -111,10 +111,10 @@ Six fields, minutes first and **year last**, `cron(...)` around them in the API,
 one of the two day fields must be `?`:
 
 ```console
-$ cronspec next -d aws --from 2026-01-01T00:00:00Z -n 2 'cron(0 9 ? * MON-FRI *)'
+$ proofkit cronspec next -d aws --from 2026-01-01T00:00:00Z -n 2 'cron(0 9 ? * MON-FRI *)'
 2026-01-01T09:00:00Z  2026-01-01T09:00:00+00:00
 2026-01-02T09:00:00Z  2026-01-02T09:00:00+00:00
-$ cronspec lint -d aws --from 2026-01-01T00:00:00Z 'cron(0 9 * * 2 *)'
+$ proofkit cronspec lint -d aws --from 2026-01-01T00:00:00Z 'cron(0 9 * * 2 *)'
 cron(0 9 * * 2 *)
   error[rejected] aws rejects it: exactly one of day-of-month and day-of-week must be '?'
 ```
@@ -122,7 +122,7 @@ cron(0 9 * * 2 *)
 A six-field line is ambiguous between Quartz and AWS; lint says how each reads it:
 
 ```console
-$ cronspec lint -d quartz,aws --from 2026-01-01T00:00:00Z '0 9 ? * MON-FRI *'
+$ proofkit cronspec lint -d quartz,aws --from 2026-01-01T00:00:00Z '0 9 ? * MON-FRI *'
 0 9 ? * MON-FRI *
   warning[rejected] quartz rejects it: hour field: '?' only in day-of-month or day-of-week
   warning[field-shift] 6 fields: Quartz reads `seconds minutes hours day month weekday`, AWS reads `minutes hours day month weekday year`
@@ -132,10 +132,10 @@ Daylight saving, as documented: a run in the skipped hour is skipped, and a run 
 repeated hour runs once, in the second pass. In Los Angeles in 2026:
 
 ```console
-$ cronspec next -d aws -z America/Los_Angeles --from 2026-03-07T00:00:00Z -n 2 'cron(30 2 * * ? *)'
+$ proofkit cronspec next -d aws -z America/Los_Angeles --from 2026-03-07T00:00:00Z -n 2 'cron(30 2 * * ? *)'
 2026-03-07T10:30:00Z  2026-03-07T02:30:00-08:00
 2026-03-09T09:30:00Z  2026-03-09T02:30:00-07:00
-$ cronspec next -d aws -z America/Los_Angeles --from 2026-11-01T00:00:00Z -n 2 'cron(30 1 * * ? *)'
+$ proofkit cronspec next -d aws -z America/Los_Angeles --from 2026-11-01T00:00:00Z -n 2 'cron(30 1 * * ? *)'
 2026-11-01T09:30:00Z  2026-11-01T01:30:00-08:00
 2026-11-02T09:30:00Z  2026-11-02T01:30:00-08:00
 ```

@@ -325,6 +325,12 @@ impl Verifier {
         if is_link && link.is_empty() {
             return Err(at(Rule::EmptyLinkTarget));
         }
+        // node-tar 7 checks a link's target from the header field alone (it
+        // decodes the field after applying pax and K), drops the member if the
+        // field is empty and hands its pending path and target to the next one.
+        if is_link && h.linkname.is_empty() {
+            return Err(Ambiguity::field(Rule::EmptyLinkTarget, off, Field::Linkname));
+        }
         if !is_link && !link.is_empty() {
             return Err(at(Rule::LinkOnNonLink));
         }

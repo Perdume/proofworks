@@ -2,6 +2,8 @@
 //!
 //! Every offset is checked; directories are visited at most once and at most
 //! [`MAX_IFDS`] of them, so cycles and hostile counts cost nothing.
+use crate::{Taken, TakenTag};
+use alloc::string::String;
 use alloc::vec::Vec;
 
 const MAX_IFDS: usize = 16;
@@ -18,8 +20,11 @@ const TAG_THUMB_LEN: u16 = 0x0202;
 const TAG_STRIP_OFFSETS: u16 = 0x0111;
 
 /// What a photo tool needs from EXIF.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Facts {
+    pub taken: Option<Taken>,
+    pub make: Option<String>,
+    pub model: Option<String>,
     pub orientation: Option<u16>,
     /// (x, y) dots per unit and the unit (1 none, 2 inch, 3 cm; absent = 2).
     pub resolution: Option<(f64, f64, u16)>,
@@ -181,6 +186,9 @@ impl<'a> Tiff<'a> {
                                             }
                                         }
                                     }
+                                    if w.exif.is_none() {
+                                        w.exif = Some((p, ses.clone()));
+                                    }
                                     w.others.push((p, ses));
                                 }
                             }
@@ -239,8 +247,122 @@ impl<'a> Tiff<'a> {
                 f.gps_pos = Some((if s { -lat } else { lat }, if w_ { -lon } else { lon }));
             }
         }
+        let none: &[Entry] = &[];
+        let ifd0 = w.ifd0.as_ref().map_or(none, |x| &x.1[..]);
+        let exif = w.exif.as_ref().map_or(none, |x| &x.1[..]);
+        let text = |dirs: [&[Entry]; 2], tag: u16| -> Option<&'a [u8]> {
+            dirs.iter().find_map(|es| es.iter().find(|e| e.tag == tag).and_then(|e| self.ascii(e)))
+        };
+        f.make = text([ifd0, exif], 0x010F).and_then(name);
+        f.model = text([ifd0, exif], 0x0110).and_then(name);
+        // the first readable of DateTimeOriginal, DateTimeDigitized, DateTime, each with its
+        // own OffsetTime* and SubSecTime* partner
+        for (tag, off, sub, which) in [
+            (0x9003, 0x9011, 0x9291, TakenTag::DateTimeOriginal),
+            (0x9004, 0x9012, 0x9292, TakenTag::DateTimeDigitized),
+            (0x0132, 0x9010, 0x9290, TakenTag::DateTime),
+        ] {
+            let dirs = if tag == 0x0132 { [ifd0, exif] } else { [exif, ifd0] };
+            let Some((year, month, day, hour, minute, second)) = text(dirs, tag).and_then(datetime) else { continue };
+            f.taken = Some(Taken {
+                year,
+                month,
+                day,
+                hour,
+                minute,
+                second,
+                subsec_ms: text([exif, ifd0], sub).and_then(subsec),
+                offset_min: text([exif, ifd0], off).and_then(offset),
+                tag: which,
+            });
+            break;
+        }
         f
     }
+
+    /// ASCII (or byte / undefined) value bytes, as stored.
+    fn ascii(&self, e: &Entry) -> Option<&'a [u8]> {
+        if !matches!(e.typ, 1 | 2 | 7) || e.count == 0 {
+            return None;
+        }
+        self.value(e)
+    }
+}
+
+/// Up to the first NUL, without surrounding white space.
+fn text_part(b: &[u8]) -> &[u8] {
+    let b = &b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())];
+    b.trim_ascii()
+}
+
+/// Make / Model: text up to the first NUL, trimmed; `None` when empty.
+fn name(b: &[u8]) -> Option<String> {
+    let t = text_part(b);
+    if t.is_empty() { None } else { Some(String::from_utf8_lossy(t).into_owned()) }
+}
+
+fn digits(b: &[u8]) -> Option<u32> {
+    if b.is_empty() || !b.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    Some(b.iter().fold(0u32, |a, &c| a.saturating_mul(10).saturating_add((c - b'0') as u32)))
+}
+
+fn days_in_month(y: u16, m: u8) -> u8 {
+    match m {
+        4 | 6 | 9 | 11 => 30,
+        2 if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 => 29,
+        2 => 28,
+        _ => 31,
+    }
+}
+
+/// `YYYY:MM:DD HH:MM:SS` (then only NUL or spaces), a real calendar date and time;
+/// `0000:00:00 00:00:00` and blanks are not.
+fn datetime(b: &[u8]) -> Option<(u16, u8, u8, u8, u8, u8)> {
+    let b = &b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())];
+    if b.len() < 19 || !b[19..].iter().all(|&c| c == b' ') {
+        return None;
+    }
+    if b[4] != b':' || b[7] != b':' || b[10] != b' ' || b[13] != b':' || b[16] != b':' {
+        return None;
+    }
+    let y = digits(&b[0..4])? as u16;
+    let mo = digits(&b[5..7])? as u8;
+    let d = digits(&b[8..10])? as u8;
+    let h = digits(&b[11..13])? as u8;
+    let mi = digits(&b[14..16])? as u8;
+    let s = digits(&b[17..19])? as u8;
+    let ok = y >= 1 && (1..=12).contains(&mo) && d >= 1 && d <= days_in_month(y, mo) && h <= 23 && mi <= 59 && s <= 59;
+    ok.then_some((y, mo, d, h, mi, s))
+}
+
+/// `+HH:MM` / `-HH:MM` as minutes east of UTC.
+fn offset(b: &[u8]) -> Option<i16> {
+    let t = text_part(b);
+    if t.len() != 6 || t[3] != b':' {
+        return None;
+    }
+    let sign = match t[0] {
+        b'+' => 1,
+        b'-' => -1,
+        _ => return None,
+    };
+    let (h, m) = (digits(&t[1..3])?, digits(&t[4..6])?);
+    (h <= 23 && m <= 59).then_some(sign * (h * 60 + m) as i16)
+}
+
+/// SubSecTime digits as milliseconds: "5" is 500, "45" 450, "123456" 123.
+fn subsec(b: &[u8]) -> Option<u16> {
+    let t = text_part(b);
+    if t.is_empty() || !t.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let mut ms = 0u16;
+    for k in 0..3 {
+        ms = ms * 10 + t.get(k).map_or(0, |&c| (c - b'0') as u16);
+    }
+    Some(ms)
 }
 
 #[derive(Default)]
@@ -248,6 +370,7 @@ struct Walk {
     visited: Vec<usize>,
     ifd0: Option<(usize, Vec<Entry>)>,
     ifd1: Option<(usize, Vec<Entry>)>,
+    exif: Option<(usize, Vec<Entry>)>,
     gps: Option<(usize, Vec<Entry>)>,
     /// EXIF, Interop and IFD2.. directories.
     others: Vec<(usize, Vec<Entry>)>,
@@ -262,6 +385,22 @@ impl Walk {
 /// Facts of a TIFF block, `None` when it is not one.
 pub(crate) fn facts(d: &[u8]) -> Option<Facts> {
     Some(Tiff::new(d)?.facts())
+}
+
+/// Where the JPEG thumbnail of IFD1 lies in the TIFF block `d` (JPEGInterchangeFormat 0x0201
+/// and JPEGInterchangeFormatLength 0x0202): `None` when there is none, when it does not start
+/// inside the block after the header, or when its first bytes are not a JPEG SOI. A length
+/// that runs past the block is cut at the block's end (the bytes the file holds).
+pub(crate) fn thumbnail(d: &[u8]) -> Option<core::ops::Range<usize>> {
+    let t = Tiff::new(d)?;
+    let w = t.walk();
+    let (_, es) = w.ifd1.as_ref()?;
+    let off = es.iter().find(|e| e.tag == TAG_THUMB_OFFSET).and_then(|e| t.long(e))? as usize;
+    let len = es.iter().find(|e| e.tag == TAG_THUMB_LEN).and_then(|e| t.long(e))? as usize;
+    if len == 0 || off < 8 || d.get(off..off.checked_add(2)?) != Some(&[0xFF, 0xD8][..]) {
+        return None;
+    }
+    Some(off..off.saturating_add(len).min(d.len()))
 }
 
 /// Byte ranges a directory occupies: its table (with the next-IFD field) and its out-of-line values.

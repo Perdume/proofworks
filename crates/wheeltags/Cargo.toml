@@ -1,0 +1,25 @@
+[package]
+name = "wheeltags"
+version = "0.1.0"
+description = "Zero-dependency Python wheel compatibility checker: parses wheel file names like packaging, lists the tags pip accepts on a given machine (manylinux/musllinux glibc and musl versions, macOS versions and architectures, Windows, iOS, Android) or for `pip --platform`, and says why a wheel does not install"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/wheeltags"
+publish = false
+keywords = ["python", "wheel", "pip", "manylinux", "no_std"]
+categories = ["parser-implementations", "development-tools", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the `wheeltags` CLI. File-name parsing, tag generation, the
+# compatibility verdicts and pip's wheel choice are no_std + alloc and build
+# for wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "wheeltags"
+required-features = ["std"]

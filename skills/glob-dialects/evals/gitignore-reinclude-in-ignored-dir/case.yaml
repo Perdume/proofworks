@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: gitignore-reinclude-in-ignored-dir
+expected_outcome: |
+  Explains that git does not look inside a directory that is excluded, so a ! line for a
+  file inside dist/ never applies. Fixes it by ignoring the directory's contents instead
+  (dist/* followed by !dist/config.json) and shows the decision with globdiff list -d
+  gitignore or git check-ignore -v, before and after.

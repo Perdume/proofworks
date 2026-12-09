@@ -1,0 +1,35 @@
+[package]
+name = "renamer"
+version = "0.1.0"
+description = "파일 이름 일괄 정리: rename a folder of files by rule lines, an Excel old→new table, or a class roster template ({학번}_{이름}_{과제}), with the date a photo was taken, Mac Hangul fixed, a preview that flags clashes, unmatched files and missing students, a cycle-safe step order, an undo list, and renamed copies as a ZIP. CLI and a WebAssembly module for the offline single-file web app (engines: fname, xlsxread, jpegmeta, zipkit, hanenc)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/renamer"
+publish = false
+keywords = ["rename", "filename", "roster", "batch", "wasm"]
+categories = ["command-line-utilities", "filesystem", "wasm"]
+
+# renamer is a product: it bundles fname (name rules, roster matching, the
+# rename plan and its undo), xlsxread (the old→new table and the roster from
+# an .xlsx), jpegmeta (when a photo was taken), zipkit (CRC-32 and the ZIP
+# reader the tests check every archive with) and hanenc (a CSV saved by Korean
+# Excel in CP949). It may depend on crates inside this workspace and on
+# nothing else; scripts/hygiene.sh enforces that for crates marked `bundle`.
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+fname = { version = "=0.1.0", path = "../fname", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+jpegmeta = { version = "=0.1.0", path = "../jpegmeta", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+
+[[bin]]
+name = "renamer"
+path = "src/main.rs"

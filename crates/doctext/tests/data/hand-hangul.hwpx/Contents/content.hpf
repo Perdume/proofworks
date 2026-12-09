@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opf:package xmlns:opf="http://www.idpf.org/2007/opf/"><opf:manifest>
+<opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>
+<opf:item id="s1" href="Contents/section1.xml" media-type="application/xml"/>
+<opf:item id="s0" href="Contents/section0.xml" media-type="application/xml"/>
+</opf:manifest><opf:spine><opf:itemref idref="header"/><opf:itemref idref="s0"/><opf:itemref idref="s1"/></opf:spine></opf:package>
