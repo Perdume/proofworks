@@ -1,0 +1,1298 @@
+135844 distinct config files from gitconfig's corpus (git reads 80710); 3.4s
+
+=== libgit2 1.9.7: agrees with git on 111824 of 135844
+--- lint-silent divergences: 0
+
+--- A: \v or \f taken as whitespace: 210
+  file: \x0bv\n
+    git: ERROR line 1
+    lib: v(no value)
+  file: 7 = \x0b1
+    git: ERROR line 1
+    lib: 7="1"
+  file: \t\t[a]\x0b\n
+    git: ERROR line 1
+    lib: 
+  file: \x0bbbaree=\n
+    git: ERROR line 1
+    lib: bbaree=""
+  file: [a]\n\x0bb=1\n
+    git: ERROR line 2
+    lib: a.b="1"
+  file: [a]\nb\x0b\n1\n
+    git: ERROR line 2
+    lib: a.b(no value) | a.1(no value)
+  file: [a]x =\x0b1\n
+    git: a.x="\x0b1"
+    lib: a.x="1"
+  file: [a]\nb\x0b=\t1\n
+    git: ERROR line 2
+    lib: a.b="1"
+
+--- B: variable before the first section: 527
+  file: \n\tx = \\\r\n\n[X1]\n
+    git: x=""
+    lib: x="[X1]"
+  file: \tname = ""\r"\\""\n
+    git: name="""
+    lib: name="\r""
+  file: \turl = true\\\n\n[X1]
+    git: url="true"
+    lib: url="true[X1]"
+  file: \tname = \\\n  \n \tx = \n
+    git: name="" | x=""
+    lib: name=" \tx ="
+  file: \tx = \\\n\tBare = ; #x\n
+    git: x="Bare ="
+    lib: x="\tBare ="
+  file: k = \\\n\tfetch = -3\\n\n
+    git: k="fetch = -3\n"
+    lib: k="\tfetch = -3\n"
+  file:  \tk-2 = \\b \\\n\n \turl =\t\n
+    git: k-2="\x08 " | url=""
+    lib: k-2="\x08  \turl ="
+  file: \xef\xbb\xbf\tname = \\\n\n  [core]\n
+    git: name=""
+    lib: name="  [core]"
+
+--- C: CR not followed by LF: 7209
+  file: \t\r-2 = a[\n
+    git: ERROR line 1
+    lib: -2="a["
+  file: \tBar\r = [\n
+    git: ERROR line 1
+    lib: bar="["
+  file: [-]\n-b \r \n
+    git: ERROR line 2
+    lib: -.-b(no value)
+  file: [a]\nb \r;c\n
+    git: ERROR line 2
+    lib: a.b(no value)
+  file: [a]\rb = 1"
+    git: ERROR line 1
+    lib: a.b="1"
+  file: [a]\rb ="1\n
+    git: ERROR line 1
+    lib: a.b="1"
+  file: [aaa "b"]x\r
+    git: ERROR line 1
+    lib: aaa.b.x(no value)
+  file: 7 = 1\n\t[X1]\r
+    git: ERROR line 1
+    lib: 7="1"
+
+--- D: continuation onto an empty or comment line: 2926
+  file: [a]\nb ;= \\\n
+    git: ERROR line 2
+    lib: a.b(no value)
+  file: [a]\nb = \\\n\t\nc\n
+    git: a.b="" | a.c(no value)
+    lib: a.b="c"
+  file: [a]\nb = a\\\n\nc\n
+    git: a.b="a" | a.c(no value)
+    lib: a.b="ac"
+  file: [a]\nb =  a\\\n\nc\n
+    git: a.b="a" | a.c(no value)
+    lib: a.b="ac"
+  file: [a.]\nb = a\\\n#\nc\n
+    git: a..b="a" | a..c(no value)
+    lib: a..b="ac"
+  file: [a]\nb = "a\\\n\nb"\n
+    git: ERROR line 3
+    lib: a.b="ab"
+  file: [a]\nb = a\\\n\n\\\nc\n
+    git: ERROR line 4
+    lib: a.b="ac"
+  file: [a]\nb = x\\\r\n\n y\n
+    git: a.b="x" | a.y(no value)
+    lib: a.b="x y"
+
+--- E: leading blanks kept after a continuation that starts the value: 376
+  file: [s]\n\tk =\\\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+  file: [s]\n\tk =\t\\\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+  file: [s]\n\tk = \\\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+  file: [s]\n\tk =\\\r\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+  file: [s]\n\tk =\t\t\\\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+  file: [s]\n\tk =\t \\\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+  file: [s]\n\tk =\t\\\r\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+  file: [s]\n\tk = \t\\\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+
+--- F: variable name not starting with a letter: 814
+  file: -
+    git: ERROR line 1
+    lib: -(no value)
+  file: \n-
+    git: ERROR line 2
+    lib: -(no value)
+  file: 7 = 1
+    git: ERROR line 1
+    lib: 7="1"
+  file: \n7 = 1
+    git: ERROR line 2
+    lib: 7="1"
+  file: 7 = 1\n
+    git: ERROR line 1
+    lib: 7="1"
+  file: 7  = 1\n
+    git: ERROR line 1
+    lib: 7="1"
+  file: 7 = 1\t\n
+    git: ERROR line 1
+    lib: 7="1"
+  file: 7 = 1\n#
+    git: ERROR line 1
+    lib: 7="1"
+
+--- G: unterminated quote: 8155
+  file: k ="
+    git: ERROR line 1
+    lib: k=""
+  file: k = "
+    git: ERROR line 1
+    lib: k=""
+  file: k = "\n
+    git: ERROR line 1
+    lib: k=""
+  file: k = "Z
+    git: ERROR line 1
+    lib: k="Z"
+  file: \tk = "\n
+    git: ERROR line 1
+    lib: k=""
+  file: k = "\n\n
+    git: ERROR line 1
+    lib: k=""
+  file: k = "s\n
+    git: ERROR line 1
+    lib: k="s"
+  file: \t\nk = "\n
+    git: ERROR line 2
+    lib: k=""
+
+--- H: escaped backslash before a quote, then a comment or quote: 85
+  file: [s]\n\tk ="\\\\";\n\tz = 1\n
+    git: s.k="\\" | s.z="1"
+    lib: s.k="\\;" | s.z="1"
+  file: [s]\n\tk =\\\\"";\n\tz = 1\n
+    git: s.k="\\" | s.z="1"
+    lib: s.k="\\;" | s.z="1"
+  file: [s]\n\tk =\\\\";"\n\tz = 1\n
+    git: s.k="\\;" | s.z="1"
+    lib: s.k="\\" | s.z="1"
+  file: [remote]\n\tk = "\\\\" #x\n
+    git: remote.k="\\"
+    lib: remote.k="\\ #x"
+  file: [X1]\r\nfetch=\nx = \\\\";"\n
+    git: x1.fetch="" | x1.x="\\;"
+    lib: x1.fetch="" | x1.x="\\"
+  file: \t[user]\n    Bare = \xc3\xa9\\\\"\t" #x
+    git: user.bare="\xc3\xa9\\\t"
+    lib: user.bare="\xc3\xa9\\\t #x"
+  file: \n[core]\n    fetch = \\\\"  "\\b #x\n
+    git: core.fetch="\\  \x08"
+    lib: core.fetch="\\  \x08 #x"
+  file: [a]\nk-2 = \t-3"\\\\" ; note\n; c [x]\n
+    git: a.k-2="-3\\"
+    lib: a.k-2="-3\\ ; note"
+
+--- J: comment right after a valueless name: 1005
+  file: x#" "\n
+    git: ERROR line 1
+    lib: x(no value)
+  file: [a]\nb ;\n
+    git: ERROR line 2
+    lib: a.b(no value)
+  file: [a]\nb;c\n
+    git: ERROR line 2
+    lib: a.b(no value)
+  file: a; c [x]
+    git: ERROR line 1
+    lib: a(no value)
+  file: [a]\nb\t;c.
+    git: ERROR line 2
+    lib: a.b(no value)
+  file: [a]\nb ;c\n
+    git: ERROR line 2
+    lib: a.b(no value)
+  file: [a]\r\nb;c\n
+    git: ERROR line 2
+    lib: a.b(no value)
+  file: [a]\n\nb ;c\n
+    git: ERROR line 3
+    lib: a.b(no value)
+
+--- reads a file git rejects: 2713
+  file: [a]b ;c\n
+    git: ERROR line 1
+    lib: a.b(no value)
+  file: [a "b"]-x\n
+    git: ERROR line 1
+    lib: a.b.-x(no value)
+  file: [a]1b = 1\n
+    git: ERROR line 1
+    lib: a.1b="1"
+  file: name=\t\\  \n
+    git: ERROR line 1
+    lib: name=""
+  file: [-]-\nk = 1\n
+    git: ERROR line 1
+    lib: -.-(no value) | -.k="1"
+  file: [.]-\nk = 1\n
+    git: ERROR line 1
+    lib: ..-(no value) | ..k="1"
+  file: [A]-\nk = 1\n
+    git: ERROR line 1
+    lib: a.-(no value) | a.k="1"
+  file: [a]\nb = "a\\
+    git: ERROR line 3
+    lib: a.b="a"
+
+=== gix-config 0.63.0: agrees with git on 126595 of 135844
+--- lint-silent divergences: 0
+
+--- A: \v or \f taken as whitespace: 23
+  file: [a]\rb =\x0b1\n
+    git: a.b="\x0b1"
+    lib: ERROR Got an unexpected token on line 1 while trying to parse a name: 'b =1 '
+  file: foo =\x0bb[r\n
+    git: foo="\x0bb[r"
+    lib: 
+  file: \tx =\x0b xy  \n
+    git: x="\x0b xy"
+    lib: 
+  file: [aa]\rb = \x0b]\n
+    git: aa.b="\x0b]"
+    lib: ERROR Got an unexpected token on line 1 while trying to parse a name: 'b = ] '
+  file: foo = ba\r;\x0b\n
+    git: foo="ba"
+    lib: ERROR Got an unexpected token on line 1 while trying to parse a section header: '; '
+  file: \tbare = \\\n\\b\x0b
+    git: bare="\x08\x0b"
+    lib: 
+  file: \tb=re = #\\\r\x0b=-\n
+    git: b="re ="
+    lib: 
+  file: \t fetc= \x0b 0x1F#\n
+    git: fetc="\x0b 0x1F"
+    lib: 
+
+--- B: variable before the first section: 6078
+  file: Z
+    git: z(no value)
+    lib: 
+  file: \na
+    git: a(no value)
+    lib: 
+  file: k\n
+    git: k(no value)
+    lib: 
+  file: v\n
+    git: v(no value)
+    lib: 
+  file: x\n
+    git: x(no value)
+    lib: 
+  file: \ta\n
+    git: a(no value)
+    lib: 
+  file: \tk\n
+    git: k(no value)
+    lib: 
+  file: \naa
+    git: aa(no value)
+    lib: 
+
+--- C: CR not followed by LF: 3148
+  file: \r
+    git: 
+    lib: ERROR Got an unexpected token on line 1 while trying to parse a section header: ''
+  file: \n\r
+    git: 
+    lib: ERROR Got an unexpected token on line 2 while trying to parse a section header: ''
+  file: \r\r
+    git: 
+    lib: ERROR Got an unexpected token on line 1 while trying to parse a section header: ''
+  file: \t\n\r
+    git: 
+    lib: ERROR Got an unexpected token on line 2 while trying to parse a section header: ''
+  file: \r\t\n
+    git: 
+    lib: ERROR Got an unexpected token on line 1 while trying to parse a section header: '	 '
+  file: \n\n\r#
+    git: 
+    lib: ERROR Got an unexpected token on line 3 while trying to parse a section header: '#'
+  file: \r\r\n\n
+    git: 
+    lib: ERROR Got an unexpected token on line 1 while trying to parse a section header: '  '
+  file: \xef\xbb\xbf\r
+    git: 
+    lib: ERROR Got an unexpected token on line 1 while trying to parse a section header: ''
+
+=== dulwich 1.2.22: agrees with git on 112564 of 135844
+--- lint-silent divergences: 0
+
+--- A: \v or \f taken as whitespace: 188
+  file: \x0b
+    git: ERROR line 1
+    lib: 
+  file: \n\x0b
+    git: ERROR line 2
+    lib: 
+  file: \n\x0b\n
+    git: ERROR line 2
+    lib: 
+  file: \t\t[a]\x0b\n
+    git: ERROR line 1
+    lib: 
+  file: []\n\x0b = 1
+    git: ERROR line 1
+    lib: .="1"
+  file: []\n \x0b 1\n
+    git: ERROR line 1
+    lib: .1="true"
+  file: []\n\x0bb =1\n
+    git: ERROR line 1
+    lib: .b="1"
+  file: []\na = 1\x0b
+    git: ERROR line 1
+    lib: .a="1"
+
+--- B: variable before the first section: 6078
+  file: Z
+    git: z="true"
+    lib: ERROR ValueError: setting b'Z' without section
+  file: \na
+    git: a="true"
+    lib: ERROR ValueError: setting b'a' without section
+  file: k\n
+    git: k="true"
+    lib: ERROR ValueError: setting b'k\n' without section
+  file: v\n
+    git: v="true"
+    lib: ERROR ValueError: setting b'v\n' without section
+  file: x\n
+    git: x="true"
+    lib: ERROR ValueError: setting b'x\n' without section
+  file: \ta\n
+    git: a="true"
+    lib: ERROR ValueError: setting b'a\n' without section
+  file: \tk\n
+    git: k="true"
+    lib: ERROR ValueError: setting b'k\n' without section
+  file: \naa
+    git: aa="true"
+    lib: ERROR ValueError: setting b'aa' without section
+
+--- C: CR not followed by LF: 5506
+  file: []\nb=\r\\x\n
+    git: ERROR line 1
+    lib: .b="\\x"
+  file: []\rb = 1\n
+    git: ERROR line 1
+    lib: .b="1"
+  file: [-]\n-b \r \n
+    git: ERROR line 2
+    lib: -.-b="true"
+  file: [a]\r = 1\n\n
+    git: ERROR line 1
+    lib: a.="1"
+  file: []\na =[Z\r1\n
+    git: ERROR line 1
+    lib: .a="[Z\r1"
+  file: [a]\nb = x\r;
+    git: a.b="x"
+    lib: a.b="x\r"
+  file: [aaa "b"]x\r
+    git: ERROR line 1
+    lib: aaa.b.x="true"
+  file: [-a]\nb \r= a\\
+    git: ERROR line 2
+    lib: -a.b="a\\"
+
+--- D: continuation onto an empty or comment line: 998
+  file: [a] = \\\n
+    git: ERROR line 1
+    lib: a.="\\"
+  file: [a]\n = \\\n
+    git: ERROR line 2
+    lib: 
+  file: [a]\nb =\\\n
+    git: a.b=""
+    lib: 
+  file: [a]\nb=Z\\\n
+    git: a.b="Z"
+    lib: 
+  file: [a]b = \\\n
+    git: a.b=""
+    lib: a.b="\\"
+  file: []\nbb== \\\n
+    git: ERROR line 1
+    lib: 
+  file: [a]\n\nb =\\\n
+    git: a.b=""
+    lib: 
+  file: [a]\na = \\\n
+    git: a.a=""
+    lib: 
+
+--- E: leading blanks kept after a continuation that starts the value: 69
+  file: [s]\n\tk =""\t\\\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+  file: [s]\n\tk =""\ta\n\tz = 1\n
+    git: s.k="a" | s.z="1"
+    lib: s.k="\ta" | s.z="1"
+  file: [s]\n\tk =""\tn\n\tz = 1\n
+    git: s.k="n" | s.z="1"
+    lib: s.k="\tn" | s.z="1"
+  file: [s]\n\tk ="" \\\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k=" z = 1"
+  file: [s]\n\tk ="" a\n\tz = 1\n
+    git: s.k="a" | s.z="1"
+    lib: s.k=" a" | s.z="1"
+  file: [s]\n\tk ="" n\n\tz = 1\n
+    git: s.k="n" | s.z="1"
+    lib: s.k=" n" | s.z="1"
+  file: [s]\n\tk =\t""\t\\\n\tz = 1\n
+    git: s.k="z = 1"
+    lib: s.k="\tz = 1"
+  file: [s]\n\tk =\t""\ta\n\tz = 1\n
+    git: s.k="a" | s.z="1"
+    lib: s.k="\ta" | s.z="1"
+
+--- F: variable name not starting with a letter: 585
+  file: [a]\n\t=c[
+    git: ERROR line 2
+    lib: a.="c["
+  file: [.]\n = 1\n
+    git: ERROR line 2
+    lib: ..="1"
+  file: [.]\n = ""\n
+    git: ERROR line 2
+    lib: ..=""
+  file: [a.]\nb =\n1
+    git: ERROR line 3
+    lib: a..b="" | a..1="true"
+  file: [a]\n-b= 1\n
+    git: ERROR line 2
+    lib: a.-b="1"
+  file: [a]\n1b = 1
+    git: ERROR line 2
+    lib: a.1b="1"
+  file: [core]\n=v\n
+    git: ERROR line 2
+    lib: core.="v"
+  file: [a.]\n= = Z\n
+    git: ERROR line 2
+    lib: a..="= Z"
+
+--- G: unterminated quote: 452
+  file: [aa]\nb = ;a\\\nb"\n
+    git: ERROR line 3
+    lib: aa.b=""
+  file: [a]\n\tb == \\#" # c\n
+    git: ERROR line 2
+    lib: a.b="= \\"
+  file: [a]\nb = \\n\\ \\b\\\\\\"
+    git: ERROR line 2
+    lib: a.b="\n\\ \x08\\""
+  file: [a]\nb\t= \\n\\t\\b\\Z\\"\n
+    git: ERROR line 2
+    lib: a.b="\n\t\x08\\Z""
+  file: [a]\nb =  \\nt\\b\\=\\"\n
+    git: ERROR line 2
+    lib: a.b="\nt\x08\\=""
+  file: [a]\nb= \\n\\t\\b\\\\\\#"\n
+    git: ERROR line 2
+    lib: a.b="\n\t\x08\\\\"
+  file: [s]\n\tk =\\;"\n\tz = 1\n
+    git: ERROR line 2
+    lib: s.k="\\" | s.z="1"
+  file: [a]\nb = \\;n\\t\\b=\\\\\\"
+    git: ERROR line 2
+    lib: a.b="\\"
+
+--- H: escaped backslash before a quote, then a comment or quote: 23
+  file: [s]\n\tk ="\\\\"\\\n\tz = 1\n
+    git: s.k="\\\tz = 1"
+    lib: s.k="\\z = 1"
+  file: [s]\n\tk =;\\\\"\\\n\tz = 1\n
+    git: s.k="" | s.z="1"
+    lib: s.k=""
+  file: [s]\n\tk =\\\\""\\\n\tz = 1\n
+    git: s.k="\\\tz = 1"
+    lib: s.k="\\z = 1"
+  file: [s]\n\tk =\\\\\\"\\\n\tz = 1\n
+    git: s.k="\\"\tz = 1"
+    lib: s.k="\\"z = 1"
+  file: \t[a.Dev]\n    k-2 = 0"Off\\\\"\n\tk = 
+    git: a.dev.k-2="0Off\\" | a.dev.k=""
+    lib: a.Dev.k-2="0Off\\" | a.Dev.k=""
+  file: [Core.Dev]\n    x = \\t\nurl = =\\\r\n"\\\\"\n  [X1] # [x]\n\tfetch = \xc3\xa9\n; c [x]\n
+    git: core.dev.x="\t" | core.dev.url="=\\" | x1.fetch="\xc3\xa9"
+    lib: core.Dev.x="\t" | core.Dev.url="=\\" | x1.fetch="\xc3\xa9"
+  file: \t[Core.Dev]\n\tBare =\t #x\n  [X1]\n\tbare=Off"\\n\t\\\\"\n \tname=true"x y\\"  " #x\n
+    git: core.dev.bare="" | x1.bare="Off\n\t\\" | x1.name="truex y"  "
+    lib: core.Dev.bare="" | x1.bare="Off\n\t\\" | x1.name="truex y"  "
+  file: [branch]\n[core.Dev]\n    bare = \\\r\nOff"1k\\\\"\n[branch "]"] ; c\r\n\tk-2 = true\n
+    git: core.dev.bare="Off1k\\" | branch.].k-2="true"
+    lib: core.Dev.bare="Off1k\\" | branch.].k-2="true"
+
+--- J: comment right after a valueless name: 2
+  file: [s]\n\tk =;\\\na;\n\tz = 1\n
+    git: ERROR line 3
+    lib: s.k="" | s.z="1"
+  file: [s]\n\tk =;\\\nn;\n\tz = 1\n
+    git: ERROR line 3
+    lib: s.k="" | s.z="1"
+
+--- different keys: 1650
+  file: [.A]\nk = 1\n
+    git: .a.k="1"
+    lib: .A.k="1"
+  file: [-.A]\nk = 1\n
+    git: -.a.k="1"
+    lib: -.A.k="1"
+  file: [.-A]\nk = 1\n
+    git: .-a.k="1"
+    lib: .-A.k="1"
+  file: [..A]\nk = 1\n
+    git: ..a.k="1"
+    lib: ..A.k="1"
+  file: [.A-]\nk = 1\n
+    git: .a-.k="1"
+    lib: .A-.k="1"
+  file: [.A.]\nk = 1\n
+    git: .a..k="1"
+    lib: .A..k="1"
+  file: [.AA]\nk = 1\n
+    git: .aa.k="1"
+    lib: .AA.k="1"
+  file: [.A]\t\nk = 1\n
+    git: .a.k="1"
+    lib: .A.k="1"
+
+--- different values: 1082
+  file: [a]\nb = \\
+    git: a.b=""
+    lib: a.b="\\"
+  file: [a]\nb= a\\
+    git: a.b="a"
+    lib: a.b="a\\"
+  file: [a]\nb = a\\
+    git: a.b="a"
+    lib: a.b="a\\"
+  file: [a]\nbZ= a\\
+    git: a.bz="a"
+    lib: a.bz="a\\"
+  file: \n[a]\nb = a\\
+    git: a.b="a"
+    lib: a.b="a\\"
+  file: [a]\nb  = a\\
+    git: a.b="a"
+    lib: a.b="a\\"
+  file: [a]\nb =  a\\
+    git: a.b="a"
+    lib: a.b="a\\"
+  file: [a]\nb = [a\\
+    git: a.b="[a"
+    lib: a.b="[a\\"
+
+--- reads a file git rejects: 4780
+  file: \t\t\n[]\n
+    git: ERROR line 2
+    lib: 
+  file: []a = 1
+    git: ERROR line 1
+    lib: .a="1"
+  file: []x =1\n
+    git: ERROR line 1
+    lib: .x="1"
+  file: []\na =\n1
+    git: ERROR line 1
+    lib: .a="" | .1="true"
+  file: []\na =1\n
+    git: ERROR line 1
+    lib: .a="1"
+  file: []x = 1\n
+    git: ERROR line 1
+    lib: .x="1"
+  file: [a]b ;c\n
+    git: ERROR line 1
+    lib: a.b="true"
+  file: []\na = 1\n
+    git: ERROR line 1
+    lib: .a="1"
+
+--- rejects a file git reads: 1867
+  file: [a  "b"]x
+    git: a.b.x="true"
+    lib: ERROR ValueError: Invalid subsection b' "b"'
+  file: \n[  "m.n"]\n
+    git: 
+    lib: ERROR ValueError: Invalid subsection b' "m.n"'
+  file: [\t""]\nk = 1\n
+    git: ..k="1"
+    lib: ERROR ValueError: invalid section name b'\t""'
+  file: [a-b \t "]"]\n
+    git: 
+    lib: ERROR ValueError: Invalid subsection b'\t "]"'
+  file: [a][b]\nc = 1
+    git: b.c="1"
+    lib: ERROR ValueError: invalid variable name b'[b]'
+  file: [a \t "x\\"y"]\n
+    git: 
+    lib: ERROR ValueError: Invalid subsection b'\t "x\\"y"'
+  file: [a] [b]\nc = \n
+    git: b.c=""
+    lib: ERROR ValueError: invalid variable name b'[b]'
+  file: [a] [b]\nc =1\n
+    git: b.c="1"
+    lib: ERROR ValueError: invalid variable name b'[b]'
+
+=== GitPython 3.2.1: agrees with git on 71535 of 135844
+--- lint-silent divergences: 0
+
+--- A: \v or \f taken as whitespace: 439
+  file: \x0b
+    git: ERROR line 1
+    lib: 
+  file: \n\x0b
+    git: ERROR line 2
+    lib: 
+  file: \n\x0b\n
+    git: ERROR line 2
+    lib: 
+  file: \t\t[a]\x0b\n
+    git: ERROR line 1
+    lib: 
+  file: [\x0b]x= 1\n
+    git: ERROR line 1
+    lib: 
+  file: \n[u=er]\r\x0b
+    git: ERROR line 2
+    lib: 
+  file: [\x0b]\nb =a\\
+    git: ERROR line 1
+    lib: .b="a"
+  file: [a]\n\x0bb=1\n
+    git: ERROR line 2
+    lib: a.b="1"
+
+--- B: variable before the first section: 6078
+  file: Z
+    git: z(no value)
+    lib: ERROR MissingSectionHeaderError: File contains no section headers. file: 'doc', line: 1 'Z'
+  file: \na
+    git: a(no value)
+    lib: ERROR MissingSectionHeaderError: File contains no section headers. file: 'doc', line: 2 'a'
+  file: k\n
+    git: k(no value)
+    lib: ERROR MissingSectionHeaderError: File contains no section headers. file: 'doc', line: 1 'k\n'
+  file: v\n
+    git: v(no value)
+    lib: ERROR MissingSectionHeaderError: File contains no section headers. file: 'doc', line: 1 'v\n'
+  file: x\n
+    git: x(no value)
+    lib: ERROR MissingSectionHeaderError: File contains no section headers. file: 'doc', line: 1 'x\n'
+  file: \ta\n
+    git: a(no value)
+    lib: ERROR MissingSectionHeaderError: File contains no section headers. file: 'doc', line: 1 '\ta\n'
+  file: \tk\n
+    git: k(no value)
+    lib: ERROR MissingSectionHeaderError: File contains no section headers. file: 'doc', line: 1 '\tk\n'
+  file: \naa
+    git: aa(no value)
+    lib: ERROR MissingSectionHeaderError: File contains no section headers. file: 'doc', line: 2 'aa'
+
+--- C: CR not followed by LF: 14192
+  file: [\rb]\n
+    git: ERROR line 1
+    lib: 
+  file: \r[a]]\n
+    git: ERROR line 1
+    lib: 
+  file: \t\t\n[a\r]\n
+    git: ERROR line 2
+    lib: 
+  file: [a]\rb = 
+    git: a.b=""
+    lib: 
+  file: [a]\rb  \nZ
+    git: a.b(no value) | a.z(no value)
+    lib: a.z(no value)
+  file: [a]\rb =1\n
+    git: a.b="1"
+    lib: 
+  file: [brch]]\n\r
+    git: ERROR line 1
+    lib: 
+  file:  [\rCore]]\n
+    git: ERROR line 1
+    lib: 
+
+--- D: continuation onto an empty or comment line: 3445
+  file: [a] = \\\n
+    git: ERROR line 1
+    lib: 
+  file: [a]\nb  \\\n
+    git: ERROR line 2
+    lib: a.b  \\(no value)
+  file: [a]b = \\\n
+    git: a.b=""
+    lib: 
+  file: [[a]\nb =\\\n
+    git: ERROR line 1
+    lib: [a.b=""
+  file: [a]\n-b  \\\n
+    git: ERROR line 2
+    lib: a.-b  \\(no value)
+  file: [a]b =  \\\n
+    git: a.b=""
+    lib: 
+  file: [[a]\nb = \\\n
+    git: ERROR line 1
+    lib: [a.b=""
+  file: [a]\tba = \\\n
+    git: a.ba=""
+    lib: 
+
+--- F: variable name not starting with a letter: 5031
+  file: [Core]\n\\
+    git: ERROR line 2
+    lib: core.\\(no value)
+  file: [a.]\nb =\n1
+    git: ERROR line 3
+    lib: a..b="" | a..1(no value)
+  file: [a]\n-b= 1\n
+    git: ERROR line 2
+    lib: a.-b="1"
+  file: [a]\n1b = 1
+    git: ERROR line 2
+    lib: a.1b="1"
+  file: [a]\n]\t=\tc\n
+    git: ERROR line 2
+    lib: a.]="c"
+  file: [a]\n_c =\t\n
+    git: ERROR line 2
+    lib: a._c=""
+  file: [aZ]\n-\t=\tc\n
+    git: ERROR line 2
+    lib: az.-="c"
+  file: [a]\n"= 1\n[Z
+    git: ERROR line 2
+    lib: a."="1" | a.[z(no value)
+
+--- G: unterminated quote: 11934
+  file: []]]"\n
+    git: ERROR line 1
+    lib: 
+  file: [a.]]"
+    git: ERROR line 1
+    lib: 
+  file: [a]"\n#
+    git: ERROR line 1
+    lib: 
+  file:  \n[Co"re]
+    git: ERROR line 2
+    lib: 
+  file: [ "b"]"x\n
+    git: ERROR line 1
+    lib: 
+  file: [\\a b"]x\n
+    git: ERROR line 1
+    lib: 
+  file: [a "b\t]x\n
+    git: ERROR line 1
+    lib: 
+  file: [a "b""]\n
+    git: ERROR line 1
+    lib: 
+
+--- H: escaped backslash before a quote, then a comment or quote: 324
+  file: [a]\n\tname = \\\\\\"\n
+    git: a.name="\\""
+    lib: a.name="\\\\\\""
+  file: [a]\nb = \\n\\tb\\\\\\"\n
+    git: a.b="\n\tb\\""
+    lib: a.b="\\n\\tb\\\\\\""
+  file: [a]\nb =\\n\\t\\b\\\\\\"\n
+    git: a.b="\n\t\x08\\""
+    lib: a.b="\\n\\t\\b\\\\\\""
+  file: [a]b = \\n\\t\\b\\\\\\"\n
+    git: a.b="\n\t\x08\\""
+    lib: 
+  file: [a-b]\n\tk = \\\\"[0"  
+    git: a-b.k="\\[0"
+    lib: a-b.k="\\\\"[0""
+  file: [a]\nb =  \\nt\\b\\\\\\"\n
+    git: a.b="\nt\x08\\""
+    lib: a.b="\\nt\\b\\\\\\""
+  file: [a]\nb = \\\\\\t\\b\\\\\\"\n
+    git: a.b="\\\t\x08\\""
+    lib: a.b="\\\\\\t\\b\\\\\\""
+  file: [a]\nb = \\n\\t#\t\\\\\\"\n
+    git: a.b="\n\t"
+    lib: a.b="\\n\\t"
+
+--- J: comment right after a valueless name: 9
+  file: [s]\n\tk ="\\\na;\n\tz = 1\n
+    git: ERROR line 3
+    lib: s.k="a;\tz = 1"
+  file: [s]\n\tk ="\\\nn;\n\tz = 1\n
+    git: ERROR line 3
+    lib: s.k="n;\tz = 1"
+  file: [a]\n\tname =    "\\\n" ; note\n\tfetcha ; note\n
+    git: ERROR line 4
+    lib: a.name="" ; note\tfetcha ; note"
+  file: ; c [x]\n\n[Core "a b"]\n\t[Core "orgin"] ; c\n \tk-2 =\t\n[branch "]"\n#k = \\q\n
+    git: ERROR line 7
+    lib: core.orgin.k-2=""
+  file:   [remote.master]\n \tname = "\\\\\\\nOffa ; note\nurl =  #x\n[user "https://h/"]\n
+    git: ERROR line 3
+    lib: remote.master.name="\\Offa ; noteurl =  #x[user "https://h/"]"
+  file: [X1]\n \tbare = a\t"\\\\"\\b\n \tk-2 = \\"[ ; note\n\tk = "\\\r\na ; note\n# comment\n  [core]\n
+    git: ERROR line 5
+    lib: x1.bare="a\t"\\\\"\\b" | x1.k-2="\\"[" | x1.k="a ; note  [core]"
+  file: [a-b "a b"] # [x]\r\nk-2 = ]\\n\n\tBare = "\\\na"''\n\t[a]\n    x = \\byes\n\t   are==\n    k-2 = Off;\n[X1]\n\tBare=[\n \tBare# #x\n
+    git: ERROR line 11
+    lib: a-b.a b.k-2="]\\n" | a-b.a b.bare="a"''\t[a]    x = \x08yes\t   are==    k-2 = Off;[X1]\tBare=[ \tBare# #x"
+  file:   [core ""]\nfetch = Off\n\t[Core]\n    x = \\t  \\ntrue  \n \tbare =   "\\\n"] #x\n    x #x\nk = "\n\tname = 0x1F \n\turl = "0"\\\n\tbare\n
+    git: ERROR line 7
+    lib: core..fetch="Off" | core.x="\\t  \\ntrue" | core.bare=""] #x    x #xk = " | core.bare(no value) | core.name="0x1F" | core.url=""0"\\"
+
+--- different keys: 3605
+  file: [a ""]x
+    git: a..x(no value)
+    lib: 
+  file: \t\t\n[aa]Z
+    git: aa.z(no value)
+    lib: 
+  file: [ "b"]x\n
+    git: .b.x(no value)
+    lib: 
+  file: [.]aa=1\n
+    git: ..aa="1"
+    lib: 
+  file: [.]b= 1\n
+    git: ..b="1"
+    lib: 
+  file: [a ""]x\n
+    git: a..x(no value)
+    lib: 
+  file: [a "b"]x
+    git: a.b.x(no value)
+    lib: 
+  file: [a]x = \n
+    git: a.x=""
+    lib: 
+
+--- different values: 8746
+  file: [a]\nb =a""\n
+    git: a.b="a"
+    lib: a.b="a"""
+  file: [a]\nb= ""=\n
+    git: a.b="="
+    lib: a.b="""="
+  file: [a]\nb=]"" \n
+    git: a.b="]"
+    lib: a.b="]"""
+  file: [Core]\nk=\\b\n
+    git: core.k="\x08"
+    lib: core.k="\\b"
+  file: [a]\n\tk = \\t\n
+    git: a.k="\t"
+    lib: a.k="\\t"
+  file: [a]\nb = "".\n
+    git: a.b="."
+    lib: a.b="""."
+  file: [a]\nb = =""\n
+    git: a.b="="
+    lib: a.b="="""
+  file: [a]\nb = ["" 
+    git: a.b="["
+    lib: a.b="["""
+
+--- reads a file git rejects: 10487
+  file: [;]\n
+    git: ERROR line 1
+    lib: 
+  file: []]\n
+    git: ERROR line 1
+    lib: 
+  file: [a]]
+    git: ERROR line 1
+    lib: 
+  file: [#]]\n
+    git: ERROR line 1
+    lib: 
+  file: [[a]\n
+    git: ERROR line 1
+    lib: 
+  file: [a]]\n
+    git: ERROR line 1
+    lib: 
+  file: \t[=1]\n
+    git: ERROR line 1
+    lib: 
+  file: [[a]]\n
+    git: ERROR line 1
+    lib: 
+
+--- rejects a file git reads: 19
+  file: ;\xbf\xef\xbb\xbf[a]\n
+    git: 
+    lib: ERROR UnicodeDecodeError: 'utf-8' codec can't decode byte 0xbf in position 1: invalid start byte
+  file: [usser]\n\tname= Zo\xc3\n
+    git: usser.name="Zo\xc3"
+    lib: ERROR UnicodeDecodeError: 'utf-8' codec can't decode byte 0xc3 in position 9: invalid continuation byte
+  file: [useer]\n\tbare = \xc3\xa9\xa9\n
+    git: useer.bare="\xc3\xa9\xa9"
+    lib: ERROR UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa9 in position 10: invalid start byte
+  file: [user]\n \tnme = Zo.\xab\n
+    git: user.nme="Zo.\xab"
+    lib: ERROR UnicodeDecodeError: 'utf-8' codec can't decode byte 0xab in position 11: invalid start byte
+  file: [user]\n\tname = .Zoa\xab\n
+    git: user.name=".Zoa\xab"
+    lib: ERROR UnicodeDecodeError: 'utf-8' codec can't decode byte 0xab in position 12: invalid start byte
+  file: [user]\n\tname = Zo\xc3\xc3\xab\n
+    git: user.name="Zo\xc3\xc3\xab"
+    lib: ERROR UnicodeDecodeError: 'utf-8' codec can't decode byte 0xc3 in position 10: invalid continuation byte
+  file: [brach]\n\tk-2 = \n\tbare = \xa9\n
+    git: brach.k-2="" | brach.bare="\xa9"
+    lib: ERROR UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa9 in position 8: invalid start byte
+  file: [a-b "x"]\n\tk-2 = \xa9x y\\\\\n\tbare = \n
+    git: a-b.x.k-2="\xa9x y\\" | a-b.x.bare=""
+    lib: ERROR UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa9 in position 7: invalid start byte
+
+=== go-git v5.19.4: agrees with git on 97382 of 135844
+--- lint-silent divergences: 0
+
+--- A: \v or \f taken as whitespace: 67
+  file: [a]x =\x0b1\n
+    git: a.x="\x0b1"
+    lib: ERROR 1:4: expected EOL, EOF, or comment
+  file: [a]\rb =\x0b1\n
+    git: a.b="\x0b1"
+    lib: ERROR 1:5: expected EOL, EOF, or comment
+  file: foo =\x0bb[r\n
+    git: foo="\x0bb[r"
+    lib: ERROR 1:1: expected section header
+  file: \tx =\x0b xy  \n
+    git: x="\x0b xy"
+    lib: ERROR 1:2: expected section header
+  file: [.]\na =\x0b11\n
+    git: ..a="\x0b11"
+    lib: ERROR 1:2: illegal character U+002E '.'
+  file: [a]xx = \x0b1\n
+    git: a.xx="\x0b1"
+    lib: ERROR 1:4: expected EOL, EOF, or comment
+  file: [a]\nb = x\r\r\x0b
+    git: a.b="x\r\r\x0b"
+    lib: a.b="x\x0b"
+  file: [aa]\rb = \x0b]\n
+    git: aa.b="\x0b]"
+    lib: ERROR 1:6: expected EOL, EOF, or comment
+
+--- B: variable before the first section: 6078
+  file: Z
+    git: z(no value)
+    lib: ERROR 1:1: expected section header
+  file: \na
+    git: a(no value)
+    lib: ERROR 2:1: expected section header
+  file: k\n
+    git: k(no value)
+    lib: ERROR 1:1: expected section header
+  file: v\n
+    git: v(no value)
+    lib: ERROR 1:1: expected section header
+  file: x\n
+    git: x(no value)
+    lib: ERROR 1:1: expected section header
+  file: \ta\n
+    git: a(no value)
+    lib: ERROR 1:2: expected section header
+  file: \tk\n
+    git: k(no value)
+    lib: ERROR 1:2: expected section header
+  file: \naa
+    git: aa(no value)
+    lib: ERROR 2:1: expected section header
+
+--- C: CR not followed by LF: 6214
+  file: \xef\xbb\xbf\r
+    git: 
+    lib: ERROR 1:1: illegal character U+FEFF
+  file: [\rb]\n
+    git: ERROR line 1
+    lib: 
+  file: \xef\xbb\xbf\t\n\r
+    git: 
+    lib: ERROR 1:1: illegal character U+FEFF
+  file: [a ""]\r
+    git: 
+    lib: ERROR 1:4: empty subsection name
+  file: \t\t\n[a\r]\n
+    git: ERROR line 2
+    lib: 
+  file: [a]\rb = 
+    git: a.b=""
+    lib: ERROR 1:5: expected EOL, EOF, or comment
+  file: \xef\xbb\xbf\t# x\r
+    git: 
+    lib: ERROR 1:1: illegal character U+FEFF
+  file: [a]\rb  \nZ
+    git: a.b(no value) | a.z(no value)
+    lib: ERROR 1:5: expected EOL, EOF, or comment
+
+--- D: continuation onto an empty or comment line: 2825
+  file: [a]\nb =\\\n
+    git: a.b=""
+    lib: a.b="\n"
+  file: [a]\nb=Z\\\n
+    git: a.b="Z"
+    lib: a.b="Z\n"
+  file: [a]b = \\\n
+    git: a.b=""
+    lib: ERROR 1:4: expected EOL, EOF, or comment
+  file: [a]\n\nb =\\\n
+    git: a.b=""
+    lib: a.b="\n"
+  file: [a]\na = \\\n
+    git: a.a=""
+    lib: a.a="\n"
+  file: [a]\nb\t= \\\n
+    git: a.b=""
+    lib: a.b="\n"
+  file: [a]\nb  =\\\n
+    git: a.b=""
+    lib: a.b="\n"
+  file: [a]\nb = \\\n
+    git: a.b=""
+    lib: a.b="\n"
+
+--- E: leading blanks kept after a continuation that starts the value: 57
+  file: [s]\n\tk =""\ta\n\tz = 1\n
+    git: s.k="a" | s.z="1"
+    lib: s.k="\ta" | s.z="1"
+  file: [s]\n\tk =""\tn\n\tz = 1\n
+    git: s.k="n" | s.z="1"
+    lib: s.k="\tn" | s.z="1"
+  file: [s]\n\tk ="" a\n\tz = 1\n
+    git: s.k="a" | s.z="1"
+    lib: s.k=" a" | s.z="1"
+  file: [s]\n\tk ="" n\n\tz = 1\n
+    git: s.k="n" | s.z="1"
+    lib: s.k=" n" | s.z="1"
+  file: [s]\n\tk =\t""\ta\n\tz = 1\n
+    git: s.k="a" | s.z="1"
+    lib: s.k="\ta" | s.z="1"
+  file: [s]\n\tk =\t""\tn\n\tz = 1\n
+    git: s.k="n" | s.z="1"
+    lib: s.k="\tn" | s.z="1"
+  file: [s]\n\tk =\t"" a\n\tz = 1\n
+    git: s.k="a" | s.z="1"
+    lib: s.k=" a" | s.z="1"
+  file: [s]\n\tk =\t"" n\n\tz = 1\n
+    git: s.k="n" | s.z="1"
+    lib: s.k=" n" | s.z="1"
+
+--- G: unterminated quote: 72
+  file: [a]\n\tb ; ]'"'\n
+    git: ERROR line 2
+    lib: a.b=""
+  file: [a "\\\nc"]\nd = 1
+    git: ERROR line 1
+    lib: a.\nc.d="1"
+  file: [a]\nb= 1\nc#= "\n
+    git: ERROR line 3
+    lib: a.b="1" | a.c=""
+  file: [a ".b\\\nc"]\nd= 1\n
+    git: ERROR line 1
+    lib: a..b\nc.d="1"
+  file: [a "b\\\n"]\nd\t = 1\n
+    git: ERROR line 1
+    lib: a.b\n.d="1"
+  file: [a "b\\\nc"]\nd = 1\n
+    git: ERROR line 1
+    lib: a.b\nc.d="1"
+  file: [a "b\\\nc"]\nd  = 1\n
+    git: ERROR line 1
+    lib: a.b\nc.d="1"
+  file: [a "b\\\nc"]\nd == 1\n
+    git: ERROR line 1
+    lib: a.b\nc.d="= 1"
+
+--- H: escaped backslash before a quote, then a comment or quote: 47
+  file: [s]\n\tk ="\\\\"\\\n\tz = 1\n
+    git: s.k="\\\tz = 1"
+    lib: s.k="\\\n\tz = 1"
+  file: [s]\n\tk =\\\\""\\\n\tz = 1\n
+    git: s.k="\\\tz = 1"
+    lib: s.k="\\\n\tz = 1"
+  file: [s]\n\tk =\\\\\\"\\\n\tz = 1\n
+    git: s.k="\\"\tz = 1"
+    lib: s.k="\\"\n\tz = 1"
+  file: [Core] # [x]\n\tbare = "   \\\n\\\\"\r\n
+    git: core.bare="   \\"
+    lib: core.bare="   \n\\"
+  file: ; c [x]\n[branch "x\\\\y"]\n \tk=1k\\\\"\\\n"\n
+    git: branch.x\\y.k="1k\\"
+    lib: branch.x\\y.k="1k\\\n"
+  file: [x1]\n\tname = \x08true\n\tbare\n\tbare = \\t\xc3\xa9\\\\\\"\n
+    git: x1.name="\x08true" | x1.bare(no value) | x1.bare="\t\xc3\xa9\\""
+    lib: x1.name="\x08true" | x1.bare="" | x1.bare="\t\xc3\xa9\\""
+  file: [a-b "x\\\\y"] # [x]\n\tfetch = \\\\"a"''"["\r\n\turl\n
+    git: a-b.x\\y.fetch="\\a''[" | a-b.x\\y.url(no value)
+    lib: a-b.x\\y.fetch="\\a''[" | a-b.x\\y.url=""
+  file: [X1]\n\tBare = ''"  \\\n\\\\" ; note\n    bare =  #x\n\r\n
+    git: x1.bare="''  \\" | x1.bare=""
+    lib: x1.bare="''  \n\\" | x1.bare=""
+
+--- J: comment right after a valueless name: 754
+  file: [a]\nb ;\n
+    git: ERROR line 2
+    lib: a.b=""
+  file: [a]\nb;c\n
+    git: ERROR line 2
+    lib: a.b=""
+  file: [a]\nb\t;c.
+    git: ERROR line 2
+    lib: a.b=""
+  file: [a]\nb ;c\n
+    git: ERROR line 2
+    lib: a.b=""
+  file: [a]\r\nb;c\n
+    git: ERROR line 2
+    lib: a.b=""
+  file: [a]\n\nb ;c\n
+    git: ERROR line 3
+    lib: a.b=""
+  file: [a]\nb\t;\tc\n
+    git: ERROR line 2
+    lib: a.b=""
+  file: [a]\nb  ; \n
+    git: ERROR line 2
+    lib: a.b=""
+
+--- different values: 2237
+  file: [a]\nb= \\\n=
+    git: a.b="="
+    lib: a.b="\n="
+  file: [a]\nb = \\\n.
+    git: a.b="."
+    lib: a.b="\n."
+  file: [aa]\nb = \\\n\\"
+    git: aa.b="""
+    lib: aa.b="\n""
+  file: [a]\n\tb = 1 \\\n]
+    git: a.b="1 ]"
+    lib: a.b="1 \n]"
+  file: [a]\nb = "\\\nb"\n
+    git: a.b="b"
+    lib: a.b="\nb"
+  file: [a]\nb = x\\\r\n y
+    git: a.b="x y"
+    lib: a.b="x\n y"
+  file: [a]\nb =x\\\r\n y\n
+    git: a.b="x y"
+    lib: a.b="x\n y"
+  file: [a]\nb= ]\\\r\n y\n
+    git: a.b="] y"
+    lib: a.b="]\n y"
+
+--- reads a file git rejects: 111
+  file: [\tA]\nk = 1\n
+    git: ERROR line 1
+    lib: a.k="1"
+  file: [\ta]\nk = 1\n
+    git: ERROR line 1
+    lib: a.k="1"
+  file: [ A]\nk = 1\n
+    git: ERROR line 1
+    lib: a.k="1"
+  file: [ a]\nk = 1\n
+    git: ERROR line 1
+    lib: a.k="1"
+  file: [A\t]\nk = 1\n
+    git: ERROR line 1
+    lib: a.k="1"
+  file: [A ]\nk = 1\n
+    git: ERROR line 1
+    lib: a.k="1"
+  file: [a\t]\nk = 1\n
+    git: ERROR line 1
+    lib: a.k="1"
+  file: [a ]\nk = 1\n
+    git: ERROR line 1
+    lib: a.k="1"
+
+--- rejects a file git reads: 11468
+  file: \xef\xbb\xbf\n
+    git: 
+    lib: ERROR 1:1: illegal character U+FEFF
+  file: \xef\xbb\xbf\t\n
+    git: 
+    lib: ERROR 1:1: illegal character U+FEFF
+  file: \xef\xbb\xbf\r\n
+    git: 
+    lib: ERROR 1:1: illegal character U+FEFF
+  file: [.a]\n\n
+    git: 
+    lib: ERROR 1:2: illegal character U+002E '.'
+  file: [X1.x]
+    git: 
+    lib: ERROR 1:4: illegal character U+002E '.'
+  file: [a.x]\n
+    git: 
+    lib: ERROR 1:3: illegal character U+002E '.'
+  file: \t\t\n[-]\n
+    git: 
+    lib: ERROR 2:2: illegal character U+002D '-'
+  file: [X1 ""]
+    git: 
+    lib: ERROR 1:5: empty subsection name
+
+--- valueless vs empty: 8532
+  file: [a]\n\tk\n
+    git: a.k(no value)
+    lib: a.k=""
+  file: [a]\n\tk\r\n
+    git: a.k(no value)
+    lib: a.k=""
+  file: \t[a]\n\tx \n
+    git: a.x(no value)
+    lib: a.x=""
+  file: [X1]\n \tx\n
+    git: x1.x(no value)
+    lib: x1.x=""
+  file: [a-b]\n\tk\n
+    git: a-b.k(no value)
+    lib: a-b.k=""
+  file: [a-b]\n\tx\n
+    git: a-b.x(no value)
+    lib: a-b.x=""
+  file: [a "b"]\nx\n
+    git: a.b.x(no value)
+    lib: a.b.x=""
+  file: [core]\n\tk\n
+    git: core.k(no value)
+    lib: core.k=""

@@ -3,7 +3,8 @@
 Places where two readers (or two parts of git) read the same config bytes
 differently. Every reproducer below was run on 2026-12-09 in this
 repository's container: git 2.43.0 (Ubuntu `1:2.43.0-1ubuntu7.4`, which
-carries the 2.43.7 security fixes), go-git v5.19.4, npm `ini` 7.0.0. For
+carries the 2.43.7 security fixes), go-git v5.19.4, npm `ini` 7.0.0,
+libgit2 1.9.7, gix-config 0.63.0, dulwich 1.2.22, GitPython 3.2.1. For
 git, the relevant source is also compared with v2.52.0 (the current
 release) where noted. `gitconfig lint` reports every construct listed here.
 
@@ -250,3 +251,106 @@ repository until a disclosure decision is made. `gitconfig` itself is
 unaffected: it reports every `url`/`pushurl` that carries a password
 (`PlaintextPassword`), and the differential corpus leaves out the URLs
 whose result in git is not reproducible from run to run.
+
+## 8. Five more libraries over the whole corpus
+
+Every distinct file of the differential corpus (135,844 files, 80,710 of
+which git reads) was read by five libraries that programs use instead of
+running git, and compared with git: each key's values in order, the way a
+lookup returns them, with section and variable names folded as git folds
+them. A library matching either git's 2.44 or 2.45+ reading of unquoted tabs
+counts as agreeing.
+
+| library | agrees with git | where it differs |
+|---|---|---|
+| libgit2 1.9.7 (git2 0.21, vendored) | 111,824 | continuations (8a), comments after `\\"`, `\v`/`\f`, files git rejects |
+| gix-config 0.63.0 | 126,595 | only variables before the first section, a CR without LF, `\v`/`\f` |
+| dulwich 1.2.22 | 112,564 | continuation at end of file, header spacing, `[a.B]` case, blanks in continued values |
+| GitPython 3.2.1 | 71,535 | quotes and escapes inside values, header lines, many files git rejects |
+| go-git v5.19.4 | 97,382 | line feeds kept in continued values, BOM, `[a.b]`, valueless variables |
+
+The corpus is built to be hostile (every value up to 5 bytes over the
+grammar's byte classes, mutated files), so these counts measure coverage,
+not how often a real file is affected. The everyday shapes, with git 2.43
+as the reference (`=` means the same as git):
+
+| file | git | libgit2 | gix | dulwich | GitPython | go-git |
+|---|---|---|---|---|---|---|
+| `[alias]`<br>`lg = log --oneline \`<br>*(empty line)*<br>`[user]`<br>`name = Ada` | `alias.lg="log --oneline "`, `user.name=Ada` | `alias.lg="log --oneline [user]"`, **`alias.name=Ada`, no `user.name`** | = | `lg` loses its trailing blank | `lg` loses its trailing blank | `lg` ends in a line feed |
+| `st = status \`<br>`# short form`<br>`co = checkout` | `st="status "`, `co` | **`st="status \tco = checkout"`, no `co`** | = | `st` loses its trailing blank | `st` loses its trailing blank | `st` ends in a line feed |
+| `sshCommand = \`<br>`ssh -i key` | `ssh -i key` | `\t\tssh -i key` | = | = | = | `\n\t\tssh -i key` |
+| `lg = log \` at the end of the file | `log ` | = | = | **variable missing** | = | `log \n` |
+| `directory = "C:\\work\\" # trusted` | `C:\work\` | **`C:\work\ # trusted`** | = | = | = | = |
+| UTF-8 BOM, then `[user]` | read | = | = | = | = | **file rejected** |
+| `[remote.origin]` | `remote.origin.url` | = | = | = | = | **file rejected** |
+| `[core]`<br>`bare` | true | = | = | = | = | `""` (false) |
+| `[remote<TAB>"origin"]` | read | = | = | **file rejected** | = | = |
+| `[user] name = Ada` | `user.name=Ada` | = | = | = | **missing** | **file rejected** |
+| `todo = grep -n "TODO"` | `grep -n TODO` | = | = | = | `grep -n "TODO"` | = |
+| `cols = log --format=%h\t%s` | tab | = | = | = | `\t` kept | = |
+
+Escaped quotes in quoted aliases, `;`/`#` comments, quoted `;`, repeated
+keys, CRLF files with blank lines, empty and quoted values: all five agree
+with git. Scenario files, the harness (Rust for libgit2 and gix-config,
+Python for dulwich and GitPython, Go for go-git) and the full log:
+`research/gitconfig/thirdparty/readers/` (`run.sh` → `LOG.txt`,
+`REPORT.txt` with the shortest examples of every class).
+
+### 8a. libgit2 joins a continuation across empty and comment lines
+
+`parse_multiline_variable` (`src/libgit2/config_parse.c`) reads the line
+after a trailing backslash, strips comments, and when nothing is left
+("If it was just a comment, pretend it didn't exist") goes on to the next
+line. git ends the value at an empty line. So a stray backslash before a
+blank line moves every variable of the next section into the previous one:
+in the first row above, a program reading `user.name` through libgit2 gets
+nothing, and gets `alias.name` instead (2,926 of the corpus files libgit2
+reads differently are of this kind). The same function keeps the next
+line's indentation when the value starts on it (376 files).
+
+`strip_comments` decides whether `#`/`;` is inside quotes by counting `"`
+not preceded by a backslash, without checking whether that backslash is
+itself escaped: after `"C:\\work\\"` the quote still looks open, so the
+comment becomes part of the value (85 files; with a quoted `;` after
+`\\"`, the value is cut short instead). libgit2 also treats `\v` and `\f`
+as blanks and reads more than 12,000 of the files git rejects (variable
+names starting with a digit, unterminated quotes, `name ;comment`). Both functions are
+unchanged on libgit2's main branch as of 2026-12-09.
+
+### 8b. gix-config agrees except in three corners
+
+Over the whole corpus gix-config 0.63.0 differs from git only on variables
+before the first section header (git lists them; gix keeps them as front
+matter that no lookup reaches), on a carriage return not followed by a line
+feed (git treats it as a blank; gix rejects the file), and on `\v`/`\f`.
+
+### 8c. dulwich, GitPython, go-git
+
+- dulwich drops a variable continued onto the end of the file, rejects
+  the whole file when a tab or several blanks separate the section name
+  from its subsection, or when two headers share a line, keeps the case of
+  `[a.B]` subsections (git lower-cases them), and collapses blanks inside
+  continued values.
+- GitPython keeps double quotes that do not enclose the whole value and
+  backslash escapes outside quotes, drops a variable on its header's line,
+  takes a comment after a header for part of the section name, keeps
+  backslashes in subsections, and raises on bytes that are not UTF-8. It
+  reads more than 27,000 of the files git rejects.
+- go-git keeps the line feed in continued values (§4), rejects a file that
+  starts with a byte order mark (which Windows editors write), rejects
+  `[section.subsection]` headers, reads a valueless variable as `""`
+  (false), and rejects a variable on its header's line.
+
+### 8d. What `gitconfig lint` does with this
+
+Each of these has a `lint` finding (`ContinuationGap`, `BackslashQuote`,
+`HeaderLineVariable`, `HeaderComment`, `UnusualHeader`, `SubsectionEscape`,
+`Valueless`, `ControlWhitespace`, `NotUtf8`, next to the existing
+`LineContinuation`, `QuotedOrEscaped`, `ByteOrderMark`,
+`DottedSubsection`, `NoSection`, `LoneCarriageReturn`). On the corpus,
+every file that one of the five libraries reads differently from git gets
+at least one finding: 48,972 files that git reads, and 43,910 that git
+rejects (which `lint` rejects too). `tests/readers.rs` checks this against
+the recorded set (`tests/data/readers-divergent.txt`, which `run.sh`
+reproduces byte for byte), so a lint that stops flagging one of them fails
+`make verify`. None of this has been reported upstream.

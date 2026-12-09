@@ -7,11 +7,16 @@ exactly what git gets.
 git's config format looks like INI and is not. Line continuation, quotes in
 the middle of values, escapes, inline `;`/`#` comments, case rules (section
 and name ignore case, subsections do not) and whitespace each have their own
-rule, and other readers get them wrong in ways that change values: go-git
-returns a continued alias with a line feed in it and treats `bare = yes` as
-not bare; the npm `ini` package keeps comments and quotes and accepts files
-git refuses ([FINDINGS.md](FINDINGS.md)). This crate is a line-by-line port
-of git's own tokenizer and editor, checked against the git binary.
+rule, and other readers get them wrong in ways that change values. With
+a stray backslash before a blank line, libgit2 (behind git2-rs, pygit2,
+Rugged, LibGit2Sharp) moves the next section's variables into the previous
+section, so `user.name` disappears; go-git returns a continued alias with
+a line feed in it, rejects files with a byte order mark and reads a bare
+`bare` as false; GitPython keeps quotes in the middle of a value; dulwich
+drops a variable continued at the end of the file; the npm `ini` package
+keeps comments and quotes and accepts files git refuses
+([FINDINGS.md](FINDINGS.md) §4, §8). This crate is a line-by-line port of
+git's own tokenizer and editor, checked against the git binary.
 
 - `no_std` + `alloc`, zero dependencies, `#![forbid(unsafe_code)]`, builds
   for `wasm32-unknown-unknown`.
@@ -23,7 +28,9 @@ of git's own tokenizer and editor, checked against the git binary.
   bytes as `git config`, so comments and layout survive.
 - A canonical writer whose output git reads back unchanged.
 - A linter for the constructs on which readers (and git's own section
-  editor) disagree.
+  editor) disagree: on the 135,844 files of the differential corpus, every
+  file that libgit2, gix-config, dulwich, GitPython or go-git reads
+  differently from git gets a finding.
 - `include.path` and `includeIf` (`gitdir:`, `gitdir/i:`, `onbranch:`,
   `hasconfig:remote.*.url:`) resolved as git resolves them, with git's
   `wildmatch`, `interpolate_path` and real-path rules.
@@ -157,6 +164,15 @@ hashing, so the record does not depend on where it was made.
 The include oracle found git crashing too ([FINDINGS.md](FINDINGS.md) §5);
 the corpus has 39 such trees and gitconfig predicts each crash
 (`ValuelessUrl::Fail`; the default follows the fix in git's master).
+
+The linter's coverage is measured the same way: the corpus's 135,844
+distinct files went through libgit2 1.9.7, gix-config 0.63.0, dulwich
+1.2.22, GitPython 3.2.1 and go-git v5.19.4
+(`research/gitconfig/thirdparty/readers`). 92,882 of them are read
+differently from git by at least one of the five; `make verify` checks,
+from the recorded set, that `lint` has a finding for every one git reads
+(48,972) and rejects the rest, as git does. FINDINGS.md §8 has the
+everyday cases.
 
 Things git 2.43 does that gitconfig deliberately does not do:
 

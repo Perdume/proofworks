@@ -1,0 +1,6 @@
+[alias]
+	lg = log --graph --oneline \
+
+[user]
+	name = Ada
+	email = ada@example.com

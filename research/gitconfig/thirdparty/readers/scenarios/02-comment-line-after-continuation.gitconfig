@@ -1,0 +1,4 @@
+[alias]
+	st = status \
+	# short form
+	co = checkout

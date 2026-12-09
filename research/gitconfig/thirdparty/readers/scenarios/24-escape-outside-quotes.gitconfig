@@ -1,0 +1,2 @@
+[alias]
+	cols = log --format=%h\t%s
