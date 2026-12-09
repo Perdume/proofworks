@@ -42,7 +42,10 @@ options:
   -o OUT             merge: write OUT instead of standard output
   --bom              merge: start the output with a UTF-8 byte order mark (for Excel)
   --delimiter C      field delimiter (default: tab for .tsv files, comma otherwise)
-  --json             machine-readable output
+  --json             one JSON line: input (the file or files), ok, findings (the
+                     differences of diff, suggested joins of align, rows left out
+                     by merge) and the full report; merge writes it to standard
+                     error unless -o is given, since the table goes to standard output
   --summary          diff: counts only
   -h, --help         print this help
   -V, --version      print the version
@@ -282,7 +285,13 @@ fn run() -> Result<u8, String> {
                 None => suggest_keys(&t, &opts),
             };
             if a.json {
-                writeln!(stdout, "{}", json::keys(&ks)).ok();
+                let found = if ks.iter().any(|k| k.is_perfect()) {
+                    Vec::new()
+                } else {
+                    vec![cli::finding_json("tablediff/no-unique-key", "low", "no column is a unique, non-blank key")]
+                };
+                let report = format!("{{\"keys\":{}}}", json::keys(&ks));
+                writeln!(stdout, "{}", json_line(&a.files, true, &found, &report)).ok();
             } else {
                 for k in &ks {
                     let mut notes = Vec::new();
@@ -343,7 +352,8 @@ fn run() -> Result<u8, String> {
             };
             debug_assert!(apply(&d, &ta).is_ok());
             if a.json {
-                writeln!(stdout, "{}", json::diff(&d, false)).ok();
+                writeln!(stdout, "{}", cli::json_line_all(&a.files, d.is_empty(), &diff_findings(&d), &json::diff(&d, false)))
+                    .ok();
             } else {
                 let s = d.summary();
                 let c = &d.columns;
@@ -421,7 +431,14 @@ fn run() -> Result<u8, String> {
             let al = align_headers(&heads, &align_opts(&a));
             let sugg = al.suggest_joins(KOREAN_SYNONYMS);
             if a.json {
-                writeln!(stdout, "{}", json::alignment(&al, &sugg)).ok();
+                let found: Vec<String> = sugg
+                    .iter()
+                    .map(|s| {
+                        let msg = format!("{} and {} may be the same column", al.union[s.keep], al.union[s.other]);
+                        cli::finding_json("tablediff/maybe-same-column", "low", &msg)
+                    })
+                    .collect();
+                writeln!(stdout, "{}", cli::json_line_all(&a.files, true, &found, &json::alignment(&al, &sugg))).ok();
             } else {
                 for (u, name) in al.union.iter().enumerate() {
                     let srcs: Vec<String> = (0..tables.len())
@@ -471,7 +488,26 @@ fn run() -> Result<u8, String> {
                 None => stdout.write_all(text.as_bytes()).map_err(|e| e.to_string())?,
             }
             if a.json {
-                eprintln!("{}", json::merged(&m));
+                let mut found = Vec::new();
+                for (n, rule, what) in
+                    [(m.duplicates.len(), "duplicate-rows", "duplicate"), (m.skipped.len(), "skipped-rows", "blank or total")]
+                {
+                    if n > 0 {
+                        let msg = format!("{n} {what} rows left out");
+                        found.push(cli::finding_with(&format!("tablediff/{rule}"), "low", &msg, &format!("\"count\":{n}")));
+                    }
+                }
+                for f in &al.fuzzy {
+                    let msg = format!("{} column {:?} joined {:?} ({:?})", a.files[f.table], f.b, f.a, f.why);
+                    found.push(cli::finding_json("tablediff/column-joined", "low", &msg));
+                }
+                let line = cli::json_line_all(&a.files, true, &found, &json::merged(&m));
+                // The table itself goes to standard output unless -o names a file.
+                if a.out.is_some() {
+                    writeln!(stdout, "{line}").ok();
+                } else {
+                    eprintln!("{line}");
+                }
             } else {
                 eprintln!(
                     "merged {} files: {} rows, {} columns; {} duplicates and {} skipped rows left out",
@@ -489,6 +525,36 @@ fn run() -> Result<u8, String> {
         }
         c => Err(format!("unknown command {c}")),
     }
+}
+
+/// `input` of a `--json` line: the file, or the list of files a command combines.
+fn json_line(files: &[String], ok: bool, found: &[String], report: &str) -> String {
+    match files {
+        [f] => cli::json_line(f, ok, found, report),
+        _ => cli::json_line_all(files, ok, found, report),
+    }
+}
+
+/// The differences of a diff as findings, one per kind, with its count.
+fn diff_findings(d: &tablediff::Diff) -> Vec<String> {
+    let s = d.summary();
+    let mut v = Vec::new();
+    let mut add = |n: usize, rule: &str, sev: &str, msg: String| {
+        if n > 0 {
+            v.push(cli::finding_with(&format!("tablediff/{rule}"), sev, &msg, &format!("\"count\":{n}")));
+        }
+    };
+    add(s.added_cols, "columns-added", "medium", format!("{} columns added", s.added_cols));
+    add(s.removed_cols, "columns-removed", "medium", format!("{} columns removed", s.removed_cols));
+    add(s.added_rows, "rows-added", "medium", format!("{} rows added", s.added_rows));
+    add(s.removed_rows, "rows-removed", "medium", format!("{} rows removed", s.removed_rows));
+    add(s.changed_cells, "cells-changed", "medium", format!("{} cells changed in {} rows", s.changed_cells, s.changed_rows));
+    add(s.moved_rows, "rows-moved", "low", format!("{} rows moved", s.moved_rows));
+    let dups = s.dup_keys_a + s.dup_keys_b;
+    add(dups, "duplicate-keys", "high", format!("duplicate keys: {} in old, {} in new", s.dup_keys_a, s.dup_keys_b));
+    let blanks = s.blank_keys_a + s.blank_keys_b;
+    add(blanks, "blank-keys", "medium", format!("blank keys: {} in old, {} in new", s.blank_keys_a, s.blank_keys_b));
+    v
 }
 
 fn main() -> ExitCode {

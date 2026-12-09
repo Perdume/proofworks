@@ -70,7 +70,8 @@ fn cli() {
     let out = bin().args(["check", "--json", &model, ej.to_str().unwrap()]).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let text = String::from_utf8(out.stdout).unwrap();
-    assert!(text.starts_with("{\"feasible\":false"), "{text}");
+    assert!(text.starts_with("{\"input\":") && text.contains("\"ok\":false,\"findings\":[{\"rule\":\"rostermodel/"), "{text}");
+    assert!(text.contains("\"feasible\":false"), "{text}");
     assert!(text.contains("금지된 순서 N→D"), "{text}");
     // capacity and stats.
     let out = bin().args(["capacity", &data("p13-understaffed.json")]).output().unwrap();

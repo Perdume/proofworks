@@ -52,7 +52,7 @@ Try 'tarsync --help'.
 
 ## `--json`
 
-아래 형식을 쓰는 도구는 처음 통일한 24개, globdiff, lockdiff, unorm, emailguard, textmeasure, fname(`check`, `match`)과 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
+`--json`을 받는 도구는 모두 아래 형식을 쓴다(예외는 아래). 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
 
 ```
 $ numguard detect --json 010
@@ -61,7 +61,7 @@ $ numguard detect --json 010
 
 | 필드 | 뜻 |
 |---|---|
-| `input` | 받은 입력 그대로(파일이면 경로) |
+| `input` | 받은 입력 그대로(파일이면 경로, 표준입력이면 `-`). 여러 파일을 결과 하나로 합치는 명령(`tablediff diff`, `sheetmerge`)은 파일 목록 배열 |
 | `ok` | 이 입력이 종료 코드 0 기준을 만족하면 `true`. 한 줄이라도 `false`면 종료 1, 전부 `true`면 종료 0 |
 | `error` | 입력을 처리하지 못했을 때(파싱 실패, 파일 없음)의 이유. 이때 `ok`는 `false` |
 | `findings` | 찾은 문제 목록. 각 항목은 `rule`(`<도구>/<케밥 이름>`, 예: `dockerguard/runs-as-root`), `severity`(`low`/`medium`/`high`), `message`, 그리고 도구별 추가 필드(`line`, `code`, `fix` 등) |
@@ -71,13 +71,23 @@ $ numguard detect --json 010
 U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 줄이 한 객체로 파싱된다(`make cli`가
 이런 값으로 직접 확인한다).
 
-세 도구는 모양이 다르다. `fname plan --json`은 폴더 하나의 바꾸기 계획이므로 실행 전체에 계획 객체 하나(`files`, `steps`, `issues`, `roster`)를 쓴다. `patchguard apply --json`은 여러 파일을 한 번에 적용하거나 전부 거부하므로
-실행 전체에 객체 하나(`ok`, `files`, `hunks`, `refused`, `written`)를 쓴다. `ignorespec why --json`은 git
-check-ignore 종료 코드를 따르므로 `ok` 없이 경로마다 판정 근거(`path`, `ignored`, `decided_by` 등)를 쓴다.
+보고서가 원래 있던 도구는 그 필드를 `input`, `ok`, `findings` 뒤에 그대로 둔다(웹 페이지가 받는 보고서와 같다). 이름이
+겹친 필드만 옮겼다: [ooxmlscan](crates/ooxmlscan) `scan`의 장소 목록은 `places`, [gongmun](crates/gongmun) `check`와
+[neiscount](crates/neiscount) `check`의 바이트·UTF-16 범위가 붙은 전체 목록은 `details`, [sendcheck](crates/sendcheck)는
+맨 앞의 `ok`가 공통 필드로 대체됐다.
 
-통일 이후 들어온 도구의 `--json`(csvfix, ghaflow, gongmun, jpegmeta, kmask, neiscount, ooxmlscan, robotsguard,
-rostermodel, seatplan, secretmask, sendcheck, sheetdiff, sheetmerge, stampcut, tablediff, wdiff, zipfix)은 아직 각자의 보고서 모양이고 각 README에 있다. 이 도구들도 `--help`, `--version`, 종료 코드,
-터미널 규칙은 지키며 `make cli`가 확인한다. JSON 모양을 맞추는 일은 남은 작업이다.
+몇 가지는 모양이 다르다.
+
+- `fname plan --json`은 폴더 하나의 바꾸기 계획이므로 실행 전체에 계획 객체 하나(`files`, `steps`, `issues`, `roster`)를 쓴다.
+- `patchguard apply --json`은 여러 파일을 한 번에 적용하거나 전부 거부하므로 실행 전체에 객체 하나(`ok`, `files`, `hunks`, `refused`, `written`)를 쓴다.
+- `ignorespec why --json`은 git check-ignore 종료 코드를 따르므로 `ok` 없이 경로마다 판정 근거(`path`, `ignored`, `decided_by` 등)를 쓴다.
+- 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`, `devfacts tools`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
+- `tablediff merge --json`은 표를 표준출력에 쓰므로 `-o`가 없으면 JSON 줄을 표준오류에 쓴다.
+- `mdparse --json`은 보고서가 아니라 파싱한 문서 트리(출력 형식)다.
+- 이번 통일 뒤에 들어온 img2pdf, inkmask, sheetdiff, sheetform, stampcut, wdiff의 `--json`은 아직 각자의 보고서 모양이다.
+
+`make cli`는 `--help`에 `--json`이 있는 바이너리마다 위 형식을 실제로 확인하는 사례가 있는지 본다. 사례가 없고
+위 예외 목록(`scripts/cli-conformance.py`의 `JSON_OWN`)에도 없으면 실패하므로, 새 도구는 처음부터 이 형식으로 들어온다.
 
 ## `--fail-on`
 
@@ -94,12 +104,12 @@ rostermodel, seatplan, secretmask, sendcheck, sheetdiff, sheetmerge, stampcut, t
 
 ## 구현
 
-- 공통 코드는 [scripts/cli_std.rs](scripts/cli_std.rs) 한 파일이다(`--help`/`--version` 처리, 사용 오류, 표준입력 판단, JSON 문자열 이스케이프, finding 객체).
+- 공통 코드는 [scripts/cli_std.rs](scripts/cli_std.rs) 한 파일이다(`--help`/`--version` 처리, 사용 오류, 표준입력 판단, JSON 문자열 이스케이프, finding 객체, `json_line`으로 한 줄 조립).
   외부 의존성 0 규칙 때문에 공용 크레이트로 묶지 않고, [scripts/cli-sync.sh](scripts/cli-sync.sh)가 이 파일을 쓰는 크레이트마다
   `src/cli_std.rs`로 복사한다. 복사본이 원본과 다르면 `make cli`가 실패한다. 고칠 때는 `scripts/cli_std.rs`를 고치고 `scripts/cli-sync.sh`를 돌린다.
 - proofkit은 자체 CLI 계층을 쓰지만 같은 검사(도움말, 버전, 사용 오류, 터미널, JSON)를 통과해야 한다.
 - [scripts/cli-conformance.py](scripts/cli-conformance.py)는 바이너리마다 표준입력을 열어 둔 파이프, 터미널(pty), `/dev/null` 세 가지로
-  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 23개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
+  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 45개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
 
 ## 이번 통일로 바뀐 동작
 
@@ -113,4 +123,5 @@ rostermodel, seatplan, secretmask, sendcheck, sheetdiff, sheetmerge, stampcut, t
 - [codeowners](crates/codeowners): 파싱 오류는 종료 1. [cbor](crates/cbor): 잘못된 hex 입력은 종료 1.
 - [dockerguard](crates/dockerguard)·[hclguard](crates/hclguard) `lint --json`: 배열 하나 대신 파일마다 한 줄(JSON Lines), rule 이름은 `dockerguard/runs-as-root`처럼 도구 접두사 + 케밥 이름(기존 코드 `DG201`은 `code` 필드에 남음).
 - [multiguard](crates/multiguard)·[tarsync](crates/tarsync)·[mimeguard](crates/mimeguard)·[urlguard](crates/urlguard)·[dataurlguard](crates/dataurlguard)·[ipresolve](crates/ipresolve) `--json`: 기존 필드는 그대로 두고 `input`, `ok`, `findings`를 추가했다. ipresolve가 `\xNN`처럼 JSON이 아닌 이스케이프를 쓰던 문제도 고쳤다.
+- 나중에 들어온 15개 도구의 `--json`: 보고서 앞에 `input`, `ok`, `findings`가 붙었다. 이름이 겹친 필드는 옮겼다(ooxmlscan `findings`→`places`, gongmun·neiscount `check`의 목록→`details`). [kmask](crates/kmask) `scan`은 파일마다 한 줄(이전엔 항목마다 한 줄)이고 개인정보를 찾으면 종료 1(이전 0). [secretmask](crates/secretmask) `--check --json`은 비밀이 있는 파일마다 한 줄이고 끝의 요약 객체가 없어졌다(요약은 표준오류). [jpegmeta](crates/jpegmeta)·[zipfix](crates/zipfix)는 읽지 못한 파일도 `{"input","ok":false,"error"}` 한 줄을 쓴다.
 - 값을 하나씩 받는 도구는 인자가 없으면 표준입력 줄을 값으로 읽는다(`fastdate conv`는 터미널에서도 인자를 받으면 바로 출력).
