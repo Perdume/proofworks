@@ -155,7 +155,9 @@ pub fn registry_tarball(resolved: &str) -> Option<(String, String)> {
     }
     let after = parts[parts.len() - 1];
     let pre = parts[parts.len() - 2];
-    if after != base && !(after.starts_with('@') && after.split_once('/').map(|x| x.1) == Some(base)) {
+    if after != base
+        && !(after.starts_with('@') && after.split_once('/').map(|x| x.1) == Some(base))
+    {
         return None;
     }
     let segs = split_slash_or_2f(pre);

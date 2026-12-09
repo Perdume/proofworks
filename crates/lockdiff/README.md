@@ -62,7 +62,7 @@ lockdiff [options] --git REV[..REV] PATH compare PATH at REV with the working tr
 lockdiff list [--json] FILE              every package as npm reads it
 lockdiff explain [SIGNAL]                what each security signal means
 
---json            one JSON object on one line
+--json            one JSON line (input, ok, findings, changes; see below)
 --top N           list at most N changes, most significant first (default 20; 0 = all)
 --fail-on LEVEL   exit 1 when a signal at LEVEL or above is found: high (default), medium, low, never
 --format NAME     read both files as NAME instead of detecting it (npm)
@@ -70,7 +70,20 @@ lockdiff explain [SIGNAL]                what each security signal means
 ```
 
 Exit status: 0 no signal at the `--fail-on` level, 1 such a signal, 2 a usage
-or input error (`lockdiff: <message>` and `Try 'lockdiff --help'.` on stderr).
+or input error (`lockdiff: <message>` on stderr, plus `Try 'lockdiff --help'.`
+for a usage error). The command line follows the repository's conventions
+([CLI.md](../../CLI.md)): `--help` and `--version` anywhere, usage on stderr
+when run with no arguments on a terminal.
+
+`--json` writes one line in the repository's JSON Lines shape: `input` (the
+two files), `ok` (no signal at the `--fail-on` level), `findings` (one per
+signal: `rule` such as `lockdiff/integrity-changed`, `severity`, `message`, and
+the signal's `kind`, `name`, `version`, `id`, `before`, `after`, `more`), then
+`before` / `after` (format, schema, package and name counts), `counts`,
+`max_severity`, `changes` (`kind`, `name`, `from`, `to`, `level`, `breaking`,
+`direct`, `dev`, `versions_before`, `versions_after`), `changes_total`,
+`records_direct` and `notes`. `list --json` writes `input`, `ok`, `format`,
+`schema`, `packages` and the file's hazards as `findings`.
 In CI, `lockdiff --git "origin/$BASE" package-lock.json` fails the job on a
 high signal and prints the summary for the log.
 

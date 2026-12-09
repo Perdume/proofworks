@@ -52,7 +52,7 @@ Try 'tarsync --help'.
 
 ## `--json`
 
-아래 형식을 쓰는 도구는 처음 통일한 24개와 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
+아래 형식을 쓰는 도구는 처음 통일한 24개와 proofkit, 그 뒤에 들어온 lockdiff다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
 
 ```
 $ numguard detect --json 010
@@ -89,6 +89,7 @@ rostermodel, seatplan, secretmask, sendcheck, sheetmerge, tablediff, zipfix)은 
 | [dockerguard](crates/dockerguard) `lint` | `error` (`error`, `warning`, `info`, `never`) |
 | [dataurlguard](crates/dataurlguard) | `medium` (`low`, `medium`, `high`) |
 | [cronspec](crates/cronspec) `lint` | `warning` (`error`, `warning`, `never`) |
+| [lockdiff](crates/lockdiff) | `high` (`low`, `medium`, `high`, `never`) |
 
 ## 구현
 

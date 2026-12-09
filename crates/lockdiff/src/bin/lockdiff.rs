@@ -1,7 +1,10 @@
 //! lockdiff command line.
 
-use std::io::{IsTerminal, Read, Write};
+use std::io::{Read, Write};
 use std::process::{Command, ExitCode};
+
+#[path = "../cli_std.rs"]
+mod cli;
 
 use lockdiff::{Format, Lockfile, Severity, SignalKind, render};
 
@@ -17,7 +20,7 @@ usage:
   lockdiff --help | --version
 
 options:
-  --json            one JSON object on one line instead of text
+  --json            one JSON line (input, ok, findings, changes) instead of text
   --top N           list at most N changes, most significant first (default 20; 0 = all)
   --fail-on LEVEL   exit 1 when a signal at LEVEL or above is found:
                     high (default), medium, low, never
@@ -29,10 +32,27 @@ formats: npm package-lock.json, npm-shrinkwrap.json, node_modules/.package-lock.
 
 exit status: 0 no signal at the --fail-on level, 1 such a signal, 2 usage or input error";
 
-struct Fail(String);
+/// A usage error (`usage`: exit 2 with the `--help` hint) or an input error
+/// (exit 2: a file that cannot be read or parsed).
+struct Fail {
+    msg: String,
+    usage: bool,
+}
+
+#[allow(non_snake_case)]
+fn Fail(msg: String) -> Fail {
+    Fail { msg, usage: true }
+}
 
 fn fail<T>(msg: impl Into<String>) -> Result<T, Fail> {
     Err(Fail(msg.into()))
+}
+
+fn bad(msg: impl Into<String>) -> Fail {
+    Fail {
+        msg: msg.into(),
+        usage: false,
+    }
 }
 
 struct Opts {
@@ -95,7 +115,7 @@ fn parse_opts(args: &[String]) -> Result<Opts, Fail> {
             }
             "--name" => o.name = Some(value("--name")?),
             "--git" => o.git = Some(value("--git")?),
-            s if s.starts_with('-') && s != "-" => return fail(format!("unknown option {s:?}")),
+            s if s.starts_with('-') && s != "-" => return fail(format!("unknown option '{s}'")),
             s => o.files.push(s.to_string()),
         }
         i += 1;
@@ -108,10 +128,10 @@ fn read_input(path: &str) -> Result<Vec<u8>, Fail> {
         let mut v = Vec::new();
         std::io::stdin()
             .read_to_end(&mut v)
-            .map_err(|e| Fail(format!("standard input: {e}")))?;
+            .map_err(|e| bad(format!("standard input: {e}")))?;
         return Ok(v);
     }
-    std::fs::read(path).map_err(|e| Fail(format!("{path}: {e}")))
+    std::fs::read(path).map_err(|e| bad(format!("{path}: {e}")))
 }
 
 fn load(
@@ -124,7 +144,7 @@ fn load(
         Some(f) => lockdiff::parse(f, bytes),
         None => lockdiff::parse_named(file_name, bytes),
     };
-    r.map_err(|e| Fail(format!("{label}: {e}")))
+    r.map_err(|e| bad(format!("{label}: {e}")))
 }
 
 /// `git show REV:./PATH`; `Ok(None)` when PATH does not exist at REV.
@@ -138,7 +158,7 @@ fn git_show(rev: &str, path: &str) -> Result<Option<Vec<u8>>, Fail> {
         .args(["cat-file", "-e", &spec])
         .stderr(std::process::Stdio::null())
         .status()
-        .map_err(|e| Fail(format!("cannot run git: {e}")))?;
+        .map_err(|e| bad(format!("cannot run git: {e}")))?;
     if !exists.success() {
         let rev_ok = Command::new("git")
             .args([
@@ -149,21 +169,23 @@ fn git_show(rev: &str, path: &str) -> Result<Option<Vec<u8>>, Fail> {
             ])
             .stdout(std::process::Stdio::null())
             .status()
-            .map_err(|e| Fail(format!("cannot run git: {e}")))?;
+            .map_err(|e| bad(format!("cannot run git: {e}")))?;
         if !rev_ok.success() {
-            return fail(format!("--git: {rev:?} is not a commit in this repository"));
+            return Err(bad(format!(
+                "--git: {rev:?} is not a commit in this repository"
+            )));
         }
         return Ok(None);
     }
     let out = Command::new("git")
         .args(["show", &spec])
         .output()
-        .map_err(|e| Fail(format!("cannot run git: {e}")))?;
+        .map_err(|e| bad(format!("cannot run git: {e}")))?;
     if !out.status.success() {
-        return fail(format!(
+        return Err(bad(format!(
             "git show {spec}: {}",
             String::from_utf8_lossy(&out.stderr).trim()
-        ));
+        )));
     }
     Ok(Some(out.stdout))
 }
@@ -183,7 +205,7 @@ fn empty_like(other: &Lockfile) -> Lockfile {
 
 fn cmd_diff(args: &[String]) -> Result<bool, Fail> {
     let o = parse_opts(args)?;
-    let (mut before, after, before_missing) = if let Some(git) = &o.git {
+    let (mut before, after, before_missing, input) = if let Some(git) = &o.git {
         if o.files.len() != 1 {
             return fail("--git takes exactly one PATH");
         }
@@ -198,7 +220,7 @@ fn cmd_diff(args: &[String]) -> Result<bool, Fail> {
         let old = git_show(a, path)?;
         let new = match b {
             Some(b) => {
-                git_show(b, path)?.ok_or_else(|| Fail(format!("{path} does not exist at {b}")))?
+                git_show(b, path)?.ok_or_else(|| bad(format!("{path} does not exist at {b}")))?
             }
             None => read_input(path)?,
         };
@@ -208,7 +230,11 @@ fn cmd_diff(args: &[String]) -> Result<bool, Fail> {
             Some(bytes) => load(&format!("{path} at {a}"), path, &bytes, o.format)?,
             None => empty_like(&after),
         };
-        (before, after, missing)
+        let input = [
+            format!("{a}:{path}"),
+            b.map_or_else(|| path.clone(), |b| format!("{b}:{path}")),
+        ];
+        (before, after, missing, input)
     } else {
         if o.files.len() != 2 {
             return fail(format!(
@@ -240,7 +266,12 @@ fn cmd_diff(args: &[String]) -> Result<bool, Fail> {
             &a,
             o.format,
         )?;
-        (before, after, false)
+        (
+            before,
+            after,
+            false,
+            [o.files[0].clone(), o.files[1].clone()],
+        )
     };
     if before_missing {
         before.format = after.format;
@@ -254,15 +285,12 @@ fn cmd_diff(args: &[String]) -> Result<bool, Fail> {
     }
     let mut out = std::io::stdout().lock();
     let text = if o.json {
-        render::json(&report, o.top) + "\n"
+        render::json(&report, o.top, [&input[0], &input[1]], o.fail_on) + "\n"
     } else {
         render::text(&report, o.top)
     };
     let _ = out.write_all(text.as_bytes());
-    Ok(match (o.fail_on, report.max_severity()) {
-        (Some(level), Some(max)) => max < level,
-        _ => true,
-    })
+    Ok(render::passes(&report, o.fail_on))
 }
 
 fn cmd_list(args: &[String]) -> Result<bool, Fail> {
@@ -315,7 +343,9 @@ fn cmd_list(args: &[String]) -> Result<bool, Fail> {
             .iter()
             .map(|h| {
                 format!(
-                    "{{\"kind\":{},\"path\":{},\"name\":{},\"version\":{},\"detail\":{}}}",
+                    "{{\"rule\":{},\"severity\":\"high\",\"message\":{},\"kind\":{},\"path\":{},\"name\":{},\"version\":{},\"detail\":{}}}",
+                    render::js(&format!("lockdiff/{}", h.kind.name())),
+                    render::js(&h.detail),
                     render::js(h.kind.name()),
                     render::js(&h.path),
                     render::js(&h.name),
@@ -326,7 +356,8 @@ fn cmd_list(args: &[String]) -> Result<bool, Fail> {
             .collect();
         let _ = writeln!(
             out,
-            "{{\"format\":{},\"schema\":{},\"packages\":[{}],\"hazards\":[{}]}}",
+            "{{\"input\":{},\"ok\":true,\"format\":{},\"schema\":{},\"packages\":[{}],\"findings\":[{}]}}",
+            render::js(path),
             render::js(lock.format.name()),
             lock.schema,
             packages.join(","),
@@ -379,22 +410,17 @@ fn cmd_explain(args: &[String]) -> Result<bool, Fail> {
 }
 
 fn main() -> ExitCode {
+    // -h/--help and -V/--version anywhere before `--` (CLI.md)
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        if std::io::stdin().is_terminal() {
-            println!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
-        eprintln!("lockdiff: expected BEFORE and AFTER\nTry 'lockdiff --help'.");
-        return ExitCode::from(2);
+        // on a terminal: the usage on stderr, exit 2, instead of waiting
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("expected BEFORE and AFTER");
     }
     let r = match args[0].as_str() {
-        "-h" | "--help" | "help" => {
+        "help" => {
             println!("{USAGE}");
-            Ok(true)
-        }
-        "-V" | "--version" => {
-            println!("lockdiff {}", env!("CARGO_PKG_VERSION"));
             Ok(true)
         }
         "list" => cmd_list(&args[1..]),
@@ -404,9 +430,7 @@ fn main() -> ExitCode {
     match r {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
-        Err(Fail(msg)) => {
-            eprintln!("lockdiff: {msg}\nTry 'lockdiff --help'.");
-            ExitCode::from(2)
-        }
+        Err(Fail { msg, usage: true }) => cli::usage_error(msg),
+        Err(Fail { msg, usage: false }) => cli::fatal(msg),
     }
 }

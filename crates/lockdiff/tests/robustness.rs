@@ -164,7 +164,8 @@ fn mutated_lockfiles_never_panic() {
                     ok += 1;
                     let r = lockdiff::diff(&base[k], &lock);
                     let _ = lockdiff::render::text(&r, 5);
-                    let j = lockdiff::render::json(&r, 0);
+                    let j =
+                        lockdiff::render::json(&r, 0, ["a", "b"], Some(lockdiff::Severity::High));
                     assert!(
                         !j.contains('\n'),
                         "{name} round {round}: JSON output spans lines"
@@ -298,7 +299,7 @@ fn time_diff(n: usize) -> (f64, usize) {
     let la = lockdiff::parse_named("package-lock.json", a.as_bytes()).unwrap();
     let lb = lockdiff::parse_named("package-lock.json", b.as_bytes()).unwrap();
     let r = lockdiff::diff(&la, &lb);
-    let _ = lockdiff::render::json(&r, 0);
+    let _ = lockdiff::render::json(&r, 0, ["a", "b"], Some(lockdiff::Severity::High));
     (t.elapsed().as_secs_f64(), r.changes.len())
 }
 

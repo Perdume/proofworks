@@ -112,7 +112,12 @@ fn text_report_golden() {
     let text = lockdiff::render::text(&r, 20);
     let want = fs::read_to_string(format!("{DATA}/golden/basic-upgrade.txt")).unwrap();
     assert_eq!(text, want);
-    let json = lockdiff::render::json(&r, 20);
+    let json = lockdiff::render::json(
+        &r,
+        20,
+        ["npm/basic-old-v3.json", "npm/basic-v3.json"],
+        Some(Severity::High),
+    );
     assert!(!json.contains('\n'));
     let want = fs::read_to_string(format!("{DATA}/golden/basic-upgrade.json")).unwrap();
     assert_eq!(json + "\n", want);

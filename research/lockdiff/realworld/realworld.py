@@ -172,7 +172,7 @@ def main():
                 failed = True
                 extra, missing = sorted(set(got) - set(w)), sorted(set(w) - set(got))
                 print(f"DIFFERS {i}: lockdiff only {extra[:3]}, node-semver only {missing[:3]}")
-            for s in rep["signals"]:
+            for s in rep["findings"]:
                 signals[(s["severity"], s["kind"])] += 1
                 if s["severity"] != "low":
                     flagged.append((i, s))

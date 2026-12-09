@@ -64,14 +64,40 @@ fn show_version(v: &str) -> &str {
     if v.is_empty() { "(no version)" } else { v }
 }
 
-fn signal_lines(s: &Signal, out: &mut String) {
-    let what = if s.name.is_empty() {
+fn signal_subject(s: &Signal) -> String {
+    if s.name.is_empty() {
         s.id.clone()
     } else if s.version.is_empty() {
         format!("{} ({})", s.name, s.id)
     } else {
         format!("{}@{} ({})", s.name, s.version, s.id)
-    };
+    }
+}
+
+fn signal_detail(s: &Signal) -> String {
+    match (&s.before, &s.after) {
+        (Some(b), Some(a)) => format!("{b} -> {a}"),
+        (Some(b), None) => b.clone(),
+        (None, Some(a)) => a.clone(),
+        (None, None) => String::new(),
+    }
+}
+
+/// One line describing a signal: what, where, and the detail.
+pub fn signal_message(s: &Signal) -> String {
+    let mut m = signal_subject(s);
+    let d = signal_detail(s);
+    if !d.is_empty() {
+        let _ = write!(m, ": {d}");
+    }
+    if s.more > 0 {
+        let _ = write!(m, " (and {} more)", s.more);
+    }
+    m
+}
+
+fn signal_lines(s: &Signal, out: &mut String) {
+    let what = signal_subject(s);
     let _ = writeln!(
         out,
         "  {:<6} {:<19} {}",
@@ -79,12 +105,7 @@ fn signal_lines(s: &Signal, out: &mut String) {
         s.kind.name(),
         what
     );
-    let detail = match (&s.before, &s.after) {
-        (Some(b), Some(a)) => format!("{b} -> {a}"),
-        (Some(b), None) => b.clone(),
-        (None, Some(a)) => a.clone(),
-        (None, None) => String::new(),
-    };
+    let detail = signal_detail(s);
     if !detail.is_empty() {
         let _ = writeln!(out, "         {detail}");
     }
@@ -210,7 +231,7 @@ pub fn js(s: &str) -> String {
             '\n' => o.push_str("\\n"),
             '\r' => o.push_str("\\r"),
             '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 || c == '\u{2028}' || c == '\u{2029}' => {
+            c if (c as u32) < 0x20 || c == '\u{7f}' || c == '\u{2028}' || c == '\u{2029}' => {
                 let _ = write!(o, "\\u{:04x}", c as u32);
             }
             c => o.push(c),
@@ -227,18 +248,37 @@ fn opt(s: &Option<String>) -> String {
     }
 }
 
-/// The report as one line of JSON. `top` limits the change list (0 = all);
-/// `changes_total` always gives the full count.
-pub fn json(r: &Report, top: usize) -> String {
+/// Whether a report passes `--fail-on LEVEL`: no signal at `fail_on` or
+/// above (`None` = never fail).
+pub fn passes(r: &Report, fail_on: Option<Severity>) -> bool {
+    match (fail_on, r.max_severity()) {
+        (Some(level), Some(max)) => max < level,
+        _ => true,
+    }
+}
+
+/// The report as one line of JSON in the repository's JSON Lines shape
+/// (CLI.md): `input` (the two files compared), `ok` ([`passes`] at
+/// `fail_on`), `findings` (one per signal: `rule` `lockdiff/<signal>`,
+/// `severity`, `message`, and the signal's fields), then the counts and
+/// changes. `top` limits the change list (0 = all); `changes_total` always
+/// gives the full count.
+pub fn json(r: &Report, top: usize, input: [&str; 2], fail_on: Option<Severity>) -> String {
     let c = &r.counts;
     let mut o = String::new();
+    let _ = write!(
+        o,
+        "{{\"input\":[{},{}],\"ok\":{},",
+        js(input[0]),
+        js(input[1]),
+        passes(r, fail_on)
+    );
     let side = |f: crate::Format, schema: u32, packages: usize, names: usize, dup: usize| {
         format!(
             "{{\"format\":{},\"schema\":{schema},\"packages\":{packages},\"names\":{names},\"duplicated\":{dup}}}",
             js(f.name())
         )
     };
-    o.push('{');
     let _ = write!(
         o,
         "\"before\":{},",
@@ -278,15 +318,17 @@ pub fn json(r: &Report, top: usize) -> String {
         .max_severity()
         .map(|s| js(s.name()))
         .unwrap_or_else(|| String::from("null"));
-    let _ = write!(o, "\"max_severity\":{max},\"signals\":[");
+    let _ = write!(o, "\"max_severity\":{max},\"findings\":[");
     for (i, s) in r.signals.iter().enumerate() {
         if i > 0 {
             o.push(',');
         }
         let _ = write!(
             o,
-            "{{\"severity\":{},\"kind\":{},\"name\":{},\"version\":{},\"id\":{},\"before\":{},\"after\":{},\"more\":{}}}",
+            "{{\"rule\":{},\"severity\":{},\"message\":{},\"kind\":{},\"name\":{},\"version\":{},\"id\":{},\"before\":{},\"after\":{},\"more\":{}}}",
+            js(&format!("lockdiff/{}", s.kind.name())),
             js(s.severity().name()),
+            js(&signal_message(s)),
             js(s.kind.name()),
             js(&s.name),
             js(&s.version),

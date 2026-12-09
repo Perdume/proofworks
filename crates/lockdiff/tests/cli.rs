@@ -67,6 +67,7 @@ fn usage_errors_exit_2() {
         let e = err(&o);
         assert!(e.starts_with("lockdiff: "), "{args:?}: {e}");
         assert!(e.ends_with("Try 'lockdiff --help'.\n"), "{args:?}: {e}");
+        assert_eq!(e.lines().count(), 2, "{args:?}: {e}");
         assert!(out(&o).is_empty(), "{args:?}");
     }
 }
@@ -76,6 +77,15 @@ fn input_errors_exit_2() {
     let o = run(&[&data("npm/basic-v3.json"), "/no/such/file.json"], None);
     assert_eq!(o.status.code(), Some(2));
     assert!(err(&o).starts_with("lockdiff: /no/such/file.json: "));
+    assert!(
+        !err(&o).contains("Try 'lockdiff --help'"),
+        "an input error is not a usage error"
+    );
+    let o = run(&["--bogus-option", "a", "b"], None);
+    assert_eq!(
+        err(&o),
+        "lockdiff: unknown option '--bogus-option'\nTry 'lockdiff --help'.\n"
+    );
     let o = run(
         &[
             &data("npm/basic-v3.json"),
@@ -160,7 +170,12 @@ fn diff_text_and_exit_codes() {
 #[test]
 fn json_is_one_line() {
     let (b, a) = (data("npm/basic-old-v3.json"), data("npm/basic-v3.json"));
-    let o = run(&["--json", &b, &a], None);
+    let o = Command::new(BIN)
+        .args(["--json", "npm/basic-old-v3.json", "npm/basic-v3.json"])
+        .current_dir(DATA)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
     assert_eq!(o.status.code(), Some(0));
     let s = out(&o);
     assert_eq!(s.matches('\n').count(), 1);
@@ -168,19 +183,64 @@ fn json_is_one_line() {
         s,
         std::fs::read_to_string(data("golden/basic-upgrade.json")).unwrap()
     );
+    assert!(
+        s.starts_with("{\"input\":[\"npm/basic-old-v3.json\",\"npm/basic-v3.json\"],\"ok\":true,"),
+        "{s}"
+    );
     let o = run(&["--json", "--top", "1", &b, &a], None);
     let s = out(&o);
     assert!(s.contains("\"changes_total\":6"), "{s}");
     assert_eq!(s.matches("\"kind\":\"upgraded\"").count(), 1);
 
+    // a high signal: ok false, exit 1, the signal as a finding
+    let bad = data("signals/integrity-changed.json");
+    let o = run(&["--json", &a, &bad], None);
+    assert_eq!(o.status.code(), Some(1));
+    let s = out(&o);
+    assert!(s.contains("\"ok\":false,"), "{s}");
+    let finding = "\"findings\":[{\"rule\":\"lockdiff/integrity-changed\",\"severity\":\"high\",\"message\":\"ms@2.1.3 (node_modules/ms): sha512-";
+    assert!(s.contains(finding), "{s}");
+    let o = run(&["--json", "--fail-on", "never", &a, &bad], None);
+    assert_eq!(o.status.code(), Some(0));
+    assert!(out(&o).contains("\"ok\":true,"));
+
     let o = run(&["list", "--json", &a], None);
     assert_eq!(o.status.code(), Some(0));
     let s = out(&o);
     assert_eq!(s.matches('\n').count(), 1, "one JSON line per input");
+    let head =
+        format!("{{\"input\":\"{a}\",\"ok\":true,\"format\":\"npm\",\"schema\":3,\"packages\":[{{");
+    assert!(s.starts_with(&head), "{s}");
+    let o = run(
+        &["list", "--json", &data("signals/duplicate-key.json")],
+        None,
+    );
+    let s = out(&o);
     assert!(
-        s.starts_with("{\"format\":\"npm\",\"schema\":3,\"packages\":[{"),
+        s.contains("\"findings\":[{\"rule\":\"lockdiff/duplicate-key\",\"severity\":\"high\","),
         "{s}"
     );
+}
+
+#[test]
+fn help_anywhere() {
+    let help = out(&run(&["--help"], None));
+    for args in [
+        &["list", "--help"][..],
+        &["no-such-command", "--help"],
+        &["a.json", "b.json", "-h"],
+        &["explain", "--help"],
+    ] {
+        let o = run(args, None);
+        assert_eq!(o.status.code(), Some(0), "{args:?}");
+        assert_eq!(out(&o), help, "{args:?}");
+    }
+    let o = run(&["list", "-V"], None);
+    assert_eq!(out(&o), format!("lockdiff {}\n", env!("CARGO_PKG_VERSION")));
+    // after `--`, --help is a file name
+    let o = run(&["--", "--help", "x"], None);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(err(&o).starts_with("lockdiff: --help: "), "{}", err(&o));
 }
 
 #[test]
