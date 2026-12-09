@@ -42,10 +42,24 @@ emailguard models                                       # the libraries and vers
 emailguard check --json -x 'a\r\n@example.com'          # one JSON object per input
 ```
 
-With no address arguments each command reads one per line from standard input; `-x` reads
-`\xHH`, `\t`, `\r`, `\n` and `\\` escapes. Exit status: 0 clean; 1 when an address is not a
-valid RFC 5321 Mailbox or has a hazard (`check`), or when two models read different
+The command line follows the repository's [CLI.md](../../CLI.md). With no address arguments
+each command reads one per line from standard input (blank lines skipped, CRLF allowed); `-x`
+reads `\xHH`, `\t`, `\r`, `\n` and `\\` escapes. Exit status: 0 clean; 1 when an address is
+not a valid RFC 5321 Mailbox or has a hazard (`check`), or when two models read different
 mailboxes or a parser's address does not parse back (`desync`); 2 usage error.
+
+`--json` writes JSON Lines with the shared fields `input`, `ok` and `findings`, then the
+tool's own fields. `check` findings are `emailguard/invalid-mailbox` (high) and one per
+hazard, `emailguard/<hazard>` with the severity of `HazardKind::severity` and its byte
+offset `at`; the line also carries `rfc5321`, `rfc5322`, `html` and `hazards`. `desync`
+findings are `emailguard/local-split` or `emailguard/domain-split` (high) and
+`emailguard/unstable-reparse` (medium); the line also carries `verdict` and `models`, one
+entry per model with its `reading`, `address`, `local`, `domain` and `stable`.
+
+```
+$ emailguard check --json 'a%b@example.com'
+{"input":"a%b@example.com","ok":false,"findings":[{"rule":"emailguard/percent-hack","severity":"high","message":"'%' in the local part: relays may route user%host@relay to user@host","at":1}],"rfc5321":{"valid":true,"local":"a%b","domain":"example.com","canonical":"a%b@example.com"},"rfc5322":{"valid":true,"form":"addr-spec"},"html":true,"hazards":[{"kind":"percent-hack","at":1}]}
+```
 
 ```
 $ emailguard check '"Fred Bloggs"@example.com'

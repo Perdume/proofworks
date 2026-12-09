@@ -123,6 +123,75 @@ impl HazardKind {
             HazardKind::Punycode => "punycode",
         }
     }
+
+    /// How likely the construct is to make two components act on different
+    /// mailboxes. `High`: relays route it or decoders turn it into another
+    /// address (percent hack, bang path, encoded word, `@` in quotes, several
+    /// `@`, lists, source routes, line breaks, NUL, Unicode `@` and `.`).
+    /// `Medium`: parsers handle it inconsistently (comments, brackets,
+    /// backslashes, whitespace, other controls, folding, invisible characters).
+    /// `Low`: valid syntax that some software rejects or displays differently.
+    pub fn severity(self) -> Severity {
+        use HazardKind::*;
+        match self {
+            PercentHack | BangPath | EncodedWord | QuotedAt | MultipleAt | AddressList | SourceRoute | LineBreak
+            | Nul | LookalikeSeparator => Severity::High,
+            Comment | AngleBracket | DomainLiteral | Backslash | Whitespace | Control | Folding | Invisible => {
+                Severity::Medium
+            }
+            QuotedLocal | DotPlacement | NonAscii | Punycode => Severity::Low,
+        }
+    }
+
+    /// One sentence on what the construct is and why it is a hazard.
+    pub fn describe(self) -> &'static str {
+        match self {
+            HazardKind::PercentHack => "'%' in the local part: relays may route user%host@relay to user@host",
+            HazardKind::BangPath => "'!' in the local part: a UUCP bang path that relays may route",
+            HazardKind::EncodedWord => "an RFC 2047 encoded word, which header decoders turn into other characters",
+            HazardKind::QuotedLocal => "a quoted local part, which many validators reject or unquote",
+            HazardKind::QuotedAt => "'@' inside a quoted string: parsers split at different '@'",
+            HazardKind::Comment => "a comment, which parsers drop, keep, or stop at",
+            HazardKind::MultipleAt => "more than one '@': parsers split at different '@'",
+            HazardKind::AddressList => "',' or ';': an address list or group that a single-address parser may cut",
+            HazardKind::SourceRoute => "an obsolete source route or ':' that may start one",
+            HazardKind::AngleBracket => "'<' or '>': a display-name form, not a bare address",
+            HazardKind::DomainLiteral => "a domain literal or stray bracket instead of a host name",
+            HazardKind::Backslash => "a backslash outside quotes",
+            HazardKind::Whitespace => "space or tab outside quotes and comments",
+            HazardKind::LineBreak => "CR or LF: header or SMTP command injection",
+            HazardKind::Nul => "NUL: C-string truncation",
+            HazardKind::Control => "a control character",
+            HazardKind::DotPlacement => "a local part that starts or ends with '.' or has '..'",
+            HazardKind::NonAscii => "non-ASCII characters, valid only with SMTPUTF8",
+            HazardKind::Folding => "a character that case folding or IDNA maps to another (ſ, K, İ, ı, ß, fullwidth)",
+            HazardKind::Invisible => "an invisible zero-width, soft hyphen or bidi control character",
+            HazardKind::LookalikeSeparator => "a Unicode '@' or '.' that IDNA or NFKC maps to ASCII",
+            HazardKind::Punycode => "an xn-- label, which some software shows decoded",
+        }
+    }
+}
+
+/// A hazard's severity, as in the `--json` findings of the command line tool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Severity {
+    /// Valid syntax that some software rejects or displays differently.
+    Low,
+    /// Syntax that parsers handle inconsistently.
+    Medium,
+    /// Syntax that relays route or decoders turn into another address.
+    High,
+}
+
+impl Severity {
+    /// `low`, `medium` or `high`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Severity::Low => "low",
+            Severity::Medium => "medium",
+            Severity::High => "high",
+        }
+    }
 }
 
 /// One hazard and the byte offset of its first occurrence.
@@ -297,6 +366,20 @@ mod tests {
 
     fn kinds(s: &str) -> Vec<&'static str> {
         scan(s).iter().map(|h| h.kind.name()).collect()
+    }
+
+    #[test]
+    fn names_severities_descriptions() {
+        let mut names: Vec<&str> = HazardKind::ALL.iter().map(|k| k.name()).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), HazardKind::ALL.len());
+        for k in HazardKind::ALL {
+            assert!(!k.describe().is_empty() && k.describe().len() < 100, "{k:?}");
+        }
+        assert_eq!(HazardKind::QuotedAt.severity(), Severity::High);
+        assert_eq!(HazardKind::Comment.severity(), Severity::Medium);
+        assert_eq!(HazardKind::Punycode.severity().name(), "low");
     }
 
     #[test]

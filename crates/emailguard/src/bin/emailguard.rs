@@ -1,11 +1,14 @@
 //! `emailguard`: email address syntax, and what real parsers make of it.
-use std::io::{BufRead, IsTerminal, Write};
+use std::io::Write;
 use std::process::ExitCode;
 
 use emailguard::desync::{self, Verdict};
-use emailguard::hazards;
+use emailguard::hazards::{self, Severity};
 use emailguard::models::{Kind, Model, Reading};
 use emailguard::{html, rfc5321, rfc5322};
+
+#[path = "../cli_std.rs"]
+mod cli;
 
 const USAGE: &str = "emailguard - email address syntax, and what real parsers make of it
 
@@ -20,100 +23,52 @@ usage:
   emailguard models [--json]
         the modeled libraries and versions
 
-With no ADDRESS, reads one per line from standard input. -x reads \\xHH, \\t,
-\\r, \\n and \\\\ escapes in each address. --json prints one JSON object per
-address. Exit status: 0 clean; 1 when an address is not a valid RFC 5321
-Mailbox or has a hazard (check), or when two models read different mailboxes
-or a returned address does not parse back (desync); 2 usage error.";
+With no ADDRESS, reads one per line from standard input (blank lines skipped,
+CRLF allowed). -x reads \\xHH, \\t, \\r, \\n and \\\\ escapes in each address.
+--json prints one JSON object per address (JSON Lines) with \"input\", \"ok\" and
+\"findings\" (rule emailguard/<name>, severity low|medium|high, message).
 
-fn fail(msg: &str) -> ExitCode {
-    eprintln!("emailguard: {msg}");
-    eprintln!("Try 'emailguard --help'.");
-    ExitCode::from(2)
-}
+exit status:
+  0  every address is a valid RFC 5321 Mailbox without hazards (check), or
+     every model reads the same mailbox and it parses back (desync)
+  1  some address is not, or has a hazard, or models disagree
+  2  usage error (unknown command or option, bad -x escape, input not UTF-8)";
 
 fn main() -> ExitCode {
-    let mut json = false;
-    let mut escapes = false;
-    let mut smtputf8 = false;
-    let mut words: Vec<String> = Vec::new();
-    let mut only_args = false;
-    for a in std::env::args().skip(1) {
-        if only_args {
-            words.push(a);
-            continue;
-        }
-        match a.as_str() {
-            "-h" | "--help" => {
-                println!("{USAGE}");
-                return ExitCode::SUCCESS;
-            }
-            "--version" | "-V" => {
-                println!("emailguard {}", env!("CARGO_PKG_VERSION"));
-                return ExitCode::SUCCESS;
-            }
-            "--json" => json = true,
-            "-x" => escapes = true,
-            "--smtputf8" => smtputf8 = true,
-            "--" => only_args = true,
-            s if s.starts_with('-') && s.len() > 1 => return fail(&format!("unknown option '{s}'")),
-            _ => words.push(a),
-        }
-    }
+    cli::std_flags(USAGE);
+    let (flags, mut words) = cli::flags_and_operands(&["--json", "-x", "--smtputf8"]);
+    let has = |f: &str| flags.iter().any(|g| g == f);
+    let (json, escapes, smtputf8) = (has("--json"), has("-x"), has("--smtputf8"));
     if words.is_empty() {
-        if std::io::stdin().is_terminal() {
-            println!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
-        return fail("missing command");
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
     }
     let cmd = words.remove(0);
     if cmd == "models" {
         if !words.is_empty() {
-            return fail("models takes no arguments");
+            cli::usage_error("models takes no arguments");
         }
         models(json);
         return ExitCode::SUCCESS;
     }
     if cmd != "check" && cmd != "desync" {
-        return fail(&format!("unknown command '{cmd}'"));
+        cli::usage_error(format_args!("unknown command '{cmd}'"));
     }
     if smtputf8 && cmd != "check" {
-        return fail("--smtputf8 applies to check only");
+        cli::usage_error("--smtputf8 applies to check only");
     }
-    let raw: Vec<Vec<u8>> = if words.is_empty() {
-        if std::io::stdin().is_terminal() {
-            println!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
-        let mut v = Vec::new();
-        for line in std::io::stdin().lock().split(b'\n') {
-            let mut l = match line {
-                Ok(l) => l,
-                Err(e) => return fail(&format!("reading standard input: {e}")),
-            };
-            if l.last() == Some(&b'\r') {
-                l.pop();
-            }
-            v.push(l);
-        }
-        v
-    } else {
-        words.iter().map(|w| w.as_bytes().to_vec()).collect()
-    };
     let mut inputs: Vec<String> = Vec::new();
-    for r in raw {
-        let b = if escapes {
-            match unescape(&r) {
-                Some(b) => b,
-                None => return fail(&format!("bad escape in '{}'", String::from_utf8_lossy(&r))),
-            }
-        } else {
-            r
+    for w in cli::operands_or_lines(words, USAGE) {
+        if !escapes {
+            inputs.push(w);
+            continue;
+        }
+        let Some(b) = unescape(w.as_bytes()) else {
+            cli::usage_error(format_args!("bad escape in '{}'", show(&w)));
         };
         match String::from_utf8(b) {
             Ok(s) => inputs.push(s),
-            Err(e) => return fail(&format!("not UTF-8: {}", show(&String::from_utf8_lossy(e.as_bytes())))),
+            Err(e) => cli::usage_error(format_args!("not UTF-8: {}", show(&String::from_utf8_lossy(e.as_bytes())))),
         }
     }
     let out = std::io::stdout();
@@ -123,10 +78,10 @@ fn main() -> ExitCode {
         let (line, f) = if cmd == "check" { check(s, smtputf8, json) } else { desync_one(s, json) };
         found |= f;
         if writeln!(out, "{line}").is_err() {
-            return ExitCode::from(2);
+            return ExitCode::from(cli::EXIT_USAGE as u8);
         }
     }
-    if found { ExitCode::from(1) } else { ExitCode::SUCCESS }
+    ExitCode::from(if found { cli::EXIT_FAIL } else { cli::EXIT_OK } as u8)
 }
 
 fn unescape(b: &[u8]) -> Option<Vec<u8>> {
@@ -187,25 +142,13 @@ fn show(s: &str) -> String {
     o
 }
 
-fn js(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 || c == '\u{7f}' => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
+/// A finding object with its byte offset added.
+fn with_at(finding: String, at: usize) -> String {
+    format!("{},\"at\":{at}}}", &finding[..finding.len() - 1])
 }
 
 fn opt_js(s: Option<&str>) -> String {
-    s.map_or("null".into(), js)
+    s.map_or("null".into(), cli::json_str)
 }
 
 fn check(s: &str, smtputf8: bool, json: bool) -> (String, bool) {
@@ -227,20 +170,35 @@ fn check(s: &str, smtputf8: bool, json: bool) -> (String, bool) {
         let mb = match &m5321 {
             Ok(m) => format!(
                 "{{\"valid\":true,\"local\":{},\"domain\":{},\"canonical\":{}}}",
-                js(&m.local),
-                js(&m.domain.to_string()),
-                js(&m.canonical())
+                cli::json_str(&m.local),
+                cli::json_str(&m.domain.to_string()),
+                cli::json_str(&m.canonical())
             ),
-            Err(e) => format!("{{\"valid\":false,\"error\":{},\"at\":{}}}", js(&e.to_string()), e.at),
+            Err(e) => format!("{{\"valid\":false,\"error\":{},\"at\":{}}}", cli::json_str(&e.to_string()), e.at),
         };
         let r = match &r5322 {
-            Ok(()) => format!("{{\"valid\":true,\"form\":{}}}", js(form)),
-            Err(e) => format!("{{\"valid\":false,\"error\":{},\"at\":{}}}", js(&e.to_string()), e.at),
+            Ok(()) => format!("{{\"valid\":true,\"form\":{}}}", cli::json_str(form)),
+            Err(e) => format!("{{\"valid\":false,\"error\":{},\"at\":{}}}", cli::json_str(&e.to_string()), e.at),
         };
-        let h: Vec<String> = hz.iter().map(|h| format!("{{\"kind\":{},\"at\":{}}}", js(h.kind.name()), h.at)).collect();
+        let h: Vec<String> =
+            hz.iter().map(|h| format!("{{\"kind\":{},\"at\":{}}}", cli::json_str(h.kind.name()), h.at)).collect();
+        let mut findings: Vec<String> = Vec::new();
+        if let Err(e) = &m5321 {
+            let what = if smtputf8 { "RFC 5321 Mailbox (SMTPUTF8)" } else { "RFC 5321 Mailbox" };
+            findings.push(with_at(
+                cli::finding_json("emailguard/invalid-mailbox", Severity::High.name(), &format!("not an {what}: {e}")),
+                e.at,
+            ));
+        }
+        for h in &hz {
+            let rule = format!("emailguard/{}", h.kind.name());
+            findings.push(with_at(cli::finding_json(&rule, h.kind.severity().name(), h.kind.describe()), h.at));
+        }
         let line = format!(
-            "{{\"input\":{},\"rfc5321\":{mb},\"rfc5322\":{r},\"html\":{html_ok},\"hazards\":[{}]}}",
-            js(s),
+            "{{\"input\":{},\"ok\":{},\"findings\":[{}],\"rfc5321\":{mb},\"rfc5322\":{r},\"html\":{html_ok},\"hazards\":[{}]}}",
+            cli::json_str(s),
+            !found,
+            findings.join(","),
             h.join(",")
         );
         return (line, found);
@@ -276,21 +234,51 @@ fn desync_one(s: &str, json: bool) -> (String, bool) {
             .iter()
             .map(|w| {
                 let (state, addr) = match &w.reading {
-                    Reading::Accept(x) => ("accept", js(x)),
+                    Reading::Accept(x) => ("accept", cli::json_str(x)),
                     Reading::Reject => ("reject", "null".into()),
                     Reading::Unmodeled => ("unmodeled", "null".into()),
                 };
                 let stable = w.stable.map_or("null".into(), |b| b.to_string());
                 format!(
                     "{{\"model\":{},\"reading\":{},\"address\":{addr},\"local\":{},\"domain\":{},\"stable\":{stable}}}",
-                    js(w.model.id()),
-                    js(state),
+                    cli::json_str(w.model.id()),
+                    cli::json_str(state),
                     opt_js(w.local.as_deref()),
                     opt_js(w.domain.as_deref())
                 )
             })
             .collect();
-        let line = format!("{{\"input\":{},\"verdict\":{},\"models\":[{}]}}", js(s), js(v.name()), views.join(","));
+        let mut findings: Vec<String> = Vec::new();
+        if matches!(v, Verdict::LocalSplit | Verdict::DomainSplit) {
+            let readings: Vec<String> = a
+                .mailboxes()
+                .iter()
+                .map(|((local, domain), ms)| {
+                    let ids: Vec<&str> = ms.iter().map(|m| m.id()).collect();
+                    match domain {
+                        Some(d) => format!("local \"{local}\" domain \"{d}\" ({})", ids.join(" ")),
+                        None => format!("local \"{local}\" no domain ({})", ids.join(" ")),
+                    }
+                })
+                .collect();
+            let (rule, part) =
+                if v == Verdict::DomainSplit { ("domain-split", "domains") } else { ("local-split", "local parts") };
+            let msg = format!("models read different {part}: {}", readings.join("; "));
+            findings.push(cli::finding_json(&format!("emailguard/{rule}"), Severity::High.name(), &msg));
+        }
+        if !unstable.is_empty() {
+            let ids: Vec<&str> = unstable.iter().map(|m| m.id()).collect();
+            let msg = format!("the address returned by {} reads differently when parsed again", ids.join(" "));
+            findings.push(cli::finding_json("emailguard/unstable-reparse", Severity::Medium.name(), &msg));
+        }
+        let line = format!(
+            "{{\"input\":{},\"ok\":{},\"findings\":[{}],\"verdict\":{},\"models\":[{}]}}",
+            cli::json_str(s),
+            !found,
+            findings.join(","),
+            cli::json_str(v.name()),
+            views.join(",")
+        );
         return (line, found);
     }
     let mut o = format!("{}: {}", show(s), v.name());
@@ -329,9 +317,9 @@ fn models(json: bool) {
         if json {
             println!(
                 "{{\"model\":{},\"kind\":{},\"call\":{},\"scope\":{}}}",
-                js(m.id()),
-                js(kind),
-                js(m.call()),
+                cli::json_str(m.id()),
+                cli::json_str(kind),
+                cli::json_str(m.call()),
                 opt_js(m.scope())
             );
         } else {

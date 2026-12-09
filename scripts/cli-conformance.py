@@ -161,6 +161,8 @@ JSON_CASES = [
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
+    ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
+    ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
 ]
 
 
