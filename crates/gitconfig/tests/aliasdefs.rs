@@ -146,3 +146,92 @@ fn splitting() {
     assert_eq!(w("log 'x").unwrap_err(), "unclosed quote");
     assert_eq!(w("log x\\").unwrap_err(), "cmdline ends with \\");
 }
+
+/// alias_runs (all aliases at once) and lint's BadAlias (worked out the
+/// same way) agree with alias_run on random alias sets: chains, loops,
+/// tails into loops, case variants, failing ends and built-in commands.
+#[test]
+fn batch_matches_one_by_one() {
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut next = |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let names = ["a", "b", "c", "d", "e", "A", "B", "log", "status"];
+    let ends = [
+        "log",
+        "-P log",
+        "",
+        "!",
+        "!ls",
+        "--exec-path",
+        "status -s",
+        "x y",
+    ];
+    let (mut sets, mut stops, mut loops) = (0, 0, 0);
+    for _ in 0..20_000 {
+        let n = 1 + next(6) as usize;
+        let aliases: Vec<(&str, String)> = (0..n)
+            .map(|_| {
+                let name = names[next(names.len() as u64) as usize];
+                let value = if next(3) == 0 {
+                    ends[next(ends.len() as u64) as usize].to_string()
+                } else {
+                    let to = names[next(names.len() as u64) as usize];
+                    if next(4) == 0 {
+                        format!("-p {to} --x")
+                    } else {
+                        to.to_string()
+                    }
+                };
+                (name, value)
+            })
+            .collect();
+        let lookup = |n: &[u8]| {
+            aliases
+                .iter()
+                .rev()
+                .find(|(k, _)| k.as_bytes().eq_ignore_ascii_case(n))
+                .map(|(_, v)| v.as_bytes())
+        };
+        let run: Vec<&[u8]> = aliases.iter().map(|(k, _)| k.as_bytes()).collect();
+        let batch = gitconfig::lint::alias_runs(lookup, &run, false);
+        let text: String = aliases
+            .iter()
+            .map(|(n, v)| format!("[alias]\n\t{n} = {}\n", quote(v)))
+            .collect();
+        let found = lint(text.as_bytes()).unwrap();
+        sets += 1;
+        for (i, (name, r)) in run.iter().zip(&batch).enumerate() {
+            let one = alias_run(lookup, name, false);
+            let what = format!("{aliases:?} run {}", String::from_utf8_lossy(name));
+            match (&one, r) {
+                (None, None) => {}
+                (Some(o), Some(r)) => {
+                    stops += 1;
+                    loops += usize::from(matches!(o.failure, AliasFailure::Loop(_)));
+                    assert_eq!(o.alias, r.alias, "{what}");
+                    assert_eq!(o.message(name), r.message(name), "{what}");
+                    assert_eq!(o.exit_code(), r.exit_code(), "{what}");
+                }
+                _ => panic!("{what}: {one:?} / {r:?}"),
+            }
+            // lint reports the last definition of each alias.
+            let last = aliases
+                .iter()
+                .rposition(|(k, _)| k.eq_ignore_ascii_case(aliases[i].0))
+                == Some(i);
+            let builtin = gitconfig::lint::builtin_command(name).is_some();
+            if last && !builtin {
+                let bad = found
+                    .iter()
+                    .any(|f| f.hazard == Hazard::BadAlias && f.line == 2 * i + 2);
+                assert_eq!(bad, one.is_some(), "{what}");
+            }
+        }
+    }
+    assert!(stops > 10_000 && loops > 1_000, "{stops} {loops}");
+    println!("alias batches: {sets} random alias sets, {stops} stops ({loops} loops) as alias_run");
+}

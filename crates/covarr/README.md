@@ -100,6 +100,6 @@ array on 1 and 4 threads.
 | `constraint`, `model` | compiled three-valued constraint formulas, backtracking completion, PICT parser |
 | `greedy` | constraint-aware density greedy (AETG/PICT family) |
 | `cyclic` | symbol-group search: base arrays whose Z_v / AGL(1,q) development (optionally x Z_k column rotations, plus constant rows) is a covering array |
-| `coset` | unions of cosets of a linear code over Z_v (v prime): balanced (repeated simplex) generators, tabu over the coset leaders in the quotient `Z_v^t / C|S` of every t-set, the `ca` portfolio of (dimension, zero columns) jobs; also annealing over generator and leaders |
+| `coset` | unions of cosets of a linear code over Z_v (v prime): balanced (repeated simplex) generators, tabu over the coset leaders in the quotient `Z_v^t / C|S` of every t-set, the `ca` portfolio of (dimension, zero columns) jobs; coset unions plus free rows (`leaders_rows_tabu_run`); also annealing over generator and leaders |
 | `anneal` | O(1) uncovered-tuple sampling, targeted single-cell moves scored over the best-matching rows, Metropolis acceptance, row deletion with restarts |
 | `engine`, `par` | end-to-end pipeline, epoch-synchronised worker threads |
