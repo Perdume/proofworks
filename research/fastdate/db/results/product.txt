@@ -1,0 +1,16 @@
+postgres: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+pg date -> text ('epoch'::date + n): 3025 compared, 0 disagree
+pg text -> date (text::date - 'epoch'): 3025 compared, 0 disagree
+pg date text == fastdate::db::Db::Postgres.text: 3021 compared, 0 disagree
+pg timestamp -> text: 3015 compared, 0 disagree
+pg text -> timestamp (date - 'epoch', time of day in microseconds): 3015 compared, 0 disagree
+sqlite: 3.55.0 (/tmp/sqlite355/sqlite3)
+sqlite date(n*86400, 'unixepoch'): 3020 compared, 0 disagree
+sqlite julianday('Y-M-D'): 3015 compared, 0 disagree
+sqlite date text == fastdate::db::Db::Sqlite.text: 3015 compared, 0 disagree
+duckdb: v2.0.1 (8d78114e90)
+duckdb DATE '1970-01-01' + n: 3009 compared, 0 disagree
+duckdb CAST(text AS DATE): 3009 compared, 0 disagree
+duckdb date text == fastdate::db::Db::DuckDb.text: 3007 compared, 0 disagree
+duckdb make_timestamp(us): 3006 compared, 0 disagree
+duckdb CAST(text AS TIMESTAMP): 3006 compared, 0 disagree

@@ -8,15 +8,19 @@
 #                     the range and on +-2^35 days, constant margins, variants, full benchmark,
 #                     and every exhaustive scan of the Joffe series table (proofs/series.tsv)
 #   make oracle       rebuild the chrono/jiff digests and the conformance tables (network)
+#   make db           OP-18 (research/fastdate/db): PostgreSQL/SQLite/DuckDB/MariaDB date code compiled
+#                     from the committed release excerpts, boundary windows rerun against
+#                     results/quick.txt, results/full.txt checked against its hash (part of verify)
+#   make db-full      every input again, diffed with results/full.txt (part of verify-full)
 SHELL := /bin/bash
 CARGO ?= cargo
 BIN := ../../target/release/fastdate
 CERT := proofs/joffe64.cert
 TAMPERED := ../../target/fastdate-tampered.cert
 
-.PHONY: verify verify-full build unsafe-audit nostd wasm tests cert mutants simd exhaustive perf oracle series series-full
+.PHONY: verify verify-full build unsafe-audit nostd wasm tests cert mutants simd exhaustive perf oracle series series-full db db-full
 
-verify: unsafe-audit nostd wasm tests cert mutants simd exhaustive perf series
+verify: unsafe-audit nostd wasm tests cert mutants simd exhaustive perf series db
 
 build:
 	$(CARGO) build -q --release -p fastdate
@@ -67,7 +71,7 @@ exhaustive: build
 perf: build
 	$(BIN) bench --quick
 
-verify-full: verify series-full
+verify-full: verify series-full db-full
 	python3 ../../research/fastdate/check_cert.py $(CERT)
 	$(BIN) exhaustive --lo -690527216974164 --hi -690522922006869
 	$(BIN) exhaustive --lo 690522922065426 --hi 690527217032721
@@ -112,3 +116,23 @@ oracle:
 	  crates/fastdate/tests/data/rfc3339_corpus.tsv crates/fastdate/tests/data/httpdate_corpus.tsv
 	cd ../.. && /tmp/fastdate-oracle-go/conformance \
 	  crates/fastdate/tests/data/rfc3339_corpus.tsv crates/fastdate/tests/data/httpdate_corpus.tsv
+
+# OP-18. The harness builds outside the workspace (fastdate is its only dependency),
+# compiles the excerpts in research/fastdate/db/upstream with each project's release
+# flags and compares them with fastdate's kernel. See research/fastdate/db/RESULTS.md.
+DB := ../../research/fastdate/db
+DBBIN := /tmp/fastdate-db/target/release/fastdate-db
+
+db:
+	@cd $(DB) && sha256sum -c --quiet upstream/SHA256SUMS && echo "db: excerpts and shims match upstream/SHA256SUMS"
+	@$(DB)/build.sh > /dev/null 2>&1 || { $(DB)/build.sh; exit 1; }
+	@$(DBBIN) quick 2> /dev/null | diff - $(DB)/results/quick.txt > /dev/null \
+	  && echo "db: quick rerun (boundary windows + stride sample, 4 databases + fastdate::db) matches results/quick.txt" \
+	  || { $(DBBIN) quick 2> /dev/null | diff - $(DB)/results/quick.txt | head -20; echo "db: quick rerun differs"; exit 1; }
+	@want=$$(grep -o 'results/full.txt.*sha256 [0-9a-f]\{64\}' $(DB)/RESULTS.md | grep -o '[0-9a-f]\{64\}'); \
+	  got=$$(sha256sum $(DB)/results/full.txt | cut -c1-64); \
+	  if [ "$$want" = "$$got" ]; then echo "db: results/full.txt matches the sha256 in RESULTS.md"; \
+	  else echo "db: results/full.txt is $$got, RESULTS.md says $$want"; exit 1; fi
+
+db-full: db
+	$(DBBIN) full 2> /dev/null | diff - $(DB)/results/full.txt && echo "db: full rerun matches results/full.txt"

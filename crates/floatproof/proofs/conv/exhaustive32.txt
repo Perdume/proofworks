@@ -1,0 +1,15 @@
+# floatproof: every 32-bit argument of the compiler_builtins 0.1.160 conversions that take 32 bits,
+# model vs specification (`floatproof conv-cert exhaustive`). digest = FNV-1a over the per-2^24-block
+# FNV-1a digests of the little-endian result bytes, in argument order.
+u32->f32 __floatunsisf arguments=4294967296 mismatches=0 faults=0 digest=141360a120aa7db1
+u32->f64 __floatunsidf arguments=4294967296 mismatches=0 faults=0 digest=b5226eba7fc98090
+u32->f128 __floatunsitf arguments=4294967296 mismatches=0 faults=0 digest=ced967098cda7a51
+i32->f32 __floatsisf arguments=4294967296 mismatches=0 faults=0 digest=fbbb9adcbd6a6a92
+i32->f64 __floatsidf arguments=4294967296 mismatches=0 faults=0 digest=0e94890928c61b60
+i32->f128 __floatsitf arguments=4294967296 mismatches=0 faults=0 digest=e9b9e6d46ce53fb8
+f32->u32 __fixunssfsi arguments=4294967296 mismatches=0 faults=0 digest=bac65eb98a3263a9
+f32->u64 __fixunssfdi arguments=4294967296 mismatches=0 faults=0 digest=02aebbc4f13e9e01
+f32->u128 __fixunssfti arguments=4294967296 mismatches=0 faults=0 digest=d94becbddc30e9c8
+f32->i32 __fixsfsi arguments=4294967296 mismatches=0 faults=0 digest=7e1ead83e0eb780c
+f32->i64 __fixsfdi arguments=4294967296 mismatches=0 faults=0 digest=b166f43198d718dc
+f32->i128 __fixsfti arguments=4294967296 mismatches=0 faults=0 digest=f66d629853112cf8
