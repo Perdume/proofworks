@@ -539,16 +539,16 @@ fn cmd_dialects(argv: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let argv: Vec<String> = cli::args().skip(1).collect();
     if argv.is_empty() {
         cli::stdin_or_usage(USAGE);
         return usage_error("missing PATTERN");
     }
     match argv[0].as_str() {
         "help" => {
-            print!("{USAGE}");
+            print!("{}", cli::usage_text(USAGE));
             ExitCode::SUCCESS
         }
         "compare" => cmd_compare(&argv[1..]),

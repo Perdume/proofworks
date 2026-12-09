@@ -313,9 +313,9 @@ fn cmd_filename(args: &[String]) -> ExitCode {
     ExitCode::from(code)
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     let Some(cmd) = args.first() else {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
@@ -333,7 +333,7 @@ fn main() -> ExitCode {
         }
         "filename" => cmd_filename(rest),
         "help" => {
-            print!("{USAGE}");
+            print!("{}", cli::usage_text(USAGE));
             ExitCode::SUCCESS
         }
         c => cli::usage_error(format_args!("unknown command '{c}'")),

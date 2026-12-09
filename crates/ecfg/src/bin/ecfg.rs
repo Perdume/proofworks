@@ -60,7 +60,7 @@ fn absolute(p: &str) -> String {
     }
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
     let (flags, ops) = cli::flags_and_operands(&["--json"]);
     let json = !flags.is_empty();

@@ -163,6 +163,9 @@ pub enum Code {
     MapUnused,
     /// A rule cannot be used as written.
     BadRule,
+    /// A template placeholder is both built in and a roster column or user variable; the
+    /// column or variable fills it.
+    Shadowed,
 }
 
 impl Code {
@@ -198,6 +201,7 @@ impl Code {
             Code::RosterMissing => "roster_missing",
             Code::MapUnused => "map_unused",
             Code::BadRule => "bad_rule",
+            Code::Shadowed => "shadowed_placeholder",
         }
     }
 }

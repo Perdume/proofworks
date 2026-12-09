@@ -1,7 +1,7 @@
 # devfacts gate. Run from the repository root as `make verify.devfacts`, or
 # here as `make verify`.
 #
-# verify (quick, no network; needs git and python3 on PATH; about 20 s warm):
+# verify (quick, no network; needs git and python3 on PATH; about 25 s warm):
 #   hygiene   forbid(unsafe_code) in the library and the binary, no `unsafe`
 #             in src/. The root gate (scripts/hygiene.sh, bundle rule) checks
 #             that every dependency is a crate of this workspace.
@@ -40,6 +40,12 @@
 #               (node-semver change lists) through lockfile_diff as texts,
 #               commit vs working tree and commit vs commit; its 33 tampered
 #               npm, yarn and pnpm lockfiles raise exactly their signals through git
+#             - oracle (HTTP caching): httpcache's corpus (6,036 scenarios,
+#               npm http-cache-semantics 4.3.0's own answers) through
+#               http_cache_check, number for number; its 59 exchanges
+#               replayed in Chromium 158 (43 as Chromium answered, 16
+#               departures each with a chromium note); every timeline
+#               re-evaluated second by second
 #             - oracle: date_format against datefmt's recorded runs of
 #               java.time, SimpleDateFormat, ICU4J, date-fns, glibc, CPython,
 #               Ruby and PHP (267,932 outputs, through `renders` and
@@ -59,6 +65,21 @@
 #               5,483 file names (packaging 26.3), 2,336 real tag strings x 34
 #               environments ranked as pip 26.3 ranks them, and the wheel 38
 #               `pip install --dry-run` scenarios picked
+#             - oracle (git configuration): gitconfig_explain against git
+#               2.43 on PATH, run in throwaway homes: every value and its
+#               file and line against `git config --list --show-origin
+#               --show-scope` on 120 random homes with includes and
+#               includeIf, and which includes git read; insteadOf and
+#               pushInsteadOf results against `git ls-remote --get-url` and
+#               `git remote get-url [--push] --all` (420 cases); the credential
+#               helpers git runs, traced (300 cases); alias failures
+#               against git's exit status and message (150 cases); author
+#               and committer against `git var` (140 cases)
+#             - oracle (Docker Compose): composespec's recorded corpus (4,627
+#               cases, docker compose v5.8.1's own config command) written to
+#               disk and asked through compose_config: the tool equals the
+#               engine on every case and docker compose on all 4,596 that the
+#               engine supports and a root can ask
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP

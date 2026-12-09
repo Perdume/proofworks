@@ -42,7 +42,7 @@ exit status: 0 clean, 1 something was found (an audit finding, a stack that
 differs, a rejected cookie, a lint error), 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
     let (_, mut args) = cli::flags_and_operands(&[]);
     let escapes = if let Some(i) = args.iter().position(|a| a == "-x") {

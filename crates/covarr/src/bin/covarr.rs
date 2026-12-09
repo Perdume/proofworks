@@ -739,9 +739,9 @@ fn cmd_check(o: &Opts) -> Result<bool, String> {
     Ok(invalid == 0 && incomplete == 0 && rep.missing == 0)
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");

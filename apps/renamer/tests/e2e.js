@@ -218,7 +218,9 @@ function jpeg(when) {
     samePlan(s, teacher);
     assert.deepEqual(s.view.missing.map((p) => p.name), ['이민', '김서연', '정하은']);
     assert.match(await page.textContent('#missing'), /과제를 안 낸 사람 3명/);
-    assert.match(await page.textContent('#roster-status'), /\{출석번호\}/);
+    // the class list's 번호 column fills {번호}; the file number is offered as {순번}
+    const chips = await page.$$eval('[data-ins]', (bs) => bs.map((b) => b.dataset.ins));
+    assert.ok(chips.includes('{번호}') && chips.includes('{순번}'), chips.join(' '));
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'renamer-plan.png'), fullPage: true });
   });
 

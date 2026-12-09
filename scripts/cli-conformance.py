@@ -5,6 +5,10 @@
     scripts/cli-conformance.py --no-build   check binaries already in target/debug
     scripts/cli-conformance.py fnv jcs      check only these binaries
 
+When proofkit is checked, every tool it runs as a subcommand (`proofkit list
+tools`) is also checked against that tool's own binary: the same help, a
+`--version` that names `proofkit <tool>`, the same usage error.
+
 Every check runs with a 5 second limit. Standard input is a pipe that never
 delivers data, so a binary that reads its input before handling `--help`
 hangs and fails, and the no-argument check runs on a pseudo-terminal, the way
@@ -334,6 +338,8 @@ JSON_CASES = [
     ("wheeltags", ["select", "--json", "--python", "3.12", "--platform", "win_amd64", "foo-1.0-py3-none-any.whl", NASTY,
                    "foo-1.1-cp312-cp312-win_amd64.whl", "bar-1.0-cp312-cp312-macosx_11_0_arm64.whl"]),
     ("wheeltags", ["tags", "--json", "--limit", "3", "--pip", "--python", "3.12", "--platform", "manylinux_2_28_x86_64"]),
+    ("seqcov", ["verify", "--json", "{r:crates/seqcov/catalog/t3/v10.sca}", "{f:" + NASTY + "}"]),
+    ("seqcov", ["verify", "--json", "-t", "2", "{f:" + NASTY.replace("\t", " ") + " b\nb " + NASTY.replace("\t", " ") + "\n}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
@@ -392,6 +398,41 @@ def check_json(binary, args, bindir, tmp):
     return fails
 
 
+def check_hosted(tool, bindir):
+    """`proofkit TOOL ARGS` must be `TOOL ARGS`: the same help (the command
+    named `proofkit TOOL`, columns aside), `--version` naming proofkit TOOL,
+    and the same usage error with a "Try 'proofkit TOOL --help'" line."""
+    proofkit = os.path.join(bindir, "proofkit")
+    alone = os.path.join(bindir, tool)
+    fails = []
+    hosted = f"proofkit {tool}"
+
+    def same(text):
+        return re.sub(r"[ \t]+", " ", text.replace(hosted, tool))
+
+    rc, out, err = run(proofkit, [tool, "--help"], "block")
+    rc2, out2, _ = run(alone, ["--help"], "block")
+    if rc != 0 or err != "":
+        fails.append(f"{hosted} --help exits {rc} (stderr {err[:80]!r})")
+    elif same(out) != same(out2):
+        fails.append(f"{hosted} --help is not {tool} --help")
+    elif hosted not in out:
+        fails.append(f"{hosted} --help does not name '{hosted}'")
+    rc, out_h, _ = run(proofkit, [tool, "-h"], "block")
+    if rc != 0 or out_h != out:
+        fails.append(f"{hosted} -h differs from --help")
+    rc, out, _ = run(proofkit, [tool, "--version"], "block")
+    if rc != 0 or not re.fullmatch(re.escape(hosted) + r" \S+\n", out):
+        fails.append(f"{hosted} --version prints {out!r} (exit {rc})")
+    rc, out, err = run(proofkit, [tool, "--no-such-option"], "block")
+    rc2, out2, err2 = run(alone, ["--no-such-option"], "block")
+    if (rc, out) != (rc2, out2) or err.replace(hosted, tool) != err2:
+        fails.append(f"{hosted} --no-such-option: exit {rc}, stderr {err[:120]!r}; {tool}: exit {rc2}, stderr {err2[:120]!r}")
+    elif f"Try '{hosted} --help'" not in err and f"Try '{tool} --help'" in err2:
+        fails.append(f"{hosted} --no-such-option does not say Try '{hosted} --help'")
+    return fails
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     build = "--no-build" not in sys.argv
@@ -405,6 +446,17 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         results = list(ex.map(lambda b: check(*b, bindir), bins))
     import tempfile
+    # `proofkit <tool>` runs each developer tool's own command line.
+    if any(b[0] == "proofkit" for b in bins):
+        listed = subprocess.run([os.path.join(bindir, "proofkit"), "list", "--json", "tools"],
+                                capture_output=True, text=True, check=True).stdout
+        tools = [t["name"] for t in json.loads(listed)["tools"]]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            hosted = [f for fs in ex.map(lambda t: check_hosted(t, bindir), tools) for f in fs]
+        for binary, crate, fails in results:
+            if binary == "proofkit":
+                fails.extend(hosted)
+        print(f"cli-conformance: proofkit runs {len(tools)} tools as subcommands, {len(tools) - len({f.split()[1] for f in hosted})} the same as their own binaries")
     with tempfile.TemporaryDirectory() as tmp:
         names = {b[0] for b in bins}
         for binary, crate, fails in results:
