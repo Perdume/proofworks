@@ -187,7 +187,7 @@ covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `
 | [ramsey](crates/ramsey) | 램지 그래프 검증기, RUP 증명을 남기는 한 정점 확장 탐색, 정규 표지, 대칭 램지 CNF 생성기, DRAT 검사기. R(5,5) 부분 결과의 인증서 |
 | [fastdate](crates/fastdate) | Joffe 64비트 날짜 알고리즘의 전범위 증명 + Joffe 날짜·시각 시리즈의 범위 주장 309개 판정(64비트는 증명서) + 엄격한 RFC 3339/HTTP-date 커널 |
 | [floatproof](crates/floatproof) | f16·bf16·FP8 최단 왕복 출력(전 비트 패턴 증명) + serde_json 실수 출력기 인증서(비트에서 텍스트까지, 실제 zmij 소스와 기계적 연결) |
-| [srscert](crates/srscert) | 재작성 시스템 종료성 증명서(자연수·arctic 행렬 해석) 검사기 + 콜라츠 잔여류 정리의 정확 판정기. Yolcu–Aaronson–Heule 재현, 새 mod 16·32 정리(콜라츠 맵 정리 43건 Lean 4 검증) |
+| [srscert](crates/srscert) | 재작성 시스템 종료성 증명서(자연수·arctic 행렬 해석) 검사기 + 콜라츠 잔여류 정리의 정확 판정기. Yolcu–Aaronson–Heule 재현, 새 mod 16·32 정리(그래프 정리 45건 전부 Lean 4 검증) |
 | [checkdigit](crates/checkdigit) | 검사 숫자 28종(Luhn·Verhoeff·Damm·GS1·ISBN·ISO 7064 전부·IBAN·사업자/법인/주민등록번호 등) 계산·검증 + 오류 종류별 미검출률 정확 계산. Verhoeff(1969) 미해결 질문의 답: 한 자리·자리바꿈·쌍둥이 오류를 모두 잡는 4자리 10진 코드(`q10-l4`, SAT 발견) |
 
 ### 파서 불일치 보안 도구 (같은 입력을 레이어마다 다르게 읽는 문제)

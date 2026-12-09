@@ -8,7 +8,8 @@
 - 증명 시도와 레드팀(왜 막혔는가): [ATTEMPTS.md](ATTEMPTS.md)
 - 검사기 크레이트: [crates/srscert](../../crates/srscert) (외부 의존성 0, `no_std`, wasm32)
 - Lean 4 증명: [lean/Srscert/Mod16.lean](../../lean/Srscert/Mod16.lean) (6, 12 mod 16 정리, 손으로 씀),
-  [lean/Srscert/Avoid.lean](../../lean/Srscert/Avoid.lean) (그래프 증명기의 콜라츠 맵 정리 43건 전부, 자동 생성)
+  [lean/Srscert/Avoid.lean](../../lean/Srscert/Avoid.lean) (그래프 증명기의 콜라츠 맵 정리 43건 전부, 자동 생성),
+  [lean/Srscert/SMap.lean](../../lean/Srscert/SMap.lean) (S 맵 정리 2건)
 
 ## 한 줄 결론
 
@@ -21,7 +22,7 @@
    미해결 문제는 전부 **팽창 사이클을 품은 분기형 강연결성분**이라는 같은 구조를 가진다.
 3. **새로 증명한 명제(작지만 새것):** 모든 비수렴 콜라츠 궤적은 `6 (mod 16)`, `12 (mod 16)`인 원소를
    무한히 자주 지나고, `{7, 9} (mod 16)`, `{2, 3} (mod 16)` 등 mod 16 최소 쌍 15개, mod 8 쌍 `{0, 1}`,
-   mod 32 최소 쌍 15개에 대해서도 마찬가지다. 이 콜라츠 맵 명제 43건(논문 것 포함)은 **전부 Lean 4로
+   mod 32 최소 쌍 15개에 대해서도 마찬가지다. 그래프 증명기의 명제 45건(논문 것 포함, S 맵 2건 포함)은 **전부 Lean 4로
    기계 검증**했고(Mathlib 없음), `6 (mod 16)`은 SAT 증명서로도 따로 확인했다. S 맵에서는
    Prop. 4.6의 `3 (mod 4)`를 `3 (mod 8)`로 강화했다. 반대로 mod 32 이상에서는 단일 잔여류 하나로 되는
    명제가 이 방법으로는 하나도 없다(전부 Collatz형).

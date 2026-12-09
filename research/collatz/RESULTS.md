@@ -104,7 +104,8 @@ theorem avoid12_mod16 (n : Nat) (hn : 1 ≤ n) (hnc : ∀ t, iter t n ≠ 1) :
 이 그래프들의 팽창 사이클은 전부 2진 정수 −1의 사이클 `{M−1, M−2}` 하나이고, 생성기는 그 사이클이
 회피 집합에 끊기는지(N), 출구가 회피 집합에 닿는지(X), 입구가 막혀 있는지(Y), 둘 다 열려 있는지(Z)에 따라
 증명 순서를 정한다(Z: 출구에서 닿는 꼭짓점 → 사이클 → 나머지). 빌드 약 4분(4 vCPU).
-S 맵 정리 2건은 아직 Lean으로 옮기지 않았다.
+S 맵 정리 2건(Prop 4.6의 `3 (mod 4)`, 새 `3 (mod 8)`)은 [lean/Srscert/SMap.lean](../../lean/Srscert/SMap.lean)에
+손으로 썼다(`avoid3_mod4`, `avoid3_mod8`). 이로써 `graph-claims.txt`의 증명 45건이 **모두** Lean으로 검증된다.
 
 ## 4. 그래프 증명기가 하는 일 (요약)
 
