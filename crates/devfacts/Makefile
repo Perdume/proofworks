@@ -55,6 +55,10 @@
 #               Marker.evaluate() on 3,441 markers x 16 environments and
 #               SpecifierSet.filter() on 3,609 lists x 3 pre-release policies,
 #               all recorded from packaging 26.3 (pip 26.3's vendored copy)
+#             - oracle (Python wheels): wheeltags' corpus through wheel_compat:
+#               5,483 file names (packaging 26.3), 2,336 real tag strings x 34
+#               environments ranked as pip 26.3 ranks them, and the wheel 38
+#               `pip install --dry-run` scenarios picked
 #             - oracle (git configuration): gitconfig_explain against git
 #               2.43 on PATH, run in throwaway homes: every value and its
 #               file and line against `git config --list --show-origin

@@ -98,8 +98,9 @@ safecopy pdf [--width-mm N] [--margin-mm N] [--password-file F] <copy.jpg> <out.
   `thumbleak`, `pdf`(사본 PDF와 암호), `embedded`(PDF 속 JPEG), `check`(받기 전 검사), `pdfneeds`(PDF 속 JPEG를 브라우저에 풀게 넘김),
   `pdfcheck`(PDF 검사). 그림은 브라우저가 풀어 회색 값으로 넘기므로 번들에는 그림 디코더가 없습니다.
 - `src/photo.rs`, `src/pdfout.rs`, `src/pdfcheck.rs`: 위 연산의 몸통.
+- 암호 PDF: [lockkit](../lockkit)(R6-02)이 AES-256(R6)으로 겁니다. 난수 64바이트(브라우저 `crypto.getRandomValues`, CLI `/dev/urandom`)가
+  lockkit의 HMAC_DRBG 씨앗이 되어 파일 키·솔트·IV·문서 ID와 아무도 모르는 소유자 암호를 만듭니다.
 - `src/standin/`: 아직 병합되지 않은 엔진의 API 계약대로 만든 대역입니다. 병합되면 바꿉니다.
-  - `pdfsec.rs`, `crypto.rs`: lockkit(R6-02)의 PDF 보안 처리기 자리. SHA-256/384/512, AES-128/256(FIPS·SP 800-38A 시험 벡터), R6 알고리즘 2.B, 열기·걸기.
   - `paintlog.rs`, `std14.rs`: pdftext(R9-01)의 칠하기 기록 자리. 내용 스트림을 해석해 maskcheck의 `PaintLog`(글자 상자, 채우기, 그림, 자르기)를 만듭니다.
     표준 14 글꼴 폭은 `research/safecopy/mk_std14.py`가 reportlab의 AFM에서 옮겼습니다.
 - 화면: [`apps/safecopy`](../../apps/safecopy).

@@ -545,3 +545,184 @@ weekday <= 1.10x the previous `rem_euclid` version, fuzzy64 leap <= 1.25x
 Neri-Schneider, ordinal64 <= 1.10x civil date plus a cumulative-days table, each
 timed in the same process in rotating order, median of per-round ratios).
 `make verify-full` reruns every scan (`fastdate series-verify proofs/series.tsv`).
+
+# Part III. Go's `time` package (OP-10)
+
+Every Go program that calls `time.Date`, `t.Date()`, `t.Year()`, `t.YearDay()`,
+`t.Weekday()` or `t.ISOWeek()` runs the code below. Go's tests check one million
+consecutive days from its internal epoch (about 2,700 years) and January 1 of 9,999
+years; the range is about 5.8e11 years. This part proves the code correct on all of
+it and finds where exactly it stops being correct.
+
+Reproduce:
+
+```sh
+cargo run --release -p fastdate --bin fastdate -- check-gotime crates/fastdate/proofs/gotime.cert   # Rust, 0.1 s
+python3 research/fastdate/gotime/check_gotime.py crates/fastdate/proofs/gotime.cert                 # Python, 5 s
+research/fastdate/gotime/run_go.sh local go1.27.5                                                    # real Go, 30 s
+```
+
+## 12. The code
+
+CL 586257 (Russ Cox, "time: optimize time <-> date conversions") rewrote the date
+code with Neri and Schneider's Euclidean affine functions. It first shipped in
+**go1.24.0** (go1.23.x has none of it), and its arithmetic is the same in every release
+since, up to go1.27.5, the newest on 2026-12-09: the only change in the excerpt is
+`bits.Mul32(2939745, uint32(cd))` becoming `bits.Mul32(2939745, cd)` with `cd` already
+a `uint32`. `research/fastdate/gotime/extract.py` cuts the 30 functions and constants
+the date paths use out of the pinned `src/time/time.go` of go1.24.7 and go1.27.5
+(SHA-256 checked) and reads the 18 arithmetic constants out of them with one regular
+expression each (`upstream/constants.txt`); a unit test compares them with the
+constants compiled into the transcription `src/gotime.rs`. The arithmetic, with
+`absDays` a `uint64` count of days since March 1, -292277022400 (`absoluteYears =
+292277022400`):
+
+```text
+absDays.split:   d = 4*days + 3                          (uint64, wraps)
+                 century = d / 146097;  cd = uint32(d % 146097) | 3
+                 hi, lo = bits.Mul32(2939745, cd);  cyear = hi;  ayday = lo / 2939745 / 4
+absYday.split:   x = 2141*ayday + 197913 (uint32);  amonth = x >> 16;  mday = 1 + (x & 0xFFFF)/2141
+                 janFeb = ayday >= 306;  month = amonth - 12*janFeb
+                 year = int(century*100 - absoluteYears) + cyear + janFeb
+                 yday = ayday + 60 + leap&^janFeb - 365*janFeb
+weekday:         (days + 3) % 7
+dateToAbsDays:   janFeb = month < 3;  amonth = month + 12*janFeb
+                 y = uint64(year) - janFeb + absoluteYears              (uint64, wraps)
+                 ayday = (979*amonth - 2919) >> 5                       (uint32)
+                 century = y / 100;  cyear = y % 100
+                 days = 146097*century/4 + 1461*cyear/4 + ayday + day - 1   (uint64, wraps)
+Time:            absSec = uint64(unixSec + offset + unixToAbsolute)    (int64 adds, wrap)
+                 unixToAbsolute = 9223372028741760000
+time.Date:       unix = int64(dateToAbsDays(...))*86400 + h*3600 + m*60 + s + absoluteToUnix - offset
+```
+
+## 13. Result
+
+| what | correct exactly on | outside |
+|---|---|---|
+| K1: `absDays.date`, `yearYday`, `weekday` | `absDays` `0 ..= 2^62 - 1` (`ISOWeek`: `..= 2^62 - 4`) | `4*days + 3` wraps at `2^62`. Every `absSeconds` gives `days <= 213,503,982,334,601`, so a `Time` never gets there |
+| K2: `dateToAbsDays` | `-292277022400-03-01 ..= 12626075186860900-02-28` | below: no `absDays` exists; above: `146097*century` wraps |
+| T1: `time.Unix(s, ns).In(loc)` then `Date`, `Year`, `Month`, `Day`, `YearDay`, `Weekday`, `ISOWeek`, `Clock` | local second `s + offset` in `[-9223372028741760000, 2^64 - 1 - 9223372028741760000]`; in UTC: every `int64` second from `-292277022400-03-01T00:00:00Z` to `292277026596-12-04T15:30:07Z` (`math.MaxInt64`) | all 8,113,015,808 `int64` seconds below are wrong |
+| T2: `time.Date(y, m, d, h, mi, s, ns, loc).Unix()` | local `-292277022400-03-01T00:00:00` to `292277026596-12-04T15:30:07Z` | every earlier date is wrong (section 14.4); later instants do not fit an `int64` |
+
+So the range is not symmetric: it starts at Go's absolute epoch, March 1 of
+-292,277,022,400 (the comment on `absoluteYears` says dates before it "will not
+compute correctly"), and ends where `int64` Unix seconds end. Inside it nothing is
+wrong. Both limits are exact to the second.
+
+`time.Unix(math.MaxInt64, 0)`, which the documentation of `time.Unix` names as a value
+with no corresponding time, still gives the right date: `t.ext` wraps, but every date
+path adds the offsets back modulo 2^64 (14.3).
+
+## 14. The argument
+
+### 14.1 Forward (K1)
+
+Write `days = 146097*q + p` with `0 <= p < 146097` and assume `4*days + 3 < 2^64`.
+Then `d = 4*146097*q + (4p + 3)`, so
+
+```text
+century = 4q + c(p),  d mod 146097 = (4p + 3) mod 146097,   c(p) = floor((4p + 3) / 146097)
+```
+
+The divisions are exact integer divisions, so `cd`, and with it `cyear`, `ayday`,
+`amonth`, `mday`, `janFeb` and `yday`, depend only on `p` (the leap flag uses `century
+mod 4 = c(p) mod 4`), and `year = 400q + year(p)`. The weekday is `(p + 3) mod 7` because
+7 divides 146097. The calendar repeats every 146,097 days with the year moved by 400,
+so `output(days) = calendar(days)` iff `output(p) = calendar(p)`: one era of residues
+decides `0 ..= 2^62 - 1`. `ISOWeek` adds -3..3 days and needs `days + 3` in range.
+
+The `bits.Mul32` step and the 16-bit month step are not exact divisions, but they only
+see `cd <= 146099` and `ayday <= 365`, both covered by the era.
+
+The checkers evaluate every residue at `q = 0`, at `q_max`, at the last `q` for
+`ISOWeek` and at a pseudo-random `q`, compare all seven outputs with the calendar and
+check the invariant `(century - 4q, cd) = (c(p), cd(p))` (584,388 evaluations).
+
+### 14.2 Reverse (K2)
+
+For `y = year - janFeb + absoluteYears = 400Q + r` with `0 <= r < 400`, `century = 4Q +
+floor(r/100)` and `cyear = r mod 100`, and `146097*century/4 = 146097Q + 146097*floor(r/100)/4`
+exactly while `146097*century < 2^64`. So `dateToAbsDays = 146097Q + f(r, month, day)`,
+and the calendar's day count is `146097Q + w`: one era of dates (146,097) decides it.
+Each date is also evaluated at the largest `Q` with `century <= floor((2^64 - 1)/146097)`.
+
+### 14.3 The `Time` paths (T1, T2)
+
+`time.Unix` stores `ext = sec + unixToInternal`, `Unix()` returns `ext - unixToInternal`,
+and `absSec` adds the zone offset and `unixToInternal + internalToAbsolute`, all in
+wrapping `int64`. Whatever wraps in between, `absSec = (sec + offset + unixToAbsolute)
+mod 2^64`. The side conditions, checked against the walked calendar: `unixToAbsolute =
+86400 * 106751991073400` is exactly the number of seconds from -292277022400-03-01 to
+1970-01-01, and `math.MaxInt64 + unixToAbsolute < 2^64`. So in UTC every `int64`
+second from `absoluteToUnix` up gives the true absolute second, whose day is at most
+213,503,982,334,601, inside K1, and the time of day is right because `unixToAbsolute`
+is a whole number of days. Below `absoluteToUnix` the sum wraps up to `2^64 - 8.1e9 ..
+2^64 - 1`: Go's year is positive, the true year is about -2.9e11.
+
+`time.Date` computes `unix = 86400*dateToAbsDays + seconds + absoluteToUnix - offset`
+modulo 2^64, and `Unix()` returns that modulo 2^64. With K2 this is the true value
+modulo 2^64, so it is right iff the date is not before the absolute epoch and the true
+value fits an `int64`.
+
+### 14.4 Before the absolute epoch
+
+For a date before March 1, -292277022400, `y` wraps to just below 2^64. Let `delta` be
+Go's `absDays` minus the true day count (negative), modulo 2^64. Moving the date 400
+years down lowers `y` by 400 without wrapping (down to `year = math.MinInt64`),
+`century` by 4, and `X = 146097*century mod 2^64` by `584388` modulo 2^64; so
+`floor(X/4)` drops by 146097, or by `146097 - 2^62` when `X` wraps. The true count drops
+by 146097. Hence `delta` is periodic modulo 2^62 with period 400 years, and the error
+of `Unix()`, `86400*delta mod 2^64`, is periodic (86400 * 2^62 = 0 mod 2^64). It is
+zero iff `delta = 0 mod 2^57`. On the 146,097 dates of the 400 years just below the
+epoch, no `delta` is a multiple of 2^57, so `time.Date` returns a wrong `Unix()` for
+every date before the epoch, including the 257 years whose true value still fits an
+`int64`. The checkers also confirm the periodicity on each of those dates at 1, a
+pseudo-random number and the largest number of 400-year steps that stays in `int64`.
+
+## 15. The link to the real code
+
+`research/fastdate/gotime/harness` is a Go program that runs `time.Unix(...).In(loc)`
+and `time.Date(...)` on given cases and prints `Date`, `YearDay`, `Weekday`, `ISOWeek`,
+`Clock`, `Unix` and `Nanosecond`; `fastdate gotime-model` prints the same from the
+transcription. `run_go.sh` (part of `make verify-full`) compares them:
+
+* 462 boundary cases (`fastdate gotime-boundaries`): both ends of T1 and T2 with their
+  neighbours, `math.MinInt64`, `math.MaxInt64`, the documented non-representable band
+  of `time.Unix`, year 1, year 0 and leap days, each in UTC and six fixed zones: Go
+  go1.24.7, Go go1.27.5 and the transcription print identical lines;
+* 10,000,000 generated cases (splitmix64, seed 1): uniform `int64` seconds, both ends,
+  near zero, unnormalized nanoseconds, days, hours and months, years over the whole
+  `int` range, zones up to ±2^33 s: the three outputs have the same SHA-256
+  (`bb860ecf...8148bca`). Of these cases, 5,963,503 have a calendar answer inside the
+  proved range (all right) and 3,333,873 outside it (all wrong).
+
+Independent of the proof, `fastdate gotime-exhaustive` runs the first and the last 2^32
+reachable `absDays` against a calendar stepped one day at a time: 0 mismatches.
+
+## 16. What part III trusts, and the gates
+
+* Lemmas 14.1-14.4 (paper) and the side conditions, which the checkers test;
+* that `src/gotime.rs` and the Python checker's transcription are Go's code: both were
+  written from the excerpts, the constants come from them by script, and the harness
+  agrees on 10,000,462 cases with go1.24.7 and go1.27.5. The Go compiler turns
+  `d / 146097` into a multiply-high; that it is exact is the compiler's (well-known)
+  guarantee, exercised by the harness, not proved here;
+* the walked calendar (each checker walks its own), `i128` in Rust, integers in Python,
+  SHA-256.
+
+**Mutants** (`fastdate gotime-mutants`, `proofs/gotime-mutants.txt`): each of the 18
+constants moved by one (`absoluteYears` by 400, the smallest change Go compiles). 29
+of the 36 give a counterexample. Six are equivalent on the whole range: the multiplier
+`2939745 + 1`, the divisor `2939745 - 1`, `197913 - 1`, the day divisor `2141 + 1`, and
+`2919 ± 1`; the Neri-Schneider constants have that much slack on their domains.
+`absoluteYears - 400` is correct with the range moved 400 years down; `+ 400` breaks the
+top, because `math.MaxInt64 + unixToAbsolute` then wraps.
+
+`make verify` (target `gotime`, about 11 s): the excerpts and constants match
+`upstream/SHA256SUMS`, the Rust checker re-derives the certificate and regenerates it
+byte for byte, the Python checker re-derives it, four tampered copies are rejected
+(two by both checkers, all four by the Rust one; `verify-full` runs the Python checker
+on all four), and the mutant table is reproduced. `make verify-full` adds `run_go.sh`
+(UNVERIFIED without a Go toolchain; `GOTIME_TOOLCHAINS="local go1.27.5"` adds a
+downloaded release) and the two exhaustive windows.

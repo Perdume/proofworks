@@ -1,0 +1,4 @@
+# Oracles for crates/wheeltags (scripts/oracle-drift.sh wheeltags).
+# pip 26.3 vendors packaging 26.3, so both describe the same tag rules.
+packaging==26.3
+pip==26.3

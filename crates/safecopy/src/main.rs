@@ -246,7 +246,7 @@ fn pdf(rest: Vec<String>) {
         if pw.is_empty() {
             cli::fatal(format_args!("{f}: the first line (the password) is empty"));
         }
-        let mut rng = vec![0u8; safecopy::standin::pdfsec::RANDOM_BYTES + 24];
+        let mut rng = vec![0u8; safecopy::pdfout::SEED_BYTES];
         std::fs::File::open("/dev/urandom")
             .and_then(|mut u| u.read_exact(&mut rng))
             .unwrap_or_else(|e| cli::fatal(format_args!("/dev/urandom: {e}")));

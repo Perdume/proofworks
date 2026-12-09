@@ -65,7 +65,7 @@ function page(w, h, flat) {
   for (const [x0, y0, bw, bh, v] of flat || []) for (let y = y0; y < y0 + bh; y++) px.fill(v, y * w + x0, y * w + x0 + bw);
   return px;
 }
-const rng = (seed) => Array.from({ length: 140 }, (_, i) => ((i * 37 + seed) & 255).toString(16).padStart(2, '0')).join('');
+const rng = (seed) => Array.from({ length: 64 }, (_, i) => ((i * 37 + seed) & 255).toString(16).padStart(2, '0')).join('');
 
 (async () => {
   const wi = process.argv.indexOf('--wasm');
