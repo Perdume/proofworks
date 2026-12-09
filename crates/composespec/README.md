@@ -87,6 +87,14 @@ Not implemented (reported as `ErrorKind::Unsupported`, never as a wrong answer):
 compose files (git / OCI), and a raw U+2028 / U+2029 inside a compose file (go-yaml
 reads them as line breaks that keep their character).
 
+Two limits of the interpolation model are reported in the same way, because docker compose
+has neither. The variable references of a project, in its `.env` and `env_file` files and
+in every string of its compose files, may fetch 16 MiB of values in all
+(`MAX_EXPANSION`): a reference copies a value and a value may refer to an earlier one, so
+a `.env` of 392 bytes makes compose-go build a value of 100 MB, and one more line asks for
+a gigabyte. And one value may hold 255 references of the `${NAME:-default}` kind; the
+text that such references make the model read again counts towards the same 16 MiB.
+
 ## Verification
 
 `make verify` (about 35 s cold):

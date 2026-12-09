@@ -156,6 +156,9 @@ impl Interp<'_> {
 
     fn rec(&mut self, v: Value, p: &Path, errs: &mut Vec<PathError>) -> Option<Value> {
         match v {
+            // past a limit of the model the walk has nothing to add: the load is reported
+            // as unsupported, and a failure for every later string would only be more text
+            Value::Str(_) if self.it.beyond_model().is_some() => None,
             Value::Str(s) => match self.substitute(&s, p) {
                 Err(d) => {
                     errs.push(PathError { parts: parts(p), msg: detail_message(&d, p) });
@@ -262,6 +265,18 @@ pub fn detail_text(d: &Detail) -> String {
                 format!("required variable {variable} is missing a value: {reason}")
             }
         }
-        Detail::TooDeep => "template nesting too deep".to_string(),
+        Detail::TooDeep | Detail::TooLarge => format!("unsupported: {}", limit_text(d)),
+    }
+}
+
+/// What the interpolation model did not follow, for a limit of the model
+/// ([`Detail::TooDeep`], [`Detail::TooLarge`]). docker compose has neither limit.
+pub fn limit_text(d: &Detail) -> &'static str {
+    match d {
+        Detail::TooDeep => {
+            "${NAME:-...}-style references nested or chained beyond what is followed: 256 in one value, \
+             or more text inside them than the project's 16 MiB (docker compose has no such limit)"
+        }
+        _ => "variable references that fetch more than 16 MiB of values in all (docker compose has no such limit)",
     }
 }

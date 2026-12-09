@@ -375,6 +375,11 @@ fn env(content: &[u8], show_values: bool) -> Vec<Finding> {
     }
     let mut findings = Vec::new();
     let loads = dotenv_canon::Loader::new().load_all(text);
+    // A model that stopped at a limit of its own has not read the file, and the loader
+    // it stands for has not refused it: nothing was compared.
+    if let Some(limit) = loads.iter().find_map(|load| load.error.filter(|_| load.beyond_model())) {
+        return vec![not_checked("env", limit, None)];
+    }
     let split = dotenv_canon::format::disagreement(&loads, &[]);
     let everyone = split.errors.iter().all(Option::is_some);
     if let (Some(not_utf8), false) = (not_utf8, everyone) {
@@ -1629,6 +1634,20 @@ mod tests {
         assert_eq!(rules_of("toml", &inline)[0].0, "toml/not-checked");
         let nested = format!("A=1\nK={}x{}\n", "${A:-".repeat(200_000), "}".repeat(200_000));
         assert_eq!(rules_of("env", &nested), [("env/not-checked".to_string(), Some(2), Severity::Medium)]);
+        // A value may refer to an earlier one ten times over: eight such lines are a
+        // gigabyte to a loader that expands them. The engine follows a megabyte.
+        let mut chain = String::from("V0=aaaaaaaaaa\n");
+        for i in 1..=8 {
+            chain += &format!("V{i}={}\n", format!("${{V{}}}", i - 1).repeat(10));
+        }
+        let found = scan("env", chain.as_bytes(), false).unwrap();
+        assert_eq!((found.len(), found[0].rule.as_str(), found[0].severity), (1, "env/not-checked", Severity::Medium));
+        assert!(found[0].message.starts_with("not checked: expansion too large to model"), "{}", found[0].message);
+        // Thirty references around a long text: every level reads the text again.
+        let around = format!("A={}{}{}\n", "${A:-".repeat(30), "x".repeat(1 << 16), "}".repeat(30));
+        let found = scan("env", around.as_bytes(), false).unwrap();
+        assert_eq!((found.len(), found[0].rule.as_str()), (1, "env/not-checked"));
+        assert!(found[0].message.starts_with("not checked: interpolation too deep to model"), "{}", found[0].message);
         let rewrites = format!("[url \"https://e.example/\"]\n{}", (0..120_000).map(|i| format!("\tinsteadOf = x{i}\n")).collect::<String>());
         assert_eq!(rules_of("gitconfig", &rewrites), [("gitconfig/not-checked".to_string(), None, Severity::Medium)]);
         let deep = format!("{}1{}", "[".repeat(200), "]".repeat(200));
