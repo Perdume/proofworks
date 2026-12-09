@@ -95,12 +95,15 @@ in an interleaved A/B run of the 308- and 250-op builds (2048x2048, best of 8 x 
 
 ## 4. Filter throughput
 
-See `crates/medianet/README.md` for the tables. Summary (2026-12-09, GAPS.md G7), one
-thread, 4096x4096, vs OpenCV 5.1.0 `cv::medianBlur` in the same process
-(`bench/interleaved.py --rounds 7`, median of per-round ratios), AVX-512 / AVX2:
-3x3 u8 1.74 / 1.66, 3x3 u16 1.26 / 1.19, 3x3 f32 1.07 / 1.08, 5x5 u8 1.84 / 1.71,
-5x5 u16 1.54 / 1.45, 5x5 f32 1.06 / 0.90, 7x7 u8 26.6 / 25.0 (OpenCV falls back to a
-histogram filter). Outputs byte-identical to OpenCV for u8 (3, 5, 7) and u16 (3, 5).
+See `crates/medianet/README.md` for the tables. Summary (2026-12-09, GAPS.md G7 and
+open-problems OP-03), one thread, 4096x4096, `bench/interleaved.py --rounds 7`, median of
+per-round ratios. OpenCV 5.1.0 dispatches `medianBlur` to AVX-512 on this CPU (4.3), so the
+AVX-512 column is against OpenCV's default build and the AVX2 column against the same
+OpenCV with `OPENCV_CPU_DISABLE=AVX512-SKX,AVX512-CLX`. AVX-512 / AVX2: 3x3 u8 1.70 / 3.07,
+3x3 u16 1.26 / 1.52, 3x3 f32 1.13 / 1.38, 5x5 u8 2.00 / 2.28, 5x5 u16 1.90 / 1.78, 5x5 f32
+1.50 / 1.90, 7x7 u8 27.0 / 24.7 (OpenCV falls back to a histogram filter). Against OpenCV's
+default (AVX-512) build the medianet AVX2 path is also ahead in every cell; the smallest
+margin is 5x5 f32 at 1.19. Outputs byte-identical to OpenCV for u8 (3, 5, 7) and u16 (3, 5).
 
 ### 4.1 Why 3x3 lost, and what changed
 
@@ -147,8 +150,8 @@ portable 3x3 path and the 5x5/7x7 blocks sort columns into an L1-sized strip (ro
 strips inner); the 5x5/7x7 blocks read the source rows in place, with an aligned
 left/right border fill, instead of copying them into a ring buffer.
 
-Remaining gap: 5x5 f32 on AVX2 is 0.90x OpenCV (AVX-512 1.06x). It was not part of G7 and
-is listed in GAPS.md.
+The 5x5 gap this section used to list (f32 on AVX2 at 0.90x) is closed in 4.3; the 5x5 rows
+on x86 no longer use the block code below.
 
 Code-generation findings worth keeping:
 - Passing kernels as `impl Fn` fn items left them in `Fn::call` shims compiled for the
@@ -167,3 +170,111 @@ Code-generation findings worth keeping:
   separate `#[inline(always)]` functions that take slices (noalias) vectorized.
 - LLVM rewrites `valignd` with a register-shuffle pattern into `vpermt2ps` for f32; same
   speed.
+
+### 4.3 5x5 on x86: an L1 strip instead of registers (OP-03)
+
+The last cell behind OpenCV was 5x5 f32 on AVX2: 0.90x at 4096x4096 (0.93 / 0.90 / 0.85 at
+640x480 / 1920x1080 / 4096x4096 when re-measured at the start of this work).
+
+**OpenCV runs AVX-512 here.** OpenCV 5.1.0 (`opencv-python-headless` 5.1.0.95, dispatch list
+`AVX2 AVX512_SKX ...`) has a 5x5 f32 loop for each ISA. Disassembled from `cv2.abi3.so`: the
+AVX2 loop is 270 instructions per 8 pixels (25 unaligned loads, 202 `vminps`/`vmaxps`, about
+18 spills); the AVX-512 loop is 240 instructions per 16 pixels (202 min/max on zmm, no
+spills), and that is the one that runs. `cv2.getCPUFeaturesLine()` marks AVX512-SKX as
+dispatched, and disabling it changes the speed (2048x2048 f32, best of 12: 5x5 431 -> 270
+Mpix/s, 3x3 2,219 -> 1,821). The README's earlier "OpenCV has no AVX-512 code for
+medianBlur (same speed with either disabled)" came from `OPENCV_CPU_DISABLE=AVX512_SKX`,
+which OpenCV ignores with "unknown CPU feature"; the names are `AVX512-SKX,AVX512-CLX`. So
+the 0.90x cell compared medianet's AVX2 code with OpenCV's AVX-512 code. AVX2 against AVX2,
+the old code was already ahead: 1.69 / 1.66 / 1.55 (main at 7dbae0e, 7 rounds, 13:18 UTC).
+`interleaved.py` now prints OpenCV's feature line, and the README table has both
+comparisons. The goal below was kept as stated, against OpenCV's fastest path.
+
+**Where the old AVX2 loop spent its time.** No `perf` on this VM (Firecracker guest kernel,
+no linux-tools), so: microbenchmarks (`vminps`/`vmaxps` ymm 2.0 per cycle on two ports,
+latency 4; `vpalignr` 1 per cycle; clock about 3.8 GHz from an `imul` chain; zmm min/max
+1.5 per cycle) and instruction counts from `objdump` of the bench shim, per vector of 8
+f32 pixels:
+
+| loop | instructions | min/max | loads | stores | spills | other |
+|---|---:|---:|---:|---:|---:|---|
+| old block path, column sorts | ~70 | 18 | 5 + 5 reloads | 5 + 5 stack copies | 0 | bounds checks, row pointers reloaded from the stack |
+| old block path, selection | 189 | 86 | 25 | 1 | 1 | ~50 scalar (bounds checks, pointer reloads) |
+| register rows (shifts) | 215 | 104 | 5 + 34 reloads | 1 + 34 spills | 34 | 15 `vpalignr`, 5 `vperm2f128`, 5 `vpermpd` + 5 `vblendps` |
+| **L1 strip, column sorts** | 40 | 18 | 5 | 5 | 0 | 6 scalar |
+| **L1 strip, selection** | 121 | 86 | 26 (most folded into min/max) | 1 | 0 | 9 scalar |
+
+The 104 min/max of a vector take 52 cycles on two ports, so that is the floor. The old path
+ran at about 76 cycles per vector (400 Mpix/s), the 1 KiB strip at about 55 (555 Mpix/s at
+640x480 in the A/B run), within 6% of the floor. Scalar ALU work competes for the same two ports, which is why
+deleting bounds checks and stack copies mattered as much as the spills.
+
+**Attempts (A/B, AVX2 f32, ratio to OpenCV's default build, median of 5 rounds).** Variants
+were switched in one process by an environment variable at commits c6e3b20 and 25d1565 of
+the `claude/medianet-5x5-f32-avx2` branch and timed by `bench/ab_variants.py` (OpenCV, then
+each variant, every round); the switch is gone from the merged code. Rows from different
+runs differ by the VM's drift.
+
+| variant | 640x480 | 1920x1080 | 4096x4096 |
+|---|---:|---:|---:|
+| old block path | 0.93 | 0.90 | 0.85 |
+| registers + shifts (3x3 recipe), PREFETCHT0 row y+3 at x | 1.03 | 0.95-0.98 | 0.91-0.92 |
+| registers + shifts, no prefetch | 1.12-1.14 | 1.04-1.05 | 0.98-0.99 |
+| same, PREFETCHT0 of row y+2 1 KiB ahead / PREFETCHT1 row y+2 2 KiB ahead | 1.01 / 1.01 | | 0.91 / 0.87 |
+| same, PREFETCHT1 of row y+3 at x | 1.02 | | 0.93 |
+| L1 strip, 512 B | 1.30 | 1.24 | 1.13 |
+| L1 strip, 1 KiB (chosen) | 1.30 | 1.24 | 1.15 |
+| L1 strip, 2 KiB | 1.27 | 1.22 | 1.07 |
+| L1 strip, 4 KiB | 1.21 | 1.20 | 1.04 |
+| L1 strip, 8 KiB | 1.05 | 1.06 | 1.00 |
+
+What the table says:
+- Keeping the 5x5 column sorts in registers (the 3x3 solution, brief item 2b) needs 15
+  carried sorted vectors (left boundary halves, current, next) plus the selection's
+  temporaries; with 16 ymm registers that is 34 spills per vector, on top of 25 shuffle
+  uops. It reached 0.99 at 4096x4096. Keeping only the 13 tableau
+  candidates does not help: `sel5x5` reads all 25 inputs (its first layer sorts the rank
+  rows), the 13-candidate reduction happens inside it.
+- Prefetching, which gave 3x3 +15-20%, costs 5x5 7-12% at every distance and level tried.
+  Five 16 KiB rows of a 4096-wide f32 image are 80 KiB, more than the 48 KiB L1, so a
+  row prefetched into L1 a whole output row early most likely evicts rows still in use;
+  the hardware prefetchers already keep up with one new row per output row (not measured
+  directly: no performance counters on this VM).
+- When another variant with a 10 KiB stack array was compiled into the same function, the
+  register variant's spill slots lost their 32-byte alignment (`vmovups` spills crossing
+  cache lines) and it fell to 0.65-0.69. Spill-heavy code is fragile in a way the strip
+  is not.
+- The strip keeps the five rank rows of 1 KiB of columns in L1 and reads the shifted
+  columns with unaligned loads, which x86 folds into the min/max instructions and which go
+  to the three load ports, not to the two min/max ports. No shuffles, no spills. Smaller
+  strips are better up to a point: the rank rows of one strip are read back while they are
+  still in L1 and the stores have long retired; 512 B and 1 KiB tie, 8 KiB loses the gain.
+- Rescheduling `sel5x5` to lower its register pressure (brief item 2a) was not needed: the
+  strip's selection loop has no spills on AVX2, so `kernels/sel5x5.mm` is unchanged and so
+  is its 0-1 proof.
+- Two output rows per pass sharing the middle column sorts was not tried (Adams patent,
+  README).
+
+**Other types and AVX-512.** The same strip row is generated for all seven pixel types on
+both ISAs (`row5_fn!` in `src/x86.rs`). A/B against the old block path in one process
+(best of 3 rounds each, Mpix/s ratio new / old, commit 25d1565):
+
+| ISA, image | u8 | u16 | i16 | u32 | f32 | f64 |
+|---|---:|---:|---:|---:|---:|---:|
+| AVX2, 1920x1080 | 1.14 | 1.20 | 1.13 | 1.20 | 1.25 | 1.24 |
+| AVX2, 4096x4096 | 1.18 | 1.21 | 1.23 | 1.19 | 1.23 | 1.26 |
+| AVX-512, 1920x1080 | 1.08 | 1.08 | 1.10 | 1.21 | 1.36 | 1.41 |
+| AVX-512, 4096x4096 | 1.16 | 1.17 | 1.20 | 1.17 | 1.32 | 1.37 |
+
+No cell got slower, so there is no per-type branch: `Method::Auto` 5x5 on x86 always takes
+the strip rows. 7x7 still uses the block path.
+
+**Gate runs** (`interleaved.py --cases 5f32 --rounds 7 --sizes 640x480,1920x1080,4096x4096`,
+median of per-round ratios):
+
+| session (UTC, 2026-12-09) | OpenCV build | 640x480 | 1920x1080 | 4096x4096 |
+|---|---|---:|---:|---:|
+| 1, 13:11 | default (AVX-512), medianet AVX2 | 1.34 | 1.26 | 1.19 |
+| 1, 13:11 | default (AVX-512), medianet AVX-512 | 1.80 | 1.66 | 1.56 |
+| 1, 13:16 | AVX-512 disabled, medianet AVX2 | 2.18 | 2.10 | 1.89 |
+SESSION2_ROWS
