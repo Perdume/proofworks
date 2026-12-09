@@ -9,7 +9,8 @@
 #  2. Case B pieces of SeqCAN(3, 11) > 9: for each finished tight-pair case
 #     (i, j) listed in certs/caseB.tsv, the CNF and cube hashes must match and
 #     every region cube must be UNSAT with a DRAT proof that drat-trim accepts.
-#     CASES="3_7 2_5" (default: the two smallest) or CASES=all.
+#     CASES="3_7" (default: the smallest finished case) or CASES=all (every
+#     finished case; hours).
 #
 # Solvers: research/medianet/tools/build_solvers.sh (kissat, drat-trim; PREFIX=/tmp).
 set -euo pipefail
@@ -40,8 +41,8 @@ echo "cert: SeqCAN(3,9) >= 9 (8 rows UNSAT), CNF $got, DRAT verified in $(( $(da
 rm -f "$W/n8v9.drat"
 
 # 2. finished case-B pieces
-CASES=${CASES:-"3_7 2_5"}
-if [ "$CASES" = all ]; then CASES=$(awk 'NR>1 && $1 !~ /^#/{print $1}' "$HERE/certs/caseB.tsv"); fi
+CASES=${CASES:-"3_7"}
+if [ "$CASES" = all ]; then CASES=$(awk -F'\t' '$1 !~ /^#/ && $1 != "case" && $6 == 0 {print $1}' "$HERE/certs/caseB.tsv"); fi
 for c in $CASES; do
   line=$(awk -v c="$c" '$1==c' "$HERE/certs/caseB.tsv")
   [ -n "$line" ] || { echo "case $c is not in certs/caseB.tsv"; exit 1; }
