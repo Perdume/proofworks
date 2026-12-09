@@ -73,7 +73,9 @@ fn every_model_reproduces_every_recorded_reader_verdict() {
         let w = wrong.get(&letter).map_or(0, Vec::len);
         report.push_str(&format!("  {letter} {name:<16} {:>6} of {n} verdicts reproduced\n", n - w as u64));
     }
-    eprintln!("model fidelity: {total} archives\n{report}");
+    let all: u64 = checked.values().sum();
+    let right = all - wrong.values().map(|v| v.len() as u64).sum::<u64>();
+    eprintln!("model fidelity: {total} archives, {right} of {all} recorded reader verdicts reproduced by the six models\n{report}");
     for (letter, v) in &wrong {
         eprintln!("--- {letter}: {} wrong", v.len());
         for s in v.iter().take(12) {
