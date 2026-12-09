@@ -6,8 +6,7 @@ repository's container: git 2.43.0 (Ubuntu `1:2.43.0-1ubuntu7.4`, which
 carries the 2.43.7 security fixes), go-git v5.19.4, npm `ini` 7.0.0,
 libgit2 1.9.7, gix-config 0.63.0, dulwich 1.2.22, GitPython 3.2.1. For
 git, the relevant source is also compared with v2.52.0 (the current
-release) where noted. `gitconfig lint` reports every construct listed in
-§1 to §8.
+release) where noted. `gitconfig lint` reports every construct listed here.
 
 Shell setup for the git reproducers:
 
@@ -401,6 +400,22 @@ git -c color.grep.lineNumbers=red log -1   # the slot is lineNumber
 # fatal: unable to parse 'color.grep.lineNumbers' from command-line config
 # exit 128 (git 2.43; grep.c has the same `if (i < 0) return -1;` in 2.52)
 ```
+
+And a hex color written by hand is usually not a color at all: `#` starts
+a comment outside quotes, so `meta = bold #ff8800` reads as `bold`, and
+`meta = #ff8800` as an empty value (no color), without a word from git.
+`git config color.diff.meta '#ff8800'` quotes it; an editor does not.
+
+`gitconfig lint` reports all four: `BadColor` (a value git does not read
+as a color, or no value, at a key git parses as one), `ShortHexColor`
+(`#rgb`, fatal before 2.46), `UnknownGrepColor`, and `CommentedHexColor`
+(an unquoted hex color that became a comment). Which keys git parses, and
+dies on, comes from git 2.52's sources; `research/gitconfig/color/slots.sh`
+runs the command that reads each of the 88 keys with a bad value on git
+2.43, and `tests/colors.rs` holds `lint` to that log (every key git died on
+is flagged, every key it ignored is not). Keys git reads but does not die
+on (`color.transport.*`, `color.remote.*`, `color.blame.repeatedLines`)
+are left alone.
 
 `color::parse` (2.46+) and `color::parse_before_2_46` are ports of
 `color_parse_mem`; `make verify` replays 38,530 `git config --type=color`

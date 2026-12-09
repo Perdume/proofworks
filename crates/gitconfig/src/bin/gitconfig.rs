@@ -39,7 +39,8 @@ usage: gitconfig [--git244] <command> FILE [args]
   portable [--valueless-true] FILE rewrite to stdout so that libgit2,
                                    gix-config, dulwich, GitPython and
                                    go-git read the values git reads
-  lint FILE...                     report constructs other readers misread
+  lint FILE...                     report constructs other readers misread,
+                                   and colors git would die on
 
   --git244   read as git <= 2.44 does: its value whitespace rules,
              and no #rgb colors (default: current git)

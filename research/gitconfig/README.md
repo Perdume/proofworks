@@ -27,7 +27,9 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   color` against git byte for byte (stdout, stderr, exit status;
   `cli_diff.py`), and gix-config-value 0.21.2's color parser against
   `gitconfig::color` over 64,091 generated values (`gix_diff.py`, harness
-  kept as `.txt`). FINDINGS.md §9.
+  kept as `.txt`). `slots.sh` → `slots.LOG.txt`: which of 88 `color.*`
+  keys make the command that reads them die on a bad value (git 2.43);
+  `crates/gitconfig/tests/colors.rs` holds `lint` to it. FINDINGS.md §9.
 - The differential runner itself is `crates/gitconfig/examples/oracle.rs`
   (`cargo run --release -p gitconfig --example oracle -- check`, and
   `inc-check` for includes).
