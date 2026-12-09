@@ -144,6 +144,14 @@ It also parses `remote.<name>.fetch` and `.push` as git does (FINDINGS.md
 stops `git status`, `branch`, `fetch` and `push`, and the CLI offers
 `+refs/heads/*:refs/remotes/origin/*` (`lint::suggest_refspec`).
 
+A line with no `=` is `true` to git, but 21 keys crash git 2.52.0 when
+they have no value, and 106 crash git 2.43 (FINDINGS.md §17, measured
+over 1,173 keys and 52 commands). A bare `tagOpt` or `followRemoteHEAD`
+under `[remote "origin"]` makes `git status`, `fetch` and `push` die of
+SIGSEGV; a bare `trace2.*` key crashes every git 2.43 command. `lint`
+reports these as `ValuelessCrash`, and the CLI names the commands and
+what git 2.52.0 does instead (`lint::valueless_crash`).
+
 `lint` reports settings git ignores without a word (FINDINGS.md §11): a key
 git does not know that is one or two edits from one it does (`UnknownKey`;
 `lint::suggest(b"user.mail")` is `Some("user.email")`; measured: git
@@ -197,7 +205,8 @@ doctor: 4 files read, 5 findings, 2 more notes (--all)
 
 By default it shows three kinds of findings:
 
-- what breaks git: a value it dies on; a path that names nothing where
+- what breaks git: a value it dies on; a key with no `=` that it
+  crashes on; a path that names nothing where
   the command that reads it dies (`blame.ignoreRevsFile =
   .git-blame-ignore-revs` in `~/.gitconfig` stops `git blame` in every
   repository without that file; also `commit.template`, `diff.orderFile`,

@@ -69,6 +69,15 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   pseudo-terminal), with a control script proving git runs it;
   `crates/gitconfig/tests/commands.rs` holds `lint::command_key` to it.
   FINDINGS.md §16.
+- `valueless/probe.py` → `valueless-git-*.tsv`: each of the 1,173 keys in
+  `keys/` written with no `=` to the global config of a small fixture
+  (a clone with an origin, a side branch, an alternate, a remote group),
+  52 commands each; the commands git or its child died of a signal in.
+  `fixed.py` → `fixed-git-2.52.tsv`: what git 2.52.0 does instead where
+  only git 2.43 crashed. `gen.py` writes
+  `crates/gitconfig/src/lint/valueless.rs`;
+  `crates/gitconfig/tests/valueless.rs` holds lint to the records.
+  FINDINGS.md §17.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.

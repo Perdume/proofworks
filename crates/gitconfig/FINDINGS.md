@@ -825,3 +825,75 @@ filters that are not required, and boolean `pager.<command>` values.
 `lint::command_program` finds the program the way git does: the whole
 value when it has none of git's shell characters, else the first word.
 It gives up on quotes, variables, assignments and shell builtins.
+
+## 17. A key with no `=`: 21 keys crash git 2.52.0, 106 crash git 2.43
+
+A line with a name and no `=` is a valueless variable. To a boolean it
+is `true`; to everything else git hands the callback a NULL value, which
+the callback must check. Some do not, and git dies of SIGSEGV.
+`research/gitconfig/valueless/probe.py` writes each of the 1,173 keys
+git documents or its sources name (`research/gitconfig/keys`) with no
+value to the global config of a fresh fixture (a clone with an origin,
+a side branch, an alternate, a remote group, a modified file), fills
+placeholders with names the fixture uses (`remote.<name>` is
+`remote.origin`), and runs 52 commands. A crash is git, or a child it
+starts, dying of a signal.
+
+```sh
+git init -q r && cd r && git commit -q --allow-empty -m one
+git remote add origin /nonexistent
+printf '[remote "origin"]\n\tfollowRemoteHEAD\n' >> .git/config
+git status; echo $?   # git 2.52.0: Segmentation fault, 139
+```
+
+**git 2.52.0: 21 keys.**
+
+- `remote.<name>.tagOpt` and `remote.<name>.followRemoteHEAD` (new in
+  2.48): `git status`, `branch`, `remote`, `fetch`, `pull`, `push`,
+  `switch`, `clone`, `ls-remote`, 14 of the 52 commands.
+- `grep.patternType`: `git log`, `show`, `grep`, `format-patch`.
+- `core.alternateRefsCommand`, `core.alternateRefsPrefixes`: `git fetch`
+  and `pull` in a repository with an alternate.
+- `safe.bareRepository`: every command in a bare repository git finds
+  (the check runs during discovery).
+- `branch.<name>.mergeOptions` (`git merge`, `pull`),
+  `rebase.missingCommitsCheck` (`git rebase -i`), `remotes.<group>`
+  (`git fetch --multiple <group>`), `bitmapPseudoMerge.<name>.pattern`
+  (`git repack -adb`), `color.blame.repeatedLines` and
+  `highlightRecent` (`git blame`).
+- `color.diff.{context,frag,new,old,plain}` and
+  `color.interactive.{error,header,help,prompt}`: `git add -p` and
+  `add -i` with color. Other commands that read these die with "missing
+  value" (§9's `BadColor`).
+
+**git 2.43 (Ubuntu 24.04's git): 106 keys**, the 19 above that it has,
+and 87 that git 2.44 or later fixed: every `trace2.*` key in the system or global config crashes every
+command (`git version` included; `-c` does not, trace2 reads only those
+files); `core.notesRef`, `core.checkStat`, `core.createObject` and
+`core.checkRoundtripEncoding` crash 49 of the 52 commands;
+`diff.dirstat`, `diff.wsErrorHighlight`, `diff.ignoreSubmodules`,
+`diff.colorMovedWS` and `diff.submodule` crash `status`, `log`, `diff`,
+`commit` and `merge`; `log.diffMerges` crashes `log`, `show` and
+`format-patch`; 58 `fsck.<msg-id>` keys
+crash `git fsck`; four `trailer` keys, `clone.defaultRemoteName`,
+`blame.coloring`, `uploadpack.blobPackfileUri` and `notes.rewriteRef`
+(`git pull --rebase`) crash the command that reads them.
+`research/gitconfig/valueless/fixed.py` ran the same commands on git
+2.52.0 for these: it dies with "missing value for" 86 of them and
+ignores `notes.rewriteRef`.
+
+A gitgitgadget pull request (gitgitgadget/git#2297, November 2026,
+closed) lists most of the 2.52.0 keys, and git's master branch (read on
+2026-12-09) now checks for a missing value at `safe.bareRepository`,
+`grep.patternType`, `remote.<name>.tagOpt`, `color.blame.*`,
+`branch.<name>.mergeOptions`, `remotes.<group>`,
+`rebase.missingCommitsCheck` and `bitmapPseudoMerge.<name>.pattern`.
+`remote.<name>.followRemoteHEAD` is not in that list, and master's
+`remote.c` still compares its value with `strcmp` unchecked. Not
+reported upstream from here.
+
+`lint` reports these keys with no value as `ValuelessCrash`
+(`lint::valueless_crash`), with the commands each release crashes in and,
+for keys only git 2.43 crashes on, what 2.52.0 does instead;
+`tests/valueless.rs` holds it to the records and checks that no key is
+reported once it has a value.

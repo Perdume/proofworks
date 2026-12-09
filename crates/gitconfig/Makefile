@@ -66,6 +66,9 @@
 #             - commands: lint::command_key holds the keys whose command,
 #               when not installed, makes git 2.43 or 2.52.0 die or lose
 #               the output (research/gitconfig/commands)
+#             - valueless crashes: lint's ValuelessCrash is exactly the keys
+#               with no `=` that git 2.43 or 2.52.0 died of a signal on,
+#               of 1,173 keys in 52 commands (research/gitconfig/valueless)
 #             - path keys: lint::path_key holds the path-valued keys git
 #               2.43 and 2.52.0 die on or ignore when the path is missing,
 #               as recorded (research/gitconfig/paths), and the keys where
@@ -119,7 +122,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 

@@ -215,6 +215,17 @@ pub enum Hazard {
     /// `filter.lfs.required` and no git-lfs stops `git add` and `checkout`
     /// of every LFS file ("the remote end hung up unexpectedly").
     MissingCommand,
+    /// A key with no `=` that git crashes on (see [`valueless_crash`]):
+    /// git hands the callback that reads the key a NULL value, the callback
+    /// uses it without a check, and the command dies of SIGSEGV. git 2.52.0
+    /// crashes on `remote.<name>.tagOpt` and `remote.<name>.followRemoteHEAD`
+    /// in `git status`, `branch`, `fetch` and `push`, on `grep.patternType`
+    /// in `git log` and `grep`, on `safe.bareRepository` in any bare
+    /// repository, and on a few more; git 2.43 also on every `trace2.*` key
+    /// (every command), `core.notesRef`, `core.checkStat`, `diff.dirstat`,
+    /// `fsck.<msg-id>` and others that git 2.44 fixed
+    /// (research/gitconfig/valueless).
+    ValuelessCrash,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -238,7 +249,7 @@ impl Hazard {
         use Hazard::*;
         match self {
             BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort
-            | OptionalPath | MissingPath | MissingCommand => Severity::Breaks,
+            | OptionalPath | MissingPath | MissingCommand | ValuelessCrash => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath => Severity::Silent,
             PlaintextPassword => Severity::Secret,
@@ -314,6 +325,7 @@ impl Hazard {
             MissingPath => "names a path that does not exist: the command that reads it dies",
             IgnoredPath => "names a path that does not exist: git ignores the setting",
             MissingCommand => "names a command that is not installed: git dies when it runs it",
+            ValuelessCrash => "no '=' at a key git crashes on: commands that read it segfault",
         }
     }
 }
@@ -478,6 +490,9 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             if crate::urlmatch::Url::parse_pattern(sub).is_err() {
                 push(at, Hazard::IgnoredUrlSection);
             }
+        }
+        if e.value().is_none() && valueless_crash(e.key()).is_some() {
+            push(at, Hazard::ValuelessCrash);
         }
         if let Some(h) = typed_value(e.key(), e.value())
             .or_else(|| choice_value(e.key(), e.value()))
@@ -663,6 +678,65 @@ pub fn path_key(key: &[u8]) -> Option<&'static PathKey> {
     PATH_KEYS
         .iter()
         .find(|p| p.name.as_bytes().eq_ignore_ascii_case(key))
+}
+
+/// A key git crashes on when it has no value (`[grep] patternType` with no
+/// `=`), and where, as measured on git 2.43 and 2.52.0 with 52 commands
+/// (research/gitconfig/valueless).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ValuelessCrash {
+    /// The key as git documents it (`remote.<name>.tagOpt`).
+    pub name: &'static str,
+    /// The commands git 2.43 crashes in (empty when it does not crash, or
+    /// when `every_2_43`).
+    pub git_2_43: &'static [&'static str],
+    /// git 2.43 crashes in every command.
+    pub every_2_43: bool,
+    /// The commands git 2.52.0 crashes in, as for `git_2_43`.
+    pub git_2_52: &'static [&'static str],
+    /// git 2.52.0 crashes in every command.
+    pub every_2_52: bool,
+    /// For a key only git 2.43 crashes on, what git 2.52.0 does instead:
+    /// `dies: MESSAGE`, `warns: MESSAGE` or `ignores`.
+    pub git_2_52_instead: &'static str,
+}
+
+/// The [`ValuelessCrash`] for a key (as [`Entry::key`] spells it: section
+/// and name in lower case), by its own name or with any subsection.
+///
+/// ```
+/// use gitconfig::lint::valueless_crash;
+/// let c = valueless_crash(b"remote.origin.tagopt").unwrap();
+/// assert_eq!(c.name, "remote.<name>.tagOpt");
+/// assert!(c.git_2_52.contains(&"status"));
+/// assert!(valueless_crash(b"user.name").is_none());
+/// ```
+///
+/// [`Entry::key`]: crate::Entry::key
+pub fn valueless_crash(key: &[u8]) -> Option<&'static ValuelessCrash> {
+    let find = |k: &[u8]| {
+        valueless::CRASHES
+            .binary_search_by(|(c, _)| (*c).cmp(k))
+            .ok()
+            .map(|i| &valueless::CRASHES[i].1)
+    };
+    if let Some(c) = find(key) {
+        return Some(c);
+    }
+    let (sec, sub, name) = crate::key::split3(key);
+    let mut star = [0u8; 96];
+    if sub.is_none() {
+        // `remotes.<group>`: any name.
+        let buf = star.get_mut(..sec.len() + 2)?;
+        buf[..sec.len()].copy_from_slice(sec);
+        buf[sec.len()..].copy_from_slice(b".*");
+        return find(buf);
+    }
+    let buf = star.get_mut(..sec.len() + 3 + name.len())?;
+    buf[..sec.len()].copy_from_slice(sec);
+    buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
+    buf[sec.len() + 3..].copy_from_slice(name);
+    find(buf)
 }
 
 /// A key whose value is a command git runs, and what goes wrong when the
@@ -960,6 +1034,7 @@ mod commands;
 mod keys;
 mod known;
 mod refspec;
+mod valueless;
 
 /// A key whose value git checks against a list of words
 /// (research/gitconfig/enums).
@@ -1619,6 +1694,7 @@ mod tests {
             MissingPath,
             IgnoredPath,
             MissingCommand,
+            ValuelessCrash,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -1631,7 +1707,7 @@ mod tests {
             .iter()
             .filter(|h| h.severity() == Severity::Breaks)
             .count();
-        assert_eq!(breaks, 9);
+        assert_eq!(breaks, 10);
         assert_eq!(PlaintextPassword.severity(), Severity::Secret);
         assert_eq!(IgnoredUrlSection.severity(), Severity::Silent);
     }
