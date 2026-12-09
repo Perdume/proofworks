@@ -1,19 +1,140 @@
 # proofworks
 
-검증 가능한 난제 결과를 핵심 엔진으로 삼는 무의존성 도구 모음 (Phase 0: 후보 발굴 중).
+검증 가능한 결과를 핵심 엔진으로 삼는 **외부 의존성 0개** Rust 도구 모음. 크레이트마다
+실제 레퍼런스 구현(브라우저, git, Go/Python/Node 표준 라이브러리, 공식 적합성 스위트)과
+바이트 단위로 대조한 기록을 저장소에 함께 두고, `make verify`가 그 기록을 다시 확인한다.
+
+- 55개 크레이트, 전부 `cargo tree -e normal` 한 줄(외부 의존성 0). 대부분 `no_std` + `wasm32` 빌드.
+- 크레이트마다 CLI 하나와 `README.md`, `Makefile`(`verify` / `verify-full` 게이트).
+- 아직 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md), 발굴 라운드별 기록은 [PROGRESS.md](PROGRESS.md).
+
+## 설치
+
+crates.io에는 아직 올리지 않았다. Git에서 바로 설치한다.
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks <크레이트>   # 예: tarsync, urlguard, covarr
+```
+
+라이브러리로 쓸 때:
+
+```toml
+[dependencies]
+urlguard = { git = "https://github.com/Perdume/proofworks" }
+```
+
+## 크레이트 목록
+
+### 검증된 알고리즘 커널
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [covarr](crates/covarr) | t-wise 커버링 어레이 생성기(PICT 호환 모델). 결과마다 수 초 안에 재검사 가능한 인증서 |
+| [sortnet](crates/sortnet) | 2^n 비트슬라이스 정렬망 검증기, SAT 깊이 탐색, SIMD 소형·배치 정렬과 top-k 커널 |
+| [medianet](crates/medianet) | 0-1 원리로 전수 검증한 min/max 커널로 만든 SIMD 메디안 필터(3x3, 5x5, 7x7) |
+| [fastdate](crates/fastdate) | Joffe 64비트 날짜 알고리즘의 전범위 증명 + 엄격한 RFC 3339/HTTP-date 커널 |
+| [floatproof](crates/floatproof) | f16·bf16·FP8 최단 왕복 출력(전 비트 패턴 증명) + serde_json 실수 출력기 인증서 |
+
+### 파서 불일치 보안 도구 (같은 입력을 레이어마다 다르게 읽는 문제)
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [tarsync](crates/tarsync) | 주요 tar 리더 6종이 똑같이 읽는 아카이브만 통과시키는 검증기 |
+| [multiguard](crates/multiguard) | 11개 폼 파서가 같게 읽는 multipart 바디만 수용 + 파일명 경로 탈출 검사 |
+| [urlguard](crates/urlguard) | WHATWG URL 파서 + 브라우저와 백엔드가 호스트를 다르게 보는 URL 탐지(SSRF) |
+| [ipresolve](crates/ipresolve) | glibc·musl의 connect() 경로와 똑같이 IP/호스트를 해석해 실제 접속 대상 판정 |
+| [idnaguard](crates/idnaguard) | 브라우저 일치 UTS #46 IDNA + IDNA2003/2008 엔진 + 표준 간 불일치 탐지 |
+| [mimeguard](crates/mimeguard) | WHATWG Content-Type 파서 + 브라우저/백엔드 charset 불일치 탐지 |
+| [dataurlguard](crates/dataurlguard) | WHATWG data: URL 파서 + 백엔드가 다르게 디코드하는 data: URL 탐지 |
+| [b64strict](crates/b64strict) | 정규형 전용 base64(전단사 증명) + 실제 디코더 25종 모델로 malleability 측정 |
+| [qsguard](crates/qsguard) | 쿼리스트링/form 파서 + HTTP 파라미터 폴루션 불일치 탐지 |
+| [jsonguard](crates/jsonguard) | 무손실 숫자 모델 JSON 파서 + Go/Python/Node 상호운용 불일치 탐지 |
+| [numguard](crates/numguard) | 엄격한 정수 문자열 파서 + Go/Python/Node/C 해석 불일치 탐지 |
+| [floatparse](crates/floatparse) | 엄격한 실수 문자열 파서 + 4개 런타임 해석 불일치 탐지 |
+| [hexguard](crates/hexguard) | 엄격한 hex 디코더 + Go/Python/Node 해석 불일치 탐지 |
+| [pctguard](crates/pctguard) | 엄격한 percent 디코더 + Go/Python/Node 해석 불일치 탐지 |
+| [csvguard](crates/csvguard) | 축자 보존 RFC 4180 CSV 리더 + CSV 리더 8종 불일치 린터·포매터 |
+
+### 개발 환경·인프라 설정
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [gitconfig](crates/gitconfig) | git 바이너리와 바이트 단위로 같게 읽고 쓰는 .gitconfig 파서·편집기·doctor |
+| [ignorespec](crates/ignorespec) | git과 모든 경로를 같게 판정하는 gitignore 매처 + 적합성 스위트 |
+| [ecfg](crates/ecfg) | EditorConfig 코어(글롭·root 워크·속성 해석), 공식 구현과 일치 |
+| [dotenv-canon](crates/dotenv-canon) | 6개 .env 로더가 같게 읽는 문법: 엄격 파서, 정규 포매터, 런타임별 린트 |
+| [tomlguard](crates/tomlguard) | TOML 1.0/1.1 버전 고정 파서 + 1.1→1.0 다운그레이드 + 이식성 린트 |
+| [cronspec](crates/cronspec) | cronie·Kubernetes·Quartz·GitHub Actions·EventBridge 방언별 cron 엔진·린트 |
+| [dockerguard](crates/dockerguard) | buildkit과 바이트 단위로 같은 Dockerfile 파서 + 스캐너 오독 린터 |
+| [hclguard](crates/hclguard) | Terraform(hashicorp/hcl v2)과 같은 HCL 파서 + 스캐너 불일치 린터 |
+| [k8squantity](crates/k8squantity) | Kubernetes resource.Quantity를 apimachinery와 비트 단위로 재현(+ [C ABI/WASM](crates/k8squantity-ffi)) |
+| [patchguard](crates/patchguard) | 모호한 hunk를 거부하는 unified diff 적용기 + 유일 위치 diff 생성기 |
+| [codeowners](crates/codeowners) | GitHub·gitignore 두 방언으로 CODEOWNERS 소유자를 해석하고 갈리는 곳 표시 |
+
+### 패키지·버전·SBOM
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [verdiff](crates/verdiff) | SemVer·PEP 440·Go semver가 다르게 수용·정렬하는 버전 문자열 탐지 |
+| [semverreq](crates/semverreq) | node-semver와 같은 npm 범위 매처(`satisfies`) |
+| [purl](crates/purl) | packageurl-go와 바이트 단위로 같은 Package URL 파서·정규화기 |
+| [spdx](crates/spdx) | npm과 같은 SPDX 라이선스 표현식 파서 + 라이선스 만족 판정 |
+| [imgref](crates/imgref) | 컨테이너 이미지 레퍼런스 정규화 + distribution/containerd/ggcr 불일치 탐지 |
+
+### 웹·API 표준
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [uritemplate](crates/uritemplate) | RFC 6570 URI Template 확장기, 공식 스위트 통과 |
+| [sfield](crates/sfield) | RFC 8941 HTTP Structured Fields 파서·직렬화기, 공식 스위트 통과 |
+| [cbor](crates/cbor) | RFC 8949 CBOR 디코더 + 결정론적 인코더, 공식 벡터 통과 |
+| [jsonpatch](crates/jsonpatch) | RFC 6902 JSON Patch + RFC 7386 Merge Patch + RFC 6901 Pointer |
+| [jcs](crates/jcs) | RFC 8785 JSON 정준화(서명·해시 입력용) |
+| [uriref](crates/uriref) | RFC 3986 §5.2 URI 참조 해석 + remove_dot_segments |
+| [httpdate](crates/httpdate) | RFC 9110 HTTP-date 파서·포매터 |
+| [ipcanon](crates/ipcanon) | 엄격한 IPv4/IPv6·CIDR 파서 + RFC 5952 정준 텍스트 |
+| [punycode](crates/punycode) | RFC 3492 Punycode(IDN `xn--`) 변환, 오버플로 검사 |
+
+### 코덱·해시·이메일
+
+| 크레이트 | 한 줄 정의 |
+|---|---|
+| [base32](crates/base32) | 정규형만 받는 RFC 4648 base32/base32hex |
+| [base85](crates/base85) | Ascii85(PDF·git diff)와 RFC 1924 base85 |
+| [qprint](crates/qprint) | quoted-printable(RFC 2045) 코덱, Python binascii와 일치 |
+| [mimeword](crates/mimeword) | RFC 2047 encoded-word 헤더 디코더 |
+| [uucode](crates/uucode) | uuencode/uudecode 라인 코덱 + begin/end 파일 봉투 |
+| [maildate](crates/maildate) | RFC 5322 이메일 Date: 파서 |
+| [checksum](crates/checksum) | CRC-32·CRC-32C·Adler-32·CRC-64/XZ |
+| [fnv](crates/fnv) | FNV-1/FNV-1a 32·64·128비트, Go hash/fnv와 일치 |
+| [shlex](crates/shlex) | POSIX 셸 단어 분리 + 셸 안전 인용, Python shlex와 일치 |
+
+## 검증 게이트
+
+```sh
+make verify           # 모든 크레이트의 빠른 게이트 (크레이트당 4 vCPU 60초 이내)
+make verify.<크레이트>  # 한 크레이트만, 예: make verify.tarsync
+make verify-full      # 느린 게이트 (긴 탐색, 큰 코퍼스, 오라클 재실행)
+make hygiene          # 외부 의존성 0 확인
+make list             # 게이트에 참여하는 크레이트 목록
+```
+
+필요한 도구: Rust stable(1.85 이상)과 `rustup target add wasm32-unknown-unknown`, Python 3.
+일부 게이트는 Node가 있으면 WebAssembly 재생까지 돈다.
 
 ## 저장소 구조
 
-- `Cargo.toml` — 루트 Cargo 워크스페이스 (`members = ["crates/*"]`, 새 crate는 폴더만 만들면 자동 합류)
-- `Makefile` — 루트 게이트. `make verify`는 각 crate의 `crates/<이름>/Makefile`의 `verify`를 이름 순으로 실행하고, 그 전에 `scripts/hygiene.sh`로 외부 의존성 0을 확인한다. `make verify-full`, `make verify.<이름>`, `make list`도 있다.
-- `crates/<후보이름>/` — 후보별 라이브러리·바이너리
-- `research/<후보이름>/` — 프로브, 탐색기, 퍼저 스크립트
-- `CANDIDATES.md` 등 공용 문서는 루트
+- `Cargo.toml`: 루트 Cargo 워크스페이스(`members = ["crates/*"]`, 새 크레이트는 폴더만 만들면 합류)
+- `Makefile`: 루트 게이트. `make verify`는 각 `crates/<이름>/Makefile`의 `verify`를 이름 순으로 실행하고, 그 전에 `scripts/hygiene.sh`로 외부 의존성 0을 확인한다.
+- `crates/<이름>/`: 크레이트별 라이브러리·바이너리. no_std, `forbid(unsafe_code)`, wasm32 빌드 같은 규칙은 각 크레이트의 `verify`가 검사한다.
+- `research/<이름>/`, `research/round<N>/`: 프로브, 탐색기, 퍼저, 오라클 생성 스크립트
+- `CANDIDATES*.md`: 발굴 라운드별 후보 보고서, `PROGRESS.md`: 종합 현황, `GAPS.md`: 남은 빈틈
 
-## crate가 게이트에 참여하는 방법
+## 기여 규칙
 
-`crates/<이름>/Makefile`에 `verify`(4 vCPU 60초 이내)와 `verify-full` 타깃을 둔다. 두 타깃은 crate 폴더 안에서 실행된다. no_std, `forbid(unsafe_code)`, wasm32 빌드 같은 crate별 규칙은 각 crate의 `verify`가 검사한다.
+작업 단위별 `claude/<크레이트>-<작업>` 브랜치에서 작업하고 `main`으로 PR을 연다. 새 크레이트는
+`crates/<이름>/Makefile`에 `verify`(4 vCPU 60초 이내)와 `verify-full` 타깃을 둬야 게이트에 참여한다.
 
-## 브랜치 규칙
+## 라이선스
 
-작업 단위별 `claude/<후보이름>-<작업>` 브랜치에서 작업하고 `main`으로 PR을 연다.
+MIT OR Apache-2.0.
