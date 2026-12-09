@@ -5,16 +5,22 @@
 //! Type:   Primary, Logical, Single, Span, Stripe, Mirror, RAID-5
 //! Size:   10, 100, 500, 1000, 5000, 10000, 40000
 //! FS:     FAT, FAT32, NTFS
-//! Name:   Lab | Laboratory, ~Bad, Prod (10)      # aliases, negative value, weight
-//! Copy:   <Size>                                 # reuse another parameter's values
+//! # aliases, a negative value, a weight
+//! Name:   Lab | Laboratory, ~Bad, Prod (10)
+//! # reuse another parameter's values
+//! Copy:   <Size>
 //!
-//! { Type, Size, FS } @ 3                         # sub-model with higher strength
+//! # sub-model with a higher strength
+//! { Type, Size, FS } @ 3
 //!
 //! IF [FS] = "FAT" THEN [Size] <= 4096;
 //! IF [Type] IN {"Span", "Stripe"} THEN [FS] <> "FAT32" ELSE NOT [Size] > 5000;
-//! [Type] <> [Name];                              # unconditional
+//! [Type] <> [Name];
 //! IF [Name] LIKE "La*" THEN [FS] = "NTFS";
 //! ```
+//!
+//! Comments are lines that start with `#`; text after a value on the same
+//! line is part of the value (parsing warns when a value contains `#`).
 //!
 //! Semantics follow PICT where they are documented: names and string
 //! comparisons are case-insensitive by default; a parameter whose values all
@@ -108,6 +114,7 @@ impl Model {
         let mut cons_src = String::new();
         let mut cons_start_line = 0;
         let mut in_constraints = false;
+        let mut value_warnings = Vec::new();
         for (ln0, raw) in text.lines().enumerate() {
             let ln = ln0 + 1;
             let line = raw.trim();
@@ -201,6 +208,9 @@ impl Model {
             if values.is_empty() {
                 return err(ln, format!("parameter `{name}` has no values"));
             }
+            if let Some(n) = values.iter().flat_map(|v| &v.names).find(|n| n.contains('#')) {
+                value_warnings.push((ln, format!("value \"{n}\" of [{name}] contains `#`: a comment must be on a line of its own")));
+            }
             if values.len() > 4096 {
                 return err(ln, "too many values (max 4096)");
             }
@@ -232,7 +242,7 @@ impl Model {
             }
             submodels.push((cols, order));
         }
-        let mut m = Model { params, submodels, constraints: Vec::new(), constraint_text: Vec::new(), case_sensitive, warnings: Vec::new() };
+        let mut m = Model { params, submodels, constraints: Vec::new(), constraint_text: Vec::new(), case_sensitive, warnings: value_warnings };
         m.parse_constraints(&cons_src, cons_start_line)?;
         // At most one negative value per row.
         let lits: Vec<(usize, Sym)> =
@@ -784,6 +794,8 @@ mod tests {
         assert_eq!(m.constraint_text[0], "constraint at line 5");
         assert!(Model::parse("A: 1, 2\nIF [Q] = 1 THEN [A] = 2;\n", ',', false).is_err());
         assert!(m.warnings.is_empty());
+        let c = Model::parse("# ok\nA: 1, 2   # two values\nB: x\n", ',', false).unwrap();
+        assert_eq!(c.warnings, vec![(2, "value \"2   # two values\" of [A] contains `#`: a comment must be on a line of its own".to_string())]);
         let w = Model::parse("A: 1, 2\nB: x, y\n\nIF [A] = 1 THEN [B] = \"z\";\n[A] <> 3 OR [B] IN {\"x\", \"w\"} OR [B] LIKE \"q*\";\n", ',', false).unwrap();
         assert_eq!(
             w.warnings,
