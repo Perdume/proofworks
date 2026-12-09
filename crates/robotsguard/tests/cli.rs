@@ -29,9 +29,9 @@ fn help_and_version() {
         assert_eq!(code, 0);
         assert!(out.contains("usage:") && err.is_empty());
     }
-    let (code, out, _) = run(&[], b"");
-    assert_eq!(code, 0);
-    assert!(out.contains("usage:"));
+    let (code, out, err) = run(&[], b"");
+    assert_eq!(code, 2);
+    assert!(out.is_empty() && err.contains("usage:"));
     let (code, out, _) = run(&["--version"], b"");
     assert_eq!((code, out.trim()), (0, concat!("robotsguard ", env!("CARGO_PKG_VERSION"))));
 }

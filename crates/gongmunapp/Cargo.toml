@@ -1,0 +1,25 @@
+[package]
+name = "gongmunapp"
+version = "0.1.0"
+description = "공문서 점검기: paste a Korean public-document body (as copied from the Hangul word processor: tabs, full-width spaces and line breaks kept), see every notation slip of the 행정업무운영 편람 underlined with its reason and page, fix one, one kind or all, and copy the result. Amount-in-Korean and date/time converters. CLI and a WebAssembly module for the offline single-file web app (engine: gongmun)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/gongmunapp"
+publish = false
+keywords = ["korean", "document", "lint", "wasm", "hangul"]
+categories = ["text-processing", "command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gongmun = { version = "0.1.0", path = "../gongmun" }
+
+[[bin]]
+name = "gongmunapp"
+path = "src/main.rs"
