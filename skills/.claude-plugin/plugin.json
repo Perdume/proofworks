@@ -32,7 +32,11 @@
     "codeowners",
     "date-format",
     "strftime",
-    "datetimeformatter"
+    "datetimeformatter",
+    "shell",
+    "quoting",
+    "ssh",
+    "command-injection"
   ],
   "skills": "./",
   "mcpServers": {
