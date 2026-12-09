@@ -34,8 +34,9 @@
 //              `requiresBuild: true`
 //
 // then one "!edge  from  name  type  spec  invalid" line per importer
-// dependency whose locked version is outside its specifier (node-semver,
-// loose; `npm:` aliases checked against their range), `from` empty for the
+// dependency whose locked version is outside its specifier (npm's node-semver,
+// strict like lockdiff's semverreq; `npm:` aliases checked against their
+// range), `from` empty for the
 // root importer. A name in several dependency fields of one importer is
 // checked once, from the field npm would install it as (dev over optional
 // over prod), as lockdiff reports one edge per name. A file pnpm refuses
@@ -193,9 +194,9 @@ async function one(id, file) {
           const nv = lib.utils.nameVerFromPkgSnapshot(dp, snap);
           const version = nv.version == null ? '' : String(nv.version);
           const range = aliasRange(spec);
-          if (!range || range === '*' || !semver.validRange(range, true)) continue;
-          if (!semver.valid(version, true)) continue;
-          if (!semver.satisfies(version, range, true)) {
+          if (!range || range === '*' || !semver.validRange(range)) continue;
+          if (!semver.valid(version)) continue;
+          if (!semver.satisfies(version, range)) {
             edges.push(['!edge', importerId === '.' ? '' : importerId, name, type, spec, 'invalid'].join('\t'));
           }
         }

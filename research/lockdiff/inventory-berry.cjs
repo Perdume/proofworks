@@ -17,6 +17,8 @@
 //   name       its ident; for an http(s) tarball reference, the package a
 //              registry-form URL names (`ms-tarball@https://r/ms/-/ms-2.1.2.tgz`:
 //              ms), as inventory-yarn.js does for Yarn 1
+//   version    the entry's version; empty for a workspace, whose entry holds
+//              the placeholder 0.0.0-use.local rather than its version
 //   resolved   the locator's reference (`npm:2.1.3`, `https://...`,
 //              `file:./local#./local::hash=...`), except that an npm reference
 //              carrying `__archiveUrl` resolves to that URL
@@ -24,8 +26,8 @@
 //   flags      none
 //
 // then one "!edge  from  name  type  spec  invalid" line per workspace
-// dependency whose locked version is outside its semver range (node-semver,
-// loose), `from` empty for the root workspace and the workspace's locator
+// dependency whose locked version is outside its semver range (npm's
+// node-semver, strict like Yarn's own and lockdiff's semverreq), `from` empty for the root workspace and the workspace's locator
 // otherwise, `type` prod or optional (dependenciesMeta); dependencies on
 // workspaces are not checked (their lockfile version is the placeholder
 // 0.0.0-use.local). A file Yarn refuses
@@ -111,7 +113,9 @@ module.exports = {
                 }
                 const ident = structUtils.stringifyIdent(pkg);
                 const name = /^https?:/.test(ref) ? tarballName(ref) ?? ident : ident;
-                rows.push([structUtils.stringifyLocator(pkg), name, pkg.version ?? '',
+                // a workspace's lockfile version is the placeholder 0.0.0-use.local
+                const version = ref.startsWith('workspace:') ? '' : pkg.version ?? '';
+                rows.push([structUtils.stringifyLocator(pkg), name, version,
                   resolved, project.storedChecksums.get(pkg.locatorHash) ?? '', '', ''].join('\\t'));
               }
               if (!ref.startsWith('workspace:')) continue;
@@ -126,9 +130,9 @@ module.exports = {
                 const meta = pkg.dependenciesMeta.get(name);
                 const optional = meta && meta.get(null) && meta.get(null).optional;
                 const range = aliasRange(d.range);
-                if (!range || range === '*' || !semver.validRange(range, true)) continue;
-                if (!semver.valid(target.version, true)) continue;
-                if (!semver.satisfies(target.version, range, true)) {
+                if (!range || range === '*' || !semver.validRange(range)) continue;
+                if (!semver.valid(target.version)) continue;
+                if (!semver.satisfies(target.version, range)) {
                   edges.push(['!edge', from, name, optional ? 'optional' : 'prod', d.range, 'invalid'].join('\\t'));
                 }
               }

@@ -12,9 +12,10 @@ pub enum Source {
     Git,
     /// A tarball URL that is not in registry form.
     Tarball,
-    /// A local file or directory (`file:…`).
+    /// A local file: a `file:` tarball, or a Yarn 2+ `exec:` script.
     Local,
-    /// A symlink to another package in the same tree (npm workspaces).
+    /// A package from the project's own tree: a symlink (npm workspaces and
+    /// directories, `link:`, `portal:`, `workspace:`) or a `file:` directory.
     Link,
     /// Nothing recorded (bundled packages, some npm v1 entries).
     Unknown,
@@ -71,10 +72,20 @@ pub fn classify(resolved: Option<&str>) -> Source {
     if r.starts_with("npm:") {
         return Source::Registry;
     }
-    if r.starts_with("workspace:") {
+    if r.starts_with("workspace:") || r.starts_with("link:") || r.starts_with("portal:") {
         return Source::Link;
     }
-    if r.starts_with("file:") || r.starts_with("link:") || r.starts_with("portal:") || r.starts_with("exec:") {
+    if let Some(path) = r.strip_prefix("file:") {
+        // Yarn 2+ appends `#<path>::hash=…&locator=…`, Yarn 1 `#<sha1>`
+        let end = path.find(['#', '?']).unwrap_or(path.len());
+        let path = &path[..path[..end].find("::").unwrap_or(end)];
+        let p = path.trim_end_matches('/').to_ascii_lowercase();
+        let archive = [".tgz", ".tar.gz", ".tar", ".tar.bz2", ".tar.xz", ".zip"]
+            .iter()
+            .any(|x| p.ends_with(x));
+        return if archive { Source::Local } else { Source::Link };
+    }
+    if r.starts_with("exec:") {
         return Source::Local;
     }
     if is_git(r) {
@@ -93,6 +104,34 @@ pub fn classify(resolved: Option<&str>) -> Source {
         return Source::Local;
     }
     Source::Unknown
+}
+
+/// The same git commit however a package manager spells it, for comparing
+/// sources across lockfile formats: `git+ssh://git@github.com/u/r.git#c` (npm,
+/// pnpm 8), `git+https://github.com/u/r.git#c` (Yarn 1, pnpm 10) and
+/// `https://github.com/u/r.git#commit=c` (Yarn 2+) are one
+/// `git:github.com/u/r#c`. Anything else is returned as it is.
+pub fn source_key(resolved: &str) -> String {
+    if classify(Some(resolved)) != Source::Git {
+        return resolved.to_string();
+    }
+    let url = resolved.strip_prefix("git+").unwrap_or(resolved);
+    let (url, frag) = url.split_once('#').unwrap_or((url, ""));
+    let Ok(u) = urlguard::Url::parse(url) else {
+        return resolved.to_string();
+    };
+    let host = u.hostname();
+    if host.is_empty() {
+        return resolved.to_string();
+    }
+    let path = u.pathname();
+    let path = path.strip_suffix(".git").unwrap_or(&path);
+    // Yarn 2+: `commit=<sha>` among `&`-separated parameters
+    let commit = frag
+        .split('&')
+        .find_map(|p| p.strip_prefix("commit="))
+        .unwrap_or(if frag.contains('=') { "" } else { frag });
+    alloc::format!("git:{host}{path}#{commit}")
 }
 
 /// GitHub Packages serves npm tarballs at `https://npm.pkg.github.com/download/…`.
@@ -338,8 +377,32 @@ mod tests {
             classify(Some("https://github.com/u/r.git#commit=abc")),
             Source::Git
         );
-        assert_eq!(classify(Some("portal:../x::locator=a%40workspace%3A.")), Source::Local);
+        assert_eq!(classify(Some("portal:../x::locator=a%40workspace%3A.")), Source::Link);
+        assert_eq!(classify(Some("file:local")), Source::Link);
+        assert_eq!(classify(Some("file:./local#./local::hash=84c23b&locator=f%40workspace%3A.")), Source::Link);
+        assert_eq!(
+            classify(Some("file:./vendor/x-1.0.0.tgz#./vendor/x-1.0.0.tgz::hash=48dab2&locator=f%40workspace%3A.")),
+            Source::Local
+        );
+        assert_eq!(classify(Some("file:./vendor/x-1.0.0.tgz#0ec073680b6ef7043435f53f7136ad5ad50e9205")), Source::Local);
+        assert_eq!(classify(Some("exec:./gen.js")), Source::Local);
         assert_eq!(classify(Some("patch:ms@npm%3A2.1.3#./p.patch")), Source::Unknown);
+    }
+
+    #[test]
+    fn source_keys() {
+        use alloc::format;
+        let c = "a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb";
+        let want = format!("git:github.com/isaacs/abbrev-js#{c}");
+        for r in [
+            format!("git+ssh://git@github.com/isaacs/abbrev-js.git#{c}"),
+            format!("git+https://github.com/isaacs/abbrev-js.git#{c}"),
+            format!("https://github.com/isaacs/abbrev-js.git#commit={c}"),
+        ] {
+            assert_eq!(source_key(&r), want, "{r}");
+        }
+        assert_ne!(source_key(&format!("git+https://evil.example/isaacs/abbrev-js.git#{c}")), want);
+        assert_eq!(source_key("https://r.example/x/-/x-1.0.0.tgz"), "https://r.example/x/-/x-1.0.0.tgz");
     }
 
     #[test]

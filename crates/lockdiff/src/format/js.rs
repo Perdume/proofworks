@@ -2,6 +2,7 @@
 //! over [`Yaml`] values: property lookup, `String(v)`, truthiness, strict
 //! equality, `Object.entries` order and `Number(string)`.
 
+use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -14,6 +15,33 @@ pub(crate) fn prop<'a>(v: Option<&'a Yaml>, key: &str) -> Option<&'a Yaml> {
         Yaml::Map(_) => v?.get(key),
         Yaml::Seq(items) => array_index(key).and_then(|i| items.get(i)),
         _ => None,
+    }
+}
+
+/// [`prop`] lookups on one value, indexed when it is a mapping (a lockfile's
+/// `packages` can hold tens of thousands of keys).
+pub(crate) struct Props<'a> {
+    value: Option<&'a Yaml>,
+    index: BTreeMap<&'a str, &'a Yaml>,
+}
+
+impl<'a> Props<'a> {
+    pub(crate) fn new(value: Option<&'a Yaml>) -> Self {
+        let mut index = BTreeMap::new();
+        if let Some(Yaml::Map(m)) = value {
+            // the last value of a repeated key, as [`Yaml::get`]
+            for (k, v) in m {
+                index.insert(k.as_str(), v);
+            }
+        }
+        Props { value, index }
+    }
+
+    pub(crate) fn get(&self, key: &str) -> Option<&'a Yaml> {
+        match self.value {
+            Some(Yaml::Map(_)) => self.index.get(key).copied(),
+            v => prop(v, key),
+        }
     }
 }
 

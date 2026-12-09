@@ -24,6 +24,13 @@
 //              (`sha1-<base64>`)
 //   flags      none (yarn.lock records no dev, optional or install-script facts)
 //
+// then one "!edge  yarn.lock  name  (empty)  range  invalid" line per pattern
+// of an entry (its id split at ", ") whose semver range, or the range of an
+// `npm:` alias, the entry's version does not satisfy (npm's node-semver,
+// strict like lockdiff's semverreq; Yarn 1 itself is loose, which differs
+// only on version and range strings registries do not publish): Yarn 1
+// records no project declarations, but every pattern is one.
+//
 // A file Yarn refuses yields "!error\t<message>". A trailing "!note\tmerge"
 // or "!note\tconflict" line says Yarn merged conflict markers or gave up on
 // them (and then ignores the lockfile); "!note\tberry" alone says the parsed
@@ -40,6 +47,7 @@ const os = require('os');
 const path = require('path');
 const Module = require('module');
 
+const semver = require(path.resolve(__dirname, 'node_modules', 'npm', 'node_modules', 'semver'));
 const yarnDir = path.resolve(process.argv[2]);
 const outDir = path.resolve(process.argv[3]);
 
@@ -120,6 +128,27 @@ function lockdiffName(y, keys, obj) {
   return str(obj.name, 'name');
 }
 
+// The entry's patterns (its id split at ", ") whose semver range the
+// entry's version does not satisfy (node-semver, strict).
+function keyEdges(y, id, version) {
+  const out = [];
+  if (!semver.valid(version)) return out;
+  for (const pattern of id.split(', ')) {
+    const { name, range: spec } = y.normalizePattern(pattern);
+    let range = spec;
+    if (spec.startsWith('npm:')) {
+      const rest = spec.slice(4);
+      const at = rest.startsWith('@') ? rest.indexOf('@', 1) : rest.indexOf('@');
+      if (at === -1) continue;
+      range = rest.slice(at + 1);
+    }
+    range = range.trim();
+    if (!range || range === '*' || !semver.validRange(range)) continue;
+    if (!semver.satisfies(version, range)) out.push(['!edge', 'yarn.lock', name, '', spec, 'invalid'].join('\t'));
+  }
+  return out;
+}
+
 async function one(y, id, file) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lockdiff-yarn-'));
   fs.copyFileSync(file, path.join(dir, 'yarn.lock'));
@@ -134,6 +163,7 @@ async function one(y, id, file) {
     const lf = await y.Lockfile.fromDirectory(dir);
     if (lf.cache && (typeof lf.cache !== 'object' || Array.isArray(lf.cache))) throw new Error('yarn.lock is not a mapping of entries');
     const groups = new Map(); // entry object -> its keys, in file order
+    const edges = [];
     for (const key of Object.keys(lf.cache || {})) {
       const obj = lf.getLocked(key);
       if (!obj || typeof obj !== 'object') continue;
@@ -147,8 +177,10 @@ async function one(y, id, file) {
       if (obj.integrity !== null && typeof obj.integrity === 'object') throw new Error('integrity is not a string');
       const integrity = typeof obj.integrity === 'string' && obj.integrity ? obj.integrity : sha1Sri(resolved);
       rows.push([keys.join(', '), lockdiffName(y, keys, obj), version, resolved, integrity, '', ''].join('\t'));
+      edges.push(...keyEdges(y, keys.join(', '), version));
     }
     rows.sort();
+    rows.push(...edges.sort());
     if (lf.parseResultType === 'merge' || lf.parseResultType === 'conflict') rows.push('!note\t' + lf.parseResultType);
   } catch (e) {
     if (e !== null) rows = ['!error\t' + String(e.message).split('\n')[0]];

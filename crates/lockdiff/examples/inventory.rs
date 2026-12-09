@@ -1,7 +1,8 @@
 //! Print lockdiff's reading of lockfiles in the oracle's TSV form
 //! (research/lockdiff/inventory*.js), for byte comparison with the package
 //! managers' own. The format follows the file name: `*.yaml` is
-//! pnpm-lock.yaml, `*.lock` is yarn.lock, anything else package-lock.json.
+//! pnpm-lock.yaml, `*.lock` is yarn.lock, `*.json` package-lock.json, and a
+//! file without one of these extensions is told by its content.
 //!
 //!   cargo run --release -p lockdiff --example inventory -- OUT_DIR < list
 //!
@@ -32,8 +33,14 @@ fn main() {
             "pnpm-lock.yaml"
         } else if path.ends_with(".lock") {
             "yarn.lock"
-        } else {
+        } else if path.ends_with(".json") {
             "package-lock.json"
+        } else {
+            // a file without an extension (the realworld cache): by content
+            match lockdiff::format::detect(path, &bytes) {
+                Some(f) => f.info().file_names[0],
+                None => "package-lock.json",
+            }
         };
         let text = match lockdiff::parse_named(name, &bytes) {
             Ok(lock) => inventory::tsv(&lock),

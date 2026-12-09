@@ -89,7 +89,9 @@ pub struct Lockfile {
     pub declared: Vec<Declared>,
     /// Whether the format records which dependencies are direct (npm v1 does not).
     pub records_direct: bool,
-    /// Whether the format records install scripts (npm v1 and pnpm v9 do not).
+    /// Whether the format records install scripts: npm v2+ does; npm v1,
+    /// yarn.lock and pnpm-lock.yaml do not (pnpm 7/8's `requiresBuild` also
+    /// marks packages pnpm never looked at).
     pub records_install_scripts: bool,
     /// Whether every registry package is expected to carry an integrity hash
     /// (npm v1 may leave it out; npm v2+, yarn and pnpm record one).
@@ -128,10 +130,15 @@ pub struct Package {
     pub peer: bool,
     /// Shipped inside another package's tarball (npm `inBundle`).
     pub bundled: bool,
-    /// Runs an install script (npm `hasInstallScript`).
+    /// Runs an install script (npm `hasInstallScript`); for pnpm v5/v6 the
+    /// `requiresBuild` flag as written, which is not compared (see
+    /// [`Lockfile::records_install_scripts`]).
     pub install_script: bool,
     /// For a symlink (npm workspace or `file:` directory), the id it points to.
     pub link: Option<String>,
+    /// Installed only on matching systems (Yarn 2+ `conditions`, such as
+    /// `os=linux & cpu=x64`); Yarn records no checksum for such a package.
+    pub conditional: bool,
 }
 
 impl Package {
@@ -373,7 +380,8 @@ pub enum SignalKind {
     /// Medium: a name@version that had an integrity hash lost it.
     IntegrityRemoved,
     /// Medium: a directly declared dependency is locked to a version outside
-    /// its declared range (npm ls reports it invalid).
+    /// its declared range (npm ls reports it invalid). A Yarn 1 lockfile
+    /// records no declarations, so there every entry key's range is checked.
     RangeMismatch,
     /// Low: a package is fetched over plain `http:` or `git:`.
     InsecureUrl,
@@ -459,7 +467,7 @@ impl SignalKind {
                 "the entry lost its integrity hash, so the package manager can no longer verify the tarball"
             }
             SignalKind::RangeMismatch => {
-                "the locked version does not satisfy the range the project declares (npm ls: invalid); an `overrides` (npm, pnpm) or `resolutions` (yarn) entry can explain it"
+                "the locked version does not satisfy the range the project declares (npm ls: invalid), or for yarn.lock v1 the range in the entry's key; an `overrides` (npm, pnpm) or `resolutions` (yarn) entry can explain it"
             }
             SignalKind::InsecureUrl => "fetched over plain http: or git: (no transport security)",
             SignalKind::IntegrityMissing => {

@@ -459,7 +459,12 @@ struct V1Parser<'a, 'b> {
     tokens: Tokens<'a>,
     token: Tok,
     arena: &'b mut Arena,
-    duplicates: Vec<String>,
+    /// the keys of each line above the one being parsed, joined with ", "
+    path: Vec<String>,
+    /// the first key of the top-level line being parsed
+    top: String,
+    /// (path, keys of the line that were set before, top-level first key)
+    duplicates: Vec<(Vec<String>, String, String)>,
 }
 
 impl V1Parser<'_, '_> {
@@ -547,25 +552,28 @@ impl V1Parser<'_, '_> {
                         Tok::Num(n) => Some(V::Num(*n)),
                         _ => None,
                     };
-                    if let Some(v) = plain {
-                        for k in &keys {
-                            if self.arena.set(obj, k, v.clone()) && indent == 0 {
-                                self.duplicates.push(k.clone());
-                            }
-                        }
+                    if indent == 0 {
+                        self.top = keys[0].clone();
+                    }
+                    let nested = plain.is_none();
+                    let set = if let Some(v) = plain {
+                        let set: Vec<bool> = keys.iter().map(|k| self.arena.set(obj, k, v.clone())).collect();
                         self.next()?;
+                        set
                     } else if was_colon {
+                        self.path.push(keys.join(", "));
                         let child = self.parse(indent + 1)?;
-                        for k in &keys {
-                            if self.arena.set(obj, k, V::Obj(child)) && indent == 0 {
-                                self.duplicates.push(k.clone());
-                            }
-                        }
-                        if indent > 0 && !matches!(self.token, Tok::Indent(_)) {
-                            break;
-                        }
+                        self.path.pop();
+                        keys.iter().map(|k| self.arena.set(obj, k, V::Obj(child))).collect()
                     } else {
                         return Err(self.unexpected("Invalid value type"));
+                    };
+                    let dup: Vec<&str> = keys.iter().zip(&set).filter(|(_, d)| **d).map(|(k, _)| k.as_str()).collect();
+                    if !dup.is_empty() && self.duplicates.len() < 200 {
+                        self.duplicates.push((self.path.clone(), dup.join(", "), self.top.clone()));
+                    }
+                    if nested && indent > 0 && !matches!(self.token, Tok::Indent(_)) {
+                        break;
                     }
                 }
                 _ => return Err(self.unexpected("Unknown token")),
@@ -605,7 +613,7 @@ fn v1(raw: &str, berry_unsupported: Option<ParseError>) -> Result<Lockfile, Pars
         return Err(conflict());
     }
     let mut arena = Arena::default();
-    let mut duplicates: Vec<String>;
+    let mut duplicates: Vec<(Vec<String>, String, String)>;
     let parsed = {
         let mut p = V1Parser {
             tokens: Tokens {
@@ -617,6 +625,8 @@ fn v1(raw: &str, berry_unsupported: Option<ParseError>) -> Result<Lockfile, Pars
             },
             token: Tok::Eof,
             arena: &mut arena,
+            path: Vec::new(),
+            top: String::new(),
             duplicates: Vec::new(),
         };
         let r = match p.next() {
@@ -675,18 +685,38 @@ fn v1(raw: &str, berry_unsupported: Option<ParseError>) -> Result<Lockfile, Pars
         hazards: Vec::new(),
         notes: Vec::new(),
     };
-    for k in duplicates.iter().take(200) {
-        lock.hazards.push(Hazard {
-            kind: HazardKind::DuplicateKey,
-            path: format!("[{k:?}]"),
-            name: String::new(),
-            version: String::new(),
-            detail: format!("key {k:?} appears more than once; yarn uses the last entry"),
-        });
-    }
     let Some(root) = root else {
         return Ok(lock);
     };
+    for (path, keys, top) in &duplicates {
+        let mut p = String::new();
+        for seg in path.iter().chain([keys]) {
+            p.push_str(&format!("[{seg:?}]"));
+        }
+        // the package the duplicated entry (or the entry holding the field) reaches
+        let (name, version) = match get_locked(&arena, root, top) {
+            Ok(Some((term, obj))) => {
+                let name = match arena.get(obj, "name") {
+                    Some(V::Str(n)) if !n.is_empty() => n.clone(),
+                    _ => normalize_pattern(&term).0,
+                };
+                let version = match arena.get(obj, "version") {
+                    Some(V::Str(v)) => v.clone(),
+                    _ => String::new(),
+                };
+                (name, version)
+            }
+            _ => (String::new(), String::new()),
+        };
+        let what = if path.is_empty() { "entry" } else { "value" };
+        lock.hazards.push(Hazard {
+            kind: HazardKind::DuplicateKey,
+            path: p,
+            name,
+            version,
+            detail: format!("{keys:?} appears more than once; yarn uses the last {what}"),
+        });
+    }
     // getLocked for every key, grouping keys by the entry they reach
     let mut groups: Vec<(usize, Vec<String>, V)> = Vec::new();
     let mut group_of: BTreeMap<usize, usize> = BTreeMap::new();
@@ -780,7 +810,7 @@ fn to_str(v: Option<&V>, id: &str, field: &str) -> Result<String, ParseError> {
 }
 
 /// Yarn 1's `normalizePattern`: (name, range).
-fn normalize_pattern(pattern: &str) -> (String, String) {
+pub(crate) fn normalize_pattern(pattern: &str) -> (String, String) {
     let (scoped, body) = match pattern.strip_prefix('@') {
         Some(b) => (true, b),
         None => (false, pattern),
@@ -1313,7 +1343,9 @@ fn query_param(qs: &str, want: &str) -> Option<String> {
 fn archive_url(reference: &str) -> Result<Option<String>, String> {
     // ^([^#:]*:)?((?:(?!::)[^#])*)(?:#((?:(?!::).)*))?(?:::(.*))?$
     let lt = is_line_terminator;
-    let attempt = |start: usize| -> Option<(usize, Option<(usize, usize)>, Option<usize>)> {
+    // (end of the reference, the `#` part, the start of the `::` params)
+    type Groups = (usize, Option<(usize, usize)>, Option<usize>);
+    let attempt = |start: usize| -> Option<Groups> {
         let s = reference;
         let mut p = start;
         while p < s.len() && !s[p..].starts_with('#') && !s[p..].starts_with("::") {
@@ -1372,6 +1404,7 @@ struct BerryPackage {
     locator: Ident,
     version: Option<String>,
     manifest: Manifest,
+    conditional: bool,
 }
 
 fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
@@ -1447,6 +1480,8 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
             locator,
             version,
             manifest,
+            // `conditions ?? null`, used when truthy
+            conditional: js::truthy(js::prop(entry, "conditions")),
         };
         match index.get(&key) {
             Some(&i) => packages[i].1 = pkg,
@@ -1476,17 +1511,25 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
         hazards: Vec::new(),
         notes: Vec::new(),
     };
+    let mut entry_package: BTreeMap<&str, &BerryPackage> = BTreeMap::new();
+    for (key, fs) in &keys_of {
+        for f in fs {
+            entry_package.insert(f.as_str(), &packages[index[key]].1);
+        }
+    }
     for (path, k) in doc.duplicates.iter().take(200) {
         let mut p = String::new();
         for seg in path {
             p.push_str(&format!("[{seg:?}]"));
         }
         p.push_str(&format!("[{k:?}]"));
+        // the entry the duplicate is (or is in), as Yarn keeps it
+        let entry = entry_package.get(path.first().unwrap_or(k).as_str());
         lock.hazards.push(Hazard {
             kind: HazardKind::DuplicateKey,
             path: p,
-            name: String::new(),
-            version: String::new(),
+            name: entry.map(|e| e.locator.ident()).unwrap_or_default(),
+            version: entry.and_then(|e| e.version.clone()).unwrap_or_default(),
             detail: format!("key {k:?} appears more than once; yarn uses the last value"),
         });
     }
@@ -1521,12 +1564,19 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
             } else {
                 p.locator.ident()
             };
+            // a workspace's entry holds the placeholder 0.0.0-use.local
+            let version = if reference.starts_with("workspace:") {
+                String::new()
+            } else {
+                p.version.clone().unwrap_or_default()
+            };
             lock.packages.push(Package {
                 id: p.locator.full(),
                 name,
-                version: p.version.clone().unwrap_or_default(),
+                version,
                 resolved: if resolved.is_empty() { None } else { Some(resolved) },
                 integrity: checksums.get(key).cloned().filter(|c| !c.is_empty()),
+                conditional: p.conditional,
                 ..Package::default()
             });
         }

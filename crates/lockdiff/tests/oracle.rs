@@ -1,11 +1,15 @@
-//! lockdiff against npm 12 itself (research/lockdiff/gen.py):
+//! lockdiff against the package managers themselves (research/lockdiff/gen.py):
 //!
-//! * every committed lockfile is read exactly as Arborist's loadVirtual reads
-//!   it: same packages, locations, versions, resolved URLs, integrity, dev /
-//!   optional / devOptional / peer / inBundle flags, links, install scripts,
-//!   and the same invalid root and workspace edges;
-//! * the change list between fixture pairs equals the one computed with npm's
-//!   own node-semver (research/lockdiff/changes.js).
+//! * every committed lockfile is read exactly as its package manager reads
+//!   it: npm 12's Arborist loadVirtual for package-lock.json (same packages,
+//!   locations, versions, resolved URLs, integrity, dev / optional /
+//!   devOptional / peer / inBundle flags, links, install scripts), Yarn 1's
+//!   Lockfile and Yarn 4's Project for yarn.lock, pnpm 10's and pnpm 8's
+//!   readWantedLockfile for pnpm-lock.yaml; and the same invalid edges of the
+//!   project's own declarations;
+//! * the change list between fixture pairs (one package manager, or moving a
+//!   project from one to another) equals the one computed with npm's own
+//!   node-semver (research/lockdiff/changes.js).
 
 #[path = "common/inventory.rs"]
 mod inventory;
@@ -19,10 +23,22 @@ fn read(path: &str) -> String {
     fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-fn lock(set: &str, name: &str) -> lockdiff::Lockfile {
-    let bytes = fs::read(format!("{DATA}/{set}/{name}.json")).unwrap();
-    lockdiff::parse_named("package-lock.json", &bytes)
-        .unwrap_or_else(|e| panic!("{set}/{name}: {e}"))
+/// `set/file`, the format told by the content (the fixtures are not named
+/// like lockfiles).
+fn lock(path: &str) -> lockdiff::Lockfile {
+    let bytes = fs::read(format!("{DATA}/{path}")).unwrap();
+    lockdiff::parse_named(path, &bytes).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// A changes.tsv pair side: `set/name` (an unqualified name is in npm/).
+fn fixture(name: &str) -> lockdiff::Lockfile {
+    let (set, stem) = name.split_once('/').unwrap_or(("npm", name));
+    let ext = match set {
+        "yarn" => "lock",
+        "pnpm" => "yaml",
+        _ => "json",
+    };
+    lock(&format!("{set}/{stem}.{ext}"))
 }
 
 fn first_difference(want: &str, got: &str) -> String {
@@ -30,7 +46,7 @@ fn first_difference(want: &str, got: &str) -> String {
     for i in 0..w.len().max(g.len()) {
         if w.get(i) != g.get(i) {
             return format!(
-                "line {}:\n  npm:      {:?}\n  lockdiff: {:?}",
+                "line {}:\n  package manager: {:?}\n  lockdiff:        {:?}",
                 i + 1,
                 w.get(i),
                 g.get(i)
@@ -41,33 +57,42 @@ fn first_difference(want: &str, got: &str) -> String {
 }
 
 #[test]
-fn inventories_match_npm() {
-    let mut checked = 0;
+fn inventories_match_the_package_managers() {
+    let mut checked = BTreeMap::new();
     let mut bad = Vec::new();
-    for set in ["npm", "signals"] {
-        let mut names: Vec<String> = fs::read_dir(format!("{DATA}/{set}"))
+    for set in ["npm", "yarn", "pnpm", "signals"] {
+        let mut files: Vec<String> = fs::read_dir(format!("{DATA}/{set}"))
             .unwrap()
             .filter_map(|e| e.ok()?.file_name().into_string().ok())
-            .filter_map(|f| f.strip_suffix(".json").map(String::from))
+            .filter(|f| [".json", ".lock", ".yaml"].iter().any(|x| f.ends_with(x)))
             .collect();
-        names.sort();
-        for name in names {
-            let want = inventory::npm_comparable(&read(&format!("{DATA}/oracle/{set}/{name}.tsv")));
-            let got = inventory::tsv(&lock(set, &name));
+        files.sort();
+        for file in files {
+            let (stem, ext) = file.rsplit_once('.').unwrap();
+            let oracle = read(&format!("{DATA}/oracle/{set}/{stem}.tsv"));
+            // npm also lists invalid edges between third-party packages
+            let want = if ext == "json" {
+                inventory::npm_comparable(&oracle)
+            } else {
+                oracle
+            };
+            let lock = lock(&format!("{set}/{file}"));
+            let got = inventory::tsv(&lock);
             if want != got {
-                bad.push(format!("{set}/{name}: {}", first_difference(&want, &got)));
+                bad.push(format!("{set}/{file}: {}", first_difference(&want, &got)));
             }
-            checked += 1;
+            *checked.entry(lock.format.name()).or_insert(0) += 1;
         }
     }
-    assert!(checked >= 25, "only {checked} lockfiles found");
+    let total: usize = checked.values().sum();
+    assert!(total >= 80, "only {total} lockfiles found");
     assert!(
         bad.is_empty(),
-        "{} of {checked} lockfiles read differently from npm:\n{}",
+        "{} of {total} lockfiles read differently from their package manager:\n{}",
         bad.len(),
         bad.join("\n")
     );
-    println!("inventories: {checked}/{checked} identical to npm 12");
+    println!("inventories: {total}/{total} identical to the package managers ({checked:?})");
 }
 
 fn change_rows(id: &str, r: &lockdiff::Report) -> Vec<String> {
@@ -121,6 +146,24 @@ fn changes_match_node_semver() {
         "peers-v3>basic-old-v3",
         "basic-v1>workspaces-v1",
         "sources-v2>peers-v2",
+        "yarn/basic-old-yarn1>yarn/basic-yarn1",
+        "yarn/basic-old-berry3>yarn/basic-berry3",
+        "yarn/basic-old-berry4>yarn/basic-berry4",
+        "yarn/basic-berry3>yarn/basic-berry4",
+        "yarn/workspaces-yarn1>yarn/workspaces-berry4",
+        "yarn/sources-berry3>yarn/sources-berry4",
+        "pnpm/basic-old-pnpm8>pnpm/basic-pnpm8",
+        "pnpm/basic-old-pnpm10>pnpm/basic-pnpm10",
+        "pnpm/basic-pnpm7>pnpm/basic-pnpm12",
+        "pnpm/peers-pnpm8>pnpm/peers-pnpm10",
+        "pnpm/workspaces-pnpm7>pnpm/workspaces-pnpm10",
+        "pnpm/sources-pnpm8>pnpm/sources-pnpm10",
+        "npm/basic-v3>yarn/basic-yarn1",
+        "yarn/basic-yarn1>pnpm/basic-pnpm10",
+        "pnpm/basic-pnpm10>yarn/basic-berry4",
+        "npm/peers-v3>pnpm/peers-pnpm10",
+        "npm/sources-v3>yarn/sources-berry4",
+        "yarn/workspaces-berry4>pnpm/workspaces-pnpm10",
     ];
     for id in want.keys() {
         assert!(
@@ -131,7 +174,7 @@ fn changes_match_node_semver() {
     let mut total = 0;
     for id in pairs {
         let (b, a) = id.split_once('>').unwrap();
-        let report = lockdiff::diff(&lock("npm", b), &lock("npm", a));
+        let report = lockdiff::diff(&fixture(b), &fixture(a));
         let got = change_rows(id, &report);
         let mut w = want.get(id).cloned().unwrap_or_default();
         w.sort();
@@ -139,7 +182,7 @@ fn changes_match_node_semver() {
         assert_eq!(report.changes.len(), got.len());
         total += got.len();
     }
-    assert!(total >= 150, "only {total} changes compared");
+    assert!(total >= 200, "only {total} changes compared");
     println!(
         "changes: {total} identical to node-semver over {} fixture pairs",
         pairs.len()
@@ -162,8 +205,8 @@ fn same_project_across_lockfile_versions() {
             ("v3", "v2"),
         ] {
             let r = lockdiff::diff(
-                &lock("npm", &format!("{p}-{b}")),
-                &lock("npm", &format!("{p}-{a}")),
+                &fixture(&format!("{p}-{b}")),
+                &fixture(&format!("{p}-{a}")),
             );
             assert!(r.signals.is_empty(), "{p} {b}->{a}: {:?}", r.signals);
             let same_tree = p == "basic" || (p != "sources" && b != "v1" && a != "v1");
@@ -172,4 +215,55 @@ fn same_project_across_lockfile_versions() {
             }
         }
     }
+}
+
+/// Moving a project between package managers (or lockfile versions of one)
+/// raises no signal: the same packages are read from every format, Yarn 2+
+/// conditional packages carry no checksum by design, npm's hasInstallScript and
+/// pnpm's requiresBuild are not compared, and a git commit is the same however
+/// it is spelled. The `sources` project is the exception: pnpm 7/8 and Yarn
+/// 2+ record abbrev's annotated-tag object where the others record the commit
+/// it points to, and some formats leave the local directory out, so only
+/// non-registry-source is allowed there.
+#[test]
+fn same_project_across_package_managers() {
+    let files = [
+        "npm/{p}-v3.json",
+        "yarn/{p}-yarn1.lock",
+        "yarn/{p}-berry3.lock",
+        "yarn/{p}-berry4.lock",
+        "pnpm/{p}-pnpm7.yaml",
+        "pnpm/{p}-pnpm8.yaml",
+        "pnpm/{p}-pnpm10.yaml",
+        "pnpm/{p}-pnpm12.yaml",
+    ];
+    let mut pairs = 0;
+    for p in ["basic", "basic-old", "sources", "workspaces", "peers"] {
+        let locks: Vec<(String, lockdiff::Lockfile)> = files
+            .iter()
+            .map(|f| f.replace("{p}", p))
+            .filter(|f| std::path::Path::new(&format!("{DATA}/{f}")).exists())
+            .map(|f| {
+                let l = lock(&f);
+                (f, l)
+            })
+            .collect();
+        for (fb, b) in &locks {
+            for (fa, a) in &locks {
+                if fa == fb {
+                    continue;
+                }
+                let r = lockdiff::diff(b, a);
+                let unexpected: Vec<_> = r
+                    .signals
+                    .iter()
+                    .filter(|s| !(p == "sources" && s.kind == lockdiff::SignalKind::NonRegistrySource))
+                    .collect();
+                assert!(unexpected.is_empty(), "{fb} -> {fa}: {unexpected:#?}");
+                pairs += 1;
+            }
+        }
+    }
+    assert!(pairs >= 250, "{pairs}");
+    println!("across package managers: {pairs} pairs of one project raise no signal");
 }

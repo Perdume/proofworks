@@ -19,7 +19,11 @@
 //! `/is-number@7.0.0`, `/is-number/7.0.0`). `resolved` is what pnpm fetches:
 //! the tarball URL (computed for registry packages), `git+<repo>#<commit>`
 //! for git, `file:<dir>` for directories. Flags come from `dev`, `optional`
-//! and `requiresBuild` (v5/v6). Every importer (`.` is the root) declares
+//! and `requiresBuild` (v5/v6). `requiresBuild` is not a record of install
+//! scripts: pnpm 7 and 8 also write it, without looking, for every package
+//! that was optional when they resolved it (and keep it after), so
+//! [`Lockfile::records_install_scripts`] is false and no install-script
+//! signal is drawn from it. Every importer (`.` is the root) declares
 //! its `dependencies`, `devDependencies` and `optionalDependencies`.
 
 use alloc::format;
@@ -49,12 +53,18 @@ fn err(msg: String) -> ParseError {
     }
 }
 
+/// `(name, value)` pairs of a dependency block; `None` is `undefined`.
+type Refs = Vec<(String, Option<Yaml>)>;
+
+/// `(lockfile key, depPath, snapshot)` per package.
+type Snapshots = Vec<(String, String, Yaml)>;
+
 /// One importer after pnpm's conversion: specifiers and, per dependency
 /// field, (name, reference).
 struct Importer {
     id: String,
-    specifiers: Vec<(String, Option<Yaml>)>,
-    fields: Vec<(DepKind, Vec<(String, Option<Yaml>)>)>,
+    specifiers: Refs,
+    fields: Vec<(DepKind, Refs)>,
 }
 
 impl Importer {
@@ -156,12 +166,12 @@ fn read_v9(text: &str) -> Result<Option<Model>, Fail> {
 }
 
 /// convertToLockfileObject.
-fn convert_v9(root: &Yaml) -> Result<(Vec<(String, String, Yaml)>, Vec<Importer>), String> {
+fn convert_v9(root: &Yaml) -> Result<(Snapshots, Vec<Importer>), String> {
     if matches!(root, Yaml::Null) {
         return Err(String::from("Cannot destructure the lockfile: it is empty or null"));
     }
     let r = Some(root);
-    let pkg_info = js::prop(r, "packages");
+    let pkg_info = js::Props::new(js::prop(r, "packages"));
     let mut out = Vec::new();
     let snaps = js::prop(r, "snapshots");
     let snap_entries = if js::nullish(snaps) { Vec::new() } else { js::entries(snaps.unwrap()) };
@@ -174,7 +184,7 @@ fn convert_v9(root: &Yaml) -> Result<(Vec<(String, String, Yaml)>, Vec<Importer>
             Yaml::Map(m) => m.clone(),
             _ => Vec::new(),
         };
-        if let Some(Yaml::Map(info)) = js::prop(pkg_info, &remove_suffix(&dp)) {
+        if let Some(Yaml::Map(info)) = pkg_info.get(&remove_suffix(&dp)) {
             for (k, v) in info {
                 set(&mut merged, k, v.clone());
             }
@@ -371,6 +381,7 @@ fn convert_v5_v6(root: Yaml) -> Result<V8, String> {
             }
         }
         let entries = if js::nullish(raw_packages) { Vec::new() } else { js::entries(raw_packages.unwrap()) };
+        let mut at: alloc::collections::BTreeMap<String, usize> = alloc::collections::BTreeMap::new();
         for (dp, snap) in entries {
             let mut m: Vec<(String, Yaml)> = match &snap {
                 Yaml::Map(m) => m.clone(),
@@ -391,12 +402,15 @@ fn convert_v5_v6(root: Yaml) -> Result<V8, String> {
             }
             let key = v6_to_v5(&dp);
             // Object.fromEntries: a repeated key keeps the last value
-            match packages.iter_mut().find(|(k, _, _)| *k == key) {
-                Some(slot) => {
-                    slot.1 = dp;
-                    slot.2 = Yaml::Map(m);
+            match at.get(&key) {
+                Some(&i) => {
+                    packages[i].1 = dp;
+                    packages[i].2 = Yaml::Map(m);
                 }
-                None => packages.push((key, dp, Yaml::Map(m))),
+                None => {
+                    at.insert(key.clone(), packages.len());
+                    packages.push((key, dp, Yaml::Map(m)));
+                }
             }
         }
     } else if !js::nullish(raw_packages) {
@@ -492,7 +506,7 @@ fn build(m: Model) -> Result<Lockfile, ParseError> {
         packages,
         declared,
         records_direct: true,
-        records_install_scripts: !m.v9,
+        records_install_scripts: false,
         records_integrity: true,
         hazards: Vec::new(),
         notes: Vec::new(),

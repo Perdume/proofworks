@@ -631,6 +631,7 @@ fn build(
                 bundled: in_bundle,
                 install_script: t.install,
                 link: Some(target.clone()),
+                conditional: false,
             });
             continue;
         }
@@ -647,6 +648,7 @@ fn build(
             bundled: in_bundle,
             install_script: meta.install,
             link: None,
+            conditional: false,
         });
     }
 

@@ -28,6 +28,7 @@
 //! research/lockdiff/yaml-corpus.js checks the port against the three real
 //! readers.
 
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -77,11 +78,15 @@ impl Yaml {
     /// moves integer-like keys to the front).
     pub fn entries(&self) -> Vec<(&str, &Yaml)> {
         let mut out: Vec<(&str, &Yaml)> = Vec::new();
+        let mut at: BTreeMap<&str, usize> = BTreeMap::new();
         if let Yaml::Map(m) = self {
             for (k, v) in m {
-                match out.iter_mut().find(|(ok, _)| *ok == k.as_str()) {
-                    Some(slot) => slot.1 = v,
-                    None => out.push((k.as_str(), v)),
+                match at.get(k.as_str()) {
+                    Some(&i) => out[i].1 = v,
+                    None => {
+                        at.insert(k.as_str(), out.len());
+                        out.push((k.as_str(), v));
+                    }
                 }
             }
         }
@@ -518,7 +523,17 @@ impl St {
 
     /// storeMappingPair: `key` as JavaScript's `String(keyNode)`, duplicates
     /// refused unless the flavor is json-mode.
-    fn store_pair(&mut self, map: &mut Vec<(String, Yaml)>, key: Yaml, merge: bool, value: Yaml, key_pos: usize) -> Result<(), ParseError> {
+    /// Add a pair to a mapping being read. `seen` holds the mapping's keys
+    /// once it has more than a few, so that the duplicate check stays cheap.
+    fn store_pair(
+        &mut self,
+        map: &mut Vec<(String, Yaml)>,
+        seen: &mut BTreeSet<String>,
+        key: Yaml,
+        merge: bool,
+        value: Yaml,
+        key_pos: usize,
+    ) -> Result<(), ParseError> {
         if merge {
             return Err(not_supported(key_pos, "YAML merge keys (<<)"));
         }
@@ -529,7 +544,16 @@ impl St {
         if key == "__proto__" {
             return Err(not_supported(key_pos, "__proto__ keys"));
         }
-        if map.iter().any(|(k, _)| *k == key) {
+        const SMALL: usize = 16;
+        let repeated = if map.len() < SMALL {
+            map.iter().any(|(k, _)| *k == key)
+        } else {
+            if seen.is_empty() {
+                seen.extend(map.iter().map(|(k, _)| k.clone()));
+            }
+            !seen.insert(key.clone())
+        };
+        if repeated {
             if self.flavor != Flavor::Berry {
                 return Err(ParseError {
                     offset: Some(key_pos),
@@ -550,6 +574,7 @@ impl St {
             _ => return Ok(false),
         };
         let mut map: Vec<(String, Yaml)> = Vec::new();
+        let mut seen = BTreeSet::new();
         let mut seq: Vec<Yaml> = Vec::new();
         let mut read_next = true;
         self.pos += 1;
@@ -590,10 +615,10 @@ impl St {
                 value = core::mem::replace(&mut self.result, Yaml::Null);
             }
             if is_mapping {
-                self.store_pair(&mut map, key, key_merge, value, key_pos)?;
+                self.store_pair(&mut map, &mut seen, key, key_merge, value, key_pos)?;
             } else if is_pair {
                 let mut one = Vec::new();
-                self.store_pair(&mut one, key, key_merge, value, key_pos)?;
+                self.store_pair(&mut one, &mut BTreeSet::new(), key, key_merge, value, key_pos)?;
                 seq.push(Yaml::Map(one));
             } else {
                 seq.push(key);
@@ -770,6 +795,7 @@ impl St {
             return Ok(false);
         }
         let mut map: Vec<(String, Yaml)> = Vec::new();
+        let mut seen = BTreeSet::new();
         let mut detected = false;
         let mut allow_compact;
         let mut c = self.ch(self.pos);
@@ -828,11 +854,11 @@ impl St {
                     value = core::mem::replace(&mut self.result, Yaml::Null);
                 }
                 self.path.pop();
-                self.store_pair(&mut map, key, key_merge, value, key_pos)?;
+                self.store_pair(&mut map, &mut seen, key, key_merge, value, key_pos)?;
                 self.skip_separation_space(true)?;
                 c = self.ch(self.pos);
             } else {
-                self.store_pair(&mut map, key, key_merge, value, key_pos)?;
+                self.store_pair(&mut map, &mut seen, key, key_merge, value, key_pos)?;
             }
             // js-yaml 3 lets another entry follow on the same line
             if (self.v4() && self.line == line || self.line_indent > node_indent) && c != 0 {
@@ -1073,10 +1099,8 @@ fn yaml_int(data: &str) -> Option<String> {
             _ => {}
         }
     }
-    if radix == 10 {
-        if c == b'_' || !digits(i, |x| x.is_ascii_digit()) {
-            return None;
-        }
+    if radix == 10 && (c == b'_' || !digits(i, |x| x.is_ascii_digit())) {
+        return None;
     }
     // construct
     let neg = d[0] == b'-';
@@ -1302,7 +1326,7 @@ pub(crate) fn js_number(v: f64) -> String {
             out.push_str(&digits[1..]);
         }
         out.push('e');
-        out.push(if n - 1 >= 0 { '+' } else { '-' });
+        out.push(if n > 0 { '+' } else { '-' });
         out.push_str(&format!("{}", (n - 1).abs()));
     }
     out
