@@ -1,0 +1,67 @@
+# Best published bounds on SeqCAN(t, v), checked 2026-12-09.
+# Not read: Torres-Jimenez, Ramirez-Acuna, Acevedo-Juarez, Avila-George 2022, 'New upper bounds for
+# sequence covering arrays using a 3-stage approach' (Expert Syst. Appl. 118022, doi:10.1016/j.eswa.2022.118022),
+# paywalled; its table may improve the t = 3 and t = 4 upper bounds below, so none of them is a 'record' target.
+t	v	lower	upper	exact	upper_source	note	checked
+3	3	6	6	yes	3! orders of 3 events		2026-12-09
+3	4	6	6	yes	Chee et al. 2013 (SeqCAN(3,v)=6 iff v<=4)		2026-12-09
+3	5	7	7	yes	Brain-Erdem-Inoue-Oetsch-Puehrer-Tompits-Yilmaz, Event-sequence testing using answer-set programming (ASP), Table I		2026-12-09
+3	6	8	8	yes	Brain-Erdem-Inoue-Oetsch-Puehrer-Tompits-Yilmaz, Event-sequence testing using answer-set programming (ASP), Table I		2026-12-09
+3	7	8	8	yes	Brain-Erdem-Inoue-Oetsch-Puehrer-Tompits-Yilmaz, Event-sequence testing using answer-set programming (ASP), Table I		2026-12-09
+3	8	8	8	yes	Brain-Erdem-Inoue-Oetsch-Puehrer-Tompits-Yilmaz, Event-sequence testing using answer-set programming (ASP), Table I		2026-12-09
+3	9	9	9	yes	Brain-Erdem-Inoue-Oetsch-Puehrer-Tompits-Yilmaz, Event-sequence testing using answer-set programming (ASP), Table I		2026-12-09
+3	10	9	9	yes	Brain-Erdem-Inoue-Oetsch-Puehrer-Tompits-Yilmaz, Event-sequence testing using answer-set programming (ASP), Table I		2026-12-09
+3	11	9	10	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 10	lower: SeqCAN(3,10)=9 and monotonicity; open: 9 or 10 (this repo: research/seqcov/RESULTS.md)	2026-12-09
+3	12	9	10	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 10	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	13	9	10	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 10	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	14	9	10	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 10	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	15	9	10	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 10	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	16	9	10	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 10	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	17	9	11	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 11	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	18	9	12	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 12	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	19	9	12	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 12	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	20	9	12	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 12	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	21	9	12	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 12	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	22	9	12	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 12	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	23	9	13	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 13	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	24	9	13	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 13	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	25	9	14	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 14	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	26	9	14	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 14	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	27	9	14	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 14	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	28	9	14	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 14	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	29	9	14	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 14	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	30	9	14	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 15	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	40	9	16	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 17	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	50	9	16	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 18	lower: SeqCAN(3,10)=9 and monotonicity	2026-12-09
+3	60	10	16	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 20	lower: N > 2 ln2 log2 v + 1 (Tarui 2008; Iurlano thesis Cor. 4.2.9)	2026-12-09
+3	70	10	16	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 22	lower: N > 2 ln2 log2 v + 1 (Tarui 2008; Iurlano thesis Cor. 4.2.9)	2026-12-09
+3	80	10	18	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column; ASP single encoding 23	lower: N > 2 ln2 log2 v + 1 (Tarui 2008; Iurlano thesis Cor. 4.2.9)	2026-12-09
+3	90	10	18	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: N > 2 ln2 log2 v + 1 (Tarui 2008; Iurlano thesis Cor. 4.2.9)	2026-12-09
+4	4	24	24	yes	Chee et al. 2013 (CSSP(24;4,6), Mathon and Tran Van Trung)		2026-12-09
+4	5	24	24	yes	Chee et al. 2013 (CSSP(24;4,6), Mathon and Tran Van Trung)		2026-12-09
+4	6	24	24	yes	Chee et al. 2013 (CSSP(24;4,6), Mathon and Tran Van Trung)		2026-12-09
+4	7	25	38	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	8	25	44	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	9	25	50	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	10	25	55	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	11	25	60	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	12	25	64	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	13	25	70	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	14	25	73	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	15	25	78	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	16	25	80	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	17	25	84	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	18	25	86	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	19	25	90	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	20	25	92	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	21	25	95	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	22	25	97	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	23	25	98	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	24	25	101	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	25	25	104	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	26	25	105	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	27	25	107	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	28	25	110	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	29	25	111	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	30	25	113	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
+4	40	25	128	no	Chee-Colbourn-Horsley-Zhou 2013 (SIAM J. Discrete Math. 27(4):1844-1861) Table 5.1/5.2 best column	lower: SeqCAN(4,v)=24 needs v<=6 (Chee et al. 2013 Thm 1.5)	2026-12-09
