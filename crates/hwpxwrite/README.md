@@ -25,6 +25,21 @@ it into the parts of an HWPX package, and the bundle packs them with `zipkit`.
 | `PageBreak` | `pageBreak="1"` on the next paragraph |
 | `Inline::Break`, `\n` | `hp:lineBreak` |
 
+For converters from other formats (`hwpconv`: 한글 .hwp → .hwpx) the model also
+has (the same types and JSON as `docxwrite`):
+
+| model | in Hangul |
+|---|---|
+| `Block::Aligned` (left, center, right, justify, distribute) | the paragraph shape's `hh:align` `LEFT` `CENTER` `RIGHT` `JUSTIFY` `DISTRIBUTE` (왼쪽 / 가운데 / 오른쪽 / 양쪽 / 배분) |
+| run size and font (`Style::size` in hundredths of a point = HWPUNIT, `Style::font`) | the character shape's `height` (1..4096 pt) and a font face of its own in every script |
+| merged cells (`Table::spans`: top-left cell, rows, columns) | one `hp:tc` with `hp:cellSpan colSpan rowSpan`, the places it covers left out (as Hangul writes them) |
+| cells holding blocks (`Table::cells`: paragraphs, aligned paragraphs, lists, pictures, nested tables) | the blocks inside the cell's `hp:subList`; tables nested more than 16 deep are written as text, one paragraph per row |
+| `Block::Image` (PNG, JPEG, GIF, BMP, EMF or WMF bytes, size in hundredths of a point) | `BinData/image<n>.<ext>` (stored, identical pictures share one, manifest item `image<n>` with `isEmbeded="1"`), an `hp:pic` treated as a character in its own paragraph, the description as `hp:shapeComment`; no size → its pixel size at 96 dpi; wider than the column → scaled down to it; other data → its description as text (or `[그림]`) |
+
+The `hp:pic` element order and attributes follow pictures in public documents
+written by Hangul. None of these change what the writer makes for a document
+without them (the recorded fixtures are byte for byte the same).
+
 ## Use
 
 ```rust
@@ -41,9 +56,11 @@ let file: Vec<u8> = hwpxwrite::zip::stored_zip(&parts); // or pack with zipkit
 `write` returns the parts **in the order to put them in the ZIP**. The rules:
 
 1. `mimetype` is the **first** entry, **stored** (method 0), content exactly
-   `application/hwp+zip`, no extra field (`Part::compress == false` only for it).
-2. Every other part may be deflated (`Part::compress == true`); names are ASCII.
+   `application/hwp+zip`, no extra field (`Part::compress == false`).
+2. Every other part may be deflated (`Part::compress == true`), except the
+   pictures `BinData/…`, which Hangul stores as they are; names are ASCII.
 3. Order as Hangul writes it: `mimetype`, `version.xml`, `Contents/header.xml`,
+   the pictures `BinData/image<n>.<ext>` (if any),
    `Contents/section0.xml`, `Preview/PrvText.txt`, `settings.xml`,
    `META-INF/container.rdf`, `Contents/content.hpf`, `META-INF/container.xml`,
    `META-INF/manifest.xml`.
@@ -112,10 +129,21 @@ Hangul 2024 for Windows and Hangul for Mac) found Hangul to require:
 - **roundtrip**: 1,000 seeded random documents (three presets, both list styles,
   links with and without the address; nested lists and quotes, tables of
   ragged rows, headings of out-of-range levels, empty items, page breaks
-  anywhere) → parts → `check` (19 package rules) holds, and the body read back
+  anywhere; aligned paragraphs, run sizes and fonts, pictures (PNG, GIF, JPEG
+  and non-pictures, sized and unsized), merged cells (overlapping and past the
+  edge too) and cells holding blocks, nested tables three deep) → parts →
+  `check` (package rules, pictures in the manifest and in a picture format,
+  every grid place covered by exactly one cell) holds, and the body read back
   from the XML alone (`readback`: styles by name, marks from the paragraph
   shape's numbering or bullet, looks from the header's character shapes, links
-  from fields) equals the outline the model predicts (`outline`), run by run.
+  from fields, alignment from the paragraph shape, cells placed on the grid by
+  `cellAddr` and `cellSpan`, pictures by `hp:sz` and their manifest item)
+  equals the outline the model predicts (`outline`), run by run.
+- **additions**: merged cells written once with `cellSpan` and read back at
+  their grid places; touching nested tables in a cell; 21 nested tables
+  written 16 deep and the rest as text; a distributed paragraph, a 20.5 pt
+  바탕체 run, pictures deduplicated into `BinData`, sized from their pixels
+  and scaled to the column, a non-picture as text.
 - **escape**: every BMP code point and astral samples through runs; 3,000
   hostile strings (C0 controls, U+FFFE/FFFF, `]]>`, quotes, `&`, emoji) in the
   title, headings, runs, link addresses, code, cells and font names: always
@@ -199,7 +227,8 @@ I/O error.
 
 ## Limits
 
-One section; no images, footnotes, merged cells, headers/footers or page
-numbers; no preview image (`Preview/PrvImage.png` is optional); the preview text
+One section; no footnotes, headers/footers or page numbers, no floating
+pictures or text boxes (pictures are treated as characters); table column
+widths come from the text, not from the source document; no preview image (`Preview/PrvImage.png` is optional); the preview text
 is the first 1 KB of the body. Nesting deeper than half the text width stops
 indenting; list depth stops at 10 (Hangul's levels).

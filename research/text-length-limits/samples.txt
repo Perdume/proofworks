@@ -1,0 +1,15 @@
+# Texts people type, as hex code points, then a label. Used by graphemes.sh and units.sh.
+0065 0301	e + combining acute (decomposed é)
+1F44D 1F3FD	thumbs up + skin tone
+1F468 200D 1F469 200D 1F467	family: man, woman, girl (ZWJ)
+1F1F0 1F1F7	flag of South Korea (regional indicators)
+1F3F4 E0067 E0062 E0073 E0063 E0074 E007F	flag of Scotland (tag sequence)
+2764 FE0F	red heart + VS16
+0031 FE0F 20E3	keycap 1
+1F642 200D 2194 FE0F	head shaking horizontally (Emoji 15.1)
+1FAE9	face with bags under eyes (Emoji 16.0)
+1112 1161 11AB	Hangul syllable 한 as jamo (NFD, macOS file names)
+0915 094D 0937 093F	Devanagari kshi (conjunct, GB9c since Unicode 15.1)
+0E01 0E33	Thai ka + sara am
+000D 000A	CRLF
+AC00 B098 B2E4	가나다

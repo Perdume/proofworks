@@ -1,0 +1,122 @@
+[
+ {
+  "name": "pick",
+  "plan": {
+   "title": "2026 송년회 경품 추첨",
+   "notes": [
+    "2027-01-09 20:00 3층 회의실, 진행 총무팀"
+   ],
+   "kind": {
+    "name": "pick",
+    "count": 3
+   },
+   "beacon_format": "numbers",
+   "beacon": "2027-01-09 동행복권 로또 6/45 당첨번호 6개와 보너스 번호 (예시 값)",
+   "roster": "김민수\n이서연\n박지훈\n최유진\n정하은\n강도윤\n조서윤\n윤지호\n장하준\n임수아\n한예준\n오지민\n",
+   "secret": "5f0c2a7e9b4d1386e2a0c7f4b9d3e518"
+  },
+  "beacon_value": "3, 11, 19, 27, 35, 42 + 보너스 7",
+  "record": "drawproof record 1\n== announcement ==\ndrawproof: 1\ntitle: 2026 송년회 경품 추첨\nnote: 2027-01-09 20:00 3층 회의실, 진행 총무팀\nkind: pick\ncount: 3\nroster-count: 12\nroster-sha256: d6dadb1d6f306c48ffa30965c42b8ef09e39ad663d1530d8a18aa210d55dd097\ncommitment: b8e237db65f0dcd863ec282b06fcc9584371e780101af78804d96593bb90547c\nbeacon-format: numbers\nbeacon: 2027-01-09 동행복권 로또 6/45 당첨번호 6개와 보너스 번호 (예시 값)\n== roster ==\n김민수\n이서연\n박지훈\n최유진\n정하은\n강도윤\n조서윤\n윤지호\n장하준\n임수아\n한예준\n오지민\n== reveal ==\nannouncement-sha256: b97d2b001efdc8992d6ce611912df02199e383163707b96592de1b2a17dae65f\nsecret: 5f0c2a7e9b4d1386e2a0c7f4b9d3e518\nbeacon-value: 3 11 19 27 35 42 7\nseed: 99c63265bde7d53909a6b661bbade1b15cb28a2e9a8295c03204d2c550ce5cf2\n== result ==\n1. #11 한예준\n2. #2 이서연\n3. #8 윤지호\n"
+ },
+ {
+  "name": "order",
+  "plan": {
+   "title": "동아리 발표 순서",
+   "notes": [],
+   "kind": {
+    "name": "order"
+   },
+   "beacon_format": "none",
+   "beacon": "",
+   "roster": "1조 로봇팔\n2조 날씨 앱\n3조 급식 설문\n4조 화분 센서\n5조 도서 추천\n6조 버스 알림\n",
+   "secret": "c41d7e0b9a2f5836"
+  },
+  "beacon_value": "",
+  "record": "drawproof record 1\n== announcement ==\ndrawproof: 1\ntitle: 동아리 발표 순서\nkind: order\nroster-count: 6\nroster-sha256: e297dfd22ac28f0222b25e9b8b4cc252fdb8b01d68fa85dfa469cc67f8ea6236\ncommitment: a2f27c2069eebbd2c9016527fb466ae0307b2fe3d5a7b9fafc876e8f1b03d27a\nbeacon-format: none\n== roster ==\n1조 로봇팔\n2조 날씨 앱\n3조 급식 설문\n4조 화분 센서\n5조 도서 추천\n6조 버스 알림\n== reveal ==\nannouncement-sha256: d4a570c26459fedd3e58f575224510d8fa97f7e7d678746e997e2c38c5c03336\nsecret: c41d7e0b9a2f5836\nseed: 2691b31e568386cc7f1e682ec7b4bcc4076d77f991c84a1c2f24567c8fccc6a2\n== result ==\n1. #2 2조 날씨 앱\n2. #3 3조 급식 설문\n3. #4 4조 화분 센서\n4. #1 1조 로봇팔\n5. #6 6조 버스 알림\n6. #5 5조 도서 추천\n"
+ },
+ {
+  "name": "groups",
+  "plan": {
+   "title": "신입 연수 조 편성",
+   "notes": [],
+   "kind": {
+    "name": "groups",
+    "groups": 3
+   },
+   "beacon_format": "text",
+   "beacon": "2027-01-02 09:00 KST 이후 첫 비트코인 블록의 해시 (예시 값)",
+   "roster": "﻿김하늘\r\n  이준서 \r\n박서진\r\n최도현\r\n\r\n정유나\r\n강민재\r\n조은우\r\n윤서아\r\n장태윤\r\n임채원\r\n",
+   "secret": "8e1f3a6c0d9b2475a1c6e3f8b0d4972c"
+  },
+  "beacon_value": "00000000000000000001A7C4E2B9D06F53C8A1E7B4D2F9063C5E8A1B7D4F2C90",
+  "record": "drawproof record 1\n== announcement ==\ndrawproof: 1\ntitle: 신입 연수 조 편성\nkind: groups\ngroups: 3\nroster-count: 10\nroster-sha256: 5170a2bf94547838db02a8788966feceff8386648bda8505c66f16934ea42dc4\ncommitment: 597f1ced2fb62d16394bcc6b2023596874c08341738e993168dfba11a9c284a3\nbeacon-format: text\nbeacon: 2027-01-02 09:00 KST 이후 첫 비트코인 블록의 해시 (예시 값)\n== roster ==\n김하늘\n이준서\n박서진\n최도현\n정유나\n강민재\n조은우\n윤서아\n장태윤\n임채원\n== reveal ==\nannouncement-sha256: eb8e253c99bfecbd796f78f8d26414afa89eb332b6dcbfdc42c947e1dd4b2d63\nsecret: 8e1f3a6c0d9b2475a1c6e3f8b0d4972c\nbeacon-value: 00000000000000000001a7c4e2b9d06f53c8a1e7b4d2f9063c5e8a1b7d4f2c90\nseed: 012754fab2b6d3636bc1d551ff6804a460faf5760e796d4c220356e24694eaf3\n== result ==\ngroup 1\n1. #7 조은우\n2. #5 정유나\n3. #3 박서진\n4. #8 윤서아\ngroup 2\n1. #9 장태윤\n2. #1 김하늘\n3. #2 이준서\ngroup 3\n1. #6 강민재\n2. #4 최도현\n3. #10 임채원\n"
+ },
+ {
+  "name": "tiers",
+  "plan": {
+   "title": "아파트 입주민 경품",
+   "notes": [
+    "1등 상품권 30만원, 2등 10만원, 3등 3만원"
+   ],
+   "kind": {
+    "name": "tiers",
+    "tiers": [
+     {
+      "size": 1,
+      "label": "1등"
+     },
+     {
+      "size": 2,
+      "label": "2등"
+     },
+     {
+      "size": 3,
+      "label": "3등"
+     }
+    ]
+   },
+   "beacon_format": "numbers",
+   "beacon": "2027-01-08 코스피 종가 (예시 값)",
+   "roster": "101동 101호\n101동 102호\n101동 201호\n101동 202호\n101동 301호\n102동 101호\n102동 102호\n102동 201호\n102동 202호\n102동 301호\n103동 101호\n103동 102호\n103동 201호\n103동 202호\n103동 301호\n",
+   "secret": "2b7e151628aed2a6abf7158809cf4f3c"
+  },
+  "beacon_value": "2,612.31",
+  "record": "drawproof record 1\n== announcement ==\ndrawproof: 1\ntitle: 아파트 입주민 경품\nnote: 1등 상품권 30만원, 2등 10만원, 3등 3만원\nkind: tiers\ntier: 1 1등\ntier: 2 2등\ntier: 3 3등\nroster-count: 15\nroster-sha256: 4fa11bdda8dc2528c41a9f33cd8b1334333818f5e091498b842454cf80451cff\ncommitment: 2ef2503d964e9668092e6878d3c390ca7909bbbffabd781857115e3be4bb3e5a\nbeacon-format: numbers\nbeacon: 2027-01-08 코스피 종가 (예시 값)\n== roster ==\n101동 101호\n101동 102호\n101동 201호\n101동 202호\n101동 301호\n102동 101호\n102동 102호\n102동 201호\n102동 202호\n102동 301호\n103동 101호\n103동 102호\n103동 201호\n103동 202호\n103동 301호\n== reveal ==\nannouncement-sha256: 5eac27dbc79d79beae3ac91c4e449176621ad3007b091fab459acb49232dabed\nsecret: 2b7e151628aed2a6abf7158809cf4f3c\nbeacon-value: 2 612 31\nseed: 615f5c60378e3acb028b316a4a791937a6afbd1c985bedce5377b277ee4e4b18\n== result ==\ntier 1: 1등\n1. #12 103동 102호\ntier 2: 2등\n1. #3 101동 201호\n2. #15 103동 301호\ntier 3: 3등\n1. #7 102동 102호\n2. #4 101동 202호\n3. #6 102동 101호\n"
+ },
+ {
+  "name": "assign-waitlist",
+  "plan": {
+   "title": "지하주차장 지정석 배정",
+   "notes": [
+    "지정석 5면, 신청 7세대; 못 받은 세대는 대기 순번"
+   ],
+   "kind": {
+    "name": "assign"
+   },
+   "beacon_format": "numbers",
+   "beacon": "2027-01-09 동행복권 로또 6/45 당첨번호 6개와 보너스 번호 (예시 값)",
+   "roster": "101동 1203호\n101동 704호\n102동 1501호\n102동 302호\n103동 905호\n103동 1102호\n104동 201호\n",
+   "secret": "a9f3c2e17b5d0846c3e9f1a27b5d8046",
+   "slots": "B1-01\nB1-02\nB1-03\nB2-11\nB2-12\n"
+  },
+  "beacon_value": "3, 11, 19, 27, 35, 42 + 보너스 7",
+  "record": "drawproof record 1\n== announcement ==\ndrawproof: 1\ntitle: 지하주차장 지정석 배정\nnote: 지정석 5면, 신청 7세대; 못 받은 세대는 대기 순번\nkind: assign\nroster-count: 7\nroster-sha256: 484ff0348a7fcbd2e75f83506143dfdeddef72f0b2167945a7d72f199b09ca75\nslots-count: 5\nslots-sha256: ad406c1d9ca5cc19776d5b2ebbca6aa353b705aaa89d31d2f755cfa4a84538cc\ncommitment: 538a991df34b6ebc3427317866da1dfbd31328c6adb8cea437f5e9a246845701\nbeacon-format: numbers\nbeacon: 2027-01-09 동행복권 로또 6/45 당첨번호 6개와 보너스 번호 (예시 값)\n== roster ==\n101동 1203호\n101동 704호\n102동 1501호\n102동 302호\n103동 905호\n103동 1102호\n104동 201호\n== slots ==\nB1-01\nB1-02\nB1-03\nB2-11\nB2-12\n== reveal ==\nannouncement-sha256: 07e9a3781e46003210e52c18f944a3025a4ae6ccff73ca9b9ee723352c6377af\nsecret: a9f3c2e17b5d0846c3e9f1a27b5d8046\nbeacon-value: 3 11 19 27 35 42 7\nseed: 87445e101d94b088a4d9443902858c9801e6bd0b041f7390d755ff7512d4a2ea\n== result ==\n1. #7 104동 201호 -> @1 B1-01\n2. #2 101동 704호 -> @2 B1-02\n3. #1 101동 1203호 -> @3 B1-03\n4. #6 103동 1102호 -> @4 B2-11\n5. #5 103동 905호 -> @5 B2-12\n6. #4 102동 302호 -> waitlist 1\n7. #3 102동 1501호 -> waitlist 2\n"
+ },
+ {
+  "name": "assign-flats",
+  "plan": {
+   "title": "임대주택 동호수 추첨",
+   "notes": [],
+   "kind": {
+    "name": "assign"
+   },
+   "beacon_format": "numbers",
+   "beacon": "2027-01-09 동행복권 로또 6/45 당첨번호 6개와 보너스 번호 (예시 값)",
+   "roster": "김민수\n이서연\n박지훈\n최유진\n",
+   "secret": "e4d909c290d0fb1ca068ffaddf22cbd0",
+   "slots": "201동 101호\n201동 102호\n201동 201호\n201동 202호\n201동 301호\n201동 302호\n"
+  },
+  "beacon_value": "3, 11, 19, 27, 35, 42 + 보너스 7",
+  "record": "drawproof record 1\n== announcement ==\ndrawproof: 1\ntitle: 임대주택 동호수 추첨\nkind: assign\nroster-count: 4\nroster-sha256: e3bedcf4717928d8425f242f00518864765cea9118387e99240c6ffb8569786f\nslots-count: 6\nslots-sha256: 847c4b01e4ece786b7eae99356e4adbe6b47fa76d37d3f018a84ec5b83078007\ncommitment: 5ae28399dee7040d66c7993ec6972abf1ca69cdfde2755508c8b17032e3a0910\nbeacon-format: numbers\nbeacon: 2027-01-09 동행복권 로또 6/45 당첨번호 6개와 보너스 번호 (예시 값)\n== roster ==\n김민수\n이서연\n박지훈\n최유진\n== slots ==\n201동 101호\n201동 102호\n201동 201호\n201동 202호\n201동 301호\n201동 302호\n== reveal ==\nannouncement-sha256: 04c610aaab0b17e2c489135d0a2807d1061b9069bc0187a1ef5f24373c59dafc\nsecret: e4d909c290d0fb1ca068ffaddf22cbd0\nbeacon-value: 3 11 19 27 35 42 7\nseed: 55225f1e8d7c7c6b523faafabe0c2aeaa4e1d77bc13597f4117cc786d8c3dad3\n== result ==\n#1 김민수 -> @3 201동 201호\n#2 이서연 -> @4 201동 202호\n#3 박지훈 -> @1 201동 101호\n#4 최유진 -> @5 201동 301호\n"
+ }
+]

@@ -112,7 +112,7 @@ pub fn read_stored(zip: &[u8]) -> Option<Vec<Part>> {
         if crc32(data) != crc {
             return None;
         }
-        parts.push(Part { name: alloc::string::String::from(name), data: data.to_vec(), compress: name != "mimetype" });
+        parts.push(Part::new(name, data.to_vec()));
         i = start + size;
     }
     Some(parts)

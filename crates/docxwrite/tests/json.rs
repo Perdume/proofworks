@@ -42,7 +42,38 @@ fn documented_example_reads() {
     assert_eq!(readback::read(&parts).unwrap(), outline(&d, &Options::report()));
     // an array of blocks is a document too; unknown types are errors
     assert!(json::doc_from_json(br#"[{"type":"rule"}]"#).is_ok());
-    assert!(json::doc_from_json(br#"[{"type":"image"}]"#).is_err());
+    assert!(json::doc_from_json(br#"[{"type":"video"}]"#).is_err());
+    assert!(json::doc_from_json(br#"[{"type":"paragraph","align":"middle"}]"#).is_err());
+    assert!(json::doc_from_json(br#"[{"type":"image","data":"*"}]"#).is_err());
+    // the additions: aligned paragraphs, sizes and fonts, pictures, merged and block cells
+    let s = r#"[{"type": "paragraph", "align": "center", "content": [{"text": "큰 제목", "size": 2000, "font": "바탕"}]},
+      {"type": "image", "data": "R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "width": 7200, "height": 3600, "alt": "점"},
+      {"type": "table", "rows": [["가", "나"], ["", "다"]], "spans": [{"row": 0, "col": 0, "rows": 2, "cols": 1}],
+       "cells": [{"row": 1, "col": 1, "blocks": [{"type": "paragraph", "align": "right", "content": "오른쪽"},
+                 {"type": "table", "rows": [["안"]]}]}]}]"#;
+    let d = json::doc_from_json(s.as_bytes()).unwrap();
+    match &d.blocks[0] {
+        Block::Aligned { align: ParaAlign::Center, content } => match &content[0] {
+            Inline::Text { style, .. } => assert_eq!((style.size, style.font.as_str()), (2000, "바탕")),
+            x => panic!("{x:?}"),
+        },
+        x => panic!("{x:?}"),
+    }
+    match &d.blocks[1] {
+        Block::Image(im) => assert_eq!((im.data.len(), im.width, im.height, im.alt.as_str()), (43, 7200, 3600, "점")),
+        x => panic!("{x:?}"),
+    }
+    match &d.blocks[2] {
+        Block::Table(t) => {
+            assert_eq!(t.spans, vec![Span { row: 0, col: 0, rows: 2, cols: 1 }]);
+            assert_eq!((t.cells.len(), t.cells[0].blocks.len()), (1, 2));
+        }
+        x => panic!("{x:?}"),
+    }
+    assert_eq!(json::doc_from_json(json::to_json(&d).as_bytes()).unwrap(), d);
+    let parts = write(&d, &Options::basic());
+    assert!(check::check(&parts).is_empty(), "{:?}", check::check(&parts));
+    assert_eq!(readback::read(&parts).unwrap(), outline(&d, &Options::basic()));
     assert!(json::doc_from_json(br#"[{"type":"paragraph","content":[{"type":"emoji"}]}]"#).is_err());
 }
 

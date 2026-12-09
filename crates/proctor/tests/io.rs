@@ -1,0 +1,173 @@
+//! Reading and writing: the fixture schools as workbooks written by openpyxl (an independent
+//! writer), the template, pasted ranges and CP949 CSV; the Excel timetables read back; the
+//! calendar files' line rules.
+
+use proctor::json::{self, Json};
+use proctor::problem;
+
+fn dir() -> String {
+    format!("{}/tests/fixtures", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn read_op(bytes: &[u8], kind: Option<&str>) -> Json {
+    let opts = kind.map_or(String::from("{}"), |k| format!("{{\"kind\":\"{k}\"}}"));
+    let o = proctor::run("read", bytes, opts.as_bytes());
+    let j = json::parse(&o.meta).unwrap();
+    assert!(j.get("error").is_none(), "{}", o.meta);
+    j
+}
+
+/// A problem from what `read` found, with the fixture's rules.
+fn problem_from(found: &Json, rules: &Json, title: &str) -> String {
+    let mut j = Json::Obj(vec![
+        ("title".into(), Json::Str(title.into())),
+        ("exams".into(), found.get("exams").unwrap().clone()),
+        ("rooms".into(), found.get("rooms").unwrap().clone()),
+        ("halls".into(), found.get("halls").unwrap().clone()),
+        ("teachers".into(), found.get("teachers").unwrap().clone()),
+        ("rules".into(), rules.clone()),
+    ]);
+    if let Json::Obj(o) = &mut j {
+        o.push(("year".into(), Json::Num(2026.0)));
+    }
+    let mut s = String::new();
+    json::write(&mut s, &j);
+    s
+}
+
+#[test]
+fn fixture_workbooks_read_as_their_json() {
+    for name in ["easy", "tight"] {
+        let xlsx = std::fs::read(format!("{}/{name}.xlsx", dir())).unwrap();
+        let text = std::fs::read_to_string(format!("{}/{name}.json", dir())).unwrap();
+        let fixture = json::parse(&text).unwrap();
+        let found = read_op(&xlsx, None);
+        let kinds: Vec<&str> = found.get("found").and_then(Json::as_arr).unwrap().iter().filter_map(|f| f.get("kind").and_then(Json::as_str)).collect();
+        assert_eq!(kinds, vec!["timetable", "teachers", "rooms"], "{name}");
+        let from_xlsx = problem_from(&found, fixture.get("rules").unwrap(), "x");
+        let a = problem::from_json(&json::parse(&from_xlsx).unwrap()).unwrap();
+        let b = problem::from_json(&fixture).unwrap();
+        assert_eq!(a.days, b.days, "{name}: days");
+        assert_eq!(a.rooms, b.rooms, "{name}: rooms");
+        assert_eq!(a.halls, b.halls, "{name}: halls");
+        assert_eq!(a.teachers, b.teachers, "{name}: teachers");
+        // times come from the workbook's 시작/끝 columns
+        let sa: Vec<_> = a.slots.iter().map(|s| (s.day, s.period, s.start, s.end, s.exams.clone())).collect();
+        let sb: Vec<_> = b.slots.iter().map(|s| (s.day, s.period, s.start, s.end, s.exams.clone())).collect();
+        assert_eq!(sa, sb, "{name}: slots");
+        println!("io: {name}.xlsx (openpyxl) reads as {name}.json: {} slots, {} rooms, {} corridors, {} teachers", a.slots.len(), a.rooms.len(), a.halls.len(), a.teachers.len());
+    }
+}
+
+#[test]
+fn template_round_trip() {
+    let o = proctor::run("template", b"", b"");
+    assert!(o.data.starts_with(b"PK"));
+    let found = read_op(&o.data, None);
+    let n = |k: &str| found.get(k).and_then(Json::as_arr).map_or(0, <[Json]>::len);
+    assert_eq!((n("exams"), n("teachers"), n("rooms"), n("halls")), (16, 6, 6, 2));
+    let rules = json::parse("{\"own_subject\":\"slot\",\"homeroom\":true,\"max_per_day\":2}").unwrap();
+    let text = problem_from(&found, &rules, "양식");
+    let r = json::parse(&proctor::run("solve", text.as_bytes(), b"").meta).unwrap();
+    // six teachers, one exempt, for six rooms and two corridors: a clash, named in words
+    assert_eq!(r.get("status").and_then(Json::as_str), Some("conflict"), "{}", proctor::run("solve", text.as_bytes(), b"").meta);
+    println!("io: template has 3 sheets + help; read back 16 exams, 6 teachers, 6 rooms, 2 corridors");
+}
+
+#[test]
+fn pasted_and_csv() {
+    let tsv = "이름\t과목\t담임\t감면\t제외\n김하늘\t국어\t1-1\t\t12/15\n이바다\t수학, 과학\t\t50%\t12/16 1,2교시\n";
+    let r = read_op(tsv.as_bytes(), None);
+    let t = r.get("teachers").and_then(Json::as_arr).unwrap();
+    assert_eq!(t.len(), 2);
+    assert_eq!(t[1].get("subjects").and_then(Json::as_arr).unwrap().len(), 2);
+    assert_eq!(t[1].get("reduce").and_then(Json::as_str), Some("50%"));
+    // without headings, the kind says what the columns are
+    let r = read_op("김하늘\t국어\t1-1\n이바다\t수학\t\n".as_bytes(), Some("teachers"));
+    assert_eq!(r.get("teachers").and_then(Json::as_arr).unwrap().len(), 2);
+    let r = read_op("12/15\t1\t국어\t수학\n\t2\t영어\t\n".as_bytes(), Some("timetable"));
+    let e = r.get("exams").and_then(Json::as_arr).unwrap();
+    assert_eq!(e.len(), 3, "{e:?}");
+    assert_eq!(e[2].get("day").and_then(Json::as_str), Some("12/15"));
+    // a long timetable in CP949 CSV
+    let csv = "날짜,교시,학년,과목\n12월 15일,1교시,1,국어\n12월 15일,1교시,2,수학\n";
+    let mut cp949 = Vec::new();
+    for ch in csv.chars() {
+        if ch.is_ascii() {
+            cp949.push(ch as u8);
+        } else {
+            let e = hanenc_encode(ch);
+            cp949.extend_from_slice(&e);
+        }
+    }
+    let r = read_op(&cp949, None);
+    assert_eq!(r.get("exams").and_then(Json::as_arr).unwrap().len(), 2, "{r:?}");
+    println!("io: pasted ranges (with and without headings) and CP949 CSV read");
+}
+
+/// CP949 bytes of a Hangul syllable or the few symbols used above (a table small enough to
+/// write here: the test only needs 날짜교시학년과목월일).
+fn hanenc_encode(ch: char) -> Vec<u8> {
+    let table: &[(char, [u8; 2])] = &[
+        ('날', [0xB3, 0xAF]),
+        ('짜', [0xC2, 0xA5]),
+        ('교', [0xB1, 0xB3]),
+        ('시', [0xBD, 0xC3]),
+        ('학', [0xC7, 0xD0]),
+        ('년', [0xB3, 0xE2]),
+        ('과', [0xB0, 0xFA]),
+        ('목', [0xB8, 0xF1]),
+        ('월', [0xBF, 0xF9]),
+        ('일', [0xC0, 0xCF]),
+        ('국', [0xB1, 0xB9]),
+        ('어', [0xBE, 0xEE]),
+        ('수', [0xBC, 0xF6]),
+    ];
+    table.iter().find(|(c, _)| *c == ch).map_or_else(|| panic!("no CP949 for {ch}"), |(_, b)| b.to_vec())
+}
+
+#[test]
+fn excel_and_calendar_files() {
+    let text = std::fs::read_to_string(format!("{}/easy.json", dir())).unwrap();
+    let r = json::parse(&proctor::run("solve", text.as_bytes(), b"").meta).unwrap();
+    let mut duties = String::new();
+    json::write(&mut duties, r.get("duties").unwrap());
+    let body = format!("{{\"problem\":{text},\"duties\":{duties},\"title\":\"여유중학교 기말고사\",\"stamp\":\"20261201T000000Z\"}}");
+    let x = proctor::run("xlsx", body.as_bytes(), b"");
+    assert!(x.meta.contains("여유중학교 기말고사.xlsx"));
+    // read the workbook back with xlsxread
+    let ar = zipkit::read::Archive::open(&x.data[..]).unwrap();
+    let parts: Vec<(String, Vec<u8>)> = ar.entries.iter().map(|e| (String::from_utf8_lossy(&e.name).into_owned(), ar.extract(&x.data[..], e, 1 << 26).unwrap())).collect();
+    let get = |n: &str| parts.iter().find(|p| p.0 == n).map(|p| p.1.as_slice());
+    let wb = xlsxread::Workbook::open(&get).unwrap();
+    let names: Vec<&str> = wb.sheets().iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, vec!["교사별", "고사실별"]);
+    let t = wb.read(0).unwrap();
+    assert_eq!(t.rows[0][0].display, "여유중학교 기말고사");
+    let header = t.rows.iter().find(|r| r.first().is_some_and(|c| c.display == "이름")).unwrap();
+    assert_eq!(header[3].display, "12/14(월) 1교시");
+    let p = problem::from_json(&json::parse(&text).unwrap()).unwrap();
+    let rooms = wb.read(1).unwrap();
+    let cells: usize = rooms.rows.iter().flatten().filter(|c| !c.display.is_empty()).count();
+    assert!(cells > p.rooms.len() * 3);
+    // one teacher's calendar: CRLF lines of at most 75 octets, one event per duty
+    let t0 = (0..p.teachers.len()).find(|&t| r.get("tally").and_then(Json::as_arr).unwrap()[t].get("count").and_then(Json::as_usize).unwrap() >= 3).unwrap();
+    let body1 = body.replacen("{\"problem\"", &format!("{{\"teacher\":{t0},\"problem\""), 1);
+    let ics = proctor::run("ics", body1.as_bytes(), b"");
+    let s = String::from_utf8(ics.data.clone()).unwrap();
+    assert!(s.starts_with("BEGIN:VCALENDAR\r\n") && s.ends_with("END:VCALENDAR\r\n"));
+    for line in s.split("\r\n") {
+        assert!(line.len() <= 75, "{line}");
+        assert!(!line.contains('\n'));
+    }
+    let events = s.matches("BEGIN:VEVENT").count();
+    let want = r.get("tally").and_then(Json::as_arr).unwrap()[t0].get("count").and_then(Json::as_usize).unwrap();
+    assert_eq!(events, want);
+    assert!(s.contains("DTSTART:20261214T") || s.contains("DTSTART:2026121"));
+    // everyone: a zip with one file per teacher on duty
+    let all = proctor::run("ics", body.as_bytes(), b"");
+    let z = zipkit::read::Archive::open(&all.data[..]).unwrap();
+    let on_duty = r.get("tally").and_then(Json::as_arr).unwrap().iter().filter(|x| x.get("count").and_then(Json::as_usize).unwrap() > 0).count();
+    assert_eq!(z.entries.len(), on_duty);
+    println!("io: Excel timetables read back (교사별, 고사실별); {events} events for one teacher, lines ≤ 75 octets; {on_duty} calendars in the zip");
+}

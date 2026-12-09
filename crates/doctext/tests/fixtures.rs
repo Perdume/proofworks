@@ -40,6 +40,6 @@ fn fixtures_match_the_source() {
             *per_kind.entry(kind.name()).or_insert(0) += 1;
         }
     }
-    assert!(n >= 36, "only {n} fixture readings");
+    assert!(n >= 42, "only {n} fixture readings");
     println!("fixtures: {n} readings of {} files equal the source ({per_kind:?})", fixtures().len());
 }

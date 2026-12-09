@@ -24,20 +24,71 @@ Symmetry breaking and pruning, every rule keeps at least one optimal circuit:
 Because rules such as --distinct exclude padded circuits, UNSAT at g-1 alone does not prove a
 lower bound of g; prove_lower_bound.sh refutes every h < g separately.
 
+Generalized (OP-02): --cols C H restricts the inputs to C sorted columns of height H
+(column-major, each column ascending, n = C*H), the admissible set of a selection kernel
+such as sel3x3; --heights h1,h2,.. gives columns of unequal heights. --ranks R1,R2,.. asks for several outputs (rank r = the (r+1)-th smallest;
+e.g. --ranks 0,1,2 on n = 3 is sort3). In these modes:
+  * care rows are the admissible vectors of weight t-1 and t for every threshold t = n - r
+    (the slice argument holds on the admissible set too: thresholding keeps columns sorted,
+    every admissible vector of weight >= t dominates an admissible one of weight t, and
+    every one of weight <= t-1 is dominated by one of weight t-1);
+  * the input-symmetry rules (first gate, input order) are off: the inputs are no longer
+    interchangeable. Colex order, no dead gates and --distinct stay (they only use the
+    topological order and minimality). Columns of equal height are interchangeable, so the
+    first gate reading column c comes no later than the first gate reading column c+1,
+    no gate reads two inputs of one column, and (for self-dual targets) at most g/2 gates
+    are AND; at most g - e + 1 operand slots re-read a node (2g slots, e + g - 1 nodes
+    that must be read at least once, e = number of essential inputs);
+  * "every input is read" is added only for inputs that are essential on the care rows
+    (two care rows that differ only in that input and disagree on a target);
+  * with several outputs each output picks its gate with a one-hot selector, and a gate
+    that is an output does not count as dead.
+
 Output: DIMACS on stdout (or -o FILE); a JSON side file with the variable map (-m FILE) lets
 decode_circuit.py turn a model into a .mm program.
 """
 import argparse, itertools, json, os, sys
 
 
+def admissible(n, cols=None):
+    """All admissible 0-1 vectors: every vector, or sorted columns with the given heights
+    (column-major, each column ascending)."""
+    if cols is None:
+        return list(itertools.product((0, 1), repeat=n))
+    assert sum(cols) == n
+    colvals = [[tuple([0] * (H - w) + [1] * w) for w in range(H + 1)] for H in cols]
+    return [sum((colvals[c][w] for c, w in enumerate(st)), ())
+            for st in itertools.product(*[range(H + 1) for H in cols])]
+
+
+def col_ranges(cols):
+    out, at = [], 0
+    for H in cols:
+        out.append(range(at, at + H))
+        at += H
+    return out
+
+
 def build(n, g, distinct=True, input_order=True, cube=None, k=None, restrict=None, rdepth=1,
-          structural=False):
-    if k is None:
-        assert n % 2 == 1 and n >= 3
+          structural=False, cols=None, ranks=None, col_order=True, col_pairs=True, dual_count=True,
+          reread=True):
+    maj = cols is None and ranks is None           # symmetric target: MAJ_n, or THR_k^n with -k
+    if maj:
+        if k is None:
+            assert n % 2 == 1 and n >= 3
+            k = (n + 1) // 2
+        assert n >= 2 and 1 <= k <= n
+        self_dual = 2 * k == n + 1
+        rows = [r for r in itertools.product((0, 1), repeat=n) if sum(r) in (k - 1, k)]
+        thr = [k]
+    else:
+        assert k is None and not restrict, "-k and --restrict apply to symmetric targets only"
         k = (n + 1) // 2
-    assert n >= 2 and 1 <= k <= n
-    self_dual = 2 * k == n + 1
-    rows = [r for r in itertools.product((0, 1), repeat=n) if sum(r) in (k - 1, k)]
+        thr = [n - r for r in (ranks if ranks is not None else [(n - 1) // 2])]
+        ws = set(w for t in thr for w in (t - 1, t))
+        rows = [r for r in admissible(n, cols) if sum(r) in ws]
+        input_order = False
+    multi = len(thr) > 1
     R = len(rows)
     nv = [0]
     clauses = []
@@ -95,20 +146,46 @@ def build(n, g, distinct=True, input_order=True, cube=None, k=None, restrict=Non
             add([ti, -y, p]); add([ti, -y, q]); add([ti, y, -p, -q])          # AND
             add([-ti, y, -p]); add([-ti, y, -q]); add([-ti, -y, p, q])        # OR
 
-    # first gate reads (x0, x1); it is an AND only when the target is self-dual (AND<->OR
-    # dualization maps a circuit for THR_k^n to one for THR_{n-k+1}^n)
-    add([l[n][0]]); add([r[n][1]])
-    if self_dual:
-        add([-t[n]])
-    # output
-    for row in range(R):
-        add([x[N - 1][row] if sum(rows[row]) >= k else -x[N - 1][row]])
+    if maj:
+        # first gate reads (x0, x1); it is an AND only when the target is self-dual (AND<->OR
+        # dualization maps a circuit for THR_k^n to one for THR_{n-k+1}^n)
+        add([l[n][0]]); add([r[n][1]])
+        if self_dual:
+            add([-t[n]])
+    o = {}
+    if not multi:
+        # output = last gate
+        for row in range(R):
+            add([x[N - 1][row] if sum(rows[row]) >= thr[0] else -x[N - 1][row]])
+    else:
+        # output j = one-hot choice of gate; the last gate is an output (else it is dead)
+        for j, tj in enumerate(thr):
+            o[j] = {i: new() for i in gates}
+            add(list(o[j].values())); amo(list(o[j].values()))
+            for i, oi in o[j].items():
+                for row in range(R):
+                    add([-oi, x[i][row] if sum(rows[row]) >= tj else -x[i][row]])
+        add([o[j][N - 1] for j in o])
     # no dead gates
     for i in gates:
         if i < N - 1:
-            add([l[j][i] for j in gates if j > i + 1 and i in l[j]] + [r[j][i] for j in gates if j > i])
-    # every input is read (implied by correctness, helps propagation)
+            add([l[j][i] for j in gates if j > i + 1 and i in l[j]] + [r[j][i] for j in gates if j > i]
+                + [o[j][i] for j in o])
+    # every input is read (implied by correctness when the input is essential on the care rows)
+    rowset = set(rows)
+    n_read = 0                                     # inputs every correct circuit reads
     for a in range(n):
+        if not maj:
+            ess = False
+            for rw in rows:
+                if rw[a] == 0:
+                    rw1 = rw[:a] + (1,) + rw[a + 1:]
+                    if rw1 in rowset and any((sum(rw) >= tj) != (sum(rw1) >= tj) for tj in thr):
+                        ess = True
+                        break
+            if not ess:
+                continue
+        n_read += 1
         add([l[j][a] for j in gates if a in l[j]] + [r[j][a] for j in gates if a in r[j]])
     # colex order of adjacent independent gates: key = (b, a, t), strictly increasing
     for i in gates:
@@ -150,6 +227,104 @@ def build(n, g, distinct=True, input_order=True, cube=None, k=None, restrict=Non
         for j in range(n - 1):
             for i in gates:
                 add([-U[j + 1, i], U[j, i]])
+    if cols is not None and col_order:
+        # column first-use order: the first gate reading column c comes no later than the
+        # first gate reading column c+1. Valid with colex: take a minimal circuit whose
+        # (column relabeling, topological order) has the lexicographically smallest key
+        # sequence. Colex holds (else swap two adjacent independent gates), and if column
+        # c+1 were used first, swapping the labels of columns c and c+1 lowers the key of
+        # that first gate (its column-(c+1) operand drops by H) and keeps every earlier key.
+        cr = col_ranges(cols)
+        U = {}
+        for c in range(len(cols)):
+            prev = None
+            for i in gates:
+                u = new()
+                here = [l[i][a] for a in cr[c] if a in l[i]] + [r[i][a] for a in cr[c] if a in r[i]]
+                for h_ in here:
+                    add([-h_, u])
+                if prev is not None:
+                    add([-prev, u])
+                add([-u] + here + ([prev] if prev is not None else []))
+                U[c, i] = u
+                prev = u
+        for c in range(len(cols) - 1):
+            if cols[c] != cols[c + 1]:
+                continue                       # only columns of equal height are interchangeable
+            for i in gates:
+                add([-U[c + 1, i], U[c, i]])
+    if cols is not None and col_pairs:
+        # no gate reads two inputs of one column: on every admissible vector the lower one is
+        # the min and the upper one the max, so such a gate equals an input (excluded by
+        # --distinct; stated directly because it helps the solver)
+        colof = [c for c, rg in enumerate(col_ranges(cols)) for _ in rg]
+        for i in gates:
+            for a, la in l[i].items():
+                for b, rb in r[i].items():
+                    if b < n and a < b and colof[a] == colof[b]:
+                        add([-la, -rb])
+    if dual_count and not maj and sorted(n + 1 - tt for tt in thr) == sorted(thr):
+        # at most floor(g/2) AND gates. The targets are self-dual and the admissible set is
+        # closed under complement + reversing each column, so the dual of a minimal circuit
+        # (AND <-> OR, input (c, i) -> (c, H-1-i)) is minimal too; one of the two has no more
+        # ANDs than ORs. That set is closed under column relabeling and reordering, so the
+        # lexicographic argument for colex and column order runs inside it.
+        K = g // 2
+        ands = [t[i] for i in gates]          # literal -t[i] = AND
+        # sequential counter: at most K of the -t[i] are true
+        S = [[new() for _ in range(K)] for _ in ands]
+        for j, ti in enumerate(ands):
+            xj = -ti
+            if K == 0:
+                add([-xj]); continue
+            add([-xj, S[j][0]])
+            if j > 0:
+                for q in range(K):
+                    add([-S[j - 1][q], S[j][q]])
+                for q in range(1, K):
+                    add([-xj, -S[j - 1][q - 1], S[j][q]])
+                add([-xj, -S[j - 1][K - 1]])
+    if reread and not maj and not multi:
+        # read counting (implied, stated for the solver): the g gates have 2g operand slots;
+        # every essential input (n_read of them) and every gate except the output is read at
+        # least once, so at most 2g - (n_read + g - 1) = g - n_read + 1 slots re-read a node
+        # that an earlier gate already read.
+        K = g - n_read + 1
+        Z = []
+        for v in range(N - 1):
+            seen = None                                   # v read by some gate before i
+            for i in gates:
+                if i <= v:
+                    continue
+                rd = ([l[i][v]] if v in l[i] else []) + ([r[i][v]] if v in r[i] else [])
+                if not rd:
+                    continue
+                if seen is not None:
+                    for h_ in rd:
+                        z = new()
+                        add([-h_, -seen, z])
+                        Z.append(z)
+                nseen = new()
+                for h_ in rd:
+                    add([-h_, nseen])
+                if seen is not None:
+                    add([-seen, nseen])
+                seen = nseen
+        if K < 0:
+            add([])
+        elif K == 0:
+            for z in Z:
+                add([-z])
+        else:
+            S = [[new() for _ in range(K)] for _ in Z]
+            for j, z in enumerate(Z):
+                add([-z, S[j][0]])
+                if j > 0:
+                    for q in range(K):
+                        add([-S[j - 1][q], S[j][q]])
+                    for q in range(1, K):
+                        add([-z, -S[j - 1][q - 1], S[j][q]])
+                    add([-z, -S[j - 1][K - 1]])
     if distinct:
         nodes_vals = {}
         for a in range(n):
@@ -174,6 +349,9 @@ def build(n, g, distinct=True, input_order=True, cube=None, k=None, restrict=Non
         add_restrictions(n, g, k, rows, x, gates, restrict, rdepth, new, add, l, r, t, structural)
     meta = {"n": n, "g": g, "k": k, "rows": R, "l": {i: l[i] for i in gates}, "r": {i: r[i] for i in gates},
             "t": t, "vars": nv[0], "clauses": len(clauses)}
+    if not maj:
+        meta.update({"cols": list(cols) if cols else None, "thresholds": thr,
+                     "outputs": {j: o[j] for j in o} if multi else None})
     return nv[0], clauses, meta
 
 
@@ -298,19 +476,39 @@ if __name__ == "__main__":
     ap.add_argument("--rdepth", type=int, default=1, help="fix up to this many inputs (default 1)")
     ap.add_argument("--structural", action="store_true", help="selector-level clauses for the "
                     "restriction constraints (gates reading a fixed input, or an AND/OR of one, are not new)")
+    ap.add_argument("--cols", nargs=2, type=int, metavar=("C", "H"),
+                    help="inputs are C sorted columns of height H (n must be C*H)")
+    ap.add_argument("--heights", help="comma-separated column heights (sorted columns of "
+                    "unequal height, e.g. 1,3,3); replaces --cols")
+    ap.add_argument("--ranks", help="comma-separated output ranks (default: the median)")
+    ap.add_argument("--no-extra", action="store_true", help="drop the column-order, same-column, "
+                    "AND-count and re-read rules (cross-check that the bound does not rest on them)")
     a = ap.parse_args()
+    cols = (a.cols[1],) * a.cols[0] if a.cols else None
+    if a.heights:
+        cols = tuple(int(x) for x in a.heights.split(","))
+    ranks = [int(x) for x in a.ranks.split(",")] if a.ranks else None
     table = thr_size_table(a.restrict) if a.restrict else None
     nvars, cls, meta = build(a.n, a.g, distinct=not a.no_distinct, input_order=not a.no_input_order,
-                             k=a.k, restrict=table, rdepth=a.rdepth, structural=a.structural)
+                             k=a.k, restrict=table, rdepth=a.rdepth, structural=a.structural,
+                             cols=cols, ranks=ranks, col_order=not a.no_extra, col_pairs=not a.no_extra,
+                             dual_count=not a.no_extra, reread=not a.no_extra)
     out = open(a.out, "w") if a.out else sys.stdout
-    if a.k is None and not table:
-        title = f"MAJ_{a.n} exact synthesis"
+    if cols is not None or ranks is not None:
+        head = (f"n={a.n} cols={cols} ranks={ranks or 'median'} exact synthesis, AND/OR fan-in 2, "
+                f"exactly {a.g} gates, distinct={not a.no_distinct}, extra rules={not a.no_extra}, "
+                f"care rows={meta['rows']}")
     else:
-        title = f"THR_{meta['k']}^{a.n} exact synthesis"
-    extra = (f", restrict={os.path.basename(a.restrict)} depth {a.rdepth}" + (" structural" if a.structural else "")
-             if table else "")
-    write_dimacs(out, nvars, cls, f"{title}, AND/OR fan-in 2, exactly {a.g} gates, "
-                 f"distinct={not a.no_distinct}, input_order={not a.no_input_order}, care rows={meta['rows']}{extra}")
+        if a.k is None and not table:
+            title = f"MAJ_{a.n} exact synthesis"
+        else:
+            title = f"THR_{meta['k']}^{a.n} exact synthesis"
+        extra = (f", restrict={os.path.basename(a.restrict)} depth {a.rdepth}" + (" structural" if a.structural else "")
+                 if table else "")
+        head = (f"{title}, AND/OR fan-in 2, exactly {a.g} gates, "
+                f"distinct={not a.no_distinct}, input_order={not a.no_input_order}, care rows={meta['rows']}{extra}")
+    write_dimacs(out, nvars, cls, head)
     if a.map:
         json.dump(meta, open(a.map, "w"))
-    print(f"MAJ_{a.n} g={a.g}: vars={nvars} clauses={len(cls)}", file=sys.stderr)
+    what = f"MAJ_{a.n}" if cols is None and ranks is None else f"n={a.n} cols={cols} ranks={ranks}"
+    print(f"{what} g={a.g}: vars={nvars} clauses={len(cls)}", file=sys.stderr)

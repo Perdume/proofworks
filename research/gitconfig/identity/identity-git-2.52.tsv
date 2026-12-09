@@ -1,0 +1,60 @@
+# git version 2.52.0: case, global config, repository config, environment, result (ok or git's message), author, committer
+user in global	[user] | name = Ann | email = ann@home.example	-	-	ok	Ann <ann@home.example>	Ann <ann@home.example>
+repository user.email	[user] | name = Ann | email = ann@home.example	[user] | email = ann@work.example	-	ok	Ann <ann@work.example>	Ann <ann@work.example>
+repository user.name	[user] | name = Ann | email = ann@home.example	[user] | name = Ann Work	-	ok	Ann Work <ann@home.example>	Ann Work <ann@home.example>
+global author.email, repository user.email	[user] | name = Ann | email = ann@home.example | [author] | email = old@home.example	[user] | email = ann@work.example	-	ok	Ann <old@home.example>	Ann <ann@work.example>
+global author.name, repository user.name	[user] | name = Ann | email = ann@home.example | [author] | name = Old Ann	[user] | name = Ann Work	-	ok	Old Ann <ann@home.example>	Ann Work <ann@home.example>
+global committer.email, repository user.email	[user] | name = Ann | email = ann@home.example | [committer] | email = ci@home.example	[user] | email = ann@work.example	-	ok	Ann <ann@work.example>	Ann <ci@home.example>
+global committer.name, repository user.name	[user] | name = Ann | email = ann@home.example | [committer] | name = CI	[user] | name = Ann Work	-	ok	Ann Work <ann@home.example>	CI <ann@home.example>
+global author.email, repository author.email	[user] | name = Ann | email = ann@home.example | [author] | email = old@home.example	[author] | email = ann@work.example	-	ok	Ann <ann@work.example>	Ann <ann@home.example>
+global author.email, repository empty author.email	[user] | name = Ann | email = ann@home.example | [author] | email = old@home.example	[author] | email =	-	ok	Ann <ann@home.example>	Ann <ann@home.example>
+global author.email, repository empty quoted author.email	[user] | name = Ann | email = ann@home.example | [author] | email = old@home.example	[author] | email = ""	-	ok	Ann <ann@home.example>	Ann <ann@home.example>
+author.email without user.email	[user] | name = Ann | [author] | email = ann@home.example	-	-	ok	Ann <ann@home.example>	Ann <>
+committer.email without user.email	[user] | name = Ann | [committer] | email = ann@home.example	-	-	ok	Ann <>	Ann <ann@home.example>
+author.name without user.name	[user] | email = ann@home.example | [author] | name = Ann	-	-	fatal: empty ident name (for <ann@home.example>) not allowed	-	-
+committer.name without user.name	[user] | email = ann@home.example | [committer] | name = Ann	-	-	fatal: empty ident name (for <ann@home.example>) not allowed	-	-
+author and committer without user	[author] | name = Ann | email = ann@home.example | [committer] | name = Ann | email = ann@home.example	-	-	ok	Ann <ann@home.example>	Ann <ann@home.example>
+empty user.email	[user] | name = Ann | email =	-	-	ok	Ann <>	Ann <>
+empty quoted user.email	[user] | name = Ann | email = ""	-	-	ok	Ann <>	Ann <>
+empty user.name	[user] | name = | email = ann@home.example	-	-	fatal: empty ident name (for <ann@home.example>) not allowed	-	-
+repository empty user.email	[user] | name = Ann | email = ann@home.example	[user] | email =	-	ok	Ann <>	Ann <>
+repository empty user.name	[user] | name = Ann | email = ann@home.example	[user] | name =	-	fatal: empty ident name (for <ann@home.example>) not allowed	-	-
+name of spaces	[user] | name = "   " | email = ann@home.example	-	-	fatal: name consists only of disallowed characters:    	-	-
+name <>	[user] | name = <> | email = ann@home.example	-	-	fatal: name consists only of disallowed characters: <>	-	-
+name of crud	[user] | name = ",;:'" | email = ann@home.example	-	-	fatal: name consists only of disallowed characters: ,;:'	-	-
+name .	[user] | name = . | email = ann@home.example	-	-	ok	. <ann@home.example>	. <ann@home.example>
+name -	[user] | name = - | email = ann@home.example	-	-	ok	- <ann@home.example>	- <ann@home.example>
+name ending in .	[user] | name = Ann Jr. | email = ann@home.example	-	-	ok	Ann Jr. <ann@home.example>	Ann Jr. <ann@home.example>
+name in single quotes	[user] | name = 'Ann Lee' | email = ann@home.example	-	-	ok	Ann Lee <ann@home.example>	Ann Lee <ann@home.example>
+name in escaped double quotes	[user] | name = \"Ann Lee\" | email = ann@home.example	-	-	ok	Ann Lee <ann@home.example>	Ann Lee <ann@home.example>
+name with trailing comma	[user] | name = Lee, Ann, | email = ann@home.example	-	-	ok	Lee, Ann <ann@home.example>	Lee, Ann <ann@home.example>
+name with <email>	[user] | name = Ann <ann@home.example> | email = ann@home.example	-	-	ok	Ann ann@home.example <ann@home.example>	Ann ann@home.example <ann@home.example>
+name with newline	[user] | name = Ann\nLee | email = ann@home.example	-	-	ok	AnnLee <ann@home.example>	AnnLee <ann@home.example>
+name with tab	[user] | name = Ann\tLee | email = ann@home.example	-	-	ok	Ann\tLee <ann@home.example>	Ann\tLee <ann@home.example>
+name with leading space	[user] | name = " Ann" | email = ann@home.example	-	-	ok	Ann <ann@home.example>	Ann <ann@home.example>
+email in <>	[user] | name = Ann | email = <ann@home.example>	-	-	ok	Ann <ann@home.example>	Ann <ann@home.example>
+email as name <email>	[user] | name = Ann | email = Ann Lee <ann@home.example>	-	-	ok	Ann <Ann Lee ann@home.example>	Ann <Ann Lee ann@home.example>
+email in single quotes	[user] | name = Ann | email = 'ann@home.example'	-	-	ok	Ann <ann@home.example>	Ann <ann@home.example>
+email with trailing space	[user] | name = Ann | email = "ann@home.example "	-	-	ok	Ann <ann@home.example>	Ann <ann@home.example>
+email with space inside	[user] | name = Ann | email = ann @home.example	-	-	ok	Ann <ann @home.example>	Ann <ann @home.example>
+email of <>	[user] | name = Ann | email = <>	-	-	ok	Ann <>	Ann <>
+email without @	[user] | name = Ann | email = ann	-	-	ok	Ann <ann>	Ann <ann>
+email with newline	[user] | name = Ann | email = ann@home\n.example	-	-	ok	Ann <ann@home.example>	Ann <ann@home.example>
+author.email as name <email>	[user] | name = Ann | email = ann@home.example | [author] | email = Ann <ann@home.example>	-	-	ok	Ann <Ann ann@home.example>	Ann <ann@home.example>
+useConfigOnly, no email	[user] | name = Ann | useConfigOnly = true	-	-	fatal: no email was given and auto-detection is disabled	-	-
+useConfigOnly, no name	[user] | email = ann@home.example | useConfigOnly = true	-	-	fatal: no name was given and auto-detection is disabled	-	-
+useConfigOnly, repository user	[user] | useConfigOnly = true	[user] | name = Ann | email = ann@work.example	-	ok	Ann <ann@work.example>	Ann <ann@work.example>
+useConfigOnly, EMAIL set	[user] | name = Ann | useConfigOnly = true	-	EMAIL=ann@env.example	fatal: no email was given and auto-detection is disabled	-	-
+useConfigOnly, author.email only	[user] | name = Ann | useConfigOnly = true | [author] | email = ann@home.example	-	-	ok	Ann <ann@home.example>	Ann <>
+useConfigOnly, empty user.email	[user] | name = Ann | email = | useConfigOnly = true	-	-	ok	Ann <>	Ann <>
+useConfigOnly = false in repository	[user] | name = Ann | useConfigOnly = true	[user] | useConfigOnly = false	EMAIL=ann@env.example	ok	Ann <ann@env.example>	Ann <ann@env.example>
+EMAIL, no user.email	[user] | name = Ann	-	EMAIL=ann@env.example	ok	Ann <ann@env.example>	Ann <ann@env.example>
+EMAIL and user.email	[user] | name = Ann | email = ann@home.example	-	EMAIL=ann@env.example	ok	Ann <ann@home.example>	Ann <ann@home.example>
+EMAIL and author.email only	[user] | name = Ann | [author] | email = ann@home.example	-	EMAIL=ann@env.example	ok	Ann <ann@home.example>	Ann <>
+GIT_AUTHOR_EMAIL and author.email	[user] | name = Ann | email = ann@home.example | [author] | email = old@home.example	-	GIT_AUTHOR_EMAIL=ann@env.example	ok	Ann <ann@env.example>	Ann <ann@home.example>
+GIT_COMMITTER_NAME and committer.name	[user] | name = Ann | email = ann@home.example | [committer] | name = CI	-	GIT_COMMITTER_NAME=Env	ok	Ann <ann@home.example>	Env <ann@home.example>
+no identity	-	-	-	fatal: unable to auto-detect email address (got 'USER@HOST.(none)')	-	-
+name only	[user] | name = Ann	-	-	fatal: unable to auto-detect email address (got 'USER@HOST.(none)')	-	-
+email only	[user] | email = ann@home.example	-	-	ok	GECOS <ann@home.example>	GECOS <ann@home.example>
+two user.email, last empty	[user] | name = Ann | email = ann@home.example | email =	-	-	ok	Ann <>	Ann <>
+two author.email, last empty	[user] | name = Ann | email = ann@home.example | [author] | email = old@home.example | email =	-	-	ok	Ann <ann@home.example>	Ann <ann@home.example>

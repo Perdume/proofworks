@@ -13,6 +13,22 @@ use std::io::BufRead;
 #[path = "../tests/common/inventory.rs"]
 mod inventory;
 
+/// The file name a committed fixture stands for: `uv-new.lock` is a
+/// `uv.lock`, `pip-old.txt` a `requirements.txt`, `go-new.sum` a `go.sum`.
+fn fixture_name(path: &str) -> String {
+    let base = path.rsplit('/').next().unwrap_or(path);
+    let (stem, ext) = base.split_once('.').unwrap_or((base, ""));
+    let kind = stem.split('-').next().unwrap_or(stem);
+    match (kind, ext) {
+        ("cargo", _) => "Cargo.lock".into(),
+        ("pip", _) => "requirements.txt".into(),
+        ("gomod", _) => "go.mod".into(),
+        ("gosum", _) => "go.sum".into(),
+        (k, "lock") => format!("{k}.lock"),
+        _ => base.into(),
+    }
+}
+
 fn main() {
     let out = std::env::args()
         .nth(1)
@@ -26,11 +42,14 @@ fn main() {
         let bytes = std::fs::read(path).unwrap();
         let name = if path.ends_with("npm-shrinkwrap.json") {
             "npm-shrinkwrap.json"
-        } else {
+        } else if path.ends_with(".json") {
             "package-lock.json"
+        } else {
+            path
         };
-        let text = match lockdiff::parse_named(name, &bytes) {
-            Ok(lock) => inventory::tsv(&lock),
+        let text = match lockdiff::parse_named(&fixture_name(name), &bytes) {
+            Ok(lock) if lock.format == lockdiff::Format::Npm => inventory::tsv(&lock),
+            Ok(lock) => inventory::pkg_tsv(&lock),
             Err(e) => format!("!error\t{}\n", e.message),
         };
         std::fs::write(format!("{out}/{id}.tsv"), text).unwrap();

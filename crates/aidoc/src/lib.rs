@@ -139,7 +139,9 @@ pub fn convert(src: &str, opts: &Options) -> (Doc, Notes) {
         link_urls: opts.link_urls,
         fix_notation: opts.fix_notation,
     };
-    form::shape(doc, sh)
+    let (mut doc, notes) = form::shape(doc, sh);
+    form::boxes_in_numbered(&mut doc.blocks);
+    (doc, notes)
 }
 
 /// Pack parts with zipkit: deflated, except parts marked stored (HWPX's
@@ -317,7 +319,7 @@ pub fn summary(doc: &Doc) -> Summary {
                 s.headings += 1;
                 texts.push(content);
             }
-            Block::Paragraph(p) => {
+            Block::Paragraph(p) | Block::Aligned { content: p, .. } => {
                 s.paragraphs += 1;
                 texts.push(p);
             }
@@ -345,7 +347,7 @@ pub fn summary(doc: &Doc) -> Summary {
                 s.code_blocks += 1;
                 s.characters += text.chars().count() as u32;
             }
-            Block::Rule | Block::PageBreak => {}
+            Block::Rule | Block::PageBreak | Block::Image(_) => {}
         }
     }
     for v in texts {

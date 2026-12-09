@@ -6,7 +6,7 @@ this build knows, `lockdiff explain <kind>` one of them:
 
 ```console
 $ lockdiff explain integrity-changed
-integrity-changed   high   same name and version, different tarball digest: the registry served other bytes or the lockfile was edited; compare with `npm view <name>@<version> dist.integrity`
+integrity-changed   high   same name and version, different hash (npm integrity, Cargo checksum, wheel or sdist hash, go.sum line): the registry served other bytes or the lockfile was edited; compare with the registry (`npm view <name>@<version> dist.integrity`, PyPI's JSON API, sum.golang.org)
 ```
 
 The commands below that start with `npm` read the registry, so they need network access and
