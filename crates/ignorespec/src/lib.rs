@@ -37,5 +37,5 @@ pub mod pattern;
 pub mod stack;
 pub mod wildmatch;
 
-pub use pattern::{Pattern, PatternList};
+pub use pattern::{Dialect, Mode, Pattern, PatternList};
 pub use stack::{Decision, Explanation, Ignore, Level, Match};

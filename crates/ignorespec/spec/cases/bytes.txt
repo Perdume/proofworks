@@ -1,4 +1,4 @@
-# ignorespec cases: profile=bytes seeds=0..299; expect = git version 2.43.0 check-ignore -v
+# ignorespec cases: profile=bytes seeds=0..299; expect = git version 2.56.1 check-ignore -v
 ### bytes-0
 --- .gitignore
 [[:alpha:]]/x?/c⟨0d⟩
@@ -5145,8 +5145,6 @@ x.c/b/^/]
 I "/ ⇐ .gitignore:1:/"
 I "/a⟨09⟩b/ ⇐ .gitignore:1:/"
 I "/a⟨09⟩b/a⟨c3⟩⟨a9⟩ ⇐ .gitignore:1:/"
-! a⟨09⟩b/ ⇐ .git/info/exclude:3:!a**/**b
-! a\b/ ⇐ .git/info/exclude:3:!a**/**b
 ### bytes-210
 --- .gitignore
 [[:graph:]]/a /a⟨09⟩b

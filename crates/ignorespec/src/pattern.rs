@@ -17,6 +17,26 @@ pub const NODIR: u8 = 4;
 /// `*` followed by a literal: matched as a suffix of the base name.
 pub const ENDSWITH: u8 = 8;
 
+/// Which git release's matching rules to follow. They differ in one place
+/// only (`SPEC.md` 4.3): how a `**` glued to the literal start of a path
+/// pattern behaves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Dialect {
+    /// git 2.52.0 and later (tested: 2.56.1).
+    #[default]
+    Current,
+    /// git before 2.52.0 (tested: 2.43.0): `foo**/bar` also matches
+    /// `foo/x/bar` and `foobar`.
+    Before2_52,
+}
+
+/// Matching options: git's `core.ignoreCase` and the [`Dialect`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Mode {
+    pub ignore_case: bool,
+    pub dialect: Dialect,
+}
+
 /// One pattern, stored the way git stores it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pattern {
@@ -82,15 +102,15 @@ impl Pattern {
     /// for a list whose base directory is `base` ("" or "dir/sub/")?
     /// `basename_at` is the offset of the base name in `path`.
     #[inline]
-    pub fn matches(&self, path: &[u8], basename_at: usize, is_dir: bool, base: &[u8], icase: bool) -> bool {
+    pub fn matches(&self, path: &[u8], basename_at: usize, is_dir: bool, base: &[u8], mode: Mode) -> bool {
         if self.flags & MUSTBEDIR != 0 && !is_dir {
             return false;
         }
         if self.flags & NODIR != 0 {
-            match_basename(&path[basename_at..], &self.text, self.nowildcardlen, self.flags, icase)
+            match_basename(&path[basename_at..], &self.text, self.nowildcardlen, self.flags, mode.ignore_case)
         } else {
             let baselen = if base.is_empty() { 0 } else { base.len() - 1 };
-            match_pathname(path, &base[..baselen], &self.text, self.nowildcardlen, icase)
+            match_pathname(path, &base[..baselen], &self.text, self.nowildcardlen, mode)
         }
     }
 }
@@ -124,7 +144,8 @@ pub(crate) fn match_basename(basename: &[u8], pat: &[u8], prefix: usize, flags: 
 
 /// git's `match_pathname`; `base` is the list's directory without its
 /// trailing slash ("" at the top).
-pub(crate) fn match_pathname(path: &[u8], base: &[u8], pat: &[u8], prefix: usize, icase: bool) -> bool {
+pub(crate) fn match_pathname(path: &[u8], base: &[u8], pat: &[u8], prefix: usize, mode: Mode) -> bool {
+    let icase = mode.ignore_case;
     let (mut pat, mut prefix) = (pat, prefix);
     if pat.first() == Some(&b'/') {
         pat = &pat[1..];
@@ -146,11 +167,17 @@ pub(crate) fn match_pathname(path: &[u8], base: &[u8], pat: &[u8], prefix: usize
         if !fspath_eq(&pat[..prefix], &name[..prefix], icase) {
             return false;
         }
-        pat = &pat[prefix..];
-        name = &name[prefix..];
-        if pat.is_empty() && name.is_empty() {
+        if pat.len() == prefix && name.len() == prefix {
             return true;
         }
+        // git 2.52 keeps the last byte of the prefix, so that wildmatch
+        // still sees whether a `**` starts a path component.
+        let skip = match mode.dialect {
+            Dialect::Current => prefix - 1,
+            Dialect::Before2_52 => prefix,
+        };
+        pat = &pat[skip..];
+        name = &name[skip..];
     }
     fnmatch(pat, name, PATHNAME, icase)
 }
@@ -243,10 +270,10 @@ impl PatternList {
     }
 
     /// Index of the last pattern that matches (`last_matching_pattern_from_list`).
-    pub fn last_match(&self, path: &[u8], basename_at: usize, is_dir: bool, icase: bool) -> Option<usize> {
+    pub fn last_match(&self, path: &[u8], basename_at: usize, is_dir: bool, mode: Mode) -> Option<usize> {
         (0..self.patterns.len())
             .rev()
-            .find(|&i| self.patterns[i].matches(path, basename_at, is_dir, &self.base, icase))
+            .find(|&i| self.patterns[i].matches(path, basename_at, is_dir, &self.base, mode))
     }
 }
 

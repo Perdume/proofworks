@@ -46,7 +46,14 @@ fn spec_md_examples() {
 #[test]
 fn spec_cases() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("spec/cases");
-    let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
+    let mut files: Vec<_> = Vec::new();
+    let mut stack = vec![dir];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() { stack.push(p) } else { files.push(p) }
+        }
+    }
     files.sort();
     let (mut cases, mut paths, mut matched) = (0, 0, 0);
     let mut errs = Vec::new();
@@ -64,6 +71,6 @@ fn spec_cases() {
         }
     }
     assert!(errs.is_empty(), "{} mismatches:\n{}", errs.len(), errs[..errs.len().min(40)].join("\n"));
-    assert!(cases >= 2000, "only {cases} cases");
+    assert!(cases >= 2500, "only {cases} cases");
     println!("conformance: spec/cases {cases} cases, {paths} paths ({matched} matched by a pattern), 0 mismatches");
 }

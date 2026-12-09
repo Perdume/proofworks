@@ -1,4 +1,4 @@
-# ignorespec cases: profile=icase seeds=0..299; expect = git version 2.43.0 check-ignore -v
+# ignorespec cases: profile=icase seeds=0..299; expect = git version 2.56.1 check-ignore -v
 ### icase-0
 config ignorecase
 --- .gitignore
@@ -3608,14 +3608,10 @@ b/k.o
 k.o
 src
 --- expect
-! A ⇐ .gitignore:3:!a**/*
 I \/X?/ ⇐ .gitignore:1:X?/
 I \/X?/* ⇐ .gitignore:1:X?/
-! a / ⇐ .gitignore:3:!a**/*
 ! a /BA ⇐ .gitignore:3:!a**/*
-! a.o/ ⇐ .gitignore:3:!a**/*
 ! a.o/~/ ⇐ .gitignore:3:!a**/*
-! a.o/~/! ⇐ .gitignore:3:!a**/*
 ### icase-113
 config ignorecase
 --- .gitignore
@@ -3784,7 +3780,6 @@ builD/[aB]/!a/x.C
 c/^
 ~
 --- expect
-I a /AB ⇐ .gitignore:2:/a /a**/*?
 ### icase-119
 config ignorecase
 --- .gitignore

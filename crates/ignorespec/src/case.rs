@@ -4,6 +4,7 @@
 //! ```text
 //! ### id                       (only in multi-case files)
 //! config ignorecase            (optional: git -c core.ignoreCase=true)
+//! config before-2.52           (optional: expect came from git < 2.52.0)
 //! --- .gitignore               (a file: .gitignore anywhere, .git/info/exclude,
 //! *.o                           or core.excludesFile)
 //! !keep.o
@@ -50,6 +51,9 @@ pub struct Expect {
 pub struct Case {
     pub id: String,
     pub ignore_case: bool,
+    /// `config before-2.52`: the expect section came from a git older than
+    /// 2.52.0; match with [`Dialect::Before2_52`](crate::Dialect).
+    pub before_2_52: bool,
     /// Ignore files: (`.gitignore`, `a/b/.gitignore`, `.git/info/exclude`
     /// or `core.excludesFile`, contents).
     pub files: Vec<(String, Vec<u8>)>,
@@ -147,6 +151,8 @@ impl Case {
                 section = Some(name.trim_end().into());
             } else if section.is_none() && line.trim_end() == "config ignorecase" {
                 case.ignore_case = true;
+            } else if section.is_none() && line.trim_end() == "config before-2.52" {
+                case.before_2_52 = true;
             } else {
                 body.push(line);
             }
@@ -214,6 +220,9 @@ impl Case {
     pub fn build(&self) -> Ignore {
         let mut ig = Ignore::new();
         ig.set_ignore_case(self.ignore_case);
+        if self.before_2_52 {
+            ig.set_dialect(crate::Dialect::Before2_52);
+        }
         for (name, c) in &self.files {
             if name == INFO_EXCLUDE {
                 ig.set_info_exclude(c);

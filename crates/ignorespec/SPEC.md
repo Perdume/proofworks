@@ -1,7 +1,8 @@
 # gitignore: a conformance specification
 
-Version 0.1 (2026-12-09). Reference behavior: git 2.43.0 (`dir.c`,
-`wildmatch.c`), Linux, nothing tracked.
+Version 0.1 (2026-12-09). Reference behavior: git 2.56.1 (`dir.c`,
+`wildmatch.c`), Linux, nothing tracked. The rules are the same in git
+2.43.0 except for the one change described in 4.3.
 
 gitignore files are read by git and by a long list of tools that want to
 skip what git skips: ripgrep, fd, Docker build contexts, npm, prettier,
@@ -35,7 +36,8 @@ and the ignore files themselves, matched no pattern and is not ignored.
 
 Bytes that would be invisible or ambiguous are written `⟨hh⟩` (hex): a
 trailing space is `⟨20⟩`, a tab `⟨09⟩`, a carriage return `⟨0d⟩`.
-`config ignorecase` at the top means `git -c core.ignoreCase=true`.
+`config ignorecase` at the top means `git -c core.ignoreCase=true`;
+`config before-2.52` means the answers came from a git older than 2.52.0.
 
 The expected sections are filled by `research/ignorespec/spec_fill.py`,
 which builds each tree in a scratch repository and asks git; `make
@@ -408,13 +410,14 @@ I d ⇐ .gitignore:3:d
 I x/d ⇐ .gitignore:3:d
 ```
 
-### 4.3 The literal prefix
+### 4.3 The literal prefix (changed in git 2.52)
 
 git compares the part of a path pattern before its first wildcard as plain
-bytes and runs the wildcard matcher only on the rest. That rest starts a
-new pattern string for the matcher, so a `**` right after the literal
-prefix counts as "any number of directories" even when it is glued to a
-name: `a**/b` behaves like `a/**/b` plus `a*/b`.
+bytes and runs the wildcard matcher on the rest only. Since git 2.52.0 the
+matcher is handed the rest together with the last byte of the literal part,
+so it can still tell whether a `**` starts a path component. A `**` glued to
+a name is then an ordinary `*`, as everywhere else: `x/a**/b` matches what
+`x/a*/b` matches.
 
 ```case
 --- .gitignore
@@ -424,6 +427,27 @@ x/a/b
 x/a/c/b
 x/ac/b
 x/ac/d/b
+xa/b
+--- expect
+I x/a/b ⇐ .gitignore:1:x/a**/b
+I x/ac/b ⇐ .gitignore:1:x/a**/b
+```
+
+Before 2.52.0 (tested: 2.43.0) the matcher got the rest alone, and a `**`
+at its start counted as "any number of directories": `x/a**/b` also matched
+`x/a/c/b` and `x/ac/d/b`. The `Before2_52` dialect of `ignorespec`
+reproduces this.
+
+```case
+config before-2.52
+--- .gitignore
+x/a**/b
+--- tree
+x/a/b
+x/a/c/b
+x/ac/b
+x/ac/d/b
+xa/b
 --- expect
 I x/a/b ⇐ .gitignore:1:x/a**/b
 I x/a/c/b ⇐ .gitignore:1:x/a**/b
@@ -431,7 +455,7 @@ I x/ac/b ⇐ .gitignore:1:x/a**/b
 I x/ac/d/b ⇐ .gitignore:1:x/a**/b
 ```
 
-The same glued `**` in the middle of a pattern is an ordinary `*`:
+The glued `**` after a wildcard was always an ordinary `*`:
 
 ```case
 --- .gitignore
@@ -720,3 +744,5 @@ I q5 ⇐ .gitignore:5:[[:upper:]]5
   matchers.
 - Command-line `--exclude` lists: they work like an extra file of the
   highest priority.
+- Since git 2.45.3 and 2.46.0, an ignore file of 100 MiB or more is skipped
+  (with a warning in current releases).

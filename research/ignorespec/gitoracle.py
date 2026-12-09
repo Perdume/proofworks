@@ -45,8 +45,9 @@ def unescape(s: str) -> bytes:
 
 
 class Case:
-    def __init__(self, id='', files=None, tree=None, ignorecase=False, expect=None):
+    def __init__(self, id='', files=None, tree=None, ignorecase=False, expect=None, before_252=False):
         self.id = id
+        self.before_252 = before_252  # expect came from git < 2.52.0
         self.files = files or []      # [(name, bytes)]
         self.tree = tree or []        # [bytes]
         self.ignorecase = ignorecase
@@ -72,6 +73,8 @@ class Case:
             out.append(f'### {self.id}')
         if self.ignorecase:
             out.append('config ignorecase')
+        if self.before_252:
+            out.append('config before-2.52')
         for name, content in self.files:
             out.append(f'--- {name}')
             lines = content.split(b'\n')
@@ -121,6 +124,8 @@ def parse_case(id, text):
             section = line[4:].rstrip()
         elif section is None and line.rstrip() == 'config ignorecase':
             c.ignorecase = True
+        elif section is None and line.rstrip() == 'config before-2.52':
+            c.before_252 = True
         else:
             body.append(line)
     finish()
@@ -163,6 +168,8 @@ class Oracle:
         shutil.rmtree(self.wt, ignore_errors=True)
         os.makedirs(self.wt)
         subprocess.run([git, 'init', '-q', self.wt], check=True, env=self.env)
+        v = re.search(r'(\d+)\.(\d+)', self.version())
+        self.before_252 = (int(v.group(1)), int(v.group(2))) < (2, 52)
 
     def version(self):
         return subprocess.run([self.git, 'version'], capture_output=True, text=True, env=self.env).stdout.strip()
@@ -236,6 +243,7 @@ class Oracle:
                               f'only check-ignore {sorted(ignored_files - listed)}, only ls-files {sorted(listed - ignored_files)}')
         expect.sort(key=lambda e: (e[1], e[2]))
         case.expect = expect
+        case.before_252 = self.before_252
         return case
 
     def close(self):

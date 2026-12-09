@@ -1,4 +1,4 @@
-# ignorespec cases: profile=flat seeds=0..799; expect = git version 2.43.0 check-ignore -v
+# ignorespec cases: profile=flat seeds=0..799; expect = git version 2.56.1 check-ignore -v
 ### flat-0
 --- .gitignore
 #[ab]/[[:upper:]]
@@ -6252,7 +6252,6 @@ ab
 ba/src/ a/#
 x.C/b/a/#a
 --- expect
-! ab ⇐ .gitignore:1:!/a**/[ab]
 ### flat-367
 --- .gitignore
 AB/\*
@@ -6808,9 +6807,6 @@ build/^
 build/build/#
 k.o
 --- expect
-I a.o/ ⇐ .gitignore:2:a**/*.o
-I a.o/ab/ ⇐ .gitignore:2:a**/*.o
-I a.o/ab/a⟨20⟩ ⇐ .gitignore:2:a**/*.o
 ### flat-401
 --- .gitignore
 /src

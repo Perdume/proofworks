@@ -1,4 +1,4 @@
-# ignorespec cases: profile=hier seeds=0..599; expect = git version 2.43.0 check-ignore -v
+# ignorespec cases: profile=hier seeds=0..599; expect = git version 2.56.1 check-ignore -v
 ### hier-0
 --- .gitignore
 ⟨20⟩⟨20⟩⟨20⟩
@@ -5470,7 +5470,6 @@ src/B/.c/k.o
 --- expect
 ! ]/ ⇐ core.excludesFile:1:!]
 ! a / ⇐ .gitignore:1:!/a**
-! a /x? ⇐ .gitignore:1:!/a**
 ### hier-185
 --- .gitignore
 x.C/a.o/a⟨20⟩
@@ -13778,7 +13777,6 @@ x?
 I \/ ⇐ .gitignore:1:/\\
 I \/b ⇐ .gitignore:1:/\\
 ! a\b/ ⇐ .gitignore:4:!/a**/
-! a\b/~/ ⇐ .gitignore:4:!/a**/
 ! ab/ ⇐ .gitignore:4:!/a**/
 ! k.o/~/a-b ⇐ .gitignore:3:!a**b
 ! x.c/a\b/ ⇐ .gitignore:3:!a**b

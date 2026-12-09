@@ -3,7 +3,7 @@
 //! by the caller, with git's priorities and its rule that nothing inside an
 //! excluded directory is looked at (`prep_exclude`, `last_matching_pattern`).
 
-use crate::pattern::{Pattern, PatternList};
+use crate::pattern::{Dialect, Mode, Pattern, PatternList};
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
@@ -73,7 +73,7 @@ pub struct Explanation<'a> {
 /// have no leading or trailing slash, no empty, `.` or `..` component.
 #[derive(Clone, Debug, Default)]
 pub struct Ignore {
-    ignore_case: bool,
+    mode: Mode,
     extra: Vec<PatternList>,
     dirs: BTreeMap<Vec<u8>, PatternList>,
     /// Some per-directory list is below the top.
@@ -89,12 +89,22 @@ impl Ignore {
 
     /// git's `core.ignoreCase`: ASCII-only case folding.
     pub fn set_ignore_case(&mut self, on: bool) -> &mut Self {
-        self.ignore_case = on;
+        self.mode.ignore_case = on;
         self
     }
 
     pub fn ignore_case(&self) -> bool {
-        self.ignore_case
+        self.mode.ignore_case
+    }
+
+    /// Follow the rules of an older git release (see [`Dialect`]).
+    pub fn set_dialect(&mut self, d: Dialect) -> &mut Self {
+        self.mode.dialect = d;
+        self
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.mode
     }
 
     /// Contents of `<dir>/.gitignore`; `dir` is "" for the top.
@@ -139,6 +149,11 @@ impl Ignore {
     pub fn add_extra(&mut self, source: &str, contents: &[u8]) -> &mut Self {
         self.extra.push(PatternList::parse(source, b"", contents));
         self
+    }
+
+    /// Forget the per-directory list of `dir` (walkers pop it on the way up).
+    pub fn remove_dir_list(&mut self, dir: &[u8]) -> Option<PatternList> {
+        self.dirs.remove(trim_slashes(dir))
     }
 
     /// The per-directory list for `dir`, if any.
@@ -254,7 +269,7 @@ impl Ignore {
     /// `last_matching_pattern_from_lists`.
     #[inline]
     fn first_match<'s>(&'s self, path: &[u8], bn: usize, is_dir: bool, active: &[&'s PatternList]) -> Option<Match<'s>> {
-        let ic = self.ignore_case;
+        let ic = self.mode;
         for l in self.extra.iter().rev() {
             if let Some(i) = l.last_match(path, bn, is_dir, ic) {
                 return Some(Match { list: l, index: i });
@@ -277,7 +292,7 @@ impl Ignore {
         let mut v = Vec::new();
         for l in self.ordered(active) {
             for i in (0..l.patterns.len()).rev() {
-                if l.patterns[i].matches(path, bn, is_dir, &l.base, self.ignore_case) {
+                if l.patterns[i].matches(path, bn, is_dir, &l.base, self.mode) {
                     v.push(Match { list: l, index: i });
                 }
             }

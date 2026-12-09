@@ -1,0 +1,5037 @@
+# ignorespec cases: profile=prefix seeds=0..299; expect = git version 2.43.0 check-ignore -v
+### prefix-0
+config before-2.52
+--- .gitignore
+/ a*/***
+/A*/***/
+src*/**/**
+ a**/a
+--- tree
+ a/!a
+*
+.c/a.o/A
+[ab]/~
+]/ab
+]/x.c
+a /ab
+ba/-/\/x.C
+k.o
+src/#/-/-
+--- expect
+I  a/!a ⇐ .gitignore:1:/ a*/***
+I src/#/ ⇐ .gitignore:3:src*/**/**
+I src/#/-/ ⇐ .gitignore:3:src*/**/**
+I src/#/-/- ⇐ .gitignore:3:src*/**/**
+### prefix-1
+config before-2.52
+--- .gitignore
+\a/?/*.c
+*.o/
+#!a
+# c
+--- tree
+!a
+*
+A/a
+a/a-b/a/k.o
+build
+x?
+--- expect
+### prefix-2
+config before-2.52
+--- .gitignore
+!a-b/a-b**?b
+--- tree
+!a
+*
+a\b
+b
+ba/b/a-b
+~/^
+--- expect
+### prefix-3
+config before-2.52
+--- .gitignore
+B/a\b**/*/b/
+/x.C**/b
+--- tree
+#a/~
+.c/c
+A/!a
+B
+a⟨20⟩
+a\b
+b/.x
+b/]/^
+x.C/!
+--- expect
+### prefix-4
+config before-2.52
+--- .gitignore
+a?b
+!/a/b?a/
+--- tree
+*/!
+.c/c
+AB
+a.o
+ab/-/!a
+build
+x.c/!a/.x
+x?/aB/!/B
+--- expect
+### prefix-5
+config before-2.52
+--- .gitignore
+b***/
+#/-?/**
+x.?
+--- tree
+!a/a-b
+-/b/ab
+]/aB
+^/!a/.c/~
+a
+a /#
+--- expect
+I -/b/ ⇐ .gitignore:1:b***/
+I -/b/ab ⇐ .gitignore:1:b***/
+### prefix-6
+config before-2.52
+--- .gitignore
+a\b**b
+--- tree
+a.o/k.o
+a/^
+a\b/x.C/B/#
+ab/~/a-b/x.c
+build
+--- expect
+### prefix-7
+config before-2.52
+--- .gitignore
+/a**/*/**
+[ab]**?*
+\![ab]
+!x.c***/
+--- tree
+[ab]/~/A
+a/x.c/#a/!a
+build
+~/~/x.c/x?
+--- expect
+! a/x.c/ ⇐ .gitignore:4:!x.c***/
+I a/x.c/#a/ ⇐ .gitignore:1:/a**/*/**
+I a/x.c/#a/!a ⇐ .gitignore:1:/a**/*/**
+I build ⇐ .gitignore:2:[ab]**?*
+! ~/~/x.c/ ⇐ .gitignore:4:!x.c***/
+### prefix-8
+config before-2.52
+--- .gitignore
+/k.o**/**
+![a\-c]/a\b/a⟨20⟩
+--- tree
+#/!a/k.o
+B/AB
+a /B/aB
+a.o/A/~
+a\b/!
+x.c/c
+--- expect
+### prefix-9
+config before-2.52
+--- .gitignore
+.c/A/
+!~/x/a*/**/AB
+!\*/
+[ab]/x/a[ab]/**
+--- tree
+#a/ab/a⟨20⟩
+AB/[ab]/aB/b
+[ab]
+\/~
+a /#a/~
+aB/x.c
+b/x.c/aB
+build/c/ba
+--- expect
+### prefix-10
+config before-2.52
+--- .gitignore
+!**//**/
+/[*]/[[:lower:]]/ a
+--- tree
+!/AB
+#
+\/ a
+^/x.C
+x.C
+--- expect
+### prefix-11
+config before-2.52
+--- .gitignore
+a**/b
+[a
+--- tree
+ a
+B/x?/a-b
+]/B/~
+a / a/-/c
+a-b/!a/^
+a\b/]
+a\b/k.o/build/ a
+b/a\b/build/A
+x?/x.C
+--- expect
+### prefix-12
+config before-2.52
+--- .gitignore
+/***?
+.c[ab]//
+/**/**/**
+--- tree
+*/aB
+-/.c/^/B
+.c
+a\b/-/-/ a
+a\b/k.o
+ba/ab
+--- expect
+I */ ⇐ .gitignore:3:/**/**/**
+I */aB ⇐ .gitignore:3:/**/**/**
+I -/ ⇐ .gitignore:3:/**/**/**
+I -/.c/ ⇐ .gitignore:3:/**/**/**
+I -/.c/^/ ⇐ .gitignore:3:/**/**/**
+I -/.c/^/B ⇐ .gitignore:3:/**/**/**
+I .c ⇐ .gitignore:3:/**/**/**
+I .gitignore ⇐ .gitignore:3:/**/**/**
+I a\b/ ⇐ .gitignore:3:/**/**/**
+I a\b/-/ ⇐ .gitignore:3:/**/**/**
+I a\b/-/-/ ⇐ .gitignore:3:/**/**/**
+I a\b/-/-/ a ⇐ .gitignore:3:/**/**/**
+I a\b/k.o ⇐ .gitignore:3:/**/**/**
+I ba/ ⇐ .gitignore:3:/**/**/**
+I ba/ab ⇐ .gitignore:3:/**/**/**
+### prefix-13
+config before-2.52
+--- .gitignore
+a-b**?/b
+ba/a/b*/**
+--- tree
+*
+-/ba/^/!a
+A/!/c/[ab]
+a-b
+ab
+src/k.o
+--- expect
+### prefix-14
+config before-2.52
+--- .gitignore
+!/~/a**/[A]/
+!/
+ab**?b/
+--- tree
+#
+AB/b
+a/ab
+b/ab/a⟨20⟩
+x?
+~
+--- expect
+### prefix-15
+config before-2.52
+--- .gitignore
+ab[ab]a/
+!a\b*/***
+a ?/AB
+~
+--- tree
+#
+#a/-/ a/*
+AB/x.c/b/]
+B
+]/b
+a /\/a-b/a\b
+aB/AB
+ba
+build/-/!
+~/ a/A/build
+--- expect
+I ~/ ⇐ .gitignore:4:~
+I ~/ a/ ⇐ .gitignore:4:~
+I ~/ a/A/ ⇐ .gitignore:4:~
+I ~/ a/A/build ⇐ .gitignore:4:~
+### prefix-16
+config before-2.52
+--- .gitignore
+/***/
+***?/-
+[a-]/a*/c
+--- tree
+!a/*/\
+#/!/!a/[ab]
+#a/^
+*/b/-
+^
+c/-/a⟨20⟩
+src/A
+--- expect
+I !a/ ⇐ .gitignore:1:/***/
+I !a/*/ ⇐ .gitignore:1:/***/
+I !a/*/\ ⇐ .gitignore:1:/***/
+I #/ ⇐ .gitignore:1:/***/
+I #/!/ ⇐ .gitignore:1:/***/
+I #/!/!a/ ⇐ .gitignore:1:/***/
+I #/!/!a/[ab] ⇐ .gitignore:1:/***/
+I #a/ ⇐ .gitignore:1:/***/
+I #a/^ ⇐ .gitignore:1:/***/
+I */ ⇐ .gitignore:1:/***/
+I */b/ ⇐ .gitignore:1:/***/
+I */b/- ⇐ .gitignore:1:/***/
+I c/ ⇐ .gitignore:1:/***/
+I c/-/ ⇐ .gitignore:1:/***/
+I c/-/a⟨20⟩ ⇐ .gitignore:1:/***/
+I src/ ⇐ .gitignore:1:/***/
+I src/A ⇐ .gitignore:1:/***/
+### prefix-17
+config before-2.52
+--- .gitignore
+/ab*/ba
+ba[ab]/
+src
+a.o**?b
+--- tree
+!a/[ab]/x.c
+\
+]/b/a/a.o
+a⟨20⟩
+a-b/]/x.C
+a.o/\/ba
+--- expect
+### prefix-18
+config before-2.52
+--- .gitignore
+B*a
+/x?**b
+src**//!a
+ a
+⟨20⟩⟨20⟩⟨20⟩
+--- tree
+!/a.o
+.c/a\b/.c
+AB/!/-/a-b
+B/#a
+\/a /a-b/B
+a-b/ a
+a-b/ab/c
+a\b/x?
+ab
+ba/ab/.x/x.c
+build/a /src/.c
+x.c/!a/a-b
+--- expect
+I a-b/ a ⇐ .gitignore:4: a
+### prefix-19
+config before-2.52
+--- .gitignore
+#//-**/
+/a/b*/
+x.c/*[ab]*/
+/x.c
+--- tree
+*
+-/#a
+a /#
+a\b
+b/-
+k.o/k.o
+~/x.c
+--- expect
+### prefix-20
+config before-2.52
+--- .gitignore
+x.C**//b
+--- tree
+ a
+.c/build
+]/.c/]
+a-b
+a/!a
+aB
+ab/~/]
+b/^/x.C/a
+c
+k.o/k.o
+x.c/\
+~
+--- expect
+### prefix-21
+config before-2.52
+--- .gitignore
+^*/**/
+/x/a[ab]/
+!/!?/b
+--- tree
+!
+#a/*
+.c/b
+^
+a/a
+ab/x.C/A
+ba/-/a-b/!
+--- expect
+### prefix-22
+config before-2.52
+--- .gitignore
+!**//[--a]/*.C
+?
+ab**/*/**
+--- tree
+ a/a
+!
+A/^
+AB
+]/\/!a/!a
+^
+a\b/~/B/src
+x?
+--- expect
+I  a/a ⇐ .gitignore:2:?
+I ! ⇐ .gitignore:2:?
+I A/ ⇐ .gitignore:2:?
+I A/^ ⇐ .gitignore:2:?
+I ]/ ⇐ .gitignore:2:?
+I ]/\/ ⇐ .gitignore:2:?
+I ]/\/!a/ ⇐ .gitignore:2:?
+I ]/\/!a/!a ⇐ .gitignore:2:?
+I ^ ⇐ .gitignore:2:?
+I a\b/~/ ⇐ .gitignore:2:?
+I a\b/~/B/ ⇐ .gitignore:2:?
+I a\b/~/B/src ⇐ .gitignore:2:?
+### prefix-23
+config before-2.52
+--- .gitignore
+/ a**/**/
+x.C/a**/*b
+--- tree
+!
+#/aB/b/!a
+#a
+.c/ a
+\/ba
+a-b
+ba/#
+ba/#a/#a/x.C
+c/\/\/a\b
+x.C/b
+~
+--- expect
+### prefix-24
+config before-2.52
+--- .gitignore
+AB/A/[--a]
+--- tree
+#/\/ a/a.o
+#a/a /*/!
+*/a
+-/AB
+A
+AB/^/ba/k.o
+[ab]/#/a /-
+a
+a-b/B
+b
+build/#a
+~/[ab]/a⟨20⟩
+--- expect
+### prefix-25
+config before-2.52
+--- .gitignore
+A**?a
+!AB?a
+.x**/*a
+x.C**?b/
+--- tree
+ a/]/ba/x.C
+AB/#a
+[ab]/*
+aB/]/.x/\
+build/A/!
+c/#
+k.o/x?
+--- expect
+### prefix-26
+config before-2.52
+--- .gitignore
+!aB*/a\b
+a*/**a
+/[ab]
+ba/**
+--- tree
+ a/#
+]/a-b/ba/a⟨20⟩
+aB
+ba/a\b/c/ba
+src
+--- expect
+I ba/a\b/ ⇐ .gitignore:4:ba/**
+I ba/a\b/c/ ⇐ .gitignore:4:ba/**
+I ba/a\b/c/ba ⇐ .gitignore:4:ba/**
+### prefix-27
+config before-2.52
+--- .gitignore
+a/b**/
+--- tree
+#a/~
+A/!a
+[ab]/a /x?/src
+\/ a/]
+\/a /build
+]
+^/\
+a /a\b
+ba
+src
+x?/]
+--- expect
+### prefix-28
+config before-2.52
+--- .gitignore
+!a/b?/x.c
+--- tree
+!/]
+!/a\b/src
+AB/c/ a/#
+B/x.c/.c/~
+a /b/\
+a.o
+a/ba
+aB/ a/!
+--- expect
+### prefix-29
+config before-2.52
+--- .gitignore
+k.o**//**
+--- tree
+#a
+a /k.o/*
+a\b/a.o/A/b
+k.o
+--- expect
+### prefix-30
+config before-2.52
+--- .gitignore
+a-b/
+k.o/a****
+ab*/**b
+k.o**b
+--- tree
+!/#a
+.c/.c/]/x.c
+A
+^/.c/a-b
+a/ba
+build/B/#a/A
+build/ab/A
+src/k.o/aB
+x?/a-b/#/~
+--- expect
+I x?/a-b/ ⇐ .gitignore:1:a-b/
+I x?/a-b/#/ ⇐ .gitignore:1:a-b/
+I x?/a-b/#/~ ⇐ .gitignore:1:a-b/
+### prefix-31
+config before-2.52
+--- .gitignore
+!/a*/**/
+a/b?a
+# c
+--- tree
+!a
+#
+a-b/^
+src
+--- expect
+### prefix-32
+config before-2.52
+--- .gitignore
+a.o//k.o[ab]/**
+/#**?/a-b
+**/[[:alpha:]/a\⟨20⟩
+--- tree
+B/]/[ab]
+B/k.o/#
+a.o
+k.o/b/\/a-b
+--- expect
+### prefix-33
+config before-2.52
+--- .gitignore
+ x.c
+*/
+x.c**/*a
+--- tree
+#a/~
+[ab]/*/a\b/x.C
+]
+ba/x.c/build
+build/!
+k.o/^
+x.C
+x.c
+--- expect
+I #a/ ⇐ .gitignore:2:*/
+I #a/~ ⇐ .gitignore:2:*/
+I [ab]/ ⇐ .gitignore:2:*/
+I [ab]/*/ ⇐ .gitignore:2:*/
+I [ab]/*/a\b/ ⇐ .gitignore:2:*/
+I [ab]/*/a\b/x.C ⇐ .gitignore:2:*/
+I ba/ ⇐ .gitignore:2:*/
+I ba/x.c/ ⇐ .gitignore:2:*/
+I ba/x.c/build ⇐ .gitignore:2:*/
+I build/ ⇐ .gitignore:2:*/
+I build/! ⇐ .gitignore:2:*/
+I k.o/ ⇐ .gitignore:2:*/
+I k.o/^ ⇐ .gitignore:2:*/
+### prefix-34
+config before-2.52
+--- .gitignore
+a/b**//
+--- tree
+A
+\/A
+a\b/a⟨20⟩
+build/x?/#a
+x.C/AB
+--- expect
+### prefix-35
+config before-2.52
+--- .gitignore
+a-b
+A**/*/
+--- tree
+#/build/k.o
+.c/[ab]/ba
+AB/a
+[ab]/AB/.c
+]/aB
+aB
+ba/-/.c/build
+k.o/ab/-/ab
+src/ a/AB/A
+src/a-b
+--- expect
+I AB/ ⇐ .gitignore:2:A**/*/
+I AB/a ⇐ .gitignore:2:A**/*/
+I src/a-b ⇐ .gitignore:1:a-b
+### prefix-36
+config before-2.52
+--- .gitignore
+![ab]/a */**/**
+--- tree
+!/x.C/#
+#a/a /x?/a
+A
+[ab]
+\
+a.o/^/*/src
+a.o/src
+a/^/!
+c/.x/^
+--- expect
+### prefix-37
+config before-2.52
+--- .gitignore
+***//**/
+--- tree
+!a/src
+#a/AB
+*
+AB/ab
+\/b/b/x.C
+a-b/x?/a⟨20⟩
+a.o/k.o/k.o
+a/aB/B
+build/b
+x?/]
+--- expect
+### prefix-38
+config before-2.52
+--- .gitignore
+\a/b
+a-b/a/b**
+--- tree
+ a/k.o
+]
+^
+a /a.o
+a/-/a-b
+a/ab
+ba/B
+build
+k.o/b
+x.c
+--- expect
+### prefix-39
+config before-2.52
+--- .gitignore
+! a**/*a
+ a?/**
+!b?/**/
+!!a?/**
+--- tree
+!a/ a/b/*
+B/\/!a/*
+\/-
+b
+ba
+k.o
+x.C
+--- expect
+### prefix-40
+config before-2.52
+--- .gitignore
+#k.o/
+AB**?/b
+!\?/B/#a/
+!ab/a/b**/*/a.o
+--- tree
+#/.c
+#a/ab
+AB/a\b/a.o/^
+B/*/.c/!a
+ab/!/]/b
+--- expect
+### prefix-41
+config before-2.52
+--- .gitignore
+!x?/a***
+ba//A*/**
+a**/*
+--- tree
+ a/x?
+-
+.c/ba
+A/a.o/a\b/^
+A/src
+B/b
+a
+a /^/ab
+b
+src/B/*
+--- expect
+I a ⇐ .gitignore:3:a**/*
+I a / ⇐ .gitignore:3:a**/*
+I a /^/ ⇐ .gitignore:3:a**/*
+I a /^/ab ⇐ .gitignore:3:a**/*
+### prefix-42
+config before-2.52
+--- .gitignore
+x.c/x.c
+--- tree
+-/c/ab
+ab/x.c
+b
+x.C/[ab]/!/[ab]
+--- expect
+### prefix-43
+config before-2.52
+--- .gitignore
+a //x/a[ab]/
+--- tree
+#/.x/AB/B
+*
+a.o/a /c/src
+a\b
+src/\/x.c/]
+x.c/a\b/#a/build
+~
+--- expect
+### prefix-44
+config before-2.52
+--- .gitignore
+a/b**//c
+a\b**?*
+--- tree
+#a/B/A/!
+B/a\b/A
+a\b/A/c
+c/a
+x.c
+--- expect
+### prefix-45
+config before-2.52
+--- .gitignore
+c/a**/[a-c]
+#src/aB/a\ /
+~
+--- tree
+A/AB
+[ab]/#/.c
+\/b/AB/c
+a /.c/a\b/aB
+c
+src/build/#/x?
+x.c/a\b/a\b
+~/a\b
+--- expect
+I ~/ ⇐ .gitignore:3:~
+I ~/a\b ⇐ .gitignore:3:~
+### prefix-46
+config before-2.52
+--- .gitignore
+aB/x/a?b
+--- tree
+ a/src/c/]
+.c/k.o/A
+\/[ab]
+]
+a.o
+aB
+a\b/AB/b/k.o
+ab/A
+k.o
+x.c/c/\/.c
+x?
+--- expect
+### prefix-47
+config before-2.52
+--- .gitignore
+\A
+--- tree
+ a/a/\/x?
+!a/a\b/]
+AB/ba
+]/a /x.c/aB
+a-b/src
+src
+x.c/c
+--- expect
+### prefix-48
+config before-2.52
+--- .gitignore
+ .c/[[:punct:]]
+!ba**/*
+--- tree
+ a/a-b
+#/!a
+#/k.o
+B
+^/.x
+^/]/a-b
+ba/b
+--- expect
+! ba/ ⇐ .gitignore:2:!ba**/*
+! ba/b ⇐ .gitignore:2:!ba**/*
+### prefix-49
+config before-2.52
+--- .gitignore
+!a*/**
+--- tree
+!a
+ab/AB/build
+ba/ab/build/b
+x.c
+--- expect
+! ab/AB/ ⇐ .gitignore:1:!a*/**
+! ab/AB/build ⇐ .gitignore:1:!a*/**
+### prefix-50
+config before-2.52
+--- .gitignore
+!/ a**?/
+x/a*/**/
+a/b**//
+ a
+--- tree
+ a
+#a/ a/a.o
+src/A
+--- expect
+I  a ⇐ .gitignore:4: a
+I #a/ a/ ⇐ .gitignore:4: a
+I #a/ a/a.o ⇐ .gitignore:4: a
+### prefix-51
+config before-2.52
+--- .gitignore
+^/**
+!/x?/
+--- tree
+.x/^/x?
+ab/~
+c/ a/*/x.c
+x.c/aB/AB
+--- expect
+### prefix-52
+config before-2.52
+--- .gitignore
+a\ /**b
+AB**?a
+x/a**?b
+--- tree
+a/x.c/^
+b/AB
+c/ab/#/.x
+src
+--- expect
+### prefix-53
+config before-2.52
+--- .gitignore
+x.C/?
+x.C[ab]a/
+!src/[A]/
+--- tree
+ a/*
+*
+-/!
+-/^
+ba/x?/-/.x
+c
+src/x.c/[ab]/!
+x.C/a
+x?/src/A/!a
+~/ba/.x
+--- expect
+I x.C/a ⇐ .gitignore:1:x.C/?
+### prefix-54
+config before-2.52
+--- .gitignore
+B**/a
+\A/
+a*/**/!
+B// a*/**b
+--- tree
+!/#a
+A/a\b
+AB/x.c
+^/B/ a/a\b
+k.o
+x.c/!
+--- expect
+I A/ ⇐ .gitignore:2:\A/
+I A/a\b ⇐ .gitignore:2:\A/
+### prefix-55
+config before-2.52
+--- .gitignore
+!/a.o**/
+!b/⟨09⟩
+--- tree
+ a
+!
+!a
+A
+B
+[ab]/x?
+a.o
+b
+c
+x?/ab
+--- expect
+### prefix-56
+config before-2.52
+--- .gitignore
+a**?/b
+~**/*/**
+--- tree
+!a/ab
+AB/*
+B
+a
+a /\/src
+a-b/#
+b/#
+src
+x?/a
+~/-
+--- expect
+I ~/- ⇐ .gitignore:2:~**/*/**
+### prefix-57
+config before-2.52
+--- .gitignore
+[A]/[[:upper:]]/\⟨20⟩⟨20⟩
+--- tree
+#/src
+A
+\/ab/k.o
+aB
+b/!a
+ba/]/b
+c/k.o
+x?/a⟨20⟩
+--- expect
+### prefix-58
+config before-2.52
+--- .gitignore
+^/a/b**/*/]
+![--a]/\[/**
+!a.o***/b
+!]/
+--- tree
+!a/^/.c/~
+#a/a\b
+.x/]/a\b/a.o
+aB/x.C
+--- expect
+! .x/]/ ⇐ .gitignore:4:!]/
+### prefix-59
+config before-2.52
+--- .gitignore
+.x***/.x
+/a[ab]*
+ab**?b
+[a\-c]/
+--- tree
+!a
+-/!
+.x
+[ab]/a-b
+[ab]/c
+^/a/ba/b
+--- expect
+I -/ ⇐ .gitignore:4:[a\-c]/
+I -/! ⇐ .gitignore:4:[a\-c]/
+I ^/a/ ⇐ .gitignore:4:[a\-c]/
+I ^/a/ba/ ⇐ .gitignore:4:[a\-c]/
+I ^/a/ba/b ⇐ .gitignore:4:[a\-c]/
+### prefix-60
+config before-2.52
+--- .gitignore
+/a**/*/src
+x.c?
+--- tree
+#a
+A/build/-/]
+[ab]
+]
+build/ a
+k.o
+src/B
+x.C/*/x.c/~
+x.c/k.o/aB/aB
+x?/]/x.c/A
+--- expect
+### prefix-61
+config before-2.52
+--- .gitignore
+/c[ab]/**
+[ab]//[ab]**/b
+/a-b[ab]/**
+x/a**/
+--- tree
+ a
+!a/a⟨20⟩
+#/B/ab/a.o
+*
+A
+[ab]/^
+]/a-b/.x/-
+a
+build/.c
+c/src/a\b/ba
+src
+--- expect
+### prefix-62
+config before-2.52
+--- .gitignore
+!B/k.o
+x?**/*/
+!k.o/[[:]
+B/ab**?b
+--- tree
+-/x?/a.o
+.x/x.C/x.C
+ba
+k.o/*
+src/B
+src/aB/-/x.C
+--- expect
+### prefix-63
+config before-2.52
+--- .gitignore
+ab***
+--- tree
+^/b
+a /#a
+ab/src
+~/aB/ab/x.c
+--- expect
+I ab/ ⇐ .gitignore:1:ab***
+I ab/src ⇐ .gitignore:1:ab***
+I ~/aB/ab/ ⇐ .gitignore:1:ab***
+I ~/aB/ab/x.c ⇐ .gitignore:1:ab***
+### prefix-64
+config before-2.52
+--- .gitignore
+x/a**/*//
+[ab]**
+!b[ab]/*/
+--- tree
+ a/!
+!a/ a
+*/-
+.x/B
+a-b/[ab]/[ab]
+b/-
+build
+c
+x?/x?/c
+--- expect
+I a-b/ ⇐ .gitignore:2:[ab]**
+I a-b/[ab]/ ⇐ .gitignore:2:[ab]**
+I a-b/[ab]/[ab] ⇐ .gitignore:2:[ab]**
+I b/ ⇐ .gitignore:2:[ab]**
+I b/- ⇐ .gitignore:2:[ab]**
+I build ⇐ .gitignore:2:[ab]**
+### prefix-65
+config before-2.52
+--- .gitignore
+!A[ab]
+\**//
+--- tree
+!/ba
+#a/.c/a\b/\
+*/~
+A
+AB/!/build/a-b
+a\b/a-b
+b/a
+ba
+x.C
+x?/^/src/build
+--- expect
+### prefix-66
+config before-2.52
+--- .gitignore
+!a**
+/AB**/a
+--- tree
+[ab]/[ab]/a\b/AB
+[ab]/a/#a/build
+\/a\b
+^
+a/aB/^
+c
+x.C/build
+~
+--- expect
+! [ab]/[ab]/a\b/ ⇐ .gitignore:1:!a**
+! [ab]/a/ ⇐ .gitignore:1:!a**
+! \/a\b ⇐ .gitignore:1:!a**
+! a/ ⇐ .gitignore:1:!a**
+! a/aB/ ⇐ .gitignore:1:!a**
+### prefix-67
+config before-2.52
+--- .gitignore
+/
+b**/*/k.o
+!a***/**/
+--- tree
+ a/src
+!a
+#/^
+.c/.x/]/!a
+B/a-b
+[ab]
+^/^
+a /k.o
+b
+~/x?
+--- expect
+! a / ⇐ .gitignore:3:!a***/**/
+### prefix-68
+config before-2.52
+--- .gitignore
+*\
+--- tree
+.x
+[ab]/a-b
+[ab]/x.c
+build
+--- expect
+### prefix-69
+config before-2.52
+--- .gitignore
+ab**?
+--- tree
+!/build/c
+#/a/k.o
+#/ab
+-/!a/-/a⟨20⟩
+.c/x?
+.x
+[ab]
+\/x?
+a\b/k.o
+ba/a /x.C/^
+src/#a
+x?
+--- expect
+### prefix-70
+config before-2.52
+--- .gitignore
+/a/b*/***
+--- tree
+a/A
+ab/b
+build/x.C
+x?
+--- expect
+### prefix-71
+config before-2.52
+--- .gitignore
+!x/a**/*/
+--- tree
+.x
+a.o/*
+k.o/x?
+x.c/~
+--- expect
+### prefix-72
+config before-2.52
+--- .gitignore
+/***
+# \⟨20⟩
+A/ba*/**
+!a-b/**b/
+--- tree
+#/k.o/ab
+A/*
+[ab]/c/B/ba
+^
+a-b/a/a\b/a-b
+c/ab/~
+src/c
+--- expect
+I #/ ⇐ .gitignore:1:/***
+I #/k.o/ ⇐ .gitignore:1:/***
+I #/k.o/ab ⇐ .gitignore:1:/***
+I .gitignore ⇐ .gitignore:1:/***
+I A/ ⇐ .gitignore:1:/***
+I A/* ⇐ .gitignore:1:/***
+I [ab]/ ⇐ .gitignore:1:/***
+I [ab]/c/ ⇐ .gitignore:1:/***
+I [ab]/c/B/ ⇐ .gitignore:1:/***
+I [ab]/c/B/ba ⇐ .gitignore:1:/***
+I ^ ⇐ .gitignore:1:/***
+I a-b/ ⇐ .gitignore:1:/***
+I a-b/a/ ⇐ .gitignore:1:/***
+I a-b/a/a\b/ ⇐ .gitignore:1:/***
+I a-b/a/a\b/a-b ⇐ .gitignore:1:/***
+I c/ ⇐ .gitignore:1:/***
+I c/ab/ ⇐ .gitignore:1:/***
+I c/ab/~ ⇐ .gitignore:1:/***
+I src/ ⇐ .gitignore:1:/***
+I src/c ⇐ .gitignore:1:/***
+### prefix-73
+config before-2.52
+--- .gitignore
+build*a/
+a.o/[[:alpha:]]
+--- tree
+ a/*
+ a/AB/a.o/~
+#a
+*
+-
+.c/aB
+ab/build/#a/.x
+b
+build
+x?/build
+--- expect
+### prefix-74
+config before-2.52
+--- .gitignore
+x/a?/
+--- tree
+aB
+ab/build
+c/.x
+c/x?/]/[ab]
+k.o
+src/!/a
+x?/k.o/ab
+--- expect
+### prefix-75
+config before-2.52
+--- .gitignore
+!/-**b
+x/a*/
+!a/ab*/**/**
+aB/!a**/**/
+--- tree
+!a
+#a/aB/k.o/-
+a.o/#
+a.o/ba
+build/src
+k.o/x.c
+src/a\b
+x.c/~
+--- expect
+### prefix-76
+config before-2.52
+--- .gitignore
+[a/c
+aB/a\b*/ a
+aB?/**
+--- tree
+AB
+B
+\/ a
+]/#a
+a\b/\
+k.o/.x/aB/-
+--- expect
+### prefix-77
+config before-2.52
+--- .gitignore
+#a/.c/[[:space:]]
+x?**/**
+--- tree
+#a/x.c/!/#a
+.c/#a
+a\b/]/ab/build
+k.o/B
+x.c/A/\
+x?
+--- expect
+I x.c/A/ ⇐ .gitignore:2:x?**/**
+I x.c/A/\ ⇐ .gitignore:2:x?**/**
+### prefix-78
+config before-2.52
+--- .gitignore
+/
+/B**?b/
+!/x.C***a
+?*
+\\a
+--- tree
+.c/a\b
+.x/~
+A
+[ab]
+\/x.C/x.C
+a /B
+a\b/ab
+src
+x.c/!
+--- expect
+I .c/ ⇐ .gitignore:4:?*
+I .c/a\b ⇐ .gitignore:4:?*
+I .gitignore ⇐ .gitignore:4:?*
+I .x/ ⇐ .gitignore:4:?*
+I .x/~ ⇐ .gitignore:4:?*
+I A ⇐ .gitignore:4:?*
+I [ab] ⇐ .gitignore:4:?*
+I \/ ⇐ .gitignore:4:?*
+I \/x.C/ ⇐ .gitignore:4:?*
+I \/x.C/x.C ⇐ .gitignore:4:?*
+I a / ⇐ .gitignore:4:?*
+I a /B ⇐ .gitignore:4:?*
+I a\b/ ⇐ .gitignore:4:?*
+I a\b/ab ⇐ .gitignore:4:?*
+I src ⇐ .gitignore:4:?*
+I x.c/ ⇐ .gitignore:4:?*
+I x.c/! ⇐ .gitignore:4:?*
+### prefix-79
+config before-2.52
+--- .gitignore
+/
+!]//!**///
+--- tree
+!
+-
+AB/ba/#a
+aB
+ab/#
+b/x.c/\/a⟨20⟩
+src/]
+--- expect
+### prefix-80
+config before-2.52
+--- .gitignore
+!*.C/[a/
+--- tree
+#a/src/*
+#a/src/[ab]
+*/build/b/~
+.c/x.C
+\/^/a /ab
+a.o/*/a/ab
+a\b/\/*
+b/-
+ba
+x.C
+x?
+--- expect
+### prefix-81
+config before-2.52
+--- .gitignore
+.x/-?
+.x[ab]*/
+/***
+--- tree
+-
+.x/#a/build/c
+]/x?
+^/x?
+a\b
+c
+x.c
+--- expect
+I - ⇐ .gitignore:3:/***
+I .gitignore ⇐ .gitignore:3:/***
+I .x/ ⇐ .gitignore:3:/***
+I .x/#a/ ⇐ .gitignore:3:/***
+I .x/#a/build/ ⇐ .gitignore:3:/***
+I .x/#a/build/c ⇐ .gitignore:3:/***
+I ]/ ⇐ .gitignore:3:/***
+I ]/x? ⇐ .gitignore:3:/***
+I ^/ ⇐ .gitignore:3:/***
+I ^/x? ⇐ .gitignore:3:/***
+I a\b ⇐ .gitignore:3:/***
+I c ⇐ .gitignore:3:/***
+I x.c ⇐ .gitignore:3:/***
+### prefix-82
+config before-2.52
+--- .gitignore
+/x?**//b
+!aB?/
+!aB//ab**/*b
+--- tree
+B
+aB/a\b
+a\b/x.C
+x?
+--- expect
+### prefix-83
+config before-2.52
+--- .gitignore
+a-b**/
+ab[ab]//
+--- tree
+*/#/build/#a
+.c
+AB/[ab]/[ab]
+[ab]/ab
+a-b/#a
+b/aB/x.C/^
+--- expect
+I a-b/ ⇐ .gitignore:1:a-b**/
+I a-b/#a ⇐ .gitignore:1:a-b**/
+### prefix-84
+config before-2.52
+--- .gitignore
+[[:alpha:]
+[ab]**a
+k.o/aB**
+?
+--- tree
+!
+#/x?/AB
+.c
+AB/ a/c
+[ab]/.x
+]/a-b/x.c/aB
+^/#
+k.o/.x
+~/a/aB/#
+--- expect
+I ! ⇐ .gitignore:4:?
+I #/ ⇐ .gitignore:4:?
+I #/x?/ ⇐ .gitignore:4:?
+I #/x?/AB ⇐ .gitignore:4:?
+I AB/ a/c ⇐ .gitignore:4:?
+I ]/ ⇐ .gitignore:4:?
+I ]/a-b/ ⇐ .gitignore:4:?
+I ]/a-b/x.c/ ⇐ .gitignore:4:?
+I ]/a-b/x.c/aB ⇐ .gitignore:4:?
+I ^/ ⇐ .gitignore:4:?
+I ^/# ⇐ .gitignore:4:?
+I ~/ ⇐ .gitignore:4:?
+I ~/a/ ⇐ .gitignore:4:?
+I ~/a/aB/ ⇐ .gitignore:4:?
+I ~/a/aB/# ⇐ .gitignore:4:?
+### prefix-85
+config before-2.52
+--- .gitignore
+\a
+ab**?a/
+!a**/
+!ba*/***
+--- tree
+ a/c/ba
+!a/a.o/!/a⟨20⟩
+.x/b/~
+A/.x/#a
+[ab]
+a\b/AB
+build/a⟨20⟩
+c/[ab]/!a/src
+c/a.o/!a/a
+c/x.C/x?
+src
+x?/-
+--- expect
+! !a/a.o/ ⇐ .gitignore:3:!a**/
+! a\b/ ⇐ .gitignore:3:!a**/
+! c/a.o/ ⇐ .gitignore:3:!a**/
+I c/a.o/!a/a ⇐ .gitignore:1:\a
+### prefix-86
+config before-2.52
+--- .gitignore
+!/a/b*/**/
+!\*/**/**/
+!/!a/[[:lower:]]/AB/
+*A*
+--- tree
+ a
+!/c/#a
+#/a.o/x.c/ba
+-/\
+.c
+a-b/.x
+b/\/aB
+build/a/ba/AB
+~
+--- expect
+I build/a/ba/AB ⇐ .gitignore:4:*A*
+### prefix-87
+config before-2.52
+--- .gitignore
+B*/**/b/
+[[:]/!
+--- tree
+\/build
+]/!/#/\
+^/AB
+aB/b/x.c
+build/.c
+c/!a/B/ a
+k.o/#a
+x.c/ab/A/a.o
+~/a\b
+--- expect
+### prefix-88
+config before-2.52
+--- .gitignore
+[ab][ab]//
+ab*/**/b
+!a/b[ab]/
+!*a
+--- tree
+-/a-b/!
+.c
+ba/#a
+c/-/[ab]/.x
+c/.x
+k.o/src
+--- expect
+! ba/ ⇐ .gitignore:4:!*a
+! ba/#a ⇐ .gitignore:4:!*a
+### prefix-89
+config before-2.52
+--- .gitignore
+!!a/ a*
+!/[a-c]/***
+--- tree
+ a/!a/k.o/!
+*/a/a-b
+]
+a-b/ba
+a\b/~
+b/!/~
+ba
+k.o/.c/]/!a
+x.C/.c
+~
+--- expect
+! b/!/ ⇐ .gitignore:2:!/[a-c]/***
+! b/!/~ ⇐ .gitignore:2:!/[a-c]/***
+### prefix-90
+config before-2.52
+--- .gitignore
+\**/
+/x.c?/**/
+\?/a\ /a.o
+--- tree
+!/ a
+-
+.x/~
+A/!a
+AB/k.o/a.o
+\/\/#a/[ab]
+a.o/b/.c/A
+src/k.o/x.c/ba
+--- expect
+### prefix-91
+config before-2.52
+--- .gitignore
+src/B
+!k.o*a
+/a /[[:]/[[:alpha:]]/
+/a
+--- tree
+!a/k.o/a-b
+-/build
+.c/ba
+.x
+[ab]
+a
+a-b/build
+a-b/x.c
+c
+x?/B/-/.c
+--- expect
+I a ⇐ .gitignore:4:/a
+### prefix-92
+config before-2.52
+--- .gitignore
+a-b/[a-]/
+--- tree
+*/.c/x?
+.c/.x/]/x.c
+a-b/build/~
+aB
+a\b/k.o/]/a.o
+--- expect
+### prefix-93
+config before-2.52
+--- .gitignore
+ /x.C
+ a?/b
+--- tree
+ a/k.o/k.o
+ab/k.o
+c/!a
+x.C
+--- expect
+### prefix-94
+config before-2.52
+--- .gitignore
+ab**
+a\b*/**a
+b**/**/
+/x/a**/*b/
+--- tree
+[ab]
+a.o/-/~
+a\b/ a
+a\b/c/ a/]
+b
+ba/-
+--- expect
+I ba/ ⇐ .gitignore:3:b**/**/
+I ba/- ⇐ .gitignore:3:b**/**/
+### prefix-95
+config before-2.52
+--- .gitignore
+!/c***
+.x/src****
+x?
+--- tree
+*/src
+.c
+a /.x
+a\b/^/B/ba
+c/\/x.c
+x.c/ab/B/k.o
+x?
+--- expect
+! c/ ⇐ .gitignore:1:!/c***
+! c/\/ ⇐ .gitignore:1:!/c***
+! c/\/x.c ⇐ .gitignore:1:!/c***
+I x? ⇐ .gitignore:3:x?
+### prefix-96
+config before-2.52
+--- .gitignore
+!/ba/[[:]/[]a]/
+--- tree
+#
+#a
+A
+B/.x
+B/ba
+[ab]/.x/a.o
+ba/src
+k.o/^
+~/c
+--- expect
+### prefix-97
+config before-2.52
+--- .gitignore
+aB**//
+#/*?\
+--- tree
+ a/[ab]
+A/AB
+a.o
+aB/.x/aB/ a
+b/!
+c
+x.c/!a
+~/x.c
+--- expect
+I aB/ ⇐ .gitignore:1:aB**//
+I aB/.x/ ⇐ .gitignore:1:aB**//
+I aB/.x/aB/ ⇐ .gitignore:1:aB**//
+I aB/.x/aB/ a ⇐ .gitignore:1:aB**//
+### prefix-98
+config before-2.52
+--- .gitignore
+*/ab*a
+!src
+a //x.C?*
+/a**/*/-
+--- tree
+.c/a
+AB/.c/-
+a /\
+x.C/*
+x?/a/-
+--- expect
+### prefix-99
+config before-2.52
+--- .gitignore
+!a**?b
+/[*]
+x.c[ab]a/
+!
+--- tree
+ a
+!
+ba/aB
+x.c/!a/!
+--- expect
+### prefix-100
+config before-2.52
+--- .gitignore
+/[ab][ab]/**
+[ab]**/*/b
+c/ab**?/c/
+--- tree
+ a
+!a
+a/-/[ab]/ba
+ab
+ba
+c/-/^/b
+--- expect
+### prefix-101
+config before-2.52
+--- .gitignore
+#***b
+--- tree
+#
+-
+\
+a⟨20⟩
+k.o/.x/!a/b
+~/!a
+--- expect
+### prefix-102
+config before-2.52
+--- .gitignore
+x/a**/.x
+x?
+!***/
+\[
+--- tree
+!/x?/aB/\
+!a/k.o
+.x/[ab]/^
+^/[ab]
+x?
+--- expect
+! !/ ⇐ .gitignore:3:!***/
+! !/x?/ ⇐ .gitignore:3:!***/
+! !/x?/aB/ ⇐ .gitignore:3:!***/
+! !a/ ⇐ .gitignore:3:!***/
+! .x/ ⇐ .gitignore:3:!***/
+! .x/[ab]/ ⇐ .gitignore:3:!***/
+! ^/ ⇐ .gitignore:3:!***/
+I x? ⇐ .gitignore:2:x?
+### prefix-103
+config before-2.52
+--- .gitignore
+!a**?a
+B****
+--- tree
+#/c
+#/x.C
+B
+\/src/ a/ a
+a-b/ab
+aB
+b
+build
+c/aB
+x?
+--- expect
+I B ⇐ .gitignore:2:B****
+### prefix-104
+config before-2.52
+--- .gitignore
+a/b*/
+--- tree
+ a/a /build
+ a/a\b/a
+#
+#a/AB/k.o
+AB/.c
+a
+a\b/b
+build/#
+build/~
+c/B
+x.c/]/#/a⟨20⟩
+--- expect
+### prefix-105
+config before-2.52
+--- .gitignore
+x.c/x.c*/**/c/
+--- tree
+!a
+^
+c
+x.c/.x
+--- expect
+### prefix-106
+config before-2.52
+--- .gitignore
+!?b
+![[:bogus:]]/b/[!]]
+/*
+!?/ba
+--- tree
+!
+*/.x
+-/ a/-/#a
+[ab]
+ba/.c/ab/ba
+~/b/ab/ a
+--- expect
+I ! ⇐ .gitignore:3:/*
+I */ ⇐ .gitignore:3:/*
+I */.x ⇐ .gitignore:3:/*
+I -/ ⇐ .gitignore:3:/*
+I -/ a/ ⇐ .gitignore:3:/*
+I -/ a/-/ ⇐ .gitignore:3:/*
+I -/ a/-/#a ⇐ .gitignore:3:/*
+I .gitignore ⇐ .gitignore:3:/*
+I [ab] ⇐ .gitignore:3:/*
+I ba/ ⇐ .gitignore:3:/*
+I ba/.c/ ⇐ .gitignore:3:/*
+I ba/.c/ab/ ⇐ .gitignore:3:/*
+I ba/.c/ab/ba ⇐ .gitignore:3:/*
+I ~/ ⇐ .gitignore:3:/*
+I ~/b/ ⇐ .gitignore:3:/*
+I ~/b/ab/ ⇐ .gitignore:3:/*
+I ~/b/ab/ a ⇐ .gitignore:3:/*
+### prefix-107
+config before-2.52
+--- .gitignore
+/a**?
+x.C**?/
+!ab/!a
+--- tree
+A/#a
+AB/!a
+^/]/aB/x.C
+c
+src/build/\/a.o
+--- expect
+### prefix-108
+config before-2.52
+--- .gitignore
+A/
+--- tree
+#a/AB
+]/#a
+a /AB
+a/AB
+ab/!a
+c/a
+x.C/a
+--- expect
+### prefix-109
+config before-2.52
+--- .gitignore
+#!aB
+build?/**
+/build**/
+--- tree
+!a/AB
+#a/x?
+-/A
+B/build/c
+a-b/a\b/#a/.c
+aB/~/^/a
+a\b
+ba
+c/a-b
+c/a.o
+c/b
+--- expect
+### prefix-110
+config before-2.52
+--- .gitignore
+.x**?/**
+--- tree
+!/A/a\b/^
+#a/\
+.c/a\b/A
+.x/~
+\/ a
+\/a-b/x.c/\
+a-b/.x
+a/*/x.c/x.c
+b
+--- expect
+### prefix-111
+config before-2.52
+--- .gitignore
+k.o//src***
+\
+/ a*/x.c
+!a**/*/
+?/a\b/[*]
+--- tree
+!a/k.o
+ab/.c
+b/A/ a
+src/x.c
+~/a\b
+--- expect
+! ab/ ⇐ .gitignore:4:!a**/*/
+### prefix-112
+config before-2.52
+--- .gitignore
+!a/a/b**//
+--- tree
+#/#
+#a/!
+a /a /a-b/x?
+a.o
+a/x.C/.c/!a
+aB/^/c/-
+ab/a /b/aB
+ab/c/x.c/#
+c/src
+k.o/~/B
+x.C/ab/a-b
+x?/build/ba/.x
+--- expect
+### prefix-113
+config before-2.52
+--- .gitignore
+!!/b?/b
+[a\-c]/\/
+ AB/**
+/*.o/[[:bogus:]]/b
+--- tree
+!/build/\
+AB/b
+a/x?/.c
+--- expect
+### prefix-114
+config before-2.52
+--- .gitignore
+^*b
+--- tree
+!/ a
+!/build
+.x/[ab]/c
+AB
+aB/^/*
+x.C/#a
+--- expect
+### prefix-115
+config before-2.52
+--- .gitignore
+!a-b***
+.x**//b
+[ab]?*
+--- tree
+!a/a-b/x.c
+!a/~
+#a
+.c/[ab]
+ab/.x
+~
+--- expect
+I !a/a-b/ ⇐ .gitignore:3:[ab]?*
+I !a/a-b/x.c ⇐ .gitignore:3:[ab]?*
+I ab/ ⇐ .gitignore:3:[ab]?*
+I ab/.x ⇐ .gitignore:3:[ab]?*
+### prefix-116
+config before-2.52
+--- .gitignore
+!**a/
+!/src[ab]/.c
+ba[ab]*
+--- tree
+-/ba
+]/build/\
+a-b
+a.o/.c
+aB/!
+a\b/AB/c/x?
+ab/x?
+src/c/\
+x.C/.x
+x.c
+x?/\
+--- expect
+### prefix-117
+config before-2.52
+--- .gitignore
+*A*/[!a]/x.C/
+!\a/.c
+--- tree
+-/x.C/x.c
+.c
+AB
+a
+a\b/-
+b/b
+build/#/-
+k.o/x.C
+x?
+--- expect
+### prefix-118
+config before-2.52
+--- .gitignore
+\a**b/[ab]/[*]
+**/
+--- tree
+A
+[ab]/a\b
+\/!/c/a-b
+a /!/AB
+ab/-
+build
+--- expect
+I [ab]/ ⇐ .gitignore:2:**/
+I [ab]/a\b ⇐ .gitignore:2:**/
+I \/ ⇐ .gitignore:2:**/
+I \/!/ ⇐ .gitignore:2:**/
+I \/!/c/ ⇐ .gitignore:2:**/
+I \/!/c/a-b ⇐ .gitignore:2:**/
+I a / ⇐ .gitignore:2:**/
+I a /!/ ⇐ .gitignore:2:**/
+I a /!/AB ⇐ .gitignore:2:**/
+I ab/ ⇐ .gitignore:2:**/
+I ab/- ⇐ .gitignore:2:**/
+### prefix-119
+config before-2.52
+--- .gitignore
+!/ab**/
+!aB**b
+src/aB**/*
+AB**/*/b
+--- tree
+AB
+\/b
+ab/B
+x.C/src/aB
+~/B
+--- expect
+! ab/ ⇐ .gitignore:1:!/ab**/
+### prefix-120
+config before-2.52
+--- .gitignore
+a/b**//**
+!?*/
+ a[ab]a
+[ab]**?b
+--- tree
+#
+.x/#
+A/B/ a
+[ab]
+a/a-b/^
+aB/!
+b
+c/src/AB/*
+k.o
+--- expect
+! .x/ ⇐ .gitignore:2:!?*/
+! A/ ⇐ .gitignore:2:!?*/
+! A/B/ ⇐ .gitignore:2:!?*/
+! a/ ⇐ .gitignore:2:!?*/
+I a/a-b/ ⇐ .gitignore:4:[ab]**?b
+I a/a-b/^ ⇐ .gitignore:4:[ab]**?b
+! aB/ ⇐ .gitignore:2:!?*/
+! c/ ⇐ .gitignore:2:!?*/
+! c/src/ ⇐ .gitignore:2:!?*/
+! c/src/AB/ ⇐ .gitignore:2:!?*/
+### prefix-121
+config before-2.52
+--- .gitignore
+#/!*/**
+[ab]**?b/
+a-b**//**
+!/-*/b/
+/
+--- tree
+!
+#
+#a/*/[ab]/B
+-/-
+]
+b
+x.C/a-b
+--- expect
+### prefix-122
+config before-2.52
+--- .gitignore
+.x[ab]b
+!a*/**/B
+--- tree
+.x
+B/a\b/\/a
+k.o/B
+--- expect
+### prefix-123
+config before-2.52
+--- .gitignore
+!~*/**/
+x?//x/a?/ba
+--- tree
+!/.c
+AB/x?/-
+ba/ab
+x.c/a
+x.c/~
+x?
+~
+--- expect
+### prefix-124
+config before-2.52
+--- .gitignore
+[ab]
+[\]]/[a-c]
+--- tree
+.x/#/!a/src
+]/ab
+b/x.c
+build/#a/*/a.o
+build/-/]
+x.c/a-b/!a/\
+~/b/^/c
+--- expect
+I b/ ⇐ .gitignore:1:[ab]
+I b/x.c ⇐ .gitignore:1:[ab]
+I ~/b/ ⇐ .gitignore:1:[ab]
+I ~/b/^/ ⇐ .gitignore:1:[ab]
+I ~/b/^/c ⇐ .gitignore:1:[ab]
+### prefix-125
+config before-2.52
+--- .gitignore
+!]*/**
+ c/[A]/
+x/a*/**a
+--- tree
+ a
+!
+.x/c/ab
+A
+AB
+B/!
+B/x?/.c/#
+a-b/ab/\/aB
+a/a⟨20⟩
+aB/]
+b
+x.C/ a
+--- expect
+### prefix-126
+config before-2.52
+--- .gitignore
+!*/[ab]/
+/a **/b
+!A
+/a/b*a
+
+--- tree
+!
+#/A/a /[ab]
+#a
+a-b/ba/*
+c
+--- expect
+! #/A/ ⇐ .gitignore:3:!A
+### prefix-127
+config before-2.52
+--- .gitignore
+!#a/#a**?a
+.x*/b/
+#/a***
+/.x***/a-b
+--- tree
+#a/!
+.x/#
+ba/!a
+x.C/a-b
+--- expect
+### prefix-128
+config before-2.52
+--- .gitignore
+/
+!!a**/
+!a//x/a**
+--- tree
+ a/a
+.c
+.x/!a
+B
+a/build
+a/x.C/A/#
+build
+k.o
+~/b
+--- expect
+### prefix-129
+config before-2.52
+--- .gitignore
+!a*//
+src/x.C/\a/**
+#a/
+!A/!a***/!
+--- tree
+!
+A
+[ab]
+\/a\b
+\/x.C/a-b
+^/!/!
+a/ba
+a\b/!a
+a\b/x.c
+b
+~
+--- expect
+### prefix-130
+config before-2.52
+--- .gitignore
+!A/!*/***
+a**/**
+--- tree
+!/build
+!/c/^/ a
+#/A
+.c/.c
+.c/\
+a /b/A
+aB/k.o
+ab/k.o
+x.C
+~/aB/a.o/#
+--- expect
+I a / ⇐ .gitignore:2:a**/**
+I a /b/ ⇐ .gitignore:2:a**/**
+I a /b/A ⇐ .gitignore:2:a**/**
+I aB/ ⇐ .gitignore:2:a**/**
+I aB/k.o ⇐ .gitignore:2:a**/**
+I ab/ ⇐ .gitignore:2:a**/**
+I ab/k.o ⇐ .gitignore:2:a**/**
+### prefix-131
+config before-2.52
+--- .gitignore
+!
+/a ***
+--- tree
+!/build/\
+!a/#a/a
+!a/x?
+.c/!/!/!a
+[ab]
+a /src
+b/aB/x.c/AB
+build
+~/^
+--- expect
+I a / ⇐ .gitignore:2:/a ***
+I a /src ⇐ .gitignore:2:/a ***
+### prefix-132
+config before-2.52
+--- .gitignore
+a [ab]/a /
+/
+!\\
+\*/
+!/.x*/***
+--- tree
+!a/B
+.x
+[ab]
+\/a.o/ab
+a-b/!
+aB/x?/a\b/x?
+src/a\b/a⟨20⟩
+x.c/a.o/]/aB
+--- expect
+! \/ ⇐ .gitignore:3:!\\
+### prefix-133
+config before-2.52
+--- .gitignore
+/a **?*/
+x.C/b/
+--- tree
+!a/a\b
+#a/#a/ba/!a
+.c/~
+a\b
+x.C/c/b
+x.c/~/a⟨20⟩
+--- expect
+### prefix-134
+config before-2.52
+--- .gitignore
+!/B*/**/b
+B[ab]/b
+!/**b
+--- tree
+!/\
+!a/src
+#a/~
+B/x?
+a-b/#a
+a.o
+b/ a
+src/a⟨20⟩
+~/!a
+--- expect
+! a-b/ ⇐ .gitignore:3:!/**b
+! b/ ⇐ .gitignore:3:!/**b
+### prefix-135
+config before-2.52
+--- .gitignore
+/a **/*/b
+a**b
+ab/x/a*/**/b/
+/ab**/*/
+--- tree
+.c
+a /c
+ab
+c
+--- expect
+I ab ⇐ .gitignore:2:a**b
+### prefix-136
+config before-2.52
+--- .gitignore
+/ab?/**
+--- tree
+\/a /#a
+a-b/-/a-b
+c
+~/a\b
+--- expect
+### prefix-137
+config before-2.52
+--- .gitignore
+a\b/
+--- tree
+*/a-b/!a/!a
+\/b
+]/a.o
+a /-/ a
+x.C/A/a\b/x.c
+x.C/[ab]/[ab]
+x.c/ba/AB
+--- expect
+### prefix-138
+config before-2.52
+--- .gitignore
+!a.o/a-b*/**
+c*/**/**
+--- tree
+#/ab
+.x
+[ab]/*/ab/#
+[ab]/c/a.o
+a-b
+aB/[ab]/#a
+a\b/k.o/x.c
+--- expect
+### prefix-139
+config before-2.52
+--- .gitignore
+/ a/[[:bogus:]]/
+/k.o*a
+k.o**?
+!a/*?/[!a]/
+--- tree
+ a/x.C
+A/k.o
+aB
+c/x.C/#/\
+k.o/!a/x.C
+--- expect
+### prefix-140
+config before-2.52
+--- .gitignore
+!A/src*/b
+\?/[]a]/\
+/[A-Z]/[[:space:]]
+--- tree
+A
+[ab]/^/*/ a
+k.o/.c
+src
+x?/]
+--- expect
+### prefix-141
+config before-2.52
+--- .gitignore
+!/k.o[ab]/**
+--- tree
+AB
+]/build/x?/~
+aB/.x/*/!a
+aB/\/a
+c/x.c
+k.o/x.C
+x?
+--- expect
+### prefix-142
+config before-2.52
+--- .gitignore
+/a[ab]a
+\!#a
+~*/
+!.c/a *b
+--- tree
+!/a-b
+#a/b/ab
+A/build/\
+A/k.o/^/A
+a /b/a/\
+a\b/x.C/^
+ba/a /AB/x?
+k.o/c/~
+x.c/.c
+x.c/k.o/AB/a
+--- expect
+### prefix-143
+config before-2.52
+--- .gitignore
+#a/a*/**a
+!build//a/b***
+--- tree
+#a
+^/x.c
+a-b
+a.o/build
+--- expect
+### prefix-144
+config before-2.52
+--- .gitignore
+!x.C/a*/build/
+!*/a-b**/
+! a*/**/x.C
+--- tree
+!a/-
+#a
+*
+]/AB
+^
+a-b/~/!a/build
+c
+x.C/ a/c
+x.c/a⟨20⟩
+x.c/x.c
+~/[ab]/\/a
+--- expect
+### prefix-145
+config before-2.52
+--- .gitignore
+build**
+#/ab*/**/**
+!
+build?a
+build***a/
+--- tree
+#/a
+#/src/build/]
+#a/#a/\/#
+a⟨20⟩
+a/x.c
+aB/!
+c
+--- expect
+I #/src/build/ ⇐ .gitignore:1:build**
+I #/src/build/] ⇐ .gitignore:1:build**
+### prefix-146
+config before-2.52
+--- .gitignore
+k.o**/
+!*/!
+--- tree
+#/a.o
+\/~
+ab/#/!/a
+ba/ a
+build/b
+k.o/]
+src/^
+--- expect
+I k.o/ ⇐ .gitignore:1:k.o**/
+I k.o/] ⇐ .gitignore:1:k.o**/
+### prefix-147
+config before-2.52
+--- .gitignore
+\*b
+--- tree
+!/\/a
+#
+.c
+AB/A/AB
+[ab]/a
+a\b/ab/a-b/a\b
+c
+k.o/A/ a/#
+k.o/AB/a
+x.C
+--- expect
+### prefix-148
+config before-2.52
+--- .gitignore
+#\*/AB/**⟨20⟩⟨20⟩
+--- tree
+-/.c
+.x/AB/ab/ a
+.x/\/AB/b
+B/aB/[ab]
+[ab]/k.o/AB
+^/build
+a-b/\/#/AB
+a.o
+ab
+x.C
+--- expect
+### prefix-149
+config before-2.52
+--- .gitignore
+.x***a
+/ab**/a
+src/.x**/b
+/-**/*/**
+--- tree
+ a
+.x/a
+^/[ab]/ a
+a⟨20⟩
+a-b/-
+a.o
+c
+src/!a/.c/x?
+x.C/~
+--- expect
+### prefix-150
+config before-2.52
+--- .gitignore
+x.c?
+![^a]/ a
+--- tree
+#a/#a/src
+-/ a/B
+A/x.c/x.c/B
+^/^
+aB/!/!/\
+--- expect
+! -/ a/ ⇐ .gitignore:2:![^a]/ a
+### prefix-151
+config before-2.52
+--- .gitignore
+x.C***/**
+]***/
+/x/a***
+--- tree
+#/build
+]
+a /-
+a-b
+x.C/^
+x?
+--- expect
+I x.C/ ⇐ .gitignore:1:x.C***/**
+I x.C/^ ⇐ .gitignore:1:x.C***/**
+### prefix-152
+config before-2.52
+--- .gitignore
+a\b/a\b[ab]/.c
+!\*/**/aB/
+!/a/b*/**/b/
+--- tree
+!a/x.c/a\b
+#/a\b/aB
+#/ab
+AB/x.c/.c
+\/.c
+\/src
+aB
+--- expect
+### prefix-153
+config before-2.52
+--- .gitignore
+\A/[[:]/\a
+!**//*.o
+--- tree
+#/*/!/A
+#a/[ab]/!a
+.c
+a⟨20⟩
+a-b/aB
+a/*/aB/.c
+b/aB/x.c/src
+ba/#
+x.c
+x?/aB/*
+--- expect
+### prefix-154
+config before-2.52
+--- .gitignore
+/k.o***b
+.c**/
+/~**?/
+--- tree
+!a/.x/-/.x
+-
+AB
+^
+a
+a.o/x?/ a/~
+c/x.c/^/c
+k.o/ab/AB/!
+x.c/*
+~/.c/a/a
+--- expect
+I ~/.c/ ⇐ .gitignore:2:.c**/
+I ~/.c/a/ ⇐ .gitignore:2:.c**/
+I ~/.c/a/a ⇐ .gitignore:2:.c**/
+### prefix-155
+config before-2.52
+--- .gitignore
+# c
+/ab[ab]*
+![A-Z]
+--- tree
+#/x?
+.x
+a\b
+c
+--- expect
+### prefix-156
+config before-2.52
+--- .gitignore
+**b/
+--- tree
+ a
+*/b/^/B
+.x/~/^
+]
+b/c/\
+build/]/\
+c
+--- expect
+I */b/ ⇐ .gitignore:1:**b/
+I */b/^/ ⇐ .gitignore:1:**b/
+I */b/^/B ⇐ .gitignore:1:**b/
+I b/ ⇐ .gitignore:1:**b/
+I b/c/ ⇐ .gitignore:1:**b/
+I b/c/\ ⇐ .gitignore:1:**b/
+### prefix-157
+config before-2.52
+--- .gitignore
+]/src
+]/-/\?
+/B*/b
+--- tree
+#a/*/]
+*/b/a / a
+-/#a/x?
+.x/#a/AB
+AB/k.o
+B/.x
+a/#a/c/\
+aB
+src
+x?
+~/!a
+--- expect
+### prefix-158
+config before-2.52
+--- .gitignore
+a***/^/
+--- tree
+.x/]/a.o
+.x/^/x.C/b
+^/.c/#a/x?
+b/x.c/a/^
+ba/[ab]
+--- expect
+### prefix-159
+config before-2.52
+--- .gitignore
+/c[ab]/b
+/x.c**a
+--- tree
+AB/A/.x
+AB/~/x.c
+b
+c/.x/[ab]
+c/]/#/ a
+src/.x/x.c/~
+--- expect
+### prefix-160
+config before-2.52
+--- .gitignore
+a\b//[ab]?/b/
+[ab]*
+[[:upper:]]/
+--- tree
+-
+A
+[ab]/a.o/c/a-b
+\/*/a\b/[ab]
+^/#a
+a⟨20⟩
+a.o
+a\b/k.o
+src/\/ab
+--- expect
+I [ab]/a.o/ ⇐ .gitignore:2:[ab]*
+I [ab]/a.o/c/ ⇐ .gitignore:2:[ab]*
+I [ab]/a.o/c/a-b ⇐ .gitignore:2:[ab]*
+I \/*/a\b/ ⇐ .gitignore:2:[ab]*
+I \/*/a\b/[ab] ⇐ .gitignore:2:[ab]*
+I a⟨20⟩ ⇐ .gitignore:2:[ab]*
+I a.o ⇐ .gitignore:2:[ab]*
+I a\b/ ⇐ .gitignore:2:[ab]*
+I a\b/k.o ⇐ .gitignore:2:[ab]*
+I src/\/ab ⇐ .gitignore:2:[ab]*
+### prefix-161
+config before-2.52
+--- .gitignore
+!a[ab]/b
+[A-Z]/.x//**
+ab?a
+--- tree
+#a/k.o
+*
+-
+.x
+B/^
+\/#a/#a
+a\b/a.o/x.c
+ab
+--- expect
+### prefix-162
+config before-2.52
+--- .gitignore
+!x/a*/**/b
+!*/**a
+--- tree
+#
+-/!
+B/#a
+c/a\b
+k.o/ a
+--- expect
+! B/#a ⇐ .gitignore:2:!*/**a
+! k.o/ a ⇐ .gitignore:2:!*/**a
+### prefix-163
+config before-2.52
+--- .gitignore
+ba**//**
+**/!/**
+ab
+--- tree
+#a/ a/ a
+#a/-
+#a/~/a /ba
+-
+[ab]
+ab/b
+build/*/!
+src
+--- expect
+I ab/ ⇐ .gitignore:3:ab
+I ab/b ⇐ .gitignore:3:ab
+### prefix-164
+config before-2.52
+--- .gitignore
+c/
+b*b
+a /b**/**
+--- tree
+#
+#a/[ab]/ba/a
+.c
+B
+a-b
+a\b/a /aB/.c
+ab/\/b/AB
+~/c/a\b
+--- expect
+I ~/c/ ⇐ .gitignore:1:c/
+I ~/c/a\b ⇐ .gitignore:1:c/
+### prefix-165
+config before-2.52
+--- .gitignore
+!*.o
+!
+--- tree
+#/k.o/b/a⟨20⟩
+#a
+-/~
+A/a-b/a\b
+AB/.x
+AB/a /-/a⟨20⟩
+\/!a
+ab/-
+x.C/^/x.C
+--- expect
+! #/k.o/ ⇐ .gitignore:1:!*.o
+### prefix-166
+config before-2.52
+--- .gitignore
+!/!**//**
+.c/
+!build
+a-b**?/.c/
+--- tree
+#a/!a
+AB
+[ab]/a /a-b/!
+^
+a /c/[ab]
+a.o/a\b/]
+aB/.c/aB
+aB/k.o
+x.c/\/#a/a
+--- expect
+I aB/.c/ ⇐ .gitignore:2:.c/
+I aB/.c/aB ⇐ .gitignore:2:.c/
+### prefix-167
+config before-2.52
+--- .gitignore
+#/~**b/
+--- tree
+*/AB
+-/#a
+]/#a/build
+a
+a-b/.c/~/ a
+c/#/#/a\b
+k.o/aB
+x.C/.c
+~
+--- expect
+### prefix-168
+config before-2.52
+--- .gitignore
+!/***/AB
+x/a**/*
+x?*/**/
+--- tree
+#a/AB
+*/x.c
+src/x?/[ab]/!a
+x.c
+--- expect
+! #a/AB ⇐ .gitignore:1:!/***/AB
+### prefix-169
+config before-2.52
+--- .gitignore
+/-[ab]/**
+a*
+.c[ab]/**
+--- tree
+!a
+-/c/.c/x.c
+.c/c
+ab/#a
+b/ba
+ba/a/#a
+k.o
+--- expect
+I ab/ ⇐ .gitignore:2:a*
+I ab/#a ⇐ .gitignore:2:a*
+I ba/a/ ⇐ .gitignore:2:a*
+I ba/a/#a ⇐ .gitignore:2:a*
+### prefix-170
+config before-2.52
+--- .gitignore
+!b***a
+--- tree
+!a/ab
+-
+.c/[ab]/ a
+[ab]/x?/x.C/a
+a-b/*/a\b/.c
+a/a-b
+a\b
+ab/x?/b/b
+build/x?
+x.C/a-b
+--- expect
+### prefix-171
+config before-2.52
+--- .gitignore
+!/
+!src/src/[[:upper:]]
+!/***
+--- tree
+#a/*/#/a.o
+#a/src/x.C/!a
+.c/-/B/]
+AB
+b
+--- expect
+! #a/ ⇐ .gitignore:3:!/***
+! #a/*/ ⇐ .gitignore:3:!/***
+! #a/*/#/ ⇐ .gitignore:3:!/***
+! #a/*/#/a.o ⇐ .gitignore:3:!/***
+! #a/src/ ⇐ .gitignore:3:!/***
+! #a/src/x.C/ ⇐ .gitignore:3:!/***
+! #a/src/x.C/!a ⇐ .gitignore:3:!/***
+! .c/ ⇐ .gitignore:3:!/***
+! .c/-/ ⇐ .gitignore:3:!/***
+! .c/-/B/ ⇐ .gitignore:3:!/***
+! .c/-/B/] ⇐ .gitignore:3:!/***
+! .gitignore ⇐ .gitignore:3:!/***
+! AB ⇐ .gitignore:3:!/***
+! b ⇐ .gitignore:3:!/***
+### prefix-172
+config before-2.52
+--- .gitignore
+!.x/**
+x.C**?b
+!c?
+--- tree
+!
+!a
+.x
+a /A/ab/build
+a.o
+b/ a/aB/k.o
+build
+c/build/]/B
+c/x.C/a-b/]
+--- expect
+### prefix-173
+config before-2.52
+--- .gitignore
+/!a**?a
+a/!a**/*/
+.x/ab**/
+--- tree
+!
+B/.x/~/aB
+[ab]/!a/x?/!a
+\
+a/*/aB
+src
+--- expect
+### prefix-174
+config before-2.52
+--- .gitignore
+/aB**?b
+!/[!]]
+--- tree
+ a
+!/*/\
+!/*/a.o/a
+A/*
+[ab]
+aB/k.o/x?
+k.o
+--- expect
+! !/ ⇐ .gitignore:2:!/[!]]
+! A/ ⇐ .gitignore:2:!/[!]]
+### prefix-175
+config before-2.52
+--- .gitignore
+a**/*/b
+ \[
+ a*/***
+**/**b/
+--- tree
+ a
+.c
+AB/*
+B/k.o/]
+[ab]/B/x?/#a
+a-b/.x/build
+a-b/a /#/^
+a\b/~
+src/.x
+x.C
+~/.c/k.o
+--- expect
+I a-b/ ⇐ .gitignore:4:**/**b/
+I a-b/.x/ ⇐ .gitignore:4:**/**b/
+I a-b/.x/build ⇐ .gitignore:4:**/**b/
+I a-b/a / ⇐ .gitignore:4:**/**b/
+I a-b/a /#/ ⇐ .gitignore:4:**/**b/
+I a-b/a /#/^ ⇐ .gitignore:4:**/**b/
+I a\b/ ⇐ .gitignore:4:**/**b/
+I a\b/~ ⇐ .gitignore:4:**/**b/
+### prefix-176
+config before-2.52
+--- .gitignore
+-*/**/
+--- tree
+!
+-/ab/k.o
+.c/A
+\/ba
+a /~
+a-b/a-b
+aB
+c/x.C/.x
+~/#a
+--- expect
+I -/ab/ ⇐ .gitignore:1:-*/**/
+I -/ab/k.o ⇐ .gitignore:1:-*/**/
+### prefix-177
+config before-2.52
+--- .gitignore
+x/a**/a
+--- tree
+#/build
+-/^/B
+.c/build/*/[ab]
+A/aB
+]/b/aB
+a⟨20⟩
+a.o/a/*
+ab/-/B
+src/b
+x.C
+~/^/-/[ab]
+--- expect
+### prefix-178
+config before-2.52
+--- .gitignore
+ab***
+a.o/ab**///
+--- tree
+!
+B/*
+a
+aB/ab/x.c/!
+b/ba/a.o/~
+ba/\
+--- expect
+I aB/ab/ ⇐ .gitignore:1:ab***
+I aB/ab/x.c/ ⇐ .gitignore:1:ab***
+I aB/ab/x.c/! ⇐ .gitignore:1:ab***
+### prefix-179
+config before-2.52
+--- .gitignore
+!/build[ab]
+/A**/b
+!b**b
+A[ab]*
+--- tree
+!/a.o
+.x
+A/build/x.C
+AB/AB/b/\
+]/#a/~/ a
+b/.c/!
+b/x?
+c/x?
+x.C/#/AB
+x?
+~/x.c
+--- expect
+I AB/AB/b/ ⇐ .gitignore:2:/A**/b
+I AB/AB/b/\ ⇐ .gitignore:2:/A**/b
+### prefix-180
+config before-2.52
+--- .gitignore
+build/\
+!\
+!/^[ab]a
+--- tree
+#
+[ab]/x.C
+\/a⟨20⟩
+^
+a
+x?/!
+--- expect
+### prefix-181
+config before-2.52
+--- .gitignore
+/\**
+ab/-*/**/**/
+a***
+--- tree
+#a/!a/\/ab
+-
+.c
+]/A
+a
+aB
+ab
+--- expect
+I #a/!a/\/ab ⇐ .gitignore:3:a***
+I a ⇐ .gitignore:3:a***
+I aB ⇐ .gitignore:3:a***
+I ab ⇐ .gitignore:3:a***
+### prefix-182
+config before-2.52
+--- .gitignore
+!a[ab]a
+AB**//!
+!#**?/**
+--- tree
+ a/~/*/!
+AB/src
+[ab]/a/ba/x.C
+\/!a
+\/a-b/build
+a
+a /*
+aB/src/#/c
+ba/a.o
+src
+~/\/^
+--- expect
+### prefix-183
+config before-2.52
+--- .gitignore
+a/b**?b
+/x/a**//
+--- tree
+!a/a\b
+B
+\/x.C
+a.o/ab
+x.C/x?
+--- expect
+### prefix-184
+config before-2.52
+--- .gitignore
+\*/**/**/
+/ab***a/
+\**a
+--- tree
+AB/#
+\/.c/x?
+a-b
+a/a
+ab/^/^
+~
+--- expect
+### prefix-185
+config before-2.52
+--- .gitignore
+\a/*A*/\[
+AB**/*a
+--- tree
+ a
+.c/a⟨20⟩
+^/a\b/!/[ab]
+a-b/^
+aB/^/ a/]
+a\b/AB
+k.o
+x?/x.c
+--- expect
+### prefix-186
+config before-2.52
+--- .gitignore
+***//**/
+!a/b**//
+--- tree
+!a/A
+*/^/!/~
+.x/-
+AB/!
+AB/^/ a/x.C
+ab/c
+c/#a
+x?/B
+--- expect
+### prefix-187
+config before-2.52
+--- .gitignore
+^//ba*b
+--- tree
+!/\/A
+*/A
+.c
+^
+a/\/ab/-
+ab/build/#a
+b/[ab]
+x?/ba/.x
+--- expect
+### prefix-188
+config before-2.52
+--- .gitignore
+!/!a/[a\-c]
+#a⟨20⟩
+--- tree
+!a/.c
+A
+]
+a
+a⟨20⟩
+ba
+c
+x.C
+--- expect
+### prefix-189
+config before-2.52
+--- .gitignore
+!**b
+--- tree
+#/a\b/a-b
+a.o/^
+aB/#
+c
+x.C
+--- expect
+! #/a\b/ ⇐ .gitignore:1:!**b
+! #/a\b/a-b ⇐ .gitignore:1:!**b
+### prefix-190
+config before-2.52
+--- .gitignore
+[a\-c]/a\⟨20⟩
+!/
+[ab]*/**/^/
+--- tree
+AB/a\b/!
+[ab]/AB/^
+ab
+k.o
+src
+~/AB
+--- expect
+### prefix-191
+config before-2.52
+--- .gitignore
+a\b**?/**/
+--- tree
+a/a\b
+build/ a
+c/.x/c/[ab]
+k.o/^/\
+~/[ab]/src
+--- expect
+### prefix-192
+config before-2.52
+--- .gitignore
+\*/***
+!/build
+/[[:alpha:]]
+!\?
+--- tree
+!/c
+!a
+AB
+a/aB
+a\b/\/AB
+ab/ a/!/a⟨20⟩
+--- expect
+I a/ ⇐ .gitignore:3:/[[:alpha:]]
+I a/aB ⇐ .gitignore:3:/[[:alpha:]]
+### prefix-193
+config before-2.52
+--- .gitignore
+src[ab]b/
+ab**//
+--- tree
+.c/^
+B/]/src/*
+[ab]
+]/^
+a.o/!
+b/src
+build/[ab]/ a
+x.C
+~/]/ a/!a
+--- expect
+### prefix-194
+config before-2.52
+--- .gitignore
+a\b?/**
+/]**a
+--- tree
+#
+-/ a
+.c/x.C/build
+]
+^
+a/a\b/ a/src
+aB/^/]
+build/ a
+src/a.o/x.C
+--- expect
+### prefix-195
+config before-2.52
+--- .gitignore
+-?a
+^**/*a
+/build*
+x/a**//**/
+--- tree
+#a/B/A
+-/build/-/!
+^
+ba/[ab]
+--- expect
+### prefix-196
+config before-2.52
+--- .gitignore
+/k.o**/b
+--- tree
+*/build
+A/ba
+AB/a-b
+a.o/x?
+a/a\b
+ba/a\b/k.o
+--- expect
+### prefix-197
+config before-2.52
+--- .gitignore
+]//^**/a\b
+a**/**/
+ba//a**/*//
+!?/c/build
+--- tree
+ a/*
+]/^/ab/ a
+a\b/ba
+b/c
+b/~
+build/a
+~/x?/!a
+--- expect
+I a\b/ ⇐ .gitignore:2:a**/**/
+I a\b/ba ⇐ .gitignore:2:a**/**/
+### prefix-198
+config before-2.52
+--- .gitignore
+a ***b
+.c*/**/b
+--- tree
+.x/x.C/x.C
+\/AB
+]
+a /!/AB/src
+a\b/~/ba
+k.o/.c
+k.o/c
+--- expect
+### prefix-199
+config before-2.52
+--- .gitignore
+x?/*?/**
+x/a?b
+ab**?/**
+k.o/a***b
+--- tree
+*
+ab
+k.o/k.o
+x?
+--- expect
+### prefix-200
+config before-2.52
+--- .gitignore
+A/.c**?*/
+#!a\b/\
+--- tree
+!
+!a
+.c/a\b/x.C/x?
+B/]
+[ab]
+\/!/[ab]
+]/c
+aB/#a/ab/A
+a\b/build
+build
+c/.c
+~/k.o
+--- expect
+### prefix-201
+config before-2.52
+--- .gitignore
+aB
+!/[a\-c]/x?/a /
+!a/a***/**
+--- tree
+A/!a/aB/x.C
+build
+src/#/A/a
+x?/a/^/a⟨20⟩
+~/!a
+--- expect
+I A/!a/aB/ ⇐ .gitignore:1:aB
+I A/!a/aB/x.C ⇐ .gitignore:1:aB
+### prefix-202
+config before-2.52
+--- .gitignore
+!/.x[ab]/b
+/AB*/AB
+--- tree
+#a/aB/build/build
+.x/aB/ a/a\b
+AB/]
+a
+--- expect
+### prefix-203
+config before-2.52
+--- .gitignore
+ab**
+ab***//
+--- tree
+ a/*
+#a/!a/~
+*/-/#
+^
+a⟨20⟩
+a.o
+aB/k.o/a.o
+ab/!a/AB
+--- expect
+I ab/ ⇐ .gitignore:2:ab***//
+I ab/!a/ ⇐ .gitignore:2:ab***//
+I ab/!a/AB ⇐ .gitignore:2:ab***//
+### prefix-204
+config before-2.52
+--- .gitignore
+a**?*
+\!**b/
+build/!a**?/k.o/
+--- tree
+ a
+-/B
+^/-/!a
+^/ba
+aB
+build/k.o/k.o
+x.c/!
+x.c/.c
+x.c/k.o
+--- expect
+I aB ⇐ .gitignore:1:a**?*
+### prefix-205
+config before-2.52
+--- .gitignore
+/a.o**/a
+/[a-]/a\b
+!x.c*
+--- tree
+ a/aB
+[ab]/A/[ab]
+a.o/a\b
+x.c/#a
+--- expect
+! x.c/ ⇐ .gitignore:3:!x.c*
+### prefix-206
+config before-2.52
+--- .gitignore
+a[ab]a
+!.c/b
+--- tree
+!a/~/^/!a
+#
+A
+AB/-
+AB/.c/ab/c
+a⟨20⟩
+~/x.c/ a
+--- expect
+### prefix-207
+config before-2.52
+--- .gitignore
+!x/a[ab]//
+build**//b
+--- tree
+!a
+a⟨20⟩
+b
+src/build/a-b/#
+x?/!/~/.c
+--- expect
+### prefix-208
+config before-2.52
+--- .gitignore
+*/
+b/ab[ab]/**/
+/a.o**?/
+--- tree
+*
+.c/*
+A/ a/.c/ a
+B/A
+\/b
+a-b/*/a.o
+--- expect
+I .c/ ⇐ .gitignore:1:*/
+I .c/* ⇐ .gitignore:1:*/
+I A/ ⇐ .gitignore:1:*/
+I A/ a/ ⇐ .gitignore:1:*/
+I A/ a/.c/ ⇐ .gitignore:1:*/
+I A/ a/.c/ a ⇐ .gitignore:1:*/
+I B/ ⇐ .gitignore:1:*/
+I B/A ⇐ .gitignore:1:*/
+I \/ ⇐ .gitignore:1:*/
+I \/b ⇐ .gitignore:1:*/
+I a-b/ ⇐ .gitignore:1:*/
+I a-b/*/ ⇐ .gitignore:1:*/
+I a-b/*/a.o ⇐ .gitignore:1:*/
+### prefix-209
+config before-2.52
+--- .gitignore
+/.c
+!/!/B/
+B[ab]*/
+/a **?/
+--- tree
+!/!
+#/!/B
+#a
+-
+a / a
+a /src
+k.o/.c
+--- expect
+### prefix-210
+config before-2.52
+--- .gitignore
+x?**/a
+*?*
+!/a.o**/*
+!b//**b
+--- tree
+#a/b/~/!
+#a/~
+*
+-/*
+A/x?
+^/!
+a.o
+x.C
+--- expect
+I #a/ ⇐ .gitignore:2:*?*
+I #a/b/ ⇐ .gitignore:2:*?*
+I #a/b/~/ ⇐ .gitignore:2:*?*
+I #a/b/~/! ⇐ .gitignore:2:*?*
+I #a/~ ⇐ .gitignore:2:*?*
+I * ⇐ .gitignore:2:*?*
+I -/ ⇐ .gitignore:2:*?*
+I -/* ⇐ .gitignore:2:*?*
+I .gitignore ⇐ .gitignore:2:*?*
+I A/ ⇐ .gitignore:2:*?*
+I A/x? ⇐ .gitignore:2:*?*
+I ^/ ⇐ .gitignore:2:*?*
+I ^/! ⇐ .gitignore:2:*?*
+! a.o ⇐ .gitignore:3:!/a.o**/*
+I x.C ⇐ .gitignore:2:*?*
+### prefix-211
+config before-2.52
+--- .gitignore
+!\/x.C/**
+![ab]/^/
+a-b/*/\[/
+x?/!a
+--- tree
+*
+-/ a
+[ab]/.c/^/x.C
+\/x?/ a/x.c
+a-b
+x.c
+--- expect
+### prefix-212
+config before-2.52
+--- .gitignore
+/A/\\/
+!/aB*/**b
+.c/\*
+!-**/
+--- tree
+!/]/]
+-/*
+B/*/aB/x.c
+\
+]
+a⟨20⟩
+ba/x?
+c
+src/.x
+src/build
+--- expect
+! -/ ⇐ .gitignore:4:!-**/
+### prefix-213
+config before-2.52
+--- .gitignore
+!/#?a/
+x?/a?*
+[ab]*/**/**
+--- tree
+!a
+#/#/x.C/A
+#a/k.o
+-
+B
+[ab]
+\/ a
+^
+a/a-b
+ba/#
+x?/~/ a/-
+--- expect
+I a/a-b ⇐ .gitignore:3:[ab]*/**/**
+I ba/# ⇐ .gitignore:3:[ab]*/**/**
+### prefix-214
+config before-2.52
+--- .gitignore
+a**
+\/a**
+!/A[ab]*/
+/[[:space:]]
+--- tree
+*/]
+^
+a /A/ba/]
+a /a-b
+a/ a/ba
+--- expect
+I a/ ⇐ .gitignore:1:a**
+I a / ⇐ .gitignore:1:a**
+I a /A/ ⇐ .gitignore:1:a**
+I a /A/ba/ ⇐ .gitignore:1:a**
+I a /A/ba/] ⇐ .gitignore:1:a**
+I a /a-b ⇐ .gitignore:1:a**
+I a/ a/ ⇐ .gitignore:1:a**
+I a/ a/ba ⇐ .gitignore:1:a**
+### prefix-215
+config before-2.52
+--- .gitignore
+c****
+ab[ab]/a
+k.o**/*
+--- tree
+#a
+*/.x
+*/~
+-/!/a/k.o
+]/.x/ a/x.c
+a-b/a.o
+a/]/[ab]
+ab
+c/c
+k.o/build
+x?/x.C/a-b/a\b
+--- expect
+I c/ ⇐ .gitignore:1:c****
+I c/c ⇐ .gitignore:1:c****
+I k.o/ ⇐ .gitignore:3:k.o**/*
+I k.o/build ⇐ .gitignore:3:k.o**/*
+### prefix-216
+config before-2.52
+--- .gitignore
+a**/
+[[:alpha:]
+/x/a**?/-
+--- tree
+ a
+#/~
+*/aB/x.C
+-/x?
+AB/B/a
+--- expect
+I */aB/ ⇐ .gitignore:1:a**/
+I */aB/x.C ⇐ .gitignore:1:a**/
+### prefix-217
+config before-2.52
+--- .gitignore
+/x/a***b/
+a/b[ab]
+x/a**/b/
+![a/
+--- tree
+#a/ba
+*/a.o/ba
+-
+a-b/B/src
+a.o/c/a-b
+build
+c/!a/ba
+--- expect
+### prefix-218
+config before-2.52
+--- .gitignore
+/a **/*/ab
+--- tree
+#/ a
+-/A/\/ab
+-/a /~/ba
+.x/ba/a\b
+A
+^
+ab
+b
+--- expect
+### prefix-219
+config before-2.52
+--- .gitignore
+!a-b***
+!?
+/a\b**/**
+--- tree
+ a
+a-b
+a\b/a-b/a\b/AB
+ab
+ba/!
+--- expect
+! a-b ⇐ .gitignore:1:!a-b***
+! a\b/a-b/ ⇐ .gitignore:1:!a-b***
+! ba/! ⇐ .gitignore:2:!?
+### prefix-220
+config before-2.52
+--- .gitignore
+/x/a*/**
+--- tree
+.c/c/AB/!a
+B/AB/#
+a
+x.c/ba
+--- expect
+### prefix-221
+config before-2.52
+--- .gitignore
+!ba[ab]/**
+!a**/a/
+ *.C/.c
+--- tree
+#a/\
+A/a⟨20⟩
+AB
+^
+a /ba
+a.o
+aB/a\b
+aB/c/c/a.o
+ba
+--- expect
+### prefix-222
+config before-2.52
+--- .gitignore
+!]**?*
+build*
+ab/src
+--- tree
+!/build/aB/src
+#/k.o
+#a/ab/A
+A/c
+B/x?
+]/k.o
+a.o/-
+c/]
+k.o/a-b/\/#
+k.o/x?/#a/k.o
+--- expect
+I !/build/ ⇐ .gitignore:2:build*
+I !/build/aB/ ⇐ .gitignore:2:build*
+I !/build/aB/src ⇐ .gitignore:2:build*
+### prefix-223
+config before-2.52
+--- .gitignore
+.c?
+[ab]*/***
+!x/a**/*
+--- tree
+!a/build/]
+#a/.x/x.c
+.c/~
+B/ab
+[ab]
+^/\
+aB/src/.c/a\b
+a\b
+c
+k.o/build
+x.c/a\b/ a
+--- expect
+I aB/src/ ⇐ .gitignore:2:[ab]*/***
+I aB/src/.c/ ⇐ .gitignore:2:[ab]*/***
+I aB/src/.c/a\b ⇐ .gitignore:2:[ab]*/***
+### prefix-224
+config before-2.52
+--- .gitignore
+#a**
+--- tree
+A/^
+^/a⟨20⟩
+a\b/~
+src/#a/c
+x.c/x?/A/c
+--- expect
+### prefix-225
+config before-2.52
+--- .gitignore
+a-b/a**?/b
+--- tree
+a-b
+a/c/#a
+a\b
+c
+x.c/.c
+~/B/.x
+--- expect
+### prefix-226
+config before-2.52
+--- .gitignore
+]/*/*
+#]/a\b
+/a\b***/k.o
+a\b[ab]/**
+--- tree
+*
+\/A
+]/k.o/ba
+a /build/c/b
+a-b/!
+aB/a.o/a\b
+ba/c
+--- expect
+I ]/k.o/ba ⇐ .gitignore:1:]/*/*
+### prefix-227
+config before-2.52
+--- .gitignore
+#\A
+--- tree
+!a/.x/*
+aB/x.c
+ab/aB
+b/a.o/a
+k.o/!/a\b
+--- expect
+### prefix-228
+config before-2.52
+--- .gitignore
+!/ba?/b/
+a-b**?a/
+!x.C[ab]/x.C
+/src/src/
+--- tree
+!/-/A
+-/a.o/a
+.x/ba
+B/x.c/a\b
+[ab]/a-b/a/\
+a.o/-
+x.C
+x?/AB/\
+--- expect
+### prefix-229
+config before-2.52
+--- .gitignore
+#/#a
+!/ab**//**
+--- tree
+#
+-/build/\
+a.o/x.c/#a
+b/\
+ba/src/A
+~/k.o
+--- expect
+### prefix-230
+config before-2.52
+--- .gitignore
+/c?
+--- tree
+#
+#a/~/ab
+AB/c
+\
+a/AB/b
+ab
+ba
+src/[ab]
+x.C
+--- expect
+### prefix-231
+config before-2.52
+--- .gitignore
+/
+/\*/build/^/
+/\A/[a\-c]/[!]]
+--- tree
+.c/ba
+a.o/a\b
+aB/[ab]
+build/a /^/ba
+x.c/AB
+--- expect
+### prefix-232
+config before-2.52
+--- .gitignore
+~[ab]a/
+--- tree
+ a/[ab]/A/~
+#/a.o
+\/b/x.C/x.C
+a-b/ab/]/x.C
+x?
+~/src
+--- expect
+### prefix-233
+config before-2.52
+--- .gitignore
+A/[ab]
+--- tree
+!/k.o/\
+!a/~/a
+[ab]/a⟨20⟩
+a-b
+aB
+a\b
+~/b/.c
+--- expect
+### prefix-234
+config before-2.52
+--- .gitignore
+!a/!/a\b
+!a
+/a**b
+--- tree
+B/b/\/b
+B/x?
+aB/]
+build
+x.c/!
+x?/.c
+x?/c/a\b
+--- expect
+### prefix-235
+config before-2.52
+--- .gitignore
+a
+!]//AB*/
+!/~*/
+/AB**/b
+--- tree
+.x
+A/a /k.o/a\b
+AB/*
+]/a-b
+a-b/*/ba
+ab/~/!/~
+~/~
+--- expect
+! ~/ ⇐ .gitignore:3:!/~*/
+### prefix-236
+config before-2.52
+--- .gitignore
+!a**b
+--- tree
+[ab]/ab
+^/a
+k.o
+~/\/b
+--- expect
+! [ab]/ab ⇐ .gitignore:1:!a**b
+### prefix-237
+config before-2.52
+--- .gitignore
+!\//#**/**/
+.c?b
+a-b***b/
+/[a-]/a**b/
+--- tree
+#
+*/c/AB
+.c/\/a-b
+.c/^/b
+B
+a /c/c
+src
+x.c/a
+x.c/c/src/x.C
+--- expect
+### prefix-238
+config before-2.52
+--- .gitignore
+!/a **/*
+ab//*[ab]/a\b
+**/[[:punct:]]
+--- tree
+ a
+#/*
+.c
+B/]/a\b/a.o
+a.o/\/.x
+a.o/x.c/ a
+ab/a⟨20⟩
+k.o
+src/*
+src/x.c/!/a\b
+x.c/a-b
+--- expect
+I #/ ⇐ .gitignore:3:**/[[:punct:]]
+I #/* ⇐ .gitignore:3:**/[[:punct:]]
+I B/]/ ⇐ .gitignore:3:**/[[:punct:]]
+I B/]/a\b/ ⇐ .gitignore:3:**/[[:punct:]]
+I B/]/a\b/a.o ⇐ .gitignore:3:**/[[:punct:]]
+I a.o/\/ ⇐ .gitignore:3:**/[[:punct:]]
+I a.o/\/.x ⇐ .gitignore:3:**/[[:punct:]]
+I src/* ⇐ .gitignore:3:**/[[:punct:]]
+I src/x.c/!/ ⇐ .gitignore:3:**/[[:punct:]]
+I src/x.c/!/a\b ⇐ .gitignore:3:**/[[:punct:]]
+### prefix-239
+config before-2.52
+--- .gitignore
+a\b/^?/]/
+!AB
+--- tree
+!/]/*/a.o
+!/a-b
+#a/AB/-/x.c
+*/~
+^/a\b
+c/B/A/a
+~/aB
+--- expect
+! #a/AB/ ⇐ .gitignore:2:!AB
+### prefix-240
+config before-2.52
+--- .gitignore
+!/*.C/?
+--- tree
+!
+!a
+#a
+-
+.c/A
+.c/ba/build
+[ab]
+aB
+a\b/x.C/src/!a
+b/*
+--- expect
+### prefix-241
+config before-2.52
+--- .gitignore
+!x/a?*
+/a**/**
+[]a]/ab
+--- tree
+ a/a.o/^
+#a/#a
+^/ab/.c
+a /x.C
+a-b/A
+a-b/b/ab
+ab/x.c
+--- expect
+I a / ⇐ .gitignore:2:/a**/**
+I a /x.C ⇐ .gitignore:2:/a**/**
+I a-b/ ⇐ .gitignore:2:/a**/**
+I a-b/A ⇐ .gitignore:2:/a**/**
+I a-b/b/ ⇐ .gitignore:2:/a**/**
+I a-b/b/ab ⇐ .gitignore:2:/a**/**
+I ab/ ⇐ .gitignore:2:/a**/**
+I ab/x.c ⇐ .gitignore:2:/a**/**
+### prefix-242
+config before-2.52
+--- .gitignore
+!a.o
+!.x/x/a?a
+x/a[ab]/b
+--- tree
+*/a.o
+A/.x
+a /*/~
+a-b/ba/\
+x.C
+x?
+--- expect
+! */a.o ⇐ .gitignore:1:!a.o
+### prefix-243
+config before-2.52
+--- .gitignore
+a**/ba
+a/b***/
+ a***
+x.C[ab]/**
+--- tree
+ a/a/#/[ab]
+#a/src/a-b/a\b
+a
+b/.x/[ab]
+ba/b/#/c
+x.C/src/a.o
+--- expect
+I  a/ ⇐ .gitignore:3: a***
+I  a/a/ ⇐ .gitignore:3: a***
+I  a/a/#/ ⇐ .gitignore:3: a***
+I  a/a/#/[ab] ⇐ .gitignore:3: a***
+### prefix-244
+config before-2.52
+--- .gitignore
+B*/**b
+!/B\⟨20⟩⟨20⟩
+]**/**
+--- tree
+ a/b
+B/a.o/c/.c
+B/a\b/x.C
+]/build/ a/A
+a
+ba/x.c
+x.C
+x.c/*/aB/-
+--- expect
+I B/a\b/ ⇐ .gitignore:1:B*/**b
+I B/a\b/x.C ⇐ .gitignore:1:B*/**b
+I ]/ ⇐ .gitignore:3:]**/**
+I ]/build/ ⇐ .gitignore:3:]**/**
+I ]/build/ a/ ⇐ .gitignore:3:]**/**
+I ]/build/ a/A ⇐ .gitignore:3:]**/**
+### prefix-245
+config before-2.52
+--- .gitignore
+**/ba
+--- tree
+-/*/!a/A
+]
+^/a.o/[ab]
+a-b/AB/x.C/\
+ba
+~/.x/ a
+--- expect
+I ba ⇐ .gitignore:1:**/ba
+### prefix-246
+config before-2.52
+--- .gitignore
+!*/b
+]****
+--- tree
+#a/build
+-/.x
+.x/-/\/#a
+a /~/]/ a
+aB
+ba/!
+--- expect
+I a /~/]/ ⇐ .gitignore:2:]****
+I a /~/]/ a ⇐ .gitignore:2:]****
+### prefix-247
+config before-2.52
+--- .gitignore
+/AB*/**a
+![ab]*/**/[ab]
+!a?/**
+/k.o/[ab]/a*
+--- tree
+\/B/AB
+aB
+a\b
+ab/k.o/[ab]/k.o
+~
+--- expect
+! ab/k.o/ ⇐ .gitignore:3:!a?/**
+! ab/k.o/[ab]/ ⇐ .gitignore:3:!a?/**
+! ab/k.o/[ab]/k.o ⇐ .gitignore:3:!a?/**
+### prefix-248
+config before-2.52
+--- .gitignore
+/aB**/*/**
+/*/
+--- tree
+#a/x?/ba
+AB
+B/#/!/*
+B/k.o/-
+^/a
+^/ab/ba/ba
+a⟨20⟩
+aB
+src/x.C
+--- expect
+I #a/ ⇐ .gitignore:2:/*/
+I #a/x?/ ⇐ .gitignore:2:/*/
+I #a/x?/ba ⇐ .gitignore:2:/*/
+I B/ ⇐ .gitignore:2:/*/
+I B/#/ ⇐ .gitignore:2:/*/
+I B/#/!/ ⇐ .gitignore:2:/*/
+I B/#/!/* ⇐ .gitignore:2:/*/
+I B/k.o/ ⇐ .gitignore:2:/*/
+I B/k.o/- ⇐ .gitignore:2:/*/
+I ^/ ⇐ .gitignore:2:/*/
+I ^/a ⇐ .gitignore:2:/*/
+I ^/ab/ ⇐ .gitignore:2:/*/
+I ^/ab/ba/ ⇐ .gitignore:2:/*/
+I ^/ab/ba/ba ⇐ .gitignore:2:/*/
+I src/ ⇐ .gitignore:2:/*/
+I src/x.C ⇐ .gitignore:2:/*/
+### prefix-249
+config before-2.52
+--- .gitignore
+/!a**/*/**/
+--- tree
+ a
+.c/#
+.c/b
+aB/aB/~
+x?/!a/-
+~/!a
+--- expect
+### prefix-250
+config before-2.52
+--- .gitignore
+!/a-b**//]
+\?/*
+!b**?/**
+--- tree
+!/#a/[ab]/a-b
+!/~/a-b
+#a/-/b/c
+#a/]
+-/a.o/B/b
+A
+]/AB
+^
+a-b
+build/~
+x.C/build/ a/B
+~/a⟨20⟩
+--- expect
+! build/~ ⇐ .gitignore:3:!b**?/**
+### prefix-251
+config before-2.52
+--- .gitignore
+^//\*/
+/
+/B**/**
+!a/b***
+--- tree
+!
+-/\
+A/^
+B/A/a
+aB
+--- expect
+I B/ ⇐ .gitignore:3:/B**/**
+I B/A/ ⇐ .gitignore:3:/B**/**
+I B/A/a ⇐ .gitignore:3:/B**/**
+### prefix-252
+config before-2.52
+--- .gitignore
+.x**/*
+--- tree
+.c/*/[ab]/a
+.x/#a
+B
+b/aB
+build/.c
+x.C/#
+--- expect
+I .x/ ⇐ .gitignore:1:.x**/*
+I .x/#a ⇐ .gitignore:1:.x**/*
+### prefix-253
+config before-2.52
+--- .gitignore
+a/b**
+[ab]/b
+--- tree
+#/[ab]
+.c/A/#a
+AB/#a
+[ab]/A/#
+]/aB
+a-b/a.o
+a-b/a\b
+ab
+b
+build/x.C/src
+k.o/b/^
+x.c/~/x.C/ba
+--- expect
+### prefix-254
+config before-2.52
+--- .gitignore
+^/[a\-c]\
+--- tree
+!a/AB
+#/^
+#a/[ab]/x?/]
+.x/]
+B
+a
+aB/~/x.c
+build
+src
+x.c/A/!/~
+--- expect
+### prefix-255
+config before-2.52
+--- .gitignore
+!-*/-/
+--- tree
+#a/]
+*
+.c/AB
+.c/[ab]
+A/.c/-
+AB/.c/[ab]/aB
+AB/b
+[ab]/!
+[ab]/a.o/]/a.o
+a/x?/#a
+x.C/-
+--- expect
+### prefix-256
+config before-2.52
+--- .gitignore
+x/a*/**a
+--- tree
+#a
+.c
+.x
+AB/^/.x
+^/ba
+src
+--- expect
+### prefix-257
+config before-2.52
+--- .gitignore
+a /^**/
+B*/**
+!/x/a***b
+/B**/
+--- tree
+!a/.x/build/a⟨20⟩
+B
+aB/a\b
+a\b/\/AB
+build/^
+build/a\b/c/.x
+x.c
+--- expect
+### prefix-258
+config before-2.52
+--- .gitignore
+a.o**//\/
+x/a?b
+!/B**?*
+[A-Z]/
+--- tree
+#/src
+B
+a\b
+ab
+src/\/AB/.c
+x.c/a.o
+--- expect
+### prefix-259
+config before-2.52
+--- .gitignore
+[[:space:]]
+x.C//#?/**
+a.o**/**
+#a/aB
+--- tree
+!a
+#a/aB/#
+*/x.C
+A/\
+a.o
+ba
+build/AB/~
+src
+--- expect
+I a.o ⇐ .gitignore:3:a.o**/**
+### prefix-260
+config before-2.52
+--- .gitignore
+k.o/**
+/a**/*/b/
+#*/b
+!**/*/b
+--- tree
+!/k.o/ a/.x
+#/]/a\b/src
+.x/a-b/ab
+a/a.o
+aB/a-b
+a\b/k.o/^/~
+k.o/src
+x.C/#
+--- expect
+I k.o/src ⇐ .gitignore:1:k.o/**
+### prefix-261
+config before-2.52
+--- .gitignore
+/[[:alpha:]]/*.c
+/c?/**
+--- tree
+#a
+AB/src/a/.x
+a-b
+a.o
+a/^/x.c
+a\b/a /]/~
+c/AB/\/a
+x.c/x?/c
+x?
+--- expect
+### prefix-262
+config before-2.52
+--- .gitignore
+/aB***/**
+][ab]/b
+B**/**
+ !\\/[[:upper:]]
+--- tree
+!/a
+#a
+.x/.c
+A/a\b/.x/A
+B/!a/ a/src
+a /src
+a.o
+a/a.o
+aB/a.o
+k.o/!
+~/]/c/!a
+~/a /k.o/!
+--- expect
+I B/ ⇐ .gitignore:3:B**/**
+I B/!a/ ⇐ .gitignore:3:B**/**
+I B/!a/ a/ ⇐ .gitignore:3:B**/**
+I B/!a/ a/src ⇐ .gitignore:3:B**/**
+I aB/ ⇐ .gitignore:1:/aB***/**
+I aB/a.o ⇐ .gitignore:1:/aB***/**
+### prefix-263
+config before-2.52
+--- .gitignore
+!B/*?*
+!a*/[ab]
+B/a\b*/***
+--- tree
+*/[ab]
+B
+[ab]
+]/A/a\b/k.o
+a-b/ a
+b/x?
+build
+src/[ab]
+x.c
+x?/k.o
+--- expect
+### prefix-264
+config before-2.52
+--- .gitignore
+!a**/**
+--- tree
+ a/]/B
+!
+!a
+AB/!
+]/aB
+aB/a
+x.c
+--- expect
+! aB/ ⇐ .gitignore:1:!a**/**
+! aB/a ⇐ .gitignore:1:!a**/**
+### prefix-265
+config before-2.52
+--- .gitignore
+/a[ab]/#a
+ab?a
+--- tree
+ a/.x/build/[ab]
+*/]
+.c/#a
+.x
+AB/#
+[ab]/ba
+\/*
+a /-/-/^
+aB/k.o/x.C
+k.o
+~/!/^
+--- expect
+### prefix-266
+config before-2.52
+--- .gitignore
+!c/[[:space:]]/a*
+!/#a/
+--- tree
+!a/.x/*/x.c
+[ab]/src/aB
+]/a-b/a
+a⟨20⟩
+a-b/a-b
+a\b/A
+ab
+c
+x.C/.c/ab/aB
+x?/~
+~/!/]
+--- expect
+### prefix-267
+config before-2.52
+--- .gitignore
+A/#a \⟨20⟩
+A/*?/**
+--- tree
+!a/!
+*/aB
+.x/#a/#/!a
+B/-
+a /.c
+a-b/k.o/!
+ba/#/.c
+x.c/-
+~/.c/a\b/A
+--- expect
+### prefix-268
+config before-2.52
+--- .gitignore
+/ba**/*/
+build**//b/
+/build**?
+--- tree
+ a/c
+!a/ab
+#/AB/AB
+a
+a /A/[ab]/A
+a /x.c
+ba
+build/\
+x?
+--- expect
+### prefix-269
+config before-2.52
+--- .gitignore
+build/[[:space:]]
+--- tree
+#/B/B/AB
+*
+-/a-b/~/*
+.c/c/ba
+.x/[ab]/-
+AB/k.o
+[ab]/build/ab/]
+a
+c
+--- expect
+### prefix-270
+config before-2.52
+--- .gitignore
+ab/a.o*/**a
+![!a]/
+⟨20⟩⟨20⟩⟨20⟩
+--- tree
+ a/!
+.c
+\/!
+a.o/ab/x.c/ab
+b/.c
+c/!/a\b/a⟨20⟩
+~/[ab]
+--- expect
+! \/ ⇐ .gitignore:2:![!a]/
+! b/ ⇐ .gitignore:2:![!a]/
+! c/ ⇐ .gitignore:2:![!a]/
+! c/!/ ⇐ .gitignore:2:![!a]/
+! ~/ ⇐ .gitignore:2:![!a]/
+### prefix-271
+config before-2.52
+--- .gitignore
+!src/src/**
+a-b/^**/
+/[ab]?
+--- tree
+*/!a/[ab]/a
+*/a.o/a.o
+\/x.c
+^/.c/\/a-b
+ab
+src/*
+~/k.o
+--- expect
+I ab ⇐ .gitignore:3:/[ab]?
+### prefix-272
+config before-2.52
+--- .gitignore
+ / a/a*/c
+k.o
+ a*/k.o
+/ a**?/b
+--- tree
+*/AB
+-
+.x/x.c/ a
+^
+c/a/.c/x?
+k.o/.x/k.o/x?
+x.c/build
+--- expect
+I k.o/ ⇐ .gitignore:2:k.o
+I k.o/.x/ ⇐ .gitignore:2:k.o
+I k.o/.x/k.o/ ⇐ .gitignore:2:k.o
+I k.o/.x/k.o/x? ⇐ .gitignore:2:k.o
+### prefix-273
+config before-2.52
+--- .gitignore
+AB/!a**//a⟨20⟩
+A//!a**/*a/
+--- tree
+*/.c/b/a.o
+-/build/!a/#a
+[ab]/AB/ab/!
+]/A
+a-b/a /aB/A
+k.o/!a
+x.C
+--- expect
+### prefix-274
+config before-2.52
+--- .gitignore
+!A
+!ab***/
+!/c/a-b
+!build***/b
+--- tree
+!/a\b
+-/src/x.C/src
+^
+a-b/[ab]
+a.o/aB/^
+a.o/a\b
+a\b/^/B/ba
+ba
+c
+k.o/[ab]/build
+--- expect
+### prefix-275
+config before-2.52
+--- .gitignore
+x.C****
+!/
+--- tree
+!/a-b/x?/\
+aB/ba
+a\b/c/-/ab
+src/.c/a-b
+x.C
+--- expect
+I x.C ⇐ .gitignore:1:x.C****
+### prefix-276
+config before-2.52
+--- .gitignore
+a**?/**
+--- tree
+ a/#/.x/a-b
+#
+-/#/ab/.x
+ab/ba/a
+src/a
+x.C
+x?/ba/#/#
+--- expect
+I ab/ba/ ⇐ .gitignore:1:a**?/**
+I ab/ba/a ⇐ .gitignore:1:a**?/**
+### prefix-277
+config before-2.52
+--- .gitignore
+/ a**/*/b
+!*//c***b
+x/a***/**
+/aB****/
+--- tree
+ a
+.x/*
+.x/x.c/A/~
+.x/~/c/aB
+[ab]/a-b/a⟨20⟩
+^
+a-b/a/#a
+ba/A
+k.o/.c/!
+x.c/^/ba/a\b
+~
+--- expect
+### prefix-278
+config before-2.52
+--- .gitignore
+b?/b
+#*/**/AB
+-/-/*b
+/AB***/**/
+--- tree
+#/k.o/b
+-/a\b
+AB
+a/.c
+b
+c/*
+c/\/x.C
+--- expect
+### prefix-279
+config before-2.52
+--- .gitignore
+-*/**/B
+-**?/ba
+src**/*/
+\\/
+--- tree
+ a
+#
+-/b/[ab]/~
+B/ba/A
+c/build
+src/A
+--- expect
+I src/ ⇐ .gitignore:3:src**/*/
+I src/A ⇐ .gitignore:3:src**/*/
+### prefix-280
+config before-2.52
+--- .gitignore
+~**?/b
+!/~***
+!/!**//B/
+--- tree
+!/#/\
+[ab]/b
+\/B
+]
+a.o/c
+~
+--- expect
+! ~ ⇐ .gitignore:2:!/~***
+### prefix-281
+config before-2.52
+--- .gitignore
+build/a-b**?a/
+--- tree
+ a/-
+#a/#
+-/ a/x.C
+-/x.c/^/x?
+b
+build/.x/a-b/aB
+build/[ab]
+build/^/AB/x?
+k.o/b/.x/.c
+--- expect
+### prefix-282
+config before-2.52
+--- .gitignore
+\A/a**b
+a\b?/-/
+--- tree
+#
+A/a\b
+]/*/-/A
+k.o
+--- expect
+I A/a\b ⇐ .gitignore:1:\A/a**b
+### prefix-283
+config before-2.52
+--- .gitignore
+!x?/
+\
+a.o?b
+--- tree
+ a/#a/x.c
+ a/]
+!/B
+#/^/#a/a\b
+#/aB/c
+#a/a\b/]
+*/.x/src
+ab/a.o/x.C/a⟨20⟩
+ba/ba
+build/a/]
+c/[ab]
+src/.c/\/x?
+--- expect
+### prefix-284
+config before-2.52
+--- .gitignore
+!/[[:punct:]]/[a
+!
+!/x.c**/*/b/
+!a /b/
+!build[ab]//
+--- tree
+#a
+.c/\
+B/a/#/b
+^/ a
+ab/^/x.C/build
+k.o/#a
+x.C/.x
+x.c/x?/\
+--- expect
+### prefix-285
+config before-2.52
+--- .gitignore
+]?/**
+x?/x/a**?b
+~/!a***a/
+--- tree
+!/B
+!a/a/k.o
+#a/ba/~/-
+A/^
+\/]/k.o/x.c
+x.C/x?/AB
+--- expect
+### prefix-286
+config before-2.52
+--- .gitignore
+^**/**
+/B**
+/a.o**?a
+/#a?/]
+--- tree
+#
+-/!a
+\
+]
+^/a
+a.o
+aB/!a/a⟨20⟩
+aB/B
+ab/a-b/#a
+build/x.C
+k.o/#/x.C/build
+x?/!a
+--- expect
+I ^/ ⇐ .gitignore:1:^**/**
+I ^/a ⇐ .gitignore:1:^**/**
+### prefix-287
+config before-2.52
+--- .gitignore
+*.C
+!ab?b/
+--- tree
+AB/!a/]
+]
+build
+x?
+--- expect
+### prefix-288
+config before-2.52
+--- .gitignore
+a*
+--- tree
+#a/\
+.c/x.c/x.C/^
+]/k.o/a.o/src
+^
+a.o
+a/b/ab
+aB
+x.c/aB/a /~
+x.c/ab
+--- expect
+I ]/k.o/a.o/ ⇐ .gitignore:1:a*
+I ]/k.o/a.o/src ⇐ .gitignore:1:a*
+I a/ ⇐ .gitignore:1:a*
+I a.o ⇐ .gitignore:1:a*
+I a/b/ ⇐ .gitignore:1:a*
+I a/b/ab ⇐ .gitignore:1:a*
+I aB ⇐ .gitignore:1:a*
+I x.c/aB/ ⇐ .gitignore:1:a*
+I x.c/aB/a / ⇐ .gitignore:1:a*
+I x.c/aB/a /~ ⇐ .gitignore:1:a*
+I x.c/ab ⇐ .gitignore:1:a*
+### prefix-289
+config before-2.52
+--- .gitignore
+/a **/!
+!a\ /!
+a-b
+--- tree
+#a/*
+-/.c
+AB/a\b/ab/x.c
+a /b
+a /x.C/ab/B
+a-b/x.c/A/a
+c/^/!
+k.o/ a/AB
+x.c/a-b
+--- expect
+I a-b/ ⇐ .gitignore:3:a-b
+I a-b/x.c/ ⇐ .gitignore:3:a-b
+I a-b/x.c/A/ ⇐ .gitignore:3:a-b
+I a-b/x.c/A/a ⇐ .gitignore:3:a-b
+I x.c/a-b ⇐ .gitignore:3:a-b
+### prefix-290
+config before-2.52
+--- .gitignore
+a/b?*
+#?b/
+--- tree
+ a/b
+#
+*/c
+.c/k.o
+AB
+a\b
+ab/^
+ba/.c
+build
+c/AB
+x.c
+--- expect
+### prefix-291
+config before-2.52
+--- .gitignore
+/a***/**/
+ab?/**
+/x?[ab]
+--- tree
+#/[ab]/x.C/!
+[ab]
+\/#/src/A
+]
+build/^/b
+c/a/x.C
+x.C/B
+x?/a\b/aB
+--- expect
+### prefix-292
+config before-2.52
+--- .gitignore
+b**/**
+A**/
+!/#
+!**b
+--- tree
+ a/#
+#a
+a⟨20⟩
+b
+x.C/A
+--- expect
+! b ⇐ .gitignore:4:!**b
+### prefix-293
+config before-2.52
+--- .gitignore
+!c**/*/b
+--- tree
+ a/src
+!/AB/#
+*/a /a.o/c
+.x/!
+AB
+[ab]/#/a
+^/AB/a.o
+build/a\b/x.C/src
+~
+--- expect
+### prefix-294
+config before-2.52
+--- .gitignore
+/c?b
+--- tree
+-/build/x.c/!
+aB/[ab]/\
+b/ba/x.c
+x?/^/c/A
+--- expect
+### prefix-295
+config before-2.52
+--- .gitignore
+\/[ab]*/***
+[ab]**/*/
+!a/b**/*/b
+--- tree
+ a/A/!
+#/b/\/aB
+-/*/k.o
+-/AB/x.c/build
+AB/[ab]/AB/~
+AB/]
+]/A
+x.c
+--- expect
+### prefix-296
+config before-2.52
+--- .gitignore
+ab/B[ab]/
+!/b*/**b
+AB/b**/*/b
+#a**/b
+--- tree
+A/!a
+B/[ab]/b/AB
+\/#a/a\b/ba
+a
+a.o/b/A/src
+a\b/x.c
+ab
+x.C/AB
+--- expect
+### prefix-297
+config before-2.52
+--- .gitignore
+ab**?*
+c/a.o***b
+--- tree
+\/.x
+\/c/x.C/x.C
+a
+a-b
+aB/a.o
+--- expect
+### prefix-298
+config before-2.52
+--- .gitignore
+[A-Z]/x?
+c/k.o[ab]/**
+!!//a/b**?b/
+--- tree
+!a/!a
+#a/#/c/ a
+a /~
+a-b
+a/k.o/A
+build/ab/*
+k.o/!/c/!
+k.o/\/]/#
+x?/a\b
+--- expect
+### prefix-299
+config before-2.52
+--- .gitignore
+*/x/a?/
+--- tree
+-/a.o/a
+a /B/*
+a\b
+build/AB
+c
+src/aB/x?/.x
+src/ab/ a
+--- expect

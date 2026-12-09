@@ -9,6 +9,8 @@ Profiles
   icase  like hier, with core.ignoreCase=true and mixed-case names
   bytes  odd bytes: CRLF, BOM, tabs, trailing spaces and backslashes,
          NUL-free control bytes, UTF-8, [:class:] edge cases
+  prefix path patterns whose wildcards follow a literal start (`a**/b`,
+         `src/x*`, `/ab?`): where git 2.52 changed behavior
 
 The generator is grammar-aware: patterns are built from fragments that
 exercise one wildmatch or dir.c feature each, and most fragments are names
@@ -71,8 +73,26 @@ class Gen:
             s = s.upper() if r.random() < .5 else s.lower()
         return s
 
+    def prefix_pattern(self, names):
+        r = self.r
+        lit = r.choice(names + [b'a', b'ab', b'x/a', b'a/b']) if names else b'a'
+        glue = r.choice([b'**', b'**/', b'*', b'?', b'[ab]', b'***', b'**?', b'*/**', b'**/*'])
+        tail = r.choice([b'', b'b', b'/b', b'/', b'*', b'/**', b'a', b'/' + r.choice(names or [b'a'])])
+        p = lit + glue + tail
+        if r.random() < .3:
+            p = b'/' + p
+        if r.random() < .2:
+            p = r.choice(names or [b'a']) + b'/' + p
+        if r.random() < .2:
+            p += b'/'
+        if r.random() < .25:
+            p = b'!' + p
+        return p
+
     def pattern(self, names):
         r = self.r
+        if self.profile == 'prefix' and r.random() < .7:
+            return self.prefix_pattern(names)
         p = b'/'.join(self.seg(names) for _ in range(r.choice([1, 1, 1, 2, 2, 3])))
         if r.random() < .2:
             p = b'/' + p
@@ -113,7 +133,7 @@ class Gen:
         tree = self.tree()
         segs = sorted({s for f in tree for s in f.split(b'/')})
         files = []
-        if self.profile == 'flat':
+        if self.profile in ('flat', 'prefix'):
             files.append(('.gitignore', self.file(segs)))
         else:
             dirs = sorted({b'/'.join(f.split(b'/')[:i]) for f in tree for i in range(1, f.count(b'/') + 1)})
@@ -147,29 +167,35 @@ def _ascii_name(n):
 _oracle = None
 
 
+GIT = 'git'
+
+
 def _work(args):
     global _oracle
-    profile, seed = args
+    profile, seed, git = args
     if _oracle is None:
-        _oracle = Oracle()
+        _oracle = Oracle(git=git)
     c = Gen(seed, profile).case(f'{profile}-{seed}')
     return _oracle.truth(c).render()
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--profile', default='flat', choices=['flat', 'hier', 'icase', 'bytes'])
+    ap.add_argument('--profile', default='flat', choices=['flat', 'hier', 'icase', 'bytes', 'prefix'])
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--n', type=int, default=100)
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     ap.add_argument('--out', default='-')
+    ap.add_argument('--git', default='git')
     a = ap.parse_args()
-    seeds = [(a.profile, s) for s in range(a.seed, a.seed + a.n)]
+    global GIT
+    GIT = a.git
+    seeds = [(a.profile, s, a.git) for s in range(a.seed, a.seed + a.n)]
     with mp.Pool(a.jobs) as pool:
         texts = pool.map(_work, seeds, chunksize=16)
     out = sys.stdout if a.out == '-' else open(a.out, 'w')
     import subprocess
-    ver = subprocess.run(['git', 'version'], capture_output=True, text=True).stdout.strip()
+    ver = subprocess.run([a.git, 'version'], capture_output=True, text=True).stdout.strip()
     out.write(f'# ignorespec cases: profile={a.profile} seeds={a.seed}..{a.seed + a.n - 1}; '
               f'expect = {ver} check-ignore -v\n')
     for t in texts:
