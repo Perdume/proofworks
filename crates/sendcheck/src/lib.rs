@@ -170,7 +170,11 @@ pub fn find_pii(report: &Report, opts: &kpii::Options) -> Vec<Hit> {
                 }
             }
         }
-        found.retain(|f| !already_masked(t.text.get(f.start..f.end).unwrap_or("")));
+        let numeric = matches!(t.handle, ooxmlscan::Handle::Cell { .. }) && clean::is_plain_number(&t.text);
+        found.retain(|f| {
+            let v = t.text.get(f.start..f.end).unwrap_or("");
+            !already_masked(v) && !(numeric && zero_masked(f, v))
+        });
         hits.extend(found.into_iter().map(|f| Hit { text: i, found: f }));
     }
     hits
@@ -181,6 +185,13 @@ pub fn find_pii(report: &Report, opts: &kpii::Options) -> Vec<Hit> {
 pub fn already_masked(v: &str) -> bool {
     let v = v.trim();
     v.contains('*') || v.contains('＊') || (v.starts_with('[') && v.ends_with(']'))
+}
+
+/// A number cell masked by [`copy`]: the digits a display limit hides are 0
+/// already (`9001011000000`).
+fn zero_masked(f: &kpii::Finding, v: &str) -> bool {
+    let m = kpii::mask_one(f.kind, v, f.detail, kpii::Style::Partial);
+    m.contains('*') && m.replace('*', "0") == v
 }
 
 /// Count what a report and its personal data say.
@@ -320,9 +331,17 @@ fn masked_changes(report: &Report, hits: &[Hit], scope: MaskScope, style: kpii::
         };
         if wanted {
             let found: Vec<kpii::Finding> = hits[i..j].iter().map(|h| h.found).collect();
-            let m = kpii::mask(&item.text, &found, style);
-            if m.text != item.text {
-                out.push((t, m.text));
+            let numeric = matches!(item.handle, ooxmlscan::Handle::Cell { .. }) && clean::is_plain_number(&item.text);
+            let new = if numeric {
+                // A number cell stays a number cell (a format such as `;;;`
+                // hides numbers only): the masked digits become 0.
+                let m = kpii::mask(&item.text, &found, kpii::Style::Partial);
+                m.text.replace('*', "0")
+            } else {
+                kpii::mask(&item.text, &found, style).text
+            };
+            if new != item.text {
+                out.push((t, new));
             }
         }
         i = j;

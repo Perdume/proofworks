@@ -20,6 +20,13 @@ pivot-source-deleted	pivot-cache	name	21
 pivot-source-deleted	pivot-cache	phone	20
 referenced-hidden-sheet	hidden-sheet	name	25
 referenced-hidden-sheet	hidden-sheet	phone	25
+demo-mixed	comments	name	1
+demo-mixed	comments	phone	1
+demo-mixed	doc-properties	name	2
+demo-mixed	hidden-columns	phone	12
+demo-mixed	hidden-sheet	address	30
+demo-mixed	hidden-sheet	name	30
+demo-mixed	hidden-sheet	phone	30
 control-decoys	-	-	0
 lo-school-hidden-sheet	hidden-sheet	name	409
 lo-applicants-hidden-columns	hidden-columns	address	40

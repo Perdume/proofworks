@@ -276,10 +276,36 @@ fn damaged_files_do_not_panic() {
     let mut n = 0;
     let mut opened = 0;
     let t = std::time::Instant::now();
-    for round in 0..600 {
+    let mut inner = 0;
+    for round in 0..1500 {
         let src = std::fs::read(&files[round % files.len()]).unwrap();
         let mut b = src.clone();
-        match next() % 3 {
+        match next() % 5 {
+            // Damage inside a part, container intact: exercises the XML
+            // scanner, the personal-data finder and the masker on broken text.
+            3 | 4 => {
+                let o = sendcheck::open::open(&src, &Default::default()).unwrap();
+                let mut pkg = o.package.clone();
+                let names: Vec<String> = pkg.names().map(String::from).collect();
+                let name = &names[(next() % names.len() as u64) as usize];
+                let mut data = pkg.get(name).unwrap().to_vec();
+                for _ in 0..1 + next() % 6 {
+                    if data.is_empty() {
+                        break;
+                    }
+                    let i = (next() % data.len() as u64) as usize;
+                    match next() % 3 {
+                        0 => data[i] = b"<>&\"'=/x0 \xff\xea"[(next() % 12) as usize],
+                        1 => {
+                            data.remove(i);
+                        }
+                        _ => data.truncate(i),
+                    }
+                }
+                pkg.insert(name, data);
+                b = sendcheck::open::write(&pkg, &o.order);
+                inner += 1;
+            }
             0 => {
                 for _ in 0..1 + next() % 8 {
                     let i = (next() % b.len() as u64) as usize;
@@ -300,5 +326,8 @@ fn damaged_files_do_not_panic() {
         let _ = sendcheck::copy(&b, &recommended());
         n += 1;
     }
-    println!("damaged: {n} damaged cases checked and copied, {opened} still readable, no panic ({:.1} s)", t.elapsed().as_secs_f64());
+    println!(
+        "damaged: {n} damaged cases ({inner} with a damaged part inside an intact container) checked and copied, {opened} still readable, no panic ({:.1} s)",
+        t.elapsed().as_secs_f64()
+    );
 }

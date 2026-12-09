@@ -249,6 +249,28 @@ def referenced_hidden_sheet():
     add("referenced-hidden-sheet", data, {("hidden-sheet", "name"): 25, ("hidden-sheet", "phone"): 25})
 
 
+def demo_mixed():
+    """The app's built-in example: a counselling schedule that looks harmless."""
+    r = rng(10)
+    wb, ws = workbook("상담 일정")
+    ws.append(["날짜", "시간", "학년", "반", "상담 주제", "학부모 연락처"])
+    topics = ["진로", "교우 관계", "학습", "생활 습관"]
+    for i in range(12):
+        ws.append([f"2026-04-{i + 6:02d}", f"{15 + i % 3}:00", 2, i % 4 + 1, r.choice(topics), phone(r)])
+    ws.column_dimensions["F"].hidden = True
+    ws.cell(row=3, column=5).comment = Comment(f"어머니가 저녁에만 통화 가능 {phone(r)}", "김담임")
+    names = wb.create_sheet("신청자 명단")
+    names.append(["이름", "학년", "반", "학부모 연락처", "주소"])
+    used = set()
+    for i in range(30):
+        names.append([name(r, used), 2, i % 4 + 1, phone(r), address(r)])
+    names.sheet_state = "hidden"
+    wb.properties.creator = "김담임"
+    wb.properties.lastModifiedBy = "박교감"
+    add("demo-mixed", wb, {("hidden-sheet", "name"): 30, ("hidden-sheet", "phone"): 30, ("hidden-sheet", "address"): 30,
+                           ("hidden-columns", "phone"): 12, ("comments", "phone"): 1, ("comments", "name"): 1, ("doc-properties", "name"): 2})
+
+
 def control_decoys():
     """Numbers that only look like personal data, all visible: nothing to report."""
     wb, ws = workbook("주문 내역")
@@ -308,6 +330,7 @@ def main():
     filtered_rows()
     pivot_source_deleted()
     referenced_hidden_sheet()
+    demo_mixed()
     control_decoys()
     if not a.no_lo:
         lo_dir = tempfile.mkdtemp(prefix="sendcheck-lo-")
