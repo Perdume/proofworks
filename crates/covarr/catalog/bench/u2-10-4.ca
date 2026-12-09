@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=28 (product [Bush OA(q=4, t=2)] x [Bush OA(q=4, t=2)])
-# moves=128311296 lower_bound=16
+# moves=200153088 lower_bound=16
 ca 24 2 10 4
 0120122110
 1311030010
