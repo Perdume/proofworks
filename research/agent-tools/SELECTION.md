@@ -153,25 +153,40 @@ crates/devfacts/
   `Try 'devfacts --help'.`, 종료 0/1/2)을 따른다. `devfacts call`은 구조화 결과를 JSON 한 줄로 출력하고
   도구 오류면 종료 1.
 
-### 4.3 skill 형식과 게이트 (K1이 만들고 K2~K6이 따른다)
+### 4.3 skill 형식과 게이트 (K1이 만들었고 K2~K6이 따른다)
 
-- 위치: `skills/<name>/SKILL.md`, 긴 자료는 `skills/<name>/reference/*.md`, 실행 예시용 파일은
-  `skills/<name>/fixtures/`.
+**기준 문서는 [skills/README.md](../../skills/README.md)의 "Writing a skill here"다.** K1(PR 122)이 실제로
+만든 규약이 이 절의 처음 안과 다르면 README가 이긴다. 요약:
+
+- 위치: `skills/<name>/SKILL.md`, 긴 자료는 `skills/<name>/reference/*.md`(SKILL.md에서 링크),
+  실행 예시용 파일은 `skills/<name>/fixtures/`, 평가 케이스는 `skills/<name>/evals/<case>/`.
 - frontmatter: `name`(디렉터리 이름과 같음, kebab-case, 64자 이하, `claude`·`anthropic` 금지),
-  `description`(1024자 이하, 3인칭, **언제 쓰는지**와 사용자가 실제로 칠 단어를 담는다). 본문은 500줄 이하.
-- 도구 우선순위를 본문에 명시: (1) devfacts MCP 도구가 연결돼 있으면 그것, (2) 없으면 워크스페이스 CLI
-  (`cargo install --git https://github.com/Perdume/proofworks <crate>`), (3) 마지막으로 git 등 기본 도구와
-  그 한계.
+  `description`(1024자 이하, 3인칭, 무엇을 하는지와 **언제 쓰는지**를 사용자가 실제로 칠 단어로).
+  Claude Code가 아는 키만 허용(오타 키는 조용히 무시되므로 게이트가 막는다). 본문은 500줄 이하.
+- 도구 우선순위를 본문에 명시: (1) devfacts MCP 도구가 연결돼 있으면 그것, (2) 없으면 워크스페이스 CLI와
+  그 `cargo install --git https://github.com/Perdume/proofworks <crate>` 줄(예시가 실행하는 바이너리마다
+  게이트가 요구한다), (3) git 등 기본 도구와 그 한계.
 - **실행 예시**: SKILL.md와 `reference/*.md`의 ` ```console ` 블록을 `scripts/skills-check.py`가 실행한다.
-  `$ `로 시작하는 줄이 명령, 다음 `$ ` 줄이나 블록 끝까지가 기대 stdout(정확히 일치, `...` 한 줄은 임의
-  줄 생략). 명령은 `fixtures/`를 복사한 임시 디렉터리에서 `target/release`를 PATH 앞에 두고 실행한다.
-  시각에 따라 바뀌는 출력은 `--from` 같은 고정 시각 옵션으로 결정적으로 만든다.
-- `skills/<name>/evals/evals.json`: 실제 사용자 요청 같은 프롬프트 3개 이상과 기대 행동
-  (skill-creator 형식). CI에서 돌리지는 않는다(모델 필요). 트리거 문구 다듬기에 쓴다.
-- 배포: 저장소 루트 `.claude-plugin/marketplace.json`(마켓플레이스 `proofworks`, 플러그인 `proofworks`,
-  source `"./"`)과 `.claude-plugin/plugin.json`(skills는 기본 `skills/` 스캔, `mcpServers`에
-  `devfacts: {command: "devfacts", args: ["mcp"]}` 인라인). 사용자는
+  `$ command` 줄 다음이 기대 출력(stdout과 stderr를 터미널처럼 합친 것, 줄 끝 공백 무시, `...` 한 줄은
+  임의 개수 줄과 일치). 블록마다 `fixtures/`의 새 복사본에서, `target/release`를 PATH 앞에 두고, `TZ=UTC`,
+  빈 `HOME`, 고정된 git 사용자·날짜로 실행하며, 한 블록 안의 명령은 디렉터리를 공유한다. 종료 코드는
+  비교하지 않으므로 중요하면 `; echo "exit=$?"`를 붙인다. 시각에 따라 바뀌는 출력은 `--from` 같은
+  고정 시각 옵션으로 결정적으로 만든다.
+- 링크는 skill 디렉터리 안으로만. 저장소의 다른 파일은 GitHub URL로, 벤더 문서로만 확인되는 사실은
+  그 문서 링크로.
+- **evals**: 현실적인 요청마다 `evals/<case>/` 폴더 하나(3개 이상), `claude plugin eval`이 읽는 형식:
+  `prompt.md`(설정 블록 뒤 사용자 프롬프트), `case.yaml`(`schema_version: "1.1"`, `name`,
+  `expected_outcome`), `graders/NN-*.md`(확인 가능한 문장 하나씩; `type: llm` 또는 skill 발동 확인용
+  `type: tool_used` + `tool: Skill`). 예전 skill-creator `evals/evals.json`도 허용. 모델이 필요해 CI는
+  형식만 검사한다.
+- 배포: 마켓플레이스는 저장소 루트 `.claude-plugin/marketplace.json`(이름 `proofworks`)이고, **플러그인
+  루트는 저장소가 아니라 `skills/`**다(`source: "./skills"`, `skills/.claude-plugin/plugin.json`의
+  `"skills": "./"`). 설치 시 100 MB 워크스페이스 대신 skill 약 200 KB만 복사된다. 사용자는
   `claude plugin marketplace add Perdume/proofworks` → `claude plugin install proofworks@proofworks`.
+- **devfacts MCP 항목은 devfacts가 main에 병합된 뒤** `skills/.claude-plugin/plugin.json`의 `mcpServers`에
+  `devfacts: {command: "devfacts", args: ["mcp"]}`로 추가한다(B2 스레드 몫). 그 전까지 skill은 CLI를 쓴다.
+- 새 skill은 `skills/README.md` 표에 한 줄을 추가한다. 확인: `make skills`,
+  `python3 scripts/skills-check.py --build <name>`, `claude plugin validate skills`.
 
 ## 5. 스레드 브리프
 
@@ -247,7 +262,7 @@ B3~B5는 B2의 골격 PR이 main에 들어간 뒤, K2~K6은 K1의 게이트 PR�
   - `cron_schedule` {expression, dialect: cronie|k8s|quartz|github|aws (필수), timezone?(IANA 또는 POSIX TZ,
     기본 UTC), from?(RFC 3339, 기본 현재), count?(1~50, 기본 5), direction?: next|prev}:
     실행 시각(UTC·현지·오프셋), 필드 풀이(분·시·일·월·요일, 일/요일 규칙, DST 정책), 같은 식을 다른
-    방언이 다르게 읽는 경고와 증거 날짜(`cronspec::lint_with`), 방언 특유 경고(GitHub 5분 하한·UTC 전용 등).
+    방언이 다르게 읽는 경고와 증거 날짜(`cronspec::lint_with`), 방언 특유 경고(GitHub 5분 하한, GitHub `timezone:` 키가 없으면 UTC 등).
     `cronspec next/explain/lint` CLI와 같은 판정.
   - `semver_check` {range, versions[]}: npm(node-semver) 기준 만족 여부, 범위 유효성, `max_satisfying`,
     범위를 비교식으로 푼 형태(node의 `new Range(r).range`와 같은 문자열, 예 `^0.2.3` → `>=0.2.3 <0.3.0-0`).
@@ -303,7 +318,7 @@ B3~B5는 B2의 골격 PR이 main에 들어간 뒤, K2~K6은 K1의 게이트 PR�
 
 - **목표**: 4.3절의 형식·게이트·배포를 만들고, 첫 skill `cron-schedules`로 게이트를 실제로 돌린다.
 - **게이트**: `scripts/skills-check.py`(Python 표준 라이브러리만): frontmatter 규칙, 디렉터리=이름,
-  링크된 파일 존재, console 블록 실행·대조, evals.json 형식. 루트 Makefile에 `make skills`
+  링크된 파일 존재, console 블록 실행·대조, evals 형식(4.3절, 실제 규약은 skills/README.md). 루트 Makefile에 `make skills`
   (필요한 바이너리를 `cargo build --release -p ...`로 만든 뒤 실행), `.github/workflows/verify.yml`에 skills
   잡 추가. `skills/README.md`: 목록, 설치(플러그인·수동 복사 `~/.claude/skills/`), 기존 skill과의 차이.
 - **`cron-schedules` 내용**:
@@ -313,7 +328,7 @@ B3~B5는 B2의 골격 PR이 main에 들어간 뒤, K2~K6은 K1의 게이트 PR�
   - 절대 손으로 계산하지 않는다: 다음 실행 시각은 `cron_schedule`(또는 `cronspec next`), 검토는
     `cronspec lint`로 다른 방언 차이와 DST 증거를 확인한 뒤 사용자 시간대로 날짜를 보여 준다.
   - 함정(각각 console 예시로 증명): 일/요일 OR·AND 차이(`0 8 */3 * 1`), 봄 DST 날 고정 시각 작업
-    (`30 2 * * *` America/New_York: cronie는 03:00에 실행, k8s는 그날 건너뜀), GitHub 5분 하한과 UTC,
+    (`30 2 * * *` America/New_York: cronie는 03:00에 실행, k8s는 그날 건너뜀), GitHub 5분 하한과 시간대(`on.schedule[].timezone`이 없으면 UTC),
     Quartz의 초 필드·`?`·요일 번호(1=일요일), EventBridge 6필드와 연도·`?`.
   - GitHub Actions·Kubernetes·EventBridge 문서에서만 확인되는 사실(예: 기본 브랜치에서만 실행, 지연,
     CronJob `timeZone` 필드)은 구현 시점에 공식 문서를 다시 확인하고 출처 링크를 단다.
