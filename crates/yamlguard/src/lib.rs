@@ -39,11 +39,19 @@ pub struct Limits {
     /// "billion laughs" pattern: ten lines of anchors and aliases that expand
     /// to 10^9 nodes. Default 1,000,000.
     pub max_alias_expansion: u64,
+    /// Read as go-yaml v4 (libyaml's scanner) does where it departs from YAML
+    /// 1.2: flow content and continuation lines of quoted scalars may be indented
+    /// no deeper than the enclosing block; an implicit key stays pending across
+    /// lines (a `:` on a later line cannot use it, and a required one is
+    /// reported where it is dropped); a flow `:` no deeper than the block is an
+    /// error; only `%YAML` and `%TAG` directives exist. Off by default; tools
+    /// that must read files exactly as go-yaml does turn it on.
+    pub libyaml_indentation: bool,
 }
 
 impl Default for Limits {
     fn default() -> Limits {
-        Limits { max_depth: 512, max_alias_expansion: 1_000_000 }
+        Limits { max_depth: 512, max_alias_expansion: 1_000_000, libyaml_indentation: false }
     }
 }
 
