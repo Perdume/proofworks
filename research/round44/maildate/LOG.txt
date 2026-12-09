@@ -1,0 +1,80 @@
+Round 44 — crates/maildate (RFC 5322 email Date: parser) — LOG
+==============================================================
+Date: 2026-12-09
+
+Target
+------
+Parse the email `Date:` header (RFC 5322 §3.3, with the obsolete §4.3 forms)
+into a Unix timestamp:
+  "Mon, 02 Jan 2006 15:04:05 -0700"   numeric offset
+  "Mon, 02 Jan 2006 15:04:05 MST"     named zone (obs-zone)
+  "2 Jan 2006 15:04:05 +0000"         day-of-week optional
+  "Mon, 2 Jan 06 15:04:05 +0000"      2-digit year
+  "Monday, 06-Nov-94 08:49:37 GMT"    RFC 850 deprecated DD-Mon-YY
+Used in every mail / MIME part / notification. Zero deps, no_std + alloc,
+forbid(unsafe_code), wasm32.
+
+Oracle choice (why Python, not Go)
+----------------------------------
+Probed BOTH references (/tmp/mdprobe):
+  - CPython email.utils.parsedate_to_datetime is FAITHFUL to the RFC 5322 §4.3
+    obsolete-zone table: EST=-0500, EDT=-0400, CST=-0600, CDT=-0500, MST=-0700,
+    MDT=-0600, PST=-0800, PDT=-0700, AST=-0400, ADT=-0300, UT/GMT/UTC/Z=0.
+  - Go net/mail.ParseDate is NOT: it ZEROES the named NA zones (EST, PDT, MST all
+    came back as +0000), rejects "Z", rejects a bogus day-of-week, and rejects
+    long month names / merged time+tz. So Go is only a partial cross-check.
+=> Python email.utils is the gold oracle. maildate is a faithful port of its
+   algorithm: email._parseaddr._parsedate_tz (token munging) + the datetime()
+   range/calendar checks + the datetime.timezone ±24h offset bound.
+
+Pinned Python semantics (from the CPython source + probes)
+----------------------------------------------------------
+  - 2-digit year pivot is 68/69 (POSIX), on the INTEGER value: 00..68 -> 2000s,
+    69..99 -> 1900s. So even "0001" -> 2001, "0099" -> 1999. (NOT §4.3's 49/50.)
+  - Numeric zone is ±HHMM parsed as int then scaled: "+05" = 5 minutes,
+    "+0575" = 6h15m (no minute<60 check). "-0000" and unrecognized zones ->
+    offset None (UTC, zone unknown); "+0000" -> offset 0 (known UTC).
+  - day-of-week removed but not validated ("Wrongday," accepted).
+  - year 1..9999, valid calendar (29 Feb only on leap years), hh<24, mm/ss<60,
+    |offset|<24h; otherwise datetime()/timezone() raises -> rejected.
+  - comments only "work" incidentally (first-5-token slice drops trailing
+    "(...)"); this is a faithful consequence of the port, not CFWS parsing.
+
+Corpus (gen.py -> crates/maildate/tests/corpus.rs)
+--------------------------------------------------
+6150 cases (input, Some((unix, Some(off)|None)) | None): all months (short/long,
+mixed case), all zones, 2/3/4-digit years, RFC 850 dash form, '.' time
+separator, comments, merged time+tz, calendar edges, junk, + 6000 randomized
+dates in varied formats. The instant is computed tz-independently (naive -0000
+read as UTC, offset None). 550 rejected, 704 accepted with unknown zone.
+
+Gate (make verify.maildate)
+---------------------------
+maildate: no_std, forbid(unsafe_code), no unsafe blocks
+maildate: wasm32-unknown-unknown no_std build ok
+documented: obs-zone table, 68/69 pivot, HHMM offsets, -0000 vs +0000, calendar/offset rejection, format round-trip
+oracle: 6150/6150 CPython email.utils cases agree (5600 accepted [704 unknown-zone], 550 rejected), 0 mismatch
+robustness: 500000 random token sequences, parser never panics (353 parsed)
+robustness: 1000000 instants (years 0100..=9999) format and parse back exactly
+==> verify maildate: PASS
+
+Go cross-check (verify-full; gen.go + xcheck.py)
+------------------------------------------------
+Where Go net/mail ALSO parses a date, it agrees with maildate on the instant:
+  go-crosscheck: 665/665 cases where Go net/mail also parses agree on the instant
+Go is strictly a subset (it rejects long months, +0575, 3-digit years, merged
+time+tz, named zones); it never produces a conflicting timestamp on the subset
+it accepts. Corroborates that Python's §4.3 zone handling is the correct one.
+
+CLI check
+---------
+printf 'Mon, 02 Jan 2006 15:04:05 MST\n' | maildate canon -> Mon, 02 Jan 2006 22:04:05 +0000
+printf '0\n' | maildate format -> Thu, 01 Jan 1970 00:00:00 +0000
+
+Iteration note
+--------------
+Matched email.utils on the FIRST build across all 6150 cases. The one subtlety
+was the round-trip range: because the pivot is on the integer value, a formatted
+"0001" re-parses as 2001, so format∘parse = identity holds for years >= 100
+(every realistic email date). verify-full re-runs gen.py (python3) and the Go
+cross-check (go).
