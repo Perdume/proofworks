@@ -1,0 +1,8 @@
+name,comment
+a,=1+1
+b,=cmd|' /C calc'!A0
+c,@SUM(1)
+d,+1+1
+e,-2+3
+f,-
+g,	=tab first
