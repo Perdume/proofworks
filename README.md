@@ -284,6 +284,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [pseudocheck](crates/pseudocheck) | **가명처리 적정성 검사**: 엑셀·CSV 자료에서 나이·성별·지역·날짜 조합으로 혼자 드러나는 사람과 k명 미만 무리를 세고, 어디까지 뭉개면 k-익명성(과 l-다양성)을 맞추는지 최소 통과 조합을 모두 표로 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/pseudocheck/dist/pseudocheck.html)) + CLI. 식별자 열 지우기, 생년월일→나이, 주소 표기 흔들림, 읽지 못한 값 보고, 처리 내역 시트가 든 엑셀과 검토 보고서(.hwpx/.docx). 적정 여부는 판정하지 않음 |
 | [doccompare](crates/doccompare) | **문서 비교**: 계약서·규정·보도자료의 옛 판과 새 판(워드 .docx, 한글 .hwp·.hwpx, ODT, TXT, 붙여넣은 글을 섞어도 됨)에서 바뀐 곳을 낱말·글자 단위로 짚고, 금액·날짜·기간·비율·조항 번호 변경을 맨 위에 모아 "제5조(대금 지급) · 표 1 · 2행 3열"처럼 위치와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/doccompare/dist/doccompare.html)) + CLI. 나란히·한 줄 보기, 옮긴 문단, 변경 추적 수락·거부, 인쇄용 보고서·CSV. `wdiff`·`doctext`·`hwp5read`·`zipkit`·`hanenc` 묶음 |
 | [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
+| [hwpconv](crates/hwpconv) | **한글(.hwp) 문서를 HWPX·워드·텍스트로**: 한컴오피스 없이 .hwp를 한글 HWPX(.hwpx), 워드(.docx), 마크다운, 텍스트로 바꾸고 문서 속 그림을 원래 파일 그대로 zip으로. 여러 파일은 zip 하나로. 표(합친 칸·표 안의 표·캡션), 굵게·기울임·밑줄·취소선·크기·글꼴, 정렬, 번호, 각주, 그림을 옮기고 빠지는 것(수식·도형·쪽 배치)은 파일마다 변환 보고서로. 암호·배포용·DRM 문서는 이유와 푸는 방법을 알리고 멈춤. 보도자료 23건을 앱 경로로 바꿔 LibreOffice·doctext로 다시 읽은 글자가 원문과 1.0000, 표 257개 행·열 일치. 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/hwpconv/dist/hwpconv.html)) + CLI. `hwp5read`·`docxwrite`·`hwpxwrite`·`zipkit` 묶음 |
 | [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
 | [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
 | [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
@@ -309,6 +310,10 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 #### AI 답변을 한글·워드 문서로
 
 AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`](apps/aidoc/dist/aidoc.html)을 내려받아 더블클릭하고, 답변 아래 "복사" 단추로 복사한 글(또는 답변을 끌어 선택해 복사한 화면)을 위 칸에 붙여넣는다. 미리보기에서 기본·보고서·공문 양식을 고르고 **한글 문서 받기**(.hwpx)나 **워드 문서 받기**(.docx)를 누른다. 표는 표로, 목록은 목록으로, 코드는 고정폭 글꼴로 들어가고 `**`, `#`, `|---|` 같은 기호는 남지 않는다. 공문 양식은 제목을 1. 가. 1) 항목으로 바꾸고 끝에 "끝."을 붙이며 날짜·시각·금액 표기를 고친다. 메일이나 메신저에는 **깨끗한 글로 복사**. 명령줄에서는 `aidoc hwpx 답변.md --form gongmun`.
+
+#### 한글(.hwp) 파일을 HWPX·워드로
+
+한컴오피스가 없는 맥·리눅스·휴대폰에서 받은 .hwp를 고치거나 붙여 넣어야 할 때 [`apps/hwpconv/dist/hwpconv.html`](apps/hwpconv/dist/hwpconv.html)을 내려받아 더블클릭하고 .hwp 파일을 끌어 놓는다(여러 개도 된다). 미리보기로 문단과 표를 확인하고 **한글 HWPX 받기**(.hwpx, 한글 2014 이후)나 **워드 받기**(.docx)를 누른다. 마크다운·텍스트·그림 모음(.zip)도 받을 수 있고, 여러 파일은 **모두 한 번에 받기**로 zip 하나에 담긴다. 변환 보고서가 옮긴 것과 빠진 것(수식·도형·쪽 배치)을 알려 주고, 암호·배포용 문서는 푸는 방법을 알려 준다. 파일은 이 컴퓨터 밖으로 나가지 않는다. 명령줄에서는 `hwpconv docx 보고서.hwp`, `hwpconv report --json *.hwp`.
 
 #### 사진 정리
 
