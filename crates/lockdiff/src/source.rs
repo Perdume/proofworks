@@ -1,0 +1,303 @@
+//! Where a package comes from: classifying a lockfile's `resolved` value.
+
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+/// Where a package is fetched from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Source {
+    /// A registry tarball (`https://<registry>/<name>/-/<name>-<version>.tgz`).
+    Registry,
+    /// A git repository (`git+ssh://…`, `git+https://…`, `github:user/repo`).
+    Git,
+    /// A tarball URL that is not in registry form.
+    Tarball,
+    /// A local file or directory (`file:…`).
+    Local,
+    /// A symlink to another package in the same tree (npm workspaces).
+    Link,
+    /// Nothing recorded (bundled packages, some npm v1 entries).
+    Unknown,
+}
+
+impl Source {
+    /// Short name used in output.
+    pub fn name(self) -> &'static str {
+        match self {
+            Source::Registry => "registry",
+            Source::Git => "git",
+            Source::Tarball => "tarball",
+            Source::Local => "local",
+            Source::Link => "link",
+            Source::Unknown => "unknown",
+        }
+    }
+}
+
+/// Registry hosts every npm lockfile may use without a signal.
+pub const DEFAULT_REGISTRY_HOSTS: [&str; 2] = ["registry.npmjs.org", "registry.yarnpkg.com"];
+
+const HOSTED_SHORTCUTS: [(&str, &str); 5] = [
+    ("github:", "github.com"),
+    ("gitlab:", "gitlab.com"),
+    ("bitbucket:", "bitbucket.org"),
+    ("gist:", "gist.github.com"),
+    ("sourcehut:", "git.sr.ht"),
+];
+
+fn is_git(r: &str) -> bool {
+    r.starts_with("git+")
+        || r.starts_with("git://")
+        || r.starts_with("git@")
+        || HOSTED_SHORTCUTS.iter().any(|(p, _)| r.starts_with(p))
+}
+
+fn is_http(r: &str) -> bool {
+    let l = r.as_bytes();
+    (l.len() >= 7 && l[..7].eq_ignore_ascii_case(b"http://"))
+        || (l.len() >= 8 && l[..8].eq_ignore_ascii_case(b"https://"))
+}
+
+/// Classify a `resolved` value.
+pub fn classify(resolved: Option<&str>) -> Source {
+    let Some(r) = resolved else {
+        return Source::Unknown;
+    };
+    if r.is_empty() {
+        return Source::Unknown;
+    }
+    if r.starts_with("file:") {
+        return Source::Local;
+    }
+    if is_git(r) {
+        return Source::Git;
+    }
+    if is_http(r) {
+        if registry_tarball(r).is_some() || is_registry_download(r) {
+            return Source::Registry;
+        }
+        return Source::Tarball;
+    }
+    if r.starts_with('.') || r.starts_with('/') || !r.contains(':') {
+        return Source::Local;
+    }
+    Source::Unknown
+}
+
+/// GitHub Packages serves npm tarballs at `https://npm.pkg.github.com/download/…`.
+fn is_registry_download(r: &str) -> bool {
+    match host(r) {
+        Some(h) => h == "npm.pkg.github.com",
+        None => false,
+    }
+}
+
+/// The host a `resolved` value fetches from: the WHATWG URL host for URLs
+/// (so `https://registry.npmjs.org@evil.example/…` is `evil.example`), the
+/// host of an scp-style `git@host:path`, and the service host of a hosted git
+/// shortcut (`github:u/r` is `github.com`). `None` for local paths.
+pub fn host(resolved: &str) -> Option<String> {
+    for (prefix, h) in HOSTED_SHORTCUTS {
+        if resolved.starts_with(prefix) {
+            return Some(h.to_string());
+        }
+    }
+    if let Some(rest) = resolved.strip_prefix("git@") {
+        let h = rest.split([':', '/']).next().unwrap_or("");
+        return if h.is_empty() {
+            None
+        } else {
+            Some(h.to_ascii_lowercase())
+        };
+    }
+    if resolved.starts_with("file:") {
+        return None;
+    }
+    let u = urlguard::Url::parse(resolved).ok()?;
+    let h = u.hostname();
+    if h.is_empty() { None } else { Some(h) }
+}
+
+/// The URL scheme (`https`, `http`, `git+ssh`, …) of a URL-shaped value.
+pub fn scheme(resolved: &str) -> Option<String> {
+    let i = resolved.find(':')?;
+    let s = &resolved[..i];
+    if !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'-' || b == b'.')
+    {
+        Some(s.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+/// For a registry-form tarball URL, the package name and version its path
+/// names: `/<name>/-/<name>-<version>.tgz`, `/@scope/name/-/name-<version>.tgz`,
+/// `/@scope%2fname/-/…`, registries mounted below the root, and GitLab's
+/// `/-/@scope/name-<version>.tgz`. The version is node-semver normalized
+/// (`v` and build metadata dropped). This is the pattern npm's own
+/// `version-from-tgz` recognizes.
+pub fn registry_tarball(resolved: &str) -> Option<(String, String)> {
+    if !is_http(resolved) {
+        return None;
+    }
+    let u = urlguard::Url::parse(resolved).ok()?;
+    let path = u.pathname();
+    let path = path.strip_prefix('/').unwrap_or(&path);
+    let base = path.rsplit('/').next()?;
+    if !base.ends_with(".tgz") {
+        return None;
+    }
+    let parts: Vec<&str> = path.split("/-/").collect();
+    if parts.len() < 2 {
+        return None;
+    }
+    let after = parts[parts.len() - 1];
+    let pre = parts[parts.len() - 2];
+    if after != base && !(after.starts_with('@') && after.split_once('/').map(|x| x.1) == Some(base)) {
+        return None;
+    }
+    let segs = split_slash_or_2f(pre);
+    let project = *segs.last()?;
+    let scope = if segs.len() >= 2 {
+        Some(segs[segs.len() - 2])
+    } else {
+        None
+    };
+    let rest = base.strip_prefix(project)?.strip_prefix('-')?;
+    let ver = &rest[..rest.len() - 4];
+    let v = normalized_semver(ver)?;
+    let name = match scope {
+        Some(s) if s.starts_with('@') => {
+            let mut n = String::from(s);
+            n.push('/');
+            n.push_str(project);
+            n
+        }
+        _ => project.to_string(),
+    };
+    Some((name, v))
+}
+
+fn split_slash_or_2f(s: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let b = s.as_bytes();
+    let mut start = 0;
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'/' {
+            out.push(&s[start..i]);
+            i += 1;
+            start = i;
+        } else if b[i] == b'%' && i + 2 < b.len() && b[i + 1] == b'2' && (b[i + 2] | 0x20) == b'f' {
+            out.push(&s[start..i]);
+            i += 3;
+            start = i;
+        } else {
+            i += 1;
+        }
+    }
+    out.push(&s[start..]);
+    out
+}
+
+/// node-semver's `parse(v).version`: strict SemVer with an optional leading
+/// `v`, printed without build metadata. `None` if not a valid version.
+pub fn normalized_semver(v: &str) -> Option<String> {
+    let s = verdiff::parse(v)?;
+    let mut out = alloc::format!("{}.{}.{}", s.major, s.minor, s.patch);
+    if !s.pre.is_empty() {
+        out.push('-');
+        out.push_str(&s.pre.join("."));
+    }
+    Some(out)
+}
+
+/// Subresource-integrity digests: `(algorithm, digest)` pairs of an
+/// `integrity` string (`sha512-… sha1-…`), options after `?` dropped.
+pub fn integrity_digests(s: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for tok in s.split_ascii_whitespace() {
+        if let Some((alg, rest)) = tok.split_once('-') {
+            let digest = rest.split('?').next().unwrap_or("");
+            if !alg.is_empty() && !digest.is_empty() {
+                out.push((alg.to_ascii_lowercase(), digest.to_string()));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tarball_names() {
+        let t = |u: &str| registry_tarball(u).map(|(a, b)| alloc::format!("{a}@{b}"));
+        assert_eq!(
+            t("https://registry.npmjs.org/ms/-/ms-2.1.3.tgz").as_deref(),
+            Some("ms@2.1.3")
+        );
+        assert_eq!(
+            t("https://registry.npmjs.org/@babel/core/-/core-7.0.0.tgz").as_deref(),
+            Some("@babel/core@7.0.0")
+        );
+        assert_eq!(
+            t("https://registry.yarnpkg.com/@babel%2fcore/-/core-7.0.0.tgz").as_deref(),
+            Some("@babel/core@7.0.0")
+        );
+        assert_eq!(
+            t("https://r.example/api/npm/npm/a-b/-/a-b-1.0.0-rc.1.tgz").as_deref(),
+            Some("a-b@1.0.0-rc.1")
+        );
+        assert_eq!(
+            t("https://gitlab.example/api/v4/projects/1/packages/npm/@s/p/-/@s/p-1.2.3.tgz")
+                .as_deref(),
+            Some("@s/p@1.2.3")
+        );
+        assert_eq!(t("https://registry.npmjs.org/ms/-/ms-latest.tgz"), None);
+        assert_eq!(t("https://example.com/ms-2.1.3.tgz"), None);
+    }
+
+    #[test]
+    fn hosts() {
+        assert_eq!(
+            host("https://registry.npmjs.org@evil.example/ms/-/ms-1.0.0.tgz").as_deref(),
+            Some("evil.example")
+        );
+        assert_eq!(
+            host("https://REGISTRY.npmjs.org/x").as_deref(),
+            Some("registry.npmjs.org")
+        );
+        assert_eq!(
+            host("git+ssh://git@github.com/u/r.git#abc").as_deref(),
+            Some("github.com")
+        );
+        assert_eq!(
+            host("git@github.com:u/r.git").as_deref(),
+            Some("github.com")
+        );
+        assert_eq!(host("github:u/r#abc").as_deref(), Some("github.com"));
+        assert_eq!(host("file:../x"), None);
+    }
+
+    #[test]
+    fn sources() {
+        assert_eq!(
+            classify(Some("https://registry.npmjs.org/ms/-/ms-2.1.3.tgz")),
+            Source::Registry
+        );
+        assert_eq!(
+            classify(Some("https://codeload.github.com/u/r/tar.gz/abc")),
+            Source::Tarball
+        );
+        assert_eq!(
+            classify(Some("git+ssh://git@github.com/u/r.git#abc")),
+            Source::Git
+        );
+        assert_eq!(classify(Some("file:vendor/x-1.0.0.tgz")), Source::Local);
+        assert_eq!(classify(None), Source::Unknown);
+    }
+}

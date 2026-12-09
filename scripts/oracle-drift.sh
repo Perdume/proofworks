@@ -34,7 +34,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 CRATES=(
   base32 base85 cbor checksum codeowners ecfg floatparse fnv hexguard httpdate
-  imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard pctguard
+  imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard semverreq sfield shlex spdx uriref uritemplate
   uucode verdiff
 )
@@ -428,6 +428,22 @@ recipe() {
     expect crates/purl/tests/corpus.rs
     run research/round28/purl python3 -I gen.py
     gomod research/round28/purl
+    ;;
+  lockdiff)
+    # npm 12's Arborist (loadVirtual) re-reads every committed lockfile,
+    # node-semver re-derives the change lists and version answers, and
+    # attacks.py re-derives the tampered lockfiles from the npm fixtures.
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/lockdiff crates/lockdiff/tests/data
+    local f
+    for f in "$ROOT"/crates/lockdiff/tests/data/oracle/*/*.tsv "$ROOT"/crates/lockdiff/tests/data/signals/*; do
+      expect "${f#"$ROOT"/}"
+    done
+    expect crates/lockdiff/tests/data/changes.tsv crates/lockdiff/tests/data/semver.tsv
+    npm_ci research/lockdiff
+    run research/lockdiff python3 -I gen.py
     ;;
   semverreq)
     need_python
