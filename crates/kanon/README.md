@@ -100,7 +100,7 @@ assert_eq!(t.rows[0], ["30-39", "서울 종로구", "J45"]);
 |---|---|---|
 | `Age { top }`, `AgeBands { start, top }` | 그대로 → 5세 → 10세 → 20세 → `*` | `34`, `34세`, `만 34세`, `34살`, `34.0`; `top: Some(90)` makes "90세 이상" from level 1; `start: 1` counts bands 1-5, 6-10, ... |
 | `Date` | 일 → 월 → 분기 → 연 → `*` | `2025-03-05`, `2025.3.5`, `2025. 3. 5.`, `2025/3/5`, `20250305`, `2025년 3월 5일`, a time after it, Excel serial days (1900 system; 60, the 1900-02-29 that never was, is refused) |
-| `Region` | 시군구 → 시도 → 권역 → `*` | official or short 시도 + 시군구 (spaced or glued), `종로구(서울)`, 5- or 10-digit 법정동 codes, a 동 or road address after it, a postcode in front, 시 + 일반구, abolished names (강원도, 전라북도, 광주광역시, 전라남도, 인천 남구, ...); SPEC.md |
+| `Region` | 시군구 → 시도 → 권역 → `*` | official or short 시도 + 시군구 (spaced or glued), `종로구(서울)`, 5- or 10-digit 법정동 codes, a 동 or road address after it, a postcode in front, 시 + 일반구, `장안구(경기)`, `광주시 북구` (광주광역시) vs `광주시 오포읍` (경기), abolished names (강원도, 전라북도, 광주광역시, 전라남도, 인천 남구, ...); SPEC.md |
 | `Postcode` | 5자리 → 4자리 → 3자리 → `*` | 5 digits; 4 digits as a postcode whose leading 0 a spreadsheet dropped |
 | `Occupation` | 세분류 → 대분류 → `*` | 한국표준직업분류 codes (`2311`, `2311 간호사`, `A01`) |
 | `Keep` | 그대로 → `*` | anything (sex, marital status) |
@@ -168,8 +168,8 @@ the columns, `--weight` per column), then suppressed rows.
   partial custom table.
 - **rollup**: 1,000 random combinations of the 8-column lattice, each rolled
   up from a smaller cached table = the rows regrouped from their texts.
-- **regions**: 437 spellings (395 read as the 시군구 the official list gives,
-  42 that must stay unread), made by `research/kanon/mk_spellings.py` from the
+- **regions**: 489 spellings (445 read as the 시군구 the official list gives,
+  44 that must stay unread), made by `research/kanon/mk_spellings.py` from the
   official list, not from kanon's table.
 - **perf**: the table above, as budgets (10 s and 0.5 s).
 - **cli**: exit codes, the JSON line, `--apply` with delete and star (the

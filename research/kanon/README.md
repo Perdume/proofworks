@@ -31,7 +31,7 @@ node research/kanon/wasmbench/bench.mjs kanon_wasmbench.wasm records.csv [k] [l]
 - `mk_regions.py`: the 시도, 시군구 units (일반구 folded into their 시), 일반구, abolished units and
   the 동 of the 2026 인천 split, as `crates/kanon/src/region_table.rs`. Each hand-listed rename is
   checked against the 동 names the old and the new unit share.
-- `mk_spellings.py`: 437 ways to write a place, with the answer taken from the official list, not from
+- `mk_spellings.py`: 489 ways to write a place, with the answer taken from the official list, not from
   kanon's table (crates/kanon/tests/regions.rs).
 - `wasmbench/`: kanon built for `wasm32-unknown-unknown` behind four exports (not a workspace member);
   `bench.mjs` times CSV text → columns → search in node, as a page would run it.
