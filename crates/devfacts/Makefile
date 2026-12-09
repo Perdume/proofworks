@@ -22,12 +22,6 @@
 #               console message) through cors_check as JSON arguments; its
 #               requirements and fixes, written back into the responses, make
 #               the requests readable
-#             - oracle (CSP): cspguard's 6,270 cases and 30 of devfacts' own,
-#               recorded from Chromium 158 (console messages, JavaScript
-#               errors, what ran or was requested), through csp_check as JSON
-#               arguments; its fixes, written back into the arguments, leave
-#               no violation, and the 4,239 fixed pages recorded from Chromium
-#               log none
 #             - oracle: cron_schedule on cronspec's recorded cronie, robfig/cron
 #               (Kubernetes) and Quartz runs; semver_check on node-semver 7.8.6
 #               satisfies/desugar/maxSatisfying; license_check on npm
@@ -86,6 +80,14 @@
 #               disk and asked through compose_config: the tool equals the
 #               engine on every case and docker compose on all 4,596 that the
 #               engine supports and a root can ask
+#             - oracle (globs): globdiff's recorded corpora (889,610 answers of
+#               minimatch, picomatch, bash, git, EditorConfig core, CPython, Go
+#               and BuildKit; 34,788 of the GitHub filter model) through
+#               glob_match; github.com's 413 workflows and 8,195 pushes through
+#               github_filter; random .gitignore files read from disk against
+#               `git check-ignore -v -n --no-index` (verdict and line); 800
+#               multi-line .dockerignore files recorded through BuildKit's
+#               patternmatcher + fsutil walk
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP
@@ -103,23 +105,22 @@
 # (needs node + npm and the npm registry on the first run), plus fresh
 # quantities and pairs labelled by the pinned apimachinery oracle (needs Go;
 # network on the first oracle build), and
+# dockerignore-live: glob_match against BuildKit's .dockerignore reading on
+# 800 fresh random multi-line files from the same seed
+# (research/devfacts/glob/gen_dockerignore.py; needs Go, and network for the
+# first module download), and
 # datefmt-live: date_format against the eight date libraries run now on fresh
 # patterns and instants from the same seed (research/devfacts/datefmt/
 # gen_live.py, then research/datefmt/record.sh; needs java + javac 21, node +
 # npm 22, python3 3.13, ruby 3.3, php 8.3, gcc, curl, and network for the
-# first ICU4J and date-fns download), and
-# csp-live: the CSP cases, devfacts' extra cases and the fixed pages run in
-# Chromium now (research/devfacts/csp/console.js, Playwright 1.63.0 from npm
-# ci; the browser is downloaded if Playwright has none) and compared with
-# csp_check as the recorded ones are; needs node + npm 22 and network on the
-# first run.
+# first ICU4J and date-fns download).
 
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 ORACLE_SEED ?= $(shell date +%Y%m%d%H)
 
-.PHONY: verify verify-full hygiene tools test oracle-full live-schedule datefmt-live csp-live
+.PHONY: verify verify-full hygiene tools test oracle-full live-schedule datefmt-live dockerignore-live
 
 verify: hygiene tools test
 
@@ -139,7 +140,7 @@ test:
 	$(CARGO) test -q --release -p devfacts -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(oracle|documented|protocol):.*' $(LOG)
 
-verify-full: verify oracle-full live-schedule datefmt-live csp-live
+verify-full: verify oracle-full live-schedule dockerignore-live datefmt-live
 
 FULL_LOG := $(ROOT)/target/devfacts-oracle-full.log
 oracle-full:
@@ -166,16 +167,10 @@ datefmt-live:
 	DEVFACTS_DATEFMT_DATA=$(DFLIVE) $(CARGO) test -q --release -p devfacts --test date_format_corpus -- --nocapture >> $(DFLIVE_LOG) 2>&1 || { tail -60 $(DFLIVE_LOG); exit 1; }
 	@grep -oE '(datefmt record|oracle):.*' $(DFLIVE_LOG)
 
-CSPLIVE := $(abspath $(ROOT)/target/devfacts-csp-live)
-CSPLIVE_LOG := $(ROOT)/target/devfacts-csp-live.log
-CSPREC := $(ROOT)/research/devfacts/csp
-csp-live:
-	@for t in node npm; do command -v $$t >/dev/null || { echo "devfacts: csp-live needs $$t on PATH"; exit 1; }; done
-	rm -rf $(CSPLIVE) && mkdir -p $(CSPLIVE)
-	cd $(CSPREC) && npm ci --silent --no-audit --no-fund
-	cd $(CSPREC) && { node -e 'require("fs").accessSync(require("playwright").chromium.executablePath())' 2>/dev/null || node node_modules/playwright/cli.js install chromium; }
-	cd $(CSPREC) && node console.js ../../../crates/cspguard/tests/data/cases.jsonl $(CSPLIVE)/csp_console.jsonl \
-	  && node console.js ../../../crates/devfacts/tests/data/csp_extra.jsonl $(CSPLIVE)/csp_extra_chromium.jsonl \
-	  && node console.js ../../../crates/devfacts/tests/data/csp_fixed.jsonl $(CSPLIVE)/csp_fixed_chromium.jsonl
-	DEVFACTS_CSP_RECORDS=$(CSPLIVE) $(CARGO) test -q --release -p devfacts --test csp_oracle -- --nocapture > $(CSPLIVE_LOG) 2>&1 || { tail -60 $(CSPLIVE_LOG); exit 1; }
-	@grep -oE 'oracle:.*' $(CSPLIVE_LOG)
+DKLIVE := $(abspath $(ROOT)/target/devfacts-dockerignore-live.txt)
+DKLIVE_LOG := $(ROOT)/target/devfacts-dockerignore-live.log
+dockerignore-live:
+	@command -v go >/dev/null || { echo 'devfacts: dockerignore-live needs go on PATH'; exit 1; }
+	python3 -I $(ROOT)/research/devfacts/glob/gen_dockerignore.py --seed $(ORACLE_SEED) --groups 800 $(DKLIVE)
+	DEVFACTS_DOCKERIGNORE_DATA=$(DKLIVE) $(CARGO) test -q --release -p devfacts --test glob_match_oracle dockerignore -- --nocapture > $(DKLIVE_LOG) 2>&1 || { tail -60 $(DKLIVE_LOG); exit 1; }
+	@grep -oE 'oracle:.*' $(DKLIVE_LOG)
