@@ -74,7 +74,12 @@ function documentFor(c) {
       if (!dyn) body += `<link rel="stylesheet" href="${esc(L.url)}"${attr('nonce', L.nonce)}>`;
       break;
     case 'object':
-      body += `<object data="${esc(L.url)}" type="image/png"></object>`;
+      // mime: the type attribute and the Content-Type it is served with
+      // (default a PNG image); tag embed uses <embed src>.
+      // mime "" leaves the type attribute out.
+      const type = L.mime === '' ? '' : ` type="${esc(L.mime || 'image/png')}"`;
+      if (L.tag === 'embed') body += `<embed src="${esc(L.url)}"${type}>`;
+      else body += `<object data="${esc(L.url)}"${type}></object>`;
       break;
     case 'inline-script':
       if (!dyn) body += `<script${attr('nonce', L.nonce)}${L.attrs || ''}>${L.content}</script>`;
@@ -138,9 +143,24 @@ function act(L) {
         }
         break;
       case 'connect':
+        // via: fetch (default), xhr, eventsource or beacon.
         if (/^wss?:/.test(url)) {
           try {
             new WebSocket(url);
+          } catch (e) {}
+        } else if (L.via === 'xhr') {
+          try {
+            const x = new XMLHttpRequest();
+            x.open('GET', url);
+            x.send();
+          } catch (e) {}
+        } else if (L.via === 'eventsource') {
+          try {
+            new EventSource(url);
+          } catch (e) {}
+        } else if (L.via === 'beacon') {
+          try {
+            navigator.sendBeacon(url, 'x');
           } catch (e) {}
         } else {
           fetch(url, { mode: 'no-cors' }).catch(() => {});
@@ -203,7 +223,12 @@ function observe(L) {
   }
 }
 
-function responseFor(kind) {
+function responseFor(L) {
+  const kind = L.kind;
+  if (kind === 'object' && L.mime && L.mime !== 'image/png') {
+    const body = L.mime === 'image/svg+xml' ? '<svg xmlns="http://www.w3.org/2000/svg"/>' : '<!doctype html><p>object</p>';
+    return { contentType: L.mime, body };
+  }
   switch (kind) {
     case 'script':
     case 'worker':
@@ -362,7 +387,7 @@ async function worker(browser, queue, results) {
     if (L.redirect && url === L.url) {
       return route.fulfill({ status: 302, headers: { location: L.redirect }, body: '' });
     }
-    const r = responseFor(L.kind);
+    const r = responseFor(L);
     return route.fulfill({ status: r.status || 200, contentType: r.contentType, headers: r.headers, body: r.body });
   });
   for (;;) {

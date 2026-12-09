@@ -184,6 +184,32 @@ fn check_inline_eval_framed() {
 }
 
 #[test]
+fn fetch_and_object_documents() {
+    let p = "connect-src https://b.test; upgrade-insecure-requests";
+    let o = run(&["check", "--page", "http://a.test/", "-p", p, "fetch", "http://b.test/x"], None);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(out(&o).contains("blocks the URL as written: connect-src"), "{}", out(&o));
+    let o = run(&["check", "--page", "http://a.test/", "-p", p, "connect", "http://b.test/x"], None);
+    assert_eq!(o.status.code(), Some(0), "{}", out(&o));
+    assert!(out(&o).contains("allows the upgraded URL"), "{}", out(&o));
+
+    let p = "object-src data:; default-src 'none'";
+    let o = run(&["check", "--page", "http://a.test/", "-p", p, "object", "data:text/html,x"], None);
+    assert_eq!(o.status.code(), Some(0));
+    let o = run(
+        &["check", "--json", "--page", "http://a.test/", "-p", p, "--document", "object", "data:text/html,x"],
+        None,
+    );
+    assert_eq!(o.status.code(), Some(1));
+    let t = out(&o);
+    jcs::parse(t.trim_end()).expect("JSON");
+    assert!(t.contains("\"effective\":\"object-src\"") && t.contains("\"effective\":\"frame-src\""), "{t}");
+
+    let o = run(&["check", "--page", "http://a.test/", "-p", p, "--document", "img", "/x"], None);
+    assert_eq!(o.status.code(), Some(2));
+}
+
+#[test]
 fn parse_and_lint_from_stdin() {
     // Parsing drops the query and the misspelled directive: exit 1.
     let o = run(&["parse"], Some("Content-Security-Policy: default-src 'self' https://x.test/a?b; script-sr 'none'\n"));

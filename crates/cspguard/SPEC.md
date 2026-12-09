@@ -76,11 +76,33 @@ Where they differ: the renderer lets `http://host:443` match
 `https://host:8000`; the network service does neither. `'self'` never
 matches `blob:`, `data:` or `filesystem:` URLs.
 
-## Requests (`Page::check_request`)
+## Requests (`Page::check_request`, `check_fetch`, `check_object_document`)
 
 - `upgrade-insecure-requests` (enforced only) turns http into https and ws
-  into wss before the check, except for `localhost`, `*.localhost`, `127.*`,
-  `[::1]`, and not for `<base>` or form targets.
+  into wss, except for `localhost`, `*.localhost`, `127.*`, `[::1]`, and not
+  for `<base>` or form targets.
+- **Which URL a policy sees depends on the load** (the CSP3 text checks the
+  request once, after the upgrade):
+  - subresources (scripts, styles, images, fonts, media, workers,
+    `XMLHttpRequest`, `EventSource`, `<object>` images): report-only policies
+    see the URL as written, enforced policies the upgraded URL (Blink checks
+    report-only policies in `ResourceFetcher::PrepareRequest`, before the
+    upgrade, and enforced ones in `CanRequest`, after it);
+  - WebSocket handshakes: every policy sees the upgraded URL;
+  - `fetch()` and `sendBeacon()` (`check_fetch`): every policy sees the URL as
+    written first (FetchManager), which can block outright, so `connect-src
+    https://api.example` blocks `fetch("http://api.example/")` even with
+    `upgrade-insecure-requests`; then the enforced policies see the upgraded
+    URL;
+  - frame navigations: report-only policies see the URL as written,
+    enforced policies the upgraded URL, and when the navigation goes ahead
+    report-only policies see the upgraded URL as well.
+- An `<object>` or `<embed>` that shows a document (HTML, SVG, plain text;
+  `check_object_document`) is checked twice: `object-src` against the URL as
+  written (every policy, no upgrade), then, as a nested frame, `frame-src`
+  (falling back to `child-src`, `default-src`) like an `<iframe>`, after the
+  upgrade and again after a redirect; `object-src` is not checked again after
+  a redirect. An `<object>` image is a subresource.
 - `<object>`/`<embed>` with an `about:` URL, and frames with an `about:` URL,
   are not checked (`about:blank` commits without a request).
 - `worker-src` (after fallback) with `'strict-dynamic'` allows every worker.
