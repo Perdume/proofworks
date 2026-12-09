@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="개인정보 가리개: AI나 외주에 넘기기 전에 글과 표에서 주민번호, 전화번호, 계좌, 주소, 이름 같은 한국 개인정보를 찾아 가리고, 받은 답을 원래 값으로 되돌리는 오프라인 도구.">
+<title>개인정보 가리개 · 안올림</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>개인정보 가리개</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">AI나 외주에 넘기기 전에 주민번호·전화번호·계좌·주소·이름을 가리고, 받은 답은 원래 값으로 되돌려요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="step-input" aria-labelledby="h-input">
+    <h2 id="h-input"><span class="num">1</span>글을 붙여 넣거나 파일을 놓으세요</h2>
+    <div id="drop" class="drop">
+      <textarea id="src" spellcheck="false" placeholder="상담 내용, 고객 명단, 주문서를 여기에 붙여 넣으세요.&#10;엑셀에서 표를 복사해 붙여도 열 이름을 보고 찾아요."></textarea>
+      <div id="filebox" class="filebox" hidden>
+        <span class="fileicon" aria-hidden="true">📄</span>
+        <span><b id="fname"></b> <span id="fsize" class="muted"></span><br><span id="fnote" class="muted"></span></span>
+        <button type="button" id="clearfile" class="link">지우고 다시 하기</button>
+      </div>
+      <div class="drop-hint">
+        <span>CSV·TXT 파일을 이 칸에 끌어 놓아도 돼요.</span>
+        <button type="button" id="pick">파일 고르기</button>
+        <button type="button" id="sample" class="link">예시 넣어 보기</button>
+      </div>
+      <input type="file" id="file" accept=".txt,.csv,.tsv,.md,.log,text/plain,text/csv" hidden>
+    </div>
+  </section>
+
+  <section class="card" id="step-review" aria-labelledby="h-review" hidden>
+    <h2 id="h-review"><span class="num">2</span>찾은 개인정보</h2>
+    <p id="summary" class="summary" aria-live="polite"></p>
+    <div id="chips" class="chips" role="group" aria-label="종류별로 켜고 끄기"></div>
+    <p class="hint">밑줄 친 부분을 누르면 그 항목만 빼거나 다시 넣어요. 점선은 <b>확인이 필요한 항목</b>이라 처음에는 꺼져 있어요.</p>
+    <div id="preview" class="preview" tabindex="0" aria-label="미리보기"></div>
+    <p id="preview-cut" class="muted" hidden></p>
+  </section>
+
+  <section class="card" id="step-mask" aria-labelledby="h-mask" hidden>
+    <h2 id="h-mask"><span class="num">3</span>가리는 방식을 고르고 결과를 받으세요</h2>
+    <div class="styles" role="radiogroup" aria-label="가리는 방식">
+      <label class="style"><input type="radio" name="style" value="token" checked><span><b>가명으로 바꾸기</b><span class="ex">[이름_1], [전화번호_1]</span><span class="muted">AI 답을 받은 뒤 원래 값으로 되돌릴 수 있어요</span></span></label>
+      <label class="style"><input type="radio" name="style" value="partial"><span><b>일부만 가리기</b><span class="ex">홍*동, 010-****-5678</span><span class="muted">개인정보 표시제한 방식</span></span></label>
+      <label class="style"><input type="radio" name="style" value="full"><span><b>전부 가리기</b><span class="ex">[이름], [전화번호]</span><span class="muted">되돌릴 수 없어요</span></span></label>
+    </div>
+    <label class="outlabel" for="out">가린 결과</label>
+    <textarea id="out" readonly spellcheck="false"></textarea>
+    <div class="actions">
+      <button type="button" id="copy" class="primary">복사하기</button>
+      <button type="button" id="download">파일로 받기</button>
+      <button type="button" id="savetable">대응표 저장</button>
+      <span id="mask-status" class="status" aria-live="polite"></span>
+    </div>
+    <p class="note" id="tablenote">대응표(가명과 원래 값의 짝)는 <b>이 탭 안에만</b> 있어요. 새로고침하거나 탭을 닫으면 사라지니, 나중에 되돌리려면 <b>대응표 저장</b>을 누르세요. 대응표 파일에는 원래 개인정보가 들어 있으니 AI나 다른 사람에게 보내지 마세요.</p>
+  </section>
+
+  <section class="card" id="step-restore" aria-labelledby="h-restore">
+    <h2 id="h-restore"><span class="num">4</span>AI 답을 원래 값으로 되돌리기</h2>
+    <p class="muted">가명으로 바꿔 보낸 글에 대한 답을 붙여 넣으면 [이름_1] 같은 표시를 원래 값으로 바꿔요. [이름 1], ［이름_1］처럼 조금 바뀌어도 알아봐요.</p>
+    <textarea id="reply" spellcheck="false" placeholder="AI의 답을 여기에 붙여 넣으세요"></textarea>
+    <div class="actions">
+      <button type="button" id="loadtable">대응표 파일 불러오기</button>
+      <input type="file" id="tablefile" accept=".txt,text/plain" hidden>
+      <span id="table-status" class="status" aria-live="polite">아직 대응표가 없어요. 3단계에서 가명으로 바꾸거나 저장해 둔 대응표를 불러오세요.</span>
+    </div>
+    <div id="restored-box" hidden>
+      <p id="restore-summary" class="summary" aria-live="polite"></p>
+      <textarea id="restored" readonly spellcheck="false"></textarea>
+      <div class="actions"><button type="button" id="copy2" class="primary">복사하기</button><button type="button" id="download2">파일로 받기</button></div>
+    </div>
+  </section>
+
+  <details class="card more">
+    <summary>자세히: 무엇을 어떻게 찾나요</summary>
+    <table class="kinds">
+      <thead><tr><th>종류</th><th>찾는 방법</th></tr></thead>
+      <tbody>
+        <tr><td>주민등록번호·외국인등록번호</td><td>생년월일이 실제 날짜이고 7번째 자리(성별)가 맞는지 확인해요. 끝자리 검증숫자가 맞으면 확신이 높아요. 2020년 10월 이후 번호는 검증숫자가 없어서, 하이픈이 있거나 '주민번호' 같은 말이 가까이 있으면 찾아요. 상품 바코드(880으로 시작하는 13자리)는 제외해요.</td></tr>
+        <tr><td>전화번호</td><td>010 등 휴대전화, 지역번호(02, 031…), 070, 0505 안심번호, +82 국제 형식. 1588·080 같은 회사 대표번호는 제외해요.</td></tr>
+        <tr><td>카드번호</td><td>카드사 번호대와 카드번호 검증숫자(Luhn)가 모두 맞을 때만.</td></tr>
+        <tr><td>계좌번호</td><td>은행별 자릿수 형식이고 근처에 '계좌·입금·은행 이름'이 있을 때.</td></tr>
+        <tr><td>주소</td><td>도로명과 건물번호, 또는 동·리와 번지. 시·도, 시·군·구가 앞에 있으면 확신이 높아요. 동·호수까지 함께 가려요.</td></tr>
+        <tr><td>이름</td><td>'성명:', '이름은', '예금주' 뒤, '님·씨' 앞, '과장·고객님' 같은 호칭 앞, 또는 표의 이름 열. 흔한 낱말(고객님, 선생님 등)은 빼요.</td></tr>
+        <tr><td>그 밖에</td><td>이메일, 여권번호('여권' 말이 있을 때), 운전면허번호, 차량번호, IP 주소. 사업자등록번호는 보통 공개 정보라 기본으로 꺼 두었어요.</td></tr>
+      </tbody>
+    </table>
+    <p>'주문번호', '운송장', '바코드' 같은 말 바로 뒤의 숫자는 개인정보로 보지 않아요. 표(CSV, 엑셀에서 복사한 범위)는 첫 줄의 열 이름을 보고, 엑셀이 앞자리 0을 지운 전화번호·주민번호도 찾아요.</p>
+    <h3>가명처리 후에도 남는 위험</h3>
+    <p>이름과 번호를 가려도 글의 나머지 내용으로 사람을 알아볼 수 있어요. 직장과 직책, 나이, 병명, 사건이 일어난 날짜와 동네가 함께 있으면 한 사람으로 좁혀지기 쉬워요. 이 도구는 정해진 형식의 개인정보를 가리는 도구이고 완전한 익명화를 보장하지 않아요. 보내기 전에 가린 결과를 한 번 읽어 보고, 꼭 필요하지 않은 내용은 지우세요. 개인정보보호위원회도 생성형 AI에 넣기 전에 개인정보를 가명처리하라고 권해요.</p>
+    <h3>어떻게 동작하나요</h3>
+    <p>이 페이지 하나에 검사 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 붙여 넣은 글과 파일은 이 브라우저 안에서만 처리되고 어디로도 보내지지 않아요. 옛 한글 형식(CP949)으로 저장된 CSV도 읽고, 결과는 엑셀에서 바로 열리는 UTF-8로 저장해요. 엔진과 검증 기록은 오픈소스(proofworks의 kpii, kmask)로 공개되어 있어요.</p>
+  </details>
+</main>
+
+<footer class="wrap foot">안올림 · 개인정보 가리개 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
