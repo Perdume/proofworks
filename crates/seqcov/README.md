@@ -25,7 +25,9 @@ OK suite.csv: 7 tests, 5 events, t = 3: all 44 orders covered
   3..10 are proved minimal. The
   NIST construction (Kuhn et al.) needs 14 tests for 10 events, 16 for 12 and 22
   for 20; seqcov gives 9, 10 and 12. Strength 4 for v <= 6 gives 4! = 24, the
-  minimum. Other sizes run the generator: each event is inserted where it
+  minimum; for 7 <= v <= 16 the catalog holds generator arrays at or below the
+  best values we could read (32 rows for 7 events against 36; candidates in
+  `records.toml`). Other sizes run the generator: each event is inserted where it
   completes the most uncovered orders, then tests are deleted and the gap is
   repaired by simulated annealing (`--moves`).
 - **Constraints and existing tests.** `--before A:B` keeps A before B in every

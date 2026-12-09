@@ -145,3 +145,39 @@ between these candidates and a record.
 For comparison, the NIST construction quoted by Brain et al. (Kuhn et al.) uses
 14 rows at v = 10, 16 at v = 12 and 22 at v = 20; `seqcov gen` with no catalog
 gives 10, 10 and 12 at the default budget, and the catalog gives 9, 10 and 12.
+
+## 8. Strength 4
+
+SeqCAN(4, v) = 24 = 4! exactly for v <= 6 (Chee et al. 2013); the catalog
+holds such arrays. For v = 7 the best lower bound we found is 26 (Gentle,
+Horsley, Wanless 2025, Des. Codes Cryptogr. 93:5257-5269, which also cites the
+nonexistence of SCA(24; 4, 7)). For upper bounds we read Chee et al. 2013
+Table 5.2 and the post-optimization table of Colbourn's 2014 Monash talk (with
+P. Murray): 36, 41, 46, 51 for v = 7..10, 62 for 13 and 67 for 15.
+
+`seqcov gen -t 4 --no-catalog` (greedy insertion, then delete-and-repair by
+annealing; deterministic for a seed and move budget) gives:
+
+| v | best read | seqcov | seeds tried | moves | seconds per run |
+|---|---|---|---|---|---|
+| 7 | 36 | **32** | 23 (sizes 32 x2, 33 x5, 34 x7, 35 x3, 36 x6) | 8M (seed 1: 2M) | 15 |
+| 8 | 41 | 41 | 3 | 8M | 20 |
+| 9 | 46 | 46 | 2 | 4M | 14 |
+| 10 | 51 | **50** | 2 | 4M | 18 |
+| 11 | 60 | **54** | 2 | 4M | 24 |
+| 12 | 62 (from v = 13) | **59** | 2 | 4M | 31 |
+| 13 | 62 | 62 | 1 | 4M | 38 |
+| 14 | 67 (from v = 15) | **65** | 1 | 4M | 46 |
+| 15 | 67 | 67 | 3 | 4M, 8M | 59 to 119 |
+| 16 | 80 | **71** | 2 | 8M | 145 |
+
+The six bold sizes are `[[candidate]]` entries in `records.toml` for the same
+reason as section 7: Torres-Jimenez et al. 2022 was not read, and the spread of
+the v = 7 runs (32 to 36) suggests that a dedicated search improves on all of
+these, so smaller published values would not be a surprise. Every array is in
+`catalog/t4/` with the command that rebuilds it, for example
+`seqcov gen -t 4 --count 7 --moves 8000000 --seed 7 --no-catalog`.
+
+A direct SAT attempt on SCA(31; 4, 7) and SCA(30; 4, 7) (`sca_cnf.py 31 7 --t 4`,
+25,389 variables, 79,009 clauses) gave no answer in 300 s each with kissat, so
+SeqCAN(4, 7) is only known to lie in [26, 32] after this run.

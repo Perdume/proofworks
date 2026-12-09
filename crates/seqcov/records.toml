@@ -13,15 +13,19 @@
 #   source = "where the previous bound is published"
 #   array = "catalog/t3/v17.sca"
 #
-# Status (2026-12-09): no [[record]] entries; 8 [[candidate]] entries.
-# A candidate is one row below the best bound in Chee, Colbourn, Horsley, Zhou
-# 2013 (SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1, best column) and
-# passes both verifiers, but it has not been compared with the table of
-# Torres-Jimenez, Ramirez-Acuna, Acevedo-Juarez, Avila-George 2022 (Expert
-# Syst. Appl. 118022), which we could not read (paywalled). That paper reports
-# new upper bounds for sequence covering arrays and may already have these or
-# smaller sizes, so none of them is called a record. Found by
-# research/seqcov/sca_anneal.cpp, seed 1 (log: research/seqcov/records.log).
+# Status (2026-12-09): no [[record]] entries; 14 [[candidate]] entries.
+# A candidate is smaller than every bound we could read and passes both
+# verifiers, but it has not been compared with the table of Torres-Jimenez,
+# Ramirez-Acuna, Acevedo-Juarez, Avila-George 2022 (Expert Syst. Appl.
+# 207:118022), which we could not read (paywalled). That paper reports new
+# upper bounds for sequence covering arrays and may already have these or
+# smaller sizes, so none of them is called a record.
+#   t = 3, v = 18, 19, 23..28: one row below Chee, Colbourn, Horsley, Zhou 2013
+#     (SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1, best column); found by
+#     research/seqcov/sca_anneal.cpp, seed 1 (log: research/seqcov/records.log).
+#   t = 4, v = 7, 10, 11, 12, 14, 16: below Chee et al. 2013 Table 5.2 and the
+#     post-optimization values of Colbourn's 2014 Monash talk (with P. Murray);
+#     each catalog file names the seqcov gen command that rebuilds it.
 
 [[candidate]]
 t = 3
@@ -86,3 +90,51 @@ n = 13
 previous = 14
 source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
 array = "catalog/t3/v28.sca"
+
+[[candidate]]
+t = 4
+v = 7
+n = 32
+previous = 36
+source = "Colbourn 2014 Monash talk post-optimization table / Chee et al. 2013 Table 5.2 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t4/v07.sca"
+
+[[candidate]]
+t = 4
+v = 10
+n = 50
+previous = 51
+source = "Colbourn 2014 Monash talk post-optimization table / Chee et al. 2013 Table 5.2 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t4/v10.sca"
+
+[[candidate]]
+t = 4
+v = 11
+n = 54
+previous = 60
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.2 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t4/v11.sca"
+
+[[candidate]]
+t = 4
+v = 12
+n = 59
+previous = 62
+source = "Colbourn 2014 Monash talk post-optimization table, value at v + 1 and monotonicity (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t4/v12.sca"
+
+[[candidate]]
+t = 4
+v = 14
+n = 65
+previous = 67
+source = "Colbourn 2014 Monash talk post-optimization table, value at v + 1 and monotonicity (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t4/v14.sca"
+
+[[candidate]]
+t = 4
+v = 16
+n = 71
+previous = 80
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.2 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t4/v16.sca"
