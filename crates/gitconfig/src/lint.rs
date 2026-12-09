@@ -237,6 +237,21 @@ pub enum Hazard {
     /// repository's own `config` (the first two also from
     /// `config.worktree`), never from a file it includes.
     WrongScope,
+    /// A `url.<base>.insteadOf` or `pushInsteadOf` with an empty value:
+    /// every URL starts with the empty string, so git rewrites every URL
+    /// it fetches from, clones or pushes to into `<base>` followed by the
+    /// URL (`[url "git@github.com:"] insteadOf =` turns
+    /// `https://gitlab.com/o/r` into `git@github.com:https://gitlab.com/o/r`),
+    /// unless a longer prefix matches (research/gitconfig/insteadof).
+    RewritesEveryUrl,
+    /// A `url.<base>.insteadOf` (or `pushInsteadOf`) prefix that another
+    /// base also has, where git met that other base first: equal prefixes
+    /// go to the base git met first, so git never applies this rule. A
+    /// repository's config cannot take back a global
+    /// `[url "git@github.com:"] insteadOf = https://github.com/` with a
+    /// rule of the same prefix (see [`crate::remote::shadowed_rules`]; the
+    /// CLI's `doctor` also compares the rules across files).
+    ShadowedInsteadOf,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -260,11 +275,12 @@ impl Hazard {
         use Hazard::*;
         match self {
             BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort
-            | OptionalPath | MissingPath | MissingCommand | ValuelessCrash => Severity::Breaks,
-            IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
-            | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope => {
-                Severity::Silent
+            | OptionalPath | MissingPath | MissingCommand | ValuelessCrash | RewritesEveryUrl => {
+                Severity::Breaks
             }
+            IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
+            | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope
+            | ShadowedInsteadOf => Severity::Silent,
             PlaintextPassword => Severity::Secret,
             _ => Severity::Portability,
         }
@@ -340,6 +356,8 @@ impl Hazard {
             MissingCommand => "names a command that is not installed: git dies when it runs it",
             ValuelessCrash => "no '=' at a key git crashes on: commands that read it segfault",
             WrongScope => "git does not read this key from this file: it has no effect here",
+            RewritesEveryUrl => "empty insteadOf: git rewrites every URL to start with the base",
+            ShadowedInsteadOf => "an earlier url.<base> has the same prefix: git never uses this",
         }
     }
 }
@@ -466,8 +484,20 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         }
     }
 
+    let shadowed = crate::remote::shadowed_rules(new.entries());
     for (i, raw) in doc.entries.iter().enumerate() {
         let e = &new.entries()[i];
+        if let (b"url", Some(base), b"insteadof" | b"pushinsteadof") =
+            (e.section(), e.subsection(), e.name())
+        {
+            // An empty base rewrites a URL to itself.
+            if e.value() == Some(b"".as_slice()) && !base.is_empty() {
+                push(e.span().start, Hazard::RewritesEveryUrl);
+            }
+            if shadowed.iter().any(|&(s, _)| s == i) {
+                push(e.span().start, Hazard::ShadowedInsteadOf);
+            }
+        }
         let at = e.span().start;
         if raw.flags & FLAG_CONTINUED != 0 {
             push(at, Hazard::LineContinuation);
@@ -1901,6 +1931,8 @@ mod tests {
             MissingCommand,
             ValuelessCrash,
             WrongScope,
+            RewritesEveryUrl,
+            ShadowedInsteadOf,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -1913,7 +1945,7 @@ mod tests {
             .iter()
             .filter(|h| h.severity() == Severity::Breaks)
             .count();
-        assert_eq!(breaks, 10);
+        assert_eq!(breaks, 11);
         assert_eq!(PlaintextPassword.severity(), Severity::Secret);
         assert_eq!(IgnoredUrlSection.severity(), Severity::Silent);
     }

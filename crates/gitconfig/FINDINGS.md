@@ -931,3 +931,46 @@ does not know it).
 `include::Located::root` and `included` for each entry), reports such a
 key as `WrongScope` (silently ignored), with where git reads it
 (`lint::scoped_key`); `tests/scopes.rs` holds the table to the records.
+
+## 19. `insteadOf`: an empty prefix rewrites every URL, and a repository cannot take back a global rule
+
+`url.<base>.insteadOf = <prefix>` makes git fetch from `<base><rest>`
+whatever URL starts with `<prefix>`; `pushInsteadOf` does the same for
+pushes. `research/gitconfig/insteadof/probe.py` wrote 20,000 random cases
+(up to four rules over 7 bases and 17 prefixes, the empty one included,
+and a remote with up to two `url` and two `pushurl` lines) and recorded
+`git remote get-url --all`, `git remote get-url --push --all` and
+`git ls-remote --get-url`, on git 2.43 and 2.52.0. `gitconfig::remote`
+reproduces all 120,000 answers. git's rules:
+
+- The longest matching prefix wins, compared byte for byte (`HTTPS://`
+  does not match `https://`). A URL is rewritten once.
+- Equal prefixes go to the base git met first, whatever the order of the
+  lines: in
+  `[url "A:"] insteadOf = x`, `[url "B:"] insteadOf = https://`,
+  `[url "A:"] insteadOf = https://`, `A:` wins. So a repository's config
+  cannot take back `[url "git@github.com:"] insteadOf =
+  https://github.com/` from `~/.gitconfig` with
+  `[url "https://github.com/"] insteadOf = https://github.com/`: the
+  global base comes first, and git keeps using SSH.
+- An empty prefix matches every URL: `[url "git@github.com:"] insteadOf
+  =` makes `git clone https://gitlab.com/o/r` fetch from
+  `git@github.com:https://gitlab.com/o/r`. In the records, git rewrote
+  the URL in 1,449 of the 1,469 cases with such a rule (in the rest a
+  longer prefix mapped it back to itself).
+- Push URLs: the `pushurl` lines rewritten with `insteadOf`; without
+  them, each `url` rewritten with `pushInsteadOf` if a prefix matches,
+  else with `insteadOf`. A remote with no `url` takes its name for one.
+- An empty `url` or `pushurl` value clears the list before it on git
+  2.52.0; git 2.43 keeps it as a URL (git's "remote: allow resetting url
+  list", 2024).
+- `insteadOf`, `pushInsteadOf`, `url` or `pushurl` with no `=` stops
+  `git fetch`, `push` and `remote` ("missing value").
+
+`lint` reports an empty prefix under a non-empty base as
+`RewritesEveryUrl` (breaks) and a rule another base's equal prefix
+shadows as `ShadowedInsteadOf` (silently ignored); `doctor` also compares
+the rules across files. `gitconfig remote-url [--push] FILE NAME` prints
+the URLs git uses. `tests/insteadof.rs` holds `gitconfig::remote` to the
+records, and checks that removing a rule lint reports as shadowed changes
+nothing git does.
