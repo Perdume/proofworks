@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/mimeword"
 publish = false
 keywords = ["rfc2047", "encoded-word", "mime", "email", "no_std"]
 categories = ["email", "encoding", "no-std"]

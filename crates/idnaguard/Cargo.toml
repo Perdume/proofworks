@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/idnaguard"
 publish = false
 keywords = ["idna", "uts46", "punycode", "domain", "homoglyph"]
 categories = ["no-std", "encoding", "internationalization", "network-programming"]

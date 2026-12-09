@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/tarsync"
 publish = false
+keywords = ["tar", "archive", "security", "verify", "no_std"]
+categories = ["filesystem", "parser-implementations", "no-std"]
 
 [dependencies]
 

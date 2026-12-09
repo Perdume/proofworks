@@ -99,7 +99,9 @@ pub enum Hazard {
     /// the file.
     ByteOrderMark,
     /// A `url` or `pushurl` value with a password (`scheme://user:pass@`),
-    /// whether or not the rest of the URL is well formed.
+    /// whether or not the rest of the URL is well formed; or a
+    /// `credential.<url>`, `http.<url>` or `url.<base>` header with one
+    /// (git ignores the password when it matches `credential.<url>`).
     PlaintextPassword,
     /// An `http.<url>.*` variable whose URL git's normalizer rejects (no
     /// `scheme://`, a bad port or `%` escape, `..` above the root): git never
@@ -131,7 +133,10 @@ pub enum Hazard {
     /// key that takes one of a list (`push.default = currnet`,
     /// research/gitconfig/enums), and a refspec git cannot parse at
     /// `remote.<name>.fetch` or `.push` (`+refs/heads/*:refs/remotes/origin`
-    /// stops `git status`, research/gitconfig/refspecs).
+    /// stops `git status`, research/gitconfig/refspecs). Also a key git
+    /// needs a value for, written with no `=` (`url.<base>.insteadOf`
+    /// stops `git fetch` with "missing value";
+    /// see [`valueless_dies`]).
     BadValue,
     /// A number git parses and then refuses (a range check):
     /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
@@ -252,6 +257,14 @@ pub enum Hazard {
     /// rule of the same prefix (see [`crate::remote::shadowed_rules`]; the
     /// CLI's `doctor` also compares the rules across files).
     ShadowedInsteadOf,
+    /// A `credential.<url>` with a `*` in its host but no `scheme://`
+    /// (`[credential "*.example.com"]`). git cannot normalize it, so it
+    /// reads it as a partial URL and compares the host byte for byte: the
+    /// `*` matches only a `*`, and the helper or user name never applies.
+    /// `https://*.example.com` matches one name component, as for
+    /// `http.<url>` (research/gitconfig/credential; see
+    /// [`crate::credential`]).
+    CredentialGlob,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -280,7 +293,7 @@ impl Hazard {
             }
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope
-            | ShadowedInsteadOf => Severity::Silent,
+            | ShadowedInsteadOf | CredentialGlob => Severity::Silent,
             PlaintextPassword => Severity::Secret,
             _ => Severity::Portability,
         }
@@ -358,6 +371,9 @@ impl Hazard {
             WrongScope => "git does not read this key from this file: it has no effect here",
             RewritesEveryUrl => "empty insteadOf: git rewrites every URL to start with the base",
             ShadowedInsteadOf => "an earlier url.<base> has the same prefix: git never uses this",
+            CredentialGlob => {
+                "* without scheme://: git compares the host as text and never matches"
+            }
         }
     }
 }
@@ -527,8 +543,19 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if !e.key().contains(&b'.') {
             push(at, Hazard::NoSection);
         }
-        if matches!(e.name(), b"url" | b"pushurl") && e.value().is_some_and(has_password) {
+        if matches!(e.name(), b"url" | b"pushurl") && e.value().is_some_and(has_password)
+            || matches!(e.section(), b"credential" | b"http" | b"url")
+                && e.subsection().is_some_and(has_password)
+        {
             push(at, Hazard::PlaintextPassword);
+        }
+        if let (b"credential", Some(sub)) = (e.section(), e.subsection()) {
+            if crate::urlmatch::Url::parse_pattern(sub).is_err()
+                && crate::credential::partial_url(sub)
+                    .is_ok_and(|r| r.host.is_some_and(|h| h.contains(&b'*')))
+            {
+                push(at, Hazard::CredentialGlob);
+            }
         }
         if let (b"http", Some(sub)) = (e.section(), e.subsection()) {
             if crate::urlmatch::Url::parse_pattern(sub).is_err() {
@@ -537,6 +564,13 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         }
         if e.value().is_none() && valueless_crash(e.key()).is_some() {
             push(at, Hazard::ValuelessCrash);
+        }
+        // ValuelessCrash already says what git 2.52.0 does instead.
+        if e.value().is_none()
+            && valueless_dies(e.key()).is_some()
+            && valueless_crash(e.key()).is_none()
+        {
+            push(at, Hazard::BadValue);
         }
         if let Some(h) = typed_value(e.key(), e.value())
             .or_else(|| choice_value(e.key(), e.value()))
@@ -745,6 +779,70 @@ pub struct ValuelessCrash {
     pub git_2_52_instead: &'static str,
 }
 
+/// A key git dies on when it has no value (`url.<base>.insteadOf` with no
+/// `=`: "missing value for 'url.x.insteadof'"), and where, as measured on
+/// git 2.43 and 2.52.0 with 52 commands (research/gitconfig/valueless).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ValuelessDies {
+    /// The key as git documents it (`url.<base>.insteadOf`).
+    pub name: &'static str,
+    /// The commands git 2.43 dies in (empty when it does not, or when
+    /// `every_2_43`).
+    pub git_2_43: &'static [&'static str],
+    /// git 2.43 dies in every command.
+    pub every_2_43: bool,
+    /// The commands git 2.52.0 dies in, as for `git_2_43`.
+    pub git_2_52: &'static [&'static str],
+    /// git 2.52.0 dies in every command.
+    pub every_2_52: bool,
+    /// git's message (git 2.52.0's when it dies, else git 2.43's), with
+    /// `{key}` where git names the key.
+    pub message: &'static str,
+}
+
+/// The [`ValuelessDies`] for a key (as [`Entry::key`] spells it), by its
+/// own name or with any subsection.
+///
+/// ```
+/// use gitconfig::lint::valueless_dies;
+/// let d = valueless_dies(b"url.git@github.com:.insteadof").unwrap();
+/// assert!(d.git_2_52.contains(&"fetch"));
+/// assert!(valueless_dies(b"core.bare").is_none()); // no value is true
+/// ```
+///
+/// [`Entry::key`]: crate::Entry::key
+pub fn valueless_dies(key: &[u8]) -> Option<&'static ValuelessDies> {
+    lookup(valueless::DIES, key)
+}
+
+/// An entry of a table sorted by key, by the key's own name or with any
+/// subsection (`section.*.name`), or any name (`section.*`) for a key
+/// without one.
+fn lookup<T>(table: &'static [(&'static [u8], T)], key: &[u8]) -> Option<&'static T> {
+    let find = |k: &[u8]| {
+        table
+            .binary_search_by(|(c, _)| (*c).cmp(k))
+            .ok()
+            .map(|i| &table[i].1)
+    };
+    if let Some(c) = find(key) {
+        return Some(c);
+    }
+    let (sec, sub, name) = crate::key::split3(key);
+    let mut star = [0u8; 96];
+    if sub.is_none() {
+        let buf = star.get_mut(..sec.len() + 2)?;
+        buf[..sec.len()].copy_from_slice(sec);
+        buf[sec.len()..].copy_from_slice(b".*");
+        return find(buf);
+    }
+    let buf = star.get_mut(..sec.len() + 3 + name.len())?;
+    buf[..sec.len()].copy_from_slice(sec);
+    buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
+    buf[sec.len() + 3..].copy_from_slice(name);
+    find(buf)
+}
+
 /// The [`ValuelessCrash`] for a key (as [`Entry::key`] spells it: section
 /// and name in lower case), by its own name or with any subsection.
 ///
@@ -758,29 +856,7 @@ pub struct ValuelessCrash {
 ///
 /// [`Entry::key`]: crate::Entry::key
 pub fn valueless_crash(key: &[u8]) -> Option<&'static ValuelessCrash> {
-    let find = |k: &[u8]| {
-        valueless::CRASHES
-            .binary_search_by(|(c, _)| (*c).cmp(k))
-            .ok()
-            .map(|i| &valueless::CRASHES[i].1)
-    };
-    if let Some(c) = find(key) {
-        return Some(c);
-    }
-    let (sec, sub, name) = crate::key::split3(key);
-    let mut star = [0u8; 96];
-    if sub.is_none() {
-        // `remotes.<group>`: any name.
-        let buf = star.get_mut(..sec.len() + 2)?;
-        buf[..sec.len()].copy_from_slice(sec);
-        buf[sec.len()..].copy_from_slice(b".*");
-        return find(buf);
-    }
-    let buf = star.get_mut(..sec.len() + 3 + name.len())?;
-    buf[..sec.len()].copy_from_slice(sec);
-    buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
-    buf[sec.len() + 3..].copy_from_slice(name);
-    find(buf)
+    lookup(valueless::CRASHES, key)
 }
 
 /// One of the places a setting can come from, as research/gitconfig/scopes
@@ -1933,6 +2009,7 @@ mod tests {
             WrongScope,
             RewritesEveryUrl,
             ShadowedInsteadOf,
+            CredentialGlob,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -2001,6 +2078,23 @@ mod tests {
         assert!(got.contains(&(2, Hazard::PlaintextPassword)));
         assert!(!got.contains(&(3, Hazard::PlaintextPassword)));
         assert!(got.contains(&(5, Hazard::IgnoredUrlSection)));
+        let f = lint(
+            b"[credential \"*.example.com\"]\n\thelper = store\n\
+              [credential \"https://*.example.com\"]\n\thelper = store\n\
+              [credential \"https://me:tok@example.com\"]\n\thelper = store\n\
+              [credential \"example.com\"]\n\thelper = store\n\
+              [url \"https://me:tok@example.com/\"]\n\tinsteadOf = gh:\n",
+        )
+        .unwrap();
+        let got: Vec<(usize, Hazard)> = f.iter().map(|f| (f.line, f.hazard)).collect();
+        assert_eq!(
+            got,
+            [
+                (2, Hazard::CredentialGlob),
+                (6, Hazard::PlaintextPassword),
+                (10, Hazard::PlaintextPassword),
+            ]
+        );
         assert!(
             !got.iter()
                 .any(|&(l, h)| l == 7 && h == Hazard::IgnoredUrlSection)

@@ -106,7 +106,7 @@ fn lint_matches_git() {
     let all: Vec<(&str, Probes)> = RECORDS.iter().map(|(v, r)| (*v, probes(r))).collect();
     let mut summary = Vec::new();
     for (version, probes) in &all {
-        let (mut agree, mut rejected, mut older_or_newer) = (0, 0, 0);
+        let (mut agree, mut rejected, mut older_or_newer, mut other_commands) = (0, 0, 0, 0);
         let mut seen_keys = BTreeSet::new();
         for ((key, value), &git_rejects) in probes {
             if !keys.contains(&norm(key)) {
@@ -117,6 +117,16 @@ fn lint_matches_git() {
             if lint_reports == git_rejects {
                 agree += 1;
                 rejected += usize::from(git_rejects);
+                continue;
+            }
+            // A key some other command dies on with no value
+            // (research/gitconfig/valueless: `diff.renames` with no value is
+            // true to git log and stops git merge).
+            if value.is_none()
+                && lint_reports
+                && gitconfig::lint::valueless_dies(norm(key).as_bytes()).is_some()
+            {
+                other_commands += 1;
                 continue;
             }
             // Only where the other release rejects it.
@@ -133,7 +143,8 @@ fn lint_matches_git() {
         assert!(agree > 5000, "git {version}: {agree}");
         summary.push(format!(
             "git {version}: lint agrees on {agree} probes of {} keys ({rejected} rejected), \
-             and reports {older_or_newer} that only the other release rejects",
+             and reports {older_or_newer} that only the other release rejects and \
+             {other_commands} with no value that other commands die on",
             seen_keys.len()
         ));
     }

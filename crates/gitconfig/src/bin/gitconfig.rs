@@ -29,6 +29,13 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    for NAME as a URL (git ls-remote
                                    --get-url): url.<base>.insteadOf and
                                    pushInsteadOf applied as git does
+  credential URL [FILE...]         the credential helpers git runs for URL,
+                                   in order, with the user name and path
+                                   it sends them and what it prompts for;
+                                   reads FILEs, or every file git reads
+                                   here (as doctor does); also lists
+                                   credential.<url> entries for the same
+                                   host that do not apply, and why
   set FILE KEY VALUE               like git config -f FILE KEY VALUE
   add FILE KEY VALUE               like git config -f FILE --add KEY VALUE
   replace-all FILE KEY VALUE [--fixed-value V]
@@ -254,6 +261,187 @@ fn remote_url(path: &str, name: &str, push: bool, dialect: Dialect) -> ExitCode 
         let _ = out.write_all(b"\n");
     }
     let _ = out.flush();
+    ExitCode::SUCCESS
+}
+
+fn credential(url: &str, files: &[String], dialect: Dialect) -> ExitCode {
+    use gitconfig::credential::{
+        ConfigError, Matched, Miss, Request, helper_command, settings_for,
+    };
+    use gitconfig::include::{self, Options, StdEnv};
+    let request = match Request::from_url(url) {
+        Ok(r) => r,
+        Err(_) => {
+            return die(
+                &format!("fatal: credential url cannot be parsed: {url}"),
+                128,
+            );
+        }
+    };
+    let mut env = match StdEnv::from_process() {
+        Ok(e) => e,
+        Err(e) => return die(&format!("fatal: {e}"), 128),
+    };
+    let roots: Vec<Vec<u8>> = if files.is_empty() {
+        match env.config_scopes(|k| std::env::var_os(k).map(|v| v.into_encoded_bytes())) {
+            Ok(r) => r.into_iter().map(|(_, p)| p).collect(),
+            Err(e) => return die(&format!("fatal: {e}"), 128),
+        }
+    } else {
+        files.iter().map(|f| f.as_bytes().to_vec()).collect()
+    };
+    let refs: Vec<&[u8]> = roots.iter().map(|p| p.as_slice()).collect();
+    let loaded = include::load(&mut env, &refs, Options::git(dialect, false));
+    if let Err(e) = loaded.result() {
+        return die(&format!("fatal: {e}"), e.exit_code() as u8);
+    }
+    let cfg = loaded.config();
+    let located: Vec<include::Located<'_>> = loaded.entries().collect();
+    let at = |e: &gitconfig::Entry| -> String {
+        let i = cfg
+            .entries()
+            .iter()
+            .position(|x| std::ptr::eq(x, e))
+            .expect("entry of cfg");
+        format!(
+            "{}, {}:{}",
+            String::from_utf8_lossy(e.key()),
+            String::from_utf8_lossy(located[i].path),
+            e.line()
+        )
+    };
+    let s = match settings_for(cfg.entries(), request) {
+        Ok(s) => s,
+        Err(err) => {
+            let e = err.entry();
+            let i = cfg
+                .entries()
+                .iter()
+                .position(|x| std::ptr::eq(x, e))
+                .unwrap();
+            let name = String::from_utf8_lossy(e.name());
+            let msg = match err {
+                ConfigError::MissingValue(_) => format!(
+                    "error: missing value for 'credential.{name}'\n\
+                     fatal: bad config variable '{}' in file '{}' at line {}",
+                    String::from_utf8_lossy(e.key()),
+                    String::from_utf8_lossy(located[i].path),
+                    e.line()
+                ),
+                ConfigError::BadBool(_) => format!(
+                    "fatal: bad boolean config value '{}' for 'credential.{name}'",
+                    String::from_utf8_lossy(e.value().unwrap_or_default())
+                ),
+            };
+            return die(&msg, 128);
+        }
+    };
+    let mut out = String::new();
+    if s.complete {
+        out += "the URL has a user name and a password: git asks no helper and reads no \
+                credential config\n";
+        print!("{out}");
+        return ExitCode::SUCCESS;
+    }
+    let partial = |e: &gitconfig::Entry| {
+        s.applied
+            .iter()
+            .any(|(x, how)| std::ptr::eq(*x, e) && *how == Matched::Partial)
+    };
+    if s.helpers.is_empty() {
+        out += "helpers: none\n";
+    } else {
+        out += "helpers, in the order git asks them:\n";
+    }
+    for (n, e) in s.helpers.iter().enumerate() {
+        let cmd = helper_command(e.value().unwrap(), "get");
+        out += &format!("  {}. {}\n", n + 1, String::from_utf8_lossy(&cmd));
+        out += &format!("     ({})", at(e));
+        if partial(e) {
+            out += " (partial URL, compared field by field)";
+        }
+        out += "\n";
+    }
+    // Helpers an empty `helper =` threw away, with the entry that did it.
+    let mut dropped: Vec<(&gitconfig::Entry, &gitconfig::Entry)> = Vec::new();
+    let mut pending: Vec<&gitconfig::Entry> = Vec::new();
+    for (e, _) in &s.applied {
+        if e.name() == b"helper" {
+            if e.value() == Some(b"".as_slice()) {
+                dropped.extend(pending.drain(..).map(|p| (p, *e)));
+            } else {
+                pending.push(e);
+            }
+        }
+    }
+    if !dropped.is_empty() {
+        out += "cleared by an empty helper value:\n";
+        for (e, by) in dropped {
+            out += &format!(
+                "  {} ({})\n     cleared by {}\n",
+                String::from_utf8_lossy(e.value().unwrap()),
+                at(e),
+                at(by)
+            );
+        }
+    }
+    let r = &s.request;
+    match &r.username {
+        Some(u) => {
+            let from = s
+                .applied
+                .iter()
+                .rev()
+                .find(|(e, _)| e.name() == b"username" && !r.username_from_url);
+            out += &format!("username: {}", String::from_utf8_lossy(u));
+            match from {
+                Some((e, _)) => out += &format!(" ({})\n", at(e)),
+                None => out += " (from the URL)\n",
+            }
+        }
+        None => out += "username: none\n",
+    }
+    if r.protocol
+        .as_deref()
+        .is_some_and(|p| p == b"http" || p == b"https")
+    {
+        let full = Request::from_url(url).ok().and_then(|f| f.path);
+        match (&r.path, full) {
+            (Some(p), _) => {
+                out += &format!("path: sent ('{}')\n", String::from_utf8_lossy(p));
+            }
+            (None, Some(p)) => {
+                out += &format!(
+                    "path: not sent ('{}' only selects entries; credential.useHttpPath \
+                     sends it)\n",
+                    String::from_utf8_lossy(&p)
+                );
+            }
+            (None, None) => {}
+        }
+    }
+    let (what, desc) = s.prompt();
+    out += &format!(
+        "if no helper answers, git asks: {what} for '{}'\n",
+        String::from_utf8_lossy(&desc)
+    );
+    if !s.missed.is_empty() {
+        out += "entries for this host that do not apply:\n";
+        for (e, why) in &s.missed {
+            let why = match why {
+                Miss::Scheme => "another scheme",
+                Miss::Port => "another port",
+                Miss::HostCase => "a partial URL, compared case-sensitively",
+                Miss::User => "another user name",
+                Miss::UserNotInUrl => {
+                    "names a user the URL lacks; credential.username does not count here"
+                }
+                Miss::Path => "the path does not cover this URL's",
+            };
+            out += &format!("  {} ({why})\n", at(e));
+        }
+    }
+    print!("{out}");
     ExitCode::SUCCESS
 }
 
@@ -673,6 +861,10 @@ fn main() -> ExitCode {
             ExitCode::from(status)
         }
         "doctor" => doctor(args, dialect),
+        "credential" => match args.split_first() {
+            Some((url, files)) => credential(url, files, dialect),
+            None => die(USAGE, 129),
+        },
         _ => die(USAGE, 129),
     }
 }
@@ -704,6 +896,13 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             None => summary.to_string(),
         },
         lint::Hazard::BadValue => {
+            let dies = at_line().find(|e| e.value().is_none()).and_then(|e| {
+                let key = String::from_utf8_lossy(e.key()).into_owned();
+                Some((lint::valueless_dies(e.key())?, key))
+            });
+            if let Some((d, key)) = dies {
+                return valueless_dies_text(d, &key);
+            }
             let refspec = at_line().find(|e| {
                 matches!(e.section(), b"remote")
                     && e.subsection().is_some()
@@ -808,26 +1007,61 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::CredentialGlob => {
+            match at_line()
+                .find_map(|e| e.subsection())
+                .filter(|s| !s.windows(3).any(|w| w == b"://"))
+            {
+                Some(sub) => format!(
+                    "{summary}; write [credential \"https://{}\"] (one '*' per host name \
+                     component, any path)",
+                    String::from_utf8_lossy(sub)
+                ),
+                None => summary.to_string(),
+            }
+        }
         _ => summary.to_string(),
+    }
+}
+
+/// What `explain` says for a key git dies on with no value.
+fn valueless_dies_text(d: &lint::ValuelessDies, key: &str) -> String {
+    let both = d.git_2_43 == d.git_2_52 && d.every_2_43 == d.every_2_52;
+    let (release, cmds, every) = if !d.git_2_52.is_empty() || d.every_2_52 {
+        (
+            if both { "git" } else { "git 2.52.0" },
+            d.git_2_52,
+            d.every_2_52,
+        )
+    } else {
+        ("git 2.43", d.git_2_43, d.every_2_43)
+    };
+    format!(
+        "no '=': {release} dies in {} ({}); give it a value or remove the line",
+        command_list(cmds, every),
+        d.message.replace("{key}", key)
+    )
+}
+
+/// "git status, git fetch and 3 more", "every command".
+fn command_list(cmds: &[&str], every: bool) -> String {
+    if every {
+        return "every command".into();
+    }
+    if cmds.iter().all(|c| c.ends_with(" in a bare repository")) {
+        return "every command in a bare repository git finds".into();
+    }
+    let shown: Vec<String> = cmds.iter().take(4).map(|c| format!("git {c}")).collect();
+    match cmds.len() {
+        n if n > 4 => format!("{} and {} more", shown.join(", "), n - 4),
+        _ => shown.join(", "),
     }
 }
 
 /// What `explain` says for [`lint::Hazard::ValuelessCrash`]: where git
 /// 2.52.0 and 2.43 crash, and what 2.52.0 does when only 2.43 crashes.
 fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
-    let list = |cmds: &[&str], every: bool| -> String {
-        if every {
-            return "every command".into();
-        }
-        if cmds.iter().all(|c| c.ends_with(" in a bare repository")) {
-            return "every command in a bare repository git finds".into();
-        }
-        let shown: Vec<String> = cmds.iter().take(4).map(|c| format!("git {c}")).collect();
-        match cmds.len() {
-            n if n > 4 => format!("{} and {} more", shown.join(", "), n - 4),
-            _ => shown.join(", "),
-        }
-    };
+    let list = command_list;
     let new = !c.git_2_52.is_empty() || c.every_2_52;
     let old = !c.git_2_43.is_empty() || c.every_2_43;
     let mut text = String::from("no '=': ");

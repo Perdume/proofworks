@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/ipcanon"
 publish = false
 keywords = ["ipv6", "rfc5952", "canonical", "ipaddress", "no_std"]
 categories = ["network-programming", "no-std"]

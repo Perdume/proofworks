@@ -6,8 +6,9 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/covarr"
 publish = false
-keywords = ["covering-array", "pairwise", "combinatorial-testing", "t-wise", "pict"]
+keywords = ["covering-array", "pairwise", "combinatorial", "t-wise", "pict"]
 categories = ["development-tools::testing", "mathematics"]
 
 [dependencies]

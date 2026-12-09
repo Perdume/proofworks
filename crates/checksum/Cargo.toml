@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/checksum"
 publish = false
 keywords = ["crc32", "crc32c", "adler32", "checksum", "no_std"]
 categories = ["algorithms", "encoding", "no-std"]

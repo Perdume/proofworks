@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/shlex"
 publish = false
 keywords = ["shlex", "shell", "split", "quote", "no_std"]
 categories = ["parsing", "command-line-interface", "no-std"]

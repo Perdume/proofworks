@@ -852,8 +852,8 @@ git status; echo $?   # git 2.52.0: Segmentation fault, 139
   2.48): `git status`, `branch`, `remote`, `fetch`, `pull`, `push`,
   `switch`, `clone`, `ls-remote`, 14 of the 52 commands.
 - `grep.patternType`: `git log`, `show`, `grep`, `format-patch`.
-- `core.alternateRefsCommand`, `core.alternateRefsPrefixes`: `git fetch`
-  and `pull` in a repository with an alternate.
+- `core.alternateRefsCommand`, `core.alternateRefsPrefixes`: `git fetch`,
+  `pull` and `push` in a repository with an alternate.
 - `safe.bareRepository`: every command in a bare repository git finds
   (the check runs during discovery).
 - `branch.<name>.mergeOptions` (`git merge`, `pull`),
@@ -974,3 +974,104 @@ the rules across files. `gitconfig remote-url [--push] FILE NAME` prints
 the URLs git uses. `tests/insteadof.rs` holds `gitconfig::remote` to the
 records, and checks that removing a rule lint reports as shadowed changes
 nothing git does.
+
+## 20. A key with no `=` that git needs a value for: 345 keys stop git 2.52.0
+
+Most keys that do not crash on a missing value (§17) still need one:
+git stops with "error: missing value for 'user.name'" (or "bad numeric
+config value ''" for numbers) in every command that reads the key.
+`research/gitconfig/valueless/dies.py` runs §17's 52 commands for each of
+the 1,173 keys written with no value and keeps the commands whose exit
+status changed and whose first error names the key (a changed status for
+another reason is what the key does as `true`: `pull.rebase` with no
+value rebases). The fixture now fetches from and pushes to its own
+upstream (the first run of §17 shared one; rerun, the crashes are the same
+keys, and `core.alternateRefs*` also crash `git push`).
+
+- git 2.52.0 stops on 345 keys, git 2.43 on 232 (228 on both). 117 keys
+  that crash git 2.43 or that it ignores stop git 2.52.0 instead (every
+  `trace2.*` key, `core.checkStat`, `diff.dirstat`, the `fsck.<msg-id>`
+  keys, ...); git 2.43 alone stops on `init.defaultBranch`,
+  `init.templateDir`, `maintenance.<task>.schedule` and
+  `status.showUntrackedFiles`.
+- 54 keys stop 40 or more of the 52 commands on git 2.52.0:
+  `include.path` and the `trace2.*` keys 50, `user.name`, `user.email`,
+  `core.editor`, `core.abbrev`, `core.excludesFile`, `core.attributesFile`,
+  `core.whitespace`, `i18n.commitEncoding` and the other keys git's
+  default configuration reads 47.
+- `diff.renames` with no value is `true` to `git log` and `git diff`
+  but stops `git merge` and `git cherry-pick` ("missing value for
+  'diff.renames'"), on both releases: merge reads it with a callback of
+  its own.
+- `url.<base>.insteadOf` and `remote.<name>.url` stop `git status`,
+  `branch`, `fetch`, `push` and `remote` (14 commands).
+- `push.recurseSubmodules` with no value prints
+  "fatal: bad push.recursesubmodules argument: (null)": git passes the
+  NULL value to `printf("%s")`, which glibc prints as `(null)` (the C
+  standard leaves it undefined).
+
+`lint` reports these as `BadValue` (unless `ValuelessCrash` already
+applies), and the CLI says which commands stop, with git's message
+(`lint::valueless_dies`). `tests/valueless.rs` checks every key in the
+records.
+
+## 21. Credential helpers: every matching section applies, and `[credential "*.example.com"]` matches nothing
+
+git picks the helpers for a URL from `credential.*` and
+`credential.<url>.*` (`credential_apply_config` in credential.c).
+`research/gitconfig/credential/probe.py` wrote 4,176 configs as the
+global config (each of 48 `<url>` patterns alone against 24 URLs, then
+3,000 random lists of up to six `helper`, `username`, `useHttpPath` and
+other entries, valueless and empty ones included) and ran
+`printf 'url=URL\n\n' | git credential fill` with helpers that log what
+git sends them, on git 2.43 and 2.52.0. Both answer alike, and
+`gitconfig::credential` predicts every helper run, its input lines and
+git's final prompt or error, in all 8,352 cases. git's rules:
+
+- Unlike `http.<url>.*`, where the best match wins, every entry whose URL
+  matches applies, in config order. Helpers add up:
+  `credential.helper = cache` in `~/.gitconfig` and
+  `[credential "https://github.com"] helper = manager` run both, cache
+  first, for github.com. Only an empty `helper =` clears the list (176
+  random cases ran more than one helper). The last `username` wins,
+  unless the URL names a user.
+- A `<url>` git can normalize matches as for `http.<url>` (scheme, host,
+  port, a user name if given, the path as a prefix on a `/` boundary).
+  So `[credential "https://example.com/org/repo"]` does not cover
+  `https://example.com/org/repo.git`, the form `git clone` URLs usually
+  have.
+- Any other `<url>` is read as a partial URL and compared field by field,
+  byte for byte (the fallback git 2.26 added for `example.com`-style
+  keys): `example.com` matches every protocol but neither
+  `https://EXAMPLE.COM/x` nor `https://example.com:443/x`;
+  `/repo` matches the path `repo` on every host; `repo` is a host name;
+  `https://` matches every https URL; and `*.example.com` matches no host
+  at all (git compares the `*` as text). `https://exa%6Dple.com` is a
+  partial URL too: git's normalizer refuses `%` in host names.
+- The user name a partial URL is compared with is the one the request has
+  at that point of the config, which an earlier `credential.username`
+  sets; a normalized URL pattern only sees the URL's own user name. With
+  `credential.username = alice`, `[credential "alice@example.com"]`
+  applies to `https://example.com/x` and `[credential
+  "https://alice@example.com"]` does not, although git then asks
+  "Password for 'https://alice@example.com'" (5 random cases matched a
+  partial URL only through `credential.username`).
+- The request's path takes part in the matching even though, for http
+  and https, git drops it before calling the helpers unless
+  `credential.useHttpPath` is true.
+- A URL with a user name and a password (`https://u:pw@host/x`) asks no
+  helper and reads no `credential` config, not even to die on a bad one.
+- A matching entry with no `=` stops git ("missing value for
+  'credential.helper'"); an entry for another URL does not.
+  `useHttpPath = maybe` stops it ("bad boolean config value").
+
+`gitconfig credential URL [FILE...]` lists the helpers git runs, in
+order, with the command each one is (`git credential-cache get`, a `!`
+shell snippet), the helpers an empty value cleared, the user name and
+whether the path is sent, the prompt git falls back to, and the
+`credential.<url>` entries for the same host that do not apply, with the
+reason (path, port, scheme, user name, case). Without FILE it reads every
+file git reads, as `doctor` does. `lint` reports a `*` without
+`scheme://` as `CredentialGlob` (none of the 135 such helpers in the
+records ever ran) and now also reports a password in a `credential.<url>`,
+`http.<url>` or `url.<base>` header as `PlaintextPassword`.

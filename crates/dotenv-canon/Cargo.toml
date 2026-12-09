@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/dotenv-canon"
 publish = false
+keywords = ["dotenv", "env", "lint", "formatter", "no_std"]
+categories = ["config", "parser-implementations", "no-std"]
 
 [dependencies]
 
