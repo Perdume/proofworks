@@ -1028,7 +1028,8 @@ WHAT THE SERVER CAN TOUCH
   may name another root. No tool writes a file or opens a connection; the one
   program a tool runs is git, read-only, when lockfile_diff reads a lockfile
   at a revision. Values from .env, CSV and JSON files on disk are never part
-  of a scan_files result.
+  of a scan_files result. devfacts tools that write files (patch_apply) are
+  not part of this server; `devfacts mcp` serves them.
 
   The root is --root DIR; without it, the project directory that the client
   names (Claude Code sets CLAUDE_PROJECT_DIR); without that, the directory
