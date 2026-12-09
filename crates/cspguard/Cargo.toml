@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 homepage = "https://github.com/Perdume/proofworks/tree/main/crates/cspguard"
 publish = false
-keywords = ["csp", "content-security-policy", "security", "no_std", "browser"]
+keywords = ["csp", "security", "no_std", "browser", "policy"]
 categories = ["web-programming", "parser-implementations", "no-std"]
 
 [dependencies]
