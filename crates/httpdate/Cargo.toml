@@ -1,0 +1,21 @@
+[package]
+name = "httpdate"
+version = "0.1.0"
+description = "Zero-dependency RFC 9110 HTTP-date parser and formatter (IMF-fixdate, RFC 850, asctime) matching Go net/http.ParseTime; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["http", "date", "rfc9110", "imf-fixdate", "no_std"]
+categories = ["date-and-time", "web-programming", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "httpdate"
+required-features = ["std"]
