@@ -1,0 +1,3 @@
+hunt 3^9 t=2 rows=23: 1200.0s, 1765670912 moves (1.47 M/s), 1 restarts, best cost 2
+hunt 3^12 t=2 rows=26: 1200.0s, 1320693760 moves (1.10 M/s), 1 restarts, best cost 1
+hunt 3^10 t=2 rows=24: 1200.0s, 1403056128 moves (1.17 M/s), 1 restarts, best cost 2
