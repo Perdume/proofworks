@@ -126,10 +126,10 @@ levels = "2^30"
 t = 2
 d = 1
 bar = true
-n = 19
+n = 18
 previous = 21
 source = "Dougherty, Green, Kim, Faster Location in Combinatorial Interaction Testing, arXiv:2310.07448 Table 3 (v=2, t=2, lambda=1, k=30): LocAG 21, Seidel et al. 2018 26, checked 2026-12-09"
-certificate = "catalog/records/LA_19_2^30.la"
+certificate = "catalog/records/LA_18_2^30.la"
 
 [[record]]
 levels = "2^40"
@@ -160,3 +160,76 @@ n = 26
 previous = 31
 source = "Dougherty, Green, Kim, arXiv:2310.07448 Table 3 (v=2, t=2, lambda=1, k=100): Seidel et al. 2018 31, LocAG 33, checked 2026-12-09"
 certificate = "catalog/records/LA_26_2^100.la"
+
+# Ternary (v = 3): the 2020 simulated-annealing sizes (the 2019 CSP table found larger ones
+# and proved only k <= 6).
+
+[[record]]
+levels = "3^7"
+t = 2
+d = 1
+bar = true
+n = 21
+previous = 22
+source = "Konishi, Kojima, Nakagawa, Tsuchiya, Using simulated annealing for locating array construction, Inf. Softw. Technol. 126 (2020) 106346, arXiv:1909.13090 Table 4 (22; Konishi et al. 2019, arXiv:1904.07480 Table 3: 23), checked 2026-12-09"
+certificate = "catalog/records/LA_21_3^7.la"
+
+[[record]]
+levels = "3^8"
+t = 2
+d = 1
+bar = true
+n = 23
+previous = 24
+source = "Konishi, Kojima, Nakagawa, Tsuchiya, Using simulated annealing for locating array construction, Inf. Softw. Technol. 126 (2020) 106346, arXiv:1909.13090 Table 4 (24; Konishi et al. 2019, arXiv:1904.07480 Table 3: 25), checked 2026-12-09"
+certificate = "catalog/records/LA_23_3^8.la"
+
+[[record]]
+levels = "3^9"
+t = 2
+d = 1
+bar = true
+n = 24
+previous = 25
+source = "Konishi, Kojima, Nakagawa, Tsuchiya, Using simulated annealing for locating array construction, Inf. Softw. Technol. 126 (2020) 106346, arXiv:1909.13090 Table 4 (25; Konishi et al. 2019, arXiv:1904.07480 Table 3: 27), checked 2026-12-09"
+certificate = "catalog/records/LA_24_3^9.la"
+
+[[record]]
+levels = "3^10"
+t = 2
+d = 1
+bar = true
+n = 25
+previous = 26
+source = "Konishi, Kojima, Nakagawa, Tsuchiya, Using simulated annealing for locating array construction, Inf. Softw. Technol. 126 (2020) 106346, arXiv:1909.13090 Table 4 (26; Konishi et al. 2019, arXiv:1904.07480 Table 3: 28), checked 2026-12-09"
+certificate = "catalog/records/LA_25_3^10.la"
+
+[[record]]
+levels = "3^11"
+t = 2
+d = 1
+bar = true
+n = 26
+previous = 27
+source = "Konishi, Kojima, Nakagawa, Tsuchiya, Using simulated annealing for locating array construction, Inf. Softw. Technol. 126 (2020) 106346, arXiv:1909.13090 Table 4 (27; Konishi et al. 2019, arXiv:1904.07480 Table 3: 31), checked 2026-12-09"
+certificate = "catalog/records/LA_26_3^11.la"
+
+[[record]]
+levels = "3^12"
+t = 2
+d = 1
+bar = true
+n = 27
+previous = 28
+source = "Konishi, Kojima, Nakagawa, Tsuchiya, Using simulated annealing for locating array construction, Inf. Softw. Technol. 126 (2020) 106346, arXiv:1909.13090 Table 4 (28; Konishi et al. 2019, arXiv:1904.07480 Table 3: 33), checked 2026-12-09"
+certificate = "catalog/records/LA_27_3^12.la"
+
+[[record]]
+levels = "3^13"
+t = 2
+d = 1
+bar = true
+n = 28
+previous = 29
+source = "Konishi, Kojima, Nakagawa, Tsuchiya, Using simulated annealing for locating array construction, Inf. Softw. Technol. 126 (2020) 106346, arXiv:1909.13090 Table 4 (29; Konishi et al. 2019, arXiv:1904.07480 Table 3: 35), checked 2026-12-09"
+certificate = "catalog/records/LA_28_3^13.la"

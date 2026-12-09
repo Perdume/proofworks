@@ -31,7 +31,7 @@ spec	levels	lower	lower_source	upper	upper_source	prev_lower	prev_upper	prev_sou
 (1bar,2)	2^27	15	counting	18	catalog/upper/LA_18_2^27.la	-	-	-	open	2026-12-09
 (1bar,2)	2^28	15	counting	18	catalog/upper/LA_18_2^28.la	-	-	-	open	2026-12-09
 (1bar,2)	2^29	15	counting	18	catalog/upper/LA_18_2^29.la	-	-	-	open	2026-12-09
-(1bar,2)	2^30	15	counting	19	catalog/records/LA_19_2^30.la	-	21	-/Dougherty2023	open	2026-12-09
+(1bar,2)	2^30	15	counting	18	catalog/records/LA_18_2^30.la	-	21	-/Dougherty2023	open	2026-12-09
 (1bar,2)	2^40	16	counting	20	catalog/records/LA_20_2^40.la	-	24	-/Dougherty2023	open	2026-12-09
 (1bar,2)	2^50	17	counting	22	catalog/records/LA_22_2^50.la	-	26	-/Dougherty2023/Seidel2018	open	2026-12-09
 (1bar,2)	2^100	20	counting	26	catalog/records/LA_26_2^100.la	-	31	-/Seidel2018	open	2026-12-09
@@ -39,10 +39,10 @@ spec	levels	lower	lower_source	upper	upper_source	prev_lower	prev_upper	prev_sou
 (1bar,2)	3^4	16	counting	16	Konishi2019	16	16	Konishi2019	exact	2026-12-09
 (1bar,2)	3^5	17	counting	17	Konishi2019	17	17	Konishi2019	exact	2026-12-09
 (1bar,2)	3^6	17	counting	17	Konishi2019	17	17	Konishi2019	exact	2026-12-09
-(1bar,2)	3^7	18	counting	22	Konishi2020	18	22	Konishi2019/Konishi2020	open	2026-12-09
-(1bar,2)	3^8	20	counting	24	Konishi2020	20	24	Konishi2019/Konishi2020	open	2026-12-09
-(1bar,2)	3^9	21	counting	25	Konishi2020	21	25	Konishi2019/Konishi2020	open	2026-12-09
-(1bar,2)	3^10	22	counting	26	Konishi2020	22	26	Konishi2019/Konishi2020	open	2026-12-09
-(1bar,2)	3^11	22	counting	27	Konishi2020	22	27	Konishi2019/Konishi2020	open	2026-12-09
-(1bar,2)	3^12	23	counting	28	Konishi2020	23	28	Konishi2019/Konishi2020	open	2026-12-09
-(1bar,2)	3^13	24	counting	29	Konishi2020	24	29	Konishi2019/Konishi2020	open	2026-12-09
+(1bar,2)	3^7	18	counting	21	catalog/records/LA_21_3^7.la	18	22	Konishi2019/Konishi2020	open	2026-12-09
+(1bar,2)	3^8	20	counting	23	catalog/records/LA_23_3^8.la	20	24	Konishi2019/Konishi2020	open	2026-12-09
+(1bar,2)	3^9	21	counting	24	catalog/records/LA_24_3^9.la	21	25	Konishi2019/Konishi2020	open	2026-12-09
+(1bar,2)	3^10	22	counting	25	catalog/records/LA_25_3^10.la	22	26	Konishi2019/Konishi2020	open	2026-12-09
+(1bar,2)	3^11	22	counting	26	catalog/records/LA_26_3^11.la	22	27	Konishi2019/Konishi2020	open	2026-12-09
+(1bar,2)	3^12	23	counting	27	catalog/records/LA_27_3^12.la	23	28	Konishi2019/Konishi2020	open	2026-12-09
+(1bar,2)	3^13	24	counting	28	catalog/records/LA_28_3^13.la	24	29	Konishi2019/Konishi2020	open	2026-12-09

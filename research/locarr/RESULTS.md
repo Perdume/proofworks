@@ -7,16 +7,18 @@ otherwise; the tool itself is described in [crates/locarr/README.md](../../crate
 
 ## 1. Summary
 
-- **Upper bounds.** 15 binary `(1̄, 2)`-locating arrays smaller than the smallest published
-  ones: k = 13..23 each one row below Konishi et al. (2019/2020), and k = 30, 40, 50, 100 two
-  to five rows below Dougherty, Green and Kim (2023) / Seidel et al. (2018). Certificates in
-  `crates/locarr/catalog/records/`, claims in `crates/locarr/records.toml`, both checkers pass.
-  {{TERNARY}}
+- **Upper bounds.** 22 `(1̄, 2)`-locating arrays smaller than the smallest published
+  ones. Binary: k = 13..23 each one row below Konishi et al. (2019/2020), and k = 30, 40, 50,
+  100 three to five rows below Dougherty, Green and Kim (2023) / Seidel et al. (2018).
+  Ternary: every open cell of the published table, k = 7..13, one row below Konishi et al.
+  (2020). Certificates in `crates/locarr/catalog/records/`, claims in
+  `crates/locarr/records.toml`; both checkers pass on every one, and the search commands
+  reproduce them byte for byte (checked for k = 14, k = 30 and ternary k = 7 and 12).
 - **Lower bounds.** An elementary counting argument (`locarr bound`, section 3) gives 13 for
-  k = 15..18 and 14 for k = 19..23, where the published table prints 12. With the records this
-  leaves a gap of one row for every k = 13..22 (k = 23: 14..17).
+  k = 15..18 and 14 for k = 19..23, where the published table prints 12. With the records the
+  gap is one row for k = 13..16 and 19, two rows for k = 17, 18 and 20..22, three for k = 23.
 - **Exact value, k = 13, N = 12 (does a 12-row array exist?).** Not decided within the 4-hour
-  budget. {{SATSUMMARY}} Section 5 is the timeout record; the run is resumable cube by cube.
+  budget. The split into 1,030 cubes is proved complete (cover formula UNSAT, LRAT-checked); 84 cubes are refuted with checked LRAT proofs (62 directly, 22 through a refuted two-column prefix) and 946 remain, about 17 CPU hours at the median cube time. Section 5 is the timeout record; the run is resumable cube by cube.
 - **Re-derived known values.** k = 8: no 10-row array (kissat, DRAT checked by drat-trim; the
   claim in `catalog/exact/claims.tsv` is re-checked by its CNF hash in the quick gate and
   re-solved by `make verify-full`). k = 12: no 11-row array (kissat UNSAT) and a 12-row array
@@ -29,6 +31,7 @@ otherwise; the tool itself is described in [crates/locarr/README.md](../../crate
 | Konishi, Kojima, Nakagawa, Tsuchiya, *Finding minimum locating arrays using a CSP solver*, Fundam. Inform. 174 (2020), arXiv:1904.07480, Table 3 (`Konishi2019`) | exact sizes for v = 2, k = 3..12 and v = 3, k = 3..6 (Glucose, 12 h limit); for v = 2, k = 13..23 found sizes 14..19 and lower bound 12; smaller N timed out |
 | same authors, *Using simulated annealing for locating array construction*, Inf. Softw. Technol. 126 (2020) 106346, arXiv:1909.13090, Table 4 (`Konishi2020`) | SA sizes, some one row below the 2019 table (v = 2: k = 14, 19, 21, 22, 23; v = 3: k = 7..13) |
 | Dougherty, Green, Kim, *Faster location in combinatorial interaction testing*, arXiv:2310.07448, Table 3 (`Dougherty2023`) | LocAG sizes for v = 2, t = 2: k = 30: 21, k = 40: 24, k = 50: 26, k = 100: 33 |
+| Shi, Jin, Tsuchiya, *Locating arrays with mixed alphabet sizes*, Mathematics 8 (2020) 831, arXiv:2001.11712 | general bounds and constructions (lower bound N ≥ ⌈2·C(k,t)·v^t / (1 + C(k,t))⌉ for (1, t)-LAs, 8 for k = 13); no sizes for these cells |
 | Seidel, Sarkar, Colbourn, Syrotiuk, COCOA 2018 (`Seidel2018`, as cited in that Table 3) | k = 30, 40, 50: 26, k = 100: 31 |
 
 The full table with sources, previous values and status is
@@ -43,7 +46,7 @@ interactions, so the row sets ρ(I) of the 4·C(k, 2) interactions have total si
 They are distinct and non-empty, so their total size is at least the sum of the
 4·C(k, 2) smallest sizes of distinct non-empty subsets of an N-set (N of size 1, C(N, 2) of
 size 2, ...). `src/bound.rs` takes the smallest N for which that minimum fits (mixed
-alphabets and any t the same way). Values: k = 12: 12, k = 13..14: 12, k = 15..18: 13,
+alphabets and any t the same way). Values: k = 12..14: 12, k = 15..18: 13,
 k = 19..24: 14, k = 25..30: 15, k = 40: 16, k = 50: 17, k = 100: 20. For v = 3 it equals the
 published lower bounds. The argument is elementary and we do not claim it as new; the
 point is that the published table for v = 2 stops at 12.
@@ -70,10 +73,22 @@ array for k columns is a record for every smaller k it beats.
 | 21 | 17 (Konishi2020) | **16** | `LA_16_2^21.la` | `hunt_maxk.sh`: `hunt 2^21 2 16 300 1 33 …`, 1.1 s |
 | 22 | 17 (Konishi2020) | **16** | `LA_16_2^22.la` | `hunt_down.sh`: `hunt 2^22 2 16 600 1 61 …`, 32 s (a 300 s run with seed 33 had failed) |
 | 23 | 18 (Konishi2020) | **17** | `LA_17_2^23.la` | first 23 columns of `catalog/upper/LA_17_2^25.la` |
-| 30 | 21 (Dougherty2023) | **19** | `LA_19_2^30.la` | `hunt_down.sh`: `hunt 2^30 2 19 120 1 51 …`, 0.1 s |
+| 30 | 21 (Dougherty2023) | **18** | `LA_18_2^30.la` | `hunt_down.sh`: `hunt 2^30 2 18 1200 1 63 …`, 28 s (19 rows: 0.1 s with seed 51; 18 rows had failed in 120 s) |
 | 40 | 24 (Dougherty2023) | **20** | `LA_20_2^40.la` | `hunt_down.sh`: `hunt 2^40 2 20 120 1 51 …`, 7.1 s |
 | 50 | 26 (Dougherty2023, Seidel2018) | **22** | `LA_22_2^50.la` | `hunt_down.sh`: `hunt 2^50 2 22 120 1 51 …`, 0.9 s |
 | 100 | 31 (Seidel2018) | **26** | `LA_26_2^100.la` | `hunt_down.sh`: `hunt 2^100 2 26 120 1 51 …`, 2.6 s |
+
+Ternary (v = 3, the open cells of Konishi et al.; their 2019 CSP sizes in brackets):
+
+| k | published | lower | now | certificate | how |
+|---|---|---|---|---|---|
+| 7 | 22 [23] | 18 | **21** | `LA_21_3^7.la` | `hunt 3^7 2 21 600 1 61 …`, 1.8 s |
+| 8 | 24 [25] | 20 | **23** | `LA_23_3^8.la` | `hunt 3^8 2 23 600 1 61 …`, 0.3 s |
+| 9 | 25 [27] | 21 | **24** | `LA_24_3^9.la` | `hunt 3^9 2 24 600 1 61 …`, 3.2 s |
+| 10 | 26 [28] | 22 | **25** | `LA_25_3^10.la` | `hunt 3^10 2 25 600 1 61 …`, 2.0 s |
+| 11 | 27 [31] | 22 | **26** | `LA_26_3^11.la` | `hunt 3^11 2 26 600 1 62 …`, 9.3 s |
+| 12 | 28 [33] | 23 | **27** | `LA_27_3^12.la` | `hunt 3^12 2 27 600 1 62 …`, 2.1 s |
+| 13 | 29 [35] | 24 | **28** | `LA_28_3^13.la` | `hunt 3^13 2 28 600 1 62 …`, 1.5 s |
 
 Reproduction: every certificate's comment names the command; for example
 `cargo run --release -p locarr --example hunt -- 2^14 2 13 60 1 1 50000000 1.0 0.05 1000000 30`
@@ -84,7 +99,22 @@ Attempts that ran out of time (budget-exhausted searches are results too):
 
 | array | rows tried | budget | best cost reached |
 |---|---|---|---|
-{{FAILED}}
+| 2^13 | 12 | 300 s, 1.41 G moves (`hunt 2^13 2 12 300 1 7 …`) | 15 |
+| 2^15 | 13 | 600 s, 2.46 G moves, 25 restarts | 12 |
+| 2^17 | 14 | 1,200 s, 4.21 G moves (and 240 s in `hunt_maxk.sh`) | 4 |
+| 2^22 | 15 | 600 s, 1.12 G moves | 10 |
+| 2^30 | 18 | 120 s, 224 M moves (found later with 1,200 s and another seed, in 28 s) | 1 |
+| 2^30 | 17 | 1,200 s, 2.32 G moves | 26 |
+| 2^40 | 19 | 120 s, 166 M moves | 23 |
+| 2^50 | 21 | 120 s, 32 M moves; again 1,200 s, 318 M moves (seed 63) | 2, then 3 |
+| 2^100 | 25 | 120 s, 14 M moves | 17 |
+| 3^7 | 20 | 600 s, 2.60 G moves; again 1,200 s, 9.19 G moves, 3 restarts (seed 64) | 1 |
+| 3^8 | 22 | 600 s, 741 M moves | 1 |
+| 3^9 | 23 | 600 s, 872 M moves | 2 |
+| 3^10 | 24 | 600 s, 683 M moves | 2 |
+| 3^11 | 25 | 600 s, 583 M moves | 3 |
+| 3^12 | 26 | 600 s, 651 M moves | 2 |
+| 3^13 | 27 | 600 s, 536 M moves | 2 |
 
 ## 5. Exact value: k = 13, N = 12
 
@@ -109,11 +139,51 @@ prefixes, of which 6 have no valid third column, leaving 1,030 cubes. Each cube 
 by CaDiCaL with an LRAT proof that lrat-check verifies (1–18 s per proof, against about
 130 s for drat-trim on the same cube).
 
-{{SATTABLE}}
+Status at the end of the budget (62 cubes solved one by one, 30 under the plain base (median 70 s) and 32 under the minrow base (median 64 s); proofs 4..1498 MB, lrat-check 0.3..20.8 s; 3.5 CPU hours of solving and checking in all; up to six workers shared 4 vCPU with the annealing runs, so single times are inflated):
 
-Resume: `research/locarr/k13n12/README.md` lists the base formulas, their hashes, the cube
-files and the per-cube results; `run_cubes.sh DIR` skips every cube that has a claim
-directory, so a new run continues where this one stopped.
+| prefix | columns 0, 1 | cubes | closed | open | solve time of its closed cubes |
+|---|---|---|---|---|---|
+| 0 | `000000011111 000000101111` | 18 | 18 | 0 | 0..126 s (plain) |
+| 1 | `000000011111 000001100111` | 42 | 42 | 0 | 0..1704 s (both bases) |
+| 2 | `000000011111 000001101111` | 32 | 2 | 30 | 69..195 s (minrow) |
+| 3 | `000000011111 000011100011` | 44 | 0 | 44 | - |
+| 4 | `000000011111 000011100111` | 48 | 0 | 48 | - |
+| 5 | `000000011111 000011101111` | 38 | 0 | 38 | - |
+| 6 | `000000011111 000111100001` | 26 | 0 | 26 | - |
+| 7 | `000000011111 000111100011` | 38 | 0 | 38 | - |
+| 8 | `000000011111 000111100111` | 40 | 0 | 40 | - |
+| 9 | `000000011111 001111100001` | 16 | 0 | 16 | - |
+| 10 | `000000011111 001111100011` | 22 | 22 (prefix refuted whole) | 0 | 26.2 s for the prefix |
+| 11 | `000000011111 011111100001` | 0 | - | 0 | no valid third column (cover proof) |
+| 12 | `000000111111 000001001111` | 32 | 0 | 32 | - |
+| 13 | `000000111111 000001011111` | 20 | 0 | 20 | - |
+| 14 | `000000111111 000011000111` | 48 | 0 | 48 | - |
+| 15 | `000000111111 000011001111` | 47 | 0 | 47 | - |
+| 16 | `000000111111 000011011111` | 32 | 0 | 32 | - |
+| 17 | `000000111111 000111000011` | 38 | 0 | 38 | - |
+| 18 | `000000111111 000111000111` | 46 | 0 | 46 | - |
+| 19 | `000000111111 000111001111` | 44 | 0 | 44 | - |
+| 20 | `000000111111 001111000001` | 16 | 0 | 16 | - |
+| 21 | `000000111111 001111000011` | 25 | 0 | 25 | - |
+| 22 | `000000111111 001111000111` | 28 | 0 | 28 | - |
+| 23 | `000000111111 011111000001` | 0 | - | 0 | no valid third column (cover proof) |
+| 24 | `000000111111 011111000011` | 0 | - | 0 | no valid third column (cover proof) |
+| 25 | `000001111111 000010001111` | 38 | 0 | 38 | - |
+| 26 | `000001111111 000010011111` | 32 | 0 | 32 | - |
+| 27 | `000001111111 000010111111` | 18 | 0 | 18 | - |
+| 28 | `000001111111 000110000111` | 40 | 0 | 40 | - |
+| 29 | `000001111111 000110001111` | 44 | 0 | 44 | - |
+| 30 | `000001111111 000110011111` | 38 | 0 | 38 | - |
+| 31 | `000001111111 001110000011` | 22 | 0 | 22 | - |
+| 32 | `000001111111 001110000111` | 28 | 0 | 28 | - |
+| 33 | `000001111111 001110001111` | 30 | 0 | 30 | - |
+| 34 | `000001111111 011110000001` | 0 | - | 0 | no valid third column (cover proof) |
+| 35 | `000001111111 011110000011` | 0 | - | 0 | no valid third column (cover proof) |
+| 36 | `000001111111 011110000111` | 0 | - | 0 | no valid third column (cover proof) |
+
+Resume: [`k13n12/README.md`](k13n12/README.md) lists the base formulas, their hashes and
+the per-cube results; `check_cubes.py k13n12/results.tsv --write-open FILE` writes the
+open cubes for `run_cubes.sh`, and `collect_cubes.py` merges new results into the record.
 
 ## 6. Reproduce
 

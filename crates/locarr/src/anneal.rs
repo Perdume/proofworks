@@ -437,7 +437,7 @@ fn run<const W: usize, C: Counter<W>>(levels: &[u8], spec: &Spec, n: usize, star
 /// Anneals an `n`-row array for a `d = 1` spec (from `start` if given, else random).
 pub fn anneal(levels: &[u8], spec: &Spec, n: usize, start: Option<&[u8]>, p: &Params, stop: &mut dyn FnMut() -> bool) -> Outcome {
     assert_eq!(spec.d, 1, "the annealer handles d = 1");
-    assert!(n >= 1 && n <= 512, "1..=512 rows");
+    assert!((1..=512).contains(&n), "1..=512 rows");
     assert!(spec.t >= 1 && spec.t <= 8 && spec.t <= levels.len(), "strength 1..=8, at most the number of columns");
     let m = Tuples::new(levels, spec.t).interactions();
     if n <= DIRECT_ROWS {
@@ -583,8 +583,8 @@ mod tests {
 
     #[test]
     fn ln_matches() {
-        for x in [0.01, 0.5, 1.0, 1.5, 2.0, 7.3, 1e6] {
-            let want = (x as f64).ln();
+        for x in [0.01_f64, 0.5, 1.0, 1.5, 2.0, 7.3, 1e6] {
+            let want = x.ln();
             assert!((ln(x) - want).abs() < 1e-12, "{x}");
         }
     }

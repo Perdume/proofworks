@@ -37,7 +37,11 @@ def main():
         if w[0] == "la":
             hdr = w
             continue
-        if w[0] in ("levels", "names"):
+        if w[0] == "levels":
+            assert len(set(w[1:])) == 1, "make_certs.py needs one alphabet size"
+            v = w[1]
+            continue
+        if w[0] == "names":
             continue
         rows.append(w)
     N, K = int(hdr[1]), int(hdr[2])
@@ -45,16 +49,17 @@ def main():
     os.makedirs(out, exist_ok=True)
     for k in ks:
         assert k <= K, (k, K)
-        path = os.path.join(out, f"LA_{N}_2^{k}.la")
+        path = os.path.join(out, f"LA_{N}_{v}^{k}.la")
+        kind = {"2": "binary", "3": "ternary"}.get(v, f"{v}-valued")
         with open(path, "w") as f:
-            f.write(f"# (1bar,2)-LA({N}; 2^{k}): {N} tests, {k} binary factors\n")
+            f.write(f"# (1bar,2)-LA({N}; {v}^{k}): {N} tests, {k} {kind} factors\n")
             if k < K:
                 f.write(f"# first {k} columns of a {N} x {K} array ({os.path.basename(src)})\n")
             for c in comments:
                 f.write(f"# source: {c}\n")
             if note:
                 f.write(f"# {note}\n")
-            f.write(f"la {N} {k} 1 2 bar\nlevels {' '.join(['2'] * k)}\n")
+            f.write(f"la {N} {k} 1 2 bar\nlevels {' '.join([v] * k)}\n")
             for r in rows:
                 f.write(" ".join(r[:k]) + "\n")
         res = subprocess.run([sys.executable, verifier, path], capture_output=True, text=True)

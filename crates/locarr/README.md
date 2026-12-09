@@ -22,7 +22,8 @@ cause: os=win db=mysql
   repair moves aimed at violated interactions, then row deletion. Mixed
   alphabets, any strength `t` (1..8), `(1̄, t)` or `(1, t)` (`--exact`).
   The same engine found binary arrays for 13 to 23, 30, 40, 50 and 100
-  factors that are one to five rows smaller than the published ones (below).
+  factors and ternary arrays for 7 to 13 factors that are one to five rows
+  smaller than the published ones (below).
 - **Checker.** `locarr verify` checks `(d, t)` and `(d̄, t)` for `d = 1, 2`
   exhaustively (every set of at most `d` interactions against every other), and
   [`tools/verify_la.py`](tools/verify_la.py) is an independent Python checker
@@ -77,9 +78,50 @@ let d = locate::locate(&g.array, 2, 1, &fail);
 assert_eq!(d.unique(), Some(&vec![vec![(0, 2), (2, 1)]]));
 ```
 
-## Binary (1̄, 2)-locating arrays: smallest sizes
+## (1̄, 2)-locating arrays: smallest sizes
 
-RESULTS_TABLE_PLACEHOLDER
+Smallest number of tests for `k` factors of 2 or 3 values, `t = 2`: published
+bounds (sources and dates in [`research/locarr/bounds.tsv`](../../research/locarr/bounds.tsv))
+against the bounds now. Bold = better than published; every upper bound credited to
+this crate is a certificate that `make verify` checks with both checkers, and every
+lower bound in bold is the counting bound (`locarr bound`). Cells with exact published
+values (binary `k <= 12`, ternary `k <= 6`) are in the bounds table; `?` = no published
+lower bound, `none found` = no published size for that `k`.
+
+| factors | published (lower .. upper) | now (lower .. upper) | certificate |
+|---|---|---|---|
+| 13 binary | 12 .. 14 | 12 .. **13** | [`LA_13_2^13.la`](catalog/records/LA_13_2^13.la) |
+| 14 binary | 12 .. 14 | 12 .. **13** | [`LA_13_2^14.la`](catalog/records/LA_13_2^14.la) |
+| 15 binary | 12 .. 15 | **13** .. **14** | [`LA_14_2^15.la`](catalog/records/LA_14_2^15.la) |
+| 16 binary | 12 .. 15 | **13** .. **14** | [`LA_14_2^16.la`](catalog/records/LA_14_2^16.la) |
+| 17 binary | 12 .. 16 | **13** .. **15** | [`LA_15_2^17.la`](catalog/records/LA_15_2^17.la) |
+| 18 binary | 12 .. 16 | **13** .. **15** | [`LA_15_2^18.la`](catalog/records/LA_15_2^18.la) |
+| 19 binary | 12 .. 16 | **14** .. **15** | [`LA_15_2^19.la`](catalog/records/LA_15_2^19.la) |
+| 20 binary | 12 .. 17 | **14** .. **16** | [`LA_16_2^20.la`](catalog/records/LA_16_2^20.la) |
+| 21 binary | 12 .. 17 | **14** .. **16** | [`LA_16_2^21.la`](catalog/records/LA_16_2^21.la) |
+| 22 binary | 12 .. 17 | **14** .. **16** | [`LA_16_2^22.la`](catalog/records/LA_16_2^22.la) |
+| 23 binary | 12 .. 18 | **14** .. **17** | [`LA_17_2^23.la`](catalog/records/LA_17_2^23.la) |
+| 24 binary | none found | 14 .. 17 | [`LA_17_2^24.la`](catalog/upper/LA_17_2^24.la) |
+| 25 binary | none found | 15 .. 17 | [`LA_17_2^25.la`](catalog/upper/LA_17_2^25.la) |
+| 26 binary | none found | 15 .. 18 | [`LA_18_2^26.la`](catalog/upper/LA_18_2^26.la) |
+| 27 binary | none found | 15 .. 18 | [`LA_18_2^27.la`](catalog/upper/LA_18_2^27.la) |
+| 28 binary | none found | 15 .. 18 | [`LA_18_2^28.la`](catalog/upper/LA_18_2^28.la) |
+| 29 binary | none found | 15 .. 18 | [`LA_18_2^29.la`](catalog/upper/LA_18_2^29.la) |
+| 30 binary | ? .. 21 | 15 .. **18** | [`LA_18_2^30.la`](catalog/records/LA_18_2^30.la) |
+| 40 binary | ? .. 24 | 16 .. **20** | [`LA_20_2^40.la`](catalog/records/LA_20_2^40.la) |
+| 50 binary | ? .. 26 | 17 .. **22** | [`LA_22_2^50.la`](catalog/records/LA_22_2^50.la) |
+| 100 binary | ? .. 31 | 20 .. **26** | [`LA_26_2^100.la`](catalog/records/LA_26_2^100.la) |
+| 7 ternary | 18 .. 22 | 18 .. **21** | [`LA_21_3^7.la`](catalog/records/LA_21_3^7.la) |
+| 8 ternary | 20 .. 24 | 20 .. **23** | [`LA_23_3^8.la`](catalog/records/LA_23_3^8.la) |
+| 9 ternary | 21 .. 25 | 21 .. **24** | [`LA_24_3^9.la`](catalog/records/LA_24_3^9.la) |
+| 10 ternary | 22 .. 26 | 22 .. **25** | [`LA_25_3^10.la`](catalog/records/LA_25_3^10.la) |
+| 11 ternary | 22 .. 27 | 22 .. **26** | [`LA_26_3^11.la`](catalog/records/LA_26_3^11.la) |
+| 12 ternary | 23 .. 28 | 23 .. **27** | [`LA_27_3^12.la`](catalog/records/LA_27_3^12.la) |
+| 13 ternary | 24 .. 29 | 24 .. **28** | [`LA_28_3^13.la`](catalog/records/LA_28_3^13.la) |
+
+`k = 13`, 12 tests is the smallest open binary cell: a SAT run split into 1,030 cubes
+did not finish within its budget (timeout record and resume instructions in
+[`research/locarr/k13n12/`](../../research/locarr/k13n12/README.md)).
 
 ## Gates
 

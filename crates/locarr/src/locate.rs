@@ -79,7 +79,7 @@ pub fn locate(a: &Array, t: usize, d: usize, fail: &[bool]) -> Diagnosis {
             let lt = Tuples::new(&a.levels, s);
             let (_, lm) = row_masks(a, &lt);
             for i in 0..lt.interactions() {
-                if &lm[i * w..(i + 1) * w] == &f[..] {
+                if lm[i * w..(i + 1) * w] == f[..] {
                     lower.push(lt.decode(i));
                 }
             }
