@@ -28,7 +28,7 @@ some twin errors in base 10; the question here is about every code, not only gro
 | **6** | **4** | **W at 2-3 and 3-4, T at 3-4 only** | **does not exist** | `certs/Q6_L4_Ta2_Wa1_Wa2.cert` (stronger: three of the six pair conditions already clash) |
 | 6 | 4 | T and W at 1-2 and 3-4 only | exists | `codes/q6_L4_TW_pairs12_34.txt` (verify_code.py counts the 2-3 errors it misses) |
 | 10 | 3 | T, W, JT, JW | exists | `codes/q10_L3_all.txt` (Verhoeff's 1969 result, re-found by SAT in 0.04 s) |
-| **10** | **4** | **T, W** | **open (Verhoeff 1969)** | the 10 symmetry cubes are running (see below) |
+| **10** | **4** | **T, W** | **exists** (answers Verhoeff 1969) | found by the checkdigit thread with a symmetry-forced search (code invariant under 0->1->...->8->0, 9 fixed; kissat 258 s), on branch `claude/checkdigit-core`. Reproduced independently here with the same symmetry and another seed (kissat about 4 min): `codes/q10_L4_TW_z9_independent.txt`, a different code, `verify_code.py` reports 0 undetected single, transposition and twin errors |
 
 ## Method
 
@@ -49,4 +49,5 @@ some twin errors in base 10; the question here is about every code, not only gro
 
 Calibration (4 vCPU): without the symmetry cubes kissat did not decide q = 6, L = 4 in 300 s; with them each
 cube takes under 1 s. For q = 10, L = 4 the whole instance was undecided after 40 minutes in two solver
-configurations; the cube runs are recorded in `certs/` when they finish.
+configurations, and the unrestricted symmetry cubes were still open after 20 minutes when the symmetry-forced
+search found codes, so they were stopped.
