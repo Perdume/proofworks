@@ -16,7 +16,7 @@ pub struct Match<'a> {
 
 impl<'a> Match<'a> {
     pub fn pattern(&self) -> &'a Pattern {
-        &self.list.patterns[self.index]
+        &self.list.patterns()[self.index]
     }
     /// `source:line:pattern`, the first three fields of `git check-ignore -v`.
     pub fn source(&self) -> &'a str {
@@ -76,8 +76,9 @@ pub struct Ignore {
     mode: Mode,
     extra: Vec<PatternList>,
     dirs: BTreeMap<Vec<u8>, PatternList>,
-    /// Some per-directory list is below the top.
-    nested: bool,
+    /// `dir_hash` of every key of `dirs` below the top, sorted: most
+    /// directories have no list, and this answers that without a map lookup.
+    dir_hashes: Vec<u64>,
     info_exclude: Option<PatternList>,
     excludes_file: Option<PatternList>,
 }
@@ -117,8 +118,7 @@ impl Ignore {
             s.push_str("/.gitignore");
             s
         };
-        self.nested |= !dir.is_empty();
-        self.dirs.insert(dir.to_vec(), PatternList::parse(&source, dir, contents));
+        self.insert_dir(dir, PatternList::parse(&source, dir, contents));
         self
     }
 
@@ -126,9 +126,16 @@ impl Ignore {
     /// (for per-directory files not called `.gitignore`, e.g. `.ignore`).
     pub fn add_dir_list(&mut self, dir: &[u8], source: &str, contents: &[u8]) -> &mut Self {
         let dir = trim_slashes(dir);
-        self.nested |= !dir.is_empty();
-        self.dirs.insert(dir.to_vec(), PatternList::parse(source, dir, contents));
+        self.insert_dir(dir, PatternList::parse(source, dir, contents));
         self
+    }
+
+    fn insert_dir(&mut self, dir: &[u8], list: PatternList) {
+        if self.dirs.insert(dir.to_vec(), list).is_none() && !dir.is_empty() {
+            let h = dir_hash(dir);
+            let k = self.dir_hashes.partition_point(|&x| x < h);
+            self.dir_hashes.insert(k, h);
+        }
     }
 
     /// Contents of `$GIT_DIR/info/exclude`.
@@ -153,7 +160,14 @@ impl Ignore {
 
     /// Forget the per-directory list of `dir` (walkers pop it on the way up).
     pub fn remove_dir_list(&mut self, dir: &[u8]) -> Option<PatternList> {
-        self.dirs.remove(trim_slashes(dir))
+        let dir = trim_slashes(dir);
+        let old = self.dirs.remove(dir);
+        if old.is_some() && !dir.is_empty() {
+            if let Ok(k) = self.dir_hashes.binary_search(&dir_hash(dir)) {
+                self.dir_hashes.remove(k);
+            }
+        }
+        old
     }
 
     /// The per-directory list for `dir`, if any.
@@ -163,7 +177,11 @@ impl Ignore {
 
     /// Every list, in no particular order.
     pub fn lists(&self) -> impl Iterator<Item = &PatternList> {
-        self.extra.iter().chain(self.dirs.values()).chain(self.info_exclude.iter()).chain(self.excludes_file.iter())
+        self.extra
+            .iter()
+            .chain(self.dirs.values())
+            .chain(self.info_exclude.iter())
+            .chain(self.excludes_file.iter())
     }
 
     /// Is `path` ignored? Same answer as `git check-ignore` / `git status`
@@ -174,29 +192,39 @@ impl Ignore {
 
     /// The verdict and the pattern behind it, as `git check-ignore -v -n`.
     pub fn decide(&self, path: &[u8], is_dir: bool) -> Decision<'_> {
-        let mut active: Vec<&PatternList> = Vec::new();
+        let mut active = Active::new();
         if let Some(l) = self.dirs.get(&b""[..]) {
             active.push(l);
         }
+        let nested = !self.dir_hashes.is_empty();
+        let mut h = DIR_HASH_INIT;
         let mut bn = 0;
         for k in 0..path.len() {
             if path[k] != b'/' {
+                h = dir_hash_step(h, path[k]);
                 continue;
             }
             let anc = &path[..k];
-            if let Some(m) = self.first_match(anc, bn, true, &active) {
+            if let Some(m) = self.first_match(anc, bn, true, active.as_slice()) {
                 if !m.pattern().negative() {
-                    return Decision { matched: Some(m), excluded_dir: Some(k) };
+                    return Decision {
+                        matched: Some(m),
+                        excluded_dir: Some(k),
+                    };
                 }
             }
-            if self.nested {
+            if nested && self.dir_hashes.binary_search(&h).is_ok() {
                 if let Some(l) = self.dirs.get(anc) {
                     active.push(l);
                 }
             }
+            h = dir_hash_step(h, b'/');
             bn = k + 1;
         }
-        Decision { matched: self.first_match(path, bn, is_dir, &active), excluded_dir: None }
+        Decision {
+            matched: self.first_match(path, bn, is_dir, active.as_slice()),
+            excluded_dir: None,
+        }
     }
 
     /// [`decide`](Self::decide) plus every pattern that matched along the way.
@@ -216,10 +244,17 @@ impl Ignore {
             let anc = &path[..k];
             let all = self.all_matches(anc, bn, true, &active);
             let first = all.first().copied();
-            levels.push(Level { len: k, is_dir: true, matches: all });
+            levels.push(Level {
+                len: k,
+                is_dir: true,
+                matches: all,
+            });
             if let Some(m) = first {
                 if !m.pattern().negative() {
-                    decision = Some(Decision { matched: Some(m), excluded_dir: Some(k) });
+                    decision = Some(Decision {
+                        matched: Some(m),
+                        excluded_dir: Some(k),
+                    });
                     excluded_at = Some(k);
                     break;
                 }
@@ -249,14 +284,28 @@ impl Ignore {
             None => {
                 let all = self.all_matches(path, bn, is_dir, &active);
                 let first = all.first().copied();
-                levels.push(Level { len: path.len(), is_dir, matches: all });
-                Decision { matched: first, excluded_dir: None }
+                levels.push(Level {
+                    len: path.len(),
+                    is_dir,
+                    matches: all,
+                });
+                Decision {
+                    matched: first,
+                    excluded_dir: None,
+                }
             }
         };
-        Explanation { decision, levels, unreachable }
+        Explanation {
+            decision,
+            levels,
+            unreachable,
+        }
     }
 
-    fn ordered<'s>(&'s self, active: &[&'s PatternList]) -> impl Iterator<Item = &'s PatternList> + 's {
+    fn ordered<'s>(
+        &'s self,
+        active: &[&'s PatternList],
+    ) -> impl Iterator<Item = &'s PatternList> + 's {
         let active: Vec<&'s PatternList> = active.to_vec();
         self.extra
             .iter()
@@ -268,7 +317,13 @@ impl Ignore {
 
     /// `last_matching_pattern_from_lists`.
     #[inline]
-    fn first_match<'s>(&'s self, path: &[u8], bn: usize, is_dir: bool, active: &[&'s PatternList]) -> Option<Match<'s>> {
+    fn first_match<'s>(
+        &'s self,
+        path: &[u8],
+        bn: usize,
+        is_dir: bool,
+        active: &[&'s PatternList],
+    ) -> Option<Match<'s>> {
         let ic = self.mode;
         for l in self.extra.iter().rev() {
             if let Some(i) = l.last_match(path, bn, is_dir, ic) {
@@ -288,16 +343,74 @@ impl Ignore {
         None
     }
 
-    fn all_matches<'s>(&'s self, path: &[u8], bn: usize, is_dir: bool, active: &[&'s PatternList]) -> Vec<Match<'s>> {
+    fn all_matches<'s>(
+        &'s self,
+        path: &[u8],
+        bn: usize,
+        is_dir: bool,
+        active: &[&'s PatternList],
+    ) -> Vec<Match<'s>> {
         let mut v = Vec::new();
         for l in self.ordered(active) {
-            for i in (0..l.patterns.len()).rev() {
-                if l.patterns[i].matches(path, bn, is_dir, &l.base, self.mode) {
+            for i in (0..l.patterns().len()).rev() {
+                if l.patterns()[i].matches(path, bn, is_dir, &l.base, self.mode) {
                     v.push(Match { list: l, index: i });
                 }
             }
         }
         v
+    }
+}
+
+const DIR_HASH_INIT: u64 = 0xcbf2_9ce4_8422_2325;
+
+#[inline]
+fn dir_hash_step(h: u64, c: u8) -> u64 {
+    (h ^ u64::from(c)).wrapping_mul(0x0100_0000_01b3)
+}
+
+/// FNV-1a of a directory path, byte for byte.
+fn dir_hash(dir: &[u8]) -> u64 {
+    dir.iter().fold(DIR_HASH_INIT, |h, &c| dir_hash_step(h, c))
+}
+
+/// The lists that apply at one depth, top first; on the stack up to 16 deep.
+struct Active<'a> {
+    inline: [&'a PatternList; 16],
+    len: usize,
+    spill: Vec<&'a PatternList>,
+}
+
+static EMPTY: PatternList = PatternList::empty();
+
+impl<'a> Active<'a> {
+    #[inline]
+    fn new() -> Self {
+        Active {
+            inline: [&EMPTY; 16],
+            len: 0,
+            spill: Vec::new(),
+        }
+    }
+    #[inline]
+    fn push(&mut self, l: &'a PatternList) {
+        if self.len < self.inline.len() {
+            self.inline[self.len] = l;
+            self.len += 1;
+        } else {
+            if self.spill.is_empty() {
+                self.spill.extend_from_slice(&self.inline);
+            }
+            self.spill.push(l);
+        }
+    }
+    #[inline]
+    fn as_slice(&self) -> &[&'a PatternList] {
+        if self.spill.is_empty() {
+            &self.inline[..self.len]
+        } else {
+            &self.spill
+        }
     }
 }
 

@@ -9,6 +9,9 @@ Profiles
   icase  like hier, with core.ignoreCase=true and mixed-case names
   bytes  odd bytes: CRLF, BOM, tabs, trailing spaces and backslashes,
          NUL-free control bytes, UTF-8, [:class:] edge cases
+  single one pattern line, small tree: every mismatch is near-minimal
+  hsmall small hierarchies (1-2 lines per file) for implementations that
+         read nested .gitignore, info/exclude and core.excludesFile
   prefix path patterns whose wildcards follow a literal start (`a**/b`,
          `src/x*`, `/ab?`): where git 2.52 changed behavior
 
@@ -55,7 +58,7 @@ class Gen:
     def tree(self):
         r = self.r
         fs = set()
-        for _ in range(r.randint(4, 12)):
+        for _ in range(r.randint(4, 8) if self.profile in ('single', 'hsmall') else r.randint(4, 12)):
             fs.add(b'/'.join(self.name() for _ in range(r.choice([1, 1, 2, 2, 3, 4]))))
         fs = [f for f in fs if not any(g.startswith(f + b'/') for g in fs)]
         fs = [f for f in fs if b'.gitignore' not in f.split(b'/') and b'.git' not in f.split(b'/')
@@ -135,6 +138,21 @@ class Gen:
         files = []
         if self.profile in ('flat', 'prefix'):
             files.append(('.gitignore', self.file(segs)))
+        elif self.profile == 'single':
+            files.append(('.gitignore', self.pattern(segs) + b'\n'))
+        elif self.profile == 'hsmall':
+            dirs = sorted({b'/'.join(f.split(b'/')[:i]) for f in tree for i in range(1, f.count(b'/') + 1)})
+            if r.random() < .8:
+                files.append(('.gitignore', self.file(segs, 1, 2)))
+            for d in dirs:
+                if r.random() < .3:
+                    files.append((d.decode('latin-1') + '/.gitignore', self.file(segs, 1, 1)))
+            if r.random() < .2:
+                files.append((INFO, self.file(segs, 1, 1)))
+            if r.random() < .2:
+                files.append((EXCL, self.file(segs, 1, 1)))
+            if not files:
+                files.append(('.gitignore', self.file(segs, 1, 1)))
         else:
             dirs = sorted({b'/'.join(f.split(b'/')[:i]) for f in tree for i in range(1, f.count(b'/') + 1)})
             if r.random() < .85:
@@ -181,7 +199,7 @@ def _work(args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--profile', default='flat', choices=['flat', 'hier', 'icase', 'bytes', 'prefix'])
+    ap.add_argument('--profile', default='flat', choices=['flat', 'hier', 'icase', 'bytes', 'prefix', 'single', 'hsmall'])
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--n', type=int, default=100)
     ap.add_argument('--jobs', type=int, default=os.cpu_count())

@@ -31,9 +31,9 @@ extern crate alloc;
 extern crate std;
 
 pub mod case;
-pub mod index;
 #[cfg(feature = "std")]
 pub mod fs;
+pub mod index;
 pub mod pattern;
 pub mod stack;
 pub mod wildmatch;

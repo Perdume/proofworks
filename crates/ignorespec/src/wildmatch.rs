@@ -253,7 +253,11 @@ fn dowild(pat: &[u8], p0: usize, text: &[u8], t0: usize, flags: u32) -> R {
                             if t_ch == p_ch {
                                 matched = true;
                             }
-                        } else if p_ch == b'-' && prev_ch != 0 && at(pat, p + 1) != 0 && at(pat, p + 1) != b']' {
+                        } else if p_ch == b'-'
+                            && prev_ch != 0
+                            && at(pat, p + 1) != 0
+                            && at(pat, p + 1) != b']'
+                        {
                             p += 1;
                             p_ch = at(pat, p);
                             if p_ch == b'\\' {
@@ -325,7 +329,11 @@ fn dowild(pat: &[u8], p0: usize, text: &[u8], t0: usize, flags: u32) -> R {
         t += 1;
         p += 1;
     }
-    if at(text, t) != 0 { R::NoMatch } else { R::Match }
+    if at(text, t) != 0 {
+        R::NoMatch
+    } else {
+        R::Match
+    }
 }
 
 /// git's `wildmatch(pattern, text, flags) == WM_MATCH`.

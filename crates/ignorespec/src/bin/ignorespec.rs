@@ -38,19 +38,25 @@ fn die(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::from(128)
 }
 
-const USAGE: &str = "usage: ignorespec [-C DIR] [--plain] [--before-2.52] [--[no-]ignore-case] <command> ...
+const USAGE: &str =
+    "usage: ignorespec [-C DIR] [--plain] [--before-2.52] [--[no-]ignore-case] <command> ...
 commands:
   why [--json] PATH...           explain why each path is or is not ignored
   check [-v] [-n] [-z] [--stdin] [--no-index] PATH...
                                  same output as git check-ignore
-  ls [-i] [-z]                   untracked files (-i: ignored files), like
+  ls [-i] [-z] [--directory]      untracked files (-i: ignored files), like
                                  git ls-files -o [-i] --exclude-standard
   conform FILE...                run conformance case files (SPEC.md format)
 ";
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let mut g = Global { cwd: std::env::current_dir().unwrap_or_default(), plain: false, dialect: None, ignore_case: None };
+    let mut g = Global {
+        cwd: std::env::current_dir().unwrap_or_default(),
+        plain: false,
+        dialect: None,
+        ignore_case: None,
+    };
     while let Some(a) = args.first().cloned() {
         match a.as_str() {
             "-C" if args.len() > 1 => {
@@ -98,7 +104,11 @@ fn main() -> ExitCode {
 }
 
 fn open(g: &Global) -> io::Result<(Repo, Option<Index>)> {
-    let mut repo = if g.plain { Repo::plain(&g.cwd)? } else { Repo::discover(&g.cwd)? };
+    let mut repo = if g.plain {
+        Repo::plain(&g.cwd)?
+    } else {
+        Repo::discover(&g.cwd)?
+    };
     if let Some(d) = g.dialect {
         repo.base.set_dialect(d);
     }
@@ -129,7 +139,8 @@ fn quote_c(name: &[u8], quote_path: bool) -> Vec<u8> {
             _ => return None,
         })
     }
-    let must = |c: u8| c < 0x20 || c == b'"' || c == b'\\' || c == 0x7f || (quote_path && c >= 0x80);
+    let must =
+        |c: u8| c < 0x20 || c == b'"' || c == b'\\' || c == 0x7f || (quote_path && c >= 0x80);
     if !name.iter().any(|&c| must(c)) {
         return name.to_vec();
     }
@@ -139,7 +150,9 @@ fn quote_c(name: &[u8], quote_path: bool) -> Vec<u8> {
             out.push(b'\\');
             match esc(c) {
                 Some(e) => out.push(e),
-                None => out.extend_from_slice(&[b'0' + (c >> 6), b'0' + ((c >> 3) & 7), b'0' + (c & 7)]),
+                None => {
+                    out.extend_from_slice(&[b'0' + (c >> 6), b'0' + ((c >> 3) & 7), b'0' + (c & 7)])
+                }
             }
         } else {
             out.push(c);
@@ -178,7 +191,8 @@ fn resolve(repo: &Repo, cwd: &Path, given: &[u8]) -> Option<(Vec<u8>, bool)> {
 }
 
 fn check(g: &Global, args: &[String]) -> ExitCode {
-    let (mut verbose, mut non_matching, mut z, mut stdin, mut no_index, mut quiet) = (false, false, false, false, false, false);
+    let (mut verbose, mut non_matching, mut z, mut stdin, mut no_index, mut quiet) =
+        (false, false, false, false, false, false);
     let mut paths: Vec<Vec<u8>> = Vec::new();
     let mut opts = true;
     for a in args {
@@ -226,14 +240,21 @@ fn check(g: &Global, args: &[String]) -> ExitCode {
     let mut num_ignored = 0;
     for given in &paths {
         let Some((rel, is_dir)) = resolve(&repo, &g.cwd, given) else {
-            return die(format!("{}: is outside repository", String::from_utf8_lossy(given)));
+            return die(format!(
+                "{}: is outside repository",
+                String::from_utf8_lossy(given)
+            ));
         };
         let tracked = !no_index && index.as_ref().is_some_and(|i| i.pathspec_seen(&rel));
         let ig = match repo.load_for(&rel) {
             Ok(ig) => ig,
             Err(e) => return die(e),
         };
-        let mut matched = if tracked || rel.is_empty() { None } else { ig.decide(&rel, is_dir).matched };
+        let mut matched = if tracked || rel.is_empty() {
+            None
+        } else {
+            ig.decide(&rel, is_dir).matched
+        };
         if !verbose && matched.is_some_and(|m| m.pattern().negative()) {
             matched = None;
         }
@@ -245,10 +266,21 @@ fn check(g: &Global, args: &[String]) -> ExitCode {
         }
     }
     let _ = out.flush();
-    if num_ignored > 0 { ExitCode::SUCCESS } else { ExitCode::from(1) }
+    if num_ignored > 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
 }
 
-fn write_check(out: &mut impl Write, path: &[u8], m: Option<Match<'_>>, verbose: bool, z: bool, qp: bool) -> io::Result<()> {
+fn write_check(
+    out: &mut impl Write,
+    path: &[u8],
+    m: Option<Match<'_>>,
+    verbose: bool,
+    z: bool,
+    qp: bool,
+) -> io::Result<()> {
     if z {
         if verbose {
             if let Some(m) = m {
@@ -318,7 +350,12 @@ fn show(p: &[u8]) -> String {
 }
 
 fn rule(m: &Match<'_>) -> String {
-    format!("{}:{}: {}", m.source(), m.line(), show(&m.pattern().display()))
+    format!(
+        "{}:{}: {}",
+        m.source(),
+        m.line(),
+        show(&m.pattern().display())
+    )
 }
 
 fn json_str(s: &str) -> String {
@@ -371,7 +408,9 @@ fn why(g: &Global, args: &[String]) -> ExitCode {
             Ok(ig) => ig,
             Err(e) => return die(e),
         };
-        let tracked = index.as_ref().is_some_and(|i| i.tracked(&rel, is_dir, ig.ignore_case()));
+        let tracked = index
+            .as_ref()
+            .is_some_and(|i| i.tracked(&rel, is_dir, ig.ignore_case()));
         let ex = ig.explain(&rel, is_dir);
         any |= ex.decision.is_ignored() && !tracked;
         if json {
@@ -382,7 +421,11 @@ fn why(g: &Global, args: &[String]) -> ExitCode {
         }
     }
     print!("{out}");
-    if any { ExitCode::SUCCESS } else { ExitCode::from(1) }
+    if any {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
 }
 
 fn why_json(rel: &[u8], is_dir: bool, tracked: bool, ex: &Explanation<'_>) -> String {
@@ -395,7 +438,11 @@ fn why_json(rel: &[u8], is_dir: bool, tracked: bool, ex: &Explanation<'_>) -> St
                 "{{\"path\":{},\"dir\":{},\"matches\":[{}]}}",
                 json_str(&show(&rel[..l.len])),
                 l.is_dir,
-                l.matches.iter().map(json_match).collect::<Vec<_>>().join(",")
+                l.matches
+                    .iter()
+                    .map(json_match)
+                    .collect::<Vec<_>>()
+                    .join(",")
             )
         })
         .collect();
@@ -406,9 +453,14 @@ fn why_json(rel: &[u8], is_dir: bool, tracked: bool, ex: &Explanation<'_>) -> St
         tracked,
         d.is_ignored() && !tracked,
         d.matched.as_ref().map_or("null".into(), json_match),
-        d.excluded_dir.map_or("null".into(), |k| json_str(&show(&rel[..k]))),
+        d.excluded_dir
+            .map_or("null".into(), |k| json_str(&show(&rel[..k]))),
         levels.join(","),
-        ex.unreachable.iter().map(json_match).collect::<Vec<_>>().join(",")
+        ex.unreachable
+            .iter()
+            .map(json_match)
+            .collect::<Vec<_>>()
+            .join(",")
     )
 }
 
@@ -437,7 +489,15 @@ fn why_text(ig: &Ignore, rel: &[u8], is_dir: bool, tracked: bool, ex: &Explanati
     match (d.matched, d.excluded_dir) {
         (Some(m), Some(k)) => {
             let dir = show(&rel[..k]);
-            s.push_str(&format!("  the directory {dir}/ is excluded by {}\n", rule(&m)));
+            s.push_str(&format!(
+                "  the directory {dir}/ is excluded by {}\n",
+                rule(&m)
+            ));
+            if let Some(l) = ex.levels.iter().find(|l| l.len == k) {
+                for o in l.matches.iter().skip(1) {
+                    s.push_str(&format!("    overrides {} for {dir}/\n", rule(o)));
+                }
+            }
             s.push_str("  git does not look inside an excluded directory, so everything below it is ignored");
             if ex.unreachable.is_empty() {
                 s.push_str(".\n");
@@ -450,7 +510,11 @@ fn why_text(ig: &Ignore, rel: &[u8], is_dir: bool, tracked: bool, ex: &Explanati
                     s.push_str(&format!(
                         "    {}{}\n",
                         rule(u),
-                        if never_read { "   (this file is never read)" } else { "" }
+                        if never_read {
+                            "   (this file is never read)"
+                        } else {
+                            ""
+                        }
                     ));
                 }
                 if ex.unreachable.iter().any(|u| u.pattern().negative()) {
@@ -467,14 +531,19 @@ fn why_text(ig: &Ignore, rel: &[u8], is_dir: bool, tracked: bool, ex: &Explanati
             }
         }
         (Some(m), None) => {
-            let what = if m.pattern().negative() { "re-included by" } else { "matched by" };
+            let what = if m.pattern().negative() {
+                "re-included by"
+            } else {
+                "matched by"
+            };
             s.push_str(&format!("  {what} {}\n", rule(&m)));
         }
         (None, _) => s.push_str("  no pattern matches it.\n"),
     }
     // ancestors that were checked and matched something
     for l in &ex.levels {
-        if l.matches.is_empty() {
+        // the excluded directory was explained above
+        if l.matches.is_empty() || d.excluded_dir == Some(l.len) {
             continue;
         }
         let p = format!("{}{}", show(&rel[..l.len]), if l.is_dir { "/" } else { "" });
@@ -482,7 +551,11 @@ fn why_text(ig: &Ignore, rel: &[u8], is_dir: bool, tracked: bool, ex: &Explanati
         if l.len < rel.len() {
             s.push_str(&format!(
                 "  {p}: {} by {}\n",
-                if first.pattern().negative() { "re-included" } else { "excluded" },
+                if first.pattern().negative() {
+                    "re-included"
+                } else {
+                    "excluded"
+                },
                 rule(first)
             ));
         }
@@ -529,7 +602,8 @@ fn ls(g: &Global, args: &[String]) -> ExitCode {
             let r = if z {
                 out.write_all(&name).and_then(|_| out.write_all(b"\0"))
             } else {
-                out.write_all(&quote_c(&name, quote_path)).and_then(|_| out.write_all(b"\n"))
+                out.write_all(&quote_c(&name, quote_path))
+                    .and_then(|_| out.write_all(b"\n"))
             };
             if let Err(e) = r {
                 err = Some(e);
@@ -581,5 +655,9 @@ fn conform(files: &[String]) -> ExitCode {
         }
     }
     println!("cases {n}, paths {paths}, mismatching cases {bad}");
-    if bad == 0 { ExitCode::SUCCESS } else { ExitCode::from(1) }
+    if bad == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
 }

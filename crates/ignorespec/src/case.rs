@@ -68,7 +68,9 @@ pub fn unescape(s: &str) -> Result<Vec<u8>, String> {
     while let Some(i) = rest.find('\u{27E8}') {
         out.extend_from_slice(&rest.as_bytes()[..i]);
         let after = &rest[i + '\u{27E8}'.len_utf8()..];
-        let close = after.find('\u{27E9}').ok_or_else(|| format!("unclosed escape in {s:?}"))?;
+        let close = after
+            .find('\u{27E9}')
+            .ok_or_else(|| format!("unclosed escape in {s:?}"))?;
         let hex = &after[..close];
         let b = u8::from_str_radix(hex, 16).map_err(|_| format!("bad escape {hex:?} in {s:?}"))?;
         if hex.len() != 2 {
@@ -103,10 +105,16 @@ fn hex_escape_all(b: &[u8]) -> String {
 impl Case {
     /// Parse one case (a ```` ```case ```` block of SPEC.md, or one `###` entry).
     pub fn parse(id: &str, text: &str) -> Result<Case, String> {
-        let mut case = Case { id: id.into(), ..Case::default() };
+        let mut case = Case {
+            id: id.into(),
+            ..Case::default()
+        };
         let mut section: Option<String> = None;
         let mut body: Vec<&str> = Vec::new();
-        let finish = |case: &mut Case, section: &Option<String>, body: &mut Vec<&str>| -> Result<(), String> {
+        let finish = |case: &mut Case,
+                      section: &Option<String>,
+                      body: &mut Vec<&str>|
+         -> Result<(), String> {
             while body.last() == Some(&"") {
                 body.pop();
             }
@@ -132,7 +140,11 @@ impl Case {
                     }
                     case.expect = Some(v);
                 }
-                n if n == ".gitignore" || n.ends_with("/.gitignore") || n == INFO_EXCLUDE || n == EXCLUDES_FILE => {
+                n if n == ".gitignore"
+                    || n.ends_with("/.gitignore")
+                    || n == INFO_EXCLUDE
+                    || n == EXCLUDES_FILE =>
+                {
                     let mut c = Vec::new();
                     for l in body.iter() {
                         c.extend_from_slice(&unescape(l)?);
@@ -279,10 +291,13 @@ impl Case {
     /// Run the matcher over every path; returns one message per difference
     /// from the expect section (empty if there is none or all agree).
     pub fn check(&self) -> Vec<String> {
-        let Some(expect) = &self.expect else { return Vec::new() };
+        let Some(expect) = &self.expect else {
+            return Vec::new();
+        };
         let ig = self.build();
         let mut out = Vec::new();
-        let mut by_path: alloc::collections::BTreeMap<(Vec<u8>, bool), &Expect> = Default::default();
+        let mut by_path: alloc::collections::BTreeMap<(Vec<u8>, bool), &Expect> =
+            Default::default();
         for e in expect {
             by_path.insert((e.path.clone(), e.is_dir), e);
         }
@@ -320,7 +335,11 @@ impl Case {
         }
         for e in expect {
             if !universe.iter().any(|(p, d)| *p == e.path && *d == e.is_dir) {
-                out.push(format!("{}: expect line for {:?}, which is not in the tree", self.id, escape(&e.path)));
+                out.push(format!(
+                    "{}: expect line for {:?}, which is not in the tree",
+                    self.id,
+                    escape(&e.path)
+                ));
             }
         }
         out

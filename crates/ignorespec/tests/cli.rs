@@ -48,7 +48,12 @@ fn check_matches_recorded_git_answers() {
     let root = std::env::temp_dir().join(format!("ignorespec-cli-test-{}", std::process::id()));
     let mut n = 0;
     let mut bad = Vec::new();
-    for (file, take) in [("hier.txt", 250), ("icase.txt", 120), ("bytes.txt", 120), ("legacy/prefix-git-2.43.txt", 60)] {
+    for (file, take) in [
+        ("hier.txt", 250),
+        ("icase.txt", 120),
+        ("bytes.txt", 120),
+        ("legacy/prefix-git-2.43.txt", 60),
+    ] {
         let text = std::fs::read_to_string(dir.join(file)).unwrap();
         for c in Case::parse_many(&text).unwrap().into_iter().take(take) {
             n += 1;
@@ -78,24 +83,44 @@ fn check_matches_recorded_git_answers() {
             child.stdin.take().unwrap().write_all(&input).unwrap();
             let out = child.wait_with_output().unwrap();
             let fields: Vec<&[u8]> = out.stdout.split(|&b| b == 0).collect();
-            assert_eq!(fields.len(), 4 * universe.len() + 1, "{}: output shape", c.id);
+            assert_eq!(
+                fields.len(),
+                4 * universe.len() + 1,
+                "{}: output shape",
+                c.id
+            );
             let expect = c.expect.as_ref().unwrap();
             for (k, (path, is_dir)) in universe.iter().enumerate() {
                 let f = &fields[4 * k..4 * k + 4];
                 assert_eq!(f[3], &path[..]);
-                let want = expect.iter().find(|e| &e.path == path && e.is_dir == *is_dir);
-                let got_src = String::from_utf8_lossy(f[0]).replace(&*excl.to_string_lossy(), EXCLUDES_FILE);
+                let want = expect
+                    .iter()
+                    .find(|e| &e.path == path && e.is_dir == *is_dir);
+                let got_src =
+                    String::from_utf8_lossy(f[0]).replace(&*excl.to_string_lossy(), EXCLUDES_FILE);
                 let ok = match want {
                     None => f[0].is_empty() && f[1].is_empty() && f[2].is_empty(),
-                    Some(e) => got_src == e.source && f[1] == e.line.to_string().as_bytes() && f[2] == &e.pattern[..],
+                    Some(e) => {
+                        got_src == e.source
+                            && f[1] == e.line.to_string().as_bytes()
+                            && f[2] == &e.pattern[..]
+                    }
                 };
                 if !ok {
-                    bad.push(format!("{}: {:?}: want {:?}, got {:?}", c.id, String::from_utf8_lossy(path), want, f));
+                    bad.push(format!(
+                        "{}: {:?}: want {:?}, got {:?}",
+                        c.id,
+                        String::from_utf8_lossy(path),
+                        want,
+                        f
+                    ));
                 }
             }
         }
     }
     let _ = std::fs::remove_dir_all(&root);
     assert!(bad.is_empty(), "{}", bad[..bad.len().min(20)].join("\n"));
-    println!("cli: {n} working trees on disk, check -v -n -z --stdin agrees with recorded git answers");
+    println!(
+        "cli: {n} working trees on disk, check -v -n -z --stdin agrees with recorded git answers"
+    );
 }

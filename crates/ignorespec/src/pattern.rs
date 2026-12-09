@@ -3,7 +3,7 @@
 //! and matching one pattern list (`last_matching_pattern_from_list`,
 //! `match_basename`, `match_pathname`).
 
-use crate::wildmatch::{self, ctype::is_glob_special, CASEFOLD, PATHNAME};
+use crate::wildmatch::{self, CASEFOLD, PATHNAME, ctype::is_glob_special};
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -72,7 +72,12 @@ impl Pattern {
         if full.first() == Some(&b'*') && simple_length(&full[1..]) == full.len() - 1 {
             flags |= ENDSWITH;
         }
-        Pattern { text: p[..len].into(), nowildcardlen, flags, line: lineno }
+        Pattern {
+            text: p[..len].into(),
+            nowildcardlen,
+            flags,
+            line: lineno,
+        }
     }
 
     /// The pattern as `git check-ignore -v` prints it: `!` if negative,
@@ -102,12 +107,25 @@ impl Pattern {
     /// for a list whose base directory is `base` ("" or "dir/sub/")?
     /// `basename_at` is the offset of the base name in `path`.
     #[inline]
-    pub fn matches(&self, path: &[u8], basename_at: usize, is_dir: bool, base: &[u8], mode: Mode) -> bool {
+    pub fn matches(
+        &self,
+        path: &[u8],
+        basename_at: usize,
+        is_dir: bool,
+        base: &[u8],
+        mode: Mode,
+    ) -> bool {
         if self.flags & MUSTBEDIR != 0 && !is_dir {
             return false;
         }
         if self.flags & NODIR != 0 {
-            match_basename(&path[basename_at..], &self.text, self.nowildcardlen, self.flags, mode.ignore_case)
+            match_basename(
+                &path[basename_at..],
+                &self.text,
+                self.nowildcardlen,
+                self.flags,
+                mode.ignore_case,
+            )
         } else {
             let baselen = if base.is_empty() { 0 } else { base.len() - 1 };
             match_pathname(path, &base[..baselen], &self.text, self.nowildcardlen, mode)
@@ -117,12 +135,18 @@ impl Pattern {
 
 /// `simple_length`: bytes before the first glob-special byte.
 pub(crate) fn simple_length(s: &[u8]) -> usize {
-    s.iter().position(|&c| is_glob_special(c)).unwrap_or(s.len())
+    s.iter()
+        .position(|&c| is_glob_special(c))
+        .unwrap_or(s.len())
 }
 
 #[inline]
 pub(crate) fn fspath_eq(a: &[u8], b: &[u8], icase: bool) -> bool {
-    if icase { a.eq_ignore_ascii_case(b) } else { a == b }
+    if icase {
+        a.eq_ignore_ascii_case(b)
+    } else {
+        a == b
+    }
 }
 
 #[inline]
@@ -131,12 +155,19 @@ fn fnmatch(pattern: &[u8], text: &[u8], flags: u32, icase: bool) -> bool {
 }
 
 /// git's `match_basename`.
-pub(crate) fn match_basename(basename: &[u8], pat: &[u8], prefix: usize, flags: u8, icase: bool) -> bool {
+pub(crate) fn match_basename(
+    basename: &[u8],
+    pat: &[u8],
+    prefix: usize,
+    flags: u8,
+    icase: bool,
+) -> bool {
     if prefix == pat.len() {
         pat.len() == basename.len() && fspath_eq(pat, basename, icase)
     } else if flags & ENDSWITH != 0 {
         let lit = &pat[1..];
-        lit.len() <= basename.len() && fspath_eq(lit, &basename[basename.len() - lit.len()..], icase)
+        lit.len() <= basename.len()
+            && fspath_eq(lit, &basename[basename.len() - lit.len()..], icase)
     } else {
         fnmatch(pat, basename, 0, icase)
     }
@@ -144,7 +175,13 @@ pub(crate) fn match_basename(basename: &[u8], pat: &[u8], prefix: usize, flags: 
 
 /// git's `match_pathname`; `base` is the list's directory without its
 /// trailing slash ("" at the top).
-pub(crate) fn match_pathname(path: &[u8], base: &[u8], pat: &[u8], prefix: usize, mode: Mode) -> bool {
+pub(crate) fn match_pathname(
+    path: &[u8],
+    base: &[u8],
+    pat: &[u8],
+    prefix: usize,
+    mode: Mode,
+) -> bool {
     let icase = mode.ignore_case;
     let (mut pat, mut prefix) = (pat, prefix);
     if pat.first() == Some(&b'/') {
@@ -158,7 +195,11 @@ pub(crate) fn match_pathname(path: &[u8], base: &[u8], pat: &[u8], prefix: usize
     {
         return false;
     }
-    let namelen = if baselen > 0 { path.len() - baselen - 1 } else { path.len() };
+    let namelen = if baselen > 0 {
+        path.len() - baselen - 1
+    } else {
+        path.len()
+    };
     let mut name = &path[path.len() - namelen..];
     if prefix > 0 {
         if prefix > name.len() {
@@ -237,7 +278,11 @@ pub fn parse_lines(buf: &[u8]) -> Vec<Pattern> {
                 break;
             }
             if start != i && buf[start] != b'#' {
-                let end = if i > 0 && buf[i - 1] == b'\r' { i - 1 } else { i };
+                let end = if i > 0 && buf[i - 1] == b'\r' {
+                    i - 1
+                } else {
+                    i
+                };
                 let end = end.max(start);
                 let line = trim_trailing_spaces(&buf[start..end]);
                 out.push(Pattern::parse(line, lineno));
@@ -257,20 +302,252 @@ pub struct PatternList {
     pub source: String,
     /// "" for the top, otherwise the directory with a trailing slash.
     pub base: Vec<u8>,
-    pub patterns: Vec<Pattern>,
+    patterns: Vec<Pattern>,
+    lookup: Lookup,
+}
+
+/// Exact shortcut for `last_match`. Most lines of real ignore files are a
+/// literal base name (`Makefile`), `*` plus a literal suffix (`*.o`), or a
+/// literal path (`/vmlinux`): such a pattern can only match a path whose
+/// base name, base-name suffix or whole relative name is that literal, so
+/// those patterns are found by hash or by the last byte (case-folded, then
+/// checked with `Pattern::matches`). The other patterns are tried one by one
+/// from the last line, only above the best line found so far, and only if
+/// the base name has the bytes the pattern needs.
+#[derive(Clone, Debug, Default)]
+struct Lookup {
+    /// (hash of the folded literal, pattern index), sorted.
+    basename: Vec<(u64, u32)>,
+    /// (folded last byte of the suffix, pattern index), sorted.
+    suffix: Vec<(u8, u32)>,
+    pathname: Vec<(u64, u32)>,
+    /// Every other pattern, last line first.
+    rest: Vec<Rest>,
+}
+
+#[derive(Clone, Debug)]
+struct Rest {
+    index: u32,
+    /// Folded byte the base name must start with, 0 if any.
+    first: u8,
+    /// Folded bytes the base name must contain (empty for path patterns).
+    need: Bytes,
+}
+
+/// A set of bytes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Bytes([u64; 4]);
+
+impl Bytes {
+    #[inline]
+    fn add(&mut self, c: u8) {
+        self.0[usize::from(c >> 6)] |= 1 << (c & 63);
+    }
+    #[inline]
+    fn folded(s: &[u8]) -> Bytes {
+        let mut b = Bytes::default();
+        for &c in s {
+            b.add(c.to_ascii_lowercase());
+        }
+        b
+    }
+    #[inline]
+    fn within(&self, other: &Bytes) -> bool {
+        (0..4).all(|i| self.0[i] & !other.0[i] == 0)
+    }
+}
+
+/// FNV-1a over ASCII-lowercased bytes.
+#[inline]
+fn fold_hash(b: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for &c in b {
+        h = (h ^ u64::from(c.to_ascii_lowercase())).wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
+/// What a base-name pattern needs from the text: its first byte, if that is
+/// literal, and the literal bytes before the first `[`. Each literal byte of
+/// a wildmatch pattern consumes one equal text byte (equal after folding,
+/// with or without `CASEFOLD`), so a text without them cannot match.
+fn needs(text: &[u8]) -> (u8, Bytes) {
+    let mut need = Bytes::default();
+    let mut first = 0;
+    let mut i = 0;
+    while i < text.len() {
+        let c = match text[i] {
+            b'[' => break,
+            b'*' | b'?' => None,
+            b'\\' => {
+                i += 1;
+                text.get(i).copied()
+            }
+            c => Some(c),
+        };
+        if let Some(c) = c {
+            let c = c.to_ascii_lowercase();
+            if i == 0 || (i == 1 && text[0] == b'\\') {
+                first = c;
+            }
+            need.add(c);
+        }
+        i += 1;
+    }
+    (first, need)
+}
+
+impl Lookup {
+    fn build(patterns: &[Pattern]) -> Lookup {
+        let mut l = Lookup::default();
+        for (i, p) in patterns.iter().enumerate().rev() {
+            let literal = p.nowildcardlen == p.text.len();
+            let nodir = p.flags & NODIR != 0;
+            let i = i as u32;
+            if nodir && literal {
+                l.basename.push((fold_hash(&p.text), i));
+            } else if nodir && p.flags & ENDSWITH != 0 && p.text.len() > 1 {
+                l.suffix
+                    .push((p.text[p.text.len() - 1].to_ascii_lowercase(), i));
+            } else if !nodir && literal {
+                let t = p.text.strip_prefix(b"/").unwrap_or(&p.text);
+                l.pathname.push((fold_hash(t), i));
+            } else if nodir {
+                let (first, need) = needs(&p.text);
+                l.rest.push(Rest {
+                    index: i,
+                    first,
+                    need,
+                });
+            } else {
+                l.rest.push(Rest {
+                    index: i,
+                    first: 0,
+                    need: Bytes::default(),
+                });
+            }
+        }
+        l.basename.sort_unstable();
+        l.suffix.sort_unstable();
+        l.pathname.sort_unstable();
+        l
+    }
 }
 
 impl PatternList {
+    pub(crate) const fn empty() -> PatternList {
+        PatternList {
+            source: String::new(),
+            base: Vec::new(),
+            patterns: Vec::new(),
+            lookup: Lookup {
+                basename: Vec::new(),
+                suffix: Vec::new(),
+                pathname: Vec::new(),
+                rest: Vec::new(),
+            },
+        }
+    }
+
     pub fn parse(source: &str, base: &[u8], contents: &[u8]) -> PatternList {
+        PatternList::from_patterns(source, base, parse_lines(contents))
+    }
+
+    /// A list of already parsed patterns, in file order.
+    pub fn from_patterns(source: &str, base: &[u8], patterns: Vec<Pattern>) -> PatternList {
         let mut b = base.to_vec();
         if !b.is_empty() && b.last() != Some(&b'/') {
             b.push(b'/');
         }
-        PatternList { source: source.into(), base: b, patterns: parse_lines(contents) }
+        let lookup = Lookup::build(&patterns);
+        PatternList {
+            source: source.into(),
+            base: b,
+            patterns,
+            lookup,
+        }
+    }
+
+    /// The patterns, in file order.
+    #[inline]
+    pub fn patterns(&self) -> &[Pattern] {
+        &self.patterns
     }
 
     /// Index of the last pattern that matches (`last_matching_pattern_from_list`).
-    pub fn last_match(&self, path: &[u8], basename_at: usize, is_dir: bool, mode: Mode) -> Option<usize> {
+    pub fn last_match(
+        &self,
+        path: &[u8],
+        basename_at: usize,
+        is_dir: bool,
+        mode: Mode,
+    ) -> Option<usize> {
+        let l = &self.lookup;
+        let mut best: Option<u32> = None;
+        let mut check = |i: u32| {
+            if best.is_none_or(|b| i > b)
+                && self.patterns[i as usize].matches(path, basename_at, is_dir, &self.base, mode)
+            {
+                best = Some(i);
+            }
+        };
+        let name = &path[basename_at..];
+        if !l.basename.is_empty() {
+            let h = fold_hash(name);
+            let k = l.basename.partition_point(|e| e.0 < h);
+            l.basename[k..]
+                .iter()
+                .take_while(|e| e.0 == h)
+                .for_each(|e| check(e.1));
+        }
+        if let (false, Some(&c)) = (l.suffix.is_empty(), name.last()) {
+            let c = c.to_ascii_lowercase();
+            let k = l.suffix.partition_point(|e| e.0 < c);
+            l.suffix[k..]
+                .iter()
+                .take_while(|e| e.0 == c)
+                .for_each(|e| check(e.1));
+        }
+        if !l.pathname.is_empty() && path.len() > self.base.len() {
+            let h = fold_hash(&path[self.base.len()..]);
+            let k = l.pathname.partition_point(|e| e.0 < h);
+            l.pathname[k..]
+                .iter()
+                .take_while(|e| e.0 == h)
+                .for_each(|e| check(e.1));
+        }
+        let mut have: Option<Bytes> = None;
+        for r in &l.rest {
+            if best.is_some_and(|b| r.index < b) {
+                break;
+            }
+            if r.first != 0 && name.first().map(u8::to_ascii_lowercase) != Some(r.first) {
+                continue;
+            }
+            if r.need != Bytes::default()
+                && !r
+                    .need
+                    .within(have.get_or_insert_with(|| Bytes::folded(name)))
+            {
+                continue;
+            }
+            if self.patterns[r.index as usize].matches(path, basename_at, is_dir, &self.base, mode)
+            {
+                best = Some(r.index);
+                break;
+            }
+        }
+        best.map(|i| i as usize)
+    }
+
+    /// `last_match` without the lookup: every pattern from the last line.
+    pub fn last_match_scan(
+        &self,
+        path: &[u8],
+        basename_at: usize,
+        is_dir: bool,
+        mode: Mode,
+    ) -> Option<usize> {
         (0..self.patterns.len())
             .rev()
             .find(|&i| self.patterns[i].matches(path, basename_at, is_dir, &self.base, mode))
@@ -297,6 +574,59 @@ mod tests {
         );
         assert_eq!(ps[1].flags, NEGATIVE | MUSTBEDIR | NODIR);
         assert_eq!(ps[4].flags, 0);
+    }
+
+    /// The lookup gives the same line as trying every pattern.
+    #[test]
+    fn lookup_is_exact() {
+        let atoms: [&[u8]; 16] = [
+            b"a", b"B", b"ab", b".o", b"*", b"**", b"/", b"?", b"[a-c]", b"\\", b"!", b"x.O",
+            b"aB", b"\\*", b" ", b"[!b]",
+        ];
+        let names: [&[u8]; 8] = [b"a", b"A", b"ab", b"x.o", b"x.O", b"b", b"*", b"aB"];
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % n as u64) as usize
+        };
+        for _ in 0..3000 {
+            let mut text = Vec::new();
+            for _ in 0..1 + next(12) {
+                for _ in 0..1 + next(3) {
+                    text.extend_from_slice(atoms[next(atoms.len())]);
+                }
+                text.push(b'\n');
+            }
+            let base: &[u8] = [&b""[..], b"a", b"x.o/B"][next(3)];
+            let list = PatternList::parse("t", base, &text);
+            for _ in 0..20 {
+                let mut path = list.base.clone();
+                for k in 0..1 + next(3) {
+                    if k > 0 {
+                        path.push(b'/');
+                    }
+                    path.extend_from_slice(names[next(names.len())]);
+                }
+                let bn = path.iter().rposition(|&c| c == b'/').map_or(0, |i| i + 1);
+                for (is_dir, ignore_case) in
+                    [(false, false), (true, false), (false, true), (true, true)]
+                {
+                    let mode = Mode {
+                        ignore_case,
+                        dialect: Dialect::Current,
+                    };
+                    assert_eq!(
+                        list.last_match(&path, bn, is_dir, mode),
+                        list.last_match_scan(&path, bn, is_dir, mode),
+                        "{:?} {:?}",
+                        String::from_utf8_lossy(&text),
+                        String::from_utf8_lossy(&path)
+                    );
+                }
+            }
+        }
     }
 
     #[test]

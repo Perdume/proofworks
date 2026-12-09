@@ -50,7 +50,12 @@ impl Index {
         for _ in 0..n {
             let start = pos;
             let flags_at = start + 40 + hashsz;
-            let flags = u16::from_be_bytes(b.get(flags_at..flags_at + 2).ok_or(BAD)?.try_into().map_err(|_| BAD)?);
+            let flags = u16::from_be_bytes(
+                b.get(flags_at..flags_at + 2)
+                    .ok_or(BAD)?
+                    .try_into()
+                    .map_err(|_| BAD)?,
+            );
             let mut name_at = flags_at + 2;
             if flags & 0x4000 != 0 {
                 if version < 3 {
@@ -64,13 +69,23 @@ impl Index {
                 if strip > prev.len() {
                     return Err(BAD);
                 }
-                let end = p + b.get(p..).ok_or(BAD)?.iter().position(|&c| c == 0).ok_or(BAD)?;
+                let end = p + b
+                    .get(p..)
+                    .ok_or(BAD)?
+                    .iter()
+                    .position(|&c| c == 0)
+                    .ok_or(BAD)?;
                 let mut name = prev[..prev.len() - strip].to_vec();
                 name.extend_from_slice(&b[p..end]);
                 pos = end + 1;
                 name
             } else {
-                let end = name_at + b.get(name_at..).ok_or(BAD)?.iter().position(|&c| c == 0).ok_or(BAD)?;
+                let end = name_at
+                    + b.get(name_at..)
+                        .ok_or(BAD)?
+                        .iter()
+                        .position(|&c| c == 0)
+                        .ok_or(BAD)?;
                 let len = end - name_at;
                 let entry = name_at - start + len;
                 pos = start + ((entry + 8) & !7);
@@ -124,16 +139,24 @@ impl Index {
     /// Is there an index entry named exactly `path` (a tracked file)?
     pub fn has_entry(&self, path: &[u8], ignore_case: bool) -> bool {
         if ignore_case {
-            self.folded.binary_search(&path.to_ascii_lowercase()).is_ok()
+            self.folded
+                .binary_search(&path.to_ascii_lowercase())
+                .is_ok()
         } else {
-            self.paths.binary_search_by(|p| p.as_slice().cmp(path)).is_ok()
+            self.paths
+                .binary_search_by(|p| p.as_slice().cmp(path))
+                .is_ok()
         }
     }
 
     /// Tracked as a file (`is_dir` false: an exact entry) or as a
     /// directory (`is_dir` true: holding entries).
     pub fn tracked(&self, path: &[u8], is_dir: bool, ignore_case: bool) -> bool {
-        if is_dir { self.contains(path, ignore_case) } else { self.has_entry(path, ignore_case) }
+        if is_dir {
+            self.contains(path, ignore_case)
+        } else {
+            self.has_entry(path, ignore_case)
+        }
     }
 
     fn contains_in(paths: &[Vec<u8>], path: &[u8]) -> bool {
