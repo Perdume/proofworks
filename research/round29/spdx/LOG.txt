@@ -1,0 +1,69 @@
+Round 29 — spdx (SPDX license-expression parser/validator)
+==========================================================
+
+Target (self-directed): SPDX license expressions, the `license` field of every
+package manifest (npm/Cargo/Composer/Gem) and every SBOM (CycloneDX, SPDX).
+Supply-chain / license-compliance layer (continues round 28 purl). If a
+compliance gate accepts an expression the next tool rejects, or two tools parse
+`A OR B AND C` into different trees, license policy silently diverges.
+
+Oracle: npm `spdx-expression-parse` v5.0.0 — the exact validator npm uses for
+package.json `license`, with spdx-license-ids 3.0.24 (current + deprecated) and
+spdx-exceptions 2.5.0. Installed with `npm install spdx-expression-parse` in
+research/round29/spdx/js.
+
+Why this oracle (red-team):
+  - Runnable canonical reference, used by npm itself => third party reruns
+    gen.py to re-verify in seconds; it also pins the exact id tables.
+  - The Rust `spdx` crate (used by cargo-deny) depends on `smallvec`; a zero-dep
+    no_std/wasm validator that embeds the id tables is a real gap for scanners,
+    WASM policy sandboxes, and offline compliance gates.
+
+Files:
+  js/probe.js   JSON batch oracle: reads ["expr", ...], prints
+                [{input, valid, ast}] where ast is a canonical S-expression of
+                the parsed tree ('' when invalid). Parens are structural and do
+                not appear in the AST.
+  gen.py        dumps the exact license+exception id sets to crates/spdx/src/
+                data.rs (sorted, de-duplicated, binary-searched); builds crafted
+                (case rules, +/space rule, precedence, parens, WITH, LicenseRef/
+                DocumentRef, scanner junk) + fuzzed + grammar-driven expressions;
+                runs probe.js; emits crates/spdx/tests/corpus.rs.
+
+Algorithm captured from scan.js + parse.js, ported faithfully:
+  Scanner:
+    - skip ' ' only; operator() tried FIRST: /^WITH/i /^AND/i /^OR/i (case-
+      insensitive PREFIX match), then exact '(' ')' ':' '+'. A '+' whose
+      preceding char is ' ' throws ("space before +").
+    - idstring = read(/[A-Za-z0-9-.]+/) is NOT anchored: it finds the first
+      id-char run anywhere in the remainder and advances by that run's LENGTH
+      (not its end offset) -- a quirk reproduced exactly.
+    - DocumentRef-/LicenseRef- are case-sensitive exact prefixes; identifier()
+      classifies an idstring as LICENSE (case-sensitive membership) else
+      EXCEPTION else resets.
+  Parser (operator precedence, right-associative):
+    - atom = '(' expr ')' | licenseRef | license ; parens produce no node.
+    - license: id, optional '+', optional WITH <exception>.
+    - licenseRef: ["DocumentRef-"id":"] "LicenseRef-"id, optional WITH; no '+'.
+    - AND binds tighter than OR; leftover tokens => syntax error.
+
+Canonical AST serialization (both probe.js and Rust):
+    binary -> "(and L R)" / "(or L R)"; simple -> id (+ "+") (wrapped
+    "(id WITH exc)" when an exception is present).
+
+Results (make verify.spdx):
+  oracle:      11471 expressions (3785 valid) match spdx-expression-parse
+               v5.0.0 exactly -- validity + canonical AST, 0 mismatch.
+  robustness:  734 license ids + 66 exception ids each behave correctly (id
+               alone valid; exception only valid after WITH); 400k random
+               strings, no panic, deterministic (6745 valid).
+  documented:  case rules, precedence, +/space rule, WITH, refs.
+  hygiene:     no_std + alloc, forbid(unsafe_code), 0 external deps, wasm32.
+
+Notable confirmed quirks (interop hazards):
+  - "mit" invalid but "MIT or Apache-2.0" valid (ids case-sensitive, ops not).
+  - "GPL-2.0 +" invalid, "GPL-2.0+" valid, "GPL-2.0+ " valid.
+  - "LicenseRef-x+" invalid (a reference cannot take '+').
+  - NOASSERTION / NONE are NOT valid expression-parse input.
+
+Regenerate: cd research/round29/spdx && (cd js && npm install) && python3 -I gen.py

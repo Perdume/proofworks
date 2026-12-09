@@ -1,0 +1,1 @@
+{"name":"spdxprobe","version":"1.0.0","private":true,"dependencies":{"spdx-expression-parse":"^5.0.0"}}
