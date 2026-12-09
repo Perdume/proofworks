@@ -3,7 +3,9 @@
 #   make verify       quick gate (<= 60 s warm on 4 vCPU): safety audit, no_std and wasm32
 #                     builds, exhaustive 0-1 proof of every kernel, differential filter tests
 #   make verify-full  verify + throughput gate + DRAT lower-bound certificates (needs the
-#                     SAT tool chain from research/medianet/tools/build_solvers.sh)
+#                     SAT tool chain from research/medianet/tools/build_solvers.sh): MAJ3/MAJ5
+#                     re-proved, every other record (THR table, MAJ_7 bounds, cube runs) rebuilt
+#                     CNF by CNF and hash-compared, short steps and sample cubes re-solved
 SHELL := /bin/bash
 CARGO ?= cargo
 RESEARCH := ../../research/medianet
@@ -52,3 +54,5 @@ certs:
 	         <(awk '$$2=="UNSAT"{print $$1,$$5}' $$tmp/$$c/$$c.cert) || { echo "$$c: CNF hash mismatch"; exit 1; }; \
 	    echo "certs: $$c re-proved, DRAT checked, CNF hashes match"; \
 	  done; rm -rf $$tmp
+	@set -o pipefail; python3 $(RESEARCH)/exact/check_certs.py --solve 10 --cubes 3 | sed 's/^/certs: /'
+	@echo "certs: every record in exact/certs/MANIFEST.txt matches the committed encoder; steps <= 10 s re-solved"

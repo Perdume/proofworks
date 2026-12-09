@@ -8,8 +8,11 @@
 //! and negation, `(...)`, `(?:...)`, `(?P<name>...)`, `(?i:...)`, `|`, the quantifiers
 //! `* + ? {m} {m,} {m,n}` with lazy `?` suffixes, and `^ $`. Matching explores alternatives in
 //! priority order (Perl/ECMAScript/RE2-leftmost-first semantics; without backreferences these
-//! agree) with memoisation of (instruction, position) pairs, so it runs in time linear in the
-//! input per start position and never recurses.
+//! agree) with memoisation of (instruction, position) pairs, so it never recurses and a whole
+//! search ([`Regex::find_from`]) runs in time linear in the input: a failed attempt leaves every
+//! pair it visited known to fail from any start, so later start positions skip them. (Started
+//! afresh at every position, `LINE`'s `^\s*` would re-read the rest of a run of blank lines
+//! from every line of it.)
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -73,6 +76,9 @@ pub(crate) struct Scratch {
     visited: Vec<u64>,
     touched: Vec<usize>,
     stack: Vec<Job>,
+    /// (instruction, position) pairs visited, for the linearity test
+    #[cfg(test)]
+    steps: usize,
 }
 
 enum Job {
@@ -82,7 +88,13 @@ enum Job {
 
 impl Scratch {
     pub(crate) fn new() -> Scratch {
-        Scratch { visited: Vec::new(), touched: Vec::new(), stack: Vec::new() }
+        Scratch {
+            visited: Vec::new(),
+            touched: Vec::new(),
+            stack: Vec::new(),
+            #[cfg(test)]
+            steps: 0,
+        }
     }
 }
 
@@ -441,18 +453,31 @@ impl Regex {
         pos == input.len() || (self.flavor == Flavor::JsMultiline && js_is_line_terminator(input[pos]))
     }
 
-    /// Try to match starting exactly at `start`. On success `caps` holds the capture
-    /// positions (in chars) of the highest-priority match.
-    pub(crate) fn match_at(&self, input: &[char], start: usize, caps: &mut [Option<usize>], sc: &mut Scratch) -> bool {
-        let flavor = self.flavor;
-        let width = input.len() + 1;
-        let need = (self.prog.len() * width).div_ceil(64);
+    /// Try to match starting exactly at `start`, with a fresh memo. On success `caps` holds
+    /// the capture positions (in chars) of the highest-priority match. (The models search
+    /// with [`Regex::find_from`]; this is the reference it is tested against.)
+    #[cfg(test)]
+    fn match_at(&self, input: &[char], start: usize, caps: &mut [Option<usize>], sc: &mut Scratch) -> bool {
+        self.reset(input, sc);
+        self.attempt(input, start, caps, sc)
+    }
+
+    /// Forget every visited pair (sized for `input`).
+    fn reset(&self, input: &[char], sc: &mut Scratch) {
+        let need = (self.prog.len() * (input.len() + 1)).div_ceil(64);
         if sc.visited.len() < need {
             sc.visited.resize(need, 0);
         }
         for w in sc.touched.drain(..) {
             sc.visited[w] = 0;
         }
+    }
+
+    /// One attempt at `start`, skipping pairs already marked visited. When it fails, the
+    /// search has run to exhaustion, so every pair it marked cannot reach `Match`.
+    fn attempt(&self, input: &[char], start: usize, caps: &mut [Option<usize>], sc: &mut Scratch) -> bool {
+        let flavor = self.flavor;
+        let width = input.len() + 1;
         caps.iter_mut().for_each(|c| *c = None);
         sc.stack.clear();
         sc.stack.push(Job::Try(0, start));
@@ -474,6 +499,10 @@ impl Regex {
                     sc.touched.push(w);
                 }
                 sc.visited[w] |= b;
+                #[cfg(test)]
+                {
+                    sc.steps += 1;
+                }
                 match &self.prog[pc] {
                     Inst::Class(c) => {
                         if pos < input.len() && c.matches(input[pos], flavor) {
@@ -517,8 +546,11 @@ impl Regex {
     }
 
     /// Leftmost match starting at or after `from`.
+    /// Whether a pair can reach `Match` does not depend on where the attempt started (captures
+    /// never steer matching), so the marks of failed attempts are kept for the later ones.
     pub(crate) fn find_from(&self, input: &[char], from: usize, caps: &mut [Option<usize>], sc: &mut Scratch) -> bool {
-        (from..=input.len()).any(|s| self.match_at(input, s, caps, sc))
+        self.reset(input, sc);
+        (from..=input.len()).any(|s| self.attempt(input, s, caps, sc))
     }
 }
 
@@ -565,5 +597,45 @@ mod tests {
         // (a|a)*b on a long run of a's is exponential for plain backtracking.
         let s: String = core::iter::repeat_n('a', 5000).collect();
         assert!(find("(a|a)*b", Flavor::Go, &s).is_none());
+    }
+
+    #[test]
+    fn search_is_linear_and_keeps_leftmost_first() {
+        // From every line of a blank run, `\s*` reaches the end of the run before failing:
+        // quadratic when each start begins afresh, linear with the marks kept.
+        let input: Vec<char> = core::iter::repeat_n('\n', 20_000).collect();
+        let re = Regex::new(r"(?:^|^)\s*([\w.-]+)=", Flavor::JsMultiline);
+        let mut caps = vec![None; re.slots()];
+        let mut sc = Scratch::new();
+        assert!(!re.find_from(&input, 0, &mut caps, &mut sc));
+        let bound = re.prog.len() * (input.len() + 1);
+        assert!(sc.steps <= bound, "{} steps for {} pairs", sc.steps, bound);
+        // Keeping the marks changes no result: on random text over the characters the two
+        // upstream patterns care about, find_from agrees, captures included, with a fresh
+        // attempt at every start.
+        let alphabet: Vec<char> = "\n \t=:#'\"`\\$\\{}-+?_aZ9.\u{2028}".chars().collect();
+        let pats = [
+            (Regex::new(super::super::npm::LINE, Flavor::JsMultiline), "npm"),
+            (super::super::compose::compile(), "compose"),
+        ];
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        for _ in 0..20_000 {
+            let len = (next() % 24) as usize;
+            let input: Vec<char> = (0..len).map(|_| alphabet[(next() % alphabet.len() as u64) as usize]).collect();
+            let from = (next() % (len as u64 + 1)) as usize;
+            for (re, name) in &pats {
+                let mut a = vec![None; re.slots()];
+                let found = re.find_from(&input, from, &mut a, &mut sc);
+                let mut b = vec![None; re.slots()];
+                let fresh = (from..=input.len()).any(|s| re.match_at(&input, s, &mut b, &mut sc));
+                assert_eq!((found, &a), (fresh, &b), "{name} on {input:?} from {from}");
+            }
+        }
     }
 }

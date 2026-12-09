@@ -1,0 +1,11 @@
+# format: mobile-ko-dash
+# encoding: utf-8
+# room: 동아리
+# saved: 2026-05-27 오후 4:13
+# unparsed:
+line	last	date	time	sender	kind	doubt	text
+5	5	2026-05-25	09:05	Alice	text		안녕
+6	6	2026-05-25	12:00	김민수	text		정오
+7	7	2026-05-25	23:59	김민수	text		자정 직전
+9	10	2026-05-26	00:00	Alice	text		자정\n여러 줄
+11	11	2026-05-26	00:00		system		Alice님이 나갔습니다.
