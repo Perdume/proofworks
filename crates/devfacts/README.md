@@ -1,6 +1,6 @@
 # devfacts
 
-**An MCP server that tells an AI agent what git, GitHub, EditorConfig, cron, npm and Kubernetes actually do**, instead of letting it guess. One binary, no third-party code.
+**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm and Kubernetes actually do**, instead of letting it guess. One binary, no third-party code.
 
 Ask a model whether a file is ignored, who has to review a path, or what indentation a file uses, and it answers from a mental model of the tool. The model is wrong in exactly the cases that matter:
 
@@ -8,12 +8,13 @@ Ask a model whether a file is ignored, who has to review a path, or what indenta
 - `!build/keep.txt` after `build/` re-includes nothing, because git never looks inside an excluded directory;
 - in CODEOWNERS the **last** matching line wins, and on GitHub `/apps/*` owns only the direct children of `apps/`;
 - an `.editorconfig` that sets `indent_style = tab` for `Makefile` still takes `indent_size` from `[*]`;
+- in robots.txt `Disallow: /private` also blocks `/private-notes`, a `User-agent: GPTBot` group replaces the `*` group for GPTBot instead of adding to it, and Googlebot takes the longest matching rule while Python's `urllib.robotparser` before 3.13.14 takes the first;
 - the cron line `0 0 1 * MON` runs on the 1st **and** on every Monday, and a 02:30 job on a DST night runs at 03:00 under cronie but not at all in a Kubernetes CronJob;
 - npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`.
 
 Each devfacts tool answers from an engine of this workspace that is checked against the real program, and names the rule that decided.
 
-> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값을 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
+> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값을 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
 
 ## Install and register
 
@@ -42,6 +43,7 @@ Paths are relative to the project root: the tool's `root` argument, else `$CLAUD
 | `gitignore_whatif` | the files a proposed `.gitignore` edit would ignore or un-ignore, tracked files it cannot affect, added rules that match nothing; nothing is written | adding `*.log` to stop committing a log that is already tracked |
 | `codeowners_lookup` | GitHub's owners of each path (search order `.github/`, root, `docs/`), the deciding line, earlier lines it overrides, lines GitHub skips, where gitignore-style readers disagree | "the first match wins"; "`/apps/*` covers `apps/web/index.ts`" |
 | `editorconfig_resolve` | the effective properties of each file and the file and `[section]` that set each one, up to `root = true` | taking indentation from a neighbouring file, or assuming `[Makefile]` tabs are 8 wide |
+| `robots_check` | whether each crawler may fetch each URL under the project's robots.txt (or given text), as Googlebot and each CPython `urllib.robotparser` release decide it: the deciding line, whether the readers disagree, lines they read differently | "`Disallow: /private` only blocks the directory"; "a `GPTBot` group adds to the `*` rules"; "the first matching rule wins" (it does only in Python before 3.13.14) |
 | `cron_schedule` | the next (or previous) runs of a cron line in cronie, Kubernetes, Quartz, GitHub Actions or AWS, in UTC and local time, each field in words, the day-of-month/day-of-week rule, what happens at DST changes, and where the other schedulers would run it differently (with dates) | "`0 0 1 * MON` is the first Monday"; GitHub schedules in local time; a 02:30 job runs every night |
 | `semver_check` | for each version whether npm's range accepts it and why not (outside the range, or only npm's prerelease rule), the range desugared as node-semver prints it, the version npm would pick | `^0.2.3` allows 0.3.0; `>=1.0.0` matches `2.0.0-rc.1`; Cargo's reading of a bare `1.2` |
 | `license_check` | whether a package.json `license` is valid for npm, each problem with a suggested fix, the parsed tree, deprecated ids, and whether it satisfies an approved list exactly as npm spdx-satisfies decides, through which alternative | `Apache 2.0`, `mit`, `GPL-2.0 +`; treating `GPL-2.0` as a current id; "MIT OR GPL-3.0 needs GPL approved" |
@@ -127,6 +129,28 @@ $ devfacts call --summary editorconfig_resolve '{"paths":["Makefile","src/app.py
 Makefile: indent_style=tab indent_size=2 tab_width=2; src/app.py: indent_style=space indent_size=2 tab_width=2
 ```
 
+robots.txt: `Disallow: /private` is a prefix, so it also blocks `/private-notes`; for `/private/a.html` Google takes the longest rule while Python 3.13.14+ ranks `/*.html` by how much of the URL it matched, and older Pythons take the first rule. The tool finds `public/robots.txt` by itself:
+
+```console
+$ mkdir -p public && printf 'User-agent: *\nDisallow: /private\nAllow: /*.html\n\nUser-agent: GPTBot\nDisallow: /blog/\n' > public/robots.txt
+$ devfacts call --summary robots_check '{"urls":["/private-notes"],"lint":false}'
+public/robots.txt: Every reader disallows /private-notes for Googlebot: line 2 `Disallow: /private`.
+$ devfacts call robots_check '{"urls":["/private/a.html"]}' | python3 -c 'import json,sys; [print(a["dialect"], a["allowed"], a["rule"]) for a in json.load(sys.stdin)["results"][0]["answers"]]'
+google False Disallow: /private
+python3.12 False Disallow: /private
+python3.13.8 False Disallow: /private
+python3.14.1 False Disallow: /private
+python3.13.15 True Allow: /*.html
+python3.14.5 True Allow: /*.html
+```
+
+A group that names a crawler replaces the `*` group for it, so GPTBot may fetch `/private/x`:
+
+```console
+$ devfacts call --summary robots_check '{"urls":["/private/x","/blog/a"],"user_agents":["GPTBot"],"lint":false}'
+public/robots.txt: Every reader allows /private/x for GPTBot (google: a group names GPTBot (line 5), so `*` groups do not apply to it, and none of its rules matches; python3.12, python3.13.8, python3.14.1, python3.13.15, python3.14.5: no rule of the group at line 5 matches). Every reader disallows /blog/a for GPTBot: line 6 `Disallow: /blog/`.
+```
+
 Schedules, versions, licenses and quantities need no files:
 
 ```console
@@ -154,6 +178,7 @@ gitignore_check       Is this path ignored by git, and why
 gitignore_whatif      Preview what a .gitignore edit changes
 codeowners_lookup     Who owns this path under CODEOWNERS
 editorconfig_resolve  Effective EditorConfig settings for a file
+robots_check          May this crawler fetch this URL under robots.txt
 cron_schedule         When a cron line really runs, per scheduler
 semver_check          Which versions an npm range accepts
 license_check         Is this license expression valid and approved
@@ -171,6 +196,7 @@ k8s_quantity          What Kubernetes stores for a quantity
 - **gitignore_check against git**: 60 random working trees (nested `.gitignore` files, `.git/info/exclude`, tracked files, names such as `#h`, `!b`, `d e`): for 1,342 files, directories and missing paths the deciding rule equals `git check-ignore -v -n --no-index`, and the tracked state equals `git ls-files`.
 - **gitignore_whatif against git**: 200 random edits (append or replace; root, nested and new `.gitignore`, `.git/info/exclude`): the predicted changes equal the difference of `git ls-files -o -i --exclude-standard` before and after the edit is written to a copy, and the tracked files whose verdict changes equal `git check-ignore --no-index` before and after.
 - **Recorded engine cases through the tools**: ignorespec's 2,629 conformance cases (answers recorded from git 2.56.1, and 2.43.0 for `legacy/`) laid out on disk, 48,125 paths; ecfg's 1,092 EditorConfig Python core cases (the 5 whose recorded answer depends on the names of the directories above the case are left out) written to disk and found by walking up from the target; codeowners' 5,352 recorded cases (hmarr/codeowners for GitHub, codeowners-utils for the gitignore reading) in 461 files.
+- **robots_check against the real readers**: every file and query of robotsguard's oracle corpus (4,101 files, 27,576 queries, answers recorded from google/robotstxt at its pinned commit and from CPython 3.12.13, 3.13.13, 3.13.18, 3.14.4 and 3.14.6) goes through the tool, half of the files as text and the rest (every non-UTF-8 one among them) read from disk; each reader's verdict, Google's deciding line and named-group flag, and Python's errors, `crawl_delay()` and `request_rate()` equal the record. Then 400 fresh random files and 4,800 queries go through the tool and through the `urllib.robotparser` of the `python3` on PATH, on the dialect that stands for that release.
 - **cron_schedule against the schedulers**: cronspec's 11,052 runs recorded from cronie (3,824), robfig/cron v3.0.1 as Kubernetes CronJob uses it (3,824) and Quartz 2.5.2 (3,404), with DST changes in New York, Berlin, Sydney, Santiago and Lord Howe, replayed through the tool. The 12 Quartz cases that hit its `W` defect (cronspec FINDINGS F5) are answered correctly and must carry a `quartz-w` warning. GitHub Actions and AWS readings follow their documentation.
 - **semver_check against node-semver 7.8.6**: 9,274 satisfies cases (7,577 ranges), 3,088 desugared ranges and 2,983 maxSatisfying pools recorded from node-semver.
 - **license_check against npm**: 11,471 expressions (validity and tree) recorded from spdx-expression-parse 5.0.0 and 8,047 policy cases from spdx-satisfies 6.0.1, including where spdx-satisfies throws (it parses with spdx-expression-parse 3.0.1, so lower-case `or` and `LicenseRef-x WITH y` throw there): the tool then gives no verdict and says why.
@@ -185,6 +211,7 @@ k8s_quantity          What Kubernetes stores for a quantity
 - git's `includeIf` config sections are not evaluated when looking for `core.excludesFile` and `core.ignoreCase`.
 - `codeowners_lookup` checks owner syntax, not whether an owner exists or has write access (that needs the GitHub API).
 - The EditorConfig search continues above the root up to a `root = true` file, as editors do; files read there are marked `outside_root`.
+- `robots_check` reads robots.txt from the project or from the text given; it does not fetch a live site, and it does not model what Googlebot does around the file (HTTP status codes, redirects, caching). Googlebot's 500 KiB read limit is applied (`googlebot_size_limit: false` turns it off). URLs are compared as given: pass them percent-encoded, as crawlers request them (the tool notes URLs that are not). At most 1,000 URL × crawler pairs per call.
 - `cron_schedule` lists at most 50 runs and compares the schedulers over the year after `from`; cronie's random `~` fields, `@reboot`, robfig's `@every` and Quartz's `0W` are refused with the reason rather than guessed. Without `timezone`, a `CRON_TZ=`/`TZ=` prefix or UTC is used; zone rules come from the system tzdata (or a POSIX TZ string).
 - `semver_check` follows npm only (node-semver with default options, no `includePrerelease` or `loose`); Cargo, pip and Go ranges read differently and the tool says where.
 - `license_check` uses the license list bundled with npm's packages (spdx-license-ids 3.0.24, spdx-exceptions 2.5.0); it does not read license files or decide compatibility between licenses.

@@ -1,0 +1,25 @@
+[package]
+name = "secretmask"
+version = "0.1.0"
+description = "비밀 가리개: hide API keys, tokens and passwords in logs and configs before pasting them into a chat, an issue or a messenger, and put them back afterwards. Tells real-form keys (checksum, structure) from documentation examples. CLI with a CI/pre-commit check, and a WebAssembly module for the offline single-file web app (engines: secretscan stand-in, kpii)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/secretmask"
+publish = false
+keywords = ["secrets", "redaction", "masking", "ci", "wasm"]
+categories = ["text-processing", "command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kpii = { version = "0.1.0", path = "../kpii" }
+
+[[bin]]
+name = "secretmask"
+path = "src/main.rs"

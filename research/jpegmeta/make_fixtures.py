@@ -5,11 +5,14 @@
 
 Writes <out-dir>/<name> for every fixture and <out-dir>/facts.tsv:
 
-    name  format  width  height  orientation  dpi_x  dpi_y  exif_gps  expect_gps  lat  lon  notes
+    name  format  width  height  orientation  dpi_x  dpi_y  exif_gps  expect_gps  lat  lon
+          taken  taken_tag  subsec_ms  make  model  notes
 
 format, width, height, orientation, dpi and exif_gps (a GPS IFD with a tag
 besides GPSVersionID) are what Pillow reports; lat / lon are computed from
-Pillow's GPS IFD; expect_gps is the truth by construction (it is also true
+Pillow's GPS IFD; taken (ISO 8601), taken_tag, subsec_ms, make and model are
+computed from Pillow's EXIF by the rule jpegmeta documents (jmfix.taken); the
+HEIC rows, which Pillow cannot open, are the truth by construction; expect_gps is the truth by construction (it is also true
 for location hidden in XMP, a secondary image after EOI, or a motion-photo
 video, which Pillow's getexif() does not look at). `-` means absent.
 
@@ -31,17 +34,18 @@ import sys
 
 from PIL import Image, PngImagePlugin
 
-from jmfix import SRGB, XMP_ID, app, drop_app0, gps_ifd, insert_after_soi, jpeg_bytes, picture, pillow_facts, segments, tiff, xmp_packet
+from jmfix import COLUMNS, SRGB, XMP_ID, app, dms, drop_app0, gps_ifd, insert_after_soi, jpeg_bytes, picture, pillow_facts, segments, tiff, xmp_packet
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "fixtures"
 os.makedirs(OUT, exist_ok=True)
 FACTS = []
 
 
-def record(name, data, expect_gps, notes=""):
+def record(name, data, expect_gps, notes="", truth=None):
+    """truth: the facts by construction, for files Pillow cannot open (HEIC)."""
     with open(os.path.join(OUT, name), "wb") as f:
         f.write(data)
-    FACTS.append((name, expect_gps, notes))
+    FACTS.append((name, expect_gps, notes, truth))
 
 
 # ---------------------------------------------------------------- JPEG fixtures
@@ -69,7 +73,7 @@ record("phone-samsung.jpg", insert_after_soi(j, app(0xE1, b"Exif\0\0" + exif)), 
 # 2. iPhone-style: big-endian EXIF (orientation 6, GPS south/east), XMP, ICC, MPF -> secondary image after EOI with its own GPS
 exif_mm = tiff(
     [(0x010F, 2, "Apple"), (0x0110, 2, "iPhone 17 Pro"), (0x0112, 3, 6), (0x011A, 5, [(72, 1)]), (0x011B, 5, [(72, 1)]), (0x0128, 3, 2)],
-    exif=[(0x9003, 2, "2026:12:09 09:41:05")],
+    exif=[(0x9003, 2, "2026:12:09 09:41:05"), (0x9011, 2, "+11:00"), (0x9291, 2, "123")],
     gps=gps_ifd(-33.856784, 151.215297),
     be=True,
 )
@@ -95,7 +99,7 @@ prim = prim[:last_app] + app(0xE2, mpf(len(prim), sec_off, len(secondary))) + pr
 record("phone-iphone.jpg", prim + secondary, True, "MM EXIF, XMP, ICC, MPF index, secondary image with GPS after EOI")
 
 # 3. Progressive with JFIF 96 dpi, EXIF (no GPS), XMP, a comment, and a second comment between scans
-j = jpeg_bytes(picture(80, 60), quality=85, progressive=True, dpi=(96, 96), comment=b"holiday", xmp=xmp_packet(), exif=b"Exif\0\0" + tiff([(0x0112, 3, 1), (0x0131, 2, "Editor 1.0")]))
+j = jpeg_bytes(picture(80, 60), quality=85, progressive=True, dpi=(96, 96), comment=b"holiday", xmp=xmp_packet(), exif=b"Exif\0\0" + tiff([(0x0112, 3, 1), (0x0131, 2, "Editor 1.0")], exif=[(0x9003, 2, "0000:00:00 00:00:00"), (0x9004, 2, "2025:01:02 03:04:05"), (0x9012, 2, "-05:00"), (0x9292, 2, "7")]))
 first_sos = segments(j)[-1][0]
 second = j.index(b"\xFF\xDA", first_sos + 2)
 j = j[:second] + app(0xFE, b"between scans") + j[second:]
@@ -143,7 +147,7 @@ info.add_text("Description", "long text " * 20, zip=True)
 info.add_itxt("XML:com.adobe.xmp", xmp_packet(' exif:GPSLatitude="37,33.99N"').decode())
 info.add(b"tIME", struct.pack(">HBBBBB", 2026, 12, 9, 9, 41, 5))
 b = io.BytesIO()
-picture(30, 20).save(b, "PNG", pnginfo=info, dpi=(72, 72), icc_profile=SRGB, exif=tiff([(0x0112, 3, 8)], gps=gps_ifd(35.6812, 139.7671)))
+picture(30, 20).save(b, "PNG", pnginfo=info, dpi=(72, 72), icc_profile=SRGB, exif=tiff([(0x0112, 3, 8), (0x0132, 2, "2024:02:29 23:59:59"), (0x010F, 2, "  ")], gps=gps_ifd(35.6812, 139.7671)))
 record("meta.png", b.getvalue(), True, "eXIf GPS, XMP, text, zTXt, tIME, iCCP, pHYs")
 
 # 10. palette + tRNS, a private ancillary chunk, pHYs 300 dpi
@@ -179,7 +183,7 @@ b = io.BytesIO()
 picture(30, 18).save(b, "WEBP", lossless=True, exif=tiff([(0x0112, 3, 6), (0x010F, 2, "camera")]))
 record("lossless.webp", b.getvalue(), False, "VP8L, EXIF")
 b = io.BytesIO()
-frames[0].save(b, "WEBP", save_all=True, append_images=frames[1:], duration=100, exif=tiff([(0x0112, 3, 1)], gps=gps_ifd(40.6892, -74.0445)))
+frames[0].save(b, "WEBP", save_all=True, append_images=frames[1:], duration=100, exif=tiff([(0x0112, 3, 1), (0x0132, 2, "2026:13:01 00:00:00"), (0x0110, 2, "Pixel 10 ")], gps=gps_ifd(40.6892, -74.0445)))
 record("anim.webp", b.getvalue(), True, "animated, EXIF GPS")
 b = io.BytesIO()
 picture(17, 9).save(b, "WEBP", quality=70)
@@ -188,22 +192,92 @@ record("simple.webp", b.getvalue(), False, "VP8 only")
 # ---------------------------------------------------------------- HEIC / AVIF (recognised only)
 
 b = io.BytesIO()
-picture(16, 16).save(b, "AVIF", quality=60)
-record("tiny.avif", b.getvalue(), False, "AVIF from Pillow")
+avif_exif = tiff(
+    [(0x010F, 2, "Apple"), (0x0110, 2, "iPhone 17 Pro"), (0x0112, 3, 6)],
+    exif=[(0x9003, 2, "2026:03:02 14:30:15"), (0x9011, 2, "+09:00"), (0x9291, 2, "45")],
+    gps=gps_ifd(37.5665, 126.978),
+    be=True,
+)
+picture(16, 16).save(b, "AVIF", quality=60, exif=avif_exif)
+record("tiny.avif", b.getvalue(), True, "AVIF from Pillow, EXIF item, orientation as irot")
+
+
+def box(t, body):
+    return struct.pack(">L", 8 + len(body)) + t + body
+
+
+def full(t, v, body):
+    return box(t, bytes([v, 0, 0, 0]) + body)
+
+
+def heif(exif_tiff, irot=None, idat=False, iinf_v=0, infe_v=2):
+    """A HEIC container shaped like a phone's: ftyp, meta (hdlr, pitm, iloc, iinf, iprp), mdat.
+    Item 1 is the (fake) coded image, item 2 the Exif item (4-byte offset, Exif\\0\\0, TIFF)."""
+    ftyp = box(b"ftyp", b"heic" + b"\0\0\0\0" + b"mif1heic")
+    hvc = b"\x00\x00\x00\x10fake hevc data!!"
+    exif_data = struct.pack(">L", 6) + b"Exif\0\0" + exif_tiff
+
+    def infe(i, typ):
+        head = struct.pack(">HH", i, 0) if infe_v == 2 else struct.pack(">LH", i, 0)
+        return full(b"infe", infe_v, head + typ + b"\0")
+
+    iinf = full(b"iinf", iinf_v, (struct.pack(">H", 2) if iinf_v == 0 else struct.pack(">L", 2)) + infe(1, b"hvc1") + infe(2, b"Exif"))
+    props = full(b"ispe", 0, struct.pack(">LL", 4032, 3024)) + (box(b"irot", bytes([irot])) if irot is not None else b"")
+    assoc = bytes([1] + ([0x82] if irot is not None else []))
+    iprp = box(b"iprp", box(b"ipco", props) + full(b"ipma", 0, struct.pack(">LHB", 1, 1, len(assoc)) + assoc))
+
+    def meta(off_hvc, off_exif):
+        items = struct.pack(">HHHH", 1, 0, 0, 1) + struct.pack(">LL", off_hvc, len(hvc))
+        items += struct.pack(">HHHH", 2, 1 if idat else 0, 0, 1) + struct.pack(">LL", off_exif, len(exif_data))
+        iloc = full(b"iloc", 1, bytes([0x44, 0x00]) + struct.pack(">H", 2) + items)
+        body = full(b"hdlr", 0, b"\0\0\0\0pict" + bytes(13)) + full(b"pitm", 0, struct.pack(">H", 1)) + iloc + iinf + iprp
+        if idat:
+            body += box(b"idat", exif_data)
+        return full(b"meta", 0, body)
+
+    m = meta(0, 0)
+    off_hvc = len(ftyp) + len(m) + 8
+    m = meta(off_hvc, 0 if idat else off_hvc + len(hvc))
+    return ftyp + m + box(b"mdat", hvc + (b"" if idat else exif_data))
+
+
+def latlon(lat, lon):
+    f = lambda v: sum(n / d / k for (n, d), k in zip(v, (1, 60, 3600)))
+    return "%.9f" % (f(dms(lat)) * (1 if lat >= 0 else -1)), "%.9f" % (f(dms(lon)) * (1 if lon >= 0 else -1))
+
+
+HEIC = dict(format="heic", width=0, height=0, orientation="-", dpi_x="-", dpi_y="-", exif_gps=0, lat="-", lon="-", taken="-", taken_tag="-", subsec_ms="-", make="-", model="-")
+la, lo = latlon(35.1796, 129.0756)
+iphone_exif = tiff(
+    [(0x010F, 2, "Apple"), (0x0110, 2, "iPhone 17 Pro"), (0x0112, 3, 6)],
+    exif=[(0x9003, 2, "2026:03:02 14:30:15"), (0x9011, 2, "+09:00"), (0x9291, 2, "045")],
+    gps=gps_ifd(35.1796, 129.0756),
+    be=True,
+)
+record(
+    "iphone.heic",
+    heif(iphone_exif, irot=3),
+    True,
+    "HEIC: iinf v0 / infe v2, iloc file offsets, irot 3, MM EXIF item",
+    dict(HEIC, orientation=6, exif_gps=1, lat=la, lon=lo, taken="2026-03-02T14:30:15+09:00", taken_tag="DateTimeOriginal", subsec_ms=45, make="Apple", model="iPhone 17 Pro"),
+)
+record(
+    "samsung-idat.heic",
+    heif(tiff([(0x010F, 2, "samsung"), (0x0112, 3, 6), (0x0132, 2, "2025:12:31 23:59:59")], exif=[(0x9010, 2, "+09:00")]), idat=True, iinf_v=1, infe_v=3),
+    False,
+    "HEIC: iinf v1 / infe v3, Exif in idat, no irot (EXIF orientation 6 is ignored)",
+    dict(HEIC, orientation=1, taken="2025-12-31T23:59:59+09:00", taken_tag="DateTime", make="samsung"),
+)
 heic = struct.pack(">L", 24) + b"ftypheic" + b"\0\0\0\0" + b"mif1heic" + struct.pack(">L", 8) + b"free"
-record("header-only.heic", heic, False, "ftyp heic header only")
+record("header-only.heic", heic, False, "ftyp heic header only", HEIC)
 
 # ---------------------------------------------------------------- facts from Pillow
 
 
 with open(os.path.join(OUT, "facts.tsv"), "w") as f:
-    f.write("# name\tformat\twidth\theight\torientation\tdpi_x\tdpi_y\texif_gps\texpect_gps\tlat\tlon\tnotes\n")
-    for name, expect, notes in FACTS:
-        path = os.path.join(OUT, name)
-        if name.endswith(".heic"):
-            row = ("heic", 0, 0, "-", "-", "-", 0, "-", "-")
-        else:
-            row = pillow_facts(path)
-        fmt, w, h, o, dx, dy, has, lat, lon = row
-        f.write("\t".join(str(x) for x in (name, fmt, w, h, o, dx, dy, has, int(expect), lat, lon, notes)) + "\n")
+    f.write("# name\t" + "\t".join(COLUMNS) + "\tnotes\n")
+    for name, expect, notes, truth in FACTS:
+        row = dict(truth) if truth is not None else pillow_facts(os.path.join(OUT, name))
+        row["expect_gps"] = int(expect)
+        f.write("\t".join([name] + [str(row[c]) for c in COLUMNS] + [notes]) + "\n")
 print("%d fixtures in %s" % (len(FACTS), OUT))

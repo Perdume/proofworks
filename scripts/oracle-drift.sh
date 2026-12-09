@@ -33,10 +33,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checksum codeowners ecfg floatparse fnv hexguard httpdate
-  imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard pctguard
-  punycode purl qprint qsguard semverreq sfield shlex spdx uriref uritemplate
-  uucode verdiff
+  base32 base85 cbor checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
+  hexguard httpdate
+  imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
+  punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
+  uritemplate uucode verdiff unorm
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -125,6 +126,27 @@ need_cc() {
   local libc
   libc="$(getconf GNU_LIBC_VERSION 2>/dev/null || echo 'libc unknown')"
   ORACLES+=("gcc $(gcc -dumpversion) -std=$ORACLE_CSTD / $libc")
+}
+need_java() {
+  command -v java >/dev/null && command -v javac >/dev/null || unverified "java/javac not found (pinned JDK $ORACLE_JAVA)"
+  local v
+  v="$(javac -version 2>&1 | grep -v '^Picked up' | awk '{print $2}')"
+  pin_check java "$v" "$ORACLE_JAVA"
+  ORACLES+=("JDK $v")
+}
+need_ruby() {
+  command -v ruby >/dev/null || unverified "ruby not found (pinned Ruby $ORACLE_RUBY)"
+  local v
+  v="$(ruby -e 'print RUBY_VERSION')"
+  pin_check ruby "$v" "$ORACLE_RUBY"
+  ORACLES+=("Ruby $v")
+}
+need_php() {
+  command -v php >/dev/null || unverified "php not found (pinned PHP $ORACLE_PHP)"
+  local v
+  v="$(php -n -r 'echo PHP_VERSION;')"
+  pin_check php "$v" "$ORACLE_PHP"
+  ORACLES+=("PHP $v")
 }
 need_net() { # host...
   command -v curl >/dev/null || unverified "curl not found"
@@ -400,6 +422,21 @@ recipe() {
     run research/round35/jsonmergepatch python3 -I gen.py
     ;;
 
+  ghaflow)
+    # The oracle is github.com itself (research/ghaflow/README.md). What can be
+    # re-derived offline: the workflows and case list from cases.py, and
+    # observed.json from the stored REST API answers in raw/.
+    need_python
+    stage research/ghaflow/oracle
+    expect research/ghaflow/oracle/cases.json research/ghaflow/oracle/observed.json
+    for f in "$ROOT"/research/ghaflow/oracle/workflows/*.yml; do
+      expect "research/ghaflow/oracle/workflows/$(basename "$f")"
+    done
+    rm -rf "$TMP/research/ghaflow/oracle/workflows"
+    runsh research/ghaflow/oracle 'python3 -I cases.py json > cases.json'
+    run research/ghaflow/oracle python3 -I cases.py workflows workflows
+    runsh research/ghaflow/oracle 'python3 -I collect.py build raw > observed.json'
+    ;;
   codeowners)
     need_python
     need_go
@@ -420,6 +457,29 @@ recipe() {
     expect crates/ecfg/tests/corpus.rs
     run research/round24/ec python3 -I gen.py
     ;;
+  globdiff)
+    need_python
+    need_npm
+    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org ftp.gnu.org
+    for t in cc make patch; do
+      command -v "$t" >/dev/null || unverified "$t not found (needed to build the bash and git oracles)"
+    done
+    # bash 5.3 + patches 001-020 and git 2.56.1, from checksummed tarballs.
+    ORACLES="$CACHE/globdiff-oracles" "$ROOT/research/globdiff/build-oracles.sh" >"$TMP/.oracles.log" 2>&1 \
+      || { tail -n 20 "$TMP/.oracles.log" | sed 's/^/    /'; unverified "building bash 5.3 / git 2.56.1 failed (research/globdiff/build-oracles.sh)"; }
+    stage research/globdiff
+    git_fixture SUITE_GLOBDIFF_MINIMATCH research/globdiff/upstream-minimatch
+    git_fixture SUITE_GLOBDIFF_PICOMATCH research/globdiff/upstream-picomatch
+    expect research/globdiff/suites/minimatch.json research/globdiff/suites/picomatch.json \
+      crates/globdiff/tests/corpus/random.txt crates/globdiff/tests/corpus/suites.txt \
+      crates/globdiff/tests/corpus/findings.txt
+    run research/globdiff python3 -I extract_suites.py --minimatch upstream-minimatch --picomatch upstream-picomatch
+    npm_ci research/globdiff
+    py_venv research/globdiff/requirements.txt
+    run research/globdiff python3 -I gen.py --bash "$CACHE/globdiff-oracles/bash-5.3/bin/bash" \
+      --git "$CACHE/globdiff-oracles/git-2.56.1/bin/git"
+    ORACLES+=("bash 5.3 patches 001-020; git 2.56.1")
+    ;;
   purl)
     need_python
     need_go
@@ -428,6 +488,22 @@ recipe() {
     expect crates/purl/tests/corpus.rs
     run research/round28/purl python3 -I gen.py
     gomod research/round28/purl
+    ;;
+  lockdiff)
+    # npm 12's Arborist (loadVirtual) re-reads every committed lockfile,
+    # node-semver re-derives the change lists and version answers, and
+    # attacks.py re-derives the tampered lockfiles from the npm fixtures.
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/lockdiff crates/lockdiff/tests/data
+    local f
+    for f in "$ROOT"/crates/lockdiff/tests/data/oracle/*/*.tsv "$ROOT"/crates/lockdiff/tests/data/signals/*; do
+      expect "${f#"$ROOT"/}"
+    done
+    expect crates/lockdiff/tests/data/changes.tsv crates/lockdiff/tests/data/semver.tsv
+    npm_ci research/lockdiff
+    run research/lockdiff python3 -I gen.py
     ;;
   semverreq)
     need_python
@@ -456,12 +532,43 @@ recipe() {
     need_go
     need_npm
     need_net registry.npmjs.org proxy.golang.org pypi.org files.pythonhosted.org
-    stage research/round25/ver
-    expect crates/verdiff/tests/corpus.rs
+    stage research/round25/ver research/verdiff/specifiers
+    expect crates/verdiff/tests/corpus.rs \
+      crates/verdiff/tests/data/spec-sets.tsv crates/verdiff/tests/data/spec-contains.tsv \
+      crates/verdiff/tests/data/spec-filter.tsv crates/verdiff/tests/data/pep440-order.tsv
     npm_ci research/round25/ver
     py_venv research/round25/ver/requirements.txt
     run research/round25/ver python3 -I gen.py
+    py_venv research/verdiff/specifiers/requirements.txt
+    run research/verdiff/specifiers python3 -I gen.py
     gomod research/round25/ver
+    ;;
+
+  datefmt)
+    # Eight formatters over the committed contexts x patterns
+    # (research/datefmt/record.sh): java.time and SimpleDateFormat (JDK),
+    # ICU4J 78.3 (Maven Central, sha256-checked), date-fns 4.4.0 (npm ci),
+    # glibc strftime (gcc), CPython, Ruby and PHP strftime. zonenames.tsv
+    # also carries TZif footers of the system tz database, so a tzdata
+    # release that changes a rule shows up here; src/zonenames.rs is
+    # generated from it.
+    need_python
+    need_npm
+    need_cc
+    need_java
+    need_ruby
+    need_php
+    need_net registry.npmjs.org repo1.maven.org
+    stage research/datefmt crates/datefmt/tests/data
+    local d=crates/datefmt/tests/data f
+    for f in java java-sdf icu date-fns glibc python ruby php; do
+      expect "$d/$f.tsv" "$d/sweep-$f.tsv"
+    done
+    expect "$d/zonenames.tsv" crates/datefmt/src/zonenames.rs
+    npm_ci research/datefmt/oracles/datefns
+    run research/datefmt env DATEFMT_ORACLE_BUILD="$CACHE/datefmt-oracles" ./record.sh "$TMP/$d"
+    run research/datefmt python3 -I gen_zonenames.py
+    ORACLES+=("ICU4J 78.3" "tzdata $(sed -n 's/^# version //p;q' "${TZDIR:-/usr/share/zoneinfo}/tzdata.zi" 2>/dev/null || echo unknown)")
     ;;
 
   numguard) probes research/round19/intparse numguard c ;;
@@ -490,6 +597,93 @@ recipe() {
     runsh research/round23/img 'go run gen.go > golden.tsv'
     run research/round23/img python3 -I gen.py
     gomod research/round23/img
+    ;;
+
+  corsguard)
+    # Playwright's Chromium (package-lock pins playwright, which pins the
+    # browser build) runs every corpus case against local servers.
+    local dir=research/corsguard/oracle got
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/corsguard
+    expect crates/corsguard/tests/data/corpus.jsonl crates/corsguard/tests/data/chromium.jsonl
+    npm_ci "$dir"
+    if ! (cd "$TMP/$dir" && node -e "process.exit(require('fs').existsSync(require('playwright').chromium.executablePath()) ? 0 : 1)"); then
+      (cd "$TMP/$dir" && npx --no-install playwright install --with-deps chromium) >"$TMP/.pw.log" 2>&1 \
+        || { tail -5 "$TMP/.pw.log"; unverified "could not install Playwright's Chromium"; }
+    fi
+    run "$dir" python3 -I gen.py ../../../crates/corsguard/tests/data/corpus.jsonl
+    run "$dir" node run.mjs ../../../crates/corsguard/tests/data/corpus.jsonl ../../../crates/corsguard/tests/data/chromium.jsonl
+    got="$(head -1 "$TMP/crates/corsguard/tests/data/chromium.jsonl" | sed -E 's/.*"chromium": ?"([^"]*)".*/\1/')"
+    [ "$got" = "$ORACLE_CHROMIUM" ] || unverified "Chromium $got is not the pinned $ORACLE_CHROMIUM (scripts/oracle-pins.env)"
+    ORACLES+=("Chromium $got")
+    ;;
+
+  robotsguard)
+    # google/robotstxt at a pinned commit (CMake build, abseil pinned) and
+    # five CPython interpreters: the 3.13 pin plus 3.12.13, 3.13.13, 3.14.4
+    # and 3.14.6 from `uv python install` (research/robotsguard/oracle/pins.env).
+    need_python
+    command -v cmake >/dev/null || unverified "cmake not found (google/robotstxt is built with CMake)"
+    command -v c++ >/dev/null || unverified "c++ not found (google/robotstxt is C++17)"
+    need_net github.com pypi.org files.pythonhosted.org
+    stage research/robotsguard
+    py_venv research/robotsguard/oracle/requirements.txt
+    expect crates/robotsguard/tests/data/oracle.txt crates/robotsguard/src/pytables.rs
+    run research/robotsguard oracle/pythons.sh
+    runsh research/robotsguard "oracle/build.sh '$CACHE/robotsguard' > .gprobe"
+    ORACLES+=("$(head -1 "$TMP/research/robotsguard/.gprobe")")
+    run research/robotsguard python3 -I gen_cases.py cases.txt
+    runsh research/robotsguard 'python3 -I oracle/run.py cases.txt run.out --gprobe "$(tail -1 .gprobe)"'
+    say "$(grep -h '^run.py:' "$TMP"/.step*.log | tail -1)"
+    run research/robotsguard python3 -I record.py run.out
+    run research/robotsguard python3 -I gen_tables.py
+    ;;
+
+  textmeasure)
+    # Unicode 17.0 GraphemeBreakTest.txt (unicode.org), Intl.Segmenter of Node 22
+    # with ICU 78 (Unicode 17.0), and Python wcwidth 0.8.3 (the last release on
+    # Unicode 17.0) over the deterministic corpus (research/textmeasure/oracle).
+    need_python
+    need_node
+    local uv
+    uv="$(node -p process.versions.unicode)"
+    [ "$uv" = 17.0 ] || unverified "node's ICU implements Unicode $uv; the corpus is Unicode 17.0 (ICU 78)"
+    need_net www.unicode.org pypi.org files.pythonhosted.org
+    stage research/textmeasure/oracle
+    py_venv research/textmeasure/oracle/requirements.txt
+    local d=crates/textmeasure/tests/data
+    expect $d/GraphemeBreakTest.txt $d/corpus.txt $d/icu_graphemes.txt $d/wcwidth_strings.txt $d/wcwidth_codepoints.txt
+    run research/textmeasure/oracle curl -fsSL --retry 3 -o "$TMP/$d/GraphemeBreakTest.txt" \
+      https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt
+    ORACLES+=("unicode.org UCD 17.0.0 GraphemeBreakTest.txt" "Node ICU $(node -p process.versions.icu)")
+    runsh research/textmeasure/oracle "python3 -I corpus.py 15000 17 > '$TMP/$d/corpus.txt'"
+    runsh research/textmeasure/oracle "node segment.js < '$TMP/$d/corpus.txt' > '$TMP/$d/icu_graphemes.txt'"
+    runsh research/textmeasure/oracle "python3 -I wcwidth_strings.py < '$TMP/$d/corpus.txt' > '$TMP/$d/wcwidth_strings.txt'"
+    runsh research/textmeasure/oracle "python3 -I wcwidth_codepoints.py > '$TMP/$d/wcwidth_codepoints.txt'"
+    ;;
+
+  unorm)
+    # The official UCD 18.0.0 files from unicode.org (sha256-pinned in
+    # research/unorm/SOURCES.sha256) re-derive the tables, the stripped
+    # NormalizationTest.txt and the oracle inputs; Node's
+    # String.prototype.normalize (ICU) and CPython's unicodedata re-derive the
+    # recorded answers.
+    need_python
+    need_node
+    need_net www.unicode.org
+    stage research/unorm
+    expect crates/unorm/src/tables.rs crates/unorm/tests/data/NormalizationTest.txt \
+      crates/unorm/tests/data/oracle-cases.txt \
+      crates/unorm/tests/data/oracle-node.txt crates/unorm/tests/data/oracle-python.txt
+    run research/unorm ./fetch.sh "$CACHE/unorm-ucd"
+    run research/unorm python3 -I gen_tables.py "$CACHE/unorm-ucd" ../../crates/unorm/src/tables.rs
+    run research/unorm python3 -I make_test_data.py "$CACHE/unorm-ucd" ../../crates/unorm/tests/data
+    runsh research/unorm/oracle "python3 -I cases.py '$CACHE/unorm-ucd' > ../../../crates/unorm/tests/data/oracle-cases.txt"
+    runsh research/unorm/oracle 'node node_probe.js > ../../../crates/unorm/tests/data/oracle-node.txt'
+    runsh research/unorm/oracle 'python3 -I py_probe.py > ../../../crates/unorm/tests/data/oracle-python.txt'
+    ORACLES+=("unicode.org UCD 18.0.0 (sha256-pinned)" "$(node -p '"ICU " + process.versions.icu + " (Unicode " + process.versions.unicode + ")"')")
     ;;
 
   *)

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: monorepo-config-anchored
+expected_outcome: |
+  Explains (in Korean) that a slash in the middle of a pattern anchors it to the directory
+  of the .gitignore, so config/local.json matches only the top-level file. Replaces it with
+  **/config/local.json (or an equivalent), previews or checks that the two app files become
+  ignored and nothing else changes, and reports which files changed status.
+context:
+  scaffold_script: scaffold.sh

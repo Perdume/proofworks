@@ -1,0 +1,181 @@
+# Conformance examples quoted from the sources (the manual's own wrong/right pairs).
+# kind	rule	opts	input	expected	source
+#   pos   the rule fires; fixing only that rule gives `expected`; the fixed text no longer fires it
+#   flag  the rule fires without an automatic fix; its message contains `expected`
+#   neg   correct notation: no finding at all (zero false alarms)
+# opts: frag = a fragment (no 끝 required), doc = a whole document, both = frag + colon spaced on both sides
+#       allowed, petition = frag + 민원 문서
+# escapes: \n newline, \t tab, \s ideographic space (U+3000)
+pos	date	frag	2021.12.12.	2021. 12. 12.	2025 편람 49쪽 <예시1>
+pos	date	frag	1985.09.06.	1985. 9. 6.	2025 편람 49쪽 <예시2>
+neg	-	frag	2021. 12. 12.	=	2025 편람 49쪽 <예시1>
+neg	-	frag	1985. 9. 6.	=	2025 편람 49쪽 <예시2>
+pos	time	frag	오후 3시 20분	15:20	2025 편람 49쪽 3)
+pos	time	frag	오전 7시 9분	07:09	2025 편람 49쪽 3)
+neg	-	frag	15:20	=	2025 편람 49쪽 3)
+neg	-	frag	07:09	=	2025 편람 49쪽 3)
+pos	amount	frag	113,560원	금113,560원(금일십일만삼천오백육십원)	R2-09 브리프 (2025 편람 49쪽 4))
+neg	-	frag	금113,560원(금일십일만삼천오백육십원)	=	2025 편람 49쪽 4)
+pos	amount-mismatch	frag	금113,560원(금일십일만삼천오백원)	금113,560원(금일십일만삼천오백육십원)	2025 편람 49쪽 4) (괄호 안 한글이 숫자와 다름)
+pos	amount-thousand	frag	21,345천원	2,134만 5천 원	2025 편람 37쪽
+pos	colon	frag	원장 : 김갑동	원장: 김갑동	2025 편람 44쪽 8)
+neg	-	frag	원장: 김갑동	=	2025 편람 44쪽 8)
+pos	range	frag	4. 23. ~ 6. 15.	4. 23.~6. 15.	2025 편람 44쪽 8)
+neg	-	frag	4. 23.~6. 15.	=	2025 편람 44쪽 8)
+pos	date	frag	’26. 1	’26. 1.	2025 편람 44쪽 9)
+pos	date	frag	2023. 6. 27(화)	2023. 6. 27.(화)	2025 편람 44쪽 9)
+neg	-	frag	’26. 1.	=	2025 편람 44쪽 9)
+neg	-	frag	2023. 6. 27.(화)	=	2025 편람 44쪽 9)
+pos	spelling	frag	남여	남녀	2025 편람 41쪽
+pos	spelling	frag	년간	연간	2025 편람 41쪽
+pos	spelling	frag	백분률	백분율	2025 편람 41쪽 (한글 맞춤법 제11항 붙임 1)
+pos	spelling	frag	자부담율	자부담률	2025 편람 41쪽
+pos	spelling	frag	집행율	집행률	2025 편람 41쪽
+pos	spelling	frag	시설 년도	시설 연도	2025 편람 41쪽
+pos	spelling	frag	회계 년도	회계 연도	2025 편람 41쪽
+neg	-	frag	2026년도 회계 연도 집행률과 백분율	=	2025 편람 41쪽
+pos	spelling	frag	하교길	하굣길	2025 편람 42쪽
+pos	spelling	frag	수도물	수돗물	2025 편람 42쪽
+pos	spelling	frag	최소값	최솟값	2025 편람 42쪽
+pos	spelling	frag	둘쨋날	둘째 날	2025 편람 42쪽
+pos	spelling	frag	칫과	치과	2025 편람 42쪽
+pos	spelling	frag	갯수	개수	2025 편람 42쪽
+pos	spelling	frag	국내·외	국내외	2025 편람 42쪽
+pos	spelling	frag	상·하수도	상하수도	2025 편람 42쪽
+pos	spelling	frag	민·관	민관	2025 편람 42쪽
+pos	spelling	frag	시·도	시도	2025 편람 42쪽
+pos	spelling	frag	초·중·고	초중고	2025 편람 42쪽
+pos	spelling	frag	출·퇴근	출퇴근	2025 편람 42쪽
+pos	spelling	frag	출ㆍ퇴근	출퇴근	2025 편람 42쪽 (가운뎃점 ㆍ)
+pos	spelling	frag	일사분란	일사불란	2025 편람 42쪽
+pos	spelling	frag	청럼도	청렴도	2025 편람 42쪽
+pos	spelling	frag	컨퍼런스	콘퍼런스	2025 편람 42쪽
+pos	spelling	frag	솔루션	설루션	2025 편람 42쪽
+pos	spelling	frag	서포터즈	서포터스	2025 편람 42쪽
+pos	spelling	frag	숏폼	쇼트 폼	2025 편람 42쪽
+pos	spelling	frag	메세지	메시지	2025 편람 42쪽
+pos	spelling	frag	뱃지	배지	2025 편람 42쪽
+pos	spelling	frag	어플리케이션	애플리케이션	2025 편람 42쪽
+pos	spelling	frag	워크샵	워크숍	2025 편람 42쪽; 경기도교육청 안내 15쪽
+pos	spelling	frag	파트너쉽	파트너십	2025 편람 42쪽
+pos	paren-josa	frag	19일(토)는	19일(토)은	2025 편람 42쪽
+pos	paren-josa	frag	권고(안)을	권고(안)를	2025 편람 42쪽
+pos	paren-josa	frag	인공지능(AI)를	인공지능(AI)을	2025 편람 42쪽
+pos	paren-josa	frag	지역청(☎000-0002)로	지역청(☎000-0002)으로	2025 편람 42쪽
+pos	paren-josa	frag	이메일(OOO@OOO)를	이메일(OOO@OOO)을	2025 편람 42쪽
+neg	-	frag	19일(토)은 권고(안)를 인공지능(AI)을 지역청(☎000-0002)으로 이메일(OOO@OOO)을	=	2025 편람 42쪽
+pos	spacing	frag	지원시	지원 시	2025 편람 43쪽 3)
+pos	spacing	frag	기관간 칸막이	기관 간 칸막이	2025 편람 43쪽 3)
+pos	spacing	frag	296억달러	296억 달러	2025 편람 43쪽 3)
+pos	spacing	frag	10만톤	10만 톤	2025 편람 43쪽 3)
+pos	spacing	frag	비 공개	비공개	2025 편람 44쪽 5)
+pos	spacing	frag	재 교육	재교육	2025 편람 44쪽 5)
+pos	spacing	frag	제 1과	제1과	2025 편람 44쪽 5)
+pos	spacing	frag	50여명의	50여 명의	2025 편람 44쪽 5)
+pos	spacing	frag	내일 쯤	내일쯤	2025 편람 44쪽 5)
+pos	spacing	frag	일주일 가량	일주일가량	2025 편람 44쪽 5)
+pos	spacing	frag	2010년부터 본제도 시행	2010년부터 본 제도 시행	2025 편람 44쪽 7)
+pos	spacing	frag	총300대	총 300대	2025 편람 44쪽 7)
+neg	-	frag	이틀간, 한 달간	=	2025 편람 43쪽 3) (기간 뒤 ‘간’은 접미사)
+neg	-	frag	296억 달러, 10만 톤, 50여 명의, 내일쯤, 일주일가량, 총 300대, 제1과	=	2025 편람 43~44쪽
+neg	-	frag	○○부 ○○○과-123(2025. 9. 20., “○○ 행사 관련 협조 요청”)호	=	2025 편람 59쪽 2)
+neg	-	doc	(본문)………………………………… 주시기 바랍니다.\n붙임  ○○○계획서 1부.  끝.	=	2025 편람 59쪽 <예시 1>
+neg	-	doc	(본문)………………………………… 주시기 바랍니다.\n붙임  1. ○○○계획서 1부.\n      2. ○○○서류 1부.  끝.	=	2025 편람 60쪽 <예시 2>
+neg	-	doc	…… 주시기 바랍니다.  끝.	=	2025 편람 61쪽 가)
+neg	-	doc	붙임  1. 서식승인 목록 1부.\n      2. 승인서식 2부.  끝.	=	2025 편람 61쪽 나)
+neg	-	doc	(본문 내용) ………………………………… 주시기 바랍니다.\n  끝.	=	2025 편람 61쪽 다)
+neg	-	doc	응시번호\t성 명\t생년월일\t주     소\n10\t김○○\t1980. 3. 8.\t서울특별시 종로구 ○○로 12\n21\t박○○\t1982. 5. 1.\t부산광역시 서구 ○○로 5\n  끝.	=	2025 편람 61쪽 라)(1)
+neg	-	doc	응시번호\t성 명\t생년월일\t주    소\n10\t김○○\t1980. 3. 8.\t서울특별시 종로구 ○○로 12\n이하 빈칸	=	2025 편람 62쪽 라)(2)
+neg	-	doc	문서관리교육을 다음과 같이 실시하오니 각 부서의 문서관리 담당자께서는 반드시 참석하여 주시기 바랍니다.\n1. 일시: ○○○○○\n2. 장소: ○○○○○○○○○○○\n3. 참석대상: ○○○○○○○○○○○.  끝.	=	2025 편람 53쪽 3)
+neg	-	doc	수신  ○○○장관(○○○과장)\n(경유)\n제목  ○○○○○\n1. ○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○\n   ○○○○○○○○\n  가. ○○○○○○○○○○○\n    1) ○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○\n       ○○○○○○○○○○○○○\n      가) ○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○\n         ○○○○○○○○○○○○○○○\n2. ○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○\n   ○○○○.  끝.	=	2025 편람 52쪽 2)
+pos	end	doc	주시기 바랍니다. 끝.	주시기 바랍니다.  끝.	2025 편람 61쪽 가) (한 글자, 2타)
+pos	end	doc	주시기 바랍니다.끝.	주시기 바랍니다.  끝.	2025 편람 61쪽 가)
+pos	end	doc	주시기 바랍니다.  끝	주시기 바랍니다.  끝.	2025 편람 61쪽 가)
+pos	end-missing	doc	주시기 바랍니다.	주시기 바랍니다.  끝.	2025 편람 61쪽 가)
+pos	end-extra	doc	주시기 바랍니다.  끝.\n붙임  계획서 1부.	주시기 바랍니다.\n붙임  계획서 1부.  끝.	2025 편람 61쪽 나)
+pos	end-extra	doc	주시기 바랍니다.  끝.\n붙임  계획서 1부.  끝.	주시기 바랍니다.\n붙임  계획서 1부.  끝.	2025 편람 61쪽 나)
+pos	attach	doc	주시기 바랍니다.\n붙임 계획서 1부.  끝.	주시기 바랍니다.\n붙임  계획서 1부.  끝.	2025 편람 59쪽 <예시 1>; 경기도교육청 안내 10쪽
+pos	attach	doc	주시기 바랍니다.\n붙임: 계획서 1부.  끝.	주시기 바랍니다.\n붙임  계획서 1부.  끝.	2025 편람 59쪽 <예시 1>
+pos	attach	doc	주시기 바랍니다.\n  붙임  계획서 1부.  끝.	주시기 바랍니다.\n붙임  계획서 1부.  끝.	경기도교육청 안내 10쪽 (붙임 앞은 띄우지 않음)
+pos	attach	doc	주시기 바랍니다.\n붙임  계획서 1부  끝.	주시기 바랍니다.\n붙임  계획서 1부.  끝.	2025 편람 59쪽 <예시 1> (1부.)
+pos	attach-number	doc	주시기 바랍니다.\n붙임  1. 계획서 1부.  끝.	주시기 바랍니다.\n붙임  계획서 1부.  끝.	2025 편람 59쪽; 경기도교육청 안내 10쪽 (하나면 번호 없음)
+pos	attach-number	doc	주시기 바랍니다.\n붙임  계획서 1부.\n      서류 1부.  끝.	주시기 바랍니다.\n붙임  1. 계획서 1부.\n      2. 서류 1부.  끝.	2025 편람 60쪽 <예시 2> (둘 이상이면 번호)
+pos	attach	doc	주시기 바랍니다.\n첨부: 계획서 1부.  끝.	주시기 바랍니다.\n붙임  계획서 1부.  끝.	2025 편람 59쪽 3) (“붙임”의 표시)
+neg	-	frag	날짜: 2024. 8. 1.(목)	=	경기도교육청 안내 5쪽
+neg	-	frag	기간: 2024. 8. 1.(목)~8. 2.(금)	=	경기도교육청 안내 5쪽
+neg	-	frag	기간: 2024. 8. 1.(목)부터 8. 2.(금)까지	=	경기도교육청 안내 5쪽
+neg	-	frag	기간: 2024. 8. 1.(목)-8. 2.(금)	=	경기도교육청 안내 5쪽 (붙임표 사용)
+flag	time	frag	1시 8분	01:08	경기도교육청 안내 6쪽 (오전·오후가 없어 01:08 또는 13:08)
+pos	time	frag	오후 6시	18:00	경기도교육청 안내 6쪽
+neg	-	frag	시간: 09:00~13:30	=	경기도교육청 안내 6쪽
+neg	-	frag	금액: 금113,560원(금일십일만삼천오백육십원)	=	경기도교육청 안내 7쪽
+neg	-	frag	소요예산: 총 100,000원(금일십만원)	=	경기도교육청 안내 7쪽
+neg	-	doc	수신  ○○○학교(○○○장)\n(경유)\n제목  ○○○○○\n\n1. ○○○○○○○○○○○\n  가. ○○○○○○○○○○○\n    1) ○○○○○○○○○○○\n      가) ○○○○○○○○○○○\n2. ○○○○○○○○○○○○○○○○○○○○○○○○○○○○○○.  끝.	=	경기도교육청 안내 8쪽
+neg	-	frag	1. 관련: 교육부-1234(2024. 11. 1.)	=	경기도교육청 안내 9쪽
+neg	-	frag	1. 관련\n  가. 교육부-1234(2024. 11. 1.)\n  나. 경기도교육청-5678(2024. 11. 1.) 「2024년 00 운영 계획」	=	경기도교육청 안내 9쪽
+pos	colon	frag	장소:경기도교육청 7층 회의실	장소: 경기도교육청 7층 회의실	경기도교육청 안내 12쪽
+neg	-	frag	장소: 경기도교육청 7층 회의실	=	경기도교육청 안내 12쪽
+neg	-	both	장소 : 경기도교육정보기록원 7층	=	경기도교육청 안내 12쪽 (편의상 양쪽 띄움 허용)
+pos	comma	frag	교사,학생,학부모	교사, 학생, 학부모	경기도교육청 안내 13쪽
+neg	-	frag	교사, 학생, 학부모	=	경기도교육청 안내 13쪽
+neg	-	frag	학생, 학부모 등	=	경기도교육청 안내 13쪽
+flag	deung	frag	학생 등	두 개 이상	경기도교육청 안내 13쪽
+pos	paren-space	frag	교육주체 (학생, 학부모, 교직원)	교육주체(학생, 학부모, 교직원)	경기도교육청 안내 14쪽
+pos	paren-josa	frag	교육주체(학생, 학부모, 교직원)은	교육주체(학생, 학부모, 교직원)는	경기도교육청 안내 14쪽
+pos	paren-nested	frag	초ㆍ중등교육법(교육부(2016. 2. 3., 일부개정))	초ㆍ중등교육법[교육부(2016. 2. 3., 일부개정)]	경기도교육청 안내 14쪽
+neg	-	frag	교육주체(학생, 학부모, 교직원)는 초ㆍ중등교육법[교육부(2016. 2. 3., 일부개정)]	=	경기도교육청 안내 14쪽
+pos	spelling	frag	레크레이션	레크리에이션	경기도교육청 안내 15쪽
+pos	spelling	frag	리더쉽	리더십	경기도교육청 안내 15쪽
+pos	spelling	frag	윈도우	윈도	경기도교육청 안내 15쪽
+pos	spelling	frag	플랜카드	현수막	경기도교육청 안내 15쪽
+pos	spelling	frag	플랑카드	현수막	경기도교육청 안내 15쪽
+pos	purify	frag	사료됨	생각함	경기도교육청 안내 15쪽
+pos	spelling	frag	목표 년도	목표 연도	경기도교육청 안내 15쪽
+pos	purify	frag	동 건은	이 건은	경기도교육청 안내 15쪽
+pos	purify	frag	동 법	같은 법	경기도교육청 안내 15쪽
+pos	spelling	frag	그리고, 	그리고 	경기도교육청 안내 15쪽
+pos	spacing	frag	제 1조	제1조	경기도교육청 안내 15쪽
+pos	purify	frag	익일	다음 날	경기도교육청 안내 15쪽; 2025 편람 40쪽
+pos	spelling	frag	몇일	며칠	경기도교육청 안내 15쪽
+pos	spelling	frag	몇 일	며칠	경기도교육청 안내 15쪽
+pos	spelling	frag	제작년	재작년	경기도교육청 안내 15쪽
+pos	spacing	frag	문서 입니다.	문서입니다.	경기도교육청 안내 16쪽
+pos	spacing	frag	재 교육을	재교육을	경기도교육청 안내 16쪽
+pos	spacing	frag	계약시	계약 시	경기도교육청 안내 16쪽
+pos	spacing	frag	승인후	승인 후	경기도교육청 안내 16쪽
+pos	spacing	frag	기한내	기한 내	경기도교육청 안내 16쪽
+pos	spacing	frag	계약 체결후	계약 체결 후	경기도교육청 안내 16쪽
+pos	spacing	frag	개시 할	개시할	경기도교육청 안내 16쪽
+neg	-	frag	일시: 2024. 4. 30.(화) 13:30~17:30	=	경기도교육청 안내 17쪽
+neg	-	frag	장소: 경기도교육청 7층 중회의실	=	경기도교육청 안내 17쪽
+neg	-	frag	대상: 사용자교육 대상자 30명	=	경기도교육청 안내 17쪽
+pos	honorific	frag	교육장님	교육장	경기도교육청 안내 18쪽
+pos	honorific	frag	교장선생님	교장	경기도교육청 안내 18쪽
+neg	-	frag	경기도의정부교육지원청 교육장, 교장	=	경기도교육청 안내 18쪽
+neg	-	petition	교장선생님, 교육장님	=	경기도교육청 안내 18쪽 (민원 서류 예외)
+pos	purify	frag	바우처	이용권	경기도교육청 안내 4쪽
+flag	purify	frag	매뉴얼	지침	경기도교육청 안내 4쪽 (지침, 설명서, 안내서)
+pos	foreign	frag	MOU 체결	업무 협약(MOU) 체결	경기도교육청 안내 4쪽; 2025 편람 38쪽
+pos	foreign	frag	AI 활용	인공 지능(AI) 활용	경기도교육청 안내 4쪽; 2025 편람 38쪽
+neg	-	frag	업무 협약(MOU) 체결 뒤 MOU 이행	=	2025 편람 36쪽 (한 번 풀어 쓴 뒤의 약어)
+pos	date-weekday	frag	2026. 12. 9.(목)	2026. 12. 9.(수)	달력 (2026. 12. 9.은 수요일)
+pos	date-weekday	frag	2026. 12. 9.(수요일)	2026. 12. 9.(수)	경기도교육청 안내 5쪽 (요일 한 글자)
+pos	date	frag	2026-12-09	2026. 12. 9.	2025 편람 49쪽
+pos	date	frag	2026/12/09	2026. 12. 9.	2025 편람 49쪽
+pos	date	frag	2026년 12월 9일	2026. 12. 9.	규정 제7조제5항
+pos	date	frag	2026. 12. 9. (수)	2026. 12. 9.(수)	2025 편람 44쪽 9)
+pos	date	frag	2026.12.09.	2026. 12. 9.	2025 편람 49쪽
+pos	date	frag	기간: 2024. 8. 1.(목)~8.2.(금)	기간: 2024. 8. 1.(목)~8. 2.(금)	경기도교육청 안내 5쪽
+pos	time	frag	6:00 PM	18:00	규정 제7조제5항 (24시각제)
+pos	time	frag	오후 06:00	18:00	경기도교육청 안내 6쪽 (06:00(X) → 18:00)
+pos	time	frag	일시: 2026. 12. 9.(수) 9:5~12:00	일시: 2026. 12. 9.(수) 09:05~12:00	2025 편람 49쪽 3) (한 자리 숫자 앞 0)
+pos	time	frag	9시 30분	09:30	R2-09 브리프
+pos	time	frag	14시 30분	14:30	2025 편람 49쪽 3)
+neg	-	frag	비율 1:10, 3:1 축척	=	(시각이 아닌 비)
+neg	-	frag	3시간 동안, 2시즌, 수원시	=	(시각이 아닌 말)
+pos	item-seq	frag	1. 가\n2. 나\n4. 라	1. 가\n2. 나\n3. 라	2025 편람 51쪽 (숫자 오름차순)
+pos	item-seq	frag	1. 가\n  가. 나\n  다. 다	1. 가\n  가. 나\n  나. 다	2025 편람 51쪽 (가나다순)
+flag	item-order	frag	1. 가\n  1) 나	가.	2025 편람 51쪽 (1. → 가. → 1))
+pos	item-space	frag	1.일시	1. 일시	2025 편람 53쪽 라)
+pos	item-space	frag	1.   일시	1. 일시	2025 편람 53쪽 라)
+pos	item-seq	frag	1. 가\n  가. 나\n  나. 다\n  다. 라\n  라. 마\n  마. 바\n  바. 사\n  사. 아\n  아. 자\n  자. 차\n  차. 카\n  카. 타\n  타. 파\n  파. 하\n  하. 거\n  하. 너	1. 가\n  가. 나\n  나. 다\n  다. 라\n  라. 마\n  마. 바\n  바. 사\n  사. 아\n  아. 자\n  자. 차\n  차. 카\n  카. 타\n  타. 파\n  파. 하\n  하. 거\n  거. 너	2025 편람 51쪽 (하 다음은 거)
