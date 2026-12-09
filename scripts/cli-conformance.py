@@ -131,8 +131,8 @@ def check(binary, crate, version, crate_dir, bindir):
 
 # --json invocations checked for valid JSON Lines. Every value carries quotes,
 # a backslash, control characters, DEL and non-ASCII text, the bytes most
-# likely to break a hand-written JSON writer. {f} is a temporary file holding
-# NASTY (or the named content); {d} a temporary directory.
+# likely to break a hand-written JSON writer. {f:TEXT} is a temporary file
+# holding TEXT; {r:PATH} a file of this repository.
 NASTY = 'a"b\\c\x01\x1f\x7f\t\u00e9\u2028z'
 JSON_CASES = [
     ("proofkit", ["check", "url", "--json", "http://" + NASTY + "@x/"]),
@@ -159,6 +159,33 @@ JSON_CASES = [
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
+    # Tools that joined after the first round; they keep their report fields
+    # after input, ok and findings.
+    ("csvfix", ["check", "--json", "{f:id,name\n007," + NASTY + "\n}"]),
+    ("ghaflow", ["check", "--json", "{f:on: push\njobs:\n  t:\n    runs-on: x\n    strategy:\n      matrix:\n"
+                 "        py: [3.10, \"" + NASTY.replace("\\", "\\\\").replace('"', '\\"') + "\"]\n    steps: []\n}"]),
+    ("ghaflow", ["matrix", "--json", "--matrix", json.dumps({"k": [NASTY, 1]})]),
+    ("gongmun", ["check", "--json", "{f:2026. 1. 1.:" + NASTY + "\n}"]),
+    ("jpegmeta", ["inspect", "--json", "{r:crates/jpegmeta/tests/data/fixtures/cmyk-adobe-iptc.jpg}"]),
+    ("jpegmeta", ["inspect", "--json", "{f:" + NASTY + "}"]),
+    ("kmask", ["scan", "--json", "{f:" + NASTY + " 010-1234-5678\n}"]),
+    ("neiscount", ["count", "--json", "--limit", "3", "{f:" + NASTY + "}"]),
+    ("neiscount", ["check", "--json", "{f:" + NASTY + " 토익 900점\n}"]),
+    ("neiscount", ["trim", "--json", "--limit", "4", "{f:" + NASTY + "}"]),
+    ("ooxmlscan", ["scan", "--json", "{r:crates/ooxmlscan/tests/fixtures/comments}"]),
+    ("robotsguard", ["check", "--json", "{f:User-agent: *\nDisallow: /a\n}", "http://x/a" + NASTY, "http://x/b"]),
+    ("robotsguard", ["lint", "--json", "{f:User-agent: *\nDisallow: a" + NASTY + "\n}"]),
+    ("rostermodel", ["capacity", "--json", "{r:crates/rostermodel/tests/data/p13-understaffed.json}"]),
+    ("seatplan", ["solve", "--json", "{f:" + json.dumps({"mode": "seats", "students": [{"name": NASTY}, {"name": "b"}],
+                                                         "layout": {"rows": 1, "cols": 2, "pair": 1}, "rules": []}) + "}"]),
+    ("secretmask", ["--json", "{f:key=AKIA" + "Z" * 16 + " " + NASTY + "\n}"]),
+    ("secretmask", ["--check", "--json", "{f:token=ghp_" + "a" * 36 + "\n" + NASTY + "}"]),
+    ("sendcheck", ["check", "--json", "{r:research/sendcheck/cases/applicants-hidden-columns.xlsx}"]),
+    ("sheetmerge", ["plan", "--json", "{r:crates/sheetmerge/tests/data/many/in/지점01.xlsx}", "{f:a,b\n1," + NASTY + "\n}"]),
+    ("tablediff", ["diff", "--json", "{f:id,v\n1," + NASTY + "\n}", "{f:id,v\n1,x\n2,y\n}", "--key", "id"]),
+    ("tablediff", ["align", "--json", "{f:연락처," + NASTY + "\n1,2\n}", "{f:전화번호\n1\n}"]),
+    ("zipfix", ["check", "--json", "{r:crates/zipfix/tests/data/mac-finder.zip}"]),
+    ("zipfix", ["check", "--json", "{f:" + NASTY + "}"]),
 ]
 
 
@@ -166,7 +193,9 @@ def check_json(binary, args, bindir, tmp):
     import tempfile
     argv = []
     for a in args:
-        if a.startswith("{f:") and a.endswith("}"):
+        if a.startswith("{r:") and a.endswith("}"):
+            argv.append(os.path.join(ROOT, a[3:-1]))
+        elif a.startswith("{f:") and a.endswith("}"):
             fd, path = tempfile.mkstemp(dir=tmp)
             os.write(fd, a[3:-1].encode())
             os.close(fd)
