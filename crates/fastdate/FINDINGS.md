@@ -2,7 +2,8 @@
 
 Three kinds of results: proofs about published algorithms (Joffe's 64-bit date
 algorithm, section 1, the rest of his date and time series, section 6, and the date
-code of Go's `time` package, section 8), a measured comparison of how widely used
+code of Go's `time` package, section 8, and `java.time.LocalDate`'s epoch-day
+conversions, section 9), a measured comparison of how widely used
 date libraries read RFC 3339 and HTTP-date, and an every-input check of the date
 conversions inside four databases (section 7).
 
@@ -275,3 +276,25 @@ The range is asymmetric (-2.92277022400e11 to +2.92277026596e11 years), not the
 which Go's documentation names as a value with no corresponding time, still has the
 right date. How Go behaves outside the range is kept out of this repository; nothing
 has been reported upstream.
+
+## 9. `java.time.LocalDate` epoch days: correct on every input (OP-10, Java)
+
+`LocalDate.ofEpochDay` and `LocalDate.toEpochDay`, identical in JDK 21.0.13, 25.0.5
+and 27.0.1 (the newest 21 and 25 LTS updates and feature release on 2026-12-09), are
+proved against the proleptic Gregorian calendar on every input Java accepts.
+Argument: [`PROOF.md`](PROOF.md) part IV; certificate:
+[`proofs/javatime.cert`](proofs/javatime.cert); commands and logs:
+[`research/fastdate/javatime/README.md`](../../research/fastdate/javatime/README.md).
+
+| | |
+|---|---|
+| `LocalDate.ofEpochDay(e)` | right for every `e` in `-365243219162 ..= 365241780471`, exactly `LocalDate.MIN ..= MAX`; every other `long` throws |
+| `LocalDate.of(y, m, d).toEpochDay()` | right for every valid date in `LocalDate.MIN ..= MAX`; every invalid date throws |
+| leap test | JDK 21's textbook test and the bit-mask test of JDK 25+ (`(y & 15) == 0 ? ...`) both equal the Gregorian rule on every `long` |
+| wrong values | none: the range check runs before the arithmetic, which cannot overflow inside the range |
+| cases | one era (146,097 residues of `zeroDay`, 146,097 dates on each side of year 0), because the negative branch moves `zeroDay` by whole 400-year cycles and the positive branch divides exactly; 2,485,261 evaluations, Rust 0.06 s, Python 5 s, same digest |
+| real JDK | JDK 21.0.13 agrees with the transcription on 95 boundary cases and 10,000,000 generated cases (identical SHA-256); 25 and 27 are not installed here, their conversion code is byte-identical |
+| independent of the proof | the first and last 2^32 epoch days and the 2^32 around year 0 exhaustively, both directions, 0 mismatches |
+| mutants | each of the 17 constants moved by one: 28 of 34 give a counterexample, 2 are equivalent (`591 + 1`, `5 - 1`), moving an end of the range breaks the side condition that it is `LocalDate`'s |
+
+Unlike Go's code (section 8), there is no range on which Java gives a wrong answer.

@@ -1,6 +1,6 @@
 //! OP-10: the proof that Go's date conversions (the transcription in [`crate::gotime`])
 //! agree with the proleptic Gregorian calendar on Go's whole supported range, and
-//! the exact limits of that range. `PROOF.md` section 11 has the argument; this
+//! the exact limits of that range. `PROOF.md` part III has the argument; this
 //! module computes every field of `proofs/gotime.cert`. The Python checker
 //! `research/fastdate/gotime/check_gotime.py` computes the same fields from its own
 //! transcription and calendar.
@@ -172,7 +172,7 @@ impl Derivation {
 }
 
 const HEADER: &str = "\
-# Go time package date conversions: full-range certificate (OP-10, PROOF.md section 11).
+# Go time package date conversions: full-range certificate (OP-10, PROOF.md part III).
 # Re-derive with either checker; both print the same fields:
 #   cargo run --release -p fastdate --bin fastdate -- check-gotime crates/fastdate/proofs/gotime.cert
 #   python3 research/fastdate/gotime/check_gotime.py crates/fastdate/proofs/gotime.cert
