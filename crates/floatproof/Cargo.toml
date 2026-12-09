@@ -1,7 +1,7 @@
 [package]
 name = "floatproof"
 version = "0.1.0"
-description = "Zero-dependency shortest round-trip formatting for f16, bf16 and FP8 (E4M3, E5M2) proved over every bit pattern, plus certificate checkers for the f64/f32 formatters of serde_json (zmij 1.0.23) and yyjson 0.13.0 (yy)"
+description = "Zero-dependency shortest round-trip formatting for f16, bf16 and FP8 (E4M3, E5M2) proved over every bit pattern, plus certificate checkers for the f64/f32 formatters that serde_json (zmij 1.0.23), ssrJSON (xjb) and yyjson 0.13.0 (yy) ship, and a proof of Rust compiler_builtins' integer <-> float conversions"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

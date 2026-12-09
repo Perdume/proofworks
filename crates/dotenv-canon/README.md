@@ -85,6 +85,15 @@ The formatter's value quoting is checked to be sound (every spelling reads back)
 (every value that any file of up to 6 symbols can express, 78,565 of them, is one it can
 write); formatting is idempotent and never changes what the loaders read.
 
+Hostile input is safe to feed it: every model, `check`, `parse` and `format` run in time
+linear in the input without deep recursion. `tests/hostile.rs` runs 19 adversarial shapes,
+such as runs of comment or blank lines and values of unclosed `${`, at 200,000 repetitions
+each on a 1 MiB stack. The one limit is the Docker Compose model: it follows
+compose-go's nested substitution level by level, which would take time quadratic in the
+depth, so it refuses a value with 256 or more `${NAME:-…}`, `${NAME-…}`,
+`${NAME:+…}`, `${NAME+…}`, `${NAME:?…}` or `${NAME?…}` references with the load error
+"interpolation too deep to model", which `lint` reports like any other loader error.
+
 The guarantee covers the pinned versions in [SPEC.md](SPEC.md). For another version, rebuild
 the oracles and run `make verify-full`.
 

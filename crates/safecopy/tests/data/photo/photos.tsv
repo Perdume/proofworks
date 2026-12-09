@@ -1,0 +1,10 @@
+# name	x	y	w	h	note
+quad	120,100	900,128	884,620	104,596	card corners in card-photo.jpg (TL TR BR BL)
+back	250	182	195	30	the hidden digits, card pixels (856x540)
+address	44	278	460	70	the address lines, card pixels
+trap-semi-90.jpg	479	234	204	38	semi-transparent
+trap-mosaic-12.jpg	479	234	204	38	mosaic
+trap-blur-3.jpg	479	234	204	38	blurred
+trap-old-thumb.jpg	479	234	204	38	thumbnail-leak
+trap-png-trailer.png	239	117	102	19	trailer
+ok-opaque.jpg	479	234	204	38	none

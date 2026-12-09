@@ -251,6 +251,55 @@ pub enum Scope {
     Worktree,
 }
 
+/// What git did with one `include.path` or `includeIf.<condition>.path`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IncludeOutcome {
+    /// It read the file (loading may still have stopped inside it, or in
+    /// a file it includes).
+    Read,
+    /// The file does not exist: git skips it without a word.
+    Missing,
+    /// The condition is false: git did not look for the file.
+    ConditionFalse,
+    /// Loading stopped at this entry ([`Loaded::result`] says why): no
+    /// value, a path git cannot expand, a directory, an unreadable file,
+    /// or one include too many.
+    Failed,
+}
+
+/// One `include.path` or `includeIf.<condition>.path` entry git met while
+/// loading, in the order git met them (an entry in an included file comes
+/// after the entry that included that file). Entries git met only while
+/// collecting URLs for a `hasconfig:` condition are not listed, nor an
+/// entry whose condition stopped loading while git evaluated it (`gitdir:./`
+/// in a file whose path does not resolve, a `remote.*.url` in a file a
+/// `hasconfig:` condition included): [`Loaded::result`] names that one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Include {
+    /// The file holding the entry, as git names it.
+    pub file: Vec<u8>,
+    /// The entry's line in `file`.
+    pub line: usize,
+    /// The condition of `includeIf.<condition>.path` as written (the
+    /// subsection, such as `gitdir:~/work/`); `None` for `include.path`.
+    pub condition: Option<Vec<u8>>,
+    /// Whether the condition holds (always true for `include.path`).
+    pub held: bool,
+    /// The pattern git matched for a `gitdir:`, `gitdir/i:`, `onbranch:` or
+    /// `hasconfig:remote.*.url:` condition, as git builds it: `~/` and
+    /// `./` expanded, `**/` put in front of a relative `gitdir:` pattern,
+    /// `**` after a trailing `/`. `None` for `include.path`, an unknown
+    /// condition, and a `gitdir:` or `onbranch:` condition git did not
+    /// match because there is no repository (or `HEAD` is detached).
+    pub pattern: Option<Vec<u8>>,
+    /// The path git looked for, after `interpolate_path` and relative to
+    /// the including file's directory; `None` when the condition is false
+    /// or git stopped before it had a path.
+    pub target: Option<Vec<u8>>,
+    /// What git did.
+    pub outcome: IncludeOutcome,
+}
+
 /// The configuration with includes resolved.
 #[derive(Clone, Debug)]
 pub struct Loaded {
@@ -260,6 +309,7 @@ pub struct Loaded {
     origins: Vec<(usize, bool)>,
     entries: Vec<(usize, Entry)>,
     missing: Vec<(Vec<u8>, usize, Vec<u8>)>,
+    includes: Vec<Include>,
     result: Result<(), LoadError>,
     dialect: Dialect,
 }
@@ -289,6 +339,12 @@ impl Loaded {
         self.missing
             .iter()
             .map(|(f, l, p)| (f.as_slice(), *l, p.as_slice()))
+    }
+
+    /// Every `include.path` and `includeIf.<condition>.path` git met, in
+    /// order, with whether its condition held and what git did with it.
+    pub fn includes(&self) -> &[Include] {
+        &self.includes
     }
 
     /// Whether loading completed.
@@ -383,6 +439,7 @@ pub fn load<E: Env + ?Sized>(env: &mut E, files: &[&[u8]], opts: Options) -> Loa
         origins: Vec::new(),
         entries: Vec::new(),
         missing: Vec::new(),
+        includes: Vec::new(),
         urls: None,
         collecting: Vec::new(),
     };
@@ -396,6 +453,7 @@ pub fn load<E: Env + ?Sized>(env: &mut E, files: &[&[u8]], opts: Options) -> Loa
         origins: w.origins,
         entries: w.entries,
         missing: w.missing,
+        includes: w.includes,
         result,
         dialect: opts.dialect,
     }
@@ -428,6 +486,7 @@ struct Walk<'a, E: Env + ?Sized> {
     origins: Vec<(usize, bool)>,
     entries: Vec<(usize, Entry)>,
     missing: Vec<(Vec<u8>, usize, Vec<u8>)>,
+    includes: Vec<Include>,
     urls: Option<Vec<Vec<u8>>>,
     collecting: Vec<Vec<u8>>,
 }
@@ -502,17 +561,22 @@ impl<E: Env + ?Sized> Walk<'_, E> {
                 _ => {}
             }
             if key == b"include.path" {
-                self.include(pass, sink, path, line, value.as_deref())?;
+                let slot = self.record(sink, path, line, None, true, None);
+                self.include(pass, sink, path, line, value.as_deref(), slot)?;
             }
             let (section, cond, name) = split3(&key);
             if let (b"includeif", Some(cond)) = (section, cond) {
-                if self.condition(pass, path, line, cond)? && name == b"path" {
-                    let sink = if pass.unconditional {
-                        Sink::Forbid
-                    } else {
-                        sink
-                    };
-                    self.include(pass, sink, path, line, value.as_deref())?;
+                let (held, pattern) = self.condition(pass, path, line, cond)?;
+                if name == b"path" {
+                    let slot = self.record(sink, path, line, Some(cond), held, pattern);
+                    if held {
+                        let sink = if pass.unconditional {
+                            Sink::Forbid
+                        } else {
+                            sink
+                        };
+                        self.include(pass, sink, path, line, value.as_deref(), slot)?;
+                    }
                 }
             }
         }
@@ -530,6 +594,7 @@ impl<E: Env + ?Sized> Walk<'_, E> {
         from: &[u8],
         line: usize,
         value: Option<&[u8]>,
+        slot: Option<usize>,
     ) -> Result<(), LoadError> {
         let Some(value) = value else {
             return Err(err(LoadErrorKind::MissingValue, from, line, b""));
@@ -547,11 +612,17 @@ impl<E: Env + ?Sized> Walk<'_, E> {
             p.extend_from_slice(&expanded);
             p
         };
+        if let Some(i) = slot {
+            self.includes[i].target = Some(path.clone());
+        }
         let fetched = self.env.fetch(&path);
         match fetched {
             Fetch::Missing => {
                 if sink == Sink::Main {
                     self.missing.push((from.to_vec(), line, path));
+                }
+                if let Some(i) = slot {
+                    self.includes[i].outcome = IncludeOutcome::Missing;
                 }
                 return Ok(());
             }
@@ -565,6 +636,9 @@ impl<E: Env + ?Sized> Walk<'_, E> {
         }
         match fetched {
             Fetch::Found(bytes) => {
+                if let Some(i) = slot {
+                    self.includes[i].outcome = IncludeOutcome::Read;
+                }
                 pass.depth += 1;
                 let r = self.file(pass, &path, &bytes, sink);
                 pass.depth -= 1;
@@ -572,6 +646,36 @@ impl<E: Env + ?Sized> Walk<'_, E> {
             }
             _ => Err(err(LoadErrorKind::Directory, from, line, &path)),
         }
+    }
+
+    /// Note an include entry met on the main pass; its index, for
+    /// [`include`](Self::include) to fill in the target and outcome.
+    fn record(
+        &mut self,
+        sink: Sink,
+        file: &[u8],
+        line: usize,
+        condition: Option<&[u8]>,
+        held: bool,
+        pattern: Option<Vec<u8>>,
+    ) -> Option<usize> {
+        if sink != Sink::Main {
+            return None;
+        }
+        self.includes.push(Include {
+            file: file.to_vec(),
+            line,
+            condition: condition.map(<[u8]>::to_vec),
+            held,
+            pattern,
+            target: None,
+            outcome: if held {
+                IncludeOutcome::Failed
+            } else {
+                IncludeOutcome::ConditionFalse
+            },
+        });
+        Some(self.includes.len() - 1)
     }
 
     /// `interpolate_path`. `Ok(None)` is git's NULL (cannot expand).
@@ -626,7 +730,7 @@ impl<E: Env + ?Sized> Walk<'_, E> {
         from: &[u8],
         line: usize,
         cond: &[u8],
-    ) -> Result<bool, LoadError> {
+    ) -> Result<(bool, Option<Vec<u8>>), LoadError> {
         if let Some(pat) = cond.strip_prefix(b"gitdir:") {
             self.gitdir(from, line, pat, false)
         } else if let Some(pat) = cond.strip_prefix(b"gitdir/i:") {
@@ -635,15 +739,18 @@ impl<E: Env + ?Sized> Walk<'_, E> {
             Ok(self.onbranch(pat))
         } else if let Some(pat) = cond.strip_prefix(b"hasconfig:remote.*.url:") {
             if pass.unconditional {
-                return Ok(true);
+                return Ok((true, Some(pat.to_vec())));
             }
             if self.urls.is_none() {
                 self.collect_urls()?;
             }
             let urls = self.urls.as_deref().unwrap_or_default();
-            Ok(urls.iter().any(|u| wildmatch(pat, u, PATHNAME)))
+            Ok((
+                urls.iter().any(|u| wildmatch(pat, u, PATHNAME)),
+                Some(pat.to_vec()),
+            ))
         } else {
-            Ok(false)
+            Ok((false, None))
         }
     }
 
@@ -667,9 +774,9 @@ impl<E: Env + ?Sized> Walk<'_, E> {
         line: usize,
         cond: &[u8],
         icase: bool,
-    ) -> Result<bool, LoadError> {
+    ) -> Result<(bool, Option<Vec<u8>>), LoadError> {
         let Some(gd) = self.env.git_dir() else {
-            return Ok(false);
+            return Ok((false, None));
         };
         // prepare_include_condition_pattern
         let mut pat = match self.interpolate(cond, true, from, line)? {
@@ -698,7 +805,7 @@ impl<E: Env + ?Sized> Walk<'_, E> {
         for text in [&gd.real, &gd.absolute] {
             if prefix > 0 {
                 if text.len() < prefix {
-                    return Ok(false);
+                    return Ok((false, Some(pat)));
                 }
                 let same = if icase {
                     pat[..prefix].eq_ignore_ascii_case(&text[..prefix])
@@ -706,26 +813,26 @@ impl<E: Env + ?Sized> Walk<'_, E> {
                     pat[..prefix] == text[..prefix]
                 };
                 if !same {
-                    return Ok(false);
+                    return Ok((false, Some(pat)));
                 }
             }
             if wildmatch(&pat[prefix..], &text[prefix..], flags) {
-                return Ok(true);
+                return Ok((true, Some(pat)));
             }
         }
-        Ok(false)
+        Ok((false, Some(pat)))
     }
 
     /// `include_by_branch`.
-    fn onbranch(&mut self, cond: &[u8]) -> bool {
+    fn onbranch(&mut self, cond: &[u8]) -> (bool, Option<Vec<u8>>) {
         let Some(branch) = self.env.head_branch() else {
-            return false;
+            return (false, None);
         };
         let mut pat = cond.to_vec();
         if pat.last() == Some(&b'/') {
             pat.extend_from_slice(b"**");
         }
-        wildmatch(&pat, &branch, PATHNAME)
+        (wildmatch(&pat, &branch, PATHNAME), Some(pat))
     }
 }
 

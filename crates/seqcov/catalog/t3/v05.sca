@@ -1,0 +1,10 @@
+# SCA(7; 3, 5)
+# exact: SeqCAN(3,v) for 5 <= v <= 10: Brain et al. ASP optimality (Table I) and Chee et al. 2013; v = 3, 4: 3! (Chee et al. 2013)
+# source: research/seqcov/sca_anneal.cpp (simulated annealing), seed in research/seqcov/catalog.log
+0 1 2 3 4
+3 4 1 2 0
+3 2 1 0 4
+1 4 3 0 2
+0 4 3 2 1
+4 2 3 0 1
+2 4 1 0 3

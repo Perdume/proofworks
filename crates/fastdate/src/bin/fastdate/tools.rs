@@ -4,7 +4,7 @@
 use fastdate::httpdate::{self, HttpOptions};
 use fastdate::rfc3339::{self, LeapSeconds, ParseOptions, Precision};
 use fastdate::{DateTime, Offset, Timestamp};
-use std::io::{BufRead, Read};
+use std::io::{BufRead, IsTerminal, Read};
 use std::process::ExitCode;
 
 fn ymd(dt: &DateTime) -> String {
@@ -92,8 +92,13 @@ fn describe(input: &str, now: Timestamp) -> Result<String, String> {
 /// `fastdate conv [VALUE...]`: one block per value (stdin lines if none).
 pub fn conv(values: &[String]) -> ExitCode {
     let now = Timestamp::now();
-    let inputs: Vec<String> =
-        if values.is_empty() { std::io::stdin().lock().lines().map_while(Result::ok).filter(|l| !l.trim().is_empty()).collect() } else { values.to_vec() };
+    let values = crate::cli::operands(values.to_vec());
+    let interactive = values.is_empty() && std::io::stdin().is_terminal();
+    let inputs: Vec<String> = if values.is_empty() && !interactive {
+        std::io::stdin().lock().lines().map_while(Result::ok).filter(|l| !l.trim().is_empty()).collect()
+    } else {
+        values
+    };
     if inputs.is_empty() {
         let v = describe(&now.secs().to_string(), now).unwrap();
         println!("{v}");
@@ -132,7 +137,7 @@ fn lint_opts(flags: &[String]) -> Result<(LintOpts, Vec<String>), String> {
             "--any-leap-second" => o.rfc.leap_seconds = LeapSeconds::Syntax,
             "--no-leap-second" => o.rfc.leap_seconds = LeapSeconds::Reject,
             "--exact-fraction" => o.rfc.exact_fraction = true,
-            x if x.starts_with("--") => return Err(format!("unknown flag {x}")),
+            x if x.starts_with("--") => return Err(format!("unknown option '{x}'")),
             _ => files.push(f.clone()),
         }
     }
@@ -144,6 +149,7 @@ fn lint_opts(flags: &[String]) -> Result<(LintOpts, Vec<String>), String> {
 
 fn read_input(path: &str) -> std::io::Result<Vec<u8>> {
     if path == "-" {
+        crate::cli::stdin_or_usage(crate::USAGE);
         let mut v = vec![];
         std::io::stdin().lock().read_to_end(&mut v)?;
         Ok(v)
@@ -161,20 +167,14 @@ fn line_starts(text: &[u8]) -> impl Iterator<Item = (usize, &[u8])> {
 pub fn lint(flags: &[String]) -> ExitCode {
     let (o, files) = match lint_opts(flags) {
         Ok(x) => x,
-        Err(e) => {
-            eprintln!("lint: {e}");
-            return ExitCode::FAILURE;
-        }
+        Err(e) => crate::cli::usage_error(format_args!("lint: {e}")),
     };
     let now = Timestamp::now();
     let (mut n, mut bad) = (0u64, 0u64);
     for f in &files {
         let text = match read_input(f) {
             Ok(t) => t,
-            Err(e) => {
-                eprintln!("lint: {f}: {e}");
-                return ExitCode::FAILURE;
-            }
+            Err(e) => crate::cli::fatal(format_args!("lint: {f}: {e}")),
         };
         for (ln, line) in line_starts(&text) {
             if line.is_empty() {
@@ -229,19 +229,13 @@ pub fn scan(flags: &[String]) -> ExitCode {
     let rest: Vec<String> = flags.iter().filter(|f| *f != "--strict-space" && *f != "--allow-local").cloned().collect();
     let (o, files) = match lint_opts(&rest) {
         Ok(x) => x,
-        Err(e) => {
-            eprintln!("scan: {e}");
-            return ExitCode::FAILURE;
-        }
+        Err(e) => crate::cli::usage_error(format_args!("scan: {e}")),
     };
     let (mut n, mut bad) = (0u64, 0u64);
     for f in &files {
         let text = match read_input(f) {
             Ok(t) => t,
-            Err(e) => {
-                eprintln!("scan: {f}: {e}");
-                return ExitCode::FAILURE;
-            }
+            Err(e) => crate::cli::fatal(format_args!("scan: {f}: {e}")),
         };
         for (ln, line) in line_starts(&text) {
             let mut i = 0;
@@ -283,6 +277,102 @@ pub fn scan(flags: &[String]) -> ExitCode {
     }
     eprintln!("scan: {n} date-times found, {bad} invalid");
     if bad == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+// ---------------------------------------------------------------------------------
+// db-check: what PostgreSQL, SQLite, DuckDB and MariaDB do with a date.
+
+/// `YYYY-MM-DD` with an optional sign (astronomical year, 0 = 1 BC), or a positive
+/// year followed by ` BC` or ` (BC)`. Returns days since 1970-01-01.
+fn parse_db_date(s: &str) -> Result<i64, String> {
+    let t = s.trim();
+    let (t, bc) = match t.strip_suffix(" (BC)").or_else(|| t.strip_suffix(" BC")) {
+        Some(r) => (r.trim_end(), true),
+        None => (t, false),
+    };
+    let bad = || format!("expected YYYY-MM-DD, -YYYY-MM-DD or YYYY-MM-DD BC, got {s:?}");
+    let (neg, body) = match t.as_bytes().first() {
+        Some(b'-') => (true, &t[1..]),
+        Some(b'+') => (false, &t[1..]),
+        _ => (false, t),
+    };
+    let mut parts = body.splitn(3, '-');
+    let (ys, ms, ds) = (parts.next().ok_or_else(bad)?, parts.next().ok_or_else(bad)?, parts.next().ok_or_else(bad)?);
+    let digits = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit());
+    if !digits(ys) || ys.len() > 13 || ms.len() != 2 || ds.len() != 2 || !digits(ms) || !digits(ds) || (bc && neg) {
+        return Err(bad());
+    }
+    let y: i64 = ys.parse().map_err(|_| bad())?;
+    let y = if bc {
+        if y == 0 {
+            return Err(format!("{s:?}: there is no year 0 BC"));
+        }
+        1 - y
+    } else if neg {
+        -y
+    } else {
+        y
+    };
+    let (m, d): (u8, u8) = (ms.parse().map_err(|_| bad())?, ds.parse().map_err(|_| bad())?);
+    fastdate::db::days_of(y, m, d).ok_or_else(|| format!("{s:?}: not a date in the proleptic Gregorian calendar"))
+}
+
+const DB_INT: [&str; 4] = ["days since 2000-01-01", "iJD: Julian day x 86400000", "days since 1970-01-01", "TO_DAYS"];
+
+pub fn db_check(args: &[String]) -> ExitCode {
+    use fastdate::db::Db;
+    let mut dbs: Vec<Db> = Db::ALL.to_vec();
+    let mut rest = vec![];
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a == "--db" {
+            let v = it.next().unwrap_or_else(|| crate::cli::usage_error("--db needs a list such as postgres,sqlite"));
+            dbs = v
+                .split(',')
+                .map(|n| Db::from_name(n.trim()).unwrap_or_else(|| crate::cli::usage_error(format_args!("unknown database {n:?} (postgres, sqlite, duckdb, mariadb)"))))
+                .collect();
+        } else {
+            rest.push(a.clone());
+        }
+    }
+    let inputs = crate::cli::operands_or_lines(crate::cli::operands(rest), crate::USAGE);
+    let mut all_stored = true;
+    for (i, s) in inputs.iter().enumerate() {
+        if i > 0 {
+            println!();
+        }
+        let days = match parse_db_date(s) {
+            Ok(d) => d,
+            Err(e) => {
+                println!("{e}");
+                all_stored = false;
+                continue;
+            }
+        };
+        let (y, m, d) = fastdate::civil_from_days(days);
+        let bc = if y <= 0 { format!(" = {:04}-{m:02}-{d:02} BC", 1 - y) } else { String::new() };
+        let ys = if (0..=9999).contains(&y) { format!("{y:04}") } else { format!("{y:+05}") };
+        println!("date      {ys}-{m:02}-{d:02}{bc}, day {days} from 1970-01-01");
+        for &db in &dbs {
+            let idx = Db::ALL.iter().position(|&x| x == db).unwrap();
+            match (db.store(days), db.text(days)) {
+                (Some(v), Some(t)) => {
+                    let note = if db == Db::MariaDb && (1..60).contains(&v) { " (one more than the proleptic count: year 0 has no Feb 29 here)" } else { "" };
+                    println!("{:<9} stored as {v} ({}){note}, prints {t}", db.name(), DB_INT[idx]);
+                }
+                _ => {
+                    all_stored = false;
+                    let (lo, hi) = db.range();
+                    if db == Db::MariaDb && (lo..=hi).contains(&days) {
+                        println!("{:<9} rejected: no 0000-02-29 (MariaDB's isleap(0) is false)", db.name());
+                    } else {
+                        println!("{:<9} out of range: {} ..= {}", db.name(), db.text(lo).unwrap(), db.text(hi).unwrap());
+                    }
+                }
+            }
+        }
+    }
+    if all_stored { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 #[cfg(test)]

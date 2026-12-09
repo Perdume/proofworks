@@ -1,0 +1,47 @@
+start: live=146 care_vectors=10400600 maxw=12 maxin=14 plateau=0.5 stall=3000 stride=1 threads=1 anneal=1.0 (care set built in 1.0s)
+[   35.3s] window 7 ops, 6 in, 3 out -> 6 gates: live 148 -> 147
+[  144.5s] window 5 ops, 5 in, 4 out -> 4 gates: live 149 -> 148
+[  210.7s] window 6 ops, 5 in, 4 out -> 5 gates: live 149 -> 148
+[  238.9s] window 5 ops, 5 in, 3 out -> 4 gates: live 150 -> 149
+[  239.1s] window 4 ops, 4 in, 3 out -> 3 gates: live 149 -> 148
+[  244.4s] window 9 ops, 7 in, 3 out -> 8 gates: live 148 -> 147
+[  300.2s] progress: best=146 cur=149 windows=350 plateau_moves=151 rejected=0
+[  321.7s] window 4 ops, 3 in, 2 out -> 3 gates: live 149 -> 148
+[  323.0s] window 4 ops, 3 in, 2 out -> 3 gates: live 148 -> 147
+[  432.6s] window 5 ops, 4 in, 2 out -> 4 gates: live 149 -> 148
+[  434.7s] window 6 ops, 5 in, 3 out -> 5 gates: live 149 -> 148
+[  437.9s] window 7 ops, 5 in, 3 out -> 6 gates: live 149 -> 148
+[  519.0s] window 12 ops, 9 in, 4 out -> 11 gates: live 149 -> 148
+[  575.4s] window 7 ops, 8 in, 3 out -> 6 gates: live 149 -> 148
+[  624.0s] progress: best=146 cur=149 windows=495 plateau_moves=209 rejected=0
+[  746.4s] window 7 ops, 6 in, 4 out -> 6 gates: live 149 -> 148
+[  950.9s] progress: best=146 cur=150 windows=573 plateau_moves=243 rejected=0
+[  952.8s] window 7 ops, 6 in, 4 out -> 6 gates: live 150 -> 149
+[  955.5s] window 2 ops, 2 in, 2 out -> 1 gates: live 149 -> 148
+[ 1005.7s] window 3 ops, 4 in, 3 out -> 2 gates: live 149 -> 148
+[ 1022.1s] window 3 ops, 4 in, 3 out -> 2 gates: live 148 -> 147
+[ 1071.9s] window 5 ops, 5 in, 4 out -> 4 gates: live 148 -> 147
+[ 1080.2s] window 5 ops, 5 in, 2 out -> 4 gates: live 149 -> 148
+[ 1201.5s] window 3 ops, 4 in, 3 out -> 2 gates: live 147 -> 146
+[ 1259.4s] progress: best=146 cur=146 windows=755 plateau_moves=321 rejected=0
+[ 1301.5s] window 3 ops, 4 in, 2 out -> 2 gates: live 149 -> 148
+[ 1304.6s] window 8 ops, 6 in, 3 out -> 7 gates: live 149 -> 148
+[ 1305.0s] window 5 ops, 4 in, 2 out -> 4 gates: live 148 -> 147
+[ 1309.8s] window 7 ops, 6 in, 4 out -> 6 gates: live 148 -> 147
+[ 1330.1s] window 3 ops, 3 in, 2 out -> 2 gates: live 147 -> 146
+[ 1423.9s] window 4 ops, 4 in, 3 out -> 3 gates: live 147 -> 146
+[ 1472.0s] window 3 ops, 4 in, 2 out -> 2 gates: live 147 -> 146
+[ 1562.7s] progress: best=146 cur=146 windows=867 plateau_moves=364 rejected=0
+[ 1663.8s] window 8 ops, 8 in, 2 out -> 7 gates: live 148 -> 147
+[ 1808.9s] window 6 ops, 6 in, 4 out -> 5 gates: live 149 -> 148
+[ 1824.2s] window 10 ops, 7 in, 4 out -> 9 gates: live 148 -> 147
+[ 1846.1s] window 8 ops, 8 in, 3 out -> 7 gates: live 147 -> 146
+[ 1863.6s] progress: best=146 cur=146 windows=1060 plateau_moves=441 rejected=0
+[ 1891.6s] window 2 ops, 3 in, 2 out -> 1 gates: live 147 -> 146
+[ 2181.3s] progress: best=146 cur=149 windows=1178 plateau_moves=489 rejected=0
+[ 2181.5s] window 6 ops, 5 in, 2 out -> 5 gates: live 149 -> 148
+[ 2181.7s] window 3 ops, 3 in, 2 out -> 2 gates: live 148 -> 147
+[ 2196.0s] window 4 ops, 5 in, 3 out -> 3 gates: live 147 -> 146
+[ 2408.2s] window 9 ops, 8 in, 2 out -> 8 gates: live 147 -> 146
+[ 2483.9s] progress: best=146 cur=146 windows=1298 plateau_moves=538 rejected=0
+# stopped by hand at about 2,550 s with no gain (CPU moved to the suffix SAT probes)

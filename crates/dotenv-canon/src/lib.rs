@@ -17,6 +17,7 @@ pub mod canon;
 pub mod dialect;
 pub mod format;
 pub mod grammar;
+pub mod interpolation;
 pub mod rules;
 
 pub use canon::{Binding, Document, Quoting, Violation, check, parse};

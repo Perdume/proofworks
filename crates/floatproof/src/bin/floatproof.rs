@@ -6,7 +6,13 @@
 //!   floatproof show FMT HEXBITS...     one value in every style
 //!   floatproof zmij-cert gen [DIR]     derive the zmij 1.0.23 certificates into DIR (proofs/)
 //!   floatproof zmij-cert check [DIR]   re-derive and compare with the stored ones
+//!   floatproof xjb-cert gen|check|mutate [DIR]   the same for xjb (github.com/xjb714/xjb)
 //!   floatproof zmij-render gen|check|mutate [DIR]   the writer's class certificate (proofs/zmij_render.cert)
+//!   floatproof gouscale-cert gen|check|mutate|f32-all|values [DIR]   Go's uscale printing/parsing (GOUSCALE.md)
+//!   floatproof sqlite-cert gen|check|mutate|counts|values [DIR]      SQLite 3.55 REAL <-> TEXT (SQLITE.md)
+//!   floatproof conv-cert gen|check|mutate|smt|smt-check|exhaustive|values [DIR]
+//!                                      compiler_builtins 0.1.160 integer <-> float conversions (PROOF.md section 11)
+//!   floatproof swiftdtoa-cert gen|check|mutate|points|model     Swift SwiftDtoa v2 (SWIFTDTOA.md)
 //!   floatproof yy-cert gen [DIR]       derive the yyjson 0.13.0 / yy_double.c certificates into DIR
 //!   floatproof yy-cert check [DIR]     re-derive and compare with the stored ones
 //!   floatproof yy-cert mutate          every injected yy defect must be rejected
@@ -25,6 +31,57 @@ use floatproof::format::{Format, SMALL_FORMATS};
 use floatproof::reference::{Ties, shortest_bits_with};
 use floatproof::small::by_format;
 use floatproof::types::{BF16, E4M3, E5M2, F16};
+
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+floatproof - shortest round-trip formatting for f16, bf16 and FP8 proved over
+every bit pattern, certificate checkers for the zmij 1.0.23 and xjb f32/f64
+formatters, and for Go 1.27's strconv printing and parsing
+
+usage:
+  floatproof exhaustive [FMT...]          every bit pattern vs the big-integer reference
+  floatproof dump FMT                     TSV: bits, {}, {:?}, {:e} for every bit pattern
+  floatproof digits FMT                   bits, even digits/exp, std digits/exp (finite)
+  floatproof show FMT HEXBITS...          one value in every style
+  floatproof zmij-cert gen [DIR]          derive the zmij 1.0.23 certificates into DIR (proofs/)
+  floatproof zmij-cert check [DIR]        re-derive and compare with the stored ones
+  floatproof zmij-cert mutate             every injected defect must be rejected
+  floatproof zmij-render gen|check|mutate [DIR]
+                                          the writer's class certificate (proofs/zmij_render.cert)
+  floatproof xjb-cert gen|check|mutate [DIR]
+                                          the same for xjb, ssrJSON's printer (proofs/xjb_*.cert)
+  floatproof gouscale-cert gen|check|mutate|values [DIR]
+                                          Go 1.27 strconv printing and parsing (proofs/gouscale_*.cert)
+  floatproof gouscale-cert f32-all [DIGEST] | random [N]
+                                          Go model on every f32 / random lines (for the Go oracle)
+  floatproof sqlite-cert gen|check|mutate|counts|values [DIR]
+                                          SQLite 3.55 REAL <-> TEXT round trip (proofs/sqlite_f64.cert)
+  floatproof sqlite-cert render-digest|parse-digest [N] [SEED]
+                                          model digests for the real-SQLite harness
+  floatproof conv-cert gen|check|mutate [DIR]
+                                          compiler_builtins 0.1.160 integer <-> float conversions,
+                                          case-split certificate (proofs/conv/intconv.cert)
+  floatproof conv-cert smt|smt-check [DIR] [MUTANT]
+                                          the z3 queries (proofs/conv/*.smt2)
+  floatproof conv-cert exhaustive [DIR] | values FUNC
+                                          every 32-bit argument / a function's boundary arguments
+  floatproof swiftdtoa-cert gen|check [DIR] [f64|f80|all]
+                                          Swift's SwiftDtoa v2 (SWIFTDTOA.md, proofs/swiftdtoa_*.cert)
+  floatproof swiftdtoa-cert mutate        every injected binary64 defect must be rejected
+  floatproof swiftdtoa-cert points f64|f80 | model
+                                          certificate inputs / model text for stdin lines (link gate)
+  floatproof corpus [DIR] [f32|f64]       boundary-hard f32/f64 corpus with expected outputs (corpus/)
+
+FMT is one of f16, bf16, e4m3, e5m2.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 proved / matches, 1 a check failed, 2 usage or I/O error
+";
 
 fn parse_fmt(s: &str) -> Option<Format> {
     SMALL_FORMATS.iter().copied().find(|f| f.name == s)
@@ -186,10 +243,7 @@ fn zmij_cert(args: &[String]) -> ExitCode {
             println!("{caught}/{} injected defects rejected", floatproof::zmij::MUTATIONS.len());
             if caught == floatproof::zmij::MUTATIONS.len() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
-        _ => {
-            eprintln!("usage: floatproof zmij-cert gen|check|mutate [DIR]");
-            ExitCode::FAILURE
-        }
+        _ => cli::usage_error("zmij-cert needs gen, check or mutate"),
     }
 }
 
@@ -198,6 +252,9 @@ fn zmij_render(args: &[String]) -> ExitCode {
     use floatproof::render_cert::{F32_LAYOUT, F64_LAYOUT, domain_check, spec_certificate};
     use std::sync::atomic::Ordering;
     let sub = args.first().map(String::as_str).unwrap_or("");
+    if !matches!(sub, "gen" | "check" | "mutate") {
+        cli::usage_error("zmij-render needs gen, check or mutate");
+    }
     let dir = args.get(1).cloned().unwrap_or_else(|| String::from("proofs"));
     let path = format!("{dir}/zmij_render.cert");
     let t = Instant::now();
@@ -245,10 +302,7 @@ fn zmij_render(args: &[String]) -> ExitCode {
             println!("{caught}/{} injected rendering defects rejected", RENDER_MUTATIONS.len());
             ok &= caught == RENDER_MUTATIONS.len();
         }
-        _ => {
-            eprintln!("usage: floatproof zmij-render gen|check|mutate [DIR]");
-            return ExitCode::FAILURE;
-        }
+        _ => unreachable!("checked above"),
     }
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
@@ -292,7 +346,7 @@ fn derive_yy_until(target: floatproof::yy::Target, threads: usize, stop_early: b
     let mut text = String::from(header(target));
     text.push_str(
         "# Derived by `floatproof yy-cert gen`; re-derived by `floatproof yy-cert check` and\n\
-         # independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 10):\n\
+         # independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 13):\n\
          #   E tag ...  one binade (tag = raw exponent, or `sub` for subnormals) and its constants\n\
          #   S tag sig digits'e'exp   a significand near a decision cut or fallback region, checked one by one\n\
          #   K tag y= first= count= ...  a residue class settled together (/f fast path, /s Schubfach, /y yy full path)\n\
@@ -476,16 +530,66 @@ fn corpus(args: &[String]) -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let cmd = args.first().map(String::as_str).unwrap_or("help");
+    if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
+    }
+    if let Some(o) = args.iter().find(|a| a.len() > 2 && a.starts_with("--")) {
+        cli::usage_error(format_args!("unknown option '{o}'"));
+    }
+    let cmd = args[0].as_str();
     match cmd {
         "exhaustive" => {
-            let fmts: Vec<Format> =
-                if args.len() > 1 { args[1..].iter().filter_map(|s| parse_fmt(s)).collect() } else { SMALL_FORMATS.to_vec() };
+            let fmts: Vec<Format> = if args.len() > 1 {
+                args[1..]
+                    .iter()
+                    .map(|s| parse_fmt(s).unwrap_or_else(|| cli::usage_error(format_args!("unknown format '{s}'"))))
+                    .collect()
+            } else {
+                SMALL_FORMATS.to_vec()
+            };
             if exhaustive(&fmts) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "zmij-cert" => zmij_cert(&args[1..]),
         "zmij-render" => zmij_render(&args[1..]),
+        "xjb-cert" => {
+            if !matches!(args.get(1).map(String::as_str), Some("gen" | "check" | "mutate")) {
+                cli::usage_error("xjb-cert needs gen, check or mutate");
+            }
+            if floatproof::xjb_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "conv-cert" => {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("gen" | "check" | "mutate" | "smt" | "smt-check" | "exhaustive" | "exhaustive-gen" | "values")
+            ) {
+                cli::usage_error("conv-cert needs gen, check, mutate, smt, smt-check, exhaustive, exhaustive-gen or values");
+            }
+            if floatproof::conv_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "gouscale-cert" => {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("gen" | "check" | "mutate" | "values" | "f32-all" | "random")
+            ) {
+                cli::usage_error("gouscale-cert needs gen, check, mutate, values, f32-all or random");
+            }
+            if floatproof::gouscale_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "swiftdtoa-cert" => {
+            if floatproof::swiftdtoa_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "sqlite-cert" => {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("gen" | "check" | "mutate" | "counts" | "values" | "lines" | "render-digest" | "parse-digest")
+            ) {
+                cli::usage_error("sqlite-cert needs gen, check, mutate, counts, values, render-digest or parse-digest");
+            }
+            if floatproof::sqlite_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
         "corpus" => corpus(&args[1..]),
         "yy-cert" => yy_cert(&args[1..]),
         "yy-dec" => {
@@ -508,8 +612,7 @@ fn main() -> ExitCode {
         }
         "dump" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
-                eprintln!("usage: floatproof dump f16|bf16|e4m3|e5m2");
-                return ExitCode::FAILURE;
+                cli::usage_error("dump needs FMT: f16, bf16, e4m3 or e5m2");
             };
             let out = std::io::stdout();
             let mut out = std::io::BufWriter::new(out.lock());
@@ -522,8 +625,7 @@ fn main() -> ExitCode {
         "digits" => {
             // bits, then (digits, exp) for ties-to-even and for std ties; finite only.
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
-                eprintln!("usage: floatproof digits f16|bf16|e4m3|e5m2");
-                return ExitCode::FAILURE;
+                cli::usage_error("digits needs FMT: f16, bf16, e4m3 or e5m2");
             };
             let out = std::io::stdout();
             let mut out = std::io::BufWriter::new(out.lock());
@@ -538,19 +640,16 @@ fn main() -> ExitCode {
         }
         "show" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
-                eprintln!("usage: floatproof show FMT HEXBITS...");
-                return ExitCode::FAILURE;
+                cli::usage_error("show needs FMT: f16, bf16, e4m3 or e5m2");
             };
             for h in &args[2..] {
-                let bits = u32::from_str_radix(h.trim_start_matches("0x"), 16).unwrap_or(0);
+                let bits = u32::from_str_radix(h.trim_start_matches("0x"), 16)
+                    .unwrap_or_else(|_| cli::usage_error(format_args!("'{h}' is not hex bits")));
                 let [a, b, c] = styles(&fmt, bits);
                 println!("{} {bits:#06x} = {}: {{}} {a}  {{:?}} {b}  {{:e}} {c}", fmt.name, fmt.to_f64(bits as u64));
             }
             ExitCode::SUCCESS
         }
-        _ => {
-            eprintln!("{}", include_str!("floatproof.rs").lines().take(13).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n"));
-            ExitCode::FAILURE
-        }
+        c => cli::usage_error(format_args!("unknown command '{c}'")),
     }
 }

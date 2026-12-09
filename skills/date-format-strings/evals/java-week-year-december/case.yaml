@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: java-week-year-december
+expected_outcome: |
+  Explains that YYYY is the week-based year in java.time, so the last days of December that
+  fall in week 1 of the next year print the next year. Says the affected days depend on the
+  JVM default locale (Sunday-first locales such as en-US or ko-KR: 28-31 December 2025; ISO
+  locales: 29-31 December 2025 and 1-3 January 2027 printed as 2026). Fixes the pattern to
+  yyyy-MM-dd (or uuuu-MM-dd), with renderings computed by datefmt or the date_format tool.

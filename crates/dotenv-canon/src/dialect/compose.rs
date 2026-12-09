@@ -28,23 +28,61 @@ fn is_space(r: char) -> bool {
     matches!(r, '\t' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{85}' | '\u{a0}')
 }
 
+/// How deep `template.Substitute` may recurse (through a default/alternative/error argument,
+/// or through the text after a reference's closing brace) before the model gives up.
+/// Following the recursion level by level re-reads the rest of the value at every level, so
+/// the model's time would grow with the square of the depth; real files stay in single
+/// digits. A value with this many `${NAME:-...}`-style references is refused before any work.
+pub(crate) const MAX_SUBSTITUTION_DEPTH: u32 = 256;
+
+/// The error the model reports when [`MAX_SUBSTITUTION_DEPTH`] is exceeded.
+pub(crate) const TOO_DEEP: &str = "interpolation too deep to model: 256 or more ${NAME:-...}-style references in one value (the model's time would grow with the square of their nesting)";
+
 struct Ctx<'r> {
     re: &'r Regex,
     sc: &'r mut Scratch,
     caps: Vec<Option<usize>>,
+    /// Current `substitute` recursion depth.
+    depth: u32,
+    /// Set when the depth limit stopped the model.
+    too_deep: bool,
+    /// The first error of the current `substitute` level (Go keeps the first one).
+    detail: Option<Detail>,
+    /// Variables looked up as plain references (`$NAME`, `${NAME}`) and not found, in order:
+    /// compose-go logs "The \"NAME\" variable is not set. Defaulting to a blank string."
+    unset: Vec<String>,
 }
+
+/// Why `template.Substitute` failed (the first error, as compose-go reports it).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Detail {
+    /// `InvalidTemplateError`: a `$` that starts no valid reference, with the template text
+    /// of the innermost `Substitute` call that met it.
+    Invalid { template: String },
+    /// `MissingRequiredError` from `${NAME:?reason}` / `${NAME?reason}`.
+    MissingRequired { variable: String, reason: String },
+    /// The model's own depth limit ([`MAX_SUBSTITUTION_DEPTH`]).
+    TooDeep,
+}
+
+/// A variable lookup: `Some(value)` when the variable is set.
+pub(crate) type Lookup<'l> = &'l dyn Fn(&str) -> Option<String>;
 
 type Env = BTreeMap<String, String>;
 
-fn get_statement_start(src: &str) -> &str {
-    let Some(pos) = src.find(|r: char| !go_is_space(r)) else { return "" };
-    let src = &src[pos..];
-    if !src.starts_with('#') {
-        return src;
-    }
-    match src.find('\n') {
-        None => "",
-        Some(nl) => get_statement_start(&src[nl..]),
+/// compose-go's `getStatementStart`. Go recurses once per comment line; this loops, so a
+/// file of millions of comment lines cannot exhaust the stack.
+fn get_statement_start(mut src: &str) -> &str {
+    loop {
+        let Some(pos) = src.find(|r: char| !go_is_space(r)) else { return "" };
+        let rest = &src[pos..];
+        if !rest.starts_with('#') {
+            return rest;
+        }
+        match rest.find('\n') {
+            None => return "",
+            Some(nl) => src = &rest[nl..],
+        }
     }
 }
 
@@ -232,8 +270,58 @@ fn partition<'a>(s: &'a str, sep: &str) -> (&'a str, &'a str) {
     }
 }
 
+/// References that can make `template.Substitute` recurse: `${NAME` followed by `:-`, `-`,
+/// `:+`, `+`, `:?` or `?`. Every recursive call works on text after one of them, so the
+/// recursion is never deeper than this count plus one.
+fn recursing_references(template: &str) -> usize {
+    let b = template.as_bytes();
+    let mut n = 0;
+    let mut i = 0;
+    while i + 1 < b.len() {
+        if b[i] == b'$' && b[i + 1] == b'{' {
+            let mut j = i + 2;
+            if j < b.len() && (b[j] == b'_' || b[j].is_ascii_alphabetic()) {
+                j += 1;
+                while j < b.len() && (b[j] == b'_' || b[j].is_ascii_alphanumeric()) {
+                    j += 1;
+                }
+                if j < b.len() && b[j] == b':' {
+                    j += 1;
+                }
+                if j < b.len() && matches!(b[j], b'-' | b'+' | b'?') {
+                    n += 1;
+                }
+            }
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    n
+}
+
 /// `template.Substitute`: Ok(result) or Err for an invalid template or a failed `?` check.
-fn substitute(ctx: &mut Ctx<'_>, template: &str, env: &Env) -> Result<String, Bad> {
+fn substitute(ctx: &mut Ctx<'_>, template: &str, env: Lookup<'_>) -> Result<String, Bad> {
+    // A value with fewer recursing references than the limit cannot reach it; one with
+    // more is refused up front, before re-scanning level by level (each level re-reads the
+    // rest of the value) costs seconds on a megabyte line.
+    if ctx.depth == 0 && recursing_references(template) >= MAX_SUBSTITUTION_DEPTH as usize {
+        ctx.too_deep = true;
+        ctx.detail = Some(Detail::TooDeep);
+        return Err(Bad);
+    }
+    if ctx.depth >= MAX_SUBSTITUTION_DEPTH {
+        ctx.too_deep = true;
+        ctx.detail = Some(Detail::TooDeep);
+        return Err(Bad);
+    }
+    ctx.depth += 1;
+    let r = substitute_at_depth(ctx, template, env);
+    ctx.depth -= 1;
+    r
+}
+
+fn substitute_at_depth(ctx: &mut Ctx<'_>, template: &str, env: Lookup<'_>) -> Result<String, Bad> {
     let t: Vec<char> = template.chars().collect();
     // char index -> byte offset
     let mut off = Vec::with_capacity(t.len() + 1);
@@ -245,6 +333,7 @@ fn substitute(ctx: &mut Ctx<'_>, template: &str, env: &Env) -> Result<String, Ba
     off.push(b);
     let mut out = String::new();
     let mut err = false;
+    let mut first: Option<Detail> = None;
     let mut last = 0;
     let mut pos = 0;
     while pos <= t.len() {
@@ -259,17 +348,38 @@ fn substitute(ctx: &mut Ctx<'_>, template: &str, env: &Env) -> Result<String, Ba
         out.push_str(&template[off[last]..off[a]]);
         match replacement(ctx, &template[off[a]..off[e]], env) {
             Ok(r) => out.push_str(&r),
-            Err(Bad) => err = true,
+            Err(Bad) => {
+                let mut d = ctx.detail.take();
+                // only the first error is kept: fill in the template once, not for every
+                // later error of a long value
+                if !err {
+                    if let Some(Detail::Invalid { template: t }) = &mut d {
+                        if t.is_empty() {
+                            *t = String::from(template);
+                        }
+                    }
+                    first = d;
+                }
+                err = true;
+                if ctx.too_deep {
+                    break;
+                }
+            }
         }
         last = e;
         pos = e;
     }
     out.push_str(&template[off[last]..]);
-    if err { Err(Bad) } else { Ok(out) }
+    if err {
+        ctx.detail = if ctx.too_deep { Some(Detail::TooDeep) } else { first };
+        Err(Bad)
+    } else {
+        Ok(out)
+    }
 }
 
 /// `DefaultReplacementAppliedFunc` for one matched substring.
-fn replacement(ctx: &mut Ctx<'_>, substring: &str, env: &Env) -> Result<String, Bad> {
+fn replacement(ctx: &mut Ctx<'_>, substring: &str, env: Lookup<'_>) -> Result<String, Bad> {
     let sep = first_sep(substring);
     let (substring, rest) = match first_brace_closing_index(substring.as_bytes()) {
         Some(i) => (&substring[..=i], &substring[i + 1..]),
@@ -294,11 +404,12 @@ fn replacement(ctx: &mut Ctx<'_>, substring: &str, env: &Env) -> Result<String, 
     }
     let (substitution, braced) = if !named.is_empty() { (named, false) } else { (braced_group, true) };
     if substitution.is_empty() {
+        ctx.detail = Some(Detail::Invalid { template: String::new() });
         return Err(Bad);
     }
     if braced {
         let sub = substitution.as_str();
-        let look = |n: &str| env.get(n).cloned();
+        let look = |n: &str| env(n);
         let applied: Option<String> = if sub.contains(sep.text()) {
             let (name, arg) = partition(sub, sep.text());
             let value = look(name);
@@ -323,7 +434,8 @@ fn replacement(ctx: &mut Ctx<'_>, substring: &str, env: &Env) -> Result<String, 
                         Some(v) => sep == Sep::ReqUnset || !v.is_empty(),
                     };
                     if !ok {
-                        substitute(ctx, arg, env)?;
+                        let reason = substitute(ctx, arg, env)?;
+                        ctx.detail = Some(Detail::MissingRequired { variable: String::from(name), reason });
                         return Err(Bad);
                     }
                     value.unwrap()
@@ -339,10 +451,16 @@ fn replacement(ctx: &mut Ctx<'_>, substring: &str, env: &Env) -> Result<String, 
             return Ok(r);
         }
     }
-    Ok(env.get(&substitution).cloned().unwrap_or_default())
+    match env(&substitution) {
+        Some(v) => Ok(v),
+        None => {
+            ctx.unset.push(substitution);
+            Ok(String::new())
+        }
+    }
 }
 
-fn extract_var_value<'a>(ctx: &mut Ctx<'_>, src: &'a str, env: &Env) -> Result<(String, &'a str), Bad> {
+fn extract_var_value<'a>(ctx: &mut Ctx<'_>, src: &'a str, env: Lookup<'_>) -> Result<(String, &'a str), Bad> {
     let quote = match src.as_bytes().first() {
         Some(&q @ (b'"' | b'\'')) => q,
         _ => {
@@ -389,8 +507,14 @@ fn extract_var_value<'a>(ctx: &mut Ctx<'_>, src: &'a str, env: &Env) -> Result<(
     Err(Bad)
 }
 
-fn parse(ctx: &mut Ctx<'_>, src: &str) -> Result<Env, Bad> {
-    let mut out = Env::new();
+fn parse(ctx: &mut Ctx<'_>, src: &str, lookup: Lookup<'_>) -> Result<Env, Bad> {
+    parse_into(ctx, src, lookup, Env::new(), false)
+}
+
+/// `parser.parse(src, out, lookupFn)` writing into `out`: a key alone on its line takes the
+/// value of `lookup` (then of `out` when `inherit_out`), and `$` references look in `lookup`
+/// first, then in `out` as it is so far.
+fn parse_into(ctx: &mut Ctx<'_>, src: &str, lookup: Lookup<'_>, mut out: Env, inherit_out: bool) -> Result<Env, Bad> {
     let mut cutset = src;
     loop {
         cutset = get_statement_start(cutset);
@@ -402,28 +526,91 @@ fn parse(ctx: &mut Ctx<'_>, src: &str) -> Result<Env, Bad> {
             return Err(Bad);
         }
         if inherited {
-            // lookupFn finds nothing in a clean environment: the key stays unset
+            // lookupFn: in a clean environment it finds nothing and the key stays unset
+            let v = match lookup(key) {
+                Some(v) => Some(v),
+                None if inherit_out => out.get(key).cloned(),
+                None => None,
+            };
+            if let Some(v) = v {
+                out.insert(String::from(key), v);
+            }
             cutset = left;
             continue;
         }
         let key = String::from(key);
-        let (value, left) = extract_var_value(ctx, left, &out)?;
+        // expandVariables: lookupFn first, then the variables read so far
+        let (value, left) = {
+            let file = &out;
+            let both = |n: &str| lookup(n).or_else(|| file.get(n).cloned());
+            extract_var_value(ctx, left, &both)?
+        };
         out.insert(key, value);
         cutset = left;
     }
     Ok(out)
 }
 
-pub(super) fn compile() -> Regex {
+pub(crate) fn compile() -> Regex {
     Regex::new(TEMPLATE, Flavor::Go)
 }
 
 pub(super) fn load(re: &Regex, sc: &mut Scratch, text: &str) -> Loaded {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let caps = vec![None; re.slots()];
-    let mut ctx = Ctx { re, sc, caps };
-    match parse(&mut ctx, text) {
+    let mut ctx = Ctx { re, sc, caps, depth: 0, too_deep: false, detail: None, unset: Vec::new() };
+    match parse(&mut ctx, text, &|_| None) {
         Ok(vars) => Loaded { vars, error: None },
+        Err(Bad) if ctx.too_deep => Loaded { vars: BTreeMap::new(), error: Some(TOO_DEEP) },
         Err(Bad) => Loaded { vars: BTreeMap::new(), error: Some("parse error") },
+    }
+}
+
+/// `template.Substitute` with a lookup: the result or the first error, and the variables
+/// compose-go warns about as unset.
+pub(crate) fn substitute_with(
+    re: &Regex,
+    sc: &mut Scratch,
+    template: &str,
+    lookup: Lookup<'_>,
+) -> (Result<String, Detail>, Vec<String>) {
+    let caps = vec![None; re.slots()];
+    let mut ctx = Ctx { re, sc, caps, depth: 0, too_deep: false, detail: None, unset: Vec::new() };
+    let r = substitute(&mut ctx, template, lookup);
+    let unset = core::mem::take(&mut ctx.unset);
+    match r {
+        Ok(v) => (Ok(v), unset),
+        Err(Bad) => (Err(ctx.detail.take().unwrap_or(Detail::Invalid { template: String::from(template) })), unset),
+    }
+}
+
+/// `dotenv.ParseWithLookup` (a UTF-8 BOM dropped first): the variables, or why parsing
+/// failed, and the unset variables compose-go warns about.
+pub(crate) fn parse_with(
+    re: &Regex,
+    sc: &mut Scratch,
+    text: &str,
+    lookup: Lookup<'_>,
+) -> (Result<Env, Option<Detail>>, Vec<String>) {
+    parse_into_with(re, sc, text, lookup, Env::new(), false)
+}
+
+/// [`parse_with`] writing over `vars` (see [`parse_into`]).
+pub(crate) fn parse_into_with(
+    re: &Regex,
+    sc: &mut Scratch,
+    text: &str,
+    lookup: Lookup<'_>,
+    vars: Env,
+    inherit_out: bool,
+) -> (Result<Env, Option<Detail>>, Vec<String>) {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let caps = vec![None; re.slots()];
+    let mut ctx = Ctx { re, sc, caps, depth: 0, too_deep: false, detail: None, unset: Vec::new() };
+    let r = parse_into(&mut ctx, text, lookup, vars, inherit_out);
+    let unset = core::mem::take(&mut ctx.unset);
+    match r {
+        Ok(v) => (Ok(v), unset),
+        Err(Bad) => (Err(ctx.detail.take()), unset),
     }
 }

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="카톡 대화 정리: 카카오톡 대화 내보내기 파일을 놓으면 사람·기간·낱말로 찾고, 원래 줄 번호와 원본 파일의 SHA-256이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 도구. 붙여 넣은 대화일 수 있는 메시지를 표시해요.">
+<title>카톡 대화 정리 · 안올림</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>카톡 대화 정리</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">카카오톡에서 내보낸 대화 파일을 놓으면 사람·기간·낱말로 찾고, 원래 줄 번호와 원본 확인값이 붙은 증거용 문서로 받을 수 있어요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="step-file" aria-labelledby="h-file">
+    <h2 id="h-file"><span class="num">1</span>대화 파일을 놓으세요</h2>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="대화 파일 고르기 또는 끌어 놓기">
+      <span class="drop-icon" aria-hidden="true">💬</span>
+      <span class="drop-text">카카오톡 '대화 내보내기' 파일(.txt, .csv, .zip)을<br>끌어 놓거나 눌러서 고르세요</span>
+    </div>
+    <input type="file" id="file" accept=".txt,.csv,.zip,text/plain,text/csv,application/zip" hidden>
+    <p class="hint">대화는 어디에도 저장하지 않아요. 창을 닫으면 사라져요. <button type="button" id="sample" class="link">예시 대화로 해 보기</button></p>
+    <details class="howto">
+      <summary>대화 파일은 어떻게 받나요?</summary>
+      <ul>
+        <li><b>PC 카카오톡</b>: 대화방 오른쪽 위 ≡ 메뉴 → <b>대화 내보내기</b> → 저장할 곳 고르기. .txt 파일이 생겨요.</li>
+        <li><b>휴대폰</b>: 대화방 오른쪽 위 ≡ → 아래쪽 톱니(설정) → <b>대화 내보내기</b> → '텍스트만 보내기'로 나에게 보내거나 저장. 사진까지 저장하면 .zip이 생기는데, 그대로 넣어도 돼요.</li>
+      </ul>
+    </details>
+    <p id="file-status" class="status" aria-live="polite"></p>
+    <div id="fileinfo" class="fileinfo" hidden></div>
+  </section>
+
+  <section class="card" id="step-filter" aria-labelledby="h-filter" hidden>
+    <h2 id="h-filter"><span class="num">2</span>찾기·거르기</h2>
+    <div class="filters">
+      <label class="field wide" for="q"><span>낱말 <span class="muted">(여러 낱말은 모두 든 메시지, "따옴표"로 묶으면 붙은 말)</span></span>
+        <input type="search" id="q" placeholder="예: 회비 입금" autocomplete="off">
+      </label>
+      <label class="field" for="from"><span>이날부터</span><input type="date" id="from"></label>
+      <label class="field" for="to"><span>이날까지</span><input type="date" id="to"></label>
+      <label class="field" for="context"><span>찾은 메시지 앞뒤</span>
+        <select id="context">
+          <option value="0">함께 보지 않기</option>
+          <option value="1">1건씩 함께</option>
+          <option value="2">2건씩 함께</option>
+          <option value="3">3건씩 함께</option>
+          <option value="5">5건씩 함께</option>
+        </select>
+      </label>
+    </div>
+    <fieldset class="opts" id="people-box">
+      <legend>보낸 사람 <span class="muted">(고르지 않으면 모두)</span></legend>
+      <div id="people" class="chips"></div>
+    </fieldset>
+    <fieldset class="opts" id="kinds-box">
+      <legend>종류 <span class="muted">(고르지 않으면 모두)</span></legend>
+      <div id="kinds" class="chips"></div>
+    </fieldset>
+    <div class="actions">
+      <label class="check"><input type="checkbox" id="doubt"> 확인이 필요한 메시지만 <span id="doubt-n" class="muted"></span></label>
+      <button type="button" id="reset" class="link">조건 모두 지우기</button>
+    </div>
+  </section>
+
+  <section class="card" id="step-result" aria-labelledby="h-result" hidden>
+    <h2 id="h-result"><span class="num">3</span>찾은 대화</h2>
+    <p id="summary" class="summary" aria-live="polite"></p>
+    <ul id="notes" class="notes"></ul>
+    <div class="tabs" role="tablist" aria-label="보기 고르기">
+      <button type="button" role="tab" id="tab-list" aria-selected="true" aria-controls="view-list">대화</button>
+      <button type="button" role="tab" id="tab-stats" aria-selected="false" aria-controls="view-stats">참여도</button>
+    </div>
+    <div id="view-list" role="tabpanel" aria-labelledby="tab-list">
+      <div class="tablewrap" tabindex="0" aria-label="찾은 대화 표"><table id="result" class="result"></table></div>
+      <div class="more-row"><button type="button" id="more" hidden>더 보기</button><span id="shown" class="muted"></span></div>
+    </div>
+    <div id="view-stats" role="tabpanel" aria-labelledby="tab-stats" hidden>
+      <p class="hint">찾은 메시지 기준이에요 (들어옴·나감 같은 알림 줄은 빼고 셌어요). 이름을 누르면 그 사람 것만 봐요.</p>
+      <h3>사람별 메시지 수</h3>
+      <div id="by-person" class="bars"></div>
+      <h3 id="h-time">날짜별 메시지 수</h3>
+      <div id="by-time" class="cols" role="img"></div>
+      <p id="time-range" class="axis muted"></p>
+      <h3>시간대별 메시지 수</h3>
+      <div id="by-hour" class="cols hours" role="img"></div>
+      <p class="axis muted"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>23시</span></p>
+    </div>
+  </section>
+
+  <section class="card" id="step-save" aria-labelledby="h-save" hidden>
+    <h2 id="h-save"><span class="num">4</span>증거용으로 받기</h2>
+    <p class="muted">찾은 대화를 원래 줄 번호와 함께 담아요. 맨 위에 원본 파일의 확인값(SHA-256)과 만든 시각이 들어가서, 나중에 원본이 바뀌지 않았는지 대조할 수 있어요. 확인이 필요한 메시지는 노랗게 칠하고 원본에서 볼 줄 번호를 적어요.</p>
+    <fieldset class="opts" id="mask-box">
+      <legend>가리기 <span class="muted">(받는 문서와 화면에 적용)</span></legend>
+      <div id="mask-people" class="chips"></div>
+      <label class="check"><input type="checkbox" id="mask-pii"> 전화번호·주민등록번호·계좌번호·이메일도 가리기</label>
+    </fieldset>
+    <div class="actions">
+      <button type="button" id="dl-html" class="primary">인쇄용 문서 받기 (.html)</button>
+      <button type="button" id="dl-xlsx">엑셀로 받기 (.xlsx)</button>
+      <span id="save-status" class="status" aria-live="polite"></span>
+    </div>
+    <p class="hint">인쇄용 문서는 브라우저로 열어 인쇄(Ctrl+P)하거나 PDF로 저장하세요. <b>원본 대화 파일도 꼭 함께 보관하세요.</b> 이 도구는 법적 효력이나 증거 능력을 판단하지 않아요.</p>
+  </section>
+
+  <details class="card more">
+    <summary>자세히: 어떻게 정리하나요</summary>
+    <h3>원본 확인값 (SHA-256)</h3>
+    <p>파일 내용으로 계산한 64자리 값이에요. 글자 하나만 바뀌어도 완전히 달라져요. 받은 문서의 값과 원본 파일의 값이 같으면 문서를 만든 뒤 원본이 바뀌지 않은 거예요. 윈도우는 명령 프롬프트에서 <code>certutil -hashfile "파일 이름" SHA256</code>, 맥은 터미널에서 <code>shasum -a 256 "파일 이름"</code>으로 직접 확인할 수 있어요.</p>
+    <h3>확인이 필요한 메시지</h3>
+    <p>카카오톡 내보내기 파일에는 '여기부터 붙여 넣은 글'이라는 표시가 없어요. 그래서 누가 메시지 안에 다른 대화를 붙여 넣으면 그 줄은 진짜 메시지와 글자까지 똑같아 보여요. 이 도구는 그런 줄을 골라 지우지 않고, 시각이 앞 메시지보다 이르거나, 줄 안의 날짜가 날짜 줄과 다르거나, 그때까지 없던 이름이 갑자기 나오는 등 의심스러운 점이 있으면 <b class="t-doubt">확인 필요</b>로 표시만 해요. 원본 파일에서 그 줄 번호를 직접 확인하세요.</p>
+    <h3>읽는 파일</h3>
+    <p>PC(윈도우)·맥·안드로이드·아이폰에서 내보낸 .txt와 .csv(카카오톡 언어가 한국어든 영어든), 휴대폰이 사진과 함께 저장한 .zip을 읽어요. 옛 한글 형식(CP949)이나 UTF-16으로 저장된 파일도 읽어요. 줄마다 원래 줄 번호를 기억해 두었다가 문서에 그대로 적어요.</p>
+    <h3>가리기</h3>
+    <p>고른 사람의 이름을 보낸 사람 칸, 메시지 안, 들어옴·나감 알림, 대화방 이름, 파일 이름에서 [이름_1]처럼 바꿔요. 세 글자 한글 이름은 성을 뺀 이름(예: 민수)도 가려요. 별명이나 줄임말까지는 찾지 못하니, 문서를 건네기 전에 한 번 훑어보세요.</p>
+    <h3>어떻게 동작하나요</h3>
+    <p>이 페이지 하나에 정리 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 고른 파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요. 엔진과 검증 기록은 오픈소스(proofworks의 chatlog)로 공개되어 있어요.</p>
+  </details>
+</main>
+
+<footer class="wrap foot">안올림 · 카톡 대화 정리 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

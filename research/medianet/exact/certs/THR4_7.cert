@@ -1,0 +1,22 @@
+# THR_4^7 exact monotone (AND/OR, fan-in 2) circuit size: maj_cnf.py -k 4 --restrict table7_s15.txt --rdepth 2 --structural
+# restriction table table7_s15.txt sha256 3e8fc26d7140d24d
+# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+1  UNSAT  0.01  0.06  dc90a9cd1b199912  96aa510ab817384d  s VERIFIED
+2  UNSAT  0.00  0.06  ea69f9e2f595773a  a0986fc2103505aa  s VERIFIED
+3  UNSAT  0.00  0.07  6a4685939d3ae2ba  16f21e2544c770ce  s VERIFIED
+4  UNSAT  0.01  0.06  8c66f719a63f5c4d  aaf60bb841af3f0f  s VERIFIED
+5  UNSAT  0.01  0.07  05d6ab2118afd590  0e7265d135891ad5  s VERIFIED
+6  UNSAT  0.01  0.08  d3b08b5942c0dddb  b526f7ed06b16838  s VERIFIED
+7  UNSAT  0.01  0.08  3d3be2095de6f224  355b52c0529bd9df  s VERIFIED
+8  UNSAT  0.01  0.08  b2c421b3178e51b0  3e97c1325ca9c449  s VERIFIED
+9  UNSAT  0.01  0.08  43e8b928ec859887  8817c7536a89ba69  s VERIFIED
+10  UNSAT  0.01  0.12  c66c2fa570d42c2d  587ba47e3b2f73f8  s VERIFIED
+11  UNSAT  0.01  0.13  99eec7a2f8f1cc7a  47db02572ad82f14  s VERIFIED
+12  UNSAT  0.02  0.15  01de7beaba08af67  aa4f0cff011500a9  s VERIFIED
+13  UNSAT  0.02  0.16  1e508ae515710a4a  24b8e03630569f22  s VERIFIED
+14  UNSAT  0.02  0.18  13ad15a21acebeb7  5276e4d0fa7b8803  s VERIFIED
+15  UNSAT  0.03  0.22  c332aec78a0560b5  80cd5e424df989cd  s VERIFIED
+16  UNSAT  0.03  0.29  96b4148f6bad7769  e86576a8a3ba2996  s VERIFIED
+17  UNSAT  1.18  9.57  aec4452d47d1eac8  552aae6f76d65d47  s VERIFIED
+18  UNSAT  45547s  -  7665f624e0714401  cubes  VERIFIED THR4_7_g18_r2s_d3.cert
+THR_4^7: lower bound 19 (h = 1..18 refuted)

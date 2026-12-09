@@ -83,7 +83,7 @@ fn check_report_matches_the_record_and_fails() {
     let report = out(&o);
     no_secret_in(&report, &pairs);
     assert!(
-        err(&o).contains("진짜형 8건, 검증 불가 20건, 예시·변조 11건 → 실패"),
+        err(&o).contains("진짜형 6건, 검증 불가 22건, 예시·변조 11건 → 실패"),
         "{}",
         err(&o)
     );
@@ -147,7 +147,7 @@ fn check_fails_only_on_real_form() {
     let o = run(&dir, &["--check", "-"], &env);
     assert_eq!(code(&o), 1);
     assert!(
-        out(&o).starts_with("-:3:29: 검증 불가 주소 속 비밀번호 ********"),
+        out(&o).starts_with("-:3:29: 검증 불가 DB 접속 비밀번호 ********"),
         "{}",
         out(&o)
     );
@@ -160,16 +160,34 @@ fn check_json_counts_and_skips_binary_files() {
     let o = run(&dir, &["--check", "--json", "."], b"");
     assert_eq!(code(&o), 1);
     no_secret_in(&out(&o), &pairs);
-    let j = json::parse(&out(&o)).unwrap();
-    let c = j.get("counts").unwrap();
-    let n = |k| c.get(k).and_then(Json::as_usize).unwrap();
-    assert_eq!((n("valid"), n("unverifiable"), n("invalid")), (8, 20, 11));
-    assert_eq!(j.get("failed").and_then(Json::as_bool), Some(true));
-    let files = j.get("files").unwrap().as_arr().unwrap();
+    // One JSON line per file with secrets (CLI.md).
+    let text = out(&o);
+    let files: Vec<Json> = text.lines().map(|l| json::parse(l).unwrap()).collect();
     assert_eq!(files.len(), 6);
-    let f0 = &files[0].get("findings").unwrap().as_arr().unwrap()[0];
+    assert!(
+        files
+            .iter()
+            .any(|f| f.get("ok").and_then(Json::as_bool) == Some(false))
+    );
+    let all: Vec<&Json> = files
+        .iter()
+        .flat_map(|f| f.get("findings").unwrap().as_arr().unwrap())
+        .collect();
+    let n = |sev| {
+        all.iter()
+            .filter(|x| x.get("severity").and_then(Json::as_str) == Some(sev))
+            .count()
+    };
+    assert_eq!((n("high"), n("medium"), n("low")), (6, 22, 11));
+    let f0 = files[0].get("findings").unwrap().as_arr().unwrap()[0].clone();
+    assert!(
+        f0.get("rule")
+            .and_then(Json::as_str)
+            .unwrap()
+            .starts_with("secretmask/")
+    );
     assert_eq!(f0.get("line").and_then(Json::as_usize), Some(1));
-    assert_eq!(f0.get("kind").and_then(Json::as_str), Some("url-password"));
+    assert_eq!(f0.get("kind").and_then(Json::as_str), Some("url_password"));
     assert!(err(&o).contains("이진 파일 1개 건너뜀"), "{}", err(&o));
 }
 

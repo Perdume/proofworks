@@ -1,0 +1,24 @@
+[package]
+name = "surveystat"
+version = "0.1.0"
+description = "Survey answers into tables: question kinds guessed with a reason, checkbox answers split by options learned from the answers (options with commas, typed 기타 answers kept apart), counts and shares, means, cross tables by a group question, grid tables, free answers; zero dependencies, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/surveystat"
+publish = false
+keywords = ["survey", "google-forms", "crosstab", "korean", "no_std"]
+categories = ["text-processing", "no-std", "wasm"]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "surveystat"
+path = "src/main.rs"
+required-features = ["std"]

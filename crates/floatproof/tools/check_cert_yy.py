@@ -7,7 +7,7 @@ yy_double.c's f64_bin_to_dec from c_numconv_benchmark bdacf33) is
 transcribed again from the C sources with Python integers; the reference
 (`shortest`) and the modular counting (`count`, `solutions`) are the ones of
 tools/check_cert.py, which are themselves independent of the crate. The
-derivation follows PROOF.md section 10; the script prints the certificate text
+derivation follows PROOF.md section 13; the script prints the certificate text
 and compares it byte for byte with the stored files.
 
 usage: check_cert_yy.py PROOFS_DIR [--jobs N]
@@ -412,14 +412,24 @@ def section(args):
     return head + "".join(l + "\n" for l in body), fails, sigs, classes, class_sigs, gaps
 
 
-def derive(name, jobs):
+def plan_of(name):
     F, sb, off, maxraw, kind = TARGETS[name]
-    plan = [(name, 1, 1, (1 << sb) - 1, "sub")] + [(name, r, (1 << sb) + 1, (1 << (sb + 1)) - 1, str(r)) for r in range(1, maxraw + 1)]
-    with Pool(jobs) as pool:
-        parts = pool.map(section, plan, chunksize=8)
+    return [(name, 1, 1, (1 << sb) - 1, "sub")] + [(name, r, (1 << sb) + 1, (1 << (sb + 1)) - 1, str(r)) for r in range(1, maxraw + 1)]
+
+
+def power_of_two(arg):
+    name, raw = arg
+    F, sb, off, maxraw, kind = TARGETS[name]
+    want = shortest(1 << sb, raw - off, raw > 1)
+    got, defect = model_dec(name, raw << sb)
+    return want, got != want or defect
+
+
+def assemble(name, parts, powers):
+    F, sb, off, maxraw, kind = TARGETS[name]
     text = HEADERS[name] + (
         "# Derived by `floatproof yy-cert gen`; re-derived by `floatproof yy-cert check` and\n"
-        "# independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 10):\n"
+        "# independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 13):\n"
         "#   E tag ...  one binade (tag = raw exponent, or `sub` for subnormals) and its constants\n"
         "#   S tag sig digits'e'exp   a significand near a decision cut or fallback region, checked one by one\n"
         "#   K tag y= first= count= ...  a residue class settled together (/f fast path, /s Schubfach, /y yy full path)\n"
@@ -432,24 +442,33 @@ def derive(name, jobs):
         classes += c
         class_sigs += cs
         gaps += g
-    for raw in range(1, maxraw + 1):
-        want = shortest(1 << sb, raw - off, raw > 1)
-        got, defect = model_dec(name, raw << sb)
+    for raw, (want, bad) in enumerate(powers, start=1):
         text += f"I {raw} {want[0]}e{want[1]}\n"
-        if got != want or defect:
+        if bad:
             fails.append(f"power of two raw {raw}")
-    summary = (f"{name}: {len(plan)} sections, {gaps} gap evaluations x 2 parities, {sigs} boundary significands checked one by one, "
+    summary = (f"{name}: {len(parts)} sections, {gaps} gap evaluations x 2 parities, {sigs} boundary significands checked one by one, "
                f"{classes} residue classes covering {class_sigs} significands, {maxraw} powers of two, {len(fails)} failures")
     text += f"T {summary}\n"
     return text, fails, summary
+
+
+def derive_all(names, jobs):
+    """All targets' sections and powers of two go through one worker pool."""
+    plans = {n: plan_of(n) for n in names}
+    pows = {n: [(n, raw) for raw in range(1, TARGETS[n][3] + 1)] for n in names}
+    with Pool(jobs) as pool:
+        sec = {n: pool.map_async(section, plans[n], chunksize=4) for n in names}
+        pw = {n: pool.map_async(power_of_two, pows[n], chunksize=64) for n in names}
+        return {n: assemble(n, sec[n].get(), pw[n].get()) for n in names}
 
 
 if __name__ == "__main__":
     d = sys.argv[1] if len(sys.argv) > 1 else "proofs"
     jobs = int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else 4
     ok = True
+    derived = derive_all(ORDER, jobs)
     for name in ORDER:
-        text, fails, summary = derive(name, jobs)
+        text, fails, summary = derived[name]
         fn = f"{name}.cert"
         stored = open(f"{d}/{fn}").read()
         same = text == stored

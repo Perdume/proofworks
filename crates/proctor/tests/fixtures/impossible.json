@@ -1,0 +1,927 @@
+{
+ "title": "빠듯고등학교 2학기 기말고사(연수 주간)",
+ "year": 2026,
+ "exams": [
+  {
+   "day": "2026-12-14",
+   "period": 1,
+   "grade": 1,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 1,
+   "grade": 2,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 1,
+   "grade": 3,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 2,
+   "grade": 1,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 2,
+   "grade": 2,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 2,
+   "grade": 3,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 3,
+   "grade": 1,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 3,
+   "grade": 2,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 3,
+   "grade": 3,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 1,
+   "grade": 1,
+   "subject": "사회"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 1,
+   "grade": 2,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 2,
+   "grade": 1,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 2,
+   "grade": 2,
+   "subject": "사회"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 2,
+   "grade": 3,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 3,
+   "grade": 1,
+   "subject": "한국사"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 3,
+   "grade": 2,
+   "subject": "제2외국어"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 3,
+   "grade": 3,
+   "subject": "사회"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 1,
+   "grade": 1,
+   "subject": "정보"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 1,
+   "grade": 2,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 1,
+   "grade": 3,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 2,
+   "grade": 1,
+   "subject": "기술가정"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 2,
+   "grade": 2,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 3,
+   "grade": 1,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 3,
+   "grade": 2,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 3,
+   "grade": 3,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 1,
+   "grade": 1,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 1,
+   "grade": 2,
+   "subject": "한문"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 1,
+   "grade": 3,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 2,
+   "grade": 1,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 2,
+   "grade": 2,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 3,
+   "grade": 1,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 3,
+   "grade": 3,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-18",
+   "period": 1,
+   "grade": 1,
+   "subject": "사회"
+  },
+  {
+   "day": "2026-12-18",
+   "period": 1,
+   "grade": 2,
+   "subject": "사회"
+  }
+ ],
+ "times": {
+  "1": [
+   "09:00",
+   "09:50"
+  ],
+  "2": [
+   "10:10",
+   "11:00"
+  ],
+  "3": [
+   "11:20",
+   "12:10"
+  ],
+  "4": [
+   "13:00",
+   "13:50"
+  ]
+ },
+ "rooms": [
+  {
+   "name": "1-1",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "1-2",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "1-3",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "1-4",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "1-5",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "1-6",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "1-7",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "1-8",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "1-9",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "1-10",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 1
+  },
+  {
+   "name": "2-1",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-2",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-3",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-4",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-5",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-6",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-7",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-8",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-9",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-10",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-1",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-2",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-3",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-4",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-5",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-6",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-7",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-8",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-9",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-10",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  }
+ ],
+ "halls": [
+  {
+   "name": "1층 복도",
+   "grades": [
+    1
+   ],
+   "count": 1
+  },
+  {
+   "name": "2층 복도",
+   "grades": [
+    2
+   ],
+   "count": 1
+  },
+  {
+   "name": "3층 복도",
+   "grades": [
+    3
+   ],
+   "count": 1
+  }
+ ],
+ "teachers": [
+  {
+   "name": "송서윤",
+   "subjects": [
+    "국어"
+   ],
+   "homeroom": "1-7",
+   "reduce": 50
+  },
+  {
+   "name": "최선영",
+   "subjects": [
+    "국어"
+   ]
+  },
+  {
+   "name": "선채원",
+   "subjects": [
+    "국어"
+   ],
+   "off": [
+    "12/15"
+   ]
+  },
+  {
+   "name": "황윤희",
+   "subjects": [
+    "국어"
+   ],
+   "homeroom": "1-5",
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "채하은",
+   "subjects": [
+    "국어"
+   ]
+  },
+  {
+   "name": "남지유",
+   "subjects": [
+    "국어"
+   ],
+   "homeroom": "1-8",
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "조민재",
+   "subjects": [
+    "국어"
+   ]
+  },
+  {
+   "name": "국채원",
+   "subjects": [
+    "국어"
+   ]
+  },
+  {
+   "name": "육정민",
+   "subjects": [
+    "국어"
+   ],
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "도다인",
+   "subjects": [
+    "국어"
+   ],
+   "homeroom": "2-1",
+   "off": [
+    "12/16 1,2교시"
+   ]
+  },
+  {
+   "name": "조상훈",
+   "subjects": [
+    "수학"
+   ],
+   "homeroom": "2-2"
+  },
+  {
+   "name": "박은정",
+   "subjects": [
+    "수학"
+   ],
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "곽하린",
+   "subjects": [
+    "수학"
+   ],
+   "reduce": 30
+  },
+  {
+   "name": "여건우",
+   "subjects": [
+    "수학"
+   ]
+  },
+  {
+   "name": "양지아",
+   "subjects": [
+    "수학"
+   ],
+   "homeroom": "2-9",
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "모혜진",
+   "subjects": [
+    "수학"
+   ]
+  },
+  {
+   "name": "맹유나",
+   "subjects": [
+    "수학"
+   ],
+   "off": [
+    "12/14"
+   ]
+  },
+  {
+   "name": "나선영",
+   "subjects": [
+    "수학"
+   ]
+  },
+  {
+   "name": "지우진",
+   "subjects": [
+    "수학"
+   ],
+   "homeroom": "2-3"
+  },
+  {
+   "name": "양예린",
+   "subjects": [
+    "수학"
+   ],
+   "homeroom": "3-8",
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "민보람",
+   "subjects": [
+    "수학"
+   ],
+   "homeroom": "3-3"
+  },
+  {
+   "name": "기수아",
+   "subjects": [
+    "영어"
+   ]
+  },
+  {
+   "name": "차지유",
+   "subjects": [
+    "영어"
+   ]
+  },
+  {
+   "name": "양수빈",
+   "subjects": [
+    "영어"
+   ],
+   "homeroom": "1-1",
+   "off": [
+    "12/17 3교시"
+   ]
+  },
+  {
+   "name": "조은서",
+   "subjects": [
+    "영어"
+   ],
+   "homeroom": "1-6"
+  },
+  {
+   "name": "금지호",
+   "subjects": [
+    "영어"
+   ],
+   "reduce": 100
+  },
+  {
+   "name": "여우진",
+   "subjects": [
+    "영어"
+   ],
+   "homeroom": "3-10"
+  },
+  {
+   "name": "명준서",
+   "subjects": [
+    "영어"
+   ],
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "반정우",
+   "subjects": [
+    "영어"
+   ],
+   "homeroom": "1-2"
+  },
+  {
+   "name": "함태희",
+   "subjects": [
+    "영어"
+   ],
+   "homeroom": "3-1"
+  },
+  {
+   "name": "양하린",
+   "subjects": [
+    "영어"
+   ],
+   "off": [
+    "12/18"
+   ]
+  },
+  {
+   "name": "맹소율",
+   "subjects": [
+    "사회"
+   ]
+  },
+  {
+   "name": "함은정",
+   "subjects": [
+    "사회"
+   ],
+   "homeroom": "1-10"
+  },
+  {
+   "name": "최하린",
+   "subjects": [
+    "사회"
+   ],
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "제진우",
+   "subjects": [
+    "사회"
+   ]
+  },
+  {
+   "name": "인영호",
+   "subjects": [
+    "사회"
+   ],
+   "homeroom": "2-7"
+  },
+  {
+   "name": "왕수빈",
+   "subjects": [
+    "사회"
+   ],
+   "homeroom": "2-5"
+  },
+  {
+   "name": "오하은",
+   "subjects": [
+    "사회"
+   ]
+  },
+  {
+   "name": "석태윤",
+   "subjects": [
+    "사회"
+   ],
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "서수빈",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "3-2"
+  },
+  {
+   "name": "변유나",
+   "subjects": [
+    "과학"
+   ]
+  },
+  {
+   "name": "배성민",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "3-6",
+   "off": [
+    "12/16"
+   ]
+  },
+  {
+   "name": "심예린",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "1-3"
+  },
+  {
+   "name": "김시우",
+   "subjects": [
+    "과학"
+   ]
+  },
+  {
+   "name": "설건우",
+   "subjects": [
+    "과학"
+   ]
+  },
+  {
+   "name": "고서연",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "2-4"
+  },
+  {
+   "name": "옥승현",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "3-4"
+  },
+  {
+   "name": "채채원",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "2-6"
+  },
+  {
+   "name": "지태윤",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "1-9"
+  },
+  {
+   "name": "용건우",
+   "subjects": [
+    "한국사"
+   ]
+  },
+  {
+   "name": "석지호",
+   "subjects": [
+    "한국사"
+   ]
+  },
+  {
+   "name": "장영호",
+   "subjects": [
+    "체육"
+   ],
+   "homeroom": "3-7"
+  },
+  {
+   "name": "송보람",
+   "subjects": [
+    "체육"
+   ]
+  },
+  {
+   "name": "배보람",
+   "subjects": [
+    "체육"
+   ]
+  },
+  {
+   "name": "서유나",
+   "subjects": [
+    "체육"
+   ]
+  },
+  {
+   "name": "손정우",
+   "subjects": [
+    "체육"
+   ]
+  },
+  {
+   "name": "황수아",
+   "subjects": [
+    "체육"
+   ]
+  },
+  {
+   "name": "탁가은",
+   "subjects": [
+    "음악"
+   ]
+  },
+  {
+   "name": "강지아",
+   "subjects": [
+    "미술"
+   ]
+  },
+  {
+   "name": "표다인",
+   "subjects": [
+    "미술"
+   ],
+   "homeroom": "3-9"
+  },
+  {
+   "name": "왕예준",
+   "subjects": [
+    "기술가정"
+   ],
+   "homeroom": "2-10"
+  },
+  {
+   "name": "모준서",
+   "subjects": [
+    "기술가정"
+   ]
+  },
+  {
+   "name": "길재윤",
+   "subjects": [
+    "정보"
+   ],
+   "homeroom": "3-5"
+  },
+  {
+   "name": "장보람",
+   "subjects": [
+    "정보"
+   ],
+   "homeroom": "1-4"
+  },
+  {
+   "name": "원지아",
+   "subjects": [
+    "제2외국어"
+   ]
+  },
+  {
+   "name": "어우진",
+   "subjects": [
+    "제2외국어"
+   ]
+  },
+  {
+   "name": "황서연",
+   "subjects": [
+    "한문"
+   ],
+   "homeroom": "2-8"
+  },
+  {
+   "name": "양성민",
+   "subjects": [
+    "진로"
+   ]
+  }
+ ],
+ "rules": {
+  "own_subject": "grade",
+  "homeroom": true,
+  "max_per_day": 2,
+  "max_consecutive": 2
+ }
+}

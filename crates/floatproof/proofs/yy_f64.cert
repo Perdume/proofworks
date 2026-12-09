@@ -1,6 +1,6 @@
 # floatproof certificate v1: yy_double.c f64_bin_to_dec (c_numconv_benchmark bdacf33, yy fast + full path)
 # Derived by `floatproof yy-cert gen`; re-derived by `floatproof yy-cert check` and
-# independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 10):
+# independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 13):
 #   E tag ...  one binade (tag = raw exponent, or `sub` for subnormals) and its constants
 #   S tag sig digits'e'exp   a significand near a decision cut or fallback region, checked one by one
 #   K tag y= first= count= ...  a residue class settled together (/f fast path, /s Schubfach, /y yy full path)

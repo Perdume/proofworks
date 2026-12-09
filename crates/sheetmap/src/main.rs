@@ -5,6 +5,9 @@ use sheetmap::{PhoneStyle, Recipe, RecipeError, Table, date, explain, number, ph
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const HELP: &str = "sheetmap: 표 하나를 다른 양식으로 바꾸는 레시피 실행기
 
 사용법:
@@ -18,6 +21,8 @@ const HELP: &str = "sheetmap: 표 하나를 다른 양식으로 바꾸는 레시
   sheetmap fmt 레시피.json        레시피를 정해진 순서의 JSON 한 줄로 다시 쓴다.
   sheetmap value 종류 값...       값 하나를 정리해 본다. 종류: phone, phone-digits,
       zip5, number, date [--from 형식]... [--to 형식](기본 YYYY-MM-DD)
+  -h, --help        이 도움말
+  -V, --version     버전 (레시피 형식 버전은 sheetmap check가 보여 준다)
 
 종료 코드: 0 성공, 1 --strict에서 정리 못 한 값 있음, 2 잘못된 입력·레시피.
 ";
@@ -273,9 +278,10 @@ fn cmd_value(args: &[String]) -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(HELP);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(cmd) = args.first() else {
-        print!("{HELP}");
+        eprint!("{HELP}");
         return ExitCode::from(2);
     };
     let rest = &args[1..];
@@ -309,10 +315,6 @@ fn main() -> ExitCode {
         "value" => cmd_value(rest),
         "help" | "-h" | "--help" => {
             print!("{HELP}");
-            ExitCode::SUCCESS
-        }
-        "--version" | "-V" => {
-            println!("sheetmap {} (recipe version {})", env!("CARGO_PKG_VERSION"), sheetmap::VERSION);
             ExitCode::SUCCESS
         }
         other => fail(format!("모르는 명령 '{other}'. sheetmap help를 보세요.")),
