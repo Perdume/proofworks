@@ -597,7 +597,7 @@ fn build(
     let mut notes = Vec::new();
     if graph.bundle_fallbacks > 0 {
         notes.push(format!(
-            "bundled-dependency membership of {} packages is the lockfile's own flag: npm's search for it \
+            "bundled-dependency membership of {} packages is the lockfile's own flag: the search for it \
              exceeded {} steps",
             graph.bundle_fallbacks,
             arborist::BUNDLE_BUDGET
