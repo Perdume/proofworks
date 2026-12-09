@@ -83,7 +83,7 @@ matches `blob:`, `data:` or `filesystem:` URLs.
   for `<base>` or form targets.
 - **Which URL a policy sees depends on the load** (the CSP3 text checks the
   request once, after the upgrade):
-  - subresources (scripts, styles, images, fonts, media, workers,
+  - subresources (scripts, styles, images, fonts, workers,
     `XMLHttpRequest`, `EventSource`, `<object>` images): report-only policies
     see the URL as written, enforced policies the upgraded URL (Blink checks
     report-only policies in `ResourceFetcher::PrepareRequest`, before the
@@ -93,7 +93,8 @@ matches `blob:`, `data:` or `filesystem:` URLs.
     written first (FetchManager), which can block outright, so `connect-src
     https://api.example` blocks `fetch("http://api.example/")` even with
     `upgrade-insecure-requests`; then the enforced policies see the upgraded
-    URL;
+    URL. `<audio>`/`<video>` are checked the same way (`check_request` does
+    it for media);
   - frame navigations: report-only policies see the URL as written,
     enforced policies the upgraded URL, and when the navigation goes ahead
     report-only policies see the upgraded URL as well.
