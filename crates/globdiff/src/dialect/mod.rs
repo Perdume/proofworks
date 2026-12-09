@@ -4,7 +4,9 @@
 
 pub mod bash;
 pub mod braces;
+pub mod codeowners;
 pub mod editorconfig;
+pub mod gha;
 pub mod gitignore;
 pub mod minimatch;
 pub mod minimatch11;
@@ -16,7 +18,9 @@ use crate::{Dialect, Options, PatternError};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListRule {
     /// The last pattern that matches decides; `!pattern` re-includes
-    /// (gitignore, and `.dockerignore`, `.prettierignore` and the like).
+    /// (gitignore, and `.dockerignore`, `.prettierignore` and the like;
+    /// GitHub Actions filter lists; CODEOWNERS, where a line without owners
+    /// unowns).
     LastMatchWins,
     /// Each pattern stands alone and a path is selected when any of them
     /// matches (an array given to picomatch or micromatch, `files` lists,
@@ -122,6 +126,24 @@ pub static TABLE: &[Row] = &[
         options: &[],
         list: ListRule::AnyMatches,
         matches: editorconfig::matches,
+    },
+    Row {
+        dialect: Dialect::GithubActions,
+        id: "gha",
+        name: "GitHub Actions filter",
+        used_by: "on.push/pull_request paths, paths-ignore, branches, tags (and workflow_run branches)",
+        options: &[],
+        list: ListRule::LastMatchWins,
+        matches: gha::matches,
+    },
+    Row {
+        dialect: Dialect::Codeowners,
+        id: "codeowners",
+        name: "CODEOWNERS (GitHub)",
+        used_by: ".github/CODEOWNERS, CODEOWNERS, docs/CODEOWNERS on GitHub",
+        options: &[],
+        list: ListRule::LastMatchWins,
+        matches: codeowners::matches,
     },
 ];
 

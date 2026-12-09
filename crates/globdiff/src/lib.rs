@@ -9,7 +9,9 @@
 //! expressions they build run on a JavaScript-compatible engine,
 //! [`jsre`]), bash, git and EditorConfig come from the workspace's
 //! conformance-tested ports (`ignorespec`, `ecfg`). Each dialect is checked
-//! against the real program on a recorded corpus (`tests/corpus.rs`).
+//! against the real program on a recorded corpus (`tests/corpus.rs`); the
+//! GitHub Actions filters and CODEOWNERS against github.com itself
+//! (`tests/github.rs`).
 //!
 //! ```
 //! use globdiff::{compare, matches, Dialect, Options};
@@ -21,6 +23,10 @@
 //! // minimatch 9/10 throw on this pattern (an invalid escape in a `u` RegExp)
 //! assert!(matches(Dialect::Minimatch10, "[[:alpha:]]#", "a#", &o).is_err());
 //! assert_eq!(matches(Dialect::Minimatch11, "[[:alpha:]]#", "a#", &o), Ok(true));
+//! // GitHub Actions `paths:`: `**/` may match nothing before the name
+//! assert_eq!(matches(Dialect::GithubActions, "**/README.md", "xREADME.md", &o), Ok(true));
+//! let paths = ["sub-project/**".to_string(), "!sub-project/docs/**".to_string()];
+//! assert_eq!(globdiff::dialect::gha::triggers(&paths, false, &["sub-project/docs/a.md"]), Ok(false));
 //! let all = compare("*.JS", "a.js", &Options { nocase: true, ..o });
 //! assert!(all.iter().all(|(d, r)| *r == Ok(true) || !globdiff::dialect::row(*d).options.contains(&"nocase")));
 //! ```
@@ -68,6 +74,11 @@ pub enum Dialect {
     Gitignore,
     /// An EditorConfig section name.
     EditorConfig,
+    /// A GitHub Actions `paths`/`branches`/`tags` filter pattern (recorded
+    /// on github.com, 2026-12).
+    GithubActions,
+    /// A CODEOWNERS pattern (GitHub's reading).
+    Codeowners,
 }
 
 impl Dialect {

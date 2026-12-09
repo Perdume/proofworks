@@ -468,7 +468,24 @@ recipe() {
     run research/round24/ec python3 -I gen.py
     ;;
   globdiff)
+    # GitHub Actions filters and CODEOWNERS: the oracle is github.com itself
+    # (research/globdiff/github/README.md). Offline: the corpora are rebuilt
+    # from the stored REST API answers in raw/, the Go-regexp model (Go
+    # stdlib) must agree with every recorded answer, and it re-derives
+    # github-model.txt.
     need_python
+    need_go
+    stage research/globdiff/github
+    expect crates/globdiff/tests/corpus/github.txt crates/globdiff/tests/corpus/codeowners.txt \
+      crates/globdiff/tests/corpus/github-model.txt
+    local c=../../../crates/globdiff/tests/corpus
+    runsh research/globdiff/github "python3 -I collect.py build raw/runs.json > $c/github.txt"
+    runsh research/globdiff/github "python3 -I codeowners_probe.py build raw/codeowners-errors.json > $c/codeowners.txt"
+    run research/globdiff/github/model go build -o ghamodel .
+    run research/globdiff/github python3 -I check_model.py model/ghamodel "$c/github.txt"
+    runsh research/globdiff/github "python3 -I gen_model.py model/ghamodel > $c/github-model.txt"
+    ORACLES+=("github.com (recorded workflow runs, research/globdiff/github/raw)")
+    # minimatch, picomatch, bash, git, EditorConfig:
     need_npm
     need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org ftp.gnu.org
     for t in cc make patch; do

@@ -44,3 +44,5 @@ node_modules/
 /research/yamlguard/oracles/src/
 /research/yamlguard/oracles/ref/
 /research/yamlguard/upstream/
+# globdiff GitHub model binary (research/globdiff/github/model)
+/research/globdiff/github/model/ghamodel

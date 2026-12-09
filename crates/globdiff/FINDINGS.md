@@ -231,6 +231,73 @@ The EditorConfig Python core turns the escape `\[` into a bare `[` in the
 regex it builds, so `a\[*` becomes `a[[^/]*` (a class), matches `a[` and not
 `a[b`. Every other tool reads `\[` as a literal `[`.
 
+## GitHub Actions filters (recorded on github.com)
+
+`on.push` / `on.pull_request` `paths`, `paths-ignore`, `branches` and `tags`
+are matched on GitHub's servers, so these answers come from github.com
+itself: one workflow per case, pushed on throwaway branches of this
+repository, and a case matched when GitHub created a run for the push
+(`research/globdiff/github`, 1,247 runs). GitHub checks the pattern with
+rules of its own, turns it into a Go regular expression and lets Go's
+`regexp` search the path with the pattern anchored as `^…$`:
+`*` becomes `[^/]*`, `**` `.*`, `**/` `.*/?`, `?` and `+` stay regex
+quantifiers, `[…]` and `\x` stay regex syntax, and every other character is
+literal. Each row is one recorded answer (the test `findings_github_table`
+checks the table against `tests/corpus/github.txt`); on the rows marked †
+none of the other tools in this crate (minimatch, picomatch, bash,
+gitignore, EditorConfig) gives GitHub's answer.
+
+<!-- github-table:begin -->
+| case | filter | patterns | push changes | GitHub | why it matters |
+|---|---|---|---|---|---|
+| q2-ds-readme | paths | `**/README.md` | `xREADME.md` | runs † | `**/` may match nothing *before the name*, not just nothing before a `/` |
+| q2-ds-b | paths | `**/b` | `ab` | runs † | same: `**/b` is "ends in `b`", not "a file named `b`" |
+| q-lead | paths | `?a` | `a` | runs † | a leading `?` makes `^` optional: `?a` matches every path ending in `a` |
+| esc-plain | paths | `a\b` | `a` | runs | `\b` is a regex word boundary, not an escaped `b` (picomatch reads it the same way) |
+| esc-plain | paths | `a\b` | `a\b` | no run | so the backslash never matches itself |
+| re-bs-d | paths | `\d` | `1` | runs | `\d`, `\w`, `\s` are regex classes, ASCII only (picomatch: the same) |
+| re-braces | paths | `{a,b}` | `a` | no run | braces are literal: `*.{js,ts}` matches neither `x.js` nor `x.ts` |
+| re-dot | paths | `a.b` | `axb` | no run | `.` is literal (most regex-converting tools get this right) |
+| lead-slash | paths | `/docs/**` | `docs/README.md` | no run | changed files have no leading `/`: this filter never matches |
+| trail-slash | paths | `docs/` | `docs/README.md` | no run | a trailing `/` matches no file either; write `docs/**` |
+| case-name | paths | `README.MD` | `README.md` | no run | case-sensitive |
+| ignore-neg | paths-ignore | `docs/**` `!docs/hello.md` | `docs/hello.md` | runs | `!` re-includes in `paths-ignore` too (the docs describe it for `paths`) |
+| ignore-neg-first | paths-ignore | `!docs/hello.md` `docs/**` | `docs/hello.md` | no run | the last matching pattern decides, as in `paths` |
+| neg-only | paths | `!README.md` | `src/js/app.js` | no run | a list of only `!` patterns never runs |
+| cls-underscore | paths | `[_]b` | – | refused † | inside `[]` only ASCII letters and digits load |
+| cls-bang | paths | `[!a]b` | – | refused † | so `[!…]` is refused, not negated (`[^a]` negates) |
+| cls-a-Z | paths | `[a-Z]b` | – | refused † | ranges must stay within lower case, upper case or digits |
+| cls-star | paths | `[*]` | – | refused † | |
+| ds-triple | paths | `a/***` | – | refused † | three or more `*` in a row |
+| q-after-star | paths | `a*?` | – | refused † | `?` or `+` right after `*`, `**`, `?` or `+` |
+| esc-trailing | paths | `a\` | – | refused † | a trailing `\` |
+<!-- github-table:end -->
+
+A refused pattern makes the whole workflow file fail to load: the workflow
+runs for nothing, and GitHub reports a workflow-file error instead (in our
+pushes it did not always show even that). What the table does not show: `**` does not match a path
+containing a newline (Go's `.` stops there) while `*` does, `?` and `+`
+apply to a whole character (`xé?` matches `x`), and refs are matched as
+`main` / `v1.2`, without `refs/heads/`. The escapes GitHub accepts are
+exactly those Go's `regexp/syntax` accepts (every `\` + letter and digit was
+pushed), which is how the engine was identified.
+
+Other implementations of the same filters read them differently. From its
+source (`pkg/workflowpattern`, not run here), nektos/act, which Gitea and
+Forgejo Actions use, turns `**/` into `(.+/)?` (so `**/README.md` does not
+match `xREADME.md`), treats `\` as a literal-escape, accepts `[_]`, and
+lets the first matching `paths-ignore` pattern decide.
+
+### CODEOWNERS (GitHub)
+
+GitHub's own syntax check (`GET /repos/{owner}/{repo}/codeowners/errors`,
+62 patterns, `tests/corpus/codeowners.txt`) refuses three `*` in a row, an
+unescaped `[` or `]`, and a `\` before anything but a tab, a space, `#`,
+`[`, `]` or `\`. It accepts many characters the widely used Go
+implementation (hmarr/codeowners, which the `codeowners` crate ports)
+rejects, such as `!`, `~`, `{`, `,` and non-ASCII letters; how GitHub matches
+those is not recorded, so globdiff answers `Unsupported` there.
+
 ## Not in the table
 
 These depend on more than one pattern and one path, or globdiff refuses to
