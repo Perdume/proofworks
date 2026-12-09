@@ -1,0 +1,29 @@
+[package]
+name = "dutyroster"
+version = "0.1.0"
+description = "Next month's shift roster made on this computer: people, shifts, headcounts, forbidden sequences, requests and fairness solved as weighted MaxSAT (satkit), shortfalls listed instead of no answer, hand edits re-checked, printable .xlsx; CLI and WebAssembly"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/dutyroster"
+publish = false
+keywords = ["roster", "scheduling", "maxsat", "nurse", "korean"]
+categories = ["command-line-utilities", "algorithms", "date-and-time"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let the publish
+# dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+satkit = { version = "=0.1.0", path = "../satkit", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+
+[[bin]]
+name = "dutyroster"
+path = "src/bin/dutyroster.rs"

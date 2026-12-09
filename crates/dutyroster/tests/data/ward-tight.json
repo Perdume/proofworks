@@ -1,0 +1,415 @@
+{
+ "start": "2027-01-01",
+ "days": 31,
+ "holidays": [
+  1
+ ],
+ "shifts": [
+  {
+   "code": "D",
+   "name": "낮"
+  },
+  {
+   "code": "E",
+   "name": "저녁"
+  },
+  {
+   "code": "N",
+   "name": "밤",
+   "night": true
+  }
+ ],
+ "off": {
+  "code": "O",
+  "name": "휴무"
+ },
+ "grades": [
+  "신규",
+  "일반",
+  "책임"
+ ],
+ "people": [
+  {
+   "name": "김민지",
+   "grade": 2,
+   "prev": [
+    "D",
+    "D",
+    "O"
+   ]
+  },
+  {
+   "name": "이서연",
+   "grade": 2,
+   "prev": [
+    "D",
+    "D",
+    "O"
+   ]
+  },
+  {
+   "name": "박지우",
+   "grade": 2,
+   "prev": [
+    "D",
+    "D",
+    "O"
+   ]
+  },
+  {
+   "name": "최하은",
+   "grade": 2,
+   "prev": [
+    "E",
+    "E",
+    "E"
+   ]
+  },
+  {
+   "name": "정수빈",
+   "grade": 1,
+   "prev": [
+    "N",
+    "N",
+    "O"
+   ]
+  },
+  {
+   "name": "강예린",
+   "grade": 1,
+   "prev": [
+    "N",
+    "O",
+    "O"
+   ]
+  },
+  {
+   "name": "조다은",
+   "grade": 1,
+   "prev": [
+    "N",
+    "O",
+    "O"
+   ]
+  },
+  {
+   "name": "윤유진",
+   "grade": 1,
+   "prev": [
+    "E",
+    "E",
+    "E"
+   ]
+  },
+  {
+   "name": "장가영",
+   "grade": 1,
+   "prev": [
+    "E",
+    "E",
+    "E"
+   ]
+  },
+  {
+   "name": "임소희",
+   "grade": 1,
+   "prev": [
+    "D",
+    "E",
+    "O"
+   ]
+  },
+  {
+   "name": "한나연",
+   "grade": 1,
+   "prev": [
+    "N",
+    "N",
+    "O"
+   ]
+  },
+  {
+   "name": "오보람",
+   "grade": 1,
+   "prev": [
+    "D",
+    "E",
+    "O"
+   ]
+  },
+  {
+   "name": "서지혜",
+   "grade": 1,
+   "prev": [
+    "D",
+    "D",
+    "O"
+   ]
+  },
+  {
+   "name": "신은지",
+   "grade": 0,
+   "prev": [
+    "D",
+    "E",
+    "O"
+   ]
+  },
+  {
+   "name": "권혜원",
+   "grade": 0,
+   "prev": [
+    "N",
+    "O",
+    "O"
+   ]
+  },
+  {
+   "name": "황슬기",
+   "grade": 0,
+   "cannot": [
+    "N"
+   ],
+   "prev": [
+    "N",
+    "N",
+    "O"
+   ]
+  }
+ ],
+ "cover": {
+  "D": {
+   "min": 4,
+   "max": 5,
+   "weekend_min": 3,
+   "weekend_max": 4
+  },
+  "E": {
+   "min": 4,
+   "max": 5,
+   "weekend_min": 3,
+   "weekend_max": 4
+  },
+  "N": {
+   "min": 3,
+   "max": 3,
+   "weekend_min": 2,
+   "weekend_max": 3
+  }
+ },
+ "skill": [
+  {
+   "shift": "D",
+   "grade": 2,
+   "min": 1
+  },
+  {
+   "shift": "E",
+   "grade": 2,
+   "min": 1
+  },
+  {
+   "shift": "N",
+   "grade": 2,
+   "min": 1
+  }
+ ],
+ "requests": [
+  {
+   "who": 2,
+   "day": 18,
+   "code": "O",
+   "hard": true
+  },
+  {
+   "who": 2,
+   "day": 19,
+   "code": "O",
+   "hard": true
+  },
+  {
+   "who": 2,
+   "day": 20,
+   "code": "O",
+   "hard": true
+  },
+  {
+   "who": 2,
+   "day": 21,
+   "code": "O",
+   "hard": true
+  },
+  {
+   "who": 2,
+   "day": 22,
+   "code": "O",
+   "hard": true
+  },
+  {
+   "who": 9,
+   "day": 4,
+   "code": "O",
+   "hard": true
+  },
+  {
+   "who": 9,
+   "day": 5,
+   "code": "O",
+   "hard": true
+  },
+  {
+   "who": 9,
+   "day": 6,
+   "code": "O",
+   "hard": true
+  },
+  {
+   "who": 13,
+   "day": 21,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 12,
+   "day": 26,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 11,
+   "day": 18,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 14,
+   "day": 17,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 8,
+   "day": 29,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 1,
+   "day": 28,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 0,
+   "day": 12,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 14,
+   "day": 30,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 10,
+   "day": 30,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 12,
+   "day": 14,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 5,
+   "day": 18,
+   "code": "O",
+   "hard": false
+  },
+  {
+   "who": 5,
+   "day": 8,
+   "code": "O",
+   "hard": false
+  }
+ ],
+ "pins": [],
+ "rules": {
+  "cover_min": {
+   "on": true,
+   "hard": false,
+   "weight": 100
+  },
+  "cover_max": {
+   "on": true,
+   "hard": false,
+   "weight": 20
+  },
+  "skill": {
+   "on": true,
+   "hard": false,
+   "weight": 60
+  },
+  "forbid": {
+   "on": true,
+   "hard": true,
+   "weight": 50,
+   "patterns": [
+    "N-D",
+    "N-E",
+    "E-D",
+    "N-O-D"
+   ]
+  },
+  "night_row": {
+   "on": true,
+   "hard": true,
+   "weight": 50,
+   "max": 3
+  },
+  "off_after_night": {
+   "on": true,
+   "hard": false,
+   "weight": 30,
+   "days": 2
+  },
+  "work_row": {
+   "on": true,
+   "hard": true,
+   "weight": 40,
+   "max": 5
+  },
+  "off_count": {
+   "on": true,
+   "hard": false,
+   "weight": 20,
+   "min": 11,
+   "max": 13
+  },
+  "night_count": {
+   "on": true,
+   "hard": false,
+   "weight": 20,
+   "max": 7
+  },
+  "requests": {
+   "on": true,
+   "weight": 10
+  },
+  "fair_nights": {
+   "on": true,
+   "weight": 3
+  },
+  "fair_weekends": {
+   "on": true,
+   "weight": 2
+  },
+  "fair_holidays": {
+   "on": true,
+   "weight": 2
+  }
+ }
+}
