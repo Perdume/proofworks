@@ -1,0 +1,14 @@
+# Copied to a scratch directory as Cargo.toml by ../build-oracles.sh, with
+# @CRATE@ replaced by the path of crates/ignorespec (a Cargo.toml here would be
+# taken for a member of the proofworks workspace).
+[package]
+name = "ignorespec-bench"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ignore = "=0.4.35"
+ignorespec = { path = "@CRATE@" }
+
+[profile.release]
+debug = false

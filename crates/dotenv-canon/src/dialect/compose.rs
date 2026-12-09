@@ -1,0 +1,429 @@
+//! github.com/compose-spec/compose-go/v2 v2.17.0 `dotenv` package: what Docker Compose reads
+//! from a project `.env` or a service `env_file` (`dotenv.ParseWithLookup`), in a clean
+//! environment.
+//!
+//! Derived from godotenv but different in many details: a UTF-8 BOM is dropped, `\r\n` is
+//! not normalised, a key on its own line means "inherit from the environment", keys may
+//! contain `-`, `[` and `]`, double-quoted values understand Go-style escapes, and unquoted and
+//! double-quoted values go through Compose's own interpolation (`$$`, `$NAME`, `${NAME}`,
+//! `${NAME:-default}`, `${NAME-default}`, `${NAME:+alt}`, `${NAME+alt}`, `${NAME:?err}`,
+//! `${NAME?err}`), where an invalid or failed reference fails the whole file.
+
+use alloc::collections::BTreeMap;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+
+use super::Loaded;
+use super::re::{Flavor, Regex, Scratch};
+use super::tables::{go_is_space, go_letter_or_number};
+
+/// `template.DefaultPattern`, verbatim from compose-go v2.17.0 `template/template.go`.
+pub(crate) const TEMPLATE: &str = r"\$(?i:(?P<escaped>\$)|(?P<named>[_a-z][_a-z0-9]*)|{(?:(?P<braced>[_a-z][_a-z0-9]*(?::?[-+?](.*))?)}|(?P<invalid>)))";
+
+struct Bad;
+
+/// compose-go's `isSpace`: a space but not a line break.
+fn is_space(r: char) -> bool {
+    matches!(r, '\t' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{85}' | '\u{a0}')
+}
+
+struct Ctx<'r> {
+    re: &'r Regex,
+    sc: &'r mut Scratch,
+    caps: Vec<Option<usize>>,
+}
+
+type Env = BTreeMap<String, String>;
+
+fn get_statement_start(src: &str) -> &str {
+    let Some(pos) = src.find(|r: char| !go_is_space(r)) else { return "" };
+    let src = &src[pos..];
+    if !src.starts_with('#') {
+        return src;
+    }
+    match src.find('\n') {
+        None => "",
+        Some(nl) => get_statement_start(&src[nl..]),
+    }
+}
+
+/// Returns (key, rest, inherited).
+fn locate_key_name(src: &str) -> Result<(&str, &str, bool), Bad> {
+    let mut src = src;
+    // ^export\s+ (RE2 \s: [\t\n\f\r ])
+    if let Some(rest) = src.strip_prefix("export") {
+        if rest.starts_with(['\t', '\n', '\u{c}', '\r', ' ']) {
+            src = rest.trim_start_matches(is_space);
+        }
+    }
+    let mut key = "";
+    let mut offset = 0;
+    let mut inherited = false;
+    let mut terminated = false;
+    for (i, r) in src.char_indices() {
+        if is_space(r) {
+            continue;
+        }
+        match r {
+            '=' | ':' | '\n' => {
+                key = &src[..i];
+                offset = i + 1;
+                inherited = r == '\n';
+                terminated = true;
+                break;
+            }
+            '_' | '.' | '-' | '[' | ']' => {}
+            _ => {
+                if go_letter_or_number(r) {
+                    continue;
+                }
+                return Err(Bad);
+            }
+        }
+    }
+    if src.is_empty() {
+        return Err(Bad);
+    }
+    if !terminated {
+        key = src;
+        offset = src.len();
+        inherited = true;
+    }
+    let key = key.trim_end_matches(go_is_space);
+    let cutset = src[offset..].trim_start_matches(is_space);
+    Ok((key, cutset, inherited))
+}
+
+/// `(\\(?:[abcfnrtv$"\\]|0\d{0,3}))` through `strconv.UnquoteChar`, `\$` -> `$$`.
+fn expand_escapes(v: &str) -> String {
+    let s = v.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(s.len());
+    let mut i = 0;
+    while i < s.len() {
+        if s[i] != b'\\' || i + 1 >= s.len() {
+            out.push(s[i]);
+            i += 1;
+            continue;
+        }
+        let c = s[i + 1];
+        let simple = |c: u8| match c {
+            b'a' => Some(7u8),
+            b'b' => Some(8),
+            b'f' => Some(12),
+            b'n' => Some(10),
+            b'r' => Some(13),
+            b't' => Some(9),
+            b'v' => Some(11),
+            b'"' => Some(b'"'),
+            b'\\' => Some(b'\\'),
+            _ => None,
+        };
+        match c {
+            b'$' => {
+                out.extend_from_slice(b"$$");
+                i += 2;
+            }
+            b'c' => {
+                // in the regex class but not a Go escape: UnquoteChar fails, kept as is
+                out.extend_from_slice(b"\\c");
+                i += 2;
+            }
+            b'0' => {
+                let mut j = i + 2;
+                while j < s.len() && j < i + 5 && s[j].is_ascii_digit() {
+                    j += 1;
+                }
+                // `\0ddd` -> `\ddd`: exactly three octal digits, value <= 255
+                let d = &s[i + 2..j];
+                let ok = d.len() == 3 && d.iter().all(|&x| (b'0'..=b'7').contains(&x));
+                let val =
+                    if ok { (d[0] - b'0') as u32 * 64 + (d[1] - b'0') as u32 * 8 + (d[2] - b'0') as u32 } else { 256 };
+                if val <= 255 {
+                    let ch = char::from_u32(val).unwrap();
+                    let mut buf = [0u8; 4];
+                    out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
+                } else {
+                    // expandEscapes has already rewritten the match to `\ddd` when
+                    // UnquoteChar fails, and returns the rewritten text: the `0` is lost.
+                    out.push(b'\\');
+                    out.extend_from_slice(d);
+                }
+                i = j;
+            }
+            _ => match simple(c) {
+                Some(b) => {
+                    out.push(b);
+                    i += 2;
+                }
+                None => {
+                    out.push(b'\\');
+                    i += 1;
+                }
+            },
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Sep {
+    ReqEmptyOrUnset,
+    ReqUnset,
+    DefEmptyOrUnset,
+    DefUnset,
+    AltNotEmpty,
+    AltSet,
+}
+
+impl Sep {
+    fn text(self) -> &'static str {
+        match self {
+            Sep::ReqEmptyOrUnset => ":?",
+            Sep::ReqUnset => "?",
+            Sep::DefEmptyOrUnset => ":-",
+            Sep::DefUnset => "-",
+            Sep::AltNotEmpty => ":+",
+            Sep::AltSet => "+",
+        }
+    }
+}
+
+/// `getSubstitutionFunctionForTemplate`: the separator that occurs first in the matched text.
+/// (When none occurs the choice does not matter: every function then reports "not applied".)
+fn first_sep(t: &str) -> Sep {
+    let all = [Sep::ReqEmptyOrUnset, Sep::ReqUnset, Sep::DefEmptyOrUnset, Sep::DefUnset, Sep::AltNotEmpty, Sep::AltSet];
+    let mut best = Sep::ReqEmptyOrUnset;
+    let mut best_i = usize::MAX;
+    for s in all {
+        if let Some(i) = t.find(s.text()) {
+            if i < best_i {
+                best_i = i;
+                best = s;
+            }
+        }
+    }
+    best
+}
+
+fn first_brace_closing_index(s: &[u8]) -> Option<usize> {
+    let mut open = 0i32;
+    let mut i = 0;
+    while i < s.len() {
+        if s[i] == b'}' {
+            open -= 1;
+            if open == 0 {
+                return Some(i);
+            }
+        }
+        if s[i] == b'{' {
+            open += 1;
+            i += 1;
+        }
+        i += 1;
+    }
+    None
+}
+
+fn partition<'a>(s: &'a str, sep: &str) -> (&'a str, &'a str) {
+    match s.find(sep) {
+        Some(i) => (&s[..i], &s[i + sep.len()..]),
+        None => (s, ""),
+    }
+}
+
+/// `template.Substitute`: Ok(result) or Err for an invalid template or a failed `?` check.
+fn substitute(ctx: &mut Ctx<'_>, template: &str, env: &Env) -> Result<String, Bad> {
+    let t: Vec<char> = template.chars().collect();
+    // char index -> byte offset
+    let mut off = Vec::with_capacity(t.len() + 1);
+    let mut b = 0;
+    for c in &t {
+        off.push(b);
+        b += c.len_utf8();
+    }
+    off.push(b);
+    let mut out = String::new();
+    let mut err = false;
+    let mut last = 0;
+    let mut pos = 0;
+    while pos <= t.len() {
+        let mut caps = core::mem::take(&mut ctx.caps);
+        let found = ctx.re.find_from(&t, pos, &mut caps, ctx.sc);
+        if !found {
+            ctx.caps = caps;
+            break;
+        }
+        let (a, e) = (caps[0].unwrap(), caps[1].unwrap());
+        ctx.caps = caps;
+        out.push_str(&template[off[last]..off[a]]);
+        match replacement(ctx, &template[off[a]..off[e]], env) {
+            Ok(r) => out.push_str(&r),
+            Err(Bad) => err = true,
+        }
+        last = e;
+        pos = e;
+    }
+    out.push_str(&template[off[last]..]);
+    if err { Err(Bad) } else { Ok(out) }
+}
+
+/// `DefaultReplacementAppliedFunc` for one matched substring.
+fn replacement(ctx: &mut Ctx<'_>, substring: &str, env: &Env) -> Result<String, Bad> {
+    let sep = first_sep(substring);
+    let (substring, rest) = match first_brace_closing_index(substring.as_bytes()) {
+        Some(i) => (&substring[..=i], &substring[i + 1..]),
+        None => (substring, ""),
+    };
+    let t: Vec<char> = substring.chars().collect();
+    let mut caps = core::mem::take(&mut ctx.caps);
+    let found = ctx.re.find_from(&t, 0, &mut caps, ctx.sc);
+    let group = |k: usize| -> String {
+        match (caps[2 * k], caps[2 * k + 1]) {
+            (Some(a), Some(b)) if found => t[a..b].iter().collect(),
+            _ => String::new(),
+        }
+    };
+    // groups: 1 escaped, 2 named, 3 braced, 4 the (.*) inside braced, 5 invalid
+    let escaped = group(1);
+    let named = group(2);
+    let braced_group = group(3);
+    ctx.caps = caps;
+    if !escaped.is_empty() {
+        return Ok(escaped);
+    }
+    let (substitution, braced) = if !named.is_empty() { (named, false) } else { (braced_group, true) };
+    if substitution.is_empty() {
+        return Err(Bad);
+    }
+    if braced {
+        let sub = substitution.as_str();
+        let look = |n: &str| env.get(n).cloned();
+        let applied: Option<String> = if sub.contains(sep.text()) {
+            let (name, arg) = partition(sub, sep.text());
+            let value = look(name);
+            Some(match sep {
+                Sep::DefEmptyOrUnset | Sep::DefUnset => {
+                    let use_default = match &value {
+                        None => true,
+                        Some(v) => sep == Sep::DefEmptyOrUnset && v.is_empty(),
+                    };
+                    if use_default { substitute(ctx, arg, env)? } else { value.unwrap() }
+                }
+                Sep::AltNotEmpty | Sep::AltSet => {
+                    let use_alt = match &value {
+                        None => false,
+                        Some(v) => sep == Sep::AltSet || !v.is_empty(),
+                    };
+                    if use_alt { substitute(ctx, arg, env)? } else { value.unwrap_or_default() }
+                }
+                Sep::ReqEmptyOrUnset | Sep::ReqUnset => {
+                    let ok = match &value {
+                        None => false,
+                        Some(v) => sep == Sep::ReqUnset || !v.is_empty(),
+                    };
+                    if !ok {
+                        substitute(ctx, arg, env)?;
+                        return Err(Bad);
+                    }
+                    value.unwrap()
+                }
+            })
+        } else {
+            None
+        };
+        if let Some(v) = applied {
+            let nested = substitute(ctx, rest, env)?;
+            let mut r = v;
+            r.push_str(&nested);
+            return Ok(r);
+        }
+    }
+    Ok(env.get(&substitution).cloned().unwrap_or_default())
+}
+
+fn extract_var_value<'a>(ctx: &mut Ctx<'_>, src: &'a str, env: &Env) -> Result<(String, &'a str), Bad> {
+    let quote = match src.as_bytes().first() {
+        Some(&q @ (b'"' | b'\'')) => q,
+        _ => {
+            let (value, rest) = match src.find('\n') {
+                Some(i) => (&src[..i], &src[i + 1..]),
+                None => (src, ""),
+            };
+            let value = match value.find(" #") {
+                Some(i) => &value[..i],
+                None => value,
+            };
+            let value = value.trim_end_matches(go_is_space);
+            return Ok((substitute(ctx, value, env)?, rest));
+        }
+    };
+    let s = src.as_bytes();
+    let mut prev_escape = false;
+    let mut chars: Vec<u8> = Vec::new();
+    for i in 1..s.len() {
+        let c = s[i];
+        if c != quote {
+            if !prev_escape && c == b'\\' {
+                prev_escape = true;
+                continue;
+            }
+            if prev_escape {
+                prev_escape = false;
+                chars.push(b'\\');
+            }
+            chars.push(c);
+            continue;
+        }
+        if prev_escape {
+            prev_escape = false;
+            chars.push(c);
+            continue;
+        }
+        let mut value = String::from_utf8_lossy(&chars).into_owned();
+        if quote == b'"' {
+            value = substitute(ctx, &expand_escapes(&value), env)?;
+        }
+        return Ok((value, &src[i + 1..]));
+    }
+    Err(Bad)
+}
+
+fn parse(ctx: &mut Ctx<'_>, src: &str) -> Result<Env, Bad> {
+    let mut out = Env::new();
+    let mut cutset = src;
+    loop {
+        cutset = get_statement_start(cutset);
+        if cutset.is_empty() {
+            break;
+        }
+        let (key, left, inherited) = locate_key_name(cutset)?;
+        if key.is_empty() || key.contains(' ') {
+            return Err(Bad);
+        }
+        if inherited {
+            // lookupFn finds nothing in a clean environment: the key stays unset
+            cutset = left;
+            continue;
+        }
+        let key = String::from(key);
+        let (value, left) = extract_var_value(ctx, left, &out)?;
+        out.insert(key, value);
+        cutset = left;
+    }
+    Ok(out)
+}
+
+pub(super) fn compile() -> Regex {
+    Regex::new(TEMPLATE, Flavor::Go)
+}
+
+pub(super) fn load(re: &Regex, sc: &mut Scratch, text: &str) -> Loaded {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let caps = vec![None; re.slots()];
+    let mut ctx = Ctx { re, sc, caps };
+    match parse(&mut ctx, text) {
+        Ok(vars) => Loaded { vars, error: None },
+        Err(Bad) => Loaded { vars: BTreeMap::new(), error: Some("parse error") },
+    }
+}

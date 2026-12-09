@@ -1,0 +1,13 @@
+# Copied to a scratch directory as Cargo.toml by ../build.sh (a Cargo.toml
+# here would be taken for a member of the proofworks workspace).
+[package]
+name = "ignorespec-rs-harness"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ignore = "=0.4.35"
+gix-ignore = "=0.25.0"
+gix-glob = "=0.30.0"
+bstr = "1"
+serde_json = "1"

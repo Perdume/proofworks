@@ -1,0 +1,305 @@
+//! floatproof CLI.
+//!
+//!   floatproof exhaustive [FMT...]     every bit pattern vs the big-integer reference
+//!   floatproof dump FMT                TSV: bits, {}, {:?}, {:e} for every bit pattern
+//!   floatproof digits FMT              bits, even digits/exp, std digits/exp (finite)
+//!   floatproof show FMT HEXBITS...     one value in every style
+//!   floatproof zmij-cert gen [DIR]     derive the zmij 1.0.23 certificates into DIR (proofs/)
+//!   floatproof zmij-cert check [DIR]   re-derive and compare with the stored ones
+//!   floatproof corpus [DIR] [f32|f64]  boundary-hard f32/f64 corpus with expected outputs (corpus/)
+//!
+//! FMT is one of f16, bf16, e4m3, e5m2.
+
+use std::io::Write;
+use std::process::ExitCode;
+use std::time::Instant;
+
+use floatproof::format::{Format, SMALL_FORMATS};
+use floatproof::reference::{Ties, shortest_bits_with};
+use floatproof::small::by_format;
+use floatproof::types::{BF16, E4M3, E5M2, F16};
+
+fn parse_fmt(s: &str) -> Option<Format> {
+    SMALL_FORMATS.iter().copied().find(|f| f.name == s)
+}
+
+fn styles(fmt: &Format, bits: u32) -> [String; 3] {
+    match fmt.name {
+        "f16" => {
+            let x = F16(bits as u16);
+            [format!("{x}"), format!("{x:?}"), format!("{x:e}")]
+        }
+        "bf16" => {
+            let x = BF16(bits as u16);
+            [format!("{x}"), format!("{x:?}"), format!("{x:e}")]
+        }
+        "e4m3" => {
+            let x = E4M3(bits as u8);
+            [format!("{x}"), format!("{x:?}"), format!("{x:e}")]
+        }
+        _ => {
+            let x = E5M2(bits as u8);
+            [format!("{x}"), format!("{x:?}"), format!("{x:e}")]
+        }
+    }
+}
+
+fn exhaustive(fmts: &[Format]) -> bool {
+    let mut ok = true;
+    for fmt in fmts {
+        let t = Instant::now();
+        let n = 1u32 << fmt.total_bits();
+        let (mut finite, mut bad) = (0u32, 0u32);
+        for bits in 0..n {
+            for ties in [Ties::Even, Ties::Up] {
+                let got = by_format(fmt, bits, ties).decimal();
+                let want = shortest_bits_with(fmt, bits as u64, ties);
+                finite += (want.is_some() && ties == Ties::Even) as u32;
+                if got != want {
+                    bad += 1;
+                    if bad <= 5 {
+                        println!("  MISMATCH {} {bits:#x} {ties:?}: fast {got:?} reference {want:?}", fmt.name);
+                    }
+                }
+            }
+        }
+        println!(
+            "{:5}: {n} bit patterns, {finite} finite, both tie rules, {bad} mismatches against the big-integer reference ({:.2}s)",
+            fmt.name,
+            t.elapsed().as_secs_f64()
+        );
+        ok &= bad == 0;
+    }
+    ok
+}
+
+/// Derive the whole certificate of a width on `threads` workers.
+fn derive(width: floatproof::zmij::Width, threads: usize) -> (String, Vec<String>, String) {
+    use floatproof::cert::{irregular_lines, plan, section};
+    let plan = plan(width);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let slots: Vec<std::sync::Mutex<Option<floatproof::cert::Section>>> = plan.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    std::thread::scope(|sc| {
+        for _ in 0..threads {
+            sc.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if i >= plan.len() {
+                    break;
+                }
+                let (raw, lo, hi, tag) = &plan[i];
+                let s = section(width, *raw, *lo, *hi, tag);
+                *slots[i].lock().unwrap() = Some(s);
+            });
+        }
+    });
+    let name = match width {
+        floatproof::zmij::Width::F64 => "f64",
+        floatproof::zmij::Width::F32 => "f32",
+    };
+    let mut text = format!(
+        "# floatproof certificate v1: zmij 1.0.23 to_decimal<{name}> (serde_json 1.0.157)\n\
+         # Derived by `floatproof zmij-cert gen`; re-derived by `floatproof zmij-cert check` and\n\
+         # independently by tools/check_cert.py. Line kinds (see PROOF.md):\n\
+         #   E tag ...  one binade (tag = raw exponent, or `sub` for subnormals) and its constants\n\
+         #   S tag sig digits'e'exp   a significand near a decision cut, checked one by one\n\
+         #   K tag y= first= count= ...  a residue class of significands settled together\n\
+         #   I raw digits'e'exp   the power of two 2^(raw-offset), irregular path\n"
+    );
+    let mut failures = Vec::new();
+    let (mut sigs, mut classes, mut gaps) = (0u64, 0u64, 0u64);
+    let mut class_sigs = floatproof::bigint::Big::zero();
+    for slot in &slots {
+        let s = slot.lock().unwrap().take().unwrap();
+        text.push_str(&s.text);
+        failures.extend(s.failures);
+        sigs += s.sigs;
+        classes += s.classes;
+        gaps += s.gaps;
+        class_sigs = class_sigs.add(&s.class_sigs);
+    }
+    let (irr, irr_fail) = irregular_lines(width);
+    text.push_str(&irr);
+    failures.extend(irr_fail);
+    let summary = format!(
+        "{name}: {} sections, {gaps} gap evaluations x 2 parities, {sigs} boundary significands checked one by one, \
+         {classes} residue classes covering {class_sigs} significands, {} powers of two, {} failures",
+        plan.len(),
+        floatproof::zmij::Width::max_raw_exp(width),
+        failures.len()
+    );
+    text.push_str(&format!("T {summary}\n"));
+    (text, failures, summary)
+}
+
+fn zmij_cert(args: &[String]) -> ExitCode {
+    use floatproof::zmij::Width;
+    let sub = args.first().map(String::as_str).unwrap_or("");
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    match sub {
+        "gen" | "check" => {
+            let dir = args.get(1).cloned().unwrap_or_else(|| String::from("proofs"));
+            let mut ok = true;
+            for (width, file) in [(Width::F32, "zmij_f32.cert"), (Width::F64, "zmij_f64.cert")] {
+                let t = Instant::now();
+                let (text, failures, summary) = derive(width, threads);
+                for f in failures.iter().take(20) {
+                    println!("  FAIL {f}");
+                }
+                let path = format!("{dir}/{file}");
+                if sub == "gen" {
+                    std::fs::write(&path, &text).expect("write certificate");
+                    println!("{summary} -> {path} ({:.1}s, fnv {:016x})", t.elapsed().as_secs_f64(), floatproof::cert::fingerprint(&text));
+                } else {
+                    let stored = std::fs::read_to_string(&path).unwrap_or_default();
+                    let same = stored == text;
+                    println!(
+                        "{summary}; stored {path} {} ({:.1}s, fnv {:016x})",
+                        if same { "matches byte for byte" } else { "DIFFERS" },
+                        t.elapsed().as_secs_f64(),
+                        floatproof::cert::fingerprint(&text)
+                    );
+                    ok &= same;
+                }
+                ok &= failures.is_empty();
+            }
+            if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "mutate" => {
+            // Every injected defect must be rejected, for both widths together.
+            let mut caught = 0;
+            for (i, what) in floatproof::zmij::MUTATIONS.iter().enumerate() {
+                floatproof::zmij::MUTATION.store(i as u8 + 1, std::sync::atomic::Ordering::Relaxed);
+                let n64 = std::panic::catch_unwind(|| derive(Width::F64, threads).1.len()).unwrap_or(usize::MAX);
+                let n32 = std::panic::catch_unwind(|| derive(Width::F32, threads).1.len()).unwrap_or(usize::MAX);
+                let fmt_n = |n: usize| if n == usize::MAX { String::from("panic") } else { n.to_string() };
+                println!("mutation {}: {what}: f64 failures {}, f32 failures {}", i + 1, fmt_n(n64), fmt_n(n32));
+                caught += (n64 > 0 || n32 > 0) as usize;
+            }
+            floatproof::zmij::MUTATION.store(0, std::sync::atomic::Ordering::Relaxed);
+            println!("{caught}/{} injected defects rejected", floatproof::zmij::MUTATIONS.len());
+            if caught == floatproof::zmij::MUTATIONS.len() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        _ => {
+            eprintln!("usage: floatproof zmij-cert gen|check|mutate [DIR]");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn corpus(args: &[String]) -> ExitCode {
+    use floatproof::corpus::binade;
+    use floatproof::zmij::Width;
+    let dir = args.first().cloned().unwrap_or_else(|| String::from("corpus"));
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let only = args.get(1).map(String::as_str);
+    for (width, name) in [(Width::F32, "f32"), (Width::F64, "f64")] {
+        if only.is_some_and(|o| o != name) {
+            continue;
+        }
+        let t = Instant::now();
+        let plan = floatproof::cert::plan(width);
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let slots: Vec<std::sync::Mutex<Vec<floatproof::corpus::Hard>>> = plan.iter().map(|_| std::sync::Mutex::new(Vec::new())).collect();
+        std::thread::scope(|sc| {
+            for _ in 0..threads {
+                sc.spawn(|| loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if i >= plan.len() {
+                        break;
+                    }
+                    let (raw, lo, hi, _) = &plan[i];
+                    *slots[i].lock().unwrap() = binade(width, *raw, *lo, *hi);
+                });
+            }
+        });
+        let mut all: Vec<floatproof::corpus::Hard> = slots.into_iter().flat_map(|m| m.into_inner().unwrap()).collect();
+        all.sort_by_key(|h| h.bits);
+        all.dedup_by_key(|h| h.bits);
+        let mut text = format!(
+            "# floatproof boundary-hard corpus v1, {name}: {} positive values.\n\
+             # Each sits as close as any significand of its binade to a point where the exact\n\
+             # shortest decimal changes (interval end or digit midpoint). Columns: bits (hex),\n\
+             # shortest round-trip decimal with ties to even (Ryu, serde_json, ECMAScript, Python),\n\
+             # the same with ties away from zero (Rust std), point (0 lower end, 1 upper end,\n\
+             # 2..11 digit midpoint), side (-1 below, 1 above, 0 on it), closeness in bits.\n",
+            all.len()
+        );
+        let mut ties = 0;
+        for h in &all {
+            ties += (h.even != h.up) as u32;
+            text.push_str(&format!(
+                "{:x}\t{}e{}\t{}e{}\t{}\t{}\t{}\n",
+                h.bits, h.even.digits, h.even.exp, h.up.digits, h.up.exp, h.point, h.side, h.closeness
+            ));
+        }
+        let path = format!("{dir}/{name}_hard.tsv");
+        std::fs::write(&path, &text).expect("write corpus");
+        println!(
+            "{name}: {} boundary-hard values ({ties} exact ties) -> {path} ({:.1}s, fnv {:016x})",
+            all.len(),
+            t.elapsed().as_secs_f64(),
+            floatproof::cert::fingerprint(&text)
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cmd = args.first().map(String::as_str).unwrap_or("help");
+    match cmd {
+        "exhaustive" => {
+            let fmts: Vec<Format> =
+                if args.len() > 1 { args[1..].iter().filter_map(|s| parse_fmt(s)).collect() } else { SMALL_FORMATS.to_vec() };
+            if exhaustive(&fmts) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "zmij-cert" => zmij_cert(&args[1..]),
+        "corpus" => corpus(&args[1..]),
+        "dump" => {
+            let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
+                eprintln!("usage: floatproof dump f16|bf16|e4m3|e5m2");
+                return ExitCode::FAILURE;
+            };
+            let out = std::io::stdout();
+            let mut out = std::io::BufWriter::new(out.lock());
+            for bits in 0..1u32 << fmt.total_bits() {
+                let [a, b, c] = styles(&fmt, bits);
+                let _ = writeln!(out, "{bits:#06x}\t{a}\t{b}\t{c}");
+            }
+            ExitCode::SUCCESS
+        }
+        "digits" => {
+            // bits, then (digits, exp) for ties-to-even and for std ties; finite only.
+            let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
+                eprintln!("usage: floatproof digits f16|bf16|e4m3|e5m2");
+                return ExitCode::FAILURE;
+            };
+            let out = std::io::stdout();
+            let mut out = std::io::BufWriter::new(out.lock());
+            for bits in 0..1u32 << fmt.total_bits() {
+                if let (Some((_, a)), Some((_, b))) =
+                    (by_format(&fmt, bits, Ties::Even).decimal(), by_format(&fmt, bits, Ties::Up).decimal())
+                {
+                    let _ = writeln!(out, "{bits}\t{}\t{}\t{}\t{}", a.digits, a.exp, b.digits, b.exp);
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        "show" => {
+            let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
+                eprintln!("usage: floatproof show FMT HEXBITS...");
+                return ExitCode::FAILURE;
+            };
+            for h in &args[2..] {
+                let bits = u32::from_str_radix(h.trim_start_matches("0x"), 16).unwrap_or(0);
+                let [a, b, c] = styles(&fmt, bits);
+                println!("{} {bits:#06x} = {}: {{}} {a}  {{:?}} {b}  {{:e}} {c}", fmt.name, fmt.to_f64(bits as u64));
+            }
+            ExitCode::SUCCESS
+        }
+        _ => {
+            eprintln!("{}", include_str!("floatproof.rs").lines().take(12).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n"));
+            ExitCode::FAILURE
+        }
+    }
+}

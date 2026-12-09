@@ -1,0 +1,971 @@
+{
+ "impls": {
+  "dulwich": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [],
+   "escaped-bracket-in-class": [
+    "]"
+   ],
+   "escaped-dash-in-class": [
+    "-"
+   ],
+   "escaped-slash-dir": [],
+   "excludesfile-anchored": [
+    "secret"
+   ],
+   "excludesfile-relative": [
+    "sub/secret"
+   ],
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A",
+    "B",
+    "a",
+    "b"
+   ],
+   "icase-excludesfile": [],
+   "icase-gitignore": [
+    "a.log"
+   ],
+   "icase-info-exclude": [],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": [
+    "\\",
+    "a/\\"
+   ],
+   "negate-dir-in-excluded-dir": [
+    "out/logs/a"
+   ],
+   "negate-in-excluded-dir": [
+    "build/a.o",
+    "build/keep.txt"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "nested-file-in-excluded-dir": [
+    "build/.gitignore",
+    "build/keep.txt"
+   ],
+   "nested-wildcard-negate": [
+    "out/.gitignore",
+    "out/keep"
+   ],
+   "posix-class": [
+    "7"
+   ],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [
+    "a"
+   ],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [],
+   "trailing-backslash-next-line": [
+    "secret",
+    "x\\"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/.gitkeep",
+    "tmp/a"
+   ]
+  },
+  "git-pkgs/gitignore": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [],
+   "escaped-bracket-in-class": [
+    "]"
+   ],
+   "escaped-dash-in-class": [
+    "-"
+   ],
+   "escaped-slash-dir": [],
+   "excludesfile-anchored": [
+    "secret"
+   ],
+   "excludesfile-relative": [
+    "sub/secret"
+   ],
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A",
+    "B"
+   ],
+   "icase-excludesfile": [],
+   "icase-gitignore": [],
+   "icase-info-exclude": [],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": [
+    "\\",
+    "a/\\"
+   ],
+   "negate-dir-in-excluded-dir": [
+    "out/logs/a"
+   ],
+   "negate-in-excluded-dir": [
+    "build/a.o",
+    "build/keep.txt"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "nested-file-in-excluded-dir": [
+    "build/.gitignore",
+    "build/keep.txt"
+   ],
+   "nested-wildcard-negate": [
+    "out/.gitignore",
+    "out/keep"
+   ],
+   "posix-class": [
+    "7"
+   ],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [
+    "logs",
+    "x/y/logs"
+   ],
+   "trailing-backslash-next-line": [
+    "secret",
+    "x\\"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/.gitkeep",
+    "tmp/a"
+   ]
+  },
+  "gitignore_parser": {
+   "bang-alone": "error: IndexError",
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [],
+   "escaped-bracket-in-class": [],
+   "escaped-dash-in-class": [
+    "b"
+   ],
+   "escaped-slash-dir": "error: IndexError",
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A"
+   ],
+   "icase-gitignore": [],
+   "lg-crash": "error: IndexError",
+   "lg-crash2": "error: IndexError",
+   "lone-backslash": "error: IndexError",
+   "negate-dir-in-excluded-dir": [
+    "out/logs/a"
+   ],
+   "negate-in-excluded-dir": [
+    "build/a.o"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "posix-class": [],
+   "root-file-dir-pattern": [
+    ".gitignore",
+    "a",
+    "d/b"
+   ],
+   "slash-in-bracket": [
+    "a"
+   ],
+   "starstar-root": "error: IndexError",
+   "three-stars": [
+    "logs",
+    "x/y/logs"
+   ],
+   "trailing-backslash-next-line": [
+    "secret",
+    "x\\"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/a"
+   ]
+  },
+  "gix-ignore": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [],
+   "escaped-bracket-in-class": [
+    "]"
+   ],
+   "escaped-dash-in-class": [
+    "-"
+   ],
+   "escaped-slash-dir": [],
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A",
+    "B",
+    "a",
+    "b"
+   ],
+   "icase-gitignore": [
+    "a.log"
+   ],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": [],
+   "negate-dir-in-excluded-dir": [
+    "out/logs/a"
+   ],
+   "negate-in-excluded-dir": [
+    "build/a.o",
+    "build/keep.txt"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "posix-class": [
+    "7"
+   ],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [
+    "a"
+   ],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [
+    "logs",
+    "x/y/logs"
+   ],
+   "trailing-backslash-next-line": [
+    "secret"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/.gitkeep",
+    "tmp/a"
+   ]
+  },
+  "go-git matcher": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [
+    "src"
+   ],
+   "escaped-bracket-in-class": [
+    "]"
+   ],
+   "escaped-dash-in-class": [
+    "-"
+   ],
+   "escaped-slash-dir": [],
+   "glued-starstar": [],
+   "icase-class-quirk": [
+    "A",
+    "B"
+   ],
+   "icase-gitignore": [],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": [],
+   "negate-dir-in-excluded-dir": [
+    "out/logs/a"
+   ],
+   "negate-in-excluded-dir": [
+    "build/a.o",
+    "build/keep.txt"
+   ],
+   "negated-class": [
+    "a"
+   ],
+   "posix-class": [],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [],
+   "starstar-root": [],
+   "three-stars": [],
+   "trailing-backslash-next-line": [
+    "secret"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/.gitkeep",
+    "tmp/a"
+   ]
+  },
+  "go-git status": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [
+    "src"
+   ],
+   "escaped-bracket-in-class": [
+    "]"
+   ],
+   "escaped-dash-in-class": [
+    "-"
+   ],
+   "escaped-slash-dir": [],
+   "excludesfile-anchored": [
+    "secret"
+   ],
+   "excludesfile-relative": [
+    "sub/secret"
+   ],
+   "glued-starstar": [],
+   "icase-class-quirk": [
+    "A",
+    "B"
+   ],
+   "icase-excludesfile": [],
+   "icase-gitignore": [],
+   "icase-info-exclude": [],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": [],
+   "negate-dir-in-excluded-dir": [],
+   "negate-in-excluded-dir": [
+    "build/a.o"
+   ],
+   "negated-class": [
+    "a"
+   ],
+   "nested-file-in-excluded-dir": [
+    "build/.gitignore",
+    "build/keep.txt"
+   ],
+   "nested-wildcard-negate": [
+    "out/.gitignore",
+    "out/keep"
+   ],
+   "posix-class": [],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [],
+   "starstar-root": [],
+   "three-stars": [],
+   "trailing-backslash-next-line": [
+    "secret"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/a"
+   ]
+  },
+  "ignore Gitignore API": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": "error: error parsing glob 'build/\\'",
+   "double-slash": [],
+   "escaped-bracket-in-class": [],
+   "escaped-dash-in-class": [
+    "b"
+   ],
+   "escaped-slash-dir": [
+    ".gitignore",
+    "a",
+    "d/b"
+   ],
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A",
+    "B",
+    "a",
+    "b"
+   ],
+   "icase-gitignore": [
+    "a.log"
+   ],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": "error: error parsing glob '\\'",
+   "negate-dir-in-excluded-dir": [],
+   "negate-in-excluded-dir": [
+    "build/a.o"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "posix-class": [
+    "7"
+   ],
+   "root-file-dir-pattern": [
+    ".gitignore",
+    "a",
+    "d/b"
+   ],
+   "slash-in-bracket": [
+    "a"
+   ],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [],
+   "trailing-backslash-next-line": "error: error parsing glob 'x\\'",
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/a"
+   ]
+  },
+  "ignore WalkBuilder": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [],
+   "escaped-bracket-in-class": [],
+   "escaped-dash-in-class": [
+    "b"
+   ],
+   "escaped-slash-dir": [
+    "d/b"
+   ],
+   "excludesfile-anchored": [],
+   "excludesfile-relative": [],
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A",
+    "B",
+    "a",
+    "b"
+   ],
+   "icase-excludesfile": [
+    "a.log"
+   ],
+   "icase-gitignore": [
+    "a.log"
+   ],
+   "icase-info-exclude": [
+    "a.log"
+   ],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": [],
+   "negate-dir-in-excluded-dir": [
+    "out/logs/a"
+   ],
+   "negate-in-excluded-dir": [
+    "build/a.o",
+    "build/keep.txt"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "nested-file-in-excluded-dir": [
+    "build/.gitignore",
+    "build/keep.txt"
+   ],
+   "nested-wildcard-negate": [
+    "out/.gitignore",
+    "out/keep"
+   ],
+   "posix-class": [
+    "7"
+   ],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [
+    "a"
+   ],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [],
+   "trailing-backslash-next-line": [
+    "secret"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/.gitkeep",
+    "tmp/a"
+   ]
+  },
+  "libgit2": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [],
+   "escaped-bracket-in-class": [
+    "]"
+   ],
+   "escaped-dash-in-class": [
+    "-"
+   ],
+   "escaped-slash-dir": [],
+   "excludesfile-anchored": [
+    "secret"
+   ],
+   "excludesfile-relative": [
+    "sub/secret"
+   ],
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [],
+   "icase-excludesfile": [
+    "a.log"
+   ],
+   "icase-gitignore": [
+    "a.log"
+   ],
+   "icase-info-exclude": [
+    "a.log"
+   ],
+   "lg-crash": "error: crash: signal 11",
+   "lg-crash2": "error: crash: signal 11",
+   "lone-backslash": [],
+   "negate-dir-in-excluded-dir": [
+    "out/logs/a"
+   ],
+   "negate-in-excluded-dir": [
+    "build/a.o",
+    "build/keep.txt"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "nested-file-in-excluded-dir": [
+    "build/.gitignore",
+    "build/keep.txt"
+   ],
+   "nested-wildcard-negate": [],
+   "posix-class": [
+    "7"
+   ],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [
+    "a"
+   ],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [
+    "logs",
+    "x/y/logs"
+   ],
+   "trailing-backslash-next-line": [],
+   "trailing-tab": [
+    "build"
+   ],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/a"
+   ]
+  },
+  "node-ignore": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [],
+   "escaped-bracket-in-class": [
+    "]"
+   ],
+   "escaped-dash-in-class": [
+    "-"
+   ],
+   "escaped-slash-dir": [],
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A",
+    "B",
+    "a",
+    "b"
+   ],
+   "icase-gitignore": [
+    "a.log"
+   ],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": [],
+   "negate-dir-in-excluded-dir": [
+    "out/logs/a"
+   ],
+   "negate-in-excluded-dir": [
+    "build/a.o",
+    "build/keep.txt"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "posix-class": [
+    "7"
+   ],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [
+    "a"
+   ],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [
+    "logs",
+    "x/y/logs"
+   ],
+   "trailing-backslash-next-line": [
+    "secret"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/.gitkeep",
+    "tmp/a"
+   ]
+  },
+  "node-ignore(ignorecase:false)": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [],
+   "escaped-bracket-in-class": [
+    "]"
+   ],
+   "escaped-dash-in-class": [
+    "-"
+   ],
+   "escaped-slash-dir": [],
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A",
+    "B"
+   ],
+   "icase-gitignore": [],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": [],
+   "negate-dir-in-excluded-dir": [
+    "out/logs/a"
+   ],
+   "negate-in-excluded-dir": [
+    "build/a.o",
+    "build/keep.txt"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "posix-class": [
+    "7"
+   ],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [
+    "a"
+   ],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [
+    "logs",
+    "x/y/logs"
+   ],
+   "trailing-backslash-next-line": [
+    "secret"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/.gitkeep",
+    "tmp/a"
+   ]
+  },
+  "pathspec.GitIgnoreSpec": {
+   "bang-alone": "error: GitIgnorePatternError",
+   "dangling-backslash-line": "error: GitIgnorePatternError",
+   "double-slash": [],
+   "escaped-bracket-in-class": [],
+   "escaped-dash-in-class": [
+    "b"
+   ],
+   "escaped-slash-dir": "error: GitIgnorePatternError",
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A",
+    "B"
+   ],
+   "icase-gitignore": [],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": "error: GitIgnorePatternError",
+   "lone-backslash": "error: GitIgnorePatternError",
+   "negate-dir-in-excluded-dir": [],
+   "negate-in-excluded-dir": [
+    "build/a.o"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "posix-class": [],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [],
+   "trailing-backslash-next-line": "error: GitIgnorePatternError",
+   "trailing-tab": [
+    "build"
+   ],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/a"
+   ]
+  },
+  "pathspec.gitwildmatch": {
+   "bang-alone": "error: GitIgnorePatternError",
+   "dangling-backslash-line": "error: GitIgnorePatternError",
+   "double-slash": [],
+   "escaped-bracket-in-class": [],
+   "escaped-dash-in-class": [
+    "b"
+   ],
+   "escaped-slash-dir": "error: GitIgnorePatternError",
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A",
+    "B"
+   ],
+   "icase-gitignore": [],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": "error: GitIgnorePatternError",
+   "lone-backslash": "error: GitIgnorePatternError",
+   "negate-dir-in-excluded-dir": [],
+   "negate-in-excluded-dir": [
+    "build/a.o"
+   ],
+   "negated-class": [
+    "b"
+   ],
+   "posix-class": [],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [],
+   "starstar-root": [
+    ".gitignore",
+    "a"
+   ],
+   "three-stars": [],
+   "trailing-backslash-next-line": "error: GitIgnorePatternError",
+   "trailing-tab": [
+    "build"
+   ],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/a"
+   ]
+  },
+  "sabhiram": {
+   "bang-alone": [
+    "a.o"
+   ],
+   "dangling-backslash-line": [
+    "a.o"
+   ],
+   "double-slash": [],
+   "escaped-bracket-in-class": [
+    "]"
+   ],
+   "escaped-dash-in-class": [
+    "-"
+   ],
+   "escaped-slash-dir": [],
+   "glued-starstar": [
+    "B",
+    "Bx"
+   ],
+   "icase-class-quirk": [
+    "A"
+   ],
+   "icase-gitignore": [],
+   "lg-crash": [
+    ".gitignore",
+    "a"
+   ],
+   "lg-crash2": [
+    "a.o"
+   ],
+   "lone-backslash": [],
+   "negate-dir-in-excluded-dir": [],
+   "negate-in-excluded-dir": [
+    "build/a.o"
+   ],
+   "negated-class": [
+    "a"
+   ],
+   "posix-class": [
+    "7"
+   ],
+   "root-file-dir-pattern": [
+    "d/b"
+   ],
+   "slash-in-bracket": [
+    "a"
+   ],
+   "starstar-root": [],
+   "three-stars": [
+    "logs",
+    "x/y/logs"
+   ],
+   "trailing-backslash-next-line": [
+    "secret"
+   ],
+   "trailing-tab": [],
+   "wildcard-negate-in-excluded-dir": [
+    "tmp/a"
+   ]
+  }
+ },
+ "rg": {
+  "git": [
+   "sub/secret"
+  ],
+  "rg at root": [
+   "sub/secret"
+  ],
+  "rg in sub/": [],
+  "rg with absolute path": [
+   "secret",
+   "sub/secret"
+  ],
+  "version": "ripgrep 14.1.0"
+ }
+}

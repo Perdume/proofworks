@@ -1,0 +1,19 @@
+[package]
+name = "dotenv-canon"
+version = "0.1.0"
+description = "A .env grammar that six popular loaders read the same way: strict parser, canonical formatter, and per-runtime lint with verified models of python-dotenv, npm dotenv, Node --env-file, godotenv, Docker Compose and dotenvy"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "dotenv-canon"
+required-features = ["std"]
