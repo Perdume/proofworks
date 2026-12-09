@@ -31,13 +31,15 @@ fixtures: build
 	sh ../../research/hadwiger-nelson/expect_fail.sh $(BIN) critical examples/moser.k33 --colors 3 --step 0 --certs $(WORK)-moser-crit6.txt
 
 # 2. G449 (fetched at a pinned commit, SHA-256 checked): every pair decided exactly, the 7-fold
-#    rotation is an automorphism, and the 53 cubes cover every 4-coloring up to symmetry.
+#    rotation is an automorphism, the 53 cubes cover every 4-coloring up to symmetry, and
+#    65 certificates show that G449 - v is 4-colorable for every v (vertex-critical).
 g449: build
 	bash $(RES)/fetch_g449.sh > /dev/null
 	$(BIN) graph $(RES)/data/G449.k21 --exact-all-pairs
 	$(BIN) rotation $(RES)/data/G449.k21 --step 6
 	$(BIN) star $(RES)/data/G449.k21 --colors 4 --step 6 --ring-start 9 --cubes $(RES)/results/g449-cubes.txt > $(WORK)-star.txt
 	grep -v '^cube ' $(WORK)-star.txt
+	$(BIN) critical $(RES)/data/G449.k21 --colors 4 --step 6 --certs $(RES)/results/g449-critical.txt
 
 # 3. Certificates written by research/hadwiger-nelson (each re-derived exactly here):
 #    P35 and P50 of the greedy closure are 5-colorable.

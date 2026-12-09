@@ -350,13 +350,19 @@ impl Checker {
             while bi < bs.len() {
                 let (other, cref) = bs[bi];
                 bi += 1;
+                // a satisfied clause needs nothing; only look at the clause header
+                // (deleted or not) when it might propagate
+                if self.val[other as usize] == 1 {
+                    bs[bj] = (other, cref);
+                    bj += 1;
+                    continue;
+                }
                 if self.clauses[cref as usize].deleted {
                     continue;
                 }
                 bs[bj] = (other, cref);
                 bj += 1;
                 match self.val[other as usize] {
-                    1 => {}
                     -1 => {
                         bconf = cref;
                         while bi < bs.len() {
@@ -386,13 +392,15 @@ impl Checker {
             while i < ws.len() {
                 let w = ws[i];
                 i += 1;
-                let c = &mut self.clauses[w.cref as usize];
-                if c.deleted {
-                    continue;
-                }
+                // blocker first: a satisfied clause is skipped without touching it (a
+                // deleted one stays in the list until it is next looked at)
                 if self.val[w.blocker as usize] == 1 {
                     ws[j] = w;
                     j += 1;
+                    continue;
+                }
+                let c = &mut self.clauses[w.cref as usize];
+                if c.deleted {
                     continue;
                 }
                 let lits = &mut c.lits;
