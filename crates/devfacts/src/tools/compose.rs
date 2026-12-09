@@ -8,8 +8,8 @@
 //!   compose would stop with.
 //!
 //! Engine: `composespec` (compose-go v2.17.0's loader and docker compose
-//! v5.7.1's `config` command ported, checked against the pinned Go programs
-//! on every gate run). The engine reads files only through [`RootFs`], which
+//! v5.8.1's `config` command ported, checked against docker compose v5.8.1's
+//! recorded answers on every gate run). The engine reads files only through [`RootFs`], which
 //! keeps every read inside the root.
 
 use crate::root::{read_file, Root, ROOT_DESCRIPTION};
@@ -79,7 +79,7 @@ fn compose_config() -> Tool {
 "ok":{{"type":"boolean","description":"false when docker compose config would fail; error says why."}},
 "project":{{"type":["string","null"],"description":"The project name (null when the configuration fails)."}},
 "files":{{"type":"object","description":"The files compose read, root-relative.","properties":{{
-"compose":{{"type":"array","items":{{"type":"string"}},"description":"Compose files in the order compose read them (-f or discovered files first, then extends and include files)."}},
+"compose":{{"type":"array","items":{{"type":"string"}},"description":"The compose files: the -f, COMPOSE_FILE or discovered files in merge order, then the extends files read."}},
 "env":{{"type":"array","items":{{"type":"string"}},"description":".env / --env-file files whose variables were used for interpolation, and env_file files read into services."}}
 }},"required":["compose","env"],"additionalProperties":false}},
 "services":{{"type":"array","description":"The services in the effective configuration (only those asked for), in name order.","items":{{"type":"object","properties":{{
@@ -111,13 +111,13 @@ fn compose_config() -> Tool {
 "used_at":{{"type":"array","items":{{"type":"string"}},"description":"The configuration paths it was interpolated into, e.g. services.web.image."}},
 "blank":{{"type":"boolean","description":"true when the variable is unset and had no default, so compose used an empty string and warned."}}
 }},"required":["name","value","source","file","used_at","blank"],"additionalProperties":false}}}},
-"warnings":{{"type":"array","description":"The warnings docker compose logs.","items":{{"type":"object","properties":{{
-"kind":{{"type":"string","enum":["unset_variable","obsolete_version","yaml11_boolean","other"]}},
+"warnings":{{"type":"array","description":"The warnings docker compose logs. swarm_only: an attribute only Swarm honors (deploy.placement, ports mode: host, ...), which docker compose up ignores.","items":{{"type":"object","properties":{{
+"kind":{{"type":"string","enum":["unset_variable","obsolete_version","yaml11_boolean","swarm_only","other"]}},
 "message":{{"type":"string"}},
 "variable":{{"type":["string","null"]}}
 }},"required":["kind","message","variable"],"additionalProperties":false}}}},
 "error":{{"type":["object","null"],"description":"Why docker compose config fails (null when it succeeds).","properties":{{
-"kind":{{"type":"string","enum":["config","missing_required","unsupported"],"description":"config: docker compose stops with message. missing_required: a ${{VAR:?message}} or ${{VAR?message}} variable is missing. unsupported: the configuration uses something this engine does not model; docker compose's answer is unknown."}},
+"kind":{{"type":"string","enum":["config","missing_required","unsupported"],"description":"config: docker compose stops with message. missing_required: a ${{VAR:?message}} or ${{VAR?message}} variable is missing. unsupported: the configuration uses something this engine does not model (include entries, jobs, remote compose files, a raw U+2028/U+2029 in a compose file); docker compose's answer is unknown."}},
 "message":{{"type":"string","description":"The message docker compose prints."}},
 "variable":{{"type":["string","null"]}},
 "path":{{"type":["string","null"],"description":"For missing_required: where the variable is used."}}
@@ -129,7 +129,7 @@ fn compose_config() -> Tool {
     Tool::new(
         "compose_config",
         "What docker compose config resolves this project to",
-        "Computes the effective Docker Compose configuration exactly as `docker compose config` prints it (compose-go v2.17.0 / docker compose v5.7.1), without Docker: variable interpolation (${VAR:-default}, ${VAR:?error}, $$), .env and --env-file precedence under the shell environment, multi-file merge with !reset and !override, extends, include, profiles and normalization. For each service it reports the file and line of every key and how compose combined the files that set it, every variable used and where its value came from, unset variables that became empty strings, and services left out by profiles; when the configuration is invalid it returns the error docker compose would print. Call it before writing, reviewing or debugging compose files and overrides (\"why is this environment variable empty?\", \"which port mapping wins?\", \"why is my service missing?\") instead of reasoning it out: override files append ports and volumes but replace command, environment merges by key, shell variables beat .env, and an unset variable silently becomes an empty string. Reads files only inside the project root; never runs Docker.",
+        "Computes the effective Docker Compose configuration exactly as `docker compose config` prints it (docker compose v5.8.1 with compose-go v2.17.0), without Docker: variable interpolation (${VAR:-default}, ${VAR:?error}, $$), .env and --env-file precedence under the shell environment, multi-file merge with !reset and !override, extends, profiles and normalization. For each service it reports the file and line of every key and how compose combined the files that set it, every variable used and where its value came from, unset variables that became empty strings, and services left out by profiles; when the configuration is invalid it returns the error docker compose would print. Call it before writing, reviewing or debugging compose files and overrides (\"why is this environment variable empty?\", \"which port mapping wins?\", \"why is my service missing?\") instead of reasoning it out: override files append ports and volumes but replace command, environment merges by key, shell variables beat .env, and an unset variable silently becomes an empty string. Reads files only inside the project root; never runs Docker.",
         &input,
         compose_handler,
     )
@@ -572,6 +572,7 @@ fn warning_kind(k: WarningKind) -> &'static str {
         WarningKind::UnsetVariable => "unset_variable",
         WarningKind::ObsoleteVersion => "obsolete_version",
         WarningKind::Yaml11Boolean => "yaml11_boolean",
+        WarningKind::SwarmOnly => "swarm_only",
         WarningKind::Other => "other",
     }
 }
@@ -757,8 +758,13 @@ fn report(
         }
     };
 
-    let (compose, envs) = classify(fs, Some(&project));
-    let top: BTreeSet<String> = compose.iter().cloned().collect();
+    let (found, envs) = classify(fs, Some(&project));
+    // the -f / COMPOSE_FILE / discovered files, in merge order, then the
+    // extends and include files the engine read
+    let top_files: Vec<String> = project.files.iter().map(|f| rel_of(f, base)).collect();
+    let top: BTreeSet<String> = top_files.iter().cloned().collect();
+    let mut compose = top_files.clone();
+    compose.extend(found.into_iter().filter(|f| !top.contains(f)));
     let prov = Provenance::new(fs, &compose);
 
     // variables, once per name
