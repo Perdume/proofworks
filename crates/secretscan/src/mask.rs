@@ -277,7 +277,7 @@ pub fn mask_opts(text: &str, findings: &[Finding], opts: &MaskOptions, base: &Ma
     }
 }
 
-const PREFIXES: [&str; 52] = [
+const PREFIXES: [&str; 56] = [
     "github_pat_",
     "ghp_",
     "gho_",
@@ -294,6 +294,8 @@ const PREFIXES: [&str; 52] = [
     "glsoat-",
     "glft-",
     "glagent-",
+    "glffct-",
+    "glwt-",
     "npm_",
     "pypi-",
     "xoxe.xoxp-",
@@ -306,6 +308,8 @@ const PREFIXES: [&str; 52] = [
     "xoxs-",
     "xoxo-",
     "xoxe-",
+    "xoxc-",
+    "xoxd-",
     "xapp-",
     "xwfp-",
     "sk_live_",
@@ -334,10 +338,47 @@ const PREFIXES: [&str; 52] = [
 
 const STARS: &str = "********";
 
+/// The labels a preview of a private key block names: the types of block
+/// whose content the scan checks.
+const KEY_LABELS: [&str; 7] = [
+    "RSA PRIVATE KEY",
+    "PRIVATE KEY",
+    "EC PRIVATE KEY",
+    "DSA PRIVATE KEY",
+    "ENCRYPTED PRIVATE KEY",
+    "OPENSSH PRIVATE KEY",
+    "PGP PRIVATE KEY BLOCK",
+];
+
+/// What a preview says of a private key block: the label of its BEGIN line
+/// when it is one of [`KEY_LABELS`] (`PRIVATE KEY` otherwise), and whether
+/// the block ends with the END line of that BEGIN line. The preview is
+/// written from these two facts. Nothing is copied from the block, so no
+/// layout of it (mixed line ends, the words of an END line inside a header
+/// line) puts a part of the key into the preview.
+fn key_lines(value: &str) -> (&'static str, bool) {
+    let label = value
+        .strip_prefix("-----BEGIN ")
+        .and_then(|rest| rest.find("-----").map(|n| &rest[..n]))
+        .unwrap_or("");
+    let shown = KEY_LABELS
+        .iter()
+        .copied()
+        .find(|known| *known == label)
+        .unwrap_or("PRIVATE KEY");
+    let closed = !label.is_empty()
+        && value.len() >= 2 * label.len() + 30
+        && value
+            .strip_suffix("-----")
+            .and_then(|rest| rest.strip_suffix(label))
+            .is_some_and(|rest| rest.ends_with("-----END "));
+    (shown, closed)
+}
+
 /// A preview that keeps what is not secret: the provider prefix and the last
 /// 4 characters of a long token (as GitHub and Stripe dashboards show them),
-/// the header of a JWT, the BEGIN and END lines of a private key; nothing of
-/// a password.
+/// the header of a JWT, the kind of a private key block as a BEGIN and an END
+/// line written from its label; nothing of a password.
 pub fn partial(kind: Kind, value: &str) -> String {
     let mut s = String::new();
     match kind {
@@ -352,20 +393,17 @@ pub fn partial(kind: Kind, value: &str) -> String {
         }
         Kind::PrivateKey => {
             let sep = if value.contains("\\n") { "\\n" } else { "\n" };
-            let first = value
-                .find("-----\n")
-                .or_else(|| value.find("-----\\n"))
-                .or_else(|| value.find("-----\r\n"))
-                .or_else(|| value[5..].find("-----").map(|p| p + 5));
-            let begin = first
-                .map(|p| &value[..p + 5])
-                .unwrap_or("-----BEGIN PRIVATE KEY-----");
-            s.push_str(begin);
+            let (label, closed) = key_lines(value);
+            s.push_str("-----BEGIN ");
+            s.push_str(label);
+            s.push_str("-----");
             s.push_str(sep);
             s.push_str(STARS);
-            if let Some(p) = value.rfind("-----END ") {
+            if closed {
                 s.push_str(sep);
-                s.push_str(&value[p..]);
+                s.push_str("-----END ");
+                s.push_str(label);
+                s.push_str("-----");
             }
         }
         _ => {

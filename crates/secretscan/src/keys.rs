@@ -53,15 +53,198 @@ fn is_private_label(l: &[u8]) -> bool {
     l.ends_with(b"PRIVATE KEY") || l == b"PGP PRIVATE KEY BLOCK"
 }
 
+/// The first occurrence of one pattern at or after a position, remembered:
+/// asking again from a later position costs nothing while the answer holds,
+/// so a text of many BEGIN lines is still read once.
+struct Next {
+    pat: &'static [u8],
+    from: usize,
+    at: Option<usize>,
+    known: bool,
+}
+
+impl Next {
+    fn new(pat: &'static [u8]) -> Next {
+        Next {
+            pat,
+            from: 0,
+            at: None,
+            known: false,
+        }
+    }
+    fn at_or_after(&mut self, b: &[u8], p: usize) -> Option<usize> {
+        if !(self.known && self.from <= p && self.at.is_none_or(|a| a >= p)) {
+            self.from = p;
+            self.at = find(b, p, self.pat);
+            self.known = true;
+        }
+        self.at
+    }
+}
+
+/// The longest text before a BEGIN or END line, on its own line, that is read
+/// as a decoration of every line.
+const MAX_DECORATION: usize = 256;
+
+/// What stands before a BEGIN line (or an END line) on its own line: the `+`
+/// of a diff, the `> ` of quoted mail, a comment marker, the time a log puts
+/// before every line, a line number, the name a log collector gives each
+/// line. When the lines of the block start the same way, that start is not
+/// part of the key. Digits stand for any digits (the time and the line number
+/// change from line to line) and blanks for any blanks.
+#[derive(Clone, Copy)]
+struct Decoration<'a> {
+    pat: &'a [u8],
+    /// For a block without its END line, where nothing is checked and the
+    /// only question is how far the key goes: take off as much of a line's
+    /// start as follows the pattern, not only all of it (a log tool's name
+    /// for the line, when the BEGIN line also holds the program's own
+    /// words), but only where what is left is a line of key data.
+    loose: bool,
+}
+
+fn is_b64(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'=')
+}
+
+/// Whether the rest of a line, up to a literal `\n`, is a line of base64 (or
+/// nothing), as it stands between blanks, quotes and a comma.
+fn key_data(rest: &[u8]) -> bool {
+    let end = rest
+        .windows(2)
+        .position(|w| w == b"\\n")
+        .unwrap_or(rest.len());
+    let (mut a, mut z) = (0, end);
+    while a < z && matches!(rest[a], b' ' | b'\t' | b'\r' | b'"' | b'\'') {
+        a += 1;
+    }
+    while z > a && matches!(rest[z - 1], b' ' | b'\t' | b'\r' | b'"' | b'\'' | b',') {
+        z -= 1;
+    }
+    rest[a..z].iter().all(|&c| is_b64(c))
+}
+
+impl<'a> Decoration<'a> {
+    fn none(b: &'a [u8]) -> Decoration<'a> {
+        Decoration {
+            pat: &b[..0],
+            loose: false,
+        }
+    }
+
+    /// The decoration of the line that holds a BEGIN or END line at `pos`.
+    fn before(b: &'a [u8], pos: usize) -> Decoration<'a> {
+        let from = pos.saturating_sub(MAX_DECORATION + 1);
+        let pat = match b[from..pos].iter().rposition(|&c| c == b'\n') {
+            Some(k) => &b[from + k + 1..pos],
+            None if from == 0 => &b[..pos],
+            None => &b[pos..pos],
+        };
+        if pat.iter().all(|&c| c == b' ' || c == b'\t') {
+            // indentation is trimmed anyway
+            return Decoration::none(b);
+        }
+        Decoration { pat, loose: false }
+    }
+
+    fn loose(self) -> Decoration<'a> {
+        Decoration {
+            pat: self.pat,
+            loose: true,
+        }
+    }
+
+    /// How many bytes at the start of `line` follow the pattern, and whether
+    /// that is all of the pattern.
+    fn follow(&self, line: &[u8]) -> (usize, bool) {
+        let p = self.pat;
+        let (mut i, mut j) = (0, 0);
+        while i < p.len() {
+            let c = p[i];
+            if c.is_ascii_digit() {
+                let s = j;
+                while j < line.len() && line[j].is_ascii_digit() {
+                    j += 1;
+                }
+                if j == s {
+                    return (j, false);
+                }
+                while i < p.len() && p[i].is_ascii_digit() {
+                    i += 1;
+                }
+            } else if c == b' ' || c == b'\t' {
+                while i < p.len() && (p[i] == b' ' || p[i] == b'\t') {
+                    i += 1;
+                }
+                while j < line.len() && (line[j] == b' ' || line[j] == b'\t') {
+                    j += 1;
+                }
+            } else {
+                if line.get(j) != Some(&c) {
+                    return (j, false);
+                }
+                i += 1;
+                j += 1;
+            }
+        }
+        (j, true)
+    }
+
+    /// How many bytes at the start of `line` are decoration and not key.
+    fn cut(&self, line: &[u8]) -> usize {
+        let (n, all) = self.follow(line);
+        if !self.loose {
+            return if all { n } else { 0 };
+        }
+        // A start made of base64 characters alone is told from key data only
+        // when it is the whole decoration (the `+` of a diff).
+        if n == 0 || (!all && line[..n].iter().all(|&c| is_b64(c))) || !key_data(&line[n..]) {
+            return 0;
+        }
+        n
+    }
+
+    /// Whether every line of `body` after its first (the rest of the BEGIN
+    /// line) starts with this decoration, and at least `least` of them do.
+    /// Only then is it taken off the lines of a block that has its END line:
+    /// one line that happens to begin like it is not a reason to cut into a
+    /// key.
+    fn on_every_line(&self, body: &[u8], least: usize) -> bool {
+        if self.pat.is_empty() {
+            return false;
+        }
+        let mut with = 0;
+        for l in body.split(|&c| c == b'\n').skip(1) {
+            if self.follow(l).1 {
+                with += 1;
+            } else if !l.iter().all(u8::is_ascii_whitespace) {
+                return false;
+            }
+        }
+        with >= least
+    }
+}
+
+/// Where the next BEGIN line of a private key starts at or after `from`; the
+/// end of the text when there is none.
+fn next_key_line(b: &[u8], mut from: usize, begins: &mut Next) -> usize {
+    while let Some(p) = begins.at_or_after(b, from) {
+        match label_at(b, p + BEGIN.len()) {
+            Some((label, _)) if is_private_label(label) => return p,
+            _ => from = p + BEGIN.len(),
+        }
+    }
+    b.len()
+}
+
 /// Find every private key block.
 pub fn scan(text: &str, out: &mut Vec<Cand>) {
     let b = text.as_bytes();
     let mut i = 0;
-    // memo of the first `-----END ` at or after `end_from`
-    let mut end_from = 0usize;
-    let mut end_at: Option<usize> = None;
-    let mut end_known = false;
-    while let Some(pos) = find(b, i, BEGIN) {
+    let mut begins = Next::new(BEGIN);
+    let mut ahead = Next::new(BEGIN);
+    let mut ends = Next::new(END);
+    while let Some(pos) = begins.at_or_after(b, i) {
         let Some((label, body_start)) = label_at(b, pos + BEGIN.len()) else {
             i = pos + BEGIN.len();
             continue;
@@ -70,15 +253,16 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
             i = body_start;
             continue;
         }
-        // the next END after body_start
-        if !(end_known && end_from <= body_start && end_at.is_none_or(|e| e >= body_start)) {
-            end_from = body_start;
-            end_at = find(b, body_start, END);
-            end_known = true;
-        }
+        let deco = Decoration::before(b, pos);
+        // An END line closes the nearest BEGIN line of a private key before
+        // it. A BEGIN line that is followed by another one before any END
+        // line (a sentence that names the line, a copy that was cut off) is
+        // a block without its end: it does not take the key after it as its
+        // own body, and it is read no further than that next BEGIN line.
+        let next_begin = next_key_line(b, body_start, &mut ahead);
         let mut complete = None;
-        if let Some(e) = end_at {
-            if e - body_start <= MAX_BLOCK {
+        if let Some(e) = ends.at_or_after(b, body_start) {
+            if e < next_begin && e - body_start <= MAX_BLOCK {
                 if let Some((el, after)) = label_at(b, e + END.len()) {
                     if el == label {
                         complete = Some((e, after));
@@ -88,7 +272,20 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
         }
         let c = match complete {
             Some((e, after)) => {
-                let (verdict, code, why) = check_block(label, &b[body_start..e]);
+                let body = &b[body_start..e];
+                // The lines of the block start like its BEGIN line, or like
+                // its END line (a log collector's name for every line, with
+                // the program's own words before the BEGIN line), or the
+                // block is read as it stands.
+                let at_end = Decoration::before(b, e);
+                let deco = if deco.on_every_line(body, 1) {
+                    deco
+                } else if at_end.on_every_line(body, 2) {
+                    at_end
+                } else {
+                    Decoration::none(b)
+                };
+                let (verdict, code, why) = check_block(label, body, deco);
                 Cand {
                     start: pos,
                     end: after,
@@ -101,8 +298,9 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
             }
             None => {
                 // truncated: the BEGIN line and the base64 lines that follow
-                let q = truncated_end(b, body_start);
-                let body = data_lines(&b[body_start..q]);
+                let deco = deco.loose();
+                let q = truncated_end(b, body_start, next_begin, deco);
+                let body = data_lines(&b[body_start..q], deco);
                 if body.data.len() < 16 {
                     // a lone BEGIN line: label only
                     Cand {
@@ -134,22 +332,27 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
 }
 
 /// End of the base64 lines (or `Key: value` headers) after a BEGIN line
-/// without its END line. Lines end at a newline or a literal `\n`.
-fn truncated_end(b: &[u8], start: usize) -> usize {
+/// without its END line, not past `limit` (the next BEGIN line of a private
+/// key: every byte is read for the nearest such line before it, so a text of
+/// BEGIN lines is read once). Lines end at a newline or a literal `\n`; a
+/// line of the text is read without the start it shares with the BEGIN line.
+fn truncated_end(b: &[u8], start: usize, limit: usize, deco: Decoration) -> usize {
+    let limit = limit.min(b.len()).min(start.saturating_add(MAX_BLOCK));
     let mut q = start;
     let mut last = start;
     let mut lines = 0;
     let mut first = true;
-    while q < b.len() && q - start < MAX_BLOCK {
+    // at the start of a line of the text, where a decoration can stand
+    let mut fresh = false;
+    while q < limit {
         let s0 = q;
-        while q < b.len()
-            && b[q] != b'\n'
-            && !(b[q] == b'\\' && b.get(q + 1) == Some(&b'n'))
-            && q - start < MAX_BLOCK
-        {
+        while q < limit && b[q] != b'\n' && !(b[q] == b'\\' && b.get(q + 1) == Some(&b'n')) {
             q += 1;
         }
         let (mut a, mut z) = (s0, q);
+        if fresh {
+            a += deco.cut(&b[s0..q]);
+        }
         while a < z && matches!(b[a], b' ' | b'\t' | b'\r' | b'"' | b'\'') {
             a += 1;
         }
@@ -173,10 +376,11 @@ fn truncated_end(b: &[u8], start: usize) -> usize {
             break;
         }
         first = false;
-        if q >= b.len() {
+        if q >= limit {
             break;
         }
-        q += if b[q] == b'\n' { 1 } else { 2 };
+        fresh = b[q] == b'\n';
+        q += if fresh { 1 } else { 2 };
     }
     last
 }
@@ -189,30 +393,38 @@ struct Body {
 }
 
 /// Undo `\n`-style escapes and quotes, split lines, separate `Key: value`
-/// headers and the armor checksum from the base64 data.
-fn data_lines(body: &[u8]) -> Body {
+/// headers and the armor checksum from the base64 data. The lines of the
+/// text after the first are read without the decoration.
+fn data_lines(body: &[u8], deco: Decoration) -> Body {
     let mut flat = Vec::with_capacity(body.len());
-    let mut k = 0;
-    while k < body.len() {
-        let c = body[k];
-        if c == b'\\' && k + 1 < body.len() {
-            match body[k + 1] {
-                b'n' => flat.push(b'\n'),
-                b'r' | b't' => {}
-                b'/' => flat.push(b'/'),
-                b'\\' => {}
-                x => {
-                    flat.push(b'\\');
-                    flat.push(x);
+    for (n, line) in body.split(|&c| c == b'\n').enumerate() {
+        let mut line = line;
+        if n > 0 {
+            flat.push(b'\n');
+            line = &line[deco.cut(line)..];
+        }
+        let mut k = 0;
+        while k < line.len() {
+            let c = line[k];
+            if c == b'\\' && k + 1 < line.len() {
+                match line[k + 1] {
+                    b'n' => flat.push(b'\n'),
+                    b'r' | b't' => {}
+                    b'/' => flat.push(b'/'),
+                    b'\\' => {}
+                    x => {
+                        flat.push(b'\\');
+                        flat.push(x);
+                    }
                 }
+                k += 2;
+                continue;
             }
-            k += 2;
-            continue;
+            if c != b'"' && c != b'\'' {
+                flat.push(c);
+            }
+            k += 1;
         }
-        if c != b'"' && c != b'\'' {
-            flat.push(c);
-        }
-        k += 1;
     }
     let mut data = Vec::with_capacity(flat.len());
     let mut headers = Vec::new();
@@ -263,8 +475,8 @@ fn unv(code: &'static str, why: &str) -> Check {
     (Verdict::Unverifiable, code, why.into())
 }
 
-fn check_block(label: &[u8], body: &[u8]) -> Check {
-    let body = data_lines(body);
+fn check_block(label: &[u8], body: &[u8], deco: Decoration) -> Check {
+    let body = data_lines(body, deco);
     if label == b"PGP PRIVATE KEY BLOCK" {
         let Some(raw) = b64_decode(&body.data) else {
             return bad("base64", "본문이 올바른 base64가 아님 (잘렸거나 바뀜)");
