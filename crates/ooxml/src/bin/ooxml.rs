@@ -6,6 +6,9 @@ use std::process::ExitCode;
 use ooxml::reader::{self, Cell};
 use ooxml::{SheetOptions, Value, WorkbookWriter, number_shape};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
 ooxml: SpreadsheetML that keeps every cell exactly
 
@@ -19,6 +22,10 @@ usage:
   ooxml dump DIR
       Print every sheet of the unzipped package in DIR as tab-separated lines
       (cells: text as is with \\t \\n \\r \\\\ escaped, numbers prefixed with #).
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
 
 exit status: 0 ok, 1 the writer had to change something, 2 usage or I/O error";
 
@@ -139,6 +146,7 @@ fn cmd_dump(args: &[String]) -> Result<u8, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("write") => cmd_write(&args[1..]),

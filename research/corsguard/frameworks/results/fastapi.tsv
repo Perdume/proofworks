@@ -1,0 +1,367 @@
+# framework	fastapi
+# versions	fastapi 0.166.0, starlette 1.10.0
+# config	defaults	"CORSMiddleware()"
+# config	any	"CORSMiddleware(allow_origins=['*'])"
+# config	any-creds	"CORSMiddleware(allow_origins=['*'], allow_credentials=True)"
+# config	any-all	"CORSMiddleware(allow_origins=['*'], allow_methods=['*'], allow_headers=['*'])"
+# config	any-all-creds	"CORSMiddleware(allow_origins=['*'], allow_credentials=True, allow_methods=['*'], allow_headers=['*'])"
+# config	list	"CORSMiddleware(allow_origins=['https://app.example'])"
+# config	list-creds	"CORSMiddleware(allow_origins=['https://app.example'], allow_credentials=True)"
+# config	list-full	"CORSMiddleware(allow_origins=['https://app.example'], allow_credentials=True, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Content-Type', 'Authorization', 'X-Custom'], expose_headers=['X-Total-Count'], max_age=600)"
+# config	list-star-creds	"CORSMiddleware(allow_origins=['https://app.example'], allow_credentials=True, allow_methods=['*'], allow_headers=['*'], expose_headers=['*'])"
+# config	null-origin	"CORSMiddleware(allow_origins=['null'])"
+# config	subdomain-pattern	"CORSMiddleware(allow_origin_regex='^https://.+\\\\.example\\\\.com$')"
+# config	regex-unanchored	"CORSMiddleware(allow_origin_regex='https://.*\\\\.example\\\\.com')"
+# config	pna	"CORSMiddleware(allow_origins=['https://app.example'], allow_private_network=True)"
+config	request	status	handler	acao	acac	acam	acah	aceh	acma	acapn	vary
+defaults	get-none	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-app	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-null	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+defaults	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+defaults	get-app-500	500	-	-	-	-	-	-	-	-	-
+defaults	pf-app-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-app-post-ct	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-app-get-auth	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-app-delete-custom	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-app-patch-lower	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-evil-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-null-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-sub-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-suffix-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-app-pna	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	pf-app-404	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+defaults	opt-app-noacrm	405	-	-	-	-	-	-	-	-	Origin
+defaults	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+any	get-none	200	hit	-	-	-	-	-	-	-	Origin
+any	get-app	200	hit	*	-	-	-	-	-	-	Origin
+any	get-evil	200	hit	*	-	-	-	-	-	-	Origin
+any	get-null	200	hit	*	-	-	-	-	-	-	Origin
+any	get-app-cookie	200	hit	*	-	-	-	-	-	-	Origin
+any	get-evil-cookie	200	hit	*	-	-	-	-	-	-	Origin
+any	get-sub	200	hit	*	-	-	-	-	-	-	Origin
+any	get-sub2	200	hit	*	-	-	-	-	-	-	Origin
+any	get-suffix	200	hit	*	-	-	-	-	-	-	Origin
+any	get-nodot	200	hit	*	-	-	-	-	-	-	Origin
+any	get-http-sub	200	hit	*	-	-	-	-	-	-	Origin
+any	post-app-json	200	hit	*	-	-	-	-	-	-	Origin
+any	get-app-404	404	-	*	-	-	-	-	-	-	Origin
+any	get-app-500	500	-	-	-	-	-	-	-	-	-
+any	pf-app-put	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-app-post-ct	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-app-get-auth	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-app-delete-custom	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-app-patch-lower	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-evil-put	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-null-put	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-sub-put	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-suffix-put	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-app-pna	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	pf-app-404	400	-	*	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any	opt-app-noacrm	405	-	*	-	-	-	-	-	-	Origin
+any	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+any-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin
+any-creds	get-app	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-creds	get-evil	200	hit	https://evil.example	true	-	-	-	-	-	Origin
+any-creds	get-null	200	hit	null	true	-	-	-	-	-	Origin
+any-creds	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-creds	get-evil-cookie	200	hit	https://evil.example	true	-	-	-	-	-	Origin
+any-creds	get-sub	200	hit	https://a.example.com	true	-	-	-	-	-	Origin
+any-creds	get-sub2	200	hit	https://a.b.example.com	true	-	-	-	-	-	Origin
+any-creds	get-suffix	200	hit	https://a.example.com.evil.net	true	-	-	-	-	-	Origin
+any-creds	get-nodot	200	hit	https://evilexample.com	true	-	-	-	-	-	Origin
+any-creds	get-http-sub	200	hit	http://a.example.com	true	-	-	-	-	-	Origin
+any-creds	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-creds	get-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin
+any-creds	get-app-500	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-app-put	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-app-post-ct	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-app-get-auth	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-app-delete-custom	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-app-patch-lower	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-evil-put	400	-	https://evil.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-null-put	400	-	null	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-sub-put	400	-	https://a.example.com	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-suffix-put	400	-	https://a.example.com.evil.net	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-app-pna	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	pf-app-404	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-creds	opt-app-noacrm	405	-	https://app.example	true	-	-	-	-	-	Origin
+any-creds	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+any-all	get-none	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-app	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-evil	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-null	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-app-cookie	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-evil-cookie	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-sub	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-sub2	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-suffix	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-nodot	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-http-sub	200	hit	*	-	-	-	-	-	-	Origin
+any-all	post-app-json	200	hit	*	-	-	-	-	-	-	Origin
+any-all	get-app-404	404	-	*	-	-	-	-	-	-	Origin
+any-all	get-app-500	500	-	-	-	-	-	-	-	-	-
+any-all	pf-app-put	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-app-post-ct	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	content-type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-app-get-auth	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	authorization	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-app-delete-custom	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	content-type,x-custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-app-patch-lower	400	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-evil-put	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-null-put	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-sub-put	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-suffix-put	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-app-pna	400	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	pf-app-404	200	-	*	-	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all	opt-app-noacrm	405	-	*	-	-	-	-	-	-	Origin
+any-all	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+any-all-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-app	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	get-evil	200	hit	https://evil.example	true	-	-	-	-	-	Origin
+any-all-creds	get-null	200	hit	null	true	-	-	-	-	-	Origin
+any-all-creds	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	get-evil-cookie	200	hit	https://evil.example	true	-	-	-	-	-	Origin
+any-all-creds	get-sub	200	hit	https://a.example.com	true	-	-	-	-	-	Origin
+any-all-creds	get-sub2	200	hit	https://a.b.example.com	true	-	-	-	-	-	Origin
+any-all-creds	get-suffix	200	hit	https://a.example.com.evil.net	true	-	-	-	-	-	Origin
+any-all-creds	get-nodot	200	hit	https://evilexample.com	true	-	-	-	-	-	Origin
+any-all-creds	get-http-sub	200	hit	http://a.example.com	true	-	-	-	-	-	Origin
+any-all-creds	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	get-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	get-app-500	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-app-put	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-app-post-ct	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	content-type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-app-get-auth	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	authorization	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-app-delete-custom	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	content-type,x-custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-app-patch-lower	400	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-evil-put	200	-	https://evil.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-null-put	200	-	null	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-sub-put	200	-	https://a.example.com	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-suffix-put	200	-	https://a.example.com.evil.net	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-app-pna	400	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	pf-app-404	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+any-all-creds	opt-app-noacrm	405	-	https://app.example	true	-	-	-	-	-	Origin
+any-all-creds	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+list	get-none	200	hit	-	-	-	-	-	-	-	Origin
+list	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin
+list	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+list	get-null	200	hit	-	-	-	-	-	-	-	Origin
+list	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+list	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+list	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+list	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+list	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+list	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+list	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+list	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin
+list	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin
+list	get-app-500	500	-	-	-	-	-	-	-	-	-
+list	pf-app-put	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-app-post-ct	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-app-get-auth	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-app-delete-custom	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-app-patch-lower	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-evil-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-null-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-sub-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-suffix-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-app-pna	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	pf-app-404	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list	opt-app-noacrm	405	-	https://app.example	-	-	-	-	-	-	Origin
+list	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+list-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	get-app	200	hit	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-evil	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-null	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-evil-cookie	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-sub	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-sub2	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-suffix	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-nodot	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-http-sub	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-app-500	500	-	-	-	-	-	-	-	-	-
+list-creds	pf-app-put	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-app-post-ct	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-app-get-auth	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-app-delete-custom	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-app-patch-lower	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-evil-put	400	-	-	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-null-put	400	-	-	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-sub-put	400	-	-	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-suffix-put	400	-	-	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-app-pna	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	pf-app-404	400	-	https://app.example	true	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-creds	opt-app-noacrm	405	-	https://app.example	true	-	-	-	-	-	Origin
+list-creds	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+list-full	get-none	200	hit	-	-	-	-	-	-	-	Origin
+list-full	get-app	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-evil	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-null	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-app-cookie	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-evil-cookie	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-sub	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-sub2	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-suffix	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-nodot	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-http-sub	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	post-app-json	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-app-404	404	-	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-app-500	500	-	-	-	-	-	-	-	-	-
+list-full	pf-app-put	200	-	https://app.example	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-app-post-ct	200	-	https://app.example	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-app-get-auth	200	-	https://app.example	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-app-delete-custom	200	-	https://app.example	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-app-patch-lower	400	-	https://app.example	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-evil-put	400	-	-	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-null-put	400	-	-	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-sub-put	400	-	-	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-suffix-put	400	-	-	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-app-pna	400	-	https://app.example	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	pf-app-404	200	-	https://app.example	true	GET, POST, PUT, DELETE	Accept, Accept-Language, Authorization, Content-Language, Content-Type, X-Custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-full	opt-app-noacrm	405	-	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+list-star-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-app	200	hit	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	get-evil	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-null	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-app-cookie	200	hit	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	get-evil-cookie	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-sub	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-sub2	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-suffix	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-nodot	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-http-sub	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	post-app-json	200	hit	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	get-app-404	404	-	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	get-app-500	500	-	-	-	-	-	-	-	-	-
+list-star-creds	pf-app-put	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-app-post-ct	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	content-type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-app-get-auth	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	authorization	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-app-delete-custom	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	content-type,x-custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-app-patch-lower	400	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-evil-put	400	-	-	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-null-put	400	-	-	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-sub-put	400	-	-	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-suffix-put	400	-	-	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-app-pna	400	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	pf-app-404	200	-	https://app.example	true	DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+list-star-creds	opt-app-noacrm	405	-	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+null-origin	get-none	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-app	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-null	200	hit	null	-	-	-	-	-	-	Origin
+null-origin	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+null-origin	get-app-500	500	-	-	-	-	-	-	-	-	-
+null-origin	pf-app-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-app-post-ct	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-app-get-auth	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-app-delete-custom	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-app-patch-lower	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-evil-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-null-put	400	-	null	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-sub-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-suffix-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-app-pna	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	pf-app-404	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+null-origin	opt-app-noacrm	405	-	-	-	-	-	-	-	-	Origin
+null-origin	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-none	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-null	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+subdomain-pattern	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+subdomain-pattern	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app-500	500	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-app-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-app-post-ct	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-app-get-auth	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-app-delete-custom	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-app-patch-lower	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-evil-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-null-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-sub-put	400	-	https://a.example.com	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-suffix-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-app-pna	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	pf-app-404	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+subdomain-pattern	opt-app-noacrm	405	-	-	-	-	-	-	-	-	Origin
+subdomain-pattern	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-none	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-null	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+regex-unanchored	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+regex-unanchored	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app-500	500	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-app-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-app-post-ct	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-app-get-auth	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-app-delete-custom	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-app-patch-lower	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-evil-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-null-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-sub-put	400	-	https://a.example.com	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-suffix-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-app-pna	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	pf-app-404	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+regex-unanchored	opt-app-noacrm	405	-	-	-	-	-	-	-	-	Origin
+regex-unanchored	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
+pna	get-none	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin
+pna	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-null	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+pna	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+pna	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin
+pna	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin
+pna	get-app-500	500	-	-	-	-	-	-	-	-	-
+pna	pf-app-put	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-post-ct	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-get-auth	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-delete-custom	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-patch-lower	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-evil-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-null-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-sub-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-suffix-put	400	-	-	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-pna	200	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	true	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-404	400	-	https://app.example	-	GET	Accept, Accept-Language, Content-Language, Content-Type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	opt-app-noacrm	405	-	https://app.example	-	-	-	-	-	-	Origin
+pna	pf-none-put	405	-	-	-	-	-	-	-	-	Origin
