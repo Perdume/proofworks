@@ -1,0 +1,62 @@
+== croniter: 1390 mismatches
+    535  accepts what cronie rejects: `X` is not cronie syntax: a step needs `X` or a range (`X`)
+    405  N-N range read as the whole field
+    241  day-rule: unrestricted means exactly `*` (cronie: first character `*`)
+     67  accepts what cronie rejects: range N-N runs backwards (cronie wraps only `X` in day-of-week)
+     45  DST policy skip/twice = transition/twice = shift/twice = robfig
+     42  day-rule: unrestricted means a `*` element without step (robfig starBit)
+     25  N-N range read as the whole field + day-rule exactly `*`
+     20  runs: unexplained
+      8  DST policy transition/early = transition/late = transition/twice
+      1  N-N range read as the whole field + DST policy skip/twice = transition/twice = shift/twice = robfig
+      1  day-rule: DOM and DOW always ANDed
+== cron-parser: 1218 mismatches
+    215  rejects what cronie accepts: CronDayOfMonth Validation error, duplicate values found: N
+    161  rejects what cronie accepts: CronMonth Validation error, duplicate values found: N
+    151  day-rule: unrestricted means exactly `*` (cronie: first character `*`)
+    148  rejects what cronie accepts: CronMinute Validation error, duplicate values found: N
+    139  accepts what cronie rejects: `X` is not cronie syntax: a step needs `X` or a range (`X`)
+    126  rejects what cronie accepts: CronDayOfWeek Validation error, duplicate values found: N
+    115  rejects what cronie accepts: CronHour Validation error, duplicate values found: N
+     94  rejects what cronie accepts: Invalid range: N-N, min(N) > max(N)
+     32  DST policy shift/early = shift/late = shift/twice
+      8  rejects what cronie accepts: Validation error, cannot resolve alias "mid"
+      8  stops: unexplained
+      6  DST policy skip/early = transition/early = shift/early
+      5  DST policy skip/early = skip/late = skip/twice = robfig
+      5  DST policy skip/early = skip/late = skip/twice = shift/early = shift/late = shift/twice = robfig
+      3  rejects what cronie accepts: Invalid explicit day of month definition
+      1  DST policy skip/twice = transition/twice = shift/twice = robfig
+      1  runs: unexplained
+== croner: 450 mismatches
+    267  day-rule: unrestricted means exactly `*` (cronie: first character `*`)
+     79  rejects what cronie accepts: CronPattern: Syntax error, steps cannot be greater than maximum value of part (N)
+     47  rejects what cronie accepts: CronPattern: From value is larger than to value: 'N-N'
+     32  rejects what cronie accepts: CronPattern: From value is larger than to value: 'N-N/N'
+     13  DST policy skip/twice = transition/twice = shift/twice = robfig
+      5  DST policy skip/early = skip/late = skip/twice = robfig
+      5  DST policy skip/early = skip/late = skip/twice = shift/early = shift/late = shift/twice = robfig
+      2  N-N range read as the whole field
+== gronx: 739 mismatches
+    506  accepts what cronie rejects: `X` is not cronie syntax: a step needs `X` or a range (`X`)
+     55  rejects what cronie accepts: range 'N-N' out of bounds(N, N)
+     40  DST policy skip/late = transition/late = shift/late
+     38  DST policy skip/early = skip/late = skip/twice = robfig
+     38  day-rule: unrestricted means exactly `*` (cronie: first character `*`)
+     29  rejects what cronie accepts: step 'N-N' out of bounds(N, N)
+     10  rejects what cronie accepts: IsValid=false
+      8  rejects what cronie accepts: expr should contain N-N segments separated by space
+      6  DST policy skip/early = transition/early = shift/early
+      5  DST policy skip/early = skip/late = skip/twice = shift/early = shift/late = shift/twice = robfig
+      4  DST policy skip/twice = transition/twice = shift/twice = robfig
+== robfig: 1204 mismatches
+    396  rejects what cronie accepts: `X`: weekdays are N-N or SUN-SAT (N is not accepted)
+    347  accepts what cronie rejects: `X` is not cronie syntax: a step needs `X` or a range (`X`)
+    230  day-rule: unrestricted means exactly `*` (cronie: first character `*`)
+     87  rejects what cronie accepts: `X`: the range runs backwards
+     46  DST policy skip/twice = transition/twice = shift/twice = robfig
+     45  day-rule: unrestricted means a `*` element without step (robfig starBit)
+     38  DST policy skip/early = skip/late = skip/twice = robfig
+      9  DST policy robfig
+      5  DST policy skip/early = skip/late = skip/twice = shift/early = shift/late = shift/twice = robfig
+      1  accepts what cronie rejects: expected a number, found `X`
