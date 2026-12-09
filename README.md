@@ -171,6 +171,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | 크레이트 | 한 줄 정의 |
 |---|---|
 | [kpii](crates/kpii) | 검증하는 한국 개인정보 탐지기(주민·외국인번호 검증숫자·880 바코드 제외, 전화, 카드 Luhn, 계좌 문맥, 주소, 이름) + 표시제한·전체·복원 가능한 가명 가리기 |
+| [kmask](crates/kmask) | **개인정보 가리개**: AI·외주에 넘기기 전 글과 CSV에서 개인정보를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/kmask/dist/kmask.html)) + CLI. 옛 한글(CP949)·UTF-16 파일도 읽음 |
 
 ## 검증 게이트
 
