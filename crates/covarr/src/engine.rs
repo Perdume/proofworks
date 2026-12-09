@@ -9,6 +9,7 @@ use alloc::vec::Vec;
 use crate::anneal::{Params, Reducer, State, Stop};
 use crate::array::{Array, Sym};
 use crate::constraint::{Constraints, Feasibility, Formula, UNSET};
+use crate::coset;
 use crate::cyclic::{self, Spec};
 use crate::greedy::greedy;
 use crate::rng::Rng;
@@ -49,6 +50,10 @@ pub struct Options {
     /// Move budget for the symbol-group search ([`crate::cyclic`]) on
     /// uniform-strength, unconstrained problems (0 disables it).
     pub structured_moves: u64,
+    /// Work budget of each coset-union job ([`crate::coset::run_job`]) on
+    /// uniform-strength, unconstrained problems with a prime number of
+    /// symbols (0 disables the coset-union stage).
+    pub coset_work: u64,
 }
 
 impl Default for Options {
@@ -61,6 +66,7 @@ impl Default for Options {
             constructions: true,
             params: Params::default(),
             structured_moves: 4_000_000,
+            coset_work: 1_000_000_000,
         }
     }
 }
@@ -200,6 +206,20 @@ impl Prepared {
     pub fn start(&self, p: &Problem, o: &Options, rng: &mut Rng, stop: &mut dyn Stop) -> Result<(Array, String), Error> {
         let (mut best, how) = self.start_basic(p, o, rng)?;
         let mut how = how;
+        if let Some((t, k, v)) = self.coset_target(p, o) {
+            let known = best.rows();
+            let jobs = coset::portfolio(t, k, v, known);
+            let mut crng = coset_rng(o.seed);
+            for (j, job) in jobs.into_iter().enumerate() {
+                let mut r = crng.fork(j as u64);
+                if let Some((a, h)) = self.coset_job(p, t, k, v, job, known, o.coset_work, &mut r, stop) {
+                    if a.rows() < best.rows() {
+                        best = a;
+                        how = h;
+                    }
+                }
+            }
+        }
         if let Some((t, k, v)) = self.structured_target(p, o) {
             let specs = cyclic::specs(v, t, k);
             let budget = o.structured_moves / specs.len() as u64;
@@ -213,6 +233,45 @@ impl Prepared {
             }
         }
         Ok((best, how))
+    }
+
+    /// `(t, k, v_max)` when the coset-union stage applies: uniform strength
+    /// 3 or more (at strength 2 the reducer alone does as well, and the stage
+    /// would cost seconds on every pairwise model), no constraints or seed
+    /// rows, and a prime number of symbols.
+    pub fn coset_target(&self, p: &Problem, o: &Options) -> Option<(usize, usize, u16)> {
+        let t = self.uniform_t?;
+        if !o.constructions || o.coset_work == 0 || !self.cons.is_empty() || !p.seeds.is_empty() || t < 3 {
+            return None;
+        }
+        let v = *p.levels.iter().max()?;
+        let prime = crate::gf::prime_power(v as usize).is_some_and(|(_, e)| e == 1);
+        (prime && p.levels.len() > t).then_some((t, p.levels.len(), v))
+    }
+
+    /// One coset-union job (see [`coset::run_job`]) below `known_rows`. The
+    /// result is verified and fused to the column alphabets.
+    #[allow(clippy::too_many_arguments)]
+    pub fn coset_job(
+        &self,
+        p: &Problem,
+        t: usize,
+        k: usize,
+        v: u16,
+        job: coset::Job,
+        known_rows: usize,
+        work: u64,
+        rng: &mut Rng,
+        stop: &mut dyn Stop,
+    ) -> Option<(Array, String)> {
+        let a = coset::run_job(t, k, v, job, known_rows, self.lower_bound, work, rng, stop)?;
+        if !verify_uniform(&a, t).ok() {
+            return None;
+        }
+        let m = a.rows() / (v as usize).pow(job.d as u32);
+        let a = a.fuse(&p.levels);
+        let rows = a.rows();
+        Some((a, format!("coset union ({m} cosets of a balanced {}-dim. code, {} zero columns, {rows} rows)", job.d, job.zeros)))
     }
 
     /// `(t, k, v_max)` when the symbol-group search applies.
@@ -290,6 +349,12 @@ impl Prepared {
         }
         Ok(best)
     }
+}
+
+/// Random stream of the coset-union stage, kept apart from the main stream
+/// so that adding or removing coset jobs leaves the other stages unchanged.
+pub fn coset_rng(seed: u64) -> Rng {
+    Rng::new(seed ^ 0xC05E_7C05_E7C0_5E70)
 }
 
 /// Generates a covering array for `p`. Deterministic for a fixed
