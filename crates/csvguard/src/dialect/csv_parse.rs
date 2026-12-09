@@ -3,6 +3,9 @@
 //! quote and escape `"`, record delimiter discovered automatically, no trimming, no
 //! relaxing, empty lines not skipped, column count fixed by the first record).
 //!
+//! A quote followed by a NUL byte closes a quoted field (the check is `!nextChr`, and 0 is
+//! falsy); the NUL is then part of the field.
+//!
 //! The record delimiter is the first `\r\n`, `\n` or `\r` (tried in that order) seen
 //! outside quotes, or right after a closing quote; after that the other line breaks are
 //! ordinary characters. The synchronous API throws on the first error, so a failed read
@@ -69,7 +72,9 @@ pub(crate) fn read(text: &str) -> Reading {
                     let next = buf.get(pos + 1).copied();
                     let is_delim = next == Some(b',');
                     let is_rd = if s.rd.is_none() { s.discover(pos + 1) != 0 } else { s.is_rd(pos + 1) != 0 };
-                    if next.is_none() || is_delim || is_rd {
+                    // `!nextChr`: a NUL byte is falsy in JavaScript, so it closes the quote
+                    // as the end of the input would.
+                    if next.is_none() || next == Some(0) || is_delim || is_rd {
                         quoting = false;
                         was_quoting = true;
                         pos += 1;

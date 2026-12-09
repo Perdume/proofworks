@@ -4,10 +4,10 @@
 //! `newline=''`: lines end after `\r\n`, `\n` or a lone `\r`, and keep their line break.
 //!
 //! The state machine below is `parse_process_char` restricted to those settings; `EOL` is
-//! the end-of-line marker `Reader_iternext` feeds after every line. It never fails: the only
-//! error this configuration can raise ("new-line character seen in unquoted field") needs
-//! a line that continues after a `\r`, which `newline=''` never produces, and the field
-//! size limit (131,072 characters) is not modelled.
+//! the end-of-line marker `Reader_iternext` feeds after every line. The one error it can
+//! raise is the field size limit: a field of more than 131,072 characters ("field larger
+//! than field limit (131072)"). ("new-line character seen in unquoted field" needs a line
+//! that continues after a `\r`, which `newline=''` never produces.)
 
 use super::Reading;
 use alloc::string::String;
@@ -54,15 +54,32 @@ pub(crate) fn universal_lines(text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
+/// `csv.field_size_limit()`'s default.
+const FIELD_LIMIT: usize = 131_072;
+
 struct P {
     st: St,
     fields: Vec<Option<String>>,
     field: String,
+    /// Characters in `field`.
+    field_len: usize,
+    too_big: bool,
 }
 
 impl P {
     fn save(&mut self) {
         self.fields.push(Some(core::mem::take(&mut self.field)));
+        self.field_len = 0;
+    }
+
+    /// `parse_add_char`.
+    fn add(&mut self, c: char) {
+        if self.field_len >= FIELD_LIMIT {
+            self.too_big = true;
+            return;
+        }
+        self.field.push(c);
+        self.field_len += 1;
     }
 
     /// `c == None` is `EOL`.
@@ -90,7 +107,7 @@ impl P {
                         Some('"') => self.st = St::InQuotedField,
                         Some(',') => self.save(),
                         Some(ch) => {
-                            self.field.push(ch);
+                            self.add(ch);
                             self.st = St::InField;
                         }
                     }
@@ -106,7 +123,7 @@ impl P {
                             self.save();
                             self.st = St::StartField;
                         }
-                        Some(ch) => self.field.push(ch),
+                        Some(ch) => self.add(ch),
                     }
                     return;
                 }
@@ -114,14 +131,14 @@ impl P {
                     match c {
                         None => {}
                         Some('"') => self.st = St::QuoteInQuotedField,
-                        Some(ch) => self.field.push(ch),
+                        Some(ch) => self.add(ch),
                     }
                     return;
                 }
                 St::QuoteInQuotedField => {
                     match c {
                         Some('"') => {
-                            self.field.push('"');
+                            self.add('"');
                             self.st = St::InQuotedField;
                         }
                         Some(',') => {
@@ -134,7 +151,7 @@ impl P {
                         }
                         Some(ch) => {
                             // strict=False: keep the character, continue unquoted.
-                            self.field.push(ch);
+                            self.add(ch);
                             self.st = St::InField;
                         }
                     }
@@ -155,11 +172,13 @@ impl P {
 pub(crate) fn read(text: &str) -> Reading {
     let mut rows = Vec::new();
     let mut lines = universal_lines(text);
-    let mut p = P { st: St::StartRecord, fields: Vec::new(), field: String::new() };
+    let mut p = P { st: St::StartRecord, fields: Vec::new(), field: String::new(), field_len: 0, too_big: false };
+    let too_big = |rows| Reading { rows, error: Some("field larger than field limit (131072)".into()) };
     'records: loop {
         p.st = St::StartRecord;
         p.fields.clear();
         p.field.clear();
+        p.field_len = 0;
         loop {
             match lines.next() {
                 None => {
@@ -172,6 +191,9 @@ pub(crate) fn read(text: &str) -> Reading {
                 Some(line) => {
                     for c in line.chars() {
                         p.process(Some(c));
+                        if p.too_big {
+                            return too_big(rows);
+                        }
                     }
                     p.process(None);
                     if p.st == St::StartRecord {

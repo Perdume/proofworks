@@ -7,7 +7,7 @@
 //! then `buffer_lines - 1`, then `buffer_lines` rows per call, over data chunks of 262,144
 //! characters.
 //!
-//! The quirks that matter: a leading BOM is dropped; blank lines and lines of only spaces
+//! The quirks that matter: a leading BOM is dropped; a value is cut at its first NUL; blank lines and lines of only spaces
 //! and tabs are skipped; a row with more fields than the first is an error and a row with
 //! fewer is padded with empty strings; a line that starts with blanks after a line ended
 //! by a lone `\r` sends the tokenizer back to the start of the call, which loops until
@@ -68,6 +68,12 @@ struct T<'a> {
 }
 
 const MAX_WORDS_CAP: usize = 3; // STREAM_INIT_SIZE / 10; only parser_trim_buffers raises it
+
+/// A token as Python sees it: the tokenizer's words are C strings, so a value ends at its
+/// first NUL.
+fn c_string(f: &[u8]) -> String {
+    string(&f[..f.iter().position(|&b| b == 0).unwrap_or(f.len())])
+}
 
 /// Where a 262,144-character data chunk ends.
 fn chunk_ends(text: &str) -> Vec<usize> {
@@ -410,7 +416,7 @@ pub(crate) fn read(text: &str) -> Reading {
     let rows = t
         .lines
         .into_iter()
-        .map(|l| (0..width).map(|i| Some(l.get(i).map_or_else(String::new, |f| string(f)))).collect())
+        .map(|l| (0..width).map(|i| Some(l.get(i).map_or_else(String::new, |f| c_string(f)))).collect())
         .collect();
     Reading { rows, error: None }
 }

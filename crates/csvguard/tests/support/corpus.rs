@@ -8,6 +8,8 @@
 //!   and whitespace lines, from a pool of awkward values (non-ASCII, JS and C whitespace).
 //! * `mutant`: `table` documents with one to three random edits.
 //! * `long`: tables of 11 to 40 rows (past papaparse's 10-row delimiter preview).
+//! * `big`: a few large documents at the readers' size limits (Python's 131,072-character
+//!   field limit, pandas' 262,144-character data chunks and its row chunks).
 //!
 //! Everything is deterministic (a fixed-seed splitmix64).
 #![allow(dead_code)]
@@ -24,6 +26,7 @@ pub fn families() -> Vec<Family> {
         Family { name: "table", docs: (0..24_000).map(|i| table_doc(&mut Rng::new(0x7AB1E + i), false)).collect() },
         Family { name: "mutant", docs: (0..24_000).map(|i| mutant_doc(&mut Rng::new(0x3D7A + i))).collect() },
         Family { name: "long", docs: (0..3_000).map(|i| table_doc(&mut Rng::new(0x1046 + i), true)).collect() },
+        Family { name: "big", docs: big_docs() },
     ]
 }
 
@@ -74,7 +77,7 @@ impl Rng {
 /// Pieces values are made of.
 const TOKENS: &[&str] = &[
     "a", "b", "x y", "42", "-1.5", " ", "  ", "\t", ",", ";", "|", "\"", "\"\"", "\n", "\r\n", "\r", "\\", "\\\"",
-    "é", "日本", "\u{a0}", "\u{feff}", "\u{2028}", "\u{0b}", "\u{0c}", "#", "'", "NA", "null", "true",
+    "é", "日本", "\u{a0}", "\u{feff}", "\u{2028}", "\u{0b}", "\u{0c}", "#", "'", "NA", "null", "true", "\0", "\u{1e}",
 ];
 
 fn value(r: &mut Rng) -> String {
@@ -156,7 +159,7 @@ pub fn mutant_doc(r: &mut Rng) -> String {
     for _ in 0..edits {
         let at = r.below(chars.len() + 1);
         match r.below(3) {
-            0 => chars.insert(at, *r.pick(&['"', ',', '\n', '\r', ' ', '\\', ';', '\t'])),
+            0 => chars.insert(at, *r.pick(&['"', ',', '\n', '\r', ' ', '\\', ';', '\t', '\0'])),
             1 if at < chars.len() => {
                 chars.remove(at);
             }
@@ -168,4 +171,53 @@ pub fn mutant_doc(r: &mut Rng) -> String {
         }
     }
     chars.into_iter().collect()
+}
+
+/// Documents at the size limits the small families cannot reach.
+pub fn big_docs() -> Vec<String> {
+    let x = |n: usize| "x".repeat(n);
+    let mut docs = vec![
+        // Python's field limit: 131,072 characters are fine, one more is an error.
+        format!("a,{}\nb,c\n", x(131_072)),
+        format!("a,{}\nb,c\n", x(131_073)),
+        format!("a,\"{}\"\nb,c\n", x(131_073)),
+        // A BOM where pandas' second data chunk starts, inside the first line.
+        format!("{}\u{feff}y\n", x(262_144)),
+    ];
+    // Many rows with awkward content across pandas' 262,144-character chunk boundary: a
+    // quoted line break, a lone-CR line followed by a whitespace line, blank lines.
+    let mut r = Rng::new(0xB16);
+    for variant in 0..3 {
+        let mut d = String::new();
+        while d.chars().count() < 262_144 - 40 {
+            d.push_str(&format!("{},{}\n", r.below(1000), r.below(1000)));
+        }
+        while d.chars().count() < 262_144 - 3 + variant * 2 {
+            d.push('z');
+        }
+        d.push_str(match variant {
+            0 => "\"q\nq\",1\n  a,b\n\n",
+            1 => "\r  a,b\nc,d\n",
+            _ => ",\r  a\n9,9\n",
+        });
+        for _ in 0..200 {
+            d.push_str(&format!("{},{}\n", r.below(1000), r.below(1000)));
+        }
+        docs.push(d);
+    }
+    // More rows than one pandas call reads (64 columns: 8,192 rows per call): a long row
+    // and a short row right after the first call boundary.
+    for extra in [1usize, 0] {
+        let row = |n: usize| vec!["1"; n].join(",") + "\n";
+        let mut d = String::new();
+        for _ in 0..8_192 {
+            d.push_str(&row(64));
+        }
+        d.push_str(&row(if extra == 1 { 65 } else { 60 }));
+        for _ in 0..50 {
+            d.push_str(&row(64));
+        }
+        docs.push(d);
+    }
+    docs
 }
