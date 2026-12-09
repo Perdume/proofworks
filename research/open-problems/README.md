@@ -28,7 +28,7 @@
 
 | ID | 난제 | 크레이트 | 왜 열려 있나 (확인한 근거) | 상태 |
 |---|---|---|---|---|
-| [OP-10](OP-10-go-time-date-proof.md) | Go `time` 날짜 변환 전 범위(±2,922억 년) 증명 | fastdate | Go 1.23 재작성, 시험은 연속 100만 일과 1~9999년뿐 | 스레드 요청 |
+| [OP-10](OP-10-go-time-date-proof.md) | Go `time` 날짜 변환 전 범위(±2,922억 년) 증명 | fastdate | Go 1.23 재작성, 시험은 연속 100만 일과 1~9999년뿐 | 완료 (go1.24.0~go1.27.5 대상; 실제로는 1.24.0에서 도입): -292277022400-03-01 ~ 292277026596-12-04T15:30:07Z 전 구간 정확, 범위는 초 단위로 최대. 한 시대(146,097) 잉여류 인증서 Rust+Python, 실제 Go 2개 버전이 1,000만+462건에서 전사본과 일치, 변이 29/36 반례. 범위 밖 동작은 비공개 노트(fastdate-private) |
 | [OP-11](OP-11-sequence-covering-arrays.md) | 순서 커버링 배열: SeqCAN(3, 11)은 9인가 10인가, 상한 기록 + 이벤트 순서 테스트 생성기 `seqcov` | 새 seqcov | t=3 정확값은 v<=10까지, Rust 생성기 없음 | 스레드 요청 |
 | [OP-12](OP-12-swiftdtoa-proof.md) | Swift `SwiftDtoa` v2의 Double·Float80 최단 출력 증명 | floatproof | binary64·float80은 무작위 수십억 개 시험뿐 | 스레드 요청 |
 | [OP-13](OP-13-locating-arrays.md) | 위치 배열 (1̄,2)-LA 최소 크기 확정(v=2, k>=13 미확정) + 실패 원인 짚는 생성기 `locarr` | 새 locarr | 2019 SAT 탐색이 12시간 제한에서 미확정으로 남김 | 스레드 요청 |
