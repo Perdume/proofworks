@@ -6,10 +6,11 @@
 #   nostd     the library builds without std
 #   wasm      the library builds for wasm32-unknown-unknown
 #   test      cargo test --release:
-#             - regions: 437 spellings of Korean places (official and short 시도
+#             - regions: 489 spellings of Korean places (official and short 시도
 #               names, 종로구(서울), 5- and 10-digit codes, road addresses, 일반구,
 #               abolished names and the 2026 changes) read as the 시군구 the
-#               official 법정동코드 list gives, and the ambiguous ones left unread
+#               official 법정동코드 list gives, and the ambiguous ones left unread;
+#               11,000 pieces of them (prefixes, suffixes, words) read without a panic
 #             - search: minimal passing nodes and their figures = brute force over
 #               every node (k, l, suppression, column limits, blanks, unread values)
 #             - rollup: 1,000 random nodes of the 8-column lattice, each rolled up

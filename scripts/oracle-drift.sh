@@ -605,15 +605,19 @@ recipe() {
     need_go
     need_npm
     need_net registry.npmjs.org proxy.golang.org pypi.org files.pythonhosted.org
-    stage research/round25/ver research/verdiff/specifiers
+    stage research/round25/ver research/verdiff/specifiers research/verdiff/pep508
     expect crates/verdiff/tests/corpus.rs \
       crates/verdiff/tests/data/spec-sets.tsv crates/verdiff/tests/data/spec-contains.tsv \
-      crates/verdiff/tests/data/spec-filter.tsv crates/verdiff/tests/data/pep440-order.tsv
+      crates/verdiff/tests/data/spec-filter.tsv crates/verdiff/tests/data/pep440-order.tsv \
+      crates/verdiff/tests/data/pep508-reqs.tsv crates/verdiff/tests/data/pep508-markers.tsv \
+      crates/verdiff/tests/data/pep508-envs.tsv
     npm_ci research/round25/ver
     py_venv research/round25/ver/requirements.txt
     run research/round25/ver python3 -I gen.py
     py_venv research/verdiff/specifiers/requirements.txt
     run research/verdiff/specifiers python3 -I gen.py
+    py_venv research/verdiff/pep508/requirements.txt
+    run research/verdiff/pep508 python3 -I gen.py
     gomod research/round25/ver
     ;;
 

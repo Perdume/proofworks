@@ -1,0 +1,3 @@
+version-ranges oracle: 34 ranges x 106 (range, version) pairs
+tools: cargo cargo 1.97.0 (c980f4866 2026-06-30), go go version go1.24.7 linux/amd64, node v22.23.5, node-semver 7.8.6, packaging 26.3, pip 26.3
+tables in reference/: cargo-messages, contains, forms, go, matrix

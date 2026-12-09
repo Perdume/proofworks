@@ -1,7 +1,7 @@
 # CA(119;2,113,7): below the best known size 121, Post-optimisation of CA(124; 2, 128, 7): rows deleted one at a time, each followed by Nurm (table entry k=128), in the living covering array table
 # (github.com/chrispbsmolen/ca-tools, table/ca_frame.csv and ca_table.csv, fetched 2026-12-09).
-# Start: table/arrays/CA_117_2_111_7.txt (sha256 7d91776408eca919ed0d0c1b306c46647f1950df20562731e556a894fc8c797d).
-# Method: covarr examples/extend2.rs adds 2 column(s) one at a time (tabu over the new column, coordinate-ascent extra rows, then the reducer; 2e4 tabu steps and 1e6 reducer moves per column) (121 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 33).
+# Start: table/arrays/CA_115_2_109_7.txt (sha256 1bcb6d2f075f6473b44d35345eb2b4c00b80026da69034228b1efc2ac91cc596).
+# Method: covarr examples/extend2.rs adds 4 column(s) one at a time (tabu over the new column, coordinate-ascent extra rows, then the reducer; 2e4 tabu steps and 1e6 reducer moves per column) (121 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 33).
 ca 119 2 113 7
 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003126103426302145126334
 11111111111111111111111111111111111111111111111111111111111111111111111111111111100000000001443236161636565662422
