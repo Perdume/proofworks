@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문서 비교 · 안올림</title>
+<meta name="claude:search" content="계약서·규정·보도자료의 옛 판과 새 판을 비교해 바뀐 곳을 어절·글자 단위로 보여 주는 오프라인 도구. 워드(.docx), 한글(.hwp, .hwpx), ODT, 텍스트 파일을 섞어 놓거나 글을 붙여넣으면 나란히 보기와 한 줄 보기로 바뀐 곳을 표시하고, 금액·날짜·기간·비율·조항 번호가 바뀐 곳을 맨 위에 따로 모은다. 표 안 변경, 옮긴 문단, 변경 추적(수락판·거부판)도 다루고, 인쇄용 비교 보고서(HTML)와 변경 목록(CSV)을 내려받는다. 파일은 컴퓨터 밖으로 나가지 않는다.">
+<meta name="description" content="계약서·규정의 두 판을 놓으면 바뀐 곳을 글자 단위로 짚고, 금액·날짜·기간·비율 변경을 맨 위에 따로 보여 줍니다. 워드·한글(HWP, HWPX)·ODT·텍스트. 파일은 이 컴퓨터 밖으로 나가지 않아요.">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <span class="brand">안올림</span>
+    <h1>문서 비교</h1>
+    <span class="promise">파일이 이 컴퓨터 밖으로 나가지 않아요</span>
+  </header>
+  <p class="lead">계약서·규정·보도자료의 수정본을 받았나요? 옛 판과 새 판을 놓으면 바뀐 곳을 낱말·글자 단위로 짚어 드려요. 금액·날짜·기간·비율·조항 번호가 바뀐 곳은 맨 위에 따로 모아요. 워드와 한글 문서를 섞어 비교해도 돼요.</p>
+
+  <div class="pair">
+    <section class="slot" id="slot-a" aria-labelledby="h-a">
+      <div class="slot-head">
+        <h2 id="h-a"><span class="tag-a">옛 판</span></h2>
+        <div class="mode" role="tablist" aria-label="옛 판 넣는 방법">
+          <button type="button" role="tab" aria-selected="true" data-side="a" data-mode="file">파일</button>
+          <button type="button" role="tab" aria-selected="false" data-side="a" data-mode="paste">붙여넣기</button>
+        </div>
+      </div>
+      <label class="drop" id="drop-a" for="file-a">
+        <strong>옛 판 파일을 놓거나 눌러서 고르세요</strong>
+        <span>워드 .docx · 한글 .hwp .hwpx · .odt · 텍스트 .txt</span>
+        <input type="file" id="file-a" accept=".docx,.hwp,.hwpx,.odt,.txt,.text,.md,.doc,.pdf">
+      </label>
+      <div class="chosen hidden" id="chosen-a">
+        <span class="fname" id="fname-a"></span>
+        <button type="button" class="link" data-clear="a">다른 파일</button>
+      </div>
+      <textarea id="paste-a" class="paste hidden" spellcheck="false" placeholder="옛 판 글을 여기에 붙여넣으세요"></textarea>
+    </section>
+
+    <section class="slot" id="slot-b" aria-labelledby="h-b">
+      <div class="slot-head">
+        <h2 id="h-b"><span class="tag-b">새 판</span></h2>
+        <div class="mode" role="tablist" aria-label="새 판 넣는 방법">
+          <button type="button" role="tab" aria-selected="true" data-side="b" data-mode="file">파일</button>
+          <button type="button" role="tab" aria-selected="false" data-side="b" data-mode="paste">붙여넣기</button>
+        </div>
+      </div>
+      <label class="drop" id="drop-b" for="file-b">
+        <strong>새 판 파일을 놓거나 눌러서 고르세요</strong>
+        <span>워드 .docx · 한글 .hwp .hwpx · .odt · 텍스트 .txt</span>
+        <input type="file" id="file-b" accept=".docx,.hwp,.hwpx,.odt,.txt,.text,.md,.doc,.pdf">
+      </label>
+      <div class="chosen hidden" id="chosen-b">
+        <span class="fname" id="fname-b"></span>
+        <button type="button" class="link" data-clear="b">다른 파일</button>
+      </div>
+      <textarea id="paste-b" class="paste hidden" spellcheck="false" placeholder="새 판 글을 여기에 붙여넣으세요"></textarea>
+    </section>
+  </div>
+  <div class="row go-row">
+    <button class="btn primary" id="go" type="button">비교하기</button>
+    <button class="link" id="try" type="button">예시 문서로 해 보기 (워드 → 한글)</button>
+    <span class="busy" id="busy" role="status" aria-live="polite"></span>
+  </div>
+  <p class="small">옛 워드(.doc) 파일은 워드에서 [다른 이름으로 저장]을 눌러 .docx로 저장한 뒤 놓아 주세요. PDF는 글을 복사해 붙여넣고 아래 ‘줄바꿈 차이 무시’를 켜세요.</p>
+  <p class="error hidden" id="error" role="alert"></p>
+
+  <div id="result" class="hidden">
+    <div class="verdict" id="verdict" tabindex="-1">
+      <h2 id="headline"></h2>
+      <p class="file" id="files"></p>
+      <ul class="facts" id="facts"></ul>
+    </div>
+    <ul class="notes hidden" id="notes"></ul>
+
+    <section class="key hidden" id="key">
+      <h3>꼭 확인할 변경 <small>금액·날짜·기간·비율·조항 번호</small></h3>
+      <ol class="clist" id="key-list"></ol>
+    </section>
+
+    <div class="toolbar" id="toolbar">
+      <div class="seg" role="tablist" aria-label="보기">
+        <button type="button" role="tab" aria-selected="true" data-view="side">나란히 보기</button>
+        <button type="button" role="tab" aria-selected="false" data-view="inline">한 줄 보기</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="only"> 바뀐 곳 근처만</label>
+      <div class="nav">
+        <button class="btn" id="prev" type="button" title="이전 변경 (P)">◀ 이전</button>
+        <span id="pos" aria-live="polite">0 / 0</span>
+        <button class="btn" id="next" type="button" title="다음 변경 (N)">다음 ▶</button>
+      </div>
+    </div>
+
+    <div class="work">
+      <aside class="list">
+        <h3>바뀐 곳 <small id="count"></small></h3>
+        <ol class="clist" id="all-list"></ol>
+      </aside>
+      <div class="doc" id="doc">
+        <div class="cols-head" id="cols-head"><span class="ha" id="head-a"></span><span class="hb" id="head-b"></span></div>
+        <div id="view" class="view side"></div>
+      </div>
+    </div>
+
+    <section class="opts">
+      <h3>비교 방법</h3>
+      <div class="opt-grid">
+        <label><input type="checkbox" id="o-space" checked> 띄어쓰기 차이 무시 <span class="hint">‘계좌 이체’와 ‘계좌이체’를 같게 봐요</span></label>
+        <label><input type="checkbox" id="o-num"> 숫자 표기 차이 무시 <span class="hint">1,000,000과 1000000을 같게 봐요</span></label>
+        <label><input type="checkbox" id="o-lines"> 줄바꿈 차이 무시 <span class="hint">PDF에서 복사한 글처럼 줄이 중간에 끊긴 글</span></label>
+        <label><input type="checkbox" id="o-moves" checked> 옮긴 문단 찾기 <span class="hint">끄면 삭제와 추가로 따로 보여요</span></label>
+      </div>
+      <fieldset class="tracked hidden" id="tracked">
+        <legend>변경 추적 표시가 있는 문서</legend>
+        <label><input type="radio" name="tracked" value="accept" checked> 모두 수락한 판으로 읽기 <span class="hint">고친 뒤의 글</span></label>
+        <label><input type="radio" name="tracked" value="reject"> 모두 거부한 판으로 읽기 <span class="hint">고치기 전의 글</span></label>
+      </fieldset>
+    </section>
+
+    <section class="get">
+      <h3>받기</h3>
+      <div class="row">
+        <button class="btn primary" id="get-report" type="button">비교 보고서 받기 (HTML)</button>
+        <button class="btn" id="get-csv" type="button">변경 목록 받기 (CSV, 엑셀용)</button>
+      </div>
+      <p class="status" id="get-status" role="status"></p>
+      <p class="small">보고서는 인쇄하기 좋게 꾸민 HTML 파일 하나예요. 바뀐 곳 목록과 바뀐 곳을 표시한 새 판 전문이 들어 있어요. 브라우저로 열어 인쇄하거나 PDF로 저장하세요.</p>
+    </section>
+
+    <details class="tech">
+      <summary>자세히 (읽은 방식)</summary>
+      <table><tbody id="tech"></tbody></table>
+    </details>
+  </div>
+
+  <section class="how">
+    <div>
+      <h3>무엇을 짚나요</h3>
+      <p>줄 전체가 아니라 실제로 바뀐 낱말과 글자를 짚어요. <b>9,400,000원 → 9,900,000원</b>처럼 숫자는 단위와 함께 보고, 금액·날짜·기간·비율·조항 번호 변경은 맨 위에 따로 모아요. 다른 자리로 옮긴 문단은 ‘이동’으로 보여요.</p>
+    </div>
+    <div>
+      <h3>어떤 파일이 되나요</h3>
+      <p>워드(.docx), 한글(.hwp, .hwpx), ODT, 텍스트(.txt) 파일과 붙여넣은 글이요. 형식이 달라도 비교돼요. 표 안의 변경은 ‘표 1 · 2행 3열’처럼 자리를 알려 드리고, 변경 추적이 남은 문서는 수락한 판과 거부한 판 중 골라 읽어요.</p>
+    </div>
+    <div>
+      <h3>파일은 어디로 가나요</h3>
+      <p>어디로도 가지 않아요. 이 페이지는 인터넷 연결 없이 이 컴퓨터 안에서만 두 문서를 읽고 비교해요. 인터넷을 끄고 써도 똑같이 동작해요.</p>
+    </div>
+  </section>
+</main>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

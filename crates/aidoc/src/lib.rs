@@ -319,7 +319,7 @@ pub fn summary(doc: &Doc) -> Summary {
                 s.headings += 1;
                 texts.push(content);
             }
-            Block::Paragraph(p) => {
+            Block::Paragraph(p) | Block::Aligned { content: p, .. } => {
                 s.paragraphs += 1;
                 texts.push(p);
             }
@@ -347,7 +347,7 @@ pub fn summary(doc: &Doc) -> Summary {
                 s.code_blocks += 1;
                 s.characters += text.chars().count() as u32;
             }
-            Block::Rule | Block::PageBreak => {}
+            Block::Rule | Block::PageBreak | Block::Image(_) => {}
         }
     }
     for v in texts {

@@ -72,7 +72,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C17 `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | fnv | Go `hash/fnv` | `tests/corpus.rs` |
 | ghaflow | github.com workflow runs (recorded once; re-run by hand, research/ghaflow/README.md) | `research/ghaflow/oracle/{cases.json,workflows/*.yml,observed.json}` re-derived from `cases.py` and the stored API answers in `raw/` |
-| globdiff | npm minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2 (Node 22); bash 5.3 + patches 001-020 and git 2.56.1 built from release tarballs; PyPI editorconfig 0.17.1 | `tests/corpus/{random,suites,findings}.txt` |
+| globdiff | npm minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2 (Node 22); bash 5.3 + patches 001-020 and git 2.56.1 built from release tarballs; PyPI editorconfig 0.17.1; CPython 3.13 (repo pin) + 3.11.15/3.12.13 recorded and 3.14.6/3.15.0b4 compared (uv, `research/globdiff/pins.env`); Go 1.27.5 toolchain with moby/patternmatcher 0.6.1 + fsutil (`research/globdiff/go/go.mod`, BuildKit v0.35.1 pins); github.com workflow runs and CODEOWNERS syntax check (recorded once; re-run by hand, research/globdiff/github/README.md) and a Go 1.24 `regexp` model that must agree with every recorded run | `tests/corpus/{random,suites,findings}.txt`; `tests/corpus/{github,codeowners}.txt` re-derived from the stored API answers in `research/globdiff/github/raw/`, `tests/corpus/github-model.txt` from the model |
 | hexguard | Go `encoding/hex`, Python `bytes.fromhex`, Node `Buffer` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | httpdate | Go `net/http` | `tests/corpus.rs` |
 | imgref | Go distribution/reference v0.6.0, containerd v1.7.36, go-containerregistry v0.22.1 | `golden.tsv`, `tests/golden.rs` |
@@ -93,7 +93,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | sfield | RFC 8941 suite, httpwg/structured-field-tests@d263143 | 11 suite files, `tests/corpus.rs` |
 | shlex | CPython `shlex` | `tests/corpus.rs` |
 | spdx | npm spdx-expression-parse 5.0.0, spdx-satisfies 6.0.1 (spdx-license-ids 3.0.24) | `tests/corpus.rs`, `tests/satisfies_corpus.rs`, `src/data.rs`, `src/ranges.rs` |
-| uriref | Go `net/url` | `tests/corpus.rs` |
+| uriref | Go `net/url` (go1.24.7), CPython 3.13 `urljoin` | `tests/corpus.rs`, `tests/join_corpus.rs` |
 | uritemplate | RFC 6570 suite, uri-templates/uritemplate-test@4171dac | 4 suite files, `tests/corpus.rs` |
 | uucode | CPython `binascii` | `tests/corpus.rs` |
 | verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv` |

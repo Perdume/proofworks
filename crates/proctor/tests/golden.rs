@@ -1,0 +1,115 @@
+//! `apps/proctor/tests/golden.json`: inputs and the native engine's answers, byte for byte.
+//! The Node test (`apps/proctor/tests/dist.test.js`) runs the same inputs through the
+//! WebAssembly engine in the committed pages and must get the same bytes.
+//!
+//!   PROCTOR_GOLDEN=write cargo test -p proctor --test golden    # rewrite the file
+//!   cargo test -p proctor --test golden                         # compare
+
+use proctor::json::{self, Json, push_str};
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn b64(data: &[u8]) -> String {
+    let mut s = String::new();
+    for c in data.chunks(3) {
+        let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            if i <= c.len() {
+                s.push(B64[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                s.push('=');
+            }
+        }
+    }
+    s
+}
+
+fn root() -> String {
+    format!("{}/../..", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn fixture(name: &str) -> Vec<u8> {
+    std::fs::read(format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+fn cases() -> Vec<(&'static str, Vec<u8>, String)> {
+    let easy = String::from_utf8(fixture("easy.json")).unwrap();
+    let tight = String::from_utf8(fixture("tight.json")).unwrap();
+    let solved = json::parse(&proctor::run("solve", easy.as_bytes(), b"").meta).unwrap();
+    let mut duties = String::new();
+    json::write(&mut duties, solved.get("duties").unwrap());
+    let with = |extra: &str| format!("{{\"problem\":{easy},\"duties\":{duties},\"title\":\"여유중학교 2학기 기말고사\",\"stamp\":\"20261201T000000Z\"{extra}}}");
+    // a hand edit that breaks the homeroom rule: the first duty given to a teacher of that room
+    let p = proctor::problem::from_json(&json::parse(&easy).unwrap()).unwrap();
+    let mut ds = proctor::duties_from(solved.get("duties").unwrap(), &p).unwrap();
+    if let Some(i) = ds.iter().position(|d| matches!(d.place, proctor::problem::Place::Room(r) if p.teachers.iter().any(|t| t.homeroom == Some(r)))) {
+        let r = match ds[i].place {
+            proctor::problem::Place::Room(r) => r,
+            _ => unreachable!(),
+        };
+        ds[i].teacher = p.teachers.iter().position(|t| t.homeroom == Some(r)).unwrap();
+    }
+    let mut edited = String::from("[");
+    for (k, d) in ds.iter().enumerate() {
+        if k > 0 {
+            edited.push(',');
+        }
+        proctor::problem::duty_json(&mut edited, &p, d);
+    }
+    edited.push(']');
+    // a clash only SAT can find (no counting reason): three teachers, two rooms, three
+    // periods, never two in a row (the middle period takes two, who then miss both others)
+    let tiny = r#"{"exams":[{"day":"2026-12-14","period":1,"grade":1,"subject":"국어"},{"day":"2026-12-14","period":2,"grade":1,"subject":"수학"},{"day":"2026-12-14","period":3,"grade":1,"subject":"영어"}],"rooms":[{"name":"1-1","grade":1},{"name":"1-2","grade":1}],"teachers":[{"name":"김하늘","subjects":["과학"]},{"name":"이바다","subjects":["사회"]},{"name":"박산","subjects":["음악"]}],"rules":{"own_subject":"slot","max_consecutive":1}}"#;
+    vec![
+        ("prepare", easy.clone().into_bytes(), String::new()),
+        ("solve", easy.clone().into_bytes(), String::new()),
+        ("solve", tight.into_bytes(), String::new()),
+        ("solve", fixture("impossible.json"), String::new()),
+        ("solve", tiny.as_bytes().to_vec(), String::new()),
+        ("check", with("").into_bytes(), String::new()),
+        ("check", format!("{{\"problem\":{easy},\"duties\":{edited}}}").into_bytes(), String::new()),
+        ("xlsx", with("").into_bytes(), String::new()),
+        ("ics", with(",\"teacher\":1").into_bytes(), String::new()),
+        ("ics", with("").into_bytes(), String::new()),
+        ("template", Vec::new(), String::new()),
+        ("read", fixture("easy.xlsx"), String::new()),
+        ("read", "이름\t과목\t담임\t감면\t제외\n김하늘\t국어\t1-1\t\t12/15\n".as_bytes().to_vec(), String::from("{\"kind\":\"teachers\"}")),
+    ]
+}
+
+#[test]
+fn golden() {
+    let path = format!("{}/apps/proctor/tests/golden.json", root());
+    let mut out = String::from("[\n");
+    for (i, (op, input, opts)) in cases().iter().enumerate() {
+        let o = proctor::run(op, input, opts.as_bytes());
+        if i > 0 {
+            out.push_str(",\n");
+        }
+        out.push_str("{\"op\":");
+        push_str(&mut out, op);
+        out.push_str(",\"opts\":");
+        push_str(&mut out, opts);
+        out.push_str(",\"input\":");
+        push_str(&mut out, &b64(input));
+        out.push_str(",\"meta\":");
+        push_str(&mut out, &o.meta);
+        out.push_str(",\"data\":");
+        push_str(&mut out, &b64(&o.data));
+        out.push('}');
+    }
+    out.push_str("\n]\n");
+    // the cases cover every status
+    for want in ["\\\"status\\\":\\\"assigned\\\"", "\\\"status\\\":\\\"conflict\\\"", "\\\"verified\\\":true", "\\\"ok\\\":false"] {
+        assert!(out.contains(want), "golden cases lack {want}");
+    }
+    if std::env::var("PROCTOR_GOLDEN").as_deref() == Ok("write") {
+        std::fs::write(&path, &out).unwrap();
+        println!("golden: wrote {path}");
+        return;
+    }
+    let have = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(have == out, "apps/proctor/tests/golden.json is stale: run PROCTOR_GOLDEN=write cargo test -p proctor --test golden");
+    let n = json::parse(&have).ok().and_then(|j| j.as_arr().map(<[Json]>::len)).unwrap_or(0);
+    println!("golden: {n} native answers match apps/proctor/tests/golden.json");
+}

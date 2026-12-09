@@ -1,0 +1,634 @@
+{
+ "title": "여유중학교 2학기 기말고사",
+ "year": 2026,
+ "exams": [
+  {
+   "day": "2026-12-14",
+   "period": 1,
+   "grade": 1,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 1,
+   "grade": 2,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 1,
+   "grade": 3,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 2,
+   "grade": 1,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 2,
+   "grade": 2,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 2,
+   "grade": 3,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 3,
+   "grade": 1,
+   "subject": "도덕"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 3,
+   "grade": 2,
+   "subject": "사회"
+  },
+  {
+   "day": "2026-12-14",
+   "period": 3,
+   "grade": 3,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 1,
+   "grade": 1,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 1,
+   "grade": 2,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 1,
+   "grade": 3,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 2,
+   "grade": 1,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 2,
+   "grade": 2,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 2,
+   "grade": 3,
+   "subject": "사회"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 3,
+   "grade": 1,
+   "subject": "사회"
+  },
+  {
+   "day": "2026-12-15",
+   "period": 3,
+   "grade": 2,
+   "subject": "역사"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 1,
+   "grade": 1,
+   "subject": "과학"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 1,
+   "grade": 2,
+   "subject": "국어"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 1,
+   "grade": 3,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 2,
+   "grade": 1,
+   "subject": "역사"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 2,
+   "grade": 2,
+   "subject": "도덕"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 2,
+   "grade": 3,
+   "subject": "영어"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 3,
+   "grade": 1,
+   "subject": "기술가정"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 3,
+   "grade": 2,
+   "subject": "기술가정"
+  },
+  {
+   "day": "2026-12-16",
+   "period": 3,
+   "grade": 3,
+   "subject": "역사"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 1,
+   "grade": 1,
+   "subject": "정보"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 1,
+   "grade": 2,
+   "subject": "한문"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 1,
+   "grade": 3,
+   "subject": "기술가정"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 2,
+   "grade": 1,
+   "subject": "한문"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 2,
+   "grade": 2,
+   "subject": "수학"
+  },
+  {
+   "day": "2026-12-17",
+   "period": 2,
+   "grade": 3,
+   "subject": "도덕"
+  }
+ ],
+ "times": {
+  "1": [
+   "09:00",
+   "09:50"
+  ],
+  "2": [
+   "10:10",
+   "11:00"
+  ],
+  "3": [
+   "11:20",
+   "12:10"
+  ],
+  "4": [
+   "13:00",
+   "13:50"
+  ]
+ },
+ "rooms": [
+  {
+   "name": "1-1",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "1-2",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "1-3",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "1-4",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "1-5",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "1-6",
+   "grade": 1,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-1",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-2",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-3",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-4",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-5",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "2-6",
+   "grade": 2,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-1",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-2",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-3",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-4",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-5",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  },
+  {
+   "name": "3-6",
+   "grade": 3,
+   "chief": 1,
+   "assistant": 0
+  }
+ ],
+ "halls": [
+  {
+   "name": "1층 복도",
+   "grades": [
+    1
+   ],
+   "count": 1
+  },
+  {
+   "name": "2층 복도",
+   "grades": [
+    2,
+    3
+   ],
+   "count": 1
+  }
+ ],
+ "teachers": [
+  {
+   "name": "선미경",
+   "subjects": [
+    "국어"
+   ],
+   "reduce": 50
+  },
+  {
+   "name": "마동현",
+   "subjects": [
+    "국어"
+   ],
+   "homeroom": "1-1"
+  },
+  {
+   "name": "기은정",
+   "subjects": [
+    "국어"
+   ],
+   "homeroom": "2-2"
+  },
+  {
+   "name": "손채원",
+   "subjects": [
+    "국어"
+   ],
+   "off": [
+    "12/15"
+   ]
+  },
+  {
+   "name": "기재윤",
+   "subjects": [
+    "국어"
+   ]
+  },
+  {
+   "name": "용선영",
+   "subjects": [
+    "수학"
+   ]
+  },
+  {
+   "name": "양시우",
+   "subjects": [
+    "수학"
+   ]
+  },
+  {
+   "name": "선하린",
+   "subjects": [
+    "수학"
+   ],
+   "reduce": 50
+  },
+  {
+   "name": "류하은",
+   "subjects": [
+    "수학"
+   ]
+  },
+  {
+   "name": "금승우",
+   "subjects": [
+    "수학"
+   ],
+   "homeroom": "2-6"
+  },
+  {
+   "name": "강진우",
+   "subjects": [
+    "영어"
+   ],
+   "homeroom": "1-6",
+   "off": [
+    "12/16 1교시",
+    "12/17"
+   ]
+  },
+  {
+   "name": "함동현",
+   "subjects": [
+    "영어"
+   ],
+   "homeroom": "1-4"
+  },
+  {
+   "name": "은보람",
+   "subjects": [
+    "영어"
+   ]
+  },
+  {
+   "name": "홍선영",
+   "subjects": [
+    "영어"
+   ]
+  },
+  {
+   "name": "이혜진",
+   "subjects": [
+    "영어"
+   ]
+  },
+  {
+   "name": "장유나",
+   "subjects": [
+    "사회"
+   ],
+   "reduce": 100
+  },
+  {
+   "name": "정건우",
+   "subjects": [
+    "사회"
+   ]
+  },
+  {
+   "name": "심진우",
+   "subjects": [
+    "사회"
+   ]
+  },
+  {
+   "name": "최가은",
+   "subjects": [
+    "사회"
+   ],
+   "homeroom": "3-5"
+  },
+  {
+   "name": "나동현",
+   "subjects": [
+    "과학"
+   ]
+  },
+  {
+   "name": "탁건우",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "3-1",
+   "off": [
+    "1교시"
+   ]
+  },
+  {
+   "name": "반현우",
+   "subjects": [
+    "과학"
+   ]
+  },
+  {
+   "name": "우나연",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "2-5"
+  },
+  {
+   "name": "김태희",
+   "subjects": [
+    "과학"
+   ],
+   "homeroom": "2-3"
+  },
+  {
+   "name": "한가은",
+   "subjects": [
+    "도덕"
+   ]
+  },
+  {
+   "name": "차정우",
+   "subjects": [
+    "도덕"
+   ]
+  },
+  {
+   "name": "육하은",
+   "subjects": [
+    "역사"
+   ]
+  },
+  {
+   "name": "하민재",
+   "subjects": [
+    "역사"
+   ],
+   "homeroom": "1-5"
+  },
+  {
+   "name": "남성민",
+   "subjects": [
+    "기술가정"
+   ],
+   "homeroom": "2-4"
+  },
+  {
+   "name": "주서연",
+   "subjects": [
+    "기술가정"
+   ],
+   "homeroom": "3-3"
+  },
+  {
+   "name": "장상훈",
+   "subjects": [
+    "기술가정"
+   ]
+  },
+  {
+   "name": "신예린",
+   "subjects": [
+    "체육"
+   ],
+   "homeroom": "3-6"
+  },
+  {
+   "name": "신준서",
+   "subjects": [
+    "체육"
+   ],
+   "homeroom": "3-2"
+  },
+  {
+   "name": "현도윤",
+   "subjects": [
+    "체육"
+   ]
+  },
+  {
+   "name": "박정민",
+   "subjects": [
+    "체육"
+   ]
+  },
+  {
+   "name": "김다은",
+   "subjects": [
+    "음악"
+   ],
+   "homeroom": "2-1"
+  },
+  {
+   "name": "백유나",
+   "subjects": [
+    "음악"
+   ],
+   "homeroom": "1-2"
+  },
+  {
+   "name": "길승현",
+   "subjects": [
+    "미술"
+   ],
+   "homeroom": "1-3"
+  },
+  {
+   "name": "함정우",
+   "subjects": [
+    "미술"
+   ]
+  },
+  {
+   "name": "임상훈",
+   "subjects": [
+    "정보"
+   ]
+  },
+  {
+   "name": "용건우",
+   "subjects": [
+    "한문"
+   ],
+   "homeroom": "3-4"
+  },
+  {
+   "name": "성은서",
+   "subjects": [
+    "진로"
+   ]
+  }
+ ],
+ "rules": {
+  "own_subject": "slot",
+  "homeroom": true,
+  "max_per_day": 2,
+  "max_consecutive": 2
+ }
+}

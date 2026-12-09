@@ -28,6 +28,8 @@ const FILES: &[(&str, &str, &str, &str)] = &[
     ("ios-ko.txt", "ios-ko.expected.tsv", "ios-ko", "utf-8"),
     ("pc-ko-cp949.txt", "pc-ko-cp949.expected.tsv", "pc-ko", "cp949"),
     ("android-ko.zip", "android-ko.zip.expected.tsv", "android-ko", "utf-8"),
+    ("pc-en.txt", "pc-en.expected.tsv", "pc-en", "utf-8"),
+    ("pc.csv", "pc.csv.expected.tsv", "csv", "utf-8-bom"),
 ];
 
 const NOW: &str = "2026-12-09 22:00:00 (UTC+09:00)";
@@ -44,6 +46,10 @@ const CASES: &[(&str, &str, &str)] = &[
     ("ios-ko-masked", "ios-ko.txt", r#"{"mask":{"people":["송민호 아빠"],"pii":true}}"#),
     ("pc-ko-cp949", "pc-ko-cp949.txt", "{}"),
     ("android-ko-zip", "android-ko.zip", "{}"),
+    ("pc-en", "pc-en.txt", "{}"),
+    ("pc-en-masked", "pc-en.txt", r#"{"mask":{"people":["Jun","Mina Park"],"pii":true}}"#),
+    ("csv", "pc.csv", "{}"),
+    ("csv-masked", "pc.csv", r#"{"mask":{"people":["서준 (총무)"]},"q":"당번"}"#),
     ("not-chat", "not-chat.txt", "{}"),
 ];
 
@@ -181,12 +187,33 @@ fn doubtful_messages_are_flagged_with_the_line_to_check() {
 
 /// Hangul three-syllable names also hide their given name.
 fn traces(name: &str) -> Vec<String> {
-    let cs: Vec<char> = name.chars().collect();
     let mut v = vec![name.to_string()];
-    if cs.len() == 3 && cs.iter().all(|c| ('\u{AC00}'..='\u{D7A3}').contains(c)) {
-        v.push(cs[1..].iter().collect());
+    let base = chatlog::mask::base_name(name);
+    for form in [name, base] {
+        let cs: Vec<char> = form.chars().collect();
+        if cs.len() >= 2 {
+            v.push(form.to_string());
+        }
+        if cs.len() == 3 && cs.iter().all(|c| ('\u{AC00}'..='\u{D7A3}').contains(c)) {
+            v.push(cs[1..].iter().collect());
+        }
+        if form.contains(' ') && form.is_ascii() {
+            v.extend(form.split(' ').map(String::from));
+        }
     }
     v
+}
+
+/// `doc` has `t`; a trace in Latin letters only as a whole word (`Jun`, not
+/// `June`).
+fn has(doc: &str, t: &str) -> bool {
+    if !t.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return doc.contains(t);
+    }
+    doc.match_indices(t).any(|(i, _)| {
+        let b = doc.as_bytes();
+        (i == 0 || !b[i - 1].is_ascii_alphanumeric()) && b.get(i + t.len()).is_none_or(|c| !c.is_ascii_alphanumeric())
+    })
 }
 
 #[test]
@@ -216,11 +243,11 @@ fn masking_leaves_no_names() {
         for p in &people {
             for t in traces(p) {
                 for (what, doc) in [("html", &html), ("xlsx", &xlsx), ("tsv", &tsv), ("query", &shown)] {
-                    assert!(!doc.contains(&t), "{file}: '{t}' left in the {what}");
+                    assert!(!has(doc, &t), "{file}: '{t}' left in the {what}");
                 }
             }
         }
-        for number in ["2345-6789", "9876-5432", "123456-78-901234"] {
+        for number in ["2345-6789", "9876-5432", "123456-78-901234", "3456-7890", "5555-1234"] {
             for (what, doc) in [("html", &html), ("xlsx", &xlsx), ("tsv", &tsv)] {
                 assert!(!doc.contains(number), "{file}: {number} left in the {what}");
             }

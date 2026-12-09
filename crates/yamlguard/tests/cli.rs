@@ -125,3 +125,75 @@ fn alias_bombs_are_refused() {
     assert_eq!(run(&["check", "--max-depth", "2"], b"[[[1]]]\n").0, 1);
     assert_eq!(run(&["check", "--max-depth", "3"], b"[[[1]]]\n").0, 0);
 }
+
+#[test]
+fn readers_reports_where_readers_disagree() {
+    let (code, out, err) = run(&["readers"], b"country: no\nname: web\n");
+    assert_eq!(code, 1, "{err}");
+    let first = out.lines().next().unwrap();
+    assert_eq!(first, "-:1:10: yaml11-bool [high] country = `no`");
+    assert!(out.contains("    false (bool)   pyyaml, psych, snakeyaml, goyaml-v2, k8s\n"), "{out}");
+    assert!(out.ends_with("-: 1 place where the 13 readers disagree\n"), "{out}");
+    let (code, out, _) = run(&["readers"], b"name: web\nreplicas: 3\n");
+    assert_eq!((code, out.as_str()), (0, "-: the 13 readers read it the same way\n"));
+    // only the readers asked for
+    let (code, out, _) = run(&["readers", "--readers", "ruamel,js-yaml-5"], b"country: no\n");
+    assert_eq!((code, out.as_str()), (0, "-: the 2 readers read it the same way\n"));
+    let (code, _, err) = run(&["readers", "--readers", "pyyaml,nope"], b"");
+    assert_eq!(code, 2);
+    assert!(err.contains("unknown reader 'nope'"), "{err}");
+    // not YAML at all
+    let (code, out, _) = run(&["readers"], b"a: [\n");
+    assert_eq!(code, 1);
+    assert!(out.starts_with("-:"), "{out}");
+}
+
+#[test]
+fn readers_json_lines() {
+    let (code, out, _) = run(&["readers", "--json"], b"on:\n  push: {}\nmode: 0644\n");
+    assert_eq!(code, 1);
+    assert_eq!(out.lines().count(), 1);
+    let line = out.lines().next().unwrap();
+    assert!(line.starts_with("{\"input\":\"-\",\"ok\":false,\"findings\":[{\"rule\":\"yamlguard/yaml11-bool\",\"severity\":\"high\""), "{line}");
+    assert!(line.contains("\"line\":1,\"column\":1,\"document\":0,\"path\":\"on\",\"source\":\"on\",\"key\":true"), "{line}");
+    assert!(line.contains("{\"rule\":\"yamlguard/octal\",\"severity\":\"high\""), "{line}");
+    assert!(
+        line.contains(
+            "{\"readers\":[\"ruamel\",\"js-yaml-4.1\",\"js-yaml-4.3\",\"js-yaml-5\",\"yaml\",\"actions\"],\"value\":{\"int\":\"644\"},\"text\":\"644 (int)\"}"
+        ),
+        "{line}"
+    );
+    assert!(line.ends_with(",\"documents\":1,\"readers\":[\"pyyaml\",\"ruamel\",\"psych\",\"snakeyaml\",\"goyaml-v2\",\"goyaml-v3\",\"k8s\",\"compose\",\"js-yaml-4.1\",\"js-yaml-4.3\",\"js-yaml-5\",\"yaml\",\"actions\"]}"), "{line}");
+}
+
+#[test]
+fn scalar_and_load() {
+    let (code, out, _) = run(&["scalar", "010"], b"");
+    assert_eq!(code, 1);
+    assert_eq!(
+        out,
+        "010 (octal)\n    8 (int)   pyyaml, psych, snakeyaml, goyaml-v2, goyaml-v3, k8s, compose\n    10 (int)  ruamel, js-yaml-4.1, js-yaml-4.3, js-yaml-5, yaml, actions\n"
+    );
+    let (code, out, _) = run(&["scalar", "hello"], b"");
+    assert_eq!(code, 0);
+    assert!(out.starts_with("hello\n    \"hello\" (string)  pyyaml,"), "{out}");
+    // one value per line of standard input
+    let (code, out, _) = run(&["scalar", "--json", "--readers", "pyyaml,yaml"], b"3.10\nok\n");
+    assert_eq!(code, 1);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].starts_with("{\"input\":\"3.10\",\"ok\":false,\"findings\":[{\"rule\":\"yamlguard/version-float\""), "{}", lines[0]);
+    assert_eq!(
+        lines[1],
+        "{\"input\":\"ok\",\"ok\":true,\"findings\":[],\"readings\":[{\"readers\":[\"pyyaml\",\"yaml\"],\"value\":\"ok\",\"text\":\"\\\"ok\\\" (string)\"}]}"
+    );
+    let (code, out, _) = run(&["load", "--reader", "pyyaml"], b"a: yes\nb: 010\n---\n- 1:30\n");
+    assert_eq!((code, out.as_str()), (0, "{\"map\":[[\"a\",true],[\"b\",{\"int\":\"8\"}]]}\n[{\"int\":\"90\"}]\n"));
+    let (code, _, err) = run(&["load", "--reader", "js-yaml-4.1"], b"a: 1\na: 2\n");
+    assert_eq!(code, 1);
+    assert_eq!(err, "-:2:1: js-yaml-4.1 refuses the file (duplicate-key): a key appears twice in one mapping\n");
+    assert_eq!(run(&["load"], b"a: 1\n").0, 2);
+    let (code, out, _) = run(&["readers", "--list"], b"");
+    assert_eq!(code, 0);
+    assert!(out.contains("\nk8s           1.1   kubectl: sigs.k8s.io/yaml 1.6.0 YAMLToJSON"), "{out}");
+}

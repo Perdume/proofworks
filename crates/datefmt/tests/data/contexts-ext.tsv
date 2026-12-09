@@ -1,0 +1,44 @@
+c01	1767013509	123456789	UTC	en-US
+c02	1767013509	123456789	Asia/Seoul	en-GB
+c03	1767013509	123456789	America/New_York	en
+c04	1735484400	0	America/New_York	en-US
+c05	1735484400	0	Europe/London	en-GB
+c06	1735484400	0	UTC	en
+c07	1609545599	999000000	UTC	en-GB
+c08	1609545599	999000000	Asia/Kolkata	en-US
+c09	1709208000	0	Europe/London	en-GB
+c10	1672531200	0	UTC	en-US
+c11	1672531200	0	America/St_Johns	en
+c12	1772953199	0	America/New_York	en-US
+c13	1772953200	0	America/New_York	en-US
+c14	1793511000	0	America/New_York	en-GB
+c15	1793514600	0	America/New_York	en
+c16	1750020330	500000000	Asia/Seoul	en-US
+c17	946684800	0	UTC	en-GB
+c18	946684799	1	UTC	en
+c19	0	0	UTC	en-US
+c20	1798806600	0	Europe/London	en
+c21	1262541600	0	UTC	en-GB
+c22	253402300799	999999999	UTC	en-US
+c23	-11670965513	6000000	UTC	en
+c24	1230508800	0	UTC	en
+c25	1756635072	10000000	Europe/London	en-GB
+c26	1757260800	250000000	Europe/London	en-GB
+c27	1757260800	250000000	America/Los_Angeles	en-US
+c28	1783193445	42000000	Australia/Sydney	en
+x01	-11670965513	6000000	America/New_York	en	tzif
+x02	-2194687504	789000000	Asia/Kolkata	en-GB	tzif
+x03	-2208988800	0	Europe/Dublin	en-GB	tzif
+x04	-2840140800	500000000	Asia/Tokyo	en-US	tzif
+x05	-2208945600	0	America/Sao_Paulo	en	tzif
+x06	-2208988800	0	Asia/Shanghai	en	tzif
+x07	-4102488000	0	Europe/London	en-GB	tzif
+x08	-2208988800	0	Asia/Kathmandu	en	tzif
+x09	-1	999000000	UTC	en	tzif
+x10	-1	500000000	America/St_Johns	en-US	tzif
+x11	1752573600	0	Europe/Dublin	en-GB	tzif
+x12	1763200800	0	Europe/Dublin	en	tzif
+x13	1768446245	6000	Asia/Kathmandu	en	tzif
+x14	1748779200	0	Pacific/Chatham	en-US	tzif
+x15	1759678200	0	Australia/Lord_Howe	en-GB	tzif
+x16	1767223800	0	Pacific/Auckland	en	tzif
