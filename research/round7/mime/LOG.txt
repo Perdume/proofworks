@@ -1,0 +1,36 @@
+Content-Type / MIME parse confusion probe — round 7
+====================================================
+Oracle: WHATWG mimesniff "parse a MIME type" — WPT mime-types.json +
+generated-mime-types.json (958 cases; 582 WHATWG-success, 376 WHATWG-failure).
+WHATWG == what browsers use to decide type + charset (hence rendering/XSS).
+Under test (the backend parsers that gate uploads/sanitizers/proxies):
+  go  mime.ParseMediaType (net/http path)
+  py  email.message get_content_type / get_content_charset
+
+ESSENCE (type/subtype): agrees with WHATWG whenever all three parse (0 mismatch).
+Divergence is in ACCEPT/REJECT and CHARSET:
+
+  go  : accepts-WHATWG-rejects 10   rejects-WHATWG-accepts 379   charset-diff 24
+  py  : accepts-WHATWG-rejects 376  rejects-WHATWG-accepts 0     charset-diff 11
+
+CHARSET confusion (browser decodes with charset X, backend sees none/other):
+  text/html;test;charset=gbk            WHATWG gbk   ; Go None (bare 'test' breaks it)
+  text/html;x=(;charset=gbk             WHATWG gbk   ; Go None
+  text/html;charset=gbk;charset=win-1255 WHATWG gbk  ; Go None (dup param -> error)
+  text/html;test=;charset=gbk           WHATWG gbk   ; Go None
+  text/html;charset= "gbk"              WHATWG ' "gbk"'; Go 'gbk'
+  => Go-based middleware that validates/strips charset fails to see the charset
+     the browser will honor; charset is what selects the decoder (UTF-7 / multibyte
+     XSS, encoding-smuggling).
+
+ACCEPT/REJECT (fail-open type confusion):
+  Go accepts, WHATWG rejects: 'bogus' (no slash!), '{/}', '}/x', 'x/{',
+    '\x0bx/x', '\x0cx/x' (VT/FF around type; WHATWG strips only HTTP ws).
+  Python fails OPEN: returns text/plain for 376 inputs WHATWG rejects (never errors),
+    so a Python guard never sees "this Content-Type is invalid".
+
+Impact: a WHATWG-conformant zero-dep Content-Type parser + charset extractor +
+cross-parser disagreement detector lets upload filters / sanitizers / proxies
+validate the SAME type and charset the browser will act on. Reproducible in
+seconds against the WPT mime-types suite. (Sibling to round-6 urlguard: same
+"browser vs backend parser" confusion class, different header.)
