@@ -48,6 +48,9 @@ pub(crate) fn signals(
     }
 
     // --- integrity-changed / integrity-removed / integrity-missing -----------
+    // Yarn 2+ never records a checksum for a conditional package: losing one
+    // there is a property of the format unless the old lockfile is Yarn 2+ too
+    let before_berry = before.format == Format::Yarn && before.schema > 1;
     let sep = after.format.hash_separator();
     let expects_integrity = expects_integrity(after);
     let mut seen_nv: BTreeSet<(&str, &str)> = BTreeSet::new();
@@ -68,6 +71,7 @@ pub(crate) fn signals(
                     }
                     (Some(x), None)
                         if !p.bundled
+                            && !(p.conditional && !before_berry)
                             && matches!(p.source(), Source::Registry | Source::Tarball) =>
                     {
                         out.push(sig(SignalKind::IntegrityRemoved, p, Some(x.clone()), None));
@@ -105,6 +109,7 @@ pub(crate) fn signals(
                     && p.integrity.is_none()
                     && p.files.iter().all(|f| f.hash.is_none())
                     && !p.bundled
+                    && !p.conditional
                     && p.source() == Source::Registry
                 {
                     out.push(sig(
@@ -271,13 +276,23 @@ pub(crate) fn signals(
     }
 
     // --- non-registry-source ---------------------------------------------------
-    let old_sources: BTreeSet<(&str, Option<&str>)> = before
+    // a git source is the same commit however the format spells it; a local
+    // path (inside the project, so in the same change) only counts when the
+    // name was not local or a link before
+    let key_of = |p: &Package| p.resolved.as_deref().map(source::source_key);
+    let old_local: BTreeSet<&str> = before
+        .packages
+        .iter()
+        .filter(|p| matches!(p.source(), Source::Local | Source::Link))
+        .map(|p| p.name.as_str())
+        .collect();
+    let old_sources: BTreeSet<(&str, Option<String>)> = before
         .packages
         .iter()
         .filter(|p| real(p))
-        .map(|p| (p.name.as_str(), p.resolved.as_deref()))
+        .map(|p| (p.name.as_str(), key_of(p)))
         .collect();
-    let mut done: BTreeSet<(&str, Option<&str>)> = BTreeSet::new();
+    let mut done: BTreeSet<(&str, Option<String>)> = BTreeSet::new();
     for p in after.packages.iter().filter(|p| real(p) && !p.bundled) {
         if !matches!(
             p.source(),
@@ -285,7 +300,10 @@ pub(crate) fn signals(
         ) {
             continue;
         }
-        let key = (p.name.as_str(), p.resolved.as_deref());
+        if p.source() == Source::Local && old_local.contains(p.name.as_str()) {
+            continue;
+        }
+        let key = (p.name.as_str(), key_of(p));
         if old_sources.contains(&key) || !done.insert(key) {
             continue;
         }
@@ -322,15 +340,17 @@ pub(crate) fn signals(
         if old_bad.contains(&(from.clone(), name.clone(), p.version.clone())) {
             continue;
         }
-        let who = if from.is_empty() {
-            String::from("the project")
+        let before = if from.is_empty() {
+            format!("the project declares {name}@{spec}")
+        } else if from == "yarn.lock" && after.schema == 1 {
+            format!("yarn.lock entry {name}@{spec}")
         } else {
-            from.clone()
+            format!("{from} declares {name}@{spec}")
         };
         out.push(Signal {
             // the name the project uses (a link target's lockfile entry may lack it)
             name: name.clone(),
-            before: Some(format!("{who} declares {name}@{spec}")),
+            before: Some(before),
             after: Some(format!("locked {}", p.version)),
             ..sig(SignalKind::RangeMismatch, p, None, None)
         });
@@ -401,6 +421,10 @@ pub(crate) fn signals(
 /// optional, dev order replaces an earlier one; a root dependency on a
 /// workspace is a workspace edge). Only semver ranges and `npm:` aliases to
 /// one are checked; tags, URLs, git and paths are not ranges.
+///
+/// A Yarn 1 `yarn.lock` records no declarations, but each entry key is a
+/// `name@range` that the project or a dependency declares; every key is
+/// checked against its entry's version, with `from` set to `"yarn.lock"`.
 pub fn range_mismatches(lock: &Lockfile) -> Vec<((String, String, String), &Package)> {
     use crate::DepKind;
     let rank = |k: DepKind| match k {
@@ -454,7 +478,7 @@ pub fn range_mismatches(lock: &Lockfile) -> Vec<((String, String, String), &Pack
             }
             continue;
         }
-        if lock.format != Format::Npm {
+        if !matches!(lock.format, Format::Npm | Format::Yarn | Format::Pnpm) {
             continue; // Cargo and Go record no ranges
         }
         let range = match d.spec.strip_prefix("npm:") {
@@ -466,6 +490,11 @@ pub fn range_mismatches(lock: &Lockfile) -> Vec<((String, String, String), &Pack
                 };
                 match at {
                     Some(i) => rest[i + 1..].trim().to_string(),
+                    // Yarn 2+ reads `npm:<range>` as a range of the package
+                    // itself; npm and pnpm read `npm:<x>` as the package x
+                    None if lock.format == Format::Yarn && semverreq::valid_range(rest) => {
+                        rest.to_string()
+                    }
                     None => String::from("*"),
                 }
             }
@@ -481,7 +510,40 @@ pub fn range_mismatches(lock: &Lockfile) -> Vec<((String, String, String), &Pack
             out.push(((d.from.clone(), d.name.clone(), d.spec.clone()), p));
         }
     }
+    if lock.format == crate::Format::Yarn && lock.schema == 1 {
+        for p in &lock.packages {
+            if verdiff::parse(&p.version).is_none() {
+                continue;
+            }
+            for key in p.id.split(", ") {
+                let (name, spec) = crate::format::yarn::normalize_pattern(key);
+                // `alias@npm:real@range`; a bare `npm:` is not a range here
+                let range = match spec.strip_prefix("npm:") {
+                    Some(rest) => match normalize_pattern_range(rest) {
+                        Some(r) => r,
+                        None => continue,
+                    },
+                    None => spec.trim().to_string(),
+                };
+                if range.is_empty() || range == "*" || !semverreq::valid_range(&range) {
+                    continue;
+                }
+                if !semverreq::satisfies(&p.version, &range) {
+                    out.push(((String::from("yarn.lock"), name, spec), p));
+                }
+            }
+        }
+    }
     out
+}
+
+/// The range of `name@range` (scoped names too), if there is an `@range`.
+fn normalize_pattern_range(s: &str) -> Option<String> {
+    let at = match s.strip_prefix('@') {
+        Some(r) => r.find('@').map(|i| i + 1)?,
+        None => s.find('@')?,
+    };
+    Some(s[at + 1..].trim().to_string())
 }
 
 /// Whether every registry package of this lockfile should carry a hash, so a
@@ -489,6 +551,7 @@ pub fn range_mismatches(lock: &Lockfile) -> Vec<((String, String, String), &Pack
 fn expects_integrity(lock: &Lockfile) -> bool {
     match lock.format {
         Format::Npm => lock.schema >= 2,
+        Format::Yarn | Format::Pnpm => true,
         Format::Cargo | Format::Poetry | Format::Uv | Format::Pdm => true,
         // pip's hash-checking mode is all or nothing
         Format::Pip => lock.packages.iter().any(|p| p.integrity.is_some()),

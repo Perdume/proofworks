@@ -58,7 +58,7 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 ## devfacts: AI 에이전트용 MCP 서버
 
-[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열·URL 해석·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
 CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
 robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
@@ -70,7 +70,8 @@ lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git �
 같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트 같은 변조 신호를 알려 준다(`lockfile_diff`, 엔진 [lockdiff](crates/lockdiff)).
 교차 출처 `fetch()`를 Chrome이 CORS로 막는지(preflight 여부와 이유, 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더, JavaScript가 읽을 수 있는 헤더)도 판정한다(`cors_check`, 엔진 [corsguard](crates/corsguard)).
 상대 URL·리다이렉트가 브라우저(WHATWG)·RFC 3986·Python `urljoin`·Go `net/url`에서 각각 어디로 풀리는지와 그 이유도 답한다(`url_resolve`, 엔진 [urlguard](crates/urlguard)·[uriref](crates/uriref)).
-각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery·Chromium·날짜 라이브러리 8종·Go와 엔진의 기록 사례로 대조 검증된다.
+글자 수를 단위마다(UTF-8 바이트·UTF-16·코드 포인트·자소 클러스터·터미널 폭) 세고, X 게시물·SMS·CP949/EUC-KR·MySQL/PostgreSQL/SQL Server/Oracle 컬럼에 들어가는지(오류 코드, 저장 못 하는 문자, 끝 공백 버림)와 한도 안으로 자를 위치(자소 경계, 바이트·JavaScript·Python 인덱스)를 알려 준다(`text_measure`, 엔진 [textmeasure](crates/textmeasure)).
+각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery·Chromium·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
 
 devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit mcp` 하나가 proofkit의 파서 검사와 devfacts 도구를 함께
 제공하므로 서버를 둘 등록할 필요가 없다. `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
@@ -186,12 +187,12 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [gitconfig](crates/gitconfig) | git 바이너리와 바이트 단위로 같게 읽고 쓰는 .gitconfig 파서·편집기·doctor |
 | [ignorespec](crates/ignorespec) | git과 모든 경로를 같게 판정하는 gitignore 매처 + 적합성 스위트 |
 | [ecfg](crates/ecfg) | EditorConfig 코어(글롭·root 워크·속성 해석), 공식 구현과 일치 |
-| [globdiff](crates/globdiff) | 이 글롭이 이 경로에 맞는가: minimatch 9/10/11·picomatch 2/4·bash·gitignore·EditorConfig 각각의 답(실제 프로그램 47.5만 답과 일치) + 불일치 표 |
+| [globdiff](crates/globdiff) | 이 글롭이 이 경로에 맞는가: minimatch 9/10/11·picomatch 2/4·bash·gitignore·EditorConfig·Python fnmatch/pathlib/glob·Go path/filepath·.dockerignore 각각의 답(실제 프로그램 94만 답과 일치) + 불일치 표 |
 | [dotenv-canon](crates/dotenv-canon) | 6개 .env 로더가 같게 읽는 문법: 엄격 파서, 정규 포매터, 런타임별 린트 |
 | [tomlguard](crates/tomlguard) | TOML 1.0/1.1 버전 고정 파서 + 1.1→1.0 다운그레이드 + 이식성 린트 |
 | [yamlguard](crates/yamlguard) | yaml-test-suite 402개 사례를 전부 맞히는 YAML 1.2 파서(이벤트·노드 트리·core schema JSON) + 별칭 폭탄·깊이 한도, 참조 파서·libfyaml·eemeli/yaml과 차분 검증. `yamlguard readers`: PyYAML·Psych·SnakeYAML·go-yaml·kubectl·compose·js-yaml·GitHub Actions 등 리더 13종이 같은 파일을 어떻게 다르게 읽는지(`no`, `010`, `1:30`, 날짜, `<<`, 중복 키, `on:`) 위치별로 보고, 실제 라이브러리 기록 49,452건 중 49,449건과 바이트 단위 일치 |
 | [cronspec](crates/cronspec) | cronie·Kubernetes·Quartz·GitHub Actions·EventBridge 방언별 cron 엔진·린트 |
-| [datefmt](crates/datefmt) | 날짜 형식 문자열을 java.time·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP가 읽는 그대로 풀이·렌더링(실제 라이브러리 출력 33만 건과 바이트 일치)·방언 간 번역·함정 린트(`YYYY`, `DD`, `mm`, `%G`, `%s`) |
+| [datefmt](crates/datefmt) | 날짜 형식 문자열을 java.time·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP strftime·moment·Day.js·Go·PHP `date()`·PostgreSQL `to_char`·MySQL `DATE_FORMAT`·.NET이 읽는 그대로 풀이·렌더링(15개 라이브러리 실제 출력 60만 건과 바이트 일치)·방언 간 번역·함정 린트(`YYYY`, `DD`, `mm`, `%G`, `%s`, moment `dd`, PostgreSQL `HH`, MySQL `%M`, Go `2006-01-02`) |
 | [dockerguard](crates/dockerguard) | buildkit과 바이트 단위로 같은 Dockerfile 파서 + 스캐너 오독 린터 |
 | [hclguard](crates/hclguard) | Terraform(hashicorp/hcl v2)과 같은 HCL 파서 + 스캐너 불일치 린터 |
 | [k8squantity](crates/k8squantity) | Kubernetes resource.Quantity를 apimachinery와 비트 단위로 재현(+ [C ABI/WASM](crates/k8squantity-ffi)) |
@@ -211,7 +212,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 |---|---|
 | [verdiff](crates/verdiff) | SemVer·PEP 440·Go semver가 다르게 수용·정렬하는 버전 문자열 탐지, PEP 440 지정자(`~=`, `==1.*`, `!=`, `===`, 프리릴리스·로컬 버전 규칙) 판정과 버전 순서(pip 26.3이 쓰는 packaging 26.3과 대조) |
 | [semverreq](crates/semverreq) | node-semver와 같은 npm 범위 매처(`satisfies`) |
-| [lockdiff](crates/lockdiff) | lockfile 변경 요약(추가·제거·버전 등급·직접/전이) + 줄 diff가 숨기는 변조 신호. package-lock.json은 npm 12와, Cargo.lock·uv.lock·poetry.lock·pdm.lock·requirements.txt·go.sum·go.mod는 cargo·uv·Poetry·PDM·pip·go와 같게 읽음 |
+| [lockdiff](crates/lockdiff) | lockfile 변경 요약(추가·제거·버전 등급·직접/전이) + 줄 diff가 숨기는 변조 신호. package-lock.json은 npm 12, yarn.lock(Yarn 1·Berry)은 yarn 1·Yarn 4, pnpm-lock.yaml(5.4-9.0)은 pnpm 8·10, Cargo.lock·uv.lock·poetry.lock·pdm.lock·requirements.txt·go.sum·go.mod는 cargo·uv·Poetry·PDM·pip·go와 같게 읽음 |
 | [purl](crates/purl) | packageurl-go와 바이트 단위로 같은 Package URL 파서·정규화기 |
 | [spdx](crates/spdx) | npm과 같은 SPDX 라이선스 표현식 파서 + 라이선스 만족 판정 |
 | [imgref](crates/imgref) | 컨테이너 이미지 레퍼런스 정규화 + distribution/containerd/ggcr 불일치 탐지 |
@@ -264,12 +265,12 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [hwpxwrite](crates/hwpxwrite) | 한글(.hwpx) 작성기: 제목은 한글 "개요 1~6"(개요 보기·차례), 10단계 문단 번호(1. 가. 1) 가) (1) (가) ① ㉮), 표(머리 행 반복)·인용·코드·링크, 함초롬바탕·함초롬돋움 기본, 보고서·공문(휴먼명조, 공문 여백) 양식. 무작위 문서 1,000개를 python-hwpx 7.3.1이 OWPML 스키마·열기 안전 검사 통과로 같게 읽음. `docxwrite`와 같은 문서 모델·JSON |
 | [aidoc](crates/aidoc) | **AI 답변을 한글·워드 문서로**: ChatGPT·Claude·Gemini 답변(마크다운이나 웹 화면 복사)을 붙여넣으면 `**`·`#`·`|---|` 없이 제목·목록·표·코드가 살아 있는 .hwpx와 .docx로. 기본·보고서(1. 가. 1) 제목 번호)·공문(항목 기호, 붙임, 끝., 날짜·금액 표기) 양식, 기호 없는 깨끗한 글 복사. 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/aidoc/dist/aidoc.html)) + CLI. `mdparse`·`docxwrite`·`hwpxwrite`·`gongmun`·`zipkit` 묶음 |
 | [doctext](crates/doctext) | 문서 본문 추출 엔진: 워드(.docx)·한글(.hwpx)·ODT·TXT에서 문단과 제목 수준, 보이는 그대로의 목록 번호(`제1조`, `1.`, `가.`, `①`), 표(병합 칸 격자 유지), 각주·미주, 머리말·꼬리말을 따로, 변경 내용 추적은 반영·거부·둘 다 표시로, 숨은 글은 표시해 꺼냄. 옛 .hwp·.doc는 알아보고 HWPX·DOCX로 저장하라고 안내. LibreOffice가 저장한 무작위 문서 500개와 python-hwpx 문서 500개에서 원본 모델과 차이 0 |
-| [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 검증 숫자·구조로 진짜형과 문서 예시를 가름 |
+| [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 엔진 [secretscan](crates/secretscan)이 검증 숫자·키 수식으로 진짜형과 문서 예시를 가름, `--pii`로 한국 개인정보(kpii)도 |
 | [kakaolog](crates/kakaolog) | 카카오톡 대화 내보내기 판독 엔진: PC·안드로이드·아이폰 `.txt`(한국어·영어)와 PC·맥 `.csv`를 메시지 표(시각·보낸 사람·종류·글·원래 줄 번호)로 읽는다. 형식은 출처 달린 데이터 표([SPEC.md](crates/kakaolog/SPEC.md)), 메시지 안에 붙여 넣은 대화 줄은 고르지 않고 의심 표시(재현율: 한 줄 인용 99%, 묶음 99%) |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
 | [seatplan](crates/seatplan) | **자리 배치·모둠 편성**: 떨어뜨리기·짝으로·앞쪽 줄·자리 고정·지난번 짝 피하기를 모두 지키고 남녀·수준을 고르게 맞춘 배치를 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 골라(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/seatplan/dist/seatplan.html)) + CLI. 다시 섞기, 손으로 바꾸기, 인쇄·엑셀·기록 파일 |
 | [proctor](crates/proctor) | **시험 감독 배정**: 시험 시간표·교사 명단(과목, 담임 반, 감면 %, 빠지는 날)·고사실(정·부감독, 복도)을 엑셀로 넣으면 자기 과목 시간·담임 반·하루 최대·연속 교시를 모두 지키고 감면 비율대로 고르게(1교시·끝 교시, 정·부도) 나눈 배정을 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 말로(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/proctor/dist/proctor.html)) + CLI. 칸 고치기·고정하고 다시 배정, 인쇄용 엑셀 두 시트, 교사별 .ics |
-| [panelassign](crates/panelassign) | **위원 배정·상담 시간 배정**: 지원자마다 심사위원 r명을 같은 소속·신고한 이해충돌은 빼고, 위원 정원을 지키며, 분야가 맞는 위원으로 채우는 배정(빈 자리 최소 → 분야 안 맞는 배정 최소 → 점수 합 최대 → 부담 고르게)을 최소 비용 흐름으로 찾고 최적성 증명서를 붙이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/panelassign/dist/panelassign.html)) + CLI. 못 채운 자리는 "제척 n명, 정원 찬 위원 n명"으로 이유를 대고, 손 배정(앞에서부터)과 한 줄 비교. 상담·면접 시간 배정(1~3지망이나 구글 설문 체크박스, 배정 못 받는 사람 최소·1지망 최대), 안내 문구. 증명서 시트가 든 엑셀과 위원별 명단 .hwpx |
+| [panelassign](crates/panelassign) | **위원 배정·상담 시간 배정**: 지원자마다 심사위원 r명을 같은 소속·신고한 이해충돌은 빼고, 위원 정원을 지키며, 분야가 맞는 위원으로 채우는 배정(빈 자리 최소 → 분야 안 맞는 배정 최소 → 점수 합 최대 → 부담 고르게)을 최소 비용 흐름으로 찾고 최적성 증명서를 붙이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/panelassign/dist/panelassign.html)) + CLI. 못 채운 자리는 "제척 n명, 정원 찬 위원 n명"으로 이유를 대고, 손 배정(앞에서부터)과 한 줄 비교. 상담·면접 시간 배정(1~3지망이나 구글 설문 체크박스, 배정 못 받는 사람 최소·1지망 최대), 안내 문구. 증명서 시트가 든 엑셀과 위원별 명단 .hwpx. [choicealloc](crates/choicealloc) 엔진 |
 | [fairdraw](crates/fairdraw) | **공정한 추첨기**: 경품·주차·동호수·발표 순서·조 편성 추첨을 아무도 미리 정할 수 없고 누구나 다시 확인하게. 약속 번호를 먼저 공지하고, 추첨일 로또 번호와 주최자의 비밀을 섞어 뽑고, 검증 기록을 이 파일 하나에 붙이면 같은 결과인지·약속과 같은지 확인하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/fairdraw/dist/fairdraw.html)) + CLI. 엑셀 명단, 전화번호 뒤 4자리, 등수별·대기 순번. [drawproof](crates/drawproof) 엔진 |
 | [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
@@ -290,6 +291,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
 | [photosort](crates/photosort) | **사진 정리**: 휴대폰·카메라·카톡·캡처에서 모인 사진과 동영상을 찍은 시각(EXIF·HEIC·아이폰 MOV·MP4·파일 이름·수정 시각, 근거 표시)으로 `2026-03-02_143015.jpg`처럼 이름 짓고 연/월 폴더로 나누고, 똑같은 파일(SHA-256)과 비슷한 사진(돌려도 찾는 dHash)을 골라 남길 것을 고른 뒤 정리된 사본을 ZIP으로(크롬은 폴더에 바로) 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/photosort/dist/photosort.html)) + CLI. 원본은 건드리지 않음, Pillow·ffprobe로 검증 |
 | [maskcheck](crates/maskcheck) | **가린 사진·PDF가 정말 가려졌나** 판정 엔진: 사진 상자가 불투명인지(JPEG 잡음 문턱 1.3), 아니면 반투명·모자이크(블록 크기)·흐림인지, 손대지 않은 상자 찾기, 가리기 전 EXIF 썸네일 대조. PDF 칠하기 기록에서 덮개 밑 글자·반투명 덮개·그림 위 덮개(픽셀 남음)·가린 스캔 위 OCR 글자층·적용 안 한 Redact, 증분 저장 이전 판(difflib와 같은 단계). 숨은 글자는 돌려주지 않고 자리와 개수만. P32·P33 고정 파일 17/17, 카드 100장 불투명 판정 1,100/1,100. `no_std`·wasm |
+| [surveystat](crates/surveystat) | 설문 응답 정리 엔진: 구글 설문지·네이버 폼 응답 표에서 문항 유형(객관식·체크박스·말 척도·숫자 척도·그리드·숫자·자유 응답·날짜·응답 시각)을 이유와 함께 추정하고, 보기 안 쉼표(`기타(학원, 과외 등)`) 때문에 쉼표로 자르면 60.6%가 틀리는 체크박스 응답을 보기를 배워 0개 틀리게 나눈다. 기타 직접 입력은 따로, 빈도·비율(분모는 답한 사람, 0.5 위로 반올림), 정확한 평균·표준편차·중앙값, 학년별 교차표, 그리드 표, '없음'을 뺀 자유 응답. 설문 30개 411문항 유형 411/411, 수치 32,117개가 pandas·정확한 분수와 일치, P30 380/380. `no_std`·wasm |
 
 #### 보내기 전 30초 점검
 

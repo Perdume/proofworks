@@ -8,8 +8,11 @@
 //! libraries are ported from their JavaScript sources (and the regular
 //! expressions they build run on a JavaScript-compatible engine,
 //! [`jsre`]), bash, git and EditorConfig come from the workspace's
-//! conformance-tested ports (`ignorespec`, `ecfg`). Each dialect is checked
-//! against the real program on a recorded corpus (`tests/corpus.rs`).
+//! conformance-tested ports (`ignorespec`, `ecfg`), Python's `fnmatch`,
+//! `pathlib` and `glob`, Go's `path` / `path/filepath` and BuildKit's
+//! `.dockerignore` handling are ported from CPython, the Go standard library
+//! and moby/patternmatcher + fsutil. Each dialect is checked against the
+//! real program on a recorded corpus (`tests/corpus.rs`).
 //!
 //! ```
 //! use globdiff::{compare, matches, Dialect, Options};
@@ -21,6 +24,14 @@
 //! // minimatch 9/10 throw on this pattern (an invalid escape in a `u` RegExp)
 //! assert!(matches(Dialect::Minimatch10, "[[:alpha:]]#", "a#", &o).is_err());
 //! assert_eq!(matches(Dialect::Minimatch11, "[[:alpha:]]#", "a#", &o), Ok(true));
+//! // Python's fnmatch and Go's path.Match have no `**`: `**/` needs a `/`
+//! assert_eq!(matches(Dialect::Fnmatch, "**/*.js", "a.js", &o), Ok(false));
+//! assert_eq!(matches(Dialect::GoPath, "**/*.js", "a.js", &o), Ok(false));
+//! // PurePath.match matches from the right; full_match takes the whole path
+//! assert_eq!(matches(Dialect::Pathlib313, "*.py", "src/a.py", &o), Ok(true));
+//! assert_eq!(matches(Dialect::FullMatch, "*.py", "src/a.py", &o), Ok(false));
+//! // .dockerignore: a file inside an excluded directory is left out
+//! assert_eq!(matches(Dialect::Dockerignore, "build", "build/a.o", &o), Ok(true));
 //! let all = compare("*.JS", "a.js", &Options { nocase: true, ..o });
 //! assert!(all.iter().all(|(d, r)| *r == Ok(true) || !globdiff::dialect::row(*d).options.contains(&"nocase")));
 //! ```
@@ -68,6 +79,25 @@ pub enum Dialect {
     Gitignore,
     /// An EditorConfig section name.
     EditorConfig,
+    /// Python `fnmatch.fnmatchcase` (CPython 3.11 to 3.15).
+    Fnmatch,
+    /// Python `PurePosixPath.match`, CPython 3.11 and earlier.
+    Pathlib311,
+    /// Python `PurePosixPath.match`, CPython 3.12.
+    Pathlib312,
+    /// Python `PurePosixPath.match`, CPython 3.13 to 3.15.
+    Pathlib313,
+    /// Python `PurePosixPath.full_match` (CPython 3.13 to 3.15).
+    FullMatch,
+    /// Python `glob.glob(recursive=True)` (CPython 3.11 to 3.15).
+    PyGlob,
+    /// Go `path.Match`.
+    GoPath,
+    /// Go `path/filepath.Match` (Unix).
+    GoFilepath,
+    /// One `.dockerignore` line as BuildKit reads it (moby/patternmatcher
+    /// 0.6.1, tonistiigi/fsutil).
+    Dockerignore,
 }
 
 impl Dialect {

@@ -297,6 +297,9 @@ JSON_CASES = [
     ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
                                                                "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
     ("hwpconv", ["report", "--json", "{r:crates/hwpconv/tests/data/보도자료.hwp}", "{f:" + NASTY + "}"]),
+    ("surveystat", ["--json", "--by", "2", "{r:crates/surveystat/tests/data/form06.csv}", "{r:crates/surveystat/tests/data/google-shape.csv}"]),
+    ("surveystat", ["--json", "--options", "2=" + NASTY + "|b", "{f:" + NASTY + ",\"q, " + NASTY + "\"\n" + NASTY + ",\"" + NASTY + ", b\"\nx,b\n}"]),
+    ("surveystat", ["--json", "{f:a,\"" + NASTY + "}"]),
     ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
 ]
 

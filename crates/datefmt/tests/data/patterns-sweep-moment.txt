@@ -1,0 +1,9 @@
+YYYY-MM-DDTHH:mm:ss.SSSZ
+gggg-[W]ww-e GGGG-[W]WW-E
+DDDD d E
+x X
+ZZ
+LLLL llll
+Do MMM MMMM ddd dddd dd
+h hh k kk a A
+w W wo Wo gg GG

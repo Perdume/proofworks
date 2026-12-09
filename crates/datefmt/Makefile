@@ -6,19 +6,22 @@
 #   hygiene   no_std + alloc, forbid(unsafe_code), no `unsafe` anywhere in src/
 #             (zero external dependencies is checked by the root Makefile)
 #   wasm      the library builds for wasm32-unknown-unknown without std
-#   test      cargo test --release: the oracle corpus (331,488 recorded
+#   test      cargo test --release: the oracle corpus (601,196 recorded
 #             instant x pattern outputs of java.time, SimpleDateFormat, ICU4J,
-#             date-fns, glibc, CPython, Ruby and PHP: 0 mismatches required),
-#             3,003 recorded zone names, translate and lint cases, every
-#             verified translation of the practical patterns rechecked at the
-#             1,580 corpus instants, unit and doc tests
+#             date-fns, glibc, CPython, Ruby and PHP strftime, moment, Day.js,
+#             Go, PHP date(), PostgreSQL, MySQL and .NET: 0 mismatches
+#             required), 3,003 recorded zone names, translate and lint cases,
+#             every verified translation of the practical patterns rechecked
+#             at the 1,580 corpus instants, unit and doc tests
 #   cli       the datefmt binary follows CLI.md (scripts/cli-conformance.py)
 #
 # verify-full (needs java + javac 21, node + npm 22, python3 3.13, ruby 3.3,
-# php 8.3, gcc, curl; network for the first ICU4J and date-fns download):
-#   drift     re-run all eight oracles over every case and the zone-name
-#             probes, regenerate src/zonenames.rs: byte-identical
-#             (scripts/oracle-drift.sh datefmt)
+# php 8.3, gcc, go 1.24, the .NET 8 SDK, a Docker daemon for the PostgreSQL
+# and MySQL images, curl; network for the first ICU4J, npm and image
+# downloads):
+#   drift     re-run all fifteen oracles over every case and the zone-name
+#             probes, regenerate src/zonenames.rs and copy tests/data/tzif:
+#             45 files byte-identical (scripts/oracle-drift.sh datefmt)
 #   tzdata    the 52 built-in POSIX rules give the same offsets and
 #             abbreviations as the system tz database every 15 minutes
 #             2024-2037

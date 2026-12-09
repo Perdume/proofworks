@@ -1,7 +1,7 @@
 [package]
 name = "panelassign"
 version = "0.1.0"
-description = "면접·심사 위원 배정, 면접·상담 시간 배정: reviewers for every applicant (exclusions, quotas, field fit) and interview or conference times from choices or checkbox answers, by minimum-cost flow with a checked certificate of optimality. CLI and a WebAssembly module for the offline single-file web app (engines: xlsxread, ooxml, zipkit, hanenc, hwpxwrite; choicealloc when merged)"
+description = "면접·심사 위원 배정, 면접·상담 시간 배정: reviewers for every applicant (exclusions, quotas, field fit) and interview or conference times from choices or checkbox answers, by minimum-cost flow with a checked certificate of optimality. CLI and a WebAssembly module for the offline single-file web app (engines: xlsxread, ooxml, zipkit, hanenc, hwpxwrite, choicealloc)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -24,6 +24,7 @@ ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
 zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
 hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
 hwpxwrite = { version = "=0.1.0", path = "../hwpxwrite", default-features = false }
+choicealloc = { version = "=0.1.0", path = "../choicealloc", default-features = false }
 
 [[bin]]
 name = "panelassign"
