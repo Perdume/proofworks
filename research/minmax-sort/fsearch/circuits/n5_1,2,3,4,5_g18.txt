@@ -1,0 +1,19 @@
+FOUND 18
+88888888
+eeeeeeee
+ff000000
+ffffff00
+f0f0f000
+fffffff0
+f0000000
+fff0f000
+88808000
+fff8f888
+80000000
+f8808000
+eeeeeee0
+fffffffe
+eee8e880
+fffefee8
+e8808000
+fee8e880
