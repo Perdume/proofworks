@@ -31,10 +31,23 @@ fn cli() {
     check(&["--help"], None, 0, "Usage:", "");
     check(&["-h"], None, 0, "Usage:", "");
     check(&["--version"], None, 0, "globdiff ", "");
-    check(&["**/*.js", "a.js"], None, 0, "=> agree", "");
+    check(&["*.js", "a.js"], None, 0, "=> agree", "");
+    check(&["**/*.js", "a.js"], None, 1, "no     fnmatch", "");
+    check(&["-d", "minimatch10,picomatch4,bash,gitignore", "**/*.js", "a.js"], None, 0, "=> agree", "");
     check(&["compare", "a/**", "a"], None, 1, "=> DIFFER", "");
     check(&["x[!a]", "xa"], None, 1, "=> DIFFER", "");
-    check(&["--posix", "x[!a]", "xa"], None, 0, "=> agree", "");
+    check(&["-d", "minimatch10,picomatch4,picomatch2", "--posix", "x[!a]", "xa"], None, 0, "=> agree", "");
+    check(&["match", "-d", "gopath", "a*[", "b"], None, 1, "throws\tb\tgo: syntax error", "");
+    check(&["match", "-d", "gofilepath", "a*[", "b"], None, 1, "no\tb", "");
+    check(&["match", "-d", "pathlib312", "*.py", "a/b.py"], None, 0, "yes\ta/b.py", "");
+    check(&["match", "-d", "fullmatch", "*.py", "a/b.py"], None, 1, "no\ta/b.py", "");
+    check(
+        &["list", "-d", "dockerignore", "-p", "*", "-p", "!README.md", "README.md", "a.txt"],
+        None,
+        1,
+        "no\tREADME.md\tline 2: !README.md",
+        "",
+    );
     check(&["match", "-d", "gitignore", "*.js", "a.js", "src/b.js"], None, 0, "yes\tsrc/b.js", "");
     check(&["match", "-d", "minimatch10", "*.js", "a.js", "src/b.js"], None, 1, "no\tsrc/b.js", "");
     check(&["match", "-d", "minimatch10", "[[:alpha:]]#", "a#"], None, 1, "", "");

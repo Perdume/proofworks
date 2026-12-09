@@ -169,7 +169,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [gitconfig](crates/gitconfig) | git 바이너리와 바이트 단위로 같게 읽고 쓰는 .gitconfig 파서·편집기·doctor |
 | [ignorespec](crates/ignorespec) | git과 모든 경로를 같게 판정하는 gitignore 매처 + 적합성 스위트 |
 | [ecfg](crates/ecfg) | EditorConfig 코어(글롭·root 워크·속성 해석), 공식 구현과 일치 |
-| [globdiff](crates/globdiff) | 이 글롭이 이 경로에 맞는가: minimatch 9/10/11·picomatch 2/4·bash·gitignore·EditorConfig 각각의 답(실제 프로그램 47.5만 답과 일치) + 불일치 표 |
+| [globdiff](crates/globdiff) | 이 글롭이 이 경로에 맞는가: minimatch 9/10/11·picomatch 2/4·bash·gitignore·EditorConfig·Python fnmatch/pathlib/glob·Go path/filepath·.dockerignore 각각의 답(실제 프로그램 94만 답과 일치) + 불일치 표 |
 | [dotenv-canon](crates/dotenv-canon) | 6개 .env 로더가 같게 읽는 문법: 엄격 파서, 정규 포매터, 런타임별 린트 |
 | [tomlguard](crates/tomlguard) | TOML 1.0/1.1 버전 고정 파서 + 1.1→1.0 다운그레이드 + 이식성 린트 |
 | [yamlguard](crates/yamlguard) | yaml-test-suite 402개 사례를 전부 맞히는 YAML 1.2 파서(이벤트·노드 트리·core schema JSON) + 별칭 폭탄·깊이 한도, 참조 파서·libfyaml·eemeli/yaml과 차분 검증 |

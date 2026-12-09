@@ -470,7 +470,8 @@ recipe() {
   globdiff)
     need_python
     need_npm
-    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org ftp.gnu.org
+    need_go_toolchain "$ORACLE_GO_GLOBDIFF"
+    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org ftp.gnu.org github.com
     for t in cc make patch; do
       command -v "$t" >/dev/null || unverified "$t not found (needed to build the bash and git oracles)"
     done
@@ -486,9 +487,15 @@ recipe() {
     run research/globdiff python3 -I extract_suites.py --minimatch upstream-minimatch --picomatch upstream-picomatch
     npm_ci research/globdiff
     py_venv research/globdiff/requirements.txt
-    run research/globdiff python3 -I gen.py --bash "$CACHE/globdiff-oracles/bash-5.3/bin/bash" \
-      --git "$CACHE/globdiff-oracles/git-2.56.1/bin/git"
-    ORACLES+=("bash 5.3 patches 001-020; git 2.56.1")
+    # CPython 3.11.15 / 3.12.13 (recorded) and 3.14.6 / 3.15.0b4 (must answer
+    # like 3.13) from `uv python install` (research/globdiff/pins.env).
+    runsh research/globdiff './pythons.sh > .pythons'
+    runsh research/globdiff 'cd go && GOFLAGS=-mod=readonly go build -o ../.gooracle .'
+    gomod research/globdiff/go
+    local gb="$CACHE/globdiff-oracles"
+    runsh research/globdiff "set -- \$(cat .pythons); python3 -I gen.py --bash '$gb/bash-5.3/bin/bash' \
+      --git '$gb/git-2.56.1/bin/git' --py311 \"\$1\" --py312 \"\$2\" --go ./.gooracle --compare-python \"\$3\" \"\$4\""
+    ORACLES+=("bash 5.3 patches 001-020; git 2.56.1; CPython $(. "$ROOT/research/globdiff/pins.env"; echo "$PY_311 $PY_312 $PY_314 $PY_315") (uv)")
     ;;
   purl)
     need_python
