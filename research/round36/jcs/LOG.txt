@@ -1,0 +1,72 @@
+Round 36 — crates/jcs (RFC 8785 JSON Canonicalization Scheme) — LOG
+====================================================================
+Date: 2026-12-09
+
+Target
+------
+RFC 8785 JSON Canonicalization Scheme (JCS): parse JSON into the IEEE-754
+double / string / bool / null model, then re-serialize canonically:
+  - no insignificant whitespace,
+  - object members sorted by their UTF-16 code units,
+  - numbers formatted by the ECMAScript Number::toString rule
+    (identical to JSON.stringify output),
+  - strings with minimal JSON escaping (control chars as lowercase \u00xx).
+Canonical bytes are the input to signing/hashing, so two parties must emit
+byte-identical output. Zero external dependencies, no_std + alloc,
+forbid(unsafe_code), wasm32 build.
+
+Breakthrough kernel
+-------------------
+ECMAScript Number::toString picks the shortest round-tripping decimal, but on
+a double that is EXACTLY equidistant between two shortest decimals it rounds
+half-to-even; Rust's shortest-float formatter picks the odd neighbour. Out of
+the 30032-case differential, 4 cases hit this boundary (confirmed exact ties
+via python Fraction). Fixed with an exact big-integer tie detector:
+  halfway_partner(a, s, p) -> Option<u64>   tests 2a == C*10^p for C=2s-1,2s+1
+  eq_scaled(mabs, e2, c, p)                 compares via base-2^32 Big naturals
+  struct Big(Vec<u32>)                      from_u64 / mul_small / mul_pow10 / shl_bits
+When a shortest digit string s is odd and the double is an exact tie, s is
+replaced by its even partner. Result: 30032/30032, 0 mismatch.
+
+no_std caveats hit: f64::is_finite is std-only -> bit test
+  (x.to_bits() & 0x7ff0_0000_0000_0000 == 0x7ff0_0000_0000_0000 => non-finite),
+rejected at parse time so canonical output is always valid JSON.
+
+Oracle
+------
+research/round36/jcs/suite/input|output : 6 official file vector pairs fetched
+  from cyberphone/json-canonicalization (RFC 8785 spec author) via fetch.sh:
+  arrays, french, structures, unicode, values, weird.
+research/round36/jcs/numbers.js : node JSON.stringify differential generator.
+research/round36/jcs/numbers.tsv : 30031 lines (bits<TAB>expected), random +
+  edge doubles (0.002, 4.5e-7, large exponents, subnormals, max/min double,
+  exact ties).
+research/round36/jcs/gen.py : emits crates/jcs/tests/corpus.rs
+  (6 FILE_CASES + 30032 NUMBERS as (u64, &str)).
+
+Prototype de-risk: ECMAScript number kernel first built as a std prototype
+(/tmp/es6proto), ~200k node-differential doubles, 0 mismatch, before porting.
+
+Gate (make verify.jcs)
+----------------------
+hygiene: jcs has 0 external dependencies
+jcs: no_std, forbid(unsafe_code), no unsafe blocks
+jcs: wasm32-unknown-unknown no_std build ok
+documented: whitespace removal, key sorting, number and string canonicalization hold
+oracle: 6/6 RFC 8785 official file vectors, 0 mismatch
+oracle: 30032/30032 ECMAScript number-formatting cases (JSON.stringify differential), 0 mismatch
+robustness: 500000 random texts, parser no panic, deterministic, canonicalization idempotent (6026 canonicalized)
+robustness: 1000000 random doubles formatted, no panic, finite values round-trip exactly
+==> verify jcs: PASS
+
+CLI check
+---------
+echo '{ "b":1, "a":[2e-3,4.50], "z":"xA" }' | cargo run -q -p jcs
+-> {"a":[0.002,4.5],"b":1,"z":"xA"}
+
+Iteration note
+--------------
+First crate build matched the 6 official vectors immediately; the only non-
+trivial loop was the 4 exact-tie number cases, resolved by the big-integer
+detector. corpus.rs (1.4MB) and numbers.tsv (1.1MB) are vendored so the gate
+runs offline; verify-full / oracle-drift re-fetches both oracles.
