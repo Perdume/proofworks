@@ -1055,3 +1055,88 @@ fn credential_helpers_not_installed() {
         .concat()
     );
 }
+
+/// `lint` and `doctor` take linear time in the findings they explain and
+/// the entries they look at: each runs at n and 4n entries of shapes that
+/// went quadratic (an explanation that searched the whole file for its
+/// line, notes that counted lines from the start, a program search that
+/// redid its setup for every helper).
+#[test]
+fn cli_linear_time() {
+    type Shape = fn(usize) -> String;
+    let shapes: [(&str, Shape); 4] = [
+        ("shadowed insteadOf", |n| {
+            (0..n)
+                .map(|i| {
+                    format!(
+                        "[url \"https://b{}.example/\"]\n\tinsteadOf = x{}\n",
+                        i % 2,
+                        i / 2
+                    )
+                })
+                .collect()
+        }),
+        ("bad values", |n| {
+            format!("[core]\n{}", "\tbare = maybe\n".repeat(n))
+        }),
+        ("credential helpers", |n| {
+            (0..n)
+                .map(|i| format!("[credential \"https://h{i}.example\"]\n\thelper = h{i}\n"))
+                .collect()
+        }),
+        ("gitProxy", |n| {
+            let p: String = (0..n)
+                .map(|i| format!("\tgitProxy = p{i} for e{i}.example\n"))
+                .collect();
+            format!("[core]\n{p}")
+        }),
+    ];
+    let root = root_for("linear");
+    std::fs::create_dir_all(root.join("home")).unwrap();
+    for (name, shape) in shapes {
+        // lint has nothing to say about helpers and proxies: doctor looks
+        // for their programs.
+        let cmds: &[&str] = if name.starts_with("shadowed") || name == "bad values" {
+            &["lint", "doctor"]
+        } else {
+            &["doctor"]
+        };
+        for &cmd in cmds {
+            let time = |n: usize| {
+                let config = root.join("home/.gitconfig");
+                std::fs::write(&config, shape(n)).unwrap();
+                let mut c = Command::new(BIN);
+                c.current_dir(root.join("home"))
+                    .env_clear()
+                    .env("PATH", "/nonexistent")
+                    .env("HOME", root.join("home"))
+                    .env("GIT_CONFIG_NOSYSTEM", "1")
+                    .env("GIT_CEILING_DIRECTORIES", &root);
+                if cmd == "lint" {
+                    c.arg("lint").arg(&config);
+                } else {
+                    c.args(["doctor", "--all"]);
+                }
+                let t = std::time::Instant::now();
+                let out = c.output().unwrap();
+                let lines = out.stdout.iter().filter(|&&b| b == b'\n').count();
+                (t.elapsed().as_secs_f64(), lines)
+            };
+            let n = 8_000;
+            let (small, _) = time(n);
+            let (large, lines) = time(4 * n);
+            println!(
+                "linear time: {cmd} {name}: {} entries, {lines} lines out in {:.0} ms, {:.1}x the time of a quarter",
+                4 * n,
+                large * 1e3,
+                large / small
+            );
+            assert!(lines >= 4 * n / 2, "{cmd} {name}: {lines} lines");
+            assert!(
+                large < 10.0 * small + 0.1,
+                "{cmd} {name}: {small:.3}s, then {large:.3}s at 4x"
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

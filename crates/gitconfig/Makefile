@@ -47,6 +47,9 @@
 #               byte for byte on hazard-free files, and on all files touch
 #               exactly the named section (git's scanner is measured too)
 #             - 300,000 mutated/random inputs without a panic, linear time
+#             - lint and doctor take linear time on 11 large shapes (insteadOf
+#               rules, url sections, shadowed keys, bad values, alias chains,
+#               credential helpers, ...)
 #             - choice values: lint's BadValue matches git 2.43 and 2.52.0
 #               on every probe of the keys whose values are a list of
 #               words (research/gitconfig/enums)

@@ -1,0 +1,31 @@
+[package]
+name = "sendcheck"
+version = "0.1.0"
+description = "Check an Excel file before sending it: every place the recipient could find text you never saw (hidden sheets, rows and columns, ;;; formats, comments, pivot caches, external links, properties, photo GPS), the Korean personal data in each, and a copy without it. CLI and WebAssembly"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/sendcheck"
+publish = false
+keywords = ["xlsx", "privacy", "pii", "korean", "wasm"]
+categories = ["command-line-utilities", "wasm", "text-processing"]
+
+# sendcheck is a product: it bundles ooxmlscan (what a package hides), zipkit
+# (reading and writing the .xlsx container) and kpii (Korean personal data).
+# It may depend on crates inside this workspace and on nothing else;
+# scripts/hygiene.sh enforces that for crates marked `bundle`.
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ooxmlscan = { path = "../ooxmlscan", version = "=0.1.0" }
+zipkit = { path = "../zipkit", version = "=0.1.0" }
+kpii = { path = "../kpii", version = "=0.1.0" }
+
+[[bin]]
+name = "sendcheck"
+path = "src/main.rs"
