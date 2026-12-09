@@ -1,7 +1,7 @@
-//! Date format patterns as eight libraries read them.
+//! Date format patterns as fifteen libraries read them.
 //!
 //! `datefmt` tokenizes, renders, translates and lints the pattern strings of
-//! two families:
+//! eight families:
 //!
 //! * LDML: java.time `DateTimeFormatter` ([`Dialect::Java`], also Kotlin),
 //!   `java.text.SimpleDateFormat` ([`Dialect::JavaSdf`]), ICU / Unicode TR35
@@ -9,14 +9,23 @@
 //!   date-fns ([`Dialect::DateFns`]);
 //! * strftime: C / glibc ([`Dialect::Glibc`]), Python `datetime.strftime`
 //!   ([`Dialect::Python`]), Ruby `Time#strftime` ([`Dialect::Ruby`]) and PHP
-//!   `strftime` ([`Dialect::Php`]).
+//!   `strftime` ([`Dialect::Php`]);
+//! * moment ([`Dialect::Moment`]) and Day.js ([`Dialect::Dayjs`]), whose
+//!   letters mean other things than LDML's (`DD` is the day, `dd` the
+//!   weekday name);
+//! * Go reference-time layouts ([`Dialect::Go`]), PHP `date()` letters
+//!   ([`Dialect::PhpDate`]), PostgreSQL `to_char` ([`Dialect::Postgres`]),
+//!   MySQL `DATE_FORMAT` ([`Dialect::Mysql`]) and .NET custom and standard
+//!   formats ([`Dialect::Dotnet`]).
 //!
 //! Every rendering rule was checked against the real libraries (Java 21,
-//! ICU4J 78.3, date-fns 4.4.0, glibc 2.39, Python 3.13, Ruby 3.3, PHP 8.3):
-//! the crate's corpus test replays 331,488 recorded outputs (1,186 patterns
-//! at 28 instants chosen for week-year edges, midnight and noon, DST gaps and
-//! folds, and 32 everyday patterns at 1,552 instants across 52 zones and three
-//! locales) and requires byte-identical results.
+//! ICU4J 78.3, date-fns 4.4.0, glibc 2.39, Python 3.13, Ruby 3.3, PHP 8.3,
+//! moment 2.31.0, Day.js 1.11.23, Go 1.24, PostgreSQL 17.7, MySQL 8.4.7,
+//! .NET 8): the crate's corpus test replays 601,196 recorded outputs (4,837
+//! patterns at 28 to 44 instants chosen for week-year edges, midnight and
+//! noon, DST gaps and folds and local mean time with seconds, and 77
+//! everyday patterns at 1,552 instants across 52 zones and three locales)
+//! and requires byte-identical results.
 //!
 //! ```
 //! use datefmt::{render, Dialect, Instant, Locale, Zone};
@@ -39,9 +48,15 @@ extern crate alloc;
 extern crate std;
 
 mod civil;
+mod dotnet;
+mod golayout;
 mod ldml;
 mod lint;
+mod momentjs;
+mod mysql;
 mod names;
+mod pgchar;
+mod phpdate;
 mod spec;
 mod strftime;
 mod translate;
@@ -80,6 +95,21 @@ pub enum Dialect {
     Ruby,
     /// PHP 8.3 `strftime` (deprecated since 8.1) on glibc.
     Php,
+    /// moment 2.31 `format()` (default `en` and `en-gb` locales).
+    Moment,
+    /// Day.js 1.11 `format()` without plugins.
+    Dayjs,
+    /// Go 1.24 `time.Time.Format` reference-time layouts (`2006-01-02`).
+    Go,
+    /// PHP 8.3 `date()` / `DateTimeInterface::format()` letters.
+    PhpDate,
+    /// PostgreSQL 17 `to_char(timestamptz, text)`.
+    Postgres,
+    /// MySQL 8.4 `DATE_FORMAT()` (`lc_time_names` `en_US` / `en_GB`).
+    Mysql,
+    /// .NET 8 `DateTimeOffset.ToString(format, culture)`: custom formats and
+    /// the one-letter standard formats (ICU culture data).
+    Dotnet,
 }
 
 /// The two pattern families.
@@ -89,11 +119,67 @@ pub enum Family {
     Ldml,
     /// `%`-conversions (`%Y-%m-%d`).
     Strftime,
+    /// moment and Day.js: letter runs where `YYYY` is the year and `DD` the
+    /// day of the month, `[...]` literals.
+    Moment,
+    /// Go reference-time layouts.
+    Go,
+    /// PHP `date()`: one letter per field, `\` escapes.
+    PhpDate,
+    /// PostgreSQL `to_char` keywords (`YYYY`, `HH24`, `FMMonth`).
+    Postgres,
+    /// MySQL `DATE_FORMAT` `%`-specifiers.
+    Mysql,
+    /// .NET custom (`yyyy-MM-dd`) and standard (`o`, `R`) formats.
+    Dotnet,
+}
+
+impl Family {
+    pub const ALL: [Family; 8] = [Family::Ldml, Family::Strftime, Family::Moment, Family::Go, Family::PhpDate, Family::Postgres, Family::Mysql, Family::Dotnet];
+
+    /// Name as the CLI writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Family::Ldml => "ldml",
+            Family::Strftime => "strftime",
+            Family::Moment => "moment",
+            Family::Go => "go",
+            Family::PhpDate => "php-date",
+            Family::Postgres => "postgres",
+            Family::Mysql => "mysql",
+            Family::Dotnet => "dotnet",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Family> {
+        let l = s.trim().to_ascii_lowercase();
+        Family::ALL.into_iter().find(|f| f.name() == l)
+    }
+
+    /// The dialects of the family.
+    pub fn dialects(self) -> impl Iterator<Item = Dialect> {
+        Dialect::ALL.into_iter().filter(move |d| d.family() == self)
+    }
 }
 
 impl Dialect {
-    pub const ALL: [Dialect; 8] =
-        [Dialect::Java, Dialect::JavaSdf, Dialect::Icu, Dialect::DateFns, Dialect::Glibc, Dialect::Python, Dialect::Ruby, Dialect::Php];
+    pub const ALL: [Dialect; 15] = [
+        Dialect::Java,
+        Dialect::JavaSdf,
+        Dialect::Icu,
+        Dialect::DateFns,
+        Dialect::Glibc,
+        Dialect::Python,
+        Dialect::Ruby,
+        Dialect::Php,
+        Dialect::Moment,
+        Dialect::Dayjs,
+        Dialect::Go,
+        Dialect::PhpDate,
+        Dialect::Postgres,
+        Dialect::Mysql,
+        Dialect::Dotnet,
+    ];
 
     /// Canonical name, as accepted by [`Dialect::parse`].
     pub fn name(self) -> &'static str {
@@ -106,6 +192,13 @@ impl Dialect {
             Dialect::Python => "python",
             Dialect::Ruby => "ruby",
             Dialect::Php => "php",
+            Dialect::Moment => "moment",
+            Dialect::Dayjs => "dayjs",
+            Dialect::Go => "go",
+            Dialect::PhpDate => "php-date",
+            Dialect::Postgres => "postgres",
+            Dialect::Mysql => "mysql",
+            Dialect::Dotnet => "dotnet",
         }
     }
 
@@ -120,6 +213,13 @@ impl Dialect {
             Dialect::Python => "Python 3.13 datetime.strftime (glibc)",
             Dialect::Ruby => "Ruby 3.3 Time#strftime",
             Dialect::Php => "PHP 8.3 strftime (glibc)",
+            Dialect::Moment => "moment 2.31.0 format() (locales en, en-gb)",
+            Dialect::Dayjs => "Day.js 1.11.23 format() (locales en, en-gb)",
+            Dialect::Go => "Go 1.24 time.Time.Format",
+            Dialect::PhpDate => "PHP 8.3 DateTimeInterface::format() / date()",
+            Dialect::Postgres => "PostgreSQL 17.7 to_char(timestamptz)",
+            Dialect::Mysql => "MySQL 8.4.7 DATE_FORMAT() (lc_time_names en_US, en_GB)",
+            Dialect::Dotnet => ".NET 8 DateTimeOffset.ToString (ICU 74 cultures)",
         }
     }
 
@@ -127,7 +227,9 @@ impl Dialect {
     /// `datetimeformatter`, `kotlin`; `java-sdf`, `sdf`, `simpledateformat`;
     /// `icu`, `tr35`, `ldml`, `swift`, `objc`, `android`; `date-fns`,
     /// `datefns`; `c`, `glibc`, `strftime`, `posix`; `python`, `py`;
-    /// `ruby`, `rb`; `php`.
+    /// `ruby`, `rb`; `php` (strftime); `moment`, `momentjs`; `dayjs`;
+    /// `go`, `golang`; `php-date`, `date`; `postgres`, `postgresql`, `pg`,
+    /// `to_char`; `mysql`, `date_format`; `dotnet`, `.net`, `csharp`, `c#`.
     pub fn parse(s: &str) -> Option<Dialect> {
         let l = s.trim().to_ascii_lowercase();
         Some(match l.as_str() {
@@ -138,7 +240,14 @@ impl Dialect {
             "c" | "glibc" | "strftime" | "posix" | "libc" => Dialect::Glibc,
             "python" | "py" => Dialect::Python,
             "ruby" | "rb" => Dialect::Ruby,
-            "php" => Dialect::Php,
+            "php" | "php-strftime" => Dialect::Php,
+            "moment" | "momentjs" | "moment.js" => Dialect::Moment,
+            "dayjs" | "day.js" => Dialect::Dayjs,
+            "go" | "golang" => Dialect::Go,
+            "php-date" | "phpdate" | "date" => Dialect::PhpDate,
+            "postgres" | "postgresql" | "pg" | "to_char" => Dialect::Postgres,
+            "mysql" | "date_format" => Dialect::Mysql,
+            "dotnet" | ".net" | "net" | "csharp" | "c#" => Dialect::Dotnet,
             _ => return None,
         })
     }
@@ -146,7 +255,13 @@ impl Dialect {
     pub fn family(self) -> Family {
         match self {
             Dialect::Java | Dialect::JavaSdf | Dialect::Icu | Dialect::DateFns => Family::Ldml,
-            _ => Family::Strftime,
+            Dialect::Glibc | Dialect::Python | Dialect::Ruby | Dialect::Php => Family::Strftime,
+            Dialect::Moment | Dialect::Dayjs => Family::Moment,
+            Dialect::Go => Family::Go,
+            Dialect::PhpDate => Family::PhpDate,
+            Dialect::Postgres => Family::Postgres,
+            Dialect::Mysql => Family::Mysql,
+            Dialect::Dotnet => Family::Dotnet,
         }
     }
 }
@@ -289,6 +404,12 @@ pub fn tokens_in(dialect: Dialect, pattern: &str, locale: Locale) -> Result<Vec<
     match dialect.family() {
         Family::Ldml => ldml::tokens(dialect, pattern, locale),
         Family::Strftime => strftime::tokens(dialect, pattern),
+        Family::Moment => momentjs::tokens(dialect, pattern, locale),
+        Family::Go => golayout::tokens(pattern),
+        Family::PhpDate => phpdate::tokens(pattern),
+        Family::Postgres => pgchar::tokens(pattern),
+        Family::Mysql => mysql::tokens(pattern),
+        Family::Dotnet => dotnet::tokens(pattern, locale),
     }
 }
 
@@ -303,8 +424,40 @@ pub fn render(dialect: Dialect, pattern: &str, at: Instant, zone: &Zone, locale:
     if !(1583..=9999).contains(&m.year) {
         return Err(RenderError::OutOfRange);
     }
+    let m = if dialect.family() == Family::Dotnet { dotnet_local(m, zone) } else { m };
+    render_moment(dialect, pattern, &m, locale)
+}
+
+/// .NET keeps whole-minute offsets: local mean time loses its seconds,
+/// truncated relative to the zone's base offset.
+pub(crate) fn dotnet_local(m: Moment, zone: &Zone) -> Moment {
+    let base = zone.base_offset();
+    let off = base + (m.offset - base) / 60 * 60;
+    if off == m.offset { m } else { m.with_offset(off) }
+}
+
+/// Render at local time `m` (already converted the way the dialect does).
+pub(crate) fn render_moment(dialect: Dialect, pattern: &str, m: &Moment, locale: Locale) -> Result<String, RenderError> {
     match dialect.family() {
-        Family::Ldml => ldml::render(dialect, pattern, &m, locale),
-        Family::Strftime => strftime::render(dialect, pattern, &m, locale),
+        Family::Ldml => ldml::render(dialect, pattern, m, locale),
+        Family::Strftime => strftime::render(dialect, pattern, m, locale),
+        _ => Ok(render_tokens(&tokens_in(dialect, pattern, locale)?, m, locale)),
     }
+}
+
+pub(crate) fn render_tokens(toks: &[Token], m: &Moment, locale: Locale) -> String {
+    let mut out = String::new();
+    for t in toks {
+        match &t.kind {
+            TokenKind::Literal(s) | TokenKind::Quirk { text: s, .. } => out.push_str(s),
+            TokenKind::Field(spec) => out.push_str(&spec.render(m, locale)),
+            TokenKind::Composite(parts) => {
+                for p in parts {
+                    out.push_str(&p.render(m, locale));
+                }
+            }
+            TokenKind::PadNext(_) | TokenKind::Optional => {}
+        }
+    }
+    out
 }
