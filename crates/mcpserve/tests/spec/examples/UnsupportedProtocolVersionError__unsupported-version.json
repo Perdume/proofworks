@@ -1,0 +1,15 @@
+{
+ "error": {
+  "code": -32022,
+  "data": {
+   "requested": "1900-01-01",
+   "supported": [
+    "2026-07-28",
+    "2025-11-25"
+   ]
+  },
+  "message": "Unsupported protocol version"
+ },
+ "id": 1,
+ "jsonrpc": "2.0"
+}

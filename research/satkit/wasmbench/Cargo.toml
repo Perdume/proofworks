@@ -1,0 +1,23 @@
+# WASM timing harness for satkit (not a workspace member, not shipped). Builds satkit for
+# wasm32-unknown-unknown behind a minimal export surface so node can time the same solve the
+# browser would run. `bench.mjs` drives it; `make verify-full` in crates/satkit runs both.
+[package]
+name = "satkit-wasmbench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+satkit = { path = "../../../crates/satkit", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

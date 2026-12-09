@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=18 (Roux doubling [Hadamard(12) strength-2 OA, projectivity 3] + (v-1)[Kleitman-Spencer])
-# moves=13029376 lower_bound=8
+# moves=20408320 lower_bound=8
 ca 18 3 16 2
 0000000000000000
 1101110011011100

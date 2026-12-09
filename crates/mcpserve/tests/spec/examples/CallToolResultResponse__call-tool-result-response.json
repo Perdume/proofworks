@@ -1,0 +1,14 @@
+{
+ "id": "call-tool-example",
+ "jsonrpc": "2.0",
+ "result": {
+  "content": [
+   {
+    "text": "Current weather in New York:\nTemperature: 72°F\nConditions: Partly cloudy",
+    "type": "text"
+   }
+  ],
+  "isError": false,
+  "resultType": "complete"
+ }
+}

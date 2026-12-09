@@ -1,0 +1,20 @@
+encoding ascii (detected ascii, High, bom false, errors 0, first error line None)
+delimiter ',' header true rows 6 line ends LineEnds { crlf: 0, lf: 6, cr: 1 }
+irregular Irregular { quote_in_unquoted: 1, text_after_quote: 1, unterminated_quote: 1, bare_cr: 1 }
+
+[xlsx]
+excel_open fine harmful 0 width 3 ragged [(6, 1)]
+headline 엑셀에서 그대로 열어도 값이 바뀌지 않아요
+warn ragged: 칸 수가 다른 줄이 1개 있어요. 칸이 밀려 보일 수 있어요
+    e.g. 6행은 1칸, 대부분은 3칸
+warn quotes: 따옴표(")가 짝이 맞지 않는 곳이 3군데 있어요. 읽을 수 있는 만큼 읽었으니 미리보기를 확인해 주세요
+col A "a": text=false (numbers) typed=2 none=3
+col B "b": text=false (numbers) typed=2 none=2
+col C "c": text=false (numbers) typed=3 none=1
+
+[legacy-csv]
+excel_open fine harmful 0 width 3 ragged [(6, 1)]
+headline 엑셀에서 그대로 열어도 값이 바뀌지 않아요
+warn ragged: 칸 수가 다른 줄이 1개 있어요. 칸이 밀려 보일 수 있어요
+    e.g. 6행은 1칸, 대부분은 3칸
+warn quotes: 따옴표(")가 짝이 맞지 않는 곳이 3군데 있어요. 읽을 수 있는 만큼 읽었으니 미리보기를 확인해 주세요

@@ -175,3 +175,60 @@ fn seed_rows_are_kept() {
     }
     assert!(verify_space(&out.array, &prep.space, |g| !prep.excluded[g as usize]).ok());
 }
+
+/// Seeded cells stay fixed when the annealer forces a tuple into a seed row
+/// under constraints (a move that would overwrite a fixed cell of a
+/// constrained column is rejected). Before the fix the fourth seed row below
+/// lost `P2 = v0` within 1,000 moves.
+#[test]
+fn constrained_moves_keep_seeded_cells() {
+    use covarr::constraint::UNSET;
+    let src = "P0: v0, v1, v2, v3\nP1: v0, v1, v2, v3\nP2: v0, v1, v2, v3\nP3: v0, v1\nP4: v0, v1, v2, v3\nNOT ([P1] = \"v2\" AND [P2] = \"v0\");\n";
+    let m = Model::parse(src, ',', false).unwrap();
+    let seeds = "P0\tP1\tP2\tP3\tP4\nv0\tv1\tv1\t\tv1\nv1\tv0\tv1\tv0\tv3\nv1\tv3\tv1\tv1\tv0\nv1\t\tv0\tv1\tv2\nv1\tv3\tv0\tv0\tv3\n";
+    let mut rng = Rng::new(99);
+    let mut cases = vec![(m, seeds.to_string())];
+    // Random constrained models with random partial seed rows.
+    for _ in 0..60 {
+        let k = 3 + rng.below(4);
+        let mut text = String::new();
+        let levels: Vec<usize> = (0..k).map(|_| 2 + rng.below(3)).collect();
+        for (i, &v) in levels.iter().enumerate() {
+            text.push_str(&format!("P{i}: {}\n", (0..v).map(|j| format!("v{j}")).collect::<Vec<_>>().join(", ")));
+        }
+        for _ in 0..1 + rng.below(3) {
+            let (a, b) = (rng.below(k), rng.below(k));
+            if a != b {
+                text.push_str(&format!("NOT ([P{a}] = \"v{}\" AND [P{b}] = \"v{}\");\n", rng.below(levels[a]), rng.below(levels[b])));
+            }
+        }
+        let mut tsv = (0..k).map(|i| format!("P{i}")).collect::<Vec<_>>().join("\t") + "\n";
+        for _ in 0..1 + rng.below(6) {
+            let cells: Vec<String> = levels.iter().map(|&v| if rng.below(3) == 0 { String::new() } else { format!("v{}", rng.below(v)) }).collect();
+            tsv.push_str(&cells.join("\t"));
+            tsv.push('\n');
+        }
+        cases.push((Model::parse(&text, ',', false).unwrap(), tsv));
+    }
+    let mut kept = 0;
+    for (i, (m, seeds)) in cases.iter().enumerate() {
+        let mut p = m.problem(2);
+        p.seeds = m.parse_rows(seeds).unwrap();
+        let o = Options { max_moves: 100_000, ..Default::default() };
+        let Ok(out) = generate(&p, &o, &mut NoStop) else {
+            continue; // a random seed row that no valid row extends
+        };
+        let prep = p.prepare().unwrap();
+        for (s, seed) in p.seeds.iter().enumerate() {
+            for (c, &x) in seed.iter().enumerate() {
+                assert!(x == UNSET || out.array.get(s, c) == x, "case {i}: seed {s} column {c}\n{seeds}");
+            }
+        }
+        for r in 0..out.array.rows() {
+            assert!(prep.cons.valid(out.array.row(r)), "case {i}: row {r} invalid");
+        }
+        assert!(verify_space(&out.array, &prep.space, |g| prep.excluded.is_empty() || !prep.excluded[g as usize]).ok(), "case {i}");
+        kept += 1;
+    }
+    assert!(kept >= 40, "only {kept} cases generated");
+}
