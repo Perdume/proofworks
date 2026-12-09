@@ -1,0 +1,23 @@
+[package]
+name = "kpii"
+version = "0.1.0"
+description = "Korean personal-data finder and masker: validated resident/foreigner registration numbers (date, sex digit, check digit, 880 barcode exclusion), phones, cards (Luhn + IIN), bank accounts with context, passports, driver licences, plates, IPs, addresses and names, with display-limit, full and reversible pseudonym masking"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/kpii"
+publish = false
+keywords = ["pii", "korean", "masking", "privacy", "no_std"]
+categories = ["text-processing", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "kpii"
+path = "src/main.rs"
+required-features = ["std"]
