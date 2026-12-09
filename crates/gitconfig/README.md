@@ -89,9 +89,8 @@ let url = gitconfig::urlmatch::Url::parse("HTTPS://Git.Corp.Example:443/a/./b/..
 assert_eq!(url.as_bytes(), b"https://git.corp.example/a/c");
 ```
 
-`lint` also reports `url`/`pushurl` values with a plaintext password
-(including the ones git's own `transfer.credentialsInUrl` misses, see
-[FINDINGS.md](FINDINGS.md) §7) and `http.<url>.*` sections git ignores
+`lint` also reports every `url`/`pushurl` value with a plaintext password,
+whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores
 because their URL does not parse (`[http "example.com"]`).
 
 CLI:

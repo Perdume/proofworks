@@ -53,10 +53,8 @@ pub enum Hazard {
     NoSection,
     /// A UTF-8 byte order mark at the start. git skips it.
     ByteOrderMark,
-    /// A `url` or `pushurl` value with a password (`scheme://user:pass@`).
-    /// git's `transfer.credentialsInUrl` guard only sees it when git can
-    /// normalize the URL; a raw `%` in the password, or a `..` above the
-    /// root, slips through (FINDINGS.md §7).
+    /// A `url` or `pushurl` value with a password (`scheme://user:pass@`),
+    /// whether or not the rest of the URL is well formed.
     PlaintextPassword,
     /// An `http.<url>.*` variable whose URL git's normalizer rejects (no
     /// `scheme://`, a bad port or `%` escape, `..` above the root): git never

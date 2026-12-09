@@ -13,10 +13,9 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `git status` and every other command in such a repository), and go-git
   ignoring `include.path` (`thirdparty/gogit-include.go.txt`).
   FINDINGS.md §4-5.
-- `urlmatch.sh` → `urlmatch.LOG.txt`: git's URL normalizer accepting a
-  `..` above the root only when its buffer reallocates mid-path, and
-  `transfer.credentialsInUrl=die` letting through password URLs that the
-  normalizer rejects (a raw `%` in the password). FINDINGS.md §6-7.
+- `urlmatch.sh` → `urlmatch.LOG.txt`: git's `--get-urlmatch` ranking
+  (an exact host only outranks a `*` host pattern when it is longer).
+  FINDINGS.md §6. The reproducers for §7 are held back.
 - The differential runner itself is `crates/gitconfig/examples/oracle.rs`
   (`cargo run --release -p gitconfig --example oracle -- check`, and
   `inc-check` for includes).
