@@ -1,0 +1,111 @@
+=== Round 20: float-string parsing — 4-way differential ===
+Date: 2026-12-09
+Oracles: Go strconv.ParseFloat | Python float() | Node Number()/parseFloat() | C strtod()
+22 inputs. SURVIVOR: floatparse.
+
+--- PYTHON ---
+PY	'1.5'	1.5
+PY	'1e5'	100000.0
+PY	' 1.5 '	1.5
+PY	'1.'	1.0
+PY	'.5'	0.5
+PY	'1_000.5'	1000.5
+PY	'0x1p4'	ERR
+PY	'inf'	inf
+PY	'Inf'	inf
+PY	'Infinity'	inf
+PY	'nan'	nan
+PY	'NaN'	nan
+PY	'1e999'	inf
+PY	'-0.0'	-0.0
+PY	'0.1'	0.1
+PY	'1,5'	ERR
+PY	''	ERR
+PY	'abc'	ERR
+PY	'1.5abc'	ERR
+PY	'0b101'	ERR
+PY	'1.5e'	ERR
+PY	'00.5'	0.5
+--- NODE ---
+ND	"1.5"	Number=1.5	parseFloat=1.5
+ND	"1e5"	Number=100000	parseFloat=100000
+ND	" 1.5 "	Number=1.5	parseFloat=1.5
+ND	"1."	Number=1	parseFloat=1
+ND	".5"	Number=0.5	parseFloat=0.5
+ND	"1_000.5"	Number=NaN	parseFloat=1
+ND	"0x1p4"	Number=NaN	parseFloat=0
+ND	"inf"	Number=NaN	parseFloat=NaN
+ND	"Inf"	Number=NaN	parseFloat=NaN
+ND	"Infinity"	Number=Infinity	parseFloat=Infinity
+ND	"nan"	Number=NaN	parseFloat=NaN
+ND	"NaN"	Number=NaN	parseFloat=NaN
+ND	"1e999"	Number=Infinity	parseFloat=Infinity
+ND	"-0.0"	Number=0	parseFloat=0
+ND	"0.1"	Number=0.1	parseFloat=0.1
+ND	"1,5"	Number=NaN	parseFloat=1
+ND	""	Number=0	parseFloat=NaN
+ND	"abc"	Number=NaN	parseFloat=NaN
+ND	"1.5abc"	Number=NaN	parseFloat=1.5
+ND	"0b101"	Number=5	parseFloat=0
+ND	"1.5e"	Number=NaN	parseFloat=1.5
+ND	"00.5"	Number=0.5	parseFloat=0.5
+--- GO ---
+GO	"1.5"	1.5
+GO	"1e5"	100000
+GO	" 1.5 "	ERR(0)
+GO	"1."	1
+GO	".5"	0.5
+GO	"1_000.5"	1000.5
+GO	"0x1p4"	16
+GO	"inf"	+Inf
+GO	"Inf"	+Inf
+GO	"Infinity"	+Inf
+GO	"nan"	NaN
+GO	"NaN"	NaN
+GO	"1e999"	ERR(+Inf)
+GO	"-0.0"	-0
+GO	"0.1"	0.1
+GO	"1,5"	ERR(0)
+GO	""	ERR(0)
+GO	"abc"	ERR(0)
+GO	"1.5abc"	ERR(0)
+GO	"0b101"	ERR(0)
+GO	"1.5e"	ERR(0)
+GO	"00.5"	0.5
+--- C ---
+C	"1.5"	strtod=1.5
+C	"1e5"	strtod=100000
+C	" 1.5 "	strtod=1.5 (+trailing)
+C	"1."	strtod=1
+C	".5"	strtod=0.5
+C	"1_000.5"	strtod=1 (+trailing)
+C	"0x1p4"	strtod=16
+C	"inf"	strtod=inf
+C	"Inf"	strtod=inf
+C	"Infinity"	strtod=inf
+C	"nan"	strtod=nan
+C	"NaN"	strtod=nan
+C	"1e999"	strtod=inf
+C	"-0.0"	strtod=-0
+C	"0.1"	strtod=0.1
+C	"1,5"	strtod=1 (+trailing)
+C	""	strtod=ERR
+C	"abc"	strtod=ERR
+C	"1.5abc"	strtod=1.5 (+trailing)
+C	"0b101"	strtod=0 (+trailing)
+C	"1.5e"	strtod=1.5 (+trailing)
+C	"00.5"	strtod=0.5
+
+=== DIVERGENCE CLASSES (13/22 flagged) ===
+HexFloat   0x1p4: Go & C =16 (hex float); Python & Node reject.
+InfNan     inf/Inf/nan/NaN: Node Number rejects (NaN) what Go/Python/C accept. (Exact 'Infinity' spelling: ALL accept -> convergent, NOT flagged.)
+Whitespace ' 1.5 ': Python/Node/C accept; Go ParseFloat rejects.
+TrailingGarbage 1.5abc / 1,5 / 1.5e: C strtod & JS parseFloat TRUNCATE; Go/Python reject; Number->NaN.
+Underscore 1_000.5: Python & Go accept (=1000.5); JS parseFloat=1 & C=1 (truncate); Number->NaN.
+RadixPrefix 0b101: Node Number()=5 (!); others reject/truncate.
+Overflow   1e999: Go flags a range ERROR; Python/Node/C yield +Inf.
+Empty      '': Number('')=0; Go/Python/C reject; parseFloat->NaN.
+
+CONVERGENT (not flagged): 1.5,1e5,1.,.5,0.1,-0.0,00.5 (all equal), Infinity (all +inf), abc (all reject).
+
+Red-team: float parsing is universal, but hex-float, inf/nan spelling, lenient truncation, underscores, 0b, overflow-signalling and Number('')==0 DIVERGE across the 4 common backends -> numeric-validation bypass. Tool = no_std strict canonical parser (one finite answer) + divergence detector. SURVIVES (scoped: std parses floats; value is cross-parser divergence detection + no_std). Distinct from floatproof (formatting) and numguard (integers).

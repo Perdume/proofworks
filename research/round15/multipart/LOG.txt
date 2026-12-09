@@ -1,0 +1,34 @@
+=== Round 15: multipart/form-data (RFC 7578) boundary parsing ===
+Date: 2026-12-09
+Oracles: Go net/http mime/multipart vs python-multipart 0.0.34
+Boundary: X   |  16 crafted cases
+
+=== Go vs Python divergence table ===
+case                  Go                                Python                            DIV
+basic                 f:=v                              f:None=v                            <<<
+boundary_in_content   f:=a--X b                         f:None=a--X b                       <<<
+cd_with_crlf_fold     f:=v                              REJECT(MultipartParseError)         <<<
+dup_cd_header         f:=v                              g:None=v                            <<<
+empty_name            :=v                               :None=v                             <<<
+epilogue              f:=v                              f:None=v                            <<<
+extra_dashes          f:=v                              f:None=v                            <<<
+filename              f:a.txt=v                         f:a.txt=v                         
+filename_path         f:passwd=v                        f:../../etc/passwd=v                <<<
+lf_only               f:=v                              REJECT(MultipartParseError)         <<<
+no_cd                 :=v                               None:None=v                         <<<
+no_final_dashes       f:=v                              f:None=v                            <<<
+preamble              f:=v                              REJECT(MultipartParseError)         <<<
+quoted_semicolon_name a;b:=v                            a;b:None=v                          <<<
+trailing_ws_boundary  f:=v                              REJECT(MultipartParseError)         <<<
+two_same_name         f:=v1|f:=v2                       f:None=v1|f:None=v2                 <<<
+
+=== SEMANTIC divergences (ignoring cosmetic filename "" vs null) ===
+1. filename_path : Go -> 'passwd' (filepath.Base strips path) ; Python -> '../../etc/passwd' (full path kept)
+   => upload path-traversal filter bypass.
+2. dup_cd_header : Go binds name='f' (FIRST Content-Disposition) ; Python binds name='g' (LAST)
+   => duplicate-header field smuggling.
+3. lf_only            : Go ACCEPTS bare-LF line endings ; Python REJECTS
+4. preamble           : Go ACCEPTS RFC-2046 preamble before first boundary ; Python REJECTS
+5. trailing_ws_boundary: Go ACCEPTS trailing whitespace after boundary ; Python REJECTS
+6. cd_with_crlf_fold  : Go ACCEPTS obs-fold header continuation ; Python REJECTS
+   => framing desync (3-6): lenient front passes bytes the strict backend refuses.

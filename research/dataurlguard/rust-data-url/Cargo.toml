@@ -1,0 +1,13 @@
+# Oracle harness for the `data-url` crate (rust-url project), the most used
+# Rust data: URL parser. Not part of the proofworks workspace; built by
+# research/dataurlguard/setup.sh with network access.
+[package]
+name = "data-url-oracle"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+data-url = "=0.3.2"
+
+[workspace]

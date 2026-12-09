@@ -1,0 +1,34 @@
+# RFC 4180 section 2, rule by rule. input<TAB>expected rows (| between rows, ^ between
+# fields, ! for a strict parse error). Escapes: \n \r \t \\.
+# 2.1 records end in CRLF
+aaa,bbb,ccc\r\nzzz,yyy,xxx\r\n	aaa^bbb^ccc|zzz^yyy^xxx
+# 2.2 the last record may lack the line break
+aaa,bbb,ccc\r\nzzz,yyy,xxx	aaa^bbb^ccc|zzz^yyy^xxx
+# 2.3 a header line is an ordinary record
+field_name,field_name,field_name\r\naaa,bbb,ccc\r\n	field_name^field_name^field_name|aaa^bbb^ccc
+# 2.4 fields separated by commas, spaces are part of a field, no comma after the last field
+aaa , bbb ,ccc\r\n	aaa ^ bbb ^ccc
+a,b,\r\n	a^b^
+,\r\n	^
+,,\r\n	^^
+# 2.5 fields may be quoted; a quote may not appear in an unquoted field
+"aaa","bbb","ccc"\r\nzzz,yyy,xxx\r\n	aaa^bbb^ccc|zzz^yyy^xxx
+aa"a,b\r\n	!
+"",""\r\n	^
+# 2.6 line breaks, quotes and commas go in quoted fields
+"aaa","b\r\nbb","ccc"\r\nzzz,yyy,xxx\r\n	aaa^b\r\nbb^ccc|zzz^yyy^xxx
+"a\nb",c\r\n	a\nb^c
+"a,b",c\r\n	a,b^c
+"a\rb",c\r\n	a\rb^c
+# 2.7 a quote inside a quoted field is doubled
+"aaa","b""bb","ccc"\r\n	aaa^b"bb^ccc
+""""\r\n	"
+"a""",b\r\n	a"^b
+"a"b,c\r\n	!
+"abc\r\n	!
+"a" ,b\r\n	!
+# relaxations csvguard records: LF line breaks, a final record without a break
+a,b\nc,d\n	a^b|c^d
+a,b\nc,d	a^b|c^d
+# a single empty field is a record of one empty value
+a\r\n""\r\nb\r\n	a||b

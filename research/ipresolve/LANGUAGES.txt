@@ -1,0 +1,44 @@
+python 3.13.18, go1.24.7, node v22.23.5, rustc 1.97.0
+
+corpus: 339 strings; glibc getaddrinfo(AF_UNSPEC) dials an address for 168, 141 of them non-public (loopback, private, link-local, ...)
+
+| validator | says 'not an IP' while glibc dials a non-public address | accepts, but returns a different address than glibc dials |
+|---|---|---|
+| Python 3.13 `ipaddress.ip_address` | 78 / 141 | 0 |
+| Go 1.24 `net.ParseIP` | 97 / 141 | 0 |
+| Go 1.24 `netip.ParseAddr` | 78 / 141 | 0 |
+| Node 22 `net.isIP` | 78 / 141 | 0 |
+| Rust 1.97 `str::parse::<IpAddr>` | 97 / 141 | 0 |
+| WHATWG URL host (Node `new URL`) | 19 / 141 | 0 |
+
+78 non-public strings are rejected by all five non-URL validators, e.g.:
+  '0177.0.0.1'                 glibc dials 127.0.0.1
+  '0x7f.0.0.1'                 glibc dials 127.0.0.1
+  '0x7f000001'                 glibc dials 127.0.0.1
+  '2130706433'                 glibc dials 127.0.0.1
+  '127.1'                      glibc dials 127.0.0.1
+  '127.0.1'                    glibc dials 127.0.0.1
+  '0300.0250.0.1'              glibc dials 192.168.0.1
+  '4294967295'                 glibc dials 255.255.255.255
+  '127.00.00.01'               glibc dials 127.0.0.1
+  '127.0.0.01'                 glibc dials 127.0.0.1
+  '0'                          glibc dials 0.0.0.0
+  '00'                         glibc dials 0.0.0.0
+
+Python accepts and calls is_global=True while the dialed address is non-public: 7
+  '224.0.0.1'                  dials 224.0.0.1
+  'ff02::1%lo'                 dials ff02::1
+  'ff01::1%lo'                 dials ff01::1
+  'ff02::1%1'                  dials ff02::1
+  'FFFF:FFFF:FFFF:FFFF:FFFF:FFFF:FFFF:FFFF' dials ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+  'ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255' dials ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+  'ff02::1%lo:0'               dials ff02::1
+Go accepts, IsLoopback()=false and IsPrivate()=false, while glibc dials a non-public address: 26
+  '0.0.0.0'                    dials 0.0.0.0
+  '::'                         dials ::
+  '0:0:0:0:0:0:0:0'            dials ::
+  '2002:7f00:1::'              dials 2002:7f00:1::
+  '2002:7f00:0001::1'          dials 2002:7f00:1::1
+  '2001::80ff:fffe'            dials 2001::80ff:fffe
+  '::ffff:0.0.0.0'             dials 0.0.0.0
+  '::ffff:0:0'                 dials 0.0.0.0

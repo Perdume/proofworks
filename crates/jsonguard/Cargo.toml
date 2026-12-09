@@ -1,0 +1,23 @@
+[package]
+name = "jsonguard"
+version = "0.1.0"
+description = "Zero-dependency strict JSON parser with a lossless number model and a detector for values Go/Python/Node parse differently (interop vulnerabilities)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["json", "rfc8259", "interop", "security", "no_std"]
+categories = ["parser-implementations", "encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the `jsonguard` CLI. The parser, number classifier and the
+# divergence detector are no_std + alloc and build for wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "jsonguard"
+required-features = ["std"]

@@ -1,0 +1,20 @@
+[package]
+name = "tomlguard"
+version = "0.1.0"
+description = "Spec-exact TOML 1.0/1.1 parser with version pinning, a 1.1-to-1.0 downgrader and a cross-parser portability lint"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the command-line tool (check, lint, downgrade, toml-test decoder).
+std = []
+
+[[bin]]
+name = "tomlguard"
+required-features = ["std"]

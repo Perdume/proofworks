@@ -2,6 +2,8 @@
 
 2026-12-09. 생존 1개: ipresolve(①). HTTP Structured Fields는 탈락(이미 해결). 근거는 `research/round9/`.
 
+> 구현: `crates/ipresolve` (glibc 2.39·musl 64/32비트 모델, 실제 libc 차분 0 불일치, `make verify.ipresolve`). 기록은 `research/ipresolve/LOG.md`.
+
 ---
 
 ## ① ipresolve — OS connect()와 일치하는 무의존 IP/호스트 정규화기

@@ -1,0 +1,5 @@
+FROM a
+CMD []
+ENTRYPOINT [ ]
+COPY []
+VOLUME ["/v"]

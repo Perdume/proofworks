@@ -22,6 +22,7 @@ serde_json 1.0.157은 실수 출력을 `zmij` 1.0.23(Victor Zverovich의 Żmij�
 
 **2) 레드팀 통과 근거**
 - (1) O: Żmij의 증명은 공개되지 않았다. serde_json은 crates.io에서 가장 많이 내려받는 crate 축이라 파급이 크다.
+  - **정정(구현 중 확인)**: C++ zmij 저장소에는 2026-08-25부터 binary64 정칙 경로의 Lean 증명(`test/Zmij.lean`, `extra_shift = 9`)이 있다. serde_json이 쓰는 Rust 포트 zmij 1.0.23은 `extra_shift = 6` 상수와 f32·비정규·2의 거듭제곱 경로를 가져 그 증명이 덮지 않는다. floatproof 인증서는 이 Rust 포트 전체를 덮는다. 자세한 내용은 `research/floatproof/REPORT.md`.
 - (2) △: 지수별 조건 유도가 코드 경로(정규/비정규, 32비트 경로, 짝수 처리, `fractional == 1<<62` 특례)마다 필요하다. 막히면 f32 경로 전수 증명, 최악 가수 코퍼스, 부분 증명으로 결실을 낸다.
 - (3) △: 증명 기계가 곧 검사 도구(코퍼스 + 판정기)다. 포맷 자체는 zmij가 이미 무의존이라, 도구 경쟁력은 저정밀도 포맷터와 검사 도구에서 나온다.
 - (4) O: JSON, 로그, 설정 직렬화는 계속 쓰인다. ML 쪽 f16/bf16 출력 수요도 크다(`half`는 candle, burn, image 등이 쓴다).
