@@ -223,6 +223,9 @@ enum Tok {
 struct Scanner<'a> {
     src: &'a [u8],
     index: usize,
+    /// spdx-expression-parse 3.0.1 rules (what spdx-satisfies 6.0.1 uses):
+    /// `AND`/`OR`/`WITH` are matched case-sensitively.
+    legacy: bool,
 }
 
 impl<'a> Scanner<'a> {
@@ -240,10 +243,13 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Read a case-insensitive keyword prefix at the cursor.
+    /// Read a case-insensitive keyword prefix at the cursor (case-sensitive
+    /// under the 3.0.1 rules).
     fn read_ci(&mut self, word: &[u8]) -> bool {
         let end = self.index + word.len();
-        if end <= self.src.len() && self.src[self.index..end].eq_ignore_ascii_case(word) {
+        let hit = end <= self.src.len()
+            && if self.legacy { &self.src[self.index..end] == word } else { self.src[self.index..end].eq_ignore_ascii_case(word) };
+        if hit {
             self.index = end;
             true
         } else {
@@ -388,6 +394,8 @@ fn bytes_to_string(b: &[u8]) -> String {
 struct Parser {
     tokens: Vec<Tok>,
     index: usize,
+    /// spdx-expression-parse 3.0.1 rules: no `WITH` after a LicenseRef.
+    legacy: bool,
 }
 
 impl Parser {
@@ -441,7 +449,7 @@ impl Parser {
                 self.index += 1;
                 string.push_str("LicenseRef-");
                 string.push_str(&l);
-                let exception = self.parse_with()?;
+                let exception = if self.legacy { None } else { self.parse_with()? };
                 Ok(Some(Expr::Simple {
                     id: string,
                     plus: false,
@@ -533,12 +541,19 @@ impl Parser {
 
 /// Parse an SPDX license expression into its AST.
 pub fn parse(source: &str) -> Result<Expr, ParseError> {
+    parse_with_rules(source, false)
+}
+
+/// `legacy`: the spdx-expression-parse 3.0.1 grammar that spdx-satisfies
+/// 6.0.1 parses with (upper-case operators only, no `LicenseRef-x WITH e`).
+fn parse_with_rules(source: &str, legacy: bool) -> Result<Expr, ParseError> {
     let tokens = Scanner {
         src: source.as_bytes(),
         index: 0,
+        legacy,
     }
     .scan()?;
-    Parser { tokens, index: 0 }.parse()
+    Parser { tokens, index: 0, legacy }.parse()
 }
 
 /// `true` if `source` is a valid SPDX license expression.
@@ -631,17 +646,29 @@ fn replace_gpl(e: &mut Expr) {
 }
 
 /// Expand to disjunctive normal form: a list of AND-groups (OR'd together),
-/// each a list of simple licenses. Order/duplicates do not affect the result.
+/// each a list of simple licenses, in spdx-satisfies' order: groups as the
+/// expansion produces them (left operand outer), and within a group the
+/// licenses de-duplicated and sorted by their key (`license[+][WITH exc]`).
+/// The order decides which comparison runs first, and so whether npm throws.
 fn expand(e: &Expr) -> Vec<Vec<Expr>> {
+    let mut groups = expand_inner(e);
+    for g in &mut groups {
+        g.sort_by_key(license_key);
+        g.dedup_by_key(|x| license_key(x));
+    }
+    groups
+}
+
+fn expand_inner(e: &Expr) -> Vec<Vec<Expr>> {
     match e {
         Expr::Or(l, r) => {
-            let mut v = expand(l);
-            v.append(&mut expand(r));
+            let mut v = expand_inner(l);
+            v.append(&mut expand_inner(r));
             v
         }
         Expr::And(l, r) => {
-            let left = expand(l);
-            let right = expand(r);
+            let left = expand_inner(l);
+            let right = expand_inner(r);
             let mut out = Vec::new();
             for lg in &left {
                 for rg in &right {
@@ -654,6 +681,22 @@ fn expand(e: &Expr) -> Vec<Vec<Expr>> {
         }
         Expr::Simple { .. } => alloc::vec![alloc::vec![e.clone()]],
     }
+}
+
+/// spdx-satisfies' `licenseString` (note: no space before `WITH`).
+fn license_key(e: &Expr) -> String {
+    let mut s = String::new();
+    if let Expr::Simple { id, plus, exception } = e {
+        s.push_str(id);
+        if *plus {
+            s.push('+');
+        }
+        if let Some(x) = exception {
+            s.push_str("WITH ");
+            s.push_str(x);
+        }
+    }
+    s
 }
 
 fn element_index(range: &[&[&str]], lic: &str) -> Option<usize> {
@@ -683,9 +726,22 @@ fn ranges_are_compatible(a: &str, b: &str) -> bool {
             .any(|r| element_index(r, a).is_some() && element_index(r, b).is_some())
 }
 
-/// `id` is at or above `range` in version order.
-fn identifier_at_or_above(id: &str, range: &str) -> bool {
-    id == range || range_gt(id, range) || range_eq(id, range)
+/// `id` is at or above `range` in version order (spdx-satisfies'
+/// `identifierInRange`). When the ids differ it asks spdx-compare, which
+/// parses both and throws unless each is a simple license: an id that the
+/// `-only`/`-or-later` rewrite turned into a non-id
+/// (`GFDL-1.2-invariants-or-later` -> `GFDL-1.2-invariants`) makes npm throw.
+fn identifier_at_or_above(id: &str, range: &str) -> Result<bool, ParseError> {
+    if id == range {
+        return Ok(true);
+    }
+    for x in [id, range] {
+        match parse_with_rules(x, true)? {
+            Expr::Simple { .. } => {}
+            _ => return Err(ParseError),
+        }
+    }
+    Ok(range_gt(id, range) || range_eq(id, range))
 }
 
 fn simple_parts(e: &Expr) -> Option<(&str, bool, Option<&str>)> {
@@ -696,23 +752,23 @@ fn simple_parts(e: &Expr) -> Option<(&str, bool, Option<&str>)> {
     }
 }
 
-fn licenses_are_compatible(first: &Expr, second: &Expr) -> bool {
+fn licenses_are_compatible(first: &Expr, second: &Expr) -> Result<bool, ParseError> {
     let (fl, fp, fe) = match simple_parts(first) {
         Some(x) => x,
-        None => return false,
+        None => return Ok(false),
     };
     let (sl, sp, se) = match simple_parts(second) {
         Some(x) => x,
-        None => return false,
+        None => return Ok(false),
     };
     if fe != se {
-        return false;
+        return Ok(false);
     }
     match (fp, sp) {
-        (true, true) => ranges_are_compatible(fl, sl),
+        (true, true) => Ok(ranges_are_compatible(fl, sl)),
         (false, true) => identifier_at_or_above(fl, sl),
         (true, false) => identifier_at_or_above(sl, fl),
-        (false, false) => fl == sl,
+        (false, false) => Ok(fl == sl),
     }
 }
 
@@ -723,6 +779,17 @@ fn licenses_are_compatible(first: &Expr, second: &Expr) -> bool {
 /// invalid approved license, or an approved license that is itself an `AND`/`OR`
 /// expression (approved licenses must be simple).
 ///
+/// spdx-satisfies 6.0.1 parses with spdx-expression-parse **3.0.1**, which is
+/// stricter than the 5.0.0 grammar of [`parse`]: `and`/`or`/`with` must be
+/// upper-case and a `LicenseRef-` cannot take `WITH`. Such input is valid for
+/// [`parse`] but makes `satisfies` fail, as it does in npm.
+///
+/// ```
+/// assert!(spdx::is_valid("MIT or ISC"));
+/// assert!(spdx::satisfies("MIT or ISC", &["MIT"]).is_err());
+/// assert_eq!(spdx::satisfies("MIT OR ISC", &["MIT"]), Ok(true));
+/// ```
+///
 /// ```
 /// assert_eq!(spdx::satisfies("MIT", &["ISC", "MIT"]), Ok(true));
 /// assert_eq!(spdx::satisfies("GPL-3.0", &["GPL-2.0-or-later"]), Ok(true));
@@ -730,13 +797,13 @@ fn licenses_are_compatible(first: &Expr, second: &Expr) -> bool {
 /// assert!(spdx::satisfies("MIT", &["MIT OR ISC"]).is_err());
 /// ```
 pub fn satisfies(expression: &str, approved: &[&str]) -> Result<bool, ParseError> {
-    let mut parsed = parse(expression)?;
+    let mut parsed = parse_with_rules(expression, true)?;
     replace_gpl(&mut parsed);
     let groups = expand(&parsed);
 
     let mut approved_simple: Vec<Expr> = Vec::with_capacity(approved.len());
     for l in approved {
-        let mut a = parse(l)?;
+        let mut a = parse_with_rules(l, true)?;
         replace_gpl(&mut a);
         match a {
             Expr::Simple { .. } => approved_simple.push(a),
@@ -744,9 +811,26 @@ pub fn satisfies(expression: &str, approved: &[&str]) -> Result<bool, ParseError
         }
     }
 
-    Ok(groups.iter().any(|group| {
-        group
-            .iter()
-            .all(|element| approved_simple.iter().any(|ap| licenses_are_compatible(element, ap)))
-    }))
+    // groups.some(g => g.every(el => approved.some(ap => compatible(el, ap)))),
+    // short-circuiting exactly as JS does, so a throw happens only where npm's does
+    for group in &groups {
+        let mut all = true;
+        for element in group {
+            let mut any = false;
+            for ap in &approved_simple {
+                if licenses_are_compatible(element, ap)? {
+                    any = true;
+                    break;
+                }
+            }
+            if !any {
+                all = false;
+                break;
+            }
+        }
+        if all {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
