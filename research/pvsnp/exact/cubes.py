@@ -90,12 +90,14 @@ def orbit_min(n, H, pair, auts):
     return True
 
 
-def cubes(n, s, M, refine=0):
+def cubes(n, s, M, refine=0, refine1=None):
     """List of (pairs, closed_at). pairs fixes the first len(pairs) gates;
     closed_at = m means gate m (if not fixed) reads a gate wire.
     refine > 0 splits each closed cube on the pairs of the next `refine`
     gates (exhaustive, so always sound), with the N6 orbit filter on the
-    first of them when the block has no parallel edges."""
+    first of them when the block has no parallel edges. refine1, if given,
+    replaces refine for blocks of a single gate (m = 1), which hold the
+    hardest cubes."""
     levels = canonical_blocks(n, min(M, s))
     perms = list(itertools.permutations(range(n)))
     out = []
@@ -107,7 +109,8 @@ def cubes(n, s, M, refine=0):
                 continue
             auts = block_automorphisms(n, H, perms) if len(set(H)) == len(H) else None
             frontier = [list(H)]
-            for lev in range(min(refine, s - m)):
+            depth = refine1 if (m == 1 and refine1 is not None) else refine
+            for lev in range(min(depth, s - m)):
                 g = m + lev
                 nxt = []
                 for P in frontier:

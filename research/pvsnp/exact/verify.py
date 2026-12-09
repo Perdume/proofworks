@@ -2,7 +2,8 @@
 """Quick gate for research/pvsnp/exact (about a minute on 4 vCPU).
 
  1. cube enumeration: canonical input-gate multigraph counts for n = 6
- 2. every circuit stored in results/*.jsonl is re-evaluated on all 2^n rows
+ 2. every circuit stored in results/*.jsonl (n = 4, 5 tables and the n = 6
+    upper bound from n6cost.py) is re-evaluated on all 2^n rows
  3. n = 4: every symmetric class is re-solved from scratch; every lower-bound
     cube gets an LRAT proof checked by lrat-check (if installed) AND by the
     independent lratcheck.py; sizes must equal the published SAT-proven values
@@ -11,6 +12,10 @@
     a wrong circuit must fail evaluation
  5. results/sym5.jsonl (if present): its sizes must agree with the values
     Knuth's exhaustive search gives for the functions that have names
+ 6. n = 5 spot check: for every class certified EXACT in results/sym5.jsonl,
+    two seeded-random cubes at s = size - 1 are rebuilt from scratch; the
+    CNF must hash to the sha256 stored in the cube log, and its fresh LRAT
+    proof must pass lrat-check and lratcheck.py
 """
 import glob
 import json
@@ -25,7 +30,7 @@ sys.path.insert(0, HERE)
 from cubes import canonical_blocks  # noqa: E402
 from enc import Enc, evaluate, symmetric  # noqa: E402
 from lratcheck import check as pycheck  # noqa: E402
-from table import classes  # noqa: E402
+from table import certified_sizes, classes, read_jsonl, restriction_sizes  # noqa: E402
 
 FAIL = []
 
@@ -58,6 +63,54 @@ REF = {
 }
 
 
+def spot_check_n5(exact5, lratcheck_bin, per_class=2, seed=5):
+    import hashlib
+    import random
+    from cubes import cubes
+    from run import decide
+    sizes4 = certified_sizes(4)
+    stored, runs = {}, {}
+    for r in read_jsonl(os.path.join(HERE, "results", "sym5.jsonl")):
+        if r["proof"] and r["verdict"] == "UNSAT":
+            runs[(r["profile"], r["s"])] = r
+    for c in read_jsonl(os.path.join(HERE, "results", "sym5.cubes.jsonl")):
+        if c.get("proof") and c.get("lrat_check") == "VERIFIED":
+            stored[(c["profile"], c["s"], c["cube"], c.get("refine1"))] = c["sha256"]
+    tmp = tempfile.mkdtemp(prefix="pvsnp-verify5-")
+    checked = 0
+    try:
+        for prof, C in sorted(exact5.items()):
+            s = C - 1
+            if s < 1:
+                continue
+            run = runs[(prof, s)]
+            rs = restriction_sizes(prof, sizes4)
+            expect(list(rs) == run["rsizes"], f"n=5 {prof}: budgets from sym4.jsonl = those used")
+            cs = cubes(5, s, run["depth"], run["refine"], run.get("refine1"))
+            expect(len(cs) == run["cubes"], f"n=5 {prof} s={s}: {len(cs)} cubes, all refuted")
+            pick = random.Random(f"{seed}{prof}").sample(range(len(cs)), min(per_class, len(cs)))
+            keep = os.path.join(tmp, prof)
+            r = decide(5, prof, s, depth=run["depth"], jobs=4, keep=keep, check=bool(lratcheck_bin),
+                       echo=False, proof=True, rsizes=rs, refine=run["refine"],
+                       refine1=run.get("refine1"), only=pick)
+            expect(r["UNSAT"] == len(pick) and r["UNKNOWN"] == 0, f"n=5 {prof} s={s} spot cubes UNSAT")
+            for i in pick:
+                cnf = os.path.join(keep, f"cube{i:05d}.cnf")
+                sha = hashlib.sha256(open(cnf, "rb").read()).hexdigest()
+                if stored.get((prof, s, i, run.get("refine1"))) != sha:
+                    expect(False, f"n=5 {prof} s={s} cube {i}: CNF hash matches the stored certificate")
+                res = pycheck(cnf, cnf[:-4] + ".lrat")
+                if res != "VERIFIED":
+                    expect(False, f"lratcheck.py n=5 {prof} s={s} cube {i}: {res}")
+                checked += 1
+            shutil.rmtree(keep, ignore_errors=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    expect(checked > 0, f"n=5: {len(exact5)} EXACT classes, {checked} cubes at s = size-1 rebuilt "
+           "(hash = stored) and re-proved (lratcheck.py"
+           + (" + lrat-check)" if lratcheck_bin else ")"))
+
+
 def main():
     lratcheck_bin = shutil.which("lrat-check")
     # 1
@@ -66,12 +119,12 @@ def main():
            "canonical input-gate blocks on 6 inputs, 0..5 edges = 1,1,3,8,21,52")
     # 2
     n_circ = 0
-    for path in sorted(glob.glob(os.path.join(HERE, "results", "sym*.jsonl"))):
+    for path in sorted(glob.glob(os.path.join(HERE, "results", "*.jsonl"))):
         if path.endswith(".cubes.jsonl"):
             continue
         for line in open(path):
             r = json.loads(line)
-            if "circuit" not in r:
+            if not r.get("circuit"):
                 continue
             f = symmetric(r["n"], r["profile"])
             ok = evaluate(r["n"], r["circuit"], f[0]) == f and len(r["circuit"]) == r["s"]
@@ -150,6 +203,10 @@ def main():
         for prof, want in REF[5].items():
             if prof in best:
                 expect(best[prof] == want, f"n=5 class {prof}: upper bound {best[prof]} == Knuth {want}")
+    # 6
+    exact5 = certified_sizes(5)
+    if exact5:
+        spot_check_n5(exact5, lratcheck_bin)
     print("RESULT:", "FAIL" if FAIL else "PASS")
     sys.exit(1 if FAIL else 0)
 

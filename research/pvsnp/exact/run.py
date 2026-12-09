@@ -37,9 +37,9 @@ def ge_budgets(n, s, rsizes):
     return {(x, c): s - rsizes[c] for x in range(n) for c in (0, 1)}
 
 
-def init(n, prof, s, rsizes=None):
+def init(n, prof, s, rsizes=None, ge_mode=1):
     global _E
-    _E = Enc(n, symmetric(n, prof), s, ge=ge_budgets(n, s, rsizes))
+    _E = Enc(n, symmetric(n, prof), s, ge=ge_budgets(n, s, rsizes), ge_mode=ge_mode)
 
 
 def solve(idx, block, closed_at, timeout, keep, check, proof=True, stopfile=None):
@@ -98,9 +98,9 @@ def solve(idx, block, closed_at, timeout, keep, check, proof=True, stopfile=None
 
 def decide(n, profile, s, depth=3, jobs=4, timeout=0, keep=None, check=False,
            log=None, only=None, stop_on_sat=False, echo=True, proof=True, rsizes=None,
-           refine=0):
+           refine=0, ge_mode=1, refine1=None):
     """Run every cube of (n, profile, s). Returns the summary dict."""
-    cs = cubes(n, s, depth, refine)
+    cs = cubes(n, s, depth, refine, refine1)
     idxs = list(range(len(cs))) if only is None else list(only)
     if keep:
         os.makedirs(keep, exist_ok=True)
@@ -109,7 +109,7 @@ def decide(n, profile, s, depth=3, jobs=4, timeout=0, keep=None, check=False,
     summary = {"UNSAT": 0, "SAT": 0, "UNKNOWN": 0, "CANCELLED": 0}
     circuit = None
     cpu = 0.0
-    with ProcessPoolExecutor(jobs, initializer=init, initargs=(n, profile, s, rsizes)) as ex:
+    with ProcessPoolExecutor(jobs, initializer=init, initargs=(n, profile, s, rsizes, ge_mode)) as ex:
         stopfile = os.path.join(tempfile.gettempdir(), f"pvsnp-stop-{os.getpid()}-{time.time_ns()}")
         futs = [ex.submit(solve, i, cs[i][0], cs[i][1], timeout, keep, check, proof, stopfile)
                 for i in idxs]
@@ -118,6 +118,10 @@ def decide(n, profile, s, depth=3, jobs=4, timeout=0, keep=None, check=False,
                 continue
             rec = fu.result()
             rec.update({"n": n, "profile": profile, "s": s, "depth": depth, "refine": refine})
+            if ge_mode != 1:
+                rec["ge_mode"] = ge_mode
+            if refine1 is not None:
+                rec["refine1"] = refine1
             if rsizes:
                 rec["rsizes"] = list(rsizes)
             summary[rec["result"]] += 1
@@ -157,6 +161,10 @@ def decide(n, profile, s, depth=3, jobs=4, timeout=0, keep=None, check=False,
     res = {"n": n, "profile": profile, "s": s, "depth": depth, "refine": refine, "proof": proof,
            "rsizes": list(rsizes) if rsizes else None, "cubes": len(idxs), **summary,
            "verdict": verdict, "wall": round(wall, 1), "cpu": round(cpu, 1)}
+    if ge_mode != 1:
+        res["ge_mode"] = ge_mode
+    if refine1 is not None:
+        res["refine1"] = refine1
     if circuit is not None:
         res["circuit"] = circuit
     return res
@@ -178,12 +186,14 @@ def main():
     ap.add_argument("--refine", type=int, default=0)
     ap.add_argument("--rsizes", help="C0,C1: proven sizes of f|x=0 and f|x=1 (GATE_ELIM.md)")
     ap.add_argument("--only", help="comma list of cube indices")
+    ap.add_argument("--ge-mode", type=int, default=1, help="1 or 2 (GATE_ELIM.md)")
+    ap.add_argument("--refine1", type=int, help="refine depth for one-gate blocks")
     a = ap.parse_args()
     only = None if not a.only else [int(x) for x in a.only.split(",")]
     res = decide(a.n, a.profile, a.s, a.depth, a.jobs, a.timeout, a.keep, a.check,
                  a.log, only, a.stop_on_sat, proof=not a.no_proof,
                  rsizes=tuple(int(v) for v in a.rsizes.split(",")) if a.rsizes else None,
-                 refine=a.refine)
+                 refine=a.refine, ge_mode=a.ge_mode, refine1=a.refine1)
     print(json.dumps(res), flush=True)
 
 

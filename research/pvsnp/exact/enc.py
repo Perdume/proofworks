@@ -33,13 +33,19 @@ import sys
 
 
 class Enc:
-    def __init__(self, n, f, s, ge=None):
+    def __init__(self, n, f, s, ge=None, ge_mode=1):
         """f: list of 2**n output bits, row r has input i = bit i of r.
 
         ge: optional {(x, c): e} gate-elimination budgets (GATE_ELIM.md): fixing
         input x to c may remove at most e gates, because size(f|x=c) >= s - e.
+        ge_mode 1: removed = readers of x and consumers of readers that turn
+        constant (GATE_ELIM.md, rule 1). ge_mode 2: removed = every gate that,
+        on the subcube x = c, is constant or equals an earlier wire or its
+        negation (GATE_ELIM.md, rule 2; contains rule 1).
         """
         self.ge = ge or {}
+        self.ge_mode = ge_mode
+        self._eq = None
         self.n, self.s = n, s
         self.rows = 1 << n
         assert len(f) == self.rows
@@ -57,7 +63,12 @@ class Enc:
                 self.v[(w, r)] = self.new()
         self.build()
         for (x, c), e in sorted(self.ge.items()):
-            self.add_ge(x, c, e)
+            if ge_mode == 1:
+                self.add_ge(x, c, e)
+            elif ge_mode == 2:
+                self.add_ge2(x, c, e)
+            else:
+                raise ValueError(f"ge_mode {ge_mode}")
 
     def at_most(self, xs, k):
         """Sequential counter: at most k of xs are true."""
@@ -109,10 +120,46 @@ class Enc:
                 for (j, k), sx in self.sel[h].items():
                     if w in (j, k):
                         self.add([-sx, -kc[g], d[h]])
-        if e < 0:
-            self.add([])
-            return
-        self.at_most(d, e)
+        # e < 0 means no circuit of size s exists at all; we still only add
+        # "at most 0" so that the refutation is derived (and checked) in the
+        # proof rather than being an empty clause in the formula.
+        self.at_most(d, max(e, 0))
+
+    def eq_lit(self, g, w, r):
+        """Literal for "gate wire g and earlier wire w agree on row r"."""
+        if w < self.n:
+            return self.v[(g, r)] if (r >> w) & 1 else -self.v[(g, r)]
+        if self._eq is None:
+            self._eq = {}
+        key = (g, w, r)
+        if key not in self._eq:
+            e, a, b = self.new(), self.v[(g, r)], self.v[(w, r)]
+            self.add([-e, -a, b])
+            self.add([-e, a, -b])
+            self.add([e, a, b])
+            self.add([e, -a, -b])
+            self._eq[key] = e
+        return self._eq[key]
+
+    def add_ge2(self, x, c, e):
+        """Rule 2 (GATE_ELIM.md): on the subcube x = c, a gate that is constant
+        or equal to an earlier wire or to its negation can be removed. rm[g] is
+        forced true whenever gate g is such a gate; at most e of them."""
+        n, s = self.n, self.s
+        rows = [r for r in range(self.rows) if (r >> x) & 1 == c]
+        rm = [self.new() for _ in range(s)]
+        for g in range(s):
+            gw = n + g
+            vs = [self.v[(gw, r)] for r in rows]
+            self.add([rm[g]] + vs)                  # constant 0 on the subcube
+            self.add([rm[g]] + [-y for y in vs])    # constant 1
+            for w in range(gw):
+                if w == x:      # x is constant there: covered by the two clauses above
+                    continue
+                eqs = [self.eq_lit(gw, w, r) for r in rows]
+                self.add([rm[g]] + [-y for y in eqs])   # g = w on the subcube
+                self.add([rm[g]] + eqs)                 # g = not w on the subcube
+        self.at_most(rm, max(e, 0))
 
     def new(self):
         self.nv += 1

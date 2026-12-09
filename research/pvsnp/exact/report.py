@@ -3,13 +3,12 @@
 
 usage: report.py N  -> stdout
 """
-import json
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from table import canon, classes  # noqa: E402
+from table import canon, classes, read_jsonl  # noqa: E402
 
 NAMES = {
     4: {"00001": "AND4 (at least 4 of 4)", "00010": "exactly 3 of 4 (= exactly 1)",
@@ -31,16 +30,13 @@ REF = {
 def main():
     n = int(sys.argv[1])
     path = os.path.join(HERE, "results", f"sym{n}.jsonl")
-    recs = [json.loads(l) for l in open(path)]
-    cubelog = path.replace(".jsonl", ".cubes.jsonl")
-    pbytes, cpu = {}, {}
-    if os.path.exists(cubelog):
-        for l in open(cubelog):
-            r = json.loads(l)
-            k = r["profile"]
-            pbytes[k] = pbytes.get(k, 0) + r.get("proof_bytes", 0)
+    recs = read_jsonl(path)
+    pbytes = {}
+    for r in read_jsonl(path.replace(".jsonl", ".cubes.jsonl")):
+        if r.get("proof") and r.get("lrat_check") == "VERIFIED":
+            pbytes[r["profile"]] = pbytes.get(r["profile"], 0) + r.get("proof_bytes", 0)
     print(f"| class (weights 0..{n}) | function | size | certified lower bound | status | "
-          "LRAT proofs checked | proof bytes | solver CPU s | published |")
+          "LRAT proofs checked | proof bytes | CPU s (find + certify) | published |")
     print("|---|---|---|---|---|---|---|---|---|")
     for prof in classes(n):
         rs = [r for r in recs if r["profile"] == prof]

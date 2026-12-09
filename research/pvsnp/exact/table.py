@@ -15,6 +15,7 @@ usage: table.py N [--depth M] [--jobs J] [--out results/symN.jsonl] [--only P,P]
                   [--phase find|certify|both]
 """
 import argparse
+import gzip
 import json
 import os
 import sys
@@ -42,6 +43,19 @@ def classes(n):
 def canon(prof):
     p = [int(ch) for ch in prof]
     return "".join(map(str, min(tuple(x ^ c for x in q) for q in (p, p[::-1]) for c in (0, 1))))
+
+
+def read_jsonl(path):
+    """Records of a .jsonl file, or of its .gz snapshot when only that exists
+    (the big n = 5 cube log is committed gzipped)."""
+    if os.path.exists(path):
+        fh = open(path)
+    elif os.path.exists(path + ".gz"):
+        fh = gzip.open(path + ".gz", "rt")
+    else:
+        return []
+    with fh:
+        return [json.loads(line) for line in fh]
 
 
 def certified_sizes(n):
@@ -99,7 +113,7 @@ def find(n, prof, a, out, done, cubelog):
         if r is None or r["verdict"] == "UNKNOWN":
             r = decide(n, prof, s, depth=min(a.depth, s), jobs=a.jobs, log=cubelog,
                        stop_on_sat=True, echo=False, proof=False, rsizes=a.rs.get(prof),
-                       refine=a.refine)
+                       refine=a.refine, refine1=a.refine1)
             record(out, r)
         print("find", prof, s, r["verdict"], r["wall"], flush=True)
         if r["verdict"] == "SAT":
@@ -115,7 +129,7 @@ def certify(n, prof, C, a, out, done, cubelog):
         if r is None or r["verdict"] != "UNSAT":
             r = decide(n, prof, s, depth=min(a.depth, s), jobs=a.jobs, check=True,
                        log=cubelog, echo=False, proof=True, rsizes=a.rs.get(prof),
-                       refine=a.refine)
+                       refine=a.refine, refine1=a.refine1)
             record(out, r)
         print("certify", prof, s, r["verdict"], r["wall"], flush=True)
         if r["verdict"] != "UNSAT":
@@ -132,6 +146,7 @@ def main():
     ap.add_argument("--only")
     ap.add_argument("--phase", default="both")
     ap.add_argument("--refine", type=int, default=0)
+    ap.add_argument("--refine1", type=int, help="refine depth for one-gate blocks (hardest cubes)")
     ap.add_argument("--ge", action="store_true",
                     help="gate-elimination budgets from the certified (n-1)-input table")
     a = ap.parse_args()
