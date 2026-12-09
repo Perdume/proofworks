@@ -36,6 +36,10 @@ sortnet search outputs|prefix|grow|orient|encode|decode    탐색 파이프라�
 
 루트에서 `make verify.sortnet`은 의존성 검사(hygiene) 뒤에 같은 게이트를 돈다. 4 vCPU에서 빌드 포함 약 21초.
 
+## Lean 증명
+
+`lean/Sortnet/`(`make lean`): 0-1 원리와 이 검증 전략(첫 층 축약 + 비트 슬라이스)을 따르는 체커의 건전성을 Lean 4로 증명하고, `networks/*.txt` 다섯 개와 `fixed.rs`의 8·16·32키 네트워크가 모든 키 타입·모든 전순서에서 정렬한다는 정리를 얻는다. 유한 검사도 전부 Lean 커널이 한다(`native_decide` 없음, 표준 공리만). 정리 목록과 신뢰 기반은 `lean/Sortnet/README.md`.
+
 ## 실측 (4 vCPU Xeon 2.3GHz, AVX2)
 
 | 항목 | 결과 |

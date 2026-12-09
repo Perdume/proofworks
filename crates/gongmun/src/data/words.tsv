@@ -1,0 +1,139 @@
+# gongmun word lists. One entry per line, tab-separated:
+#   rule	wrong	right	mode	source
+# rule:  spelling (맞춤법·외래어 표기, error) | spacing (띄어쓰기, error) | purify (다듬은 말, advice)
+# right: the replacement; several choices separated by `/` mean "no automatic fix, list them".
+# mode:  L = the word starts a word (no Hangul or letter right before it)
+#        P = the word ends a word (what follows is not Hangul, or is a particle)
+#        - = no boundary check
+# A `·` in `wrong` also matches ㆍ, ‧ and ・.
+# Update this file when a new edition of the manual comes out; the page numbers are in `source`.
+spelling	워크샵	워크숍	L	2025 편람 42쪽; 경기도교육청 안내 15쪽
+spelling	레크레이션	레크리에이션	L	경기도교육청 안내 15쪽
+spelling	리더쉽	리더십	L	경기도교육청 안내 15쪽
+spelling	파트너쉽	파트너십	L	2025 편람 42쪽
+spelling	멤버쉽	멤버십	L	외래어 표기법 (2025 편람 42쪽 ‘-십’ 용례)
+spelling	윈도우	윈도	LP	경기도교육청 안내 15쪽
+spelling	플랜카드	현수막	L	경기도교육청 안내 15쪽
+spelling	플랑카드	현수막	L	경기도교육청 안내 15쪽
+spelling	컨퍼런스	콘퍼런스	L	2025 편람 42쪽
+spelling	솔루션	설루션	L	2025 편람 42쪽
+spelling	서포터즈	서포터스	L	2025 편람 42쪽
+spelling	숏폼	쇼트 폼	L	2025 편람 42쪽
+spelling	메세지	메시지	L	2025 편람 42쪽
+spelling	뱃지	배지	L	2025 편람 42쪽
+spelling	어플리케이션	애플리케이션	L	2025 편람 42쪽
+spelling	남여	남녀	LP	2025 편람 41쪽
+spelling	몇일	며칠	L	경기도교육청 안내 15쪽
+spelling	몇 일	며칠	L	경기도교육청 안내 15쪽
+spelling	제작년	재작년	L	경기도교육청 안내 15쪽
+spelling	일사분란	일사불란	L	2025 편람 42쪽
+spelling	청럼도	청렴도	L	2025 편람 42쪽
+spelling	하교길	하굣길	L	2025 편람 42쪽
+spelling	수도물	수돗물	L	2025 편람 42쪽
+spelling	최소값	최솟값	L	2025 편람 42쪽
+spelling	최대값	최댓값	L	2025 편람 42쪽 (사이시옷)
+spelling	둘쨋날	둘째 날	L	2025 편람 42쪽
+spelling	머릿말	머리말	L	2025 편람 42쪽
+spelling	칫과	치과	L	2025 편람 42쪽
+spelling	갯수	개수	L	2025 편람 42쪽
+spelling	국내·외	국내외	L	2025 편람 42쪽
+spelling	상·하수도	상하수도	L	2025 편람 42쪽
+spelling	민·관	민관	L	2025 편람 42쪽
+spelling	시·도	시도	L	2025 편람 42쪽
+spelling	초·중·고	초중고	LP	2025 편람 42쪽
+spelling	출·퇴근	출퇴근	L	2025 편람 42쪽
+spelling	그리고,	그리고	L	경기도교육청 안내 15쪽
+spacing	계약시	계약 시	LP	경기도교육청 안내 16쪽
+spacing	승인후	승인 후	LP	경기도교육청 안내 16쪽
+spacing	기한내	기한 내	LP	경기도교육청 안내 16쪽
+spacing	체결후	체결 후	LP	경기도교육청 안내 16쪽
+spacing	개시 할	개시할	L	경기도교육청 안내 16쪽
+spacing	재 교육	재교육	L	2025 편람 44쪽; 경기도교육청 안내 16쪽
+spacing	비 공개	비공개	L	2025 편람 44쪽
+spacing	지원시	지원 시	LP	2025 편람 43쪽
+spacing	기관간	기관 간	LP	2025 편람 43쪽
+spacing	신청시	신청 시	LP	2025 편람 43쪽 (의존 명사 ‘시’)
+spacing	제출시	제출 시	LP	2025 편람 43쪽 (의존 명사 ‘시’)
+spacing	발생시	발생 시	LP	2025 편람 43쪽 (의존 명사 ‘시’)
+spacing	필요시	필요 시	LP	2025 편람 43쪽 (의존 명사 ‘시’)
+spacing	방문시	방문 시	LP	2025 편람 43쪽 (의존 명사 ‘시’)
+spacing	접수시	접수 시	LP	2025 편람 43쪽 (의존 명사 ‘시’)
+spacing	참석시	참석 시	LP	2025 편람 43쪽 (의존 명사 ‘시’)
+spacing	확인후	확인 후	LP	경기도교육청 안내 16쪽 (‘후’ 띄어 씀)
+spacing	검토후	검토 후	LP	경기도교육청 안내 16쪽 (‘후’ 띄어 씀)
+spacing	협의후	협의 후	LP	경기도교육청 안내 16쪽 (‘후’ 띄어 씀)
+spacing	완료후	완료 후	LP	경기도교육청 안내 16쪽 (‘후’ 띄어 씀)
+spacing	종료후	종료 후	LP	경기도교육청 안내 16쪽 (‘후’ 띄어 씀)
+spacing	부서간	부서 간	LP	2025 편람 43쪽 (의존 명사 ‘간’)
+spacing	학교간	학교 간	LP	2025 편람 43쪽 (의존 명사 ‘간’)
+spacing	기간내	기간 내	LP	경기도교육청 안내 16쪽 (‘내’ 띄어 씀)
+spacing	범위내	범위 내	LP	경기도교육청 안내 16쪽 (‘내’ 띄어 씀)
+spacing	예산내	예산 내	LP	경기도교육청 안내 16쪽 (‘내’ 띄어 씀)
+spacing	본제도	본 제도	L	2025 편람 44쪽
+purify	사료됨	생각함	L	경기도교육청 안내 15쪽
+purify	사료됩니다	생각합니다	L	경기도교육청 안내 15쪽
+purify	동 건	이 건	L	경기도교육청 안내 15쪽
+purify	동 법	같은 법	L	경기도교육청 안내 15쪽
+purify	동법	같은 법	LP	2025 편람 40쪽
+purify	익일	다음 날	LP	2025 편람 40쪽; 경기도교육청 안내 15쪽
+purify	익월	다음 달	LP	2025 편람 40쪽
+purify	익년	다음 해	LP	2025 편람 40쪽
+purify	금번	이번	LP	2025 편람 39쪽
+purify	금회	이번	LP	2025 편람 40쪽
+purify	동년	같은 해	LP	2025 편람 40쪽
+purify	동월	같은 달	LP	2025 편람 40쪽
+purify	차년도	다음 연도	LP	2025 편람 41쪽
+purify	차기	다음	LP	2025 편람 41쪽
+purify	제반	여러	LP	2025 편람 41쪽
+purify	타 	다른 	L	2025 편람 41쪽
+purify	시건장치	잠금장치	L	2025 편람 40쪽
+purify	자동제세동기	자동 심장 충격기	L	2025 편람 41쪽
+purify	행선지	목적지	LP	2025 편람 41쪽
+purify	수범 사례	모범 사례	L	2025 편람 40쪽
+purify	확행 바랍니다	꼭 하시기 바랍니다	L	2025 편람 41쪽
+purify	적의 조치	적절한 조치	L	2025 편람 41쪽
+purify	초도순시	첫 시찰	L	2025 편람 41쪽
+purify	가일층	한층 더	L	2025 편람 39쪽
+purify	계리	회계 처리	LP	2025 편람 39쪽
+purify	긴요하다	아주 중요하다	L	2025 편람 40쪽
+purify	만전을 기할 예정이다	최선을 다할 예정이다	L	2025 편람 40쪽
+purify	불상의	알 수 없는	L	2025 편람 40쪽
+purify	상이한	다른	L	2025 편람 40쪽
+purify	상기의	위의	L	2025 편람 40쪽
+purify	용이하다	쉽다	L	2025 편람 40쪽
+purify	용이한	쉬운	L	2025 편람 40쪽
+purify	용이하게	쉽게	L	2025 편람 40쪽
+purify	이첩하다	넘기다	L	2025 편람 40쪽
+purify	존치하다	그대로 두다	L	2025 편람 41쪽
+purify	득하여	받아	L	2025 편람 37쪽
+purify	학부형	학부모	LP	2025 편람 48쪽 (차별적 표현)
+purify	결손가정	한부모 가정/조손 가정	LP	2025 편람 48쪽 (차별적 표현)
+purify	자매결연	상호 교류/우호 협력	LP	2025 편람 48쪽 (차별적 표현)
+purify	당해	그/해당	LP	2025 편람 40쪽
+purify	제고	높임/향상	LP	2025 편람 41쪽
+purify	성료	성공적으로 마침/성공적으로 끝남	LP	2025 편람 40쪽
+purify	바우처	이용권	L	경기도교육청 안내 4쪽
+purify	매뉴얼	지침/설명서/안내서	L	경기도교육청 안내 4쪽
+purify	브로슈어	안내서/소책자	L	2025 편람 37쪽
+purify	킥오프 회의	첫 회의	L	2025 편람 39쪽
+purify	액션 플랜	실행 계획	L	2025 편람 39쪽
+purify	니즈	수요/바람	LP	2025 편람 39쪽
+purify	리스크	위험/손실 우려	LP	2025 편람 39쪽
+purify	헬스케어	건강 관리	L	2025 편람 39쪽
+purify	테스트 베드	시험장/시험대/시범 공간	L	2025 편람 39쪽
+purify	시너지 효과	상승 효과	L	2025 편람 39쪽
+purify	윈윈 전략	상생 전략	L	2025 편람 39쪽
+purify	업스킬링	역량 강화	L	2025 편람 39쪽
+purify	밸류 업	가치 향상	L	2025 편람 39쪽
+purify	스크린 도어	안전문	L	2025 편람 39쪽
+purify	거버넌스	민관 협력/협치	LP	2025 편람 39쪽
+purify	스타트업	창업 기업/새싹 기업	LP	2025 편람 39쪽
+purify	태스크포스	전담팀/특별팀	L	2025 편람 39쪽
+purify	클러스터	협력 지구/연합 지구	LP	2025 편람 39쪽
+purify	쿼터	한도량/할당량	LP	2025 편람 39쪽
+purify	아웃리치	현장 지원 활동/거리 상담	LP	2025 편람 39쪽
+purify	로컬 브랜드	지역 상표	L	2025 편람 39쪽
+purify	그린 모빌리티	친환경 이동 수단/친환경 교통수단	L	2025 편람 39쪽
+purify	규제 샌드박스	규제 유예 제도	L	2025 편람 39쪽
+purify	As-is	개선 전	L	2025 편람 39쪽
+purify	To-be	개선 후	L	2025 편람 39쪽
