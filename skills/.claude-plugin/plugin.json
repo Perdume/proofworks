@@ -50,7 +50,11 @@
     "allow-list",
     "http-cache",
     "cache-control",
-    "cdn"
+    "cdn",
+    "semver",
+    "npm",
+    "cargo",
+    "pip"
   ],
   "skills": "./",
   "mcpServers": {

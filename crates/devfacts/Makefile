@@ -50,6 +50,11 @@
 #               cp949/euc_kr, Chromium EUC-KR form bytes, and 6,592 inserts
 #               into MySQL, PostgreSQL, SQL Server and Oracle; every cut fits
 #               when measured again
+#             - oracle (Python requirements): verdiff's PEP 508 corpus through
+#               python_requirement_check: Requirement() on 7,977 strings,
+#               Marker.evaluate() on 3,441 markers x 16 environments and
+#               SpecifierSet.filter() on 3,609 lists x 3 pre-release policies,
+#               all recorded from packaging 26.3 (pip 26.3's vendored copy)
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP

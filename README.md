@@ -58,7 +58,7 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 ## devfacts: AI 에이전트용 MCP 서버
 
-[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열·URL 해석·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열·URL 해석·pip 의존성 지정자·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
 CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
 robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
@@ -70,8 +70,9 @@ lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git �
 같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트 같은 변조 신호를 알려 준다(`lockfile_diff`, 엔진 [lockdiff](crates/lockdiff)).
 교차 출처 `fetch()`를 Chrome이 CORS로 막는지(preflight 여부와 이유, 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더, JavaScript가 읽을 수 있는 헤더)도 판정한다(`cors_check`, 엔진 [corsguard](crates/corsguard)).
 상대 URL·리다이렉트가 브라우저(WHATWG)·RFC 3986·Python `urljoin`·Go `net/url`에서 각각 어디로 풀리는지와 그 이유도 답한다(`url_resolve`, 엔진 [urlguard](crates/urlguard)·[uriref](crates/uriref)).
+Python 의존성 줄(PEP 508)과 버전 지정자가 pip에서 받는 버전과 고를 버전, 마커가 주어진 Python·플랫폼에서 참인지와 비교마다 적용된 규칙(`python_version in` 부분 문자열, 문자열 `<`·`>`는 항상 거짓)도 답한다(`python_requirement_check`, 엔진 [verdiff](crates/verdiff)의 `pep508`).
 글자 수를 단위마다(UTF-8 바이트·UTF-16·코드 포인트·자소 클러스터·터미널 폭) 세고, X 게시물·SMS·CP949/EUC-KR·MySQL/PostgreSQL/SQL Server/Oracle 컬럼에 들어가는지(오류 코드, 저장 못 하는 문자, 끝 공백 버림)와 한도 안으로 자를 위치(자소 경계, 바이트·JavaScript·Python 인덱스)를 알려 준다(`text_measure`, 엔진 [textmeasure](crates/textmeasure)).
-각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery·Chromium·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
+각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
 
 devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit mcp` 하나가 proofkit의 파서 검사와 devfacts 도구를 함께
 제공하므로 서버를 둘 등록할 필요가 없다. `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
@@ -288,10 +289,12 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [doccompare](crates/doccompare) | **문서 비교**: 계약서·규정·보도자료의 옛 판과 새 판(워드 .docx, 한글 .hwp·.hwpx, ODT, TXT, 붙여넣은 글을 섞어도 됨)에서 바뀐 곳을 낱말·글자 단위로 짚고, 금액·날짜·기간·비율·조항 번호 변경을 맨 위에 모아 "제5조(대금 지급) · 표 1 · 2행 3열"처럼 위치와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/doccompare/dist/doccompare.html)) + CLI. 나란히·한 줄 보기, 옮긴 문단, 변경 추적 수락·거부, 인쇄용 보고서·CSV. `wdiff`·`doctext`·`hwp5read`·`zipkit`·`hanenc` 묶음 |
 | [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
 | [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
+| [vidshrink](crates/vidshrink) | **동영상 용량 줄이기**: 휴대폰 동영상을 과제·공모전·보험 청구·메신저의 "n MB 이하"에 맞게. 브라우저 WebCodecs로 다시 압축(H.264)하고 소리(AAC)는 다시 압축하지 않고 원본 그대로 복사, 세로 영상의 회전과 장면 시각(가변 프레임 포함)을 지키는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/vidshrink/dist/vidshrink.html)) + 계획·점검 CLI. 아이폰 HEVC는 브라우저가 풀 수 있을 때만, ffprobe·ffmpeg로 검증 |
 | [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
 | [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
 | [photosort](crates/photosort) | **사진 정리**: 휴대폰·카메라·카톡·캡처에서 모인 사진과 동영상을 찍은 시각(EXIF·HEIC·아이폰 MOV·MP4·파일 이름·수정 시각, 근거 표시)으로 `2026-03-02_143015.jpg`처럼 이름 짓고 연/월 폴더로 나누고, 똑같은 파일(SHA-256)과 비슷한 사진(돌려도 찾는 dHash)을 골라 남길 것을 고른 뒤 정리된 사본을 ZIP으로(크롬은 폴더에 바로) 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/photosort/dist/photosort.html)) + CLI. 원본은 건드리지 않음, Pillow·ffprobe로 검증 |
 | [maskcheck](crates/maskcheck) | **가린 사진·PDF가 정말 가려졌나** 판정 엔진: 사진 상자가 불투명인지(JPEG 잡음 문턱 1.3), 아니면 반투명·모자이크(블록 크기)·흐림인지, 손대지 않은 상자 찾기, 가리기 전 EXIF 썸네일 대조. PDF 칠하기 기록에서 덮개 밑 글자·반투명 덮개·그림 위 덮개(픽셀 남음)·가린 스캔 위 OCR 글자층·적용 안 한 Redact, 증분 저장 이전 판(difflib와 같은 단계). 숨은 글자는 돌려주지 않고 자리와 개수만. P32·P33 고정 파일 17/17, 카드 100장 불투명 판정 1,100/1,100. `no_std`·wasm |
+| [safecopy](crates/safecopy) | **신분증 사본 안전하게**: 신분증 사진을 네 모서리로 반듯하게 펴고, 종류(주민등록증·운전면허증·여권 MRZ까지·외국인등록증)에 맞는 칸을 **불투명하게** 칠하고, 받는 곳·용도·날짜 워터마크를 새겨 메타데이터 없이 JPEG·PNG·PDF·암호 PDF(AES-256)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/safecopy/dist/safecopy.html)) + CLI. 받기 직전에 결과 파일을 maskcheck·jpegmeta로 다시 검사해 통과해야만 저장. "검사만"은 남이 가린 사진·PDF에서 반투명·모자이크·흐림·가리기 전 썸네일·덮개 밑 글자·이전 판을 찾되 글자는 보여 주지 않음(P32 함정 5종, P33 함정 9개·정답 5개) |
 | [surveystat](crates/surveystat) | 설문 응답 정리 엔진: 구글 설문지·네이버 폼 응답 표에서 문항 유형(객관식·체크박스·말 척도·숫자 척도·그리드·숫자·자유 응답·날짜·응답 시각)을 이유와 함께 추정하고, 보기 안 쉼표(`기타(학원, 과외 등)`) 때문에 쉼표로 자르면 60.6%가 틀리는 체크박스 응답을 보기를 배워 0개 틀리게 나눈다. 기타 직접 입력은 따로, 빈도·비율(분모는 답한 사람, 0.5 위로 반올림), 정확한 평균·표준편차·중앙값, 학년별 교차표, 그리드 표, '없음'을 뺀 자유 응답. 설문 30개 411문항 유형 411/411, 수치 32,117개가 pandas·정확한 분수와 일치, P30 380/380. `no_std`·wasm |
 | [surveyreport](crates/surveyreport) | **설문 결과 보고서**: 구글 설문지·네이버 폼·엑셀 응답 파일(CSV 어느 한글 인코딩이든, .xlsx)을 넣으면 문항별 표와 ■ 막대, 학년(또는 아무 문항)별 교차표가 든 한글(.hwpx)·워드(.docx)·엑셀(.xlsx) 보고서를 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/surveyreport/dist/surveyreport.html)) + CLI. 쉼표가 든 체크박스 보기(엑셀로 나누면 P30에서 46.0% 틀림)를 응답에서 배우거나 붙여 넣은 목록으로 세고, 이름·연락처 열은 빼고, 자유 응답 속 전화번호 등은 `010-****-5678`로 가리고, 5명 미만 집단은 `응답 적음` |
 | [kanon](crates/kanon) | **k-익명성·l-다양성** 엔진: 표 자료(행 = 사람)에서 혼자인 사람·k명 미만 무리·l 미만 무리를 세고, 나이(5·10·20세)·날짜(월·분기·연)·지역(시군구→시도→권역, 법정동코드 2026-09-29 표: 일반구는 시로, 강원도·전라북도·광주·전남 옛 이름, 2026 인천 분구는 동으로)·우편번호·직업분류·사용자 대응표 계층의 격자에서 최소 통과 조합을 모두 찾아(가운데부터 반씩 방문, 아래 무리 표를 합치는 롤업) 지운 행·무리 수·손실과 함께 보여 주고 고른 조합으로 바꾼다(지움·`*`). 파이썬 전수 오라클과 58개 설정 일치, 10만 명·준식별자 8개 5.3초(wasm 7.8초). 적정 여부와 결합 위험은 재지 않음. `no_std`·wasm |
@@ -316,6 +319,10 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 #### AI 답변을 한글·워드 문서로
 
 AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`](apps/aidoc/dist/aidoc.html)을 내려받아 더블클릭하고, 답변 아래 "복사" 단추로 복사한 글(또는 답변을 끌어 선택해 복사한 화면)을 위 칸에 붙여넣는다. 미리보기에서 기본·보고서·공문 양식을 고르고 **한글 문서 받기**(.hwpx)나 **워드 문서 받기**(.docx)를 누른다. 표는 표로, 목록은 목록으로, 코드는 고정폭 글꼴로 들어가고 `**`, `#`, `|---|` 같은 기호는 남지 않는다. 공문 양식은 제목을 1. 가. 1) 항목으로 바꾸고 끝에 "끝."을 붙이며 날짜·시각·금액 표기를 고친다. 메일이나 메신저에는 **깨끗한 글로 복사**. 명령줄에서는 `aidoc hwpx 답변.md --form gongmun`.
+
+#### 신분증 사본 보내기 전
+
+은행·부동산·학원에 신분증 사진을 보낼 때 [`apps/safecopy/dist/safecopy.html`](apps/safecopy/dist/safecopy.html)을 내려받아 더블클릭하고 사진을 끌어다 놓는다. 노란 점 네 개를 신분증 귀퉁이에 맞추면 비스듬히 찍힌 사진이 반듯하게 펴지고, 신분증 종류를 고르면 뒷자리·주소 같은 가릴 칸이 깔린다(옮기고 늘릴 수 있다). 칸은 검정이나 흰색으로만 칠한다. 모자이크·흐림은 숫자가 되살아나기 때문이다. 받는 곳·용도·날짜를 적으면 워터마크가 비스듬히 반복해 새겨지고, **JPEG·PNG·PDF·암호 PDF로 받기**를 누르면 결과 파일을 다시 검사해 통과한 것만 저장한다. 남이 보낸 사본이나 다른 앱으로 가린 파일은 **검사만** 탭에 넣으면 정말 가려졌는지(자리·개수·종류만, 글자는 보여 주지 않음) 알려 준다. 명령줄에서는 `safecopy check 받은사본.pdf`.
 
 #### 사진 정리
 
@@ -364,6 +371,10 @@ AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`]
 #### 설문 결과를 한글 보고서로
 
 [`apps/surveyreport/dist/surveyreport.html`](apps/surveyreport/dist/surveyreport.html)을 내려받아 더블클릭하고 구글 설문지에서 받은 CSV(또는 네이버 폼·엑셀의 .xlsx)를 끌어 놓는다. 응답 파일은 그 컴퓨터 밖으로 나가지 않는다. 문항마다 추정한 유형과 이유, 보기 목록이 나오고(쉼표가 든 체크박스 보기는 응답에서 배우고, 확실하지 않으면 노랗게 표시해 설문지의 보기 목록을 붙여 넣게 한다), 이름·연락처 열은 보고서에서 빠진다. 교차 기준(학년 등)과 제목·기관·조사 기간을 정하고 미리 본 뒤 `설문결과_제목_날짜.hwpx`·`.docx`·`.xlsx`를 받는다. 자유 응답 속 전화번호는 가리고 몇 건 가렸는지 알려 준다. 명령줄에서는 `surveyreport 응답.csv --by 학년 --title "만족도 조사" -o 보고서.hwpx`.
+
+#### 동영상 용량 줄이기
+
+제출·전송할 동영상이 용량 제한에 걸릴 때 [`apps/vidshrink/dist/vidshrink.html`](apps/vidshrink/dist/vidshrink.html)을 내려받아 더블클릭하고 동영상을 끌어다 놓는다(여러 개도 된다). 인터넷이 없어도 되고 영상은 그 컴퓨터 밖으로 나가지 않는다. "10 MB 이하" 같은 용량이나 화질 단계, 해상도(자동·원본·1080p·720p·480p), 소리 그대로·없애기를 고르고 **줄이기 시작**을 누르면 영상마다 진행 막대와 남은 시간이 나오고, 끝나면 **받기**로 `원래이름-줄임.mp4`를 받는다. 소리는 원본 그대로라 음질이 바뀌지 않고, 세로 영상은 세로로 남는다. 목표보다 크게 나오면 한 번 더 줄이고, 그래도 크면 해상도를 한 단계 낮추자고 알려 준다. 명령줄에서는 `vidshrink plan 영상.mp4 --size 10`(어떻게 줄일지), `vidshrink check 원본.mp4 결과.mp4 --size 10`(약속을 지켰는지).
 
 ## 검증 게이트
 
