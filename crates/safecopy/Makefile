@@ -12,9 +12,9 @@
 #              verdicts and thumbnail comparison through `run`; the check
 #              before download blocks metadata, GPS, thumbnails, trailers and
 #              covers that are not opaque; the PDF copy is the card's size, the
-#              JPEG byte for byte, no /Info; the AES-256 lock (standin/pdfsec:
-#              FIPS 180-4, FIPS 197 and SP 800-38A vectors) opens only with its
-#              password; the CLI (check, pdf, exit codes, JSON lines)
+#              JPEG byte for byte, no /Info; the AES-256 lock (lockkit) opens
+#              only with its password, a wrong one is "wrong-password"; the
+#              CLI (check, pdf, exit codes, JSON lines)
 #   wasm       crates/safecopy builds for wasm32-unknown-unknown
 #   dist       apps/safecopy/build.py --check: both committed pages are what the
 #              app sources build, the engine sources did not change since, the
