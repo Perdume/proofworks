@@ -1,0 +1,11 @@
+# Pinned oracle inputs for crates/satkit verify-full (satlib_full.sh). A changed digest is
+# oracle drift and fails the gate.
+# SATLIB uniform random 3-SAT, https://www.cs.ubc.ca/~hoos/SATLIB/Benchmarks/SAT/RND3SAT/
+a40862e52dfdce78620b037254579a02dbda8182d2879433658a4c15cb00327c  uf50-218.tar.gz
+24cc9f492673e0f975fecc56b3a4d8ac21c385cc46205d83b7491a787f43e13d  uuf50-218.tar.gz
+7f691acb8c45790ef8178dd01bb362cf50da608d478be9965599131f0a763e59  uf100-430.tar.gz
+736c6f94fecae346a00501b197c482e146b1c6ab05fb6d2e4666e520b8e8508a  uuf100-430.tar.gz
+ebe9b90d674bfd4d3cc76ed048f144e2728b1758cb8aac157c7ce38bb1d1931d  uf250-1065.tar.gz
+1b6d59619e3c805947c5602703ff3190dfbfeff55d6cb62187838668b0fd4126  uuf250-1065.tar.gz
+# drat-trim (Marijn Heule), https://raw.githubusercontent.com/marijnheule/drat-trim/master/drat-trim.c
+d834b649f437e091597f5347f259b9f681087f89ca0844d0cee250a1a1a0c2ee  drat-trim.c

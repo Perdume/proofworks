@@ -8,6 +8,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | skill | use it when | runs |
 |---|---|---|
 | [cron-schedules](cron-schedules/SKILL.md) | writing, converting, reviewing or debugging a cron schedule: GitHub Actions `on.schedule`, Kubernetes CronJob, crontab, Quartz, Spring `@Scheduled`, AWS EventBridge Scheduler; "when does this run", time zones, DST | [cronspec](../crates/cronspec) |
+| [parser-mismatch-review](parser-mismatch-review/SKILL.md) | reviewing code where one component checks untrusted input and another parses it again: SSRF filters and URL allow-lists, redirect checks, IP deny-lists, duplicate cookies or query parameters, signed JSON, base64 tokens, upload filenames, tar extraction | [proofkit](../crates/proofkit), [multiguard](../crates/multiguard), [tarsync](../crates/tarsync) |
 | [version-ranges](version-ranges/SKILL.md) | writing, reviewing or widening a dependency range in `package.json`, `Cargo.toml`, `requirements.txt`, `pyproject.toml` or `go.mod`; "does this version satisfy the range", `^0.x`, pre-releases, "is 1.7.0-1 past the fix", ranges copied between ecosystems | [semverreq](../crates/semverreq), [verdiff](../crates/verdiff), [proofkit](../crates/proofkit) |
 
 ## Install
@@ -31,7 +32,10 @@ a single binary without dependencies):
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks cronspec
-cargo install --git https://github.com/Perdume/proofworks semverreq verdiff proofkit
+cargo install --git https://github.com/Perdume/proofworks proofkit
+cargo install --git https://github.com/Perdume/proofworks multiguard
+cargo install --git https://github.com/Perdume/proofworks tarsync
+cargo install --git https://github.com/Perdume/proofworks semverreq verdiff
 ```
 
 When the `devfacts` MCP server is available it will be the first choice, and the skills say

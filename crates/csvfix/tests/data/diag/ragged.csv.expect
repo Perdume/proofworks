@@ -1,0 +1,19 @@
+encoding ascii (detected ascii, High, bom false, errors 0, first error line None)
+delimiter ',' header true rows 6 line ends LineEnds { crlf: 0, lf: 6, cr: 0 }
+irregular Irregular { quote_in_unquoted: 0, text_after_quote: 0, unterminated_quote: 0, bare_cr: 0 }
+
+[xlsx]
+excel_open fine harmful 0 width 3 ragged [(3, 2), (4, 4)]
+headline 엑셀에서 그대로 열어도 값이 바뀌지 않아요
+warn ragged: 칸 수가 다른 줄이 2개 있어요. 칸이 밀려 보일 수 있어요
+    e.g. 3행은 2칸, 대부분은 3칸
+col A "a": text=false (numbers) typed=4
+col B "b": text=false (numbers) typed=4
+col C "c": text=false (numbers) typed=3
+col D "": text=false (numbers) typed=1
+
+[legacy-csv]
+excel_open fine harmful 0 width 3 ragged [(3, 2), (4, 4)]
+headline 엑셀에서 그대로 열어도 값이 바뀌지 않아요
+warn ragged: 칸 수가 다른 줄이 2개 있어요. 칸이 밀려 보일 수 있어요
+    e.g. 3행은 2칸, 대부분은 3칸

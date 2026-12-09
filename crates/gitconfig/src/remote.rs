@@ -23,6 +23,7 @@
 //! - An empty `url` or `pushurl` value clears the list before it on git
 //!   2.46 and later ([`EmptyUrl::Resets`]); older git keeps it as a URL.
 
+use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::Config;
@@ -267,9 +268,10 @@ pub fn fetch_url(
 pub fn shadowed_rules(entries: &[crate::Entry]) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     for name in [&b"insteadof"[..], b"pushinsteadof"] {
-        // (index, base, prefix) of each rule, and the bases in git's order.
+        // (index, base, prefix) of each rule, and each base's place in
+        // git's order (the order it first appears in).
         let mut rules: Vec<(usize, &[u8], &[u8])> = Vec::new();
-        let mut bases: Vec<&[u8]> = Vec::new();
+        let mut rank: BTreeMap<&[u8], usize> = BTreeMap::new();
         for (i, e) in entries.iter().enumerate() {
             let (b"url", Some(base), n, Some(prefix)) =
                 (e.section(), e.subsection(), e.name(), e.value())
@@ -279,21 +281,28 @@ pub fn shadowed_rules(entries: &[crate::Entry]) -> Vec<(usize, usize)> {
             if n != name {
                 continue;
             }
-            if !bases.contains(&base) {
-                bases.push(base);
-            }
+            let next = rank.len();
+            rank.entry(base).or_insert(next);
             rules.push((i, base, prefix));
         }
-        let rank = |b: &[u8]| bases.iter().position(|x| *x == b).unwrap_or(usize::MAX);
+        // Each prefix's winner: the rule of the earliest base, then the
+        // earliest line, as (rank, index, base).
+        let mut winners: BTreeMap<&[u8], (usize, usize, &[u8])> = BTreeMap::new();
+        for &(j, base, prefix) in &rules {
+            let key = (rank[base], j, base);
+            winners
+                .entry(prefix)
+                .and_modify(|w| {
+                    if (key.0, key.1) < (w.0, w.1) {
+                        *w = key;
+                    }
+                })
+                .or_insert(key);
+        }
         for &(i, base, prefix) in &rules {
-            let winner = rules
-                .iter()
-                .filter(|(_, _, p)| *p == prefix)
-                .min_by_key(|(j, b, _)| (rank(b), *j));
-            if let Some(&(j, b, _)) = winner {
-                if b != base {
-                    out.push((i, j));
-                }
+            let (_, j, b) = winners[prefix];
+            if b != base {
+                out.push((i, j));
             }
         }
     }
