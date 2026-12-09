@@ -18,7 +18,11 @@ OK suite.csv: 7 tests, 5 events, t = 3: all 44 orders covered
 
 - **Small suites.** For t = 3 and 3 <= v <= 30 events, `gen` answers from a
   catalog of arrays at the best published size (Chee et al. 2013, Table 5.1),
-  except v = 16 (11 rows, published 10). Sizes 3..10 are proved minimal. The
+  except v = 16 (11 rows, published 10). For v = 18, 19 (11 rows), 23, 24
+  (12 rows) and 25..28 (13 rows) the stored arrays are one row smaller than
+  that table; they are listed as candidates in [`records.toml`](records.toml)
+  because a 2022 table we could not read may already match them. Sizes
+  3..10 are proved minimal. The
   NIST construction (Kuhn et al.) needs 14 tests for 10 events, 16 for 12 and 22
   for 20; seqcov gives 9, 10 and 12. Strength 4 for v <= 6 gives 4! = 24, the
   minimum. Other sizes run the generator: each event is inserted where it

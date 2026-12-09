@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Check records.toml: every [[record]] has n < previous, matches the bound in
-BOUNDS.tsv, and its array file passes tools/verify_sca.py with n rows.
+"""Check records.toml: every [[record]] and [[candidate]] has n < previous,
+matches the bound in BOUNDS.tsv, and its array file passes
+tools/verify_sca.py with n rows. A candidate is below every bound we could
+read but not yet compared with every published table (records.toml says
+which); a record is below all of them.
 
     tools/check_records.py RECORDS.toml BOUNDS.tsv
 """
@@ -23,8 +26,8 @@ def main():
     recs, cur = [], None
     for line in open(records_path):
         line = line.split("#", 1)[0].strip()
-        if line == "[[record]]":
-            cur = {}
+        if line in ("[[record]]", "[[candidate]]"):
+            cur = {"kind": line.strip("[]")}
             recs.append(cur)
         elif cur is not None:
             m = re.match(r"(\w+)\s*=\s*(.+)", line)
@@ -45,7 +48,8 @@ def main():
         if p.returncode != 0 or f"SCA({n}; {t}, {v})" not in p.stdout:
             print(f"FAIL record t={t} v={v}: {p.stdout.strip()}")
             ok = False
-    print(f"gate: {len(recs)} records checked (n < previous, array verified)")
+    nrec = sum(1 for r in recs if r["kind"] == "record")
+    print(f"gate: {nrec} records and {len(recs) - nrec} candidates checked (n < previous, array verified)")
     sys.exit(0 if ok else 1)
 
 

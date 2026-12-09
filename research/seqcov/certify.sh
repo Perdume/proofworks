@@ -46,7 +46,7 @@ if [ "$CASES" = all ]; then CASES=$(awk -F'\t' '$1 !~ /^#/ && $1 != "case" && $6
 for c in $CASES; do
   line=$(awk -v c="$c" '$1==c' "$HERE/certs/caseB.tsv")
   [ -n "$line" ] || { echo "case $c is not in certs/caseB.tsv"; exit 1; }
-  read -r _ ncubes cnf_want cubes_want <<< "$line"
+  read -r _ ncubes cnf_want cubes_want _rest <<< "$line"
   i=${c%_*}; j=${c#*_}
   python3 "$HERE/sca_cnf.py" 9 11 --tight "$i" "$j" --tight-first -o "$W/b_$c.cnf" 2>/dev/null
   python3 "$HERE/case_b_cubes.py" "$W/b_$c.cnf.map" "$i" "$j" "$W/b_$c.cubes" 2>/dev/null

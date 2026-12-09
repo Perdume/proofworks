@@ -19,6 +19,7 @@ Search, certificate and bound tooling behind `crates/seqcov` and the question
 | `collect_solutions.py`, `analyze.py` | sample 10-event 9-row arrays; pair splits and triple patterns |
 | `bounds.tsv` | published lower and upper bounds for t = 3 (v <= 90) and t = 4 (v <= 40), sources, check date |
 | `catalog.log`, `catalog_summary.txt` | annealing runs that produced `crates/seqcov/catalog/t3/` |
+| `records.log` | annealing one row below the Chee et al. 2013 bounds (v = 16..40); the arrays found are `[[candidate]]` entries in `crates/seqcov/records.toml` |
 
 ## Reproduce
 
@@ -36,4 +37,8 @@ python3 research/seqcov/sca_cnf.py 9 11 --tight 3 7 --tight-first -o /tmp/b_3_7.
 python3 research/seqcov/case_b_cubes.py /tmp/b_3_7.cnf.map 3 7 /tmp/b_3_7.cubes
 for k in $(seq 1 28); do echo "/tmp/b_3_7.cnf /tmp/b_3_7.cubes $k"; done > /tmp/jobs
 research/seqcov/run_cubes.sh /tmp/jobs /tmp/log 4 3600 /tmp
+
+# one row below the published bound, e.g. SCA(11; 3, 18)
+SCA_WRITE_BEST=1 /tmp/anneal 11 18 300 1 1.0 /tmp/v18.rows
+python3 crates/seqcov/tools/verify_sca.py /tmp/v18.rows
 ```

@@ -1,6 +1,6 @@
 # Arrays smaller than the best published upper bound (research/seqcov/bounds.tsv).
 #
-# Each [[record]] must have n < previous (the cited bound) and an array that
+# Each [[record]] and [[candidate]] must have n < previous (the cited bound) and an array that
 # passes tools/verify_sca.py; tools/check_records.py enforces both, and
 # tools/check_catalog.py fails when a stored array beats a bound without an
 # entry here.
@@ -13,9 +13,76 @@
 #   source = "where the previous bound is published"
 #   array = "catalog/t3/v17.sca"
 #
-# Status (2026-12-09): no entries. Every stored array matches the best bound
-# in Chee et al. 2013 (t = 3, 3 <= v <= 30; t = 4, v <= 6) or is larger.
-# Simulated annealing one row below those bounds (research/seqcov/RESULTS.md,
-# "Upper bounds") did not reach full coverage. The table of Torres-Jimenez et
-# al. 2022 could not be read (paywalled), so a smaller array would first have
-# to be compared with it.
+# Status (2026-12-09): no [[record]] entries; 8 [[candidate]] entries.
+# A candidate is one row below the best bound in Chee, Colbourn, Horsley, Zhou
+# 2013 (SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1, best column) and
+# passes both verifiers, but it has not been compared with the table of
+# Torres-Jimenez, Ramirez-Acuna, Acevedo-Juarez, Avila-George 2022 (Expert
+# Syst. Appl. 118022), which we could not read (paywalled). That paper reports
+# new upper bounds for sequence covering arrays and may already have these or
+# smaller sizes, so none of them is called a record. Found by
+# research/seqcov/sca_anneal.cpp, seed 1 (log: research/seqcov/records.log).
+
+[[candidate]]
+t = 3
+v = 18
+n = 11
+previous = 12
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t3/v18.sca"
+
+[[candidate]]
+t = 3
+v = 19
+n = 11
+previous = 12
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t3/v19.sca"
+
+[[candidate]]
+t = 3
+v = 23
+n = 12
+previous = 13
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t3/v23.sca"
+
+[[candidate]]
+t = 3
+v = 24
+n = 12
+previous = 13
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t3/v24.sca"
+
+[[candidate]]
+t = 3
+v = 25
+n = 13
+previous = 14
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t3/v25.sca"
+
+[[candidate]]
+t = 3
+v = 26
+n = 13
+previous = 14
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t3/v26.sca"
+
+[[candidate]]
+t = 3
+v = 27
+n = 13
+previous = 14
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t3/v27.sca"
+
+[[candidate]]
+t = 3
+v = 28
+n = 13
+previous = 14
+source = "Chee et al. 2013, SIAM J. Discrete Math. 27(4):1844-1861, Table 5.1 (checked 2026-12-09); Torres-Jimenez et al. 2022 not read"
+array = "catalog/t3/v28.sca"

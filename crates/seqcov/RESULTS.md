@@ -110,12 +110,37 @@ this split.
 `research/seqcov/sca_anneal.cpp` (insertion moves, Metropolis, periodic reheats)
 reaches the best size in Chee et al. 2013 Table 5.1 for every t = 3,
 3 <= v <= 30 except v = 16 (11 rows, published 10). Those arrays are the catalog
-(`catalog/t3/`). One row below the published bound:
+(`catalog/t3/`). One row below the published bound (`SCA_WRITE_BEST=1
+research/seqcov/anneal N v SECONDS SEED 1.0 OUT`, log in
+[`research/seqcov/records.log`](../../research/seqcov/records.log)):
 
-Results are added at the end of the thread run.
+| v | Chee et al. 2013 | tried | result | time to full coverage |
+|---|---|---|---|---|
+| 17 | 11 | 10 | not reached: best 16 and 10 uncovered triples (seeds 1, 2, 300 s each) | - |
+| 18 | 12 | 11 | **SCA(11; 3, 18)**, seeds 1 and 2 | 103 s, 13 s |
+| 19 | 12 | 11 | **SCA(11; 3, 19)** | 277 s |
+| 20 | 12 | 11 | not reached: 6 uncovered (seeds 1, 2) | - |
+| 23 | 13 | 12 | **SCA(12; 3, 23)** | 40 s |
+| 24 | 13 | 12 | **SCA(12; 3, 24)** | 221 s |
+| 25 | 14 | 12 | not reached: 2 uncovered (seeds 1, 2) | - |
+| 25 | 14 | 13 | **SCA(13; 3, 25)** | 18 s |
+| 26 | 14 | 13 | **SCA(13; 3, 26)** | 12 s |
+| 27 | 14 | 13 | **SCA(13; 3, 27)** | 45 s |
+| 28 | 14 | 13 | **SCA(13; 3, 28)** | 294 s |
+| 29 | 14 | 13 | not reached: 6 and 7 uncovered (seeds 1, 2) | - |
+V16_V40_ROWS
+Each array found is stored in `catalog/t3/v<v>.sca`, passes `seqcov verify` and
+the independent `tools/verify_sca.py` (`make verify` runs both), and is a
+`[[candidate]]` in [`records.toml`](records.toml). Re-check one with
+`python3 tools/verify_sca.py catalog/t3/v18.sca`.
 
-None of these is a record claim: the table of Torres-Jimenez et al. 2022 could
-not be read (paywalled), see `bounds.tsv`.
+None of these is a record claim. Torres-Jimenez, Ramirez-Acuna, Acevedo-Juarez
+and Avila-George 2022 ("New upper bounds for sequence covering arrays using a
+3-stage approach", Expert Syst. Appl. 207:118022) improved published SCA upper
+bounds, and its table could not be read (paywalled; a web search on 2026-12-09
+found no open copy and no later paper quoting its t = 3 values). It may already
+list these sizes or smaller ones. Comparing with that table is the one step
+between these candidates and a record.
 
 For comparison, the NIST construction quoted by Brain et al. (Kuhn et al.) uses
 14 rows at v = 10, 16 at v = 12 and 22 at v = 20; `seqcov gen` with no catalog

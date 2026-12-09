@@ -6,7 +6,7 @@
 For each array (header '# SCA(N; t, v)'): N must not be below the lower
 bound; an array marked '# exact' must have N equal to a proved value (exact
 = yes in BOUNDS); an array below the best published upper bound must be a
-[[record]] in RECORDS. Prints how each size compares. Exit 0 when all hold.
+[[record]] or [[candidate]] in RECORDS. Prints how each size compares. Exit 0 when all hold.
 """
 import re
 import sys
@@ -26,7 +26,7 @@ def main():
     cur = {}
     for line in open(records_path):
         line = line.split("#", 1)[0].strip()
-        if line == "[[record]]":
+        if line in ("[[record]]", "[[candidate]]"):
             cur = {}
         m = re.match(r"(\w+)\s*=\s*(.+)", line)
         if m:
@@ -56,7 +56,8 @@ def main():
         if n < up:
             tally["below"] += 1
             if (t, v) not in recorded:
-                print(f"FAIL {path}: {n} rows beats the published {up} but is not in records.toml")
+                print(f"FAIL {path}: {n} rows beats the published {up} but is not in records.toml "
+                      "([[record]] or [[candidate]])")
                 ok = False
         elif n == up:
             tally["equal"] += 1
@@ -64,7 +65,7 @@ def main():
             tally["above"] += 1
             print(f"note {path}: {n} rows, best published {up}")
     print(f"gate: {len(arrays)} stored arrays vs bounds.tsv: {tally['equal']} equal the best published size, "
-          f"{tally['below']} below (records), {tally['above']} above, {tally['no bound']} without a published bound")
+          f"{tally['below']} below (in records.toml), {tally['above']} above, {tally['no bound']} without a published bound")
     sys.exit(0 if ok else 1)
 
 
