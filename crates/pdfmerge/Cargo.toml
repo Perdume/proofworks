@@ -1,0 +1,21 @@
+[package]
+name = "pdfmerge"
+version = "0.1.0"
+description = "Merge, split, reorder and turn PDF pages without uploading them: CLI and an offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/pdfmerge"
+publish = false
+keywords = ["pdf", "merge", "split", "offline", "korean"]
+categories = ["command-line-utilities", "text-processing"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+zipkit = { version = "0.1.0", path = "../zipkit" }

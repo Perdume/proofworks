@@ -1,0 +1,8 @@
+{
+  "name": "emailguard-oracle",
+  "private": true,
+  "description": "validator.js isEmail, pinned",
+  "dependencies": {
+    "validator": "13.15.35"
+  }
+}

@@ -134,3 +134,37 @@ CA(157;3,100,3) and CA(127;3,20,4) (the best known size for that instance)
 in about a second, where greedy needs seconds for 695, and as a start it
 moved the benchmark (u3-20-4 172 -> 127, u4-10-3 170 -> 159, u4-15-3
 255 -> 237).
+
+## 8. Records at strength 2: extension chains (`extend2.rs`)
+
+The strength-3 and 4 jumps are real (section 6), but at strength 2 many
+table entries sit at the k of a construction (products of PCAs,
+projection) and the next few k simply inherit the next entry's size. A
+published array often takes another column at the same size: the tabu step
+finds a new column that leaves nothing uncovered. Chaining `extend2` from
+every strength-2 array in the table (303 starts, targets for the next 60
+columns, stopped once a step drifts above the table) gave 13 arrays below
+the best known sizes, listed in `crates/covarr/records.toml` with
+certificates in `crates/covarr/catalog/records/` (both verifiers, and a
+Lean kernel proof each in `lean/Covarr/Catalog/`):
+
+| array | best known | start (living table) |
+|---|---|---|
+| CA(36;2,69,4) | 37 | CA(36;2,66,4) |
+| CA(37;2,73,4) | 38 | CA(37;2,72,4) |
+| CA(53;2,55,5) | 54 | CA(53;2,54,5) |
+| CA(54;2,57,5) | 55 | CA(53;2,54,5) |
+| CA(58;2,79,5) | 59 | CA(58;2,77,5) |
+| CA(59;2,85,5) | 60 | CA(58;2,77,5) |
+| CA(73;2,324,5) | 75 | CA(73;2,312,5), 12 columns at 73 rows |
+| CA(74;2,330,5) | 75 | CA(73;2,312,5) |
+| CA(119;2,112,7) | 121 | CA(117;2,111,7) |
+| CA(120;2,113,7) | 121 | CA(117;2,111,7) |
+| CA(261;2,20,14) | 272 | CA(246;2,18,14) |
+| CA(426;2,22,18) | 442 | CA(360;2,21,18), then the reducer (4e7 moves) |
+| CA(464;2,23,18) | 482 | CA(360;2,21,18), then the reducer |
+
+Every row of the table is the strongest entry for its size: a CA(N; 2, k, v)
+also gives every smaller k, so CA(73;2,324,5) improves k = 313..324 from 75
+to 73 and CA(74;2,330,5) k = 325..330 to 74. The chains are still running
+on the larger starts; new entries go to follow-up pull requests.
