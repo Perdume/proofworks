@@ -1,0 +1,23 @@
+# Times lockkit's key stretching in WebAssembly (research only, not a workspace
+# member: the engine forbids unsafe code, and a wasm export needs `no_mangle`).
+# Built and run by `make -C crates/lockkit wasm-speed` (Node 22).
+[package]
+name = "lockkit-wasmbench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+lockkit = { path = "../../../crates/lockkit", default-features = false }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = true
+panic = "abort"
+
+[workspace]
