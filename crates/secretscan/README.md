@@ -30,7 +30,7 @@ assert_eq!(restore(&tokens.text, &tokens.map).text, log);
 |---|---|---|
 | `Valid` | the format's own check holds: a checksum matches, the key's numbers fit together, the Bech32/CRC-24 checksum is right | yes |
 | `Unverifiable` | the shape is right but the format has nothing to check offline (most providers), the key is encrypted, the token is cut off, or it is one character away from a valid one | yes |
-| `Invalid` | the check fails, or it is a placeholder or a documented example (`xxxx…`, `****`, `your-api-key`, `…EXAMPLE`, the Stripe docs key, the jwt.io sample) | no (`MaskOptions::mask_invalid`) |
+| `Invalid` | the check fails, or it is a placeholder or a documented example (`xxxx…`, `****`, `your-api-key`, `…EXAMPLE`, the Stripe docs key, the jwt.io sample), a password that is a docs word or a published default (`password`, `secret`, `changeme`, `guest`, `changeit`, …), or a URL password equal to its user name (`postgres:postgres`) | no (`MaskOptions::mask_invalid`) |
 
 A GitHub or npm token whose checksum fails but would hold after changing one
 character is `Unverifiable` (`one-edit`), not `Invalid`: a real token with a
@@ -84,7 +84,7 @@ list in `src/tokens.rs` (and, for a nicer preview, in `PREFIXES` in
 | gate | result |
 |---|---|
 | recall | 31,075 / 31,075 generated secrets in 44 formats, inside 16 log, config, JSON, YAML, shell and multi-line contexts; every checksum and key-math format comes out Valid (RSA 512-2048, DSA, PGP, age, GitHub, npm) |
-| false Valid | 0 of 220,000 random look-alikes (`ghp_`, `npm_`, age); 0 of 20,000 one-character edits of real tokens and keys; 20 documented examples and placeholders all Invalid |
+| false Valid | 0 of 220,000 random look-alikes (`ghp_`, `npm_`, age); 0 of 20,000 one-character edits of real tokens and keys; 27 documented examples and placeholders all Invalid (including `postgres://user:password@localhost`) |
 | ordinary text | 0 findings in 50,000 log lines full of hashes, SHAs, UUIDs, base64 images, digests, k8s manifests, code and certificates (ceilings in `tests/data/fp-limits.tsv`); detect-secrets-style entropy rules flag 23,847 of them |
 | round trip | `restore(mask(x)) == x` on 100,000 documents in all modes, also after tokens are rewritten as `[GITHUB TOKEN 1]`, `\[GITHUB_TOKEN_1\]`, `［GITHUB_TOKEN_1］` or bare `GITHUB_TOKEN_1`; a million in `verify-full` |
 | reference agreement | 1,440 values from CPython `zlib`, the RFC 4880 CRC-24 routine, every BIP-173/350 test vector, CPython integers (190 bignum operations), CPython `base64` and pymacaroons 0.13.0 PyPI macaroons: 0 mismatches |

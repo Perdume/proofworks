@@ -141,8 +141,15 @@ fn urls(b: &[u8], out: &mut Vec<Cand>) {
         } else {
             Kind::UrlPassword
         };
+        let user = &b[a..colon];
+        let same = !user.is_empty() && user.eq_ignore_ascii_case(pw);
         let (verdict, code, why) = match placeholder(pw) {
             Some(w) => (Verdict::Invalid, "placeholder", String::from(w)),
+            None if same => (
+                Verdict::Invalid,
+                "placeholder",
+                String::from("사용자 이름과 같은 비밀번호 (postgres:postgres 같은 기본값·예시)"),
+            ),
             None if db => (
                 Verdict::Unverifiable,
                 "url",
