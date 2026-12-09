@@ -307,6 +307,9 @@ JSON_CASES = [
     ("kanon", ["--json", "--qi", NASTY + ":keep", "{f:\"" + NASTY.replace('"', '""') + "\"\n\"" + NASTY.replace('"', '""') + "\n}"]),
     ("kanon", ["--json", "--qi", "나이:age,성별:keep,주소:region,진료일:date", "--sensitive", "진단", "--id", "번호",
                "--l", "2", "{r:crates/kanon/tests/data/people300.csv}"]),
+    ("composespec", ["config", "--json", "-f", "{f:services:\n  web:\n    image: " + json.dumps(NASTY) +
+                     "\n    environment: [" + json.dumps("X=${UNSET_" + "CLI}") + "]\n    deploy: {mode: global}\n}"]),
+    ("composespec", ["config", "--json", "-f", "{f:" + NASTY + "}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

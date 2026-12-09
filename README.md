@@ -194,6 +194,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [cronspec](crates/cronspec) | cronie·Kubernetes·Quartz·GitHub Actions·EventBridge 방언별 cron 엔진·린트 |
 | [datefmt](crates/datefmt) | 날짜 형식 문자열을 java.time·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP strftime·moment·Day.js·Go·PHP `date()`·PostgreSQL `to_char`·MySQL `DATE_FORMAT`·.NET이 읽는 그대로 풀이·렌더링(15개 라이브러리 실제 출력 60만 건과 바이트 일치)·방언 간 번역·함정 린트(`YYYY`, `DD`, `mm`, `%G`, `%s`, moment `dd`, PostgreSQL `HH`, MySQL `%M`, Go `2006-01-02`) |
 | [dockerguard](crates/dockerguard) | buildkit과 바이트 단위로 같은 Dockerfile 파서 + 스캐너 오독 린터 |
+| [composespec](crates/composespec) | Docker 없이 `docker compose config`와 바이트 단위로 같은 결과: 보간·.env/env_file 우선순위·다중 파일 병합(!reset/!override)·extends·프로필·Swarm 전용 속성 경고, 변수 출처 추적(docker compose v5.8.1 실행 4,627건과 일치) |
 | [hclguard](crates/hclguard) | Terraform(hashicorp/hcl v2)과 같은 HCL 파서 + 스캐너 불일치 린터 |
 | [k8squantity](crates/k8squantity) | Kubernetes resource.Quantity를 apimachinery와 비트 단위로 재현(+ [C ABI/WASM](crates/k8squantity-ffi)) |
 | [patchguard](crates/patchguard) | 모호한 hunk를 거부하는 unified diff 적용기 + 유일 위치 diff 생성기 |
