@@ -10,6 +10,7 @@ pub mod matrix;
 pub mod repo;
 pub mod robots;
 pub mod schedule;
+pub mod text;
 pub mod url;
 
 /// Every tool, in registration order (the order of `tools/list`).
@@ -23,5 +24,6 @@ pub fn all() -> Vec<Tool> {
     tools.extend(cors::tools());
     tools.extend(dates::tools());
     tools.extend(url::tools());
+    tools.extend(text::tools());
     tools
 }

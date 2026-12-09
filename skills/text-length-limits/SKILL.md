@@ -30,8 +30,15 @@ A reader sees 4 characters, JavaScript says 11, Python 8, a UTF-8 byte limit see
 
 ## Tools, in order of preference
 
-1. **An MCP tool for text length.** None yet: the devfacts server has no text tool (a
-   `text_measure` tool is planned). If `devfacts tools` lists one, use it like the CLI.
+1. **MCP tool `text_measure`** of the proofkit server (`proofkit mcp`; the plugin registers
+   it), if it is connected: arguments `text`, `targets` (unit, platform or column names such
+   as `utf16`, `code_points`, `graphemes`, `x`, `sms`, `cp949`, `mysql_utf8mb4`,
+   `sqlserver_nvarchar`, or `{"target": ..., "limit": n}`), `limit` (for every target without
+   its own; an `sms` limit counts messages). It returns every unit, per target the length,
+   whether it fits and what the platform does when not (database error, refused character,
+   dropped trailing blanks), the cut as a byte, JavaScript and Python index, and the hidden
+   characters. Names that do not say a unit (`characters`, `varchar`) are refused with the
+   units they could mean: pick one, do not retry with a guess. Same engine as the CLI.
 2. **The `textmeasure` CLI.** One binary, no dependencies, Unicode 17.0 tables built in,
    checked against `Intl.Segmenter` (ICU 78), Python `wcwidth`, twitter-text, two SMS
    calculators, CPython's codecs, and inserts into MySQL, PostgreSQL, SQL Server and Oracle

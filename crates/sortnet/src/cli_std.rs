@@ -209,18 +209,10 @@ pub fn finding_json(rule: &str, severity: &str, message: &str) -> String {
 /// `findings` are [`finding_json`] objects. A report that already has an
 /// `input`, `ok` or `findings` field must not be passed here.
 pub fn json_line(input: &str, ok: bool, findings: &[String], report: &str) -> String {
-    let head = format!(
-        "{{\"input\":{},\"ok\":{ok},\"findings\":[{}]",
-        json_str(input),
-        findings.join(",")
-    );
+    let head = format!("{{\"input\":{},\"ok\":{ok},\"findings\":[{}]", json_str(input), findings.join(","));
     let body = report.trim();
     let rest = body.strip_prefix('{').map(str::trim_start).unwrap_or("}");
-    if rest.starts_with('}') {
-        format!("{head}}}")
-    } else {
-        format!("{head},{rest}")
-    }
+    if rest.starts_with('}') { format!("{head}}}") } else { format!("{head},{rest}") }
 }
 
 /// [`json_line`] for a run that turns several inputs into one result (a diff
@@ -228,20 +220,12 @@ pub fn json_line(input: &str, ok: bool, findings: &[String], report: &str) -> St
 pub fn json_line_all(inputs: &[String], ok: bool, findings: &[String], report: &str) -> String {
     let one = json_line("", ok, findings, report);
     let list: Vec<String> = inputs.iter().map(|i| json_str(i)).collect();
-    format!(
-        "{{\"input\":[{}]{}",
-        list.join(","),
-        &one["{\"input\":\"\"".len()..]
-    )
+    format!("{{\"input\":[{}]{}", list.join(","), &one["{\"input\":\"\"".len()..])
 }
 
 /// A finding with extra fields: `extra` is the inside of a JSON object
 /// (`"line":3,"file":"a.csv"`), appended after `message`.
 pub fn finding_with(rule: &str, severity: &str, message: &str, extra: &str) -> String {
     let f = finding_json(rule, severity, message);
-    if extra.trim().is_empty() {
-        f
-    } else {
-        format!("{},{extra}}}", &f[..f.len() - 1])
-    }
+    if extra.trim().is_empty() { f } else { format!("{},{extra}}}", &f[..f.len() - 1]) }
 }
