@@ -9,7 +9,12 @@ use gitconfig::edit::{self, EditError, ValuePattern};
 use gitconfig::value::{self, BoolOrInt};
 use gitconfig::{Dialect, color, lint};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
+gitconfig - read, check and edit git config files byte for byte like git
+
 usage: gitconfig [--git244] <command> FILE [args]
 
   list [-z] [--includes] [--show-origin] FILE
@@ -54,9 +59,20 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    portability notes and missing include
                                    files); --files lists the files instead
 
-  --git244   read as git <= 2.44 does: its value whitespace rules,
-             and no #rgb colors (default: current git)
+options:
+  --git244       read as git <= 2.44 does: its value whitespace rules,
+                 and no #rgb colors (default: current git)
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: as git config --file: 0 success, 1 key not found (get) or lint
+findings, 3 or 128 a file git refuses; 2 usage error
 ";
+
+/// Wrong arguments for a command: exit 2 (git itself uses 129).
+fn bad_args(cmd: &str) -> ExitCode {
+    cli::usage_error(format_args!("wrong arguments for '{cmd}'"))
+}
 
 fn die(msg: &str, code: u8) -> ExitCode {
     eprintln!("{msg}");
@@ -188,10 +204,9 @@ fn format_typed(
                 ))
             })
         }
-        other => Err(Bad::Died(die(
-            &format!("error: unsupported type {other}"),
-            129,
-        ))),
+        other => cli::usage_error(format_args!(
+            "unsupported type '{other}' (want bool, int, bool-or-int or color)"
+        )),
     }
 }
 
@@ -379,15 +394,16 @@ fn list_includes(path: &str, dialect: Dialect, nul: bool, origin: bool) -> ExitC
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let dialect = if take_flag(&mut args, "--git244") {
         Dialect::Git244
     } else {
         Dialect::Git245
     };
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        print!("{USAGE}");
-        return ExitCode::SUCCESS;
+    if args.is_empty() {
+        eprint!("{USAGE}");
+        return ExitCode::from(2);
     }
     let cmd = args.remove(0);
     let mut stdout = std::io::stdout().lock();
@@ -397,7 +413,7 @@ fn main() -> ExitCode {
             let includes = take_flag(&mut args, "--includes");
             let origin = take_flag(&mut args, "--show-origin");
             let [path] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             if includes {
                 return list_includes(path, dialect, nul, origin);
@@ -434,7 +450,7 @@ fn main() -> ExitCode {
             let ty = take_opt(&mut args, "--type");
             let all = take_flag(&mut args, "--all");
             let [path, key] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             let input = match read(path) {
                 Ok(b) => b.unwrap_or_default(),
@@ -497,7 +513,7 @@ fn main() -> ExitCode {
         "remote-url" => {
             let push = take_flag(&mut args, "--push");
             let [path, name] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             remote_url(path, name, push, dialect)
         }
@@ -505,7 +521,7 @@ fn main() -> ExitCode {
             let ty = take_opt(&mut args, "--type");
             let nul = take_flag(&mut args, "-z");
             let [path, name, url] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             get_urlmatch(path, name, url, ty.as_deref(), nul, dialect)
         }
@@ -515,7 +531,7 @@ fn main() -> ExitCode {
             let (path, key, val) = match (&args[..], needs_value) {
                 ([p, k, v], true) => (p, k, Some(v.as_bytes())),
                 ([p, k], false) => (p, k, None),
-                _ => return die(USAGE, 129),
+                _ => return bad_args(&cmd),
             };
             let input = match read(path) {
                 Ok(b) => b,
@@ -540,7 +556,7 @@ fn main() -> ExitCode {
             let input = match args.first().map(|p| read(p)) {
                 Some(Ok(b)) => b,
                 Some(Err(c)) => return c,
-                None => return die(USAGE, 129),
+                None => return bad_args(&cmd),
             };
             let res = match (&args[..], scanner) {
                 ([_, old, new], true) if cmd == "rename-section" => {
@@ -555,7 +571,7 @@ fn main() -> ExitCode {
                 ([_, name], false) if cmd == "remove-section" => {
                     edit::remove_section_parsed(input.as_deref(), name)
                 }
-                _ => return die(USAGE, 129),
+                _ => return bad_args(&cmd),
             };
             match res {
                 Ok(out) => match write_atomic(&args[0], &out) {
@@ -567,7 +583,7 @@ fn main() -> ExitCode {
         }
         "canonical" => {
             let [path] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             let input = match read(path) {
                 Ok(b) => b.unwrap_or_default(),
@@ -593,7 +609,7 @@ fn main() -> ExitCode {
                 rest => (false, rest),
             };
             let [path] = rest else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             let input = match read(path) {
                 Ok(b) => b.unwrap_or_default(),
@@ -635,7 +651,7 @@ fn main() -> ExitCode {
         }
         "lint" => {
             if args.is_empty() {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             }
             let mut status = 0u8;
             for path in &args {
@@ -673,7 +689,7 @@ fn main() -> ExitCode {
             ExitCode::from(status)
         }
         "doctor" => doctor(args, dialect),
-        _ => die(USAGE, 129),
+        _ => cli::usage_error(format_args!("unknown command '{cmd}'")),
     }
 }
 
@@ -952,7 +968,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
     let all = take_flag(&mut args, "--all");
     let list_files = take_flag(&mut args, "--files");
     if !args.is_empty() {
-        return die(USAGE, 129);
+        return bad_args("doctor");
     }
     let mut env = match StdEnv::from_process() {
         Ok(e) => e,
