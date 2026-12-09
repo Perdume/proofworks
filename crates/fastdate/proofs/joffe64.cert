@@ -1,0 +1,35 @@
+# fastdate proof certificate (format 1). Regenerate: fastdate gen-cert; check: fastdate check-cert FILE
+# Claim: civil_from_days(d) is the proleptic Gregorian date of d for every d in [min_days, max_days],
+# days_from_civil inverts it there, and both neighbours of the interval are counterexamples.
+# Method: PROOF.md section 2. rev = d_shift - d = 146097*q + p; (A,B,C) = (cen-4q, hi-400q, ypt) is constant
+# on each piece (p, q_lo..=q_hi); pieces_sha256 hashes the 44-byte records of all pieces in (p, q) order.
+format = 1
+algorithm = joffe64 (https://benjoffe.com/fast-date-64, x64 constants)
+eras = 4726498270
+c1 = 505054698555331
+c2 = 50504432782230121
+c3 = 8619973866219416
+ypt_mul = 782432
+bump_lim = 126464
+shift_lo = 191360
+shift_hi = 977792
+d_shift = 690527217032721
+y_shift = 1890599307999
+r1 = 13357
+e2 = 317
+min_days = -690527216974164
+max_days = 690527217032721
+min_date = -1890599303900-03-01
+max_date = 1890599308000-02-29
+days = 1381054434006886
+rev_max = 1381054434006885
+q_max = 9452996529
+side_conditions = ok
+pieces = 2002962
+pieces_sha256 = cda8157341420099f302b4a2b6c955b71b1741650851719d0fbe70a31a81e4c6
+mismatches = 0
+roundtrip_failures_at_piece_ends = 0
+inverse_eras = [-4726498260, -4726498259, 4, 4726498268, 4726498269]
+inverse_failures = 0
+below_min = -690527216974165 gives -1890599303900-02-29 calendar -1890599303900-02-28
+above_max = 690527217032722 gives 853526005011-10-22 calendar 1890599308000-03-01
