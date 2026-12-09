@@ -244,6 +244,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
 | [wdiff](crates/wdiff) | 한국어 문서 비교 엔진: 계약서·규정 두 판에서 바뀐 곳을 어절·글자 단위로 짚고(`30일 → 60일`, `9,400,000원 → 9,900,000원`) 금액·날짜·기간·비율·조항 번호 변경을 따로 표시. 문단 patience 정렬 → 어절 Myers → 글자 차이, 옮긴 문단(번호 바뀐 조항 포함), 띄어쓰기·숫자 표기만 바뀐 곳 거르기. 100쪽 25 ms |
 | [sheetdiff](crates/sheetdiff) | **엑셀 비교**: 명단·재고·정산 파일의 옛 판과 새 판에서 추가된 줄, 삭제된 줄, 바뀐 칸을 찾아 색칠한 .xlsx 보고서로 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)) + CLI. 키 열 추천, 머리글 행·열 순서 맞추기, CSV(CP949)와 엑셀 섞어 비교 |
+| [doccompare](crates/doccompare) | **문서 비교**: 계약서·규정·보도자료의 옛 판과 새 판(워드 .docx, 한글 .hwp·.hwpx, ODT, TXT, 붙여넣은 글을 섞어도 됨)에서 바뀐 곳을 낱말·글자 단위로 짚고, 금액·날짜·기간·비율·조항 번호 변경을 맨 위에 모아 "제5조(대금 지급) · 표 1 · 2행 3열"처럼 위치와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/doccompare/dist/doccompare.html)) + CLI. 나란히·한 줄 보기, 옮긴 문단, 변경 추적 수락·거부, 인쇄용 보고서·CSV. `wdiff`·`doctext`·`hwp5read`·`zipkit`·`hanenc` 묶음 |
 | [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
 | [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
 | [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
@@ -281,6 +282,10 @@ AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`]
 #### 엑셀 두 판 비교
 
 명단·재고·정산 파일이 고쳐져 돌아왔을 때 [`apps/sheetdiff/dist/sheetdiff.html`](apps/sheetdiff/dist/sheetdiff.html)을 내려받아 더블클릭하고 옛 판과 새 판을 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 사번·학번·주문번호처럼 줄마다 다른 열을 찾아 짝지을 열로 추천하고(없으면 줄 순서로 비교), 열 순서가 다르거나 `연락처`가 `전화번호`로 바뀌어도 같은 열로 맞춘다. 화면에는 추가(초록)·삭제(빨강)·바뀐 칸(노랑, 이전 값 함께)이 개수와 함께 나오고, **비교 보고서 받기**를 누르면 새 판에 바뀐 곳을 칠한 엑셀 파일이 저장된다. 한쪽이 옛 한글 CSV(CP949)여도 된다. 명령줄에서는 `sheetdiff 옛판.xlsx 새판.xlsx --xlsx 보고서.xlsx`.
+
+#### 계약서 두 판 비교
+
+수정된 계약서·규정을 받았을 때 [`apps/doccompare/dist/doccompare.html`](apps/doccompare/dist/doccompare.html)을 내려받아 더블클릭하고 옛 판과 새 판 파일을 끌어다 놓는다(워드와 한글을 섞어도 되고, PDF의 글은 복사해 붙여넣는다). 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 화면은 "바뀐 곳 16곳, 그중 꼭 확인할 곳 12곳"처럼 결론부터 보여 주고, `9,400,000원 → 9,900,000원`, `30일 → 14일` 같은 금액·날짜·기간·비율·조항 번호 변경을 따로 모은다. 문서는 나란히 또는 한 줄로 보고 **다음**으로 바뀐 곳을 차례로 짚으며, 표 안의 변경은 "표 1 · 2행 3열"로, 옮긴 문단은 "이동"으로 나온다. 인쇄용 보고서(HTML)와 엑셀용 목록(CSV)으로 받는다. 명령줄에서는 `doccompare 계약서_1차.docx 계약서_수정.hwp`, `doccompare report 옛.hwpx 새.docx -o 보고서.html`.
 
 #### 생기부 글자수와 기재 금지 사항 점검
 
