@@ -1,0 +1,746 @@
+buildkit/testfiles/ADD-COPY-with-JSON.Dockerfile	H:15abd5a3
+buildkit/testfiles/args.Dockerfile	H:07584951
+buildkit/testfiles/brimstone-consuldock.Dockerfile	H:daabb853
+buildkit/testfiles/brimstone-docker-consul.Dockerfile	H:a7e317fb
+buildkit/testfiles/continue-at-eof.Dockerfile	H:aa202584
+buildkit/testfiles/continueIndent.Dockerfile	H:6dcc142e
+buildkit/testfiles/cpuguy83-nagios.Dockerfile	H:786316f7
+buildkit/testfiles/docker.Dockerfile	H:2cd4e184
+buildkit/testfiles/env.Dockerfile	H:9ac2029b
+buildkit/testfiles/escape-after-comment.Dockerfile	H:af8faf2b
+buildkit/testfiles/escape-nonewline.Dockerfile	H:75c00d12
+buildkit/testfiles/escape-with-syntax.Dockerfile	H:d5c748d4
+buildkit/testfiles/escape.Dockerfile	H:64e50310
+buildkit/testfiles/escapes.Dockerfile	H:9c42bbc1
+buildkit/testfiles/flags.Dockerfile	H:0e1ffaa5
+buildkit/testfiles/health.Dockerfile	H:2abfaab7
+buildkit/testfiles/influxdb.Dockerfile	H:eb0a7bd9
+buildkit/testfiles/jeztah-invalid-json-json-inside-string-double.Dockerfile	H:6b214527
+buildkit/testfiles/jeztah-invalid-json-json-inside-string.Dockerfile	H:22dfd559
+buildkit/testfiles/jeztah-invalid-json-single-quotes.Dockerfile	H:1be9cd49
+buildkit/testfiles/jeztah-invalid-json-unterminated-bracket.Dockerfile	H:34651851
+buildkit/testfiles/jeztah-invalid-json-unterminated-string.Dockerfile	H:cc92b24d
+buildkit/testfiles/json.Dockerfile	H:b71fa0ba
+buildkit/testfiles/kartar-entrypoint-oddities.Dockerfile	H:11bfd7e6
+buildkit/testfiles/lk4d4-the-edge-case-generator.Dockerfile	H:3ddf7b61
+buildkit/testfiles/mail.Dockerfile	H:4acdf268
+buildkit/testfiles/multiple-volumes.Dockerfile	H:8112c7a4
+buildkit/testfiles/mumble.Dockerfile	H:25ef67b4
+buildkit/testfiles/negative-empty_dockerfile.Dockerfile	H:48745b60
+buildkit/testfiles/negative-env_no_value.Dockerfile	H:3b56cbae
+buildkit/testfiles/negative-only_comments.Dockerfile	H:76ddbf88
+buildkit/testfiles/negative-shykes-nested-json.Dockerfile	H:2a9e9b0b
+buildkit/testfiles/nginx.Dockerfile	H:2bfa482e
+buildkit/testfiles/tf2.Dockerfile	H:03ba1b04
+buildkit/testfiles/trailing-backslash.Dockerfile	H:4f02eeb8
+buildkit/testfiles/unset.Dockerfile	H:bc68a2cf
+buildkit/testfiles/weechat.Dockerfile	H:95753d12
+buildkit/testfiles/znc.Dockerfile	H:27156e92
+bypass/bypass-custom-delim.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine:3.20" f:[] j:0 s:1 e:1 c:[] a:["alpine:3.20"] h:[]},{v:"RUN" o:"RUN apk add --no-cache curl" f:[] j:0 s:2 e:2 c:[] a:["apk add --no-cache curl"] h:[]},{v:"RUN" o:"RUN <<END" f:[] j:0 s:3 e:7 c:[] a:["<<END"] h:[<"END" 0 1 0 "echo \x22setting up\x22\x0aUSER 1000\x0aecho \x22done\x22\x0a">]},{v:"CMD" o:"CMD [\x22/bin/sh\x22]" f:[] j:1 s:8 e:8 c:[] a:["/bin/sh"] h:[]}]
+bypass/bypass-dash-heredoc.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine:3.20" f:[] j:0 s:1 e:1 c:[] a:["alpine:3.20"] h:[]},{v:"RUN" o:"RUN apk add --no-cache curl" f:[] j:0 s:2 e:2 c:[] a:["apk add --no-cache curl"] h:[]},{v:"RUN" o:"RUN <<-EOF" f:[] j:0 s:3 e:7 c:[] a:["<<-EOF"] h:[<"EOF" 0 1 1 "\x09echo setup\x0a\x09USER 1000\x0a\x09echo done\x0a">]},{v:"CMD" o:"CMD [\x22/bin/sh\x22]" f:[] j:1 s:8 e:8 c:[] a:["/bin/sh"] h:[]}]
+bypass/safe-default-EOF.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine:3.20" f:[] j:0 s:1 e:1 c:[] a:["alpine:3.20"] h:[]},{v:"RUN" o:"RUN apk add --no-cache curl" f:[] j:0 s:2 e:2 c:[] a:["apk add --no-cache curl"] h:[]},{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:3 e:6 c:[] a:["<<EOF"] h:[<"EOF" 0 1 0 "echo \x22setting up\x22\x0aecho \x22done\x22\x0a">]},{v:"CMD" o:"CMD [\x22/bin/sh\x22]" f:[] j:1 s:7 e:7 c:[] a:["/bin/sh"] h:[]}]
+edge/arg-invalid-utf8.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"ARG" o:"ARG a\xff b\xc2" f:[] j:0 s:2 e:2 c:[] a:["a\xef\xbf\xbd","b\xef\xbf\xbd"] h:[]}]
+edge/bom-only.Dockerfile	ERR l:1-1 m:"file with no instructions"
+edge/comment-blank-keeps.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM x" f:[] j:0 s:4 e:4 c:["a","b"] a:["x"] h:[]}]
+edge/comment-ideographic.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:3 e:3 c:["\x80\x80# c"] a:["x"] h:[]}]
+edge/comment-indented.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:3 e:3 c:["# indented comment"] a:["x"] h:[]}]
+edge/comment-nbsp.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:3 e:3 c:["\xa0# nbsp comment"] a:["x"] h:[]}]
+edge/comment-reset.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM x" f:[] j:0 s:4 e:4 c:["b"] a:["x"] h:[]}]
+edge/cont-comment.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a   b" f:[] j:0 s:2 e:4 c:[] a:["a   b"] h:[]}]
+edge/cont-cr-mid.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a \x5c\x0d " f:[] j:0 s:2 e:2 c:[] a:["a \x5c"] h:[]},{v:"b" o:"b" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]}]
+edge/cont-double-backslash.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a \x5c\x5c" f:[] j:0 s:2 e:2 c:[] a:["a \x5c\x5c"] h:[]},{v:"RUN" o:"RUN b" f:[] j:0 s:3 e:3 c:[] a:["b"] h:[]}]
+edge/cont-empty.Dockerfile	OK esc:92 w:[(4 "Empty continuation line found in: RUN a   b")] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a   b" f:[] j:0 s:2 e:4 c:[] a:["a   b"] h:[]}]
+edge/cont-eof.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a " f:[] j:0 s:2 e:2 c:[] a:["a"] h:[]}]
+edge/cont-only-backslash.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:2 c:[] a:["a"] h:[]}]
+edge/cont-trailing-tab.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a b" f:[] j:0 s:2 e:3 c:[] a:["a b"] h:[]}]
+edge/cont-trailing-vt.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a \x5c\x0b" f:[] j:0 s:2 e:2 c:[] a:["a \x5c"] h:[]},{v:"b" o:"b" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]}]
+edge/cont-ws-only.Dockerfile	OK esc:92 w:[(4 "Empty continuation line found in: RUN a   b")] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a   b" f:[] j:0 s:2 e:4 c:[] a:["a   b"] h:[]}]
+edge/cr-only-lines.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a\x0dRUN x" f:[] j:0 s:1 e:1 c:[] a:["a","RUN","x"] h:[]}]
+edge/directive-after-blank.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:3 e:3 c:["escape=`"] a:["a"] h:[]},{v:"RUN" o:"RUN a `" f:[] j:0 s:4 e:4 c:[] a:["a `"] h:[]},{v:"b" o:"b" f:[] j:0 s:5 e:5 c:[] a:[""] h:[]}]
+edge/directive-bom.Dockerfile	OK esc:96 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:2 e:2 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a  b" f:[] j:0 s:3 e:4 c:[] a:["a  b"] h:[]}]
+edge/directive-crlf.Dockerfile	OK esc:96 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:2 e:2 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a  b" f:[] j:0 s:3 e:4 c:[] a:["a  b"] h:[]}]
+edge/directive-dup-syntax.Dockerfile	ERR l:1-1 m:"only one syntax parser directive can be used"
+edge/directive-key-space.Dockerfile	OK esc:96 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:2 e:2 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a  b" f:[] j:0 s:3 e:4 c:[] a:["a  b"] h:[]}]
+edge/directive-nbsp.Dockerfile	OK esc:96 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:2 e:2 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN a  b" f:[] j:0 s:3 e:4 c:[] a:["a  b"] h:[]}]
+edge/directive-unknown-then.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:3 e:3 c:["foo=bar","escape=`"] a:["a"] h:[]},{v:"RUN" o:"RUN a `" f:[] j:0 s:4 e:4 c:[] a:["a `"] h:[]},{v:"b" o:"b" f:[] j:0 s:5 e:5 c:[] a:[""] h:[]}]
+edge/directive-value-space.Dockerfile	ERR l:0-0 m:"invalid escape token ' ' does not match ` or \x5c"
+edge/directive-value-tabs.Dockerfile	ERR l:0-0 m:"invalid escape token '\x09' does not match ` or \x5c"
+edge/empty-file.Dockerfile	ERR l:0-0 m:"file with no instructions"
+edge/empty-instr.Dockerfile	OK esc:92 w:[] n:[{v:"" o:"" f:[] j:0 s:1 e:2 c:[] a:[""] h:[]}]
+edge/env-empty.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"ENV" o:"ENV" f:[] j:0 s:2 e:2 c:[] a:[] h:[]},{v:"LABEL" o:"LABEL" f:[] j:0 s:3 e:3 c:[] a:[] h:[]}]
+edge/env-noeq-unicode.Dockerfile	ERR l:2-2 m:"Syntax error - can't find = in \x22c\x5cu200bd\xef\xbf\xbd\x22. Must be of the form: name=value"
+edge/env-noeq.Dockerfile	ERR l:2-2 m:"Syntax error - can't find = in \x22c\x22. Must be of the form: name=value"
+edge/env-old-nbsp.Dockerfile	ERR l:2-2 m:"ENV must have two arguments"
+edge/env-quoted-eq.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"ENV" o:"ENV \x22a=b\x22 c=d" f:[] j:0 s:2 e:2 c:[] a:["\x22a","b\x22","=","c","d","="] h:[]}]
+edge/expose-ws.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"EXPOSE" o:"EXPOSE 80\x09443\x0b8080\x0c1\x0d2" f:[] j:0 s:2 e:2 c:[] a:["80","443","8080","1","2"] h:[]}]
+edge/flags-dashdash.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN --x -- --y z" f:["--x"] j:0 s:2 e:2 c:[] a:["--y z"] h:[]}]
+edge/flags-escape-end.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"COPY" o:"COPY --a=b" f:["--a=b"] j:0 s:2 e:2 c:[] a:[] h:[]}]
+edge/flags-escape.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"COPY" o:"COPY --a=b\x5c c d e" f:["--a=b c"] j:0 s:2 e:2 c:[] a:["d","e"] h:[]}]
+edge/flags-latin1.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"COPY" o:"COPY --chown=\xc3\xa9 a b" f:["--chown=\xc3\x83\xc2\xa9"] j:0 s:2 e:2 c:[] a:["a","b"] h:[]}]
+edge/flags-nbsp-split.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"COPY" o:"COPY --from=\xc3\xa0x a b" f:["--from=\xc3\x83"] j:0 s:2 e:2 c:[] a:["x","a","b"] h:[]}]
+edge/flags-only.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN --x --y" f:["--x","--y"] j:0 s:2 e:2 c:[] a:[] h:[]}]
+edge/flags-quotes.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN --mount=\x22type=cache, target=/x\x22 --x='a b' echo" f:["--mount=type=cache, target=/x","--x=a b"] j:0 s:2 e:2 c:[] a:["echo"] h:[]}]
+edge/healthcheck-nbsp.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"HEALTHCHECK" o:"HEALTHCHECK \xa0CMD x" f:[] j:0 s:2 e:2 c:[] a:["CMD","x"] h:[]},{v:"HEALTHCHECK" o:"HEALTHCHECK CMD\x85[\x22a\x22]" f:[] j:1 s:3 e:3 c:[] a:["CMD","a"] h:[]},{v:"HEALTHCHECK" o:"HEALTHCHECK NONE" f:[] j:0 s:4 e:4 c:[] a:["NONE"] h:[]},{v:"HEALTHCHECK" o:"HEALTHCHECK" f:[] j:0 s:5 e:5 c:[] a:[] h:[]}]
+edge/heredoc-bom-name.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<\xef\xbb\xbfEOF" f:[] j:0 s:2 e:4 c:[] a:["<<\xef\xbb\xbfEOF"] h:[<"EOF" 0 1 0 "x\x0a">]}]
+edge/heredoc-chomp-space.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<- EOF" f:[] j:0 s:2 e:2 c:[] a:["<<- EOF"] h:[]},{v:"x" o:"x" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]},{v:"EOF" o:"EOF" f:[] j:0 s:4 e:4 c:[] a:[""] h:[]}]
+edge/heredoc-copy-json.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"COPY" o:"COPY [\x22<<EOF\x22, \x22/x\x22]" f:[] j:1 s:2 e:2 c:[] a:["<<EOF","/x"] h:[]},{v:"EOF" o:"EOF" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]}]
+edge/heredoc-cr-term.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:2 e:4 c:[] a:["<<EOF"] h:[<"EOF" 0 1 0 "x\x0a">]}]
+edge/heredoc-dq-dollar.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<\x22$X\x22" f:[] j:0 s:2 e:4 c:[] a:["<<\x22$X\x22"] h:[<"$X" 0 0 0 "x\x0a">]}]
+edge/heredoc-escape-backtick-cont.Dockerfile	OK esc:96 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:2 e:2 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<EOF  && x" f:[] j:0 s:3 e:6 c:[] a:["<<EOF  && x"] h:[<"EOF" 0 1 0 "body\x0a">]}]
+edge/heredoc-escape-backtick.Dockerfile	OK esc:96 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:2 e:2 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<EOF\x5c" f:[] j:0 s:3 e:5 c:[] a:["<<EOF\x5c"] h:[<"EOF" 0 1 0 "x\x0a">]}]
+edge/heredoc-fd-overflow.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN 99999999999999999999999<<EOF" f:[] j:0 s:2 e:4 c:[] a:["99999999999999999999999<<EOF"] h:[<"EOF" 18446744073709551615 1 0 "x\x0a">]}]
+edge/heredoc-homoglyph-run.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN\xc2\xa0<<EOF" o:"RUN\xc2\xa0<<EOF" f:[] j:0 s:2 e:2 c:[] a:[""] h:[]},{v:"x" o:"x" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]},{v:"EOF" o:"EOF" f:[] j:0 s:4 e:4 c:[] a:[""] h:[]}]
+edge/heredoc-in-env.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"ENV" o:"ENV a=<<EOF" f:[] j:0 s:2 e:2 c:[] a:["a","<<EOF","="] h:[]},{v:"USER" o:"USER 1" f:[] j:0 s:3 e:3 c:[] a:["1"] h:[]},{v:"EOF" o:"EOF" f:[] j:0 s:4 e:4 c:[] a:[""] h:[]}]
+edge/heredoc-mod-reset.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<EOF${a:-b}" f:[] j:0 s:2 e:2 c:[] a:["<<EOF${a:-b}"] h:[]},{v:"x" o:"x" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]},{v:"EOF${a:-b}" o:"EOF${a:-b}" f:[] j:0 s:4 e:4 c:[] a:[""] h:[]},{v:"EOF" o:"EOF" f:[] j:0 s:5 e:5 c:[] a:[""] h:[]}]
+edge/heredoc-name-colon.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<${a:x}" f:[] j:0 s:2 e:2 c:[] a:["<<${a:x}"] h:[]},{v:"x" o:"x" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]},{v:"${a:x}" o:"${a:x}" f:[] j:0 s:4 e:4 c:[] a:[""] h:[]}]
+edge/heredoc-name-ff.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<E\xffF" f:[] j:0 s:2 e:4 c:[] a:["<<E\xffF"] h:[<"E\xef\xbf\xbdF" 0 1 0 "x\x0a">]}]
+edge/heredoc-name-nul.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<E\x00F" f:[] j:0 s:2 e:4 c:[] a:["<<E\x00F"] h:[<"E\x00F" 0 1 0 "x\x0a">]}]
+edge/heredoc-name-slash.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<${a//x/y}" f:[] j:0 s:2 e:2 c:[] a:["<<${a//x/y}"] h:[]},{v:"x" o:"x" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]},{v:"${a/x/y}" o:"${a/x/y}" f:[] j:0 s:4 e:4 c:[] a:[""] h:[]}]
+edge/heredoc-name-unicode-var.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<${\xc3\xa9}" f:[] j:0 s:2 e:4 c:[] a:["<<${\xc3\xa9}"] h:[<"${\xc3\xa9}" 0 1 0 "x\x0a">]}]
+edge/heredoc-name-unicode-var2.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<${\xe2\x85\xa0}" f:[] j:0 s:2 e:2 c:[] a:["<<${\xe2\x85\xa0}"] h:[]},{v:"x" o:"x" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]},{v:"${\xe2\x85\xa0}" o:"${\xe2\x85\xa0}" f:[] j:0 s:4 e:4 c:[] a:[""] h:[]}]
+edge/heredoc-onbuild-copy.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"ONBUILD" o:"ONBUILD COPY <<EOF /x" f:[] j:0 s:2 e:4 c:[] a:[{"":{v:"COPY" o:"COPY <<EOF /x" f:[] j:0 s:0 e:0 c:[] a:["<<EOF","/x"] h:[]}}] h:[<"EOF" 0 1 0 "x\x0a">]}]
+edge/heredoc-onbuild-onbuild.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"ONBUILD" o:"ONBUILD ONBUILD RUN <<EOF" f:[] j:0 s:2 e:2 c:[] a:[{"":{v:"ONBUILD" o:"ONBUILD RUN <<EOF" f:[] j:0 s:0 e:0 c:[] a:[{"":{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:0 e:0 c:[] a:["<<EOF"] h:[]}}] h:[]}}] h:[]},{v:"x" o:"x" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]},{v:"EOF" o:"EOF" f:[] j:0 s:4 e:4 c:[] a:[""] h:[]}]
+edge/heredoc-raw-escape-end.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN cat <<EOF \x5c\x5c" f:[] j:0 s:2 e:4 c:[] a:["cat <<EOF \x5c\x5c"] h:[<"EOF" 0 1 0 "x\x0a">]}]
+edge/heredoc-relex-dq.Dockerfile	ERR l:2-3 m:"unterminated heredoc"
+edge/heredoc-space-name.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<   EOF" f:[] j:0 s:2 e:4 c:[] a:["<<   EOF"] h:[<"EOF" 0 1 0 "x\x0a">]}]
+edge/heredoc-sq-only.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<''" f:[] j:0 s:2 e:2 c:[] a:["<<''"] h:[]},{v:"x" o:"x" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]}]
+edge/heredoc-two-same-line.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN <<A <<B" f:[] j:0 s:2 e:6 c:[] a:["<<A <<B"] h:[<"A" 0 1 0 "a\x0a">,<"B" 0 1 0 "b\x0a">]}]
+edge/json-1e309.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [\x22x\x22, 1e309]" f:[] j:0 s:2 e:2 c:[] a:["[\x22x\x22, 1e309]"] h:[]}]
+edge/json-bad-escape.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [\x22\x5c'\x22]" f:[] j:0 s:2 e:2 c:[] a:["[\x22\x5c'\x22]"] h:[]}]
+edge/json-control.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [\x22a\x01b\x22]" f:[] j:0 s:2 e:2 c:[] a:["[\x22a\x01b\x22]"] h:[]}]
+edge/json-del.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [\x22a\x7fb\x22]" f:[] j:1 s:2 e:2 c:[] a:["a\x7fb"] h:[]}]
+edge/json-depth-10000.Dockerfile	ERR l:2-2 m:"when using JSON array syntax, arrays must be comprised of strings only"
+edge/json-depth-10001.Dockerfile	H:0fe39642
+edge/json-empty.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD []" f:[] j:1 s:2 e:2 c:[] a:[] h:[]},{v:"ENTRYPOINT" o:"ENTRYPOINT [ ]" f:[] j:1 s:3 e:3 c:[] a:[] h:[]},{v:"COPY" o:"COPY []" f:[] j:1 s:4 e:4 c:[] a:[] h:[]},{v:"VOLUME" o:"VOLUME [\x22/v\x22]" f:[] j:1 s:5 e:5 c:[] a:["/v"] h:[]}]
+edge/json-escapes.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [\x22\x5c/\x5cb\x5cf\x5cn\x5cr\x5ct\x5c\x22\x5c\x5c\x22]" f:[] j:1 s:2 e:2 c:[] a:["/\x08\x0c\x0a\x0d\x09\x22\x5c"] h:[]}]
+edge/json-invalid-utf8.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [\x22\xff\xc2\x22, \x22\xed\xa0\x80\x22, \x22\xe2\x82\x22]" f:[] j:1 s:2 e:2 c:[] a:["\xef\xbf\xbd\xef\xbf\xbd","\xef\xbf\xbd\xef\xbf\xbd\xef\xbf\xbd","\xef\xbf\xbd\xef\xbf\xbd"] h:[]}]
+edge/json-leading-nbsp.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD \xc2\xa0[\x22a\x22]" f:[] j:1 s:2 e:2 c:[] a:["a"] h:[]}]
+edge/json-max.Dockerfile	ERR l:2-2 m:"when using JSON array syntax, arrays must be comprised of strings only"
+edge/json-obj-overflow.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [{\x22k\x22:1e999}]" f:[] j:0 s:2 e:2 c:[] a:["[{\x22k\x22:1e999}]"] h:[]}]
+edge/json-overflow-below-halfway.Dockerfile	ERR l:2-2 m:"when using JSON array syntax, arrays must be comprised of strings only"
+edge/json-overflow-halfway.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792]" f:[] j:0 s:2 e:2 c:[] a:["[179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792]"] h:[]}]
+edge/json-run-heredoc.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"RUN" o:"RUN [\x22<<EOF\x22]" f:[] j:1 s:2 e:2 c:[] a:["<<EOF"] h:[]},{v:"EOF" o:"EOF" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]}]
+edge/json-surrogates.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [\x22\x5cud800\x5cudc00\x22, \x22\x5cudc00\x22, \x22\x5cud800x\x22, \x22\x5cud800\x5cu0041\x22, \x22\x5cuD83D\x5cuDE00\x22]" f:[] j:1 s:2 e:2 c:[] a:["\xf0\x90\x80\x80","\xef\xbf\xbd","\xef\xbf\xbdx","\xef\xbf\xbdA","\xf0\x9f\x98\x80"] h:[]}]
+edge/json-trailing-vt.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD [\x22a\x22]\x0b" f:[] j:1 s:2 e:2 c:[] a:["a"] h:[]}]
+edge/json-underflow.Dockerfile	ERR l:2-2 m:"when using JSON array syntax, arrays must be comprised of strings only"
+edge/json-ws.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"CMD" o:"CMD \x09[ \x22a\x22 ,\x0d\x22b\x22" f:[] j:0 s:2 e:2 c:[] a:["[ \x22a\x22 ,\x0d\x22b\x22"] h:[]},{v:"]" o:"]" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]}]
+edge/keyword-non-ascii.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"ENTRYPO\xc4\xb0NT" o:"ENTRYPO\xc4\xb0NT [\x22/x\x22]" f:[] j:1 s:2 e:2 c:[] a:["/x"] h:[]},{v:"HEALTHCHEC\xe2\x84\xaa" o:"HEALTHCHEC\xe2\x84\xaa CMD x" f:[] j:0 s:3 e:3 c:[] a:["CMD","x"] h:[]},{v:"ONBU\xc4\xb0LD" o:"ONBU\xc4\xb0LD RUN x" f:[] j:0 s:4 e:4 c:[] a:[{"":{v:"RUN" o:"RUN x" f:[] j:0 s:0 e:0 c:[] a:["x"] h:[]}}] h:[]}]
+edge/lowercase-instr.Dockerfile	OK esc:92 w:[] n:[{v:"from" o:"from a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"run" o:"run echo" f:[] j:0 s:2 e:2 c:[] a:["echo"] h:[]},{v:"copy" o:"copy <<X /y" f:[] j:0 s:3 e:5 c:[] a:["<<X","/y"] h:[<"X" 0 1 0 "x\x0a">]}]
+edge/maintainer-empty.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"MAINTAINER" o:"MAINTAINER" f:[] j:0 s:2 e:2 c:[] a:[] h:[]},{v:"USER" o:"USER" f:[] j:0 s:3 e:3 c:[] a:[] h:[]},{v:"WORKDIR" o:"WORKDIR" f:[] j:0 s:4 e:4 c:[] a:[] h:[]},{v:"STOPSIGNAL" o:"STOPSIGNAL" f:[] j:0 s:5 e:5 c:[] a:[] h:[]}]
+edge/no-instructions.Dockerfile	ERR l:2-2 m:"file with no instructions"
+edge/nul-bytes.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a\x00b" f:[] j:0 s:1 e:1 c:[] a:["a\x00b"] h:[]},{v:"RUN" o:"RUN \x00" f:[] j:0 s:2 e:2 c:[] a:["\x00"] h:[]}]
+edge/onbuild-empty.Dockerfile	ERR l:3-3 m:"ENV must have two arguments"
+edge/shell-json.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"SHELL" o:"SHELL [\x22powershell\x22, \x22-command\x22]" f:[] j:1 s:2 e:2 c:[] a:["powershell","-command"] h:[]}]
+edge/unknown-instr.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"FROB" o:"FROB x y" f:[] j:0 s:2 e:2 c:[] a:[""] h:[]},{v:"FROB" o:"FROB" f:[] j:0 s:3 e:3 c:[] a:[""] h:[]}]
+edge/unset-false.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"ENV" o:"ENV --unset=FaLsE a=b" f:["--unset=FaLsE"] j:0 s:2 e:2 c:[] a:["a","b","="] h:[]},{v:"ENV" o:"ENV --unset a b" f:["--unset"] j:0 s:3 e:3 c:[] a:["a","b"] h:[]},{v:"LABEL" o:"LABEL --unset=0 a" f:["--unset=0"] j:0 s:4 e:4 c:[] a:["a"] h:[]}]
+edge/words-escape-end.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"ARG" o:"ARG a" f:[] j:0 s:2 e:2 c:[] a:["a"] h:[]}]
+edge/words-quote-escape.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM a" f:[] j:0 s:1 e:1 c:[] a:["a"] h:[]},{v:"LABEL" o:"LABEL a=\x22b\x5c\x22c\x22 d='e\x5c'" f:[] j:0 s:2 e:2 c:[] a:["a","\x22b\x5c\x22c\x22","=","d","'e\x5c'","="] h:[]}]
+round5/r5-000.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a   && echo b" f:[] j:0 s:2 e:3 c:[] a:["echo a   && echo b"] h:[]}]
+round5/r5-001.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a   && echo b" f:[] j:0 s:2 e:3 c:[] a:["echo a   && echo b"] h:[]}]
+round5/r5-002.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo hi" f:[] j:0 s:3 e:3 c:["comment"] a:["echo hi"] h:[]}]
+round5/r5-003.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a   echo b" f:[] j:0 s:2 e:4 c:[] a:["echo a   echo b"] h:[]}]
+round5/r5-004.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo \x22a  b\x22" f:[] j:0 s:2 e:2 c:[] a:["echo \x22a  b\x22"] h:[]}]
+round5/r5-005.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"ENV" o:"ENV a=1 b=2" f:[] j:0 s:2 e:2 c:[] a:["a","1","=","b","2","="] h:[]}]
+round5/r5-006.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"ENV" o:"ENV a 1 b 2" f:[] j:0 s:2 e:2 c:[] a:["a","1 b 2",""] h:[]}]
+round5/r5-007.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"LABEL" o:"LABEL \x22a\x22='b'" f:[] j:0 s:2 e:2 c:[] a:["\x22a\x22","'b'","="] h:[]}]
+round5/r5-008.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a&&echo b" f:[] j:0 s:2 e:2 c:[] a:["echo a&&echo b"] h:[]}]
+round5/r5-009.Dockerfile	OK esc:96 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:2 e:2 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a   echo b" f:[] j:0 s:3 e:4 c:[] a:["echo a   echo b"] h:[]}]
+round5/r5-010.Dockerfile	OK esc:96 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:2 e:2 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN dir C:\x5c" f:[] j:0 s:3 e:3 c:[] a:["dir C:\x5c"] h:[]}]
+round5/r5-011.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:2 e:2 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:3 e:3 c:[] a:["x"] h:[]}]
+round5/r5-012.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:3 e:3 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:4 e:4 c:[] a:["x"] h:[]}]
+round5/r5-013.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo crlf" f:[] j:0 s:2 e:2 c:[] a:["echo crlf"] h:[]}]
+round5/r5-014.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a   echo b" f:[] j:0 s:2 e:3 c:[] a:["echo a   echo b"] h:[]}]
+round5/r5-015.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"COPY" o:"COPY <<EOF /x" f:[] j:0 s:2 e:4 c:[] a:["<<EOF","/x"] h:[<"EOF" 0 1 0 "hello\x0a">]}]
+round5/r5-016.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:2 e:5 c:[] a:["<<EOF"] h:[<"EOF" 0 1 0 "echo a\x0aecho b\x0a">]}]
+round5/r5-017.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN <<-EOF" f:[] j:0 s:2 e:4 c:[] a:["<<-EOF"] h:[<"EOF" 0 1 1 "\x09echo a\x0a">]}]
+round5/r5-018.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo indented" f:[] j:0 s:2 e:2 c:[] a:["echo indented"] h:[]}]
+round5/r5-019.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"run" o:"run echo lower" f:[] j:0 s:2 e:2 c:[] a:["echo lower"] h:[]}]
+round5/r5-020.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a # not a comment" f:[] j:0 s:2 e:2 c:[] a:["echo a # not a comment"] h:[]}]
+round5/r5-021.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"ADD" o:"ADD --chown=1:1 x /y" f:["--chown=1:1"] j:0 s:2 e:2 c:[] a:["x","/y"] h:[]}]
+round5/r5-022.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"ONBUILD" o:"ONBUILD RUN echo x" f:[] j:0 s:2 e:2 c:[] a:[{"":{v:"RUN" o:"RUN echo x" f:[] j:0 s:0 e:0 c:[] a:["echo x"] h:[]}}] h:[]}]
+round5/r5-023.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine AS build" f:[] j:0 s:1 e:1 c:[] a:["alpine","AS","build"] h:[]},{v:"FROM" o:"FROM build" f:[] j:0 s:2 e:2 c:[] a:["build"] h:[]}]
+round5/r5-024.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"HEALTHCHECK" o:"HEALTHCHECK --interval=5s CMD x" f:["--interval=5s"] j:0 s:2 e:2 c:[] a:["CMD","x"] h:[]}]
+round5/r5-025.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"SHELL" o:"SHELL [\x22/bin/sh\x22,\x22-c\x22]" f:[] j:1 s:2 e:2 c:[] a:["/bin/sh","-c"] h:[]}]
+round5/r5-026.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a;echo b" f:[] j:0 s:2 e:3 c:[] a:["echo a;echo b"] h:[]}]
+round5/r5-027.Dockerfile	OK esc:92 w:[(4 "Empty continuation line found in: RUN echo   echo b")] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo   echo b" f:[] j:0 s:2 e:4 c:[] a:["echo   echo b"] h:[]}]
+round5/r5-028.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"CMD" o:"CMD [\x22a\x22, \x22b\x22,]" f:[] j:0 s:2 e:2 c:[] a:["[\x22a\x22, \x22b\x22,]"] h:[]}]
+round5/r5-029.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"CMD" o:"CMD [\x22a\x22 \x22b\x22]" f:[] j:0 s:2 e:2 c:[] a:["[\x22a\x22 \x22b\x22]"] h:[]}]
+round5/r5-030.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"ENTRYPOINT" o:"ENTRYPOINT echo hi" f:[] j:0 s:2 e:2 c:[] a:["echo hi"] h:[]}]
+round5/r5-031.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM scratch" f:[] j:0 s:1 e:1 c:[] a:["scratch"] h:[]},{v:"COPY" o:"COPY . ." f:[] j:0 s:2 e:2 c:[] a:[".","."] h:[]}]
+round5/r5-032.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"ARG" o:"ARG X=" f:[] j:0 s:2 e:2 c:[] a:["X="] h:[]},{v:"RUN" o:"RUN echo $X" f:[] j:0 s:3 e:3 c:[] a:["echo $X"] h:[]}]
+round5/r5-033.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo tab" f:[] j:0 s:2 e:2 c:[] a:["echo tab"] h:[]}]
+round5/r5-034.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo 'ab'" f:[] j:0 s:2 e:3 c:[] a:["echo 'ab'"] h:[]}]
+round5/r5-035.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo indented" f:[] j:0 s:2 e:2 c:[] a:["echo indented"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:3 e:3 c:[] a:["x"] h:[]},{v:"RUN" o:"RUN echo a   echo b" f:[] j:0 s:4 e:5 c:[] a:["echo a   echo b"] h:[]}]
+round5/r5-036.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a   echo b" f:[] j:0 s:2 e:3 c:[] a:["echo a   echo b"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:4 e:4 c:[] a:["x"] h:[]}]
+round5/r5-037.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo \x22a  b\x22" f:[] j:0 s:2 e:2 c:[] a:["echo \x22a  b\x22"] h:[]},{v:"RUN" o:"RUN echo 'ab'" f:[] j:0 s:3 e:4 c:[] a:["echo 'ab'"] h:[]}]
+round5/r5-038.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo indented" f:[] j:0 s:2 e:2 c:[] a:["echo indented"] h:[]},{v:"RUN" o:"RUN echo a   && echo b" f:[] j:0 s:3 e:4 c:[] a:["echo a   && echo b"] h:[]}]
+round5/r5-039.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a&&echo b" f:[] j:0 s:2 e:2 c:[] a:["echo a&&echo b"] h:[]},{v:"RUN" o:"RUN echo a   && echo b" f:[] j:0 s:3 e:4 c:[] a:["echo a   && echo b"] h:[]},{v:"RUN" o:"RUN <<-EOF" f:[] j:0 s:5 e:7 c:[] a:["<<-EOF"] h:[<"EOF" 0 1 1 "\x09echo a\x0a">]}]
+round5/r5-040.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"ENV" o:"ENV a=1 b=2" f:[] j:0 s:2 e:2 c:[] a:["a","1","=","b","2","="] h:[]},{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:3 e:6 c:[] a:["<<EOF"] h:[<"EOF" 0 1 0 "echo a\x0aecho b\x0a">]}]
+round5/r5-041.Dockerfile	OK esc:92 w:[(4 "Empty continuation line found in: RUN echo   echo b")] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo   echo b" f:[] j:0 s:2 e:4 c:[] a:["echo   echo b"] h:[]},{v:"RUN" o:"RUN echo a&&echo b" f:[] j:0 s:5 e:5 c:[] a:["echo a&&echo b"] h:[]},{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:6 e:9 c:[] a:["<<EOF"] h:[<"EOF" 0 1 0 "echo a\x0aecho b\x0a">]}]
+round5/r5-042.Dockerfile	OK esc:92 w:[(8 "Empty continuation line found in: RUN echo   echo b")] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a   echo b" f:[] j:0 s:2 e:3 c:[] a:["echo a   echo b"] h:[]},{v:"FROM" o:"FROM scratch" f:[] j:0 s:4 e:4 c:[] a:["scratch"] h:[]},{v:"COPY" o:"COPY . ." f:[] j:0 s:5 e:5 c:[] a:[".","."] h:[]},{v:"RUN" o:"RUN echo   echo b" f:[] j:0 s:6 e:8 c:[] a:["echo   echo b"] h:[]}]
+round5/r5-043.Dockerfile	OK esc:92 w:[(4 "Empty continuation line found in: RUN echo   echo b")] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo   echo b" f:[] j:0 s:2 e:4 c:[] a:["echo   echo b"] h:[]},{v:"RUN" o:"RUN echo a # not a comment" f:[] j:0 s:5 e:5 c:[] a:["echo a # not a comment"] h:[]},{v:"LABEL" o:"LABEL \x22a\x22='b'" f:[] j:0 s:6 e:6 c:[] a:["\x22a\x22","'b'","="] h:[]}]
+round5/r5-044.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:2 e:5 c:[] a:["<<EOF"] h:[<"EOF" 0 1 0 "echo a\x0aecho b\x0a">]},{v:"CMD" o:"CMD [\x22a\x22, \x22b\x22,]" f:[] j:0 s:6 e:6 c:[] a:["[\x22a\x22, \x22b\x22,]"] h:[]},{v:"RUN" o:"RUN echo a&&echo b" f:[] j:0 s:7 e:7 c:[] a:["echo a&&echo b"] h:[]}]
+round5/r5-045.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"CMD" o:"CMD [\x22a\x22, \x22b\x22,]" f:[] j:0 s:2 e:2 c:[] a:["[\x22a\x22, \x22b\x22,]"] h:[]},{v:"RUN" o:"RUN echo 'ab'" f:[] j:0 s:3 e:4 c:[] a:["echo 'ab'"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:5 e:5 c:[] a:["x"] h:[]}]
+round5/r5-046.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:2 e:2 c:[] a:["x"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:3 e:3 c:[] a:["x"] h:[]},{v:"RUN" o:"RUN echo tab" f:[] j:0 s:4 e:4 c:[] a:["echo tab"] h:[]}]
+round5/r5-047.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:2 e:5 c:[] a:["<<EOF"] h:[<"EOF" 0 1 0 "echo a\x0aecho b\x0a">]},{v:"FROM" o:"FROM alpine AS build" f:[] j:0 s:6 e:6 c:[] a:["alpine","AS","build"] h:[]},{v:"FROM" o:"FROM build" f:[] j:0 s:7 e:7 c:[] a:["build"] h:[]},{v:"CMD" o:"CMD [\x22a\x22 \x22b\x22]" f:[] j:0 s:8 e:8 c:[] a:["[\x22a\x22 \x22b\x22]"] h:[]}]
+round5/r5-048.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN <<-EOF" f:[] j:0 s:2 e:4 c:[] a:["<<-EOF"] h:[<"EOF" 0 1 1 "\x09echo a\x0a">]},{v:"SHELL" o:"SHELL [\x22/bin/sh\x22,\x22-c\x22]" f:[] j:1 s:5 e:5 c:[] a:["/bin/sh","-c"] h:[]},{v:"RUN" o:"RUN echo a&&echo b" f:[] j:0 s:6 e:6 c:[] a:["echo a&&echo b"] h:[]}]
+round5/r5-049.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"COPY" o:"COPY <<EOF /x" f:[] j:0 s:2 e:4 c:[] a:["<<EOF","/x"] h:[<"EOF" 0 1 0 "hello\x0a">]},{v:"COPY" o:"COPY <<EOF /x" f:[] j:0 s:5 e:7 c:[] a:["<<EOF","/x"] h:[<"EOF" 0 1 0 "hello\x0a">]},{v:"RUN" o:"RUN x" f:[] j:0 s:8 e:8 c:[] a:["x"] h:[]}]
+round5/r5-050.Dockerfile	OK esc:92 w:[(6 "Empty continuation line found in: RUN echo   echo b")] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a&&echo b" f:[] j:0 s:2 e:2 c:[] a:["echo a&&echo b"] h:[]},{v:"RUN" o:"RUN echo \x22a  b\x22" f:[] j:0 s:3 e:3 c:[] a:["echo \x22a  b\x22"] h:[]},{v:"RUN" o:"RUN echo   echo b" f:[] j:0 s:4 e:6 c:[] a:["echo   echo b"] h:[]}]
+round5/r5-051.Dockerfile	OK esc:92 w:[(7 "Empty continuation line found in: RUN echo   echo b")] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"HEALTHCHECK" o:"HEALTHCHECK --interval=5s CMD x" f:["--interval=5s"] j:0 s:2 e:2 c:[] a:["CMD","x"] h:[]},{v:"RUN" o:"RUN echo a   && echo b" f:[] j:0 s:3 e:4 c:[] a:["echo a   && echo b"] h:[]},{v:"RUN" o:"RUN echo   echo b" f:[] j:0 s:5 e:7 c:[] a:["echo   echo b"] h:[]}]
+round5/r5-052.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo a   echo b" f:[] j:0 s:2 e:3 c:[] a:["echo a   echo b"] h:[]},{v:"RUN" o:"RUN echo a `" f:[] j:0 s:4 e:4 c:[] a:["echo a `"] h:[]},{v:"echo" o:"echo b" f:[] j:0 s:5 e:5 c:[] a:[""] h:[]}]
+round5/r5-053.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"CMD" o:"CMD [\x22a\x22, \x22b\x22,]" f:[] j:0 s:2 e:2 c:[] a:["[\x22a\x22, \x22b\x22,]"] h:[]},{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:3 e:6 c:[] a:["<<EOF"] h:[<"EOF" 0 1 0 "echo a\x0aecho b\x0a">]},{v:"RUN" o:"RUN dir C:" f:[] j:0 s:7 e:7 c:[] a:["dir C:"] h:[]}]
+round5/r5-054.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN <<EOF" f:[] j:0 s:2 e:5 c:[] a:["<<EOF"] h:[<"EOF" 0 1 0 "echo a\x0aecho b\x0a">]},{v:"ONBUILD" o:"ONBUILD RUN echo x" f:[] j:0 s:6 e:6 c:[] a:[{"":{v:"RUN" o:"RUN echo x" f:[] j:0 s:0 e:0 c:[] a:["echo x"] h:[]}}] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:7 e:7 c:[] a:["x"] h:[]}]
+round5/r5-055.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo tab" f:[] j:0 s:2 e:2 c:[] a:["echo tab"] h:[]},{v:"RUN" o:"RUN echo a&&echo b" f:[] j:0 s:3 e:3 c:[] a:["echo a&&echo b"] h:[]},{v:"COPY" o:"COPY <<EOF /x" f:[] j:0 s:4 e:6 c:[] a:["<<EOF","/x"] h:[<"EOF" 0 1 0 "hello\x0a">]}]
+round5/r5-056.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"FROM" o:"FROM alpine" f:[] j:0 s:2 e:2 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo crlf" f:[] j:0 s:3 e:3 c:[] a:["echo crlf"] h:[]},{v:"RUN" o:"RUN echo hi" f:[] j:0 s:5 e:5 c:["comment"] a:["echo hi"] h:[]},{v:"RUN" o:"RUN echo hi" f:[] j:0 s:7 e:7 c:["comment"] a:["echo hi"] h:[]}]
+round5/r5-057.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"ADD" o:"ADD --chown=1:1 x /y" f:["--chown=1:1"] j:0 s:2 e:2 c:[] a:["x","/y"] h:[]},{v:"RUN" o:"RUN x" f:[] j:0 s:3 e:3 c:[] a:["x"] h:[]},{v:"RUN" o:"RUN echo indented" f:[] j:0 s:4 e:4 c:[] a:["echo indented"] h:[]}]
+round5/r5-058.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN dir C:LABEL \x22a\x22='b'" f:[] j:0 s:2 e:3 c:[] a:["dir C:LABEL \x22a\x22='b'"] h:[]}]
+round5/r5-059.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN dir C:RUN echo \x22a  b\x22" f:[] j:0 s:2 e:3 c:[] a:["dir C:RUN echo \x22a  b\x22"] h:[]}]
+round5/r5-060.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo 'ab'" f:[] j:0 s:2 e:3 c:[] a:["echo 'ab'"] h:[]},{v:"RUN" o:"RUN echo hi" f:[] j:0 s:5 e:5 c:["comment"] a:["echo hi"] h:[]},{v:"CMD" o:"CMD [\x22a\x22, \x22b\x22,]" f:[] j:0 s:6 e:6 c:[] a:["[\x22a\x22, \x22b\x22,]"] h:[]}]
+round5/r5-061.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"ENV" o:"ENV a=1 b=2" f:[] j:0 s:2 e:2 c:[] a:["a","1","=","b","2","="] h:[]},{v:"RUN" o:"RUN echo tab" f:[] j:0 s:3 e:3 c:[] a:["echo tab"] h:[]},{v:"RUN" o:"RUN echo a   && echo b" f:[] j:0 s:4 e:5 c:[] a:["echo a   && echo b"] h:[]}]
+round5/r5-062.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"run" o:"run echo lower" f:[] j:0 s:2 e:2 c:[] a:["echo lower"] h:[]},{v:"LABEL" o:"LABEL \x22a\x22='b'" f:[] j:0 s:3 e:3 c:[] a:["\x22a\x22","'b'","="] h:[]}]
+round5/r5-063.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"run" o:"run echo lower" f:[] j:0 s:2 e:2 c:[] a:["echo lower"] h:[]},{v:"RUN" o:"RUN <<-EOF" f:[] j:0 s:3 e:5 c:[] a:["<<-EOF"] h:[<"EOF" 0 1 1 "\x09echo a\x0a">]},{v:"RUN" o:"RUN echo \x22a  b\x22" f:[] j:0 s:6 e:6 c:[] a:["echo \x22a  b\x22"] h:[]}]
+round5/r5-064.Dockerfile	OK esc:92 w:[] n:[{v:"FROM" o:"FROM alpine" f:[] j:0 s:1 e:1 c:[] a:["alpine"] h:[]},{v:"RUN" o:"RUN echo tab" f:[] j:0 s:2 e:2 c:[] a:["echo tab"] h:[]},{v:"FROM" o:"FROM alpine AS build" f:[] j:0 s:3 e:3 c:[] a:["alpine","AS","build"] h:[]},{v:"FROM" o:"FROM build" f:[] j:0 s:4 e:4 c:[] a:["build"] h:[]},{v:"RUN" o:"RUN echo hi" f:[] j:0 s:6 e:6 c:["comment"] a:["echo hi"] h:[]}]
+buildkit/inline.frames#0	H:0a98bb2a
+buildkit/inline.frames#1	H:42a2829a
+buildkit/inline.frames#2	H:684e3a70
+buildkit/inline.frames#3	H:4ab5359a
+buildkit/inline.frames#4	H:7a769d4b
+buildkit/inline.frames#5	H:cb7665c8
+buildkit/inline.frames#6	H:9fae451c
+buildkit/inline.frames#7	H:940d5b55
+buildkit/inline.frames#8	H:f1529335
+buildkit/inline.frames#9	H:ea6c1499
+buildkit/inline.frames#10	H:3eff5019
+buildkit/inline.frames#11	H:21b11a9c
+buildkit/inline.frames#12	H:bf18c614
+buildkit/inline.frames#13	H:cdc58bda
+buildkit/inline.frames#14	H:80c9b842
+buildkit/inline.frames#15	H:96380294
+buildkit/inline.frames#16	H:feed3197
+buildkit/inline.frames#17	H:f1b4cb96
+buildkit/inline.frames#18	H:6612bd12
+buildkit/inline.frames#19	H:210c68a0
+buildkit/inline.frames#20	H:2dc50844
+buildkit/inline.frames#21	H:7a14ac00
+buildkit/inline.frames#22	H:f6769f32
+buildkit/inline.frames#23	H:8d38f704
+buildkit/inline.frames#24	H:41dad67a
+buildkit/inline.frames#25	H:5e8fe1a6
+buildkit/inline.frames#26	H:ef8b27e6
+buildkit/inline.frames#27	H:bfdc9926
+buildkit/inline.frames#28	H:4c980ab2
+buildkit/inline.frames#29	H:a3a98e38
+buildkit/inline.frames#30	H:4708991e
+buildkit/inline.frames#31	H:6c41adfd
+buildkit/inline.frames#32	H:bdf94932
+buildkit/inline.frames#33	H:02ec17c2
+buildkit/inline.frames#34	H:0aec91bc
+buildkit/inline.frames#35	H:9b1ef925
+buildkit/inline.frames#36	H:b843a1ca
+buildkit/inline.frames#37	H:09e60322
+buildkit/inline.frames#38	H:e576a4c6
+buildkit/inline.frames#39	H:e338b992
+buildkit/inline.frames#40	H:3dba37b0
+buildkit/inline.frames#41	H:2f257a50
+buildkit/inline.frames#42	H:ffadc9de
+buildkit/inline.frames#43	H:8aab8f9a
+buildkit/inline.frames#44	H:095a8caf
+buildkit/inline.frames#45	H:cd21322d
+buildkit/inline.frames#46	H:ae9c85cb
+buildkit/inline.frames#47	H:1c436117
+buildkit/inline.frames#48	H:c6933c70
+buildkit/inline.frames#49	H:1dd6e76e
+buildkit/inline.frames#50	H:d8cfaa4a
+buildkit/inline.frames#51	H:19ea9ad1
+buildkit/inline.frames#52	H:c4125a9a
+buildkit/inline.frames#53	H:5f344034
+buildkit/inline.frames#54	H:d4f80045
+buildkit/inline.frames#55	H:c8aaf5d2
+buildkit/inline.frames#56	H:6ec0136a
+buildkit/inline.frames#57	H:9f2d7f0a
+buildkit/inline.frames#58	H:ca2e56fe
+buildkit/inline.frames#59	H:deadf7f6
+buildkit/inline.frames#60	H:cd4a472b
+buildkit/inline.frames#61	H:6defdb05
+buildkit/inline.frames#62	H:a8049b1a
+buildkit/inline.frames#63	H:6a0404ee
+buildkit/inline.frames#64	H:e0980c5f
+buildkit/inline.frames#65	H:6cf7ba25
+buildkit/inline.frames#66	H:36a12a09
+buildkit/inline.frames#67	H:4e42489c
+buildkit/inline.frames#68	H:b9e5cff1
+buildkit/inline.frames#69	H:c2a02426
+buildkit/inline.frames#70	H:89a78335
+buildkit/inline.frames#71	H:c2585f25
+buildkit/inline.frames#72	H:68581e42
+buildkit/inline.frames#73	H:39388e97
+buildkit/inline.frames#74	H:577d87d7
+buildkit/inline.frames#75	H:4fca6a09
+buildkit/inline.frames#76	H:576a995b
+buildkit/inline.frames#77	H:e90ddad8
+buildkit/inline.frames#78	H:a980d486
+buildkit/inline.frames#79	H:5b22e1a8
+buildkit/inline.frames#80	H:3d411274
+buildkit/inline.frames#81	H:092ed4be
+buildkit/inline.frames#82	H:8e62a756
+buildkit/inline.frames#83	H:af9005d1
+buildkit/inline.frames#84	H:e0ad5245
+buildkit/inline.frames#85	H:32d44926
+buildkit/inline.frames#86	H:f4f40c83
+buildkit/inline.frames#87	H:77c7f8ed
+buildkit/inline.frames#88	H:636683d7
+buildkit/inline.frames#89	H:f2f098f1
+buildkit/inline.frames#90	H:86e2f72f
+buildkit/inline.frames#91	H:aa737619
+buildkit/inline.frames#92	H:caae02f3
+buildkit/inline.frames#93	H:5eb511c6
+buildkit/inline.frames#94	H:3ee358bd
+buildkit/inline.frames#95	H:f768aea5
+buildkit/inline.frames#96	H:29314dc9
+buildkit/inline.frames#97	H:7237bc35
+buildkit/inline.frames#98	H:94bb36bc
+buildkit/inline.frames#99	H:7b3330ee
+buildkit/inline.frames#100	H:7b3330ee
+buildkit/inline.frames#101	H:beccb9ca
+buildkit/inline.frames#102	H:6c2ba098
+buildkit/inline.frames#103	H:9b849ef6
+buildkit/inline.frames#104	H:9b849ef6
+buildkit/inline.frames#105	H:9b849ef6
+buildkit/inline.frames#106	H:9b849ef6
+buildkit/inline.frames#107	H:9b849ef6
+buildkit/inline.frames#108	H:9b849ef6
+buildkit/inline.frames#109	H:9b849ef6
+buildkit/inline.frames#110	H:68dec283
+buildkit/inline.frames#111	H:773d06e0
+buildkit/inline.frames#112	H:c68a7bdf
+buildkit/inline.frames#113	H:140de604
+buildkit/inline.frames#114	H:a7f04a14
+buildkit/inline.frames#115	H:14e3abc4
+buildkit/inline.frames#116	H:eae5267f
+buildkit/inline.frames#117	H:17c8a67a
+buildkit/inline.frames#118	H:3f418efa
+buildkit/inline.frames#119	H:2c610f99
+buildkit/inline.frames#120	H:489052d9
+buildkit/inline.frames#121	H:3dc3c475
+buildkit/inline.frames#122	H:9ad02d0c
+buildkit/inline.frames#123	H:4fb97a8e
+buildkit/inline.frames#124	H:1da1374c
+buildkit/inline.frames#125	H:f8d4db62
+buildkit/inline.frames#126	H:48d966d4
+buildkit/inline.frames#127	H:145ec32e
+buildkit/inline.frames#128	H:cdee2a0e
+buildkit/inline.frames#129	H:52c8a008
+buildkit/inline.frames#130	H:b29803e1
+buildkit/inline.frames#131	H:bde06eef
+buildkit/inline.frames#132	H:9b13a14a
+buildkit/inline.frames#133	H:7c6b310e
+buildkit/inline.frames#134	H:100946cd
+buildkit/inline.frames#135	H:51c074bf
+buildkit/inline.frames#136	H:28458a12
+buildkit/inline.frames#137	H:78072c3b
+buildkit/inline.frames#138	H:4c831ad9
+buildkit/inline.frames#139	H:46ca101b
+buildkit/inline.frames#140	H:0f8a653e
+buildkit/inline.frames#141	H:9a4c8de5
+buildkit/inline.frames#142	H:955d593f
+buildkit/inline.frames#143	H:c6e40b99
+buildkit/inline.frames#144	H:784be1ce
+buildkit/inline.frames#145	H:067574af
+buildkit/inline.frames#146	H:d65aa167
+buildkit/inline.frames#147	H:f3d13b02
+buildkit/inline.frames#148	H:65dd6cb9
+buildkit/inline.frames#149	H:9b68ccd9
+buildkit/inline.frames#150	H:7c9d5e5f
+buildkit/inline.frames#151	H:44e80f64
+buildkit/inline.frames#152	H:34c4ad48
+buildkit/inline.frames#153	H:019e95c2
+buildkit/inline.frames#154	H:0a91c775
+buildkit/inline.frames#155	H:fe6993fa
+buildkit/inline.frames#156	H:76d22ef6
+buildkit/inline.frames#157	H:7db38d1e
+buildkit/inline.frames#158	H:bc57c2cf
+buildkit/inline.frames#159	H:91864042
+buildkit/inline.frames#160	H:8249a6e7
+buildkit/inline.frames#161	H:cb134e0f
+buildkit/inline.frames#162	H:438c1660
+buildkit/inline.frames#163	H:9b077551
+buildkit/inline.frames#164	H:d4a23d37
+buildkit/inline.frames#165	H:86666c31
+buildkit/inline.frames#166	H:66f81fdd
+buildkit/inline.frames#167	H:a4fa0907
+buildkit/inline.frames#168	H:ac238563
+buildkit/inline.frames#169	H:d5495e69
+buildkit/inline.frames#170	H:4d7660d2
+buildkit/inline.frames#171	H:7b75cd6e
+buildkit/inline.frames#172	H:35b86efe
+buildkit/inline.frames#173	H:0b48dbf6
+buildkit/inline.frames#174	H:95f85488
+buildkit/inline.frames#175	H:8245f8d6
+buildkit/inline.frames#176	H:76afe65a
+buildkit/inline.frames#177	H:4a1111f0
+buildkit/inline.frames#178	H:7e83287c
+buildkit/inline.frames#179	H:ea452cdb
+buildkit/inline.frames#180	H:9b85fddf
+buildkit/inline.frames#181	H:baf7a78f
+buildkit/inline.frames#182	H:6a45064b
+buildkit/inline.frames#183	H:8162870f
+buildkit/inline.frames#184	H:ef84c2e2
+buildkit/inline.frames#185	H:c91bb8d2
+buildkit/inline.frames#186	H:684e3a70
+buildkit/inline.frames#187	H:d74fac5c
+buildkit/inline.frames#188	H:1bb02642
+buildkit/inline.frames#189	H:822b8ebd
+buildkit/inline.frames#190	H:72501139
+buildkit/inline.frames#191	H:efe528a6
+buildkit/inline.frames#192	H:7f6e5ac6
+buildkit/inline.frames#193	H:5b1d2320
+buildkit/inline.frames#194	H:af33f95c
+buildkit/inline.frames#195	H:8f9dd120
+buildkit/inline.frames#196	H:b646744a
+buildkit/inline.frames#197	H:73cfffec
+buildkit/inline.frames#198	H:8922fb11
+buildkit/inline.frames#199	H:e8483ac5
+buildkit/inline.frames#200	H:45769fcb
+buildkit/inline.frames#201	H:34bd9a44
+buildkit/inline.frames#202	H:03d71405
+buildkit/inline.frames#203	H:1b829ab5
+buildkit/inline.frames#204	H:ddea91af
+buildkit/inline.frames#205	H:fc91d7a2
+buildkit/inline.frames#206	H:bc235de6
+buildkit/inline.frames#207	H:ad9370da
+buildkit/inline.frames#208	H:89b23172
+buildkit/inline.frames#209	H:0c32c926
+buildkit/inline.frames#210	H:f591295c
+buildkit/inline.frames#211	H:dc1c935a
+buildkit/inline.frames#212	H:c90f65e6
+buildkit/inline.frames#213	H:27e2a4b2
+buildkit/inline.frames#214	H:aa0f736a
+buildkit/inline.frames#215	H:4a049a3e
+buildkit/inline.frames#216	H:dd7e7ece
+buildkit/inline.frames#217	H:a7337d19
+buildkit/inline.frames#218	H:c659d086
+buildkit/inline.frames#219	H:61a8e818
+buildkit/inline.frames#220	H:4fac4fbd
+buildkit/inline.frames#221	H:12962420
+buildkit/inline.frames#222	H:7e37ea7f
+buildkit/inline.frames#223	H:d9df3e4e
+buildkit/inline.frames#224	H:2748f7b4
+buildkit/inline.frames#225	H:ee4ba418
+buildkit/inline.frames#226	H:d99f066a
+buildkit/inline.frames#227	H:db4dee99
+buildkit/inline.frames#228	H:b9335854
+buildkit/inline.frames#229	H:517a3cae
+buildkit/inline.frames#230	H:08fcf1f3
+buildkit/inline.frames#231	H:370b0be9
+buildkit/inline.frames#232	H:3ece95f0
+buildkit/inline.frames#233	H:0558a5a1
+buildkit/inline.frames#234	H:f6f34657
+buildkit/inline.frames#235	H:b4c7161f
+buildkit/inline.frames#236	H:dde95eb4
+buildkit/inline.frames#237	H:3dcb7de7
+buildkit/inline.frames#238	H:4e8639dd
+buildkit/inline.frames#239	H:516868ae
+buildkit/inline.frames#240	H:7fca48d2
+buildkit/inline.frames#241	H:233d30c2
+buildkit/inline.frames#242	H:fac7edf6
+buildkit/inline.frames#243	H:48bc3d0f
+buildkit/inline.frames#244	H:a87ba8b3
+buildkit/inline.frames#245	H:70444b4c
+buildkit/inline.frames#246	H:769a92ca
+buildkit/inline.frames#247	H:42191f47
+buildkit/inline.frames#248	H:3ea0e853
+buildkit/inline.frames#249	H:f21de1ec
+buildkit/inline.frames#250	H:22700728
+buildkit/inline.frames#251	H:7f0a3e94
+buildkit/inline.frames#252	H:853d83b6
+buildkit/inline.frames#253	H:0f03b1e7
+buildkit/inline.frames#254	H:aae0a176
+buildkit/inline.frames#255	H:34acfa44
+buildkit/inline.frames#256	H:1c682f39
+buildkit/inline.frames#257	H:1f0f6986
+buildkit/inline.frames#258	H:8d61df06
+buildkit/inline.frames#259	H:de0c7d5c
+buildkit/inline.frames#260	H:78ecf265
+buildkit/inline.frames#261	H:b1b87d54
+buildkit/inline.frames#262	H:31d00606
+buildkit/inline.frames#263	H:52eca12d
+buildkit/inline.frames#264	H:c07ff014
+buildkit/inline.frames#265	H:198eb2e6
+buildkit/inline.frames#266	H:6817bfc9
+buildkit/inline.frames#267	H:17724f3a
+buildkit/inline.frames#268	H:3df9a59c
+buildkit/inline.frames#269	H:0f2f3786
+buildkit/inline.frames#270	H:b97dc49f
+buildkit/inline.frames#271	H:2ba4ef97
+buildkit/inline.frames#272	H:2574157a
+buildkit/inline.frames#273	H:c71764ee
+buildkit/inline.frames#274	H:9e489768
+buildkit/inline.frames#275	H:2f3dbb3d
+buildkit/inline.frames#276	H:fdc0410f
+buildkit/inline.frames#277	H:c9b5270d
+buildkit/inline.frames#278	H:2dffefef
+buildkit/inline.frames#279	H:f2b5af96
+buildkit/inline.frames#280	H:2daed7f8
+buildkit/inline.frames#281	H:78f64b6b
+buildkit/inline.frames#282	H:89a918c3
+buildkit/inline.frames#283	H:50911946
+buildkit/inline.frames#284	H:4bc87756
+buildkit/inline.frames#285	H:8922fb11
+buildkit/inline.frames#286	H:52845e37
+buildkit/inline.frames#287	H:d155e626
+buildkit/inline.frames#288	H:1ce63436
+buildkit/inline.frames#289	H:375dba12
+buildkit/inline.frames#290	H:ec1f3a19
+buildkit/inline.frames#291	H:d4f2116a
+buildkit/inline.frames#292	H:99eeec14
+buildkit/inline.frames#293	H:b45676e1
+buildkit/inline.frames#294	H:2652abf1
+buildkit/inline.frames#295	H:0a2e3b90
+buildkit/inline.frames#296	H:a17bf3e0
+buildkit/inline.frames#297	H:8d5c0431
+buildkit/inline.frames#298	H:9a4ca432
+buildkit/inline.frames#299	H:ac1b64be
+buildkit/inline.frames#300	H:55209063
+buildkit/inline.frames#301	H:970810da
+buildkit/inline.frames#302	H:225aa1cb
+buildkit/inline.frames#303	H:edb1a0fe
+buildkit/inline.frames#304	H:96d1ead5
+buildkit/inline.frames#305	H:30963c0f
+buildkit/inline.frames#306	H:4f5dcdf6
+buildkit/inline.frames#307	H:b0626ebd
+buildkit/inline.frames#308	H:39813915
+buildkit/inline.frames#309	H:081c3b74
+buildkit/inline.frames#310	H:47e10f0e
+buildkit/inline.frames#311	H:c002e13c
+buildkit/inline.frames#312	H:e8c62016
+buildkit/inline.frames#313	H:d1c8f6ed
+buildkit/inline.frames#314	H:3d665760
+buildkit/inline.frames#315	H:a9cfc97e
+buildkit/inline.frames#316	H:f2c5e3b0
+buildkit/inline.frames#317	H:0fe9d0c0
+buildkit/inline.frames#318	H:f745548d
+buildkit/inline.frames#319	H:30ec6d74
+buildkit/inline.frames#320	H:fadcde0c
+buildkit/inline.frames#321	H:297dc8d4
+buildkit/inline.frames#322	H:5897ad98
+buildkit/inline.frames#323	H:883ba048
+buildkit/inline.frames#324	H:be5473f2
+buildkit/inline.frames#325	H:10320239
+buildkit/inline.frames#326	H:e637fa9a
+buildkit/inline.frames#327	H:d0d8ab20
+buildkit/inline.frames#328	H:4e889ffe
+buildkit/inline.frames#329	H:b9be26a3
+buildkit/inline.frames#330	H:34a5929a
+buildkit/inline.frames#331	H:3ff7a6ef
+buildkit/inline.frames#332	H:6ce99dcc
+buildkit/inline.frames#333	H:4af4a99d
+buildkit/inline.frames#334	H:917ba5eb
+buildkit/inline.frames#335	H:0e8d2518
+buildkit/inline.frames#336	H:88012815
+buildkit/inline.frames#337	H:d61df09c
+buildkit/inline.frames#338	H:c3f4e0dd
+buildkit/inline.frames#339	H:a8b3942f
+buildkit/inline.frames#340	H:94fd508c
+buildkit/inline.frames#341	H:420d129e
+buildkit/inline.frames#342	H:f5cc120e
+buildkit/inline.frames#343	H:d0544e4d
+buildkit/inline.frames#344	H:c09a989e
+buildkit/inline.frames#345	H:5997cf29
+buildkit/inline.frames#346	H:d9dd3292
+buildkit/inline.frames#347	H:a957906d
+buildkit/inline.frames#348	H:7d62e660
+buildkit/inline.frames#349	H:9d0af623
+buildkit/inline.frames#350	H:7f0a1370
+buildkit/inline.frames#351	H:0bd6dbb5
+buildkit/inline.frames#352	H:8c30cb45
+buildkit/inline.frames#353	H:2dfff0c6
+buildkit/inline.frames#354	H:69151055
+buildkit/inline.frames#355	H:e6d7a66c
+buildkit/inline.frames#356	H:715b8db0
+buildkit/inline.frames#357	H:37491347
+buildkit/inline.frames#358	H:265637d0
+buildkit/inline.frames#359	H:1e481140
+buildkit/inline.frames#360	H:0a416159
+buildkit/inline.frames#361	H:96cd9b2b
+buildkit/inline.frames#362	H:c5ff48cb
+buildkit/inline.frames#363	H:779ed800
+buildkit/inline.frames#364	H:a9435274
+buildkit/inline.frames#365	H:99d0f83f
+buildkit/inline.frames#366	H:31eac463
+buildkit/inline.frames#367	H:ced3866b
+buildkit/inline.frames#368	H:9bb07c9c
+buildkit/inline.frames#369	H:2aca5d1b
+buildkit/inline.frames#370	H:92892969
+buildkit/inline.frames#371	H:bb6f18f1
+buildkit/inline.frames#372	H:b4a92b53
+buildkit/inline.frames#373	H:1e2f6dba
+buildkit/inline.frames#374	H:82b79202
+buildkit/inline.frames#375	H:83f24274
+buildkit/inline.frames#376	H:abf58a1e
+buildkit/inline.frames#377	H:cd4e342e
+buildkit/inline.frames#378	H:eb21cafc
+buildkit/inline.frames#379	H:70e91829
+buildkit/inline.frames#380	H:53e98c2c
+buildkit/inline.frames#381	H:fa97ca49
+buildkit/inline.frames#382	H:a53242b3
+buildkit/inline.frames#383	H:f853e820
+buildkit/inline.frames#384	H:35334177
+buildkit/inline.frames#385	H:cf32d081
+buildkit/inline.frames#386	H:cd2c12cb
+buildkit/inline.frames#387	H:3d57a9bf
+buildkit/inline.frames#388	H:858ed82e
+buildkit/inline.frames#389	H:b39478f6
+buildkit/inline.frames#390	H:f71b3d38
+buildkit/inline.frames#391	H:2cb55efa
+buildkit/inline.frames#392	H:b34f4bf4
+buildkit/inline.frames#393	H:13bc2f35
+buildkit/inline.frames#394	H:0e81e91c
+buildkit/inline.frames#395	H:506f4d27
+buildkit/inline.frames#396	H:38617cf0
+buildkit/inline.frames#397	H:90bc2982
+buildkit/inline.frames#398	H:705a16a6
+buildkit/inline.frames#399	H:42077876
+buildkit/inline.frames#400	H:258c4bc6
+buildkit/inline.frames#401	H:9ef7c5f1
+buildkit/inline.frames#402	H:399761b1
+buildkit/inline.frames#403	H:fa61b99c
+buildkit/inline.frames#404	H:1b7e1e24
+buildkit/inline.frames#405	H:f988bf36
+buildkit/inline.frames#406	H:a5c66212
+buildkit/inline.frames#407	H:65f2b5ef
+buildkit/inline.frames#408	H:5f95c09c
+buildkit/inline.frames#409	H:54597208
+buildkit/inline.frames#410	H:30dbe7e1
+buildkit/inline.frames#411	H:f4bb760f
+buildkit/inline.frames#412	H:5a00fbf7
+buildkit/inline.frames#413	H:0be056b6
+buildkit/inline.frames#414	H:7687a4cf
+buildkit/inline.frames#415	H:6008a1ac
+buildkit/inline.frames#416	H:ea1cc86d
+buildkit/inline.frames#417	H:f64cd6ac
+buildkit/inline.frames#418	H:38562808
+buildkit/inline.frames#419	H:48b4a58c
+buildkit/inline.frames#420	H:dda833ac
+buildkit/inline.frames#421	H:4eebd720
+buildkit/inline.frames#422	H:9a749453
+buildkit/inline.frames#423	H:91c4ee71
+buildkit/inline.frames#424	H:badf7f34
+buildkit/inline.frames#425	H:ebab3258
+buildkit/inline.frames#426	H:e81953fa
+buildkit/inline.frames#427	H:dc5f27d3
+buildkit/inline.frames#428	H:75514347
+buildkit/inline.frames#429	H:f1e8685d
+buildkit/inline.frames#430	H:892c6bdc
+buildkit/inline.frames#431	H:1046ff14
+buildkit/inline.frames#432	H:c391ae19
+buildkit/inline.frames#433	H:5e391961
+buildkit/inline.frames#434	H:c2ae55d6
+buildkit/inline.frames#435	H:87ecbe58
+buildkit/inline.frames#436	H:1f43ed6f
+buildkit/inline.frames#437	H:d4c6386b
+buildkit/inline.frames#438	H:e9c24ab4
+buildkit/inline.frames#439	H:7cea5266
+buildkit/inline.frames#440	H:a2ec29b9
+buildkit/inline.frames#441	H:eb103ca0
+buildkit/inline.frames#442	H:abb67bd5
+buildkit/inline.frames#443	H:936718ff
+buildkit/inline.frames#444	H:515fef8a
+buildkit/inline.frames#445	H:0c7d2bbe
+buildkit/inline.frames#446	H:9d62a73c
+buildkit/inline.frames#447	H:d89a0a53
+buildkit/inline.frames#448	H:1e958de6
+buildkit/inline.frames#449	H:cd05632b
+buildkit/inline.frames#450	H:64c348b4
+buildkit/inline.frames#451	H:ac3d56a7
+buildkit/inline.frames#452	H:cfef22cf
+buildkit/inline.frames#453	H:c6e57067
+buildkit/inline.frames#454	H:cd87d9a3
+buildkit/inline.frames#455	H:3f838176
+buildkit/inline.frames#456	H:da7103cf
+buildkit/inline.frames#457	H:b134ea78
+buildkit/inline.frames#458	H:a140013a
+buildkit/inline.frames#459	H:70f8158e
+buildkit/inline.frames#460	H:5ccad708
+buildkit/inline.frames#461	H:690cc598
+buildkit/inline.frames#462	H:af8cb2dc
+buildkit/inline.frames#463	H:bdd12022
+buildkit/inline.frames#464	H:1fa367e2
+buildkit/inline.frames#465	H:9c7f8127
+buildkit/inline.frames#466	H:4810259e
+buildkit/inline.frames#467	H:136242c1
+buildkit/inline.frames#468	H:43c2a468
+buildkit/inline.frames#469	H:c7272600
+buildkit/inline.frames#470	H:874f23a8
+buildkit/inline.frames#471	H:236ebf86
+buildkit/inline.frames#472	H:70b54a5b
+buildkit/inline.frames#473	H:966028f9
+buildkit/inline.frames#474	H:d92bc44f
+buildkit/inline.frames#475	H:d8538f71
+buildkit/inline.frames#476	H:668c1b48
+buildkit/inline.frames#477	H:98a1926b
+buildkit/inline.frames#478	H:189aee95
+buildkit/inline.frames#479	H:a99c8a20
+buildkit/inline.frames#480	H:e7473be2
+buildkit/inline.frames#481	H:a7adaa7d
+buildkit/inline.frames#482	H:449b47d0
+buildkit/inline.frames#483	H:def94e6d
+buildkit/inline.frames#484	H:aab3c50f
+buildkit/inline.frames#485	H:946ff2eb
+buildkit/inline.frames#486	H:f84a245c
+buildkit/inline.frames#487	H:7fe66bbc
+buildkit/inline.frames#488	H:141530e9
+buildkit/inline.frames#489	H:681bb29c
+buildkit/inline.frames#490	H:5a070ea3
+buildkit/inline.frames#491	H:7c4fb3d3
+buildkit/inline.frames#492	H:ddc196ec
+buildkit/inline.frames#493	H:275dc1e0
+buildkit/inline.frames#494	H:477bcfcc
+buildkit/inline.frames#495	H:b6e5180f
+buildkit/inline.frames#496	H:d01079da
+buildkit/inline.frames#497	H:a17dabea
+buildkit/inline.frames#498	H:739b474b
+buildkit/inline.frames#499	H:93b2d92d
+buildkit/inline.frames#500	H:abf87caf
+buildkit/inline.frames#501	H:84524212
+buildkit/inline.frames#502	H:614e4eae
+buildkit/inline.frames#503	H:3338b96a
+buildkit/inline.frames#504	H:dc90055c
+buildkit/inline.frames#505	H:51f01d52
+buildkit/inline.frames#506	H:5b6c9de2
+buildkit/inline.frames#507	H:11167263
+buildkit/inline.frames#508	H:dc37651d
+buildkit/inline.frames#509	H:013e9261
+buildkit/inline.frames#510	H:d051b69f
+buildkit/inline.frames#511	H:2aabaa9d
+buildkit/inline.frames#512	H:06c3fcea
+buildkit/inline.frames#513	H:602aafaf
+buildkit/inline.frames#514	H:a1b2ef4c
+buildkit/inline.frames#515	H:3bc3d59c
+buildkit/inline.frames#516	H:5ebef077
+buildkit/inline.frames#517	H:803b5617
+buildkit/inline.frames#518	H:3b6c8cb6
+buildkit/inline.frames#519	H:e8ff58bf
+buildkit/inline.frames#520	H:c0caacf7
+buildkit/inline.frames#521	H:52f2e918
+buildkit/inline.frames#522	H:9e832ad6
+buildkit/inline.frames#523	H:18384ede
+buildkit/inline.frames#524	H:5b9ebfb2
+buildkit/inline.frames#525	H:69073ae1
+buildkit/inline.frames#526	H:27175d46
+buildkit/inline.frames#527	H:a39a250c
+buildkit/inline.frames#528	H:488c2e75
+buildkit/inline.frames#529	H:48540002
+buildkit/inline.frames#530	H:4a493f77
+buildkit/inline.frames#531	H:504a6b2f
+buildkit/inline.frames#532	H:4fca6a09
+buildkit/inline.frames#533	H:66ad91f8
+buildkit/inline.frames#534	H:1af5313c
+buildkit/inline.frames#535	H:4fca6a09
+buildkit/inline.frames#536	H:4fca6a09
+buildkit/inline.frames#537	H:b0f3096e
+buildkit/inline.frames#538	H:c04af839
+buildkit/inline.frames#539	H:415cdf15
+buildkit/inline.frames#540	H:a2bc8465
+buildkit/inline.frames#541	H:abdca57a
+buildkit/inline.frames#542	H:45c78bdb
+buildkit/inline.frames#543	H:4d7f8e7b
