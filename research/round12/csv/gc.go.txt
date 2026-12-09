@@ -1,0 +1,27 @@
+package main
+
+import (
+	"encoding/csv"
+	"encoding/json"
+	"os"
+	"strings"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r12/csv/docs.json")
+	var docs []string
+	json.Unmarshal(b, &docs)
+	out := []any{}
+	for _, d := range docs {
+		r := csv.NewReader(strings.NewReader(d))
+		r.FieldsPerRecord = -1
+		rows, err := r.ReadAll()
+		if err != nil {
+			out = append(out, map[string]any{"ok": false})
+		} else {
+			out = append(out, map[string]any{"ok": true, "rows": rows})
+		}
+	}
+	o, _ := json.Marshal(map[string]any{"go encoding/csv": out})
+	os.WriteFile("/tmp/probe_r12/csv/o_go.json", o, 0644)
+}

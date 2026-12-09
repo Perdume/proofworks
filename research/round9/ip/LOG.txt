@@ -1,0 +1,40 @@
+IP-string parsing at the connect() layer — round 9
+===================================================
+Oracle: glibc — inet_aton() AND getaddrinfo(AI_NUMERICHOST) (research/round9/ip/oracle.c).
+This is what connect() actually dials; the final ground truth for SSRF.
+Under test (what SSRF filters use to validate a host string):
+  python ipaddress.IPv4Address
+  go     net.ParseIP  and  net/netip.ParseAddr
+
+Corpus: 37 IPv4-ish strings (octal/hex/decimal/short forms, overflow, whitespace).
+
+KEY RESULT: 20 strings that glibc inet_aton resolves to a concrete IPv4 but BOTH
+python ipaddress AND go net.ParseIP/netip REJECT as invalid:
+  string                 glibc ->        (python / go)
+  0177.0.0.1             127.0.0.1       ERR / ERR     (octal localhost)
+  0x7f.0.0.1 ,0x7f000001 127.0.0.1       ERR / ERR     (hex localhost)
+  2130706433             127.0.0.1       ERR / ERR     (decimal localhost)
+  127.1 , 127.0.1        127.0.0.1       ERR / ERR     (short form)
+  017700000001           127.0.0.1       ERR / ERR     (octal dword)
+  0177.0.0.01 , 127.00.00.01 , 127.0.0.01 127.0.0.1    ERR / ERR
+  00000000000000000177.0.0.1  127.0.0.1  ERR / ERR     (leading-zero flood)
+  010.010.010.010        8.8.8.8         ERR / ERR     (octal public)
+  0300.0250.0.1          192.168.0.1     ERR / ERR     (octal private)
+  0 , 00 , 0x0           0.0.0.0         ERR / ERR
+  4294967295 , 0xffffffff 255.255.255.255 ERR / ERR
+
+Secondary (even within glibc): inet_aton vs getaddrinfo diverge on trailing ws:
+  '127.0.0.1 ' , '127.0.0.1\n'  inet_aton 127.0.0.1 ; getaddrinfo ERR.
+  '  127.0.0.1' (leading space) both ERR.
+
+Impact (CVE-2021-29921 class, generalized): an SSRF/allowlist filter that does
+"parse host as IP; if valid-and-private, block; else treat as hostname / allow"
+will ALLOW 0177.0.0.1 / 2130706433 / 127.1 (python & go say 'not a valid IP'),
+then the OS connect() dials 127.0.0.1. The language stdlibs deliberately reject
+legacy forms (safe as parsers) which is exactly what opens the filter gap.
+
+Conclusion: a zero-dep, no_std Rust lib that normalizes an IP/host string EXACTLY
+as the OS connect() (inet_aton / getaddrinfo) resolves it — so filters block what
+will actually be dialed — is a durable SSRF primitive. Verifiable in seconds
+against glibc. Distinct from round-6 urlguard (that is the browser URL-host layer;
+this is the socket/resolver layer). SURVIVES.

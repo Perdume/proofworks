@@ -1,0 +1,27 @@
+# Runs the real zmij 1.0.23 (and other formatters) against floatproof's model,
+# reference and certificate. Not part of the workspace (it has dependencies);
+# `make verify-full` in crates/floatproof runs it.
+[package]
+name = "floatproof-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+floatproof = { path = "../../../crates/floatproof" }
+zmij = "=1.0.23"
+ryu = "=1.0.23"
+half = "=2.7.1"
+dtoa = "=1.0.11"
+lexical-core = "=1.0.6"
+ryu-js = "=1.0.4"
+dragonbox_ecma = "=0.1.12"
+dragonbox = "=0.1.12"
+teju = "=0.1.1"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "thin"
+
+[workspace]

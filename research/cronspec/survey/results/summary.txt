@@ -1,0 +1,16 @@
+library      set         cases     ok  rejects  accepts   runs  stops
+croniter     realistic    1600   1440        0       61     99      0
+croniter     random       2000    824        0      541    635      0
+croniter     dst           224    170        0        0     54      0
+cron-parser  realistic    1600   1523       11        0     66      0
+cron-parser  random       2000    917      859      139     85      0
+cron-parser  dst           224    166        0        0     50      8
+croner       realistic    1600   1534        0        0     66      0
+croner       random       2000   1639      158        0    203      0
+croner       dst           224    201        0        0     23      0
+gronx        realistic    1600   1592        8        0      0      0
+gronx        random       2000   1362       94      506     38      0
+gronx        dst           224    131        0        0     93      0
+robfig       realistic    1600   1455       79        0     66      0
+robfig       random       2000   1039      404      348    209      0
+robfig       dst           224    126        0        0     98      0
