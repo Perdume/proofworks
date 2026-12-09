@@ -13,7 +13,9 @@ rates vary).
 | `hunt-*.log` | `examples/hunt.rs` by hand | first binary records (k = 14..19) and the failed tries below them |
 | `maxk-*.txt` | `hunt_maxk.sh` (240 or 300 s per try, seeds 31..33; the certificate comments give each command) | for N = 15..18, the largest k found (k = 21 at 16 rows, k = 25 at 17, k = 29 at 18) |
 | `down-*.txt` | `hunt_down.sh ... 120 51 2^30:20 2^40:23 2^50:25 2^100:30` | k = 30, 40, 50, 100, descending N until a 120 s run fails |
-| `down3-*.txt`, `down4-*.txt` | `hunt_down.sh ... 600 61` and `... 600 62` | k = 22 below 16, and ternary k = 7..13 below the 2020 sizes |
+| `down3-*.txt`, `down4-*.txt` | `hunt_down.sh ... 600 61` and `... 600 62` | k = 22 below 16, and ternary k = 7..13 below the 2020 sizes (down3 was stopped after k = 10 because down4 had done k = 11..13) |
+| `down5..8-*.txt` | `hunt_down.sh ... 1200 63..66` | second tries, 1,200 s each, at the sizes where a 120 s or 600 s run had ended at cost 1..3: found 2^30 at 18 and 3^8 at 22 |
+| `hunt-k13n12.log` | `examples/hunt.rs 2^13 2 12 300 1 7 ...` | the open cell k = 13, 12 rows: best cost 15 |
 
 The certificates are in `crates/locarr/catalog/records/` (records) and
 `crates/locarr/catalog/upper/` (arrays for k = 24..29, where no published size was found);

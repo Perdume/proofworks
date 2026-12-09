@@ -40,7 +40,7 @@ spec	levels	lower	lower_source	upper	upper_source	prev_lower	prev_upper	prev_sou
 (1bar,2)	3^5	17	counting	17	Konishi2019	17	17	Konishi2019	exact	2026-12-09
 (1bar,2)	3^6	17	counting	17	Konishi2019	17	17	Konishi2019	exact	2026-12-09
 (1bar,2)	3^7	18	counting	21	catalog/records/LA_21_3^7.la	18	22	Konishi2019/Konishi2020	open	2026-12-09
-(1bar,2)	3^8	20	counting	23	catalog/records/LA_23_3^8.la	20	24	Konishi2019/Konishi2020	open	2026-12-09
+(1bar,2)	3^8	20	counting	22	catalog/records/LA_22_3^8.la	20	24	Konishi2019/Konishi2020	open	2026-12-09
 (1bar,2)	3^9	21	counting	24	catalog/records/LA_24_3^9.la	21	25	Konishi2019/Konishi2020	open	2026-12-09
 (1bar,2)	3^10	22	counting	25	catalog/records/LA_25_3^10.la	22	26	Konishi2019/Konishi2020	open	2026-12-09
 (1bar,2)	3^11	22	counting	26	catalog/records/LA_26_3^11.la	22	27	Konishi2019/Konishi2020	open	2026-12-09

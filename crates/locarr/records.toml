@@ -179,10 +179,10 @@ levels = "3^8"
 t = 2
 d = 1
 bar = true
-n = 23
+n = 22
 previous = 24
 source = "Konishi, Kojima, Nakagawa, Tsuchiya, Using simulated annealing for locating array construction, Inf. Softw. Technol. 126 (2020) 106346, arXiv:1909.13090 Table 4 (24; Konishi et al. 2019, arXiv:1904.07480 Table 3: 25), checked 2026-12-09"
-certificate = "catalog/records/LA_23_3^8.la"
+certificate = "catalog/records/LA_22_3^8.la"
 
 [[record]]
 levels = "3^9"

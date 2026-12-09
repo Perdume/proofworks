@@ -11,14 +11,14 @@ otherwise; the tool itself is described in [crates/locarr/README.md](../../crate
   ones. Binary: k = 13..23 each one row below Konishi et al. (2019/2020), and k = 30, 40, 50,
   100 three to five rows below Dougherty, Green and Kim (2023) / Seidel et al. (2018).
   Ternary: every open cell of the published table, k = 7..13, one row below Konishi et al.
-  (2020). Certificates in `crates/locarr/catalog/records/`, claims in
+  (2020), two rows for k = 8. Certificates in `crates/locarr/catalog/records/`, claims in
   `crates/locarr/records.toml`; both checkers pass on every one, and the search commands
   reproduce them byte for byte (checked for k = 14, k = 30 and ternary k = 7 and 12).
 - **Lower bounds.** An elementary counting argument (`locarr bound`, section 3) gives 13 for
   k = 15..18 and 14 for k = 19..23, where the published table prints 12. With the records the
   gap is one row for k = 13..16 and 19, two rows for k = 17, 18 and 20..22, three for k = 23.
 - **Exact value, k = 13, N = 12 (does a 12-row array exist?).** Not decided within the 4-hour
-  budget. The split into 1,030 cubes is proved complete (cover formula UNSAT, LRAT-checked); 84 cubes are refuted with checked LRAT proofs (62 directly, 22 through a refuted two-column prefix) and 946 remain, about 17 CPU hours at the median cube time. Section 5 is the timeout record; the run is resumable cube by cube.
+  budget. The split into 1,030 cubes is proved complete (cover formula UNSAT, LRAT-checked); 136 cubes are refuted with checked LRAT proofs (114 directly, 22 through a refuted two-column prefix) and 894 remain, about 19 CPU hours at the median cube time (a rough guess: single cubes took from under a second to 28 minutes). Section 5 is the timeout record; the run is resumable cube by cube.
 - **Re-derived known values.** k = 8: no 10-row array (kissat, DRAT checked by drat-trim; the
   claim in `catalog/exact/claims.tsv` is re-checked by its CNF hash in the quick gate and
   re-solved by `make verify-full`). k = 12: no 11-row array (kissat UNSAT) and a 12-row array
@@ -83,7 +83,7 @@ Ternary (v = 3, the open cells of Konishi et al.; their 2019 CSP sizes in bracke
 | k | published | lower | now | certificate | how |
 |---|---|---|---|---|---|
 | 7 | 22 [23] | 18 | **21** | `LA_21_3^7.la` | `hunt 3^7 2 21 600 1 61 …`, 1.8 s |
-| 8 | 24 [25] | 20 | **23** | `LA_23_3^8.la` | `hunt 3^8 2 23 600 1 61 …`, 0.3 s |
+| 8 | 24 [25] | 20 | **22** | `LA_22_3^8.la` | `hunt 3^8 2 22 1200 1 65 …`, 843 s (23 rows: 0.3 s with seed 61; 22 rows had failed in 600 s) |
 | 9 | 25 [27] | 21 | **24** | `LA_24_3^9.la` | `hunt 3^9 2 24 600 1 61 …`, 3.2 s |
 | 10 | 26 [28] | 22 | **25** | `LA_25_3^10.la` | `hunt 3^10 2 25 600 1 61 …`, 2.0 s |
 | 11 | 27 [31] | 22 | **26** | `LA_26_3^11.la` | `hunt 3^11 2 26 600 1 62 …`, 9.3 s |
@@ -109,12 +109,13 @@ Attempts that ran out of time (budget-exhausted searches are results too):
 | 2^50 | 21 | 120 s, 32 M moves; again 1,200 s, 318 M moves (seed 63) | 2, then 3 |
 | 2^100 | 25 | 120 s, 14 M moves | 17 |
 | 3^7 | 20 | 600 s, 2.60 G moves; again 1,200 s, 9.19 G moves, 3 restarts (seed 64) | 1 |
-| 3^8 | 22 | 600 s, 741 M moves | 1 |
-| 3^9 | 23 | 600 s, 872 M moves | 2 |
-| 3^10 | 24 | 600 s, 683 M moves | 2 |
+| 3^8 | 22 | 600 s, 741 M moves (found later with 1,200 s and seed 65, in 843 s) | 1 |
+| 3^8 | 21 | 1,200 s, 1.65 G moves (seed 65) | 3 |
+| 3^9 | 23 | 600 s, 872 M moves; again 1,200 s, 1.77 G moves (seed 66) | 2 |
+| 3^10 | 24 | 600 s, 683 M moves; again 1,200 s, 1.40 G moves (seed 66) | 2 |
 | 3^11 | 25 | 600 s, 583 M moves | 3 |
-| 3^12 | 26 | 600 s, 651 M moves | 2 |
-| 3^13 | 27 | 600 s, 536 M moves | 2 |
+| 3^12 | 26 | 600 s, 651 M moves; again 1,200 s, 1.32 G moves (seed 66) | 2, then 1 |
+| 3^13 | 27 | 600 s, 536 M moves; again 1,200 s, 1.11 G moves (seed 64) | 2 |
 
 ## 5. Exact value: k = 13, N = 12
 
@@ -136,17 +137,20 @@ clauses, SHA-256 `ce0cf35b…`) was stopped without an answer in favour of the s
 
 **Cube and conquer.** `cubes.py 13 12 DIR 3` fixes the first three columns: 37 depth-2
 prefixes, of which 6 have no valid third column, leaving 1,030 cubes. Each cube is solved
-by CaDiCaL with an LRAT proof that lrat-check verifies (1–18 s per proof, against about
-130 s for drat-trim on the same cube).
+by CaDiCaL with an LRAT proof that lrat-check verifies in seconds (drat-trim needed about
+130 s for the same check on the first cube). The minrow rule is sound together with the
+others: flip the columns at a row that minimises the number of weight-7 columns (which
+makes that row zero), replace repeated rows first, then sort rows and columns into
+double-lex order; permutations keep column weights and the zero row comes first.
 
-Status at the end of the budget (62 cubes solved one by one, 30 under the plain base (median 70 s) and 32 under the minrow base (median 64 s); proofs 4..1498 MB, lrat-check 0.3..20.8 s; 3.5 CPU hours of solving and checking in all; up to six workers shared 4 vCPU with the annealing runs, so single times are inflated):
+Status at the end of the budget (114 cubes solved one by one, 30 under the plain base (median 70 s) and 84 under the minrow base (median 77 s); proofs 3..3024 MB, lrat-check 0.3..38.8 s; 7.6 CPU hours of solving and checking in all; up to six workers shared 4 vCPU with the annealing runs, so single times are inflated):
 
 | prefix | columns 0, 1 | cubes | closed | open | solve time of its closed cubes |
 |---|---|---|---|---|---|
 | 0 | `000000011111 000000101111` | 18 | 18 | 0 | 0..126 s (plain) |
 | 1 | `000000011111 000001100111` | 42 | 42 | 0 | 0..1704 s (both bases) |
-| 2 | `000000011111 000001101111` | 32 | 2 | 30 | 69..195 s (minrow) |
-| 3 | `000000011111 000011100011` | 44 | 0 | 44 | - |
+| 2 | `000000011111 000001101111` | 32 | 32 | 0 | 0..452 s (minrow) |
+| 3 | `000000011111 000011100011` | 44 | 22 | 22 | 30..2527 s (minrow) |
 | 4 | `000000011111 000011100111` | 48 | 0 | 48 | - |
 | 5 | `000000011111 000011101111` | 38 | 0 | 38 | - |
 | 6 | `000000011111 000111100001` | 26 | 0 | 26 | - |

@@ -5,7 +5,7 @@ not, the smallest size for k = 13 and k = 14 is 13 (the records give 13 rows for
 The counting bound allows 12; Konishi et al. (2019) left it open after 12 hours of Glucose.
 
 **Status: undecided.** The 4-hour budget of the brief ran out (16:47 to 20:47 UTC,
-2026-12-09, 4 vCPU). 84 of the 1,030 cubes are refuted and 946 are open; at the median minrow cube time (64 s on one core) the rest would take about 17 CPU hours.
+2026-12-09, 4 vCPU). 136 of the 1,030 cubes are refuted and 894 are open; at the median minrow cube time (77 s on one core) the rest would take about 19 CPU hours (a rough guess: single cubes took from under a second to 28 minutes, and the open prefixes have not been sampled).
 
 ## What is proved
 
@@ -26,7 +26,7 @@ re-checks their LRAT proofs.
   verified by lrat-check. So the formula is UNSAT if and only if every cube is.
 - **Cubes.** Each line of `results.tsv` is a formula (base + the cube's unit clauses, hash in
   the last column) that CaDiCaL 3.1.0 refuted with an LRAT proof that lrat-check verified;
-  the proofs (4 MB to 1.5 GB) were deleted after checking, their SHA-256 is kept.
+  the proofs (3 MB to 3.0 GB) were deleted after checking, their SHA-256 is kept.
   Two-column prefix 10 (`000000011111 001111100011`) was refuted whole in 26 s, closing its
   22 three-column cubes.
 
@@ -34,8 +34,8 @@ re-checks their LRAT proofs.
 |---|---|---|---|---|---|
 | 0 | `000000011111 000000101111` | 18 | 18 | 0 | 0..126 s (plain) |
 | 1 | `000000011111 000001100111` | 42 | 42 | 0 | 0..1704 s (both bases) |
-| 2 | `000000011111 000001101111` | 32 | 2 | 30 | 69..195 s (minrow) |
-| 3 | `000000011111 000011100011` | 44 | 0 | 44 | - |
+| 2 | `000000011111 000001101111` | 32 | 32 | 0 | 0..452 s (minrow) |
+| 3 | `000000011111 000011100011` | 44 | 22 | 22 | 30..2527 s (minrow) |
 | 4 | `000000011111 000011100111` | 48 | 0 | 48 | - |
 | 5 | `000000011111 000011101111` | 38 | 0 | 38 | - |
 | 6 | `000000011111 000111100001` | 26 | 0 | 26 | - |
@@ -72,7 +72,7 @@ re-checks their LRAT proofs.
 
 ## Cost
 
-Solving and checking took 3.5 CPU hours. Plain-base cubes: 30, median 70 s, max 875 s; minrow-base cubes: 32, median 64 s, max 1704 s (several workers and annealing runs shared the 4 vCPU, so these are wall times under load). LRAT proofs 4 to 1498 MB, lrat-check 0.3 to 20.8 s each.
+Solving and checking took 7.6 CPU hours. Plain-base cubes: 30, median 70 s, max 875 s; minrow-base cubes: 84, median 77 s, max 2527 s (several workers and annealing runs shared the 4 vCPU, so these are wall times under load). LRAT proofs 3 to 3024 MB, lrat-check 0.3 to 38.8 s each.
 
 ## Resume
 

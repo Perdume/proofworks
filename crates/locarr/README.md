@@ -112,7 +112,7 @@ lower bound, `none found` = no published size for that `k`.
 | 50 binary | ? .. 26 | 17 .. **22** | [`LA_22_2^50.la`](catalog/records/LA_22_2^50.la) |
 | 100 binary | ? .. 31 | 20 .. **26** | [`LA_26_2^100.la`](catalog/records/LA_26_2^100.la) |
 | 7 ternary | 18 .. 22 | 18 .. **21** | [`LA_21_3^7.la`](catalog/records/LA_21_3^7.la) |
-| 8 ternary | 20 .. 24 | 20 .. **23** | [`LA_23_3^8.la`](catalog/records/LA_23_3^8.la) |
+| 8 ternary | 20 .. 24 | 20 .. **22** | [`LA_22_3^8.la`](catalog/records/LA_22_3^8.la) |
 | 9 ternary | 21 .. 25 | 21 .. **24** | [`LA_24_3^9.la`](catalog/records/LA_24_3^9.la) |
 | 10 ternary | 22 .. 26 | 22 .. **25** | [`LA_25_3^10.la`](catalog/records/LA_25_3^10.la) |
 | 11 ternary | 22 .. 27 | 22 .. **26** | [`LA_26_3^11.la`](catalog/records/LA_26_3^11.la) |
