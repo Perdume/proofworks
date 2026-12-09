@@ -11,7 +11,7 @@
 //! - robustness: 200,000 mutated archives through open, extract and rewrite.
 use zipkit::Error;
 use zipkit::read::{Archive, Limits};
-use zipkit::rewrite::{Edit, RewriteOptions, rewrite};
+use zipkit::rewrite::{Edit, Host, RewriteOptions, rewrite};
 use zipkit::write::{FileOptions, Method, Writer};
 
 mod common;
@@ -82,7 +82,7 @@ fn fixtures_from_real_writers() {
             })
             .collect();
         let opt = RewriteOptions {
-            unix_host: true,
+            host: Host::Unix,
             ..RewriteOptions::default()
         };
         let out = rewrite(&a, &edits, &opt)
@@ -274,7 +274,7 @@ fn rewrite_drop_keep_and_flags() {
         &RewriteOptions {
             comment: Some(b"new".to_vec()),
             force_zip64: true,
-            unix_host: false,
+            host: Host::Keep,
         },
     )
     .unwrap();
@@ -283,6 +283,21 @@ fn rewrite_drop_keep_and_flags() {
     let b = Archive::open(&out[..]).unwrap();
     assert!(b.zip64);
     assert_eq!(b.comment, b"new");
+    let dos = RewriteOptions {
+        host: Host::Dos,
+        ..RewriteOptions::default()
+    };
+    let d = rewrite(&a, &edits, &dos)
+        .unwrap()
+        .assemble(&zip[..])
+        .unwrap();
+    let d = Archive::open(&d[..]).unwrap();
+    assert!(
+        d.entries
+            .iter()
+            .all(|e| e.host() == 0 && e.external_attr >> 16 == 0o100644),
+        "Dos host relabel"
+    );
     let names: Vec<&[u8]> = b.entries.iter().map(|e| e.name.as_slice()).collect();
     assert_eq!(
         names,

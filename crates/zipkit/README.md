@@ -26,14 +26,14 @@ without bit 11 is UTF-8, CP949 or CP437 is the caller's job (`zipfix`).
 
 ```rust
 use zipkit::read::Archive;
-use zipkit::rewrite::{rewrite, Edit, RewriteOptions};
+use zipkit::rewrite::{rewrite, Edit, Host, RewriteOptions};
 
 let a = Archive::open(&bytes[..])?;
 let edits: Vec<Edit> = a.entries.iter().map(|e| {
     if e.name.starts_with(b"__MACOSX/") { Edit::Drop }
     else { Edit::Rename { name: fixed_name(&e.name), utf8: true } }
 }).collect();
-let opt = RewriteOptions { unix_host: true, ..Default::default() };
+let opt = RewriteOptions { host: Host::Unix, ..Default::default() };
 let out = rewrite(&a, &edits, &opt)?.assemble(&bytes[..])?;
 ```
 
@@ -59,16 +59,18 @@ zipkit zip <out.zip> <file>...     new archive, UTF-8 names
 zipkit rewrite <in> <out> <plan>   plan lines: <index>\t keep | drop | utf8:<hex name> | raw:<hex name>
 ```
 
-## A reader finding: `unix_host`
+## A reader finding: `Host::Unix`
 
 Info-ZIP UnZip 6.0 as shipped by Debian translates names of entries made on a
 FAT host (version-made-by host 0: Java, 7-Zip, Windows Explorer) from an OEM
 code page **even when bit 11 says UTF-8**. A Java-written `보고서/` lists and
 extracts as `ы│┤ъ│аьДЬ/`. Entries made on Unix are left alone, so
-`RewriteOptions::unix_host` re-labels FAT/HPFS/NTFS/VFAT entries as Unix-made
-and fills in the equivalent mode (`0644`/`0755`, read-only bit kept; without
-a mode UnZip would create files with permissions `000`). The writer always
-marks entries as Unix-made for the same reason.
+`RewriteOptions { host: Host::Unix, .. }` re-labels FAT/HPFS/NTFS/VFAT entries
+as Unix-made and fills in the equivalent mode (`0644`/`0755`, read-only bit
+kept; without a mode UnZip would create files with permissions `000`). The
+writer always marks entries as Unix-made for the same reason. For names in a
+DOS code page (CP949 without the flag), `Host::Dos` does the opposite, so that
+`unzip -O cp949` applies.
 
 ## Gate
 

@@ -91,17 +91,32 @@ pub struct RewriteOptions {
     pub comment: Option<Vec<u8>>,
     /// Always write ZIP64 end records.
     pub force_zip64: bool,
-    /// Re-label entries made on FAT, HPFS, NTFS or VFAT hosts as made on
-    /// Unix, with the equivalent mode (`0o644`/`0o755`, read-only bit kept)
-    /// in the high attribute bits. Info-ZIP UnZip applies its OEM code-page
-    /// translation to FAT-made names even when bit 11 says UTF-8 on some
-    /// builds (Debian's 6.0 lists Java's `보고서/` as `ы│┤ъ│аьДЬ/` and
-    /// extracts files under that name); Unix-made entries are left alone.
-    pub unix_host: bool,
+    /// Re-label the host system recorded in "version made by".
+    pub host: Host,
+}
+
+/// Which host system an entry claims to come from. Readers decide from it how
+/// to decode a name without the UTF-8 flag and how to read the attributes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Host {
+    /// Leave it.
+    #[default]
+    Keep,
+    /// Entries made on FAT, HPFS, NTFS or VFAT become Unix-made, with the
+    /// equivalent mode (`0o644`/`0o755`, read-only bit kept) in the high
+    /// attribute bits. Use it for UTF-8 names: Info-ZIP UnZip applies its OEM
+    /// code-page translation to FAT-made names even when bit 11 says UTF-8 on
+    /// some builds (Debian's 6.0 lists Java's `보고서/` as `ы│┤ъ│аьДЬ/` and
+    /// extracts files under that name), and leaves Unix-made names alone.
+    Unix,
+    /// Every entry becomes FAT-made (DOS directory and read-only bits filled
+    /// in from a Unix mode). Use it for names in a DOS code page such as CP949,
+    /// so that `unzip -O cp949` and other OEM-aware readers decode them.
+    Dos,
 }
 
 /// `(version made by, external attributes)` of an entry re-labelled as made
-/// on Unix (see [`RewriteOptions::unix_host`]); others are returned as is.
+/// on Unix (see [`Host::Unix`]); entries from other hosts are returned as is.
 pub fn unix_host(made_by: u16, external: u32, is_dir: bool) -> (u16, u32) {
     let host = (made_by >> 8) as u8;
     if !matches!(host, 0 | 6 | 10 | 14) {
@@ -120,6 +135,25 @@ pub fn unix_host(made_by: u16, external: u32, is_dir: bool) -> (u16, u32) {
         ext |= mode << 16;
     }
     ((3 << 8) | (made_by & 0xff), ext)
+}
+
+/// `(version made by, external attributes)` of an entry re-labelled as made
+/// on FAT (see [`Host::Dos`]).
+pub fn dos_host(made_by: u16, external: u32, is_dir: bool) -> (u16, u32) {
+    let mut ext = external;
+    let mode = ext >> 16;
+    if matches!((made_by >> 8) as u8, 3 | 19) && mode != 0 {
+        if mode & 0o170000 == 0o040000 {
+            ext |= 0x10;
+        }
+        if mode & 0o200 == 0 {
+            ext |= 0x01;
+        }
+    }
+    if is_dir {
+        ext |= 0x10;
+    }
+    (made_by & 0xff, ext)
 }
 
 fn put16(v: &mut Vec<u8>, x: u16) {
@@ -238,14 +272,11 @@ pub fn rewrite(archive: &Archive, edits: &[Edit], opt: &RewriteOptions) -> Resul
         } else {
             en.version_needed.max(45)
         };
-        let (made_by, external) = if opt.unix_host {
-            unix_host(
-                en.version_made_by,
-                en.external_attr,
-                name.last() == Some(&b'/'),
-            )
-        } else {
-            (en.version_made_by, en.external_attr)
+        let dir = name.last() == Some(&b'/');
+        let (made_by, external) = match opt.host {
+            Host::Keep => (en.version_made_by, en.external_attr),
+            Host::Unix => unix_host(en.version_made_by, en.external_attr, dir),
+            Host::Dos => dos_host(en.version_made_by, en.external_attr, dir),
         };
         let c = &mut central;
         put32(c, 0x0201_4b50);
