@@ -33,11 +33,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checkdigit checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
+  base32 base85 cbor checkdigit checksum codeowners composespec corsguard cspguard datefmt ecfg floatparse fnv ghaflow globdiff
   hexguard httpcache httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
-  uritemplate uucode verdiff unorm yamlguard
+  uritemplate uucode verdiff unorm wheeltags yamlguard
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -148,6 +148,17 @@ need_php() {
   pin_check php "$v" "$ORACLE_PHP"
   ORACLES+=("PHP $v")
 }
+need_dotnet() {
+  command -v dotnet >/dev/null || unverified "dotnet not found (pinned .NET SDK $ORACLE_DOTNET)"
+  local v
+  v="$(dotnet --version 2>/dev/null)"
+  pin_check dotnet "$v" "$ORACLE_DOTNET"
+  ORACLES+=(".NET SDK $v")
+}
+need_docker() { # image...
+  command -v docker >/dev/null && docker info >/dev/null 2>&1 || unverified "no Docker daemon (needed for the pinned images $*)"
+  ORACLES+=("$@")
+}
 need_net() { # host...
   command -v curl >/dev/null || unverified "curl not found"
   local h
@@ -213,6 +224,27 @@ npm_ci() {
     const l = require("./package-lock.json");
     const d = Object.keys((l.packages[""] || {}).dependencies || {});
     console.log(d.map(n => n + "@" + l.packages["node_modules/" + n].version).join(" "));')")
+}
+
+# need_chromium DIR: the Chromium of the Playwright that npm_ci installed in
+# DIR (downloaded by Playwright when not already there), at the pinned
+# version ORACLE_CHROMIUM.
+need_chromium() {
+  local dir="$1" v
+  if ! (cd "$TMP/$dir" && node -e 'require("fs").accessSync(require("playwright").chromium.executablePath())') 2>/dev/null; then
+    (cd "$TMP/$dir" && node node_modules/playwright/cli.js install --with-deps chromium) >"$TMP/.chromium.log" 2>&1 \
+      || { tail -5 "$TMP/.chromium.log"; unverified "could not download Playwright's Chromium (network?)"; }
+  fi
+  v="$(cd "$TMP/$dir" && node -e 'require("playwright").chromium.launch().then(async b => { console.log(b.version()); await b.close(); })' 2>"$TMP/.chromium.log")" \
+    || { tail -5 "$TMP/.chromium.log"; unverified "Chromium does not start here (missing system libraries? npx playwright install-deps chromium)"; }
+  if [ "$v" != "$ORACLE_CHROMIUM" ]; then
+    if [ "${ORACLE_DRIFT_ANY_VERSION:-0}" = 1 ]; then
+      UNPINNED+=("chromium $v (pinned $ORACLE_CHROMIUM)")
+    else
+      unverified "Chromium $v is not the pinned $ORACLE_CHROMIUM (scripts/oracle-pins.env; ORACLE_DRIFT_ANY_VERSION=1 to run anyway)"
+    fi
+  fi
+  ORACLES+=("Chromium $v")
 }
 
 # py_venv REQFILE: a cached venv with exactly the pinned PyPI oracle packages,
@@ -375,7 +407,17 @@ recipe() {
     expect crates/checkdigit/tests/data/oracle.tsv crates/checkdigit/tests/data/profiles.tsv
     run research/checkdigit/oracle python3 -I gen.py
     ;;
-  uriref) go_then_py research/round41/uriref crates/uriref/tests/corpus.rs ;;
+  uriref)
+    go_then_py research/round41/uriref crates/uriref/tests/corpus.rs
+    # The python / go join models: CPython urljoin and Go ResolveReference
+    # on the same pairs (research/uriref/join).
+    stage research/uriref/join
+    expect crates/uriref/tests/join_corpus.rs
+    run research/uriref/join python3 -I gen_cases.py
+    run research/uriref/join python3 -I oracle_py.py
+    run research/uriref/join go run oracle.go
+    run research/uriref/join python3 -I build.py
+    ;;
 
   cbor)
     need_python
@@ -468,9 +510,27 @@ recipe() {
     run research/round24/ec python3 -I gen.py
     ;;
   globdiff)
+    # GitHub Actions filters and CODEOWNERS: the oracle is github.com itself
+    # (research/globdiff/github/README.md). Offline: the corpora are rebuilt
+    # from the stored REST API answers in raw/, the Go-regexp model (Go
+    # stdlib) must agree with every recorded answer, and it re-derives
+    # github-model.txt.
     need_python
+    need_go
+    stage research/globdiff/github
+    expect crates/globdiff/tests/corpus/github.txt crates/globdiff/tests/corpus/codeowners.txt \
+      crates/globdiff/tests/corpus/github-model.txt
+    local c=../../../crates/globdiff/tests/corpus
+    runsh research/globdiff/github "python3 -I collect.py build raw/runs.json > $c/github.txt"
+    runsh research/globdiff/github "python3 -I codeowners_probe.py build raw/codeowners-errors.json > $c/codeowners.txt"
+    run research/globdiff/github/model go build -o ghamodel .
+    run research/globdiff/github python3 -I check_model.py model/ghamodel "$c/github.txt"
+    runsh research/globdiff/github "python3 -I gen_model.py model/ghamodel > $c/github-model.txt"
+    ORACLES+=("github.com (recorded workflow runs, research/globdiff/github/raw)")
+    # minimatch, picomatch, bash, git, EditorConfig, CPython, Go, BuildKit:
     need_npm
-    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org ftp.gnu.org
+    need_go_toolchain "$ORACLE_GO_GLOBDIFF"
+    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org ftp.gnu.org github.com
     for t in cc make patch; do
       command -v "$t" >/dev/null || unverified "$t not found (needed to build the bash and git oracles)"
     done
@@ -486,9 +546,15 @@ recipe() {
     run research/globdiff python3 -I extract_suites.py --minimatch upstream-minimatch --picomatch upstream-picomatch
     npm_ci research/globdiff
     py_venv research/globdiff/requirements.txt
-    run research/globdiff python3 -I gen.py --bash "$CACHE/globdiff-oracles/bash-5.3/bin/bash" \
-      --git "$CACHE/globdiff-oracles/git-2.56.1/bin/git"
-    ORACLES+=("bash 5.3 patches 001-020; git 2.56.1")
+    # CPython 3.11.15 / 3.12.13 (recorded) and 3.14.6 / 3.15.0b4 (must answer
+    # like 3.13) from `uv python install` (research/globdiff/pins.env).
+    runsh research/globdiff './pythons.sh > .pythons'
+    runsh research/globdiff 'cd go && GOFLAGS=-mod=readonly go build -o ../.gooracle .'
+    gomod research/globdiff/go
+    local gb="$CACHE/globdiff-oracles"
+    runsh research/globdiff "set -- \$(cat .pythons); python3 -I gen.py --bash '$gb/bash-5.3/bin/bash' \
+      --git '$gb/git-2.56.1/bin/git' --py311 \"\$1\" --py312 \"\$2\" --go ./.gooracle --compare-python \"\$3\" \"\$4\""
+    ORACLES+=("bash 5.3 patches 001-020; git 2.56.1; CPython $(. "$ROOT/research/globdiff/pins.env"; echo "$PY_311 $PY_312 $PY_314 $PY_315") (uv)")
     ;;
   purl)
     need_python
@@ -500,10 +566,12 @@ recipe() {
     gomod research/round28/purl
     ;;
   lockdiff)
-    # npm 12's Arborist (loadVirtual) re-reads every committed npm lockfile,
-    # node-semver re-derives the change lists and version answers, and
-    # attacks.py re-derives the tampered lockfiles from the npm fixtures
-    # (gen.py). cargo metadata, uv / Poetry / PDM / pip (pinned in
+    # npm 12's Arborist (loadVirtual), yarn 1's and Yarn 4's lockfile readers
+    # and pnpm 8/10's readWantedLockfile re-read every committed npm, yarn
+    # and pnpm lockfile, node-semver re-derives the change lists and version
+    # answers, the three YAML readers re-load the YAML corpus, and attacks.py
+    # re-derives the tampered lockfiles from the fixtures (gen.py). cargo
+    # metadata, uv / Poetry / PDM / pip (pinned in
     # research/lockdiff/python/requirements.txt) and go (go mod edit -json,
     # readGoSum, go mod graph, x/mod/semver pinned in research/lockdiff/go)
     # re-read the Cargo, Python and Go fixtures, edge cases and tampered
@@ -522,6 +590,7 @@ recipe() {
       expect "${f#"$ROOT"/}"
     done
     expect crates/lockdiff/tests/data/changes.tsv crates/lockdiff/tests/data/semver.tsv \
+      crates/lockdiff/tests/data/yaml/corpus.jsonl \
       crates/lockdiff/tests/data/pep440.tsv crates/lockdiff/tests/data/goversions.tsv \
       crates/lockdiff/tests/data/cargo/cargo-old-v1.lock crates/lockdiff/tests/data/cargo/cargo-old-v2.lock \
       crates/lockdiff/tests/data/cargo/cargo-new-v3.lock
@@ -557,40 +626,68 @@ recipe() {
     need_go
     need_npm
     need_net registry.npmjs.org proxy.golang.org pypi.org files.pythonhosted.org
-    stage research/round25/ver research/verdiff/specifiers
+    stage research/round25/ver research/verdiff/specifiers research/verdiff/pep508
     expect crates/verdiff/tests/corpus.rs \
       crates/verdiff/tests/data/spec-sets.tsv crates/verdiff/tests/data/spec-contains.tsv \
-      crates/verdiff/tests/data/spec-filter.tsv crates/verdiff/tests/data/pep440-order.tsv
+      crates/verdiff/tests/data/spec-filter.tsv crates/verdiff/tests/data/pep440-order.tsv \
+      crates/verdiff/tests/data/pep508-reqs.tsv crates/verdiff/tests/data/pep508-markers.tsv \
+      crates/verdiff/tests/data/pep508-envs.tsv
     npm_ci research/round25/ver
     py_venv research/round25/ver/requirements.txt
     run research/round25/ver python3 -I gen.py
     py_venv research/verdiff/specifiers/requirements.txt
     run research/verdiff/specifiers python3 -I gen.py
+    py_venv research/verdiff/pep508/requirements.txt
+    run research/verdiff/pep508 python3 -I gen.py
     gomod research/round25/ver
+    ;;
+  wheeltags)
+    # packaging 26.3 + pip 26.3: file names, versions, platform and tag
+    # lists, pip --platform lists, and real `pip install --dry-run` picks
+    # from a directory of generated wheels (offline, --no-index).
+    need_python
+    need_net pypi.org files.pythonhosted.org
+    stage research/wheeltags
+    local f
+    for f in versions filenames platforms tags pip check pip_e2e; do
+      expect "crates/wheeltags/tests/data/$f.tsv"
+    done
+    expect crates/wheeltags/src/unicode.rs
+    py_venv research/wheeltags/requirements.txt
+    run research/wheeltags python3 -I gen.py
     ;;
 
   datefmt)
-    # Eight formatters over the committed contexts x patterns
+    # Fifteen formatters over the committed contexts x patterns
     # (research/datefmt/record.sh): java.time and SimpleDateFormat (JDK),
     # ICU4J 78.3 (Maven Central, sha256-checked), date-fns 4.4.0 (npm ci),
-    # glibc strftime (gcc), CPython, Ruby and PHP strftime. zonenames.tsv
+    # glibc strftime (gcc), CPython, Ruby and PHP strftime; moment and
+    # Day.js (npm ci), Go layouts, PHP date(), .NET formats (SDK build) and
+    # PostgreSQL to_char / MySQL DATE_FORMAT (Docker images). zonenames.tsv
     # also carries TZif footers of the system tz database, so a tzdata
     # release that changes a rule shows up here; src/zonenames.rs is
-    # generated from it.
+    # generated from it, and tests/data/tzif is copied from it.
     need_python
     need_npm
     need_cc
     need_java
     need_ruby
     need_php
+    need_go
+    need_dotnet
+    need_docker "$ORACLE_POSTGRES_IMAGE" "$ORACLE_MYSQL_IMAGE"
     need_net registry.npmjs.org repo1.maven.org
-    stage research/datefmt crates/datefmt/tests/data
+    stage research/datefmt crates/datefmt/tests/data scripts/oracle-pins.env
     local d=crates/datefmt/tests/data f
-    for f in java java-sdf icu date-fns glibc python ruby php; do
+    for f in java java-sdf icu date-fns glibc python ruby php moment dayjs go php-date postgres mysql dotnet; do
       expect "$d/$f.tsv" "$d/sweep-$f.tsv"
+    done
+    for f in $(awk -F'\t' '$6 == "tzif" {print $4}' "$ROOT/$d/contexts-ext.tsv" | sort -u); do
+      expect "$d/tzif/$f"
     done
     expect "$d/zonenames.tsv" crates/datefmt/src/zonenames.rs
     npm_ci research/datefmt/oracles/datefns
+    npm_ci research/datefmt/oracles/moment
     run research/datefmt env DATEFMT_ORACLE_BUILD="$CACHE/datefmt-oracles" ./record.sh "$TMP/$d"
     run research/datefmt python3 -I gen_zonenames.py
     ORACLES+=("ICU4J 78.3" "tzdata $(sed -n 's/^# version //p;q' "${TZDIR:-/usr/share/zoneinfo}/tzdata.zi" 2>/dev/null || echo unknown)")
@@ -613,6 +710,20 @@ recipe() {
     run "$dir" node node_probe.js
     run "$dir" go run go_probe.go
     run "$dir" python3 -I compare.py
+    ;;
+  cspguard)
+    # Chromium is the oracle: gen.py writes the cases, oracle.js runs each
+    # one in the Chromium that the pinned Playwright ships and records what
+    # the browser did (no server; Playwright answers every request).
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/cspguard
+    expect crates/cspguard/tests/data/cases.jsonl crates/cspguard/tests/data/chromium.jsonl
+    npm_ci research/cspguard
+    need_chromium research/cspguard
+    run research/cspguard python3 -I gen.py
+    run research/cspguard node oracle.js
     ;;
   imgref)
     need_python
@@ -762,27 +873,58 @@ recipe() {
     ORACLES+=("unicode.org UCD 18.0.0 (sha256-pinned)" "$(node -p '"ICU " + process.versions.icu + " (Unicode " + process.versions.unicode + ")"')")
     ;;
 
+  composespec)
+    # docker compose v5.8.1's own `config` command (with the compose-go v2.17.0
+    # loader it embeds), pinned in research/composespec/oracle/go.mod and run
+    # in-process over every generated case, on the toolchain that go.mod
+    # requires. record.py runs it twice and refuses results that depend on Go
+    # map order. src/gotypes.rs (the Go struct layout the engine binds to) is
+    # re-derived from compose-go's own types by typedump + gentypes.py.
+    need_python
+    need_go_toolchain "$ORACLE_GO_COMPOSESPEC"
+    stage research/composespec
+    expect crates/composespec/tests/data/cases.jsonl crates/composespec/tests/data/oracle.jsonl \
+      crates/composespec/src/gotypes.rs
+    runsh research/composespec/typedump 'go run . > ../types.json'
+    runsh research/composespec 'python3 -I gentypes.py types.json > ../../crates/composespec/src/gotypes.rs'
+    run research/composespec python3 -I gen.py ../../crates/composespec/tests/data/cases.jsonl
+    run research/composespec python3 -I record.py ../../crates/composespec/tests/data/cases.jsonl \
+      ../../crates/composespec/tests/data/oracle.jsonl --runs 2
+    ORACLES+=("$(awk '$1 ~ /docker\/compose\/v5$|compose-spec\/compose-go\/v2$/ {print $1"@"$2}' \
+      "$ROOT/research/composespec/oracle/go.mod" | tr '\n' ' ')")
+    ;;
+
   yamlguard)
     # The vendored yaml-test-suite is re-derived from the pinned data commit
     # (vendor.py writes suite/MANIFEST; tests/suite.rs holds the vendored files
     # to it), and the three pinned YAML parsers (libfyaml built with CMake, the
     # spec-generated reference parser, eemeli/yaml) re-record the verdicts of
-    # tests/data/differential.tsv.
+    # tests/data/differential.tsv. The 13 pinned YAML readers of the reader
+    # models (PyYAML, ruamel, Psych, SnakeYAML, go-yaml v2/v3, kubectl's
+    # sigs.k8s.io/yaml, compose-go, js-yaml 4.1/4.3/5, eemeli/yaml, GitHub's
+    # workflow parser) re-record tests/data/readers.tsv.
     need_python
     need_npm
     need_cc
+    need_go
+    need_java
+    need_ruby
     command -v cmake >/dev/null || unverified "cmake not found (libfyaml is built with CMake)"
-    need_net github.com raw.githubusercontent.com registry.npmjs.org
+    need_net github.com raw.githubusercontent.com registry.npmjs.org pypi.org files.pythonhosted.org proxy.golang.org repo1.maven.org
     stage research/yamlguard crates/yamlguard/suite
-    rm -rf "$TMP/crates/yamlguard/suite/yaml-test-suite"
+    rm -rf "$TMP/crates/yamlguard/suite/yaml-test-suite" "$TMP/research/yamlguard/readers/bin"
     git_fixture SUITE_YAML research/yamlguard/upstream
-    expect crates/yamlguard/suite/MANIFEST crates/yamlguard/tests/data/differential.tsv
+    expect crates/yamlguard/suite/MANIFEST crates/yamlguard/tests/data/differential.tsv crates/yamlguard/tests/data/readers.tsv
     run research/yamlguard python3 -I vendor.py upstream ../../crates/yamlguard/suite
     suite SUITE_YAML_LICENSE crates/yamlguard/suite/yaml-test-suite License:LICENSE
     npm_ci research/yamlguard/oracles/node
     run research/yamlguard/oracles ./install.sh
     run research/yamlguard/diff python3 -I record.py --no-yamlguard
+    npm_ci research/yamlguard/readers/node
+    run research/yamlguard/readers ./install.sh
+    run research/yamlguard/readers python3 -I record.py
     ORACLES+=("$(sed -n 's/^\(LIBFYAML\|REFPARSER\)=//p' "$ROOT/research/yamlguard/oracles/pins.env" | cut -c1-40 | tr '\n' ' ')")
+    ORACLES+=("readers: $(tr '\n' ';' < "$TMP/research/yamlguard/readers/pins.txt")")
     ;;
 
   *)

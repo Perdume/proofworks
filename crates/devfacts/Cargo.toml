@@ -1,14 +1,14 @@
 [package]
 name = "devfacts"
 version = "0.1.0"
-description = "MCP server that answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks and date libraries actually do (gitignore verdicts, CODEOWNERS owners, effective editor settings, crawler access, cron runs per scheduler, npm ranges, SPDX licenses, resource quantities, lockfile changes and their tampering signals, why Chrome blocks a cross-origin fetch() and the CORS headers that fix it, what a date pattern prints) from engines checked against the real programs, and builds or audits pairwise test tables with every combination recounted, so an AI agent stops guessing; zero third-party dependencies"
+description = "MCP server that answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS and CSP checks and date libraries actually do (gitignore verdicts, where a git setting comes from and what insteadOf, credential helpers and aliases do with it, CODEOWNERS owners, effective editor settings, crawler access, cron runs per scheduler, npm ranges, SPDX licenses, resource quantities, lockfile changes and their tampering signals, why Chrome blocks a cross-origin fetch() and the CORS headers that fix it, what a Content-Security-Policy allows and the change that allows the rest, whether a CDN or the browser caches a response, for how long and when it is revalidated, what a date pattern prints, how long a text is in each unit and whether it fits a maxlength, a database column, an X post or an SMS, what a Python dependency line or specifier means to pip and whether its marker applies, whether a wheel installs with pip on a given Python and machine and why not, the effective docker compose configuration with the file and line behind each key, whether a glob pattern list selects a path in minimatch, picomatch, bash, git, Python, Go, BuildKit's .dockerignore and GitHub's filters and CODEOWNERS) from engines checked against the real programs, builds or audits pairwise test tables with every combination recounted, and resolves relative URLs as browsers, RFC 3986, Python urljoin and Go do, so an AI agent stops guessing; zero third-party dependencies"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage = "https://github.com/Perdume/proofworks/tree/main/crates/devfacts"
 publish = false
-keywords = ["mcp", "gitignore", "codeowners", "editorconfig", "ai"]
+keywords = ["mcp", "gitignore", "codeowners", "patch", "ai"]
 categories = ["command-line-utilities", "development-tools"]
 
 # devfacts bundles engine crates of this workspace behind one MCP server. It
@@ -32,6 +32,9 @@ cronspec = { path = "../cronspec", version = "=0.1.0" }
 semverreq = { path = "../semverreq", version = "=0.1.0" }
 spdx = { path = "../spdx", version = "=0.1.0" }
 k8squantity = { path = "../k8squantity", version = "=0.1.0" }
+# Docker Compose (src/tools/compose.rs)
+composespec = { path = "../composespec", version = "=0.1.0" }
+yamlguard = { path = "../yamlguard", version = "=0.1.0" }
 # combinatorial test tables (src/tools/matrix.rs)
 covarr = { path = "../covarr", version = "=0.1.0" }
 # date format strings (src/tools/dates.rs)
@@ -40,6 +43,24 @@ datefmt = { path = "../datefmt", version = "=0.1.0" }
 lockdiff = { path = "../lockdiff", version = "=0.1.0" }
 # CORS (src/tools/cors.rs)
 corsguard = { path = "../corsguard", version = "=0.1.0" }
+# Content-Security-Policy (src/tools/csp.rs)
+cspguard = { path = "../cspguard", version = "=0.1.0", default-features = false }
+# HTTP caching (src/tools/cache.rs)
+httpcache = { path = "../httpcache", version = "=0.1.0" }
+# relative URL resolution (src/tools/url.rs)
+urlguard = { path = "../urlguard", version = "=0.1.0", default-features = false }
+uriref = { path = "../uriref", version = "=0.1.0", default-features = false }
+# text length (src/tools/text.rs)
+textmeasure = { path = "../textmeasure", version = "=0.1.0" }
+# Python requirements and markers (src/tools/python.rs)
+verdiff = { path = "../verdiff", version = "=0.1.0", default-features = false }
+wheeltags = { path = "../wheeltags", version = "=0.1.0", default-features = false }
+# git configuration (src/tools/gitconfig.rs)
+gitconfig = { path = "../gitconfig", version = "=0.1.0" }
+# glob patterns per tool (src/tools/glob.rs)
+globdiff = { path = "../globdiff", version = "=0.1.0" }
+# patches (src/tools/patch.rs)
+patchguard = { path = "../patchguard", version = "=0.1.0" }
 
 [[bin]]
 name = "devfacts"

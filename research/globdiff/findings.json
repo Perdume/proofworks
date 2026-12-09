@@ -19,5 +19,9 @@
  {"id": "reversed-range", "p": "[z-a]*", "o": {}, "f": ["z.a", "a.a"]},
  {"id": "posix-hash", "p": "[[:alnum:]]#", "o": {}, "f": ["a#"]},
  {"id": "proto-class", "p": "[[:constructor:]]", "o": {}, "f": ["f }]", "f"]},
- {"id": "escaped-bracket", "p": "a\\[*", "o": {}, "f": ["a[b", "a["]}
+ {"id": "escaped-bracket", "p": "a\\[*", "o": {}, "f": ["a[b", "a["]},
+ {"id": "match-globstar", "p": "a/**/b", "o": {}, "f": ["a/b", "a/x/b", "a/x/y/b"]},
+ {"id": "match-from-right", "p": "src", "o": {}, "f": ["src", "a/src", "src/a.txt"]},
+ {"id": "match-anchor", "p": "**/*.py", "o": {}, "f": ["/a.py", "a.py", "src/a.py"]},
+ {"id": "go-rest-of-pattern", "p": "a*[", "o": {}, "f": ["b", "a["]}
 ]}

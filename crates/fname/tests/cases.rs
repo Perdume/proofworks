@@ -365,6 +365,47 @@ fn bad_rules_are_reported() {
 }
 
 #[test]
+fn roster_column_named_like_a_builtin() {
+    // A class list's 번호 is the attendance number: `{번호}` takes the column, not the file's
+    // place in the folder, and the plan says so once; `{순번}` is still the file number.
+    let input = files(&["박지호 독후감.hwp", "이민수_독후감.hwp", "최예린.hwp", "메모.txt"]);
+    let class = Roster::from_csv("번호,이름\n2,이민수\n3,김서연\n5,박지호\n6,최예린\n");
+    let mut rules = Rules::new(vec![Rule::Template { pattern: String::from("{번호}번_{이름}_{과제}") }]);
+    rules.roster = Some(class.clone());
+    rules.vars.push((String::from("과제"), String::from("독후감")));
+    let p = plan(&input, &rules, Os::Windows);
+    let new: Vec<&str> = p.files.iter().map(|r| r.to.as_str()).collect();
+    assert_eq!(new, ["5번_박지호_독후감.hwp", "2번_이민수_독후감.hwp", "6번_최예린_독후감.hwp", "메모.txt"]);
+    let told: Vec<(&str, Level)> =
+        p.issues.iter().filter(|i| i.code == Code::Shadowed).map(|i| (i.message.as_str(), i.level)).collect();
+    assert_eq!(
+        told,
+        [("'{번호}'에는 명단의 '번호' 열 값을 넣었어요. 파일 순서 번호는 '{순번}'으로 쓰세요", Level::Info)]
+    );
+    assert_eq!(Code::Shadowed.name(), "shadowed_placeholder");
+    run(&p, &input);
+
+    let mut rules = Rules::new(vec![Rule::Template { pattern: String::from("{순번}_{이름}") }]);
+    rules.roster = Some(class);
+    let p = plan(&input, &rules, Os::Windows);
+    let new: Vec<&str> = p.files.iter().map(|r| r.to.as_str()).collect();
+    assert_eq!(new, ["2_박지호.hwp", "3_이민수.hwp", "4_최예린.hwp", "메모.txt"]);
+    assert!(!p.issues.iter().any(|i| i.code == Code::Shadowed));
+
+    // A variable wins too; without a roster or a variable the built-ins are as before.
+    let input = files(&["b.txt", "a.txt"]);
+    let mut rules = Rules::new(vec![Rule::Template { pattern: String::from("{날짜}_{n}_{원래이름}") }]);
+    rules.vars.push((String::from("날짜"), String::from("3월")));
+    let p = plan(&input, &rules, Os::Windows);
+    assert_eq!(p.files[0].to, "3월_2_b.txt");
+    let told: Vec<&str> = p.issues.iter().filter(|i| i.code == Code::Shadowed).map(|i| i.message.as_str()).collect();
+    assert_eq!(told, ["'{날짜}'에는 직접 정한 '날짜' 값을 넣었어요. 파일 날짜는 '{date}'로 쓰세요"]);
+    let p = plan(&input, &Rules::new(vec![Rule::Template { pattern: String::from("{번호}_{원래이름}") }]), Os::Windows);
+    assert_eq!(p.files[0].to, "2_b.txt");
+    assert!(!p.issues.iter().any(|i| i.code == Code::Shadowed));
+}
+
+#[test]
 fn csv_undo_list() {
     let input = files(&["b.txt", "a.txt", "보고서, 최종.hwp"]);
     let rules = Rules::new(vec![Rule::Map {

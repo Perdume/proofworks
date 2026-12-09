@@ -43,9 +43,9 @@ exit status: 0 success / clean, 1 an invalid quantity or a finding (lint: errors
 with -w warnings too), 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(HELP);
-    let args = cli::operands(std::env::args().skip(1).collect());
+    let args = cli::operands(cli::args().skip(1).collect());
     let Some(cmd) = args.first() else {
         cli::stdin_or_usage(HELP);
         cli::usage_error("missing command");

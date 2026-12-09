@@ -75,14 +75,22 @@ const NOT_COVERED: &[(&[&str], &str)] = &[
     ),
 ];
 
+/// The dialects this tool serves: the LDML and strftime families. datefmt
+/// also reads moment, Day.js, Go, PHP date(), PostgreSQL, MySQL and .NET
+/// patterns; until this tool takes them up they are answered with
+/// [`NOT_COVERED`].
+fn covered(d: Dialect) -> bool {
+    matches!(d.family(), Family::Ldml | Family::Strftime)
+}
+
 fn dialect_list() -> String {
-    Dialect::ALL.iter().map(|d| format!("{} ({})", d.name(), d.reference())).collect::<Vec<_>>().join(", ")
+    Dialect::ALL.iter().filter(|d| covered(**d)).map(|d| format!("{} ({})", d.name(), d.reference())).collect::<Vec<_>>().join(", ")
 }
 
 const ALIASES: &str = "aliases: kotlin -> java; sdf, simpledateformat -> java-sdf; swift, objc, android, tr35, ldml -> icu; datefns -> date-fns; glibc, strftime, posix -> c; py -> python; rb -> ruby";
 
 fn parse_dialect(name: &str, role: &str) -> Result<Dialect, String> {
-    if let Some(d) = Dialect::parse(name) {
+    if let Some(d) = Dialect::parse(name).filter(|d| covered(*d)) {
         return Ok(d);
     }
     let l = name.trim().to_ascii_lowercase();
@@ -95,16 +103,13 @@ fn parse_dialect(name: &str, role: &str) -> Result<Dialect, String> {
 }
 
 fn family_name(f: Family) -> &'static str {
-    match f {
-        Family::Ldml => "ldml",
-        Family::Strftime => "strftime",
-    }
+    f.name()
 }
 
 fn family_title(f: Family) -> &'static str {
     match f {
         Family::Ldml => "LDML",
-        Family::Strftime => "strftime",
+        f => f.name(),
     }
 }
 
@@ -166,7 +171,7 @@ fn input_schema() -> String {
                     obj(vec![
                         ("type", s("array")),
                         ("items", obj(vec![("type", s("string")), ("minLength", n(1))])),
-                        ("maxItems", n(Dialect::ALL.len())),
+                        ("maxItems", n(Dialect::ALL.iter().filter(|d| covered(**d)).count())),
                         ("description", s("Dialects to rewrite the pattern for. Each translation is rendered in both libraries at 110 sample instants (year ends, DST, half-hour offsets) and marked verified only when every output matches; tokens without an equivalent are listed.")),
                     ]),
                 ),
@@ -431,6 +436,8 @@ fn family_findings(d: Dialect, pattern: &str, toks: &[Token], locale: Locale) ->
                 out.push(Found { rule: "strftime-syntax", severity: Severity::High, message, start: first.start - 1, end });
             }
         }
+        // Not served by this tool (parse_dialect refuses them).
+        _ => {}
     }
     out
 }

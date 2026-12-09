@@ -41,7 +41,7 @@ pub enum ItemKind {
 }
 
 impl ItemKind {
-    /// `github`, `aws-key-id`, …; personal data `pii:phone`, `pii:email`, ….
+    /// `github`, `aws_key_id`, …; personal data `pii:phone`, `pii:email`, ….
     pub fn id(self) -> String {
         match self {
             ItemKind::Secret(k) => k.id().to_string(),
@@ -52,7 +52,7 @@ impl ItemKind {
     pub fn from_id(s: &str) -> Option<ItemKind> {
         match s.strip_prefix("pii:") {
             Some(p) => kpii::Kind::from_id(p).map(ItemKind::Pii),
-            None => engine::Kind::from_id(s).map(ItemKind::Secret),
+            None => engine::kind_from_id(s).map(ItemKind::Secret),
         }
     }
     /// Name shown to people.
@@ -252,7 +252,7 @@ impl Map {
             let kind = a
                 .first()
                 .and_then(Json::as_str)
-                .and_then(engine::Kind::from_id)
+                .and_then(engine::kind_from_id)
                 .ok_or("bad kind")?;
             let n = a
                 .get(1)
@@ -370,7 +370,8 @@ pub fn mask_items(text: &str, items: &[Item], mode: Mode, base: &Map) -> Result<
             engine::Finding {
                 span: r.clone(),
                 kind,
-                verdict: Verdict::Unverifiable,
+                verdict: items[i].verdict.unwrap_or(Verdict::Unverifiable),
+                code: "",
                 why: String::new(),
             }
         })
@@ -697,9 +698,6 @@ mod tests {
         let items = scan_text(&text, Some(2026));
         let m = mask_items(&text, &items, Mode::Token, &Map::default()).unwrap();
         let got: Vec<&str> = m.spans.iter().map(|s| &m.text[s.clone()]).collect();
-        assert_eq!(
-            got,
-            ["[GITHUB_TOKEN_1]", "[전화번호_1]", "[AWS_ACCESS_KEY_ID_1]"]
-        );
+        assert_eq!(got, ["[GITHUB_TOKEN_1]", "[전화번호_1]", "[AWS_KEY_ID_1]"]);
     }
 }

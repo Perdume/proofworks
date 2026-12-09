@@ -1,0 +1,14 @@
+# n=30/32 5+8 seed portfolio (RESULTS.md 8.9, 8.11): python3 research/sortnet/batch.py research/sortnet/results/portfolio.tsv --jobs 4 --log runs3.jsonl
+# prefix	suffix depth	encode flags	timeout s	CaDiCaL options
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1
+research/sortnet/results/prefixes/50b1c56265_n30_o66_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1
+research/sortnet/results/prefixes/381706d539_n30_nest5_n14_d5_k1_r00_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1
+research/sortnet/results/prefixes/92f57416d1_n30_nest5_k8_k5_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=1
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2
+research/sortnet/results/prefixes/50b1c56265_n30_o66_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2
+research/sortnet/results/prefixes/381706d539_n30_nest5_n14_d5_k1_r00_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2
+research/sortnet/results/prefixes/92f57416d1_n30_nest5_k8_k5_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=2
+research/sortnet/results/prefixes/54bb718a4e_n32_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3
+research/sortnet/results/prefixes/50b1c56265_n30_o66_pair.txt	8	--merge-last	14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3
+research/sortnet/results/prefixes/381706d539_n30_nest5_n14_d5_k1_r00_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3
+research/sortnet/results/prefixes/92f57416d1_n30_nest5_k8_k5_o66.txt	8		14400	elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3

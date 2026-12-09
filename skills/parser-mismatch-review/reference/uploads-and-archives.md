@@ -8,23 +8,23 @@ that makes it ambiguous otherwise.
 
 ## Multipart uploads: `multiguard`
 
-Parsers modelled (`multiguard targets`): Go `mime/multipart` (`go-reader`, `go-form`),
+Parsers modelled (`proofkit multiguard targets`): Go `mime/multipart` (`go-reader`, `go-form`),
 Starlette with python-multipart, Werkzeug (Flask), Django, busboy, formidable, undici
 (`Request.formData()` in Node), multer (Rust), Rack, PHP. Versions are in multiguard's
 [README](https://github.com/Perdume/proofworks/blob/main/crates/multiguard/README.md).
 
 1. Get the raw body: a captured request (`--http FILE` reads the headers too), a test
    fixture, or one written by hand with `printf` and `\r\n` line ends.
-2. `multiguard verify -b BOUNDARY FILE` (or `-c 'CONTENT-TYPE'`). `-t` limits the semantic
+2. `proofkit multiguard verify -b BOUNDARY FILE` (or `-c 'CONTENT-TYPE'`). `-t` limits the semantic
    rules to the parsers you run; framing rules always apply.
-3. `multiguard explain RULE` names the split: which parsers read what.
+3. `proofkit multiguard explain RULE` names the split: which parsers read what.
 
 ```console
-$ multiguard verify -b X uploads/avatar.bin uploads/avatar-path.bin; echo "exit=$?"
+$ proofkit multiguard verify -b X uploads/avatar.bin uploads/avatar-path.bin; echo "exit=$?"
 uploads/avatar.bin: accepted, 1 part
 uploads/avatar-path.bin: rejected: F02 path-separator: a `/` or `\` in a filename (path traversal) (part 0, byte 62)
 exit=1
-$ multiguard explain F02
+$ proofkit multiguard explain F02
 F02 path-separator
 
   rejects:  a `/` or `\` in a filename (path traversal)
@@ -38,18 +38,18 @@ With only Starlette as the target, the split rule does not apply but the filenam
 does:
 
 ```console
-$ multiguard verify -t starlette -b X uploads/avatar-path.bin
+$ proofkit multiguard verify -t starlette -b X uploads/avatar-path.bin
 uploads/avatar-path.bin: rejected: P01 unsafe-filename: a filename that is not safe as one path component on Linux, macOS and Windows (see `filename::check`) (part 0, byte 62)
-$ multiguard list -b X uploads/avatar.bin
+$ proofkit multiguard list -b X uploads/avatar.bin
 0	file 	avatar	me.png	image/png	3
 ```
 
 Fix: never build a path from the client's filename. Store under a name the server makes
 (a UUID), keep the client's name only as data, and if it must be shown or reused, reduce it
-with one function on every side (`multiguard filename` prints the safe form; Werkzeug's
+with one function on every side (`proofkit multiguard filename` prints the safe form; Werkzeug's
 `secure_filename` does a similar job in Flask).
 
-The rule list (`multiguard explain` without a rule) has the splits behind each rule, among
+The rule list (`proofkit multiguard explain` without a rule) has the splits behind each rule, among
 them fields that only one parser sees and filenames that parsers decode differently.
 Public reproducers are in multiguard's
 [FINDINGS.md](https://github.com/Perdume/proofworks/blob/main/crates/multiguard/FINDINGS.md);
@@ -64,12 +64,12 @@ Readers modelled: GNU tar, CPython `tarfile`, Go `archive/tar`, tar-rs, node-tar
 only looks at names; the extractor also acts on link members and on repeated paths:
 
 ```console
-$ tarsync verify archives/plugin.tar.gz archives/symlink.tar.gz archives/duplicate.tar.gz; echo "exit=$?"
+$ proofkit tarsync verify archives/plugin.tar.gz archives/symlink.tar.gz archives/duplicate.tar.gz; echo "exit=$?"
 OK      archives/plugin.tar.gz (2 members)
 REJECT  archives/symlink.tar.gz: P04 through-symlink at offset 512
 REJECT  archives/duplicate.tar.gz: P02 duplicate-path at offset 1024
 exit=1
-$ tarsync explain P04; tarsync explain P02
+$ proofkit tarsync explain P04; proofkit tarsync explain P02
 P04 through-symlink
 
  Policy: a member below a path that an earlier member made a symlink.
@@ -77,7 +77,7 @@ P02 duplicate-path
 
  Policy: two members with the same normalized path; which one ends up
  on disk depends on the extractor.
-$ tarsync list archives/plugin.tar.gz
+$ proofkit tarsync list archives/plugin.tar.gz
 F 0644         18 plugin/manifest.json
 F 0644         15 plugin/main.py
 ```
@@ -89,7 +89,7 @@ F 0644         15 plugin/main.py
 P01-P04; use it to ask "do the readers agree", and the default `strict` to ask "is it safe
 to extract".
 
-Fix: verify with `tarsync verify` (or the `tarsync` crate) before extracting, extract with
+Fix: verify with `proofkit tarsync verify` (or the `tarsync` crate) before extracting, extract with
 the reader you verified with, and refuse links that leave the destination. tarsync's
 [FINDINGS.md](https://github.com/Perdume/proofworks/blob/main/crates/tarsync/FINDINGS.md)
 lists reader splits that the rules H01-X14 catch.

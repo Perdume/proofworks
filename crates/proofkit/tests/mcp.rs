@@ -138,8 +138,21 @@ fn a_client_of_either_generation_is_served() {
     assert!(text(hello, "instructions").starts_with("proofkit answers one question"));
     let tools = json::get(json::get(&messages[1], "result").unwrap(), "tools").and_then(json::as_array).unwrap();
     let names: Vec<&str> = tools.iter().map(|tool| text(tool, "name")).collect();
-    assert_eq!(names, ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
+    // proofkit's own five, then every devfacts tool: one server for both.
+    assert_eq!(names[..5], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
+    // Only the read-only devfacts tools: this server never writes a file.
+    let devfacts: Vec<String> = devfacts::tools::all().into_iter().filter(proofkit::mcp::served).map(|tool| tool.name).collect();
+    assert_eq!(names[5..], devfacts);
+    assert!(!names.contains(&"patch_apply") && names.contains(&"diff_unique"));
     for tool in tools {
+        let hints = json::get(tool, "annotations").expect("annotations");
+        assert!(truth(hints, "readOnlyHint") && !truth(hints, "destructiveHint"), "{} is not read-only", text(tool, "name"));
+    }
+    for name in ["gitignore_check", "codeowners_lookup", "editorconfig_resolve", "cron_schedule", "lockfile_diff"] {
+        assert!(names.contains(&name), "{name}");
+    }
+    assert!(text(hello, "instructions").contains("The devfacts tools of this server: "));
+    for tool in &tools[..5] {
         let hints = json::get(tool, "annotations").expect("annotations");
         assert!(truth(hints, "readOnlyHint") && !truth(hints, "destructiveHint") && truth(hints, "idempotentHint") && !truth(hints, "openWorldHint"), "{}", text(tool, "name"));
         assert!(json::get(tool, "outputSchema").is_some());
@@ -245,6 +258,28 @@ fn the_root_is_the_option_then_the_clients_project_then_the_directory() {
 }
 
 #[test]
+fn the_devfacts_tools_answer_for_the_same_root() {
+    let tree = Tree::new("devfacts");
+    tree.file("named/.editorconfig", "root = true\n[*.py]\nindent_size = 4\n").file("started/.editorconfig", "root = true\n[*.py]\nindent_size = 2\n");
+    tree.file("other/.editorconfig", "root = true\n[*.py]\nindent_size = 8\n");
+    let started = tree.root.join("started");
+    let resolve = |args: &[&str], arguments: &str| {
+        let (messages, stderr, status) = converse(&started, args, None, &[call(1, "editorconfig_resolve", arguments)]);
+        assert_eq!((stderr.as_str(), status), ("", 0));
+        let (summary, _, is_error) = result(&messages[0]);
+        assert!(!is_error, "{summary}");
+        summary
+    };
+    // Without --root, the directory the server is started in, as for scan_files.
+    assert_eq!(resolve(&[], r#"{"paths":["a.py"]}"#), "a.py: indent_size=2 tab_width=2");
+    // --root moves every tool, the devfacts ones included.
+    assert_eq!(resolve(&["--root", "../named"], r#"{"paths":["a.py"]}"#), "a.py: indent_size=4 tab_width=4");
+    // A call that names its own root keeps it.
+    let other = tree.path("other");
+    assert_eq!(resolve(&["--root", "../named"], &format!(r#"{{"root":{},"paths":["a.py"]}}"#, json::to_string(&json::s(other)))), "a.py: indent_size=8 tab_width=8");
+}
+
+#[test]
 fn a_value_on_disk_never_reaches_a_result() {
     let tree = Tree::new("values");
     tree.file(".env", "TOKEN=s3cr3t-marker#x\n").file("data.csv", "id,note\r\n1,\"s3cr3t-marker\rx\"\r\n").file("ids.json", "{\"s3cr3t-marker\": 9007199254740993}\n");
@@ -313,13 +348,18 @@ fn the_server_can_be_tried_without_a_client() {
     };
     let (status, out, _) = run(&["mcp", "tools"], "");
     assert_eq!(status, 0);
-    assert_eq!(out.lines().map(|line| line.split_whitespace().next().unwrap()).collect::<Vec<_>>(), ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
+    let listed: Vec<&str> = out.lines().map(|line| line.split_whitespace().next().unwrap()).collect();
+    assert_eq!(listed[..5], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
+    assert_eq!(listed.len(), 5 + devfacts::tools::all().into_iter().filter(proofkit::mcp::served).count());
     let (_, out, _) = run(&["mcp", "tools", "--json"], "");
-    assert_eq!(json::parse(out.trim_end()).as_ref().and_then(json::as_array).map(<[Json]>::len), Some(5));
+    assert_eq!(json::parse(out.trim_end()).as_ref().and_then(json::as_array).map(<[Json]>::len), Some(listed.len()));
 
     let (status, out, err) = run(&["mcp", "call", "canonical_form", r#"{"form":"url","text":"HTTP://EXAMPLE.com:80/a/../b"}"#], "");
     assert_eq!((status, err.as_str()), (0, ""));
     assert_eq!(out, "Canonical url: http://example.com/b\n{\n  \"form\": \"url\",\n  \"canonical\": \"http://example.com/b\",\n  \"changed\": true\n}\n");
+    // --summary: the sentence alone, as scripts and skills quote it.
+    let (status, out, _) = run(&["mcp", "call", "--summary", "canonical_form", r#"{"form":"url","text":"HTTP://EXAMPLE.com:80/a/../b"}"#], "");
+    assert_eq!((status, out.as_str()), (0, "Canonical url: http://example.com/b\n"));
     // The arguments may come on standard input.
     let (status, out, _) = run(&["mcp", "call", "--json", "scan_files"], "{}\n");
     assert_eq!(status, 0);
@@ -330,11 +370,14 @@ fn the_server_can_be_tried_without_a_client() {
     let (status, out, _) = run(&["mcp", "call", "canonical_form", r#"{"form":"ip","text":"0177.0.0.1"}"#], "");
     assert!(status == 1 && out.starts_with("ip: no canonical form: "), "{out}");
     for (args, says) in [
-        (&["mcp", "call", "no_such_tool", "{}"][..], "mcp call: no tool 'no_such_tool' (check_value, scan_files, scan_text, canonical_form, explain_rule)"),
+        (&["mcp", "call", "no_such_tool", "{}"][..], "mcp call: no tool 'no_such_tool' (check_value, scan_files, scan_text, canonical_form, explain_rule, gitignore_check, "),
         (&["mcp", "call", "check_value", "[1]"][..], "mcp call: the arguments must be one JSON object"),
         (&["mcp", "serve"][..], "mcp: 'proofkit mcp' serves"),
         (&["check", "int", "--root", ".", "1"][..], "--root is an option of 'proofkit mcp'"),
         (&["mcp", "--notes"][..], "--notes is an option of 'proofkit scan'"),
+        (&["check", "int", "--summary", "1"][..], "--summary is an option of 'proofkit mcp call'"),
+        (&["mcp", "tools", "--summary"][..], "--summary is an option of 'proofkit mcp call'"),
+        (&["mcp", "call", "--summary", "--json", "explain_rule", "{}"][..], "--summary and --json cannot be combined"),
     ] {
         let (status, out, err) = run(args, "");
         assert!(status == 2 && out.is_empty() && err.starts_with(&format!("proofkit: {says}")), "{args:?}: {err}");

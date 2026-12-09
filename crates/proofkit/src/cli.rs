@@ -3,7 +3,7 @@
 
 use crate::json::{self, Json};
 use crate::report::{wrap, Report, Severity, WIDTH};
-use crate::{canon, check, codec, hash, mcp, rules, scan, shell, walk};
+use crate::{canon, check, codec, hash, mcp, rules, scan, shell, tools, walk};
 use std::io::{self, Read, Write};
 
 /// Every reader agrees.
@@ -67,6 +67,8 @@ struct Flags {
     no_ignore: bool,
     /// scan: show low-severity notes.
     notes: bool,
+    /// mcp call: print only the sentence a client shows the model.
+    summary: bool,
     /// scan: let findings quote values from the files.
     show_values: bool,
     /// scan: `.gitignore`-style patterns of what a walk leaves out.
@@ -128,6 +130,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
         format: None,
         no_ignore: false,
         notes: false,
+        summary: false,
         show_values: false,
         exclude: Vec::new(),
         disable: Vec::new(),
@@ -157,6 +160,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
             "--no-ignore" => (flags.no_ignore, flags.scan_option) = (true, flags.scan_option.or(Some("--no-ignore"))),
             "--notes" => (flags.notes, flags.scan_option) = (true, flags.scan_option.or(Some("--notes"))),
             "--show-values" => (flags.show_values, flags.scan_option) = (true, flags.scan_option.or(Some("--show-values"))),
+            "--summary" => flags.summary = true,
             other if other.starts_with("--") => {
                 // The scan options that take a value: `--as KIND` or `--as=KIND`.
                 let (name, attached) = match other.split_once('=') {
@@ -214,6 +218,12 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
     if flags.root.is_some() && command != "mcp" {
         return Err(Failure::Usage("--root is an option of 'proofkit mcp'".into()));
     }
+    if flags.summary && (command != "mcp" || rest.first() != Some(&"call")) {
+        return Err(Failure::Usage("--summary is an option of 'proofkit mcp call'".into()));
+    }
+    if flags.summary && flags.json {
+        return Err(Failure::Usage("--summary and --json cannot be combined".into()));
+    }
     match command {
         "mcp" => cmd_mcp(rest, &flags, stdin, out, terminal),
         "check" => cmd_check(rest, &flags, stdin, out, terminal),
@@ -224,6 +234,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
         "sh" => cmd_sh(rest, &flags, stdin, out),
         "explain" => cmd_explain(rest, &flags, out),
         "list" => cmd_list(rest, &flags, out),
+        other if tools::find(other).is_some() => Err(Failure::Usage(format!("'{other}' takes its options after its name: proofkit {other} [OPTION...] (proofkit {other} --help)"))),
         other => Err(Failure::Usage(format!("unknown command '{other}'"))),
     }
 }
@@ -648,7 +659,9 @@ fn cmd_mcp(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Wri
                 return Err(Failure::Usage(format!("mcp call: no tool '{}' ({})", crate::report::visible(tool, 100), names(server.tools().iter().map(|tool| tool.name.as_str())))));
             };
             // What a client hands to the model: the sentence, then the data.
-            if flags.json {
+            if flags.summary {
+                writeln!(out, "{}", result.summary)?;
+            } else if flags.json {
                 let mut pairs = vec![("isError", Json::Bool(result.is_error)), ("summary", json::s(result.summary.as_str()))];
                 if let Some(structured) = result.structured {
                     pairs.push(("structuredContent", structured));
@@ -693,8 +706,8 @@ fn cmd_explain(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, 
 
 fn cmd_list(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, Failure> {
     let section = rest.first().copied().unwrap_or("");
-    if !matches!(section, "" | "kinds" | "files" | "codecs" | "checksums" | "forms" | "rules") {
-        return Err(Failure::Usage(format!("list: unknown section '{section}' (kinds, files, forms, codecs, checksums, rules)")));
+    if !matches!(section, "" | "kinds" | "files" | "codecs" | "checksums" | "forms" | "rules" | "tools") {
+        return Err(Failure::Usage(format!("list: unknown section '{section}' (kinds, files, forms, codecs, checksums, rules, tools)")));
     }
     let wanted = |name: &str| section.is_empty() && name != "rules" || section == name;
     if flags.json {
@@ -719,6 +732,10 @@ fn cmd_list(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, Fai
         }
         if wanted("rules") {
             pairs.push(("rules", json::arr(scan::all_rules().iter().map(scan::Explanation::to_json).collect())));
+        }
+        if wanted("tools") {
+            let listed = tools::TOOLS.iter().map(|t| json::obj(vec![("name", json::s(t.name)), ("group", json::s(t.group)), ("about", json::s(t.about)), ("crate", json::s(t.krate))])).collect();
+            pairs.push(("tools", json::arr(listed)));
         }
         writeln!(out, "{}", json::to_string(&json::obj(pairs)))?;
         return Ok(EXIT_OK);
@@ -750,6 +767,10 @@ fn cmd_list(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, Fai
         text.push_str("\nFILE RULES  reported by proofkit scan; the severity depends on the finding\n");
         text.push_str(&table(scan::rule_texts().into_iter()));
     }
+    if wanted("tools") {
+        text.push_str("\nTOOLS  proofkit <tool> [ARGS...]\n");
+        text.push_str(&tool_table());
+    }
     out.write_all(text.trim_start_matches('\n').as_bytes())?;
     Ok(EXIT_OK)
 }
@@ -761,6 +782,20 @@ fn names<'a>(items: impl Iterator<Item = &'a str>) -> String {
 }
 
 /// Two columns, the first padded to its widest entry.
+/// [`table`] with the second column wrapped, so that no line is longer than
+/// `width` columns.
+fn table_within(rows: impl Iterator<Item = (String, String)>, width: usize) -> String {
+    let rows: Vec<(String, String)> = rows.collect();
+    let name_width = rows.iter().map(|(name, _)| name.chars().count()).max().unwrap_or(0);
+    let indent = 2 + name_width + 2;
+    let mut out = String::new();
+    for (name, about) in rows {
+        out.push_str(&format!("  {name}{}  ", " ".repeat(name_width - name.chars().count())));
+        out.push_str(&wrap(&about, indent, width)[indent..]);
+    }
+    out
+}
+
 fn table(rows: impl Iterator<Item = (String, String)>) -> String {
     let rows: Vec<(String, String)> = rows.collect();
     let width = rows.iter().map(|(name, _)| name.chars().count()).max().unwrap_or(0);
@@ -792,9 +827,12 @@ USAGE
   proofkit sh split [LINE]           shell words, as a POSIX shell reads them
   proofkit sh quote [WORD...]
   proofkit explain <rule>            what a finding means and why it matters
-  proofkit list [SECTION]            kinds, files, forms, codecs, checksums, rules
-  proofkit mcp                       the checks as an MCP server, for a coding
-                                     assistant to call
+  proofkit list [SECTION]            kinds, files, forms, codecs, checksums, rules,
+                                     tools
+  proofkit mcp                       the checks and the devfacts tools as one MCP
+                                     server, for a coding assistant to call
+  proofkit <tool> [ARGS...]          a developer tool of the workspace (below):
+                                     proofkit globdiff, proofkit lockdiff, ...
 
   The value comes from the argument, or from standard input when the argument
   is missing or \"-\". Put \"--\" before a value that starts with two dashes.
@@ -806,6 +844,8 @@ KINDS
     text.push_str(&table(check::KINDS.iter().map(|k| (k.name.to_string(), k.about.to_string()))));
     text.push_str("\nFILE KINDS (proofkit scan)\n");
     text.push_str(&table(scan::FILE_KINDS.iter().map(|k| (k.name.to_string(), k.about.to_string()))));
+    text.push_str("\nTOOLS  proofkit <tool> --help shows the options of each\n");
+    text.push_str(&tool_table());
     text.push_str(
         "
 OPTIONS
@@ -817,12 +857,14 @@ OPTIONS
   -h, --help        this text; after a command, help for that command
   -V, --version     the version
 
-  scan and mcp have options of their own: proofkit scan --help, proofkit mcp --help
+  scan and mcp have options of their own: proofkit scan --help, proofkit mcp --help.
+  A tool takes its own options, after its name: proofkit globdiff --help.
 
 EXIT STATUS
   0  every reader agrees
   1  readers disagree, or the input is rejected
   2  usage or I/O error
+  A tool exits as its own binary does (CLI.md).
 
 EXAMPLES
   proofkit scan
@@ -832,8 +874,25 @@ EXAMPLES
   proofkit check int --lines < numbers.txt
   proofkit canon json '{\"b\": 1, \"a\": 2}'
   proofkit sh quote rm -rf 'my file; reboot'
+  proofkit globdiff '*.js' src/app.js
+  proofkit lockdiff --git origin/main package-lock.json
 ",
     );
+    text
+}
+
+/// The tools, by group, as the help lists them.
+fn tool_table() -> String {
+    let mut text = String::new();
+    let mut group = "";
+    let width = tools::TOOLS.iter().map(|tool| tool.name.len()).max().unwrap_or(0);
+    for tool in tools::TOOLS {
+        if tool.group != group {
+            group = tool.group;
+            text.push_str(&format!("  {group}\n"));
+        }
+        text.push_str(&format!("    {}{}  {}\n", tool.name, " ".repeat(width - tool.name.len()), tool.about));
+    }
     text
 }
 
@@ -945,25 +1004,32 @@ EXAMPLES
             let mut text = String::from(
                 "proofkit mcp [--root DIR]
 proofkit mcp tools
-proofkit mcp call TOOL [JSON]
+proofkit mcp call [--json | --summary] TOOL [JSON]
 
 Serves the checks to a coding assistant over the Model Context Protocol, on
 standard input and output, so that it asks how parsers read something
-instead of guessing.
+instead of guessing. The same server carries the devfacts tools, which
+answer what git, GitHub, EditorConfig, robots.txt readers, cron schedulers,
+npm, pip, Kubernetes, browsers and date libraries do and how long a text is
+in each unit, so one server covers both.
 
 TOOLS
 ",
             );
             if let Ok(server) = mcp::server(std::path::Path::new(".")) {
-                text.push_str(&table(server.tools().iter().map(|tool| (tool.name.clone(), tool.title.clone()))));
+                text.push_str(&table_within(server.tools().iter().map(|tool| (tool.name.clone(), tool.title.clone())), 80));
             }
             text.push_str(
                 "
 WHAT THE SERVER CAN TOUCH
   scan_files checks files below one directory, the root, and refuses a path
-  that leads out of it. The other tools read nothing. No tool writes, runs a
-  program or opens a connection, and values from .env, CSV and JSON files on
-  disk are never part of a result.
+  that leads out of it; the devfacts tools that read the project (gitignore,
+  CODEOWNERS, EditorConfig, robots.txt, lockfiles) do the same, and a call
+  may name another root. No tool writes a file or opens a connection; the one
+  program a tool runs is git, read-only, when lockfile_diff reads a lockfile
+  at a revision. Values from .env, CSV and JSON files on disk are never part
+  of a scan_files result. devfacts tools that write files (patch_apply) are
+  not part of this server; `devfacts mcp` serves them.
 
   The root is --root DIR; without it, the project directory that the client
   names (Claude Code sets CLAUDE_PROJECT_DIR); without that, the directory
@@ -982,13 +1048,16 @@ WITHOUT A CLIENT
   proofkit mcp tools            the tools; with --json their definitions, as
                                 the server sends them
   proofkit mcp call TOOL JSON   one call, and what the assistant would get: a
-                                sentence, then the data (--json: on one line).
+                                sentence, then the data (--json: on one line;
+                                --summary: the sentence alone, unwrapped).
                                 Exit status 1 when the tool reports an error.
 
 EXAMPLES
   proofkit mcp call check_value '{\"kind\":\"int\",\"value\":\"010\"}'
   proofkit mcp call scan_files '{\"only\":[\"env\",\"dockerfile\"]}'
   proofkit mcp call explain_rule '{\"rule\":\"env/*\"}'
+  proofkit mcp call gitignore_check '{\"paths\":[\"build/keep.txt\"]}'
+  proofkit mcp call cron_schedule '{\"expression\":\"0 0 1 * MON\"}'
 
 The server speaks MCP 2026-07-28 and, for older clients, the initialize
 handshake of 2024-11-05 to 2025-11-25.
@@ -997,8 +1066,11 @@ handshake of 2024-11-05 to 2025-11-25.
             text
         }
         "explain" => "proofkit explain <rule>\n\nDescribes one rule: what was found, who reads it how, and why it matters.\n'proofkit list rules' prints every rule id.\n".to_string(),
-        "list" => "proofkit list [kinds|files|forms|codecs|checksums|rules]\n\nPrints what proofkit knows. Without a section: everything except the rules.\n".to_string(),
-        _ => help(),
+        "list" => "proofkit list [kinds|files|forms|codecs|checksums|rules|tools]\n\nPrints what proofkit knows. Without a section: everything except the rules.\n".to_string(),
+        name => match tools::find(name) {
+            Some(tool) => format!("proofkit {name}: {}\n\nThe options are {name}'s own: proofkit {name} --help lists them.\n", tool.about),
+            None => help(),
+        },
     }
 }
 

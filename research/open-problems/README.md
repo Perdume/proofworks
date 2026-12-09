@@ -21,17 +21,17 @@
 | [OP-05](OP-05-yy-dtoa-proof.md) | yyjson의 yy 실수 출력 알고리즘 전 범위 증명 | floatproof | 이름·논문·증명 없음, Żmij가 핵심을 yy로 바꿈 (vitaut.net 2026-08) | 스레드 요청 |
 | [OP-06](OP-06-xjb-proof.md) | xjb 실수 출력기 증명 + JSON(ECMAScript) 변형 | floatproof | README의 "proof" 절이 `make check` 실행을 가리킴, 문서는 추후 | 스레드 요청 |
 | [OP-07](OP-07-go-strconv-ryu-proof.md) | Go `strconv` 실수 변환(uscale: 최단 출력 + 파싱)의 독립 인증서 | floatproof | 저자 증명은 손 증명 + Ivy 계산이고 알고리즘에 대한 것. 우선순위 낮음(2026-12-09 재조정, 처음엔 Ryū 변형 대상) | 스레드 요청 (재조정 통보) |
-| [OP-08](OP-08-direct-median-fanout.md) | 직접 중앙값 커널을 CE 네트워크 비용 밑으로 (median9 < 30, median25 < 146) | medianet | Dobbelaere cost는 CE 네트워크만, 팬아웃 자유 프로그램의 공개 결과 없음 | 스레드 요청 |
+| [OP-08](OP-08-direct-median-fanout.md) | 직접 중앙값 커널을 CE 네트워크 비용 밑으로 (median9 < 30, median25 < 146) | medianet | Dobbelaere cost는 CE 네트워크만, 팬아웃 자유 프로그램의 공개 결과 없음 | 더 작은 프로그램 없음 ([PR #391](https://github.com/Perdume/proofworks/pull/391), 약 18 프로세스시간: median9 출발점 390개·g=29 kissat 2.5시간 답 없음, median25 재합성 6종). 덤: median25 마지막 10개 연산 최적(DRAT), 그룹 정렬로 시작하는 median9 8개 모양은 30 필요(DRAT, 5,1,1,1,1은 [PR #398](https://github.com/Perdume/proofworks/pull/398)). 4,3,2 모양·꼬리 14개·g=29는 미결 (RESULTS 3.2) |
 | [OP-09](OP-09-joffe-series-proofs.md) | Joffe 날짜·시간 알고리즘 시리즈(요일 64비트, 서수 날짜, 윤년, 시각)의 범위 주장 증명 | fastdate | 64비트는 표본 시험뿐, 일부는 검증 방법 미기재 | 스레드 요청 |
 
 ## 3라운드 (2026-12-09)
 
 | ID | 난제 | 크레이트 | 왜 열려 있나 (확인한 근거) | 상태 |
 |---|---|---|---|---|
-| [OP-10](OP-10-go-time-date-proof.md) | Go `time` 날짜 변환 전 범위(±2,922억 년) 증명 | fastdate | Go 1.23 재작성, 시험은 연속 100만 일과 1~9999년뿐 | 스레드 요청 |
+| [OP-10](OP-10-go-time-date-proof.md) | Go `time` 날짜 변환 전 범위(±2,922억 년) 증명 | fastdate | Go 1.23 재작성, 시험은 연속 100만 일과 1~9999년뿐 | 완료 (go1.24.0~go1.27.5 대상; 실제로는 1.24.0에서 도입): -292277022400-03-01 ~ 292277026596-12-04T15:30:07Z 전 구간 정확, 범위는 초 단위로 최대. 한 시대(146,097) 잉여류 인증서 Rust+Python, 실제 Go 2개 버전이 1,000만+462건에서 전사본과 일치, 변이 29/36 반례. 범위 밖 동작은 비공개 노트(fastdate-private). 선택 과제 java.time도 완료: JDK 21·25·27의 `LocalDate.ofEpochDay`/`toEpochDay`가 받아들이는 전 입력(LocalDate.MIN~MAX)에서 정확, 틀린 값 없음, 실제 JDK 21이 1,000만+95건에서 일치(PROOF.md 4부) |
 | [OP-11](OP-11-sequence-covering-arrays.md) | 순서 커버링 배열: SeqCAN(3, 11)은 9인가 10인가, 상한 기록 + 이벤트 순서 테스트 생성기 `seqcov` | 새 seqcov | t=3 정확값은 v<=10까지, Rust 생성기 없음 | 스레드 요청 |
 | [OP-12](OP-12-swiftdtoa-proof.md) | Swift `SwiftDtoa` v2의 Double·Float80 최단 출력 증명 | floatproof | binary64·float80은 무작위 수십억 개 시험뿐 | 스레드 요청 |
-| [OP-13](OP-13-locating-arrays.md) | 위치 배열 (1̄,2)-LA 최소 크기 확정(v=2, k>=13 미확정) + 실패 원인 짚는 생성기 `locarr` | 새 locarr | 2019 SAT 탐색이 12시간 제한에서 미확정으로 남김 | 스레드 요청 |
+| [OP-13](OP-13-locating-arrays.md) | 위치 배열 (1̄,2)-LA 최소 크기 확정(v=2, k>=13 미확정) + 실패 원인 짚는 생성기 `locarr` | 새 locarr | 2019 SAT 탐색이 12시간 제한에서 미확정으로 남김 | 완료 (시간 초과 기록 포함): 상한 기록 22건, 이진 k=13~23 각 1행, k=30·40·50·100은 3~5행 축소(21->18, 24->20, 26->22, 31->26), 삼진 k=7~13 미확정 칸 전부 1행 축소(k=8은 2행, 24->22). 계수 하한으로 이진 k=15~18은 13, k=19~23은 14(종전 12). k=13 N=12 SAT는 1,030개 큐브 중 136개 LRAT 검증 UNSAT 후 4시간 예산 소진(재개 가능). 도구 `locarr` gen/verify/locate, 무의존 no_std+wasm32 |
 | [OP-14](OP-14-minmax-sort.md) | 팬아웃 자유 min/max로 n개 값을 정렬하는 최소 연산 수 (CE 네트워크 2배보다 작을 수 있나) | research | sort3 = 6, sort4 = 10 DRAT 증명(이 스레드). sort5 17개는 30분 큐브로 미해결 | 스레드 요청 |
 | [OP-15](OP-15-int-float-conv-proof.md) | Rust `compiler_builtins` 정수 <-> 실수 변환(u128 as f64 등) 전 범위 증명, .NET Int128과 같은 코드 | floatproof | 손으로 고른 시험 + 무작위 표본뿐 | 스레드 요청 |
 | [OP-16](OP-16-sqlite-float-text-proof.md) | SQLite 3.52 실수 <-> 문자열 변환(정수 산술 재작성, 15/17자리 왕복 규칙)의 증명 | floatproof | 문서가 왕복을 약속하지만 반올림·파서 정확성은 시험뿐 | 스레드 요청 |

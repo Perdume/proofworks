@@ -10,7 +10,7 @@ Search, proof and benchmark tooling behind `crates/medianet`. Results: [RESULTS.
 | `exact/decode_circuit.py` | SAT model -> `.mm` program, re-checked on all 2^n inputs |
 | `exact/prove_lower_bound.sh` | refutes every h < G with kissat + DRAT and checks each proof with drat-trim; writes `certs/MAJ<n>_lb<G>.cert` (other instances: `ENC_ARGS`, `CERT`, `TITLE`) |
 | `exact/thr_exact.sh` | exact size of THR_k^n (k-th largest of n): refutes h = 1, 2, ... until a circuit appears; optional cube-and-conquer steps; writes `certs/THR<k>_<n>.cert` |
-| `exact/cube_prove.py` | cube-and-conquer refutation: cubes on the first gates, kissat --unsat + drat-trim per cube, a cover proof, and automatic re-splitting of cubes that run past `--split` seconds |
+| `exact/cube_prove.py` | cube-and-conquer refutation: cubes on the first gates, kissat --unsat + drat-trim per cube (`--lrat`: CaDiCaL + lrat-check, about 3x faster end to end on MAJ_7), a cover proof, automatic re-splitting of cubes that run past `--split` seconds, and `--resume` from a journal |
 | `exact/check_certs.py` | rebuilds every CNF named in `certs/MANIFEST.txt` and compares hashes, re-solves short steps and sample cubes, checks `exact/circuits/` on all inputs (`make certs`) |
 | `exact/LEMMAS.md` | proofs of the encoding rules: slice principle, duality, normal form, restriction counting, cube cover |
 | `exact/naive_cnf.py` | independent cross-check encoder (no symmetry breaking, full truth table) |
@@ -23,6 +23,14 @@ Search, proof and benchmark tooling behind `crates/medianet`. Results: [RESULTS.
 | `search/multistart.sh` | random tableau starts, each followed by a short `resynth.py` run |
 | `search/resynth2.py` | `resynth.py` with window seeds weighted by observability don't-care share, windows up to 18 ops / 16 inputs, and plateau moves (a window re-synthesised at its own size with random solver phases) with restarts from the best program; found sel7x7 250 -> 244 -> 240 |
 | `search/multistart2.sh` | random tableau starts, each followed by a `resynth2.py` run |
+| `search/carebits.cpp` | bit-parallel care-set backend (C++, loaded through ctypes): every 0-1 vector of weight k-1 or k packed 64 per word, program evaluation, window patterns with observability don't-cares, per-op observability and global resubstitution candidates, in cache-sized blocks on several threads. median25's 10,400,600 care vectors: full evaluation 0.11 s, one window 0.02-0.07 s (OP-08) |
+| `search/resynth3.py` | `resynth2.py` on `carebits.cpp`, for programs whose care set numpy cannot handle (median25); adds annealing acceptance (`ANNEAL=T`), windows with more outputs (`MAXOUT`), and global resubstitution moves (`RESUB=p`: an op replaced by an existing value or an AND/OR of two existing values anywhere outside its fan-out cone, when they agree on every vector where the op is observable) |
+| `search/synth2.py` | window synthesis with the pruning rules of `exact/maj_cnf.py` (no dead gates, distinct values), exact gate counts, optional DIMACS dump for kissat |
+| `search/suffix_probe.py` | exact synthesis on the last L ops of a program (one output, so the cut patterns are the whole specification); `DUMP=DIR` writes the CNFs |
+| `search/multistart9.sh` | median9 multi-start: distinct 30-op compare-exchange networks from `selhunt.cpp`, each followed by a short `resynth3.py` run |
+| `search/cgp.cpp` | Cartesian genetic programming over AND/OR programs with free fan-out and neutral drift, ~2 million evaluations per second for n = 9 (OP-08 calibration: does not get a 32-op median9 to 30) |
+| `exact/cegis.py` | counterexample-guided exact synthesis for MAJ_n (incremental CaDiCaL, care rows added on demand); UNSAT on a subset of rows is UNSAT on all |
+| `search/logs/op08/` | logs of the OP-08 runs (median9, median25) |
 | `tools/reorder.py` | reorders a kernel's ops by greedy list scheduling to lower register pressure, re-verifies it (the 240-op `sel7x7` lost 4.5% on AVX2 `f32` before this) |
 | `search/logs/op02/` | logs of the OP-02 search runs (seed, windows tried, plateau moves, time) |
 | `bench/ab_kernels.py` | two kernel directories built into two copies of the C ABI shim and timed in one process, interleaved, outputs compared first (no OpenCV needed) |
@@ -44,7 +52,9 @@ python3 research/medianet/exact/sel_reduction.py              # sel3x3 >= L(medi
 ENC_ARGS="--heights 2,2,3" CERT=SEL3x3_lb12 TITLE="median of 7 on sorted columns 2,2,3 lower bound 10" \
   research/medianet/exact/prove_lower_bound.sh 7 10 /tmp/sel3   # ... >= 10, so sel3x3 >= 12, ~3.5 min
 research/medianet/exact/check_certs.py --solve 10 --cubes 3   # all records vs the encoder, ~1 min
-# MAJ_7 >= 17 from scratch (THR table first, then the restricted MAJ_7 chain), ~10 min on 4 cores:
+# MAJ_7 >= 17 from scratch (THR table first, then the restricted MAJ_7 chain), ~10 min on 4 cores
+# (MAJ_7 >= 18 needs s(3,6) = 15 first, ~5 h on 4 cores; MAJ_7 >= 19 another ~5 h of cubes;
+#  both: make -C crates/medianet certs-maj7):
 cd research/medianet/exact/certs
 for nk in "3 2" "4 2" "4 3" "5 2" "5 3" "5 4"; do ../thr_exact.sh $nk /tmp/thr; done
 RESTRICT=table6.txt RDEPTH=1 STRUCTURAL=1 CUBES=13 HMAX=13 ../thr_exact.sh 6 3 /tmp/thr
@@ -66,7 +76,8 @@ gates; (3) no two nodes equal on the care set (replacing one by the other keeps 
 circuit that is right on the two middle weight slices, hence computes MAJ_n, with fewer
 gates). Because (2) and (3) exclude padded circuits, the script refutes every h < G, not
 only G - 1. The n = 6 and n = 7 records add restriction counting (L5), whose constants are
-proven lower bounds from the THR records (`certs/table6.txt`, `certs/table7_s14.txt`). The SAT side never needs trust: decoded circuits are re-checked on all 2^n
+proven lower bounds from the THR records (`certs/table6.txt`, `certs/table7_s14.txt`,
+`certs/table7_s15.txt`). The SAT side never needs trust: decoded circuits are re-checked on all 2^n
 inputs and again by the Rust verifier.
 
 Selection kernels (OP-02) add four rules, used only with `--cols`/`--heights`/`--ranks` (the

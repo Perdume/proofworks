@@ -124,6 +124,7 @@ pub fn demo() -> Doc {
                     vec![vec![st("줄다리기", |s| s.bold = true)], vec![t("11:00")], vec![t("학급별 30명")]],
                     vec![vec![t("이어달리기"), Inline::Break, t("(학년 대항)")], vec![t("14:00")], vec![t("24명")]],
                 ],
+                ..Table::default()
             }),
             Block::Quote(vec![
                 Block::para("안전이 최우선입니다. 몸이 불편한 학생은 담임 선생님께 미리 알려 주세요."),

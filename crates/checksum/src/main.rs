@@ -336,9 +336,9 @@ fn cmd_witness(args: Vec<String>) -> i32 {
     if all_ok { cli::EXIT_OK } else { cli::EXIT_FAIL }
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("hd") => std::process::exit(cmd_hd(args[1..].to_vec())),
         Some("witness") => std::process::exit(cmd_witness(args[1..].to_vec())),
