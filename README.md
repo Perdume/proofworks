@@ -69,7 +69,8 @@ npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인
 lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git 기준 판과 작업 트리, 두 판, 두 파일)을 패키지 관리자가 읽는 그대로 요약해 추가·제거·semver 단계별 업그레이드·직접 의존성과
 같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트 같은 변조 신호를 알려 준다(`lockfile_diff`, 엔진 [lockdiff](crates/lockdiff)).
 교차 출처 `fetch()`를 Chrome이 CORS로 막는지(preflight 여부와 이유, 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더, JavaScript가 읽을 수 있는 헤더)도 판정한다(`cors_check`, 엔진 [corsguard](crates/corsguard)).
-각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery·Chromium·날짜 라이브러리 8종과 엔진의 기록 사례로 대조 검증된다.
+상대 URL·리다이렉트가 브라우저(WHATWG)·RFC 3986·Python `urljoin`·Go `net/url`에서 각각 어디로 풀리는지와 그 이유도 답한다(`url_resolve`, 엔진 [urlguard](crates/urlguard)·[uriref](crates/uriref)).
+각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery·Chromium·날짜 라이브러리 8종·Go와 엔진의 기록 사례로 대조 검증된다.
 
 devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit mcp` 하나가 proofkit의 파서 검사와 devfacts 도구를 함께
 제공하므로 서버를 둘 등록할 필요가 없다. `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
