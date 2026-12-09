@@ -1,0 +1,16 @@
+# image reference probe (2026-12-09T00:17:18Z); oracle github.com/distribution/reference v0.6.0 ParseNormalizedNamed
+2790 strings; distribution/reference accepts 452; empty-domain results in oracle: 23
+go go-containerregistry name (strict)                          different-registry   16  same-registry-different-repo/ref    0
+      'reg_x.io/f:_x': docker ('docker.io(empty-domain)', 'reg_x.io/f', '_x') vs ('reg_x.io', 'f', '_x')
+      'reg_x.io/f:latest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa': docker ('docker.io(empty-domain)', 'reg_x.io/f', 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+go go-containerregistry name (weak)                            different-registry   23  same-registry-different-repo/ref    0
+      'reg_x.io/f': docker ('docker.io(empty-domain)', 'reg_x.io/f', 'latest') vs ('reg_x.io', 'f', 'latest')
+      'reg_x.io/f:_x': docker ('docker.io(empty-domain)', 'reg_x.io/f', '_x') vs ('reg_x.io', 'f', '_x')
+rust oci-spec 0.10 Reference                                   different-registry   23  same-registry-different-repo/ref    0
+      'reg_x.io/f': docker ('docker.io(empty-domain)', 'reg_x.io/f', 'latest') vs ('reg_x.io', 'f', 'latest')
+      'reg_x.io/f:_x': docker ('docker.io(empty-domain)', 'reg_x.io/f', '_x') vs ('reg_x.io', 'f', '_x')
+python docker-py 7.2 (parse_repository_tag+resolve_repository_name) different-registry   23  same-registry-different-repo/ref  129
+      'reg_x.io/f': docker ('docker.io(empty-domain)', 'reg_x.io/f', 'latest') vs ('reg_x.io', 'f', 'latest')
+      'reg_x.io/f:_x': docker ('docker.io(empty-domain)', 'reg_x.io/f', '_x') vs ('reg_x.io', 'f', '_x')
+      '127.0.0.1:5000/f:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx': docker ('127.0.0.1:5000', 'f', 'sha512:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      '127.0.0.1:5000/foo--bar:v1.0@sha512:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb': docker ('127.0.0.1:5000', 'foo--bar', 'sha512:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

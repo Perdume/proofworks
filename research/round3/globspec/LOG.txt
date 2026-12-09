@@ -1,0 +1,20 @@
+# glob probe (2026-12-09T00:18:35Z); oracle bash 5.2 (globstar, nullglob, brace expansion), 1500 random (pattern, tree) cases
+# note: trailing-slash differences on '**' directory matches are normalisation artefacts of this harness, not defects
+minimatch                          wrong   42 ( 2.8%)  {'**': 42, '{}': 15, '[!': 2}
+      '[!a]/**': bash ['b'] vs []
+      '*b/**': bash ['ab', 'ab/b', 'b', 'b/a.c', 'bb', 'bb/a'] vs ['ab/b', 'b/a.c', 'bb/a']
+      '*/a/**': bash ['bb/a', 'bb/a/a'] vs ['bb/a/a']
+picomatch                          wrong   81 ( 5.4%)  {'**': 35, '{}': 22, '[!': 55}
+      '[!a]/[!a]': bash [] vs ['a/a']
+      '[!a]/**': bash ['b'] vs ['a', 'a/ab']
+      '[!a]/*.c': bash ['b/a.c'] vs []
+micromatch                         wrong   81 ( 5.4%)  {'**': 35, '{}': 22, '[!': 55}
+      '[!a]/[!a]': bash [] vs ['a/a']
+      '[!a]/**': bash ['b'] vs ['a', 'a/ab']
+      '[!a]/*.c': bash ['b/a.c'] vs []
+python glob.glob(recursive=True)   wrong    0 ( 0.0%)  {}
+
+# picomatch 4.0.7 compiles [!a] to (?:\[!a\]|[!a]) unless {posix:true}: POSIX/bash negation is not the default
+^(?:(?:\[!a\]|[!a])\/?)$
+[!a] vs a true
+[!a] vs b false

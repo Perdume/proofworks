@@ -1,0 +1,48 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	msv "github.com/Masterminds/semver/v3"
+	npmv "github.com/aquasecurity/go-npm-version/pkg"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r3/ranges/cases.json")
+	var d struct{ Pairs [][2]string }
+	json.Unmarshal(b, &d)
+	out := map[string][]any{}
+	for _, p := range d.Pairs {
+		func() {
+			defer func() {
+				if e := recover(); e != nil {
+					out["go Masterminds/semver v3.5"] = append(out["go Masterminds/semver v3.5"], "PANIC")
+				}
+			}()
+			c, err := msv.NewConstraint(p[1])
+			v, err2 := msv.StrictNewVersion(p[0])
+			if err != nil || err2 != nil {
+				out["go Masterminds/semver v3.5"] = append(out["go Masterminds/semver v3.5"], "ERR")
+			} else {
+				out["go Masterminds/semver v3.5"] = append(out["go Masterminds/semver v3.5"], c.Check(v))
+			}
+		}()
+		func() {
+			defer func() {
+				if e := recover(); e != nil {
+					out["go go-npm-version (Trivy)"] = append(out["go go-npm-version (Trivy)"], "PANIC")
+				}
+			}()
+			c, err := npmv.NewConstraints(p[1])
+			v, err2 := npmv.NewVersion(p[0])
+			if err != nil || err2 != nil {
+				out["go go-npm-version (Trivy)"] = append(out["go go-npm-version (Trivy)"], "ERR")
+			} else {
+				out["go go-npm-version (Trivy)"] = append(out["go go-npm-version (Trivy)"], c.Check(v))
+			}
+		}()
+	}
+	o, _ := json.Marshal(out)
+	os.WriteFile("/tmp/probe_r3/ranges/o_go.json", o, 0644)
+}
