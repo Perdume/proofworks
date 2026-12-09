@@ -230,6 +230,8 @@ JSON_CASES = [
     ("stampcut", ["{r:apps/stampcut/tests/fixtures/seal-round-scan.png}", "--json", "-o", "{f:}"]),
     ("stampcut", ["{f:" + NASTY + "}", "--json", "-o", "{f:}"]),
     ("stampcut", ["inspect", "{r:apps/stampcut/tests/fixtures/seal-square-photo.jpg}"]),
+    ("inkmask", ["{f:P5\n4 4\n255\n" + "\x7f" * 5 + "\x05\x05\x7f\x7f\x05\x05" + "\x7f" * 5 + "}", "{f:}", "--json"]),
+    ("inkmask", ["{f:" + NASTY + "}", "{f:}", "--json"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
 ]
 
@@ -243,7 +245,7 @@ JSON_OWN = {
     "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
     # Joined after the second round; their reports still have their own shape.
-    "inkmask": "pending", "sheetform": "pending",
+    "sheetform": "pending",
 }
 
 
