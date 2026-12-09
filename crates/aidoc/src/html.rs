@@ -1181,6 +1181,7 @@ impl Conv<'_> {
             align: aligns,
             header: head,
             rows: it.collect(),
+            ..Table::default()
         }));
     }
 
@@ -1296,7 +1297,9 @@ pub(crate) fn flatten(blocks: Vec<Block>) -> Vec<Inline> {
             }
         };
         match b {
-            Block::Paragraph(v) | Block::Heading { content: v, .. } => {
+            Block::Paragraph(v)
+            | Block::Heading { content: v, .. }
+            | Block::Aligned { content: v, .. } => {
                 line(&mut out);
                 if !prefix.is_empty() {
                     push_text(&mut out, prefix.clone(), Style::default());
@@ -1352,7 +1355,7 @@ pub(crate) fn flatten(blocks: Vec<Block>) -> Vec<Inline> {
                     }
                 }
             }
-            Block::Rule | Block::PageBreak => {}
+            Block::Rule | Block::PageBreak | Block::Image(_) => {}
         }
     }
     out

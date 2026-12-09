@@ -37,6 +37,7 @@ extern crate std;
 pub mod check;
 pub mod demo;
 mod document;
+pub mod image;
 pub mod json;
 pub mod model;
 pub mod options;
@@ -48,7 +49,7 @@ pub mod text;
 pub mod xml;
 pub mod zip;
 
-pub use model::{Align, Block, Cell, Doc, Inline, List, ListItem, Style, Table};
+pub use model::{Align, Block, BlockCell, Cell, Doc, Image, Inline, List, ListItem, ParaAlign, Span, Style, Table};
 pub use options::{Fonts, ListNumbers, Options, Page};
 pub use outline::outline;
 
@@ -85,21 +86,29 @@ pub const PART_NAMES: [&str; 9] = [
     "docProps/app.xml",
 ];
 
-/// The parts of the package for `doc`, in [`PART_NAMES`] order. Output is a
-/// pure function of `doc` and `opts`.
+/// The parts of the package for `doc`, in [`PART_NAMES`] order, then one
+/// `word/media/image<n>.<ext>` per distinct picture. Output is a pure function
+/// of `doc` and `opts`.
 pub fn write(doc: &Doc, opts: &Options) -> Vec<Part> {
-    let (body, lists, links) = document::Body::new(opts).finish(&doc.blocks);
-    alloc::vec![
-        Part::new(PART_NAMES[0], package::content_types()),
+    let (body, lists, links, media) = document::Body::new(opts).finish(&doc.blocks);
+    let formats: Vec<image::Format> = media.iter().map(|m| m.format).collect();
+    let mut parts = alloc::vec![
+        Part::new(PART_NAMES[0], package::content_types(&formats)),
         Part::new(PART_NAMES[1], package::package_rels()),
         Part::new(PART_NAMES[2], body),
-        Part::new(PART_NAMES[3], package::document_rels(&links)),
+        Part::new(PART_NAMES[3], package::document_rels(&links, &formats)),
         Part::new(PART_NAMES[4], styles::styles_xml(opts)),
         Part::new(PART_NAMES[5], styles::numbering_xml(opts, &lists)),
         Part::new(PART_NAMES[6], package::settings()),
         Part::new(PART_NAMES[7], package::core(&doc.title, &opts.creator, &opts.created)),
         Part::new(PART_NAMES[8], package::app()),
-    ]
+    ];
+    // pictures last: word/media/image1.png, ...
+    for (i, m) in media.into_iter().enumerate() {
+        let name = alloc::format!("word/media/image{}.{}", i + 1, m.format.ext());
+        parts.push(Part { name, data: m.data, compress: true });
+    }
+    parts
 }
 
 /// [`write`] packed with [`zip::stored_zip`]: a complete `.docx` file.
