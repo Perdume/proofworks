@@ -89,6 +89,19 @@ fn hostile_strings_in_every_field() {
                     align: vec![Align::Right],
                     header: Some(vec![vec![Inline::text(&h(&mut r))]]),
                     rows: vec![vec![vec![Inline::styled(&h(&mut r), link)], vec![Inline::text(&h(&mut r))]]],
+                    spans: vec![Span { row: 0, col: 0, rows: 2, cols: 1 }],
+                    cells: vec![BlockCell {
+                        row: 1,
+                        col: 1,
+                        blocks: vec![
+                            Block::Aligned {
+                                align: ParaAlign::Center,
+                                content: vec![Inline::styled(&h(&mut r), Style { font: h(&mut r), size: 1100, ..Style::default() })],
+                            },
+                            Block::Image(Image { data: common::PNG.to_vec(), width: 0, height: 0, alt: h(&mut r) }),
+                            Block::Image(Image { data: Vec::new(), width: 0, height: 0, alt: h(&mut r) }),
+                        ],
+                    }],
                 }),
                 Block::List(List {
                     ordered: i % 2 == 0,
@@ -107,7 +120,7 @@ fn hostile_strings_in_every_field() {
         let bad = check::check(&parts);
         assert!(bad.is_empty(), "case {i}: {bad:?}\n{doc:?}");
         assert_eq!(readback::read(&parts).unwrap(), outline(&doc, &opts), "case {i}");
-        for p in &parts {
+        for p in parts.iter().filter(|p| !p.name.starts_with("word/media/")) {
             xml::parse(&p.data).unwrap_or_else(|e| panic!("case {i}: {}: {e}", p.name));
         }
     }
