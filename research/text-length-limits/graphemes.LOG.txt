@@ -1,0 +1,53 @@
+
+# versions
+node v22.23.5: ICU 78.3, Unicode 17.0
+python 3.13.18 unicodedata 15.1.0 regex 2026.12.8 grapheme 0.6.0 (Unicode 13.0 data)
+openjdk version "21.0.13.1" 2026-11-17
+ruby 3.3.6: Unicode 15.0.0, emoji 15.0
+perl 5.38.2: Unicode 15.0.0
+php 8.3.6: intl ICU 74.2, Unicode 15.1.0.0
+go go1.24.7: rivo/uniseg v0.4.7
+rust 1.97.0: unicode-segmentation 1.14.0
+
+# texts people type (clusters per text; reference = Unicode 17.0)
+text         node        py-regex    py-grapheme java-bi     java-regex  ruby        perl        php-intl    go-uniseg   rust-useg  
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           e + combining acute (decomposed é)
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           thumbs up + skin tone
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           family: man, woman, girl (ZWJ)
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           flag of South Korea (regional indicators)
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           flag of Scotland (tag sequence)
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           red heart + VS16
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           keycap 1
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           head shaking horizontally (Emoji 15.1)
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           face with bags under eyes (Emoji 16.0)
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           Hangul syllable 한 as jamo (NFD, macOS file names)
+1            ok          ok          2           2           2           2           2           ok          2           ok           Devanagari kshi (conjunct, GB9c since Unicode 15.1)
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           Thai ka + sara am
+1            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           CRLF
+3            ok          ok          ok          ok          ok          ok          ok          ok          ok          ok           가나다
+
+# official GraphemeBreakTest.txt: cases split exactly as the file says
+implementation Unicode 17.0 (766) Unicode 18.0 (853)
+textmeasure  766 of 766         843 of 853        
+node         766 of 766         843 of 853        
+py-regex     762 of 766         853 of 853        
+py-grapheme  749 of 766         827 of 853        
+java-bi      749 of 766         827 of 853        
+java-regex   749 of 766         827 of 853        
+ruby         749 of 766         827 of 853        
+perl         749 of 766         827 of 853        
+php-intl     756 of 766         834 of 853        
+go-uniseg    749 of 766         827 of 853        
+rust-useg    762 of 766         853 of 853        
+
+# corpus: crates/textmeasure/tests/data/corpus.txt (15,000 strings aimed at the delicate rules), against Unicode 17.0
+node: 0 of 15000 differ
+py-regex: 540 of 15000 differ
+py-grapheme: 3036 of 15000 differ
+java-bi: 3874 of 15000 differ
+java-regex: 3874 of 15000 differ
+ruby: 2713 of 15000 differ
+perl: 2713 of 15000 differ
+php-intl: 2196 of 15000 differ
+go-uniseg: 2713 of 15000 differ
+rust-useg: 540 of 15000 differ

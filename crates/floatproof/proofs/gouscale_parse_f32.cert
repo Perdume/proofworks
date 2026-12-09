@@ -1,0 +1,1692 @@
+# Go strconv parsing certificate, f32 (internal/strconv/uscale.go, go1.27.0..go1.27.5,
+# uscale.go sha256 bd6b0f22f08b35182c18103b1dad93590bb54f007da1eda908daf44f4331a8b8).
+# Table: data/go_pow10tab.txt (Go's pow10tab.go sha256 aae76904...). Format: GOUSCALE.md.
+T pow10 p=-348..347 entries=696 exact=56
+C -70 b=1 s=144 zero
+C -70 b=2 s=143 zero
+C -70 b=3 s=142 zero
+C -70 b=4 s=141 zero
+C -70 b=5 s=140 zero
+C -70 b=6 s=139 zero
+C -70 b=7 s=138 zero
+C -70 b=8 s=137 zero
+C -70 b=9 s=136 zero
+C -70 b=10 s=135 zero
+C -70 b=11 s=134 zero
+C -70 b=12 s=133 zero
+C -70 b=13 s=132 zero
+C -70 b=14 s=131 zero
+C -70 b=15 s=130 zero
+C -70 b=16 s=129 zero
+C -70 b=17 s=128 zero
+C -70 b=18 s=127 zero
+C -70 b=19 s=126 zero
+C -70 b=20 s=125 zero
+C -70 b=21 s=124 zero
+C -70 b=22 s=123 zero
+C -70 b=23 s=122 zero
+C -70 b=24 s=121 zero
+C -70 b=25 s=120 zero
+C -70 b=26 s=119 zero
+C -70 b=27 s=118 zero
+C -70 b=28 s=117 zero
+C -70 b=29 s=116 zero
+C -70 b=30 s=115 zero
+C -70 b=31 s=114 zero
+C -70 b=32 s=113 zero
+C -70 b=33 s=112 zero
+C -70 b=34 s=111 zero
+C -70 b=35 s=110 zero
+C -70 b=36 s=109 zero
+C -70 b=37 s=108 zero
+C -70 b=38 s=107 zero
+C -70 b=39 s=106 zero
+C -70 b=40 s=105 zero
+C -70 b=41 s=104 zero
+C -70 b=42 s=103 zero
+C -70 b=43 s=102 zero
+C -70 b=44 s=101 zero
+C -70 b=45 s=100 zero
+C -70 b=46 s=99 zero
+C -70 b=47 s=98 zero
+C -70 b=48 s=97 zero
+C -70 b=49 s=96 zero
+C -70 b=50 s=95 zero
+C -70 b=51 s=94 zero
+C -70 b=52 s=93 zero
+C -70 b=53 s=92 zero
+C -70 b=54 s=91 zero
+C -70 b=55 s=90 zero
+C -70 b=56 s=89 zero
+C -70 b=57 s=88 zero
+C -70 b=58 s=87 zero
+C -70 b=59 s=86 zero
+C -70 b=60 s=85 zero
+C -70 b=61 s=84 zero
+C -70 b=62 s=83 zero
+C -70 b=63 s=82 zero
+C -70 b=64 s=81 zero
+C -69 b=1 s=141 zero
+C -69 b=2 s=140 zero
+C -69 b=3 s=139 zero
+C -69 b=4 s=138 zero
+C -69 b=5 s=137 zero
+C -69 b=6 s=136 zero
+C -69 b=7 s=135 zero
+C -69 b=8 s=134 zero
+C -69 b=9 s=133 zero
+C -69 b=10 s=132 zero
+C -69 b=11 s=131 zero
+C -69 b=12 s=130 zero
+C -69 b=13 s=129 zero
+C -69 b=14 s=128 zero
+C -69 b=15 s=127 zero
+C -69 b=16 s=126 zero
+C -69 b=17 s=125 zero
+C -69 b=18 s=124 zero
+C -69 b=19 s=123 zero
+C -69 b=20 s=122 zero
+C -69 b=21 s=121 zero
+C -69 b=22 s=120 zero
+C -69 b=23 s=119 zero
+C -69 b=24 s=118 zero
+C -69 b=25 s=117 zero
+C -69 b=26 s=116 zero
+C -69 b=27 s=115 zero
+C -69 b=28 s=114 zero
+C -69 b=29 s=113 zero
+C -69 b=30 s=112 zero
+C -69 b=31 s=111 zero
+C -69 b=32 s=110 zero
+C -69 b=33 s=109 zero
+C -69 b=34 s=108 zero
+C -69 b=35 s=107 zero
+C -69 b=36 s=106 zero
+C -69 b=37 s=105 zero
+C -69 b=38 s=104 zero
+C -69 b=39 s=103 zero
+C -69 b=40 s=102 zero
+C -69 b=41 s=101 zero
+C -69 b=42 s=100 zero
+C -69 b=43 s=99 zero
+C -69 b=44 s=98 zero
+C -69 b=45 s=97 zero
+C -69 b=46 s=96 zero
+C -69 b=47 s=95 zero
+C -69 b=48 s=94 zero
+C -69 b=49 s=93 zero
+C -69 b=50 s=92 zero
+C -69 b=51 s=91 zero
+C -69 b=52 s=90 zero
+C -69 b=53 s=89 zero
+C -69 b=54 s=88 zero
+C -69 b=55 s=87 zero
+C -69 b=56 s=86 zero
+C -69 b=57 s=85 zero
+C -69 b=58 s=84 zero
+C -69 b=59 s=83 zero
+C -69 b=60 s=82 zero
+C -69 b=61 s=81 zero
+C -69 b=62 s=80 zero
+C -69 b=63 s=79 zero
+C -69 b=64 s=78 zero
+C -68 b=1 s=137 zero
+C -68 b=2 s=136 zero
+C -68 b=3 s=135 zero
+C -68 b=4 s=134 zero
+C -68 b=5 s=133 zero
+C -68 b=6 s=132 zero
+C -68 b=7 s=131 zero
+C -68 b=8 s=130 zero
+C -68 b=9 s=129 zero
+C -68 b=10 s=128 zero
+C -68 b=11 s=127 zero
+C -68 b=12 s=126 zero
+C -68 b=13 s=125 zero
+C -68 b=14 s=124 zero
+C -68 b=15 s=123 zero
+C -68 b=16 s=122 zero
+C -68 b=17 s=121 zero
+C -68 b=18 s=120 zero
+C -68 b=19 s=119 zero
+C -68 b=20 s=118 zero
+C -68 b=21 s=117 zero
+C -68 b=22 s=116 zero
+C -68 b=23 s=115 zero
+C -68 b=24 s=114 zero
+C -68 b=25 s=113 zero
+C -68 b=26 s=112 zero
+C -68 b=27 s=111 zero
+C -68 b=28 s=110 zero
+C -68 b=29 s=109 zero
+C -68 b=30 s=108 zero
+C -68 b=31 s=107 zero
+C -68 b=32 s=106 zero
+C -68 b=33 s=105 zero
+C -68 b=34 s=104 zero
+C -68 b=35 s=103 zero
+C -68 b=36 s=102 zero
+C -68 b=37 s=101 zero
+C -68 b=38 s=100 zero
+C -68 b=39 s=99 zero
+C -68 b=40 s=98 zero
+C -68 b=41 s=97 zero
+C -68 b=42 s=96 zero
+C -68 b=43 s=95 zero
+C -68 b=44 s=94 zero
+C -68 b=45 s=93 zero
+C -68 b=46 s=92 zero
+C -68 b=47 s=91 zero
+C -68 b=48 s=90 zero
+C -68 b=49 s=89 zero
+C -68 b=50 s=88 zero
+C -68 b=51 s=87 zero
+C -68 b=52 s=86 zero
+C -68 b=53 s=85 zero
+C -68 b=54 s=84 zero
+C -68 b=55 s=83 zero
+C -68 b=56 s=82 zero
+C -68 b=57 s=81 zero
+C -68 b=58 s=80 zero
+C -68 b=59 s=79 zero
+C -68 b=60 s=78 zero
+C -68 b=61 s=77 zero
+C -68 b=62 s=76 zero
+C -68 b=63 s=75 zero
+C -68 b=64 s=74 zero
+C -67 b=1 s=134 zero
+C -67 b=2 s=133 zero
+C -67 b=3 s=132 zero
+C -67 b=4 s=131 zero
+C -67 b=5 s=130 zero
+C -67 b=6 s=129 zero
+C -67 b=7 s=128 zero
+C -67 b=8 s=127 zero
+C -67 b=9 s=126 zero
+C -67 b=10 s=125 zero
+C -67 b=11 s=124 zero
+C -67 b=12 s=123 zero
+C -67 b=13 s=122 zero
+C -67 b=14 s=121 zero
+C -67 b=15 s=120 zero
+C -67 b=16 s=119 zero
+C -67 b=17 s=118 zero
+C -67 b=18 s=117 zero
+C -67 b=19 s=116 zero
+C -67 b=20 s=115 zero
+C -67 b=21 s=114 zero
+C -67 b=22 s=113 zero
+C -67 b=23 s=112 zero
+C -67 b=24 s=111 zero
+C -67 b=25 s=110 zero
+C -67 b=26 s=109 zero
+C -67 b=27 s=108 zero
+C -67 b=28 s=107 zero
+C -67 b=29 s=106 zero
+C -67 b=30 s=105 zero
+C -67 b=31 s=104 zero
+C -67 b=32 s=103 zero
+C -67 b=33 s=102 zero
+C -67 b=34 s=101 zero
+C -67 b=35 s=100 zero
+C -67 b=36 s=99 zero
+C -67 b=37 s=98 zero
+C -67 b=38 s=97 zero
+C -67 b=39 s=96 zero
+C -67 b=40 s=95 zero
+C -67 b=41 s=94 zero
+C -67 b=42 s=93 zero
+C -67 b=43 s=92 zero
+C -67 b=44 s=91 zero
+C -67 b=45 s=90 zero
+C -67 b=46 s=89 zero
+C -67 b=47 s=88 zero
+C -67 b=48 s=87 zero
+C -67 b=49 s=86 zero
+C -67 b=50 s=85 zero
+C -67 b=51 s=84 zero
+C -67 b=52 s=83 zero
+C -67 b=53 s=82 zero
+C -67 b=54 s=81 zero
+C -67 b=55 s=80 zero
+C -67 b=56 s=79 zero
+C -67 b=57 s=78 zero
+C -67 b=58 s=77 zero
+C -67 b=59 s=76 zero
+C -67 b=60 s=75 zero
+C -67 b=61 s=74 zero
+C -67 b=62 s=73 zero
+C -67 b=63 s=72 zero
+C -67 b=64 s=71 zero
+C -66 b=1 s=131 zero
+C -66 b=2 s=130 zero
+C -66 b=3 s=129 zero
+C -66 b=4 s=128 zero
+C -66 b=5 s=127 zero
+C -66 b=6 s=126 zero
+C -66 b=7 s=125 zero
+C -66 b=8 s=124 zero
+C -66 b=9 s=123 zero
+C -66 b=10 s=122 zero
+C -66 b=11 s=121 zero
+C -66 b=12 s=120 zero
+C -66 b=13 s=119 zero
+C -66 b=14 s=118 zero
+C -66 b=15 s=117 zero
+C -66 b=16 s=116 zero
+C -66 b=17 s=115 zero
+C -66 b=18 s=114 zero
+C -66 b=19 s=113 zero
+C -66 b=20 s=112 zero
+C -66 b=21 s=111 zero
+C -66 b=22 s=110 zero
+C -66 b=23 s=109 zero
+C -66 b=24 s=108 zero
+C -66 b=25 s=107 zero
+C -66 b=26 s=106 zero
+C -66 b=27 s=105 zero
+C -66 b=28 s=104 zero
+C -66 b=29 s=103 zero
+C -66 b=30 s=102 zero
+C -66 b=31 s=101 zero
+C -66 b=32 s=100 zero
+C -66 b=33 s=99 zero
+C -66 b=34 s=98 zero
+C -66 b=35 s=97 zero
+C -66 b=36 s=96 zero
+C -66 b=37 s=95 zero
+C -66 b=38 s=94 zero
+C -66 b=39 s=93 zero
+C -66 b=40 s=92 zero
+C -66 b=41 s=91 zero
+C -66 b=42 s=90 zero
+C -66 b=43 s=89 zero
+C -66 b=44 s=88 zero
+C -66 b=45 s=87 zero
+C -66 b=46 s=86 zero
+C -66 b=47 s=85 zero
+C -66 b=48 s=84 zero
+C -66 b=49 s=83 zero
+C -66 b=50 s=82 zero
+C -66 b=51 s=81 zero
+C -66 b=52 s=80 zero
+C -66 b=53 s=79 zero
+C -66 b=54 s=78 zero
+C -66 b=55 s=77 zero
+C -66 b=56 s=76 zero
+C -66 b=57 s=75 zero
+C -66 b=58 s=74 zero
+C -66 b=59 s=73 zero
+C -66 b=60 s=72 zero
+C -66 b=61 s=71 zero
+C -66 b=62 s=70 zero
+C -66 b=63 s=69 zero
+C -66 b=64 s=68 zero
+C -65 b=1 s=127 zero
+C -65 b=2 s=126 zero
+C -65 b=3 s=125 zero
+C -65 b=4 s=124 zero
+C -65 b=5 s=123 zero
+C -65 b=6 s=122 zero
+C -65 b=7 s=121 zero
+C -65 b=8 s=120 zero
+C -65 b=9 s=119 zero
+C -65 b=10 s=118 zero
+C -65 b=11 s=117 zero
+C -65 b=12 s=116 zero
+C -65 b=13 s=115 zero
+C -65 b=14 s=114 zero
+C -65 b=15 s=113 zero
+C -65 b=16 s=112 zero
+C -65 b=17 s=111 zero
+C -65 b=18 s=110 zero
+C -65 b=19 s=109 zero
+C -65 b=20 s=108 zero
+C -65 b=21 s=107 zero
+C -65 b=22 s=106 zero
+C -65 b=23 s=105 zero
+C -65 b=24 s=104 zero
+C -65 b=25 s=103 zero
+C -65 b=26 s=102 zero
+C -65 b=27 s=101 zero
+C -65 b=28 s=100 zero
+C -65 b=29 s=99 zero
+C -65 b=30 s=98 zero
+C -65 b=31 s=97 zero
+C -65 b=32 s=96 zero
+C -65 b=33 s=95 zero
+C -65 b=34 s=94 zero
+C -65 b=35 s=93 zero
+C -65 b=36 s=92 zero
+C -65 b=37 s=91 zero
+C -65 b=38 s=90 zero
+C -65 b=39 s=89 zero
+C -65 b=40 s=88 zero
+C -65 b=41 s=87 zero
+C -65 b=42 s=86 zero
+C -65 b=43 s=85 zero
+C -65 b=44 s=84 zero
+C -65 b=45 s=83 zero
+C -65 b=46 s=82 zero
+C -65 b=47 s=81 zero
+C -65 b=48 s=80 zero
+C -65 b=49 s=79 zero
+C -65 b=50 s=78 zero
+C -65 b=51 s=77 zero
+C -65 b=52 s=76 zero
+C -65 b=53 s=75 zero
+C -65 b=54 s=74 zero
+C -65 b=55 s=73 zero
+C -65 b=56 s=72 zero
+C -65 b=57 s=71 zero
+C -65 b=58 s=70 zero
+C -65 b=59 s=69 zero
+C -65 b=60 s=68 zero
+C -65 b=61 s=67 zero
+C -65 b=62 s=66 zero
+C -65 b=63 s=65 zero
+C -65 b=64 s=64 zero
+C -64 b=1 s=124 zero
+C -64 b=2 s=123 zero
+C -64 b=3 s=122 zero
+C -64 b=4 s=121 zero
+C -64 b=5 s=120 zero
+C -64 b=6 s=119 zero
+C -64 b=7 s=118 zero
+C -64 b=8 s=117 zero
+C -64 b=9 s=116 zero
+C -64 b=10 s=115 zero
+C -64 b=11 s=114 zero
+C -64 b=12 s=113 zero
+C -64 b=13 s=112 zero
+C -64 b=14 s=111 zero
+C -64 b=15 s=110 zero
+C -64 b=16 s=109 zero
+C -64 b=17 s=108 zero
+C -64 b=18 s=107 zero
+C -64 b=19 s=106 zero
+C -64 b=20 s=105 zero
+C -64 b=21 s=104 zero
+C -64 b=22 s=103 zero
+C -64 b=23 s=102 zero
+C -64 b=24 s=101 zero
+C -64 b=25 s=100 zero
+C -64 b=26 s=99 zero
+C -64 b=27 s=98 zero
+C -64 b=28 s=97 zero
+C -64 b=29 s=96 zero
+C -64 b=30 s=95 zero
+C -64 b=31 s=94 zero
+C -64 b=32 s=93 zero
+C -64 b=33 s=92 zero
+C -64 b=34 s=91 zero
+C -64 b=35 s=90 zero
+C -64 b=36 s=89 zero
+C -64 b=37 s=88 zero
+C -64 b=38 s=87 zero
+C -64 b=39 s=86 zero
+C -64 b=40 s=85 zero
+C -64 b=41 s=84 zero
+C -64 b=42 s=83 zero
+C -64 b=43 s=82 zero
+C -64 b=44 s=81 zero
+C -64 b=45 s=80 zero
+C -64 b=46 s=79 zero
+C -64 b=47 s=78 zero
+C -64 b=48 s=77 zero
+C -64 b=49 s=76 zero
+C -64 b=50 s=75 zero
+C -64 b=51 s=74 zero
+C -64 b=52 s=73 zero
+C -64 b=53 s=72 zero
+C -64 b=54 s=71 zero
+C -64 b=55 s=70 zero
+C -64 b=56 s=69 zero
+C -64 b=57 s=68 zero
+C -64 b=58 s=67 zero
+C -64 b=59 s=66 zero
+C -64 b=60 s=65 zero
+C -64 b=61 s=64 zero
+C -64 b=62 s=63 tau=j*2^150*5^-64 exact=0 danger=1
+D -64 b=62 j=3994f4d800880853 code=1 exact=1 same
+C -64 b=63 s=62 tau=j*2^149*5^-64 exact=0 danger=1
+D -64 b=63 j=7329e9b0011010a6 code=3 exact=3 same
+C -64 b=64 s=61 tau=j*2^148*5^-64 exact=0 danger=1
+D -64 b=64 j=e653d3600220214c code=5 exact=5 same
+C -63 b=1 s=121 zero
+C -63 b=2 s=120 zero
+C -63 b=3 s=119 zero
+C -63 b=4 s=118 zero
+C -63 b=5 s=117 zero
+C -63 b=6 s=116 zero
+C -63 b=7 s=115 zero
+C -63 b=8 s=114 zero
+C -63 b=9 s=113 zero
+C -63 b=10 s=112 zero
+C -63 b=11 s=111 zero
+C -63 b=12 s=110 zero
+C -63 b=13 s=109 zero
+C -63 b=14 s=108 zero
+C -63 b=15 s=107 zero
+C -63 b=16 s=106 zero
+C -63 b=17 s=105 zero
+C -63 b=18 s=104 zero
+C -63 b=19 s=103 zero
+C -63 b=20 s=102 zero
+C -63 b=21 s=101 zero
+C -63 b=22 s=100 zero
+C -63 b=23 s=99 zero
+C -63 b=24 s=98 zero
+C -63 b=25 s=97 zero
+C -63 b=26 s=96 zero
+C -63 b=27 s=95 zero
+C -63 b=28 s=94 zero
+C -63 b=29 s=93 zero
+C -63 b=30 s=92 zero
+C -63 b=31 s=91 zero
+C -63 b=32 s=90 zero
+C -63 b=33 s=89 zero
+C -63 b=34 s=88 zero
+C -63 b=35 s=87 zero
+C -63 b=36 s=86 zero
+C -63 b=37 s=85 zero
+C -63 b=38 s=84 zero
+C -63 b=39 s=83 zero
+C -63 b=40 s=82 zero
+C -63 b=41 s=81 zero
+C -63 b=42 s=80 zero
+C -63 b=43 s=79 zero
+C -63 b=44 s=78 zero
+C -63 b=45 s=77 zero
+C -63 b=46 s=76 zero
+C -63 b=47 s=75 zero
+C -63 b=48 s=74 zero
+C -63 b=49 s=73 zero
+C -63 b=50 s=72 zero
+C -63 b=51 s=71 zero
+C -63 b=52 s=70 zero
+C -63 b=53 s=69 zero
+C -63 b=54 s=68 zero
+C -63 b=55 s=67 zero
+C -63 b=56 s=66 zero
+C -63 b=57 s=65 zero
+C -63 b=58 s=64 zero
+C -63 b=59 s=63 tau=j*2^151*5^-63 exact=0 danger=0
+C -63 b=60 s=62 tau=j*2^150*5^-63 exact=0 danger=0
+C -63 b=61 s=61 tau=j*2^149*5^-63 exact=0 danger=0
+C -63 b=62 s=60 tau=j*2^148*5^-63 exact=0 danger=0
+C -63 b=63 s=59 tau=j*2^147*5^-63 exact=0 danger=1
+D -63 b=63 j=75d151042c61cf9f code=19 exact=19 same
+C -63 b=64 s=58 tau=j*2^146*5^-63 exact=0 danger=1
+D -63 b=64 j=eba2a20858c39f3e code=31 exact=31 same
+C -62 b=1 s=117 zero
+C -62 b=2 s=116 zero
+C -62 b=3 s=115 zero
+C -62 b=4 s=114 zero
+C -62 b=5 s=113 zero
+C -62 b=6 s=112 zero
+C -62 b=7 s=111 zero
+C -62 b=8 s=110 zero
+C -62 b=9 s=109 zero
+C -62 b=10 s=108 zero
+C -62 b=11 s=107 zero
+C -62 b=12 s=106 zero
+C -62 b=13 s=105 zero
+C -62 b=14 s=104 zero
+C -62 b=15 s=103 zero
+C -62 b=16 s=102 zero
+C -62 b=17 s=101 zero
+C -62 b=18 s=100 zero
+C -62 b=19 s=99 zero
+C -62 b=20 s=98 zero
+C -62 b=21 s=97 zero
+C -62 b=22 s=96 zero
+C -62 b=23 s=95 zero
+C -62 b=24 s=94 zero
+C -62 b=25 s=93 zero
+C -62 b=26 s=92 zero
+C -62 b=27 s=91 zero
+C -62 b=28 s=90 zero
+C -62 b=29 s=89 zero
+C -62 b=30 s=88 zero
+C -62 b=31 s=87 zero
+C -62 b=32 s=86 zero
+C -62 b=33 s=85 zero
+C -62 b=34 s=84 zero
+C -62 b=35 s=83 zero
+C -62 b=36 s=82 zero
+C -62 b=37 s=81 zero
+C -62 b=38 s=80 zero
+C -62 b=39 s=79 zero
+C -62 b=40 s=78 zero
+C -62 b=41 s=77 zero
+C -62 b=42 s=76 zero
+C -62 b=43 s=75 zero
+C -62 b=44 s=74 zero
+C -62 b=45 s=73 zero
+C -62 b=46 s=72 zero
+C -62 b=47 s=71 zero
+C -62 b=48 s=70 zero
+C -62 b=49 s=69 zero
+C -62 b=50 s=68 zero
+C -62 b=51 s=67 zero
+C -62 b=52 s=66 zero
+C -62 b=53 s=65 zero
+C -62 b=54 s=64 zero
+C -62 b=55 s=63 tau=j*2^152*5^-62 exact=0 danger=0
+C -62 b=56 s=62 tau=j*2^151*5^-62 exact=0 danger=0
+C -62 b=57 s=61 tau=j*2^150*5^-62 exact=0 danger=0
+C -62 b=58 s=60 tau=j*2^149*5^-62 exact=0 danger=0
+C -62 b=59 s=59 tau=j*2^148*5^-62 exact=0 danger=0
+C -62 b=60 s=58 tau=j*2^147*5^-62 exact=0 danger=0
+C -62 b=61 s=57 tau=j*2^146*5^-62 exact=0 danger=0
+C -62 b=62 s=56 tau=j*2^145*5^-62 exact=0 danger=0
+C -62 b=63 s=55 tau=j*2^144*5^-62 exact=0 danger=0
+C -62 b=64 s=54 tau=j*2^143*5^-62 exact=0 danger=0
+C -61 b=1 s=114 zero
+C -61 b=2 s=113 zero
+C -61 b=3 s=112 zero
+C -61 b=4 s=111 zero
+C -61 b=5 s=110 zero
+C -61 b=6 s=109 zero
+C -61 b=7 s=108 zero
+C -61 b=8 s=107 zero
+C -61 b=9 s=106 zero
+C -61 b=10 s=105 zero
+C -61 b=11 s=104 zero
+C -61 b=12 s=103 zero
+C -61 b=13 s=102 zero
+C -61 b=14 s=101 zero
+C -61 b=15 s=100 zero
+C -61 b=16 s=99 zero
+C -61 b=17 s=98 zero
+C -61 b=18 s=97 zero
+C -61 b=19 s=96 zero
+C -61 b=20 s=95 zero
+C -61 b=21 s=94 zero
+C -61 b=22 s=93 zero
+C -61 b=23 s=92 zero
+C -61 b=24 s=91 zero
+C -61 b=25 s=90 zero
+C -61 b=26 s=89 zero
+C -61 b=27 s=88 zero
+C -61 b=28 s=87 zero
+C -61 b=29 s=86 zero
+C -61 b=30 s=85 zero
+C -61 b=31 s=84 zero
+C -61 b=32 s=83 zero
+C -61 b=33 s=82 zero
+C -61 b=34 s=81 zero
+C -61 b=35 s=80 zero
+C -61 b=36 s=79 zero
+C -61 b=37 s=78 zero
+C -61 b=38 s=77 zero
+C -61 b=39 s=76 zero
+C -61 b=40 s=75 zero
+C -61 b=41 s=74 zero
+C -61 b=42 s=73 zero
+C -61 b=43 s=72 zero
+C -61 b=44 s=71 zero
+C -61 b=45 s=70 zero
+C -61 b=46 s=69 zero
+C -61 b=47 s=68 zero
+C -61 b=48 s=67 zero
+C -61 b=49 s=66 zero
+C -61 b=50 s=65 zero
+C -61 b=51 s=64 zero
+C -61 b=52 s=63 tau=j*2^153*5^-61 exact=0 danger=0
+C -61 b=53 s=62 tau=j*2^152*5^-61 exact=0 danger=0
+C -61 b=54 s=61 tau=j*2^151*5^-61 exact=0 danger=0
+C -61 b=55 s=60 tau=j*2^150*5^-61 exact=0 danger=0
+C -61 b=56 s=59 tau=j*2^149*5^-61 exact=0 danger=0
+C -61 b=57 s=58 tau=j*2^148*5^-61 exact=0 danger=0
+C -61 b=58 s=57 tau=j*2^147*5^-61 exact=0 danger=0
+C -61 b=59 s=56 tau=j*2^146*5^-61 exact=0 danger=0
+C -61 b=60 s=55 tau=j*2^145*5^-61 exact=0 danger=0
+C -61 b=61 s=54 tau=j*2^144*5^-61 exact=0 danger=0
+C -61 b=62 s=53 tau=j*2^143*5^-61 exact=0 danger=0
+C -61 b=63 s=52 tau=j*2^142*5^-61 exact=0 danger=0
+C -61 b=64 s=51 tau=j*2^141*5^-61 exact=0 danger=0
+C -60 b=1 s=111 zero
+C -60 b=2 s=110 zero
+C -60 b=3 s=109 zero
+C -60 b=4 s=108 zero
+C -60 b=5 s=107 zero
+C -60 b=6 s=106 zero
+C -60 b=7 s=105 zero
+C -60 b=8 s=104 zero
+C -60 b=9 s=103 zero
+C -60 b=10 s=102 zero
+C -60 b=11 s=101 zero
+C -60 b=12 s=100 zero
+C -60 b=13 s=99 zero
+C -60 b=14 s=98 zero
+C -60 b=15 s=97 zero
+C -60 b=16 s=96 zero
+C -60 b=17 s=95 zero
+C -60 b=18 s=94 zero
+C -60 b=19 s=93 zero
+C -60 b=20 s=92 zero
+C -60 b=21 s=91 zero
+C -60 b=22 s=90 zero
+C -60 b=23 s=89 zero
+C -60 b=24 s=88 zero
+C -60 b=25 s=87 zero
+C -60 b=26 s=86 zero
+C -60 b=27 s=85 zero
+C -60 b=28 s=84 zero
+C -60 b=29 s=83 zero
+C -60 b=30 s=82 zero
+C -60 b=31 s=81 zero
+C -60 b=32 s=80 zero
+C -60 b=33 s=79 zero
+C -60 b=34 s=78 zero
+C -60 b=35 s=77 zero
+C -60 b=36 s=76 zero
+C -60 b=37 s=75 zero
+C -60 b=38 s=74 zero
+C -60 b=39 s=73 zero
+C -60 b=40 s=72 zero
+C -60 b=41 s=71 zero
+C -60 b=42 s=70 zero
+C -60 b=43 s=69 zero
+C -60 b=44 s=68 zero
+C -60 b=45 s=67 zero
+C -60 b=46 s=66 zero
+C -60 b=47 s=65 zero
+C -60 b=48 s=64 zero
+C -60 b=49 s=63 tau=j*2^154*5^-60 exact=0 danger=0
+C -60 b=50 s=62 tau=j*2^153*5^-60 exact=0 danger=0
+C -60 b=51 s=61 tau=j*2^152*5^-60 exact=0 danger=0
+C -60 b=52 s=60 tau=j*2^151*5^-60 exact=0 danger=0
+C -60 b=53 s=59 tau=j*2^150*5^-60 exact=0 danger=0
+C -60 b=54 s=58 tau=j*2^149*5^-60 exact=0 danger=0
+C -60 b=55 s=57 tau=j*2^148*5^-60 exact=0 danger=0
+C -60 b=56 s=56 tau=j*2^147*5^-60 exact=0 danger=0
+C -60 b=57 s=55 tau=j*2^146*5^-60 exact=0 danger=0
+C -60 b=58 s=54 tau=j*2^145*5^-60 exact=0 danger=0
+C -60 b=59 s=53 tau=j*2^144*5^-60 exact=0 danger=0
+C -60 b=60 s=52 tau=j*2^143*5^-60 exact=0 danger=0
+C -60 b=61 s=51 tau=j*2^142*5^-60 exact=0 danger=0
+C -60 b=62 s=50 tau=j*2^141*5^-60 exact=0 danger=0
+C -60 b=63 s=49 tau=j*2^140*5^-60 exact=0 danger=1
+D -60 b=63 j=5677a5896dde8467 code=4579 exact=4579 same
+C -60 b=64 s=48 tau=j*2^139*5^-60 exact=0 danger=2
+D -60 b=64 j=82f68a8b32a6205f code=6939 exact=6939 same
+D -60 b=64 j=acef4b12dbbd08ce code=8af3 exact=8af3 same
+C -59 b=1 s=107 zero
+C -59 b=2 s=106 zero
+C -59 b=3 s=105 zero
+C -59 b=4 s=104 zero
+C -59 b=5 s=103 zero
+C -59 b=6 s=102 zero
+C -59 b=7 s=101 zero
+C -59 b=8 s=100 zero
+C -59 b=9 s=99 zero
+C -59 b=10 s=98 zero
+C -59 b=11 s=97 zero
+C -59 b=12 s=96 zero
+C -59 b=13 s=95 zero
+C -59 b=14 s=94 zero
+C -59 b=15 s=93 zero
+C -59 b=16 s=92 zero
+C -59 b=17 s=91 zero
+C -59 b=18 s=90 zero
+C -59 b=19 s=89 zero
+C -59 b=20 s=88 zero
+C -59 b=21 s=87 zero
+C -59 b=22 s=86 zero
+C -59 b=23 s=85 zero
+C -59 b=24 s=84 zero
+C -59 b=25 s=83 zero
+C -59 b=26 s=82 zero
+C -59 b=27 s=81 zero
+C -59 b=28 s=80 zero
+C -59 b=29 s=79 zero
+C -59 b=30 s=78 zero
+C -59 b=31 s=77 zero
+C -59 b=32 s=76 zero
+C -59 b=33 s=75 zero
+C -59 b=34 s=74 zero
+C -59 b=35 s=73 zero
+C -59 b=36 s=72 zero
+C -59 b=37 s=71 zero
+C -59 b=38 s=70 zero
+C -59 b=39 s=69 zero
+C -59 b=40 s=68 zero
+C -59 b=41 s=67 zero
+C -59 b=42 s=66 zero
+C -59 b=43 s=65 zero
+C -59 b=44 s=64 zero
+C -59 b=45 s=63 tau=j*2^155*5^-59 exact=0 danger=0
+C -59 b=46 s=62 tau=j*2^154*5^-59 exact=0 danger=0
+C -59 b=47 s=61 tau=j*2^153*5^-59 exact=0 danger=0
+C -59 b=48 s=60 tau=j*2^152*5^-59 exact=0 danger=0
+C -59 b=49 s=59 tau=j*2^151*5^-59 exact=0 danger=0
+C -59 b=50 s=58 tau=j*2^150*5^-59 exact=0 danger=0
+C -59 b=51 s=57 tau=j*2^149*5^-59 exact=0 danger=0
+C -59 b=52 s=56 tau=j*2^148*5^-59 exact=0 danger=0
+C -59 b=53 s=55 tau=j*2^147*5^-59 exact=0 danger=0
+C -59 b=54 s=54 tau=j*2^146*5^-59 exact=0 danger=0
+C -59 b=55 s=53 tau=j*2^145*5^-59 exact=0 danger=0
+C -59 b=56 s=52 tau=j*2^144*5^-59 exact=0 danger=0
+C -59 b=57 s=51 tau=j*2^143*5^-59 exact=0 danger=0
+C -59 b=58 s=50 tau=j*2^142*5^-59 exact=0 danger=0
+C -59 b=59 s=49 tau=j*2^141*5^-59 exact=0 danger=0
+C -59 b=60 s=48 tau=j*2^140*5^-59 exact=0 danger=0
+C -59 b=61 s=47 tau=j*2^139*5^-59 exact=0 danger=0
+C -59 b=62 s=46 tau=j*2^138*5^-59 exact=0 danger=0
+C -59 b=63 s=45 tau=j*2^137*5^-59 exact=0 danger=0
+C -59 b=64 s=44 tau=j*2^136*5^-59 exact=0 danger=1
+D -59 b=64 j=a48a57c486b873eb code=52a07 exact=52a07 same
+C -58 b=1 s=104 zero
+C -58 b=2 s=103 zero
+C -58 b=3 s=102 zero
+C -58 b=4 s=101 zero
+C -58 b=5 s=100 zero
+C -58 b=6 s=99 zero
+C -58 b=7 s=98 zero
+C -58 b=8 s=97 zero
+C -58 b=9 s=96 zero
+C -58 b=10 s=95 zero
+C -58 b=11 s=94 zero
+C -58 b=12 s=93 zero
+C -58 b=13 s=92 zero
+C -58 b=14 s=91 zero
+C -58 b=15 s=90 zero
+C -58 b=16 s=89 zero
+C -58 b=17 s=88 zero
+C -58 b=18 s=87 zero
+C -58 b=19 s=86 zero
+C -58 b=20 s=85 zero
+C -58 b=21 s=84 zero
+C -58 b=22 s=83 zero
+C -58 b=23 s=82 zero
+C -58 b=24 s=81 zero
+C -58 b=25 s=80 zero
+C -58 b=26 s=79 zero
+C -58 b=27 s=78 zero
+C -58 b=28 s=77 zero
+C -58 b=29 s=76 zero
+C -58 b=30 s=75 zero
+C -58 b=31 s=74 zero
+C -58 b=32 s=73 zero
+C -58 b=33 s=72 zero
+C -58 b=34 s=71 zero
+C -58 b=35 s=70 zero
+C -58 b=36 s=69 zero
+C -58 b=37 s=68 zero
+C -58 b=38 s=67 zero
+C -58 b=39 s=66 zero
+C -58 b=40 s=65 zero
+C -58 b=41 s=64 zero
+C -58 b=42 s=63 tau=j*2^156*5^-58 exact=0 danger=0
+C -58 b=43 s=62 tau=j*2^155*5^-58 exact=0 danger=0
+C -58 b=44 s=61 tau=j*2^154*5^-58 exact=0 danger=0
+C -58 b=45 s=60 tau=j*2^153*5^-58 exact=0 danger=0
+C -58 b=46 s=59 tau=j*2^152*5^-58 exact=0 danger=0
+C -58 b=47 s=58 tau=j*2^151*5^-58 exact=0 danger=0
+C -58 b=48 s=57 tau=j*2^150*5^-58 exact=0 danger=0
+C -58 b=49 s=56 tau=j*2^149*5^-58 exact=0 danger=0
+C -58 b=50 s=55 tau=j*2^148*5^-58 exact=0 danger=0
+C -58 b=51 s=54 tau=j*2^147*5^-58 exact=0 danger=0
+C -58 b=52 s=53 tau=j*2^146*5^-58 exact=0 danger=0
+C -58 b=53 s=52 tau=j*2^145*5^-58 exact=0 danger=0
+C -58 b=54 s=51 tau=j*2^144*5^-58 exact=0 danger=0
+C -58 b=55 s=50 tau=j*2^143*5^-58 exact=0 danger=0
+C -58 b=56 s=49 tau=j*2^142*5^-58 exact=0 danger=0
+C -58 b=57 s=48 tau=j*2^141*5^-58 exact=0 danger=0
+C -58 b=58 s=47 tau=j*2^140*5^-58 exact=0 danger=0
+C -58 b=59 s=46 tau=j*2^139*5^-58 exact=0 danger=0
+C -58 b=60 s=45 tau=j*2^138*5^-58 exact=0 danger=0
+C -58 b=61 s=44 tau=j*2^137*5^-58 exact=0 danger=0
+C -58 b=62 s=43 tau=j*2^136*5^-58 exact=0 danger=0
+C -58 b=63 s=42 tau=j*2^135*5^-58 exact=0 danger=1
+D -58 b=63 j=554b15c562675755 code=1ac50d exact=1ac50d same
+C -58 b=64 s=41 tau=j*2^134*5^-58 exact=0 danger=2
+D -58 b=64 j=aa962b8ac4ceaeaa code=358a1b exact=358a1b same
+D -58 b=64 j=ffe14150273605ff code=504f29 exact=504f29 same
+C -57 b=1 s=101 zero
+C -57 b=2 s=100 zero
+C -57 b=3 s=99 zero
+C -57 b=4 s=98 zero
+C -57 b=5 s=97 zero
+C -57 b=6 s=96 zero
+C -57 b=7 s=95 zero
+C -57 b=8 s=94 zero
+C -57 b=9 s=93 zero
+C -57 b=10 s=92 zero
+C -57 b=11 s=91 zero
+C -57 b=12 s=90 zero
+C -57 b=13 s=89 zero
+C -57 b=14 s=88 zero
+C -57 b=15 s=87 zero
+C -57 b=16 s=86 zero
+C -57 b=17 s=85 zero
+C -57 b=18 s=84 zero
+C -57 b=19 s=83 zero
+C -57 b=20 s=82 zero
+C -57 b=21 s=81 zero
+C -57 b=22 s=80 zero
+C -57 b=23 s=79 zero
+C -57 b=24 s=78 zero
+C -57 b=25 s=77 zero
+C -57 b=26 s=76 zero
+C -57 b=27 s=75 zero
+C -57 b=28 s=74 zero
+C -57 b=29 s=73 zero
+C -57 b=30 s=72 zero
+C -57 b=31 s=71 zero
+C -57 b=32 s=70 zero
+C -57 b=33 s=69 zero
+C -57 b=34 s=68 zero
+C -57 b=35 s=67 zero
+C -57 b=36 s=66 zero
+C -57 b=37 s=65 zero
+C -57 b=38 s=64 zero
+C -57 b=39 s=63 tau=j*2^157*5^-57 exact=0 danger=0
+C -57 b=40 s=62 tau=j*2^156*5^-57 exact=0 danger=0
+C -57 b=41 s=61 tau=j*2^155*5^-57 exact=0 danger=0
+C -57 b=42 s=60 tau=j*2^154*5^-57 exact=0 danger=0
+C -57 b=43 s=59 tau=j*2^153*5^-57 exact=0 danger=0
+C -57 b=44 s=58 tau=j*2^152*5^-57 exact=0 danger=0
+C -57 b=45 s=57 tau=j*2^151*5^-57 exact=0 danger=0
+C -57 b=46 s=56 tau=j*2^150*5^-57 exact=0 danger=0
+C -57 b=47 s=55 tau=j*2^149*5^-57 exact=0 danger=0
+C -57 b=48 s=54 tau=j*2^148*5^-57 exact=0 danger=0
+C -57 b=49 s=53 tau=j*2^147*5^-57 exact=0 danger=0
+C -57 b=50 s=52 tau=j*2^146*5^-57 exact=0 danger=0
+C -57 b=51 s=51 tau=j*2^145*5^-57 exact=0 danger=0
+C -57 b=52 s=50 tau=j*2^144*5^-57 exact=0 danger=0
+C -57 b=53 s=49 tau=j*2^143*5^-57 exact=0 danger=0
+C -57 b=54 s=48 tau=j*2^142*5^-57 exact=0 danger=0
+C -57 b=55 s=47 tau=j*2^141*5^-57 exact=0 danger=0
+C -57 b=56 s=46 tau=j*2^140*5^-57 exact=0 danger=0
+C -57 b=57 s=45 tau=j*2^139*5^-57 exact=0 danger=0
+C -57 b=58 s=44 tau=j*2^138*5^-57 exact=0 danger=0
+C -57 b=59 s=43 tau=j*2^137*5^-57 exact=0 danger=0
+C -57 b=60 s=42 tau=j*2^136*5^-57 exact=0 danger=0
+C -57 b=61 s=41 tau=j*2^135*5^-57 exact=0 danger=0
+C -57 b=62 s=40 tau=j*2^134*5^-57 exact=0 danger=0
+C -57 b=63 s=39 tau=j*2^133*5^-57 exact=0 danger=0
+C -57 b=64 s=38 tau=j*2^132*5^-57 exact=0 danger=0
+E -56 lp=-187 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^130*5^-56 exact=0 danger=2
+D -56 x=8d5ba35e1692050a code=45525db exact=45525db same
+D -56 x=ec7af7b87f7a6619 code=73f8393 exact=73f8393 same
+C -56 b=1 s=98 zero
+C -56 b=2 s=97 zero
+C -56 b=3 s=96 zero
+C -56 b=4 s=95 zero
+C -56 b=5 s=94 zero
+C -56 b=6 s=93 zero
+C -56 b=7 s=92 zero
+C -56 b=8 s=91 zero
+C -56 b=9 s=90 zero
+C -56 b=10 s=89 zero
+C -56 b=11 s=88 zero
+C -56 b=12 s=87 zero
+C -56 b=13 s=86 zero
+C -56 b=14 s=85 zero
+C -56 b=15 s=84 zero
+C -56 b=16 s=83 zero
+C -56 b=17 s=82 zero
+C -56 b=18 s=81 zero
+C -56 b=19 s=80 zero
+C -56 b=20 s=79 zero
+C -56 b=21 s=78 zero
+C -56 b=22 s=77 zero
+C -56 b=23 s=76 zero
+C -56 b=24 s=75 zero
+C -56 b=25 s=74 zero
+C -56 b=26 s=73 zero
+C -56 b=27 s=72 zero
+C -56 b=28 s=71 zero
+C -56 b=29 s=70 zero
+C -56 b=30 s=69 zero
+C -56 b=31 s=68 zero
+C -56 b=32 s=67 zero
+C -56 b=33 s=66 zero
+C -56 b=34 s=65 zero
+C -56 b=35 s=64 zero
+C -56 b=36 s=63 tau=j*2^158*5^-56 exact=0 danger=0
+C -56 b=37 s=62 tau=j*2^157*5^-56 exact=0 danger=0
+C -56 b=38 s=61 tau=j*2^156*5^-56 exact=0 danger=0
+C -56 b=39 s=60 tau=j*2^155*5^-56 exact=0 danger=0
+C -56 b=40 s=59 tau=j*2^154*5^-56 exact=0 danger=0
+C -56 b=41 s=58 tau=j*2^153*5^-56 exact=0 danger=0
+C -56 b=42 s=57 tau=j*2^152*5^-56 exact=0 danger=0
+C -56 b=43 s=56 tau=j*2^151*5^-56 exact=0 danger=0
+C -56 b=44 s=55 tau=j*2^150*5^-56 exact=0 danger=0
+C -56 b=45 s=54 tau=j*2^149*5^-56 exact=0 danger=0
+C -56 b=46 s=53 tau=j*2^148*5^-56 exact=0 danger=0
+C -56 b=47 s=52 tau=j*2^147*5^-56 exact=0 danger=0
+C -56 b=48 s=51 tau=j*2^146*5^-56 exact=0 danger=0
+C -56 b=49 s=50 tau=j*2^145*5^-56 exact=0 danger=0
+C -56 b=50 s=49 tau=j*2^144*5^-56 exact=0 danger=0
+C -56 b=51 s=48 tau=j*2^143*5^-56 exact=0 danger=0
+C -56 b=52 s=47 tau=j*2^142*5^-56 exact=0 danger=0
+C -56 b=53 s=46 tau=j*2^141*5^-56 exact=0 danger=0
+C -56 b=54 s=45 tau=j*2^140*5^-56 exact=0 danger=0
+C -56 b=55 s=44 tau=j*2^139*5^-56 exact=0 danger=0
+C -56 b=56 s=43 tau=j*2^138*5^-56 exact=0 danger=0
+C -56 b=57 s=42 tau=j*2^137*5^-56 exact=0 danger=0
+C -56 b=58 s=41 tau=j*2^136*5^-56 exact=0 danger=0
+C -56 b=59 s=40 tau=j*2^135*5^-56 exact=0 danger=0
+C -56 b=60 s=39 tau=j*2^134*5^-56 exact=0 danger=0
+C -56 b=61 s=38 tau=j*2^133*5^-56 exact=0 danger=0
+E -55 lp=-183 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^127*5^-55 exact=0 danger=3
+D -55 x=8de3616eb2e30a0f code=2b7d157 exact=2b7d157 same
+D -55 x=bd2f2c93992eb814 code=39fc1c9 exact=39fc1c9 same
+D -55 x=ec7af7b87f7a6619 code=487b23b exact=487b23b same
+C -55 b=1 s=94 zero
+C -55 b=2 s=93 zero
+C -55 b=3 s=92 zero
+C -55 b=4 s=91 zero
+C -55 b=5 s=90 zero
+C -55 b=6 s=89 zero
+C -55 b=7 s=88 zero
+C -55 b=8 s=87 zero
+C -55 b=9 s=86 zero
+C -55 b=10 s=85 zero
+C -55 b=11 s=84 zero
+C -55 b=12 s=83 zero
+C -55 b=13 s=82 zero
+C -55 b=14 s=81 zero
+C -55 b=15 s=80 zero
+C -55 b=16 s=79 zero
+C -55 b=17 s=78 zero
+C -55 b=18 s=77 zero
+C -55 b=19 s=76 zero
+C -55 b=20 s=75 zero
+C -55 b=21 s=74 zero
+C -55 b=22 s=73 zero
+C -55 b=23 s=72 zero
+C -55 b=24 s=71 zero
+C -55 b=25 s=70 zero
+C -55 b=26 s=69 zero
+C -55 b=27 s=68 zero
+C -55 b=28 s=67 zero
+C -55 b=29 s=66 zero
+C -55 b=30 s=65 zero
+C -55 b=31 s=64 zero
+C -55 b=32 s=63 tau=j*2^159*5^-55 exact=0 danger=0
+C -55 b=33 s=62 tau=j*2^158*5^-55 exact=0 danger=0
+C -55 b=34 s=61 tau=j*2^157*5^-55 exact=0 danger=0
+C -55 b=35 s=60 tau=j*2^156*5^-55 exact=0 danger=0
+C -55 b=36 s=59 tau=j*2^155*5^-55 exact=0 danger=0
+C -55 b=37 s=58 tau=j*2^154*5^-55 exact=0 danger=0
+C -55 b=38 s=57 tau=j*2^153*5^-55 exact=0 danger=0
+C -55 b=39 s=56 tau=j*2^152*5^-55 exact=0 danger=0
+C -55 b=40 s=55 tau=j*2^151*5^-55 exact=0 danger=0
+C -55 b=41 s=54 tau=j*2^150*5^-55 exact=0 danger=0
+C -55 b=42 s=53 tau=j*2^149*5^-55 exact=0 danger=0
+C -55 b=43 s=52 tau=j*2^148*5^-55 exact=0 danger=0
+C -55 b=44 s=51 tau=j*2^147*5^-55 exact=0 danger=0
+C -55 b=45 s=50 tau=j*2^146*5^-55 exact=0 danger=0
+C -55 b=46 s=49 tau=j*2^145*5^-55 exact=0 danger=0
+C -55 b=47 s=48 tau=j*2^144*5^-55 exact=0 danger=0
+C -55 b=48 s=47 tau=j*2^143*5^-55 exact=0 danger=0
+C -55 b=49 s=46 tau=j*2^142*5^-55 exact=0 danger=0
+C -55 b=50 s=45 tau=j*2^141*5^-55 exact=0 danger=0
+C -55 b=51 s=44 tau=j*2^140*5^-55 exact=0 danger=0
+C -55 b=52 s=43 tau=j*2^139*5^-55 exact=0 danger=0
+C -55 b=53 s=42 tau=j*2^138*5^-55 exact=0 danger=0
+C -55 b=54 s=41 tau=j*2^137*5^-55 exact=0 danger=0
+C -55 b=55 s=40 tau=j*2^136*5^-55 exact=0 danger=0
+C -55 b=56 s=39 tau=j*2^135*5^-55 exact=0 danger=0
+C -55 b=57 s=38 tau=j*2^134*5^-55 exact=0 danger=0
+E -54 lp=-180 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^125*5^-54 exact=0 danger=14
+D -54 x=846dd26751a0b40e code=32bc991 exact=32bc991 same
+D -54 x=8de3616eb2e30a0f code=365c5ad exact=365c5ad same
+D -54 x=9758f07614256010 code=39fc1c9 exact=39fc1c9 same
+D -54 x=a0ce7f7d7567b611 code=3d9bde7 exact=3d9bde7 same
+D -54 x=aa440e84d6aa0c12 code=413ba03 exact=413ba03 same
+D -54 x=b3b99d8c37ec6213 code=44db61f exact=44db61f same
+D -54 x=bd2f2c93992eb814 code=487b23b exact=487b23b same
+D -54 x=c6a4bb9afa710e15 code=4c1ae59 exact=4c1ae59 same
+D -54 x=d01a4aa25bb36416 code=4fbaa75 exact=4fbaa75 same
+D -54 x=d98fd9a9bcf5ba17 code=535a691 exact=535a691 same
+D -54 x=e30568b11e381018 code=56fa2af exact=56fa2af same
+D -54 x=ec7af7b87f7a6619 code=5a99ecb exact=5a99ecb same
+D -54 x=f5f086bfe0bcbc1a code=5e39ae7 exact=5e39ae7 same
+D -54 x=ff6615c741ff121b code=61d9703 exact=61d9703 same
+C -54 b=1 s=91 zero
+C -54 b=2 s=90 zero
+C -54 b=3 s=89 zero
+C -54 b=4 s=88 zero
+C -54 b=5 s=87 zero
+C -54 b=6 s=86 zero
+C -54 b=7 s=85 zero
+C -54 b=8 s=84 zero
+C -54 b=9 s=83 zero
+C -54 b=10 s=82 zero
+C -54 b=11 s=81 zero
+C -54 b=12 s=80 zero
+C -54 b=13 s=79 zero
+C -54 b=14 s=78 zero
+C -54 b=15 s=77 zero
+C -54 b=16 s=76 zero
+C -54 b=17 s=75 zero
+C -54 b=18 s=74 zero
+C -54 b=19 s=73 zero
+C -54 b=20 s=72 zero
+C -54 b=21 s=71 zero
+C -54 b=22 s=70 zero
+C -54 b=23 s=69 zero
+C -54 b=24 s=68 zero
+C -54 b=25 s=67 zero
+C -54 b=26 s=66 zero
+C -54 b=27 s=65 zero
+C -54 b=28 s=64 zero
+C -54 b=29 s=63 tau=j*2^160*5^-54 exact=0 danger=0
+C -54 b=30 s=62 tau=j*2^159*5^-54 exact=0 danger=0
+C -54 b=31 s=61 tau=j*2^158*5^-54 exact=0 danger=0
+C -54 b=32 s=60 tau=j*2^157*5^-54 exact=0 danger=0
+C -54 b=33 s=59 tau=j*2^156*5^-54 exact=0 danger=0
+C -54 b=34 s=58 tau=j*2^155*5^-54 exact=0 danger=0
+C -54 b=35 s=57 tau=j*2^154*5^-54 exact=0 danger=0
+C -54 b=36 s=56 tau=j*2^153*5^-54 exact=0 danger=0
+C -54 b=37 s=55 tau=j*2^152*5^-54 exact=0 danger=0
+C -54 b=38 s=54 tau=j*2^151*5^-54 exact=0 danger=0
+C -54 b=39 s=53 tau=j*2^150*5^-54 exact=0 danger=0
+C -54 b=40 s=52 tau=j*2^149*5^-54 exact=0 danger=0
+C -54 b=41 s=51 tau=j*2^148*5^-54 exact=0 danger=0
+C -54 b=42 s=50 tau=j*2^147*5^-54 exact=0 danger=0
+C -54 b=43 s=49 tau=j*2^146*5^-54 exact=0 danger=0
+C -54 b=44 s=48 tau=j*2^145*5^-54 exact=0 danger=0
+C -54 b=45 s=47 tau=j*2^144*5^-54 exact=0 danger=0
+C -54 b=46 s=46 tau=j*2^143*5^-54 exact=0 danger=0
+C -54 b=47 s=45 tau=j*2^142*5^-54 exact=0 danger=0
+C -54 b=48 s=44 tau=j*2^141*5^-54 exact=0 danger=0
+C -54 b=49 s=43 tau=j*2^140*5^-54 exact=0 danger=0
+C -54 b=50 s=42 tau=j*2^139*5^-54 exact=0 danger=0
+C -54 b=51 s=41 tau=j*2^138*5^-54 exact=0 danger=0
+C -54 b=52 s=40 tau=j*2^137*5^-54 exact=0 danger=0
+C -54 b=53 s=39 tau=j*2^136*5^-54 exact=0 danger=0
+C -54 b=54 s=38 tau=j*2^135*5^-54 exact=0 danger=0
+E -53 lp=-177 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^123*5^-53 exact=0 danger=7
+D -53 x=846dd26751a0b40e code=3f6bbf5 exact=3f6bbf5 same
+D -53 x=9758f07614256010 code=487b23b exact=487b23b same
+D -53 x=aa440e84d6aa0c12 code=518a883 exact=518a883 same
+D -53 x=bd2f2c93992eb814 code=5a99ecb exact=5a99ecb same
+D -53 x=d01a4aa25bb36416 code=63a9513 exact=63a9513 same
+D -53 x=e30568b11e381018 code=6cb8b59 exact=6cb8b59 same
+D -53 x=f5f086bfe0bcbc1a code=75c81a1 exact=75c81a1 same
+C -53 b=1 s=88 zero
+C -53 b=2 s=87 zero
+C -53 b=3 s=86 zero
+C -53 b=4 s=85 zero
+C -53 b=5 s=84 zero
+C -53 b=6 s=83 zero
+C -53 b=7 s=82 zero
+C -53 b=8 s=81 zero
+C -53 b=9 s=80 zero
+C -53 b=10 s=79 zero
+C -53 b=11 s=78 zero
+C -53 b=12 s=77 zero
+C -53 b=13 s=76 zero
+C -53 b=14 s=75 zero
+C -53 b=15 s=74 zero
+C -53 b=16 s=73 zero
+C -53 b=17 s=72 zero
+C -53 b=18 s=71 zero
+C -53 b=19 s=70 zero
+C -53 b=20 s=69 zero
+C -53 b=21 s=68 zero
+C -53 b=22 s=67 zero
+C -53 b=23 s=66 zero
+C -53 b=24 s=65 zero
+C -53 b=25 s=64 zero
+C -53 b=26 s=63 tau=j*2^161*5^-53 exact=0 danger=0
+C -53 b=27 s=62 tau=j*2^160*5^-53 exact=0 danger=0
+C -53 b=28 s=61 tau=j*2^159*5^-53 exact=0 danger=0
+C -53 b=29 s=60 tau=j*2^158*5^-53 exact=0 danger=0
+C -53 b=30 s=59 tau=j*2^157*5^-53 exact=0 danger=0
+C -53 b=31 s=58 tau=j*2^156*5^-53 exact=0 danger=0
+C -53 b=32 s=57 tau=j*2^155*5^-53 exact=0 danger=0
+C -53 b=33 s=56 tau=j*2^154*5^-53 exact=0 danger=0
+C -53 b=34 s=55 tau=j*2^153*5^-53 exact=0 danger=0
+C -53 b=35 s=54 tau=j*2^152*5^-53 exact=0 danger=0
+C -53 b=36 s=53 tau=j*2^151*5^-53 exact=0 danger=0
+C -53 b=37 s=52 tau=j*2^150*5^-53 exact=0 danger=0
+C -53 b=38 s=51 tau=j*2^149*5^-53 exact=0 danger=0
+C -53 b=39 s=50 tau=j*2^148*5^-53 exact=0 danger=0
+C -53 b=40 s=49 tau=j*2^147*5^-53 exact=0 danger=0
+C -53 b=41 s=48 tau=j*2^146*5^-53 exact=0 danger=0
+C -53 b=42 s=47 tau=j*2^145*5^-53 exact=0 danger=0
+C -53 b=43 s=46 tau=j*2^144*5^-53 exact=0 danger=0
+C -53 b=44 s=45 tau=j*2^143*5^-53 exact=0 danger=0
+C -53 b=45 s=44 tau=j*2^142*5^-53 exact=0 danger=0
+C -53 b=46 s=43 tau=j*2^141*5^-53 exact=0 danger=0
+C -53 b=47 s=42 tau=j*2^140*5^-53 exact=0 danger=0
+C -53 b=48 s=41 tau=j*2^139*5^-53 exact=0 danger=0
+C -53 b=49 s=40 tau=j*2^138*5^-53 exact=0 danger=0
+C -53 b=50 s=39 tau=j*2^137*5^-53 exact=0 danger=0
+C -53 b=51 s=38 tau=j*2^136*5^-53 exact=0 danger=0
+E -52 lp=-173 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^120*5^-52 exact=0 danger=2
+D -52 x=9758f07614256010 code=2d4cf65 exact=2d4cf65 same
+D -52 x=e8189177221ae191 code=45784d5 exact=45784d5 same
+C -52 b=1 s=84 zero
+C -52 b=2 s=83 zero
+C -52 b=3 s=82 zero
+C -52 b=4 s=81 zero
+C -52 b=5 s=80 zero
+C -52 b=6 s=79 zero
+C -52 b=7 s=78 zero
+C -52 b=8 s=77 zero
+C -52 b=9 s=76 zero
+C -52 b=10 s=75 zero
+C -52 b=11 s=74 zero
+C -52 b=12 s=73 zero
+C -52 b=13 s=72 zero
+C -52 b=14 s=71 zero
+C -52 b=15 s=70 zero
+C -52 b=16 s=69 zero
+C -52 b=17 s=68 zero
+C -52 b=18 s=67 zero
+C -52 b=19 s=66 zero
+C -52 b=20 s=65 zero
+C -52 b=21 s=64 zero
+C -52 b=22 s=63 tau=j*2^162*5^-52 exact=0 danger=0
+C -52 b=23 s=62 tau=j*2^161*5^-52 exact=0 danger=0
+C -52 b=24 s=61 tau=j*2^160*5^-52 exact=0 danger=0
+C -52 b=25 s=60 tau=j*2^159*5^-52 exact=0 danger=0
+C -52 b=26 s=59 tau=j*2^158*5^-52 exact=0 danger=0
+C -52 b=27 s=58 tau=j*2^157*5^-52 exact=0 danger=0
+C -52 b=28 s=57 tau=j*2^156*5^-52 exact=0 danger=0
+C -52 b=29 s=56 tau=j*2^155*5^-52 exact=0 danger=0
+C -52 b=30 s=55 tau=j*2^154*5^-52 exact=0 danger=0
+C -52 b=31 s=54 tau=j*2^153*5^-52 exact=0 danger=0
+C -52 b=32 s=53 tau=j*2^152*5^-52 exact=0 danger=0
+C -52 b=33 s=52 tau=j*2^151*5^-52 exact=0 danger=0
+C -52 b=34 s=51 tau=j*2^150*5^-52 exact=0 danger=0
+C -52 b=35 s=50 tau=j*2^149*5^-52 exact=0 danger=0
+C -52 b=36 s=49 tau=j*2^148*5^-52 exact=0 danger=0
+C -52 b=37 s=48 tau=j*2^147*5^-52 exact=0 danger=0
+C -52 b=38 s=47 tau=j*2^146*5^-52 exact=0 danger=0
+C -52 b=39 s=46 tau=j*2^145*5^-52 exact=0 danger=0
+C -52 b=40 s=45 tau=j*2^144*5^-52 exact=0 danger=0
+C -52 b=41 s=44 tau=j*2^143*5^-52 exact=0 danger=0
+C -52 b=42 s=43 tau=j*2^142*5^-52 exact=0 danger=0
+C -52 b=43 s=42 tau=j*2^141*5^-52 exact=0 danger=0
+C -52 b=44 s=41 tau=j*2^140*5^-52 exact=0 danger=0
+C -52 b=45 s=40 tau=j*2^139*5^-52 exact=0 danger=0
+C -52 b=46 s=39 tau=j*2^138*5^-52 exact=0 danger=0
+C -52 b=47 s=38 tau=j*2^137*5^-52 exact=0 danger=0
+E -51 lp=-170 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^118*5^-51 exact=0 danger=2
+D -51 x=8b41f0e114768757 code=341a39f exact=341a39f same
+D -51 x=b9ad412c1b48b474 code=45784d5 exact=45784d5 same
+C -51 b=1 s=81 zero
+C -51 b=2 s=80 zero
+C -51 b=3 s=79 zero
+C -51 b=4 s=78 zero
+C -51 b=5 s=77 zero
+C -51 b=6 s=76 zero
+C -51 b=7 s=75 zero
+C -51 b=8 s=74 zero
+C -51 b=9 s=73 zero
+C -51 b=10 s=72 zero
+C -51 b=11 s=71 zero
+C -51 b=12 s=70 zero
+C -51 b=13 s=69 zero
+C -51 b=14 s=68 zero
+C -51 b=15 s=67 zero
+C -51 b=16 s=66 zero
+C -51 b=17 s=65 zero
+C -51 b=18 s=64 zero
+C -51 b=19 s=63 tau=j*2^163*5^-51 exact=0 danger=0
+C -51 b=20 s=62 tau=j*2^162*5^-51 exact=0 danger=0
+C -51 b=21 s=61 tau=j*2^161*5^-51 exact=0 danger=0
+C -51 b=22 s=60 tau=j*2^160*5^-51 exact=0 danger=0
+C -51 b=23 s=59 tau=j*2^159*5^-51 exact=0 danger=0
+C -51 b=24 s=58 tau=j*2^158*5^-51 exact=0 danger=0
+C -51 b=25 s=57 tau=j*2^157*5^-51 exact=0 danger=0
+C -51 b=26 s=56 tau=j*2^156*5^-51 exact=0 danger=0
+C -51 b=27 s=55 tau=j*2^155*5^-51 exact=0 danger=0
+C -51 b=28 s=54 tau=j*2^154*5^-51 exact=0 danger=0
+C -51 b=29 s=53 tau=j*2^153*5^-51 exact=0 danger=0
+C -51 b=30 s=52 tau=j*2^152*5^-51 exact=0 danger=0
+C -51 b=31 s=51 tau=j*2^151*5^-51 exact=0 danger=0
+C -51 b=32 s=50 tau=j*2^150*5^-51 exact=0 danger=0
+C -51 b=33 s=49 tau=j*2^149*5^-51 exact=0 danger=0
+C -51 b=34 s=48 tau=j*2^148*5^-51 exact=0 danger=0
+C -51 b=35 s=47 tau=j*2^147*5^-51 exact=0 danger=0
+C -51 b=36 s=46 tau=j*2^146*5^-51 exact=0 danger=0
+C -51 b=37 s=45 tau=j*2^145*5^-51 exact=0 danger=0
+C -51 b=38 s=44 tau=j*2^144*5^-51 exact=0 danger=0
+C -51 b=39 s=43 tau=j*2^143*5^-51 exact=0 danger=0
+C -51 b=40 s=42 tau=j*2^142*5^-51 exact=0 danger=0
+C -51 b=41 s=41 tau=j*2^141*5^-51 exact=0 danger=0
+C -51 b=42 s=40 tau=j*2^140*5^-51 exact=0 danger=0
+C -51 b=43 s=39 tau=j*2^139*5^-51 exact=0 danger=0
+C -51 b=44 s=38 tau=j*2^138*5^-51 exact=0 danger=0
+E -50 lp=-167 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^116*5^-50 exact=0 danger=2
+D -50 x=ba10972de67758cf code=5704d5b exact=5704d5b same
+D -50 x=ba73ed2fb1a5fd2a code=57334ad exact=57334ad same
+C -50 b=1 s=78 zero
+C -50 b=2 s=77 zero
+C -50 b=3 s=76 zero
+C -50 b=4 s=75 zero
+C -50 b=5 s=74 zero
+C -50 b=6 s=73 zero
+C -50 b=7 s=72 zero
+C -50 b=8 s=71 zero
+C -50 b=9 s=70 zero
+C -50 b=10 s=69 zero
+C -50 b=11 s=68 zero
+C -50 b=12 s=67 zero
+C -50 b=13 s=66 zero
+C -50 b=14 s=65 zero
+C -50 b=15 s=64 zero
+C -50 b=16 s=63 tau=j*2^164*5^-50 exact=0 danger=0
+C -50 b=17 s=62 tau=j*2^163*5^-50 exact=0 danger=0
+C -50 b=18 s=61 tau=j*2^162*5^-50 exact=0 danger=0
+C -50 b=19 s=60 tau=j*2^161*5^-50 exact=0 danger=0
+C -50 b=20 s=59 tau=j*2^160*5^-50 exact=0 danger=0
+C -50 b=21 s=58 tau=j*2^159*5^-50 exact=0 danger=0
+C -50 b=22 s=57 tau=j*2^158*5^-50 exact=0 danger=0
+C -50 b=23 s=56 tau=j*2^157*5^-50 exact=0 danger=0
+C -50 b=24 s=55 tau=j*2^156*5^-50 exact=0 danger=0
+C -50 b=25 s=54 tau=j*2^155*5^-50 exact=0 danger=0
+C -50 b=26 s=53 tau=j*2^154*5^-50 exact=0 danger=0
+C -50 b=27 s=52 tau=j*2^153*5^-50 exact=0 danger=0
+C -50 b=28 s=51 tau=j*2^152*5^-50 exact=0 danger=0
+C -50 b=29 s=50 tau=j*2^151*5^-50 exact=0 danger=0
+C -50 b=30 s=49 tau=j*2^150*5^-50 exact=0 danger=0
+C -50 b=31 s=48 tau=j*2^149*5^-50 exact=0 danger=0
+C -50 b=32 s=47 tau=j*2^148*5^-50 exact=0 danger=0
+C -50 b=33 s=46 tau=j*2^147*5^-50 exact=0 danger=0
+C -50 b=34 s=45 tau=j*2^146*5^-50 exact=0 danger=0
+C -50 b=35 s=44 tau=j*2^145*5^-50 exact=0 danger=0
+C -50 b=36 s=43 tau=j*2^144*5^-50 exact=0 danger=0
+C -50 b=37 s=42 tau=j*2^143*5^-50 exact=0 danger=0
+C -50 b=38 s=41 tau=j*2^142*5^-50 exact=0 danger=0
+C -50 b=39 s=40 tau=j*2^141*5^-50 exact=0 danger=0
+C -50 b=40 s=39 tau=j*2^140*5^-50 exact=0 danger=0
+C -50 b=41 s=38 tau=j*2^139*5^-50 exact=0 danger=0
+E -49 lp=-163 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^113*5^-49 exact=0 danger=2
+D -49 x=b999632bbf729395 code=36402db exact=36402db same
+D -49 x=ba38532e9e239a8d code=366ea2d exact=366ea2d same
+C -49 b=1 s=74 zero
+C -49 b=2 s=73 zero
+C -49 b=3 s=72 zero
+C -49 b=4 s=71 zero
+C -49 b=5 s=70 zero
+C -49 b=6 s=69 zero
+C -49 b=7 s=68 zero
+C -49 b=8 s=67 zero
+C -49 b=9 s=66 zero
+C -49 b=10 s=65 zero
+C -49 b=11 s=64 zero
+C -49 b=12 s=63 tau=j*2^165*5^-49 exact=0 danger=0
+C -49 b=13 s=62 tau=j*2^164*5^-49 exact=0 danger=0
+C -49 b=14 s=61 tau=j*2^163*5^-49 exact=0 danger=0
+C -49 b=15 s=60 tau=j*2^162*5^-49 exact=0 danger=0
+C -49 b=16 s=59 tau=j*2^161*5^-49 exact=0 danger=0
+C -49 b=17 s=58 tau=j*2^160*5^-49 exact=0 danger=0
+C -49 b=18 s=57 tau=j*2^159*5^-49 exact=0 danger=0
+C -49 b=19 s=56 tau=j*2^158*5^-49 exact=0 danger=0
+C -49 b=20 s=55 tau=j*2^157*5^-49 exact=0 danger=0
+C -49 b=21 s=54 tau=j*2^156*5^-49 exact=0 danger=0
+C -49 b=22 s=53 tau=j*2^155*5^-49 exact=0 danger=0
+C -49 b=23 s=52 tau=j*2^154*5^-49 exact=0 danger=0
+C -49 b=24 s=51 tau=j*2^153*5^-49 exact=0 danger=0
+C -49 b=25 s=50 tau=j*2^152*5^-49 exact=0 danger=0
+C -49 b=26 s=49 tau=j*2^151*5^-49 exact=0 danger=0
+C -49 b=27 s=48 tau=j*2^150*5^-49 exact=0 danger=0
+C -49 b=28 s=47 tau=j*2^149*5^-49 exact=0 danger=0
+C -49 b=29 s=46 tau=j*2^148*5^-49 exact=0 danger=0
+C -49 b=30 s=45 tau=j*2^147*5^-49 exact=0 danger=0
+C -49 b=31 s=44 tau=j*2^146*5^-49 exact=0 danger=0
+C -49 b=32 s=43 tau=j*2^145*5^-49 exact=0 danger=0
+C -49 b=33 s=42 tau=j*2^144*5^-49 exact=0 danger=0
+C -49 b=34 s=41 tau=j*2^143*5^-49 exact=0 danger=0
+C -49 b=35 s=40 tau=j*2^142*5^-49 exact=0 danger=0
+C -49 b=36 s=39 tau=j*2^141*5^-49 exact=0 danger=0
+C -49 b=37 s=38 tau=j*2^140*5^-49 exact=0 danger=0
+E -48 lp=-160 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^111*5^-48 exact=0 danger=1
+D -48 x=ba38532e9e239a8d code=440a4b9 exact=440a4b9 same
+C -48 b=1 s=71 zero
+C -48 b=2 s=70 zero
+C -48 b=3 s=69 zero
+C -48 b=4 s=68 zero
+C -48 b=5 s=67 zero
+C -48 b=6 s=66 zero
+C -48 b=7 s=65 zero
+C -48 b=8 s=64 zero
+C -48 b=9 s=63 tau=j*2^166*5^-48 exact=0 danger=0
+C -48 b=10 s=62 tau=j*2^165*5^-48 exact=0 danger=0
+C -48 b=11 s=61 tau=j*2^164*5^-48 exact=0 danger=0
+C -48 b=12 s=60 tau=j*2^163*5^-48 exact=0 danger=0
+C -48 b=13 s=59 tau=j*2^162*5^-48 exact=0 danger=0
+C -48 b=14 s=58 tau=j*2^161*5^-48 exact=0 danger=0
+C -48 b=15 s=57 tau=j*2^160*5^-48 exact=0 danger=0
+C -48 b=16 s=56 tau=j*2^159*5^-48 exact=0 danger=0
+C -48 b=17 s=55 tau=j*2^158*5^-48 exact=0 danger=0
+C -48 b=18 s=54 tau=j*2^157*5^-48 exact=0 danger=0
+C -48 b=19 s=53 tau=j*2^156*5^-48 exact=0 danger=0
+C -48 b=20 s=52 tau=j*2^155*5^-48 exact=0 danger=0
+C -48 b=21 s=51 tau=j*2^154*5^-48 exact=0 danger=0
+C -48 b=22 s=50 tau=j*2^153*5^-48 exact=0 danger=0
+C -48 b=23 s=49 tau=j*2^152*5^-48 exact=0 danger=0
+C -48 b=24 s=48 tau=j*2^151*5^-48 exact=0 danger=0
+C -48 b=25 s=47 tau=j*2^150*5^-48 exact=0 danger=0
+C -48 b=26 s=46 tau=j*2^149*5^-48 exact=0 danger=0
+C -48 b=27 s=45 tau=j*2^148*5^-48 exact=0 danger=0
+C -48 b=28 s=44 tau=j*2^147*5^-48 exact=0 danger=0
+C -48 b=29 s=43 tau=j*2^146*5^-48 exact=0 danger=0
+C -48 b=30 s=42 tau=j*2^145*5^-48 exact=0 danger=0
+C -48 b=31 s=41 tau=j*2^144*5^-48 exact=0 danger=0
+C -48 b=32 s=40 tau=j*2^143*5^-48 exact=0 danger=0
+C -48 b=33 s=39 tau=j*2^142*5^-48 exact=0 danger=0
+C -48 b=34 s=38 tau=j*2^141*5^-48 exact=0 danger=0
+E -47 lp=-157 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^109*5^-47 exact=0 danger=2
+D -47 x=8db9d3b3b534fccf code=40ba9bf exact=40ba9bf same
+D -47 x=e6b6d2a98712384b code=695f20f exact=695f20f same
+C -47 b=1 s=68 zero
+C -47 b=2 s=67 zero
+C -47 b=3 s=66 zero
+C -47 b=4 s=65 zero
+C -47 b=5 s=64 zero
+C -47 b=6 s=63 tau=j*2^167*5^-47 exact=0 danger=0
+C -47 b=7 s=62 tau=j*2^166*5^-47 exact=0 danger=0
+C -47 b=8 s=61 tau=j*2^165*5^-47 exact=0 danger=0
+C -47 b=9 s=60 tau=j*2^164*5^-47 exact=0 danger=0
+C -47 b=10 s=59 tau=j*2^163*5^-47 exact=0 danger=0
+C -47 b=11 s=58 tau=j*2^162*5^-47 exact=0 danger=0
+C -47 b=12 s=57 tau=j*2^161*5^-47 exact=0 danger=0
+C -47 b=13 s=56 tau=j*2^160*5^-47 exact=0 danger=0
+C -47 b=14 s=55 tau=j*2^159*5^-47 exact=0 danger=0
+C -47 b=15 s=54 tau=j*2^158*5^-47 exact=0 danger=0
+C -47 b=16 s=53 tau=j*2^157*5^-47 exact=0 danger=0
+C -47 b=17 s=52 tau=j*2^156*5^-47 exact=0 danger=0
+C -47 b=18 s=51 tau=j*2^155*5^-47 exact=0 danger=0
+C -47 b=19 s=50 tau=j*2^154*5^-47 exact=0 danger=0
+C -47 b=20 s=49 tau=j*2^153*5^-47 exact=0 danger=0
+C -47 b=21 s=48 tau=j*2^152*5^-47 exact=0 danger=0
+C -47 b=22 s=47 tau=j*2^151*5^-47 exact=0 danger=0
+C -47 b=23 s=46 tau=j*2^150*5^-47 exact=0 danger=0
+C -47 b=24 s=45 tau=j*2^149*5^-47 exact=0 danger=0
+C -47 b=25 s=44 tau=j*2^148*5^-47 exact=0 danger=0
+C -47 b=26 s=43 tau=j*2^147*5^-47 exact=0 danger=0
+C -47 b=27 s=42 tau=j*2^146*5^-47 exact=0 danger=0
+C -47 b=28 s=41 tau=j*2^145*5^-47 exact=0 danger=0
+C -47 b=29 s=40 tau=j*2^144*5^-47 exact=0 danger=0
+C -47 b=30 s=39 tau=j*2^143*5^-47 exact=0 danger=0
+C -47 b=31 s=38 tau=j*2^142*5^-47 exact=0 danger=0
+E -46 lp=-153 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^106*5^-46 exact=0 danger=0
+C -46 b=1 s=64 zero
+C -46 b=2 s=63 tau=j*2^168*5^-46 exact=0 danger=0
+C -46 b=3 s=62 tau=j*2^167*5^-46 exact=0 danger=0
+C -46 b=4 s=61 tau=j*2^166*5^-46 exact=0 danger=0
+C -46 b=5 s=60 tau=j*2^165*5^-46 exact=0 danger=0
+C -46 b=6 s=59 tau=j*2^164*5^-46 exact=0 danger=0
+C -46 b=7 s=58 tau=j*2^163*5^-46 exact=0 danger=0
+C -46 b=8 s=57 tau=j*2^162*5^-46 exact=0 danger=0
+C -46 b=9 s=56 tau=j*2^161*5^-46 exact=0 danger=0
+C -46 b=10 s=55 tau=j*2^160*5^-46 exact=0 danger=0
+C -46 b=11 s=54 tau=j*2^159*5^-46 exact=0 danger=0
+C -46 b=12 s=53 tau=j*2^158*5^-46 exact=0 danger=0
+C -46 b=13 s=52 tau=j*2^157*5^-46 exact=0 danger=0
+C -46 b=14 s=51 tau=j*2^156*5^-46 exact=0 danger=0
+C -46 b=15 s=50 tau=j*2^155*5^-46 exact=0 danger=0
+C -46 b=16 s=49 tau=j*2^154*5^-46 exact=0 danger=0
+C -46 b=17 s=48 tau=j*2^153*5^-46 exact=0 danger=0
+C -46 b=18 s=47 tau=j*2^152*5^-46 exact=0 danger=0
+C -46 b=19 s=46 tau=j*2^151*5^-46 exact=0 danger=0
+C -46 b=20 s=45 tau=j*2^150*5^-46 exact=0 danger=0
+C -46 b=21 s=44 tau=j*2^149*5^-46 exact=0 danger=0
+C -46 b=22 s=43 tau=j*2^148*5^-46 exact=0 danger=0
+C -46 b=23 s=42 tau=j*2^147*5^-46 exact=0 danger=0
+C -46 b=24 s=41 tau=j*2^146*5^-46 exact=0 danger=0
+C -46 b=25 s=40 tau=j*2^145*5^-46 exact=0 danger=0
+C -46 b=26 s=39 tau=j*2^144*5^-46 exact=0 danger=0
+C -46 b=27 s=38 tau=j*2^143*5^-46 exact=0 danger=0
+E -45 lp=-150 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^104*5^-45 exact=0 danger=2
+D -45 x=ac0b9cb7f83ff397 code=3d63493 exact=3d63493 same
+D -45 x=f6899a2d923e1992 code=57f7af9 exact=57f7af9 same
+C -45 b=1 s=61 tau=j*2^167*5^-45 exact=0 danger=0
+C -45 b=2 s=60 tau=j*2^166*5^-45 exact=0 danger=0
+C -45 b=3 s=59 tau=j*2^165*5^-45 exact=0 danger=0
+C -45 b=4 s=58 tau=j*2^164*5^-45 exact=0 danger=0
+C -45 b=5 s=57 tau=j*2^163*5^-45 exact=0 danger=0
+C -45 b=6 s=56 tau=j*2^162*5^-45 exact=0 danger=0
+C -45 b=7 s=55 tau=j*2^161*5^-45 exact=0 danger=0
+C -45 b=8 s=54 tau=j*2^160*5^-45 exact=0 danger=0
+C -45 b=9 s=53 tau=j*2^159*5^-45 exact=0 danger=0
+C -45 b=10 s=52 tau=j*2^158*5^-45 exact=0 danger=0
+C -45 b=11 s=51 tau=j*2^157*5^-45 exact=0 danger=0
+C -45 b=12 s=50 tau=j*2^156*5^-45 exact=0 danger=0
+C -45 b=13 s=49 tau=j*2^155*5^-45 exact=0 danger=0
+C -45 b=14 s=48 tau=j*2^154*5^-45 exact=0 danger=0
+C -45 b=15 s=47 tau=j*2^153*5^-45 exact=0 danger=0
+C -45 b=16 s=46 tau=j*2^152*5^-45 exact=0 danger=0
+C -45 b=17 s=45 tau=j*2^151*5^-45 exact=0 danger=0
+C -45 b=18 s=44 tau=j*2^150*5^-45 exact=0 danger=0
+C -45 b=19 s=43 tau=j*2^149*5^-45 exact=0 danger=0
+C -45 b=20 s=42 tau=j*2^148*5^-45 exact=0 danger=0
+C -45 b=21 s=41 tau=j*2^147*5^-45 exact=0 danger=0
+C -45 b=22 s=40 tau=j*2^146*5^-45 exact=0 danger=0
+C -45 b=23 s=39 tau=j*2^145*5^-45 exact=0 danger=0
+C -45 b=24 s=38 tau=j*2^144*5^-45 exact=0 danger=0
+E -44 lp=-147 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^102*5^-44 exact=0 danger=2
+D -44 x=ac0b9cb7f83ff397 code=4cbc1b9 exact=4cbc1b9 same
+D -44 x=ec4054a5677f3380 code=695f20f exact=695f20f same
+C -44 b=1 s=58 tau=j*2^165*5^-44 exact=0 danger=0
+C -44 b=2 s=57 tau=j*2^164*5^-44 exact=0 danger=0
+C -44 b=3 s=56 tau=j*2^163*5^-44 exact=0 danger=0
+C -44 b=4 s=55 tau=j*2^162*5^-44 exact=0 danger=0
+C -44 b=5 s=54 tau=j*2^161*5^-44 exact=0 danger=0
+C -44 b=6 s=53 tau=j*2^160*5^-44 exact=0 danger=0
+C -44 b=7 s=52 tau=j*2^159*5^-44 exact=0 danger=0
+C -44 b=8 s=51 tau=j*2^158*5^-44 exact=0 danger=0
+C -44 b=9 s=50 tau=j*2^157*5^-44 exact=0 danger=0
+C -44 b=10 s=49 tau=j*2^156*5^-44 exact=0 danger=0
+C -44 b=11 s=48 tau=j*2^155*5^-44 exact=0 danger=0
+C -44 b=12 s=47 tau=j*2^154*5^-44 exact=0 danger=0
+C -44 b=13 s=46 tau=j*2^153*5^-44 exact=0 danger=0
+C -44 b=14 s=45 tau=j*2^152*5^-44 exact=0 danger=0
+C -44 b=15 s=44 tau=j*2^151*5^-44 exact=0 danger=0
+C -44 b=16 s=43 tau=j*2^150*5^-44 exact=0 danger=0
+C -44 b=17 s=42 tau=j*2^149*5^-44 exact=0 danger=0
+C -44 b=18 s=41 tau=j*2^148*5^-44 exact=0 danger=0
+C -44 b=19 s=40 tau=j*2^147*5^-44 exact=0 danger=0
+C -44 b=20 s=39 tau=j*2^146*5^-44 exact=0 danger=0
+C -44 b=21 s=38 tau=j*2^145*5^-44 exact=0 danger=0
+E -43 lp=-143 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^99*5^-43 exact=0 danger=2
+D -43 x=892378d3e3a53093 code=263a88f exact=263a88f same
+D -43 x=ac0b9cb7f83ff397 code=2ff5913 exact=2ff5913 same
+C -43 b=1 s=54 tau=j*2^162*5^-43 exact=0 danger=0
+C -43 b=2 s=53 tau=j*2^161*5^-43 exact=0 danger=0
+C -43 b=3 s=52 tau=j*2^160*5^-43 exact=0 danger=0
+C -43 b=4 s=51 tau=j*2^159*5^-43 exact=0 danger=0
+C -43 b=5 s=50 tau=j*2^158*5^-43 exact=0 danger=0
+C -43 b=6 s=49 tau=j*2^157*5^-43 exact=0 danger=0
+C -43 b=7 s=48 tau=j*2^156*5^-43 exact=0 danger=0
+C -43 b=8 s=47 tau=j*2^155*5^-43 exact=0 danger=0
+C -43 b=9 s=46 tau=j*2^154*5^-43 exact=0 danger=0
+C -43 b=10 s=45 tau=j*2^153*5^-43 exact=0 danger=0
+C -43 b=11 s=44 tau=j*2^152*5^-43 exact=0 danger=0
+C -43 b=12 s=43 tau=j*2^151*5^-43 exact=0 danger=0
+C -43 b=13 s=42 tau=j*2^150*5^-43 exact=0 danger=0
+C -43 b=14 s=41 tau=j*2^149*5^-43 exact=0 danger=0
+C -43 b=15 s=40 tau=j*2^148*5^-43 exact=0 danger=0
+C -43 b=16 s=39 tau=j*2^147*5^-43 exact=0 danger=0
+C -43 b=17 s=38 tau=j*2^146*5^-43 exact=0 danger=0
+E -42 lp=-140 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^97*5^-42 exact=0 danger=1
+D -42 x=ac0b9cb7f83ff397 code=3bf2f57 exact=3bf2f57 same
+C -42 b=1 s=51 tau=j*2^160*5^-42 exact=0 danger=0
+C -42 b=2 s=50 tau=j*2^159*5^-42 exact=0 danger=0
+C -42 b=3 s=49 tau=j*2^158*5^-42 exact=0 danger=0
+C -42 b=4 s=48 tau=j*2^157*5^-42 exact=0 danger=0
+C -42 b=5 s=47 tau=j*2^156*5^-42 exact=0 danger=0
+C -42 b=6 s=46 tau=j*2^155*5^-42 exact=0 danger=0
+C -42 b=7 s=45 tau=j*2^154*5^-42 exact=0 danger=0
+C -42 b=8 s=44 tau=j*2^153*5^-42 exact=0 danger=0
+C -42 b=9 s=43 tau=j*2^152*5^-42 exact=0 danger=0
+C -42 b=10 s=42 tau=j*2^151*5^-42 exact=0 danger=0
+C -42 b=11 s=41 tau=j*2^150*5^-42 exact=0 danger=0
+C -42 b=12 s=40 tau=j*2^149*5^-42 exact=0 danger=0
+C -42 b=13 s=39 tau=j*2^148*5^-42 exact=0 danger=0
+C -42 b=14 s=38 tau=j*2^147*5^-42 exact=0 danger=0
+E -41 lp=-137 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^95*5^-41 exact=0 danger=2
+D -41 x=961a6aaa8c25856b code=416110b exact=416110b same
+D -41 x=eddf32e03c8f3e1b code=679b999 exact=679b999 same
+C -41 b=1 s=48 tau=j*2^158*5^-41 exact=0 danger=0
+C -41 b=2 s=47 tau=j*2^157*5^-41 exact=0 danger=0
+C -41 b=3 s=46 tau=j*2^156*5^-41 exact=0 danger=0
+C -41 b=4 s=45 tau=j*2^155*5^-41 exact=0 danger=0
+C -41 b=5 s=44 tau=j*2^154*5^-41 exact=0 danger=0
+C -41 b=6 s=43 tau=j*2^153*5^-41 exact=0 danger=0
+C -41 b=7 s=42 tau=j*2^152*5^-41 exact=0 danger=0
+C -41 b=8 s=41 tau=j*2^151*5^-41 exact=0 danger=0
+C -41 b=9 s=40 tau=j*2^150*5^-41 exact=0 danger=0
+C -41 b=10 s=39 tau=j*2^149*5^-41 exact=0 danger=0
+C -41 b=11 s=38 tau=j*2^148*5^-41 exact=0 danger=0
+E -40 lp=-133 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^92*5^-40 exact=0 danger=2
+D -40 x=91042fea619c563a code=277a2a3 exact=277a2a3 same
+D -40 x=eddf32e03c8f3e1b code=40c13ff exact=40c13ff same
+C -40 b=1 s=44 tau=j*2^155*5^-40 exact=0 danger=0
+C -40 b=2 s=43 tau=j*2^154*5^-40 exact=0 danger=0
+C -40 b=3 s=42 tau=j*2^153*5^-40 exact=0 danger=0
+C -40 b=4 s=41 tau=j*2^152*5^-40 exact=0 danger=0
+C -40 b=5 s=40 tau=j*2^151*5^-40 exact=0 danger=0
+C -40 b=6 s=39 tau=j*2^150*5^-40 exact=0 danger=0
+C -40 b=7 s=38 tau=j*2^149*5^-40 exact=0 danger=0
+E -39 lp=-130 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^90*5^-39 exact=0 danger=2
+D -39 x=d3296de1ffe99106 code=47daca3 exact=47daca3 same
+D -39 x=eddf32e03c8f3e1b code=50f18ff exact=50f18ff same
+C -39 b=1 s=41 tau=j*2^153*5^-39 exact=0 danger=0
+C -39 b=2 s=40 tau=j*2^152*5^-39 exact=0 danger=0
+C -39 b=3 s=39 tau=j*2^151*5^-39 exact=0 danger=0
+C -39 b=4 s=38 tau=j*2^150*5^-39 exact=0 danger=0
+E -38 lp=-127 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^88*5^-38 exact=0 danger=2
+D -38 x=a8edf1819987a738 code=47daca3 exact=47daca3 same
+D -38 x=de597b7e12d30162 code=5e93b89 exact=5e93b89 same
+C -38 b=1 s=38 tau=j*2^151*5^-38 exact=0 danger=0
+E -37 lp=-123 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^85*5^-37 exact=0 danger=2
+D -37 x=a654253df23c5fcd code=2c37be9 exact=2c37be9 same
+D -37 x=e0155900825a8654 code=3b92535 exact=3b92535 same
+E -36 lp=-120 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^83*5^-36 exact=0 danger=4
+D -36 x=85101dcb28304ca4 code=2c37be9 exact=2c37be9 same
+D -36 x=a654253df23c5fcd code=3745ae3 exact=3745ae3 same
+D -36 x=c7982cb0bc4872f6 code=42539dd exact=42539dd same
+D -36 x=e8dc34238654861f code=4d618d7 exact=4d618d7 same
+E -35 lp=-117 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^81*5^-35 exact=0 danger=2
+D -35 x=85101dcb28304ca4 code=3745ae3 exact=3745ae3 same
+D -35 x=c7982cb0bc4872f6 code=52e8855 exact=52e8855 same
+E -34 lp=-113 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^78*5^-34 exact=0 danger=2
+D -34 x=9de729e9219e4b85 code=28fe741 exact=28fe741 same
+D -34 x=e60d35b1eb752a07 code=3bb98d3 exact=3bb98d3 same
+E -33 lp=-110 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^76*5^-33 exact=0 danger=1
+D -33 x=eb7e703b576efca1 code=4c6c115 exact=4c6c115 same
+E -32 lp=-107 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^74*5^-32 exact=0 danger=2
+D -32 x=ab3e86f5cdfdb44d code=457704f exact=457704f same
+D -32 x=d5fd3b608918d7f2 code=56cde85 exact=56cde85 same
+E -31 lp=-103 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^71*5^-31 exact=0 danger=1
+D -31 x=f85805493fb8d7e5 code=3ef66fb exact=3ef66fb same
+E -30 lp=-100 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^69*5^-30 exact=0 danger=2
+D -30 x=8e151cee6e31e067 code=2d07199 exact=2d07199 same
+D -30 x=c6acd107662d7984 code=3ef66fb exact=3ef66fb same
+E -29 lp=-97 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^67*5^-29 exact=0 danger=5
+D -29 x=8e151cee6e31e067 code=3848dff exact=3848dff same
+D -29 x=aa7fbc515108a6e2 code=438aa65 exact=438aa65 same
+D -29 x=c6ea5bb433df6d5d code=4ecc6cb exact=4ecc6cb same
+D -29 x=e354fb1716b633d8 code=5a0e331 exact=5a0e331 same
+D -29 x=ffbf9a79f98cfa53 code=654ff97 exact=654ff97 same
+E -28 lp=-94 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^65*5^-28 exact=0 danger=2
+D -28 x=affd6d41403ed84d code=5725605 exact=5725605 same
+D -28 x=e354fb1716b633d8 code=7091bfd exact=7091bfd same
+E -27 lp=-90 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^62*5^-27 exact=1 danger=0
+E -26 lp=-87 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^60*5^-26 exact=6 danger=0
+E -25 lp=-84 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^58*5^-25 exact=31 danger=0
+E -24 lp=-80 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^55*5^-24 exact=155 danger=0
+E -23 lp=-77 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^53*5^-23 exact=774 danger=0
+E -22 lp=-74 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^51*5^-22 exact=3869 danger=0
+E -21 lp=-70 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^48*5^-21 exact=19343 danger=0
+E -20 lp=-67 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^46*5^-20 exact=96714 danger=0
+E -19 lp=-64 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^44*5^-19 exact=483570 danger=0
+E -18 lp=-60 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^41*5^-18 exact=2417852 danger=0
+E -17 lp=-57 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^39*5^-17 exact=12089258 danger=0
+E -16 lp=-54 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^37*5^-16 exact=60446291 danger=0
+E -15 lp=-50 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^34*5^-15 exact=302231455 danger=0
+E -14 lp=-47 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^32*5^-14 exact=1511157275 danger=0
+E -13 lp=-44 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^30*5^-13 exact=7555786373 danger=0
+E -12 lp=-40 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^27*5^-12 exact=37778931863 danger=0
+E -11 lp=-37 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^25*5^-11 exact=188894659315 danger=0
+E -10 lp=-34 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^23*5^-10 exact=944473296574 danger=0
+E -9 lp=-30 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^20*5^-9 exact=4722366482870 danger=0
+E -8 lp=-27 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^18*5^-8 exact=23611832414348 danger=0
+E -7 lp=-24 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^16*5^-7 exact=118059162071741 danger=0
+E -6 lp=-20 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^13*5^-6 exact=590295810358706 danger=0
+E -5 lp=-17 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^11*5^-5 exact=2951479051793528 danger=0
+E -4 lp=-14 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^9*5^-4 exact=14757395258967641 danger=0
+E -3 lp=-10 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^6*5^-3 exact=73786976294838206 danger=0
+E -2 lp=-7 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^4*5^-2 exact=368934881474191032 danger=0
+E -1 lp=-4 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^2*5^-1 exact=1844674407370955162 danger=0
+E 0 lp=0 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-1*5^0 exact=4611686018427387904 danger=0
+E 1 lp=3 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-3*5^1 exact=1152921504606846976 danger=0
+E 2 lp=6 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-5*5^2 exact=288230376151711744 danger=0
+E 3 lp=9 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-7*5^3 exact=72057594037927936 danger=0
+E 4 lp=13 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-10*5^4 exact=9007199254740992 danger=0
+E 5 lp=16 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-12*5^5 exact=2251799813685248 danger=0
+E 6 lp=19 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-14*5^6 exact=562949953421312 danger=0
+E 7 lp=23 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-17*5^7 exact=70368744177664 danger=0
+E 8 lp=26 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-19*5^8 exact=17592186044416 danger=0
+E 9 lp=29 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-21*5^9 exact=4398046511104 danger=0
+E 10 lp=33 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-24*5^10 exact=549755813888 danger=0
+E 11 lp=36 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-26*5^11 exact=137438953472 danger=0
+E 12 lp=39 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-28*5^12 exact=34359738368 danger=0
+E 13 lp=43 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-31*5^13 exact=4294967296 danger=0
+E 14 lp=46 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-33*5^14 exact=1073741824 danger=0
+E 15 lp=49 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-35*5^15 exact=268435456 danger=0
+E 16 lp=53 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-38*5^16 exact=33554432 danger=0
+E 17 lp=56 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-40*5^17 exact=8388608 danger=0
+E 18 lp=59 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-42*5^18 exact=2097152 danger=0
+E 19 lp=63 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-45*5^19 exact=262144 danger=0
+E 20 lp=66 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-47*5^20 exact=65536 danger=0
+E 21 lp=69 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-49*5^21 exact=16384 danger=0
+E 22 lp=73 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-52*5^22 exact=2048 danger=0
+E 23 lp=76 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-54*5^23 exact=512 danger=0
+E 24 lp=79 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-56*5^24 exact=128 danger=0
+E 25 lp=83 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-59*5^25 exact=16 danger=0
+E 26 lp=86 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-61*5^26 exact=4 danger=0
+E 27 lp=89 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-63*5^27 exact=1 danger=0
+E 28 lp=93 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-66*5^28 exact=0 danger=1
+D 28 x=e1237f88aad0ea1e code=38d53ed exact=38d53ed same
+E 29 lp=96 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-68*5^29 exact=0 danger=3
+D 29 x=87154c85334a2612 code=2a9fef1 exact=2a9fef1 same
+D 29 x=b41c6606ef0d8818 code=38d53ed exact=38d53ed same
+D 29 x=e1237f88aad0ea1e code=470a8e7 exact=470a8e7 same
+E 30 lp=99 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-70*5^30 exact=0 danger=1
+D 30 x=b41c6606ef0d8818 code=470a8e7 exact=470a8e7 same
+E 31 lp=102 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-72*5^31 exact=0 danger=2
+D 31 x=93997b98618e62a1 code=48c5ae7 exact=48c5ae7 same
+D 31 x=bef2b42bc8e29495 code=5e2508b exact=5e2508b same
+E 32 lp=106 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-75*5^32 exact=0 danger=2
+D 32 x=ad9bd0bd9f8db3cd code=357f4ed exact=357f4ed same
+D 32 x=f2f75e7644e136ed code=4adea91 exact=4adea91 same
+E 33 lp=109 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-77*5^33 exact=0 danger=2
+D 33 x=c25f7ec503e75f24 code=4adea91 exact=4adea91 same
+D 33 x=c97002677c2de03f code=4d97465 exact=4d97465 same
+E 34 lp=112 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-79*5^34 exact=0 danger=2
+D 34 x=c97002677c2de03f code=60fd17f exact=60fd17f same
+D 34 x=eee634a1981ad974 code=73069ad exact=73069ad same
+E 35 lp=116 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-82*5^35 exact=0 danger=2
+D 35 x=a5d10a83d26b17ff code=31e60b3 exact=31e60b3 same
+D 35 x=dd16b8afc3397554 code=42880ef exact=42880ef same
+E 36 lp=119 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-84*5^36 exact=0 danger=3
+D 36 x=84a73b9ca855accc code=31e60b3 exact=31e60b3 same
+D 36 x=b0defa2635c79110 code=42880ef exact=42880ef same
+D 36 x=dd16b8afc3397554 code=532a129 exact=532a129 same
+E 37 lp=122 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-86*5^37 exact=0 danger=1
+D 37 x=b0defa2635c79110 code=532a129 exact=532a129 same
+E 38 lp=126 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-89*5^38 exact=0 danger=2
+D 38 x=bd27711fe4b12282 code=37965ed exact=37965ed same
+D 38 x=ea994dc91b636dfb code=44f1415 exact=44f1415 same
+E 39 lp=129 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-91*5^39 exact=0 danger=2
+D 39 x=b410ab64735a469d code=42253df exact=42253df same
+D 39 x=d86bc25238b5b631 code=4f80207 exact=4f80207 same
+E 40 lp=132 s=37 x=8000000000000000..ffffffffffffffff tau=x*2^-93*5^40 exact=0 danger=1
+D 40 x=b410ab64735a469d code=52ae8d7 exact=52ae8d7 same
+S sections=1576 window_calls=111 differing_calls=0 explicit=0 irregular=0 failures=0

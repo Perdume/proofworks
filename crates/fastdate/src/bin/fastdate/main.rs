@@ -4,6 +4,7 @@
 //!   fastdate conv [VALUE...]                         epoch s/ms/us/ns, RFC 3339 or HTTP-date -> all forms
 //!   fastdate lint [--http] [--abnf ...] [FILE...]    every line must be one valid date-time
 //!   fastdate scan [--strict-space] [--allow-local] [FILE...]   find invalid RFC 3339 in any text
+//!   fastdate db-check [--db LIST] [DATE...]           can PostgreSQL/SQLite/DuckDB/MariaDB store DATE, and how they print it
 //!   fastdate gen-cert  [--threads N]                 closed-form prover, prints the certificate
 //!   fastdate check-cert [--threads N] FILE           black-box checker, re-derives and compares
 //!   fastdate exhaustive [--lo D] [--hi D] [--threads N]
@@ -15,7 +16,47 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 mod bench;
+#[path = "../../cli_std.rs"]
+mod cli;
+mod series;
 mod tools;
+
+pub(crate) const USAGE: &str = "\
+fastdate - date/time kernel with a full-range proof: everyday conversion and
+linting, plus certificate generation and checking, exhaustive checks, benchmarks
+
+usage:
+  fastdate conv [VALUE...]                      epoch s/ms/us/ns, RFC 3339 or HTTP-date -> all forms
+                                                (no VALUE: lines of standard input, or now on a terminal)
+  fastdate lint [--http] [RFC-OPTION...] [FILE...]   every non-empty line must be one valid date-time
+  fastdate scan [--strict-space] [--allow-local] [FILE...]   find invalid RFC 3339 in any text
+  fastdate db-check [--db LIST] [DATE...]       whether PostgreSQL, SQLite, DuckDB and MariaDB store
+                                                DATE (YYYY-MM-DD, -YYYY-MM-DD or YYYY-MM-DD BC), the
+                                                integer they keep and the text they print; LIST is
+                                                e.g. postgres,sqlite (default: all four)
+  fastdate gen-cert [--threads N]               closed-form prover, prints the certificate
+  fastdate check-cert [--threads N] [FILE]      black-box checker, re-derives and compares
+  fastdate exhaustive [--lo D] [--hi D] [--threads N]
+  fastdate bench [--quick]                      scalar/batch throughput
+  fastdate simd-proof | mutants | margins | variants [--threads N]
+
+Joffe's date and time series (PROOF.md part II):
+  fastdate series [--quick] [ARTICLE]           derive the range table (TSV)
+  fastdate series-verify [--quick] [TSV]        compare with proofs/series.tsv
+  fastdate series-cert | check-series [CERT]    64-bit certificate: prove / re-derive
+  fastdate series-mutants | ord64-range | series-digest
+  fastdate series-bench [--quick]               same-process speed of the proved replacements
+
+FILE '-' or no FILE reads standard input. RFC-OPTION: --abnf, --no-lowercase,
+--allow-space, --any-leap-second, --no-leap-second, --exact-fraction.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 success / all valid / proved, 1 an invalid value or a failed
+check, 2 usage or I/O error
+";
 
 struct Args {
     threads: usize,
@@ -30,11 +71,16 @@ fn parse_args(it: impl Iterator<Item = String>) -> Args {
     let mut it = it.peekable();
     while let Some(x) = it.next() {
         match x.as_str() {
-            "--threads" => a.threads = it.next().and_then(|v| v.parse().ok()).expect("--threads N"),
-            "--lo" => a.lo = Some(it.next().and_then(|v| v.parse().ok()).expect("--lo DAYS")),
-            "--hi" => a.hi = Some(it.next().and_then(|v| v.parse().ok()).expect("--hi DAYS")),
+            "--threads" => {
+                a.threads = it.next().and_then(|v| v.parse().ok()).unwrap_or_else(|| cli::usage_error("--threads needs a number"))
+            }
+            "--lo" => a.lo = Some(it.next().and_then(|v| v.parse().ok()).unwrap_or_else(|| cli::usage_error("--lo needs DAYS"))),
+            "--hi" => a.hi = Some(it.next().and_then(|v| v.parse().ok()).unwrap_or_else(|| cli::usage_error("--hi needs DAYS"))),
             "--quick" => a.quick = true,
-            _ => a.rest.push(x),
+            _ => {
+                cli::reject_option(&x);
+                a.rest.push(x)
+            }
         }
     }
     a
@@ -303,12 +349,17 @@ fn simd_proof(threads: u64) -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let mut argv = std::env::args().skip(1);
-    let cmd = argv.next().unwrap_or_default();
+    let Some(cmd) = argv.next() else {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
+    };
     match cmd.as_str() {
         "conv" => return tools::conv(&argv.collect::<Vec<_>>()),
         "lint" => return tools::lint(&argv.collect::<Vec<_>>()),
         "scan" => return tools::scan(&argv.collect::<Vec<_>>()),
+        "db-check" => return tools::db_check(&argv.collect::<Vec<_>>()),
         _ => {}
     }
     let a = parse_args(argv);
@@ -321,9 +372,9 @@ fn main() -> ExitCode {
         }
         "check-cert" => {
             let path = a.rest.first().map(String::as_str).unwrap_or("proofs/joffe64.cert");
-            let Ok(file) = std::fs::read_to_string(path) else {
-                eprintln!("check-cert: cannot read {path}");
-                return ExitCode::FAILURE;
+            let file = match std::fs::read_to_string(path) {
+                Ok(f) => f,
+                Err(e) => cli::fatal(format_args!("check-cert: {path}: {e}")),
             };
             let (text, rep, secs) = prove(Method::BlackBox, a.threads);
             let (want, got) = (fields(&file), fields(&text));
@@ -384,11 +435,14 @@ fn main() -> ExitCode {
         "mutants" => mutants(a.threads),
         "margins" => margins(a.threads),
         "variants" => variants(a.threads),
-        _ => {
-            eprintln!(
-                "usage: fastdate conv [VALUE...] | lint [--http] [FILE...] | scan [FILE...]\n       fastdate gen-cert | check-cert FILE | exhaustive [--lo D --hi D] | bench [--quick] | simd-proof | mutants | margins | variants  [--threads N]"
-            );
-            ExitCode::FAILURE
-        }
+        "series" => series::table(a.quick, a.threads, a.rest.first().map(String::as_str)),
+        "ord64-range" => series::ord64_range(a.threads),
+        "series-cert" => series::gen_cert(a.threads),
+        "series-mutants" => series::mutants(a.threads),
+        "series-digest" => series::digest(),
+        "series-bench" => bench::series(a.quick),
+        "series-verify" => series::verify(a.rest.first().map(String::as_str).unwrap_or("proofs/series.tsv"), a.quick, a.threads),
+        "check-series" => series::check_cert(a.rest.first().map(String::as_str).unwrap_or("proofs/series64.cert"), a.threads),
+        c => cli::usage_error(format_args!("unknown command '{c}'")),
     }
 }

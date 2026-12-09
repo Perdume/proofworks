@@ -1,0 +1,9 @@
+{
+  "name": "datefmt-oracle-moment",
+  "private": true,
+  "description": "datefmt oracle: moment and dayjs format() at pinned versions",
+  "dependencies": {
+    "dayjs": "1.11.23",
+    "moment": "2.31.0"
+  }
+}

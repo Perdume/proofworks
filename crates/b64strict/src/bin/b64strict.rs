@@ -6,10 +6,13 @@ use b64strict::{Alphabet, Codec, Padding};
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
-const HELP: &str = "\
-b64strict: canonical base64, and how everyone else reads it
+#[path = "../cli_std.rs"]
+mod cli;
 
-USAGE:
+const HELP: &str = "\
+b64strict - canonical base64, and how everyone else reads it
+
+usage:
   b64strict encode  [CODEC] [--ct] [FILE]      bytes -> canonical base64 (stdin if no FILE)
   b64strict decode  [CODEC] [--ct] [FILE]      canonical base64 -> bytes; anything else is an
                                                error naming the rule and offset (one final
@@ -28,7 +31,12 @@ USAGE:
 CODEC: --url (URL-safe alphabet), --no-pad (no '=' padding); default standard, padded.
 INPUT: a command-line argument taken byte for byte; with -e, the escapes \\n \\r \\t \\\\ \\xNN
        are expanded; with --file PATH, the file's exact bytes.
-Exit status: 0 ok / canonical, 1 rejected / findings, 2 usage or I/O error.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 ok / canonical, 1 rejected / findings, 2 usage or I/O error
 ";
 
 struct Opts {
@@ -42,8 +50,7 @@ struct Opts {
 }
 
 fn usage(msg: &str) -> ExitCode {
-    eprintln!("b64strict: {msg}\n\n{HELP}");
-    ExitCode::from(2)
+    cli::usage_error(msg)
 }
 
 #[cfg(unix)]
@@ -141,6 +148,7 @@ fn read_input(path: Option<&[u8]>) -> std::io::Result<Vec<u8>> {
     let mut v = Vec::new();
     match path {
         None | Some(b"-") => {
+            cli::stdin_or_usage(HELP);
             std::io::stdin().read_to_end(&mut v)?;
         }
         Some(p) => v = std::fs::read(String::from_utf8_lossy(p).as_ref())?,
@@ -193,8 +201,12 @@ fn model_list(ms: &[Model]) -> String {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(HELP);
     let mut args = std::env::args_os().skip(1);
-    let Some(cmd) = args.next() else { return usage("no command") };
+    let Some(cmd) = args.next() else {
+        cli::stdin_or_usage(HELP);
+        return usage("no command");
+    };
     let cmd = cmd.to_string_lossy().into_owned();
     let o = match parse(args.collect()) {
         Ok(o) => o,

@@ -869,6 +869,391 @@ fn signing_that_cannot_work() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// merge.tool and diff.tool that git does not know or cannot run
+/// (research/gitconfig/tools, FINDINGS.md §27).
+#[test]
+fn merge_tools() {
+    let s = Scenario {
+        name: "merge tools",
+        files: &[
+            ("home/.gitconfig", ""),
+            ("bin/code", "#!/bin/sh\n"),
+            ("bin/kompare", "#!/bin/sh\n"),
+            ("bin/bcomp", "#!/bin/sh\n"),
+            ("bin/mine-tool", "#!/bin/sh\n"),
+        ],
+        dirs: &["exec"],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["code", "kompare", "bcomp", "mine-tool"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join("bin").join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let config = root.join("home/.gitconfig");
+    let run = |text: &str| {
+        std::fs::write(&config, text).unwrap();
+        let out = command(BIN, &s, &root).arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let guess = "then uses the first tool it finds instead (vimdiff, emerge, ...) or stops";
+    // A typo, and a tool that is not installed.
+    assert_eq!(
+        run("[merge]\n\ttool = vimdif\n[diff]\n\ttool = meld\n"),
+        format!(
+            "{{root}}/home/.gitconfig:2: UnknownTool: merge.tool = vimdif: git knows no such \
+             tool and no mergetool.vimdif.cmd is set: git mergetool says \"git config option \
+             merge.tool set to unknown tool: vimdif\", {guess}; did you mean 'vimdiff'?\n\
+             {{root}}/home/.gitconfig:4: MissingCommand: diff.tool = meld runs meld, which is \
+             not installed (not on PATH): git difftool dies (\"The diff tool meld is not \
+             available as 'meld'\")\n"
+        )
+    );
+    // git difftool falls back to merge.tool.
+    assert_eq!(
+        run("[merge]\n\ttool = meld\n"),
+        "{root}/home/.gitconfig:2: MissingCommand: merge.tool = meld runs meld, which is not \
+         installed (not on PATH): git mergetool and git difftool die (\"The merge tool meld is \
+         not available as 'meld'\", \"The diff tool meld is not available as 'meld'\")\n"
+    );
+    // ... and to mergetool.<tool>.path, where git mergetool never reads
+    // difftool.<tool>.path.
+    assert_eq!(
+        run(
+            "[merge]\n\ttool = meld\n[mergetool \"meld\"]\n\tpath = /no/such/meld\n\
+             [difftool \"meld\"]\n\tpath = mine-tool\n"
+        ),
+        "{root}/home/.gitconfig:2: MissingCommand: merge.tool = meld runs /no/such/meld, which \
+         is not installed (not on PATH): git mergetool dies (\"The merge tool meld is not \
+         available as '/no/such/meld'\")\n"
+    );
+    // A tool only the other command can use.
+    assert_eq!(
+        run("[merge]\n\ttool = kompare\n[diff]\n\ttool = tortoisemerge\n"),
+        format!(
+            "{{root}}/home/.gitconfig:2: UnknownTool: merge.tool = kompare: git mergetool \
+             cannot use kompare and no mergetool.kompare.cmd is set: git mergetool says \"git \
+             config option merge.tool set to unknown tool: kompare\", {guess}; kompare works \
+             only with git difftool (diff.tool)\n\
+             {{root}}/home/.gitconfig:4: UnknownTool: diff.tool = tortoisemerge: git difftool \
+             cannot use tortoisemerge and no mergetool.tortoisemerge.cmd is set: git difftool \
+             says \"git config option diff.tool set to unknown tool: tortoisemerge\", {guess}; \
+             tortoisemerge works only with git mergetool (merge.tool)\n"
+        )
+    );
+    // vscode came in git 2.47.
+    assert_eq!(
+        run("[merge]\n\ttool = vscode\n"),
+        "{root}/home/.gitconfig:2: UnknownTool: merge.tool = vscode: git before 2.47 does not \
+         know vscode: there git mergetool says \"git config option merge.tool set to unknown \
+         tool: vscode\", git difftool says \"git config option diff.tool set to unknown tool: \
+         vscode\", then uses the first tool it finds instead or stops; set \
+         mergetool.vscode.cmd for older releases\n"
+    );
+    // Any one of a tool's programs will do, and a tool of one's own is
+    // the command's business (MissingCommand checks it).
+    assert_eq!(run("[merge]\n\ttool = bc4\n"), "");
+    assert_eq!(
+        run("[merge]\n\ttool = mine\n[mergetool \"mine\"]\n\tcmd = mine-tool \"$MERGED\"\n"),
+        ""
+    );
+    assert_eq!(
+        run("[diff]\n\ttool = Meld\n[difftool \"Meld\"]\n\tcmd = mine-tool\n"),
+        ""
+    );
+    // The same findings for programs and CI.
+    std::fs::write(&config, "[merge]\n\ttool = vimdif\n[diff]\n\ttool = meld\n").unwrap();
+    let doctor_as = |format: &str| {
+        let out = command(BIN, &s, &root)
+            .args(["doctor", format])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let json = doctor_as("--format=json");
+    let lines: Vec<&str> = json.lines().collect();
+    assert_eq!(lines.len(), 2, "{json}");
+    assert!(
+        lines[0].starts_with(
+            "{\"file\":\"{root}/home/.gitconfig\",\"line\":2,\"kind\":\"UnknownTool\",\
+             \"severity\":\"breaks\",\"message\":\"merge.tool = vimdif: git knows no such tool \
+             and no mergetool.vimdif.cmd is set: git mergetool says \\\"git config option"
+        ),
+        "{json}"
+    );
+    assert!(
+        lines[1].starts_with(
+            "{\"file\":\"{root}/home/.gitconfig\",\"line\":4,\"kind\":\"MissingCommand\",\
+             \"severity\":\"breaks\",\"message\":\"diff.tool = meld runs meld,"
+        ),
+        "{json}"
+    );
+    let github = doctor_as("--format=github");
+    assert!(
+        github.starts_with(
+            "::error file={root}/home/.gitconfig,line=2,title=gitconfig UnknownTool::merge.tool \
+             = vimdif: git knows"
+        ),
+        "{github}"
+    );
+    assert_eq!(github.lines().count(), 2);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn tls_files_and_backend() {
+    // research/gitconfig/ssl: what git dies on, and what rescues it.
+    let s = Scenario {
+        name: "tls",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[http]\n\tsslCAInfo = ~/certs/corp-ca.pem\n\tsslBackend = openssl\n\
+                 [http \"https://git.example.com\"]\n\tsslCert = ~/certs/me.pem\n\
+                 \tsslKey = ~/certs/me.key\n\
+                 [http \"https://other.example.com\"]\n\tsslVerify = false\n\
+                 \tsslCAInfo = ~/certs/none.pem\n\tsslKey = ~/certs/none.key\n\tsslBackend = gnutls\n\
+                 [http \"https://dir.example.com\"]\n\tsslCAInfo = ~/certs\n\
+                 \tsslCert = ~/certs/me.pem\n\tsslKey =\n\
+                 [http \"https://win.example.com\"]\n\tsslBackend = schannel\n",
+            ),
+            ("home/certs/me.pem", "certificate\n"),
+            // Debian and Ubuntu's git-remote-https links libcurl-gnutls.
+            ("exec/git-remote-https", "\u{7f}ELF\0libcurl-gnutls.so.4\0"),
+        ],
+        dirs: &["noexec"],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    let run = |extra: &[(&str, &str)]| {
+        let mut c = command(BIN, &s, &root);
+        for &(k, v) in extra {
+            c.env(k, subst(v, &root));
+        }
+        let out = c.arg("doctor").output().unwrap();
+        let text = String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}");
+        (text, out.status.code().unwrap())
+    };
+    let effect = |k: &str| gitconfig::lint::path_key(k.as_bytes()).unwrap().effect;
+    let (ca, key) = (effect("http.sslCAInfo"), effect("http.sslKey"));
+    let backend = |line: usize, key: &str, name: &str, why: &str| {
+        format!(
+            "{{root}}/home/.gitconfig:{line}: UnsupportedBackend: {key} = {name}, but {why}: every \
+             http and https fetch, pull, push and clone dies (\"Unsupported SSL backend \
+             '{name}'\"), though git's documentation says the setting is then ignored\n"
+        )
+    };
+    let gnutls = "this machine's git has libcurl with GnuTLS alone ({root}/exec/git-remote-https \
+                  links libcurl-gnutls), so only gnutls works";
+    let (out, code) = run(&[("GIT_EXEC_PATH", "{root}/exec")]);
+    let want = [
+        format!(
+            "{{root}}/home/.gitconfig:2: MissingPath: http.sslCAInfo names \
+             {{root}}/home/certs/corp-ca.pem, which does not exist: {ca} (git 2.52 and later skip \
+             ':(optional)~/certs/corp-ca.pem')\n"
+        ),
+        backend(3, "http.sslBackend", "openssl", gnutls),
+        format!(
+            "{{root}}/home/.gitconfig:6: MissingPath: http.https://git.example.com.sslKey names \
+             {{root}}/home/certs/me.key, which does not exist: {key} (git 2.52 and later skip \
+             ':(optional)~/certs/me.key')\n"
+        ),
+        // other.example.com: no verification, no certificate, gnutls.
+        format!(
+            "{{root}}/home/.gitconfig:13: MissingPath: http.https://dir.example.com.sslCAInfo \
+             names {{root}}/home/certs, which is a directory: {ca}\n"
+        ),
+        format!(
+            "{{root}}/home/.gitconfig:15: MissingPath: http.https://dir.example.com.sslKey is \
+             empty: {key}\n"
+        ),
+        backend(
+            17,
+            "http.https://win.example.com.sslBackend",
+            "schannel",
+            gnutls,
+        ),
+    ]
+    .concat();
+    assert_eq!(out, want);
+    assert_eq!(code, 1);
+    // The environment wins over the files; without libcurl-gnutls only
+    // schannel (Windows' own) is known not to work here.
+    let (out, _) = run(&[
+        ("GIT_EXEC_PATH", "{root}/noexec"),
+        ("GIT_SSL_NO_VERIFY", "1"),
+        ("GIT_SSL_KEY", "{root}/home/certs/me.pem"),
+    ]);
+    let schannel = if cfg!(windows) {
+        String::new()
+    } else {
+        backend(
+            17,
+            "http.https://win.example.com.sslBackend",
+            "schannel",
+            "schannel is Windows' own TLS library, which no libcurl here has",
+        )
+    };
+    assert_eq!(out, schannel);
+    // A certificate from the environment makes every key count.
+    let (out, _) = run(&[
+        ("GIT_EXEC_PATH", "{root}/noexec"),
+        ("GIT_SSL_NO_VERIFY", "1"),
+        ("GIT_SSL_CERT", "{root}/home/certs/me.pem"),
+    ]);
+    assert!(
+        out.contains(".gitconfig:10: MissingPath: http.https://other.example.com.sslKey"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn tls_proxy_pins_and_cookies() {
+    let s = Scenario {
+        name: "tls proxy",
+        files: &[(
+            "home/.gitconfig",
+            "[http]\n\tproxy = https://proxy.example:3128\n\
+             \tproxySSLCAInfo = ~/certs/proxy-ca.pem\n\tproxySSLCert = {root}/certs/none.pem\n\
+             \tproxySSLKey = {root}/certs/none.key\n\tpinnedPubkey = sha256//AAAA=\n\
+             \tcookieFile = ~/.gitcookies\n[http \"https://git.example.com\"]\n\
+             \tpinnedPubkey = ~/certs/pin.pem\n\tcookieFile = -\n",
+        )],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    let run = |extra: &[(&str, &str)]| {
+        let mut c = command(BIN, &s, &root);
+        for &(k, v) in extra {
+            c.env(k, subst(v, &root));
+        }
+        let out = c.arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let effect = |k: &str| gitconfig::lint::path_key(k.as_bytes()).unwrap().effect;
+    let want = format!(
+        "{{root}}/home/.gitconfig:3: LiteralPath: git passes http.proxySSLCAInfo to libcurl as \
+         written, though its documentation calls it a pathname: '~/certs/proxy-ca.pem' is not \
+         expanded and names no file: {}; write the full path\n\
+         {{root}}/home/.gitconfig:4: MissingPath: http.proxySSLCert names {{root}}/certs/none.pem, \
+         which does not exist: {}\n\
+         {{root}}/home/.gitconfig:5: MissingPath: http.proxySSLKey names {{root}}/certs/none.key, \
+         which does not exist: {}\n\
+         {{root}}/home/.gitconfig:7: IgnoredPath: http.cookieFile names {{root}}/home/.gitcookies, \
+         which does not exist: git sends none of its cookies, without a word\n\
+         {{root}}/home/.gitconfig:9: MissingPath: http.https://git.example.com.pinnedPubkey names \
+         {{root}}/home/certs/pin.pem, which does not exist: {} (git 2.52 and later skip \
+         ':(optional)~/certs/pin.pem')\n",
+        effect("http.proxySSLCAInfo"),
+        effect("http.proxySSLCert"),
+        effect("http.proxySSLKey"),
+        effect("http.pinnedPubkey"),
+    );
+    assert_eq!(run(&[]), want);
+    // The environment's certificate and key replace the files.
+    let out = run(&[
+        ("GIT_PROXY_SSL_CERT", "{root}/home/.gitconfig"),
+        ("GIT_PROXY_SSL_KEY", "{root}/home/.gitconfig"),
+    ]);
+    assert!(!out.contains("MissingPath: http.proxySSL"), "{out}");
+    assert!(
+        out.contains(":3: LiteralPath") && out.contains(":9: MissingPath"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn init_keys_and_platform_values() {
+    // research/gitconfig/initkeys: git init writes core.fileMode into each
+    // repository; a global core.symlinks, core.ignoreCase or core.autocrlf
+    // applies.
+    let global = "[core]\n\tfileMode = false\n\tsymlinks = false\n\tignoreCase = true\n\
+                  \tautocrlf = true\n";
+    let scenario = |name: &'static str, repo_config: &'static str| Scenario {
+        name,
+        files: Box::leak(Box::new([
+            ("home/.gitconfig", global),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            ("repo/.git/config", repo_config),
+        ])),
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    // What git init writes on Linux.
+    let s = scenario(
+        "init keys",
+        "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n\
+         \tlogallrefupdates = true\n",
+    );
+    let root = build(&s);
+    // The same test doctor makes: the directory's name in the other case.
+    let sensitive = !root.join("REPO").exists();
+    let _ = std::fs::remove_dir_all(&root);
+    let (out, _, code) = doctor(&s, &[]);
+    let mut want = String::from(
+        "{root}/home/.gitconfig:2: WrongScope: core.fileMode in the global config never applies \
+         in a repository git made: git init and git clone write core.fileMode into every \
+         repository's config, which wins; set it in the repository (git config core.fileMode \
+         ...)\n",
+    );
+    if cfg!(unix) {
+        want += "{root}/home/.gitconfig:3: PlatformMismatch: core.symlinks = false, but this \
+                 system has symbolic links: git checks out symbolic links as plain files that \
+                 hold the link's target\n";
+    }
+    if sensitive {
+        want += "{root}/home/.gitconfig:4: PlatformMismatch: core.ignoreCase = true, but the file \
+                 system here tells upper and lower case apart: git takes names that differ only \
+                 in case for one file: an untracked readme beside a tracked README is never \
+                 shown\n";
+    }
+    if !cfg!(windows) {
+        want += "{root}/home/.gitconfig:5: PlatformMismatch: core.autocrlf = true, but text files \
+                 here end lines with LF (true is Windows' setting; input or false keeps LF): git \
+                 writes CRLF line endings into every text file it checks out\n";
+    }
+    assert_eq!(out, want);
+    assert_eq!(code, 1);
+    // The repository's own values win.
+    let s = scenario(
+        "init keys overridden",
+        "[core]\n\tfilemode = true\n\tsymlinks = true\n\tignorecase = false\n\
+         \tautocrlf = input\n",
+    );
+    let (out, _, _) = doctor(&s, &[]);
+    assert!(!out.contains("PlatformMismatch"), "{out}");
+}
+
 #[test]
 fn valueless_crash() {
     let s = Scenario {
@@ -1139,4 +1524,108 @@ fn cli_linear_time() {
         }
     }
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn commit_identity() {
+    // research/gitconfig/identity: author.* and committer.* win over user.*
+    // from any file; with only author.email the committer's email is
+    // empty, with only author.name git commit dies.
+    let scenario = |name: &'static str, global: &'static str, repo_config: &'static str| Scenario {
+        name,
+        files: Box::leak(Box::new([
+            ("home/.gitconfig", global),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            ("repo/.git/config", repo_config),
+        ])),
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let user = "[user]\n\tname = Ann\n\temail = ann@home.example\n";
+    let shadowed = scenario(
+        "identity shadowed",
+        "[user]\n\tname = Ann\n\temail = ann@home.example\n[author]\n\temail = old@home.example\n",
+        "[user]\n\temail = ann@work.example\n",
+    );
+    let (out, _, code) = doctor(&shadowed, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:5: ShadowedIdent: author.email = old@home.example wins over \
+         user.email = ann@work.example in {root}/repo/.git/config, though git reads that file \
+         later: commits here get old@home.example as author email; remove author.email or set \
+         it there too\n"
+    );
+    assert_eq!(code, 1);
+    // In the same file, or read later, author.email is meant to win.
+    for (name, global, repo) in [
+        (
+            "identity same file",
+            user,
+            "[user]\n\temail = ann@work.example\n[author]\n\temail = a@b\n",
+        ),
+        (
+            "identity author later",
+            user,
+            "[author]\n\temail = ann@work.example\n",
+        ),
+        (
+            "identity author emptied",
+            "[user]\n\tname = Ann\n[author]\n\temail = old@home.example\n",
+            "[user]\n\temail = ann@work.example\n[author]\n\temail =\n",
+        ),
+    ] {
+        let (out, _, _) = doctor(&scenario(name, global, repo), &[]);
+        assert!(
+            !out.contains("Ident") && !out.contains("EmptyEmail"),
+            "{name}: {out}"
+        );
+    }
+    let (out, _, _) = doctor(
+        &scenario(
+            "identity half email",
+            "[user]\n\tname = Ann\n[author]\n\temail = ann@home.example\n",
+            "",
+        ),
+        &[],
+    );
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:4: EmptyEmail: author.email without user.email: git takes the \
+         committer's email from committer.email or user.email only: every commit gets an empty \
+         committer email (<>)\n"
+    );
+    let (out, _, _) = doctor(
+        &scenario(
+            "identity half name",
+            "[user]\n\temail = ann@home.example\n[author]\n\tname = Ann\n",
+            "",
+        ),
+        &[],
+    );
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:4: IdentDies: author.name without user.name: git takes the \
+         committer's name from committer.name or user.name only: git commit dies (\"empty ident \
+         name (for <ann@home.example>) not allowed\")\n"
+    );
+    let only = "[user]\n\tname = Ann\n\tuseConfigOnly = true\n";
+    let (out, _, _) = doctor(&scenario("identity config only", only, ""), &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:3: IdentDies: user.useConfigOnly is set and no file sets \
+         user.email for this repository: git commit dies (\"no email was given and \
+         auto-detection is disabled\"); set it here (git config user.email ...)\n"
+    );
+    let (out, _, _) = doctor(
+        &scenario(
+            "identity config only, set",
+            only,
+            "[user]\n\temail = ann@work.example\n",
+        ),
+        &[],
+    );
+    assert_eq!(out, "");
 }

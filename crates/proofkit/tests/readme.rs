@@ -20,6 +20,8 @@ fn run(line: &str) -> String {
     assert_eq!(args.first().map(String::as_str), Some("proofkit"), "not a proofkit command: {line}");
     let mut command = Command::new(env!("CARGO_BIN_EXE_proofkit"));
     command.args(&args[1..]).stdout(Stdio::piped()).stderr(Stdio::piped());
+    // The root of `proofkit mcp` is this directory, whoever runs the test.
+    command.env_remove("CLAUDE_PROJECT_DIR");
     command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
     let mut child = command.spawn().expect("the binary starts");
     if let Some(text) = stdin {

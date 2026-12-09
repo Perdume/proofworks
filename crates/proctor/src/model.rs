@@ -1,0 +1,563 @@
+//! The assignment as clauses for [`satkit`] (stage 1: who proctors when, and whether in a
+//! room or in which corridor). Which room each room proctor gets, and 정 or 부, is stage 2
+//! ([`crate::rooms`]): a matching per slot that always exists because the model carries
+//! Hall's condition for it (see [`hall_cuts`]).
+//!
+//! Variables: `room[t][s]` (teacher `t` watches a room in slot `s`), `hall[t][s][h]`
+//! (corridor `h`), `busy[t][s]` (either). Every rule sits behind a selector literal, so a
+//! failed solve names the rules that clash ([`Origin`]).
+//!
+//! Hard: exactly the posts of each slot are filled (`Need`), one place at a time,
+//! days and periods off and exemptions (`Teacher`), the own-subject rule (`Subject`), the
+//! homeroom rule and Hall's condition for the rooms (`Homeroom`, `Subject`), at most n a day
+//! (`Daily`), at most n periods in a row (`Run`), duties fixed by hand (`Lock`).
+//!
+//! Soft (weighted MaxSAT): each duty over or under a teacher's fair share (the n-th extra
+//! duty weighs n times the first, so the spread is evened out first), 1st and last periods
+//! and corridor duties over their fair shares.
+
+use satkit::encode::{self, Totalizer};
+use satkit::{ClauseSink, Cnf, Lit, Var};
+
+use crate::problem::{Place, Problem, Role, SubjectRule};
+
+/// What a selector stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Origin {
+    /// Fill every post of slot `s`.
+    Need(usize),
+    /// Teacher `t`'s days and periods off (or exemption).
+    Teacher(usize),
+    /// The own-subject rule in slot `s`.
+    Subject(usize),
+    /// The homeroom rule in slot `s`.
+    Homeroom(usize),
+    /// At most n duties on day `d`.
+    Daily(usize),
+    /// At most n periods in a row on day `d`.
+    Run(usize),
+    /// Lock `i`.
+    Lock(usize),
+}
+
+/// A sink that adds `¬g` for every guard `g`.
+struct Guards<'a> {
+    cnf: &'a mut Cnf,
+    guards: Vec<Lit>,
+    buf: Vec<Lit>,
+}
+
+impl ClauseSink for Guards<'_> {
+    fn new_var(&mut self) -> Var {
+        self.cnf.new_var()
+    }
+    fn add_clause(&mut self, clause: &[Lit]) {
+        self.buf.clear();
+        self.buf.extend_from_slice(clause);
+        self.buf.extend(self.guards.iter().map(|g| !*g));
+        self.cnf.push(&self.buf);
+    }
+}
+
+/// The clauses and what their variables mean.
+#[derive(Clone, Debug)]
+pub struct Model {
+    /// Hard clauses (rules guarded by selectors).
+    pub cnf: Cnf,
+    /// Selector literal of each rule.
+    pub selectors: Vec<(Lit, Origin)>,
+    /// `room[t][s]`.
+    pub room: Vec<Vec<Option<Lit>>>,
+    /// `hall[t][s][h]`.
+    pub hall: Vec<Vec<Vec<Option<Lit>>>>,
+    /// `busy[t][s]`.
+    pub busy: Vec<Vec<Option<Lit>>>,
+    /// Soft clauses and weights.
+    pub soft: Vec<(Vec<Lit>, u64)>,
+    /// What the soft clauses count: the cost of an assignment, read from the counts
+    /// themselves (see [`Model::cost`]).
+    pub terms: Vec<Term>,
+    /// Fair share of each teacher (duties).
+    pub target: Vec<f64>,
+    /// Most duties each teacher can take (days off, daily and run limits).
+    pub cap: Vec<usize>,
+    /// Hall cuts added (stage-2 matchings that must exist).
+    pub cuts: usize,
+}
+
+/// One counted quantity of the soft goals: how many of `lits` are true, against a share.
+/// The n-th unit over `hi` weighs n × `weight`, and the n-th unit under `lo` likewise.
+#[derive(Clone, Debug)]
+pub struct Term {
+    /// The literals counted.
+    pub lits: Vec<Lit>,
+    /// Units below this cost (0: no lower side).
+    pub lo: usize,
+    /// Units above this cost.
+    pub hi: usize,
+    /// Weight of the first unit off the share.
+    pub weight: u64,
+}
+
+impl Term {
+    /// Cost of `count` true literals.
+    pub fn cost(&self, count: usize) -> u64 {
+        let over: u64 = (self.hi + 1..=count).map(|k| (k - self.hi) as u64).sum();
+        let under: u64 = (count + 1..=self.lo.min(self.lits.len())).map(|k| (self.lo - k + 1) as u64).sum();
+        self.weight * (over + under)
+    }
+}
+
+impl Model {
+    /// The cost of an assignment (indexed by variable) by the counts it makes: what the soft
+    /// clauses mean. A MaxSAT model that is not optimal can leave a one-sided totalizer
+    /// output true with fewer inputs true than it says, so its soft-clause cost can be
+    /// higher than this; at the optimum the two agree.
+    pub fn cost(&self, bits: &[bool]) -> u64 {
+        let val = |l: Lit| bits.get(l.var().index()).copied().unwrap_or(false) == l.is_positive();
+        self.terms.iter().map(|t| t.cost(t.lits.iter().filter(|&&l| val(l)).count())).sum()
+    }
+
+    /// Selector of `o`.
+    pub fn selector(&self, o: Origin) -> Option<Lit> {
+        self.selectors.iter().find(|x| x.1 == o).map(|x| x.0)
+    }
+    fn sel(&mut self, o: Origin) -> Lit {
+        if let Some(l) = self.selector(o) {
+            return l;
+        }
+        let l = self.cnf.new_var().pos();
+        self.selectors.push((l, o));
+        l
+    }
+    fn guarded<F: FnOnce(&mut Guards<'_>)>(&mut self, guards: &[Lit], f: F) {
+        let mut g = Guards { cnf: &mut self.cnf, guards: guards.to_vec(), buf: Vec::new() };
+        f(&mut g);
+    }
+    /// Add "at most `bound` of `room[t][s]` for `t` in `who`", guarded by the rules that
+    /// make it a consequence (a stage-2 matching must exist).
+    pub fn add_cut(&mut self, s: usize, who: &[usize], bound: usize, origins: &[Origin]) {
+        let lits: Vec<Lit> = who.iter().filter_map(|&t| self.room[t][s]).collect();
+        if lits.len() <= bound {
+            return;
+        }
+        let guards: Vec<Lit> = origins.iter().map(|&o| self.sel(o)).collect();
+        self.guarded(&guards, |g| encode::at_most_k(g, &lits, bound));
+        self.cuts += 1;
+    }
+    /// Which teachers are where in a model of the clauses: `(room[t][s], hall[t][s])`.
+    pub fn decode(&self, bits: &[bool]) -> (Vec<Vec<bool>>, Vec<Vec<Option<usize>>>) {
+        let val = |l: Lit| bits.get(l.var().index()).copied().unwrap_or(false) == l.is_positive();
+        let room = self.room.iter().map(|row| row.iter().map(|l| l.is_some_and(val)).collect()).collect();
+        let hall = self.hall.iter().map(|row| row.iter().map(|hs| hs.iter().position(|l| l.is_some_and(val))).collect()).collect();
+        (room, hall)
+    }
+}
+
+/// Exactly `k` of `lits`, counting the smaller side with a totalizer; the counter's
+/// clauses are definitions (always satisfiable), only the bounds are guarded.
+fn exactly(cnf: &mut Cnf, lits: &[Lit], k: usize, guard: Lit) {
+    let n = lits.len();
+    if k > n {
+        cnf.push(&[!guard]);
+        return;
+    }
+    let (inputs, m): (Vec<Lit>, usize) = if k <= n - k { (lits.to_vec(), k) } else { (lits.iter().map(|&l| !l).collect(), n - k) };
+    if m == 0 {
+        for &l in &inputs {
+            cnf.push(&[!l, !guard]);
+        }
+        return;
+    }
+    let mut t = Totalizer::new(cnf, &inputs, m + 1, true);
+    if let Some(l) = t.at_most(cnf, m) {
+        cnf.push(&[l, !guard]);
+    }
+    if let Some(l) = t.at_least(cnf, m) {
+        cnf.push(&[l, !guard]);
+    }
+}
+
+/// Most duties `t` can take on the slots `day` (in period order): available slots, no more
+/// than `max_run` in consecutive periods, at most `max_day`.
+pub fn day_cap(p: &Problem, t: usize, day: &[usize]) -> usize {
+    // DP over the day's slots: state = length of the current run of consecutive periods.
+    let run_max = if p.max_run == 0 { usize::MAX } else { p.max_run };
+    let mut best: Vec<Option<usize>> = vec![Some(0)]; // best[r] = most duties with current run r
+    let mut prev_period: Option<u32> = None;
+    for &s in day {
+        let avail = p.can_work(t, s) && any_post(p, t, s);
+        let consecutive = prev_period.is_some_and(|q| p.slots[s].period == q + 1);
+        let mut next: Vec<Option<usize>> = vec![None; best.len() + 1];
+        for (r, v) in best.iter().enumerate() {
+            let Some(v) = *v else { continue };
+            // skip this slot: the run ends
+            next[0] = next[0].max(Some(v));
+            if avail {
+                let nr = if consecutive { r + 1 } else { 1 };
+                if nr <= run_max {
+                    if nr >= next.len() {
+                        next.resize(nr + 1, None);
+                    }
+                    next[nr] = next[nr].max(Some(v + 1));
+                }
+            }
+        }
+        best = next;
+        prev_period = Some(p.slots[s].period);
+    }
+    let m = best.iter().flatten().copied().max().unwrap_or(0);
+    if p.max_day == 0 { m } else { m.min(p.max_day) }
+}
+
+/// `t` could fill some post of slot `s` under the subject rule (rooms or corridors).
+fn any_post(p: &Problem, t: usize, s: usize) -> bool {
+    (0..p.rooms.len()).any(|r| p.room_active(s, r) && !p.subject_blocks_grade(t, s, p.rooms[r].grade) && p.rooms[r].chief + p.rooms[r].assistant > 0)
+        || (0..p.halls.len()).any(|h| p.hall_need(s, h) > 0 && !p.subject_blocks_hall(t, s, h))
+}
+
+/// Most duties each teacher can take over the whole exam.
+pub fn caps(p: &Problem) -> Vec<usize> {
+    let days: Vec<Vec<usize>> = (0..p.days.len()).map(|d| p.day_slots(d)).collect();
+    (0..p.teachers.len()).map(|t| days.iter().map(|ds| day_cap(p, t, ds)).sum()).collect()
+}
+
+/// Fair shares: the posts spread in proportion to `100 - 감면%`, no one above what they
+/// can take (water filling).
+pub fn targets(p: &Problem, cap: &[usize]) -> Vec<f64> {
+    let total: usize = (0..p.slots.len()).map(|s| p.posts(s)).sum();
+    let w: Vec<f64> = p.teachers.iter().map(|t| f64::from(100 - t.reduce.min(100)) / 100.0).collect();
+    let fill = |lambda: f64| -> f64 { (0..w.len()).map(|t| (lambda * w[t]).min(cap[t] as f64)).sum() };
+    let (mut lo, mut hi) = (0.0f64, 1.0f64);
+    while fill(hi) < total as f64 && hi < 1e9 {
+        hi *= 2.0;
+    }
+    for _ in 0..100 {
+        let mid = (lo + hi) / 2.0;
+        if fill(mid) < total as f64 { lo = mid } else { hi = mid }
+    }
+    (0..w.len()).map(|t| (hi * w[t]).min(cap[t] as f64)).collect()
+}
+
+/// Rooms `t` may watch in slot `s` (own subject by grade, homeroom), as a bit set over
+/// the slot's active rooms.
+pub fn allowed_rooms(p: &Problem, t: usize, s: usize, active: &[usize]) -> Vec<bool> {
+    active.iter().map(|&r| p.room_ok(t, s, r)).collect()
+}
+
+/// Hall's condition for the stage-2 matching of slot `s`, as cuts: for each set `Q` of
+/// rooms (all rooms but one; in the by-grade subject rule also the rooms of a set of grades,
+/// with and without one room), the teachers who may only watch rooms in `Q` are at most
+/// the posts in `Q`. With the homeroom rule alone (each teacher kept from at most one room)
+/// these are exactly Hall's condition; other cases are caught when the matching is built,
+/// and a cut is added then.
+pub fn hall_cuts(p: &Problem, s: usize, subject: bool, homeroom: bool) -> Vec<(Vec<usize>, usize)> {
+    let active: Vec<usize> = (0..p.rooms.len()).filter(|&r| p.room_active(s, r) && p.rooms[r].chief + p.rooms[r].assistant > 0).collect();
+    if active.is_empty() {
+        return Vec::new();
+    }
+    let posts = |q: &[bool]| -> usize { active.iter().enumerate().filter(|(i, _)| q[*i]).map(|(_, &r)| p.rooms[r].chief + p.rooms[r].assistant).sum() };
+    let allowed: Vec<Vec<bool>> = (0..p.teachers.len())
+        .map(|t| active.iter().map(|&r| !(subject && p.subject_blocks_grade(t, s, p.rooms[r].grade)) && !(homeroom && p.homeroom && p.teachers[t].homeroom == Some(r))).collect())
+        .collect();
+    let mut families: Vec<Vec<bool>> = Vec::new();
+    let mut grades: Vec<u32> = active.iter().map(|&r| p.rooms[r].grade).collect();
+    grades.sort();
+    grades.dedup();
+    let mut grade_sets: Vec<Vec<bool>> = vec![vec![true; active.len()]];
+    if subject && p.own_subject == SubjectRule::Grade && grades.len() > 1 && grades.len() <= 6 {
+        for mask in 1u32..(1 << grades.len()) - 1 {
+            grade_sets.push(active.iter().map(|&r| mask >> grades.iter().position(|&g| g == p.rooms[r].grade).unwrap_or(0) & 1 == 1).collect());
+        }
+    }
+    for q in grade_sets {
+        if q.iter().any(|b| !*b) {
+            families.push(q.clone());
+        }
+        if homeroom && p.homeroom {
+            for i in 0..active.len() {
+                if q[i] {
+                    let mut q2 = q.clone();
+                    q2[i] = false;
+                    families.push(q2);
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for q in families {
+        let bound = posts(&q);
+        let who: Vec<usize> = (0..p.teachers.len()).filter(|&t| allowed[t].iter().zip(&q).all(|(a, b)| !*a || *b)).collect();
+        if who.len() > bound {
+            out.push((who, bound));
+        }
+    }
+    out
+}
+
+/// Small deterministic shuffle of teacher order for variable creation (variety per seed).
+fn order(n: usize, seed: u64) -> Vec<usize> {
+    let mut v: Vec<usize> = (0..n).collect();
+    if seed == 0 {
+        return v;
+    }
+    let mut x = seed ^ 0x9E37_79B9_7F4A_7C15;
+    for i in (1..n).rev() {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        v.swap(i, (x % (i as u64 + 1)) as usize);
+    }
+    v
+}
+
+/// Build the model of `p`.
+pub fn build(p: &Problem) -> Model {
+    let nt = p.teachers.len();
+    let ns = p.slots.len();
+    let nh = p.halls.len();
+    let mut m = Model {
+        cnf: Cnf::new(),
+        selectors: Vec::new(),
+        room: vec![vec![None; ns]; nt],
+        hall: vec![vec![vec![None; nh]; ns]; nt],
+        busy: vec![vec![None; ns]; nt],
+        soft: Vec::new(),
+        terms: Vec::new(),
+        target: Vec::new(),
+        cap: Vec::new(),
+        cuts: 0,
+    };
+    // variables, teacher order shuffled by the seed
+    for s in 0..ns {
+        let rp = p.room_posts(s);
+        for &t in &order(nt, p.seed.wrapping_add(s as u64)) {
+            if rp > 0 {
+                m.room[t][s] = Some(m.cnf.new_var().pos());
+            }
+            for h in 0..nh {
+                if p.hall_need(s, h) > 0 {
+                    m.hall[t][s][h] = Some(m.cnf.new_var().pos());
+                }
+            }
+        }
+    }
+    // busy <-> one of them; at most one place per slot
+    for t in 0..nt {
+        for s in 0..ns {
+            let places: Vec<Lit> = m.room[t][s].into_iter().chain(m.hall[t][s].iter().flatten().copied()).collect();
+            match places.len() {
+                0 => {}
+                1 => m.busy[t][s] = Some(places[0]),
+                _ => {
+                    let b = m.cnf.new_var().pos();
+                    for &x in &places {
+                        m.cnf.push(&[!x, b]);
+                    }
+                    let mut c = places.clone();
+                    c.push(!b);
+                    m.cnf.push(&c);
+                    encode::at_most_one(&mut m.cnf, &places);
+                    m.busy[t][s] = Some(b);
+                }
+            }
+        }
+    }
+    // Need(s): exactly the posts
+    for s in 0..ns {
+        if p.posts(s) == 0 {
+            continue;
+        }
+        let g = m.sel(Origin::Need(s));
+        let rp = p.room_posts(s);
+        if rp > 0 {
+            let lits: Vec<Lit> = (0..nt).filter_map(|t| m.room[t][s]).collect();
+            exactly(&mut m.cnf, &lits, rp, g);
+        }
+        for h in 0..nh {
+            let k = p.hall_need(s, h);
+            if k > 0 {
+                let lits: Vec<Lit> = (0..nt).filter_map(|t| m.hall[t][s][h]).collect();
+                exactly(&mut m.cnf, &lits, k, g);
+            }
+        }
+    }
+    // Teacher(t): days off, exemption
+    for t in 0..nt {
+        let away: Vec<usize> = (0..ns).filter(|&s| p.away(t, s) && m.busy[t][s].is_some()).collect();
+        if away.is_empty() {
+            continue;
+        }
+        let g = m.sel(Origin::Teacher(t));
+        for s in away {
+            let b = m.busy[t][s].unwrap_or(g);
+            m.cnf.push(&[!g, !b]);
+        }
+    }
+    // Subject(s)
+    if p.own_subject != SubjectRule::Off {
+        for s in 0..ns {
+            let mut clauses: Vec<Lit> = Vec::new();
+            for t in 0..nt {
+                if p.subject_blocks_slot(t, s) {
+                    clauses.extend(m.busy[t][s]);
+                    continue;
+                }
+                if p.own_subject == SubjectRule::Grade {
+                    for h in 0..nh {
+                        if p.subject_blocks_hall(t, s, h) {
+                            clauses.extend(m.hall[t][s][h]);
+                        }
+                    }
+                    let active: Vec<usize> = (0..p.rooms.len()).filter(|&r| p.room_active(s, r)).collect();
+                    if !active.is_empty() && active.iter().all(|&r| p.subject_blocks_grade(t, s, p.rooms[r].grade)) {
+                        clauses.extend(m.room[t][s]);
+                    }
+                }
+            }
+            if !clauses.is_empty() {
+                let g = m.sel(Origin::Subject(s));
+                for l in clauses {
+                    m.cnf.push(&[!g, !l]);
+                }
+            }
+        }
+    }
+    // Hall's condition for the rooms: under each rule alone (guarded by it alone) and under
+    // both together, so that a clash names only the rules it needs
+    for s in 0..ns {
+        let hr = p.homeroom && p.teachers.iter().any(|t| t.homeroom.is_some_and(|r| p.room_active(s, r)));
+        let sj = p.own_subject == SubjectRule::Grade;
+        let mut seen: Vec<(Vec<usize>, usize)> = Vec::new();
+        let mut modes: Vec<(bool, bool, Vec<Origin>)> = Vec::new();
+        if hr {
+            modes.push((false, true, vec![Origin::Homeroom(s)]));
+        }
+        if sj {
+            modes.push((true, false, vec![Origin::Subject(s)]));
+        }
+        if hr && sj {
+            modes.push((true, true, vec![Origin::Homeroom(s), Origin::Subject(s)]));
+        }
+        for (subject, homeroom, origins) in modes {
+            for cut in hall_cuts(p, s, subject, homeroom) {
+                if !seen.contains(&cut) {
+                    m.add_cut(s, &cut.0, cut.1, &origins);
+                    seen.push(cut);
+                }
+            }
+        }
+    }
+    // Daily(d) and Run(d)
+    for d in 0..p.days.len() {
+        let ds = p.day_slots(d);
+        if p.max_day > 0 && ds.len() > p.max_day {
+            let g = m.sel(Origin::Daily(d));
+            for t in 0..nt {
+                let lits: Vec<Lit> = ds.iter().filter_map(|&s| m.busy[t][s]).collect();
+                if lits.len() > p.max_day {
+                    m.guarded(&[g], |c| encode::at_most_k(c, &lits, p.max_day));
+                }
+            }
+        }
+        if p.max_run > 0 {
+            let k = p.max_run + 1;
+            let windows: Vec<Vec<usize>> = (0..ds.len())
+                .filter_map(|i| {
+                    let w: Vec<usize> = ds[i..].iter().take(k).copied().collect();
+                    let consecutive = w.len() == k && w.windows(2).all(|x| p.slots[x[1]].period == p.slots[x[0]].period + 1);
+                    consecutive.then_some(w)
+                })
+                .collect();
+            if !windows.is_empty() {
+                let g = m.sel(Origin::Run(d));
+                for t in 0..nt {
+                    for w in &windows {
+                        let mut c: Vec<Lit> = w.iter().filter_map(|&s| m.busy[t][s].map(|b| !b)).collect();
+                        if c.len() == k {
+                            c.push(!g);
+                            m.cnf.push(&c);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Lock(i)
+    for (i, l) in p.locks.iter().enumerate() {
+        let g = m.sel(Origin::Lock(i));
+        let lit = match l.place {
+            Place::Room(_) => m.room[l.teacher][l.slot],
+            Place::Hall(h) => m.hall[l.teacher][l.slot][h],
+        };
+        match lit {
+            Some(x) => m.cnf.push(&[!g, x]),
+            None => m.cnf.push(&[!g]),
+        }
+    }
+    soft(p, &mut m);
+    m
+}
+
+/// Add the soft clauses (fair shares).
+fn soft(p: &Problem, m: &mut Model) {
+    let nt = p.teachers.len();
+    let ns = p.slots.len();
+    m.cap = caps(p);
+    m.target = targets(p, &m.cap);
+    let total: f64 = (0..ns).map(|s| p.posts(s) as f64).sum();
+    if total == 0.0 {
+        return;
+    }
+    let first: f64 = (0..ns).filter(|&s| p.is_first(s)).map(|s| p.posts(s) as f64).sum();
+    let last: f64 = (0..ns).filter(|&s| p.is_last(s)).map(|s| p.posts(s) as f64).sum();
+    let halls: f64 = (0..ns).map(|s| (0..p.halls.len()).map(|h| p.hall_need(s, h)).sum::<usize>() as f64).sum();
+    let w = p.weights;
+    for t in 0..nt {
+        if p.teachers[t].reduce >= 100 {
+            continue;
+        }
+        let tau = m.target[t];
+        // total duties: under and over the share
+        let lits: Vec<Lit> = (0..ns).filter(|&s| !p.away(t, s)).filter_map(|s| m.busy[t][s]).collect();
+        if w.fair > 0 && !lits.is_empty() {
+            let tot = Totalizer::new(&mut m.cnf, &lits, lits.len(), true);
+            let o = tot.outputs().to_vec();
+            let hi = (tau - 1e-9).ceil().max(0.0) as usize;
+            let lo = (tau + 1e-9).floor().max(0.0) as usize;
+            for k in hi + 1..=o.len() {
+                m.soft.push((vec![!o[k - 1]], w.fair * (k - hi) as u64));
+            }
+            for k in 1..=lo.min(o.len()) {
+                m.soft.push((vec![o[k - 1]], w.fair * (lo - k + 1) as u64));
+            }
+            m.terms.push(Term { lits, lo, hi, weight: w.fair });
+        }
+        let over = |m: &mut Model, lits: Vec<Lit>, share: f64, weight: u64| {
+            if weight == 0 || lits.is_empty() {
+                return;
+            }
+            let hi = (share - 1e-9).ceil().max(0.0) as usize;
+            if hi >= lits.len() {
+                return;
+            }
+            let tot = Totalizer::new(&mut m.cnf, &lits, lits.len(), false);
+            let o = tot.outputs().to_vec();
+            for k in hi + 1..=o.len() {
+                m.soft.push((vec![!o[k - 1]], weight * (k - hi) as u64));
+            }
+            m.terms.push(Term { lits, lo: 0, hi, weight });
+        };
+        let f: Vec<Lit> = (0..ns).filter(|&s| p.is_first(s) && !p.away(t, s)).filter_map(|s| m.busy[t][s]).collect();
+        over(m, f, tau * first / total, w.edge);
+        let l: Vec<Lit> = (0..ns).filter(|&s| p.is_last(s) && !p.away(t, s)).filter_map(|s| m.busy[t][s]).collect();
+        over(m, l, tau * last / total, w.edge);
+        let h: Vec<Lit> = (0..ns).flat_map(|s| m.hall[t][s].iter().flatten().copied().collect::<Vec<_>>()).collect();
+        over(m, h, tau * halls / total, w.hall);
+    }
+}
+
+/// Role of a room post index: the first `chief` posts of a room are 정, then 부.
+pub fn post_role(p: &Problem, r: usize, k: usize) -> Role {
+    if k < p.rooms[r].chief { Role::Chief } else { Role::Assistant }
+}

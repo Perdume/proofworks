@@ -1,11 +1,20 @@
-# How the zmij certificate works
+# How the zmij certificates work
 
-This file explains what `proofs/zmij_f64.cert` and `proofs/zmij_f32.cert`
-establish, the argument behind them, and how to read them. The code is
-[`src/cert.rs`](src/cert.rs) (derivation), [`src/zmij.rs`](src/zmij.rs) (the
-model of zmij) and [`src/reference.rs`](src/reference.rs) (the specification);
-[`tools/check_cert.py`](tools/check_cert.py) is an independent second
-derivation.
+This file explains what floatproof establishes about zmij 1.0.23, the float
+printer serde_json 1.0.157 uses, from the bits of an f64 or f32 to the text.
+
+* Sections 1 to 6: `proofs/zmij_f64.cert` and `proofs/zmij_f32.cert`, the
+  decimal (`to_decimal`). Code: [`src/cert.rs`](src/cert.rs) (derivation),
+  [`src/zmij.rs`](src/zmij.rs) (the model of zmij) and
+  [`src/reference.rs`](src/reference.rs) (the specification);
+  [`tools/check_cert.py`](tools/check_cert.py) is an independent second
+  derivation.
+* Section 7: `proofs/zmij_render.cert`, the text (`write` after `to_decimal`).
+  Code: [`src/render_cert.rs`](src/render_cert.rs), the format rules in
+  [`src/render.rs`](src/render.rs) (`zmij_style`), and
+  [`tools/check_render.py`](tools/check_render.py).
+* Section 8: the mechanical link between the model and the real crate,
+  [`research/floatproof/link/`](../../research/floatproof/link/).
 
 ## 1. Statement
 
@@ -25,17 +34,31 @@ zmij writes no trailing zeros, so "equals" means equal after normalising
 `d` (the model's output is interpreted by `zmij::interpret`, which also flags a
 last digit of 0 or above 9 as a defect).
 
-What is not part of the statement:
+What is not part of this statement, and where it is covered:
 
-* The model is a transcription. `src/zmij.rs` follows zmij 1.0.23's
-  `to_decimal` line by line with integers (192-bit product, shifts, the
-  `fractional == 2^62` special case, the `+6` bias of f64 and the f32 path).
-  It is tied to the real crate by testing, not by a mechanised link: the real
-  zmij 1.0.23 agrees with the model on all 2^32 f32 bit patterns, on every
-  f64 named in the certificate (13,281 values) and on 1,000,000 seeded random
-  f64 (`make verify-full`, research/floatproof/harness).
-* Rendering (digits and exponent to text) is tested, not proved.
-* Zero, infinities and NaN do not reach `to_decimal`.
+* **The model is linked to the real code mechanically** (section 8). The
+  certificate is about `src/zmij.rs`, an integer transcription of zmij
+  1.0.23's `to_decimal`. Every one of the 1,185 tokens of the real
+  `to_decimal` and its six helpers is accounted for by a checked alignment
+  with the model (`token_link.py`), and the real code, compiled unchanged from
+  the pinned crates.io tarball, is run at every decision point the
+  certificate names (each `S`, `K` and `I` line and one significand per gap
+  and parity, 0 missing) with every per-binade constant compared, in six
+  build configurations.
+* **Rendering (digits and exponent to text) is proved by class enumeration**
+  (section 7). `proofs/zmij_render.cert` lists, for every class of
+  `to_decimal` result (22,905), the text zmij's `write` produces; it is
+  derived from written format rules, re-derived from the same rules in
+  Python, and reproduced byte for byte by the real writer. Digit extraction
+  is checked on every input it can receive.
+* Zero, infinities and NaN do not reach `to_decimal`. Zero is written by its
+  own branch (`0.0`, `-0.0`, run by the link check); serde_json writes
+  infinities and NaN as `null` before zmij is called.
+
+Together: for every finite f64 and f32, serde_json 1.0.157's text is the
+format rules of section 7 applied to the shortest, closest, ties-to-even
+decimal of section 1. The scope and the parts that are argued rather than
+run are listed in section 7.6 and 8.4.
 
 ## 2. Why two candidates and one digit suffice
 
@@ -185,9 +208,524 @@ file starts with a comment header naming the zmij version.
 | `round_down` with `>=` | 621 | 276 |
 | shift one too large | 2,047 | 255 |
 
+* Rendering (section 7): the trust base is the four written rules and two
+  implementations of them (Rust `zmij_style`, Python `check_render.py`),
+  Lemma D's runs, and the reading of `write` in the copy-or-constant lemma.
+  Three planted rendering defects are each rejected (section 7.5).
+* Link (section 8): the Rust compiler that builds zmij's own source, the three
+  edits of `probe_write` (printed on every run), the tokenizer of
+  `token_link.py`, and the reasons of the 18 `equiv` entries.
 * Upstream: the C++ zmij repository proves its regular binary64 path in Lean
   (`test/Zmij.lean`, August 2026, `extra_shift = 9`). The Rust port that
   serde_json uses kept the earlier `extra_shift = 6` constants and has the
   f32, subnormal and irregular paths, which this certificate covers. The two
   results are independent and agree where they overlap in method, not in
   constants.
+
+## 7. From the decimal to the text
+
+### 7.1 Statement
+
+For every finite nonzero f64 (f32) bit pattern, zmij 1.0.23's `write` (so
+serde_json 1.0.157's `to_string`) produces exactly the text that the format
+rules below give for the decimal `to_decimal` returned, with `-` in front of
+a negative value. With section 1, the text is the rules applied to the
+shortest, closest, ties-to-even decimal.
+
+### 7.2 The format rules
+
+Let `d1 d2 ... dn` be the significant digits (no trailing zeros) and `E` the
+scientific exponent, so the value is `d1.d2...dn * 10^E`. zmij writes
+positionally when `E` is in its window `W`, which is `-5..=15` for f64 and
+`-6..=12` for f32 (zmij's `FIXED_DEC_EXP`; the C++ upstream uses `-4..=15` and
+`-4..=6`):
+
+1. `E` in `W` and `n - 1 <= E`: the digits, `E + 1 - n` zeros, `.0`
+   (`1234e7` is `12340000000.0`, `1e0` is `1.0`).
+2. `E` in `W` and `0 <= E < n - 1`: the digits with `.` after `d(E+1)`
+   (`12.34`).
+3. `E` in `W` and `E < 0`: `0.`, then `-E - 1` zeros, then the digits
+   (`0.001234`).
+4. Otherwise: `d1`, then `.` and `d2...dn` if `n > 1`, then `e`, then `+` if
+   `E >= 0` and `-` if not, then `|E|` without leading zeros (`1.234e+33`,
+   `5e-324`).
+
+`zmij_style` in [`src/render.rs`](src/render.rs) implements these four rules
+and nothing else; [`tools/check_render.py`](tools/check_render.py) implements
+them again in Python.
+
+### 7.3 Classes and the domain lemma
+
+`write` receives `ToDecimalResult { sig, exp, last_digit, has_last_digit }`.
+The value is `sig * 10^(exp+1)` without a last digit and `(10 * sig +
+last_digit) * 10^exp` with one. The *class* of a result is
+
+* `c`, the number of digits of `sig`;
+* `l`, `has_last_digit`;
+* `m`, when `l = 0`, the number of digits of `sig` up to its last nonzero one;
+* `E = exp + c`, the scientific exponent.
+
+**Domain lemma.** For a normal value, `to_decimal` returns `sig = integral`
+(after `round_up`), with `c` in `{15, 16}` (f64) or `{6, 7, 8}` (f32), and
+`E` in `-324..=308` (f64) or `-45..=38` (f32). `floatproof zmij-render`
+re-derives this for each of the 2,046 + 254 regular binades of the zmij
+certificate from the exact bounds of `floor(sig * 2^e / 10^(k+1))` over the
+binade (f64 integral in `450359962737049..=8997827589086392`, f32 in
+`838860..=16615349`). The written last digit is in `1..=9` because the zmij
+certificate checks it.
+
+The certificate enumerates every combination of those ranges: 20,889 f64
+classes (693 positional, 20,196 scientific) and 2,016 f32 classes (456
+positional, 1,560 scientific). Some combinations no value reaches; including
+them costs nothing.
+
+### 7.4 Why one template per class is a proof
+
+**Lemma D (digit extraction).** `to_digits(sig)` returns the ASCII digits of
+`sig`, zero-padded on the left to 16 (f64) or 8 (f32) bytes, and the number
+of bytes up to the last nonzero one. Checked by running zmij's own code
+(`zmij-link digits`) on every input it can get:
+
+* f32: `sig < 10^8` after the writer widens a 6-digit `sig` to 7. All 10^8
+  values.
+* f64: `sig` in `[10^14, 10^16)`. The code splits it with exact integer
+  division into `hi = sig / 10^8` and `lo = sig mod 10^8` and converts the two
+  halves in separate 64-bit lanes (SSE2) or separate calls (portable code).
+  Every SSE2 operation on them is lane-wise (`_mm_mul_epu32`,
+  `_mm_srli_epi64`, `_mm_add_epi64`, 16- and 32-bit multiplies and shifts in
+  `to_bcd_4x4`, a fixed `_mm_shuffle_epi32`), so the bytes of each half depend
+  on that half alone. Run: every `lo` in `0..10^8` (with a varying `hi`),
+  every `hi` in `10^6..10^8` with `lo = 0` and with `lo != 0` (the two
+  branches of the length count), and 1,000,000 random pairs.
+
+On SSE4.1 the f32 scientific path reads `unshuffled`, the byte reversal of
+the digits before `'0'` is added (`digits = swap_bytes(unshuffled) +
+0x3030...`); since every byte of `digits` is checked to be `'0'..='9'`, the
+low lane of `unshuffled | '0'` is the same digits in reverse order. Its high
+lane is replaced by the exponent string, `'0' + last_digit` and `.`.
+
+**Copy-or-constant lemma.** Within a class, every byte `write` produces after
+`to_decimal` is a constant or a copy of one significant digit, and the length
+is constant. Reading `write` from the `to_decimal` call on:
+
+1. `has_extra_digit = sig >= threshold` (`10^15`, f32 `10^7`) is `c = 16` (f32
+   `c = 8`). `dec_exp = exp + MAX_DIGITS10 - 2 + has_extra_digit` is `exp +
+   c = E` (f32: a 6-digit `sig` becomes `10 * sig + last_digit * l` and
+   `dec_exp` drops by one, again `E`). So every branch below tests only `c`,
+   `l`, `E`, or `num_digits`, which Lemma D makes a function of `c` and `m`.
+2. Every store writes the `to_digits` bytes at an offset fixed by those, the
+   byte `'0' + last_digit`, `'0'` fill, `.`, `e`, a sign, or the exponent
+   digits (a table entry or `digits2` indexed by `E`).
+3. The SSE4.1 f32 scientific path shuffles the register of step 1's digits
+   with a table entry chosen by `(num_digits, has_last_digit,
+   has_extra_digit)`; its length is the entry's minus one when `E` has one
+   digit.
+
+**Separating vectors.** For each class, `vectors()` draws digit vectors until
+every free digit position takes at least two values and every two free
+positions differ in some vector (4 vectors for 22,821 classes, 5 for 84). For a writer
+that is copy-or-constant on the class, the outputs on such a set determine
+the source of every byte uniquely (a constant column, or the one position
+whose digit equals the column in every vector), and therefore the output on
+every member of the class. `derive()` rejects a writer whose outputs are not
+of that form, whose length varies within a class, whose negative output is
+not `-` and the positive one, or that copies the unwritten last digit.
+
+The template of each class is written as text in which `A`, `B`, ... stand
+for `d1`, `d2`, ... (`f64 16 1 16 -3 0.00ABCDEFGHIJKLMNOPQ`: 16 digits of
+`sig`, a last digit, `E = -3`).
+
+### 7.5 Three derivations, one file
+
+* floatproof's `zmij_style` on the separating vectors (`floatproof zmij-render
+  check`, 0.1 s). It goes through `zmij::interpret`, the same reading of a
+  result that the zmij certificate uses, so the two certificates compose.
+* `tools/check_render.py` builds each template straight from the four rules,
+  with no vectors and no writer.
+* zmij's own `write`, compiled from the pinned crate (section 8), fed each
+  vector as the `to_decimal` result (`zmij-link render`), in all six build
+  configurations.
+
+All three print `proofs/zmij_render.cert` byte for byte (22,905 class lines,
+fnv `791b23563328760b`). The real writer never writes past byte 24 of its
+24-byte buffer (the probe buffer is 64 bytes filled with `0xff`, and the
+furthest byte touched is recorded).
+
+**Subnormals (lemma N).** For a subnormal, `write` first normalises:
+`dec_sig = 10 * sig + last_digit * l`, then `dec_sig *= 10, dec_exp -= 1`
+while `dec_sig < threshold`, then `sig = div10(dec_sig)`, `last_digit =
+dec_sig - 10 * sig`, `has_last_digit = last_digit != 0`. The value is
+unchanged at every step; `div10(x) = floor(x * ceil(2^64 / 10) / 2^64)` equals
+`x / 10` for `x < 2^62` (the error is `0.4 * x / 2^64 < 0.1`), and `dec_sig <
+10^17` here. The loop count and the source of every digit depend only on the
+digit count of `sig`, so again the class decides everything. The subnormal
+section of the zmij certificate bounds the input: `sig` has at most 16 (f32:
+7) digits, or 0 digits when the value is its last digit alone (`5e-324`), and
+`E = k + c` with `k` fixed. `zmij-link subnormal` runs `write`'s subnormal
+branch on separating vectors of all 153 f64 and 36 f32 such classes and
+requires the same templates as the rules give. Planting `threshold / 10` in
+the loop makes it fail.
+
+**Mutation test.** Three rendering defects planted in `zmij_style` must each
+change the certificate (`floatproof zmij-render mutate`):
+
+| mutation | classes that differ |
+|---|---:|
+| positional window ends one early (`E = 15` for f64, `12` for f32, written in scientific notation) | 57 |
+| zero fill after `0.` missing (`0.001234` written as `0.1234`) | 252 |
+| negative exponent written with `+` | 11,463 |
+
+### 7.6 Scope
+
+Run (each in all six configurations of section 8): x86_64 with SSE2 (the
+default build), x86_64 with SSE4.1 (the shuffle-table f32 writer), the
+portable code that wasm32, riscv64 and other targets compile (selected on
+x86_64 with `--cfg miri`, which zmij uses only as `not(miri)` to switch SIMD
+and `asm!` off), and `opt-level = "s"` (computed shift and power-of-ten
+tables, a digit-pair exponent writer) with each of the three.
+
+Not run: aarch64 NEON (its `to_digits`, its shuffle writer and
+`AArch64Mem` loads), Apple targets (`USE_UMUL128_HI64` switches two integer
+formulas: the decimal exponent, checked equal for every exponent in
+`-1200..1100` by `zmij.rs` test `decimal_exponent_formulas_agree`, and the
+hundreds digit of `|E|`, checked for `0..=400` by
+`exponent_hundreds_digit_formulas`), big-endian and 32-bit targets. For
+those, the statement rests on the source being the same code, not on a run.
+
+## 8. The mechanical link to the real crate
+
+The model (`src/zmij.rs`) and the format rules are floatproof's own code.
+Sections 1 to 7 prove facts about them. This section ties them to zmij
+1.0.23 itself, without trusting a transcription.
+
+### 8.1 The probe crate
+
+[`mkprobe.py`](../../research/floatproof/link/mkprobe.py) takes
+`zmij-1.0.23.crate` from the cargo cache or static.crates.io, refuses any
+file whose sha256 is not
+`29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b`, and
+writes a crate whose `src/lib.rs` is zmij's, byte for byte, with a `probe`
+module appended. A child module can call the private functions, so the probe
+exposes zmij's own `to_decimal`, `to_digits`, `write`, tables and exponent
+formulas without editing them. The one generated function, `probe_write`, is
+`write` with three textual edits (listed in `mkprobe.py`, printed on every
+run): its name, and the two `to_decimal` calls replaced by a parameter, so the
+writer can be fed any result. `zmij-link` (`research/floatproof/link/check`)
+links the probe and floatproof together.
+
+### 8.2 Decision points and constants
+
+`zmij-link points` reads `zmij_f64.cert` and `zmij_f32.cert` and runs zmij's
+own `to_decimal` at
+
+* every `S` significand (5,439 f64, 3,327 f32);
+* for every `K` residue class (357, 114) its first and last member and the
+  members one period in from each end;
+* every power of two (`I` lines, 2,046 and 254), the irregular path;
+* one significand per gap and parity: the first significand of the binade
+  whose position lies strictly inside the gap, at least `RADIUS` from both
+  cuts, found in `O(log D)` by a Euclid-like search on `sig * N mod D`
+  (`bigint::first_mod_window_parity`, tested against brute force). Of 53,214
+  f64 (gap, parity) pairs, 206 hold no significand of that parity; the rest
+  (53,008) are run, and a pair the search misses counts as missing. f32: 6,416
+  of 6,622. The empty pairs sit in the 17 binades from `2^-11` to `2^10`, where
+  `D` is small; the count is the same for both widths because the binades
+  are the same.
+
+Each result must equal the model's field by field, and `write`, unchanged,
+must print the same text as `zmij_style` applied to the specification's
+decimal, in both signs. For every binade it also compares zmij's decimal
+exponent, shift (from the table or computed) and 128-bit power of ten (from
+the table or Dougall Johnson's compression under `opt-level = "s"`) with the
+model's. Totals: 61,921 f64 and 10,453 f32 significands, 0 mismatches, 0
+missing.
+
+### 8.3 Token alignment
+
+[`token_link.py`](../../research/floatproof/link/token_link.py) tokenises
+zmij's `to_decimal`, `umul128`, `umul128_hi64`, `umul128_add_hi64`,
+`umul192_hi128`, `compute_dec_exp` and `compute_exp_shift` from the pinned
+tarball (comments and attributes dropped) and walks
+[`align.txt`](../../research/floatproof/link/align.txt): 45 entries whose
+zmij snippets must cover those 1,185 tokens in order, with nothing left out.
+Each entry has a kind and a reason:
+
+| kind | entries | checked how |
+|---|---:|---|
+| same | 9 | after the listed renames, the right-hand side of each `let` occurs token for token in the model |
+| equiv | 18 | the model snippets occur in `src/zmij.rs`; the reason states the rewriting (an inlined helper, a constant folded, a `u128` instead of a non-overflowing `u64`) |
+| const | 4 | the per-binade value is compared at run time for every binade (8.2) |
+| exhaust | 1 | the irregular path: all 2,046 + 254 inputs run |
+| shape | 10 | signatures and dispatch |
+| debug | 2 | `debug_assert!`, compiled out of release builds |
+| barrier | 1 | an empty `asm!` comment, no instruction |
+
+### 8.4 What the link does and does not give
+
+The alignment shows that the real `to_decimal` performs the model's
+operations, up to the stated rewritings; the runs show that the compiled
+code agrees with the model at every point where the certificate's argument
+could tell two threshold functions apart, and that every constant the
+argument uses is zmij's. A transcription error would have to be invisible
+to both. The `equiv` reasons are read by a person, not by a prover; each one
+is a single local rewriting, and the runs at the decision points would show
+most wrong ones. As a check of the check, planting zmij's `FIXED_DEC_EXP`
+upper end at 14, or dropping the `+6` from `biased_half`, in the generated
+probe made `zmij-link` fail (the second at the two f64 significands that
+section 6 singles out, raw 209 and raw 1239, among others); so did a
+subnormal loop bound of `threshold / 10`.
+
+`make verify` runs the token alignment and the link in the default
+configuration (about 5 s on 4 vCPU, build included); `make verify-full` runs the
+other five configurations. Without the cargo cache or network the link gate
+fails as UNVERIFIED rather than passing.
+
+## 9. The xjb certificates
+
+`proofs/xjb_f64.cert`, `proofs/xjb_f32_x64.cert` and
+`proofs/xjb_f32_aarch64.cert` apply the same argument to xjb
+(github.com/xjb714/xjb, commit `455270ae07ebef7e260ea20bc3b626e207bc95c2`,
+2026-11-19), the printer behind ssrJSON. The model is
+[`src/xjb.rs`](src/xjb.rs), the derivation [`src/xjb_cert.rs`](src/xjb_cert.rs),
+the independent Python derivation
+[`tools/check_xjb_cert.py`](tools/check_xjb_cert.py).
+
+**Statement.** For every finite nonzero f64 and f32, `xjb64` and `xjb32` in
+`src/ftoa.cpp` and in `src/ftoa_json.cpp`, on both their x86-64 and aarch64
+code paths, choose the decimal that section 1 specifies. ssrJSON 0.0.26's
+copy (`src/xjb/xjb.cpp`) has the same decision code; it differs only in the
+strings for NaN and infinity.
+
+**What xjb computes.** The decision part is scalar code; SIMD only turns
+the chosen digits into ASCII and counts trailing zeros
+(research/floatproof/xjb/README.md lists where).
+
+* f64: the table entry for `10^(-k-1)` is a 128-bit `(hi, lo)` built at
+  compile time by multiplying a 192-bit approximation of `10^-293` by ten with
+  truncation and adding one to the low word (and to `hi` for `10^0..10^27`,
+  which makes those entries exact). With `k = floor(q * 78913 / 2^18)`,
+  `h7 = h + 10`:
+
+      Q = floor(c * ((hi * 2^64 + lo) << h7) / 2^73),  integral = Q >> 64,  dot_one = Q mod 2^64
+
+  `up` iff `dot_one + half_ulp >= 2^64`, `down` iff `half_ulp > dot_one`,
+  `one = floor((10 * dot_one + 2^63 + 6) / 2^64)`, and `one = 2` when
+  `dot_one == 2^62`, with `half_ulp = (hi >> (10 - h7)) + even`. This is
+  zmij's shape with xjb's own table and offset 9 (zmij: 6).
+* f32: one 64-bit entry `p`, `Q = floor(c * (p << h37) / 2^64)`, `F = 36`.
+  xjb computes `m_up = (Q + half_ulp) >> 36` and `up_down = m_up > (Q -
+  half_ulp) >> 36`, which equal `integral + up` and `up or down` as above when
+  `Q >= half_ulp` (checked in every section: the smallest `Q` of the binade
+  is at least `half_ulp + 1`). The digit has a fraction-dependent bias:
+  `floor((5 * dot + 2^34 - 7 + floor(dot / 2^32)) / 2^35)` on x86-64,
+  `floor((10 * dot + 2^35 - 7 + floor(dot / 2^32)) / 2^36)` on aarch64. The
+  two differ by up to 8 units of `2^-36` near each digit step, so each gets
+  its own certificate.
+* Powers of two take a separate branch (`I` lines, checked one by one for
+  both files and both architectures), and 2^-1074 is printed from the fixed
+  string `5e-324` (`V` line).
+
+**Model-side cuts.** For zmij the thresholds are written out by hand. Here
+they are found on the model: `up` and the digit never decrease as the
+fraction grows and `down` never increases (each is a floor or comparison of a
+non-decreasing expression of `dot`), so the first fraction where each changes
+is found by bisection (`xjb_cert::model_cuts`); the f64 fraction `2^62` gets
+a cut on each side. `tools/check_xjb_cert.py` computes the same points in
+closed form (`2^F - h`, `h`, `ceil((j * 2^64 - 2^63 - 6) / 10)`, and for
+f32 the smallest `f` with `5f + floor(f / 2^32) >= j * 2^35 - 2^34 + 7`),
+so the two derivations agree only if every threshold is where the formulas
+say. A unit test samples monotonicity around every cut.
+
+**Arithmetic preconditions** checked per section: `c << h7` and `c << h37`
+fit in 64 bits, shift counts are in range, `half_ulp < 2^36` (f32), no wrap in
+`Q - half_ulp` and no overflow in `Q + half_ulp` (f32), `10^k <= 2^e <
+10^(k+1)`, and the aarch64 formula for `k` (a 128-bit product) gives the same
+`k` as the x86-64 one. The error bound `|s_max * kappa| < 1` holds with at
+least 11 spare bits for f64 and 4 for f32 (186 f64 and 93 f32 binades are
+exact).
+
+| | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| sections | 2,047 | 255 | 255 |
+| gap evaluations (x 2 parities) | 26,607 | 3,311 | 3,311 |
+| boundary significands checked one by one | 5,439 | 3,317 | 3,317 |
+| residue classes | 357 (20,045,079,245,699,048 significands) | 114 (37,333,537) | 114 (37,333,537) |
+| powers of two | 2,046 x 2 files x 2 architectures | 254 | 254 |
+| failures | 0 | 0 | 0 |
+
+The f64 counts equal zmij's because the cuts (half-ulp from the same `hi`
+words, the same digit bias and special fraction) coincide; the error terms,
+table words and shifts differ.
+
+**Mutation test** (`floatproof xjb-cert mutate`, failures per certificate):
+
+| mutation | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| f64 `half = 2^63` (drop xjb's `+6`) | 2 | 0 | 0 |
+| drop the f64 `dot_one == 2^62` special case | 557 | 0 | 0 |
+| drop `+ even` from `half_ulp` | 1,242 | 553 | 553 |
+| f32: drop the `- 7` from the digit constant | 0 | 525 | 525 |
+| `down = half_ulp >= dot_one` | 621 | 276 | 276 |
+| f64 `h7` one too large | 2,051 | 0 | 0 |
+| f32: drop the `dot >> 32` term of the digit | 0 | 525 | 525 |
+| f32: drop the `++one` for the three special powers of two | 0 | 3 | 3 |
+
+**Tie to the real code.** The model is a transcription, tied to the C++ by
+running it (research/floatproof/xjb, `make verify-full`): 14 builds (SSE2,
+SSSE3, SSE4.1, AVX-512 IFMA/VBMI, scalar, `-fPIC`, aarch64 scalar paths
+compiled on x86-64, assertions on; ftoa_modify.cpp; ftoa_json.cpp on both
+paths; ssrJSON's copy scalar and SSSE3) print exactly the certified decimal,
+in xjb's layout, for all 2^32 f32 bit patterns, every value the certificates
+name (both signs), the boundary corpus and 1,250,000 seeded random inputs.
+Rendering is tested, not proved; for f64 `ftoa.cpp`'s layout is Python's
+`repr`, and Python itself is used as a second oracle.
+
+## 10. Go's printing and parsing
+
+The certificates for Go 1.27's `strconv` (fast unrounded scaling) use a
+different decomposition: a lemma about Go's own `uscale` that holds off two
+windows of width `2^-64`, a count of the calls that land in those windows,
+and two short lemmas for the steps after scaling. See
+[GOUSCALE.md](GOUSCALE.md).
+
+## 11. Integer <-> float conversions (compiler-builtins)
+
+### 11.1 Statement
+
+For each of the 36 conversion functions of `compiler_builtins` 0.1.160,
+`src/float/conv.rs` (crates.io tarball SHA-256 `6376049c...83612895`; the
+copy in rustc 1.97's `library/compiler-builtins` differs only in one `use`
+line), and for every argument:
+
+* integer -> float (`__float{un,}{si,di,ti}{sf,df,tf}`: u32/u64/u128 and
+  i32/i64/i128 to f32/f64/f128): the result is the float nearest to the
+  integer, ties to the even significand, overflowing to +-infinity
+  (IEEE 754 roundTiesToEven); 0 gives +0.0;
+* float -> integer (`__fix{uns,}{sf,df,tf}{si,di,ti}`): Rust's `as`,
+  truncation toward zero, NaN -> 0, below `MIN` -> `MIN`, above `MAX` ->
+  `MAX` (unsigned: every negative value -> 0);
+* no `<<`, `>>`, `+`, `-`, unary `-` or `cast_from` on the path taken
+  overflows, so a build with debug assertions would not panic either.
+
+These are the functions Rust calls for `as` when the target has no
+instruction: every 128-bit integer <-> float conversion and every `f128`
+conversion on x86-64, and the 64-bit ones on 32-bit targets.
+
+### 11.2 One transcription, three readings
+
+`src/conv.rs` transcribes the pinned source line by line over a trait
+`Dom` whose operations are the Rust operators of the source with their
+debug-build meaning (`wrapping_shl`, `wrapping_neg` and `as` wrap; the
+others report an overflow). The same text runs on concrete values
+(`Concrete`), on BDD bit vectors (`conv_cert::Sym`) and on SMT-LIB terms
+(`conv_cert::Smt`). Branches are closures, so each reading sees the path
+condition: concrete runs only the branch taken, the BDD reading merges both
+branches with `ite` when the condition is not constant, and the SMT reading
+guards every overflow obligation with its path condition.
+
+### 11.3 The case split
+
+A class is a cube of the argument space:
+
+* integer -> float: the leading one of the magnitude at bit `k` (higher bits
+  0, bit `k` 1, lower bits free), and zero. Signed functions use the sign
+  and a cube on the magnitude `a`; the argument is `a` or its two's
+  complement, built inside the BDD (so `unsigned_abs` is checked, not
+  assumed), plus the class `-min` (`a = 2^(B-1)`).
+* float -> integer: sign and exponent field. Every exponent from `EXP_BIAS`
+  to `EXP_BIAS + B` is its own class; exponents below and above are cut into
+  aligned blocks (high exponent bits fixed, low ones free); the all-ones
+  exponent is one class (infinities and NaNs, separated by the BDD).
+
+Inside a class every shift amount of the transcription is a constant: it is
+`leading_zeros` of a word whose leading one is fixed, or a function of the
+fixed exponent bits. Shifts, casts and masks then move BDDs around, and
+`+`, `-`, comparisons and branches are computed exactly by ripple-carry and
+comparator circuits over BDDs. Nothing is approximated, so the result
+vector is the exact Boolean function of the free argument bits. If a shift
+amount were not constant the run would report it; none is.
+
+### 11.4 The specification over the same variables
+
+The specification is built from its definition, not from the code:
+
+* integer -> float: with `p = SIG_BITS + 1` and `d = k - (p - 1)` dropped
+  bits, `H` = the top `p` bits, `T` = the low `d` bits; round up iff
+  `T > 2^(d-1)` or `T = 2^(d-1)` and `H` is odd (comparators against the
+  constant half ulp); `H + up` by an adder; a carry out moves to exponent
+  `k + 1` with a zero fraction, and an exponent reaching `EXP_SAT` gives
+  the infinity pattern. For `k < p` the value is exact and the fraction is
+  the magnitude's bits placed under the leading one. Negative arguments set
+  the sign bit (roundTiesToEven is symmetric).
+* float -> integer: per class, from the exponent range: all `|v| < 1` ->
+  0; unsigned and negative -> 0; `|v| >= 2^B` (unsigned) or `2^(B-1)`
+  (signed) -> saturate by sign; in range -> `(2^SIG + frac)` placed at
+  shift `E - BIAS - SIG` (bits below the binary point fall off), negated by
+  a subtractor for negative signed values; the all-ones exponent ->
+  saturate if the fraction is 0, else 0.
+
+Reduced ordered BDDs with a fixed variable order (argument bits, most
+significant first) are canonical, so "model == specification on the class"
+is equality of node ids, bit by bit. The certificate records, per class,
+the cube, its number of free bits and the node count of the shared result
+BDD (canonical, hence the same in any correct implementation). The Python
+checker (`tools/check_conv.py`) has its own transcription (operator
+overloading, so it reads like the Rust source), its own BDDs, its own
+specification and checks coverage by interval arithmetic instead of BDDs;
+it reprints the certificate byte for byte.
+
+### 11.5 Coverage
+
+For each function the classes are disjoint and cover the argument space:
+the Rust checker builds each cube as a BDD predicate, checks it does not
+meet the union of the earlier ones, and that the union is everything (per
+sign, for signed integers: magnitudes `[0, 2^(B-1))` and `[1, 2^(B-1)]`,
+which two's complement maps one to one onto all `B`-bit patterns); the
+cube sizes sum to `2^B`. The Python checker sorts the classes as intervals
+and checks they tile the same ranges.
+
+### 11.6 The second proof: SMT
+
+`floatproof conv-cert smt` runs the transcription over SMT-LIB terms and
+writes one query per function (`proofs/conv/*.smt2`, regenerated byte for
+byte by the quick gate). The specification there is the SMT-LIB
+floating-point theory: `((_ to_fp_unsigned eb sb) RNE x)` or
+`((_ to_fp eb sb) RNE x)`, and for float -> integer `fp.isNaN`, comparisons
+with `+-2^B` and `((_ fp.to_ubv B) RTZ v)` / `fp.to_sbv`. Each query has
+two `check-sat`: the result differs, and some guarded overflow obligation
+holds. z3 5.5.0 answers `unsat` to all 72 (3 min 39 s on 4 vCPU; the
+longest is i128 -> f128, 168 s).
+
+### 11.7 Mutations, exhaustive sweeps, the real code
+
+* 11 injected defects (ties away, ties down, three sticky masks, the round
+  bit position, an exponent off by one, the saturation bound, NaN
+  saturating, negative saturation to `MAX`, the sign shift) are each
+  rejected by the certificate (`conv-cert mutate`, 2 s) and by z3
+  (`tools/run_z3_conv.py --mutants`).
+* The 12 functions with 32-bit arguments run on all 2^32 arguments against
+  `conv::reference` (plain integer arithmetic; checked against Rust's
+  native casts in the unit tests): 0 mismatches, 0 faults, digests in
+  `proofs/conv/exhaustive32.txt`. The quick gate re-runs every 256th
+  argument (`stride256.txt`).
+* `research/floatproof/intconv` compiles the pinned tarball (Cargo.lock
+  holds its SHA-256; `run.sh` checks that the compiled `conv.rs` is the
+  transcribed one, and that the toolchain's in-tree copy differs only in
+  `use` lines) and calls, for every function, the pinned crate, the
+  running toolchain's own unmangled symbol (the code `as` links) and the
+  `as` cast itself (x86-64 instructions for 64-bit and narrower integers
+  with f32/f64), on every class boundary argument and 100,000,000 random
+  arguments per function: 0 mismatches against the specification.
+
+### 11.8 Trust base and scope
+
+Trusted: the Rust compiler for the checker and the BDD package (both
+written here, cross-checked by the independent Python implementation and
+by z3 on the same transcription with a different specification), and the
+transcription's fidelity (link: the differential harness against the
+compiled pinned source and the toolchain's binary code on the boundary
+arguments of every class). Not covered: the ARM VFP assembly variants
+(`arm/*.S`, used only on ARM with the `c` feature), the C `compiler-rt`
+fallbacks, code generation for other targets, and LLVM's own saturation
+selects around the libcall for `as` (tested by the harness, not proved).
+`conv.rs` has no `f16` conversions, so none are covered.

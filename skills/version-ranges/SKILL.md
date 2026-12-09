@@ -24,9 +24,12 @@ range between ecosystems from memory.** Run the tool, then report what it printe
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tool `semver_check`**, if it is connected: arguments `range` and `versions`
-   (npm semantics). It returns whether each version satisfies the range, whether the range is
-   valid, the highest satisfying version and the range as comparators.
+1. **MCP tool `semver_check`** of the proofkit server (`proofkit mcp`; the plugin registers
+   it), if it is connected: arguments `range` and `versions` (npm semantics). It returns, per
+   version, whether it satisfies the range and why not (`outside_range` or
+   `prerelease_excluded`), the range as the comparators npm actually tests (`desugared`), and
+   `max_satisfying`. Without an MCP client the same tool runs as
+   `proofkit mcp call --summary semver_check '{"range": ..., "versions": [...]}'`.
 2. **Command-line tools** from this repository (single binaries, no dependencies). If one is
    not on `PATH` and `cargo` is, install it:
 
@@ -43,7 +46,7 @@ range between ecosystems from memory.** Run the tool, then report what it printe
    - `verdiff VERSION` says how SemVer (npm, Cargo), PEP 440 (pip) and Go read **one version
      string**, and prints a `HAZARD` line when they disagree.
    - `proofkit check version VERSION...` is the same check with an explanation, and
-     `--json` for scripts.
+     `--json` for scripts. `proofkit mcp call semver_check` is tool 1 above.
 3. **Cargo and Python ranges** have no engine in this repository yet. Use the project's own
    tool (`cargo update -p CRATE --precise VERSION --dry-run`, `pip install --dry-run`,
    `SpecifierSet.filter()`; the exact commands are in
@@ -95,7 +98,16 @@ $ semverreq '^0.2.3' 0.2.3 0.2.99 0.3.0
 0.3.0	false
 ```
 
-For a version from a lockfile, an SBOM or an advisory, test that exact string. For Cargo and
+`semver_check` also prints the comparators npm tests, which is the plainest way to tell the
+user what a range means:
+
+```console
+$ proofkit mcp call --summary semver_check '{"range": "^0.2.3", "versions": ["0.2.3", "0.2.99", "0.3.0"]}'
+`^0.2.3` means `>=0.2.3 <0.3.0-0` in npm. 2 of 3 versions satisfy it; max satisfying: 0.2.99.
+```
+
+(`<0.3.0-0` keeps out 0.3.0 and its pre-releases as well.) For a version from a lockfile, an
+SBOM or an advisory, test that exact string. For Cargo and
 Python use the commands in [reference/ecosystems.md](reference/ecosystems.md) and test the
 same boundaries.
 

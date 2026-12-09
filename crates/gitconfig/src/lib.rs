@@ -24,6 +24,8 @@
 //! - [`remote::remote`] gives a remote's fetch and push URLs with
 //!   `insteadOf` rewriting, and [`credential::settings`] the credential
 //!   helpers git runs for a URL, in order, as git computes them.
+//! - [`ident::Identity`] gives the author and committer `git commit`
+//!   writes, from `user.*`, `author.*` and `committer.*`, or why it dies.
 //!
 //! ```
 //! let text = b"[core]\n\tbare = false\n\teditor = \"vim -f\" ; quoted\n\
@@ -58,6 +60,8 @@ extern crate std;
 pub mod color;
 pub mod credential;
 pub mod edit;
+pub mod fix;
+pub mod ident;
 pub mod include;
 mod key;
 pub mod lint;

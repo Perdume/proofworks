@@ -1,0 +1,17 @@
+# category	positives	found	negatives	false_alarms
+book	5	4	5	1
+cert-test	5	4	5	0
+contest-outside	5	3	5	0
+contest-school	5	5	5	0
+ip	5	5	5	0
+lang-test	5	5	5	1
+license	5	5	5	0
+mock-exam	5	5	5	1
+org	5	5	5	0
+outside-award	5	4	5	0
+overseas	5	5	5	0
+paper	5	5	5	0
+parent	5	4	5	0
+scholarship	5	5	5	0
+school-name	5	4	5	0
+university	5	5	5	0

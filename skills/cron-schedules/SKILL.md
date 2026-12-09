@@ -15,7 +15,7 @@ generic "cron explainer" for them.** Run the tool, then report what it printed.
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tool `cron_schedule`**, if it is connected: arguments `expression`,
+1. **MCP tool `cron_schedule`** of the proofkit server (`proofkit mcp`; the plugin registers it), if it is connected: arguments `expression`,
    `dialect` (`cronie` | `k8s` | `quartz` | `github` | `aws`), `timezone`, `from`, `count`.
    It returns the runs, the field-by-field reading and the cross-dialect warnings below.
 2. **`cronspec` CLI** (same engine). If it is not on `PATH` and `cargo` is, install it
@@ -91,7 +91,8 @@ $ cronspec prev -d k8s -z America/New_York --from 2026-03-08T12:00:00Z -n 2 '30 
 
 `lint` parses the line as each dialect, compares their runs and walks the clock changes of
 `-z`. Every claim that two schedulers differ comes with a witness: a start time and each
-scheduler's next run from it. Exit status: 0 clean, 1 warnings, 2 a dialect rejects it.
+scheduler's next run from it. Exit status: 0 clean, 1 a warning or a dialect rejects it
+(`--fail-on error` exits 1 only for a rejection), 2 a usage error.
 Lint the expression you were given *and* the one you suggest instead.
 
 ### 4. Report

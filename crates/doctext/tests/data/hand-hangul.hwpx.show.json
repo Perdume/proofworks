@@ -1,0 +1,200 @@
+{
+ "has_revisions": true,
+ "has_hidden": false,
+ "blocks": [
+  {
+   "type": "note",
+   "kind": "header",
+   "label": "",
+   "blocks": [
+    {
+     "type": "para",
+     "style_level": 0,
+     "list_level": 0,
+     "list_label": "",
+     "text": "머리말",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "type": "note",
+   "kind": "footer",
+   "label": "odd",
+   "blocks": [
+    {
+     "type": "para",
+     "style_level": 0,
+     "list_level": 0,
+     "list_label": "",
+     "text": "홀수 꼬리말",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "1.",
+   "text": "개요 하나",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 1,
+   "list_label": "1.",
+   "text": "번호 하나",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 2,
+   "list_label": "1-1",
+   "text": "번호 하위",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 3,
+   "list_label": "㉮",
+   "text": "깊은 번호",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 1,
+   "list_label": "2.",
+   "text": "번호 둘",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 1,
+   "list_label": "●",
+   "text": "글머리",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "탭\t줄\n바꿈 끝형광①",
+   "marks": [
+    {
+     "kind": "note-ref",
+     "start": 10,
+     "end": 11
+    }
+   ]
+  },
+  {
+   "type": "note",
+   "kind": "footnote",
+   "label": "①",
+   "blocks": [
+    {
+     "type": "para",
+     "style_level": 0,
+     "list_level": 0,
+     "list_label": "",
+     "text": "각주 본문",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "type": "table",
+   "rows": [
+    [
+     "가\nx\ty",
+     "셀②"
+    ],
+    [
+     "합침",
+     ""
+    ]
+   ]
+  },
+  {
+   "type": "note",
+   "kind": "footnote",
+   "label": "②",
+   "blocks": [
+    {
+     "type": "para",
+     "style_level": 0,
+     "list_level": 0,
+     "list_label": "",
+     "text": "셀 각주",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "도형 앞",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "도형 글",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "원래 지움 넣음",
+   "marks": [
+    {
+     "kind": "deleted",
+     "start": 2,
+     "end": 5
+    },
+    {
+     "kind": "inserted",
+     "start": 5,
+     "end": 8
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "2.",
+   "text": "스타일로 개요",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "3.",
+   "text": "둘째 구역",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 2,
+   "list_level": 0,
+   "list_label": "가.",
+   "text": "하위 개요",
+   "marks": []
+  }
+ ]
+}
