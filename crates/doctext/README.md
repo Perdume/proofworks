@@ -87,7 +87,9 @@ Old binary files are recognised and refused with what to do, from the first
 bytes (`sniff`): `.hwp` 5 and 3 (`옛 한글 파일(.hwp)이에요. 한글에서 [파일 → 다른
 이름으로 저장]으로 파일 형식을 HWPX(*.hwpx)로 골라 저장한 뒤 다시 넣어 주세요.`),
 `.doc`, password-protected Office files, other compound files, RTF, PDF and
-single-file XML.
+single-file XML. (The workspace's [`hwp5read`](../hwp5read) reads `.hwp` 5
+files into the same paragraph, table and note model; a bundle can send a file
+that `sniff` calls `Hwp5` there instead of refusing it.)
 
 ## Gate
 
