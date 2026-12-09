@@ -1,0 +1,85 @@
+srscert 1
+# T-minus t1>2f
+claim T-minus t1>2f
+startsym B
+endsym E
+rule fE E
+rule tE 2E
+rule f0 0f
+rule f1 0t
+rule f2 1f
+rule t0 1t
+rule t2 2t
+rule B0 Bt
+rule B1 Bff
+rule B2 Bft
+step natural 3 R
+remove t0>1t
+sym 0 mat 1 1 1 / 0 2 0 / 0 0 2 ; 0 0 0
+sym 1 mat 1 0 1 / 0 3 0 / 0 0 0 ; 2 3 0
+sym 2 mat 1 0 0 / 0 3 0 / 0 0 3 ; 2 1 3
+sym B vec 2 2 0
+sym E row 1 0 0
+sym f mat 1 0 1 / 0 0 3 / 0 1 0 ; 0 0 0
+sym t mat 1 0 0 / 0 0 2 / 0 0 0 ; 2 3 0
+endstep
+step natural 3 L
+remove B2>Bft
+sym 0 mat 1 0 0 / 0 1 0 / 0 0 1 ; 1 0 0
+sym 1 mat 1 1 1 / 0 1 0 / 0 0 0 ; 0 0 1
+sym 2 mat 1 1 1 / 0 0 0 / 0 0 1 ; 0 1 0
+sym B row 1 1 0
+sym E vec 0 0 0
+sym f mat 1 0 1 / 0 0 1 / 0 1 0 ; 0 0 0
+sym t mat 1 1 0 / 0 0 0 / 0 0 0 ; 0 1 0
+endstep
+step natural 1 R
+remove fE>E f1>0t f2>1f
+sym 0 mat 1 ; 1
+sym 1 mat 3 ; 2
+sym 2 mat 3 ; 1
+sym B vec 0
+sym E row 2
+sym f mat 1 ; 1
+sym t mat 3 ; 1
+endstep
+step natural 1 L
+remove B1>Bff
+sym 0 mat 1 ; 0
+sym 1 mat 1 ; 1
+sym 2 mat 1 ; 0
+sym B row 1
+sym E vec 0
+sym f mat 1 ; 0
+sym t mat 1 ; 0
+endstep
+step natural 1 L
+remove tE>2E
+sym 0 mat 1 ; 1
+sym 2 mat 1 ; 0
+sym B row 1
+sym E vec 1
+sym f mat 1 ; 0
+sym t mat 1 ; 1
+endstep
+step natural 1 R
+remove B0>Bt
+sym 0 mat 1 ; 1
+sym 2 mat 1 ; 0
+sym B vec 0
+sym f mat 1 ; 1
+sym t mat 1 ; 0
+endstep
+step natural 1 R
+remove t2>2t
+sym 0 mat 2 ; 0
+sym 2 mat 2 ; 0
+sym f mat 2 ; 0
+sym t mat 2 ; 2
+endstep
+step natural 1 L
+remove f0>0f
+sym 0 mat 1 ; 1
+sym f mat 2 ; 1
+endstep
+qed
