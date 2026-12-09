@@ -18,7 +18,11 @@
 #             - documented: RFC 6901 pointer escaping, RFC 6902 move/test,
 #               RFC 7386 idempotence / wholesale replacement.
 #
-# verify-full re-fetches both oracles and regenerates the corpora.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh jsonpatch): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -49,9 +53,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'jsonpatch: re-fetch the RFC 6902 suite and regenerate (needs network for the JSON)'
-	@cd $(RES) && bash fetch.sh && python3 -I gen.py
-	@echo 'jsonpatch: regenerate the RFC 7386 merge-patch corpus from the npm reference (needs node + npm)'
-	@cd $(RES_MERGE) && bash fetch.sh && python3 -I gen.py
-	@git --no-pager diff --stat crates/jsonpatch/tests/corpus.rs crates/jsonpatch/tests/merge_corpus.rs || true
-	@echo 'jsonpatch: corpora regenerated; run `make verify.jsonpatch` to re-check'
+	@$(ROOT)/scripts/oracle-drift.sh jsonpatch

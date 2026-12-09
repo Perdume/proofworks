@@ -1,0 +1,2 @@
+# PEP 440 oracle for crates/verdiff.
+packaging==26.3

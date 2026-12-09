@@ -1,0 +1,7 @@
+{
+  "name": "verdiff-oracle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "node-semver oracle probe for verdiff (round 25)",
+  "dependencies": { "semver": "7.8.6" }
+}

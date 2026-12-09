@@ -32,6 +32,8 @@ mod pixel;
 pub mod program;
 pub mod reference;
 pub mod verify;
+#[cfg(all(feature = "std", target_arch = "x86_64"))]
+mod x86;
 
 pub use dispatch::selected_isa;
 #[cfg(feature = "std")]

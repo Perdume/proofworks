@@ -170,6 +170,12 @@ each), alike with git in 153 of 1,196 measured cases (FINDINGS.md §22);
 `credential::git2_settings` models it and the CLI shows cargo's list
 when it differs.
 
+`lint` reports aliases git cannot run (`BadAlias`, FINDINGS.md §23,
+measured on git 2.43 and 2.52.0): `lg = --no-pager log` (an option that
+changes git's environment: write `!git --no-pager log`), an unclosed
+quote, only options (`-c k=v`), an empty value or a quoted leading space,
+`--exec-path` at the start, recursion and loops through other aliases.
+
 A line with no `=` is `true` to git, but 21 keys crash git 2.52.0 when
 they have no value, and 106 crash git 2.43 (FINDINGS.md §17, measured
 over 1,173 keys and 52 commands). A bare `tagOpt` or `followRemoteHEAD`

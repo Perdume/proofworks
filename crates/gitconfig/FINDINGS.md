@@ -1119,3 +1119,50 @@ where git ran some. The differences:
 `gitconfig credential URL` now ends with the helpers cargo runs when they
 are not git's, and says that `net.git-fetch-with-cli = true` makes cargo
 use git's.
+
+## 23. Aliases git cannot run: `lg = --no-pager log`, `x = ""`, `y = -c k=v`
+
+Before it runs an alias, git splits its value like a shell would
+(`split_cmdline`) and applies the global options at its start
+(`handle_options`). `research/gitconfig/aliasdefs/probe.py` ran 147
+alias definitions with git 2.43 and 2.52.0 (quoting, each global option
+git takes, empty values, recursion, loops, chains, case). git stops
+before running any command on 116 of them, alike on both releases except
+where noted:
+
+- 18 options change git's environment, and git refuses them at the start
+  of an alias: `-P`/`--no-pager`, `--git-dir`, `--work-tree`, `--bare`,
+  `-C <dir>`, `--namespace`, `--no-replace-objects`, the `*-pathspecs`
+  options, `--no-optional-locks`, `--shallow-file`, `--attr-source`, and
+  on 2.52.0 `--no-lazy-fetch` and `--no-advice` (2.43 does not know these
+  two: "unknown option", exit 129). `lg = --no-pager log --oneline` stops
+  with "alias 'lg' changes environment variables"; `!git --no-pager log
+  --oneline` works. `-p`, `-c k=v`, `--config-env` and `--exec-path=<dir>`
+  are allowed. `-C ''` is allowed too: it changes nothing.
+- An option that takes an argument takes the next word: `y = -c version`
+  reads `version` as the `-c` setting and stops with "empty alias for y",
+  like `y = -p` does.
+- `--exec-path`, `--html-path`, `--man-path`, `--info-path` and
+  `--list-cmds=...` print what they print and exit 0: `x = --exec-path
+  log` never runs `git log`.
+- An empty value, or one that starts with a quoted space (`x = " log"`),
+  makes the first word the empty string: "expansion of alias 'x' failed;
+  '' is not a git command", exit 1 (not "empty alias"). `--help`, `-h`,
+  `--version` and `-v` at the start end the options and are then not a
+  command either.
+- An unclosed quote or a final backslash: "bad alias.x string: unclosed
+  quote". `x = x --flag` and `x = X`: "recursive alias". `x = y`,
+  `y = x`: "alias loop detected" (git follows aliases until it reaches a
+  built-in command, `x = log`, `log = x` runs `git log`). `x = !`:
+  nothing to run.
+- Not detected by git, and not probed beyond one run: a `!` alias that
+  runs `git <itself>` (`x = !git x`) starts a new git and shell for each
+  level until it is killed; in one try about 185 git processes were
+  running when the probe's 30-second timeout killed the first.
+
+`lint` reports each alias git stops on as `BadAlias` (breaks), on the
+alias's last definition, through any chain of aliases in the file
+(`lint::alias_run`, `lint::split_cmdline`); the CLI gives git's message
+and, for an environment option, the `!git ...` form.
+`tests/aliasdefs.rs` holds `alias_run` to every record, including the
+exit status.
