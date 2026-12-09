@@ -150,13 +150,13 @@ fn hexval(c: u8) -> Option<u8> {
 }
 
 /// The normalized URL being built, optionally tracking how git's strbuf
-/// would grow (see [`git_may_realloc_in_path`]).
+/// would grow (see [`git_unstable_url`]).
 struct Norm {
     buf: Vec<u8>,
     /// git's `alloc`, when simulating.
     alloc: Option<usize>,
     in_path: bool,
-    realloc_in_path: bool,
+    unstable: bool,
 }
 
 impl core::ops::Deref for Norm {
@@ -172,7 +172,7 @@ impl Norm {
             buf: Vec::new(),
             alloc: simulate.then_some(0),
             in_path: false,
-            realloc_in_path: false,
+            unstable: false,
         };
         if hint > 0 {
             n.grow(hint);
@@ -187,7 +187,7 @@ impl Norm {
             if need > alloc {
                 let nr = (alloc + 16) * 3 / 2;
                 self.alloc = Some(if nr < need { need } else { nr });
-                self.realloc_in_path |= self.in_path;
+                self.unstable |= self.in_path;
             }
         }
     }
@@ -265,25 +265,18 @@ fn normalize(s: &[u8], allow_globs: bool) -> Result<Url, UrlError> {
     normalize_1(s, allow_globs, false).0
 }
 
-/// Whether git's `url_normalize` may reallocate its buffer while resolving
-/// the path of `url`.
-///
-/// git keeps `path_start`, a pointer into that buffer, across the appends
-/// of the path loop and compares segment pointers with it. When the buffer
-/// moves, the comparisons see a stale pointer: a leading `..` is accepted
-/// instead of rejected, and the path offset ends up past the string's end
-/// (FINDINGS.md §6). Whether `realloc` moves the block depends on the
-/// allocator, so for such URLs git's answer is not a function of the URL;
-/// this crate gives the answer git gives when the buffer does not move.
+/// Whether git's answer for `url` depends on more than the URL (it can
+/// differ between runs of the same git). The differential corpus leaves
+/// such URLs out; for them this crate gives git's usual answer.
 #[doc(hidden)]
-pub fn git_may_realloc_in_path(url: &[u8], allow_globs: bool) -> bool {
+pub fn git_unstable_url(url: &[u8], allow_globs: bool) -> bool {
     normalize_1(cstr(url), allow_globs, true).1
 }
 
 fn normalize_1(s: &[u8], allow_globs: bool, simulate: bool) -> (Result<Url, UrlError>, bool) {
     let mut norm = Norm::new(s.len(), simulate);
     let r = normalize_into(s, allow_globs, &mut norm);
-    (r, norm.realloc_in_path)
+    (r, norm.unstable)
 }
 
 fn normalize_into(s: &[u8], allow_globs: bool, norm: &mut Norm) -> Result<Url, UrlError> {
@@ -723,16 +716,11 @@ mod tests {
     }
 
     #[test]
-    fn realloc_detection() {
-        // 16 bytes: a 24-byte buffer; four escaped spaces fill it right
-        // before the path's ".." is appended.
-        assert!(git_may_realloc_in_path(b"http://    @h/..", false));
-        assert!(!git_may_realloc_in_path(b"http://   @h/..", false));
-        assert!(!git_may_realloc_in_path(b"http://h/..", false));
-        assert!(!git_may_realloc_in_path(
-            b"https://example.com/a/b/c?q",
-            false
-        ));
+    fn unstable_urls() {
+        assert!(git_unstable_url(b"http://    @h/..", false));
+        assert!(!git_unstable_url(b"http://   @h/..", false));
+        assert!(!git_unstable_url(b"http://h/..", false));
+        assert!(!git_unstable_url(b"https://example.com/a/b/c?q", false));
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //! keys, every short config key URL against a few URLs, and random configs.
 #![allow(dead_code)]
 
-use gitconfig::urlmatch::{Url, git_may_realloc_in_path};
+use gitconfig::urlmatch::{Url, git_unstable_url};
 
 use super::{Case, DIALECT, Op, Outcome, Rng, format_value};
 
@@ -138,7 +138,7 @@ fn rand_url(r: &mut Rng, glob: bool) -> Vec<u8> {
         if r.chance(25) {
             u.push(b'/');
         }
-        if !git_may_realloc_in_path(&u, glob) {
+        if !git_unstable_url(&u, glob) {
             return u;
         }
     }
@@ -221,9 +221,8 @@ fn messy_url(r: &mut Rng, glob: bool) -> Vec<u8> {
         if r.chance(10) {
             u.extend(pick(r, &["?q=1", "#frag", "?a b", "?%2F#x"]));
         }
-        // Avoid the URLs whose result in git depends on the allocator
-        // (FINDINGS.md §6); they are covered by a dedicated test.
-        if !git_may_realloc_in_path(&u, glob) {
+        // Leave out URLs whose result in git is not reproducible.
+        if !git_unstable_url(&u, glob) {
             return u;
         }
     }
@@ -294,7 +293,7 @@ fn derive(r: &mut Rng, url: &[u8]) -> Vec<u8> {
     if r.chance(20) {
         o.push(b'/');
     }
-    if git_may_realloc_in_path(&o, true) {
+    if git_unstable_url(&o, true) {
         return rand_url(r, true);
     }
     o
