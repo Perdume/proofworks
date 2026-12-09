@@ -787,6 +787,195 @@ fn commands_git_runs_without_a_shell() {
 }
 
 #[test]
+fn signing_that_cannot_work() {
+    let s = Scenario {
+        name: "signing",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[commit]\n\tgpgSign = true\n[tag]\n\tgpgSign = true\n[gpg]\n\tformat = ssh\n\
+                 \tprogram = no-such-gpg\n[gpg \"openpgp\"]\n\tprogram = signer\n",
+            ),
+            ("bin/signer", "#!/bin/sh\n"),
+        ],
+        dirs: &["exec"],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join("bin/signer");
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let run = || {
+        let out = command(BIN, &s, &root).arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    // gpg.openpgp.program comes last, so git never runs gpg.program's
+    // missing command; ssh signing needs ssh-keygen and a key.
+    let tag = "making a tag dies, even git tag NAME (tag.gpgSign makes every new tag annotated \
+               and signed)";
+    let no_key = "(\"either user.signingkey or gpg.ssh.defaultKeyCommand needs to be configured\")";
+    assert_eq!(
+        run(),
+        format!(
+            "{{root}}/home/.gitconfig:2: MissingCommand: commit.gpgSign = true signs with \
+             ssh-keygen (gpg.format = ssh), which is not installed (not on PATH): every git \
+             commit dies (\"cannot run ssh-keygen\")\n\
+             {{root}}/home/.gitconfig:2: NoSigningKey: commit.gpgSign = true with gpg.format = \
+             ssh, and neither user.signingKey nor gpg.ssh.defaultKeyCommand is set: every git \
+             commit dies {no_key}\n\
+             {{root}}/home/.gitconfig:4: MissingCommand: tag.gpgSign = true signs with \
+             ssh-keygen (gpg.format = ssh), which is not installed (not on PATH): {tag} \
+             (\"cannot run ssh-keygen\")\n\
+             {{root}}/home/.gitconfig:4: NoSigningKey: tag.gpgSign = true with gpg.format = ssh, \
+             and neither user.signingKey nor gpg.ssh.defaultKeyCommand is set: {tag} {no_key}\n"
+        )
+    );
+    // openpgp with the default program, gpg, not installed; the program
+    // key that comes last is missing.
+    let config = root.join("home/.gitconfig");
+    std::fs::write(
+        &config,
+        "[commit]\n\tgpgSign\n[gpg \"openpgp\"]\n\tprogram = signer\n[gpg]\n\tprogram = no-such-gpg\n",
+    )
+    .unwrap();
+    assert_eq!(
+        run(),
+        "{root}/home/.gitconfig:6: MissingCommand: gpg.program runs no-such-gpg, which is not \
+         installed (not on PATH): signing (commit -S, commit.gpgSign, tag -s) dies\n"
+    );
+    std::fs::write(
+        &config,
+        "[commit]\n\tgpgSign = yes\n[tag]\n\tgpgSign = false\n",
+    )
+    .unwrap();
+    assert_eq!(
+        run(),
+        "{root}/home/.gitconfig:2: MissingCommand: commit.gpgSign = true signs with gpg \
+         (gpg.format = openpgp, the default), which is not installed (not on PATH): every git \
+         commit dies (\"cannot run gpg\")\n"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// merge.tool and diff.tool that git does not know or cannot run
+/// (research/gitconfig/tools, FINDINGS.md §27).
+#[test]
+fn merge_tools() {
+    let s = Scenario {
+        name: "merge tools",
+        files: &[
+            ("home/.gitconfig", ""),
+            ("bin/code", "#!/bin/sh\n"),
+            ("bin/kompare", "#!/bin/sh\n"),
+            ("bin/bcomp", "#!/bin/sh\n"),
+            ("bin/mine-tool", "#!/bin/sh\n"),
+        ],
+        dirs: &["exec"],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["code", "kompare", "bcomp", "mine-tool"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join("bin").join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let config = root.join("home/.gitconfig");
+    let run = |text: &str| {
+        std::fs::write(&config, text).unwrap();
+        let out = command(BIN, &s, &root).arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let guess = "then uses the first tool it finds instead (vimdiff, emerge, ...) or stops";
+    // A typo, and a tool that is not installed.
+    assert_eq!(
+        run("[merge]\n\ttool = vimdif\n[diff]\n\ttool = meld\n"),
+        format!(
+            "{{root}}/home/.gitconfig:2: UnknownTool: merge.tool = vimdif: git knows no such \
+             tool and no mergetool.vimdif.cmd is set: git mergetool says \"git config option \
+             merge.tool set to unknown tool: vimdif\", {guess}; did you mean 'vimdiff'?\n\
+             {{root}}/home/.gitconfig:4: MissingCommand: diff.tool = meld runs meld, which is \
+             not installed (not on PATH): git difftool dies (\"The diff tool meld is not \
+             available as 'meld'\")\n"
+        )
+    );
+    // git difftool falls back to merge.tool.
+    assert_eq!(
+        run("[merge]\n\ttool = meld\n"),
+        "{root}/home/.gitconfig:2: MissingCommand: merge.tool = meld runs meld, which is not \
+         installed (not on PATH): git mergetool and git difftool die (\"The merge tool meld is \
+         not available as 'meld'\", \"The diff tool meld is not available as 'meld'\")\n"
+    );
+    // ... and to mergetool.<tool>.path, where git mergetool never reads
+    // difftool.<tool>.path.
+    assert_eq!(
+        run(
+            "[merge]\n\ttool = meld\n[mergetool \"meld\"]\n\tpath = /no/such/meld\n\
+             [difftool \"meld\"]\n\tpath = mine-tool\n"
+        ),
+        "{root}/home/.gitconfig:2: MissingCommand: merge.tool = meld runs /no/such/meld, which \
+         is not installed (not on PATH): git mergetool dies (\"The merge tool meld is not \
+         available as '/no/such/meld'\")\n"
+    );
+    // A tool only the other command can use.
+    assert_eq!(
+        run("[merge]\n\ttool = kompare\n[diff]\n\ttool = tortoisemerge\n"),
+        format!(
+            "{{root}}/home/.gitconfig:2: UnknownTool: merge.tool = kompare: git mergetool \
+             cannot use kompare and no mergetool.kompare.cmd is set: git mergetool says \"git \
+             config option merge.tool set to unknown tool: kompare\", {guess}; kompare works \
+             only with git difftool (diff.tool)\n\
+             {{root}}/home/.gitconfig:4: UnknownTool: diff.tool = tortoisemerge: git difftool \
+             cannot use tortoisemerge and no mergetool.tortoisemerge.cmd is set: git difftool \
+             says \"git config option diff.tool set to unknown tool: tortoisemerge\", {guess}; \
+             tortoisemerge works only with git mergetool (merge.tool)\n"
+        )
+    );
+    // vscode came in git 2.47.
+    assert_eq!(
+        run("[merge]\n\ttool = vscode\n"),
+        "{root}/home/.gitconfig:2: UnknownTool: merge.tool = vscode: git before 2.47 does not \
+         know vscode: there git mergetool says \"git config option merge.tool set to unknown \
+         tool: vscode\", git difftool says \"git config option diff.tool set to unknown tool: \
+         vscode\", then uses the first tool it finds instead or stops; set \
+         mergetool.vscode.cmd for older releases\n"
+    );
+    // Any one of a tool's programs will do, and a tool of one's own is
+    // the command's business (MissingCommand checks it).
+    assert_eq!(run("[merge]\n\ttool = bc4\n"), "");
+    assert_eq!(
+        run("[merge]\n\ttool = mine\n[mergetool \"mine\"]\n\tcmd = mine-tool \"$MERGED\"\n"),
+        ""
+    );
+    assert_eq!(
+        run("[diff]\n\ttool = Meld\n[difftool \"Meld\"]\n\tcmd = mine-tool\n"),
+        ""
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn valueless_crash() {
     let s = Scenario {
         name: "valueless",
@@ -971,4 +1160,89 @@ fn credential_helpers_not_installed() {
         ]
         .concat()
     );
+}
+
+/// `lint` and `doctor` take linear time in the findings they explain and
+/// the entries they look at: each runs at n and 4n entries of shapes that
+/// went quadratic (an explanation that searched the whole file for its
+/// line, notes that counted lines from the start, a program search that
+/// redid its setup for every helper).
+#[test]
+fn cli_linear_time() {
+    type Shape = fn(usize) -> String;
+    let shapes: [(&str, Shape); 4] = [
+        ("shadowed insteadOf", |n| {
+            (0..n)
+                .map(|i| {
+                    format!(
+                        "[url \"https://b{}.example/\"]\n\tinsteadOf = x{}\n",
+                        i % 2,
+                        i / 2
+                    )
+                })
+                .collect()
+        }),
+        ("bad values", |n| {
+            format!("[core]\n{}", "\tbare = maybe\n".repeat(n))
+        }),
+        ("credential helpers", |n| {
+            (0..n)
+                .map(|i| format!("[credential \"https://h{i}.example\"]\n\thelper = h{i}\n"))
+                .collect()
+        }),
+        ("gitProxy", |n| {
+            let p: String = (0..n)
+                .map(|i| format!("\tgitProxy = p{i} for e{i}.example\n"))
+                .collect();
+            format!("[core]\n{p}")
+        }),
+    ];
+    let root = root_for("linear");
+    std::fs::create_dir_all(root.join("home")).unwrap();
+    for (name, shape) in shapes {
+        // lint has nothing to say about helpers and proxies: doctor looks
+        // for their programs.
+        let cmds: &[&str] = if name.starts_with("shadowed") || name == "bad values" {
+            &["lint", "doctor"]
+        } else {
+            &["doctor"]
+        };
+        for &cmd in cmds {
+            let time = |n: usize| {
+                let config = root.join("home/.gitconfig");
+                std::fs::write(&config, shape(n)).unwrap();
+                let mut c = Command::new(BIN);
+                c.current_dir(root.join("home"))
+                    .env_clear()
+                    .env("PATH", "/nonexistent")
+                    .env("HOME", root.join("home"))
+                    .env("GIT_CONFIG_NOSYSTEM", "1")
+                    .env("GIT_CEILING_DIRECTORIES", &root);
+                if cmd == "lint" {
+                    c.arg("lint").arg(&config);
+                } else {
+                    c.args(["doctor", "--all"]);
+                }
+                let t = std::time::Instant::now();
+                let out = c.output().unwrap();
+                let lines = out.stdout.iter().filter(|&&b| b == b'\n').count();
+                (t.elapsed().as_secs_f64(), lines)
+            };
+            let n = 8_000;
+            let (small, _) = time(n);
+            let (large, lines) = time(4 * n);
+            println!(
+                "linear time: {cmd} {name}: {} entries, {lines} lines out in {:.0} ms, {:.1}x the time of a quarter",
+                4 * n,
+                large * 1e3,
+                large / small
+            );
+            assert!(lines >= 4 * n / 2, "{cmd} {name}: {lines} lines");
+            assert!(
+                large < 10.0 * small + 0.1,
+                "{cmd} {name}: {small:.3}s, then {large:.3}s at 4x"
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
 }

@@ -1,0 +1,18 @@
+2026-12-09 11:02:11 ERROR auth failed for https://deploy:{{password:1}}@git.internal.example/app.git
+GITHUB_TOKEN={{github:1}}
+OLD_TOKEN={{github-bad:2}}
+aws_access_key_id = AKIAIOSFODNN7EXAMPLE
+aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+AWS_ACCESS_KEY_ID={{aws-id:3}}
+AWS_SECRET_ACCESS_KEY={{aws-secret:3}}
+Authorization: Bearer {{jwt:4}}
+slack: {{slack:5}}
+stripe_key: "{{stripe:6}}"
+OPENAI_API_KEY={{openai:7}}
+ANTHROPIC_API_KEY={{anthropic:8}}
+"apiKey": "{{google:9}}"
+//registry.npmjs.org/:_authToken={{npm:10}}
+db_password = "{{password:11}}"
+password: ${DB_PASSWORD}
+{{pem:12}}
+{{pem-cut:13}}

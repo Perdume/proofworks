@@ -136,7 +136,10 @@ pub enum Hazard {
     /// stops `git status`, research/gitconfig/refspecs). Also a key git
     /// needs a value for, written with no `=` (`url.<base>.insteadOf`
     /// stops `git fetch` with "missing value";
-    /// see [`valueless_dies`]).
+    /// see [`valueless_dies`]). Also a `gpg.format` other than `openpgp`,
+    /// `x509` or `ssh`, in that case: git reads it only to sign, and then
+    /// dies ("invalid value for 'gpg.format': 'SSH'",
+    /// research/gitconfig/signing).
     BadValue,
     /// A number git parses and then refuses (a range check):
     /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
@@ -537,6 +540,19 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             .get(&n.to_ascii_lowercase())
             .and_then(|&i| new.entries()[i].value())
     };
+    // Whether git stops on each alias (by its last definition's index),
+    // worked out for all of them at once.
+    let last: alloc::vec::Vec<usize> = aliases
+        .values()
+        .copied()
+        .filter(|&i| new.entries()[i].value().is_some())
+        .collect();
+    let names: alloc::vec::Vec<&[u8]> = last.iter().map(|&i| new.entries()[i].name()).collect();
+    let stops: alloc::collections::BTreeSet<usize> = last
+        .iter()
+        .zip(alias::alias_stops(alias_lookup, &names, false))
+        .filter_map(|(&i, stop)| stop.then_some(i))
+        .collect();
     for (i, raw) in doc.entries.iter().enumerate() {
         let e = &new.entries()[i];
         if let (b"url", Some(base), b"insteadof" | b"pushinsteadof") =
@@ -546,7 +562,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             if e.value() == Some(b"".as_slice()) && !base.is_empty() {
                 push(e.span().start, Hazard::RewritesEveryUrl);
             }
-            if shadowed.iter().any(|&(s, _)| s == i) {
+            if shadowed.binary_search_by_key(&i, |&(s, _)| s).is_ok() {
                 push(e.span().start, Hazard::ShadowedInsteadOf);
             }
         }
@@ -610,6 +626,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         }
         if let Some(h) = typed_value(e.key(), e.value())
             .or_else(|| choice_value(e.key(), e.value()))
+            .or_else(|| signing_format(e.key(), e.value()))
             .or_else(|| refspec_value(e.key(), e.value()))
         {
             push(at, h);
@@ -636,10 +653,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if let (b"alias", None) = (e.section(), e.subsection()) {
             if builtin_command(e.name()).is_some() {
                 push(at, Hazard::ShadowedAlias);
-            } else if e.value().is_some()
-                && aliases.get(&e.name().to_ascii_lowercase()) == Some(&i)
-                && alias_run(alias_lookup, e.name(), false).is_some()
-            {
+            } else if stops.contains(&i) {
                 push(at, Hazard::BadAlias);
             }
         }
@@ -1596,12 +1610,14 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
 }
 
 mod alias;
-pub use alias::{AliasFailure, AliasRun, alias_run, split_cmdline};
+pub use alias::{AliasFailure, AliasRun, alias_run, alias_runs, split_cmdline};
 mod choices;
 mod commands;
 mod keys;
 mod known;
 mod refspec;
+mod tools;
+pub use tools::{TOOLS, Tool, merge_tool, suggest_tool};
 mod valueless;
 
 /// A key whose value git checks against a list of words
@@ -1640,6 +1656,19 @@ fn choice(key: &[u8]) -> Option<&'static Choice> {
     buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
     buf[sec.len() + 3..].copy_from_slice(name);
     find(buf)
+}
+
+/// The signing formats git knows (`gpg.format`), compared exactly.
+pub const SIGNING_FORMATS: [&str; 3] = ["openpgp", "x509", "ssh"];
+
+/// [`Hazard::BadValue`] for a `gpg.format` git does not know. git reads
+/// the key only when it signs, so other commands do not mind.
+fn signing_format(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    if key != b"gpg.format" {
+        return None;
+    }
+    let v = parse::cstr(value?);
+    (!SIGNING_FORMATS.iter().any(|f| f.as_bytes() == v)).then_some(Hazard::BadValue)
 }
 
 /// Whether `key` holds refspecs: `Some(true)` for `remote.<name>.fetch`,
@@ -1734,7 +1763,12 @@ pub fn suggest_value(key: &[u8], value: &[u8]) -> Option<&'static str> {
     let k = &*k;
     const BOOL: &[&[u8]] = &[b"true", b"false", b"yes", b"no", b"on", b"off"];
     let none: &'static [&'static [u8]] = &[];
+    const FORMATS: &[&[u8]] = &[b"openpgp", b"x509", b"ssh"];
     let (words, icase, boolean) = match (choice(k), typed_value(k, Some(value))) {
+        (None, _) if k == b"gpg.format" => {
+            signing_format(k, Some(value))?;
+            (FORMATS, none, false)
+        }
         (Some(c), _) => {
             choice_value(k, Some(value))?;
             (c.words, c.words_icase, c.boolean)

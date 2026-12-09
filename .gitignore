@@ -33,3 +33,5 @@ node_modules/
 /evals/results/
 # collatz SRS prover scratch
 /research/collatz/srs/__pycache__/
+# Lean build output (lean/README.md)
+/lean/.lake/

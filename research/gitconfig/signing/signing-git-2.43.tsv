@@ -1,0 +1,27 @@
+# git version 2.43.0: case, configuration, installed programs, command, exit status, first error line, ssh-keygen arguments, what a tag command made
+openpgp	commit.gpgSign=true	gpg	commit -q --allow-empty -m s	0		-	-
+openpgp-no-gpg	commit.gpgSign=true	-	commit -q --allow-empty -m s	128	error: cannot run gpg: No such file or directory	-	-
+openpgp-unknown-key	commit.gpgSign=true user.signingKey=0xDEADBEEFDEADBEEF	gpg	commit -q --allow-empty -m s	128	error: gpg failed to sign the data:	-	-
+openpgp-email-key	commit.gpgSign=true user.signingKey=a@a	gpg	commit -q --allow-empty -m s	0		-	-
+openpgp-other-committer	commit.gpgSign=true env:GIT_COMMITTER_EMAIL=b@b	gpg	commit -q --allow-empty -m s	128	error: gpg failed to sign the data:	-	-
+gpg.program-then-openpgp	commit.gpgSign=true gpg.program=no-such-gpg gpg.openpgp.program=gpg	gpg	commit -q --allow-empty -m s	0		-	-
+openpgp-then-gpg.program	commit.gpgSign=true gpg.openpgp.program=gpg gpg.program=no-such-gpg	gpg	commit -q --allow-empty -m s	128	error: cannot run no-such-gpg: No such file or directory	-	-
+ssh-no-key	commit.gpgSign=true gpg.format=ssh	ssh-keygen	commit -q --allow-empty -m s	128	fatal: either user.signingkey or gpg.ssh.defaultKeyCommand needs to be configured	-	-
+ssh-literal	commit.gpgSign=true gpg.format=ssh user.signingKey=ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIx	ssh-keygen	commit -q --allow-empty -m s	0		-Y sign -n git -f $TMP -U $TMP	-
+ssh-key-prefix	commit.gpgSign=true gpg.format=ssh user.signingKey=key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIx	ssh-keygen	commit -q --allow-empty -m s	0		-Y sign -n git -f $TMP -U $TMP	-
+ssh-file	commit.gpgSign=true gpg.format=ssh user.signingKey=~/.ssh/id.pub	ssh-keygen	commit -q --allow-empty -m s	0		-Y sign -n git -f $W/.ssh/id.pub $TMP	-
+ssh-no-keygen	commit.gpgSign=true gpg.format=ssh user.signingKey=ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIx	-	commit -q --allow-empty -m s	128	error: cannot run ssh-keygen: No such file or directory	-	-
+ssh-default-key-command	commit.gpgSign=true gpg.format=ssh gpg.ssh.defaultKeyCommand=echo ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIx	ssh-keygen	commit -q --allow-empty -m s	0		-Y sign -n git -f $TMP -U $TMP	-
+x509-no-gpgsm	commit.gpgSign=true gpg.format=x509	-	commit -q --allow-empty -m s	128	error: cannot run gpgsm: No such file or directory	-	-
+x509-no-certificate	commit.gpgSign=true gpg.format=x509	gpgsm	commit -q --allow-empty -m s	128	error: gpg failed to sign the data:	-	-
+format-upper-case	commit.gpgSign=true gpg.format=SSH	gpg ssh-keygen	commit -q --allow-empty -m s	128	error: invalid value for 'gpg.format': 'SSH'	-	-
+format-typo-sign	commit.gpgSign=true gpg.format=shh	gpg	commit -q --allow-empty -m s	128	error: invalid value for 'gpg.format': 'shh'	-	-
+format-typo-commit	gpg.format=shh	gpg	commit -q --allow-empty -m s	0		-	-
+format-typo-status	gpg.format=shh	gpg	status --short	0		-	-
+format-typo-log	gpg.format=shh	gpg	log -1 --format=%H	0		-	-
+format-typo-show-signature	gpg.format=shh	gpg	log -1 --show-signature	0		-	-
+tag-gpgSign	tag.gpgSign=true	-	tag -a v1 -m m	128	error: cannot run gpg: No such file or directory	-	-
+tag-gpgSign-lightweight	tag.gpgSign=true env:GIT_EDITOR=$EDITOR	gpg	tag v2	0		-	tag
+tag-gpgSign-lightweight-no-gpg	tag.gpgSign=true env:GIT_EDITOR=$EDITOR	-	tag v2	128	error: cannot run gpg: No such file or directory	-	-
+tag-lightweight	env:GIT_EDITOR=$EDITOR	gpg	tag v2	0		-	commit
+no-sign	commit.gpgSign=true	-	commit -q --no-gpg-sign --allow-empty -m s	0		-	-

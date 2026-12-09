@@ -1241,3 +1241,101 @@ given release, or never. `lint::CommandKey::launch` records how git
 starts each key, and `tests/commands.rs` holds it to the probe's
 columns for both releases.
 
+## 26. Signing: `gpg.format = SSH` is fine until the first signed commit
+
+`commit.gpgSign = true` travels in dotfiles to machines that cannot sign:
+no gpg, no ssh key configured, a format in the wrong case.
+`research/gitconfig/signing/probe.py` runs `git commit` under 26 signing
+setups on git 2.43 and 2.52.0, with PATH limited to the programs each
+case installs. gpg is real GnuPG with a fresh key in a temporary
+`GNUPGHOME`. ssh-keygen is a stand-in that logs its arguments, because
+this machine has no OpenSSH. So the ssh cases show what git does, not
+what ssh-keygen would do. Both releases agree on every case.
+
+- **`gpg.format` is checked only when git signs.**
+  - `gpg.format = shh` leaves `git status`, `log`, `log --show-signature` and an unsigned commit alone.
+  - With `commit.gpgSign = true`, every commit dies with "invalid value for 'gpg.format': 'shh'". The comparison is case-sensitive: `SSH` dies the same way.
+  - The enum battery (§12) never signs, so it missed this.
+- **The default programs:** with no `gpg.program`, signing runs `gpg`
+  (openpgp), `gpgsm` (x509) or `ssh-keygen` (ssh). Without the program,
+  every commit dies: "cannot run gpg".
+- **ssh needs a key:** with `gpg.format = ssh` and neither
+  `user.signingKey` nor `gpg.ssh.defaultKeyCommand`, every commit dies:
+  "either user.signingkey or gpg.ssh.defaultKeyCommand needs to be
+  configured".
+  - A literal key (`ssh-ed25519 ...` or `key::...`) goes to ssh-keygen as a temporary file with `-U`.
+  - A path is expanded (`~/.ssh/id.pub` becomes `$HOME/.ssh/id.pub`).
+  - `defaultKeyCommand`'s output works like a literal key.
+- **One openpgp program:** `gpg.program` and `gpg.openpgp.program` set
+  the same thing, and the later one wins. A missing `gpg.program`
+  before a working `gpg.openpgp.program` is harmless; in the other order,
+  signing dies.
+- **`tag.gpgSign = true` turns `git tag NAME` into an annotated, signed
+  tag.** It opens the editor for a message and dies without gpg, where a
+  lightweight tag needs neither.
+- **No key for the committer:** openpgp with no `user.signingKey` asks
+  gpg for the committer's email. With no key for it, or an unknown
+  `user.signingKey`, git says "gpg failed to sign the data". doctor does
+  not look into the keyring, so it does not report this.
+
+`lint` reports a `gpg.format` other than `openpgp`, `x509` or `ssh` as
+`BadValue`, with the word it most likely means (`SSH` gives `ssh`).
+`doctor` reports, on the `commit.gpgSign` or `tag.gpgSign` line that
+turns signing on:
+- `MissingCommand` when the format's default program is not installed;
+- `NoSigningKey` for ssh signing without a key.
+
+doctor also treats `gpg.program` and `gpg.openpgp.program` as one key.
+So it no longer reports a missing program that a later key overrides.
+`tests/signing.rs` holds lint and doctor's quoted messages to the
+records.
+
+## 27. `merge.tool = vimdif`: git says so, then picks a tool of its own
+
+`merge.tool` and `diff.tool` travel in dotfiles to machines without the
+tool. `research/gitconfig/tools/probe.py` lists the tools `git mergetool
+--tool-help` and `git difftool --tool-help` know, then runs each listed
+name, and names git does not know, on a conflict and on a change, with
+PATH holding only git and the utilities its scripts use. Then it installs
+each program git looked for alone, as a stub. It ran on git 2.43 and
+2.52.0.
+
+- **35 tools, each with its own programs.** git 2.52.0 knows 34 names
+  for merges and 25 for diffs; 2.43 knows one fewer of each, because
+  `vscode` (which runs `code`) came in 2.47. `kompare` works only for
+  diffs, `tortoisemerge` and the numbered vimdiff variants
+  (`vimdiff1`..`3`, also `gvimdiff`, `nvimdiff`) only for merges. Some
+  tools take one of several programs: `bc`, `bc3` and `bc4` run `bcomp` or
+  `bcompare`, `kdiff3` runs `kdiff3` or `kdiff3.exe`, `tortoisemerge` runs
+  `tortoisegitmerge` or `tortoisemerge`. `codecompare` runs `CodeMerge`
+  for merges and `CodeCompare` for diffs. Names compare exactly: `Meld`
+  and `VIMDIFF` are unknown.
+- **An unknown configured tool:** `git mergetool` says "git config
+  option merge.tool set to unknown tool: vimdif", then "Resetting to
+  default...", and uses the first tool it finds on PATH (vimdiff, emerge,
+  ...) or stops with exit 1 when there is none. `git difftool` does the
+  same with `merge.tool` when `diff.tool` is unset, and names
+  `diff.tool` in its message even then. `git mergetool` never reads
+  `diff.tool`.
+- **A known tool whose program is missing:** git dies: "The merge tool
+  meld is not available as 'meld'" (exit 1), "The diff tool meld is not
+  available as 'meld'" (exit 128). Where a tool takes several programs,
+  git names the last one it tried (`bcompare`, `kdiff3.exe`).
+- **A tool of one's own:** `mergetool.<tool>.cmd` serves both commands,
+  `difftool.<tool>.cmd` only `git difftool`. `mergetool.<tool>.path`
+  replaces the program in both, `difftool.<tool>.path` only in `git
+  difftool`. With `-t NAME`, git 2.52.0 says "mergetool.NAME.cmd not set
+  for tool 'NAME'" for a name it does not know; 2.43's `git mergetool -t
+  vimdif` exits 1 without a word.
+
+`doctor` reports, on the `merge.tool` or `diff.tool` line that names the
+tool, with the commands it breaks and git's own message:
+- `UnknownTool` for a name git does not know and no `cmd` defines, with
+  the tool it most likely means (`vimdif` gives `vimdiff`), for a tool
+  the other command can use only (`merge.tool = kompare`), and for
+  `vscode`, which git before 2.47 does not know;
+- `MissingCommand` when none of the tool's programs (or its `path`) is
+  installed.
+
+`tests/tools.rs` holds `lint::TOOLS` to both releases' `--tool-help`
+lists, the program each names when missing, and every stub that ran.
