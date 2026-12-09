@@ -3,8 +3,10 @@
 floatproof는 외부 의존성 없는 실수 출력 라이브러리이자 검사 도구다. 세 가지를 낸다.
 
 1. f16, bf16, FP8(E4M3, E5M2)을 std와 같은 규칙으로 최단 출력하는 포맷터. 모든 비트 패턴을 정의 그대로의 큰 정수 레퍼런스와 대조해 증명했다.
-2. serde_json 1.0.157이 쓰는 zmij 1.0.23의 f64/f32 출력이 모든 유한값에서 최단 왕복 + 짝수 동률임을 보이는 지수별 인증서. Rust와 Python이 각자 다시 유도해 바이트 단위로 같아야 통과한다.
+2. serde_json 1.0.157이 쓰는 zmij 1.0.23의 f64/f32 출력이 모든 유한값에서 최단 왕복 + 짝수 동률임을 보이는 지수별 인증서, 그 십진수를 문자열로 바꾸는 단계의 클래스별 렌더링 인증서, 그리고 두 인증서를 실제 zmij 소스에 잇는 기계적 연결(비트에서 텍스트까지). Rust와 Python이 각자 다시 유도해 바이트 단위로 같아야 통과한다.
 3. 판정 경계에 가장 가까운 값만 모은 코퍼스. 이 코퍼스로 Rust 실수 포맷터 9종을 돌려 lexical-core와 teju의 결함을 찾았다.
+
+4. (OP-06, 2026-12-09) ssrJSON이 쓰는 C++ 출력기 xjb의 f64/f32 결정 코드에 대한 같은 방식의 인증서와, 실제 C++ 14개 빌드를 링크해 대조하는 하네스. 아래 "xjb" 절.
 
 코드는 `crates/floatproof/`, 실제 crate를 돌리는 하네스와 오라클은 `research/floatproof/`에 있다. 증명 방법은 [crates/floatproof/PROOF.md](../../crates/floatproof/PROOF.md).
 
@@ -19,7 +21,7 @@ floatproof는 외부 의존성 없는 실수 출력 라이브러리이자 검사
 | 5 | f32 경로 2^32 전수 | 통과 | 실제 zmij 대 모델 64초, 불일치 0 |
 | 6 | f16 포맷 10 ns 이하 | 통과 | `small::f16` 자릿수 8.1~8.4 ns. 문자열까지는 42 ns(half 68 ns) |
 
-`make verify`는 23초, `make verify-full`은 2분 43초(4 vCPU)다.
+`make verify`는 37초(렌더링 인증서·실제 zmij 연결 포함, 이전 23초), `make verify-full`은 3분 26초(4 vCPU, 하네스 빌드 캐시 있음; 이전 2분 43초)다.
 
 ## 인증서 수치
 
@@ -33,6 +35,45 @@ floatproof는 외부 의존성 없는 실수 출력 라이브러리이자 검사
 | 실패 | 0 | 0 |
 
 변이 시험 6/6 거부. zmij의 `+6` 반올림 보정만 빼면 f64에서 정확히 두 값(`raw 209 sig 0x17c0747bd76fa1`, `raw 1239 sig 0x13de005bd620df`)이 틀어진다. 무작위 시험으로는 찾을 수 없는 위치다.
+
+## 비트에서 텍스트까지: 렌더링 증명과 실제 zmij 연결 (OP-04)
+
+지수별 인증서는 floatproof의 모델(`src/zmij.rs`)에 대한 것이고, 렌더링은 시험만 했었다. 이번에 두 빈틈을 닫았다. 자세한 논증은 [PROOF.md 7절, 8절](../../crates/floatproof/PROOF.md).
+
+**렌더링 인증서** (`crates/floatproof/proofs/zmij_render.cert`, 22,905줄). zmij의 `write`는 `to_decimal` 결과를 `to_digits`로 자릿수 바이트로 바꾼 뒤, 클래스(자릿수 c, 끝자리 유무 l, 마지막 0 아닌 자리 m, 과학 지수 E)만 보고 바이트를 옮긴다. 그래서 클래스 안에서는 모든 출력 바이트가 상수이거나 자릿수 하나의 복사다(복사-또는-상수 보조정리). 클래스마다 분리 벡터(모든 자유 자리가 두 값 이상, 어느 두 자리도 늘 같지 않음) 4~5개를 돌리면 템플릿 하나가 확정되고, 그 템플릿이 클래스 전체의 출력이다.
+
+| 항목 | f64 | f32 |
+|---|---:|---:|
+| 클래스(위치 표기 / 과학 표기) | 20,889 (693 / 20,196) | 2,016 (456 / 1,560) |
+| 정의역 보조정리 (지수별 정수부 범위) | 2,046구간, 0 실패 | 254구간, 0 실패 |
+| 서브노멀 정규화 경로 클래스 | 153 | 36 |
+| `to_digits` 실행 | 하위 절반 10^8개 전부, 상위 절반 10^6..10^8 전부(하위 0, 비0), 무작위 100만 쌍 | 10^8개 전부 |
+
+같은 파일을 세 경로가 바이트 단위로 낸다: 서술한 형식 규칙 4개를 구현한 floatproof `zmij_style`, 같은 규칙에서 템플릿을 바로 만드는 `tools/check_render.py`, 그리고 실제 zmij의 `write`. 렌더링 결함 3개(위치 표기 경계 하나 앞당김, `0.` 뒤 0 채우기 누락, 음수 지수에 `+`)를 심으면 각각 57, 252, 11,463개 클래스가 달라져 거부된다. 실제 `write`는 24바이트 버퍼의 24번째 바이트를 넘어 쓰지 않는다.
+
+**기계적 연결** (`research/floatproof/link/`). `mkprobe.py`가 고정한 crates.io 타르볼(sha256 `29666d0a...`)의 `src/lib.rs`를 바이트 그대로 두고 `probe` 모듈만 덧붙여 컴파일한다. 자식 모듈이라 비공개 함수를 고치지 않고 부른다.
+
+- 결정 지점: 인증서의 S줄 전부, K류마다 처음·끝·한 주기 안쪽 4개, I줄 전부, 갭×짝홀마다 갭 안쪽 가수 하나(O(log D) 탐색)를 실제 `to_decimal`과 `write`에 넣는다. f64 61,921개, f32 10,453개, 불일치 0, 누락 0. 가수가 없는 (갭, 짝홀) 쌍 206개는 D가 작은 2^-11~2^10 지수 17개에 몰려 있다.
+- 상수: 지수마다 zmij의 십진 지수, 시프트(표 또는 계산), 128비트 10의 거듭제곱(표 또는 압축)이 모델과 같다.
+- 토큰 대조: 실제 `to_decimal`과 보조 함수 6개의 토큰 1,185개를 `align.txt` 45항목(same 9, equiv 18, const 4, exhaust 1, shape 10, debug 2, barrier 1)이 빠짐없이 덮고, 각 항목의 모델 쪽 코드가 `src/zmij.rs`에 실제로 있다.
+- 빌드 구성 6개: x86_64 SSE2(기본), SSE4.1(f32 셔플 표 경로), 이식 코드(wasm32·riscv64가 컴파일하는 코드, `--cfg miri`로 선택), 각각의 `opt-level = "s"`. 모두 위 검사 전부 통과. 실행하지 않은 것: aarch64 NEON, Apple 타깃(다른 정수 공식 2개는 단위 시험으로 전 범위 확인), 빅엔디언·32비트.
+- 검사의 검사: 탐침 소스에 `FIXED_DEC_EXP` 상한 14, `biased_half`의 `+6` 제거, 서브노멀 루프 `threshold / 10`을 심으면 각각 실패한다.
+
+## 다른 언어의 최단 출력기 (경계 코퍼스)
+
+경계 코퍼스(f64 48,587개, f32 5,837개)를 다른 언어 출력기로 돌리고 Python Fraction으로 분류했다(`research/floatproof/oracles/langs/`, `make verify-full`의 `langs`, 표가 한 줄이라도 다르면 실패, 도구가 없으면 UNVERIFIED로 실패).
+
+| 출력기 | 알고리즘 | f64 | f32 |
+|---|---|---|---|
+| Go 1.24.7 `strconv.FormatFloat` | Ryu | 48,587 전부 최단·최근접 | 5,837 전부 |
+| Go 1.26.12 | Dragonbox | 전부 | 전부 |
+| Go 1.27.5 | uscale | 전부 | 전부 |
+| Node 22 `Number#toString` | V8 | 전부 | (f32 출력기 없음) |
+| CPython 3.13 `repr` | Gay dtoa mode 0 | 전부 | (없음) |
+| Java 21 `Double/Float.toString` | Schubfach | 전부 | 전부 |
+| libstdc++ 13 `std::to_chars` | Ryu | 48,266 + 정확한 정수 321 | 5,517 + 정확한 정수 320 |
+
+libstdc++의 "정확한 정수"는 C++ 표준의 최소 문자 수 규칙(`[charconv.to.chars]/2`)에 따른 것으로 결함이 아니다(`2^54 + 8`을 `1801439850948199e1` 대신 `18014398509481992`로 쓴다). 왕복 실패, 최단보다 긺, 최근접 아님은 어느 출력기에서도 0건이다. 이번 대조에서 새 결함은 없다.
 
 ## 정정: 업스트림 Lean 증명
 
@@ -81,18 +122,84 @@ f16, bf16을 f32로 넓혀 출력한다. 왕복은 되지만 f16 비영 유한�
 
 업스트림에 이슈를 올리는 것은 사용자 승인 뒤에 한다. 재현은 `make -C crates/floatproof findings`.
 
+## Go `strconv` 실수 출력·파싱 (uscale, OP-07)
+
+Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 실수를 출력·파싱한다(커밋 71300e80, 2026-05-20, 첫 릴리스 go1.27rc1, go1.27.0~1.27.5와 2026-12-08 master에서 `uscale.go`·`pow10tab.go`·`ftoa.go` 동일). 저자 증명은 알고리즘(`Scale`)에 대한 손 증명 + Ivy 계산이고, 출하된 코드의 최적화(`hi<<64 - lo` 표, `hi` 하위 비트 빠른 경로, `mid-mid2 > 1` 스티키)는 본문에서 말로 연결한다. 여기서는 출하 코드 자체를 확인했다. 자세한 내용은 [crates/floatproof/GOUSCALE.md](../../crates/floatproof/GOUSCALE.md).
+
+- **보조정리 U**: Go의 `uscale`은 스케일된 값의 소수부 `f`가 0이거나 `2^-64 < f <= 1 - 2^-63`이면 정확한 비반올림 값을 낸다. 손 증명(단어 크기 `w` 일반)이고 `w = 2..8`에서 1억 5천만 경우를 전수로 확인한다.
+- **인증서 4개**: 구간마다 `uscale` 호출의 `f`가 두 창에 드는 입력을 floor_sum으로 세고 나열해 하나씩 정확히 계산한다.
+
+| | f64 출력 | f32 출력 | f64 파싱 | f32 파싱 |
+|---|---:|---:|---:|---:|
+| 구간 | 2,098 | 277 | 2,453 | 1,576 |
+| 창에 든 호출 / 틀린 호출 | 0 / 0 | 0 / 0 | 932 / 0 | 111 / 0 |
+| 결과 | 모든 유한값 인증 | 모든 유한값 인증 | `d < 2^64`, `p` -345..310 인증 | `d < 2^64`, `p` -70..40 인증 |
+
+반례 0, 닫히지 않은 `p` 0. 변이 8개 모두 거부, Python 독립 재유도 바이트 일치. 실제 go1.27.5는 양의 유한 f32 전부(21억 개, 다이제스트 비교 + 되읽기), 인증서 값 4,350줄, 무작위 600만 줄에서 모델과 같다. 모델은 인증된 zmij f32 모델과도 f32 전부에서 같다. Go 결함은 찾지 못했다. 범위 밖: `fixedWidthFloat`(정밀도 지정 출력), 문자열 → `(d, p)` 읽기, 자릿수 → 문자열 렌더링(시험만).
+
+## xjb (OP-06, 2026-12-09)
+
+대상: [xjb](https://github.com/xjb714/xjb) 커밋 `455270ae07ebef7e260ea20bc3b626e207bc95c2`(2026-11-19)의 `src/ftoa.cpp`(일반)와 `src/ftoa_json.cpp`(JSON). 저장소 README의 "algorithm correctness proof" 절은 `bench`의 `make check` 실행을 가리키고 증명 문서는 "추후"라고 적혀 있다(2026-12-09 확인). 논문(preprints.org 202511.1698 v2)은 f32를 2^32 전수로, f64는 무작위 표본으로 확인했고, 한 단계의 증명이 "not-so-perfect"하다고 스스로 적었으며 2의 거듭제곱과 비정규수는 소스로 미뤘다.
+
+사용처(2026-12-09 확인): ssrJSON 0.0.26(`src/xjb/xjb.cpp`, 커밋 `37f1da7`)이 이 코드를 싣는다. NaN/무한대 문자열만 바꿨고 결정 코드는 `ftoa.cpp`와 글자까지 같다. jsoniter-scala(`JsonWriter.scala`, 커밋 `dda4a67`)는 xjb를 출처로 밝히지만 상수가 다른 자체 Scala 이식(오프셋 6, 2의 거듭제곱용 `e10` 식, 짧은 십진수용 부동소수점 빠른 경로)이라 이 인증서 밖이고, Scala 도구가 없어 돌리지 않았다.
+
+### 결과
+
+| 무엇 | 결과 | 근거 |
+|---|---|---|
+| 결정 코드 인증서 | f64, f32(x86-64 자릿수 식), f32(aarch64 자릿수 식) 세 파일, 실패 0 | `floatproof xjb-cert check`(1.3초), Python 독립 검사기 `tools/check_xjb_cert.py`(2.7초)가 바이트 단위로 같음 |
+| 변이 시험 | 8/8 거부 | `floatproof xjb-cert mutate` |
+| SIMD의 역할 | 결정(어떤 십진수를 고르나)에는 관여하지 않음. 자릿수의 ASCII 변환과 끝 0 세기에만 쓰임 | `research/floatproof/xjb/README.md`에 줄 번호 |
+| 실제 C++와 모델 | 14개 빌드 모두 인증서가 지목한 값 28,456개(부호 둘), 경계 코퍼스 54,424개, 무작위 125만 개에서 불일치 0 | `floatproof-xjb-harness cert/corpus/random` |
+| f32 전수 | 13개 빌드(디버그 빌드 제외) 각각 2^32 비트 패턴 전부, 불일치 0. x86-64와 aarch64 모델의 결과 차이 0. 4 vCPU에서 655초. `verify-full`은 이 중 5개 빌드만 돈다 | `floatproof-xjb-harness f32` |
+| `ftoa.cpp`의 f64 문자열 | Python `repr()`과 1,112,793개(무작위, 표기 클래스 전부, 코퍼스) 모두 같음. ssrJSON 사본도 같음 | `floatproof-xjb-harness pyrepr` |
+| `ftoa_json.cpp`와 ECMAScript | 1,112,793개 중 1,051,914개 같음. 다른 것은 정수값 60,877개(`123.0` 대 `123`)와 0 두 개(`0.0`/`-0.0` 대 `0`)뿐, 그 밖의 차이 0 | `floatproof-xjb-harness ecma`, 기준은 `crates/jcs`와 Node 22 `String(x)`(둘 사이 차이 0) |
+
+인증서 수치(PROOF.md 9절):
+
+| | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| 구간 | 2,047 | 255 | 255 |
+| 갭 평가(× 짝홀 2) | 26,607 | 3,311 | 3,311 |
+| 하나씩 확인한 경계 가수 | 5,439 | 3,317 | 3,317 |
+| 잉여류 | 357류, 20,045,079,245,699,048개 | 114류, 37,333,537개 | 같음 |
+| 2의 거듭제곱 | 2,046 × 파일 2 × 아키텍처 2 | 254 | 254 |
+| 오차 여유(최소) | 11비트 | 4비트 | 4비트 |
+| 실패 | 0 | 0 | 0 |
+
+### 판정
+
+- **최단·최근접·짝수 동률**: 결함 없음. 모든 유한 f64·f32에서 xjb의 결정 코드(두 파일, 두 아키텍처 경로)가 명세의 십진수를 고른다는 인증서가 있고, 실제 C++가 그 십진수를 찍는 것을 위 시험으로 연결했다.
+- **`ftoa_json.cpp`의 "ECMAScript 표준 만족" 주장**: 지수 표기 경계(1e21, 1e-7)와 지수 모양(`e+21`, `e-7`)은 ECMAScript와 같지만, 1e21 미만의 정수값에 `.0`을 붙이고 0을 `0.0`/`-0.0`으로 쓴다. RFC 8259 JSON으로는 유효하지만 `Number::toString`/`JSON.stringify`와 같은 문자열은 아니다. 차이 집합은 정확히 "절댓값이 1e21 미만인 정수값과 ±0"이다(표기 클래스 전부와 무작위 100만 개에서 그 밖의 차이 0). 업스트림 제출은 사용자 승인 뒤.
+- **두 아키텍처의 f32 자릿수 식**: x86-64는 `floor((5d + 2^34 - 7 + floor(d/2^32)) / 2^35)`, aarch64는 `floor((10d + 2^35 - 7 + floor(d/2^32)) / 2^36)`로 다르다. 각자 인증서가 있고, 2^32 전수에서 두 모델의 결과가 같다.
+- **`ftoa_json.cpp`의 irregular 분기**: `dot_one == 2^62` 검사가 분기 뒤에 있어 분기 안에서 새로 선언한 `dot_one`이 아니라 정칙 경로의 값을 본다(`ftoa.cpp`는 분기 안에서 검사). 2의 거듭제곱 2,046개 전부에서 두 파일 모두 명세와 같으므로 지금 상수에서는 출력에 영향이 없다.
+
+### 남은 일 (xjb)
+
+- 렌더링(십진수 → 문자열)은 시험이다(f32 전수, f64 Python 대조). 증명하지 않았다.
+- aarch64는 스칼라 경로를 x86-64에서 컴파일해 돌렸다. NEON 자릿수 변환은 aarch64 기계가 없어 돌리지 않았다.
+- jsoniter-scala의 Scala 이식은 다루지 않았다.
+
 ## 재현 경로
 
 | 무엇 | 명령 | 시간(4 vCPU) |
 |---|---|---|
-| 빠른 게이트 | `make verify.floatproof` | 23초 |
-| 전체 게이트 | `make verify-full.floatproof` | 2분 43초 |
+| 빠른 게이트 | `make verify.floatproof` | 약 60초(렌더링 인증서·실제 zmij 연결·xjb 인증서·Go uscale 인증서·변이·Python 검사 포함) |
+| 전체 게이트 | `make verify-full.floatproof` | 3분 26초 + xjb 하네스 5분 6초 + Go 대조 약 5분 |
 | 외부 결함 재측정 | `make -C crates/floatproof findings` | 약 2분 |
 | 인증서 재생성 | `floatproof zmij-cert gen proofs` | 1초 |
+| 렌더링 인증서 재생성 | `floatproof zmij-render gen proofs` | 0.1초 |
+| 실제 zmij 연결 (구성 6개) | `research/floatproof/link/run.sh crates/floatproof/proofs sse2 sse41 portable opt-s sse41-opt-s portable-opt-s` | 약 30초(빌드 포함 1분 이내) |
+| 다른 언어 대조 | `research/floatproof/oracles/langs/run.sh crates/floatproof/corpus` | 약 1분 |
 | 코퍼스 재생성 | `floatproof corpus corpus` | 28초 |
+| xjb 인증서 재생성 | `floatproof xjb-cert gen proofs` | 1.3초 |
+| xjb 하네스(실제 C++) | `make -C crates/floatproof harness-xjb` | 5분 6초(f32 전수 5개 빌드 294초 포함) |
+| Go uscale 인증서 재생성 | `floatproof gouscale-cert gen proofs` | 0.6초 |
+| 실제 Go 대조 (go1.27.5) | `sh research/floatproof/gouscale/run_go.sh BIN proofs full` | 약 5분 |
 
 ## 남은 일
 
-- 모델(`src/zmij.rs`)과 실제 zmij 바이너리의 연결은 시험(f32 전수, f64 인증서 값 13,281개, 무작위 100만 개)으로만 한다. 기계적 연결(예: zmij 소스를 직접 컴파일해 같은 결정 함수를 뽑는 것)은 하지 않았다.
-- 렌더링(자릿수 → 문자열)은 시험만 했다.
-- 코퍼스를 다른 언어 포맷터(C++ fmt, Go strconv, JavaScript)에도 돌리면 도구의 쓸모가 커진다.
+- 실제 zmij와 모델의 연결은 토큰 대조 + 결정 지점 실행이다. `equiv` 18항목의 근거는 사람이 읽는 서술이고 증명기로 확인하지 않았다(PROOF.md 8.4).
+- aarch64 NEON, Apple, 빅엔디언, 32비트 빌드는 실행하지 않았다. 같은 소스라는 데 기댄다(NEON용 `to_digits`와 셔플 표는 이 환경에서 돌릴 수 없다).
+- 다른 언어 대조에서 결함은 나오지 않았다. C++ `{fmt}`, Rust 외 SIMD 구현(simdjson 계열) 등으로 넓힐 수 있다.
+- Go의 이전 경로(go1.24 Ryū, go1.26 Dragonbox·Eisel-Lemire)와 `fixedWidthFloat`는 인증하지 않았다. Go 1.27의 최단 출력·파싱은 위 uscale 인증서로 다뤘다.

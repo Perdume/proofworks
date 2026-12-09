@@ -1,0 +1,3 @@
+# fixtures are compared byte for byte: no line-ending or encoding conversion
+fixtures/* -text
+golden.json -text

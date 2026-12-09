@@ -1,0 +1,32 @@
+[package]
+name = "lockdiff"
+version = "0.1.0"
+description = "Zero-dependency lockfile change summarizer: what a package-lock.json change adds, removes and upgrades (semver level, direct or transitive, duplicates), plus the security signals a diff view hides (same version with a new integrity, tarballs from a new host or for another package, new install scripts, duplicate JSON keys)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/lockdiff"
+publish = false
+keywords = ["lockfile", "npm", "package-lock", "supply-chain", "no_std"]
+categories = ["development-tools", "parser-implementations", "no-std"]
+
+# lockdiff reuses engines of this workspace (strict JSON, WHATWG URL, node-semver
+# ordering and ranges) and nothing from outside it; scripts/hygiene.sh enforces
+# exactly that for crates marked `bundle`.
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+jsonguard = { path = "../jsonguard", version = "=0.1.0", default-features = false }
+urlguard = { path = "../urlguard", version = "=0.1.0", default-features = false }
+verdiff = { path = "../verdiff", version = "=0.1.0", default-features = false }
+semverreq = { path = "../semverreq", version = "=0.1.0", default-features = false }
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "lockdiff"
+required-features = ["std"]
