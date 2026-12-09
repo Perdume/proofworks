@@ -126,7 +126,7 @@ pub fn outcome_for(id: &str, name: Option<&str>, value: &Value) -> Outcome {
                 .jobs
                 .iter()
                 .map(|j| {
-                    let (n, ok) = job_display_name(id, name, &j.values);
+                    let (n, ok) = job_display_name(id, name, &j.values, j.named);
                     exact &= ok;
                     n
                 })
@@ -142,12 +142,15 @@ pub fn outcome_for(id: &str, name: Option<&str>, value: &Value) -> Outcome {
 /// (simple `matrix.key[.sub]` references only; the bool says whether the
 /// result is exact); one that does not gets the values appended like the
 /// default.
-pub fn job_display_name(id: &str, name: Option<&str>, values: &[(String, Value)]) -> (String, bool) {
+/// `named` is [`matrix::Job::named`]: how many leading values the default
+/// name shows.
+pub fn job_display_name(id: &str, name: Option<&str>, values: &[(String, Value)], named: usize) -> (String, bool) {
+    let shown = &values[..named.min(values.len())];
     let Some(name) = name else {
-        return (matrix::default_name(id, values), true);
+        return (matrix::default_name(id, shown), true);
     };
     if !is_expression(name) {
-        return (matrix::default_name(name, values), true);
+        return (matrix::default_name(name, shown), true);
     }
     let ctx = Value::Object(values.to_vec());
     let mut out = String::new();
@@ -180,9 +183,9 @@ pub fn job_display_name(id: &str, name: Option<&str>, values: &[(String, Value)]
     }
     out.push_str(rest);
     if !uses_matrix {
-        return (matrix::default_name(&out, values), exact);
+        return (matrix::default_name(&out, shown), exact);
     }
-    (out, exact)
+    (matrix::truncate_name(out), exact)
 }
 
 /// `matrix.a`, `matrix.a.b`, `matrix['a']` against the matrix context.
