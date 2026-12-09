@@ -2,6 +2,10 @@
 //! under the 1.2 core schema. Checked against every case of the official
 //! yaml-test-suite (`data-2022-01-17`). No dependencies, `no_std` + `alloc`.
 //!
+//! [`readers`] models what 13 widely used YAML readers (PyYAML, Psych,
+//! SnakeYAML, go-yaml, kubectl, Docker Compose, js-yaml, GitHub Actions, ...)
+//! make of a stream, and where they disagree.
+//!
 //! ```
 //! use yamlguard::{parse_events, to_test_events};
 //!
@@ -61,6 +65,7 @@ pub fn parse_events_bytes(bytes: &[u8]) -> Result<Vec<Event>> {
 
 mod compose;
 pub mod json;
+pub mod readers;
 
 pub use compose::{Document, Node, NodeId, NodeKind, load, load_with_limits};
 pub use json::{CoreValue, resolve_scalar};

@@ -344,6 +344,34 @@ fn classify(name: &[u8]) -> Option<Name> {
 }
 
 /// Code rather than a literal: type names, attribute paths, calls.
+/// A word that describes the field instead of filling it, as in docs and
+/// schemas: `password: required`, `token: N/A`, `secret: TBD.`
+fn is_status(v: &[u8]) -> bool {
+    const WORDS: [&[u8]; 16] = [
+        b"required",
+        b"optional",
+        b"none",
+        b"n/a",
+        b"na",
+        b"tbd",
+        b"todo",
+        b"unset",
+        b"notset",
+        b"not set",
+        b"empty",
+        b"blank",
+        b"hidden",
+        b"masked",
+        b"unknown",
+        b"omitted",
+    ];
+    let mut v = v;
+    while let [rest @ .., b'.'] = v {
+        v = rest;
+    }
+    WORDS.iter().any(|w| v.eq_ignore_ascii_case(w))
+}
+
 fn is_code(v: &[u8]) -> bool {
     const TYPES: [&[u8]; 22] = [
         b"str",
@@ -531,7 +559,7 @@ fn assignment(b: &[u8], s: usize, e: usize, out: &mut Vec<Cand>) {
         vs += 7;
         v = &v[7..];
     }
-    if is_reference(v) || (!quoted && is_code(v)) || v.contains(&b'\n') {
+    if is_reference(v) || (!quoted && is_code(v)) || is_status(v) || v.contains(&b'\n') {
         return;
     }
     let kind = match class {
