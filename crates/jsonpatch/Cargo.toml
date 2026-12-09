@@ -1,0 +1,21 @@
+[package]
+name = "jsonpatch"
+version = "0.1.0"
+description = "Zero-dependency RFC 6902 JSON Patch engine with RFC 6901 JSON Pointer over a self-contained JSON parser; passes the official json-patch-tests suite, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["json-patch", "rfc6902", "json-pointer", "rfc6901", "no_std"]
+categories = ["parser-implementations", "no-std", "data-structures"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "jsonpatch"
+required-features = ["std"]
