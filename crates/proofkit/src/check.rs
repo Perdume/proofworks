@@ -531,9 +531,11 @@ fn version(input: &[u8]) -> Result<Report, String> {
 
 /// The longest address the readers are run on. SMTP carries 256 octets of
 /// address (RFC 5321 section 4.5.3.1.3); a header mailbox with a display name
-/// and comments is longer, and none that a person wrote comes near this. The
-/// engine goes one level down for every nested comment and for every colon,
-/// so the length is also what keeps a value from exhausting the stack.
+/// and comments is longer, and none that a person wrote comes near this.
+/// Past it the libraries have limits of their own that the models do not
+/// carry (Django stops at 320 characters), so a longer value is reported as
+/// not checked. The engine needs no limit for its own sake: it reads
+/// comments and groups nested to any depth without a call for each.
 pub(crate) const EMAIL_MAX_BYTES: usize = 1024;
 
 /// A library as a row of the table names it, and as a finding does.
@@ -654,7 +656,24 @@ fn email(input: &[u8]) -> Result<Report, String> {
         report.push(Finding { rule: format!("email/{}", hazard.kind.name()), severity, message: format!("{} (byte {})", hazard.kind.describe(), hazard.at), line: None });
     }
     if !left_out.is_empty() {
-        report.push(finding("email", "ReaderNotModelled", Some(format!("{} was not compared: its model covers {}", names(&left_out), left_out[0].scope().unwrap_or("other input")))));
+        // Each reader with what its own model covers: two readers are left
+        // out for different reasons more often than for the same one.
+        let mut by_scope: Vec<(&str, Vec<emailguard::models::Model>)> = Vec::new();
+        for &model in &left_out {
+            let scope = model.scope().unwrap_or("other input");
+            match by_scope.iter_mut().find(|(known, _)| *known == scope) {
+                Some((_, models)) => models.push(model),
+                None => by_scope.push((scope, vec![model])),
+            }
+        }
+        let said: Vec<String> = by_scope
+            .iter()
+            .map(|(scope, models)| match models.len() {
+                1 => format!("{} was not compared: its model covers {scope}", names(models)),
+                _ => format!("{} were not compared: their models cover {scope}", names(models)),
+            })
+            .collect();
+        report.push(finding("email", "ReaderNotModelled", Some(said.join("; "))));
     }
 
     let compared = accepting + rejecting;
@@ -810,6 +829,13 @@ mod tests {
         assert_eq!(rules_of(&report), ["email/punycode", "email/reader-not-modelled"]);
         assert!(report.summary.starts_with("The eleven libraries compared accept"));
         assert!(report.readings.iter().any(|r| r.reader == "Python email-validator" && r.result.starts_with("not compared")));
+        assert!(report.findings[1].message.ends_with("email-validator was not compared: its model covers ASCII inputs without \"xn--\" (Unicode input goes through NFC and IDNA 2008)"), "{}", report.findings[1].message);
+        // Readers left out for different reasons: each with what its own model covers.
+        let report = run("email", &format!("{}x{}é@example.com", "(".repeat(101), ")".repeat(101)));
+        let said = &report.findings.iter().find(|finding| finding.rule == "email/reader-not-modelled").expect("three readers are left out").message;
+        assert!(said.contains("were not compared: their models cover comments and groups nested at most 100 deep"), "{said}");
+        assert!(said.contains("; email-validator was not compared: its model covers ASCII inputs"), "{said}");
+        assert_eq!(report.readings.iter().filter(|r| r.result.starts_with("not compared")).count(), 3);
         let report = run("email", "é@example.com");
         assert!(report.readings.iter().any(|r| r.result == "a valid Mailbox only with SMTPUTF8 (RFC 6531)"));
         assert!(report.readings.iter().any(|r| r.result == "an addr-spec, only with UTF-8 headers (RFC 6532)"));

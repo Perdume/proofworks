@@ -32,8 +32,9 @@ pub struct Found {
     /// The engine's code for the reason (`crc32`, `placeholder`, `format`).
     pub code: &'static str,
     /// The engine's partial mask of the value: the public prefix and the
-    /// last four characters of a long token, the header of a JWT, the BEGIN
-    /// and END lines of a private key, nothing of a password.
+    /// last four characters of a long token, the header of a JWT, a BEGIN
+    /// and an END line written from the label of a private key, nothing of
+    /// a password.
     pub preview: String,
 }
 
@@ -195,6 +196,7 @@ pub fn reason(kind: Kind, verdict: Verdict, code: &str) -> &'static str {
         (Unverifiable, "one-edit") => "the checksum fails and changing one character makes it hold: a real token with a typo is easily repaired, so it counts as a secret",
         (Unverifiable, "truncated") if key => "a private key without its END line: part of a key can be enough to do harm",
         (Unverifiable, "truncated") => "a token cut short after its thirty random characters: what is missing is their checksum, which anyone can compute",
+        (Unverifiable, "format") if kind == Kind::Pypi => "one of many starts of a PyPI token in a single run of characters: it was not read to its end, so it counts as a secret",
         (Unverifiable, "format") => "the form of a secret of this kind, with nothing in it that can be verified offline",
         (Unverifiable, "jwt") => "a well-formed JWT: its signature cannot be verified offline",
         (Unverifiable, "macaroon") => "a PyPI token whose macaroon parses to its end: its signature cannot be verified offline",
@@ -350,6 +352,7 @@ mod tests {
             (Verdict::Unverifiable, "truncated", Kind::Github),
             (Verdict::Unverifiable, "truncated", Kind::PrivateKey),
             (Verdict::Unverifiable, "format", Kind::Slack),
+            (Verdict::Unverifiable, "format", Kind::Pypi),
             (Verdict::Unverifiable, "jwt", Kind::Jwt),
             (Verdict::Unverifiable, "macaroon", Kind::Pypi),
             (Verdict::Unverifiable, "near-key-id", Kind::AwsSecret),

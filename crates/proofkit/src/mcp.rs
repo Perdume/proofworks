@@ -81,7 +81,7 @@ pub const DEFAULT_LIMIT: usize = 100;
 /// What a client may add to the model's instructions: when these tools are
 /// the right thing to reach for.
 pub const INSTRUCTIONS: &str = "proofkit answers one question from recorded behaviour of real parsers, not from memory: do the programs that read this input read the same thing? \
-Use check_value when one component validates a value and another one uses it: a URL before a fetch, a host or IP address against an allow-list, a cookie or Content-Type header behind a proxy, base64 or hex under a signature, a number at a limit, JSON passed between services. \
+Use check_value when one component validates a value and another one uses it: a URL before a fetch, a host or IP address against an allow-list, a cookie or Content-Type header behind a proxy, base64 or hex under a signature, a number at a limit, JSON passed between services, an email address that one library validates and another sends to. \
 Use scan_files on a repository, and scan_text on file content you are about to write, for Dockerfile, .env, Terraform, TOML, JSON, CSV and git config files. \
 A finding names a rule; explain_rule says what the rule means. canonical_form gives the spelling every reader agrees on. \
 A clean result says that the listed readers agree. It does not say the input is valid or safe for a reader that is not listed. \
@@ -191,7 +191,7 @@ const SEVERITY_SCHEMA: &str = r#"{"type":"string","enum":["low","medium","high"]
 fn check_value() -> Tool {
     let input = format!(
         r#"{{"type":"object","properties":{{
-            "kind":{{"type":"string","enum":[{kinds}],"description":"What the value is. url: an absolute URL. ip: a host string that may be an IP address. domain: a host name with non-ASCII or unusual characters. query: a query string, without the '?'. cookie: the value of a Cookie request header. content-type: the value of a Content-Type header. data-url: a data: URL. base64, hex, percent: encoded text. int, float: a number as text. json: a JSON document. image: a container image reference. version: a version string."}},
+            "kind":{{"type":"string","enum":[{kinds}],"description":"What the value is. url: an absolute URL. ip: a host string that may be an IP address. domain: a host name with non-ASCII or unusual characters. query: a query string, without the '?'. cookie: the value of a Cookie request header. content-type: the value of a Content-Type header. data-url: a data: URL. base64, hex, percent: encoded text. int, float: a number as text. json: a JSON document. image: a container image reference. version: a version string. email: one email address, as a sign-up form or a mail header gives it."}},
             "value":{{"type":"string","maxLength":{MAX_VALUE_CHARS},"description":"The value exactly as the program receives it: no quotes around it, no shell escaping."}}
         }},"required":["kind","value"],"additionalProperties":false}}"#,
         kinds = quoted(check::KINDS.iter().map(|kind| kind.name)),
@@ -210,7 +210,7 @@ fn check_value() -> Tool {
     Tool::new(
         "check_value",
         "Check how parsers read a value",
-        "How real parsers read one value, and whether they disagree. Call this instead of reasoning from memory when code validates a value with one parser and uses it with another: an allow-list for URLs or hosts (SSRF, open redirect), a signature or token check over base64 or hex, a numeric limit, cookies or a Content-Type header behind a proxy, JSON passed between services, an image reference or a version compared across tools. \
+        "How real parsers read one value, and whether they disagree. Call this instead of reasoning from memory when code validates a value with one parser and uses it with another: an allow-list for URLs or hosts (SSRF, open redirect), a signature or token check over base64 or hex, a numeric limit, cookies or a Content-Type header behind a proxy, JSON passed between services, an image reference or a version compared across tools, an email address that one library validates and another sends to. \
          Returns what each reader reads, findings with rule ids and what they mean, and the spelling every reader agrees on when there is one. \
          verdict: consistent (the readers agree), divergent (they read different things, or some accept what others reject), rejected (not valid input of this kind), not-checked (the readers may accept it and it is beyond what the engine reads, such as JSON nested deeper than 128 levels: nothing was compared, so do not treat it as safe).",
         &input,

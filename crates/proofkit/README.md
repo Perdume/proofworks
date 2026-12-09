@@ -616,7 +616,14 @@ The first line of that text is the key AWS prints in its documentation, and the 
 
 `mask_secrets` has three modes. `partial`, the default, writes that preview and nothing of a password; `full` writes the kind, `[DB_PASSWORD]`; `token` adds a number, `[DB_PASSWORD_1]`, the same number wherever the same value stood, so a masked log still shows which lines share a credential. `only` narrows either tool to some kinds, and the answer then says that it looked for nothing else.
 
-Two limits to keep in mind. The engine finds the forms it knows, and a secret in another form stays where it is: a clean answer says which kinds it covers, never that the text is safe. And to call either tool, the text has to be in the assistant's hands already; for files that the assistant should not read at all, run the check outside it.
+The text can be whatever a secret ends up in. A private key is the same key in the added lines of a diff, in quoted mail and in a log whose lines start with a time, a line number or the name a log tool gives them (`docker compose logs`, `kubectl logs --prefix`, `journalctl`), and a key that stops before its END line is hidden as far as it goes. `invalid` is a verdict on that string and not on what stands inside it: a token pasted between the lines of an example key block, or the value after a name such as `pypi-upload-token=`, is reported with the verdict it has alone.
+
+Limits to keep in mind:
+
+- The engine finds the forms it knows, and a secret in another form stays where it is: a clean answer says which kinds it covers, never that the text is safe. A token glued to a word before it (`tokenghp_…`) is one of the forms it does not find.
+- What the engine takes for a placeholder or an example is `invalid`: listed in the answer, and left in the text unless `mask_invalid` is set. A real password that holds a word of documentation (`example`, `dummy`, `your-`) is taken for a placeholder, and a real key with a character changed in copying no longer passes its check. When a text must not carry even those, set `mask_invalid`.
+- It finds what tools and people write by accident. It is no defence against someone who hides a secret on purpose (encoded, split across lines).
+- To call either tool, the text has to be in the assistant's hands already; for files that the assistant should not read at all, run the check outside it.
 
 ### What the server can touch
 
