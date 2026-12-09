@@ -35,6 +35,7 @@ fn main() {
         },
         structured_moves: env("GROUP_MOVES", 0.0) as u64,
         coset_work: env("COSET_WORK", 0.0) as u64,
+        cphf_work: env("CPHF", 3e7) as u64,
     };
     let po = ParOptions { threads, time_limit: Some(Duration::from_secs_f64(secs)), epoch_moves: env("EPOCH", 2e6) as u64 };
     let mut log = Vec::new();
