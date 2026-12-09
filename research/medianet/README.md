@@ -23,6 +23,14 @@ Search, proof and benchmark tooling behind `crates/medianet`. Results: [RESULTS.
 | `search/multistart.sh` | random tableau starts, each followed by a short `resynth.py` run |
 | `search/resynth2.py` | `resynth.py` with window seeds weighted by observability don't-care share, windows up to 18 ops / 16 inputs, and plateau moves (a window re-synthesised at its own size with random solver phases) with restarts from the best program; found sel7x7 250 -> 244 -> 240 |
 | `search/multistart2.sh` | random tableau starts, each followed by a `resynth2.py` run |
+| `search/carebits.cpp` | bit-parallel care-set backend (C++, loaded through ctypes): every 0-1 vector of weight k-1 or k packed 64 per word, program evaluation, window patterns with observability don't-cares, per-op observability and global resubstitution candidates, in cache-sized blocks on several threads. median25's 10,400,600 care vectors: full evaluation 0.11 s, one window 0.02-0.07 s (OP-08) |
+| `search/resynth3.py` | `resynth2.py` on `carebits.cpp`, for programs whose care set numpy cannot handle (median25); adds annealing acceptance (`ANNEAL=T`), windows with more outputs (`MAXOUT`), and global resubstitution moves (`RESUB=p`: an op replaced by an existing value or an AND/OR of two existing values anywhere outside its fan-out cone, when they agree on every vector where the op is observable) |
+| `search/synth2.py` | window synthesis with the pruning rules of `exact/maj_cnf.py` (no dead gates, distinct values), exact gate counts, optional DIMACS dump for kissat |
+| `search/suffix_probe.py` | exact synthesis on the last L ops of a program (one output, so the cut patterns are the whole specification); `DUMP=DIR` writes the CNFs |
+| `search/multistart9.sh` | median9 multi-start: distinct 30-op compare-exchange networks from `selhunt.cpp`, each followed by a short `resynth3.py` run |
+| `search/cgp.cpp` | Cartesian genetic programming over AND/OR programs with free fan-out and neutral drift, ~2 million evaluations per second for n = 9 (OP-08 calibration: does not get a 32-op median9 to 30) |
+| `exact/cegis.py` | counterexample-guided exact synthesis for MAJ_n (incremental CaDiCaL, care rows added on demand); UNSAT on a subset of rows is UNSAT on all |
+| `search/logs/op08/` | logs of the OP-08 runs (median9, median25) |
 | `tools/reorder.py` | reorders a kernel's ops by greedy list scheduling to lower register pressure, re-verifies it (the 240-op `sel7x7` lost 4.5% on AVX2 `f32` before this) |
 | `search/logs/op02/` | logs of the OP-02 search runs (seed, windows tried, plateau moves, time) |
 | `bench/ab_kernels.py` | two kernel directories built into two copies of the C ABI shim and timed in one process, interleaved, outputs compared first (no OpenCV needed) |

@@ -53,7 +53,9 @@ Two strategies, chosen by `Method::Auto`:
 
 `Method::Direct` runs one median network per window instead: `median9` (30 ops, OpenCV's
 3x3 network) or `median25` (146 ops, OpenCV's 5x5 network); the best known 49-input median
-network costs 410. Each column sort is reused by the k windows that contain that column,
+network costs 410. A search for smaller programs that read values more than once (OP-08,
+`research/medianet/RESULTS.md` 3.2) found none; the last 10 ops of `median25` are proved
+minimal for the values they read. Each column sort is reused by the k windows that contain that column,
 the arrangement of classic FPGA median filters (J. L. Smith, *Implementing Median Filters
 in XC4000E FPGAs*, Xilinx Xcell 23, 1996).
 
