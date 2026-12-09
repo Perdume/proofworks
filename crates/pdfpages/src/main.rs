@@ -4,6 +4,7 @@ use pdfpages::{Doc, Fit, Image, ImageOpts, Obj, Orient, Paper};
 use std::io::Write;
 use std::process::exit;
 
+#[rustfmt::skip] // a byte-for-byte copy of scripts/cli_std.rs (scripts/cli-sync.sh)
 #[path = "cli_std.rs"]
 mod cli;
 
