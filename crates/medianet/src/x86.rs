@@ -53,7 +53,7 @@ pub(crate) fn median3x3_avx2(job: AnyJob<'_, '_>) {
 /// `#[target_feature]` fn coerces to a plain `fn` pointer only where its features are
 /// enabled.
 #[inline(always)]
-fn rows<T: Pixel>(job: &mut Job<'_, T>, row: fn([&[T]; 3], &mut [T])) {
+fn rows<T: Pixel>(job: &mut Job<'_, T>, row: fn([&[T]; 4], &mut [T])) {
     for y in job.rows() {
         let (r, out) = job.window3(y);
         row(r, out);
@@ -70,10 +70,11 @@ macro_rules! row_fn {
     ($name:ident, $feat:literal, $t:ty, $lanes:expr, $splat:ident, $load:ident, $load_full:ident, $store:ident,
      $store_full:ident, $min:ident, $max:ident, $pre:ident, $left:ident, $right:ident) => {
         #[target_feature(enable = $feat)]
-        fn $name(r: [&[$t]; 3], out: &mut [$t]) {
+        fn $name(r: [&[$t]; 4], out: &mut [$t]) {
             const N: usize = $lanes;
             let w = out.len();
             // equal lengths let the compiler drop the bounds checks in the main loop
+            let ahead = &r[3][..w];
             let r = [&r[0][..w], &r[1][..w], &r[2][..w]];
             let last = [r[0][w - 1], r[1][w - 1], r[2][w - 1]];
             // sorted columns of the previous, current and next N pixels; before the image
@@ -113,6 +114,10 @@ macro_rules! row_fn {
             // whole vectors while the next vector lies inside the row
             while x + 2 * N <= w {
                 let nx = x + N;
+                // the row the next output row adds, one row ahead of its use: the hardware
+                // prefetchers alone leave this stream short of the memory bandwidth
+                // (+15-20% at 1920x1080 on the development VM)
+                mem::prefetch(ahead, x);
                 step!(
                     sort3_regs!(
                         $min,

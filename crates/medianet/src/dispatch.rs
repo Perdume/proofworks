@@ -164,6 +164,16 @@ pub(crate) mod mem {
         unsafe { _mm512_mask_storeu_epi8(d.as_mut_ptr().cast(), k, v) }
     }
 
+    /// Hint the cache line holding `s[at]` into L1 (no-op if `at` is out of bounds).
+    #[inline]
+    pub(crate) fn prefetch<T: Pixel>(s: &[T], at: usize) {
+        if let Some(p) = s.get(at) {
+            // SAFETY: PREFETCHT0 (SSE, part of the x86-64 baseline) never faults and has no
+            // architectural effect; the address comes from a valid reference.
+            unsafe { _mm_prefetch::<_MM_HINT_T0>((p as *const T).cast()) }
+        }
+    }
+
     #[target_feature(enable = "avx2")]
     #[inline]
     pub(crate) fn load_256<T: Pixel>(s: &[T]) -> __m256i {

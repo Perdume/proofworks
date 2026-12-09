@@ -122,13 +122,15 @@ impl<'a, T: Pixel> Job<'a, T> {
         self.size == KernelSize::K3 && self.method == Method::Separable
     }
 
-    /// Source rows `y - 1`, `y`, `y + 1` (clamped to the image, i.e. replicated borders)
-    /// and output row `y`, each `width` pixels long.
+    /// Source rows `y - 1`, `y`, `y + 1` (clamped to the image, i.e. replicated borders),
+    /// the row after them (`y + 2`, clamped; the next output row's new input, for
+    /// prefetching) and output row `y`, each `width` pixels long.
     #[allow(dead_code)]
-    pub(crate) fn window3(&mut self, y: usize) -> ([&[T]; 3], &mut [T]) {
+    pub(crate) fn window3(&mut self, y: usize) -> ([&[T]; 4], &mut [T]) {
         let w = self.width;
+        let last = self.height - 1;
         let row = |sy: usize| &self.src[sy * self.src_stride..sy * self.src_stride + w];
-        let r = [row(y.saturating_sub(1)), row(y), row((y + 1).min(self.height - 1))];
+        let r = [row(y.saturating_sub(1)), row(y), row((y + 1).min(last)), row((y + 2).min(last))];
         let base = (y - self.y_begin) * self.dst_stride;
         (r, &mut self.dst[base..base + w])
     }
