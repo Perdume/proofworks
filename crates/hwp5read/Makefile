@@ -7,7 +7,8 @@
 #   wasm       the library builds for wasm32-unknown-unknown without std
 #   test       cargo test --release:
 #              - synthetic: documents written record by record from the format
-#                description (tests/common) read back block by block: runs, alignment,
+#                description (tests/common) read back block by block: runs (underline
+#                and strikeout off when the line shape is 15, as 한글 writes), alignment,
 #                styles, outline numbering 1. 가. 나., bullets, numbering with start
 #                and shape, paragraphs split around tables, merged cells, captions,
 #                nested tables, headers/footers, footnotes/endnotes, pictures, text
