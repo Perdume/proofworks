@@ -78,7 +78,8 @@ qed
 그래프 증명기가 증명하는 콜라츠 맵(C) 정리 43건은 전부 Lean에서 콜라츠 함수의 정의로부터 다시 증명했다
 (core Lean만, 공리 `propext, Classical.choice, Quot.sound`). `6`·`12 (mod 16)`은 손으로 쓴
 [lean/Srscert/Mod16.lean](../../lean/Srscert/Mod16.lean), 나머지는 `research/collatz/srs/lean_gen.py`가
-`graph-claims.txt`에서 생성한 [lean/Srscert/Avoid.lean](../../lean/Srscert/Avoid.lean). 루트에서 `make lean`.
+`graph-claims.txt`에서 생성한 [lean/Srscert/Avoid.lean](../../lean/Srscert/Avoid.lean). S 맵 정리 2건은
+[lean/Srscert/SMap.lean](../../lean/Srscert/SMap.lean). 루트에서 `make lean`.
 
 ## 한계
 

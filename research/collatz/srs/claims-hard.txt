@@ -1,0 +1,7 @@
+avoid 3 5 7
+avoid 3 1
+avoid 3 5
+avoid 3 7
+avoid 3 0
+S-minus ffD>0D
+S-minus tfD>D
