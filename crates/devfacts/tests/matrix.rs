@@ -9,8 +9,11 @@
 //!   covarr at all (enumerate every valid row, collect the coverable t-way
 //!   combinations, look each one up in the table);
 //! - both modes are compared with the `covarr gen` / `covarr check` command
-//!   line on the same models (byte-identical tables, identical counts), and
-//!   unconstrained tables pass `covarr verify` as certificates.
+//!   line on the same models (byte-identical tables, identical counts; rows
+//!   that break a constraint do not count toward coverage here, so `missing`
+//!   is compared with `covarr check` on the table without them), and
+//!   unconstrained tables pass `covarr verify` and covarr's Python
+//!   `verify_ca.py` as certificates.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -444,7 +447,8 @@ fn check_reports_missing_invalid_and_incomplete_rows() {
             "limit": 3}"#,
     );
     assert_eq!(json::get(&out, "verified"), Some(&Json::Bool(false)));
-    assert_eq!((cov(&out, "required"), cov(&out, "missing"), cov(&out, "excluded_by_constraints")), (19, 14, 2));
+    // Only row 0 counts: row 1 cannot run, row 2 is incomplete.
+    assert_eq!((cov(&out, "required"), cov(&out, "missing"), cov(&out, "excluded_by_constraints")), (19, 16, 2));
     assert_eq!(arr_of(&out, "missing").len(), 3);
     assert_eq!(json::to_string(&arr_of(&out, "missing")[0]), r#"{"Browser":"Chrome","OS":"macOS"}"#);
     let invalid = arr_of(&out, "invalid_rows");
@@ -592,6 +596,7 @@ fn check_matches_brute_force_on_random_models() {
             let full: Vec<usize> = r.iter().map(|x| x.unwrap()).collect();
             if !rules.iter().all(|f| f(&full)) {
                 invalid.push(i as u64);
+                continue;
             }
             for s in &subsets {
                 covered.insert((s.clone(), s.iter().map(|&c| full[c]).collect::<Vec<_>>()));
@@ -642,6 +647,7 @@ fn check_matches_brute_force_on_random_models() {
         checked += 1;
     }
     assert!(checked >= 100, "only {checked} satisfiable cases");
+    println!("oracle: test_matrix check equals brute-force enumeration of every valid row on {checked} random constrained models (required, missing list, excluded, invalid and incomplete rows, lower bound), and generate keeps those rows and closes the gaps");
 }
 
 // ---------------------------------------------------------------------------
@@ -775,6 +781,10 @@ fn generate_matches_covarr_gen() {
     let seeds = "Type\tSize\tFile system\nMirror\t10\tFAT\nRAID-5\t\tNTFS\n";
     let out = ok(&gen_args(PICT_DISK, 2, 200_000, &format!(r#", "existing_rows": {}"#, tsv_to_rows_json(seeds))));
     assert_eq!(tsv_of(&out), cli_gen(PICT_DISK, 2, 200_000, Some(seeds)));
+    println!(
+        "oracle: test_matrix generate equals `covarr gen` byte for byte on {} models (PICT disk, covarr doc model, uniform t=2..3, covarr's constrained benchmark models) and with seed rows",
+        models.len()
+    );
 }
 
 #[test]
@@ -797,6 +807,7 @@ fn unconstrained_tables_pass_covarr_verify_as_certificates() {
             assert!(py.status.success(), "verify_ca.py: {}{}", String::from_utf8_lossy(&py.stdout), String::from_utf8_lossy(&py.stderr));
         }
     }
+    println!("oracle: test_matrix tables for t=2..4 pass `covarr verify` and covarr's independent Python verify_ca.py as certificates");
 }
 
 /// `covarr check` prints
@@ -846,16 +857,32 @@ fn check_matches_covarr_check() {
     cases.push((PICT_DISK.into(), bad.into(), 2));
     assert!(cases.len() >= 10);
     for (model, table, t) in &cases {
-        let (cli, cli_ok) = cli_check(model, table, *t);
+        let (mut cli, cli_ok) = cli_check(model, table, *t);
         let out = ok(&json::parse(&format!(
             r#"{{"mode": "check", "model": {}, "strength": {t}, "existing_rows": {}}}"#,
             json_str(model),
             tsv_to_rows_json(table)
         ))
         .unwrap());
+        let invalid: BTreeSet<u64> = arr_of(&out, "invalid_rows").iter().map(|r| u64_of(r, "index")).collect();
+        if !invalid.is_empty() {
+            // covarr check counts rows that break a constraint; this tool
+            // does not, so compare `missing` with the table without them.
+            let mut lines = table.lines().filter(|l| !l.trim().is_empty());
+            let mut kept = format!("{}\n", lines.next().unwrap());
+            for (i, l) in lines.enumerate() {
+                if !invalid.contains(&(i as u64)) {
+                    kept.push_str(l);
+                    kept.push('\n');
+                }
+            }
+            let (valid_only, _) = cli_check(model, &kept, *t);
+            assert_eq!(valid_only["invalid"], 0);
+            cli.insert("missing", valid_only["missing"]);
+        }
         let ours = BTreeMap::from([
             ("rows", u64_of(&out, "row_count")),
-            ("invalid", arr_of(&out, "invalid_rows").len() as u64),
+            ("invalid", invalid.len() as u64),
             ("incomplete", arr_of(&out, "incomplete_rows").len() as u64),
             ("missing", cov(&out, "missing")),
             ("required", cov(&out, "required")),
@@ -865,6 +892,7 @@ fn check_matches_covarr_check() {
         assert_eq!(ours, cli, "t={t}\n{table}");
         assert_eq!(json::get(&out, "verified"), Some(&Json::Bool(cli_ok)));
     }
+    println!("oracle: test_matrix check equals `covarr check` on {} tables (covarr's benchmark tables, cut, truncated, at a higher strength, with invalid rows)", cases.len());
 }
 
 #[test]

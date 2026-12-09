@@ -51,7 +51,7 @@ mode=generate returns a small table in which every combination of values of ever
 parameters appears in some row, every row satisfies the constraints, and existing_rows (if given) are kept \
 as the first rows with the fewest rows found added after them. mode=check audits existing_rows: the \
 combinations they miss (each one an object you can pass back as a partial existing row), the rows that break \
-a constraint, and a lower bound on the rows any complete table needs.\n\
+a constraint (they test nothing, so they do not count), and a lower bound on the rows any complete table needs.\n\
 Describe the parameters either as PICT model text in `model` (`Browser: Chrome, Firefox, Safari` per line, \
 `~Value` for an invalid value, `{A, B, C} @ 3` for a stronger sub-model, then constraints such as \
 `IF [OS] = \"Linux\" THEN [Browser] <> \"Safari\";`) or as `parameters` {name: [values]} plus `constraints` \
@@ -837,10 +837,13 @@ fn check(inp: &Input) -> Result<ToolResult, String> {
         }
         let v = violations(inp, row);
         if !v.is_empty() {
+            // A row that cannot run tests nothing: unlike `covarr check`,
+            // its combinations do not count, so `missing` is exactly what
+            // the valid rows leave open (what generate would add once the
+            // row is fixed or dropped).
             invalid.push(json::obj(vec![("index", json::n(i)), ("violates", json::strs(v))]));
+            continue;
         }
-        // As in `covarr check`: a row that breaks a constraint still counts
-        // toward coverage; it is reported in invalid_rows.
         complete.push(row);
     }
     let rc = recount(&prep, &m.levels(), &complete)?;
@@ -897,14 +900,18 @@ fn check(inp: &Input) -> Result<ToolResult, String> {
     } else {
         let mut parts = vec![format!("{} of {} required {t}-way value combinations are missing", rc.missing(), rc.required)];
         if !invalid.is_empty() {
-            parts.push(format!("{} a constraint", plural(invalid.len(), "row breaks", "rows break")));
+            parts.push(format!("{} a constraint and {} not counted", plural(invalid.len(), "row breaks", "rows break"), if invalid.len() == 1 { "is" } else { "are" }));
         }
         if !incomplete.is_empty() {
             parts.push(format!("{} not counted because {} values", plural(incomplete.len(), "row is", "rows are"), if incomplete.len() == 1 { "it lacks" } else { "they lack" }));
         }
         let mut s = format!("The {} do not pass: {}.", plural(n, "row", "rows"), parts.join("; "));
         if rc.missing() > 0 {
-            s.push_str(" Call again with mode=generate and the same existing_rows to add the fewest rows that close the gaps.");
+            s.push_str(if invalid.is_empty() {
+                " Call again with mode=generate and the same existing_rows to add the fewest rows that close the gaps."
+            } else {
+                " Fix or drop the rows in invalid_rows, then call mode=generate with the rest to add the fewest rows that close the gaps."
+            });
         }
         s
     };
