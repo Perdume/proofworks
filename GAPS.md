@@ -23,7 +23,7 @@
 | 1 | G1 | CI가 없다. "make verify 통과"는 전부 작업 컨테이너의 자체 보고이고, PR은 독립 실행 없이 자체 병합됐다 | 모든 크레이트 주장의 신뢰도 | 수정됨 (워크플로 추가) |
 | 2 | G2 | `verify-full`의 오라클 재검(oracle-drift)이 실패하지 못한다 | 31개 크레이트의 "오라클과 0 불일치" 주장이 고정 코퍼스로만 확인됨 | 스레드 |
 | 3 | G3 | covarr: 일반 파이프라인이 CA(4,13,2)에서 34행(정답 32), 32행은 시드 운에 기대는 별도 명령으로만 나온다. 기존 상한을 이긴 기록 0건 | 난제 축의 대표 결과가 비어 있음 | 스레드 |
-| 4 | G4 | 배포 경로가 없다: 전 크레이트 `publish = false`, 17개 이름이 crates.io에서 이미 점유, 바이너리 릴리스 없음 | 개발자가 실제로 가져다 쓸 수 없음 | 스레드 + 결정 필요 |
+| 4 | G4 | 배포 경로가 없다: 전 크레이트 `publish = false`, 17개 이름이 crates.io에서 이미 점유, 바이너리 릴리스 없음 | 개발자가 실제로 가져다 쓸 수 없음 | 준비 수정됨 (메타데이터·dry-run·릴리스 워크플로), 게시는 결정 필요 |
 | 5 | G5 | 작은 CLI들이 `--help`/`--version`을 모르고, 일부는 표준입력을 기다리며 멈춘다(`fnv --help`) | 첫 사용 경험 | 스레드 (proofkit과 조율) |
 | 6 | G6 | sortnet: n=29~32 깊이 13 네트워크 미발견(새 기록 0) | 난제 축 | 스레드 (장시간 탐색) |
 | 7 | G7 | medianet: 3x3 `u8`만 OpenCV보다 느리다(0.74배) | 성능 주장 중 유일한 열세 | 스레드 |
@@ -92,6 +92,19 @@ Torres-Jimenez 계열)에서 t=3~4, v=2~4 중간 k의 최선 상한 표를 만�
 결정 필요: crates.io 게시는 되돌릴 수 없으므로 이름 체계(예: 공통 접두사)와 게시 여부는 사용자가
 정한다. 스레드가 결정 없이 할 수 있는 일: 메타데이터 보강, `cargo publish --dry-run` 전수 통과,
 태그 푸시 시 linux/macOS/windows 바이너리를 만드는 릴리스 워크플로(게시 단계는 수동 승인).
+
+**준비 완료 (2026-12-09, [RELEASING.md](RELEASING.md))**
+
+- 56개 크레이트 전부 keywords·categories·`homepage` 보강, covarr의 crates.io 규칙 위반 키워드
+  (`combinatorial-testing`, 21자) 수정, k8squantity-ffi 경로 의존성에 `version` 추가.
+- 루트 `LICENSE-MIT`·`LICENSE-APACHE`(선언만 있고 본문이 없었다)와 크레이트별 링크.
+- `make publish-check`: 매니페스트 린트 + 잠금을 뺀 복사본에서 `cargo publish --dry-run --workspace`.
+  56개 전부 통과, 최대 압축본 tarsync 6.06 MiB(한도 10 MiB).
+- `.github/workflows/release.yml`: 태그 `v*` 푸시 시 5개 타깃(Linux x86_64/arm64 musl 정적,
+  macOS arm64/x86_64, Windows x86_64)에서 55개 바이너리 빌드·스모크 실행, 타깃별 압축 파일 +
+  `SHA256SUMS`로 **릴리스 초안** 생성(공개는 사람이 Publish).
+- 남은 결정: crates.io 게시 여부와 이름(점유 17개), G9의 중복 코덱 처리, 첫 태그(`v0.1.0`) 시점.
+  `publish = false` 잠금은 결정 전까지 유지.
 
 ### G5. CLI 사용성 (스레드, proofkit과 조율)
 

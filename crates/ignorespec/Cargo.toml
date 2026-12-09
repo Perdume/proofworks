@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/ignorespec"
 publish = false
+keywords = ["gitignore", "git", "glob", "ignore", "no_std"]
+categories = ["filesystem", "development-tools", "no-std"]
 
 [dependencies]
 

@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/hclguard"
 publish = false
+keywords = ["hcl", "terraform", "iac", "lint", "no_std"]
+categories = ["parser-implementations", "config", "no-std"]
 
 [dependencies]
 

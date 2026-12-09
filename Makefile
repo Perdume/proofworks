@@ -5,6 +5,8 @@
 #   make verify.<crate>  one crate's quick gate, e.g. `make verify.tarsync`
 #   make hygiene         zero external dependencies for every crate
 #   make list            crates that take part in the gate
+#   make publish-check   crates.io readiness: manifest lint + `cargo publish --dry-run`
+#                        of every crate (RELEASING.md)
 #
 # A crate takes part by shipping crates/<crate>/Makefile with `verify` and
 # `verify-full` targets. Those targets run from inside the crate directory.
@@ -12,7 +14,7 @@
 
 CRATES := $(sort $(patsubst crates/%/Makefile,%,$(wildcard crates/*/Makefile)))
 
-.PHONY: verify verify-full hygiene list toolchain
+.PHONY: verify verify-full hygiene list toolchain publish-check
 verify: $(CRATES:%=verify.%)
 verify-full: $(CRATES:%=verify-full.%)
 hygiene: $(CRATES:%=hygiene.%)
@@ -22,6 +24,9 @@ list:
 
 hygiene.%:
 	@scripts/hygiene.sh $*
+
+publish-check:
+	@python3 scripts/release.py check
 
 # Every crate gate except sortnet builds the library for wasm32. Without the
 # target installed that step fails with an opaque "can't find crate for `core`",
