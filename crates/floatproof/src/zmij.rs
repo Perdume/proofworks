@@ -336,6 +336,19 @@ mod tests {
         }
     }
 
+    /// zmij's write() takes the hundreds digit of |E| (0..=324) with
+    /// `(e * DIV100_SIG) >> 19` (DIV100_SIG = 2^19 / 100 + 1), or on Apple
+    /// targets with `umul128_hi64(e, 0x290000000000000)`. The Apple build is not
+    /// run (PROOF.md section 7), so both formulas are checked here.
+    #[test]
+    fn exponent_hundreds_digit_formulas() {
+        const DIV100_SIG: u32 = (1 << 19) / 100 + 1;
+        for e in 0u32..=400 {
+            assert_eq!((e * DIV100_SIG) >> 19, e / 100, "e={e}");
+            assert_eq!(((e as u128 * 0x290000000000000u128) >> 64) as u32, e / 100, "e={e}");
+        }
+    }
+
     #[test]
     fn known_pow10_entries() {
         // 10^0 = 2^127 exactly; 10^1 = 0xa000.. normalized.

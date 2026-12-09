@@ -12,12 +12,136 @@
 #   source = "where the previous bound is published"
 #   certificate = "catalog/records/CA_74_3_20_3.ca"
 #
-# Status (2026-12-08): no entries. Nothing covarr has produced so far is
-# smaller than a bound we could cite. Results that match the best published
-# size are kept in catalog/anchors and listed in bench/BENCH.md, not here:
+# Status (2026-12-09): 13 entries, all strength 2, every one below the best
+# known size in the living covering array table (chrispbsmolen/ca-tools,
+# table/ca_frame.csv and ca_table.csv fetched 2026-12-09; its baseline is
+# Colbourn's table of November 2024). Each was built from a published best
+# array by examples/extend2.rs (add a column chosen by tabu search, cover what
+# is left with extra rows, let the reducer delete rows; repeat), see
+# research/covarr/records/README.md section 8. Only the strongest entry per
+# size is listed: a CA(N; t, k, v) also gives every k' < k. For strength 3
+# and 4 nothing covarr produced is smaller (sections 1-7 of that README).
+# Results that match the best known size are kept in catalog/anchors:
 #   CA(15;2,13,3)  CAN = 15             (arXiv:2510.17596)
 #   CA(18;3,20,2)  CAN = 18             (arXiv:2510.17596)
-#   CA(45;3,14,3)  best known 45        (arXiv:2510.17596)
-#   CA(32;4,13,2)  CAN = 32             (arXiv:1711.10040; see catalog/anchors)
-# The best-known tables (Colbourn's CA tables) were not reachable from the
-# build environment, so instances beyond those papers are not compared.
+#   CA(45;3,14,3)  CAN = 45             (cited in arXiv:2510.17596)
+#   CA(32;4,13,2)  CAN = 32             (arXiv:1711.10040; plain `covarr ca`)
+#   CA(46;4,24,2), CA(50;4,25,2), CA(56;4,29,2)  best known (bounds.tsv)
+
+[[record]]
+t = 2
+k = 69
+v = 4
+n = 36
+previous = 37
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): simulated annealing (Torres-Jimenez) (table entry k=72)"
+certificate = "catalog/records/CA_36_2_69_4.ca"
+
+[[record]]
+t = 2
+k = 73
+v = 4
+n = 37
+previous = 38
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): simulated annealing (Torres-Jimenez) (table entry k=83)"
+certificate = "catalog/records/CA_37_2_73_4.ca"
+
+[[record]]
+t = 2
+k = 55
+v = 5
+n = 53
+previous = 54
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(55; 2, 55, 5): rows deleted one at a time, each followed by Nurmel (table entry k=55)"
+certificate = "catalog/records/CA_53_2_55_5.ca"
+
+[[record]]
+t = 2
+k = 57
+v = 5
+n = 54
+previous = 55
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Column extension of CA(55; 2, 55, 5) at fixed N by tabu search (Nurmela 2004) (table entry k=60)"
+certificate = "catalog/records/CA_54_2_57_5.ca"
+
+[[record]]
+t = 2
+k = 79
+v = 5
+n = 58
+previous = 59
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAx2PCA (table entry k=83)"
+certificate = "catalog/records/CA_58_2_79_5.ca"
+
+[[record]]
+t = 2
+k = 85
+v = 5
+n = 59
+previous = 60
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAx2PCA (table entry k=125)"
+certificate = "catalog/records/CA_59_2_85_5.ca"
+
+[[record]]
+t = 2
+k = 324
+v = 5
+n = 73
+previous = 75
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAxPCA (table entry k=440)"
+certificate = "catalog/records/CA_73_2_324_5.ca"
+
+[[record]]
+t = 2
+k = 330
+v = 5
+n = 74
+previous = 75
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAxPCA (table entry k=440)"
+certificate = "catalog/records/CA_74_2_330_5.ca"
+
+[[record]]
+t = 2
+k = 112
+v = 7
+n = 119
+previous = 121
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(124; 2, 128, 7): rows deleted one at a time, each followed by Nurm (table entry k=128)"
+certificate = "catalog/records/CA_119_2_112_7.ca"
+
+[[record]]
+t = 2
+k = 113
+v = 7
+n = 120
+previous = 121
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(124; 2, 128, 7): rows deleted one at a time, each followed by Nurm (table entry k=128)"
+certificate = "catalog/records/CA_120_2_113_7.ca"
+
+[[record]]
+t = 2
+k = 20
+v = 14
+n = 261
+previous = 272
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop TJ-SA (table entry k=20)"
+certificate = "catalog/records/CA_261_2_20_14.ca"
+
+[[record]]
+t = 2
+k = 22
+v = 18
+n = 426
+previous = 442
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): simulated annealing (Torres-Jimenez) (table entry k=22)"
+certificate = "catalog/records/CA_426_2_22_18.ca"
+
+[[record]]
+t = 2
+k = 23
+v = 18
+n = 464
+previous = 482
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop NCK (table entry k=23)"
+certificate = "catalog/records/CA_464_2_23_18.ca"
+
