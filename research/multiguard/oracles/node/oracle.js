@@ -84,6 +84,11 @@ function formidableView(ct, body) {
             fi.push([n, f.originalFilename, f.mimetype, fs.readFileSync(f.filepath)]);
             fs.unlinkSync(f.filepath);
           }
+        // formidable lists the files of one name in the order their writes finish, not
+        // in body order, so that order changes from run to run (FINDINGS.md MG-17).
+        // Record them sorted so the record is reproducible; rule N07 protects formidable.
+        const k = (f) => hx(f[0]) + ':' + hx(f[1]) + ':' + f[3].toString('hex');
+        fi.sort((a, b) => (k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0));
         resolve(mView(fl, fi));
       } catch (e) {
         resolve('E:' + short(e));
@@ -119,7 +124,7 @@ async function main() {
     const body = Buffer.from(bh, 'hex');
     let v, timer;
     try {
-      const timeout = new Promise((res) => { timer = setTimeout(() => res('E:hang'), 3000); });
+      const timeout = new Promise((res) => { timer = setTimeout(() => res('E:hang'), 1500); });
       v = await Promise.race([fn(ct, body), timeout]);
       clearTimeout(timer);
     } catch (e) {

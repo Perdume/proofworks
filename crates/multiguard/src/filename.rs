@@ -87,15 +87,11 @@ fn reserved(name: &str) -> bool {
     if eq("CON") || eq("PRN") || eq("AUX") || eq("NUL") || eq("CONIN$") || eq("CONOUT$") {
         return true;
     }
-    if b.len() == 4 && (b[..3].eq_ignore_ascii_case(b"COM") || b[..3].eq_ignore_ascii_case(b"LPT"))
-    {
+    if b.len() == 4 && (b[..3].eq_ignore_ascii_case(b"COM") || b[..3].eq_ignore_ascii_case(b"LPT")) {
         return b[3].is_ascii_digit();
     }
     // COM¹ COM² COM³ LPT¹ ... (superscript digits are device names too)
-    if stem.len() == 5
-        && stem.is_char_boundary(3)
-        && (stem[..3].eq_ignore_ascii_case("COM") || stem[..3].eq_ignore_ascii_case("LPT"))
-    {
+    if stem.len() == 5 && stem.is_char_boundary(3) && (stem[..3].eq_ignore_ascii_case("COM") || stem[..3].eq_ignore_ascii_case("LPT")) {
         return matches!(&stem[3..], "¹" | "²" | "³");
     }
     false
@@ -157,11 +153,7 @@ pub fn sanitize(f: &str) -> Option<String> {
         if is_control(c) || !printable(c) {
             continue;
         }
-        s.push(if matches!(c, ':' | '<' | '>' | '"' | '|' | '?' | '*') {
-            '_'
-        } else {
-            c
-        });
+        s.push(if matches!(c, ':' | '<' | '>' | '"' | '|' | '?' | '*') { '_' } else { c });
     }
     while s.ends_with(['.', ' ']) {
         s.pop();

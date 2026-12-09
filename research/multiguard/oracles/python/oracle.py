@@ -28,14 +28,19 @@ def short(e):
     return "".join(c if " " <= c <= "~" and c not in "|;\t" else "_" for c in s)
 
 
+def key(n):
+    """Sort key of a name; Werkzeug files a part without a name under None."""
+    return b"" if n is None else n.encode("utf-8", "surrogatepass")
+
+
 def m_view(fields, files):
     """fields: [(name, str)], files: [(name, filename, ctype, bytes)] -> M view text."""
     out = []
-    for name in sorted({n for n, _ in fields}, key=lambda n: n.encode("utf-8", "surrogatepass")):
+    for name in sorted({n for n, _ in fields}, key=key):
         for n, v in fields:
             if n == name:
                 out.append(f"n={h(n)};f=-;t=-;d={h(v)}")
-    for name in sorted({f[0] for f in files}, key=lambda n: n.encode("utf-8", "surrogatepass")):
+    for name in sorted({f[0] for f in files}, key=key):
         for n, fn, ct, data in files:
             if n == name:
                 out.append(f"n={h(n)};f={h(fn)};t={h(ct)};d={h(data)}")

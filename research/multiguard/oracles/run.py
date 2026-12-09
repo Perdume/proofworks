@@ -181,13 +181,10 @@ def norm(view):
 
 
 def digest(s):
-    """FNV-1a 64 of the normalized view (tests/common/view.rs computes the same)."""
+    """SHA-256 of the normalized view, 10 hex digits (tests/common/view.rs computes the same)."""
     if s == "E":
         return "E"
-    h = 0xCBF29CE484222325
-    for c in s.encode():
-        h = ((h ^ c) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
-    return f"{h:016x}"
+    return hashlib.sha256(s.encode()).hexdigest()[:10]
 
 
 def main():

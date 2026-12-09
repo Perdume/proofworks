@@ -20,10 +20,7 @@ pub(crate) fn find(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     let last_start = hay.len() - n;
     let mut i = from;
     while i <= last_start {
-        match hay[i..=last_start].iter().position(|&b| b == first) {
-            None => return None,
-            Some(k) => i += k,
-        }
+        i += hay[i..=last_start].iter().position(|&b| b == first)?;
         if &hay[i..i + n] == needle {
             return Some(i);
         }
@@ -116,18 +113,11 @@ pub(crate) fn boundary(ct: &[u8]) -> Result<Range<usize>, Rejection> {
                 return Err(rej(Rule::C02BoundaryMissing, ns, None));
             }
             let v = &ct[val.clone()];
-            if v.is_empty()
-                || v.len() > 70
-                || !v.iter().all(|&b| is_boundary_byte(b))
-                || v.iter().all(|&b| b == b'-')
-            {
+            if v.is_empty() || v.len() > 70 || !v.iter().all(|&b| is_boundary_byte(b)) || v.iter().all(|&b| b == b'-') {
                 return Err(rej(Rule::C03BoundarySyntax, val.start, None));
             }
             bound = Some(val);
-        } else if pname == b"charset"
-            && !seen_charset
-            && ct[val.clone()].eq_ignore_ascii_case(b"utf-8")
-        {
+        } else if pname == b"charset" && !seen_charset && ct[val.clone()].eq_ignore_ascii_case(b"utf-8") {
             seen_charset = true;
         } else {
             return Err(rej(Rule::C04ContentTypeParams, ns, None));
@@ -145,13 +135,16 @@ struct Disposition {
 
 /// Parses everything; framing problems end the pass, semantic findings are
 /// collected in body order.
-pub(crate) fn parse(
-    ct: &[u8],
-    body: &[u8],
-    findings: &mut Vec<Rejection>,
-) -> Result<Form, Rejection> {
+pub(crate) fn parse(ct: &[u8], body: &[u8], findings: &mut Vec<Rejection>) -> Result<Form, Rejection> {
     let br = boundary(ct)?;
     let b = &ct[br.clone()];
+    // formidable runs every parser whose keyword occurs anywhere in the Content-Type value.
+    for kw in [&b"json"[..], b"octet-stream", b"urlencoded"] {
+        if let Some(i) = b.windows(kw.len()).position(|w| w.eq_ignore_ascii_case(kw)) {
+            findings.push(rej(Rule::C05BoundaryKeyword, br.start + i, None));
+            break;
+        }
+    }
     let mut dash = Vec::with_capacity(b.len() + 2);
     dash.extend_from_slice(b"--");
     dash.extend_from_slice(b);
@@ -191,11 +184,8 @@ pub(crate) fn parse(
                 Some(e) if next_dash.is_none_or(|d| e + 4 <= d) => (e, e + 4),
                 _ => {
                     // No blank line before the next boundary (or the end).
-                    let bare = body[hs..next_dash.unwrap_or(body.len())]
-                        .iter()
-                        .any(|&c| c == b'\n' || c == b'\r');
-                    let lf_only =
-                        find(body, b"\n\n", hs).is_some_and(|e| next_dash.is_none_or(|d| e < d));
+                    let bare = body[hs..next_dash.unwrap_or(body.len())].iter().any(|&c| c == b'\n' || c == b'\r');
+                    let lf_only = find(body, b"\n\n", hs).is_some_and(|e| next_dash.is_none_or(|d| e < d));
                     return Err(match (next_dash, bare && lf_only) {
                         (_, true) => rej(Rule::B03BareLineBreak, hs, Some(pi)),
                         (Some(d), _) => rej(Rule::B04BoundaryInPart, d, Some(pi)),
@@ -210,11 +200,7 @@ pub(crate) fn parse(
         if d < ds + 2 || body[d - 2..d] != *CRLF {
             // `--B` right after the blank line: the headers run into the boundary.
             // Anywhere else without CRLF before it: a boundary inside the data.
-            let rule = if d == ds {
-                Rule::B05Truncated
-            } else {
-                Rule::B04BoundaryInPart
-            };
+            let rule = if d == ds { Rule::B05Truncated } else { Rule::B04BoundaryInPart };
             return Err(rej(rule, d, Some(pi)));
         }
         let data = ds..d - 2;
@@ -227,33 +213,22 @@ pub(crate) fn parse(
         findings.push(rej(Rule::B07EmptyForm, 0, None));
     }
     // Field names given twice.
+    let mut seen = alloc::collections::BTreeSet::new();
     for (i, p) in parts.iter().enumerate() {
-        if parts[..i].iter().any(|q| q.name == p.name) {
-            findings.push(rej(Rule::N08DuplicateName, p.header.start, Some(i)));
+        if !seen.insert(p.name.as_str()) {
+            findings.push(rej(Rule::N07DuplicateName, p.header.start, Some(i)));
         }
     }
     findings.sort_by_key(|r| (r.offset, r.rule));
-    Ok(Form {
-        boundary: String::from(core::str::from_utf8(b).unwrap_or_default()),
-        parts,
-    })
+    Ok(Form { boundary: String::from(core::str::from_utf8(b).unwrap_or_default()), parts })
 }
 
-fn headers(
-    body: &[u8],
-    boundary: &[u8],
-    hdr: Range<usize>,
-    data: Range<usize>,
-    pi: usize,
-    findings: &mut Vec<Rejection>,
-) -> Result<Part, Rejection> {
+fn headers(body: &[u8], boundary: &[u8], hdr: Range<usize>, data: Range<usize>, pi: usize, findings: &mut Vec<Rejection>) -> Result<Part, Rejection> {
     let p = Some(pi);
     // Line breaks inside the header block must all be CRLF.
     for i in hdr.clone() {
         let c = body[i];
-        if (c == b'\n' && (i == hdr.start || body[i - 1] != b'\r'))
-            || (c == b'\r' && body.get(i + 1) != Some(&b'\n'))
-        {
+        if (c == b'\n' && (i == hdr.start || body[i - 1] != b'\r')) || (c == b'\r' && body.get(i + 1) != Some(&b'\n')) {
             return Err(rej(Rule::B03BareLineBreak, i, p));
         }
     }
@@ -275,11 +250,8 @@ fn headers(
             return Err(rej(Rule::H01HeaderSyntax, ls, p));
         }
         let raw = &line[colon + 1..];
-        if let Some(k) = raw
-            .iter()
-            .position(|&c| (c < 0x20 && c != b'\t') || c == 0x7f)
-        {
-            return Err(rej(Rule::H06HeaderControl, ls + colon + 1 + k, p));
+        if let Some(k) = raw.iter().position(|&c| (c < 0x20 && c != b'\t') || c == 0x7f) {
+            return Err(rej(Rule::H05HeaderControl, ls + colon + 1 + k, p));
         }
         let v = trim_ows(raw);
         let vs = ls + colon + 1 + (raw.len() - raw.iter().skip_while(|&&c| is_ows(c)).count());
@@ -301,11 +273,11 @@ fn headers(
         ls = le + 2;
     }
     let Some(cd) = cd else {
-        return Err(rej(Rule::H07NoDisposition, hdr.start, p));
+        return Err(rej(Rule::H06NoDisposition, hdr.start, p));
     };
     let disp = disposition(body, cd.clone(), pi, findings)?;
     let Some(nr) = disp.name else {
-        return Err(rej(Rule::D09NameMissing, cd.start, p));
+        return Err(rej(Rule::D08NameMissing, cd.start, p));
     };
     let Ok(name) = core::str::from_utf8(&body[nr.clone()]) else {
         return Err(rej(Rule::N01NotUtf8, nr.start, p));
@@ -332,7 +304,7 @@ fn headers(
             canon.push(b'"');
         }
         if body[cd.start..cd_raw_end] != canon[..] {
-            findings.push(rej(Rule::D10DispositionLayout, cd.start, p));
+            findings.push(rej(Rule::D09DispositionLayout, cd.start, p));
         }
     }
     let content_type = match ctype {
@@ -358,13 +330,7 @@ fn headers(
     if let Some(k) = find(&body[..data.end], boundary, data.start) {
         findings.push(rej(Rule::B08BoundaryInData, k, p));
     }
-    Ok(Part {
-        name: String::from(name),
-        filename,
-        content_type,
-        header: hdr,
-        data,
-    })
+    Ok(Part { name: String::from(name), filename, content_type, header: hdr, data })
 }
 
 /// `type/subtype *( ";" OWS token "=" ( token / quoted-string ) )`, ASCII only.
@@ -421,12 +387,7 @@ fn valid_media_type(t: &[u8]) -> bool {
 }
 
 /// `form-data` then `; name="v"` parameters (one optional space after `;`).
-fn disposition(
-    body: &[u8],
-    cd: Range<usize>,
-    pi: usize,
-    findings: &mut Vec<Rejection>,
-) -> Result<Disposition, Rejection> {
+fn disposition(body: &[u8], cd: Range<usize>, pi: usize, findings: &mut Vec<Rejection>) -> Result<Disposition, Rejection> {
     let p = Some(pi);
     let v = &body[cd.clone()];
     let base = cd.start;
@@ -434,10 +395,7 @@ fn disposition(
     if &v[..semi] != b"form-data" {
         return Err(rej(Rule::D01DispositionType, base, p));
     }
-    let mut out = Disposition {
-        name: None,
-        filename: None,
-    };
+    let mut out = Disposition { name: None, filename: None };
     let mut i = semi;
     let mut seen: Vec<&[u8]> = Vec::new();
     while i < v.len() {
@@ -460,7 +418,7 @@ fn disposition(
             let mut e = vs;
             while e < v.len() && v[e] != b'"' {
                 if v[e] == b'\\' {
-                    return Err(rej(Rule::D07Backslash, base + e, p));
+                    return Err(rej(Rule::D06Backslash, base + e, p));
                 }
                 e += 1;
             }
@@ -477,7 +435,7 @@ fn disposition(
             if i == vs {
                 return Err(rej(Rule::D02ParamSyntax, base + vs, p));
             }
-            findings.push(rej(Rule::D08UnquotedValue, base + vs, p));
+            findings.push(rej(Rule::D07UnquotedValue, base + vs, p));
             val = base + vs..base + i;
         }
         if i < v.len() && v[i] != b';' {
@@ -500,8 +458,6 @@ fn disposition(
                 findings.push(rej(Rule::D04ParamNameCase, base + ns, p));
             }
             out.filename = Some(val);
-        } else {
-            findings.push(rej(Rule::D06UnknownParam, base + ns, p));
         }
     }
     Ok(out)
@@ -509,8 +465,7 @@ fn disposition(
 
 fn has_percent_escape(s: &str) -> bool {
     let b = s.as_bytes();
-    b.windows(3)
-        .any(|w| w[0] == b'%' && w[1].is_ascii_hexdigit() && w[2].is_ascii_hexdigit())
+    b.windows(3).any(|w| w[0] == b'%' && w[1].is_ascii_hexdigit() && w[2].is_ascii_hexdigit())
 }
 
 fn check_name(n: &str, at: usize, pi: usize, out: &mut Vec<Rejection>) {
@@ -525,14 +480,11 @@ fn check_name(n: &str, at: usize, pi: usize, out: &mut Vec<Rejection>) {
     if n.starts_with(char::is_whitespace) || n.ends_with(char::is_whitespace) {
         push(Rule::N04SurroundingSpace);
     }
-    if n.chars().any(|c| c.is_control()) {
-        push(Rule::N05Control);
-    }
     if !n.is_ascii() {
-        push(Rule::N06NonAscii);
+        push(Rule::N05NonAscii);
     }
     if has_percent_escape(n) {
-        push(Rule::N07PercentEscape);
+        push(Rule::N06PercentEscape);
     }
 }
 
@@ -549,9 +501,7 @@ fn check_filename(f: &str, at: usize, pi: usize, out: &mut Vec<Rejection>) {
         push(Rule::F03DotName);
     }
     let b = f.as_bytes();
-    if b.windows(2)
-        .any(|w| w[0] == b'&' && (w[1].is_ascii_alphanumeric() || w[1] == b'#'))
-    {
+    if b.windows(2).any(|w| w[0] == b'&' && (w[1].is_ascii_alphanumeric() || w[1] == b'#')) {
         push(Rule::F04HtmlEntity);
     }
     if f.chars().any(|c| !filename::printable(c)) {

@@ -43,7 +43,7 @@ def main():
     ap.add_argument("--rules", help="output of `corpus rules`: check per-target soundness")
     a = ap.parse_args()
     if a.rules:
-        return check(a)
+        sys.exit(1 if check(a) else 0)
     cases = load(a.diag, a.raw)
     names = list(ORACLES)
     hard = collections.Counter()
@@ -140,6 +140,7 @@ def check(a):
         print(f"  {o:11} accepted {acc[o]:6}  violations {sum(viol[o].values())}")
         for key, n in viol[o].most_common(12):
             print(f"      {n:5}  [{key}]  e.g. {ex[(o, key)]}")
+    return total
 
 
 if __name__ == "__main__":

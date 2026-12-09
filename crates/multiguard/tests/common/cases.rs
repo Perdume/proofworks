@@ -54,13 +54,7 @@ fn sub(s: &[u8], b: &[u8]) -> Vec<u8> {
         } else if s[i..].starts_with(b"{L}") {
             // the boundary with its letters' case flipped
             out.extend_from_slice(b"--");
-            out.extend(b.iter().map(|c| {
-                if c.is_ascii_lowercase() {
-                    c.to_ascii_uppercase()
-                } else {
-                    c.to_ascii_lowercase()
-                }
-            }));
+            out.extend(b.iter().map(|c| if c.is_ascii_lowercase() { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() }));
             i += 3;
         } else {
             out.push(s[i]);
@@ -124,10 +118,7 @@ pub fn cd(name: Option<&[u8]>, filename: Option<&[u8]>) -> Vec<u8> {
 }
 
 pub fn field(name: &[u8], data: &[u8]) -> PartSpec {
-    PartSpec {
-        headers: vec![cd(Some(name), None)],
-        data: data.to_vec(),
-    }
+    PartSpec { headers: vec![cd(Some(name), None)], data: data.to_vec() }
 }
 
 pub fn file(name: &[u8], filename: &[u8], ct: Option<&[u8]>, data: &[u8]) -> PartSpec {
@@ -137,25 +128,14 @@ pub fn file(name: &[u8], filename: &[u8], ct: Option<&[u8]>, data: &[u8]) -> Par
         h.extend_from_slice(t);
         headers.push(h);
     }
-    PartSpec {
-        headers,
-        data: data.to_vec(),
-    }
+    PartSpec { headers, data: data.to_vec() }
 }
 
 pub fn base(kind: usize, boundary: &[u8]) -> Spec {
     let parts = match kind {
         0 => vec![field(b"f", b"v")],
         1 => vec![file(b"f", b"a.txt", Some(b"text/plain"), b"hello")],
-        _ => vec![
-            field(b"f", b"v"),
-            file(
-                b"g",
-                b"b.bin",
-                Some(b"application/octet-stream"),
-                b"\x00\x01data",
-            ),
-        ],
+        _ => vec![field(b"f", b"v"), file(b"g", b"b.bin", Some(b"application/octet-stream"), b"\x00\x01data")],
     };
     Spec {
         ct: b"multipart/form-data; boundary={B}".to_vec(),
@@ -243,18 +223,14 @@ pub const BOUNDARY_VARIANTS: &[&[u8]] = &[
     b"a--",
     b"--a",
     b"a\tb",
+    b"json",
+    b"xJsOnx",
+    b"octet-stream",
+    b"urlencoded",
 ];
 
-pub const PREAMBLES: &[&[u8]] = &[
-    b"\r\n",
-    b"junk\r\n",
-    b"junk",
-    b"{D}x\r\n",
-    b" ",
-    b"\r\n\r\n",
-    b"\n",
-    b"{D}\r\nContent-Disposition: form-data; name=\"pre\"\r\n\r\np\r\n",
-];
+pub const PREAMBLES: &[&[u8]] =
+    &[b"\r\n", b"junk\r\n", b"junk", b"{D}x\r\n", b" ", b"\r\n\r\n", b"\n", b"{D}\r\nContent-Disposition: form-data; name=\"pre\"\r\n\r\np\r\n"];
 pub const FIRST_SUFFIXES: &[&[u8]] = &[b" ", b"\t", b"  ", b"x", b"-", b" \t", b"\x00"];
 pub const INNER_SUFFIXES: &[&[u8]] = &[b" ", b"\t", b"x", b"-"];
 pub const NLS: &[&[u8]] = &[b"\n", b"\r", b"\n\r", b"\r\r\n"];
@@ -556,12 +532,7 @@ pub enum Mut {
     ManyParts,
 }
 
-pub const CD_NAME_CASES: &[&[u8]] = &[
-    b"content-disposition",
-    b"CONTENT-DISPOSITION",
-    b"Content-disposition",
-    b"content-Disposition",
-];
+pub const CD_NAME_CASES: &[&[u8]] = &[b"content-disposition", b"CONTENT-DISPOSITION", b"Content-disposition", b"content-Disposition"];
 pub const CD_COLONS: &[&[u8]] = &[b":", b":  ", b":\t", b" :", b"\t:", b": \t"];
 pub const CT_NAME_CASES: &[&[u8]] = &[b"content-type", b"CONTENT-TYPE", b"Content-type"];
 pub const FOLDS: &[&[u8]] = &[b";\r\n name=", b";\r\n\tname=", b";\n name="];
@@ -590,19 +561,12 @@ pub fn all_muts() -> Vec<Mut> {
     v.extend((0..CD_COLONS.len()).map(Mut::CdColon));
     v.extend((0..CT_NAME_CASES.len()).map(Mut::CtNameCase));
     v.extend((0..FOLDS.len()).map(Mut::Fold));
-    v.extend([
-        Mut::NoCd,
-        Mut::DupName,
-        Mut::DupNameFile,
-        Mut::ZeroParts,
-        Mut::ManyParts,
-    ]);
+    v.extend([Mut::NoCd, Mut::DupName, Mut::DupNameFile, Mut::ZeroParts, Mut::ManyParts]);
     v
 }
 
 fn needs_quotes(b: &[u8]) -> bool {
-    !b.iter()
-        .all(|c| c.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(c))
+    !b.iter().all(|c| c.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(c))
 }
 
 fn replace(h: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
@@ -646,13 +610,7 @@ pub fn apply(s: &mut Spec, m: Mut, pi: usize) {
             s.boundary = b.to_vec();
             if needs_quotes(b) {
                 let mut ct = b"multipart/form-data; boundary=\"".to_vec();
-                ct.extend(b.iter().flat_map(|&c| {
-                    if c == b'"' || c == b'\\' {
-                        vec![b'\\', c]
-                    } else {
-                        vec![c]
-                    }
-                }));
+                ct.extend(b.iter().flat_map(|&c| if c == b'"' || c == b'\\' { vec![b'\\', c] } else { vec![c] }));
                 ct.push(b'"');
                 s.ct = ct;
             }
@@ -673,16 +631,8 @@ pub fn apply(s: &mut Spec, m: Mut, pi: usize) {
             }
         }
         _ if s.parts.is_empty() => {}
-        Mut::CdValue(_)
-        | Mut::Name(_)
-        | Mut::Filename(_)
-        | Mut::CdNameCase(_)
-        | Mut::CdColon(_)
-        | Mut::Fold(_)
-            if s.parts[pi]
-                .headers
-                .first()
-                .is_none_or(|h| !h.starts_with(b"Content-Disposition: ")) => {}
+        Mut::CdValue(_) | Mut::Name(_) | Mut::Filename(_) | Mut::CdNameCase(_) | Mut::CdColon(_) | Mut::Fold(_)
+            if s.parts[pi].headers.first().is_none_or(|h| !h.starts_with(b"Content-Disposition: ")) => {}
         Mut::CdValue(i) => {
             let p = &mut s.parts[pi];
             let n = part_name(p);
@@ -710,11 +660,7 @@ pub fn apply(s: &mut Spec, m: Mut, pi: usize) {
         Mut::Filename(i) => {
             let p = &mut s.parts[pi];
             let n = part_name(p);
-            let ct = if p.headers.len() > 1 {
-                None
-            } else {
-                Some(&b"text/plain"[..])
-            };
+            let ct = if p.headers.len() > 1 { None } else { Some(&b"text/plain"[..]) };
             p.headers[0] = cd(Some(&n), Some(FILENAMES[i]));
             if let Some(t) = ct {
                 let mut h = b"Content-Type: ".to_vec();
@@ -740,11 +686,7 @@ pub fn apply(s: &mut Spec, m: Mut, pi: usize) {
         }
         Mut::CdColon(i) => {
             let h = &mut s.parts[pi].headers[0];
-            *h = replace(
-                h,
-                b"Content-Disposition: ",
-                &[b"Content-Disposition", CD_COLONS[i]].concat(),
-            );
+            *h = replace(h, b"Content-Disposition: ", &[b"Content-Disposition", CD_COLONS[i]].concat());
         }
         Mut::CtNameCase(i) => {
             let p = &mut s.parts[pi];
@@ -761,17 +703,14 @@ pub fn apply(s: &mut Spec, m: Mut, pi: usize) {
             let h = &mut s.parts[pi].headers[0];
             *h = replace(h, b"; name=", FOLDS[i]);
         }
-        Mut::NoCd => s.parts[pi]
-            .headers
-            .retain(|h| !h.starts_with(b"Content-Disposition")),
+        Mut::NoCd => s.parts[pi].headers.retain(|h| !h.starts_with(b"Content-Disposition")),
         Mut::DupName => {
             let n = part_name(&s.parts[pi]);
             s.parts.push(field(&n, b"second"));
         }
         Mut::DupNameFile => {
             let n = part_name(&s.parts[pi]);
-            s.parts
-                .push(file(&n, b"second.txt", Some(b"text/plain"), b"second"));
+            s.parts.push(file(&n, b"second.txt", Some(b"text/plain"), b"second"));
         }
     }
 }
@@ -845,27 +784,11 @@ pub fn r_case(i: u64) -> Spec {
     s.parts.clear();
     let n = [1, 1, 1, 2, 2, 2, 3, 3, 4, 0][r.below(10)];
     for k in 0..n {
-        let name = if r.chance(85, 100) {
-            POOL[r.below(POOL.len())].to_vec()
-        } else {
-            NAMES[r.below(NAMES.len())].to_vec()
-        };
-        let data: Vec<u8> = if r.chance(75, 100) {
-            vec![b'v', b'0' + k as u8]
-        } else {
-            DATAS[r.below(DATAS.len())].to_vec()
-        };
+        let name = if r.chance(85, 100) { POOL[r.below(POOL.len())].to_vec() } else { NAMES[r.below(NAMES.len())].to_vec() };
+        let data: Vec<u8> = if r.chance(75, 100) { vec![b'v', b'0' + k as u8] } else { DATAS[r.below(DATAS.len())].to_vec() };
         if r.chance(1, 2) {
-            let fname: &[u8] = if r.chance(70, 100) {
-                b"a.txt"
-            } else {
-                FILENAMES[r.below(FILENAMES.len())]
-            };
-            let ct = if r.chance(75, 100) {
-                Some(&b"image/png"[..])
-            } else {
-                PART_CTS[r.below(PART_CTS.len())]
-            };
+            let fname: &[u8] = if r.chance(70, 100) { b"a.txt" } else { FILENAMES[r.below(FILENAMES.len())] };
+            let ct = if r.chance(75, 100) { Some(&b"image/png"[..]) } else { PART_CTS[r.below(PART_CTS.len())] };
             s.parts.push(file(&name, fname, ct, &data));
         } else {
             let mut p = field(&name, &data);
@@ -885,12 +808,119 @@ pub fn r_case(i: u64) -> Spec {
     s
 }
 
-/// FNV-1a 64 of content-type, a NUL, and the body: the case id in records.
+/// FNV-1a 64 of content-type, a NUL, and the body, 12 hex digits: the case id in records.
 pub fn case_id(ct: &[u8], body: &[u8]) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for &c in ct.iter().chain([0u8].iter()).chain(body) {
         h ^= c as u64;
         h = h.wrapping_mul(0x100000001b3);
     }
-    format!("{h:016x}")
+    format!("{:012x}", h >> 16)
+}
+
+/// Random request number `i` of the c set: well-formed bodies the way real
+/// producers write them (producer-style boundaries, unique names, files with
+/// a Content-Type, fields without one), with data full of near misses of the
+/// delimiter (`\r\n-`, `\r\n--`, prefixes of `--` + boundary) and sizes that
+/// cross the parsers' read buffers (Go 4 KiB, PHP 5 KiB, Django and Werkzeug 64 KiB).
+pub fn c_case(i: u64) -> Spec {
+    const ALNUM: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const HEX: &[u8] = b"0123456789abcdef";
+    let mut r = Rng(i.wrapping_mul(0x9e3779b97f4a7c15) ^ 0xc0ffee);
+    let pick = |r: &mut Rng, set: &[u8], n: usize| -> Vec<u8> { (0..n).map(|_| set[r.below(set.len())]).collect() };
+    let boundary: Vec<u8> = match r.below(7) {
+        0 => [&b"----WebKitFormBoundary"[..], &pick(&mut r, ALNUM, 16)].concat(),
+        1 => [&b"----geckoformboundary"[..], &pick(&mut r, HEX, 32)].concat(),
+        2 => [&b"------------------------"[..], &pick(&mut r, ALNUM, 22)].concat(),
+        3 => pick(&mut r, HEX, 60),
+        4 => pick(&mut r, HEX, 32),
+        5 => [&b"----formdata-undici-0"[..], &pick(&mut r, b"0123456789", 11)].concat(),
+        _ => {
+            let n = 1 + r.below(70);
+            let mut b = pick(&mut r, b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'+_.-", n);
+            if b.iter().all(|&c| c == b'-') {
+                b[0] = b'a';
+            }
+            b
+        }
+    };
+    let mut s = base(0, &boundary);
+    s.parts.clear();
+    if r.chance(1, 4) {
+        s.epilogue = vec![];
+    }
+    let n = 1 + r.below(8);
+    let mut names: Vec<Vec<u8>> = Vec::new();
+    for _ in 0..n {
+        let name = loop {
+            let mut nm = pick(&mut r, b"abcdefghijklmnopqrstuvwxyz", 1);
+            let len = r.below(16);
+            nm.extend(pick(&mut r, b"abcdefghijklmnopqrstuvwxyz0123456789_-", len));
+            if !names.contains(&nm) {
+                break nm;
+            }
+        };
+        names.push(name.clone());
+        let size = match r.below(20) {
+            0 => 4000 + r.below(66_000),
+            1..=5 => 64 + r.below(4200),
+            _ => r.below(64),
+        };
+        let is_file = r.chance(1, 2);
+        let mut data = Vec::with_capacity(size);
+        while data.len() < size {
+            match r.below(12) {
+                0 => data.extend_from_slice(b"\r\n"),
+                1 => data.extend_from_slice(b"\r\n-"),
+                2 => data.extend_from_slice(b"\r\n--"),
+                3 => {
+                    let k = r.below(boundary.len());
+                    data.extend_from_slice(b"\r\n--");
+                    data.extend_from_slice(&boundary[..k]);
+                }
+                4 => {
+                    let k = r.below(boundary.len());
+                    data.extend_from_slice(b"--");
+                    data.extend_from_slice(&boundary[..k]);
+                }
+                5 => data.push(b'-'),
+                6 if is_file => data.push(r.next() as u8),
+                6 => data.extend_from_slice("한글 😀".as_bytes()),
+                _ => {
+                    let k = 1 + r.below(8);
+                    data.extend(pick(&mut r, if is_file { b"\x00\x01\r\n\xff abcXYZ-" } else { b"abc XYZ-019\r\n" }, k))
+                }
+            }
+        }
+        data.truncate(size);
+        if !is_file {
+            if let Err(e) = std::str::from_utf8(&data) {
+                data.truncate(e.valid_up_to());
+            }
+        }
+        // keep the bodies well formed: no boundary inside the data, no CR at the end of data
+        // followed by a delimiter line ambiguity (CR LF is the delimiter's own).
+        while find(&data, &boundary).is_some() {
+            let k = find(&data, &boundary).unwrap();
+            data[k] = b'#';
+        }
+        if is_file {
+            let ext = [&b".txt"[..], b".png", b".bin", b".jpg", b".json"][r.below(5)];
+            let k = 1 + r.below(12);
+            let fname = [pick(&mut r, b"abcdefghijklmnopqrstuvwxyz0123456789_-", k), ext.to_vec()].concat();
+            let ct: &[u8] = [
+                &b"image/png"[..],
+                b"application/octet-stream",
+                b"image/jpeg",
+                b"application/json",
+                b"text/plain",
+                b"text/plain; charset=utf-8",
+                b"application/pdf",
+            ][r.below(7)];
+            s.parts.push(file(&name, &fname, Some(ct), &data));
+        } else {
+            s.parts.push(field(&name, &data));
+        }
+    }
+    s
 }

@@ -55,30 +55,19 @@ pub struct Policy {
 
 impl Policy {
     /// Every recorded parser, plus the policy rules. The default.
-    pub const STRICT: Policy = Policy {
-        targets: Targets::ALL,
-        policy_rules: true,
-    };
+    pub const STRICT: Policy = Policy { targets: Targets::ALL, policy_rules: true };
     /// Every recorded parser, no policy rules.
-    pub const AMBIGUITY_ONLY: Policy = Policy {
-        targets: Targets::ALL,
-        policy_rules: false,
-    };
+    pub const AMBIGUITY_ONLY: Policy = Policy { targets: Targets::ALL, policy_rules: false };
 
     /// Only the given parsers (say, the Go gateway and the Starlette app
     /// behind it), no policy rules.
     pub const fn targets(targets: Targets) -> Policy {
-        Policy {
-            targets,
-            policy_rules: false,
-        }
+        Policy { targets, policy_rules: false }
     }
 
     fn applies(&self, r: Rule) -> bool {
         let i = r.info();
-        i.framing
-            || (i.split == "policy" && self.policy_rules)
-            || i.protects.intersects(self.targets)
+        i.framing || (i.split == "policy" && self.policy_rules) || i.protects.intersects(self.targets)
     }
 }
 
