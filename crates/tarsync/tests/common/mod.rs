@@ -1,6 +1,7 @@
 //! Shared by the integration tests and the research examples.
 #![allow(dead_code)]
 pub mod archgen;
+pub mod bounded;
 pub mod sha256;
 
 use tarsync::{Ambiguity, Canonical, Event, Kind, Member, Policy, Verifier, BLOCK};

@@ -12,6 +12,21 @@ use alloc::vec::Vec;
 pub const MAX_META: u64 = 64 * 1024;
 /// Sizes up to this fit the 11-digit octal size field.
 const OCTAL_SIZE_MAX: u64 = 0o77777777777;
+/// GNU tar's uid_t and gid_t are 32 bits wide.
+const OWNER_MAX: u64 = u32::MAX as u64;
+/// What GNU tar's `check_compressed_archive` looks for at the start of a
+/// first block that is not a ustar or GNU header (memcmp lengths included).
+const COMPRESSION_MAGIC: &[&[u8]] = &[
+    b"\x1f\x9d",
+    b"\x1f\x8b",
+    b"BZh",
+    b"LZIP",
+    b"\xffLZMA\0",
+    b"\x5d\0\0",
+    b"\x89LZO",
+    b"\xfd7zXZ\0",
+    b"\x28\xb5\x2f\xfd",
+];
 
 #[derive(Debug)]
 enum State {
@@ -61,6 +76,8 @@ pub struct Verifier {
     off: u64,
     state: State,
     pending: Pending,
+    /// offset of the first `g` header since the last member
+    global: Option<u64>,
     meta: Vec<u8>,
     paths: BTreeSet<String>,
     files: BTreeSet<String>,
@@ -74,6 +91,7 @@ impl Verifier {
             off: 0,
             state: State::Header,
             pending: Pending::default(),
+            global: None,
             meta: Vec::new(),
             paths: BTreeSet::new(),
             files: BTreeSet::new(),
@@ -143,13 +161,16 @@ impl Verifier {
             }
             State::Header => {
                 if is_zero(b) {
-                    if let Some(start) = self.pending.start {
+                    if let Some(start) = self.pending.start.or(self.global) {
                         return Err(Ambiguity::at(Rule::MetaDangling, start));
                     }
                     self.state = State::Zero1 { off };
                     return Ok(Event::Nothing);
                 }
                 let h = Header::parse(b, off)?;
+                if off == 0 && h.format == Format::V7 && COMPRESSION_MAGIC.iter().any(|m| b.starts_with(m)) {
+                    return Err(Ambiguity::at(Rule::CompressionMagic, off));
+                }
                 match h.typeflag {
                     b'x' | b'g' | b'L' | b'K' => {
                         self.begin_meta(&h, off)?;
@@ -200,7 +221,9 @@ impl Verifier {
         if h.size > MAX_META {
             return Err(Ambiguity::field(Rule::MetaTooLarge, off, Field::Size));
         }
-        if t != b'g' {
+        if t == b'g' {
+            self.global.get_or_insert(off);
+        } else {
             self.pending.start.get_or_insert(off);
         }
         if h.size == 0 {
@@ -232,6 +255,7 @@ impl Verifier {
 
     fn member(&mut self, h: &Header<'_>, off: u64) -> Result<Member, Ambiguity> {
         let p = core::mem::take(&mut self.pending);
+        self.global = None;
         let start = p.start.unwrap_or(off);
         let pax = p.pax.unwrap_or_default();
         let at = |r| Ambiguity::at(r, off);
@@ -305,6 +329,16 @@ impl Verifier {
         let type_bits = h.mode & !0o7777;
         if type_bits != 0 && type_bits != kind.mode_bits() {
             return Err(Ambiguity::field(Rule::ModeTypeBits, off, Field::Mode));
+        }
+        // GNU tar range-checks the header fields even under a pax override.
+        if h.uid > OWNER_MAX {
+            return Err(Ambiguity::field(Rule::OwnerRange, off, Field::Uid));
+        }
+        if h.gid > OWNER_MAX {
+            return Err(Ambiguity::field(Rule::OwnerRange, off, Field::Gid));
+        }
+        if pax.uid.is_some_and(|v| v > OWNER_MAX) || pax.gid.is_some_and(|v| v > OWNER_MAX) {
+            return Err(at(Rule::OwnerRange));
         }
 
         self.check_policy(kind, &path, &link, off)?;

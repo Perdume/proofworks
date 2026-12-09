@@ -1,0 +1,39 @@
+{
+ "description": "Get current weather data for a location",
+ "inputSchema": {
+  "properties": {
+   "location": {
+    "description": "City name or zip code",
+    "type": "string"
+   }
+  },
+  "required": [
+   "location"
+  ],
+  "type": "object"
+ },
+ "name": "get_weather_data",
+ "outputSchema": {
+  "properties": {
+   "conditions": {
+    "description": "Weather conditions description",
+    "type": "string"
+   },
+   "humidity": {
+    "description": "Humidity percentage",
+    "type": "number"
+   },
+   "temperature": {
+    "description": "Temperature in celsius",
+    "type": "number"
+   }
+  },
+  "required": [
+   "temperature",
+   "conditions",
+   "humidity"
+  ],
+  "type": "object"
+ },
+ "title": "Weather Data Retriever"
+}
