@@ -257,6 +257,8 @@ JSON_CASES = [
         {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
     ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
     ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
+    ("locarr", ["verify", "--json", "{f:# " + NASTY + "\nla 2 2 1 2 bar\n0 1\n1 0\n}", "{r:crates/locarr/catalog/anchors/LA_12_2^12.la}"]),
+    ("locarr", ["locate", "--json", "{r:crates/locarr/catalog/anchors/LA_12_2^12.la}", "{f:" + "pass\n" * 11 + "fail # " + NASTY + "\n}"]),
     ("saenggibu", ["--json", "--area", "behavior", "{f:" + NASTY + " 토익 900점\n}"]),
     ("saenggibu", ["--batch", "{r:apps/saenggibu/tests/fixtures/class-high.xlsx}", "--json"]),
     ("saenggibu", ["--batch", "{f:이름,세특\n" + NASTY.replace('"', "'") + ",\"" + NASTY.replace('"', '""') + "\"\n}", "--json"]),

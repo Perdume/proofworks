@@ -11,7 +11,7 @@ n values (0-1 principle). Duality (LEMMAS.md L2): s(k, n) = s(n-k+1, n). MAJ_n =
 | 4 | 3 | **7** | **7** | 3 | | | |
 | 5 | 4 | **10** | **10** | **10** | 4 | | |
 | 6 | 5 | 12..13 | **15** | **15** | 12..13 | 5 | |
-| 7 | 6 | | | 18..20 | | | 6 |
+| 7 | 6 | | | 19..20 | | | 6 |
 
 Bold = exact, proved here; a..b = proven lower bound a, circuit with b gates. k = 1 and k = n are
 OR/AND chains (n - 1, LEMMAS.md L3). Values for k and n-k+1 come from separate runs (both
@@ -25,7 +25,7 @@ computed for n <= 5, and they agree).
 | s(3,5) = 10 (MAJ_5) | THR3_5.cert (also MAJ5_lb10.cert) | circuits/THR3_5.mm, kernels/median5_exact.mm |
 | s(2,6) >= 12 | THR2_6.cert (h <= 11 refuted) | circuits/THR2_6_ub13.mm (13) |
 | s(3,6) = s(4,6) = 15 | THR3_6.cert (h <= 12 monolithic; h = 13 THR3_6_g13_r1s_d3.cert, 280 cubes; h = 14 THR3_6_g14_r1s_d3.cert, 1,563 cubes after re-splitting + covers) | circuits/THR3_6_ub15.mm (15, median7 with one input fixed) |
-| s(4,7) >= 18 (MAJ_7) | MAJ7_lb18.cert (table7_s15.txt); earlier MAJ7_lb17.cert (table7_s14.txt) | kernels/median7.mm (20) |
+| s(4,7) >= 19 (MAJ_7) | THR4_7.cert (table7_s15.txt; h <= 17 monolithic, h = 18 THR4_7_g18_r2s_d3.cert, 2,657 cube and cover CNFs, DRAT or LRAT proof each); earlier MAJ7_lb18.cert, MAJ7_lb17.cert (table7_s14.txt) | kernels/median7.mm (20) |
 
 The n = 6 and n = 7 records use restriction counting (LEMMAS.md L5) with the tables
 `table6.txt` (the n <= 5 values above), `table7_s14.txt` and `table7_s15.txt` (n <= 6, with
