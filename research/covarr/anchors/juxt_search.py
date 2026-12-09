@@ -14,10 +14,12 @@ import sys
 import threading
 import time
 
+from pysat.card import CardEnc, EncType
 from pysat.solvers import Solver
 
 ap = argparse.ArgumentParser()
-ap.add_argument("n", type=int)
+ap.add_argument("n", type=int, help="rows of A (the block with last column 0)")
+ap.add_argument("--nb", type=int, default=0, help="rows of B (default: n)")
 ap.add_argument("t", type=int)
 ap.add_argument("k", type=int)
 ap.add_argument("--tries", type=int, default=1000000)
@@ -26,9 +28,11 @@ ap.add_argument("--fix", type=int, default=24, help="random cells fixed when sam
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--hours", type=float, default=1.0)
 ap.add_argument("--min-cov", type=int, default=0, help="skip A covering fewer t-patterns on the free columns")
+ap.add_argument("--weights", help="lo,hi: ones per column of A and of B (e.g. 7,9 when every column of the full array is balanced)")
 ap.add_argument("-o", "--out")
 a = ap.parse_args()
 n, t, k = a.n, a.t, a.k
+nb = a.nb or n
 f = k - 1
 rnd = random.Random(a.seed)
 
@@ -81,6 +85,14 @@ def strength_enc(rows, extra_rows_lex=True, colex=False, zero_row=False):
     if colex:
         for c in range(f - 1):
             e.lex([e.x[r][c] for r in range(rows)], [e.x[r][c + 1] for r in range(rows)])
+    if a.weights:
+        lo, hi = map(int, a.weights.split(","))
+        for c in range(f):
+            lits = [e.x[r][c] for r in range(rows)]
+            for card in ("atleast", "atmost"):
+                enc = getattr(CardEnc, card)(lits=lits, bound=lo if card == "atleast" else hi, top_id=e.nv, encoding=EncType.seqcounter)
+                e.nv = max(e.nv, enc.nv)
+                e.cl.extend(enc.clauses)
     return e
 
 
@@ -114,11 +126,11 @@ for it in range(a.tries):
         stats["skipped"] = stats.get("skipped", 0) + 1
         continue
     stats["A"] += 1
-    eb = strength_enc(n, True, False, False)
+    eb = strength_enc(nb, True, False, False)
     for cols, have in haves:
         for p in itertools.product((0, 1), repeat=t):
             if p not in have:
-                eb.cover(range(n), cols, p)
+                eb.cover(range(nb), cols, p)
     sb = Solver(name="cadical195", bootstrap_with=eb.cl)
     timer = threading.Timer(a.b_timeout, sb.interrupt)
     timer.start()
@@ -130,11 +142,11 @@ for it in range(a.tries):
         stats["B_unsat"] += 1
     else:
         mb = set(l for l in sb.get_model() if l > 0)
-        B = [tuple(1 if eb.x[r][c] in mb else 0 for c in range(f)) for r in range(n)]
+        B = [tuple(1 if eb.x[r][c] in mb else 0 for c in range(f)) for r in range(nb)]
         arr = [list(r) + [0] for r in A] + [list(r) + [1] for r in B]
         for cols in itertools.combinations(range(k), t):
             assert len({tuple(row[c] for c in cols) for row in arr}) == 2 ** t
-        text = "# juxt_search.py %s: A sample %d\nca %d %d %d 2\n" % (" ".join(sys.argv[1:]), stats["A"], 2 * n, t, k)
+        text = "# juxt_search.py %s: A sample %d\nca %d %d %d 2\n" % (" ".join(sys.argv[1:]), stats["A"], n + nb, t, k)
         text += "".join("".join(map(str, r)) + "\n" for r in arr)
         print("FOUND after %d A samples" % stats["A"], flush=True)
         if a.out:

@@ -2,6 +2,7 @@
 #![allow(clippy::needless_range_loop)]
 use covarr::anneal::NoStop;
 use covarr::array::Array;
+use covarr::coset::{self, Knobs};
 use covarr::cyclic::{Group, Spec, search};
 use covarr::engine::{Options, Problem, generate};
 use covarr::rng::Rng;
@@ -52,12 +53,26 @@ fn ca_363_4_30_3_by_affine_group_and_column_rotations() {
 }
 
 #[test]
-#[ignore = "CA(32;4,13,2) not found yet (best 33); see catalog/anchors/README.md"]
 fn can_4_13_2_is_32_certificate() {
+    // CAN(4,13,2) = 32 (arXiv:1711.10040). The certificate is a union of 8
+    // cosets of the binary [13,2] code spanned by 0111011100101 and
+    // 1011110010011 (research/covarr/anchors/flip_sat.py, CaDiCaL, 1.7 s).
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/catalog/anchors/CA_32_4_13_2.ca");
     let text = std::fs::read_to_string(path).expect("anchor certificate CA_32_4_13_2.ca");
     let text = text.as_str();
     let (a, t) = Array::parse_certificate(text).unwrap();
     assert_eq!((a.rows(), t, a.cols(), a.uniform_level()), (32, 4, 13, Some(2)));
+    assert!(verify_uniform(&a, 4).ok());
+}
+
+#[test]
+fn ca_32_4_13_2_by_coset_union() {
+    // The same structure found by covarr's own annealer over the generator
+    // and the 8 coset leaders. Time to success depends strongly on the seed
+    // (from under a second to minutes), so this test pins one fast seed.
+    let kn = Knobs { gen_every: 2, ..Default::default() };
+    let mut rng = Rng::new(3);
+    let a = coset::search_with(4, 13, 2, 2, 8, 20_000_000, 100_000, kn, &mut rng, &mut NoStop).unwrap();
+    assert_eq!(a.rows(), 32);
     assert!(verify_uniform(&a, 4).ok());
 }

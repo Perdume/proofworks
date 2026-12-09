@@ -112,6 +112,8 @@ Bold: covarr at or below every other tool.
   were behind a sign-in wall from the build container, so the table does not
   claim any instance beats a published bound; `records.toml` is empty for
   that reason. u4-13-2 is 34 here against CAN(4,13,2) = 32
-  (arXiv:1711.10040), see `catalog/anchors/README.md`.
+  (arXiv:1711.10040): `covarr ca` does not try coset unions, whose time to
+  success varies too much by seed for a 60 s run; `covarr coset 4 13 2 2 8`
+  finds 32 (see `catalog/anchors/README.md`).
 * Wall-clock note: time-limited runs depend on machine speed; the fixed
   `--moves`/`--group-moves` budgets are deterministic (gate 5).

@@ -22,9 +22,9 @@ result is a certificate that anyone can re-check in seconds.
 - **Certificates.** `covarr verify` and the independent
   [`tools/verify_ca.py`](tools/verify_ca.py) recount every t-subset of columns
   from scratch. `catalog/` holds verified arrays: every benchmark result and
-  the anchors CAN(2,13,3) = 15, CAN(3,20,2) = 18, the best known
-  CA(45;3,14,3) and CA(363;4,30,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)
-  for CA(32;4,13,2)).
+  the anchors CAN(2,13,3) = 15, CAN(3,20,2) = 18, CAN(4,13,2) = 32 (as a
+  union of 8 cosets of a binary [13,2] code), the best known CA(45;3,14,3)
+  and CA(363;4,30,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)).
 - **Real models.** PICT model files: aliases, negative values, weights,
   parameter references, sub-models with their own strength, and constraints
   (`IF/THEN/ELSE`, `AND/OR/NOT`, `=, <>, <, <=, >, >=`, `IN {..}`, `LIKE`,
@@ -46,6 +46,7 @@ covarr model.txt /o:3 /r:7 /e:seeds.txt   # PICT-compatible flags
 covarr ca 3 20 3 --time 30 --threads 4 -o ca.ca   # pure CA(N;3,20,3) certificate
 covarr ca 2 --levels 5,3,3,3,3,3,3,3,3,2,2        # mixed-level array
 covarr construct 3 20 2                   # algebraic construction only: CA(18;3,20,2)
+covarr coset 4 13 2 2 8 --threads 4 --time 120   # CA(32;4,13,2) as 8 cosets of a [13,2] code
 covarr verify catalog/*/*.ca              # recount coverage
 covarr check model.txt other-tool.tsv -t 2   # audit any tool's output against a model
 ```
@@ -93,5 +94,6 @@ force, seed rows), both verifiers over `catalog/`, the benchmark gate
 | `constraint`, `model` | compiled three-valued constraint formulas, backtracking completion, PICT parser |
 | `greedy` | constraint-aware density greedy (AETG/PICT family) |
 | `cyclic` | symbol-group search: base arrays whose Z_v / AGL(1,q) development (optionally x Z_k column rotations, plus constant rows) is a covering array |
+| `coset` | unions of cosets of a linear code over Z_v (v prime): annealing over the generator and the coset leaders |
 | `anneal` | O(1) uncovered-tuple sampling, targeted single-cell moves scored over the best-matching rows, Metropolis acceptance, row deletion with restarts |
 | `engine`, `par` | end-to-end pipeline, epoch-synchronised worker threads |

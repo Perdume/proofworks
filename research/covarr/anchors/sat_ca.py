@@ -26,6 +26,7 @@ import sys
 import threading
 import time
 
+from pysat.card import CardEnc, EncType
 from pysat.solvers import Solver
 
 ap = argparse.ArgumentParser()
@@ -34,6 +35,9 @@ ap.add_argument("t", type=int)
 ap.add_argument("k", type=int)
 ap.add_argument("--split", action="store_true")
 ap.add_argument("--no-collex", action="store_true")
+ap.add_argument("--sizes", help="with --split: block sizes A,B (default N/2,N/2)")
+ap.add_argument("--balanced", action="store_true", help="every free column has exactly N/2 ones")
+ap.add_argument("--distances", help="lo,hi: Hamming distance between any two columns (the split column included) within [lo, hi]")
 ap.add_argument("--foldover", action="store_true", help="with --split: B is the complement of A")
 ap.add_argument("--timeout", type=float, default=3600)
 ap.add_argument("--solver", default="cadical195")
@@ -43,7 +47,8 @@ ap.add_argument("-o", "--out")
 a = ap.parse_args()
 N, t, k = a.N, a.t, a.k
 free = k - 1 if a.split else k
-blocks = [(0, N // 2), (N // 2, N)] if a.split else [(0, N)]
+na = int(a.sizes.split(",")[0]) if a.sizes else N // 2
+blocks = [(0, na), (na, N)] if a.split else [(0, N)]
 
 nv = 0
 
@@ -134,6 +139,32 @@ if not a.no_collex and not a.order:
     for c in range(free - 1):
         lex_leq([x[r][c] for r in range(N)], [x[r][c + 1] for r in range(N)])
 
+if a.balanced:
+    for c in range(free):
+        card = CardEnc.equals(lits=[x[r][c] for r in range(N)], bound=N // 2, top_id=nv, encoding=EncType.seqcounter)
+        nv = max(nv, card.nv)
+        clauses.extend(card.clauses)
+if a.distances:
+    lo_d, hi_d = map(int, a.distances.split(","))
+    for c1 in range(k if a.split else free):
+        for c2 in range(c1 + 1, k if a.split else free):
+            ys = []
+            for r in range(N):
+                if c2 == free:  # split column: constant per block
+                    bit = 0 if r < na else 1
+                    ys.append(x[r][c1] if bit == 0 else -x[r][c1])
+                else:
+                    y = new()
+                    p_, q_ = x[r][c1], x[r][c2]
+                    clauses.extend([[-y, p_, q_], [-y, -p_, -q_], [y, -p_, q_], [y, p_, -q_]])
+                    ys.append(y)
+            # build one after the other: each encoding's auxiliaries start above the previous ones
+            card = CardEnc.atleast(lits=ys, bound=lo_d, top_id=nv, encoding=EncType.seqcounter)
+            nv = max(nv, card.nv)
+            clauses.extend(card.clauses)
+            card = CardEnc.atmost(lits=ys, bound=hi_d, top_id=nv, encoding=EncType.seqcounter)
+            nv = max(nv, card.nv)
+            clauses.extend(card.clauses)
 print("vars %d clauses %d" % (nv, len(clauses)), flush=True)
 s = Solver(name=a.solver, bootstrap_with=clauses)
 timer = threading.Timer(a.timeout, s.interrupt)
@@ -148,7 +179,7 @@ if res:
     arr = [[1 if x[r][c] in model else 0 for c in range(free)] for r in range(N)]
     if a.split:
         for r in range(N):
-            arr[r].append(0 if r < N // 2 else 1)
+            arr[r].append(0 if r < na else 1)
     for cols in itertools.combinations(range(k), t):
         seen = {tuple(row[c] for c in cols) for row in arr}
         assert len(seen) == 2 ** t, cols
