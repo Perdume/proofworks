@@ -7,7 +7,7 @@
 //! `ooxml` writes the workbook; the notes (`xl/comments1.xml` and the VML
 //! shapes Excel draws them with) are added to its package here.
 
-use crate::engine::RuleSet;
+use crate::engine::{self, Boundary, RuleSet};
 use crate::table::{Book, CellResult, Layout, Results};
 use crate::{Checked, Settings};
 use ooxml::xml::escape_text;
@@ -37,16 +37,21 @@ fn thousands(n: usize) -> String {
 /// What the 점검 내용 cell and the note say about a checked cell.
 pub fn describe(c: &Checked, text: &str) -> String {
     let mut lines = Vec::new();
-    if c.over() {
-        let mut l = format!("{}바이트 초과 (한도 {}바이트, 지금 {}바이트)", thousands(c.count.bytes - c.limit), thousands(c.limit), thousands(c.count.bytes));
+    if let (true, Some(limit)) = (c.over(), c.limit) {
+        let mut l = format!("{}바이트 초과 (한도 {}바이트, 지금 {}바이트)", thousands(c.over_by()), thousands(limit), thousands(c.count.bytes));
         if let Some(t) = c.trim {
             let tail: String = text[..t.cut].chars().rev().take(12).collect::<Vec<_>>().into_iter().rev().collect();
-            let _ = write!(l, " · 자를 곳: '…{}' 뒤{}", tail.trim(), if t.sentence { "(문장 끝)" } else { "" });
+            let at = match t.boundary {
+                Boundary::Sentence => "(문장 끝)",
+                Boundary::Word => "(낱말 끝)",
+                _ => "",
+            };
+            let _ = write!(l, " · 자를 곳: '…{}' 뒤{at}", tail.trim());
         }
         lines.push(l);
     }
     for f in &c.findings {
-        lines.push(format!("{}: '{}' ({})", f.category.name(), &text[f.span.clone()], f.source));
+        lines.push(format!("{}: '{}' ({})", f.label, &text[f.span.clone()], f.source));
     }
     lines.join("\n")
 }
@@ -78,12 +83,14 @@ pub fn write(book: &Book, sheet_ix: usize, layout: &Layout, res: &Results, s: &S
             let v = row.get(col).cloned().unwrap_or_default();
             let is_checked = checked.contains(&col);
             if r < layout.header || !is_checked {
-                out.push((v, false, Look::default()));
+                // numbers stay numbers (번호), everything else is text as shown
+                let num = r > layout.header && ooxml::number_shape(&v).is_some();
+                out.push((v, num, Look::default()));
                 continue;
             }
             if r == layout.header {
-                let area = layout.columns[col].area.as_deref().and_then(|a| s.rules.area(a));
-                let limit = area.map_or(String::new(), |a| format!(" (한도 {})", thousands(a.bytes())));
+                let area = layout.columns[col].area.as_deref().and_then(|a| s.rules.limit(a));
+                let limit = area.and_then(|a| a.bytes()).map_or(String::new(), |b| format!(" (한도 {})", thousands(b)));
                 out.push((v.clone(), false, Look::default()));
                 out.push((format!("{v} 바이트{limit}"), false, Look::default()));
                 out.push((format!("{v} 점검 내용"), false, Look::default()));
@@ -143,20 +150,29 @@ pub fn write(book: &Book, sheet_ix: usize, layout: &Layout, res: &Results, s: &S
 
 fn about_rows(rs: &RuleSet, s: &Settings) -> Vec<Vec<String>> {
     let mut rows = vec![vec!["항목".to_string(), "내용".into(), "근거".into()]];
-    rows.push(vec!["기준".into(), rs.title.into(), String::new()]);
+    rows.push(vec!["기준".into(), format!("{} ({})", rs.title, rs.level.korean()), String::new()]);
     rows.push(vec![
         "바이트 계산".into(),
-        format!("한글 1자 3바이트, 영문·숫자·공백 1바이트, 줄바꿈 {}바이트", s.bytes.newline),
-        crate::engine::BYTE_RULE_SOURCE.into(),
+        format!("한글 1자 3바이트, 영문·숫자 1자 1바이트, 줄바꿈 {}바이트 (그 밖의 문자는 UTF-8 길이)", s.bytes.newline),
+        engine::byte_source(rs),
     ]);
     rows.push(vec!["빨간 칸".into(), "바이트 한도를 넘었어요.".into(), String::new()]);
     rows.push(vec!["노란 칸".into(), "기재 금지 사항으로 의심되는 표현이 있어요. 칸의 메모와 '점검 내용' 열을 보세요.".into(), String::new()]);
-    rows.push(vec!["주의".into(), "규칙은 학년도마다 바뀌어요. 위 '기준'의 학년도가 올해 기재요령인지 확인하세요.".into(), String::new()]);
-    for a in &rs.areas {
-        rows.push(vec![format!("한도: {}", a.name), format!("{}자 ({}바이트)", thousands(a.chars), thousands(a.bytes())), a.source.into()]);
+    rows.push(vec![
+        "주의".into(),
+        "규칙은 학년도마다 바뀌어요. 위 '기준'의 학년도가 올해 기재요령인지 확인하세요. 표시는 의심 표현이고 판단은 선생님이 해요.".into(),
+        String::new(),
+    ]);
+    for l in engine::prose_limits(rs) {
+        let v = match l.chars {
+            Some(c) => format!("{}자 ({}바이트){}", thousands(c as usize), thousands(c as usize * 3), if l.per.is_empty() { String::new() } else { format!(", {}", l.per) }),
+            None => "제한 없음".to_string(),
+        };
+        rows.push(vec![format!("한도: {}", engine::area_name(l)), v, engine::limit_source(rs, l)]);
     }
-    for (c, src) in &rs.categories {
-        rows.push(vec![format!("금지: {}", c.name()), c.rule().into(), (*src).into()]);
+    for (id, label) in rs.categories() {
+        let rule = rs.rules.iter().find(|r| r.category == id);
+        rows.push(vec![format!("금지: {label}"), rule.map_or(String::new(), |r| r.message.clone()), rule.map_or(String::new(), |r| r.source.clone())]);
     }
     rows
 }

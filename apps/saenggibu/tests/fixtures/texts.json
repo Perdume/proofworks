@@ -2,13 +2,14 @@
  {
   "name": "clean",
   "level": "high",
-  "area": "subject",
+  "area": "subject_note",
   "text": "시의 화자가 처한 상황을 파악하고 비유적 표현의 효과를 탐구함."
  },
  {
   "name": "language-test",
   "level": "high",
-  "area": "subject",
+  "year": 2024,
+  "area": "subject_note",
   "text": "TOEFL 110점을 받았으며 영어 토론에서 논리적으로 주장함."
  },
  {
@@ -39,7 +40,7 @@
  {
   "name": "award-area",
   "level": "high",
-  "area": "award",
+  "area": "award_name",
   "text": "교내 과학탐구대회 금상"
  },
  {
@@ -51,13 +52,25 @@
  {
   "name": "middle-mock",
   "level": "middle",
-  "area": "subject",
+  "area": "subject_note",
   "text": "모의고사 문제를 풀며 개념을 복습함."
+ },
+ {
+  "name": "elementary",
+  "level": "elementary",
+  "area": "behavior",
+  "text": "친구를 배려하고 수업에 적극적으로 참여함. 영어 학원에서 배운 표현을 발표함."
+ },
+ {
+  "name": "school-own",
+  "level": "high",
+  "area": "club",
+  "text": "가람제 공연을 기획함."
  },
  {
   "name": "symbols",
   "level": "high",
-  "area": "subject",
+  "area": "subject_note",
   "text": "‘공감’과 “소통”을 주제로 한 글쓰기 — 3·1 운동 ① 자료 분석 (A+)"
  }
 ]

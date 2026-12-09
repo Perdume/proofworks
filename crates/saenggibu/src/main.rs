@@ -8,9 +8,9 @@ use saenggibu::{frame, run};
 
 const USAGE: &str = "생기부 점검기 (saenggibu)
 
-  saenggibu [FILE] [--area AREA] [--level high|middle] [--year YEAR] [--newline 1|2] [--json]
+  saenggibu [FILE] [--area AREA] [--level high|middle|elementary] [--year YEAR] [--newline 1|2] [--school NAMES] [--json]
   saenggibu --batch FILE [-o REPORT.xlsx] [--sheet N] [--header ROW] [--col LETTER=AREA]... [--json]
-  saenggibu --areas [--level high|middle] [--year YEAR]
+  saenggibu --areas [--level high|middle|elementary]
 
 Checks one text (FILE, or standard input when absent or `-`) for its NEIS
 bytes against the area's limit and for 기재 금지 사항 the 학교생활기록부
@@ -18,9 +18,11 @@ bytes against the area's limit and for 기재 금지 사항 the 학교생활기�
 
   saenggibu --area behavior < 행특.txt
 
---area      subject (세특, default), individual, behavior (행특), autonomy,
-            club, career, volunteer, reading, attendance, …: see --areas
---level     high (default) or middle
+--area      subject_note (세특, default), individual_note, behavior (행특),
+            autonomous, club, career, volunteer, reading_common, …: see --areas
+--level     high (default), middle or elementary
+--school    the school's own names, comma-separated (가람고,가람제): found as
+            재학 학교를 알 수 있는 내용 (고등학교)
 --year      school year of the rules (default: the newest for the level)
 --newline   bytes per line break: 1 (기재요령, default) or 2
 --batch     an .xlsx or CSV with one student per row and one area per column
@@ -58,9 +60,11 @@ fn parse() -> Result<Option<Args>, String> {
             "--batch" => a.batch = Some(val()?),
             "--areas" => a.areas = true,
             "--json" => a.json = true,
-            "--area" | "--level" => {
+            "--area" | "--level" | "--school" => {
                 let v = val()?;
-                a.opts.push((s[2..].to_string(), format!("\"{v}\"")));
+                let mut q = String::new();
+                push_str(&mut q, &v);
+                a.opts.push((s[2..].to_string(), q));
             }
             "--year" | "--newline" | "--sheet" | "--header" => {
                 let v = val()?;

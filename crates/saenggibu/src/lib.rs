@@ -18,9 +18,9 @@
 //!   per-student results, and the `.xlsx` report (problem cells coloured,
 //!   reasons in cell notes and a column beside each area).
 //!
-//! Engines (see [`engine`]): `neiscount` and `xlsxread` (stand-ins in
-//! [`fake`] until merged), `ooxml` and `zipkit` for the report, `hanenc` and
-//! `csvguard` for CSV files.
+//! Engines (see [`engine`]): `neiscount` (bytes, limits, 기재 금지 사항),
+//! `xlsxread` (a stand-in in [`fake`] until merged), `ooxml` and `zipkit` for
+//! the report, `hanenc` and `csvguard` for CSV files.
 #![deny(unsafe_code)]
 
 pub mod engine;
@@ -31,7 +31,7 @@ pub mod table;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
-use engine::{ByteRules, Finding, Level, RuleSet};
+use engine::{ByteRules, Count, Found, Level, Limit, RuleSet, Trim};
 use json::{Json, push_str};
 use std::fmt::Write as _;
 
@@ -77,45 +77,51 @@ pub fn run(op: &str, input: &[u8], opts: &[u8]) -> Output {
 
 // ------------------------------------------------------------------ settings
 
-/// The rule set, area and byte rules an operation runs under.
+/// The rule set and byte rules an operation runs under.
 #[derive(Clone, Debug)]
 pub struct Settings {
-    /// Rule set (year × level).
+    /// Rule set (year × level), with the school's own names added.
     pub rules: RuleSet,
     /// Byte rules (line break bytes).
     pub bytes: ByteRules,
 }
 
-/// Settings from options `{year, level, newline}`. Defaults: the newest rule
-/// set of the level (고등학교 when none is given), line break 1 byte.
+/// Settings from options `{year, level, newline, school}`. Defaults: 고등학교,
+/// the newest year of the level, line break 1 byte. `school`: the school's
+/// own names (name, short name, festival), comma-separated, so that 고등학교
+/// rule 4 (재학 학교를 알 수 있는 내용) finds them.
 pub fn settings(o: &Json) -> Result<Settings, (String, String)> {
     let bad = |c: &str, m: &str| (c.to_string(), m.to_string());
     let level = match o.get("level").and_then(Json::as_str) {
         None => Level::High,
-        Some(s) => Level::from_id(s).ok_or_else(|| bad("level", "학교급은 elementary, middle, high 중 하나예요."))?,
+        Some(s) => Level::parse(s).ok_or_else(|| bad("level", "학교급은 elementary, middle, high 중 하나예요."))?,
     };
-    let sets = engine::rulesets();
     let year = match o.get("year").and_then(Json::as_usize) {
-        Some(y) => y as u16,
-        None => sets
-            .iter()
-            .filter(|(_, l)| *l == level)
-            .map(|(y, _)| *y)
-            .max()
-            .ok_or_else(|| bad("ruleset", &format!("{} 규칙이 아직 없어요.", level.name())))?,
+        Some(y) => u16::try_from(y).map_err(|_| bad("ruleset", "학년도가 이상해요."))?,
+        None => engine::latest_year(level).ok_or_else(|| bad("ruleset", &format!("{} 규칙이 아직 없어요.", level.korean())))?,
     };
-    let rules = engine::ruleset(year, level).ok_or_else(|| bad("ruleset", &format!("{year}학년도 {} 규칙이 아직 없어요.", level.name())))?;
-    let newline = match o.get("newline").and_then(Json::as_usize) {
-        None => ByteRules::default().newline,
-        Some(n @ (1 | 2)) => n,
+    let mut rules =
+        engine::ruleset(year, level).ok_or_else(|| bad("ruleset", &format!("{year}학년도 {} 규칙이 아직 없어요.", level.korean())))?;
+    if let Some(names) = o.get("school").and_then(Json::as_str) {
+        let names: Vec<&str> = names.split([',', '\n']).map(str::trim).filter(|s| !s.is_empty()).take(20).collect();
+        if !names.is_empty() {
+            // 중학교·초등학교 have no school-name rule: nothing to add to
+            let _ = rules.add_terms("school-own", &names);
+        }
+    }
+    let bytes = match o.get("newline").and_then(Json::as_usize) {
+        None | Some(1) => ByteRules::OFFICIAL,
+        Some(2) => ByteRules::NEWLINE_2,
         Some(_) => return Err(bad("newline", "줄바꿈은 1바이트나 2바이트예요.")),
     };
-    Ok(Settings { rules, bytes: ByteRules { newline } })
+    Ok(Settings { rules, bytes })
 }
 
 fn settings_json(m: &mut String, s: &Settings) {
-    let _ = write!(m, "\"year\":{},\"level\":\"{}\",\"ruleset\":", s.rules.year, s.rules.level.id());
-    push_str(m, s.rules.title);
+    let _ = write!(m, "\"year\":{},\"level\":\"{}\",\"ruleset\":", s.rules.year, s.rules.level.as_str());
+    push_str(m, &s.rules.title);
+    m.push_str(",\"level_name\":");
+    push_str(m, s.rules.level.korean());
     let _ = write!(m, ",\"newline\":{},\"engine\":\"{}\"", s.bytes.newline, engine::NEISCOUNT);
 }
 
@@ -124,51 +130,63 @@ fn settings_json(m: &mut String, s: &Settings) {
 fn op_info() -> Output {
     let mut m = String::from("{\"ok\":true,\"engine\":\"");
     m.push_str(engine::NEISCOUNT);
-    let _ = write!(m, "\",\"newline_default\":{},\"byte_rule\":", ByteRules::default().newline);
-    push_str(&mut m, "한글 1자 3바이트, 영문·숫자·공백 1바이트, 줄바꿈 1바이트");
-    m.push_str(",\"byte_source\":");
-    push_str(&mut m, engine::BYTE_RULE_SOURCE);
+    let _ = write!(m, "\",\"newline_default\":{},\"byte_rule\":", ByteRules::OFFICIAL.newline);
+    push_str(&mut m, "한글 1자 3바이트, 영문·숫자 1자 1바이트, 엔터(Enter) 1바이트");
     m.push_str(",\"rulesets\":[");
     for (i, (y, l)) in engine::rulesets().into_iter().enumerate() {
         let Some(rs) = engine::ruleset(y, l) else { continue };
         if i > 0 {
             m.push(',');
         }
-        let _ = write!(m, "{{\"year\":{},\"level\":\"{}\",\"level_name\":", rs.year, rs.level.id());
-        push_str(&mut m, rs.level.name());
+        let _ = write!(m, "{{\"year\":{},\"level\":\"{}\",\"level_name\":", rs.year, rs.level.as_str());
+        push_str(&mut m, rs.level.korean());
         m.push_str(",\"title\":");
-        push_str(&mut m, rs.title);
+        push_str(&mut m, &rs.title);
+        m.push_str(",\"byte_source\":");
+        push_str(&mut m, &engine::byte_source(&rs));
         m.push_str(",\"areas\":[");
-        for (j, a) in rs.areas.iter().enumerate() {
+        for (j, a) in engine::prose_limits(&rs).into_iter().enumerate() {
             if j > 0 {
                 m.push(',');
             }
             m.push_str("{\"id\":");
-            push_str(&mut m, a.id);
+            push_str(&mut m, &a.area);
             m.push_str(",\"name\":");
-            push_str(&mut m, a.name);
+            push_str(&mut m, &engine::area_name(a));
             m.push_str(",\"short\":");
-            push_str(&mut m, a.short);
-            let _ = write!(m, ",\"chars\":{},\"bytes\":{},\"source\":", a.chars, a.bytes());
-            push_str(&mut m, a.source);
+            push_str(&mut m, engine::short(&a.area));
+            match a.chars {
+                Some(c) => {
+                    let _ = write!(m, ",\"chars\":{c},\"bytes\":{}", c as usize * 3);
+                }
+                None => m.push_str(",\"chars\":null,\"bytes\":null"),
+            }
+            m.push_str(",\"per\":");
+            push_str(&mut m, &a.per);
+            m.push_str(",\"note\":");
+            push_str(&mut m, &a.note);
+            m.push_str(",\"source\":");
+            push_str(&mut m, &engine::limit_source(&rs, a));
             m.push('}');
         }
         m.push_str("],\"categories\":[");
-        for (j, (c, src)) in rs.categories.iter().enumerate() {
+        for (j, (id, label)) in rs.categories().into_iter().enumerate() {
             if j > 0 {
                 m.push(',');
             }
+            let rule = rs.rules.iter().find(|r| r.category == id);
             m.push_str("{\"id\":");
-            push_str(&mut m, c.id());
+            push_str(&mut m, id);
             m.push_str(",\"name\":");
-            push_str(&mut m, c.name());
+            push_str(&mut m, label);
             m.push_str(",\"rule\":");
-            push_str(&mut m, c.rule());
+            push_str(&mut m, rule.map_or("", |r| r.message.as_str()));
             m.push_str(",\"source\":");
-            push_str(&mut m, src);
+            push_str(&mut m, rule.map_or("", |r| r.source.as_str()));
             m.push('}');
         }
-        m.push_str("]}");
+        let has_school = rs.rules.iter().any(|r| r.id == "school-own");
+        let _ = write!(m, "],\"school_names\":{has_school}}}");
     }
     m.push_str("]}");
     Output { meta: m, data: Vec::new() }
@@ -185,34 +203,36 @@ pub fn u16_at(text: &str, b: usize) -> usize {
 #[derive(Clone, Debug)]
 pub struct Checked {
     /// Size.
-    pub count: engine::Count,
-    /// Limit in bytes (0 when the area has none).
-    pub limit: usize,
-    /// Limit in Hangul characters.
-    pub limit_chars: usize,
+    pub count: Count,
+    /// Limit in bytes (`None`: the area has no limit, or is not in the table).
+    pub limit: Option<usize>,
     /// Findings that apply in this area.
-    pub findings: Vec<Finding>,
+    pub findings: Vec<Found>,
     /// Where to cut, when over the limit.
-    pub trim: Option<engine::Trim>,
+    pub trim: Option<Trim>,
 }
 
 impl Checked {
     /// Over the limit.
     pub fn over(&self) -> bool {
-        self.limit > 0 && self.count.bytes > self.limit
+        self.limit.is_some_and(|l| self.count.bytes > l)
+    }
+    /// Bytes over the limit (0 when within).
+    pub fn over_by(&self) -> usize {
+        self.limit.map_or(0, |l| self.count.bytes.saturating_sub(l))
     }
 }
 
 /// Check a text in an area.
 pub fn check_text(text: &str, s: &Settings, area: &str) -> Checked {
     let count = engine::count(text, &s.bytes);
-    let (limit, limit_chars) = s.rules.area(area).map_or((0, 0), |a| (a.bytes(), a.chars));
+    let limit = s.rules.limit(area).and_then(Limit::bytes);
     let findings = engine::check_area(text, &s.rules, area);
-    let trim = (limit > 0 && count.bytes > limit).then(|| engine::trim_to(text, limit, &s.bytes));
-    Checked { count, limit, limit_chars, findings, trim }
+    let trim = limit.filter(|l| count.bytes > *l).map(|l| engine::trim_to(text, l, &s.bytes));
+    Checked { count, limit, findings, trim }
 }
 
-fn findings_json(m: &mut String, text: &str, fs: &[Finding]) {
+fn findings_json(m: &mut String, text: &str, fs: &[Found]) {
     m.push('[');
     for (i, f) in fs.iter().enumerate() {
         if i > 0 {
@@ -221,9 +241,9 @@ fn findings_json(m: &mut String, text: &str, fs: &[Finding]) {
         let _ = write!(m, "{{\"start\":{},\"end\":{},\"text\":", u16_at(text, f.span.start), u16_at(text, f.span.end));
         push_str(m, &text[f.span.clone()]);
         m.push_str(",\"category\":");
-        push_str(m, f.category.id());
+        push_str(m, &f.category);
         m.push_str(",\"category_name\":");
-        push_str(m, f.category.name());
+        push_str(m, &f.label);
         m.push_str(",\"rule_id\":");
         push_str(m, &f.rule_id);
         m.push_str(",\"message\":");
@@ -236,23 +256,27 @@ fn findings_json(m: &mut String, text: &str, fs: &[Finding]) {
 }
 
 fn checked_json(m: &mut String, text: &str, c: &Checked) {
-    let _ = write!(
-        m,
-        "\"bytes\":{},\"chars\":{},\"lines\":{},\"limit\":{},\"limit_chars\":{},\"over\":{},\"over_by\":{},\"findings\":",
-        c.count.bytes,
-        c.count.chars,
-        c.count.lines,
-        c.limit,
-        c.limit_chars,
-        c.over(),
-        if c.over() { c.count.bytes - c.limit } else { 0 }
-    );
+    let _ = write!(m, "\"bytes\":{},\"chars\":{},\"lines\":{},\"unspecified\":{},\"limit\":", c.count.bytes, c.count.chars, c.count.lines, c.count.unspecified);
+    match c.limit {
+        Some(l) => {
+            let _ = write!(m, "{l},\"limit_chars\":{}", l / 3);
+        }
+        None => m.push_str("null,\"limit_chars\":null"),
+    }
+    let _ = write!(m, ",\"over\":{},\"over_by\":{},\"findings\":", c.over(), c.over_by());
     findings_json(m, text, &c.findings);
     m.push_str(",\"trim\":");
     match c.trim {
         None => m.push_str("null"),
         Some(t) => {
-            let _ = write!(m, "{{\"cut\":{},\"sentence\":{},\"kept_chars\":{}}}", u16_at(text, t.cut), t.sentence, text[..t.cut].chars().count());
+            let _ = write!(
+                m,
+                "{{\"cut\":{},\"boundary\":\"{}\",\"kept\":{},\"kept_chars\":{}}}",
+                u16_at(text, t.cut),
+                t.boundary.as_str(),
+                t.kept,
+                text[..t.cut].chars().count()
+            );
         }
     }
 }
@@ -266,19 +290,19 @@ fn op_check(input: &[u8], o: &Json) -> Output {
         Ok(t) => t,
         Err(_) => return error("input", "글이 UTF-8이 아니에요."),
     };
-    let area_id = o.get("area").and_then(Json::as_str).unwrap_or("subject");
-    let Some(area) = s.rules.area(area_id) else {
-        return error("area", &format!("{}에는 '{area_id}' 영역이 없어요.", s.rules.title));
+    let area_id = o.get("area").and_then(Json::as_str).unwrap_or("subject_note");
+    let Some(area) = s.rules.limit(area_id) else {
+        return error("area", &format!("{}학년도 {}에는 '{area_id}' 영역이 없어요.", s.rules.year, s.rules.level.korean()));
     };
-    let c = check_text(text, &s, area.id);
+    let c = check_text(text, &s, &area.area);
     let mut m = String::from("{\"ok\":true,");
     settings_json(&mut m, &s);
     m.push_str(",\"area\":");
-    push_str(&mut m, area.id);
+    push_str(&mut m, &area.area);
     m.push_str(",\"area_name\":");
-    push_str(&mut m, area.name);
+    push_str(&mut m, &engine::area_name(area));
     m.push_str(",\"limit_source\":");
-    push_str(&mut m, area.source);
+    push_str(&mut m, &engine::limit_source(&s.rules, area));
     m.push(',');
     checked_json(&mut m, text, &c);
     m.push('}');
@@ -312,7 +336,7 @@ fn op_batch(input: &[u8], o: &Json) -> Output {
         // explicit choice: [{col, area|null}, ...]
         for c in cols {
             let Some(col) = c.get("col").and_then(Json::as_usize) else { continue };
-            let area = c.get("area").and_then(Json::as_str).filter(|a| s.rules.area(a).is_some());
+            let area = c.get("area").and_then(Json::as_str).filter(|a| s.rules.limit(a).is_some());
             if let Some(lc) = layout.columns.iter_mut().find(|x| x.col == col) {
                 lc.area = area.map(str::to_string);
                 lc.guessed = if area.is_some() { "chosen" } else { "" };
@@ -396,39 +420,66 @@ mod tests {
 
     #[test]
     fn check_op() {
-        let m = meta("check", "TOEIC 점수가 높음.\n발표를 잘함.".as_bytes(), r#"{"area":"subject"}"#);
+        let m = meta("check", "TOEIC 점수가 높음.\n발표를 잘함.".as_bytes(), r#"{"area":"subject_note","year":2026}"#);
         assert_eq!(m.get("ok").unwrap().as_bool(), Some(true));
         assert_eq!(m.get("bytes").unwrap().as_usize(), Some(5 + 1 + 9 + 1 + 6 + 1 + 1 + 9 + 1 + 6 + 1));
+        assert_eq!(m.get("limit").unwrap().as_usize(), Some(1500));
+        assert_eq!(m.get("limit_source").unwrap().as_str(), Some("2026 기재요령(고) p.208"));
         let f = &m.get("findings").unwrap().as_arr().unwrap()[0];
         assert_eq!(f.get("start").unwrap().as_usize(), Some(0));
         assert_eq!(f.get("end").unwrap().as_usize(), Some(5));
-        assert_eq!(f.get("source").unwrap().as_str(), Some("2024 기재요령(고) p.19"));
+        assert_eq!(f.get("category").unwrap().as_str(), Some("lang-test"));
+        assert!(f.get("source").unwrap().as_str().unwrap().starts_with("2026 기재요령 p."));
         let m2 = meta("check", "가\n나".as_bytes(), r#"{"newline":2}"#);
         assert_eq!(m2.get("bytes").unwrap().as_usize(), Some(8));
         let e = meta("check", b"x", r#"{"area":"nope"}"#);
         assert_eq!(e.get("error").unwrap().as_str(), Some("area"));
         let e = meta("check", b"x", r#"{"newline":3}"#);
         assert_eq!(e.get("error").unwrap().as_str(), Some("newline"));
+        let e = meta("check", b"x", r#"{"year":1999}"#);
+        assert_eq!(e.get("error").unwrap().as_str(), Some("ruleset"));
+    }
+
+    #[test]
+    fn award_area_allows_school_contest() {
+        let t = "교내 과학탐구대회 금상".as_bytes();
+        let award = meta("check", t, r#"{"area":"award_name"}"#);
+        assert!(award.get("findings").unwrap().as_arr().unwrap().is_empty());
+        let subject = meta("check", t, r#"{"area":"subject_note"}"#);
+        assert!(!subject.get("findings").unwrap().as_arr().unwrap().is_empty());
+    }
+
+    #[test]
+    fn school_names() {
+        let t = "가람제에서 공연을 기획함.".as_bytes();
+        let without = meta("check", t, r#"{"area":"subject_note"}"#);
+        assert!(without.get("findings").unwrap().as_arr().unwrap().is_empty());
+        let with = meta("check", t, r#"{"area":"subject_note","school":"가람고, 가람제"}"#);
+        assert_eq!(with.get("findings").unwrap().as_arr().unwrap()[0].get("text").unwrap().as_str(), Some("가람제"));
     }
 
     #[test]
     fn over_and_trim() {
-        let long = "학생은 성실함. ".repeat(60);
-        let m = meta("check", long.as_bytes(), r#"{"area":"volunteer"}"#);
-        assert_eq!(m.get("limit").unwrap().as_usize(), Some(750));
+        let long = "학생은 성실함. ".repeat(50);
+        let m = meta("check", long.as_bytes(), r#"{"area":"behavior","year":2026}"#);
+        assert_eq!(m.get("limit").unwrap().as_usize(), Some(900));
         assert_eq!(m.get("over").unwrap().as_bool(), Some(true));
         let t = m.get("trim").unwrap();
-        assert_eq!(t.get("sentence").unwrap().as_bool(), Some(true));
+        assert_eq!(t.get("boundary").unwrap().as_str(), Some("sentence"));
         let cut = t.get("cut").unwrap().as_usize().unwrap();
         let kept: String = long.encode_utf16().take(cut).map(|u| char::from_u32(u as u32).unwrap()).collect();
         assert!(kept.ends_with('.'));
-        assert!(engine::count(&kept, &ByteRules::default()).bytes <= 750);
+        assert!(engine::count(&kept, &ByteRules::OFFICIAL).bytes <= 900);
     }
 
     #[test]
     fn info_op() {
         let m = meta("info", b"", "");
         let sets = m.get("rulesets").unwrap().as_arr().unwrap();
+        assert_eq!(sets[0].get("year").unwrap().as_usize(), Some(2026));
         assert!(sets.iter().any(|s| s.get("year").unwrap().as_usize() == Some(2024)));
+        for s in sets {
+            assert!(!s.get("areas").unwrap().as_arr().unwrap().is_empty());
+        }
     }
 }

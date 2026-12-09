@@ -1,7 +1,7 @@
 [package]
 name = "saenggibu"
 version = "0.1.0"
-description = "생기부 점검기: NEIS byte counts and the 학교생활기록부 기재요령's 기재 금지 사항 (공인어학시험, 교외상, 논문, 대학명, 부모 직업 …) for 학교생활기록부 sentences, one at a time or a whole class from an .xlsx/CSV with a coloured .xlsx report. CLI and a WebAssembly module for the offline single-file web app (engines: neiscount and xlsxread stand-ins, ooxml, zipkit, hanenc, csvguard)"
+description = "생기부 점검기: NEIS byte counts and the 학교생활기록부 기재요령's 기재 금지 사항 (공인어학시험, 교외상, 논문, 대학명, 부모 직업 …) for 학교생활기록부 sentences, one at a time or a whole class from an .xlsx/CSV with a coloured .xlsx report. CLI and a WebAssembly module for the offline single-file web app (engines: neiscount, an xlsxread stand-in, ooxml, zipkit, hanenc, csvguard)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -20,6 +20,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # `=` pins: `ooxml` is also a name on crates.io, and a caret range would let a
 # publish dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+neiscount = { version = "=0.1.0", path = "../neiscount", default-features = false }
 hanenc = { version = "=0.1.0", path = "../hanenc" }
 zipkit = { version = "=0.1.0", path = "../zipkit" }
 csvguard = { version = "=0.1.0", path = "../csvguard" }

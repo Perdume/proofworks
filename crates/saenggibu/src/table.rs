@@ -226,44 +226,48 @@ pub fn area_for_header(name: &str, rs: &RuleSet) -> Option<&'static str> {
     if k.is_empty() {
         return None;
     }
-    let has = |id: &str| rs.area(id).map(|a| a.id);
+    // the first id of a list the rule set has
+    let has = |ids: &[&'static str]| ids.iter().copied().find(|id| rs.limit(id).is_some());
     let free = k.contains("자유학기");
-    let pick = if k.contains("개인별") {
-        has("individual")
-    } else if k.contains("세특") || k.contains("세부능력") || k.contains("과목별") || k.contains("교과") {
-        has("subject")
+    if k.contains("개인별") {
+        has(&["individual_note"])
+    } else if k.contains("세특") || k.contains("세부능력") || k.contains("과목별") || k.contains("교과") || k.contains("성취") {
+        has(&["subject_note", "subject_achievement"])
     } else if k.contains("행특") || k.contains("행동특성") || k.contains("종합의견") {
-        has("behavior")
+        has(&["behavior"])
     } else if free && k.contains("진로") {
-        has("free-career")
+        has(&["free_career"])
     } else if k.contains("주제선택") {
-        has("free-topic")
+        has(&["free_topic"])
     } else if free && (k.contains("예술") || k.contains("체육")) {
-        has("free-arts")
+        has(&["free_arts"])
     } else if free && k.contains("동아리") {
-        has("free-club")
+        has(&["free_club"])
     } else if k.contains("자율") || k.contains("자치") {
-        has("autonomy")
+        has(&["autonomous", "activities"])
     } else if k.contains("동아리") {
-        has("club")
+        has(&["club", "activities"])
+    } else if k.contains("창체") || k.contains("창의적") {
+        has(&["activities"])
     } else if k.contains("진로") {
-        has("career")
+        has(&["career"])
     } else if k.contains("봉사") {
-        has("volunteer")
+        has(&["volunteer"])
+    } else if k.contains("일상생활") {
+        has(&["daily_life"])
     } else if k.contains("독서") {
-        has("reading")
+        has(&["reading_common"])
     } else if k.contains("출결") {
-        has("attendance")
+        has(&["attendance_note"])
     } else if k.contains("수상") {
-        has("award")
+        has(&["award_name"])
     } else if k.contains("자격") {
-        has("certificate")
+        has(&["license"])
     } else if SUBJECTS.iter().any(|s| k == *s || (k.starts_with(s) && k.chars().count() <= s.chars().count() + 3)) {
-        has("subject")
+        has(&["subject_note", "subject_achievement"])
     } else {
         None
-    };
-    pick
+    }
 }
 
 fn is_label(name: &str) -> bool {
@@ -287,7 +291,7 @@ pub fn layout_at(grid: &[Vec<String>], rs: &RuleSet, header: usize) -> Layout {
         if area.is_none() && !label && filled > 0 {
             let avg = cells.iter().map(|s| s.chars().count()).sum::<usize>() / filled;
             if avg >= 40 {
-                area = rs.area("subject").map(|a| a.id);
+                area = ["subject_note", "subject_achievement"].into_iter().find(|id| rs.limit(id).is_some());
                 guessed = "length";
             }
         }
@@ -296,12 +300,20 @@ pub fn layout_at(grid: &[Vec<String>], rs: &RuleSet, header: usize) -> Layout {
     Layout { header, columns }
 }
 
-/// Guess the header row: among the first 10 rows, the first that names an
-/// area or a student column; else the first non-empty row.
+/// Guess the header row: among the first 10 rows with at least two cells,
+/// the first that names the most areas and student columns; else the first
+/// non-empty row. (A title row above the table has one cell.)
 pub fn guess_layout(grid: &[Vec<String>], rs: &RuleSet) -> Layout {
     let n = grid.len().min(10);
-    let header = (0..n)
-        .find(|&i| grid[i].iter().any(|c| area_for_header(c, rs).is_some() || is_label(c)))
+    let score = |r: &Vec<String>| -> usize {
+        if r.iter().filter(|c| !c.trim().is_empty()).count() < 2 {
+            return 0;
+        }
+        r.iter().filter(|c| area_for_header(c, rs).is_some() || is_label(c)).count()
+    };
+    let best = (0..n).map(|i| (score(&grid[i]), i)).filter(|(s, _)| *s > 0).max_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+    let header = best
+        .map(|(_, i)| i)
         .or_else(|| grid.iter().position(|r| r.iter().any(|c| !c.trim().is_empty())))
         .unwrap_or(0);
     layout_at(grid, rs, header)
