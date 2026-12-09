@@ -164,6 +164,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [mimeguard](crates/mimeguard) | WHATWG Content-Type 파서 + 브라우저/백엔드 charset 불일치 탐지 |
 | [dataurlguard](crates/dataurlguard) | WHATWG data: URL 파서 + 백엔드가 다르게 디코드하는 data: URL 탐지 |
 | [b64strict](crates/b64strict) | 정규형 전용 base64(전단사 증명) + 실제 디코더 25종 모델로 malleability 측정 |
+| [protocanon](crates/protocanon) | 스키마(FileDescriptorSet) 기반 protobuf 정규 바이트 검사기: 정규형 전단사(전수·무작위 검증) + 고정 파서 11종(Go·C++·Java·Python 각 2종, protobuf-es, protobuf.js, prost)이 다르게 읽는 입력을 ambiguous로 판정 |
 | [qsguard](crates/qsguard) | 쿼리스트링/form 파서 + HTTP 파라미터 폴루션 불일치 탐지 |
 | [cookieguard](crates/cookieguard) | RFC 6265bis 쿠키 저장·전송 알고리즘 + `__Host-`/`__Secure-` 강제 + 서버 스택 10종 Cookie 헤더 불일치 탐지 |
 | [robotsguard](crates/robotsguard) | Google robots.txt 파서·매처 바이트 단위 포팅 + CPython robotparser 5개 버전대 모델 + 판독기별 차이 린트 |
