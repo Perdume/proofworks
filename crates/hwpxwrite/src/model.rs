@@ -38,6 +38,12 @@ pub enum Block {
     Rule,
     /// Start the next block on a new page.
     PageBreak,
+    /// A paragraph with its own alignment ([`Block::Paragraph`] keeps the
+    /// style's, justified in Hangul). Written as the paragraph
+    /// shape's `hh:align`.
+    Aligned { align: ParaAlign, content: Vec<Inline> },
+    /// A picture on a line of its own (treated as a character, in its own paragraph).
+    Image(Image),
 }
 
 /// A list.
@@ -72,6 +78,60 @@ pub enum Align {
     Right,
 }
 
+/// Paragraph alignment.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ParaAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+    /// Both edges (Word "both", Hangul 양쪽 정렬).
+    Justify,
+    /// Characters spread over the line (Word "distribute", Hangul 배분 정렬).
+    Distribute,
+}
+
+impl ParaAlign {
+    /// Lower-case name used in JSON (`left`, `center`, `right`, `justify`, `distribute`).
+    pub fn name(self) -> &'static str {
+        match self {
+            ParaAlign::Left => "left",
+            ParaAlign::Center => "center",
+            ParaAlign::Right => "right",
+            ParaAlign::Justify => "justify",
+            ParaAlign::Distribute => "distribute",
+        }
+    }
+    /// The alignment named by [`ParaAlign::name`].
+    pub fn from_name(s: &str) -> Option<ParaAlign> {
+        Some(match s {
+            "left" => ParaAlign::Left,
+            "center" => ParaAlign::Center,
+            "right" => ParaAlign::Right,
+            "justify" => ParaAlign::Justify,
+            "distribute" => ParaAlign::Distribute,
+            _ => return None,
+        })
+    }
+}
+
+/// A picture.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Image {
+    /// The picture file: PNG, JPEG, GIF, BMP, EMF or WMF, told apart by its
+    /// first bytes ([`crate::image::Format`]), stored in `BinData/`. Anything
+    /// else is written as a paragraph holding `alt` (or `[그림]`).
+    pub data: Vec<u8>,
+    /// Printed width and height in hundredths of a point (100 = 1 pt, Hangul's
+    /// HWPUNIT). 0: the picture's pixel size at 96 dpi (10 × 7.5 cm when it
+    /// cannot be read). Pictures wider than the text column are scaled down to
+    /// it, keeping the aspect ratio.
+    pub width: u32,
+    pub height: u32,
+    /// Alternative text (the drawing's description).
+    pub alt: String,
+}
+
 /// A table.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Table {
@@ -82,6 +142,32 @@ pub struct Table {
     pub header: Option<Vec<Cell>>,
     /// The body rows.
     pub rows: Vec<Vec<Cell>>,
+    /// Merged cells. Rows are counted with the header row (if any) first.
+    /// A span reaching past the table is cut at its edge; one overlapping an
+    /// earlier span, or of a single cell, is ignored. Cells a span covers are
+    /// not written (their content is ignored).
+    pub spans: Vec<Span>,
+    /// Cells written from blocks (several paragraphs, aligned paragraphs,
+    /// nested tables, pictures) instead of their inline content, numbered as
+    /// in [`Table::spans`]. A later entry for the same cell wins.
+    pub cells: Vec<BlockCell>,
+}
+
+/// A merged cell: its top-left cell and how many rows and columns it covers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Span {
+    pub row: u32,
+    pub col: u32,
+    pub rows: u32,
+    pub cols: u32,
+}
+
+/// A table cell holding blocks.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BlockCell {
+    pub row: u32,
+    pub col: u32,
+    pub blocks: Vec<Block>,
 }
 
 /// A table cell: inline content.
@@ -113,6 +199,12 @@ pub struct Style {
     /// A link target: written as a Hangul hyperlink field around the text
     /// (`http(s)://`, `mailto:`, or `#bookmark`), blue and underlined.
     pub link: Option<String>,
+    /// Font size in hundredths of a point (1000 = 10 pt); 0 keeps the
+    /// paragraph's size. Written as the character shape's height
+    /// (1..=4096 pt).
+    pub size: u32,
+    /// Font name for every script; empty keeps the paragraph's font.
+    pub font: String,
 }
 
 impl Inline {

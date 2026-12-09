@@ -18,7 +18,24 @@ fn every_char_doc(chars: &[char]) -> Doc {
             Block::Heading { level: 1, content: vec![Inline::text(&s)] },
             Block::Paragraph(vec![Inline::text(&s), Inline::styled(&s, st)]),
             Block::Code { lang: s.clone(), text: s.clone() },
-            Block::Table(Table { align: vec![], header: Some(vec![vec![Inline::text(&s)]]), rows: vec![] }),
+            Block::Table(Table {
+                align: vec![],
+                header: Some(vec![vec![Inline::text(&s)]]),
+                rows: vec![vec![vec![Inline::text(&s)], vec![]]],
+                spans: vec![Span { row: 0, col: 0, rows: 2, cols: 1 }],
+                cells: vec![BlockCell {
+                    row: 1,
+                    col: 1,
+                    blocks: vec![
+                        Block::Aligned {
+                            align: ParaAlign::Center,
+                            content: vec![Inline::styled(&s, Style { font: s.clone(), size: 1100, ..Style::default() })],
+                        },
+                        Block::Image(Image { data: common::PNG.to_vec(), width: 0, height: 0, alt: s.clone() }),
+                        Block::Image(Image { data: Vec::new(), width: 0, height: 0, alt: s.clone() }),
+                    ],
+                }],
+            }),
         ],
     }
 }

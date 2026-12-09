@@ -175,6 +175,8 @@ JSON_CASES = [
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
     ("yamlguard", ["check", "--json", "{f:k: [v, &a w, *a]\n}", "{f:k: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": x\n}", "{f:" + NASTY + "}"]),
+    ("yamlguard", ["readers", "--json", "{f:on: push\nmode: 0755\nk: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": no\n}", "{f:" + NASTY + "}"]),
+    ("yamlguard", ["scalar", "--json", "--", "no", NASTY, "010"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
     ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
     ("textmeasure", ["--json", NASTY, "a\u200d\U0001F600"]), ("textmeasure", ["--json", "--unit", "js", "--max", "3", NASTY]),
@@ -212,6 +214,13 @@ JSON_CASES = [
     ("rostermodel", ["capacity", "--json", "{r:crates/rostermodel/tests/data/p13-understaffed.json}"]),
     ("seatplan", ["solve", "--json", "{f:" + json.dumps({"mode": "seats", "students": [{"name": NASTY}, {"name": "b"}],
                                                          "layout": {"rows": 1, "cols": 2, "pair": 1}, "rules": []}) + "}"]),
+    ("proctor", ["solve", "--json", "{f:" + json.dumps({"exams": [{"day": "2026-12-15", "period": 1, "grade": 1, "subject": NASTY}],
+                                                        "rooms": [{"name": "1-1" + NASTY, "grade": 1}],
+                                                        "teachers": [{"name": NASTY, "subjects": ["국어"]}, {"name": "b"}]}) + "}"]),
+    ("proctor", ["solve", "--json", "{r:crates/proctor/tests/fixtures/impossible.json}"]),
+    ("panelassign", ["panel", "--json", "-r", "2", "{f:번호,소속,분야\n" + NASTY.replace("\t", " ") + ",가람고,국어\nA2,나래고,수학\n}",
+                     "{f:이름,소속,분야1,정원\n" + NASTY.replace("\t", " ") + ",다솜고,국어,\n김,가람고,수학,\n}"]),
+    ("panelassign", ["slots", "--json", "{f:이름,가능한 시간\n" + NASTY.replace("\t", " ") + ",\"9시, 10시\"\nb,9시\n}", "{f:시간,정원\n9시,1\n10시,1\n}"]),
     ("secretmask", ["--json", "{f:key=AKIA" + "Z" * 16 + " " + NASTY + "\n}"]),
     ("secretmask", ["--check", "--json", "{f:token=ghp_" + "a" * 36 + "\n" + NASTY + "}"]),
     ("sendcheck", ["check", "--json", "{r:research/sendcheck/cases/applicants-hidden-columns.xlsx}"]),
@@ -288,6 +297,7 @@ JSON_CASES = [
     ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
     ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
                                                                "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
+    ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

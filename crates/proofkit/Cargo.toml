@@ -1,7 +1,7 @@
 [package]
 name = "proofkit"
 version = "0.1.0"
-description = "One zero-third-party-dependency binary that finds input different programs read differently: values (URLs, cookies, base64, numbers, JSON, versions...) and repository files (Dockerfile, .env, Terraform, TOML, JSON, CSV, git config), with reference-exact codecs and hashes; a CLI and an MCP server"
+description = "One zero-third-party-dependency binary that finds input different programs read differently: values (URLs, cookies, base64, numbers, JSON, versions...) and repository files (Dockerfile, .env, Terraform, TOML, JSON, CSV, git config), with reference-exact codecs and hashes; a CLI and one MCP server that also answers what git, GitHub, cron, npm, Kubernetes and Chrome's CORS checks do (the devfacts tools)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -62,6 +62,10 @@ csvguard = { path = "../csvguard", version = "=0.1.0", default-features = false 
 gitconfig = { path = "../gitconfig", version = "=0.1.0", default-features = false }
 # the Model Context Protocol layer of `proofkit mcp`
 mcpserve = { path = "../mcpserve", version = "=0.1.0" }
+# the project tools that `proofkit mcp` serves next to its own (gitignore,
+# CODEOWNERS, EditorConfig, robots.txt, cron, npm ranges, SPDX, Kubernetes
+# quantities, test tables, lockfile changes, CORS)
+devfacts = { path = "../devfacts", version = "=0.1.0" }
 # the walk that honours .gitignore exactly as git does (std: reads the disk)
 ignorespec = { path = "../ignorespec", version = "=0.1.0", default-features = false, features = ["std"] }
 

@@ -1,6 +1,6 @@
 # devfacts
 
-**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks and date libraries actually do**, instead of letting it guess. One binary, no third-party code.
+**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks, date libraries, URL resolvers and text-length limits actually do**, instead of letting it guess. One binary, no third-party code.
 
 Ask a model whether a file is ignored, who has to review a path, or what indentation a file uses, and it answers from a mental model of the tool. The model is wrong in exactly the cases that matter:
 
@@ -14,14 +14,26 @@ Ask a model whether a file is ignored, who has to review a path, or what indenta
 - a hand-made pairwise table that puts every browser on two systems still misses pairs, a Safari-on-Linux row tests nothing when Safari runs only on macOS, and a constraint naming `"Mac OS"` instead of `"macOS"` silently does nothing;
 - a pull request titled "Bump dotenv from 16.4.7 to 16.6.1" can also give `ms@2.1.3` a new integrity hash, and `https://registry.npmjs.org@evil.example/debug/-/debug-4.4.3.tgz` downloads from `evil.example`; nobody sees that in a 500-line `package-lock.json` diff, nor a `Cargo.lock` checksum swapped for the same version, nor an extra index a `requirements.txt` now consults;
 - a `fetch()` with `credentials: 'include'` is refused `Access-Control-Allow-Origin: *`, `Content-Type: application/json` sends a preflight first, a preflight answered `401` fails however correct its headers are, and `fetch(url, {method: 'patch'})` goes out lower-case and does not match `Access-Control-Allow-Methods: PATCH`.
+- Python's `urljoin("s3://bucket/a/b", "../c")` is just `../c`, `http:faq` on an https page is the host `faq` to a browser but a separate URI to Go, `x//y` loses a slash in `urljoin`, and an empty `href` keeps the page's `#fragment` in Go and Python but not in browsers.
 
 The same goes for date format strings: `YYYY-MM-dd` in Java prints **2026**-12-29 on 29 December 2025 (`YYYY` is the week-based year), `SSSSSS` in SimpleDateFormat pads milliseconds instead of printing microseconds, date-fns refuses `YYYY` outright, and `%Y-%m-%d` handed to an LDML library prints `%2026-%5-%29`.
 
+And for text length, which models cannot count at all: `👨‍👩‍👧` is 1 character to a reader, 5 to Python's `len`, 8 to JavaScript's `.length` and HTML `maxlength`, and 18 bytes; three emoji fit MySQL `VARCHAR(3)` but fail SQL Server `nvarchar(3)` (`Msg 2628`) and MySQL `utf8mb3` (`ERROR 1366`); one curly apostrophe turns an SMS into UCS-2 and cuts it from 160 characters to 70; a `<textarea maxlength=100>` lets through 100 units that reach the server as more, because each line break is submitted as CRLF; and a post cut to 280 for X by counting characters can end inside a URL that weighed 23.
+
 Each devfacts tool answers from an engine of this workspace that is checked against the real program, and names the rule that decided.
 
-> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값, lockfile 변경이 실제로 추가·제거·업그레이드하는 패키지(semver 단계, 직접 의존성 여부)와 diff 화면에 안 보이는 변조 신호(같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트, 중복 JSON 키)를 알려 주고, 조합 테스트(pairwise·t-wise) 표를 만들거나 기존 테스트 표가 빠뜨린 값 조합과 제약을 어긴 행을 찾아 줍니다(돌려주는 표는 매번 전수 재검). 브라우저(Chrome)가 교차 출처 `fetch()`를 CORS로 막는지와 막는 단계·콘솔 메시지·고칠 응답 헤더, 날짜 형식 문자열이 각 라이브러리(Java·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP)에서 실제로 찍는 값과 함정(주 기준 연도 `YYYY`, 연중 일 `DD`, 분 `mm`, 다른 계열 문법)·번역도 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
+> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열·URL 해석의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값, lockfile 변경이 실제로 추가·제거·업그레이드하는 패키지(semver 단계, 직접 의존성 여부)와 diff 화면에 안 보이는 변조 신호(같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트, 중복 JSON 키)를 알려 주고, 조합 테스트(pairwise·t-wise) 표를 만들거나 기존 테스트 표가 빠뜨린 값 조합과 제약을 어긴 행을 찾아 줍니다(돌려주는 표는 매번 전수 재검). 브라우저(Chrome)가 교차 출처 `fetch()`를 CORS로 막는지와 막는 단계·콘솔 메시지·고칠 응답 헤더, 날짜 형식 문자열이 각 라이브러리(Java·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP)에서 실제로 찍는 값과 함정(주 기준 연도 `YYYY`, 연중 일 `DD`, 분 `mm`, 다른 계열 문법)·번역, 상대 URL(링크, 리디렉션 Location)이 브라우저(WHATWG)·RFC 3986·Python urljoin·Go에서 각각 어디로 풀리는지와 서로 다른 이유도 알려 줍니다. 글자 수는 단위마다 정확히 셉니다: UTF-8 바이트, UTF-16(JavaScript `.length`, HTML `maxlength`), 코드 포인트(Python `len`), 자소 클러스터(사람이 보는 글자), 터미널 폭, X 가중 길이, SMS 메시지 수(GSM-7/UCS-2), CP949·EUC-KR 바이트, MySQL·PostgreSQL·SQL Server·Oracle `VARCHAR(n)`에 넣었을 때의 결과(오류 코드, 저장 못 하는 문자, 끝 공백 버림)와 한도 안으로 자를 위치(자소 경계, 바이트·JavaScript·Python 인덱스), 보이지 않는 문자와 방향 제어 문자까지 알려 줍니다(`text_measure`). 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
 
 ## Install and register
+
+The same tools are part of the [proofkit](../proofkit) MCP server, next to proofkit's parser checks, so one server and one binary carry both. That is the way to install them:
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks proofkit
+claude mcp add proofkit -- proofkit mcp          # Claude Code
+```
+
+The `devfacts` binary serves only these tools and stays for setups that already register it:
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks devfacts
@@ -57,6 +69,8 @@ Paths are relative to the project root: the tool's `root` argument, else `$CLAUD
 | `lockfile_diff` | what a lockfile change (npm `package-lock.json`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `pdm.lock`, hash-pinned `requirements.txt`, `go.mod`, `go.sum`) adds, removes, upgrades and downgrades as the package manager reads the files (level, outside the old caret range, direct or transitive, duplicates), and the supply-chain signals a line diff hides; the lockfile at a git revision against the working tree or another revision (finds the changed lockfile by itself), or two files, or two texts | judging a Dependabot PR by its title; reading 5,000 lockfile lines and missing the one `integrity` that changed for an unchanged version, or a `resolved` URL whose host is after the `@` |
 | `cors_check` | what Chrome does with a cross-origin `fetch()`, from the request and the response headers (as an object, pairs, or pasted `curl -i`/DevTools text): whether and why it sends a preflight, each CORS step, the failing one with Chromium's exact console message and the headers to change, which response headers JavaScript can read; without responses, what the server must send, with `curl` commands to get the live answers | `*` with credentials; "`Allow-Headers: *` covers everything" (not with credentials, and not `Authorization` in Firefox); OPTIONS behind an auth check; `https://app.example/` with a trailing slash; the `null` origin after a cross-origin redirect |
 | `date_format` | what a date pattern prints in a given library at trap instants (or yours, in any zone), each token's meaning, the traps, what the other libraries of the family print for the same pattern, and translations checked at 110 instants | `YYYY` for the year, `DD` for the day, `mm` for the month, SimpleDateFormat `SSSSSS`, a strftime pattern given to Java (or the reverse), Python's `%s` |
+| `url_resolve` | what each relative reference resolves to against a base in the WHATWG URL Standard (browsers, `new URL()`), RFC 3986 §5.2, Python's `urljoin` and Go's `ResolveReference`; where they disagree, the components that differ and the mechanism behind it | "`urljoin` works like a browser"; "`http:faq` is a relative link"; "an empty `href` is the same page without the fragment everywhere" |
+| `text_measure` | a text's length in UTF-8 bytes, UTF-16 units, code points, grapheme clusters and terminal cells; for each target (a unit, X, SMS, CP949/EUC-KR, a MySQL/PostgreSQL/SQL Server/Oracle column type) the length, whether it fits the limit and what the platform does when not (the database's error, the character it refuses, trailing blanks it drops), and where to cut it between grapheme clusters, as a byte, JavaScript and Python index; invisible and bidi characters | counting characters at all; `len()` for a JavaScript `maxlength`; an emoji as 1 in `nvarchar(n)`; one curly quote in an SMS; cutting inside an emoji or a URL |
 
 Every result carries a one-sentence `summary` and a structured result that matches the tool's `outputSchema`; clients that do not read structured content get the same JSON as a second text block.
 
@@ -329,6 +343,86 @@ $ devfacts call date_format '{"pattern":"hh:mm","dialect":"java","instants":["20
 
 Dialects: `java` (java.time `DateTimeFormatter`, also Kotlin), `java-sdf` (`SimpleDateFormat`), `icu` (ICU4C/ICU4J, Swift and Objective-C `DateFormatter`, Android), `date-fns`, `c` (glibc `strftime`), `python`, `ruby`, `php` (`strftime`); locales `en`, `en-US`, `en-GB`. moment, Day.js, Luxon, Go layouts, PHP `date()`, .NET and SQL templates are not covered yet: the tool refuses them and says how they differ instead of letting a model pass `date-fns` or `java` for them.
 
+Relative URLs need no files either. Python's `urljoin` resolves only for the schemes it lists, so against an `s3://` base it hands the reference back:
+
+```console
+$ devfacts call --summary url_resolve '{"base":"s3://bucket/reports/2026/q4.csv","references":["../summary.csv"]}'
+The readers disagree on `../summary.csv`: whatwg, rfc3986 and go give `s3://bucket/reports/summary.csv`; python gives `../summary.csv`. Python's urljoin resolves only against the schemes in urllib.parse.uses_relative (http, https, ftp, file, ws, wss, sftp, svn and a few more); the base's scheme `s3:` is not one of them, so urljoin returns the reference unchanged.
+$ devfacts call url_resolve '{"base":"https://example.com/docs/guide/intro.html#setup","references":["","http:faq","..\\api/"," next.html","%2e%2e/faq","x//y"]}' | python3 -c 'import json,sys; [print(repr(r["reference"]), *[a["reader"] + "=" + str(a["result"]) for a in r["answers"]]) for r in json.load(sys.stdin)["results"]]'
+'' whatwg=https://example.com/docs/guide/intro.html rfc3986=https://example.com/docs/guide/intro.html python=https://example.com/docs/guide/intro.html#setup go=https://example.com/docs/guide/intro.html#setup
+'http:faq' whatwg=http://faq/ rfc3986=http:faq python=http:faq go=http:faq
+'..\\api/' whatwg=https://example.com/docs/api/ rfc3986=https://example.com/docs/guide/..\api/ python=https://example.com/docs/guide/..\api/ go=https://example.com/docs/guide/..%5Capi/
+' next.html' whatwg=https://example.com/docs/guide/next.html rfc3986=https://example.com/docs/guide/ next.html python=https://example.com/docs/guide/next.html go=https://example.com/docs/guide/%20next.html
+'%2e%2e/faq' whatwg=https://example.com/docs/faq rfc3986=https://example.com/docs/guide/%2e%2e/faq python=https://example.com/docs/guide/%2e%2e/faq go=https://example.com/docs/guide/%2e%2e/faq
+'x//y' whatwg=https://example.com/docs/guide/x//y rfc3986=https://example.com/docs/guide/x//y python=https://example.com/docs/guide/x/y go=https://example.com/docs/guide/x//y
+$ devfacts call --summary url_resolve '{"base":"http://example.com/files/","references":["100%.html"]}'
+The readers disagree on `100%.html`: whatwg, rfc3986 and python give `http://example.com/files/100%.html`; go fails (url.Parse (reference): invalid URL escape). Go's url.Parse rejects a `%` that is not followed by two hex digits (and, in a host, any escape of an ASCII byte other than %25); the other readers keep the `%` as written.
+```
+
+Each result also lists the components that differ (`scheme`, `authority`, `path`, `query`, `fragment`, with `same_after` when the values only differ in percent-encoding, letter case or a default port) and every cause that applies, such as `backslash`, `whitespace` and `encoded-dot-segment` for the browser's readings above.
+
+Text length: the tool counts in every unit at once, and for each target says whether the text fits and where to cut it. One apostrophe outside GSM-7 makes the SMS UCS-2 (70 per message instead of 160), and a 16-unit `maxlength` is cut between clusters:
+
+```console
+$ devfacts call --summary text_measure '{"text":"Don’t forget: 3pm 😀","targets":["sms",{"target":"utf16","limit":16}]}'
+"Don’t forget: 3pm 😀" is 24 UTF-8 bytes (Rust/Go len), 20 UTF-16 units (JavaScript .length, HTML maxlength), 19 code points (Python len), 19 grapheme clusters (what a reader sees) and 20 terminal cells. sms: UCS-2 20 UTF-16 units: 1 message of up to 70; UCS-2 because U+2019 ’ and U+1F600 😀 are not in GSM-7 (GSM-7 fits 160 per message, 153 when split); fits the limit of 1 message. utf16: 20 UTF-16 units; over 16 by 4; cut at JavaScript index 16, Python index 16, byte 18 (keeps 16 grapheme clusters, ends "rget: 3p").
+```
+
+A database column counts in its own unit, and some refuse characters outright:
+
+```console
+$ devfacts call --summary text_measure '{"text":"😀😀😀","targets":["mysql_utf8mb4","mysql_utf8mb3","sqlserver_nvarchar","oracle_byte"],"limit":3}'
+"😀😀😀" is 12 UTF-8 bytes (Rust/Go len), 6 UTF-16 units (JavaScript .length, HTML maxlength), 3 code points (Python len), 3 grapheme clusters (what a reader sees) and 6 terminal cells. mysql_utf8mb4: 3 characters: fits MySQL VARCHAR(3) CHARACTER SET utf8mb4 (0 left). mysql_utf8mb3: MySQL VARCHAR(3) CHARACTER SET utf8mb3 cannot store U+1F600 😀: fails with ERROR 1366 (HY000): Incorrect string value; utf8mb4 stores it; nothing fits before U+1F600 😀. sqlserver_nvarchar: 6 UTF-16 units is over 3 by 3: SQL Server nvarchar(3) fails with Msg 2628: String or binary data would be truncated; cut at JavaScript index 2, Python index 1, byte 4 (keeps 1 grapheme cluster, ends "😀"). oracle_byte: 12 bytes is over 3 by 9: Oracle VARCHAR2(3 BYTE) fails with ORA-12899: value too large for column; nothing fits: the first grapheme cluster is already over.
+```
+
+The cut never splits a cluster: 5 UTF-16 units of `가나다👍🏽라` keep `가나다`, because the thumbs-up with its skin tone is 4 units and cannot be halved. `index` is the Python slice, `utf16` the JavaScript one, `byte` the Rust and Go one:
+
+```console
+$ devfacts call text_measure '{"text":"가나다👍🏽라","targets":[{"target":"utf16","limit":5}]}' | python3 -m json.tool --no-ensure-ascii
+{
+    "unicode": "17.0.0",
+    "ambiguous_wide": false,
+    "lengths": {
+        "utf8": 20,
+        "utf16": 8,
+        "code_points": 6,
+        "graphemes": 5,
+        "width": 10,
+        "width_ignoring_controls": 10,
+        "line_breaks": 0
+    },
+    "targets": [
+        {
+            "target": "utf16",
+            "counts": "UTF-16 code units",
+            "length": 8,
+            "limit": 5,
+            "fits": false,
+            "outcome": "over",
+            "message": "8 UTF-16 units; over 5 by 3",
+            "error": null,
+            "refused": [],
+            "cut": {
+                "byte": 9,
+                "utf16": 3,
+                "index": 3,
+                "graphemes": 3,
+                "length": 3,
+                "dropped_graphemes": 2,
+                "stopped_before": null,
+                "before": "가나다",
+                "after": "👍🏽라"
+            }
+        }
+    ],
+    "hidden": [],
+    "hidden_total": 0,
+    "hidden_tag_text": null
+}
+```
+
+Targets: the units `utf8`, `utf16`, `code_points`, `graphemes`, `width`; `x` (limit 280 unless given), `sms` (the limit counts messages, 1 unless given), `cp949`, `euc_kr`; and the column types `mysql_utf8mb4`, `mysql_utf8mb3`, `postgres`, `sqlserver_nvarchar`, `sqlserver_varchar_utf8`, `oracle_byte`, `oracle_char`, `oracle_nvarchar2`, whose limit is the `n` of the declaration. Without targets every platform and column is measured; a `limit` without targets is refused, and so are names such as `characters` or `varchar` that do not say which unit counts: the error lists the units they could mean.
+
 ## Command line
 
 ```console
@@ -346,6 +440,8 @@ test_matrix           Pairwise / t-wise test table (generate or check)
 lockfile_diff         What a lockfile change adds, upgrades and hides
 cors_check            Why a cross-origin fetch() is blocked by CORS, and the fix
 date_format           What a date format pattern prints, and its traps
+url_resolve           What a relative URL resolves to in browsers, RFC 3986, Python and Go
+text_measure          How long a text is in each unit, and whether it fits a limit
 ```
 
 - `devfacts mcp`: serve MCP over stdin/stdout, one JSON-RPC message per line (protocol layer: [mcpserve](../mcpserve), the 2026-07-28 stateless protocol and the `initialize` handshake of 2024-11-05 to 2025-11-25).
@@ -368,6 +464,8 @@ date_format           What a date format pattern prints, and its traps
 - **lockfile_diff against node-semver, npm, cargo, uv, Poetry, PDM, pip and go**: the 18 npm lockfile pairs of lockdiff's oracle (lockfiles written by npm 6, 8 and 12; 172 changes whose levels were computed with npm's own node-semver) go through the tool three ways, as two texts, as a commit against the working tree and as two commits, and give the same change lists; each of lockdiff's 12 tampered npm lockfiles and 21 tampered Cargo, uv, Poetry, PDM, requirements, go.mod and go.sum files, committed as a pull request on top of its base under its real file name, raises exactly its signals (all 11 kinds); the 7 honest Cargo, Python and Go upgrades are found by name and read the same through git and as texts; every report equals the engine's, counts, order and signals. The engine itself reads each format as its package manager does ([lockdiff](../lockdiff): 262 real npm lockfiles against `npm ls`, the other formats against `cargo metadata`, `uv export`, Poetry's `Locker`, PDM, pip's `parse_requirements` and `go mod edit -json` / `readGoSum`).
 - **cors_check against Chromium**: corsguard's oracle corpus (3,441 `fetch()` calls with the servers' answers: request headers and bodies, preflight answers, final responses, redirect chains, the opaque `null` origin, Local Network Access, the preflight cache) was run through Chromium 158 by Playwright, recording every request the servers saw, the header values they received, the `fetch()` result with the header names JavaScript could read, and the console message. Every case goes through the tool as JSON arguments and must give the same requests (preflight or not, method, `Origin`, `Access-Control-Request-*`), the same sent header values, the same outcome and readable header names, and the console message byte for byte (1,283 readable, 2,136 blocked, 20 TypeError, 2 network errors). The tool's own advice is checked too: a server that sends exactly the headers it lists without responses makes all 3,062 valid cross-origin requests readable, and writing its `fixes` into the failing response, round after round, makes 2,098 of the 2,136 blocked cases readable (the other 38 are a plain-http public page reaching a private address, which no header fixes). corsguard's own gate re-runs the corpus and 20,000 fresh random cases in Chromium.
 - **date_format against the libraries**: datefmt's recorded runs of java.time (Java 21), SimpleDateFormat, ICU4J 78.3, date-fns 4.4.0, glibc 2.39, CPython 3.13, Ruby 3.3 and PHP 8.3 (1,186 patterns at 28 trap instants, 32 everyday patterns at 1,552 instants in 52 zones) replayed through the tool as a client calls it, the instants as RFC 3339 text and the zones loaded by name: all 267,932 outputs equal the libraries, 66,943 as the library asked for and 200,989 as `other_dialects` of the same call, and every rejection agrees. `make verify-full` records the eight libraries again on 500 fresh patterns (corpus patterns joined two or three at a time) at 60 fresh instants (New Year weeks from 1584 to 9998, DST transitions, random times, random zones and locales) plus the everyday patterns at 150 fresh instants, and replays that too: on 23 seeds (about 92,000 outputs each), every output equals the library except zone names that the tool flags itself (`zone-history`, `zone-name-fold`, see Limits).
+- **url_resolve against CPython and Go**: all 10,421 (base, reference) pairs of uriref's join corpus (hand-picked bases and references, the RFC 3986 §5.4 table and random pairs built from trap pieces) go through the tool grouped by base; the python answers equal CPython 3.13.18 `urllib.parse.urljoin` and the go answers go1.24.7 `url.Parse` + `ResolveReference` + `String()` on every pair, errors included. The whatwg answers come from urlguard (all 979 WPT `urltestdata` entries) and the rfc3986 answers from `uriref::resolve` (the RFC 3986 §5.4 table). Every cause the tool gives is checked against the readers' own answers on every pair it is given for, often by resolving the input again with the cause undone (the reference with `\` turned into `/` must give the browser the same URL), there and on 60,000 random pairs; 8,324 of the 8,331 disagreeing corpus pairs carry a named cause, an error message or an equivalence. The uriref models are also compared with the real CPython and Go on fresh random pairs in uriref's `make verify-full`.
+- **text_measure against the real programs**: textmeasure's recorded oracles go through the tool as JSON arguments. Grapheme clusters: the 15,000 strings recorded from Node 22 `Intl.Segmenter` (ICU 78.3) give the same cluster count, and 1,198 cuts halfway land exactly on ICU's cluster boundaries. X: the 24 version-3 weighted-length cases of twitter-text's conformance suite and `parseTweet` of twitter-text 3.1.0 on 8,000 strings give the same weighted length, and `fits` equals `valid`; every cut post measured again fits. SMS: Twilio's sms-segments-calculator 1.3.1 on the same 8,000 strings gives the same encoding, units and number of messages. CP949 bytes equal CPython 3.13's `cp949` codec on all 8,000 (and refuse exactly where it fails), `euc_kr` refuses exactly the texts strict KS X 1001 cannot hold (CPython writes those syllables as 8-byte make-up sequences, textmeasure FINDINGS 6), and `form_bytes` equals what Chromium submitted from an EUC-KR page for 400 of them. Database columns: all 6,592 inserts recorded from MySQL 8.4.13, PostgreSQL 17.12, SQL Server 2022 CU28 and Oracle 26ai (824 texts in 8 column types) give the same result through the tool: stored, stored without trailing blanks (and the length kept), `NULL`, or a failure whose server error code is in the tool's `error`, too long or refused as the server said. Every cut is checked too: on texts with emoji, combining marks, conjuncts, flags, Hangul, NUL and trailing blanks, for every target and limits 0 to 21, the cut is a cluster boundary, the kept text measured again fits, and one more cluster does not (for the units whose lengths add up).
 - **Live, beyond the recordings** (`make verify-full`, needs node, npm and Go): random ranges, versions, SPDX expressions and policies sent to `devfacts mcp` over stdio and compared with the real semver 7.8.6, spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1 (13,000 ranges and 13,000 expressions with policies over six seeds while building this, all equal), and fresh quantities and pairs labelled by the pinned apimachinery oracle (60,000 strings and 8,467 `Cmp` pairs over three seeds, all equal).
 - **Contract**: every structured result in every test matches the tool's `outputSchema`; every schema stays inside the subset `mcpserve::schema::validate` checks; arguments outside the schema are tool errors; `..`, outside absolute paths and escaping symbolic links are refused by every tool; `gitignore_whatif` writes nothing; `lockfile_diff` leaves every file of the work tree and `.git` as it was (git runs with `GIT_OPTIONAL_LOCKS=0` and no fsmonitor hook) and refuses revisions that start with `-`; the binary answers `initialize`, `tools/list` and `tools/call` over stdio; every console example in this README reproduces.
 
@@ -384,7 +482,9 @@ date_format           What a date format pattern prints, and its traps
 - `semver_check` follows npm only (node-semver with default options, no `includePrerelease` or `loose`); Cargo, pip and Go ranges read differently and the tool says where.
 - `license_check` uses the license list bundled with npm's packages (spdx-license-ids 3.0.24, spdx-exceptions 2.5.0); it does not read license files or decide compatibility between licenses.
 - `k8s_quantity` takes at most 100 quantities per call.
+- `url_resolve` resolves at most 500 references per call, each and the base at most 8,192 characters; it computes and fetches nothing. The WHATWG reading is the current URL Standard; shipping engines (a given Chrome, Safari or Node release) can lag it in rare corners. The Python reading is CPython 3.13 (3.12 and earlier differ in how `urlunsplit` writes an empty host); the Go reading is Go 1.24.
 - `test_matrix` takes strengths 2 to 4 (sub-models `{A, B} @ n` for more on some parameters) and models of at most 20,000,000 required combinations. The search stops at its move budget (default 1,000,000, `budget.moves`) or after 10 s (`budget.seconds`, at most 60); a table the clock stopped is still recounted but may differ between runs (`search.deterministic: false`). Tables are small, not proven minimal: `lower_bound` is the proven floor. Parameter and value names from `parameters` may not contain `,`, `|`, `:` (names) or tabs, since PICT models cannot express them.
 - `lockfile_diff` reads the formats its engine reads: npm `package-lock.json` (lockfileVersion 1 to 4), `npm-shrinkwrap.json`, `node_modules/.package-lock.json`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `pdm.lock`, `requirements*.txt` / `constraints*.txt`, `go.mod`, `go.sum` and `go.work.sum` today; formats lockdiff learns later are read with no change here. Another lockfile that changed (`yarn.lock`, `pnpm-lock.yaml`, `Gemfile.lock`, ...) is named in the notes, not read. A Go update changes `go.mod` and `go.sum` together: the tool names both and takes one per call. It reads git's object database and never fetches: fetch the base first. Finding the changed lockfile uses `git diff`, which does not see an untracked new lockfile (give `path`). One lockfile per call, at most 32 MiB; at most 20 signals per kind are listed (the rest are counted).
 - `cors_check` follows Chromium (Chrome, Edge); Firefox and Safari differ in the places its notes name (`Access-Control-Allow-Headers: *` and `Authorization`, client-hint headers, `Max-Age` caps), which it does not model. It covers `fetch()` from a document: not `XMLHttpRequest`, `<img crossorigin>`, service workers or `mode: 'no-cors'`. It says when cookies are sent, not whether a given cookie is (SameSite, third-party cookie settings). It checks one request with an empty preflight cache, and does not fetch anything: the `curl` commands in `network` get the live answers. Header arguments take at most 200 lines (64 KiB as text), redirect chains at most 25 URLs.
 - `date_format`: zone names (`z`, `zzzz`, `v`, `vvvv`, `VVVV`) and Python/PHP `%s` were checked in named zones for 2024 to 2037. Before or after, in a zone whose rules changed (Mexico City kept daylight saving until 2022, Perth tried it in 1991-92 and 2006-09), the real library can print another name (`Central Daylight Time` where the tool says `Central Standard Time`), and the tool adds a low `zone-history` finding. Offsets and every other field are exact in any year from 1583 to 9999. ICU also prints generic names (`v`, `vvvv`) in a partial-location form (`AKT (Anchorage)`) during the first pass of an hour that repeats when the clocks go back; the tool shows the plain name there and adds a low `zone-name-fold` finding. At most 100 instants per call.
+- `text_measure`: at most 100,000 code points of text and 24 targets per call. Terminal width is textmeasure's model (Python `wcwidth` 0.8.3 per code point, emoji sequences one 2-cell cluster), not what any one terminal draws. X follows twitter-text 3.1.0 (`configs.version3`; the limit is 280 unless given, longer posts for paid accounts are not modelled). SMS is GSM 03.38 / 3GPP segmentation as phone carriers send it; services that state limits of their own (Korean SMS/LMS byte limits, KakaoTalk) are refused with a hint rather than guessed. Columns are each database's default configuration (MySQL strict `sql_mode`, an AL32UTF8 Oracle with `MAX_STRING_SIZE = STANDARD`); MySQL's non-strict mode and an explicit `CAST` in PostgreSQL cut instead of failing and are not modelled, nor the declared-length maximum of each type (`VARCHAR(n)` up to 65,535 bytes per row in MySQL, `nvarchar(4000)`, ...).

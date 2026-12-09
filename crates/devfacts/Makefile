@@ -27,6 +27,10 @@
 #               satisfies/desugar/maxSatisfying; license_check on npm
 #               spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1;
 #               k8s_quantity on apimachinery v0.37.3 parse/String()/Cmp
+#             - oracle: url_resolve on uriref's join corpus (10,421 pairs; real
+#               CPython 3.13 urljoin and go1.24.7 ResolveReference answers),
+#               every cause checked against the readers' answers there and on
+#               random pairs
 #             - oracle: test_matrix check against a brute-force count over every
 #               valid row of random constrained models; generate and check
 #               against the `covarr gen` / `covarr check` command line (built
@@ -40,6 +44,12 @@
 #               java.time, SimpleDateFormat, ICU4J, date-fns, glibc, CPython,
 #               Ruby and PHP (267,932 outputs, through `renders` and
 #               `other_dialects`)
+#             - oracle (text length): textmeasure's recordings through
+#               text_measure: Intl.Segmenter (15,000 strings), twitter-text
+#               3.1.0 (conformance + 8,000), Twilio's SMS calculator, CPython
+#               cp949/euc_kr, Chromium EUC-KR form bytes, and 6,592 inserts
+#               into MySQL, PostgreSQL, SQL Server and Oracle; every cut fits
+#               when measured again
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP
