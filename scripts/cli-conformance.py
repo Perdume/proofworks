@@ -197,6 +197,11 @@ JSON_CASES = [
     ("fname", ["match", "--json", "--roster", "{f:학번,이름\n10201,이민\n10202,이민수\n}", NASTY, "10201_이민.hwp"]),
     # Tools that joined after the first round; they keep their report fields
     # after input, ok and findings.
+    ("clubassign", ["solve", "--json", "{f:학번,이름,1지망,2지망\n10101," + NASTY.replace("\t", " ").replace(",", " ") + ",코딩반,댄스부\n10102,b,코딩반,"
+                    + NASTY.replace("\t", " ").replace(",", " ") + "\n}", "--cap", "{f:동아리,정원\n코딩반,1\n댄스부,1\n"
+                    + NASTY.replace("\t", " ").replace(",", " ") + ",1\n}", "--seed", NASTY]),
+    ("clubassign", ["inspect", "--json", "{f:학번,이름,1지망\n10101," + NASTY.replace("\t", " ").replace(",", " ") + ",코딩 반\n10102,b,코딩반\n}"]),
+    ("clubassign", ["verify", "--json", "{r:crates/clubassign/tests/data/small/결과-옮김.xlsx}"]),
     ("csvfix", ["check", "--json", "{f:id,name\n007," + NASTY + "\n}"]),
     ("ghaflow", ["check", "--json", "{f:on: push\njobs:\n  t:\n    runs-on: x\n    strategy:\n      matrix:\n"
                  "        py: [3.10, \"" + NASTY.replace("\\", "\\\\").replace('"', '\\"') + "\"]\n    steps: []\n}"]),
@@ -278,6 +283,10 @@ JSON_CASES = [
                  "{r:crates/doctext/tests/data/old-word.doc}"]),
     ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),
     ("doctext", ["--sniff", "--json", "{f:" + NASTY + "}", "{r:crates/doctext/tests/data/hand-hangul.hwpx}"]),
+    ("tplfill", ["fields", "--json", "{r:crates/tplfill/tests/data/word-merge.docx}"]),
+    ("tplfill", ["fields", "--json", "{f:" + NASTY + "}"]),
+    ("tplfill", ["preview", "--json", "{r:crates/tplfill/tests/data/hangul-click.hwpx}",
+                 "{f:이름,보호자,비고\n\"" + NASTY.replace('"', '""') + "\",,x\n}"]),
     ("maskcheck", ["image", "--json", "{r:crates/maskcheck/tests/data/mosaic-8.pgm}"]),
     ("maskcheck", ["image", "--json", "--box", "12,12,204,38", "{r:crates/maskcheck/tests/data/opaque-q85.pgm}"]),
     ("maskcheck", ["image", "--json", "{f:" + NASTY + "}"]),
@@ -296,7 +305,20 @@ JSON_CASES = [
     ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
     ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
                                                                "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
+    ("surveystat", ["--json", "--by", "2", "{r:crates/surveystat/tests/data/form06.csv}", "{r:crates/surveystat/tests/data/google-shape.csv}"]),
+    ("surveystat", ["--json", "--options", "2=" + NASTY + "|b", "{f:" + NASTY + ",\"q, " + NASTY + "\"\n" + NASTY + ",\"" + NASTY + ", b\"\nx,b\n}"]),
+    ("surveystat", ["--json", "{f:a,\"" + NASTY + "}"]),
     ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
+    ("surveyreport", ["--json", "--by", "학년", "{r:crates/surveyreport/tests/data/survey_utf8.csv}"]),
+    ("surveyreport", ["--json", "--title", NASTY, "--options", "2=" + NASTY + "|b", "{f:학년,\"q, " + NASTY + "\",말\n1학년,\"" + NASTY + ", b\",010-1234-5678 " + NASTY.replace(",", "") + "\n2학년,b,x\n}"]),
+    ("kanon", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "--l", "2",
+               "{f:나이,주소,비고\n34,서울 종로구," + NASTY + "\n35," + NASTY + ",x\n" + NASTY + ",부산 중구,y\n}"]),
+    ("kanon", ["--json", "--qi", NASTY + ":keep", "{f:\"" + NASTY.replace('"', '""') + "\"\n\"" + NASTY.replace('"', '""') + "\n}"]),
+    ("kanon", ["--json", "--qi", "나이:age,성별:keep,주소:region,진료일:date", "--sensitive", "진단", "--id", "번호",
+               "--l", "2", "{r:crates/kanon/tests/data/people300.csv}"]),
+    ("composespec", ["config", "--json", "-f", "{f:services:\n  web:\n    image: " + json.dumps(NASTY) +
+                     "\n    environment: [" + json.dumps("X=${UNSET_" + "CLI}") + "]\n    deploy: {mode: global}\n}"]),
+    ("composespec", ["config", "--json", "-f", "{f:" + NASTY + "}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

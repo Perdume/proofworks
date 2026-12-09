@@ -1,0 +1,14 @@
+{"family": "PHP", "n": 6, "vars": 42, "clauses": 133, "result": "UNSAT", "secs": 0.018}
+{"family": "PHP", "n": 7, "vars": 56, "clauses": 204, "result": "UNSAT", "secs": 0.071}
+{"family": "PHP", "n": 8, "vars": 72, "clauses": 297, "result": "UNSAT", "secs": 0.321}
+{"family": "PHP", "n": 9, "vars": 90, "clauses": 415, "result": "UNSAT", "secs": 2.643}
+{"family": "PHP", "n": 10, "vars": 110, "clauses": 561, "result": "UNSAT", "secs": 23.756}
+{"family": "PHP", "n": 11, "vars": 132, "clauses": 738, "result": "TIMEOUT", "secs": 120.011}
+{"family": "Tseitin-3reg", "n": 20, "vars": 30, "clauses": 80, "result": "UNSAT", "secs_median": 0.002, "secs": [0.003, 0.002, 0.002]}
+{"family": "Tseitin-3reg", "n": 30, "vars": 45, "clauses": 120, "result": "UNSAT", "secs_median": 0.006, "secs": [0.006, 0.007, 0.003]}
+{"family": "Tseitin-3reg", "n": 40, "vars": 60, "clauses": 160, "result": "UNSAT", "secs_median": 0.019, "secs": [0.019, 0.026, 0.018]}
+{"family": "Tseitin-3reg", "n": 50, "vars": 75, "clauses": 200, "result": "UNSAT", "secs_median": 0.034, "secs": [0.173, 0.015, 0.034]}
+{"family": "Tseitin-3reg", "n": 60, "vars": 90, "clauses": 240, "result": "UNSAT", "secs_median": 0.033, "secs": [0.031, 0.38, 0.033]}
+{"family": "Tseitin-3reg", "n": 70, "vars": 105, "clauses": 280, "result": "UNSAT", "secs_median": 5.334, "secs": [44.656, 1.699, 5.334]}
+{"family": "Tseitin-3reg", "n": 80, "vars": 120, "clauses": 320, "result": "UNSAT", "secs_median": 25.548, "secs": [25.548, 69.566, 10.329]}
+{"family": "Tseitin-3reg", "n": 90, "vars": 135, "clauses": 360, "result": "TIMEOUT", "secs_median": 120.006, "secs": [120.006]}

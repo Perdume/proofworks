@@ -72,13 +72,13 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C17 `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | fnv | Go `hash/fnv` | `tests/corpus.rs` |
 | ghaflow | github.com workflow runs (recorded once; re-run by hand, research/ghaflow/README.md) | `research/ghaflow/oracle/{cases.json,workflows/*.yml,observed.json}` re-derived from `cases.py` and the stored API answers in `raw/` |
-| globdiff | npm minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2 (Node 22); bash 5.3 + patches 001-020 and git 2.56.1 built from release tarballs; PyPI editorconfig 0.17.1; CPython 3.13 (repo pin) + 3.11.15/3.12.13 recorded and 3.14.6/3.15.0b4 compared (uv, `research/globdiff/pins.env`); Go 1.27.5 toolchain with moby/patternmatcher 0.6.1 + fsutil (`research/globdiff/go/go.mod`, BuildKit v0.35.1 pins) | `tests/corpus/{random,suites,findings}.txt` |
+| globdiff | npm minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2 (Node 22); bash 5.3 + patches 001-020 and git 2.56.1 built from release tarballs; PyPI editorconfig 0.17.1; CPython 3.13 (repo pin) + 3.11.15/3.12.13 recorded and 3.14.6/3.15.0b4 compared (uv, `research/globdiff/pins.env`); Go 1.27.5 toolchain with moby/patternmatcher 0.6.1 + fsutil (`research/globdiff/go/go.mod`, BuildKit v0.35.1 pins); github.com workflow runs and CODEOWNERS syntax check (recorded once; re-run by hand, research/globdiff/github/README.md) and a Go 1.24 `regexp` model that must agree with every recorded run | `tests/corpus/{random,suites,findings}.txt`; `tests/corpus/{github,codeowners}.txt` re-derived from the stored API answers in `research/globdiff/github/raw/`, `tests/corpus/github-model.txt` from the model |
 | hexguard | Go `encoding/hex`, Python `bytes.fromhex`, Node `Buffer` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | httpdate | Go `net/http` | `tests/corpus.rs` |
 | imgref | Go distribution/reference v0.6.0, containerd v1.7.36, go-containerregistry v0.22.1 | `golden.tsv`, `tests/golden.rs` |
 | ipcanon | CPython `ipaddress` | `tests/corpus.rs`, `tests/prefix_corpus.rs` |
 | jcs | RFC 8785 vectors, cyberphone/json-canonicalization@32a4819; Node number formatting | 12 suite files, `numbers.tsv`, `tests/corpus.rs` |
-| jsonguard | Go `encoding/json`, Python `json`, Node `JSON.parse` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs` |
+| jsonguard | Go `encoding/json`, Python `json`, Node `JSON.parse` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs`; nesting: `n_{go,py,node}.tsv`, `tests/data/nesting-record.tsv` |
 | jsonpatch | RFC 6902 suite, json-patch/json-patch-tests@2a928f9; npm json-merge-patch 1.0.2 | 2 suite files, `out.json`, `tests/corpus.rs`, `tests/merge_corpus.rs` |
 | lockdiff | npm 12.2.3 (`@npmcli/arborist` loadVirtual, bundled node-semver 7.8.6) | 25 `tests/data/oracle/*/*.tsv`, 13 `tests/data/signals/*`, `changes.tsv`, `semver.tsv` |
 | maildate | CPython `email.utils`; Go `net/mail` cross-check | `tests/corpus.rs` |

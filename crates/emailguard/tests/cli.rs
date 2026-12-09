@@ -87,3 +87,55 @@ fn cli() {
     assert_eq!(out(&run(&["models", "--json"], None)).lines().count(), 12);
     println!("cli: help, version, {n} usage errors, check, desync, models, --json, -x, standard input");
 }
+
+/// A line nested a million deep is answered like any other: nothing of the
+/// input is kept on the call stack.
+#[test]
+fn a_line_nested_a_million_deep_is_answered() {
+    const DEEP: usize = 1_000_000;
+    let (open, close) = ("(".repeat(DEEP), ")".repeat(DEEP));
+    let lines = format!("{open}a@b.c\n{}a@b.c;\npete{open}{close}@silly.test\n", "a:".repeat(DEEP));
+    let o = run(&["check", "--json"], Some(&lines));
+    assert_eq!(o.status.code(), Some(1));
+    let answers: Vec<String> = out(&o).lines().map(String::from).collect();
+    assert_eq!(answers.len(), 3);
+    let unterminated =
+        "\"rfc5322\":{\"valid\":false,\"error\":\"unterminated comment (at byte 999999)\",\"at\":999999}";
+    assert!(answers[0].contains(unterminated));
+    assert!(answers[1].contains("{\"kind\":\"source-route\",\"at\":1}"));
+    assert!(answers[2].contains("\"rfc5322\":{\"valid\":true,\"form\":\"addr-spec\"}"));
+    assert!(answers[2].contains("{\"kind\":\"comment\",\"at\":4}"));
+
+    // desync: the models of Python's parser stop at 100 levels and say so; an
+    // address they did not read does not pass.
+    let o = run(&["desync", "--json"], Some(&lines));
+    assert_eq!(o.status.code(), Some(1));
+    let answers: Vec<String> = out(&o).lines().map(String::from).collect();
+    assert_eq!(answers.len(), 3);
+    // Parentheses that do not pair up: Python 3.13 refuses them unparsed.
+    let finding = "{\"rule\":\"emailguard/parser-not-modeled\",\"severity\":\"medium\",\"message\":\"not read by ";
+    assert!(answers[0].contains(&format!("{finding}python-legacy: ")));
+    assert!(answers[0].contains("{\"model\":\"python\",\"reading\":\"reject\""));
+    for answer in &answers[1..] {
+        let scope = "python python-legacy: the model covers only comments and groups nested at most 100 deep";
+        assert!(answer.contains(&format!("{finding}{scope}")), "{}", &answer[answer.len() - 900..]);
+        let left_out = "{\"model\":\"python\",\"reading\":\"unmodeled\",\"address\":null,\"local\":null,\"domain\":null,\"stable\":null}";
+        assert!(answer.contains(left_out));
+    }
+    assert!(answers[2].contains("\"verdict\":\"agree\""));
+    let o = run(&["desync"], Some(&lines));
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(out(&o).matches("\n  not modeled  python python-legacy").count(), 2);
+    assert_eq!(out(&o).matches("\n  not modeled  python-legacy").count(), 1);
+
+    // At 100 levels the models read it, and there is nothing to report.
+    let (open, close) = ("(".repeat(100), ")".repeat(100));
+    let o = run(&["desync", "--json", &format!("{open}{close}a@b.c")], None);
+    assert_eq!(o.status.code(), Some(0));
+    assert!(out(&o).contains("\"ok\":true,\"findings\":[]"));
+    // A validator's model that does not cover the address is reported and no more.
+    let o = run(&["desync", "é@example.com"], None);
+    assert_eq!(o.status.code(), Some(0));
+    assert!(out(&o).ends_with("\n  not modeled  email-validator\n"));
+    println!("cli: lines nested {DEEP} deep are answered by check and desync");
+}

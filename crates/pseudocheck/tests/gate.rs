@@ -102,6 +102,8 @@ fn operations_agree_and_outputs_read_back() {
     let r = risk.get("risk").unwrap();
     assert_eq!(r.get("rows").unwrap().as_usize(), Some(300));
     assert!(r.get("unique").unwrap().as_usize().unwrap() > 250);
+    // every spelling of the official 시군구 (old 시도 names, 일반구, "종로구(서울)") is read
+    assert_eq!(risk.get("unknown").unwrap().as_arr().unwrap().len(), 0);
     let top = risk.get("risky").unwrap().get("top").unwrap().as_arr().unwrap();
     assert!(!top.is_empty() && top.len() <= 10);
     // the riskiest groups are shown one level up: no exact age, no 시군구
@@ -224,14 +226,27 @@ fn problems_are_reported() {
     broken.truncate(2000);
     let (m, _) = meta("inspect", &broken, "{}");
     assert!(m.get("error").is_some());
-    // unread values are reported, not hidden
-    let csv = "나이,성별,주소,진단\n34,남,서울 종로구,A\n35,여,해외,B\n36,남,종로구,A\n".as_bytes();
+    // unread values are reported, not hidden ("중구" is in several 시도)
+    let csv = "나이,성별,주소,진단\n34,남,서울 종로구,A\n35,여,해외,B\n36,남,중구,A\n".as_bytes();
     let (m, _) = meta("risk", csv, "{}");
     let un = m.get("unknown").unwrap().as_arr().unwrap();
     assert_eq!(un.len(), 1);
     assert_eq!(un[0].get("what").unwrap().as_str(), Some("지역"));
     assert_eq!(un[0].get("count").unwrap().as_usize(), Some(2));
+    // a lattice too large to search is said so, not "no candidate"
+    let mut wide = (1..=10).map(|i| format!("방문일{i}")).collect::<Vec<_>>().join(",") + "\n";
+    for d in 1..=6 {
+        wide += &(0..10).map(|i| format!("2025-0{}-0{d}", 1 + i % 9)).collect::<Vec<_>>().join(",");
+        wide.push('\n');
+    }
+    let (m, _) = meta("search", wide.as_bytes(), "{}");
+    assert!(m.get("refused").unwrap().as_str().unwrap().contains("너무 많아요"), "{m:?}");
+    assert_eq!(m.get("candidates").unwrap().as_arr().unwrap().len(), 0);
+    let limited = format!("{{\"columns\":[{}]}}", vec![r#"{"max":1}"#; 10].join(","));
+    let (m, _) = meta("search", wide.as_bytes(), &limited);
+    assert!(m.get("refused").unwrap().as_str().is_none());
     println!(
-        "pseudocheck problems: empty file, old .xls, missing reference date, bad node, bad options, broken zip, unread regions reported"
+        "pseudocheck problems: empty file, old .xls, missing reference date, bad node, bad options, broken zip, unread regions reported, \
+         a lattice too large refused with its reason"
     );
 }
