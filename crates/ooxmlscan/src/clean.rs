@@ -811,6 +811,7 @@ fn drop_pivot_records(w: &mut Work<'_>, all: bool, removed_sheets: &[String]) {
         .collect();
     let displayed = crate::xlsx::displayed_pivot_fields(w.src);
     let mut n = 0;
+    let mut detached = 0;
     for def in defs {
         let Some((_, root)) = w.dom(&def) else { continue };
         let src_sheet = root
@@ -820,6 +821,19 @@ fn drop_pivot_records(w: &mut Work<'_>, all: bool, removed_sheets: &[String]) {
             .map(String::from);
         let forced = src_sheet.as_ref().is_some_and(|s| removed_sheets.contains(s));
         if !all && !forced {
+            continue;
+        }
+        if forced {
+            // Without its source a pivot table cannot be rebuilt: readers that
+            // rebuild on load would show it empty. Keep what it showed as plain
+            // cells and let the table, its cache and the records go.
+            let tables = detach_pivot_cache(w, &def);
+            detached += 1;
+            w.warnings.push(format!(
+                "지운 시트 '{}'을(를) 원본으로 쓰던 피벗 표{}는 보이던 값 그대로의 일반 칸으로 바꿨습니다 (원본이 없어 다시 계산할 수 없으므로).",
+                src_sheet.unwrap_or_default(),
+                if tables > 0 { format!(" {tables}개") } else { String::new() }
+            ));
             continue;
         }
         let shown =
@@ -857,18 +871,70 @@ fn drop_pivot_records(w: &mut Work<'_>, all: bool, removed_sheets: &[String]) {
             }
         }
         n += 1;
-        if forced && !all {
-            w.warnings.push(format!(
-                "지운 시트 '{}'을(를) 원본으로 쓰던 피벗 표의 원본 사본도 함께 지웠습니다.",
-                src_sheet.unwrap_or_default()
-            ));
-        }
+    }
+    if detached > 0 {
+        w.done.push(format!("원본 시트를 지운 피벗 표의 원본 데이터 사본 {detached}개를 지웠습니다."));
     }
     if n > 0 {
         w.done.push(format!(
             "피벗 표 {n}개가 갖고 있던 원본 데이터 사본을 지웠습니다. 피벗 표는 보이던 그대로이고, 파일을 열 때 원본에서 다시 계산합니다."
         ));
     }
+}
+
+/// Remove the pivot tables that use the cache `def`, and the workbook's
+/// reference to the cache; garbage collection then drops the cache, its
+/// records and the tables' parts. The cells the tables showed stay. Returns
+/// the number of tables.
+fn detach_pivot_cache(w: &mut Work<'_>, def: &str) -> usize {
+    let is_table = |n: &str| {
+        let l = n.to_ascii_lowercase();
+        l.contains("pivottable") && l.ends_with(".xml") && !l.contains("/_rels/")
+    };
+    let tables: Vec<String> = w
+        .src
+        .names()
+        .filter(|n| is_table(n))
+        .filter(|t| w.src.rel_of_kind(t, "pivotCacheDefinition").is_some_and(|r| r.target.eq_ignore_ascii_case(def)))
+        .map(String::from)
+        .collect();
+    let holders: Vec<String> =
+        w.src.names().filter(|n| !n.contains("/_rels/") && n.ends_with(".xml")).map(String::from).collect();
+    let mut n = 0;
+    for h in &holders {
+        for r in w.src.rels(h) {
+            if !r.external && r.kind() == "pivotTable" && tables.iter().any(|t| t.eq_ignore_ascii_case(&r.target)) {
+                w.remove_rel(h, &r.id);
+                n += 1;
+            }
+        }
+    }
+    let Some(wb) = w.src.main_part() else { return n };
+    let Some((_, root)) = w.dom(&wb) else { return n };
+    let Some(pcs) = root.child("pivotCaches") else { return n };
+    let mut all = 0;
+    let mut gone = Vec::new();
+    for pc in pcs.children_named("pivotCache") {
+        all += 1;
+        let Some(id) = pc.attrs.iter().find(|a| a.local == "id" && is_rel_ns(&a.ns)).map(|a| a.value.clone()) else {
+            continue;
+        };
+        if w.src.rel_by_id(&wb, &id).is_some_and(|r| r.target.eq_ignore_ascii_case(def)) {
+            gone.push((pc.start, pc.end, id));
+        }
+    }
+    if !gone.is_empty() && gone.len() == all {
+        // An empty <pivotCaches> is not allowed.
+        w.edit(&wb).delete(pcs.start, pcs.end);
+    } else {
+        for (s, e, _) in &gone {
+            w.edit(&wb).delete(*s, *e);
+        }
+    }
+    for (_, _, id) in gone {
+        w.remove_rel(&wb, &id);
+    }
+    n
 }
 
 const CLEARABLE: &[Place] = &[
