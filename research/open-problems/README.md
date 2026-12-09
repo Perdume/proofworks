@@ -24,6 +24,15 @@
 | [OP-08](OP-08-direct-median-fanout.md) | 직접 중앙값 커널을 CE 네트워크 비용 밑으로 (median9 < 30, median25 < 146) | medianet | Dobbelaere cost는 CE 네트워크만, 팬아웃 자유 프로그램의 공개 결과 없음 | 스레드 요청 |
 | [OP-09](OP-09-joffe-series-proofs.md) | Joffe 날짜·시간 알고리즘 시리즈(요일 64비트, 서수 날짜, 윤년, 시각)의 범위 주장 증명 | fastdate | 64비트는 표본 시험뿐, 일부는 검증 방법 미기재 | 스레드 요청 |
 
+## 3라운드 (2026-12-09)
+
+| ID | 난제 | 크레이트 | 왜 열려 있나 (확인한 근거) | 상태 |
+|---|---|---|---|---|
+| [OP-10](OP-10-go-time-date-proof.md) | Go `time` 날짜 변환 전 범위(±2,922억 년) 증명 | fastdate | Go 1.23 재작성, 시험은 연속 100만 일과 1~9999년뿐 | 준비됨 |
+| [OP-11](OP-11-sequence-covering-arrays.md) | 순서 커버링 배열: SeqCAN(3, 11)은 9인가 10인가, 상한 기록 + 이벤트 순서 테스트 생성기 `seqcov` | 새 seqcov | t=3 정확값은 v<=10까지, Rust 생성기 없음 | 준비됨 |
+| [OP-12](OP-12-swiftdtoa-proof.md) | Swift `SwiftDtoa` v2의 Double·Float80 최단 출력 증명 | floatproof | binary64·float80은 무작위 수십억 개 시험뿐 | 준비됨 |
+| [OP-13](OP-13-locating-arrays.md) | 위치 배열 (1̄,2)-LA 최소 크기 확정(v=2, k>=13 미확정) + 실패 원인 짚는 생성기 `locarr` | 새 locarr | 2019 SAT 탐색이 12시간 제한에서 미확정으로 남김 | 준비됨 |
+
 ## 검토했지만 올리지 않은 것
 
 | 후보 | 이유 |
