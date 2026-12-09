@@ -28,23 +28,41 @@ fn is_space(r: char) -> bool {
     matches!(r, '\t' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{85}' | '\u{a0}')
 }
 
+/// How deep `template.Substitute` may recurse (through a default/alternative/error argument,
+/// or through the text after a reference's closing brace) before the model gives up.
+/// Following the recursion level by level re-reads the rest of the value at every level, so
+/// the model's time would grow with the square of the depth; real files stay in single
+/// digits. A value with this many `${NAME:-...}`-style references is refused before any work.
+pub(crate) const MAX_SUBSTITUTION_DEPTH: u32 = 256;
+
+/// The error the model reports when [`MAX_SUBSTITUTION_DEPTH`] is exceeded.
+pub(crate) const TOO_DEEP: &str = "interpolation too deep to model: 256 or more ${NAME:-...}-style references in one value (the model's time would grow with the square of their nesting)";
+
 struct Ctx<'r> {
     re: &'r Regex,
     sc: &'r mut Scratch,
     caps: Vec<Option<usize>>,
+    /// Current `substitute` recursion depth.
+    depth: u32,
+    /// Set when the depth limit stopped the model.
+    too_deep: bool,
 }
 
 type Env = BTreeMap<String, String>;
 
-fn get_statement_start(src: &str) -> &str {
-    let Some(pos) = src.find(|r: char| !go_is_space(r)) else { return "" };
-    let src = &src[pos..];
-    if !src.starts_with('#') {
-        return src;
-    }
-    match src.find('\n') {
-        None => "",
-        Some(nl) => get_statement_start(&src[nl..]),
+/// compose-go's `getStatementStart`. Go recurses once per comment line; this loops, so a
+/// file of millions of comment lines cannot exhaust the stack.
+fn get_statement_start(mut src: &str) -> &str {
+    loop {
+        let Some(pos) = src.find(|r: char| !go_is_space(r)) else { return "" };
+        let rest = &src[pos..];
+        if !rest.starts_with('#') {
+            return rest;
+        }
+        match rest.find('\n') {
+            None => return "",
+            Some(nl) => src = &rest[nl..],
+        }
     }
 }
 
@@ -232,8 +250,56 @@ fn partition<'a>(s: &'a str, sep: &str) -> (&'a str, &'a str) {
     }
 }
 
+/// References that can make `template.Substitute` recurse: `${NAME` followed by `:-`, `-`,
+/// `:+`, `+`, `:?` or `?`. Every recursive call works on text after one of them, so the
+/// recursion is never deeper than this count plus one.
+fn recursing_references(template: &str) -> usize {
+    let b = template.as_bytes();
+    let mut n = 0;
+    let mut i = 0;
+    while i + 1 < b.len() {
+        if b[i] == b'$' && b[i + 1] == b'{' {
+            let mut j = i + 2;
+            if j < b.len() && (b[j] == b'_' || b[j].is_ascii_alphabetic()) {
+                j += 1;
+                while j < b.len() && (b[j] == b'_' || b[j].is_ascii_alphanumeric()) {
+                    j += 1;
+                }
+                if j < b.len() && b[j] == b':' {
+                    j += 1;
+                }
+                if j < b.len() && matches!(b[j], b'-' | b'+' | b'?') {
+                    n += 1;
+                }
+            }
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    n
+}
+
 /// `template.Substitute`: Ok(result) or Err for an invalid template or a failed `?` check.
 fn substitute(ctx: &mut Ctx<'_>, template: &str, env: &Env) -> Result<String, Bad> {
+    // A value with fewer recursing references than the limit cannot reach it; one with
+    // more is refused up front, before re-scanning level by level (each level re-reads the
+    // rest of the value) costs seconds on a megabyte line.
+    if ctx.depth == 0 && recursing_references(template) >= MAX_SUBSTITUTION_DEPTH as usize {
+        ctx.too_deep = true;
+        return Err(Bad);
+    }
+    if ctx.depth >= MAX_SUBSTITUTION_DEPTH {
+        ctx.too_deep = true;
+        return Err(Bad);
+    }
+    ctx.depth += 1;
+    let r = substitute_at_depth(ctx, template, env);
+    ctx.depth -= 1;
+    r
+}
+
+fn substitute_at_depth(ctx: &mut Ctx<'_>, template: &str, env: &Env) -> Result<String, Bad> {
     let t: Vec<char> = template.chars().collect();
     // char index -> byte offset
     let mut off = Vec::with_capacity(t.len() + 1);
@@ -421,9 +487,10 @@ pub(super) fn compile() -> Regex {
 pub(super) fn load(re: &Regex, sc: &mut Scratch, text: &str) -> Loaded {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let caps = vec![None; re.slots()];
-    let mut ctx = Ctx { re, sc, caps };
+    let mut ctx = Ctx { re, sc, caps, depth: 0, too_deep: false };
     match parse(&mut ctx, text) {
         Ok(vars) => Loaded { vars, error: None },
+        Err(Bad) if ctx.too_deep => Loaded { vars: BTreeMap::new(), error: Some(TOO_DEEP) },
         Err(Bad) => Loaded { vars: BTreeMap::new(), error: Some("parse error") },
     }
 }

@@ -1,0 +1,340 @@
+# framework	express
+# versions	express 5.3.0, cors 2.8.6
+# config	defaults	"app.use(cors())"
+# config	any	"app.use(cors({ origin: '*' }))"
+# config	any-creds	"app.use(cors({ origin: '*', credentials: true }))"
+# config	any-all	"app.use(cors({ origin: '*', methods: '*', allowedHeaders: '*' }))"
+# config	any-all-creds	"app.use(cors({ origin: '*', credentials: true, methods: '*', allowedHeaders: '*' }))"
+# config	list	"app.use(cors({ origin: ['https://app.example'] }))"
+# config	list-creds	"app.use(cors({ origin: ['https://app.example'], credentials: true }))"
+# config	list-full	"app.use(cors({ origin: ['https://app.example'], credentials: true, methods: ['GET','POST','PUT','DELETE'], allowedHeaders: ['Content-Type','Authorization','X-Custom'], exposedHeaders: ['X-Total-Count'], maxAge: 600 }))"
+# config	list-star-creds	"app.use(cors({ origin: ['https://app.example'], credentials: true, methods: '*', allowedHeaders: '*', exposedHeaders: '*' }))"
+# config	null-origin	"app.use(cors({ origin: ['null'] }))"
+# config	subdomain-pattern	"app.use(cors({ origin: /^https:\\/\\/.+\\.example\\.com$/ }))"
+# config	regex-unanchored	"app.use(cors({ origin: /https:\\/\\/.*\\.example\\.com/ }))"
+# n/a	pna	cors 2.8.6 has no Private Network Access option
+config	request	status	handler	acao	acac	acam	acah	aceh	acma	acapn	vary
+defaults	get-none	200	hit	*	-	-	-	-	-	-	-
+defaults	get-app	200	hit	*	-	-	-	-	-	-	-
+defaults	get-evil	200	hit	*	-	-	-	-	-	-	-
+defaults	get-null	200	hit	*	-	-	-	-	-	-	-
+defaults	get-app-cookie	200	hit	*	-	-	-	-	-	-	-
+defaults	get-evil-cookie	200	hit	*	-	-	-	-	-	-	-
+defaults	get-sub	200	hit	*	-	-	-	-	-	-	-
+defaults	get-sub2	200	hit	*	-	-	-	-	-	-	-
+defaults	get-suffix	200	hit	*	-	-	-	-	-	-	-
+defaults	get-nodot	200	hit	*	-	-	-	-	-	-	-
+defaults	get-http-sub	200	hit	*	-	-	-	-	-	-	-
+defaults	post-app-json	200	hit	*	-	-	-	-	-	-	-
+defaults	get-app-404	404	-	*	-	-	-	-	-	-	-
+defaults	get-app-500	500	-	*	-	-	-	-	-	-	-
+defaults	pf-app-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+defaults	pf-app-post-ct	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type	-	-	-	Access-Control-Request-Headers
+defaults	pf-app-get-auth	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	authorization	-	-	-	Access-Control-Request-Headers
+defaults	pf-app-delete-custom	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type,x-custom	-	-	-	Access-Control-Request-Headers
+defaults	pf-app-patch-lower	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+defaults	pf-evil-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+defaults	pf-null-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+defaults	pf-sub-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+defaults	pf-suffix-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+defaults	pf-app-pna	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+defaults	pf-app-404	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+defaults	opt-app-noacrm	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+defaults	pf-none-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	get-none	200	hit	*	-	-	-	-	-	-	-
+any	get-app	200	hit	*	-	-	-	-	-	-	-
+any	get-evil	200	hit	*	-	-	-	-	-	-	-
+any	get-null	200	hit	*	-	-	-	-	-	-	-
+any	get-app-cookie	200	hit	*	-	-	-	-	-	-	-
+any	get-evil-cookie	200	hit	*	-	-	-	-	-	-	-
+any	get-sub	200	hit	*	-	-	-	-	-	-	-
+any	get-sub2	200	hit	*	-	-	-	-	-	-	-
+any	get-suffix	200	hit	*	-	-	-	-	-	-	-
+any	get-nodot	200	hit	*	-	-	-	-	-	-	-
+any	get-http-sub	200	hit	*	-	-	-	-	-	-	-
+any	post-app-json	200	hit	*	-	-	-	-	-	-	-
+any	get-app-404	404	-	*	-	-	-	-	-	-	-
+any	get-app-500	500	-	*	-	-	-	-	-	-	-
+any	pf-app-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	pf-app-post-ct	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type	-	-	-	Access-Control-Request-Headers
+any	pf-app-get-auth	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	authorization	-	-	-	Access-Control-Request-Headers
+any	pf-app-delete-custom	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type,x-custom	-	-	-	Access-Control-Request-Headers
+any	pf-app-patch-lower	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	pf-evil-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	pf-null-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	pf-sub-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	pf-suffix-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	pf-app-pna	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	pf-app-404	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	opt-app-noacrm	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any	pf-none-put	204	-	*	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	get-none	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-app	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-evil	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-null	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-app-cookie	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-evil-cookie	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-sub	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-sub2	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-suffix	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-nodot	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-http-sub	200	hit	*	true	-	-	-	-	-	-
+any-creds	post-app-json	200	hit	*	true	-	-	-	-	-	-
+any-creds	get-app-404	404	-	*	true	-	-	-	-	-	-
+any-creds	get-app-500	500	-	*	true	-	-	-	-	-	-
+any-creds	pf-app-put	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	pf-app-post-ct	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	content-type	-	-	-	Access-Control-Request-Headers
+any-creds	pf-app-get-auth	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	authorization	-	-	-	Access-Control-Request-Headers
+any-creds	pf-app-delete-custom	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	content-type,x-custom	-	-	-	Access-Control-Request-Headers
+any-creds	pf-app-patch-lower	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	pf-evil-put	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	pf-null-put	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	pf-sub-put	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	pf-suffix-put	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	pf-app-pna	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	pf-app-404	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	opt-app-noacrm	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-creds	pf-none-put	204	-	*	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Access-Control-Request-Headers
+any-all	get-none	200	hit	*	-	-	-	-	-	-	-
+any-all	get-app	200	hit	*	-	-	-	-	-	-	-
+any-all	get-evil	200	hit	*	-	-	-	-	-	-	-
+any-all	get-null	200	hit	*	-	-	-	-	-	-	-
+any-all	get-app-cookie	200	hit	*	-	-	-	-	-	-	-
+any-all	get-evil-cookie	200	hit	*	-	-	-	-	-	-	-
+any-all	get-sub	200	hit	*	-	-	-	-	-	-	-
+any-all	get-sub2	200	hit	*	-	-	-	-	-	-	-
+any-all	get-suffix	200	hit	*	-	-	-	-	-	-	-
+any-all	get-nodot	200	hit	*	-	-	-	-	-	-	-
+any-all	get-http-sub	200	hit	*	-	-	-	-	-	-	-
+any-all	post-app-json	200	hit	*	-	-	-	-	-	-	-
+any-all	get-app-404	404	-	*	-	-	-	-	-	-	-
+any-all	get-app-500	500	-	*	-	-	-	-	-	-	-
+any-all	pf-app-put	204	-	*	-	*	*	-	-	-	-
+any-all	pf-app-post-ct	204	-	*	-	*	*	-	-	-	-
+any-all	pf-app-get-auth	204	-	*	-	*	*	-	-	-	-
+any-all	pf-app-delete-custom	204	-	*	-	*	*	-	-	-	-
+any-all	pf-app-patch-lower	204	-	*	-	*	*	-	-	-	-
+any-all	pf-evil-put	204	-	*	-	*	*	-	-	-	-
+any-all	pf-null-put	204	-	*	-	*	*	-	-	-	-
+any-all	pf-sub-put	204	-	*	-	*	*	-	-	-	-
+any-all	pf-suffix-put	204	-	*	-	*	*	-	-	-	-
+any-all	pf-app-pna	204	-	*	-	*	*	-	-	-	-
+any-all	pf-app-404	204	-	*	-	*	*	-	-	-	-
+any-all	opt-app-noacrm	204	-	*	-	*	*	-	-	-	-
+any-all	pf-none-put	204	-	*	-	*	*	-	-	-	-
+any-all-creds	get-none	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-app	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-evil	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-null	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-app-cookie	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-evil-cookie	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-sub	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-sub2	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-suffix	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-nodot	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-http-sub	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	post-app-json	200	hit	*	true	-	-	-	-	-	-
+any-all-creds	get-app-404	404	-	*	true	-	-	-	-	-	-
+any-all-creds	get-app-500	500	-	*	true	-	-	-	-	-	-
+any-all-creds	pf-app-put	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-app-post-ct	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-app-get-auth	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-app-delete-custom	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-app-patch-lower	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-evil-put	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-null-put	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-sub-put	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-suffix-put	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-app-pna	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-app-404	204	-	*	true	*	*	-	-	-	-
+any-all-creds	opt-app-noacrm	204	-	*	true	*	*	-	-	-	-
+any-all-creds	pf-none-put	204	-	*	true	*	*	-	-	-	-
+list	get-none	200	hit	-	-	-	-	-	-	-	Origin
+list	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin
+list	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+list	get-null	200	hit	-	-	-	-	-	-	-	Origin
+list	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+list	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+list	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+list	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+list	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+list	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+list	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+list	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin
+list	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin
+list	get-app-500	500	-	https://app.example	-	-	-	-	-	-	Origin
+list	pf-app-put	204	-	https://app.example	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-app-post-ct	204	-	https://app.example	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-app-get-auth	204	-	https://app.example	-	GET,HEAD,PUT,PATCH,POST,DELETE	authorization	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-app-delete-custom	204	-	https://app.example	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type,x-custom	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-app-patch-lower	204	-	https://app.example	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-evil-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-null-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-sub-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-suffix-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-app-pna	204	-	https://app.example	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-app-404	204	-	https://app.example	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list	opt-app-noacrm	204	-	https://app.example	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list	pf-none-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	get-none	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-app	200	hit	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-evil	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-null	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-evil-cookie	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-sub	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-sub2	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-suffix	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-nodot	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	get-http-sub	200	hit	-	true	-	-	-	-	-	Origin
+list-creds	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-app-500	500	-	https://app.example	true	-	-	-	-	-	Origin
+list-creds	pf-app-put	204	-	https://app.example	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-app-post-ct	204	-	https://app.example	true	GET,HEAD,PUT,PATCH,POST,DELETE	content-type	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-app-get-auth	204	-	https://app.example	true	GET,HEAD,PUT,PATCH,POST,DELETE	authorization	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-app-delete-custom	204	-	https://app.example	true	GET,HEAD,PUT,PATCH,POST,DELETE	content-type,x-custom	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-app-patch-lower	204	-	https://app.example	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-evil-put	204	-	-	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-null-put	204	-	-	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-sub-put	204	-	-	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-suffix-put	204	-	-	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-app-pna	204	-	https://app.example	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-app-404	204	-	https://app.example	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	opt-app-noacrm	204	-	https://app.example	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-creds	pf-none-put	204	-	-	true	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+list-full	get-none	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-app	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-evil	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-null	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-app-cookie	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-evil-cookie	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-sub	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-sub2	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-suffix	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-nodot	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-http-sub	200	hit	-	true	-	-	X-Total-Count	-	-	Origin
+list-full	post-app-json	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-app-404	404	-	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-app-500	500	-	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	pf-app-put	204	-	https://app.example	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-app-post-ct	204	-	https://app.example	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-app-get-auth	204	-	https://app.example	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-app-delete-custom	204	-	https://app.example	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-app-patch-lower	204	-	https://app.example	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-evil-put	204	-	-	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-null-put	204	-	-	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-sub-put	204	-	-	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-suffix-put	204	-	-	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-app-pna	204	-	https://app.example	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-app-404	204	-	https://app.example	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	opt-app-noacrm	204	-	https://app.example	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-full	pf-none-put	204	-	-	true	GET,POST,PUT,DELETE	Content-Type,Authorization,X-Custom	X-Total-Count	600	-	Origin
+list-star-creds	get-none	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-app	200	hit	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	get-evil	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-null	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-app-cookie	200	hit	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	get-evil-cookie	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-sub	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-sub2	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-suffix	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-nodot	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	get-http-sub	200	hit	-	true	-	-	*	-	-	Origin
+list-star-creds	post-app-json	200	hit	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	get-app-404	404	-	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	get-app-500	500	-	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	pf-app-put	204	-	https://app.example	true	*	*	*	-	-	Origin
+list-star-creds	pf-app-post-ct	204	-	https://app.example	true	*	*	*	-	-	Origin
+list-star-creds	pf-app-get-auth	204	-	https://app.example	true	*	*	*	-	-	Origin
+list-star-creds	pf-app-delete-custom	204	-	https://app.example	true	*	*	*	-	-	Origin
+list-star-creds	pf-app-patch-lower	204	-	https://app.example	true	*	*	*	-	-	Origin
+list-star-creds	pf-evil-put	204	-	-	true	*	*	*	-	-	Origin
+list-star-creds	pf-null-put	204	-	-	true	*	*	*	-	-	Origin
+list-star-creds	pf-sub-put	204	-	-	true	*	*	*	-	-	Origin
+list-star-creds	pf-suffix-put	204	-	-	true	*	*	*	-	-	Origin
+list-star-creds	pf-app-pna	204	-	https://app.example	true	*	*	*	-	-	Origin
+list-star-creds	pf-app-404	204	-	https://app.example	true	*	*	*	-	-	Origin
+list-star-creds	opt-app-noacrm	204	-	https://app.example	true	*	*	*	-	-	Origin
+list-star-creds	pf-none-put	204	-	-	true	*	*	*	-	-	Origin
+null-origin	get-none	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-app	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-null	200	hit	null	-	-	-	-	-	-	Origin
+null-origin	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+null-origin	get-app-500	500	-	-	-	-	-	-	-	-	Origin
+null-origin	pf-app-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-app-post-ct	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-app-get-auth	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	authorization	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-app-delete-custom	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type,x-custom	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-app-patch-lower	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-evil-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-null-put	204	-	null	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-sub-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-suffix-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-app-pna	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-app-404	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	opt-app-noacrm	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+null-origin	pf-none-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	get-none	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-null	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+subdomain-pattern	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+subdomain-pattern	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app-500	500	-	-	-	-	-	-	-	-	Origin
+subdomain-pattern	pf-app-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-app-post-ct	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-app-get-auth	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	authorization	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-app-delete-custom	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type,x-custom	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-app-patch-lower	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-evil-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-null-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-sub-put	204	-	https://a.example.com	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-suffix-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-app-pna	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-app-404	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	opt-app-noacrm	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+subdomain-pattern	pf-none-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	get-none	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-null	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+regex-unanchored	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+regex-unanchored	get-suffix	200	hit	https://a.example.com.evil.net	-	-	-	-	-	-	Origin
+regex-unanchored	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app-500	500	-	-	-	-	-	-	-	-	Origin
+regex-unanchored	pf-app-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-app-post-ct	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-app-get-auth	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	authorization	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-app-delete-custom	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	content-type,x-custom	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-app-patch-lower	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-evil-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-null-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-sub-put	204	-	https://a.example.com	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-suffix-put	204	-	https://a.example.com.evil.net	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-app-pna	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-app-404	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	opt-app-noacrm	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers
+regex-unanchored	pf-none-put	204	-	-	-	GET,HEAD,PUT,PATCH,POST,DELETE	-	-	-	-	Origin, Access-Control-Request-Headers

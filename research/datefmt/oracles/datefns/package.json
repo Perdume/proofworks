@@ -1,0 +1,8 @@
+{
+  "name": "datefmt-oracle-datefns",
+  "private": true,
+  "description": "datefmt oracle: date-fns format() at a pinned version",
+  "dependencies": {
+    "date-fns": "4.4.0"
+  }
+}

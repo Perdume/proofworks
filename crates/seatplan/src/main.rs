@@ -4,8 +4,12 @@ use std::process::ExitCode;
 
 use seatplan::json::{self, Json};
 
-const USAGE: &str = "자리 배치·모둠 편성 (seatplan)
+#[path = "cli_std.rs"]
+mod cli;
 
+const USAGE: &str = "seatplan - 자리 배치·모둠 편성: seating charts and groups that keep every rule
+
+usage:
   seatplan solve PROBLEM.json [--seed N] [--effort N] [--json] [--xlsx OUT.xlsx]
                               [--record OUT.json] [--desk top|bottom] [--title T] [--saved DATE]
   seatplan check PROBLEM.json RESULT.json
@@ -17,9 +21,19 @@ PROBLEM.json describes the class and the rules (crates/seatplan/README.md):
    \"layout\": {\"rows\": 5, \"cols\": 6, \"pair\": 2},
    \"rules\": [{\"type\": \"apart\", \"a\": 0, \"b\": 3}, {\"type\": \"front\", \"student\": 2, \"rows\": 2}]}
 solve prints the chart and every rule checked, or the rules that cannot hold together
-(exit 0 placed, 1 clash, 2 out of time, 3 error). RESULT.json is solve --json output
+(exit 0 placed, 1 clash, 3 out of time). RESULT.json is solve --json output
 (or any {\"seats\": [[row, col], ...]} / {\"groups\": [...]}); check exits 0 when every rule holds.
-roster reads a class list (.xlsx, CSV/TSV in UTF-8 or CP949, one name per line).";
+roster reads a class list (.xlsx, CSV/TSV in UTF-8 or CP949, one name per line).
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: solve 0 placed, 1 the rules clash, 3 out of time; check 0 every rule
+holds, 1 not; 2 usage or input error";
+
+/// Long options any command accepts; anything else starting with `--` is a usage error.
+const KNOWN: &[&str] = &["--seed", "--effort", "--json", "--xlsx", "--record", "--desk", "--title", "--saved"];
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
     if path == "-" {
@@ -115,9 +129,12 @@ fn report(res: &Json) -> String {
 
 fn run() -> Result<u8, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        println!("{USAGE}");
-        return Ok(0);
+    if args.is_empty() {
+        eprintln!("{USAGE}");
+        return Ok(2);
+    }
+    if let Some(bad) = args.iter().find(|a| a.starts_with("--") && !KNOWN.contains(&a.as_str())) {
+        cli::usage_error(format_args!("unknown option '{bad}'"));
     }
     let pos: Vec<&String> = args.iter().skip(1).filter(|a| !a.starts_with("--")).collect();
     let flag = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
@@ -137,10 +154,30 @@ fn run() -> Result<u8, String> {
             json::write(&mut ptext, &problem);
             let out = seatplan::run("solve", ptext.as_bytes(), b"");
             let res = meta(&out)?;
-            if has("--json") {
-                println!("{}", out.meta);
-            }
             let status = res.get("status").and_then(Json::as_str).unwrap_or("");
+            if has("--json") {
+                // One line (CLI.md): rules that cannot hold together, or no
+                // seating found in time, are the findings.
+                let mut found = Vec::new();
+                if status == "conflict" {
+                    let c = res.get("conflict").cloned().unwrap_or(Json::Null);
+                    let labels: Vec<&str> = c
+                        .get("rules")
+                        .and_then(Json::as_arr)
+                        .unwrap_or(&[])
+                        .iter()
+                        .filter_map(|r| r.get("label").and_then(Json::as_str))
+                        .collect();
+                    let mut msg = format!("이 조건들은 함께 지킬 수 없어요: {}", labels.join(", "));
+                    if let Some(r) = c.get("reason").and_then(Json::as_str) {
+                        msg = format!("{msg} ({r})");
+                    }
+                    found.push(cli::finding_json("seatplan/rules-clash", "high", &msg));
+                } else if status == "unknown" {
+                    found.push(cli::finding_json("seatplan/out-of-time", "medium", "정한 작업량 안에 배치를 찾지 못했어요"));
+                }
+                println!("{}", cli::json_line(path, status == "placed", &found, &out.meta));
+            }
             for w in res.get("warnings").and_then(Json::as_arr).unwrap_or(&[]) {
                 eprintln!("note: {}", w.as_str().unwrap_or(""));
             }
@@ -207,7 +244,7 @@ fn run() -> Result<u8, String> {
                     if !has("--json") {
                         println!("정한 작업량 안에 배치를 찾지 못했어요 (--effort를 늘려 보세요)");
                     }
-                    Ok(2)
+                    Ok(3)
                 }
                 _ => Err(res.get("error").and_then(Json::as_str).unwrap_or("unexpected answer").to_string()),
             }
@@ -238,16 +275,17 @@ fn run() -> Result<u8, String> {
             println!("{}", o.meta);
             Ok(0)
         }
-        c => Err(format!("unknown command {c} (try --help)")),
+        c => cli::usage_error(format_args!("unknown command '{c}'")),
     }
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     match run() {
         Ok(c) => ExitCode::from(c),
         Err(e) => {
             eprintln!("seatplan: {e}");
-            ExitCode::from(3)
+            ExitCode::from(2)
         }
     }
 }

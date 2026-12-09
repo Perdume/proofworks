@@ -3,6 +3,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use zipfix::{Action, InFile, Options, Report, Target, analyze, fix, json, make};
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "zipfix: fix Korean file names in ZIP archives between macOS and Windows
 
 usage:
@@ -17,7 +20,8 @@ options:
   --cp949        write CP949 names (old Windows tools, ALZip) instead of UTF-8 with the flag
   --keep-junk    keep __MACOSX, ._*, .DS_Store, Thumbs.db, desktop.ini
   --no-windows   do not change characters and names Windows refuses
-  --json         print the report as JSON
+  --json         one JSON line: input, ok, findings (names that change or are left
+                 out) and the report; a rejected archive is {\"input\",\"ok\":false,\"error\"}
 
 exit status: 0 ok (check: nothing to fix), 1 check found names to fix or the archive was rejected,
 2 usage or I/O error";
@@ -34,9 +38,41 @@ impl From<zipkit::Error> for Fail {
     }
 }
 
-fn print_report(r: &Report, as_json: bool) {
-    if as_json {
-        println!("{}", json::report(r));
+/// Entries whose name changes or that are left out, as findings.
+fn findings(r: &Report) -> Vec<String> {
+    let mut v = Vec::new();
+    for i in &r.items {
+        let notes: Vec<String> = i.notes.iter().map(|n| cli::json_str(&n.id())).collect();
+        let extra = format!(
+            "\"index\":{},\"read\":{},\"name\":{},\"notes\":[{}]",
+            i.index,
+            cli::json_str(&i.read),
+            cli::json_str(&i.name),
+            notes.join(",")
+        );
+        let (rule, sev, msg) = match i.action {
+            Action::Keep => continue,
+            Action::Drop => ("zipfix/left-out", "low", format!("{}: left out", i.read)),
+            Action::Rename if i.seen_elsewhere != i.read => (
+                "zipfix/garbled-elsewhere",
+                "high",
+                format!("{}: shows as {} on the other system; becomes {}", i.read, i.seen_elsewhere, i.name),
+            ),
+            Action::Rename => ("zipfix/renamed", "medium", format!("{} becomes {}", i.read, i.name)),
+        };
+        v.push(cli::finding_with(rule, sev, &msg, &extra));
+    }
+    v
+}
+
+fn print_report(r: &Report, json_input: Option<&[String]>, ok: bool) {
+    if let Some(input) = json_input {
+        let (found, rep) = (findings(r), json::report(r));
+        let line = match input {
+            [one] => cli::json_line(one, ok, &found, &rep),
+            many => cli::json_line_all(many, ok, &found, &rep),
+        };
+        println!("{line}");
         return;
     }
     for i in &r.items {
@@ -88,6 +124,16 @@ fn walk(base: &Path, p: &Path, out: &mut Vec<InFile>) -> Result<(), Fail> {
     Ok(())
 }
 
+/// A rejected archive: with `--json`, its line on standard output, then exit 1.
+fn rejected<T>(r: Result<T, zipkit::Error>, input: &str, as_json: bool) -> Result<T, Fail> {
+    r.map_err(|e| {
+        if as_json {
+            println!("{{\"input\":{},\"ok\":false,\"error\":{}}}", cli::json_str(input), cli::json_str(&e.to_string()));
+        }
+        Fail::from(e)
+    })
+}
+
 fn run(args: &[String]) -> Result<u8, Fail> {
     let mut opt = Options::default();
     let mut as_json = false;
@@ -109,15 +155,15 @@ fn run(args: &[String]) -> Result<u8, Fail> {
     let read = |p: &str| std::fs::read(p).map_err(|e| Fail(2, format!("{p}: {e}")));
     match cmd {
         "check" if pos.len() == 2 => {
-            let r = analyze(&read(&pos[1])?, &opt)?;
-            print_report(&r, as_json);
+            let r = rejected(analyze(&read(&pos[1])?, &opt), &pos[1], as_json)?;
+            print_report(&r, as_json.then_some(&pos[1..]), r.clean);
             Ok(if r.clean { 0 } else { 1 })
         }
         "fix" if pos.len() == 2 => {
-            let (r, z) = fix(&read(&pos[1])?, &opt)?;
+            let (r, z) = rejected(fix(&read(&pos[1])?, &opt), &pos[1], as_json)?;
             let dst = out.unwrap_or_else(|| format!("{}-fixed.zip", pos[1].strip_suffix(".zip").unwrap_or(&pos[1])));
             std::fs::write(&dst, z).map_err(|e| format!("{dst}: {e}"))?;
-            print_report(&r, as_json);
+            print_report(&r, as_json.then_some(&pos[1..]), true);
             if !as_json {
                 println!("# wrote {dst}");
             }
@@ -132,7 +178,7 @@ fn run(args: &[String]) -> Result<u8, Fail> {
             }
             let (r, z) = make(&files, &opt)?;
             std::fs::write(&pos[1], z).map_err(|e| format!("{}: {e}", pos[1]))?;
-            print_report(&r, as_json);
+            print_report(&r, as_json.then_some(&pos[2..]), true);
             Ok(0)
         }
         "" => Err(Fail(2, USAGE.into())),

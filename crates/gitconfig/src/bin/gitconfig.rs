@@ -9,7 +9,12 @@ use gitconfig::edit::{self, EditError, ValuePattern};
 use gitconfig::value::{self, BoolOrInt};
 use gitconfig::{Dialect, color, lint};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
+gitconfig - read, check and edit git config files byte for byte like git
+
 usage: gitconfig [--git244] <command> FILE [args]
 
   list [-z] [--includes] [--show-origin] FILE
@@ -74,9 +79,20 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    severity, message) or github (GitHub
                                    Actions annotations)
 
-  --git244   read as git <= 2.44 does: its value whitespace rules,
-             and no #rgb colors (default: current git)
+options:
+  --git244       read as git <= 2.44 does: its value whitespace rules,
+                 and no #rgb colors (default: current git)
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: as git config --file: 0 success, 1 key not found (get) or lint
+findings, 3 or 128 a file git refuses; 2 usage error
 ";
+
+/// Wrong arguments for a command: exit 2 (git itself uses 129).
+fn bad_args(cmd: &str) -> ExitCode {
+    cli::usage_error(format_args!("wrong arguments for '{cmd}'"))
+}
 
 fn die(msg: &str, code: u8) -> ExitCode {
     eprintln!("{msg}");
@@ -161,15 +177,14 @@ fn take_format(args: &mut Vec<String>) -> Result<Format, ExitCode> {
         None => take_opt(args, "--format"),
     };
     if args.iter().any(|a| a == "--format") {
-        return Err(die(USAGE, 129));
+        cli::usage_error("--format needs a value: text, json or github");
     }
     match value.as_deref() {
         None | Some("text") => Ok(Format::Text),
         Some("json") => Ok(Format::Json),
         Some("github") => Ok(Format::Github),
-        Some(other) => Err(die(
-            &format!("error: unknown --format '{other}' (text, json or github)\n\n{USAGE}"),
-            129,
+        Some(other) => cli::usage_error(format_args!(
+            "unknown --format '{other}' (text, json or github)"
         )),
     }
 }
@@ -275,7 +290,8 @@ impl<W: Write> Report<W> {
 /// How much a finding doctor makes itself matters, by its kind.
 fn doctor_severity(kind: &str) -> lint::Severity {
     match kind {
-        "ShadowedAlias" | "ShadowedInsteadOf" | "WrongScope" => lint::Severity::Silent,
+        "ShadowedAlias" | "ShadowedInsteadOf" | "WrongScope" | "PlatformMismatch"
+        | "ShadowedIdent" | "EmptyEmail" => lint::Severity::Silent,
         "MissingInclude" => lint::Severity::Portability,
         // MissingCommand, MissingHelper, MissingPath, NoSigningKey,
         // UnknownTool, and git refusing the file.
@@ -348,10 +364,9 @@ fn format_typed(
                 ))
             })
         }
-        other => Err(Bad::Died(die(
-            &format!("error: unsupported type {other}"),
-            129,
-        ))),
+        other => cli::usage_error(format_args!(
+            "unsupported type '{other}' (want bool, int, bool-or-int or color)"
+        )),
     }
 }
 
@@ -758,15 +773,16 @@ fn list_includes(path: &str, dialect: Dialect, nul: bool, origin: bool) -> ExitC
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let dialect = if take_flag(&mut args, "--git244") {
         Dialect::Git244
     } else {
         Dialect::Git245
     };
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        print!("{USAGE}");
-        return ExitCode::SUCCESS;
+    if args.is_empty() {
+        eprint!("{USAGE}");
+        return ExitCode::from(2);
     }
     let cmd = args.remove(0);
     let mut stdout = std::io::stdout().lock();
@@ -776,7 +792,7 @@ fn main() -> ExitCode {
             let includes = take_flag(&mut args, "--includes");
             let origin = take_flag(&mut args, "--show-origin");
             let [path] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             if includes {
                 return list_includes(path, dialect, nul, origin);
@@ -813,7 +829,7 @@ fn main() -> ExitCode {
             let ty = take_opt(&mut args, "--type");
             let all = take_flag(&mut args, "--all");
             let [path, key] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             let input = match read(path) {
                 Ok(b) => b.unwrap_or_default(),
@@ -876,7 +892,7 @@ fn main() -> ExitCode {
         "remote-url" => {
             let push = take_flag(&mut args, "--push");
             let [path, name] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             remote_url(path, name, push, dialect)
         }
@@ -884,7 +900,7 @@ fn main() -> ExitCode {
             let ty = take_opt(&mut args, "--type");
             let nul = take_flag(&mut args, "-z");
             let [path, name, url] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             get_urlmatch(path, name, url, ty.as_deref(), nul, dialect)
         }
@@ -894,7 +910,7 @@ fn main() -> ExitCode {
             let (path, key, val) = match (&args[..], needs_value) {
                 ([p, k, v], true) => (p, k, Some(v.as_bytes())),
                 ([p, k], false) => (p, k, None),
-                _ => return die(USAGE, 129),
+                _ => return bad_args(&cmd),
             };
             let input = match read(path) {
                 Ok(b) => b,
@@ -919,7 +935,7 @@ fn main() -> ExitCode {
             let input = match args.first().map(|p| read(p)) {
                 Some(Ok(b)) => b,
                 Some(Err(c)) => return c,
-                None => return die(USAGE, 129),
+                None => return bad_args(&cmd),
             };
             let res = match (&args[..], scanner) {
                 ([_, old, new], true) if cmd == "rename-section" => {
@@ -934,7 +950,7 @@ fn main() -> ExitCode {
                 ([_, name], false) if cmd == "remove-section" => {
                     edit::remove_section_parsed(input.as_deref(), name)
                 }
-                _ => return die(USAGE, 129),
+                _ => return bad_args(&cmd),
             };
             match res {
                 Ok(out) => match write_atomic(&args[0], &out) {
@@ -946,7 +962,7 @@ fn main() -> ExitCode {
         }
         "canonical" => {
             let [path] = &args[..] else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             let input = match read(path) {
                 Ok(b) => b.unwrap_or_default(),
@@ -972,7 +988,7 @@ fn main() -> ExitCode {
                 rest => (false, rest),
             };
             let [path] = rest else {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             };
             let input = match read(path) {
                 Ok(b) => b.unwrap_or_default(),
@@ -1015,7 +1031,7 @@ fn main() -> ExitCode {
         "fix" => {
             let dry_run = take_flag(&mut args, "--dry-run");
             if args.is_empty() || args.iter().any(|a| a.starts_with('-')) {
-                return die(USAGE, 129);
+                return bad_args("fix");
             }
             let (mut status, mut repaired, mut left) = (0u8, 0usize, 0usize);
             for path in &args {
@@ -1086,7 +1102,7 @@ fn main() -> ExitCode {
                 Err(c) => return c,
             };
             if args.is_empty() {
-                return die(USAGE, 129);
+                return bad_args(&cmd);
             }
             let mut report = Report {
                 format,
@@ -1134,9 +1150,9 @@ fn main() -> ExitCode {
         "doctor" => doctor(args, dialect),
         "credential" => match args.split_first() {
             Some((url, files)) => credential(url, files, dialect),
-            None => die(USAGE, 129),
+            None => bad_args(&cmd),
         },
-        _ => die(USAGE, 129),
+        _ => cli::usage_error(format_args!("unknown command '{cmd}'")),
     }
 }
 
@@ -1151,7 +1167,8 @@ struct Context<'a> {
     newlines: Vec<usize>,
     lines: Vec<usize>,
     by_line: std::collections::BTreeMap<usize, Vec<usize>>,
-    shadowed: Vec<(usize, usize)>,
+    /// The rule that shadows the insteadOf rule on a line, by line.
+    shadowed: std::collections::BTreeMap<usize, usize>,
     aliases: std::collections::BTreeMap<Vec<u8>, usize>,
     runs: std::cell::OnceCell<std::collections::BTreeMap<Vec<u8>, Option<lint::AliasRun>>>,
 }
@@ -1178,12 +1195,16 @@ impl<'a> Context<'a> {
                 aliases.insert(e.name().to_ascii_lowercase(), i);
             }
         }
+        let mut shadowed = std::collections::BTreeMap::new();
+        for (s, w) in gitconfig::remote::shadowed_rules(entries) {
+            shadowed.entry(lines[s]).or_insert(w);
+        }
         Context {
             entries,
             newlines,
             lines,
             by_line,
-            shadowed: gitconfig::remote::shadowed_rules(entries),
+            shadowed,
             aliases,
             runs: std::cell::OnceCell::new(),
         }
@@ -1278,6 +1299,31 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                     ),
                 };
             }
+            if let Some(e) = at_line()
+                .find(|e| matches!(e.key(), b"user.name" | b"author.name" | b"committer.name"))
+            {
+                let v = e.value().unwrap_or_default();
+                return if v.is_empty() {
+                    "git commit dies (\"empty ident name (for <...>) not allowed\"): an empty \
+                     user.name does not fall back to anything; set a name or remove the line"
+                        .to_string()
+                } else {
+                    format!(
+                        "git commit dies (\"name consists only of disallowed characters: {}\"): \
+                         git drops whitespace, quotes, <, > and , : ; around a name, and nothing \
+                         is left",
+                        String::from_utf8_lossy(v)
+                    )
+                };
+            }
+            if let Some(e) = at_line().find(|e| e.key() == b"init.defaultbranch") {
+                let v = String::from_utf8_lossy(e.value().unwrap_or_default());
+                return format!(
+                    "'{v}' is no branch name: git init dies (\"invalid branch name: \
+                     init.defaultBranch = {v}\"), and so does every git clone on git 2.43 \
+                     (git 2.52 clones); git init -b NAME still works"
+                );
+            }
             if let Some(e) = at_line().find(|e| e.key() == b"gpg.format") {
                 let fix = match e.value().and_then(|v| lint::suggest_value(e.key(), v)) {
                     Some(w) => format!("; did you mean '{w}'?"),
@@ -1336,11 +1382,9 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
             }
         }
         lint::Hazard::ShadowedInsteadOf => {
-            let winner = ctx
-                .shadowed
-                .iter()
-                .find(|&&(s, _)| ctx.lines[s] == f.line)
-                .map(|&(_, w)| w);
+            // One lookup per finding: a search of every shadowed rule
+            // made lint quadratic in them.
+            let winner = ctx.shadowed.get(&f.line).copied();
             match winner {
                 Some(wi) => {
                     let w = &ctx.entries[wi];
@@ -1462,6 +1506,69 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::IdentValue => match at_line().find(|e| {
+            matches!(e.section(), b"user" | b"author" | b"committer")
+                && matches!(e.name(), b"name" | b"email")
+        }) {
+            Some(e) => {
+                let v = e.value().unwrap_or_default();
+                let w = gitconfig::ident::written(v);
+                let what = if e.name() == b"email" {
+                    "address"
+                } else {
+                    "name"
+                };
+                if w.is_empty() {
+                    let who = match e.section() {
+                        b"author" => "author ",
+                        b"committer" => "committer ",
+                        _ => "",
+                    };
+                    let why = if v.is_empty() {
+                        format!(
+                            "git takes an empty {} as set and looks no further",
+                            String::from_utf8_lossy(e.key())
+                        )
+                    } else {
+                        "git drops '<', '>', quotes and , : ; around an email, and nothing is \
+                         left"
+                            .to_string()
+                    };
+                    format!("every commit gets an empty {who}email (<>): {why}; set the address")
+                } else {
+                    format!(
+                        "git writes '{}' on every commit: it drops '<', '>' and newlines; set \
+                         {} to the {what} alone",
+                        String::from_utf8_lossy(&w),
+                        String::from_utf8_lossy(e.key())
+                    )
+                }
+            }
+            None => summary.to_string(),
+        },
+        // Never the secret itself: the header's name at most.
+        lint::Hazard::PlaintextSecret => match at_line().find(|e| e.value().is_some()) {
+            Some(e) if e.name() == b"extraheader" => {
+                let v = e.value().unwrap_or_default();
+                let header = v
+                    .split(|&c| c == b':')
+                    .next()
+                    .unwrap_or_default()
+                    .trim_ascii();
+                format!(
+                    "{} sends a '{}' header with credentials stored here in plain text: anyone \
+                     who can read this file can use them",
+                    String::from_utf8_lossy(e.key()),
+                    String::from_utf8_lossy(header)
+                )
+            }
+            Some(e) => format!(
+                "{} holds a password or token in plain text: anyone who can read this file can \
+                 use it",
+                String::from_utf8_lossy(e.key())
+            ),
+            None => summary.to_string(),
+        },
         lint::Hazard::LiteralPath => match at_line().find_map(|e| {
             let k = lint::path_key(e.key())?;
             Some((
@@ -1555,6 +1662,30 @@ fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
         }
     }
     text + "; give it a value or remove the line"
+}
+
+/// Whether the file system at `dir` tells upper and lower case apart: the
+/// name of `dir` (or of the nearest parent with a letter in it) with its
+/// case flipped names nothing.
+fn case_sensitive(dir: &std::path::Path) -> Option<bool> {
+    for d in dir.ancestors() {
+        let name = d.file_name()?.to_str()?;
+        if !name.bytes().any(|b| b.is_ascii_alphabetic()) {
+            continue;
+        }
+        let flipped: String = name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_lowercase() {
+                    c.to_ascii_uppercase()
+                } else {
+                    c.to_ascii_lowercase()
+                }
+            })
+            .collect();
+        return Some(std::fs::symlink_metadata(d.with_file_name(flipped)).is_err());
+    }
+    None
 }
 
 /// A key as `http.sslCAInfo` or `http.<url>.sslCAInfo`, in the case git
@@ -1734,7 +1865,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
         Err(c) => return c,
     };
     if !args.is_empty() {
-        return die(USAGE, 129);
+        return bad_args("doctor");
     }
     let mut env = match StdEnv::from_process() {
         Ok(e) => e,
@@ -2025,6 +2156,236 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 place.describe()
             ),
         ));
+    }
+    // core.* keys git init writes into every repository (a system or
+    // global value never applies there), and values for another kind of
+    // machine where they apply (research/gitconfig/initkeys).
+    {
+        use include::Scope;
+        let mut effective: std::collections::BTreeMap<&'static str, include::Located<'_>> =
+            std::collections::BTreeMap::new();
+        for loc in loaded.entries() {
+            let Some(k) = lint::init_key(loc.entry.key()) else {
+                continue;
+            };
+            let scope = roots[loc.root].0;
+            if k.written && matches!(scope, Scope::System | Scope::Global) {
+                let file = match (scope, loc.included) {
+                    (Scope::System, false) => "the system config",
+                    (Scope::System, true) => "a file the system config includes",
+                    (_, false) => "the global config",
+                    (_, true) => "a file the global config includes",
+                };
+                path_notes.push((
+                    loc.path.to_vec(),
+                    loc.entry.span().start,
+                    format!(
+                        "WrongScope: {name} in {file} never applies in a repository git made: \
+                         git init and git clone write {name} into every repository's config, \
+                         which wins; set it in the repository (git config {name} ...)",
+                        name = k.name
+                    ),
+                ));
+            }
+            effective.insert(k.name, loc);
+        }
+        for (name, loc) in effective {
+            let Some((foreign, effect)) = lint::init_key(name.as_bytes()).and_then(|k| k.foreign)
+            else {
+                continue;
+            };
+            // core.autocrlf also takes `input`, which is not a boolean.
+            if value::boolean(loc.entry.value()) != Ok(foreign == "true") {
+                continue;
+            }
+            let why = match name {
+                "core.ignoreCase" => {
+                    let here = std::env::current_dir().ok();
+                    if here.as_deref().and_then(case_sensitive) != Some(true) {
+                        continue;
+                    }
+                    "the file system here tells upper and lower case apart"
+                }
+                "core.symlinks" if cfg!(unix) => "this system has symbolic links",
+                "core.autocrlf" if !cfg!(windows) => {
+                    "text files here end lines with LF (true is Windows' setting; input or false \
+                     keeps LF)"
+                }
+                _ => continue,
+            };
+            path_notes.push((
+                loc.path.to_vec(),
+                loc.entry.span().start,
+                format!("PlatformMismatch: {name} = {foreign}, but {why}: {effect}"),
+            ));
+        }
+    }
+    // Who commits: author.* and committer.* win over user.* from any file,
+    // and what is missing when only one of them is set
+    // (research/gitconfig/identity). lint reports the values themselves.
+    {
+        use gitconfig::ident::{Death, IdentEnv, Identity, Role};
+        let locs: Vec<include::Located<'_>> = loaded.entries().collect();
+        let mut id = Identity::default();
+        let mut last: std::collections::BTreeMap<&[u8], usize> = std::collections::BTreeMap::new();
+        for (i, loc) in locs.iter().enumerate() {
+            if id.set(loc.entry.key(), loc.entry.value()) {
+                last.insert(loc.entry.key(), i);
+            }
+        }
+        let var = |k: &str| std::env::var_os(k).map(|v| v.into_encoded_bytes());
+        let (an, ae, cn, ce) = (
+            var("GIT_AUTHOR_NAME"),
+            var("GIT_AUTHOR_EMAIL"),
+            var("GIT_COMMITTER_NAME"),
+            var("GIT_COMMITTER_EMAIL"),
+        );
+        let email = var("EMAIL");
+        let env = IdentEnv {
+            author_name: an.as_deref(),
+            author_email: ae.as_deref(),
+            committer_name: cn.as_deref(),
+            committer_email: ce.as_deref(),
+            email: email.as_deref(),
+        };
+        let shown = |i: usize| String::from_utf8_lossy(locs[i].entry.value().unwrap_or_default());
+        let mut note = |i: usize, text: String| {
+            path_notes.push((locs[i].path.to_vec(), locs[i].entry.span().start, text));
+        };
+        // author.email in ~/.gitconfig beats user.email in the repository.
+        for (own, user, envvar, role) in [
+            ("author.name", "user.name", "GIT_AUTHOR_NAME", "author"),
+            ("author.email", "user.email", "GIT_AUTHOR_EMAIL", "author"),
+            (
+                "committer.name",
+                "user.name",
+                "GIT_COMMITTER_NAME",
+                "committer",
+            ),
+            (
+                "committer.email",
+                "user.email",
+                "GIT_COMMITTER_EMAIL",
+                "committer",
+            ),
+        ] {
+            let (Some(&o), Some(&u)) = (last.get(own.as_bytes()), last.get(user.as_bytes())) else {
+                continue;
+            };
+            if var(envvar).is_some()
+                || locs[o].entry.value().is_none_or(<[u8]>::is_empty)
+                || o > u
+                || locs[o].path == locs[u].path
+            {
+                continue;
+            }
+            note(
+                o,
+                format!(
+                    "ShadowedIdent: {own} = {} wins over {user} = {} in {}, though git reads that \
+                     file later: commits here get {} as {role} {field}; remove {own} or set it \
+                     there too",
+                    shown(o),
+                    shown(u),
+                    String::from_utf8_lossy(locs[u].path),
+                    String::from_utf8_lossy(&gitconfig::ident::written(
+                        locs[o].entry.value().unwrap_or_default()
+                    )),
+                    field = &own[own.find('.').unwrap_or(0) + 1..],
+                ),
+            );
+        }
+        // Only author.* (or committer.*) and no user.*: the other one is
+        // empty. An empty user.* is lint's.
+        let gap = |field: &str, role: Role| -> Option<(usize, &'static str)> {
+            let (mine, other, envvar) = match (field, role) {
+                ("name", Role::Author) => ("author.name", "committer.name", "GIT_AUTHOR_NAME"),
+                ("name", Role::Committer) => {
+                    ("committer.name", "author.name", "GIT_COMMITTER_NAME")
+                }
+                (_, Role::Author) => ("author.email", "committer.email", "GIT_AUTHOR_EMAIL"),
+                (_, Role::Committer) => ("committer.email", "author.email", "GIT_COMMITTER_EMAIL"),
+            };
+            let user: &[u8] = if field == "name" {
+                b"user.name"
+            } else {
+                b"user.email"
+            };
+            if last.contains_key(user) || var(envvar).is_some() {
+                return None;
+            }
+            let set = |k: &str| {
+                last.get(k.as_bytes())
+                    .copied()
+                    .filter(|&i| locs[i].entry.value().is_some_and(|v| !v.is_empty()))
+            };
+            if set(mine).is_some() {
+                return None;
+            }
+            set(other).map(|i| {
+                (
+                    i,
+                    if role == Role::Author {
+                        "author"
+                    } else {
+                        "committer"
+                    },
+                )
+            })
+        };
+        let gap_text = |i: usize, field: &str, role: &str| {
+            format!(
+                "{} without user.{field}: git takes the {role}'s {field} from {role}.{field} or \
+                 user.{field} only",
+                String::from_utf8_lossy(locs[i].entry.key()),
+            )
+        };
+        match id.commit(&env) {
+            Err(d @ (Death::NoEmail | Death::NoName)) => {
+                let in_repo = roots.iter().any(|(s, _)| *s == include::Scope::Local);
+                if let (true, Some(&i)) = (in_repo, last.get(b"user.useconfigonly".as_slice())) {
+                    let field = if d == Death::NoEmail { "email" } else { "name" };
+                    note(
+                        i,
+                        format!(
+                            "IdentDies: user.useConfigOnly is set and no file sets user.{field} \
+                             for this repository: git commit dies (\"{}\"); set it here (git \
+                             config user.{field} ...)",
+                            d.message()
+                        ),
+                    );
+                }
+            }
+            Err(d @ Death::EmptyName { .. }) => {
+                for role in [Role::Author, Role::Committer] {
+                    if let Some((i, who)) = gap("name", role) {
+                        let why = gap_text(i, "name", who);
+                        note(
+                            i,
+                            format!("IdentDies: {why}: git commit dies (\"{}\")", d.message()),
+                        );
+                        break;
+                    }
+                }
+            }
+            Err(Death::OnlyCrud { .. }) => {}
+            Ok((author, committer)) => {
+                for (role, person) in [(Role::Author, author), (Role::Committer, committer)] {
+                    if person.email.as_deref() != Some(b"".as_slice()) {
+                        continue;
+                    }
+                    if let Some((i, who)) = gap("email", role) {
+                        let why = gap_text(i, "email", who);
+                        note(
+                            i,
+                            format!(
+                                "EmptyEmail: {why}: every commit gets an empty {who} email (<>)"
+                            ),
+                        );
+                    }
+                }
+            }
+        }
     }
     // insteadOf rules that a rule in another file shadows (lint reports
     // those within one file).

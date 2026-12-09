@@ -45,9 +45,9 @@ fn help_version_and_usage_errors() {
     let (c, out, err) = run(&["--help"], "");
     assert_eq!(c, 0);
     assert!(out.starts_with("ghaflow - ") && err.is_empty());
-    let (c, out, _) = run(&[], "");
-    assert_eq!(c, 0);
-    assert!(out.contains("Usage:"));
+    let (c, out, err) = run(&[], "");
+    assert_eq!(c, 2);
+    assert!(out.is_empty() && err.contains("Usage:"));
     let (c, out, _) = run(&["--version"], "");
     assert_eq!((c, out.trim()), (0, concat!("ghaflow ", env!("CARGO_PKG_VERSION"))));
     for bad in [&["frobnicate"][..], &["matrix", "--bogus"], &["matrix"], &["matrix", "--set", "x"], &["matrix", "--matrix", "{"]] {

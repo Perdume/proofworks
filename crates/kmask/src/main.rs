@@ -3,8 +3,12 @@ use std::process::ExitCode;
 
 use kmask::json::Json;
 
-const USAGE: &str = "개인정보 가리개 (kmask)
+#[path = "cli_std.rs"]
+mod cli;
 
+const USAGE: &str = "kmask - 개인정보 가리개: mask Korean personal data in a text or CSV file, and put it back
+
+usage:
   kmask [mask] FILE [--style token|partial|full] [-o OUT] [--table TABLE] [--kinds LIST] [--suggested]
   kmask restore FILE --table TABLE [-o OUT]
   kmask scan FILE [--json]
@@ -19,7 +23,14 @@ restore needs; an existing TABLE is continued (its values keep their
 pseudonyms). Keep the table private: it undoes the masking.
 --suggested also masks low-confidence findings (the app shows them unchecked).
 --kinds: comma-separated ids (rrn,frn,phone,email,card,account,bizno,passport,
-license,plate,ip,address,name); default: all but bizno.";
+license,plate,ip,address,name); default: all but bizno.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 done (scan: nothing found), 1 scan found personal data,
+2 usage or I/O error";
 
 fn this_year() -> usize {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -28,9 +39,9 @@ fn this_year() -> usize {
 
 fn run() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        println!("{USAGE}");
-        return Ok(());
+    if args.is_empty() {
+        eprintln!("{USAGE}");
+        std::process::exit(cli::EXIT_USAGE);
     }
     let cmd = match args[0].as_str() {
         "mask" | "restore" | "scan" => args.remove(0),
@@ -92,13 +103,34 @@ fn run() -> Result<(), String> {
         "scan" => {
             use std::io::Write;
             let mut w = std::io::BufWriter::new(std::io::stdout().lock());
-            for f in &findings {
+            if json {
+                // One line for the file (CLI.md); a finding's severity is its confidence.
+                let fs: Vec<String> = findings
+                    .iter()
+                    .map(|f| {
+                        let a = f.as_arr().unwrap();
+                        let (s, e) = (a[0].as_usize().unwrap(), a[1].as_usize().unwrap());
+                        let (k, conf, why) = (a[2].as_str().unwrap(), a[3].as_str().unwrap(), a[4].as_str().unwrap());
+                        let label = meta.get("labels").and_then(|l| l.get(k)).and_then(Json::as_str).unwrap_or(k);
+                        let reason = meta.get("reasons").and_then(|r| r.get(why)).and_then(Json::as_str).unwrap_or("");
+                        let message = if reason.is_empty() { label.to_string() } else { format!("{label}: {reason}") };
+                        let base = cli::finding_json(&format!("kmask/{k}"), conf, &message);
+                        format!(
+                            "{},\"start\":{s},\"end\":{e},\"kind\":{},\"confidence\":{},\"reason\":{}}}",
+                            &base[..base.len() - 1],
+                            cli::json_str(k),
+                            cli::json_str(conf),
+                            cli::json_str(why)
+                        )
+                    })
+                    .collect();
+                let _ = writeln!(w, "{}", cli::json_line(&file, fs.is_empty(), &fs, "{}"));
+            }
+            for f in findings.iter().filter(|_| !json) {
                 let a = f.as_arr().unwrap();
                 let (s, e) = (a[0].as_usize().unwrap(), a[1].as_usize().unwrap());
                 let k = a[2].as_str().unwrap();
-                let r = if json {
-                    writeln!(w, "{{\"start\":{s},\"end\":{e},\"kind\":\"{k}\",\"confidence\":\"{}\",\"reason\":\"{}\"}}", a[3].as_str().unwrap(), a[4].as_str().unwrap())
-                } else {
+                let r = {
                     let label = meta.get("labels").and_then(|l| l.get(k)).and_then(Json::as_str).unwrap_or(k);
                     let reason = meta.get("reasons").and_then(|r| r.get(a[4].as_str().unwrap())).and_then(Json::as_str).unwrap_or("");
                     writeln!(w, "{label}\t{}\t{}\t{reason}", a[3].as_str().unwrap(), text[s..e].replace(['\n', '\t'], " "))
@@ -108,6 +140,9 @@ fn run() -> Result<(), String> {
                 }
             }
             let _ = w.flush();
+            if !findings.is_empty() {
+                std::process::exit(cli::EXIT_FAIL);
+            }
             Ok(())
         }
         "mask" => {
@@ -186,6 +221,7 @@ fn run() -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
