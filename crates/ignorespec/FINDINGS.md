@@ -11,6 +11,10 @@ how to report them is the repository owner's decision. F1 is a crash that a
 repository's own `.gitignore` can trigger in any libgit2-based program that
 asks for status or ignore state, so it should go to libgit2 privately first.
 
+The second part, [Glob layer](#glob-layer-where-glob-libraries-disagree-with-bash),
+does the same for pathname expansion: 17 configurations of 13 glob libraries
+against bash 5.3, with 15 reproducers (G1 to G15).
+
 ## How to check
 
 ```sh
@@ -347,3 +351,257 @@ whole segment. 7 of the first 2,000 recorded cases changed between git
   conformance suite; git-pkgs/gitignore is his git-compatible Go library,
   tested against git's `t3070` wildmatch tests and a random check-ignore
   comparison. `SPEC.md` and `spec/cases/` are such a suite.
+
+# Glob layer: where glob libraries disagree with bash
+
+`ignorespec::glob` (GLOB.md) reproduces bash 5.3's pathname expansion. The
+same random trees were given to the glob libraries that say they follow
+bash or the shell. The differential run is `research/ignorespec/glob/diff.py`,
+over the 3,996 cases of `spec/glob/portable.txt`: ASCII names, no escapes,
+default options (`globstar`, `nullglob`, no `dotglob`). The reference is
+bash 5.3 with its 20 patches, in the C locale. The 15 reproducers are in
+`research/ignorespec/glob/findings/repros.txt`.
+
+**Disclosure status: none of these has been reported upstream either.**
+That is the owner's decision. G6 is already known upstream
+([mrmlnc/fast-glob#380](https://github.com/mrmlnc/fast-glob/issues/380)).
+For the others, only a short web search was done for existing reports.
+
+G9 makes Node's `fs.globSync` spend 3 to 4 seconds and then throw
+`RangeError` on a nine-byte pattern. A program that globs patterns from
+untrusted input should treat it as a resource-exhaustion issue. Only Node
+22 was tested, so check a current Node release before reporting it.
+
+## How to check
+
+```sh
+make -C crates/ignorespec oracles        # also builds bash 5.3 + patches and installs the glob libraries
+make -C crates/ignorespec glob-findings  # bash and every library still give the recorded answers
+make -C crates/ignorespec glob-diff      # reprints the table below (about a minute)
+```
+
+`findings/check.py` lays out each reproducer on disk and asks bash and every
+library. It then compares their answers with
+`research/ignorespec/glob/findings/expected.json`, which holds 36 recorded
+library answers. `glob-recheck` re-asks bash for the expect sections.
+
+## Implementations, pinned
+
+| implementation | version | how it is called |
+|---|---|---|
+| bash (reference) | 5.3 + patches 001 to 020 (5.3.20), C locale | `shopt -s globstar nullglob; for f in WORD; do printf '%s\0' "$f"; done` |
+| picomatch | 4.0.7 | `picomatch(pattern)(path)` over every path of the tree, default and `{ posix: true }` |
+| micromatch | 4.0.8 (with picomatch 2.3.2) | `micromatch.isMatch(path, pattern)`, default and `{ posix: true }` |
+| minimatch | 11.0.12 | `minimatch(path, pattern)` over every path |
+| fast-glob | 3.3.3 | `fg.sync(pattern, { cwd, onlyFiles: false })` |
+| tinyglobby | 0.2.17 | `globSync([pattern], { cwd, onlyFiles: false, expandDirectories: false })` |
+| glob | 15.0.3 | `globSync(pattern, { cwd })` |
+| Node.js `fs.globSync` | v22.23.5 | `fs.globSync(pattern, { cwd })` |
+| Python `glob` | 3.13.18 | `glob.glob(pattern, root_dir=..., recursive=True)` |
+| Python `pathlib` | 3.13.18 | `Path(root).glob(pattern)` |
+| wcmatch | 13.0 | `glob.glob(pattern, flags=GLOBSTAR \| BRACE, root_dir=...)` |
+| doublestar (Go) | v4.10.7 | `doublestar.Glob(os.DirFS(root), pattern)`, default and `WithNoHidden()` |
+| Go `path/filepath` | go1.24.7 | `filepath.Glob(filepath.Join(root, pattern))` |
+| glob (Rust) | 0.3.4 | `glob_with` with `require_literal_separator` and `require_literal_leading_dot` |
+| globset (Rust) | 0.4.22 | `GlobBuilder::new(pattern).literal_separator(true)` over every path |
+
+The harnesses are in `research/ignorespec/glob/impls/`. Matchers that only
+test strings (picomatch, micromatch, minimatch, globset) are given every
+path of the tree, and a directory is also tried with a trailing `/` when the
+pattern ends in `/`.
+
+## How often each one is wrong
+
+The share of the 3,996 cases where the set of paths differs from bash's.
+Order, duplicates, a trailing `/` and a leading `./` are not differences.
+A pattern the library rejects counts as a difference. The columns on the
+right are the most common features of the differing cases. `dotfiles`
+marks a difference made only of paths with a hidden component.
+
+| implementation | differs | main categories (cases) |
+|---|---|---|
+| **ignorespec** | **0** | |
+| wcmatch.glob | 3 (0.1%) | `[=equiv=]` `[.sym.]` 3, `**` 2 |
+| glob | 8 (0.2%) | `**` 5, `{}` 3, `[=equiv=]` `[.sym.]` 3 |
+| Node `fs.globSync` | 80 (2.0%) | rejects the pattern 55, `[:class:]` 47, `{}` 45, `**` 31 |
+| minimatch | 105 (2.6%) | `**` 101 (`a/**` does not match `a`), `{}` 19, `[:class:]` 17 |
+| picomatch `{posix:true}` | 190 (4.8%) | dotfiles 127, `**` 76, `{}` 57, `[:class:]` 51, `[!` 47 |
+| micromatch `{posix:true}` | 197 (4.9%) | dotfiles 124, `**` 77, `[:class:]` 57, `{}` 56, `[!` 51 |
+| picomatch | 367 (9.2%) | `[!` 224, dotfiles 115, `**` 107, `{}` 87 |
+| micromatch | 370 (9.3%) | `[!` 224, dotfiles 113, `**` 107, `{}` 87 |
+| fast-glob | 374 (9.4%) | dotfiles 130, `**` 94, plain 82, `{}` 80, trailing `/` 76 |
+| tinyglobby | 460 (11.5%) | trailing `/` 276, dotfiles 170, `**` 149, `{}` 84 |
+| doublestar `WithNoHidden` | 563 (14.1%) | `[:class:]` 311, rejects the pattern 198, `{}` 140, `**` 122 |
+| Python `glob` | 603 (15.1%) | `{}` 257, `[:class:]` 256, `[^` 176, `**` 115 |
+| globset | 930 (23.3%) | dotfiles 559, `**` 444, rejects the pattern 223 |
+| doublestar | 1,034 (25.9%) | dotfiles 572, `**` 390, `[:class:]` 311 |
+| Python `pathlib` | 1,076 (26.9%) | dotfiles 560, `**` 374, `{}` 258, `[:class:]` 256 |
+| rust glob | 1,360 (34.0%) | `**` 706, rejects the pattern 480, `{}` 410 |
+| Go `filepath.Glob` | 1,655 (41.4%) | `**` 581, dotfiles 346, rejects the pattern 340, `{}` 320 |
+
+Most of the large rates are documented design choices, listed under
+"Documented differences" below. The findings are the cases where a
+library's own documentation says it follows bash, the shell or POSIX on
+the point in question.
+
+## Summary
+
+| id | implementation | pattern and tree | bash 5.3 | library |
+|---|---|---|---|---|
+| G1 | picomatch, micromatch (default) | `[!a]` on `!`, `a`, `b` | `!` `b` | `!` `a` |
+| G2 | picomatch, micromatch (default) | `[!]a]` on `]`, `a`, `b` | `b` | nothing |
+| G3 | picomatch and micromatch `{posix:true}`, fast-glob, tinyglobby | `[!x]?` on `.h`, `ab` | `ab` | `.h` `ab` |
+| G4 | tinyglobby | `*/` on `d/x`, `f` | `d/` | `d` `f` |
+| G5 | tinyglobby, glob | `[.]` on `a` | nothing | `.` |
+| G6 | fast-glob | `?/*` on `d/x` | `d/x` | nothing |
+| G7 | fast-glob | `f/*` on the file `f` | nothing | throws `ENOTDIR` |
+| G8 | glob, Node `fs.globSync`, tinyglobby | `f/**` on the file `f` | nothing | `f` |
+| G9 | Node `fs.globSync` | `{1..2..0}` on `1`, `2` | `1` `2` | 3 to 4 s, then `RangeError: Invalid array length` |
+| G10 | Node `fs.globSync` | `[[:alpha:]]-x` on `a-x` | `a-x` | throws `SyntaxError: Invalid regular expression` |
+| G11 | Node `fs.globSync`; tinyglobby, rust glob | `**/.?` on `.h/.A` | `.h` | `.h` `.h/.A`; nothing |
+| G12 | Node `fs.globSync` | `[[:print:]]` on `a`, `b` | `a` `b` | nothing |
+| G13 | minimatch, glob | `[^][[:graph:]]` on `]`, `a`, `b` | nothing | `a` `b` |
+| G14 | bash 5.3 itself | `[[.bogus.]]` on the byte `0xFF`, `a` | `⟨ff⟩` | (bash 5.2: nothing) |
+| G15 | bash 5.2 itself | `[[=a=]]` on `[a]`, `a` | `a` | (bash 5.2: `[a]` `a`) |
+
+## G1. picomatch and micromatch: `[!a]` is not negation by default
+
+picomatch's README says "full support for standard and extended Bash glob
+features, including braces, extglobs, POSIX brackets". The POSIX `[!...]`
+negation is only turned on by the `posix` option, which the README
+describes as "Support POSIX character classes". In `lib/parse.js` (line
+751 in 4.0.7, line 722 in the picomatch 2.3.2 that micromatch uses), `!`
+after `[` becomes `^` only when `opts.posix === true`. Without it, `[!a]`
+is the regular-expression class `[!a]` and matches `!` or `a`, which is the
+opposite of what was asked. A build glob like `src/[!_]*.ts` silently
+selects the wrong files. In the table, 224 of
+picomatch's 367 differences involve `[!`. `{ posix: true }` fixes these (G1
+and G2), and minimatch, glob and Node get them right.
+
+## G2. picomatch and micromatch: `[!]a]`
+
+A `]` right after `[!` is a literal in POSIX and bash, so `[!]a]` means
+"not `]` and not `a`". picomatch and micromatch match nothing. With
+`{ posix: true }`, picomatch gives bash's answer.
+
+## G3. A negated bracket matches a leading period
+
+POSIX (2.13.3) says that a leading period in a file name must not be
+matched by a bracket expression with a non-matching list, such as `[!x]`.
+bash, glob and wcmatch follow this. picomatch and micromatch with
+`{ posix: true }`, fast-glob and tinyglobby list `.h` for `[!x]?`, so a
+pattern without a dot selects hidden files.
+
+## G4. tinyglobby: `*/` lists files
+
+A trailing `/` restricts a glob to directories. tinyglobby 0.2.17 returns
+the file `f` too. fast-glob returns only `d`. This accounts
+for 276 of tinyglobby's 460 differences.
+
+## G5. `[.]` matches the starting directory
+
+`[.]` on a tree without dotfiles gives nothing in bash, because `.` and `..`
+are never matched by a pattern. tinyglobby and glob 15 return `.`, the
+directory the search started from. glob's README lists its known
+differences from bash, and this is not among them.
+
+## G6. fast-glob: `?/*` finds nothing
+
+The directory `d` matches `?`, so bash gives `d/x`. fast-glob 3.3.3 gives
+nothing. This is a known issue,
+[mrmlnc/fast-glob#380](https://github.com/mrmlnc/fast-glob/issues/380).
+tinyglobby, which replaces fast-glob in many projects, gets it right.
+
+## G7. fast-glob: a file used as a directory throws
+
+`f/*` where `f` is a file has no matches in bash. fast-glob throws `ENOTDIR`
+instead of returning an empty list. In the random run, `?/` threw the same
+error.
+
+## G8. `f/**` lists the file `f`
+
+`**` matches zero or more directories, so `f/**` lists `f/` and everything
+under it when `f` is a directory, and nothing when `f` is a file. glob 15,
+Node's `fs.globSync` and tinyglobby return the file `f`. wcmatch agrees with
+bash.
+
+## G9. Node `fs.globSync`: a brace step of 0
+
+bash treats a step of 0 in `{1..2..0}` as 1, which gives `1 2`. Node
+22.23.5's `fs.globSync` runs for 3 to 4 seconds on this nine-byte pattern
+and then throws `RangeError: Invalid array length`. The `glob` 15 package,
+with its current brace expansion, gives `1 2`. See the disclosure note at
+the top of this part.
+
+## G10. Node `fs.globSync`: a class followed by `-`
+
+`[[:alpha:]]-x` makes Node 22.23.5's `fs.globSync` throw `SyntaxError:
+Invalid regular expression: /^(?!\.)[\p{L}\p{Nl}]\-x$/u: Invalid escape`.
+The `-` after the class is escaped as `\-`, which a regular expression
+with the `u` flag does not accept outside a class. The `glob` 15 package matches `a-x`. 55 of Node's
+80 differences are patterns it rejects.
+
+## G11. `**` and hidden directories
+
+Without `dotglob`, `**` never enters a hidden directory, but `**/.?` still
+matches the hidden directory `.h` itself, because the last segment starts
+with a `.`. Node's `fs.globSync` also enters `.h` and lists `.h/.A`.
+tinyglobby and rust glob list nothing.
+
+## G12. Node `fs.globSync`: `[[:print:]]` matches nothing
+
+`[:print:]` is every printable byte. Node 22.23.5's `fs.globSync` matches
+no file with it. The `glob` 15 package matches `a` and `b`.
+
+## G13. minimatch and glob: `[^][[:graph:]]`
+
+The `]` right after `[^` is literal, so this is "not `]`, not `[`, and not
+a graphic character". No name in the tree matches. minimatch and glob 15
+match `a` and `b`. wcmatch agrees with bash.
+
+## G14. bash 5.3: an unknown collating symbol matches byte 0xFF
+
+In bash 5.3, `[[.bogus.]]` matches a file whose name is the single byte
+`0xFF`, in pathname expansion and in `[[ ... == ... ]]`. bash 5.2 matches
+nothing. POSIX leaves an invalid collating symbol undefined. The cause is
+visible in `lib/glob/sm_loop.c` (line 522): `collsym` returns `INVALID`
+(-1) for an unknown name, and the unibyte matcher stores it in an
+`unsigned char`, which makes it 0xFF.
+ignorespec follows 5.3 and records the case in `spec/glob/basics.txt`.
+
+## G15. bash 5.2: `[[=a=]]` also matches `[a]`
+
+In bash 5.2, `[[=a=]]` also matches the name `[a]`: when the equivalence
+class fails to match, the `[` is taken literally and the rest of the
+pattern is matched against the name. bash 5.3 matches only `a`. This is
+the only difference between 5.2 and 5.3 found on the recorded cases,
+together with G14 (5 of 9,007 cases).
+
+## Documented differences
+
+These make up most of the large rates above. They are documented, so they
+are not counted as findings.
+
+- **Dotfiles:** Python `pathlib`, doublestar (default), globset and
+  `filepath.Glob` match names that start with `.` with `*` and `?`.
+  doublestar's `WithNoHidden()` is its shell-like mode.
+- **Python `glob`:** `[^...]` is not negation (only `[!...]` is), and
+  there are no braces or `[:class:]`.
+- **doublestar:** no `[:class:]`.
+- **rust glob:** `**` alone lists only directories, and `a**` is rejected.
+- **Go `filepath.Glob`:** no `**`, no braces, no classes.
+- **minimatch and glob:** `[=c=]` and `[.sym.]` are not supported (glob's
+  README says so). minimatch's `a/**` does not match `a` itself, while
+  bash lists `a/` (101 of its 105 differences).
+
+## Not counted
+
+- glob, Node and doublestar list `.` (the starting directory) for `**`.
+  This is by design, so `.` is left out of every comparison. G5 is
+  different: a bracket that matches `.`.
+- String matchers (picomatch, micromatch, minimatch, globset) cannot know
+  whether a path is a file or a directory. For a pattern that ends in `/`,
+  each directory is also tried with the slash, as described under
+  "Implementations, pinned".
+- bash prints a word without pattern characters even when no such file
+  exists. Such a word is counted only when it names an existing path.

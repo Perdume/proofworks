@@ -1,0 +1,11 @@
+# Copied to a scratch directory as Cargo.toml by ../../../build-oracles.sh (a
+# Cargo.toml here would be taken for a member of the proofworks workspace).
+[package]
+name = "glob-rs-harness"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+glob = "=0.3.4"
+globset = "=0.4.22"
+serde_json = "1"

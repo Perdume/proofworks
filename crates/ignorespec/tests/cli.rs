@@ -124,3 +124,68 @@ fn check_matches_recorded_git_answers() {
         "cli: {n} working trees on disk, check -v -n -z --stdin agrees with recorded git answers"
     );
 }
+
+/// `ignorespec glob` on real directories (the file-system `Tree`): glob cases
+/// from spec/glob laid out on disk must expand to bash's recorded words.
+#[test]
+fn glob_matches_recorded_bash_answers() {
+    use ignorespec::case::GlobCase;
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("spec/glob");
+    let root = std::env::temp_dir().join(format!("ignorespec-glob-test-{}", std::process::id()));
+    let (mut n, mut bad) = (0, Vec::new());
+    for (file, take) in [
+        ("basics.txt", 1000),
+        ("random.txt", 400),
+        ("portable.txt", 400),
+    ] {
+        let text = std::fs::read_to_string(dir.join(file)).unwrap();
+        for c in GlobCase::parse_many(&text).unwrap().into_iter().take(take) {
+            n += 1;
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).unwrap();
+            for t in &c.tree {
+                let f = p(&root, t);
+                if t.ends_with(b"/") {
+                    std::fs::create_dir_all(&f).unwrap();
+                } else {
+                    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+                    std::fs::write(f, b"").unwrap();
+                }
+            }
+            let mut cmd = Command::new(env!("CARGO_BIN_EXE_ignorespec"));
+            cmd.arg("-C").arg(&root).args(["glob", "-z"]);
+            if c.opts.dotglob {
+                cmd.arg("--dotglob");
+            }
+            if c.opts.nocaseglob {
+                cmd.arg("--nocaseglob");
+            }
+            if !c.opts.globstar {
+                cmd.arg("--no-globstar");
+            }
+            cmd.arg("--").arg(std::ffi::OsStr::from_bytes(&c.word));
+            let out = cmd.output().unwrap();
+            assert!(
+                out.status.success(),
+                "{}: {}",
+                c.id,
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let mut got: Vec<&[u8]> = out.stdout.split(|&b| b == 0).collect();
+            assert_eq!(got.pop(), Some(&b""[..]));
+            let want: Vec<&[u8]> = c.expect.as_ref().unwrap().iter().map(|w| &w[..]).collect();
+            if got != want {
+                bad.push(format!(
+                    "{}: {:?}: want {:?}, got {:?}",
+                    c.id,
+                    String::from_utf8_lossy(&c.word),
+                    want,
+                    got
+                ));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(bad.is_empty(), "{}", bad[..bad.len().min(20)].join("\n"));
+    println!("cli: {n} glob cases on disk, ignorespec glob -z gives bash's words");
+}
