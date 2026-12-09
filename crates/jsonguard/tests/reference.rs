@@ -4,6 +4,8 @@
 
 use jsonguard::{hazards, is_divergent, parse, Hazard};
 
+mod oracle;
+
 struct Case {
     name: &'static str,
     doc: &'static [u8],
@@ -41,6 +43,9 @@ const CASES: &[Case] = &[
         hazards: &[], strict_ok: false },
     Case { name: "trailing_data", doc: b"{\"a\": 1}x",
         hazards: &[], strict_ok: false },
+    // A UTF-8 BOM before the document: all three reference parsers reject it.
+    Case { name: "bom_prefix", doc: b"\xef\xbb\xbf{\"a\": 1}",
+        hazards: &[], strict_ok: false },
     Case { name: "neg_zero", doc: b"{\"n\": -0}",
         hazards: &[Hazard::NegativeZero], strict_ok: true },
     Case { name: "frac_precision", doc: b"{\"n\": 0.1}",
@@ -65,7 +70,7 @@ fn detector_matches_recorded_divergence() {
         }
     }
     assert_eq!(divergent, 8, "expected 8 divergent corpus cases");
-    println!("detector: hazards() flags exactly the 8/19 cases Go/Python/Node read differently");
+    println!("detector: hazards() flags exactly the 8/{} cases Go/Python/Node read differently", CASES.len());
 }
 
 #[test]
@@ -91,4 +96,17 @@ fn numbers_kept_lossless() {
         panic!("parse failed");
     }
     println!("lossless: large integer token preserved exactly");
+}
+
+/// CASES are exactly the recorded oracle documents, and a case carries hazards
+/// iff Go, Python and Node disagree on it. tests/oracle.rs is derived from the
+/// recorded parser outputs and re-derived by `make verify-full`.
+#[test]
+fn cases_match_recorded_oracle() {
+    assert_eq!(CASES.len(), oracle::ORACLE.len(), "case count vs oracle");
+    for (c, &(name, doc, divergent)) in CASES.iter().zip(oracle::ORACLE) {
+        assert_eq!((c.name, c.doc), (name, doc), "case order / bytes vs oracle");
+        assert_eq!(!c.hazards.is_empty(), divergent, "oracle divergence for {}", name);
+    }
+    println!("oracle: {} documents match the recorded Go/Python/Node divergence", CASES.len());
 }

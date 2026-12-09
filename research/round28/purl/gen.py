@@ -6,7 +6,7 @@
 # purl strings (crafted edge cases + fuzzed), records the oracle's validity +
 # canonical form + components, and emits crates/purl/tests/corpus.rs. A third
 # party reruns gen.py (make verify-full).
-import json, os, subprocess, random, sys
+import json, os, subprocess, random, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -132,7 +132,7 @@ for s in inputs:
 inputs = uniq
 
 # ---- run the oracle ----
-inputs_json = "/tmp/purl_inputs.json"
+inputs_json = os.path.join(tempfile.mkdtemp(prefix="purl_"), "inputs.json")
 with open(inputs_json, "w") as f:
     json.dump(inputs, f)
 

@@ -21,7 +21,7 @@
 | 순위 | ID | 빈틈 | 영향 | 상태 |
 |---|---|---|---|---|
 | 1 | G1 | CI가 없다. "make verify 통과"는 전부 작업 컨테이너의 자체 보고이고, PR은 독립 실행 없이 자체 병합됐다 | 모든 크레이트 주장의 신뢰도 | 수정됨 (워크플로 추가) |
-| 2 | G2 | `verify-full`의 오라클 재검(oracle-drift)이 실패하지 못한다 | 31개 크레이트의 "오라클과 0 불일치" 주장이 고정 코퍼스로만 확인됨 | 스레드 |
+| 2 | G2 | `verify-full`의 오라클 재검(oracle-drift)이 실패하지 못한다 | 31개 크레이트의 "오라클과 0 불일치" 주장이 고정 코퍼스로만 확인됨 | 수정됨 (scripts/oracle-drift.sh, 주간 CI) |
 | 3 | G3 | covarr: 일반 파이프라인이 CA(4,13,2)에서 34행(정답 32), 32행은 시드 운에 기대는 별도 명령으로만 나온다. 기존 상한을 이긴 기록 0건 | 난제 축의 대표 결과가 비어 있음 | 스레드 |
 | 4 | G4 | 배포 경로가 없다: 전 크레이트 `publish = false`, 17개 이름이 crates.io에서 이미 점유, 바이너리 릴리스 없음 | 개발자가 실제로 가져다 쓸 수 없음 | 준비 수정됨 (메타데이터·dry-run·릴리스 워크플로), 게시는 결정 필요 |
 | 5 | G5 | 작은 CLI들이 `--help`/`--version`을 모르고, 일부는 표준입력을 기다리며 멈춘다(`fnv --help`) | 첫 사용 경험 | 스레드 (proofkit과 조율) |
@@ -47,11 +47,12 @@
 `.github/workflows/verify.yml`을 추가했다. PR과 main 푸시마다 `make list`로 크레이트를 모아
 크레이트당 한 잡으로 `make verify.<crate>`를 돌린다(rustup stable + wasm32, ipresolve 잡은 musl 타깃 2개 추가). 실패하면 크레이트 이름이
 잡 이름에 나온다. 성능 게이트(sortnet 5배, fastdate·idnaguard perf)가 GitHub 러너에서 흔들리면
-그 자체가 게이트 이식성 빈틈이므로 G2 스레드가 함께 다룬다.
+그 자체가 게이트 이식성 빈틈이므로 G2 스레드가 함께 다룬다. (G2 스레드 확인: PR #109의 CI 실행에서
+56개 잡 전부 통과, 성능 게이트 흔들림 없음.)
 
-### G2. oracle-drift가 실패하지 못한다 (스레드)
+### G2. oracle-drift가 실패하지 못한다 (수정됨)
 
-`verify-full`의 `oracle-drift` 타깃 실태:
+수정 전 `verify-full`의 `oracle-drift` 타깃 실태:
 
 | 유형 | 크레이트 | 하는 일 |
 |---|---|---|
@@ -64,6 +65,29 @@
 스크립트에 고정하고, 오라클이 없으면 "건너뜀"이 아니라 "미검증"으로 명시한다. 주 1회 예약 CI
 잡(`verify-full` 중 oracle-drift만)을 추가한다. 완료 기준: 31개 전부 코퍼스를 한 바이트 바꾸면
 `make verify-full.<crate>`가 실패한다.
+
+수정 내용 (자세한 표는 `research/ORACLES.md`):
+
+- `scripts/oracle-drift.sh <crate>`가 31개 타깃을 대신한다. 생성기 입력을 임시 디렉터리에 복사하고,
+  만들어져야 할 파일을 지운 뒤 고정된 오라클을 돌려 커밋된 파일과 바이트 단위로 비교한다. 추적 파일은
+  쓰지 않는다. 종료 코드 0 `VERIFIED`, 1 `DRIFT`(diff 출력), 2 `UNVERIFIED`(오라클을 못 돌림, 통과로
+  치지 않음). `make oracle-drift`(전체, 약 20초)와 `make oracle-drift.<crate>`를 루트에 추가했다.
+- 고정: `scripts/oracle-pins.env`에 CPython 3.13·Go 1.24·Node 22 계열과 공식 스위트 5개 + editorconfig
+  픽스처의 커밋 SHA, 프로브 옆에 npm `package-lock.json`, `go.mod`/`go.sum`, pip `requirements.txt`.
+  `/tmp/...node_modules`·`/tmp/vmod`에 기대던 생성기(codeowners, semverreq, verdiff, jsonguard, qsguard 등)를
+  자기 디렉터리 기준으로 고쳤다. imgref의 모듈 오라클은 Go 1.25 이상을 요구해 go1.25.0 툴체인을 정확히 받아 쓴다.
+- 손으로 옮긴 표만 있던 7개(floatparse, hexguard, numguard, pctguard, jsonguard, qsguard, imgref)는 프로브를
+  다시 돌릴 수 있게 하고, 기록된 출력에서 `tests/oracle.rs`(imgref는 `tests/golden.rs`)를 생성해 테스트가
+  그것과 같은지 확인하게 했다. 이 과정에서 jsonguard 테스트가 오라클 기록 20건 중 `bom_prefix` 1건을
+  빠뜨린 것을 찾아 복원했다(세 파서 모두 거부, 크레이트도 hazard 없음·strict 거부로 일치).
+- 주간 CI `.github/workflows/oracle-drift.yml`: 매주 월요일 04:17 UTC, 크레이트당 한 잡. 각 계열의 최신
+  패치를 설치하므로 패치 릴리스의 표준 라이브러리 변화도 드리프트로 잡힌다. 공식 스위트 6개는 상류 HEAD
+  기준으로도 돌리는 비차단 잡이 있다.
+- 실측(2026-12-09, CPython 3.13.18 / Go 1.24.7 / Node 22.23.5): 31개 전부 `VERIFIED`. 비교 대상 91개 파일
+  각각을 한 바이트 바꾸면 91/91이 종료 코드 1로 실패했다.
+- 첫 CI 실행이 실제 드리프트 1건을 잡았다: GitHub 러너의 gcc 15는 기본이 C23이고, glibc 2.38 이상에서
+  C23 `strtol(s, 0)`은 `0b` 접두사도 받아 `"0b101"`을 5로 읽는다(기록은 C17의 0). numguard의 C 프로브를
+  `-std=gnu17`로 고정했다(`ORACLE_CSTD`). 두 경우 모두 `"0b101"`은 발산 사례라 크레이트 판정은 그대로다.
 
 ### G3. covarr: 32행과 기록 (스레드)
 

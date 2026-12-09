@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	raw, _ := os.ReadFile("/tmp/probe_r16/qs/cases.json")
+	raw, _ := os.ReadFile("cases.json")
 	var data struct {
 		Cases map[string]string `json:"cases"`
 	}
@@ -38,6 +38,6 @@ func main() {
 	}
 	res := map[string]interface{}{"go net/url ParseQuery": out}
 	b, _ := json.Marshal(res)
-	os.WriteFile("/tmp/probe_r16/qs/o_go.json", b, 0644)
+	os.WriteFile("o_go.json", b, 0644)
 	println("go done")
 }
