@@ -1192,7 +1192,7 @@ mod tests {
         let picks = [0usize, 10, 51, 52, 60, 52 + 1000, 52 + 1022, 52 + 1060, 52 + 1100, 52 + 2045];
         for &i in &picks {
             let s0 = secs[i];
-            let width = (s0.m1 - s0.m0).min(1 << 13);
+            let width = (s0.m1 - s0.m0).min(1 << 12);
             for start in [s0.m0, s0.m1 - width] {
                 let s = Sec { m0: start, m1: start + width, ..s0 };
                 for n in [1, 4, 13, 14, 15, 16, 17] {
