@@ -6,7 +6,7 @@ measured comparison of how widely used date libraries read RFC 3339 and HTTP-dat
 and an every-input check of the date conversions inside four databases (section 7).
 
 **Disclosure status: nothing here has been reported upstream.** This repository
-is private; whether and how to report the parser behaviours below is the
+is public; whether and how to report the parser behaviours below is the
 repository owner's decision. Several of them are documented choices, not bugs,
 and are marked as such.
 
