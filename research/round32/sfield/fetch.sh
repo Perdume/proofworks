@@ -5,7 +5,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="$HERE/suite"
-BASE="https://raw.githubusercontent.com/httpwg/structured-field-tests/main"
+. "$HERE/../../../scripts/oracle-pins.env"   # pinned upstream commit
+BASE="https://raw.githubusercontent.com/${SUITE_SFIELD%@*}/${SUITE_SFIELD#*@}"
 FILES=(
   item.json number.json string.json token.json binary.json boolean.json
   list.json dictionary.json examples.json key-generated.json large-generated.json

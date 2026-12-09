@@ -4,7 +4,8 @@
 # Untrusted downloaded data lands in suite/ and is only read as data by gen.py.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BASE="https://raw.githubusercontent.com/cyberphone/json-canonicalization/master/testdata"
+. "$HERE/../../../scripts/oracle-pins.env"   # pinned upstream commit
+BASE="https://raw.githubusercontent.com/${SUITE_JCS%@*}/${SUITE_JCS#*@}/testdata"
 mkdir -p "$HERE/suite/input" "$HERE/suite/output"
 for f in arrays french structures unicode values weird; do
   curl -fsSL "$BASE/input/$f.json"  -o "$HERE/suite/input/$f.json"

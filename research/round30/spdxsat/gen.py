@@ -8,7 +8,7 @@
 # approved-licenses) cases, records the oracle's satisfies result (or throw),
 # and emits crates/spdx/tests/satisfies_corpus.rs. It also emits
 # crates/spdx/src/ranges.rs with the exact spdx-ranges GPL-family data.
-import json, os, subprocess, random, sys
+import json, os, subprocess, random, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 JS = os.path.join(HERE, "js")
@@ -132,7 +132,7 @@ for _ in range(8000):
     add(e, lics)
 
 # ---- run oracle ----
-ij = "/tmp/spdxsat_inputs.json"
+ij = os.path.join(tempfile.mkdtemp(prefix="spdxsat_"), "inputs.json")
 with open(ij, "w") as f:
     json.dump(cases, f)
 res = subprocess.run(["node", "probe.js", ij], cwd=JS, capture_output=True, text=True)

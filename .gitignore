@@ -26,3 +26,5 @@ node_modules/
 # tomlguard oracles (research/tomlguard/oracles/install.sh)
 /research/tomlguard/oracles/py/site/
 /research/tomlguard/oracles/go/driver
+# medianet benchmark shim (research/medianet/bench/interleaved.py)
+/research/medianet/bench/shim/Cargo.lock

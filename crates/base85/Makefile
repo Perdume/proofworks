@@ -13,15 +13,18 @@
 #             - documented: z shortcut, strict overlong, whitespace (no \f),
 #               lone-char rule, b85 alphabet.
 #
-# verify-full re-derives the oracle (needs python3) and cross-checks the Ascii85
-# encoder against Go encoding/ascii85 (needs go).
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh base85): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 RES := $(ROOT)/research/round45/base85
 
-.PHONY: verify verify-full hygiene wasm test oracle-drift go-crosscheck
+.PHONY: verify verify-full hygiene wasm test oracle-drift
 
 verify: hygiene wasm test
 
@@ -41,14 +44,7 @@ test:
 	$(CARGO) test -q --release -p base85 -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(oracle|robustness|documented):.*' $(LOG)
 
-verify-full: verify oracle-drift go-crosscheck
+verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'base85: regenerate oracle from CPython base64.a85/b85, then diff'
-	@cd $(RES) && python3 -I gen.py
-	@git --no-pager diff --stat crates/base85/tests/corpus.rs || true
-	@echo 'base85: corpus regenerated; run `make verify.base85` to re-check'
-
-go-crosscheck:
-	@echo 'base85: cross-check Ascii85 encoder against Go encoding/ascii85'
-	@cd $(RES) && GOCACHE=$${GOCACHE:-/tmp/gocache-base85} go run gen.go > go_enc.tsv && python3 -I xcheck.py
+	@$(ROOT)/scripts/oracle-drift.sh base85

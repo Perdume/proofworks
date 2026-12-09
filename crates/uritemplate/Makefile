@@ -11,7 +11,11 @@
 #             - robustness: 400k random templates never panic, are
 #               deterministic, and successful expansions are ASCII
 #
-# verify-full re-fetches the official suite JSON and regenerates the corpus.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh uritemplate): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -41,4 +45,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'uritemplate: re-fetch the official suite and regenerate with research/round31/uritemplate/gen.py (needs network for the JSON)'
+	@$(ROOT)/scripts/oracle-drift.sh uritemplate

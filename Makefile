@@ -4,6 +4,9 @@
 #   make verify-full     slow gates (long searches, big corpora, oracle re-runs)
 #   make verify.<crate>  one crate's quick gate, e.g. `make verify.tarsync`
 #   make hygiene         zero external dependencies for every crate
+#   make oracle-drift    re-run every pinned oracle and diff against the committed
+#                        corpora (also part of verify-full; no Rust needed)
+#   make oracle-drift.<crate>  one crate, e.g. `make oracle-drift.base32`
 #   make list            crates that take part in the gate
 #   make publish-check   crates.io readiness: manifest lint + `cargo publish --dry-run`
 #                        of every crate (RELEASING.md)
@@ -49,3 +52,12 @@ verify-full.%: hygiene.% toolchain
 	@echo "==> verify-full $*"
 	@$(MAKE) --no-print-directory -C crates/$* verify-full
 	@echo "==> verify-full $*: PASS"
+
+# Oracle drift (scripts/oracle-drift.sh): crates whose tests compare against a
+# recorded oracle corpus. Exit 1 = drift, exit 2 = oracle could not run here.
+ORACLE_CRATES := $(shell scripts/oracle-drift.sh --list)
+.PHONY: oracle-drift
+oracle-drift: $(ORACLE_CRATES:%=oracle-drift.%)
+
+oracle-drift.%:
+	@scripts/oracle-drift.sh $*

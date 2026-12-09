@@ -1,6 +1,10 @@
-//! Run-time CPU dispatch. The only module allowed to use `unsafe`: calling a
-//! `#[target_feature]` function is unsafe, and is sound here because each call is guarded
-//! by `is_x86_feature_detected!` for exactly the features the callee enables.
+//! Run-time CPU dispatch. The only module allowed to use `unsafe`, for two things:
+//!
+//! * calling a `#[target_feature]` function from code compiled without those features,
+//!   sound here because each call is guarded by `is_x86_feature_detected!` for exactly
+//!   the features the callee enables;
+//! * the vector loads and stores in [`mem`], each of which touches exactly the bytes of
+//!   the fixed-size array or slice it is given.
 #![allow(unsafe_code)]
 
 use crate::filter::Job;
@@ -90,11 +94,99 @@ pub(crate) fn run_x86<T: Pixel, const L256: usize, const L512: usize>(job: &mut 
 #[cfg(all(feature = "std", target_arch = "x86_64"))]
 #[target_feature(enable = "avx2")]
 fn avx2<T: Pixel, const L: usize>(job: &mut Job<'_, T>) {
+    if job.is_separable3() {
+        crate::x86::median3x3_avx2(T::any_job(job));
+        return;
+    }
     crate::filter::run_inline::<T, L>(job)
 }
 
 #[cfg(all(feature = "std", target_arch = "x86_64"))]
 #[target_feature(enable = "avx512f,avx512bw")]
 fn avx512<T: Pixel, const L: usize>(job: &mut Job<'_, T>) {
+    if job.is_separable3() {
+        crate::x86::median3x3_avx512(T::any_job(job));
+        return;
+    }
     crate::filter::run_inline::<T, L>(job)
+}
+
+/// Vector loads and stores for `src/x86.rs`, on slices of pixels. Each touches exactly
+/// the bytes of the slice it is given: whole-register accesses assert that the slice is
+/// exactly one register long, partial ones mask off the lanes past its end.
+///
+/// Reinterpreting register bytes as pixels is sound because every [`Pixel`] type (`u8`,
+/// `u16`, `i16`, `u32`, `i32`, `f32`, `f64`; the trait is sealed) is plain data for which
+/// every bit pattern is a valid value.
+#[cfg(all(feature = "std", target_arch = "x86_64"))]
+pub(crate) mod mem {
+    use crate::pixel::Pixel;
+    use core::arch::x86_64::*;
+
+    /// Lane mask covering the first `n` bytes (`n <= 64`).
+    fn byte_mask(n: usize) -> u64 {
+        if n >= 64 { !0 } else { (1u64 << n) - 1 }
+    }
+
+    #[target_feature(enable = "avx512f,avx512bw")]
+    #[inline]
+    pub(crate) fn load_512<T: Pixel>(s: &[T]) -> __m512i {
+        assert_eq!(size_of_val(s), 64);
+        // SAFETY: reads the 64 bytes of `s`; unaligned loads are allowed.
+        unsafe { _mm512_loadu_si512(s.as_ptr().cast()) }
+    }
+
+    /// The bytes of `s` (at most 64) in the low lanes; the other lanes come from `fill`.
+    #[target_feature(enable = "avx512f,avx512bw")]
+    #[inline]
+    pub(crate) fn load_512_partial<T: Pixel>(s: &[T], fill: __m512i) -> __m512i {
+        let k = byte_mask(size_of_val(s));
+        // SAFETY: the mask enables only the lanes holding bytes of `s`; masked-off lanes are
+        // neither read nor faulted on (AVX-512 memory fault suppression).
+        unsafe { _mm512_mask_loadu_epi8(fill, k, s.as_ptr().cast()) }
+    }
+
+    #[target_feature(enable = "avx512f,avx512bw")]
+    #[inline]
+    pub(crate) fn store_512<T: Pixel>(d: &mut [T], v: __m512i) {
+        assert_eq!(size_of_val(d), 64);
+        // SAFETY: writes the 64 bytes of `d` (any bit pattern is a valid pixel).
+        unsafe { _mm512_storeu_si512(d.as_mut_ptr().cast(), v) }
+    }
+
+    /// Writes the low lanes of `v` over the bytes of `d` (at most 64).
+    #[target_feature(enable = "avx512f,avx512bw")]
+    #[inline]
+    pub(crate) fn store_512_partial<T: Pixel>(d: &mut [T], v: __m512i) {
+        let k = byte_mask(size_of_val(d));
+        // SAFETY: the mask enables only the lanes holding bytes of `d`; masked-off lanes are
+        // not written (any bit pattern is a valid pixel).
+        unsafe { _mm512_mask_storeu_epi8(d.as_mut_ptr().cast(), k, v) }
+    }
+
+    /// Hint the cache line holding `s[at]` into L1 (no-op if `at` is out of bounds).
+    #[inline]
+    pub(crate) fn prefetch<T: Pixel>(s: &[T], at: usize) {
+        if let Some(p) = s.get(at) {
+            // SAFETY: PREFETCHT0 (SSE, part of the x86-64 baseline) never faults and has no
+            // architectural effect; the address comes from a valid reference.
+            unsafe { _mm_prefetch::<_MM_HINT_T0>((p as *const T).cast()) }
+        }
+    }
+
+    #[target_feature(enable = "avx2")]
+    #[inline]
+    pub(crate) fn load_256<T: Pixel>(s: &[T]) -> __m256i {
+        assert_eq!(size_of_val(s), 32);
+        // SAFETY: reads the 32 bytes of `s`; unaligned loads are allowed.
+        unsafe { _mm256_loadu_si256(s.as_ptr().cast()) }
+    }
+
+    #[target_feature(enable = "avx2")]
+    #[inline]
+    pub(crate) fn store_256<T: Pixel>(d: &mut [T], v: __m256i) {
+        assert_eq!(size_of_val(d), 32);
+        // SAFETY: writes the 32 bytes of `d` (any bit pattern is a valid pixel).
+        unsafe { _mm256_storeu_si256(d.as_mut_ptr().cast(), v) }
+    }
 }

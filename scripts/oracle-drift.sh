@@ -1,0 +1,534 @@
+#!/usr/bin/env bash
+# oracle-drift: re-derive a crate's oracle corpus and fail if it differs from
+# the committed one.
+#
+#   scripts/oracle-drift.sh <crate>     check one crate
+#   scripts/oracle-drift.sh --list      crates that have an oracle-drift check
+#
+# How it works: the generator inputs (research/<round>/...) are copied into a
+# scratch directory that mirrors the repository layout, the pinned oracle
+# (CPython / Go / Node stdlib, an npm / Go / PyPI package, or an official test
+# suite at a pinned commit) is run there, and every file it produces is
+# compared byte for byte with the committed copy. Tracked files are never
+# written.
+#
+# Exit status (and the last line of output):
+#   0  VERIFIED    every re-derived file is identical to the committed one
+#   1  DRIFT       a re-derived file differs, is missing, or a generator failed
+#   2  UNVERIFIED  the oracle could not be run here (tool missing, wrong
+#                  interpreter version, no network); nothing was checked
+#
+# Environment:
+#   ORACLE_DRIFT_ANY_VERSION=1  run even if python/go/node differ from
+#                               scripts/oracle-pins.env (reported as unpinned)
+#   ORACLE_DRIFT_UPSTREAM=1     fetch official suites from the default branch
+#                               instead of the pinned commit
+#   ORACLE_DRIFT_KEEP=1         keep the scratch directory for inspection
+#   ORACLE_DRIFT_CACHE=dir      npm / pip / Go build cache
+#                               (default: target/oracle-cache)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=oracle-pins.env
+. "$ROOT/scripts/oracle-pins.env"
+
+CRATES=(
+  base32 base85 cbor checksum codeowners ecfg floatparse fnv hexguard httpdate
+  imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard pctguard
+  punycode purl qprint qsguard semverreq sfield shlex spdx uriref uritemplate
+  uucode verdiff
+)
+
+if [ "${1:-}" = "--list" ]; then
+  printf '%s\n' "${CRATES[@]}"
+  exit 0
+fi
+crate="${1:?usage: oracle-drift.sh <crate> | --list}"
+case " ${CRATES[*]} " in
+  *" $crate "*) ;;
+  *) echo "oracle-drift: no oracle-drift check for '$crate' (see --list)" >&2; exit 2 ;;
+esac
+
+CACHE="${ORACLE_DRIFT_CACHE:-$ROOT/target/oracle-cache}"
+mkdir -p "$CACHE"
+CACHE="$(cd "$CACHE" && pwd)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/oracle-drift-$crate.XXXXXX")"
+if [ "${ORACLE_DRIFT_KEEP:-0}" = 1 ]; then
+  trap 'st=$?; echo "oracle-drift $crate: scratch kept at $TMP"; exit $st' EXIT
+else
+  trap 'st=$?; rm -rf "$TMP" || true; exit $st' EXIT
+fi
+
+# Keep toolchains from reaching outside the pins or the scratch directory.
+export GOTOOLCHAIN=local GOFLAGS=-mod=readonly GOCACHE="${GOCACHE:-$CACHE/go-build}"
+export npm_config_cache="$CACHE/npm" npm_config_update_notifier=false
+export PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
+
+say() { echo "oracle-drift $crate: $*"; }
+unverified() {
+  say "$*"
+  say "UNVERIFIED (the oracle was not run; nothing was compared)"
+  exit 2
+}
+
+UNPINNED=()
+pin_check() { # tool have want
+  local have_mm
+  have_mm="$(printf '%s' "$2" | sed -E 's/^v?([0-9]+)(\.([0-9]+))?.*/\1.\3/; s/\.$//')"
+  case "$have_mm" in
+    "$3" | "$3".*) return 0 ;;
+  esac
+  if [ "${ORACLE_DRIFT_ANY_VERSION:-0}" = 1 ]; then
+    UNPINNED+=("$1 $2 (pinned $3)")
+  else
+    unverified "$1 $2 is not the pinned $3 (scripts/oracle-pins.env; ORACLE_DRIFT_ANY_VERSION=1 to run anyway)"
+  fi
+}
+
+ORACLES=()
+need_python() {
+  command -v python3 >/dev/null || unverified "python3 not found (pinned CPython $ORACLE_PYTHON)"
+  local v
+  v="$(python3 -c 'import platform; print(platform.python_version())')"
+  pin_check python "$v" "$ORACLE_PYTHON"
+  ORACLES+=("CPython $v")
+}
+need_go() {
+  command -v go >/dev/null || unverified "go not found (pinned Go $ORACLE_GO)"
+  local v
+  v="$(go env GOVERSION)"
+  v="${v#go}"
+  pin_check go "$v" "$ORACLE_GO"
+  ORACLES+=("Go $v")
+}
+need_node() {
+  command -v node >/dev/null || unverified "node not found (pinned Node $ORACLE_NODE)"
+  local v
+  v="$(node --version)"
+  v="${v#v}"
+  local major="${v%%.*}"
+  if [ "$major" != "$ORACLE_NODE" ]; then
+    if [ "${ORACLE_DRIFT_ANY_VERSION:-0}" = 1 ]; then
+      UNPINNED+=("node $v (pinned $ORACLE_NODE)")
+    else
+      unverified "node $v is not the pinned $ORACLE_NODE.x (scripts/oracle-pins.env; ORACLE_DRIFT_ANY_VERSION=1 to run anyway)"
+    fi
+  fi
+  ORACLES+=("Node $v")
+}
+need_npm() {
+  need_node
+  command -v npm >/dev/null || unverified "npm not found (needed for npm ci of the pinned oracle packages)"
+}
+need_cc() {
+  command -v gcc >/dev/null || unverified "gcc not found (the C library oracle is built with gcc)"
+  local libc
+  libc="$(getconf GNU_LIBC_VERSION 2>/dev/null || echo 'libc unknown')"
+  ORACLES+=("gcc $(gcc -dumpversion) -std=$ORACLE_CSTD / $libc")
+}
+need_net() { # host...
+  command -v curl >/dev/null || unverified "curl not found"
+  local h
+  for h in "$@"; do
+    curl -sS -o /dev/null --max-time 20 "https://$h/" 2>/dev/null \
+      || unverified "cannot reach https://$h/ (network needed to fetch the pinned oracle)"
+  done
+}
+
+# stage PATH...: copy repository paths into the scratch tree (never node_modules).
+stage() {
+  local p
+  for p in "$@"; do
+    [ -e "$ROOT/$p" ] || { say "staging: $p does not exist"; say "DRIFT"; exit 1; }
+    mkdir -p "$TMP/$(dirname "$p")"
+    if [ -d "$ROOT/$p" ]; then
+      mkdir -p "$TMP/$p"
+      (cd "$ROOT/$p" && tar --exclude=node_modules --exclude=__pycache__ -cf - .) | (cd "$TMP/$p" && tar -xf -)
+    else
+      cp -p "$ROOT/$p" "$TMP/$p"
+    fi
+  done
+}
+
+# expect PATH...: files the oracle must re-derive. They are removed from the
+# scratch tree first, so a generator that silently skips a file is caught.
+EXPECT=()
+expect() {
+  local p
+  for p in "$@"; do
+    EXPECT+=("$p")
+    rm -f "$TMP/$p"
+    mkdir -p "$TMP/$(dirname "$p")"
+  done
+}
+
+# run DIR CMD...: run a generator step inside the scratch tree.
+STEP=0
+run() {
+  local dir="$1"
+  shift
+  STEP=$((STEP + 1))
+  local log="$TMP/.step$STEP.log"
+  if ! (cd "$TMP/$dir" && "$@") >"$log" 2>&1; then
+    say "generator step failed in $dir: $*"
+    tail -n 30 "$log" | sed 's/^/    /'
+    say "DRIFT (the oracle run itself failed)"
+    exit 1
+  fi
+}
+# runsh DIR 'shell command': same, for steps that redirect output.
+runsh() {
+  local dir="$1"
+  run "$dir" bash -c "set -euo pipefail; $2"
+}
+
+# npm_ci DIR: install exactly the package-lock.json versions (no scripts).
+npm_ci() {
+  local dir="$1"
+  [ -f "$ROOT/$dir/package-lock.json" ] || { say "$dir has no package-lock.json; npm oracle is not pinned"; say "DRIFT"; exit 1; }
+  run "$dir" npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+  ORACLES+=("$(cd "$TMP/$dir" && node -e '
+    const l = require("./package-lock.json");
+    const d = Object.keys((l.packages[""] || {}).dependencies || {});
+    console.log(d.map(n => n + "@" + l.packages["node_modules/" + n].version).join(" "));')")
+}
+
+# py_venv REQFILE: a cached venv with exactly the pinned PyPI oracle packages,
+# first on PATH so `python3 -I gen.py` uses it.
+py_venv() {
+  local req="$ROOT/$1" key venv
+  key="$( (python3 -c 'import sys; print(sys.version)'; cat "$req") | sha256sum | cut -c1-16)"
+  venv="$CACHE/venv-$key"
+  if [ ! -x "$venv/bin/python3" ]; then
+    rm -rf "$venv"
+    python3 -m venv "$venv" >/dev/null 2>&1 || unverified "python3 -m venv failed (needed to install $1)"
+    "$venv/bin/python3" -m pip install -q --no-deps --only-binary=:all: -r "$req" >"$TMP/.pip.log" 2>&1 \
+      || { rm -rf "$venv"; tail -5 "$TMP/.pip.log"; unverified "pip install -r $1 failed (network?)"; }
+  fi
+  export PATH="$venv/bin:$PATH"
+  ORACLES+=("$(grep -E '^[A-Za-z0-9_.-]+==' "$req" | tr '\n' ' ')")
+}
+
+# suite VAR DEST FILE...: fetch FILEs of the official suite pinned in VAR
+# (owner/repo@sha) into DEST (relative to the scratch root). Each fetched file
+# must equal the vendored copy under the same path.
+suite() {
+  local var="$1" dest="$2"
+  shift 2
+  local spec="${!var}" repo ref f url
+  repo="${spec%@*}"
+  ref="${spec#*@}"
+  [ "${ORACLE_DRIFT_UPSTREAM:-0}" = 1 ] && ref=HEAD
+  need_net raw.githubusercontent.com
+  for f in "$@"; do
+    local src="${f%%:*}" out="${f#*:}"
+    url="https://raw.githubusercontent.com/$repo/$ref/$src"
+    mkdir -p "$TMP/$dest/$(dirname "$out")"
+    curl -fsSL --retry 3 --max-time 60 "$url" -o "$TMP/$dest/$out" \
+      || { say "fetch failed: $url"; say "DRIFT (pinned suite file not retrievable)"; exit 1; }
+    EXPECT+=("$dest/$out")
+  done
+  ORACLES+=("$repo@${ref:0:12}")
+}
+
+# git_fixture VAR DEST: check out the fixture repo pinned in VAR (owner/repo@sha)
+# into DEST (generator input only; there is no vendored copy to compare).
+git_fixture() {
+  local var="$1" dest="$2"
+  local spec="${!var}" repo sha
+  repo="${spec%@*}"
+  sha="${spec#*@}"
+  [ "${ORACLE_DRIFT_UPSTREAM:-0}" = 1 ] && sha=HEAD
+  need_net github.com
+  rm -rf "${TMP:?}/$dest"
+  git init -q "$TMP/$dest"
+  git -C "$TMP/$dest" fetch -q --depth 1 "https://github.com/$repo" "$sha" 2>"$TMP/.git.log" \
+    || { cat "$TMP/.git.log"; say "fetch failed: github.com/$repo@$sha"; say "DRIFT (pinned fixture not retrievable)"; exit 1; }
+  git -C "$TMP/$dest" -c advice.detachedHead=false checkout -q FETCH_HEAD
+  ORACLES+=("$repo@$(git -C "$TMP/$dest" rev-parse --short=12 HEAD)")
+}
+
+# gomod DIR: name the pinned Go module oracles (from DIR/go.mod) in the report.
+gomod() {
+  ORACLES+=("$(awk '/^require \(/{b=1;next} b&&/^\)/{b=0} /^require [^(]/{print $2"@"$3} b{print $1"@"$2}' "$ROOT/$1/go.mod" | tr '\n' ' ')")
+}
+
+# need_go_toolchain VERSION: run Go probes on exactly goVERSION, which the go
+# command downloads from proxy.golang.org (for module oracles that need a newer
+# Go than the stdlib pin).
+need_go_toolchain() {
+  command -v go >/dev/null || unverified "go not found (needed to fetch the pinned go$1 toolchain)"
+  need_net proxy.golang.org
+  export GOTOOLCHAIN="go$1"
+  local v
+  v="$(go env GOVERSION 2>/dev/null)" || unverified "could not obtain the pinned toolchain go$1"
+  [ "$v" = "go$1" ] || unverified "toolchain is $v, expected go$1"
+  ORACLES+=("Go $1 (pinned toolchain)")
+}
+
+# ---------------------------------------------------------------------------
+# Per-crate recipes. Each stages generator inputs, declares the files the
+# oracle must re-derive (expect), then runs the pinned oracle.
+# ---------------------------------------------------------------------------
+
+# CPython stdlib oracle, one gen.py writing one corpus file.
+py_stdlib() { # research-dir output...
+  local dir="$1"
+  shift
+  need_python
+  stage "$dir"
+  expect "$@"
+  run "$dir" python3 -I gen.py
+}
+
+# Recorded multi-runtime probes (rounds 19-22): every reference parser
+# re-runs over cases.txt, then gen.py derives tests/oracle.rs from the outputs.
+probes() { # research-dir crate [c]
+  local dir="$1" crate_="$2" with_c="${3:-}"
+  need_python
+  need_go
+  need_node
+  if [ "$with_c" = c ]; then need_cc; fi
+  stage "$dir"
+  expect "$dir/o_go.txt" "$dir/o_py.txt" "$dir/o_node.txt" "crates/$crate_/tests/oracle.rs"
+  if [ "$with_c" = c ]; then expect "$dir/o_c.txt"; fi
+  runsh "$dir" 'go run gp.go > o_go.txt'
+  run "$dir" python3 -I py_probe.py
+  run "$dir" node node_probe.js
+  if [ "$with_c" = c ]; then runsh "$dir" "gcc -std=$ORACLE_CSTD -O0 -o cprobe cp.c && ./cprobe > o_c.txt"; fi
+  run "$dir" python3 -I gen.py
+}
+
+# Go stdlib emits cases.tsv, gen.py turns it into Rust.
+go_then_py() { # research-dir output
+  need_go
+  need_python
+  stage "$1"
+  expect "$2"
+  runsh "$1" 'go run gen.go > cases.tsv'
+  run "$1" python3 -I gen.py
+}
+
+recipe() {
+  case "$crate" in
+  base32) py_stdlib research/round37/base32 crates/base32/tests/corpus.rs ;;
+  base85 | maildate)
+    # CPython is the gate oracle; Go (encoding/ascii85, net/mail) is a second
+    # implementation that must agree wherever it also accepts (xcheck.py).
+    local dir=research/round45/base85 tsv=go_enc.tsv
+    [ "$crate" = maildate ] && dir=research/round44/maildate tsv=go_out.tsv
+    need_go
+    py_stdlib "$dir" "crates/$crate/tests/corpus.rs"
+    runsh "$dir" "go run gen.go > $tsv"
+    run "$dir" python3 -I xcheck.py
+    say "$(grep -h '^go-crosscheck:' "$TMP"/.step*.log | head -1)"
+    ;;
+  mimeword) py_stdlib research/round47/mimeword crates/mimeword/tests/corpus.rs ;;
+  punycode) py_stdlib research/round38/punycode crates/punycode/tests/corpus.rs ;;
+  shlex) py_stdlib research/round50/shlex crates/shlex/tests/corpus.rs ;;
+  uucode) py_stdlib research/round48/uucode crates/uucode/tests/corpus.rs ;;
+  qprint) py_stdlib research/round46/qprint crates/qprint/tests/corpus.rs ;;
+  ipcanon)
+    py_stdlib research/round39/ipcanon crates/ipcanon/tests/corpus.rs
+    stage research/round40/ipprefix
+    expect crates/ipcanon/tests/prefix_corpus.rs
+    run research/round40/ipprefix python3 -I gen.py
+    ;;
+
+  fnv)
+    need_go
+    stage research/round49/fnv
+    expect crates/fnv/tests/corpus.rs
+    run research/round49/fnv go run gen.go
+    ;;
+  httpdate) go_then_py research/round42/httpdate crates/httpdate/tests/corpus.rs ;;
+  checksum) go_then_py research/round43/checksum crates/checksum/tests/corpus.rs ;;
+  uriref) go_then_py research/round41/uriref crates/uriref/tests/corpus.rs ;;
+
+  cbor)
+    need_python
+    stage research/round33/cbor
+    suite SUITE_CBOR research/round33/cbor/suite appendix_a.json:appendix_a.json
+    expect crates/cbor/tests/corpus.rs
+    run research/round33/cbor python3 -I gen.py
+    ;;
+  sfield)
+    need_python
+    stage research/round32/sfield
+    local files=() f
+    for f in item number string token binary boolean list dictionary examples key-generated large-generated; do
+      files+=("$f.json:$f.json")
+    done
+    suite SUITE_SFIELD research/round32/sfield/suite "${files[@]}"
+    expect crates/sfield/tests/corpus.rs
+    run research/round32/sfield python3 -I gen.py
+    ;;
+  uritemplate)
+    need_python
+    stage research/round31/uritemplate
+    suite SUITE_URITEMPLATE research/round31/uritemplate \
+      spec-examples.json:spec-examples.json \
+      spec-examples-by-section.json:spec-examples-by-section.json \
+      extended-tests.json:extended-tests.json \
+      negative-tests.json:negative-tests.json
+    expect crates/uritemplate/tests/corpus.rs
+    run research/round31/uritemplate python3 -I gen.py
+    ;;
+  jcs)
+    need_python
+    need_node
+    stage research/round36/jcs
+    local files=() f
+    for f in arrays french structures unicode values weird; do
+      files+=("testdata/input/$f.json:input/$f.json" "testdata/output/$f.json:output/$f.json")
+    done
+    suite SUITE_JCS research/round36/jcs/suite "${files[@]}"
+    expect research/round36/jcs/numbers.tsv crates/jcs/tests/corpus.rs
+    runsh research/round36/jcs 'node numbers.js > numbers.tsv'
+    run research/round36/jcs python3 -I gen.py
+    ;;
+  jsonpatch)
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/round34/jsonpatch research/round35/jsonmergepatch
+    suite SUITE_JSONPATCH research/round34/jsonpatch/suite tests.json:tests.json spec_tests.json:spec_tests.json
+    expect crates/jsonpatch/tests/corpus.rs research/round35/jsonmergepatch/out.json crates/jsonpatch/tests/merge_corpus.rs
+    run research/round34/jsonpatch python3 -I gen.py
+    npm_ci research/round35/jsonmergepatch
+    runsh research/round35/jsonmergepatch 'node probe.js > out.json'
+    run research/round35/jsonmergepatch python3 -I gen.py
+    ;;
+
+  codeowners)
+    need_python
+    need_go
+    need_npm
+    need_net registry.npmjs.org proxy.golang.org
+    stage research/round26/co
+    expect crates/codeowners/tests/corpus.rs
+    npm_ci research/round26/co
+    run research/round26/co python3 -I gen.py
+    gomod research/round26/co
+    ;;
+  ecfg)
+    need_python
+    need_net pypi.org files.pythonhosted.org
+    stage research/round24/ec
+    git_fixture SUITE_EC_CORE research/round24/ec/core-test
+    py_venv research/round24/ec/requirements.txt
+    expect crates/ecfg/tests/corpus.rs
+    run research/round24/ec python3 -I gen.py
+    ;;
+  purl)
+    need_python
+    need_go
+    need_net proxy.golang.org
+    stage research/round28/purl
+    expect crates/purl/tests/corpus.rs
+    run research/round28/purl python3 -I gen.py
+    gomod research/round28/purl
+    ;;
+  semverreq)
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/round27/ver
+    expect crates/semverreq/tests/corpus.rs
+    npm_ci research/round27/ver
+    run research/round27/ver python3 -I gen.py
+    ;;
+  spdx)
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/round29/spdx research/round30/spdxsat
+    expect crates/spdx/tests/corpus.rs crates/spdx/src/data.rs \
+      crates/spdx/tests/satisfies_corpus.rs crates/spdx/src/ranges.rs
+    npm_ci research/round29/spdx/js
+    npm_ci research/round30/spdxsat/js
+    run research/round29/spdx python3 -I gen.py
+    run research/round30/spdxsat python3 -I gen.py
+    ;;
+  verdiff)
+    need_python
+    need_go
+    need_npm
+    need_net registry.npmjs.org proxy.golang.org pypi.org files.pythonhosted.org
+    stage research/round25/ver
+    expect crates/verdiff/tests/corpus.rs
+    npm_ci research/round25/ver
+    py_venv research/round25/ver/requirements.txt
+    run research/round25/ver python3 -I gen.py
+    gomod research/round25/ver
+    ;;
+
+  numguard) probes research/round19/intparse numguard c ;;
+  floatparse) probes research/round20/floatparse floatparse c ;;
+  hexguard) probes research/round21/hex hexguard ;;
+  pctguard) probes research/round22/pct pctguard ;;
+  jsonguard | qsguard)
+    local dir=research/round17/json
+    [ "$crate" = qsguard ] && dir=research/round16/querystring
+    need_python
+    need_go
+    need_node
+    stage "$dir"
+    expect "$dir/cases.json" "$dir/o_go.json" "$dir/o_py.json" "$dir/o_node.json" "crates/$crate/tests/oracle.rs"
+    run "$dir" python3 -I gen.py
+    run "$dir" python3 -I py_probe.py
+    run "$dir" node node_probe.js
+    run "$dir" go run go_probe.go
+    run "$dir" python3 -I compare.py
+    ;;
+  imgref)
+    need_python
+    need_go_toolchain "$ORACLE_GO_IMGREF"
+    stage research/round23/img
+    expect research/round23/img/golden.tsv crates/imgref/tests/golden.rs
+    runsh research/round23/img 'go run gen.go > golden.tsv'
+    run research/round23/img python3 -I gen.py
+    gomod research/round23/img
+    ;;
+
+  *)
+    unverified "no recipe yet"
+    ;;
+  esac
+}
+
+recipe
+
+# ---------------------------------------------------------------------------
+# Compare.
+# ---------------------------------------------------------------------------
+[ "${#EXPECT[@]}" -gt 0 ] || { say "recipe declared no outputs"; say "DRIFT"; exit 1; }
+drift=0
+for p in "${EXPECT[@]}"; do
+  if [ ! -f "$TMP/$p" ]; then
+    say "MISSING  $p (the oracle run did not produce it)"
+    drift=1
+  elif [ ! -f "$ROOT/$p" ]; then
+    say "NEW      $p (re-derived but not committed)"
+    drift=1
+  elif cmp -s "$ROOT/$p" "$TMP/$p"; then
+    say "same     $p ($(wc -l <"$ROOT/$p" | tr -d ' ') lines, sha256 $(sha256sum "$ROOT/$p" | cut -c1-12))"
+  else
+    say "DIFFERS  $p"
+    diff -u --label "committed/$p" --label "oracle/$p" "$ROOT/$p" "$TMP/$p" | head -n 40 | sed 's/^/    /' || true
+    drift=1
+  fi
+done
+say "oracle: $(IFS=';'; echo "${ORACLES[*]}" | sed 's/;/; /g')"
+if [ "${#UNPINNED[@]}" -gt 0 ]; then
+  say "unpinned: $(IFS=';'; echo "${UNPINNED[*]}" | sed 's/;/; /g')"
+fi
+if [ "$drift" -ne 0 ]; then
+  say "DRIFT (committed corpus does not match what the pinned oracle produces)"
+  exit 1
+fi
+if [ "${#UNPINNED[@]}" -gt 0 ]; then
+  say "VERIFIED-UNPINNED (${#EXPECT[@]} files identical, but with a non-pinned toolchain)"
+else
+  say "VERIFIED (${#EXPECT[@]} files identical to the pinned oracle's output)"
+fi
