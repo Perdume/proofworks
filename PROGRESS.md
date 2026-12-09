@@ -15,7 +15,7 @@
 | 3 | floatproof | serde_json 실수 포맷(Żmij) 증명 | ryu 차분 | (요청) |
 | 4 | hclguard | Terraform(hashicorp/hcl v2) 호환 HCL 파서 + 스캐너 안전성 | hcl v2 | 요청됨 |
 | 4 | k8squantity | apimachinery 일치 Quantity 엔진 | apimachinery | 요청됨 |
-| 5 | dockerguard | buildkit 호환 Dockerfile 파서 + 스캐너 안전성 | buildkit | 요청됨 |
+| 5 | dockerguard | buildkit 호환 Dockerfile 파서 + 스캐너 안전성 | buildkit v0.35.1 파서·dockerfile2llb, docker run | 구현됨 (crates/dockerguard, 차분 14만 건+공식 이미지 1,078개 0 불일치) |
 | 5 | gitconfig | git과 일치하는 git-config 파서·라이터 | `git config` | 요청됨 |
 | 6 | urlguard | WHATWG 일치 URL 호스트 추출기 (SSRF) | WPT urltestdata | 요청됨 |
 | 7 | mimeguard | WHATWG 일치 Content-Type 파서 (charset/XSS) | WPT mime-types | 요청됨 |
