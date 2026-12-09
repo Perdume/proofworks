@@ -680,6 +680,7 @@ fn build(
         declared,
         records_direct,
         records_install_scripts: false,
+        records_integrity: schema >= 2,
         hazards: Vec::new(),
         notes,
     })

@@ -23,7 +23,8 @@
 //! with an error that says "not supported" rather than guessed at: anchors,
 //! aliases, tags, directives, explicit `?` keys, merge keys (`<<`),
 //! timestamps (js-yaml 4 makes them `Date` objects), surrogate escapes, and
-//! `__proto__` keys under js-yaml 3 (which would set the object's prototype).
+//! `__proto__` keys (js-yaml 3 sets the object's prototype with one, and the
+//! package managers' own `Object.assign` and spreads would too).
 //! research/lockdiff/yaml-corpus.js checks the port against the three real
 //! readers.
 
@@ -63,6 +64,7 @@ impl Yaml {
         }
     }
     /// Only a string value.
+    #[cfg(test)]
     pub fn str(&self) -> Option<&str> {
         match self {
             Yaml::Str(s) => Some(s),
@@ -84,9 +86,6 @@ impl Yaml {
             }
         }
         out
-    }
-    pub fn is_true(&self) -> bool {
-        matches!(self, Yaml::Bool(true))
     }
 }
 
@@ -345,6 +344,9 @@ impl St {
         let mut cap_start = self.pos;
         let mut cap_end = self.pos;
         let mut pending = false;
+        // js-yaml's `_line`, `_lineStart`, `_lineIndent`: set at each line
+        // break before they are read
+        #[allow(unused_assignments)]
         let (mut l_line, mut l_line_start, mut l_line_indent) = (self.line, self.line_start, self.line_indent);
         while c != 0 {
             if c == b':' {
@@ -524,8 +526,8 @@ impl St {
             offset: Some(key_pos),
             message: String::from(m),
         })?;
-        if key == "__proto__" && !self.v4() {
-            return Err(not_supported(key_pos, "__proto__ keys under js-yaml 3"));
+        if key == "__proto__" {
+            return Err(not_supported(key_pos, "__proto__ keys"));
         }
         if map.iter().any(|(k, _)| *k == key) {
             if self.flavor != Flavor::Berry {

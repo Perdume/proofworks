@@ -4,7 +4,7 @@
 //! five thousand.
 //!
 //! Give it the lockfile before and after a change (a Dependabot PR, an
-//! `npm update`, a hand edit) and it reports, per package name:
+//! `npm update`, a `yarn up`, a hand edit) and it reports, per package name:
 //!
 //! * added, removed, upgraded and downgraded packages, each upgrade classified
 //!   exactly as node-semver's `semver.diff` does (`major`, `minor`, `patch`,
@@ -14,15 +14,20 @@
 //! * **security signals** a line diff hides: the same name@version with a new
 //!   `integrity`, a tarball from a host the old lockfile never used, a
 //!   registry tarball URL that names another package or version, a new
-//!   install script, a duplicated JSON key (npm keeps the last one, a reviewer
-//!   reads the first), a v2 lockfile whose two sections disagree, and more
-//!   ([`SignalKind`]).
+//!   install script, a duplicated key (the package manager keeps the last
+//!   one, a reviewer reads the first), an npm v2 lockfile whose two sections
+//!   disagree, and more ([`SignalKind`]).
 //!
-//! Each lockfile format has one parser module ([`format`]); this version reads
-//! npm's `package-lock.json` (lockfileVersion 1, 2, 3 and 4),
-//! `npm-shrinkwrap.json` and the hidden `node_modules/.package-lock.json`,
-//! exactly as npm's Arborist does (tested against npm 12 on real lockfile
-//! histories).
+//! Each lockfile format has one parser module ([`format`]), and each reads the
+//! file the way its package manager does, tested against the package manager
+//! itself:
+//!
+//! * npm `package-lock.json` (lockfileVersion 1-4), `npm-shrinkwrap.json`
+//!   and `node_modules/.package-lock.json`, as npm 12's Arborist does;
+//! * `yarn.lock`: Yarn 1 files as Yarn 1.22.22 does, Yarn 2+ files
+//!   (`__metadata`) as Yarn 4.19.0 does;
+//! * `pnpm-lock.yaml` lockfileVersion 9 as pnpm 10.34.9 does, 5.4 and 6.0 as
+//!   pnpm 8.15.9 does.
 //!
 //! ```
 //! let before = br#"{"lockfileVersion":3,"packages":{
@@ -44,7 +49,8 @@
 //!
 //! `#![no_std]` + `alloc`, `#![forbid(unsafe_code)]`, no dependencies outside
 //! this workspace (strict JSON from `jsonguard`, WHATWG URLs from `urlguard`,
-//! node-semver ordering from `verdiff` and ranges from `semverreq`).
+//! node-semver ordering from `verdiff` and ranges from `semverreq`; the YAML
+//! reader is a port of the js-yaml loaders the package managers bundle).
 
 extern crate alloc;
 
@@ -72,7 +78,9 @@ pub use source::Source;
 pub struct Lockfile {
     /// The format the file was read as.
     pub format: Format,
-    /// The format's own schema number (npm: `lockfileVersion`; 1 when absent).
+    /// The format's own schema number (npm: `lockfileVersion`, 1 when absent;
+    /// yarn: 1 for Yarn 1, `__metadata.version` for Yarn 2+; pnpm: the major
+    /// of `lockfileVersion`).
     pub schema: u32,
     /// Every installed package instance, in id order.
     pub packages: Vec<Package>,
@@ -81,8 +89,11 @@ pub struct Lockfile {
     pub declared: Vec<Declared>,
     /// Whether the format records which dependencies are direct (npm v1 does not).
     pub records_direct: bool,
-    /// Whether the format records install scripts (npm v1 does not).
+    /// Whether the format records install scripts (npm v1 and pnpm v9 do not).
     pub records_install_scripts: bool,
+    /// Whether every registry package is expected to carry an integrity hash
+    /// (npm v1 may leave it out; npm v2+, yarn and pnpm record one).
+    pub records_integrity: bool,
     /// Structural hazards found while reading (duplicate keys, a v2 lockfile
     /// whose `dependencies` and `packages` sections disagree, ...).
     pub hazards: Vec<Hazard>,
@@ -347,7 +358,8 @@ pub enum SignalKind {
     /// High: a package is fetched from a host that no package in the old
     /// lockfile used, and that is not the npm registry.
     NewHost,
-    /// High: the new lockfile repeats a JSON key; npm reads the last value.
+    /// High: the new lockfile repeats a key (the package manager reads the
+    /// last value), or has two Yarn 2+ entries Yarn takes for one package.
     DuplicateKey,
     /// High: the new v2 lockfile's `dependencies` and `packages` sections
     /// disagree, so npm 6 and npm 7+ install different things.
@@ -365,7 +377,8 @@ pub enum SignalKind {
     RangeMismatch,
     /// Low: a package is fetched over plain `http:` or `git:`.
     InsecureUrl,
-    /// Low: a registry package new in a v2+ lockfile has no integrity hash.
+    /// Low: a registry package new in a lockfile that records integrity
+    /// (npm v2+, yarn, pnpm) has no integrity hash.
     IntegrityMissing,
 }
 
@@ -425,32 +438,32 @@ impl SignalKind {
                 "same name and version, different tarball digest: the registry served other bytes or the lockfile was edited; compare with `npm view <name>@<version> dist.integrity`"
             }
             SignalKind::ResolvedMismatch => {
-                "the registry tarball URL is for another package or version than the entry says; npm installs what the URL serves"
+                "the registry tarball URL is for another package or version than the entry says; the package manager installs what the URL serves"
             }
             SignalKind::NewHost => {
                 "packages now come from a host the old lockfile never used; confirm it is your registry"
             }
             SignalKind::DuplicateKey => {
-                "a JSON key appears twice; npm uses the last value while a diff reviewer usually reads the first"
+                "a key appears twice (or, in a Yarn 2+ lockfile, two entries are one package); the package manager uses the last one while a diff reviewer usually reads the first"
             }
             SignalKind::SectionsDisagree => {
                 "lockfileVersion 2 keeps two copies; npm 6 installs from `dependencies`, npm 7+ from `packages`, and they differ"
             }
             SignalKind::InstallScript => {
-                "the package runs a preinstall/install/postinstall script on `npm install`"
+                "the package runs a preinstall/install/postinstall script when it is installed"
             }
             SignalKind::NonRegistrySource => {
                 "the package now comes from git, a tarball URL or a local path rather than a registry"
             }
             SignalKind::IntegrityRemoved => {
-                "the entry lost its integrity hash, so npm can no longer verify the tarball"
+                "the entry lost its integrity hash, so the package manager can no longer verify the tarball"
             }
             SignalKind::RangeMismatch => {
-                "the locked version does not satisfy the range the project declares (npm ls: invalid); an `overrides` entry can explain it"
+                "the locked version does not satisfy the range the project declares (npm ls: invalid); an `overrides` (npm, pnpm) or `resolutions` (yarn) entry can explain it"
             }
             SignalKind::InsecureUrl => "fetched over plain http: or git: (no transport security)",
             SignalKind::IntegrityMissing => {
-                "a new registry package without an integrity hash; npm 7+ always records one"
+                "a new registry package without an integrity hash; npm 7+, yarn and pnpm normally record one"
             }
         }
     }

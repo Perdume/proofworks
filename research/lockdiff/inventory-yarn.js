@@ -26,7 +26,15 @@
 //
 // A file Yarn refuses yields "!error\t<message>". A trailing "!note\tmerge"
 // or "!note\tconflict" line says Yarn merged conflict markers or gave up on
-// them (and then ignores the lockfile).
+// them (and then ignores the lockfile); "!note\tberry" alone says the parsed
+// file has a truthy `__metadata`, which Yarn 1 takes for a Yarn 2+ lockfile
+// and ignores.
+//
+// Where Yarn 1 would go on with values it cannot use, this reading stops with
+// an error, as an install that reaches them does: a lockfile that parses to
+// something other than a mapping, an entry that is a list or a truthy
+// non-object (explodeEntry throws on those), and a `name`, `version`,
+// `resolved` or `integrity` that is an object.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -55,6 +63,7 @@ function loadYarn() {
   };
   return {
     Lockfile: find('Lockfile.fromDirectory = ').default,
+    parse: find('function extractConflictVariants(str)').default,
     normalizePattern: find('function normalizePattern(pattern)').normalizePattern,
   };
 }
@@ -87,6 +96,14 @@ function sha1Sri(resolved) {
   return m ? 'sha1-' + Buffer.from(m[1], 'hex').toString('base64') : '';
 }
 
+// String(v) for an entry field; an object (null-prototype ones included,
+// where String() would throw) is an error
+function str(v, field) {
+  if (v === undefined || v === null) return '';
+  if (typeof v === 'object') throw new Error(`${field} is not a string`);
+  return String(v);
+}
+
 function lockdiffName(y, keys, obj) {
   for (const k of keys) {
     const { range } = y.normalizePattern(k);
@@ -100,7 +117,7 @@ function lockdiffName(y, keys, obj) {
       if (n) return n;
     }
   }
-  return String(obj.name);
+  return str(obj.name, 'name');
 }
 
 async function one(y, id, file) {
@@ -108,23 +125,33 @@ async function one(y, id, file) {
   fs.copyFileSync(file, path.join(dir, 'yarn.lock'));
   let rows = [];
   try {
+    // fromDirectory reads the file this way and drops a parsed __metadata
+    const parsed = y.parse(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), path.join(dir, 'yarn.lock'));
+    if (parsed.object && parsed.object.__metadata) {
+      rows = ['!note\tberry'];
+      throw null;
+    }
     const lf = await y.Lockfile.fromDirectory(dir);
+    if (lf.cache && (typeof lf.cache !== 'object' || Array.isArray(lf.cache))) throw new Error('yarn.lock is not a mapping of entries');
     const groups = new Map(); // entry object -> its keys, in file order
     for (const key of Object.keys(lf.cache || {})) {
       const obj = lf.getLocked(key);
       if (!obj || typeof obj !== 'object') continue;
+      if (Array.isArray(obj)) throw new Error(`entry ${key} is a list`);
       if (!groups.has(obj)) groups.set(obj, []);
       groups.get(obj).push(key);
     }
     for (const [obj, keys] of groups) {
-      const str = (v) => (v === undefined || v === null ? '' : String(v));
-      const integrity = typeof obj.integrity === 'string' && obj.integrity ? obj.integrity : sha1Sri(str(obj.resolved));
-      rows.push([keys.join(', '), lockdiffName(y, keys, obj), str(obj.version), str(obj.resolved), integrity, '', ''].join('\t'));
+      const resolved = str(obj.resolved, 'resolved');
+      const version = str(obj.version, 'version');
+      if (obj.integrity !== null && typeof obj.integrity === 'object') throw new Error('integrity is not a string');
+      const integrity = typeof obj.integrity === 'string' && obj.integrity ? obj.integrity : sha1Sri(resolved);
+      rows.push([keys.join(', '), lockdiffName(y, keys, obj), version, resolved, integrity, '', ''].join('\t'));
     }
     rows.sort();
     if (lf.parseResultType === 'merge' || lf.parseResultType === 'conflict') rows.push('!note\t' + lf.parseResultType);
   } catch (e) {
-    rows = ['!error\t' + String(e.message).split('\n')[0]];
+    if (e !== null) rows = ['!error\t' + String(e.message).split('\n')[0]];
   }
   fs.rmSync(dir, { recursive: true, force: true });
   fs.writeFileSync(path.join(outDir, id + '.tsv'), rows.join('\n') + (rows.length ? '\n' : ''));

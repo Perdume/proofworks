@@ -58,7 +58,9 @@ fn is_http(r: &str) -> bool {
         || (l.len() >= 8 && l[..8].eq_ignore_ascii_case(b"https://"))
 }
 
-/// Classify a `resolved` value.
+/// Classify a `resolved` value (for Yarn 2+, the locator's reference:
+/// `npm:1.0.0` is the registry, `workspace:` a link, `link:`, `portal:` and
+/// `exec:` local, an `https://…/repo.git#commit=…` URL git).
 pub fn classify(resolved: Option<&str>) -> Source {
     let Some(r) = resolved else {
         return Source::Unknown;
@@ -66,10 +68,19 @@ pub fn classify(resolved: Option<&str>) -> Source {
     if r.is_empty() {
         return Source::Unknown;
     }
-    if r.starts_with("file:") {
+    if r.starts_with("npm:") {
+        return Source::Registry;
+    }
+    if r.starts_with("workspace:") {
+        return Source::Link;
+    }
+    if r.starts_with("file:") || r.starts_with("link:") || r.starts_with("portal:") || r.starts_with("exec:") {
         return Source::Local;
     }
     if is_git(r) {
+        return Source::Git;
+    }
+    if is_http(r) && r.split('#').next().unwrap_or(r).ends_with(".git") {
         return Source::Git;
     }
     if is_http(r) {
@@ -217,10 +228,30 @@ pub fn normalized_semver(v: &str) -> Option<String> {
 }
 
 /// Subresource-integrity digests: `(algorithm, digest)` pairs of an
-/// `integrity` string (`sha512-… sha1-…`), options after `?` dropped.
+/// `integrity` string (`sha512-… sha1-…`), options after `?` dropped. A Yarn
+/// 2+ checksum (`<cacheKey>/<hex>`, or bare hex from old lockfiles) is one
+/// digest whose algorithm is `yarn:<cacheKey>`: the cache key names the
+/// archive format the hash is over, so checksums under different keys are
+/// not comparable.
 pub fn integrity_digests(s: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for tok in s.split_ascii_whitespace() {
+        let sri = tok
+            .split_once('-')
+            .is_some_and(|(alg, _)| (alg.starts_with("sha") || alg == "md5") && alg.bytes().all(|b| b.is_ascii_alphanumeric()));
+        if !sri {
+            match tok.rsplit_once('/') {
+                Some((key, hex)) if !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                    out.push((alloc::format!("yarn:{key}"), hex.to_ascii_lowercase()));
+                    continue;
+                }
+                None if tok.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                    out.push((String::from("yarn:"), tok.to_ascii_lowercase()));
+                    continue;
+                }
+                _ => {}
+            }
+        }
         if let Some((alg, rest)) = tok.split_once('-') {
             let digest = rest.split('?').next().unwrap_or("");
             if !alg.is_empty() && !digest.is_empty() {
@@ -301,5 +332,32 @@ mod tests {
         );
         assert_eq!(classify(Some("file:vendor/x-1.0.0.tgz")), Source::Local);
         assert_eq!(classify(None), Source::Unknown);
+        assert_eq!(classify(Some("npm:2.1.3")), Source::Registry);
+        assert_eq!(classify(Some("workspace:packages/a")), Source::Link);
+        assert_eq!(
+            classify(Some("https://github.com/u/r.git#commit=abc")),
+            Source::Git
+        );
+        assert_eq!(classify(Some("portal:../x::locator=a%40workspace%3A.")), Source::Local);
+        assert_eq!(classify(Some("patch:ms@npm%3A2.1.3#./p.patch")), Source::Unknown);
+    }
+
+    #[test]
+    fn digests() {
+        assert_eq!(
+            integrity_digests("sha512-ab/c+d== sha1-xyz"),
+            [
+                (String::from("sha512"), String::from("ab/c+d==")),
+                (String::from("sha1"), String::from("xyz"))
+            ]
+        );
+        assert_eq!(
+            integrity_digests("10c0/ABCdef"),
+            [(String::from("yarn:10c0"), String::from("abcdef"))]
+        );
+        assert_eq!(
+            integrity_digests("abcdef01"),
+            [(String::from("yarn:"), String::from("abcdef01"))]
+        );
     }
 }

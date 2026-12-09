@@ -1,5 +1,7 @@
-//! Print lockdiff's reading of npm lockfiles in the oracle's TSV form
-//! (research/lockdiff/inventory.js), for byte comparison with npm's own.
+//! Print lockdiff's reading of lockfiles in the oracle's TSV form
+//! (research/lockdiff/inventory*.js), for byte comparison with the package
+//! managers' own. The format follows the file name: `*.yaml` is
+//! pnpm-lock.yaml, `*.lock` is yarn.lock, anything else package-lock.json.
 //!
 //!   cargo run --release -p lockdiff --example inventory -- OUT_DIR < list
 //!
@@ -26,6 +28,10 @@ fn main() {
         let bytes = std::fs::read(path).unwrap();
         let name = if path.ends_with("npm-shrinkwrap.json") {
             "npm-shrinkwrap.json"
+        } else if path.ends_with(".yaml") {
+            "pnpm-lock.yaml"
+        } else if path.ends_with(".lock") {
+            "yarn.lock"
         } else {
             "package-lock.json"
         };

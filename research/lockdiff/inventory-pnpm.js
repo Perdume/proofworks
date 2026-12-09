@@ -9,10 +9,13 @@
 //   node inventory-pnpm.js <research-dir> <out-dir> < list
 //
 // Each stdin line is "<id>\t<lockfile path>". The lockfile is copied alone
-// into a scratch directory and read with `readWantedLockfile` (BOM, a leading
-// env document, js-yaml with duplicate keys refused, v9 packages+snapshots
-// merged, v6 depPaths converted, merge-conflict autofix). <out-dir>/<id>.tsv
-// gets one sorted line per package snapshot, in lockdiff's inventory columns:
+// into a scratch directory and read with `readWantedLockfileAndAutofixConflicts`
+// (BOM, a leading env document, js-yaml with duplicate keys refused, v9
+// packages+snapshots merged, v6 depPaths converted, git conflict markers
+// merged), first by pnpm 10; pnpm 8 reads it when pnpm 10 calls it a breaking
+// change, or broken while its YAML does not say lockfileVersion 9 (a 6.x file
+// pnpm 10's converter trips on is a pnpm 8 file). <out-dir>/<id>.tsv gets one
+// sorted line per package snapshot, in lockdiff's inventory columns:
 //
 //   id  name  version  resolved  integrity  flags  link-target
 //
@@ -33,7 +36,11 @@
 // then one "!edge  from  name  type  spec  invalid" line per importer
 // dependency whose locked version is outside its specifier (node-semver,
 // loose; `npm:` aliases checked against their range), `from` empty for the
-// root importer. A file pnpm refuses yields "!error\t<code or message>".
+// root importer. A name in several dependency fields of one importer is
+// checked once, from the field npm would install it as (dev over optional
+// over prod), as lockdiff reports one edge per name. A file pnpm refuses
+// yields "!error\t<code or message>"; a file pnpm only reads by merging its
+// conflict sides yields "!note\tmerge" first (lockdiff refuses those).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -63,7 +70,9 @@ function loadPnpm(dir) {
       if (m) { names[k] = m[1]; break; }
     }
   }
-  for (const k of ['fs', 'utils', 'dp']) if (!names[k]) throw new Error(`${file}: module ${k} not found`);
+  const y = src.match(/\nvar (require_[A-Za-z0-9_$]+) = __commonJS\(\{\n  "[^"]*@zkochan\/js-yaml\/index\.js"/);
+  if (y) names.yaml = y[1];
+  for (const k of ['fs', 'utils', 'dp', 'yaml']) if (!names[k]) throw new Error(`${file}: module ${k} not found`);
   const code = src.slice(0, cut) + '\nmodule.exports = {' +
     Object.entries(names).map(([k, v]) => `${k}: ${v}()`).join(', ') + '};\n';
   const m = new Module(file, module);
@@ -87,22 +96,45 @@ function resolvedOf(res) {
   return res.tarball == null ? '' : String(res.tarball);
 }
 
+// `npm:<name>@<range>` is checked against its range; pnpm reads a bare
+// `npm:<x>` as the package named x at `latest`, so it has no range
 function aliasRange(spec) {
   if (!spec.startsWith('npm:')) return spec;
   const rest = spec.slice(4);
   const at = rest.startsWith('@') ? rest.indexOf('@', 1) : rest.indexOf('@');
-  if (at === -1) return semver.validRange(rest) ? rest : '*';
+  if (at === -1) return '*';
   return rest.slice(at + 1).trim();
 }
 
-async function read(dir) {
+// pnpm 10's extractMainDocument
+function mainDocument(content) {
+  if (!content.startsWith('---\n')) return content;
+  const sep = content.indexOf('\n---\n', 4);
+  return sep === -1 ? content : content.slice(sep + 5);
+}
+
+function yamlSaysV9(text) {
+  try {
+    const doc = pnpm10.yaml.load(mainDocument(text.replace(/^\uFEFF/, '')));
+    const v = String(doc?.lockfileVersion ?? 0);
+    const sv = v.includes('.') ? v + '.0' : v + '.0.0';
+    return semver.valid(sv) != null && semver.major(sv) === 9;
+  } catch {
+    return false;
+  }
+}
+
+async function read(dir, text) {
   // what `pnpm install --frozen-lockfile` does: the current format, else the old one
   try {
-    return { lib: pnpm10, v9: true, lf: await pnpm10.fs.readWantedLockfile(dir, { wantedVersions: ['9.0'], ignoreIncompatible: false }) };
+    const r = await pnpm10.fs.readWantedLockfileAndAutofixConflicts(dir, { wantedVersions: ['9.0'], ignoreIncompatible: false });
+    return { lib: pnpm10, v9: true, lf: r.lockfile, merged: r.hadConflicts };
   } catch (e) {
-    if (e.code !== 'ERR_PNPM_LOCKFILE_BREAKING_CHANGE') throw e;
+    const old = e.code === 'ERR_PNPM_LOCKFILE_BREAKING_CHANGE' || (e.code === 'ERR_PNPM_BROKEN_LOCKFILE' && !yamlSaysV9(text));
+    if (!old) throw e;
   }
-  return { lib: pnpm8, v9: false, lf: await pnpm8.fs.readWantedLockfile(dir, { wantedVersions: ['5.4', '6.0'], ignoreIncompatible: false }) };
+  const r = await pnpm8.fs.readWantedLockfileAndAutofixConflicts(dir, { wantedVersions: ['5.4', '6.0'], ignoreIncompatible: false });
+  return { lib: pnpm8, v9: false, lf: r.lockfile, merged: r.hadConflicts };
 }
 
 async function one(id, file) {
@@ -110,18 +142,21 @@ async function one(id, file) {
   fs.copyFileSync(file, path.join(dir, 'pnpm-lock.yaml'));
   let rows = [];
   try {
-    const { lib, v9, lf } = await read(dir);
+    const text = fs.readFileSync(file, 'utf8');
+    const { lib, v9, lf, merged } = await read(dir, text);
     if (!lf) throw Object.assign(new Error('no lockfile'), { code: 'NO_LOCKFILE' });
-    // pnpm 8 holds 6.x lockfiles in the 5.x form; its own writer maps the
-    // depPaths back to what the file says
+    if (merged) rows.push('!note\tmerge');
+    // pnpm 8 holds 6.x lockfiles in the 5.x form (`/a/1.0.0`); the id is
+    // the key the file writes (`/a@1.0.0`), the last one when two convert
+    // to the same depPath
     const fileId = new Map();
-    const v6 = !v9 && String(lf.lockfileVersion).startsWith('6.');
-    const keys = Object.keys(lf.packages ?? {});
-    if (v6) {
-      const back = Object.keys(lib.inline.convertToInlineSpecifiersFormat(lf).packages ?? {});
-      keys.forEach((k, i) => fileId.set(k, back[i]));
+    if (!v9 && !merged) {
+      const raw = lib.yaml.load(text.replace(/^\uFEFF/, ''));
+      if (lib.inline.isExperimentalInlineSpecifiersFormat(raw)) {
+        for (const k of Object.keys(raw.packages ?? {})) fileId.set(lib.inline.convertLockfileV6DepPathToV5DepPath(k), k);
+      }
     }
-    const idOf = (dp) => (v6 ? fileId.get(dp) ?? dp : dp);
+    const idOf = (dp) => fileId.get(dp) ?? dp;
     for (const [dp, snap] of Object.entries(lf.packages ?? {})) {
       const nv = lib.utils.nameVerFromPkgSnapshot(dp, snap);
       let res;
@@ -142,10 +177,16 @@ async function one(id, file) {
     rows.sort();
     const edges = [];
     for (const [importerId, imp] of Object.entries(lf.importers ?? {})) {
-      for (const [field, type] of [['dependencies', 'prod'], ['devDependencies', 'dev'], ['optionalDependencies', 'optional']]) {
+      const effective = new Map();
+      for (const [field, type] of [['dependencies', 'prod'], ['optionalDependencies', 'optional'], ['devDependencies', 'dev']]) {
         for (const [name, ref] of Object.entries(imp[field] ?? {})) {
-          const spec = imp.specifiers?.[name];
-          if (typeof spec !== 'string' || typeof ref !== 'string') continue;
+          if (typeof imp.specifiers?.[name] === 'string') effective.set(name, [type, ref]);
+        }
+      }
+      for (const [name, [type, ref]] of effective) {
+        {
+          const spec = imp.specifiers[name];
+          if (typeof ref !== 'string') continue;
           const dp = lib.dp.refToRelative(ref, name);
           const snap = dp && lf.packages?.[dp];
           if (!snap) continue;

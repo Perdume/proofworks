@@ -78,7 +78,7 @@ pub(crate) fn signals(
                 _ => {}
             },
             None => {
-                if after.schema >= 2
+                if after.records_integrity
                     && p.integrity.is_none()
                     && !p.bundled
                     && p.source() == Source::Registry
@@ -182,8 +182,9 @@ pub(crate) fn signals(
     let before_has_packages = before.packages.iter().any(real);
     if !before.records_install_scripts && before_has_packages {
         if after.records_install_scripts {
-            notes.push(String::from(
-                "install scripts not compared: the old lockfile is npm lockfileVersion 1, which does not record them",
+            notes.push(format!(
+                "install scripts not compared: the old lockfile ({}) does not record them",
+                before.format.label(before.schema)
             ));
         }
     } else if after.records_install_scripts {
@@ -380,6 +381,11 @@ pub fn range_mismatches(lock: &Lockfile) -> Vec<((String, String, String), &Pack
                 };
                 match at {
                     Some(i) => rest[i + 1..].trim().to_string(),
+                    // Yarn 2+ reads `npm:<range>` as a range of the package
+                    // itself; npm and pnpm read `npm:<x>` as the package x
+                    None if lock.format == crate::Format::Yarn && semverreq::valid_range(rest) => {
+                        rest.to_string()
+                    }
                     None => String::from("*"),
                 }
             }

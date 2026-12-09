@@ -9,9 +9,9 @@
 //   failsafe  yarn 1.22.22's js-yaml 3 `safeLoad` with FAILSAFE_SCHEMA
 //             (duplicate keys refused): yarn 1's fallback for yarn.lock files
 //             its own tokenizer rejects
-//   syml      Yarn 4.19.0's `parseSyml` (@yarnpkg/parsers: js-yaml 3,
-//             FAILSAFE_SCHEMA, json: true so a duplicate key keeps the last
-//             value): Berry yarn.lock files
+//   syml      Yarn 4.19.0's `parseSyml` (@yarnpkg/parsers: a js-yaml 4
+//             build, FAILSAFE_SCHEMA, json: true so a duplicate key keeps the
+//             last value): Berry yarn.lock files
 //
 //   node yaml-corpus.js <out.jsonl> [count] [seed]
 //

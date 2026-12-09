@@ -15,7 +15,7 @@ usage:
   lockdiff [options] BEFORE AFTER          compare two lockfiles ('-' reads stdin)
   lockdiff [options] --git REV[..REV] PATH compare PATH at REV with the working tree
                                            (or with the second REV)
-  lockdiff list [--json] FILE              every package as npm reads it
+  lockdiff list [--json] FILE              every package as its package manager reads it
   lockdiff explain [SIGNAL]                what each security signal means
   lockdiff --help | --version
 
@@ -24,11 +24,12 @@ options:
   --top N           list at most N changes, most significant first (default 20; 0 = all)
   --fail-on LEVEL   exit 1 when a signal at LEVEL or above is found:
                     high (default), medium, low, never
-  --format NAME     read both files as NAME instead of detecting it (npm)
+  --format NAME     read both files as NAME instead of detecting it (npm, pnpm, yarn)
   --name FILE       file name to detect the format from when reading stdin
 
 formats: npm package-lock.json, npm-shrinkwrap.json, node_modules/.package-lock.json
-(lockfileVersion 1-4)
+(lockfileVersion 1-4); yarn yarn.lock (Yarn 1 and Yarn 2+); pnpm pnpm-lock.yaml
+(lockfileVersion 5.4, 6.0, 9.0)
 
 exit status: 0 no signal at the --fail-on level, 1 such a signal, 2 usage or input error";
 
@@ -110,7 +111,14 @@ fn parse_opts(args: &[String]) -> Result<Opts, Fail> {
                 let v = value("--format")?;
                 o.format =
                     Some(Format::from_name(&v).ok_or_else(|| {
-                        Fail(format!("--format: unknown format {v:?} (known: npm)"))
+                        Fail(format!(
+                            "--format: unknown format {v:?} (known: {})",
+                            lockdiff::format::FORMATS
+                                .iter()
+                                .map(|f| f.name)
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ))
                     })?);
             }
             "--name" => o.name = Some(value("--name")?),
@@ -198,6 +206,7 @@ fn empty_like(other: &Lockfile) -> Lockfile {
         declared: Vec::new(),
         records_direct: other.records_direct,
         records_install_scripts: other.records_install_scripts,
+        records_integrity: other.records_integrity,
         hazards: Vec::new(),
         notes: Vec::new(),
     }

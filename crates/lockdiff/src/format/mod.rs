@@ -6,8 +6,12 @@
 use crate::{Lockfile, ParseError};
 
 mod arborist;
+mod js;
 mod npa;
 pub mod npm;
+pub mod pnpm;
+mod yaml;
+pub mod yarn;
 
 /// A lockfile format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -16,6 +20,12 @@ pub enum Format {
     /// npm `package-lock.json`, `npm-shrinkwrap.json`, `node_modules/.package-lock.json`
     /// (lockfileVersion 1-4).
     Npm,
+    /// pnpm `pnpm-lock.yaml` (lockfileVersion 5.4, 6.0 and 9.0), read the way
+    /// pnpm 8 (5.4, 6.0) and pnpm 10 (9.0) read it.
+    Pnpm,
+    /// Yarn `yarn.lock`: Yarn 1 (`# yarn lockfile v1`) read the way Yarn
+    /// 1.22.22 reads it, Yarn 2+ (`__metadata`) the way Yarn 4.19.0 does.
+    Yarn,
 }
 
 /// One registered format: its name, the file names it owns and its parser.
@@ -31,16 +41,30 @@ pub struct FormatInfo {
 }
 
 /// Every format this build reads.
-pub const FORMATS: &[FormatInfo] = &[FormatInfo {
-    format: Format::Npm,
-    name: "npm",
-    file_names: &[
-        "package-lock.json",
-        "npm-shrinkwrap.json",
-        ".package-lock.json",
-    ],
-    parse: npm::parse,
-}];
+pub const FORMATS: &[FormatInfo] = &[
+    FormatInfo {
+        format: Format::Npm,
+        name: "npm",
+        file_names: &[
+            "package-lock.json",
+            "npm-shrinkwrap.json",
+            ".package-lock.json",
+        ],
+        parse: npm::parse,
+    },
+    FormatInfo {
+        format: Format::Pnpm,
+        name: "pnpm",
+        file_names: &["pnpm-lock.yaml"],
+        parse: pnpm::parse,
+    },
+    FormatInfo {
+        format: Format::Yarn,
+        name: "yarn",
+        file_names: &["yarn.lock"],
+        parse: yarn::parse,
+    },
+];
 
 impl Format {
     /// The registration row of this format.
@@ -62,13 +86,18 @@ impl Format {
     pub fn label(self, schema: u32) -> alloc::string::String {
         match self {
             Format::Npm => alloc::format!("npm lockfile v{schema}"),
+            Format::Pnpm => alloc::format!("pnpm lockfile v{schema}"),
+            Format::Yarn if schema == 1 => alloc::string::String::from("yarn lockfile v1"),
+            Format::Yarn => alloc::format!("yarn lockfile v{schema} (Yarn 2+)"),
         }
     }
 }
 
 /// Pick the format from the file name (last path component), falling back to
 /// the content: a JSON object with `lockfileVersion`, `packages` or
-/// `dependencies` near the top is an npm lockfile.
+/// `dependencies` near the top is an npm lockfile, a `# yarn lockfile v1`
+/// comment or a top-level `__metadata:` a yarn.lock, and a top-level
+/// `lockfileVersion:` a pnpm-lock.yaml.
 pub fn detect(file_name: &str, bytes: &[u8]) -> Option<Format> {
     let base = file_name.rsplit(['/', '\\']).next().unwrap_or(file_name);
     if let Some(f) = FORMATS.iter().find(|f| f.file_names.contains(&base)) {
@@ -83,6 +112,15 @@ pub fn detect(file_name: &str, bytes: &[u8]) -> Option<Format> {
             || t.contains("\"dependencies\""))
     {
         return Some(Format::Npm);
+    }
+    let lines = || t.lines().map(|l| l.trim_end_matches('\r'));
+    if lines().any(|l| l.starts_with('#') && l.contains("yarn lockfile v1"))
+        || lines().any(|l| l == "__metadata:")
+    {
+        return Some(Format::Yarn);
+    }
+    if lines().any(|l| l.starts_with("lockfileVersion:")) {
+        return Some(Format::Pnpm);
     }
     None
 }

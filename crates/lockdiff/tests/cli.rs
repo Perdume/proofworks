@@ -57,7 +57,7 @@ fn usage_errors_exit_2() {
         &["--top"],
         &["--top", "x", "a", "b"],
         &["--fail-on", "urgent", "a", "b"],
-        &["--format", "yarn", "a", "b"],
+        &["--format", "bun", "a", "b"],
         &["-", "-"],
         &["explain", "no-such-signal"],
         &["list"],

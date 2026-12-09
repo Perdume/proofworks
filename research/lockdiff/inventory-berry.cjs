@@ -14,7 +14,9 @@
 //   id  name  version  resolved  integrity  flags  link-target
 //
 //   id         the locator (`ms@npm:2.1.3`, `@fx/a@workspace:packages/a`)
-//   name       its ident
+//   name       its ident; for an http(s) tarball reference, the package a
+//              registry-form URL names (`ms-tarball@https://r/ms/-/ms-2.1.2.tgz`:
+//              ms), as inventory-yarn.js does for Yarn 1
 //   resolved   the locator's reference (`npm:2.1.3`, `https://...`,
 //              `file:./local#./local::hash=...`), except that an npm reference
 //              carrying `__archiveUrl` resolves to that URL
@@ -27,7 +29,10 @@
 // otherwise, `type` prod or optional (dependenciesMeta); dependencies on
 // workspaces are not checked (their lockfile version is the placeholder
 // 0.0.0-use.local). A file Yarn refuses
-// yields "!error\t<message>".
+// yields "!error\t<message>"; a file without a truthy `__metadata` (not a
+// Yarn 2+ lockfile, which Yarn would only migrate) yields "!note\tnot-berry",
+// and one that is not YAML at all "!note\tnot-yaml" (Yarn 2+ fails on it;
+// Yarn 1 may read it).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -43,6 +48,26 @@ module.exports = {
   factory: (require) => {
     const { Command, Option } = require('clipanion');
     const { Configuration, Project, structUtils } = require('@yarnpkg/core');
+    const { parseSyml } = require('@yarnpkg/parsers');
+    // the package a registry-form tarball URL names (inventory-yarn.js)
+    function tarballName(url) {
+      let u;
+      try { u = new URL(url); } catch { return null; }
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      const p = u.pathname.replace(/^\\//, '');
+      const base = p.split('/').pop();
+      if (!base.endsWith('.tgz')) return null;
+      const parts = p.split('/-/');
+      if (parts.length < 2) return null;
+      const after = parts[parts.length - 1];
+      const pre = parts[parts.length - 2];
+      if (after !== base && !(after.startsWith('@') && after.split('/').slice(1).join('/') === base)) return null;
+      const segs = pre.split(/\\/|%2[fF]/);
+      const project = segs[segs.length - 1];
+      const scope = segs.length >= 2 ? segs[segs.length - 2] : null;
+      if (!base.startsWith(project + '-')) return null;
+      return scope && scope.startsWith('@') ? scope + '/' + project : project;
+    }
     function aliasRange(spec) {
       if (!spec.startsWith('npm:')) return spec;
       const rest = spec.slice(4);
@@ -61,6 +86,16 @@ module.exports = {
           const [id, dir] = line.split('\\t');
           let rows = [];
           try {
+            let parsed;
+            try {
+              parsed = parseSyml(fs.readFileSync(path.join(dir, 'yarn.lock'), 'utf8'));
+            } catch {
+              parsed = null;
+            }
+            if (!parsed || !parsed.__metadata) {
+              fs.writeFileSync(path.join(this.out, id + '.tsv'), parsed ? '!note\\tnot-berry\\n' : '!note\\tnot-yaml\\n');
+              continue;
+            }
             const project = new Project(dir, { configuration });
             await project.setupResolutions();
             const edges = [];
@@ -74,7 +109,9 @@ module.exports = {
                   const r = structUtils.parseRange(ref);
                   if (r.params && typeof r.params.__archiveUrl === 'string') resolved = r.params.__archiveUrl;
                 }
-                rows.push([structUtils.stringifyLocator(pkg), structUtils.stringifyIdent(pkg), pkg.version ?? '',
+                const ident = structUtils.stringifyIdent(pkg);
+                const name = /^https?:/.test(ref) ? tarballName(ref) ?? ident : ident;
+                rows.push([structUtils.stringifyLocator(pkg), name, pkg.version ?? '',
                   resolved, project.storedChecksums.get(pkg.locatorHash) ?? '', '', ''].join('\\t'));
               }
               if (!ref.startsWith('workspace:')) continue;
