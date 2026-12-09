@@ -1,0 +1,6 @@
+# q=6 length 4, classes single+T+W: every symmetry cube refuted (research/checkdigit/prove_cubes.sh)
+# base_cnf_sha256 eca42bea77d78df4
+# columns: cube  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+c1-5  UNSAT  0.70  1.57  665a8b92221f306c  ea1d1032312e1617  s VERIFIED
+c5-1  UNSAT  0.58  1.40  f046ff1941a4a206  1660eebff3e8ed66  s VERIFIED
+Q6: every cube refuted and verified
