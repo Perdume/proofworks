@@ -8,6 +8,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | skill | use it when | runs |
 |---|---|---|
 | [cron-schedules](cron-schedules/SKILL.md) | writing, converting, reviewing or debugging a cron schedule: GitHub Actions `on.schedule`, Kubernetes CronJob, crontab, Quartz, Spring `@Scheduled`, AWS EventBridge Scheduler; "when does this run", time zones, DST | [cronspec](../crates/cronspec) |
+| [pairwise-tests](pairwise-tests/SKILL.md) | designing combination tests (browser x OS x locale, config and feature-flag matrices, table-driven and parametrized tests) and finding the combinations an existing test table misses; "too many combinations", "pairwise", PICT models | [covarr](../crates/covarr) |
 
 ## Install
 
@@ -29,7 +30,8 @@ The skills call the workspace's command-line tools. Install the ones a skill nam
 a single binary without dependencies):
 
 ```sh
-cargo install --git https://github.com/Perdume/proofworks cronspec
+cargo install --git https://github.com/Perdume/proofworks cronspec   # cron-schedules
+cargo install --git https://github.com/Perdume/proofworks covarr     # pairwise-tests
 ```
 
 When the `devfacts` MCP server is available it will be the first choice, and the skills say
@@ -47,6 +49,12 @@ so; until then they use the CLI.
   five-field syntax. `cron-schedules` names the scheduler first, and shows with a witness date
   where GitHub, Kubernetes, crontab, Quartz and EventBridge read the same text differently,
   including daylight-saving days.
+- **Coverage recounted, not assumed.** Pairwise skills and servers generate a table and
+  trust it ([PictMCP](https://github.com/takeyaqa/pictmcp), archived in March 2026, says its
+  cases "do not guarantee complete coverage"), or have the model write it. `pairwise-tests`
+  recounts every pair of any table with `covarr check`, names the combinations an existing
+  test table misses and the rows that break a constraint, and extends the table with only
+  the missing rows instead of replacing the suite.
 - **Nothing to install but a binary.** No Python or Node runtime, no network at run time.
 
 ## Writing a skill here

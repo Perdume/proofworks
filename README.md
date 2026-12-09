@@ -46,6 +46,8 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 검증된 엔진을 실행해서 답하게 하는 skill 모음이다. skill 안의 `console` 예시는 `make skills`가 실제
 바이너리로 실행해 출력까지 대조한다. 첫 skill은 [cron-schedules](skills/cron-schedules/SKILL.md)
 (GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의 방언 차이와 DST를 `cronspec`으로 확인).
+[pairwise-tests](skills/pairwise-tests/SKILL.md)는 조합 테스트 표를 `covarr`로 만들고 모든 쌍을 다시 세며,
+기존 테스트 표가 놓친 조합과 제약을 어긴 행을 줄 번호로 찾아 빠진 행만 덧붙인다.
 
 ```sh
 claude plugin marketplace add Perdume/proofworks
