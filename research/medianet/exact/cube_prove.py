@@ -33,15 +33,19 @@ def sha(path):
     return h.hexdigest()[:16]
 
 
-def cnf_bytes(nvars, clauses, extra, comment):
-    return (f"c {comment}\np cnf {nvars} {len(clauses) + len(extra)}\n"
-            + "".join(" ".join(map(str, c)) + " 0\n" for c in clauses)
-            + "".join(" ".join(map(str, c)) + " 0\n" for c in extra)).encode()
+def clause_bytes(clauses):
+    return "".join(" ".join(map(str, c)) + " 0\n" for c in clauses).encode()
 
 
-def write_cnf(path, nvars, clauses, extra, comment):
+def cnf_bytes(nvars, clauses, extra, comment, body=None):
+    """DIMACS bytes of base clauses + extra; `body` = clause_bytes(clauses), if already known."""
+    return (f"c {comment}\np cnf {nvars} {len(clauses) + len(extra)}\n".encode()
+            + (clause_bytes(clauses) if body is None else body) + clause_bytes(extra))
+
+
+def write_cnf(path, nvars, clauses, extra, comment, body=None):
     with open(path, "wb") as f:
-        f.write(cnf_bytes(nvars, clauses, extra, comment))
+        f.write(cnf_bytes(nvars, clauses, extra, comment, body))
 
 
 def cnf_comment(k, n, h, restrict, rdepth, structural):
@@ -50,13 +54,14 @@ def cnf_comment(k, n, h, restrict, rdepth, structural):
             + (" --structural" if structural else ""))
 
 
-CTX = {}   # nvars, clauses, comment: set before the worker pool forks
+CTX = {}   # nvars, clauses, comment, body (clause bytes): set before the worker pool forks
 
 
 def refute(job):
     """Write one CNF (base + extra clauses), solve it with a proof, check the proof."""
     tag, cnf, timeout, lrat, extra = job
-    write_cnf(cnf, CTX["nvars"], CTX["clauses"], extra, CTX["comment"] + f", {tag.replace(':', ' ')}")
+    write_cnf(cnf, CTX["nvars"], CTX["clauses"], extra, CTX["comment"] + f", {tag.replace(':', ' ')}",
+              CTX["body"])
     prf = cnf[:-4] + (".lrat" if lrat else ".drat")
     cmd = ([CADICAL, "-q", "--lrat=true", "--binary=false", cnf, prf] if lrat
            else [KISSAT, "-q", "--unsat", cnf, prf])
@@ -151,7 +156,7 @@ def main():
     status = {}            # tag -> "UNSAT" (verified) | "SPLIT" | other
     children = {}          # tag -> list of sub-cube tags
     rows = []
-    CTX.update(nvars=nvars, clauses=clauses, comment=comment)
+    CTX.update(nvars=nvars, clauses=clauses, comment=comment, body=clause_bytes(clauses))
     pool = Pool(a.j)
     pending = [0]
     t_start = time.time()

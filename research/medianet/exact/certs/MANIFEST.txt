@@ -16,3 +16,5 @@ MAJ7_lb17.cert              chain  7  17   -  --restrict table7_s14.txt --rdepth
 SEL3x3_lb12.cert            chain  7  10   -  --heights 2,2,3
 SORT3_lb6.cert              chain  3  6    -  --ranks 0,1,2
 MAJ7_lb18.cert              chain  7  18   -  --restrict table7_s15.txt --rdepth 2 --structural
+THR4_7.cert                 thr    7  -    4  --restrict table7_s15.txt --rdepth 2 --structural
+THR4_7_g18_r2s_d3.cert      cubes  7  18   4  --restrict table7_s15.txt --rdepth 2 --structural

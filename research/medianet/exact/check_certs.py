@@ -74,7 +74,8 @@ def check_cubes(path, n, h, k, opts, a, log):
     comment = cube_prove.cnf_comment(meta["k"], n, h, restrict, rdepth, structural)
     lines = open(path).read().splitlines()
     base_want = lines[1].split()[2]
-    base = cube_prove.cnf_bytes(nv, cl, [], comment)
+    body = cube_prove.clause_bytes(cl)
+    base = cube_prove.cnf_bytes(nv, cl, [], comment, body)
     bad = 0
     if h16(base) != base_want:
         log(f"  base CNF hash {h16(base)} != recorded {base_want}"); return 1
@@ -95,16 +96,16 @@ def check_cubes(path, n, h, k, opts, a, log):
         extra = [[x] for x in lits]
         if kind == "cover":
             extra += [[-x for x in cubes[c]] for c in kids[tag]]
-        b = cube_prove.cnf_bytes(nv, cl, extra, comment + f", {kind} {tag}")
+        b = cube_prove.cnf_bytes(nv, cl, extra, comment + f", {kind} {tag}", body)
         if h16(b) != want:
             log(f"  {kind} {tag}: CNF hash {h16(b)} != recorded {want}"); bad += 1
         elif st == "UNSAT":
-            leaves.append((float(solve), kind, tag, b))
+            leaves.append((float(solve), kind, tag, extra))
     if a.cubes:
         pick = [x for x in leaves if a.solve is None or x[0] <= a.solve]
         random.Random(len(pick)).shuffle(pick)
-        for solve, kind, tag, b in pick[: a.cubes]:
-            r = resolve(b)
+        for solve, kind, tag, extra in pick[: a.cubes]:
+            r = resolve(cube_prove.cnf_bytes(nv, cl, extra, comment + f", {kind} {tag}", body))
             if r != "ok":
                 log(f"  {kind} {tag}: re-solve {r}"); bad += 1
             else:
