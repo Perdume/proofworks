@@ -24,7 +24,7 @@ silent `git check-ignore`.** Run the tool, then report the file, line and patter
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tools**, if the server is connected (the plugin registers it):
+1. **MCP tools of the proofkit server** (`proofkit mcp`), if it is connected (the plugin registers it):
    `gitignore_check` (`paths`, optional `root`, `ignore_case`, `git_version`) returns for
    each path whether it is ignored, whether it is tracked, the deciding source, line and
    pattern, the rules that match but are never applied, and a fix; `gitignore_whatif`

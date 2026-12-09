@@ -15,6 +15,8 @@
 use sortnet::{Network, batcher_odd_even, bitonic, verify_with};
 use std::process::ExitCode;
 
+// a byte-for-byte copy of scripts/cli_std.rs (scripts/cli-sync.sh): not reformatted here
+#[rustfmt::skip]
 #[path = "cli_std.rs"]
 mod cli;
 

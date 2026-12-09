@@ -82,7 +82,7 @@ impl ParaBuf {
         let off = self.text.len();
         self.text.push_str(&other.text);
         for m in other.marks {
-            self.marks.push(Mark { start: m.start + off, end: m.end + off, kind: m.kind });
+            self.mark(m.start + off, m.end + off, m.kind);
         }
     }
 
@@ -104,6 +104,15 @@ impl ParaBuf {
         self.marks.sort_by_key(|m| (m.start, m.kind));
         Para { style_level, list_level, list_label, text: self.text, marks: self.marks }
     }
+}
+
+/// A paragraph whose paragraph mark this reading removes, waiting to join the
+/// next one. As in Writer, the joined paragraph keeps the first one's look
+/// (heading level, list level, label) when the removed range starts after some
+/// of its text, and the next one's look when the first keeps no text.
+pub(crate) struct Carry {
+    pub buf: ParaBuf,
+    pub look: Option<(u8, u8, String)>,
 }
 
 /// Where blocks go: `pending` (notes, text boxes) follows the next block pushed.

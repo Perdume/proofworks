@@ -631,6 +631,11 @@ fn build(
                 bundled: in_bundle,
                 install_script: t.install,
                 link: Some(target.clone()),
+                conditional: false,
+                origin: None,
+                files: Vec::new(),
+                alternates: Vec::new(),
+                metadata_only: false,
             });
             continue;
         }
@@ -647,6 +652,11 @@ fn build(
             bundled: in_bundle,
             install_script: meta.install,
             link: None,
+            conditional: false,
+            origin: None,
+            files: Vec::new(),
+            alternates: Vec::new(),
+            metadata_only: false,
         });
     }
 
