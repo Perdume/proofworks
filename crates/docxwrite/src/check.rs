@@ -5,8 +5,8 @@
 
 use crate::Part;
 use crate::package::{
-    CT_APP, CT_CORE, CT_MAIN, CT_NUMBERING, CT_RELS, CT_SETTINGS, CT_STYLES, REL_APP, REL_CORE, REL_DOC, REL_LINK,
-    w3cdtf,
+    CT_APP, CT_CORE, CT_MAIN, CT_NUMBERING, CT_RELS, CT_SETTINGS, CT_STYLES, REL_APP, REL_CORE, REL_DOC, REL_IMAGE,
+    REL_LINK, w3cdtf,
 };
 use crate::xml::{Element, Node, parse};
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -218,7 +218,7 @@ const ORDER: &[(&str, &[&str])] = &[
     ("w:tc", &["w:tcPr", "w:p", "w:tbl"]),
     ("w:tr", &["w:tblPrEx", "w:trPr", "w:tc"]),
     ("w:tbl", &["w:tblPr", "w:tblGrid", "w:tr"]),
-    ("w:r", &["w:rPr", "w:t", "w:br", "w:tab"]),
+    ("w:r", &["w:rPr", "w:t", "w:br", "w:tab", "w:drawing"]),
     ("w:docDefaults", &["w:rPrDefault", "w:pPrDefault"]),
     ("w:styles", &["w:docDefaults", "w:latentStyles", "w:style"]),
 ];
@@ -267,6 +267,14 @@ pub fn check(parts: &[Part]) -> Vec<String> {
     }
     let mut xml: BTreeMap<&str, Element> = BTreeMap::new();
     for p in parts {
+        if p.name.starts_with("word/media/") {
+            // a picture: its format must match its extension
+            let ext = p.name.rsplit('.').next().unwrap_or("");
+            if crate::image::Format::sniff(&p.data).map(|f| f.ext()) != Some(ext) {
+                bad.push(format!("{}: not a {ext} picture", p.name));
+            }
+            continue;
+        }
         match parse(&p.data) {
             Ok(e) => {
                 xml.insert(p.name.as_str(), e);
@@ -459,6 +467,7 @@ pub fn check(parts: &[Part]) -> Vec<String> {
             }
         }
         let mut used_rels = BTreeSet::new();
+        let mut drawing_ids = BTreeSet::new();
         walk(d, &mut |e| match e.name.as_str() {
             "w:tbl" => {
                 let cols = e.child("w:tblGrid").map_or(0, |g| g.elements().filter(|c| c.name == "w:gridCol").count());
@@ -467,7 +476,16 @@ pub fn check(parts: &[Part]) -> Vec<String> {
                     bad.push("document.xml: table without rows or columns".to_string());
                 }
                 for r in rows {
-                    let n = r.elements().filter(|c| c.name == "w:tc").count();
+                    let n: usize = r
+                        .elements()
+                        .filter(|c| c.name == "w:tc")
+                        .map(|c| {
+                            c.child("w:tcPr")
+                                .and_then(|p| p.child_val("w:gridSpan"))
+                                .and_then(|v| v.parse::<usize>().ok())
+                                .unwrap_or(1)
+                        })
+                        .sum();
                     if n != cols {
                         bad.push(format!("document.xml: row of {n} cells in a grid of {cols}"));
                     }
@@ -509,6 +527,20 @@ pub fn check(parts: &[Part]) -> Vec<String> {
                 }
                 if e.attr("r:id").is_some() == e.attr("w:anchor").is_some() {
                     bad.push("document.xml: hyperlink needs exactly one of r:id and w:anchor".to_string());
+                }
+            }
+            "a:blip" => match e.attr("r:embed") {
+                Some(id) => match rel_ids.get(id) {
+                    Some((t, false)) if t == REL_IMAGE => {}
+                    _ => bad.push(format!("document.xml: picture {id} has no image relationship")),
+                },
+                None => bad.push("document.xml: a:blip without r:embed".to_string()),
+            },
+            "wp:docPr" => {
+                if !e.attr("id").and_then(|v| v.parse::<u32>().ok()).is_some_and(|v| v > 0) {
+                    bad.push("document.xml: drawing without a positive wp:docPr id".to_string());
+                } else if !drawing_ids.insert(e.attr("id").unwrap_or("").to_string()) {
+                    bad.push("document.xml: drawing id used twice".to_string());
                 }
             }
             "w:t" => {

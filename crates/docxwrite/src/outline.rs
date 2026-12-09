@@ -4,9 +4,14 @@
 //! [`crate::readback::read`] computes it from written parts by resolving styles
 //! the way Word does. The gate compares the two.
 
-use crate::model::{Align, Block, Doc, Inline, Style};
+use crate::document::{CELL_MARGIN, MAX_TABLE_DEPTH, NO_PICTURE, half_points};
+use crate::image::{Format, printed_size};
+use crate::model::{Align, Block, Doc, Inline, ParaAlign, Style};
 use crate::options::{ListNumbers, Options};
-use crate::text::{STEP, TASK_DONE, TASK_OPEN, Target, code_lines, link_suffix, link_target, plain, table_cols};
+use crate::text::{
+    HeadingLevels, STEP, Slot, TASK_DONE, TASK_OPEN, Target, block_cell, blocks_plain, code_lines, column_widths, grid,
+    link_suffix, link_target, plain, table_cols,
+};
 use crate::xml::keep_char;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -16,8 +21,12 @@ use alloc::vec::Vec;
 pub enum Kind {
     /// Built-in style "heading N".
     Heading(u8),
-    /// Body paragraph ("Normal").
+    /// Body paragraph ("Normal"; "No Spacing" in a cell).
     Para,
+    /// Body paragraph with its own alignment (`w:jc`).
+    Aligned(ParaAlign),
+    /// A picture's paragraph: printed size in hundredths of a point.
+    Image { width: u32, height: u32 },
     /// Paragraph in a quote ("Quote").
     Quote,
     /// A list item's numbered or bulleted paragraph ("List Paragraph"); `depth`
@@ -27,10 +36,14 @@ pub enum Kind {
     Code,
     /// Horizontal rule (an empty paragraph with a bottom border).
     Rule,
-    /// A table; its cells follow as [`Kind::Cell`] lines, row by row.
+    /// A table; its cells follow as [`Kind::Cell`] lines, row by row (a
+    /// merged cell once, at its top-left place).
     Table { rows: u32, cols: u32, header: bool },
-    /// A table cell ("No Spacing"); `align` is `None` for left.
-    Cell { row: u32, col: u32, header: bool, align: Align },
+    /// A table cell ("No Spacing"); `align` is `None` for left; `rows` and
+    /// `cols` are how many grid places it covers. A cell holding one
+    /// paragraph carries its runs; any other cell has no runs and its
+    /// paragraphs and tables follow as lines of their own.
+    Cell { row: u32, col: u32, header: bool, align: Align, rows: u32, cols: u32 },
 }
 
 /// Number or bullet of an item.
@@ -132,6 +145,8 @@ struct Ctx {
     left: u32,
     quote: bool,
     depth: u8,
+    /// Width of the enclosing cell (twips), 0 in the body.
+    cell: u32,
 }
 
 /// The look a paragraph gives its runs.
@@ -150,13 +165,22 @@ struct Out<'a> {
     page_break: bool,
     last_table: bool,
     numbered_lists: u32,
-    heading: u8,
+    headings: HeadingLevels,
+    table_depth: u32,
 }
 
 /// The outline `doc` should produce with `opts`.
 pub fn outline(doc: &Doc, opts: &Options) -> Vec<Line> {
-    let mut o = Out { opts, lines: Vec::new(), page_break: false, last_table: false, numbered_lists: 0, heading: 0 };
-    o.blocks(&doc.blocks, Ctx { left: 0, quote: false, depth: 0 });
+    let mut o = Out {
+        opts,
+        lines: Vec::new(),
+        page_break: false,
+        last_table: false,
+        numbered_lists: 0,
+        headings: HeadingLevels::default(),
+        table_depth: 0,
+    };
+    o.blocks(&doc.blocks, Ctx { left: 0, quote: false, depth: 0, cell: 0 });
     if o.lines.is_empty() || o.page_break || o.last_table {
         o.push(Kind::Para, 0, Vec::new());
     }
@@ -237,6 +261,14 @@ impl Out<'_> {
         r.underline = s.underline;
         r.sup = s.superscript;
         r.sub = s.subscript && !s.superscript;
+        let font = font_name(&s.font);
+        if !font.is_empty() {
+            r.font = font.clone();
+            r.east_font = font;
+        }
+        if s.size > 0 {
+            r.size = half_points(s.size);
+        }
         match link {
             Target::None => {}
             Target::Anchor(a) => {
@@ -298,7 +330,7 @@ impl Out<'_> {
         while let Some(t) = todo.pop() {
             match t {
                 Task::Block(Block::Quote(inner), ctx) => {
-                    let c = Ctx { left: ctx.left.saturating_add(STEP), quote: true, depth: ctx.depth };
+                    let c = Ctx { left: ctx.left.saturating_add(STEP), quote: true, depth: ctx.depth, cell: ctx.cell };
                     todo.extend(inner.iter().rev().map(|b| Task::Block(b, c)));
                 }
                 Task::Block(Block::List(l), ctx) => {
@@ -334,6 +366,7 @@ impl Out<'_> {
                         left: ctx.left.saturating_add(STEP),
                         quote: ctx.quote,
                         depth: ctx.depth.saturating_add(1),
+                        cell: ctx.cell,
                     };
                     todo.extend(rest.iter().rev().map(|b| Task::Block(b, inner)));
                 }
@@ -347,8 +380,7 @@ impl Out<'_> {
             Block::Heading { level, content } => {
                 let mut level = (*level).clamp(1, 6);
                 if self.opts.heading_numbers {
-                    level = level.min(self.heading + 1);
-                    self.heading = level;
+                    level = self.headings.next(level);
                 }
                 let runs = self.inlines(content, Look::Heading(level));
                 self.push(Kind::Heading(level), left, runs);
@@ -358,34 +390,26 @@ impl Out<'_> {
                 let runs = self.inlines(content, look);
                 self.push(if ctx.quote { Kind::Quote } else { Kind::Para }, left, runs);
             }
-            Block::Table(t) => {
-                let cols = table_cols(t);
-                let nrows = t.rows.len() + usize::from(t.header.is_some());
-                if cols == 0 || nrows == 0 {
-                    return;
-                }
-                if self.last_table {
-                    self.push(Kind::Para, 0, Vec::new());
-                }
-                self.push(
-                    Kind::Table { rows: nrows as u32, cols: cols as u32, header: t.header.is_some() },
-                    left,
-                    Vec::new(),
-                );
-                let empty: Vec<Inline> = Vec::new();
-                let rows = t.header.iter().map(|h| (true, h)).chain(t.rows.iter().map(|r| (false, r)));
-                for (ri, (head, row)) in rows.enumerate() {
-                    for ci in 0..cols {
-                        let cell = row.get(ci).unwrap_or(&empty);
-                        let align = match t.align.get(ci).copied().unwrap_or_default() {
-                            Align::Left | Align::None => Align::None,
-                            a => a,
-                        };
-                        let runs = self.inlines(cell, if head { Look::HeaderCell } else { Look::Body });
-                        self.push(Kind::Cell { row: ri as u32, col: ci as u32, header: head, align }, 0, runs);
-                    }
+            Block::Aligned { align, content } => {
+                let look = if ctx.quote { Look::Quote } else { Look::Body };
+                let runs = self.inlines(content, look);
+                // a quote keeps its style (the alignment is not in the outline)
+                self.push(if ctx.quote { Kind::Quote } else { Kind::Aligned(*align) }, left, runs);
+            }
+            Block::Image(im) => {
+                if Format::sniff(&im.data).is_none() {
+                    let look = if ctx.quote { Look::Quote } else { Look::Body };
+                    let text = if im.alt.trim().is_empty() { NO_PICTURE } else { im.alt.as_str() };
+                    let runs = self.inlines(&[Inline::text(text)], look);
+                    self.push(if ctx.quote { Kind::Quote } else { Kind::Para }, left, runs);
+                } else {
+                    let room = if ctx.cell > 0 { ctx.cell } else { self.opts.page.text_width() };
+                    let room = room.saturating_sub(left).max(567);
+                    let (width, height) = printed_size(&im.data, im.width, im.height, room.saturating_mul(5));
+                    self.push(Kind::Image { width, height }, left, Vec::new());
                 }
             }
+            Block::Table(t) => self.table(t, ctx),
             // walked by `blocks`
             Block::List(_) | Block::Quote(_) => {}
             Block::Code { text, .. } => {
@@ -396,7 +420,96 @@ impl Out<'_> {
                 }
             }
             Block::Rule => self.push(Kind::Rule, left, Vec::new()),
-            Block::PageBreak => self.page_break = true,
+            Block::PageBreak => self.page_break |= ctx.cell == 0,
         }
+    }
+
+    fn table(&mut self, t: &crate::model::Table, ctx: Ctx) {
+        let left = ctx.left.min(self.max_left());
+        let cols = table_cols(t);
+        let nrows = t.rows.len() + usize::from(t.header.is_some());
+        if cols == 0 || nrows == 0 {
+            return;
+        }
+        if self.table_depth >= MAX_TABLE_DEPTH {
+            let empty: Vec<Inline> = Vec::new();
+            for (ri, row) in t.header.iter().chain(t.rows.iter()).enumerate() {
+                let mut content: Vec<Inline> = Vec::new();
+                for ci in 0..cols {
+                    if ci > 0 {
+                        content.push(Inline::text("\t"));
+                    }
+                    match block_cell(t, ri, ci) {
+                        Some(b) => content.push(Inline::text(&blocks_plain(b))),
+                        None => content.extend(row.get(ci).unwrap_or(&empty).iter().cloned()),
+                    }
+                }
+                self.block(&Block::Paragraph(content), ctx);
+            }
+            return;
+        }
+        if self.last_table {
+            self.push(Kind::Para, 0, Vec::new());
+        }
+        self.push(Kind::Table { rows: nrows as u32, cols: cols as u32, header: t.header.is_some() }, left, Vec::new());
+        let room = if ctx.cell > 0 { ctx.cell } else { self.opts.page.text_width() };
+        let avail = room.saturating_sub(left).max(cols as u32 * 600);
+        let widths = column_widths(t, cols, avail);
+        let g = grid(t, nrows, cols);
+        let empty: Vec<Inline> = Vec::new();
+        let rows = t.header.iter().map(|h| (true, h)).chain(t.rows.iter().map(|r| (false, r)));
+        self.table_depth += 1;
+        for (ri, (head, row)) in rows.enumerate() {
+            for ci in 0..cols {
+                let Slot::Cell { rows: span_rows, cols: span_cols } = g[ri][ci] else { continue };
+                let align = match t.align.get(ci).copied().unwrap_or_default() {
+                    Align::Left | Align::None => Align::None,
+                    a => a,
+                };
+                let kind = |align| Kind::Cell {
+                    row: ri as u32,
+                    col: ci as u32,
+                    header: head,
+                    align,
+                    rows: span_rows,
+                    cols: span_cols,
+                };
+                match block_cell(t, ri, ci) {
+                    None => {
+                        let runs = self.inlines(row.get(ci).unwrap_or(&empty), if head { Look::HeaderCell } else { Look::Body });
+                        self.push(kind(align), 0, runs);
+                    }
+                    Some(blocks) => {
+                        let w: u32 = widths[ci..ci + span_cols as usize].iter().sum();
+                        let inner = Ctx { left: 0, quote: false, depth: 0, cell: w.saturating_sub(2 * CELL_MARGIN).max(300) };
+                        let at = self.lines.len();
+                        self.last_table = false;
+                        self.blocks(blocks, inner);
+                        if self.last_table || self.lines.len() == at {
+                            self.push(Kind::Para, 0, Vec::new());
+                        }
+                        // a cell of one paragraph reads back as a cell with runs
+                        let single = self.lines.len() == at + 1
+                            && !matches!(self.lines[at].kind, Kind::Table { .. } | Kind::Cell { .. } | Kind::Image { .. });
+                        if single {
+                            let l = self.lines.pop().unwrap_or(Line { kind: Kind::Para, page_break: false, left: 0, runs: Vec::new() });
+                            let a = match l.kind {
+                                Kind::Aligned(ParaAlign::Left) => Align::Left,
+                                Kind::Aligned(ParaAlign::Center) => Align::Center,
+                                Kind::Aligned(ParaAlign::Right) => Align::Right,
+                                _ => Align::None,
+                            };
+                            self.lines.push(Line { kind: kind(a), page_break: false, left: l.left, runs: l.runs });
+                        } else {
+                            let line = Line { kind: kind(Align::None), page_break: false, left: 0, runs: Vec::new() };
+                            self.lines.insert(at, line);
+                        }
+                        self.last_table = true;
+                    }
+                }
+            }
+        }
+        self.table_depth -= 1;
+        self.last_table = true;
     }
 }

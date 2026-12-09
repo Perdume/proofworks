@@ -106,6 +106,12 @@ fn analyze_job(id: &str, line: u32, job: &Node, inputs: &Inputs) -> JobReport {
         return report;
     };
     collect_rewrites(matrix, &mut report.rewrites);
+    if let Some(key) = duplicate_key(matrix) {
+        // GitHub's workflow reader refuses the whole file; a `fromJSON`
+        // matrix with such keys is accepted (expand keeps the first).
+        report.outcome = Outcome::Rejected(MatrixError::DuplicateKey { key });
+        return report;
+    }
     let value = match resolve_dynamic(id, matrix, inputs, &mut report.expressions) {
         Ok(v) => v,
         Err(needs) => {
@@ -126,7 +132,7 @@ pub fn outcome_for(id: &str, name: Option<&str>, value: &Value) -> Outcome {
                 .jobs
                 .iter()
                 .map(|j| {
-                    let (n, ok) = job_display_name(id, name, &j.values);
+                    let (n, ok) = job_display_name(id, name, &j.values, j.named);
                     exact &= ok;
                     n
                 })
@@ -142,12 +148,15 @@ pub fn outcome_for(id: &str, name: Option<&str>, value: &Value) -> Outcome {
 /// (simple `matrix.key[.sub]` references only; the bool says whether the
 /// result is exact); one that does not gets the values appended like the
 /// default.
-pub fn job_display_name(id: &str, name: Option<&str>, values: &[(String, Value)]) -> (String, bool) {
+/// `named` is [`matrix::Job::named`]: how many leading values the default
+/// name shows.
+pub fn job_display_name(id: &str, name: Option<&str>, values: &[(String, Value)], named: usize) -> (String, bool) {
+    let shown = &values[..named.min(values.len())];
     let Some(name) = name else {
-        return (matrix::default_name(id, values), true);
+        return (matrix::default_name(id, shown), true);
     };
     if !is_expression(name) {
-        return (matrix::default_name(name, values), true);
+        return (matrix::default_name(name, shown), true);
     }
     let ctx = Value::Object(values.to_vec());
     let mut out = String::new();
@@ -180,9 +189,9 @@ pub fn job_display_name(id: &str, name: Option<&str>, values: &[(String, Value)]
     }
     out.push_str(rest);
     if !uses_matrix {
-        return (matrix::default_name(&out, values), exact);
+        return (matrix::default_name(&out, shown), exact);
     }
-    (out, exact)
+    (matrix::truncate_name(out), exact)
 }
 
 /// `matrix.a`, `matrix.a.b`, `matrix['a']` against the matrix context.
@@ -255,6 +264,24 @@ fn collect_expressions(n: &Node, out: &mut Vec<(u32, String)>) {
         Kind::Seq(items) => items.iter().for_each(|i| collect_expressions(i, out)),
         Kind::Map(entries) => entries.iter().for_each(|e| collect_expressions(&e.value, out)),
         _ => {}
+    }
+}
+
+/// The first key that repeats an earlier key of the same mapping, ignoring
+/// case (observed: a workflow file with `os:` and `OS:` in one matrix is
+/// rejected).
+fn duplicate_key(n: &Node) -> Option<String> {
+    match &n.kind {
+        Kind::Seq(items) => items.iter().find_map(duplicate_key),
+        Kind::Map(entries) => {
+            for (i, e) in entries.iter().enumerate() {
+                if entries[..i].iter().any(|p| eq_ignore_case(&p.key, &e.key)) {
+                    return Some(e.key.clone());
+                }
+            }
+            entries.iter().find_map(|e| duplicate_key(&e.value))
+        }
+        _ => None,
     }
 }
 

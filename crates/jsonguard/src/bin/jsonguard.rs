@@ -6,46 +6,111 @@
 //!
 //! With no document argument, reads all of stdin.
 
-use std::io::Read;
+use jsonguard::{hazards, parse, Hazard};
 
-use jsonguard::{hazards, parse};
+#[path = "../cli_std.rs"]
+mod cli;
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() {
-        eprintln!("usage: jsonguard parse|detect <json>");
-        std::process::exit(2);
+const USAGE: &str = "\
+jsonguard - strict RFC 8259 JSON parsing, and a detector for documents that
+Go, Python and Node parse differently
+
+usage:
+  jsonguard parse [--json] [VALUE]     strict parse: print OK, or ERROR with the byte offset
+  jsonguard detect [--json] [VALUE]    list the cross-parser divergence hazards
+
+Without VALUE, the document is read from all of standard input.
+Put '--' before a VALUE that starts with '--'.
+
+options:
+  --json         print one JSON object: {\"input\", \"ok\", \"error\", \"pos\" when rejected}
+                 for parse, {\"input\", \"ok\", \"findings\"} for detect
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 the value parses / no hazard, 1 rejected / a hazard was found,
+2 usage or I/O error
+";
+
+fn message(h: Hazard) -> &'static str {
+    match h {
+        Hazard::UnsafeInteger => "an integer beyond the exact range of f64: Python keeps it exact, Go and Node round it",
+        Hazard::Overflow => "a number that overflows f64: Go errors, Python and Node give Infinity",
+        Hazard::NanInfinityLiteral => "a NaN or Infinity literal: Python accepts, Go and Node reject",
+        Hazard::LoneSurrogate => "a lone UTF-16 surrogate in a string: Go substitutes U+FFFD, Python and Node keep it",
+        Hazard::NegativeZero => "negative zero: Go keeps -0.0, Python and Node give 0",
+        #[allow(unreachable_patterns)]
+        _ => "parsers disagree",
     }
-    let cmd = args[0].as_str();
-    let doc = if args.len() > 1 {
-        args[1].clone().into_bytes()
-    } else {
-        let mut b = Vec::new();
-        std::io::stdin().read_to_end(&mut b).ok();
-        b
+}
+
+pub fn main() {
+    cli::std_flags(USAGE);
+    let mut json = false;
+    let mut ops = Vec::new();
+    let mut it = cli::args().skip(1);
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--" => ops.extend(it.by_ref()),
+            "--json" => json = true,
+            _ => {
+                cli::reject_option(&a);
+                ops.push(a);
+            }
+        }
+    }
+    let cmd = match ops.first() {
+        Some(c) if c == "parse" || c == "detect" => c.clone(),
+        Some(c) => cli::usage_error(format_args!("unknown command '{c}'")),
+        None => {
+            cli::stdin_or_usage(USAGE);
+            cli::usage_error("missing command (parse or detect)")
+        }
     };
-    match cmd {
-        "parse" => match parse(&doc) {
-            Ok(_) => println!("OK: valid JSON (RFC 8259)"),
-            Err(e) => {
-                println!("ERROR: {:?} at byte {}", e.kind, e.pos);
-                std::process::exit(1);
-            }
-        },
-        "detect" => {
-            let hz = hazards(&doc);
-            if hz.is_empty() {
-                println!("ok: no cross-parser divergence (Go/Python/Node agree)");
-            } else {
-                for h in hz {
-                    println!("HAZARD\t{h:?}");
+    let s: Vec<u8> = match &ops[1..] {
+        [v] => v.clone().into_bytes(),
+        [] => cli::read_stdin(USAGE),
+        _ => cli::usage_error("too many arguments (one VALUE)"),
+    };
+    let input = cli::json_bytes(&s);
+    let ok = if cmd == "parse" {
+        match parse(&s) {
+            Ok(v) => {
+                let _ = v;
+                if json {
+                    println!("{{\"input\":{input},\"ok\":true}}");
+                } else {
+                    println!("OK: valid JSON (RFC 8259)");
                 }
-                std::process::exit(1);
+                true
+            }
+            Err(e) => {
+                if json {
+                    println!("{{\"input\":{input},\"ok\":false,\"error\":{},\"pos\":{}}}", cli::json_str(&format!("{:?}", e.kind)), e.pos);
+                } else {
+                    println!("ERROR: {:?} at byte {}", e.kind, e.pos);
+                }
+                false
             }
         }
-        other => {
-            eprintln!("unknown command: {other}");
-            std::process::exit(2);
+    } else {
+        let hz = hazards(&s);
+        if json {
+            let f: Vec<String> = hz
+                .iter()
+                .map(|h| cli::finding_json(&format!("jsonguard/{}", cli::kebab(&format!("{h:?}"))), "medium", message(*h)))
+                .collect();
+            println!("{{\"input\":{input},\"ok\":{},\"findings\":[{}]}}", hz.is_empty(), f.join(","));
+        } else if hz.is_empty() {
+            println!("ok: no cross-parser divergence (Go/Python/Node agree)");
+        } else {
+            for h in &hz {
+                println!("HAZARD\t{h:?}");
+            }
         }
+        hz.is_empty()
+    };
+    if !ok {
+        std::process::exit(cli::EXIT_FAIL);
     }
 }

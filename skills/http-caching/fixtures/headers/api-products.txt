@@ -1,0 +1,7 @@
+HTTP/2 200
+date: Wed, 09 Dec 2026 10:00:00 GMT
+content-type: application/json; charset=utf-8
+cache-control: max-age=60, s-maxage=3600
+age: 1200
+etag: W/"5c1-4bQ1cW2xM0r9u8yA"
+x-cache: HIT

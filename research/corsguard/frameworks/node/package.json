@@ -1,0 +1,9 @@
+{
+  "name": "corsguard-frameworks-node-probe",
+  "private": true,
+  "description": "Pinned Express + cors for research/corsguard/frameworks (run with node probe.js ../cases.json)",
+  "dependencies": {
+    "cors": "2.8.6",
+    "express": "5.3.0"
+  }
+}

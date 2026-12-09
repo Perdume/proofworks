@@ -1,0 +1,23 @@
+[package]
+name = "yamlguard"
+version = "0.1.0"
+description = "YAML 1.2 parser (events, nodes with anchors/aliases, core-schema JSON) that passes the whole yaml-test-suite, with alias-expansion limits, and models of how 13 widely used YAML readers read a file"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/yamlguard"
+publish = false
+keywords = ["yaml", "parser", "yaml-test-suite", "config", "no_std"]
+categories = ["parser-implementations", "config", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the command-line tool (check, events, json).
+std = []
+
+[[bin]]
+name = "yamlguard"
+required-features = ["std"]

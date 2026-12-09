@@ -1,0 +1,28 @@
+[package]
+name = "maskcheck"
+version = "0.1.0"
+description = "Was it really masked? Judges how a box in a photo was covered (opaque, semi-transparent, mosaic, blur), finds pre-mask EXIF thumbnails, and finds text left under covers, invisible OCR layers, unapplied redactions, covered image pixels and old revisions in a PDF paint log; never returns the hidden text; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/maskcheck"
+publish = false
+keywords = ["redaction", "privacy", "pdf", "image", "no_std"]
+categories = ["multimedia::images", "no-std"]
+
+[dependencies]
+
+[dev-dependencies]
+# Test only: the revision gate splits the hand-made PDFs into revisions with
+# pdfpages (its `revisions` and `page_contents`). Not a normal dependency:
+# `make hygiene` still sees maskcheck alone.
+pdfpages = { path = "../pdfpages" }
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "maskcheck"
+required-features = ["std"]

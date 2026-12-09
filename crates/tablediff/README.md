@@ -97,6 +97,10 @@ composite key, `--key auto` for the best perfect key), `--header-row N`, `--spac
 `--ignore-case`, `--numbers`, `--width`, `--loose` (all four), `--ignore-order`,
 `--by-position`, `--synonyms`, `--source-col NAME`, `--dedupe exact|normalized`,
 `--skip-blank`, `--skip-total`, `--bom`, `--json`, `--summary`.
+`--json` writes one line: `input` (the file, or the list of files the command combines),
+`ok`, `findings` (`tablediff/rows-added`, `tablediff/cells-changed`, ... for `diff`,
+`tablediff/maybe-same-column` for `align`, rows left out for `merge`) and then the report;
+`merge` writes it to standard error unless `-o` is given, since the table goes to standard output.
 
 ```
 $ tablediff keys 명단_3월.csv 명단_4월.csv | head -2

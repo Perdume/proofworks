@@ -46,7 +46,9 @@ for (const f of names) {
   }
   for (const target of ['xlsx', 'legacy-csv']) {
     const { meta } = csvfixCall(ex, 'analyze', src, { name: p, target });
-    const cliJson = JSON.parse(run(['check', '--json', '--to', target, p]).toString());
+    // The CLI line leads with the shared fields (CLI.md), then the report.
+    const { input, ok, findings, ...cliJson } = JSON.parse(run(['check', '--json', '--to', target, p]).toString());
+    if (input !== p || typeof ok !== 'boolean' || !Array.isArray(findings)) throw new Error(`${f}: CLI line lacks input/ok/findings`);
     if (JSON.stringify(meta) !== JSON.stringify(cliJson)) throw new Error(`${f}: WASM report differs from the CLI`);
     reports++;
   }

@@ -1,0 +1,495 @@
+//! Random documents and random edits through every format, file kinds that are refused,
+//! damaged files, and speed.
+//!
+//! - properties: 600 random contract-like documents, each edited at random (amounts, dates,
+//!   periods, ratios, words, inserted, deleted and moved paragraphs, table cells), written
+//!   as .docx, .hwpx, .odt, .hwp and text; every old-format × new-format pair gives the change
+//!   list that text against text gives, and the views and the report hold together.
+//! - refusals: .hwp 3.0, .doc, .xls, encrypted packages, PDF, images, spreadsheets, archives
+//!   and binary junk get the right reason.
+//! - damage: 6,000 mutated packages and texts: no panic.
+//! - speed: 100 pages against an edited copy, views and report included.
+mod common;
+
+use common::*;
+use doccompare::{Input, Options, compare, csv, json, report, view};
+use std::time::Instant;
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n as u64) as usize
+    }
+    fn pick<'a, T>(&mut self, v: &'a [T]) -> &'a T {
+        &v[self.below(v.len())]
+    }
+}
+
+#[derive(Clone, Debug)]
+enum B {
+    P(String),
+    T(Vec<Vec<String>>),
+}
+
+const WORDS: [&str; 24] = [
+    "갑은",
+    "을에게",
+    "용역을",
+    "맡기고",
+    "대금을",
+    "지급한다",
+    "계약",
+    "기간",
+    "동안",
+    "성실히",
+    "수행하며",
+    "결과물을",
+    "납품한다",
+    "다만",
+    "서면으로",
+    "알린",
+    "경우에는",
+    "그러하지",
+    "아니하다",
+    "상대방의",
+    "동의",
+    "없이",
+    "제3자에게",
+    "양도할",
+];
+
+fn sentence(r: &mut Rng) -> String {
+    let n = 4 + r.below(8);
+    let mut s: Vec<String> = (0..n).map(|_| r.pick(&WORDS).to_string()).collect();
+    match r.below(5) {
+        0 => s.insert(r.below(n), format!("금 {},000원을", 100 + r.below(9000))),
+        1 => s.insert(r.below(n), format!("{}일 이내에", 1 + r.below(90))),
+        2 => s.insert(r.below(n), format!("2026년 {}월 {}일까지", 1 + r.below(12), 1 + r.below(28))),
+        3 => s.insert(r.below(n), format!("{}%를", 1 + r.below(99))),
+        _ => {}
+    }
+    s.join(" ") + "."
+}
+
+fn document(r: &mut Rng, articles: usize) -> Vec<B> {
+    let mut v = vec![B::P("용역 계약서".into())];
+    for k in 1..=articles {
+        v.push(B::P(format!("제{k}조({})", r.pick(&["목적", "대금", "기간", "검수", "해지", "비밀 유지"]))));
+        for _ in 0..1 + r.below(3) {
+            v.push(B::P(sentence(r)));
+        }
+        if r.below(6) == 0 {
+            let rows = 2 + r.below(3);
+            let t = (0..rows)
+                .map(|i| {
+                    (0..3)
+                        .map(|j| {
+                            if i == 0 {
+                                ["회차", "시기", "금액"][j].to_string()
+                            } else {
+                                format!("{},000원", r.below(900) + i * 10 + j)
+                            }
+                        })
+                        .collect()
+                })
+                .collect();
+            v.push(B::T(t));
+        }
+    }
+    v
+}
+
+fn edit(r: &mut Rng, doc: &[B]) -> Vec<B> {
+    let mut v = doc.to_vec();
+    for _ in 0..1 + r.below(5) {
+        let i = 1 + r.below(v.len() - 1);
+        match r.below(6) {
+            0 => v.insert(i, B::P(sentence(r))),
+            1 if v.len() > 4 => {
+                v.remove(i);
+            }
+            2 if v.len() > 6 => {
+                let x = v.remove(i);
+                let j = 1 + r.below(v.len() - 1);
+                v.insert(j, x);
+            }
+            3 => {
+                if let B::T(t) = &mut v[i] {
+                    let (a, b) = (r.below(t.len()), r.below(3));
+                    t[a][b] = format!("{},000원", 5000 + r.below(999));
+                }
+            }
+            _ => {
+                if let B::P(p) = &mut v[i] {
+                    let mut w: Vec<String> = p.split(' ').map(str::to_string).collect();
+                    let k = r.below(w.len());
+                    w[k] = sentence(r).trim_end_matches('.').split(' ').next().unwrap().to_string();
+                    *p = w.join(" ");
+                }
+            }
+        }
+    }
+    v
+}
+
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn zip(parts: &[(&str, String)]) -> Vec<u8> {
+    let mut w = zipkit::write::Writer::new();
+    let o = zipkit::write::FileOptions::default();
+    for (n, d) in parts {
+        w.add_file(n.as_bytes(), d.as_bytes(), &o).unwrap();
+    }
+    w.finish(b"")
+}
+
+fn txt(d: &[B]) -> String {
+    let mut s = String::new();
+    for b in d {
+        match b {
+            B::P(p) => s += &format!("{p}\n"),
+            B::T(t) => {
+                for row in t {
+                    s += &format!("{}\n", row.join("\t"));
+                }
+                s += "\n";
+            }
+        }
+    }
+    s
+}
+
+fn docx(d: &[B]) -> Vec<u8> {
+    let p = |t: &str| format!("<w:p><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>", esc(t));
+    let mut body = String::new();
+    for b in d {
+        match b {
+            B::P(t) => body += &p(t),
+            B::T(t) => {
+                body += "<w:tbl><w:tblPr/>";
+                for row in t {
+                    body += "<w:tr>";
+                    for c in row {
+                        body += &format!("<w:tc><w:tcPr/>{}</w:tc>", p(c));
+                    }
+                    body += "</w:tr>";
+                }
+                body += "</w:tbl>";
+            }
+        }
+    }
+    let doc = format!(
+        "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}<w:sectPr/></w:body></w:document>"
+    );
+    zip(&[("[Content_Types].xml", "<Types/>".into()), ("word/document.xml", doc)])
+}
+
+fn hwpx(d: &[B]) -> Vec<u8> {
+    let p = |t: &str| {
+        format!(
+            "<hp:p paraPrIDRef=\"0\" styleIDRef=\"0\"><hp:run charPrIDRef=\"0\"><hp:t>{}</hp:t></hp:run></hp:p>",
+            esc(t)
+        )
+    };
+    let mut body = String::new();
+    for b in d {
+        match b {
+            B::P(t) => body += &p(t),
+            B::T(t) => {
+                body += "<hp:p><hp:run><hp:tbl>";
+                for row in t {
+                    body += "<hp:tr>";
+                    for c in row {
+                        body += &format!("<hp:tc><hp:subList>{}</hp:subList></hp:tc>", p(c));
+                    }
+                    body += "</hp:tr>";
+                }
+                body += "</hp:tbl></hp:run></hp:p>";
+            }
+        }
+    }
+    let sec = format!(
+        "<?xml version=\"1.0\"?><hs:sec xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\">{body}</hs:sec>"
+    );
+    zip(&[("mimetype", "application/hwp+zip".into()), ("Contents/section0.xml", sec)])
+}
+
+fn odt(d: &[B]) -> Vec<u8> {
+    let p = |t: &str| {
+        // runs of spaces as ODF writes them
+        let mut out = String::new();
+        let mut spaces = 0;
+        for ch in esc(t).chars() {
+            if ch == ' ' {
+                spaces += 1;
+                continue;
+            }
+            if spaces > 0 {
+                out.push(' ');
+                if spaces > 1 {
+                    out += &format!("<text:s text:c=\"{}\"/>", spaces - 1);
+                }
+                spaces = 0;
+            }
+            out.push(ch);
+        }
+        format!("<text:p>{out}</text:p>")
+    };
+    let mut body = String::new();
+    for b in d {
+        match b {
+            B::P(t) => body += &p(t),
+            B::T(t) => {
+                body += "<table:table>";
+                for row in t {
+                    body += "<table:table-row>";
+                    for c in row {
+                        body += &format!("<table:table-cell>{}</table:table-cell>", p(c));
+                    }
+                    body += "</table:table-row>";
+                }
+                body += "</table:table>";
+            }
+        }
+    }
+    let content = format!(
+        "<?xml version=\"1.0\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"><office:body><office:text>{body}</office:text></office:body></office:document-content>"
+    );
+    zip(&[("mimetype", "application/vnd.oasis.opendocument.text".into()), ("content.xml", content)])
+}
+
+fn formats(d: &[B]) -> Vec<(&'static str, Vec<u8>)> {
+    let t = txt(d);
+    vec![
+        ("txt", t.clone().into_bytes()),
+        ("docx", docx(d)),
+        ("hwpx", hwpx(d)),
+        ("odt", odt(d)),
+        ("hwp", hwp_from_text(&t)),
+    ]
+}
+
+#[test]
+fn random_documents_in_every_format() {
+    let mut r = Rng(0x9E37_79B9_7F4A_7C15);
+    let n: usize = std::env::var("DOCCOMPARE_DOCS").ok().and_then(|v| v.parse().ok()).unwrap_or(600);
+    let o = Options::default();
+    let (mut pairs, mut changes, mut key) = (0usize, 0usize, 0usize);
+    for _ in 0..n {
+        let articles = 3 + r.below(8);
+        let v1 = document(&mut r, articles);
+        let v2 = edit(&mut r, &v1);
+        let f1 = formats(&v1);
+        let f2 = formats(&v2);
+        let base = compare(&Input::file("a.txt", &f1[0].1), &Input::file("b.txt", &f2[0].1), &o).unwrap();
+        let want = canon(&base);
+        changes += want.len();
+        key += base.key_changes().count();
+        // a random old format against a random new format (all of them every 10th document)
+        let all = pairs % 10 == 0;
+        for (ka, (fa, ba)) in f1.iter().enumerate() {
+            for (kb, (fb, bb)) in f2.iter().enumerate() {
+                if !all && (ka + kb + pairs) % 7 != 0 {
+                    continue;
+                }
+                let c =
+                    compare(&Input::file(&format!("a.{fa}"), ba), &Input::file(&format!("b.{fb}"), bb), &o).unwrap();
+                assert_eq!(canon(&c), want, "{fa} vs {fb}\n{}\n---\n{}", txt(&v1), txt(&v2));
+                assert_eq!(wheres(&c), wheres(&base), "{fa} vs {fb}: places");
+                pairs += 1;
+            }
+        }
+        // views and outputs hold together
+        let side = view::side(&base);
+        let inline = view::inline(&base, true);
+        for ch in &base.changes {
+            let tag = format!("data-c=\"{}\"", ch.n);
+            assert!(side.contains(&tag) && inline.contains(&tag));
+        }
+        let rows = view::rows(&base);
+        assert_eq!(
+            rows.last().map(|r| (r.0.end, r.1.end)).unwrap_or((0, 0)),
+            (base.a.lin.units.len(), base.b.lin.units.len())
+        );
+        let rep = report::html(&base, None);
+        assert!(!rep.contains("http:") && !rep.contains("https:") && !rep.contains("<script"));
+        assert_eq!(String::from_utf8(csv::changes(&base)).unwrap().matches("\r\n").count(), base.changes.len() + 1);
+        assert!(json::meta(&base, true).starts_with("{\"a\":"));
+    }
+    println!(
+        "properties: {n} random documents, {pairs} format pairs (txt, docx, hwpx, odt, hwp) equal to text vs text; {changes} changes ({key} key terms); views, report and CSV consistent"
+    );
+}
+
+#[test]
+fn refused_files_say_why() {
+    let cfb = |name: &str| {
+        let mut v = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".to_vec();
+        v.resize(512, 0);
+        v.extend(name.encode_utf16().flat_map(|u| u.to_le_bytes()));
+        v.resize(2048, 0);
+        v
+    };
+    let cases: Vec<(&str, Vec<u8>, &str)> = vec![
+        ("old.hwp", b"HWP Document File V3.00 \x1a\x01\x02\x03\x04\x05".to_vec(), "hwp3"),
+        ("old.doc", cfb("WordDocument"), "doc"),
+        ("old.xls", cfb("Workbook"), "spreadsheet"),
+        ("locked.docx", cfb("EncryptedPackage"), "encrypted"),
+        ("a.pdf", b"%PDF-1.7\n%\xe2\xe3\n1 0 obj".to_vec(), "pdf"),
+        ("a.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec(), "image"),
+        ("a.jpg", b"\xFF\xD8\xFF\xE0\0\x10JFIF".to_vec(), "image"),
+        ("a.rtf", b"{\\rtf1\\ansi hello}".to_vec(), "rtf"),
+        ("a.xlsx", zip(&[("xl/workbook.xml", "<workbook/>".into())]), "spreadsheet"),
+        ("a.pptx", zip(&[("ppt/presentation.xml", "<p/>".into())]), "presentation"),
+        ("a.zip", zip(&[("hello.txt", "hi".into())]), "zip"),
+        ("bad.docx", b"PK\x03\x04garbage".to_vec(), "broken"),
+        ("a.bin", (0u8..=255).cycle().take(4096).collect(), "binary"),
+    ];
+    for (name, bytes, want) in &cases {
+        let e = doccompare::read_side(&Input::file(name, bytes), &Options::default()).unwrap_err();
+        assert_eq!(e.id(), *want, "{name}");
+        assert!(!e.message_ko().is_empty());
+    }
+    // which side failed is reported
+    let ok = b"text".to_vec();
+    let e = compare(&Input::file("a.txt", &ok), &Input::file("b.pdf", &cases[4].1), &Options::default()).unwrap_err();
+    assert_eq!(e.side, 'b');
+    assert!(e.message_ko().starts_with("새 판: PDF는"));
+    // text in other encodings and an empty file are documents
+    for (bytes, enc) in [
+        (hanenc::cp949::encode("계약 금액은 금 100원", hanenc::cp949::Fallback::Question).bytes, "cp949"),
+        (
+            [&[0xFFu8, 0xFE][..], &"계약".encode_utf16().flat_map(|u| u.to_le_bytes()).collect::<Vec<u8>>()].concat(),
+            "utf-16le",
+        ),
+        (Vec::new(), "ascii"),
+    ] {
+        let s = doccompare::read_side(&Input::file("t.txt", &bytes), &Options::default()).unwrap();
+        assert_eq!(s.encoding, Some(enc));
+    }
+    println!("refusals: {} kinds of file refused with their reason; CP949, UTF-16 and empty text read", cases.len());
+}
+
+#[test]
+fn damaged_files_do_not_panic() {
+    let mut r = Rng(0x1234_5678_9ABC_DEF1);
+    let v1 = document(&mut Rng(7), 6);
+    let mut seeds: Vec<Vec<u8>> = formats(&v1).into_iter().map(|x| x.1).collect();
+    for f in ["contract-v1.docx", "contract-v2.hwpx", "contract-v1.odt", "contract-tracked.docx", "contract-v1.hwp"] {
+        seeds.push(read(f));
+    }
+    // the XML inside a package, damaged and zipped again (so the damage reaches the reader)
+    let xml_seeds: Vec<(&str, String)> = vec![
+        ("docx", String::from_utf8(zipkit_extract(&docx(&v1), "word/document.xml")).unwrap()),
+        ("hwpx", String::from_utf8(zipkit_extract(&hwpx(&v1), "Contents/section0.xml")).unwrap()),
+        ("odt", String::from_utf8(zipkit_extract(&odt(&v1), "content.xml")).unwrap()),
+    ];
+    let n: usize = std::env::var("DOCCOMPARE_FUZZ").ok().and_then(|v| v.parse().ok()).unwrap_or(6000);
+    let good = txt(&v1).into_bytes();
+    let mut read_ok = 0;
+    for i in 0..n {
+        let bytes = if i % 2 == 0 {
+            let mut b = r.pick(&seeds).clone();
+            for _ in 0..1 + r.below(8) {
+                match r.below(4) {
+                    0 if !b.is_empty() => {
+                        let k = r.below(b.len());
+                        b[k] = r.next() as u8;
+                    }
+                    1 if !b.is_empty() => {
+                        let k = r.below(b.len());
+                        b.truncate(k);
+                    }
+                    2 => {
+                        let k = r.below(b.len() + 1);
+                        b.insert(k, r.next() as u8);
+                    }
+                    _ if b.len() > 8 => {
+                        let k = r.below(b.len() - 4);
+                        b.drain(k..k + 4);
+                    }
+                    _ => {}
+                }
+            }
+            b
+        } else {
+            let (kind, x) = r.pick(&xml_seeds);
+            let mut s: Vec<char> = x.chars().collect();
+            for _ in 0..1 + r.below(6) {
+                let k = r.below(s.len());
+                match r.below(5) {
+                    0 => s.insert(k, *r.pick(&['<', '>', '&', '"', '/', ';', '#'])),
+                    1 => {
+                        s.remove(k);
+                    }
+                    2 => s.truncate(k.max(1)),
+                    3 => {
+                        let deep: Vec<char> = "<w:p><hp:p><text:p><w:tbl><hp:tbl>".repeat(200).chars().collect();
+                        s.splice(k..k, deep);
+                    }
+                    _ => s.insert(k, char::from_u32(r.below(0x3000) as u32).unwrap_or('?')),
+                }
+            }
+            let s: String = s.into_iter().collect();
+            match *kind {
+                "docx" => zip(&[("word/document.xml", s)]),
+                "hwpx" => zip(&[("mimetype", "application/hwp+zip".into()), ("Contents/section0.xml", s)]),
+                _ => zip(&[("mimetype", "application/vnd.oasis.opendocument.text".into()), ("content.xml", s)]),
+            }
+        };
+        if let Ok(c) = compare(&Input::file("a", &good), &Input::file("b", &bytes), &Options::default()) {
+            read_ok += 1;
+            let _ = view::side(&c);
+            let _ = view::inline(&c, true);
+            let _ = report::html(&c, None);
+        }
+    }
+    println!("damage: {n} mutated files and packages, no panic ({read_ok} still readable)");
+}
+
+fn zipkit_extract(z: &[u8], name: &str) -> Vec<u8> {
+    let a = zipkit::read::Archive::open(z).unwrap();
+    let i = a.find(name.as_bytes()).unwrap();
+    a.extract(z, &a.entries[i], 1 << 30).unwrap()
+}
+
+#[test]
+fn hundred_pages() {
+    // about 100 pages: 2,300 articles with one to three sentences and some tables
+    let mut r = Rng(42);
+    let v1 = document(&mut r, 2300);
+    let mut v2 = v1.clone();
+    for _ in 0..12 {
+        v2 = edit(&mut r, &v2);
+    }
+    let (a, b) = (docx(&v1), hwpx(&v2));
+    let chars = txt(&v1).chars().filter(|c| !c.is_whitespace()).count();
+    let t = Instant::now();
+    let c = compare(&Input::file("a.docx", &a), &Input::file("b.hwpx", &b), &Options::default()).unwrap();
+    let t_cmp = t.elapsed();
+    let t = Instant::now();
+    let meta = json::meta(&c, true);
+    let rep = report::html(&c, None);
+    let t_out = t.elapsed();
+    assert!(!c.changes.is_empty());
+    let limit = if cfg!(debug_assertions) { 20.0 } else { 2.0 };
+    assert!(t_cmp.as_secs_f64() + t_out.as_secs_f64() < limit, "too slow: {t_cmp:?} + {t_out:?}");
+    println!(
+        "speed: {} paragraphs ({chars} characters, about {} pages), {} changes: read + compare {:.0} ms, views + report {:.0} ms ({} KB JSON, {} KB report)",
+        c.a.lin.paragraphs,
+        chars / 1800,
+        c.changes.len(),
+        t_cmp.as_secs_f64() * 1e3,
+        t_out.as_secs_f64() * 1e3,
+        meta.len() / 1024,
+        rep.len() / 1024
+    );
+}

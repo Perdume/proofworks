@@ -8,23 +8,49 @@
 
 use std::process::ExitCode;
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().collect();
-    if args.len() != 3 {
-        eprintln!("usage: sfield <item|list|dict> '<field value>'");
-        return ExitCode::from(2);
-    }
-    let input = args[2].as_str();
-    let canonical = match args[1].as_str() {
-        "item" => sfield::parse_item(input).and_then(|v| sfield::serialize_item(&v)),
-        "list" => sfield::parse_list(input).and_then(|v| sfield::serialize_list(&v)),
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+sfield - HTTP Structured Field Values (RFC 8941), official httpwg suite passes
+
+usage:
+  sfield item VALUE    parse an Item and print its canonical serialization
+  sfield list VALUE    parse a List
+  sfield dict VALUE    parse a Dictionary (also: dictionary)
+
+Without VALUE, one field value is read from standard input (a trailing
+newline is ignored).
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 valid value, 1 parse error, 2 usage or I/O error
+";
+
+pub fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let args = cli::operands(cli::args().skip(1).collect());
+    let (kind, input) = match args.as_slice() {
+        [k, v] => (k.as_str(), v.clone()),
+        [k] => {
+            let s = cli::read_stdin_text(USAGE);
+            (k.as_str(), s.trim_end_matches(['\n', '\r']).to_string())
+        }
+        [] => {
+            cli::stdin_or_usage(USAGE);
+            cli::usage_error("missing field type (item, list or dict)")
+        }
+        _ => cli::usage_error("too many arguments (quote the field value)"),
+    };
+    let canonical = match kind {
+        "item" => sfield::parse_item(&input).and_then(|v| sfield::serialize_item(&v)),
+        "list" => sfield::parse_list(&input).and_then(|v| sfield::serialize_list(&v)),
         "dict" | "dictionary" => {
-            sfield::parse_dictionary(input).and_then(|v| sfield::serialize_dictionary(&v))
+            sfield::parse_dictionary(&input).and_then(|v| sfield::serialize_dictionary(&v))
         }
-        other => {
-            eprintln!("unknown field type {other:?} (want item, list or dict)");
-            return ExitCode::from(2);
-        }
+        other => cli::usage_error(format_args!("unknown field type '{other}' (want item, list or dict)")),
     };
     match canonical {
         Ok(s) => {
@@ -32,7 +58,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(e) => {
-            eprintln!("parse error: {e:?}");
+            eprintln!("sfield: parse error: {e:?}");
             ExitCode::from(1)
         }
     }

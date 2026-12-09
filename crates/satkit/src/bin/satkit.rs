@@ -11,6 +11,9 @@ use satkit::maxsat::{self, Algorithm, Hooks, Options, Outcome};
 use satkit::proof::{DratFormat, ProofSink, encode_step};
 use satkit::{Config, Limits, Lit, Restarts, Solver, Status, check_drat};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
 satkit: SAT and MaxSAT with checkable answers
 
@@ -31,6 +34,10 @@ usage:
       `s SATISFIABLE` (time ran out: best so far, with `c lower bound`),
       `s UNSATISFIABLE` (hard clauses) or `s UNKNOWN`, the model as a `v` bit
       string, and the violated soft clauses as `c violated ...`.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
 
 exit status: solve 10 sat, 20 unsat, 0 unknown; maxsat 30 optimum, 10 feasible,
 20 hard clauses unsatisfiable, 0 unknown; check/model 0 verified, 1 not;
@@ -310,6 +317,7 @@ fn cmd_maxsat(args: &[String]) -> Result<ExitCode, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("solve") => cmd_solve(&args[1..]),

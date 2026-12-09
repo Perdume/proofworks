@@ -1,0 +1,33 @@
+# git version 2.43.0: global setting, repository made by, its own value, what git did
+(none)	init	true	status sees chmod
+(none)	clone	true	status sees chmod
+[core] fileMode = false	init	true	status sees chmod
+[core] fileMode = false	clone	true	status sees chmod
+(none)	init	true	reflog
+(none)	clone	true	reflog
+[core] logAllRefUpdates = false	init	-	no reflog
+[core] logAllRefUpdates = false	clone	-	no reflog
+(none)	init	false	status works
+(none)	clone	false	status works
+[core] bare = true	init	false	status works
+[core] bare = true	clone	false	status works
+(none)	init	-	untracked readme shown
+(none)	clone	-	untracked readme shown
+[core] ignoreCase = true	init	-	untracked readme hidden
+[core] ignoreCase = true	clone	-	untracked readme hidden
+(none)	init	-	link is a symlink
+(none)	clone	-	link is a symlink
+[core] symlinks = false	init	-	link is a plain file
+[core] symlinks = false	clone	-	link is a plain file
+(none)	init	-	checked out with LF
+(none)	clone	-	checked out with LF
+[core] autocrlf = true	init	-	checked out with CRLF
+[core] autocrlf = true	clone	-	checked out with CRLF
+(none)	init	-	
+(none)	clone	-	
+[core] precomposeUnicode = true	init	-	
+[core] precomposeUnicode = true	clone	-	
+(none)	init	0	
+(none)	clone	0	
+[core] repositoryFormatVersion = 1	init	0	
+[core] repositoryFormatVersion = 1	clone	0	

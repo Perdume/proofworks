@@ -1,0 +1,75 @@
+{
+ "branch": "oracle/codeowners-check",
+ "errors": [
+  {
+   "line": 13,
+   "column": 1,
+   "kind": "Invalid pattern",
+   "message": "Invalid pattern on line 13: did you mean `**` instead?\n\n  *** @Perdume\n  ^",
+   "source": "*** @Perdume\n"
+  },
+  {
+   "line": 14,
+   "column": 3,
+   "kind": "Invalid pattern",
+   "message": "Invalid pattern on line 14: did you mean `a/**` instead?\n\n  a/*** @Perdume\n    ^",
+   "source": "a/*** @Perdume\n"
+  },
+  {
+   "line": 16,
+   "column": 1,
+   "kind": "Warning",
+   "message": "Warning on line 16: the pattern `/` will never match any files - did you mean `*` instead?\n\n  / @Perdume\n  ^",
+   "source": "/ @Perdume\n"
+  },
+  {
+   "line": 20,
+   "column": 1,
+   "kind": "Invalid pattern",
+   "message": "Invalid pattern on line 20: both `[` and `]` must be escaped with a `\\`\n\n  [ab] @Perdume\n  ^",
+   "source": "[ab] @Perdume\n"
+  },
+  {
+   "line": 21,
+   "column": 2,
+   "kind": "Invalid pattern",
+   "message": "Invalid pattern on line 21: both `[` and `]` must be escaped with a `\\`\n\n  a[b @Perdume\n   ^",
+   "source": "a[b @Perdume\n"
+  },
+  {
+   "line": 22,
+   "column": 2,
+   "kind": "Invalid pattern",
+   "message": "Invalid pattern on line 22: both `[` and `]` must be escaped with a `\\`\n\n  a]b @Perdume\n   ^",
+   "source": "a]b @Perdume\n"
+  },
+  {
+   "line": 25,
+   "column": 2,
+   "kind": "Invalid pattern",
+   "message": "Invalid pattern on line 25: all `\\` characters must be escaped with another `\\` unless escaping: tab, space, #, [, ]\n\n  a\\* @Perdume\n   ^",
+   "source": "a\\* @Perdume\n"
+  },
+  {
+   "line": 29,
+   "column": 3,
+   "kind": "Invalid owner",
+   "message": "Invalid owner on line 29:\n\n  a b\\ @Perdume\n    ^",
+   "source": "a b\\ @Perdume\n"
+  },
+  {
+   "line": 53,
+   "column": 1,
+   "kind": "Invalid pattern",
+   "message": "Invalid pattern on line 53: all `\\` characters must be escaped with another `\\` unless escaping: tab, space, #, [, ]\n\n  \\a @Perdume\n  ^",
+   "source": "\\a @Perdume\n"
+  },
+  {
+   "line": 61,
+   "column": 3,
+   "kind": "Invalid owner",
+   "message": "Invalid owner on line 61:\n\n  a\tb @Perdume\n    ^",
+   "source": "a\tb @Perdume\n"
+  }
+ ]
+}

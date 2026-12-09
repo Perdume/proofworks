@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: eslintignore-after-eslint-10
+expected_outcome: |
+  Explains (in Korean) that ESLint 10 no longer reads .eslintignore (it prints
+  ESLintIgnoreWarning), and that flat-config ignores are minimatch patterns relative to the
+  config file, so a slashless line no longer matches at any depth. Moves the lines into a
+  global ignores object (an object with only ignores, or globalIgnores) as **/dist/ (or
+  dist/ if only the root one was meant), **/*.min.js and src/generated/, and checks the
+  patterns with globdiff (minimatch11 --dot) or by running eslint.
