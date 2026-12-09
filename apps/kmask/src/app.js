@@ -152,7 +152,7 @@
     if (S.name) {
       const names = { cp949: '옛 한글 형식(CP949)', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16', mixed: 'UTF-8과 옛 한글이 섞인 형식' };
       $('fnote').textContent = S.converted
-        ? names[r.meta.encoding] + '으로 저장된 파일이라 바꿔 읽었어요. 결과는 엑셀에서 열리는 UTF-8로 저장해요.' + (r.meta.errors ? ' 읽지 못한 글자 ' + r.meta.errors + '개는 �로 바뀌었어요.' : '')
+        ? names[r.meta.encoding] + '으로 저장된 파일이라 바꿔 읽었어요. 결과는 엑셀에서 열리는 UTF-8로 저장해요.' + (r.meta.errors ? ' 읽지 못한 글자 ' + r.meta.errors + '개는 \uFFFD로 바뀌었어요.' : '')
         : '';
     }
     S.meta = r.meta;
