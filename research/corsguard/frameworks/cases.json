@@ -1,0 +1,77 @@
+{
+  "about": "Framework CORS middleware probe matrix (research/corsguard/frameworks/README.md). Every probe builds one app per config, sends every request, and records the CORS response headers it gets back. The allowed origin is https://app.example; the subdomain configs allow https://*.example.com.",
+  "routes": {
+    "/r": "GET, POST, PUT, DELETE and PATCH answer 200 'ok' with X-Handler: hit and X-Total-Count: 5; OPTIONS is not routed by the app",
+    "/boom": "GET fails with the framework's unhandled-error path (exception, panic, upstream 500)",
+    "/missing": "not routed (404)"
+  },
+  "configs": [
+    {"id": "defaults", "title": "CORS turned on with no options", "origins": "default"},
+    {"id": "any", "title": "every origin", "origins": "*"},
+    {"id": "any-creds", "title": "every origin + credentials", "origins": "*", "credentials": true},
+    {"id": "any-all", "title": "every origin, method and header", "origins": "*", "methods": "*", "headers": "*"},
+    {"id": "any-all-creds", "title": "every origin, method and header + credentials (the copy-pasted FastAPI tutorial shape)", "origins": "*", "methods": "*", "headers": "*", "credentials": true},
+    {"id": "list", "title": "one listed origin", "origins": ["https://app.example"]},
+    {"id": "list-creds", "title": "one listed origin + credentials", "origins": ["https://app.example"], "credentials": true},
+    {"id": "list-full", "title": "listed origin + credentials + explicit methods, headers, expose, max-age", "origins": ["https://app.example"], "credentials": true, "methods": ["GET", "POST", "PUT", "DELETE"], "headers": ["Content-Type", "Authorization", "X-Custom"], "expose": ["X-Total-Count"], "max_age": 600},
+    {"id": "list-star-creds", "title": "listed origin + credentials + '*' for methods, headers and expose", "origins": ["https://app.example"], "credentials": true, "methods": "*", "headers": "*", "expose": "*"},
+    {"id": "null-origin", "title": "the literal origin 'null' listed", "origins": ["null"]},
+    {"id": "subdomain-pattern", "title": "any https subdomain of example.com, in the framework's own wildcard or an anchored regex", "origins": {"pattern": "https://*.example.com", "regex": "^https://.+\\.example\\.com$"}},
+    {"id": "regex-unanchored", "title": "the same unanchored regex string https://.*\\.example\\.com handed to the framework's regex option", "origins": {"regex": "https://.*\\.example\\.com"}},
+    {"id": "pna", "title": "listed origin + Private Network Access allowed", "origins": ["https://app.example"], "private_network": true}
+  ],
+  "extra_configs": {
+    "spring": [
+      {"id": "crossorigin-annotation", "title": "@CrossOrigin with no attributes on the controller class, no CorsRegistry mapping"}
+    ],
+    "nginx": [
+      {"id": "nginx-enable-cors-org", "title": "the widely copied enable-cors.org shape: if ($request_method = 'OPTIONS') { add_header ... '*'; return 204; } plus add_header ... '*' for GET/POST, no 'always'"},
+      {"id": "nginx-reflect-creds", "credentials": true, "title": "add_header Access-Control-Allow-Origin $http_origin always + Access-Control-Allow-Credentials true (reflects any origin)"},
+      {"id": "nginx-map-allowlist", "credentials": true, "title": "map $http_origin to an allowlist (https://app.example and ~^https://.+\\.example\\.com$), add_header ... always, Vary: Origin"},
+      {"id": "nginx-no-always", "title": "add_header Access-Control-Allow-Origin https://app.example without 'always'"},
+      {"id": "nginx-inherit", "title": "server-level add_header Access-Control-Allow-Origin * always; the location adds its own X-Frame-Options header"},
+      {"id": "nginx-proxy-dup", "title": "add_header Access-Control-Allow-Origin * always in front of an app that sends Access-Control-Allow-Origin * itself"},
+      {"id": "nginx-proxy-hide", "title": "nginx-proxy-dup plus proxy_hide_header Access-Control-Allow-Origin"}
+    ]
+  },
+  "requests": [
+    {"id": "get-none", "method": "GET", "path": "/r", "headers": {}},
+    {"id": "get-app", "method": "GET", "path": "/r", "headers": {"Origin": "https://app.example"}},
+    {"id": "get-evil", "method": "GET", "path": "/r", "headers": {"Origin": "https://evil.example"}},
+    {"id": "get-null", "method": "GET", "path": "/r", "headers": {"Origin": "null"}},
+    {"id": "get-app-cookie", "method": "GET", "path": "/r", "headers": {"Origin": "https://app.example", "Cookie": "sid=1"}},
+    {"id": "get-evil-cookie", "method": "GET", "path": "/r", "headers": {"Origin": "https://evil.example", "Cookie": "sid=1"}},
+    {"id": "get-sub", "method": "GET", "path": "/r", "headers": {"Origin": "https://a.example.com"}},
+    {"id": "get-sub2", "method": "GET", "path": "/r", "headers": {"Origin": "https://a.b.example.com"}},
+    {"id": "get-suffix", "method": "GET", "path": "/r", "headers": {"Origin": "https://a.example.com.evil.net"}},
+    {"id": "get-nodot", "method": "GET", "path": "/r", "headers": {"Origin": "https://evilexample.com"}},
+    {"id": "get-http-sub", "method": "GET", "path": "/r", "headers": {"Origin": "http://a.example.com"}},
+    {"id": "post-app-json", "method": "POST", "path": "/r", "headers": {"Origin": "https://app.example", "Content-Type": "application/json"}, "body": "{}"},
+    {"id": "get-app-404", "method": "GET", "path": "/missing", "headers": {"Origin": "https://app.example"}},
+    {"id": "get-app-500", "method": "GET", "path": "/boom", "headers": {"Origin": "https://app.example"}},
+    {"id": "pf-app-put", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://app.example", "Access-Control-Request-Method": "PUT"}},
+    {"id": "pf-app-post-ct", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://app.example", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"}},
+    {"id": "pf-app-get-auth", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://app.example", "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization"}},
+    {"id": "pf-app-delete-custom", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://app.example", "Access-Control-Request-Method": "DELETE", "Access-Control-Request-Headers": "content-type,x-custom"}},
+    {"id": "pf-app-patch-lower", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://app.example", "Access-Control-Request-Method": "patch"}},
+    {"id": "pf-evil-put", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://evil.example", "Access-Control-Request-Method": "PUT"}},
+    {"id": "pf-null-put", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "null", "Access-Control-Request-Method": "PUT"}},
+    {"id": "pf-sub-put", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://a.example.com", "Access-Control-Request-Method": "PUT"}},
+    {"id": "pf-suffix-put", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://a.example.com.evil.net", "Access-Control-Request-Method": "PUT"}},
+    {"id": "pf-app-pna", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://app.example", "Access-Control-Request-Method": "GET", "Access-Control-Request-Private-Network": "true"}},
+    {"id": "pf-app-404", "method": "OPTIONS", "path": "/missing", "headers": {"Origin": "https://app.example", "Access-Control-Request-Method": "PUT"}},
+    {"id": "opt-app-noacrm", "method": "OPTIONS", "path": "/r", "headers": {"Origin": "https://app.example"}},
+    {"id": "pf-none-put", "method": "OPTIONS", "path": "/r", "headers": {"Access-Control-Request-Method": "PUT"}}
+  ],
+  "columns": ["config", "request", "status", "handler", "acao", "acac", "acam", "acah", "aceh", "acma", "acapn", "vary"],
+  "column_headers": {
+    "acao": "Access-Control-Allow-Origin",
+    "acac": "Access-Control-Allow-Credentials",
+    "acam": "Access-Control-Allow-Methods",
+    "acah": "Access-Control-Allow-Headers",
+    "aceh": "Access-Control-Expose-Headers",
+    "acma": "Access-Control-Max-Age",
+    "acapn": "Access-Control-Allow-Private-Network",
+    "vary": "Vary"
+  }
+}

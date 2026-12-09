@@ -455,6 +455,63 @@ pub fn solve_mod_window(a: &Big, m: &Big, x0: &Big, x1: &Big, lo: &Big, hi: &Big
     Some(out)
 }
 
+/// Smallest `y >= 0` with `(a*y) mod m` in `[lo, hi]` (`1 <= m`, `lo <= hi < m`),
+/// by the Euclid-like reduction with reflection: `O(log m)` steps.
+fn first_mul_in(a: &Big, m: &Big, lo: &Big, hi: &Big) -> Option<Big> {
+    if lo.is_zero() {
+        return Some(Big::zero());
+    }
+    let a = a.rem(m);
+    if a.is_zero() {
+        return None;
+    }
+    // No wrap: the first multiple of a at or above lo.
+    let (q, r) = lo.divrem(&a);
+    let y1 = if r.is_zero() { q } else { q.add_u64(1) };
+    if a.mul(&y1) <= *hi {
+        return Some(y1);
+    }
+    // Reflection: (a y) mod m in [lo, hi] (never 0) iff ((m - a) y) mod m in [m - hi, m - lo].
+    if a.shl(1) > *m {
+        return first_mul_in(&m.sub(&a), m, &m.sub(hi), &m.sub(lo));
+    }
+    // a y = lo + m k + s, 0 <= s <= hi - lo, for the least k >= 1 with
+    // (-lo - m k) mod a <= hi - lo; then y = ceil((lo + m k) / a).
+    let neg = |v: &Big| {
+        let r = v.rem(&a);
+        if r.is_zero() { r } else { a.sub(&r) }
+    };
+    let k = first_affine_in(&neg(m), &neg(lo), &a, &Big::zero(), &hi.sub(lo))?;
+    let t = lo.add(&m.mul(&k));
+    let (q, r) = t.divrem(&a);
+    Some(if r.is_zero() { q } else { q.add_u64(1) })
+}
+
+/// Smallest `y >= 0` with `(a*y + b) mod m` in `[lo, hi]` (`b < m`, `lo <= hi < m`).
+pub fn first_affine_in(a: &Big, b: &Big, m: &Big, lo: &Big, hi: &Big) -> Option<Big> {
+    if b >= lo && b <= hi {
+        return Some(Big::zero());
+    }
+    if b < lo {
+        first_mul_in(a, m, &lo.sub(b), &hi.sub(b))
+    } else {
+        first_mul_in(a, m, &lo.add(m).sub(b), &hi.add(m).sub(b))
+    }
+}
+
+/// Smallest `x` in `[x0, x1]` with `x ≡ parity (mod 2)` and `(a*x) mod m` in
+/// `[lo, hi]`, or None.
+pub fn first_mod_window_parity(a: &Big, m: &Big, x0: &Big, x1: &Big, lo: &Big, hi: &Big, parity: bool) -> Option<Big> {
+    let s0 = if x0.is_odd() == parity { x0.clone() } else { x0.add_u64(1) };
+    if s0 > *x1 {
+        return None;
+    }
+    let tmax = x1.sub(&s0).shr(1);
+    let am = a.rem(m);
+    let t = first_affine_in(&am.shl(1).rem(m), &am.mul(&s0).rem(m), m, lo, hi)?;
+    if t > tmax { None } else { Some(s0.add(&t.shl(1))) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -544,6 +601,24 @@ mod tests {
             assert_eq!(c, big(sols.len() as u64));
             let got = solve_mod_window(&big(a), &big(m), &big(x0), &big(x1), &big(lo), &big(hi), 10_000).unwrap();
             assert_eq!(got, sols.iter().map(|&v| big(v)).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn first_mod_window_parity_matches_brute_force() {
+        let mut s = 0xfeed_beef_0123_4567u64;
+        for _ in 0..20_000 {
+            let m = 1 + rng(&mut s) % 500;
+            let a = rng(&mut s) % (2 * m);
+            let lo = rng(&mut s) % m;
+            let hi = lo + rng(&mut s) % (m - lo);
+            let x0 = rng(&mut s) % 300;
+            let x1 = x0 + rng(&mut s) % 400;
+            let parity = rng(&mut s) % 2 == 1;
+            let want = (x0..=x1).find(|x| (x % 2 == 1) == parity && (a * x % m) >= lo && (a * x % m) <= hi);
+            let b = Big::from_u64;
+            let got = first_mod_window_parity(&b(a), &b(m), &b(x0), &b(x1), &b(lo), &b(hi), parity).map(|v| v.to_u64().unwrap());
+            assert_eq!(got, want, "a={a} m={m} [{lo},{hi}] x in [{x0},{x1}] parity {parity}");
         }
     }
 }

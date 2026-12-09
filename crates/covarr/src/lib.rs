@@ -13,6 +13,7 @@ pub mod coset;
 pub mod cphf;
 pub mod cyclic;
 pub mod engine;
+pub mod extend;
 pub mod gf;
 pub mod greedy;
 pub mod model;

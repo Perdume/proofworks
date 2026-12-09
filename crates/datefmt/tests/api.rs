@@ -1,0 +1,189 @@
+//! translate and lint: fixed cases, and every verified translation of the
+//! practical patterns rechecked at the corpus instants (independent of the
+//! sample set translate verifies with).
+
+use datefmt::{Dialect, Instant, Locale, Severity, Zone, check_translation, lint, lint_in, render, tokens, translate};
+
+const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
+
+fn tr(from: &str, to: &str, p: &str, locale: Locale) -> (String, bool, Vec<String>) {
+    let t = translate(Dialect::parse(from).unwrap(), Dialect::parse(to).unwrap(), p, locale).unwrap();
+    (t.pattern, t.verified, t.untranslatable.into_iter().map(|u| u.text).collect())
+}
+
+#[test]
+fn translate_cases() {
+    let en = Locale::En;
+    let ok = |from: &str, to: &str, p: &str, want: &str, locale: Locale| {
+        let (got, verified, bad) = tr(from, to, p, locale);
+        assert_eq!((got.as_str(), verified, bad.len()), (want, true, 0), "{from} -> {to} {p:?} ({locale})");
+    };
+    ok("python", "java", "%Y-%m-%d %H:%M:%S", "yyyy-MM-dd HH:mm:ss", en);
+    // glibc %z drops offset seconds like ZZZ; Python %z prints them like xxxx.
+    ok("c", "java", "%Y-%m-%dT%H:%M:%S%z", "yyyy-MM-dd'T'HH:mm:ssZZZ", en);
+    ok("python", "java", "%Y-%m-%dT%H:%M:%S%z", "yyyy-MM-dd'T'HH:mm:ssxxxx", en);
+    ok("java", "python", "yyyy-MM-dd HH:mm:ss", "%Y-%m-%d %H:%M:%S", en);
+    ok("java", "date-fns", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", en);
+    ok("java", "c", "EEE, dd MMM yyyy HH:mm:ss", "%a, %d %b %Y %H:%M:%S", en);
+    ok("java", "c", "MMMM d, yyyy h:mm a", "%B %-d, %Y %-I:%M %p", en);
+    // ISO week dates: java.time locale weeks are ISO weeks only in en-GB.
+    ok("java", "c", "YYYY-'W'ww-e", "%G-W%V-%u", Locale::EnGb);
+    ok("python", "date-fns", "%G-W%V-%u", "RRRR-'W'II-i", en);
+    ok("ruby", "python", "%Y%m%d", "%Y%m%d", en);
+    ok("c", "java", "%c", "EEE MMM ppd HH:mm:ss yyyy", en);
+
+    // No equivalent: copied as a quoted literal and reported.
+    let (p, verified, bad) = tr("python", "java", "%G-W%V-%u", en);
+    assert_eq!((p.as_str(), verified), ("'%G'-'W%V'-'%u'", false));
+    assert_eq!(bad, ["%G", "%V", "%u"]);
+    let (p, verified, bad) = tr("python", "java", "%s", en);
+    assert_eq!((p.as_str(), verified, bad.len()), ("'%s'", false, 1));
+    // Java YYYY in en (US weeks) is not ISO %G.
+    let (_, verified, bad) = tr("java", "c", "YYYY", en);
+    assert!(!verified && bad == ["YYYY"]);
+    // date-fns rejects YYYY outright.
+    assert!(translate(Dialect::DateFns, Dialect::Java, "YYYY", en).is_err());
+    // A wrong hand translation is caught by check_translation.
+    assert!(check_translation(Dialect::Java, "YYYY-MM-dd", Dialect::Python, "%Y-%m-%d", en).is_some());
+    assert!(check_translation(Dialect::Java, "yyyy-MM-dd", Dialect::Python, "%Y-%m-%d", en).is_none());
+}
+
+fn rules(d: Dialect, p: &str) -> Vec<(&'static str, Severity)> {
+    lint(d, p).into_iter().map(|f| (f.rule, f.severity)).collect()
+}
+
+fn has(d: Dialect, p: &str, rule: &str, sev: Severity) {
+    let r = rules(d, p);
+    assert!(r.contains(&(rule_static(rule), sev)), "{d} {p:?}: want {rule} {sev:?}, got {r:?}");
+}
+
+fn rule_static(r: &str) -> &'static str {
+    // Rules are 'static in the API; leak once per distinct test literal.
+    Box::leak(r.to_string().into_boxed_str())
+}
+
+fn clean(d: Dialect, p: &str, at_least: Severity) {
+    let bad: Vec<_> = lint(d, p).into_iter().filter(|f| f.severity >= at_least).collect();
+    assert!(bad.is_empty(), "{d} {p:?}: unexpected {bad:?}");
+}
+
+#[test]
+fn lint_cases() {
+    use Dialect::*;
+    use Severity::*;
+    has(Java, "YYYY-MM-dd", "week-year", High);
+    has(Icu, "YYYY-MM-dd", "week-year", High);
+    has(JavaSdf, "YYYY-MM-dd", "week-year", High);
+    has(Java, "YYYY-'W'ww", "week-year", Low);
+    has(Java, "yyyy-MM-DD", "day-of-year", High);
+    has(Java, "yyyy-mm-dd", "minute-as-month", High);
+    has(Java, "HH:MM", "month-as-minute", High);
+    has(Java, "yyyy-MM-dd hh:mm", "hour12-without-marker", Medium);
+    has(Java, "kk:mm", "hour-1-24", Medium);
+    has(Java, "yyyy-MM-dd'T'HH:mm:ss'Z'", "literal-z", High);
+    has(JavaSdf, "HH:mm:ss.SSSSSS", "sdf-millis", High);
+    has(JavaSdf, "u", "sdf-u-weekday", High);
+    has(Icu, "HH:mm:ss.SSSSSS", "fraction-zeros", Medium);
+    has(DateFns, "YYYY-MM-dd", "rejected", High);
+    has(DateFns, "yyyy-MM-DD", "rejected", High);
+    has(Java, "yy", "two-digit-year", Low);
+    has(Java, "EEE MMM", "locale-dependent", Low);
+    has(Icu, "OO", "quirk", High);
+    has(Java, "''''", "quote-escaping", Low);
+    has(Icu, "''''", "quote-escaping", Low);
+    has(Python, "%s", "epoch-wall-clock", High);
+    has(Php, "%s", "epoch-wall-clock", High);
+    has(Glibc, "%G-%m-%d", "iso-week-year", High);
+    has(Python, "%Y-W%V", "iso-week-with-calendar-year", High);
+    has(Glibc, "%G-W%V %U", "week-systems-mixed", Medium);
+    has(Glibc, "%Y-%M-%d", "minute-as-month", High);
+    has(Glibc, "%H:%m", "month-as-minute", High);
+    has(Glibc, "%I:%M", "hour12-without-marker", Medium);
+    has(Python, "%-d", "gnu-extension", Low);
+    has(Python, "%q", "unknown-conversion", High);
+
+    clean(Java, "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Low);
+    clean(Java, "uuuu-MM-dd HH:mm:ss", Low);
+    clean(Icu, "yyyy-MM-dd HH:mm:ss.SSS", Low);
+    clean(DateFns, "yyyy-MM-dd'T'HH:mm:ss.SSSxxx", Low);
+    clean(JavaSdf, "yyyy-MM-dd HH:mm:ss.SSS", Low);
+    clean(Glibc, "%Y-%m-%dT%H:%M:%S%z", Low);
+    clean(Python, "%G-W%V-%u", Low);
+    clean(Java, "h:mm a", Medium);
+    clean(Glibc, "%I:%M %p", Medium);
+    clean(Ruby, "%s %-d", Low);
+
+    // Findings are sorted by position and carry the token's byte range.
+    let f = lint(Java, "yyyy-mm-DD");
+    assert_eq!(f.iter().map(|f| (f.start, f.end)).collect::<Vec<_>>(), [(5, 7), (8, 10)]);
+    // The week-year example follows the locale.
+    let gb = lint_in(Java, "YYYY-MM-dd", Locale::EnGb);
+    assert!(gb[0].message.contains("prints 2026"), "{gb:?}");
+}
+
+#[test]
+fn tokens_cases() {
+    let t = tokens(Dialect::Java, "yyyy-MM-dd'T'HH").unwrap();
+    let texts: Vec<&str> = t.iter().map(|t| t.text.as_str()).collect();
+    assert_eq!(texts, ["yyyy", "-", "MM", "-", "dd", "'T'", "HH"]);
+    assert!(tokens(Dialect::Java, "yyyy-MM-dd'T").is_err());
+    assert!(tokens(Dialect::Java, "q{").is_err());
+    assert!(tokens(Dialect::Glibc, "%Y %q").is_ok());
+}
+
+fn contexts(file: &str) -> Vec<(Instant, Zone)> {
+    let text = std::fs::read_to_string(format!("{DATA}/{file}")).unwrap();
+    text.lines()
+        .filter(|l| !l.is_empty())
+        .map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            (Instant::new(f[1].parse().unwrap(), f[2].parse().unwrap()), Zone::builtin(f[3]).unwrap())
+        })
+        .collect()
+}
+
+/// Every practical pattern (the sweep set) to every other dialect of both
+/// families in every locale: a translation reported verified must print the
+/// same text as its source at all 1,580 corpus instants.
+#[test]
+fn translations_hold_at_corpus_instants() {
+    let mut at = contexts("contexts.tsv");
+    at.extend(contexts("sweep-contexts.tsv"));
+    let mut patterns: Vec<(Dialect, String)> = Vec::new();
+    for (file, ds) in [
+        ("patterns-sweep-ldml.txt", &[Dialect::Java, Dialect::JavaSdf, Dialect::Icu, Dialect::DateFns][..]),
+        ("patterns-sweep-strftime.txt", &[Dialect::Glibc, Dialect::Python, Dialect::Ruby, Dialect::Php][..]),
+    ] {
+        let text = std::fs::read_to_string(format!("{DATA}/{file}")).unwrap();
+        for p in text.lines().filter(|l| !l.is_empty()) {
+            for d in ds {
+                patterns.push((*d, p.to_string()));
+            }
+        }
+    }
+    let (mut pairs, mut verified, mut partial) = (0, 0, 0);
+    for (from, p) in &patterns {
+        for to in Dialect::ALL.into_iter().filter(|d| d != from) {
+            for locale in Locale::ALL {
+                let Ok(t) = translate(*from, to, p, locale) else { continue };
+                pairs += 1;
+                if !t.untranslatable.is_empty() {
+                    partial += 1;
+                    assert!(!t.verified);
+                    continue;
+                }
+                if !t.verified {
+                    continue;
+                }
+                verified += 1;
+                for (i, z) in &at {
+                    let a = render(*from, p, *i, z, locale);
+                    let b = render(to, &t.pattern, *i, z, locale);
+                    assert_eq!(a, b, "{from} {p:?} -> {to} {:?} ({locale}) at {} in {}", t.pattern, i.to_rfc3339(), z.id());
+                }
+            }
+        }
+    }
+    println!("translate: {pairs} pairs, {verified} verified and rechecked at {} instants, {partial} with untranslatable tokens", at.len());
+    assert!(verified > 200, "only {verified} verified translations");
+}

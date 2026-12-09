@@ -1399,3 +1399,84 @@ backend is not `gnutls`, and `schannel` off Windows.
 `tests/ssl.rs` holds both releases' records to this: each file git died
 on, in the TLS library's words quoted by `path_key`, each rescue, the
 backends each release took, and lint's finding for every backend row.
+
+## 29. `http.proxySSLCAInfo = ~/proxy-ca.pem` never works: the proxy's files are not pathnames
+
+git's documentation calls `http.proxySSLCAInfo`, `http.proxySSLCert` and
+`http.proxySSLKey` pathnames, and says a pathname value gets `~/`,
+`~user/` and `%(prefix)/` expanded and honors `:(optional)`. git's
+`http.c` reads these three with `git_config_string`, not
+`git_config_pathname`, and libcurl gets the value as written. The server's
+files (`http.sslCAInfo`, `sslCert`, `sslKey`), `http.pinnedPubkey` and
+`http.cookieFile` are real pathnames.
+
+`research/gitconfig/ssl/probe.py` puts two HTTPS proxies (CONNECT only)
+in front of the server; the second asks for a client certificate. It ran
+on git 2.43 (GnuTLS) and 2.52.0 (OpenSSL), 72 configurations in all.
+
+- **`~/` is not expanded at the proxy's files.** With `ca.pem` in `$HOME`,
+  `proxySSLCAInfo = ~/ca.pem` dies like a missing file: "Problem with the
+  SSL CA cert (path? access rights?)" (GnuTLS) or "error setting
+  certificate file: ~/ca.pem" (OpenSSL, naming the literal `~`). The
+  same value at `http.sslCAInfo` works. `proxySSLCert = ~/client.pem` and
+  `proxySSLKey = ~/client.key` fail the same way. `:(optional)` is taken
+  for part of the path on 2.52.0 too. Absolute paths work, and so do
+  `GIT_PROXY_SSL_CAINFO`, `GIT_PROXY_SSL_CERT` and `GIT_PROXY_SSL_KEY`.
+- **The proxy's files are read whether or not the proxy asks.** A missing
+  `proxySSLCert` dies even when the proxy requests no certificate. A key
+  without a certificate is never read. `http.sslVerify = false` does not
+  save a missing proxy CA file.
+- **`http.pinnedPubkey`:** a file (`~/` expanded) or `sha256//` hashes.
+  A file that does not exist fails exactly like the wrong key: "unable to
+  access '...' with http.pinnedPubkey configuration: SSL: public key does
+  not match pinned public key". This happens on every HTTPS operation,
+  with `http.sslVerify = false` too. git 2.52.0 skips a missing
+  `:(optional)` file.
+- **`http.cookieFile`** (Gerrit's `~/.gitcookies`): a file that does not
+  exist, or a directory, is ignored without a word, with or without
+  `http.saveCookies`. The requests go out with no cookie, and the server
+  then refuses the push or fetch as unauthenticated.
+
+`lint` reports `~`, `%(prefix)/` and `:(optional)` at the proxy's three
+keys as `LiteralPath` (Breaks). `lint::PathKey` has a `literal` flag for
+them, and `OptionalPath` is not reported there. `lint::path_key` now also
+holds `http.pinnedPubkey` (dies) and `http.cookieFile` (ignored), also as
+`http.<url>.*`.
+
+`doctor` reports such files that name nothing (`MissingPath`,
+`IgnoredPath`). It reports the proxy's files only when an HTTPS proxy is
+configured (`http.proxy`, `remote.<name>.proxy` or the environment), and
+skips them where a `GIT_PROXY_SSL_*` variable takes precedence. It skips
+`sha256//` pins and `cookieFile = -`.
+
+`tests/ssl.rs` holds both releases' records to this.
+
+## 30. `init.defaultBranch = foo bar` stops `git init`, and every `git clone` on git 2.43
+
+`init.defaultBranch` names the branch a new repository starts on. git
+checks it with `check_refname_format("refs/heads/<name>")` whenever it
+needs a default branch, and dies on a name that fails: "fatal: invalid
+branch name: init.defaultBranch = foo bar".
+`research/gitconfig/defaultbranch/probe.py` set 29 values in a global
+config and ran eight commands on git 2.43 and 2.52.0.
+
+- **19 values are refused:** an empty value, a blank (`foo bar`, or
+  `"x "` with a trailing blank in quotes), `..`, a trailing `/` or `.`,
+  `.lock`, a leading `/` or `.`, `//`, a component starting with `.`,
+  `@{`, and `~ ^ : ? * [ \`.
+- **What dies:** `git init` and `git var GIT_DEFAULT_BRANCH` on both
+  releases. On git 2.43, `git clone` dies too, of a repository with
+  commits as much as of an empty one: a broken `~/.gitconfig` stops every
+  clone. git 2.52.0 clones without reading the name. `git init -b main`
+  works on both, and `git status` and `git fetch` in an existing
+  repository never read the key.
+- **Names git takes that `git branch` refuses:** `HEAD` and `-x` pass
+  `check_refname_format`, so `git init` starts on a branch called `HEAD`
+  or `-x`, which `git branch` and `git switch -c` would not create. After
+  the first commit on `HEAD`, git warns "refname 'HEAD' is ambiguous" in
+  every command that reads it. A value with `;` in quotes is a branch
+  name too. Unquoted, `;` starts a comment.
+
+`lint` reports a refused name as `BadValue`. The CLI quotes git's message
+and names `git init -b NAME` as the way around it.
+`tests/defaultbranch.rs` holds both records to it.

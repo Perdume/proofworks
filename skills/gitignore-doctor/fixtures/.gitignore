@@ -1,0 +1,15 @@
+# dependencies and build output
+node_modules/
+build/
+!build/keep.txt
+
+# local settings
+.env
+config/local.json
+
+# scratch files
+*.tmp	
+
+# logs: keep the folder, not the logs
+logs/*
+!logs/.gitkeep

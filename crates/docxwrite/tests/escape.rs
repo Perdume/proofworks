@@ -133,4 +133,12 @@ fn link_targets_are_uris() {
     assert_eq!(text::link_suffix("메일", "mailto:a@b.kr"), Some(" (a@b.kr)".into()));
     assert_eq!(text::link_suffix(" a@b.kr ", "mailto:a@b.kr"), None);
     assert_eq!(text::link_suffix("x", "#a"), None);
+    // the text is the address without its scheme or trailing slash
+    assert_eq!(text::link_suffix("www.a.kr", "http://www.a.kr"), None);
+    assert_eq!(text::link_suffix(" www.a.kr/ ", "HTTPS://www.a.kr"), None);
+    assert_eq!(text::link_suffix("http://www.a.kr", "http://www.a.kr/"), None);
+    assert_eq!(text::link_suffix("a.kr", "ftp://a.kr"), Some(" (ftp://a.kr)".into()));
+    assert_eq!(text::link_suffix("www.a.kr", "http://www.a.kr/x"), Some(" (http://www.a.kr/x)".into()));
+    assert_eq!(text::link_suffix("", "http://"), Some(" (http://)".into()));
+    assert_eq!(text::link_suffix("/", "http:///"), Some(" (http:///)".into()));
 }

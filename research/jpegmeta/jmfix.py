@@ -1,7 +1,9 @@
 """Helpers shared by make_fixtures.py and the live oracles: a TIFF/EXIF writer,
 JPEG marker surgery, deterministic pictures, and what Pillow reads from a file."""
+import datetime
 import io
 import random
+import re
 import struct
 
 from PIL import Image, ImageCms
@@ -169,6 +171,51 @@ SRGB[24:36] = struct.pack(">6H", 2026, 12, 9, 0, 0, 0)
 SRGB[84:100] = bytes(16)
 SRGB = bytes(SRGB)
 
+_DT = re.compile(r"(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2}) *$")
+_OFF = re.compile(r"\s*([+-])(\d{2}):(\d{2})\s*$")
+_SUB = re.compile(r"\s*(\d+)\s*$")
+
+
+def _text(v):
+    if v is None:
+        return None
+    if isinstance(v, bytes):
+        v = v.decode("latin-1")
+    return str(v).split("\0", 1)[0]
+
+
+def taken(ex):
+    """(iso, tag name, subsec ms) by the rule jpegmeta documents, computed from Pillow's EXIF."""
+    e = ex.get_ifd(0x8769)
+    for dt, off, sub, name in (
+        (0x9003, 0x9011, 0x9291, "DateTimeOriginal"),
+        (0x9004, 0x9012, 0x9292, "DateTimeDigitized"),
+        (0x0132, 0x9010, 0x9290, "DateTime"),
+    ):
+        dirs = (ex, e) if dt == 0x0132 else (e, ex)
+        v = _text(next((d[dt] for d in dirs if dt in d), None))
+        m = _DT.match(v or "")
+        if not m:
+            continue
+        try:
+            t = datetime.datetime(*map(int, m.groups()))
+        except ValueError:
+            continue
+        iso = t.strftime("%Y-%m-%dT%H:%M:%S") if t.year >= 1000 else "%04d" % t.year + t.strftime("-%m-%dT%H:%M:%S")
+        o = _OFF.match(_text(next((d[off] for d in (e, ex) if off in d), None)) or "")
+        if o and int(o.group(2)) <= 23 and int(o.group(3)) <= 59:
+            iso += "%s%s:%s" % o.groups()
+        s = _SUB.match(_text(next((d[sub] for d in (e, ex) if sub in d), None)) or "")
+        return iso, name, int((s.group(1) + "000")[:3]) if s else None
+    return None, None, None
+
+
+def name_of(ex, tag):
+    v = _text(ex.get(tag))
+    v = v.strip() if v is not None else None
+    return v or None
+
+
 def pillow_facts(path):
     im = Image.open(path)
     im.load()
@@ -190,6 +237,12 @@ def pillow_facts(path):
             lo = -lo
         lat, lon = "%.9f" % la, "%.9f" % lo
     dx, dy = ("%.4f" % float(dpi[0]), "%.4f" % float(dpi[1])) if dpi else ("-", "-")
-    return fmt, im.width, im.height, o if o is not None else "-", dx, dy, int(has), lat, lon
+    iso, tag, ms = taken(ex)
+    return dict(
+        format=fmt, width=im.width, height=im.height, orientation=o if o is not None else "-", dpi_x=dx, dpi_y=dy,
+        exif_gps=int(has), lat=lat, lon=lon, taken=iso or "-", taken_tag=tag or "-",
+        subsec_ms="-" if ms is None else ms, make=name_of(ex, 0x010F) or "-", model=name_of(ex, 0x0110) or "-",
+    )
 
 
+COLUMNS = ["format", "width", "height", "orientation", "dpi_x", "dpi_y", "exif_gps", "expect_gps", "lat", "lon", "taken", "taken_tag", "subsec_ms", "make", "model"]
