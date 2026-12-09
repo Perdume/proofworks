@@ -6,13 +6,6 @@ a=b; ; c=d
 sid=1; a=x y
 # F2b a UTF-8 value: Go and Python drop the cookie
 sid=1; c=\xc3\xa9
-# F3 quoted value swallows the next cookies (cookie sandwich)
-a="x; sid=secret; b=y"; c=1
-$Version=1; a="x; sid=secret; b=y"
-# F4 Unicode space before a prefix: a __Host- name the browser never checked
-__Host-sid=real; \xe2\x80\x80__Host-sid=evil
-\xe2\x80\x80__Host-sid=evil; __Host-sid=real
-__Host-sid=real; \xa0__Host-sid=evil
 # F5 duplicate names: first wins or last wins
 sid=from-longest-path; sid=from-shorter-path
 # F6 one invalid UTF-8 byte loses the whole header in the Rust cookie crate

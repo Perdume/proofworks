@@ -8,10 +8,9 @@ browser's serialization, `__Host-` and `__Secure-` prefix enforcement, and a det
 The `Cookie` header has a grammar for servers (§4.1.1) but no parsing algorithm, and server
 stacks read it in incompatible ways. The same header can hide a cookie from one stack
 (Python's `http.cookies` stops at `a=b; ; c=d` and drops every cookie when one value holds a
-space), swallow cookies into a quoted value (Python, Werkzeug), hand the application a
-`__Host-` cookie the browser never checked (the Rust `cookie` crate trims Unicode white
-space), or pick another cookie of the same name (first wins in Go, Express, Rack, PHP; last
-in Python, Django). [FINDINGS.md](FINDINGS.md) has the reproducers, run against the real
+space), change a value on the way (Rack decodes `+` and `%XX`, PHP renames `a.b` to `a_b`),
+or pick another cookie of the same name (first wins in Go, Express, Rack, PHP; last in
+Python, Django). [FINDINGS.md](FINDINGS.md) has the reproducers, run against the real
 parsers. When a request crosses a WAF, a proxy and an application, or two services, those
 differences decide which cookie each layer acts on.
 
@@ -39,7 +38,7 @@ builds for `wasm32-unknown-unknown`.
 ```
 cookieguard audit 'sid=abc; theme=dark'                 # pieces and findings; exit 1 on findings
 cookieguard desync 'a=b; ; c=d'                         # what each of 10 stacks sees
-cookieguard desync -x '__Host-sid=real; \xe2\x80\x80__Host-sid=evil'
+cookieguard desync 'sid=one; sid=two'
 cookieguard check https://example.com/app '__Host-sid=1; Secure; Path=/app'
 cookieguard lint 'sid=1; Path=/; Secure; HttpOnly; SameSite=Lax'
 ```

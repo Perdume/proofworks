@@ -16,9 +16,10 @@ fn cli() {
     assert_eq!(code, 1);
     assert!(out.contains("difference: python on c: cookie hidden"), "{out}");
 
-    let (code, out) = run(&["desync", "-x", "__Host-sid=real; \\xe2\\x80\\x80__Host-sid=evil"]);
+    let (code, out) = run(&["desync", "-x", "sid=one; sid=\\x74wo"]);
     assert_eq!(code, 1);
-    assert!(out.contains("rust-cookie      __Host-sid=evil"), "{out}");
+    assert!(out.contains("python           sid=two"), "{out}");
+    assert!(out.contains("go               sid=one"), "{out}");
 
     let (code, out) = run(&["check", "https://example.com/app/x", "__Host-sid=1; Secure; Path=/app"]);
     assert_eq!(code, 1);
