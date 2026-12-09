@@ -2,6 +2,10 @@
 use std::io::Write;
 use std::process::ExitCode;
 
+#[rustfmt::skip]
+#[path = "../cli_std.rs"]
+mod cli;
+
 use wdiff::{Class, Kind, Options, TokenKind, diff, json, tokens};
 
 const USAGE: &str = "\
@@ -10,6 +14,7 @@ wdiff: compare two versions of a Korean document (UTF-8 text)
 usage:
   wdiff OLD NEW          the changes, one per line: line, what changed, old → new
   wdiff tokens FILE      the tokens of FILE, one per line (to check the tokenizer)
+  FILE may be - for standard input; -- ends the options.
 
 options:
   --json                 machine-readable output: byte and UTF-16 offsets, classes, parts
@@ -21,8 +26,10 @@ options:
                          (text copied out of a PDF)
   --no-moves             a moved paragraph is a deletion and an insertion
   --no-chars             no character detail in --json
+  -h, --help             this help
+  -V, --version          the version
 
-exit status: 0 = no change, 1 = changes, 2 = trouble
+exit status: 0 = no change, 1 = changes, 2 = usage error or unreadable file
 ";
 
 struct Args {
@@ -43,8 +50,13 @@ fn parse(argv: &[String]) -> Result<Args, String> {
         key_terms: false,
         opts: Options::default(),
     };
-    for (i, s) in argv.iter().enumerate() {
+    let mut it = argv.iter().enumerate();
+    while let Some((i, s)) = it.next() {
         match s.as_str() {
+            "--" => {
+                a.files.extend(it.by_ref().map(|(_, s)| s.clone()));
+                break;
+            }
             "tokens" if i == 0 => a.tokens = true,
             "--json" => a.json = true,
             "--summary" => a.summary = true,
@@ -54,13 +66,15 @@ fn parse(argv: &[String]) -> Result<Args, String> {
             "--ignore-line-breaks" => a.opts.ignore_line_breaks = true,
             "--no-moves" => a.opts.moves = false,
             "--no-chars" => a.opts.chars = false,
-            "-h" | "--help" => return Err(String::new()),
-            s if s.starts_with("--") => return Err(format!("unknown option {s}")),
+            s if s.starts_with("--") => return Err(format!("unknown option '{s}'")),
             _ => a.files.push(s.clone()),
         }
     }
     let want = if a.tokens { 1 } else { 2 };
     if a.files.len() != want {
+        if a.files.is_empty() {
+            return Err(String::new());
+        }
         return Err(format!("expected {want} file(s), got {}", a.files.len()));
     }
     Ok(a)
@@ -68,6 +82,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
 
 fn read(path: &str) -> Result<String, String> {
     let bytes = if path == "-" {
+        cli::stdin_or_usage(USAGE);
         let mut v = Vec::new();
         std::io::Read::read_to_end(&mut std::io::stdin(), &mut v).map_err(|e| format!("{path}: {e}"))?;
         v
@@ -238,16 +253,16 @@ fn run(args: Args) -> Result<bool, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let args = match parse(&argv) {
         Ok(a) => a,
-        Err(e) => {
-            if !e.is_empty() {
-                eprintln!("wdiff: {e}\n");
-            }
+        // No file named: the usage, as for a bare command on a terminal.
+        Err(e) if e.is_empty() => {
             eprint!("{USAGE}");
             return ExitCode::from(2);
         }
+        Err(e) => cli::usage_error(e),
     };
     match run(args) {
         Ok(false) => ExitCode::SUCCESS,

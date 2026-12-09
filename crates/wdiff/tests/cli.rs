@@ -70,7 +70,16 @@ fn cli() {
 
     let o = exe().args(["--bogus", &pa, &pb]).output().unwrap();
     assert_eq!(o.status.code(), Some(2));
+    assert!(o.stdout.is_empty() && String::from_utf8_lossy(&o.stderr).contains("Try 'wdiff --help'."));
+    let o = exe().args(["--version"]).output().unwrap();
+    assert_eq!(String::from_utf8(o.stdout).unwrap(), format!("wdiff {}\n", env!("CARGO_PKG_VERSION")));
+    let o = exe().args([&pa, "--help"]).output().unwrap();
+    assert!(o.status.code() == Some(0) && String::from_utf8(o.stdout).unwrap().starts_with("wdiff: "));
+    let o = exe().args(["--json", "--", &pa, &pb]).output().unwrap();
+    assert_eq!(o.status.code(), Some(1));
     let o = exe().args([&pa, "/nonexistent/file"]).output().unwrap();
     assert_eq!(o.status.code(), Some(2));
-    println!("cli: output, --exact, --json, --key-terms --summary, tokens, exit status 0/1/2 ok");
+    println!(
+        "cli: output, --exact, --json, --key-terms --summary, tokens, --help, --version, --, exit status 0/1/2 ok"
+    );
 }

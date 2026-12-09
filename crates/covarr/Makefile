@@ -8,9 +8,9 @@ BIN := ../../target/release/covarr
 CERTS := $(sort $(wildcard catalog/*/*.ca))
 DET := $(or $(TMPDIR),/tmp)/covarr-det
 
-.PHONY: verify verify-full build wasm no-unsafe test catalog bench-gate records determinism reach32 bench lean-sync
+.PHONY: verify verify-full build wasm no-unsafe test catalog bench-gate records determinism reach32 cphf bench lean-sync
 
-verify: build no-unsafe wasm test catalog bench-gate records determinism reach32 lean-sync
+verify: build no-unsafe wasm test catalog bench-gate records determinism reach32 cphf lean-sync
 	@echo "covarr: all quick gates passed"
 
 build:
@@ -69,3 +69,13 @@ reach32: build
 verify-full: verify bench
 bench: build
 	bash ../../research/covarr/bench/run_bench.sh
+
+# Gate 9: a covering perfect hash family gives a large-k array in a fraction
+# of a second: CA(485; 3, 60, 5) from a CPHF(4; 60, 5, 3) in Sherwood's
+# affine form, checked by both verifiers.
+cphf: build
+	@$(BIN) cphf 3 60 5 4 --quiet -o $(DET)-cphf.ca
+	@grep -qx 'ca 485 3 60 5' $(DET)-cphf.ca || (echo "covarr cphf 3 60 5 4 did not give 485 rows" && false)
+	@$(BIN) verify $(DET)-cphf.ca > /dev/null || (echo "CA(485;3,60,5) fails the Rust verifier" && false)
+	@$(PY) tools/verify_ca.py $(DET)-cphf.ca > /dev/null || (echo "CA(485;3,60,5) fails the Python verifier" && false)
+	@echo "gate: CA(485;3,60,5) from a CPHF(4;60,5,3), verified by the Rust and the Python checker"

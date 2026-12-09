@@ -143,7 +143,7 @@ wdiff tokens FILE      the tokens of FILE
 --no-moves, --no-chars
 ```
 
-Exit status 0 when nothing changed, 1 when something did, 2 on trouble.
+Exit status 0 when nothing changed, 1 when something did, 2 on a usage error or an unreadable file. `-h`, `--help`, `-V`, `--version` and `--` follow the repository's [command-line conventions](../../CLI.md).
 
 ## Limits
 
