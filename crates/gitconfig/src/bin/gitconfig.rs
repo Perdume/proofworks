@@ -24,6 +24,11 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    like git config -f FILE --get-urlmatch:
                                    the http.<url>.* (or any section) entry
                                    that matches URL best, git's ranking
+  remote-url [--push] FILE NAME    the URLs git uses for the remote NAME
+                                   (git remote get-url [--push] --all), or
+                                   for NAME as a URL (git ls-remote
+                                   --get-url): url.<base>.insteadOf and
+                                   pushInsteadOf applied as git does
   set FILE KEY VALUE               like git config -f FILE KEY VALUE
   add FILE KEY VALUE               like git config -f FILE --add KEY VALUE
   replace-all FILE KEY VALUE [--fixed-value V]
@@ -202,6 +207,54 @@ fn typed_death(bad: Bad, line: usize, path: &str) -> ExitCode {
             )
         }
     }
+}
+
+/// `remote-url`: the URLs of a remote, or a URL rewritten for fetching.
+fn remote_url(path: &str, name: &str, push: bool, dialect: Dialect) -> ExitCode {
+    use gitconfig::remote::{EmptyUrl, fetch_url, remote};
+    let input = match read(path) {
+        Ok(b) => b.unwrap_or_default(),
+        Err(c) => return c,
+    };
+    let cfg = match gitconfig::parse_with(&input, dialect) {
+        Ok(c) => c,
+        Err(e) => {
+            return die(
+                &format!("fatal: bad config line {} in file {path}", e.line()),
+                128,
+            );
+        }
+    };
+    let empty = match dialect {
+        Dialect::Git244 => EmptyUrl::Kept,
+        _ => EmptyUrl::Resets,
+    };
+    let missing = |m: gitconfig::remote::MissingValue| {
+        die(
+            &format!(
+                "error: missing value for '{}'",
+                String::from_utf8_lossy(&m.key)
+            ),
+            128,
+        )
+    };
+    let urls = match remote(&cfg, name.as_bytes(), empty) {
+        Ok(Some(r)) if push => r.push_urls,
+        Ok(Some(r)) => r.urls,
+        Ok(None) => match fetch_url(&cfg, name.as_bytes(), empty) {
+            Ok(Some(u)) => vec![u],
+            Ok(None) => return die(&format!("fatal: bad repository '{name}'"), 128),
+            Err(m) => return missing(m),
+        },
+        Err(m) => return missing(m),
+    };
+    let mut out = std::io::stdout().lock();
+    for u in urls {
+        let _ = out.write_all(&u);
+        let _ = out.write_all(b"\n");
+    }
+    let _ = out.flush();
+    ExitCode::SUCCESS
 }
 
 fn get_urlmatch(
@@ -440,6 +493,13 @@ fn main() -> ExitCode {
                 let _ = stdout.write_all(line);
             }
             ExitCode::SUCCESS
+        }
+        "remote-url" => {
+            let push = take_flag(&mut args, "--push");
+            let [path, name] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            remote_url(path, name, push, dialect)
         }
         "get-urlmatch" => {
             let ty = take_opt(&mut args, "--type");
@@ -686,6 +746,45 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             ),
             None => summary.to_string(),
         },
+        lint::Hazard::RewritesEveryUrl => {
+            match at_line().find_map(|e| Some((e.subsection()?, e.name()))) {
+                Some((base, name)) => {
+                    let (kind, verb) = match name {
+                        b"insteadof" => ("insteadOf", "fetches https://example.com/r from"),
+                        _ => ("pushInsteadOf", "pushes https://example.com/r to"),
+                    };
+                    format!(
+                        "empty {kind} matches every URL: git {verb} '{}https://example.com/r' \
+                     unless a longer prefix matches",
+                        String::from_utf8_lossy(base)
+                    )
+                }
+                None => summary.to_string(),
+            }
+        }
+        lint::Hazard::ShadowedInsteadOf => {
+            let winner = cfg.and_then(|c| {
+                let all = c.entries();
+                gitconfig::remote::shadowed_rules(all)
+                    .into_iter()
+                    .find(|&(s, _)| start(&all[s]) == f.line)
+                    .map(|(_, w)| &all[w])
+            });
+            match winner {
+                Some(w) => format!(
+                    "url.{}.{} on line {} has the same prefix and git met that base first: git \
+                     never uses this rule",
+                    String::from_utf8_lossy(w.subsection().unwrap_or_default()),
+                    if w.name() == b"insteadof" {
+                        "insteadOf"
+                    } else {
+                        "pushInsteadOf"
+                    },
+                    start(w)
+                ),
+                None => summary.to_string(),
+            }
+        }
         lint::Hazard::ValuelessCrash => {
             match at_line().find_map(|e| lint::valueless_crash(e.key())) {
                 Some(c) => valueless_crash_text(c),
@@ -981,6 +1080,34 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 place.describe()
             ),
         ));
+    }
+    // insteadOf rules that a rule in another file shadows (lint reports
+    // those within one file).
+    {
+        let locs: Vec<include::Located<'_>> = loaded.entries().collect();
+        let entries: Vec<gitconfig::Entry> = locs.iter().map(|l| l.entry.clone()).collect();
+        for (s, w) in gitconfig::remote::shadowed_rules(&entries) {
+            let (shadowed, winner) = (&locs[s], &locs[w]);
+            if shadowed.path == winner.path {
+                continue;
+            }
+            path_notes.push((
+                shadowed.path.to_vec(),
+                shadowed.entry.span().start,
+                format!(
+                    "ShadowedInsteadOf: url.{}.{} in {}:{} has the same prefix and git meets \
+                     that base first: git never uses this rule",
+                    String::from_utf8_lossy(winner.entry.subsection().unwrap_or_default()),
+                    if winner.entry.name() == b"insteadof" {
+                        "insteadOf"
+                    } else {
+                        "pushInsteadOf"
+                    },
+                    String::from_utf8_lossy(winner.path),
+                    winner.entry.line()
+                ),
+            ));
+        }
     }
     // Commands that are not installed: only the value git uses (the last
     // one), unless an environment variable takes precedence.

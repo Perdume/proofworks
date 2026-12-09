@@ -144,6 +144,15 @@ It also parses `remote.<name>.fetch` and `.push` as git does (FINDINGS.md
 stops `git status`, `branch`, `fetch` and `push`, and the CLI offers
 `+refs/heads/*:refs/remotes/origin/*` (`lint::suggest_refspec`).
 
+`gitconfig::remote` computes a remote's fetch and push URLs as git does,
+`url.<base>.insteadOf` and `pushInsteadOf` included (the longest prefix
+wins; equal prefixes go to the base git met first), matching git 2.43 and
+2.52.0 on 20,000 random cases each (FINDINGS.md §19); the CLI's
+`remote-url` prints them. `lint` reports an empty `insteadOf`, which
+rewrites every URL (`RewritesEveryUrl`), and a rule git never applies
+because an earlier base has the same prefix (`ShadowedInsteadOf`: a
+repository cannot take back a global `insteadOf` that way).
+
 A line with no `=` is `true` to git, but 21 keys crash git 2.52.0 when
 they have no value, and 106 crash git 2.43 (FINDINGS.md §17, measured
 over 1,173 keys and 52 commands). A bare `tagOpt` or `followRemoteHEAD`

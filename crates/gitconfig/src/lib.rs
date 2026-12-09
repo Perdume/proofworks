@@ -58,6 +58,7 @@ pub mod include;
 mod key;
 pub mod lint;
 mod parse;
+pub mod remote;
 pub mod urlmatch;
 pub mod value;
 pub mod wildmatch;

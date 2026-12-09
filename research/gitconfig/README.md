@@ -84,6 +84,11 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `GIT_CONFIG_COUNT`) with a command that shows whether git used it;
   `crates/gitconfig/tests/scopes.rs` holds `lint::scoped_key` to it.
   FINDINGS.md §18.
+- `insteadof/probe.py` → `insteadof-git-*.tsv`: 20,000 random cases of
+  `url.<base>.insteadOf` / `pushInsteadOf` rules and a remote's `url` and
+  `pushurl` lines, with what `git remote get-url [--push] --all` and
+  `git ls-remote --get-url` print; `crates/gitconfig/tests/insteadof.rs`
+  holds `gitconfig::remote` to it. FINDINGS.md §19.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.

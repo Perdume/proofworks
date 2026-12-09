@@ -781,3 +781,39 @@ fn keys_in_the_wrong_file() {
     );
     assert_eq!(code, 1);
 }
+
+#[test]
+fn insteadof_rules() {
+    let s = Scenario {
+        name: "insteadof",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[url \"git@github.com:\"]\n\tinsteadOf = https://github.com/\n\
+                 [url \"git@gitlab.com:\"]\n\tpushInsteadOf =\n",
+            ),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[url \"https://github.com/\"]\n\tinsteadOf = https://github.com/\n\
+                 [remote \"origin\"]\n\turl = https://github.com/o/r\n",
+            ),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:4: RewritesEveryUrl: empty pushInsteadOf matches every URL: git \
+         pushes https://example.com/r to 'git@gitlab.com:https://example.com/r' unless a longer \
+         prefix matches\n\
+         {root}/repo/.git/config:2: ShadowedInsteadOf: url.git@github.com:.insteadOf in \
+         {root}/home/.gitconfig:2 has the same prefix and git meets that base first: git never \
+         uses this rule\n"
+    );
+    assert_eq!(code, 1);
+}

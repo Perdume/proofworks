@@ -1,6 +1,6 @@
 # GAPS.md: 기존 크레이트·난제 결과 감사 (2026-12-09)
 
-저장소의 55개 크레이트, 난제 결과(covarr·sortnet·medianet·tarsync·fastdate·floatproof),
+저장소의 55개 크레이트(감사 중에 병합된 cookieguard는 제외), 난제 결과(covarr·sortnet·medianet·tarsync·fastdate·floatproof),
 `research/`, `CANDIDATES*.md`, `PROGRESS.md`를 점검해 남은 빈틈을 영향 순으로 정리했다.
 각 항목의 상태는 아래 셋 중 하나다.
 
@@ -32,7 +32,7 @@
 | 10 | G10 | tarsync의 건전성은 "테스트된 주장이지 증명이 아니다"(README). Phase 0의 형식 술어·유계 검증 약속이 남아 있다 | 난제 축 | 스레드 (낮은 우선순위) |
 | 11 | G11 | README 없는 크레이트 6개(fnv, shlex, qprint, mimeword, uucode, k8squantity-ffi) | 문서 | 수정됨 |
 | 12 | G12 | 루트 README가 "Phase 0 후보 발굴 중" 상태로 크레이트 목록·설치법이 없었다 | 저장소 첫 화면 | 수정됨 |
-| 13 | G13 | PROGRESS.md 상태가 낡음(idnaguard·b64strict 미구현 표기, cookieguard "요청됨") | 문서 정확성 | 수정됨 |
+| 13 | G13 | PROGRESS.md 상태가 낡음(idnaguard·b64strict가 미구현으로 표기) | 문서 정확성 | 수정됨 |
 | 14 | G14 | wasm32 타깃이 없으면 54개 게이트가 `can't find crate for core`로 불친절하게 실패 | 재현성 | 수정됨 (`make toolchain` 선행 검사) |
 | 15 | G15 | 루트에 CANDIDATES 보고서 50개가 흩어져 있다 | 저장소 탐색성 | 보류 (다른 스레드가 쓰는 중이라 이동 시 충돌) |
 
