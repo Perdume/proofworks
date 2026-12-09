@@ -1,7 +1,7 @@
 [package]
 name = "textmeasure"
 version = "0.1.0"
-description = "Zero-dependency no_std text length engine: UTF-8 bytes, UTF-16 units (JS .length, HTML maxlength), code points (Python len), extended grapheme clusters (UAX #29, Unicode 17, 100% of GraphemeBreakTest and Intl.Segmenter), terminal width (wcwidth), invisible and bidi characters"
+description = "Zero-dependency no_std text length engine: UTF-8 bytes, UTF-16 units (JS .length, HTML maxlength), code points (Python len), extended grapheme clusters (UAX #29, Unicode 17, 100% of GraphemeBreakTest and Intl.Segmenter), terminal width (wcwidth), invisible and bidi characters; platform lengths: X weighted length (twitter-text 3.1.0), SMS segments, CP949/EUC-KR bytes, database VARCHAR(n) (MySQL, PostgreSQL, SQL Server, Oracle)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -16,7 +16,12 @@ default = ["std"]
 # `std` adds std::error::Error impls and the command line tool.
 std = []
 
+[package.metadata.proofworks]
+bundle = true
+
 [dependencies]
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+globdiff = { version = "=0.1.0", path = "../globdiff", default-features = false }
 
 [[bin]]
 name = "textmeasure"
