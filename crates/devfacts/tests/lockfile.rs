@@ -24,6 +24,32 @@ fn text(rel: &str) -> String {
     String::from_utf8(data(rel)).unwrap()
 }
 
+/// A fixture of lockdiff's tests/data named as changes.tsv and
+/// signals/cases.tsv name it: `basic-v3` (npm), `yarn/basic-yarn1`, or a
+/// path with its extension. Returns the path under tests/data.
+fn fixture(id: &str) -> String {
+    if id.contains('.') {
+        return id.to_string();
+    }
+    let id = if id.contains('/') { id.to_string() } else { format!("npm/{id}") };
+    for ext in ["json", "lock", "yaml"] {
+        let p = format!("{id}.{ext}");
+        if Path::new(&format!("{DATA}/{p}")).exists() {
+            return p;
+        }
+    }
+    panic!("no fixture for {id}");
+}
+
+/// The file name a package manager writes a JavaScript fixture's format under.
+fn js_name(fixture: &str) -> &'static str {
+    match fixture.rsplit('.').next() {
+        Some("lock") => "yarn.lock",
+        Some("yaml") => "pnpm-lock.yaml",
+        _ => "package-lock.json",
+    }
+}
+
 fn root_arg(d: &Path) -> (&'static str, Json) {
     ("root", s(d.to_str().unwrap()))
 }
@@ -79,8 +105,12 @@ fn same_as_engine(what: &str, v: &Json, before: &[u8], after: &[u8]) {
 }
 
 fn same_as_engine_named(what: &str, v: &Json, name: &str, before: &[u8], after: &[u8]) {
-    let a = lockdiff::parse_named(name, before).unwrap();
-    let b = lockdiff::parse_named(name, after).unwrap();
+    same_as_engine_pair(what, v, (name, before), (name, after))
+}
+
+fn same_as_engine_pair(what: &str, v: &Json, before: (&str, &[u8]), after: (&str, &[u8])) {
+    let a = lockdiff::parse_named(before.0, before.1).unwrap();
+    let b = lockdiff::parse_named(after.0, after.1).unwrap();
     let r = lockdiff::diff(&a, &b);
     assert_eq!(num_of(v, "changes_total"), r.changes.len(), "{what}");
     let names: Vec<String> = arr_of(v, "changes").iter().map(|c| str_of(c, "name").to_string()).collect();
@@ -137,19 +167,32 @@ const PAIRS: [&str; 18] = [
 #[test]
 fn changes_equal_node_semver_in_every_mode() {
     let mut want: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // Every npm pair, with or without changes, and every pair of the other
+    // formats changes.tsv lists (yarn, pnpm, and moves between formats).
+    let mut ids: Vec<String> = PAIRS.iter().map(|p| p.to_string()).collect();
     for line in text("changes.tsv").lines().filter(|l| !l.starts_with('#')) {
         let id = line.split('\t').next().unwrap();
-        assert!(PAIRS.contains(&id), "changes.tsv has pair {id} that this test does not know");
+        assert!(PAIRS.contains(&id) || id.contains('/'), "changes.tsv has npm pair {id} that this test does not know");
+        if !ids.iter().any(|x| x == id) {
+            ids.push(id.to_string());
+        }
         want.entry(id.to_string()).or_default().push(line.to_string());
     }
     let d = repo("lock-oracle");
     let mut compared = 0;
     let mut calls = 0;
-    for id in PAIRS {
+    let mut other_formats = 0;
+    for id in &ids {
+        let id = id.as_str();
         let (b, a) = id.split_once('>').unwrap();
-        let (before, after) = (data(&format!("npm/{b}.json")), data(&format!("npm/{a}.json")));
+        let (fb, fa) = (fixture(b), fixture(a));
+        let (nb, na) = (js_name(&fb), js_name(&fa));
+        let (before, after) = (data(&fb), data(&fa));
         let mut w = want.get(id).cloned().unwrap_or_default();
         w.sort();
+        if id.contains('/') {
+            other_formats += 1;
+        }
 
         // two texts
         let v = ok(
@@ -161,16 +204,22 @@ fn changes_equal_node_semver_in_every_mode() {
             ]),
         );
         assert_eq!(change_rows(id, &v), w, "{id} (texts): change list differs from node-semver's");
-        same_as_engine(id, &v, &before, &after);
+        same_as_engine_pair(id, &v, (nb, &before), (na, &after));
+        if nb != na {
+            // A move between package managers: two different files, texts only.
+            compared += w.len();
+            calls += 1;
+            continue;
+        }
 
         // a revision against the working tree, and two revisions
-        write(&d, "package-lock.json", &before);
+        let _ = std::fs::remove_file(d.join("package-lock.json"));
+        let _ = std::fs::remove_file(d.join("yarn.lock"));
+        let _ = std::fs::remove_file(d.join("pnpm-lock.yaml"));
+        write(&d, nb, &before);
         let c1 = commit(&d, b);
-        write(&d, "package-lock.json", &after);
-        let wt = ok(
-            "lockfile_diff",
-            obj(vec![root_arg(&d), ("path", s("package-lock.json")), ("top", n(0))]),
-        );
+        write(&d, nb, &after);
+        let wt = ok("lockfile_diff", obj(vec![root_arg(&d), ("path", s(nb)), ("top", n(0))]));
         let c2 = commit(&d, a);
         let revs = ok(
             "lockfile_diff",
@@ -178,8 +227,8 @@ fn changes_equal_node_semver_in_every_mode() {
         );
         for (mode, r) in [("working tree", &wt), ("revisions", &revs)] {
             assert_eq!(change_rows(id, r), w, "{id} ({mode}): change list differs from node-semver's");
-            same_as_engine(id, r, &before, &after);
-            assert_eq!(get(r, "path"), Some(&s("package-lock.json")));
+            same_as_engine_named(id, r, nb, &before, &after);
+            assert_eq!(get(r, "path"), Some(&s(nb)));
         }
         assert_eq!(str_of(get(&revs, "before").unwrap(), "commit"), c1);
         assert_eq!(str_of(get(&revs, "after").unwrap(), "commit"), c2);
@@ -188,8 +237,9 @@ fn changes_equal_node_semver_in_every_mode() {
     }
     assert!(compared >= 150, "only {compared} changes compared");
     println!(
-        "oracle: lockfile_diff = node-semver change lists (research/lockdiff/changes.js) on {} lockfile pairs written by npm 6, 8 and 12, \
-         {compared} changes, as texts, against the working tree and between two commits ({calls} calls, each equal to the lockdiff engine)",
+        "oracle: lockfile_diff = node-semver change lists (research/lockdiff/changes.js) on {} lockfile pairs written by npm 6, 8 and 12 \
+         and {other_formats} yarn/pnpm pairs, {compared} changes, as texts, against the working tree and between two commits \
+         ({calls} calls, each equal to the lockdiff engine)",
         PAIRS.len()
     );
 }
@@ -201,17 +251,23 @@ fn every_attack_raises_exactly_its_signals() {
     let mut kinds = std::collections::BTreeSet::new();
     for line in text("signals/cases.tsv").lines().filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = line.split('\t').collect();
-        let (case, before_name, want) = (f[0], f[1], f[2]);
-        let before = data(&format!("npm/{before_name}.json"));
-        let after = data(&format!("signals/{case}.json"));
+        let (after_path, before_path, want) = (fixture(f[0]), fixture(f[1]), f[2]);
+        let case = after_path.as_str();
+        let name = js_name(&before_path);
+        assert_eq!(js_name(&after_path), name, "{case}");
+        let before = data(&before_path);
+        let after = data(&after_path);
         // the PR shape: base branch, then the tampered commit checked out
-        write(&d, "package-lock.json", &before);
+        for other in ["package-lock.json", "yarn.lock", "pnpm-lock.yaml"] {
+            let _ = std::fs::remove_file(d.join(other));
+        }
+        write(&d, name, &before);
         let base = commit(&d, "base");
-        write(&d, "package-lock.json", &after);
+        write(&d, name, &after);
         commit(&d, case);
         let v = ok("lockfile_diff", obj(vec![root_arg(&d), ("base_ref", s(&base)), ("top", n(0))]));
         assert_eq!(signal_kinds(&v).join(","), want, "{case}");
-        same_as_engine(case, &v, &before, &after);
+        same_as_engine_named(case, &v, name, &before, &after);
         let worst = arr_of(&v, "signals").iter().map(|x| str_of(x, "severity")).min_by_key(|sev| match *sev {
             "high" => 0,
             "medium" => 1,
@@ -228,7 +284,7 @@ fn every_attack_raises_exactly_its_signals() {
         kinds.extend(signal_kinds(&v));
         n_cases += 1;
     }
-    assert_eq!(n_cases, 12);
+    assert!(n_cases >= 12, "{n_cases} cases");
     assert_eq!(kinds.len(), lockdiff::SignalKind::ALL.len(), "every signal kind is raised by some case: {kinds:?}");
     println!(
         "oracle: lockfile_diff raises exactly the signals of all {n_cases} tampered lockfiles (research/lockdiff/attacks.py), all {} kinds, through git",
