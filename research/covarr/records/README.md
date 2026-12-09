@@ -149,36 +149,68 @@ the best known sizes; the same step is now the `covarr extend` command
 CA(416;2,22,18); the reducer alone takes it to the CA(412;2,22,18) below). A long run of the reducer
 alone (`examples/postopt_hunt.rs`, 4e7 to 1.5e8 moves) then takes a few more
 rows off the large ones: 463 to 446 rows for CA(N;2,25,17), 427 to 419 at 24
-columns. The 23 records are listed in
+columns, and one row off most 7-symbol arrays (CA(123;2,129,7) to 122).
+Alternating the two (one `covarr extend` step, then the reducer alone, keep
+the smaller) carries CA(122;2,129,7) to CA(126;2,139,7), at least 2 rows
+under the table at every k from 129 to 139 (4 at k = 132, 133). Chains
+from the table's 7-symbol arrays with 500 to 700 columns and 9-symbol
+arrays with about 1300 columns stay under the table for many columns;
+from CA(252;2,1311,9) the reducer even takes rows off while columns are
+added, giving CA(249;2,1319,9) where the table has 256. The 11 records over
+50,000 cells have no Lean copy (lean/Covarr/README.md). The 47 records are listed in
 `crates/covarr/records.toml` with certificates in
 `crates/covarr/catalog/records/` (both verifiers, and a Lean kernel proof
 each in `lean/Covarr/Catalog/`):
 
-| array | best known | start (living table) |
+| array | best known | start (living table) and steps |
 |---|---|---|
 | CA(25;2,228,3) | 26 | CA(24;2,209,3) |
 | CA(26;2,297,3) | 27 | CA(26;2,296,3) |
 | CA(27;2,446,3) | 28 | CA(27;2,436,3), 10 columns at 27 rows |
 | CA(28;2,489,3) | 29 | CA(27;2,436,3) |
+| CA(30;2,1035,3) | 31 | CA(30;2,975,3), 60 columns at 30 rows |
 | CA(31;2,1260,3) | 32 | CA(31;2,1252,3), 8 columns at 31 rows |
 | CA(36;2,69,4) | 37 | CA(36;2,66,4) |
 | CA(37;2,73,4) | 38 | CA(37;2,72,4) |
+| CA(48;2,344,4) | 49 | CA(48;2,343,4) |
 | CA(53;2,55,5) | 54 | CA(53;2,54,5) |
 | CA(54;2,57,5) | 55 | CA(53;2,54,5) |
 | CA(58;2,79,5) | 59 | CA(58;2,77,5) |
 | CA(59;2,85,5) | 60 | CA(58;2,77,5) |
 | CA(73;2,324,5) | 75 | CA(73;2,312,5), 12 columns at 73 rows |
 | CA(74;2,334,5) | 75 | CA(73;2,312,5) |
-| CA(119;2,112,7) | 121 | CA(117;2,111,7) |
-| CA(120;2,113,7) | 121 | CA(117;2,111,7) |
-| CA(258;2,20,14) | 272 | CA(246;2,18,14), then the reducer alone |
+| CA(109;2,93,7) | 110 | CA(109;2,91,7), `covarr extend`, the reducer alone |
+| CA(119;2,113,7) | 121 | CA(115;2,109,7), the reducer alone |
+| CA(120;2,115,7) | 121 | CA(117;2,111,7), `covarr extend`, the reducer alone |
+| CA(122;2,129,7) | 125 | CA(121;2,128,7), the reducer alone |
+| CA(123;2,133,7) | 127 | CA(121;2,128,7), `covarr extend`, the reducer alone |
+| CA(124;2,134,7) | 127 | CA(121;2,128,7), the reducer alone |
+| CA(125;2,137,7) | 128 | CA(121;2,128,7), `covarr extend`, the reducer alone |
+| CA(126;2,139,7) | 128 | CA(121;2,128,7), `covarr extend`, the reducer alone |
+| CA(127;2,142,7) | 128 | CA(127;2,135,7), 7 columns at 127 rows |
+| CA(128;2,147,7) | 129 | CA(127;2,135,7), `covarr extend`, the reducer alone |
+| CA(133;2,518,7) | 136 | CA(134;2,504,7), fewer rows than the start |
+| CA(134;2,520,7) | 136 | CA(134;2,504,7), 16 columns at 134 rows |
+| CA(135;2,524,7) | 136 | CA(134;2,504,7) |
+| CA(136;2,525,7) | 139 | CA(133;2,502,7) |
+| CA(137;2,527,7) | 139 | CA(134;2,504,7) |
+| CA(138;2,530,7) | 139 | CA(133;2,502,7) |
+| CA(141;2,536,7) | 142 | CA(133;2,502,7) |
+| CA(143;2,590,7) | 145 | CA(143;2,568,7), 22 columns at 143 rows |
+| CA(177;2,130,9) | 178 | CA(177;2,129,9) |
+| CA(249;2,1319,9) | 256 | CA(252;2,1311,9), fewer rows than the start |
+| CA(251;2,1320,9) | 256 | CA(254;2,1313,9), fewer rows than the start |
+| CA(254;2,1321,9) | 256 | CA(254;2,1313,9), 8 columns at 254 rows |
+| CA(258;2,20,14) | 272 | CA(246;2,18,14), the reducer alone |
+| CA(352;2,21,17) | 353 | CA(350;2,20,17), the reducer alone |
 | CA(356;2,22,17) | 357 | CA(353;2,21,17) |
-| CA(389;2,23,17) | 442 | CA(353;2,21,17), then the reducer alone |
-| CA(419;2,24,17) | 467 | CA(353;2,21,17), then the reducer alone |
-| CA(446;2,25,17) | 469 | CA(353;2,21,17), then the reducer alone |
-| CA(467;2,26,17) | 471 | CA(446;2,25,17) above plus one column, then the reducer alone |
-| CA(412;2,22,18) | 442 | CA(360;2,21,18), one `covarr extend` step, then the reducer alone |
-| CA(457;2,23,18) | 482 | CA(360;2,21,18), two `covarr extend` steps, then the reducer alone |
+| CA(388;2,23,17) | 442 | CA(353;2,21,17), the reducer alone |
+| CA(418;2,24,17) | 467 | CA(353;2,21,17), the reducer alone |
+| CA(445;2,25,17) | 469 | CA(353;2,21,17), the reducer alone |
+| CA(465;2,26,17) | 471 | CA(353;2,21,17), `covarr extend`, the reducer alone |
+| CA(412;2,22,18) | 442 | CA(360;2,21,18), `covarr extend`, the reducer alone |
+| CA(457;2,23,18) | 482 | CA(360;2,21,18), `covarr extend`, the reducer alone |
+| CA(525;2,26,21) | 526 | CA(522;2,25,21) |
 
 Every row of the table is the strongest entry for its size: a CA(N; 2, k, v)
 also gives every smaller k, so CA(73;2,324,5) improves k = 313..324 from 75

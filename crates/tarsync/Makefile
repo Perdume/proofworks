@@ -13,7 +13,7 @@
 #             verdicts of six readers), model fidelity (the six executable
 #             reader models in tests/models reproduce all 185,610 recorded
 #             verdicts), the bounded model check (every archive of the
-#             181,510-archive space B that tarsync accepts is read
+#             183,014-archive space B that tarsync accepts is read
 #             identically by the six models), 1,000,000 mutated inputs
 #             without a panic, linear time, streaming reader == slice verifier
 #
@@ -26,6 +26,10 @@
 #   bounded   run the six real readers over every archive of the bounded
 #             space B that tarsync accepts: each must list tarsync's members
 #             and match its model (about 50 s)
+#   model-fresh  MODEL_FRESH_N random archives (1,000,000 by default, about
+#             25 s) checked against the six reader models: 0 counterexamples
+#             (counterexamples are written to /tmp/tarsync-model-fresh for
+#             the real readers)
 #   fresh     FRESH_N random archives from seeds never recorded: 0 violations
 #             (20,000 by default, about 30 s; the readers run at ~750 archives/s)
 #
@@ -39,9 +43,11 @@ ROOT := ../..
 R := $(ROOT)/research/tarsync
 FRESH_SEED ?= 1000000
 FRESH_N ?= 20000
+MODEL_FRESH_SEED ?= 10000000
+MODEL_FRESH_N ?= 1000000
 REFETCH_K ?= 10
 
-.PHONY: verify verify-full hygiene wasm test oracles findings record bounded fresh refetch
+.PHONY: verify verify-full hygiene wasm test oracles findings record bounded model-fresh fresh refetch
 
 verify: hygiene wasm test
 
@@ -59,9 +65,9 @@ LOG := $(ROOT)/target/tarsync-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p tarsync -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(ambiguity corpus|real corpus|soundness replay|model fidelity|bounded model check|robustness|linear time):.*' $(LOG)
+	@grep -oE '(ambiguity corpus|real corpus|soundness replay|model fidelity|bounded model check|random model check|robustness|linear time):.*' $(LOG)
 
-verify-full: verify oracles findings record bounded fresh
+verify-full: verify oracles findings record bounded model-fresh fresh
 
 oracles:
 	$(R)/oracles/build.sh
@@ -77,6 +83,10 @@ record:
 
 bounded:
 	$(PY) $(R)/bounded.py
+
+model-fresh:
+	$(CARGO) build -q --release -p tarsync --example bounded
+	$(ROOT)/target/release/examples/bounded random $(MODEL_FRESH_SEED) $(MODEL_FRESH_N) /tmp/tarsync-model-fresh
 
 fresh:
 	set -o pipefail; $(PY) $(R)/record.py --r $(FRESH_N) --r-start $(FRESH_SEED) | tee /tmp/tarsync-fresh.log | grep -E '^(archives|accepted|SOUNDNESS)'

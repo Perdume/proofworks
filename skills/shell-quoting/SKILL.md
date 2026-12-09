@@ -33,7 +33,6 @@ array and say that the quoting is not tool-checked.
 
    ```sh
    cargo install --git https://github.com/Perdume/proofworks proofkit
-   cargo install --git https://github.com/Perdume/proofworks shlex   # optional, smaller
    ```
 
    `proofkit sh quote -- WORD...` prints one line that a POSIX shell splits back into exactly
@@ -43,9 +42,10 @@ array and say that the quoting is not tool-checked.
    Python's `shlex.quote` (the engine matches Python byte for byte on 1,906 split and 767
    quote cases) plus single quotes around the few
    [bare words that a shell reads as something else](#bare-words-that-a-shell-reads-as-something-else).
-   The workspace's smaller `shlex` binary
-   ([crate](https://github.com/Perdume/proofworks/tree/main/crates/shlex)) is Python's `shlex`
-   and no more: `shlex join -- WORD...`, `shlex quote -- WORD`, `shlex split [LINE]`.
+   `proofkit shlex` runs the workspace's smaller
+   [shlex](https://github.com/Perdume/proofworks/tree/main/crates/shlex) command line, which
+   is Python's `shlex` and no more: `proofkit shlex join -- WORD...`,
+   `proofkit shlex quote -- WORD`, `proofkit shlex split [LINE]`.
    **Write `--` after `quote` whenever the words come from a variable.** From the first word
    on everything is a word, `--` and `--json` too, but what stands before the first word is
    read as an option of proofkit's own:

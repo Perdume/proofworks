@@ -3,7 +3,7 @@
 use std::process::ExitCode;
 
 use panelassign::json::{self, Json};
-use panelassign::{alloc, export, panel, slots, table};
+use panelassign::{flow, export, panel, slots, table};
 
 #[path = "cli_std.rs"]
 mod cli;
@@ -123,8 +123,8 @@ fn report_without_ok(meta: &str, verified: bool) -> String {
     s
 }
 
-fn check(inst: &alloc::Instance, sol: &alloc::Solution) -> Result<(), String> {
-    alloc::verify(inst, &sol.assign, &sol.missing, &sol.potentials).map_err(|w| format!("certificate refused: {}", w.0))
+fn check(inst: &flow::Instance, sol: &flow::Solution) -> Result<(), String> {
+    flow::verify(inst, &sol.assign, &sol.missing, &sol.potentials).map_err(|w| format!("certificate refused: {}", w.0))
 }
 
 fn cmd_panel(a: &Args) -> Result<u8, String> {

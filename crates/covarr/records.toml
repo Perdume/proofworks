@@ -12,7 +12,7 @@
 #   source = "where the previous bound is published"
 #   certificate = "catalog/records/CA_74_3_20_3.ca"
 #
-# Status (2026-12-09): 23 entries, all strength 2, every one below the best
+# Status (2026-12-09): 47 entries, all strength 2, every one below the best
 # known size in the living covering array table (chrispbsmolen/ca-tools,
 # table/ca_frame.csv and ca_table.csv fetched 2026-12-09; its baseline is
 # Colbourn's table of November 2024). Each was built from a published best
@@ -68,6 +68,15 @@ certificate = "catalog/records/CA_28_2_489_3.ca"
 
 [[record]]
 t = 2
+k = 1035
+v = 3
+n = 30
+previous = 31
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Profile product of the table's CA(18; 2, 52, 3) with an own array, CA(31; 2, 1066, 3), the (table entry k=1252)"
+certificate = "catalog/records/CA_30_2_1035_3.ca"
+
+[[record]]
+t = 2
 k = 1260
 v = 3
 n = 31
@@ -92,6 +101,15 @@ n = 37
 previous = 38
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): simulated annealing (Torres-Jimenez) (table entry k=83)"
 certificate = "catalog/records/CA_37_2_73_4.ca"
+
+[[record]]
+t = 2
+k = 344
+v = 4
+n = 48
+previous = 49
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): simulated annealing (Torres-Jimenez) (table entry k=360)"
+certificate = "catalog/records/CA_48_2_344_4.ca"
 
 [[record]]
 t = 2
@@ -149,21 +167,201 @@ certificate = "catalog/records/CA_74_2_334_5.ca"
 
 [[record]]
 t = 2
-k = 112
+k = 93
 v = 7
-n = 119
-previous = 121
-source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(124; 2, 128, 7): rows deleted one at a time, each followed by Nurm (table entry k=128)"
-certificate = "catalog/records/CA_119_2_112_7.ca"
+n = 109
+previous = 110
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Row-deletion post-optimization by hybrid tabu/SA search from Christopher Smolen's table ar (table entry k=96)"
+certificate = "catalog/records/CA_109_2_93_7.ca"
 
 [[record]]
 t = 2
 k = 113
 v = 7
+n = 119
+previous = 121
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(124; 2, 128, 7): rows deleted one at a time, each followed by Nurm (table entry k=128)"
+certificate = "catalog/records/CA_119_2_113_7.ca"
+
+[[record]]
+t = 2
+k = 115
+v = 7
 n = 120
 previous = 121
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(124; 2, 128, 7): rows deleted one at a time, each followed by Nurm (table entry k=128)"
-certificate = "catalog/records/CA_120_2_113_7.ca"
+certificate = "catalog/records/CA_120_2_115_7.ca"
+
+[[record]]
+t = 2
+k = 129
+v = 7
+n = 122
+previous = 125
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product generalized (table entry k=130)"
+certificate = "catalog/records/CA_122_2_129_7.ca"
+
+[[record]]
+t = 2
+k = 133
+v = 7
+n = 123
+previous = 127
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAx2PCA (table entry k=135)"
+certificate = "catalog/records/CA_123_2_133_7.ca"
+
+[[record]]
+t = 2
+k = 134
+v = 7
+n = 124
+previous = 127
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAx2PCA (table entry k=135)"
+certificate = "catalog/records/CA_124_2_134_7.ca"
+
+[[record]]
+t = 2
+k = 137
+v = 7
+n = 125
+previous = 128
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAx2PCA (table entry k=142)"
+certificate = "catalog/records/CA_125_2_137_7.ca"
+
+[[record]]
+t = 2
+k = 139
+v = 7
+n = 126
+previous = 128
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAx2PCA (table entry k=142)"
+certificate = "catalog/records/CA_126_2_139_7.ca"
+
+[[record]]
+t = 2
+k = 142
+v = 7
+n = 127
+previous = 128
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAx2PCA (table entry k=142)"
+certificate = "catalog/records/CA_127_2_142_7.ca"
+
+[[record]]
+t = 2
+k = 147
+v = 7
+n = 128
+previous = 129
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=176)"
+certificate = "catalog/records/CA_128_2_147_7.ca"
+
+[[record]]
+t = 2
+k = 518
+v = 7
+n = 133
+previous = 136
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(139; 2, 535, 7): rows deleted one at a time, each followed by Nurm (table entry k=524)"
+certificate = "catalog/records/CA_133_2_518_7.ca"
+
+[[record]]
+t = 2
+k = 520
+v = 7
+n = 134
+previous = 136
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(139; 2, 535, 7): rows deleted one at a time, each followed by Nurm (table entry k=524)"
+certificate = "catalog/records/CA_134_2_520_7.ca"
+
+[[record]]
+t = 2
+k = 524
+v = 7
+n = 135
+previous = 136
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(139; 2, 535, 7): rows deleted one at a time, each followed by Nurm (table entry k=524)"
+certificate = "catalog/records/CA_135_2_524_7.ca"
+
+[[record]]
+t = 2
+k = 525
+v = 7
+n = 136
+previous = 139
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(142; 2, 542, 7): rows deleted one at a time, each followed by Nurm (table entry k=535)"
+certificate = "catalog/records/CA_136_2_525_7.ca"
+
+[[record]]
+t = 2
+k = 527
+v = 7
+n = 137
+previous = 139
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(142; 2, 542, 7): rows deleted one at a time, each followed by Nurm (table entry k=535)"
+certificate = "catalog/records/CA_137_2_527_7.ca"
+
+[[record]]
+t = 2
+k = 530
+v = 7
+n = 138
+previous = 139
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Post-optimisation of CA(142; 2, 542, 7): rows deleted one at a time, each followed by Nurm (table entry k=535)"
+certificate = "catalog/records/CA_138_2_530_7.ca"
+
+[[record]]
+t = 2
+k = 536
+v = 7
+n = 141
+previous = 142
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Extension of a strength-2 covering array by rows and columns with tabu search (Nurmela 200 (table entry k=542)"
+certificate = "catalog/records/CA_141_2_536_7.ca"
+
+[[record]]
+t = 2
+k = 590
+v = 7
+n = 143
+previous = 145
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): PCAx2PCA (table entry k=625)"
+certificate = "catalog/records/CA_143_2_590_7.ca"
+
+[[record]]
+t = 2
+k = 130
+v = 9
+n = 177
+previous = 178
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Column extension at fixed N by tabu search from Christopher Smolen's table array CA(177; 2 (table entry k=132)"
+certificate = "catalog/records/CA_177_2_130_9.ca"
+
+[[record]]
+t = 2
+k = 1319
+v = 9
+n = 249
+previous = 256
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=1386)"
+certificate = "catalog/records/CA_249_2_1319_9.ca"
+
+[[record]]
+t = 2
+k = 1320
+v = 9
+n = 251
+previous = 256
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=1386)"
+certificate = "catalog/records/CA_251_2_1320_9.ca"
+
+[[record]]
+t = 2
+k = 1321
+v = 9
+n = 254
+previous = 256
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=1386)"
+certificate = "catalog/records/CA_254_2_1321_9.ca"
 
 [[record]]
 t = 2
@@ -173,6 +371,15 @@ n = 258
 previous = 272
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop TJ-SA (table entry k=20)"
 certificate = "catalog/records/CA_258_2_20_14.ca"
+
+[[record]]
+t = 2
+k = 21
+v = 17
+n = 352
+previous = 353
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Column extension at fixed N by tabu search from table array CA(350; 2, 20, 17) (CA_350_2_2 (table entry k=21)"
+certificate = "catalog/records/CA_352_2_21_17.ca"
 
 [[record]]
 t = 2
@@ -187,37 +394,37 @@ certificate = "catalog/records/CA_356_2_22_17.ca"
 t = 2
 k = 23
 v = 17
-n = 389
+n = 388
 previous = 442
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Add a symbol (binary) (table entry k=23)"
-certificate = "catalog/records/CA_389_2_23_17.ca"
+certificate = "catalog/records/CA_388_2_23_17.ca"
 
 [[record]]
 t = 2
 k = 24
 v = 17
-n = 419
+n = 418
 previous = 467
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop NCK (table entry k=24)"
-certificate = "catalog/records/CA_419_2_24_17.ca"
+certificate = "catalog/records/CA_418_2_24_17.ca"
 
 [[record]]
 t = 2
 k = 25
 v = 17
-n = 446
+n = 445
 previous = 469
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop NCK (table entry k=25)"
-certificate = "catalog/records/CA_446_2_25_17.ca"
+certificate = "catalog/records/CA_445_2_25_17.ca"
 
 [[record]]
 t = 2
 k = 26
 v = 17
-n = 467
+n = 465
 previous = 471
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop NCK (table entry k=26)"
-certificate = "catalog/records/CA_467_2_26_17.ca"
+certificate = "catalog/records/CA_465_2_26_17.ca"
 
 [[record]]
 t = 2
@@ -236,3 +443,12 @@ n = 457
 previous = 482
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop NCK (table entry k=23)"
 certificate = "catalog/records/CA_457_2_23_18.ca"
+
+[[record]]
+t = 2
+k = 26
+v = 21
+n = 525
+previous = 526
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): projection (C) postop TJ-SA (table entry k=26)"
+certificate = "catalog/records/CA_525_2_26_21.ca"

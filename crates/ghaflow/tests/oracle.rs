@@ -5,7 +5,8 @@
 //! name in observed.json. Static cases are read from the workflow YAML;
 //! dynamic cases (`fromJSON(needs.gen.outputs.cases).dNN`) get their JSON from
 //! cases.json. Every recorded job must match in order, name and values;
-//! every matrix GitHub rejected must be rejected here.
+//! every matrix GitHub rejected must be rejected here (a rejected `fromJSON`
+//! matrix gets no job on GitHub; collect.py records it as `{"error": []}`).
 
 use std::path::Path;
 
@@ -84,6 +85,6 @@ fn every_recorded_case() {
         }
     }
     // what has been recorded so far must stay covered
-    assert!(n_cases >= 31 && n_jobs >= 77 && n_rejected >= 4, "fewer oracle cases than recorded");
+    assert!(n_cases >= 74 && n_jobs >= 131 && n_rejected >= 16, "fewer oracle cases than recorded");
     println!("oracle: {} cases recorded on github.com, {} matrix jobs equal in order, values and name, {} rejections reproduced", n_cases, n_jobs, n_rejected);
 }

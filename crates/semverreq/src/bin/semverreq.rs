@@ -31,7 +31,7 @@ exit status: 0 every VERSION satisfies RANGE, 1 one does not or RANGE is
 invalid, 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
     let (flags, mut ops) = cli::flags_and_operands(&["--json"]);
     let json = !flags.is_empty();

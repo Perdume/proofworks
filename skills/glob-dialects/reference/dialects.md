@@ -11,7 +11,7 @@ server (GitHub), the vendor's documentation is linked instead.
 ## `.gitignore`, `.git/info/exclude`, `core.excludesFile`
 
 - **Reader**: git's wildmatch. globdiff `gitignore` is one line, checked against git 2.56.1;
-  `globdiff list -d gitignore` applies a whole file.
+  `proofkit globdiff list -d gitignore` applies a whole file.
 - **Base**: the directory of the `.gitignore`. A pattern with a `/` at the start or in the
   middle is anchored there; one without (a trailing `/` does not count) matches at any depth
   ([git docs](https://git-scm.com/docs/gitignore#_pattern_format); recorded:
@@ -28,8 +28,9 @@ server (GitHub), the vendor's documentation is linked instead.
 ## `.dockerignore`
 
 - **Reader**: the `docker build` client and BuildKit: moby/patternmatcher's `ignorefile`
-  cleans each line, then fsutil walks the context with Go's `filepath.Match` plus `**`.
-  globdiff does not model it yet.
+  cleans each line, `patternmatcher` turns it into a Go regular expression (`*`, `?`, `**`,
+  bracket expressions passed to Go's regexp), then fsutil walks the context.
+  globdiff models it: `proofkit globdiff list -d dockerignore -f .dockerignore PATH...`.
 - **Base**: the root of the build context, for every pattern. Leading and trailing `/` are
   dropped. A pattern without `/` therefore matches **at the root only**: `*.log` excludes
   `a.log` and sends `sub/a.log`; `**/*.log` reaches every level (recorded:
@@ -126,7 +127,10 @@ server (GitHub), the vendor's documentation is linked instead.
 
 ## GitHub Actions `on.<push|pull_request|pull_request_target>.paths`, `paths-ignore`, `branches`, `tags`
 
-- **Reader**: GitHub's server; no oracle runs offline. Rules from the
+- **Reader**: GitHub's server: the pattern becomes a Go regular expression (`*` →
+  `[^/]*`, `**` → `.*`, `**/` → `.*/?`, `?` `+` `[]` `\x` kept, the rest literal,
+  anchored `^…$`). `proofkit globdiff -d gha` reproduces the answers recorded on github.com
+  (1,247 runs). Rules from the
   [workflow syntax docs](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onpushpull_requestpull_request_targetpathspaths-ignore)
   and the [filter pattern cheat sheet](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#filter-pattern-cheat-sheet):
 - Whole path from the repository root. `*` does not match `/`, `**` matches anything:
@@ -134,11 +138,15 @@ server (GitHub), the vendor's documentation is linked instead.
   `docs/*` is direct children, `docs/**` the whole tree.
 - `?` is "zero or one of the preceding character", `+` "one or more of it"
   (`'*.jsx?'` = `.js` or `.jsx`; `v[12].[0-9]+.[0-9]+` for versions). `[]` holds only
-  `a-z`, `A-Z`, `0-9` ranges. To match these characters literally, escape them with `\`.
+  `a-z`, `A-Z`, `0-9` ranges; anything else inside `[]` (`[!a]`, `[_]`) makes the workflow
+  fail to load. To match `?`, `+`, `[` literally, escape them with `\`; `\d`, `\w`, `\s`,
+  `\b` keep their regex meaning. A leading `?` makes the start optional (`?a` = ends in
+  `a`), `**/x` also matches `ax`, braces are literal.
 - `paths`: the workflow runs if at least one changed file matches. Order matters: a `!`
   pattern after a match excludes, a positive pattern after that re-includes. At least one
-  pattern must be positive. `paths-ignore`: the workflow is skipped only when every changed
-  file matches. The two cannot be combined on one event; `branches` and `paths` must both
+  pattern must be positive (a list of only `!` patterns loads and never runs).
+  `paths-ignore`: the workflow is skipped only when every changed file matches; `!`
+  re-includes there too. The two cannot be combined on one event; `branches` and `paths` must both
   pass.
 - YAML: quote patterns that start with `*`, `[` or `!` (unquoted `**/README.md` is a parse
   error and the workflow never runs).
@@ -146,23 +154,25 @@ server (GitHub), the vendor's documentation is linked instead.
   Pushes of more than 1,000 commits and diffs that time out always run; when the diff has
   more than 3,000 files, matches beyond the first 3,000 are not seen. Path filters are not
   evaluated for tag pushes.
-- **Check**: no dry run. Compare the changed file list (`git diff --name-only BASE...HEAD`
-  for a pull request, `BEFORE..AFTER` for a push) with the rules above, and say the result
-  is from the documentation.
+- **Check**: no dry run. Take the changed file list (`git diff --name-only BASE...HEAD`
+  for a pull request, `BEFORE..AFTER` for a push) and run
+  `proofkit globdiff list -d gha --filter paths -p PATTERN... FILE...` (exit 0: the workflow runs).
+  `--filter branches` / `tags` take ref names (`main`, `v1.2`), one answer each.
 
 ## CODEOWNERS
 
 - **Reader**: GitHub. The first of `.github/CODEOWNERS`, `CODEOWNERS`, `docs/CODEOWNERS`
   counts; the last matching line wins; paths are case-sensitive; files over 3 MB are not
   loaded ([GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#codeowners-syntax)).
-- Mostly gitignore rules, except: `!` negation, `[ ]` ranges and `\#` do not work, and a
+- Mostly gitignore rules, except: `!` negation and `\#` do not work, an unescaped `[` or
+  `]` makes the line invalid (GitHub's syntax check), and a
   trailing single wildcard is one level: `apps/*` owns `apps/web.js`, not
   `apps/web/index.js`, while gitignore-based tools (the `ignore` npm package,
   `codeowners-utils`, many linters) say it does.
 - A line with a pattern and no owner removes ownership for what it matches.
 - Invalid lines are skipped silently; GitHub highlights them when the CODEOWNERS file is
   viewed, and `gh api repos/OWNER/REPO/codeowners/errors` lists them.
-- **Check**: `codeowners FILE PATH...` gives GitHub's answer next to the gitignore-based
+- **Check**: `proofkit codeowners FILE PATH...` gives GitHub's answer next to the gitignore-based
   one; the `codeowners` crate is checked against
   [hmarr/codeowners](https://github.com/hmarr/codeowners) (5,352 cases).
 
@@ -197,12 +207,12 @@ server (GitHub), the vendor's documentation is linked instead.
   `createFilter` do not:
 
 ```console
-$ globdiff -d picomatch4,picomatch2 'x[!a]' xb
+$ proofkit globdiff -d picomatch4,picomatch2 'x[!a]' xb
 x[!a]  vs  xb
   no     picomatch4    picomatch 4.0.7
   no     picomatch2    picomatch 2.3.2
   => agree
-$ globdiff -d picomatch4,picomatch2 --posix 'x[!a]' xb
+$ proofkit globdiff -d picomatch4,picomatch2 --posix 'x[!a]' xb
 x[!a]  vs  xb
   yes    picomatch4    picomatch 4.0.7
   yes    picomatch2    picomatch 2.3.2
@@ -210,5 +220,5 @@ x[!a]  vs  xb
 ```
 
 - minimatch versions differ too (`?` against an emoji is one character in 11 and two in 10,
-  minimatch 9 and 10 throw on some POSIX classes): `globdiff dialects` lists who bundles
+  minimatch 9 and 10 throw on some POSIX classes): `proofkit globdiff dialects` lists who bundles
   which version, and FINDINGS.md has the cases.

@@ -1,7 +1,7 @@
 # CA(258;2,20,14): below the best known size 272, projection (C) postop TJ-SA (table entry k=20), in the living covering array table
 # (github.com/chrispbsmolen/ca-tools, table/ca_frame.csv and ca_table.csv, fetched 2026-12-09).
 # Start: table/arrays/CA_246_2_18_14.txt (sha256 ccb78fa6b115b2f1e622a83502e410c6d8f29d1964ce42daf74b4b35d3c70084).
-# Method: covarr examples/extend2.rs adds 2 column(s) one at a time (tabu over the new column, coordinate-ascent extra rows, then the reducer; 2e4 tabu steps and 1e6 reducer moves per column), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 5).
+# Method: covarr examples/extend2.rs adds 2 column(s) one at a time (tabu over the new column, coordinate-ascent extra rows, then the reducer; 2e4 tabu steps and 1e6 reducer moves per column) (261 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 5).
 ca 258 2 20 14
 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 9 1 4 2
 1 1 1 1 1 1 1 1 1 1 10 1 1 1 1 1 6 10 4 8

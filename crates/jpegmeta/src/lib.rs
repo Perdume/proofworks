@@ -556,6 +556,57 @@ pub(crate) fn apply_exif(info: &mut Info, f: tiff::Facts) {
     info.model = f.model;
 }
 
+/// The byte range of the EXIF thumbnail in the file `d`: the JPEG that IFD1 points at
+/// (JPEGInterchangeFormat / JPEGInterchangeFormatLength) inside the first EXIF block, which is
+/// a JPEG APP1 `Exif` segment, a PNG `eXIf` chunk or a WebP `EXIF` chunk. `d[range]` is that
+/// JPEG as stored, ready for a decoder. A tool that covered part of a photo compares it with
+/// the photo: editors that keep the EXIF block keep the thumbnail made before the cover.
+///
+/// `None` when there is no such thumbnail ([`Info::has_thumbnail`] is also true for an
+/// uncompressed strip thumbnail, which has no JPEG to give), when the pointer does not land on
+/// a JPEG SOI inside the block, for a PNG whose EXIF is a hex "Raw profile" text chunk, and for
+/// HEIC / AVIF (their thumbnails are separate image items, not EXIF). A stated length that runs
+/// past the EXIF block is cut at its end.
+pub fn thumbnail(d: &[u8]) -> Option<core::ops::Range<usize>> {
+    let info = inspect(d).ok()?;
+    if let Some(s) = info.segments.iter().find(|s| s.kind == Kind::Exif) {
+        let seg = d.get(s.offset..s.offset + s.len)?;
+        let (data, base) = match info.format {
+            Format::Jpeg => {
+                // fill bytes, the marker, the length, then "Exif\0\0" (the payload's first 6 bytes)
+                let m = seg.iter().position(|&b| b != 0xFF)?;
+                let at = m + 1 + 2;
+                let len = usize::from(u16::from_be_bytes([*seg.get(m + 1)?, *seg.get(m + 2)?]));
+                let body = seg.get(at..(m + 1 + len).min(seg.len()))?;
+                (body.get(6..)?, s.offset + at + 6)
+            }
+            Format::Png | Format::WebP => {
+                let ty = seg.get(4..8)?;
+                if info.format == Format::Png && ty != b"eXIf" {
+                    return None; // a "Raw profile type exif" text chunk: hex, no byte range
+                }
+                let n = match info.format {
+                    Format::Png => u32::from_be_bytes(seg.get(0..4)?.try_into().ok()?),
+                    _ => u32::from_le_bytes(seg.get(4..8)?.try_into().ok()?),
+                } as usize;
+                let (data, mut base) = if info.format == Format::Png {
+                    (seg.get(8..8usize.checked_add(n)?)?, s.offset + 8)
+                } else {
+                    // WebP: FourCC, size, data
+                    (seg.get(8..8usize.checked_add(n)?.min(seg.len()))?, s.offset + 8)
+                };
+                let t = data.strip_prefix(b"Exif\0\0").unwrap_or(data);
+                base += data.len() - t.len();
+                (t, base)
+            }
+            _ => return None,
+        };
+        // the first EXIF block is the one inspect reports
+        return tiff::thumbnail(data).map(|r| base + r.start..base + r.end);
+    }
+    None
+}
+
 /// Remove metadata. The image segments are copied byte for byte.
 pub fn strip(d: &[u8], opts: &StripOptions) -> Result<Vec<u8>, Error> {
     strip_report(d, opts).map(|s| s.data)
