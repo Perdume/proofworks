@@ -42,6 +42,15 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   which of five repositories (three with a work tree, two bare) see the
   included file. `crates/gitconfig/tests/includeif.rs` holds lint's
   `UnknownCondition` and `GitdirPattern` to it. FINDINGS.md §11.
+- `includeif/onbranch.py` → `onbranch-git-*.tsv`: 65 `onbranch:` patterns
+  against 14 branch names (`main`, `feature/login`, `refs/heads/main`,
+  ...), which included their file where; `tests/includeif.rs` holds the
+  `OnbranchPattern` lint to it. FINDINGS.md §13.
+- `aliases/`: `probe.py` → `aliases-git-*.tsv`: for every built-in
+  command, program in git's exec path and on `PATH`, deprecated command and
+  ten everyday names, whether `git NAME` ran `alias.NAME`; `gen.py` writes
+  `crates/gitconfig/src/lint/commands.rs`, which `tests/aliases.rs` holds
+  to the records. FINDINGS.md §13.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.

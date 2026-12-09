@@ -54,6 +54,12 @@
 #               GitdirPattern on 545 conditions whose effect git 2.43 and
 #               2.52.0 recorded (research/gitconfig/includeif): nothing
 #               reported ever applied in a work tree
+#             - onbranch patterns: lint's OnbranchPattern on 65 patterns
+#               and 14 branch names, recorded on git 2.43 and 2.52.0:
+#               nothing reported included a file on an ordinary branch
+#             - aliases: lint's ShadowedAlias is exactly the built-in
+#               commands whose alias git 2.43 or 2.52.0 never ran
+#               (research/gitconfig/aliases)
 #             - key typos: git 2.43 and 2.52.0 ignore every one of 1,667
 #               misspellings lint reports as UnknownKey while dying on the
 #               keys themselves (research/gitconfig/keys); no key git
@@ -103,7 +109,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 

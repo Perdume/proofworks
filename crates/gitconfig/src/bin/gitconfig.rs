@@ -618,7 +618,9 @@ fn main() -> ExitCode {
 }
 
 /// A finding's one-line summary, with the key it misspells for
-/// [`lint::Hazard::UnknownKey`].
+/// [`lint::Hazard::UnknownKey`], the word for [`lint::Hazard::BadValue`],
+/// the command for [`lint::Hazard::ShadowedAlias`] and the URL for
+/// [`lint::Hazard::IgnoredUrlSection`].
 fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> String {
     let summary = f.hazard.summary();
     // Findings name the line an entry starts on.
@@ -647,7 +649,85 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::ShadowedAlias => match at_line().find_map(|e| {
+            let since = lint::builtin_command(e.name())?;
+            Some((String::from_utf8_lossy(e.name()).into_owned(), since))
+        }) {
+            Some((name, "")) => {
+                format!("'git {name}' runs git's own command and never this alias")
+            }
+            Some((name, since)) => format!(
+                "git {since} has its own '{name}' command and never runs this alias \
+                 (git 2.43 did)"
+            ),
+            None => summary.to_string(),
+        },
+        lint::Hazard::IgnoredUrlSection => {
+            let fix = at_line().find_map(|e| {
+                let sub = e.subsection()?;
+                let err = gitconfig::urlmatch::Url::parse_pattern(sub).err()?;
+                let mut https = b"https://".to_vec();
+                https.extend_from_slice(sub);
+                let hint = match gitconfig::urlmatch::Url::parse_pattern(&https) {
+                    Ok(_) => format!("; write [http \"{}\"]", String::from_utf8_lossy(&https)),
+                    Err(_) => String::new(),
+                };
+                Some(format!("{err}{hint}"))
+            });
+            match fix {
+                Some(why) => format!("{summary} ({why})"),
+                None => summary.to_string(),
+            }
+        }
         _ => summary.to_string(),
+    }
+}
+
+/// The program `git NAME` runs when git has no built-in command `NAME`:
+/// `git-NAME` in git's exec path (`$GIT_EXEC_PATH`, else `libexec/git-core`
+/// or `lib/git-core` next to the `git` found on `PATH`, else the usual
+/// install locations), then on `PATH`.
+fn git_program(name: &[u8]) -> Option<std::path::PathBuf> {
+    use std::path::PathBuf;
+    let name = std::str::from_utf8(name).ok()?;
+    let path: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(exec) = std::env::var_os("GIT_EXEC_PATH") {
+        dirs.push(exec.into());
+    } else {
+        let git = path.iter().map(|d| d.join("git")).find(|g| is_program(g));
+        if let Some(prefix) = git
+            .and_then(|g| std::fs::canonicalize(g).ok())
+            .and_then(|g| Some(g.parent()?.parent()?.to_path_buf()))
+        {
+            dirs.push(prefix.join("libexec/git-core"));
+            dirs.push(prefix.join("lib/git-core"));
+        }
+        for d in ["/usr/libexec/git-core", "/usr/lib/git-core"] {
+            dirs.push(d.into());
+        }
+    }
+    dirs.extend(path);
+    let file = format!("git-{name}");
+    dirs.iter()
+        .flat_map(|d| [d.join(&file), d.join(format!("{file}.exe"))])
+        .find(|p| is_program(p))
+}
+
+fn is_program(p: &std::path::Path) -> bool {
+    let Ok(m) = std::fs::metadata(p) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        m.is_file() && m.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        m.is_file()
     }
 }
 
@@ -697,19 +777,43 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
         match lint::lint(&input) {
             Ok(findings) => {
                 let cfg = gitconfig::parse(&input).ok();
+                // (line, text): lint's findings, and aliases named after a
+                // program git finds before them.
+                let mut lines: Vec<(usize, String)> = Vec::new();
                 for f in findings {
                     if !all && f.hazard.severity() == Severity::Portability {
                         hidden += 1;
                         continue;
                     }
+                    let text = explain(&input, cfg.as_ref(), &f);
+                    lines.push((f.line, format!("{:?}: {text}", f.hazard)));
+                }
+                for e in cfg.iter().flat_map(|c| c.entries()) {
+                    let (b"alias", None) = (e.section(), e.subsection()) else {
+                        continue;
+                    };
+                    if lint::builtin_command(e.name()).is_some() {
+                        continue;
+                    }
+                    if let Some(prog) = git_program(e.name()) {
+                        let line = 1 + input[..e.span().start]
+                            .iter()
+                            .filter(|&&c| c == b'\n')
+                            .count();
+                        lines.push((
+                            line,
+                            format!(
+                                "ShadowedAlias: 'git {}' runs {} and never this alias",
+                                String::from_utf8_lossy(e.name()),
+                                prog.display()
+                            ),
+                        ));
+                    }
+                }
+                lines.sort_by_key(|&(line, _)| line);
+                for (line, text) in lines {
                     shown += 1;
-                    let _ = writeln!(
-                        stdout,
-                        "{name}:{}: {:?}: {}",
-                        f.line,
-                        f.hazard,
-                        explain(&input, cfg.as_ref(), &f)
-                    );
+                    let _ = writeln!(stdout, "{name}:{line}: {text}");
                 }
             }
             Err(e) => {

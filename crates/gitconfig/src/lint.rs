@@ -162,6 +162,23 @@ pub enum Hazard {
     /// compares the subsection case-sensitively). git ignores it, without a
     /// warning.
     UnknownKey,
+    /// An alias named after one of git's built-in commands (`alias.status`,
+    /// `alias.log`): `git status` runs the command, and git never reads the
+    /// alias, without a warning. git looks for a built-in command first,
+    /// then a `git-NAME` program in its exec path and on `PATH`, and only
+    /// then for an alias (the CLI's `doctor` looks for such programs too).
+    /// Six commands are newer than git 2.43 (`backfill`, `diff-pairs`,
+    /// `last-modified`, `refs`, `replay`, `repo`): an alias of that name
+    /// stops working on upgrade. Not reported: `whatchanged` and
+    /// `pack-redundant`, which git 2.52 deprecates and lets an alias replace.
+    ShadowedAlias,
+    /// An `onbranch:` pattern that matches no ordinary branch. git matches
+    /// it against the short name of the checked-out branch (`main`, not
+    /// `refs/heads/main`), so a pattern that starts with `refs/` matches
+    /// only a branch whose name starts with `refs/`; an empty pattern, a
+    /// `/` at the start, `//`, a `.` or `..` component, and a blank, `~`,
+    /// `^` or `:` (which no branch name holds) match nothing.
+    OnbranchPattern,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -188,7 +205,7 @@ impl Hazard {
                 Severity::Breaks
             }
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
-            | UnknownKey => Severity::Silent,
+            | UnknownKey | ShadowedAlias | OnbranchPattern => Severity::Silent,
             PlaintextPassword => Severity::Secret,
             _ => Severity::Portability,
         }
@@ -252,6 +269,10 @@ impl Hazard {
                 "gitdir: pattern that matches no repository below the directory it names"
             }
             UnknownKey => "git does not know this key and ignores it (a misspelling?)",
+            ShadowedAlias => "alias named after a git command: git runs the command instead",
+            OnbranchPattern => {
+                "onbranch: pattern that matches no ordinary branch (write main, not refs/heads/main)"
+            }
         }
     }
 }
@@ -433,6 +454,11 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, h);
             }
         }
+        if let (b"alias", None) = (e.section(), e.subsection()) {
+            if builtin_command(e.name()).is_some() {
+                push(at, Hazard::ShadowedAlias);
+            }
+        }
         match color_slot(e.section(), e.subsection(), e.name()) {
             Slot::None => {}
             Slot::UnknownGrep => push(at, Hazard::UnknownGrepColor),
@@ -455,12 +481,47 @@ fn include_condition(cond: &[u8]) -> Option<Hazard> {
         (p, false)
     } else if let Some(p) = cond.strip_prefix(b"gitdir/i:") {
         (p, true)
-    } else if cond.starts_with(b"onbranch:") || cond.starts_with(b"hasconfig:remote.*.url:") {
+    } else if let Some(p) = cond.strip_prefix(b"onbranch:") {
+        return onbranch_matches_no_branch(p).then_some(Hazard::OnbranchPattern);
+    } else if cond.starts_with(b"hasconfig:remote.*.url:") {
         return None;
     } else {
         return Some(Hazard::UnknownCondition);
     };
     gitdir_matches_no_work_tree(pattern, icase).then_some(Hazard::GitdirPattern)
+}
+
+/// Whether an `onbranch:` pattern matches no ordinary branch name (see
+/// [`Hazard::OnbranchPattern`]). git appends `**` after a trailing `/` and
+/// matches the short name with `wildmatch(WM_PATHNAME)`.
+fn onbranch_matches_no_branch(p: &[u8]) -> bool {
+    if p.is_empty() || p.starts_with(b"refs/") || p.starts_with(b"/") {
+        return true;
+    }
+    let trailing = p.last() == Some(&b'/');
+    let body = if trailing { &p[..p.len() - 1] } else { p };
+    if body
+        .split(|&c| c == b'/')
+        .any(|c| c.is_empty() || c == b"." || c == b"..")
+    {
+        return true;
+    }
+    // Bytes no branch name holds (git check-ref-format), unless a bracket
+    // expression or an escape could stand for something else.
+    !p.iter().any(|&c| matches!(c, b'[' | b'\\'))
+        && p.iter()
+            .any(|&c| c < 0x20 || c == 0x7f || matches!(c, b' ' | b'~' | b'^' | b':'))
+}
+
+/// Whether git has a built-in command `name` (see [`Hazard::ShadowedAlias`]):
+/// `Some("")` when every recorded release (git 2.43 and 2.52.0) has it,
+/// `Some(release)` for the newer release that has it. `name` is lower case,
+/// as key names are.
+pub fn builtin_command(name: &[u8]) -> Option<&'static str> {
+    commands::BUILTINS
+        .binary_search_by(|(n, _)| n.as_bytes().cmp(name))
+        .ok()
+        .map(|i| commands::BUILTINS[i].1)
 }
 
 /// Whether a `gitdir:` pattern can match no `.../.git` directory (see
@@ -569,6 +630,7 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
 }
 
 mod choices;
+mod commands;
 mod keys;
 mod known;
 
@@ -1183,6 +1245,8 @@ mod tests {
             UnknownCondition,
             GitdirPattern,
             UnknownKey,
+            ShadowedAlias,
+            OnbranchPattern,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {

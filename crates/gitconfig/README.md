@@ -193,8 +193,11 @@ doctor: 4 files read, 5 findings, 2 more notes (--all)
 
 By default it shows what breaks git (a value it dies on), what git silently
 ignores (a misspelt key, with the key it most likely means; an `includeIf`
-that can never apply; a color it drops; an `http.<url>` section it cannot
-parse) and secrets; `--all` adds the portability notes about other readers
+that can never apply, such as `onbranch:refs/heads/main`; an alias named
+after a git command, or after a `git-NAME` program in git's exec path or
+on `PATH`, which git runs instead; a color it drops; an `http.<url>`
+section it cannot parse, with the `https://` spelling that works) and
+secrets; `--all` adds the portability notes about other readers
 and the include files git skipped because they do not exist. It exits 0 when
 nothing is shown, 1 when something is, and 2 when git itself cannot read
 the configuration (a file it cannot parse, an include of a directory), as
