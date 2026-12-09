@@ -34,9 +34,9 @@ exit status: 0 valid / clean, 1 a file is invalid or has a lint finding,
 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     match run(&args) {
         Ok(code) => code,
         Err(msg) => {
@@ -207,7 +207,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 println!("{:28} {}", r.code(), r.message());
             }
         }
-        "help" => print!("{USAGE}"),
+        "help" => print!("{}", cli::usage_text(USAGE)),
         _ => unreachable!("command checked above"),
     }
     Ok(if failed { ExitCode::from(1) } else { ExitCode::SUCCESS })

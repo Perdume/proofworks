@@ -14,6 +14,18 @@
 //! against `http://a/b` stays `http:g`), the behaviour RFC 3986 recommends and
 //! that `net/url` uses.
 //!
+//! Two other readers of the same question live in their own modules, because
+//! programs disagree with §5.2 and with each other:
+//!
+//! - [`python::urljoin`] is CPython 3.13 `urllib.parse.urljoin`, which leaves
+//!   unknown schemes alone, keeps `..` in `//host/..` references and drops
+//!   empty path segments;
+//! - [`go::resolve_reference`] is Go 1.24 `url.Parse` + `ResolveReference` +
+//!   `String`, which decodes and re-encodes the path and rejects bad escapes.
+//!
+//! Both are byte-exact against the real interpreters on a recorded corpus of
+//! 10,421 pairs (`tests/join.rs`) and on fresh random pairs (`make live`).
+//!
 //! The crate is `#![no_std]` (only `alloc` is required), forbids
 //! non-memory-safe code, and has zero external dependencies.
 //!
@@ -34,6 +46,9 @@ extern crate alloc;
 
 use alloc::borrow::ToOwned;
 use alloc::string::String;
+
+pub mod go;
+pub mod python;
 
 /// The five components of a URI reference (RFC 3986 §3). A component is `None`
 /// when its delimiter is absent (`//` for authority, `?` for query, `#` for

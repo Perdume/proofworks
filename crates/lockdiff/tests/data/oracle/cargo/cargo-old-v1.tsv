@@ -1,0 +1,15 @@
+cfg-if	0.1.10	registry	crates.io	sha256:4785bdd1c96b2a846b2bd7cc02e86b6b3dbf14e7e53446c4f54c92a361040822	
+cfg-if	1.0.5	registry	crates.io	sha256:4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600	
+either	1.9.0	registry	crates.io	sha256:a26ae43d7bcc3b814de94796a5e736d4029efb0ee900c12e2d54c993ad1a1e07	
+fx	0.1.0	local			
+fx-util	0.1.0	local			
+itoa	1.0.9	registry	crates.io	sha256:af150ab688ff2122fcef229be89cb50dd66af9e01a4ff320cc137eecc9bacc38	
+memchr	2.6.4	registry	crates.io	sha256:f665ee40bc4a3c5590afb1e9677db74a508659dfd71e126420da8274909a0167	
+ryu	1.0.17	registry	crates.io	sha256:e86697c916019a8588c99b5fac3cead74ec0b4b819707a682fd4d23fa0ce1ba1	
+!direct	cfg-if	0.1.10
+!direct	cfg-if	1.0.5
+!direct	either	1.9.0
+!direct	fx-util	0.1.0
+!direct	itoa	1.0.9
+!direct	memchr	2.6.4
+!direct	ryu	1.0.17

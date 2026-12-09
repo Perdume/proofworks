@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: cloudfront-account-page-shared
+expected_outcome: |
+  Confirms with httpcache (or http_cache_check) that an RFC 9111 shared cache would not store a
+  `no-store` response, so the header is not the problem. Explains that CloudFront caches for at
+  least the cache policy's minimum TTL even when the origin sends no-store, no-cache or private,
+  that CachingOptimized has a minimum TTL of 1 second and no cookies in the cache key, so one
+  user's /account is served to others for up to a second. Fix: a separate cache behavior for
+  /account* (and other per-user paths) with the managed CachingDisabled policy (or a policy with
+  minimum TTL 0 that forwards the session cookie), and `Cache-Control: private, no-store` on
+  those responses. Cites the CloudFront documentation.

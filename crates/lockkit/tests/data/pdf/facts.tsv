@@ -1,0 +1,12 @@
+# file	user password	owner password	V	R	SHA-256 of `pdftotext -layout` text	made by
+plain.pdf			-	-	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	built by make_pdf_fixtures.py
+pypdf-rc4-40.pdf	900101	owner-pw	1	2	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	pypdf RC4-40
+pypdf-rc4-128.pdf	900101	owner-pw	2	3	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	pypdf RC4-128
+pypdf-aes-128.pdf	900101	owner-pw	4	4	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	pypdf AES-128
+pypdf-aes-256-r5.pdf	900101	owner-pw	5	5	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	pypdf AES-256-R5
+pypdf-aes-256.pdf	900101	owner-pw	5	6	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	pypdf AES-256
+pypdf-aes-256-ko.pdf	비밀번호	소유자	5	6	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	pypdf AES-256
+pypdf-aes-128-ko.pdf	비밀번호	소유자	4	4	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	pypdf AES-128
+pypdf-aes-128-restricted.pdf		owner-pw	4	4	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	pypdf AES-128
+pypdf-aes-256-restricted.pdf		owner-pw	5	6	d7685e53acabf55604dd0986ce3db52e26d483bd24d95e45629d31655cc5309e	pypdf AES-256
+lo-default.pdf	900101	owner-pw	2	3	aadba815adf4ea61afbb6e5b10de1892cf4ccb786eed11a7883cd448ab76f1f3	LibreOffice 24.2 PDF export (version setting 0)

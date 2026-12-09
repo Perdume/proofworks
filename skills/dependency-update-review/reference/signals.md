@@ -1,12 +1,12 @@
 # lockdiff signals: what to check for each
 
 A signal reports only what is new in the PR's lockfile: a host, an install script or a hazard
-already present on the base branch is not raised again. `lockdiff explain` lists every kind
-this build knows, `lockdiff explain <kind>` one of them:
+already present on the base branch is not raised again. `proofkit lockdiff explain` lists every kind
+this build knows, `proofkit lockdiff explain <kind>` one of them:
 
 ```console
-$ lockdiff explain integrity-changed
-integrity-changed   high   same name and version, different tarball digest: the registry served other bytes or the lockfile was edited; compare with `npm view <name>@<version> dist.integrity`
+$ proofkit lockdiff explain integrity-changed
+integrity-changed   high   same name and version, different hash (npm integrity, Cargo checksum, wheel or sdist hash, go.sum line): the registry served other bytes or the lockfile was edited; compare with the registry (`npm view <name>@<version> dist.integrity`, PyPI's JSON API, sum.golang.org)
 ```
 
 The commands below that start with `npm` read the registry, so they need network access and

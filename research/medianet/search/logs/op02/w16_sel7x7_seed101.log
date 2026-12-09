@@ -1,0 +1,6 @@
+start: live=250 care_vectors=269024
+[  300.0s] progress: live=250 windows=778
+[  600.5s] progress: live=250 windows=1422
+[  900.8s] progress: live=250 windows=2076
+[ 1201.3s] progress: live=250 windows=2883
+done: live=250 windows tried=3628 improvements=0

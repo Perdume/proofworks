@@ -49,11 +49,11 @@ fn opt(s: Option<&str>) -> String {
     s.map_or_else(|| "null".to_string(), cli::json_str)
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
     let mut json = false;
     let mut ops = Vec::new();
-    let mut it = std::env::args().skip(1);
+    let mut it = cli::args().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--" => ops.extend(it.by_ref()),

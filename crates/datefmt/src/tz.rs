@@ -365,6 +365,20 @@ impl Zone {
         &self.id
     }
 
+    /// The zone's base (standard) offset as .NET's `TimeZoneInfo.BaseUtcOffset`
+    /// reads a TZif file: the smaller offset of the POSIX footer (Europe/
+    /// Dublin's GMT, not its "standard" IST), else the last type's offset.
+    pub fn base_offset(&self) -> i32 {
+        match (&self.footer, self.trans.last()) {
+            (Some(p), _) => match &p.dst {
+                Some((_, d, _, _)) => p.std_off.min(*d),
+                None => p.std_off,
+            },
+            (None, Some(&(_, ty))) => self.types[ty].offset,
+            (None, None) => self.types.first().map_or(0, |t| t.offset),
+        }
+    }
+
     /// Offset, DST flag and abbreviation in force at Unix time `t`.
     pub fn state_at(&self, t: i64) -> ZoneState {
         match self.trans.last() {

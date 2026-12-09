@@ -21,13 +21,12 @@
 //! - `html`: filter → the printable evidence document;
 //! - `xlsx`: filter → the evidence workbook (대화, 정보, 사람별, 날짜별).
 //!
-//! Engines: `kakaolog` (reading the export; [`fake`] holds a stand-in with its
-//! announced API until it is merged), `ooxml` and `zipkit` (the workbook, and
-//! the phone's `.zip`), `hanenc` (CP949 files), `kpii` (personal numbers).
+//! Engines: `kakaolog` (reading the export and marking doubtful lines),
+//! `ooxml` and `zipkit` (the workbook, and the phone's `.zip`), `hanenc`
+//! (CP949 files), `kpii` (personal numbers).
 #![deny(unsafe_code)]
 
 mod export;
-pub mod fake;
 pub mod json;
 pub mod mask;
 pub mod sha256;
@@ -35,8 +34,8 @@ pub mod sha256;
 pub mod wasm;
 
 pub use export::{evidence_html, evidence_xlsx};
-pub use fake::kakaolog::{self as engine, Chat, Encoding, Format, Kind, Msg, Reason};
 use json::{Json, push_str};
+pub use kakaolog::{self as engine, Chat, Encoding, Format, Kind, Msg, Reason};
 pub use mask::{MaskOptions, Masker};
 use std::cell::RefCell;
 use std::fmt::Write as _;
@@ -363,12 +362,15 @@ pub fn stats(l: &Loaded, idx: impl Iterator<Item = usize>) -> Stats {
             continue;
         }
         let chars = if m.kind == Kind::Text { m.text.chars().count() } else { 0 };
-        match people.iter_mut().find(|p| p.0 == m.sender) {
-            Some(p) => {
-                p.1 += 1;
-                p.2 += chars;
+        if !m.sender.is_empty() {
+            // a `.csv` row without sender (a deleted message) still counts per day
+            match people.iter_mut().find(|p| p.0 == m.sender) {
+                Some(p) => {
+                    p.1 += 1;
+                    p.2 += chars;
+                }
+                None => people.push((m.sender.clone(), 1, chars)),
             }
-            None => people.push((m.sender.clone(), 1, chars)),
         }
         if let Some(d) = day(m) {
             *days.entry(d).or_default() += 1;
@@ -392,9 +394,12 @@ pub fn date_text(d: Date) -> String {
     format!("{:04}-{:02}-{:02}", d.0, d.1, d.2)
 }
 
-/// `15:04`.
+/// `15:04`, or `15:04:05` when the export gives seconds (the `.csv`).
 pub fn time_text(m: &Msg) -> String {
-    format!("{:02}:{:02}", m.at.3, m.at.4)
+    match m.sec {
+        Some(s) => format!("{:02}:{:02}:{:02}", m.at.3, m.at.4, s),
+        None => format!("{:02}:{:02}", m.at.3, m.at.4),
+    }
 }
 
 /// Korean weekday of a date (`월`).

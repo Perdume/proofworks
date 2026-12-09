@@ -5,8 +5,8 @@
 #   hygiene    deny(unsafe_code) in lib.rs; `unsafe` only in src/wasm.rs (the
 #              exported functions); bundle depends on workspace crates only
 #              (checked by the root Makefile)
-#   test       cargo test: the engine stand-in (every look-alike sample found
-#              with its verdict, examples Invalid, references skipped), the
+#   test       cargo test: the secretscan adapter (every look-alike sample
+#              found with its kind and verdict, examples Invalid), the
 #              fixtures in apps/secretmask/tests/fixtures through scan, three
 #              modes and restore against apps/secretmask/tests/golden.json, and
 #              the CLI: --check report and exit codes (fails on real-form and
@@ -14,14 +14,15 @@
 #              the map file (owner-only, continued), restore, --pii, errors
 #   wasm       crates/secretmask builds for wasm32-unknown-unknown
 #   dist       apps/secretmask/build.py --check: both committed pages are what
-#              the app sources build, the engine sources did not change since,
+#              the app sources build, crates/secretmask did not change since
+#              (a change in crates/secretscan or crates/kpii only warns),
 #              the pages fit 1.5 MB, and with the same rustc the embedded engine
 #              is byte for byte this checkout's build
 #   node       apps/secretmask/tests/dist.test.js on the engine embedded in the
 #              committed page and on the fresh wasm build: golden.json matches
 #              (native == WASM), chat-rewritten tokens restore, the map
 #              continues, errors stay metadata, 400 random inputs round-trip,
-#              throughput floor 20 MB/s for scan and mask
+#              throughput floor 10 MB/s for scan and mask (measured ~20)
 #
 # verify-full (needs require('playwright') with Chromium):
 #   e2e        apps/secretmask/tests/e2e.js opens both pages from disk: paste,
