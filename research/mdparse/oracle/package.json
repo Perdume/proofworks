@@ -1,0 +1,11 @@
+{
+  "name": "mdparse-oracle",
+  "private": true,
+  "description": "Differential oracles for crates/mdparse (installed by `make verify-full` with npm ci)",
+  "type": "module",
+  "dependencies": {
+    "commonmark": "0.31.2",
+    "markdown-it": "15.0.3",
+    "markdown-it-cjk-friendly": "3.0.0"
+  }
+}

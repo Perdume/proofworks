@@ -1,8 +1,11 @@
 # Anchors
 
 Known optimal or best known sizes that covarr reproduces. Each certificate is
-re-checked by `covarr verify` and `tools/verify_ca.py` in `make verify`, and
-`tests/anchors.rs` regenerates them from scratch where noted.
+re-checked by `covarr verify` and `tools/verify_ca.py` in `make verify`, proved in
+Lean 4 (`Covarr.Catalog.CA_<N>_<t>_<k>_<v>_isCA`, [`lean/Covarr`](../../../../lean/Covarr/README.md)),
+and `tests/anchors.rs` regenerates them from scratch where noted. The Lean proofs
+cover existence (the upper bound); the optimality column below is quoted from the
+cited papers, not proved here.
 
 | array | status in the literature | how covarr gets it | test |
 |---|---|---|---|

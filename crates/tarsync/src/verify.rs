@@ -218,6 +218,14 @@ impl Verifier {
         if t != b'g' && !matches!(h.format, Format::Posix | Format::Gnu) {
             return Err(Ambiguity::field(Rule::ExtensionMagic, off, Field::Magic));
         }
+        // node-tar 7 drops any header with an empty name, and an L/K header
+        // with a link name, as invalid, so the name or path it carries is lost.
+        if h.name.is_empty() {
+            return Err(Ambiguity::field(Rule::EmptyName, off, Field::Name));
+        }
+        if matches!(t, b'L' | b'K') && !h.linkname.is_empty() {
+            return Err(Ambiguity::field(Rule::LinkOnNonLink, off, Field::Linkname));
+        }
         if h.size > MAX_META {
             return Err(Ambiguity::field(Rule::MetaTooLarge, off, Field::Size));
         }

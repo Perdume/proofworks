@@ -31,11 +31,11 @@ secretmask --mode full app.log                         # [GITHUB_TOKEN]
 secretmask --map map.json app.log > safe.log           # [GITHUB_TOKEN_1], 대응표 map.json (권한 600, 있으면 이어 씀)
 secretmask --restore map.json reply.txt > restored.txt # AI 답의 [GITHUB_TOKEN_1]을 원래 키로
 secretmask --pii app.log                               # 한국 개인정보(이름·전화·이메일·주민번호 …)도 함께 (kpii)
-secretmask --json app.log                              # {"text": 가린 글, "findings": [...]}
+secretmask --json app.log                              # {"input","ok","findings":[...],"text": 가린 글,...}
 
 secretmask --check src/ config/ .env                   # 보고서, 진짜형·검증 불가가 있으면 종료 코드 1
 secretmask --check --fail-on valid .                   # 검증된 것만 실패
-secretmask --check --json .                            # {"files":[...],"counts":{...},"failed":true}
+secretmask --check --json .                            # 비밀이 있는 파일마다 한 줄 {"input","ok","findings":[...]}
 ```
 
 `--check` 보고서에는 키 자체를 쓰지 않습니다(`app.env:3:14: 진짜형 GitHub 토큰 ghp_********Ab12 (검증 숫자(CRC-32)가 맞아요)`).
@@ -84,6 +84,7 @@ jobs:
 | 종류 (`kind`) | 형식 | 판정 | 공식 출처 |
 |---|---|---|---|
 | GitHub 토큰 (`github`) | `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_` + 30자 + CRC-32 base62 6자 | 진짜형 / 예시·변조 | [GitHub 블로그: 새 토큰 형식](https://github.blog/engineering/behind-githubs-new-authentication-token-formats/) |
+| GitHub 앱 설치 토큰 (`github`) | `ghs_<앱 번호>_<JWT>` (수백 자, 2026년 새 형식) | 검증 불가 | [GitHub Changelog](https://github.blog/changelog/) |
 | GitHub 세분화 토큰 (`github-pat`) | `github_pat_` + 22자 `_` 59자 | 검증 불가 | [GitHub Docs: 토큰](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) |
 | npm 토큰 (`npm`) | `npm_` + 36자 (검증 숫자가 맞으면 진짜형) | 진짜형 / 검증 불가 | [npm Docs: 접근 토큰](https://docs.npmjs.com/about-access-tokens) |
 | PyPI 토큰 (`pypi`) | `pypi-AgEIcHlwaS5vcmc…` (pypi.org 매크로) | 검증 불가 | [PyPI: API 토큰](https://pypi.org/help/#apitoken) |
