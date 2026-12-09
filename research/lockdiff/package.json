@@ -1,0 +1,8 @@
+{
+  "name": "lockdiff-oracle",
+  "private": true,
+  "description": "npm's own lockfile reader (Arborist.loadVirtual) and semver, pinned for lockdiff's oracle",
+  "dependencies": {
+    "npm": "12.2.3"
+  }
+}

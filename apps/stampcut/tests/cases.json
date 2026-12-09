@@ -1,0 +1,22 @@
+{
+  "note": "Shared by crates/stampcut/tests/golden.rs (native), apps/stampcut/tests/dist.test.js (WebAssembly in the committed page and a fresh build) and apps/stampcut/tests/e2e.js (the page in Chromium, cases with ui). expected/<name>.png is the exact PNG every one of them must produce. iou: the engine's mask against the fixture's true ink (fixtures/<name>.truth.png), alpha >= 128 on both sides, whole frame.",
+  "cases": [
+    {"name": "round-18mm-300dpi", "fixture": "seal-round-scan.png", "opts": {"size_mm": 18, "dpi": 300},
+     "ui": {"mode": "mm", "mm": 18, "dpi": 300}},
+    {"name": "round-as-scanned", "fixture": "seal-round-scan.png", "opts": {"dpi": 300},
+     "ui": {"mode": "native"}},
+    {"name": "square-red-24mm-300dpi", "fixture": "seal-square-photo.png", "opts": {"ink": "red", "size_mm": 24, "dpi": 300},
+     "ui": {"ink": "red", "mode": "mm", "mm": 24, "dpi": 300}},
+    {"name": "blue-sign-50mm-soft", "fixture": "sign-blue-scan.png", "opts": {"softness": 60, "size_mm": 50, "dpi": 300},
+     "ui": {"softness": 60, "mode": "mm", "mm": 50, "dpi": 300}},
+    {"name": "black-sign-tilted-black-600dpi", "fixture": "sign-black-photo.png", "opts": {"rotate": -5, "recolor": "#000000", "size_mm": 40, "dpi": 600},
+     "ui": {"rotate": -5, "recolor": "#000000", "mode": "mm", "mm": 40, "dpi": 600}},
+    {"name": "round-crop-turned-hard", "fixture": "seal-round-scan.png", "opts": {"crop": [40, 20, 330, 300], "rotate": 90, "threshold": 100, "softness": 0, "flatten": false, "size_mm": 24, "dpi": 600}}
+  ],
+  "iou": [
+    {"fixture": "seal-round-scan.png", "opts": {}, "floor": 0.95},
+    {"fixture": "seal-square-photo.png", "opts": {"ink": "red"}, "floor": 0.65, "why": "a third of the seal lies on black print; ink over toner reads as black, so those pixels are lost (no engine can tell them apart without guessing)"},
+    {"fixture": "sign-blue-scan.png", "opts": {}, "floor": 0.97},
+    {"fixture": "sign-black-photo.png", "opts": {}, "floor": 0.96}
+  ]
+}
