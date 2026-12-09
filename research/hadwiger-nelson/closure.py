@@ -8,7 +8,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cyclo import Field
 
-def g449_parts(path='/tmp/ext/G449/G449.k21'):
+def g449_parts(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'G449.k21')):
     """Unit vector set (closure of G449's edge vectors under xi and conj) and H21 orbits."""
     from g449_cubes import load
     F, pts, edges = load(path)
