@@ -1,0 +1,2 @@
+# Oracle for the editorconfig dialect of crates/globdiff: the EditorConfig Python core.
+editorconfig==0.17.1
