@@ -1,8 +1,12 @@
 {
   "name": "lockdiff-oracle",
   "private": true,
-  "description": "npm's own lockfile reader (Arborist.loadVirtual) and semver, pinned for lockdiff's oracle",
+  "description": "The package managers whose lockfile readers lockdiff is tested against, pinned: npm (Arborist.loadVirtual, node-semver), Yarn 1 and Yarn 4 (their Lockfile / Project readers) and pnpm 8 and 10 (readWantedLockfile)",
   "dependencies": {
-    "npm": "12.2.3"
+    "@yarnpkg/cli-dist": "4.19.0",
+    "npm": "12.2.3",
+    "pnpm10": "npm:pnpm@10.34.9",
+    "pnpm8": "npm:pnpm@8.15.9",
+    "yarn": "1.22.22"
   }
 }

@@ -1,0 +1,6 @@
+# ecma: shortest weight-12 multiple of the CRC polynomial
+# found by: hdsearch mitm 0x42f0e1eba9ea3693 64 12 278  (2026-12-09T18:04:48Z, 5787.9 s)
+# exhaustive: every weight-12 multiple with lowest term x^0 and degree < 278 was enumerated;
+# the minimum degree among them is 235, so a 12-bit error is undetected from data length 172 bits
+poly=0x42f0e1eba9ea3693 width=64 weight=12 degree=235 bound=278
+exps=0,27,35,48,57,63,75,133,149,175,209,235

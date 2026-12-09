@@ -103,6 +103,53 @@ rejects them (`SpecifierError::NonAsciiLabel`);
 research/verdiff/specifiers/FINDINGS.md. `===` compares with Rust's Unicode
 lowercase where packaging uses Python's `str.lower()` (same for ASCII).
 
+## PEP 508 requirements and markers (`verdiff::pep508`)
+
+`Requirement::parse` reads a dependency line (`requirements.txt`,
+`pyproject.toml` `dependencies`, a wheel's `Requires-Dist`) and
+`Marker::evaluate` decides its environment marker, both exactly as
+**packaging 26.3** does:
+
+```rust
+use verdiff::pep508::{Environment, Marker, Requirement};
+let r = Requirement::parse("Requests[socks] >=2.8, <3 ; python_version < '3.10'").unwrap();
+assert_eq!(r.canonical_name(), "requests");
+assert_eq!(r.specifier.to_string(), "<3,>=2.8");
+assert_eq!(r.to_string(), "Requests[socks]<3,>=2.8; python_version < \"3.10\"");
+let env = Environment::from_pairs(&[("python_version", "3.9")]);
+assert_eq!(r.marker.as_ref().unwrap().evaluate(&env), Ok(true));
+// `in` is a substring test, and strings never compare with < or >.
+let m = Marker::parse("python_version in '3.10 3.11'").unwrap();
+assert_eq!(m.evaluate(&Environment::from_pairs(&[("python_version", "3.1")])), Ok(true));
+let m = Marker::parse("sys_platform > 'a'").unwrap();
+assert_eq!(m.evaluate(&Environment::from_pairs(&[("sys_platform", "linux")])), Ok(false));
+assert!(Requirement::parse("requests >=2 <3").is_err());   // no comma
+```
+
+The rules that decide a marker comparison:
+
+| comparison | how packaging compares it |
+|---|---|
+| `python_version`, `python_full_version`, `implementation_version`, `platform_release` against a value that makes a valid specifier | PEP 440 (`python_version >= "3.8"` is the specifier `>=3.8`, pre-releases allowed) |
+| the same variables otherwise, and every other variable | as strings: `==` / `!=` exact, `<` and `>` always false, `<=` and `>=` mean `==`, `~=` and `===` raise |
+| `in`, `not in` | substring test, for every variable: `"3.1"` is in `"3.10 3.11"` |
+| `extra` | both sides normalized as package names (`extra == "Socks_Proxy"` is `socks-proxy`) |
+| a variable the environment lacks | raises (`UndefinedEnvironmentName`) |
+
+`Marker::trace` returns every comparison with the rule that decided it (`How`)
+and its result; pip evaluates a requirement's marker once per extra it was
+asked for (and once with `extra = ""`).
+
+**Verified** (`tests/pep508.rs`, research/verdiff/pep508): `Requirement()`
+verdict, name, extras, URL, `str(specifier)`, `str(marker)` and `str()` on
+7,977 strings (5,414 valid; 4,836 of them real `Requires-Dist` lines of the
+2,000 most-downloaded PyPI projects); `Marker()` parse, `str()` and
+`evaluate()` on 5,972 markers in 16 environments, 55,056 evaluations, errors
+included — 0 mismatches. A further 160,000 random and mutated strings
+(`gen.py --fuzz`) also matched. Three corners are not modelled and are
+refused instead (`ParseError::unsupported`): `\N{NAME}` escapes, lone
+surrogates, and `ſ`/`ı`/`İ` in `~=` labels (see the module documentation).
+
 ## Why
 
 The same string in a manifest, lockfile or tag can be valid in one ecosystem
@@ -146,6 +193,10 @@ panics.
 - `hazards(&str) -> Vec<Hazard>`, `is_divergent(&str) -> bool`.
 
 - `pep440::compare(&Pep440, &Pep440) -> Ordering` — PEP 440 order.
+- `pep508::Requirement::parse(&str)` (`name`, `extras`, `specifier`, `url`,
+  `marker`, `canonical_name`, `Display`); `pep508::Marker::parse`,
+  `evaluate`, `trace`, `variables`; `pep508::Environment`;
+  `pep508::canonicalize_name`.
 - `pep440::SpecifierSet::parse(&str)`, `contains`, `filter`, `check`,
   `is_unsatisfiable`, `prereleases`, `ranges`, `with_prereleases`, `Display`;
   `pep440::Specifier` (one specifier, its `ranges()` and `rule()`).

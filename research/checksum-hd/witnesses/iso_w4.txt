@@ -1,0 +1,6 @@
+# iso: shortest weight-4 multiple of the CRC polynomial
+# found by: zech 0x000000000000001b 4 6082600 4  (2026-12-09T16:45:12Z, 15.4 s)
+# exhaustive: every weight-4 multiple with lowest term x^0 and degree < 6082600 was enumerated;
+# the minimum degree among them is 6082561, so a 4-bit error is undetected from data length 6082498 bits
+poly=0x000000000000001b width=64 weight=4 degree=6082561 bound=6082600
+exps=0,1875713,4499460,6082561

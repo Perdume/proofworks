@@ -1,0 +1,22 @@
+# ecma: shortest weight-6 multiple of the CRC polynomial
+# found by: crtlog 0x42f0e1eba9ea3693 6 65600 4 15 64  (2026-12-09T16:23:25Z, 2226.7 s)
+# exhaustive: every weight-6 multiple with lowest term x^0 and degree < 65600 was enumerated;
+# the minimum degree among them is 65534, so a 6-bit error is undetected from data length 65471 bits
+poly=0x42f0e1eba9ea3693 width=64 weight=6 degree=65534 bound=65600
+# 4082 distinct multiples have this minimum degree; the first 16 are listed here, all of them in logs/ecma_w6.log
+exps=0,5,15286,32772,48053,65534
+exps=0,6,6365,32773,39132,65534
+exps=0,10,24155,32777,56922,65534
+exps=0,11,11704,32778,44471,65534
+exps=0,23,27537,32790,60304,65534
+exps=0,26,24875,32793,57642,65534
+exps=0,31,15542,32798,48309,65534
+exps=0,34,3885,32801,36652,65534
+exps=0,38,28347,32805,61114,65534
+exps=0,42,21805,32809,54572,65534
+exps=0,44,30729,32811,63496,65534
+exps=0,47,15619,32814,48386,65534
+exps=0,57,24317,32824,57084,65534
+exps=0,58,1486,32825,34253,65534
+exps=0,60,17946,32827,50713,65534
+exps=0,64,30665,32831,63432,65534

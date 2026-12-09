@@ -1,0 +1,27 @@
+%pdftext-dump 1
+<< /MediaBox [0 0 595 842] /Rotate 0
+/Contents (BT /U 12 Tf 72 780 Td <C7D1B1DB208C63B9E6B0A2C7CF2055484320C8AEC0E5208C638C63> Tj ET
+BT /V 12 Tf 72 750 Td <AC00B098B2E40020D835DC00002000550054004600310036> Tj ET
+BT /E 12 Tf 72 720 Td <456D62656464656420434D6170208001800280038004> Tj ET
+BT /I 12 Tf 72 690 Td <0024002500260027> Tj /H 12 Tf \( Mapped text here\) Tj ET
+BT /T 20 Tf 72 650 Td \(TYPE THREE ABC\) Tj ET
+BT /S 12 Tf 72 620 Td \(It's `quoted' Times\) Tj ET
+BT /W 14 Tf 400 600 Td <C138B85CC4F0AE300020CE78> Tj ET
+)
+/Resources << /Font <</U << /Subtype /Type0 /BaseFont /HYSMyeongJo-Medium /Encoding /KSCms-UHC-H /DW 1000 /CIDSystemInfo << /Registry (Adobe) /Ordering (Korea1) /Supplement 1 >> >>
+/V << /Subtype /Type0 /BaseFont /HYSMyeongJo-Medium /Encoding /UniKS-UTF16-H /DW 1000 /CIDSystemInfo << /Registry (Adobe) /Ordering (Korea1) /Supplement 1 >> >>
+/E << /Subtype /Type0 /BaseFont /HYSMyeongJo-Medium /ToUnicode (/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Custom-UCS def /CMapType 2 def
+2 begincodespacerange <00> <7F> <8000> <FFFF> endcodespacerange
+1 beginbfrange <20> <7E> <0020> endbfrange
+1 beginbfrange <8001> <8004> [<C784> <BCA0> <B514> <B4DC>] endbfrange
+endcmap CMapName currentdict /CMap defineresource pop end end) /Encoding (/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Custom-H def /CMapType 1 def
+2 begincodespacerange <00> <7F> <8000> <FFFF> endcodespacerange
+2 begincidrange <20> <7E> 1 <8000> <80FF> 200 endcidrange
+endcmap CMapName currentdict /CMap defineresource pop end end) /W [1 95 500 200 [1000 1000 1000 1000 1000]] /DW 1000 /CIDSystemInfo << /Registry (Adobe) /Ordering (Korea1) /Supplement 1 >> >>
+/I << /Subtype /Type0 /BaseFont /NoUnicode /Encoding /Identity-H /DW 600 /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> >>
+/H << /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+/T << /Subtype /Type3 /Encoding << /Differences [32 /space 65 /A /B /C 69 /E 72 /H 80 /P 82 /R 84 /T 89 /Y] >> /FirstChar 32 /Widths [40 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60] /FontMatrix [0.01 0 0 0.01 0 0] >>
+/S << /Subtype /Type1 /BaseFont /Times-Bold >>
+/W << /Subtype /Type0 /BaseFont /HYSMyeongJo-Medium /Encoding /UniKS-UCS2-V /DW 1000 /CIDSystemInfo << /Registry (Adobe) /Ordering (Korea1) /Supplement 1 >> >>
+>> >>
+>>

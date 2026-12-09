@@ -1,11 +1,14 @@
 # What fastdate found
 
-Two kinds of results: proofs about published algorithms (Joffe's 64-bit date
-algorithm, section 1, and the rest of his date and time series, section 6), and a
-measured comparison of how widely used date libraries read RFC 3339 and HTTP-date.
+Three kinds of results: proofs about published algorithms (Joffe's 64-bit date
+algorithm, section 1, the rest of his date and time series, section 6, and the date
+code of Go's `time` package, section 8, and `java.time.LocalDate`'s epoch-day
+conversions, section 9), a measured comparison of how widely used
+date libraries read RFC 3339 and HTTP-date, and an every-input check of the date
+conversions inside four databases (section 7).
 
 **Disclosure status: nothing here has been reported upstream.** This repository
-is private; whether and how to report the parser behaviours below is the
+is public; whether and how to report the parser behaviours below is the
 repository owner's decision. Several of them are documented choices, not bugs,
 and are marked as such.
 
@@ -218,3 +221,80 @@ Xeon):
 | `Weekday::from_days` | `rem_euclid(7)` | Joffe `get_weekday_64e3`, every `i64` | 1.29 -> 0.86 (Hinnant 3.07) |
 | `is_leap_year` | Neri-Schneider v1 | 64-bit fuzzy century, every `i64` | 0.98 -> 0.96 (textbook 2.02) |
 | `ordinal_from_days` (new) | civil date + cumulative table | Joffe ordinal64, balanced | 3.71 -> 2.11 (Hinnant + table 9.59) |
+
+## 7. Database date conversions on every input (OP-18)
+
+PostgreSQL 19.0, SQLite 3.55.0, DuckDB 2.0.1 and MariaDB 13.1.2: their
+day-count <-> date functions cut out of the release sources byte for byte,
+compiled with each project's release flags, and run on every input of their
+ranges against this crate's proved kernel (37.5 billion day-level inputs plus
+every microsecond of the day). Details, commands and hashes:
+[`research/fastdate/db/RESULTS.md`](../../research/fastdate/db/RESULTS.md).
+
+| database | documented range | wrong inside it | is the range maximal? |
+|---|---|---|---|
+| PostgreSQL `date` | 4714-11-24 BC ..= 5874897-12-31 | 0 (both directions) | no: `j2date`/`date2j` are right from 4801-03-01 BC to 5874898-06-03; input accepts exactly the documented range |
+| PostgreSQL `timestamp` | 4714-11-24 BC ..= 294276-12-31 23:59:59.999999 | 0 | input accepts exactly it; output is right up to the end of `int64` |
+| SQLite `date()` | 0000-01-01 ..= 9999-12-31 | 0 | top yes; the code goes down to -4713-11-25 (JD 0.0 is noon of -4713-11-24, so that date is NULL) |
+| DuckDB `DATE` | 5877642-06-25 (BC) ..= 5881580-07-10 | 0 | yes, exactly: the next codes are ±infinity |
+| DuckDB `TIMESTAMP` | 290309-12-22 (BC) ..= 294247-01-10 04:00:54.775806 | 0 | the conversions are right on every finite `int64` value |
+| MariaDB `TO_DAYS`/`FROM_DAYS` | 0000-01-01 ..= 9999-12-31 | 60: 0000-01-01 ..= 0000-02-29 count one more (MariaDB's year 0 is a common year, by design) | `FROM_DAYS` exactly 0001-01-01 ..= 9999-12-31 |
+
+The excerpts agree with the running servers (PostgreSQL 16.15, SQLite 3.55.0,
+DuckDB 2.0.1) on 3,000 random inputs per check plus every range end, both
+directions. Run again with `-fsanitize=undefined` on every input (PostgreSQL
+without `-fwrapv`), no excerpt reports undefined behaviour inside any of these
+ranges.
+
+`fastdate::db` turns the verified ranges into a library and the
+`fastdate db-check` command: for a date, whether each database stores it, the
+integer it keeps and the exact text it prints. Its answers equal the excerpts on
+every day of each range and the servers' text on every sampled date.
+
+## 8. Go's `time` package: correct on its whole range (OP-10)
+
+The date code that every Go program runs since go1.24.0 (CL 586257, Neri-Schneider
+arithmetic; unchanged through go1.27.5, the newest release on 2026-12-09) is proved
+against the proleptic Gregorian calendar on its whole range. Go's own tests cover one
+million consecutive days and January 1 of 9,999 years. Argument: [`PROOF.md`](PROOF.md)
+part III; certificate: [`proofs/gotime.cert`](proofs/gotime.cert); commands and logs:
+[`research/fastdate/gotime/README.md`](../../research/fastdate/gotime/README.md).
+
+| | |
+|---|---|
+| `t.Date()`, `Year`, `Month`, `Day`, `YearDay`, `Weekday`, `ISOWeek`, `Clock` of `time.Unix(s, ns)` | right for every local second from `-292277022400-03-01T00:00:00` up; in UTC every `int64` Unix second from `-9223372028741760000` to `math.MaxInt64` (`292277026596-12-04T15:30:07Z`) |
+| `time.Date(...).Unix()` | right from `-292277022400-03-01T00:00:00` (local) to `292277026596-12-04T15:30:07Z` |
+| maximal | yes, to the second: all 8,113,015,808 `int64` seconds before the lower end, and every date before it, are wrong; Go's source says dates before its absolute epoch "will not compute correctly" |
+| kernel `absDays.date` | right on `0 ..= 2^62 - 1` (wraps at `2^62`); a `Time` only reaches `0 ..= 213,503,982,334,601` |
+| cases | one era (146,097 residues) per direction, because the 64-bit day count is only divided exactly by 146097; 1,899,288 evaluations, Rust 0.1 s, Python 5 s, same digest |
+| real Go | go1.24.7 and go1.27.5 agree with the transcription on 462 boundary cases and 10,000,000 generated cases (identical SHA-256); inside the range all 5,963,503 calendar-checkable cases are right, outside all 3,333,873 are wrong |
+| independent of the proof | the first and last 2^32 reachable days exhaustively, 0 mismatches |
+| mutants | each of the 18 constants moved by one: 29 of 36 give a counterexample, 6 are equivalent on the whole range (slack in the Neri-Schneider constants), `absoluteYears - 400` moves the range |
+
+The range is asymmetric (-2.92277022400e11 to +2.92277026596e11 years), not the
+"±292,277,022,399 years" one might read off `absoluteYears`. `time.Unix(math.MaxInt64, 0)`,
+which Go's documentation names as a value with no corresponding time, still has the
+right date. How Go behaves outside the range is kept out of this repository; nothing
+has been reported upstream.
+
+## 9. `java.time.LocalDate` epoch days: correct on every input (OP-10, Java)
+
+`LocalDate.ofEpochDay` and `LocalDate.toEpochDay`, identical in JDK 21.0.13, 25.0.5
+and 27.0.1 (the newest 21 and 25 LTS updates and feature release on 2026-12-09), are
+proved against the proleptic Gregorian calendar on every input Java accepts.
+Argument: [`PROOF.md`](PROOF.md) part IV; certificate:
+[`proofs/javatime.cert`](proofs/javatime.cert); commands and logs:
+[`research/fastdate/javatime/README.md`](../../research/fastdate/javatime/README.md).
+
+| | |
+|---|---|
+| `LocalDate.ofEpochDay(e)` | right for every `e` in `-365243219162 ..= 365241780471`, exactly `LocalDate.MIN ..= MAX`; every other `long` throws |
+| `LocalDate.of(y, m, d).toEpochDay()` | right for every valid date in `LocalDate.MIN ..= MAX`; every invalid date throws |
+| leap test | JDK 21's textbook test and the bit-mask test of JDK 25+ (`(y & 15) == 0 ? ...`) both equal the Gregorian rule on every `long` |
+| wrong values | none: the range check runs before the arithmetic, which cannot overflow inside the range |
+| cases | one era (146,097 residues of `zeroDay`, 146,097 dates on each side of year 0), because the negative branch moves `zeroDay` by whole 400-year cycles and the positive branch divides exactly; 2,485,261 evaluations, Rust 0.06 s, Python 5 s, same digest |
+| real JDK | JDK 21.0.13 agrees with the transcription on 95 boundary cases and 10,000,000 generated cases (identical SHA-256); 25 and 27 are not installed here, their conversion code is byte-identical |
+| independent of the proof | the first and last 2^32 epoch days and the 2^32 around year 0 exhaustively, both directions, 0 mismatches |
+| mutants | each of the 17 constants moved by one: 28 of 34 give a counterexample, 2 are equivalent (`591 + 1`, `5 - 1`), moving an end of the range breaks the side condition that it is `LocalDate`'s |
+
+Unlike Go's code (section 8), there is no range on which Java gives a wrong answer.

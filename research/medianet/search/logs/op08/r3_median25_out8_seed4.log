@@ -1,0 +1,4 @@
+start: live=146 care_vectors=10400600 maxw=14 maxin=16 plateau=0.3 stall=1500 stride=1 threads=1 anneal=0.0 (care set built in 0.8s)
+[  363.6s] progress: best=146 cur=146 windows=49 plateau_moves=15 rejected=1
+[ 1286.5s] progress: best=146 cur=146 windows=66 plateau_moves=18 rejected=3
+# stopped by hand at about 1,350 s: windows with up to 8 outputs / 16 inputs are SAT-bound (66 windows in 21 min)

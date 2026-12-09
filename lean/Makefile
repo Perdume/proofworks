@@ -3,9 +3,11 @@
 #   make verify   build every default lean_lib with warnings as errors, so a `sorry`
 #                 or an unused-variable slip fails the gate. Each lib pins the axioms of its
 #                 headline theorems with `#guard_msgs in #print axioms` (lean/README.md).
+#                 First checks that generated sources match their inputs (sortnet-networks,
+#                 medianet-sync).
 LAKE ?= lake
 
-.PHONY: verify deps sortnet-networks
+.PHONY: verify deps sortnet-networks medianet-sync
 
 # No package dependencies: the manifest must list none.
 deps:
@@ -15,6 +17,10 @@ deps:
 sortnet-networks:
 	@python3 scripts/sortnet_networks.py --check
 
-verify: deps sortnet-networks
+# Medianet/Kernels.lean is generated from crates/medianet/kernels/*.mm: fail if it is stale.
+medianet-sync:
+	@python3 Medianet/gen_kernels.py --check
+
+verify: deps sortnet-networks medianet-sync
 	@command -v $(LAKE) >/dev/null || { echo 'lean: lake not found (install elan: https://github.com/leanprover/elan; the toolchain comes from lean/lean-toolchain)'; exit 1; }
 	$(LAKE) build --wfail

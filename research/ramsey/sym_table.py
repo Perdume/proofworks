@@ -11,6 +11,10 @@ strongest verified refutation is reported:
   deg+sb   both
   F1/F2/F3 the fixed-point lemmas of README.md (F1 uses R(3,5) = 14 only)
 
+Cube-and-conquer refutations (sym/cubes.jsonl, research/ramsey/cube.py) are listed
+with their number of cubes and solver CPU time; their certificates are rebuilt from
+the recipe in crates/ramsey/certs/cubes/ and checked with `ramsey cube-check`.
+
     python3 research/ramsey/sym_table.py [--md]
 """
 import json
@@ -18,7 +22,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RANK = {"plain": 0, "sb": 1, "sb2": 1, "deg": 2, "deg+sb": 3, "deg+sb2": 3}
+RANK = {"plain": 0, "sb": 1, "sb2": 1, "sb3": 1, "deg": 2, "deg+sb": 3, "deg+sb2": 3, "deg+sb3": 3}
 
 
 def is_prime(p):
@@ -44,7 +48,7 @@ def main():
         if (r.get("s", 5), r.get("t", 5), r["n"]) != (5, 5, n) or r["p"] < 2:
             continue
         key = (r["p"], r["k"])
-        sbname = {True: "sb", 2: "sb2"}.get(r.get("sb"), "")
+        sbname = {True: "sb", 2: "sb2", 3: "sb3"}.get(r.get("sb"), "")
         parts = (["deg"] if r.get("degree") else []) + ([sbname] if sbname else [])
         mode = "+".join(parts) or "plain"
         budget = sum(a["s"] for a in r.get("attempts", []))
@@ -53,6 +57,14 @@ def main():
             cur = best.get(key)
             if cur is None or RANK[mode] < RANK[cur[0]] or (RANK[mode] == RANK[cur[0]] and r["solve_s"] < cur[1]):
                 best[key] = (mode, r["solve_s"], r.get("check", ""), r.get("proof_xz_bytes"))
+    cubes = {}
+    cpath = os.path.join(HERE, "sym", "cubes.jsonl")
+    for line in (open(cpath) if os.path.exists(cpath) else []):
+        r = json.loads(line)
+        if (r.get("s", 5), r.get("t", 5), r["n"]) == (5, 5, n) and r.get("verified"):
+            sbname = {True: "sb", 2: "sb2", 3: "sb3"}.get(r.get("sb"), "")
+            mode = "+".join((["deg"] if r.get("degree") else []) + ([sbname] if sbname else [])) or "plain"
+            cubes[(r["p"], r["k"])] = (mode, r)
     rows = []
     for p in range(n, 1, -1):
         if not is_prime(p):
@@ -61,9 +73,15 @@ def main():
             f = n - k * p
             b = best.get((p, k))
             lem = lemma(p, f)
+            c = cubes.get((p, k))
             if b:
                 lemmas = b[2].split()[1] if b[2].startswith("VERIFIED") else "?"
                 status = f"UNSAT ({b[0]}), {b[1]} s, {lemmas} lemmas"
+            elif c:
+                mode, r = c
+                lemmas = r["check"].split("), ")[1].split()[0]
+                status = (f"UNSAT ({mode}, cube-and-conquer: {r['cubes']} cubes, {r['up_cubes']} by propagation), "
+                          f"{r['cpu_s']} CPU-s, {lemmas} lemmas")
             elif lem:
                 status = "lemma " + lem
             else:

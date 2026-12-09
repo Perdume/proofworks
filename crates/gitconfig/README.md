@@ -391,6 +391,11 @@ include layouts, and with `GITCONFIG_ORACLE_GIT=/path/to/git` (part of
 `make verify-full`) git's `config --list --show-origin` must name the same
 files in the same order; git 2.43 and 2.52.0 do. In a library,
 `include::StdEnv::config_files` gives the same list for `include::load`.
+`Loaded::includes` lists each `include.path` and `includeIf` entry of the
+files read, with its condition, whether the condition held, the file it
+named and whether git read it, found it missing or stopped there;
+`remote::Rewrites::rule` names the `insteadOf` or `pushInsteadOf` rule
+behind a rewrite. devfacts' `gitconfig_explain` tool is built on these.
 `Hazard::severity` and `Hazard::summary` give the grouping and the
 one-line explanations.
 
@@ -487,6 +492,12 @@ hashing, so the record does not depend on where it was made.
 | inc-branch | 4,000 | `onbranch:` patterns against branch names, detached and non-branch `HEAD`, chained symbolic refs, invalid ref names |
 | inc-url | 10,000 | `hasconfig:remote.*.url:` as a wildmatch oracle: random URLs and patterns over `a b / * ? [ ] ! ^ - \ . : A` |
 | inc-hasconfig | 4,000 | URLs in included files and after the condition, forbidden URLs in `hasconfig:`-included files, valueless URLs, conditions on keys other than `path` |
+
+On every tree, the include entries `Loaded::includes` records (71,133 in
+all) agree with the files loaded: those it marks read are exactly the
+files after the top one, in order, the missing ones are `Loaded::missing`,
+and a load that stops has at most one failing entry, at the error's file
+and line (`tests/include_records.rs`).
 
 The include oracle found git crashing too ([FINDINGS.md](FINDINGS.md) §5);
 the corpus has 39 such trees and gitconfig predicts each crash

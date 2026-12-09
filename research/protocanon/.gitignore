@@ -1,0 +1,11 @@
+# Built by oracles/build.sh; not committed.
+oracles/bin/
+oracles/go/gen/
+oracles/cpp/gen/
+oracles/java/gen/
+oracles/java/classes/
+oracles/python/gen/
+oracles/node/node_modules/
+oracles/prost/target/
+oracles/prost/src/dump.rs
+__pycache__/

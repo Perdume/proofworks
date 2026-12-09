@@ -256,9 +256,9 @@ fn cmd_json(args: &[String]) -> Result<bool, String> {
     }
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     let Some(cmd) = args.first() else {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
@@ -279,7 +279,7 @@ fn main() -> ExitCode {
             Ok(true)
         }
         "help" => {
-            print!("{USAGE}");
+            print!("{}", cli::usage_text(USAGE));
             Ok(true)
         }
         _ => cli::usage_error(format_args!("unknown command '{cmd}'")),

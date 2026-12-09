@@ -22,6 +22,8 @@ usage:
       --keep-xmp --keep-iptc --keep-comments --keep-trailer --keep-other --drop-icc
   jpegmeta dpi <dpi> <in> <out>      write the resolution (JPEG JFIF + EXIF, PNG pHYs)
   jpegmeta pixels <file>             length and CRC-32 of the image-data bytes (equal before and after strip)
+  jpegmeta thumbnail <in> <out>      write the EXIF thumbnail JPEG (IFD1) as stored; its byte range
+                                     in <in> goes to stderr; exit 1 when there is none
   jpegmeta -h | --help               this text
   jpegmeta -V | --version            version
 
@@ -175,6 +177,16 @@ fn run(args: &[String]) -> Result<(), Fail> {
             let [_, f] = args else { return Err(usage()) };
             let p = jpegmeta::pixel_bytes(&read(f)?)?;
             println!("{}\t{:08x}", p.len(), jpegmeta::crc32::crc32(&p));
+            Ok(())
+        }
+        "thumbnail" => {
+            let [_, inp, outp] = args else { return Err(usage()) };
+            let d = read(inp)?;
+            jpegmeta::inspect(&d)?;
+            let r =
+                jpegmeta::thumbnail(&d).ok_or_else(|| Fail(1, format!("jpegmeta: {inp}: no EXIF JPEG thumbnail")))?;
+            write(outp, &d[r.clone()])?;
+            eprintln!("thumbnail\t{}\t{}", r.start, r.end);
             Ok(())
         }
         _ => Err(usage()),

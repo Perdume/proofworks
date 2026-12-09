@@ -1,0 +1,6 @@
+# ecma: shortest weight-8 multiple of the CRC polynomial
+# found by: crtlog 0x42f0e1eba9ea3693 8 1851 4 8 64  (2026-12-09T17:05:21Z, 559.6 s)
+# exhaustive: every weight-8 multiple with lowest term x^0 and degree < 1851 was enumerated;
+# the minimum degree among them is 1403, so a 8-bit error is undetected from data length 1340 bits
+poly=0x42f0e1eba9ea3693 width=64 weight=8 degree=1403 bound=1851
+exps=0,153,509,1008,1162,1251,1286,1403

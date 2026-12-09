@@ -1,0 +1,2 @@
+packaging==26.3
+pip==26.3

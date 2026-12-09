@@ -1,7 +1,7 @@
 # CA(120;2,115,7): below the best known size 121, Post-optimisation of CA(124; 2, 128, 7): rows deleted one at a time, each followed by Nurm (table entry k=128), in the living covering array table
 # (github.com/chrispbsmolen/ca-tools, table/ca_frame.csv and ca_table.csv, fetched 2026-12-09).
 # Start: table/arrays/CA_117_2_111_7.txt (sha256 7d91776408eca919ed0d0c1b306c46647f1950df20562731e556a894fc8c797d).
-# Method: covarr examples/extend2.rs adds 3 column(s) one at a time (tabu over the new column, coordinate-ascent extra rows, then the reducer; 1e5 tabu steps and 4e6 reducer moves per column) (122 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 34) (120 rows), then `covarr extend CA_120_2_114_7.ca --add 1 --moves 40000000` (covarr 0.1.0) (121 rows), then examples/postopt_hunt.rs (the reducer alone, 1.5e8 moves, seed 1).
+# Method: covarr examples/extend2.rs adds 3 column(s) one at a time (tabu over the new column, coordinate-ascent extra rows, then the reducer; 1e5 tabu steps and 4e6 reducer moves per column) (122 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 34) (120 rows), then 1 column(s) one at a time, each a `covarr extend` step (--add 1 --moves 40000000, seed 1), followed by examples/postopt_hunt.rs (1.5e8 moves, seed 1) when the step is not below the table.
 ca 120 2 115 7
 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002044016065205046526351140
 1111111111111111111111111111111111111111111111111111111111111111111111111111111110000000003630665325455551003510266

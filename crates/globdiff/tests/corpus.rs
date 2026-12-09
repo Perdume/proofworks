@@ -164,65 +164,91 @@ fn findings() {
     check("findings", include_str!("corpus/findings.txt"));
 }
 
-/// FINDINGS.md's table is the recorded findings corpus (the real tools'
-/// answers, which `findings()` checks globdiff against), rendered here.
-/// `GLOBDIFF_BLESS=1 cargo test --test corpus findings_table` rewrites it.
+/// FINDINGS.md's two tables are the recorded findings corpus (the real
+/// tools' answers, which `findings()` checks globdiff against), rendered
+/// here. `GLOBDIFF_BLESS=1 cargo test --test corpus findings_table` rewrites
+/// them.
 #[test]
 fn findings_table() {
     let groups = parse(include_str!("corpus/findings.txt"));
     let json = include_str!("../../../research/globdiff/findings.json");
     let ids: Vec<&str> = json.split("\"id\": \"").skip(1).map(|s| s.split('"').next().unwrap()).collect();
     assert_eq!(ids.len(), groups.len(), "findings.json and corpus/findings.txt disagree; rerun gen.py --only findings");
-    let cols = [
-        ("minimatch9", "mm 9"),
-        ("minimatch10", "mm 10"),
-        ("minimatch11", "mm 11"),
-        ("picomatch4", "pm 4.0.7"),
-        ("picomatch403", "pm 4.0.3"),
-        ("picomatch2", "pm 2.3.2"),
-        ("bash", "bash"),
-        ("gitignore", "git"),
-        ("editorconfig", "EC"),
+    let tables: [(&str, &[(&str, &str)]); 2] = [
+        (
+            "findings-table",
+            &[
+                ("minimatch9", "mm 9"),
+                ("minimatch10", "mm 10"),
+                ("minimatch11", "mm 11"),
+                ("picomatch4", "pm 4.0.7"),
+                ("picomatch403", "pm 4.0.3"),
+                ("picomatch2", "pm 2.3.2"),
+                ("bash", "bash"),
+                ("gitignore", "git"),
+                ("editorconfig", "EC"),
+            ],
+        ),
+        (
+            "findings-table-py-go",
+            &[
+                ("fnmatch", "fnmatch"),
+                ("pathlib311", "match 3.11"),
+                ("pathlib312", "match 3.12"),
+                ("pathlib313", "match 3.13+"),
+                ("fullmatch", "full_match"),
+                ("pyglob", "glob"),
+                ("gopath", "Go path"),
+                ("gofilepath", "Go filepath"),
+                ("dockerignore", "docker"),
+            ],
+        ),
     ];
     let code = |s: &str| format!("`{}`", s.replace('|', "\\|"));
-    let mut t = String::from("| case | pattern | options | path |");
-    for (_, h) in cols {
-        t += &format!(" {h} |");
-    }
-    t += "\n|---|---|---|---|";
-    for _ in cols {
-        t += ":-:|";
-    }
-    t += "\n";
-    for (g, id) in groups.iter().zip(&ids) {
-        let mut o = Vec::new();
-        for (on, name) in [(g.opts.dot, "dot"), (g.opts.nocase, "nocase"), (g.opts.match_base, "matchBase"), (g.opts.posix, "posix")] {
-            if on {
-                o.push(name);
-            }
-        }
-        for (i, path) in g.paths.iter().enumerate() {
-            t += &format!("| [{id}](#{id}) | {} | {} | {} |", code(&g.pattern), o.join(", "), code(path));
-            for (d, _) in cols {
-                let r = g.results.iter().find(|(x, _)| x == d).map(|(_, r)| r.as_bytes()[i]).unwrap_or(b'-');
-                t += match r {
-                    b'1' => " yes |",
-                    b'0' => " no |",
-                    b'E' => " throws |",
-                    _ => " – |",
-                };
-            }
-            t += "\n";
-        }
-    }
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/FINDINGS.md");
-    let doc = std::fs::read_to_string(path).expect("FINDINGS.md");
-    let (begin, end) = ("<!-- findings-table:begin -->\n", "<!-- findings-table:end -->");
-    let a = doc.find(begin).expect("FINDINGS.md has no table marker") + begin.len();
-    let b = doc.find(end).expect("FINDINGS.md has no table end marker");
-    if std::env::var("GLOBDIFF_BLESS").as_deref() == Ok("1") {
-        std::fs::write(path, format!("{}{t}{}", &doc[..a], &doc[b..])).unwrap();
-        return;
+    let mut doc = std::fs::read_to_string(path).expect("FINDINGS.md");
+    let bless = std::env::var("GLOBDIFF_BLESS").as_deref() == Ok("1");
+    for (marker, cols) in tables {
+        let mut t = String::from("| case | pattern | options | path |");
+        for (_, h) in cols {
+            t += &format!(" {h} |");
+        }
+        t += "\n|---|---|---|---|";
+        for _ in cols {
+            t += ":-:|";
+        }
+        t += "\n";
+        for (g, id) in groups.iter().zip(&ids) {
+            let mut o = Vec::new();
+            for (on, name) in [(g.opts.dot, "dot"), (g.opts.nocase, "nocase"), (g.opts.match_base, "matchBase"), (g.opts.posix, "posix")] {
+                if on {
+                    o.push(name);
+                }
+            }
+            for (i, path) in g.paths.iter().enumerate() {
+                t += &format!("| [{id}](#{id}) | {} | {} | {} |", code(&g.pattern), o.join(", "), code(path));
+                for (d, _) in cols {
+                    let r = g.results.iter().find(|(x, _)| x == d).map(|(_, r)| r.as_bytes()[i]).unwrap_or(b'-');
+                    t += match r {
+                        b'1' => " yes |",
+                        b'0' => " no |",
+                        b'E' => " throws |",
+                        _ => " – |",
+                    };
+                }
+                t += "\n";
+            }
+        }
+        let (begin, end) = (format!("<!-- {marker}:begin -->\n"), format!("<!-- {marker}:end -->"));
+        let a = doc.find(&begin).unwrap_or_else(|| panic!("FINDINGS.md has no {marker} marker")) + begin.len();
+        let b = doc.find(&end).unwrap_or_else(|| panic!("FINDINGS.md has no {marker} end marker"));
+        if bless {
+            doc = format!("{}{t}{}", &doc[..a], &doc[b..]);
+        } else {
+            assert_eq!(&doc[a..b], t, "FINDINGS.md {marker} is stale: GLOBDIFF_BLESS=1 cargo test -p globdiff --test corpus findings_table");
+        }
     }
-    assert_eq!(&doc[a..b], t, "FINDINGS.md table is stale: GLOBDIFF_BLESS=1 cargo test -p globdiff --test corpus findings_table");
+    if bless {
+        std::fs::write(path, doc).unwrap();
+    }
 }
