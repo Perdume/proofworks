@@ -25,6 +25,9 @@ result is a certificate that anyone can re-check in seconds.
   the anchors CAN(2,13,3) = 15, CAN(3,20,2) = 18, CAN(4,13,2) = 32 (as a
   union of 8 cosets of a binary [13,2] code), the best known CA(45;3,14,3)
   and CA(363;4,30,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)).
+  Every certificate in `catalog/` is also proved in Lean 4 to be the covering array its
+  header names, by the kernel evaluating a checker that is itself proved sound
+  ([`lean/Covarr/README.md`](../../lean/Covarr/README.md)).
 - **Real models.** PICT model files: aliases, negative values, weights,
   parameter references, sub-models with their own strength, and constraints
   (`IF/THEN/ELSE`, `AND/OR/NOT`, `=, <>, <, <=, >, >=`, `IN {..}`, `LIKE`,
@@ -80,7 +83,8 @@ ca <N> <t> <k> <v>                  (or: ca <N> <t> levels <v1> ... <vk>)
 `make verify` (from this directory, or `make verify.covarr` at the root):
 hygiene (zero dependencies), `forbid(unsafe_code)` + `no_std` + wasm32 build,
 unit and integration tests (anchors, determinism, constraints against brute
-force, seed rows), both verifiers over `catalog/`, the benchmark gate
+force, seed rows), both verifiers over `catalog/`, the Lean copies of `catalog/` in sync
+(`lean-sync`; `make lean` at the root proves them), the benchmark gate
 (`tools/bench_gate.py`), `records.toml`, and a CLI determinism check.
 `make verify-full` re-runs the benchmark (60 s per instance).
 
