@@ -149,21 +149,7 @@ pub fn lint(policies: &[Policy]) -> Vec<Finding> {
 fn lint_policy(p: &Policy, out: &mut Out) {
     for d in &p.diagnostics {
         let dir = d.directive.as_deref().and_then(DirectiveName::parse);
-        let (code, sev) = match d.kind {
-            DiagnosticKind::InvalidDirectiveName => ("invalid-directive-name", Severity::Warning),
-            DiagnosticKind::UnknownDirective => ("unknown-directive", Severity::Warning),
-            DiagnosticKind::DuplicateDirective => ("duplicate-directive", Severity::Warning),
-            DiagnosticKind::InvalidValueCharacters => ("invalid-value-characters", Severity::Warning),
-            DiagnosticKind::NotInReportOnly => ("ignored-in-report-only", Severity::Warning),
-            DiagnosticKind::NotInMeta => ("ignored-in-meta", Severity::Warning),
-            DiagnosticKind::SourceLooksLikeDirective => ("missing-semicolon", Severity::Warning),
-            DiagnosticKind::InvalidSource => ("invalid-source", Severity::Warning),
-            DiagnosticKind::PathQueryOrFragment => ("path-query-ignored", Severity::Warning),
-            DiagnosticKind::NoneWithOthers => ("none-with-others", Severity::Warning),
-            DiagnosticKind::KeywordNotHere => ("keyword-not-here", Severity::Warning),
-            DiagnosticKind::NotForFrameAncestors => ("frame-ancestors-keyword", Severity::Warning),
-            DiagnosticKind::ValueIgnored => ("value-ignored", Severity::Warning),
-        };
+        let (code, sev) = (d.kind.code(), Severity::Warning);
         let mut msg = d.to_string();
         if d.kind == DiagnosticKind::UnknownDirective && crate::directive::retired_name_note(&d.text).is_none() {
             if let Some(s) = closest_directive(&d.text) {
@@ -221,14 +207,20 @@ fn lint_policy(p: &Policy, out: &mut Out) {
     if p.get(DirectiveName::DefaultSrc).is_some() {
         let missing: Vec<&str> = [DirectiveName::BaseUri, DirectiveName::FormAction, DirectiveName::FrameAncestors]
             .iter()
-            .filter(|d| p.get(**d).is_none() && (p.delivery == crate::policy::Delivery::Header || **d != DirectiveName::FrameAncestors))
+            .filter(|d| {
+                p.get(**d).is_none()
+                    && (p.delivery == crate::policy::Delivery::Header || **d != DirectiveName::FrameAncestors)
+            })
             .map(|d| d.as_str())
             .collect();
         if !missing.is_empty() {
             out.info(
                 "default-src-does-not-cover",
                 Some(DirectiveName::DefaultSrc),
-                alloc::format!("default-src does not apply to {}; they allow everything unless set", missing.join(", ")),
+                alloc::format!(
+                    "default-src does not apply to {}; they allow everything unless set",
+                    missing.join(", ")
+                ),
             );
         }
     }
@@ -246,7 +238,12 @@ fn lint_list(p: &Policy, d: DirectiveName, raw: &str, list: &SourceList, out: &m
             d,
             alloc::format!("{name} has no value, which is the same as 'none': it blocks everything it governs"),
         );
-    } else if list.is_none() && list.tokens.iter().all(|t| matches!(t.kind, TokenKind::Invalid | TokenKind::NotHere | TokenKind::ExperimentalHash)) {
+    } else if list.is_none()
+        && list
+            .tokens
+            .iter()
+            .all(|t| matches!(t.kind, TokenKind::Invalid | TokenKind::NotHere | TokenKind::ExperimentalHash))
+    {
         out.warn(
             "all-sources-invalid",
             d,
@@ -259,11 +256,20 @@ fn lint_list(p: &Policy, d: DirectiveName, raw: &str, list: &SourceList, out: &m
             continue;
         }
         let bare = t.text.to_ascii_lowercase();
-        if UNQUOTED.contains(&bare.as_str()) || bare.starts_with("nonce-") || bare.starts_with("sha256-") || bare.starts_with("sha384-") || bare.starts_with("sha512-") {
+        if UNQUOTED.contains(&bare.as_str())
+            || bare.starts_with("nonce-")
+            || bare.starts_with("sha256-")
+            || bare.starts_with("sha384-")
+            || bare.starts_with("sha512-")
+        {
             out.warn(
                 "unquoted-keyword",
                 d,
-                alloc::format!("'{}' in {name} is read as a host name; keywords, nonces and hashes need single quotes: '{}'", t.text, t.text),
+                alloc::format!(
+                    "'{}' in {name} is read as a host name; keywords, nonces and hashes need single quotes: '{}'",
+                    t.text,
+                    t.text
+                ),
             );
         }
     }
@@ -321,13 +327,19 @@ fn lint_list(p: &Policy, d: DirectiveName, raw: &str, list: &SourceList, out: &m
             out.warn(
                 "keyword-no-effect",
                 d,
-                alloc::format!("{name}: 'strict-dynamic' only affects scripts (and workers in Chromium); it does nothing here"),
+                alloc::format!(
+                    "{name}: 'strict-dynamic' only affects scripts (and workers in Chromium); it does nothing here"
+                ),
             );
         }
     }
     if !is_inline_directive(d) {
         if list.allow_inline {
-            out.warn("keyword-no-effect", d, alloc::format!("{name}: 'unsafe-inline' only affects scripts and styles; it does nothing here"));
+            out.warn(
+                "keyword-no-effect",
+                d,
+                alloc::format!("{name}: 'unsafe-inline' only affects scripts and styles; it does nothing here"),
+            );
         }
         if list.has_nonce_or_hash() {
             out.warn(
@@ -362,7 +374,10 @@ fn lint_list(p: &Policy, d: DirectiveName, raw: &str, list: &SourceList, out: &m
             alloc::format!("{name}: 'wasm-eval' only works for browser extensions; web pages need 'wasm-unsafe-eval'"),
         );
     }
-    if matches!(d, DirectiveName::ScriptSrcAttr | DirectiveName::StyleSrcAttr) && !list.hashes.is_empty() && !list.allow_unsafe_hashes {
+    if matches!(d, DirectiveName::ScriptSrcAttr | DirectiveName::StyleSrcAttr)
+        && !list.hashes.is_empty()
+        && !list.allow_unsafe_hashes
+    {
         out.warn(
             "hash-needs-unsafe-hashes",
             d,
@@ -410,9 +425,11 @@ fn lint_list(p: &Policy, d: DirectiveName, raw: &str, list: &SourceList, out: &m
                 d,
                 alloc::format!("{}: URL and eval hashes are an experiment behind a Chromium flag; ignored", t.text),
             ),
-            TokenKind::Keyword(Keyword::ReportSample) if !is_inline_directive(d) => {
-                out.info("keyword-no-effect", Some(d), alloc::format!("{name}: 'report-sample' only adds samples for scripts and styles"))
-            }
+            TokenKind::Keyword(Keyword::ReportSample) if !is_inline_directive(d) => out.info(
+                "keyword-no-effect",
+                Some(d),
+                alloc::format!("{name}: 'report-sample' only adds samples for scripts and styles"),
+            ),
             _ => {}
         }
     }
@@ -432,7 +449,8 @@ fn lint_tokens(d: DirectiveName, tokens: &[String], out: &mut Out) {
                 out.warn(
                     "trusted-types-value",
                     d,
-                    "require-trusted-types-for needs the value 'script' (with quotes); without it nothing is required".into(),
+                    "require-trusted-types-for needs the value 'script' (with quotes); without it nothing is required"
+                        .into(),
                 );
             }
         }
@@ -458,7 +476,10 @@ mod tests {
         assert_eq!(codes("script-src 'nonce-abcdefghijklmnopqrstuv' 'unsafe-inline'"), ["unsafe-inline-ignored"]);
         assert_eq!(codes("script-src self"), ["unquoted-keyword"]);
         assert_eq!(codes("scirpt-src 'self'"), ["unknown-directive"]);
-        assert!(codes("default-src 'strict-dynamic' 'unsafe-inline' 'self'").contains(&"strict-dynamic-blocks-inline-styles"));
+        assert!(
+            codes("default-src 'strict-dynamic' 'unsafe-inline' 'self'")
+                .contains(&"strict-dynamic-blocks-inline-styles")
+        );
         assert!(codes("script-src 'strict-dynamic'").contains(&"strict-dynamic-without-nonce"));
         assert_eq!(codes("img-src 'unsafe-eval'"), ["eval-keyword-no-effect"]);
         assert_eq!(codes("script-src 'sha256-abc'"), ["hash-length"]);

@@ -99,6 +99,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [b64strict](crates/b64strict) | 정규형 전용 base64(전단사 증명) + 실제 디코더 25종 모델로 malleability 측정 |
 | [qsguard](crates/qsguard) | 쿼리스트링/form 파서 + HTTP 파라미터 폴루션 불일치 탐지 |
 | [cookieguard](crates/cookieguard) | RFC 6265bis 쿠키 저장·전송 알고리즘 + `__Host-`/`__Secure-` 강제 + 서버 스택 10종 Cookie 헤더 불일치 탐지 |
+| [cspguard](crates/cspguard) | Chromium과 같은 CSP Level 3 판정: 파서·폴백·소스 매칭·nonce/hash·`'strict-dynamic'`·다중/report-only 정책, 효과 없는 조합 린트 (Chromium 158 실측 6,270건 일치) |
 | [jsonguard](crates/jsonguard) | 무손실 숫자 모델 JSON 파서 + Go/Python/Node 상호운용 불일치 탐지 |
 | [numguard](crates/numguard) | 엄격한 정수 문자열 파서 + Go/Python/Node/C 해석 불일치 탐지 |
 | [floatparse](crates/floatparse) | 엄격한 실수 문자열 파서 + 4개 런타임 해석 불일치 탐지 |

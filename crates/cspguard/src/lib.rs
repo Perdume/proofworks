@@ -49,7 +49,9 @@ pub mod policy;
 pub mod source;
 pub mod url;
 
-pub use check::{Destination, EvalKind, Inline, InlineKind, Page, PolicyVerdict, Reason, Request, Verdict, is_nonceable};
+pub use check::{
+    Destination, EvalKind, Inline, InlineKind, Page, PolicyVerdict, Reason, Request, Verdict, is_nonceable,
+};
 pub use directive::DirectiveName;
 pub use policy::{Delivery, Disposition, Policy, parse_header, parse_meta};
 pub use url::Url;

@@ -176,7 +176,9 @@ impl DirectiveName {
     /// for frames.
     pub fn fallback(self, original: DirectiveName) -> Option<DirectiveName> {
         match self {
-            ConnectSrc | FontSrc | ImgSrc | ManifestSrc | MediaSrc | ObjectSrc | ScriptSrc | StyleSrc => Some(DefaultSrc),
+            ConnectSrc | FontSrc | ImgSrc | ManifestSrc | MediaSrc | ObjectSrc | ScriptSrc | StyleSrc => {
+                Some(DefaultSrc)
+            }
             ScriptSrcAttr | ScriptSrcElem => Some(ScriptSrc),
             StyleSrcAttr | StyleSrcElem => Some(StyleSrc),
             FencedFrameSrc => Some(FrameSrc),

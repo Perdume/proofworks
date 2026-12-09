@@ -9,6 +9,7 @@
 //! the fallback chain, and why.
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use core::fmt;
 
 use crate::directive::DirectiveName;
 use crate::hash::Algorithm;
@@ -252,8 +253,13 @@ impl<'a> Inline<'a> {
 /// Run-time code generation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EvalKind {
-    /// `eval()`, `new Function()`, `setTimeout(string)`.
+    /// `eval()`, `new Function()`, `setTimeout(string)` of a plain string,
+    /// with no Trusted Types default policy to turn it into a `TrustedScript`.
     Eval,
+    /// The same with a `TrustedScript` (or a string the default policy
+    /// accepted): the Trusted Types check passes, and `'trusted-types-eval'`
+    /// allows it when Trusted Types are enforced.
+    TrustedScript,
     /// `WebAssembly.compile()` and friends.
     Wasm,
 }
@@ -299,7 +305,7 @@ pub enum Reason {
     UnsafeEval,
     /// `'trusted-types-eval'` while Trusted Types are enforced.
     TrustedTypesEval,
-    /// `<object>` and `<embed>` may always load `about:` URLs.
+    /// `<object>`, `<embed>` and frames may always load `about:` URLs.
     AboutUrl,
     /// Violation: the URL matched no expression.
     NoMatch,
@@ -317,11 +323,38 @@ pub enum Reason {
     },
     /// Violation: eval needs `'unsafe-eval'`.
     EvalBlocked,
+    /// Violation: `require-trusted-types-for 'script'` rejects a plain string.
+    TrustedTypesSink,
     /// Violation: WebAssembly needs `'wasm-unsafe-eval'` or `'unsafe-eval'`.
     WasmBlocked,
 }
 
 impl Reason {
+    /// A stable kebab-case name (used by the CLI's `--json`).
+    pub fn code(&self) -> &'static str {
+        match self {
+            Reason::NoDirective => "no-directive",
+            Reason::Star => "star",
+            Reason::SelfKeyword => "self",
+            Reason::Source(_) => "source",
+            Reason::Nonce => "nonce",
+            Reason::Hash(_) => "hash",
+            Reason::Integrity => "integrity",
+            Reason::StrictDynamic => "strict-dynamic",
+            Reason::StrictDynamicWorker => "strict-dynamic-worker",
+            Reason::UnsafeInline => "unsafe-inline",
+            Reason::UnsafeEval => "unsafe-eval",
+            Reason::TrustedTypesEval => "trusted-types-eval",
+            Reason::AboutUrl => "about-url",
+            Reason::NoMatch => "no-match",
+            Reason::StrictDynamicIgnoresHosts(_) => "strict-dynamic-ignores-hosts",
+            Reason::InlineBlocked { .. } => "inline-blocked",
+            Reason::EvalBlocked => "eval-blocked",
+            Reason::TrustedTypesSink => "trusted-types-sink",
+            Reason::WasmBlocked => "wasm-blocked",
+        }
+    }
+
     /// Whether the policy did not allow it (a violation).
     pub fn is_violation(&self) -> bool {
         matches!(
@@ -330,8 +363,48 @@ impl Reason {
                 | Reason::StrictDynamicIgnoresHosts(_)
                 | Reason::InlineBlocked { .. }
                 | Reason::EvalBlocked
+                | Reason::TrustedTypesSink
                 | Reason::WasmBlocked
         )
+    }
+}
+
+impl fmt::Display for Reason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Reason::NoDirective => f.write_str("no directive applies"),
+            Reason::Star => f.write_str("matches *"),
+            Reason::SelfKeyword => f.write_str("matches 'self'"),
+            Reason::Source(s) => write!(f, "matches {s}"),
+            Reason::Nonce => f.write_str("the nonce matches"),
+            Reason::Hash(h) => write!(f, "the hash matches {h}"),
+            Reason::Integrity => f.write_str("every integrity hash is listed"),
+            Reason::StrictDynamic => f.write_str("'strict-dynamic' allows scripts inserted by script"),
+            Reason::StrictDynamicWorker => f.write_str("'strict-dynamic' allows every worker"),
+            Reason::UnsafeInline => f.write_str("'unsafe-inline'"),
+            Reason::UnsafeEval => f.write_str("'unsafe-eval' (or 'wasm-unsafe-eval')"),
+            Reason::TrustedTypesEval => f.write_str("'trusted-types-eval' with Trusted Types enforced"),
+            Reason::AboutUrl => f.write_str("about: URLs are not checked here"),
+            Reason::NoMatch => f.write_str("matches no source expression"),
+            Reason::StrictDynamicIgnoresHosts(s) => {
+                write!(f, "matches {s}, but 'strict-dynamic' turns host-sources, 'self' and * off here")
+            }
+            Reason::InlineBlocked { unsafe_inline_ignored, hash_needs_unsafe_hashes } => {
+                f.write_str("inline code needs a nonce, a hash or 'unsafe-inline'")?;
+                if *unsafe_inline_ignored {
+                    f.write_str("; 'unsafe-inline' is ignored (a nonce or hash is listed, or 'strict-dynamic')")?;
+                }
+                if *hash_needs_unsafe_hashes {
+                    f.write_str("; the hash is listed but this kind needs 'unsafe-hashes'")?;
+                }
+                Ok(())
+            }
+            Reason::EvalBlocked => f.write_str("eval needs 'unsafe-eval'"),
+            Reason::TrustedTypesSink => {
+                f.write_str("Trusted Types are required for scripts and a plain string is not a TrustedScript")
+            }
+            Reason::WasmBlocked => f.write_str("WebAssembly needs 'wasm-unsafe-eval' or 'unsafe-eval'"),
+        }
     }
 }
 
@@ -372,7 +445,8 @@ pub struct Verdict {
     pub allowed: bool,
     /// The URL that was checked, when `upgrade-insecure-requests` changed it.
     pub upgraded_url: Option<Url>,
-    /// One entry per policy, in policy order.
+    /// The policies' decisions in the order the browser makes them: one per
+    /// policy, except for eval under Trusted Types (see [`Page::check_eval`]).
     pub policies: Vec<PolicyVerdict>,
 }
 
@@ -429,10 +503,7 @@ impl Page {
         if matches!(d, Destination::BaseUri | Destination::FormAction) {
             return None;
         }
-        let on = self
-            .policies
-            .iter()
-            .any(|p| p.disposition == Disposition::Enforce && p.upgrades_insecure_requests());
+        let on = self.policies.iter().any(|p| p.disposition == Disposition::Enforce && p.upgrades_insecure_requests());
         let to = match url.scheme() {
             "http" => "https",
             "ws" => "wss",
@@ -458,7 +529,11 @@ impl Page {
             .iter()
             .enumerate()
             .map(|(i, p)| {
-                let (directive, reason) = if req.destination.matcher() == Matcher::Browser {
+                let (directive, reason) = if req.destination.matcher() == Matcher::Browser && url.scheme() == "about" {
+                    // about:blank frames commit in the renderer without a
+                    // request, and without a frame-src check.
+                    (p.operative(req.destination.effective_directive()).map(|o| o.0), Reason::AboutUrl)
+                } else if req.destination.matcher() == Matcher::Browser {
                     self.navigation_check(p, req.destination.effective_directive(), url, req.redirected)
                 } else {
                     self.renderer_check(p, req, url)
@@ -531,7 +606,8 @@ impl Page {
             }
         }
         let m = list_allows(Matcher::Renderer, list, &self.self_origin, url, req.redirected);
-        let dynamic_applies = matches!(ty, DirectiveName::ScriptSrcElem | DirectiveName::WorkerSrc) && list.allow_dynamic;
+        let dynamic_applies =
+            matches!(ty, DirectiveName::ScriptSrcElem | DirectiveName::WorkerSrc) && list.allow_dynamic;
         match m {
             Some(m) if dynamic_applies => {
                 let what = match m {
@@ -561,36 +637,54 @@ impl Page {
     }
 
     /// Check `eval()` or WebAssembly compilation.
+    ///
+    /// For [`EvalKind::Eval`] Trusted Types come first: every policy with
+    /// `require-trusted-types-for 'script'` reports a violation of that
+    /// directive, and when one of them is enforced the string is rejected
+    /// before `script-src` is consulted. Only after that (or for
+    /// [`EvalKind::TrustedScript`]) does `script-src` decide.
     pub fn check_eval(&self, kind: EvalKind) -> Verdict {
-        let tt_enforced = self.policies.iter().any(|p| {
-            p.disposition == Disposition::Enforce
-                && p.get(DirectiveName::RequireTrustedTypesFor).is_some_and(|d| {
-                    matches!(&d.value, crate::policy::Value::Tokens(t) if t.iter().any(|x| x == "'script'"))
-                })
-        });
-        let policies = self
-            .policies
-            .iter()
-            .enumerate()
-            .map(|(i, p)| {
-                let op = p.operative(DirectiveName::ScriptSrc);
-                let reason = match (kind, op) {
-                    (_, None) => Reason::NoDirective,
-                    (EvalKind::Eval, Some((_, l))) if tt_enforced && l.allow_trusted_types_eval => Reason::TrustedTypesEval,
-                    (EvalKind::Eval, Some((_, l))) if l.allow_eval => Reason::UnsafeEval,
-                    (EvalKind::Eval, Some(_)) => Reason::EvalBlocked,
-                    (EvalKind::Wasm, Some((_, l))) if l.allow_eval || l.allow_wasm_unsafe_eval => Reason::UnsafeEval,
-                    (EvalKind::Wasm, Some(_)) => Reason::WasmBlocked,
-                };
-                PolicyVerdict {
-                    policy: i,
-                    disposition: p.disposition,
-                    effective: DirectiveName::ScriptSrc,
-                    directive: op.map(|o| o.0),
-                    reason,
+        let requires_tt = |p: &Policy| {
+            p.get(DirectiveName::RequireTrustedTypesFor).is_some_and(
+                |d| matches!(&d.value, crate::policy::Value::Tokens(t) if t.iter().any(|x| x == "'script'")),
+            )
+        };
+        let tt_enforced = self.policies.iter().any(|p| p.disposition == Disposition::Enforce && requires_tt(p));
+        let mut policies = Vec::new();
+        if kind == EvalKind::Eval {
+            for (i, p) in self.policies.iter().enumerate() {
+                if requires_tt(p) {
+                    policies.push(PolicyVerdict {
+                        policy: i,
+                        disposition: p.disposition,
+                        effective: DirectiveName::RequireTrustedTypesFor,
+                        directive: Some(DirectiveName::RequireTrustedTypesFor),
+                        reason: Reason::TrustedTypesSink,
+                    });
                 }
-            })
-            .collect();
+            }
+            if tt_enforced {
+                return finish(policies, None);
+            }
+        }
+        for (i, p) in self.policies.iter().enumerate() {
+            let op = p.operative(DirectiveName::ScriptSrc);
+            let reason = match (kind, op) {
+                (_, None) => Reason::NoDirective,
+                (EvalKind::Wasm, Some((_, l))) if l.allow_eval || l.allow_wasm_unsafe_eval => Reason::UnsafeEval,
+                (EvalKind::Wasm, Some(_)) => Reason::WasmBlocked,
+                (_, Some((_, l))) if tt_enforced && l.allow_trusted_types_eval => Reason::TrustedTypesEval,
+                (_, Some((_, l))) if l.allow_eval => Reason::UnsafeEval,
+                (_, Some(_)) => Reason::EvalBlocked,
+            };
+            policies.push(PolicyVerdict {
+                policy: i,
+                disposition: p.disposition,
+                effective: DirectiveName::ScriptSrc,
+                directive: op.map(|o| o.0),
+                reason,
+            });
+        }
         finish(policies, None)
     }
 
@@ -745,7 +839,10 @@ mod tests {
     fn inline_rules() {
         let p = page("script-src 'unsafe-inline' 'nonce-abc'; style-src 'unsafe-inline' 'strict-dynamic'");
         let v = p.check_inline(&Inline::new(InlineKind::Script, "x"));
-        assert_eq!(v.policies[0].reason, Reason::InlineBlocked { unsafe_inline_ignored: true, hash_needs_unsafe_hashes: false });
+        assert_eq!(
+            v.policies[0].reason,
+            Reason::InlineBlocked { unsafe_inline_ignored: true, hash_needs_unsafe_hashes: false }
+        );
         assert!(p.check_inline(&Inline::new(InlineKind::Style, "x")).allowed);
         let p = page("default-src 'unsafe-inline' 'strict-dynamic'");
         assert!(!p.check_inline(&Inline::new(InlineKind::Style, "x")).allowed);
@@ -753,7 +850,10 @@ mod tests {
         let p = page(&alloc::format!("script-src {h}"));
         assert!(p.check_inline(&Inline::new(InlineKind::Script, "f()")).allowed);
         let v = p.check_inline(&Inline::new(InlineKind::ScriptAttribute, "f()"));
-        assert_eq!(v.policies[0].reason, Reason::InlineBlocked { unsafe_inline_ignored: false, hash_needs_unsafe_hashes: true });
+        assert_eq!(
+            v.policies[0].reason,
+            Reason::InlineBlocked { unsafe_inline_ignored: false, hash_needs_unsafe_hashes: true }
+        );
         let p = page(&alloc::format!("script-src 'unsafe-hashes' {h}"));
         assert!(p.check_inline(&Inline::new(InlineKind::ScriptAttribute, "f()")).allowed);
     }

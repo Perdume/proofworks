@@ -87,6 +87,19 @@ fn is_scheme_char(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'+' || c == b'-' || c == b'.'
 }
 
+/// The scheme of an absolute URL string (before `:`), if it has one.
+fn scheme_of(s: &str) -> Option<&str> {
+    let b = s.as_bytes();
+    if b.is_empty() || !b[0].is_ascii_alphabetic() {
+        return None;
+    }
+    let mut i = 1;
+    while i < b.len() && is_scheme_char(b[i]) {
+        i += 1;
+    }
+    (i < b.len() && b[i] == b':').then(|| &s[..i])
+}
+
 impl Url {
     /// Parse an absolute URL.
     pub fn parse(input: &str) -> Result<Url, UrlError> {
@@ -108,8 +121,8 @@ impl Url {
         if is_special(&scheme) {
             parse_special(scheme, rest)
         } else {
-            let (path, query) = split_query(rest);
-            Ok(Url { scheme, host: None, port: None, path: path.to_string(), query })
+            let (path, query) = split_query(rest, false);
+            Ok(Url { scheme, host: None, port: None, path: encode(path, C0), query })
         }
     }
 
@@ -117,11 +130,16 @@ impl Url {
     /// `//cdn.example/x.js`, `../a.css` or `?v=2`), or parse it when it is
     /// absolute.
     pub fn join(base: &Url, input: &str) -> Result<Url, UrlError> {
-        if let Ok(u) = Url::parse(input) {
-            return Ok(u);
-        }
         let cleaned = clean(input);
-        let r = cleaned.as_str();
+        let mut r = cleaned.as_str();
+        if let Some(scheme) = scheme_of(r) {
+            // `http:x` against an http: base is relative (WHATWG "special
+            // relative or authority state"); any other scheme is absolute.
+            if !(base.is_special() && base.scheme != "file" && scheme.eq_ignore_ascii_case(&base.scheme)) {
+                return Url::parse(r);
+            }
+            r = &r[scheme.len() + 1..];
+        }
         if !base.is_special() {
             return Err(UrlError::Relative);
         }
@@ -134,7 +152,11 @@ impl Url {
         } else if r.starts_with('?') {
             alloc::format!("{origin}{}{r}", base.path)
         } else if r.starts_with('#') || r.is_empty() {
-            alloc::format!("{origin}{}{}", base.path, base.query.as_ref().map(|q| alloc::format!("?{q}")).unwrap_or_default())
+            alloc::format!(
+                "{origin}{}{}",
+                base.path,
+                base.query.as_ref().map(|q| alloc::format!("?{q}")).unwrap_or_default()
+            )
         } else {
             let dir = match base.path.rfind('/') {
                 Some(k) => &base.path[..=k],
@@ -229,13 +251,36 @@ fn clean(input: &str) -> String {
     t.chars().filter(|&c| c != '\t' && c != '\n' && c != '\r').collect()
 }
 
-fn split_query(rest: &str) -> (&str, Option<String>) {
+fn split_query(rest: &str, special: bool) -> (&str, Option<String>) {
     let end = rest.find('#').unwrap_or(rest.len());
     let rest = &rest[..end];
     match rest.find('?') {
-        Some(q) => (&rest[..q], Some(rest[q + 1..].to_string())),
+        Some(q) => (&rest[..q], Some(encode(&rest[q + 1..], if special { SPECIAL_QUERY } else { QUERY }))),
         None => (rest, None),
     }
+}
+
+/// WHATWG percent-encode sets, beyond C0 controls and non-ASCII.
+const QUERY: &str = " \"#<>";
+const SPECIAL_QUERY: &str = " \"#<>'";
+const PATH: &str = " \"#<>?^`{}";
+const C0: &str = "";
+
+/// UTF-8 percent-encode the code points of `s` in the set (C0 controls,
+/// DEL and non-ASCII are always in it).
+fn encode(s: &str, set: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if c < ' ' || c > '~' || set.contains(c) {
+            let mut buf = [0u8; 4];
+            for b in c.encode_utf8(&mut buf).bytes() {
+                out.push_str(&alloc::format!("%{b:02X}"));
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 fn parse_special(scheme: String, rest: &str) -> Result<Url, UrlError> {
@@ -256,7 +301,7 @@ fn parse_special(scheme: String, rest: &str) -> Result<Url, UrlError> {
         } else {
             (String::new(), rest)
         };
-        let (path, query) = split_query(tail);
+        let (path, query) = split_query(tail, true);
         return Ok(Url { scheme, host: Some(host), port: None, path: normalize_path(path), query });
     }
     let end = after_slashes.find(['/', '\\', '?', '#']).unwrap_or(after_slashes.len());
@@ -308,7 +353,7 @@ fn parse_special(scheme: String, rest: &str) -> Result<Url, UrlError> {
             if default_port(&scheme) == Some(v) { None } else { Some(v) }
         }
     };
-    let (path, query) = split_query(tail);
+    let (path, query) = split_query(tail, true);
     Ok(Url { scheme, host: Some(host), port, path: normalize_path(path), query })
 }
 
@@ -582,7 +627,7 @@ fn normalize_path(path: &str) -> String {
     let mut r = String::with_capacity(p.len());
     for s in &out {
         r.push('/');
-        r.push_str(s);
+        r.push_str(&encode(s, PATH));
     }
     if r.is_empty() {
         r.push('/');
@@ -631,7 +676,10 @@ mod tests {
     #[test]
     fn canonical_parts() {
         let u = p("HTTPS://User:pw@Example.COM:443/a/./b/../c?q#f");
-        assert_eq!((u.scheme(), u.host(), u.port(), u.path(), u.query()), ("https", Some("example.com"), None, "/a/c", Some("q")));
+        assert_eq!(
+            (u.scheme(), u.host(), u.port(), u.path(), u.query()),
+            ("https", Some("example.com"), None, "/a/c", Some("q"))
+        );
         assert_eq!(p("http://example.com").path(), "/");
         assert_eq!(p("http:\\\\example.com\\a\\b").path(), "/a/b");
         assert_eq!(p("http:example.com/x").host(), Some("example.com"));

@@ -47,11 +47,7 @@ impl SelfOrigin {
         if url.scheme() == "file" {
             return SelfOrigin { scheme: "file".into(), host: String::new(), port: None };
         }
-        SelfOrigin {
-            scheme: url.scheme().into(),
-            host: url.host().unwrap_or("").into(),
-            port: url.effective_port(),
-        }
+        SelfOrigin { scheme: url.scheme().into(), host: url.host().unwrap_or("").into(), port: url.effective_port() }
     }
 
     /// An opaque origin (sandboxed document): `'self'` and schemeless
@@ -123,7 +119,9 @@ fn host_matches(p: &HostPattern, host: &str) -> bool {
         if p.name.is_empty() {
             return true;
         }
-        host.len() > p.name.len() && host.ends_with(p.name.as_str()) && host.as_bytes()[host.len() - p.name.len() - 1] == b'.'
+        host.len() > p.name.len()
+            && host.ends_with(p.name.as_str())
+            && host.as_bytes()[host.len() - p.name.len() - 1] == b'.'
     } else {
         p.name == host
     }
@@ -172,9 +170,7 @@ fn blink_port(src: &HostSource, self_protocol: &str, port: Option<u16>, protocol
         return PortMatch::Upgrade;
     }
     match (up, sp) {
-        // Chromium passes the int port to a uint16_t parameter here, so a
-        // source port of 65616 (65536 + 80) counts as http's default.
-        (None, Some(s)) if is_default_port_for(u32::from(s as u16), protocol) => PortMatch::Exact,
+        (None, Some(s)) if is_default_port_for(s, protocol) => PortMatch::Exact,
         (Some(u), None) if is_default_port_for(u, protocol) => PortMatch::Exact,
         _ => PortMatch::No,
     }

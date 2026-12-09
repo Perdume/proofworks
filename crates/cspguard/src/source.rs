@@ -413,7 +413,8 @@ fn parse_port(p: &str) -> Option<PortPattern> {
 
 /// Parse a host-source or scheme-source (Chromium's `ParseSource`).
 pub fn parse_source(directive: DirectiveName, expr: &str, diags: &mut Vec<Diagnostic>) -> Option<HostSource> {
-    let mut src = HostSource { text: expr.to_string(), scheme: None, host: None, port: PortPattern::Unspecified, path: None };
+    let mut src =
+        HostSource { text: expr.to_string(), scheme: None, host: None, port: PortPattern::Unspecified, path: None };
     let mut e = expr;
     let mut pos = e.find([':', '/']);
     if let Some(p) = pos {
@@ -463,7 +464,8 @@ pub fn parse_source(directive: DirectiveName, expr: &str, diags: &mut Vec<Diagno
         return None;
     }
     if cut.is_some() {
-        diag(diags, DiagnosticKind::PathQueryOrFragment, directive, expr);
+        // Chromium names the path from its '/', query or fragment included.
+        diag(diags, DiagnosticKind::PathQueryOrFragment, directive, e);
     }
     src.path = Some(decode_path(path));
     Some(src)
@@ -493,7 +495,19 @@ mod tests {
         // Chromium reads "a.test:" as a scheme-source: "a.test" is a valid scheme.
         assert_eq!(src("a.test:").unwrap().scheme.as_deref(), Some("a.test"));
         assert_eq!(src("a.test/%7e/x?q").unwrap().path.as_deref(), Some("/~/x"));
-        for bad in ["*.", "a..b", "a.*.b", "https:/a", "https://", "a.test:8x", "'self", "1:2:3", "[::1]", "a_b.test", "http://a.test:99999999999"] {
+        for bad in [
+            "*.",
+            "a..b",
+            "a.*.b",
+            "https:/a",
+            "https://",
+            "a.test:8x",
+            "'self",
+            "1:2:3",
+            "[::1]",
+            "a_b.test",
+            "http://a.test:99999999999",
+        ] {
             assert!(src(bad).is_none(), "{bad}");
         }
     }

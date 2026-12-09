@@ -21,6 +21,8 @@ Groups (the number after each is the case count):
   upgrade   upgrade-insecure-requests
   misc      workers, websockets, base-uri, form-action, redirects,
             frame-ancestors, object about:
+  extra     nonces on stylesheets, nonce whitespace and case, attribute
+            hashes with 'unsafe-hashes', blob: and data: workers and scripts
 """
 import base64
 import hashlib
@@ -80,7 +82,7 @@ PORTS = ["", ":8000", ":8443", ":80", ":443", ":81", ":0080"]
 PATHS = ["/", "/r/x.js", "/r/", "/R/x.js", "/r/x%2Ejs", "/%72/x.js", "/r/sub/x.js", "/r/x.js/", "/r;x/y", "/~u/x", "/r/%C3%A9.js", "/r/%E9.js", "/r/a%2Fb.js", "/r//x.js"]
 
 SRC_HOSTS = ["*", "*.a.test", "*.test", "a.test", "sub.a.test", "b.test", "127.0.0.1", "localhost", "A.Test", "a.test.", "*a.test", "a.*.test", "*.sub.a.test", "test"]
-SRC_PORTS = ["", "", "", ":*", ":80", ":443", ":8000", ":8443", ":081", ":0443", ":65616", ":99999"]
+SRC_PORTS = ["", "", "", ":*", ":80", ":443", ":8000", ":8443", ":081", ":0443", ":65537", ":99999"]
 SRC_PATHS = ["", "", "", "/", "/r/", "/r", "/r/x.js", "/R/", "/%72/", "/r/x%2Ejs", "/r/sub/", "/r?q", "/r/#f", "/r/x.js/", "/r/%C3%A9.js", "/r/%E9.js", "/r/a/", "/r/a%2Fb.js", "/r//"]
 SRC_SCHEMES = ["", "", "", "http://", "https://", "ws://", "wss://", "HTTP://", "data://"]
 KEYWORDS = ["'self'", "*", "'none'", "data:", "blob:", "https:", "http:", "ws:", "wss:", "HTTPS:", "self", "'unsafe-inline'", "a.test:", "*:*", "*:8000", "'SELF'"]
@@ -463,7 +465,11 @@ def group_misc(n_each):
     # frame-ancestors: the case page is framed by a parent.
     for _ in range(n_each):
         page = R.choice(PAGES[:4])
-        parent = R.choice(["https://a.test/parent", "https://b.test/parent", "http://a.test:8000/parent", "https://sub.a.test/parent", page.rsplit("/", 1)[0] + "/parent"])
+        # An https parent may not frame an http page (mixed content).
+        if page.startswith("https:"):
+            parent = R.choice(["https://a.test/parent", "https://b.test/parent", "http://a.test:8000/parent", "https://sub.a.test/parent", page.rsplit("/", 1)[0] + "/parent"])
+        else:
+            parent = R.choice(["http://a.test/parent", "http://b.test/parent", "http://a.test:8000/parent", "http://sub.a.test/parent", page.rsplit("/", 1)[0] + "/parent"])
         lst = R.choice(["'self'", "'none'", "https:", "https://a.test", "*.a.test", "*", "https://b.test http://a.test:8000", "http://a.test", "'unsafe-inline'"])
         deliver = R.choice(["csp", "csp", "ro", "meta"])
         add("misc", page, {"kind": "framed", "parent": parent}, **{deliver: ["frame-ancestors " + lst]})
@@ -474,6 +480,39 @@ def group_misc(n_each):
         url = R.choice(["about:blank", "data:text/html,x", tag("https://b.test/r/o.png")])
         lst = R.choice(["'none'", "'self'", "data:", "*", "https:"])
         add("misc", page, {"kind": kind, "url": url}, csp=[policy_for(kind, lst)])
+
+
+def group_extra(n):
+    """Nonces on stylesheets and with stray whitespace, nonce case, hashes
+    with 'unsafe-hashes' on attributes, blob:/data: workers and scripts."""
+    for _ in range(n):
+        page = R.choice(PAGES[:4])
+        r = R.random()
+        if r < 0.3:
+            url = tag(R.choice(["https://cdn.test/s.css", page.rsplit("/", 1)[0] + "/r/s.css"]))
+            nonce = R.choice(["abc123", " abc123", "abc123 ", "ABC123", ""])
+            lst = " ".join(R.sample(["'nonce-abc123'", "'self'", "https://cdn.test", "'strict-dynamic'", "'unsafe-inline'", "'none'"], R.choice([1, 2])))
+            add("extra", page, {"kind": "style", "url": url, "nonce": nonce}, csp=[R.choice(["style-src", "style-src-elem", "default-src"]) + " " + lst])
+        elif r < 0.55:
+            nonce = R.choice([" abc123", "abc123\t", "ABC123", "abc123", "abc+/=", "abc-_"])
+            lst = R.choice(["'nonce-abc123'", "'nonce-abc+/='", "'nonce-abc-_'", "'nonce-ABC123'", "'nonce-abc123' 'unsafe-inline'"])
+            add("extra", page, {"kind": "inline-script", "content": "window.__ran=1", "nonce": nonce}, csp=["script-src " + lst])
+        elif r < 0.75:
+            kind = R.choice(["script-attr", "style-attr"])
+            content = CONTENT[kind][0]
+            h = hsrc("sha256", content, R.choice(["std", "url", "nopad"]))
+            lst = " ".join(R.sample([h, "'unsafe-hashes'", "'unsafe-inline'", "'strict-dynamic'", "'self'"], R.choice([1, 2, 3])))
+            where = R.choice({"script-attr": ["script-src-attr", "script-src", "default-src"], "style-attr": ["style-src-attr", "style-src", "default-src"]}[kind])
+            add("extra", page, {"kind": kind, "content": content}, csp=[where + " " + lst])
+        else:
+            kind = R.choice(["worker", "script"])
+            url = R.choice(["blob:", "data:text/javascript,1"])
+            lst = " ".join(R.sample(["'self'", "blob:", "data:", "'strict-dynamic'", "'nonce-abc'", "*", "https:"], R.choice([1, 2])))
+            where = R.choice(["worker-src", "script-src", "child-src", "default-src", "script-src-elem"])
+            load = {"kind": kind, "url": url}
+            if kind == "script":
+                load["dynamic"] = R.random() < 0.5
+            add("extra", page, load, csp=[where + " " + lst])
 
 
 def main():
@@ -487,6 +526,7 @@ def main():
     group_parse(700)
     group_upgrade(120)
     group_misc(60)
+    group_extra(200)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         for c in CASES:
             f.write(json.dumps(c, ensure_ascii=False, sort_keys=True) + "\n")

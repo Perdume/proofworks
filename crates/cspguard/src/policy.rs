@@ -111,6 +111,27 @@ pub enum DiagnosticKind {
     ValueIgnored,
 }
 
+impl DiagnosticKind {
+    /// A stable kebab-case name (also the lint code).
+    pub fn code(self) -> &'static str {
+        match self {
+            DiagnosticKind::InvalidDirectiveName => "invalid-directive-name",
+            DiagnosticKind::UnknownDirective => "unknown-directive",
+            DiagnosticKind::DuplicateDirective => "duplicate-directive",
+            DiagnosticKind::InvalidValueCharacters => "invalid-value-characters",
+            DiagnosticKind::NotInReportOnly => "ignored-in-report-only",
+            DiagnosticKind::NotInMeta => "ignored-in-meta",
+            DiagnosticKind::SourceLooksLikeDirective => "missing-semicolon",
+            DiagnosticKind::InvalidSource => "invalid-source",
+            DiagnosticKind::PathQueryOrFragment => "path-query-ignored",
+            DiagnosticKind::NoneWithOthers => "none-with-others",
+            DiagnosticKind::KeywordNotHere => "keyword-not-here",
+            DiagnosticKind::NotForFrameAncestors => "frame-ancestors-keyword",
+            DiagnosticKind::ValueIgnored => "value-ignored",
+        }
+    }
+}
+
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let d = self.directive.as_deref().unwrap_or("");
@@ -123,7 +144,9 @@ impl fmt::Display for Diagnostic {
                 Some(note) => write!(f, "unrecognized directive '{t}' ({note}); ignored"),
                 None => write!(f, "unrecognized directive '{t}'; ignored"),
             },
-            DiagnosticKind::DuplicateDirective => write!(f, "duplicate directive '{t}'; the first one wins, this one is ignored"),
+            DiagnosticKind::DuplicateDirective => {
+                write!(f, "duplicate directive '{t}'; the first one wins, this one is ignored")
+            }
             DiagnosticKind::InvalidValueCharacters => write!(
                 f,
                 "the value of '{d}' has characters outside printable ASCII (Punycode hosts, percent-encode paths); the whole directive is ignored"
@@ -135,7 +158,7 @@ impl fmt::Display for Diagnostic {
             }
             DiagnosticKind::InvalidSource => write!(f, "'{d}' contains an invalid source '{t}'; it is ignored"),
             DiagnosticKind::PathQueryOrFragment => {
-                write!(f, "'{d}' source '{t}' has a query or fragment in its path; that part is ignored")
+                write!(f, "'{d}' source path '{t}' has a query or fragment; that part is ignored")
             }
             DiagnosticKind::NoneWithOthers => {
                 write!(f, "'{d}' has 'none' alongside other source expressions; 'none' is ignored")
