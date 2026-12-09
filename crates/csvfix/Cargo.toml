@@ -1,0 +1,32 @@
+[package]
+name = "csvfix"
+version = "0.1.0"
+description = "Open CSV files in Excel without breaking them: detects the encoding, shows which cells Excel would change (leading zeros, 15-digit limit, dates, formulas), and writes a text-preserving .xlsx or a CSV for Excel, legacy CP949 systems or the web; CLI and WebAssembly"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/csvfix"
+publish = false
+keywords = ["csv", "excel", "xlsx", "cp949", "korean"]
+categories = ["command-line-utilities", "encoding", "text-processing"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io (0.1.2), and a caret range would let the
+# publish dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+
+[dev-dependencies]
+csvguard = { path = "../csvguard" }
+
+[[bin]]
+name = "csvfix"
+path = "src/bin/csvfix.rs"

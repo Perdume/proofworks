@@ -1,0 +1,3 @@
+id|name|zip
+1|kim|01234
+2|lee|98765

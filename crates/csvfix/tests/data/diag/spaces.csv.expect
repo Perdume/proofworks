@@ -1,0 +1,31 @@
+encoding utf-8 (detected utf-8, High, bom false, errors 0, first error line None)
+delimiter ',' header true rows 4 line ends LineEnds { crlf: 0, lf: 4, cr: 0 }
+irregular Irregular { quote_in_unquoted: 0, text_after_quote: 0, unterminated_quote: 0, bare_cr: 0 }
+
+[xlsx]
+excel_open garbled harmful 2 width 2 ragged []
+headline 엑셀에서 바로 열면 한글이 깨지고, 2칸의 값이 바뀌어요
+bad garbled: 요즘 방식(UTF-8)으로 저장됐지만 엑셀이 알아보는 표시가 없어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g.  park　 →  park��
+bad leading-zero: 2칸: 맨 앞의 0이 사라져요 ('code' 열)
+    e.g. 001 → 1
+info spaces: 앞뒤에 빈칸이 붙은 칸이 3개 있어요. 같은 값끼리 찾기·비교가 어긋날 수 있어요
+    e.g. A2: " kim "
+col A "name": text=false (text) none=3
+col B "code": text=true (header) leading-zero=2 typed=1
+preview B2:leading-zero
+preview B3:leading-zero
+preview A4:garbled
+
+[legacy-csv]
+excel_open garbled harmful 2 width 2 ragged []
+headline 엑셀에서 바로 열면 한글이 깨지고, 2칸의 값이 바뀌어요
+bad garbled: 요즘 방식(UTF-8)으로 저장됐지만 엑셀이 알아보는 표시가 없어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g.  park　 →  park��
+bad leading-zero: 2칸: 맨 앞의 0이 사라져요 ('code' 열)
+    e.g. 001 → 1
+info spaces: 앞뒤에 빈칸이 붙은 칸이 3개 있어요. 같은 값끼리 찾기·비교가 어긋날 수 있어요
+    e.g. A2: " kim "
+preview B2:leading-zero
+preview B3:leading-zero
+preview A4:garbled
