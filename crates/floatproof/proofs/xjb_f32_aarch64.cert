@@ -1,7 +1,7 @@
 # floatproof certificate v1: xjb32 regular path, aarch64 digit formula (ftoa.cpp, ftoa_json.cpp)
 # xjb commit 455270ae07ebef7e260ea20bc3b626e207bc95c2 (github.com/xjb714/xjb, 2026-11-19)
 # Derived by `floatproof xjb-cert gen`; re-derived by `floatproof xjb-cert check` and
-# independently by tools/check_xjb_cert.py. Line kinds (see PROOF.md, section 7):
+# independently by tools/check_xjb_cert.py. Line kinds (see PROOF.md, section 9):
 #   E tag ...  one binade (tag = raw exponent, or `sub` for subnormals) and its constants
 #   S tag sig digits'e'exp   a significand near a decision cut, checked one by one
 #   K tag y= first= count= ...  a residue class of significands settled together

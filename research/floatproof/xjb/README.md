@@ -2,7 +2,7 @@
 
 Links the real xjb C++ into one binary, in 14 builds, and compares every build
 with floatproof's certified model (`crates/floatproof/src/xjb.rs`, certificate
-in `crates/floatproof/proofs/xjb_*.cert`, method in PROOF.md section 7) and
+in `crates/floatproof/proofs/xjb_*.cert`, method in PROOF.md section 9) and
 with outside oracles (Python `repr`, ECMAScript via `crates/jcs` and Node).
 No crates.io dependencies: `build.rs` calls `g++` (or `$CXX`) and `ar`.
 

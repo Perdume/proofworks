@@ -361,7 +361,7 @@ def derive(which, jobs):
     text = (f"# floatproof certificate v1: {WHAT[which]}\n"
             f"# xjb commit {COMMIT} (github.com/xjb714/xjb, 2026-11-19)\n"
             "# Derived by `floatproof xjb-cert gen`; re-derived by `floatproof xjb-cert check` and\n"
-            "# independently by tools/check_xjb_cert.py. Line kinds (see PROOF.md, section 7):\n"
+            "# independently by tools/check_xjb_cert.py. Line kinds (see PROOF.md, section 9):\n"
             "#   E tag ...  one binade (tag = raw exponent, or `sub` for subnormals) and its constants\n"
             "#   S tag sig digits'e'exp   a significand near a decision cut, checked one by one\n"
             "#   K tag y= first= count= ...  a residue class of significands settled together\n"
