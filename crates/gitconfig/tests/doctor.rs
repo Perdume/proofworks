@@ -391,7 +391,10 @@ fn findings_across_files() {
     let s = Scenario {
         name: "findings across files",
         files: &[
-            ("home/.gitconfig", "[user]\n\tname = x\n\temail = x@y\n"),
+            (
+                "home/.gitconfig",
+                "[user]\n\tname = x\n\tmail = x@y\n[include]\n\tpath = ~/.gitconfig.local\n",
+            ),
             ("repo/.git/HEAD", "ref: refs/heads/main\n"),
             (
                 "repo/.git/config",
@@ -412,14 +415,16 @@ fn findings_across_files() {
     let (out, err, code) = doctor(&s, &[]);
     assert_eq!(
         out,
-        "{root}/repo/.git/config:2: BadValue: git cannot parse this value: commands that read the key die\n\
+        "{root}/home/.gitconfig:3: UnknownKey: git does not know this key and ignores it: \
+         did you mean user.email?\n\
+         {root}/repo/.git/config:2: BadValue: git cannot parse this value: commands that read the key die\n\
          {root}/repo/.git/config:4: CommentedHexColor: unquoted #rrggbb starts a comment: the color is dropped\n\
          {root}/repo/.git/extra.cfg:2: MergeAbort: git merge, rebase and cherry-pick abort on it and leave .git/index.lock behind\n\
          {root}/repo/.git/extra.cfg:4: PlaintextPassword: password in a URL, in plain text\n"
     );
     assert_eq!(
         err,
-        "doctor: 3 files read, 4 findings, 1 portability note (--all)\n"
+        "doctor: 3 files read, 5 findings, 2 more notes (--all)\n"
     );
     assert_eq!(code, 1);
     let (all, err, code) = doctor(&s, &["--all"]);
@@ -427,7 +432,14 @@ fn findings_across_files() {
         all.contains("{root}/repo/.git/config:4: InlineComment: "),
         "{all}"
     );
-    assert_eq!(err, "doctor: 3 files read, 5 findings\n");
+    assert!(
+        all.contains(
+            "{root}/home/.gitconfig:5: MissingInclude: git skips \
+             {root}/home/.gitconfig.local without a word: it does not exist\n"
+        ),
+        "{all}"
+    );
+    assert_eq!(err, "doctor: 3 files read, 7 findings\n");
     assert_eq!(code, 1);
 
     // A clean setup: nothing printed, exit 0.

@@ -495,3 +495,64 @@ also aborts `cherry-pick` (the failed tree walk reaches
 `assert(opt->priv == NULL)` in `merge_switch_to_result`); 2.52.0 fails
 cleanly there. `lint` reports all of these as `MergeAbort`. Not reported
 upstream.
+
+## 11. Settings git ignores without a word
+
+Section 10 is about values git dies on. The opposite failure is quieter: a
+setting git never applies, with no warning, so the user believes it is in
+effect.
+
+**Misspelt keys.** git reads the keys it knows and skips every other one.
+`user.mail`, `core.excludesFiles` (for `core.excludesFile`),
+`remote.origin.ulr` or `[color "Diff"]` (git compares the subsection
+case-sensitively: `[color "diff"]` and `[color.Diff]`, whose subsection the
+parser lower-cases, both work) are accepted and do nothing.
+`research/gitconfig/keys` collects the keys git knows: `git help --config`
+on 2.43 and on a 2.52.0 build (971 keys in 2.52.0, with placeholders such as
+`remote.<name>.url`) plus the keys the 2.52.0 C, shell and Perl sources
+read (string literals, `section.%s.name` formats, the names compared after
+`parse_config_key`). `lint` reports a key that is none of these but one or
+two edits from a documented one as `UnknownKey`, and `lint::suggest` names
+the key it misses. To check that these are ignored rather than merely
+undocumented, `ignored.py` takes every key from section 10 that kills a
+command when set to `nonsense`, and every color slot that does, misspells
+each in up to six ways, and runs the same command with the misspelling set
+to `nonsense`: git 2.43 ignores all 820 misspellings of 200 keys that lint
+reports, git 2.52.0 all 847 of 207 keys, while dying on every original
+(`tests/keys.rs`). Over every documented key, dropping or swapping its last
+letters gives 1,743 misspellings lint reports, 1,739 of them with the key
+itself as the suggestion. One exception, measured the same way: an unknown
+`color.grep.<slot>` is not ignored, `git log` dies on it (section 9), so
+lint reports `UnknownGrepColor` there instead.
+
+**`includeIf` conditions.** git knows exactly four prefixes, `gitdir:`,
+`gitdir/i:`, `onbranch:` and `hasconfig:remote.*.url:`, compared
+case-sensitively. Anything else is false, silently: `GitDir:`, `gitdir :`,
+`onBranch:`, `hasconfig:remote.origin.url:`. And a `gitdir:` pattern is
+matched against the repository's git directory, which for a repository
+with a work tree ends in `/.git`, with only two rewrites (`**/` before a
+relative pattern, `**` after a trailing `/`). So:
+
+```ini
+[includeIf "gitdir:~/work"]          # matches only a git dir named work: nothing
+[includeIf "gitdir:~/work/proj"]     # the same: proj/.git is not proj
+[includeIf "gitdir:~/work/proj/.git/"]  # becomes .git/**: inside .git only
+[includeIf "gitdir:~/work//proj/"]   # not normalized: never matches
+[includeIf "gitdir: ~/work/"]        # the blank is part of the pattern
+[includeIf "gitdir:$HOME/work/"]     # no variables
+[includeIf "gitdir:~/work/"]         # what was meant: every repository below
+```
+
+`research/gitconfig/includeif/probe.sh` puts each of 545 conditions (63
+path shapes under 8 spellings of `gitdir:`, and `onbranch:`/`hasconfig:`
+variants) into `~/.gitconfig` and asks five repositories (three with a work
+tree, two bare) whether they see the included file; git 2.43 and 2.52.0
+answer identically. `lint` reports 337 conditions as `UnknownCondition` and
+106 patterns as `GitdirPattern`; none of the former included anything and
+none of the latter included anything in a repository with a work tree
+(`tests/includeif.rs`). Bare repositories named `*.git` are left alone, since
+`gitdir:/srv/git/project.git` is how one names them.
+
+**Missing include files.** git skips an `include.path` whose file does not
+exist, by design (an optional `~/.gitconfig.local`). `gitconfig doctor
+--all` lists those it met, from `include::Loaded::missing`.

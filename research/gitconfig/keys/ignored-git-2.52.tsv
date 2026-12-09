@@ -1,0 +1,848 @@
+# git version 2.52.0: key, variant lint reports as UnknownKey, command, exit status with -c KEY=nonsense, with -c VARIANT=nonsense, without -c
+add.ignore-errors	add.ignore-error	add	128	0	0
+add.ignore-errors	add.ignore-errosr	add	128	0	0
+add.ignore-errors	add.ignore--errors	add	128	0	0
+blame.blankboundary	blame.blankboundar	blame	128	0	0
+blame.blankboundary	blame.blankboundayr	blame	128	0	0
+blame.blankboundary	blame.blankbooundary	blame	128	0	0
+blame.blankboundary	blam.blankboundary	blame	128	0	0
+blame.markignoredlines	blame.markignoredline	blame	128	0	0
+blame.markignoredlines	blame.markignoredlinse	blame	128	0	0
+blame.markignoredlines	blame.markignorredlines	blame	128	0	0
+blame.markignoredlines	blam.markignoredlines	blame	128	0	0
+blame.markunblamablelines	blame.markunblamableline	blame	128	0	0
+blame.markunblamablelines	blame.markunblamablelinse	blame	128	0	0
+blame.markunblamablelines	blame.markunblammablelines	blame	128	0	0
+blame.markunblamablelines	blam.markunblamablelines	blame	128	0	0
+blame.showemail	blame.showemai	blame	128	0	0
+blame.showemail	blame.showemali	blame	128	0	0
+blame.showemail	blame.showeemail	blame	128	0	0
+blame.showemail	blam.showemail	blame	128	0	0
+blame.showroot	blame.showroo	blame	128	0	0
+blame.showroot	blame.showroto	blame	128	0	0
+blame.showroot	blame.showrroot	blame	128	0	0
+blame.showroot	blam.showroot	blame	128	0	0
+branch.autosetupmerge	branch.autosetupmerg	rev-parse	128	0	0
+branch.autosetupmerge	branch.autosetupmereg	rev-parse	128	0	0
+branch.autosetupmerge	branch.autosetuupmerge	rev-parse	128	0	0
+branch.autosetupmerge	branc.autosetupmerge	rev-parse	128	0	0
+checkout.guess	checkout.gues	checkout	128	0	0
+checkout.guess	checkout.gueess	checkout	128	0	0
+checkout.guess	checkou.guess	checkout	128	0	0
+checkout.thresholdforparallelism	checkout.thresholdforparallelis	checkout	128	0	0
+checkout.thresholdforparallelism	checkout.thresholdforparallelims	checkout	128	0	0
+checkout.thresholdforparallelism	checkout.thresholdforrparallelism	checkout	128	0	0
+checkout.thresholdforparallelism	checkou.thresholdforparallelism	checkout	128	0	0
+checkout.workers	checkout.worker	checkout	128	0	0
+checkout.workers	checkout.workesr	checkout	128	0	0
+checkout.workers	checkout.workkers	checkout	128	0	0
+checkout.workers	checkou.workers	checkout	128	0	0
+clean.requireforce	clean.requireforc	clean	128	0	0
+clean.requireforce	clean.requireforec	clean	128	0	0
+clean.requireforce	clean.requireeforce	clean	128	0	0
+clean.requireforce	clea.requireforce	clean	128	0	0
+clone.filtersubmodules	clone.filtersubmodule	clone	128	0	0
+clone.filtersubmodules	clone.filtersubmodulse	clone	128	0	0
+clone.filtersubmodules	clone.filtersubbmodules	clone	128	0	0
+clone.filtersubmodules	clon.filtersubmodules	clone	128	0	0
+clone.rejectshallow	clone.rejectshallo	clone	128	0	0
+clone.rejectshallow	clone.rejectshallwo	clone	128	0	0
+clone.rejectshallow	clone.rejectsshallow	clone	128	0	0
+clone.rejectshallow	clon.rejectshallow	clone	128	0	0
+color.pager	color.page	rev-parse	128	0	0
+color.pager	color.pagre	rev-parse	128	0	0
+color.pager	color.pagger	rev-parse	128	0	0
+color.pager	colo.pager	rev-parse	128	0	0
+commit.gpgsign	commit.gpgsig	commit	128	0	0
+commit.gpgsign	commit.gpgsing	commit	128	0	0
+commit.gpgsign	commit.gpgssign	commit	128	0	0
+commit.gpgsign	commi.gpgsign	commit	128	0	0
+commit.status	commit.statu	commit	128	0	0
+commit.status	commit.statsu	commit	128	0	0
+commit.status	commit.stattus	commit	128	0	0
+commit.status	commi.status	commit	128	0	0
+commit.verbose	commit.verbos	commit	128	0	0
+commit.verbose	commit.verboes	commit	128	0	0
+commit.verbose	commit.verbbose	commit	128	0	0
+commit.verbose	commi.verbose	commit	128	0	0
+commitgraph.generationversion	commitgraph.generationversio	rev-parse	128	0	0
+commitgraph.generationversion	commitgraph.generationversino	rev-parse	128	0	0
+commitgraph.generationversion	commitgraph.generatioonversion	rev-parse	128	0	0
+commitgraph.generationversion	commitgrap.generationversion	rev-parse	128	0	0
+core.abbrev	core.abbre	rev-parse	128	0	0
+core.abbrev	core.abbrve	rev-parse	128	0	0
+core.abbrev	core.abbrrev	rev-parse	128	0	0
+core.abbrev	cor.abbrev	rev-parse	128	0	0
+core.autocrlf	core.autocrl	rev-parse	128	0	0
+core.autocrlf	core.autocrfl	rev-parse	128	0	0
+core.autocrlf	core.autoccrlf	rev-parse	128	0	0
+core.autocrlf	cor.autocrlf	rev-parse	128	0	0
+core.bare	core.bar	rev-parse	128	0	0
+core.bare	core.baer	rev-parse	128	0	0
+core.bare	core.barre	rev-parse	128	0	0
+core.bare	cor.bare	rev-parse	128	0	0
+core.compression	core.compressio	rev-parse	128	0	0
+core.compression	core.compressino	rev-parse	128	0	0
+core.compression	core.compreession	rev-parse	128	0	0
+core.compression	cor.compression	rev-parse	128	0	0
+core.deltabasecachelimit	core.deltabasecachelimi	rev-parse	128	0	0
+core.deltabasecachelimit	core.deltabasecachelimti	rev-parse	128	0	0
+core.deltabasecachelimit	core.deltabaseccachelimit	rev-parse	128	0	0
+core.deltabasecachelimit	cor.deltabasecachelimit	rev-parse	128	0	0
+core.filemode	core.filemod	rev-parse	128	0	0
+core.filemode	core.filemoed	rev-parse	128	0	0
+core.filemode	core.filemmode	rev-parse	128	0	0
+core.filemode	cor.filemode	rev-parse	128	0	0
+core.filesreflocktimeout	core.filesreflocktimeou	checkout	128	0	0
+core.filesreflocktimeout	core.filesreflocktimeotu	checkout	128	0	0
+core.filesreflocktimeout	core.filesrefloocktimeout	checkout	128	0	0
+core.filesreflocktimeout	cor.filesreflocktimeout	checkout	128	0	0
+core.fsyncobjectfiles	core.fsyncobjectfile	rev-parse	128	0	0
+core.fsyncobjectfiles	core.fsyncobjectfilse	rev-parse	128	0	0
+core.fsyncobjectfiles	core.fsyncobjeectfiles	rev-parse	128	0	0
+core.fsyncobjectfiles	cor.fsyncobjectfiles	rev-parse	128	0	0
+core.ignorecase	core.ignorecas	rev-parse	128	0	0
+core.ignorecase	core.ignorecaes	rev-parse	128	0	0
+core.ignorecase	core.ignoreecase	rev-parse	128	0	0
+core.ignorecase	cor.ignorecase	rev-parse	128	0	0
+core.ignorestat	core.ignoresta	rev-parse	128	0	0
+core.ignorestat	core.ignorestta	rev-parse	128	0	0
+core.ignorestat	core.ignoreestat	rev-parse	128	0	0
+core.ignorestat	cor.ignorestat	rev-parse	128	0	0
+core.loosecompression	core.loosecompressio	rev-parse	128	0	0
+core.loosecompression	core.loosecompressino	rev-parse	128	0	0
+core.loosecompression	core.loosecomppression	rev-parse	128	0	0
+core.loosecompression	cor.loosecompression	rev-parse	128	0	0
+core.maxtreedepth	core.maxtreedept	rev-parse	128	0	0
+core.maxtreedepth	core.maxtreedepht	rev-parse	128	0	0
+core.maxtreedepth	core.maxtreeedepth	rev-parse	128	0	0
+core.maxtreedepth	cor.maxtreedepth	rev-parse	128	0	0
+core.packedgitlimit	core.packedgitlimi	rev-parse	128	0	0
+core.packedgitlimit	core.packedgitlimti	rev-parse	128	0	0
+core.packedgitlimit	core.packedgiitlimit	rev-parse	128	0	0
+core.packedgitlimit	cor.packedgitlimit	rev-parse	128	0	0
+core.packedgitwindowsize	core.packedgitwindowsiz	rev-parse	128	0	0
+core.packedgitwindowsize	core.packedgitwindowsiez	rev-parse	128	0	0
+core.packedgitwindowsize	core.packedgitwwindowsize	rev-parse	128	0	0
+core.packedgitwindowsize	cor.packedgitwindowsize	rev-parse	128	0	0
+core.packedrefstimeout	core.packedrefstimeou	checkout	128	0	0
+core.packedrefstimeout	core.packedrefstimeotu	checkout	128	0	0
+core.packedrefstimeout	core.packedreffstimeout	checkout	128	0	0
+core.packedrefstimeout	cor.packedrefstimeout	checkout	128	0	0
+core.precomposeunicode	core.precomposeunicod	rev-parse	128	0	0
+core.precomposeunicode	core.precomposeunicoed	rev-parse	128	0	0
+core.precomposeunicode	core.precomposseunicode	rev-parse	128	0	0
+core.precomposeunicode	cor.precomposeunicode	rev-parse	128	0	0
+core.prefersymlinkrefs	core.prefersymlinkref	rev-parse	128	0	0
+core.prefersymlinkrefs	core.prefersymlinkresf	rev-parse	128	0	0
+core.prefersymlinkrefs	core.prefersymmlinkrefs	rev-parse	128	0	0
+core.prefersymlinkrefs	cor.prefersymlinkrefs	rev-parse	128	0	0
+core.preloadindex	core.preloadinde	status	128	0	0
+core.preloadindex	core.preloadindxe	status	128	0	0
+core.preloadindex	core.preloaddindex	status	128	0	0
+core.preloadindex	cor.preloadindex	status	128	0	0
+core.protecthfs	core.protecthf	rev-parse	128	0	0
+core.protecthfs	core.protecthsf	rev-parse	128	0	0
+core.protecthfs	core.proteccthfs	rev-parse	128	0	0
+core.protecthfs	cor.protecthfs	rev-parse	128	0	0
+core.protectntfs	core.protectntf	rev-parse	128	0	0
+core.protectntfs	core.protectntsf	rev-parse	128	0	0
+core.protectntfs	core.protecctntfs	rev-parse	128	0	0
+core.protectntfs	cor.protectntfs	rev-parse	128	0	0
+core.quotepath	core.quotepat	rev-parse	128	0	0
+core.quotepath	core.quotepaht	rev-parse	128	0	0
+core.quotepath	core.quoteepath	rev-parse	128	0	0
+core.quotepath	cor.quotepath	rev-parse	128	0	0
+core.safecrlf	core.safecrl	rev-parse	128	0	0
+core.safecrlf	core.safecrfl	rev-parse	128	0	0
+core.safecrlf	core.safeccrlf	rev-parse	128	0	0
+core.safecrlf	cor.safecrlf	rev-parse	128	0	0
+core.sparsecheckout	core.sparsecheckou	rev-parse	128	0	0
+core.sparsecheckout	core.sparsecheckotu	rev-parse	128	0	0
+core.sparsecheckout	core.sparsechheckout	rev-parse	128	0	0
+core.sparsecheckout	cor.sparsecheckout	rev-parse	128	0	0
+core.sparsecheckoutcone	core.sparsecheckoutcon	rev-parse	128	0	0
+core.sparsecheckoutcone	core.sparsecheckoutcoen	rev-parse	128	0	0
+core.sparsecheckoutcone	core.sparsechecckoutcone	rev-parse	128	0	0
+core.sparsecheckoutcone	cor.sparsecheckoutcone	rev-parse	128	0	0
+core.symlinks	core.symlink	rev-parse	128	0	0
+core.symlinks	core.symlinsk	rev-parse	128	0	0
+core.symlinks	core.symliinks	rev-parse	128	0	0
+core.symlinks	cor.symlinks	rev-parse	128	0	0
+core.trustctime	core.trustctim	rev-parse	128	0	0
+core.trustctime	core.trustctiem	rev-parse	128	0	0
+core.trustctime	core.trustcctime	rev-parse	128	0	0
+core.trustctime	cor.trustctime	rev-parse	128	0	0
+diff.autorefreshindex	diff.autorefreshinde	status	128	0	0
+diff.autorefreshindex	diff.autorefreshindxe	status	128	0	0
+diff.autorefreshindex	diff.autorefreeshindex	status	128	0	0
+diff.autorefreshindex	dif.autorefreshindex	status	128	0	0
+diff.context	diff.contex	status	128	0	0
+diff.context	diff.contetx	status	128	0	0
+diff.context	diff.conttext	status	128	0	0
+diff.context	dif.context	status	128	0	0
+diff.indentheuristic	diff.indentheuristi	status	128	0	0
+diff.indentheuristic	diff.indentheuristci	status	128	0	0
+diff.indentheuristic	diff.indentheeuristic	status	128	0	0
+diff.indentheuristic	dif.indentheuristic	status	128	0	0
+diff.interhunkcontext	diff.interhunkcontex	status	128	0	0
+diff.interhunkcontext	diff.interhunkcontetx	status	128	0	0
+diff.interhunkcontext	diff.interhunkkcontext	status	128	0	0
+diff.interhunkcontext	dif.interhunkcontext	status	128	0	0
+diff.mnemonicprefix	diff.mnemonicprefi	status	128	0	0
+diff.mnemonicprefix	diff.mnemonicprefxi	status	128	0	0
+diff.mnemonicprefix	diff.mnemoniccprefix	status	128	0	0
+diff.mnemonicprefix	dif.mnemonicprefix	status	128	0	0
+diff.noprefix	diff.noprefi	status	128	0	0
+diff.noprefix	diff.noprefxi	status	128	0	0
+diff.noprefix	diff.nopreefix	status	128	0	0
+diff.noprefix	dif.noprefix	status	128	0	0
+diff.relative	diff.relativ	status	128	0	0
+diff.relative	diff.relatiev	status	128	0	0
+diff.relative	diff.relattive	status	128	0	0
+diff.relative	dif.relative	status	128	0	0
+diff.renamelimit	diff.renamelimi	status	128	0	0
+diff.renamelimit	diff.renamelimti	status	128	0	0
+diff.renamelimit	diff.renameelimit	status	128	0	0
+diff.renamelimit	dif.renamelimit	status	128	0	0
+diff.statgraphwidth	diff.statgraphwidt	status	128	0	0
+diff.statgraphwidth	diff.statgraphwidht	status	128	0	0
+diff.statgraphwidth	diff.statgrapphwidth	status	128	0	0
+diff.statgraphwidth	dif.statgraphwidth	status	128	0	0
+diff.statnamewidth	diff.statnamewidt	status	128	0	0
+diff.statnamewidth	diff.statnamewidht	status	128	0	0
+diff.statnamewidth	diff.statnammewidth	status	128	0	0
+diff.statnamewidth	dif.statnamewidth	status	128	0	0
+diff.trustexitcode	diff.trustexitcod	status	128	0	0
+diff.trustexitcode	diff.trustexitcoed	status	128	0	0
+diff.trustexitcode	diff.trustexxitcode	status	128	0	0
+diff.trustexitcode	dif.trustexitcode	status	128	0	0
+feature.experimental	feature.experimenta	rev-parse	128	0	0
+feature.experimental	feature.experimentla	rev-parse	128	0	0
+feature.experimental	feature.experimmental	rev-parse	128	0	0
+feature.experimental	featur.experimental	rev-parse	128	0	0
+fetch.all	fetch.al	fetch	128	0	0
+fetch.all	fetch.alll	fetch	128	0	0
+fetch.all	fetc.all	fetch	128	0	0
+fetch.parallel	fetch.paralle	fetch	128	0	0
+fetch.parallel	fetch.parallle	fetch	128	0	0
+fetch.parallel	fetch.paralllel	fetch	128	0	0
+fetch.parallel	fetc.parallel	fetch	128	0	0
+fetch.prune	fetch.prun	fetch	128	0	0
+fetch.prune	fetch.pruen	fetch	128	0	0
+fetch.prune	fetch.pruune	fetch	128	0	0
+fetch.prune	fetc.prune	fetch	128	0	0
+fetch.prunetags	fetch.prunetag	fetch	128	0	0
+fetch.prunetags	fetch.prunetasg	fetch	128	0	0
+fetch.prunetags	fetch.pruneetags	fetch	128	0	0
+fetch.prunetags	fetc.prunetags	fetch	128	0	0
+fetch.showforcedupdates	fetch.showforcedupdate	fetch	128	0	0
+fetch.showforcedupdates	fetch.showforcedupdatse	fetch	128	0	0
+fetch.showforcedupdates	fetch.showforceedupdates	fetch	128	0	0
+fetch.showforcedupdates	fetc.showforcedupdates	fetch	128	0	0
+format.coverletter	format.coverlette	format-patch	128	0	0
+format.coverletter	format.coverlettre	format-patch	128	0	0
+format.coverletter	format.coverlletter	format-patch	128	0	0
+format.coverletter	forma.coverletter	format-patch	128	0	0
+format.encodeemailheaders	format.encodeemailheader	log	128	0	0
+format.encodeemailheaders	format.encodeemailheadesr	log	128	0	0
+format.encodeemailheaders	format.encodeemaiilheaders	log	128	0	0
+format.encodeemailheaders	forma.encodeemailheaders	log	128	0	0
+format.filenamemaxlength	format.filenamemaxlengt	log	128	0	0
+format.filenamemaxlength	format.filenamemaxlenght	log	128	0	0
+format.filenamemaxlength	format.filenamemmaxlength	log	128	0	0
+format.filenamemaxlength	forma.filenamemaxlength	log	128	0	0
+format.forceinbodyfrom	format.forceinbodyfro	format-patch	128	0	0
+format.forceinbodyfrom	format.forceinbodyfrmo	format-patch	128	0	0
+format.forceinbodyfrom	format.forceinbbodyfrom	format-patch	128	0	0
+format.forceinbodyfrom	forma.forceinbodyfrom	format-patch	128	0	0
+format.mboxrd	format.mboxr	format-patch	128	0	0
+format.mboxrd	format.mboxdr	format-patch	128	0	0
+format.mboxrd	format.mboxxrd	format-patch	128	0	0
+format.mboxrd	forma.mboxrd	format-patch	128	0	0
+format.numbered	format.numbere	format-patch	128	0	0
+format.numbered	format.numberde	format-patch	128	0	0
+format.numbered	format.numbeered	format-patch	128	0	0
+format.numbered	forma.numbered	format-patch	128	0	0
+format.signoff	format.signof	format-patch	128	0	0
+format.signoff	format.signnoff	format-patch	128	0	0
+format.signoff	forma.signoff	format-patch	128	0	0
+format.thread	format.threa	format-patch	128	0	0
+format.thread	format.threda	format-patch	128	0	0
+format.thread	format.threead	format-patch	128	0	0
+format.thread	forma.thread	format-patch	128	0	0
+format.useautobase	format.useautobas	format-patch	128	0	0
+format.useautobase	format.useautobaes	format-patch	128	0	0
+format.useautobase	format.useauttobase	format-patch	128	0	0
+format.useautobase	forma.useautobase	format-patch	128	0	0
+gc.aggressivedepth	gc.aggressivedept	gc	128	0	0
+gc.aggressivedepth	gc.aggressivedepht	gc	128	0	0
+gc.aggressivedepth	gc.aggressiivedepth	gc	128	0	0
+gc.aggressivewindow	gc.aggressivewindo	gc	128	0	0
+gc.aggressivewindow	gc.aggressivewindwo	gc	128	0	0
+gc.aggressivewindow	gc.aggressivvewindow	gc	128	0	0
+gc.auto	gc.aut	gc	128	0	0
+gc.auto	gc.auot	gc	128	0	0
+gc.auto	gc.autto	gc	128	0	0
+gc.autodetach	gc.autodetac	fetch	128	0	0
+gc.autodetach	gc.autodetahc	fetch	128	0	0
+gc.autodetach	gc.autodeetach	fetch	128	0	0
+gc.autopacklimit	gc.autopacklimi	gc	128	0	0
+gc.autopacklimit	gc.autopacklimti	gc	128	0	0
+gc.autopacklimit	gc.autopaccklimit	gc	128	0	0
+gc.bigpackthreshold	gc.bigpackthreshol	gc	128	0	0
+gc.bigpackthreshold	gc.bigpackthreshodl	gc	128	0	0
+gc.bigpackthreshold	gc.bigpackthhreshold	gc	128	0	0
+gc.cruftpacks	gc.cruftpack	gc	128	0	0
+gc.cruftpacks	gc.cruftpacsk	gc	128	0	0
+gc.cruftpacks	gc.cruftppacks	gc	128	0	0
+gc.maxcruftsize	gc.maxcruftsiz	gc	128	0	0
+gc.maxcruftsize	gc.maxcruftsiez	gc	128	0	0
+gc.maxcruftsize	gc.maxcrufftsize	gc	128	0	0
+grep.column	grep.colum	log	128	0	0
+grep.column	grep.colunm	log	128	0	0
+grep.column	grep.coluumn	log	128	0	0
+grep.column	gre.column	log	128	0	0
+grep.extendedregexp	grep.extendedregex	log	128	0	0
+grep.extendedregexp	grep.extendedregepx	log	128	0	0
+grep.extendedregexp	grep.extendeddregexp	log	128	0	0
+grep.extendedregexp	gre.extendedregexp	log	128	0	0
+grep.fullname	grep.fullnam	log	128	0	0
+grep.fullname	grep.fullnaem	log	128	0	0
+grep.fullname	grep.fullnname	log	128	0	0
+grep.fullname	gre.fullname	log	128	0	0
+grep.linenumber	grep.linenumbe	log	128	0	0
+grep.linenumber	grep.linenumbre	log	128	0	0
+grep.linenumber	grep.linenuumber	log	128	0	0
+grep.linenumber	gre.linenumber	log	128	0	0
+grep.threads	grep.thread	grep	128	0	0
+grep.threads	grep.threasd	grep	128	0	0
+grep.threads	grep.threeads	grep	128	0	0
+grep.threads	gre.threads	grep	128	0	0
+index.recordendofindexentries	index.recordendofindexentrie	status	128	0	0
+index.recordendofindexentries	index.recordendofindexentrise	status	128	0	0
+index.recordendofindexentries	index.recordendofiindexentries	status	128	0	0
+index.recordendofindexentries	inde.recordendofindexentries	status	128	0	0
+index.threads	index.thread	status	128	0	0
+index.threads	index.threasd	status	128	0	0
+index.threads	index.threeads	status	128	0	0
+index.threads	inde.threads	status	128	0	0
+index.version	index.versio	rev-parse	128	0	0
+index.version	index.versino	rev-parse	128	0	0
+index.version	index.verssion	rev-parse	128	0	0
+index.version	inde.version	rev-parse	128	0	0
+log.abbrevcommit	log.abbrevcommi	log	128	0	0
+log.abbrevcommit	log.abbrevcommti	log	128	0	0
+log.abbrevcommit	log.abbrevccommit	log	128	0	0
+log.follow	log.follo	log	128	0	0
+log.follow	log.follwo	log	128	0	0
+log.follow	log.folllow	log	128	0	0
+log.mailmap	log.mailma	log	128	0	0
+log.mailmap	log.mailmpa	log	128	0	0
+log.mailmap	log.maillmap	log	128	0	0
+log.showroot	log.showroo	log	128	0	0
+log.showroot	log.showroto	log	128	0	0
+log.showroot	log.showrroot	log	128	0	0
+log.showsignature	log.showsignatur	log	128	0	0
+log.showsignature	log.showsignatuer	log	128	0	0
+log.showsignature	log.showsiggnature	log	128	0	0
+maintenance.auto	maintenance.aut	fetch	128	0	0
+maintenance.auto	maintenance.auot	fetch	128	0	0
+maintenance.auto	maintenance.autto	fetch	128	0	0
+maintenance.auto	maintenanc.auto	fetch	128	0	0
+maintenance.autodetach	maintenance.autodetac	fetch	128	0	0
+maintenance.autodetach	maintenance.autodetahc	fetch	128	0	0
+maintenance.autodetach	maintenance.autodeetach	fetch	128	0	0
+maintenance.autodetach	maintenanc.autodetach	fetch	128	0	0
+merge.autostash	merge.autostas	pull	128	0	0
+merge.autostash	merge.autostahs	pull	128	0	0
+merge.autostash	merge.autosstash	pull	128	0	0
+merge.autostash	merg.autostash	pull	128	0	0
+merge.branchdesc	merge.branchdes	pull	128	0	0
+merge.branchdesc	merge.branchdecs	pull	128	0	0
+merge.branchdesc	merge.branchhdesc	pull	128	0	0
+merge.branchdesc	merg.branchdesc	pull	128	0	0
+merge.defaulttoupstream	merge.defaulttoupstrea	pull	128	0	0
+merge.defaulttoupstream	merge.defaulttoupstrema	pull	128	0	0
+merge.defaulttoupstream	merge.defaulttooupstream	pull	128	0	0
+merge.defaulttoupstream	merg.defaulttoupstream	pull	128	0	0
+merge.verifysignatures	merge.verifysignature	pull	128	0	0
+merge.verifysignatures	merge.verifysignaturse	pull	128	0	0
+merge.verifysignatures	merge.verifysiggnatures	pull	128	0	0
+merge.verifysignatures	merg.verifysignatures	pull	128	0	0
+pack.compression	pack.compressio	rev-parse	128	0	0
+pack.compression	pack.compressino	rev-parse	128	0	0
+pack.compression	pack.compreession	rev-parse	128	0	0
+pack.compression	pac.compression	rev-parse	128	0	0
+pack.deltacachelimit	pack.deltacachelimi	repack	128	0	0
+pack.deltacachelimit	pack.deltacachelimti	repack	128	0	0
+pack.deltacachelimit	pack.deltacacchelimit	repack	128	0	0
+pack.deltacachelimit	pac.deltacachelimit	repack	128	0	0
+pack.deltacachesize	pack.deltacachesiz	repack	128	0	0
+pack.deltacachesize	pack.deltacachesiez	repack	128	0	0
+pack.deltacachesize	pack.deltacacchesize	repack	128	0	0
+pack.deltacachesize	pac.deltacachesize	repack	128	0	0
+pack.depth	pack.dept	repack	128	0	0
+pack.depth	pack.depht	repack	128	0	0
+pack.depth	pack.deppth	repack	128	0	0
+pack.depth	pac.depth	repack	128	0	0
+pack.indexversion	pack.indexversio	repack	128	0	0
+pack.indexversion	pack.indexversino	repack	128	0	0
+pack.indexversion	pack.indexveersion	repack	128	0	0
+pack.indexversion	pac.indexversion	repack	128	0	0
+pack.packsizelimit	pack.packsizelimi	rev-parse	128	0	0
+pack.packsizelimit	pack.packsizelimti	rev-parse	128	0	0
+pack.packsizelimit	pack.packsizzelimit	rev-parse	128	0	0
+pack.packsizelimit	pac.packsizelimit	rev-parse	128	0	0
+pack.threads	pack.thread	repack	128	0	0
+pack.threads	pack.threasd	repack	128	0	0
+pack.threads	pack.threeads	repack	128	0	0
+pack.threads	pac.threads	repack	128	0	0
+pack.usebitmaps	pack.usebitmap	repack	128	0	0
+pack.usebitmaps	pack.usebitmasp	repack	128	0	0
+pack.usebitmaps	pack.usebittmaps	repack	128	0	0
+pack.usebitmaps	pac.usebitmaps	repack	128	0	0
+pack.window	pack.windo	repack	128	0	0
+pack.window	pack.windwo	repack	128	0	0
+pack.window	pack.winddow	repack	128	0	0
+pack.window	pac.window	repack	128	0	0
+pack.windowmemory	pack.windowmemor	repack	128	0	0
+pack.windowmemory	pack.windowmemoyr	repack	128	0	0
+pack.windowmemory	pack.windowmmemory	repack	128	0	0
+pack.windowmemory	pac.windowmemory	repack	128	0	0
+pack.writebitmaphashcache	pack.writebitmaphashcach	repack	128	0	0
+pack.writebitmaphashcache	pack.writebitmaphashcaceh	repack	128	0	0
+pack.writebitmaphashcache	pack.writebitmapphashcache	repack	128	0	0
+pack.writebitmaphashcache	pac.writebitmaphashcache	repack	128	0	0
+pack.writebitmaplookuptable	pack.writebitmaplookuptabl	repack	128	0	0
+pack.writebitmaplookuptable	pack.writebitmaplookuptabel	repack	128	0	0
+pack.writebitmaplookuptable	pack.writebitmapllookuptable	repack	128	0	0
+pack.writebitmaplookuptable	pac.writebitmaplookuptable	repack	128	0	0
+pack.writereverseindex	pack.writereverseinde	repack	128	0	0
+pack.writereverseindex	pack.writereverseindxe	repack	128	0	0
+pack.writereverseindex	pack.writereveerseindex	repack	128	0	0
+pack.writereverseindex	pac.writereverseindex	repack	128	0	0
+pull.autostash	pull.autostas	pull	128	0	0
+pull.autostash	pull.autostahs	pull	128	0	0
+pull.autostash	pull.autosstash	pull	128	0	0
+pull.autostash	pul.autostash	pull	128	0	0
+push.autosetupremote	push.autosetupremot	push	128	0	0
+push.autosetupremote	push.autosetupremoet	push	128	0	0
+push.autosetupremote	push.autosetuupremote	push	128	0	0
+push.autosetupremote	pus.autosetupremote	push	128	0	0
+push.followtags	push.followtag	push	128	0	0
+push.followtags	push.followtasg	push	128	0	0
+push.followtags	push.followwtags	push	128	0	0
+push.followtags	pus.followtags	push	128	0	0
+push.negotiate	push.negotiat	push	128	0	0
+push.negotiate	push.negotiaet	push	128	0	0
+push.negotiate	push.negottiate	push	128	0	0
+push.negotiate	pus.negotiate	push	128	0	0
+push.usebitmaps	push.usebitmap	push	128	0	0
+push.usebitmaps	push.usebitmasp	push	128	0	0
+push.usebitmaps	push.usebittmaps	push	128	0	0
+push.usebitmaps	pus.usebitmaps	push	128	0	0
+push.useforceifincludes	push.useforceifinclude	push	128	0	0
+push.useforceifincludes	push.useforceifincludse	push	128	0	0
+push.useforceifincludes	push.useforceiffincludes	push	128	0	0
+push.useforceifincludes	pus.useforceifincludes	push	128	0	0
+rebase.autostash	rebase.autostas	pull	128	0	0
+rebase.autostash	rebase.autostahs	pull	128	0	0
+rebase.autostash	rebase.autosstash	pull	128	0	0
+rebase.autostash	rebas.autostash	pull	128	0	0
+repack.midxmustcontaincruft	repack.midxmustcontaincruf	repack	128	0	0
+repack.midxmustcontaincruft	repack.midxmustcontaincrutf	repack	128	0	0
+repack.midxmustcontaincruft	repack.midxmustconntaincruft	repack	128	0	0
+repack.midxmustcontaincruft	repac.midxmustcontaincruft	repack	128	0	0
+repack.packkeptobjects	repack.packkeptobject	repack	128	0	0
+repack.packkeptobjects	repack.packkeptobjecst	repack	128	0	0
+repack.packkeptobjects	repack.packkepttobjects	repack	128	0	0
+repack.packkeptobjects	repac.packkeptobjects	repack	128	0	0
+repack.usedeltabaseoffset	repack.usedeltabaseoffse	repack	128	0	0
+repack.usedeltabaseoffset	repack.usedeltabaseoffste	repack	128	0	0
+repack.usedeltabaseoffset	repack.usedeltabaaseoffset	repack	128	0	0
+repack.usedeltabaseoffset	repac.usedeltabaseoffset	repack	128	0	0
+repack.usedeltaislands	repack.usedeltaisland	repack	128	0	0
+repack.usedeltaislands	repack.usedeltaislansd	repack	128	0	0
+repack.usedeltaislands	repack.usedeltaaislands	repack	128	0	0
+repack.usedeltaislands	repac.usedeltaislands	repack	128	0	0
+sparse.expectfilesoutsideofpatterns	sparse.expectfilesoutsideofpattern	rev-parse	128	0	0
+sparse.expectfilesoutsideofpatterns	sparse.expectfilesoutsideofpattersn	rev-parse	128	0	0
+sparse.expectfilesoutsideofpatterns	sparse.expectfilesoutssideofpatterns	rev-parse	128	0	0
+sparse.expectfilesoutsideofpatterns	spars.expectfilesoutsideofpatterns	rev-parse	128	0	0
+stash.index	stash.inde	stash	128	0	0
+stash.index	stash.indxe	stash	128	0	0
+stash.index	stash.inddex	stash	128	0	0
+stash.index	stas.index	stash	128	0	0
+stash.showincludeuntracked	stash.showincludeuntracke	stash	128	0	0
+stash.showincludeuntracked	stash.showincludeuntrackde	stash	128	0	0
+stash.showincludeuntracked	stash.showincludeeuntracked	stash	128	0	0
+stash.showincludeuntracked	stas.showincludeuntracked	stash	128	0	0
+stash.showpatch	stash.showpatc	stash	128	0	0
+stash.showpatch	stash.showpathc	stash	128	0	0
+stash.showpatch	stash.showppatch	stash	128	0	0
+stash.showpatch	stas.showpatch	stash	128	0	0
+stash.showstat	stash.showsta	stash	128	0	0
+stash.showstat	stash.showstta	stash	128	0	0
+stash.showstat	stash.showsstat	stash	128	0	0
+stash.showstat	stas.showstat	stash	128	0	0
+status.aheadbehind	status.aheadbehin	status	128	0	0
+status.aheadbehind	status.aheadbehidn	status	128	0	0
+status.aheadbehind	status.aheadbbehind	status	128	0	0
+status.aheadbehind	statu.aheadbehind	status	128	0	0
+status.branch	status.branc	status	128	0	0
+status.branch	status.branhc	status	128	0	0
+status.branch	status.brannch	status	128	0	0
+status.branch	statu.branch	status	128	0	0
+status.displaycommentprefix	status.displaycommentprefi	status	128	0	0
+status.displaycommentprefix	status.displaycommentprefxi	status	128	0	0
+status.displaycommentprefix	status.displaycommmentprefix	status	128	0	0
+status.displaycommentprefix	statu.displaycommentprefix	status	128	0	0
+status.relativepaths	status.relativepath	status	128	0	0
+status.relativepaths	status.relativepatsh	status	128	0	0
+status.relativepaths	status.relativvepaths	status	128	0	0
+status.relativepaths	statu.relativepaths	status	128	0	0
+status.renamelimit	status.renamelimi	status	128	0	0
+status.renamelimit	status.renamelimti	status	128	0	0
+status.renamelimit	status.renameelimit	status	128	0	0
+status.renamelimit	statu.renamelimit	status	128	0	0
+status.short	status.shor	status	128	0	0
+status.short	status.shotr	status	128	0	0
+status.short	status.shoort	status	128	0	0
+status.short	statu.short	status	128	0	0
+status.showstash	status.showstas	status	128	0	0
+status.showstash	status.showstahs	status	128	0	0
+status.showstash	status.showsstash	status	128	0	0
+status.showstash	statu.showstash	status	128	0	0
+status.submodulesummary	status.submodulesummar	status	128	0	0
+status.submodulesummary	status.submodulesummayr	status	128	0	0
+status.submodulesummary	status.submoduleesummary	status	128	0	0
+status.submodulesummary	statu.submodulesummary	status	128	0	0
+submodule.recurse	submodule.recurs	branch	128	0	0
+submodule.recurse	submodule.recures	branch	128	0	0
+submodule.recurse	submodule.recuurse	branch	128	0	0
+submodule.recurse	submodul.recurse	branch	128	0	0
+tag.forcesignannotated	tag.forcesignannotate	tag	128	0	0
+tag.forcesignannotated	tag.forcesignannotatde	tag	128	0	0
+tag.forcesignannotated	tag.forcesignaannotated	tag	128	0	0
+tag.gpgsign	tag.gpgsig	tag	128	0	0
+tag.gpgsign	tag.gpgsing	tag	128	0	0
+tag.gpgsign	tag.gpgssign	tag	128	0	0
+tar.umask	tar.umas	archive	128	0	0
+tar.umask	tar.umaks	archive	128	0	0
+tar.umask	tar.umaask	archive	128	0	0
+transfer.advertisesid	transfer.advertisesi	push	128	0	0
+transfer.advertisesid	transfer.advertisesdi	push	128	0	0
+transfer.advertisesid	transfer.advertiisesid	push	128	0	0
+transfer.advertisesid	transfe.advertisesid	push	128	0	0
+transfer.bundleuri	transfer.bundleur	clone	128	0	0
+transfer.bundleuri	transfer.bundleuir	clone	128	0	0
+transfer.bundleuri	transfer.bundlleuri	clone	128	0	0
+transfer.bundleuri	transfe.bundleuri	clone	128	0	0
+uploadarchive.allowunreachable	uploadarchive.allowunreachabl	archive	128	0	0
+uploadarchive.allowunreachable	uploadarchive.allowunreachabel	archive	128	0	0
+uploadarchive.allowunreachable	uploadarchive.allowunreeachable	archive	128	0	0
+uploadarchive.allowunreachable	uploadarchiv.allowunreachable	archive	128	0	0
+user.useconfigonly	user.useconfigonl	rev-parse	128	0	0
+user.useconfigonly	user.useconfigonyl	rev-parse	128	0	0
+user.useconfigonly	user.useconffigonly	rev-parse	128	0	0
+user.useconfigonly	use.useconfigonly	rev-parse	128	0	0
+worktree.guessremote	worktree.guessremot	worktree	128	0	0
+worktree.guessremote	worktree.guessremoet	worktree	128	0	0
+worktree.guessremote	worktree.guessrremote	worktree	128	0	0
+worktree.guessremote	worktre.guessremote	worktree	128	0	0
+worktree.userelativepaths	worktree.userelativepath	worktree	128	0	0
+worktree.userelativepaths	worktree.userelativepatsh	worktree	128	0	0
+worktree.userelativepaths	worktree.userelatiivepaths	worktree	128	0	0
+worktree.userelativepaths	worktre.userelativepaths	worktree	128	0	0
+color.advice.hint	color.advice.hin	status	128	0	0
+color.advice.hint	color.advice.hitn	status	128	0	0
+color.advice.hint	color.advice.hinnt	status	128	0	0
+color.advice.hint	colo.advice.hint	status	128	0	0
+color.advice.hint	color.advic.hint	status	128	0	0
+color.diff.context	color.diff.contex	log -1 -p	128	0	0
+color.diff.context	color.diff.contetx	log -1 -p	128	0	0
+color.diff.context	color.diff.conttext	log -1 -p	128	0	0
+color.diff.context	colo.diff.context	log -1 -p	128	0	0
+color.diff.context	color.dif.context	log -1 -p	128	0	0
+color.diff.plain	color.diff.plai	log -1 -p	128	0	0
+color.diff.plain	color.diff.plani	log -1 -p	128	0	0
+color.diff.plain	color.diff.plaain	log -1 -p	128	0	0
+color.diff.plain	colo.diff.plain	log -1 -p	128	0	0
+color.diff.plain	color.dif.plain	log -1 -p	128	0	0
+color.diff.meta	color.diff.met	log -1 -p	128	0	0
+color.diff.meta	color.diff.meat	log -1 -p	128	0	0
+color.diff.meta	color.diff.metta	log -1 -p	128	0	0
+color.diff.meta	colo.diff.meta	log -1 -p	128	0	0
+color.diff.meta	color.dif.meta	log -1 -p	128	0	0
+color.diff.frag	color.diff.fra	log -1 -p	128	0	0
+color.diff.frag	color.diff.frga	log -1 -p	128	0	0
+color.diff.frag	color.diff.fraag	log -1 -p	128	0	0
+color.diff.frag	colo.diff.frag	log -1 -p	128	0	0
+color.diff.frag	color.dif.frag	log -1 -p	128	0	0
+color.diff.func	color.diff.fun	log -1 -p	128	0	0
+color.diff.func	color.diff.fucn	log -1 -p	128	0	0
+color.diff.func	color.diff.funnc	log -1 -p	128	0	0
+color.diff.func	colo.diff.func	log -1 -p	128	0	0
+color.diff.func	color.dif.func	log -1 -p	128	0	0
+color.diff.old	color.diff.ol	log -1 -p	128	0	0
+color.diff.old	color.diff.odl	log -1 -p	128	0	0
+color.diff.old	color.diff.olld	log -1 -p	128	0	0
+color.diff.old	colo.diff.old	log -1 -p	128	0	0
+color.diff.old	color.dif.old	log -1 -p	128	0	0
+color.diff.new	color.diff.ne	log -1 -p	128	0	0
+color.diff.new	color.diff.nwe	log -1 -p	128	0	0
+color.diff.new	color.diff.neew	log -1 -p	128	0	0
+color.diff.new	colo.diff.new	log -1 -p	128	0	0
+color.diff.new	color.dif.new	log -1 -p	128	0	0
+color.diff.commit	color.diff.commi	log -1 -p	128	0	0
+color.diff.commit	color.diff.commti	log -1 -p	128	0	0
+color.diff.commit	color.diff.commmit	log -1 -p	128	0	0
+color.diff.commit	colo.diff.commit	log -1 -p	128	0	0
+color.diff.commit	color.dif.commit	log -1 -p	128	0	0
+color.diff.whitespace	color.diff.whitespac	log -1 -p	128	0	0
+color.diff.whitespace	color.diff.whitespaec	log -1 -p	128	0	0
+color.diff.whitespace	color.diff.whitesspace	log -1 -p	128	0	0
+color.diff.whitespace	colo.diff.whitespace	log -1 -p	128	0	0
+color.diff.whitespace	color.dif.whitespace	log -1 -p	128	0	0
+color.diff.oldMoved	color.diff.oldMove	log -1 -p	128	0	0
+color.diff.oldMoved	color.diff.oldMovde	log -1 -p	128	0	0
+color.diff.oldMoved	color.diff.oldMooved	log -1 -p	128	0	0
+color.diff.oldMoved	colo.diff.oldMoved	log -1 -p	128	0	0
+color.diff.oldMoved	color.dif.oldMoved	log -1 -p	128	0	0
+color.diff.newMoved	color.diff.newMove	log -1 -p	128	0	0
+color.diff.newMoved	color.diff.newMovde	log -1 -p	128	0	0
+color.diff.newMoved	color.diff.newMooved	log -1 -p	128	0	0
+color.diff.newMoved	colo.diff.newMoved	log -1 -p	128	0	0
+color.diff.newMoved	color.dif.newMoved	log -1 -p	128	0	0
+color.diff.oldMovedDimmed	color.diff.oldMovedDimme	log -1 -p	128	0	0
+color.diff.oldMovedDimmed	color.diff.oldMovedDimmde	log -1 -p	128	0	0
+color.diff.oldMovedDimmed	color.diff.oldMoveddDimmed	log -1 -p	128	0	0
+color.diff.oldMovedDimmed	colo.diff.oldMovedDimmed	log -1 -p	128	0	0
+color.diff.oldMovedDimmed	color.dif.oldMovedDimmed	log -1 -p	128	0	0
+color.diff.oldMovedAlternative	color.diff.oldMovedAlternativ	log -1 -p	128	0	0
+color.diff.oldMovedAlternative	color.diff.oldMovedAlternatiev	log -1 -p	128	0	0
+color.diff.oldMovedAlternative	color.diff.oldMovedAllternative	log -1 -p	128	0	0
+color.diff.oldMovedAlternative	colo.diff.oldMovedAlternative	log -1 -p	128	0	0
+color.diff.oldMovedAlternative	color.dif.oldMovedAlternative	log -1 -p	128	0	0
+color.diff.oldMovedAlternativeDimmed	color.diff.oldMovedAlternativeDimme	log -1 -p	128	0	0
+color.diff.oldMovedAlternativeDimmed	color.diff.oldMovedAlternativeDimmde	log -1 -p	128	0	0
+color.diff.oldMovedAlternativeDimmed	color.diff.oldMovedAlterrnativeDimmed	log -1 -p	128	0	0
+color.diff.oldMovedAlternativeDimmed	colo.diff.oldMovedAlternativeDimmed	log -1 -p	128	0	0
+color.diff.oldMovedAlternativeDimmed	color.dif.oldMovedAlternativeDimmed	log -1 -p	128	0	0
+color.diff.newMovedDimmed	color.diff.newMovedDimme	log -1 -p	128	0	0
+color.diff.newMovedDimmed	color.diff.newMovedDimmde	log -1 -p	128	0	0
+color.diff.newMovedDimmed	color.diff.newMoveddDimmed	log -1 -p	128	0	0
+color.diff.newMovedDimmed	colo.diff.newMovedDimmed	log -1 -p	128	0	0
+color.diff.newMovedDimmed	color.dif.newMovedDimmed	log -1 -p	128	0	0
+color.diff.newMovedAlternative	color.diff.newMovedAlternativ	log -1 -p	128	0	0
+color.diff.newMovedAlternative	color.diff.newMovedAlternatiev	log -1 -p	128	0	0
+color.diff.newMovedAlternative	color.diff.newMovedAllternative	log -1 -p	128	0	0
+color.diff.newMovedAlternative	colo.diff.newMovedAlternative	log -1 -p	128	0	0
+color.diff.newMovedAlternative	color.dif.newMovedAlternative	log -1 -p	128	0	0
+color.diff.newMovedAlternativeDimmed	color.diff.newMovedAlternativeDimme	log -1 -p	128	0	0
+color.diff.newMovedAlternativeDimmed	color.diff.newMovedAlternativeDimmde	log -1 -p	128	0	0
+color.diff.newMovedAlternativeDimmed	color.diff.newMovedAlterrnativeDimmed	log -1 -p	128	0	0
+color.diff.newMovedAlternativeDimmed	colo.diff.newMovedAlternativeDimmed	log -1 -p	128	0	0
+color.diff.newMovedAlternativeDimmed	color.dif.newMovedAlternativeDimmed	log -1 -p	128	0	0
+color.diff.contextDimmed	color.diff.contextDimme	log -1 -p	128	0	0
+color.diff.contextDimmed	color.diff.contextDimmde	log -1 -p	128	0	0
+color.diff.contextDimmed	color.diff.contexttDimmed	log -1 -p	128	0	0
+color.diff.contextDimmed	colo.diff.contextDimmed	log -1 -p	128	0	0
+color.diff.contextDimmed	color.dif.contextDimmed	log -1 -p	128	0	0
+color.diff.oldDimmed	color.diff.oldDimme	log -1 -p	128	0	0
+color.diff.oldDimmed	color.diff.oldDimmde	log -1 -p	128	0	0
+color.diff.oldDimmed	color.diff.oldDiimmed	log -1 -p	128	0	0
+color.diff.oldDimmed	colo.diff.oldDimmed	log -1 -p	128	0	0
+color.diff.oldDimmed	color.dif.oldDimmed	log -1 -p	128	0	0
+color.diff.newDimmed	color.diff.newDimme	log -1 -p	128	0	0
+color.diff.newDimmed	color.diff.newDimmde	log -1 -p	128	0	0
+color.diff.newDimmed	color.diff.newDiimmed	log -1 -p	128	0	0
+color.diff.newDimmed	colo.diff.newDimmed	log -1 -p	128	0	0
+color.diff.newDimmed	color.dif.newDimmed	log -1 -p	128	0	0
+color.diff.contextBold	color.diff.contextBol	log -1 -p	128	0	0
+color.diff.contextBold	color.diff.contextBodl	log -1 -p	128	0	0
+color.diff.contextBold	color.diff.contexxtBold	log -1 -p	128	0	0
+color.diff.contextBold	colo.diff.contextBold	log -1 -p	128	0	0
+color.diff.contextBold	color.dif.contextBold	log -1 -p	128	0	0
+color.diff.oldBold	color.diff.oldBol	log -1 -p	128	0	0
+color.diff.oldBold	color.diff.oldBodl	log -1 -p	128	0	0
+color.diff.oldBold	color.diff.oldBBold	log -1 -p	128	0	0
+color.diff.oldBold	colo.diff.oldBold	log -1 -p	128	0	0
+color.diff.oldBold	color.dif.oldBold	log -1 -p	128	0	0
+color.diff.newBold	color.diff.newBol	log -1 -p	128	0	0
+color.diff.newBold	color.diff.newBodl	log -1 -p	128	0	0
+color.diff.newBold	color.diff.newBBold	log -1 -p	128	0	0
+color.diff.newBold	colo.diff.newBold	log -1 -p	128	0	0
+color.diff.newBold	color.dif.newBold	log -1 -p	128	0	0
+color.decorate.branch	color.decorate.branc	log -1 --decorate	128	0	0
+color.decorate.branch	color.decorate.branhc	log -1 --decorate	128	0	0
+color.decorate.branch	color.decorate.brannch	log -1 --decorate	128	0	0
+color.decorate.branch	colo.decorate.branch	log -1 --decorate	128	0	0
+color.decorate.branch	color.decorat.branch	log -1 --decorate	128	0	0
+color.decorate.remoteBranch	color.decorate.remoteBranc	log -1 --decorate	128	0	0
+color.decorate.remoteBranch	color.decorate.remoteBranhc	log -1 --decorate	128	0	0
+color.decorate.remoteBranch	color.decorate.remoteBBranch	log -1 --decorate	128	0	0
+color.decorate.remoteBranch	colo.decorate.remoteBranch	log -1 --decorate	128	0	0
+color.decorate.remoteBranch	color.decorat.remoteBranch	log -1 --decorate	128	0	0
+color.decorate.tag	color.decorate.ta	log -1 --decorate	128	0	0
+color.decorate.tag	color.decorate.tga	log -1 --decorate	128	0	0
+color.decorate.tag	color.decorate.taag	log -1 --decorate	128	0	0
+color.decorate.tag	colo.decorate.tag	log -1 --decorate	128	0	0
+color.decorate.tag	color.decorat.tag	log -1 --decorate	128	0	0
+color.decorate.stash	color.decorate.stas	log -1 --decorate	128	0	0
+color.decorate.stash	color.decorate.stahs	log -1 --decorate	128	0	0
+color.decorate.stash	color.decorate.staash	log -1 --decorate	128	0	0
+color.decorate.stash	colo.decorate.stash	log -1 --decorate	128	0	0
+color.decorate.stash	color.decorat.stash	log -1 --decorate	128	0	0
+color.decorate.HEAD	color.decorate.HEA	log -1 --decorate	128	0	0
+color.decorate.HEAD	color.decorate.HEDA	log -1 --decorate	128	0	0
+color.decorate.HEAD	color.decorate.HEAAD	log -1 --decorate	128	0	0
+color.decorate.HEAD	colo.decorate.HEAD	log -1 --decorate	128	0	0
+color.decorate.HEAD	color.decorat.HEAD	log -1 --decorate	128	0	0
+color.decorate.grafted	color.decorate.grafte	log -1 --decorate	128	0	0
+color.decorate.grafted	color.decorate.graftde	log -1 --decorate	128	0	0
+color.decorate.grafted	color.decorate.graffted	log -1 --decorate	128	0	0
+color.decorate.grafted	colo.decorate.grafted	log -1 --decorate	128	0	0
+color.decorate.grafted	color.decorat.grafted	log -1 --decorate	128	0	0
+color.grep.context	colo.grep.context	log -1	128	0	0
+color.grep.context	color.gre.context	log -1	128	0	0
+color.grep.filename	colo.grep.filename	log -1	128	0	0
+color.grep.filename	color.gre.filename	log -1	128	0	0
+color.grep.function	colo.grep.function	log -1	128	0	0
+color.grep.function	color.gre.function	log -1	128	0	0
+color.grep.lineNumber	colo.grep.lineNumber	log -1	128	0	0
+color.grep.lineNumber	color.gre.lineNumber	log -1	128	0	0
+color.grep.column	colo.grep.column	log -1	128	0	0
+color.grep.column	color.gre.column	log -1	128	0	0
+color.grep.match	colo.grep.match	log -1	128	0	0
+color.grep.match	color.gre.match	log -1	128	0	0
+color.grep.matchContext	colo.grep.matchContext	log -1	128	0	0
+color.grep.matchContext	color.gre.matchContext	log -1	128	0	0
+color.grep.matchSelected	colo.grep.matchSelected	log -1	128	0	0
+color.grep.matchSelected	color.gre.matchSelected	log -1	128	0	0
+color.grep.selected	colo.grep.selected	log -1	128	0	0
+color.grep.selected	color.gre.selected	log -1	128	0	0
+color.grep.separator	colo.grep.separator	log -1	128	0	0
+color.grep.separator	color.gre.separator	log -1	128	0	0
+color.grep.lineNumber	colo.grep.lineNumber	log -1	128	0	0
+color.grep.lineNumber	color.gre.lineNumber	log -1	128	0	0
+color.interactive.error	color.interactive.erro	clean -n	128	0	0
+color.interactive.error	color.interactive.errro	clean -n	128	0	0
+color.interactive.error	color.interactive.errror	clean -n	128	0	0
+color.interactive.error	colo.interactive.error	clean -n	128	0	0
+color.interactive.error	color.interactiv.error	clean -n	128	0	0
+color.interactive.header	color.interactive.heade	clean -n	128	0	0
+color.interactive.header	color.interactive.headre	clean -n	128	0	0
+color.interactive.header	color.interactive.headder	clean -n	128	0	0
+color.interactive.header	colo.interactive.header	clean -n	128	0	0
+color.interactive.header	color.interactiv.header	clean -n	128	0	0
+color.interactive.help	color.interactive.hel	clean -n	128	0	0
+color.interactive.help	color.interactive.hepl	clean -n	128	0	0
+color.interactive.help	color.interactive.hellp	clean -n	128	0	0
+color.interactive.help	colo.interactive.help	clean -n	128	0	0
+color.interactive.help	color.interactiv.help	clean -n	128	0	0
+color.interactive.plain	color.interactive.plai	clean -n	128	0	0
+color.interactive.plain	color.interactive.plani	clean -n	128	0	0
+color.interactive.plain	color.interactive.plaain	clean -n	128	0	0
+color.interactive.plain	colo.interactive.plain	clean -n	128	0	0
+color.interactive.plain	color.interactiv.plain	clean -n	128	0	0
+color.interactive.prompt	color.interactive.promp	clean -n	128	0	0
+color.interactive.prompt	color.interactive.promtp	clean -n	128	0	0
+color.interactive.prompt	color.interactive.prommpt	clean -n	128	0	0
+color.interactive.prompt	colo.interactive.prompt	clean -n	128	0	0
+color.interactive.prompt	color.interactiv.prompt	clean -n	128	0	0
+color.interactive.reset	color.interactive.rese	clean -n	128	0	0
+color.interactive.reset	color.interactive.reste	clean -n	128	0	0
+color.interactive.reset	color.interactive.resset	clean -n	128	0	0
+color.interactive.reset	colo.interactive.reset	clean -n	128	0	0
+color.interactive.reset	color.interactiv.reset	clean -n	128	0	0
+color.status.header	color.status.heade	status	128	0	0
+color.status.header	color.status.headre	status	128	0	0
+color.status.header	color.status.headder	status	128	0	0
+color.status.header	colo.status.header	status	128	0	0
+color.status.header	color.statu.header	status	128	0	0
+color.status.added	color.status.adde	status	128	0	0
+color.status.added	color.status.addde	status	128	0	0
+color.status.added	color.status.addded	status	128	0	0
+color.status.added	colo.status.added	status	128	0	0
+color.status.added	color.statu.added	status	128	0	0
+color.status.updated	color.status.update	status	128	0	0
+color.status.updated	color.status.updatde	status	128	0	0
+color.status.updated	color.status.updaated	status	128	0	0
+color.status.updated	colo.status.updated	status	128	0	0
+color.status.updated	color.statu.updated	status	128	0	0
+color.status.changed	color.status.change	status	128	0	0
+color.status.changed	color.status.changde	status	128	0	0
+color.status.changed	color.status.channged	status	128	0	0
+color.status.changed	colo.status.changed	status	128	0	0
+color.status.changed	color.statu.changed	status	128	0	0
+color.status.untracked	color.status.untracke	status	128	0	0
+color.status.untracked	color.status.untrackde	status	128	0	0
+color.status.untracked	color.status.untraacked	status	128	0	0
+color.status.untracked	colo.status.untracked	status	128	0	0
+color.status.untracked	color.statu.untracked	status	128	0	0
+color.status.noBranch	color.status.noBranc	status	128	0	0
+color.status.noBranch	color.status.noBranhc	status	128	0	0
+color.status.noBranch	color.status.noBraanch	status	128	0	0
+color.status.noBranch	colo.status.noBranch	status	128	0	0
+color.status.noBranch	color.statu.noBranch	status	128	0	0
+color.status.unmerged	color.status.unmerge	status	128	0	0
+color.status.unmerged	color.status.unmergde	status	128	0	0
+color.status.unmerged	color.status.unmerrged	status	128	0	0
+color.status.unmerged	colo.status.unmerged	status	128	0	0
+color.status.unmerged	color.statu.unmerged	status	128	0	0
+color.status.localBranch	color.status.localBranc	status	128	0	0
+color.status.localBranch	color.status.localBranhc	status	128	0	0
+color.status.localBranch	color.status.localBBranch	status	128	0	0
+color.status.localBranch	colo.status.localBranch	status	128	0	0
+color.status.localBranch	color.statu.localBranch	status	128	0	0
+color.status.remoteBranch	color.status.remoteBranc	status	128	0	0
+color.status.remoteBranch	color.status.remoteBranhc	status	128	0	0
+color.status.remoteBranch	color.status.remoteBBranch	status	128	0	0
+color.status.remoteBranch	colo.status.remoteBranch	status	128	0	0
+color.status.remoteBranch	color.statu.remoteBranch	status	128	0	0
+color.status.branch	color.status.branc	status	128	0	0
+color.status.branch	color.status.branhc	status	128	0	0
+color.status.branch	color.status.brannch	status	128	0	0
+color.status.branch	colo.status.branch	status	128	0	0
+color.status.branch	color.statu.branch	status	128	0	0
+color.branch.reset	color.branch.rese	branch	128	0	0
+color.branch.reset	color.branch.reste	branch	128	0	0
+color.branch.reset	color.branch.resset	branch	128	0	0
+color.branch.reset	colo.branch.reset	branch	128	0	0
+color.branch.reset	color.branc.reset	branch	128	0	0
+color.branch.plain	color.branch.plai	branch	128	0	0
+color.branch.plain	color.branch.plani	branch	128	0	0
+color.branch.plain	color.branch.plaain	branch	128	0	0
+color.branch.plain	colo.branch.plain	branch	128	0	0
+color.branch.plain	color.branc.plain	branch	128	0	0
+color.branch.remote	color.branch.remot	branch	128	0	0
+color.branch.remote	color.branch.remoet	branch	128	0	0
+color.branch.remote	color.branch.remoote	branch	128	0	0
+color.branch.remote	colo.branch.remote	branch	128	0	0
+color.branch.remote	color.branc.remote	branch	128	0	0
+color.branch.local	color.branch.loca	branch	128	0	0
+color.branch.local	color.branch.locla	branch	128	0	0
+color.branch.local	color.branch.loccal	branch	128	0	0
+color.branch.local	colo.branch.local	branch	128	0	0
+color.branch.local	color.branc.local	branch	128	0	0
+color.branch.current	color.branch.curren	branch	128	0	0
+color.branch.current	color.branch.curretn	branch	128	0	0
+color.branch.current	color.branch.currrent	branch	128	0	0
+color.branch.current	colo.branch.current	branch	128	0	0
+color.branch.current	color.branc.current	branch	128	0	0
+color.branch.upstream	color.branch.upstrea	branch	128	0	0
+color.branch.upstream	color.branch.upstrema	branch	128	0	0
+color.branch.upstream	color.branch.upstrream	branch	128	0	0
+color.branch.upstream	colo.branch.upstream	branch	128	0	0
+color.branch.upstream	color.branc.upstream	branch	128	0	0
+color.branch.worktree	color.branch.worktre	branch	128	0	0
+color.branch.worktree	color.branch.workttree	branch	128	0	0
+color.branch.worktree	colo.branch.worktree	branch	128	0	0
+color.branch.worktree	color.branc.worktree	branch	128	0	0
+color.advice.hint	color.advice.hin	status	128	0	0
+color.advice.hint	color.advice.hitn	status	128	0	0
+color.advice.hint	color.advice.hinnt	status	128	0	0
+color.advice.hint	colo.advice.hint	status	128	0	0
+color.advice.hint	color.advic.hint	status	128	0	0
