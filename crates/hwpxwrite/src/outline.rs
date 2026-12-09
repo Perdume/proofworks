@@ -125,11 +125,12 @@ struct Out<'a> {
     lines: Vec<Line>,
     page_break: bool,
     lists: u32,
+    heading: u8,
 }
 
 /// The outline `doc` should produce with `opts`.
 pub fn outline(doc: &Doc, opts: &Options) -> Vec<Line> {
-    let mut o = Out { opts, lines: Vec::new(), page_break: false, lists: 0 };
+    let mut o = Out { opts, lines: Vec::new(), page_break: false, lists: 0, heading: 0 };
     o.blocks(&doc.blocks, &Ctx { quote: false, depth: 0 });
     if o.lines.is_empty() || o.page_break {
         o.push(Kind::Para, Vec::new());
@@ -241,7 +242,11 @@ impl Out<'_> {
         let body = self.opts.body_size;
         match b {
             Block::Heading { level, content } => {
-                let level = (*level).clamp(1, 6);
+                let mut level = (*level).clamp(1, 6);
+                if self.opts.heading_numbers {
+                    level = level.min(self.heading + 1);
+                    self.heading = level;
+                }
                 let runs = self.inlines(content, Font::Heading, self.opts.heading_size(level), true);
                 self.push(Kind::Heading(level), runs);
             }

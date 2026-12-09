@@ -16,7 +16,7 @@ fn tmp(name: &str) -> PathBuf {
 #[test]
 fn build_outline_parts_batch() {
     let model = tmp("m.json");
-    std::fs::write(&model, r#"{"title":"t","blocks":[{"type":"heading","level":2,"content":"제목"},{"type":"paragraph","content":["본문 ",{"text":"굵게","bold":true}]}]}"#).unwrap();
+    std::fs::write(&model, r#"{"title":"t","blocks":[{"type":"heading","level":1,"content":"장"},{"type":"heading","level":2,"content":"제목"},{"type":"paragraph","content":["본문 ",{"text":"굵게","bold":true}]}]}"#).unwrap();
     let out = tmp("m.hwpx");
     assert!(bin().args(["build", "--preset", "report"]).arg(&model).arg(&out).status().unwrap().success());
     let o = bin().arg("outline").arg(&out).output().unwrap();

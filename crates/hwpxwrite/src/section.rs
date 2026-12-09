@@ -45,6 +45,8 @@ pub(crate) struct Body<'a> {
     next_obj_id: u32,
     sec_pr_pending: bool,
     page_break: bool,
+    /// Level of the last heading (0 before the first), for numbered headings.
+    heading: u8,
     /// Plain text for the preview part.
     pub preview: String,
 }
@@ -162,6 +164,7 @@ impl<'a> Body<'a> {
             next_obj_id: 1,
             sec_pr_pending: true,
             page_break: false,
+            heading: 0,
             preview: String::new(),
         }
     }
@@ -242,7 +245,13 @@ impl<'a> Body<'a> {
     fn block(&mut self, b: &Block, ctx: Ctx) {
         match b {
             Block::Heading { level, content } => {
-                let level = (*level).clamp(1, 6);
+                let mut level = (*level).clamp(1, 6);
+                if self.opts.heading_numbers {
+                    // No numbered heading under an invisible parent: at most one
+                    // level below the heading before it, the first at level 1.
+                    level = level.min(self.heading + 1);
+                    self.heading = level;
+                }
                 let size = self.opts.heading_size(level);
                 let mut p = self.base_para(ctx);
                 p.align = HAlign::Left;

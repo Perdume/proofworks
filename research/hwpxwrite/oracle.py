@@ -36,11 +36,11 @@ from pathlib import Path
 
 PRESETS = {
     "basic": dict(body="함초롬바탕", heading="함초롬돋움", code_hangul="함초롬돋움", size=1000,
-                  hsizes=[1600, 1400, 1300, 1200, 1100, 1000]),
+                  hsizes=[1600, 1400, 1300, 1200, 1100, 1000], numbered=False),
     "report": dict(body="함초롬바탕", heading="함초롬돋움", code_hangul="함초롬돋움", size=1100,
-                   hsizes=[1600, 1400, 1300, 1200, 1100, 1100]),
+                   hsizes=[1600, 1400, 1300, 1200, 1100, 1100], numbered=True),
     "gongmun": dict(body="휴먼명조", heading="HY헤드라인M", code_hangul="함초롬돋움", size=1500,
-                    hsizes=[2000, 1800, 1600, 1500, 1500, 1500]),
+                    hsizes=[2000, 1800, 1600, 1500, 1500, 1500], numbered=True),
 }
 ORDER = ["mimetype", "version.xml", "Contents/header.xml", "Contents/section0.xml", "Preview/PrvText.txt",
          "settings.xml", "META-INF/container.rdf", "Contents/content.hpf", "META-INF/container.xml",
@@ -192,6 +192,7 @@ class Expect:
         self.chars = []      # (char, look) for body paragraphs
         self.pb = False
         self.lists = 0
+        self.heading = 0     # last heading level, for numbered headings
 
     def look(self, font, size, bold=False, italic=False, underline=False, strike=False, sup=False, sub=False,
              color=BLACK):
@@ -254,6 +255,10 @@ class Expect:
         body, size = self.p["body"], self.p["size"]
         if t == "heading":
             lvl = min(max(int(b.get("level", 1)), 1), 6)
+            if self.p["numbered"]:
+                # numbered headings never sit under an invisible parent
+                lvl = min(lvl, self.heading + 1)
+                self.heading = lvl
             text, links, chars = self.runs(b.get("content"), self.p["heading"], self.p["hsizes"][lvl - 1], True)
             self.push(("H", lvl), text, links, chars)
         elif t == "paragraph":

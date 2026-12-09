@@ -19,6 +19,10 @@ pub struct Doc {
 pub enum Block {
     /// A heading, level 1..=6 (clamped). Written with Hangul's outline styles
     /// "개요 1" to "개요 6", so it shows in the outline and the table of contents.
+    /// With [`crate::Options::heading_numbers`] a heading is at most one level
+    /// below the heading before it (the first is level 1): an answer that starts
+    /// at `###` is numbered `1.`, not `1)` under an invisible `1.`. `docxwrite`
+    /// follows the same rule, so both files number the same model alike.
     Heading { level: u8, content: Vec<Inline> },
     /// A paragraph.
     Paragraph(Vec<Inline>),

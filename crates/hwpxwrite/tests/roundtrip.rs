@@ -129,3 +129,32 @@ fn deep_nesting_is_bounded_in_indent() {
     // half the text width plus the code-block inset, doubled in the default branch
     assert!(max_left <= 2 * (Page::A4_HANGUL.text_width() as i64 / 2 + 600), "{max_left}");
 }
+
+#[test]
+fn numbered_headings_never_skip_a_level() {
+    // An answer that starts at ### and later has #: with heading numbers the
+    // first heading is level 1 and each is at most one below the one before
+    // (docxwrite numbers the same model the same way); basic keeps the levels.
+    let doc = Doc {
+        title: String::new(),
+        blocks: vec![
+            Block::heading(3, "a"),
+            Block::heading(5, "b"),
+            Block::Quote(vec![Block::heading(6, "c")]),
+            Block::heading(1, "d"),
+            Block::heading(4, "e"),
+            Block::heading(0, "f"),
+        ],
+    };
+    let levels = |opts: &Options| -> Vec<u8> {
+        roundtrip(&doc, opts).unwrap();
+        readback::read(&write(&doc, opts))
+            .unwrap()
+            .iter()
+            .filter_map(|l| if let Kind::Heading(n) = l.kind { Some(n) } else { None })
+            .collect()
+    };
+    assert_eq!(levels(&Options::basic()), [3, 5, 6, 1, 4, 1]);
+    assert_eq!(levels(&Options::report()), [1, 2, 3, 1, 2, 1]);
+    assert_eq!(levels(&Options::gongmun()), [1, 2, 3, 1, 2, 1]);
+}

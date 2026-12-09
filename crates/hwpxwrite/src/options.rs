@@ -82,6 +82,8 @@ pub struct Options {
     pub line_spacing: u32,
     pub page: Page,
     /// Number headings through Hangul's outline numbering (1. 가. 1) ...).
+    /// Each heading is then at most one level below the one before it (the
+    /// first is level 1), so no number sits under an invisible parent.
     pub heading_numbers: bool,
     pub list_numbers: ListNumbers,
     /// After a link whose text is not its address, add ` (address)` so a
