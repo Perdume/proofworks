@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "demo"
+version = "1.2.3"
+description = "A demo package"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "A. Person", email = "a@example.com" }]
+dependencies = ["requests>=2", 'tomli; python_version < "3.11"']
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.ruff]
+line-length = 100

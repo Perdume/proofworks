@@ -1,0 +1,56 @@
+null	OK	0	
+NULL	ERR	format
+"null"	ERR	format
+""	ERR	format
+"	ERR	format
+"""	ERR	format
+"1"	OK	1	DecimalSI
+1	OK	1	DecimalSI
+1.5	OK	1500m	DecimalSI
+-2	OK	-2	DecimalSI
+1e3	OK	1e3	DecimalExponent
+"100m"	OK	100m	DecimalSI
+100m	OK	100m	DecimalSI
+" 1 "	OK	1	DecimalSI
+"\x091\x0a"	OK	1	DecimalSI
+"\xc2\xa01"	OK	1	DecimalSI
+"1\xc2\xa0"	OK	1	DecimalSI
+"\xe2\x80\x801"	OK	1	DecimalSI
+"\xe3\x80\x801\xe3\x80\x80"	OK	1	DecimalSI
+"\xc2\x851"	OK	1	DecimalSI
+"\xe2\x80\xa81"	OK	1	DecimalSI
+"\\u0031"	ERR	format
+"1\\n"	ERR	format
+" "	ERR	format
+"0"	OK	0	DecimalSI
+0	OK	0	DecimalSI
+"-0"	OK	0	DecimalSI
+"+1"	OK	+1	DecimalSI
+"1Ki"	OK	1Ki	BinarySI
+" 1Ki"	OK	1Ki	BinarySI
+"1.5Gi"	OK	1536Mi	BinarySI
+'1'	ERR	format
+"1	ERR	format
+1"	ERR	format
+"\x0b1\x0c"	OK	1	DecimalSI
+"\x0d\x0a1"	OK	1	DecimalSI
+"\xe2\x80\x8b1"	ERR	format
+"1.500"	OK	1.500	DecimalSI
+ "1"	ERR	format
+"1" 	ERR	format
+{"a":1}	ERR	format
+[1]	ERR	format
+true	ERR	format
+"\xe2\x80\x8a1\xe2\x80\x8a"	OK	1	DecimalSI
+"\xe2\x80\xaf1"	OK	1	DecimalSI
+"\xe2\x81\x9f1"	OK	1	DecimalSI
+"\xe1\x9a\x801"	OK	1	DecimalSI
+"\xe1\xa0\x8e1"	ERR	format
+"\xef\xbb\xbf1"	ERR	format
+"1\x85"	ERR	format
+"\x851"	ERR	format
+"1\xc2"	ERR	format
+"\xc21"	ERR	format
+"\xa01"	ERR	format
+"1\xe3\x80"	ERR	format
+\xff"1"	ERR	format
