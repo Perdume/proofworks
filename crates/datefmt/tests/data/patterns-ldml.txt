@@ -1,0 +1,710 @@
+A
+AA
+AAA
+AAAA
+AAAAA
+AAAAAA
+AAAAAAA
+AAAAAAAA
+AAAAAAAAA
+AAAAAAAAAA
+B
+BB
+BBB
+BBBB
+BBBBB
+BBBBBB
+C
+CC
+CCC
+CCCC
+CCCCC
+CCCCCC
+D
+DD
+DDD
+DDDD
+DDDDD
+DDDDDD
+DDDDDDD
+DDDDDDDD
+DDDDDDDDD
+DDDDDDDDDD
+E
+EE
+EEE
+EEEE
+EEEEE
+EEEEEE
+F
+FF
+FFF
+FFFF
+FFFFF
+FFFFFF
+FFFFFFF
+FFFFFFFF
+FFFFFFFFF
+FFFFFFFFFF
+G
+GG
+GGG
+GGGG
+GGGGG
+GGGGGG
+H
+HH
+HHH
+HHHH
+HHHHH
+HHHHHH
+HHHHHHH
+HHHHHHHH
+HHHHHHHHH
+HHHHHHHHHH
+I
+II
+III
+IIII
+IIIII
+IIIIII
+J
+JJ
+JJJ
+JJJJ
+JJJJJ
+JJJJJJ
+K
+KK
+KKK
+KKKK
+KKKKK
+KKKKKK
+KKKKKKK
+KKKKKKKK
+KKKKKKKKK
+KKKKKKKKKK
+L
+LL
+LLL
+LLLL
+LLLLL
+LLLLLL
+M
+MM
+MMM
+MMMM
+MMMMM
+MMMMMM
+N
+NN
+NNN
+NNNN
+NNNNN
+NNNNNN
+NNNNNNN
+NNNNNNNN
+NNNNNNNNN
+NNNNNNNNNN
+O
+OO
+OOO
+OOOO
+OOOOO
+OOOOOO
+P
+PP
+PPP
+PPPP
+PPPPP
+PPPPPP
+Q
+QQ
+QQQ
+QQQQ
+QQQQQ
+QQQQQQ
+QQQQQQQ
+QQQQQQQQ
+QQQQQQQQQ
+QQQQQQQQQQ
+R
+RR
+RRR
+RRRR
+RRRRR
+RRRRRR
+S
+SS
+SSS
+SSSS
+SSSSS
+SSSSSS
+SSSSSSS
+SSSSSSSS
+SSSSSSSSS
+SSSSSSSSSS
+T
+TT
+TTT
+TTTT
+TTTTT
+TTTTTT
+U
+UU
+UUU
+UUUU
+UUUUU
+UUUUUU
+UUUUUUU
+UUUUUUUU
+UUUUUUUUU
+UUUUUUUUUU
+V
+VV
+VVV
+VVVV
+VVVVV
+VVVVVV
+W
+WW
+WWW
+WWWW
+WWWWW
+WWWWWW
+X
+XX
+XXX
+XXXX
+XXXXX
+XXXXXX
+Y
+YY
+YYY
+YYYY
+YYYYY
+YYYYYY
+YYYYYYY
+YYYYYYYY
+YYYYYYYYY
+YYYYYYYYYY
+Z
+ZZ
+ZZZ
+ZZZZ
+ZZZZZ
+ZZZZZZ
+a
+aa
+aaa
+aaaa
+aaaaa
+aaaaaa
+b
+bb
+bbb
+bbbb
+bbbbb
+bbbbbb
+c
+cc
+ccc
+cccc
+ccccc
+cccccc
+d
+dd
+ddd
+dddd
+ddddd
+dddddd
+ddddddd
+dddddddd
+ddddddddd
+dddddddddd
+e
+ee
+eee
+eeee
+eeeee
+eeeeee
+eeeeeee
+eeeeeeee
+eeeeeeeee
+eeeeeeeeee
+f
+ff
+fff
+ffff
+fffff
+ffffff
+g
+gg
+ggg
+gggg
+ggggg
+gggggg
+ggggggg
+gggggggg
+ggggggggg
+gggggggggg
+h
+hh
+hhh
+hhhh
+hhhhh
+hhhhhh
+hhhhhhh
+hhhhhhhh
+hhhhhhhhh
+hhhhhhhhhh
+i
+ii
+iii
+iiii
+iiiii
+iiiiii
+j
+jj
+jjj
+jjjj
+jjjjj
+jjjjjj
+k
+kk
+kkk
+kkkk
+kkkkk
+kkkkkk
+kkkkkkk
+kkkkkkkk
+kkkkkkkkk
+kkkkkkkkkk
+l
+ll
+lll
+llll
+lllll
+llllll
+lllllll
+llllllll
+lllllllll
+llllllllll
+m
+mm
+mmm
+mmmm
+mmmmm
+mmmmmm
+mmmmmmm
+mmmmmmmm
+mmmmmmmmm
+mmmmmmmmmm
+n
+nn
+nnn
+nnnn
+nnnnn
+nnnnnn
+nnnnnnn
+nnnnnnnn
+nnnnnnnnn
+nnnnnnnnnn
+o
+oo
+ooo
+oooo
+ooooo
+oooooo
+p
+pp
+ppp
+pppp
+ppppp
+pppppp
+q
+qq
+qqq
+qqqq
+qqqqq
+qqqqqq
+qqqqqqq
+qqqqqqqq
+qqqqqqqqq
+qqqqqqqqqq
+r
+rr
+rrr
+rrrr
+rrrrr
+rrrrrr
+rrrrrrr
+rrrrrrrr
+rrrrrrrrr
+rrrrrrrrrr
+s
+ss
+sss
+ssss
+sssss
+ssssss
+sssssss
+ssssssss
+sssssssss
+ssssssssss
+t
+tt
+ttt
+tttt
+ttttt
+tttttt
+u
+uu
+uuu
+uuuu
+uuuuu
+uuuuuu
+uuuuuuu
+uuuuuuuu
+uuuuuuuuu
+uuuuuuuuuu
+v
+vv
+vvv
+vvvv
+vvvvv
+vvvvvv
+w
+ww
+www
+wwww
+wwwww
+wwwwww
+wwwwwww
+wwwwwwww
+wwwwwwwww
+wwwwwwwwww
+x
+xx
+xxx
+xxxx
+xxxxx
+xxxxxx
+y
+yy
+yyy
+yyyy
+yyyyy
+yyyyyy
+yyyyyyy
+yyyyyyyy
+yyyyyyyyy
+yyyyyyyyyy
+z
+zz
+zzz
+zzzz
+zzzzz
+zzzzzz
+yyyy-MM-dd
+YYYY-MM-dd
+yyyy-MM-DD
+YYYY-MM-DD
+uuuu-MM-dd
+yyyy-mm-dd
+dd/MM/yyyy
+MM/dd/yyyy
+MM/dd/yy
+dd.MM.yyyy
+yyyyMMdd
+yyyyMMddHHmmss
+yyyy-MM-dd HH:mm:ss
+yyyy-MM-dd hh:mm:ss
+yyyy-MM-dd hh:mm:ss a
+yyyy-MM-dd kk:mm:ss
+yyyy-MM-dd KK:mm a
+yyyy-MM-dd HH:MM:ss
+yyyy-MM-dd'T'HH:mm:ss
+yyyy-MM-dd'T'HH:mm:ss'Z'
+yyyy-MM-dd'T'HH:mm:ssZ
+yyyy-MM-dd'T'HH:mm:ssXXX
+yyyy-MM-dd'T'HH:mm:ss.SSSXXX
+yyyy-MM-dd'T'HH:mm:ss.SSSZ
+yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX
+yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSSxxx
+yyyy-MM-dd'T'HH:mm:ss.SSS'Z'
+yyyy-MM-dd'T'HH:mm:ssxxx
+yyyy-MM-dd HH:mm:ss.S
+yyyy-MM-dd HH:mm:ss.SS
+HH:mm:ss.SSSSSS
+HH:mm:ss,SSS
+EEE, dd MMM yyyy HH:mm:ss zzz
+EEE, dd MMM yyyy HH:mm:ss Z
+EEEE, MMMM d, yyyy
+MMM d, yyyy h:mm a
+MMMM d, y
+d MMMM yyyy
+QQQ yyyy
+'Q'Q yyyy
+YYYY-'W'ww-e
+YYYY-'W'ww-u
+YYYY-'W'ww
+'week' w 'of' YYYY
+h 'o''clock' a
+'It''s' h:mm a
+''
+''''
+'yyyy'
+yyyy'
+'
+''yyyy''
+yyyy 'at' HH:mm
+yyyy-MM-dd'T'HH:mm:ss.SSSZZZZZ
+[yyyy-MM-dd]
+yyyy[-MM[-dd]]
+yyyy-MM-dd[ HH:mm]
+[
+]
+{yyyy}
+#
+yyyy#MM
+yyyy年MM月dd日
+yyyy.MM.dd G 'at' HH:mm:ss z
+hh 'o''clock' a, zzzz
+K:mm a, z
+yyyyy.MMMMM.dd GGG hh:mm aaa
+EEE, d MMM yyyy HH:mm:ss Z
+yyMMddHHmmssZ
+YYYY-MM-dd'T'HH:mm:ss
+dd MMM yyyy
+dd-MMM-yy
+MMM dd, yyyy
+E MMM dd HH:mm:ss z yyyy
+yyyy-MM-dd HH:mm:ss.SSS
+yyyy-MM-dd HH:mm:ss.SSSSSS
+HH:mm
+hh:mm
+h:mm a
+H:mm
+k:mm
+K:mm
+mm:ss
+MM:ss
+yyyy-MM-dd'T'HH:mm:ss.nnnnnnnnn
+yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSSZ
+yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSSS
+dd/MM/yyyy HH:mm
+M/d/yy
+M/d/yyyy h:mm:ss a
+yyyy/M/d
+d/M/yyyy
+MMMM yyyy
+MMM yyyy
+yyyy-'Q'Q
+yyyy-'W'ww
+yyyy-DDD
+uuuu-DDD
+YYYY-DDD
+EEE MMM d HH:mm:ss yyyy
+HH:mm:ss zzzz
+HH:mm:ss VV
+HH:mm:ss O
+HH:mm:ss X
+yyyy-MM-dd'T'HH:mm:ss.SSSX
+yyyy-MM-dd'T'HH:mm:ssXX
+MM-dd-yyyy
+dd/MM/YYYY
+dd/MM/yy
+yyyy-MM-dd'T'HH:mm
+yyyy-MM-dd-HH-mm-ss
+yyyyMMdd'T'HHmmss'Z'
+yyyyMMddHHmmssSSS
+yyyy_MM_dd
+HHmmss
+Hmm
+hmm a
+Ka
+ha
+h a
+do
+Do
+yo
+Mo
+wo
+Qo
+eo
+Pp
+PPpp
+PPPppp
+PPPPpppp
+dd 'de' MMMM
+'' 'a''b' ''
+'unterminated
+it is yyyy
+yyyy !@$%^&*()-_=+;:,.<>/?|~`
+yyyyéMM
+MM·dd
+yyyy-MM-dd́
+yyyy😀MM
+١
+yyyy\tMM
+QQQkk.xxG
+EEE 'T'
+DDD dd.d
+QQQ-e, KK.kk.EEE
+xx:a/M hh.y
+Z:yyyy
+ZZZZZ S
+s H/c, Q
+QQQ:ZZZZZTe
+Q EEEE
+dd-LLLZsTMMMM
+'T' eT''W
+e/EEEE
+xx:EEE
+DTM Q
+uuuu, hh MM.DDDxx
+yyEEEE, mmTSSS YYYY
+MMMMThh, e-SSSSSS
+DDD/M
+dd.W:'at'
+xx-SSSSSS, Z
+mm-SSSSSS
+y/ss
+EEEE'T'.DDW-X
+xx:DDD:MMM.'' mm
+kks
+s, yyyy/S:X
+H, ww
+h h
+mm-M, EEEE
+aTe/Q:hh-s
+XXXEEEE:QQQ-M
+DDD''
+HH.ss.z-W.SSS
+ss.DDD.DD
+YYYY/SSSSSS.W s.uuuu
+hh/ss, yyyy
+uuuuTWTMMMMLLL
+'at':Z yyyyTw/''
+xx, d, ZZZZZTSKK
+kk-XXX
+MM/y.SSS, X/SSS
+mmDDD.c
+D:Z
+'at' s.SSSSSS Q
+Q M
+YYYY-dSSSSSS-H/a
+s.h.SSS.c
+c QQQ:m, S
+G.'at'
+X:W
+G-ww
+SSS.EEE
+MMMM ZZZZZ-mm
+S/W, yyyy.QQQ
+hh.ww, W/Z
+EEEE ''-MMMM:ww
+ssM, DDDMMM
+s/zzzz-ZZZZZ-G
+MMMMSSSSSS:M
+DDTSuuuu/XXX
+dTMMMM:uuuu-W:H
+yyyyTd QQQ, w:ww
+XXX'' Q MMM
+yTss
+EEEE.W
+DDD:W, QQQTw
+wwd
+a, XXX:MM
+HHTZZZZZ-m XXX, ZZZZZ
+'T'EEEE.a
+S-h
+DDD WTLLLz
+M/SSSwww
+a.X
+SSSSSSTyy:DDD/''TMMMM
+ZZZZZTSSSSSS
+kkTXXX
+zzzz.wwTuuuu
+ZZZZZ MMM-yTDDD
+LLL, ahh-MMM, G
+yyyy:MM/z/ww, c
+MMMM-mmxx
+Z, S
+h/ss:SM-h
+ZZZZZTyy G.h:YYYY
+ss, X z MMMTSSS
+'T'h, '':yy.MMMM
+GLLL
+hh W:S DD.MMM
+ww-uuuu.D
+Q-MMM.MMM:d
+MMTh
+'at'dd:EEEE
+m.e:mm
+'' y, XXX:SSS
+hdh Q.EEEE
+ww W
+MMMMe e.G:EEEE
+LLL, h:'at':y/d
+KK/G.LLL/Q
+h-SSS:y, ZZZZZ
+Q, QQQ ''
+wwTEEEE:XXX
+DDD-ZZZZZ, ZZZZZ.XXX
+Q, KK
+H/'T'xx
+kk:HH.s-MMM:EEE
+ss hh/H/H/SSSSSS
+Q:SSSSSS:y.xx
+y-DD
+LLLTyy:yy
+EEE:XXX'T'
+QQQ-c/Z.M:yy
+w-MMMM:Gz
+kk 'at'-MM:ZZZZZ/z
+ww-yy.s
+mm, LLL, MMYYYY
+s DDD
+m/Z, H-e
+z-''THH
+'at'-'T' DDDTyyyye
+h S
+X, s/ZZZZZ
+YYYY ww
+S kk.ZZZZZ
+h/LLL.hh
+ss.m.HHMMMTh
+MMMLLL
+'at'/zzzz
+MMTMMMm
+EEE-'at'.DD
+XTdd/hh.w
+STww'at' yyyy.D
+S:MMM, e
+uuuuS sTa
+H MTZTyyyy
+MMMM/G
+Z:X, XXXT'T'
+sQQQT'T'
+MMM, mm, yy, m-kk
+ww/MMMM
+KK, dd y
+Q, s.eTEEE, M
+dd:DD:''-HHTd
+kk.ss.S
+w.xx, SSSSSS yyyy
+c, y:eTm
+dTWYYYY-zzzz
+SSS-QQQ.zzzzSSS
+MM, yyyyT'T' XXX/dd
+uuuu:ss.kkTDDD
+XXX/LLL:xx/LLL-y
+SSSSSSdd '':G
+'':M
+yyyyTQTwTSSS-uuuu
+X-EEEE
+hh, yy, h
+ss, m:kk
+SSSSSS:ZZZZZ

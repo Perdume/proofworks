@@ -1,0 +1,23 @@
+[package]
+name = "emailguard"
+version = "0.1.0"
+description = "Email addresses without dependencies: RFC 5321 Mailbox, RFC 5322 addr-spec and HTML valid-email checks, and verified models of twelve real address parsers and validators (Python, Go, Java, PHP, Node, Ruby, Django, Chromium) to find strings they read as different mailboxes"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/emailguard"
+publish = false
+keywords = ["email", "rfc5322", "rfc5321", "security", "no_std"]
+categories = ["email", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "emailguard"
+path = "src/bin/emailguard.rs"
+required-features = ["std"]
