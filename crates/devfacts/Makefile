@@ -40,6 +40,12 @@
 #               (node-semver change lists) through lockfile_diff as texts,
 #               commit vs working tree and commit vs commit; its 33 tampered
 #               npm, yarn and pnpm lockfiles raise exactly their signals through git
+#             - oracle (HTTP caching): httpcache's corpus (6,036 scenarios,
+#               npm http-cache-semantics 4.3.0's own answers) through
+#               http_cache_check, number for number; its 59 exchanges
+#               replayed in Chromium 158 (43 as Chromium answered, 16
+#               departures each with a chromium note); every timeline
+#               re-evaluated second by second
 #             - oracle: date_format against datefmt's recorded runs of
 #               java.time, SimpleDateFormat, ICU4J, date-fns, glibc, CPython,
 #               Ruby and PHP (267,932 outputs, through `renders` and

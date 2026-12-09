@@ -269,9 +269,12 @@ pub enum Rule {
         collapse: bool,
     },
     /// The stem from a pattern with `{placeholders}`: `{학번}`, `{이름}`, `{별칭}` and other
-    /// roster columns, user variables, `{원래이름}`, `{현재이름}`, `{번호}`, `{날짜}`,
-    /// `{찍은날짜}`, `{수정날짜}`, `{확장자}` (English names `id`, `name`, `alias`, `original`,
-    /// `current`, `n`, `date`, `taken`, `modified`, `ext` also work). `{{` and `}}` are braces.
+    /// roster columns, user variables, `{원래이름}`, `{현재이름}`, `{번호}` (also `{순번}`),
+    /// `{날짜}`, `{찍은날짜}`, `{수정날짜}`, `{확장자}` (English names `id`, `name`, `alias`,
+    /// `original`, `current`, `n`/`seq`, `date`, `taken`, `modified`, `ext` also work). A user
+    /// variable or a roster column with the same name as a built-in placeholder wins (a class
+    /// list's `번호` column fills `{번호}`), and the plan says so with an info issue that names
+    /// the other spelling of the built-in. `{{` and `}}` are braces.
     Template {
         /// The pattern.
         pattern: String,
