@@ -2,3 +2,9 @@
 mitm w=10 N=337 a=4 (1+3) b=5 (2+3) kbits=13 |A|=5.216e8 |B|=3.464e10 |A_t|~63676 U-overhead=4.64e8 mode=hash-probe threads=4
 tables built in 0.3s (U_a=336, V_a=6265840, U_b=56280, V_b=6265840)
 RESULT poly=0xad93d23594c935a9 width=64 w=10 N=337 L_w>=337 (none of degree < 337) secs=199.9 probes=34636310352
+### 2026-12-09T19:05:34Z $ hdsearch mitm 0xad93d23594c935a9 64 10 611
+mitm w=10 N=611 a=4 (1+3) b=5 (2+3) kbits=17 |A|=5.713e9 |B|=6.924e11 |A_t|~43583 U-overhead=2.44e10 mode=hash-probe threads=4
+tables built in 7306.0s (U_a=610, V_a=37644320, U_b=185745, V_b=37644320)
+HIT w=10 D=527 exps=0,78,108,194,371,379,437,482,518,527
+FOUND weight=10 count=2 min_degree=527
+RESULT poly=0xad93d23594c935a9 width=64 w=10 N=611 L_w=527 (exact: every weight-10 multiple of degree < 611 enumerated) secs=9065.5 probes=692358097872

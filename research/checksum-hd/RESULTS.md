@@ -10,7 +10,34 @@ the smallest degree of a weight-`w` multiple of the generator (see
 
 ## Summary
 
-HEADLINE
+Cells of Koopman's table that were blank (`?`) or only a lower bound (`>=`),
+now settled (data-word lengths in bits; each has a witness file and an
+exhaustive search below it):
+
+| generator | HD | now | Koopman 2019 |
+|---|---:|---:|---:|
+| ECMA-182 (xz, Go `crc64.ECMA`) | 7, 8 | **65,470** (also proved, below) | >= 32,768 |
+| | 9, 10 | **1,339** | ? |
+| | 11, 12 | **460** | ? / >= 168 |
+| | 13, 14 | **171** | ? |
+| | 15, 16 | **88** | ? |
+| Jones (Redis) | 8 | **4,938** | >= 1,024 |
+| | 9 | **1,951** | ? |
+| | 10 | **653** | ? |
+| | 11 | **463** | >= 163 |
+| | 12 | **273** | >= 109 |
+JONES13
+| | 14 | **153** | >= 75 |
+| ISO (Go `crc64.ISO`) | 4 | **2,302,312,099** | >= 500,000,000 |
+
+The NVMe polynomial (CRC-64/NVME, Rocksoft `0xad93d23594c93659`) is not in
+Koopman's table at all; its row is new: HD 3 to 8 exact (HD=4 holds up to
+3,279,135,603 bits, HD=6 up to 142,570, HD=8 up to 4,434), and HD 10, 12 and
+14 exact (1,015, 337 and 149 bits).
+
+Every cell of Koopman's table that this work recomputed agrees with it (see
+the last section). The cells still open are listed under "What was searched,
+and what was not", each with the range it is known to lie in.
 
 ## Check it
 
@@ -56,11 +83,11 @@ lists the `L_w` behind the entries and their evidence.
 | 10 | 1,339 | exact | ? |
 | 11 | 460 | exact | ? (>= 168) |
 | 12 | 460 | exact | ? |
-| 13 | <= 460 | upper bound | ? |
-| 14 | <= 460 | upper bound | ? |
-| 15 | <= 460 | upper bound | ? |
-| 16 | <= 460 | upper bound | ? |
-| 17 | <= 460 | upper bound | ? (>= 60) |
+| 13 | 171 | exact | ? |
+| 14 | 171 | exact | ? |
+| 15 | 88 | exact | ? |
+| 16 | 88 | exact | ? |
+| 17 | <= 88 | upper bound | ? (>= 60) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -74,9 +101,9 @@ lists the `L_w` behind the entries and their evidence.
 | 9 | inf | odd weight, (x+1) | g |
 | 10 | 524 | [witness](witnesses/ecma_w10.txt), exhaustive below 562 |
 | 11 | inf | odd weight, (x+1) | g |
-| 12 | >= 11 | not searched |
+| 12 | 235 | [witness](witnesses/ecma_w12.txt), exhaustive below 278 |
 | 13 | inf | odd weight, (x+1) | g |
-| 14 | >= 13 | not searched |
+| 14 | 152 | [witness](witnesses/ecma_w14.txt), exhaustive below 176 |
 | 15 | inf | odd weight, (x+1) | g |
 | 16 | >= 15 | not searched |
 
@@ -90,15 +117,14 @@ lists the `L_w` behind the entries and their evidence.
 | 6 | 76,349 | exact | 76,349 |
 | 7 | 20,947 | exact | 20,947 |
 | 8 | 4,938 | exact | ? (>= 1,024) |
-| 9 | 1,885 .. 4,938 | interval | ? |
+| 9 | 1,951 | exact | ? |
 | 10 | 653 | exact | ? |
-| 11 | 273 .. 653 | interval | ? (>= 163) |
+| 11 | 463 | exact | ? (>= 163) |
 | 12 | 273 | exact | ? (>= 109) |
 | 13 | 153 .. 273 | interval | ? (>= 88) |
 | 14 | 153 | exact | ? (>= 75) |
 | 15 | <= 153 | upper bound | ? (>= 66) |
 | 16 | <= 153 | upper bound | ? (>= 66) |
-| 17 | <= 153 | upper bound | 51 |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -108,15 +134,14 @@ lists the `L_w` behind the entries and their evidence.
 | 5 | 76,413 | [witness](witnesses/jones_w5.txt), exhaustive below 76,500 |
 | 6 | 21,011 | [witness](witnesses/jones_w6.txt), exhaustive below 21,100 |
 | 7 | 5,002 | [witness](witnesses/jones_w7.txt), exhaustive below 5,521 |
-| 8 | >= 1,949 | [search](logs/jones_w8.log), none below 1,949 |
+| 8 | 2,015 | [witness](witnesses/jones_w8.txt), exhaustive below 2,183 |
 | 9 | 717 | [witness](witnesses/jones_w9.txt), exhaustive below 880 |
-| 10 | >= 337 | [search](logs/jones_w10.log), none below 337 |
+| 10 | 527 | [witness](witnesses/jones_w10.txt), exhaustive below 611 |
 | 11 | 337 | [witness](witnesses/jones_w11.txt), exhaustive below 350 |
 | 12 | >= 217 | [search](logs/jones_w12.log), none below 217 |
 | 13 | 217 | [witness](witnesses/jones_w13.txt), exhaustive below 225 |
 | 14 | >= 13 | not searched |
 | 15 | >= 14 | not searched |
-| 16 | >= 15 | not searched |
 
 ### Rocksoft (CRC-64/NVME): `0xad93d23594c93659`
 
@@ -136,7 +161,6 @@ lists the `L_w` behind the entries and their evidence.
 | 14 | 149 | exact | not listed |
 | 15 | <= 149 | upper bound | not listed |
 | 16 | <= 149 | upper bound | not listed |
-| 17 | <= 149 | upper bound | not listed |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -154,7 +178,6 @@ lists the `L_w` behind the entries and their evidence.
 | 13 | 213 | [witness](witnesses/nvme_w13.txt), exhaustive below 230 |
 | 14 | >= 13 | not searched |
 | 15 | >= 14 | not searched |
-| 16 | >= 15 | not searched |
 
 ### ISO 3309 (CRC-64/GO-ISO): `0x000000000000001b`
 
@@ -236,8 +259,10 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-09 17:05 | ecma | 8 | crtlog | 1,851 | **L = 1,403** | 560 |
 | 2026-12-09 17:15 | ecma | 10 | hdsearch | 562 | **L = 524** | 2,869 |
 | 2026-12-09 17:45 | nvme | 7 | hdsearch | 5,249 | **L = 4,498** | 289 |
+| 2026-12-09 17:49 | jones | 8 | hdsearch | 2,183 | **L = 2,015** | 11,858 |
 | 2026-12-09 17:50 | jones | 10 | hdsearch | 337 | none below 337 | 200 |
 | 2026-12-09 17:53 | jones | 12 | hdsearch | 217 | none below 217 | 1,145 |
+| 2026-12-09 18:04 | ecma | 12 | hdsearch | 278 | **L = 235** | 5,788 |
 | 2026-12-09 18:12 | nvme | 9 | hdsearch | 1,027 | none below 1,027 | 844 |
 | 2026-12-09 18:26 | nvme | 9 | hdsearch | 1,151 | **L = 1,079** | 676 |
 | 2026-12-09 18:38 | nvme | 8 | hdsearch | 1,079 | none below 1,079 | 92 |
@@ -245,12 +270,35 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-09 18:46 | nvme | 10 | hdsearch | 401 | none below 401 | 155 |
 | 2026-12-09 18:49 | nvme | 13 | hdsearch | 230 | **L = 213** | 752 |
 | 2026-12-09 19:01 | nvme | 12 | hdsearch | 213 | none below 213 | 230 |
+| 2026-12-09 19:05 | jones | 10 | hdsearch | 611 | **L = 527** | 9,066 |
+| 2026-12-09 19:41 | ecma | 14 | hdsearch | 176 | **L = 152** | 3,779 |
 
-37 runs, 5.6 hours of wall time in all (several ran side by side on 4 cores).
+41 runs, 14.0 hours of wall time in all (several ran side by side on 4 cores).
 
 <!-- runlog end -->
 
-NOTSEARCHED
+Searching stopped at the 8-hour budget the brief sets (about 7 hours of
+searching on 4 cores, 15:50 to 22:40 UTC). The cells that stay open, with the
+range they are known to lie in (from the tables above) and what would close
+them:
+
+| generator | HD | known range (bits) | what is missing | estimated cost |
+|---|---:|---|---|---|
+| Jones | 4 | 1,999,999,936 .. 12,296,205,748 | weight-3 search from 2*10^9 to Koopman's 1.23*10^10 (Koopman's value is exact; our witness meets it from above) | ~30 min, `hdsearch tri` |
+JONES13ROW| Jones | 15, 16 | <= 153 (Koopman >= 66) | weight 14 below 217 and weight 15 below that | ~4*10^12 lookups, hours |
+| ECMA-182 | 17 | <= 88 (Koopman >= 60) | weight 16 below 152 | ~6*10^12 lookups, hours |
+| NVMe | 9 | 1,015 .. 4,434 | weight 8 from 1,079 to 4,498 (the minimum is probably near 2,000, as for Jones) | ~10^12 lookups, ~1 h |
+| NVMe | 11 | 337 .. 1,015 | weight 10 from 401 to 1,079 | ~7*10^11, ~45 min |
+| NVMe | 13 | 149 .. 337 | weight 12 from 213 to 401 | ~10^12, ~1 h |
+| NVMe | 15, 16 | <= 149 | weights 14 and 15 below 213 | hours |
+
+ISO 3309 is tabulated to HD=5 only, as in Koopman's table; its HD=4 cell was
+the open one.
+
+Run times in the table above are wall-clock and include time a search spent
+paused: from 18:35 UTC a small scheduler ran one search at a time (SIGSTOP on
+the others), because several 4-thread searches on 4 cores were evicting each
+other's tables and getting less done in total.
 
 ## Agreement with the published values
 

@@ -28,8 +28,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INF = float("inf")
 POLYS = [  # name, title, normal form, highest HD tabulated
     ("ecma", "ECMA-182 (CRC-64/XZ, Go `crc64.ECMA`)", 0x42F0E1EBA9EA3693, 17),
-    ("jones", "Jones (CRC-64/REDIS)", 0xAD93D23594C935A9, 17),
-    ("nvme", "Rocksoft (CRC-64/NVME)", 0xAD93D23594C93659, 17),
+    ("jones", "Jones (CRC-64/REDIS)", 0xAD93D23594C935A9, 16),  # Koopman: HD=17 on exact
+    ("nvme", "Rocksoft (CRC-64/NVME)", 0xAD93D23594C93659, 16),
     ("iso", "ISO 3309 (CRC-64/GO-ISO)", 0x1B, 5),  # Koopman's row stops at HD=5 too
 ]
 SHORT = {"ecma": "XZ / ECMA-182", "jones": "Redis / Jones", "nvme": "NVMe", "iso": "Go ISO"}
