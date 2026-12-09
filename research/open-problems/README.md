@@ -36,6 +36,7 @@
 | [OP-15](OP-15-int-float-conv-proof.md) | Rust `compiler_builtins` 정수 <-> 실수 변환(u128 as f64 등) 전 범위 증명, .NET Int128과 같은 코드 | floatproof | 손으로 고른 시험 + 무작위 표본뿐 | 준비됨 |
 | [OP-16](OP-16-sqlite-float-text-proof.md) | SQLite 3.52 실수 <-> 문자열 변환(정수 산술 재작성, 15/17자리 왕복 규칙)의 증명 | floatproof | 문서가 왕복을 약속하지만 반올림·파서 정확성은 시험뿐 | 준비됨 |
 | [OP-17](OP-17-protobuf-canonical.md) | protobuf 단일 해석 검증기 `protocanon`: 정규 인코딩 전단사 + 파서 차분 결함 헌팅 | 새 protocanon | 같은 메시지의 여러 바이트열(Cosmos ADR-027·076이 따로 다룸), 스키마 기반 무의존 정규성 검사기 부재 | 준비됨 |
+| [OP-18](OP-18-db-date-conversions.md) | DB 날짜·시각 변환(PostgreSQL·SQLite·DuckDB·MariaDB)의 문서 범위 전체 검증 + 최대 범위 + UB | fastdate | 범위가 수십억 일 이하라 전수 가능, 범위 끝은 시험 몇 점뿐 | 준비됨 |
 
 ## 검토했지만 올리지 않은 것
 
