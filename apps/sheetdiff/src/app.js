@@ -295,7 +295,9 @@
       const v = keyValue(k.names);
       seen.add(v);
       const pct = Math.round(k.unique * 100);
-      const extra = v === rec ? ' (추천)' : k.unique < 1 ? ' (겹치는 값 있음, ' + pct + '% 다름)' : '';
+      const extra = v === rec ? ' (추천)'
+        : k.row_number ? ' (순번: 줄이 빠지면 번호가 밀려요)'
+        : k.unique < 1 ? ' (겹치는 값 있음, ' + pct + '% 다름)' : '';
       h += '<option value="' + esc(v) + '">' + esc(k.names.join(' + ')) + extra + '</option>';
     }
     const cur = keyValue(m.key);
@@ -346,7 +348,7 @@
       notes.push(['warn', (d.side === 'a' ? '옛 판' : '새 판') + "에 '" + d.key + "'가 " + d.rows.length + '번 있어요 (' + d.rows.join(', ') + '행). 위에서부터 차례로 짝지었어요.']);
     }
     if (m.dup_keys.length > 5) notes.push(['warn', '겹치는 키가 ' + (m.dup_keys.length - 5) + '개 더 있어요. 보고서 요약 시트에서 볼 수 있어요.']);
-    if (s.blank_keys) notes.push(['warn', "'" + m.key.join(' + ') + "' 칸이 빈 줄이 " + num(s.blank_keys) + '줄 있어요. 짝을 찾지 않고 추가·삭제로 셌어요.']);
+    if (s.blank_keys) notes.push(['warn', "'" + m.key.join(' + ') + "' 칸이 빈 줄이 " + num(s.blank_keys) + '줄 있어요. 다른 칸이 모두 같은 줄끼리만 짝지었어요.']);
     if (s.moved && m.mode === 'key') notes.push(['', '자리만 옮긴 줄이 ' + num(s.moved) + '줄 있어요 (차이로 세지 않았어요).']);
     $('notes').innerHTML = notes.map(([c, t]) => '<li' + (c ? ' class="' + c + '"' : '') + '>' + esc(t) + '</li>').join('');
     renderTable();

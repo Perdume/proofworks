@@ -76,7 +76,7 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 check-ignore 종료 코드를 따르므로 `ok` 없이 경로마다 판정 근거(`path`, `ignored`, `decided_by` 등)를 쓴다.
 
 통일 이후 들어온 도구의 `--json`(csvfix, ghaflow, gongmun, jpegmeta, kmask, neiscount, ooxmlscan, robotsguard,
-rostermodel, seatplan, secretmask, sendcheck, sheetmerge, stampcut, tablediff, wdiff, zipfix)은 아직 각자의 보고서 모양이고 각 README에 있다. 이 도구들도 `--help`, `--version`, 종료 코드,
+rostermodel, seatplan, secretmask, sendcheck, sheetdiff, sheetmerge, stampcut, tablediff, wdiff, zipfix)은 아직 각자의 보고서 모양이고 각 README에 있다. 이 도구들도 `--help`, `--version`, 종료 코드,
 터미널 규칙은 지키며 `make cli`가 확인한다. JSON 모양을 맞추는 일은 남은 작업이다.
 
 ## `--fail-on`
