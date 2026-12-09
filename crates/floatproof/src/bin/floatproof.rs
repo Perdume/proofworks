@@ -9,6 +9,7 @@
 //!   floatproof xjb-cert gen|check|mutate [DIR]   the same for xjb (github.com/xjb714/xjb)
 //!   floatproof zmij-render gen|check|mutate [DIR]   the writer's class certificate (proofs/zmij_render.cert)
 //!   floatproof gouscale-cert gen|check|mutate|f32-all|values [DIR]   Go's uscale printing/parsing (GOUSCALE.md)
+//!   floatproof sqlite-cert gen|check|mutate|counts|values [DIR]      SQLite 3.55 REAL <-> TEXT (SQLITE.md)
 //!   floatproof corpus [DIR] [f32|f64]  boundary-hard f32/f64 corpus with expected outputs (corpus/)
 //!
 //! FMT is one of f16, bf16, e4m3, e5m2.
@@ -46,6 +47,10 @@ usage:
                                           Go 1.27 strconv printing and parsing (proofs/gouscale_*.cert)
   floatproof gouscale-cert f32-all [DIGEST] | random [N]
                                           Go model on every f32 / random lines (for the Go oracle)
+  floatproof sqlite-cert gen|check|mutate|counts|values [DIR]
+                                          SQLite 3.55 REAL <-> TEXT round trip (proofs/sqlite_f64.cert)
+  floatproof sqlite-cert render-digest|parse-digest [N] [SEED]
+                                          model digests for the real-SQLite harness
   floatproof corpus [DIR] [f32|f64]       boundary-hard f32/f64 corpus with expected outputs (corpus/)
 
 FMT is one of f16, bf16, e4m3, e5m2.
@@ -378,6 +383,15 @@ fn main() -> ExitCode {
                 cli::usage_error("gouscale-cert needs gen, check, mutate, values, f32-all or random");
             }
             if floatproof::gouscale_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "sqlite-cert" => {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("gen" | "check" | "mutate" | "counts" | "values" | "render-digest" | "parse-digest")
+            ) {
+                cli::usage_error("sqlite-cert needs gen, check, mutate, counts, values, render-digest or parse-digest");
+            }
+            if floatproof::sqlite_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "corpus" => corpus(&args[1..]),
         "dump" => {
