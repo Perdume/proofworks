@@ -429,7 +429,7 @@ impl Tf<'_> {
         if lastpos < size as i128 {
             map.push((false, lastpos, size as i128, 0));
         }
-        let mut out = Vec::with_capacity(size as usize);
+        let mut out = Vec::new();
         let (mut position, mut idx) = (0i128, 0usize);
         let mut left = size as i128;
         while left > 0 {

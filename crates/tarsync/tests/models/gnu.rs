@@ -1246,10 +1246,10 @@ impl Gnu<'_> {
                 b"\x1f\x8b",
                 b"BZh",
                 b"LZIP",
-                b"\xffLZMA",
+                b"\xffLZMA\0",
                 b"\x5d\x00\x00",
                 b"\x89LZO",
-                b"\xfd7zXZ",
+                b"\xfd7zXZ\0",
                 b"\x28\xb5\x2f\xfd",
             ];
             if MAGIC.iter().any(|m| h.starts_with(m)) {

@@ -341,7 +341,8 @@ fn parse_kv8(buf: &[u8]) -> Result<(Pax, PaxSet), ()> {
                 Some(i) => joined[..i].to_string(),
                 None => joined.clone(),
             };
-            let simple = |t: &str| t == "0" || (!t.is_empty() && t.as_bytes()[0] != b'0' && t.bytes().all(|c| c.is_ascii_digit()));
+            // SIMPLE_NUMBER = /^\d+$/
+            let simple = |t: &str| !t.is_empty() && t.bytes().all(|c| c.is_ascii_digit());
             match &k[..] {
                 "path" => (p.path, set.path) = (Some(v), true),
                 "linkpath" => (p.linkpath, set.linkpath) = (Some(v), true),

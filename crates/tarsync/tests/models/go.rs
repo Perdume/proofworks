@@ -449,6 +449,9 @@ fn handle_sparse(a: &[u8], st: &mut St, h: &mut Hdr, raw: &[u8; BLOCK], pax: &BT
 
 /// `sparseFileReader` read to the end through `io.Copy`.
 fn read_sparse(a: &[u8], st: &mut St, spd: &[(i64, i64)], real: i64) -> Result<Vec<u8>, E> {
+    if real > 1 << 30 {
+        return Err(E::Err("unmodelled: sparse file over 1 GiB"));
+    }
     let mut out = vec![0u8; real as usize];
     for &(o, l) in spd.iter().filter(|e| e.1 > 0) {
         let have_nb = st.nb.min(l);
