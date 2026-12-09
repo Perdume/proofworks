@@ -65,7 +65,7 @@ fn legacy_handshake_list_and_call() {
     s.send(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
     let list = s.request(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#);
     let tools = arr_of(result(&list), "tools");
-    assert_eq!(tools.len(), 4);
+    assert_eq!(tools.len(), devfacts::server().tools().len());
     assert!(tools.iter().all(|t| get(t, "outputSchema").is_some() && get(t, "inputSchema").is_some()));
     let call = s.request(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"gitignore_check","arguments":{"paths":["build/keep.txt"]}}}"#);
     let r = result(&call);
@@ -112,7 +112,7 @@ fn modern_discover_and_stateless_call() {
     let first = &arr_of(get(r, "structuredContent").unwrap(), "results")[0];
     assert_eq!(arr_of(first, "owners"), [s_("@acme/web")]);
     let list = s.request(&format!(r#"{{"jsonrpc":"2.0","id":3,"method":"tools/list","params":{{{meta}}}}}"#));
-    assert_eq!(arr_of(result(&list), "tools").len(), 4);
+    assert_eq!(arr_of(result(&list), "tools").len(), devfacts::server().tools().len());
     s.finish();
     let _ = std::fs::remove_dir_all(&root);
     println!("protocol: server/discover and stateless 2026-07-28 tools/list, tools/call over stdio");

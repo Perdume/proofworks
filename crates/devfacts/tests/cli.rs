@@ -55,11 +55,12 @@ fn tools_lists_and_defines() {
     let o = devfacts(&["tools"], None);
     assert_eq!(o.code, 0);
     let names: Vec<&str> = o.stdout.lines().map(|l| l.split_whitespace().next().unwrap()).collect();
-    assert_eq!(names, ["gitignore_check", "gitignore_whatif", "codeowners_lookup", "editorconfig_resolve"]);
+    assert_eq!(names[..4], ["gitignore_check", "gitignore_whatif", "codeowners_lookup", "editorconfig_resolve"]);
+    assert_eq!(names.len(), devfacts::server().tools().len());
     let o = devfacts(&["tools", "--json"], None);
     let defs = jcs::parse(o.stdout.trim()).unwrap();
     let jcs::Json::Array(defs) = defs else { panic!() };
-    assert_eq!(defs.len(), 4);
+    assert_eq!(defs.len(), names.len());
     for d in &defs {
         for key in ["name", "title", "description", "inputSchema", "outputSchema", "annotations"] {
             assert!(common::get(d, key).is_some(), "{key}");

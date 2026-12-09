@@ -46,19 +46,27 @@ fn check_subset(schema: &Json, at: &str, problems: &mut Vec<String>) {
     }
 }
 
+const REPO_TOOLS: [&str; 4] = ["gitignore_check", "gitignore_whatif", "codeowners_lookup", "editorconfig_resolve"];
+
 #[test]
 fn every_tool_is_well_formed() {
     let server = devfacts::server();
     let tools = server.tools();
-    assert_eq!(
-        tools.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
-        ["gitignore_check", "gitignore_whatif", "codeowners_lookup", "editorconfig_resolve"]
-    );
+    let names: Vec<&str> = tools.iter().map(|t| t.name.as_str()).collect();
+    // Later tool groups append after the repository tools; names stay unique.
+    assert_eq!(names[..REPO_TOOLS.len()], REPO_TOOLS);
+    let mut unique = names.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(unique.len(), names.len(), "tool names are unique");
     let mut problems = Vec::new();
     for t in tools {
         assert!(t.name.bytes().all(|c| c.is_ascii_lowercase() || c == b'_'), "{}: snake_case", t.name);
         assert!(!t.title.is_empty() && t.description.len() > 100, "{}: title and a description that says when to use it", t.name);
-        assert!(t.annotations.read_only && t.annotations.idempotent && !t.annotations.destructive, "{}: read-only", t.name);
+        if REPO_TOOLS.contains(&t.name.as_str()) {
+            assert!(t.annotations.read_only && t.annotations.idempotent && !t.annotations.destructive, "{}: read-only", t.name);
+        }
+        assert!(!(t.annotations.read_only && t.annotations.destructive), "{}: read-only tools are never destructive", t.name);
         check_subset(&t.input_schema, &format!("{} input", t.name), &mut problems);
         assert_eq!(get(&t.input_schema, "additionalProperties"), Some(&Json::Bool(false)), "{}", t.name);
         let out = t.output_schema.as_ref().unwrap_or_else(|| panic!("{}: outputSchema", t.name));
