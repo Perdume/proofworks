@@ -12,7 +12,7 @@
 #   source = "where the previous bound is published"
 #   certificate = "catalog/records/CA_74_3_20_3.ca"
 #
-# Status (2026-12-09): 53 entries, all strength 2, every one below the best
+# Status (2026-12-09): 57 entries, all strength 2, every one below the best
 # known size in the living covering array table (chrispbsmolen/ca-tools,
 # table/ca_frame.csv and ca_table.csv fetched 2026-12-09; its baseline is
 # Colbourn's table of November 2024). Each was built from a published best
@@ -374,12 +374,39 @@ certificate = "catalog/records/CA_148_2_675_7.ca"
 
 [[record]]
 t = 2
-k = 741
+k = 744
 v = 7
 n = 151
 previous = 155
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=800)"
-certificate = "catalog/records/CA_151_2_741_7.ca"
+certificate = "catalog/records/CA_151_2_744_7.ca"
+
+[[record]]
+t = 2
+k = 747
+v = 7
+n = 152
+previous = 155
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=800)"
+certificate = "catalog/records/CA_152_2_747_7.ca"
+
+[[record]]
+t = 2
+k = 749
+v = 7
+n = 153
+previous = 155
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=800)"
+certificate = "catalog/records/CA_153_2_749_7.ca"
+
+[[record]]
+t = 2
+k = 753
+v = 7
+n = 154
+previous = 155
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=800)"
+certificate = "catalog/records/CA_154_2_753_7.ca"
 
 [[record]]
 t = 2
@@ -416,6 +443,15 @@ n = 253
 previous = 256
 source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=1386)"
 certificate = "catalog/records/CA_253_2_1326_9.ca"
+
+[[record]]
+t = 2
+k = 1327
+v = 9
+n = 255
+previous = 256
+source = "living covering array table (chrispbsmolen/ca-tools, 2026-12-09): Direct product (table entry k=1386)"
+certificate = "catalog/records/CA_255_2_1327_9.ca"
 
 [[record]]
 t = 2
