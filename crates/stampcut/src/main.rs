@@ -3,15 +3,22 @@ use std::process::ExitCode;
 
 use stampcut::json::{self, Json};
 
-const USAGE: &str = "도장·서명 배경 제거 (stampcut)
+#[path = "cli_std.rs"]
+mod cli;
 
+const USAGE: &str = "stampcut - 도장·서명 배경 제거: a seal or signature scan to a transparent PNG of a set size
+
+usage:
   stampcut FILE.png [-o OUT.png] [--mm MM --dpi DPI] [options] [--json]
   stampcut inspect FILE
 
 Keeps the ink, makes the paper transparent, cuts the picture to the ink and
 writes a PNG (default OUT: FILE.stamp.png). The input is a PNG (any colour type,
 not interlaced); the web page also reads JPEG, WebP, GIF and BMP.
+inspect prints the format, size, DPI and orientation of any picture file.
 
+options:
+  -o, --output OUT   where to write the PNG
   --mm MM            long side of the result (a round seal's diameter) in mm
   --dpi DPI          resolution written in the PNG, and the scale for --mm
                      (default: the input's pHYs DPI, if any)
@@ -25,7 +32,10 @@ not interlaced); the web page also reads JPEG, WebP, GIF and BMP.
   --crop X,Y,W,H     work on this part of the picture
   --no-trim          keep the whole frame instead of cutting to the ink
   --json             print what was found and made as JSON
-inspect prints the format, size, DPI and orientation of any picture file.";
+  -h, --help         print this help
+  -V, --version      print the version
+
+exit status: 0 written, 2 usage error, unreadable picture, no ink found or I/O error";
 
 fn take(args: &[String], i: &mut usize, flag: &str) -> Result<String, String> {
     *i += 1;
@@ -37,13 +47,14 @@ fn num(s: &str, flag: &str) -> Result<Json, String> {
 }
 
 fn run() -> Result<(), String> {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        println!("{USAGE}");
-        return Ok(());
+    if args.is_empty() {
+        eprintln!("{USAGE}");
+        std::process::exit(cli::EXIT_USAGE);
     }
     if args[0] == "inspect" {
-        let f = args.get(1).ok_or("inspect needs a FILE")?;
+        let Some(f) = args.get(1) else { cli::usage_error("inspect needs a FILE") };
         let d = std::fs::read(f).map_err(|e| format!("{f}: {e}"))?;
         let o = stampcut::inspect(&d);
         println!("{}", o.meta);
@@ -52,8 +63,20 @@ fn run() -> Result<(), String> {
     let (mut file, mut out, mut as_json) = (None, None, false);
     let mut opts: Vec<(String, Json)> = Vec::new();
     let mut i = 0;
+    let mut operands_only = false;
     while i < args.len() {
         let a = args[i].as_str();
+        if operands_only || a == "--" {
+            if a != "--" || operands_only {
+                if file.is_some() {
+                    cli::usage_error(format_args!("one FILE at a time (got {a})"));
+                }
+                file = Some(a.to_string());
+            }
+            operands_only = true;
+            i += 1;
+            continue;
+        }
         match a {
             "-o" | "--output" => out = Some(take(&args, &mut i, a)?),
             "--mm" => opts.push(("size_mm".into(), num(&take(&args, &mut i, a)?, a)?)),
@@ -70,13 +93,13 @@ fn run() -> Result<(), String> {
                 opts.push(("crop".into(), Json::Arr(parts)));
             }
             "--json" => as_json = true,
-            _ if a.starts_with('-') && a.len() > 1 => return Err(format!("unknown option {a}\n\n{USAGE}")),
+            _ if a.starts_with('-') && a.len() > 1 => cli::usage_error(format_args!("unknown option '{a}'")),
             _ if file.is_none() => file = Some(a.to_string()),
-            _ => return Err(format!("one FILE at a time (got {a})")),
+            _ => cli::usage_error(format_args!("one FILE at a time (got {a})")),
         }
         i += 1;
     }
-    let file = file.ok_or("no FILE given")?;
+    let Some(file) = file else { cli::usage_error("no FILE given") };
     let data = std::fs::read(&file).map_err(|e| format!("{file}: {e}"))?;
     let img = stampcut::png::decode(&data).map_err(|e| match e {
         stampcut::png::DecodeError::NotPng => {
