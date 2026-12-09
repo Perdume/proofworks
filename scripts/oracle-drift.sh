@@ -641,6 +641,31 @@ recipe() {
     runsh research/textmeasure/oracle "node segment.js < '$TMP/$d/corpus.txt' > '$TMP/$d/icu_graphemes.txt'"
     runsh research/textmeasure/oracle "python3 -I wcwidth_strings.py < '$TMP/$d/corpus.txt' > '$TMP/$d/wcwidth_strings.txt'"
     runsh research/textmeasure/oracle "python3 -I wcwidth_codepoints.py > '$TMP/$d/wcwidth_codepoints.txt'"
+    # Platform units (research/textmeasure/platforms): twitter-text 3.1.0 with
+    # twemoji-parser, sms-segments-calculator and split-sms (npm, package-lock),
+    # CPython's cp949/euc_kr codecs, twitter-text's conformance/validate.yml at
+    # the pinned commit, and the expressions twitter-text builds (x_tables.rs).
+    # The database results (db_*.txt) need Docker: `make -C crates/textmeasure
+    # db-oracle`; the Chromium form bytes: research/textmeasure/probes.
+    need_npm
+    need_net registry.npmjs.org raw.githubusercontent.com
+    stage research/textmeasure/platforms
+    expect $d/platform_corpus.jsonl $d/x_twitter_text.txt $d/sms_calculators.txt $d/legacy_python.txt \
+      $d/x_conformance.txt crates/textmeasure/src/x_tables.rs
+    npm_ci research/textmeasure/platforms
+    py_venv research/textmeasure/platforms/requirements.txt
+    local tt="${SUITE_TWITTER_TEXT%@*}" tref="${SUITE_TWITTER_TEXT#*@}"
+    [ "${ORACLE_DRIFT_UPSTREAM:-0}" = 1 ] && tref=HEAD
+    run research/textmeasure/platforms curl -fsSL --retry 3 --max-time 60 -o validate.yml \
+      "https://raw.githubusercontent.com/$tt/$tref/conformance/validate.yml"
+    ORACLES+=("$tt@${tref:0:12} conformance/validate.yml")
+    local p=research/textmeasure/platforms
+    runsh $p "python3 -I corpus.py 8000 23 > '$TMP/$d/platform_corpus.jsonl'"
+    runsh $p "node x_oracle.js v3 < '$TMP/$d/platform_corpus.jsonl' > '$TMP/$d/x_twitter_text.txt'"
+    runsh $p "node sms_oracle.js < '$TMP/$d/platform_corpus.jsonl' > '$TMP/$d/sms_calculators.txt'"
+    runsh $p "python3 -I legacy_python.py < '$TMP/$d/platform_corpus.jsonl' > '$TMP/$d/legacy_python.txt'"
+    run $p python3 -I x_conformance.py validate.yml "$TMP/$d/x_conformance.txt"
+    run $p node gen_x_tables.js "$TMP/crates/textmeasure/src/x_tables.rs"
     ;;
 
   unorm)

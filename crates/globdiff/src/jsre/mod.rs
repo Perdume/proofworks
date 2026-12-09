@@ -104,6 +104,8 @@ enum ClassItem {
 struct Class {
     items: Vec<ClassItem>,
     negated: bool,
+    /// Membership of the units below 128, filled in when compiling.
+    ascii: u128,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -459,7 +461,7 @@ impl<'a> Parser<'a> {
         // class escapes
         if let Some(item) = self.class_escape_item(c)? {
             let id = self.classes.len();
-            self.classes.push(Class { items: vec![item], negated: false });
+            self.classes.push(Class { items: vec![item], negated: false, ascii: 0 });
             return Ok(Node::Class(id));
         }
         if (ch('1')..=ch('9')).contains(&c) {
@@ -703,7 +705,7 @@ impl<'a> Parser<'a> {
             a.push_to(&mut items);
         }
         let id = self.classes.len();
-        self.classes.push(Class { items, negated });
+        self.classes.push(Class { items, negated, ascii: 0 });
         Ok(Node::Class(id))
     }
 
@@ -846,6 +848,7 @@ fn general_category(c: u32) -> usize {
 
 #[derive(Clone, Debug)]
 enum Inst {
+    /// `c` is already canonicalized.
     Char { c: u32, back: bool },
     Any { back: bool },
     Class { id: usize, back: bool },
@@ -858,7 +861,22 @@ enum Inst {
     Mark(usize),
     Progress(usize),
     ClearCaps(usize, usize),
+    /// A forward alternation that tries only the branches that can start
+    /// with the next unit (see [`Dispatch`]).
+    Dispatch(usize),
     Match,
+}
+
+/// The branches of an alternation, in source order, that can match at a
+/// position whose next unit canonicalizes to a key. A branch whose first
+/// unit is not known (it may match empty, or starts with a class too large
+/// to list, an assertion, a lookaround or a backreference) is in every list.
+/// Trying only those branches, in the same order, gives the same result as
+/// trying them all: the others fail on their first unit.
+#[derive(Clone, Debug)]
+struct Dispatch {
+    keys: Vec<(u32, Vec<usize>)>,
+    other: Vec<usize>,
 }
 
 /// A compiled regular expression.
@@ -870,12 +888,21 @@ pub struct Regex {
     nreg: usize,
     flags: Flags,
     anchored_start: bool,
+    dispatch: Vec<Dispatch>,
 }
 
-struct Compiler {
+struct Compiler<'a> {
     prog: Vec<Inst>,
     nreg: usize,
+    flags: Flags,
+    classes: &'a [Class],
+    dispatch: Vec<Dispatch>,
 }
+
+/// Alternations with fewer branches keep the plain chain of splits.
+const DISPATCH_MIN_BRANCHES: usize = 4;
+/// Classes with more members than this are not listed as first units.
+const DISPATCH_CLASS_MAX: u32 = 512;
 
 fn cap_range(n: &Node, lo: &mut usize, hi: &mut usize) {
     match n {
@@ -892,7 +919,84 @@ fn cap_range(n: &Node, lo: &mut usize, hi: &mut usize) {
     }
 }
 
-impl Compiler {
+impl Compiler<'_> {
+    /// The canonical units a forward match of `n` can start with, or `None`
+    /// when `n` may match empty or its first unit is not listed.
+    fn first_units(&self, n: &Node) -> Option<Vec<u32>> {
+        match n {
+            Node::Char(c) => Some(vec![canonicalize(*c, self.flags)]),
+            Node::Class(id) => {
+                let cls = &self.classes[*id];
+                if cls.negated {
+                    return None;
+                }
+                let mut size = 0u32;
+                let mut out = Vec::new();
+                for it in &cls.items {
+                    let ClassItem::Range(a, b) = *it else { return None };
+                    size = size.saturating_add(b - a + 1);
+                    if size > DISPATCH_CLASS_MAX {
+                        return None;
+                    }
+                    out.extend((a..=b).map(|x| canonicalize(x, self.flags)));
+                }
+                // A unit matches the class only if one of its case variants
+                // with the same canonical value is a member, so its own
+                // canonical value is among the members' (`class_has`).
+                Some(out)
+            }
+            Node::Seq(v) => v.iter().find(|x| !matches!(x, Node::Empty)).and_then(|x| self.first_units(x)),
+            Node::Group(b, _) => self.first_units(b),
+            Node::Alt(v) => {
+                let mut out = Vec::new();
+                for x in v {
+                    out.extend(self.first_units(x)?);
+                }
+                Some(out)
+            }
+            Node::Repeat { node, min, .. } if *min >= 1 => self.first_units(node),
+            _ => None,
+        }
+    }
+
+    fn compile_dispatch(&mut self, v: &[Node]) -> Result<bool, Error> {
+        let firsts: Vec<Option<Vec<u32>>> = v.iter().map(|x| self.first_units(x)).collect();
+        if v.len() < DISPATCH_MIN_BRANCHES || firsts.iter().all(Option::is_none) {
+            return Ok(false);
+        }
+        // Reserve the slot now: the branches may hold alternations of their own.
+        let id = self.dispatch.len();
+        self.dispatch.push(Dispatch { keys: Vec::new(), other: Vec::new() });
+        self.emit(Inst::Dispatch(id))?;
+        let mut starts = Vec::new();
+        let mut jumps = Vec::new();
+        for x in v {
+            starts.push(self.prog.len());
+            self.compile(x, false)?;
+            jumps.push(self.emit(Inst::Jmp(0))?);
+        }
+        let end = self.prog.len();
+        for j in jumps {
+            self.prog[j] = Inst::Jmp(end);
+        }
+        let mut keys: Vec<u32> = firsts.iter().flatten().flatten().copied().collect();
+        keys.sort_unstable();
+        keys.dedup();
+        let keys = keys
+            .into_iter()
+            .map(|k| {
+                let list = (0..v.len())
+                    .filter(|&b| firsts[b].as_ref().is_none_or(|f| f.contains(&k)))
+                    .map(|b| starts[b])
+                    .collect();
+                (k, list)
+            })
+            .collect();
+        let other = (0..v.len()).filter(|&b| firsts[b].is_none()).map(|b| starts[b]).collect();
+        self.dispatch[id] = Dispatch { keys, other };
+        Ok(true)
+    }
+
     fn emit(&mut self, i: Inst) -> Result<usize, Error> {
         if self.prog.len() >= PROGRAM_LIMIT {
             return Err(Error::TooLarge);
@@ -905,7 +1009,7 @@ impl Compiler {
         match n {
             Node::Empty => {}
             Node::Char(c) => {
-                self.emit(Inst::Char { c: *c, back })?;
+                self.emit(Inst::Char { c: canonicalize(*c, self.flags), back })?;
             }
             Node::Any => {
                 self.emit(Inst::Any { back })?;
@@ -925,6 +1029,9 @@ impl Compiler {
                 }
             }
             Node::Alt(v) => {
+                if !back && self.compile_dispatch(v)? {
+                    return Ok(());
+                }
                 let mut jumps = Vec::new();
                 for (k, x) in v.iter().enumerate() {
                     if k + 1 < v.len() {
@@ -1116,13 +1223,19 @@ impl Regex {
         }
         let ncap = p.group_count + 1;
         let classes = p.classes;
-        let mut c = Compiler { prog: Vec::new(), nreg: 0 };
+        let mut c = Compiler { prog: Vec::new(), nreg: 0, flags, classes: &classes, dispatch: Vec::new() };
         c.emit(Inst::Save(0))?;
         c.compile(&ast, false)?;
         c.emit(Inst::Save(1))?;
         c.emit(Inst::Match)?;
+        let (prog, nreg, dispatch) = (c.prog, c.nreg, c.dispatch);
         let anchored_start = starts_anchored(&ast);
-        Ok(Regex { prog: c.prog, classes, ncap, nreg: c.nreg, flags, anchored_start })
+        let mut re = Regex { prog, classes, ncap, nreg, flags, anchored_start, dispatch };
+        for id in 0..re.classes.len() {
+            let ascii = (0..128u32).filter(|&c| re.class_has_slow(id, c)).fold(0u128, |m, c| m | 1 << c);
+            re.classes[id].ascii = ascii;
+        }
+        Ok(re)
     }
 
     /// `regex.test(input)` (no `g`/`y`): is there a match anywhere?
@@ -1133,6 +1246,33 @@ impl Regex {
     /// [`test`](Self::test) for a JavaScript string.
     pub fn test_utf16(&self, input: &[u16]) -> Result<bool, Error> {
         self.test_units(&units16(input, self.flags.unicode))
+    }
+
+    /// `regex.exec(input)` with `lastIndex = start`, as a `g` or `y`-less
+    /// search from `start`: the first match that begins at or after `start`
+    /// in `text` (the units of [`units`] or [`units16`]). The result holds
+    /// two entries per group, group 0 (the whole match) first: start and
+    /// end unit offsets, `usize::MAX` for a group that did not take part.
+    /// The step budget applies to each call.
+    pub fn exec_units(&self, text: &[u32], start: usize) -> Result<Option<Vec<usize>>, Error> {
+        let mut budget = STEP_LIMIT;
+        // A pattern that starts with `^` (no `m` flag) can only match at 0.
+        let last = if self.anchored_start { 0 } else { text.len() };
+        let mut caps = vec![usize::MAX; 2 * self.ncap];
+        let mut regs = vec![usize::MAX; self.nreg];
+        for at in start..=last {
+            caps.iter_mut().for_each(|c| *c = usize::MAX);
+            regs.iter_mut().for_each(|r| *r = usize::MAX);
+            if self.run(0, at, text, &mut caps, &mut regs, &mut budget)? {
+                return Ok(Some(caps));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Number of capture groups, group 0 included.
+    pub fn captures_len(&self) -> usize {
+        self.ncap
     }
 
     fn test_units(&self, text: &[u32]) -> Result<bool, Error> {
@@ -1158,6 +1298,17 @@ impl Regex {
     }
 
     fn class_has(&self, id: usize, c: u32) -> bool {
+        if c < 128 {
+            return self.classes[id].ascii & (1 << c) != 0;
+        }
+        if !uncased(c) {
+            return self.class_has_slow(id, c);
+        }
+        let cls = &self.classes[id];
+        self.items_have(&cls.items, c) != cls.negated
+    }
+
+    fn class_has_slow(&self, id: usize, c: u32) -> bool {
         let cls = &self.classes[id];
         let hit = if self.flags.ignore_case {
             let cc = self.canon(c);
@@ -1213,7 +1364,7 @@ impl Regex {
                 Inst::Char { c, back } => {
                     let at = if *back { pos.checked_sub(1) } else { Some(pos).filter(|&p| p < n) };
                     match at {
-                        Some(p) if (if self.flags.ignore_case { self.canon(text[p]) == self.canon(*c) } else { text[p] == *c }) => {
+                        Some(p) if (if self.flags.ignore_case { self.canon(text[p]) == *c } else { text[p] == *c }) => {
                             pos = if *back { p } else { p + 1 };
                             pc += 1;
                         }
@@ -1314,6 +1465,28 @@ impl Regex {
                         pc += 1;
                     }
                 }
+                Inst::Dispatch(id) => {
+                    let d = &self.dispatch[*id];
+                    let list = match text.get(pos) {
+                        Some(&u) => {
+                            let k = self.canon(u);
+                            match d.keys.binary_search_by_key(&k, |e| e.0) {
+                                Ok(i) => &d.keys[i].1,
+                                Err(_) => &d.other,
+                            }
+                        }
+                        None => &d.other,
+                    };
+                    match list.split_first() {
+                        Some((first, rest)) => {
+                            for &b in rest.iter().rev() {
+                                stack.push(Frame::Alt(b, pos));
+                            }
+                            pc = *first;
+                        }
+                        None => ok = false,
+                    }
+                }
                 Inst::ClearCaps(lo, hi) => {
                     for s in 2 * lo..2 * hi {
                         if caps[s] != usize::MAX {
@@ -1373,9 +1546,16 @@ fn single(mut it: impl Iterator<Item = char>) -> Option<char> {
     if it.next().is_some() { None } else { Some(a) }
 }
 
+/// Code points without case mappings or case folding (Hangul, kana, CJK
+/// ideographs, surrogate code units), so that they are their own only case
+/// variant and canonicalize to themselves.
+fn uncased(c: u32) -> bool {
+    matches!(c, 0x1100..=0x11FF | 0x3040..=0x30FF | 0x3130..=0x318F | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xAC00..=0xD7A3 | 0xD800..=0xDFFF)
+}
+
 /// ECMAScript `Canonicalize(rer, ch)`.
 pub fn canonicalize(c: u32, flags: Flags) -> u32 {
-    if !flags.ignore_case {
+    if !flags.ignore_case || uncased(c) {
         return c;
     }
     if flags.unicode {
@@ -1424,6 +1604,40 @@ mod tests {
 
     fn t(src: &str, flags: &str, input: &str) -> Result<bool, Error> {
         Regex::new(src, Flags::parse(flags).unwrap())?.test(input)
+    }
+
+    #[test]
+    fn uncased_units_are_their_own_case_variants() {
+        for c in (0..0x11_0000u32).filter(|&c| uncased(c)) {
+            for flags in [
+                Flags { ignore_case: true, ..Flags::default() },
+                Flags { ignore_case: true, unicode: true },
+            ] {
+                let i = tables::FOLD.partition_point(|&(f, _)| f < c);
+                assert!(tables::FOLD.get(i).is_none_or(|&(f, _)| f != c), "{c:x} folds");
+                assert!(case_variants(c, flags).iter().all(|v| v.is_none_or(|v| v == c)), "{c:x} has variants");
+            }
+        }
+    }
+
+    #[test]
+    fn dispatch_keeps_branch_order_and_captures() {
+        let re = Regex::new("(?:ab|a(c)|[a-c]d|x|(?=a)a.|e?f)(.)", Flags::parse("i").unwrap()).unwrap();
+        assert!(!re.dispatch.is_empty());
+        let run = |s: &str| re.exec_units(&units(s, false), 0).unwrap();
+        assert_eq!(run("ABz"), Some(vec![0, 3, usize::MAX, usize::MAX, 2, 3]));
+        assert_eq!(run("acz"), Some(vec![0, 3, 1, 2, 2, 3]));
+        assert_eq!(run("Bdz"), Some(vec![0, 3, usize::MAX, usize::MAX, 2, 3]));
+        assert_eq!(run("aez"), Some(vec![0, 3, usize::MAX, usize::MAX, 2, 3]));
+        assert_eq!(run("fz"), Some(vec![0, 2, usize::MAX, usize::MAX, 1, 2]));
+        assert_eq!(run("zzx"), None);
+        assert_eq!(run("zzxq"), Some(vec![2, 4, usize::MAX, usize::MAX, 3, 4]));
+        // An alternation inside a branch gets its own table.
+        let re = Regex::new("(?:a(?:b|c|d|e)|f|g|h|(?:i|j|k|l)m)", Flags::default()).unwrap();
+        assert_eq!(re.dispatch.len(), 3);
+        for (s, m) in [("ae", true), ("ax", false), ("h", true), ("km", true), ("k", false)] {
+            assert_eq!(re.exec_units(&units(s, false), 0).unwrap().is_some(), m, "{s}");
+        }
     }
 
     #[test]
