@@ -266,6 +266,7 @@ JSON_CASES = [
     ("checkdigit", ["gen", "-s", "iban", "--json", "GBWEST12345698765432", NASTY]),
     ("checkdigit", ["profile", "-s", "luhn", "-n", "4..5", "--json"]),
     ("checkdigit", ["code", "--json", "{r:research/checkdigit/codes/q10_L3_all.txt}"]),
+    ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

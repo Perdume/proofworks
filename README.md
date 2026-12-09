@@ -261,6 +261,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
 | [wdiff](crates/wdiff) | 한국어 문서 비교 엔진: 계약서·규정 두 판에서 바뀐 곳을 어절·글자 단위로 짚고(`30일 → 60일`, `9,400,000원 → 9,900,000원`) 금액·날짜·기간·비율·조항 번호 변경을 따로 표시. 문단 patience 정렬 → 어절 Myers → 글자 차이, 옮긴 문단(번호 바뀐 조항 포함), 띄어쓰기·숫자 표기만 바뀐 곳 거르기. 100쪽 25 ms |
 | [sheetdiff](crates/sheetdiff) | **엑셀 비교**: 명단·재고·정산 파일의 옛 판과 새 판에서 추가된 줄, 삭제된 줄, 바뀐 칸을 찾아 색칠한 .xlsx 보고서로 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)) + CLI. 키 열 추천, 머리글 행·열 순서 맞추기, CSV(CP949)와 엑셀 섞어 비교 |
+| [pseudocheck](crates/pseudocheck) | **가명처리 적정성 검사**: 엑셀·CSV 자료에서 나이·성별·지역·날짜 조합으로 혼자 드러나는 사람과 k명 미만 무리를 세고, 어디까지 뭉개면 k-익명성(과 l-다양성)을 맞추는지 최소 통과 조합을 모두 표로 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/pseudocheck/dist/pseudocheck.html)) + CLI. 식별자 열 지우기, 생년월일→나이, 주소 표기 흔들림, 읽지 못한 값 보고, 처리 내역 시트가 든 엑셀과 검토 보고서(.hwpx/.docx). 적정 여부는 판정하지 않음 |
 | [doccompare](crates/doccompare) | **문서 비교**: 계약서·규정·보도자료의 옛 판과 새 판(워드 .docx, 한글 .hwp·.hwpx, ODT, TXT, 붙여넣은 글을 섞어도 됨)에서 바뀐 곳을 낱말·글자 단위로 짚고, 금액·날짜·기간·비율·조항 번호 변경을 맨 위에 모아 "제5조(대금 지급) · 표 1 · 2행 3열"처럼 위치와 함께 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/doccompare/dist/doccompare.html)) + CLI. 나란히·한 줄 보기, 옮긴 문단, 변경 추적 수락·거부, 인쇄용 보고서·CSV. `wdiff`·`doctext`·`hwp5read`·`zipkit`·`hanenc` 묶음 |
 | [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
 | [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
@@ -315,6 +316,10 @@ AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`]
 #### 조작 시비 없는 추첨
 
 [`apps/fairdraw/dist/fairdraw.html`](apps/fairdraw/dist/fairdraw.html)을 내려받아 더블클릭하고 **추첨 준비**에서 추첨 이름, 명단(엑셀·CSV·붙여넣기), 방법(당첨자 몇 명, 등수별, 순서, 조 나누기, 자리·호수 배정)과 공개 값(추첨일 로또 당첨번호)을 정한 뒤 **약속 카드 만들기**를 누른다. 카드의 약속 번호(`b97d 2b00 1efd c899` 같은 16자리)와 공지문을 명단과 함께 미리 공지하고, **보관 파일**은 결과 공개 전까지 혼자 갖고 있는다. 추첨 날 **추첨하기**에 로또 번호를 넣으면 결과와 결과 공지문(끝에 검증 기록)이 나온다. 참가자는 같은 파일의 **결과 확인**에 결과 공지문을 붙이고 공지됐던 약속 번호를 넣으면, 명단 한 글자·결과 순서 하나만 바뀌어도 어디가 다른지 보여 준다. 명령줄에서는 `fairdraw verify 기록.txt --published b97d2b001efdc899`.
+
+#### 가명처리 전 재식별 위험 재기
+
+[`apps/pseudocheck/dist/pseudocheck.html`](apps/pseudocheck/dist/pseudocheck.html)을 내려받아 더블클릭하고 내보낼 엑셀·CSV를 끌어 놓는다. 원자료는 그 컴퓨터 밖으로 나가지 않는다. 이름·주민번호·전화 열은 **지움**, 나이·생년월일·성별·주소·날짜는 **준식별자**, 진단·소득은 **민감 정보**로 정해져 나오고, 지금 그대로 내보내면 몇 명이 혼자 드러나는지(흔한 "나이 10세·시도·월"로도 열에 하나), 읽지 못한 주소가 몇 개인지 보여 준다. k(기본 5)·l·지울 수 있는 행 비율을 정하면 목표를 맞추는 최소 통과 조합이 표로 나오고, 하나를 골라 **처리한 엑셀**(처리 내역 시트 포함)과 **검토 보고서**(한글·워드)를 받는다. 적정 여부 판단은 기관의 검토 절차 몫이다. 명령줄에서는 `pseudocheck 진료.xlsx --ref-date 2026-12-01 --k 5 --l 2 --apply 1 -o 결과.xlsx --report 검토.hwpx`.
 
 ## 검증 게이트
 
