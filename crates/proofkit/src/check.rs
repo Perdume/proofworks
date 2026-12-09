@@ -462,14 +462,13 @@ fn version(input: &[u8]) -> Result<Report, String> {
     use verdiff::Ecosystem;
     let text = text("version", input)?;
     let mut report = Report::new("version", text, Verdict::Consistent, "");
-    // Go spells every version with a leading "v", and the engine's Go rule
-    // takes the version without it; npm and PyPI tolerate the prefix. Compare
-    // the three on the version itself, whichever way it was written.
-    let without_v = text.strip_prefix('v').unwrap_or(text);
+    // Go spells every version with a leading "v"; the engine's Go rule takes
+    // the version with or without it (npm and PyPI tolerate the prefix too),
+    // so all three are compared on the string as written.
     let readings = [
         ("SemVer 2.0.0 (node-semver)", verdiff::accepts(Ecosystem::Semver, text)),
         ("PEP 440 (Python packaging)", verdiff::accepts(Ecosystem::Pep440, text)),
-        ("Go modules (x/mod/semver, with its v prefix)", verdiff::accepts(Ecosystem::Go, without_v)),
+        ("Go modules (x/mod/semver, with its v prefix)", verdiff::accepts(Ecosystem::Go, text)),
     ];
     for (reader, ok) in readings {
         report.readings.push(Reading { reader: reader.into(), result: if ok { "valid" } else { "invalid" }.to_string() });
