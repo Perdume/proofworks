@@ -1,0 +1,22 @@
+[package]
+name = "zipfix"
+version = "0.1.0"
+description = "Fix Korean file names in ZIP archives between macOS and Windows (NFD, CP949, __MACOSX) without touching the data; CLI and an offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/zipfix"
+publish = false
+keywords = ["zip", "korean", "cp949", "nfc", "filename"]
+categories = ["command-line-utilities", "encoding", "filesystem"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+zipkit = { version = "0.1.0", path = "../zipkit" }
+hanenc = { version = "0.1.0", path = "../hanenc" }

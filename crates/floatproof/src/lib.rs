@@ -24,6 +24,7 @@ pub mod gouscale;
 pub mod gouscale_cert;
 pub mod reference;
 pub mod render;
+pub mod render_cert;
 pub mod small;
 pub mod types;
 pub mod zmij;

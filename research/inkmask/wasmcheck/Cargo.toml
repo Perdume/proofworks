@@ -1,0 +1,20 @@
+# Runs inkmask built for wasm32-unknown-unknown so Node can compare its bytes
+# with the native build (crates/inkmask/Makefile: `make wasmcheck`). Its own
+# workspace: not part of the proofworks workspace, not published.
+[package]
+name = "inkmask-wasmcheck"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+inkmask = { path = "../../../crates/inkmask", default-features = false }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+
+[workspace]

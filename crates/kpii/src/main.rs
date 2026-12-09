@@ -4,7 +4,13 @@ use std::process::ExitCode;
 
 use kpii::{Confidence, Kind, KindSet, Options, Style, Table};
 
-const USAGE: &str = "usage:
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+kpii - find, mask and restore Korean personal data
+
+usage:
   kpii scan    [--csv] [--kinds LIST] [--min low|medium|high] [FILE]
   kpii mask    [--csv] [--kinds LIST] [--min LEVEL] [--style partial|full|token] [--table OUT] [FILE]
   kpii restore --table TABLE [FILE]
@@ -13,7 +19,13 @@ Reads FILE or standard input (UTF-8). LIST is comma-separated kind ids
 (rrn,frn,phone,email,card,account,bizno,passport,license,plate,ip,address,name),
 `all`, or `default` (all but bizno). `scan` prints one finding per line:
 start, end, kind, confidence, reason, text (tab-separated). `mask --style token`
-needs --table: the pseudonym table is written there (keep it private).";
+needs --table: the pseudonym table is written there (keep it private).
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 done, 2 usage or I/O error";
 
 fn this_year() -> u16 {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -30,10 +42,12 @@ fn this_year() -> u16 {
 
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let cmd = args.first().ok_or(USAGE)?.as_str();
-    if cmd == "-h" || cmd == "--help" {
-        println!("{USAGE}");
-        return Ok(());
+    let Some(cmd) = args.first().map(String::as_str) else {
+        eprintln!("{USAGE}");
+        std::process::exit(cli::EXIT_USAGE);
+    };
+    if !matches!(cmd, "scan" | "mask" | "restore") {
+        cli::usage_error(format_args!("unknown command '{cmd}'"));
     }
     let mut opts = Options { latest_birth_year: this_year(), ..Options::default() };
     let mut csv = false;
@@ -76,6 +90,7 @@ fn run() -> Result<(), String> {
     match &file {
         Some(f) if f != "-" => raw = std::fs::read(f).map_err(|e| format!("{f}: {e}"))?,
         _ => {
+            cli::stdin_or_usage(USAGE);
             std::io::stdin().read_to_end(&mut raw).map_err(|e| e.to_string())?;
         }
     }
@@ -116,6 +131,7 @@ fn run() -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

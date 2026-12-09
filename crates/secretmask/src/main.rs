@@ -8,8 +8,12 @@ use secretmask::engine::{self, Mode, Verdict};
 use secretmask::json::push_str;
 use secretmask::{Item, ItemKind, Map, verdict_id, verdict_ko};
 
-const USAGE: &str = "비밀 가리개 (secretmask)
+#[path = "cli_std.rs"]
+mod cli;
 
+const USAGE: &str = "secretmask - 비밀 가리개: mask API keys, tokens, passwords and private keys
+
+usage:
   secretmask [FILE] [-o OUT] [--mode partial|full|token] [--map MAP] [--mask-invalid] [--pii] [--json]
   secretmask --restore MAP [FILE] [-o OUT]
   secretmask --check [--fail-on valid|unverifiable|any] [--json] PATH...
@@ -36,8 +40,10 @@ secrets, and exits 1 when one is real-form or cannot be verified, so a commit
 or a CI job stops; examples and edited values do not fail it.
 --fail-on valid  fail only on checksum- or structure-verified secrets
 --fail-on any    fail on examples too
+-h, --help       print this help
+-V, --version    print the version
 
-Exit codes: 0 done (or no secret), 1 --check found one, 2 usage or I/O error.";
+exit status: 0 done (or no secret), 1 --check found one, 2 usage or I/O error.";
 
 struct Args {
     files: Vec<String>,
@@ -113,6 +119,7 @@ fn parse() -> Result<Option<Args>, String> {
 fn read_input(file: Option<&String>) -> Result<Vec<u8>, String> {
     match file.map(String::as_str) {
         None | Some("-") => {
+            cli::stdin_or_usage(USAGE);
             let mut v = Vec::new();
             std::io::stdin()
                 .read_to_end(&mut v)
@@ -477,6 +484,7 @@ fn restore(a: &Args, map_path: &str) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let a = match parse() {
         Ok(Some(a)) => a,
         Ok(None) => {

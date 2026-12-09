@@ -1,0 +1,7 @@
+{
+  "name": "fixture-workspaces",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "devDependencies": { "is-odd": "^3.0.1" }
+}

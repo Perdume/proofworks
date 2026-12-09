@@ -1,0 +1,13 @@
+{
+  "name": "globdiff-oracle",
+  "private": true,
+  "description": "Pinned npm glob libraries that research/globdiff/probe.js asks (oracle for crates/globdiff)",
+  "dependencies": {
+    "minimatch9": "npm:minimatch@9.0.9",
+    "minimatch10": "npm:minimatch@10.2.6",
+    "minimatch11": "npm:minimatch@11.0.12",
+    "picomatch4": "npm:picomatch@4.0.7",
+    "picomatch403": "npm:picomatch@4.0.3",
+    "picomatch2": "npm:picomatch@2.3.2"
+  }
+}

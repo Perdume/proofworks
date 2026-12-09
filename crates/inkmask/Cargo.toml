@@ -1,0 +1,22 @@
+[package]
+name = "inkmask"
+version = "0.1.0"
+description = "Zero-dependency ink extraction for scanned or photographed seals and signatures: paper and lighting divided out, ink colour estimated, Otsu cut, soft edges, specks removed, transparent RGBA out; integer-only so native and wasm agree byte for byte; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/inkmask"
+publish = false
+keywords = ["stamp", "signature", "background-removal", "image", "no_std"]
+categories = ["multimedia::images", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "inkmask"
+required-features = ["std"]

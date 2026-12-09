@@ -6,6 +6,7 @@
 //!   floatproof show FMT HEXBITS...     one value in every style
 //!   floatproof zmij-cert gen [DIR]     derive the zmij 1.0.23 certificates into DIR (proofs/)
 //!   floatproof zmij-cert check [DIR]   re-derive and compare with the stored ones
+//!   floatproof zmij-render gen|check|mutate [DIR]   the writer's class certificate (proofs/zmij_render.cert)
 //!   floatproof gouscale-cert gen|check|mutate|f32-all|values [DIR]   Go's uscale printing/parsing (GOUSCALE.md)
 //!   floatproof corpus [DIR] [f32|f64]  boundary-hard f32/f64 corpus with expected outputs (corpus/)
 //!
@@ -19,6 +20,34 @@ use floatproof::format::{Format, SMALL_FORMATS};
 use floatproof::reference::{Ties, shortest_bits_with};
 use floatproof::small::by_format;
 use floatproof::types::{BF16, E4M3, E5M2, F16};
+
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+floatproof - shortest round-trip formatting for f16, bf16 and FP8 proved over
+every bit pattern, and a certificate checker for the zmij 1.0.23 f32/f64 formatter
+
+usage:
+  floatproof exhaustive [FMT...]          every bit pattern vs the big-integer reference
+  floatproof dump FMT                     TSV: bits, {}, {:?}, {:e} for every bit pattern
+  floatproof digits FMT                   bits, even digits/exp, std digits/exp (finite)
+  floatproof show FMT HEXBITS...          one value in every style
+  floatproof zmij-cert gen [DIR]          derive the zmij 1.0.23 certificates into DIR (proofs/)
+  floatproof zmij-cert check [DIR]        re-derive and compare with the stored ones
+  floatproof zmij-cert mutate             every injected defect must be rejected
+  floatproof zmij-render gen|check|mutate [DIR]
+                                          the writer's class certificate (proofs/zmij_render.cert)
+  floatproof corpus [DIR] [f32|f64]       boundary-hard f32/f64 corpus with expected outputs (corpus/)
+
+FMT is one of f16, bf16, e4m3, e5m2.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 proved / matches, 1 a check failed, 2 usage or I/O error
+";
 
 fn parse_fmt(s: &str) -> Option<Format> {
     SMALL_FORMATS.iter().copied().find(|f| f.name == s)
@@ -180,11 +209,68 @@ fn zmij_cert(args: &[String]) -> ExitCode {
             println!("{caught}/{} injected defects rejected", floatproof::zmij::MUTATIONS.len());
             if caught == floatproof::zmij::MUTATIONS.len() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
-        _ => {
-            eprintln!("usage: floatproof zmij-cert gen|check|mutate [DIR]");
-            ExitCode::FAILURE
-        }
+        _ => cli::usage_error("zmij-cert needs gen, check or mutate"),
     }
+}
+
+fn zmij_render(args: &[String]) -> ExitCode {
+    use floatproof::render::{RENDER_MUTATION, RENDER_MUTATIONS};
+    use floatproof::render_cert::{F32_LAYOUT, F64_LAYOUT, domain_check, spec_certificate};
+    use std::sync::atomic::Ordering;
+    let sub = args.first().map(String::as_str).unwrap_or("");
+    if !matches!(sub, "gen" | "check" | "mutate") {
+        cli::usage_error("zmij-render needs gen, check or mutate");
+    }
+    let dir = args.get(1).cloned().unwrap_or_else(|| String::from("proofs"));
+    let path = format!("{dir}/zmij_render.cert");
+    let t = Instant::now();
+    let mut ok = true;
+    for l in [F64_LAYOUT, F32_LAYOUT] {
+        let (fails, note) = domain_check(&l);
+        println!("domain {note}: {} failures", fails.len());
+        for f in fails.iter().take(10) {
+            println!("  FAIL {f}");
+        }
+        ok &= fails.is_empty();
+    }
+    match sub {
+        "gen" | "check" => {
+            let (text, failures, runs) = spec_certificate();
+            for f in failures.iter().take(20) {
+                println!("  FAIL {f}");
+            }
+            ok &= failures.is_empty();
+            let lines = text.lines().filter(|l| !l.starts_with('#') && !l.starts_with('T')).count();
+            if sub == "gen" {
+                std::fs::write(&path, &text).expect("write certificate");
+                println!("zmij-render: {lines} classes, {runs} writer runs, {} failures -> {path} ({:.1}s, fnv {:016x})",
+                    failures.len(), t.elapsed().as_secs_f64(), floatproof::cert::fingerprint(&text));
+            } else {
+                let stored = std::fs::read_to_string(&path).unwrap_or_default();
+                let same = stored == text;
+                println!("zmij-render: {lines} classes, {runs} writer runs, {} failures; stored {path} {} ({:.1}s, fnv {:016x})",
+                    failures.len(), if same { "matches byte for byte" } else { "DIFFERS" }, t.elapsed().as_secs_f64(),
+                    floatproof::cert::fingerprint(&text));
+                ok &= same;
+            }
+        }
+        "mutate" => {
+            let stored = std::fs::read_to_string(&path).unwrap_or_default();
+            let mut caught = 0;
+            for (i, what) in RENDER_MUTATIONS.iter().enumerate() {
+                RENDER_MUTATION.store(i as u8 + 1, Ordering::Relaxed);
+                let (text, _, _) = spec_certificate();
+                let differ = text.lines().zip(stored.lines()).filter(|(a, b)| a != b).count();
+                println!("render mutation {}: {what}: {differ} certificate classes differ", i + 1);
+                caught += (differ > 0) as usize;
+            }
+            RENDER_MUTATION.store(0, Ordering::Relaxed);
+            println!("{caught}/{} injected rendering defects rejected", RENDER_MUTATIONS.len());
+            ok &= caught == RENDER_MUTATIONS.len();
+        }
+        _ => unreachable!("checked above"),
+    }
+    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 fn corpus(args: &[String]) -> ExitCode {
@@ -246,23 +332,37 @@ fn corpus(args: &[String]) -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let cmd = args.first().map(String::as_str).unwrap_or("help");
+    if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
+    }
+    if let Some(o) = args.iter().find(|a| a.len() > 2 && a.starts_with("--")) {
+        cli::usage_error(format_args!("unknown option '{o}'"));
+    }
+    let cmd = args[0].as_str();
     match cmd {
         "exhaustive" => {
-            let fmts: Vec<Format> =
-                if args.len() > 1 { args[1..].iter().filter_map(|s| parse_fmt(s)).collect() } else { SMALL_FORMATS.to_vec() };
+            let fmts: Vec<Format> = if args.len() > 1 {
+                args[1..]
+                    .iter()
+                    .map(|s| parse_fmt(s).unwrap_or_else(|| cli::usage_error(format_args!("unknown format '{s}'"))))
+                    .collect()
+            } else {
+                SMALL_FORMATS.to_vec()
+            };
             if exhaustive(&fmts) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "zmij-cert" => zmij_cert(&args[1..]),
+        "zmij-render" => zmij_render(&args[1..]),
         "gouscale-cert" => {
             if floatproof::gouscale_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "corpus" => corpus(&args[1..]),
         "dump" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
-                eprintln!("usage: floatproof dump f16|bf16|e4m3|e5m2");
-                return ExitCode::FAILURE;
+                cli::usage_error("dump needs FMT: f16, bf16, e4m3 or e5m2");
             };
             let out = std::io::stdout();
             let mut out = std::io::BufWriter::new(out.lock());
@@ -275,8 +375,7 @@ fn main() -> ExitCode {
         "digits" => {
             // bits, then (digits, exp) for ties-to-even and for std ties; finite only.
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
-                eprintln!("usage: floatproof digits f16|bf16|e4m3|e5m2");
-                return ExitCode::FAILURE;
+                cli::usage_error("digits needs FMT: f16, bf16, e4m3 or e5m2");
             };
             let out = std::io::stdout();
             let mut out = std::io::BufWriter::new(out.lock());
@@ -291,19 +390,16 @@ fn main() -> ExitCode {
         }
         "show" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
-                eprintln!("usage: floatproof show FMT HEXBITS...");
-                return ExitCode::FAILURE;
+                cli::usage_error("show needs FMT: f16, bf16, e4m3 or e5m2");
             };
             for h in &args[2..] {
-                let bits = u32::from_str_radix(h.trim_start_matches("0x"), 16).unwrap_or(0);
+                let bits = u32::from_str_radix(h.trim_start_matches("0x"), 16)
+                    .unwrap_or_else(|_| cli::usage_error(format_args!("'{h}' is not hex bits")));
                 let [a, b, c] = styles(&fmt, bits);
                 println!("{} {bits:#06x} = {}: {{}} {a}  {{:?}} {b}  {{:e}} {c}", fmt.name, fmt.to_f64(bits as u64));
             }
             ExitCode::SUCCESS
         }
-        _ => {
-            eprintln!("{}", include_str!("floatproof.rs").lines().take(12).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n"));
-            ExitCode::FAILURE
-        }
+        c => cli::usage_error(format_args!("unknown command '{c}'")),
     }
 }
