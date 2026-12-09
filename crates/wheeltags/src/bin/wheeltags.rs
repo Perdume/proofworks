@@ -3,6 +3,9 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 use wheeltags::check::Reason;
 use wheeltags::env::{EnvError, implementation_code, parse_pip_python_version};
 use wheeltags::{
@@ -738,17 +741,17 @@ fn run(
 ) -> Result<u8, Fail> {
     let o = parse_args(args)?;
     if o.version {
-        writeln!(out, "wheeltags {}", env!("CARGO_PKG_VERSION"))?;
+        writeln!(out, "{} {}", cli::invocation(), cli::VERSION)?;
         return Ok(EXIT_OK);
     }
     if o.help {
-        write!(out, "{USAGE}")?;
+        write!(out, "{}", cli::usage_text(USAGE))?;
         return Ok(EXIT_OK);
     }
     let Some(command) = o.command.clone() else {
         if stdin_tty && args.is_empty() {
             // Typed with nothing else on a terminal: the usage, as an error.
-            write!(err, "{USAGE}")?;
+            write!(err, "{}", cli::usage_text(USAGE))?;
             return Ok(EXIT_USAGE);
         }
         return Err(Fail::Usage(String::from(
@@ -792,8 +795,8 @@ fn run(
     }
 }
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub fn main() -> ExitCode {
+    let args: Vec<String> = cli::args().skip(1).collect();
     let stdout = io::stdout();
     let mut out = io::BufWriter::new(stdout.lock());
     let mut err = io::stderr();
@@ -802,7 +805,7 @@ fn main() -> ExitCode {
         Ok(c) => c,
         Err(Fail::Usage(m)) => {
             let _ = out.flush();
-            let _ = writeln!(err, "wheeltags: {m}\nTry 'wheeltags --help'.");
+            let _ = writeln!(err, "wheeltags: {m}\nTry '{} --help'.", cli::invocation());
             EXIT_USAGE
         }
         Err(Fail::Io(e)) if e.kind() == io::ErrorKind::BrokenPipe => EXIT_OK,

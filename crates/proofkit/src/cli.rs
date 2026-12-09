@@ -3,7 +3,7 @@
 
 use crate::json::{self, Json};
 use crate::report::{wrap, Report, Severity, WIDTH};
-use crate::{canon, check, codec, hash, mcp, rules, scan, shell, walk};
+use crate::{canon, check, codec, hash, mcp, rules, scan, shell, tools, walk};
 use std::io::{self, Read, Write};
 
 /// Every reader agrees.
@@ -247,6 +247,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
         "sh" => cmd_sh(rest, &flags, stdin, out),
         "explain" => cmd_explain(rest, &flags, out),
         "list" => cmd_list(rest, &flags, out),
+        other if tools::find(other).is_some() => Err(Failure::Usage(format!("'{other}' takes its options after its name: proofkit {other} [OPTION...] (proofkit {other} --help)"))),
         other => Err(Failure::Usage(format!("unknown command '{other}'"))),
     }
 }
@@ -721,8 +722,8 @@ fn cmd_explain(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, 
 
 fn cmd_list(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, Failure> {
     let section = rest.first().copied().unwrap_or("");
-    if !matches!(section, "" | "kinds" | "files" | "codecs" | "checksums" | "forms" | "rules") {
-        return Err(Failure::Usage(format!("list: unknown section '{section}' (kinds, files, forms, codecs, checksums, rules)")));
+    if !matches!(section, "" | "kinds" | "files" | "codecs" | "checksums" | "forms" | "rules" | "tools") {
+        return Err(Failure::Usage(format!("list: unknown section '{section}' (kinds, files, forms, codecs, checksums, rules, tools)")));
     }
     let wanted = |name: &str| section.is_empty() && name != "rules" || section == name;
     if flags.json {
@@ -747,6 +748,10 @@ fn cmd_list(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, Fai
         }
         if wanted("rules") {
             pairs.push(("rules", json::arr(scan::all_rules().iter().map(scan::Explanation::to_json).collect())));
+        }
+        if wanted("tools") {
+            let listed = tools::TOOLS.iter().map(|t| json::obj(vec![("name", json::s(t.name)), ("group", json::s(t.group)), ("about", json::s(t.about)), ("crate", json::s(t.krate))])).collect();
+            pairs.push(("tools", json::arr(listed)));
         }
         writeln!(out, "{}", json::to_string(&json::obj(pairs)))?;
         return Ok(EXIT_OK);
@@ -777,6 +782,10 @@ fn cmd_list(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, Fai
         text.push_str(&table(rules::RULES.iter().map(|r| (r.id.to_string(), format!("[{}] {}", r.severity.as_str(), r.title)))));
         text.push_str("\nFILE RULES  reported by proofkit scan; the severity depends on the finding\n");
         text.push_str(&table(scan::rule_texts().into_iter()));
+    }
+    if wanted("tools") {
+        text.push_str("\nTOOLS  proofkit <tool> [ARGS...]\n");
+        text.push_str(&tool_table());
     }
     out.write_all(text.trim_start_matches('\n').as_bytes())?;
     Ok(EXIT_OK)
@@ -834,9 +843,12 @@ USAGE
   proofkit sh split [LINE]           shell words, as a POSIX shell reads them
   proofkit sh quote [WORD...]
   proofkit explain <rule>            what a finding means and why it matters
-  proofkit list [SECTION]            kinds, files, forms, codecs, checksums, rules
-  proofkit mcp                       the checks as an MCP server, for a coding
-                                     assistant to call
+  proofkit list [SECTION]            kinds, files, forms, codecs, checksums, rules,
+                                     tools
+  proofkit mcp                       the checks and the devfacts tools as one MCP
+                                     server, for a coding assistant to call
+  proofkit <tool> [ARGS...]          a developer tool of the workspace (below):
+                                     proofkit globdiff, proofkit lockdiff, ...
 
   The value comes from the argument, or from standard input when the argument
   is missing or \"-\". Put \"--\" before a value that starts with two dashes.
@@ -848,6 +860,8 @@ KINDS
     text.push_str(&table(check::KINDS.iter().map(|k| (k.name.to_string(), k.about.to_string()))));
     text.push_str("\nFILE KINDS (proofkit scan)\n");
     text.push_str(&table(scan::FILE_KINDS.iter().map(|k| (k.name.to_string(), k.about.to_string()))));
+    text.push_str("\nTOOLS  proofkit <tool> --help shows the options of each\n");
+    text.push_str(&tool_table());
     text.push_str(
         "
 OPTIONS
@@ -859,12 +873,14 @@ OPTIONS
   -h, --help        this text; after a command, help for that command
   -V, --version     the version
 
-  scan and mcp have options of their own: proofkit scan --help, proofkit mcp --help
+  scan and mcp have options of their own: proofkit scan --help, proofkit mcp --help.
+  A tool takes its own options, after its name: proofkit globdiff --help.
 
 EXIT STATUS
   0  every reader agrees
   1  readers disagree, or the input is rejected
   2  usage or I/O error
+  A tool exits as its own binary does (CLI.md).
 
 EXAMPLES
   proofkit scan
@@ -874,8 +890,25 @@ EXAMPLES
   proofkit check int --lines < numbers.txt
   proofkit canon json '{\"b\": 1, \"a\": 2}'
   proofkit sh quote rm -rf 'my file; reboot'
+  proofkit globdiff '*.js' src/app.js
+  proofkit lockdiff --git origin/main package-lock.json
 ",
     );
+    text
+}
+
+/// The tools, by group, as the help lists them.
+fn tool_table() -> String {
+    let mut text = String::new();
+    let mut group = "";
+    let width = tools::TOOLS.iter().map(|tool| tool.name.len()).max().unwrap_or(0);
+    for tool in tools::TOOLS {
+        if tool.group != group {
+            group = tool.group;
+            text.push_str(&format!("  {group}\n"));
+        }
+        text.push_str(&format!("    {}{}  {}\n", tool.name, " ".repeat(width - tool.name.len()), tool.about));
+    }
     text
 }
 
@@ -1016,9 +1049,10 @@ proofkit mcp call [--json | --summary] TOOL [JSON]
 
 Serves the checks to a coding assistant over the Model Context Protocol, on
 standard input and output, so that it asks how parsers read something
-instead of guessing. The same server answers what git, GitHub, EditorConfig,
-robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks and date
-format strings do (the devfacts tools), so one server covers both.
+instead of guessing. The same server carries the devfacts tools, which
+answer what git, GitHub, EditorConfig, robots.txt readers, cron schedulers,
+npm, pip, Kubernetes, browsers and date libraries do and how long a text is
+in each unit, so one server covers both.
 
 TOOLS
 ",
@@ -1072,8 +1106,11 @@ handshake of 2024-11-05 to 2025-11-25.
             text
         }
         "explain" => "proofkit explain <rule>\n\nDescribes one rule: what was found, who reads it how, and why it matters.\n'proofkit list rules' prints every rule id.\n".to_string(),
-        "list" => "proofkit list [kinds|files|forms|codecs|checksums|rules]\n\nPrints what proofkit knows. Without a section: everything except the rules.\n".to_string(),
-        _ => help(),
+        "list" => "proofkit list [kinds|files|forms|codecs|checksums|rules|tools]\n\nPrints what proofkit knows. Without a section: everything except the rules.\n".to_string(),
+        name => match tools::find(name) {
+            Some(tool) => format!("proofkit {name}: {}\n\nThe options are {name}'s own: proofkit {name} --help lists them.\n", tool.about),
+            None => help(),
+        },
     }
 }
 

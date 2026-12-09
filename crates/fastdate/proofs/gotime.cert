@@ -1,4 +1,4 @@
-# Go time package date conversions: full-range certificate (OP-10, PROOF.md section 11).
+# Go time package date conversions: full-range certificate (OP-10, PROOF.md part III).
 # Re-derive with either checker; both print the same fields:
 #   cargo run --release -p fastdate --bin fastdate -- check-gotime crates/fastdate/proofs/gotime.cert
 #   python3 research/fastdate/gotime/check_gotime.py crates/fastdate/proofs/gotime.cert

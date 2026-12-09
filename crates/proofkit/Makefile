@@ -39,7 +39,10 @@
 #               (tests/cli.rs, tests/scan.rs); the MCP server holds a
 #               conversation in both generations of the protocol and reads
 #               nothing outside its root (tests/mcp.rs); every console
-#               example in README.md reproduces byte for byte.
+#               example in README.md reproduces byte for byte; every
+#               developer tool runs as `proofkit <tool>` with its own
+#               arguments, input and exit status, and its help, version and
+#               usage errors name `proofkit <tool>` (tests/tools.rs).
 #
 # verify-full is the same gate: the engines' own verify-full targets re-derive
 # their oracles from the real parsers.

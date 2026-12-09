@@ -30,9 +30,9 @@ exit status: 0 success, 1 the document has no canonical form, 2 usage or
 I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args = cli::operands(std::env::args().skip(1).collect());
+    let args = cli::operands(cli::args().skip(1).collect());
     let input = match args.as_slice() {
         [doc] => doc.clone(),
         [] => cli::read_stdin_text(USAGE),

@@ -726,3 +726,174 @@ byte for byte, the Python checker re-derives it, four tampered copies are reject
 on all four), and the mutant table is reproduced. `make verify-full` adds `run_go.sh`
 (UNVERIFIED without a Go toolchain; `GOTIME_TOOLCHAINS="local go1.27.5"` adds a
 downloaded release) and the two exhaustive windows.
+
+# Part IV. `java.time.LocalDate` epoch days (OP-10, Java)
+
+`LocalDate.ofEpochDay` turns a day count since 1970-01-01 into a date and
+`toEpochDay` turns it back; `plusDays`, `LocalDateTime.ofEpochSecond` and
+`LocalDate.ofInstant` go through them. This part proves both correct on every input
+Java accepts, in JDK 21, 25 and 27.
+
+Reproduce:
+
+```sh
+cargo run --release -p fastdate --bin fastdate -- check-javatime crates/fastdate/proofs/javatime.cert   # Rust, 0.1 s
+python3 research/fastdate/javatime/check_javatime.py crates/fastdate/proofs/javatime.cert                 # Python, 5 s
+research/fastdate/javatime/run_java.sh                                                                     # real JDK, 14 s
+```
+
+## 17. The code
+
+`research/fastdate/javatime/extract.py` cuts the members the conversions use out of
+the pinned `LocalDate.java`, `temporal/ChronoField.java`, `chrono/IsoChronology.java`
+and `Year.java` of **jdk-21.0.13** (the JDK installed in the container), **jdk-25.0.5**
+and **jdk-27.0.1** (the newest 25 LTS update and feature release on 2026-12-09), SHA-256
+checked, and reads 19 constants out of them with one regular expression each
+(`upstream/constants.txt`); a unit test compares them with the constants compiled into
+the transcription `src/javatime.rs`. `ofEpochDay`, `create` and `toEpochDay` are
+byte-identical in the three releases. Only the leap test differs: JDK 21's
+`IsoChronology.isLeapYear` is the textbook `(y & 3) == 0 && (y % 100 != 0 || y % 400
+== 0)`; by 25.0.5 it calls `Year.isLeap`, which is `(y & 15) == 0 ? (y & 3) == 0 : (y &
+3) == 0 && y % 100 != 0`. The arithmetic (`/` truncates toward zero, all `long` unless
+marked):
+
+```text
+ofEpochDay(e):   EPOCH_DAY.checkValidValue(e)            -365243219162 <= e <= 365241780471, else throws
+                 zeroDay = e + 719528 - 60                days since 0000-03-01
+                 if zeroDay < 0:  adjustCycles = (zeroDay + 1) / 146097 - 1
+                                  adjust = 400*adjustCycles;  zeroDay -= 146097*adjustCycles
+                 yearEst = (400*zeroDay + 591) / 146097
+                 doyEst = zeroDay - D(yearEst),  D(y) = 365y + y/4 - y/100 + y/400
+                 if doyEst < 0:  yearEst--;  doyEst = zeroDay - D(yearEst)
+                 yearEst += adjust;  marchDoy0 = (int) doyEst
+                 marchMonth0 = (5*marchDoy0 + 2) / 153                     (int)
+                 month = marchMonth0 + 3 - 12*(month > 12)
+                 dom = marchDoy0 - (306*marchMonth0 + 5) / 10 + 1          (int)
+                 year = (int) (yearEst + (marchDoy0 >= 306))
+LocalDate.of:    YEAR -999999999..=999999999, MONTH 1..=12, DAY 1..=31, else throws;
+                 create(): day > month length (leap test for February) throws
+toEpochDay:      total = 365y + (y >= 0 ? (y+3)/4 - (y+99)/100 + (y+399)/400
+                                        : -(y/-4 - y/-100 + y/-400))
+                 total += (367m - 362)/12 + day - 1 - (m > 2) - (m > 2 && !isLeapYear(y))
+                 return total - 719528
+```
+
+## 18. Result
+
+| what | correct exactly on | outside |
+|---|---|---|
+| J1: `LocalDate.ofEpochDay(e)` | every `e` in `-365243219162 ..= 365241780471`, which maps onto `-999999999-01-01 ..= 999999999-12-31`, `LocalDate.MIN ..= MAX` | throws `DateTimeException` |
+| J2: `LocalDate.of(y, m, d).toEpochDay()` | every valid date in `LocalDate.MIN ..= MAX`, with either leap test | `of` throws for every invalid date |
+| `IsoChronology.isLeapYear(y)` | every `long`, both forms | |
+
+So the two methods are inverse bijections between the accepted epoch days and the
+dates `LocalDate` can hold, and there is no wrong value anywhere: the range check runs
+before the arithmetic, and the arithmetic cannot overflow inside the range. The JDK 25
+leap test is equal to JDK 21's on every `long`.
+
+## 19. The argument
+
+### 19.1 `ofEpochDay`
+
+Inside the range `|zeroDay| < 2^39`, so no step wraps (`400*zeroDay + 591 < 2^63` is a
+side condition). Write `zeroDay = 146097*Q + p` with `0 <= p < 146097`; `zeroDay < 0`
+exactly when `Q <= -1`.
+
+*Negative branch.* `zeroDay + 1` lies in `(146097*Q, 146097*(Q + 1)]` and is `<= 0`, so
+the truncating `(zeroDay + 1) / 146097` is `ceil((zeroDay + 1) / 146097) = Q + 1` and
+`adjustCycles = Q`. The code continues with `zeroDay = p` exactly and `adjust = 400*Q`:
+the output is the output for `p` with the year moved by `400*Q`.
+
+*Non-negative branch* (`Q >= 0`). All operands are non-negative, so truncation is floor
+and `yearEst = 400*Q + floor((400p + 591) / 146097) = 400*Q + yearEst(p)`. For `y >= 0`,
+`D(400*Q + y) = 146097*Q + D(y)`, so `doyEst` is the one for `p`; if the estimate is
+fixed, `yearEst(p) >= 1` (for `yearEst(p) = 0`, `doyEst = p >= 0`), so the identity still
+applies. `marchDoy0`, month, day and the January step depend only on `doyEst`; the year
+is `year(p) + 400*Q`.
+
+The calendar repeats every 146,097 days with the year moved by 400, so
+`ofEpochDay(e)` is right for every `e` iff it is right for the 146,097 residues `p` at
+`Q = 0`. The checkers evaluate every residue at `Q = 0`, at the largest and smallest
+`Q` in the range and at a pseudo-random positive and negative `Q`, compare with the
+calendar's date of `e` (not of `zeroDay`, so the offset 719528 - 60 is checked too) and
+check the invariant above on `(zeroDay, adjust, yearEst)` after the branch (730,485
+evaluations).
+
+### 19.2 `toEpochDay`
+
+For `y >= 0` the leap-day term `L(y) = (y+3)/4 - (y+99)/100 + (y+399)/400` counts the
+leap years in `[0, y)`; for `y < 0`, `-(y/-4 - y/-100 + y/-400)` is minus the number in
+`[y, 0)`. In both branches moving `y` by `400*k` (staying in the branch) moves the term
+by `97*k`, so `365y + L(y)` moves by `146097*k`; the month term and the March
+correction depend on `m` and on the leap test, which depends only on `y mod 400`
+(19.3). The calendar's epoch day also moves by `146097*k`, and `LocalDate.of` accepts a
+date iff it accepts it 400 years away. So every date of one era decides each branch:
+the checkers take all 146,097 dates of years 0..399, and the same dates moved to years
+-400..-1, then each also at the largest and a pseudo-random distance in steps of 400
+years up to `999999999` and down to `-999999999`, under both leap tests (1,753,164
+evaluations). `365y` stays below `2^39`.
+
+### 19.3 The leap tests
+
+`y & 3` and `y & 15` are `y mod 4` and `y mod 16` in two's complement, and `y % 100`,
+`y % 400` are zero exactly on multiples, whatever the sign. 4, 16, 100 and 400 divide
+400, so both tests are functions of `y mod 400` on every `long`; the checkers compare
+them with the Gregorian rule on `-400..=399` and on `Long.MIN_VALUE`, `MIN_VALUE + 1`,
+`MAX_VALUE`, `MAX_VALUE - 1`.
+
+### 19.4 The range
+
+`ChronoField.EPOCH_DAY`'s range is `[-365243219162, 365241780471]`; the certificate
+checks that these are the epoch days of `-999999999-01-01` and `999999999-12-31`,
+`Year.MIN_VALUE` and `MAX_VALUE`, so J1 and J2 cover the same dates. Out-of-range epoch
+days (including both ends of `long`) and the 14 invalid dates of the certificate
+(years one beyond each end, February 29 of 1900, April 31, months 0 and 13, day 0;
+each under both leap tests) throw.
+
+## 20. The link to the real code
+
+`research/fastdate/javatime/Harness.java` runs `LocalDate.ofEpochDay`,
+`LocalDate.of(...).toEpochDay()` and `IsoChronology.INSTANCE.isLeapYear` on given
+cases; `fastdate javatime-model` prints the same from the transcription. `run_java.sh`
+(part of `make verify-full`) compares them on the installed JDK (21.0.13, Ubuntu build
+21.0.13.1):
+
+* 95 boundary cases (`fastdate javatime-boundaries`): both ends of the epoch-day and
+  year ranges with neighbours, both ends of `long`, both sides of year 0, of the branch
+  point `zeroDay = 0` and of 1970-01-01, leap days and invalid dates: identical lines;
+* 10,000,000 generated cases (splitmix64, seed 1): 3,333,117 epoch days (uniform `long`,
+  both ends, near zero, uniform in range; 1,113,391 rejected), 3,332,801 dates (years
+  over the whole `int` range and at both ends, invalid months and days; 448,360
+  rejected), 3,334,082 leap tests on uniform `long`s: same SHA-256 (`8d8bd71e...a729c210`),
+  and the model gives that digest under either leap test.
+
+JDK 25 and 27 are not installed; their conversion code is byte-identical to JDK 21's,
+and their leap test is covered by 19.3. Independent of the proof, `fastdate
+javatime-exhaustive` runs the first and the last 2^32 epoch days and the 2^32 around
+year 0 against a calendar stepped one day at a time, through `ofEpochDay` and back
+through `toEpochDay` under both leap tests: 0 mismatches.
+
+## 21. What part IV trusts, and the gates
+
+* Lemmas 19.1-19.4 (paper) and the side conditions, which the checkers test;
+* that `src/javatime.rs` and the Python checker's transcription are Java's code: both
+  were written from the excerpts, the constants come from them by script, and JDK 21
+  agrees with the model on 10,000,095 cases;
+* the walked calendar (each checker walks its own), `i128` in Rust, integers in
+  Python, SHA-256.
+
+**Mutants** (`fastdate javatime-mutants`, `proofs/javatime-mutants.txt`): each of the 17
+arithmetic and range constants moved by one. 28 of the 34 give a counterexample. Two
+are equivalent on the whole domain: `591 + 1` in `yearEst` and `5 - 1` in the day
+formula. Moving either end of the `EPOCH_DAY` range gives no wrong date but a range
+that is no longer `LocalDate`'s (a side condition fails), so the certificate rejects
+all four.
+
+`make verify` (target `javatime`, about 9 s): the excerpts and constants match
+`upstream/SHA256SUMS`, the Rust checker re-derives the certificate and regenerates it
+byte for byte, the Python checker re-derives it, four tampered copies are rejected (two
+by both checkers, all four by the Rust one; one of them changes `591` to the equivalent
+`592`, which the certificate still rejects because it records the constant Java uses),
+and the mutant table is reproduced. `make verify-full` (target `javatime-full`, about
+95 s) adds the Python checker on all four tampered copies, `run_java.sh` (UNVERIFIED
+without a JDK) and the three exhaustive windows.

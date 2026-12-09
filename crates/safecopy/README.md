@@ -13,7 +13,7 @@
 위 그림은 화면 시험(`apps/safecopy/tests/e2e.js`)이 실제로 받은 JPEG입니다(합성 신분증).
 
 - **오프라인 HTML 한 파일**: [`apps/safecopy/dist/safecopy.html`](../../apps/safecopy/dist/safecopy.html)
-  ([바로 받기](https://github.com/Perdume/proofworks/raw/main/apps/safecopy/dist/safecopy.html), 931 KB).
+  ([바로 받기](https://github.com/Perdume/proofworks/raw/main/apps/safecopy/dist/safecopy.html), 1.2 MB).
   내려받아 더블클릭하면 인터넷 없이 동작합니다. CSP가 모든 네트워크 요청을 막고, 사진은 이 컴퓨터 밖으로 나가지 않습니다.
 - **CLI**: `safecopy check 받은사본.pdf`, `safecopy pdf --password-file 암호.txt 사본.jpg 사본.pdf`.
 
@@ -100,9 +100,9 @@ safecopy pdf [--width-mm N] [--margin-mm N] [--password-file F] <copy.jpg> <out.
 - `src/photo.rs`, `src/pdfout.rs`, `src/pdfcheck.rs`: 위 연산의 몸통.
 - 암호 PDF: [lockkit](../lockkit)(R6-02)이 AES-256(R6)으로 겁니다. 난수 64바이트(브라우저 `crypto.getRandomValues`, CLI `/dev/urandom`)가
   lockkit의 HMAC_DRBG 씨앗이 되어 파일 키·솔트·IV·문서 ID와 아무도 모르는 소유자 암호를 만듭니다.
-- `src/standin/`: 아직 병합되지 않은 엔진의 API 계약대로 만든 대역입니다. 병합되면 바꿉니다.
-  - `paintlog.rs`, `std14.rs`: pdftext(R9-01)의 칠하기 기록 자리. 내용 스트림을 해석해 maskcheck의 `PaintLog`(글자 상자, 채우기, 그림, 자르기)를 만듭니다.
-    표준 14 글꼴 폭은 `research/safecopy/mk_std14.py`가 reportlab의 AFM에서 옮겼습니다.
+- `src/paint.rs`: PDF 쪽마다 [pdftext](../pdftext)(R9-01)의 칠하기 기록(글자 상자, 채우기, 그림)을 받아 maskcheck의 `PaintLog`로 옮깁니다.
+  pdfpages로 읽은 글꼴·폼·그림 크기·ExtGState를 pdftext 입력으로 채우는 방식은 `research/pdftext/dump.py`(pypdf)와 같고,
+  그림은 XObject 이름과 거쳐 온 폼 이름으로 객체 번호를 찾아 화면이 픽셀을 풀게 합니다. 주석(Square·Redact)은 pdfpages에서 읽습니다.
 - 화면: [`apps/safecopy`](../../apps/safecopy).
 
 ## 게이트
