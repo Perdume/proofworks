@@ -21,9 +21,10 @@ the engine's reading), weighted by the P34 population of the 시도 they were in
 before 2026, age N(45, 20) clipped to 0..99, sex 1:1, a visit day of 2025, 30
 diagnoses (Zipf). On top of P34 the address is spelled several ways
 ("서울특별시 종로구 중앙로 12", "서울 종로구", "종로구(서울)", "서울시 종로구 3번길 4",
-"경기도 수원시 장안구", the names before 2026: "광주광역시 북구", "전라남도 순천시",
-"강원도 춘천시", "전라북도 전주시"), 0.2% of addresses cannot be read ("해외",
-"미상", "주소불명"), and the age comes as a birth date.
+"경기도 수원시 장안구", "장안구(경기)", the names before 2026: "광주광역시 북구",
+"광주시 북구 3번길 4", "전라남도 순천시", "강원도 춘천시", "전라북도 전주시"), 0.2%
+of addresses cannot be read ("해외", "미상", "주소불명"), and the age comes as a
+birth date.
 """
 import datetime as dt
 import json
@@ -82,9 +83,10 @@ def build(n, seed=34, masked=False):
             w = 1 / np.arange(1, len(mine) + 1) ** .9
             w = w / w.sum() * pop
             gun += [(codes.index(c), u[0], u[1], w[j]) for j, u in enumerate(mine)]
-    children = {}
+    children, gu_count = {}, {}
     for p, name in gus:
         children.setdefault(p, []).append(name)
+        gu_count[(p // 1000, name)] = gu_count.get((p // 1000, name), 0) + 1
     gw = np.array([g[3] for g in gun])
     g = R.choice(len(gun), n, p=gw / gw.sum())
     age = np.clip(np.round(R.normal(45, 20, n)), 0, 99).astype(int)
@@ -107,15 +109,17 @@ def build(n, seed=34, masked=False):
         if c == 36:
             addr = ["세종특별자치시 한누리대로 2130", "세종시 도움6로 11", "세종특별자치시"][int(style[i] * 3)]
         elif code in children and style[i] < .25:
-            addr = f"{full} {name} {children[code][int(R.integers(0, len(children[code])))]}"
+            gu = children[code][int(R.integers(0, len(children[code])))]
+            # "장안구(경기)": an 일반구 with its 시도 alone, where no other 시 of the 시도 has it
+            addr = f"{gu}({short})" if style[i] < .15 and gu_count[(c, gu)] == 1 else f"{full} {name} {gu}"
         elif style[i] < .4:
             addr = f"{full} {name} 중앙로 {int(R.integers(1, 300))}"
         elif style[i] < .7:
             addr = f"{short} {name}"
         elif style[i] < .85:
             addr = f"{name}({short})"
-        elif metro and short != "광주":
-            # "광주시 북구" is left out: 경기 광주시 is a 시 of its own
+        elif metro:
+            # "광주시 북구": 광주광역시, not 경기 광주시 (which has no 구)
             addr = f"{short}시 {name} {int(R.integers(1, 99))}번길 {int(R.integers(1, 40))}"
         else:
             addr = f"{full} {name}"

@@ -295,6 +295,9 @@ JSON_CASES = [
     ("maskcheck", ["pdflog", "--json", "{r:crates/maskcheck/tests/data/trap-ocr-layer.json}"]),
     ("maskcheck", ["pdflog", "--json", "{f:" + NASTY + "}"]),
     ("maskcheck", ["revdiff", "--json", "{f:" + NASTY + "}", "{f:a}"]),
+    ("safecopy", ["check", "--json", "{r:crates/safecopy/tests/data/pdf/trap-libreoffice-shape.pdf}",
+                  "{r:crates/safecopy/tests/data/photo/card-photo.jpg}", "{r:crates/safecopy/tests/data/photo/ok-opaque.jpg}"]),
+    ("safecopy", ["check", "--json", "{f:" + NASTY + "}", "{f:%PDF-1.7\n" + NASTY + "}"]),
     ("photosort", ["plan", "--json", "{r:apps/photosort/tests/fixtures/album}"]),
     ("photosort", ["plan", "--json", "--folders", "flat", "{f:" + NASTY + "}", "{r:apps/photosort/tests/fixtures/album/phone/IMG_0001.JPG}"]),
     ("checkdigit", ["check", "-s", "luhn", "--json", NASTY, "79927398713", "7992739871" + NASTY]),
@@ -311,6 +314,9 @@ JSON_CASES = [
     ("pdftext", ["info", "--json", "{r:crates/pdftext/tests/data/cmaps.dump}", "{f:" + NASTY + "}"]),
     ("pdftext", ["lines", "--json", "{r:crates/pdftext/tests/data/rotated.dump}"]),
     ("pdftext", ["tables", "--json", "{r:crates/pdftext/tests/data/lo_merged.dump}"]),
+    ("vidshrink", ["info", "--json", "{r:apps/vidshrink/tests/fixtures/portrait.mp4}", "{f:" + NASTY + "}"]),
+    ("vidshrink", ["plan", "--json", "--size", "0.02", "{r:apps/vidshrink/tests/fixtures/land.mp4}"]),
+    ("vidshrink", ["check", "--json", "{r:apps/vidshrink/tests/fixtures/land.mp4}", "{f:" + NASTY + "}"]),
     ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
     ("surveyreport", ["--json", "--by", "학년", "{r:crates/surveyreport/tests/data/survey_utf8.csv}"]),
     ("surveyreport", ["--json", "--title", NASTY, "--options", "2=" + NASTY + "|b", "{f:학년,\"q, " + NASTY + "\",말\n1학년,\"" + NASTY + ", b\",010-1234-5678 " + NASTY.replace(",", "") + "\n2학년,b,x\n}"]),
@@ -322,6 +328,12 @@ JSON_CASES = [
     ("composespec", ["config", "--json", "-f", "{f:services:\n  web:\n    image: " + json.dumps(NASTY) +
                      "\n    environment: [" + json.dumps("X=${UNSET_" + "CLI}") + "]\n    deploy: {mode: global}\n}"]),
     ("composespec", ["config", "--json", "-f", "{f:" + NASTY + "}"]),
+    ("wheeltags", ["check", "--json", "--python", "3.12", "--platform", "manylinux2014_x86_64", NASTY,
+                   "numpy-2.3.0-cp312-cp312-manylinux_2_28_x86_64.whl", "dist/" + NASTY + "-1.0-py3-none-any.whl"]),
+    ("wheeltags", ["parse", "--json", NASTY, "foo-01.0-py3-none-any.whl"]),
+    ("wheeltags", ["select", "--json", "--python", "3.12", "--platform", "win_amd64", "foo-1.0-py3-none-any.whl", NASTY,
+                   "foo-1.1-cp312-cp312-win_amd64.whl", "bar-1.0-cp312-cp312-macosx_11_0_arm64.whl"]),
+    ("wheeltags", ["tags", "--json", "--limit", "3", "--pip", "--python", "3.12", "--platform", "manylinux_2_28_x86_64"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

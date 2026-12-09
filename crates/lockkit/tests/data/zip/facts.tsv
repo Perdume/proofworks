@@ -1,0 +1,11 @@
+# file	entry	password	size	SHA-256 of the entry	how (zip_oracle.py)	source
+libarchive-aes128.zip	README	password	6818	3c4bccfd3465ff9c3a37da7523a7ae092b7259980f78d3e226531cc19e2034d9	AE-2 AES-128 method 8	libarchive test_read_format_zip_winzip_*.zip.uu (BSD-2-Clause), decoded
+libarchive-aes256.zip	README	password	6818	3c4bccfd3465ff9c3a37da7523a7ae092b7259980f78d3e226531cc19e2034d9	AE-2 AES-256 method 8	libarchive test_read_format_zip_winzip_*.zip.uu (BSD-2-Clause), decoded
+libarchive-aes256-stored.zip	README	password	6818	3c4bccfd3465ff9c3a37da7523a7ae092b7259980f78d3e226531cc19e2034d9	AE-2 AES-256 method 0	libarchive test_read_format_zip_winzip_*.zip.uu (BSD-2-Clause), decoded
+libarchive-aes256-large.zip	Makefile	password	1456747	f3d8eb3211d6d3b17c0cb92f5e1247c2c7c7f6bb7776e75eb95c32918a65b177	AE-2 AES-256 method 8	libarchive test_read_format_zip_winzip_*.zip.uu (BSD-2-Clause), decoded
+libarchive-aes256-large.zip	NEWS	password	29357	31413ab5a6a2603e3bb57058dde4e044e25c8b137509fe2e526b2f39faa416ab	AE-2 AES-256 method 8	libarchive test_read_format_zip_winzip_*.zip.uu (BSD-2-Clause), decoded
+libarchive-aes256-large.zip	README	password	6818	3c4bccfd3465ff9c3a37da7523a7ae092b7259980f78d3e226531cc19e2034d9	AE-2 AES-256 method 8	libarchive test_read_format_zip_winzip_*.zip.uu (BSD-2-Clause), decoded
+libarchive-aes256-large.zip	config.h	password	32667	0c9322ed2ddcc8fc89a501cbfa60b753555e18ef77d95a898aba94a3436af560	AE-2 AES-256 method 8	libarchive test_read_format_zip_winzip_*.zip.uu (BSD-2-Clause), decoded
+zipcrypto.zip	notes.txt	password	10838	068f28d1c2e74fe18f0430588429b939d5da60d617afff1899bf90670802b96b	ZipCrypto method 8	Info-ZIP zip 3.0 -P password (made here, research/lockkit/README.md)
+zipcrypto.zip	blob.bin	password	3000	35dac5e6ca47e960c54d52a311ee0f694d04571b860c1c1185e6b22fcc496c21	ZipCrypto method 0	Info-ZIP zip 3.0 -P password (made here, research/lockkit/README.md)
+zipcrypto-stream.zip	-	password	10838	068f28d1c2e74fe18f0430588429b939d5da60d617afff1899bf90670802b96b	ZipCrypto method 8	Info-ZIP zip 3.0 -P password (made here, research/lockkit/README.md)
