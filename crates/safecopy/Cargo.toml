@@ -1,0 +1,35 @@
+[package]
+name = "safecopy"
+version = "0.1.0"
+description = "신분증 사본 안전하게: an ID card photo masked with opaque fills, watermarked with its purpose, saved without metadata (optionally as a password PDF) and checked before download; and a checker for photos and PDFs someone else masked. CLI and a WebAssembly module for the offline single-file page (engines: maskcheck, jpegmeta, pdfpages, kpii)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/safecopy"
+publish = false
+keywords = ["redaction", "id-card", "pdf", "privacy", "wasm"]
+categories = ["command-line-utilities", "multimedia::images", "wasm"]
+
+# safecopy is a product: it bundles maskcheck (was it really masked?),
+# jpegmeta (metadata, EXIF thumbnail, bytes after the end), pdfpages (the PDF
+# copy, the PDF objects and revisions of a file to check) and kpii (what kind
+# of data was left behind, never the data). Until lockkit (R6-02) and
+# pdftext's paint log (R9-01) are merged, src/standin/ holds stand-ins with
+# their API contracts. It may depend on crates inside this workspace and on
+# nothing else; scripts/hygiene.sh enforces that for crates marked `bundle`.
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+maskcheck = { version = "=0.1.0", path = "../maskcheck" }
+jpegmeta = { version = "=0.1.0", path = "../jpegmeta" }
+pdfpages = { version = "=0.1.0", path = "../pdfpages" }
+kpii = { version = "=0.1.0", path = "../kpii" }
+
+[[bin]]
+name = "safecopy"
+path = "src/main.rs"

@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 use core::cmp::Ordering;
 
 use crate::level::{self, Level};
-use crate::{Change, ChangeKind, Counts, DepKind, Lockfile, Package, Report};
+use crate::{Change, ChangeKind, Counts, DepKind, Lockfile, Package, Report, Versioning};
 
 /// Per-name view of one lockfile.
 pub(crate) struct Names<'a> {
@@ -19,9 +19,10 @@ pub(crate) struct Names<'a> {
 }
 
 pub(crate) fn names(lock: &Lockfile) -> Names<'_> {
+    let scheme = lock.format.versioning();
     let mut instances: BTreeMap<&str, Vec<&Package>> = BTreeMap::new();
     for p in &lock.packages {
-        if p.link.is_some() {
+        if p.link.is_some() || p.metadata_only {
             continue; // a link's target is counted where it lives
         }
         instances.entry(p.name.as_str()).or_default().push(p);
@@ -29,7 +30,7 @@ pub(crate) fn names(lock: &Lockfile) -> Names<'_> {
     let mut versions = BTreeMap::new();
     for (name, ps) in &instances {
         let mut vs: Vec<&str> = ps.iter().map(|p| p.version.as_str()).collect();
-        vs.sort_by(|a, b| version_order(a, b));
+        vs.sort_by(|a, b| version_order(scheme, a, b));
         vs.dedup();
         // npm v1 does not record the version of directory and link
         // dependencies: an empty version only says the name is there
@@ -65,37 +66,31 @@ pub(crate) fn names(lock: &Lockfile) -> Names<'_> {
     }
 }
 
-/// Order versions by semver precedence; non-semver strings after, by text.
-fn version_order(a: &str, b: &str) -> Ordering {
-    match level::compare(a, b) {
+/// Whether a package counts as installed (not a link, not metadata only).
+fn counted(p: &Package) -> bool {
+    p.link.is_none() && !p.metadata_only
+}
+
+/// Order versions by precedence; strings that are not versions after, by text.
+fn version_order(scheme: Versioning, a: &str, b: &str) -> Ordering {
+    match level::compare_in(scheme, a, b) {
         Some(Ordering::Equal) | None => {
-            let sa = verdiff::parse(a).is_some();
-            let sb = verdiff::parse(b).is_some();
+            let sa = level::is_version(scheme, a);
+            let sb = level::is_version(scheme, b);
             sb.cmp(&sa).then_with(|| a.cmp(b))
         }
         Some(o) => o,
     }
 }
 
-/// The caret group of a version: changes inside one group are what `^`
-/// accepts (`1.x`, `0.2.x`, `0.0.3`).
-fn caret_group(v: &str) -> Option<(u64, u64, u64)> {
-    let s = verdiff::parse(v)?;
-    Some(if s.major > 0 {
-        (s.major, u64::MAX, u64::MAX)
-    } else if s.minor > 0 {
-        (0, s.minor, u64::MAX)
-    } else {
-        (0, 0, s.patch)
-    })
-}
-
 /// Pair removed versions with added ones: first within the same caret group,
 /// then the leftovers in ascending order.
 fn pair<'a>(
+    scheme: Versioning,
     removed: &[&'a str],
     added: &[&'a str],
 ) -> (Vec<(&'a str, &'a str)>, Vec<&'a str>, Vec<&'a str>) {
+    let caret_group = |v: &str| level::caret_group(scheme, v);
     let mut used_r = alloc::vec![false; removed.len()];
     let mut used_a = alloc::vec![false; added.len()];
     let mut pairs = Vec::new();
@@ -138,6 +133,7 @@ fn pair<'a>(
 
 /// Compare two lockfiles.
 pub fn diff(before: &Lockfile, after: &Lockfile) -> Report {
+    let scheme = after.format.versioning();
     let b = names(before);
     let a = names(after);
     let mut changes = Vec::new();
@@ -170,8 +166,8 @@ pub fn diff(before: &Lockfile, after: &Lockfile) -> Report {
         let mk = |kind: ChangeKind, from: Option<&str>, to: Option<&str>| {
             let (lvl, breaking) = match (from, to) {
                 (Some(f), Some(t)) => (
-                    level::diff(f, t),
-                    kind == ChangeKind::Upgraded && level::leaves_caret(f, t),
+                    level::diff_in(scheme, f, t),
+                    kind == ChangeKind::Upgraded && level::leaves_caret_in(scheme, f, t),
                 ),
                 _ => (None, false),
             };
@@ -200,9 +196,9 @@ pub fn diff(before: &Lockfile, after: &Lockfile) -> Report {
             }
             continue;
         }
-        let (pairs, only_r, only_a) = pair(&removed, &added);
+        let (pairs, only_r, only_a) = pair(scheme, &removed, &added);
         for (f, t) in pairs {
-            let kind = match level::compare(f, t) {
+            let kind = match level::compare_in(scheme, f, t) {
                 Some(Ordering::Less) => ChangeKind::Upgraded,
                 Some(Ordering::Greater) => ChangeKind::Downgraded,
                 _ => ChangeKind::Changed,
@@ -224,8 +220,8 @@ pub fn diff(before: &Lockfile, after: &Lockfile) -> Report {
     });
 
     let mut counts = Counts {
-        packages_before: before.packages.iter().filter(|p| p.link.is_none()).count(),
-        packages_after: after.packages.iter().filter(|p| p.link.is_none()).count(),
+        packages_before: before.packages.iter().filter(|p| counted(p)).count(),
+        packages_after: after.packages.iter().filter(|p| counted(p)).count(),
         names_before: b.versions.len(),
         names_after: a.versions.len(),
         duplicated_before: b.versions.values().filter(|v| v.len() > 1).count(),

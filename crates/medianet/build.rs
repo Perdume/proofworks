@@ -17,9 +17,9 @@ use std::{env, fs, path::Path};
 const ROLES: &[&str] = &["sort3", "sort5", "sort7", "median9", "median25", "sel3x3", "sel5x5", "sel7x7"];
 
 /// Kernels also emitted as macros over whole vector registers, for the hand-scheduled
-/// 3x3 rows in `src/x86.rs`: `sort3_regs!(min, max, [a, b, c])` expands to the live ops of
-/// `kernels/sort3.mm` with `min`/`max` applied to registers.
-const REG_ROLES: &[&str] = &["sort3", "sel3x3"];
+/// 3x3 and 5x5 rows in `src/x86.rs`: `sort3_regs!(min, max, [a, b, c])` expands to the live
+/// ops of `kernels/sort3.mm` with `min`/`max` applied to registers.
+const REG_ROLES: &[&str] = &["sort3", "sel3x3", "sort5", "sel5x5"];
 
 fn main() {
     let dir = Path::new("kernels");

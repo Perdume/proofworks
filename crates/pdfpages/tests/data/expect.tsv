@@ -1,0 +1,45 @@
+lo-portrait.pdf	1	0	0 0 595.304 841.89	0 0 595.304 841.89	세로 문서 1 쪽 Portrait one external link
+lo-portrait.pdf	2	0	0 0 595.304 841.89	0 0 595.304 841.89	세로 문서 2 쪽 Portrait two
+lo-portrait.pdf	3	0	0 0 595.304 841.89	0 0 595.304 841.89	세로 문서 3 쪽 Portrait three back to page one
+lo-landscape.pdf	1	0	0 0 841.89 595.304	0 0 841.89 595.304	가로 문서 1 쪽 Landscape one to page two
+lo-landscape.pdf	2	0	0 0 841.89 595.304	0 0 841.89 595.304	가로 문서 2 쪽 Landscape two back to page one
+lo-image.pdf	1	0	0 0 595.304 841.89	0 0 595.304 841.89	그림 문서 Pictures page
+pypdf-mixed.pdf	1	0	0 0 612 792	0 0 612 792	PYPDF page 1 Letter
+pypdf-mixed.pdf	2	0	0 0 842 595	0 0 842 595	PYPDF page 2 A4 wide
+pypdf-mixed.pdf	3	90	0 0 612 792	0 0 612 792	PYPDF page 3 turned 90
+pypdf-mixed.pdf	4	0	0 0 612 792	36 36 576 756	PYPDF page 4 cropped
+pypdf-mixed.pdf	5	270	0 0 595 842	0 0 595 842	PYPDF page 5 turned 270
+reportlab.pdf	1	0	0 0 595 842	0 0 595 842	REPORTLAB page 1 pictures
+reportlab.pdf	2	0	0 0 595 842	0 0 595 842	REPORTLAB page 2 form
+xref-stream.pdf	1	90	0 0 595 842	0 0 595 842	XS page 1 inherits 90
+xref-stream.pdf	2	0	0 0 595 842	0 0 595 842	XS page 2 own rotate 0
+xref-stream.pdf	3	0	0 0 420 595	0 0 420 595	XS page 3 A5
+hybrid.pdf	1	0	0 0 500 700	0 0 500 700	HY page 1
+hybrid.pdf	2	90	0 0 500 700	0 0 500 700	HY page 2 turned
+hybrid.pdf	3	0	0 0 500 700	10 10 490 690	HY page 3 cropped
+incremental.pdf	1	0	0 0 595 842	0 0 595 842	INC page 1 original
+incremental.pdf	2	0	0 0 595 842	0 0 595 842	INC page 2 updated
+incremental.pdf	3	180	0 0 595 842	0 0 595 842	INC page 3 original
+incremental3-table.pdf	1	0	0 0 595 842	0 0 595 842	T3 page 1 second
+incremental3-table.pdf	2	0	0 0 595 842	0 0 595 842	T3 page 3 first
+incremental3-xs.pdf	1	0	0 0 595 842	0 0 595 842	XS3 page 1 second
+incremental3-xs.pdf	2	0	0 0 595 842	0 0 595 842	XS3 page 2 first
+incremental3-xs.pdf	3	0	0 0 300 300	0 0 300 300	XS3 page 3 third
+linearized.pdf	1	0	0 0 595 842	0 0 595 842	LIN page 1
+linearized.pdf	2	0	0 0 595 842	0 0 595 842	LIN page 2
+pypdf-incremental.pdf	1	90	0 0 612 792	0 0 612 792	PYPDF page 1 Letter
+pypdf-incremental.pdf	2	0	0 0 842 595	0 0 842 595	PYPDF page 2 A4 wide
+pypdf-incremental.pdf	3	90	0 0 612 792	0 0 612 792	PYPDF page 3 turned 90
+pypdf-incremental.pdf	4	0	0 0 612 792	36 36 576 756	PYPDF page 4 cropped
+pypdf-incremental.pdf	5	270	0 0 595 842	0 0 595 842	PYPDF page 5 turned 270
+pypdf-incremental.pdf	6	0	0 0 300 400	0 0 300 400	PYPDF added page
+filters.pdf	1	0	0 0 595 842	0 0 595 842	FILTERS ascii85 flate FILTERS lzw FILTERS hex FILTERS runlength aaaaaaaa FILTERS flate predictor
+filters.pdf	2	0	0 0 595 842	0 0 595 842	FILTERS early change zero
+named-dests.pdf	1	0	0 0 595 842	0 0 595 842	NAMED page 1 links
+named-dests.pdf	2	0	0 0 595 842	0 0 595 842	NAMED page 2
+named-dests.pdf	3	0	0 0 595 842	0 0 595 842	NAMED page 3 back
+bad-offsets.pdf	1	0	0 0 612 792	0 0 612 792	BAD page 1
+bad-offsets.pdf	2	0	0 0 612 792	0 0 612 792	BAD page 2
+encrypted.pdf	-	encrypted	Command Line Error: Incorrect password
+truncated.pdf	-	unreadable	Syntax Error: Couldn't read xref table
+not-a-pdf.pdf	-	unreadable	Syntax Error: Couldn't read xref table

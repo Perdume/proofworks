@@ -1,5 +1,5 @@
 //! The CLI: the same bytes as the shared cases, the scan's DPI kept by default,
-//! inspect, and errors in words with exit code 2.
+//! inspect, and errors in words: exit 1 for a picture it cannot use, 2 for usage.
 use std::process::Command;
 
 const APP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/stampcut/tests/");
@@ -50,7 +50,9 @@ fn same_bytes_as_the_cases() {
         a.push("--json".into());
         let r = Command::new(env!("CARGO_BIN_EXE_stampcut")).args(&a).output().unwrap();
         assert!(r.status.success(), "{case}: {}", String::from_utf8_lossy(&r.stderr));
-        assert!(String::from_utf8_lossy(&r.stdout).contains("\"dpi\":"), "{case}: JSON printed");
+        let json = String::from_utf8_lossy(&r.stdout);
+        assert!(json.starts_with("{\"input\":") && json.contains("\"ok\":true,\"findings\":["), "{case}: {json}");
+        assert!(json.contains("\"dpi\":"), "{case}: JSON printed");
         let want = std::fs::read(format!("{APP}expected/{case}.png")).unwrap();
         assert!(std::fs::read(&out).unwrap() == want, "{case}: CLI output differs from expected/{case}.png");
     }
@@ -62,8 +64,11 @@ fn inspect_and_errors() {
     assert!(r.status.success());
     assert!(String::from_utf8_lossy(&r.stdout).contains("\"format\":\"jpeg\""));
     let r = cli(&[&format!("{APP}fixtures/seal-square-photo.jpg")]);
-    assert_eq!(r.status.code(), Some(2));
+    assert_eq!(r.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&r.stderr).contains("not a PNG"));
+    let r = cli(&[&format!("{APP}fixtures/seal-square-photo.jpg"), "--json", "-o", &tmp("y.png").to_string_lossy()]);
+    assert_eq!(r.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&r.stdout).contains("\"ok\":false,\"findings\":[{\"rule\":\"stampcut/not-png\""));
     let r = cli(&[
         &format!("{APP}fixtures/seal-round-scan.png"),
         "--mm",

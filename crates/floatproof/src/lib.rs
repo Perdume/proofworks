@@ -13,6 +13,9 @@
 //! * [`gouscale`] and [`gouscale_cert`]: an integer model of Go 1.27's
 //!   `strconv` printing and parsing (fast unrounded scaling) and the
 //!   certificates that both are exact (GOUSCALE.md).
+//! * [`sqlite`] and [`sqlite_cert`]: an integer model of SQLite 3.55's
+//!   REAL <-> TEXT conversions and the certificate that the default
+//!   `CAST(CAST(x AS TEXT) AS REAL)` returns every finite double (SQLITE.md).
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
 
@@ -20,6 +23,9 @@ extern crate alloc;
 
 pub mod bigint;
 pub mod cert;
+pub mod conv;
+#[cfg(feature = "std")]
+pub mod conv_cert;
 pub mod corpus;
 pub mod format;
 pub mod gouscale;
@@ -28,6 +34,8 @@ pub mod reference;
 pub mod render;
 pub mod render_cert;
 pub mod small;
+pub mod sqlite;
+pub mod sqlite_cert;
 pub mod types;
 pub mod xjb;
 pub mod xjb_cert;

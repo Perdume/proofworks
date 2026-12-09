@@ -1,0 +1,155 @@
+{
+  "about": "Expected results for the fixture album. mtime_ms are the modified times the tests give the files (git does not keep them); zone is minutes east of UTC. Rewrite names, times and sets with PHOTOSORT_BLESS=1 cargo test -p photosort --test golden.",
+  "zone": 540,
+  "default_mtime_ms": 1796083200000,
+  "mtime_ms": {
+    "album/scans/old photo.jpg": 1766631600000,
+    "album/edited/sideways copy.jpg": 1772616330250
+  },
+  "times": {
+    "album/backup/IMG_0001.JPG": "2026-03-02 14:30:15 exif",
+    "album/camera/DSC00042.JPG": "2026-02-14 10:00:00 exif",
+    "album/camera/DSC00043.JPG": "2026-02-14 10:05:00 exif",
+    "album/edited/IMG_0006 (rotated).jpg": "2026-03-04 18:20:00 exif",
+    "album/edited/sideways copy.jpg": "2026-03-04 18:25:30 modified",
+    "album/kakao/KakaoTalk_20260305_091500123.jpg": "2026-03-05 09:15:00 name",
+    "album/phone/IMG_0001.AAE": "2026-12-01 09:00:00 modified",
+    "album/phone/IMG_0001.JPG": "2026-03-02 14:30:15 exif",
+    "album/phone/IMG_0002.JPG": "2026-03-02 14:30:15 exif",
+    "album/phone/IMG_0003.JPG": "2026-03-02 14:30:15 exif",
+    "album/phone/IMG_0004.HEIC": "2026-03-03 08:00:00 exif",
+    "album/phone/IMG_0004.MOV": "2026-03-03 08:00:01 quicktime",
+    "album/phone/IMG_0006.JPG": "2026-03-04 18:20:00 exif",
+    "album/scans/old photo.jpg": "2025-12-25 12:00:00 modified",
+    "album/screens/Screenshot_20260306-201530_Chrome.png": "2026-03-06 20:15:30 name",
+    "album/screens/capture.png": "2026-03-08 07:00:00 xmp",
+    "album/screens/스크린샷 2026-03-07 오후 3.04.05.png": "2026-03-07 15:04:05 name",
+    "album/video/20260308_101010.mp4": "2026-03-08 10:10:10 mvhd"
+  },
+  "sha256": {
+    "album/backup/IMG_0001.JPG": "b32f33c2bda89754efd51d35707c56efa9c954a35985f22dab7b839effc1bcf0",
+    "album/camera/DSC00042.JPG": "bd555c6dfd110b97ae03a318908852cf47d57174ada19be642aa4377d5fcc024",
+    "album/camera/DSC00043.JPG": "fea6933d7346f33e42de8521a5ee32e2e8d7bd8628623f552f02b754d82ff830",
+    "album/edited/IMG_0006 (rotated).jpg": "021c578eebcc200ae5af00fea9f18a01be09841be644f39a40d455999fa42ff9",
+    "album/edited/sideways copy.jpg": "c879fbd06591b1a5fcfb770836b6a7959de48d1df3d8bccad62234ed9119465f",
+    "album/kakao/KakaoTalk_20260305_091500123.jpg": "6e19cba40cff6eb7a6ba601989d25595e6e92ffca516e769b3a409368c855fc1",
+    "album/phone/IMG_0001.AAE": "418a10ca1fe93e31c0194cbfcd09a27ba853fe0d306ba698b8765f984e61d1d1",
+    "album/phone/IMG_0001.JPG": "b32f33c2bda89754efd51d35707c56efa9c954a35985f22dab7b839effc1bcf0",
+    "album/phone/IMG_0002.JPG": "976c9630291659b8ce88865fe4449ce0bf02e8cbf4410042066506a581721313",
+    "album/phone/IMG_0003.JPG": "7d0e4a4c680bcc17d04facb854a405a8b354374a2495d66562fcdb5e19b16cc7",
+    "album/phone/IMG_0004.HEIC": "5da10ba9534a75a464d871ec86c1d44fccbecb1008469ea7d634254680405d81",
+    "album/phone/IMG_0004.MOV": "8b696f12dcda2a4fdc4e59e2d17c1d1831b1da05caa3200ed1658629d7a4bf66",
+    "album/phone/IMG_0006.JPG": "4048739d2cb872f1ceabc2197568162663a06a4fa193ba46f009ad43967e4d77",
+    "album/scans/old photo.jpg": "cd2db1082936ed27d75f5c5c70f6f47be2b7d351794913eb175c476fc7921d33",
+    "album/screens/Screenshot_20260306-201530_Chrome.png": "35ec1bb57bcc32108af24f024165750ecf95d3b51890091841c094a9493fdacf",
+    "album/screens/capture.png": "0efc1439257ffaf2b088b74c5e6514ac0593eb768473013a23e1dd476e8330cc",
+    "album/screens/스크린샷 2026-03-07 오후 3.04.05.png": "870fc32f7f62ae5b7aa373c3d5c2a8609ab6c2340374dbb53ff5081ff5147258",
+    "album/video/20260308_101010.mp4": "545417f9964d8009d53a4fe2a5cbc2c57d265f2eea58978a85a0066d0999a576"
+  },
+  "cases": [
+    {
+      "name": "default",
+      "opts": {
+        "folders": "month",
+        "identical": "one",
+        "near": 7
+      },
+      "names": {
+        "album/backup/IMG_0001.JPG": "2026/03/2026-03-02_143015.jpg",
+        "album/camera/DSC00042.JPG": "2026/02/2026-02-14_100000.jpg",
+        "album/camera/DSC00043.JPG": "2026/02/2026-02-14_100500.jpg",
+        "album/edited/IMG_0006 (rotated).jpg": "2026/03/2026-03-04_182000.jpg",
+        "album/edited/sideways copy.jpg": "2026/03/2026-03-04_182530.jpg",
+        "album/kakao/KakaoTalk_20260305_091500123.jpg": "2026/03/2026-03-05_091500.jpg",
+        "album/phone/IMG_0001.AAE": null,
+        "album/phone/IMG_0001.JPG": null,
+        "album/phone/IMG_0002.JPG": "2026/03/2026-03-02_143015_2.jpg",
+        "album/phone/IMG_0003.JPG": "2026/03/2026-03-02_143015_3.jpg",
+        "album/phone/IMG_0004.HEIC": "2026/03/2026-03-03_080000.heic",
+        "album/phone/IMG_0004.MOV": "2026/03/2026-03-03_080000.mov",
+        "album/phone/IMG_0006.JPG": "2026/03/2026-03-04_182000_2.jpg",
+        "album/scans/old photo.jpg": "2025/12/2025-12-25_120000.jpg",
+        "album/screens/Screenshot_20260306-201530_Chrome.png": "2026/03/2026-03-06_201530.png",
+        "album/screens/capture.png": "2026/03/2026-03-08_070000.png",
+        "album/screens/스크린샷 2026-03-07 오후 3.04.05.png": "2026/03/2026-03-07_150405.png",
+        "album/video/20260308_101010.mp4": "2026/03/2026-03-08_101010.mp4"
+      },
+      "identical": [
+        ["album/backup/IMG_0001.JPG", "album/phone/IMG_0001.JPG"]
+      ],
+      "near": [
+        ["album/backup/IMG_0001.JPG", "album/kakao/KakaoTalk_20260305_091500123.jpg"],
+        ["album/edited/IMG_0006 (rotated).jpg", "album/edited/sideways copy.jpg", "album/phone/IMG_0006.JPG"]
+      ]
+    },
+    {
+      "name": "flat, every identical copy, no similar sets",
+      "opts": {
+        "folders": "flat",
+        "identical": "all",
+        "near": null
+      },
+      "names": {
+        "album/backup/IMG_0001.JPG": "2026-03-02_143015.jpg",
+        "album/camera/DSC00042.JPG": "2026-02-14_100000.jpg",
+        "album/camera/DSC00043.JPG": "2026-02-14_100500.jpg",
+        "album/edited/IMG_0006 (rotated).jpg": "2026-03-04_182000.jpg",
+        "album/edited/sideways copy.jpg": "2026-03-04_182530.jpg",
+        "album/kakao/KakaoTalk_20260305_091500123.jpg": "2026-03-05_091500.jpg",
+        "album/phone/IMG_0001.AAE": null,
+        "album/phone/IMG_0001.JPG": "2026-03-02_143015_2.jpg",
+        "album/phone/IMG_0002.JPG": "2026-03-02_143015_3.jpg",
+        "album/phone/IMG_0003.JPG": "2026-03-02_143015_4.jpg",
+        "album/phone/IMG_0004.HEIC": "2026-03-03_080000.heic",
+        "album/phone/IMG_0004.MOV": "2026-03-03_080000.mov",
+        "album/phone/IMG_0006.JPG": "2026-03-04_182000_2.jpg",
+        "album/scans/old photo.jpg": "2025-12-25_120000.jpg",
+        "album/screens/Screenshot_20260306-201530_Chrome.png": "2026-03-06_201530.png",
+        "album/screens/capture.png": "2026-03-08_070000.png",
+        "album/screens/스크린샷 2026-03-07 오후 3.04.05.png": "2026-03-07_150405.png",
+        "album/video/20260308_101010.mp4": "2026-03-08_101010.mp4"
+      },
+      "identical": [
+        ["album/backup/IMG_0001.JPG", "album/phone/IMG_0001.JPG"]
+      ],
+      "near": []
+    },
+    {
+      "name": "day folders, loose similarity",
+      "opts": {
+        "folders": "day",
+        "identical": "one",
+        "near": 16
+      },
+      "names": {
+        "album/backup/IMG_0001.JPG": "2026/03/02/2026-03-02_143015.jpg",
+        "album/camera/DSC00042.JPG": "2026/02/14/2026-02-14_100000.jpg",
+        "album/camera/DSC00043.JPG": "2026/02/14/2026-02-14_100500.jpg",
+        "album/edited/IMG_0006 (rotated).jpg": "2026/03/04/2026-03-04_182000.jpg",
+        "album/edited/sideways copy.jpg": "2026/03/04/2026-03-04_182530.jpg",
+        "album/kakao/KakaoTalk_20260305_091500123.jpg": "2026/03/05/2026-03-05_091500.jpg",
+        "album/phone/IMG_0001.AAE": null,
+        "album/phone/IMG_0001.JPG": null,
+        "album/phone/IMG_0002.JPG": "2026/03/02/2026-03-02_143015_2.jpg",
+        "album/phone/IMG_0003.JPG": "2026/03/02/2026-03-02_143015_3.jpg",
+        "album/phone/IMG_0004.HEIC": "2026/03/03/2026-03-03_080000.heic",
+        "album/phone/IMG_0004.MOV": "2026/03/03/2026-03-03_080000.mov",
+        "album/phone/IMG_0006.JPG": "2026/03/04/2026-03-04_182000_2.jpg",
+        "album/scans/old photo.jpg": "2025/12/25/2025-12-25_120000.jpg",
+        "album/screens/Screenshot_20260306-201530_Chrome.png": "2026/03/06/2026-03-06_201530.png",
+        "album/screens/capture.png": "2026/03/08/2026-03-08_070000.png",
+        "album/screens/스크린샷 2026-03-07 오후 3.04.05.png": "2026/03/07/2026-03-07_150405.png",
+        "album/video/20260308_101010.mp4": "2026/03/08/2026-03-08_101010.mp4"
+      },
+      "identical": [
+        ["album/backup/IMG_0001.JPG", "album/phone/IMG_0001.JPG"]
+      ],
+      "near": [
+        ["album/backup/IMG_0001.JPG", "album/kakao/KakaoTalk_20260305_091500123.jpg"],
+        ["album/camera/DSC00042.JPG", "album/phone/IMG_0002.JPG"],
+        ["album/edited/IMG_0006 (rotated).jpg", "album/edited/sideways copy.jpg", "album/phone/IMG_0006.JPG"]
+      ]
+    }
+  ],
+  "default_zip_sha256": "033be87f6fba044e6615f21e32b174f653bef2c1b576470fe9f5791a9f5b362e"
+}

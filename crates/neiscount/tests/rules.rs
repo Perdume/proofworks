@@ -220,3 +220,20 @@ fn schema_mistakes_are_caught() {
         assert!(e.contains(why), "expected {why:?} in {e:?}");
     }
 }
+
+#[test]
+fn touching_findings_of_one_category_merge() {
+    // 경시 and 대회 are separate terms of contest-school; written together they are one span.
+    let ms = RuleSet::builtin(2026, Level::Middle).unwrap();
+    let text = "교내 수학경시대회에 참가하여";
+    let f = check_area(text, &ms, Some("club"));
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!((&text[f[0].span.clone()], f[0].category), ("경시대회", "contest-school"));
+    // With a space between them they stay two findings, each underlining its own word.
+    let f = check_area("교내 수학 경시 대회에 참가하여", &ms, Some("club"));
+    assert_eq!(f.iter().map(|f| f.category).collect::<Vec<_>>(), ["contest-school", "contest-school"]);
+    // Different categories that touch stay apart.
+    let hs = RuleSet::builtin(2026, Level::High).unwrap();
+    let f = check("토익서울대", &hs);
+    assert_eq!(f.iter().map(|f| f.category).collect::<Vec<_>>(), ["lang-test", "university"]);
+}

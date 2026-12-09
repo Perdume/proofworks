@@ -1,7 +1,7 @@
 # category	positives	found	negatives	false_alarms
 book	22	22	22	0
 cert-test	22	22	22	0
-contest-outside	22	22	22	0
+contest-outside	25	25	26	0
 contest-school	22	22	22	0
 ip	22	22	22	0
 lang-test	22	22	20	0

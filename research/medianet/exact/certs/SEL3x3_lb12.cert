@@ -1,0 +1,18 @@
+# sel3x3 lower bound 12 (median of 3 sorted columns of height 3 needs 12 min/max ops)
+# step 1, restriction lemma (exact/sel_reduction.py, exit 0): with a0 = -inf and b2 = +inf,
+#   L(sel3x3) >= L(g) + 2, g = median of 7 on sorted columns of heights 2,2,3
+# step 2, L(g) >= 10: every h < 10 refuted (exact/maj_cnf.py 7 h --heights 2,2,3, kissat DRAT, drat-trim)
+#   cross-check without the column-order, same-column, AND-count and re-read rules (--no-extra):
+#   CaDiCaL 3.1.0 also returns UNSAT for every h <= 9 (h = 9 in 275 s), no proof kept
+# hence L(sel3x3) >= 12; crates/medianet/kernels/sel3x3.mm has 12 ops, so 12 is exact.
+# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+9  UNSAT  57.43  95.28  50e4a9ca74452754  7e862740a562984f  s VERIFIED
+8  UNSAT  7.40  8.41  8355e4c09c7c3294  cda22e80642c69d9  s VERIFIED
+7  UNSAT  0.39  0.40  af73f5ff590bb0b0  77eb76efb9467f61  s VERIFIED
+6  UNSAT  0.04  0.07  b6269c4aa26b1a02  297b20ef5968cb91  s VERIFIED
+5  UNSAT  0.00  0.05  11459032b083c273  97b1a1ddbc8e0212  s VERIFIED
+4  UNSAT  0.00  0.06  449f438b14693176  a2ffc099d3404142  s VERIFIED
+3  UNSAT  0.00  0.06  66f19f1453c573ca  97828a2107446ba8  s VERIFIED
+2  UNSAT  0.00  0.06  7fff1303e39d6513  1dba5fbd1f1a3419  s VERIFIED
+1  UNSAT  0.01  0.06  4091660ec5e00f78  2977ca082065eac7  s VERIFIED
+g (median of 7, columns 2,2,3): all h < 10 refuted and verified; sel3x3 >= 12

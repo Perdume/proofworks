@@ -18,10 +18,14 @@ pub const DAYS_NARROW: [&str; 7] = ["M", "T", "W", "T", "F", "S", "S"];
 pub const QUARTERS_WIDE: [&str; 4] = ["1st quarter", "2nd quarter", "3rd quarter", "4th quarter"];
 pub const QUARTERS_ABBR: [&str; 4] = ["Q1", "Q2", "Q3", "Q4"];
 
-/// English ordinal suffix as date-fns `enUS.localize.ordinalNumber`.
+/// English ordinal as date-fns `enUS.localize.ordinalNumber`: `29th`.
 pub fn ordinal(n: i64) -> alloc::string::String {
-    let r100 = n.rem_euclid(100);
-    let suffix = if (10..=20).contains(&r100) {
+    alloc::format!("{n}{}", ordinal_suffix(n))
+}
+
+/// The suffix alone: `st`, `nd`, `rd` or `th` (11th to 13th).
+pub fn ordinal_suffix(n: i64) -> &'static str {
+    if (10..=20).contains(&n.rem_euclid(100)) {
         "th"
     } else {
         match n.rem_euclid(10) {
@@ -30,8 +34,7 @@ pub fn ordinal(n: i64) -> alloc::string::String {
             3 => "rd",
             _ => "th",
         }
-    };
-    alloc::format!("{n}{suffix}")
+    }
 }
 
 /// CLDR AM/PM marker. `en_GB` uses lower case (since CLDR 38).

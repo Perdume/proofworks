@@ -36,11 +36,15 @@ extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
 
+pub mod column;
 pub mod compat;
 mod grapheme;
+pub mod legacy;
 mod measure;
 mod props;
 mod scan;
+pub mod sms;
+pub mod x;
 #[rustfmt::skip]
 mod tables;
 mod width;

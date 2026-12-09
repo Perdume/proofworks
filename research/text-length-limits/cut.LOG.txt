@@ -1,0 +1,14 @@
+2788 cases
+js: 0 of 2788 cuts differ from textmeasure fit
+python: 0 of 2788 cuts differ from textmeasure fit
+java: 43 of 2788 cuts differ from textmeasure fit
+  all in 2 text(s): 005A 006F 00EB 0020 1F3F3 FE0F 200D 1F308 0020 0063 0061 006; 0915 094D 0937 093F 0915 094D 0937 093F 0915 094D 0937 093F
+  utf8 6 0915 094D 0937 093F 0915 094D 0937 093F 0915 094D 0937 093F
+    fit 
+    got 0915 094D
+go: 43 of 2788 cuts differ from textmeasure fit
+  all in 2 text(s): 005A 006F 00EB 0020 1F3F3 FE0F 200D 1F308 0020 0063 0061 006; 0915 094D 0937 093F 0915 094D 0937 093F 0915 094D 0937 093F
+  utf8 6 0915 094D 0937 093F 0915 094D 0937 093F 0915 094D 0937 093F
+    fit 
+    got 0915 094D
+php: 0 of 2788 cuts differ from textmeasure fit

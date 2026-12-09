@@ -1,0 +1,706 @@
+//! `proofkit mcp`: the checks as tools of a Model Context Protocol server,
+//! so a coding assistant can ask instead of guessing how a parser reads
+//! something, or what git, GitHub, cron, npm, Kubernetes or Chrome do.
+//!
+//! The protocol is the workspace's `mcpserve` layer (standard input and
+//! output, one JSON-RPC message a line). proofkit's own five tools are thin
+//! wrappers over the functions the command line uses, so a tool and its
+//! command give the same answer:
+//!
+//! | tool | command |
+//! |---|---|
+//! | `check_value` | `proofkit check <kind> <value>` |
+//! | `scan_files` | `proofkit scan [PATH...]` |
+//! | `scan_text` | `proofkit scan --as <kind> -` |
+//! | `canonical_form` | `proofkit canon <form> <text>` |
+//! | `explain_rule` | `proofkit explain <rule>` |
+//!
+//! After them the server registers every tool of the `devfacts` crate
+//! (`gitignore_check`, `codeowners_lookup`, `cron_schedule`, `lockfile_diff`,
+//! `cors_check` and the rest; [`devfacts::tools::all`]), so one server
+//! answers both kinds of question. A devfacts tool that reads the project
+//! takes a `root` argument; when a call leaves it out, the server passes its
+//! own root, so `--root` means the same directory for every tool.
+//!
+//! What the server can touch is small on purpose. `scan_files` checks files
+//! below one directory, the root, and refuses a path that leads out of it;
+//! the devfacts tools that read files do the same below their root.
+//! (To walk the root as git does, the walk also reads git's ignore rules and
+//! index when the root is inside a repository; nothing of those is part of a
+//! result.) One tool writes files: devfacts' `patch_apply`, declared
+//! destructive, all files of a patch or none, below its root only (never
+//! through a symbolic link or into `.git`). No tool opens a connection; the
+//! one program a tool runs is `git`, read-only, when `lockfile_diff` reads a lockfile at a
+//! revision. Values from `.env`, CSV and JSON files on disk never reach a
+//! result of `scan_files`: its caller cannot ask for them.
+//!
+//! One call does a bounded amount of work: a value and a text have a
+//! longest length, and `scan_files` stops after [`MAX_FILES`] files or
+//! [`MAX_BYTES`] bytes and says that it did.
+
+use crate::json::{self, Json};
+use crate::report::{visible, Finding, Severity, Verdict};
+use crate::{canon, check, scan, walk};
+use mcpserve::{Server, Tool, ToolResult};
+use std::path::{Path, PathBuf};
+
+/// `scan_files` checks at most this many files in one call.
+pub const MAX_FILES: usize = 10_000;
+
+/// `scan_files` reads at most this many bytes in one call.
+pub const MAX_BYTES: u64 = 64 << 20;
+
+/// The longest `value` of `check_value` and `text` of `canonical_form`, in
+/// characters.
+pub const MAX_VALUE_CHARS: usize = 100_000;
+
+/// The longest `content` of `scan_text`, in characters: what `scan` reads
+/// from a file it finds.
+pub const MAX_CONTENT_CHARS: usize = 4 << 20;
+
+/// How many findings `scan_files` lists when the caller does not say.
+pub const DEFAULT_LIMIT: usize = 100;
+
+/// What a client may add to the model's instructions: when these tools are
+/// the right thing to reach for.
+pub const INSTRUCTIONS: &str = "proofkit answers one question from recorded behaviour of real parsers, not from memory: do the programs that read this input read the same thing? \
+Use check_value when one component validates a value and another one uses it: a URL before a fetch, a host or IP address against an allow-list, a cookie or Content-Type header behind a proxy, base64 or hex under a signature, a number at a limit, JSON passed between services. \
+Use scan_files on a repository, and scan_text on file content you are about to write, for Dockerfile, .env, Terraform, TOML, JSON, CSV and git config files. \
+A finding names a rule; explain_rule says what the rule means. canonical_form gives the spelling every reader agrees on. \
+A clean result says that the listed readers agree. It does not say the input is valid or safe for a reader that is not listed.";
+
+/// The server instructions: proofkit's own ([`INSTRUCTIONS`]), the devfacts
+/// tools' ([`devfacts::INSTRUCTIONS`]), and one line per tool.
+pub fn instructions() -> String {
+    let mut text = format!("{INSTRUCTIONS}\n\nThe devfacts tools of this server: {}", devfacts::INSTRUCTIONS);
+    text.push_str("\n\nTools:");
+    for tool in tools(Path::new(".")) {
+        text.push_str(&format!("\n- {}: {}", tool.name, tool.title));
+    }
+    text
+}
+
+/// Every tool of the server, in the order of `tools/list`: proofkit's five,
+/// then the devfacts tools with `root` defaulting to `root`.
+fn tools(root: &Path) -> Vec<Tool> {
+    let mut tools = vec![check_value(), scan_files(root.to_path_buf()), scan_text(), canonical_form(), explain_rule()];
+    tools.extend(devfacts::tools::all().into_iter().map(|tool| rooted(tool, root)));
+    tools
+}
+
+/// A devfacts tool whose `root` argument, when a call leaves it out, is the
+/// server's root (devfacts alone would take `$CLAUDE_PROJECT_DIR` or the
+/// working directory, which `--root` is there to override). A tool without
+/// a `root` argument is returned as it is.
+fn rooted(mut tool: Tool, root: &Path) -> Tool {
+    let takes_root = json::get(&tool.input_schema, "properties").and_then(|properties| json::get(properties, "root")).is_some();
+    if !takes_root {
+        return tool;
+    }
+    let root = root.to_string_lossy().into_owned();
+    let inner = std::mem::replace(&mut tool.handler, Box::new(|_| ToolResult::error("unreachable")));
+    tool.handler = Box::new(move |args| match args {
+        Json::Object(pairs) if !pairs.iter().any(|(key, _)| key == "root") => {
+            let mut pairs = pairs.clone();
+            pairs.push(("root".to_string(), json::s(root.as_str())));
+            inner(&Json::Object(pairs))
+        }
+        _ => inner(args),
+    });
+    tool
+}
+
+/// The server. `root` is the one directory `scan_files` checks files below,
+/// and the default `root` of the devfacts tools; it must exist.
+pub fn server(root: &Path) -> std::io::Result<Server> {
+    let root = std::fs::canonicalize(root)?;
+    if !root.is_dir() {
+        return Err(std::io::Error::other("the root is not a directory"));
+    }
+    let mut server = Server::new("proofkit", crate::VERSION).title("proofkit").instructions(&instructions());
+    for tool in tools(&root) {
+        server = server.tool(tool);
+    }
+    Ok(server)
+}
+
+// ---- arguments ---------------------------------------------------------------
+
+fn text<'a>(args: &'a Json, key: &str) -> &'a str {
+    json::get(args, key).and_then(json::as_str).unwrap_or("")
+}
+
+fn flag(args: &Json, key: &str) -> bool {
+    json::get(args, key).and_then(json::as_bool).unwrap_or(false)
+}
+
+fn texts(args: &Json, key: &str) -> Vec<String> {
+    json::get(args, key).and_then(json::as_array).map(|items| items.iter().filter_map(json::as_str).map(str::to_string).collect()).unwrap_or_default()
+}
+
+/// `"a","b"`: names as the items of a JSON array.
+fn quoted<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    names.map(|name| format!("\"{name}\"")).collect::<Vec<_>>().join(",")
+}
+
+fn plural(count: usize, word: &str) -> String {
+    if count == 1 { format!("1 {word}") } else { format!("{count} {word}s") }
+}
+
+/// `3 high, 1 medium` for counts by severity (low, medium, high).
+fn by_severity(counts: [usize; 3]) -> String {
+    let parts: Vec<String> = [(2, "high"), (1, "medium"), (0, "low")].iter().filter(|(index, _)| counts[*index] > 0).map(|(index, name)| format!("{} {name}", counts[*index])).collect();
+    parts.join(", ")
+}
+
+const SEVERITY_SCHEMA: &str = r#"{"type":"string","enum":["low","medium","high"]}"#;
+
+// ---- check_value -------------------------------------------------------------
+
+fn check_value() -> Tool {
+    let input = format!(
+        r#"{{"type":"object","properties":{{
+            "kind":{{"type":"string","enum":[{kinds}],"description":"What the value is. url: an absolute URL. ip: a host string that may be an IP address. domain: a host name with non-ASCII or unusual characters. query: a query string, without the '?'. cookie: the value of a Cookie request header. content-type: the value of a Content-Type header. data-url: a data: URL. base64, hex, percent: encoded text. int, float: a number as text. json: a JSON document. image: a container image reference. version: a version string."}},
+            "value":{{"type":"string","maxLength":{MAX_VALUE_CHARS},"description":"The value exactly as the program receives it: no quotes around it, no shell escaping."}}
+        }},"required":["kind","value"],"additionalProperties":false}}"#,
+        kinds = quoted(check::KINDS.iter().map(|kind| kind.name)),
+    );
+    let output = format!(
+        r#"{{"type":"object","properties":{{
+            "kind":{{"type":"string"}},
+            "ok":{{"type":"boolean","description":"false when readers disagree, the input is rejected, or a finding is medium or high"}},
+            "verdict":{{"type":"string","enum":["consistent","divergent","rejected"]}},
+            "summary":{{"type":"string"}},
+            "findings":{{"type":"array","items":{{"type":"object","properties":{{"rule":{{"type":"string"}},"severity":{SEVERITY_SCHEMA},"message":{{"type":"string"}},"detail":{{"type":"string","description":"what the rule means and what to do"}}}},"required":["rule","severity","message"]}}}},
+            "readings":{{"type":"array","description":"what each reader makes of the value, when the check models readers one by one","items":{{"type":"object","properties":{{"reader":{{"type":"string"}},"result":{{"type":"string"}}}},"required":["reader","result"]}}}},
+            "canonical":{{"type":["string","null"],"description":"a spelling every reader agrees on, when there is one"}}
+        }},"required":["kind","ok","verdict","summary","findings","readings","canonical"]}}"#
+    );
+    Tool::new(
+        "check_value",
+        "Check how parsers read a value",
+        "How real parsers read one value, and whether they disagree. Call this instead of reasoning from memory when code validates a value with one parser and uses it with another: an allow-list for URLs or hosts (SSRF, open redirect), a signature or token check over base64 or hex, a numeric limit, cookies or a Content-Type header behind a proxy, JSON passed between services, an image reference or a version compared across tools. \
+         Returns what each reader reads, findings with rule ids and what they mean, and the spelling every reader agrees on when there is one. \
+         verdict: consistent (the readers agree), divergent (they read different things, or some accept what others reject), rejected (not valid input of this kind).",
+        &input,
+        |args| {
+            let (kind, value) = (text(args, "kind"), text(args, "value"));
+            let report = match check::check(kind, value.as_bytes()) {
+                Ok(report) => report,
+                Err(message) => return ToolResult::error(message),
+            };
+            let ok = !report.fails(Severity::Medium);
+            let mut summary = format!("{}: {}", report.verdict.label(), report.summary);
+            if !report.findings.is_empty() {
+                let listed: Vec<String> = report.findings.iter().take(6).map(|f| format!("{} ({})", f.rule, f.severity.as_str())).collect();
+                let more = if report.findings.len() > listed.len() { ", ..." } else { "" };
+                summary.push_str(&format!(" Findings: {}{more}.", listed.join(", ")));
+            }
+            if let (Some(canonical), true) = (&report.canonical, report.verdict != Verdict::Rejected) {
+                summary.push_str(&format!(" Canonical form: {}", visible(canonical, 200)));
+            }
+            let mut pairs = vec![("kind".to_string(), json::s(kind)), ("ok".to_string(), Json::Bool(ok))];
+            if let Json::Object(rest) = report.to_json() {
+                pairs.extend(rest.into_iter().filter(|(key, _)| key != "kind" && key != "input"));
+            }
+            ToolResult::ok(summary, Json::Object(pairs))
+        },
+    )
+    .output_schema(&output)
+    .read_only()
+    .idempotent()
+}
+
+// ---- scan_files, scan_text ---------------------------------------------------
+
+const SEVERITIES: &str = "Severity: high = readers accept the file and read different things from it; medium = some readers reject what others accept, or the file could not be compared (a rule that ends in not-checked); low = a note, nothing reads the file two ways.";
+
+fn finding_json(found: &Finding) -> Json {
+    let mut pairs = Vec::new();
+    if let Some(line) = found.line {
+        pairs.push(("line", json::n(line)));
+    }
+    pairs.extend([("severity", json::s(found.severity.as_str())), ("rule", json::s(found.rule.as_str())), ("message", json::s(found.message.as_str()))]);
+    json::obj(pairs)
+}
+
+fn finding_schema() -> String {
+    format!(r#"{{"type":"object","properties":{{"line":{{"type":"integer"}},"severity":{SEVERITY_SCHEMA},"rule":{{"type":"string"}},"message":{{"type":"string"}}}},"required":["severity","rule","message"]}}"#)
+}
+
+fn counted_schema() -> String {
+    format!(r#"{{"type":"array","items":{{"type":"object","properties":{{"rule":{{"type":"string"}},"severity":{SEVERITY_SCHEMA},"count":{{"type":"integer"}}}},"required":["rule","severity","count"]}}}}"#)
+}
+
+fn counted(groups: &[(String, Severity, usize)]) -> Json {
+    json::arr(groups.iter().map(|(rule, severity, count)| json::obj(vec![("rule", json::s(rule.as_str())), ("severity", json::s(severity.as_str())), ("count", json::n(*count))])).collect())
+}
+
+/// `path` as a path below `root`, with `/` between its parts (`.` for the
+/// root itself). `Err` is what to tell the caller.
+fn below(root: &Path, path: &str) -> Result<String, String> {
+    let shown = visible(path, 200);
+    if path.is_empty() || path.contains('\0') {
+        return Err("a path is empty; pass \".\" for the whole root".to_string());
+    }
+    let joined = if Path::new(path).is_absolute() { PathBuf::from(path) } else { root.join(path) };
+    let canonical = std::fs::canonicalize(&joined).map_err(|error| format!("{shown}: {error} (paths are relative to the root, {})", visible(&root.to_string_lossy(), 300)))?;
+    let inside = canonical.strip_prefix(root).map_err(|_| format!("{shown} is outside the root, {}; this server reads only below the directory it was started for ('proofkit mcp --root DIR' sets it)", visible(&root.to_string_lossy(), 300)))?;
+    let parts: Vec<String> = inside.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect();
+    Ok(if parts.is_empty() { ".".to_string() } else { parts.join("/") })
+}
+
+/// A rule id of `scan`, or the start of one and `*`.
+fn rule_pattern(pattern: &str) -> bool {
+    let of_a_kind = pattern.split_once('/').is_some_and(|(kind, _)| scan::find(kind).is_some());
+    of_a_kind && (pattern.ends_with('*') || scan::explain(pattern).is_some())
+}
+
+fn scan_files(root: PathBuf) -> Tool {
+    let kinds = quoted(scan::FILE_KINDS.iter().map(|kind| kind.name));
+    let input = format!(
+        r#"{{"type":"object","properties":{{
+            "paths":{{"type":"array","items":{{"type":"string"}},"maxItems":100,"description":"Files and directories, relative to the root. Default: the whole root. A file that is named is checked even when git ignores it."}},
+            "only":{{"type":"array","items":{{"type":"string","enum":[{kinds}]}},"description":"Check only these file kinds."}},
+            "exclude":{{"type":"array","items":{{"type":"string"}},"maxItems":100,"description":"Leave out what these patterns match. The syntax is .gitignore's, anchored at each directory in paths."}},
+            "disable":{{"type":"array","items":{{"type":"string"}},"maxItems":100,"description":"Leave out the findings of these rules: a rule id, or kind/* for every rule of a kind (csv/*)."}},
+            "notes":{{"type":"boolean","description":"Also list low-severity notes. Default false."}},
+            "limit":{{"type":"integer","minimum":1,"maximum":1000,"description":"List at most this many findings, the most severe first. Default {DEFAULT_LIMIT}. The counts always cover every finding."}}
+        }},"additionalProperties":false}}"#
+    );
+    let output = format!(
+        r#"{{"type":"object","properties":{{
+            "ok":{{"type":"boolean","description":"true when the run is complete and no finding is medium or high"}},
+            "complete":{{"type":"boolean","description":"false when files that should have been checked were not: see not_checked and errors"}},
+            "checked":{{"type":"integer","description":"files read and checked"}},
+            "counts":{{"type":"object","description":"every finding by severity, listed or not","properties":{{"high":{{"type":"integer"}},"medium":{{"type":"integer"}},"low":{{"type":"integer"}}}},"required":["high","medium","low"]}},
+            "files":{{"type":"array","description":"the files with listed findings","items":{{"type":"object","properties":{{"path":{{"type":"string"}},"kind":{{"type":"string"}},"findings":{{"type":"array","items":{finding}}}}},"required":["path","kind","findings"]}}}},
+            "not_listed":{counted},
+            "skipped":{{"type":"array","description":"files left alone because of their size","items":{{"type":"object","properties":{{"path":{{"type":"string"}},"kind":{{"type":"string"}},"why":{{"type":"string"}}}},"required":["path","kind","why"]}}}},
+            "unrecognized":{{"type":"array","description":"files named in paths whose name is no file kind of scan","items":{{"type":"string"}}}},
+            "not_checked":{{"type":"integer","description":"files not reached before the limit of one call"}},
+            "errors":{{"type":"array","items":{{"type":"object","properties":{{"path":{{"type":"string"}},"error":{{"type":"string"}}}},"required":["path","error"]}}}},
+            "warnings":{{"type":"array","items":{{"type":"string"}}}}
+        }},"required":["ok","complete","checked","counts","files"]}}"#,
+        finding = finding_schema(),
+        counted = counted_schema(),
+    );
+    let description = format!(
+        "Check files of the project for content that the programs reading them read differently: Dockerfile (docker build against Dockerfile scanners), .env (six loaders), Terraform (terraform against the parsers of IaC scanners), TOML, JSON, CSV and git config (.gitmodules, .gitconfig). \
+         Call it before committing a change to such a file, when reviewing a repository or a pull request, or when a setting behaves differently in two tools. \
+         A directory is walked as git sees it: committed files, plus files that .gitignore does not leave out. \
+         Returns findings with path, line, rule and severity. {SEVERITIES} \
+         Values from .env, CSV and JSON files are never part of a finding. Paths are relative to the root the server was started for; a path outside it is refused."
+    );
+    Tool::new("scan_files", "Scan project files", &description, &input, move |args| scan_files_call(&root, args)).output_schema(&output).read_only().idempotent()
+}
+
+fn scan_files_call(root: &Path, args: &Json) -> ToolResult {
+    let mut paths = texts(args, "paths");
+    if paths.is_empty() {
+        paths.push(".".to_string());
+    }
+    let mut roots: Vec<String> = Vec::new();
+    for path in &paths {
+        match below(root, path) {
+            Ok(inside) => roots.push(inside),
+            Err(message) => return ToolResult::error(message),
+        }
+    }
+    let disable = texts(args, "disable");
+    if let Some(pattern) = disable.iter().find(|pattern| !rule_pattern(pattern)) {
+        return ToolResult::error(format!("disable: '{}' is not a rule of scan_files; pass a rule id from a finding, or kind/* (csv/*) for every rule of a kind", visible(pattern, 100)));
+    }
+    let only = texts(args, "only");
+    let exclude = texts(args, "exclude");
+    let least = if flag(args, "notes") { Severity::Low } else { Severity::Medium };
+    let limit = json::get(args, "limit").and_then(|limit| match limit {
+        Json::Number(number) => Some(*number as usize),
+        _ => None,
+    });
+    let limit = limit.unwrap_or(DEFAULT_LIMIT);
+
+    let named: Vec<&str> = roots.iter().map(String::as_str).collect();
+    let found = walk::collect(&named, walk::Options { honor_ignore: true, exclude: &exclude, base: Some(root) });
+    let mut errors: Vec<(String, String)> = found.errors.iter().map(|(path, error)| (path.clone(), error.to_string())).collect();
+    let mut reports: Vec<scan::FileReport> = Vec::new();
+    let mut skipped: Vec<scan::Skipped> = Vec::new();
+    let mut unrecognized: Vec<String> = Vec::new();
+    let (mut bytes, mut not_checked) = (0u64, 0usize);
+    for file in &found.files {
+        let Some(kind) = scan::detect(&file.shown) else {
+            if file.named {
+                unrecognized.push(file.shown.clone());
+            }
+            continue;
+        };
+        if !only.is_empty() && !only.iter().any(|name| name == kind.name) {
+            continue;
+        }
+        if reports.len() >= MAX_FILES || bytes > MAX_BYTES {
+            not_checked += 1;
+            continue;
+        }
+        // No way around the limits here: a file over them is said so.
+        match scan::read(&file.path, &file.shown, file.size, kind, Some(""), false) {
+            Err(error) => errors.push((file.shown.clone(), error.to_string())),
+            Ok(scan::Outcome::Skipped(file)) => skipped.push(file),
+            Ok(scan::Outcome::Checked(mut report)) => {
+                bytes += file.size.min(scan::MAX_BYTES);
+                report.disable(&disable);
+                reports.push(report);
+            }
+        }
+    }
+
+    // Every finding counts; the most severe are listed, in file order.
+    let mut counts = [0usize; 3];
+    let mut order: Vec<(Severity, usize, usize)> = Vec::new();
+    for (file, report) in reports.iter().enumerate() {
+        for (index, found) in report.findings.iter().enumerate() {
+            counts[found.severity as usize] += 1;
+            if found.severity >= least {
+                order.push((found.severity, file, index));
+            }
+        }
+        for (_, severity, count) in &report.omitted {
+            counts[*severity as usize] += count;
+        }
+    }
+    order.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    let cut: Vec<(Severity, usize, usize)> = order.split_off(order.len().min(limit));
+    order.sort_by(|a, b| a.1.cmp(&b.1).then(a.2.cmp(&b.2)));
+    let mut files: Vec<Json> = Vec::new();
+    let mut listed = order.iter().peekable();
+    while let Some(&&(_, file, _)) = listed.peek() {
+        let mut findings = Vec::new();
+        while let Some(&&(_, _, index)) = listed.peek().filter(|next| next.1 == file) {
+            findings.push(finding_json(&reports[file].findings[index]));
+            listed.next();
+        }
+        files.push(json::obj(vec![("path", json::s(reports[file].path.as_str())), ("kind", json::s(reports[file].kind)), ("findings", json::arr(findings))]));
+    }
+    // What the list leaves out at this level: beyond the limit, and beyond a
+    // hundred of one rule in one file.
+    let mut not_listed: Vec<(String, Severity, usize)> = Vec::new();
+    let mut leave_out = |rule: &str, severity: Severity, count: usize| match not_listed.iter_mut().find(|(r, s, _)| r == rule && *s == severity) {
+        Some(group) => group.2 += count,
+        None => not_listed.push((rule.to_string(), severity, count)),
+    };
+    for (severity, file, index) in &cut {
+        leave_out(&reports[*file].findings[*index].rule, *severity, 1);
+    }
+    for report in &reports {
+        for (rule, severity, count) in report.omitted.iter().filter(|(_, severity, _)| *severity >= least) {
+            leave_out(rule, *severity, *count);
+        }
+    }
+    not_listed.sort_by(|a, b| b.1.cmp(&a.1).then(b.2.cmp(&a.2)).then(a.0.cmp(&b.0)));
+
+    // A data file that is left alone for its size is listed and does not
+    // fail the run, as on the command line.
+    let complete = not_checked == 0 && errors.is_empty();
+    let ok = complete && counts[Severity::Medium as usize] == 0 && counts[Severity::High as usize] == 0;
+    let failing = counts[Severity::Medium as usize] + counts[Severity::High as usize];
+    let mut summary = if reports.is_empty() && skipped.is_empty() && unrecognized.is_empty() && errors.is_empty() {
+        "No files to check: scan_files reads Dockerfile, .env, *.tf, *.toml, *.json, *.csv and git config files.".to_string()
+    } else if failing == 0 {
+        format!("{} checked: no findings.", plural(reports.len(), "file"))
+    } else {
+        let with = reports.iter().filter(|report| report.findings.iter().any(|f| f.severity >= Severity::Medium)).count();
+        format!("{} in {} of {} checked: {}.", plural(failing, "finding"), with, plural(reports.len(), "file"), by_severity([0, counts[1], counts[2]]))
+    };
+    if counts[0] > 0 {
+        summary.push_str(&format!(" {}{}.", plural(counts[0], "note"), if least == Severity::Low { "" } else { " not listed (notes: true lists them)" }));
+    }
+    let unlisted: usize = not_listed.iter().map(|(_, _, count)| count).sum();
+    if unlisted > 0 {
+        summary.push_str(&format!(" {} not listed (see not_listed; narrow paths or only, or raise limit).", plural(unlisted, "finding")));
+    }
+    if not_checked > 0 {
+        summary.push_str(&format!(" INCOMPLETE: {} not reached, one call checks at most {MAX_FILES} files or {} MiB; narrow paths or only.", plural(not_checked, "file"), MAX_BYTES >> 20));
+    }
+    if !skipped.is_empty() {
+        summary.push_str(&format!(" {} left alone (see skipped).", plural(skipped.len(), "file")));
+    }
+    if !unrecognized.is_empty() {
+        summary.push_str(&format!(" {} of no known kind (see unrecognized; scan_text reads text as a kind you name).", plural(unrecognized.len(), "file")));
+    }
+    if !errors.is_empty() {
+        summary.push_str(&format!(" {} not read (see errors).", plural(errors.len(), "path")));
+    }
+
+    let mut pairs = vec![
+        ("ok", Json::Bool(ok)),
+        ("complete", Json::Bool(complete)),
+        ("checked", json::n(reports.len())),
+        ("counts", json::obj(vec![("high", json::n(counts[2])), ("medium", json::n(counts[1])), ("low", json::n(counts[0]))])),
+        ("files", json::arr(files)),
+    ];
+    if !not_listed.is_empty() {
+        pairs.push(("not_listed", counted(&not_listed)));
+    }
+    if !skipped.is_empty() {
+        let items = skipped.iter().map(|file| json::obj(vec![("path", json::s(file.path.as_str())), ("kind", json::s(file.kind)), ("why", json::s(file.why.as_str()))]));
+        pairs.push(("skipped", json::arr(items.collect())));
+    }
+    if !unrecognized.is_empty() {
+        pairs.push(("unrecognized", json::arr(unrecognized.iter().map(|path| json::s(path.as_str())).collect())));
+    }
+    if not_checked > 0 {
+        pairs.push(("not_checked", json::n(not_checked)));
+    }
+    if !errors.is_empty() {
+        let items = errors.iter().map(|(path, error)| json::obj(vec![("path", json::s(visible(path, 300))), ("error", json::s(visible(error, 300)))]));
+        pairs.push(("errors", json::arr(items.collect())));
+    }
+    if !found.warnings.is_empty() {
+        pairs.push(("warnings", json::arr(found.warnings.iter().map(|warning| json::s(visible(warning, 400))).collect())));
+    }
+    ToolResult::ok(summary, json::obj(pairs))
+}
+
+fn scan_text() -> Tool {
+    let kinds = quoted(scan::FILE_KINDS.iter().map(|kind| kind.name));
+    let input = format!(
+        r#"{{"type":"object","properties":{{
+            "kind":{{"type":"string","enum":[{kinds}],"description":"How to read the text. dockerfile: a Dockerfile or Containerfile. env: a .env file. terraform: Terraform or other HCL (.tf, .tfvars, .hcl). toml, json, csv: that format. gitconfig: a git config file (.gitmodules, .gitconfig)."}},
+            "content":{{"type":"string","maxLength":{MAX_CONTENT_CHARS},"description":"The whole text of the file, with its line breaks as they are."}},
+            "show_values":{{"type":"boolean","description":"Let findings quote values from the text (a .env value, a CSV cell) where they otherwise give lengths. Default false."}}
+        }},"required":["kind","content"],"additionalProperties":false}}"#
+    );
+    let output = format!(
+        r#"{{"type":"object","properties":{{
+            "kind":{{"type":"string"}},
+            "ok":{{"type":"boolean","description":"false when a finding is medium or high"}},
+            "counts":{{"type":"object","properties":{{"high":{{"type":"integer"}},"medium":{{"type":"integer"}},"low":{{"type":"integer"}}}},"required":["high","medium","low"]}},
+            "findings":{{"type":"array","description":"in the order of the lines; at most a hundred of one rule","items":{finding}}},
+            "not_listed":{counted}
+        }},"required":["kind","ok","counts","findings"]}}"#,
+        finding = finding_schema(),
+        counted = counted_schema(),
+    );
+    let description = format!(
+        "Check the text of one file without reading the disk: content you are about to write or have just changed, a file from a diff, a file on another system. The same checks as scan_files: lines that the programs reading the file read differently, with line, rule and severity. \
+         {SEVERITIES} Low-severity notes are included."
+    );
+    Tool::new("scan_text", "Check the text of a file", &description, &input, |args| {
+        let Some(kind) = scan::find(text(args, "kind")) else {
+            return ToolResult::error("kind: not a file kind");
+        };
+        let content = text(args, "content").as_bytes();
+        if let Some(why) = kind.too_much(content) {
+            return ToolResult::error(format!("not checked: the text has {why}, and one call compares the tables of eight readers; check a part of it"));
+        }
+        let report = scan::FileReport::new("text", kind, content, flag(args, "show_values"));
+        let mut counts = [0usize; 3];
+        for found in &report.findings {
+            counts[found.severity as usize] += 1;
+        }
+        for (_, severity, count) in &report.omitted {
+            counts[*severity as usize] += count;
+        }
+        let total: usize = counts.iter().sum();
+        let summary = if total == 0 {
+            format!("No findings: the readers of a {} file read this text alike ({}).", kind.name, kind.readers)
+        } else {
+            format!("{}: {}.", plural(total, "finding"), by_severity(counts))
+        };
+        let mut pairs = vec![
+            ("kind", json::s(kind.name)),
+            ("ok", Json::Bool(!report.fails(Severity::Medium))),
+            ("counts", json::obj(vec![("high", json::n(counts[2])), ("medium", json::n(counts[1])), ("low", json::n(counts[0]))])),
+            ("findings", json::arr(report.findings.iter().map(finding_json).collect())),
+        ];
+        if !report.omitted.is_empty() {
+            pairs.push(("not_listed", counted(&report.omitted)));
+        }
+        ToolResult::ok(summary, json::obj(pairs))
+    })
+    .output_schema(&output)
+    .read_only()
+    .idempotent()
+}
+
+// ---- canonical_form, explain_rule ----------------------------------------------
+
+fn canonical_form() -> Tool {
+    let input = format!(
+        r#"{{"type":"object","properties":{{
+            "form":{{"type":"string","enum":[{forms}],"description":"json: RFC 8785 JSON Canonicalization Scheme. url: WHATWG serialization, as a browser's location.href. ip: RFC 5952 text for IPv6, strict dotted quad for IPv4. cidr: address/prefix with the address in canonical text. image: a container image reference as distribution resolves it."}},
+            "text":{{"type":"string","maxLength":{MAX_VALUE_CHARS},"description":"The value to rewrite."}}
+        }},"required":["form","text"],"additionalProperties":false}}"#,
+        forms = quoted(canon::FORMS.iter().map(|form| form.name)),
+    );
+    Tool::new(
+        "canonical_form",
+        "Canonical spelling of a value",
+        "The one spelling of a value that every reader agrees on. Use it before comparing, signing, hashing, caching or de-duplicating values that can be written in more than one way (two URLs, two IP addresses, two JSON documents, two image references), instead of normalising by hand. Fails with the reason when the text has no canonical form.",
+        &input,
+        |args| {
+            let (form, value) = (text(args, "form"), text(args, "text"));
+            match canon::canonicalize(form, value) {
+                Ok(canonical) => {
+                    let summary = if canonical == value { format!("Already canonical: {}", visible(&canonical, 300)) } else { format!("Canonical {form}: {}", visible(&canonical, 300)) };
+                    ToolResult::ok(summary, json::obj(vec![("form", json::s(form)), ("canonical", json::s(canonical.as_str())), ("changed", Json::Bool(canonical != value))]))
+                }
+                Err(message) => ToolResult::error(format!("{form}: no canonical form: {message}")),
+            }
+        },
+    )
+    .output_schema(r#"{"type":"object","properties":{"form":{"type":"string"},"canonical":{"type":"string"},"changed":{"type":"boolean","description":"false when the text was already canonical"}},"required":["form","canonical","changed"]}"#)
+    .read_only()
+    .idempotent()
+}
+
+fn explain_rule() -> Tool {
+    let output = format!(
+        r#"{{"type":"object","properties":{{"rules":{{"type":"array","items":{{"type":"object","properties":{{"rule":{{"type":"string"}},"severity":{SEVERITY_SCHEMA},"title":{{"type":"string"}},"detail":{{"type":"string"}}}},"required":["rule","title","detail"]}}}}}},"required":["rules"]}}"#
+    );
+    Tool::new(
+        "explain_rule",
+        "Explain a rule",
+        "What a rule id from a finding means: who reads the input how, and why that matters. Pass the id (url/host-mismatch, env/unquoted-hash), or kind/* to list every rule of a kind (cookie/*, dockerfile/*). A file rule has no severity of its own: it has the severity of the finding it is reported with.",
+        r#"{"type":"object","properties":{"rule":{"type":"string","maxLength":200,"description":"A rule id, or kind/* for every rule of a kind."}},"required":["rule"],"additionalProperties":false}"#,
+        |args| {
+            let id = text(args, "rule");
+            let rules: Vec<scan::Explanation> = match id.strip_suffix("/*") {
+                Some(kind) => scan::all_rules().into_iter().filter(|rule| rule.id.split('/').next() == Some(kind)).collect(),
+                None => scan::explain(id).into_iter().collect(),
+            };
+            if rules.is_empty() {
+                let kind = id.split('/').next().unwrap_or("");
+                let nearby: Vec<String> = scan::all_rules().into_iter().filter(|rule| rule.id.split('/').next() == Some(kind)).map(|rule| rule.id).collect();
+                let hint = if nearby.is_empty() {
+                    let mut kinds: Vec<&str> = check::KINDS.iter().map(|kind| kind.name).chain(scan::FILE_KINDS.iter().map(|kind| kind.name)).collect();
+                    kinds.sort_unstable();
+                    kinds.dedup();
+                    format!("a rule id is kind/name, and the kinds are {}; kind/* lists the rules of one", kinds.join(", "))
+                } else {
+                    format!("the rules of {kind}: {}", nearby.join(", "))
+                };
+                return ToolResult::error(format!("no rule '{}' ({hint})", visible(id, 100)));
+            }
+            let summary = match rules.as_slice() {
+                [rule] => format!("{}: {}", rule.id, rule.title),
+                _ => format!("{} of {}.", plural(rules.len(), "rule"), id.trim_end_matches("/*")),
+            };
+            ToolResult::ok(summary, json::obj(vec![("rules", json::arr(rules.iter().map(scan::Explanation::to_json).collect()))]))
+        },
+    )
+    .output_schema(&output)
+    .read_only()
+    .idempotent()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call(server: &Server, tool: &str, arguments: &str) -> ToolResult {
+        server.call(tool, &json::parse(arguments).expect("the test's arguments are JSON")).expect("the tool exists")
+    }
+
+    fn here() -> Server {
+        server(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap()
+    }
+
+    #[test]
+    fn the_tools_are_the_documented_five_and_read_only() {
+        let server = here();
+        let names: Vec<&str> = server.tools().iter().map(|tool| tool.name.as_str()).collect();
+        assert_eq!(names[..5], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
+        // Then every devfacts tool, as devfacts registers it; each declares its own hints.
+        let devfacts: Vec<String> = devfacts::tools::all().into_iter().map(|tool| tool.name).collect();
+        assert_eq!(names[5..], devfacts);
+        for tool in &server.tools()[..5] {
+            assert!(tool.annotations.read_only && tool.annotations.idempotent && !tool.annotations.destructive && !tool.annotations.open_world, "{}", tool.name);
+            assert!(tool.output_schema.is_some(), "{}", tool.name);
+            assert!(tool.description.len() < 1500, "{}: a description is read on every turn", tool.name);
+        }
+    }
+
+    #[test]
+    fn a_value_check_is_the_command_lines() {
+        let server = here();
+        let result = call(&server, "check_value", r#"{"kind":"url","value":"http://127.0.0.1:80\\@example.com/"}"#);
+        assert!(!result.is_error);
+        assert_eq!(result.summary, "DIVERGENT: Parsers do not agree on where this URL points. Findings: url/host-mismatch (high), url/backend-rejects (medium).");
+        let structured = result.structured.unwrap();
+        assert_eq!(json::get(&structured, "ok"), Some(&Json::Bool(false)));
+        assert_eq!(json::get(&structured, "verdict").and_then(json::as_str), Some("divergent"));
+        // Every member of the command line's report but the echo of the input.
+        let report = check::check("url", b"http://127.0.0.1:80\\@example.com/").unwrap().to_json();
+        for key in ["summary", "findings", "readings", "canonical"] {
+            assert_eq!(json::get(&structured, key), json::get(&report, key), "{key}");
+        }
+        assert_eq!(json::get(&structured, "input"), None);
+
+        let agreed = call(&server, "check_value", r#"{"kind":"url","value":"HTTPS://Example.COM:443/a"}"#);
+        assert_eq!(agreed.summary, "OK: Browsers and the server-side parsers extract the same host and port. Canonical form: https://example.com/a");
+        assert_eq!(json::get(agreed.structured.as_ref().unwrap(), "ok"), Some(&Json::Bool(true)));
+    }
+
+    #[test]
+    fn arguments_outside_the_schema_come_back_as_something_to_fix() {
+        let server = here();
+        for (tool, arguments, says) in [
+            ("check_value", r#"{"kind":"uri","value":"x"}"#, "$.kind"),
+            ("check_value", r#"{"kind":"url"}"#, "value"),
+            ("check_value", r#"{"kind":"url","value":"x","strict":true}"#, "strict"),
+            ("scan_text", r#"{"kind":"yaml","content":""}"#, "$.kind"),
+            ("scan_files", r#"{"paths":"."}"#, "$.paths"),
+            ("scan_files", r#"{"limit":0}"#, "$.limit"),
+            ("scan_files", r#"{"show_values":true}"#, "show_values"),
+            ("canonical_form", r#"{"form":"yaml","text":"a"}"#, "$.form"),
+        ] {
+            let result = call(&server, tool, arguments);
+            assert!(result.is_error && result.summary.contains(says), "{tool} {arguments}: {}", result.summary);
+        }
+    }
+
+    #[test]
+    fn text_is_checked_without_the_disk() {
+        let server = here();
+        let result = call(&server, "scan_text", r#"{"kind":"env","content":"DB_PASS=p@ss#word\nA=1\n"}"#);
+        assert_eq!(result.summary, "1 finding: 1 high.");
+        let structured = json::to_string(result.structured.as_ref().unwrap());
+        assert_eq!(
+            structured,
+            r#"{"kind":"env","ok":false,"counts":{"high":1,"medium":0,"low":0},"findings":[{"line":1,"severity":"high","rule":"env/unquoted-hash","message":"DB_PASS: python, godotenv, compose, dotenvy read 9 characters; npm, node read 4 characters"}]}"#
+        );
+        let shown = call(&server, "scan_text", r#"{"kind":"env","content":"DB_PASS=p@ss#word\n","show_values":true}"#);
+        assert!(json::to_string(shown.structured.as_ref().unwrap()).contains(r#"DB_PASS is \"p@ss#word\" for python"#));
+        let clean = call(&server, "scan_text", r#"{"kind":"toml","content":"a = 1\n"}"#);
+        assert!(clean.summary.starts_with("No findings: the readers of a toml file read this text alike (TOML 1.0 and 1.1 against 14 recorded parsers"), "{}", clean.summary);
+        assert_eq!(json::get(clean.structured.as_ref().unwrap(), "ok"), Some(&Json::Bool(true)));
+        // What one call cannot take in is an error, not a clean result.
+        let cells = format!(r#"{{"kind":"csv","content":"{}"}}"#, "a\\n".repeat(scan::CSV_MAX_CELLS + 1));
+        let refused = call(&server, "scan_text", &cells);
+        assert!(refused.is_error && refused.summary.starts_with("not checked: the text has more than 250,000 cells"), "{}", refused.summary);
+    }
+
+    #[test]
+    fn canonical_forms_and_rules() {
+        let server = here();
+        let result = call(&server, "canonical_form", r#"{"form":"url","text":"HTTP://EXAMPLE.com:80/a/../b"}"#);
+        assert_eq!(result.summary, "Canonical url: http://example.com/b");
+        assert_eq!(json::to_string(result.structured.as_ref().unwrap()), r#"{"form":"url","canonical":"http://example.com/b","changed":true}"#);
+        assert_eq!(call(&server, "canonical_form", r#"{"form":"ip","text":"::1"}"#).summary, "Already canonical: ::1");
+        let refused = call(&server, "canonical_form", r#"{"form":"ip","text":"0177.0.0.1"}"#);
+        assert!(refused.is_error && refused.summary.starts_with("ip: no canonical form: "), "{}", refused.summary);
+
+        let one = call(&server, "explain_rule", r#"{"rule":"url/host-mismatch"}"#);
+        assert!(one.summary.starts_with("url/host-mismatch: "), "{}", one.summary);
+        let rules = json::get(one.structured.as_ref().unwrap(), "rules").and_then(json::as_array).unwrap().to_vec();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(json::get(&rules[0], "severity").and_then(json::as_str), Some("high"));
+        let kind = call(&server, "explain_rule", r#"{"rule":"env/*"}"#);
+        let listed = json::get(kind.structured.as_ref().unwrap(), "rules").and_then(json::as_array).unwrap().len();
+        assert!(listed > 10 && kind.summary == format!("{listed} rules of env."), "{}", kind.summary);
+        let unknown = call(&server, "explain_rule", r#"{"rule":"url/nope"}"#);
+        assert!(unknown.is_error && unknown.summary.starts_with("no rule 'url/nope' (the rules of url: url/"), "{}", unknown.summary);
+        let nowhere = call(&server, "explain_rule", r#"{"rule":"nope"}"#);
+        assert!(nowhere.is_error && nowhere.summary.contains("the kinds are base64, content-type, cookie, csv, "), "{}", nowhere.summary);
+    }
+}
