@@ -218,7 +218,9 @@ By default it shows three kinds of findings:
   git 2.52.0; git-lfs filters without git-lfs stop `git add` and
   `checkout`), unless `GIT_EDITOR` or the like takes precedence;
 - what git silently ignores: a misspelt key, with the key it most likely
-  means; an `includeIf` that can never apply, such as
+  means; a key in a file git does not read it from (`safe.directory` in a
+  repository's config, `core.worktree` in `~/.gitconfig` or an included
+  file, `trace2.*` anywhere but the system and global config); an `includeIf` that can never apply, such as
   `onbranch:refs/heads/main`; an alias named after a git command, or after
   a `git-NAME` program in git's exec path or on `PATH`, which git runs
   instead; a color it drops; an `http.<url>` section it cannot parse, with

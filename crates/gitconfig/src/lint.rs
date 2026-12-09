@@ -226,6 +226,17 @@ pub enum Hazard {
     /// `fsck.<msg-id>` and others that git 2.44 fixed
     /// (research/gitconfig/valueless).
     ValuelessCrash,
+    /// Reported by the CLI's `doctor`, which knows which file is which: a
+    /// key in a file git does not read it from (see [`scoped_key`]), so it
+    /// has no effect. git reads `safe.directory`, `safe.bareRepository`,
+    /// `uploadpack.packObjectsHook` and `init.templateDir` only from the
+    /// system and global config and the command line (a repository cannot
+    /// vouch for itself), `trace2.*` only from the system and global
+    /// config, and `core.bare`, `core.worktree`,
+    /// `core.repositoryFormatVersion` and `extensions.*` only from the
+    /// repository's own `config` (the first two also from
+    /// `config.worktree`), never from a file it includes.
+    WrongScope,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -251,7 +262,9 @@ impl Hazard {
             BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort
             | OptionalPath | MissingPath | MissingCommand | ValuelessCrash => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
-            | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath => Severity::Silent,
+            | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope => {
+                Severity::Silent
+            }
             PlaintextPassword => Severity::Secret,
             _ => Severity::Portability,
         }
@@ -326,6 +339,7 @@ impl Hazard {
             IgnoredPath => "names a path that does not exist: git ignores the setting",
             MissingCommand => "names a command that is not installed: git dies when it runs it",
             ValuelessCrash => "no '=' at a key git crashes on: commands that read it segfault",
+            WrongScope => "git does not read this key from this file: it has no effect here",
         }
     }
 }
@@ -737,6 +751,197 @@ pub fn valueless_crash(key: &[u8]) -> Option<&'static ValuelessCrash> {
     buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
     buf[sec.len() + 3..].copy_from_slice(name);
     find(buf)
+}
+
+/// One of the places a setting can come from, as research/gitconfig/scopes
+/// tells them apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Place {
+    /// `/etc/gitconfig` or `$GIT_CONFIG_SYSTEM`.
+    System,
+    /// A file the system config includes.
+    SystemInclude,
+    /// `~/.gitconfig`, `~/.config/git/config` or `$GIT_CONFIG_GLOBAL`.
+    Global,
+    /// A file the global config includes.
+    GlobalInclude,
+    /// The repository's `config`.
+    Local,
+    /// A file the repository's `config` includes.
+    LocalInclude,
+    /// A worktree's `config.worktree`.
+    Worktree,
+    /// A file `config.worktree` includes.
+    WorktreeInclude,
+    /// `git -c`.
+    CommandLine,
+    /// `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>`, `GIT_CONFIG_VALUE_<n>`.
+    Environment,
+}
+
+impl Place {
+    /// Every place, in the order of the records.
+    pub const ALL: [Place; 10] = [
+        Place::System,
+        Place::SystemInclude,
+        Place::Global,
+        Place::GlobalInclude,
+        Place::Local,
+        Place::LocalInclude,
+        Place::Worktree,
+        Place::WorktreeInclude,
+        Place::CommandLine,
+        Place::Environment,
+    ];
+
+    /// How a message names it ("the global config", "a file the
+    /// repository's config includes").
+    pub fn describe(self) -> &'static str {
+        match self {
+            Place::System => "the system config",
+            Place::SystemInclude => "a file the system config includes",
+            Place::Global => "the global config",
+            Place::GlobalInclude => "a file the global config includes",
+            Place::Local => "the repository's config",
+            Place::LocalInclude => "a file the repository's config includes",
+            Place::Worktree => "config.worktree",
+            Place::WorktreeInclude => "a file config.worktree includes",
+            Place::CommandLine => "git -c",
+            Place::Environment => "GIT_CONFIG_COUNT",
+        }
+    }
+}
+
+/// A key git reads only from some places, as measured on git 2.43 and
+/// 2.52.0 (research/gitconfig/scopes): set anywhere else, it has no effect,
+/// without a word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScopedKey {
+    /// The key, or `section.*` for every key in a section.
+    pub name: &'static str,
+    /// Where git 2.52.0 reads it.
+    pub read_from: &'static [Place],
+    /// Where git reads it, for a message ("only from the system and global
+    /// config and the command line").
+    pub where_read: &'static str,
+    /// What the key does where git reads it.
+    pub effect: &'static str,
+    /// Where git 2.43 differs, or empty.
+    pub git_2_43: &'static str,
+}
+
+const PROTECTED: &[Place] = &[
+    Place::System,
+    Place::SystemInclude,
+    Place::Global,
+    Place::GlobalInclude,
+    Place::CommandLine,
+    Place::Environment,
+];
+const EARLY: &[Place] = &[
+    Place::System,
+    Place::SystemInclude,
+    Place::Global,
+    Place::GlobalInclude,
+];
+const FORMAT: &[Place] = &[Place::Local];
+const FORMAT_AND_WORKTREE: &[Place] = &[Place::Local, Place::Worktree];
+
+const PROTECTED_TEXT: &str = "only from the system and global config and the command line \
+                              (a repository cannot vouch for itself)";
+
+/// The keys git reads only from some places (research/gitconfig/scopes).
+pub static SCOPED_KEYS: [ScopedKey; 9] = [
+    ScopedKey {
+        name: "safe.directory",
+        read_from: PROTECTED,
+        where_read: PROTECTED_TEXT,
+        effect: "lets git work in a repository someone else owns",
+        git_2_43: "",
+    },
+    ScopedKey {
+        name: "safe.bareRepository",
+        read_from: PROTECTED,
+        where_read: PROTECTED_TEXT,
+        effect: "decides whether git works in a bare repository it finds",
+        git_2_43: "",
+    },
+    ScopedKey {
+        name: "uploadpack.packObjectsHook",
+        read_from: EARLY,
+        where_read: "only from the system and global config (a repository cannot vouch for \
+                     itself; `git -c` on a clone does not reach the upload-pack it starts)",
+        effect: "runs a command in place of pack-objects when someone fetches from here",
+        git_2_43: "",
+    },
+    ScopedKey {
+        name: "init.templateDir",
+        read_from: PROTECTED,
+        where_read: PROTECTED_TEXT,
+        effect: "names the template directory git init copies",
+        git_2_43: "git 2.43 read it from the repository's config when git init ran again \
+                   in that repository",
+    },
+    ScopedKey {
+        name: "trace2.*",
+        read_from: EARLY,
+        where_read: "only from the system and global config, which git reads before it finds \
+                     the repository (not even from git -c)",
+        effect: "sets up trace2 tracing",
+        git_2_43: "",
+    },
+    ScopedKey {
+        name: "core.bare",
+        read_from: FORMAT_AND_WORKTREE,
+        where_read: "only from the repository's own config and config.worktree, not from a \
+                     file they include",
+        effect: "says whether the repository has a work tree",
+        git_2_43: "",
+    },
+    ScopedKey {
+        name: "core.worktree",
+        read_from: FORMAT_AND_WORKTREE,
+        where_read: "only from the repository's own config and config.worktree, not from a \
+                     file they include",
+        effect: "names the work tree",
+        git_2_43: "",
+    },
+    ScopedKey {
+        name: "core.repositoryFormatVersion",
+        read_from: FORMAT,
+        where_read: "only from the repository's own config, not from a file it includes",
+        effect: "is the repository's format version",
+        git_2_43: "",
+    },
+    ScopedKey {
+        name: "extensions.*",
+        read_from: FORMAT,
+        where_read: "only from the repository's own config, not from config.worktree or a \
+                     file it includes",
+        effect: "turns on a repository extension",
+        git_2_43: "",
+    },
+];
+
+/// The [`ScopedKey`] for a key (any case), if git reads it only from some
+/// places.
+///
+/// ```
+/// use gitconfig::lint::{Place, scoped_key};
+/// let k = scoped_key(b"safe.directory").unwrap();
+/// assert!(!k.read_from.contains(&Place::Local));
+/// assert!(scoped_key(b"trace2.normalTarget").is_some());
+/// assert!(scoped_key(b"core.abbrev").is_none());
+/// ```
+pub fn scoped_key(key: &[u8]) -> Option<&'static ScopedKey> {
+    SCOPED_KEYS.iter().find(|k| match k.name.strip_suffix('*') {
+        Some(section) => {
+            key.len() > section.len()
+                && key[..section.len()].eq_ignore_ascii_case(section.as_bytes())
+                && !key[section.len()..].contains(&b'.')
+        }
+        None => k.name.as_bytes().eq_ignore_ascii_case(key),
+    })
 }
 
 /// A key whose value is a command git runs, and what goes wrong when the
@@ -1695,6 +1900,7 @@ mod tests {
             IgnoredPath,
             MissingCommand,
             ValuelessCrash,
+            WrongScope,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {

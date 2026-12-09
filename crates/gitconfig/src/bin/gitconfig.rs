@@ -859,11 +859,11 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
         Ok(e) => e,
         Err(e) => return die(&format!("fatal: {e}"), 128),
     };
-    let roots = match env.config_files(|k| std::env::var_os(k).map(|v| v.into_encoded_bytes())) {
+    let roots = match env.config_scopes(|k| std::env::var_os(k).map(|v| v.into_encoded_bytes())) {
         Ok(r) => r,
         Err(e) => return die(&format!("fatal: {e}"), 128),
     };
-    let refs: Vec<&[u8]> = roots.iter().map(Vec::as_slice).collect();
+    let refs: Vec<&[u8]> = roots.iter().map(|(_, p)| p.as_slice()).collect();
     let loaded = include::load(&mut env, &refs, Options::git(dialect, false));
     let mut files: Vec<&[u8]> = Vec::new();
     for f in loaded.files() {
@@ -945,6 +945,42 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 path_notes.push((loc.path.to_vec(), loc.entry.span().start, note));
             }
         }
+    }
+    // Keys in a file git does not read them from.
+    for loc in loaded.entries() {
+        let Some(k) = lint::scoped_key(loc.entry.key()) else {
+            continue;
+        };
+        use include::Scope;
+        use lint::Place;
+        let place = match (roots[loc.root].0, loc.included) {
+            (Scope::System, false) => Place::System,
+            (Scope::System, true) => Place::SystemInclude,
+            (Scope::Global, false) => Place::Global,
+            (Scope::Global, true) => Place::GlobalInclude,
+            (Scope::Local, false) => Place::Local,
+            (Scope::Local, true) => Place::LocalInclude,
+            (Scope::Worktree, false) => Place::Worktree,
+            (Scope::Worktree, true) => Place::WorktreeInclude,
+        };
+        if k.read_from.contains(&place) {
+            continue;
+        }
+        let older = match k.git_2_43 {
+            "" => String::new(),
+            n => format!(" ({n})"),
+        };
+        path_notes.push((
+            loc.path.to_vec(),
+            loc.entry.span().start,
+            format!(
+                "WrongScope: {} {}, but git reads it {}: in {} it has no effect{older}",
+                String::from_utf8_lossy(loc.entry.key()),
+                k.effect,
+                k.where_read,
+                place.describe()
+            ),
+        ));
     }
     // Commands that are not installed: only the value git uses (the last
     // one), unless an environment variable takes precedence.
