@@ -1,0 +1,24 @@
+# Runs the pinned compiler_builtins 0.1.160 conversions, the copies shipped in
+# the running toolchain's sysroot, and the native `as` casts (x86-64 hardware
+# for 64-bit and narrower) against floatproof's transcription and
+# specification. Not part of the workspace (it has a dependency and needs
+# RUSTC_BOOTSTRAP=1 for compiler_builtins' and f128's feature gates);
+# `make verify-full` in crates/floatproof runs it through run.sh.
+[package]
+name = "floatproof-intconv-harness"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+floatproof = { path = "../../../crates/floatproof" }
+# crates.io tarball sha256 6376049cfa92c0aa8b9ac95fae22184b981c658208d4ed8a1dc553cd83612895
+# (Cargo.lock pins it). Without the default `compiler-builtins` feature the crate is
+# an ordinary library; `mangled-names` keeps its symbols apart from the sysroot's.
+compiler_builtins = { version = "=0.1.160", default-features = false, features = ["mangled-names"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+
+[workspace]

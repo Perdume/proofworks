@@ -1,0 +1,12 @@
+Kerning works here
+Second line by T-star
+Third line by quote
+Fourth with dquoteWide narrow
+
+BA swapped 가 €
+
+Text inside form xobject
+
+Right column (parens) \ back
+
+

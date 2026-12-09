@@ -7,7 +7,11 @@ use hclguard::parser::parse;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "hclguard - Terraform-exact HCL checker and scanner-safety linter
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+hclguard - Terraform-exact HCL checker and scanner-safety linter
 
 usage:
   hclguard check PATH...            fail if Terraform (hashicorp/hcl v2) would reject a file
@@ -17,8 +21,17 @@ usage:
   hclguard rules                    list lint rules
 
 PATH may be a directory: *.tf, *.tfvars and *.hcl files below it are used
-(.terraform and .git directories are skipped). Exit status: 0 clean,
-1 findings or syntax errors, 2 usage or I/O error.";
+(.terraform and .git directories are skipped).
+
+options:
+  --json         lint: one JSON object per file, {\"input\", \"ok\", \"findings\":
+                 [{\"rule\", \"code\", \"severity\", \"message\", \"line\", \"column\",
+                 \"start\", \"end\", \"impact\", \"fix\"}]}
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 clean, 1 findings or syntax errors, 2 usage or I/O error
+";
 
 const RULES: [Rule; 5] = [
     Rule::Syntax,
@@ -95,16 +108,17 @@ fn finding_json(path: &Path, f: &Finding) -> String {
             json_string(&x.replacement)
         ),
     };
+    let _ = path;
+    let severity = if matches!(f.rule, Rule::Syntax) { "high" } else { "medium" };
     format!(
-        "{{\"file\":{},\"line\":{},\"column\":{},\"start\":{},\"end\":{},\"rule\":\"{}\",\"name\":\"{}\",\"detail\":{},\"impact\":{},\"fix\":{}}}",
-        json_string(path.display().to_string().as_bytes()),
+        "{{\"rule\":\"hclguard/{}\",\"code\":\"{}\",\"severity\":\"{severity}\",\"message\":{},\"line\":{},\"column\":{},\"start\":{},\"end\":{},\"impact\":{},\"fix\":{}}}",
+        f.rule.name(),
+        f.rule.id(),
+        json_string(if f.detail.is_empty() { f.rule.impact().as_bytes() } else { f.detail.as_bytes() }),
         f.line,
         f.column,
         f.start,
         f.end,
-        f.rule.id(),
-        f.rule.name(),
-        json_string(f.detail.as_bytes()),
         json_string(f.rule.impact().as_bytes()),
         fix
     )
@@ -134,22 +148,26 @@ fn cmd_check(paths: &[String]) -> Result<bool, String> {
 fn cmd_lint(args: &[String]) -> Result<bool, String> {
     let json = args.iter().any(|a| a == "--json");
     let paths: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
-    let mut all = Vec::new();
+    let mut clean = true;
     for p in collect(&paths)? {
         let src = read(&p)?;
-        for f in lint::lint(&src) {
-            all.push((p.clone(), f));
+        let fs = lint::lint(&src);
+        clean &= fs.is_empty();
+        if json {
+            let items: Vec<String> = fs.iter().map(|f| finding_json(&p, f)).collect();
+            println!(
+                "{{\"input\":{},\"ok\":{},\"findings\":[{}]}}",
+                json_string(p.display().to_string().as_bytes()),
+                fs.is_empty(),
+                items.join(",")
+            );
+        } else {
+            for f in &fs {
+                print_finding(&p, f);
+            }
         }
     }
-    if json {
-        let items: Vec<String> = all.iter().map(|(p, f)| finding_json(p, f)).collect();
-        println!("[{}]", items.join(","));
-    } else {
-        for (p, f) in &all {
-            print_finding(p, f);
-        }
-    }
-    Ok(all.is_empty())
+    Ok(clean)
 }
 
 fn cmd_fix(args: &[String]) -> Result<bool, String> {
@@ -238,13 +256,17 @@ fn cmd_json(args: &[String]) -> Result<bool, String> {
     }
 }
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let args: Vec<String> = cli::args().skip(1).collect();
     let Some(cmd) = args.first() else {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
     };
     let rest = &args[1..];
+    if let Some(o) = rest.iter().find(|a| a.starts_with("--") && !matches!(a.as_str(), "--json" | "--stdout")) {
+        cli::usage_error(format_args!("unknown option '{o}'"));
+    }
     let r = match cmd.as_str() {
         "check" => cmd_check(rest),
         "lint" => cmd_lint(rest),
@@ -256,15 +278,11 @@ fn main() -> ExitCode {
             }
             Ok(true)
         }
-        "-h" | "--help" | "help" => {
-            println!("{USAGE}");
+        "help" => {
+            print!("{}", cli::usage_text(USAGE));
             Ok(true)
         }
-        "-V" | "--version" => {
-            println!("hclguard {}", env!("CARGO_PKG_VERSION"));
-            Ok(true)
-        }
-        _ => Err(format!("unknown command {cmd:?}\n\n{USAGE}")),
+        _ => cli::usage_error(format_args!("unknown command '{cmd}'")),
     };
     match r {
         Ok(true) => ExitCode::SUCCESS,

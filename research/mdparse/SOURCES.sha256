@@ -1,0 +1,12 @@
+# sha256  file  url   (fetch.sh downloads each file and checks its hash)
+# Conformance suites (the oracles of `make verify`; copies live in crates/mdparse/tests/data)
+d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20  commonmark-spec-0.31.2.json  https://spec.commonmark.org/0.31.2/spec.json
+7d8e5814befec287ac116786d81ff14e0adc9b13295b4494649e995408fd871c  gfm-spec.txt  https://raw.githubusercontent.com/github/cmark-gfm/7fe8904ee31fa24b772ae565c4908b1394850de6/test/spec.txt
+a2a45e98be9fca95f564f927265a0f63beea6cae5369d1cf4bde44caa51b2a3a  gfm-extensions.txt  https://raw.githubusercontent.com/github/cmark-gfm/7fe8904ee31fa24b772ae565c4908b1394850de6/test/extensions.txt
+0920d7e8134d5e4ec3693f3f52d904b42de45e23a66c29f54fe714dc54213fd9  gfm-regression.txt  https://raw.githubusercontent.com/github/cmark-gfm/7fe8904ee31fa24b772ae565c4908b1394850de6/test/regression.txt
+# Tables (gen_tables.py -> crates/mdparse/src/tables)
+2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c  UnicodeData.txt  https://www.unicode.org/Public/17.0.0/ucd/UnicodeData.txt
+ff8d8fefbf123574205085d6714c36149eb946d717a0c585c27f0f4ef58c4183  CaseFolding.txt  https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt
+d741d877ac77c4194c4ad526b5b4a19aef8dfe411ab840a466891cdbb9f362e6  entities.json  https://html.spec.whatwg.org/entities.json
+694017edda0994b4085c6546e5106196bcf96006abe977d513079b917cc2a2e4  cjk-ranges.md  https://raw.githubusercontent.com/tats-u/markdown-cjk-friendly/e9344895b2b27bff0acbb56e76129736dcad57d5/ranges.md
+fa6bcca8a9ea03f600744ba8e8486aea9a84f43fc179d014c60fe0f76098d65d  cjk-specification.md  https://raw.githubusercontent.com/tats-u/markdown-cjk-friendly/e9344895b2b27bff0acbb56e76129736dcad57d5/specification.md

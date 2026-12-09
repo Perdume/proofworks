@@ -3,7 +3,10 @@
 
 Each `decide +kernel` covers at most `part` values (the kernel's cache lives as long as one
 declaration, so small declarations keep memory low); a module holds up to `per_module` values
-so `lake build` checks modules in parallel. Usage: python3 crates/floatproof/tools/lean_certs.py
+so `lake build` checks modules in parallel.
+
+Usage: python3 crates/floatproof/tools/lean_certs.py [--check]
+(--check: fail if the files on disk differ from what this script writes.)
 """
 import os
 import sys
@@ -37,7 +40,8 @@ def covers(parts, pred):
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
+    check = "--check" in sys.argv[1:]
+    files = {}
     modules = []
     for (mod, thm, pred, lo, hi, part, per_module) in FAMILIES:
         starts = list(range(lo, hi, per_module))
@@ -57,8 +61,7 @@ def main():
             lines.append(f"theorem {cname} : ∀ i, {ma} ≤ i → i < {mb} → {pred} i = true :=\n"
                          f"  {covers(parts, pred)}\n")
             lines.append("end Floatproof\n")
-            with open(os.path.join(OUT, stem + ".lean"), "w") as f:
-                f.write("\n".join(lines))
+            files[os.path.join(OUT, stem + ".lean")] = "\n".join(lines)
             modules.append((stem, thm, cname, ma, mb))
     # the joining module
     lines = ["\n".join(f"import Floatproof.Cert.{m[0]}" for m in modules), "",
@@ -71,8 +74,22 @@ def main():
             term = f"covers_join {m[2]}\n    ({term})"
         lines.append(f"theorem {thm} : ∀ i, {lo} ≤ i → i < {hi} → {pred} i = true :=\n  {term}\n")
     lines.append("end Floatproof\n")
-    with open(os.path.join(OUT, "..", "Cert.lean"), "w") as f:
-        f.write("\n".join(lines))
+    files[os.path.join(OUT, "..", "Cert.lean")] = "\n".join(lines)
+    if check:
+        on_disk = {os.path.join(OUT, n) for n in os.listdir(OUT)} if os.path.isdir(OUT) else set()
+        stale = [p for p, t in files.items()
+                 if not os.path.exists(p) or open(p).read() != t]
+        stale += sorted(on_disk - set(files))
+        if stale:
+            sys.exit("floatproof: stale Lean certificate files (run "
+                     "python3 crates/floatproof/tools/lean_certs.py): " +
+                     ", ".join(os.path.relpath(p) for p in stale))
+        print(f"floatproof certs: {len(files)} Lean files match")
+        return
+    os.makedirs(OUT, exist_ok=True)
+    for p, t in files.items():
+        with open(p, "w") as f:
+            f.write(t)
     print(f"{len(modules)} modules")
 
 

@@ -14,15 +14,37 @@ use std::process::exit;
 use dockerguard::lint::{self, Severity};
 use dockerguard::{Arg, Node};
 
-fn usage() -> ! {
-    eprintln!(
-        "usage:\n  dockerguard lint [--json] [--fail-on error|warning|info|never] FILE...\n  dockerguard parse [--json] FILE\n  dockerguard dump FILE...\n  dockerguard explain [RULE]"
-    );
-    exit(2)
-}
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+dockerguard - Dockerfile parser that matches moby/buildkit byte for byte, and a
+linter for Dockerfiles that scanners misread
+
+usage:
+  dockerguard lint [--json] [--fail-on LEVEL] FILE...    findings per file
+  dockerguard parse [--json] FILE                        the instruction tree
+  dockerguard dump FILE...                               canonical buildkit-comparable line
+  dockerguard explain [RULE]                             the rules, or one rule
+
+FILE '-' reads standard input.
+
+options:
+  --json         lint: one JSON object per file, {\"input\", \"ok\", \"findings\":
+                 [{\"rule\", \"code\", \"severity\", \"message\", \"line\"}]}, severity
+                 low|medium|high (info|warning|error); parse: the tree as JSON
+  --fail-on L    lint exits 1 on a finding at or above L: error (default), warning,
+                 info or never (also high, medium, low)
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 clean, 1 a finding at or above --fail-on (or a file buildkit
+rejects), 2 usage or I/O error
+";
 
 fn read(p: &str) -> Vec<u8> {
     let r = if p == "-" {
+        cli::stdin_or_usage(USAGE);
         let mut v = Vec::new();
         std::io::stdin().read_to_end(&mut v).map(|_| v)
     } else {
@@ -67,50 +89,55 @@ fn lint_cmd(args: &[String]) {
             "--fail-on" => {
                 i += 1;
                 fail_on = match args.get(i).map(String::as_str) {
-                    Some("error") => Some(Severity::Error),
-                    Some("warning") => Some(Severity::Warning),
-                    Some("info") => Some(Severity::Info),
+                    Some("error" | "high") => Some(Severity::Error),
+                    Some("warning" | "medium") => Some(Severity::Warning),
+                    Some("info" | "low") => Some(Severity::Info),
                     Some("never") => None,
-                    _ => usage(),
+                    _ => cli::usage_error("--fail-on needs error, warning, info or never"),
                 };
             }
-            s if s.starts_with("--") => usage(),
+            "--" => {
+                files.extend(args[i + 1..].iter().cloned());
+                break;
+            }
+            s if s.starts_with("--") => cli::usage_error(format_args!("unknown option '{s}'")),
             s => files.push(s.to_string()),
         }
         i += 1;
     }
     if files.is_empty() {
-        usage();
+        cli::usage_error("lint needs a FILE ('-' for standard input)");
     }
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     let mut failed = false;
-    if json {
-        out.write_all(b"[").unwrap();
-    }
-    let mut first = true;
     for p in &files {
         let rep = lint::lint(&read(p));
-        if let (Some(t), Some(m)) = (fail_on, rep.max_severity()) {
-            failed |= m >= t;
+        let fails = matches!((fail_on, rep.max_severity()), (Some(t), Some(m)) if m >= t);
+        failed |= fails;
+        if json {
+            let fs: Vec<String> = rep
+                .findings
+                .iter()
+                .map(|f| {
+                    let sev = match f.severity {
+                        Severity::Error => "high",
+                        Severity::Warning => "medium",
+                        Severity::Info => "low",
+                    };
+                    format!(
+                        "{{\"rule\":\"dockerguard/{}\",\"code\":\"{}\",\"severity\":\"{sev}\",\"message\":{},\"line\":{}}}",
+                        f.rule.name,
+                        f.rule.code,
+                        js(&f.message),
+                        f.line
+                    )
+                })
+                .collect();
+            writeln!(out, "{{\"input\":{},\"ok\":{},\"findings\":[{}]}}", js(p), !fails, fs.join(",")).unwrap();
+            continue;
         }
         for f in &rep.findings {
-            if json {
-                if !first {
-                    out.write_all(b",").unwrap();
-                }
-                first = false;
-                write!(
-                    out,
-                    "\n{{\"file\":{},\"line\":{},\"rule\":\"{}\",\"name\":\"{}\",\"severity\":\"{}\",\"message\":{}}}",
-                    js(p),
-                    f.line,
-                    f.rule.code,
-                    f.rule.name,
-                    f.severity.as_str(),
-                    js(&f.message)
-                )
-                .unwrap();
-            } else {
+            {
                 writeln!(
                     out,
                     "{p}:{}: {} {} [{}] {}",
@@ -123,9 +150,6 @@ fn lint_cmd(args: &[String]) {
                 .unwrap();
             }
         }
-    }
-    if json {
-        out.write_all(b"\n]\n").unwrap();
     }
     out.flush().unwrap();
     exit(if failed { 1 } else { 0 })
@@ -206,7 +230,7 @@ fn parse_cmd(args: &[String]) {
     let (json, file) = match args {
         [f] => (false, f),
         [j, f] if j == "--json" => (true, f),
-        _ => usage(),
+        _ => cli::usage_error("want: parse [--json] FILE"),
     };
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     match dockerguard::parse(&read(file)) {
@@ -215,7 +239,8 @@ fn parse_cmd(args: &[String]) {
                 let ns: Vec<String> = df.children.iter().map(node_json).collect();
                 writeln!(
                     out,
-                    "{{\"escape\":{},\"instructions\":[{}]}}",
+                    "{{\"input\":{},\"ok\":true,\"escape\":{},\"instructions\":[{}]}}",
+                    js(file),
                     js(&(df.escape_token as char).to_string()),
                     ns.join(",")
                 )
@@ -238,8 +263,12 @@ fn parse_cmd(args: &[String]) {
     }
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub fn main() {
+    cli::std_flags(USAGE);
+    let args: Vec<String> = cli::args().skip(1).collect();
+    if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
+    }
     match args.first().map(String::as_str) {
         Some("lint") => lint_cmd(&args[1..]),
         Some("parse") => parse_cmd(&args[1..]),
@@ -259,6 +288,8 @@ fn main() {
                 }
             }
         }
-        _ => usage(),
+        Some("dump") => cli::usage_error("dump needs a FILE"),
+        Some(c) => cli::usage_error(format_args!("unknown command '{c}'")),
+        None => cli::usage_error("missing command (lint, parse, dump or explain)"),
     }
 }

@@ -9,7 +9,13 @@ use ooxmlscan::{Package, Place, json, scan};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage:
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+ooxmlscan - hidden content in an unpacked Office file (.xlsx, .docx, .pptx)
+
+usage:
   ooxmlscan scan <dir> [--json] [--texts]     what is where (exit 1 if hidden places hold content)
   ooxmlscan clean <dir> <out-dir> [--only a,b] [--keep a,b]
                                               write a copy without hidden content
@@ -21,6 +27,12 @@ const USAGE: &str = "usage:
     clear-hidden-cells strip-image-metadata remove-thumbnail remove-printer-settings
     remove-external-cache remove-revisions remove-custom-xml remove-unused-strings
     remove-orphan-parts remove-hidden-names
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 ok, 1 scan: hidden places hold content, 2 usage or I/O error
 ";
 
 fn load(dir: &Path) -> Result<Package, String> {
@@ -55,6 +67,7 @@ fn save(pkg: &Package, out: &Path) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let flag = |f: &str| args.iter().any(|a| a == f);
     let value = |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
@@ -81,7 +94,24 @@ fn main() -> ExitCode {
             let pkg = load(Path::new(pos[1]))?;
             let r = scan(&pkg);
             if flag("--json") {
-                println!("{}", json::report(&r, flag("--texts")));
+                // One line (CLI.md): the shared fields, then the report, whose
+                // own list of places is renamed "places" to make room.
+                let found: Vec<String> = r
+                    .findings
+                    .iter()
+                    .map(|f| {
+                        let severity = if f.place.is_hidden() { "high" } else { "low" };
+                        let base = cli::finding_json(&format!("ooxmlscan/{}", f.place.id()), severity, &f.summary);
+                        format!(
+                            "{},\"part\":{},\"count\":{}}}",
+                            &base[..base.len() - 1],
+                            cli::json_str(&f.part),
+                            f.count
+                        )
+                    })
+                    .collect();
+                let report = json::report(&r, flag("--texts")).replacen("],\"findings\":[", "],\"places\":[", 1);
+                println!("{}", cli::json_line(pos[1], r.hidden_findings().next().is_none(), &found, &report));
             } else {
                 println!("{} ({} parts, {} text items)", r.kind.id(), pkg.len(), r.texts.len());
                 for f in &r.findings {

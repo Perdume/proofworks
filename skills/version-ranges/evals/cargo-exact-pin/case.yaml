@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: cargo-exact-pin
+expected_outcome: |
+  Says no: in Cargo a bare "1.0.100" is a caret requirement (>=1.0.100, <2.0.0), unlike npm
+  where a bare version is exact. The exact pin is `acme-float = "=1.0.100"`. Cites the Cargo
+  documentation or the skill's measured table, and mentions that Cargo.lock only holds the
+  version until the next `cargo update`.

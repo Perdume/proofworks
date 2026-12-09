@@ -1,0 +1,367 @@
+# framework	go-rs-cors
+# versions	github.com/rs/cors v1.11.1
+# config	defaults	"cors.Default().Handler(mux)"
+# config	any	"cors.New(cors.Options{AllowedOrigins: []string{\"*\"}}).Handler(mux)"
+# config	any-creds	"cors.New(cors.Options{AllowedOrigins: []string{\"*\"}, AllowCredentials: true}).Handler(mux)"
+# config	any-all	"cors.New(cors.Options{AllowedOrigins: []string{\"*\"}, AllowedMethods: []string{\"*\"}, AllowedHeaders: []string{\"*\"}}).Handler(mux)"
+# config	any-all-creds	"cors.New(cors.Options{AllowedOrigins: []string{\"*\"}, AllowCredentials: true, AllowedMethods: []string{\"*\"}, AllowedHeaders: []string{\"*\"}}).Handler(mux)"
+# config	list	"cors.New(cors.Options{AllowedOrigins: []string{\"https://app.example\"}}).Handler(mux)"
+# config	list-creds	"cors.New(cors.Options{AllowedOrigins: []string{\"https://app.example\"}, AllowCredentials: true}).Handler(mux)"
+# config	list-full	"cors.New(cors.Options{AllowedOrigins: []string{\"https://app.example\"}, AllowCredentials: true, AllowedMethods: []string{\"GET\", \"POST\", \"PUT\", \"DELETE\"}, AllowedHeaders: []string{\"Content-Type\", \"Authorization\", \"X-Custom\"}, ExposedHeaders: []string{\"X-Total-Count\"}, MaxAge: 600}).Handler(mux)"
+# config	list-star-creds	"cors.New(cors.Options{AllowedOrigins: []string{\"https://app.example\"}, AllowCredentials: true, AllowedMethods: []string{\"*\"}, AllowedHeaders: []string{\"*\"}, ExposedHeaders: []string{\"*\"}}).Handler(mux)"
+# config	null-origin	"cors.New(cors.Options{AllowedOrigins: []string{\"null\"}}).Handler(mux)"
+# config	subdomain-pattern	"cors.New(cors.Options{AllowedOrigins: []string{\"https://*.example.com\"}}).Handler(mux)"
+# config	regex-unanchored	"cors.New(cors.Options{AllowOriginFunc: regexp.MustCompile(\"https://.*\\\\.example\\\\.com\").MatchString}).Handler(mux)"
+# config	pna	"cors.New(cors.Options{AllowedOrigins: []string{\"https://app.example\"}, AllowPrivateNetwork: true}).Handler(mux)"
+config	request	status	handler	acao	acac	acam	acah	aceh	acma	acapn	vary
+defaults	get-none	200	hit	-	-	-	-	-	-	-	Origin
+defaults	get-app	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-evil	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-null	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-app-cookie	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-evil-cookie	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-sub	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-sub2	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-suffix	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-nodot	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-http-sub	200	hit	*	-	-	-	-	-	-	Origin
+defaults	post-app-json	200	hit	*	-	-	-	-	-	-	Origin
+defaults	get-app-404	404	-	*	-	-	-	-	-	-	Origin
+defaults	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+defaults	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-app-post-ct	204	-	*	-	POST	content-type	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-app-pna	204	-	*	-	GET	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+defaults	opt-app-noacrm	405	-	*	-	-	-	-	-	-	Origin
+defaults	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	get-none	200	hit	-	-	-	-	-	-	-	Origin
+any	get-app	200	hit	*	-	-	-	-	-	-	Origin
+any	get-evil	200	hit	*	-	-	-	-	-	-	Origin
+any	get-null	200	hit	*	-	-	-	-	-	-	Origin
+any	get-app-cookie	200	hit	*	-	-	-	-	-	-	Origin
+any	get-evil-cookie	200	hit	*	-	-	-	-	-	-	Origin
+any	get-sub	200	hit	*	-	-	-	-	-	-	Origin
+any	get-sub2	200	hit	*	-	-	-	-	-	-	Origin
+any	get-suffix	200	hit	*	-	-	-	-	-	-	Origin
+any	get-nodot	200	hit	*	-	-	-	-	-	-	Origin
+any	get-http-sub	200	hit	*	-	-	-	-	-	-	Origin
+any	post-app-json	200	hit	*	-	-	-	-	-	-	Origin
+any	get-app-404	404	-	*	-	-	-	-	-	-	Origin
+any	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+any	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-app-post-ct	204	-	*	-	POST	content-type	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-app-pna	204	-	*	-	GET	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any	opt-app-noacrm	405	-	*	-	-	-	-	-	-	Origin
+any	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin
+any-creds	get-app	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-evil	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-null	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-app-cookie	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-evil-cookie	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-sub	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-sub2	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-suffix	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-nodot	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-http-sub	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	post-app-json	200	hit	*	true	-	-	-	-	-	Origin
+any-creds	get-app-404	404	-	*	true	-	-	-	-	-	Origin
+any-creds	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+any-creds	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-app-post-ct	204	-	*	true	POST	content-type	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-app-pna	204	-	*	true	GET	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-creds	opt-app-noacrm	405	-	*	true	-	-	-	-	-	Origin
+any-creds	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	get-none	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-app	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-null	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+any-all	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+any-all	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+any-all	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+any-all	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-app-post-ct	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-app-pna	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all	opt-app-noacrm	405	-	*	-	-	-	-	-	-	Origin
+any-all	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-app	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-null	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+any-all-creds	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+any-all-creds	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-app-post-ct	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-app-pna	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+any-all-creds	opt-app-noacrm	405	-	*	true	-	-	-	-	-	Origin
+any-all-creds	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	get-none	200	hit	-	-	-	-	-	-	-	Origin
+list	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin
+list	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+list	get-null	200	hit	-	-	-	-	-	-	-	Origin
+list	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+list	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+list	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+list	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+list	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+list	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+list	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+list	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin
+list	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin
+list	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+list	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-app-post-ct	204	-	https://app.example	-	POST	content-type	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-app-pna	204	-	https://app.example	-	GET	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list	opt-app-noacrm	405	-	https://app.example	-	-	-	-	-	-	Origin
+list	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	get-app	200	hit	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	get-null	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+list-creds	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin
+list-creds	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+list-creds	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-app-post-ct	204	-	https://app.example	true	POST	content-type	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-app-pna	204	-	https://app.example	true	GET	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-creds	opt-app-noacrm	405	-	https://app.example	true	-	-	-	-	-	Origin
+list-creds	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	get-none	200	hit	-	-	-	-	-	-	-	Origin
+list-full	get-app	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+list-full	get-null	200	hit	-	-	-	-	-	-	-	Origin
+list-full	get-app-cookie	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+list-full	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+list-full	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+list-full	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+list-full	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+list-full	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+list-full	post-app-json	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-app-404	404	-	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+list-full	pf-app-put	204	-	https://app.example	true	PUT	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-app-post-ct	204	-	https://app.example	true	POST	content-type	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-app-get-auth	204	-	https://app.example	true	GET	authorization	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-app-delete-custom	204	-	https://app.example	true	DELETE	content-type,x-custom	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-app-pna	204	-	https://app.example	true	GET	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	pf-app-404	204	-	https://app.example	true	PUT	-	-	600	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-full	opt-app-noacrm	405	-	https://app.example	true	-	-	X-Total-Count	-	-	Origin
+list-full	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-app	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-null	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+list-star-creds	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+list-star-creds	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+list-star-creds	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-app-post-ct	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-app-pna	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+list-star-creds	opt-app-noacrm	405	-	https://app.example	true	-	-	*	-	-	Origin
+list-star-creds	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	get-none	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-app	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-null	200	hit	null	-	-	-	-	-	-	Origin
+null-origin	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+null-origin	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+null-origin	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+null-origin	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-app-post-ct	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-app-pna	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+null-origin	opt-app-noacrm	405	-	-	-	-	-	-	-	-	Origin
+null-origin	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	get-none	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-null	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+subdomain-pattern	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+subdomain-pattern	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+subdomain-pattern	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+subdomain-pattern	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-app-post-ct	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-app-pna	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+subdomain-pattern	opt-app-noacrm	405	-	-	-	-	-	-	-	-	Origin
+subdomain-pattern	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	get-none	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-null	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app-cookie	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin
+regex-unanchored	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin
+regex-unanchored	get-suffix	200	hit	https://a.example.com.evil.net	-	-	-	-	-	-	Origin
+regex-unanchored	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	post-app-json	200	hit	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app-404	404	-	-	-	-	-	-	-	-	Origin
+regex-unanchored	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+regex-unanchored	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-app-post-ct	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-app-pna	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+regex-unanchored	opt-app-noacrm	405	-	-	-	-	-	-	-	-	Origin
+regex-unanchored	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+pna	get-none	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin
+pna	get-evil	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-null	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin
+pna	get-evil-cookie	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-sub	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-sub2	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-suffix	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-nodot	200	hit	-	-	-	-	-	-	-	Origin
+pna	get-http-sub	200	hit	-	-	-	-	-	-	-	Origin
+pna	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin
+pna	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin
+pna	get-app-500	error: EOF	-	-	-	-	-	-	-	-	-
+pna	pf-app-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-post-ct	204	-	https://app.example	-	POST	content-type	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-get-auth	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-delete-custom	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-patch-lower	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-evil-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-null-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-sub-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-suffix-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-pna	204	-	https://app.example	-	GET	-	-	-	true	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	pf-app-404	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+pna	opt-app-noacrm	405	-	https://app.example	-	-	-	-	-	-	Origin
+pna	pf-none-put	204	-	-	-	-	-	-	-	-	Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network

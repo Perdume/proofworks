@@ -215,6 +215,72 @@ pub struct GpsPos {
     pub lon: f64,
 }
 
+/// Which EXIF tag a capture time came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TakenTag {
+    /// 0x9003, when the picture was taken.
+    DateTimeOriginal,
+    /// 0x9004, when it was digitised (scanners; equal to the original on cameras).
+    DateTimeDigitized,
+    /// IFD0 0x0132, when the file was last changed (often by an editor).
+    DateTime,
+}
+
+impl TakenTag {
+    /// The EXIF tag name.
+    pub fn name(self) -> &'static str {
+        match self {
+            TakenTag::DateTimeOriginal => "DateTimeOriginal",
+            TakenTag::DateTimeDigitized => "DateTimeDigitized",
+            TakenTag::DateTime => "DateTime",
+        }
+    }
+}
+
+/// When the photo was taken, as the camera's clock said: the first readable of
+/// DateTimeOriginal, DateTimeDigitized and DateTime. A value that is not
+/// `YYYY:MM:DD HH:MM:SS`, or not a real date and time (`0000:00:00 00:00:00`,
+/// blanks, month 13, 30 February), is skipped for the next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Taken {
+    /// 1..=9999.
+    pub year: u16,
+    /// 1..=12.
+    pub month: u8,
+    /// 1..=31, valid for the month.
+    pub day: u8,
+    /// 0..=23.
+    pub hour: u8,
+    /// 0..=59.
+    pub minute: u8,
+    /// 0..=59.
+    pub second: u8,
+    /// From the matching SubSecTime tag (0x9291 / 0x9292 / 0x9290): "5" is 500 ms, "123456" 123 ms.
+    pub subsec_ms: Option<u16>,
+    /// Minutes east of UTC from the matching OffsetTime tag (0x9011 / 0x9012 / 0x9010), `"+09:00"` is 540.
+    pub offset_min: Option<i16>,
+    /// Which tag the date came from.
+    pub tag: TakenTag,
+}
+
+impl Taken {
+    /// `2026-03-02T14:30:15+09:00`, or without the offset when there is none (local time).
+    pub fn iso(&self) -> String {
+        use core::fmt::Write;
+        let mut s = String::with_capacity(25);
+        let _ = write!(
+            s,
+            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+            self.year, self.month, self.day, self.hour, self.minute, self.second
+        );
+        if let Some(o) = self.offset_min {
+            let a = o.unsigned_abs();
+            let _ = write!(s, "{}{:02}:{:02}", if o < 0 { '-' } else { '+' }, a / 60, a % 60);
+        }
+        s
+    }
+}
+
 /// Something odd that did not stop the reader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Warning {
@@ -266,6 +332,12 @@ pub struct Info {
     pub gps: Option<GpsPos>,
     /// The EXIF block carries a thumbnail image (IFD1).
     pub has_thumbnail: bool,
+    /// When the photo was taken (EXIF), see [`Taken`].
+    pub taken: Option<Taken>,
+    /// Camera maker (EXIF Make), trimmed; `None` when absent or blank.
+    pub make: Option<String>,
+    /// Camera model (EXIF Model), trimmed; `None` when absent or blank.
+    pub model: Option<String>,
     /// Every segment, in file order, tiling the file.
     pub segments: Vec<Seg>,
     /// Oddities that did not stop the reader.
@@ -451,12 +523,88 @@ pub fn detect(d: &[u8]) -> Option<Format> {
 
 /// Read the structure and the facts a photo tool needs.
 pub fn inspect(d: &[u8]) -> Result<Info, Error> {
+    read(d, false)
+}
+
+/// [`inspect`] for the first part of a file (say its first 256 KB): a segment or chunk cut
+/// by the end of the data ends the walk with [`Warning::Truncated`] instead of an error. What
+/// was read before the cut (EXIF with orientation, capture time, camera, GPS) is reported; the
+/// cut segment is the last one listed, so the segments still tile the data. Not for
+/// [`strip`] or [`set_dpi`], which want whole files.
+pub fn inspect_prefix(d: &[u8]) -> Result<Info, Error> {
+    read(d, true)
+}
+
+fn read(d: &[u8], prefix: bool) -> Result<Info, Error> {
     match detect(d).ok_or(Error::UnknownFormat)? {
-        Format::Jpeg => jpeg::inspect(d, 0),
-        Format::Png => png::inspect(d),
-        Format::WebP => webp::inspect(d),
+        Format::Jpeg => jpeg::inspect(d, 0, prefix),
+        Format::Png => png::inspect(d, prefix),
+        Format::WebP => webp::inspect(d, prefix),
+        f @ (Format::Heic | Format::Avif) => Ok(bmff::inspect(d, f)),
         f => Ok(basic(d, f)),
     }
+}
+
+/// Copy what EXIF says into the report (the first EXIF block of a file).
+pub(crate) fn apply_exif(info: &mut Info, f: tiff::Facts) {
+    info.orientation = f.orientation;
+    info.has_gps |= f.gps;
+    info.gps = f.gps_pos.map(|(lat, lon)| GpsPos { lat, lon });
+    info.has_thumbnail = f.thumbnail;
+    info.taken = f.taken;
+    info.make = f.make;
+    info.model = f.model;
+}
+
+/// The byte range of the EXIF thumbnail in the file `d`: the JPEG that IFD1 points at
+/// (JPEGInterchangeFormat / JPEGInterchangeFormatLength) inside the first EXIF block, which is
+/// a JPEG APP1 `Exif` segment, a PNG `eXIf` chunk or a WebP `EXIF` chunk. `d[range]` is that
+/// JPEG as stored, ready for a decoder. A tool that covered part of a photo compares it with
+/// the photo: editors that keep the EXIF block keep the thumbnail made before the cover.
+///
+/// `None` when there is no such thumbnail ([`Info::has_thumbnail`] is also true for an
+/// uncompressed strip thumbnail, which has no JPEG to give), when the pointer does not land on
+/// a JPEG SOI inside the block, for a PNG whose EXIF is a hex "Raw profile" text chunk, and for
+/// HEIC / AVIF (their thumbnails are separate image items, not EXIF). A stated length that runs
+/// past the EXIF block is cut at its end.
+pub fn thumbnail(d: &[u8]) -> Option<core::ops::Range<usize>> {
+    let info = inspect(d).ok()?;
+    if let Some(s) = info.segments.iter().find(|s| s.kind == Kind::Exif) {
+        let seg = d.get(s.offset..s.offset + s.len)?;
+        let (data, base) = match info.format {
+            Format::Jpeg => {
+                // fill bytes, the marker, the length, then "Exif\0\0" (the payload's first 6 bytes)
+                let m = seg.iter().position(|&b| b != 0xFF)?;
+                let at = m + 1 + 2;
+                let len = usize::from(u16::from_be_bytes([*seg.get(m + 1)?, *seg.get(m + 2)?]));
+                let body = seg.get(at..(m + 1 + len).min(seg.len()))?;
+                (body.get(6..)?, s.offset + at + 6)
+            }
+            Format::Png | Format::WebP => {
+                let ty = seg.get(4..8)?;
+                if info.format == Format::Png && ty != b"eXIf" {
+                    return None; // a "Raw profile type exif" text chunk: hex, no byte range
+                }
+                let n = match info.format {
+                    Format::Png => u32::from_be_bytes(seg.get(0..4)?.try_into().ok()?),
+                    _ => u32::from_le_bytes(seg.get(4..8)?.try_into().ok()?),
+                } as usize;
+                let (data, mut base) = if info.format == Format::Png {
+                    (seg.get(8..8usize.checked_add(n)?)?, s.offset + 8)
+                } else {
+                    // WebP: FourCC, size, data
+                    (seg.get(8..8usize.checked_add(n)?.min(seg.len()))?, s.offset + 8)
+                };
+                let t = data.strip_prefix(b"Exif\0\0").unwrap_or(data);
+                base += data.len() - t.len();
+                (t, base)
+            }
+            _ => return None,
+        };
+        // the first EXIF block is the one inspect reports
+        return tiff::thumbnail(data).map(|r| base + r.start..base + r.end);
+    }
+    None
 }
 
 /// Remove metadata. The image segments are copied byte for byte.
@@ -539,6 +687,9 @@ fn basic(d: &[u8], format: Format) -> Info {
         has_gps: false,
         gps: None,
         has_thumbnail: false,
+        taken: None,
+        make: None,
+        model: None,
         segments: Vec::new(),
         warnings: Vec::new(),
     }

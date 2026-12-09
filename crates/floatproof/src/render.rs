@@ -114,10 +114,32 @@ pub fn scientific<W: Write>(w: &mut W, digits: u64, exp: i32, upper: bool) -> fm
     write!(w, "{}{}", if upper { 'E' } else { 'e' }, e)
 }
 
-/// zmij 1.0.23 / serde_json style for a finite value: positional with a
-/// trailing `.0` for integers when the scientific exponent is in `fixed`, else
-/// `d.ddde+XX` / `de-XX`. `fixed` is -5..=15 for f64 and -6..=12 for f32.
+/// A deliberate defect injected into [`zmij_style`], so that `floatproof
+/// zmij-render mutate` can show the rendering certificate rejects a wrong
+/// writer (0 = faithful). See [`RENDER_MUTATIONS`].
+pub static RENDER_MUTATION: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
+/// The injected rendering defects.
+pub const RENDER_MUTATIONS: [&str; 3] = [
+    "exponent boundary off by one (scientific from 1e15 instead of 1e16)",
+    "zero fill missing (0.001234 written as 0.1234)",
+    "negative exponent written with '+'",
+];
+
+/// zmij 1.0.23 / serde_json style for a finite value, written from zmij's own
+/// format rules (PROOF.md section 7), not from its code. With `n` significant
+/// digits `d1 d2 .. dn` and scientific exponent `E` (`d1.d2..dn * 10^E`):
+///
+/// * `E` in `fixed` (-5..=15 for f64, -6..=12 for f32), positional:
+///   * `n - 1 <= E` (an integer): the digits, `E + 1 - n` zeros, `.0`;
+///   * `0 <= E < n - 1`: `d1..d(E+1)`, `.`, the remaining digits;
+///   * `E < 0`: `0.`, `-E - 1` zeros, the digits;
+/// * otherwise scientific: `d1`, then `.` and `d2..dn` if `n > 1`, then `e`,
+///   `+` or `-`, and `|E|` without leading zeros (`1e+16`, `1.5e-7`).
+///
+/// A negative value gets a leading `-`; zero is `0.0` (`-0.0`).
 pub fn zmij_style<W: Write>(w: &mut W, neg: bool, digits: u64, exp: i32, fixed: (i32, i32)) -> fmt::Result {
+    let m = RENDER_MUTATION.load(core::sync::atomic::Ordering::Relaxed);
     if neg {
         w.write_char('-')?;
     }
@@ -128,9 +150,24 @@ pub fn zmij_style<W: Write>(w: &mut W, neg: bool, digits: u64, exp: i32, fixed: 
     let ds = digit_str(digits, &mut buf);
     let n = ds.len() as i32;
     let sci = exp + n - 1;
-    if sci >= fixed.0 && sci <= fixed.1 {
-        let min_frac = if exp >= 0 { 1 } else { 0 };
-        return positional(w, digits, exp, min_frac);
+    let top = if m == 1 { fixed.1 - 1 } else { fixed.1 };
+    if sci >= fixed.0 && sci <= top {
+        if n - 1 <= sci {
+            w.write_str(ds)?;
+            zeros(w, sci + 1 - n)?;
+            return w.write_str(".0");
+        }
+        if sci >= 0 {
+            let (ip, fp) = ds.split_at((sci + 1) as usize);
+            w.write_str(ip)?;
+            w.write_char('.')?;
+            return w.write_str(fp);
+        }
+        w.write_str("0.")?;
+        if m != 2 {
+            zeros(w, -sci - 1)?;
+        }
+        return w.write_str(ds);
     }
     let (first, rest) = ds.split_at(1);
     w.write_str(first)?;
@@ -138,7 +175,8 @@ pub fn zmij_style<W: Write>(w: &mut W, neg: bool, digits: u64, exp: i32, fixed: 
         w.write_char('.')?;
         w.write_str(rest)?;
     }
-    write!(w, "e{}{}", if sci >= 0 { '+' } else { '-' }, sci.unsigned_abs())
+    let sign = if sci >= 0 || m == 3 { '+' } else { '-' };
+    write!(w, "e{sign}{}", sci.unsigned_abs())
 }
 
 #[cfg(test)]

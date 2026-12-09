@@ -1,0 +1,228 @@
+# pair	kind	name	from	to	level	breaking  (research/lockdiff/changes.js)
+basic-old-v3>basic-v3	removed	lru-cache	6.0.0			false
+basic-old-v3>basic-v3	removed	yallist	4.0.0			false
+basic-old-v3>basic-v3	upgraded	chalk	3.0.0	4.1.2	major	true
+basic-old-v3>basic-v3	upgraded	debug	4.3.1	4.4.3	minor	false
+basic-old-v3>basic-v3	upgraded	ms	2.1.2	2.1.3	patch	false
+basic-old-v3>basic-v3	upgraded	semver	7.5.0	7.8.6	minor	false
+basic-v3>basic-old-v3	added	lru-cache		6.0.0		false
+basic-v3>basic-old-v3	added	yallist		4.0.0		false
+basic-v3>basic-old-v3	downgraded	chalk	4.1.2	3.0.0	major	false
+basic-v3>basic-old-v3	downgraded	debug	4.4.3	4.3.1	minor	false
+basic-v3>basic-old-v3	downgraded	ms	2.1.3	2.1.2	patch	false
+basic-v3>basic-old-v3	downgraded	semver	7.8.6	7.5.0	minor	false
+basic-v1>basic-old-v3	added	lru-cache		6.0.0		false
+basic-v1>basic-old-v3	added	yallist		4.0.0		false
+basic-v1>basic-old-v3	downgraded	chalk	4.1.2	3.0.0	major	false
+basic-v1>basic-old-v3	downgraded	debug	4.4.3	4.3.1	minor	false
+basic-v1>basic-old-v3	downgraded	ms	2.1.3	2.1.2	patch	false
+basic-v1>basic-old-v3	downgraded	semver	7.8.6	7.5.0	minor	false
+sources-v1>sources-v3	added	local-dir		0.1.0		false
+sources-v1>sources-v3	removed	local				false
+sources-v2>sources-v3	added	local-dir		0.1.0		false
+sources-v2>sources-v3	removed	local	0.1.0			false
+workspaces-v1>workspaces-v3	added	@fx/a		1.0.0		false
+workspaces-v1>workspaces-v3	added	@fx/b		1.2.0		false
+workspaces-v1>workspaces-v3	added	left-pad		1.3.0		false
+workspaces-v1>workspaces-v3	added-version	is-number		7.0.0		false
+peers-v1>peers-v3	added	react		18.3.1		false
+basic-v3>sources-v3	added	abbrev		1.1.1		false
+basic-v3>sources-v3	added	is-number		7.0.0		false
+basic-v3>sources-v3	added	local-dir		0.1.0		false
+basic-v3>sources-v3	added	lodash		4.17.21		false
+basic-v3>sources-v3	added	vendored		1.0.0		false
+basic-v3>sources-v3	downgraded	ms	2.1.3	2.1.2	patch	false
+basic-v3>sources-v3	removed	@esbuild/aix-ppc64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/android-arm	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/android-arm64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/android-x64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/darwin-arm64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/darwin-x64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/freebsd-arm64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/freebsd-x64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/linux-arm	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/linux-arm64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/linux-ia32	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/linux-loong64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/linux-mips64el	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/linux-ppc64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/linux-riscv64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/linux-s390x	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/linux-x64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/netbsd-x64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/openbsd-x64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/sunos-x64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/win32-arm64	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/win32-ia32	0.20.2			false
+basic-v3>sources-v3	removed	@esbuild/win32-x64	0.20.2			false
+basic-v3>sources-v3	removed	ansi-styles	4.3.0			false
+basic-v3>sources-v3	removed	chalk	4.1.2			false
+basic-v3>sources-v3	removed	color-convert	2.0.1			false
+basic-v3>sources-v3	removed	color-name	1.1.4			false
+basic-v3>sources-v3	removed	debug	4.4.3			false
+basic-v3>sources-v3	removed	esbuild	0.20.2			false
+basic-v3>sources-v3	removed	has-flag	4.0.0			false
+basic-v3>sources-v3	removed	semver	7.8.6			false
+basic-v3>sources-v3	removed	supports-color	7.2.0			false
+sources-v3>workspaces-v3	added	@fx/a		1.0.0		false
+sources-v3>workspaces-v3	added	@fx/b		1.2.0		false
+sources-v3>workspaces-v3	added	is-odd		3.0.1		false
+sources-v3>workspaces-v3	added	left-pad		1.3.0		false
+sources-v3>workspaces-v3	added-version	is-number		6.0.0		false
+sources-v3>workspaces-v3	removed	abbrev	1.1.1			false
+sources-v3>workspaces-v3	removed	local-dir	0.1.0			false
+sources-v3>workspaces-v3	removed	lodash	4.17.21			false
+sources-v3>workspaces-v3	removed	ms	2.1.2			false
+sources-v3>workspaces-v3	removed	vendored	1.0.0			false
+workspaces-v3>peers-v3	added	js-tokens		4.0.0		false
+workspaces-v3>peers-v3	added	loose-envify		1.4.0		false
+workspaces-v3>peers-v3	added	react		18.3.1		false
+workspaces-v3>peers-v3	added	react-dom		18.3.1		false
+workspaces-v3>peers-v3	added	scheduler		0.23.2		false
+workspaces-v3>peers-v3	removed	@fx/a	1.0.0			false
+workspaces-v3>peers-v3	removed	@fx/b	1.2.0			false
+workspaces-v3>peers-v3	removed	is-number	6.0.0			false
+workspaces-v3>peers-v3	removed	is-number	7.0.0			false
+workspaces-v3>peers-v3	removed	is-odd	3.0.1			false
+workspaces-v3>peers-v3	removed	left-pad	1.3.0			false
+peers-v3>basic-old-v3	added	@esbuild/aix-ppc64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/android-arm		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/android-arm64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/android-x64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/darwin-arm64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/darwin-x64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/freebsd-arm64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/freebsd-x64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/linux-arm		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/linux-arm64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/linux-ia32		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/linux-loong64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/linux-mips64el		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/linux-ppc64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/linux-riscv64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/linux-s390x		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/linux-x64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/netbsd-x64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/openbsd-x64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/sunos-x64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/win32-arm64		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/win32-ia32		0.20.2		false
+peers-v3>basic-old-v3	added	@esbuild/win32-x64		0.20.2		false
+peers-v3>basic-old-v3	added	ansi-styles		4.3.0		false
+peers-v3>basic-old-v3	added	chalk		3.0.0		false
+peers-v3>basic-old-v3	added	color-convert		2.0.1		false
+peers-v3>basic-old-v3	added	color-name		1.1.4		false
+peers-v3>basic-old-v3	added	debug		4.3.1		false
+peers-v3>basic-old-v3	added	esbuild		0.20.2		false
+peers-v3>basic-old-v3	added	has-flag		4.0.0		false
+peers-v3>basic-old-v3	added	lru-cache		6.0.0		false
+peers-v3>basic-old-v3	added	ms		2.1.2		false
+peers-v3>basic-old-v3	added	semver		7.5.0		false
+peers-v3>basic-old-v3	added	supports-color		7.2.0		false
+peers-v3>basic-old-v3	added	yallist		4.0.0		false
+peers-v3>basic-old-v3	removed	js-tokens	4.0.0			false
+peers-v3>basic-old-v3	removed	loose-envify	1.4.0			false
+peers-v3>basic-old-v3	removed	react	18.3.1			false
+peers-v3>basic-old-v3	removed	react-dom	18.3.1			false
+peers-v3>basic-old-v3	removed	scheduler	0.23.2			false
+basic-v1>workspaces-v1	added	is-number		6.0.0		false
+basic-v1>workspaces-v1	added	is-odd		3.0.1		false
+basic-v1>workspaces-v1	removed	@esbuild/aix-ppc64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/android-arm	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/android-arm64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/android-x64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/darwin-arm64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/darwin-x64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/freebsd-arm64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/freebsd-x64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/linux-arm	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/linux-arm64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/linux-ia32	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/linux-loong64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/linux-mips64el	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/linux-ppc64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/linux-riscv64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/linux-s390x	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/linux-x64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/netbsd-x64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/openbsd-x64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/sunos-x64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/win32-arm64	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/win32-ia32	0.20.2			false
+basic-v1>workspaces-v1	removed	@esbuild/win32-x64	0.20.2			false
+basic-v1>workspaces-v1	removed	ansi-styles	4.3.0			false
+basic-v1>workspaces-v1	removed	chalk	4.1.2			false
+basic-v1>workspaces-v1	removed	color-convert	2.0.1			false
+basic-v1>workspaces-v1	removed	color-name	1.1.4			false
+basic-v1>workspaces-v1	removed	debug	4.4.3			false
+basic-v1>workspaces-v1	removed	esbuild	0.20.2			false
+basic-v1>workspaces-v1	removed	has-flag	4.0.0			false
+basic-v1>workspaces-v1	removed	ms	2.1.3			false
+basic-v1>workspaces-v1	removed	semver	7.8.6			false
+basic-v1>workspaces-v1	removed	supports-color	7.2.0			false
+sources-v2>peers-v2	added	js-tokens		4.0.0		false
+sources-v2>peers-v2	added	loose-envify		1.4.0		false
+sources-v2>peers-v2	added	react		18.3.1		false
+sources-v2>peers-v2	added	react-dom		18.3.1		false
+sources-v2>peers-v2	added	scheduler		0.23.2		false
+sources-v2>peers-v2	removed	abbrev	1.1.1			false
+sources-v2>peers-v2	removed	is-number	7.0.0			false
+sources-v2>peers-v2	removed	local	0.1.0			false
+sources-v2>peers-v2	removed	lodash	4.17.21			false
+sources-v2>peers-v2	removed	ms	2.1.2			false
+sources-v2>peers-v2	removed	vendored	1.0.0			false
+yarn/basic-old-yarn1>yarn/basic-yarn1	removed	lru-cache	6.0.0			false
+yarn/basic-old-yarn1>yarn/basic-yarn1	removed	yallist	4.0.0			false
+yarn/basic-old-yarn1>yarn/basic-yarn1	upgraded	chalk	3.0.0	4.1.2	major	true
+yarn/basic-old-yarn1>yarn/basic-yarn1	upgraded	debug	4.3.1	4.4.3	minor	false
+yarn/basic-old-yarn1>yarn/basic-yarn1	upgraded	ms	2.1.2	2.1.3	patch	false
+yarn/basic-old-yarn1>yarn/basic-yarn1	upgraded	semver	7.5.0	7.8.6	minor	false
+yarn/basic-old-berry3>yarn/basic-berry3	removed	lru-cache	6.0.0			false
+yarn/basic-old-berry3>yarn/basic-berry3	removed	yallist	4.0.0			false
+yarn/basic-old-berry3>yarn/basic-berry3	upgraded	chalk	3.0.0	4.1.2	major	true
+yarn/basic-old-berry3>yarn/basic-berry3	upgraded	debug	4.3.1	4.4.3	minor	false
+yarn/basic-old-berry3>yarn/basic-berry3	upgraded	ms	2.1.2	2.1.3	patch	false
+yarn/basic-old-berry3>yarn/basic-berry3	upgraded	semver	7.5.0	7.8.6	minor	false
+yarn/basic-old-berry4>yarn/basic-berry4	removed	lru-cache	6.0.0			false
+yarn/basic-old-berry4>yarn/basic-berry4	removed	yallist	4.0.0			false
+yarn/basic-old-berry4>yarn/basic-berry4	upgraded	chalk	3.0.0	4.1.2	major	true
+yarn/basic-old-berry4>yarn/basic-berry4	upgraded	debug	4.3.1	4.4.3	minor	false
+yarn/basic-old-berry4>yarn/basic-berry4	upgraded	ms	2.1.2	2.1.3	patch	false
+yarn/basic-old-berry4>yarn/basic-berry4	upgraded	semver	7.5.0	7.8.6	minor	false
+yarn/workspaces-yarn1>yarn/workspaces-berry4	added	@fx/a				false
+yarn/workspaces-yarn1>yarn/workspaces-berry4	added	@fx/b				false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	removed	lru-cache	6.0.0			false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	removed	yallist	4.0.0			false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	upgraded	chalk	3.0.0	4.1.2	major	true
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	upgraded	debug	4.3.1	4.4.3	minor	false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	upgraded	ms	2.1.2	2.1.3	patch	false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	upgraded	semver	7.5.0	7.8.6	minor	false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	removed	lru-cache	6.0.0			false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	removed	yallist	4.0.0			false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	upgraded	chalk	3.0.0	4.1.2	major	true
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	upgraded	debug	4.3.1	4.4.3	minor	false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	upgraded	ms	2.1.2	2.1.3	patch	false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	upgraded	semver	7.5.0	7.8.6	minor	false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-aix-ppc64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-darwin-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-darwin-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-freebsd-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-freebsd-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-arm		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-loong64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-mips64el		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-ppc64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-riscv64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-s390x		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-netbsd-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-netbsd-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-openbsd-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-openbsd-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-sunos-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-win32-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-win32-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	typescript		7.0.2		false
+yarn/workspaces-berry4>pnpm/workspaces-pnpm10	removed	@fx/a				false
+yarn/workspaces-berry4>pnpm/workspaces-pnpm10	removed	@fx/b				false

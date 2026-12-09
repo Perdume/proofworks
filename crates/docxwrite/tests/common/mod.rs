@@ -152,7 +152,47 @@ pub fn style(r: &mut Rng) -> Style {
         superscript: r.chance(5),
         subscript: r.chance(5),
         link: if r.chance(12) { Some(url(r)) } else { None },
+        size: if r.chance(15) { *r.pick(&[0, 1, 800, 1000, 1550, 2400, 100_000_000]) } else { 0 },
+        font: if r.chance(10) {
+            String::from(*r.pick(&["바탕", "Times <&\"'>", "", "\u{1}"]))
+        } else {
+            String::new()
+        },
     }
+}
+
+/// A 1×1 PNG.
+pub const PNG: &[u8] = &[
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49,
+    0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00,
+    0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
+/// A 1×1 GIF.
+pub const GIF: &[u8] = &[
+    0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00,
+    0x21, 0xF9, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02,
+    0x02, 0x44, 0x01, 0x00, 0x3B,
+];
+/// A JPEG header (3 × 2 pixels; no image data).
+pub const JPEG: &[u8] = &[
+    0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, b'J', b'F', b'I', b'F', 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+    0x00, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x02, 0x00, 0x03, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xD9,
+];
+
+pub fn image(r: &mut Rng) -> Image {
+    let data: Vec<u8> = match r.below(5) {
+        0 | 1 => PNG.to_vec(),
+        2 => GIF.to_vec(),
+        3 => JPEG.to_vec(),
+        _ => r.pick(&[&b"not a picture"[..], &b""[..], &b"BM"[..]]).to_vec(),
+    };
+    let size = |r: &mut Rng| *r.pick(&[0, 0, 1, 100, 7200, 50_000, 1_000_000, u32::MAX]);
+    Image { data, width: size(r), height: size(r), alt: if r.chance(50) { text(r, 3) } else { String::new() } }
+}
+
+pub fn para_align(r: &mut Rng) -> ParaAlign {
+    *r.pick(&[ParaAlign::Left, ParaAlign::Center, ParaAlign::Right, ParaAlign::Justify, ParaAlign::Distribute])
 }
 
 pub fn inlines(r: &mut Rng) -> Vec<Inline> {
@@ -173,21 +213,46 @@ pub fn blocks(r: &mut Rng, depth: u32, n: u64) -> Vec<Block> {
 }
 
 pub fn table(r: &mut Rng) -> Block {
+    table_at(r, 0)
+}
+
+/// A table; past the first level of blocks, sometimes with merged cells and
+/// cells holding blocks (nested tables included, at most three deep).
+pub fn table_at(r: &mut Rng, depth: u32) -> Block {
     let cols = r.below(5);
     let row = |r: &mut Rng| -> Vec<Cell> { (0..r.below(cols + 2)).map(|_| inlines(r)).collect() };
-    Block::Table(Table {
-        align: (0..r.below(cols + 1))
-            .map(|_| *r.pick(&[Align::None, Align::Left, Align::Center, Align::Right]))
-            .collect(),
-        header: if r.chance(60) { Some(row(r)) } else { None },
-        rows: (0..r.below(4)).map(|_| row(r)).collect(),
-    })
+    let align =
+        (0..r.below(cols + 1)).map(|_| *r.pick(&[Align::None, Align::Left, Align::Center, Align::Right])).collect();
+    let header = if r.chance(60) { Some(row(r)) } else { None };
+    let rows: Vec<Vec<Cell>> = (0..r.below(4)).map(|_| row(r)).collect();
+    let nrows = rows.len() as u64 + u64::from(header.is_some());
+    let mut t = Table { align, header, rows, ..Table::default() };
+    if r.chance(40) {
+        for _ in 0..r.below(4) {
+            t.spans.push(Span {
+                row: r.below(nrows + 1) as u32,
+                col: r.below(cols + 2) as u32,
+                rows: r.below(4) as u32,
+                cols: r.below(4) as u32,
+            });
+        }
+    }
+    if r.chance(40) && depth < 3 {
+        for _ in 0..r.below(4) {
+            t.cells.push(BlockCell {
+                row: r.below(nrows + 1) as u32,
+                col: r.below(cols + 2) as u32,
+                blocks: blocks(r, depth + 1, 3),
+            });
+        }
+    }
+    Block::Table(t)
 }
 
 pub fn block(r: &mut Rng, depth: u32) -> Block {
     // deep documents stay small: past depth 4 only lists (to pass nine levels),
     // paragraphs and leaves
-    let k = if depth >= 4 { *r.pick(&[0, 1, 3, 4, 5, 9]) } else { r.below(11) };
+    let k = if depth >= 4 { *r.pick(&[0, 1, 3, 4, 5, 9, 11]) } else { r.below(13) };
     match k {
         0 | 1 => Block::Paragraph(inlines(r)),
         2 => Block::Heading { level: r.below(8) as u8, content: inlines(r) },
@@ -204,7 +269,9 @@ pub fn block(r: &mut Rng, depth: u32) -> Block {
                 .collect(),
         }),
         7 => Block::Quote(blocks(r, depth + 1, 3)),
-        8 => table(r),
+        8 => table_at(r, depth),
+        11 => Block::Aligned { align: para_align(r), content: inlines(r) },
+        12 => Block::Image(image(r)),
         _ => Block::Paragraph(Vec::new()),
     }
 }

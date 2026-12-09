@@ -52,6 +52,10 @@ dockerguard explain [RULE]
 
 `-` reads standard input. Exit status 0 means no finding at or above
 `--fail-on` (default `error`), 1 findings, 2 a usage or I/O error.
+`lint --json` prints one JSON object per file (JSON Lines):
+`{"input", "ok", "findings": [{"rule": "dockerguard/runs-as-root", "code": "DG201",
+"severity": "high", "message", "line"}]}`, with `error`/`warning`/`info` mapped to
+`high`/`medium`/`low` as in every proofworks tool ([CLI.md](https://github.com/Perdume/proofworks/blob/main/CLI.md)).
 
 ```
 $ dockerguard lint corpus/bypass/bypass-custom-delim.Dockerfile
