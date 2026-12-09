@@ -50,7 +50,7 @@ proofkit --help
 - `check`: URL, 호스트·IP, 도메인(IDNA), 쿼리 문자열, 쿠키, Content-Type, data: URL, base64, hex, percent, 정수, 실수, JSON, 컨테이너 이미지, 버전 문자열을 실제 파서들이 어떻게 읽는지 비교 (15종)
 - `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
 - `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
-- `mcp`: 같은 검사를 MCP 서버로 제공한다. `claude mcp add proofkit -- proofkit mcp` 한 줄이면 Claude Code가 파서 동작을 추측하지 않고 물어본다. 도구는 전부 읽기 전용이고, 파일은 프로젝트 루트 아래만 읽는다
+- `mcp`: 같은 검사와 아래 devfacts 도구 전부를 MCP 서버 하나로 제공한다. `claude mcp add proofkit -- proofkit mcp` 한 줄이면 Claude Code가 파서 동작, git·GitHub·cron·npm·Kubernetes·CORS 동작을 추측하지 않고 물어본다. 파일은 프로젝트 루트 아래만 읽고, 파일을 쓰거나 네트워크에 연결하는 도구는 없다
 - `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
 
 proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다
@@ -69,12 +69,15 @@ lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git �
 교차 출처 `fetch()`를 Chrome이 CORS로 막는지(preflight 여부와 이유, 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더, JavaScript가 읽을 수 있는 헤더)도 판정한다(`cors_check`, 엔진 [corsguard](crates/corsguard)).
 각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery·Chromium과 엔진의 기록 사례로 대조 검증된다.
 
+devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit mcp` 하나가 proofkit의 파서 검사와 devfacts 도구를 함께
+제공하므로 서버를 둘 등록할 필요가 없다. `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
+
 ```sh
-cargo install --git https://github.com/Perdume/proofworks devfacts
-claude mcp add devfacts -- devfacts mcp
+cargo install --git https://github.com/Perdume/proofworks proofkit
+claude mcp add proofkit -- proofkit mcp
 ```
 
-아래 skill 플러그인(`proofworks`)을 설치하면 devfacts MCP 서버도 함께 등록된다(바이너리는 위 `cargo install`로 설치).
+아래 skill 플러그인(`proofworks`)을 설치하면 이 proofkit MCP 서버 하나가 함께 등록된다(바이너리는 위 `cargo install`로 설치).
 
 ## Claude Code skill: 추측 대신 도구 실행
 
