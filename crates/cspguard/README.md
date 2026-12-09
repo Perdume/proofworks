@@ -72,7 +72,7 @@ Where Chromium and the CSP3 text differ, the engine follows Chromium and
 ```
 cspguard check --page URL [POLICIES] [OPTIONS] TYPE [TARGET...]
 cspguard parse [POLICIES]
-cspguard lint [POLICIES]
+cspguard lint [--fail-on low|medium|high|never] [POLICIES]
 cspguard hash [--alg sha256|sha384|sha512] [TEXT...]
 ```
 
@@ -84,9 +84,23 @@ TARGET a URL relative to the page), inline code (`inline-script inline-style
 script-attr style-attr javascript-url speculationrules`, the TARGET the
 code), `eval`, `wasm`, `trusted-eval`, or `framed` (the TARGETs are the
 ancestors). `--nonce`, `--integrity`, `--dynamic` (inserted by script) and
-`--redirected` describe the element. `--json` prints one JSON object per
-result. Exit status: 0 allowed / no lint warnings, 1 blocked / warnings, 2
-usage error.
+`--redirected` describe the element. `-h`, `-V`, usage errors and standard
+input follow the repository's [command-line rules](../../CLI.md).
+
+Exit status: 0 when every target is allowed, every policy parses without
+dropping anything, or lint has nothing at the `--fail-on` level (default
+`medium`: warnings); 1 when a target is blocked or not a URL, `parse` drops
+a directive or source, or lint finds something at that level; 2 for a usage
+error. Report-only violations never block, so they leave the exit status 0.
+
+`--json` writes JSON Lines in the repository's shape: one line per target
+(`check`), per policy (`parse`, `lint`) or per text (`hash`), each with
+`input`, `ok` and `findings` (rule `cspguard/<reason>`; a violation of an
+enforced policy is `high`, of a report-only policy `low`; lint warnings are
+`medium`, notes `low`), then the command's own fields. `check` adds `type`,
+`target`, `allowed`, `upgraded` and `policies`, one entry per policy with
+the 1-based `policy` number of the text output, the `effective` directive
+type, the `directive` that decided, `violation`, `reason` and `detail`.
 
 ```
 $ cspguard lint -p "script-src 'self' 'unsafe-inline' 'nonce-abc'; img-src *;; imgsrc x"

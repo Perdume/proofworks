@@ -102,6 +102,7 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 | [cronspec](crates/cronspec) `lint` | `warning` (`error`, `warning`, `never`) |
 | [datefmt](crates/datefmt) `lint` | `medium` (`low`, `medium`, `high`, `never`) |
 | [lockdiff](crates/lockdiff) | `high` (`low`, `medium`, `high`, `never`) |
+| [cspguard](crates/cspguard) `lint` | `medium` (`low`, `medium`, `high`, `never`) |
 
 ## 구현
 
