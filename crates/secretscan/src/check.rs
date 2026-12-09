@@ -332,6 +332,37 @@ pub fn placeholder(v: &[u8]) -> Option<&'static str> {
     if best >= 8 {
         return Some("연속된 글자(1234…, abcd…)로 만든 예시");
     }
+    // the whole value is a word that stands for a password in docs, or a
+    // published default (RabbitMQ guest, Java keystore changeit, ...)
+    const WHOLE: [&[u8]; 24] = [
+        b"password",
+        b"passwd",
+        b"pass",
+        b"pwd",
+        b"passw0rd",
+        b"p@ssw0rd",
+        b"p@ssword",
+        b"secret",
+        b"changeme",
+        b"change_me",
+        b"change-me",
+        b"changeit",
+        b"mypassword",
+        b"my_password",
+        b"my-password",
+        b"mysecret",
+        b"my_secret",
+        b"yourpassword",
+        b"foobar",
+        b"foo",
+        b"bar",
+        b"guest",
+        b"admin",
+        b"root",
+    ];
+    if WHOLE.iter().any(|w| v.eq_ignore_ascii_case(w)) {
+        return Some("문서 예시용 낱말이나 널리 알려진 기본값 비밀번호");
+    }
     const WORDS: [&[u8]; 14] = [
         b"example",
         b"placeholder",
