@@ -1,0 +1,22 @@
+{
+ "conclusion": "success",
+ "head_sha": "52f231d6359dcf6fdd00dec117f527b65504c457",
+ "id": 48303400398,
+ "jobs": [
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s09a2 idx=0 total=1 m=ewogICJzY2FsYXJzIjogewogICAgImY1IjogMTUsCiAgICAiZjYiOiAxMCwKICAgICJmNyI6IDUsCiAgICAiZjE0IjogMAogIH0KfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148301367643,
+   "name": "s09a2 (15, 10, 5, 0)"
+  }
+ ],
+ "name": "ghaflow-oracle-s09a2",
+ "path": ".github/workflows/ghaflow-oracle-s09a2.yml",
+ "status": "completed"
+}

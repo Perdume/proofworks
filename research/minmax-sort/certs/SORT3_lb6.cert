@@ -1,0 +1,6 @@
+# SORT3 lower bound 6 (ranks 1,2,3): every h in [3, 5] refuted (research/minmax-sort/sort_cnf.py)
+# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+5  UNSAT  0.02  0.05  79b22881aa2afea0  8f3281e7b9e5e964  s VERIFIED
+4  UNSAT  0.01  0.05  c21b4fa83ea11700  af62a9f89698ffdc  s VERIFIED
+3  UNSAT  0.00  0.05  1e8b76a1614937ee  42db5bec75978802  s VERIFIED
+SORT3: all h < 6 refuted and verified

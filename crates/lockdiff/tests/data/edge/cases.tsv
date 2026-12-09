@@ -1,0 +1,38 @@
+# case	fixture project (research/lockdiff/<tool>/<project>)	what it probes
+cargo-v5	new	a lockfile version cargo has not stabilized
+cargo-duplicate	new	the same package twice
+cargo-bad-version	new	a version that is not SemVer
+cargo-unknown-dependency	new	a dependency on a package the file does not list
+cargo-crlf	new	CRLF line endings
+cargo-unversioned-v4-source	new	no version line: read as the v1/v2 encoding
+uv-version-2	new	a lock version uv does not read
+uv-wheel-version	new	a wheel whose file name has another version
+uv-duplicate	new	the same package twice
+uv-no-version	new	a registry package without a version
+uv-crlf	new	CRLF line endings
+poetry-lock-3	new	a lock-version Poetry 2 refuses
+poetry-lock-2-9	new	a newer 2.x lock-version: read, with a warning
+poetry-no-optional	new	a package without the required optional key
+poetry-old-category	new	lock-version 2.0: category instead of groups
+pdm-lock-4-7	new	a newer minor lock_version PDM refuses
+pdm-lock-4-4	new	an older minor lock_version: read
+pdm-static-url	new	a file URL without the static_urls strategy
+pip-index-abbrev	new	an abbreviated --index-url (optparse accepts unique prefixes)
+pip-short-index	new	-i, then --no-index
+pip-bad-hash	new	a hash algorithm pip does not know
+pip-comment-hash	new	a comment ends the line, so the continuation is lost
+pip-unknown-option	new	an option pip does not have
+pip-crlf	new	CRLF line endings
+gosum-fields	-	a line with two fields
+gosum-empty-gomod	-	the empty go.mod hash an old bug wrote: dropped
+gosum-unicode-space	-	fields separated by Unicode spaces
+gosum-crlf	-	CRLF line endings
+gomod-short-version	-	a version that is not canonical
+gomod-unknown-directive	-	a directive go does not know
+gomod-quoted	-	quoted path and version
+gomod-block-comment	-	a /* */ comment, which go.mod does not allow
+gomod-tool-godebug	-	tool, godebug and retract directives
+gomod-dup-require	-	the same module required twice
+gomod-go-rc	-	a release-candidate go version
+gomod-bad-major	-	a v2 version for a path without /v2
+gomod-version-replace	-	a version-specific replace wins over a path-wide one

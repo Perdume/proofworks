@@ -1,0 +1,4 @@
+# q=6 length 3, classes single+T,W,JT,JW: no code (research/checkdigit/check_cert.sh re-derives this)
+# cnf: python3 research/checkdigit/sym_cnf.py 6 3 T,W,JT,JW none OUT.cnf   (216 vars, 2280 clauses)
+# columns: instance  status  cnf_sha256  proof_sha256  drat-trim
+q6_L3_all  UNSAT  7c74b5b8df077a29  d9eceffbd4fca075  s VERIFIED

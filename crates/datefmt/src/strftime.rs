@@ -288,6 +288,11 @@ fn glibc(f: &[char], t: &Tm, out: &mut String) {
                 i = j;
                 continue;
             }
+            '%' => {
+                // `%E%` / `%^O%`: glibc's bad_format copies back to the
+                // nearest '%', which is the conversion character itself.
+                o.add("%", width, pad, lower, upper);
+            }
             _ => {
                 // Unknown conversion: copied through, padded and recased.
                 let s: String = f[start..j + 1].iter().collect();
@@ -745,14 +750,15 @@ pub(crate) struct Conv {
     pub width: Option<u64>,
     pub colons: usize,
     pub modifier: Option<char>,
-    /// None: the format ends inside the conversion.
+    /// None: the format ends inside the conversion (or, in Ruby, an E/O
+    /// modifier or a colon is followed by '%').
     pub conv: Option<char>,
 }
 
 /// Split into literal runs and conversions as glibc scans them (Ruby's
 /// scan differs only in where an unknown sequence ends, which `tokens`
 /// reports through the conversion's meaning).
-pub(crate) fn scan(p: &str) -> Vec<Result<Conv, (usize, usize)>> {
+pub(crate) fn scan(p: &str, ruby: bool) -> Vec<Result<Conv, (usize, usize)>> {
     let cs: Vec<(usize, char)> = p.char_indices().collect();
     let end_of = |i: usize| if i < cs.len() { cs[i].0 } else { p.len() };
     let mut out = Vec::new();
@@ -793,6 +799,14 @@ pub(crate) fn scan(p: &str) -> Vec<Result<Conv, (usize, usize)>> {
             j += 1;
         }
         let conv = cs.get(j).map(|x| x.1);
+        // Ruby ends a modified or colon conversion before a '%' (`%^O%_v`
+        // is `%^O` as text, then `%_v`; `%:%1` is `%:`, then a cut-off
+        // `%1`); glibc takes the '%' as the conversion.
+        if ruby && (modifier.is_some() || colons > 0) && conv == Some('%') {
+            out.push(Ok(Conv { start: cs[s].0, end: end_of(j), flags, width, colons, modifier, conv: None }));
+            i = j;
+            continue;
+        }
         let e = if conv.is_some() { j + 1 } else { j };
         out.push(Ok(Conv { start: cs[s].0, end: end_of(e), flags, width, colons, modifier, conv }));
         i = e;
@@ -894,11 +908,7 @@ fn quirk(text: &str, note: &'static str) -> TokenKind {
 
 fn conv_kind(d: Dialect, c: &Conv, text: &str) -> TokenKind {
     let Some(ch) = c.conv else {
-        return if d == Dialect::Ruby {
-            quirk(text, "Ruby raises ArgumentError: the format ends inside a conversion")
-        } else {
-            quirk(text, "the format ends inside a conversion: copied through as text")
-        };
+        return quirk(text, "an unfinished conversion (cut off by the end of the format, or in Ruby an E/O or colon before a %): copied through as text");
     };
     let flagged = !c.flags.is_empty() || c.width.is_some();
     if d == Dialect::Python && flagged && ch == 'z' {
@@ -932,6 +942,9 @@ fn conv_kind(d: Dialect, c: &Conv, text: &str) -> TokenKind {
                 _ => "bBhCdeHIklmMSuUVgGwWyRrsTtpPZzn".contains(ch),
             },
         };
+        if !ok && ch == '%' && d != Dialect::Ruby && c.width.is_none() {
+            return quirk("%", "glibc prints only the final % of a modified %% (%E%, %^O%)");
+        }
         if !ok {
             return quirk(text, "this E/O modifier is not defined for the conversion: copied through as text");
         }
@@ -942,6 +955,15 @@ fn conv_kind(d: Dialect, c: &Conv, text: &str) -> TokenKind {
     let base = plain(d, ch).unwrap();
     if !flagged {
         return base;
+    }
+    // Ruby: a width on %L / %N is the number of fraction digits (%3N
+    // milliseconds, %6N microseconds, digits past 9 print as 0), the
+    // documented way to print a fraction; `%0N` keeps the default.
+    if d == Dialect::Ruby && matches!(ch, 'L' | 'N') && c.flags.is_empty() {
+        if let Some(w) = c.width.filter(|w| *w <= 255) {
+            let digits = if w == 0 { if ch == 'L' { 3 } else { 9 } } else { w as u8 };
+            return TokenKind::Field(Spec::Fraction { digits, precision: 9 });
+        }
     }
     // Flags and width on numbers map onto padding; anything else is
     // reported as-is.
@@ -1007,12 +1029,14 @@ fn conv_kind(d: Dialect, c: &Conv, text: &str) -> TokenKind {
 
 pub(crate) fn tokens(d: Dialect, p: &str) -> Result<Vec<Token>, PatternError> {
     let mut out = Vec::new();
-    for item in scan(p) {
+    for item in scan(p, d == Dialect::Ruby) {
         match item {
             Err((s, e)) => out.push(Token { start: s, end: e, text: String::from(&p[s..e]), kind: TokenKind::Literal(String::from(&p[s..e])) }),
             Ok(c) => {
                 let text = &p[c.start..c.end];
-                if d == Dialect::Ruby && c.conv.is_none() {
+                // Ruby raises on `%`, flags or a width cut off by the end of
+                // the format, and prints a cut-off `%E`, `%3O`, `%::` as text.
+                if d == Dialect::Ruby && c.conv.is_none() && c.modifier.is_none() && c.colons == 0 {
                     return Err(ruby_error(p));
                 }
                 let kind = conv_kind(d, &c, text);

@@ -4,10 +4,12 @@
 //! computes it from written parts. The gate compares the two.
 
 use crate::header::face;
-use crate::model::{Align, Block, Doc, Inline, Style};
+use crate::image::{Format, printed_size};
+use crate::model::{Align, Block, Doc, Inline, ParaAlign, Style, Table};
 use crate::options::Options;
 use crate::section::{
-    BLACK, BULLETS, CODE_SHADE, LINK_BLUE, TASK_DONE, TASK_OPEN, code_lines, link_suffix, link_target, plain,
+    BLACK, BULLETS, CELL_MARGIN, CODE_SHADE, ITEM_TEXT, LINK_BLUE, LIST_STEP, MAX_TABLE_DEPTH, NO_PICTURE, QUOTE_STEP, Slot, TASK_DONE,
+    TASK_OPEN, block_cell, blocks_plain, char_height, code_lines, column_widths, grid, link_suffix, link_target, plain,
     table_cols,
 };
 use crate::xml::keep_char;
@@ -21,6 +23,11 @@ pub enum Kind {
     Heading(u8),
     /// Body paragraph ("본문").
     Para,
+    /// Body paragraph with its own alignment (the paragraph shape's
+    /// `hh:align`; justified reads as [`Kind::Para`]).
+    Aligned(ParaAlign),
+    /// A picture's paragraph: printed size (HWPUNIT, `hp:sz`).
+    Image { width: u32, height: u32 },
     /// Paragraph inside a quote ("인용").
     Quote,
     /// A list item's numbered or bulleted paragraph; `depth` from 0.
@@ -29,10 +36,26 @@ pub enum Kind {
     Code,
     /// Horizontal rule.
     Rule,
-    /// A table; its cells follow as [`Kind::Cell`] lines, row by row.
+    /// A table; its cells follow as [`Kind::Cell`] lines, row by row (a
+    /// merged cell once, at its top-left place).
     Table { rows: u32, cols: u32, header: bool },
-    /// A table cell.
-    Cell { row: u32, col: u32, header: bool, align: Align },
+    /// A table cell; `rows` and `cols` are how many grid places it covers. A
+    /// cell holding one paragraph carries its runs, with `align` from that
+    /// paragraph ([`cell_align`]); any other cell has no runs and `align`
+    /// [`Align::None`], and its paragraphs and tables follow as lines of
+    /// their own.
+    Cell { row: u32, col: u32, header: bool, align: Align, rows: u32, cols: u32 },
+}
+
+/// The alignment a cell of one paragraph shows: left, centered or right for
+/// a paragraph aligned so, [`Align::None`] for any other.
+pub fn cell_align(kind: &Kind) -> Align {
+    match kind {
+        Kind::Aligned(ParaAlign::Left) => Align::Left,
+        Kind::Aligned(ParaAlign::Center) => Align::Center,
+        Kind::Aligned(ParaAlign::Right) => Align::Right,
+        _ => Align::None,
+    }
 }
 
 /// Number or bullet of an item.
@@ -116,8 +139,12 @@ enum Font {
 }
 
 struct Ctx {
+    /// Left indent from enclosing lists and quotes (HWPUNIT).
+    left: i32,
     quote: bool,
     depth: u8,
+    /// Inner width of the enclosing table cell (HWPUNIT); 0 in the body.
+    cell: u32,
 }
 
 struct Out<'a> {
@@ -126,12 +153,14 @@ struct Out<'a> {
     page_break: bool,
     lists: u32,
     open_headings: Vec<u8>,
+    table_depth: u32,
 }
 
 /// The outline `doc` should produce with `opts`.
 pub fn outline(doc: &Doc, opts: &Options) -> Vec<Line> {
-    let mut o = Out { opts, lines: Vec::new(), page_break: false, lists: 0, open_headings: Vec::new() };
-    o.blocks(&doc.blocks, &Ctx { quote: false, depth: 0 });
+    let mut o =
+        Out { opts, lines: Vec::new(), page_break: false, lists: 0, open_headings: Vec::new(), table_depth: 0 };
+    o.blocks(&doc.blocks, &Ctx { left: 0, quote: false, depth: 0, cell: 0 });
     if o.lines.is_empty() || o.page_break {
         o.push(Kind::Para, Vec::new());
     }
@@ -139,9 +168,14 @@ pub fn outline(doc: &Doc, opts: &Options) -> Vec<Line> {
 }
 
 impl Out<'_> {
+    /// A pending page break goes to the next body paragraph (not one in a cell).
     fn push(&mut self, kind: Kind, runs: Vec<Run>) {
-        let pb = !matches!(kind, Kind::Cell { .. }) && core::mem::take(&mut self.page_break);
+        let pb = !matches!(kind, Kind::Cell { .. }) && self.table_depth == 0 && core::mem::take(&mut self.page_break);
         self.lines.push(Line { kind, page_break: pb, runs: normalize_runs(runs) });
+    }
+
+    fn max_left(&self) -> i32 {
+        (self.opts.page.text_width() / 2) as i32
     }
 
     fn run(&self, text: &str, font: Font, size: u32) -> Run {
@@ -179,6 +213,14 @@ impl Out<'_> {
         r.sub = s.subscript && !s.superscript;
         if code {
             r.shade = Some(CODE_SHADE);
+        }
+        let named = face(&s.font);
+        if !named.is_empty() {
+            r.font = named.clone();
+            r.hangul_font = named;
+        }
+        if s.size > 0 {
+            r.size = char_height(s.size);
         }
         r
     }
@@ -256,6 +298,28 @@ impl Out<'_> {
                 let runs = self.inlines(content, Font::Body, body, false);
                 self.push(if ctx.quote { Kind::Quote } else { Kind::Para }, runs);
             }
+            Block::Aligned { align, content } => {
+                let runs = self.inlines(content, Font::Body, body, false);
+                // a quote keeps its style (the alignment is not in the outline)
+                let kind = match align {
+                    _ if ctx.quote => Kind::Quote,
+                    ParaAlign::Justify => Kind::Para,
+                    a => Kind::Aligned(*a),
+                };
+                self.push(kind, runs);
+            }
+            Block::Image(im) => {
+                if Format::sniff(&im.data).is_none() {
+                    let text = if im.alt.trim().is_empty() { NO_PICTURE } else { im.alt.as_str() };
+                    let runs = self.inlines(&[Inline::text(text)], Font::Body, body, false);
+                    self.push(if ctx.quote { Kind::Quote } else { Kind::Para }, runs);
+                } else {
+                    let room = if ctx.cell > 0 { ctx.cell } else { self.opts.page.text_width() };
+                    let room = room.saturating_sub(ctx.left.clamp(0, self.max_left()) as u32).max(2835);
+                    let (width, height) = printed_size(&im.data, im.width, im.height, room);
+                    self.push(Kind::Image { width, height }, Vec::new());
+                }
+            }
             Block::List(l) => {
                 if l.items.is_empty() {
                     return;
@@ -283,32 +347,17 @@ impl Out<'_> {
                     };
                     let runs = self.inlines(first, Font::Body, body, false);
                     self.push(Kind::Item { depth, mark }, runs);
-                    self.blocks(rest, &Ctx { quote: ctx.quote, depth: depth + 1 });
-                }
-            }
-            Block::Table(t) => {
-                let cols = table_cols(t);
-                let rows = t.rows.len() + usize::from(t.header.is_some());
-                if cols == 0 || rows == 0 {
-                    return;
-                }
-                self.push(Kind::Table { rows: rows as u32, cols: cols as u32, header: t.header.is_some() }, Vec::new());
-                let all = t.header.iter().map(|h| (true, h)).chain(t.rows.iter().map(|r| (false, r)));
-                for (r, (head, row)) in all.enumerate() {
-                    for c in 0..cols {
-                        let align = match t.align.get(c).copied().unwrap_or_default() {
-                            Align::None => Align::Left,
-                            a => a,
-                        };
-                        let runs = match row.get(c) {
-                            Some(cell) => self.inlines(cell, Font::Body, body, head),
-                            None => Vec::new(),
-                        };
-                        self.push(Kind::Cell { row: r as u32, col: c as u32, header: head, align }, runs);
+                    for b in rest {
+                        // as the writer: a nested list from the list's indent, other blocks past the number
+                        let step = if matches!(b, Block::List(_)) { LIST_STEP } else { ITEM_TEXT };
+                        self.block(b, &Ctx { left: ctx.left + step, quote: ctx.quote, depth: depth + 1, cell: ctx.cell });
                     }
                 }
             }
-            Block::Quote(inner) => self.blocks(inner, &Ctx { quote: true, depth: ctx.depth }),
+            Block::Table(t) => self.table(t, ctx),
+            Block::Quote(inner) => {
+                self.blocks(inner, &Ctx { left: ctx.left + QUOTE_STEP, quote: true, depth: ctx.depth, cell: ctx.cell })
+            }
             Block::Code { text, .. } => {
                 for line in code_lines(text) {
                     let r = self.run(&line, Font::Code, body * 9 / 10);
@@ -316,7 +365,96 @@ impl Out<'_> {
                 }
             }
             Block::Rule => self.push(Kind::Rule, Vec::new()),
-            Block::PageBreak => self.page_break = true,
+            // a page break inside a cell has no place to go
+            Block::PageBreak => self.page_break |= ctx.cell == 0,
         }
+    }
+
+    fn table(&mut self, t: &Table, ctx: &Ctx) {
+        let cols = table_cols(t);
+        let nrows = t.rows.len() + usize::from(t.header.is_some());
+        if cols == 0 || nrows == 0 {
+            return;
+        }
+        let empty: Vec<Inline> = Vec::new();
+        if self.table_depth >= MAX_TABLE_DEPTH {
+            for (ri, row) in t.header.iter().chain(t.rows.iter()).enumerate() {
+                let mut content: Vec<Inline> = Vec::new();
+                for ci in 0..cols {
+                    if ci > 0 {
+                        content.push(Inline::text("\t"));
+                    }
+                    match block_cell(t, ri, ci) {
+                        Some(b) => content.push(Inline::text(&blocks_plain(b))),
+                        None => content.extend(row.get(ci).unwrap_or(&empty).iter().cloned()),
+                    }
+                }
+                self.block(&Block::Paragraph(content), ctx);
+            }
+            return;
+        }
+        self.push(Kind::Table { rows: nrows as u32, cols: cols as u32, header: t.header.is_some() }, Vec::new());
+        let left = ctx.left.min(self.max_left());
+        let room = if ctx.cell > 0 { ctx.cell } else { self.opts.page.text_width() };
+        let avail = (room as i32 - left).max(cols as i32 * 600) as u32;
+        let widths = column_widths(t, cols, avail);
+        let g = grid(t, nrows, cols);
+        let body = self.opts.body_size;
+        let all = t.header.iter().map(|h| (true, h)).chain(t.rows.iter().map(|r| (false, r)));
+        self.table_depth += 1;
+        for (r, (head, row)) in all.enumerate() {
+            for (c, slot) in g[r].iter().enumerate() {
+                let Slot::Cell { rows: span_rows, cols: span_cols } = *slot else { continue };
+                let kind = |align| Kind::Cell {
+                    row: r as u32,
+                    col: c as u32,
+                    header: head,
+                    align,
+                    rows: span_rows,
+                    cols: span_cols,
+                };
+                match block_cell(t, r, c) {
+                    None => {
+                        let align = match t.align.get(c).copied().unwrap_or_default() {
+                            Align::None => Align::Left,
+                            a => a,
+                        };
+                        let runs = self.inlines(row.get(c).unwrap_or(&empty), Font::Body, body, head);
+                        self.push(kind(align), runs);
+                    }
+                    Some(blocks) => {
+                        let w: u32 = widths[c..c + span_cols as usize].iter().sum();
+                        let inner =
+                            Ctx { left: 0, quote: false, depth: 0, cell: w.saturating_sub(2 * CELL_MARGIN).max(1000) };
+                        let at = self.lines.len();
+                        self.blocks(blocks, &inner);
+                        if self.lines.len() == at {
+                            // a cell holds at least one paragraph
+                            self.push(Kind::Para, Vec::new());
+                        }
+                        fold_cell(&mut self.lines, at, kind(Align::None));
+                    }
+                }
+            }
+        }
+        self.table_depth -= 1;
+    }
+}
+
+/// Make the lines of a cell from `at` on into its [`Kind::Cell`] line: one
+/// paragraph (not a table or a picture) becomes the cell line with its runs
+/// and [`cell_align`]; anything else gets `cell` (no runs) in front.
+pub(crate) fn fold_cell(lines: &mut Vec<Line>, at: usize, cell: Kind) {
+    let single = lines.len() == at + 1 && !matches!(lines[at].kind, Kind::Table { .. } | Kind::Cell { .. } | Kind::Image { .. });
+    if single && let Some(l) = lines.pop() {
+        let kind = match cell {
+            Kind::Cell { row, col, header, rows, cols, .. } => {
+                Kind::Cell { row, col, header, align: cell_align(&l.kind), rows, cols }
+            }
+            k => k,
+        };
+        lines.push(Line { kind, page_break: false, runs: l.runs });
+    } else {
+        lines.insert(at, Line { kind: cell, page_break: false, runs: Vec::new() });
     }
 }

@@ -17,14 +17,36 @@
 #               CPythons) through robots_check, half as text and half from
 #               disk; 400 fresh files through robots_check and the
 #               urllib.robotparser of the python3 on PATH
+#             - oracle (CORS): corsguard's 3,441 cases recorded from Chromium
+#               158 (requests, sent headers, outcome, readable headers,
+#               console message) through cors_check as JSON arguments; its
+#               requirements and fixes, written back into the responses, make
+#               the requests readable
 #             - oracle: cron_schedule on cronspec's recorded cronie, robfig/cron
 #               (Kubernetes) and Quartz runs; semver_check on node-semver 7.8.6
 #               satisfies/desugar/maxSatisfying; license_check on npm
 #               spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1;
 #               k8s_quantity on apimachinery v0.37.3 parse/String()/Cmp
+#             - oracle: url_resolve on uriref's join corpus (10,421 pairs; real
+#               CPython 3.13 urljoin and go1.24.7 ResolveReference answers),
+#               every cause checked against the readers' answers there and on
+#               random pairs
+#             - oracle: test_matrix check against a brute-force count over every
+#               valid row of random constrained models; generate and check
+#               against the `covarr gen` / `covarr check` command line (built
+#               into target/devfacts-oracle) and generated tables through
+#               `covarr verify` and covarr's Python verify_ca.py
+#             - oracle (lockfiles): lockdiff's 18 npm 6/8/12 lockfile pairs
+#               (node-semver change lists) through lockfile_diff as texts,
+#               commit vs working tree and commit vs commit; its 12 tampered
+#               lockfiles raise exactly their signals through git
+#             - oracle: date_format against datefmt's recorded runs of
+#               java.time, SimpleDateFormat, ICU4J, date-fns, glibc, CPython,
+#               Ruby and PHP (267,932 outputs, through `renders` and
+#               `other_dialects`)
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
-#               cannot be left, whatif writes nothing, the binary speaks MCP
+#               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP
 #               over stdio, the command line keeps its exit statuses, every
 #               console example in README.md reproduces byte for byte
 # No wasm32 build: the tools read the file system and the binary serves
@@ -38,14 +60,19 @@
 # sent to `devfacts mcp` over stdio and compared with the real npm packages
 # (needs node + npm and the npm registry on the first run), plus fresh
 # quantities and pairs labelled by the pinned apimachinery oracle (needs Go;
-# network on the first oracle build).
+# network on the first oracle build), and
+# datefmt-live: date_format against the eight date libraries run now on fresh
+# patterns and instants from the same seed (research/devfacts/datefmt/
+# gen_live.py, then research/datefmt/record.sh; needs java + javac 21, node +
+# npm 22, python3 3.13, ruby 3.3, php 8.3, gcc, curl, and network for the
+# first ICU4J and date-fns download).
 
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 ORACLE_SEED ?= $(shell date +%Y%m%d%H)
 
-.PHONY: verify verify-full hygiene tools test oracle-full live-schedule
+.PHONY: verify verify-full hygiene tools test oracle-full live-schedule datefmt-live
 
 verify: hygiene tools test
 
@@ -65,7 +92,7 @@ test:
 	$(CARGO) test -q --release -p devfacts -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(oracle|documented|protocol):.*' $(LOG)
 
-verify-full: verify oracle-full live-schedule
+verify-full: verify oracle-full live-schedule datefmt-live
 
 FULL_LOG := $(ROOT)/target/devfacts-oracle-full.log
 oracle-full:
@@ -81,3 +108,13 @@ live-schedule:
 	$(CARGO) build -q --release -p devfacts
 	cd $(LIVE) && npm ci --silent --no-audit --no-fund && LIVE_SEED=$(ORACLE_SEED) node live.js $(abspath $(ROOT))/target/release/devfacts 3000
 	$(LIVE)/live-k8s.sh $(ORACLE_SEED) 20000
+
+DFLIVE := $(abspath $(ROOT)/target/devfacts-datefmt-live)
+DFLIVE_LOG := $(ROOT)/target/devfacts-datefmt-live.log
+datefmt-live:
+	@for t in java javac node npm ruby php gcc curl; do command -v $$t >/dev/null || { echo "devfacts: datefmt-live needs $$t on PATH"; exit 1; }; done
+	rm -rf $(DFLIVE) && mkdir -p $(DFLIVE)
+	python3 -I $(ROOT)/research/devfacts/datefmt/gen_live.py --seed $(ORACLE_SEED) $(ROOT)/crates/datefmt/tests/data $(DFLIVE)
+	$(ROOT)/research/datefmt/record.sh $(DFLIVE) > $(DFLIVE_LOG) 2>&1 || { tail -30 $(DFLIVE_LOG); exit 1; }
+	DEVFACTS_DATEFMT_DATA=$(DFLIVE) $(CARGO) test -q --release -p devfacts --test date_format_corpus -- --nocapture >> $(DFLIVE_LOG) 2>&1 || { tail -60 $(DFLIVE_LOG); exit 1; }
+	@grep -oE '(datefmt record|oracle):.*' $(DFLIVE_LOG)

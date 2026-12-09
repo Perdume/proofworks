@@ -28,7 +28,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FIX = ROOT / "apps" / "chatlog" / "tests" / "fixtures"
-FILES = ["pc-ko.txt", "android-ko.txt", "ios-ko.txt", "pc-ko-cp949.txt", "android-ko.zip"]
+FILES = ["pc-ko.txt", "android-ko.txt", "ios-ko.txt", "pc-ko-cp949.txt", "android-ko.zip", "pc-en.txt", "pc.csv"]
 NOW = "2026-12-09 22:00:00 (UTC+09:00)"
 
 

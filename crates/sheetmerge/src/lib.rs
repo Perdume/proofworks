@@ -13,15 +13,13 @@
 //! long numbers) or a CSV for Excel (UTF-8 with BOM) or for older Korean programs (CP949)
 //! ([`write`]).
 //!
-//! Engines: `tablediff` (R2-02), `xlsxread` (R2-01) through [`standin`] until it merges,
-//! `hanenc`, `ooxml`, `zipkit`. The [`wasm`] module exports the operations to the offline page.
+//! Engines: `tablediff` (R2-02), `xlsxread` (R2-01), `hanenc`, `ooxml`, `zipkit`. The [`wasm`] module exports the operations to the offline page.
 #![deny(unsafe_code)]
 
 pub mod csv;
 pub mod json;
 pub mod read;
 pub mod report;
-pub mod standin;
 pub mod wasm;
 
 use std::borrow::Cow;
