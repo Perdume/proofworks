@@ -179,6 +179,18 @@ changes git's environment: write `!git --no-pager log`), an unclosed
 quote, only options (`-c k=v`), an empty value or a quoted leading space,
 `--exec-path` at the start, recursion and loops through other aliases.
 
+HTTPS settings travel badly (FINDINGS.md §28, measured with a local HTTPS
+server on git 2.43, whose libcurl uses GnuTLS, and 2.52.0 with OpenSSL).
+`http.sslBackend = openssl` makes Debian and Ubuntu's git die on every
+http and https fetch, pull, push and clone ("Unsupported SSL backend
+'openssl'"), though git's documentation says the option is then ignored;
+`schannel` exists only on Windows. `lint` reports every `http.sslBackend`
+as a portability note (`SslBackend`), and an empty one, or a name no
+libcurl knows, as `BadValue`, with an empty `http.sslCAInfo` or
+`http.sslCert`. `doctor` reports a backend this machine's git lacks
+(`UnsupportedBackend`) and a CA file, certificate or key that names
+nothing.
+
 A line with no `=` is `true` to git, but 21 keys crash git 2.52.0 when
 they have no value, and 106 crash git 2.43 (FINDINGS.md §17, measured
 over 1,173 keys and 52 commands). A bare `tagOpt` or `followRemoteHEAD`
@@ -315,7 +327,11 @@ By default it shows three kinds of findings:
   `diff.tool` that git does not know (`vimdif`: git says so, then guesses
   another tool or stops; `vscode` before git 2.47; `kompare` for merges)
   or whose program is not installed (`meld` without `meld` stops `git
-  mergetool` and `git difftool`);
+  mergetool` and `git difftool`); an `http.sslCAInfo`, `http.sslCert` or
+  (with a certificate) `http.sslKey` that names nothing, also per URL,
+  which stops every HTTPS fetch, pull, push and clone unless
+  `http.sslVerify` is off for the CA file or a `GIT_SSL_*` variable takes
+  precedence; an `http.sslBackend` this machine's git does not have;
 - what git silently ignores: a misspelt key, with the key it most likely
   means; a key in a file git does not read it from (`safe.directory` in a
   repository's config, `core.worktree` in `~/.gitconfig` or an included
