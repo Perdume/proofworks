@@ -377,7 +377,7 @@ untrusted input should treat it as a resource-exhaustion issue. Only Node
 ```sh
 make -C crates/ignorespec oracles        # also builds bash 5.3 + patches and installs the glob libraries
 make -C crates/ignorespec glob-findings  # bash and every library still give the recorded answers
-make -C crates/ignorespec glob-diff      # reprints the table below (about a minute)
+make -C crates/ignorespec glob-diff      # reprints the table below (about 2 minutes)
 ```
 
 `findings/check.py` lays out each reproducer on disk and asks bash and every

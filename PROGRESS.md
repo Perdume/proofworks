@@ -7,7 +7,7 @@
 | 라운드 | 크레이트 | 한 줄 정의 | 핵심 오라클 | 구현 상태 |
 |---|---|---|---|---|
 | 1 | covarr, medianet, sortnet, tarsync | 초기 수치/네트워크/정렬망/동기화 커널 | 자체 검증기 | 구현됨 (crates/) |
-| 2 | ignorespec | git과 일치하는 gitignore 매처 + 적합성 스펙 | `git check-ignore` 2.56.1/2.43.0 | 구현됨 (crates/ignorespec, FINDINGS 14건) |
+| 2 | ignorespec | git과 일치하는 gitignore 매처 + 적합성 스펙, bash 5.3 글롭 레이어 | `git check-ignore` 2.56.1/2.43.0, bash 5.3 | 구현됨 (crates/ignorespec, FINDINGS 14건 + 글롭 15건, GLOB.md) |
 | 2 | cronspec | cronie 기준 cron 적합성 + 엔진 | cronie 소스 | 구현됨 |
 | 2 | patchguard | 모호하면 거부하는 unified diff 적용기 | GNU patch/git apply | 구현됨 (PR #16) |
 | 2 | dotenv-canon | 이식성 있는 .env 로더 | 6종 구현 차분 | 구현됨 |
