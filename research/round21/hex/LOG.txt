@@ -1,0 +1,59 @@
+=== Round 21: hex decoding — 3-way differential ===
+Date: 2026-12-09
+Oracles: Go encoding/hex.DecodeString | Python bytes.fromhex | Node Buffer.from(_,'hex')
+14 inputs. SURVIVOR: hexguard. Three philosophies — Go strict / Python skips whitespace / Node truncates.
+
+--- PYTHON ---
+PY	'deadbeef'	deadbeef
+PY	'DEADBEEF'	deadbeef
+PY	'dead beef'	deadbeef
+PY	'0xdead'	ERR
+PY	'dea'	ERR
+PY	'xy'	ERR
+PY	'de_ad'	ERR
+PY	'deadg'	ERR
+PY	''	
+PY	'dead  '	dead
+PY	'  dead'	dead
+PY	'de ad'	dead
+PY	'd e a d'	ERR
+PY	'ab\tcd'	abcd
+--- NODE ---
+ND	"deadbeef"	deadbeef (len 4)
+ND	"DEADBEEF"	deadbeef (len 4)
+ND	"dead beef"	dead (len 2)
+ND	"0xdead"	 (len 0)
+ND	"dea"	de (len 1)
+ND	"xy"	 (len 0)
+ND	"de_ad"	de (len 1)
+ND	"deadg"	dead (len 2)
+ND	""	 (len 0)
+ND	"dead  "	dead (len 2)
+ND	"  dead"	 (len 0)
+ND	"de ad"	de (len 1)
+ND	"d e a d"	 (len 0)
+ND	"ab\tcd"	ab (len 1)
+--- GO ---
+GO	"deadbeef"	deadbeef
+GO	"DEADBEEF"	deadbeef
+GO	"dead beef"	ERR
+GO	"0xdead"	ERR
+GO	"dea"	ERR
+GO	"xy"	ERR
+GO	"de_ad"	ERR
+GO	"deadg"	ERR
+GO	""	
+GO	"dead  "	ERR
+GO	"  dead"	ERR
+GO	"de ad"	ERR
+GO	"d e a d"	ERR
+GO	"ab\tcd"	ERR
+
+=== DIVERGENCE CLASSES (11/14 flagged) ===
+Whitespace  'dead beef','de ad','  dead','dead  ','d e a d','ab\tcd': Python SKIPS ascii ws, Go REJECTS, Node TRUNCATES at ws. (Python also rejects ws *within* a byte pair: 'd e a d' -> ERR.)
+OddLength   'dea': Go/Python reject, Node drops last nibble ('de').
+InvalidChar 'xy','de_ad','deadg','0xdead': Go/Python reject, Node truncates at first non-hex ('de_ad'->de, 'deadg'->dead, 'xy'->empty).
+
+CONVERGENT (not flagged): 'deadbeef','DEADBEEF' (all = deadbeef), '' (all empty).
+
+Red-team: decoding hex tokens/hashes/keys/signatures is routine; Go-strict vs Python-ws-skip vs Node-truncate means one service can decode to different (or truncated) bytes than another -> auth/signature-bypass class. Tool = no_std strict decoder (one answer) + divergence detector. Universal invariant: decode_strict succeeds iff hazards()==[] (all-hex, even length, no ws). SURVIVES (scoped: sibling of b64strict; value is cross-decoder divergence detection + no_std).

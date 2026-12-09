@@ -1,0 +1,14 @@
+PY	'deadbeef'	deadbeef
+PY	'DEADBEEF'	deadbeef
+PY	'dead beef'	deadbeef
+PY	'0xdead'	ERR
+PY	'dea'	ERR
+PY	'xy'	ERR
+PY	'de_ad'	ERR
+PY	'deadg'	ERR
+PY	''	
+PY	'dead  '	dead
+PY	'  dead'	dead
+PY	'de ad'	dead
+PY	'd e a d'	ERR
+PY	'ab\tcd'	abcd
