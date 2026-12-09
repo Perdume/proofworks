@@ -156,6 +156,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [httpdate](crates/httpdate) | RFC 9110 HTTP-date 파서·포매터 |
 | [ipcanon](crates/ipcanon) | 엄격한 IPv4/IPv6·CIDR 파서 + RFC 5952 정준 텍스트 |
 | [punycode](crates/punycode) | RFC 3492 Punycode(IDN `xn--`) 변환, 오버플로 검사 |
+| [textmeasure](crates/textmeasure) | 글자 수를 단위마다 정확히: UTF-8 바이트·UTF-16(JS `.length`, HTML `maxlength`)·코드 포인트(Python `len`)·자소 클러스터(UAX #29, Unicode 17, GraphemeBreakTest 766건·`Intl.Segmenter` 61만 건 일치)·터미널 폭(Python wcwidth와 전 코드 포인트 일치, 그 결함 2건 교정), 숨은·방향 제어·태그 문자 탐지, 자소 경계에서 자르기 |
 
 ### 코덱·해시·이메일
 
