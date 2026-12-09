@@ -38,8 +38,8 @@
 #               `covarr verify` and covarr's Python verify_ca.py
 #             - oracle (lockfiles): lockdiff's 18 npm 6/8/12 lockfile pairs
 #               (node-semver change lists) through lockfile_diff as texts,
-#               commit vs working tree and commit vs commit; its 12 tampered
-#               lockfiles raise exactly their signals through git
+#               commit vs working tree and commit vs commit; its 33 tampered
+#               npm, yarn and pnpm lockfiles raise exactly their signals through git
 #             - oracle: date_format against datefmt's recorded runs of
 #               java.time, SimpleDateFormat, ICU4J, date-fns, glibc, CPython,
 #               Ruby and PHP (267,932 outputs, through `renders` and
@@ -50,6 +50,11 @@
 #               cp949/euc_kr, Chromium EUC-KR form bytes, and 6,592 inserts
 #               into MySQL, PostgreSQL, SQL Server and Oracle; every cut fits
 #               when measured again
+#             - oracle (Python requirements): verdiff's PEP 508 corpus through
+#               python_requirement_check: Requirement() on 7,977 strings,
+#               Marker.evaluate() on 3,441 markers x 16 environments and
+#               SpecifierSet.filter() on 3,609 lists x 3 pre-release policies,
+#               all recorded from packaging 26.3 (pip 26.3's vendored copy)
 #             - oracle (Docker Compose): composespec's recorded corpus (4,627
 #               cases, docker compose v5.8.1's own config command) written to
 #               disk and asked through compose_config: the tool equals the

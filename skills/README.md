@@ -17,6 +17,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | [text-length-limits](text-length-limits/SKILL.md) | how many characters or bytes a text is, input length validation (`maxlength`, `.length`, `len`, `max_length`, `VARCHAR(n)`, byte limits), browser and server disagreeing about a length, truncating text with emoji, Hangul or accents, moving a text column to another database, whether a message fits a post, an SMS or a Korean 90-byte 문자 | [textmeasure](../crates/textmeasure), [unorm](../crates/unorm), [neiscount](../crates/neiscount) |
 | [email-validation](email-validation/SKILL.md) | writing or reviewing an email regex or validator, sign-up and invitation code, a domain allow-list (only `@company.com` may join, SSO domain restriction), code that splits an address at the `@`; "a valid address is rejected" (`+`, apostrophes, new TLDs, IDN) | [emailguard](../crates/emailguard) |
 | [http-caching](http-caching/SKILL.md) | writing or reviewing `Cache-Control`, `Expires`, `ETag` or `Vary`, setting up a CDN (Cloudflare, CloudFront, Fastly, Vercel, Netlify) or nginx `proxy_cache`; "users still get the old JS after a deploy", "the login page got cached", "another user's data showed up", "no-cache still caches" | [httpcache](../crates/httpcache) |
+| [version-ranges](version-ranges/SKILL.md) | writing, reviewing or widening a dependency range in `package.json`, `Cargo.toml`, `requirements.txt`, `pyproject.toml` or `go.mod`; "does this version satisfy the range", `^0.x`, pre-releases, "is 1.7.0-1 past the fix", ranges copied between ecosystems | [semverreq](../crates/semverreq), [verdiff](../crates/verdiff), [proofkit](../crates/proofkit) |
 
 ## Install
 
@@ -53,6 +54,7 @@ cargo install --git https://github.com/Perdume/proofworks unorm
 cargo install --git https://github.com/Perdume/proofworks neiscount
 cargo install --git https://github.com/Perdume/proofworks emailguard
 cargo install --git https://github.com/Perdume/proofworks httpcache
+cargo install --git https://github.com/Perdume/proofworks semverreq verdiff
 ```
 
 The plugin also registers one MCP server, the first choice wherever a skill names one of

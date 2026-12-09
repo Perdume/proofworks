@@ -11,6 +11,7 @@ a 시군구 drawn by population (17 old 시도 weights, Zipf inside each), a day
 The CSV spells values the many ways real files do (34 / 34세 / 만 34세;
 2025-03-05 / 2025.3.5 / 20250305 / Excel serial; 서울특별시 종로구 / 서울 종로구
 / 종로구(서울) / 11110 / old 시도 names 강원도, 전라북도, 광주광역시, 전라남도;
+광주시 북구 for 광주광역시;
 a road address after the 시군구) and leaves 0.4% of regions unreadable at the
 시군구 level ("서울", a bare "중구", "미상"). truth.json holds what each person
 really is, so the oracle never parses the CSV's spellings: a match also checks
@@ -107,7 +108,8 @@ def main():
         if k == 0:
             text = f"{sido_full} {u}"
         elif k == 1:
-            text = f"{old} {u}"
+            # 광주광역시 is written "광주시" as well (경기 광주시 has no 구)
+            text = f"광주시 {u}" if old == "광주" and (v >> 9) % 2 else f"{old} {u}"
         elif k == 2:
             text = f"{u}({old})"
         elif k == 3:

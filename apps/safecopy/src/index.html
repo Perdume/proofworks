@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="신분증 사본 안전하게: 신분증 사진의 뒷자리·주소를 불투명하게 가리고, 용도 워터마크를 새기고, 메타데이터 없이(또는 암호 PDF로) 저장하는 오프라인 도구. 남이 가린 사진·PDF가 정말 가려졌는지도 검사해요.">
+<title>신분증 사본 안전하게 · 안올림</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>신분증 사본 안전하게</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>사진이 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">가릴 곳은 <b>불투명하게</b>, 용도는 <b>워터마크</b>로, 저장은 <b>메타데이터 없이</b>. 받기 직전에 결과 파일을 다시 검사해서, 통과해야만 저장해요.</p>
+    <nav class="tabs" role="tablist" aria-label="할 일">
+      <button type="button" role="tab" id="tab-make" aria-controls="make" aria-selected="true">사본 만들기</button>
+      <button type="button" role="tab" id="tab-inspect" aria-controls="inspect" aria-selected="false">검사만</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+<div id="make" role="tabpanel" aria-labelledby="tab-make">
+  <section class="card" aria-labelledby="h-in">
+    <h2 id="h-in"><span class="num">1</span>신분증 사진을 넣으세요</h2>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-describedby="drop-hint">
+      <p class="drop-big"><span aria-hidden="true">🪪</span> 사진 파일을 여기에 끌어 놓으세요</p>
+      <p id="drop-hint" class="drop-hint">
+        <span>JPEG·PNG·WebP. 붙여 넣기(Ctrl+V)도 돼요.</span>
+        <button type="button" id="pick" class="primary">사진 고르기</button>
+      </p>
+      <input type="file" id="file" accept="image/*,.heic,.heif,.jpg,.jpeg,.png,.webp" hidden>
+    </div>
+    <div id="heic-note" class="note-box" hidden>
+      <b>아이폰 사진(HEIC)은 이 브라우저가 열지 못해요.</b>
+      <ul>
+        <li>아이폰 <b>설정 → 카메라 → 포맷 → 높은 호환성</b>으로 찍으면 JPEG로 저장돼요.</li>
+        <li>이미 찍은 사진은 메일이나 메신저 '나에게 보내기'로 보내 JPEG로 받으세요.</li>
+      </ul>
+    </div>
+    <p id="in-note" class="hint" hidden></p>
+  </section>
+
+  <section class="card" id="step-corners" aria-labelledby="h-corners" hidden>
+    <h2 id="h-corners"><span class="num">2</span>네 모서리를 맞추세요</h2>
+    <p class="hint">노란 점을 신분증의 네 귀퉁이로 끌어 놓으면, 비스듬히 찍힌 사진을 반듯하게 펴요.</p>
+    <fieldset class="kinds">
+      <legend>신분증 종류</legend>
+      <label><input type="radio" name="kind" value="rrc" checked> 주민등록증</label>
+      <label><input type="radio" name="kind" value="dl"> 운전면허증</label>
+      <label><input type="radio" name="kind" value="passport"> 여권</label>
+      <label><input type="radio" name="kind" value="arc"> 외국인등록증</label>
+    </fieldset>
+    <div id="q-stage" class="stage">
+      <canvas id="q-canvas"></canvas>
+      <svg id="q-svg" class="overlay" role="application" aria-label="모서리 맞추기"></svg>
+    </div>
+    <div class="actions">
+      <button type="button" id="q-reset" class="link">사진 전체로</button>
+      <span id="q-size" class="status"></span>
+    </div>
+  </section>
+
+  <section class="card" id="step-mask" aria-labelledby="h-mask" hidden>
+    <h2 id="h-mask"><span class="num">3</span>가릴 곳</h2>
+    <p class="hint">종류에 맞는 칸을 깔았어요. 칸을 끌어 옮기고, 오른쪽 아래 점으로 크기를 바꾸세요. 칸은 <b>검정이나 흰색으로 불투명하게</b> 칠해요.</p>
+    <div class="row">
+      <fieldset>
+        <legend>칠할 색</legend>
+        <label><input type="radio" name="color" value="black" checked> 검정</label>
+        <label><input type="radio" name="color" value="white"> 흰색</label>
+      </fieldset>
+      <button type="button" id="box-add">칸 더하기</button>
+      <button type="button" id="box-del" disabled>고른 칸 빼기</button>
+      <button type="button" id="box-template" class="link">틀 다시 깔기</button>
+    </div>
+    <div id="c-stage" class="stage card-stage">
+      <canvas id="c-canvas"></canvas>
+      <svg id="c-svg" class="overlay" aria-label="가릴 칸"></svg>
+    </div>
+    <ul id="box-list" class="box-list"></ul>
+    <details class="why">
+      <summary>모자이크·흐림 단추는 왜 없나요?</summary>
+      <p>흔히 쓰는 모자이크·흐림·반투명 펜은 글꼴과 자리를 아는 사람이 숫자를 되살릴 수 있어요. 신분증은 서식과 글꼴이 정해져 있어서 더 쉬워요. 합성 신분증 100장으로 실험한 결과(JPEG 품질 85)예요.</p>
+      <table class="p32">
+        <thead><tr><th>가리기 방법</th><th>주민번호 뒷자리가 되살아난 비율</th></tr></thead>
+        <tbody>
+          <tr><td>반투명 펜 80·90·95·98%</td><td>100%</td></tr>
+          <tr><td>모자이크 8·12px</td><td>100%</td></tr>
+          <tr><td>모자이크 16px</td><td>95.6% (일곱 자리 전부 맞힘 85장/100장)</td></tr>
+          <tr><td>흐림 3px</td><td>100%</td></tr>
+          <tr><td>흐림 6px</td><td>97.7%</td></tr>
+          <tr class="good"><td>불투명 검정</td><td>9.6% (아무렇게나 찍은 것과 같음)</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">실제 사진은 기울기·조명 때문에 이보다 어렵지만, 그래도 이 화면은 <b>불투명 채우기만</b> 둬요.</p>
+    </details>
+  </section>
+
+  <section class="card" id="step-wm" aria-labelledby="h-wm" hidden>
+    <h2 id="h-wm"><span class="num">4</span>용도 워터마크</h2>
+    <p class="hint">받는 곳·용도·날짜를 사본 전체에 비스듬히 반복해 새겨요. 다른 곳에 쓰이면 증거가 돼요.</p>
+    <div class="opts">
+      <label class="field">받는 곳 <input type="text" id="wm-to" placeholder="○○은행" autocomplete="off"></label>
+      <label class="field">용도 <input type="text" id="wm-use" placeholder="계좌 개설용" autocomplete="off"></label>
+      <label class="field">날짜 <input type="text" id="wm-date" autocomplete="off"></label>
+    </div>
+    <label class="field wide">새길 글 <input type="text" id="wm-text" autocomplete="off"></label>
+    <div class="opts">
+      <label class="field">진하기 <input type="range" id="wm-alpha" min="10" max="60" value="28"> <span id="wm-alpha-v"></span></label>
+      <label class="field">글자 크기 <input type="range" id="wm-size" min="3" max="10" value="5"> <span id="wm-size-v"></span></label>
+    </div>
+  </section>
+
+  <section class="card" id="step-out" aria-labelledby="h-out" hidden>
+    <h2 id="h-out"><span class="num">5</span>받기</h2>
+    <p class="hint">받기 전에 결과 파일을 다시 열어서 검사해요. 하나라도 통과하지 못하면 저장하지 않아요.</p>
+    <div class="namebox"><label for="fname">파일 이름</label> <input type="text" id="fname" autocomplete="off"></div>
+    <div class="actions">
+      <button type="button" class="primary" data-out="jpeg">JPEG로 받기</button>
+      <button type="button" data-out="png">PNG로 받기</button>
+      <button type="button" data-out="pdf">PDF로 받기</button>
+    </div>
+    <fieldset class="lockbox">
+      <legend>암호 PDF</legend>
+      <label>암호 <input type="password" id="pw1" autocomplete="new-password"></label>
+      <label>한 번 더 <input type="password" id="pw2" autocomplete="new-password"></label>
+      <button type="button" data-out="lock">암호 PDF로 받기</button>
+      <p class="hint">암호는 파일과 <b>다른 길(전화·문자)</b>로 알려 주세요. 잊으면 이 화면도 열 수 없어요.</p>
+    </fieldset>
+    <p id="out-status" class="status" role="status"></p>
+    <div id="check" class="checkbox" hidden>
+      <p id="check-title" class="check-title"></p>
+      <ul id="check-list" class="check-list"></ul>
+    </div>
+  </section>
+</div>
+
+<div id="inspect" role="tabpanel" aria-labelledby="tab-inspect" hidden>
+  <section class="card" aria-labelledby="h-ins">
+    <h2 id="h-ins">가린 파일이 정말 가려졌는지 검사</h2>
+    <p class="hint">남이 보낸 사본이나 다른 앱으로 가린 사진·PDF를 넣으세요. 가린 곳 밑에 무엇이 남았는지 <b>자리·개수·종류만</b> 알려 주고, 숨은 글자나 그림은 보여 주지 않아요.</p>
+    <div id="idrop" class="drop" tabindex="0" role="button">
+      <p class="drop-big"><span aria-hidden="true">🔍</span> 사진(JPEG·PNG·WebP)이나 PDF를 끌어 놓으세요</p>
+      <p class="drop-hint"><button type="button" id="ipick" class="primary">파일 고르기</button></p>
+      <input type="file" id="ifile" accept="image/*,.pdf,application/pdf" hidden>
+    </div>
+    <p id="i-status" class="status" role="status"></p>
+  </section>
+
+  <section class="card" id="i-result" hidden aria-live="polite">
+    <p id="i-verdict" class="verdict"></p>
+    <ol id="i-list" class="findings"></ol>
+    <div id="i-photo" hidden>
+      <p class="hint">가린 것 같은 칸을 찾아 판정했어요. 빠진 칸이 있으면 그림 위를 끌어서 표시하세요.</p>
+      <div id="i-stage" class="stage">
+        <canvas id="i-canvas"></canvas>
+        <svg id="i-svg" class="overlay" aria-label="판정한 칸"></svg>
+      </div>
+      <div class="actions"><button type="button" id="i-fix" class="primary" hidden>불투명으로 다시 만들기</button></div>
+    </div>
+    <div id="i-pdf" hidden>
+      <div id="i-pages" class="pages"></div>
+      <div id="i-advice" class="note-box" hidden>
+        <b>PDF를 제대로 가리려면</b>
+        <ol>
+          <li>LibreOffice Draw로 PDF를 열어요.</li>
+          <li><b>도구 → 가리기(Redact)</b>를 누르고, 가릴 곳에 사각형을 그려요.</li>
+          <li><b>가려진 내보내기(검정)</b>로 PDF를 내보내요. 쪽이 그림으로 바뀌어 밑의 글자가 남지 않아요.</li>
+          <li>내보낸 파일을 여기서 다시 검사하세요.</li>
+        </ol>
+        <p class="hint">파일을 올려야 하는 웹 가리기 도구는 권하지 않아요.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<section class="card limits" aria-labelledby="h-lim">
+  <h2 id="h-lim">알아 두세요</h2>
+  <ul>
+    <li>워터마크는 <b>위조 방지가 아니에요.</b> 받는 쪽이 용도 밖으로 쓸 때 증거가 되는 정도예요.</li>
+    <li>이 화면은 신분증이 <b>진짜인지 확인하지 않아요.</b> 진위 확인은 정부24·모바일 신분증에서 하세요.</li>
+    <li>검사기는 숨은 글자를 되살리지 않아요. 남의 서류의 가린 곳을 읽는 데 쓸 수 없어요.</li>
+  </ul>
+</section>
+</main>
+
+<footer class="wrap foot">안올림 · 신분증 사본 안전하게 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
