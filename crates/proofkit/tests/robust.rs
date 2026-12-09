@@ -49,7 +49,7 @@ fn alphabet(kind: &str) -> &'static [u8] {
 }
 
 fn inputs(kind: &str, example: &str, count: usize) -> Vec<Vec<u8>> {
-    let mut rng = Rng(kind.bytes().fold(7, |acc, b| acc * 131 + u64::from(b)));
+    let mut rng = Rng(kind.bytes().fold(7u64, |acc, b| acc.wrapping_mul(131).wrapping_add(u64::from(b))));
     let alphabet = alphabet(kind);
     let mut out = vec![Vec::new(), example.as_bytes().to_vec()];
     for i in 0..count {
@@ -229,7 +229,7 @@ fn file_alphabet(kind: &str) -> &'static [u8] {
 }
 
 fn files(kind: &str, count: usize) -> Vec<Vec<u8>> {
-    let mut rng = Rng(kind.bytes().fold(11, |acc, b| acc * 131 + u64::from(b)));
+    let mut rng = Rng(kind.bytes().fold(11u64, |acc, b| acc.wrapping_mul(131).wrapping_add(u64::from(b))));
     let (sample, alphabet) = (file_sample(kind), file_alphabet(kind));
     let lines: Vec<&[u8]> = sample.split_inclusive(|&b| b == b'\n').collect();
     let mut out = vec![Vec::new(), sample.to_vec()];
