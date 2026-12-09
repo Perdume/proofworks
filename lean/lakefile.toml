@@ -12,3 +12,5 @@ autoImplicit = false
 
 [[lean_lib]]
 name = "Sortnet"
+# native_decide runs imported code natively only from precompiled modules (45x faster)
+precompileModules = true
