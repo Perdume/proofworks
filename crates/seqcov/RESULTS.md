@@ -1,0 +1,122 @@
+# seqcov results
+
+Machine: 4 vCPU Intel Xeon 2.3 GHz (AVX-512BW), 15 GB, rustc 1.97, kissat 4.0.4,
+CaDiCaL 3.1.0, drat-trim (commit 2e3b2dc), all pinned by
+`research/medianet/tools/build_solvers.sh`. Date: 2026-12-09. Brief:
+`open-problems/OP-11-sequence-covering-arrays.md` (project files).
+
+## 1. Question
+
+SeqCAN(3, v) is the fewest orderings of v events such that every ordered choice of
+3 distinct events appears, in that order, in one of them. The exact values for
+v <= 10 are 6, 6, 7, 8, 8, 8, 9, 9 (v = 3..10; Brain et al. by ASP, Chee et al.
+2013). For v = 11 only 9 <= SeqCAN(3, 11) <= 10 is known: is there a 9-row array
+on 11 events? (Bounds and sources: [`research/seqcov/bounds.tsv`](../../research/seqcov/bounds.tsv).)
+
+## 2. Verdict
+
+**Not decided within the 4-hour budget.** No 9-row array was found, and the
+search that would prove there is none was split into pieces whose cost was
+measured: one half of the split (case B below) is a few dozen CPU hours and was
+partly run with DRAT certificates; the other half (case A) is estimated at
+thousands of CPU hours with this method. All evidence points to
+SeqCAN(3, 11) = 10, but none of it is a proof.
+
+| evidence | result |
+|---|---|
+| plain SAT (brief, 2026-12-09) | 4 solver configurations x 40 min, no answer |
+| simulated annealing, 9 rows | 10 events: a full array in 9 to 70 s (3 of 4 seeds). 11 events: best 4 or 5 uncovered triples in every run (4 seeds x 5 min, 1 x 2 min; brief: 4 and 6) |
+| large-neighbourhood search | from the best 11-event state (4 uncovered), keep row 0 and all but k rows, SAT-solve the k free rows: UNSAT for every choice with k = 3 (56), 4 (70) and 5 (56): no 9-row array shares 4 rows with it |
+| case B: some pair splits 3/6 | run in progress (section 5) |
+| case A: every pair splits 4/5 | not run to completion; a single 4-column cube took over 900 s, and its 37 five-column sub-cubes take about 5 min each |
+
+## 3. Encoding
+
+`research/seqcov/sca_cnf.py N v`: pair-order variables `x[r][a][b]` (a before b in row
+r), two transitivity clauses per triple per row, and for every ordered triple a
+selector per row that implies the two pair orders; every triple needs a selector.
+Symmetry breaking: row 0 is the identity (relabel events) and rows 1..N-1 are
+strictly increasing in lex order of their pair vectors (rows of a minimum array
+are distinct). Each solution orbit keeps at most 18 representatives (which row
+is the identity, times reversing every row).
+
+Calibration on known answers (kissat, 4 jobs in parallel):
+
+| instance | known | result |
+|---|---|---|
+| N = 9, v = 10 | SAT | model in seconds, decoded and verified |
+| N = 8, v = 9 | UNSAT (SeqCAN(3,9) = 9) | UNSAT in 146 to 197 s; DRAT proof verified by drat-trim (`make verify-full`) |
+| N = 7, v = 8 | UNSAT | 0.04 s |
+
+## 4. Cubes on where event 0 sits
+
+The first 10 entries of every row's lex vector say which events come after
+event 0 in that row. `research/seqcov/cube_gen.cpp` enumerates these columns
+under conditions every SCA(9; 3, v) meets (each pair is split at least 3/3,
+any two columns meet in >= 2 rows, miss together in >= 2 rows, and neither
+contains the other) and the lex order of the rows: 4, 20, 271, 5,619, 162,568
+cubes for 1..5 columns.
+
+On the calibration instance (N = 8, v = 9) 606 four-column cubes are all
+refuted in 109 CPU-s (30 s wall), against 176 s for one kissat run.
+
+On N = 9, v = 11, eight random four-column cubes: 0.04, 3.4, 3.6, 6.7 and 267 s,
+three still open after 520 s. The same eight cubes for **v = 10** split the same
+way: the four easy ones are UNSAT already for 10 events, the four hard ones have
+10-event solutions. The hard part is exactly "a 9-row array for 10 events that
+does not extend to an 11th".
+
+## 5. Case split by pair balance
+
+In a 9-row array every pair {a, b} has a before b in k rows with 3 <= k <= 6
+(three orders of {a, b, c} put a first, three put b first).
+
+**Case B (a tight pair, k = 3 or 6).** In the 3 rows with a before b, every
+other event c must sit once before a, once between and once after b (the
+orders cab, acb, abc need three distinct rows). Canonical form
+(`sca_cnf.py --tight I J --tight-first`): row 0 is one of those three rows,
+relabelled to the identity, so the pair is (i, j) with i < j; rows 1 and 2 are
+the other two; rows 3..8 are lex sorted. Row 0 and the orientation are chosen so
+that i = |events before a in row 0| is the smallest of the six region sizes
+"before a" and "after b" over the three rows, so i <= 3 and j <= 10 - i.
+`case_b_cubes.py` then fixes, for each of the 9 other events, which of its two
+remaining regions it takes in row 1 (row 2 gets the last): 22 cases (i, j), 4,741
+cubes, sampled at 6 to 62 s each.
+
+Progress of the run (updated at the end of the thread): `research/seqcov/certs/caseB.tsv`.
+
+**Case A (every pair 4/5).** Every 10-event array sampled (8 found by SAT,
+3 by annealing) is of this kind, although tight 10-event arrays exist
+(`--tight 0 1` on v = 10 is SAT in 12 s). With 4/5 splits every triple's 9 rows
+show its 6 orders as 2,2,2,1,1,1 (the doubled orders not all on one side of
+any pair) or 3,2,1,1,1,1 (the 3 and the 2 are reverses of each other). Adding
+the 4/5 cardinality constraints does not make the hard cubes easy: cube 4480
+stayed open for 900 s, and one of its 37 five-column sub-cubes took 284 s. At
+2,958 balanced four-column cubes, case A is in the thousands of CPU hours with
+this split.
+
+## 6. What a longer run needs
+
+1. Case B: `research/seqcov/run_cubes.sh` is resumable; the job list is every
+   line of every `b_<i>_<j>.cubes`, about 26 CPU hours with DRAT checks.
+2. Case A needs a better idea than column cubes, for example a canonical choice
+   of the identity row that cuts the 18 symmetric copies, or a lemma proved on
+   10 events that every extension must break.
+3. For the SAT side, longer annealing plus the large-neighbourhood search on
+   many independent best states.
+
+## 7. Upper bounds
+
+`research/seqcov/sca_anneal.cpp` (insertion moves, Metropolis, periodic reheats)
+reaches the best size in Chee et al. 2013 Table 5.1 for every t = 3,
+3 <= v <= 30 except v = 16 (11 rows, published 10). Those arrays are the catalog
+(`catalog/t3/`). One row below the published bound:
+
+Results are added at the end of the thread run.
+
+None of these is a record claim: the table of Torres-Jimenez et al. 2022 could
+not be read (paywalled), see `bounds.tsv`.
+
+For comparison, the NIST construction quoted by Brain et al. (Kuhn et al.) uses
+14 rows at v = 10, 16 at v = 12 and 22 at v = 20; `seqcov gen` with no catalog
+gives 10, 10 and 12 at the default budget, and the catalog gives 9, 10 and 12.

@@ -35,7 +35,8 @@ gen options:
 verify:
   FILE holds one test per line, events separated by commas, tabs or spaces
   (# starts a comment); '-' is standard input. Events are named by the
-  first test. With --json, one JSON line per file:
+  first test. A '# SCA(N; t, v)' comment (catalog files) sets t unless -t
+  is given, and N and v must match. With --json, one JSON line per file:
   {\"input\",\"ok\",\"findings\",\"tests\",\"events\",\"t\",\"required\",\"uncovered\"}.
 
 options:
@@ -68,6 +69,7 @@ fn main() {
 
 struct Opts {
     t: usize,
+    t_given: bool,
     events: Option<Vec<String>>,
     count: Option<usize>,
     before: Vec<(String, String)>,
@@ -84,6 +86,7 @@ struct Opts {
 fn parse(args: &[String], allow_files: bool) -> Opts {
     let mut o = Opts {
         t: 3,
+        t_given: false,
         events: None,
         count: None,
         before: Vec::new(),
@@ -112,6 +115,7 @@ fn parse(args: &[String], allow_files: bool) -> Opts {
             }
             "-t" | "--strength" => {
                 o.t = num(&need(i, a), a) as usize;
+                o.t_given = true;
                 i += 1;
             }
             "--events" => {
@@ -313,11 +317,21 @@ fn verify_one(path: &str, o: &Opts) -> (bool, String) {
     if rows.is_empty() {
         return fail("no tests".into());
     }
+    // a catalog header "# SCA(N; t, v)" sets t (unless -t is given) and is checked
+    let mut t = o.t;
+    if let Some((n, ht, v)) = header(&text) {
+        if !o.t_given {
+            t = ht;
+        }
+        if n != rows.len() || v != names.len() {
+            return fail(format!("header SCA({n}; {ht}, {v}) but {} tests of {} events", rows.len(), names.len()));
+        }
+    }
     let before = match constraint_pairs(&names, &o.before) {
         Ok(b) => b,
         Err(e) => return fail(e),
     };
-    let spec = match Spec::new(names.len(), o.t, &before) {
+    let spec = match Spec::new(names.len(), t, &before) {
         Ok(s) => s,
         Err(e) => return fail(e.to_string()),
     };
@@ -339,14 +353,28 @@ fn verify_one(path: &str, o: &Opts) -> (bool, String) {
         }
         let report = format!(
             "{{\"tests\":{},\"events\":{},\"t\":{},\"required\":{},\"uncovered\":{}}}",
-            rep.rows, names.len(), o.t, rep.required, rep.uncovered
+            rep.rows, names.len(), t, rep.required, rep.uncovered
         );
         (rep.ok(), cli::json_line(path, rep.ok(), &findings, &report))
     } else if rep.ok() {
-        (true, format!("OK {path}: {} tests, {} events, t = {}: all {} orders covered", rep.rows, names.len(), o.t, rep.required))
+        (true, format!("OK {path}: {} tests, {} events, t = {t}: all {} orders covered", rep.rows, names.len(), rep.required))
     } else {
         (false, format!("FAIL {path}: {} of {} orders uncovered, e.g. {}", rep.uncovered, rep.required, missing.unwrap_or_default()))
     }
+}
+
+/// `# SCA(N; t, v)` anywhere in a comment line.
+fn header(text: &str) -> Option<(usize, usize, usize)> {
+    for line in text.lines() {
+        let Some(rest) = line.trim_start().strip_prefix('#') else { continue };
+        let Some(start) = rest.find("SCA(") else { continue };
+        let inner = &rest[start + 4..];
+        let inner = &inner[..inner.find(')')?];
+        let (n, tv) = inner.split_once(';')?;
+        let (t, v) = tv.split_once(',')?;
+        return Some((n.trim().parse().ok()?, t.trim().parse().ok()?, v.trim().parse().ok()?));
+    }
+    None
 }
 
 fn cmd_best(args: &[String]) {

@@ -39,6 +39,7 @@
 | 17 | G17 | verdiff: Go 판정이 `v`를 뗀 문자열을 전제해 `v1.2.3`이 `AcceptanceDiverges` 오탐 | 가장 흔한 Go 태그 형식에서 오탐 | 수정됨 |
 | 18 | G18 | spdx: `canonical()`이 S-식만 내고, 사람이 쓰는 중위 표기 정규형이 없다 | proofkit `canon` 출력 | 수정됨 |
 | 19 | G19 | fastdate 성능 게이트가 절대 시간(파싱 14ns)이라 GitHub 러너에서 실패(main CI 2회) | CI가 기능과 무관하게 빨개짐 | 수정됨 (같은 실행의 기준 알고리즘 대비 비율) |
+| 20 | G20 | seqcov (OP-11): SeqCAN(3,11)이 9인지 10인지 미결. 9행 배열 없음(담금질 최선 미커버 4, LNS 3~5행 재해결 전부 UNSAT), 불가 증명은 쌍 균형으로 나눈 case B(긴밀한 쌍)만 일부 DRAT 인증, case A(전 쌍 4/5)는 이 분할로 수천 CPU 시간 추정 | 난제 축 | 스레드 (crates/seqcov/RESULTS.md, 재개 가능한 큐브 실행기) |
 
 ## 항목 상세
 

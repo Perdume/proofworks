@@ -29,4 +29,7 @@ pub static CATALOG: &[CatalogEntry] = &[
     entry!(3, 28, 14, false, "t3/v28.sca"),
     entry!(3, 29, 14, false, "t3/v29.sca"),
     entry!(3, 30, 14, false, "t3/v30.sca"),
+    entry!(4, 4, 24, true, "t4/v04.sca"),
+    entry!(4, 5, 24, true, "t4/v05.sca"),
+    entry!(4, 6, 24, true, "t4/v06.sca"),
 ];

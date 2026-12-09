@@ -111,6 +111,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | 크레이트 | 한 줄 정의 |
 |---|---|
 | [covarr](crates/covarr) | t-wise 커버링 어레이 생성기(PICT 호환 모델). 결과마다 수 초 안에 재검사 가능한 인증서 |
+| [seqcov](crates/seqcov) | 이벤트 순서 테스트 생성기(순서 커버링 배열): 순서 제약, 기존 테스트 유지, 검증기 2종, 최소 크기 카탈로그. SeqCAN(3,11) 탐색 기록 |
 | [sortnet](crates/sortnet) | 2^n 비트슬라이스 정렬망 검증기, SAT 깊이 탐색, SIMD 소형·배치 정렬과 top-k 커널 |
 | [medianet](crates/medianet) | 0-1 원리로 전수 검증한 min/max 커널로 만든 SIMD 메디안 필터(3x3, 5x5, 7x7) |
 | [ramsey](crates/ramsey) | 램지 그래프 검증기, RUP 증명을 남기는 한 정점 확장 탐색, 정규 표지, 대칭 램지 CNF 생성기, DRAT 검사기. R(5,5) 부분 결과의 인증서 |
