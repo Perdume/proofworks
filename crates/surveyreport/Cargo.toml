@@ -1,0 +1,40 @@
+[package]
+name = "surveyreport"
+version = "0.1.0"
+description = "설문 결과 보고서: turn Google Forms / Naver Form / Excel survey answers (CSV in any Korean encoding, .xlsx) into per-question tables, bars and cross tables by any question, and write the report as .hwpx, .docx and .xlsx with personal data in free answers masked. CLI and a WebAssembly module for the offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/surveyreport"
+publish = false
+keywords = ["survey", "crosstab", "hwpx", "korean", "wasm"]
+categories = ["command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let a
+# publish dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+hanenc = { version = "=0.1.0", path = "../hanenc" }
+zipkit = { version = "=0.1.0", path = "../zipkit" }
+csvguard = { version = "=0.1.0", path = "../csvguard" }
+ooxml = { version = "=0.1.0", path = "../ooxml" }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+kpii = { version = "=0.1.0", path = "../kpii", default-features = false }
+hwpxwrite = { version = "=0.1.0", path = "../hwpxwrite", default-features = false }
+docxwrite = { version = "=0.1.0", path = "../docxwrite", default-features = false }
+# the statistics engine (R10-05)
+surveystat = { version = "=0.1.0", path = "../surveystat", default-features = false }
+
+[[bin]]
+name = "surveyreport"
+path = "src/main.rs"
+
+[dev-dependencies]
+# read the written reports back with an independent reader (R3-02)
+doctext = { version = "=0.1.0", path = "../doctext" }
