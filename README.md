@@ -215,7 +215,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [httpdate](crates/httpdate) | RFC 9110 HTTP-date 파서·포매터 |
 | [ipcanon](crates/ipcanon) | 엄격한 IPv4/IPv6·CIDR 파서 + RFC 5952 정준 텍스트 |
 | [punycode](crates/punycode) | RFC 3492 Punycode(IDN `xn--`) 변환, 오버플로 검사 |
-| [textmeasure](crates/textmeasure) | 글자 수를 단위마다 정확히: UTF-8 바이트·UTF-16(JS `.length`, HTML `maxlength`)·코드 포인트(Python `len`)·자소 클러스터(UAX #29, Unicode 17, GraphemeBreakTest 766건·`Intl.Segmenter` 61만 건 일치)·터미널 폭(Python wcwidth와 전 코드 포인트 일치), 숨은·방향 제어·태그 문자 탐지, 자소 경계에서 자르기 |
+| [textmeasure](crates/textmeasure) | 글자 수를 단위마다 정확히: UTF-8 바이트·UTF-16(JS `.length`, HTML `maxlength`)·코드 포인트(Python `len`)·자소 클러스터(UAX #29, Unicode 17, GraphemeBreakTest 766건·`Intl.Segmenter` 61만 건 일치)·터미널 폭(Python wcwidth와 전 코드 포인트 일치), 숨은·방향 제어·태그 문자 탐지, 자소 경계에서 자르기, 플랫폼 길이: X 가중 길이(twitter-text 3.1.0 공식 44건·4.8만 건 일치, URL을 끊지 않는 자르기)·SMS 분할(GSM-7/UCS-2, Twilio 계산기 4.8만 건 일치)·CP949/EUC-KR 바이트(EUC-KR 폼 전송 Chromium 일치)·DB `VARCHAR(n)`(MySQL·PostgreSQL·SQL Server·Oracle 실서버 6,592건 일치) |
 | [unorm](crates/unorm) | 유니코드 정규화 NFC/NFD/NFKC/NFKD(18.0, NormalizationTest 전 줄 통과) + "같은 글자인가" 판정 + macOS NFD 파일 이름 탐지 |
 | [corsguard](crates/corsguard) | 요청과 응답 헤더만으로 Chromium과 같게 CORS 판정(preflight·리다이렉트·읽을 수 있는 헤더): 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더 |
 | [httpcache](crates/httpcache) | 요청·응답 헤더만으로 RFC 9111 캐시 판정(공유·개인 캐시 저장 여부, 신선도 수명, 나이, 재사용·재검증과 조건부 헤더, 304 갱신), 조항 근거와 헤더 린트. npm `http-cache-semantics` 4.3.0을 quirk 30개로 정확 재현(6,036건 일치), Chromium 158 대표 사례 59건 대조 |
