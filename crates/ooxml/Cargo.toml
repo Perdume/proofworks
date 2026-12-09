@@ -1,0 +1,24 @@
+[package]
+name = "ooxml"
+version = "0.1.0"
+description = "Zero-dependency no_std SpreadsheetML (.xlsx) writer that keeps every cell exactly as given: text stays text, numbers display in full, ST_Xstring escaping, Excel limits reported; plus a reader for its own output"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/ooxml"
+publish = false
+keywords = ["xlsx", "excel", "spreadsheetml", "ooxml", "no_std"]
+categories = ["encoding", "parser-implementations", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "ooxml"
+path = "src/bin/ooxml.rs"
+required-features = ["std"]

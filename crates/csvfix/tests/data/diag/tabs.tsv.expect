@@ -1,0 +1,32 @@
+encoding utf-8 (detected utf-8, High, bom false, errors 0, first error line None)
+delimiter '\t' header true rows 3 line ends LineEnds { crlf: 0, lf: 3, cr: 0 }
+irregular Irregular { quote_in_unquoted: 0, text_after_quote: 0, unterminated_quote: 0, bare_cr: 0 }
+
+[xlsx]
+excel_open garbled harmful 2 width 3 ragged []
+headline 엑셀에서 바로 열면 한글이 깨지고, 2칸의 값이 바뀌어요
+bad garbled: 요즘 방식(UTF-8)으로 저장됐지만 엑셀이 알아보는 표시가 없어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g. 상품명 → �곹뭹紐�
+bad leading-zero: 1칸: 맨 앞의 0이 사라져요 ('바코드' 열)
+    e.g. 0880123456789 → 8.80123E+11
+bad exponent: 1칸: 1.23E+11처럼 지수로 보이고, 그대로 CSV로 다시 저장하면 그 모양으로 저장돼요 ('바코드' 열)
+    e.g. 8801234567890 → 8.80123E+12
+col A "상품명": text=false (text) none=2
+col B "바코드": text=true (header) leading-zero=1 exponent=1
+col C "재고": text=false (numbers) typed=2
+preview A1:garbled, B1:garbled, C1:garbled
+preview A2:garbled, B2:exponent
+preview A3:garbled, B3:leading-zero
+
+[legacy-csv]
+excel_open garbled harmful 2 width 3 ragged []
+headline 엑셀에서 바로 열면 한글이 깨지고, 2칸의 값이 바뀌어요
+bad garbled: 요즘 방식(UTF-8)으로 저장됐지만 엑셀이 알아보는 표시가 없어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g. 상품명 → �곹뭹紐�
+bad leading-zero: 1칸: 맨 앞의 0이 사라져요 ('바코드' 열)
+    e.g. 0880123456789 → 8.80123E+11
+bad exponent: 1칸: 1.23E+11처럼 지수로 보이고, 그대로 CSV로 다시 저장하면 그 모양으로 저장돼요 ('바코드' 열)
+    e.g. 8801234567890 → 8.80123E+12
+preview A1:garbled, B1:garbled, C1:garbled
+preview A2:garbled, B2:exponent
+preview A3:garbled, B3:leading-zero

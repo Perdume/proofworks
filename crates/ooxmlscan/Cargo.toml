@@ -1,0 +1,22 @@
+[package]
+name = "ooxmlscan"
+version = "0.1.0"
+description = "Find what an Office file (.xlsx, .docx, .pptx) carries where nobody looks: hidden and very hidden sheets, hidden rows and columns, ;;; formats, white-on-white text, comments, pivot caches, external links, document properties, photo GPS; and write a copy without it"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/ooxmlscan"
+publish = false
+keywords = ["xlsx", "ooxml", "privacy", "metadata", "no_std"]
+categories = ["parser-implementations", "encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "ooxmlscan"
+required-features = ["std"]
