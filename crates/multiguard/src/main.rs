@@ -22,6 +22,37 @@ use std::process::ExitCode;
 
 use multiguard::{Form, Policy, Rejection, Rule, Target, Targets, filename};
 
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+multiguard - multipart/form-data that every major form parser reads the same way
+
+usage:
+  multiguard verify [OPTIONS] FILE...     accept or reject each body
+  multiguard list [OPTIONS] FILE          the parts of an accepted body
+  multiguard explain [RULE]               the rules and the parser split behind each
+  multiguard targets                      the parsers rules protect
+  multiguard filename NAME...             is a filename safe as a path, and its safe form
+
+FILE '-' reads standard input.
+
+options:
+  -c, --content-type CT   the request's Content-Type header value
+  -b, --boundary B        shorthand for -c 'multipart/form-data; boundary=B'
+      --http              FILE is a raw HTTP request; Content-Type comes from its headers
+  -t, --targets LIST      only these parsers (comma separated, see `targets`); default all
+      --policy P          strict (default: ambiguity rules + P01 unsafe filenames) or ambiguity
+      --json              one JSON object per file: {\"input\", \"ok\", \"parts\"} or
+                          {\"input\", \"ok\": false, \"findings\": [{\"rule\", \"code\",
+                          \"severity\", \"message\", \"offset\", \"part\"}]}
+  -q, --quiet             no output, exit status only
+  -h, --help              print this help
+  -V, --version           print the version
+
+exit status: 0 accepted / safe, 1 rejected / unsafe, 2 usage or I/O error
+";
+
 struct Opts {
     content_type: Option<Vec<u8>>,
     http: bool,
@@ -31,13 +62,6 @@ struct Opts {
     files: Vec<String>,
 }
 
-fn usage() -> ExitCode {
-    eprintln!(
-        "usage: multiguard verify|list [-c CT | -b B | --http] [-t TARGETS] [--policy strict|ambiguity] [--json] [-q] FILE...\n       \
-         multiguard explain [RULE] | targets | filename NAME..."
-    );
-    ExitCode::from(2)
-}
 
 fn parse_opts(args: &[String]) -> Result<Opts, String> {
     let mut o = Opts { content_type: None, http: false, policy: Policy::STRICT, json: false, quiet: false, files: Vec::new() };
@@ -65,7 +89,8 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
             }
             "--json" => o.json = true,
             "-q" | "--quiet" => o.quiet = true,
-            s if s.starts_with('-') && s != "-" => return Err(format!("unknown option {s}")),
+            "--" => o.files.extend(it.by_ref().cloned()),
+            s if s.starts_with('-') && s != "-" => return Err(format!("unknown option '{s}'")),
             _ => o.files.push(a.clone()),
         }
     }
@@ -83,6 +108,7 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
 
 fn read(path: &str) -> std::io::Result<Vec<u8>> {
     if path == "-" {
+        cli::stdin_or_usage(USAGE);
         let mut v = Vec::new();
         std::io::stdin().read_to_end(&mut v)?;
         Ok(v)
@@ -163,18 +189,21 @@ fn report(file: &str, res: &Result<Form, Rejection>, body: &[u8], o: &Opts, out:
                     )
                 })
                 .collect();
-            writeln!(out, "{{\"file\":{},\"accepted\":true,\"parts\":[{}]}}", json_str(file), parts.join(","))
+            let f = json_str(file);
+            writeln!(out, "{{\"input\":{f},\"ok\":true,\"file\":{f},\"accepted\":true,\"parts\":[{}]}}", parts.join(","))
         }
-        (Err(r), true) => writeln!(
-            out,
-            "{{\"file\":{},\"accepted\":false,\"rule\":\"{}\",\"name\":\"{}\",\"offset\":{},\"part\":{},\"message\":{}}}",
-            json_str(file),
-            r.rule.code(),
-            r.rule.name(),
-            r.offset,
-            r.part.map(|p| p.to_string()).unwrap_or("null".into()),
-            json_str(r.rule.info().what)
-        ),
+        (Err(r), true) => {
+            let f = json_str(file);
+            writeln!(
+                out,
+                "{{\"input\":{f},\"ok\":false,\"file\":{f},\"accepted\":false,\"findings\":[{{\"rule\":\"multiguard/{}\",\"code\":\"{}\",\"severity\":\"high\",\"message\":{},\"offset\":{},\"part\":{}}}]}}",
+                r.rule.name(),
+                r.rule.code(),
+                json_str(r.rule.info().what),
+                r.offset,
+                r.part.map(|p| p.to_string()).unwrap_or("null".into()),
+            )
+        }
     }
 }
 
@@ -186,10 +215,7 @@ fn load(file: &str, o: &Opts) -> Result<(Vec<u8>, Vec<u8>), String> {
 fn cmd_verify(args: &[String], list: bool) -> ExitCode {
     let o = match parse_opts(args) {
         Ok(o) => o,
-        Err(e) => {
-            eprintln!("multiguard: {e}");
-            return usage();
-        }
+        Err(e) => cli::usage_error(e),
     };
     let mut out = std::io::stdout().lock();
     let mut worst = 0u8;
@@ -236,8 +262,7 @@ fn cmd_explain(args: &[String]) -> ExitCode {
     let mut out = std::io::stdout().lock();
     if let Some(a) = args.first() {
         let Some(r) = Rule::lookup(a) else {
-            eprintln!("multiguard: no rule {a:?}");
-            return ExitCode::from(2);
+            cli::usage_error(format_args!("no rule '{a}' (multiguard explain lists them)"));
         };
         let i = r.info();
         let _ = writeln!(out, "{} {}\n\n  rejects:  {}\n  split:    {}", i.code, i.name, i.what, i.split);
@@ -269,7 +294,7 @@ fn cmd_explain(args: &[String]) -> ExitCode {
 
 fn cmd_filename(args: &[String]) -> ExitCode {
     if args.is_empty() {
-        return usage();
+        cli::usage_error("filename needs NAME");
     }
     let mut out = std::io::stdout().lock();
     let mut code = 0;
@@ -289,8 +314,12 @@ fn cmd_filename(args: &[String]) -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(cmd) = args.first() else { return usage() };
+    let Some(cmd) = args.first() else {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
+    };
     let rest = &args[1..];
     match cmd.as_str() {
         "verify" => cmd_verify(rest, false),
@@ -303,22 +332,10 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "filename" => cmd_filename(rest),
-        "-h" | "--help" | "help" => {
-            print!(
-                "{}",
-                include_str!("main.rs")
-                    .lines()
-                    .take_while(|l| l.starts_with("//!"))
-                    .map(|l| {
-                        let s = l.trim_start_matches("//!");
-                        s.strip_prefix("   ").unwrap_or(s.trim_start_matches(' '))
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            );
-            println!();
+        "help" => {
+            print!("{USAGE}");
             ExitCode::SUCCESS
         }
-        _ => usage(),
+        c => cli::usage_error(format_args!("unknown command '{c}'")),
     }
 }

@@ -6,6 +6,7 @@
 
 - 58개 크레이트(엔진 56개, 이를 묶는 proofkit, MCP 서버 층 mcpserve), 외부 의존성 0. 엔진은 전부 `cargo tree -e normal` 한 줄이고, 대부분 `no_std` + `wasm32` 빌드.
 - 크레이트마다 CLI 하나와 `README.md`, `Makefile`(`verify` / `verify-full` 게이트).
+- 모든 바이너리가 같은 명령줄 규칙(`--help`, `--version`, 종료 코드 0/1/2, `--json` JSON Lines)을 따른다: [CLI.md](CLI.md).
 - 아직 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md), 발굴 라운드별 기록은 [PROGRESS.md](PROGRESS.md).
 
 ## proofkit: 한 바이너리로 쓰기
@@ -117,6 +118,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [gitconfig](crates/gitconfig) | git 바이너리와 바이트 단위로 같게 읽고 쓰는 .gitconfig 파서·편집기·doctor |
 | [ignorespec](crates/ignorespec) | git과 모든 경로를 같게 판정하는 gitignore 매처 + 적합성 스위트 |
 | [ecfg](crates/ecfg) | EditorConfig 코어(글롭·root 워크·속성 해석), 공식 구현과 일치 |
+| [globdiff](crates/globdiff) | 이 글롭이 이 경로에 맞는가: minimatch 9/10/11·picomatch 2/4·bash·gitignore·EditorConfig 각각의 답(실제 프로그램 47.5만 답과 일치) + 불일치 표 |
 | [dotenv-canon](crates/dotenv-canon) | 6개 .env 로더가 같게 읽는 문법: 엄격 파서, 정규 포매터, 런타임별 린트 |
 | [tomlguard](crates/tomlguard) | TOML 1.0/1.1 버전 고정 파서 + 1.1→1.0 다운그레이드 + 이식성 린트 |
 | [cronspec](crates/cronspec) | cronie·Kubernetes·Quartz·GitHub Actions·EventBridge 방언별 cron 엔진·린트 |
@@ -183,6 +185,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [ooxml](crates/ooxml) | 칸 값을 그대로 지키는 엑셀(.xlsx) 작성기와 판독기: 글자 칸·15자리 숫자·자릿수 서식·고정 머리글·거르기·시트 나누기·칸별 배경색. 표 1만 개 50만 칸을 openpyxl·LibreOffice가 그대로 읽음 |
 | [csvfix](crates/csvfix) | **CSV 엑셀 깨짐 고치기**: CSV를 엑셀에서 열면 깨지는 한글, 사라지는 0, 15자리 넘는 번호, 날짜로 바뀌는 값을 칸마다 미리 보여 주고, 값이 그대로 남는 .xlsx나 엑셀용·옛 프로그램용(CP949)·웹용 CSV로 바꾸는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/csvfix/dist/csvfix.html)) + CLI |
 | [docxwrite](crates/docxwrite) | 워드(.docx) 작성기: 제목은 Word 내장 "제목 1~6"(탐색 창·목차), 9단계 목록은 `numbering.xml`(1. 가. 1)), 표·인용·코드·링크, 한글 글꼴(맑은 고딕, eastAsia) 기본, 보고서·공문 양식. 무작위 문서 2,000개를 LibreOffice가 같은 구조로 읽고 ECMA-376 스키마 통과. `hwpxwrite`와 같은 문서 모델·JSON |
+| [hwpxwrite](crates/hwpxwrite) | 한글(.hwpx) 작성기: 제목은 한글 "개요 1~6"(개요 보기·차례), 10단계 문단 번호(1. 가. 1) 가) (1) (가) ① ㉮), 표(머리 행 반복)·인용·코드·링크, 함초롬바탕·함초롬돋움 기본, 보고서·공문(휴먼명조, 공문 여백) 양식. 무작위 문서 1,000개를 python-hwpx 7.3.1이 OWPML 스키마·열기 안전 검사 통과로 같게 읽음. `docxwrite`와 같은 문서 모델·JSON |
 | [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 검증 숫자·구조로 진짜형과 문서 예시를 가름 |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
 | [seatplan](crates/seatplan) | **자리 배치·모둠 편성**: 떨어뜨리기·짝으로·앞쪽 줄·자리 고정·지난번 짝 피하기를 모두 지키고 남녀·수준을 고르게 맞춘 배치를 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 골라(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/seatplan/dist/seatplan.html)) + CLI. 다시 섞기, 손으로 바꾸기, 인쇄·엑셀·기록 파일 |
@@ -219,6 +222,7 @@ make verify.<크레이트>  # 한 크레이트만, 예: make verify.tarsync
 make verify-full      # 느린 게이트 (긴 탐색, 큰 코퍼스, 오라클 재실행)
 make hygiene          # 외부 의존성 0 확인
 make list             # 게이트에 참여하는 크레이트 목록
+make cli              # 모든 바이너리의 명령줄 규칙 검사 (CLI.md)
 ```
 
 필요한 도구: Rust stable(1.85 이상)과 `rustup target add wasm32-unknown-unknown`, Python 3.

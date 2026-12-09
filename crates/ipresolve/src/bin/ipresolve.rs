@@ -17,7 +17,32 @@ use std::process::ExitCode;
 use ipresolve::net::{Error, SystemInterfaces};
 use ipresolve::{Gai, Hints, Libc, Policy, Reason, Verdict, check, classify, glibc};
 
-const USAGE: &str = "usage: ipresolve [--json] [--resolve] [--glibc | --musl] [--allow-legacy] [--escapes] HOST... | -";
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+ipresolve - how glibc and musl really read a host string (inet_aton, inet_pton,
+getaddrinfo), and whether an SSRF filter should let a connection to it through
+
+usage:
+  ipresolve [OPTIONS] HOST...
+  ipresolve [OPTIONS] -          read hosts from standard input, one per line
+
+options:
+  --json                 one JSON object per host: {\"input\", \"ok\", \"host\",
+                         \"glibc_inet_aton\", \"glibc_getaddrinfo\", \"musl_getaddrinfo\",
+                         \"strict_literal\", \"verdict\", ...}
+  --resolve              resolve names and check every address
+  --glibc | --musl       judge by one C library only
+  --allow-legacy         allow legacy numeric forms (010.1, 0x7f.1, 2130706433)
+  --allow-single-label   allow single-label names
+  --escapes              read \\xHH, \\t, \\r, \\n, \\\\ escapes in HOST
+  -h, --help             print this help
+  -V, --version          print the version
+
+exit status: 0 every host is allowed, 1 a host is blocked (or a name fails to
+resolve with --resolve), 2 usage or I/O error
+";
 
 struct Opts {
     json: bool,
@@ -54,6 +79,21 @@ fn unescape(s: &str) -> Option<Vec<u8>> {
         i += 2;
     }
     Some(out)
+}
+
+/// Bytes for the inside of a JSON string: each byte one code point (ISO-8859-1),
+/// so nothing is lost and the output stays valid JSON.
+fn jsb(b: &[u8]) -> String {
+    let mut s = String::new();
+    for &c in b {
+        match c {
+            b'\\' => s.push_str("\\\\"),
+            b'"' => s.push_str("\\\""),
+            0x20..=0x7e => s.push(c as char),
+            _ => s.push_str(&format!("\\u{:04x}", c)),
+        }
+    }
+    s
 }
 
 fn show_bytes(b: &[u8]) -> String {
@@ -143,7 +183,7 @@ fn report(host: &[u8], o: &Opts, out: &mut impl Write) -> std::io::Result<bool> 
             Verdict::Allow(ip) => (format!("\"allow\",\"dials\":\"{ip}\""), String::new()),
             Verdict::Resolve => ("\"resolve\"".to_string(), String::new()),
             Verdict::Block(r) => {
-                let mut extra = format!(",\"reason\":\"{}\",\"detail\":\"{}\"", reason_name(r), show_bytes(reason_text(r).as_bytes()));
+                let mut extra = format!(",\"reason\":\"{}\",\"detail\":\"{}\"", reason_name(r), jsb(reason_text(r).as_bytes()));
                 if let Reason::NotPublic { dials, info, .. } = r {
                     extra.push_str(&format!(",\"dials\":\"{dials}\",\"kind\":\"{:?}\"", info.kind));
                 }
@@ -153,8 +193,9 @@ fn report(host: &[u8], o: &Opts, out: &mut impl Write) -> std::io::Result<bool> 
         let res: Vec<String> = resolved.iter().map(|ip| format!("\"{ip}\"")).collect();
         writeln!(
             out,
-            "{{\"host\":\"{}\",\"glibc_inet_aton\":{},\"glibc_getaddrinfo\":{},\"musl_getaddrinfo\":{},\"strict_literal\":{},\"verdict\":{}{}{}{}}}",
-            show_bytes(host),
+            "{{\"input\":\"{}\",\"ok\":{allowed},\"host\":\"{}\",\"glibc_inet_aton\":{},\"glibc_getaddrinfo\":{},\"musl_getaddrinfo\":{},\"strict_literal\":{},\"verdict\":{}{}{}{}}}",
+            jsb(host),
+            jsb(host),
             aton.map_or("null".into(), |a| format!("\"{a}\"")),
             gai_json(gg),
             gai_json(gm),
@@ -162,7 +203,7 @@ fn report(host: &[u8], o: &Opts, out: &mut impl Write) -> std::io::Result<bool> 
             v,
             reason,
             if o.resolve { format!(",\"resolved\":[{}]", res.join(",")) } else { String::new() },
-            resolve_err.map_or(String::new(), |e| format!(",\"resolve_error\":\"{}\"", show_bytes(e.as_bytes()))),
+            resolve_err.map_or(String::new(), |e| format!(",\"resolve_error\":\"{}\"", jsb(e.as_bytes()))),
         )?;
     } else {
         writeln!(out, "{}", show_bytes(host))?;
@@ -189,6 +230,7 @@ fn report(host: &[u8], o: &Opts, out: &mut impl Write) -> std::io::Result<bool> 
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let mut o = Opts { json: false, resolve: false, escapes: false, policy: Policy::default() };
     let mut hosts: Vec<Vec<u8>> = Vec::new();
     let mut stdin = false;
@@ -204,14 +246,7 @@ fn main() -> ExitCode {
                 "--allow-legacy" => o.policy = o.policy.allow_legacy_forms(true),
                 "--allow-single-label" => o.policy = o.policy.allow_single_label(true),
                 "--" => only_hosts = true,
-                "-h" | "--help" => {
-                    println!("{USAGE}");
-                    return ExitCode::SUCCESS;
-                }
-                _ => {
-                    eprintln!("ipresolve: unknown option {a}\n{USAGE}");
-                    return ExitCode::from(2);
-                }
+                _ => cli::usage_error(format_args!("unknown option '{a}'")),
             }
         } else if a == "-" && !only_hosts {
             stdin = true;
@@ -220,6 +255,7 @@ fn main() -> ExitCode {
         }
     }
     if stdin {
+        cli::stdin_or_usage(USAGE);
         for line in std::io::stdin().lock().split(b'\n') {
             match line {
                 Ok(mut l) => {
@@ -236,8 +272,10 @@ fn main() -> ExitCode {
         }
     }
     if hosts.is_empty() {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
+        if !stdin {
+            cli::stdin_or_usage(USAGE);
+        }
+        cli::usage_error("no HOST given ('-' reads them from standard input)");
     }
     let stdout = std::io::stdout();
     let mut out = std::io::BufWriter::new(stdout.lock());

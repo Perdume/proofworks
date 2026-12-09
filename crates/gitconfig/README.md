@@ -36,7 +36,7 @@ git's own tokenizer and editor, checked against the git binary.
 - `gitconfig doctor`: finds every config file git reads where you run it
   (system, global, repository, worktree, and what they include) and
   reports what would make git die, abort or silently ignore a setting,
-  plus plaintext passwords.
+  plus plaintext passwords and tokens.
 - `include.path` and `includeIf` (`gitdir:`, `gitdir/i:`, `onbranch:`,
   `hasconfig:remote.*.url:`) resolved as git resolves them, with git's
   `wildmatch`, `interpolate_path` and real-path rules.
@@ -218,8 +218,15 @@ matches no repository below the directory it names (`GitdirPattern`:
 `gitdir:~/work` without the trailing `/`, `gitdir:~/work/proj/.git/`).
 
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
-whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores
-because their URL does not parse (`[http "example.com"]`).
+whether or not the URL is otherwise well formed (`PlaintextPassword`; also
+a proxy URL with one), other passwords and tokens kept in plain text
+(`PlaintextSecret`): an `http.extraHeader` that sends credentials
+(`AUTHORIZATION: basic ...`, as `actions/checkout` writes into
+`.git/config`, or `Private-Token:`), git's own `sendemail.smtpPass`,
+`imap.pass` and `gitcvs.dbPass`, and tools' keys such as `github.token`.
+The messages name the key or header, never the secret. It also reports
+`http.<url>.*` sections git ignores because their URL does not parse
+(`[http "example.com"]`).
 
 CLI:
 

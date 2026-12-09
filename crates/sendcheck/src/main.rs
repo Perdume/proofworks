@@ -3,7 +3,13 @@ use std::process::ExitCode;
 
 use sendcheck::{ACTIONS, Settings, action_caution, action_label, json, opts};
 
-const USAGE: &str = "usage:
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+sendcheck - hidden places and Korean personal data in an Excel file, before you send it
+
+usage:
   sendcheck check FILE.xlsx [--json [--texts]] [--year Y] [--min low|medium|high] [--kinds LIST]
   sendcheck copy  FILE.xlsx OUT.xlsx [--remove recommended|all|none|LIST] [--keep LIST]
                   [--mask hidden|all|off] [--style partial|full] [--json] [--year Y] [--min L] [--kinds LIST]
@@ -14,7 +20,14 @@ check: lists every hidden place in the workbook and the Korean personal data in 
 copy: writes a copy without the hidden places (`sendcheck actions` lists them; the
   recommended set leaves out the two that can change visible values) and with the
   personal data left in hidden places masked (`홍*동`), then checks the copy again.
-  Exit 0 when the copy has nothing left that was asked for, 1 otherwise.";
+  Exit 0 when the copy has nothing left that was asked for, 1 otherwise.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 nothing found / nothing left, 1 hidden places found / left,
+2 usage error or a file that could not be read";
 
 fn this_year() -> u16 {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -158,6 +171,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(c) => c,

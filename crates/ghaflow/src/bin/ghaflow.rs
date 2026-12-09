@@ -65,8 +65,8 @@ fn usage_error(msg: &str) -> ExitCode {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        print!("{}", HELP);
-        return ExitCode::SUCCESS;
+        eprint!("{}", HELP);
+        return ExitCode::from(2);
     }
     if args.iter().any(|a| a == "-h" || a == "--help") {
         print!("{}", HELP);
