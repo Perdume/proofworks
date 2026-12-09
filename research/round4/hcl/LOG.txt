@@ -1,0 +1,36 @@
+HCL parser-desync probe — round 4
+==================================
+Oracle: hashicorp/hcl v2 v2.25.0 (go-cty eval) == the parser Terraform itself uses.
+Under test:
+  - python-hcl2 8.2.0        (tree lib; lark grammar)
+  - bc-python-hcl2 0.4.5     (pinned by checkov 3.4.14 — the real IaC scanner path)
+  - hcl-rs 0.20.2            (martinohmann; 2.6M recent dl; 94 revdeps)
+
+Corpus: 1500 random `aN = <expr>` docs over strings/templates, numbers,
+heredocs, collections, operators, comments.
+
+Accept/reject vs Terraform (hashicorp/hcl v2):
+  hcl-rs        : TF-rejects-but-accepts=1   TF-accepts-but-rejects=0   (near-perfect)
+  python-hcl2   : TF-rejects-but-accepts=120 TF-accepts-but-rejects=65
+  bc-python-hcl2: TF-rejects-but-accepts=111 TF-accepts-but-rejects=113
+
+Per-construct (single `a = <expr>`), VALID HCL that Terraform accepts but
+Checkov's parser (bc-python-hcl2) REJECTS:
+  1e3, 1E-2        (scientific-notation numbers)
+  <<EOT\nEOT       (empty heredoc)
+Terraform rejects (correctly) from all: 1. , 0x10, 1_000.
+python-hcl2 8.2.0 additionally rejects: "${~ "x" ~}" (strip-marker template).
+
+hcl-rs value mismatch vs Terraform: 13/3010 attrs, 1 distinct real bug:
+  empty non-indented heredoc `<<EOT\nEOT` followed by another attribute →
+  hcl-rs swallows the terminator and absorbs following lines into the body.
+  (hcl-edit 0.10.1 heredoc_template uses opt(elements,line_ending); empty body +
+   prefix-sharing/adjacent delimiter mis-terminates.)
+
+REAL-WORLD IMPACT — Checkov 3.4.14 (bc-python-hcl2) end-to-end:
+  base/main.tf  : public S3 bucket + 0.0.0.0/0 SSH  -> 12 FAILED, exit 1 (CI blocks)
+  exp/main.tf   : base + `locals { retry_ms = 1e3 }`-> 0 failed, 0 resources, exit 0
+  here/main.tf  : base + `locals { banner = <<EOT\nEOT }` -> 0 failed, exit 0
+  => A single line of VALID Terraform silently voids the ENTIRE security scan.
+     parsing_errors reported as 0 in JSON summary; exit code flips 1 -> 0.
+     Classic parser-desync bypass; attacker- or mistake-triggered.
