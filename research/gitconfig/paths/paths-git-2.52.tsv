@@ -1,0 +1,14 @@
+# git version 2.52.0: key, command, control (read|unread), relative path from a subdirectory (top|not-top), missing absolute path, missing relative path, :(optional) missing path, :(optional) control, ~no-such-user/file, first message
+core.excludesFile	status --porcelain	read	top	silent	silent	silent	read	dies	
+core.attributesFile	check-attr -a a	read	top	silent	silent	silent	read	dies	
+mailmap.file	shortlog -sn HEAD	read	top	silent	silent	silent	read	dies	
+core.hooksPath	commit -q -m x --allow-empty	read	top	silent	silent	silent	read	dies	
+commit.template	commit -q --allow-empty	read	top	dies	dies	silent	read	dies	fatal: could not read '$W/no/such/file': No such file or directory
+commit.template	commit -q --allow-empty -m x	unread	not-top	silent	silent	silent	unread	dies	
+blame.ignoreRevsFile	blame -s a	read	top	dies	dies	crashes	read	dies	fatal: could not open object name list: $W/no/such/file
+diff.orderFile	diff --name-only	read	top	dies	dies	silent	read	dies	fatal: failed to read orderfile '$W/no/such/file': No such file or directory
+format.signatureFile	format-patch -1 --stdout	read	top	dies	dies	silent	read	dies	fatal: unable to read signature file '$W/no/such/file': No such file or directory
+fsck.skipList	fsck	read	top	dies	dies	crashes	read	dies	fatal: could not open object name list: $W/no/such/file
+init.templateDir	init -q fresh	read	top	warns	warns	warns	read	dies	warning: templates not found in $W/no/such/file
+core.fsmonitor	status --porcelain	read	top	warns	warns	silent	read	dies	fatal: cannot exec '$W/no/such/file': No such file or directory
+core.hooksPath	commit with .git/hooks/pre-commit failing	read	-	dies	-	-	-	-	git hooks dir did not run

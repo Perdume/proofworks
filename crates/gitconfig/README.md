@@ -191,13 +191,26 @@ $ gitconfig doctor
 doctor: 4 files read, 5 findings, 2 more notes (--all)
 ```
 
-By default it shows what breaks git (a value it dies on), what git silently
-ignores (a misspelt key, with the key it most likely means; an `includeIf`
-that can never apply, such as `onbranch:refs/heads/main`; an alias named
-after a git command, or after a `git-NAME` program in git's exec path or
-on `PATH`, which git runs instead; a color it drops; an `http.<url>`
-section it cannot parse, with the `https://` spelling that works) and
-secrets; `--all` adds the portability notes about other readers
+By default it shows three kinds of findings:
+
+- what breaks git: a value it dies on; a path that names nothing where
+  the command that reads it dies (`blame.ignoreRevsFile =
+  .git-blame-ignore-revs` in `~/.gitconfig` stops `git blame` in every
+  repository without that file; also `commit.template`, `diff.orderFile`,
+  `format.signatureFile`, `fsck.skipList`); git 2.52's `:(optional)`
+  prefix, which older git takes for part of the path and on which 2.52.0
+  crashes at two keys;
+- what git silently ignores: a misspelt key, with the key it most likely
+  means; an `includeIf` that can never apply, such as
+  `onbranch:refs/heads/main`; an alias named after a git command, or after
+  a `git-NAME` program in git's exec path or on `PATH`, which git runs
+  instead; a color it drops; an `http.<url>` section it cannot parse, with
+  the `https://` spelling that works; a `core.hooksPath`,
+  `core.excludesFile`, `core.attributesFile` or `mailmap.file` that names
+  nothing;
+- secrets.
+
+`--all` adds the portability notes about other readers
 and the include files git skipped because they do not exist. It exits 0 when
 nothing is shown, 1 when something is, and 2 when git itself cannot read
 the configuration (a file it cannot parse, an include of a directory), as
