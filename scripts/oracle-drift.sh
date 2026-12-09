@@ -33,10 +33,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checksum codeowners ecfg floatparse fnv hexguard httpdate
-  imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard pathguard
-  pctguard punycode purl qprint qsguard semverreq sfield shlex spdx uriref
-  uritemplate uucode verdiff
+  base32 base85 cbor checksum codeowners ecfg floatparse fnv ghaflow hexguard
+  httpdate imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard
+  pathguard pctguard punycode purl qprint qsguard robotsguard semverreq sfield
+  shlex spdx uriref uritemplate uucode verdiff
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -417,6 +417,21 @@ recipe() {
     run research/round35/jsonmergepatch python3 -I gen.py
     ;;
 
+  ghaflow)
+    # The oracle is github.com itself (research/ghaflow/README.md). What can be
+    # re-derived offline: the workflows and case list from cases.py, and
+    # observed.json from the stored REST API answers in raw/.
+    need_python
+    stage research/ghaflow/oracle
+    expect research/ghaflow/oracle/cases.json research/ghaflow/oracle/observed.json
+    for f in "$ROOT"/research/ghaflow/oracle/workflows/*.yml; do
+      expect "research/ghaflow/oracle/workflows/$(basename "$f")"
+    done
+    rm -rf "$TMP/research/ghaflow/oracle/workflows"
+    runsh research/ghaflow/oracle 'python3 -I cases.py json > cases.json'
+    run research/ghaflow/oracle python3 -I cases.py workflows workflows
+    runsh research/ghaflow/oracle 'python3 -I collect.py build raw > observed.json'
+    ;;
   codeowners)
     need_python
     need_go
@@ -451,9 +466,10 @@ recipe() {
     need_npm
     need_net registry.npmjs.org
     stage research/round27/ver
-    expect crates/semverreq/tests/corpus.rs
+    expect crates/semverreq/tests/corpus.rs crates/semverreq/tests/data/desugar.tsv
     npm_ci research/round27/ver
     run research/round27/ver python3 -I gen.py
+    run research/round27/ver node desugar.js
     ;;
   spdx)
     need_python
@@ -472,11 +488,15 @@ recipe() {
     need_go
     need_npm
     need_net registry.npmjs.org proxy.golang.org pypi.org files.pythonhosted.org
-    stage research/round25/ver
-    expect crates/verdiff/tests/corpus.rs
+    stage research/round25/ver research/verdiff/specifiers
+    expect crates/verdiff/tests/corpus.rs \
+      crates/verdiff/tests/data/spec-sets.tsv crates/verdiff/tests/data/spec-contains.tsv \
+      crates/verdiff/tests/data/spec-filter.tsv crates/verdiff/tests/data/pep440-order.tsv
     npm_ci research/round25/ver
     py_venv research/round25/ver/requirements.txt
     run research/round25/ver python3 -I gen.py
+    py_venv research/verdiff/specifiers/requirements.txt
+    run research/verdiff/specifiers python3 -I gen.py
     gomod research/round25/ver
     ;;
 
@@ -535,6 +555,27 @@ recipe() {
     runsh research/round23/img 'go run gen.go > golden.tsv'
     run research/round23/img python3 -I gen.py
     gomod research/round23/img
+    ;;
+
+  robotsguard)
+    # google/robotstxt at a pinned commit (CMake build, abseil pinned) and
+    # five CPython interpreters: the 3.13 pin plus 3.12.13, 3.13.13, 3.14.4
+    # and 3.14.6 from `uv python install` (research/robotsguard/oracle/pins.env).
+    need_python
+    command -v cmake >/dev/null || unverified "cmake not found (google/robotstxt is built with CMake)"
+    command -v c++ >/dev/null || unverified "c++ not found (google/robotstxt is C++17)"
+    need_net github.com pypi.org files.pythonhosted.org
+    stage research/robotsguard
+    py_venv research/robotsguard/oracle/requirements.txt
+    expect crates/robotsguard/tests/data/oracle.txt crates/robotsguard/src/pytables.rs
+    run research/robotsguard oracle/pythons.sh
+    runsh research/robotsguard "oracle/build.sh '$CACHE/robotsguard' > .gprobe"
+    ORACLES+=("$(head -1 "$TMP/research/robotsguard/.gprobe")")
+    run research/robotsguard python3 -I gen_cases.py cases.txt
+    runsh research/robotsguard 'python3 -I oracle/run.py cases.txt run.out --gprobe "$(tail -1 .gprobe)"'
+    say "$(grep -h '^run.py:' "$TMP"/.step*.log | tail -1)"
+    run research/robotsguard python3 -I record.py run.out
+    run research/robotsguard python3 -I gen_tables.py
     ;;
 
   *)
