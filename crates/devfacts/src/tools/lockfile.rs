@@ -1,15 +1,17 @@
 //! Lockfile changes (SELECTION-2.md L4).
 //!
 //! - `lockfile_diff`: what a lockfile change adds, removes, upgrades and
-//!   downgrades (node-semver level, direct or transitive, duplicates) and the
+//!   downgrades (version level, direct or transitive, duplicates) and the
 //!   tampering signals a line diff hides, for a lockfile against a git
 //!   revision (`git cat-file`, nothing is written), against another file, or
 //!   between two texts.
 //!
-//! Engine: `lockdiff` (npm's Arborist `loadVirtual` ported; the package lists
-//! of 262 real lockfiles equal `npm ls --all --package-lock-only` of npm 12,
-//! and change levels equal node-semver's). The engine owns the formats: when
-//! it learns a new one, this tool reads it with no change here.
+//! Engine: `lockdiff` (npm's Arborist `loadVirtual` ported, the package lists
+//! of 262 real lockfiles equal to `npm ls --all --package-lock-only` of npm
+//! 12; Cargo.lock, uv.lock, poetry.lock, pdm.lock, hash-pinned requirements,
+//! go.mod and go.sum read as cargo, uv, Poetry, PDM, pip and go read them).
+//! The engine owns the formats: when it learns a new one, this tool reads it
+//! with no change here.
 
 use crate::root::{Root, ROOT_DESCRIPTION};
 use crate::val::{arr, b, get_bool, get_str, get_usize, n, null, obj, opt_s, s};
@@ -69,9 +71,27 @@ fn supported_names() -> Vec<&'static str> {
     FORMATS.iter().flat_map(|f| f.file_names.iter().copied()).collect()
 }
 
+/// Whether the engine reads a file of this name (its own rule: the file
+/// names of [`FORMATS`], and e.g. `requirements-dev.txt` for pip).
+fn is_supported(base: &str) -> bool {
+    lockdiff::detect(base, b"").is_some()
+}
+
+/// The file names the engine reads, for messages.
+fn supported_label() -> String {
+    let mut names = supported_names();
+    if is_supported("requirements-x.txt") {
+        names.retain(|n| *n != "requirements.txt");
+        names.push("requirements*.txt");
+    }
+    if is_supported("constraints-x.txt") {
+        names.push("constraints*.txt");
+    }
+    names.join(", ")
+}
+
 fn other_names() -> Vec<&'static str> {
-    let ours = supported_names();
-    OTHER_LOCKFILES.iter().copied().filter(|n| !ours.contains(n)).collect()
+    OTHER_LOCKFILES.iter().copied().filter(|n| !is_supported(n)).collect()
 }
 
 fn base_name(path: &str) -> &str {
@@ -86,12 +106,12 @@ fn json_list(items: &[&str]) -> String {
 // definition
 // ---------------------------------------------------------------------------
 
-const DESCRIPTION: &str = "Summarises a lockfile change the way the package manager reads the files: which packages were added, removed, upgraded or downgraded and by which semver level (node-semver's diff, and whether the new version leaves the old caret range), which of them the project declares directly, duplicate versions gained or lost, and the supply-chain signals a line diff hides (the same name@version with a new integrity hash, a tarball from a host the old lockfile never used or for another package, a new install script, a duplicate JSON key npm reads differently from a reviewer, the two sections of a v2 lockfile disagreeing). Call it instead of reading a package-lock.json diff: when reviewing a Dependabot or Renovate PR, after `npm install` / `npm update`, or when asked \"is this lockfile change OK\" or \"what did this update pull in\". Compares the lockfile at a git revision (default HEAD) with the working tree or with another revision, through git's object database (nothing is written); or a file with another file; or two lockfile texts. Without path it finds the lockfile that changed. A version title such as \"Bump X from A to B\" says nothing about the other packages or the signals; this tool does.";
+const DESCRIPTION: &str = "Summarises a lockfile change the way the package manager reads the files (npm package-lock.json, Cargo.lock, uv.lock, poetry.lock, pdm.lock, hash-pinned requirements.txt, go.mod, go.sum): which packages were added, removed, upgraded or downgraded and by which level (major, minor, patch, by each ecosystem's version rules, and whether the new version leaves the old caret range), which of them the project declares directly, duplicate versions gained or lost, and the supply-chain signals a line diff hides (the same name@version with a new hash, a download from a host the old lockfile never used or for another package, a new install script or a Python package that must now be built from source, a duplicate JSON key or go.sum line, a dependency moved to git or a fork). Call it instead of reading a lockfile diff: when reviewing a Dependabot or Renovate PR, after `npm update`, `cargo update`, `uv lock --upgrade` or `go get -u`, or when asked \"is this lockfile change OK\" or \"what did this update pull in\". Compares the lockfile at a git revision (default HEAD) with the working tree or with another revision, through git's object database (nothing is written); or a file with another file; or two lockfile texts. Without path it finds the lockfile that changed. A version title such as \"Bump X from A to B\" says nothing about the other packages or the signals; this tool does.";
 
 fn lockfile_diff() -> Tool {
     let formats: Vec<&str> = FORMATS.iter().map(|f| f.name).collect();
     let formats = json_list(&formats);
-    let names = supported_names().join(", ");
+    let names = supported_label();
     let input = format!(
         r#"{{"type":"object","properties":{{
 "root":{{"type":"string","description":"{ROOT_DESCRIPTION}"}},
@@ -102,7 +122,7 @@ fn lockfile_diff() -> Tool {
 "before_path":{{"type":"string","minLength":1,"description":"Another lockfile under the root to compare from, instead of a git revision (e.g. a saved copy). Needs path."}},
 "before":{{"type":"string","maxLength":{MAX_TEXT_CHARS},"description":"The old lockfile's text, instead of files. Needs after; not with path or the git arguments."}},
 "after":{{"type":"string","maxLength":{MAX_TEXT_CHARS},"description":"The new lockfile's text. Needs before."}},
-"format":{{"type":"string","enum":{formats},"description":"Read both sides as this format instead of detecting it from the file name and content."}},
+"format":{{"type":"string","enum":{formats},"description":"Read both sides as this format instead of detecting it from the file name and content (needed for texts whose content does not say, such as a requirements file)."}},
 "top":{{"type":"integer","minimum":0,"maximum":{MAX_TOP},"description":"List at most this many changes, most significant first (direct dependencies, downgrades, breaking and major upgrades, other changes, additions, removals, minor, patch, duplicates). Default {DEFAULT_TOP}; 0 lists all. changes_total always counts all."}}
 }},"additionalProperties":false}}"#
     );
@@ -112,8 +132,8 @@ fn lockfile_diff() -> Tool {
 "commit":{"type":["string","null"],"description":"The commit it resolved to, or null."},
 "exists":{"type":"boolean","description":"false when the lockfile does not exist on this side (a new or deleted lockfile): every package then counts as added or removed."},
 "format":{"type":"string"},
-"schema":{"type":"integer","description":"The format's own version, e.g. npm lockfileVersion."},
-"label":{"type":"string","description":"e.g. npm lockfile v3."},
+"schema":{"type":"integer","description":"The format's own version, e.g. npm lockfileVersion or the Cargo.lock version."},
+"label":{"type":"string","description":"e.g. npm lockfile v3, Cargo.lock v4, go.sum."},
 "packages":{"type":"integer","description":"Installed package instances."},
 "names":{"type":"integer","description":"Distinct package names."},
 "duplicated":{"type":"integer","description":"Names with more than one version."}
@@ -127,8 +147,8 @@ fn lockfile_diff() -> Tool {
 "before":{side},
 "after":{side},
 "identical":{{"type":"boolean","description":"The two sides are the same bytes."}},
-"counts":{{"type":"object","description":"Per package name. upgraded = major + minor + patch + prerelease (premajor counts as major, and so on). breaking: upgrades outside the old version's caret range (every major, and a minor of a 0.x package).","properties":{{
-"added":{{"type":"integer"}},"removed":{{"type":"integer"}},"upgraded":{{"type":"integer"}},"major":{{"type":"integer"}},"minor":{{"type":"integer"}},"patch":{{"type":"integer"}},"prerelease":{{"type":"integer"}},"breaking":{{"type":"integer"}},"downgraded":{{"type":"integer"}},"changed":{{"type":"integer","description":"Between versions that are not semver (git commits, tarball URLs)."}}
+"counts":{{"type":"object","description":"Per package name. upgraded = major + minor + patch + prerelease (premajor counts as major, and so on). breaking: upgrades outside the old version's caret range (every major, a minor of a 0.x package; Poetry's caret for Python).","properties":{{
+"added":{{"type":"integer"}},"removed":{{"type":"integer"}},"upgraded":{{"type":"integer"}},"major":{{"type":"integer"}},"minor":{{"type":"integer"}},"patch":{{"type":"integer"}},"prerelease":{{"type":"integer"}},"breaking":{{"type":"integer"}},"downgraded":{{"type":"integer"}},"changed":{{"type":"integer","description":"Between versions that cannot be ordered (git commits, tarball URLs)."}}
 }},"required":["added","removed","upgraded","major","minor","patch","prerelease","breaking","downgraded","changed"],"additionalProperties":false}},
 "max_severity":{{"type":["string","null"],"enum":["high","medium","low",null],"description":"The most severe signal, or null when there is none."}},
 "signal_counts":{{"type":"object","description":"Places per severity (a grouped signal counts 1 + more).","properties":{{"high":{{"type":"integer"}},"medium":{{"type":"integer"}},"low":{{"type":"integer"}}}},"required":["high","medium","low"],"additionalProperties":false}},
@@ -137,7 +157,7 @@ fn lockfile_diff() -> Tool {
 "severity":{{"type":"string","enum":["high","medium","low"]}},
 "name":{{"type":"string","description":"Package name; empty for a file-level signal."}},
 "version":{{"type":"string"}},
-"id":{{"type":"string","description":"Where: the package's location (node_modules/a/node_modules/b) or a JSON path."}},
+"id":{{"type":"string","description":"Where: the package's id in the lockfile (an npm location such as node_modules/a/node_modules/b, a Cargo or Python package id, a Go module) or a path inside the file."}},
 "before":{{"type":["string","null"]}},
 "after":{{"type":["string","null"]}},
 "more":{{"type":"integer","description":"Further places with the same signal, grouped into this one."}},
@@ -149,7 +169,7 @@ fn lockfile_diff() -> Tool {
 "name":{{"type":"string"}},
 "from":{{"type":["string","null"]}},
 "to":{{"type":["string","null"]}},
-"level":{{"type":["string","null"],"enum":{levels_null},"description":"node-semver diff(from, to); null when either side is not a version."}},
+"level":{{"type":["string","null"],"enum":{levels_null},"description":"The step from -> to: node-semver's diff for npm and Cargo, the same rules on the release segment for PEP 440 and on Go module versions; null when either side is not a version."}},
 "breaking":{{"type":"boolean","description":"An upgrade outside ^from."}},
 "direct":{{"type":["string","null"],"enum":["prod","dev","optional","peer","peerOptional",null],"description":"How the root or a workspace declares the name; null for a transitive dependency (unknown when records_direct is false)."}},
 "dev":{{"type":"boolean","description":"Every instance is a dev-only dependency."}},
@@ -157,7 +177,7 @@ fn lockfile_diff() -> Tool {
 "versions_after":{{"type":"integer"}}
 }},"required":["kind","name","from","to","level","breaking","direct","dev","versions_before","versions_after"],"additionalProperties":false}}}},
 "changes_total":{{"type":"integer"}},
-"records_direct":{{"type":"boolean","description":"Whether either side records direct dependencies (npm lockfileVersion 1 does not)."}},
+"records_direct":{{"type":"boolean","description":"Whether either side records which dependencies are direct (npm lockfileVersion 1 does not)."}},
 "notes":{{"type":"array","items":{{"type":"string"}},"description":"What could not be compared, new or deleted files, other lockfiles that changed, and how the revisions relate."}}
 }},"required":["path","before","after","identical","counts","max_severity","signal_counts","signals","changes","changes_total","records_direct","notes"],"additionalProperties":false}}"#,
         levels_null = levels.replace(']', ",null]"),
@@ -568,7 +588,6 @@ fn find_changed(
     to_name: &str,
     notes: &mut Vec<String>,
 ) -> Result<String, String> {
-    let ours = supported_names();
     let others = other_names();
     let mut found = Vec::new();
     let mut unread = Vec::new();
@@ -579,7 +598,7 @@ fn find_changed(
         if in_node_modules && name != ".package-lock.json" {
             continue;
         }
-        if ours.contains(&name) {
+        if is_supported(name) {
             found.push(p);
         } else if others.contains(&name) {
             unread.push(p);
@@ -601,12 +620,12 @@ fn find_changed(
         }
         0 if unread.is_empty() => Err(format!(
             "no lockfile changed between {from_name} and {to_name} (looked for {} under the root); pass path to compare a file anyway",
-            ours.join(", ")
+            supported_label()
         )),
         0 => Err(format!(
             "between {from_name} and {to_name} only {} changed, and this build reads {}; review {} with the package manager's own tools",
             unread.join(", "),
-            ours.join(", "),
+            supported_label(),
             if unread.len() == 1 { "it" } else { "them" }
         )),
         _ => Err(format!(
@@ -645,7 +664,7 @@ fn parse_side(name: &str, side: &Side, format: Option<lockdiff::Format>) -> Resu
                 return Err(format!(
                     "{}: this build does not read this lockfile format (it reads {})",
                     side.source,
-                    supported_names().join(", ")
+                    supported_label()
                 ));
             }
         },
@@ -917,10 +936,11 @@ mod tests {
 
     #[test]
     fn other_lockfiles_exclude_the_ones_read() {
-        let ours = supported_names();
-        assert!(ours.contains(&"package-lock.json"));
+        assert!(is_supported("package-lock.json"));
+        assert!(!is_supported("package.json"));
         for o in other_names() {
-            assert!(!ours.contains(&o), "{o}");
+            assert!(!is_supported(o), "{o}");
         }
+        assert!(supported_label().contains("package-lock.json"));
     }
 }

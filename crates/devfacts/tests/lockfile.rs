@@ -75,8 +75,12 @@ fn signal_kinds(v: &Json) -> Vec<String> {
 
 /// The tool's report equals the engine's, field by field.
 fn same_as_engine(what: &str, v: &Json, before: &[u8], after: &[u8]) {
-    let a = lockdiff::parse_named("package-lock.json", before).unwrap();
-    let b = lockdiff::parse_named("package-lock.json", after).unwrap();
+    same_as_engine_named(what, v, "package-lock.json", before, after)
+}
+
+fn same_as_engine_named(what: &str, v: &Json, name: &str, before: &[u8], after: &[u8]) {
+    let a = lockdiff::parse_named(name, before).unwrap();
+    let b = lockdiff::parse_named(name, after).unwrap();
     let r = lockdiff::diff(&a, &b);
     assert_eq!(num_of(v, "changes_total"), r.changes.len(), "{what}");
     let names: Vec<String> = arr_of(v, "changes").iter().map(|c| str_of(c, "name").to_string()).collect();
@@ -241,7 +245,7 @@ fn discovery_finds_the_one_changed_lockfile() {
     let d = repo("lock-find");
     write(&d, "package-lock.json", &data("npm/basic-old-v3.json"));
     write(&d, "web/package-lock.json", &data("npm/peers-v3.json"));
-    write(&d, "yarn.lock", b"# yarn lockfile v1\n");
+    write(&d, "Gemfile.lock", b"GEM\n  specs:\n");
     write(&d, "README.md", b"x\n");
     let base = commit(&d, "base");
     git(&d, &["checkout", "-q", "-b", "pr"]);
@@ -251,9 +255,9 @@ fn discovery_finds_the_one_changed_lockfile() {
     assert!(e.contains("no lockfile changed between HEAD and the working tree"), "{e}");
     assert!(e.contains("pass base_ref"), "{e}");
 
-    // an uncommitted change to one lockfile and to yarn.lock
+    // an uncommitted change to one lockfile and to a Ruby lockfile
     write(&d, "package-lock.json", &data("npm/basic-v3.json"));
-    write(&d, "yarn.lock", b"# yarn lockfile v1\n\nleft-pad@^1.3.0:\n  version \"1.3.0\"\n");
+    write(&d, "Gemfile.lock", b"GEM\n  specs:\n    rake (13.2.1)\n");
     write(&d, "README.md", b"y\n");
     let v = ok("lockfile_diff", obj(vec![root_arg(&d)]));
     assert_eq!(str_of(&v, "path"), "package-lock.json");
@@ -261,7 +265,7 @@ fn discovery_finds_the_one_changed_lockfile() {
     assert_eq!(str_of(get(&v, "after").unwrap(), "source"), "package-lock.json");
     let notes = arr_of(&v, "notes");
     assert!(
-        notes.iter().any(|t| matches!(t, Json::String(t) if t.contains("this build does not read: yarn.lock"))),
+        notes.iter().any(|t| matches!(t, Json::String(t) if t.contains("this build does not read: Gemfile.lock"))),
         "{notes:?}"
     );
 
@@ -290,9 +294,9 @@ fn discovery_finds_the_one_changed_lockfile() {
     // only a lockfile of another format changed
     git(&d, &["checkout", "-q", "--", "web/package-lock.json"]);
     git(&d, &["reset", "-q", "--hard", &base]);
-    write(&d, "yarn.lock", b"# yarn lockfile v1\n\nx@^1:\n  version \"1.0.0\"\n");
+    write(&d, "Gemfile.lock", b"GEM\n  specs:\n    rake (13.2.0)\n");
     let e = err("lockfile_diff", obj(vec![root_arg(&d)]));
-    assert!(e.contains("only yarn.lock changed") && e.contains("package manager's own tools"), "{e}");
+    assert!(e.contains("only Gemfile.lock changed") && e.contains("package manager's own tools"), "{e}");
 }
 
 #[test]
@@ -437,7 +441,7 @@ fn argument_errors_say_what_to_send() {
         obj(vec![root_arg(&d), ("before_path", s("a.json")), ("path", s("b.json")), ("head_ref", s("HEAD"))]),
     );
     assert!(e.contains("do not combine it with head_ref"), "{e}");
-    let e = err("lockfile_diff", obj(vec![("format", s("yarn")), ("before", s(&lock)), ("after", s(&lock))]));
+    let e = err("lockfile_diff", obj(vec![("format", s("no-such-format")), ("before", s(&lock)), ("after", s(&lock))]));
     assert!(e.contains("format"), "{e}");
     let e = err("lockfile_diff", obj(vec![("top", n(MAX_TOP + 1))]));
     assert!(e.contains("top"), "{e}");
@@ -586,4 +590,98 @@ fn every_lockfile_name_of_the_engine_is_found() {
     let e = err("lockfile_diff", obj(vec![root_arg(&d)]));
     assert!(e.contains(&format!("{} lockfiles changed", names.len())), "{e}");
     assert!(!e.contains("left-pad"), "a vendored package's lockfile is not the project's: {e}");
+}
+
+/// The name a committed fixture has in a real project (`uv-new.lock` -> `uv.lock`).
+fn real_name(fixture: &str) -> &'static str {
+    let stem = fixture.rsplit('/').next().unwrap();
+    match stem.split('-').next().unwrap() {
+        "cargo" => "Cargo.lock",
+        "uv" => "uv.lock",
+        "poetry" => "poetry.lock",
+        "pdm" => "pdm.lock",
+        "pip" => "requirements.txt",
+        "gomod" => "go.mod",
+        "gosum" => "go.sum",
+        other => panic!("no file name for {other}"),
+    }
+}
+
+#[test]
+fn cargo_python_and_go_through_git() {
+    // honest upgrades: the old project committed, the new one in the working
+    // tree, found by discovery under its real file name
+    let pairs = [
+        ("cargo/cargo-old-v3.lock", "cargo/cargo-new-v4.lock"),
+        ("python/uv-old.lock", "python/uv-new.lock"),
+        ("python/poetry-old.lock", "python/poetry-new.lock"),
+        ("python/pdm-old.lock", "python/pdm-new.lock"),
+        ("python/pip-old.txt", "python/pip-new.txt"),
+        ("go/gomod-old.mod", "go/gomod-new.mod"),
+        ("go/gosum-old.sum", "go/gosum-new.sum"),
+    ];
+    let mut changes = 0;
+    for (b, a) in pairs {
+        let name = real_name(b);
+        let d = repo("lock-eco");
+        write(&d, name, &data(b));
+        commit(&d, "old");
+        write(&d, name, &data(a));
+        let v = ok("lockfile_diff", obj(vec![root_arg(&d), ("top", n(0))]));
+        assert_eq!(str_of(&v, "path"), name);
+        same_as_engine_named(b, &v, name, &data(b), &data(a));
+        changes += num_of(&v, "changes_total");
+        // the same pair as texts, with the format named
+        let fmt = lockdiff::detect(name, b"").unwrap().name();
+        let t = ok(
+            "lockfile_diff",
+            obj(vec![("before", s(text(b))), ("after", s(text(a))), ("format", s(fmt)), ("top", n(0))]),
+        );
+        assert_eq!(get(&t, "changes"), get(&v, "changes"), "{b}: texts and git disagree");
+        assert_eq!(get(&t, "signals"), get(&v, "signals"), "{b}: texts and git disagree");
+    }
+    // go.mod and go.sum change together in a Go update: the tool asks which
+    let d = repo("lock-go");
+    write(&d, "go.mod", &data("go/gomod-old.mod"));
+    write(&d, "go.sum", &data("go/gosum-old.sum"));
+    commit(&d, "old");
+    write(&d, "go.mod", &data("go/gomod-new.mod"));
+    write(&d, "go.sum", &data("go/gosum-new.sum"));
+    let e = err("lockfile_diff", obj(vec![root_arg(&d)]));
+    assert!(e.contains("2 lockfiles changed") && e.contains("go.mod, go.sum"), "{e}");
+    // a requirements file under another name is still found
+    let d = repo("lock-req");
+    write(&d, "requirements-dev.txt", &data("python/pip-old.txt"));
+    commit(&d, "old");
+    write(&d, "requirements-dev.txt", &data("python/pip-new.txt"));
+    let v = ok("lockfile_diff", obj(vec![root_arg(&d)]));
+    assert_eq!(str_of(&v, "path"), "requirements-dev.txt");
+
+    // each tampered file, committed on top of its base, raises exactly its signals
+    let mut n_cases = 0;
+    for line in text("tampered/cases.tsv").lines().filter(|l| !l.starts_with('#')) {
+        let f: Vec<&str> = line.split('\t').collect();
+        let (case, before, want) = (f[0], f[1], f[2]);
+        let file = std::fs::read_dir(format!("{DATA}/tampered"))
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .find(|x| x.rsplit_once('.').map(|(stem, _)| stem) == Some(case))
+            .unwrap();
+        let name = real_name(&file);
+        let d = repo("lock-tamper");
+        write(&d, name, &data(before));
+        let base = commit(&d, "base");
+        write(&d, name, &data(&format!("tampered/{file}")));
+        commit(&d, case);
+        let v = ok("lockfile_diff", obj(vec![root_arg(&d), ("base_ref", s(&base)), ("top", n(0))]));
+        assert_eq!(str_of(&v, "path"), name, "{case}");
+        assert_eq!(signal_kinds(&v).join(","), want, "{case}");
+        same_as_engine_named(case, &v, name, &data(before), &data(&format!("tampered/{file}")));
+        n_cases += 1;
+    }
+    assert!(n_cases >= 21, "only {n_cases} tampered cases");
+    println!(
+        "oracle: lockfile_diff on Cargo.lock, uv.lock, poetry.lock, pdm.lock, requirements.txt, go.mod and go.sum (lockdiff's fixtures, read as cargo, uv, Poetry, PDM, pip and go read them): \
+         7 honest upgrades ({changes} changes) found by name through git and equal as texts; {n_cases} tampered files raise exactly their signals, each report equal to the engine"
+    );
 }
