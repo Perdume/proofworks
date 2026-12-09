@@ -9,6 +9,10 @@
 //! go-git and the npm `ini` package (FINDINGS.md §4 and §8: on the 135,844
 //! files of the differential corpus, every file one of those libraries
 //! reads differently from git gets at least one finding).
+//!
+//! It also reports values git itself chokes on: a plaintext password in a
+//! remote URL, an `http.<url>` section git never applies, and color values
+//! that make every git command reading them die (FINDINGS.md §9).
 
 use alloc::vec::Vec;
 
@@ -100,6 +104,23 @@ pub enum Hazard {
     /// `scheme://`, a bad port or `%` escape, `..` above the root): git never
     /// applies it, without a warning.
     IgnoredUrlSection,
+    /// A color key git parses (`color.diff.meta`, `color.status.added`,
+    /// `color.branch.current`, ...) whose value git does not read as a
+    /// color, or that has no value. git does not skip it: every command
+    /// that reads the key dies (`git status`, `log`, `diff`, `show`,
+    /// `commit` for `color.diff.*`).
+    BadColor,
+    /// A `#rgb` color at such a key. git 2.46 and later read it; older git
+    /// dies on it as on [`Hazard::BadColor`].
+    ShortHexColor,
+    /// A `color.grep.<slot>` that git does not know (`color.grep.lineNumbers`
+    /// for `lineNumber`): `git grep`, `log`, `show` and `format-patch` die,
+    /// whatever the value. Other `color.*` sections ignore unknown slots.
+    UnknownGrepColor,
+    /// An unquoted `#rrggbb` or `#rgb` at a color key. `#` starts a
+    /// comment, so git reads the value without the color
+    /// (`meta = bold #ff8800` is just bold); quote it: `"bold #ff8800"`.
+    CommentedHexColor,
 }
 
 /// One finding.
@@ -263,6 +284,15 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, Hazard::IgnoredUrlSection);
             }
         }
+        match color_slot(e.section(), e.subsection(), e.name()) {
+            Slot::None => {}
+            Slot::UnknownGrep => push(at, Hazard::UnknownGrepColor),
+            Slot::Color if raw.flags & FLAG_COMMENT != 0 && hex_comment(input, e.span()) => {
+                push(at, Hazard::CommentedHexColor);
+                check_color(e.value(), &mut push, at);
+            }
+            Slot::Color => check_color(e.value(), &mut push, at),
+        }
     }
     out.sort();
     out.dedup();
@@ -338,6 +368,169 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
     false
 }
 
+/// [`Hazard::BadColor`] and [`Hazard::ShortHexColor`] for a value at a
+/// color key.
+fn check_color(value: Option<&[u8]>, push: &mut impl FnMut(usize, Hazard), at: usize) {
+    match value {
+        None => push(at, Hazard::BadColor),
+        Some(v) if crate::color::parse(v).is_err() => push(at, Hazard::BadColor),
+        Some(v) if crate::color::parse_before_2_46(v).is_err() => push(at, Hazard::ShortHexColor),
+        Some(_) => {}
+    }
+}
+
+/// The entry's comment starts with a hex color: `#` and 3 or 6 hex digits,
+/// then a blank or the end of the line.
+fn hex_comment(input: &[u8], span: core::ops::Range<usize>) -> bool {
+    let text = &input[span.start..span.end.min(input.len())];
+    let (mut quoted, mut i) = (false, 0);
+    while i < text.len() {
+        match text[i] {
+            b'\\' => i += 1,
+            b'"' => quoted = !quoted,
+            b';' if !quoted => return false,
+            b'#' if !quoted => {
+                let rest = &text[i + 1..];
+                let n = rest.iter().take_while(|c| c.is_ascii_hexdigit()).count();
+                return (n == 3 || n == 6)
+                    && rest
+                        .get(n)
+                        .is_none_or(|&c| matches!(c, b' ' | b'\t' | b'\r' | b'\n'));
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+/// The color slots git parses in a config callback, where a value that is
+/// not a color is fatal: from git 2.52's sources (advice.c, builtin/branch.c,
+/// log-tree.c, diff.c, grep.c, builtin/clean.c, builtin/push.c,
+/// builtin/commit.c), each checked against git 2.43 by
+/// research/gitconfig/color/slots.sh. git compares slots ignoring case.
+/// Not here: `color.transport.*` (read only for a rejected push to a color
+/// terminal), `color.remote.*` and `color.blame.repeatedLines` (a bad value
+/// is ignored or only warned about), `color.blame.highlightRecent` (another
+/// syntax), `color.interactive.*` beyond `git clean`'s slots (`git add -i`
+/// falls back to its default).
+const COLOR_SLOTS: &[(&[u8], &[&[u8]])] = &[
+    (b"advice", &[b"reset", b"hint"]),
+    (
+        b"branch",
+        &[
+            b"reset",
+            b"plain",
+            b"remote",
+            b"local",
+            b"current",
+            b"upstream",
+            b"worktree",
+        ],
+    ),
+    (
+        b"decorate",
+        &[
+            b"branch",
+            b"remotebranch",
+            b"tag",
+            b"stash",
+            b"head",
+            b"grafted",
+        ],
+    ),
+    (
+        b"diff",
+        &[
+            b"context",
+            b"plain",
+            b"meta",
+            b"frag",
+            b"func",
+            b"old",
+            b"new",
+            b"commit",
+            b"whitespace",
+            b"oldmoved",
+            b"oldmovedalternative",
+            b"oldmoveddimmed",
+            b"oldmovedalternativedimmed",
+            b"newmoved",
+            b"newmovedalternative",
+            b"newmoveddimmed",
+            b"newmovedalternativedimmed",
+            b"contextdimmed",
+            b"olddimmed",
+            b"newdimmed",
+            b"contextbold",
+            b"oldbold",
+            b"newbold",
+        ],
+    ),
+    (
+        b"grep",
+        &[
+            b"context",
+            b"filename",
+            b"function",
+            b"linenumber",
+            b"column",
+            b"match",
+            b"matchcontext",
+            b"matchselected",
+            b"selected",
+            b"separator",
+        ],
+    ),
+    (
+        b"interactive",
+        &[b"error", b"header", b"help", b"plain", b"prompt", b"reset"],
+    ),
+    (b"push", &[b"reset", b"error"]),
+    (
+        b"status",
+        &[
+            b"header",
+            b"added",
+            b"updated",
+            b"changed",
+            b"untracked",
+            b"nobranch",
+            b"unmerged",
+            b"localbranch",
+            b"remotebranch",
+            b"branch",
+        ],
+    ),
+];
+
+enum Slot {
+    None,
+    Color,
+    UnknownGrep,
+}
+
+/// How git treats the key `section.subsection.name` (as git spells it:
+/// section and name in lower case, subsection as written) as a color.
+fn color_slot(section: &[u8], subsection: Option<&[u8]>, name: &[u8]) -> Slot {
+    let group = match (section, subsection) {
+        (b"color", Some(g)) => g,
+        // The old spellings `diff.color.<slot>` and `status.color.<slot>`.
+        (b"diff" | b"status", Some(b"color")) => section,
+        _ => return Slot::None,
+    };
+    let Some((_, slots)) = COLOR_SLOTS.iter().find(|(g, _)| *g == group) else {
+        return Slot::None;
+    };
+    if slots.iter().any(|s| s.eq_ignore_ascii_case(name)) {
+        Slot::Color
+    } else if group == b"grep" {
+        Slot::UnknownGrep
+    } else {
+        Slot::None
+    }
+}
+
 /// `scheme://user:password@...`: a `:` in the user information, which ends
 /// at the first `@` before the first `/`, `?` or `#`.
 fn has_password(url: &[u8]) -> bool {
@@ -365,6 +558,46 @@ fn has_password(url: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn colors() {
+        let f = lint(
+            b"[color \"diff\"]\n\tmeta = bold underline\n\tfrag = bold #f80\n\tfunc = \"#f80\"\n\
+              \tnew\n\ttypo = nonsense\n[color \"grep\"]\n\tlineNumbers = red\n\tlinenumber = red # ok\n\
+              [color.Status]\n\tAdded = Bold\n[color \"Status\"]\n\tadded = Bold\n\
+              [diff \"color\"]\n\tmeta = -2\n[color]\n\tdiff = auto\n[color \"branch\"]\n\
+              \tcurrent = \"x\" #abc\n\tlocal = \"#abc\" ;#abc\n",
+        )
+        .unwrap();
+        let got: Vec<(usize, Hazard)> = f
+            .iter()
+            .filter(|f| {
+                matches!(
+                    f.hazard,
+                    Hazard::BadColor
+                        | Hazard::ShortHexColor
+                        | Hazard::UnknownGrepColor
+                        | Hazard::CommentedHexColor
+                )
+            })
+            .map(|f| (f.line, f.hazard))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (2, Hazard::BadColor),
+                (3, Hazard::CommentedHexColor),
+                (4, Hazard::ShortHexColor),
+                (5, Hazard::BadColor),
+                (8, Hazard::UnknownGrepColor),
+                (11, Hazard::BadColor),
+                (15, Hazard::BadColor),
+                (19, Hazard::BadColor),
+                (19, Hazard::CommentedHexColor),
+                (20, Hazard::ShortHexColor),
+            ]
+        );
+    }
 
     #[test]
     fn urls() {

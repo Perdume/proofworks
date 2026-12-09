@@ -1,0 +1,19 @@
+git version 2.43.0
+color.advice       git status                     hint=128 reset=128 madeup=0
+color.diff         git log -1 -p                  context=128 plain=128 meta=128 frag=128 func=128 old=128 new=128 commit=128 whitespace=128 oldMoved=128 newMoved=128 oldMovedDimmed=128 oldMovedAlternative=128 oldMovedAlternativeDimmed=128 newMovedDimmed=128 newMovedAlternative=128 newMovedAlternativeDimmed=128 contextDimmed=128 oldDimmed=128 newDimmed=128 contextBold=128 oldBold=128 newBold=128 madeup=0
+diff.color         git log -1 -p                  meta=128 old=128 madeup=0
+color.decorate     git log -1 --decorate          branch=128 remoteBranch=128 tag=128 stash=128 HEAD=128 grafted=128 madeup=0
+color.grep         git log -1                     context=128 filename=128 function=128 lineNumber=128 column=128 match=128 matchContext=128 matchSelected=128 selected=128 separator=128 madeup=128
+color.grep         git grep hello                 lineNumber=128 madeup=128
+color.interactive  git clean -n                   error=128 header=128 help=128 plain=128 prompt=128 reset=128 madeup=0
+color.status       git status                     header=128 added=128 updated=128 changed=128 untracked=128 noBranch=128 unmerged=128 localBranch=128 remoteBranch=128 branch=128 madeup=0
+status.color       git status                     header=128 added=128 madeup=0
+color.branch       git branch                     reset=128 plain=128 remote=128 local=128 current=128 upstream=128 worktree=128 madeup=0
+color.push         git push --dry-run $W/bare.git HEAD:refs/heads/x reset=128 error=128 madeup=0
+color.transport    git push --dry-run $W/bare.git HEAD:refs/heads/x reset=0 rejected=0 madeup=0
+color.blame        git blame a                    repeatedLines=0 madeup=0
+color.advice       git log -1                     hint=128
+(0: ignored, 128: died; a value git does read as a color exits 0 everywhere)
+control: color.grep.lineNumber=red log -> 0
+control: color.diff.meta=#f80 log -p -> 128
+control: color.diff.meta=#ff8800 log -p -> 0

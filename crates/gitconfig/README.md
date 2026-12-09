@@ -117,6 +117,11 @@ and the value cut at a NUL. A value git rejects here makes every command
 that reads the key die (FINDINGS.md §9), so `#rgb` in a shared
 `~/.gitconfig` stops `git status` on a machine with git 2.45 or older.
 
+`lint` reports a color git would die on at every key git parses as a
+color (`BadColor`), `#rgb` that git before 2.46 dies on (`ShortHexColor`),
+a `color.grep.<slot>` typo, which kills `git log` (`UnknownGrepColor`),
+and an unquoted `#rrggbb` that git reads as a comment (`CommentedHexColor`).
+
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
 whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores
 because their URL does not parse (`[http "example.com"]`).
