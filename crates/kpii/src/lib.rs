@@ -42,7 +42,7 @@ mod scan;
 
 pub use check::{bizno_ok, ean13_ok, luhn_ok, rrn_check_ok, valid_date};
 pub use csv::{cells, header_kind, scan_cell, scan_csv, CsvCell, CsvLayout};
-pub use mask::{mask, mask_one, restore, Entry, Masked, Restored, Style, Table};
+pub use mask::{mask, mask_one, mask_with, restore, Entry, Masked, Restored, Style, Table};
 
 use alloc::vec::Vec;
 

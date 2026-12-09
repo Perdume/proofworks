@@ -146,11 +146,28 @@ pub struct Masked {
 
 /// Mask `findings` (sorted, non-overlapping, as [`crate::scan`] returns them) in `text`.
 pub fn mask(text: &str, findings: &[Finding], style: Style) -> Masked {
+    mask_with(text, findings, style, &Table::default())
+}
+
+/// [`mask`] continuing an earlier table: a value already in `base` keeps its
+/// pseudonym, a new value gets the next free number of its kind, and the
+/// returned table is `base` followed by the new entries. One table then
+/// restores every text masked with it, so an answer about an earlier document
+/// never comes back with a later document's values.
+pub fn mask_with(text: &str, findings: &[Finding], style: Style, base: &Table) -> Masked {
     let mut out = String::with_capacity(text.len() + text.len() / 8);
     let mut spans = Vec::with_capacity(findings.len());
     let mut table = Table::default();
     let mut by_value: BTreeMap<(Kind, &str), u32> = BTreeMap::new();
     let mut next = [1u32; 13];
+    if style == Style::Token {
+        table.entries.extend(base.entries.iter().cloned());
+        for e in &base.entries {
+            by_value.entry((e.kind, e.original.as_str())).or_insert(e.n);
+            let k = e.kind as usize;
+            next[k] = next[k].max(e.n.saturating_add(1));
+        }
+    }
     let used = if style == Style::Token { used_tokens(text) } else { BTreeMap::new() };
     let mut pos = 0;
     for f in findings {

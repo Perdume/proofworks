@@ -8,9 +8,9 @@ BIN := ../../target/release/covarr
 CERTS := $(sort $(wildcard catalog/*/*.ca))
 DET := $(or $(TMPDIR),/tmp)/covarr-det
 
-.PHONY: verify verify-full build wasm no-unsafe test catalog bench-gate records determinism bench lean-sync
+.PHONY: verify verify-full build wasm no-unsafe test catalog bench-gate records determinism reach32 bench lean-sync
 
-verify: build no-unsafe wasm test catalog bench-gate records determinism lean-sync
+verify: build no-unsafe wasm test catalog bench-gate records determinism reach32 lean-sync
 	@echo "covarr: all quick gates passed"
 
 build:
@@ -54,6 +54,17 @@ determinism: build
 	@$(BIN) ca 3 12 3 --seed 5 --moves 1500000 --group-moves 300000 --threads 2 --quiet -o $(DET)-a.ca
 	@$(BIN) ca 3 12 3 --seed 5 --moves 1500000 --group-moves 300000 --threads 2 --quiet -o $(DET)-b.ca
 	@cmp -s $(DET)-a.ca $(DET)-b.ca && echo "gate: deterministic output ($$(sha256sum < $(DET)-a.ca | cut -c1-16))"
+
+# Gate 8 (GAPS.md G3): the plain `ca` pipeline reaches CAN(4,13,2) = 32 through
+# its coset-union stage, and the array does not depend on the thread count.
+REACH := ca 4 13 2 --group-moves 0 --moves 50000 --coset-work 200000000 --quiet
+reach32: build
+	@$(BIN) $(REACH) --threads 4 -o $(DET)-32a.ca
+	@$(BIN) $(REACH) --threads 1 -o $(DET)-32b.ca
+	@grep -qx 'ca 32 4 13 2' $(DET)-32a.ca || (echo "covarr ca 4 13 2 did not reach 32 rows" && false)
+	@grep -v '^#' $(DET)-32a.ca > $(DET)-32a.rows && grep -v '^#' $(DET)-32b.ca > $(DET)-32b.rows
+	@cmp -s $(DET)-32a.rows $(DET)-32b.rows || (echo "CA(32;4,13,2) differs between 4 threads and 1" && false)
+	@echo "gate: covarr ca 4 13 2 reaches CAN(4,13,2) = 32 rows, same array with 1 and 4 threads"
 
 verify-full: verify bench
 bench: build
