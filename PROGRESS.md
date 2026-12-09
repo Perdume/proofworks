@@ -7,23 +7,31 @@
 | 라운드 | 크레이트 | 한 줄 정의 | 핵심 오라클 | 구현 상태 |
 |---|---|---|---|---|
 | 1 | covarr, medianet, sortnet, tarsync | 초기 수치/네트워크/정렬망/동기화 커널 | 자체 검증기 | 구현됨 (crates/) |
-| 2 | ignorespec | git과 일치하는 gitignore 매처 | `git ls-files` | (요청) |
+| 2 | ignorespec | git과 일치하는 gitignore 매처 + 적합성 스펙 | `git check-ignore` 2.56.1/2.43.0 | 구현됨 (crates/ignorespec, FINDINGS 14건) |
 | 2 | cronspec | cronie 기준 cron 적합성 + 엔진 | cronie 소스 | 구현됨 |
 | 2 | patchguard | 모호하면 거부하는 unified diff 적용기 | GNU patch/git apply | 구현됨 (PR #16) |
 | 2 | dotenv-canon | 이식성 있는 .env 로더 | 6종 구현 차분 | 구현됨 |
 | 3 | fastdate | Joffe 2025 64비트 날짜 알고리즘 증명 + RFC3339 커널 | 전범위 차분 | 구현됨 |
-| 3 | floatproof | serde_json 실수 포맷(Żmij) 증명 | ryu 차분 | (요청) |
+| 3 | floatproof | serde_json 실수 포맷(Żmij) 증명 | ryu 차분 | 구현됨 (crates/floatproof, PR #30) |
 | 4 | hclguard | Terraform(hashicorp/hcl v2) 호환 HCL 파서 + 스캐너 안전성 | hcl v2 | 요청됨 |
-| 4 | k8squantity | apimachinery 일치 Quantity 엔진 | apimachinery | 요청됨 |
-| 5 | dockerguard | buildkit 호환 Dockerfile 파서 + 스캐너 안전성 | buildkit | 요청됨 |
-| 5 | gitconfig | git과 일치하는 git-config 파서·라이터 | `git config` | 요청됨 |
-| 6 | urlguard | WHATWG 일치 URL 호스트 추출기 (SSRF) | WPT urltestdata | 요청됨 |
-| 7 | mimeguard | WHATWG 일치 Content-Type 파서 (charset/XSS) | WPT mime-types | 요청됨 |
-| 8 | dataurlguard | WHATWG 일치 data: URL 파서 (CSP/XSS) | WPT data-urls | 요청됨 |
-| 9 | ipresolve | OS connect()(glibc) 일치 IP 정규화기 (SSRF) | glibc inet_aton/gai | 요청됨 |
+| 4 | k8squantity | apimachinery 일치 Quantity 엔진 (+ C ABI/WASM, 린터) | apimachinery v0.37.3 | 구현됨 (crates/k8squantity, 오라클 152,072건 0 불일치, FINDINGS 10건) |
+| 5 | dockerguard | buildkit 호환 Dockerfile 파서 + 스캐너 안전성 | buildkit v0.35.1 파서·dockerfile2llb, docker run | 구현됨 (crates/dockerguard, 차분 14만 건+공식 이미지 1,078개 0 불일치) |
+| 5 | gitconfig | git과 일치하는 git-config 파서·라이터 | `git config` | 구현됨 (crates/gitconfig, PR #28/#31) |
+| 6 | urlguard | WHATWG 일치 URL 호스트 추출기 (SSRF) | WPT urltestdata | 구현됨 (crates/urlguard) |
+| 7 | mimeguard | WHATWG 일치 Content-Type 파서 (charset/XSS) | WPT mime-types | 구현됨 (crates/mimeguard) |
+| 8 | dataurlguard | WHATWG 일치 data: URL 파서 (CSP/XSS) | WPT data-urls | 구현됨 (crates/dataurlguard) |
+| 9 | ipresolve | OS connect()(glibc·musl) 일치 IP/호스트 해석기 + SSRF 판정 | 실제 glibc 2.39·musl 64/32비트 (FFI 오라클) | **구현됨 (crates/ipresolve, PR #49, 라이브 차분 7,500만 × 3 libc 0 불일치, make verify 통과)** |
 | 10 | idnaguard | UTS-46(브라우저) 일치 IDNA 처리기 (호모글리프) | Unicode IdnaTestV2 | 요청됨 |
-| 11 | tomlguard | TOML 1.0 스펙 정확 파서 + 적합성 린터 | TOML 1.0 스펙 | 요청됨 |
+| 11 | tomlguard | TOML 1.0/1.1 버전 핀 스펙 정확 파서 + 최소 버전 판정·1.1→1.0 다운그레이드·이식성 린터 | toml-test 공식 러너(1.0·1.1) + 13개 파서 기록 | 구현됨 (crates/tomlguard, toml-test 1.0·1.1 0 실패, FINDINGS 7건) |
 | 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 불일치 린터 | RFC 4180 | 요청됨 |
+| 13 | b64strict | RFC 4648 정규형 전용 base64 코덱(전단사 전수 검증) + 실제 디코더 25종 모델·lint·가변성 측정 | CPython·Go·Node·JDK·Ruby·PHP·Perl 실제 런타임 61만 문자열 기록 | **구현됨 (crates/b64strict, PR #42, FINDINGS 10건, make verify 통과)** |
+| 14 | cookieguard | RFC 6265bis 쿠키 파서 + 접두사 강제 + 불일치 탐지기 | Go net/http · Python http.cookies | 요청됨 |
+| 15 | multiguard | RFC 7578 멀티파트 파서 + 경계 desync·파일명 traversal 탐지기 | Go mime/multipart · python-multipart | 진행중 (claude/multiguard-core) |
+| 16 | qsguard | x-www-form-urlencoded/쿼리스트링 파서 + HPP 불일치 탐지기 | Go url.ParseQuery · Python parse_qs · Node querystring | **구현됨 (crates/qsguard, 이 스레드 PR #41, make verify 통과)** |
+| 17 | jsonguard | 무손실 JSON 파서 + Go/Python/Node 상호운용 불일치 탐지기 | Go encoding/json · Python json.loads · Node JSON.parse | **구현됨 (crates/jsonguard, 이 스레드 PR #43, make verify 통과)** |
+| 15 | multiguard | RFC 7578 멀티파트 파서 + 경계 desync·파일명 traversal 탐지기 | Go mime/multipart · python-multipart | 진행중 (claude/multiguard-core) |
+| 19 | numguard | strict 정수 문자열 파서 + 4자 불일치(검증 우회) 탐지기 | Go strconv · Python int() · Node parseInt · C strtol | **구현됨 (crates/numguard, 이 스레드 PR #48, make verify 통과)** |
+| 20 | floatparse | strict float 문자열 파서 + 4자 불일치 탐지기 | Go ParseFloat · Python float() · Node Number · C strtod | **구현됨 (crates/floatparse, 이 스레드, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -36,8 +44,13 @@
 | idnaguard | 도메인 IDNA | 호모글리프·허용목록 | `faß.de` → 브라우저 xn--fa-hia.de / Python fass.de |
 | mimeguard | Content-Type 헤더 | charset 혼동 XSS | `text/html;test;charset=gbk` → 브라우저 gbk / Go None |
 | dataurlguard | data: URL | CSP/XSS 우회 | `data:; base64,WA` → 브라우저 "X" / Python "WA" |
+| b64strict | base64 토큰 | 토큰 malleability (서명/JWT 우회) | `aGVsbG8=`·`aGVsbG9=` 둘 다 "hello"로 디코드(비정규) |
+| cookieguard | Cookie/Set-Cookie 헤더 | 세션 고정·쿠키 하이딩·접두사 우회 | `a=b; ; c=d` → Python이 c=d 버림 / Go 유지 |
+| multiguard | multipart/form-data 바디 | 업로드 필터 우회·필드 스머글링 | `filename=../../etc/passwd` → Go `passwd` / Python 전체 경로 |
+| qsguard | 쿼리스트링/form-urlencoded (파라미터 레이어) | HTTP 파라미터 폴루션·캐시 포이즈닝 | `a=1;b=2&c=3` → Go `{c:3}` / Python·Node `{a:"1;b=2",c:3}` |
+| jsonguard | JSON 페이로드 (수치/문자열) | 상호운용 취약성 (id/금액 불일치) | `100000000000000000001` → Python 정확 / Go·Node 반올림 |
 
-이들을 한 크레이트군(공용 오라클 하네스 공유, 각각 독립 크레이트)으로 묶으면 "브라우저가 실제로 하는 파싱 vs 백엔드가 검증에 쓰는 파싱"의 전 레이어를 커버하는 무의존 보안 검증 툴킷이 된다.
+이들을 한 크레이트군(공용 오라클 하네스 공유, 각각 독립 크레이트)으로 묶으면 "브라우저·프런트가 실제로 하는 파싱 vs 백엔드가 검증에 쓰는 파싱"의 HTTP 입력 전 레이어(호스트·IP·도메인·MIME·data:·base64·쿠키·멀티파트·파라미터·JSON)를 커버하는 무의존 보안 검증 툴킷이 된다. 다음 통합 단계는 이를 단일 `httpguard` 메타 크레이트로 묶는 것(각 -core 스레드 착지 후 코디네이터가 진행).
 
 ## 탈락(레드팀 컷) 기록
 
@@ -51,7 +64,28 @@
 | JSON Patch/Pointer | 6 | python 108/108 적합(해결됨) |
 | Structured Fields(RFC 8941) | 9 | 성숙한 적합 파서 다수 존재 |
 | yamldiff | 4 | 유명 문제라 난제 축 약함(예비) |
+| path normalization | 18 | Go/Python/Node 3자 수렴(보안 케이스 전원 일치), 해저드 아님 |
 
-## 발굴 성숙도 메모
+## 발굴 성숙도 메모 (18차 기준: 발굴 단계 종료)
 
-4~12라운드에서 개발자 실무 포맷·보안 파서를 집중 발굴해 11개 후보가 생존했다. 깨끗한 ground-truth 오라클 + 미해결 + 비중복 조건을 모두 만족하는 벤은 점차 얇아지는 중이며(쿠키·멀티파트는 오라클 확보가 과제, 구조화 필드·JSON·TOML 코어는 상당 부분 해결), 앞으로는 (1) 남은 깨끗한 오라클 타깃 발굴과 (2) 구현 스레드 지원·통합을 병행한다.
+4~17라운드에서 개발자 실무 포맷·보안 파서를 집중 발굴해 **16개 후보가 생존**했다(1차 수치/정렬 커널 4개 별도). "크리스프 3자 stdlib 오라클 + 파서 불일치 → 보안 우회" 광맥은 JSON(17차)에서 정점에 도달했고, 18차 path normalization이 3자 수렴(생존 0)으로 바닥을 확인했다. 남은 HTTP 씨앗(Range/If-Range, Accept q-value, chunked)은 독립 오라클이 1개뿐이라 차분 강도가 약하다.
+
+**방침 전환**: 추가 발굴은 3개 이상 독립 오라클이 확보되는 크리스프 타깃이 나타날 때만 1회성으로. 비중은 (1) 생존 후보 구현 완주와 (2) 보안 패리티 스위트의 단일 `httpguard` 메타 크레이트 통합으로 이동.
+
+## 구현 현황 요약 (2026-12-09)
+
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse**(이 스레드).
+- **진행중(-core 브랜치)**: b64strict·multiguard.
+- **요청됨(스레드 대기)**: hclguard, idnaguard, csvguard, cookieguard.
+- qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
+
+## 입력-값 파싱 불일치 툴킷
+
+보안 스위트가 "레이어마다 파서가 입력을 다르게 본다"(호스트~바디)를 겨냥한다면, 그 위에서 **애플리케이션이 사용자 값을 실제 타입으로 해석하는 지점**의 불일치를 겨냥하는 그룹이 따로 자란다. 모두 이 발굴 스레드에서 직접 구현(no_std, 무의존, 실제 다자 파서 코퍼스를 오라클로):
+
+| 크레이트 | 레이어 | 대표 불일치 |
+|---|---|---|
+| qsguard | 쿼리/form 파라미터 추출 | `a=1;b=2&c=3` → Go `{c:3}` / Python·Node `{a,c}` |
+| jsonguard | JSON 수치/문자열 | `100000000000000000001` → Python 정확 / Go·Node 반올림 |
+| numguard | 정수 문자열 | `010` → C/Go base-0 =8 / Python·Node =10; `١٢٣` → Python =123 |
+| floatparse | 실수 문자열 | `0x1p4` → Go·C =16 / Python·Node 거부; `Number("")`=0 |

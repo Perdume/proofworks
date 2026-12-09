@@ -1,0 +1,36 @@
+=== badheader.gitconfig
+git:    fatal: bad config line 1 in file badheader.gitconfig 
+go-git: ERROR: 1:6: expected subsection name or right bracket 
+ini:    [core="true" bare="true" 
+=== case.gitconfig
+git:    branch.Main.remote="origin" 
+go-git: branch.Main.remote="origin" 
+ini:    Branch "Main".Remote="origin" 
+=== comment.gitconfig
+git:    core.editor="code --wait" 
+go-git: core.editor="code --wait" 
+ini:    core.editor="\"code --wait\"" 
+=== continuation.gitconfig
+git:    alias.lg="log --graph   --oneline" 
+go-git: alias.lg="log --graph \n\t\t--oneline" 
+ini:    alias.lg="log --graph \\" alias.--oneline="true" 
+=== eof-backslash.gitconfig
+git:    core.foo="a" 
+go-git: core.foo="a\n" 
+ini:    core.foo="a\\" 
+=== escapes.gitconfig
+git:    user.name="Ada \"the countess\" Lovelace" 
+go-git: user.name="Ada \"the countess\" Lovelace" 
+ini:    user.name="Ada \"the countess\" Lovelace" 
+=== tab.gitconfig
+git:    core.pager="less -R" 
+go-git: core.pager="less\t-R" 
+ini:    core.pager="less\t-R" 
+=== unterminated.gitconfig
+git:    fatal: bad config line 2 in file unterminated.gitconfig 
+go-git: ERROR: 2:8: string not terminated 
+ini:    remote "origin".url="\"unterminated" 
+=== valueless.gitconfig
+git:    core.bare 
+go-git: core.bare="" 
+ini:    core.bare="true" 

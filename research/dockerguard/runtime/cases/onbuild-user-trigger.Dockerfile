@@ -1,0 +1,3 @@
+FROM dg-base AS base
+ONBUILD USER 1000
+FROM base

@@ -1,0 +1,93 @@
+# git version 2.43.0
+
+## 1a remove-section on a multi-line shell alias breaks the file
+$ git config -f a1 --list
+core.bare=false
+alias.sw=!f() { 		[ -z "$1" ] && echo usage && return 1; 		git switch "$1"; 	}; f
+alias.st=status
+user.name=Ada
+[exit 0]
+$ git config -f a1 --remove-section alias
+[exit 0]
+$ git config -f a1 --list
+fatal: bad config line 3 in file a1
+core.bare=false
+[exit 128]
+
+## 1b continued value starting a line with [ is renamed / deleted
+$ git config -f f2 --list
+a.x=foo[b]
+a.y=1
+[exit 0]
+$ git config -f f2 --rename-section b c
+[exit 0]
+$ git config -f f2 --list
+a.x=foo[c]
+a.y=1
+[exit 0]
+$ git config -f f2 --remove-section b
+[exit 0]
+$ git config -f f2 --list
+a.x=foo
+[exit 0]
+
+## 1c headers the scanner does not see
+$ git config -f n4 core.bare
+1
+[exit 0]
+$ git config -f n4 --remove-section core
+fatal: no such section: core
+[exit 128]
+$ git config -f b1 core.bare
+true
+[exit 0]
+$ git config -f b1 --remove-section core
+fatal: no such section: core
+[exit 128]
+$ git config -f b2 --list
+b.x=1
+[exit 0]
+$ git config -f b2 --remove-section b
+fatal: no such section: b
+[exit 128]
+
+## 1d subsections containing ]: IPv6 URLs, branch names
+$ git config -f v6 --list
+http.https://[::1]:8443/.sslverify=false
+[exit 0]
+$ git config -f v6 --remove-section http.https://[::1]:8443/
+fatal: no such section: http.https://[::1]:8443/
+[exit 128]
+$ git branch fix]1
+[exit 0]
+$ git config branch.fix]1.description my notes
+[exit 0]
+$ git branch -m fix]1 fix-2
+[exit 0]
+$ git config --local --get-regexp ^branch
+branch.fix]1.description my notes
+[exit 0]
+
+## 1e a failed remove-section still rewrites the file
+$ git config -f n6 --list
+a.b=1
+c.d=2
+[exit 0]
+$ git config -f n6 --remove-section zzz
+fatal: no such section: zzz
+[exit 128]
+$ git config -f n6 --list
+a.b=1
+a.d=2
+[exit 0]
+$ git config -f missing --remove-section a
+fatal: no such section: a
+[exit 128]
+$ ls -la missing
+-rw-r--r-- ... 0 ... missing
+[exit 0]
+
+## 2 --fixed-value with a valueless variable (git 2.43: SIGSEGV)
+$ git config -f f3 --fixed-value a.b x y
+Segmentation fault      "$@" 2>&1
+[exit 139]

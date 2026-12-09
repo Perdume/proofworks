@@ -1,0 +1,111 @@
+=== Round 19: integer-string parsing — 4-way differential ===
+Date: 2026-12-09
+Oracles: Go strconv.Atoi/ParseInt(_,0) | Python int()/int(_,0) | Node parseInt(_,10)/parseInt()/Number() | C strtol(_,0)/strtol(_,10)
+22 inputs (incl. Unicode digits). SURVIVOR: numguard.
+
+--- PYTHON ---
+PY	'10'	int=10	int0=10
+PY	' 10'	int=10	int0=10
+PY	'10 '	int=10	int0=10
+PY	' 10 '	int=10	int0=10
+PY	'+10'	int=10	int0=10
+PY	'-10'	int=-10	int0=-10
+PY	'010'	int=10	int0=ERR
+PY	'0x10'	int=ERR	int0=16
+PY	'0X1F'	int=ERR	int0=31
+PY	'0o17'	int=ERR	int0=15
+PY	'0b101'	int=ERR	int0=5
+PY	'1_000'	int=1000	int0=1000
+PY	'10abc'	int=ERR	int0=ERR
+PY	'0xg'	int=ERR	int0=ERR
+PY	'abc'	int=ERR	int0=ERR
+PY	''	int=ERR	int0=ERR
+PY	'9999999999999999999999'	int=9999999999999999999999	int0=9999999999999999999999
+PY	'-0'	int=0	int0=0
+PY	'  -5  '	int=-5	int0=-5
+PY	'１２３'	int=123	int0=123
+PY	'١٢٣'	int=123	int0=123
+PY	'0000'	int=0	int0=0
+--- NODE ---
+ND	"10"	parseInt10=10	parseIntAuto=10	Number=10
+ND	" 10"	parseInt10=10	parseIntAuto=10	Number=10
+ND	"10 "	parseInt10=10	parseIntAuto=10	Number=10
+ND	" 10 "	parseInt10=10	parseIntAuto=10	Number=10
+ND	"+10"	parseInt10=10	parseIntAuto=10	Number=10
+ND	"-10"	parseInt10=-10	parseIntAuto=-10	Number=-10
+ND	"010"	parseInt10=10	parseIntAuto=10	Number=10
+ND	"0x10"	parseInt10=0	parseIntAuto=16	Number=16
+ND	"0X1F"	parseInt10=0	parseIntAuto=31	Number=31
+ND	"0o17"	parseInt10=0	parseIntAuto=0	Number=15
+ND	"0b101"	parseInt10=0	parseIntAuto=0	Number=5
+ND	"1_000"	parseInt10=1	parseIntAuto=1	Number=NaN
+ND	"10abc"	parseInt10=10	parseIntAuto=10	Number=NaN
+ND	"0xg"	parseInt10=0	parseIntAuto=NaN	Number=NaN
+ND	"abc"	parseInt10=NaN	parseIntAuto=NaN	Number=NaN
+ND	""	parseInt10=NaN	parseIntAuto=NaN	Number=0
+ND	"9999999999999999999999"	parseInt10=1e+22	parseIntAuto=1e+22	Number=1e+22
+ND	"-0"	parseInt10=0	parseIntAuto=0	Number=0
+ND	"  -5  "	parseInt10=-5	parseIntAuto=-5	Number=-5
+ND	"１２３"	parseInt10=NaN	parseIntAuto=NaN	Number=NaN
+ND	"١٢٣"	parseInt10=NaN	parseIntAuto=NaN	Number=NaN
+ND	"0000"	parseInt10=0	parseIntAuto=0	Number=0
+--- GO ---
+GO	"10"	Atoi=10	ParseInt0=10
+GO	" 10"	Atoi=ERR	ParseInt0=ERR
+GO	"10 "	Atoi=ERR	ParseInt0=ERR
+GO	" 10 "	Atoi=ERR	ParseInt0=ERR
+GO	"+10"	Atoi=10	ParseInt0=10
+GO	"-10"	Atoi=-10	ParseInt0=-10
+GO	"010"	Atoi=10	ParseInt0=8
+GO	"0x10"	Atoi=ERR	ParseInt0=16
+GO	"0X1F"	Atoi=ERR	ParseInt0=31
+GO	"0o17"	Atoi=ERR	ParseInt0=15
+GO	"0b101"	Atoi=ERR	ParseInt0=5
+GO	"1_000"	Atoi=ERR	ParseInt0=1000
+GO	"10abc"	Atoi=ERR	ParseInt0=ERR
+GO	"0xg"	Atoi=ERR	ParseInt0=ERR
+GO	"abc"	Atoi=ERR	ParseInt0=ERR
+GO	""	Atoi=ERR	ParseInt0=ERR
+GO	"9999999999999999999999"	Atoi=ERR	ParseInt0=ERR
+GO	"-0"	Atoi=0	ParseInt0=0
+GO	"  -5  "	Atoi=ERR	ParseInt0=ERR
+GO	"１２３"	Atoi=ERR	ParseInt0=ERR
+GO	"١٢٣"	Atoi=ERR	ParseInt0=ERR
+GO	"0000"	Atoi=0	ParseInt0=0
+--- C ---
+C	"10"	strtol0=10	strtol10=10
+C	" 10"	strtol0=10	strtol10=10
+C	"10 "	strtol0=10	strtol10=10
+C	" 10 "	strtol0=10	strtol10=10
+C	"+10"	strtol0=10	strtol10=10
+C	"-10"	strtol0=-10	strtol10=-10
+C	"010"	strtol0=8	strtol10=10
+C	"0x10"	strtol0=16	strtol10=0
+C	"0X1F"	strtol0=31	strtol10=0
+C	"0o17"	strtol0=0	strtol10=0
+C	"0b101"	strtol0=0	strtol10=0
+C	"1_000"	strtol0=1	strtol10=1
+C	"10abc"	strtol0=10	strtol10=10
+C	"0xg"	strtol0=0	strtol10=0
+C	"abc"	strtol0=ERR	strtol10=ERR
+C	""	strtol0=ERR	strtol10=ERR
+C	"9999999999999999999999"	strtol0=9223372036854775807	strtol10=9223372036854775807
+C	"-0"	strtol0=0	strtol10=0
+C	"  -5  "	strtol0=-5	strtol10=-5
+C	"１２３"	strtol0=ERR	strtol10=ERR
+C	"١٢٣"	strtol0=ERR	strtol10=ERR
+C	"0000"	strtol0=0	strtol10=0
+
+=== DIVERGENCE CLASSES (scan-detectable; each verified divergent above) ===
+A Whitespace     ' 10 ','  -5  ': Python/Node/C strip & accept; Go Atoi rejects.
+B LeadingZeroOctal '010': C & Go ParseInt(_,0) read OCTAL (=8); Python/Node read decimal (=10).
+C RadixPrefix    '0x10','0o17','0b101': accepted by base-0 (Go/Python/C) & Node Number/parseInt(auto); rejected by base-10 APIs — API-dependent value.
+D TrailingGarbage '10abc': C strtol & JS parseInt TRUNCATE to 10; Go Atoi & Python int reject; Number -> NaN.
+E NonAsciiDigit  '１２３','١٢٣': Python int() ACCEPTS Unicode decimal digits (=123); Go/Node/C reject. Unicode-digit smuggling.
+F Overflow       '9999999999999999999999': FOUR outcomes — Python exact bigint / Go error / Node 1e22 (lossy float) / C saturates to LONG_MAX.
+G Underscore     '1_000': Python & Go ParseInt(_,0)=1000; Node parseInt=1 (truncates); C strtol=1; Number=NaN.
+H Empty          '': Number('')=0 (!); Go/Python/C reject; parseInt->NaN.
+
+CONVERGENT (all agree -> not a hazard): '10','+10','-10','-0','0000','abc'(all reject).
+
+Red-team: every language parses ints, but the lenient/strict + radix + Unicode-digit + overflow behaviours DIVERGE across the 4 most common backends, and that gap is an input-validation-bypass class (a validator and the service it guards read the same field as different integers, or one accepts what the other rejects). Tool = a no_std strict parser (one canonical answer) + a detector for these 8 classes. SURVIVES (scoped: std has int parsing; the value is cross-parser divergence detection + no_std).

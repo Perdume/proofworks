@@ -23,6 +23,14 @@
 - 오라클: IdnaTestV2.txt 6396개. Python 내장 코덱 발산 2812(위험 1619), idna 라이브러리 발산 5478(전부 거부 방향).
 - 병목: 매핑(대소문자·호환분해), ß/ς 전환 규칙, ZWNJ/ZWJ 문맥 규칙(virama), Bidi/라벨 검증, 퍼니코드.
 
+- **정정 (구현 후 재측정, `crates/idnaguard/FINDINGS.md` §1)**: 위 PoC 수치는 IdnaTestV2의 toAsciiN 출력을 상태 열 없이 읽어, UTS-46이 *오류*로 끝나는 행의 출력까지 "브라우저 결과"로 셌다. 실제 수치(18.0.0, 고유 소스 6394개, 단독 서러게이트 2개 제외):
+  - 현행 URL Standard 도메인 파서(ASCII는 소문자화 통과) 기준: 수용 2890. Python 내장 코덱과 **조용히 다른 도메인 145건**, 브라우저 수용·Python 거부 262, 브라우저 거부·Python 수용 2462.
+  - 순수 UTS-46(URL 플래그) 기준: 수용 846, 조용히 다른 도메인 170(추가 25건은 `?` 등 금지 문자라 URL Standard가 거부).
+  - Python `idna` 라이브러리: 조용히 다른 도메인 0, 브라우저 수용·idna 거부 2453, 반대 21(Bidi 규칙 범위 차이, 예 `0à.א`).
+  - ZWNJ/ZWJ 예시 `a‌b`·`a‍b`는 브라우저도 거부한다(`[C1]`/`[C2]`). 실제 사례는 virama 뒤 ZWNJ/ZWJ: `a्‌b` → 브라우저 `xn--ab-fsf604u`, Python `xn--ab-fsf`.
+  - 파일 버전은 v19가 아니라 18.0.0이다.
+  - 결론(내장 코덱은 조용히 다른 도메인, idna 라이브러리는 유효 이름 거부)은 유지되며 규모만 작아졌다.
+
 ### 4. 6일 자율 루프용 자동 판정 게이트 (`make verify` 통과 기준)
 1. hygiene: `cargo tree -e normal -p idnaguard` 1줄, no_std(+alloc), `forbid(unsafe_code)`, wasm32 빌드(매핑 테이블 내장).
 2. UTS-46 적합성: 체크인한 IdnaTestV2 파생 코퍼스에서 toASCII(비전환)/toUnicode 결과가 Unicode 라벨과 100% 일치(실패는 실패로).

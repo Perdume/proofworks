@@ -1,0 +1,21 @@
+[package]
+name = "ipresolve"
+version = "0.1.0"
+description = "Reads IP/host strings exactly as glibc and musl connect() paths do (inet_aton, inet_pton, getaddrinfo), and classifies what will really be dialed for SSRF filters"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["ssrf", "ip", "getaddrinfo", "inet_aton", "security"]
+categories = ["network-programming", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "ipresolve"
+required-features = ["std"]

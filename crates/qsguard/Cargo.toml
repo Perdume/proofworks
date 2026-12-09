@@ -1,0 +1,23 @@
+[package]
+name = "qsguard"
+version = "0.1.0"
+description = "Zero-dependency x-www-form-urlencoded / query-string parser with explicit separator/blank policy and an HTTP-parameter-pollution divergence detector"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["urlencoded", "querystring", "hpp", "security", "no_std"]
+categories = ["parser-implementations", "web-programming", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the `qsguard` CLI. The parser, policy presets and the HPP divergence
+# detector are no_std + alloc and build for wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "qsguard"
+required-features = ["std"]
