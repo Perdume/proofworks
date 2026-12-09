@@ -134,7 +134,8 @@ browser reads, with characters outside the BMP so UTF-16 and code-point offsets 
 wdiff OLD NEW          the changes, one per line: line, what changed, old → new
 wdiff tokens FILE      the tokens of FILE
 
---json                 byte and UTF-16 offsets, classes, parts, stats
+--json                 one line: input, ok, findings (one per class of change, as in
+                       CLI.md), then stats and hunks: byte and UTF-16 offsets, classes, parts
 --summary              counts only
 --key-terms            only amounts, dates, periods, ratios and clause numbers
 --exact                also spacing changes

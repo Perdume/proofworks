@@ -111,6 +111,11 @@ fn parse_args() -> Result<Opts, String> {
     Ok(o)
 }
 
+/// The input as `--json` names it: the file, or `-` for standard input.
+fn input_name(file: &Option<String>) -> &str {
+    file.as_deref().unwrap_or("-")
+}
+
 fn read_input(file: &Option<String>) -> Result<String, String> {
     let mut buf = Vec::new();
     match file.as_deref() {
@@ -182,11 +187,16 @@ fn run(o: Opts) -> Result<u8, String> {
             let limit = if o.area.is_some() || o.limit.is_some() { limit_bytes(&o, &rule_set(&o)?)? } else { None };
             if o.json {
                 let mut s = json::count(&c);
+                let mut found = Vec::new();
                 if let Some(l) = limit {
                     s.pop();
                     s.push_str(&format!(",\"limit\":{l},\"over\":{}}}", c.bytes.saturating_sub(l)));
+                    if c.bytes > l {
+                        let msg = format!("한도 {l} 바이트를 {} 바이트 넘습니다", c.bytes - l);
+                        found.push(cli::finding_json("neiscount/over-limit", "high", &msg));
+                    }
                 }
-                w(&s)?;
+                w(&cli::json_line(input_name(&o.file), found.is_empty(), &found, &s))?;
             } else {
                 w(&format!("{} 바이트, {} 글자, {} 줄", c.bytes, c.chars, c.lines))?;
                 if c.unspecified > 0 {
@@ -225,7 +235,24 @@ fn run(o: Opts) -> Result<u8, String> {
             }
             let found = check_area(&text, &set, o.area.as_deref());
             if o.json {
-                w(&json::findings(&text, &found))?;
+                // One line (CLI.md): the shared fields, then the engine's
+                // finding objects (with character and UTF-16 offsets) as "details".
+                let fs: Vec<String> = found
+                    .iter()
+                    .map(|f| {
+                        let (l, c) = line_col(&text, f.span.start);
+                        let base = cli::finding_json(&format!("neiscount/{}", f.rule_id), "high", f.message);
+                        format!(
+                            "{},\"line\":{l},\"column\":{c},\"text\":{},\"label\":{},\"source\":{}}}",
+                            &base[..base.len() - 1],
+                            cli::json_str(&text[f.span.clone()]),
+                            cli::json_str(f.label),
+                            cli::json_str(f.source)
+                        )
+                    })
+                    .collect();
+                let details = format!("{{\"details\":{}}}", json::findings(&text, &found));
+                w(&cli::json_line(input_name(&o.file), found.is_empty(), &fs, &details))?;
             } else {
                 for f in &found {
                     let (l, c) = line_col(&text, f.span.start);
@@ -244,7 +271,7 @@ fn run(o: Opts) -> Result<u8, String> {
                 limit_bytes(&o, &set)?.ok_or("trim 에는 --area 나 --limit 이 필요합니다 (한도 없는 영역 제외)")?;
             let t = trim_to(&text, limit, &rules);
             if o.json {
-                w(&json::trim(&t))?;
+                w(&cli::json_line(input_name(&o.file), true, &[], &json::trim(&t)))?;
             } else {
                 w(&text[..t.cut])?;
             }

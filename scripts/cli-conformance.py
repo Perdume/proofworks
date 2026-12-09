@@ -92,6 +92,10 @@ def check(binary, crate, version, crate_dir, bindir):
     expect(EXIT_STATUS.search(help_out), "--help does not describe the exit status")
     expect(err == "", "--help writes to stderr")
 
+    if "--json" in help_out:
+        expect(binary in {b for b, _ in JSON_CASES} or binary in JSON_OWN,
+               "--help offers --json but make cli does not check it: add a JSON_CASES entry")
+
     rc, out, _ = run(path, ["-h"], "block")
     expect(rc == 0 and out == help_out, "-h differs from --help")
     rc, out, _ = run(path, ["no-such-command", "--help"], "block")
@@ -131,8 +135,8 @@ def check(binary, crate, version, crate_dir, bindir):
 
 # --json invocations checked for valid JSON Lines. Every value carries quotes,
 # a backslash, control characters, DEL and non-ASCII text, the bytes most
-# likely to break a hand-written JSON writer. {f} is a temporary file holding
-# NASTY (or the named content); {d} a temporary directory.
+# likely to break a hand-written JSON writer. {f:TEXT} is a temporary file
+# holding TEXT; {r:PATH} a file of this repository.
 NASTY = 'a"b\\c\x01\x1f\x7f\t\u00e9\u2028z'
 JSON_CASES = [
     ("proofkit", ["check", "url", "--json", "http://" + NASTY + "@x/"]),
@@ -175,14 +179,62 @@ JSON_CASES = [
     ("datefmt", ["compare", "--json", "%s " + NASTY, "YYYY-ww"]),
     ("fname", ["check", "--json", "--target", "windows", NASTY, "CON.txt", "보고서.hwp"]),
     ("fname", ["match", "--json", "--roster", "{f:학번,이름\n10201,이민\n10202,이민수\n}", NASTY, "10201_이민.hwp"]),
+    # Tools that joined after the first round; they keep their report fields
+    # after input, ok and findings.
+    ("csvfix", ["check", "--json", "{f:id,name\n007," + NASTY + "\n}"]),
+    ("ghaflow", ["check", "--json", "{f:on: push\njobs:\n  t:\n    runs-on: x\n    strategy:\n      matrix:\n"
+                 "        py: [3.10, \"" + NASTY.replace("\\", "\\\\").replace('"', '\\"') + "\"]\n    steps: []\n}"]),
+    ("ghaflow", ["matrix", "--json", "--matrix", json.dumps({"k": [NASTY, 1]})]),
+    ("gongmun", ["check", "--json", "{f:2026. 1. 1.:" + NASTY + "\n}"]),
+    ("jpegmeta", ["inspect", "--json", "{r:crates/jpegmeta/tests/data/fixtures/cmyk-adobe-iptc.jpg}"]),
+    ("jpegmeta", ["inspect", "--json", "{f:" + NASTY + "}"]),
+    ("kmask", ["scan", "--json", "{f:" + NASTY + " 010-1234-5678\n}"]),
+    ("neiscount", ["count", "--json", "--limit", "3", "{f:" + NASTY + "}"]),
+    ("neiscount", ["check", "--json", "{f:" + NASTY + " 토익 900점\n}"]),
+    ("neiscount", ["trim", "--json", "--limit", "4", "{f:" + NASTY + "}"]),
+    ("ooxmlscan", ["scan", "--json", "{r:crates/ooxmlscan/tests/fixtures/comments}"]),
+    ("robotsguard", ["check", "--json", "{f:User-agent: *\nDisallow: /a\n}", "http://x/a" + NASTY, "http://x/b"]),
+    ("robotsguard", ["lint", "--json", "{f:User-agent: *\nDisallow: a" + NASTY + "\n}"]),
+    ("rostermodel", ["capacity", "--json", "{r:crates/rostermodel/tests/data/p13-understaffed.json}"]),
+    ("seatplan", ["solve", "--json", "{f:" + json.dumps({"mode": "seats", "students": [{"name": NASTY}, {"name": "b"}],
+                                                         "layout": {"rows": 1, "cols": 2, "pair": 1}, "rules": []}) + "}"]),
+    ("secretmask", ["--json", "{f:key=AKIA" + "Z" * 16 + " " + NASTY + "\n}"]),
+    ("secretmask", ["--check", "--json", "{f:token=ghp_" + "a" * 36 + "\n" + NASTY + "}"]),
+    ("sendcheck", ["check", "--json", "{r:research/sendcheck/cases/applicants-hidden-columns.xlsx}"]),
+    ("sheetmerge", ["plan", "--json", "{r:crates/sheetmerge/tests/data/many/in/지점01.xlsx}", "{f:a,b\n1," + NASTY + "\n}"]),
+    ("tablediff", ["diff", "--json", "{f:id,v\n1," + NASTY + "\n}", "{f:id,v\n1,x\n2,y\n}", "--key", "id"]),
+    ("tablediff", ["align", "--json", "{f:연락처," + NASTY + "\n1,2\n}", "{f:전화번호\n1\n}"]),
+    ("zipfix", ["check", "--json", "{r:crates/zipfix/tests/data/mac-finder.zip}"]),
+    ("zipfix", ["check", "--json", "{f:" + NASTY + "}"]),
+    ("lockdiff", ["--json", "{r:crates/lockdiff/tests/data/npm/basic-old-v3.json}",
+                  "{r:crates/lockdiff/tests/data/npm/basic-v3.json}"]),
+    ("lockdiff", ["list", "--json", "--format", "npm", "{f:" + json.dumps(
+        {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
+    ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
+    ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
+    ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
 ]
+
+# Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
+# whose --help offers --json must have a JSON_CASES entry.
+JSON_OWN = {
+    "ignorespec": "why --json follows git check-ignore: no ok, one judgment per path",
+    "patchguard": "apply --json is all or nothing: one object for the run",
+    "mdparse": "--json is the parsed document tree, an output format, not a report",
+    "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
+    # Joined after the second round; their reports still have their own shape.
+    "img2pdf": "pending", "inkmask": "pending", "sheetdiff": "pending", "sheetform": "pending",
+    "stampcut": "pending",
+}
 
 
 def check_json(binary, args, bindir, tmp):
     import tempfile
     argv = []
     for a in args:
-        if a.startswith("{f:") and a.endswith("}"):
+        if a.startswith("{r:") and a.endswith("}"):
+            argv.append(os.path.join(ROOT, a[3:-1]))
+        elif a.startswith("{f:") and a.endswith("}"):
             fd, path = tempfile.mkstemp(dir=tmp)
             os.write(fd, a[3:-1].encode())
             os.close(fd)
