@@ -36,7 +36,7 @@ git's own tokenizer and editor, checked against the git binary.
 - `gitconfig doctor`: finds every config file git reads where you run it
   (system, global, repository, worktree, and what they include) and
   reports what would make git die, abort or silently ignore a setting,
-  plus plaintext passwords.
+  plus plaintext passwords and tokens.
 - `include.path` and `includeIf` (`gitdir:`, `gitdir/i:`, `onbranch:`,
   `hasconfig:remote.*.url:`) resolved as git resolves them, with git's
   `wildmatch`, `interpolate_path` and real-path rules.
@@ -179,6 +179,44 @@ changes git's environment: write `!git --no-pager log`), an unclosed
 quote, only options (`-c k=v`), an empty value or a quoted leading space,
 `--exec-path` at the start, recursion and loops through other aliases.
 
+`git config --global core.fileMode false` never applies: `git init` and
+`git clone` write `core.fileMode` into every repository. A global
+`core.symlinks = false`, `core.ignoreCase = true` or `core.autocrlf = true`
+copied from Windows or macOS applies on Linux, and checks symbolic links
+out as plain files, hides new files that differ in case, or writes CRLF.
+`doctor` reports these (`WrongScope`, `PlatformMismatch`; FINDINGS.md §31).
+
+A global `author.email` beats the `user.email` a repository sets for
+itself, and `author.email` without `user.email` gives every commit an
+empty committer email (`Ann <>`); `author.name` without `user.name` stops
+`git commit` (FINDINGS.md §32, git 2.43 and 2.52.0 alike). `doctor`
+reports these (`ShadowedIdent`, `EmptyEmail`, `IdentDies`) and `lint`
+reports names and emails git changes (`user.email = Ann <ann@example.com>`
+becomes `Ann ann@example.com`, `IdentValue`) or dies on (`BadValue`).
+`gitconfig::ident` predicts the author and committer of a commit.
+
+An `init.defaultBranch` that is no branch name (`foo bar`, `main/`, an
+empty value) makes `git init` die, and on git 2.43 every `git clone` too
+(FINDINGS.md §30); `lint` reports it as `BadValue`.
+
+HTTPS settings travel badly (FINDINGS.md §28, measured with a local HTTPS
+server on git 2.43, whose libcurl uses GnuTLS, and 2.52.0 with OpenSSL).
+`http.sslBackend = openssl` makes Debian and Ubuntu's git die on every
+http and https fetch, pull, push and clone ("Unsupported SSL backend
+'openssl'"), though git's documentation says the option is then ignored;
+`schannel` exists only on Windows. `lint` reports every `http.sslBackend`
+as a portability note (`SslBackend`), and an empty one, or a name no
+libcurl knows, as `BadValue`, with an empty `http.sslCAInfo` or
+`http.sslCert`. `doctor` reports a backend this machine's git lacks
+(`UnsupportedBackend`) and a CA file, certificate or key that names
+nothing. The files for an HTTPS proxy (`http.proxySSLCAInfo`,
+`proxySSLCert`, `proxySSLKey`) are documented as pathnames, but git hands
+them to libcurl as written: `~/certs/proxy-ca.pem` names no file and every
+fetch through the proxy dies (`LiteralPath`, FINDINGS.md §29). A missing
+`http.pinnedPubkey` file fails every HTTPS operation like a wrong key, and a
+missing `http.cookieFile` (`~/.gitcookies`) sends no cookies without a
+word; `doctor` reports both.
+
 A line with no `=` is `true` to git, but 21 keys crash git 2.52.0 when
 they have no value, and 106 crash git 2.43 (FINDINGS.md §17, measured
 over 1,173 keys and 52 commands). A bare `tagOpt` or `followRemoteHEAD`
@@ -200,8 +238,15 @@ matches no repository below the directory it names (`GitdirPattern`:
 `gitdir:~/work` without the trailing `/`, `gitdir:~/work/proj/.git/`).
 
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
-whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores
-because their URL does not parse (`[http "example.com"]`).
+whether or not the URL is otherwise well formed (`PlaintextPassword`; also
+a proxy URL with one), other passwords and tokens kept in plain text
+(`PlaintextSecret`): an `http.extraHeader` that sends credentials
+(`AUTHORIZATION: basic ...`, as `actions/checkout` writes into
+`.git/config`, or `Private-Token:`), git's own `sendemail.smtpPass`,
+`imap.pass` and `gitcvs.dbPass`, and tools' keys such as `github.token`.
+The messages name the key or header, never the secret. It also reports
+`http.<url>.*` sections git ignores because their URL does not parse
+(`[http "example.com"]`).
 
 CLI:
 
@@ -216,9 +261,58 @@ gitconfig rename-section [--git-scanner] FILE OLD NEW
 gitconfig remove-section [--git-scanner] FILE NAME
 gitconfig canonical FILE
 gitconfig portable [--valueless-true] FILE     # every library reads what git reads
-gitconfig lint FILE...                         # exit 1 if anything found
-gitconfig doctor [--all | --files]             # every file git reads here
+gitconfig lint [--format F] FILE...            # exit 1 if anything found
+gitconfig fix [--dry-run] FILE...              # repair what has one clear fix
+gitconfig doctor [--all | --files] [--format F]  # every file git reads here
 ```
+
+`--format json` prints one object per finding and line, `{"file", "line",
+"kind", "severity", "message"}`. `severity` is `breaks`, `silent`, `secret`
+or `portability`, and `kind` is the `Hazard` name or doctor's own
+(`MissingHelper`, `UnknownTool`, `GitRefuses` for a file git cannot read).
+`--format github` prints GitHub Actions annotations: errors for what breaks
+git and secrets, warnings for what git silently ignores, and notices for
+portability. A dotfiles repository can check its config on every push:
+
+```yaml
+- run: cargo install --git https://github.com/Perdume/proofworks gitconfig
+- run: gitconfig lint --format github .gitconfig
+```
+
+## Repairing what lint finds
+
+`gitconfig fix FILE` repairs, in place, the findings that have one clear
+fix, and prints each repair:
+
+```
+$ gitconfig fix ~/.gitconfig
+/home/me/.gitconfig:2: UnknownKey: 'mail' -> 'email'
+/home/me/.gitconfig:6: BadValue: 'currnet' -> 'current'
+/home/me/.gitconfig:9: CommentedHexColor: 'bold #ff0000' -> '"bold #ff0000"'
+/home/me/.gitconfig:14: BadAlias: '--no-pager log' -> '!git --no-pager log'
+fix: 4 repairs, 1 finding left (gitconfig lint shows them)
+```
+
+It repairs:
+- a misspelt variable name, when the key it most likely means is in the
+  same section and not set already (`[user] mail`);
+- a misspelt word (`push.default = currnet`, `gpg.format = SSH`) or a
+  refspec git refuses that has one repair (`...:refs/remotes/origin`
+  gains `/*`);
+- `#rgb` colors, which git 2.45 and older die on, as `#rrggbb`;
+- a color git takes for a comment (`meta = bold #ff0000`, quoted);
+- an alias that starts with an option git refuses in an alias
+  (`--no-pager`, `-c`), as a `!git` shell alias, when a shell reads its
+  value the same.
+
+Values are written as `git config set` writes them, an inline comment
+after a value is kept, and nothing else in the file changes. Every repair
+is checked with lint before the file is written: lint must no longer
+report it, and must report nothing new on that line but portability
+notes. `tests/fix.rs` checks on 40,000 random and mutated configs that
+git reads every other entry as before and a second run repairs nothing.
+`--dry-run` prints the repairs without writing. In a library:
+`fix::fixes` and `fix::apply`.
 
 ## Checking the configuration git actually uses
 
@@ -266,7 +360,11 @@ By default it shows three kinds of findings:
   `diff.tool` that git does not know (`vimdif`: git says so, then guesses
   another tool or stops; `vscode` before git 2.47; `kompare` for merges)
   or whose program is not installed (`meld` without `meld` stops `git
-  mergetool` and `git difftool`);
+  mergetool` and `git difftool`); an `http.sslCAInfo`, `http.sslCert` or
+  (with a certificate) `http.sslKey` that names nothing, also per URL,
+  which stops every HTTPS fetch, pull, push and clone unless
+  `http.sslVerify` is off for the CA file or a `GIT_SSL_*` variable takes
+  precedence; an `http.sslBackend` this machine's git does not have;
 - what git silently ignores: a misspelt key, with the key it most likely
   means; a key in a file git does not read it from (`safe.directory` in a
   repository's config, `core.worktree` in `~/.gitconfig` or an included
@@ -284,6 +382,8 @@ and the include files git skipped because they do not exist. It exits 0 when
 nothing is shown, 1 when something is, and 2 when git itself cannot read
 the configuration (a file it cannot parse, an include of a directory), as
 `git status` would then die. `--files` only lists the files.
+`--format json` and `--format github` print the same findings for
+programs and CI, as for `lint`.
 
 The file list is checked against git: `tests/doctor.rs` builds system,
 `$HOME`, XDG, repository, linked worktree, bare repository, `$GIT_DIR` and

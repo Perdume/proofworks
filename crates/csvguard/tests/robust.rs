@@ -1,7 +1,7 @@
 //! No input makes csvguard panic, and its cost grows linearly with the input.
 mod support;
 
-use csvguard::{Dialect, FormatOptions, Profile, check, format, lint, parse};
+use csvguard::{Dialect, FormatOptions, Profile, Report, Summary, check, format, lint, lint_summary, parse};
 use std::time::Instant;
 use support::corpus::Rng;
 
@@ -35,6 +35,7 @@ fn random_bytes_never_panic() {
             let v = check(&src, Profile { strict });
             let report = lint(&src, Profile { strict });
             assert_eq!(report.violations, v);
+            assert_eq!(lint_summary(&src, Profile { strict }), summary(&report), "{:?}", String::from_utf8_lossy(&src));
             if v.is_empty() {
                 assert!(report.disagreeing().next().is_none(), "{:?}", String::from_utf8_lossy(&src));
             }
@@ -43,7 +44,37 @@ fn random_bytes_never_panic() {
             }
         }
     }
-    println!("robustness: 20000 random inputs, no panic, verbatim, lint == check, format output portable");
+    println!(
+        "robustness: 20000 random inputs, no panic, verbatim, lint == check == lint_summary, format output portable"
+    );
+}
+
+/// What `lint_summary` must return, computed from the full report.
+fn summary(r: &Report) -> Summary {
+    Summary {
+        violations: r.violations.clone(),
+        utf8: !r.readers.is_empty(),
+        rows: r.table.len(),
+        width: r.table.iter().map(Vec::len).max().unwrap_or(0),
+        readers: r.readers.iter().map(|x| (x.dialect, x.difference.clone())).collect(),
+    }
+}
+
+#[test]
+fn lint_summary_matches_lint_on_the_corpus() {
+    // every 16th document of each corpus family, both profiles (the random inputs above
+    // are all checked): the summary is the report without the readings
+    let mut docs = 0;
+    for f in support::corpus::families() {
+        for doc in f.docs.iter().step_by(16) {
+            for strict in [false, true] {
+                let p = Profile { strict };
+                assert_eq!(lint_summary(doc.as_bytes(), p), summary(&lint(doc.as_bytes(), p)), "{doc:?}");
+            }
+            docs += 1;
+        }
+    }
+    println!("lint summary: equals lint on {docs} corpus documents (every 16th) x 2 profiles");
 }
 
 fn big(rows: usize) -> Vec<u8> {

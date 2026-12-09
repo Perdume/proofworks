@@ -72,3 +72,18 @@ jobs:
         run: |
           npx --yes @anthropic-ai/claude-code@2 plugin validate .claude-plugin/marketplace.json
           npx --yes @anthropic-ai/claude-code@2 plugin validate skills
+
+  # --help, --version, exit codes, terminal handling and JSON Lines output of
+  # every binary (CLI.md).
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+      - name: make cli
+        run: make cli

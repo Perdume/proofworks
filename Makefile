@@ -10,6 +10,7 @@
 #   make list            crates that take part in the gate
 #   make publish-check   crates.io readiness: manifest lint + `cargo publish --dry-run`
 #                        of every crate (RELEASING.md)
+#   make cli             every binary follows the command-line conventions (CLI.md)
 #   make lean            Lean 4 proofs in lean/: `lake build --wfail` (lean/README.md;
 #                        needs elan, not part of `make verify`)
 #   make skills          agent skills in skills/: build the binaries their examples run,
@@ -24,7 +25,7 @@
 
 CRATES := $(sort $(patsubst crates/%/Makefile,%,$(wildcard crates/*/Makefile)))
 
-.PHONY: verify verify-full hygiene list toolchain publish-check skills layout lean
+.PHONY: verify verify-full hygiene list toolchain publish-check cli skills layout lean
 verify: layout $(CRATES:%=verify.%)
 verify-full: $(CRATES:%=verify-full.%)
 hygiene: $(CRATES:%=hygiene.%)
@@ -43,6 +44,9 @@ lean:
 
 publish-check:
 	@python3 scripts/release.py check
+
+cli:
+	@python3 scripts/cli-conformance.py
 
 skills:
 	@command -v cargo >/dev/null || { echo 'skills: cargo not found (install Rust 1.85+ via rustup)'; exit 1; }

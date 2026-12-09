@@ -14,13 +14,15 @@ Claude artifact viewer.
 their output. It checks instead that
   * both committed pages are exactly what these sources produce around the
     engine they embed (so app.js, style.css, glue.js and index.html are current),
-  * the engine source digest recorded in the page matches crates/secretmask
-    today (so the engine was rebuilt after its last change),
+  * the source digest recorded in the page matches crates/secretmask today
+    (so the module was rebuilt after its last change),
   * the pages fit the 1.5 MB budget,
   * and, when the recorded rustc is the one installed, the embedded engine is
     byte for byte the one this checkout builds.
-A change in crates/kpii (personal data, an option) only warns: the page keeps
-working with the older copy.
+A change in an engine crate it builds on (crates/secretscan for secrets,
+crates/kpii for personal data) only warns and skips the byte comparison: the
+page keeps working with the older copy until secretmask rebuilds it, so a
+change there never turns another crate's verification red.
 """
 import base64
 import hashlib
@@ -42,9 +44,10 @@ CSP = (
     'img-src data: blob:; worker-src blob:">'
 )
 ENGINE = ("crates/secretmask",)
-SUPPORT = ("crates/kpii",)
+SUPPORT = {"secretscan": ("crates/secretscan",), "kpii": ("crates/kpii",)}
 STAMP = re.compile(
-    r"<!-- secretmask build: engine (?P<engine>[0-9a-f]{64}) kpii (?P<support>[0-9a-f]{64}) "
+    r"<!-- secretmask build: engine (?P<engine>[0-9a-f]{64}) "
+    r"secretscan (?P<secretscan>[0-9a-f]{64}) kpii (?P<kpii>[0-9a-f]{64}) "
     r"rustc (?P<rustc>[^ ]+) -->"
 )
 B64 = re.compile(r'const SECRETMASK_WASM_B64 = "([A-Za-z0-9+/=]*)";')
@@ -125,7 +128,8 @@ def page(wasm_b64, stamp, standalone):
 
 
 def stamp_for(rustc):
-    return f"<!-- secretmask build: engine {digest(ENGINE)} kpii {digest(SUPPORT)} rustc {rustc} -->"
+    support = " ".join(f"{name} {digest(dirs)}" for name, dirs in SUPPORT.items())
+    return f"<!-- secretmask build: engine {digest(ENGINE)} {support} rustc {rustc} -->"
 
 
 def outputs(wasm_b64, stamp):
@@ -169,10 +173,13 @@ def check():
             bad.append(f"{path.name} differs from what apps/secretmask/src builds")
     if m.group("engine") != digest(ENGINE):
         bad.append("crates/secretmask changed since the page was built")
-    if m.group("support") != digest(SUPPORT):
-        print("warning: crates/kpii changed since the page was built (the page keeps the older copy)")
+    stale = [name for name, dirs in SUPPORT.items() if m.group(name) != digest(dirs)]
+    for name in stale:
+        print(f"warning: crates/{name} changed since the page was built (the page keeps the older copy)")
     local = rustc_version()
-    if m.group("rustc") == local and not bad:
+    if stale:
+        print("note: engine bytes not compared (an engine crate changed since the build)")
+    elif m.group("rustc") == local and not bad:
         fresh = base64.b64encode(build_wasm()).decode()
         if fresh != b64:
             bad.append(f"the embedded engine is not what rustc {local} builds from these sources")

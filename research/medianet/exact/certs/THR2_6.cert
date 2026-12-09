@@ -1,0 +1,15 @@
+# THR_2^6 exact monotone (AND/OR, fan-in 2) circuit size: maj_cnf.py -k 2 --restrict table6.txt --rdepth 1 --structural
+# restriction table table6.txt sha256 412c556ae7615c47
+# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
+1  UNSAT  0.01  0.14  e536cebc4b97beba  0329215e3f1919e9  s VERIFIED
+2  UNSAT  0.02  0.09  db8d9fa846968200  69293612bb12eba3  s VERIFIED
+3  UNSAT  0.01  0.06  bd2f307f11873a32  e9085d0263699369  s VERIFIED
+4  UNSAT  0.00  0.04  7b280420fb6675a8  ea991809b1d6fb6f  s VERIFIED
+5  UNSAT  0.00  0.06  2a5283abe8b4ea53  02cd6dcb56b5c182  s VERIFIED
+6  UNSAT  0.01  0.06  fde39225b83d9a41  00fb0d1087377b15  s VERIFIED
+7  UNSAT  0.00  0.05  39c1588a6bb7d263  0afc3404c4cc5441  s VERIFIED
+8  UNSAT  0.00  0.05  21af826728db9e2d  efee64065efda999  s VERIFIED
+9  UNSAT  0.00  0.06  046da3947f7554cb  9483f15854ecbb75  s VERIFIED
+10  UNSAT  0.01  0.06  f5d91c5bbe7dc075  03e882af9736dc98  s VERIFIED
+11  UNSAT  0.35  0.60  6b74ca6be2709665  978dc416fef6c21a  s VERIFIED
+THR_2^6: lower bound 12 (h = 1..11 refuted)

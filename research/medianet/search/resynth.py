@@ -143,7 +143,7 @@ def window_io(s, users, win):
 BUDGET = int(os.environ.get("RESYNTH_BUDGET", "200000"))
 
 
-def synth(patterns, allowed, n_out, m, g, budget_conflicts=None):
+def synth(patterns, allowed, n_out, m, g, budget_conflicts=None, rng=None):
     """Multi-output AND/OR circuit with at most g gates over m inputs whose outputs, on each
     input pattern p, form one of the combos in allowed[p] (a set of n_out-bit tuples; with
     observability don't-cares this is larger than the single current combo). Returns ops
@@ -217,6 +217,8 @@ def synth(patterns, allowed, n_out, m, g, budget_conflicts=None):
             if c not in allowed[p]:
                 cl.append([(-Y[j][p] if c[j] else Y[j][p]) for j in range(n_out)])
     with Cadical153(bootstrap_with=cl) as S:
+        if rng is not None:   # random phases: a different solution each call (plateau moves)
+            S.set_phases([v if rng.random() < 0.5 else -v for v in range(1, top[0] + 1)])
         S.conf_budget(budget_conflicts or BUDGET)
         res = S.solve_limited()
         if not res:

@@ -1,0 +1,22 @@
+{
+ "has_revisions": false,
+ "has_hidden": false,
+ "blocks": [
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "엄격한 형식 & 엔티티 한글",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "<CDATA> 그대로",
+   "marks": []
+  }
+ ]
+}

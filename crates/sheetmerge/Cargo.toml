@@ -1,0 +1,34 @@
+[package]
+name = "sheetmerge"
+version = "0.1.0"
+description = "Merge many Excel and CSV files into one table: finds each header row, lines up columns whose names differ (연락처 = 전화번호), leaves out blank and total rows, removes duplicates, and writes an .xlsx that keeps leading zeros and long numbers, or a CSV; CLI and WebAssembly"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/sheetmerge"
+publish = false
+keywords = ["excel", "xlsx", "csv", "merge", "korean"]
+categories = ["command-line-utilities", "text-processing"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let the publish
+# dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+tablediff = { version = "=0.1.0", path = "../tablediff", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+
+[dev-dependencies]
+csvguard = { path = "../csvguard" }
+
+[[bin]]
+name = "sheetmerge"
+path = "src/bin/sheetmerge.rs"

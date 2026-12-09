@@ -48,7 +48,9 @@ hclguard rules                    list the rules
 
 A directory means every `*.tf`, `*.tfvars` and `*.hcl` file below it
 (`.terraform` and `.git` are skipped). Exit status 0 clean, 1 findings, 2
-usage or I/O error.
+usage or I/O error. `lint --json` prints one JSON object per file (JSON Lines):
+`{"input", "ok", "findings": [{"rule": "hclguard/exponent-number", "code": "HG001",
+"severity", "message", "line", "column", "fix"}]}` ([CLI.md](https://github.com/Perdume/proofworks/blob/main/CLI.md)).
 
 ```
 $ hclguard lint tests/bypass/exp.tf
