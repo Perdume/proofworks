@@ -296,6 +296,9 @@ JSON_CASES = [
     ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
     ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
                                                                "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
+    ("vidshrink", ["info", "--json", "{r:apps/vidshrink/tests/fixtures/portrait.mp4}", "{f:" + NASTY + "}"]),
+    ("vidshrink", ["plan", "--json", "--size", "0.02", "{r:apps/vidshrink/tests/fixtures/land.mp4}"]),
+    ("vidshrink", ["check", "--json", "{r:apps/vidshrink/tests/fixtures/land.mp4}", "{f:" + NASTY + "}"]),
     ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
 ]
 
