@@ -7,8 +7,10 @@
 //! `packaging` normalizes them, so a caller can tell a post-release from a
 //! pre-release or a dev release. [`Pep440`]'s `Display` is `str(Version(s))`.
 //! Both are checked against `packaging` in `tests/reference.rs`
-//! (research/round25). Full PEP 440 ordering between two versions is out of
-//! scope; [`Pep440::position`] orders a version against its own release.
+//! (research/round25). [`compare`] is PEP 440 ordering between two versions
+//! (`packaging`'s `_cmpkey`), and [`SpecifierSet`] is `packaging.specifiers`:
+//! `~=`, `==`, `!=`, `<=`, `>=`, `<`, `>`, `===`, `==1.*` wildcards, local
+//! versions and the pre-release rules (research/verdiff, tests/specifiers.rs).
 //!
 //! Grammar (all segments after `release` optional):
 //! ```text
@@ -24,6 +26,27 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 use core::fmt;
+
+mod num;
+pub mod ranges;
+mod specifier;
+
+pub use specifier::{Operator, Specifier, SpecifierError, SpecifierSet, Verdict};
+
+/// Python's `str.isspace()` set, which is what `\s` matches in `packaging`'s
+/// regular expressions and what `str.strip()` removes: ASCII whitespace plus
+/// U+001C..U+001F, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029,
+/// U+202F, U+205F and U+3000.
+pub(crate) fn is_py_space(c: char) -> bool {
+    matches!(c,
+        '\t'..='\r' | '\u{1c}'..='\u{20}' | '\u{85}' | '\u{a0}' | '\u{1680}'
+        | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
+}
+
+/// `s.strip()` in Python.
+pub(crate) fn py_trim(s: &str) -> &str {
+    s.trim_matches(is_py_space)
+}
 
 fn is_sep(b: u8) -> bool {
     b == b'-' || b == b'_' || b == b'.'
@@ -179,8 +202,8 @@ fn local_end(b: &[u8], pos: usize) -> Option<usize> {
 
 /// Accept `s` as a PEP 440 version.
 pub fn accepts(s: &str) -> bool {
-    // ^\s* ... \s*$, case-insensitive, optional leading v.
-    let trimmed = s.trim_matches(|c: char| c.is_ascii_whitespace());
+    // ^\s* ... \s*$ (Python's Unicode \s), case-insensitive, optional leading v.
+    let trimmed = py_trim(s);
     let lowered = trimmed.to_ascii_lowercase();
     let body = lowered.strip_prefix('v').unwrap_or(&lowered);
     let b = body.as_bytes();
@@ -472,7 +495,7 @@ fn norm_local(l: &[u8]) -> String {
 /// assert_eq!(parse("1.0.dev").unwrap().to_string(), "1.0.dev0");
 /// ```
 pub fn parse(s: &str) -> Option<Pep440> {
-    let trimmed = s.trim_matches(|c: char| c.is_ascii_whitespace());
+    let trimmed = py_trim(s);
     let lowered = trimmed.to_ascii_lowercase();
     let body = lowered.strip_prefix('v').unwrap_or(&lowered);
     let b = body.as_bytes();
@@ -510,4 +533,180 @@ pub fn parse(s: &str) -> Option<Pep440> {
         }
     }
     None
+}
+
+// ---------------------------------------------------------------------------
+// Ordering: packaging's `_cmpkey`.
+// ---------------------------------------------------------------------------
+
+/// The local segment of a comparison key. `Inf` sorts above every real local
+/// label; only a range boundary (see [`ranges`]) uses it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum LocalKey<'a> {
+    None,
+    Some(&'a str),
+    Inf,
+}
+
+/// `packaging.version._cmpkey`: `(epoch, release without trailing zeros,
+/// (pre_rank, pre_n, post_rank, post_n, dev_rank, dev_n), local)`.
+/// `post_n: None` is +infinity (a boundary above every post-release).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Key<'a> {
+    pub(crate) epoch: &'a str,
+    pub(crate) release: &'a [String],
+    pub(crate) pre_rank: i8,
+    pub(crate) pre_n: &'a str,
+    pub(crate) post_rank: u8,
+    pub(crate) post_n: Option<&'a str>,
+    pub(crate) dev_rank: u8,
+    pub(crate) dev_n: &'a str,
+    pub(crate) local: LocalKey<'a>,
+}
+
+/// The release without trailing zero components (`1.0.0` → `1`, `0.0` → empty).
+pub(crate) fn trimmed(release: &[String]) -> &[String] {
+    let mut n = release.len();
+    while n > 0 && release[n - 1] == "0" {
+        n -= 1;
+    }
+    &release[..n]
+}
+
+fn cmp_release(a: &[String], b: &[String]) -> Ordering {
+    for (x, y) in a.iter().zip(b) {
+        let c = num::cmp(x, y);
+        if c != Ordering::Equal {
+            return c;
+        }
+    }
+    a.len().cmp(&b.len())
+}
+
+/// PEP 440 local labels: segment by segment, a numeric segment sorts above an
+/// alphanumeric one, numbers compare numerically, strings lexically, and a
+/// shorter label that is a prefix of a longer one sorts first.
+fn cmp_local(a: &str, b: &str) -> Ordering {
+    let (mut ia, mut ib) = (a.split('.'), b.split('.'));
+    loop {
+        match (ia.next(), ib.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(x), Some(y)) => {
+                let xn = x.bytes().all(|c| c.is_ascii_digit());
+                let yn = y.bytes().all(|c| c.is_ascii_digit());
+                let c = match (xn, yn) {
+                    (true, true) => num::cmp(x, y),
+                    (false, false) => x.cmp(y),
+                    (false, true) => Ordering::Less,
+                    (true, false) => Ordering::Greater,
+                };
+                if c != Ordering::Equal {
+                    return c;
+                }
+            }
+        }
+    }
+}
+
+fn cmp_local_key(a: LocalKey<'_>, b: LocalKey<'_>) -> Ordering {
+    fn rank(k: LocalKey<'_>) -> u8 {
+        match k {
+            LocalKey::None => 0,
+            LocalKey::Some(_) => 1,
+            LocalKey::Inf => 2,
+        }
+    }
+    match (a, b) {
+        (LocalKey::Some(x), LocalKey::Some(y)) => cmp_local(x, y),
+        _ => rank(a).cmp(&rank(b)),
+    }
+}
+
+pub(crate) fn cmp_key(a: &Key<'_>, b: &Key<'_>) -> Ordering {
+    num::cmp(a.epoch, b.epoch)
+        .then_with(|| cmp_release(a.release, b.release))
+        .then_with(|| a.pre_rank.cmp(&b.pre_rank))
+        .then_with(|| num::cmp(a.pre_n, b.pre_n))
+        .then_with(|| a.post_rank.cmp(&b.post_rank))
+        .then_with(|| match (a.post_n, b.post_n) {
+            (Some(x), Some(y)) => num::cmp(x, y),
+            (Some(_), None) => Ordering::Less,
+            (None, Some(_)) => Ordering::Greater,
+            (None, None) => Ordering::Equal,
+        })
+        .then_with(|| a.dev_rank.cmp(&b.dev_rank))
+        .then_with(|| num::cmp(a.dev_n, b.dev_n))
+        .then_with(|| cmp_local_key(a.local, b.local))
+}
+
+impl Pep440 {
+    pub(crate) fn key(&self) -> Key<'_> {
+        let (pre_rank, pre_n) = match (&self.pre, &self.post, &self.dev) {
+            (Some((l, n)), _, _) => (
+                match l {
+                    PreLabel::Alpha => 0,
+                    PreLabel::Beta => 1,
+                    PreLabel::Rc => 2,
+                },
+                n.as_str(),
+            ),
+            // A dev release with no pre or post sorts before every a/b/rc.
+            (None, None, Some(_)) => (-1, "0"),
+            (None, _, _) => (3, "0"),
+        };
+        let (post_rank, post_n) = match &self.post {
+            None => (0, Some("0")),
+            Some(n) => (1, Some(n.as_str())),
+        };
+        let (dev_rank, dev_n) = match &self.dev {
+            None => (1, "0"),
+            Some(n) => (0, n.as_str()),
+        };
+        Key {
+            epoch: &self.epoch,
+            release: trimmed(&self.release),
+            pre_rank,
+            pre_n,
+            post_rank,
+            post_n,
+            dev_rank,
+            dev_n,
+            local: match &self.local {
+                None => LocalKey::None,
+                Some(l) => LocalKey::Some(l),
+            },
+        }
+    }
+
+    /// The version without its local label (`packaging`'s `public`).
+    pub fn public(&self) -> Pep440 {
+        Pep440 { local: None, ..self.clone() }
+    }
+
+    /// Epoch and release only (`packaging`'s `base_version`).
+    pub fn base(&self) -> Pep440 {
+        Pep440 { epoch: self.epoch.clone(), release: self.release.clone(), pre: None, post: None, dev: None, local: None }
+    }
+}
+
+/// PEP 440 ordering of two versions, exactly as `packaging.version.Version`
+/// compares them: epoch, then release with trailing zeros ignored
+/// (`1.0.0 == 1`), then `.devN` < `aN` < `bN` < `rcN` < release < `.postN`
+/// (a `.devN` sorts just before what it is attached to), then the local label
+/// (none < any; numeric segments above alphanumeric ones).
+///
+/// ```
+/// use core::cmp::Ordering;
+/// use verdiff::pep440::{compare, parse};
+/// let v = |s| parse(s).unwrap();
+/// assert_eq!(compare(&v("1.0"), &v("1.0.0")), Ordering::Equal);
+/// assert_eq!(compare(&v("1.0.dev1"), &v("1.0a1")), Ordering::Less);
+/// assert_eq!(compare(&v("1.0.post1.dev1"), &v("1.0")), Ordering::Greater);
+/// assert_eq!(compare(&v("1.0+abc"), &v("1.0+1")), Ordering::Less);
+/// assert_eq!(compare(&v("1!0.1"), &v("2.0")), Ordering::Greater);
+/// ```
+pub fn compare(a: &Pep440, b: &Pep440) -> Ordering {
+    cmp_key(&a.key(), &b.key())
 }

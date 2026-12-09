@@ -1,0 +1,7 @@
+# covarr 0.1.0 ca seed=1 start=4 (greedy (4 candidates per row))
+# moves=0 lower_bound=4
+ca 4 2 3 2
+000
+110
+101
+011

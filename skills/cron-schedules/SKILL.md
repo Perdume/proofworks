@@ -91,7 +91,8 @@ $ cronspec prev -d k8s -z America/New_York --from 2026-03-08T12:00:00Z -n 2 '30 
 
 `lint` parses the line as each dialect, compares their runs and walks the clock changes of
 `-z`. Every claim that two schedulers differ comes with a witness: a start time and each
-scheduler's next run from it. Exit status: 0 clean, 1 warnings, 2 a dialect rejects it.
+scheduler's next run from it. Exit status: 0 clean, 1 a warning or a dialect rejects it
+(`--fail-on error` exits 1 only for a rejection), 2 a usage error.
 Lint the expression you were given *and* the one you suggest instead.
 
 ### 4. Report
