@@ -1,0 +1,8 @@
+{
+ "description": "Returns the current server time",
+ "inputSchema": {
+  "additionalProperties": false,
+  "type": "object"
+ },
+ "name": "get_current_time"
+}
