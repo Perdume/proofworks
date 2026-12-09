@@ -1,6 +1,6 @@
 # hangulkit gates. Run from the repository root as `make verify.hangulkit`, or here as `make verify`.
 #
-#   make verify       quick gate (no network; about 30 s on 4 vCPU from a cold build):
+#   make verify       quick gate (no network; about 25 s on 4 vCPU from a cold build):
 #     hygiene         no_std + alloc, forbid(unsafe_code), no `unsafe` in src/ (unsafe lives only in
 #                     the separate hangulkit-ffi export crate; zero external dependencies is checked
 #                     by the root Makefile)

@@ -118,7 +118,7 @@ silla
 
 ## Gates
 
-`make verify.hangulkit` (about 15 s on 4 vCPU, no network):
+`make verify.hangulkit` (about 25 s on 4 vCPU from a cold build, no network):
 
 - es-hangul's own spec calls (965) and the seeded random corpus (9,000 calls over every
   function): identical, or a divergence FINDINGS.md documents and the harness checks
