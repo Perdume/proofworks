@@ -70,6 +70,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | ecfg | PyPI editorconfig 0.17.1 + editorconfig-core-test@895b3a6 | `tests/corpus.rs` |
 | floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C17 `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | fnv | Go `hash/fnv` | `tests/corpus.rs` |
+| ghaflow | github.com workflow runs (recorded once; re-run by hand, research/ghaflow/README.md) | `research/ghaflow/oracle/{cases.json,workflows/*.yml,observed.json}` re-derived from `cases.py` and the stored API answers in `raw/` |
 | hexguard | Go `encoding/hex`, Python `bytes.fromhex`, Node `Buffer` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | httpdate | Go `net/http` | `tests/corpus.rs` |
 | imgref | Go distribution/reference v0.6.0, containerd v1.7.36, go-containerregistry v0.22.1 | `golden.tsv`, `tests/golden.rs` |
