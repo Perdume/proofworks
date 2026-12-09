@@ -212,6 +212,7 @@ fn portable_writer() {
         Hazard::RewritesEveryUrl,
         Hazard::ShadowedInsteadOf,
         Hazard::CredentialGlob,
+        Hazard::BadAlias,
     ];
     let mut seen = HashSet::new();
     let mut stream = Vec::new();
