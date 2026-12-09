@@ -3,6 +3,7 @@ H01-r1112.tar	H01	witness	7+8 | p ; error: g+o+r+i
 H02-x7776.tar	H02	witness	g+p+o+i | 7+8 ; error: r
 H03-base256-2p53.tar	H03	witness	p+o+r | g+i | 7 | 8
 H03-checksum-8-digits.tar	H03	witness	g+p+o+r+i | 7+8
+H03-size-space-after-nul.tar	H03	witness	g+p+o+r+7+i ; error: 8
 H03-x8025.tar	H03	witness	g+p+o+7+8+i ; error: r
 H04-r7639.tar	H04	witness	g+p+o+r+i | 7+8
 H05-r10707.tar	H05	witness	g+p+o+8+i | r+7

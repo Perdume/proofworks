@@ -149,7 +149,8 @@ rules! {
     /// then only NUL/space), positive base-256 below 2^53 where GNU allows
     /// it, or all-NUL where real writers leave it empty (uid, gid, mtime,
     /// devmajor, devminor); or the checksum field fills all eight bytes
-    /// without a NUL or space terminator. Parsers disagree on leading NULs,
+    /// without a NUL or space terminator; or the size field has a space after
+    /// its NUL terminator (node-tar 8 fails the archive). Parsers disagree on leading NULs,
     /// garbage after the terminator, `+` signs and on which high bit marks
     /// base-256; node-tar reads numbers as JavaScript doubles and drops a
     /// member whose base-256 value is 2^53 or more, and reads the checksum

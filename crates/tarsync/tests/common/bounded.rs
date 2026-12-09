@@ -236,7 +236,7 @@ fn types(i: u64) -> Vec<u8> {
 
 /// (offset, width) of mode, uid, gid, size, mtime, devmajor, devminor.
 const NUM_FIELDS: [(usize, usize); 7] = [(100, 8), (108, 8), (116, 8), (124, 12), (136, 12), (329, 8), (337, 8)];
-pub const NUM_ENCODINGS: usize = 20;
+pub const NUM_ENCODINGS: usize = 21;
 
 const MODE_V: [u64; 16] = [
     0o644, 0, 0o755, 0o4755, 0o7777, 0o10644, 0o20644, 0o40755, 0o60644, 0o100644, 0o120777, 0o140644, 0o170000,
@@ -362,7 +362,9 @@ pub fn encode(e: usize, v: u64, w: usize) -> Vec<u8> {
             fit(cat(&[&d, b"\0"]), w)
         }
         18 => fit(cat(&[b" \0", &zp(w - 3), b"\0"]), w),
-        _ => fit(cat(&[b"\t", &oct, b"\0"]), w),
+        19 => fit(cat(&[b"\t", &oct, b"\0"]), w),
+        // digits, NUL, space (the GNU checksum layout), in any field
+        _ => fit(cat(&[&zp(w - 2), b"\0 "]), w),
     }
 }
 

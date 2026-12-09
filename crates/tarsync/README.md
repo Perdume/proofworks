@@ -57,9 +57,9 @@ How far that is checked:
   part of `make verify`, about 2 s). `tests/models/` holds an executable model
   of each reader, transcribed from its source: GNU tar 1.35 (the Ubuntu 24.04
   build, `1.35+dfsg-3ubuntu0.4`), CPython 3.13 `tarfile`, Go 1.24.7
-  `archive/tar`, tar-rs 0.4.46, node-tar 7.5.24 and 8.1.5. B holds 181,670
+  `archive/tar`, tar-rs 0.4.46, node-tar 7.5.24 and 8.1.5. B holds 183,014
   archives, the union of 22 full products (`tests/common/bounded.rs`):
-  every typeflag byte under 8 magics; 20 encodings of 16 boundary values in
+  every typeflag byte under 8 magics; 21 encodings of 16 boundary values in
   each numeric field; 96 checksum forms; names, link targets and prefixes;
   40 pax keys x 32 values on every member type; every pair of 12 pax keys
   x 8 values; 32 pax record syntaxes; every chain of up to three extension
@@ -69,19 +69,19 @@ How far that is checked:
   data around block boundaries, extension and member headers under
   different magics, link targets from the header field, pax `linkpath`
   and `K`; end-of-archive layouts; record padding. For
-  every one of the 41,681 archives of B that tarsync accepts, all six models list exactly
+  every one of the 42,517 archives of B that tarsync accepts, all six models list exactly
   tarsync's members.
 - **The models are held to the real readers.** They reproduce all 185,610
   recorded verdicts of the six real readers on the 30,935-archive soundness
   record (`tests/models_fidelity.rs`, in `make verify`), and `make
-  verify-full` runs the six real readers over all 41,681 accepted archives
+  verify-full` runs the six real readers over all 42,517 accepted archives
   of B and requires the same listing as tarsync and as each model
-  (`research/tarsync/bounded.py`, 250,086 reader runs, 0 differences).
+  (`research/tarsync/bounded.py`, 255,102 reader runs, 0 differences).
 - **Random archives checked against the models.** The models run about
   45,000 archives a second, so the random generator behind the soundness
   record is also checked against them at a scale the real readers cannot
-  reach: 10,000,000 archives on seeds never recorded (`make model-fresh
-  MODEL_FRESH_N=10000000`), 4,151,902 accepted, 0 read differently. A
+  reach: 30,000,000 archives on seeds never recorded (`make model-fresh
+  MODEL_FRESH_N=30000000`), 12,452,639 accepted, 0 read differently. A
   100,000-seed slice runs in `make verify`.
 - **Outside B** the claim rests on the differential runs below and on the
   rules being conservative where no split was found. It is a statement
@@ -89,7 +89,7 @@ How far that is checked:
   these do not.
 
 The bounded and random model checks found accepted archives that the
-readers read differently, in eight constructions the recorded random runs
+readers read differently, in nine constructions the recorded random runs
 had never produced: a uid or gid above 2^32-1, a base-256 value from 2^53,
 a pax key that starts with a blank, a checksum of eight digits with no
 terminator, a v7 first header that starts with a compression signature, a
@@ -98,8 +98,10 @@ name (or an `L`/`K` header with a link name), which node-tar 7 drops along
 with the path it carries, and a link whose header link field is empty while
 a pax `linkpath` or `K` gives the target, which node-tar 7 drops while
 handing its long name and target to the next member (one archive in the
-first 10,000,000 random seeds). S06, M09 and stricter H03, X01, X10, M01,
-M05 and M06 close them. The eight-digit checksum also occurs in two real
+first 10,000,000 random seeds), and a size field with a space after its
+NUL terminator, which node-tar 8 rejects as an invalid size (one archive
+in the next 20,000,000). S06, M09 and stricter H03, X01, X10, M01, M05 and
+M06 close them. The eight-digit checksum also occurs in two real
 Debian archives that node-tar lists as empty; tarsync accepted both before
 and rejects them now ([corpus/real/REJECTED.md](corpus/real/REJECTED.md)).
 
@@ -147,9 +149,9 @@ truncation at a member boundary.
 
 | check | result |
 |---|---|
-| bounded model check: all 181,670 archives of B against the six reader models | 41,681 accepted, 0 read differently by any model |
-| the same 41,681 accepted archives through the six real readers (`make verify-full`) | 0 read differently by any reader; every model matches its reader |
-| random model check: 10,000,000 generated archives on new seeds against the six reader models | 4,151,902 accepted, 0 read differently by any model |
+| bounded model check: all 183,014 archives of B against the six reader models | 42,517 accepted, 0 read differently by any model |
+| the same 42,517 accepted archives through the six real readers (`make verify-full`) | 0 read differently by any reader; every model matches its reader |
+| random model check: 30,000,000 generated archives on new seeds against the six reader models | 12,452,639 accepted, 0 read differently by any model |
 | model fidelity: the six models on the 30,935-archive soundness record | 185,610 of 185,610 recorded reader verdicts reproduced |
 | soundness: generated archives (10,935 bounded-exhaustive + 20,000 random) run through all six readers | 8,717 accepted, 0 accepted archives read differently by any reader; all 18,432 reader splits rejected |
 | soundness on seeds never recorded (`make fresh FRESH_N=100000 FRESH_SEED=2000000`) | 41,743 of 100,000 accepted, 0 read differently by any reader |
