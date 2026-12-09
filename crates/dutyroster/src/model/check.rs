@@ -1,20 +1,29 @@
-//! The rule checker: reads a roster cell by cell, with no encoding in between. It is the
-//! judge of every roster the product shows: the solver's answer and a hand-edited one.
+//! The judge of every roster the product shows, the solver's answer or one edited by hand:
+//! `rostermodel::check` reads the cells directly (no encoding in between) and explains each
+//! violation in plain Korean. This module adds what the page needs to mark it: which page
+//! rule it breaks and which cells it covers.
 //!
 //! Every violation counts in units (one missing person, one bad sequence, one day over a
-//! limit), and a soft violation costs `units * weight`. The encoder charges exactly the
-//! same units, so a solver's cost equals [`Check::cost`] (tests compare the two, and with
-//! brute force on small models).
+//! limit), and a soft violation costs `units * weight`. The engine's encoding charges the
+//! same units, so a solver's cost equals [`Check::cost`].
 
-use super::{Model, Roster, Rule};
+use std::collections::HashMap;
+
+use rostermodel::{Kind, Mask};
+
+use super::engine::{Engine, to_engine, to_engine_roster};
+use super::{Model, Roster};
 
 /// One broken rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Violation {
-    /// Which rule: `cover_min`, `cover_max`, `skill`, `forbid`, `night_row`,
+    /// Which page rule: `cover_min`, `cover_max`, `skill`, `forbid`, `night_row`,
     /// `off_after_night`, `work_row`, `off_count`, `night_count`, `request`, `pin`,
     /// `cannot`, `fair_nights`, `fair_weekends`, `fair_holidays`.
     pub rule: &'static str,
+    /// The engine's kind of violation (`short`, `over`, `forbid`, `run`, `rest`,
+    /// `too_few`, `too_many`, `request`, `cannot`).
+    pub kind: &'static str,
     /// The person, for per-person rules.
     pub who: Option<usize>,
     /// First day of this month involved (0-based), for day rules.
@@ -23,20 +32,16 @@ pub struct Violation {
     pub span: usize,
     /// Days of the previous month at the start of the sequence.
     pub prev: usize,
-    /// The shift involved (cover, skill, request, pin, cannot), or the pattern index (forbid).
-    pub code: Option<usize>,
-    /// Units: people short or over, windows, days out of range.
+    /// Units: people short or over, occurrences, days out of range.
     pub how_much: usize,
-    /// What the roster has (a count), for counting rules.
-    pub actual: usize,
-    /// The limit it was measured against.
-    pub limit: usize,
-    /// The minimum grade (skill).
-    pub grade: Option<usize>,
     /// A hard rule (must hold).
     pub hard: bool,
-    /// Cost of one unit (soft rules).
+    /// Cost of one unit (soft rules; 0 for hard ones).
     pub weight: u64,
+    /// `weight * how_much`.
+    pub cost: u64,
+    /// The engine's explanation, e.g. "5일 D: 1명 부족 (필요 5명, 배정 4명)".
+    pub text: String,
 }
 
 /// Result of [`check`].
@@ -62,316 +67,109 @@ impl Check {
     }
 }
 
-struct Ctx<'a> {
-    m: &'a Model,
-    r: &'a Roster,
-    out: Check,
+/// Shift of person `p` on day `t` (negative: the previous month, `None` before it).
+fn at(em: &rostermodel::Model, r: &rostermodel::Roster, p: usize, t: i64) -> Option<usize> {
+    if t >= 0 {
+        return (t < em.days as i64).then(|| r.get(p, t as u32));
+    }
+    let h = &em.people[p].history;
+    let i = h.len() as i64 + t;
+    (i >= 0).then(|| h[i as usize] as usize)
 }
 
-impl Ctx<'_> {
-    /// The code of person `p` on day `t` (negative: previous month).
-    fn code(&self, p: usize, t: i64) -> Option<usize> {
-        if t >= 0 {
-            self.r.cells[p].get(t as usize).copied()
-        } else {
-            let prev = &self.m.people[p].prev;
-            let i = prev.len() as i64 + t;
-            if i >= 0 { Some(prev[i as usize]) } else { None }
-        }
-    }
+fn is_in(em: &rostermodel::Model, r: &rostermodel::Roster, p: usize, t: i64, mask: Mask) -> bool {
+    at(em, r, p, t).is_some_and(|s| mask >> s & 1 == 1)
+}
 
-    fn night(&self, p: usize, t: i64) -> bool {
-        self.code(p, t).is_some_and(|c| self.m.is_night(c))
-    }
-
-    fn off(&self, p: usize, t: i64) -> bool {
-        self.code(p, t) == Some(self.m.off())
-    }
-
-    fn push(&mut self, v: Violation) {
-        if v.hard {
-            self.out.hard_units += v.how_much;
-        } else {
-            self.out.cost += v.weight * v.how_much as u64;
-        }
-        self.out.violations.push(v);
-    }
-
-    fn base(rule: &'static str, r: Rule) -> Violation {
-        Violation {
-            rule,
-            who: None,
-            day: None,
-            span: 0,
-            prev: 0,
-            code: None,
-            how_much: 0,
-            actual: 0,
-            limit: 0,
-            grade: None,
-            hard: r.hard,
-            weight: r.weight,
-        }
-    }
-
-    /// A count against `[lo, hi]`, each bound with its own rule.
-    fn count(
-        &mut self,
-        rule: (&'static str, &'static str),
-        c: usize,
-        lo: Option<(usize, Rule)>,
-        hi: Option<(usize, Rule)>,
-        mk: impl Fn(Violation) -> Violation,
-    ) {
-        if let Some((lo, r)) = lo
-            && c < lo
-        {
-            let v = mk(Violation { how_much: lo - c, actual: c, limit: lo, ..Ctx::base(rule.0, r) });
-            self.push(v);
-        }
-        if let Some((hi, r)) = hi
-            && c > hi
-        {
-            let v = mk(Violation { how_much: c - hi, actual: c, limit: hi, ..Ctx::base(rule.1, r) });
-            self.push(v);
-        }
-    }
-
-    /// Runs where `pred` holds longer than `k` days: one unit per window of `k + 1` days
-    /// that ends in this month.
-    fn runs(&mut self, rule: &'static str, r: Rule, k: usize, pred: impl Fn(&Self, usize, i64) -> bool) {
-        let m = self.m;
-        for p in 0..m.people.len() {
-            let first = -(m.people[p].prev.len() as i64);
-            let mut t = first;
-            while t < m.days as i64 {
-                if !pred(self, p, t) {
-                    t += 1;
-                    continue;
-                }
-                let a = t;
-                while t < m.days as i64 && pred(self, p, t) {
-                    t += 1;
-                }
-                let b = t - 1; // run [a, b]
-                let lo_end = (a + k as i64).max(0);
-                if b >= lo_end {
-                    let units = (b - lo_end + 1) as usize;
-                    let v = Violation {
-                        who: Some(p),
-                        day: Some(a.max(0) as usize),
-                        span: (b - a + 1) as usize,
-                        prev: (-a).max(0) as usize,
-                        how_much: units,
-                        actual: (b - a + 1) as usize,
-                        limit: k,
-                        ..Ctx::base(rule, r)
-                    };
-                    self.push(v);
-                }
+/// Where a violation shows on the roster: (first day of this month, days spanned, days of
+/// the previous month among them).
+fn place(
+    e: &Engine,
+    r: &rostermodel::Roster,
+    v: &rostermodel::Violation,
+    seen: &mut HashMap<(usize, usize), usize>,
+) -> (Option<usize>, usize, usize) {
+    let em = &e.model;
+    let day0 = v.day.map(|d| d as usize - 1);
+    let (Some(i), Some(p), Some(d)) = (v.rule, v.who, day0) else {
+        return (day0, usize::from(day0.is_some()), 0);
+    };
+    let d = d as i64;
+    let known = -(em.people[p].history.len() as i64);
+    match &em.rules[i].kind {
+        Kind::Forbid { pattern } => {
+            let len = pattern.len() as i64;
+            if d > 0 {
+                return (Some(d as usize), len as usize, 0);
             }
+            // Several occurrences may start before this month and show on day 1: the
+            // engine lists them by start, so take them in that order.
+            let starts: Vec<i64> = (known..=0)
+                .filter(|&t| t + len > 0 && (0..len).all(|k| is_in(em, r, p, t + k, pattern[k as usize])))
+                .collect();
+            let k = seen.entry((i, p)).or_insert(0);
+            let t = starts.get(*k).copied().unwrap_or(0);
+            *k += 1;
+            (Some(0), len as usize, (-t) as usize)
         }
+        Kind::MaxRun { shifts, .. } => {
+            let (mut a, mut b) = (d, d);
+            while a > known && is_in(em, r, p, a - 1, *shifts) {
+                a -= 1;
+            }
+            while b + 1 < em.days as i64 && is_in(em, r, p, b + 1, *shifts) {
+                b += 1;
+            }
+            (Some(a.max(0) as usize), (b - a + 1) as usize, (-a).max(0) as usize)
+        }
+        Kind::RestAfter { shifts, rest, rest_days } => {
+            // From the first day that should have been rest to the last one.
+            let mut end = d - 1;
+            while end >= known && !is_in(em, r, p, end, *shifts) {
+                end -= 1;
+            }
+            let last = (d..=(end + *rest_days as i64).min(em.days as i64 - 1))
+                .rfind(|&t| !is_in(em, r, p, t, *rest))
+                .unwrap_or(d);
+            (Some(d as usize), (last - d + 1) as usize, 0)
+        }
+        _ => (Some(d as usize), 1, 0),
     }
 }
 
 /// Checks every rule of `m` on roster `r` (which must have one row per person and one
 /// cell per day, as [`super::roster_from_json`] guarantees).
 pub fn check(m: &Model, r: &Roster) -> Check {
-    let mut cx = Ctx { m, r, out: Check::default() };
-    let rules = &m.rules;
-    let n = m.people.len();
-    let off = m.off();
-
-    // Cells fixed by hand and shifts people cannot work: always hard.
-    for pin in &m.pins {
-        if r.cells[pin.who][pin.day] != pin.code {
-            let v = Violation {
-                who: Some(pin.who),
-                day: Some(pin.day),
-                span: 1,
-                code: Some(pin.code),
-                how_much: 1,
-                ..Ctx::base("pin", Rule::hard(0))
-            };
-            cx.push(v);
-        }
-    }
-    for p in 0..n {
-        for d in 0..m.days {
-            let c = r.cells[p][d];
-            if c != off && m.people[p].cannot.contains(&c) {
-                let v = Violation {
-                    who: Some(p),
-                    day: Some(d),
-                    span: 1,
-                    code: Some(c),
-                    how_much: 1,
-                    ..Ctx::base("cannot", Rule::hard(0))
-                };
-                cx.push(v);
+    let e = to_engine(m, None);
+    let er = to_engine_roster(m, r);
+    let report = rostermodel::check(&e.model, &er).expect("a model read by model_from_json is valid for the engine");
+    let mut seen = HashMap::new();
+    let violations = report
+        .violations
+        .iter()
+        .map(|v| {
+            let (day, span, prev) = place(&e, &er, v, &mut seen);
+            let rule = v.rule.map_or("cannot", |i| e.keys[i]);
+            let weight = v.rule.and_then(|i| e.model.rules[i].weight).filter(|_| !v.hard).unwrap_or(0);
+            Violation {
+                rule,
+                kind: v.kind.as_str(),
+                who: v.who,
+                day,
+                span,
+                prev,
+                how_much: v.how_much as usize,
+                hard: v.hard,
+                weight,
+                cost: v.cost,
+                text: v.message.clone(),
             }
-        }
-    }
-
-    // Headcounts.
-    for d in 0..m.days {
-        for s in 0..m.shifts.len() {
-            let c = (0..n).filter(|&p| r.cells[p][d] == s).count();
-            let cov = m.cover[d][s];
-            let lo = rules.cover_min.on.then_some((cov.min, rules.cover_min));
-            let hi = if rules.cover_max.on { cov.max.map(|x| (x, rules.cover_max)) } else { None };
-            cx.count(("cover_min", "cover_max"), c, lo, hi, |v| Violation {
-                day: Some(d),
-                span: 1,
-                code: Some(s),
-                ..v
-            });
-        }
-        if rules.skill.on {
-            for k in &m.skill {
-                let c = (0..n).filter(|&p| r.cells[p][d] == k.shift && m.people[p].grade >= k.grade).count();
-                let grade = k.grade;
-                cx.count(("skill", "skill"), c, Some((k.min, rules.skill)), None, |v| Violation {
-                    day: Some(d),
-                    span: 1,
-                    code: Some(k.shift),
-                    grade: Some(grade),
-                    ..v
-                });
-            }
-        }
-    }
-
-    // Forbidden sequences.
-    if rules.forbid.on {
-        for (pi, pat) in rules.patterns.iter().enumerate() {
-            let l = pat.len() as i64;
-            for p in 0..n {
-                let first = -(m.people[p].prev.len() as i64);
-                for t in first..=(m.days as i64 - l) {
-                    if t + l - 1 < 0 {
-                        continue;
-                    }
-                    if (0..l).all(|i| cx.code(p, t + i) == Some(pat[i as usize])) {
-                        let v = Violation {
-                            who: Some(p),
-                            day: Some(t.max(0) as usize),
-                            span: l as usize,
-                            prev: (-t).max(0) as usize,
-                            code: Some(pi),
-                            how_much: 1,
-                            ..Ctx::base("forbid", rules.forbid)
-                        };
-                        cx.push(v);
-                    }
-                }
-            }
-        }
-    }
-
-    // Runs.
-    if rules.night_row.on {
-        cx.runs("night_row", rules.night_row, rules.night_row_max, |c, p, t| c.night(p, t));
-    }
-    if rules.work_row.on {
-        cx.runs("work_row", rules.work_row, rules.work_row_max, |c, p, t| c.code(p, t).is_some_and(|x| x != off));
-    }
-    if rules.off_after_night.on {
-        let k = rules.off_after_night_days as i64;
-        for p in 0..n {
-            let first = -(m.people[p].prev.len() as i64);
-            for t in first..=(m.days as i64 - 2) {
-                if !(cx.night(p, t) && !cx.night(p, t + 1)) {
-                    continue;
-                }
-                for j in 1..=k {
-                    let u = t + j;
-                    if u < 0 || u >= m.days as i64 || cx.off(p, u) {
-                        continue;
-                    }
-                    let v = Violation {
-                        who: Some(p),
-                        day: Some(u as usize),
-                        span: 1,
-                        code: cx.code(p, u),
-                        how_much: 1,
-                        actual: j as usize,
-                        limit: k as usize,
-                        ..Ctx::base("off_after_night", rules.off_after_night)
-                    };
-                    cx.push(v);
-                }
-            }
-        }
-    }
-
-    // Monthly counts per person.
-    for p in 0..n {
-        let row = &r.cells[p];
-        if rules.off_count.on {
-            let c = row.iter().filter(|&&x| x == off).count();
-            let (lo, hi) = m.off_range(p);
-            cx.count(("off_count", "off_count"), c, Some((lo, rules.off_count)), Some((hi, rules.off_count)), |v| {
-                Violation { who: Some(p), ..v }
-            });
-        }
-        if rules.night_count.on {
-            let c = row.iter().filter(|&&x| m.is_night(x)).count();
-            cx.count(("night_count", "night_count"), c, None, Some((m.night_limit(p), rules.night_count)), |v| {
-                Violation { who: Some(p), ..v }
-            });
-        }
-    }
-
-    // Requests.
-    for q in &m.requests {
-        if !q.hard && !rules.requests.on {
-            continue;
-        }
-        if r.cells[q.who][q.day] != q.code {
-            let rule = if q.hard { Rule::hard(rules.requests.weight) } else { rules.requests };
-            let v = Violation {
-                who: Some(q.who),
-                day: Some(q.day),
-                span: 1,
-                code: Some(q.code),
-                how_much: 1,
-                ..Ctx::base("request", rule)
-            };
-            cx.push(v);
-        }
-    }
-
-    // Fairness.
-    let bands = m.fair_bands();
-    let fair: [(&'static str, Rule); 3] = [
-        ("fair_nights", rules.fair_nights),
-        ("fair_weekends", rules.fair_weekends),
-        ("fair_holidays", rules.fair_holidays),
-    ];
-    for (i, &(name, rule)) in fair.iter().enumerate() {
-        if !rule.on {
-            continue;
-        }
-        let (lo, hi) = bands[i];
-        for p in 0..n {
-            let c = match i {
-                0 => {
-                    if !m.can_nights(p) {
-                        continue;
-                    }
-                    r.cells[p].iter().filter(|&&x| m.is_night(x)).count()
-                }
-                1 => (0..m.days).filter(|&d| m.is_weekend(d) && r.cells[p][d] != off).count(),
-                _ => (0..m.days).filter(|&d| m.is_holiday(d) && r.cells[p][d] != off).count(),
-            };
-            cx.count((name, name), c, Some((lo, rule)), Some((hi, rule)), |v| Violation { who: Some(p), ..v });
-        }
-    }
-    cx.out
+        })
+        .collect();
+    Check { violations, cost: report.cost, hard_units: report.hard as usize }
 }
 
-/// The violations of `r`, rule by rule (the contract's `explain`; wording is the product's).
+/// The violations of `r`, rule by rule.
 pub fn explain(m: &Model, r: &Roster) -> Vec<Violation> {
     check(m, r).violations
 }

@@ -1,13 +1,14 @@
 //! dutyroster: next month's shift roster for a ward (or a security team, a care home, an
 //! on-call rota), made on this computer.
 //!
-//! [`model`] holds the rules (people, shifts, headcounts, forbidden sequences, requests,
-//! fairness) and turns them into weighted MaxSAT; [`solve`] runs `satkit` with a time
-//! limit and always returns a roster when one exists: if staff are short, the shortfalls
-//! are listed; if hard rules contradict each other, the roster that breaks them least is
-//! returned with the conflict named. Every roster shown, the solver's or a hand-edited one,
-//! is judged by [`model::check`], which reads the cells directly. [`describe`] words each
-//! violation for people, [`stats`] counts nights, weekends and days off per person, and
+//! [`model`] holds the page's settings (people, shifts, headcounts, forbidden sequences,
+//! requests, fairness) and hands them to the `rostermodel` engine, which writes the
+//! weighted MaxSAT; [`solve`] runs `satkit` on it with a time limit and always returns a
+//! roster when one exists: if staff are short, the shortfalls are listed; if hard rules
+//! contradict each other, the roster that breaks them least is returned with the conflict
+//! named. Every roster shown, the solver's or a hand-edited one, is judged by
+//! [`model::check`] (the engine's checker, which reads the cells directly and words each
+//! violation in Korean), [`stats`] counts nights, weekends and days off per person, and
 //! [`xlsx`] writes the printable workbook (`ooxml` + `zipkit`).
 //!
 //! The [`wasm`] module exports the same operations to the offline web page.
@@ -19,7 +20,7 @@ pub mod wasm;
 
 use std::fmt::Write as _;
 
-use model::{Check, EncodeOptions, Model, Roster, Violation, check, decode, encode_with};
+use model::{Check, EncodeOptions, Model, Roster, check, decode, encode_with};
 use ooxml::{Fill, Look, SheetOptions, Value, WorkbookWriter};
 use satkit::maxsat::{self, Hooks, Options, Outcome};
 
@@ -136,7 +137,8 @@ pub fn pin_problems(m: &Model) -> Vec<String> {
 
 /// Solves `m`. `now` returns milliseconds; `progress` gets each better roster with its
 /// cost. Fixed cells must pass [`pin_problems`] first (otherwise no roster exists and the
-/// answer is [`Status::NotFound`]).
+/// answer is [`Status::NotFound`]). Fails only when the model is too large for the
+/// engine's encoding (the message says so in Korean).
 ///
 /// Three phases share the time limit:
 /// 1. MaxSAT (linear search) on the whole month with hard rules hard, until it proves the
@@ -153,13 +155,13 @@ pub fn solve(
     opts: &SolveOptions,
     now: &mut dyn FnMut() -> f64,
     progress: &mut dyn FnMut(u64, &Roster),
-) -> Solved {
+) -> Result<Solved, String> {
     let t0 = now();
     let limit_ms = opts.seconds.max(0.1) * 1000.0;
     let cap = capacity(m);
-    let (strict, dec) = encode_with(m, &EncodeOptions::default());
+    let (strict, dec) = encode_with(m, &EncodeOptions::default())?;
     let size = (strict.num_vars(), strict.hard.len(), strict.soft.len());
-    let big = strict.total_weight().saturating_add(1);
+    let big = strict.total_weight().saturating_add(1).min(rostermodel::model::MAX_WEIGHT);
     let mut improvements = 0usize;
     let budget = opts.polls;
     let mso = Options { algorithm: opts.algorithm, ..Options::default() };
@@ -209,7 +211,7 @@ pub fn solve(
         Outcome::Optimum => {
             let r = decode(&dec, &r1.model);
             debug_assert_eq!(r1.cost, Some(check(m, &r).cost), "solver cost differs from the checker's");
-            return finish(Status::Optimal, r, r1.cost, r1.lower_bound, improvements, now() - t0);
+            return Ok(finish(Status::Optimal, r, r1.cost, r1.lower_bound, improvements, now() - t0));
         }
         Outcome::Feasible => {
             // Phase 2.
@@ -241,7 +243,9 @@ pub fn solve(
                         }
                     }
                 }
-                let (w, sdec) = encode_with(&sub, &EncodeOptions::default());
+                // A step the engine cannot encode is skipped (it cannot happen for a model
+                // that encoded whole: fixing cells only adds unit rules).
+                let Ok((w, sdec)) = encode_with(&sub, &EncodeOptions::default()) else { continue };
                 let mut sp = 0u64;
                 let deadline = t0 + limit_ms;
                 let step_cap = (0.25 * limit_ms).clamp(300.0, 3000.0);
@@ -278,14 +282,14 @@ pub fn solve(
                 }
             }
             let status = if best_cost <= lb { Status::Optimal } else { Status::Best };
-            return finish(status, best, Some(best_cost), lb.min(best_cost), improvements, now() - t0);
+            return Ok(finish(status, best, Some(best_cost), lb.min(best_cost), improvements, now() - t0));
         }
         Outcome::HardUnsat | Outcome::Unknown => {}
     }
 
     // Phase 3.
     let hard_unsat = r1.outcome == Outcome::HardUnsat;
-    let (relaxed, dec2) = encode_with(m, &EncodeOptions { relax: Some(big) });
+    let (relaxed, dec2) = encode_with(m, &EncodeOptions { relax: Some(big) })?;
     debug_assert_eq!(dec, dec2);
     let t1 = now();
     let mut polls = 0u64;
@@ -304,7 +308,7 @@ pub fn solve(
         maxsat::solve(&relaxed, &mso, &mut Hooks { terminate: Some(&mut stop), improved: Some(&mut imp) })
     };
     let el = now() - t0;
-    match r2.outcome {
+    Ok(match r2.outcome {
         Outcome::Optimum | Outcome::Feasible => {
             let roster = decode(&dec, &r2.model);
             let c = check(m, &roster);
@@ -329,7 +333,7 @@ pub fn solve(
             elapsed_ms: el,
             improvements,
         },
-    }
+    })
 }
 
 /// xorshift64* (deterministic neighbourhoods, the same in the page and the CLI).
@@ -403,91 +407,6 @@ pub fn day_label(m: &Model, d: usize) -> String {
     let (_, mo, dd) = m.date(d);
     let w = WEEKDAYS[m.weekday(d)];
     if m.start.2 == 1 && mo == m.start.1 { format!("{dd}일({w})") } else { format!("{mo}/{dd}({w})") }
-}
-
-fn day_short(m: &Model, d: usize) -> String {
-    let (_, mo, dd) = m.date(d);
-    if m.start.2 == 1 && mo == m.start.1 { format!("{dd}일") } else { format!("{mo}/{dd}") }
-}
-
-/// One violation in plain Korean.
-pub fn describe(m: &Model, v: &Violation) -> String {
-    let who = v.who.map_or("", |p| m.people[p].name.as_str());
-    let day = v.day.map(|d| day_label(m, d)).unwrap_or_default();
-    let code = |c: usize| m.code_name(c).to_string();
-    let span_days = |v: &Violation| -> String {
-        let d0 = v.day.unwrap_or(0);
-        let in_month = v.span - v.prev;
-        let last = d0 + in_month.saturating_sub(1);
-        let from = if v.prev > 0 { String::from("지난달부터 ") } else { String::new() };
-        if in_month <= 1 {
-            format!("{from}{}", day_short(m, d0))
-        } else {
-            format!("{from}{}~{}", day_short(m, d0), day_short(m, last))
-        }
-    };
-    match v.rule {
-        "cover_min" => format!(
-            "{day} {} {}명 부족 (필요 {}명, 배정 {}명)",
-            code(v.code.unwrap_or(0)),
-            v.how_much,
-            v.limit,
-            v.actual
-        ),
-        "cover_max" => format!(
-            "{day} {} {}명 많음 (최대 {}명, 배정 {}명)",
-            code(v.code.unwrap_or(0)),
-            v.how_much,
-            v.limit,
-            v.actual
-        ),
-        "skill" => format!(
-            "{day} {}에 '{}' 이상 {}명 부족 (필요 {}명)",
-            code(v.code.unwrap_or(0)),
-            m.grades.get(v.grade.unwrap_or(0)).map_or("", String::as_str),
-            v.how_much,
-            v.limit
-        ),
-        "forbid" => {
-            let pat = &m.rules.patterns[v.code.unwrap_or(0)];
-            let seq: Vec<String> = pat.iter().map(|&c| code(c)).collect();
-            format!("{who}: {} {} 순서 (하지 않기로 한 순서)", span_days(v), seq.join("→"))
-        }
-        "night_row" => format!("{who}: {} 밤 근무 {}일 연속 (최대 {}일)", span_days(v), v.actual, v.limit),
-        "work_row" => format!("{who}: {} {}일 연속 근무 (최대 {}일)", span_days(v), v.actual, v.limit),
-        "off_after_night" => format!(
-            "{who}: 밤 근무 뒤 {}일은 쉬어야 하는데 {day}에 {} 근무",
-            v.limit,
-            v.code.map(code).unwrap_or_default()
-        ),
-        "off_count" => {
-            let (lo, hi) = m.off_range(v.who.unwrap_or(0));
-            format!("{who}: 휴무 {}일 (정한 범위 {lo}~{hi}일)", v.actual)
-        }
-        "night_count" => format!("{who}: 밤 근무 {}번 (최대 {}번)", v.actual, v.limit),
-        "request" => {
-            let kind = if v.hard { "꼭 지킬 요청" } else { "요청" };
-            format!("{who}: {day} {} {kind}이 반영되지 않음", v.code.map(code).unwrap_or_default())
-        }
-        "pin" => format!("{who}: {day} 고정한 '{}'가 바뀜", v.code.map(code).unwrap_or_default()),
-        "cannot" => format!("{who}: {day} '{}'는 할 수 없는 근무", v.code.map(code).unwrap_or_default()),
-        "fair_nights" | "fair_weekends" | "fair_holidays" => {
-            let what = match v.rule {
-                "fair_nights" => "밤 근무",
-                "fair_weekends" => "주말 근무",
-                _ => "공휴일 근무",
-            };
-            let [n, w, h] = m.fair_bands();
-            let (lo, hi) = match v.rule {
-                "fair_nights" => n,
-                "fair_weekends" => w,
-                _ => h,
-            };
-            let band = if lo == hi { format!("{lo}번") } else { format!("{lo}~{hi}번") };
-            format!("{who}: {what} {}번 (고르게 나누면 {band})", v.actual)
-        }
-        other => format!("{who} {day} {other}"),
-    }
 }
 
 /// Counts per person: one entry per code, then nights, weekend and holiday working days.
@@ -616,7 +535,7 @@ pub fn xlsx(m: &Model, r: &Roster, title: &str) -> Vec<u8> {
     }
     for v in &c.violations {
         let kind = if v.hard { "꼭 지킬 조건" } else { "가능하면" };
-        let text = describe(m, v);
+        let text = v.text.clone();
         w.push_row(&[Value::Text(kind), Value::Text(&text)]);
     }
     let legend = legend(m);

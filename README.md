@@ -184,7 +184,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [docxwrite](crates/docxwrite) | 워드(.docx) 작성기: 제목은 Word 내장 "제목 1~6"(탐색 창·목차), 9단계 목록은 `numbering.xml`(1. 가. 1)), 표·인용·코드·링크, 한글 글꼴(맑은 고딕, eastAsia) 기본, 보고서·공문 양식. 무작위 문서 2,000개를 LibreOffice가 같은 구조로 읽고 ECMA-376 스키마 통과. `hwpxwrite`와 같은 문서 모델·JSON |
 | [secretmask](crates/secretmask) | **비밀 키 가리개**: 로그·설정을 AI·이슈·메신저에 붙이기 전 API 키·토큰·비밀번호·개인 키를 가리고 받은 답을 되돌리는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/secretmask/dist/secretmask.html)) + CLI(`--check`로 pre-commit·CI). 검증 숫자·구조로 진짜형과 문서 예시를 가름 |
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
-| [dutyroster](crates/dutyroster) | **근무표 짜기**: 병동 3교대·2교대·당직 근무표를 조건(필요 인원, 경력자, 금지 순서, 연속 제한, 휴무 수, 요청, 공정성)대로 MaxSAT([satkit](crates/satkit))으로 짜고, 사람이 모자라면 부족한 자리를 알려 주며, 손으로 고친 칸을 다시 점검하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/dutyroster/dist/dutyroster.html)) + CLI |
+| [dutyroster](crates/dutyroster) | **근무표 짜기**: 병동 3교대·2교대·당직 근무표를 조건(필요 인원, 경력자, 금지 순서, 연속 제한, 휴무 수, 요청, 공정성)을 [rostermodel](crates/rostermodel) 규칙으로 바꿔 MaxSAT([satkit](crates/satkit))으로 짜고, 사람이 모자라면 부족한 자리를 알려 주며, 손으로 고친 칸을 다시 점검하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/dutyroster/dist/dutyroster.html)) + CLI |
 
 #### 보내기 전 30초 점검
 
@@ -196,7 +196,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 
 #### 다음 달 근무표 짜기
 
-[`apps/dutyroster/dist/dutyroster.html`](apps/dutyroster/dist/dutyroster.html)을 내려받아 더블클릭한다. 인터넷이 없어도 되고 이름과 요청은 그 컴퓨터 밖으로 나가지 않는다. 사람(등급, 못 하는 근무, 지난달 마지막 사흘), 근무별 필요 인원(평일·주말), 규칙(꼭/가능하면), 요청 휴무 달력을 채우고 **근무표 짜기**를 누르면 더 나은 근무표가 나올 때마다 보여 주고, 사람이 모자라면 "5일(화) N 1명 부족"처럼 부족한 자리를 알려 준다. 칸을 고치면 바로 다시 점검하고(빨간 테두리와 이유), 고친 칸은 고정한 채 다시 짤 수 있다. 인쇄용 엑셀과 다음 달에 다시 쓸 설정 파일로 받는다. 명령줄에서는 `dutyroster solve 병동.json`, `dutyroster xlsx 병동.json 근무표.json`.
+[`apps/dutyroster/dist/dutyroster.html`](apps/dutyroster/dist/dutyroster.html)을 내려받아 더블클릭한다. 인터넷이 없어도 되고 이름과 요청은 그 컴퓨터 밖으로 나가지 않는다. 사람(등급, 못 하는 근무, 지난달 마지막 사흘), 근무별 필요 인원(평일·주말), 규칙(꼭/가능하면), 요청 휴무 달력을 채우고 **근무표 짜기**를 누르면 더 나은 근무표가 나올 때마다 보여 주고, 사람이 모자라면 "5일 N: 1명 부족 (필요 3명, 배정 2명)"처럼 부족한 자리를 알려 준다. 칸을 고치면 바로 다시 점검하고(빨간 테두리와 이유), 고친 칸은 고정한 채 다시 짤 수 있다. 인쇄용 엑셀과 다음 달에 다시 쓸 설정 파일로 받는다. 명령줄에서는 `dutyroster solve 병동.json`, `dutyroster xlsx 병동.json 근무표.json`.
 
 ## 검증 게이트
 

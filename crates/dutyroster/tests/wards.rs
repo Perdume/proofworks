@@ -1,8 +1,16 @@
 //! The product on three fixture wards (enough, tight, short of staff), fixed cells,
 //! contradicting hard rules, the printable workbook and malformed input.
 
+mod oracle;
+
 use dutyroster::model::{self, Model, Roster, check, model_from_json, roster_from_json, roster_to_json};
-use dutyroster::{SolveOptions, Status, capacity, describe, pin_problems, solve, stats, wasm, xlsx};
+use dutyroster::{SolveOptions, Status, capacity, pin_problems, solve, stats, wasm, xlsx};
+
+/// The engine's verdict equals the product's own checker (the test oracle) on `r`.
+fn same_as_oracle(m: &Model, r: &Roster) {
+    let (c, o) = (check(m, r), oracle::check(m, r));
+    assert_eq!((c.cost, c.hard_units), (o.cost, o.hard_units), "engine check vs oracle\n{c:#?}\n{o:#?}");
+}
 
 const POLLS: u64 = 4000;
 
@@ -24,9 +32,11 @@ fn run(m: &Model) -> dutyroster::Solved {
             assert!(c < l, "progress must only report better rosters");
         }
         last = Some(c);
-    });
+    })
+    .unwrap();
     if let (Some(r), Some(c)) = (&s.roster, &s.check) {
         assert_eq!(&check(m, r), c, "the report's check is the checker's");
+        same_as_oracle(m, r);
     }
     s
 }
@@ -65,7 +75,7 @@ fn short_ward_gets_a_roster_with_shortfalls_listed() {
     assert!(c.valid(), "hard rules still hold");
     let short: usize = c.violations.iter().filter(|v| v.rule == "cover_min").map(|v| v.how_much).sum();
     let extra_work: usize =
-        c.violations.iter().filter(|v| v.rule == "off_count" && v.actual < v.limit).map(|v| v.how_much).sum();
+        c.violations.iter().filter(|v| v.rule == "off_count" && v.kind == "too_few").map(|v| v.how_much).sum();
     // what is not staffed is listed, and what is staffed came out of days off
     assert!(short > 0, "shortfalls must be listed");
     assert!(
@@ -73,7 +83,7 @@ fn short_ward_gets_a_roster_with_shortfalls_listed() {
         "short {short} + days off taken {extra_work} cover the gap {}",
         cap.short()
     );
-    let texts: Vec<String> = c.violations.iter().filter(|v| v.rule == "cover_min").map(|v| describe(&m, v)).collect();
+    let texts: Vec<String> = c.violations.iter().filter(|v| v.rule == "cover_min").map(|v| v.text.clone()).collect();
     assert!(texts.iter().all(|t| t.contains("명 부족")), "{texts:?}");
     eprintln!("short: {} people-shifts short, {} days off worked; e.g. {}", short, extra_work, texts[0]);
 }
@@ -117,9 +127,9 @@ fn contradicting_hard_rules_give_the_least_bad_roster_and_name_the_conflict() {
         "exactly one hard unit broken: {:?}",
         c.violations.iter().filter(|v| v.hard).collect::<Vec<_>>()
     );
-    let broken: Vec<String> = c.violations.iter().filter(|v| v.hard).map(|v| describe(&m, v)).collect();
+    let broken: Vec<String> = c.violations.iter().filter(|v| v.hard).map(|v| v.text.clone()).collect();
     eprintln!("conflict: {broken:?}");
-    assert!(broken[0].contains("N→D") || broken[0].contains("꼭 지킬 요청"), "{broken:?}");
+    assert!(broken[0].contains("N→D") || broken[0].contains("요청이 지켜지지 않음"), "{broken:?}");
 }
 
 #[test]
@@ -215,12 +225,18 @@ fn malformed_input_never_panics() {
         let s = String::from_utf8_lossy(&b);
         if let Ok(m2) = model_from_json(&s) {
             parsed += 1;
-            let (w, _) = model::encode(&m2);
+            let (w, _) = model::encode(&m2).unwrap();
             assert!(w.num_vars() > 0);
-            let r = Roster { cells: vec![vec![m2.off(); m2.days]; m2.people.len()] };
-            let c = check(&m2, &r);
-            for v in &c.violations {
-                let _ = describe(&m2, v);
+            let mut r = Roster { cells: vec![vec![m2.off(); m2.days]; m2.people.len()] };
+            same_as_oracle(&m2, &r);
+            for (p, row) in r.cells.iter_mut().enumerate() {
+                for (d, c) in row.iter_mut().enumerate() {
+                    *c = (p * 7 + d * 3 + (next() as usize)) % m2.codes();
+                }
+            }
+            same_as_oracle(&m2, &r);
+            for v in &check(&m2, &r).violations {
+                assert!(!v.text.is_empty());
             }
             let _ = roster_from_json(&m2, &roster);
         }

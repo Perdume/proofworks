@@ -1,7 +1,7 @@
 [package]
 name = "dutyroster"
 version = "0.1.0"
-description = "Next month's shift roster made on this computer: people, shifts, headcounts, forbidden sequences, requests and fairness solved as weighted MaxSAT (satkit), shortfalls listed instead of no answer, hand edits re-checked, printable .xlsx; CLI and WebAssembly"
+description = "Next month's shift roster made on this computer: people, shifts, headcounts, forbidden sequences, requests and fairness as rostermodel rules solved as weighted MaxSAT (satkit), shortfalls listed instead of no answer, hand edits re-checked, printable .xlsx; CLI and WebAssembly"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -23,6 +23,7 @@ crate-type = ["cdylib", "rlib"]
 satkit = { version = "=0.1.0", path = "../satkit", default-features = false }
 ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
 zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+rostermodel = { version = "=0.1.0", path = "../rostermodel", default-features = false }
 
 [[bin]]
 name = "dutyroster"

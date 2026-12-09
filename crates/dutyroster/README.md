@@ -2,9 +2,10 @@
 
 Next month's shift roster for a ward (or a security team, a care home, an on-call rota),
 made on this computer: people, shifts, headcounts, forbidden sequences, requests and fairness
-are solved as weighted MaxSAT with [`satkit`](../satkit). Existing roster tools give no answer
+become rules of the [`rostermodel`](../rostermodel) engine and are solved as weighted MaxSAT
+with [`satkit`](../satkit). Existing roster tools give no answer
 when staff are short; dutyroster always returns a roster when one exists and lists the
-shortfalls ("5일(화) N 1명 부족"). The offline page is [`apps/dutyroster`](../../apps/dutyroster).
+shortfalls ("5일 N: 1명 부족 (필요 3명, 배정 2명)"). The offline page is [`apps/dutyroster`](../../apps/dutyroster).
 
 ## 쓰는 법 (개발자가 아니어도)
 
@@ -33,11 +34,32 @@ Every rule is on or off, hard (must hold) or soft (each violation costs its weig
 The last days of the previous month (per person) take part in sequences and runs. The
 settings file is JSON (`model::model_from_json`; the page writes and reads it).
 
+### Settings → engine rules
+
+`model::engine::to_engine` turns the page's settings into `rostermodel` rules; codes keep
+their numbers (working shift *s* is engine shift *s*, off is the last one), so rosters and
+the previous month carry over as they are:
+
+| page setting | `rostermodel` rule |
+|---|---|
+| headcount min / max per shift and day | `cover` per shift and distinct number, over a day list |
+| seniors on a shift | `cover` with a grade tag; a person of grade *g* carries the tags of grades ≤ *g* ("책임 이상") |
+| forbidden sequences | `forbid`, one per pattern |
+| nights / working days in a row | `max_run` over the night shifts / every working shift |
+| days off after nights | `rest_after` (nights, then off) |
+| days off per month, nights per month | `count`, one per distinct per-person range |
+| requests, fixed cells | `request` (fixed cells always hard, "고정 칸") |
+| shifts a person cannot work | the person's `cannot` mask |
+| fairness | `count` inside the even-share band, per person (nights over the people who can work nights; weekend and holiday days worked) |
+
+Every engine rule remembers which page rule it came from, so a violation is marked on the
+right row, day or setting; the text is the engine's ("5일 D: 1명 부족 (필요 3명, 배정 2명)").
+
 ## How it solves
 
-1. **MaxSAT** (satkit linear search) on the whole month, hard rules hard. Counting rules sit on
-   both-direction totalizers, so one soft unit clause per missing or extra unit charges
-   exactly the units the checker counts.
+1. **MaxSAT** (satkit linear search) on the whole month, hard rules hard, on the WCNF
+   `rostermodel` writes: counting rules sit on totalizers built in both directions, so one
+   soft unit clause per missing or extra unit charges exactly the units its checker counts.
 2. **Large-neighbourhood search**: free a few people (or half the month of them, or a run of
    days for everyone), fix every other cell of the best roster, solve that smaller MaxSAT to
    the optimum, keep it when better. The neighbourhood grows when a step proves nothing better
@@ -53,18 +75,33 @@ Before solving, the capacity arithmetic is stated (shifts needed vs. what people
 while keeping their minimum days off): satkit measured that a counting argument is hopeless
 for CDCL, so it is reported, not searched.
 
-Every roster shown, the solver's or a hand-edited one, is judged by `model::check`, which
-reads cells directly and never goes through the encoding.
+Every roster shown, the solver's or a hand-edited one, is judged by `model::check`, which is
+`rostermodel::check`: it reads cells directly, never goes through the encoding, and words
+each violation in Korean.
+
+Restarts: satkit's default Glucose restarts stalled on one seating model (`seatplan` moved to
+Luby). On the roster wards they do not: in a 10 s linear search on the fixture wards Glucose
+restarts every 117-250 conflicts (Luby every 374-383), and neither policy wins across the wards
+(fewest violated soft clauses 6 / 19 / 132 with Glucose, 6 / 16 / 140 with Luby), so the
+default stays (`examples/restarts.rs`, `research/dutyroster/README.md`).
 
 ## Verified
 
-`make verify.dutyroster` (37 s warm on 4 vCPU):
+`make verify.dutyroster` (about 60 s warm on 4 vCPU):
 
-- **Encoding = checker by brute force**: 6,000 random small models (1-3 people, 2-5 days, 1-2
-  shifts, every rule kind at random on/off, hard/soft and weight, previous-month days,
-  requests, fixed cells): the MaxSAT optimum equals the least checker cost over every roster,
-  strict (3,185 models with an optimum, 2,815 with no valid roster) and relaxed (2,575 of
-  those resolved); the decoded roster costs exactly the optimum; JSON round trip.
+- **Settings → engine = the product's own checker, by brute force**: the checker this crate
+  had before `rostermodel` merged is kept as a test oracle (`tests/oracle`), written in the
+  page's terms (headcount per day, off-day ranges, bands). On 6,000 random small models (1-3
+  people, 2-5 days, 1-2 shifts, every rule kind at random on/off, hard/soft and weight,
+  previous-month days, requests, fixed cells) the MaxSAT optimum of the engine's encoding
+  equals the least oracle cost over every roster, strict (3,258 models with an optimum, 2,742
+  with no valid roster) and relaxed (2,503 of those resolved); the engine's checker agrees
+  with the oracle roster by roster (a seventh of all rosters); the decoded roster costs
+  exactly the optimum; JSON round trip.
+- **Rule by rule**: 3,000 larger random models (1-8 people, 1-21 days, 1-3 shifts, up to 7
+  previous-month days), 20 random rosters and the solver's answer each: units per page rule
+  (hard and soft) are the same in the engine's report and the oracle's, every violation has
+  a text and sits inside the month; every one of the 15 rule kinds occurs.
 - **Wards** (`tests/data`, made by `research/dutyroster/make_fixtures.py`; January 2027, D/E/N,
   N-D, N-E, E-D, N-O-D forbidden, at most 3 nights and 5 working days in a row, 11-13 days off,
   one senior per shift, made-up names):
@@ -73,11 +110,12 @@ reads cells directly and never goes through the encoding.
   |---|---|---|---|
   | enough | 20 | 319 / 400 | every hard rule, no shortfall, every leave kept |
   | tight | 16 | 308 / 320 | every hard rule, no shortfall, every leave kept |
-  | short | 12 | 308 / 240 | every hard rule; 68 missing = 23 shortfalls listed + 45 days off worked |
+  | short | 12 | 308 / 240 | every hard rule; 68 missing = 25 shortfalls listed + 43 days off worked |
 
 - Fixed cells survive solving again; contradicting "must" requests give `conflict` with one
   hard unit broken and named; hand edits are re-checked; the `.xlsx` reads back cell for cell;
-  3,000 mutated settings files never panic.
+  3,000 mutated settings files never panic (and the engine agrees with the oracle on each
+  one that parses).
 - **The page's engine = the CLI**: the WASM inside `dist/dutyroster.html`, run in Node, gives
   the same roster, check report and `.xlsx` bytes on every ward (deterministic poll budget).
 - `make verify-full.dutyroster`: both editions in Chromium from `file://` (example ward, pasted
@@ -87,13 +125,14 @@ reads cells directly and never goes through the encoding.
 ### Solve times
 
 Native, 4 vCPU (`make timing`); the WASM in Node gives the same costs at the same limits.
-The first roster arrives in 23-60 ms in WASM on every ward; a time limit ends within 10 ms of it.
+The first roster (one SAT call on the hard clauses) takes 13-41 ms natively on every ward; a
+time limit ends within 10 ms of it.
 
 | ward | 5 s limit | 20 s limit |
 |---|---|---|
-| enough (20 people, 20,616 variables, 135,373 hard + 4,856 soft clauses) | cost 28 | cost 28 |
-| tight (16 people) | cost 485 | cost 449 |
-| short (12 people) | cost 6,331, 24 short | cost 5,585, 24 short |
+| enough (20 people, 25,639 variables, 156,380 hard + 4,887 soft clauses) | cost 28 | cost 28 |
+| tight (16 people, 19,641 variables) | cost 467 | cost 449 |
+| short (12 people, 14,304 variables) | cost 6,166, 25 short | cost 5,397, 19 short |
 
 The page's example ward (14 people, 6 seniors) reaches cost 3 in 5 s. In the "enough" ward
 the remaining cost is structural: one senior per shift needs 93 senior shifts from 5 seniors,
@@ -116,10 +155,9 @@ found, 2 on usage or I/O errors.
 `mem_alloc`/`mem_free` and `op_solve`, `op_check`, `op_xlsx`, `op_wcnf` with the family call
 convention (`src/wasm.rs`); `op_solve` imports `env.now_ms` and `env.progress`.
 
-## Engine status
+## Engines
 
-`src/model` stands in for the `rostermodel` engine (R4-02) with its API contract
-(`Model` JSON → `encode` → `(Wcnf, Decoder)`, `decode`, `explain`, `check`) until that crate
-merges; then this bundle depends on it and keeps its own tests as the gate. `.ics` export per
-person waits for `icskit` (R4-05), importing people from an `.xlsx` for `xlsxread` (R2-01);
-pasting from Excel works now.
+`rostermodel` (rules → WCNF, decoding, checking with Korean explanations), `satkit` (MaxSAT),
+`ooxml` + `zipkit` (the workbook): all workspace crates, no outside dependency. `.ics` export
+per person waits for `icskit` (R4-05), importing people from an `.xlsx` for `xlsxread`
+(R2-01); pasting from Excel works now.

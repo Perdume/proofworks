@@ -1,16 +1,14 @@
-//! Stand-in for the `rostermodel` engine (R4-02) until it is merged: the same API contract
-//! (`Model` from JSON, [`encode`] to WCNF with a [`Decoder`], [`decode`], [`explain`],
-//! [`check`]), written so the product can be built and tested end to end now. When
-//! `rostermodel` lands, this module is replaced by that crate and the product keeps its
-//! own tests (fixtures, pins, the WASM in the page) as the gate.
+//! The page's settings for a month of shifts, and the bridge to the `rostermodel` engine.
 //!
 //! A roster gives every person one code per day: one of the working shifts or off. Rules
-//! are hard (must hold) or soft (each violation costs its weight). [`check`] reads a roster
-//! directly, without the encoding, so it can confirm a solver's answer and re-check a
-//! roster a person edited by hand.
+//! are hard (must hold) or soft (each violation costs its weight). [`engine`] turns the
+//! settings into `rostermodel` rules; [`encode`] / [`decode`] go through the engine's WCNF,
+//! and [`check`] is the engine's checker, which reads a roster directly (no encoding), so
+//! it confirms a solver's answer and re-checks a roster a person edited by hand.
 
 mod check;
 mod encode;
+pub mod engine;
 mod parse;
 
 pub use check::{Check, Violation, check, explain};
@@ -289,7 +287,8 @@ impl Model {
         (total / people, total.div_ceil(people))
     }
 
-    /// Fairness bands for (nights, weekends, holidays): `None` when no one takes part.
+    /// Fairness bands for (nights, weekends, holidays): the even share of the headcount
+    /// minimums, never more than the days it is counted over.
     pub fn fair_bands(&self) -> [(usize, usize); 3] {
         let mut need = [0usize; 3];
         for d in 0..self.days {
@@ -308,7 +307,14 @@ impl Model {
         }
         let night_people = (0..self.people.len()).filter(|&p| self.can_nights(p)).count();
         let n = self.people.len();
-        [Model::band(need[0], night_people), Model::band(need[1], n), Model::band(need[2], n)]
+        let weekend = (0..self.days).filter(|&d| self.is_weekend(d)).count();
+        let holiday = (0..self.days).filter(|&d| self.is_holiday(d)).count();
+        let cap = |(lo, hi): (usize, usize), most: usize| (lo.min(most), hi.min(most));
+        [
+            cap(Model::band(need[0], night_people), self.days),
+            cap(Model::band(need[1], n), weekend),
+            cap(Model::band(need[2], n), holiday),
+        ]
     }
 }
 

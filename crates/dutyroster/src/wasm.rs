@@ -17,7 +17,7 @@
 
 use crate::json::{self, Json, Obj};
 use crate::model::{self, Check, Model, Roster};
-use crate::{Capacity, SolveOptions, Solved, describe, pin_problems, solve, spread, stats};
+use crate::{Capacity, SolveOptions, Solved, pin_problems, solve, spread, stats};
 
 /// Solve options from JSON.
 pub fn solve_options(j: &Json) -> SolveOptions {
@@ -33,18 +33,19 @@ pub fn solve_options(j: &Json) -> SolveOptions {
     SolveOptions { seconds, polls: j.get("polls").and_then(Json::as_usize).map(|p| p as u64), algorithm }
 }
 
-fn violations_json(m: &Model, c: &Check) -> String {
+fn violations_json(c: &Check) -> String {
     json::array(c.violations.iter().map(|v| {
         Obj::new()
             .str("rule", v.rule)
+            .str("kind", v.kind)
             .opt_num("who", v.who)
             .opt_num("day", v.day.map(|d| d + 1))
             .num("span", v.span)
             .num("prev", v.prev)
             .num("how_much", v.how_much)
             .bool("hard", v.hard)
-            .num("cost", if v.hard { 0 } else { (v.weight as usize).saturating_mul(v.how_much) })
-            .str("text", &describe(m, v))
+            .num("cost", v.cost as usize)
+            .str("text", &v.text)
             .end()
     }))
 }
@@ -97,7 +98,7 @@ pub fn check_json(m: &Model, r: &Roster) -> String {
         .num("cost", c.cost as usize)
         .num("hard_units", c.hard_units)
         .bool("valid", c.valid())
-        .raw("violations", &violations_json(m, &c))
+        .raw("violations", &violations_json(&c))
         .raw("stats", &stats_json(m, r))
         .end()
 }
@@ -139,7 +140,7 @@ pub fn solve_json(
         return Err(probs.join("\n"));
     }
     let o = solve_options(&json::parse(opts).unwrap_or(Json::Null));
-    let s = solve(&m, &o, now, &mut |cost, r| progress(cost, &m, r));
+    let s = solve(&m, &o, now, &mut |cost, r| progress(cost, &m, r))?;
     Ok(solved_json(&m, &s))
 }
 
@@ -166,7 +167,7 @@ pub fn xlsx_op(model_src: &str, roster_src: &str) -> Result<(String, Vec<u8>), S
 /// `op_wcnf` without the memory plumbing: the instance as DIMACS WCNF.
 pub fn wcnf_op(model_src: &str) -> Result<(String, Vec<u8>), String> {
     let m = model::model_from_json(model_src).map_err(|e| e.0)?;
-    let (w, _) = model::encode(&m);
+    let (w, _) = model::encode(&m)?;
     let bytes = satkit::dimacs::write_wcnf(&w);
     let meta = Obj::new().num("vars", w.num_vars() as usize).num("hard", w.hard.len()).num("soft", w.soft.len()).end();
     Ok((meta, bytes))

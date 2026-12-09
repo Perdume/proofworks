@@ -2,9 +2,9 @@
 
 use std::process::ExitCode;
 
+use dutyroster::legend;
 use dutyroster::model::{self, Model, Roster};
 use dutyroster::wasm::{check_op, progress_json, solve_json, wcnf_op, xlsx_op};
-use dutyroster::{describe, legend};
 
 const USAGE: &str = "\
 dutyroster: next month's shift roster, made on this computer
@@ -58,7 +58,7 @@ fn print_check(m: &Model, r: &Roster) -> bool {
         println!("정한 조건을 모두 지켰어요.");
     }
     for v in &c.violations {
-        println!("{} {}", if v.hard { "[꼭]" } else { "[가능하면]" }, describe(m, v));
+        println!("{} {}", if v.hard { "[꼭]" } else { "[가능하면]" }, v.text);
     }
     println!("벌점 {} / 꼭 지킬 조건 위반 {}", c.cost, c.hard_units);
     c.valid()

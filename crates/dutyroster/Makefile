@@ -1,6 +1,5 @@
-# dutyroster gate (product bundle: satkit + ooxml + zipkit; rostermodel stand-in in src/model
-# until R4-02 merges). Run from the repository root as `make verify.dutyroster`, or here as
-# `make verify`.
+# dutyroster gate (product bundle: rostermodel + satkit + ooxml + zipkit). Run from the
+# repository root as `make verify.dutyroster`, or here as `make verify`.
 #
 # verify (quick, no network, no browser):
 #   hygiene  unsafe code only in src/wasm.rs (the WASM exports); the bundle's
@@ -8,9 +7,12 @@
 #   test     cargo test --release:
 #            - brute: 6,000 random small models (1-3 people, 2-5 days, 1-2 shifts, every rule
 #              kind at random on/off, hard/soft, weights, previous-month days, requests, fixed
-#              cells): the MaxSAT optimum of the encoding = the least checker cost over every
-#              roster, strict and with hard rules relaxed; the decoded roster costs exactly
-#              that; the model survives a JSON round trip
+#              cells): the MaxSAT optimum of rostermodel's encoding of the page's settings =
+#              the least cost of the product's own checker (tests/oracle) over every roster,
+#              strict and with hard rules relaxed; rostermodel's checker = the oracle roster
+#              by roster; the decoded roster costs exactly that; JSON round trip
+#            - brute, rule by rule: 3,000 larger random models x 21 rosters: units per page
+#              rule identical in rostermodel's report and the oracle's
 #            - wards: three fixture wards (tests/data, research/dutyroster/make_fixtures.py):
 #              enough (20 nurses) and tight (16) keep every hard rule with no shortfall; short
 #              (12, 68 shifts over capacity) still gets a roster with the shortfall listed;

@@ -361,6 +361,9 @@ pub fn model_from_json(src: &str) -> Result<Model, ParseError> {
         rules.work_row_max = 1;
     }
     model.rules = rules;
+    if let Err(e) = super::engine::to_engine(&model, None).model.validate() {
+        return err(format!("설정을 규칙으로 바꿀 수 없어요: {e}"));
+    }
     Ok(model)
 }
 
