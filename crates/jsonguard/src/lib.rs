@@ -16,6 +16,8 @@
 //! | `NaN` / `Infinity`         | **reject**      | **accept**      | **reject**      |
 //! | `"\ud800"` (lone surrogate)| `U+FFFD`        | preserved       | preserved       |
 //! | `-0`                       | `-0.0`          | `0`             | `0`             |
+//! | `[[[…` 9,999 levels deep   | read            | **error**       | read            |
+//! | `[[[…` 10,001 levels deep  | **error**       | **error**       | read            |
 //!
 //! `jsonguard` parses strictly (numbers kept as their exact source token, never
 //! pre-rounded to `f64`) and flags any document that would diverge across those
@@ -33,7 +35,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 mod parse;
-pub use parse::{parse, Error, ErrorKind, Number, Value};
+pub use parse::{parse, Error, ErrorKind, Number, Value, MAX_DEPTH};
 
 /// How a numeric literal behaves across Go/Python/Node.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -136,21 +138,63 @@ pub enum Hazard {
     LoneSurrogate,
     /// Negative zero: Go preserves `-0.0`, Python/Node give `0`.
     NegativeZero,
+    /// Arrays and objects nested deeper than [`NESTING_ALL_READ`] levels:
+    /// Python raises `RecursionError`, Go reads 10,000 levels and refuses the
+    /// next, Node reads any depth.
+    DeepNesting,
 }
+
+/// The deepest nesting Go, Python and Node all read: this many arrays and
+/// objects open at once. A document that goes deeper is a
+/// [`Hazard::DeepNesting`].
+///
+/// Measured, like the rest of the detector (research/round17/json, the
+/// `nesting_*` probes): CPython 3.13's `json` reads 9,998 levels and raises
+/// `RecursionError` at 9,999, Go's `encoding/json` reads 10,000 and refuses
+/// 10,001 ("exceeded max depth"), Node's `JSON.parse` read every document
+/// tried, the deepest of them 1,048,576 levels.
+///
+/// CPython's number is the most it reads: `json.loads` called from the top of
+/// a script, on Linux. Its limit on C recursion (`Py_C_RECURSION_LIMIT`) is
+/// 10,000 there and on macOS and 3,000 on Windows, so on Windows it stops near
+/// 3,000; CPython 3.12.3 read 9,997 levels and CPython 3.11.18 read 995 (up to
+/// 3.11 the limit is the interpreter's recursion limit, 1,000, less the depth
+/// of the caller). A document meant for every reader should stay far below
+/// this line: [`parse`] refuses past [`MAX_DEPTH`] levels, and [`nesting`]
+/// tells how deep a document goes.
+pub const NESTING_ALL_READ: usize = 9_998;
 
 /// Scan a document for cross-parser divergence hazards. Deduplicated and sorted.
 ///
 /// Lenient enough to recognize `NaN`/`Infinity` (which strict [`parse`] rejects),
 /// so it can warn that Python would accept them. Scanning stops at the first
 /// structural error, returning the hazards found up to that point.
+///
+/// A document nested to any depth is read, in time and memory in proportion to
+/// its length and without using the call stack for it: [`MAX_DEPTH`] is the
+/// strict parser's limit, not the detector's. Past [`NESTING_ALL_READ`] levels
+/// the depth is itself a hazard.
 pub fn hazards(doc: &[u8]) -> Vec<Hazard> {
     let mut found: Vec<Hazard> = Vec::new();
-    let mut s = Scanner { d: doc, i: 0 };
+    let mut s = Scanner { d: doc, i: 0, deepest: 0 };
     s.skip_ws();
     s.scan_value(&mut found);
+    if s.deepest > NESTING_ALL_READ {
+        found.push(Hazard::DeepNesting);
+    }
     found.sort();
     found.dedup();
     found
+}
+
+/// How deep `doc` nests: the most arrays and objects open at once, `0` for a
+/// document that is one scalar. Read as [`hazards`] reads it, so a document
+/// that is not well-formed has the depth of what was read of it.
+pub fn nesting(doc: &[u8]) -> usize {
+    let mut s = Scanner { d: doc, i: 0, deepest: 0 };
+    s.skip_ws();
+    s.scan_value(&mut Vec::new());
+    s.deepest
 }
 
 /// True if any Go/Python/Node parser would read `doc` differently from another.
@@ -170,6 +214,8 @@ pub fn to_string_lossy(units: &[u16]) -> String {
 struct Scanner<'a> {
     d: &'a [u8],
     i: usize,
+    /// The most arrays and objects that were open at once.
+    deepest: usize,
 }
 
 impl<'a> Scanner<'a> {
@@ -192,11 +238,106 @@ impl<'a> Scanner<'a> {
         }
     }
 
+    /// Scan one value with everything inside it.
+    ///
+    /// Arrays and objects nest as deep as the document likes, so the ones
+    /// that are open are kept in a list (one byte each), not on the call
+    /// stack: a document of nothing but `[` costs memory in proportion to its
+    /// length and no stack. A container that goes wrong is left there and
+    /// then; the one around it goes on if a `,` or its own closing bracket
+    /// comes next, and is left too if not.
     fn scan_value(&mut self, out: &mut Vec<Hazard>) {
-        self.skip_ws();
+        enum Next {
+            /// A value: a container to open, or a scalar.
+            Value,
+            /// A member of the innermost object, or its closing brace.
+            Member,
+            /// An element of the innermost array, or its closing bracket.
+            Element,
+            /// A value has ended: go on in the container it stands in.
+            After,
+        }
+        let mut open: Vec<u8> = Vec::new();
+        let mut next = Next::Value;
+        loop {
+            self.skip_ws();
+            next = match next {
+                Next::Value => match self.peek() {
+                    Some(c @ (b'{' | b'[')) => {
+                        self.i += 1;
+                        open.push(if c == b'{' { b'}' } else { b']' });
+                        self.deepest = self.deepest.max(open.len());
+                        if c == b'{' {
+                            Next::Member
+                        } else {
+                            Next::Element
+                        }
+                    }
+                    _ => {
+                        self.scan_scalar(out);
+                        Next::After
+                    }
+                },
+                Next::Member => match self.peek() {
+                    Some(b'}') => {
+                        self.i += 1;
+                        open.pop();
+                        Next::After
+                    }
+                    Some(b'"') => {
+                        self.scan_string(out); // key
+                        self.skip_ws();
+                        if self.peek() == Some(b':') {
+                            self.i += 1;
+                            Next::Value
+                        } else {
+                            open.pop(); // malformed: stop
+                            Next::After
+                        }
+                    }
+                    _ => {
+                        open.pop(); // malformed: stop
+                        Next::After
+                    }
+                },
+                Next::Element => {
+                    if self.peek() == Some(b']') {
+                        self.i += 1;
+                        open.pop();
+                        Next::After
+                    } else {
+                        Next::Value
+                    }
+                }
+                Next::After => {
+                    let Some(&close) = open.last() else { return };
+                    match self.peek() {
+                        Some(b',') => {
+                            self.i += 1;
+                            if close == b'}' {
+                                Next::Member
+                            } else {
+                                Next::Element
+                            }
+                        }
+                        Some(c) if c == close => {
+                            self.i += 1;
+                            open.pop();
+                            Next::After
+                        }
+                        _ => {
+                            open.pop(); // malformed: stop
+                            Next::After
+                        }
+                    }
+                }
+            };
+        }
+    }
+
+    /// A value that holds no other: a string, a literal or a number.
+    fn scan_scalar(&mut self, out: &mut Vec<Hazard>) {
         match self.peek() {
-            Some(b'{') => self.scan_object(out),
-            Some(b'[') => self.scan_array(out),
             Some(b'"') => self.scan_string(out),
             Some(b't') => {
                 self.eat(b"true");
@@ -223,58 +364,6 @@ impl<'a> Scanner<'a> {
             }
             Some(c) if c == b'-' || c.is_ascii_digit() => self.scan_number(out),
             _ => {}
-        }
-    }
-
-    fn scan_object(&mut self, out: &mut Vec<Hazard>) {
-        self.i += 1; // {
-        loop {
-            self.skip_ws();
-            match self.peek() {
-                Some(b'}') => {
-                    self.i += 1;
-                    return;
-                }
-                Some(b'"') => {}
-                _ => return, // malformed: stop
-            }
-            self.scan_string(out); // key
-            self.skip_ws();
-            if self.peek() != Some(b':') {
-                return;
-            }
-            self.i += 1;
-            self.scan_value(out);
-            self.skip_ws();
-            match self.peek() {
-                Some(b',') => self.i += 1,
-                Some(b'}') => {
-                    self.i += 1;
-                    return;
-                }
-                _ => return,
-            }
-        }
-    }
-
-    fn scan_array(&mut self, out: &mut Vec<Hazard>) {
-        self.i += 1; // [
-        loop {
-            self.skip_ws();
-            if self.peek() == Some(b']') {
-                self.i += 1;
-                return;
-            }
-            self.scan_value(out);
-            self.skip_ws();
-            match self.peek() {
-                Some(b',') => self.i += 1,
-                Some(b']') => {
-                    self.i += 1;
-                    return;
-                }
-                _ => return,
-            }
         }
     }
 

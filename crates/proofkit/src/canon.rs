@@ -12,7 +12,7 @@ pub struct Form {
 
 /// Every canonical form, in the order `proofkit list` prints them.
 pub const FORMS: &[Form] = &[
-    Form { name: "json", about: "RFC 8785 JSON Canonicalization Scheme (sorted keys, shortest numbers)", run: |t| jcs::canonicalize(t).map_err(|_| "not well-formed JSON".to_string()) },
+    Form { name: "json", about: "RFC 8785 JSON Canonicalization Scheme (sorted keys, shortest numbers)", run: |t| jcs::canonicalize(t).map_err(|e| e.to_string()) },
     Form { name: "url", about: "WHATWG URL serialization, as a browser's location.href", run: |t| urlguard::Url::parse(t).map(|u| u.href()).map_err(|e| e.to_string()) },
     Form { name: "ip", about: "RFC 5952 text of an IPv6 address; strict dotted-quad IPv4", run: |t| ipcanon::canonical(t).ok_or_else(|| "not an IP address in strict form".to_string()) },
     Form { name: "cidr", about: "address/prefix with the address in canonical text", run: |t| ipcanon::canonical_prefix(t).ok_or_else(|| "not an address/prefix with a network address".to_string()) },
