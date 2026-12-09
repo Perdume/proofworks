@@ -197,7 +197,10 @@ fn check_pdf(d: &[u8]) -> Result<(Vec<Found>, String), String> {
     for l in &r.old {
         one(None, l);
     }
-    Ok((out, r.to_json()))
+    // json_line writes the run's own "ok": drop the report's
+    let j = r.to_json();
+    let body = j.strip_prefix("{\"ok\":true,").or_else(|| j.strip_prefix("{\"ok\":false,")).map_or(j.clone(), |b| format!("{{{b}"));
+    Ok((out, body))
 }
 
 fn pdf(rest: Vec<String>) {

@@ -213,7 +213,8 @@ pub fn check_picture(file: &[u8], out: Out, gray: &Gray, boxes: &[Rect]) -> Vec<
         return v;
     };
     v.push(Check { id: "format", ok: i.format == want, detail: String::from(i.format.name()) });
-    let private: Vec<&str> = i.segments.iter().filter(|s| PRIVATE.contains(&s.kind)).map(|s| s.kind.name()).collect();
+    // bytes after the end have their own line
+    let private: Vec<&str> = i.segments.iter().filter(|s| PRIVATE.contains(&s.kind) && s.kind != Kind::Trailer).map(|s| s.kind.name()).collect();
     v.push(Check { id: "metadata", ok: private.is_empty(), detail: private.join(",") });
     v.push(Check { id: "gps", ok: !i.has_gps, detail: String::new() });
     v.push(Check { id: "thumbnail", ok: !i.has_thumbnail, detail: String::new() });

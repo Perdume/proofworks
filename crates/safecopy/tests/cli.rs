@@ -42,6 +42,8 @@ fn check_photos_and_pdfs() {
         assert_eq!(c, 1, "{f}");
         assert!(out.contains(&format!("safecopy/{kind}")), "{f}: {out}");
         assert!(!out.contains("1234567") && !out.contains("GILDONG"), "{f}: the hidden text is printed");
+        assert_eq!(out.matches("\"ok\":").count(), 1, "{f}: {out}");
+        assert!(out.contains("\"revisions\":") && out.contains("\"pages\":[{\"media\":"), "{f}: {out}");
     }
     let (_, out, _) = run(&["check", &data("pdf/trap-libreoffice-shape.pdf")]);
     assert!(out.contains("high: page 1: 12 glyphs under an opaque cover") && out.contains("주민등록번호 모양"), "{out}");

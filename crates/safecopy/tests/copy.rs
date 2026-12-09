@@ -132,7 +132,7 @@ fn check_picture_blocks_what_a_copy_must_not_carry() {
         &maskcheck::Gray::new(428, 150, &vec![0; 428 * 150]).unwrap(),
         &[],
     );
-    assert_eq!(v.iter().filter(|c| !c.ok).map(|c| c.id).collect::<Vec<_>>(), ["metadata", "trailer"]);
+    assert_eq!(v.iter().filter(|c| !c.ok).map(|c| c.id).collect::<Vec<_>>(), ["trailer"]);
     // a box that is not opaque
     let v = photo::check_picture(&clean, photo::Out::Jpeg, &g, &[maskcheck::Rect::new(100, 100, 200, 60)]);
     assert!(!v.last().unwrap().ok);
