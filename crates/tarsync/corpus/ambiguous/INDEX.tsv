@@ -1,6 +1,8 @@
 # file	rule	status	oracle split (g=GNU tar p=CPython o=Go r=tar-rs 7=node-tar7 8=node-tar8 i=GNU tar --ignore-zeros)
 H01-r1112.tar	H01	witness	7+8 | p ; error: g+o+r+i
 H02-x7776.tar	H02	witness	g+p+o+i | 7+8 ; error: r
+H03-base256-2p53.tar	H03	witness	p+o+r | g+i | 7 | 8
+H03-checksum-8-digits.tar	H03	witness	g+p+o+r+i | 7+8
 H03-x8025.tar	H03	witness	g+p+o+7+8+i ; error: r
 H04-r7639.tar	H04	witness	g+p+o+r+i | 7+8
 H05-r10707.tar	H05	witness	g+p+o+8+i | r+7
@@ -9,19 +11,25 @@ H07-x7298.tar	H07	witness	p+o+r+7+8 | g+i
 H08-r5620.tar	H08	witness	g+p+o+r+i | 7+8
 H09-r398.tar	H09	witness	g+p+o+r+i | 7+8
 H10-L-old.tar	H10	witness	g+p+o+7+8+i | r
+M01-pax-header-empty-name.tar	M01	witness	g+p+o+r+8+i | 7
 M01-r175.tar	M01	witness	g+p+o+r+i | 7+8
 M02-r15843.tar	M02	witness	g+p+o+r+i | 7+8
 M03-r7990.tar	M03	witness	g+7+8+i | p+o+r
 M04-x7377.tar	M04	witness	g+p+o+7+8+i | r
+M05-longname-with-linkname.tar	M05	witness	g+p+o+r+8+i | 7
 M05-r794.tar	M05	witness	g+8+i | p+o+r | 7
 M06-r15525.tar	M06	witness	p+o+r | g+i | 7+8
 M07-r3120.tar	M07	witness	g+p+o+r+7+8 ; error: i
 M08-r56.tar	M08	witness	p+o+r+7+8 ; error: g+i
+M09-pax-uid-2p32.tar	M09	witness	p+o+r+7+8 ; error: g+i
+M09-uid-2p32.tar	M09	witness	p+o+r+7+8 ; error: g+i
 S01-r799.tar	S01	witness	g+p+r+7+8+i ; error: o
 S02-r15310.tar	S02	witness	o+7+8 ; error: g+p+r+i
 S03-r1446.tar	S03	defensive	-
 S04-r3947.tar	S04	witness	g+p+r+8 | 7+i ; error: o
 S05-stale-after-end.tar	S05	witness	g+p+o+r+7+8 | i
+S06-bzh-name.tar	S06	witness	p+o+r+7+8 ; error: g+i
+X01-blank-key.tar	X01	witness	p+o+r+7 | g+i ; error: 8
 X01-r4986.tar	X01	witness	g+p+r+7+8+i ; error: o
 X02-r568.tar	X02	witness	g+p+o+7+8+i | r
 X03-r2614.tar	X03	witness	g+p+o+r+i | 7 | 8
@@ -31,6 +39,7 @@ X06-r270.tar	X06	witness	p+7+8 ; error: g+o+r+i
 X07-x7362.tar	X07	witness	g+p+i | o+r+7 ; error: 8
 X08-r3805.tar	X08	witness	g+o+i | p+7 ; error: r+8
 X09-r2235.tar	X09	witness	g+p+o+r+7+i ; error: 8
+X10-dangling-global.tar	X10	witness	g+o+r+7+8+i ; error: p
 X10-dangling-pax.tar	X10	witness	g+o+7+8+i ; error: p+r
 X11-huge-longname.tar.gz	X11	witness	g+p+r+i | 7 ; error: o+8
 X12-r1343.tar	X12	witness	g+p+o+i | 7+8 | r

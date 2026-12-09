@@ -74,6 +74,13 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   Run git 2.52.0 from its build tree with `GIT_EXEC_PATH` set to that
   tree (difftool, mergetool and `git daemon` come from there).
   FINDINGS.md §16 and §25.
+- `signing/probe.py` → `signing-git-*.tsv`: `git commit` with
+  `commit.gpgSign = true` (and `git tag` with `tag.gpgSign`) under 26
+  signing setups, PATH limited to the programs each installs: real GnuPG
+  with a fresh key, a stand-in ssh-keygen that logs its arguments. Exit
+  status, git's first error line, ssh-keygen's arguments, and what a tag
+  command made. `crates/gitconfig/tests/signing.rs` holds lint and doctor
+  to it. FINDINGS.md §26.
 - `valueless/probe.py` → `valueless-git-*.tsv`: each of the 1,173 keys in
   `keys/` written with no `=` to the global config of a small fixture
   (a clone with an origin, a side branch, an alternate, a remote group),

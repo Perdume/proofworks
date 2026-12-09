@@ -1241,3 +1241,212 @@ given release, or never. `lint::CommandKey::launch` records how git
 starts each key, and `tests/commands.rs` holds it to the probe's
 columns for both releases.
 
+## 26. Signing: `gpg.format = SSH` is fine until the first signed commit
+
+`commit.gpgSign = true` travels in dotfiles to machines that cannot sign:
+no gpg, no ssh key configured, a format in the wrong case.
+`research/gitconfig/signing/probe.py` runs `git commit` under 26 signing
+setups on git 2.43 and 2.52.0, with PATH limited to the programs each
+case installs. gpg is real GnuPG with a fresh key in a temporary
+`GNUPGHOME`. ssh-keygen is a stand-in that logs its arguments, because
+this machine has no OpenSSH. So the ssh cases show what git does, not
+what ssh-keygen would do. Both releases agree on every case.
+
+- **`gpg.format` is checked only when git signs.**
+  - `gpg.format = shh` leaves `git status`, `log`, `log --show-signature` and an unsigned commit alone.
+  - With `commit.gpgSign = true`, every commit dies with "invalid value for 'gpg.format': 'shh'". The comparison is case-sensitive: `SSH` dies the same way.
+  - The enum battery (§12) never signs, so it missed this.
+- **The default programs:** with no `gpg.program`, signing runs `gpg`
+  (openpgp), `gpgsm` (x509) or `ssh-keygen` (ssh). Without the program,
+  every commit dies: "cannot run gpg".
+- **ssh needs a key:** with `gpg.format = ssh` and neither
+  `user.signingKey` nor `gpg.ssh.defaultKeyCommand`, every commit dies:
+  "either user.signingkey or gpg.ssh.defaultKeyCommand needs to be
+  configured".
+  - A literal key (`ssh-ed25519 ...` or `key::...`) goes to ssh-keygen as a temporary file with `-U`.
+  - A path is expanded (`~/.ssh/id.pub` becomes `$HOME/.ssh/id.pub`).
+  - `defaultKeyCommand`'s output works like a literal key.
+- **One openpgp program:** `gpg.program` and `gpg.openpgp.program` set
+  the same thing, and the later one wins. A missing `gpg.program`
+  before a working `gpg.openpgp.program` is harmless; in the other order,
+  signing dies.
+- **`tag.gpgSign = true` turns `git tag NAME` into an annotated, signed
+  tag.** It opens the editor for a message and dies without gpg, where a
+  lightweight tag needs neither.
+- **No key for the committer:** openpgp with no `user.signingKey` asks
+  gpg for the committer's email. With no key for it, or an unknown
+  `user.signingKey`, git says "gpg failed to sign the data". doctor does
+  not look into the keyring, so it does not report this.
+
+`lint` reports a `gpg.format` other than `openpgp`, `x509` or `ssh` as
+`BadValue`, with the word it most likely means (`SSH` gives `ssh`).
+`doctor` reports, on the `commit.gpgSign` or `tag.gpgSign` line that
+turns signing on:
+- `MissingCommand` when the format's default program is not installed;
+- `NoSigningKey` for ssh signing without a key.
+
+doctor also treats `gpg.program` and `gpg.openpgp.program` as one key.
+So it no longer reports a missing program that a later key overrides.
+`tests/signing.rs` holds lint and doctor's quoted messages to the
+records.
+
+## 27. `merge.tool = vimdif`: git says so, then picks a tool of its own
+
+`merge.tool` and `diff.tool` travel in dotfiles to machines without the
+tool. `research/gitconfig/tools/probe.py` lists the tools `git mergetool
+--tool-help` and `git difftool --tool-help` know, then runs each listed
+name, and names git does not know, on a conflict and on a change, with
+PATH holding only git and the utilities its scripts use. Then it installs
+each program git looked for alone, as a stub. It ran on git 2.43 and
+2.52.0.
+
+- **35 tools, each with its own programs.** git 2.52.0 knows 34 names
+  for merges and 25 for diffs; 2.43 knows one fewer of each, because
+  `vscode` (which runs `code`) came in 2.47. `kompare` works only for
+  diffs, `tortoisemerge` and the numbered vimdiff variants
+  (`vimdiff1`..`3`, also `gvimdiff`, `nvimdiff`) only for merges. Some
+  tools take one of several programs: `bc`, `bc3` and `bc4` run `bcomp` or
+  `bcompare`, `kdiff3` runs `kdiff3` or `kdiff3.exe`, `tortoisemerge` runs
+  `tortoisegitmerge` or `tortoisemerge`. `codecompare` runs `CodeMerge`
+  for merges and `CodeCompare` for diffs. Names compare exactly: `Meld`
+  and `VIMDIFF` are unknown.
+- **An unknown configured tool:** `git mergetool` says "git config
+  option merge.tool set to unknown tool: vimdif", then "Resetting to
+  default...", and uses the first tool it finds on PATH (vimdiff, emerge,
+  ...) or stops with exit 1 when there is none. `git difftool` does the
+  same with `merge.tool` when `diff.tool` is unset, and names
+  `diff.tool` in its message even then. `git mergetool` never reads
+  `diff.tool`.
+- **A known tool whose program is missing:** git dies: "The merge tool
+  meld is not available as 'meld'" (exit 1), "The diff tool meld is not
+  available as 'meld'" (exit 128). Where a tool takes several programs,
+  git names the last one it tried (`bcompare`, `kdiff3.exe`).
+- **A tool of one's own:** `mergetool.<tool>.cmd` serves both commands,
+  `difftool.<tool>.cmd` only `git difftool`. `mergetool.<tool>.path`
+  replaces the program in both, `difftool.<tool>.path` only in `git
+  difftool`. With `-t NAME`, git 2.52.0 says "mergetool.NAME.cmd not set
+  for tool 'NAME'" for a name it does not know; 2.43's `git mergetool -t
+  vimdif` exits 1 without a word.
+
+`doctor` reports, on the `merge.tool` or `diff.tool` line that names the
+tool, with the commands it breaks and git's own message:
+- `UnknownTool` for a name git does not know and no `cmd` defines, with
+  the tool it most likely means (`vimdif` gives `vimdiff`), for a tool
+  the other command can use only (`merge.tool = kompare`), and for
+  `vscode`, which git before 2.47 does not know;
+- `MissingCommand` when none of the tool's programs (or its `path`) is
+  installed.
+
+`tests/tools.rs` holds `lint::TOOLS` to both releases' `--tool-help`
+lists, the program each names when missing, and every stub that ran.
+
+## 28. `http.sslBackend = openssl` stops every fetch on Ubuntu, though the documentation says it is ignored
+
+Corporate setups put TLS settings in `~/.gitconfig`: a CA bundle
+(`http.sslCAInfo`), a client certificate and key (`http.sslCert`,
+`http.sslKey`), and on Windows `http.sslBackend = schannel` to use the
+system's certificate store. These files travel in dotfiles to machines
+without the bundle, and to other platforms.
+`research/gitconfig/ssl/probe.py` makes a CA, a server and a client
+certificate with the `openssl` command, serves 404 over TLS and over plain
+HTTP on 127.0.0.1, and runs `git ls-remote` under 44 configurations from
+a global config file. It ran on git 2.43 (Ubuntu's, linked to
+`libcurl-gnutls`) and on git 2.52.0 built against libcurl with OpenSSL.
+
+- **`http.sslBackend`: git dies where libcurl lacks the library.** git's
+  documentation says the option "is ignored if cURL lacks support for
+  choosing the SSL backend at runtime". Measured, git passes it to
+  `curl_global_sslset`, which a libcurl built with one TLS library answers
+  with "unknown backend" for every other name, and git dies: "fatal:
+  Unsupported SSL backend 'openssl'. Supported SSL backends: gnutls". This
+  happens before any connection, for plain `http://` too, in every fetch,
+  pull, push, clone and `ls-remote`. Ubuntu's git 2.43 takes only `gnutls`
+  (and `GnuTLS`: names compare in any case); the OpenSSL build takes only
+  `openssl`. `schannel` and `secure-transport` die on both, and so does an
+  empty value. With no `=`, git sets no backend. `http.<url>.sslBackend`
+  applies to that URL.
+- **A CA file that names nothing kills HTTPS.** A missing
+  `http.sslCAInfo`, a directory or an empty value: "Problem with the SSL
+  CA cert (path? access rights?)" (GnuTLS) or "error setting certificate
+  file: PATH" (OpenSSL). `http.sslVerify = false`, `GIT_SSL_NO_VERIFY`
+  and `GIT_SSL_CAINFO` (when it names a file that exists) each rescue it.
+  `http.<url>.sslCAInfo` and `http.<url>.sslVerify` apply to that URL
+  only, over `http.*`. A missing `http.sslCAPath` changes nothing: with no
+  CA file, git fails as with neither set; with one, it succeeds.
+- **A client certificate or key that names nothing kills HTTPS.**
+  GnuTLS: "error reading X.509 key or certificate file". OpenSSL: git
+  takes the failure for an encrypted certificate, asks for its password
+  and, with no terminal, stops: "refusing to work with credential missing
+  host field". `http.sslVerify = false` does not help; `GIT_SSL_CERT` and
+  `GIT_SSL_KEY` replace the files. A key without a certificate is never
+  read, so a missing one is harmless.
+- **`:(optional)`** behaves as for the other path keys (§14): git 2.52.0
+  skips a missing file; 2.43 takes the prefix for part of the path and
+  dies.
+
+`lint` reports every `http.sslBackend` as a portability note
+(`SslBackend`). It reports as `BadValue` an empty one, a name no libcurl
+has ever known (`opensll`; `lint::SSL_BACKENDS` lists the 14 names curl
+has taken), and an empty `http.sslCAInfo` or `http.sslCert`.
+`lint::path_key` now holds `http.sslCAInfo`, `http.sslCert` and
+`http.sslKey`, also as `http.<url>.*`. `doctor` reports such a file that
+names nothing (`MissingPath`). It skips what git skips: the CA file when
+`http.sslVerify` is off for that URL or a `GIT_SSL_*` variable is set,
+the key when no certificate applies. It also reports `UnsupportedBackend`
+when this machine's `git-remote-https` links `libcurl-gnutls` and the
+backend is not `gnutls`, and `schannel` off Windows.
+
+`tests/ssl.rs` holds both releases' records to this: each file git died
+on, in the TLS library's words quoted by `path_key`, each rescue, the
+backends each release took, and lint's finding for every backend row.
+
+## 29. `http.proxySSLCAInfo = ~/proxy-ca.pem` never works: the proxy's files are not pathnames
+
+git's documentation calls `http.proxySSLCAInfo`, `http.proxySSLCert` and
+`http.proxySSLKey` pathnames, and says a pathname value gets `~/`,
+`~user/` and `%(prefix)/` expanded and honors `:(optional)`. git's
+`http.c` reads these three with `git_config_string`, not
+`git_config_pathname`, and libcurl gets the value as written. The server's
+files (`http.sslCAInfo`, `sslCert`, `sslKey`), `http.pinnedPubkey` and
+`http.cookieFile` are real pathnames.
+
+`research/gitconfig/ssl/probe.py` puts two HTTPS proxies (CONNECT only)
+in front of the server; the second asks for a client certificate. It ran
+on git 2.43 (GnuTLS) and 2.52.0 (OpenSSL), 72 configurations in all.
+
+- **`~/` is not expanded at the proxy's files.** With `ca.pem` in `$HOME`,
+  `proxySSLCAInfo = ~/ca.pem` dies like a missing file: "Problem with the
+  SSL CA cert (path? access rights?)" (GnuTLS) or "error setting
+  certificate file: ~/ca.pem" (OpenSSL, naming the literal `~`). The
+  same value at `http.sslCAInfo` works. `proxySSLCert = ~/client.pem` and
+  `proxySSLKey = ~/client.key` fail the same way. `:(optional)` is taken
+  for part of the path on 2.52.0 too. Absolute paths work, and so do
+  `GIT_PROXY_SSL_CAINFO`, `GIT_PROXY_SSL_CERT` and `GIT_PROXY_SSL_KEY`.
+- **The proxy's files are read whether or not the proxy asks.** A missing
+  `proxySSLCert` dies even when the proxy requests no certificate. A key
+  without a certificate is never read. `http.sslVerify = false` does not
+  save a missing proxy CA file.
+- **`http.pinnedPubkey`:** a file (`~/` expanded) or `sha256//` hashes.
+  A file that does not exist fails exactly like the wrong key: "unable to
+  access '...' with http.pinnedPubkey configuration: SSL: public key does
+  not match pinned public key". This happens on every HTTPS operation,
+  with `http.sslVerify = false` too. git 2.52.0 skips a missing
+  `:(optional)` file.
+- **`http.cookieFile`** (Gerrit's `~/.gitcookies`): a file that does not
+  exist, or a directory, is ignored without a word, with or without
+  `http.saveCookies`. The requests go out with no cookie, and the server
+  then refuses the push or fetch as unauthenticated.
+
+`lint` reports `~`, `%(prefix)/` and `:(optional)` at the proxy's three
+keys as `LiteralPath` (Breaks). `lint::PathKey` has a `literal` flag for
+them, and `OptionalPath` is not reported there. `lint::path_key` now also
+holds `http.pinnedPubkey` (dies) and `http.cookieFile` (ignored), also as
+`http.<url>.*`.
+
+`doctor` reports such files that name nothing (`MissingPath`,
+`IgnoredPath`). It reports the proxy's files only when an HTTPS proxy is
+configured (`http.proxy`, `remote.<name>.proxy` or the environment), and
+skips them where a `GIT_PROXY_SSL_*` variable takes precedence. It skips
+`sha256//` pins and `cookieFile = -`.
+
+`tests/ssl.rs` holds both releases' records to this.
