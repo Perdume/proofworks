@@ -237,6 +237,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
 | [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
 | [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
+| [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
 
 #### 보내기 전 30초 점검
 

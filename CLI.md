@@ -1,6 +1,6 @@
 # 명령줄 규칙
 
-저장소의 바이너리 85개(크레이트별 도구 84개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
+저장소의 바이너리 86개(크레이트별 도구 85개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
 도구 하나를 익히면 나머지도 같은 방식으로 쓰고, 스크립트와 CI에서는 종료 코드와 JSON 모양을
 도구마다 따로 외우지 않아도 된다.
 
@@ -109,7 +109,7 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
   `src/cli_std.rs`로 복사한다. 복사본이 원본과 다르면 `make cli`가 실패한다. 고칠 때는 `scripts/cli_std.rs`를 고치고 `scripts/cli-sync.sh`를 돌린다.
 - proofkit은 자체 CLI 계층을 쓰지만 같은 검사(도움말, 버전, 사용 오류, 터미널, JSON)를 통과해야 한다.
 - [scripts/cli-conformance.py](scripts/cli-conformance.py)는 바이너리마다 표준입력을 열어 둔 파이프, 터미널(pty), `/dev/null` 세 가지로
-  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 52개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
+  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 53개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
 
 ## 이번 통일로 바뀐 동작
 
