@@ -83,7 +83,7 @@ def options(degree, sb):
     return o
 
 
-def run_case(n, p, k, degree, sb, timeout, outdir, keep_cnf=False, first_limit=30.0, s=5, t=5):
+def run_case(n, p, k, degree, sb, timeout, outdir, keep_cnf=False, first_limit=30.0, s=5, t=5, first_seed=1):
     tag = ("" if (s, t) == (5, 5) else f"r{s}{t}_") + f"n{n}_p{p}_k{k}" + ("_deg" if degree else "") + ("_sb2" if sb == 2 else ("_sb" if sb else ""))
     rec = {"s": s, "t": t, "n": n, "p": p, "k": k, "f": n - k * p, "degree": "18..24" if degree else None, "sb": sb}
     opts = options(degree, sb)
@@ -108,7 +108,7 @@ def run_case(n, p, k, degree, sb, timeout, outdir, keep_cnf=False, first_limit=3
     ppath = os.path.join(outdir, "proofs", tag + ".drat")
     attempts = []
     deadline = time.time() + timeout
-    seed = 0
+    seed = first_seed - 1
     limit = min(first_limit, timeout)
     result = None
     while time.time() < deadline - 1:
@@ -125,7 +125,7 @@ def run_case(n, p, k, degree, sb, timeout, outdir, keep_cnf=False, first_limit=3
         if line.startswith("UNSAT") or line.startswith("SAT"):
             result = line
             break
-        if seed % 2 == 0:
+        if (seed - first_seed + 1) % 2 == 0:
             limit *= 2
     rec["attempts"] = attempts
     if not keep_cnf:
@@ -202,6 +202,7 @@ def main():
     ap.add_argument("--first-limit", type=float, default=30.0, help="limit of the first attempt")
     ap.add_argument("--out", default=os.path.join(HERE, "sym"))
     ap.add_argument("--keep-cnf", action="store_true")
+    ap.add_argument("--first-seed", type=int, default=1, help="shuffle seed of the first attempt (to rebuild a recorded proof)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     todo = cases(a.n) + [(1, 0)]
@@ -211,7 +212,7 @@ def main():
     if not a.cases:
         todo = [c for c in todo if a.min_p <= c[0] <= a.max_p and c[0] > 1]
     for p, k in todo:
-        rec = run_case(a.n, p, k, a.degree, 2 if a.sb2 else a.sb, a.timeout, a.out, a.keep_cnf, a.first_limit, a.s, a.t)
+        rec = run_case(a.n, p, k, a.degree, 2 if a.sb2 else a.sb, a.timeout, a.out, a.keep_cnf, a.first_limit, a.s, a.t, a.first_seed)
         print(json.dumps(rec), flush=True)
         with open(os.path.join(a.out, "results.jsonl"), "a") as fh:
             fh.write(json.dumps(rec) + "\n")
