@@ -1,5 +1,5 @@
-# sheetform gate (product bundle: zipkit + hanenc + csvguard + ooxml + sheetmap, with a
-# stand-in for xlsxread until it merges). Run from the repository root as
+# sheetform gate (product bundle: zipkit + hanenc + csvguard + ooxml + sheetmap + xlsxread).
+# Run from the repository root as
 # `make verify.sheetform`, or here as `make verify`.
 #
 # verify (quick, no network, no LibreOffice; about 25 s cold, 6 s warm on 4 vCPU):
@@ -42,7 +42,7 @@ verify: hygiene wasm test readers app
 hygiene:
 	@grep -qx '#!\[deny(unsafe_code)\]' src/lib.rs || { echo 'sheetform: src/lib.rs lacks #![deny(unsafe_code)]'; exit 1; }
 	@! grep -rln 'allow(unsafe_code)' src --include=*.rs | grep -vx 'src/wasm.rs' || { echo 'sheetform: unsafe allowed outside src/wasm.rs'; exit 1; }
-	@! grep -rnw unsafe src/standin src/json.rs src/main.rs || { echo 'sheetform: unsafe outside src/wasm.rs'; exit 1; }
+	@! grep -nw unsafe src/lib.rs src/json.rs src/main.rs || { echo 'sheetform: unsafe outside src/wasm.rs'; exit 1; }
 	@echo 'sheetform: unsafe code only in src/wasm.rs (WASM exports)'
 
 wasm:
