@@ -1,6 +1,7 @@
 //! The independent checker: reads an arrangement (who sits where, who is in which group)
 //! and checks every rule directly from the room's geometry. It shares nothing with the
 //! clause model in [`crate::model`]: a wrong encoding shows up here as a broken rule.
+#![allow(clippy::needless_range_loop)] // index loops over parallel tables read clearer here
 
 use crate::model::Origin;
 use crate::problem::{Mode, Problem, Rule, Strength};

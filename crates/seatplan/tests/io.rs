@@ -189,7 +189,7 @@ fn bad_inputs_never_panic() {
             }
             let i = r.below(b.len());
             match r.below(4) {
-                0 => b[i] = r.next() as u8,
+                0 => b[i] = r.next_u64() as u8,
                 1 => {
                     b.remove(i);
                 }

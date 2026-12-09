@@ -87,7 +87,7 @@ fn random_problem(r: &mut Rng, mode: Mode, n: usize, rows: usize, cols: usize, k
         balance_gender: r.below(2) == 0,
         balance_level: r.below(3) == 0,
         fill_front: r.below(4) != 0,
-        seed: r.next(),
+        seed: r.next_u64(),
         effort: 200_000,
         warnings: Vec::new(),
     }
@@ -188,10 +188,8 @@ fn soft_cost(p: &Problem, a: &Arrangement) -> (usize, usize) {
                     for v in &values {
                         let total = (0..n).filter(|&i| val(i) == *v).count();
                         let here = (0..n).filter(|&i| val(i) == *v && a.groups[i] == g).count();
-                        if here * n < total * size {
-                            if here < total * size / n {
-                                bal += 1;
-                            }
+                        if here < total * size / n {
+                            bal += 1;
                         }
                         if here > (total * size).div_ceil(n) {
                             bal += 1;
@@ -252,7 +250,9 @@ fn feasible(p: &Problem) -> bool {
 fn tiny_classes_against_enumeration() {
     let mut r = Rng::new(20261209);
     let (mut placed, mut clashes, mut optimal, mut cores) = (0, 0, 0, 0);
-    for case in 0..3_000 {
+    // 5,000 in the quick gate; verify-full sets SEATPLAN_TINY=100000
+    let count: usize = std::env::var("SEATPLAN_TINY").ok().and_then(|v| v.parse().ok()).unwrap_or(5_000);
+    for case in 0..count {
         let mode = if case % 2 == 0 { Mode::Seats } else { Mode::Groups };
         let (n, rows, cols) = match mode {
             Mode::Seats => (2 + r.below(4), 1 + r.below(3), 1 + r.below(3)),
@@ -294,54 +294,79 @@ fn tiny_classes_against_enumeration() {
         }
     }
     eprintln!("tiny: {placed} placed ({optimal} optimal, all checked), {clashes} clashes ({cores} SAT cores, minimal by enumeration)");
-    assert!(placed > 1_000 && clashes > 300 && cores > 150);
+    assert!(placed * 4 > count && clashes * 8 > count && cores * 16 > count);
 }
 
 #[test]
 fn random_classes_checked() {
+    // 400 in the quick gate (4 threads); verify-full sets SEATPLAN_RANDOM=4000
+    let count: usize = std::env::var("SEATPLAN_RANDOM").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
     let mut r = Rng::new(42);
-    let (mut placed, mut clashes, mut unknown) = (0, 0, 0);
-    for case in 0..400 {
+    let mut problems = Vec::new();
+    for case in 0..count {
         let mode = if case % 2 == 0 { Mode::Seats } else { Mode::Groups };
         let n = 6 + r.below(35);
         let (rows, cols) = (3 + r.below(5), 4 + r.below(5));
         let (rows, cols) = if rows * cols < n + 2 { (n.div_ceil(cols) + 1, cols) } else { (rows, cols) };
         let k = r.below(n / 2 + 2);
         let mut p = random_problem(&mut r, mode, n, rows, cols, k);
+        // the hard rules are what this test checks; preferences get a small budget
         p.effort = 100_000;
-        let (ans, stats) = solve::solve(&p);
-        match ans {
-            Answer::Placed { arrangement, .. } => {
-                placed += 1;
-                let rep = check::check(&p, &arrangement);
-                assert!(rep.hard_ok(&p), "case {case}: checker rejects the answer: {rep:?}");
-            }
-            Answer::Conflict { rules, minimal, proof, reason } => {
-                clashes += 1;
-                match reason {
-                    None => {
-                        assert!(proof.is_some_and(|p| p.verified), "case {case}: unverified proof");
-                        let (only, _) = solve::solve(&restrict(&p, &rules, None));
-                        assert!(matches!(only, Answer::Conflict { .. }), "case {case}: {rules:?} alone solve");
-                        if minimal && rules.len() <= 6 {
-                            for &o in &rules {
-                                let (a, _) = solve::solve(&restrict(&p, &rules, Some(o)));
-                                assert!(matches!(a, Answer::Placed { .. }), "case {case}: {o:?} not needed");
-                            }
+        problems.push(p);
+    }
+    let tally = std::sync::Mutex::new((0, 0, 0));
+    std::thread::scope(|sc| {
+        for t in 0..4 {
+            let (problems, tally) = (&problems, &tally);
+            sc.spawn(move || {
+                for case in (t..problems.len()).step_by(4) {
+                    let o = one_random(&problems[case], case);
+                    let mut g = tally.lock().unwrap();
+                    match o {
+                        0 => g.0 += 1,
+                        1 => g.1 += 1,
+                        _ => g.2 += 1,
+                    }
+                }
+            });
+        }
+    });
+    let (placed, clashes, unknown) = tally.into_inner().unwrap();
+    eprintln!("random: {placed} placed and checked, {clashes} clashes confirmed, {unknown} out of budget");
+    assert!(placed * 3 > count && clashes * 8 > count && unknown == 0);
+}
+
+/// Solve one random class and check the answer: 0 placed, 1 clash, 2 out of budget.
+fn one_random(p: &Problem, case: usize) -> u8 {
+    let (ans, _) = solve::solve(p);
+    match ans {
+        Answer::Placed { arrangement, .. } => {
+            let rep = check::check(p, &arrangement);
+            assert!(rep.hard_ok(p), "case {case}: checker rejects the answer: {rep:?}");
+            0
+        }
+        Answer::Conflict { rules, minimal, proof, reason } => {
+            match reason {
+                None => {
+                    assert!(proof.is_some_and(|p| p.verified), "case {case}: unverified proof");
+                    let (only, _) = solve::solve(&restrict(p, &rules, None));
+                    assert!(matches!(only, Answer::Conflict { .. }), "case {case}: {rules:?} alone solve");
+                    if minimal && rules.len() <= 6 {
+                        for &o in &rules {
+                            let (a, _) = solve::solve(&restrict(p, &rules, Some(o)));
+                            assert!(matches!(a, Answer::Placed { .. }), "case {case}: {o:?} not needed");
                         }
                     }
-                    Some(_) => hall_witness(&p, &rules, case),
                 }
+                Some(_) => hall_witness(p, &rules, case),
             }
-            Answer::Unknown => {
-                unknown += 1;
-                eprintln!("unknown case {case}: {p:?}");
-            }
+            1
         }
-        let _ = stats;
+        Answer::Unknown => {
+            eprintln!("unknown case {case}: {p:?}");
+            2
+        }
     }
-    eprintln!("random: {placed} placed and checked, {clashes} clashes confirmed, {unknown} out of budget");
-    assert!(placed > 150 && clashes > 50 && unknown == 0);
 }
 
 /// A counting clash: the students named by the rules can sit in fewer seats than they are

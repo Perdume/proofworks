@@ -1,5 +1,6 @@
 //! Files to take away: the seating chart or the groups as an Excel workbook, and a record
 //! file that brings this arrangement (and the class, room and rules) back next time.
+#![allow(clippy::needless_range_loop)] // index loops over parallel tables read clearer here
 
 use ooxml::{Fill, Look, SheetOptions, Value, WorkbookWriter};
 

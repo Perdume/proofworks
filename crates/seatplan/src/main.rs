@@ -7,7 +7,7 @@ use seatplan::json::{self, Json};
 const USAGE: &str = "자리 배치·모둠 편성 (seatplan)
 
   seatplan solve PROBLEM.json [--seed N] [--effort N] [--json] [--xlsx OUT.xlsx]
-                              [--record OUT.json] [--desk top|bottom] [--title T]
+                              [--record OUT.json] [--desk top|bottom] [--title T] [--saved DATE]
   seatplan check PROBLEM.json RESULT.json
   seatplan roster FILE
   seatplan load RECORD.json
@@ -159,6 +159,10 @@ fn run() -> Result<u8, String> {
                     if let Some(t) = flag("--title") {
                         body.push_str(",\"title\":");
                         json::push_str(&mut body, &t);
+                    }
+                    if let Some(d) = flag("--saved") {
+                        body.push_str(",\"saved\":");
+                        json::push_str(&mut body, &d);
                     }
                     if let Some(d) = flag("--desk") {
                         body.push_str(",\"desk\":");

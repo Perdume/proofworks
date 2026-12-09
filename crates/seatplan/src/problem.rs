@@ -317,11 +317,7 @@ pub fn from_json(j: &Json) -> Result<Problem, String> {
             }
             t => return Err(format!("rules[{i}]: 모르는 규칙 '{t}'")),
         };
-        let fits = match (&rule, mode) {
-            (Rule::Front { .. } | Rule::Seat { .. }, Mode::Groups) => false,
-            (Rule::Group { .. }, Mode::Seats) => false,
-            _ => true,
-        };
+        let fits = !matches!((&rule, mode), (Rule::Front { .. } | Rule::Seat { .. }, Mode::Groups) | (Rule::Group { .. }, Mode::Seats));
         if fits {
             rules.push(rule);
         } else {

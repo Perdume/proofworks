@@ -14,6 +14,7 @@
 //! The seed permutes the order in which students and slots get their variables, which
 //! changes the arrangement the solver finds without changing what it means (다시 섞기).
 //! The checker in [`crate::check`] reads arrangements without any of this.
+#![allow(clippy::needless_range_loop)] // index loops over parallel tables read clearer here
 
 use satkit::encode::{self, Guarded, Totalizer};
 use satkit::{ClauseSink, Cnf, Lit, Var};
@@ -55,7 +56,7 @@ impl Rng {
         Rng(seed ^ 0x5EA7_71A2_D00D_F00D)
     }
     /// Next 64 random bits.
-    pub fn next(&mut self) -> u64 {
+    pub fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -64,7 +65,7 @@ impl Rng {
     }
     /// Uniform in `0..n` (`n > 0`).
     pub fn below(&mut self, n: usize) -> usize {
-        ((self.next() as u128 * n as u128) >> 64) as usize
+        ((self.next_u64() as u128 * n as u128) >> 64) as usize
     }
     /// A random permutation of `0..n`.
     pub fn perm(&mut self, n: usize) -> Vec<usize> {

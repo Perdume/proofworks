@@ -258,7 +258,7 @@ fn precheck(p: &Problem) -> Option<Answer> {
             }
             // König: students reachable from an unmatched student by alternating paths
             // have fewer allowed seats than they are.
-            let free = (0..n).find(|s| !owner.iter().any(|o| *o == Some(*s)))?;
+            let free = (0..n).find(|s| !owner.contains(&Some(*s)))?;
             let mut in_z = vec![false; n];
             let mut seat_seen = vec![false; seats.len()];
             let mut stack = vec![free];
@@ -343,7 +343,7 @@ fn fill_check(p: &Problem, seats: &[(usize, usize)], allowed: &[Vec<usize>], res
         return None;
     }
     // König from an uncovered front seat: the seats reachable have fewer takers than seats.
-    let free = (0..must.len()).find(|&k| !owner.iter().any(|o| *o == Some(k)))?;
+    let free = (0..must.len()).find(|&k| !owner.contains(&Some(k)))?;
     let mut in_y = vec![false; must.len()];
     let mut seen = vec![false; n];
     let mut stack = vec![free];
