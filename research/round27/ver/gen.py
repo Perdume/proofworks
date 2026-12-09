@@ -6,12 +6,12 @@
 # pairs (crafted edge cases + fuzzed over npm's range grammar), records the
 # oracle's range-validity + satisfaction, and emits
 # crates/semverreq/tests/corpus.rs. A third party reruns gen.py (make verify-full).
-import json, os, subprocess, random, sys
+import json, os, subprocess, random, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 OUT = os.path.join(ROOT, "crates", "semverreq", "tests", "corpus.rs")
-NODE_MODULES = "/tmp/probe_semverange/js/node_modules"
+NODE_MODULES = os.path.join(HERE, "node_modules")  # npm ci (package-lock.json)
 
 pairs = []  # list of [version, range]
 
@@ -104,7 +104,7 @@ fuzz(5000, 27001)
 fuzz(3000, 424242)
 
 # ---- run the oracle ----
-pairs_json = "/tmp/svr_pairs.json"
+pairs_json = os.path.join(tempfile.mkdtemp(prefix="svr_"), "pairs.json")
 with open(pairs_json, "w") as f:
     json.dump(pairs, f)
 

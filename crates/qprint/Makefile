@@ -12,7 +12,11 @@
 #               500k random QP-ish strings decode without panic.
 #             - documented: trailing-ws, dot line, CRLF, binary/header modes.
 #
-# verify-full re-derives the oracle (needs python3).
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh qprint): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -42,7 +46,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'qprint: regenerate oracle from CPython binascii.b2a_qp/a2b_qp, then diff'
-	@cd $(RES) && python3 -I gen.py
-	@git --no-pager diff --stat crates/qprint/tests/corpus.rs || true
-	@echo 'qprint: corpus regenerated; run `make verify.qprint` to re-check'
+	@$(ROOT)/scripts/oracle-drift.sh qprint

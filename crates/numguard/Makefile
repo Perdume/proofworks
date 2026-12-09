@@ -12,7 +12,11 @@
 #             - robustness: 200k random inputs never panic; strict parser agrees
 #               with Rust's own i64 parser on 50k canonical integers
 #
-# verify-full re-runs the reference parsers if go/python3/node/gcc are present.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh numguard): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -37,11 +41,9 @@ LOG := $(ROOT)/target/numguard-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p numguard -- --nocapture > $(LOG) 2>&1 || { tail -40 $(LOG); exit 1; }
-	@grep -oE '(detector|robustness):.*' $(LOG)
+	@grep -oE '(oracle|detector|robustness):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v python3 >/dev/null && command -v node >/dev/null && command -v go >/dev/null && command -v gcc >/dev/null || { \
-	  echo 'numguard: oracle-drift needs go, python3, node and gcc; skipping'; exit 0; }
-	@cd $(RES) && python3 -I -c "import sys" && echo 'numguard: reference probes present under research/round19/intparse'
+	@$(ROOT)/scripts/oracle-drift.sh numguard

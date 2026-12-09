@@ -3,6 +3,8 @@
 
 use pctguard::{hazards, is_divergent, Hazard};
 
+mod oracle;
+
 struct Case {
     input: &'static [u8],
     hazards: &'static [Hazard],
@@ -39,4 +41,17 @@ fn detector_matches_recorded_divergence() {
     }
     assert_eq!(divergent, 9, "expected 9 divergent corpus cases");
     println!("detector: flags exactly the 9/15 percent-encoded strings Go/Python/Node decode differently");
+}
+
+/// CASES are exactly the recorded oracle inputs, and a case carries hazards iff
+/// the reference decoders disagree on it. tests/oracle.rs is derived from the
+/// Go / Python / Node outputs and re-derived by `make verify-full`.
+#[test]
+fn cases_match_recorded_oracle() {
+    assert_eq!(CASES.len(), oracle::ORACLE.len(), "case count vs oracle");
+    for (c, &(input, divergent)) in CASES.iter().zip(oracle::ORACLE) {
+        assert_eq!(c.input, input, "case order vs oracle");
+        assert_eq!(!c.hazards.is_empty(), divergent, "oracle divergence for {:?}", input);
+    }
+    println!("oracle: {} cases match the recorded Go/Python/Node divergence", CASES.len());
 }
