@@ -1,0 +1,80 @@
+# make verify-full.dotenv-canon, 2026-12-09, 4 vCPU (rule example lines omitted; see make verify output)
+hygiene: dotenv-canon has 0 external dependencies
+==> verify-full dotenv-canon
+dotenv-canon: no_std, forbid(unsafe_code), no unsafe blocks
+cargo build -q -p dotenv-canon --lib --no-default-features --target wasm32-unknown-unknown
+dotenv-canon: wasm32-unknown-unknown no_std build ok
+cargo test -q --release -p dotenv-canon -- --nocapture --test-threads 4 > ../../target/dotenv-canon-test.log 2>&1 || { tail -60 ../../target/dotenv-canon-test.log; exit 1; }
+conformance: 164 cases, files up to date
+oracle record: 91364 files x 6 loaders reproduced exactly (value 30941, line 7560, space 458, pair 2116, random 20000, char 9720, interp 20569)
+quote: 813616 values, 623359 spelled, every spelling reads back as its value
+spellings: 8108731 files, 78565 distinct spellable values, quote() spells all of them
+format: 31423 files, 12244 formatted (10991 of them already canonical), 19156 refused because the loaders disagree
+grammar: 21 nonterminals, 20 classes, predict table 178 entries, no conflicts
+classes: 1112064 scalar values in 20 classes; sizes [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 51, 10, 2, 17, 62, 1111908]
+short files: 493534 files over 26 tokens, 14232 accepted, parsers agree
+robustness: 50000 arbitrary files through check, parse, the six models and the formatter, no panic
+random: 80000 files (sentences and near misses), 35310 accepted, parsers agree
+linear time: 4 MiB, 106748 bindings parsed in 96 ms (42 MiB/s), read by the six models in 555 ms; 1 MiB unterminated quote rejected in 9 ms
+random sentences: 60000 files, 26657 accepted and read identically by all six models; 2744 rejected files that the six happen to agree on
+corpus/char: 9720 files, 6998 accepted and read identically by all six models; 378 rejected files that the six happen to agree on
+corpus/interp: 20569 files, 12222 accepted and read identically by all six models; 0 rejected files that the six happen to agree on
+corpus/line: 7560 files, 547 accepted and read identically by all six models; 891 rejected files that the six happen to agree on
+corpus/pair: 2116 files, 75 accepted and read identically by all six models; 107 rejected files that the six happen to agree on
+corpus/random: 20000 files, 1650 accepted and read identically by all six models; 578 rejected files that the six happen to agree on
+corpus/space: 458 files, 91 accepted and read identically by all six models; 101 rejected files that the six happen to agree on
+corpus/value: 30941 files, 2569 accepted and read identically by all six models; 773 rejected files that the six happen to agree on
+line structure: 1111111 files, 64166 accepted and read identically by all six models; 115730 rejected files that the six happen to agree on
+values: 813616 files, 37433 accepted and read identically by all six models; 22967 rejected files that the six happen to agree on
+comments: 2391484 files, 1269304 accepted and read identically by all six models; 319390 rejected files that the six happen to agree on
+../../research/dotenv-canon/oracles/build.sh
+oracles: python-dotenv 1.2.4, node v22.23.5, bin: env-go env-rs 
+cargo run -q --release -p dotenv-canon --example corpus -- /tmp/dotenv-canon-gate/corpus
+python3 ../../research/dotenv-canon/record.py --corpus /tmp/dotenv-canon-gate/corpus --write /tmp/dotenv-canon-gate/record.tsv
+files=91364 oracles=6 seconds=3.9
+dotenv-canon: the real loaders reproduce the recorded digests on all corpus files
+python3 ../../research/dotenv-canon/canonical.py conformance conformance/cases.jsonl
+conformance: 164 cases x 6 real loaders, 0 mismatches
+cargo run -q --release -p dotenv-canon --example canonical -- /tmp/dotenv-canon-gate/canonical
+wrote 68685 canonical files to /tmp/dotenv-canon-gate/canonical (30000 random sentences, 38685 formatter outputs)
+python3 ../../research/dotenv-canon/canonical.py files /tmp/dotenv-canon-gate/canonical
+canonical files: 68685 files x 6 real loaders, 0 mismatches
+DOTENV_CANON_DEPTH=1 cargo test -q --release -p dotenv-canon -- --nocapture > /tmp/dotenv-canon-gate-deep.log 2>&1 || { tail -60 /tmp/dotenv-canon-gate-deep.log; exit 1; }
+conformance: 164 cases, files up to date
+oracle record: 91364 files x 6 loaders reproduced exactly (value 30941, line 7560, space 458, pair 2116, random 20000, char 9720, interp 20569)
+format: 111423 files, 51328 formatted (46471 of them already canonical), 59989 refused because the loaders disagree
+quote: 12204241 values, 8670363 spelled, every spelling reads back as its value
+spellings: 113522235 files, 702454 distinct spellable values, quote() spells all of them
+grammar: 21 nonterminals, 20 classes, predict table 178 entries, no conflicts
+classes: 1112064 scalar values in 20 classes; sizes [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 51, 10, 2, 17, 62, 1111908]
+linear time: 4 MiB, 106748 bindings parsed in 72 ms (55 MiB/s), read by the six models in 546 ms; 1 MiB unterminated quote rejected in 6 ms
+robustness: 250000 arbitrary files through check, parse, the six models and the formatter, no panic
+random: 400000 files (sentences and near misses), 176624 accepted, parsers agree
+short files: 12831886 files over 26 tokens, 289091 accepted, parsers agree
+random sentences: 300000 files, 132603 accepted and read identically by all six models; 14099 rejected files that the six happen to agree on
+corpus/char: 9720 files, 6998 accepted and read identically by all six models; 378 rejected files that the six happen to agree on
+corpus/interp: 20569 files, 12222 accepted and read identically by all six models; 0 rejected files that the six happen to agree on
+corpus/line: 7560 files, 547 accepted and read identically by all six models; 891 rejected files that the six happen to agree on
+corpus/pair: 2116 files, 75 accepted and read identically by all six models; 107 rejected files that the six happen to agree on
+corpus/random: 20000 files, 1650 accepted and read identically by all six models; 578 rejected files that the six happen to agree on
+corpus/space: 458 files, 91 accepted and read identically by all six models; 101 rejected files that the six happen to agree on
+corpus/value: 30941 files, 2569 accepted and read identically by all six models; 773 rejected files that the six happen to agree on
+line structure: 11111111 files, 505165 accepted and read identically by all six models; 1070700 rejected files that the six happen to agree on
+values: 12204241 files, 366374 accepted and read identically by all six models; 228156 rejected files that the six happen to agree on
+comments: 21523360 files, 10020411 accepted and read identically by all six models; 2945301 rejected files that the six happen to agree on
+==> verify-full dotenv-canon: PASS
+
+real	1m55.947s
+user	2m58.241s
+sys	0m8.189s
+
+# root make verify (all crates)
+==> verify covarr: PASS
+==> verify dotenv-canon: PASS
+==> verify medianet: PASS
+==> verify patchguard: PASS
+==> verify sortnet: PASS
+==> verify tarsync: PASS
+
+# corpus split count (files where the six real loaders do not all give the same result)
+value 27599/30941, line 6122/7560, space 266/458, pair 1934/2116, random 17772/20000, char 2344/9720, interp 8347/20569, all 64384/91364 (70.5%)

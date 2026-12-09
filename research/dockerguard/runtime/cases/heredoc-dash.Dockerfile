@@ -1,0 +1,4 @@
+FROM dg-base
+RUN <<-EOF
+	USER 1000
+	EOF

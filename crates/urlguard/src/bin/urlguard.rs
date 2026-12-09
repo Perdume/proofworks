@@ -1,0 +1,216 @@
+//! `urlguard` command line: WHATWG URL parsing and SSRF parser-confusion checks.
+
+use std::io::{self, BufRead, Write};
+use std::process::ExitCode;
+use urlguard::confusion::Reading;
+use urlguard::{analyze, check, Backend, Finding, Url, Verdict};
+
+const USAGE: &str = "urlguard: WHATWG URL parser and SSRF parser-confusion detector (zero dependencies)
+
+usage:
+  urlguard diff  [--json] [URL...]
+      Which host does each parser extract? WHATWG (browsers, fetch, undici)
+      vs. Go net/url (1.24) vs. Python urllib.parse (3.13). Exit 1 if any
+      URL is DIVERGENT (a backend sees a different host or port).
+  urlguard check [--json] [--schemes http,https] [URL...]
+      Reject-if-ambiguous: accept only URLs every parser reads the same way,
+      print the canonical URL, host and port. Exit 1 if any URL is rejected.
+  urlguard parse [--json] [--base URL] [URL...]
+      WHATWG URL components (href, protocol, username, password, host,
+      hostname, port, pathname, search, hash, origin).
+
+With no URL arguments, URLs are read from standard input, one per line.
+Exit status: 0 clean, 1 findings or rejections, 2 usage error.";
+
+fn json_str(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 2);
+    o.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            '\n' => o.push_str("\\n"),
+            '\r' => o.push_str("\\r"),
+            '\t' => o.push_str("\\t"),
+            c if (c as u32) < 0x20 || c == '\u{7f}' => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+fn show_input(s: &str) -> String {
+    s.chars().flat_map(|c| if c.is_control() { c.escape_default().collect::<Vec<_>>() } else { vec![c] }).collect()
+}
+
+fn reading_json(r: Option<Reading>, err: Option<String>) -> String {
+    match (r, err) {
+        (Some(r), _) => format!(
+            "{{\"host\":{},\"port\":{},\"userinfo\":{}}}",
+            json_str(&r.host.to_string()),
+            r.port.map(|p| p.to_string()).unwrap_or_else(|| "null".into()),
+            r.has_userinfo
+        ),
+        (None, Some(e)) => format!("{{\"error\":{}}}", json_str(&e)),
+        (None, None) => "null".into(),
+    }
+}
+
+fn diff(urls: &[String], json: bool, out: &mut impl Write) -> io::Result<bool> {
+    let mut divergent = false;
+    for u in urls {
+        let a = analyze(u);
+        let v = a.verdict();
+        divergent |= v == Verdict::Divergent;
+        let findings = a.findings();
+        let go_err = a.go.as_ref().err().map(|e| e.to_string());
+        let py_err = a.python.as_ref().err().map(|e| e.to_string());
+        let w_err = a.whatwg.as_ref().err().map(|e| e.to_string());
+        if json {
+            let f: Vec<String> = findings.iter().map(|f| json_str(&f.to_string())).collect();
+            writeln!(
+                out,
+                "{{\"input\":{},\"verdict\":{},\"whatwg\":{},\"go\":{},\"python\":{},\"findings\":[{}]}}",
+                json_str(u),
+                json_str(&v.to_string()),
+                reading_json(a.whatwg_reading(), w_err),
+                reading_json(a.reading(Backend::Go), go_err),
+                reading_json(a.reading(Backend::Python), py_err),
+                f.join(",")
+            )?;
+            continue;
+        }
+        writeln!(out, "{}  {v}", show_input(u))?;
+        let line = |r: Option<Reading>, e: Option<String>| match (r, e) {
+            (Some(r), _) => r.to_string(),
+            (None, Some(e)) => format!("error: {e}"),
+            (None, None) => "error".into(),
+        };
+        writeln!(out, "  whatwg (browser/fetch)  {}", line(a.whatwg_reading(), w_err))?;
+        writeln!(out, "  go net/url              {}", line(a.reading(Backend::Go), go_err))?;
+        writeln!(out, "  python urllib           {}", line(a.reading(Backend::Python), py_err))?;
+        for f in &findings {
+            let mark = if matches!(f, Finding::HostMismatch { .. } | Finding::PortMismatch { .. }) { "!" } else { "-" };
+            writeln!(out, "  {mark} {f}")?;
+        }
+    }
+    Ok(divergent)
+}
+
+fn check_cmd(urls: &[String], schemes: &[String], json: bool, out: &mut impl Write) -> io::Result<bool> {
+    let schemes: Vec<&str> = schemes.iter().map(String::as_str).collect();
+    let mut rejected = false;
+    for u in urls {
+        match check(u, &schemes) {
+            Ok(c) => {
+                if json {
+                    writeln!(out, "{{\"input\":{},\"ok\":true,\"href\":{},\"host\":{},\"port\":{}}}", json_str(u), json_str(&c.url.href()), json_str(&c.host.to_string()), c.port)?;
+                } else {
+                    writeln!(out, "ok   {}  host {} port {}", c.url.href(), c.host, c.port)?;
+                }
+            }
+            Err(r) => {
+                rejected = true;
+                if json {
+                    writeln!(out, "{{\"input\":{},\"ok\":false,\"rule\":{},\"reason\":{}}}", json_str(u), json_str(r.code()), json_str(&r.to_string()))?;
+                } else {
+                    writeln!(out, "FAIL {}  {r}", show_input(u))?;
+                }
+            }
+        }
+    }
+    Ok(rejected)
+}
+
+fn parse_cmd(urls: &[String], base: Option<&str>, json: bool, out: &mut impl Write) -> io::Result<bool> {
+    let mut failed = false;
+    for u in urls {
+        let r = match base {
+            Some(b) => Url::parse_with_base(u, b),
+            None => Url::parse(u),
+        };
+        match r {
+            Ok(p) => {
+                let fields = [
+                    ("href", p.href()),
+                    ("protocol", p.protocol()),
+                    ("username", p.username().to_owned()),
+                    ("password", p.password().to_owned()),
+                    ("host", p.host_str()),
+                    ("hostname", p.hostname()),
+                    ("port", p.port_str()),
+                    ("pathname", p.pathname()),
+                    ("search", p.search()),
+                    ("hash", p.hash()),
+                    ("origin", p.origin()),
+                ];
+                if json {
+                    let body: Vec<String> = fields.iter().map(|(k, v)| format!("{}:{}", json_str(k), json_str(v))).collect();
+                    writeln!(out, "{{\"input\":{},{}}}", json_str(u), body.join(","))?;
+                } else {
+                    for (k, v) in fields {
+                        writeln!(out, "{k:9} {v}")?;
+                    }
+                    writeln!(out)?;
+                }
+            }
+            Err(e) => {
+                failed = true;
+                if json {
+                    writeln!(out, "{{\"input\":{},\"error\":{}}}", json_str(u), json_str(&e.to_string()))?;
+                } else {
+                    writeln!(out, "error     {e}  ({})\n", show_input(u))?;
+                }
+            }
+        }
+    }
+    Ok(failed)
+}
+
+fn main() -> ExitCode {
+    let mut args = std::env::args().skip(1);
+    let Some(cmd) = args.next() else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    if cmd == "-h" || cmd == "--help" || cmd == "help" {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    let mut json = false;
+    let mut base = None;
+    let mut schemes: Vec<String> = vec!["http".into(), "https".into()];
+    let mut urls = Vec::new();
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--json" => json = true,
+            "--base" => base = args.next(),
+            "--schemes" => schemes = args.next().unwrap_or_default().split(',').map(|s| s.trim().to_ascii_lowercase()).collect(),
+            "--" => urls.extend(args.by_ref()),
+            _ => urls.push(a),
+        }
+    }
+    if urls.is_empty() {
+        urls = io::stdin().lock().lines().map_while(Result::ok).filter(|l| !l.is_empty()).collect();
+    }
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    let r = match cmd.as_str() {
+        "diff" => diff(&urls, json, &mut out),
+        "check" => check_cmd(&urls, &schemes, json, &mut out),
+        "parse" => parse_cmd(&urls, base.as_deref(), json, &mut out),
+        _ => {
+            eprintln!("unknown command {cmd:?}\n\n{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    let _ = out.flush();
+    match r {
+        Ok(false) => ExitCode::SUCCESS,
+        Ok(true) => ExitCode::from(1),
+        Err(e) => {
+            eprintln!("urlguard: {e}");
+            ExitCode::from(2)
+        }
+    }
+}

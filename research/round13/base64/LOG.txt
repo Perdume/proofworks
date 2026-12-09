@@ -1,0 +1,44 @@
+Base64 (RFC 4648) malleability / canonical-form probe — round 13
+=================================================================
+Ground truth: RFC 4648 §3.5 (CANONICAL encoding: bits not used by the quantum
+MUST be zero; a strict decoder rejects non-zero trailing/pad bits) and §3.3
+(characters outside the alphabet are an error). Decoders under test:
+  python base64.b64decode(validate=True)  / (validate=False, the DEFAULT)
+  go     base64.StdEncoding / StdEncoding.Strict()
+  node   Buffer.from(x, 'base64')
+
+Key cases (hex of decoded bytes, ERR = rejected):
+  input              pyStrict pyDefault goStd goStrict node
+  aGVsbG8= (canon)   hello    hello     hello hello    hello
+  aGVsbG9= (noncanon) hello   hello     hello ERR      hello   <-- "aGVsbG8=" and "aGVsbG9=" BOTH -> hello
+  Zg== (canon "f")   f        f         f     f        f
+  Zh== (noncanon)    f        f         f     ERR      f       <-- "Zg==" and "Zh==" BOTH -> f
+  aGVs bG8= (space)  ERR      hello     ERR   ERR      hello
+  aGVs\nbG8= (nl)    ERR      hello     hello hello    hello
+  aGVsbG8== (extrapad) ERR    hello     ERR   ERR      hello
+  aG=sbG8= (pad mid) ERR      ERR       ERR   ERR      h       <-- node truncates at first '='
+  aGVs!G8= (bad char) ERR     ERR       ERR   ERR      hel.    <-- node skips illegal char
+  a-_s (url alphabet) ERR     ERR       ERR   ERR      6befec  <-- node decodes url-safe AND std
+  a+/s (std)         6befec   6befec    6befec 6befec  6befec     in the same call (alphabet confusion)
+  ab (impossible len) ERR     ERR       ERR   ERR      69      <-- node invents a byte
+
+FINDINGS:
+* MALLEABILITY: only go StdEncoding.Strict() rejects non-canonical trailing/pad
+  bits. Python default (validate=False), go default StdEncoding, and node all
+  map DISTINCT encodings to the SAME bytes (aGVsbG8=/aGVsbG9=; Zg==/Zh==) ->
+  base64/token malleability -> signature/JWT bypass class.
+* node Buffer.from(x,'base64') is radically lenient: strips whitespace, skips
+  non-alphabet chars, truncates at mid-string '=', accepts BOTH url-safe and
+  standard alphabets at once, and decodes impossible lengths. Garbage in,
+  bytes out -> a well-known source of auth bugs.
+* python DEFAULT (validate=False) silently accepts whitespace and non-canonical
+  input; the safe validate=True is not the default.
+
+Tool: a zero-dep/no_std Rust base64 codec that is CANONICAL-by-default (rejects
+non-zero trailing/pad bits per RFC 4648 §3.5), alphabet-explicit (no std/url
+confusion), optionally constant-time, PLUS a malleability detector that flags
+base64 which Python-default / Node silently accept. For token/signature
+verification where malleability == vulnerability. Oracle: RFC 4648 canonical rule.
+NOTE (honest): Rust's `base64` crate already offers strict/canonical configs; the
+differentiator is no_std + canonical-DEFAULT + the malleability detector + the
+cross-decoder evidence (Node/Python-default are malleable). SURVIVES (scoped).

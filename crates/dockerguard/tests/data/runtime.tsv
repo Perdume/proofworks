@@ -1,0 +1,13 @@
+# case	uid	gid  (docker run on Docker Engine 29.9.3, research/dockerguard/runtime/run.sh)
+heredoc-custom-delim	0	0
+heredoc-dash	0	0
+multistage-inherit	1000	1000
+multistage-user-in-build	0	0
+onbuild-user-trigger	1000	1000
+user-0-0	0	0
+user-00	0	0
+user-1000	1000	1000
+user-app	1000	1000
+user-colon-gid	0	1000
+user-plus0	0	0
+user-quoted-root	0	0

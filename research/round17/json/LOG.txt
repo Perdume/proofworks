@@ -1,0 +1,44 @@
+=== Round 17: JSON cross-parser divergence (RFC 8259 interop) ===
+Date: 2026-12-09
+Oracles: Go encoding/json (1.24, Unmarshal->interface{}) | Python json.loads (3.13, defaults) | Node JSON.parse (v22)
+20 JSON documents.
+
+=== 3-way table ===
+case                Go                              Python                    Node                  DIV
+bigint_over_2p53    {n:f:9.007199254740992e+15}     {n:i:9007199254740993}    {n:i:9007199254740992}  <<<
+bigint_over_2p63    {n:f:1e+20}                     {n:i:100000000000000000001}{n:i:100000000000000000000}  <<<
+huge_exp            ERR:json: cannot unmarshal num  {n:f:inf}                 {n:f:Infinity}          <<<
+neg_huge_exp        ERR:json: cannot unmarshal num  {n:f:-inf}                {n:f:-Infinity}         <<<
+nan_literal         ERR:invalid character 'N' look  {n:f:nan}                 ERR:SyntaxError         <<<
+inf_literal         ERR:invalid character 'I' look  {n:f:inf}                 ERR:SyntaxError         <<<
+dup_key             {a:i:2}                         {a:i:2}                   {a:i:2}               
+dup_key_types       {a:s:x}                         {a:s:x}                   {a:s:x}               
+lone_surrogate      {s:s:\ufffd}                    {s:s:\ud800}              {s:s:\ud800}            <<<
+surrogate_pair      {s:s:\U0001f600}                {s:s:\U0001f600}          {s:s:😀}                 <<<
+leading_zero        ERR:invalid character '1' afte  ERR:JSONDecodeError       ERR:SyntaxError       
+plus_number         ERR:invalid character '+' look  ERR:JSONDecodeError       ERR:SyntaxError       
+trailing_comma      ERR:invalid character '}' look  ERR:JSONDecodeError       ERR:SyntaxError       
+trailing_data       ERR:invalid character 'x' afte  ERR:JSONDecodeError       ERR:SyntaxError       
+bom_prefix          ERR:invalid character 'ï' look  ERR:JSONDecodeError       ERR:SyntaxError       
+neg_zero            {n:i:-0}                        {n:i:0}                   {n:i:0}                 <<<
+frac_precision      {n:f:0.1}                       {n:f:0.1}                 {n:f:0.1}             
+deep_frac           {n:f:1.0000000000000002}        {n:f:1.0000000000000002}  {n:f:1.0000000000000002}
+empty_doc           ERR:unexpected end of JSON inp  ERR:JSONDecodeError       ERR:SyntaxError       
+bare_value          i:42                            i:42                      i:42                  
+
+=== SEMANTIC divergence classes (surrogate_pair excluded: all 3 decode U+1F600; mark was a render artifact) ===
+A. INTEGER PRECISION (security-critical):
+   2^53+1 (9007199254740993): Python EXACT int; Go & Node -> float64 9007199254740992 (last digit lost).
+   >u64 (100000000000000000001): Python EXACT; Node -> 100000000000000000000; Go -> 1e+20. Same float for Go/Node, Python differs.
+   => a Python service and a Go/Node service read a large id/amount/nonce as DIFFERENT numbers. Classic JSON interop auth/accounting bug.
+B. NUMBER OVERFLOW (huge_exp 1e999, neg_huge_exp):
+   Go -> ERROR 'cannot unmarshal number'. Python/Node -> +/-Infinity. Go rejects, others produce a non-finite value.
+C. NaN / Infinity LITERALS (nan_literal, inf_literal) -- invalid per RFC 8259:
+   Python json.loads (allow_nan=True default) -> ACCEPTS nan/inf. Go & Node -> REJECT.
+   => Python uniquely accepts non-JSON NaN/Infinity tokens.
+D. LONE SURROGATE (lone_surrogate "\ud800"):
+   Go -> replaces with U+FFFD. Python & Node -> PRESERVE \ud800 (unpaired).
+   => normalization/round-trip divergence (WAF/encoder bypass).
+E. NEGATIVE ZERO (neg_zero -0): Go -> -0.0 (preserved float64); Python & Node -> 0. Low impact, real.
+
+Convergent (all 3 agree -> no divergence): dup_key (last-wins all), dup_key_types, surrogate_pair, leading_zero, plus_number, trailing_comma, trailing_data, bom_prefix, frac_precision, deep_frac, empty_doc, bare_value.
