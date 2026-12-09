@@ -614,3 +614,76 @@ everywhere else; since it also takes `single` and `multi`, git parses it
 with the function that knows only the words (`git_parse_maybe_bool_text`),
 so a config that worked on 2.43 stops `push`, `gc` and `repack` on 2.52.0.
 It is the only key of the 183 that takes git's boolean words but not `1`.
+
+## 13. Aliases git never runs, `onbranch:refs/heads/main`, `[http "github.com"]`
+
+Three more kinds of settings git ignores without a word (section 11).
+
+**An alias named after a git command.** git looks for a built-in command
+first, then for a `git-NAME` program in its exec path and on `PATH`, and
+only then for `alias.NAME`:
+
+```sh
+git config alias.status 'status -sb'
+git status        # the long format: git never reads alias.status
+```
+
+`research/gitconfig/aliases/probe.py` sets `alias.NAME = !echo ALIAS` for
+every built-in command, every program `git --list-cmds=main,others`
+lists, git's deprecated commands and ten everyday alias names (`st`, `co`,
+`lg`, ...), and runs `git NAME`. On git 2.43 and a 2.52.0 build, every
+built-in command wins over its alias (140 and 144 commands), and so does
+every program in the exec path or on `PATH` (`git lfs` runs git-lfs);
+every everyday name runs its alias. There are two exceptions on 2.52.0:
+`whatchanged` and `pack-redundant` are deprecated there, and git runs an
+alias of that name so that people can keep using the name (2.43 does not).
+Six built-in commands are newer than 2.43: `backfill`, `diff-pairs`,
+`last-modified`, `refs`, `replay` and `repo`. An alias named `repo` or
+`refs` works on 2.43 and stops working silently on upgrade.
+
+`lint` reports an alias named after a built-in command (`gen.py` writes
+the list, with the release that has each) as `ShadowedAlias`, and the CLI
+says which release has the command. `doctor` also looks for a `git-NAME`
+program: in `$GIT_EXEC_PATH`, else in `libexec/git-core` or `lib/git-core`
+next to the `git` on `PATH` and the usual install locations, then on
+`PATH`.
+
+**An `onbranch:` pattern written as a ref.** git matches the pattern
+against the short name of the checked-out branch, with `**` added after a
+trailing `/`:
+
+```ini
+[includeIf "onbranch:refs/heads/main"]   # matches a branch named refs/heads/main
+	path = main.inc
+[includeIf "onbranch:main"]              # what was meant
+	path = main.inc
+```
+
+`research/gitconfig/includeif/onbranch.py` checks out 14 branch names
+(`main`, `Main`, `feature/login`, `heads/main`, `refs/heads/main`, ...)
+under 65 patterns. The records of git 2.43 and 2.52.0 are identical. lint
+reports 21 patterns as `OnbranchPattern`:
+- patterns that start with `refs/`, which match only a branch whose own name starts with `refs/`, as `git branch refs/heads/x` makes;
+- patterns that match nothing: empty, a leading `/`, `//`, a `.` or `..` component, a blank (`onbranch: main`), `~`, `^` or `:`.
+
+None of them included its file on an ordinary branch.
+The records also show what lint cannot report, because some branch might
+match: `onbranch:feature` does not match `feature/login` (`feature/`
+does), and `feat*` does not cross the `/`.
+
+**An `http.<url>.*` section without a scheme.** git applies
+`http.<url>.*` only when `<url>` normalizes as a URL. Otherwise the
+section matches nothing, and unlike `credential.<url>.*` there is no
+fallback that accepts a bare host:
+
+```ini
+[http "github.com"]          # applies to nothing
+	sslVerify = false
+[http "https://github.com"]  # what was meant
+	sslVerify = false
+```
+
+`git config --get-urlmatch http https://github.com/x` prints nothing for
+the first section on both releases. `lint` already reported such sections
+as `IgnoredUrlSection`; the CLI now gives git's reason and the `https://`
+spelling when that one parses.

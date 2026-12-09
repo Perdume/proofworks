@@ -516,3 +516,53 @@ fn files_git_dies_on() {
     );
     assert_eq!(code, 128);
 }
+
+#[test]
+fn aliases_git_never_runs() {
+    let s = Scenario {
+        name: "aliases",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[alias]\n\tst = status -sb\n\tstatus = status -sb\n\trepo = log\n\
+                 \tlfsx = log\n\thub = log\n[http \"github.com\"]\n\tsslVerify = false\n\
+                 [includeIf \"onbranch:refs/heads/main\"]\n\tpath = x\n",
+            ),
+            ("bin/git-lfsx", "#!/bin/sh\n"),
+            ("exec/git-hub", "#!/bin/sh\n"),
+            ("exec/git-st", "not a program\n"),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["bin/git-lfsx", "exec/git-hub"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let out = command(BIN, &s, &root).arg("doctor").output().unwrap();
+    let text = String::from_utf8(out.stdout)
+        .unwrap()
+        .replace(&*root.to_string_lossy(), "{root}");
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(
+        text,
+        "{root}/home/.gitconfig:3: ShadowedAlias: 'git status' runs git's own command and never this alias\n\
+         {root}/home/.gitconfig:4: ShadowedAlias: git 2.52.0 has its own 'repo' command and never runs this alias (git 2.43 did)\n\
+         {root}/home/.gitconfig:5: ShadowedAlias: 'git lfsx' runs {root}/bin/git-lfsx and never this alias\n\
+         {root}/home/.gitconfig:6: ShadowedAlias: 'git hub' runs {root}/exec/git-hub and never this alias\n\
+         {root}/home/.gitconfig:8: IgnoredUrlSection: git cannot parse this http.<url> section's URL and ignores it \
+         (invalid URL scheme name or missing '://' suffix; write [http \"https://github.com\"])\n\
+         {root}/home/.gitconfig:10: OnbranchPattern: onbranch: pattern that matches no ordinary branch (write main, not refs/heads/main)\n"
+    );
+    assert_eq!(out.status.code(), Some(1));
+}

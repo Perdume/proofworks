@@ -124,3 +124,101 @@ fn examples() {
         assert_eq!(found(bad), [Hazard::UnknownCondition], "{bad}");
     }
 }
+
+const ONBRANCH: [(&str, &str); 2] = [
+    (
+        "2.43",
+        include_str!("../../../research/gitconfig/includeif/onbranch-git-2.43.tsv"),
+    ),
+    (
+        "2.52.0",
+        include_str!("../../../research/gitconfig/includeif/onbranch-git-2.52.tsv"),
+    ),
+];
+
+/// research/gitconfig/includeif/onbranch.py checked out each of 14 branch
+/// names (`main`, `feature/login`, `refs/heads/main`, ...) with 65
+/// `onbranch:` patterns in `~/.gitconfig`. Every pattern lint reports
+/// includes nothing on a branch whose name does not start with `refs/`,
+/// and every pattern that included something on such a branch is not
+/// reported.
+#[test]
+fn onbranch_patterns_match_git() {
+    let mut summary = Vec::new();
+    for (version, record) in ONBRANCH {
+        let (mut reported, mut total, mut quiet) = (0, 0, 0);
+        for line in record.lines().filter(|l| !l.starts_with('#')) {
+            let mut fields = line.split('\t');
+            let hex = fields.next().unwrap();
+            let pattern = if hex == "-" {
+                Vec::new()
+            } else {
+                (0..hex.len())
+                    .step_by(2)
+                    .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+                    .collect()
+            };
+            let hits: Vec<&str> = fields.collect();
+            total += 1;
+            let mut text = b"[includeIf \"onbranch:".to_vec();
+            for &c in &pattern {
+                if matches!(c, b'"' | b'\\') {
+                    text.push(b'\\');
+                }
+                text.push(c);
+            }
+            text.extend_from_slice(b"\"]\n\tpath = hit.cfg\n");
+            let found = lint(&text).unwrap();
+            let flagged = found.iter().any(|f| f.hazard == Hazard::OnbranchPattern);
+            let shown = String::from_utf8_lossy(&pattern);
+            let ordinary = hits.iter().any(|h| !h.starts_with("refs/"));
+            assert!(
+                !(flagged && ordinary),
+                "git {version}: onbranch:{shown:?} included on {hits:?}"
+            );
+            reported += flagged as usize;
+            quiet += (!flagged && !ordinary) as usize;
+        }
+        assert_eq!(total, 65, "git {version}");
+        summary.push(format!(
+            "git {version}: {reported} of {total} onbranch: patterns reported, none included \
+             on an ordinary branch ({quiet} others matched none of the 14 branches here)"
+        ));
+    }
+    println!("onbranch patterns: {}", summary.join("; "));
+}
+
+#[test]
+fn onbranch_examples() {
+    let reported = |cond: &str| {
+        let text = format!("[includeIf \"{cond}\"]\n\tpath = x\n");
+        lint(text.as_bytes())
+            .unwrap()
+            .iter()
+            .any(|f| f.hazard == Hazard::OnbranchPattern)
+    };
+    for bad in [
+        "onbranch:refs/heads/main",
+        "onbranch:refs/heads/",
+        "onbranch:",
+        "onbranch: main",
+        "onbranch:main ",
+        "onbranch:/main",
+        "onbranch:feature//x",
+        "onbranch:./main",
+        "onbranch:main~1",
+    ] {
+        assert!(reported(bad), "{bad}");
+    }
+    for ok in [
+        "onbranch:main",
+        "onbranch:feature/",
+        "onbranch:feature/**",
+        "onbranch:[ ]x",
+        "onbranch:heads/main",
+        "onbranch:origin/main",
+        "gitdir:~/refs/",
+    ] {
+        assert!(!reported(ok), "{ok}");
+    }
+}
