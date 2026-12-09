@@ -269,3 +269,149 @@ pub fn canonical(s: &str) -> Option<String> {
 pub fn is_canonical(s: &str) -> bool {
     canonical(s).as_deref() == Some(s)
 }
+
+// ---------------------------------------------------------------------------
+// CIDR prefixes (RFC 4632 / RFC 4291 §2.3)
+// ---------------------------------------------------------------------------
+
+/// A CIDR prefix: a network address with a prefix length in bits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IpPrefix {
+    /// The network address (host bits are zero).
+    pub addr: IpAddr,
+    /// The prefix length in bits (`0..=32` for IPv4, `0..=128` for IPv6).
+    pub len: u8,
+}
+
+fn max_len(a: &IpAddr) -> u8 {
+    match a {
+        IpAddr::V4(_) => 32,
+        IpAddr::V6(_) => 128,
+    }
+}
+
+fn mask_bytes(bytes: &mut [u8], len: u8) {
+    let len = len as usize;
+    for (i, byte) in bytes.iter_mut().enumerate() {
+        let bit_start = i * 8;
+        if bit_start >= len {
+            *byte = 0;
+        } else if bit_start + 8 > len {
+            let keep = len - bit_start; // 1..=7
+            *byte &= !(0xffu8 >> keep);
+        }
+    }
+}
+
+fn masked(addr: &IpAddr, len: u8) -> IpAddr {
+    match addr {
+        IpAddr::V4(b) => {
+            let mut x = *b;
+            mask_bytes(&mut x, len);
+            IpAddr::V4(x)
+        }
+        IpAddr::V6(b) => {
+            let mut x = *b;
+            mask_bytes(&mut x, len);
+            IpAddr::V6(x)
+        }
+    }
+}
+
+fn parse_prefix_len(l: &str) -> Option<u64> {
+    let b = l.as_bytes();
+    if b.is_empty() {
+        return None;
+    }
+    let mut v: u64 = 0;
+    for &c in b {
+        if !c.is_ascii_digit() {
+            return None; // no '+', spaces, netmask strings
+        }
+        v = v.saturating_mul(10).saturating_add((c - b'0') as u64);
+        if v > 1 << 20 {
+            v = 1 << 20; // cap; any valid length is <= 128
+        }
+    }
+    Some(v)
+}
+
+fn split_prefix(s: &str) -> Option<(IpAddr, u8)> {
+    if s.contains('%') {
+        return None;
+    }
+    match s.rsplit_once('/') {
+        Some((a, l)) => {
+            let addr = parse(a)?;
+            let len = parse_prefix_len(l)?;
+            if len > max_len(&addr) as u64 {
+                return None;
+            }
+            Some((addr, len as u8))
+        }
+        None => {
+            let addr = parse(s)?;
+            let m = max_len(&addr);
+            Some((addr, m))
+        }
+    }
+}
+
+/// Parse a CIDR prefix **strictly**: host bits beyond the prefix length must be
+/// zero (CPython `ipaddress.ip_network` default). A bare address is `/32` or
+/// `/128`. Netmask/hostmask string forms and zone ids are not accepted.
+pub fn parse_prefix(s: &str) -> Option<IpPrefix> {
+    let (addr, len) = split_prefix(s)?;
+    if masked(&addr, len) != addr {
+        return None; // host bits set
+    }
+    Some(IpPrefix { addr, len })
+}
+
+/// Parse a CIDR prefix **leniently**, masking any host bits down to the network
+/// address (CPython `ip_network(..., strict=False)`).
+pub fn parse_prefix_lenient(s: &str) -> Option<IpPrefix> {
+    let (addr, len) = split_prefix(s)?;
+    Some(IpPrefix {
+        addr: masked(&addr, len),
+        len,
+    })
+}
+
+fn canonical_prefix_of(p: &IpPrefix) -> String {
+    let mut s = match p.addr {
+        IpAddr::V4(b) => canonical_v4(&b),
+        IpAddr::V6(b) => canonical_v6(&b),
+    };
+    let _ = write!(s, "/{}", p.len);
+    s
+}
+
+/// The canonical text of a strictly-parsed prefix (`network/len`), or `None` if
+/// `s` is not a valid strict CIDR prefix.
+pub fn canonical_prefix(s: &str) -> Option<String> {
+    parse_prefix(s).map(|p| canonical_prefix_of(&p))
+}
+
+/// The canonical network of any prefix spelling, masking host bits
+/// (`ip_network(strict=False).compressed`).
+pub fn network_of(s: &str) -> Option<String> {
+    parse_prefix_lenient(s).map(|p| canonical_prefix_of(&p))
+}
+
+/// Whether `addr` falls inside `prefix` (same address family). `None` if either
+/// string fails to parse.
+pub fn prefix_contains(prefix: &str, addr: &str) -> Option<bool> {
+    let p = parse_prefix_lenient(prefix)?;
+    let a = parse(addr)?;
+    let (net, host): (&[u8], &[u8]) = match (&p.addr, &a) {
+        (IpAddr::V4(n), IpAddr::V4(h)) => (n, h),
+        (IpAddr::V6(n), IpAddr::V6(h)) => (n, h),
+        _ => return Some(false),
+    };
+    let mut m = [0u8; 16];
+    let m = &mut m[..host.len()];
+    m.copy_from_slice(host);
+    mask_bytes(m, p.len);
+    Some(m == net)
+}
