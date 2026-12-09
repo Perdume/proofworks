@@ -3,6 +3,8 @@
 use std::io::{Read, Write};
 use std::process::{Command, ExitCode};
 
+// a byte-for-byte copy of scripts/cli_std.rs (scripts/cli-sync.sh): not reformatted here
+#[rustfmt::skip]
 #[path = "../cli_std.rs"]
 mod cli;
 
@@ -25,11 +27,13 @@ options:
   --fail-on LEVEL   exit 1 when a signal at LEVEL or above is found:
                     high (default), medium, low, never
   --format NAME     read both files as NAME instead of detecting it:
-                    npm, cargo, poetry, uv, pdm, pip, gomod, gosum
+                    npm, yarn, pnpm, cargo, poetry, uv, pdm, pip, gomod, gosum
   --name FILE       file name to detect the format from when reading stdin
 
 formats (detected by file name, else by content):
   npm     package-lock.json, npm-shrinkwrap.json, node_modules/.package-lock.json (v1-4)
+  yarn    yarn.lock (Yarn 1; Yarn 2+, which writes __metadata)
+  pnpm    pnpm-lock.yaml (lockfileVersion 5.4, 6.0, 9.0)
   cargo   Cargo.lock (v1-4)
   poetry  poetry.lock (lock-version 1.x, 2.x)
   uv      uv.lock (version 1)
