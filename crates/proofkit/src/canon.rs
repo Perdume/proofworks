@@ -59,8 +59,8 @@ mod tests {
     fn json_nested_too_deep_is_an_error_and_says_so() {
         let nested = |levels: usize| format!("{}{}", "[".repeat(levels), "]".repeat(levels));
         assert_eq!(canonicalize("json", &nested(128)).as_deref(), Ok(nested(128).as_str()));
-        for levels in [130, 1_000, 3_000_000] {
-            assert_eq!(canonicalize("json", &nested(levels)).unwrap_err(), "json: nested deeper than 128 levels, which is as far as proofkit reads", "{levels}");
+        for levels in [129, 130, 1_000, 3_000_000] {
+            assert_eq!(canonicalize("json", &nested(levels)).unwrap_err(), "json: nested deeper than 128 levels", "{levels}");
         }
         // Without the closing brackets it is still the depth that stops the reading.
         assert!(canonicalize("json", &"[".repeat(3_000_000)).unwrap_err().contains("nested deeper"));
