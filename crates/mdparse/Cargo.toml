@@ -1,0 +1,24 @@
+[package]
+name = "mdparse"
+version = "0.1.0"
+description = "Zero-dependency no_std CommonMark 0.31.2 + GFM parser: document model for Word/HWP writers, cmark-compatible HTML, footnotes, math and CJK-friendly emphasis for AI answers"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/mdparse"
+publish = false
+keywords = ["markdown", "commonmark", "gfm", "parser", "no-std"]
+categories = ["parser-implementations", "text-processing", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "mdparse"
+path = "src/bin/mdparse.rs"
+required-features = ["std"]

@@ -4,7 +4,13 @@ use std::process::ExitCode;
 
 use gongmunapp::{diff, json};
 
-const USAGE: &str = "usage:
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+gongmunapp - 공문서 점검·고치기, 금액·날짜 표기, 두 글 비교 (the gongmun page's engine)
+
+usage:
   gongmunapp check    [--colon-both] [--petition] [--fragment] [FILE...]
   gongmunapp fix      [--rules LIST] [--colon-both] [--petition] [--fragment] [-o OUT] [FILE]
   gongmunapp amount   AMOUNT...
@@ -27,12 +33,17 @@ op        one operation of the web page's engine: prints the metadata JSON on
 Files are UTF-8 (a byte order mark is kept); - or no FILE reads standard input.
 --colon-both   accept `장소 : 본관` (both sides spaced; 경기도교육청 안내 12쪽)
 --petition     민원 문서: honorifics allowed
---fragment     part of a document: no missing-`끝.` report";
+--fragment     part of a document: no missing-`끝.` report
+-h, --help     print this help
+-V, --version  print the version
+
+exit status: 0 ok, 1 check found a problem of level error, 2 usage or I/O error";
 
 fn read(file: Option<&str>) -> Result<Vec<u8>, String> {
     match file {
         Some(p) if p != "-" => std::fs::read(p).map_err(|e| format!("{p}: {e}")),
         _ => {
+            cli::stdin_or_usage(USAGE);
             let mut buf = Vec::new();
             std::io::stdin()
                 .read_to_end(&mut buf)
@@ -276,6 +287,7 @@ fn run() -> Result<u8, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     match run() {
         Ok(code) => ExitCode::from(code),
         Err(e) => {
