@@ -59,14 +59,20 @@ claude mcp add devfacts -- devfacts mcp
 
 [skills/](skills/README.md)는 AI 에이전트가 cron, git, npm 같은 도구의 동작을 추측하지 않고 이 저장소의
 검증된 엔진을 실행해서 답하게 하는 skill 모음이다. skill 안의 `console` 예시는 `make skills`가 실제
-바이너리로 실행해 출력까지 대조한다. 첫 skill은 [cron-schedules](skills/cron-schedules/SKILL.md)
-(GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의 방언 차이와 DST를 `cronspec`으로 확인).
-[parser-mismatch-review](skills/parser-mismatch-review/SKILL.md)는 SSRF 필터·리다이렉트 검사·쿠키·JSON 서명·업로드
-파일명·tar 압축 해제처럼 검사기와 사용처가 같은 입력을 따로 파싱하는 코드를 리뷰할 때, 두 파서가 실제로 다르게
-읽는 입력을 `proofkit`·`multiguard`·`tarsync`로 찾아 재현 입력과 함께 보고하게 한다.
-[dependency-update-review](skills/dependency-update-review/SKILL.md)는 Dependabot·Renovate 같은 의존성 업데이트
-PR을 리뷰할 때 수천 줄 lockfile diff를 읽지 않고 `lockdiff`로 요약한 뒤, 변조 신호(같은 버전의 해시 변경, 다른
-호스트의 URL, 새 설치 스크립트)·메이저 변경·새 전이 의존성만 깊게 보고 공식 changelog 링크와 병합 판단을 내게 한다.
+바이너리로 실행해 출력까지 대조한다.
+
+- [cron-schedules](skills/cron-schedules/SKILL.md): GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의
+  방언 차이와 DST를 `cronspec`으로 확인
+- [gitignore-doctor](skills/gitignore-doctor/SKILL.md): 파일이 왜 무시되는지(안 되는지)를 결정한 파일·줄과 함께,
+  이미 추적 중인 파일, git이 적용하지 않는 `!` 규칙, `.gitignore` 수정 전 영향 미리보기를 `ignorespec`으로 확인
+- [glob-dialects](skills/glob-dialects/SKILL.md): `.gitignore`·`.dockerignore`·ESLint·tsconfig·Jest·GitHub Actions
+  `paths`·CODEOWNERS·npm `files`의 glob이 실제로 무엇을 고르는지를 그 도구의 규칙대로 `globdiff`로 확인
+- [parser-mismatch-review](skills/parser-mismatch-review/SKILL.md): SSRF 필터·리다이렉트 검사·쿠키·JSON 서명·업로드
+  파일명·tar 압축 해제처럼 검사기와 사용처가 같은 입력을 따로 파싱하는 코드를 리뷰할 때, 두 파서가 실제로 다르게
+  읽는 입력을 `proofkit`·`multiguard`·`tarsync`로 찾아 재현 입력과 함께 보고
+- [dependency-update-review](skills/dependency-update-review/SKILL.md): Dependabot·Renovate 같은 의존성 업데이트
+  PR을 리뷰할 때 수천 줄 lockfile diff를 읽지 않고 `lockdiff`로 요약한 뒤, 변조 신호(같은 버전의 해시 변경, 다른
+  호스트의 URL, 새 설치 스크립트)·메이저 변경·새 전이 의존성만 깊게 보고 공식 changelog 링크와 병합 판단을 내게 함
 
 ```sh
 claude plugin marketplace add Perdume/proofworks
@@ -180,6 +186,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [punycode](crates/punycode) | RFC 3492 Punycode(IDN `xn--`) 변환, 오버플로 검사 |
 | [textmeasure](crates/textmeasure) | 글자 수를 단위마다 정확히: UTF-8 바이트·UTF-16(JS `.length`, HTML `maxlength`)·코드 포인트(Python `len`)·자소 클러스터(UAX #29, Unicode 17, GraphemeBreakTest 766건·`Intl.Segmenter` 61만 건 일치)·터미널 폭(Python wcwidth와 전 코드 포인트 일치), 숨은·방향 제어·태그 문자 탐지, 자소 경계에서 자르기 |
 | [unorm](crates/unorm) | 유니코드 정규화 NFC/NFD/NFKC/NFKD(18.0, NormalizationTest 전 줄 통과) + "같은 글자인가" 판정 + macOS NFD 파일 이름 탐지 |
+| [corsguard](crates/corsguard) | 요청과 응답 헤더만으로 Chromium과 같게 CORS 판정(preflight·리다이렉트·읽을 수 있는 헤더): 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더 |
 
 ### 코덱·해시·이메일
 

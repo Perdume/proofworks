@@ -1,0 +1,29 @@
+[package]
+name = "xlsxread"
+version = "0.1.0"
+description = "Zero-dependency no_std .xlsx cell reader: every cell's value and the text Excel shows for it (number formats, 1900/1904 dates, rich text, shared formulas, merged ranges, hidden sheets) from the package's parts; zip is the caller's"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/xlsxread"
+publish = false
+autobins = false
+keywords = ["xlsx", "excel", "spreadsheetml", "number-format", "no_std"]
+categories = ["parser-implementations", "encoding", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error and the command line tool.
+std = []
+
+[dependencies]
+
+[dev-dependencies]
+# The round 1 .xlsx writer, for the round trip test (tests/ooxml_writer.rs).
+ooxml = { path = "../ooxml" }
+
+[[bin]]
+name = "xlsxread"
+path = "src/bin/xlsxread.rs"
+required-features = ["std"]

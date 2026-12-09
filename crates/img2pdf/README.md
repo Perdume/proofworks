@@ -39,6 +39,8 @@ img2pdf inspect IMAGE...
 ```
 
 WebP·HEIC·투명 PNG처럼 그대로 넣을 수 없는 파일은 이유와 함께 거절합니다(웹 화면은 브라우저에서 변환합니다).
+`--json`과 `inspect`는 [CLI.md](../../CLI.md)의 모양으로 한 줄에 `input`, `ok`, `findings`(지운 위치정보, 그대로 넣을 수 없는
+이유 `img2pdf/alpha` 등)를 먼저 쓰고 그 뒤에 쪽마다의 내용(또는 파일 정보)을 씁니다. 거절된 그림도 `--json`이면 `ok: false` 한 줄을 씁니다.
 
 ## 구조
 
