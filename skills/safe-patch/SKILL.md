@@ -22,23 +22,27 @@ apply. Never tell the user a patch is applied without saying where each hunk lan
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tools**, if connected: `patch_apply` (`patch` text, `root`, `strip`,
-   `dry_run`; run it with `dry_run: true` first) and `diff_unique` (`path` + `new_content`,
-   or `old_content` + `new_content` + `label`) to write a patch. Same engine and verdicts
-   as the CLI below.
-2. **`patchguard` CLI.** If it is not on `PATH` and `cargo` is, install it (one binary, no
-   dependencies):
+1. **MCP tools `patch_apply` and `diff_unique`** of the proofkit server (`proofkit mcp`; the
+   plugin registers it), if connected. `patch_apply` takes `patch` (the diff text), `root`,
+   `strip` and `dry_run`; call it with `dry_run: true` first. Its result gives, per hunk,
+   `status`, the `line` where an applied hunk matched, `candidates` and `git_would_pick` for
+   an ambiguous one, `closest` for one not found, and `next_steps`. `diff_unique` takes
+   `new_content` with `path` (a file under `root`) or `old_content`, plus `label` and
+   `context`, and returns an anchored diff. There is no MCP tool for `reanchor`: use the CLI.
+2. **`proofkit patchguard`** (same engine, on the command line; the standalone `patchguard`
+   binary behaves the same). If `proofkit` is not on `PATH` and `cargo` is, install it (one
+   binary with every tool of this workspace, no dependencies):
 
    ```sh
-   cargo install --git https://github.com/Perdume/proofworks patchguard
+   cargo install --git https://github.com/Perdume/proofworks proofkit
    ```
 
    | command | does |
    |---|---|
-   | `patchguard check [-p N] [--root DIR] [--json] PATCH...` | reports every hunk's verdict, writes nothing |
-   | `patchguard apply [-p N] [--root DIR] [--json] PATCH...` | applies only if every hunk of every file of every PATCH matches exactly one place; otherwise writes nothing |
-   | `patchguard reanchor [-p N] [--root BASE] PATCH` | rewrites a patch, against the files it was made from, so each hunk can only match one place |
-   | `patchguard diff [-U N] [--label-old L] [--label-new L] OLD NEW` | writes such a patch from two files |
+   | `proofkit patchguard check [-p N] [--root DIR] [--json] PATCH...` | reports every hunk's verdict, writes nothing |
+   | `proofkit patchguard apply [-p N] [--root DIR] [--json] PATCH...` | applies only if every hunk of every file of every PATCH matches exactly one place; otherwise writes nothing |
+   | `proofkit patchguard reanchor [-p N] [--root BASE] PATCH` | rewrites a patch, against the files it was made from, so each hunk can only match one place |
+   | `proofkit patchguard diff [-U N] [--label-old L] [--label-new L] OLD NEW` | writes such a patch from two files |
 
    Exit status: 0 applied (or would apply), 1 refused and nothing written, 2 usage, parse
    or I/O error. `-p` defaults to 1 (`a/` and `b/` prefixes); `--root` is the directory the
@@ -79,7 +83,7 @@ when the file had only `test-linux` and `test-macos`, to move macOS to Node 22; 
 someone added `test-windows` between them.
 
 ```console
-$ patchguard check bump-node.patch; echo "exit=$?"
+$ proofkit patchguard check bump-node.patch; echo "exit=$?"
 patchguard: refused .github/workflows/ci.yml: hunk 1 (@@ -19,7 +19,7 @@, patch line 5): context matches 3 places (lines 8, 19, 30).
   git apply would have used line 19 without a warning.
   Regenerate the patch with `patchguard diff`, or run `patchguard reanchor` on the files it was made from.
@@ -120,7 +124,7 @@ differing line of the hunk). Every key is listed in [reference/refusals.md](refe
 
 ### 3. Anchor it on the files it was made from
 
-`patchguard reanchor` replays the patch on the files it was made from and widens each
+`proofkit patchguard reanchor` replays the patch on the files it was made from and widens each
 hunk's context until it occurs exactly once there. An anchored patch lands in the right
 place or is refused, under any number of inserted lines plus one deleted or moved block
 ([theorems](https://github.com/Perdume/proofworks/blob/main/crates/patchguard/THEOREMS.md)).
@@ -135,7 +139,7 @@ index dd289d3..6bc66cf 100644
 $ git hash-object base/.github/workflows/ci.yml .github/workflows/ci.yml
 dd289d366cf95010d87201e1504e12e63d0c6474
 58167351f524a2e03d30cd03e71a510575793222
-$ patchguard reanchor --root base bump-node.patch > anchored.patch
+$ proofkit patchguard reanchor --root base bump-node.patch > anchored.patch
 patchguard: re-anchored 1 hunks into 1; 1 needed more than 3 lines of context.
 $ cat anchored.patch
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
@@ -155,7 +159,7 @@ index dd289d3..6bc66cf 100644
        - run: npm test
  
    publish:
-$ patchguard apply anchored.patch
+$ proofkit patchguard apply anchored.patch
 patchguard: applied 1 hunks to 1 files; every hunk matched exactly one place.
 $ grep -n 'node-version' .github/workflows/ci.yml
 11:          node-version: 20
@@ -182,7 +186,7 @@ second `@@` (git's function context, e.g. `@@ -19,7 +19,7 @@ jobs:` names only t
 here), the patch's description or commit message, an identifier in a `+` line. If nothing
 decides it, show the user each candidate (job, function or test name and line) and ask;
 do not pick the one git would have picked. Then make the change at that exact place with a
-normal edit, and if a patch file is needed, write it with `patchguard diff` (below).
+normal edit, and if a patch file is needed, write it with `proofkit patchguard diff` (below).
 
 For a hunk that is `not found`, the context no longer exists: the change may already be in
 the file, the patch may have lost whitespace in transit, or the code moved on. Diagnose
@@ -204,7 +208,7 @@ the base (`git add -N new-file` first, so untracked files are included):
 $ git init -q && git add .github && git commit -qm "ci: four jobs"
 $ sed -i '33s/20/22/' .github/workflows/ci.yml
 $ git worktree add -q --detach ../base HEAD
-$ git diff | patchguard reanchor -q --root ../base > macos-node22.patch; echo "exit=$?"
+$ git diff | proofkit patchguard reanchor -q --root ../base > macos-node22.patch; echo "exit=$?"
 exit=0
 $ git worktree remove ../base
 $ head -6 macos-node22.patch
@@ -220,10 +224,10 @@ A `note: ... anchored only above the change` from `reanchor` or `diff` means eve
 after the change also occurs earlier in the file, so that hunk is protected on one side
 only; say so if the recipient's tree may have changed near the end of that file.
 
-For two loose files, `patchguard diff --label-old a/f.py --label-new b/f.py old.py new.py >
+For two loose files, `proofkit patchguard diff --label-old a/f.py --label-new b/f.py old.py new.py >
 f.patch` (exit status 1 means "there are differences", as with `diff`). The result is an
 ordinary unified diff: `git apply`, `git am` and `patch` read it, and `patchguard apply`
-checks it. Tell the recipient to apply it with `git apply` or `patchguard apply`, or
+checks it. Tell the recipient to apply it with `git apply` or `proofkit patchguard apply`, or
 `patch -F0`: fuzz throws the anchors away ([why](reference/appliers.md#gnu-patch-and-fuzz)).
 
 `reanchor` keeps the `diff --git` and `index` lines but drops a mail header; to send it with
@@ -236,7 +240,7 @@ checks it. Tell the recipient to apply it with `git apply` or `patchguard apply`
   above gets pinned to `test-windows`, and every applier then agrees on the wrong job:
 
   ```console
-  $ patchguard reanchor -q bump-node.patch | sed -n '5,6p'
+  $ proofkit patchguard reanchor -q bump-node.patch | sed -n '5,6p'
   @@ -17,11 +17,11 @@
        runs-on: windows-latest
   ```
@@ -254,8 +258,8 @@ checks it. Tell the recipient to apply it with `git apply` or `patchguard apply`
   A wrong line number is harmless when the context is unique (patchguard searches the
   whole file) and decisive when it is not; a wrong count makes the patch unparseable
   (`corrupt patch`). Do not repair counts by hand: make the intended edit and write a fresh
-  patch with `patchguard diff`.
-- **Patch series**: name all files in one `patchguard apply 0001.patch 0002.patch ...`;
+  patch with `proofkit patchguard diff`.
+- **Patch series**: name all files in one `proofkit patchguard apply 0001.patch 0002.patch ...`;
   later patches see the earlier ones, and nothing is written unless all apply.
 - **Whitespace and line endings**: a patch copied from a web page or chat loses trailing
   spaces and `\r`; context lines then stop matching and every applier refuses, correctly.

@@ -29,6 +29,9 @@ fn chunked_equals_oneshot(data: &[u8], cuts: &[usize]) {
     let mut cc = Crc32c::new();
     let mut a = Adler32::new();
     let mut c64 = Crc64Xz::new();
+    let mut nv = checksum::Crc64Nvme::new();
+    let mut rd = checksum::Crc64Redis::new();
+    let mut gi = checksum::Crc64GoIso::new();
     let mut pos = 0;
     for &cut in cuts {
         let end = cut.min(data.len());
@@ -38,6 +41,9 @@ fn chunked_equals_oneshot(data: &[u8], cuts: &[usize]) {
             cc.update(s);
             a.update(s);
             c64.update(s);
+            nv.update(s);
+            rd.update(s);
+            gi.update(s);
             pos = end;
         }
     }
@@ -46,6 +52,12 @@ fn chunked_equals_oneshot(data: &[u8], cuts: &[usize]) {
     cc.update(tail);
     a.update(tail);
     c64.update(tail);
+    nv.update(tail);
+    rd.update(tail);
+    gi.update(tail);
+    assert_eq!(nv.finalize(), checksum::crc64_nvme(data));
+    assert_eq!(rd.finalize(), checksum::crc64_redis(data));
+    assert_eq!(gi.finalize(), checksum::crc64_go_iso(data));
     assert_eq!(c.finalize(), crc32(data));
     assert_eq!(cc.finalize(), crc32c(data));
     assert_eq!(a.finalize(), adler32(data));
@@ -72,7 +84,7 @@ fn chunking_is_invariant() {
         cuts.sort_unstable();
         chunked_equals_oneshot(data, &cuts);
     }
-    println!("robustness: {trials} chunk splittings over a 40000-byte buffer all equal one-shot (crc32/crc32c/adler32/crc64xz)");
+    println!("robustness: {trials} chunk splittings over a 40000-byte buffer all equal one-shot (crc32/crc32c/adler32/crc64xz/nvme/redis/goiso)");
 }
 
 #[test]

@@ -116,8 +116,30 @@ fn mutate(r: &mut Rng, d: &mut Vec<u8>) {
 }
 
 fn check(d: &[u8], ctx: &str) -> (bool, bool) {
+    if let Ok(p) = jpegmeta::inspect_prefix(d) {
+        let _ = p.to_json();
+        if p.format.editable() {
+            assert_eq!(
+                p.segments.iter().map(|s| s.len).sum::<usize>(),
+                d.len(),
+                "{ctx}: prefix segments tile ({:?}, {:?})",
+                p.format,
+                p.segments.iter().map(|s| (s.id.name(), s.offset, s.len)).collect::<Vec<_>>()
+            );
+        }
+    }
     let Ok(info) = inspect(d) else { return (false, false) };
     let _ = info.to_json();
+    if let Some(r) = jpegmeta::thumbnail(d) {
+        assert!(
+            r.start < r.end && r.end <= d.len() && d[r.start..r.start + 2] == [0xFF, 0xD8],
+            "{ctx}: thumbnail range {r:?}"
+        );
+        assert!(info.has_thumbnail, "{ctx}: a thumbnail range without has_thumbnail");
+    }
+    if info.format.editable() {
+        assert_eq!(info.segments.iter().map(|s| s.len).sum::<usize>(), d.len(), "{ctx}: segments tile");
+    }
     let mut stripped = false;
     if let Ok(out) = strip(d, &StripOptions::default()) {
         stripped = true;
@@ -157,7 +179,8 @@ fn check(d: &[u8], ctx: &str) -> (bool, bool) {
 fn mutated_fixtures() {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let iters: usize = std::env::var("JPEGMETA_FUZZ").ok().and_then(|s| s.parse().ok()).unwrap_or(120_000);
-    let fx: Vec<Vec<u8>> = editable().into_iter().map(|f| f.data).collect();
+    // every fixture, HEIC and AVIF included (their box walk is fuzzed through inspect)
+    let fx: Vec<Vec<u8>> = facts().into_iter().map(|f| f.data).collect();
     let seed: u64 = std::env::var("JPEGMETA_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x9E37_79B9_7F4A_7C15);
     let mut r = Rng(seed | 1);
     let (mut ok, mut stripped, mut dpi) = (0, 0, 0);

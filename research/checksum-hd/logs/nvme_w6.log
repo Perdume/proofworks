@@ -1,0 +1,5 @@
+### 2026-12-09T16:47:02Z $ zech 0xad93d23594c93659 6 17000 4
+zech poly=0xad93d23594c93659 w=6 N=17000 m1=2 m2=2 |L1|=1.445e8 |L2|=1.445e8 (tables 0.5s)
+HIT w=6 D=13062 exps=0,3875,6346,6625,12686,13062
+FOUND weight=6 count=2 min_degree=13062
+RESULT poly=0xad93d23594c93659 width=64 w=6 N=17000 L_w=13062 (exact: every weight-6 multiple of degree < 17000 enumerated) secs=328.1 candidates=40

@@ -1,0 +1,22 @@
+[package]
+name = "protocanon"
+version = "0.1.0"
+description = "Schema-driven protobuf canonical-bytes checker: accepts only the one encoding every major parser reads as the same message"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/protocanon"
+publish = false
+keywords = ["protobuf", "canonical", "malleability", "verify", "no_std"]
+categories = ["encoding", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "protocanon"
+required-features = ["std"]

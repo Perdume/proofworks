@@ -94,7 +94,7 @@ from a fallback except that stderr line. Prefer recovering the base and reanchor
 GNU patch places a hunk at the nearest exact match, and if there is none, retries while
 ignoring up to `-F` (default 2) context lines at each end. An anchored patch's extra
 context is exactly what fuzz ignores, so a recipient using plain `patch -p1` loses the
-protection. Recommend `git apply`, `patchguard apply`, or `patch -p1 -F0`, and
+protection. Recommend `git apply`, `proofkit patchguard apply`, or `patch -p1 -F0`, and
 `--dry-run` first. On the fixture, plain `patch` takes `test-windows` without any message
 beyond `patching file`:
 

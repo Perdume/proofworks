@@ -1,5 +1,5 @@
 //! `csvguard`: check, lint, format and read CSV the way eight popular readers do.
-use csvguard::{Dialect, FormatOptions, Profile, Rule, check, format, lint, parse};
+use csvguard::{Dialect, FormatOptions, Profile, Rule, check, format, lint_summary, parse};
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
@@ -85,9 +85,9 @@ fn load(path: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let raw: Vec<String> = std::env::args().skip(1).collect();
+    let raw: Vec<String> = cli::args().skip(1).collect();
     let Some((cmd, rest)) = raw.split_first() else {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
@@ -104,7 +104,7 @@ fn main() -> ExitCode {
         "explain" => cmd_explain(&args),
         "readers" => cmd_readers(),
         "help" | "-h" | "--help" => {
-            print!("{USAGE}");
+            print!("{}", cli::usage_text(USAGE));
             Ok(true)
         }
         other => cli::usage_error(format_args!("unknown command '{other}'")),
@@ -151,7 +151,7 @@ fn cmd_lint(args: &Args) -> Result<bool, String> {
     let f = one_file(args)?;
     let src = load(&f)?;
     let name = if f == "-" { "<stdin>" } else { &f };
-    let report = lint(&src, Profile { strict: args.strict });
+    let report = lint_summary(&src, Profile { strict: args.strict });
     let mut o = String::new();
     if report.violations.is_empty() {
         o.push_str(&format!("{name}: portable{}\n", if args.strict { " (strict)" } else { "" }));
@@ -165,20 +165,19 @@ fn cmd_lint(args: &Args) -> Result<bool, String> {
             o.push_str(&format!("  {v} ({})\n", readers_list(v.rule)));
         }
     }
-    if report.readers.is_empty() {
+    if !report.utf8 {
         o.push_str("  (not UTF-8: the reader models read text, so readers are not compared)\n");
         print!("{o}");
         return Ok(report.violations.is_empty());
     }
-    let width = report.table.iter().map(Vec::len).max().unwrap_or(0);
     let plural = |n: usize, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "s" });
-    o.push_str(&format!("RFC 4180: {}, up to {} each\n", plural(report.table.len(), "row"), plural(width, "field")));
+    o.push_str(&format!("RFC 4180: {}, up to {} each\n", plural(report.rows, "row"), plural(report.width, "field")));
     let mut same: Vec<&str> = Vec::new();
     let mut lines = Vec::new();
-    for r in &report.readers {
-        match &r.difference {
-            None => same.push(r.dialect.id()),
-            Some(d) => lines.push(format!("  {:<10} {d}\n", r.dialect.id())),
+    for (dialect, difference) in &report.readers {
+        match difference {
+            None => same.push(dialect.id()),
+            Some(d) => lines.push(format!("  {:<10} {d}\n", dialect.id())),
         }
     }
     if !same.is_empty() {

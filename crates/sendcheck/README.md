@@ -43,8 +43,9 @@ $ sendcheck copy 명단.xlsx 명단-보내기용.xlsx
 ```
 
 `check` exits 0 when nothing is hidden, 1 when something is, 2 when the file
-cannot be read (`--json` for the report the app shows, `--texts` to add every
-piece of text). `copy` takes `--remove recommended|all|none|LIST`,
+cannot be read (`--json` for one line with `input`, `ok` and `findings`, one
+`sendcheck/<place>` per hidden place, followed by the report the app shows;
+`--texts` adds every piece of text). `copy` takes `--remove recommended|all|none|LIST`,
 `--keep LIST`, `--mask hidden|all|off`, `--style partial|full`;
 `sendcheck actions` lists the removals. The recommended copy removes every
 hidden place whose removal leaves the visible cells as they are (it keeps a

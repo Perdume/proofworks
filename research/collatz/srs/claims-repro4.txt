@@ -1,0 +1,3 @@
+avoid 4 7 9
+avoid 3 0 1
+avoid 3 3

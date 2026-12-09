@@ -6,12 +6,15 @@
 #   nostd     the library builds without std
 #   wasm      the library builds for wasm32-unknown-unknown
 #   test      cargo test --release:
-#             - 18 recorded fixtures (Samsung- and iPhone-style EXIF with GPS,
+#             - 20 recorded fixtures (Samsung- and iPhone-style EXIF with GPS,
 #               thumbnail, maker note, MPF + secondary image, motion photo,
 #               progressive, restart markers, fill bytes, split ICC, CMYK +
 #               Adobe + IPTC; PNG eXIf / XMP / text / APNG / raw profile; WebP
-#               lossy / lossless / animated; AVIF; HEIC header): inspect equals
-#               what Pillow read (format, size, orientation, DPI, GPS, position)
+#               lossy / lossless / animated; AVIF with EXIF; two phone-shaped
+#               HEIC files and a header): inspect equals what Pillow read
+#               (format, size, orientation, DPI, GPS, position, capture time,
+#               camera; HEIC by construction); every prefix reads, and once
+#               the EXIF is whole gives the same capture time and camera
 #             - every strip mode on every fixture: image bytes identical
 #               (JPEG SOS..EOI, PNG IDAT, WebP bitstream), no location left,
 #               ICC kept byte for byte, output a fixed point; GPS zeroed in place;
@@ -80,10 +83,10 @@ fixtures:
 	@$(has_pillow) || { echo 'jpegmeta: verify-full needs python3 with Pillow'; exit 1; }
 	@rm -rf $(T)/regen $(T)/regen-dump
 	$(PY) $(R)/make_fixtures.py $(T)/regen > /dev/null
-	@diff <(cut -f1-11 tests/data/fixtures/facts.tsv) <(cut -f1-11 $(T)/regen/facts.tsv) \
+	@diff <(cut -f1-16 tests/data/fixtures/facts.tsv) <(cut -f1-16 $(T)/regen/facts.tsv) \
 	  || { echo 'jpegmeta: Pillow now reads the rebuilt fixtures differently (fixture drift)'; exit 1; }
 	@echo 'jpegmeta: fixtures rebuilt by today'"'"'s Pillow give the recorded facts'
-	JPEGMETA_FIXTURES=$(abspath $(T))/regen JPEGMETA_DUMP=$(abspath $(T))/regen-dump $(CARGO) test -q --release -p jpegmeta --test fixtures -- --nocapture 2>&1 | grep -oE 'fixtures: .*|FAILED|panicked.*'
+	set -o pipefail; JPEGMETA_FIXTURES=$(abspath $(T))/regen JPEGMETA_DUMP=$(abspath $(T))/regen-dump $(CARGO) test -q --release -p jpegmeta --test fixtures -- --nocapture 2>&1 | grep -oE 'fixtures: .*|FAILED|panicked.*'
 	$(PY) $(R)/oracle.py $(T)/regen $(T)/regen-dump $(BIN)
 
 fresh:
@@ -91,4 +94,4 @@ fresh:
 	$(PY) $(R)/fresh.py $(T)/fresh-full 3000 $$RANDOM $(BIN)
 
 fuzz:
-	JPEGMETA_FUZZ=2000000 JPEGMETA_SEED=$$RANDOM$$RANDOM $(CARGO) test -q --release -p jpegmeta --test robust mutated -- --nocapture 2>&1 | grep -oE 'robustness: .*|FAILED|panicked.*'
+	set -o pipefail; JPEGMETA_FUZZ=2000000 JPEGMETA_SEED=$$RANDOM$$RANDOM $(CARGO) test -q --release -p jpegmeta --test robust mutated -- --nocapture 2>&1 | grep -oE 'robustness: .*|FAILED|panicked.*'

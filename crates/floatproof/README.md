@@ -1,8 +1,17 @@
 # floatproof
 
 Shortest round-trip printing for low-precision floats, proved over every bit
-pattern, and a checked certificate that the f64/f32 printer inside serde_json
-(`zmij` 1.0.23) prints the shortest round-trip decimal for every finite input.
+pattern, checked certificates that two production f64/f32 printers, the
+one inside serde_json (`zmij` 1.0.23) and the one inside ssrJSON (`xjb`),
+print the shortest round-trip decimal for every finite input, and
+certificates that Go 1.27's float printing and parsing (`strconv`, fast
+unrounded scaling) are exact, a certificate that SQLite 3.55's
+`CAST(CAST(x AS TEXT) AS REAL)` returns every finite double, and a proof
+that all 36 integer <-> float conversions of Rust's `compiler_builtins`
+(what `u128 as f64`, `f64 as i128` and every `f128` cast call) are correct
+for every argument, and certificates that Swift's `Double` and `Float80`
+printer (SwiftDtoa v2) prints a shortest round-trip decimal for every finite
+input.
 No dependencies, `no_std` + `alloc`, `#![forbid(unsafe_code)]`, builds for
 wasm32.
 
@@ -107,7 +116,154 @@ proof of its regular binary64 path in August 2026 (with `extra_shift = 9`);
 the Rust port keeps `extra_shift = 6` and also has f32, subnormal and
 power-of-two paths, which these certificates cover.
 
-## 3. A corpus for anyone who writes a float printer
+## 3. A certificate for xjb (ssrJSON's float printer)
+
+[xjb](https://github.com/xjb714/xjb) is a Schubfach-derived C++ printer with
+SIMD digit output; ssrJSON 0.0.26 ships it, and its README points to
+`make check` (a test run) as its correctness proof. `proofs/xjb_f64.cert`,
+`proofs/xjb_f32_x64.cert` and `proofs/xjb_f32_aarch64.cert` cover its
+decision code at commit `455270a` for every finite f64 and f32: both source
+files (`ftoa.cpp`, and `ftoa_json.cpp` for JSON), both CPU code paths (the
+f32 last-digit formula differs between x86-64 and aarch64), the subnormals
+and all powers of two. `floatproof xjb-cert check` re-derives them byte for
+byte in about 1.5 s, [`tools/check_xjb_cert.py`](tools/check_xjb_cert.py)
+independently in about 3 s, and 8 injected defects are each rejected. Method
+and numbers: [PROOF.md](PROOF.md) section 9.
+
+The model ([`src/xjb.rs`](src/xjb.rs)) is tied to the real C++ by
+[research/floatproof/xjb](../../research/floatproof/xjb), which links 14 builds
+(SSE2 through AVX-512, scalar, aarch64 paths, ftoa_json.cpp, ssrJSON's copy)
+and finds them printing exactly the certified decimal on all 2^32 f32 bit
+patterns, every value the certificates name and 1.25 million random inputs.
+Two layout facts came out of it: `ftoa.cpp` prints exactly what Python's
+`repr()` prints (1,112,793 values, 0 differences), and `ftoa_json.cpp`
+prints exactly ECMAScript's `Number::toString` except that integer values
+below 1e21 get a trailing `.0` (`123.0` where ECMAScript writes `123`) and
+zero is `0.0` or `-0.0` (ECMAScript: `0`).
+`xjb::render` restates both layouts.
+
+## 4. Go's float printing and parsing (uscale)
+
+Go 1.27 prints and parses floats with Russ Cox's "fast unrounded scaling"
+(`internal/strconv/uscale.go`). [GOUSCALE.md](GOUSCALE.md) checks the shipped
+code, not just the published algorithm: a lemma about Go's own `uscale`
+(the `hi<<64 - lo` table form, the fast path and the `mid-mid2 > 1` sticky
+bit) says it is exact unless the scaled fraction lies within `2^-64` of an
+integer, and four certificates count and list every call that lands there.
+
+| | f64 printing | f32 printing | f64 parsing | f32 parsing |
+|---|---:|---:|---:|---:|
+| sections | 2,098 | 277 | 2,453 | 1,576 |
+| calls in a window / wrong | 0 / 0 | 0 / 0 | 932 / 0 | 111 / 0 |
+| result | every finite value certified | every finite value certified | every `d < 2^64`, `p` in -345..310 | every `d < 2^64`, `p` in -70..40 |
+
+`floatproof gouscale-cert check` re-derives them in 0.6 s and checks the lemma
+exhaustively for word sizes 2 to 8; the Python checker re-derives them
+independently; eight injected defects are each rejected. Real go1.27.5
+agrees with the model on every positive finite f32, every certificate value
+and 6,000,000 random lines (`make verify-full`). No defect found.
+
+## 5. SQLite's REAL <-> TEXT conversions
+
+SQLite 3.52 rewrote its float conversions in 64-bit integer arithmetic and
+made `CAST(x AS TEXT)` round-trip (17 digits from an 18-digit decode, shortened
+when SQLite's own re-parse allows). [SQLITE.md](SQLITE.md) checks the 3.55.0
+code: lemma W says its decimal -> binary scaling (96-bit power, 32-bit middle
+words) is exact up to `(2 + |pm - P|) 2^-32` of the product's last bit, and
+the certificate bounds the 17-digit output per binade.
+
+| question | result |
+|---|---|
+| `CAST(CAST(x AS TEXT) AS REAL) == x` | certified for every finite double (`-0.0` comes back as `+0.0`) |
+| `sqlite3Fp10Convert2(d, p)` correctly rounded | certified for every `d < 2^64` and `p`, on exact ties and outside a `2^-38` ulp window around each rounding boundary |
+| inputs inside that window, n-digit `printf` digits | outside the certificate (counted by `sqlite-cert counts`; results kept in private notes) |
+
+`floatproof sqlite-cert check` re-derives the certificate in 0.2 s, checks
+lemma W exhaustively at small word sizes and runs the cross-checks; the
+Python checker reproduces it byte for byte; eight injected defects are each
+rejected. Real SQLite 3.55.0 (both product branches) agrees with the model on
+every certificate value, the f64 corpus, 10,000,000 random values printed and
+read back and 100,000,000 random decimal strings (`make verify-full`).
+
+## 6. Rust's integer <-> float conversions (compiler-builtins)
+
+When the target has no instruction, `as` between integers and floats calls
+`compiler_builtins` (`src/float/conv.rs`): every 128-bit integer <-> float
+cast and every `f128` cast on x86-64, the 64-bit ones on 32-bit targets.
+Mara Bos's branch-free rewrite (2022) is tested upstream by hand-picked
+values and random samples. Here every function is proved for every
+argument: integer -> float rounds to nearest, ties to even, and float ->
+integer truncates and saturates exactly as Rust's `as` says; no operation
+on the path overflows. Pinned: compiler_builtins 0.1.160 (the copy in
+rustc 1.97 has the same code). Method: [PROOF.md section 11](PROOF.md).
+
+| | f32 | f64 | f128 |
+|---|---|---|---|
+| u32 -> | `__floatunsisf` proved | `__floatunsidf` proved | `__floatunsitf` proved |
+| u64 -> | `__floatundisf` proved | `__floatundidf` proved | `__floatunditf` proved |
+| u128 -> | `__floatuntisf` proved | `__floatuntidf` proved | `__floatuntitf` proved |
+| i32 -> | `__floatsisf` proved | `__floatsidf` proved | `__floatsitf` proved |
+| i64 -> | `__floatdisf` proved | `__floatdidf` proved | `__floatditf` proved |
+| i128 -> | `__floattisf` proved | `__floattidf` proved | `__floattitf` proved |
+| -> u32 | `__fixunssfsi` proved | `__fixunsdfsi` proved | `__fixunstfsi` proved |
+| -> u64 | `__fixunssfdi` proved | `__fixunsdfdi` proved | `__fixunstfdi` proved |
+| -> u128 | `__fixunssfti` proved | `__fixunsdfti` proved | `__fixunstfti` proved |
+| -> i32 | `__fixsfsi` proved | `__fixdfsi` proved | `__fixtfsi` proved |
+| -> i64 | `__fixsfdi` proved | `__fixdfdi` proved | `__fixtfdi` proved |
+| -> i128 | `__fixsfti` proved | `__fixdfti` proved | `__fixtfti` proved |
+
+Counterexamples: none. Two independent proofs of each function:
+
+* a case-split certificate (`proofs/conv/intconv.cert`, 5,589 classes):
+  inside each class every shift is constant, so the transcription runs
+  exactly over BDDs and is compared with the specification built from its
+  definition. `floatproof conv-cert check` re-derives it in 0.2 s and a
+  separate Python implementation (own transcription, BDDs and
+  specification) reprints it byte for byte in 4 s;
+* z3 on 36 SMT-LIB queries generated from the same transcription against
+  the SMT-LIB floating-point theory (`proofs/conv/*.smt2`): all `unsat`,
+  3 min 39 s.
+
+11 injected defects (rounding, sticky and round bits, exponent, saturation,
+NaN, sign) are each rejected by both. All 2^32 arguments of the 12
+functions that take 32 bits agree with the specification. The pinned crate,
+the running toolchain's own symbols and `as` (x86-64 instructions for
+64-bit and narrower) agree with the specification on every class boundary
+and on 100,000,000 random arguments per function
+([research/floatproof/intconv](../../research/floatproof/intconv)).
+
+.NET's `UInt128`/`Int128` conversions credit the same author but are a
+different algorithm (a port of `floatconv`'s `u128_to_f64_round`, which
+adds two doubles). Its four `double` conversions are proved separately with
+z3 in research/floatproof/intconv/dotnet.
+
+## 7. Swift's float printer (SwiftDtoa v2)
+
+`print(x)` and `description` for `Double` and `Float80` in Swift come from
+SwiftDtoa v2. Upstream checked binary64 and float80 against reference files
+and billions of random values; there was no proof.
+[SWIFTDTOA.md](SWIFTDTOA.md) proves for every finite input that the output
+reads back to the input and has the fewest significant digits (closeness
+among equally short decimals is not claimed). Pinned: `SwiftDtoa.cpp` of
+swift-6.2.4 (the last release with the C file) for both formats, and the
+Swift port that replaced it in 6.3 (`FloatingPointToString.swift` of
+swift-6.4.3) for binary64.
+
+| | binary64 | float80 |
+|---|---|---|
+| exponent fields closed | 2,047 of 2,047 | 32,767 of 32,767 |
+| significands checked one by one | 11,238 near cuts, 1,150 residue classes, 16,777,215 subnormals | 6,100 near cuts, 1,490 residue classes, 1,023 denormals |
+| re-derivation (two independent checkers) | Rust 2.3 s, Python 1 s | Rust 24 s, Python 33 s |
+| mutations rejected | 6 of 6 | |
+| real code, same text | C 6.2.4 and Swift 6.4.3: 1,272,443 values | C 6.2.4: 2,417,127 values |
+
+The real-code counts are every value the certificates run through the model
+plus 1,000,000 random bit patterns per format (`make verify-full`, the C file
+built with g++, Swift's `Double.description` from the 6.4.3 Linux toolchain).
+float80 is a format no other shortest-printer proof covers: a 64-bit
+significand with an explicit integer bit, pseudo-denormals, 256-bit scaling.
+
+## 8. A corpus for anyone who writes a float printer
 
 `corpus/f64_hard.tsv.gz` (48,587 values) and `corpus/f32_hard.tsv` (5,837)
 hold, for every binade, the significands whose exact decimal expansion sits
@@ -137,19 +293,44 @@ floatproof exhaustive [f16|bf16|e4m3|e5m2]   every bit pattern vs the reference
 floatproof show f16 3c00 0001                one value: digits, std style, both tie rules
 floatproof zmij-cert gen|check|mutate [DIR]  derive, re-check, mutation test
 floatproof zmij-render gen|check|mutate [DIR] rendering certificate: derive, re-check, mutation test
+floatproof xjb-cert gen|check|mutate [DIR]   the same for xjb
+floatproof gouscale-cert gen|check|mutate [DIR]   the same for Go's uscale (GOUSCALE.md)
+floatproof gouscale-cert f32-all             Go model vs certified zmij model, all f32
+floatproof sqlite-cert gen|check|mutate|counts [DIR]   SQLite 3.55 REAL <-> TEXT (SQLITE.md)
+floatproof sqlite-cert values|lines          certificate values; model answers to harness lines
+floatproof sqlite-cert render-digest|parse-digest N SEED   model side of the random harness runs
+floatproof conv-cert gen|check|mutate [DIR] integer <-> float conversions: case-split certificate
+floatproof conv-cert smt|smt-check [DIR]     the z3 queries
+floatproof conv-cert exhaustive [DIR] [STRIDE]  32-bit arguments vs the specification
+floatproof swiftdtoa-cert gen|check [DIR] [f64|f80|all]   Swift's SwiftDtoa v2 (SWIFTDTOA.md)
+floatproof swiftdtoa-cert mutate|points|model   mutation test; link-gate inputs and model text
 floatproof corpus [DIR] [f32|f64]            rebuild the boundary-hard corpus
 ```
 
 ## Gates
 
-`make verify` (about 35 s on 4 vCPU, build included): build, `no_std` +
+`make verify` (about 60 s on 4 vCPU, build included): build, `no_std` +
 `forbid(unsafe_code)`, wasm32 build, unit tests, exhaustive small formats,
-both zmij certificates re-derived byte for byte, 6/6 mutations rejected, the
-Python checker, the f32 corpus rebuilt, the rendering certificate re-derived
-(Rust and Python) with 3/3 rendering mutations rejected, the token alignment,
-and the real zmij 1.0.23 source linked in the default configuration (needs
-the cargo cache or static.crates.io; without them it fails as UNVERIFIED).
-`make verify-full` adds the real-crate harness (zmij, half), nightly std
-`f16`, numpy/ml_dtypes, the f64 corpus rebuild, the printer differential, the
-link in the other five build configurations, and other languages' printers on
-the corpus (research/floatproof/oracles/langs).
+the zmij and xjb certificates re-derived byte for byte, 6/6 and 8/8
+mutations rejected, the Python checkers, the f32 corpus rebuilt, the
+rendering certificate re-derived (Rust and Python) with 3/3 rendering
+mutations rejected, the token alignment, the real zmij 1.0.23 source
+linked in the default configuration (needs the cargo cache or
+static.crates.io; without them it fails as UNVERIFIED), and the four Go
+certificates with lemma U, cross-checks, 8/8 mutations and their Python
+checker, the SQLite certificate with lemma W, cross-checks, 8/8
+mutations and its Python checker, and the conversion certificate (Rust and
+Python), its 11/11 mutations, the z3 queries regenerated byte for byte and
+every 256th 32-bit argument, and the SwiftDtoa binary64 certificate (Rust
+and Python, tables re-extracted from the pinned sources) with 6/6
+mutations. `make verify-full`
+adds the real-crate harness (zmij, half), nightly std `f16`,
+numpy/ml_dtypes, the f64 corpus rebuild, the printer differential, the link
+in the other five build configurations, other languages' printers on the
+corpus (research/floatproof/oracles/langs), the xjb C++ harness, the
+real-Go oracle for the uscale certificates (go1.27.5), the real SQLite
+3.55.0 harness (amalgamation pinned by SHA3, built twice), all 2^32
+arguments of the 32-bit conversions, z3 on the conversion queries and their
+mutants, the compiler-builtins harness, the SwiftDtoa float80 certificate
+and the real SwiftDtoa C file (and the Swift 6.4.3 port when `swiftc` is on
+PATH or in `SWIFTC`).

@@ -1,0 +1,14 @@
+claim: avoid 3 Todd 5,7 | 12 rules
+NOT PROVED after 900.0s; 0 steps found; remaining: fftE>0tfE fttE>1ftE fE>E f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft
+claim: avoid 3 Todd 1 | 13 rules
+NOT PROVED after 900.1s; 0 steps found; remaining: fttE>1ftE tftE>2ffE tttE>2ttE fE>E f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft
+claim: avoid 3 Todd 5 | 13 rules
+NOT PROVED after 900.1s; 0 steps found; remaining: fftE>0tfE fttE>1ftE tttE>2ttE fE>E f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft
+claim: avoid 3 Todd 7 | 13 rules
+NOT PROVED after 900.2s; 0 steps found; remaining: fftE>0tfE fttE>1ftE tftE>2ffE fE>E f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft
+claim: avoid 3 Ceven 0 | 13 rules
+NOT PROVED after 900.2s; 0 steps found; remaining: ftfE>ftE tffE>tfE ttfE>ttE tE>2fE f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft
+claim: S-minus ffD>0D | 11 rules
+NOT PROVED after 900.1s; 0 steps found; remaining: tfD>D tD>2D f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft
+claim: S-minus tfD>D | 11 rules
+NOT PROVED after 900.2s; 0 steps found; remaining: ffD>0D tD>2D f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft

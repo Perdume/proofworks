@@ -1,0 +1,76 @@
+[
+ {
+  "name": "clean",
+  "level": "high",
+  "area": "subject_note",
+  "text": "시의 화자가 처한 상황을 파악하고 비유적 표현의 효과를 탐구함."
+ },
+ {
+  "name": "language-test",
+  "level": "high",
+  "year": 2024,
+  "area": "subject_note",
+  "text": "TOEFL 110점을 받았으며 영어 토론에서 논리적으로 주장함."
+ },
+ {
+  "name": "newline",
+  "level": "high",
+  "area": "behavior",
+  "text": "성실함.\r\n배려심이 깊음.\n질문이 많음."
+ },
+ {
+  "name": "newline-2",
+  "level": "high",
+  "area": "behavior",
+  "newline": 2,
+  "text": "성실함.\r\n배려심이 깊음.\n질문이 많음."
+ },
+ {
+  "name": "over",
+  "level": "high",
+  "area": "volunteer",
+  "text": "지역 아동센터에서 초등학생의 학습을 도우며 눈높이에 맞춘 설명 방법을 고민함. 지역 아동센터에서 초등학생의 학습을 도우며 눈높이에 맞춘 설명 방법을 고민함. 지역 아동센터에서 초등학생의 학습을 도우며 눈높이에 맞춘 설명 방법을 고민함. 지역 아동센터에서 초등학생의 학습을 도우며 눈높이에 맞춘 설명 방법을 고민함. 지역 아동센터에서 초등학생의 학습을 도우며 눈높이에 맞춘 설명 방법을 고민함. 지역 아동센터에서 초등학생의 학습을 도우며 눈높이에 맞춘 설명 방법을 고민함."
+ },
+ {
+  "name": "mixed",
+  "level": "high",
+  "area": "career",
+  "text": "KAIST 교수의 특강을 듣고, 특허 출원 과정을 조사함. 삼성전자 견학 후 반도체 공정에 흥미를 느낌 😀"
+ },
+ {
+  "name": "award-area",
+  "level": "high",
+  "area": "award_name",
+  "text": "교내 과학탐구대회 금상"
+ },
+ {
+  "name": "middle-contest",
+  "level": "middle",
+  "area": "club",
+  "text": "교내 수학경시대회에 참가하여 은상을 받음."
+ },
+ {
+  "name": "middle-mock",
+  "level": "middle",
+  "area": "subject_note",
+  "text": "모의고사 문제를 풀며 개념을 복습함."
+ },
+ {
+  "name": "elementary",
+  "level": "elementary",
+  "area": "behavior",
+  "text": "친구를 배려하고 수업에 적극적으로 참여함. 영어 학원에서 배운 표현을 발표함."
+ },
+ {
+  "name": "school-own",
+  "level": "high",
+  "area": "club",
+  "text": "가람제 공연을 기획함."
+ },
+ {
+  "name": "symbols",
+  "level": "high",
+  "area": "subject_note",
+  "text": "‘공감’과 “소통”을 주제로 한 글쓰기 — 3·1 운동 ① 자료 분석 (A+)"
+ }
+]

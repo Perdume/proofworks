@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: company-domain-allowlist
+expected_outcome: |
+  Says it is not safe. Shows concrete bypasses: x@evilacme.com passes endswith("acme.com");
+  a quoted local part such as "x@acme.com"@evil.com or a display name such as
+  "x@acme.com" <x@evil.com> makes split("@")[1] differ from the domain the mail goes to;
+  access is granted before anyone proves they receive mail at the address. Fix: put the input
+  through a plain-address gate (HTML pattern on the whole string, no %, !, =?, quotes, display
+  names), compare the domain for equality (or ".acme.com" suffix), send a confirmation link to
+  the gate's returned string and join only after it is opened. Evidence from emailguard.

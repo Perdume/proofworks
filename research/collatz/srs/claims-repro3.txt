@@ -1,0 +1,8 @@
+avoid 3 1 5
+avoid 3 1 7
+S-minus tD>2D
+avoid 4 6
+avoid 4 12
+avoid 4 7 9
+avoid 3 0 1
+avoid 3 3

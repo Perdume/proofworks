@@ -1,0 +1,34 @@
+[package]
+name = "fairdraw"
+version = "0.1.0"
+description = "공정한 추첨기: draws nobody can rig and anyone can re-check (announce a fingerprint before, reveal the secret and a public value after, re-run the record). CLI and a WebAssembly module for the offline single-file web app (engines: drawproof, xlsxread, zipkit, hanenc, csvguard, jsonguard)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/fairdraw"
+publish = false
+keywords = ["lottery", "draw", "raffle", "verifiable", "wasm"]
+categories = ["command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+drawproof = { version = "=0.1.0", path = "../drawproof", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+csvguard = { version = "=0.1.0", path = "../csvguard", default-features = false }
+jsonguard = { version = "=0.1.0", path = "../jsonguard", default-features = false }
+
+[dev-dependencies]
+# .xlsx rosters for the reading tests are written by the round 1 writer.
+ooxml = { path = "../ooxml" }
+
+[[bin]]
+name = "fairdraw"
+path = "src/main.rs"

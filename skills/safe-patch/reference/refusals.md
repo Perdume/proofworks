@@ -7,7 +7,7 @@ Node 22), and `base/`, the workflow as it was then.
 
 ## The report
 
-`patchguard check` and `apply` print one line per refused hunk on stderr, then a summary.
+`proofkit patchguard check` and `apply` print one line per refused hunk on stderr, then a summary.
 With `--json` they print one object on stdout instead:
 
 | key | meaning |
@@ -22,7 +22,7 @@ With `--json` they print one object on stdout instead:
 | `status: "not_found"` | `closest`, when some place matches partly: `line`, `matching` (lines of the hunk that match there), `first_difference` (1-based line of the hunk's old side that differs) |
 
 ```console
-$ patchguard check --json bump-node.patch
+$ proofkit patchguard check --json bump-node.patch
 {"ok":false,"files":[{"file":".github/workflows/ci.yml","status":"refused","hunks":[{"hunk":1,"header":"@@ -19,7 +19,7 @@","patch_line":5,"status":"ambiguous","candidates":[8,19,30],"git_would_pick":19}]}],"hunks":1,"refused":1,"written":false}
 ```
 
@@ -42,7 +42,7 @@ Check it out next to the working tree, without touching it:
 
 ```sh
 git worktree add --detach ../base "$(git merge-base HEAD origin/their-branch)"
-patchguard reanchor --root ../base change.patch > anchored.patch
+proofkit patchguard reanchor --root ../base change.patch > anchored.patch
 git worktree remove ../base
 ```
 
@@ -59,7 +59,7 @@ $ awk '/^diff --git /{path=substr($3, 3)} /^index /{split($2, b, "\\.\\."); if (
   while read -r blob path; do \
     mkdir -p "../base/$(dirname "$path")" && git cat-file -p "$blob" > "../base/$path" || echo "missing blob $blob for $path"; \
   done
-$ patchguard reanchor -q --root ../base bump-node.patch | patchguard apply
+$ proofkit patchguard reanchor -q --root ../base bump-node.patch | proofkit patchguard apply
 patchguard: applied 1 hunks to 1 files; every hunk matched exactly one place.
 $ git diff --stat
  .github/workflows/ci.yml | 2 +-
@@ -87,7 +87,7 @@ Decide the copy from evidence, and tell the user which evidence: the text after 
 `@@` (git's function context), the commit message or PR description, names in `+` lines.
 If nothing decides it, list the candidates with their enclosing job, function or test and
 ask. Then make the edit at the chosen place and, if a patch file is needed, write it with
-`patchguard diff` so the next person does not face the same question.
+`proofkit patchguard diff` so the next person does not face the same question.
 
 ## Not found
 
@@ -99,8 +99,8 @@ Find out why before changing anything:
    reports a near miss whose first difference is the `-` line:
 
    ```console
-   $ patchguard reanchor -q --root base bump-node.patch > anchored.patch && patchguard apply -q anchored.patch
-   $ patchguard check anchored.patch; echo "exit=$?"
+   $ proofkit patchguard reanchor -q --root base bump-node.patch > anchored.patch && proofkit patchguard apply -q anchored.patch
+   $ proofkit patchguard check anchored.patch; echo "exit=$?"
    patchguard: refused .github/workflows/ci.yml: hunk 1 (@@ -17,11 +17,11 @@, patch line 5): context not found. Closest: line 28 (10 lines match, first difference at preimage line 6).
    patchguard: 1 of 1 hunks refused; nothing was written.
    exit=1
@@ -115,7 +115,7 @@ Find out why before changing anything:
    do not loosen the match.
 3. **The code moved on.** The lines the patch expects were edited since. Read the patch's
    intent, make the equivalent change to the current code by hand, and if a patch file is
-   needed, write a new one with `patchguard diff`. Do not reach for fuzz: fuzz is exactly
+   needed, write a new one with `proofkit patchguard diff`. Do not reach for fuzz: fuzz is exactly
    "apply where it almost matches".
 
 ## Moved (reanchor only)
@@ -125,7 +125,7 @@ Find out why before changing anything:
 
 ```console
 $ sed 's/^@@ -19,7 +19,7 @@/@@ -20,7 +20,7 @@/' bump-node.patch > shifted.patch
-$ patchguard reanchor --root base shifted.patch; echo "exit=$?"
+$ proofkit patchguard reanchor --root base shifted.patch; echo "exit=$?"
 patchguard: cannot re-anchor .github/workflows/ci.yml: hunk 1 (@@ -20,7 +20,7 @@, patch line 5): does not match at its stated line; it matches at line(s) 8, 19. The file changed since the patch was made.
 patchguard: nothing written; the patch does not match the files it claims to be made from.
 exit=1
@@ -141,7 +141,7 @@ no information and the copy has to be decided as in [No base](#no-base).
 counts in `@@ -a,b +c,d @@` disagree with its lines, a line lost its leading space,
 `+`, `-` or `\`, or the text was rewrapped. Every applier rejects such a patch (git says
 `corrupt patch`). Get the original again; if it was written by hand or by a model, make the
-intended edit directly and produce a fresh patch with `patchguard diff`. Do not adjust the
+intended edit directly and produce a fresh patch with `proofkit patchguard diff`. Do not adjust the
 counts until it parses: a parseable wrong patch is worse than an unparseable one.
 
 ## Options

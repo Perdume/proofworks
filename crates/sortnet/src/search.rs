@@ -323,10 +323,24 @@ pub fn beam_layer(
     tau: Option<&[u8]>,
     threads: usize,
 ) -> Vec<Partial> {
+    beam_layer_from(n, base, beam, tau, threads, &[], None)
+}
+
+/// [`beam_layer`] that continues a partial layer `start` (already applied to `base`) and, with
+/// `group`, only adds comparators between channels of different groups (`group[c] == 0`: any).
+pub fn beam_layer_from(
+    n: usize,
+    base: &[u64],
+    beam: usize,
+    tau: Option<&[u8]>,
+    threads: usize,
+    start: &[Comparator],
+    group: Option<&[u8]>,
+) -> Vec<Partial> {
     let mirror =
         |(i, j): Comparator| -> Option<Comparator> { tau.map(|t| (t[j as usize], t[i as usize])) };
     let mut frontier = vec![Partial {
-        layer: Vec::new(),
+        layer: start.to_vec(),
         set: base.to_vec(),
     }];
     let mut seen: HashSet<Vec<u64>> = HashSet::new();
@@ -347,6 +361,12 @@ pub fn beam_layer(
                     for j in i + 1..n as u8 {
                         if used[i as usize] || used[j as usize] {
                             continue;
+                        }
+                        if let Some(g) = group {
+                            let (gi, gj) = (g[i as usize], g[j as usize]);
+                            if gi != 0 && gi == gj {
+                                continue;
+                            }
                         }
                         if let Some((mi, mj)) = mirror((i, j)) {
                             if (mi, mj) != (i, j) {
@@ -603,6 +623,9 @@ pub struct EncodeOptions {
     /// partial last prefix layer, so that the solver completes that layer instead of adding one
     /// (`--merge-last`). Empty: no restriction.
     pub first_blocked: Vec<bool>,
+    /// Group id per suffix channel (0 = none): the first suffix layer may not compare two
+    /// channels of the same nonzero group (`--first-nowithin`). Empty: no restriction.
+    pub first_group: Vec<u8>,
     /// With `symmetric`, only the first `sym_layers` suffix layers are tied to their mirror
     /// images; later layers are free (`--sym-layers K`). Dual reduction is then off, since an
     /// asymmetric layer no longer sorts `v` and its dual together. `None`: every layer.
@@ -623,6 +646,10 @@ pub struct Cnf {
     pub vectors: usize,
     /// Sum of window sizes over encoded vectors.
     pub window_total: usize,
+    /// `(vector, first clause index)` for every encoded vector, in clause order. Each vector's
+    /// clauses run up to the next entry's start (or the end); the clauses before the first entry
+    /// constrain the network alone. Used to add vectors lazily (counterexample-guided solving).
+    pub groups: Vec<(u64, usize)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -712,6 +739,12 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
             && (opts.first_blocked[i] || opts.first_blocked[j])
         {
             return false;
+        }
+        if k == 0 && !opts.first_group.is_empty() {
+            let g = opts.first_group[i];
+            if g != 0 && g == opts.first_group[j] {
+                return false;
+            }
         }
         if !opts.end_constraints {
             return true;
@@ -858,6 +891,7 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
         vecs.retain(|&v| v <= dual(v, n));
     }
     let mut window_total = 0;
+    let mut groups = Vec::with_capacity(vecs.len());
     for &v in &vecs {
         let w = v.count_ones() as usize;
         let lo = v.trailing_zeros() as usize; // leading zeros = lowest channels
@@ -866,6 +900,7 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
             continue;
         }
         window_total += hi - lo + 1;
+        groups.push((v, b.clauses));
         let mut x: Vec<L> = (0..n)
             .map(|c| if (v >> c) & 1 == 1 { L::T } else { L::F })
             .collect();
@@ -918,6 +953,7 @@ pub fn encode(set: &[u64], n: usize, opts: &EncodeOptions) -> Cnf {
         gmap,
         vectors: vecs.len(),
         window_total,
+        groups,
     }
 }
 
@@ -1009,6 +1045,7 @@ mod fixed_tests {
             both_directions: false,
             dual_reduction: true,
             first_blocked: Vec::new(),
+            first_group: Vec::new(),
             sym_layers: None,
         }
     }
@@ -1047,6 +1084,59 @@ mod fixed_tests {
         assert!(
             part.vectors > full.vectors,
             "no dual reduction with free layers"
+        );
+    }
+
+    #[test]
+    fn group_restrictions() {
+        let n = 8;
+        let g: Vec<u8> = (0..n)
+            .map(|c| if c < 2 || c >= 6 { 1 } else { 2 })
+            .collect();
+        let cross = |i: u8, j: u8| g[i as usize] != g[j as usize];
+        // encoder: first suffix layer compares only channels of different groups
+        let set = outputs(&green(2));
+        let mut o = opts(4);
+        o.first_group = g.clone();
+        let cnf = encode(&set, n, &o);
+        assert!(
+            cnf.gmap
+                .iter()
+                .filter(|x| x.0 == 0)
+                .all(|&(_, i, j, _)| cross(i, j))
+        );
+        assert!(cnf.gmap.iter().any(|&(k, i, j, _)| k > 0 && !cross(i, j)));
+        // greedy beam: continues the given partial layer and adds crossing comparators only
+        let all: Vec<u64> = (0..1u64 << n).collect();
+        let start = vec![(0u8, 7u8)];
+        let base = apply_layer(&all, &start);
+        let refl = reflection(n);
+        let res = beam_layer_from(n, &base, 8, Some(&refl), 1, &start, Some(&g));
+        assert!(res.len() > 1);
+        for p in &res {
+            assert!(start.iter().all(|c| p.layer.contains(c)));
+            assert!(
+                p.layer
+                    .iter()
+                    .filter(|c| !start.contains(c))
+                    .all(|&(i, j)| cross(i, j))
+            );
+        }
+    }
+
+    #[test]
+    fn groups_partition_vector_clauses() {
+        let n = 8;
+        let set = outputs(&green(3));
+        let cnf = encode(&set, n, &opts(4));
+        assert_eq!(cnf.groups.len(), cnf.vectors);
+        assert!(cnf.groups[0].1 > 0, "network-only clauses come first");
+        assert!(cnf.groups.windows(2).all(|w| w[0].1 < w[1].1));
+        assert!(cnf.groups.last().unwrap().1 < cnf.clauses);
+        assert!(
+            cnf.groups
+                .iter()
+                .all(|&(v, _)| set.contains(&v) && !is_sorted_vec(v, n))
         );
     }
 }

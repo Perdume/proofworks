@@ -1,0 +1,2 @@
+3^7 N=20 not found in 1200s 19:06:14
+3^13 N=27 not found in 1200s 19:26:14

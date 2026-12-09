@@ -18,6 +18,16 @@ export PATH="$HOME/.elan/bin:$PATH"
 make lean          # elan fetches the pinned toolchain on first use
 ```
 
+## Libraries
+
+| lib | crate | what is proved | cost |
+|---|---|---|---|
+| `Medianet` | `crates/medianet` | every kernel in `crates/medianet/kernels/*.mm` returns the median (or sorts) for every input of every lawful linear order; the separable 3x3, 5x5 and 7x7 filters return the median of the window ([details](../crates/medianet/README.md#lean-proof)) | ~20 s, 3.8 GB peak (`Medianet.Proofs`) |
+
+Generated sources: `Medianet/Kernels.lean` is generated from the `.mm` files by
+`Medianet/gen_kernels.py`; `make verify` here (target `medianet-sync`) and the medianet
+crate gate fail if it is stale.
+
 ## Layout: one `lean_lib` per crate
 
 `crates/<crate>` maps to the root module `lean/<Crate>.lean` and its modules under

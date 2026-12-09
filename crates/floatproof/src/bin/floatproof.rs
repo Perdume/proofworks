@@ -6,7 +6,13 @@
 //!   floatproof show FMT HEXBITS...     one value in every style
 //!   floatproof zmij-cert gen [DIR]     derive the zmij 1.0.23 certificates into DIR (proofs/)
 //!   floatproof zmij-cert check [DIR]   re-derive and compare with the stored ones
+//!   floatproof xjb-cert gen|check|mutate [DIR]   the same for xjb (github.com/xjb714/xjb)
 //!   floatproof zmij-render gen|check|mutate [DIR]   the writer's class certificate (proofs/zmij_render.cert)
+//!   floatproof gouscale-cert gen|check|mutate|f32-all|values [DIR]   Go's uscale printing/parsing (GOUSCALE.md)
+//!   floatproof sqlite-cert gen|check|mutate|counts|values [DIR]      SQLite 3.55 REAL <-> TEXT (SQLITE.md)
+//!   floatproof conv-cert gen|check|mutate|smt|smt-check|exhaustive|values [DIR]
+//!                                      compiler_builtins 0.1.160 integer <-> float conversions (PROOF.md section 11)
+//!   floatproof swiftdtoa-cert gen|check|mutate|points|model     Swift SwiftDtoa v2 (SWIFTDTOA.md)
 //!   floatproof corpus [DIR] [f32|f64]  boundary-hard f32/f64 corpus with expected outputs (corpus/)
 //!
 //! FMT is one of f16, bf16, e4m3, e5m2.
@@ -25,7 +31,8 @@ mod cli;
 
 const USAGE: &str = "\
 floatproof - shortest round-trip formatting for f16, bf16 and FP8 proved over
-every bit pattern, and a certificate checker for the zmij 1.0.23 f32/f64 formatter
+every bit pattern, certificate checkers for the zmij 1.0.23 and xjb f32/f64
+formatters, and for Go 1.27's strconv printing and parsing
 
 usage:
   floatproof exhaustive [FMT...]          every bit pattern vs the big-integer reference
@@ -37,6 +44,28 @@ usage:
   floatproof zmij-cert mutate             every injected defect must be rejected
   floatproof zmij-render gen|check|mutate [DIR]
                                           the writer's class certificate (proofs/zmij_render.cert)
+  floatproof xjb-cert gen|check|mutate [DIR]
+                                          the same for xjb, ssrJSON's printer (proofs/xjb_*.cert)
+  floatproof gouscale-cert gen|check|mutate|values [DIR]
+                                          Go 1.27 strconv printing and parsing (proofs/gouscale_*.cert)
+  floatproof gouscale-cert f32-all [DIGEST] | random [N]
+                                          Go model on every f32 / random lines (for the Go oracle)
+  floatproof sqlite-cert gen|check|mutate|counts|values [DIR]
+                                          SQLite 3.55 REAL <-> TEXT round trip (proofs/sqlite_f64.cert)
+  floatproof sqlite-cert render-digest|parse-digest [N] [SEED]
+                                          model digests for the real-SQLite harness
+  floatproof conv-cert gen|check|mutate [DIR]
+                                          compiler_builtins 0.1.160 integer <-> float conversions,
+                                          case-split certificate (proofs/conv/intconv.cert)
+  floatproof conv-cert smt|smt-check [DIR] [MUTANT]
+                                          the z3 queries (proofs/conv/*.smt2)
+  floatproof conv-cert exhaustive [DIR] | values FUNC
+                                          every 32-bit argument / a function's boundary arguments
+  floatproof swiftdtoa-cert gen|check [DIR] [f64|f80|all]
+                                          Swift's SwiftDtoa v2 (SWIFTDTOA.md, proofs/swiftdtoa_*.cert)
+  floatproof swiftdtoa-cert mutate        every injected binary64 defect must be rejected
+  floatproof swiftdtoa-cert points f64|f80 | model
+                                          certificate inputs / model text for stdin lines (link gate)
   floatproof corpus [DIR] [f32|f64]       boundary-hard f32/f64 corpus with expected outputs (corpus/)
 
 FMT is one of f16, bf16, e4m3, e5m2.
@@ -355,6 +384,42 @@ fn main() -> ExitCode {
         }
         "zmij-cert" => zmij_cert(&args[1..]),
         "zmij-render" => zmij_render(&args[1..]),
+        "xjb-cert" => {
+            if !matches!(args.get(1).map(String::as_str), Some("gen" | "check" | "mutate")) {
+                cli::usage_error("xjb-cert needs gen, check or mutate");
+            }
+            if floatproof::xjb_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "conv-cert" => {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("gen" | "check" | "mutate" | "smt" | "smt-check" | "exhaustive" | "exhaustive-gen" | "values")
+            ) {
+                cli::usage_error("conv-cert needs gen, check, mutate, smt, smt-check, exhaustive, exhaustive-gen or values");
+            }
+            if floatproof::conv_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "gouscale-cert" => {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("gen" | "check" | "mutate" | "values" | "f32-all" | "random")
+            ) {
+                cli::usage_error("gouscale-cert needs gen, check, mutate, values, f32-all or random");
+            }
+            if floatproof::gouscale_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "swiftdtoa-cert" => {
+            if floatproof::swiftdtoa_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "sqlite-cert" => {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("gen" | "check" | "mutate" | "counts" | "values" | "lines" | "render-digest" | "parse-digest")
+            ) {
+                cli::usage_error("sqlite-cert needs gen, check, mutate, counts, values, render-digest or parse-digest");
+            }
+            if floatproof::sqlite_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
         "corpus" => corpus(&args[1..]),
         "dump" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
