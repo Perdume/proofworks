@@ -15,6 +15,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | [dependency-update-review](dependency-update-review/SKILL.md) | reviewing a Dependabot or Renovate PR, a "bump X from A to B" PR or any lockfile change: what really changed, which majors break the code, tampering signals (same version with a new hash, a URL on another host, a new install script), the official changelogs, a merge verdict | [lockdiff](../crates/lockdiff) |
 | [date-format-strings](date-format-strings/SKILL.md) | writing, converting or reviewing a date format string (Java `DateTimeFormatter`, `SimpleDateFormat`, ICU/Swift, date-fns, strftime in C, Python, Ruby, PHP; recorded outputs for moment, Day.js, Luxon, Go, PHP `date()`, PostgreSQL); `YYYY` vs `yyyy`, "the year is wrong in late December", timestamps for logs and file names | [datefmt](../crates/datefmt) |
 | [text-length-limits](text-length-limits/SKILL.md) | how many characters or bytes a text is, input length validation (`maxlength`, `.length`, `len`, `max_length`, `VARCHAR(n)`, byte limits), browser and server disagreeing about a length, truncating text with emoji, Hangul or accents, moving a text column to another database, whether a message fits a post, an SMS or a Korean 90-byte 문자 | [textmeasure](../crates/textmeasure), [unorm](../crates/unorm), [neiscount](../crates/neiscount) |
+| [email-validation](email-validation/SKILL.md) | writing or reviewing an email regex or validator, sign-up and invitation code, a domain allow-list (only `@company.com` may join, SSO domain restriction), code that splits an address at the `@`; "a valid address is rejected" (`+`, apostrophes, new TLDs, IDN) | [emailguard](../crates/emailguard) |
 
 ## Install
 
@@ -49,6 +50,7 @@ cargo install --git https://github.com/Perdume/proofworks shlex
 cargo install --git https://github.com/Perdume/proofworks textmeasure
 cargo install --git https://github.com/Perdume/proofworks unorm
 cargo install --git https://github.com/Perdume/proofworks neiscount
+cargo install --git https://github.com/Perdume/proofworks emailguard
 ```
 
 The plugin also registers one MCP server, the first choice wherever a skill names one of
