@@ -8,6 +8,8 @@
 //! Exit status: 0 yes (compare: the dialects agree; match/list: every path
 //! is selected), 1 no, 2 usage error or a question globdiff cannot answer.
 
+#![forbid(unsafe_code)]
+
 use globdiff::{compare, dialect, matches, Dialect, Options, PatternError, PatternList, TABLE};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
@@ -32,6 +34,9 @@ Options:
       --nocase        ignore case (nocase, nocaseglob, core.ignoreCase)
       --match-base    a pattern without `/` matches the last path component
                       (minimatch/picomatch matchBase)
+      --posix         picomatch `posix: true`, as fast-glob and tinyglobby pass
+                      it: `[!a]` means not-a (picomatch's default reads it
+                      as `!` or `a`)
       --dir           PATH is a directory (a trailing `/` says the same)
       --stdin         read PATHs from standard input, one per line
       --json          one JSON object per PATH
@@ -97,6 +102,7 @@ fn parse(argv: &[String], list_mode: bool) -> Result<Args, String> {
             "--dot" => a.opts.dot = true,
             "--nocase" => a.opts.nocase = true,
             "--match-base" => a.opts.match_base = true,
+            "--posix" => a.opts.posix = true,
             "--dir" => a.opts.is_dir = true,
             "--stdin" => a.stdin = true,
             "--json" => a.json = true,
@@ -129,8 +135,8 @@ fn json_str(out: &mut String, s: &str) {
 
 fn json_opts(out: &mut String, o: &Options) {
     out.push_str(&format!(
-        "{{\"dot\":{},\"nocase\":{},\"match_base\":{},\"dir\":{}}}",
-        o.dot, o.nocase, o.match_base, o.is_dir
+        "{{\"dot\":{},\"nocase\":{},\"match_base\":{},\"posix\":{},\"dir\":{}}}",
+        o.dot, o.nocase, o.match_base, o.posix, o.is_dir
     ));
 }
 
@@ -399,7 +405,7 @@ fn cmd_dialects(argv: &[String]) -> ExitCode {
             let _ = writeln!(out, "{s}");
         } else {
             let opts = if row.options.is_empty() { "-".to_string() } else { row.options.join(",") };
-            let _ = writeln!(out, "{:<14}{:<30}{:<22}{}", row.id, row.name, opts, row.used_by);
+            let _ = writeln!(out, "{:<14}{:<30}{:<29}{}", row.id, row.name, opts, row.used_by);
         }
     }
     ExitCode::SUCCESS

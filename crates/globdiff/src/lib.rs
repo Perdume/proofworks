@@ -25,7 +25,8 @@
 //! assert!(all.iter().all(|(d, r)| *r == Ok(true) || !globdiff::dialect::row(*d).options.contains(&"nocase")));
 //! ```
 //!
-//! `no_std` + `alloc`, no dependencies outside this workspace, no `unsafe`.
+//! `no_std` + `alloc`, no dependencies outside this workspace,
+//! `forbid(unsafe_code)`.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -58,9 +59,10 @@ pub enum Dialect {
     Picomatch4,
     /// picomatch 4.0.3 (bundled with npm 10).
     Picomatch403,
-    /// picomatch 2.3.2 (micromatch 4, fast-glob 3, Jest).
+    /// picomatch 2.3.2 (micromatch 4; fast-glob 3 with [`Options::posix`]).
     Picomatch2,
-    /// bash 5.3 pathname expansion with `globstar` (no `extglob`).
+    /// bash 5.3 pathname expansion with `globstar` and `extglob` on
+    /// (extglob operators are reported as [`PatternError::Unsupported`]).
     Bash,
     /// One `.gitignore` line (git 2.56).
     Gitignore,
@@ -103,6 +105,11 @@ pub struct Options {
     /// minimatch `matchBase`, picomatch `matchBase`/`basename`: a pattern
     /// without `/` is matched against the last path segment.
     pub match_base: bool,
+    /// picomatch `posix: true` (fast-glob and tinyglobby pass it): `[!a]`
+    /// means "not a". With picomatch's default it is the JavaScript class
+    /// `[!a]`, "`!` or `a`" (FINDINGS.md). Only the picomatch dialects read
+    /// it.
+    pub posix: bool,
     /// The path is a directory (gitignore `dir/` patterns, bash `*/`). A
     /// path given with a trailing `/` is a directory too.
     pub is_dir: bool,

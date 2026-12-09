@@ -1,6 +1,6 @@
 // Oracle for crates/globdiff: asks the pinned npm glob libraries.
 //   node probe.js < groups.jsonl > answers.jsonl
-// Input: one JSON object per line, {"p": pattern, "o": {dot, nocase, matchBase}, "f": [paths]}.
+// Input: one JSON object per line, {"p": pattern, "o": {dot, nocase, matchBase, posix}, "f": [paths]}.
 // Output: one line per input line, {"minimatch9": "01E..", ...}: per path '1' match, '0' no
 // match, 'E' the library threw (for the pattern or for this path).
 'use strict';
@@ -28,6 +28,8 @@ for (const line of lines) {
   const r = {};
   for (const [name, make] of Object.entries(libs)) {
     const o = { dot: !!g.o.dot, nocase: !!g.o.nocase, matchBase: !!g.o.matchBase };
+    // picomatch `posix: true` (fast-glob, tinyglobby); minimatch has no such option.
+    if (g.o.posix && name.startsWith('picomatch')) o.posix = true;
     let m = null;
     try { m = make(g.p, o); } catch (e) { m = null; }
     let s = '';

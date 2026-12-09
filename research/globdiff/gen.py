@@ -56,7 +56,7 @@ def esc(s):
 
 
 def flags(o):
-    s = ''.join(c for c, k in (('d', 'dot'), ('n', 'nocase'), ('b', 'matchBase')) if o.get(k))
+    s = ''.join(c for c, k in (('d', 'dot'), ('n', 'nocase'), ('b', 'matchBase'), ('p', 'posix')) if o.get(k))
     return s or '-'
 
 # ---------------------------------------------------------------- patterns
@@ -165,7 +165,8 @@ def random_groups(seed, n):
     r = random.Random(seed)
     pool = sorted({rand_path(r) for _ in range(3000)})
     groups = []
-    opts = [{}, {}, {}, {'dot': True}, {'nocase': True}, {'matchBase': True}, {'dot': True, 'matchBase': True}]
+    opts = [{}, {}, {}, {'dot': True}, {'nocase': True}, {'matchBase': True}, {'dot': True, 'matchBase': True},
+            {'posix': True}, {'dot': True, 'posix': True}]
     for _ in range(n):
         p = rand_pattern(r)
         paths = set(r.sample(pool, 14))

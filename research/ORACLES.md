@@ -70,6 +70,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | ecfg | PyPI editorconfig 0.17.1 + editorconfig-core-test@895b3a6 | `tests/corpus.rs` |
 | floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C17 `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | fnv | Go `hash/fnv` | `tests/corpus.rs` |
+| globdiff | npm minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2 (Node 22); bash 5.3 + patches 001-020 and git 2.56.1 built from release tarballs; PyPI editorconfig 0.17.1 | `tests/corpus/{random,suites,findings}.txt` |
 | hexguard | Go `encoding/hex`, Python `bytes.fromhex`, Node `Buffer` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | httpdate | Go `net/http` | `tests/corpus.rs` |
 | imgref | Go distribution/reference v0.6.0, containerd v1.7.36, go-containerregistry v0.22.1 | `golden.tsv`, `tests/golden.rs` |

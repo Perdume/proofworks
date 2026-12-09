@@ -11,7 +11,9 @@ asks the pinned programs themselves.
   python3 extract_suites.py --minimatch DIR --picomatch DIR
 
 with DIR a checkout of github.com/isaacs/minimatch at v10.2.6 and of
-github.com/micromatch/picomatch at 4.0.7 (see the Makefile's suites target).
+github.com/micromatch/picomatch at 4.0.7 (the commits pinned as
+SUITE_GLOBDIFF_* in scripts/oracle-pins.env; `scripts/oracle-drift.sh
+globdiff` checks them out and re-runs this script).
 """
 import argparse
 import json

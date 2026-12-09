@@ -33,7 +33,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checksum codeowners ecfg floatparse fnv hexguard httpdate
+  base32 base85 cbor checksum codeowners ecfg floatparse fnv globdiff hexguard
+  httpdate
   imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard pctguard
   punycode purl qprint qsguard semverreq sfield shlex spdx uriref uritemplate
   uucode verdiff
@@ -419,6 +420,29 @@ recipe() {
     py_venv research/round24/ec/requirements.txt
     expect crates/ecfg/tests/corpus.rs
     run research/round24/ec python3 -I gen.py
+    ;;
+  globdiff)
+    need_python
+    need_npm
+    need_net registry.npmjs.org pypi.org files.pythonhosted.org mirrors.edge.kernel.org ftp.gnu.org
+    for t in cc make patch; do
+      command -v "$t" >/dev/null || unverified "$t not found (needed to build the bash and git oracles)"
+    done
+    # bash 5.3 + patches 001-020 and git 2.56.1, from checksummed tarballs.
+    ORACLES="$CACHE/globdiff-oracles" "$ROOT/research/globdiff/build-oracles.sh" >"$TMP/.oracles.log" 2>&1 \
+      || { tail -n 20 "$TMP/.oracles.log" | sed 's/^/    /'; unverified "building bash 5.3 / git 2.56.1 failed (research/globdiff/build-oracles.sh)"; }
+    stage research/globdiff
+    git_fixture SUITE_GLOBDIFF_MINIMATCH research/globdiff/upstream-minimatch
+    git_fixture SUITE_GLOBDIFF_PICOMATCH research/globdiff/upstream-picomatch
+    expect research/globdiff/suites/minimatch.json research/globdiff/suites/picomatch.json \
+      crates/globdiff/tests/corpus/random.txt crates/globdiff/tests/corpus/suites.txt \
+      crates/globdiff/tests/corpus/findings.txt
+    run research/globdiff python3 -I extract_suites.py --minimatch upstream-minimatch --picomatch upstream-picomatch
+    npm_ci research/globdiff
+    py_venv research/globdiff/requirements.txt
+    run research/globdiff python3 -I gen.py --bash "$CACHE/globdiff-oracles/bash-5.3/bin/bash" \
+      --git "$CACHE/globdiff-oracles/git-2.56.1/bin/git"
+    ORACLES+=("bash 5.3 patches 001-020; git 2.56.1")
     ;;
   purl)
     need_python

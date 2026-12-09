@@ -8,13 +8,17 @@
 //! bracket expression it emits regex syntax for `*`, `?`, `{`, `}` and `,`
 //! and keeps a `]` right after `[` / `[!` as Python's literal `]`. What such
 //! a pattern matches is decided by Python's `re` class parser, which `ecfg`
-//! does not model (FINDINGS.md); those patterns are reported as
+//! does not model (FINDINGS.md). The same holds for a `[` whose bracket is
+//! cut by a `/`: core-py pastes the text between `[` and `/` into the regex
+//! unchanged, so `[a.b/` has a `.` that matches any character and `[\!/` an
+//! escaped `!`. Patterns with regex syntax in either place are reported as
 //! [`PatternError::Unsupported`] instead of a guess.
 
 use crate::{Options, PatternError};
 
 /// A bracket expression that core-py opens (no unescaped `/` before its `]`)
-/// and that holds regex syntax after translation, or starts with `]`.
+/// and that holds regex syntax after translation, or starts with `]`; or a
+/// `[` cut by a `/` whose pasted span holds Python regex syntax.
 pub fn python_class_quirk(pattern: &str) -> bool {
     let p: alloc::vec::Vec<char> = pattern.chars().collect();
     let mut i = 0;
@@ -44,6 +48,9 @@ pub fn python_class_quirk(pattern: &str) -> bool {
             pos += 1;
         }
         if has_slash {
+            if p[i..pos].iter().any(|c| "\\.^$*+?{}[()|".contains(*c)) {
+                return true;
+            }
             i = pos + 1;
             continue;
         }
@@ -66,7 +73,7 @@ pub fn matches(pattern: &str, path: &str, _o: &Options) -> Result<bool, PatternE
     }
     if python_class_quirk(pattern) {
         return Err(PatternError::Unsupported(
-            "editorconfig: this bracket expression becomes a Python regex class whose meaning core-py leaves to Python's re module".into(),
+            "editorconfig: core-py turns this bracket expression into Python regex syntax whose meaning it leaves to Python's re module".into(),
         ));
     }
     let target = alloc::format!("/{path}");

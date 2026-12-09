@@ -32,6 +32,8 @@ pub struct Opts {
     pub nocase: bool,
     /// `matchBase` / `basename`
     pub match_base: bool,
+    /// `posix: true`: `[!` opens a negated class
+    pub posix: bool,
 }
 
 const DOT_LITERAL: &str = "\\.";
@@ -594,6 +596,11 @@ impl<'a> Parser<'a> {
         let nodot: JsStr = if opts.dot { Vec::new() } else { w(NO_DOT) };
         let qmark_no_dot = if opts.dot { QMARK } else { QMARK_NO_DOT };
         while !self.eos() {
+            if self.index >= self.len as isize - 1 {
+                // `state.index` only grows, so once it is past the last
+                // character `eos()` never holds again.
+                return Err(Fail::Unsupported("picomatch: globdiff does not model this pattern (the parser runs past its end)".into()));
+            }
             let mut value = self.advance();
             let c = value[0];
             if c == 0 {
@@ -662,6 +669,9 @@ impl<'a> Parser<'a> {
                 }
                 if eq(&value, "]") && (eq(&pv, "[") || eq(&pv, "[^")) {
                     value = cat(&[&w("\\"), &value]);
+                }
+                if self.opts.posix && eq(&value, "!") && eq(&pv, "[") {
+                    value = w("^");
                 }
                 let prev = self.prev;
                 self.arena[prev].value.extend_from_slice(&value);
@@ -1597,7 +1607,7 @@ mod tests {
 
 /// [`crate::matches`] for picomatch `v`.
 pub fn matches(v: Version, pattern: &str, path: &str, o: &crate::Options) -> Result<bool, crate::PatternError> {
-    let opts = Opts { dot: o.dot, nocase: o.nocase, match_base: o.match_base };
+    let opts = Opts { dot: o.dot, nocase: o.nocase, match_base: o.match_base, posix: o.posix };
     let conv = |f: Fail| match f {
         Fail::Throws(m) => crate::PatternError::Rejected(m),
         Fail::Unsupported(m) => crate::PatternError::Unsupported(m),
