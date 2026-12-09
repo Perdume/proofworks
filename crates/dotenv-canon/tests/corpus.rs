@@ -43,7 +43,11 @@ fn models_reproduce_the_oracle_record() {
         }
         per_family.push((fam.name.to_string(), fam.cases.len()));
     }
-    assert!(bad.is_empty(), "models differ from the recorded loaders (research/dotenv-canon/compare.py shows how):\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "models differ from the recorded loaders (research/dotenv-canon/compare.py shows how):\n{}",
+        bad.join("\n")
+    );
     let fams: Vec<String> = per_family.iter().map(|(n, c)| format!("{n} {c}")).collect();
     println!("oracle record: {checked} files x 6 loaders reproduced exactly ({})", fams.join(", "));
 }

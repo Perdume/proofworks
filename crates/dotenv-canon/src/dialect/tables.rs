@@ -4,6 +4,7 @@
 //! (Alphabetic is not the same as the L* categories), so the Go models use these instead.
 
 /// Runes for which Go's `unicode.IsLetter(r) || unicode.IsNumber(r)` holds (747 ranges).
+#[rustfmt::skip]
 pub(crate) const GO_LETTER_OR_NUMBER: &[(u32, u32)] = &[
     (0x30, 0x39), (0x41, 0x5a), (0x61, 0x7a), (0xaa, 0xaa), (0xb2, 0xb3), (0xb5, 0xb5), (0xb9, 0xba),
     (0xbc, 0xbe), (0xc0, 0xd6), (0xd8, 0xf6), (0xf8, 0x2c1), (0x2c6, 0x2d1), (0x2e0, 0x2e4),
@@ -168,7 +169,11 @@ pub(crate) fn go_letter_or_number(c: char) -> bool {
 
 /// Go's `unicode.IsSpace`.
 pub(crate) fn go_is_space(c: char) -> bool {
-    matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{85}' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
+    matches!(
+        c,
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{85}' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
+    )
 }
 
 /// Python's `str.isspace()`, which is also what `\s` matches in a `str` pattern (CPython 3.13).
@@ -178,7 +183,11 @@ pub(crate) fn py_is_space(c: char) -> bool {
 
 /// ECMAScript WhiteSpace and LineTerminator: what `\s` matches and `String.prototype.trim` removes.
 pub(crate) fn js_is_space(c: char) -> bool {
-    matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
+    matches!(
+        c,
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+    )
 }
 
 /// ECMAScript LineTerminator.

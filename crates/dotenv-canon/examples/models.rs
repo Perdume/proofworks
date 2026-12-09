@@ -37,7 +37,8 @@ fn main() {
     for line in std::io::stdin().lock().lines() {
         let p = line.unwrap();
         let text = std::fs::read_to_string(&p).unwrap();
-        let parts: Vec<String> = Dialect::ALL.iter().map(|d| format!("\"{}\":{}", d.id(), obj(&loader.load(*d, &text)))).collect();
+        let parts: Vec<String> =
+            Dialect::ALL.iter().map(|d| format!("\"{}\":{}", d.id(), obj(&loader.load(*d, &text)))).collect();
         writeln!(w, "{{\"file\":{},{}}}", esc(&p), parts.join(",")).unwrap();
     }
 }

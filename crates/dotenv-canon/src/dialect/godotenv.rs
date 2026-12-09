@@ -23,7 +23,14 @@ struct Bad;
 
 /// Decode the rune at `s[i..]` the way Go's `utf8.DecodeRune` does for valid input.
 fn rune_at(s: &[u8], i: usize) -> (char, usize) {
-    let st = core::str::from_utf8(&s[i..]).ok();
+    // only the bytes of the first rune are looked at (validating the rest is quadratic)
+    let w = match s[i] {
+        0x00..=0x7f => 1,
+        0xc0..=0xdf => 2,
+        0xe0..=0xef => 3,
+        _ => 4,
+    };
+    let st = s.get(i..i + w).and_then(|b| core::str::from_utf8(b).ok());
     match st.and_then(|t| t.chars().next()) {
         Some(c) => (c, c.len_utf8()),
         None => {

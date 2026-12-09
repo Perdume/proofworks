@@ -219,11 +219,9 @@ impl<'a> Parser<'a> {
             '[' => self.class(fold),
             '.' => {
                 let items = match self.flavor {
-                    Flavor::JsMultiline => vec![
-                        Item::Range('\n', '\n'),
-                        Item::Range('\r', '\r'),
-                        Item::Range('\u{2028}', '\u{2029}'),
-                    ],
+                    Flavor::JsMultiline => {
+                        vec![Item::Range('\n', '\n'), Item::Range('\r', '\r'), Item::Range('\u{2028}', '\u{2029}')]
+                    }
                     Flavor::Go => vec![Item::Range('\n', '\n')],
                 };
                 Node::Class(Class { items, negated: true })
@@ -394,7 +392,8 @@ impl Compiler {
                         self.node(node);
                         self.emit(Inst::Jmp(split));
                         let out = self.prog.len();
-                        self.prog[split] = if *greedy { Inst::Split(split + 1, out) } else { Inst::Split(out, split + 1) };
+                        self.prog[split] =
+                            if *greedy { Inst::Split(split + 1, out) } else { Inst::Split(out, split + 1) };
                     }
                     Some(max) => {
                         // nested optionals: (x(x(x)?)?)?
@@ -444,13 +443,7 @@ impl Regex {
 
     /// Try to match starting exactly at `start`. On success `caps` holds the capture
     /// positions (in chars) of the highest-priority match.
-    pub(crate) fn match_at(
-        &self,
-        input: &[char],
-        start: usize,
-        caps: &mut [Option<usize>],
-        sc: &mut Scratch,
-    ) -> bool {
+    pub(crate) fn match_at(&self, input: &[char], start: usize, caps: &mut [Option<usize>], sc: &mut Scratch) -> bool {
         let flavor = self.flavor;
         let width = input.len() + 1;
         let need = (self.prog.len() * width).div_ceil(64);
@@ -524,13 +517,7 @@ impl Regex {
     }
 
     /// Leftmost match starting at or after `from`.
-    pub(crate) fn find_from(
-        &self,
-        input: &[char],
-        from: usize,
-        caps: &mut [Option<usize>],
-        sc: &mut Scratch,
-    ) -> bool {
+    pub(crate) fn find_from(&self, input: &[char], from: usize, caps: &mut [Option<usize>], sc: &mut Scratch) -> bool {
         (from..=input.len()).any(|s| self.match_at(input, s, caps, sc))
     }
 }

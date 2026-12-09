@@ -19,8 +19,7 @@ use super::re::{Flavor, Regex, Scratch};
 use super::tables::{go_is_space, go_letter_or_number};
 
 /// `template.DefaultPattern`, verbatim from compose-go v2.17.0 `template/template.go`.
-pub(crate) const TEMPLATE: &str =
-    r"\$(?i:(?P<escaped>\$)|(?P<named>[_a-z][_a-z0-9]*)|{(?:(?P<braced>[_a-z][_a-z0-9]*(?::?[-+?](.*))?)}|(?P<invalid>)))";
+pub(crate) const TEMPLATE: &str = r"\$(?i:(?P<escaped>\$)|(?P<named>[_a-z][_a-z0-9]*)|{(?:(?P<braced>[_a-z][_a-z0-9]*(?::?[-+?](.*))?)}|(?P<invalid>)))";
 
 struct Bad;
 
@@ -138,7 +137,8 @@ fn expand_escapes(v: &str) -> String {
                 // `\0ddd` -> `\ddd`: exactly three octal digits, value <= 255
                 let d = &s[i + 2..j];
                 let ok = d.len() == 3 && d.iter().all(|&x| (b'0'..=b'7').contains(&x));
-                let val = if ok { (d[0] - b'0') as u32 * 64 + (d[1] - b'0') as u32 * 8 + (d[2] - b'0') as u32 } else { 256 };
+                let val =
+                    if ok { (d[0] - b'0') as u32 * 64 + (d[1] - b'0') as u32 * 8 + (d[2] - b'0') as u32 } else { 256 };
                 if val <= 255 {
                     let ch = char::from_u32(val).unwrap();
                     let mut buf = [0u8; 4];

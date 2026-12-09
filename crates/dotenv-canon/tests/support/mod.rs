@@ -1,5 +1,7 @@
 #![allow(dead_code)]
+pub mod conformance;
 pub mod corpus;
+pub mod files;
 
 use dotenv_canon::Loaded;
 
