@@ -44,7 +44,7 @@ n = 3, 4에서는 팬아웃 자유가 이득이 없다: CE 네트워크가 min/m
 | {1,3}, {3,5} | 12 | 탐색 NONE <= 11 + 회로 |
 | {1,4}, {2,5} | 12 | 탐색 NONE <= 11 + 회로 |
 | {2,3}, {3,4} | 13 | 탐색 NONE <= 12 (138초) + 회로 |
-| {2,4} | __M24__ |
+| {2,4} | 14 | 탐색 NONE <= 13 (1,304초, 2스레드) + 회로(1,983초). {2,3}보다 하나 비싸다 |
 | {1,2,3}, {3,4,5} | 14 | 하한 M_5({2,3}) + 1 + 회로 |
 | {2,3,4} | 15 이상 | 탐색 NONE <= 14 (4,279초, 2스레드, `logs/m5_234_N14.log`) |
 | {1,2,3,4}, {2,3,4,5} | 16 이상 | M_5({2,3,4}) + 1 |
@@ -55,9 +55,10 @@ m <= 4 표 25개 항목도 같은 방식(탐색 NONE + 회로)으로 얻었고 m
 
 **M(5) >= 17, 두 경로.**
 
-1. 직접: `msearch3 5 16 -t TABLE.txt -D 4`가 NONE <= 16을 낸다. 4게이트 접두 442개 궤도(S_5 x 쌍대), 노드 5,530만 개,
-   1,884초(2스레드). 로그 `fsearch/logs/sort5_N16.log`.
+1. 직접: {2,3,4} 줄이 들어가기 전의 표(`TABLE.txt` 앞 42줄)로 `msearch3 5 16 -D 4`가 NONE <= 16을 낸다.
+   4게이트 접두 442개 궤도(S_5 x 쌍대), 노드 5,530만 개, 1,884초(2스레드). 로그 `fsearch/logs/sort5_N16.log`.
 2. 분해: M_5({2,3,4}) >= 15이고 THR_1, THR_5는 1의 개수 1..4인 행에서 상수이므로 M(5) >= 15 + 2 = 17.
+   표 전체로 돌리면 16개는 뿌리에서 바로 반박된다(0.1초).
 
 **17이 되는 조건.** 최소 회로에서 THR_1과 THR_5 게이트는 피연산자가 되지 않는다(METHOD.md P2). 둘을 지운 나머지
 15개는 THR_2, THR_3, THR_4를 계산한다. 따라서 M(5) = 17은 "15개짜리 {2,3,4} 회로 가운데 입력과 게이트에서 OR 하나로
@@ -78,9 +79,11 @@ research/minmax-sort/prove_lower_bound.sh 4 10 /tmp/out  # SORT4_lb10.cert
 python3 research/minmax-sort/sort_cnf.py 5 18 -o s.cnf && kissat s.cnf   # SAT
 
 cd research/minmax-sort/fsearch
-./verify.sh                                         # 약 1분: m <= 4 표 재구성, 회로 검사, sort5 15개 반박
+./verify.sh                                         # 약 1분: m <= 4 표 재구성, 회로 검사, sort5 16개 반박(표 전체, 표본)
 g++ -O3 -march=native -std=c++17 -pthread -o msearch3 msearch3.cpp
-./msearch3 5 16 -t TABLE.txt -D 4 -j 4 -v           # NONE <= 16, 곧 M(5) >= 17
+head -n 42 TABLE.txt > t42.txt                      # {2,3,4} 줄 이전의 표
+./msearch3 5 16 -t t42.txt -D 4 -j 4 -v             # NONE <= 16, 곧 M(5) >= 17 (직접 경로)
+./msearch3 5 13 -k 2,4 -t TABLE.txt -j 4 -v         # NONE <= 13
 ./msearch3 5 14 -k 2,3,4 -t TABLE.txt -j 4 -v       # NONE <= 14, 곧 M_5({2,3,4}) >= 15
 python3 check_circuit.py 5 all circuits/n5_1,2,3,4,5_g18.txt
 ../prove_table.sh TABLE.txt /tmp/drat 4             # m <= 4 표의 DRAT (certs/TABLE.cert)

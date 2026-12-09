@@ -3,8 +3,10 @@
 #   1. build msearch3, rebuild the exact table for m <= 4 and the n = 5 single ranks from nothing,
 #      and compare with TABLE.txt;
 #   2. re-check every stored circuit (circuits/*.txt) with the independent checker;
-#   3. sort5 with the stored table: 15 ops refuted at the root, 16 ops refuted on the first 22 of the 442
-#      prefixes (the full 16-op refutation is `msearch3 5 16 -t TABLE.txt -D 4`, about 30 min on 2 threads).
+#   3. sort5: with the whole table (it holds M_5({2,3,4}) >= 15 and M_5({1,2,3,4}) >= 16) 16 ops are refuted
+#      at the root; with the first 42 lines (the table before those rows) the direct search refutes 16 ops on
+#      a sample of the 442 prefixes. The full direct run is
+#      `head -n 42 TABLE.txt > t42.txt && msearch3 5 16 -t t42.txt -D 4` (about 30 min on 2 threads).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
@@ -22,9 +24,10 @@ for f in "$here"/circuits/*.txt; do
   n=${b#n}; n=${n%%_*}; ranks=$(echo "$b" | cut -d_ -f2)
   python3 "$here/check_circuit.py" "$n" "$ranks" "$f" | tail -1
 done
-r15=$("$tmp/msearch3" 5 15 -t "$here/TABLE.txt" -D 4 -j 2 2>/dev/null || true)
-r16=$("$tmp/msearch3" 5 16 -t "$here/TABLE.txt" -D 4 -j 2 -P 0:22 2>/dev/null || true)
-echo "sort5 15: $r15"; echo "sort5 16 (prefixes 0..22): $r16"
-[ "$r15" = "NONE <= 15" ] || { echo "sort5 15 not refuted"; fail=1; }
-[ "$r16" = "NONE <= 16 in prefixes [0, 22) of 442" ] || { echo "sort5 16 sample not refuted"; fail=1; }
+head -n 42 "$here/TABLE.txt" > "$tmp/t42.txt"
+r16=$("$tmp/msearch3" 5 16 -t "$here/TABLE.txt" -D 4 -j 2 2>/dev/null || true)
+r16d=$("$tmp/msearch3" 5 16 -t "$tmp/t42.txt" -D 4 -j 2 -P 0:30 2>/dev/null || true)
+echo "sort5 16, whole table: $r16"; echo "sort5 16, direct search, prefixes 0..30: $r16d"
+[ "$r16" = "NONE <= 16" ] || { echo "sort5 16 not refuted"; fail=1; }
+[ "$r16d" = "NONE <= 16 in prefixes [0, 30) of 442" ] || { echo "sort5 16 sample not refuted"; fail=1; }
 [ "$fail" = 0 ] && echo "fsearch verify: OK"
