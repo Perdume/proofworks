@@ -136,7 +136,7 @@ fn cron_schedule_replays_the_recorded_scheduler_runs() {
                 }
             }
         }
-        println!("documented: cron_schedule == {dialect} recorded runs on {n} suite rows ({known} deliberate deviations, each reported)");
+        println!("oracle: cron_schedule == {dialect} recorded runs on {n} suite rows ({known} deliberate deviations, each reported)");
         total += n;
     }
     assert!(total > 10_000, "suite unexpectedly small: {total}");

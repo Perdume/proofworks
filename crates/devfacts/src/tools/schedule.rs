@@ -568,9 +568,12 @@ fn cron_schedule(args: &Json) -> ToolResult {
             zone.name(),
             if prev { "previous" } else { "next" },
             run_list.join(", "),
-            if runs.len() > 3 { ", ..." } else { "" }
+            if runs.len() > 3 { " and more" } else { "" }
         )
     };
+    if rule == "or" {
+        summary.push_str(" Day rule: a day runs when EITHER its day of the month OR its weekday matches, not only days that match both.");
+    }
     let warn: Vec<String> =
         findings.iter().filter(|f| f.severity >= Severity::Warning).map(|f| format!("{} ({})", f.code, f.message)).collect();
     if !warn.is_empty() {
@@ -738,7 +741,7 @@ fn semver_check(args: &Json) -> ToolResult {
         (Some(_), Some(d)) => {
             let mut s = format!("`{range_text}` means `{}` in npm.", if d.is_empty() { "*" } else { d.as_str() });
             if !versions.is_empty() {
-                s.push_str(&format!(" {n_sat} of {} versions satisfy it", versions.len()));
+                s.push_str(&format!(" {n_sat} of {} versions {} it", versions.len(), if n_sat == 1 { "satisfies" } else { "satisfy" }));
                 match &best {
                     Some((b, _)) => s.push_str(&format!("; max satisfying: {b}.")),
                     None => s.push('.'),
@@ -1164,13 +1167,16 @@ fn license_check(args: &Json) -> ToolResult {
     }
 
     let summary = if !valid {
-        let first = problems.first().map(|p| {
-            let tok = json::get(p, "token").and_then(json::as_str).unwrap_or("");
-            let pr = json::get(p, "problem").and_then(json::as_str).unwrap_or("");
-            let sug = json::get(p, "suggestion").and_then(json::as_str).map(|s| format!(" (did you mean {s}?)")).unwrap_or_default();
-            format!("`{tok}`: {pr}{sug}")
-        });
-        format!("`{expr}` is not a valid SPDX expression for npm: {}.", first.unwrap_or_default())
+        let listed: Vec<String> = problems
+            .iter()
+            .map(|p| {
+                let tok = json::get(p, "token").and_then(json::as_str).unwrap_or("");
+                let pr = json::get(p, "problem").and_then(json::as_str).unwrap_or("");
+                let sug = json::get(p, "suggestion").and_then(json::as_str).map(|s| format!(" (did you mean {s}?)")).unwrap_or_default();
+                format!("`{tok}`: {pr}{sug}")
+            })
+            .collect();
+        format!("`{expr}` is not a valid SPDX expression for npm: {}.", listed.join("; "))
     } else {
         let mut s = format!("`{expr}` is valid; it parses as {}.", ast.as_deref().unwrap_or(""));
         match satisfies {

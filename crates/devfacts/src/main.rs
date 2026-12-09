@@ -9,7 +9,9 @@ fn main() -> ExitCode {
             let _ = server.serve_stdio();
             ExitCode::SUCCESS
         }
-        Some("call") if args.len() == 3 => {
+        Some("call") if args.len() == 3 || (args.len() == 4 && args[1] == "--summary") => {
+            let summary_only = args.len() == 4;
+            let args: Vec<String> = args.iter().filter(|a| *a != "--summary").cloned().collect();
             let a = match mcpserve::json::parse(&args[2]) {
                 Ok(a) => a,
                 Err(e) => {
@@ -18,6 +20,10 @@ fn main() -> ExitCode {
                 }
             };
             match server.call(&args[1], &a) {
+                Ok(r) if summary_only => {
+                    println!("{}", r.summary);
+                    if r.is_error { ExitCode::from(1) } else { ExitCode::SUCCESS }
+                }
                 Ok(r) => {
                     match &r.structured {
                         Some(s) => println!("{}", mcpserve::json::to_string(s)),
