@@ -1,6 +1,6 @@
 # 명령줄 규칙
 
-저장소의 바이너리 72개(크레이트별 도구 71개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
+저장소의 바이너리 75개(크레이트별 도구 74개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
 도구 하나를 익히면 나머지도 같은 방식으로 쓰고, 스크립트와 CI에서는 종료 코드와 JSON 모양을
 도구마다 따로 외우지 않아도 된다.
 
@@ -37,7 +37,7 @@ make cli          # 바이너리 전부를 빌드하고 아래 규칙을 하나�
 예외는 git과 똑같이 동작하는 것이 목적인 두 도구다. [gitconfig](crates/gitconfig)는 git config의 결과 코드(0, 1, 3, 128)를,
 [ignorespec](crates/ignorespec)의 `check`/`why`는 git check-ignore의 결과 코드(0 무시됨, 1 하나도 무시 안 됨, 128 오류)를
 그대로 쓴다. 두 도구도 사용 오류만은 git의 129 대신 2로 통일했다. [satkit](crates/satkit)은 SAT 대회 관례(`solve` 10 sat,
-20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다.
+20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다. [seatplan](crates/seatplan) `solve`는 시간 안에 배치를 못 찾으면 3이다.
 
 ## 오류 메시지
 
@@ -74,8 +74,8 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 실행 전체에 객체 하나(`ok`, `files`, `hunks`, `refused`, `written`)를 쓴다. `ignorespec why --json`은 git
 check-ignore 종료 코드를 따르므로 `ok` 없이 경로마다 판정 근거(`path`, `ignored`, `decided_by` 등)를 쓴다.
 
-통일 이후 들어온 도구의 `--json`(csvfix, ghaflow, gongmun, jpegmeta, kmask, ooxmlscan, secretmask, sendcheck,
-tablediff, zipfix)은 아직 각자의 보고서 모양이고 각 README에 있다. 이 도구들도 `--help`, `--version`, 종료 코드,
+통일 이후 들어온 도구의 `--json`(csvfix, ghaflow, gongmun, jpegmeta, kmask, ooxmlscan, robotsguard, rostermodel, seatplan,
+secretmask, sendcheck, tablediff, zipfix)은 아직 각자의 보고서 모양이고 각 README에 있다. 이 도구들도 `--help`, `--version`, 종료 코드,
 터미널 규칙은 지키며 `make cli`가 확인한다. JSON 모양을 맞추는 일은 남은 작업이다.
 
 ## `--fail-on`
