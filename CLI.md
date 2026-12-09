@@ -8,6 +8,23 @@
 make cli          # 바이너리 전부를 빌드하고 아래 규칙을 하나씩 확인 (scripts/cli-conformance.py)
 ```
 
+## 한 바이너리: `proofkit <도구>`
+
+개발자용 도구 65개(globdiff, lockdiff, cronspec, ignorespec, corsguard, httpcache, yamlguard, datefmt …)는
+proofkit 하나로 설치해 하위 명령으로 쓴다. 도구 이름 뒤의 인자는 그 도구의 것이고, 출력과 종료 코드도 그 도구의 것이다.
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks proofkit
+proofkit list tools                       # 하위 명령으로 쓸 수 있는 도구
+proofkit globdiff --help                  # 도구의 도움말 (사용법 줄은 `proofkit globdiff ...`)
+proofkit lockdiff --git origin/main package-lock.json
+```
+
+- `globdiff ARGS`와 `proofkit globdiff ARGS`는 같은 코드다. 다른 점은 `--version`(`proofkit globdiff 0.1.0`)과
+  사용 오류의 `Try 'proofkit globdiff --help'.` 줄뿐이고, 오류 메시지의 앞머리는 그대로 도구 이름(`globdiff: ...`)이다.
+- proofkit 자신의 옵션(`--json` 등)을 도구 이름 앞에 쓰면 사용 오류다: 도구의 옵션은 이름 뒤에 쓴다.
+- 개별 바이너리는 그대로 남아 있어 기존 스크립트는 바꾸지 않아도 된다.
+
 ## 공통 옵션
 
 | 옵션 | 동작 |
@@ -109,7 +126,7 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
   외부 의존성 0 규칙 때문에 공용 크레이트로 묶지 않고, [scripts/cli-sync.sh](scripts/cli-sync.sh)가 이 파일을 쓰는 크레이트마다
   `src/cli_std.rs`로 복사한다. 복사본이 원본과 다르면 `make cli`가 실패한다. 고칠 때는 `scripts/cli_std.rs`를 고치고 `scripts/cli-sync.sh`를 돌린다.
 - proofkit은 자체 CLI 계층을 쓰지만 같은 검사(도움말, 버전, 사용 오류, 터미널, JSON)를 통과해야 한다.
-- 개발자용 도구 63개는 proofkit의 하위 명령이기도 하다(`proofkit globdiff ...`, [crates/proofkit/src/tools.rs](crates/proofkit/src/tools.rs)).
+- 개발자용 도구 65개는 proofkit의 하위 명령이기도 하다(`proofkit globdiff ...`, [crates/proofkit/src/tools.rs](crates/proofkit/src/tools.rs)).
   proofkit은 각 도구 바이너리의 소스를 그대로 컴파일해 넣으므로 옵션·출력·종료 코드가 같다. `cli_std.rs`는 라이브러리 안에
   컴파일될 때(`CARGO_BIN_NAME`이 없을 때) 하위 명령 단어를 인자에서 빼고, 도움말·`--version`·사용 오류의 `Try` 줄에
   `proofkit <도구>`를 쓴다. 그래서 도구는 인자를 `std::env::args()`가 아니라 `cli::args()`·`cli::args_os()`로 읽는다.
