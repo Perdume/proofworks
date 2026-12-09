@@ -7,15 +7,15 @@
 //!   unfitting assignments → largest score total → even loads.
 //! - [`slots`]: interview or conference times from 1st..kth choices or "every time that
 //!   suits" checkbox answers, with capacities; fewest without a time → most 1st choices.
-//! - [`alloc`]: the minimum-cost flow both use, its optimality certificate and the
-//!   independent checker (a stand-in that follows the API `choicealloc` is adding).
+//! - [`flow`]: `choicealloc::flow`, the minimum-cost flow both use, its optimality
+//!   certificate (potentials) and the independent checker (`choicealloc::check`).
 //! - [`export`]: Excel workbooks and a Hangul document.
 //!
 //! [`run`] is the one entry point of the command line and the WebAssembly module: an
 //! operation name, input bytes and JSON options in, JSON metadata and bytes out.
 #![deny(unsafe_code)]
 
-pub mod alloc;
+pub use choicealloc::flow;
 pub mod export;
 pub mod json;
 pub mod panel;
@@ -167,19 +167,19 @@ fn file(title: &str, ext: &str, mime: &str, data: Vec<u8>) -> Output {
     Output { meta: m, data }
 }
 
-fn verify_json(inst: &alloc::Instance, j: &Json) -> Result<String, String> {
+fn verify_json(inst: &flow::Instance, j: &Json) -> Result<String, String> {
     let (assign, missing, pot) = panel::claim_from_json(j)?;
-    let r = alloc::verify(inst, &assign, &missing, &pot);
+    let r = flow::verify(inst, &assign, &missing, &pot);
     let mut o = String::from("{\"ok\":");
     o.push_str(if r.is_ok() { "true" } else { "false" });
     o.push_str(",\"message\":");
     match &r {
         Ok(()) => push_str(&mut o, "이 배정이 같은 규칙에서 가장 좋은 배정임을 확인했어요"),
-        Err(alloc::Why(w)) => push_str(&mut o, &format!("증명서가 맞지 않아요: {w}")),
+        Err(flow::Why(w)) => push_str(&mut o, &format!("증명서가 맞지 않아요: {w}")),
     }
     if r.is_ok() || assign.len() == inst.demand.len() {
         o.push_str(",\"cost\":");
-        push_str(&mut o, &alloc::cost_of(inst, &assign, &missing).to_string());
+        push_str(&mut o, &flow::cost_of(inst, &assign, &missing).to_string());
     }
     o.push('}');
     Ok(o)
