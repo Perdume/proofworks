@@ -57,7 +57,7 @@ fn usage_errors_exit_2() {
         &["--top"],
         &["--top", "x", "a", "b"],
         &["--fail-on", "urgent", "a", "b"],
-        &["--format", "yarn", "a", "b"],
+        &["--format", "bun", "a", "b"],
         &["-", "-"],
         &["explain", "no-such-signal"],
         &["list"],
@@ -344,5 +344,100 @@ fn git_mode() {
     let o = in_dir(&["--git", "nope", "package-lock.json"]);
     assert_eq!(o.status.code(), Some(2));
     assert!(err(&o).contains("is not a commit"), "{}", err(&o));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cargo_python_go_files() {
+    // detected by file name: copy fixtures to their real names
+    let dir = std::env::temp_dir().join(format!("lockdiff-cli-formats-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for (sub, from, to) in [
+        ("old", "cargo/cargo-old-v3.lock", "Cargo.lock"),
+        ("new", "cargo/cargo-new-v4.lock", "Cargo.lock"),
+        ("old", "python/uv-old.lock", "uv.lock"),
+        ("new", "python/uv-new.lock", "uv.lock"),
+        ("old", "go/gosum-old.sum", "go.sum"),
+        ("new", "go/gosum-new.sum", "go.sum"),
+        ("new", "python/pip-new.txt", "requirements-dev.txt"),
+    ] {
+        std::fs::create_dir_all(dir.join(sub)).unwrap();
+        std::fs::copy(data(from), dir.join(sub).join(to)).unwrap();
+    }
+    let p = |sub: &str, f: &str| dir.join(sub).join(f).display().to_string();
+    // Cargo: a new git dependency is a high new-host signal: exit 1
+    let o = run(&[&p("old", "Cargo.lock"), &p("new", "Cargo.lock")], None);
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
+    let s = out(&o);
+    assert!(
+        s.starts_with("Cargo.lock v3 -> Cargo.lock v4: 8 -> 9 packages"),
+        "{s}"
+    );
+    assert!(
+        s.contains("  high   new-host            smallvec@1.13.2\n"),
+        "{s}"
+    );
+    assert!(
+        s.contains("  minor      memchr 2.6.4 -> 2.7.4  (direct)\n"),
+        "{s}"
+    );
+    // uv: one JSON line, the format named
+    let o = run(
+        &[
+            "--json",
+            "--fail-on",
+            "never",
+            &p("old", "uv.lock"),
+            &p("new", "uv.lock"),
+        ],
+        None,
+    );
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    let s = out(&o);
+    assert_eq!(s.lines().count(), 1);
+    assert!(
+        s.contains("\"before\":{\"format\":\"uv\",\"schema\":1,"),
+        "{s}"
+    );
+    assert!(s.contains("\"rule\":\"lockdiff/install-script\""), "{s}");
+    // go.sum: nothing suspicious, exit 0
+    let o = run(&[&p("old", "go.sum"), &p("new", "go.sum")], None);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(out(&o).contains("signals: none"), "{}", out(&o));
+    // requirements-dev.txt is a requirements file; stdin needs --name or --format
+    let o = run(&["list", &p("new", "requirements-dev.txt")], None);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(
+        out(&o).contains("docopt 0.6.2 registry docopt@0.6.2\n"),
+        "{}",
+        out(&o)
+    );
+    let bytes = std::fs::read(p("new", "go.sum")).unwrap();
+    let o = run(&["list", "--name", "go.sum", "-"], Some(&bytes));
+    assert!(
+        out(&o).contains("golang.org/x/text v0.0.0-20170915032832-14c0d48ead0c registry"),
+        "{}",
+        out(&o)
+    );
+    assert!(out(&o).contains("[metadata-only]"), "{}", out(&o));
+    let o = run(&["list", "--format", "nope", "x"], None);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(
+        err(&o).contains("known: npm, yarn, pnpm, cargo, poetry, uv, pdm, pip, gomod, gosum"),
+        "{}",
+        err(&o)
+    );
+    // a file of the wrong format is an input error (exit 2) naming the file
+    let o = run(
+        &[
+            "--format",
+            "cargo",
+            &p("old", "uv.lock"),
+            &p("new", "uv.lock"),
+        ],
+        None,
+    );
+    assert_eq!(o.status.code(), Some(2));
+    assert!(err(&o).starts_with("lockdiff: "), "{}", err(&o));
     let _ = std::fs::remove_dir_all(&dir);
 }

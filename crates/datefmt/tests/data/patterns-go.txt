@@ -1,0 +1,535 @@
+!
+"
+#
+$
+%
+&
+'
+(
+)
+*
++
+,
+-
+.
+/
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+:
+;
+<
+=
+>
+?
+@
+A
+B
+C
+D
+E
+F
+G
+H
+I
+J
+K
+L
+M
+N
+O
+P
+Q
+R
+S
+T
+U
+V
+W
+X
+Y
+Z
+[
+\\
+]
+^
+_
+`
+a
+b
+c
+d
+e
+f
+g
+h
+i
+j
+k
+l
+m
+n
+o
+p
+q
+r
+s
+t
+u
+v
+w
+x
+y
+z
+{
+|
+}
+~
+00
+01
+02
+03
+04
+05
+06
+07
+08
+09
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+60
+61
+62
+63
+64
+65
+66
+67
+68
+69
+70
+71
+72
+73
+74
+75
+76
+77
+78
+79
+80
+81
+82
+83
+84
+85
+86
+87
+88
+89
+90
+91
+92
+93
+94
+95
+96
+97
+98
+99
+2006-01-02
+2006-01-02T15:04:05Z07:00
+2006-01-02T15:04:05.999999999Z07:00
+Mon Jan _2 15:04:05 2006
+Mon Jan _2 15:04:05 MST 2006
+Mon Jan 02 15:04:05 -0700 2006
+02 Jan 06 15:04 MST
+02 Jan 06 15:04 -0700
+Monday, 02-Jan-06 15:04:05 MST
+Mon, 02 Jan 2006 15:04:05 MST
+Mon, 02 Jan 2006 15:04:05 -0700
+3:04PM
+Jan _2 15:04:05
+Jan _2 15:04:05.000
+Jan _2 15:04:05.000000
+Jan _2 15:04:05.000000000
+2006-01-02 15:04:05
+15:04:05
+2006-02-01
+2006-01-02 03:04:05
+2006-01-02T15:04:05Z
+15:04:05.999
+15:04:05,000
+15:04:05,999
+15:04:05.9
+15:04:05.0
+15:04:05.0000000000
+15:04:05.99999999999
+05.0001
+05.0009
+05.990
+.000
+.999
+..000
+Monthly
+Month
+January
+Janu
+Jan.
+Jan
+Janx
+JanX
+MonTue
+Mon
+Mond
+Monday
+MST
+MSTX
+MSt
+-07
+-0700
+-07:00
+-070000
+-07:00:00
+Z07
+Z0700
+Z07:00
+Z070000
+Z07:00:00
+-7
+Z7
+_2006
+__2
+___2
+_2
+002
+0002
+200
+2006
+20066
+PM
+pm
+Pm
+pM
+PMX
+v1.2
+Q1 2006
+2006 Q1
+Version 1
+Day 2
+1st
+10:04
+2006-01-02 15:04:05.000 -0700 MST
+2006-01-02T15:04:05.000000Z07:00
+20060102150405
+060102
+Jan 2, 2006 at 3:04pm (MST)
+January 2, 2006
+Monday, January 2, 2006
+2006年01月02日
+2006é05
+2006😀01
+١
+2006-01-02\n15:04
+YYYY-MM-DD
+yyyy-MM-dd
+yyyy-MM-dd HH:mm:ss
+%Y-%m-%d
+2006-1-2 3:4:5
+15h04
+002/2006
+__2/2006
+Mon Jan 2
+MonJan2
+JanMon
+2006-01-02T15:04:05.999Z
+2006-01-02T15:04:05.000Z
+3:04:05 pm
+03:04 PM
+15:04 MST
+15:04 -07
+Z07:00 -07:00 Z0700 -0700
+YYYY-MM-DD HH:mm:ss
+YYYY-MM-DDTHH:mm:ssZ
+YYYY-MM-DDTHH:mm:ss.SSSZ
+DD/MM/YYYY
+MM/DD/YYYY
+YYYYMMDD
+YYYY-MM-DD hh:mm A
+dddd, MMMM Do YYYY
+ddd MMM D YYYY
+HH:mm:ss.SSS
+Y-m-d
+Y-m-d H:i:s
+D, d M Y H:i:s O
+jS F Y
+YYYY-MM-DD HH24:MI:SS
+YYYY-MM-DD HH:MI:SS AM
+DD-MON-YYYY
+FMMonth DD, YYYY
+yyyy-MM-ddTHH:mm:ss.fffK
+dd/MM/yyyy HH:mm:ss
+M/d/yyyy h:mm:ss tt
+yyyy-mm-dd
+yyyy-mm-dd hh24:mi:ss
+Day Month
+Quarter Q
+The day is d
+at
+now
+YYYY-MM-dd
+yyyy-MM-DD
+uuuu-MM-dd
+dd/MM/yyyy
+MM/dd/yyyy
+MM/dd/yy
+dd.MM.yyyy
+yyyyMMdd
+yyyyMMddHHmmss
+yyyy-MM-dd hh:mm:ss
+yyyy-MM-dd hh:mm:ss a
+yyyy-MM-dd kk:mm:ss
+yyyy-MM-dd KK:mm a
+yyyy-MM-dd HH:MM:ss
+yyyy-MM-dd'T'HH:mm:ss
+yyyy-MM-dd'T'HH:mm:ss'Z'
+yyyy-MM-dd'T'HH:mm:ssZ
+yyyy-MM-dd'T'HH:mm:ssXXX
+yyyy-MM-dd'T'HH:mm:ss.SSSXXX
+yyyy-MM-dd'T'HH:mm:ss.SSSZ
+yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX
+yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSSxxx
+yyyy-MM-dd'T'HH:mm:ss.SSS'Z'
+yyyy-MM-dd'T'HH:mm:ssxxx
+yyyy-MM-dd HH:mm:ss.S
+yyyy-MM-dd HH:mm:ss.SS
+HH:mm:ss.SSSSSS
+HH:mm:ss,SSS
+EEE, dd MMM yyyy HH:mm:ss zzz
+EEE, dd MMM yyyy HH:mm:ss Z
+EEEE, MMMM d, yyyy
+MMM d, yyyy h:mm a
+MMMM d, y
+d MMMM yyyy
+EEEE
+EEE
+MMM
+MMMM
+MMMMM
+LLLL
+cccc
+eeee
+QQQ yyyy
+'Q'Q yyyy
+YYYY-'W'ww-e
+YYYY-'W'ww-u
+YYYY-'W'ww
+'week' w 'of' YYYY
+ww
+DDD
+h 'o''clock' a
+'It''s' h:mm a
+''
+''''
+'yyyy'
+yyyy'
+''yyyy''
+yyyy 'at' HH:mm
+zzzz
+ZZZZ
+ZZZZZ
+XX
+XXX
+xx
+xxx
+OOOO
+VV
+vvvv
+yyyy-MM-dd'T'HH:mm:ss.SSSZZZZZ
+[yyyy-MM-dd]
+yyyy[-MM[-dd]]
+yyyy-MM-dd[ HH:mm]
+{yyyy}
+yyyy#MM
+yyyy年MM月dd日
+yyyy.MM.dd G 'at' HH:mm:ss z
+hh 'o''clock' a, zzzz
+K:mm a, z
+yyyyy.MMMMM.dd GGG hh:mm aaa
+EEE, d MMM yyyy HH:mm:ss Z
+yyMMddHHmmssZ
+YYYY-MM-dd'T'HH:mm:ss
+dd MMM yyyy
+dd-MMM-yy
+MMM dd, yyyy
+E MMM dd HH:mm:ss z yyyy
+yyyy-MM-dd HH:mm:ss.SSS
+yyyy-MM-dd HH:mm:ss.SSSSSS
+HH:mm
+hh:mm
+h:mm a
+H:mm
+k:mm
+K:mm
+mm:ss
+MM:ss
+aa
+aaa
+aaaa
+aaaaa
+BBBB
+yyyy-MM-dd'T'HH:mm:ss.nnnnnnnnn
+QQQQ
+qqqq
+uu
+uuuu
+ee
+eee
+ccc
+EEEEE
+EEEEEE
+GGGG
+GGGGG
+yy
+yyy
+YY
+YYY
+yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSSZ
+yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSSS
+dd/MM/yyyy HH:mm
+M/d/yy
+M/d/yyyy h:mm:ss a
+yyyy/M/d
+d/M/yyyy
+MMMM yyyy
+MMM yyyy
+yyyy-'Q'Q
+yyyy-'W'ww
+yyyy-DDD
+uuuu-DDD
+YYYY-DDD
+EEE MMM d HH:mm:ss yyyy
+HH:mm:ss zzzz
+HH:mm:ss VV
+HH:mm:ss O
+HH:mm:ss X
+yyyy-MM-dd'T'HH:mm:ss.SSSX
+yyyy-MM-dd'T'HH:mm:ssXX
+MM-dd-yyyy
+dd/MM/YYYY
+dd/MM/yy
+yyyy-MM-dd'T'HH:mm
+yyyy-MM-dd-HH-mm-ss
+yyyyMMdd'T'HHmmss'Z'
+yyyyMMddHHmmssSSS
+yyyy_MM_dd
+HHmmss
+Hmm
+hmm a
+Ka
+ha
+h a
+HH
+hh
+kk
+KK
+mm
+ss
+SSS
+SS
+MM
+dd
+DD
+LL
+LLL
+LLLLL
+MMMMMM
+dddd
+do
+Do
+yo
+Mo
+wo
+Qo
+eo
+RR
+RRRR
+II
+ii
+iii
+iiii
+PP
+PPP
+PPPP
+pp
+ppp
+pppp
+Pp
+PPpp
+PPPppp
+PPPPpppp
+dd 'de' MMMM
+'' 'a''b' ''
+'unterminated
+it is yyyy
+yyyy !@$%^&*()-_=+;:,.<>/?|~`
+yyyyéMM
+MM·dd
+yyyy-MM-dd́
+yyyy😀MM
+yyyy\tMM

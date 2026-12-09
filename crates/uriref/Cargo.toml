@@ -1,7 +1,7 @@
 [package]
 name = "uriref"
 version = "0.1.0"
-description = "Zero-dependency RFC 3986 URI reference resolution (section 5.2, strict) and remove_dot_segments; matches Go net/url on the full section 5.4 table, no_std + wasm"
+description = "Zero-dependency RFC 3986 URI reference resolution (section 5.2, strict) and remove_dot_segments, plus byte-exact models of Python urljoin and Go net/url ResolveReference; no_std + wasm"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

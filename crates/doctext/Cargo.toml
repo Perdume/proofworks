@@ -1,0 +1,22 @@
+[package]
+name = "doctext"
+version = "0.1.0"
+description = "Zero-dependency body text with structure from Word (.docx), Hangul (.hwpx) and OpenDocument (.odt) files: headings, list numbers, tables, footnotes, headers and footers, tracked changes; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/doctext"
+publish = false
+keywords = ["docx", "hwpx", "odt", "text-extraction", "no_std"]
+categories = ["text-processing", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "doctext"
+required-features = ["std"]

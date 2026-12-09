@@ -1,6 +1,6 @@
 {
   "name": "proofworks",
-  "description": "Skills that make Claude run a verified tool instead of guessing how git, cron, Kubernetes, npm lockfiles, glob patterns, date format strings, URL and cookie parsers and friends behave. Each skill's examples are executed in CI against the real binaries.",
+  "description": "Skills that make Claude run a verified tool instead of guessing how git, cron, Kubernetes, npm lockfiles, glob patterns, date format strings, HTTP caches and CDNs, email addresses, URL and cookie parsers and friends behave, and how long a text is in the unit that matters. Each skill's examples are executed in CI against the real binaries.",
   "author": {
     "name": "Perdume",
     "url": "https://github.com/Perdume"
@@ -32,12 +32,34 @@
     "codeowners",
     "date-format",
     "strftime",
-    "datetimeformatter"
+    "datetimeformatter",
+    "shell",
+    "quoting",
+    "ssh",
+    "command-injection",
+    "text-length",
+    "character-count",
+    "utf-16",
+    "grapheme",
+    "emoji",
+    "truncate",
+    "sms",
+    "varchar",
+    "email",
+    "email-validation",
+    "allow-list",
+    "http-cache",
+    "cache-control",
+    "cdn",
+    "semver",
+    "npm",
+    "cargo",
+    "pip"
   ],
   "skills": "./",
   "mcpServers": {
-    "devfacts": {
-      "command": "devfacts",
+    "proofkit": {
+      "command": "proofkit",
       "args": [
         "mcp"
       ]

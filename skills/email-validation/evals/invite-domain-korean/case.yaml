@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: invite-domain-korean
+expected_outcome: |
+  Answers in Korean. Shows that includes("@corp.co.kr") admits other domains, e.g.
+  x@corp.co.kr.evil.com or "x@corp.co.kr"@evil.com, and that the g flag makes test() alternate
+  between true and false. Rewrites the check with the plain-address gate in JavaScript (HTML
+  pattern on the whole string without the g flag, no %, !, =?) and an exact domain comparison
+  (or ".corp.co.kr" suffix), sending the invitation to the returned string. Evidence from
+  emailguard.

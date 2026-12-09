@@ -280,3 +280,58 @@ fn deep_nesting_is_an_error_not_a_crash() {
         assert!(parse(&deep, Version::V1_1).is_err());
     }
 }
+
+/// Dotted keys, headers and inline tables nest tables too: 100,000 key parts
+/// used to overflow the stack (found by proofkit's endurance run).
+#[test]
+fn deep_dotted_keys_are_an_error_not_a_crash() {
+    use tomlguard::{ErrorKind, MAX_NESTING};
+    let n = 100_000;
+    let a = vec!["a"; n].join(".");
+    let q = vec!["\"a\""; n].join(".");
+    for doc in [format!("{a} = 1"), format!("{q} = 1"), format!("[{a}]"), format!("[[{a}]]"), format!("x = {{ {a} = 1 }}"), format!("x = [{{ {a} = 1 }}]")] {
+        let e = parse(&doc, Version::V1_1).expect_err("too deep");
+        assert_eq!(e.kind, ErrorKind::TooDeep, "{}", &doc[..40]);
+        assert!(tomlguard::lint(&doc).is_err());
+    }
+    // The limit counts header parts, key parts and inline nesting together.
+    let m = MAX_NESTING as usize;
+    let at = |k: usize| vec!["k"; k].join(".");
+    assert!(parse(&format!("{} = 1", at(m)), Version::V1_1).is_ok());
+    assert_eq!(parse(&format!("{} = 1", at(m + 1)), Version::V1_1).unwrap_err().kind, ErrorKind::TooDeep);
+    assert!(parse(&format!("[{}]\n{} = 1", at(m - 10), at(10)), Version::V1_1).is_ok());
+    assert_eq!(parse(&format!("[{}]\n{} = 1", at(m - 10), at(11)), Version::V1_1).unwrap_err().kind, ErrorKind::TooDeep);
+    assert_eq!(parse(&format!("x = {{ {} = 1 }}", at(m)), Version::V1_1).unwrap_err().kind, ErrorKind::TooDeep);
+    println!("properties: 100000-part dotted keys in 6 positions rejected as TooDeep; limit {m} counts headers, keys and inline tables together");
+}
+
+/// The deepest documents the limit allows parse, lint, print as JSON and
+/// drop on a 1 MiB stack (Windows' main thread, typical WebAssembly hosts).
+#[test]
+fn documents_at_the_limit_fit_a_one_mib_stack() {
+    let m = tomlguard::MAX_NESTING as usize;
+    let at = |k: usize| vec!["k"; k].join(".");
+    let docs = vec![
+        format!("{} = 1", at(m)),
+        format!("[[{}]]\n[[{}]]\nx = 1", at(m - 1), at(m - 1)),
+        format!("[{}]\nx = {}1{}", at(m / 2), "[".repeat(m / 2 - 1), "]".repeat(m / 2 - 1)),
+        format!("x = {}1{}", "{a=".repeat(m - 1), "}".repeat(m - 1)),
+        format!("x = {}1{}", "[{a.b=".repeat((m - 1) / 3), "}]".repeat((m - 1) / 3)),
+    ];
+    std::thread::Builder::new()
+        .stack_size(1 << 20)
+        .spawn(move || {
+            for doc in &docs {
+                let t = parse(doc, Version::V1_1).unwrap_or_else(|e| panic!("{e}: {}", &doc[..40]));
+                let _ = tomlguard::json::tagged(&t);
+                let _ = tomlguard::json::plain(&t);
+                tomlguard::lint(doc).expect("lint");
+                let _ = tomlguard::downgrade(doc);
+                drop(t);
+            }
+        })
+        .unwrap()
+        .join()
+        .expect("no stack overflow at the nesting limit");
+    println!("properties: 5 documents at the nesting limit parse, lint, print and downgrade on a 1 MiB stack");
+}

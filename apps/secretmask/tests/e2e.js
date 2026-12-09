@@ -64,12 +64,12 @@ async function run(browser, file, full, expand) {
   await page.fill('#src', text);
   await outIs(page, '#out', token);
   const summary = await page.textContent('#summary');
-  assert.ok(summary.includes('모두 13건을 가려요.') && summary.includes('진짜형 4건, 검증 불가 9건, 예시·변조 4건(가리지 않고 표시만 해요)'), summary);
+  assert.ok(summary.includes('모두 13건을 가려요.') && summary.includes('진짜형 3건, 검증 불가 10건, 예시·변조 4건(가리지 않고 표시만 해요)'), summary);
   assert.equal(await page.$$eval('#list li button', (b) => b.length), g.findings.length);
   assert.equal(await page.$$eval('#preview mark.on', (m) => m.length), g.mask.length);
   assert.equal(await page.$$eval('#preview mark.v-invalid.off', (m) => m.length), 4);
   const chips = await page.$$eval('#chips .chip', (cs) => cs.map((c) => c.textContent));
-  assert.deepEqual(chips, ['진짜형 4', '검증 불가 9', '예시·변조 4'], chips.join(' | '));
+  assert.deepEqual(chips, ['진짜형 3', '검증 불가 10', '예시·변조 4'], chips.join(' | '));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, file + '-paste.png'), fullPage: true });
 
   // modes
@@ -121,7 +121,7 @@ async function run(browser, file, full, expand) {
     await page.setInputFiles('#file', envFile);
     await outHas(page, '#out', 'GITHUB_TOKEN=[GITHUB_TOKEN_3]');
     const envOut = await page.inputValue('#out');
-    assert.ok(envOut.includes('postgres://app:[URL_PASSWORD_2]@') && envOut.includes('redis://:[URL_PASSWORD_3]@'), envOut);
+    assert.ok(envOut.includes('postgres://app:[DB_PASSWORD_1]@') && envOut.includes('redis://:[DB_PASSWORD_2]@'), envOut);
     assert.equal(await page.textContent('#fname'), 'deploy.env');
     await page.fill('#reply', token);
     await outIs(page, '#restored', text); // an answer about the first text still restores
@@ -159,7 +159,7 @@ async function run(browser, file, full, expand) {
     await fresh.click('#sample');
     await fresh.waitForFunction(() => document.querySelector('#summary').textContent.includes('예시·변조 2건'));
     const s = await fresh.textContent('#summary');
-    assert.ok(s.includes('진짜형 3건, 검증 불가 3건'), s);
+    assert.ok(s.includes('진짜형 2건, 검증 불가 4건'), s);
     if (SHOTS) await fresh.screenshot({ path: path.join(SHOTS, file + '-sample.png'), fullPage: true });
   } else {
     // the artifact viewer: <a download> is blocked, claude.use('downloads') saves

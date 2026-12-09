@@ -1,7 +1,8 @@
 //! `Contents/section0.xml`: the body.
 
 use crate::header::{CharKey, Defs, FontSet, HAlign, Head, ParaKey, bf, st};
-use crate::model::{Align, Block, Inline, List, Style, Table};
+use crate::image::{Format, printed_size};
+use crate::model::{Align, Block, Image, Inline, List, ParaAlign, Style, Table};
 use crate::options::Options;
 use crate::xml::{keep_char, push_text};
 use alloc::string::String;
@@ -21,6 +22,39 @@ pub(crate) const LINK_BLUE: u32 = 0x0563C1;
 pub(crate) const CODE_SHADE: u32 = 0xEDEDED;
 /// Hangul's id for hyperlink fields (control `%hlk`).
 const HYPERLINK_FIELD_ID: &str = "627600491";
+/// Tables nested deeper than this inside cells are written as paragraphs
+/// (one per row, cells separated by tabs).
+pub const MAX_TABLE_DEPTH: u32 = 16;
+/// Left and right cell margins (HWPUNIT).
+pub const CELL_MARGIN: u32 = 510;
+/// Height of a table row before Hangul lays it out (HWPUNIT).
+pub const ROW_H: u32 = 282;
+/// Placeholder text of a picture that is not in a format Hangul shows.
+pub const NO_PICTURE: &str = "[그림]";
+
+/// One picture of the package: `BinData/image<n>.<ext>`, manifest item
+/// `image<n>` (n from 1, in order of first use; identical pictures share one).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Media {
+    pub format: Format,
+    pub data: Vec<u8>,
+}
+
+/// The paragraph shape alignment of a model alignment.
+pub(crate) fn h_align(a: ParaAlign) -> HAlign {
+    match a {
+        ParaAlign::Left => HAlign::Left,
+        ParaAlign::Center => HAlign::Center,
+        ParaAlign::Right => HAlign::Right,
+        ParaAlign::Justify => HAlign::Justify,
+        ParaAlign::Distribute => HAlign::Distribute,
+    }
+}
+
+/// A run size as a character shape height: 1..=4096 pt.
+pub fn char_height(size: u32) -> u32 {
+    size.clamp(100, 409_600)
+}
 
 /// Bullets by list depth.
 pub(crate) const BULLETS: [char; 6] = ['●', '○', '■', '□', '◆', '◇'];
@@ -35,6 +69,16 @@ struct Ctx {
     quote: u8,
     /// List depth for the next list.
     depth: u8,
+    /// Inside a table cell of this inner width (HWPUNIT); 0 in the body.
+    cell: u32,
+}
+
+impl Ctx {
+    /// A body paragraph (takes a pending page break and the page settings),
+    /// not one in a cell.
+    fn body(self) -> bool {
+        self.cell == 0
+    }
 }
 
 pub(crate) struct Body<'a> {
@@ -49,6 +93,10 @@ pub(crate) struct Body<'a> {
     open_headings: Vec<u8>,
     /// Plain text for the preview part.
     pub preview: String,
+    /// Pictures, by `image<n>` number.
+    pub media: Vec<Media>,
+    /// Tables open around the current block.
+    table_depth: u32,
 }
 
 /// Close the open headings at `level` or deeper, open this one, and return its
@@ -176,10 +224,12 @@ impl<'a> Body<'a> {
             page_break: false,
             open_headings: Vec::new(),
             preview: String::new(),
+            media: Vec::new(),
+            table_depth: 0,
         }
     }
 
-    pub fn finish(mut self, blocks: &[Block]) -> (String, Defs, String, crate::header::StyleRefs) {
+    pub fn finish(mut self, blocks: &[Block]) -> (String, Defs, String, crate::header::StyleRefs, Vec<Media>) {
         let ctx = Ctx::default();
         self.blocks(blocks, ctx);
         if self.sec_pr_pending || self.page_break {
@@ -195,7 +245,7 @@ impl<'a> Body<'a> {
         xml.push('>');
         xml.push_str(&self.out);
         xml.push_str("</hs:sec>");
-        (xml, self.defs, self.preview, refs)
+        (xml, self.defs, self.preview, refs, self.media)
     }
 
     fn base_char(&self, font: FontSet, size: u32) -> CharKey {
@@ -271,17 +321,33 @@ impl<'a> Body<'a> {
                 let pid = self.defs.para_id(p);
                 let mut c = self.base_char(FontSet::Heading, size);
                 c.bold = true;
-                self.paragraph(st::OUTLINE1 + level as u16 - 1, pid, c, content, TextMode::Normal, true);
+                self.paragraph(st::OUTLINE1 + level as u16 - 1, pid, c, content, TextMode::Normal, ctx.body());
             }
             Block::Paragraph(content) => {
                 let quote = ctx.quote > 0;
                 let (pid, c) = self.body_shapes(ctx, quote);
-                self.paragraph(if quote { st::QUOTE } else { st::BODY }, pid, c, content, TextMode::Normal, true);
+                let style = if quote { st::QUOTE } else { st::BODY };
+                self.paragraph(style, pid, c, content, TextMode::Normal, ctx.body());
             }
+            Block::Aligned { align, content } => {
+                let quote = ctx.quote > 0;
+                let mut p = self.base_para(ctx);
+                if quote {
+                    p.border = bf::QUOTE;
+                    p.offsets = [800, 0, 0, 0];
+                    p.connect = true;
+                }
+                p.align = h_align(*align);
+                let pid = self.defs.para_id(p);
+                let c = self.base_char(FontSet::Body, self.opts.body_size);
+                let style = if quote { st::QUOTE } else { st::BODY };
+                self.paragraph(style, pid, c, content, TextMode::Normal, ctx.body());
+            }
+            Block::Image(im) => self.image(im, ctx),
             Block::List(l) => self.list(l, ctx),
             Block::Table(t) => self.table(t, ctx),
             Block::Quote(inner) => {
-                let c = Ctx { left: ctx.left + QUOTE_STEP, quote: ctx.quote.saturating_add(1), depth: ctx.depth };
+                let c = Ctx { left: ctx.left + QUOTE_STEP, quote: ctx.quote.saturating_add(1), ..ctx };
                 self.blocks(inner, c);
             }
             Block::Code { text, .. } => {
@@ -289,7 +355,7 @@ impl<'a> Body<'a> {
                 let c = self.base_char(FontSet::Code, self.opts.body_size * 9 / 10);
                 for line in code_lines(text) {
                     let inl = [Inline::Text { text: line, style: Style::default() }];
-                    self.paragraph(st::CODE, pid, c.clone(), &inl, TextMode::Code, true);
+                    self.paragraph(st::CODE, pid, c.clone(), &inl, TextMode::Code, ctx.body());
                 }
             }
             Block::Rule => {
@@ -298,9 +364,79 @@ impl<'a> Body<'a> {
                 p.offsets = [0, 0, 0, 300];
                 let pid = self.defs.para_id(p);
                 let c = self.base_char(FontSet::Body, self.opts.body_size);
-                self.paragraph(st::BODY, pid, c, &[], TextMode::Normal, true);
+                self.paragraph(st::BODY, pid, c, &[], TextMode::Normal, ctx.body());
             }
-            Block::PageBreak => self.page_break = true,
+            // a page break inside a cell has no place to go
+            Block::PageBreak => self.page_break |= ctx.body(),
+        }
+    }
+
+    /// A picture treated as a character, in a paragraph of its own; a
+    /// paragraph with its description when the data is not a picture.
+    fn image(&mut self, im: &Image, ctx: Ctx) {
+        let quote = ctx.quote > 0;
+        let (pid, c) = self.body_shapes(ctx, quote);
+        let style = if quote { st::QUOTE } else { st::BODY };
+        let Some(format) = Format::sniff(&im.data) else {
+            let text = if im.alt.trim().is_empty() { NO_PICTURE } else { im.alt.as_str() };
+            self.paragraph(style, pid, c, &[Inline::text(text)], TextMode::Normal, ctx.body());
+            return;
+        };
+        let room = if ctx.cell > 0 { ctx.cell } else { self.opts.page.text_width() };
+        let room = room.saturating_sub(ctx.left.clamp(0, self.max_left()) as u32).max(2835);
+        let (w, h) = printed_size(&im.data, im.width, im.height, room);
+        let n = match self.media.iter().position(|m| m.format == format && m.data == im.data) {
+            Some(k) => k + 1,
+            None => {
+                self.media.push(Media { format, data: im.data.clone() });
+                self.media.len()
+            }
+        };
+        let body = ctx.body();
+        self.open_para(style, pid, body);
+        let cid = self.defs.char_id(c);
+        if body && self.sec_pr_pending {
+            let _ = write!(self.out, r#"<hp:run charPrIDRef="{cid}">"#);
+            self.sec_pr_if_first();
+            self.out.push_str("</hp:run>");
+        }
+        let id = self.obj_id();
+        let _ = write!(
+            self.out,
+            concat!(
+                r#"<hp:run charPrIDRef="{cid}"><hp:pic id="{id}" zOrder="{id}" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM""#,
+                r#" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="{id}" reverse="0">"#,
+                r#"<hp:offset x="0" y="0"/><hp:orgSz width="{w}" height="{h}"/><hp:curSz width="{w}" height="{h}"/>"#,
+                r#"<hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="{cx}" centerY="{cy}" rotateimage="1"/>"#,
+                r#"<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>"#,
+                r#"<hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo>"#,
+                r#"<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="{w}" y="0"/><hc:pt2 x="{w}" y="{h}"/><hc:pt3 x="0" y="{h}"/></hp:imgRect>"#,
+                r#"<hp:imgClip left="0" right="{w}" top="0" bottom="{h}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/>"#,
+                r#"<hp:imgDim dimwidth="{w}" dimheight="{h}"/><hc:img binaryItemIDRef="image{n}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/>"#,
+                r#"<hp:effects/><hp:sz width="{w}" widthRelTo="ABSOLUTE" height="{h}" heightRelTo="ABSOLUTE" protect="0"/>"#,
+                r#"<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA""#,
+                r#" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>"#,
+                r#"<hp:outMargin left="0" right="0" top="0" bottom="0"/>"#
+            ),
+            cid = cid,
+            id = id,
+            w = w,
+            h = h,
+            cx = w / 2,
+            cy = h / 2,
+            n = n
+        );
+        let alt: String = im.alt.chars().filter(|&c| keep_char(c)).collect();
+        if alt.is_empty() {
+            self.out.push_str("<hp:shapeComment/>");
+        } else {
+            self.out.push_str("<hp:shapeComment>");
+            push_text(&mut self.out, &alt);
+            self.out.push_str("</hp:shapeComment>");
+        }
+        self.out.push_str("</hp:pic><hp:t/></hp:run></hp:p>");
+        if body {
+            self.preview_sep("\r\n");
         }
     }
 
@@ -332,12 +468,12 @@ impl<'a> Body<'a> {
                 Some(Block::Paragraph(inl)) => (inl, &item.blocks[1..]),
                 _ => (&[], &item.blocks[..]),
             };
-            self.paragraph(st::BODY, pid, c, first, TextMode::Normal, true);
-            let inner = Ctx { left: ctx.left + ITEM_TEXT, quote: ctx.quote, depth: depth + 1 };
+            self.paragraph(st::BODY, pid, c, first, TextMode::Normal, ctx.body());
+            let inner = Ctx { left: ctx.left + ITEM_TEXT, depth: depth + 1, ..ctx };
             for b in rest {
                 match b {
                     Block::List(sub) => {
-                        let c2 = Ctx { left: ctx.left + LIST_STEP, quote: ctx.quote, depth: depth + 1 };
+                        let c2 = Ctx { left: ctx.left + LIST_STEP, depth: depth + 1, ..ctx };
                         self.list(sub, c2);
                     }
                     other => self.block(other, inner),
@@ -352,20 +488,27 @@ impl<'a> Body<'a> {
         if cols == 0 || nrows == 0 {
             return;
         }
+        if self.table_depth >= MAX_TABLE_DEPTH {
+            self.flat_table(t, ctx);
+            return;
+        }
+        let body = ctx.body();
         let left = ctx.left.min(self.max_left());
-        let avail = (self.opts.page.text_width() as i32 - left).max(cols as i32 * 600) as u32;
+        let room = if ctx.cell > 0 { ctx.cell } else { self.opts.page.text_width() };
+        let avail = (room as i32 - left).max(cols as i32 * 600) as u32;
         let widths = column_widths(t, cols, avail);
         let total: u32 = widths.iter().sum();
-        const ROW_H: u32 = 282;
         // holder paragraph
         let mut hp = self.base_para(ctx);
         hp.align = HAlign::Left;
         let hpid = self.defs.para_id(hp);
         let hc = self.base_char(FontSet::Body, self.opts.body_size);
         let hcid = self.defs.char_id(hc);
-        self.open_para(st::NORMAL, hpid, true);
+        self.open_para(st::NORMAL, hpid, body);
         let _ = write!(self.out, r#"<hp:run charPrIDRef="{hcid}">"#);
-        self.sec_pr_if_first();
+        if body {
+            self.sec_pr_if_first();
+        }
         let tid = self.obj_id();
         let _ = write!(
             self.out,
@@ -386,12 +529,16 @@ impl<'a> Body<'a> {
             ROW_H * nrows as u32,
             left.max(0),
         );
+        let g = grid(t, nrows, cols);
         let empty: Vec<Inline> = Vec::new();
         let rows = t.header.iter().map(|h| (true, h)).chain(t.rows.iter().map(|row| (false, row)));
+        self.table_depth += 1;
         for (r, (is_head, row)) in rows.enumerate() {
             self.out.push_str("<hp:tr>");
-            for (ci, w) in widths.iter().enumerate() {
-                let cell = row.get(ci).unwrap_or(&empty);
+            for (ci, slot) in g[r].iter().enumerate() {
+                // a merged cell is written once, at its top-left place
+                let Slot::Cell { rows: span_rows, cols: span_cols } = *slot else { continue };
+                let w: u32 = widths[ci..ci + span_cols as usize].iter().sum();
                 let _ = write!(
                     self.out,
                     r#"<hp:tc name="" header="{}" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="{}">"#,
@@ -402,31 +549,71 @@ impl<'a> Body<'a> {
                     r#"<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0""#,
                     r#" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">"#
                 ));
-                let mut p = self.base_para(Ctx::default());
-                p.align = match t.align.get(ci).copied().unwrap_or_default() {
-                    Align::Center => HAlign::Center,
-                    Align::Right => HAlign::Right,
-                    Align::Left | Align::None => HAlign::Left,
-                };
-                p.next = 0;
-                p.line = self.opts.line_spacing.min(130);
-                let pid = self.defs.para_id(p);
-                let mut c = self.base_char(FontSet::Body, self.opts.body_size);
-                c.bold = is_head;
-                self.paragraph(st::NORMAL, pid, c, cell, TextMode::Normal, false);
+                match block_cell(t, r, ci) {
+                    Some(blocks) => {
+                        let inner = Ctx { left: 0, quote: 0, depth: 0, cell: w.saturating_sub(2 * CELL_MARGIN).max(1000) };
+                        let at = self.out.len();
+                        self.blocks(blocks, inner);
+                        if self.out.len() == at {
+                            // a cell holds at least one paragraph
+                            let (pid, c) = self.body_shapes(inner, false);
+                            self.paragraph(st::BODY, pid, c, &[], TextMode::Normal, false);
+                        }
+                    }
+                    None => {
+                        let mut p = self.base_para(Ctx::default());
+                        p.align = match t.align.get(ci).copied().unwrap_or_default() {
+                            Align::Center => HAlign::Center,
+                            Align::Right => HAlign::Right,
+                            Align::Left | Align::None => HAlign::Left,
+                        };
+                        p.next = 0;
+                        p.line = self.opts.line_spacing.min(130);
+                        let pid = self.defs.para_id(p);
+                        let mut c = self.base_char(FontSet::Body, self.opts.body_size);
+                        c.bold = is_head;
+                        self.paragraph(st::NORMAL, pid, c, row.get(ci).unwrap_or(&empty), TextMode::Normal, false);
+                    }
+                }
                 let _ = write!(
                     self.out,
                     concat!(
-                        r#"</hp:subList><hp:cellAddr colAddr="{}" rowAddr="{}"/><hp:cellSpan colSpan="1" rowSpan="1"/>"#,
+                        r#"</hp:subList><hp:cellAddr colAddr="{}" rowAddr="{}"/><hp:cellSpan colSpan="{}" rowSpan="{}"/>"#,
                         r#"<hp:cellSz width="{}" height="{}"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>"#
                     ),
-                    ci, r, w, ROW_H
+                    ci,
+                    r,
+                    span_cols,
+                    span_rows,
+                    w,
+                    ROW_H * span_rows
                 );
-                self.preview_sep(if ci + 1 == cols { "\r\n" } else { "\t" });
+                self.preview_sep(if ci + span_cols as usize == cols { "\r\n" } else { "\t" });
             }
             self.out.push_str("</hp:tr>");
         }
+        self.table_depth -= 1;
         self.out.push_str("</hp:tbl></hp:run></hp:p>");
+    }
+
+    /// A table too deeply nested: one paragraph per row, cells separated by
+    /// tabs (block cells by their text).
+    fn flat_table(&mut self, t: &Table, ctx: Ctx) {
+        let cols = table_cols(t);
+        let empty: Vec<Inline> = Vec::new();
+        for (ri, row) in t.header.iter().chain(t.rows.iter()).enumerate() {
+            let mut content: Vec<Inline> = Vec::new();
+            for ci in 0..cols {
+                if ci > 0 {
+                    content.push(Inline::text("\t"));
+                }
+                match block_cell(t, ri, ci) {
+                    Some(b) => content.push(Inline::text(&blocks_plain(b))),
+                    None => content.extend(row.get(ci).unwrap_or(&empty).iter().cloned()),
+                }
+            }
+            self.block(&Block::Paragraph(content), ctx);
+        }
     }
 
     /// Shapes of every style, interned after the body.
@@ -454,7 +641,7 @@ impl<'a> Body<'a> {
             *b = (normal, small_c);
         }
         builtin[18] = (normal, builtin[2].1);
-        let qctx = Ctx { left: QUOTE_STEP, quote: 1, depth: 0 };
+        let qctx = Ctx { left: QUOTE_STEP, quote: 1, depth: 0, cell: 0 };
         let (qp, qc) = self.body_shapes(qctx, true);
         let quote = (qp, self.defs.char_id(qc));
         let code = (self.code_para(ctx), {
@@ -661,6 +848,12 @@ impl<'a> Body<'a> {
                 k.font = FontSet::Code;
                 k.shade = Some(CODE_SHADE);
             }
+            if !crate::header::face(&s.font).is_empty() {
+                k.font = self.defs.named_font(&s.font);
+            }
+            if s.size > 0 {
+                k.size = char_height(s.size);
+            }
         }
         if let Some(color) = link {
             k.color = color;
@@ -771,7 +964,6 @@ fn hyperlink_parameters(out: &mut String, url: &str) {
         r#"<hp:stringParam name="DocOpenType">HWPHYPERLINK_JUMP_CURRENTTAB</hp:stringParam></hp:parameters>"#
     ));
 }
-
 /// Column count of a table.
 pub(crate) fn table_cols(t: &Table) -> usize {
     let mut n = t.align.len();
@@ -781,18 +973,103 @@ pub(crate) fn table_cols(t: &Table) -> usize {
     for r in &t.rows {
         n = n.max(r.len());
     }
+    let nrows = t.rows.len() + usize::from(t.header.is_some());
+    for c in &t.cells {
+        if (c.row as usize) < nrows {
+            n = n.max(c.col as usize + 1);
+        }
+    }
     n
+}
+
+/// What sits at one place of a table's grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Slot {
+    /// A cell's top-left place; the cell covers `rows` × `cols` places.
+    Cell { rows: u32, cols: u32 },
+    /// A place covered by the merged cell whose top-left place is (`row`, `col`).
+    Covered { row: u32, col: u32 },
+}
+
+const SINGLE: Slot = Slot::Cell { rows: 1, cols: 1 };
+
+/// The grid of a table with `nrows` rows and `cols` columns, its spans
+/// applied: a span is cut at the table's edge; one that overlaps an earlier
+/// span, or covers a single place, is ignored.
+pub(crate) fn grid(t: &Table, nrows: usize, cols: usize) -> Vec<Vec<Slot>> {
+    let mut g = alloc::vec![alloc::vec![SINGLE; cols]; nrows];
+    for s in &t.spans {
+        let (r, c) = (s.row as usize, s.col as usize);
+        if r >= nrows || c >= cols || s.rows == 0 || s.cols == 0 {
+            continue;
+        }
+        let rows = (s.rows as usize).min(nrows - r);
+        let cs = (s.cols as usize).min(cols - c);
+        if rows == 1 && cs == 1 {
+            continue;
+        }
+        if !(r..r + rows).all(|i| g[i][c..c + cs].iter().all(|&x| x == SINGLE)) {
+            continue;
+        }
+        for row in &mut g[r..r + rows] {
+            for x in &mut row[c..c + cs] {
+                *x = Slot::Covered { row: r as u32, col: c as u32 };
+            }
+        }
+        g[r][c] = Slot::Cell { rows: rows as u32, cols: cs as u32 };
+    }
+    g
+}
+
+/// The blocks of the block cell at (`row`, `col`), if it is one (the last
+/// entry for the cell wins).
+pub(crate) fn block_cell(t: &Table, row: usize, col: usize) -> Option<&[Block]> {
+    t.cells.iter().rev().find(|c| c.row as usize == row && c.col as usize == col).map(|c| &c.blocks[..])
+}
+
+/// Widest line of some blocks, for column sizing (nested tables and pictures
+/// count as wide).
+fn blocks_width(blocks: &[Block]) -> u32 {
+    let mut w = 0;
+    for b in blocks {
+        let x = match b {
+            Block::Heading { content, .. } | Block::Paragraph(content) | Block::Aligned { content, .. } => {
+                plain(content).split('\n').map(display_width).max().unwrap_or(0) as u32
+            }
+            Block::Code { text, .. } => text.split('\n').map(display_width).max().unwrap_or(0) as u32,
+            Block::List(l) => l.items.iter().map(|i| blocks_width(&i.blocks) + 4).max().unwrap_or(0),
+            Block::Quote(inner) => blocks_width(inner) + 4,
+            Block::Table(_) | Block::Image(_) => 40,
+            Block::Rule | Block::PageBreak => 0,
+        };
+        w = w.max(x);
+        if w >= 40 {
+            break;
+        }
+    }
+    w
 }
 
 /// Column widths summing to `avail`: proportional to the widest cell text
 /// (display width, clamped to 4..=40), at least 1/3 of an even share.
 pub(crate) fn column_widths(t: &Table, cols: usize, avail: u32) -> Vec<u32> {
     let mut want = alloc::vec![4u32; cols];
-    let rows = t.header.iter().chain(t.rows.iter());
-    for row in rows {
+    let nrows = t.rows.len() + usize::from(t.header.is_some());
+    let g = if t.spans.is_empty() { Vec::new() } else { grid(t, nrows, cols) };
+    // a merged cell does not widen one column
+    let single = |r: usize, c: usize| g.is_empty() || g[r][c] == SINGLE;
+    for (r, row) in t.header.iter().chain(t.rows.iter()).enumerate() {
         for (i, cell) in row.iter().enumerate().take(cols) {
-            let w = plain(cell).split('\n').map(display_width).max().unwrap_or(0) as u32;
-            want[i] = want[i].max(w.min(40));
+            if single(r, i) && block_cell(t, r, i).is_none() {
+                let w = plain(cell).split('\n').map(display_width).max().unwrap_or(0) as u32;
+                want[i] = want[i].max(w.min(40));
+            }
+        }
+    }
+    for c in &t.cells {
+        let (r, i) = (c.row as usize, c.col as usize);
+        if r < nrows && i < cols && single(r, i) {
+            want[i] = want[i].max(blocks_width(&c.blocks).min(40));
         }
     }
     let floor = avail / cols as u32 / 3;
@@ -804,4 +1081,41 @@ pub(crate) fn column_widths(t: &Table, cols: usize, avail: u32) -> Vec<u32> {
         *last += avail - used;
     }
     widths
+}
+
+/// Plain text of some blocks on one line (paragraphs and table cells joined
+/// with spaces), for a table nested too deeply to be written as a table.
+pub(crate) fn blocks_plain(blocks: &[Block]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for b in blocks {
+        match b {
+            Block::Heading { content, .. } | Block::Paragraph(content) | Block::Aligned { content, .. } => {
+                parts.push(plain(content))
+            }
+            Block::Code { text, .. } => parts.push(text.clone()),
+            Block::List(l) => parts.extend(l.items.iter().map(|i| blocks_plain(&i.blocks))),
+            Block::Quote(inner) => parts.push(blocks_plain(inner)),
+            Block::Table(t) => {
+                for (ri, row) in t.header.iter().chain(t.rows.iter()).enumerate() {
+                    for (ci, c) in row.iter().enumerate() {
+                        match block_cell(t, ri, ci) {
+                            Some(b) => parts.push(blocks_plain(b)),
+                            None => parts.push(plain(c)),
+                        }
+                    }
+                }
+                for c in &t.cells {
+                    if t.header.iter().chain(t.rows.iter()).nth(c.row as usize).is_none_or(|r| r.len() <= c.col as usize) {
+                        parts.push(blocks_plain(&c.blocks));
+                    }
+                }
+            }
+            Block::Image(im) => parts.push(im.alt.clone()),
+            Block::Rule | Block::PageBreak => {}
+        }
+    }
+    parts.retain(|p| !p.trim().is_empty());
+    let mut s = parts.join(" ");
+    s = s.replace(['\n', '\t'], " ");
+    s
 }
