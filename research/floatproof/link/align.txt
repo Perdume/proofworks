@@ -1,0 +1,434 @@
+# Token alignment of zmij 1.0.23's to_decimal (and the helpers it calls) with
+# floatproof's model, crates/floatproof/src/zmij.rs. Read by token_link.py.
+#
+# The zmij snippets, in order, must tokenise to exactly the token stream of
+# the pinned functions (comments and attributes dropped), so no zmij code is
+# left out. Every model snippet must occur in the model's token stream. Kinds:
+#   same      after the listed renames the zmij tokens equal the model tokens
+#   equiv     the same computation written differently; `why` says how
+#   const     a per-binade constant: zmij-link points compares zmij's value with
+#             the model's for every binary exponent, table and computed builds
+#   exhaust   a path with few enough inputs that zmij-link runs all of them
+#   barrier   an empty asm! comment used as a compiler barrier (no instruction)
+#   shape     signature, dispatch or structure; `why` says what it maps to
+#   debug     debug_assert!, compiled out of release builds
+# Entries start with "@@ kind" (for same: "renames: old -> new; ..."), then
+# "zmij:", the zmij text, "model:", model texts separated by "...", and "why:".
+# A same entry is checked statement by statement: the right-hand side of each
+# let (const items whose name is renamed are dropped), after the renames, must
+# occur token for token in the model.
+
+@@ shape
+zmij:
+fn to_decimal<Float, UInt>(bin_sig: UInt, raw_exp: i64, regular: bool, d: &Data) -> ToDecimalResult
+where
+    Float: FloatTraits,
+    UInt: traits::UInt,
+{
+model:
+pub fn to_decimal_bits(width: Width, bits: u64) -> Raw {
+why: write() calls to_decimal(bin_sig | IMPLICIT_BIT, raw, bin_sig != 0), or (bin_sig, 1, true) for subnormals; to_decimal_bits makes the same three cases (regular, irregular, subnormal at raw 1), and zmij-link runs write()'s own dispatch end to end
+
+@@ equiv
+zmij:
+    let bin_exp = raw_exp - i64::from(Float::EXP_OFFSET);
+model:
+let bin_exp = raw_exp - width.exp_offset();
+why: Float::EXP_OFFSET is EXP_BIAS + NUM_SIG_BITS = 1075 (f64) or 150 (f32), Width::exp_offset
+
+@@ shape
+zmij:
+    let num_bits = mem::size_of::<UInt>() as i32 * 8;
+    const EXTRA_SHIFT: usize = ExpShiftTable::EXTRA_SHIFT;
+model:
+match self.width {
+why: num_bits selects the f32 (u32) or f64 (u64) path, the model's Width; ExpShiftTable::EXTRA_SHIFT is the literal 6 below
+
+@@ exhaust
+zmij:
+    if !regular {
+        let dec_exp = compute_dec_exp(bin_exp as i32, false);
+        let shift = compute_exp_shift(bin_exp as i32, dec_exp + 1).wrapping_add(EXTRA_SHIFT as u8);
+        let pow10 = unsafe { d.pow10_significands.get_unchecked(-dec_exp - 1) };
+        let p = umul192_hi128(pow10.hi, pow10.lo, (bin_sig << shift).into());
+
+        let mut integral = p.hi >> EXTRA_SHIFT;
+        let fractional = (p.hi << (64 - EXTRA_SHIFT)) | (p.lo >> EXTRA_SHIFT);
+
+        let half_ulp = pow10.hi >> (EXTRA_SHIFT + 1 - shift as usize);
+        let round_up = half_ulp > u64::MAX - fractional;
+        let round_down = (half_ulp >> 1) > fractional;
+        integral += u64::from(round_up);
+
+        let mut digit = umul128_add_hi64(fractional, 10, (1 << 63) - 1) as i32;
+        let lo = umul128_add_hi64(fractional.wrapping_sub(half_ulp >> 1), 10, !0) as i32;
+        if digit < lo {
+            digit = lo;
+        }
+        return ToDecimalResult {
+            sig: integral as i64,
+            exp: dec_exp,
+            last_digit: digit as u8,
+            has_last_digit: !(round_up || round_down),
+        };
+    }
+model:
+let dec_exp = compute_dec_exp(bin_exp, false);
+...
+let round_up = half_ulp > u64::MAX - fractional;
+let round_down = (half_ulp >> 1) > fractional;
+...
+if digit < lo_d { digit = lo_d; }
+why: the irregular path takes only powers of two, one per binary exponent: zmij-link points runs all 2,046 (f64) and 254 (f32) through zmij's to_decimal and compares the result field by field with the model's irregular()
+
+@@ const
+zmij:
+    const LOG10_2_SIG: u64 = 78_913;
+    const LOG10_2_EXP: i32 = 18;
+    let mut dec_exp = if USE_UMUL128_HI64 {
+        umul128_hi64(bin_exp as u64, LOG10_2_SIG << (64 - LOG10_2_EXP)) as i32
+    } else {
+        compute_dec_exp(bin_exp as i32, true)
+    };
+model:
+let dec_exp = compute_dec_exp(bin_exp, true);
+...
+pub fn compute_dec_exp_apple(bin_exp: i32) -> i32 {
+why: k for every binade equals the model's (zmij-link points); the Apple-only formula equals compute_dec_exp for every exponent in -1200..1100 (zmij.rs test decimal_exponent_formulas_agree)
+
+@@ barrier
+zmij:
+    unsafe {
+        asm!("/*{0:e}*/", inout(reg) dec_exp);
+        asm!("/*{0:w}*/", inout(reg) dec_exp);
+    }
+model:
+why: an asm! whose template is a comment emits no instruction; inout(reg) leaves dec_exp unchanged (it only forces a 32-bit register for addressing). Only one of the two lines is compiled (x86_64 or aarch64), neither under miri
+
+@@ const
+zmij:
+    let mut shift = if ExpShiftTable::ENABLE {
+        *unsafe {
+            d.exp_shifts
+                .data
+                .get_unchecked((bin_exp + i64::from(f64::EXP_OFFSET)) as usize)
+        }
+    } else {
+        compute_exp_shift(bin_exp as i32, dec_exp + 1).wrapping_add(EXTRA_SHIFT as u8)
+    };
+model:
+let t = compute_exp_shift(bin_exp, dec_exp + 1) + 6 + (mutation() == 6) as i32;
+why: the table entry (default builds) or the computed value (opt-level s) equals the model's shift for every binade of both widths (zmij-link points, configurations sse2 and opt-s)
+
+@@ equiv
+zmij:
+    let even = UInt::from(1) - (bin_sig & UInt::from(1));
+model:
+let d = self.decide(fractional, sig & 1 == 0);
+...
+let h = self.half_ulp_base() + (even && m != 3) as u64;
+why: even is 1 for an even significand and 0 for an odd one; the model passes the same bit as a bool and adds it to half_ulp (m != 3 is the mutation switch, false in normal runs)
+
+@@ shape
+zmij:
+    if num_bits == 32 {
+model:
+Width::F32 =>
+why: the f32 path
+
+@@ shape
+zmij:
+        const EXTRA_SHIFT: usize = 34;
+model:
+Width::F32 => 34,
+why: frac_bits(F32) = 34; below, EXTRA_SHIFT in this block reads 34
+
+@@ const
+zmij:
+        shift += (EXTRA_SHIFT - ExpShiftTable::EXTRA_SHIFT) as u8;
+        let pow10_hi = unsafe { d.pow10_significands.get_unchecked(-dec_exp - 1) }.hi;
+model:
+Width::F32 => (t + 28) as u32,
+...
+pow10: pow10_significand(-dec_exp - 1)
+why: shift + 28 and the high word of 10^(-k-1) equal the model's for every f32 binade (zmij-link points)
+
+@@ equiv
+zmij:
+        let p = umul128_hi64(pow10_hi + 1, bin_sig.into() << shift);
+model:
+let y = sig << self.shift;
+let p = (((self.pow10_hi() + 1) as u128 * y as u128) >> 64) as u64;
+why: umul128_hi64(x, y) is (umul128(x, y) >> 64) as u64 and umul128(x, y) is x as u128 * y as u128 (helpers below); bin_sig.into() widens u32 to u64 before the shift, as the model's u64 sig
+
+@@ same renames: EXTRA_SHIFT -> 34
+zmij:
+        let mut integral = p >> EXTRA_SHIFT;
+model:
+p >> 34
+why: integral before rounding (the model returns it as the pair's first element)
+
+@@ same renames: EXTRA_SHIFT -> 34
+zmij:
+        let fractional = p & ((1u64 << EXTRA_SHIFT) - 1);
+model:
+p & ((1u64 << 34) - 1)
+why: fractional
+
+@@ equiv
+zmij:
+        let half_ulp = (pow10_hi >> (65 - shift as usize)) + even.into();
+model:
+Width::F32 => self.pow10_hi() >> (65 - self.shift),
+...
+let h = self.half_ulp_base() + (even && m != 3) as u64;
+why: half_ulp_base is pow10_hi >> (65 - shift); h adds even
+
+@@ same renames: EXTRA_SHIFT -> 34; half_ulp -> h
+zmij:
+        let round_up = ((fractional + half_ulp) >> EXTRA_SHIFT) != 0;
+        let round_down = half_ulp > fractional;
+model:
+Width::F32 => (((fractional + h) >> 34) != 0, h > fractional),
+why: the pair (round_up, round_down) of the model's match (tokens compared without the let/tuple punctuation)
+
+@@ equiv
+zmij:
+        integral += u64::from(round_up);
+model:
+sig: integral + d.round_up as u64,
+why: integral + round_up, added where the model builds Raw
+
+@@ equiv
+zmij:
+        let mut digit = ((fractional * 10 + (1u64 << (EXTRA_SHIFT - 1))) >> EXTRA_SHIFT) as i32;
+model:
+let mut digit = ((fractional as u128 * 10 + bias) >> fb) as u8;
+...
+Width::F32 => 1u128 << 33,
+why: fractional < 2^34, so fractional * 10 + 2^33 < 2^38 does not overflow u64 and the model's u128 gives the same value; the result is at most 10, so as i32 then as u8 (below) equals as u8
+
+@@ equiv
+zmij:
+        if fractional == (1u64 << (EXTRA_SHIFT - 2)) {
+            digit = 2; // Round 2.5 to 2.
+        }
+model:
+if fractional == self.width.special_fraction() && m != 2 { digit = 2; }
+...
+Width::F32 => 1 << 32,
+why: special_fraction(F32) = 2^32 = 1 << (34 - 2); m != 2 is the mutation switch
+
+@@ equiv
+zmij:
+        return ToDecimalResult {
+            sig: integral as i64,
+            exp: dec_exp,
+            last_digit: digit as u8,
+            has_last_digit: !(round_up || round_down),
+        };
+    }
+model:
+Raw { sig: integral + d.round_up as u64, exp: self.dec_exp, last_digit: d.digit, has_last_digit: !(d.round_up || d.round_down), }
+why: the same four fields (sig below 2^63, so as i64 keeps the value)
+
+@@ const
+zmij:
+    let pow10 = unsafe { d.pow10_significands.get_unchecked(-dec_exp - 1) };
+model:
+pow10: pow10_significand(-dec_exp - 1)
+why: the 128-bit 10^(-k-1) equals the model's for every f64 binade, from the table (default) and from Dougall Johnson's compression (opt-level s) (zmij-link points)
+
+@@ equiv
+zmij:
+    let p = umul192_hi128(pow10.hi, pow10.lo, (bin_sig << shift).into());
+model:
+let y = sig << self.shift;
+let (hi, lo) = ((self.pow10 >> 64) as u64, self.pow10 as u64);
+why: the call is inlined in the model: x_hi = hi, x_lo = lo, y = sig << shift; the body is aligned token for token with umul192_hi128 below
+
+@@ same renames: EXTRA_SHIFT -> 6; p.hi -> phi
+zmij:
+    let mut integral = p.hi >> EXTRA_SHIFT;
+model:
+phi >> 6
+why: integral before rounding
+
+@@ equiv
+zmij:
+    let fractional = (p.hi << (64 - EXTRA_SHIFT)) | (p.lo >> EXTRA_SHIFT);
+model:
+(phi << 58) | (lo2 >> 6)
+why: 64 - 6 = 58
+
+@@ equiv
+zmij:
+    let half_ulp = (pow10.hi >> (EXTRA_SHIFT + 1 - shift as usize)) + even.into();
+model:
+Width::F64 => self.pow10_hi() >> (6 + 1 - self.shift),
+...
+let h = self.half_ulp_base() + (even && m != 3) as u64;
+why: half_ulp_base is pow10_hi >> (6 + 1 - shift); h adds even
+
+@@ same renames: half_ulp -> h
+zmij:
+    let round_up = fractional.wrapping_add(half_ulp) < fractional;
+    let round_down = half_ulp > fractional;
+model:
+Width::F64 => (fractional.wrapping_add(h) < fractional, h > fractional),
+why: the pair (round_up, round_down) of the model's match (tokens compared without the let/tuple punctuation)
+
+@@ equiv
+zmij:
+    integral += u64::from(round_up); // Compute integral before digit.
+model:
+sig: integral + d.round_up as u64,
+why: integral + round_up, added where the model builds Raw
+
+@@ equiv
+zmij:
+    let mut digit = umul128_add_hi64(fractional, 10, d.biased_half.get()) as i32;
+model:
+let mut digit = ((fractional as u128 * 10 + bias) >> fb) as u8;
+...
+Width::F64 => (1u128 << 63) + 6,
+why: umul128_add_hi64(x, y, c) is ((x * y + c) >> 64) as u64 (helper below) with fb = 64; biased_half is AArch64Mem<{(1 << 63) + 6}>, whose get() returns that constant; the result is at most 10, so as i32 then as u8 equals as u8
+
+@@ equiv
+zmij:
+    if fractional == (1u64 << 62) {
+        digit = 2; // Round 2.5 to 2.
+    }
+model:
+if fractional == self.width.special_fraction() && m != 2 { digit = 2; }
+...
+Width::F64 => 1 << 62,
+why: special_fraction(F64) = 2^62; m != 2 is the mutation switch
+
+@@ equiv
+zmij:
+    ToDecimalResult {
+        sig: integral as i64,
+        exp: dec_exp,
+        last_digit: digit as u8,
+        has_last_digit: !(round_up || round_down),
+    }
+}
+model:
+Raw { sig: integral + d.round_up as u64, exp: self.dec_exp, last_digit: d.digit, has_last_digit: !(d.round_up || d.round_down), }
+why: the same four fields
+
+@@ shape
+zmij:
+const fn umul128(x: u64, y: u64) -> u128 {
+model:
+why: helper, inlined in the model
+
+@@ same renames: x -> hi
+zmij:
+    x as u128 * y as u128
+}
+model:
+hi as u128 * y as u128
+why: umul128 for x_hi (the low-word call below is the same with x = lo)
+
+@@ shape
+zmij:
+const fn umul128_hi64(x: u64, y: u64) -> u64 {
+    (umul128(x, y) >> 64) as u64
+}
+model:
+why: used by the f32 path above, inlined there
+
+@@ shape
+zmij:
+fn umul128_add_hi64(x: u64, y: u64, c: u64) -> u64 {
+    ((u128::from(x) * u128::from(y) + u128::from(c)) >> 64) as u64
+}
+model:
+why: used by the digit lines above, inlined there
+
+@@ shape
+zmij:
+fn umul192_hi128(x_hi: u64, x_lo: u64, y: u64) -> uint128 {
+model:
+why: inlined in Regular::product (f64) and irregular()
+
+@@ same renames: umul128(x_hi, y) -> hi as u128 * y as u128
+zmij:
+    let p = umul128(x_hi, y);
+model:
+let p = hi as u128 * y as u128;
+why: umul128(x_hi, y) is x_hi as u128 * y as u128
+
+@@ same renames: umul128(x_lo, y) -> (lo as u128 * y as u128)
+zmij:
+    let lo = (p as u64).wrapping_add((umul128(x_lo, y) >> 64) as u64);
+model:
+let lo2 = (p as u64).wrapping_add(((lo as u128 * y as u128) >> 64) as u64);
+why: the low word of floor(x * y / 2^64), the model's lo2
+
+@@ equiv
+zmij:
+    uint128 {
+        hi: (p >> 64) as u64 + u64::from(lo < p as u64),
+        lo,
+    }
+}
+model:
+let phi = (p >> 64) as u64 + (lo2 < p as u64) as u64;
+why: the high word with the carry of the low word; u64::from(bool) is bool as u64; the low word is lo2
+
+@@ shape
+zmij:
+const fn compute_dec_exp(bin_exp: i32, regular: bool) -> i32 {
+model:
+pub const fn compute_dec_exp(bin_exp: i32, regular: bool) -> i32 {
+why: same signature
+
+@@ debug
+zmij:
+    debug_assert!(bin_exp >= -1334 && bin_exp <= 2620);
+model:
+why: compiled out of release builds; every exponent zmij passes is in -1075..972
+
+@@ equiv
+zmij:
+    const LOG10_3_OVER_4_SIG: i32 = 131_072;
+    const LOG10_2_SIG: i32 = 315_653;
+    const LOG10_2_EXP: i32 = 20;
+    (bin_exp * LOG10_2_SIG - !regular as i32 * LOG10_3_OVER_4_SIG) >> LOG10_2_EXP
+}
+model:
+(bin_exp * 315653 - (!regular as i32) * 131072) >> 20
+why: the three constants inlined; the model's parentheses around (!regular as i32) are redundant (unary ! binds tighter than as, as tighter than *)
+
+@@ shape
+zmij:
+const fn compute_exp_shift(bin_exp: i32, dec_exp: i32) -> u8 {
+model:
+pub const fn compute_exp_shift(bin_exp: i32, dec_exp: i32) -> i32 {
+why: the model returns i32 before zmij's final as u8; Regular::new asserts the value is in 0..=255, so the cast keeps it
+
+@@ debug
+zmij:
+    debug_assert!(dec_exp >= -350 && dec_exp <= 350);
+model:
+why: compiled out of release builds; zmij passes k + 1 in -323..=309
+
+@@ same renames: LOG2_POW10_SIG -> 217707; LOG2_POW10_EXP -> 16
+zmij:
+    const LOG2_POW10_SIG: i32 = 217_707;
+    const LOG2_POW10_EXP: i32 = 16;
+    let pow10_bin_exp = (-dec_exp * LOG2_POW10_SIG) >> LOG2_POW10_EXP;
+model:
+let pow10_bin_exp = (-dec_exp * 217707) >> 16;
+why: the constants inlined
+
+@@ equiv
+zmij:
+    (bin_exp + pow10_bin_exp + 1) as u8
+}
+model:
+bin_exp + pow10_bin_exp + 1
+why: the model keeps the i32 value; zmij's as u8 is accounted for at the signature entry above
