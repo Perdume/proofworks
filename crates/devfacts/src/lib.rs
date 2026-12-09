@@ -9,7 +9,8 @@
 //! Googlebot takes the longest robots.txt rule and older Pythons the first,
 //! a credentialed fetch() is refused `Access-Control-Allow-Origin: *`,
 //! `YYYY` in a Java date pattern is the week-based year, an emoji is 1
-//! character to a reader, 2 to JavaScript and 4 bytes to MySQL. Each
+//! character to a reader, 2 to JavaScript and 4 bytes to MySQL, `**/*.js`
+//! matches `a.js` in minimatch but not in Python's fnmatch or Go. Each
 //! devfacts tool answers from an engine of this workspace that is checked
 //! against the real program, and says which rule decided.
 //!
@@ -28,7 +29,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// What every client is told about when to use this server. The list of
 /// tools is appended by [`instructions`].
-pub const INSTRUCTIONS: &str = "devfacts gives the exact answer of git, GitHub, EditorConfig, URL resolvers and other developer tools for questions about this project. When you need to know how git, GitHub, npm, cron, Kubernetes or the browser treats something (whether a path is ignored, what a .gitignore edit changes, who owns a path under CODEOWNERS, which editor settings apply to a file, whether robots.txt lets a crawler fetch a URL, when a cron line runs in a given scheduler and time zone, which versions an npm range accepts, whether a license expression is valid for npm and meets an approved list, what Kubernetes stores for a quantity, which rows a pairwise or t-wise test table needs and which value combinations an existing test table misses, what a lockfile change adds, removes or upgrades and whether it carries tampering signals, why the browser blocks a cross-origin fetch() under CORS and which response headers fix it, what a date format string such as yyyy-MM-dd or %Y-%m-%d prints in Java, ICU, date-fns, C, Python, Ruby or PHP, what a relative URL or redirect resolves to in browsers, RFC 3986, Python's urljoin and Go, how long a text is in bytes, UTF-16 units, code points or grapheme clusters and whether it fits a maxlength, a VARCHAR(n) column, an X post or an SMS, and where to cut it), call the matching tool instead of reasoning it out: the common mental models are wrong in exactly the cases that matter, and each tool reports the rule that decided. Paths are relative to the project root and may not leave it.";
+pub const INSTRUCTIONS: &str = "devfacts gives the exact answer of git, GitHub, EditorConfig, URL resolvers and other developer tools for questions about this project. When you need to know how git, GitHub, npm, cron, Kubernetes or the browser treats something (whether a path is ignored, what a .gitignore edit changes, who owns a path under CODEOWNERS, which editor settings apply to a file, whether robots.txt lets a crawler fetch a URL, when a cron line runs in a given scheduler and time zone, which versions an npm range accepts, whether a license expression is valid for npm and meets an approved list, what Kubernetes stores for a quantity, which rows a pairwise or t-wise test table needs and which value combinations an existing test table misses, what a lockfile change adds, removes or upgrades and whether it carries tampering signals, why the browser blocks a cross-origin fetch() under CORS and which response headers fix it, what a date format string such as yyyy-MM-dd or %Y-%m-%d prints in Java, ICU, date-fns, C, Python, Ruby or PHP, what a relative URL or redirect resolves to in browsers, RFC 3986, Python's urljoin and Go, how long a text is in bytes, UTF-16 units, code points or grapheme clusters and whether it fits a maxlength, a VARCHAR(n) column, an X post or an SMS, and where to cut it, whether a glob pattern or a .gitignore, .dockerignore, CODEOWNERS or GitHub Actions paths list selects a path in minimatch, picomatch, bash, git, Python, Go, BuildKit or GitHub, and whether a workflow runs for a push), call the matching tool instead of reasoning it out: the common mental models are wrong in exactly the cases that matter, and each tool reports the rule that decided. Paths are relative to the project root and may not leave it.";
 
 /// The server instructions: [`INSTRUCTIONS`] and one line per tool.
 pub fn instructions() -> String {
@@ -43,7 +44,7 @@ pub fn instructions() -> String {
 /// The devfacts MCP server with every tool registered.
 pub fn server() -> mcpserve::Server {
     let mut server = mcpserve::Server::new("devfacts", VERSION)
-        .title("devfacts: what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks, date libraries, URL resolvers and text-length limits actually do")
+        .title("devfacts: what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks, date libraries, URL resolvers, text-length limits and glob matchers actually do")
         .instructions(&instructions());
     for tool in tools::all() {
         server = server.tool(tool);

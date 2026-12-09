@@ -139,6 +139,10 @@ fn changes_equal_node_semver_in_every_mode() {
     let mut want: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for line in text("changes.tsv").lines().filter(|l| !l.starts_with('#')) {
         let id = line.split('\t').next().unwrap();
+        if id.contains('/') {
+            // yarn and pnpm pairs (`yarn/a>yarn/b`); this test replays the npm ones
+            continue;
+        }
         assert!(PAIRS.contains(&id), "changes.tsv has pair {id} that this test does not know");
         want.entry(id.to_string()).or_default().push(line.to_string());
     }
@@ -201,9 +205,14 @@ fn every_attack_raises_exactly_its_signals() {
     let mut kinds = std::collections::BTreeSet::new();
     for line in text("signals/cases.tsv").lines().filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = line.split('\t').collect();
-        let (case, before_name, want) = (f[0], f[1], f[2]);
-        let before = data(&format!("npm/{before_name}.json"));
-        let after = data(&format!("signals/{case}.json"));
+        // `signals/<case>.json  npm/<before>.json  <signals>`; the yarn.lock and
+        // pnpm-lock.yaml cases are not npm lockfiles
+        let (after_rel, before_rel, want) = (f[0], f[1], f[2]);
+        let Some(case) = after_rel.strip_prefix("signals/").and_then(|c| c.strip_suffix(".json")) else {
+            continue;
+        };
+        let before = data(before_rel);
+        let after = data(after_rel);
         // the PR shape: base branch, then the tampered commit checked out
         write(&d, "package-lock.json", &before);
         let base = commit(&d, "base");
