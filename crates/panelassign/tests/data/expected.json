@@ -1,0 +1,115 @@
+{
+ "p35": {
+  "120": {
+   "applicants": 120,
+   "reviewers": 24,
+   "per": 3,
+   "cap": 15,
+   "excluded_pairs": 363,
+   "declared": 51,
+   "optimum": {
+    "missing": 0,
+    "zero": 0,
+    "score_sum": 912,
+    "three": 227
+   },
+   "greedy": {
+    "missing": 0,
+    "zero": 2,
+    "score_sum": 893,
+    "three": 211
+   },
+   "p35_loads": [
+    15,
+    15
+   ]
+  },
+  "400": {
+   "applicants": 400,
+   "reviewers": 40,
+   "per": 3,
+   "cap": 30,
+   "excluded_pairs": 1945,
+   "declared": 309,
+   "optimum": {
+    "missing": 0,
+    "zero": 0,
+    "score_sum": 3455,
+    "three": 1074
+   },
+   "greedy": {
+    "missing": 1,
+    "zero": 9,
+    "score_sum": 3424,
+    "three": 1060
+   },
+   "p35_loads": [
+    30,
+    30
+   ]
+  },
+  "1000": {
+   "applicants": 1000,
+   "reviewers": 60,
+   "per": 2,
+   "cap": 34,
+   "excluded_pairs": 7068,
+   "declared": 1059,
+   "optimum": {
+    "missing": 0,
+    "zero": 0,
+    "score_sum": 5814,
+    "three": 1814
+   },
+   "greedy": {
+    "missing": 0,
+    "zero": 0,
+    "score_sum": 5811,
+    "three": 1814
+   },
+   "p35_loads": [
+    0,
+    34
+   ]
+  }
+ },
+ "note": "made by research/panelassign/make_fixtures.py from p35_panel.py and p31_alloc.py",
+ "unsolvable": {
+  "per": 3,
+  "unfilled": [
+   {
+    "id": "B03",
+    "missing": 1,
+    "same_org": 2,
+    "declared": 1,
+    "eligible": 2
+   }
+  ]
+ },
+ "slots_ranked": {
+  "people": 60,
+  "times": 20,
+  "min-unassigned": {
+   "by_rank": [
+    41,
+    11,
+    2
+   ],
+   "unassigned": 6
+  },
+  "rank-maximal": {
+   "by_rank": [
+    41,
+    11,
+    2
+   ],
+   "unassigned": 6
+  }
+ },
+ "slots_checkbox": {
+  "people": 60,
+  "times": 40,
+  "unassigned": 21,
+  "first_come_unassigned": 22
+ }
+}

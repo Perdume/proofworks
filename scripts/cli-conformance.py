@@ -216,6 +216,9 @@ JSON_CASES = [
                                                         "rooms": [{"name": "1-1" + NASTY, "grade": 1}],
                                                         "teachers": [{"name": NASTY, "subjects": ["국어"]}, {"name": "b"}]}) + "}"]),
     ("proctor", ["solve", "--json", "{r:crates/proctor/tests/fixtures/impossible.json}"]),
+    ("panelassign", ["panel", "--json", "-r", "2", "{f:번호,소속,분야\n" + NASTY.replace("\t", " ") + ",가람고,국어\nA2,나래고,수학\n}",
+                     "{f:이름,소속,분야1,정원\n" + NASTY.replace("\t", " ") + ",다솜고,국어,\n김,가람고,수학,\n}"]),
+    ("panelassign", ["slots", "--json", "{f:이름,가능한 시간\n" + NASTY.replace("\t", " ") + ",\"9시, 10시\"\nb,9시\n}", "{f:시간,정원\n9시,1\n10시,1\n}"]),
     ("secretmask", ["--json", "{f:key=AKIA" + "Z" * 16 + " " + NASTY + "\n}"]),
     ("secretmask", ["--check", "--json", "{f:token=ghp_" + "a" * 36 + "\n" + NASTY + "}"]),
     ("sendcheck", ["check", "--json", "{r:research/sendcheck/cases/applicants-hidden-columns.xlsx}"]),
@@ -291,6 +294,7 @@ JSON_CASES = [
     ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
     ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
                                                                "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
+    ("pseudocheck", ["--json", "--qi", "나이:age,주소:region", "--sensitive", "비고", "{f:나이,주소,비고\n34,서울 종로구," + NASTY.replace(",", "") + "\n35," + NASTY.replace(",", "") + ",x\n}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
