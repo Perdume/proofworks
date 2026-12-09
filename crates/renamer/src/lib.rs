@@ -212,7 +212,7 @@ fn table_op(input: &[u8], o: &Value) -> Result<Value, String> {
     ];
     match get_str(o, "as") {
         Some("roster") => {
-            let table::RosterTable { roster: r, header, renamed } = table::roster(&t.rows);
+            let table::RosterTable { roster: r, header } = table::roster(&t.rows);
             if r.people.is_empty() {
                 return Err("명단에서 사람을 찾지 못했어요 (학번·이름 열이 있는 표를 넣어 주세요)".into());
             }
@@ -225,10 +225,6 @@ fn table_op(input: &[u8], o: &Value) -> Result<Value, String> {
                 }
             }
             out.push(("header_row".into(), header.map_or(Value::Null, int)));
-            out.push((
-                "renamed".into(),
-                Value::Arr(renamed.iter().map(|(a, b)| obj([("column", s(a)), ("field", s(b))])).collect()),
-            ));
             out.push(("fields".into(), Value::Arr(cols.iter().map(|c| s(c)).collect())));
             out.push((
                 "people".into(),
