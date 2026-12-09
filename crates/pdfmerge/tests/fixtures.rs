@@ -7,10 +7,10 @@
 //! for research/pdfmerge/check_readers.py to open with pypdf and poppler and
 //! compare against `pdfunite` and `pdfseparate`.
 
-use pdfmerge::engine::{self, Doc};
 use pdfmerge::{
     Pick, RangeError, SplitBy, merge, parse_ranges, select, split, split_parts, zip_parts,
 };
+use pdfpages::{self as engine, Doc};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
