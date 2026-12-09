@@ -20,7 +20,10 @@
 //!   SIMD kernel whose 32-bit arithmetic is verified exhaustively on its whole domain.
 //! * [`gotime`]: a step-for-step transcription of the date conversions in Go's `time`
 //!   package (go1.24 .. go1.27), proved against the calendar on Go's whole range
-//!   (`PROOF.md` section 11, `proofs/gotime.cert`; `gotime_proof`, feature `std`).
+//!   (`PROOF.md` part III, `proofs/gotime.cert`; `gotime_proof`, feature `std`).
+//! * [`javatime`]: the same for `java.time.LocalDate.ofEpochDay` and `toEpochDay`
+//!   (JDK 21 .. 27), proved on `LocalDate`'s whole range
+//!   (`PROOF.md` part IV, `proofs/javatime.cert`; `javatime_proof`, feature `std`).
 //! * `proof` (feature `std`): the piecewise proof and its independent checker.
 //! * `series` (feature `std`): the checks of the range claims in Joffe's article
 //!   series (OP-09): residue-class proofs, exhaustive scans, the ordinal pieces.
@@ -39,6 +42,9 @@ pub mod gotime;
 #[cfg(feature = "std")]
 pub mod gotime_proof;
 pub mod httpdate;
+pub mod javatime;
+#[cfg(feature = "std")]
+pub mod javatime_proof;
 pub mod leap;
 pub mod ordinal;
 #[cfg(feature = "std")]
