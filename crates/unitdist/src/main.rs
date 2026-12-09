@@ -1,0 +1,241 @@
+//! `unitdist` command line. See README.md.
+#![forbid(unsafe_code)]
+
+use std::fs;
+use std::io::{self, Read, Write};
+use std::process::ExitCode;
+use std::time::Instant;
+use unitdist::cnf::coloring_cnf;
+use unitdist::drup::{Checker, read_cnf};
+use unitdist::graph::{Graph, PointSet};
+use unitdist::split::{Star, canonical_words, check_cover, check_tree};
+
+const USAGE: &str = "\
+unitdist graph FILE [--exact-all-pairs]        vertices, exact unit edges, triangles, coloring check
+unitdist edges FILE                            print the edge list (i j per line)
+unitdist rotation FILE --step K                is rotation by xi^K an automorphism? orbit sizes
+unitdist cnf FILE --colors K [--units 'L..']   k-coloring formula (DIMACS) on stdout
+unitdist star FILE --colors K --step R --ring-start U [--center C] [--cubes CUBES]
+                                               check a rotation star split; with CUBES, check that
+                                               its cubes cover every case and print their units
+unitdist drup CNF PROOF|-                      check a DRUP/DRAT proof that CNF is unsatisfiable
+
+FILE format: header `<label> <n> <d> <D> <V>`, then V rows of d integers (optional color):
+the point (c0 + c1 xi + ... + c_{d-1} xi^{d-1}) / D with xi = exp(2 pi i / n).
+CUBES format: one cube per line, `<word> [split literals...]` (word: ring colors, e.g. 2223434).";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("unitdist: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn opt<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(|s| s.as_str())
+}
+
+fn flag(args: &[String], name: &str) -> bool {
+    args.iter().any(|a| a == name)
+}
+
+fn num<T: std::str::FromStr>(args: &[String], name: &str) -> Result<T, String> {
+    opt(args, name).ok_or(format!("missing {name}"))?.parse().map_err(|_| format!("bad value for {name}"))
+}
+
+fn load(path: &str) -> Result<(PointSet, Graph), String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let ps = PointSet::parse(&text).map_err(|e| format!("{path}: {e}"))?;
+    let edges = ps.unit_edges(false).map_err(|e| e.to_string())?;
+    let g = Graph::new(ps.len(), edges);
+    Ok((ps, g))
+}
+
+fn run(args: &[String]) -> Result<ExitCode, String> {
+    let cmd = args.first().map(|s| s.as_str()).unwrap_or("");
+    let out = io::stdout();
+    let mut out = io::BufWriter::new(out.lock());
+    match cmd {
+        "graph" => {
+            let path = args.get(1).ok_or(USAGE)?;
+            let (ps, mut g) = load(path)?;
+            if flag(args, "--exact-all-pairs") {
+                let all = ps.unit_edges(true).map_err(|e| e.to_string())?;
+                if all != g.edges {
+                    return Err(format!("float pre-filter missed edges: {} exact vs {} filtered", all.len(), g.edges.len()));
+                }
+                g = Graph::new(ps.len(), all);
+                writeln!(out, "exact all-pairs check: every pair decided exactly, same edge set").ok();
+            }
+            writeln!(out, "{}: Q(zeta_{}) degree {}, denominator {}", ps.label, ps.field.n, ps.field.d, ps.den).ok();
+            writeln!(out, "vertices {}  edges {}  triangles {}  max degree {}", ps.len(), g.edges.len(), g.triangles(), g.max_degree()).ok();
+            if let Some(o) = ps.origin() {
+                writeln!(out, "origin is vertex {o} (degree {})", g.adj[o].len()).ok();
+            }
+            if let Some(c) = &ps.colors {
+                let mut used: Vec<u32> = c.clone();
+                used.sort_unstable();
+                used.dedup();
+                match g.improper_edge(c) {
+                    None => writeln!(out, "coloring: proper, {} colors", used.len()).ok(),
+                    Some((i, j)) => {
+                        writeln!(out, "coloring: NOT proper, edge {i}-{j} has color {} at both ends", c[i]).ok();
+                        return Ok(ExitCode::from(1));
+                    }
+                };
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        "edges" => {
+            let (_, g) = load(args.get(1).ok_or(USAGE)?)?;
+            for (i, j) in &g.edges {
+                writeln!(out, "{i} {j}").ok();
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        "rotation" => {
+            let (ps, g) = load(args.get(1).ok_or(USAGE)?)?;
+            let k: i64 = num(args, "--step")?;
+            match ps.rotation_map(k).map_err(|e| e.to_string())? {
+                None => {
+                    writeln!(out, "rotation by xi^{k}: NOT a symmetry of the vertex set").ok();
+                    Ok(ExitCode::from(1))
+                }
+                Some(m) => {
+                    let auto = g.is_automorphism(&m);
+                    let mut seen = vec![false; m.len()];
+                    let mut sizes = std::collections::BTreeMap::new();
+                    for s in 0..m.len() {
+                        if seen[s] {
+                            continue;
+                        }
+                        let mut len = 0;
+                        let mut x = s;
+                        while !seen[x] {
+                            seen[x] = true;
+                            x = m[x];
+                            len += 1;
+                        }
+                        *sizes.entry(len).or_insert(0) += 1;
+                    }
+                    writeln!(out, "rotation by xi^{k}: automorphism {auto}; orbits by size {sizes:?}").ok();
+                    Ok(if auto { ExitCode::SUCCESS } else { ExitCode::from(1) })
+                }
+            }
+        }
+        "cnf" => {
+            let (ps, g) = load(args.get(1).ok_or(USAGE)?)?;
+            let k: u32 = num(args, "--colors")?;
+            let units: Vec<i32> = match opt(args, "--units") {
+                None => vec![],
+                Some(s) => s.split_whitespace().map(|t| t.parse().map_err(|_| format!("bad unit {t}"))).collect::<Result<_, _>>()?,
+            };
+            let max = (ps.len() * k as usize) as i32;
+            if units.iter().any(|&u| u == 0 || u.abs() > max) {
+                return Err("unit literal out of range".into());
+            }
+            out.write_all(coloring_cnf(ps.len(), &g.edges, k, &units).as_bytes()).map_err(|e| e.to_string())?;
+            Ok(ExitCode::SUCCESS)
+        }
+        "star" => {
+            let (ps, g) = load(args.get(1).ok_or(USAGE)?)?;
+            let k: u32 = num(args, "--colors")?;
+            let step: i64 = num(args, "--step")?;
+            let u: usize = num(args, "--ring-start")?;
+            let center: usize = match opt(args, "--center") {
+                Some(c) => c.parse().map_err(|_| "bad --center")?,
+                None => ps.origin().ok_or("no --center and the origin is not a vertex")?,
+            };
+            let star = Star::new(&ps, &g, k, step, center, u).map_err(|e| e.to_string())?;
+            let m = star.ring.len();
+            let ring_edges = star.ring.iter().enumerate().flat_map(|(a, &x)| star.ring[a + 1..].iter().map(move |&y| (x, y))).filter(|&(x, y)| g.adj[x].binary_search(&y).is_ok()).count();
+            let canon = canonical_words(m, k);
+            writeln!(out, "star: center {center}, ring {:?} (orbit of {u} under xi^{step}), {ring_edges} edges inside the ring", star.ring).ok();
+            writeln!(out, "rotation is an automorphism fixing the center; {} canonical ring words for {k} colors", canon.len()).ok();
+            if let Some(path) = opt(args, "--cubes") {
+                let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+                let mut by_word: std::collections::BTreeMap<Vec<u32>, Vec<Vec<i32>>> = Default::default();
+                for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+                    let mut it = line.split_whitespace();
+                    let w = it.next().unwrap();
+                    let word: Vec<u32> = w.chars().map(|ch| ch.to_digit(10).ok_or(format!("bad word {w}"))).collect::<Result<_, _>>()?;
+                    if word.len() != m || word.iter().any(|&c| c < 2 || c > k) {
+                        return Err(format!("word {w} must have {m} colors in 2..={k}"));
+                    }
+                    let extra: Vec<i32> = it.map(|t| t.parse().map_err(|_| format!("bad literal {t}"))).collect::<Result<_, _>>()?;
+                    by_word.entry(word).or_default().push(extra);
+                }
+                let words: Vec<Vec<u32>> = by_word.keys().cloned().collect();
+                if let Err(w) = check_cover(&words, m, k) {
+                    writeln!(out, "cover: FAIL, ring word {w:?} is not covered").ok();
+                    return Ok(ExitCode::from(1));
+                }
+                for (w, cubes) in &by_word {
+                    if let Err(e) = check_tree(cubes, k) {
+                        writeln!(out, "cover: FAIL, word {w:?}: {e}").ok();
+                        return Ok(ExitCode::from(1));
+                    }
+                }
+                let total: usize = by_word.values().map(|c| c.len()).sum();
+                writeln!(out, "cover: OK, {} ring words, {total} cubes, every coloring with center color 1 is covered up to symmetry", words.len()).ok();
+                for (w, cubes) in &by_word {
+                    for extra in cubes {
+                        let mut units = star.units(w);
+                        units.extend(extra);
+                        let ws: String = w.iter().map(|c| c.to_string()).collect();
+                        let us: Vec<String> = units.iter().map(|x| x.to_string()).collect();
+                        writeln!(out, "cube {ws} {}", us.join(" ")).ok();
+                    }
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        "drup" => {
+            let cnf_path = args.get(1).ok_or(USAGE)?;
+            let proof_path = args.get(2).ok_or(USAGE)?;
+            let t = Instant::now();
+            let mut ch = Checker::new();
+            let f = fs::File::open(cnf_path).map_err(|e| format!("{cnf_path}: {e}"))?;
+            let (v, c) = read_cnf(&mut ch, f).map_err(|e| e.to_string())?;
+            let res = if proof_path == "-" {
+                ch.check_proof(io::stdin().lock())
+            } else {
+                let mut f = fs::File::open(proof_path).map_err(|e| format!("{proof_path}: {e}"))?;
+                let mut head = [0u8; 2];
+                let n = f.read(&mut head).map_err(|e| e.to_string())?;
+                if n == 2 && head == [0x1f, 0x8b] {
+                    return Err("the proof is gzip-compressed; pipe it in: zcat PROOF | unitdist drup CNF -".into());
+                }
+                let f = fs::File::open(proof_path).map_err(|e| e.to_string())?;
+                ch.check_proof(f)
+            };
+            let s = &ch.stats;
+            writeln!(out, "c formula: {v} variables, {c} clauses").ok();
+            writeln!(
+                out,
+                "c lemmas {} (rup {}, rat {}, trivial {}, after conflict {}), deletions {} (ignored {}, missing {})",
+                s.lemmas, s.rup, s.rat, s.trivial, s.after_conflict, s.deleted, s.deletions_ignored, s.deletions_missing
+            )
+            .ok();
+            writeln!(out, "c checked in {:.2} s", t.elapsed().as_secs_f64()).ok();
+            match res {
+                Ok(()) => {
+                    writeln!(out, "s VERIFIED UNSAT").ok();
+                    Ok(ExitCode::SUCCESS)
+                }
+                Err(e) => {
+                    writeln!(out, "s NOT VERIFIED: {e}").ok();
+                    Ok(ExitCode::from(1))
+                }
+            }
+        }
+        _ => {
+            eprintln!("{USAGE}");
+            Ok(ExitCode::from(2))
+        }
+    }
+}
