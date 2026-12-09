@@ -128,10 +128,10 @@ impl<'a, T: Pixel> Job<'a, T> {
         self.size == KernelSize::K5 && self.method == Method::Separable
     }
 
-    /// Source rows `y - 2 ..= y + 2` (clamped to the image), the row after them (`y + 3`,
-    /// clamped; prefetched one output row ahead) and output row `y`, each `width` pixels long.
+    /// Source rows `y - 2 ..= y + 2` (clamped to the image, i.e. replicated borders) and
+    /// output row `y`, each `width` pixels long.
     #[allow(dead_code)]
-    pub(crate) fn window5(&mut self, y: usize) -> ([&[T]; 6], &mut [T]) {
+    pub(crate) fn window5(&mut self, y: usize) -> ([&[T]; 5], &mut [T]) {
         let w = self.width;
         let last = self.height - 1;
         let row = |sy: usize| &self.src[sy * self.src_stride..sy * self.src_stride + w];
@@ -141,7 +141,6 @@ impl<'a, T: Pixel> Job<'a, T> {
             row(y),
             row((y + 1).min(last)),
             row((y + 2).min(last)),
-            row((y + 3).min(last)),
         ];
         let base = (y - self.y_begin) * self.dst_stride;
         (r, &mut self.dst[base..base + w])

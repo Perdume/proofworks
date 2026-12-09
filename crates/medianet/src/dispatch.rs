@@ -98,7 +98,7 @@ fn avx2<T: Pixel, const L: usize>(job: &mut Job<'_, T>) {
         crate::x86::median3x3_avx2(T::any_job(job));
         return;
     }
-    if job.is_separable5() && std::env::var("MEDIANET_X5").as_deref() != Ok("generic") {
+    if job.is_separable5() {
         crate::x86::median5x5_avx2(T::any_job(job));
         return;
     }
@@ -112,7 +112,7 @@ fn avx512<T: Pixel, const L: usize>(job: &mut Job<'_, T>) {
         crate::x86::median3x3_avx512(T::any_job(job));
         return;
     }
-    if job.is_separable5() && std::env::var("MEDIANET_X5").as_deref() != Ok("generic") {
+    if job.is_separable5() {
         crate::x86::median5x5_avx512(T::any_job(job));
         return;
     }
