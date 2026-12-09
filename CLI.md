@@ -52,7 +52,7 @@ Try 'tarsync --help'.
 
 ## `--json`
 
-아래 형식을 쓰는 도구는 처음 통일한 24개, globdiff, lockdiff, unorm, emailguard, textmeasure와 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
+아래 형식을 쓰는 도구는 처음 통일한 24개, globdiff, lockdiff, unorm, emailguard, textmeasure, fname(`check`, `match`)과 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
 
 ```
 $ numguard detect --json 010
@@ -71,7 +71,7 @@ $ numguard detect --json 010
 U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 줄이 한 객체로 파싱된다(`make cli`가
 이런 값으로 직접 확인한다).
 
-두 도구는 모양이 다르다. `patchguard apply --json`은 여러 파일을 한 번에 적용하거나 전부 거부하므로
+세 도구는 모양이 다르다. `fname plan --json`은 폴더 하나의 바꾸기 계획이므로 실행 전체에 계획 객체 하나(`files`, `steps`, `issues`, `roster`)를 쓴다. `patchguard apply --json`은 여러 파일을 한 번에 적용하거나 전부 거부하므로
 실행 전체에 객체 하나(`ok`, `files`, `hunks`, `refused`, `written`)를 쓴다. `ignorespec why --json`은 git
 check-ignore 종료 코드를 따르므로 `ok` 없이 경로마다 판정 근거(`path`, `ignored`, `decided_by` 등)를 쓴다.
 
