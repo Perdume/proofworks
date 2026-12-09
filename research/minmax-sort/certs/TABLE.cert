@@ -1,7 +1,7 @@
 # DRAT certificates for fsearch/TABLE.txt (prove_table.sh): for entry (m, ranks) the CNF 'exactly h min/max ops compute ranks'
 # (sort_cnf.py --ranks --restrict TABLE) is refuted by kissat 4.0.4 and the proof checked by drat-trim; proofs deleted after the check.
 # Each CNF carries restriction-count constraints from the table's smaller rows, so a line is unconditional only when those
-# rows are certified too. Rows not certified here: m=5 ranks 2,4 (h=13 open) and 2,3,4 (h=14 open). The m=5 lines for 2,3,4
+# rows are certified too. Rows not certified here: m=5 ranks 2,4 (h=13 open) and 2,3,4 (h=14; certified in SORT5_lb17.cert). The m=5 lines for 2,3,4
 # (built with the row 2,4 >= 14) and for 1,2,3,4 and 2,3,4,5 (row 2,3,4 >= 15) therefore rest on msearch3 results; every
 # other line depends only on certified rows. NOT-REFUTED = no answer within the time limit (600 s).
 # m ranks h status solve_s check_s cnf_sha256 proof_sha256 drat-trim

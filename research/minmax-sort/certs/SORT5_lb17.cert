@@ -2,7 +2,7 @@
 # 10, 14, 15, 30, plus '5 10 13' ({2,4} >= 13); all base rows are certified in certs/TABLE.cert. Step 2 refutes ranks {2,3,4}
 # with h = 14..3 ops (so M_5({2,3,4}) >= 15), step 3 refutes sorting with h = 16..5 ops using base + '5 14 15'.
 # kissat 4.0.4, drat-trim 2e3b2dc, 4 vCPU (shared). columns: ranks h status solve_s check_s cnf_sha256 proof_sha256 drat-trim
-2,3,4 14 UNSAT 2279.07 pending 1901722f808a008c 788653e5f58fa969 drat-trim-running
+2,3,4 14 UNSAT 2279.07 2826.59 1901722f808a008c 788653e5f58fa969 s VERIFIED
 2,3,4 13 UNSAT 0.14 0.23 934f63179225a85b 0e29abead68b663f s VERIFIED
 2,3,4 12 UNSAT 0.01 0.09 f32725c9605c5126 8b10bf57fc25aa25 s VERIFIED
 2,3,4 11 UNSAT 0.01 0.07 9c81cfae0c3e42f6 90ebacc81beec0f9 s VERIFIED
