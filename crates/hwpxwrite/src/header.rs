@@ -59,6 +59,8 @@ pub(crate) enum FontSet {
     Body,
     Heading,
     Code,
+    /// A font named in the model ([`crate::Style::font`]): its place in the font list.
+    Named(u16),
 }
 
 /// A character shape.
@@ -82,6 +84,7 @@ pub(crate) enum HAlign {
     Left,
     Center,
     Right,
+    Distribute,
 }
 
 /// `hh:heading` of a paragraph shape. Levels are 0-based as in the file.
@@ -215,6 +218,11 @@ impl Defs {
         }
         self.fonts.push(name);
         self.fonts.len() - 1
+    }
+
+    /// The place of a font named in the model, added to the list if new.
+    pub fn named_font(&mut self, name: &str) -> FontSet {
+        FontSet::Named(self.font(name).min(u16::MAX as usize) as u16)
     }
 
     fn font_idx(&self, name: &str) -> usize {
@@ -378,6 +386,7 @@ impl Defs {
             FontSet::Body => (self.font_idx(&opts.fonts.body), self.font_idx(&opts.fonts.body)),
             FontSet::Heading => (self.font_idx(&opts.fonts.heading), self.font_idx(&opts.fonts.heading)),
             FontSet::Code => (self.font_idx(&opts.fonts.code), self.font_idx(&opts.fonts.code_hangul)),
+            FontSet::Named(i) => (i as usize, i as usize),
         };
         let _ = write!(
             o,
@@ -513,6 +522,7 @@ fn para_pr(o: &mut String, id: usize, p: &ParaKey) {
         HAlign::Left => "LEFT",
         HAlign::Center => "CENTER",
         HAlign::Right => "RIGHT",
+        HAlign::Distribute => "DISTRIBUTE",
     };
     let _ = write!(o, r#"<hh:align horizontal="{align}" vertical="BASELINE"/>"#);
     match p.head {

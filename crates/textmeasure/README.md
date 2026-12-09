@@ -226,6 +226,18 @@ complex scripts; the model is what wcwidth-based programs (and terminals that
 follow Unicode's width properties) assume, not a rendering of any one
 terminal.
 
+## Known limitations
+
+- **Unicode 17.0, not 18.0.** The tables and grapheme rules are Unicode 17.0, the
+  version of the oracles (Node 22, ICU 78). Unicode 18.0 (September 2026) adds rule 9.3,
+  which keeps a conjunct linker (a virama such as U+094D, and a few Vedic, Balinese and
+  Zanabazar Square signs) with the consonant after it even when no consonant comes before:
+  on 18.0's `GraphemeBreakTest.txt` textmeasure passes 843 of 853 cases, and all 10
+  differences are such sequences. Libraries already on 18.0 (Python `regex` 2026.12.8,
+  Rust `unicode-segmentation` 1.14.0) can count fewer clusters in Indic text
+  ([measurements](../../research/text-length-limits/README.md)). Emoji, Hangul, accents
+  and every other unit are unaffected.
+
 ## Gates
 
 ```sh

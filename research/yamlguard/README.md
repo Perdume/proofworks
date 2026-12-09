@@ -1,4 +1,4 @@
-# yamlguard research: suite vendoring, parser oracles, differential record
+# yamlguard research: suite vendoring, parser oracles, differential record, reader models
 
 Everything here runs only in `make -C crates/yamlguard verify-full`,
 `make oracle-drift.yamlguard` or by hand; the quick gate reads the checked-in
@@ -16,6 +16,7 @@ results (`crates/yamlguard/suite`, `crates/yamlguard/tests/data`).
 | `diff/record.py` | writes / `--check`s `crates/yamlguard/tests/data/differential.tsv` (seed 1, 3,000 mutants) |
 | `diff/classify.py` | shows every oracle's events for the rows where yamlguard and the reference parser differ, to review `divergences.tsv` |
 | `diff/survey.py` | fresh mutants (default 20,000, seed 2): agreement with each parser, and the mutants that match none written to `target/yamlguard-survey/` |
+| `readers/` | the 13 pinned YAML readers behind `yamlguard readers` and the record `crates/yamlguard/tests/data/readers.tsv` ([readers/README.md](readers/README.md)) |
 
 ## Pins
 
