@@ -9,7 +9,7 @@
 #               spdx-expression-parse v5.0.0 on 11471 cases (3785 valid)
 #               (research/round29)
 #             - satisfies: license satisfaction == npm spdx-satisfies v6.0.1 on
-#               8028 (expression, approved-licenses) cases (research/round30)
+#               8047 (expression, approved-licenses) cases (research/round30)
 #             - robustness: 400k random strings never panic / are deterministic;
 #               every one of the 734 license ids and 66 exception ids behaves
 #               correctly (id alone valid; exception only valid after WITH)
