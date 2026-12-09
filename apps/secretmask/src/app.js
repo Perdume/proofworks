@@ -124,7 +124,7 @@
   const SAMPLE = [
     '2026-12-09 11:02:11 ERROR deploy failed: could not push to https://ci-bot:{{password:7}}@git.example.com/shop/app.git',
     'GITHUB_TOKEN={{github:1}}',
-    'OLD_GITHUB_TOKEN={{github-bad:2}}   # 한 글자가 바뀐 토큰',
+    'OLD_GITHUB_TOKEN={{github-bad:2}}   # 검증 숫자가 틀린 토큰',
     'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE   # AWS 문서의 예시 키',
     'STRIPE_SECRET_KEY={{stripe:3}}',
     'Authorization: Bearer {{jwt:4}}',

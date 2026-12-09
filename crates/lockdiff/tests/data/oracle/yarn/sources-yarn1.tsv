@@ -1,0 +1,6 @@
+abbrev@git+https://github.com/isaacs/abbrev-js.git#v1.1.1	abbrev	1.1.1	git+https://github.com/isaacs/abbrev-js.git#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb			
+is-number@^7.0.0	is-number	7.0.0	https://registry.yarnpkg.com/is-number/-/is-number-7.0.0.tgz#7535345b896734d5f80c4d06c50955527a14f12b	sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==		
+local-dir@file:./local	local-dir	0.1.0				
+lodash4@npm:lodash@4.17.21	lodash	4.17.21	https://registry.yarnpkg.com/lodash/-/lodash-4.17.21.tgz#679591c564c3bffaae8454cf0b3df370c3d6911c	sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg==		
+ms-tarball@https://registry.npmjs.org/ms/-/ms-2.1.2.tgz	ms	2.1.2	https://registry.npmjs.org/ms/-/ms-2.1.2.tgz#d09d1f357b443f493382a8eb3ccd183872ae6009	sha1-0J0fNXtEP0kzgqjrPM0YOHKuYAk=		
+vendored@file:./vendor/vendored-1.0.0.tgz	vendored	1.0.0	file:./vendor/vendored-1.0.0.tgz#0ec073680b6ef7043435f53f7136ad5ad50e9205	sha1-DsBzaAtu9wQ0NfU/cTatWtUOkgU=		

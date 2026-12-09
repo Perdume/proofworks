@@ -10,6 +10,8 @@
 //!   day-of-month limits, leap-second policy, `-00:00` unknown offset).
 //! * [`httpdate`]: RFC 9110 HTTP-date: IMF-fixdate formatting, strict parsing, and
 //!   the obsolete RFC 850 / asctime forms that recipients must accept.
+//! * [`db`]: what PostgreSQL, SQLite, DuckDB and MariaDB store and print for a date,
+//!   with ranges checked against each database's own conversion code on every day.
 //! * [`dow`], [`leap`], [`ordinal`]: Joffe's day-of-week (280 functions), leap-year
 //!   and ordinal-date algorithms. `Weekday::from_days` and `is_leap_year` run 64-bit
 //!   ones proved for every `i64`; [`ordinal::ordinal_from_days`] is proved on
@@ -28,6 +30,7 @@ extern crate std;
 
 pub mod batch;
 pub mod civil;
+pub mod db;
 pub mod dow;
 pub mod httpdate;
 pub mod leap;

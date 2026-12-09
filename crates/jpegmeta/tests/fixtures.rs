@@ -4,6 +4,7 @@ mod common;
 use common::*;
 use jpegmeta::{
     Error, ExifMode, Format, Id, Kind, Notice, StripOptions, inspect, pixel_bytes, set_dpi, strip, strip_report,
+    thumbnail,
 };
 
 const PRIVATE: [Kind; 6] = [Kind::Exif, Kind::Xmp, Kind::Iptc, Kind::Comment, Kind::Trailer, Kind::Mpf];
@@ -308,4 +309,81 @@ fn heic_and_avif_are_recognised_not_edited() {
     }
     assert_eq!(inspect(b"GIF89a\x10\x00\x20\x00").unwrap().format, Format::Gif);
     assert_eq!(inspect(b"hello").unwrap_err(), Error::UnknownFormat);
+}
+
+fn png_chunk(ty: &[u8; 4], data: &[u8]) -> Vec<u8> {
+    let mut c = (data.len() as u32).to_be_bytes().to_vec();
+    c.extend_from_slice(ty);
+    c.extend_from_slice(data);
+    let crc = jpegmeta::crc32::crc32(&c[4..]);
+    c.extend_from_slice(&crc.to_be_bytes());
+    c
+}
+
+#[test]
+fn thumbnail_byte_range() {
+    let facts = facts();
+    let mut found = Vec::new();
+    for f in &facts {
+        let i = inspect(&f.data).unwrap();
+        let Some(r) = thumbnail(&f.data) else {
+            // only HEIC / AVIF (separate thumbnail items) may say "has one" without a range
+            assert!(!i.has_thumbnail || !i.format.editable(), "{}: has_thumbnail but no range", f.name);
+            continue;
+        };
+        assert!(i.has_thumbnail, "{}", f.name);
+        let t = &f.data[r.clone()];
+        assert_eq!((&t[..2], &t[t.len() - 2..]), (&[0xFF, 0xD8][..], &[0xFF, 0xD9][..]), "{}: a whole JPEG", f.name);
+        let ti = inspect(t).unwrap();
+        assert_eq!((ti.format, ti.width, ti.height), (Format::Jpeg, 16, 12), "{}", f.name);
+        // the range is inside the first EXIF segment
+        let s = i.segments.iter().find(|s| s.kind == Kind::Exif).unwrap();
+        assert!(s.offset < r.start && r.end <= s.offset + s.len, "{}", f.name);
+        // EXIF removed: no thumbnail; GPS removed in place: the same bytes at the same place
+        assert_eq!(thumbnail(&strip(&f.data, &StripOptions::default()).unwrap()), None, "{}", f.name);
+        let loc = strip(&f.data, &StripOptions::location_only()).unwrap();
+        let r2 = thumbnail(&loc).unwrap();
+        assert_eq!(&loc[r2], t, "{}: location-only keeps the thumbnail", f.name);
+        found.push((f, r));
+    }
+    assert_eq!(found.len(), 1, "phone-samsung.jpg is the fixture with an IFD1 thumbnail");
+    let (f, r0) = (found[0].0, found[0].1.clone());
+    assert_eq!(f.name, "phone-samsung.jpg");
+    let thumb = &f.data[r0.clone()];
+    // the same TIFF block in a PNG eXIf chunk (bare and with the JPEG "Exif\0\0" prefix) and in a WebP EXIF chunk
+    let i = inspect(&f.data).unwrap();
+    let s = i.segments.iter().find(|s| s.kind == Kind::Exif).unwrap();
+    let tiff = &f.data[s.offset + 4 + 6..s.offset + s.len];
+    let png = facts.iter().find(|f| f.name == "palette-trns.png").unwrap();
+    for prefix in [&b""[..], b"Exif\0\0"] {
+        let mut body = prefix.to_vec();
+        body.extend_from_slice(tiff);
+        let mut d = png.data[..33].to_vec(); // signature + IHDR
+        d.extend(png_chunk(b"eXIf", &body));
+        d.extend_from_slice(&png.data[33..]);
+        let r = thumbnail(&d).expect("PNG eXIf thumbnail");
+        assert_eq!(&d[r], thumb);
+    }
+    let webp = facts.iter().find(|f| f.name == "simple.webp").unwrap();
+    let mut d = webp.data.clone();
+    d.extend_from_slice(b"EXIF");
+    d.extend_from_slice(&(tiff.len() as u32).to_le_bytes());
+    d.extend_from_slice(tiff);
+    if tiff.len() % 2 == 1 {
+        d.push(0);
+    }
+    let riff = (d.len() - 8) as u32;
+    d[4..8].copy_from_slice(&riff.to_le_bytes());
+    let r = thumbnail(&d).expect("WebP EXIF thumbnail");
+    assert_eq!(&d[r], thumb);
+    // a pointer that misses the SOI, and a length past the block
+    let mut bad = f.data.clone();
+    bad[r0.start] = 0;
+    assert_eq!(thumbnail(&bad), None);
+    let mut cut = f.data.clone();
+    cut.truncate(r0.start + thumb.len() / 2);
+    assert!(thumbnail(&cut).is_none(), "a cut file does not inspect");
+    println!(
+        "fixtures: EXIF thumbnail byte range found in JPEG APP1, PNG eXIf (2 ways) and WebP EXIF, gone after strip, kept by location-only"
+    );
 }
