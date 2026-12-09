@@ -147,7 +147,7 @@ fn check_picture_blocks_what_a_copy_must_not_carry() {
 }
 
 fn rng(seed: u8) -> Vec<u8> {
-    (0..safecopy::standin::pdfsec::RANDOM_BYTES + 24).map(|i| (i as u8).wrapping_mul(37).wrapping_add(seed)).collect()
+    (0..pdfout::SEED_BYTES).map(|i| (i as u8).wrapping_mul(37).wrapping_add(seed)).collect()
 }
 
 #[test]
@@ -169,14 +169,14 @@ fn pdf_copy_and_its_lock() {
     let locked = pdfout::lock(&pdf, "열려라 참깨", &rng(1)).unwrap();
     assert!(String::from_utf8_lossy(&locked).contains("/AESV3"));
     assert!(pdfout::open(&locked, None).is_err());
-    assert!(pdfout::open(&locked, Some("열려라 참깨x")).is_err());
+    assert_eq!(pdfout::open(&locked, Some("열려라 참깨x")).err().as_deref(), Some("wrong-password"));
     assert!(pdfout::open(&locked, Some("")).is_err());
     assert_eq!(pdfout::embedded_jpeg(&locked, Some("열려라 참깨")).unwrap(), jpeg);
     // fresh randomness, a different file; the same randomness, the same file
     assert_ne!(pdfout::lock(&pdf, "열려라 참깨", &rng(2)).unwrap(), locked);
     assert_eq!(pdfout::lock(&pdf, "열려라 참깨", &rng(1)).unwrap(), locked);
     assert!(pdfout::lock(&pdf, "", &rng(1)).is_err());
-    assert!(pdfout::lock(&pdf, "pw", &rng(1)[..100]).is_err());
+    assert!(pdfout::lock(&pdf, "pw", &rng(1)[..pdfout::SEED_BYTES - 1]).is_err());
 
     // the check before download
     let (w, h) = (856, 540);
