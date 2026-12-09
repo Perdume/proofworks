@@ -31,8 +31,6 @@ pub mod json;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
-use std::fmt::Write as _;
-
 use gongmun::{Finding, Options};
 use json::{Json, push_str};
 
@@ -124,53 +122,6 @@ fn groups_json(found: &[Finding]) -> String {
     o
 }
 
-/// Findings as JSON, the same text as [`gongmun::findings_json`], in one
-/// pass: the UTF-16 offsets advance with the findings (sorted by start)
-/// instead of counting from the start of the text for each one, so a long
-/// document with many findings stays linear.
-pub fn findings_json(text: &str, findings: &[Finding]) -> String {
-    let mut o = String::with_capacity(16 + findings.len() * 320);
-    o.push('[');
-    let (mut byte, mut u16) = (0usize, 0usize);
-    let u16_len = |s: &str| -> usize { s.chars().map(char::len_utf16).sum() };
-    for (k, f) in findings.iter().enumerate() {
-        if k > 0 {
-            o.push(',');
-        }
-        let (a, b) = (f.span.start, f.span.end);
-        let u0 = if a >= byte {
-            u16 + u16_len(&text[byte..a])
-        } else {
-            u16_len(&text[..a])
-        };
-        (byte, u16) = (a, u0);
-        let u1 = u0 + u16_len(&text[a..b]);
-        let _ = write!(
-            o,
-            "{{\"start\":{a},\"end\":{b},\"u16_start\":{u0},\"u16_end\":{u1},\"rule\":"
-        );
-        push_str(&mut o, f.rule_id);
-        o.push_str(",\"level\":");
-        push_str(&mut o, f.level.as_str());
-        o.push_str(",\"title\":");
-        push_str(&mut o, gongmun::rule(f.rule_id).map_or("", |r| r.title));
-        o.push_str(",\"text\":");
-        push_str(&mut o, &text[a..b]);
-        o.push_str(",\"message\":");
-        push_str(&mut o, &f.message);
-        o.push_str(",\"fix\":");
-        match &f.fix {
-            Some(x) => push_str(&mut o, x),
-            None => o.push_str("null"),
-        }
-        o.push_str(",\"source\":");
-        push_str(&mut o, f.source);
-        o.push('}');
-    }
-    o.push(']');
-    o
-}
-
 /// `check`: every finding, with byte and UTF-16 ranges.
 pub fn op_check(input: &[u8], o: &Json) -> Output {
     let (text, lossy) = decode(input);
@@ -186,7 +137,7 @@ pub fn op_check(input: &[u8], o: &Json) -> Output {
     m.push_str(",\"groups\":");
     m.push_str(&groups_json(&found));
     m.push_str(",\"findings\":");
-    m.push_str(&findings_json(&text, &found));
+    m.push_str(&gongmun::findings_json(&text, &found));
     m.push('}');
     Output {
         meta: m,
@@ -551,7 +502,7 @@ pub fn op_datetime(input: &[u8], o: &Json) -> Output {
         "{{\"changed\":{},\"weekdays\":{weekdays},\"findings\":",
         out != text
     );
-    m.push_str(&findings_json(&text, &found));
+    m.push_str(&gongmun::findings_json(&text, &found));
     m.push('}');
     Output {
         meta: m,
@@ -816,47 +767,6 @@ mod tests {
             r.get("rules").unwrap().as_arr().unwrap().len(),
             gongmun::RULES.len()
         );
-    }
-
-    #[test]
-    fn findings_json_is_the_engines_text() {
-        let mut s: u64 = 99;
-        let parts = [
-            "2026.12.9",
-            " ",
-            "오후 3시",
-            "\n",
-            "가.",
-            "1.",
-            "113,560원",
-            " : ",
-            "😀",
-            "\t",
-            "\u{3000}",
-            "워크샵",
-            "계약시",
-            "교장선생님",
-            "\"",
-            "\u{1}",
-            "끝.",
-            "붙임 1. 계획 1부",
-        ];
-        for _ in 0..3000 {
-            let mut t = String::new();
-            for _ in 0..(s % 30) {
-                s ^= s << 13;
-                s ^= s >> 7;
-                s ^= s << 17;
-                t.push_str(parts[(s % parts.len() as u64) as usize]);
-            }
-            s = s.wrapping_add(1);
-            let found = gongmun::check(&t, &Options::default());
-            assert_eq!(
-                findings_json(&t, &found),
-                gongmun::findings_json(&t, &found),
-                "{t:?}"
-            );
-        }
     }
 
     #[test]
