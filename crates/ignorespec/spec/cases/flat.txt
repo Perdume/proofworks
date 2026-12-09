@@ -1,0 +1,13521 @@
+# ignorespec cases: profile=flat seeds=0..799; expect = git version 2.56.1 check-ignore -v
+### flat-0
+--- .gitignore
+#[ab]/[[:upper:]]
+--- tree
+*
+.x/a-b
+a\b/a⟨20⟩
+ab/c
+src/x.C/c
+--- expect
+### flat-1
+--- .gitignore
+!**//a/build/[\]]
+--- tree
+ a/src/]
+a
+a /a-b
+aB/!a
+aB/a
+x?
+--- expect
+### flat-2
+--- .gitignore
+!/src/
+b/[[:alpha:]
+!***/k.o/
+--- tree
+.x/src
+[ab]
+a-b/build
+ab/ab/AB/ba
+ba/aB/!a
+build
+x.C/c
+x.c
+x?/-/]
+~/[ab]
+--- expect
+### flat-3
+--- .gitignore
+/[ab]/ a
+**b/a**/***
+src
+ab/A/[[:alpha:]
+--- tree
+ a
+!/!
+!a/[ab]
+-
+AB/a/#/a
+c
+src
+--- expect
+I src ⇐ .gitignore:3:src
+### flat-4
+--- .gitignore
+!a-b/x.c⟨20⟩⟨20⟩
+--- tree
+#a
+AB
+[ab]/b/.c
+^
+a /aB/a/a-b
+b
+x.c/src/a
+--- expect
+### flat-5
+--- .gitignore
+[--a]
+[[:bogus:]]
+**//a⟨20⟩
+--- tree
+#
+A/x.c
+[ab]
+]/x.C/^/src
+a /B
+a.o/build/x.c/build
+aB
+a\b/AB/a /-
+b
+k.o/a /ba
+--- expect
+I A/ ⇐ .gitignore:1:[--a]
+I A/x.c ⇐ .gitignore:1:[--a]
+I ]/ ⇐ .gitignore:1:[--a]
+I ]/x.C/ ⇐ .gitignore:1:[--a]
+I ]/x.C/^/ ⇐ .gitignore:1:[--a]
+I ]/x.C/^/src ⇐ .gitignore:1:[--a]
+I a /B ⇐ .gitignore:1:[--a]
+I a\b/AB/a /- ⇐ .gitignore:1:[--a]
+### flat-6
+--- .gitignore
+?*/x.C/x.?/
+*/
+[A-Z]/
+--- tree
+#a/B
+-/.c
+-/^/ba
+a /x?
+a\b/src/a /aB
+c/ a
+x.c/x.C/^
+x.c/x.c
+~
+--- expect
+I #a/ ⇐ .gitignore:2:*/
+I #a/B ⇐ .gitignore:2:*/
+I -/ ⇐ .gitignore:2:*/
+I -/.c ⇐ .gitignore:2:*/
+I -/^/ ⇐ .gitignore:2:*/
+I -/^/ba ⇐ .gitignore:2:*/
+I a / ⇐ .gitignore:2:*/
+I a /x? ⇐ .gitignore:2:*/
+I a\b/ ⇐ .gitignore:2:*/
+I a\b/src/ ⇐ .gitignore:2:*/
+I a\b/src/a / ⇐ .gitignore:2:*/
+I a\b/src/a /aB ⇐ .gitignore:2:*/
+I c/ ⇐ .gitignore:2:*/
+I c/ a ⇐ .gitignore:2:*/
+I x.c/ ⇐ .gitignore:2:*/
+I x.c/x.C/ ⇐ .gitignore:2:*/
+I x.c/x.C/^ ⇐ .gitignore:2:*/
+I x.c/x.c ⇐ .gitignore:2:*/
+### flat-7
+--- .gitignore
+**//[--a]/!/[*]
+build
+!
+--- tree
+ a/!/ a/!
+ a/-
+-
+c/-
+k.o
+--- expect
+### flat-8
+--- .gitignore
+A/\A/
+!**/c
+--- tree
+#a/a-b/.c/c
+#a/~
+-
+.x
+B
+[ab]/#/.x/A
+^
+a\b/a\b
+k.o
+src/.c
+x.C
+x?
+--- expect
+! #a/a-b/.c/c ⇐ .gitignore:2:!**/c
+### flat-9
+--- .gitignore
+!/.c/
+--- tree
+ a/B
+.c
+[ab]
+^
+b/#a
+x.C/.x/k.o
+x?/.x
+--- expect
+### flat-10
+--- .gitignore
+!/*.o/**
+\/.c\⟨20⟩
+#!!a/[ab]
+build
+--- tree
+!a
+*/aB/-
+-/!a
+.c
+[ab]/b
+a /.x
+a-b/build/!
+b/]
+c/ba/\
+--- expect
+I a-b/build/ ⇐ .gitignore:4:build
+I a-b/build/! ⇐ .gitignore:4:build
+### flat-11
+--- .gitignore
+[[:lower:]]/
+/.c
+--- tree
+ a/^/B/src
+!a/k.o
+#a
+.c/x.C/A
+A/!
+a.o/~/x?/.x
+build
+x.c/x?
+x?/a\b/aB
+--- expect
+I .c/ ⇐ .gitignore:2:/.c
+I .c/x.C/ ⇐ .gitignore:2:/.c
+I .c/x.C/A ⇐ .gitignore:2:/.c
+### flat-12
+--- .gitignore
+!A/
+!a\b
+!/a/*/c/
+!a-b/k.o/[[:alpha:]]\⟨20⟩
+--- tree
+#/a-b
+a\b
+ab/aB
+k.o/A
+--- expect
+! ab/ ⇐ .gitignore:2:!a\b
+### flat-13
+--- .gitignore
+!/\?/***/?/
+\[/a
+**//a.o/\?
+--- tree
+ a/build/ba
+!a
+#a/src/AB/x.c
+-/~/c
+.x
+AB
+^/A/a/a.o
+^/src
+b/aB
+ba/a
+c/a⟨20⟩
+--- expect
+### flat-14
+--- .gitignore
+.c
+#!*b/
+!src/x.c/[[:punct:]]
+--- tree
+!/x.c
+-
+^/src/.c
+x?/ba
+--- expect
+I ^/src/.c ⇐ .gitignore:1:.c
+### flat-15
+--- .gitignore
+*?/**
+src/
+ c/a/**
+--- tree
+ a/x.c/c
+B/ a
+a /ba/x.C
+a/k.o
+ba/build
+k.o/AB/#a
+x.c/src
+x?
+--- expect
+I  a/x.c/ ⇐ .gitignore:1:*?/**
+I  a/x.c/c ⇐ .gitignore:1:*?/**
+I B/ a ⇐ .gitignore:1:*?/**
+I a /ba/ ⇐ .gitignore:1:*?/**
+I a /ba/x.C ⇐ .gitignore:1:*?/**
+I a/k.o ⇐ .gitignore:1:*?/**
+I ba/build ⇐ .gitignore:1:*?/**
+I k.o/AB/ ⇐ .gitignore:1:*?/**
+I k.o/AB/#a ⇐ .gitignore:1:*?/**
+I x.c/src ⇐ .gitignore:1:*?/**
+### flat-16
+--- .gitignore
+#!x.C/**b
+ba/[]a]/
+*A*/[a-c]/*?
+--- tree
+#a
+.x/x.C/.c/a.o
+A/*/~
+AB/ a
+]
+a-b/a\b
+aB
+ab/B/ba/b
+src/aB/ a/a-b
+x.C/c/]/ba
+x?/b/build
+~
+--- expect
+### flat-17
+--- .gitignore
+[a-]
+a/
+#a
+a**
+--- tree
+#a/src
+*/ab/c/A
+-/c
+.x/aB
+A
+^/a/a\b/AB
+a/B/a/c
+build/a /!a/#a
+x.C
+~/src/a /a\b
+--- expect
+I */ab/ ⇐ .gitignore:4:a**
+I */ab/c/ ⇐ .gitignore:4:a**
+I */ab/c/A ⇐ .gitignore:4:a**
+I -/ ⇐ .gitignore:1:[a-]
+I -/c ⇐ .gitignore:1:[a-]
+I .x/aB ⇐ .gitignore:4:a**
+I ^/a/ ⇐ .gitignore:4:a**
+I ^/a/a\b/ ⇐ .gitignore:4:a**
+I ^/a/a\b/AB ⇐ .gitignore:4:a**
+I a/ ⇐ .gitignore:4:a**
+I a/B/ ⇐ .gitignore:4:a**
+I a/B/a/ ⇐ .gitignore:4:a**
+I a/B/a/c ⇐ .gitignore:4:a**
+I build/a / ⇐ .gitignore:4:a**
+I build/a /!a/ ⇐ .gitignore:4:a**
+I build/a /!a/#a ⇐ .gitignore:4:a**
+I ~/src/a / ⇐ .gitignore:4:a**
+I ~/src/a /a\b ⇐ .gitignore:4:a**
+### flat-18
+--- .gitignore
+[!a]
+a**
+b\⟨20⟩
+/k.o/x.?/[!a]
+--- tree
+-/^/build/*
+A/a-b/#a/^
+B/ a/-
+b/[ab]/ba/a
+--- expect
+I -/ ⇐ .gitignore:1:[!a]
+I -/^/ ⇐ .gitignore:1:[!a]
+I -/^/build/ ⇐ .gitignore:1:[!a]
+I -/^/build/* ⇐ .gitignore:1:[!a]
+I A/ ⇐ .gitignore:1:[!a]
+I A/a-b/ ⇐ .gitignore:1:[!a]
+I A/a-b/#a/ ⇐ .gitignore:1:[!a]
+I A/a-b/#a/^ ⇐ .gitignore:1:[!a]
+I B/ ⇐ .gitignore:1:[!a]
+I B/ a/ ⇐ .gitignore:1:[!a]
+I B/ a/- ⇐ .gitignore:1:[!a]
+I b/ ⇐ .gitignore:1:[!a]
+I b/[ab]/ ⇐ .gitignore:1:[!a]
+I b/[ab]/ba/ ⇐ .gitignore:1:[!a]
+I b/[ab]/ba/a ⇐ .gitignore:1:[!a]
+### flat-19
+--- .gitignore
+**b/build/
+[a/[!]]/
+--- tree
+*/\
+-/\
+[ab]/a\b
+ab
+ba/^/ba
+build/~/~
+--- expect
+### flat-20
+--- .gitignore
+!/[A]/\\/[*]
+!\\/[[:alpha:]
+!]
+--- tree
+!/AB/aB
+AB
+B/a
+]
+a
+k.o
+--- expect
+! ] ⇐ .gitignore:3:!]
+### flat-21
+--- .gitignore
+x.C/a\b/src/
+build/
+--- tree
+!a
+B
+[ab]/build
+]/[ab]
+aB
+a\b/ab/c
+ab
+build
+c
+src/#a/\/[ab]
+x.C/[ab]
+--- expect
+### flat-22
+--- .gitignore
+]/[!]]/
+!**b/a/\*
+\a/\[
+--- tree
+!/k.o
+.x/^/k.o
+A/A
+]/a/ a
+--- expect
+I ]/a/ ⇐ .gitignore:1:]/[!]]/
+I ]/a/ a ⇐ .gitignore:1:]/[!]]/
+### flat-23
+--- .gitignore
+!/ab
+!
+--- tree
+!a
+#/a\b
+-
+[ab]/#a
+a.o/\
+a\b/A
+ab/!
+x.C/ a
+x?/ba/build/-
+--- expect
+! ab/ ⇐ .gitignore:1:!/ab
+### flat-24
+--- .gitignore
+!**//!a/k.o/B/**
+ ![[:alpha:]]/c/*b/
+ab/src/
+--- tree
+B
+build/B
+k.o
+--- expect
+### flat-25
+--- .gitignore
+!a**b
+--- tree
+ a
+^
+a /\/]/*
+a\b/!
+k.o/]
+~/-/A/ba
+--- expect
+! a\b/ ⇐ .gitignore:1:!a**b
+### flat-26
+--- .gitignore
+!/b/!a/a
+a**b/
+/#a
+--- tree
+ a/build/#a/^
+!a
+*
+.x
+B
+a/b/!a/ a
+ba/A
+ba/k.o
+build
+x.C/x?
+--- expect
+### flat-27
+--- .gitignore
+\*/build
+a**
+--- tree
+ a
+#a/[ab]
+]/-
+]/A
+a /k.o/\
+build
+k.o/]
+src
+x.C/#/A
+--- expect
+I a / ⇐ .gitignore:2:a**
+I a /k.o/ ⇐ .gitignore:2:a**
+I a /k.o/\ ⇐ .gitignore:2:a**
+### flat-28
+--- .gitignore
+!**/.x/[ab]/
+!a
+b
+-
+--- tree
+#/.x
+[ab]/-/build
+src/]
+src/b
+--- expect
+I [ab]/-/ ⇐ .gitignore:4:-
+I [ab]/-/build ⇐ .gitignore:4:-
+I src/b ⇐ .gitignore:3:b
+### flat-29
+--- .gitignore
+\x.c/*.o/**
+/k.o
+![^a]/a**
+\![[:upper:]]/[*]
+--- tree
+.x/a⟨20⟩
+B
+ab/x.c/!/ba
+c/-
+k.o/\
+x.C/B/#a
+--- expect
+I k.o/ ⇐ .gitignore:2:/k.o
+I k.o/\ ⇐ .gitignore:2:/k.o
+### flat-30
+--- .gitignore
+#!.c
+/!a/[A-Z]\
+ a
+ a
+--- tree
+ a
+#a/a.o
+-/build
+A
+[ab]
+]
+a\b/ a
+build
+--- expect
+I  a ⇐ .gitignore:4: a
+I a\b/ a ⇐ .gitignore:4: a
+### flat-31
+--- .gitignore
+***/[[:space:]]
+--- tree
+[ab]/c/AB/a⟨20⟩
+a.o/ab/ab
+x.c/a\b/!/*
+~/-
+--- expect
+### flat-32
+--- .gitignore
+!*A*/[[:bogus:]]/\\
+x.?/
+--- tree
+#a/src/build
+^/a-b
+a /[ab]/k.o
+a /a.o
+ab/x.C/.x/b
+k.o/x.C/b/AB
+x.c/*
+--- expect
+I ab/x.C/ ⇐ .gitignore:2:x.?/
+I ab/x.C/.x/ ⇐ .gitignore:2:x.?/
+I ab/x.C/.x/b ⇐ .gitignore:2:x.?/
+I k.o/x.C/ ⇐ .gitignore:2:x.?/
+I k.o/x.C/b/ ⇐ .gitignore:2:x.?/
+I k.o/x.C/b/AB ⇐ .gitignore:2:x.?/
+I x.c/ ⇐ .gitignore:2:x.?/
+I x.c/* ⇐ .gitignore:2:x.?/
+### flat-33
+--- .gitignore
+/[*]/
+/aB/[--a]/[ab]/\⟨20⟩
+/
+--- tree
+!a/\/!
+!a/x.C
+-/[ab]
+AB/a-b
+[ab]/aB/.x/#
+a /]
+a.o
+a\b/AB/.c
+--- expect
+### flat-34
+--- .gitignore
+c
+ b//**
+--- tree
+#/aB/\
+b/a.o
+ba/aB
+~/a/[ab]/~
+--- expect
+### flat-35
+--- .gitignore
+!a
+/**/**
+!.c/[]a]/#a
+--- tree
+.c/*/#a/a⟨20⟩
+.x/*/-
+B/#/#a/\
+a⟨20⟩
+x?/a\b
+--- expect
+I .c/ ⇐ .gitignore:2:/**/**
+I .c/*/ ⇐ .gitignore:2:/**/**
+I .c/*/#a/ ⇐ .gitignore:2:/**/**
+I .c/*/#a/a⟨20⟩ ⇐ .gitignore:2:/**/**
+I .gitignore ⇐ .gitignore:2:/**/**
+I .x/ ⇐ .gitignore:2:/**/**
+I .x/*/ ⇐ .gitignore:2:/**/**
+I .x/*/- ⇐ .gitignore:2:/**/**
+I B/ ⇐ .gitignore:2:/**/**
+I B/#/ ⇐ .gitignore:2:/**/**
+I B/#/#a/ ⇐ .gitignore:2:/**/**
+I B/#/#a/\ ⇐ .gitignore:2:/**/**
+I a⟨20⟩ ⇐ .gitignore:2:/**/**
+I x?/ ⇐ .gitignore:2:/**/**
+I x?/a\b ⇐ .gitignore:2:/**/**
+### flat-36
+--- .gitignore
+⟨20⟩⟨20⟩⟨20⟩
+**/[ab]/a**b
+\a/#a/[ab]
+a
+--- tree
+ a
+*/A/.x
+.x
+B
+[ab]/x?
+a-b
+ba/k.o/A/!a
+--- expect
+### flat-37
+--- .gitignore
+?
+--- tree
+!a
+-
+AB/A/x.c/-
+[ab]/ba/a\b
+src/[ab]/-
+x.c/ba
+--- expect
+I - ⇐ .gitignore:1:?
+I AB/A/ ⇐ .gitignore:1:?
+I AB/A/x.c/ ⇐ .gitignore:1:?
+I AB/A/x.c/- ⇐ .gitignore:1:?
+I src/[ab]/- ⇐ .gitignore:1:?
+### flat-38
+--- .gitignore
+^/
+[!a]/[a-]\
+/a /[a\-c]/
+a /\[
+--- tree
+*/a.o
+A/!a
+AB
+\
+]/]/src
+a.o
+a\b/ a
+src/ab
+x.C/*
+x.C/b/^
+x?
+--- expect
+### flat-39
+--- .gitignore
+[[:bogus:]]/B
+/.x
+!a/
+?
+--- tree
+*/a
+-/.c
+.c
+.x
+AB/a
+B/.x
+\
+a/x?
+b
+x?/.x/ba
+--- expect
+I */ ⇐ .gitignore:4:?
+I */a ⇐ .gitignore:4:?
+I -/ ⇐ .gitignore:4:?
+I -/.c ⇐ .gitignore:4:?
+I .x ⇐ .gitignore:2:/.x
+I AB/a ⇐ .gitignore:4:?
+I B/ ⇐ .gitignore:4:?
+I B/.x ⇐ .gitignore:4:?
+I \ ⇐ .gitignore:4:?
+I a/ ⇐ .gitignore:4:?
+I a/x? ⇐ .gitignore:4:?
+I b ⇐ .gitignore:4:?
+### flat-40
+--- .gitignore
+!?*/^
+k.o
+[a/[A]/
+--- tree
+#a
+\/*/B/]
+a.o/^/ab
+a/ba/-
+b
+c
+x.c/a⟨20⟩
+x.c/x.C
+--- expect
+I a/ ⇐ .gitignore:3:[a/[A]/
+! a.o/^/ ⇐ .gitignore:1:!?*/^
+I a/ba/ ⇐ .gitignore:3:[a/[A]/
+I a/ba/- ⇐ .gitignore:3:[a/[A]/
+### flat-41
+--- .gitignore
+[!a]/a**
+*.o
+/*
+--- tree
+!
+!a
+B
+[ab]/aB/b
+^/ba
+aB/*/b/a.o
+ab/^
+b
+ba/^/ba/a-b
+c/build/AB
+--- expect
+I ! ⇐ .gitignore:3:/*
+I !a ⇐ .gitignore:3:/*
+I .gitignore ⇐ .gitignore:3:/*
+I B ⇐ .gitignore:3:/*
+I [ab]/ ⇐ .gitignore:3:/*
+I [ab]/aB/ ⇐ .gitignore:3:/*
+I [ab]/aB/b ⇐ .gitignore:3:/*
+I ^/ ⇐ .gitignore:3:/*
+I ^/ba ⇐ .gitignore:3:/*
+I aB/ ⇐ .gitignore:3:/*
+I aB/*/ ⇐ .gitignore:3:/*
+I aB/*/b/ ⇐ .gitignore:3:/*
+I aB/*/b/a.o ⇐ .gitignore:3:/*
+I ab/ ⇐ .gitignore:3:/*
+I ab/^ ⇐ .gitignore:3:/*
+I b ⇐ .gitignore:3:/*
+I ba/ ⇐ .gitignore:3:/*
+I ba/^/ ⇐ .gitignore:3:/*
+I ba/^/ba/ ⇐ .gitignore:3:/*
+I ba/^/ba/a-b ⇐ .gitignore:3:/*
+I c/ ⇐ .gitignore:3:/*
+I c/build/ ⇐ .gitignore:3:/*
+I c/build/AB ⇐ .gitignore:3:/*
+### flat-42
+--- .gitignore
+!a\b/*//**
+[]a]
+ a/a*/ba
+⟨20⟩⟨20⟩⟨20⟩
+--- tree
+*/*/.c
+-/#a
+A
+\/-
+\/a.o/-
+a.o/ba/k.o/#
+a\b
+c/ a
+c/\/#
+src
+x.C
+--- expect
+### flat-43
+--- .gitignore
+a-b/a-b
+/-/[]a]/x.?/
+\/\
+--- tree
+!/[ab]
+.x/!a
+\
+ba/c/ba/-
+k.o/a-b
+x.C/[ab]/build/aB
+x?/A
+--- expect
+### flat-44
+--- .gitignore
+[a-]/a/[[:upper:]]
+x?
+!*
+--- tree
+\/]
+build
+c
+k.o
+x?/\
+--- expect
+! .gitignore ⇐ .gitignore:3:!*
+! \/ ⇐ .gitignore:3:!*
+! \/] ⇐ .gitignore:3:!*
+! build ⇐ .gitignore:3:!*
+! c ⇐ .gitignore:3:!*
+! k.o ⇐ .gitignore:3:!*
+! x?/ ⇐ .gitignore:3:!*
+! x?/\ ⇐ .gitignore:3:!*
+### flat-45
+--- .gitignore
+ba
+--- tree
+*/x.C
+A/ab
+ab/ba
+ba/b
+--- expect
+I ab/ba ⇐ .gitignore:1:ba
+I ba/ ⇐ .gitignore:1:ba
+I ba/b ⇐ .gitignore:1:ba
+### flat-46
+--- .gitignore
+]/build/[[:space:]]
+**/[[:upper:]]
+/a⟨20⟩⟨20⟩⟨20⟩
+--- tree
+!a
+A
+]/c
+a /A
+x?/c
+--- expect
+I A ⇐ .gitignore:2:**/[[:upper:]]
+I a /A ⇐ .gitignore:2:**/[[:upper:]]
+### flat-47
+--- .gitignore
+[[:]
+--- tree
+ a
+#
+#a
+*
+-
+^
+a-b/x.C
+aB/~
+ba
+x.c/b
+x?/^/c/b
+--- expect
+### flat-48
+--- .gitignore
+-/-/*b
+b/build/
+build
+!
+--- tree
+ a/build/!/-
+ a/k.o
+-
+a-b/B/build
+a/B
+--- expect
+I  a/build/ ⇐ .gitignore:3:build
+I  a/build/!/ ⇐ .gitignore:3:build
+I  a/build/!/- ⇐ .gitignore:3:build
+I a-b/B/build ⇐ .gitignore:3:build
+### flat-49
+--- .gitignore
+!
+#[A]/[^a]
+.x/*.C/
+**/[^a]/
+--- tree
+!/\/ab
+]/A
+a /x.C
+b
+c
+src/.x
+x.C
+~/!a/a.o
+--- expect
+I !/ ⇐ .gitignore:4:**/[^a]/
+I !/\/ ⇐ .gitignore:4:**/[^a]/
+I !/\/ab ⇐ .gitignore:4:**/[^a]/
+I ]/ ⇐ .gitignore:4:**/[^a]/
+I ]/A ⇐ .gitignore:4:**/[^a]/
+I ~/ ⇐ .gitignore:4:**/[^a]/
+I ~/!a/ ⇐ .gitignore:4:**/[^a]/
+I ~/!a/a.o ⇐ .gitignore:4:**/[^a]/
+### flat-50
+--- .gitignore
+[[:bogus:]]/\?
+#!/[[:space:]]
+--- tree
+#a
+\/a-b
+]/!a
+a/[ab]
+ab
+--- expect
+### flat-51
+--- .gitignore
+-/
+--- tree
+ a/!a/x.c/a\b
+#a/k.o/^
+.c/ba/~
+A
+\/.c
+]
+b
+k.o/a.o/^/-
+src
+--- expect
+### flat-52
+--- .gitignore
+\*
+--- tree
+*/*/.x
+*/x.C
+-
+.c
+A/]/a/^
+[ab]/a.o
+c/ a/k.o/\
+k.o/~/[ab]
+~/\
+--- expect
+I */ ⇐ .gitignore:1:\*
+I */*/ ⇐ .gitignore:1:\*
+I */*/.x ⇐ .gitignore:1:\*
+I */x.C ⇐ .gitignore:1:\*
+### flat-53
+--- .gitignore
+!/[[:punct:]]/ a/***/
+[a-c]/src/
+x.c/*.o/k.o
+![[:lower:]]/\?
+--- tree
+ a/k.o/[ab]/^
+#/B
+.x/]
+\/B
+]/x.c
+aB
+x.C/x.c
+x?/x?
+--- expect
+### flat-54
+--- .gitignore
+a\ /
+\A
+build/*.c/.c/
+/a⟨20⟩
+--- tree
+AB/~/ba/-
+B
+a⟨20⟩
+build/x.c/k.o
+x?
+--- expect
+### flat-55
+--- .gitignore
+!B/[]a]
+!B
+!build/x.c/[]a]/
+![!a]
+--- tree
+!a
+.c/build
+ab/#a
+b/x.c/B
+--- expect
+! b/ ⇐ .gitignore:4:![!a]
+! b/x.c/B ⇐ .gitignore:4:![!a]
+### flat-56
+--- .gitignore
+?*/
+![[:punct:]]/src/#⟨20⟩
+--- tree
+!/[ab]
+!a/k.o
+#/aB/[ab]
+B/~/~/#
+[ab]/!a
+a /!
+k.o
+src/.x
+--- expect
+I !/ ⇐ .gitignore:1:?*/
+I !/[ab] ⇐ .gitignore:1:?*/
+I !a/ ⇐ .gitignore:1:?*/
+I !a/k.o ⇐ .gitignore:1:?*/
+I #/ ⇐ .gitignore:1:?*/
+I #/aB/ ⇐ .gitignore:1:?*/
+I #/aB/[ab] ⇐ .gitignore:1:?*/
+I B/ ⇐ .gitignore:1:?*/
+I B/~/ ⇐ .gitignore:1:?*/
+I B/~/~/ ⇐ .gitignore:1:?*/
+I B/~/~/# ⇐ .gitignore:1:?*/
+I [ab]/ ⇐ .gitignore:1:?*/
+I [ab]/!a ⇐ .gitignore:1:?*/
+I a / ⇐ .gitignore:1:?*/
+I a /! ⇐ .gitignore:1:?*/
+I src/ ⇐ .gitignore:1:?*/
+I src/.x ⇐ .gitignore:1:?*/
+### flat-57
+--- .gitignore
+[[:alpha:]
+--- tree
+!
+#a/!a/aB/x?
+-
+.x/.x/x.C
+a /b
+a.o/c/src
+aB
+a\b/a.o/a-b
+ab
+x.C/a.o
+x?/#a/a/c
+--- expect
+### flat-58
+--- .gitignore
+[[:punct:]]/[a-c]
+]/#a/ab
+~/
+a-b
+--- tree
+ a
+#/^/b
+.x
+]/a-b/!/.x
+]/~
+src
+--- expect
+I ]/a-b/ ⇐ .gitignore:4:a-b
+I ]/a-b/!/ ⇐ .gitignore:4:a-b
+I ]/a-b/!/.x ⇐ .gitignore:4:a-b
+### flat-59
+--- .gitignore
+!\[
+--- tree
+!/b/~
+#/#a/\/aB
+*/B
+-
+AB/#/#
+B/b/!/]
+\/#a/.x/.c
+]
+a⟨20⟩
+~/a-b/\/a\b
+--- expect
+### flat-60
+--- .gitignore
+!a\b/build/~
+ab/a
+[[:punct:]]
+~ \⟨20⟩
+--- tree
+aB/a\b/x.C
+ab
+ba/~/x?
+x.C/!a/^
+x?/.c
+--- expect
+I ba/~/ ⇐ .gitignore:3:[[:punct:]]
+I ba/~/x? ⇐ .gitignore:3:[[:punct:]]
+I x.C/!a/^ ⇐ .gitignore:3:[[:punct:]]
+### flat-61
+--- .gitignore
+a\b
+!#a/a*
+!k.o/?*
+--- tree
+!a/aB
+-/a\b/#a/a-b
+[ab]/k.o/]/B
+]
+b
+build/]
+src/.c
+--- expect
+### flat-62
+--- .gitignore
+/[\]]/!/[!a]/
+!AB/*A*
+[*]/[[:alpha:]//**
+--- tree
+#/!
+*
+AB/.c
+B/*/]
+--- expect
+### flat-63
+--- .gitignore
+!**/a/*A*
+!**/*A*/!a/k.o/**
+[a-c]/[^a]/
+--- tree
+!a/b/[ab]
+-/k.o/a/ba
+AB/-
+B/b
+[ab]/aB/ba
+x.C
+~/ab/!/B
+--- expect
+### flat-64
+--- .gitignore
+!*?/
+![ab]
+--- tree
+A
+\
+^/b/a-b
+a.o/a⟨20⟩
+b/x?
+x.c/]/a
+x?/!/aB/AB
+--- expect
+! ^/ ⇐ .gitignore:1:!*?/
+! ^/b/ ⇐ .gitignore:2:![ab]
+! a.o/ ⇐ .gitignore:1:!*?/
+! b/ ⇐ .gitignore:2:![ab]
+! x.c/ ⇐ .gitignore:1:!*?/
+! x.c/]/ ⇐ .gitignore:1:!*?/
+! x.c/]/a ⇐ .gitignore:2:![ab]
+! x?/ ⇐ .gitignore:1:!*?/
+! x?/!/ ⇐ .gitignore:1:!*?/
+! x?/!/aB/ ⇐ .gitignore:1:!*?/
+### flat-65
+--- .gitignore
+/[a/!
+!^
+\/[a-c]
+--- tree
+ a/\/a-b
+!/ba/a.o
+#/\
+.c
+A/-/x?/!a
+a /.c/^
+ab/!/a\b/c
+ab/A/]/ba
+x.c/x.C/.c
+--- expect
+! a /.c/^ ⇐ .gitignore:2:!^
+### flat-66
+--- .gitignore
+! a
+--- tree
+[ab]/a\b/a.o
+a-b/ a/-/a-b
+src/]/#
+x.C/src/#a
+--- expect
+! a-b/ a/ ⇐ .gitignore:1:! a
+### flat-67
+--- .gitignore
+!/*
+src/
+--- tree
+!/a /A/*
+!a
+#
+.c/#a/[ab]/x?
+--- expect
+! !/ ⇐ .gitignore:1:!/*
+! !a ⇐ .gitignore:1:!/*
+! # ⇐ .gitignore:1:!/*
+! .c/ ⇐ .gitignore:1:!/*
+! .gitignore ⇐ .gitignore:1:!/*
+### flat-68
+--- .gitignore
+k.o/ a
+*
+[!]]
+!a /*.C/
+--- tree
+ a/-/c/.c
+.c/x.c
+.x/a-b/!/ a
+[ab]/k.o/~/*
+a.o/~
+build
+k.o/ a/\
+x.c/c/aB
+--- expect
+I  a/ ⇐ .gitignore:2:*
+I  a/-/ ⇐ .gitignore:2:*
+I  a/-/c/ ⇐ .gitignore:2:*
+I  a/-/c/.c ⇐ .gitignore:2:*
+I .c/ ⇐ .gitignore:2:*
+I .c/x.c ⇐ .gitignore:2:*
+I .gitignore ⇐ .gitignore:2:*
+I .x/ ⇐ .gitignore:2:*
+I .x/a-b/ ⇐ .gitignore:2:*
+I .x/a-b/!/ ⇐ .gitignore:2:*
+I .x/a-b/!/ a ⇐ .gitignore:2:*
+I [ab]/ ⇐ .gitignore:2:*
+I [ab]/k.o/ ⇐ .gitignore:2:*
+I [ab]/k.o/~/ ⇐ .gitignore:2:*
+I [ab]/k.o/~/* ⇐ .gitignore:2:*
+I a.o/ ⇐ .gitignore:2:*
+I a.o/~ ⇐ .gitignore:2:*
+I build ⇐ .gitignore:2:*
+I k.o/ ⇐ .gitignore:2:*
+I k.o/ a/ ⇐ .gitignore:2:*
+I k.o/ a/\ ⇐ .gitignore:2:*
+I x.c/ ⇐ .gitignore:2:*
+I x.c/c/ ⇐ .gitignore:2:*
+I x.c/c/aB ⇐ .gitignore:2:*
+### flat-69
+--- .gitignore
+.c/\A
+[[:]
+/*.C/[\]]
+--- tree
+*
+.c
+B/a /#a/*
+[ab]
+\/a.o
+k.o/~
+src
+x.c/b
+--- expect
+### flat-70
+--- .gitignore
+!*b/
+--- tree
+ a
+.x/[ab]/-/src
+[ab]/a.o/[ab]
+\
+a /!a/A/!a
+ba/ba
+c
+x.c
+--- expect
+### flat-71
+--- .gitignore
+#a/[[:bogus:]]/
+[[:upper:]]/ba/*.c
+#!a*
+--- tree
+*
+-/a.o
+.c/^/-/!
+[ab]/x.c/#a/B
+ab/!a
+ba
+--- expect
+### flat-72
+--- .gitignore
+/a\b/[[:space:]]/b
+--- tree
+ a
+*/-
+\
+a /x.C
+a.o/ba
+a\b/^/k.o/!
+c/-
+--- expect
+### flat-73
+--- .gitignore
+**/\?/B/src
+--- tree
+ a/a\b
+.x/^/B
+b/.x/a/-
+x.c/A/B
+x?/[ab]/build
+--- expect
+### flat-74
+--- .gitignore
+!build
+[!a]/\⟨20⟩
+--- tree
+!/B/!
+-/a.o
+.x/#a/^
+A/ a/c
+[ab]
+a⟨20⟩
+x.C
+x.c/^
+x.c/x?/c/a⟨20⟩
+x?/a
+--- expect
+### flat-75
+--- .gitignore
+\?
+A
+--- tree
+-/ a/x.C
+-/.x
+^/\/a-b
+k.o/ab/ba/A
+~/x?/x.c
+--- expect
+I k.o/ab/ba/A ⇐ .gitignore:2:A
+### flat-76
+--- .gitignore
+/x.?/[!]]
+/!a/]
+*.c
+\/-/-
+--- tree
+-/[ab]
+-/a/.c
+A/!a/]
+AB/b/c
+\/c/ab
+]/-
+a/*
+b
+src
+~/*
+--- expect
+I -/a/.c ⇐ .gitignore:3:*.c
+### flat-77
+--- .gitignore
+ a /[[:bogus:]]
+--- tree
+ a
+#/]
+#a/#/B
+#a/[ab]/src
+.x
+a /ba/a.o/~
+ba
+build/ab
+x.C
+--- expect
+### flat-78
+--- .gitignore
+ a⟨20⟩⟨20⟩
+!\*
+c/ab
+--- tree
+ a
+!/ab/src
+-/ba/src
+.x
+AB
+B
+\/.c
+a-b/\/x?/]
+a/*
+a\b/x.c
+~/B
+--- expect
+I  a ⇐ .gitignore:1: a
+! a/* ⇐ .gitignore:2:!\*
+### flat-79
+--- .gitignore
+a-b/[a-]
+\!a⟨20⟩
+/a*
+--- tree
+ a/a-b/a⟨20⟩
+*/ a/x.C/]
+a-b
+ab/x.c
+--- expect
+I a-b ⇐ .gitignore:3:/a*
+I ab/ ⇐ .gitignore:3:/a*
+I ab/x.c ⇐ .gitignore:3:/a*
+### flat-80
+--- .gitignore
+!**/a\b
+![[:punct:]]/A
+[a-c]/src
+--- tree
+!a/^/!a/\
+a\b/B
+build/A/*
+src
+--- expect
+### flat-81
+--- .gitignore
+[[:upper:]]/[a-c]
+/[!a]
+![[:]/[a-]/
+/x?
+--- tree
+]/x?
+a /build/build
+ba/ a/.x/#a
+--- expect
+I ]/ ⇐ .gitignore:2:/[!a]
+I ]/x? ⇐ .gitignore:2:/[!a]
+### flat-82
+--- .gitignore
+!\\/]/ba
+--- tree
+-/\/a-b/x?
+]/*/ba
+a /a\b/AB
+a-b
+a.o
+src
+~
+--- expect
+### flat-83
+--- .gitignore
+#/src/?*/**
+***/a**b⟨09⟩
+--- tree
+-
+AB
+B/a.o/a/^
+[ab]/src/a
+a-b
+aB/\/a/a.o
+b/a
+build/!a
+build/a\b
+src/\
+--- expect
+### flat-84
+--- .gitignore
+\/\*/[[:alpha:]]
+a\⟨20⟩
+.x/#a
+[--a]
+--- tree
+*/a / a/aB
+.c/a.o/]
+.x
+A/ab
+\/x.C
+]/a
+^/ab
+a.o
+src/#a
+--- expect
+I */a / ⇐ .gitignore:2:a\⟨20⟩
+I */a / a/ ⇐ .gitignore:2:a\⟨20⟩
+I */a / a/aB ⇐ .gitignore:2:a\⟨20⟩
+I .c/a.o/] ⇐ .gitignore:4:[--a]
+I A/ ⇐ .gitignore:4:[--a]
+I A/ab ⇐ .gitignore:4:[--a]
+I \/ ⇐ .gitignore:4:[--a]
+I \/x.C ⇐ .gitignore:4:[--a]
+I ]/ ⇐ .gitignore:4:[--a]
+I ]/a ⇐ .gitignore:4:[--a]
+I ^/ ⇐ .gitignore:4:[--a]
+I ^/ab ⇐ .gitignore:4:[--a]
+### flat-85
+--- .gitignore
+B/b/x.?
+[]a]/.x/
+!src/B/
+--- tree
+.x/\/b
+B
+a-b
+a.o
+x.C
+--- expect
+### flat-86
+--- .gitignore
+\\/
+![[:lower:]]/[[:upper:]]
+--- tree
+ a/a-b
+!/src
+*/aB
+-/.c/a.o/A
+\/!a/src/aB
+a/^
+aB/b/#a/aB
+ba
+k.o/build
+x.C/A/x?
+--- expect
+I \/ ⇐ .gitignore:1:\\/
+I \/!a/ ⇐ .gitignore:1:\\/
+I \/!a/src/ ⇐ .gitignore:1:\\/
+I \/!a/src/aB ⇐ .gitignore:1:\\/
+### flat-87
+--- .gitignore
+/x.c/[[:punct:]]/b
+ba/a
+[!]]
+--- tree
+.c/a-b
+AB/\/ab
+AB/x.c/ a/ba
+\
+a-b/a-b
+a/ a
+a\b/#
+b
+k.o
+--- expect
+I AB/\/ ⇐ .gitignore:3:[!]]
+I AB/\/ab ⇐ .gitignore:3:[!]]
+I \ ⇐ .gitignore:3:[!]]
+I a/ ⇐ .gitignore:3:[!]]
+I a/ a ⇐ .gitignore:3:[!]]
+I a\b/# ⇐ .gitignore:3:[!]]
+I b ⇐ .gitignore:3:[!]]
+### flat-88
+--- .gitignore
+!*.c/[!a]
+/
+!a\ /aB
+/[ab]/c
+--- tree
+-
+.x/k.o
+[ab]
+^
+a
+ab/ab/c/~
+ba/ab
+build/ba
+x.c/aB/a-b/A
+x.c/src
+~
+--- expect
+### flat-89
+--- .gitignore
+/**/A//**
+--- tree
+ a/x?/a /a
+\
+a /!/k.o/a
+a.o/^/A/]
+ab
+x.C/.x
+x?/^
+--- expect
+### flat-90
+--- .gitignore
+!]/\*
+!build/k.o
+!a/a.o/**
+x.C//**
+!
+--- tree
+*/ba
+\/.x
+a /x.C
+a.o/x.c/src/build
+a/]
+build
+c/a⟨20⟩
+~/!a/a⟨20⟩
+~/a.o/[ab]
+--- expect
+### flat-91
+--- .gitignore
+[[:punct:]]
+#src
+!build/[\]]
+--- tree
+!a/c
+*
+.x/ab
+[ab]/ab/src/[ab]
+[ab]/src
+]
+a-b/^
+b/src
+build/!
+build/ba/c
+x.C/ba
+x.C/build/x.c
+--- expect
+I * ⇐ .gitignore:1:[[:punct:]]
+I ] ⇐ .gitignore:1:[[:punct:]]
+I a-b/^ ⇐ .gitignore:1:[[:punct:]]
+I build/! ⇐ .gitignore:1:[[:punct:]]
+### flat-92
+--- .gitignore
+[[:alpha:]]/c
+--- tree
+ a/build/x.C
+*/\/!
+-/]/b/ba
+.c
+\/a⟨20⟩
+b/a-b/a-b
+c
+k.o/#
+x?/a\b/-/x?
+--- expect
+### flat-93
+--- .gitignore
+!*.c
+--- tree
+ a/AB/.c
+.c
+\/AB
+a-b/-
+a/ba/[ab]/aB
+ba/A
+k.o/x.c/k.o
+src/a⟨20⟩
+--- expect
+!  a/AB/.c ⇐ .gitignore:1:!*.c
+! .c ⇐ .gitignore:1:!*.c
+! k.o/x.c/ ⇐ .gitignore:1:!*.c
+### flat-94
+--- .gitignore
+![ab]/
+[[:upper:]]/a/**
+/aB
+--- tree
+#a/a-b/A
+aB/ba
+b/[ab]
+k.o/]
+x.C
+--- expect
+I aB/ ⇐ .gitignore:3:/aB
+I aB/ba ⇐ .gitignore:3:/aB
+! b/ ⇐ .gitignore:1:![ab]/
+### flat-95
+--- .gitignore
+a**b/
+--- tree
+-/*/aB
+\/aB
+a /^/x.C
+b
+build/#a/build/[ab]
+c
+--- expect
+### flat-96
+--- .gitignore
+/[a-]/!a/[[:upper:]]/
+!/[[:alpha:]
+--- tree
+!
+!a/.x/!a
+!a/a\b/A
+#/ba
+\
+]/!
+a /\
+a.o
+c/b
+k.o/x.c
+x.c/!a
+--- expect
+### flat-97
+--- .gitignore
+!**/**
+!!
+[[:space:]]/\A
+[!a]
+--- tree
+!/ba
+!a
+-
+AB/.x
+[ab]
+]
+^
+a-b
+a\b/.x/^/AB
+x.C/a-b
+~/aB
+--- expect
+I !/ ⇐ .gitignore:4:[!a]
+I !/ba ⇐ .gitignore:4:[!a]
+! !a ⇐ .gitignore:1:!**/**
+I - ⇐ .gitignore:4:[!a]
+! .gitignore ⇐ .gitignore:1:!**/**
+! AB/ ⇐ .gitignore:1:!**/**
+! AB/.x ⇐ .gitignore:1:!**/**
+! [ab] ⇐ .gitignore:1:!**/**
+I ] ⇐ .gitignore:4:[!a]
+I ^ ⇐ .gitignore:4:[!a]
+! a-b ⇐ .gitignore:1:!**/**
+! a\b/ ⇐ .gitignore:1:!**/**
+! a\b/.x/ ⇐ .gitignore:1:!**/**
+I a\b/.x/^/ ⇐ .gitignore:4:[!a]
+I a\b/.x/^/AB ⇐ .gitignore:4:[!a]
+! x.C/ ⇐ .gitignore:1:!**/**
+! x.C/a-b ⇐ .gitignore:1:!**/**
+I ~/ ⇐ .gitignore:4:[!a]
+I ~/aB ⇐ .gitignore:4:[!a]
+### flat-98
+--- .gitignore
+A
+*A*/[[:space:]]/**
+b
+\?/
+--- tree
+-
+.x/AB
+ba/ a/-/a
+ba/[ab]/#a
+--- expect
+### flat-99
+--- .gitignore
+**//[A-Z]/*
+#**/a /[[:upper:]]/ a
+--- tree
+ a/ a/c
+!a/a⟨20⟩
+A/.x
+[ab]
+--- expect
+### flat-100
+--- .gitignore
+![[:alpha:]
+!/**b/[!a]
+!build/[A-Z]/[[:alpha:]
+a**b/src/[[:upper:]]
+--- tree
+*
+build/a
+c/!
+x.C/x.c/#/src
+--- expect
+### flat-101
+--- .gitignore
+![*]
+!#/ba/
+!**/ab/a\b/c
+***/
+--- tree
+ a/src
+#/a
+#a/a.o
+.c/-/x.c
+\
+a/aB/x.c/*
+aB/!a
+ab/ a/a\b
+ba/c/b
+src/*/c/a-b
+--- expect
+I  a/ ⇐ .gitignore:4:***/
+I  a/src ⇐ .gitignore:4:***/
+I #/ ⇐ .gitignore:4:***/
+I #/a ⇐ .gitignore:4:***/
+I #a/ ⇐ .gitignore:4:***/
+I #a/a.o ⇐ .gitignore:4:***/
+I .c/ ⇐ .gitignore:4:***/
+I .c/-/ ⇐ .gitignore:4:***/
+I .c/-/x.c ⇐ .gitignore:4:***/
+I a/ ⇐ .gitignore:4:***/
+I a/aB/ ⇐ .gitignore:4:***/
+I a/aB/x.c/ ⇐ .gitignore:4:***/
+I a/aB/x.c/* ⇐ .gitignore:4:***/
+I aB/ ⇐ .gitignore:4:***/
+I aB/!a ⇐ .gitignore:4:***/
+I ab/ ⇐ .gitignore:4:***/
+I ab/ a/ ⇐ .gitignore:4:***/
+I ab/ a/a\b ⇐ .gitignore:4:***/
+I ba/ ⇐ .gitignore:4:***/
+I ba/c/ ⇐ .gitignore:4:***/
+I ba/c/b ⇐ .gitignore:4:***/
+I src/ ⇐ .gitignore:4:***/
+I src/*/ ⇐ .gitignore:4:***/
+I src/*/c/ ⇐ .gitignore:4:***/
+I src/*/c/a-b ⇐ .gitignore:4:***/
+### flat-102
+--- .gitignore
+/!
+\/*A*/
+--- tree
+*/aB/A/!
+*/b/.c/a\b
+.x/aB
+B/B/ab/x.C
+\
+a\b
+ab/A
+build/]/a\b
+x?/aB
+--- expect
+### flat-103
+--- .gitignore
+\/[a/[[:upper:]]
+/[ab]
+--- tree
+!
+!a
+#a/b/#a
+-
+A/aB
+B/^/!a
+a
+a-b/!/x.c/[ab]
+aB/]
+a\b/[ab]
+a\b/k.o
+build
+--- expect
+I a ⇐ .gitignore:2:/[ab]
+### flat-104
+--- .gitignore
+!\?/?*/\?/
+!A/^
+--- tree
+ a/x.c/!
+-/ba
+A/-/c/x.c
+^/aB
+a /#/#a
+a\b/x.C/[ab]/a\b
+ba/AB/ba/AB
+c/x.C/a/b
+--- expect
+### flat-105
+--- .gitignore
+**/[a
+--- tree
+*/*
+.c
+\/*/ab/\
+^/!
+aB/ab/^/[ab]
+a\b/^/~/B
+b/k.o/[ab]/!a
+ba/a/x.C
+x.c/#a/]
+x.c/AB/ba
+--- expect
+### flat-106
+--- .gitignore
+A/[^a]/
+src
+[!a]/b
+--- tree
+#
+-/ba/~
+c
+x.C/src/[ab]
+x?/A
+--- expect
+I x.C/src/ ⇐ .gitignore:2:src
+I x.C/src/[ab] ⇐ .gitignore:2:src
+### flat-107
+--- .gitignore
+!x.?
+!\[/x.?
+?
+--- tree
+*/#a
+-
+.x/x.c/-/AB
+]/-
+a\b/x.C/build/]
+ba/!a/#a
+k.o/src
+src/.x/a\b/x.c
+src/x.C
+x.c/!/c
+--- expect
+I */ ⇐ .gitignore:3:?
+I */#a ⇐ .gitignore:3:?
+I - ⇐ .gitignore:3:?
+! .x/x.c/ ⇐ .gitignore:1:!x.?
+I .x/x.c/-/ ⇐ .gitignore:3:?
+I .x/x.c/-/AB ⇐ .gitignore:3:?
+I ]/ ⇐ .gitignore:3:?
+I ]/- ⇐ .gitignore:3:?
+! a\b/x.C/ ⇐ .gitignore:1:!x.?
+I a\b/x.C/build/] ⇐ .gitignore:3:?
+! src/.x/a\b/x.c ⇐ .gitignore:1:!x.?
+! src/x.C ⇐ .gitignore:1:!x.?
+! x.c/ ⇐ .gitignore:1:!x.?
+I x.c/!/ ⇐ .gitignore:3:?
+I x.c/!/c ⇐ .gitignore:3:?
+### flat-108
+--- .gitignore
+[[:alpha:]]
+*/ab/a
+/
+--- tree
+!a/*/x.C/a
+]/aB
+a /.c/src
+c/*/#a
+--- expect
+I !a/*/x.C/a ⇐ .gitignore:1:[[:alpha:]]
+I c/ ⇐ .gitignore:1:[[:alpha:]]
+I c/*/ ⇐ .gitignore:1:[[:alpha:]]
+I c/*/#a ⇐ .gitignore:1:[[:alpha:]]
+### flat-109
+--- .gitignore
+!a.o/a/
+a.o/**
+k.o
+--- tree
+#
+A/!
+]/a/aB/^
+b/.x/ba/*
+k.o
+src/ a
+x.c/a.o/aB
+x.c/ba
+--- expect
+I k.o ⇐ .gitignore:3:k.o
+### flat-110
+--- .gitignore
+src/a**/[!]]
+a-b
+--- tree
+!a/#a
+!a/a-b/src
+]
+a.o/src/!/!a
+a/ a/#a/a.o
+b/AB
+b/\/AB/#a
+build
+x.C
+--- expect
+I !a/a-b/ ⇐ .gitignore:2:a-b
+I !a/a-b/src ⇐ .gitignore:2:a-b
+### flat-111
+--- .gitignore
+**/*.o/
+![*]/]/
+--- tree
+#a/[ab]
+*
+[ab]/-
+]/\
+^/]
+a/ a
+a/x?/k.o/k.o
+src
+x.c/k.o/-
+~/#
+--- expect
+I a/x?/k.o/ ⇐ .gitignore:1:**/*.o/
+I a/x?/k.o/k.o ⇐ .gitignore:1:**/*.o/
+I x.c/k.o/ ⇐ .gitignore:1:**/*.o/
+I x.c/k.o/- ⇐ .gitignore:1:**/*.o/
+### flat-112
+--- .gitignore
+![A]/[a-]
+\\/.x
+AB
+--- tree
+.x
+AB
+\
+src
+x.C/~/\/ a
+--- expect
+I AB ⇐ .gitignore:3:AB
+### flat-113
+--- .gitignore
+[[:punct:]]/x.c
+c/a⟨20⟩
+!/a\b/[[:alpha:]]
+b/[a-]
+--- tree
+*/a /]
+-/x.c/a\b
+.x/a⟨20⟩
+[ab]/.x
+]/k.o/ab
+a\b/ab
+x.c/src/aB
+--- expect
+I -/x.c/ ⇐ .gitignore:1:[[:punct:]]/x.c
+I -/x.c/a\b ⇐ .gitignore:1:[[:punct:]]/x.c
+### flat-114
+--- .gitignore
+!/A/**\
+\[/.x
+!/[a-c]
+.x/
+--- tree
+!
+#
+-/x.c/~
+]/a-b/.x
+aB/#a
+a\b/x?
+k.o/k.o/a⟨20⟩
+src/*/AB
+src/x.C
+~
+--- expect
+### flat-115
+--- .gitignore
+/x.c/a**/^/
+/a-b/#/a**/
+/ab
+--- tree
+^
+a-b
+a\b
+b/#
+src/x.c/*/a.o
+--- expect
+### flat-116
+--- .gitignore
+*/\
+build/[[:space:]]
+--- tree
+*/AB/a\b/!a
+.c
+.x
+A/[ab]/!
+\
+^/!a/a-b/~
+a /a/ab/B
+aB/B
+src
+~/a⟨20⟩
+--- expect
+### flat-117
+--- .gitignore
+*?
+a**b/.x/ab
+!/**b/ab
+!a/[]a]/!a
+--- tree
+ a/!a
+!/c
+#
+.x/ab
+[ab]
+a\b/ab/#/x.c
+c/a\b/x.c
+x?/a.o/a\b
+--- expect
+I  a/ ⇐ .gitignore:1:*?
+I  a/!a ⇐ .gitignore:1:*?
+I !/ ⇐ .gitignore:1:*?
+I !/c ⇐ .gitignore:1:*?
+I # ⇐ .gitignore:1:*?
+I .gitignore ⇐ .gitignore:1:*?
+I .x/ ⇐ .gitignore:1:*?
+I .x/ab ⇐ .gitignore:1:*?
+I [ab] ⇐ .gitignore:1:*?
+I a\b/ ⇐ .gitignore:1:*?
+I a\b/ab/ ⇐ .gitignore:1:*?
+I a\b/ab/#/ ⇐ .gitignore:1:*?
+I a\b/ab/#/x.c ⇐ .gitignore:1:*?
+I c/ ⇐ .gitignore:1:*?
+I c/a\b/ ⇐ .gitignore:1:*?
+I c/a\b/x.c ⇐ .gitignore:1:*?
+I x?/ ⇐ .gitignore:1:*?
+I x?/a.o/ ⇐ .gitignore:1:*?
+I x?/a.o/a\b ⇐ .gitignore:1:*?
+### flat-118
+--- .gitignore
+build
+/.c/a**/.c
+**b/**
+[[:space:]]
+--- tree
+#/~/a\b
+a\b/.c/A/c
+ab/#/B/a-b
+ba/ a/ a
+k.o/ a
+k.o/[ab]/#/a⟨20⟩
+--- expect
+I a\b/.c/ ⇐ .gitignore:3:**b/**
+I a\b/.c/A/ ⇐ .gitignore:3:**b/**
+I a\b/.c/A/c ⇐ .gitignore:3:**b/**
+I ab/#/ ⇐ .gitignore:3:**b/**
+I ab/#/B/ ⇐ .gitignore:3:**b/**
+I ab/#/B/a-b ⇐ .gitignore:3:**b/**
+### flat-119
+--- .gitignore
+[[:space:]]/\?/x.?
+--- tree
+ a/b/a\b
+!a/^
+A/build
+a⟨20⟩
+aB/\
+aB/^/x.C/-
+k.o
+src/x.C
+~
+--- expect
+### flat-120
+--- .gitignore
+[a\-c]
+a-b/
+!/!a/**
+--- tree
+ a/.c/A/k.o
+ a/a-b
+ a/c/^/[ab]
+#a/.x/\
+-/x.C/src
+A
+]/a-b
+a /A
+a-b
+ab
+ba/\/.x
+ba/x?/-/ba
+--- expect
+I  a/c/ ⇐ .gitignore:1:[a\-c]
+I  a/c/^/ ⇐ .gitignore:1:[a\-c]
+I  a/c/^/[ab] ⇐ .gitignore:1:[a\-c]
+I -/ ⇐ .gitignore:1:[a\-c]
+I -/x.C/ ⇐ .gitignore:1:[a\-c]
+I -/x.C/src ⇐ .gitignore:1:[a\-c]
+I ba/x?/-/ ⇐ .gitignore:1:[a\-c]
+I ba/x?/-/ba ⇐ .gitignore:1:[a\-c]
+### flat-121
+--- .gitignore
+/~/
+!**b/A/[[:alpha:]]/
+--- tree
+#a/]
+.c/]/x.c
+.x/B
+A
+]/aB
+ba/b
+k.o
+x.C/!/a\b/x?
+~/#/\/aB
+--- expect
+I ~/ ⇐ .gitignore:1:/~/
+I ~/#/ ⇐ .gitignore:1:/~/
+I ~/#/\/ ⇐ .gitignore:1:/~/
+I ~/#/\/aB ⇐ .gitignore:1:/~/
+### flat-122
+--- .gitignore
+**b/a*
+/[^a]/
+--- tree
+!/a\b
+#a
+[ab]/a
+[ab]/~
+\/B/a.o
+]
+a\b/#a
+c/a/src/a
+--- expect
+I !/ ⇐ .gitignore:2:/[^a]/
+I !/a\b ⇐ .gitignore:2:/[^a]/
+I \/ ⇐ .gitignore:2:/[^a]/
+I \/B/ ⇐ .gitignore:2:/[^a]/
+I \/B/a.o ⇐ .gitignore:2:/[^a]/
+I c/ ⇐ .gitignore:2:/[^a]/
+I c/a/ ⇐ .gitignore:2:/[^a]/
+I c/a/src/ ⇐ .gitignore:2:/[^a]/
+I c/a/src/a ⇐ .gitignore:2:/[^a]/
+### flat-123
+--- .gitignore
+ab/[^a]
+ build/-
+#[!a]/\?
+--- tree
+!a/-/k.o/x.C
+#a/*/A
+]
+^/a-b
+a-b/b/c/!a
+ab
+b/src
+ba/#a
+c/build/ba/ab
+k.o/x?
+--- expect
+### flat-124
+--- .gitignore
+!\?
+!/ a
+ [!]]
+--- tree
+ a/a-b/ab
+!a
+#a/x.C/k.o
+-/x?
+.c/a\b/.x/ab
+A
+[ab]/a.o
+k.o/[ab]
+x.C/#
+x?/x.C
+--- expect
+I  a/ ⇐ .gitignore:3: [!]]
+I  a/a-b/ ⇐ .gitignore:3: [!]]
+I  a/a-b/ab ⇐ .gitignore:3: [!]]
+### flat-125
+--- .gitignore
+src/[--a]
+!*A*/[a/[a
+--- tree
+!/-/x.c
+!a/B
+A
+a /a/a /[ab]
+a.o/x.C
+--- expect
+### flat-126
+--- .gitignore
+ !c
+--- tree
+ a
+]/src
+b
+build/*
+--- expect
+### flat-127
+--- .gitignore
+!a**b/[[:lower:]]/\\
+[ab]
+--- tree
+!/#a/aB
+!a
+.c/~
+A/a\b
+\/x.C/^
+]
+a.o
+ba/.c
+~
+--- expect
+### flat-128
+--- .gitignore
+![[:]/*b/?*
+[*]/[!]]/[[:punct:]]
+--- tree
+A/~/b/build
+B/src/[ab]
+]/\/a/.c
+a.o/src
+aB/k.o/-/#a
+--- expect
+### flat-129
+--- .gitignore
+!*A*
+!/x.C/x.C/
+/]/\
+--- tree
+#a/ab
+.c/x.c/src/ a
+AB/]/a
+B
+\
+x.C
+--- expect
+! AB/ ⇐ .gitignore:1:!*A*
+### flat-130
+--- .gitignore
+**/AB/ \⟨20⟩
+!
+**/[ab]/[ab]/ a
+--- tree
+#a/[ab]/AB/!
+.c/build
+.x/ a
+aB/ba
+src/B/src
+src/~/x.C/ab
+--- expect
+### flat-131
+--- .gitignore
+**//[*]/AB
+/a-b
+c/x.c/a
+--- tree
+AB/ba
+[ab]/a-b/a
+ba
+c
+k.o
+x.c
+--- expect
+### flat-132
+--- .gitignore
+\
+**/B
+!*
+!-⟨20⟩
+\\/B/
+--- tree
+#a/x.c/A/A
+-/a
+.x/x?
+B/ba
+\/x.C/A
+^
+a/a
+c/ba/*/a
+x.C/[ab]/\
+~/c
+--- expect
+! #a/ ⇐ .gitignore:3:!*
+! #a/x.c/ ⇐ .gitignore:3:!*
+! #a/x.c/A/ ⇐ .gitignore:3:!*
+! #a/x.c/A/A ⇐ .gitignore:3:!*
+! -/ ⇐ .gitignore:4:!-
+! -/a ⇐ .gitignore:3:!*
+! .gitignore ⇐ .gitignore:3:!*
+! .x/ ⇐ .gitignore:3:!*
+! .x/x? ⇐ .gitignore:3:!*
+! B/ ⇐ .gitignore:3:!*
+! B/ba ⇐ .gitignore:3:!*
+! \/ ⇐ .gitignore:3:!*
+! \/x.C/ ⇐ .gitignore:3:!*
+! \/x.C/A ⇐ .gitignore:3:!*
+! ^ ⇐ .gitignore:3:!*
+! a/ ⇐ .gitignore:3:!*
+! a/a ⇐ .gitignore:3:!*
+! c/ ⇐ .gitignore:3:!*
+! c/ba/ ⇐ .gitignore:3:!*
+! c/ba/*/ ⇐ .gitignore:3:!*
+! c/ba/*/a ⇐ .gitignore:3:!*
+! x.C/ ⇐ .gitignore:3:!*
+! x.C/[ab]/ ⇐ .gitignore:3:!*
+! x.C/[ab]/\ ⇐ .gitignore:3:!*
+! ~/ ⇐ .gitignore:3:!*
+! ~/c ⇐ .gitignore:3:!*
+### flat-133
+--- .gitignore
+!**/[^a]
+!*.C/c
+!k.o/!a/[\]]
+--- tree
+!a
+.x/a
+a\b/a/B/c
+k.o
+--- expect
+! a\b/a/B/ ⇐ .gitignore:1:!**/[^a]
+! a\b/a/B/c ⇐ .gitignore:1:!**/[^a]
+### flat-134
+--- .gitignore
+
+ab/ a
+**/***/**
+--- tree
+!a
+*
+.c/!a/.x/a⟨20⟩
+[ab]
+^
+c/#a/ a
+k.o/A
+x.c/ a/ a
+x?
+--- expect
+I !a ⇐ .gitignore:3:**/***/**
+I * ⇐ .gitignore:3:**/***/**
+I .c/ ⇐ .gitignore:3:**/***/**
+I .c/!a/ ⇐ .gitignore:3:**/***/**
+I .c/!a/.x/ ⇐ .gitignore:3:**/***/**
+I .c/!a/.x/a⟨20⟩ ⇐ .gitignore:3:**/***/**
+I .gitignore ⇐ .gitignore:3:**/***/**
+I [ab] ⇐ .gitignore:3:**/***/**
+I ^ ⇐ .gitignore:3:**/***/**
+I c/ ⇐ .gitignore:3:**/***/**
+I c/#a/ ⇐ .gitignore:3:**/***/**
+I c/#a/ a ⇐ .gitignore:3:**/***/**
+I k.o/ ⇐ .gitignore:3:**/***/**
+I k.o/A ⇐ .gitignore:3:**/***/**
+I x.c/ ⇐ .gitignore:3:**/***/**
+I x.c/ a/ ⇐ .gitignore:3:**/***/**
+I x.c/ a/ a ⇐ .gitignore:3:**/***/**
+I x? ⇐ .gitignore:3:**/***/**
+### flat-135
+--- .gitignore
+/x.?
+!!a/ab
+!***/\[/**b
+--- tree
+!a/a/build
+*/k.o/x.C
+A/B
+B/a\b
+\/a.o
+]
+^/x.c/a\b/a\b
+a /a\b/ab/src
+--- expect
+### flat-136
+--- .gitignore
+\
+-/x.c/?*/
+!/x.?/
+--- tree
+!/~
+#a/a.o/-/B
+B/-
+^/A/src/ba
+a /#a/ba/^
+a/x.C
+src/#a
+x.c/*
+~/\
+--- expect
+! x.c/ ⇐ .gitignore:3:!/x.?/
+### flat-137
+--- .gitignore
+.x/#/\\/
+--- tree
+!a/a
+#a/.x/[ab]
+^/ a/!a
+b/!/ba/\
+src/#/a/a\b
+x?/ba
+~/build
+--- expect
+### flat-138
+--- .gitignore
+/#a
+--- tree
+-/~/ a
+A
+a-b/[ab]/#a/\
+a-b/aB/-/x.C
+ab/c
+src/]/build/a.o
+x.C/#a
+--- expect
+### flat-139
+--- .gitignore
+ [[:space:]]/!/!
+x.C/[[:alpha:]
+A/b/[A]
+!**//[[:punct:]]/a**
+--- tree
+!/#/B
+!/x.C/!a
+-/a.o/[ab]/a⟨20⟩
+A/a.o
+AB
+[ab]
+a⟨20⟩
+k.o/B/!
+x?/#a
+--- expect
+### flat-140
+--- .gitignore
+!A/a*
+--- tree
+A/x?
+AB/!a
+aB/a\b/\
+ab
+k.o
+x?/-
+--- expect
+### flat-141
+--- .gitignore
+![[:space:]]/⟨20⟩⟨20⟩
+c
+[a-]/
+--- tree
+AB/a⟨20⟩
+B/[ab]
+\/!
+a /\
+a\b
+c/.x/build/a\b
+x?/B
+~/ba/ a
+--- expect
+I c/ ⇐ .gitignore:2:c
+I c/.x/ ⇐ .gitignore:2:c
+I c/.x/build/ ⇐ .gitignore:2:c
+I c/.x/build/a\b ⇐ .gitignore:2:c
+### flat-142
+--- .gitignore
+\![]a]
+!
+!a/
+--- tree
+!a
+*/ba/!
+-/A/ a
+a /#/!a/!
+a /AB/~
+a.o
+a\b/a.o
+--- expect
+I !a ⇐ .gitignore:1:\![]a]
+I a /#/!a/ ⇐ .gitignore:1:\![]a]
+I a /#/!a/! ⇐ .gitignore:1:\![]a]
+### flat-143
+--- .gitignore
+/\
+x.c
+--- tree
+-/ a
+\
+a\b/B
+ab/x.c/AB
+x.c/aB
+--- expect
+I ab/x.c/ ⇐ .gitignore:2:x.c
+I ab/x.c/AB ⇐ .gitignore:2:x.c
+I x.c/ ⇐ .gitignore:2:x.c
+I x.c/aB ⇐ .gitignore:2:x.c
+### flat-144
+--- .gitignore
+!src
+a\⟨20⟩
+**/.x/a.o
+--- tree
+!a/\/x?/^
+-
+.x/a-b
+A
+]
+^
+a /ba/a
+aB/x.c
+b/.c
+src/a.o
+x?
+--- expect
+I a / ⇐ .gitignore:2:a\⟨20⟩
+I a /ba/ ⇐ .gitignore:2:a\⟨20⟩
+I a /ba/a ⇐ .gitignore:2:a\⟨20⟩
+! src/ ⇐ .gitignore:1:!src
+### flat-145
+--- .gitignore
+!**/\A
+*
+!/[[:punct:]]/[a
+k.o/[a\-c]/#a\
+--- tree
+!a/a /A/#
+!a/aB/B/.x
+*
+A/\
+a.o/]/src
+--- expect
+I !a/ ⇐ .gitignore:2:*
+I !a/a / ⇐ .gitignore:2:*
+I !a/a /A/ ⇐ .gitignore:2:*
+I !a/a /A/# ⇐ .gitignore:2:*
+I !a/aB/ ⇐ .gitignore:2:*
+I !a/aB/B/ ⇐ .gitignore:2:*
+I !a/aB/B/.x ⇐ .gitignore:2:*
+I * ⇐ .gitignore:2:*
+I .gitignore ⇐ .gitignore:2:*
+I A/ ⇐ .gitignore:2:*
+I A/\ ⇐ .gitignore:2:*
+I a.o/ ⇐ .gitignore:2:*
+I a.o/]/ ⇐ .gitignore:2:*
+I a.o/]/src ⇐ .gitignore:2:*
+### flat-146
+--- .gitignore
+ a/*.C/
+\!b
+--- tree
+-/a.o/aB
+.c/\/^/a⟨20⟩
+.x/a\b
+x.c
+x?/[ab]/^
+~/B/!a/ a
+~/x.C/c
+--- expect
+### flat-147
+--- .gitignore
+/?*/ab/\[/⟨20⟩⟨20⟩
+!/[^a]/[\]]/[[:lower:]]/
+--- tree
+ a/b
+[ab]
+x.C/-/\/.x
+~
+--- expect
+### flat-148
+--- .gitignore
+!**//a\b/
+\![]a]
+A/B/[[:upper:]]/
+--- tree
+#/ba/^
+.c/.x/^/.x
+.x
+A
+B/ba
+a⟨20⟩
+a/B
+a/~
+a\b/]
+b/k.o
+x?/]/k.o/.x
+--- expect
+### flat-149
+--- .gitignore
+#a/**b
+a⟨20⟩
+\![ab]
+--- tree
+#/.c/.x/ba
+#a/!a
+*
+[ab]/aB
+[ab]/c/A/c
+\/~
+a\b/ a/.c/c
+build/!a/.c/ab
+k.o
+--- expect
+I #a/!a ⇐ .gitignore:3:\![ab]
+I build/!a/ ⇐ .gitignore:3:\![ab]
+I build/!a/.c/ ⇐ .gitignore:3:\![ab]
+I build/!a/.c/ab ⇐ .gitignore:3:\![ab]
+### flat-150
+--- .gitignore
+!/^
+!/*A*\⟨20⟩
+--- tree
+B/#/]/^
+B/src/#a
+[ab]
+]/a.o/x.C/x.c
+a.o/!
+a\b/!/AB
+a\b/AB/ba/a.o
+ab/x.c
+b/build
+c
+--- expect
+### flat-151
+--- .gitignore
+?/⟨09⟩
+!*.o⟨20⟩
+a-b/
+*A*/[a-]/**
+--- tree
+!a/[ab]
+#/.x
+*/-/a-b/a⟨20⟩
+-/ a
+AB
+^/b/b
+a-b
+a/a-b
+aB
+c
+x?
+~
+--- expect
+I */-/a-b/ ⇐ .gitignore:3:a-b/
+I */-/a-b/a⟨20⟩ ⇐ .gitignore:3:a-b/
+### flat-152
+--- .gitignore
+!*/a*/
+ /\A/
+ab//**
+[a-]/
+--- tree
+!a/.x/a\b
+!a/.x/k.o
+#a
+.c/x.C/a-b/k.o
+B/build
+]/]
+ab
+x.C/!a/ a
+--- expect
+### flat-153
+--- .gitignore
+a**b⟨20⟩
+\ba/
+/a /-/[ab]
+--- tree
+-/ab/^/A
+.x/[ab]
+AB
+ba/x.c/AB/a.o
+--- expect
+I -/ab/ ⇐ .gitignore:1:a**b
+I -/ab/^/ ⇐ .gitignore:1:a**b
+I -/ab/^/A ⇐ .gitignore:1:a**b
+I ba/ ⇐ .gitignore:2:\ba/
+I ba/x.c/ ⇐ .gitignore:2:\ba/
+I ba/x.c/AB/ ⇐ .gitignore:2:\ba/
+I ba/x.c/AB/a.o ⇐ .gitignore:2:\ba/
+### flat-154
+--- .gitignore
+**/#a
+**
+!**/ab
+--- tree
+!a/]/ a
+#/a-b/k.o
+#a
+*
+-/!a
+.x/-/A
+A/k.o/x.C
+AB
+[ab]/src
+a⟨20⟩
+c/k.o/B/a\b
+k.o/[ab]/ab
+--- expect
+I !a/ ⇐ .gitignore:2:**
+I !a/]/ ⇐ .gitignore:2:**
+I !a/]/ a ⇐ .gitignore:2:**
+I #/ ⇐ .gitignore:2:**
+I #/a-b/ ⇐ .gitignore:2:**
+I #/a-b/k.o ⇐ .gitignore:2:**
+I #a ⇐ .gitignore:2:**
+I * ⇐ .gitignore:2:**
+I -/ ⇐ .gitignore:2:**
+I -/!a ⇐ .gitignore:2:**
+I .gitignore ⇐ .gitignore:2:**
+I .x/ ⇐ .gitignore:2:**
+I .x/-/ ⇐ .gitignore:2:**
+I .x/-/A ⇐ .gitignore:2:**
+I A/ ⇐ .gitignore:2:**
+I A/k.o/ ⇐ .gitignore:2:**
+I A/k.o/x.C ⇐ .gitignore:2:**
+I AB ⇐ .gitignore:2:**
+I [ab]/ ⇐ .gitignore:2:**
+I [ab]/src ⇐ .gitignore:2:**
+I a⟨20⟩ ⇐ .gitignore:2:**
+I c/ ⇐ .gitignore:2:**
+I c/k.o/ ⇐ .gitignore:2:**
+I c/k.o/B/ ⇐ .gitignore:2:**
+I c/k.o/B/a\b ⇐ .gitignore:2:**
+I k.o/ ⇐ .gitignore:2:**
+I k.o/[ab]/ ⇐ .gitignore:2:**
+I k.o/[ab]/ab ⇐ .gitignore:2:**
+### flat-155
+--- .gitignore
+/ a/**
+--- tree
+ a/build
+!/ab/*
+]/.c
+b
+build/ab
+--- expect
+I  a/build ⇐ .gitignore:1:/ a/**
+### flat-156
+--- .gitignore
+k.o/**b
+![[:bogus:]]
+/[[:]/[[:lower:]]
+**//*
+--- tree
+ a/]/#
+#a/x.C
+.x
+B/#/ a
+ab/x.c/src/\
+ba
+--- expect
+### flat-157
+--- .gitignore
+\a**b/
+ a/.c/.c/
+?
+[*]
+--- tree
+ a/ a
+#a
+A/#a/!
+\
+]/.c/a\b
+ba/*/-
+build
+--- expect
+I A/ ⇐ .gitignore:3:?
+I A/#a/ ⇐ .gitignore:3:?
+I A/#a/! ⇐ .gitignore:3:?
+I \ ⇐ .gitignore:3:?
+I ]/ ⇐ .gitignore:3:?
+I ]/.c/ ⇐ .gitignore:3:?
+I ]/.c/a\b ⇐ .gitignore:3:?
+I ba/*/ ⇐ .gitignore:4:[*]
+I ba/*/- ⇐ .gitignore:4:[*]
+### flat-158
+--- .gitignore
+**/x.?/
+--- tree
+!/\/.x
+a.o/x.c/build/AB
+aB/aB/x.C/A
+ab/~/a\b
+c/ba
+src/c
+x?
+~
+--- expect
+I a.o/x.c/ ⇐ .gitignore:1:**/x.?/
+I a.o/x.c/build/ ⇐ .gitignore:1:**/x.?/
+I a.o/x.c/build/AB ⇐ .gitignore:1:**/x.?/
+I aB/aB/x.C/ ⇐ .gitignore:1:**/x.?/
+I aB/aB/x.C/A ⇐ .gitignore:1:**/x.?/
+### flat-159
+--- .gitignore
+/a**b/
+--- tree
+*/a\b/^/.c
+.c/x.c
+AB
+B/build/\/x?
+^
+a-b
+a.o/A/a.o
+src/x.c
+x.C/.c
+x?
+--- expect
+### flat-160
+--- .gitignore
+#a
+#!B/\a
+src
+--- tree
+!a
+#a/[ab]/AB/B
+#a/src
+a.o/#
+src/\
+x.C/\/c/!a
+--- expect
+I #a/src ⇐ .gitignore:3:src
+I src/ ⇐ .gitignore:3:src
+I src/\ ⇐ .gitignore:3:src
+### flat-161
+--- .gitignore
+!ab/[!]]/
+\A
+--- tree
+ a
+#a
+*
+.c
+a /ab
+ab/~/B/#a
+b/a⟨20⟩
+b/a-b/-/x.c
+ba
+src/ab
+x.C
+--- expect
+! ab/~/ ⇐ .gitignore:1:!ab/[!]]/
+### flat-162
+--- .gitignore
+!a /#a
+!/.c/x.c
+--- tree
+ a/]
+!
+.c
+A
+a.o
+a\b/B
+a\b/a /#a
+c
+x.C/a-b
+x.c/x.C
+x?/a.o/a.o/.c
+--- expect
+### flat-163
+--- .gitignore
+\**/[a-c]/a /
+!/**b/[!a]/x.C
+**b
+--- tree
+#a/k.o
+^/!
+a\b/x.C/a.o
+b/x.C
+x.c/.x
+x?/a
+--- expect
+I a\b/ ⇐ .gitignore:3:**b
+I a\b/x.C/ ⇐ .gitignore:3:**b
+I a\b/x.C/a.o ⇐ .gitignore:3:**b
+I b/ ⇐ .gitignore:3:**b
+I b/x.C ⇐ .gitignore:3:**b
+### flat-164
+--- .gitignore
+\
+*?
+/x?
+--- tree
+#a
+-/ba/a /a-b
+AB/[ab]/ a
+\/k.o/x.C
+a/k.o
+a\b/build
+ba/-/b/a.o
+c
+src/.x
+x?/.c
+--- expect
+I #a ⇐ .gitignore:2:*?
+I -/ ⇐ .gitignore:2:*?
+I -/ba/ ⇐ .gitignore:2:*?
+I -/ba/a / ⇐ .gitignore:2:*?
+I -/ba/a /a-b ⇐ .gitignore:2:*?
+I .gitignore ⇐ .gitignore:2:*?
+I AB/ ⇐ .gitignore:2:*?
+I AB/[ab]/ ⇐ .gitignore:2:*?
+I AB/[ab]/ a ⇐ .gitignore:2:*?
+I \/ ⇐ .gitignore:2:*?
+I \/k.o/ ⇐ .gitignore:2:*?
+I \/k.o/x.C ⇐ .gitignore:2:*?
+I a/ ⇐ .gitignore:2:*?
+I a/k.o ⇐ .gitignore:2:*?
+I a\b/ ⇐ .gitignore:2:*?
+I a\b/build ⇐ .gitignore:2:*?
+I ba/ ⇐ .gitignore:2:*?
+I ba/-/ ⇐ .gitignore:2:*?
+I ba/-/b/ ⇐ .gitignore:2:*?
+I ba/-/b/a.o ⇐ .gitignore:2:*?
+I c ⇐ .gitignore:2:*?
+I src/ ⇐ .gitignore:2:*?
+I src/.x ⇐ .gitignore:2:*?
+I x?/ ⇐ .gitignore:3:/x?
+I x?/.c ⇐ .gitignore:3:/x?
+### flat-165
+--- .gitignore
+aB/ab/**
+--- tree
+ a/a.o/a-b/aB
+#a
+\/AB
+a-b
+x?/x?
+--- expect
+### flat-166
+--- .gitignore
+A/
+build/[[:alpha:]]/
+--- tree
+*/*
+A
+]/a\b
+ab
+b/a-b
+ba/.x
+build/k.o/c/ab
+x.C/\
+~/-
+--- expect
+### flat-167
+--- .gitignore
+!\a
+ a/x.C
+ba/[[:bogus:]]/\⟨20⟩
+*b
+--- tree
+ a/-/!/x.C
+!a/A/^
+[ab]/.x/ba/.c
+a-b/a-b/~/ a
+a/\
+a/]
+aB/c
+c/]/a⟨20⟩
+--- expect
+! a/ ⇐ .gitignore:1:!\a
+I a-b/ ⇐ .gitignore:4:*b
+I a-b/a-b/ ⇐ .gitignore:4:*b
+I a-b/a-b/~/ ⇐ .gitignore:4:*b
+I a-b/a-b/~/ a ⇐ .gitignore:4:*b
+### flat-168
+--- .gitignore
+ /[[:]
+[]a]/**
+**/b/aB
+--- tree
+AB
+^/.x/ab/^
+a.o/A/a\b/build
+aB
+--- expect
+### flat-169
+--- .gitignore
+k.o/
+--- tree
+ a
+!a/a\b
+]/a-b/^
+a\b
+x?/^
+--- expect
+### flat-170
+--- .gitignore
+/b
+A/B
+!!a/c/
+[ab]/[ab]
+--- tree
+#/.c
+#a/B/A/]
+B/x.c/#a/a⟨20⟩
+a
+a⟨20⟩
+a-b/]/b
+a-b/x.C
+a.o/!a/\/*
+ba/#
+build/#
+c
+x.c/#a/src/ba
+--- expect
+### flat-171
+--- .gitignore
+!*.o/***/b
+!/a/x.?
+.c/[]a]/#a
+\\/a\⟨20⟩
+--- tree
+#a
+B/k.o
+]/a⟨20⟩
+a/AB
+aB/.x
+build
+x.C
+--- expect
+### flat-172
+--- .gitignore
+#a/!a
+![*]/
+[[:alpha:]]/*b
+**
+--- tree
+!a/ab/A
+*
+-/c/B/!
+\/a-b
+]/b
+a.o/]/b/ab
+a.o/ab
+a\b/b/\
+c
+x?/^
+--- expect
+I !a/ ⇐ .gitignore:4:**
+I !a/ab/ ⇐ .gitignore:4:**
+I !a/ab/A ⇐ .gitignore:4:**
+I * ⇐ .gitignore:4:**
+I -/ ⇐ .gitignore:4:**
+I -/c/ ⇐ .gitignore:4:**
+I -/c/B/ ⇐ .gitignore:4:**
+I -/c/B/! ⇐ .gitignore:4:**
+I .gitignore ⇐ .gitignore:4:**
+I \/ ⇐ .gitignore:4:**
+I \/a-b ⇐ .gitignore:4:**
+I ]/ ⇐ .gitignore:4:**
+I ]/b ⇐ .gitignore:4:**
+I a.o/ ⇐ .gitignore:4:**
+I a.o/]/ ⇐ .gitignore:4:**
+I a.o/]/b/ ⇐ .gitignore:4:**
+I a.o/]/b/ab ⇐ .gitignore:4:**
+I a.o/ab ⇐ .gitignore:4:**
+I a\b/ ⇐ .gitignore:4:**
+I a\b/b/ ⇐ .gitignore:4:**
+I a\b/b/\ ⇐ .gitignore:4:**
+I c ⇐ .gitignore:4:**
+I x?/ ⇐ .gitignore:4:**
+I x?/^ ⇐ .gitignore:4:**
+### flat-173
+--- .gitignore
+***/
+--- tree
+#/-/B
+]/a/.x/*
+ba/]
+x.C/aB
+--- expect
+I #/ ⇐ .gitignore:1:***/
+I #/-/ ⇐ .gitignore:1:***/
+I #/-/B ⇐ .gitignore:1:***/
+I ]/ ⇐ .gitignore:1:***/
+I ]/a/ ⇐ .gitignore:1:***/
+I ]/a/.x/ ⇐ .gitignore:1:***/
+I ]/a/.x/* ⇐ .gitignore:1:***/
+I ba/ ⇐ .gitignore:1:***/
+I ba/] ⇐ .gitignore:1:***/
+I x.C/ ⇐ .gitignore:1:***/
+I x.C/aB ⇐ .gitignore:1:***/
+### flat-174
+--- .gitignore
+ A/[\]]/AB/
+*.C/src/
+--- tree
+!/.x/a-b
+#
+-/ab/^/a⟨20⟩
+.c/A
+AB
+\/b
+a-b/!/a⟨20⟩
+a.o/c
+build
+c
+src/x.c
+--- expect
+### flat-175
+--- .gitignore
+src/a\b/^/
+\k.o
+--- tree
+!a/x.c/ba
+]
+a\b/#/.x
+c/a /^/build
+src/x.c
+--- expect
+### flat-176
+--- .gitignore
+!/[a/
+\!\*/*.C/
+[a-]/
+--- tree
+!/!a/.c/AB
+!/B
+#a
+-/k.o
+.c/A/]/build
+.x
+[ab]/!a/.c/ab
+]/\
+ab/a-b
+x?/B/a-b
+--- expect
+I -/ ⇐ .gitignore:3:[a-]/
+I -/k.o ⇐ .gitignore:3:[a-]/
+### flat-177
+--- .gitignore
+/a\ /B/
+!~
+src
+b
+--- tree
+!a/*/\
+#/a /~
+AB
+B/ a
+[ab]/ba/a-b
+ab/x.c
+b/src
+x?/.x/a-b
+~
+--- expect
+! #/a /~ ⇐ .gitignore:2:!~
+I b/ ⇐ .gitignore:4:b
+I b/src ⇐ .gitignore:4:b
+! ~ ⇐ .gitignore:2:!~
+### flat-178
+--- .gitignore
+c/[[:alpha:]]
+!ab
+[[:bogus:]]
+--- tree
+#a/]
+.c/B
+.x
+]/ab
+b/k.o
+c/!a
+--- expect
+! ]/ab ⇐ .gitignore:2:!ab
+### flat-179
+--- .gitignore
+/
+*b
+--- tree
+\/c
+^/ba
+^/build
+a.o/ba
+a\b/\/ab/a
+c/x?/AB
+--- expect
+I a\b/ ⇐ .gitignore:2:*b
+I a\b/\/ ⇐ .gitignore:2:*b
+I a\b/\/ab/ ⇐ .gitignore:2:*b
+I a\b/\/ab/a ⇐ .gitignore:2:*b
+### flat-180
+--- .gitignore
+ab/x?
+!a/[!]]
+!a**b/k.o
+--- tree
+#
+.c
+B/a.o
+a
+a-b/k.o
+ba/~
+build/b/]/*
+x?/build
+--- expect
+! a-b/k.o ⇐ .gitignore:3:!a**b/k.o
+### flat-181
+--- .gitignore
+[a-c]/*A*/[[:alpha:]]//**
+\/
+!build/
+--- tree
+ a/k.o
+ a/x.c/-
+!/A
+!a/\/src/\
+.x/a\b
+a-b
+src/ab/*
+x.c/build
+--- expect
+### flat-182
+--- .gitignore
+\a*
+!*?
+--- tree
+#
+*/*
+[ab]/x?
+\/#a/a\b/aB
+build/c/!/-
+x?
+~/-/]
+--- expect
+! # ⇐ .gitignore:2:!*?
+! */ ⇐ .gitignore:2:!*?
+! */* ⇐ .gitignore:2:!*?
+! .gitignore ⇐ .gitignore:2:!*?
+! [ab]/ ⇐ .gitignore:2:!*?
+! [ab]/x? ⇐ .gitignore:2:!*?
+! \/ ⇐ .gitignore:2:!*?
+! \/#a/ ⇐ .gitignore:2:!*?
+! \/#a/a\b/ ⇐ .gitignore:2:!*?
+! \/#a/a\b/aB ⇐ .gitignore:2:!*?
+! build/ ⇐ .gitignore:2:!*?
+! build/c/ ⇐ .gitignore:2:!*?
+! build/c/!/ ⇐ .gitignore:2:!*?
+! build/c/!/- ⇐ .gitignore:2:!*?
+! x? ⇐ .gitignore:2:!*?
+! ~/ ⇐ .gitignore:2:!*?
+! ~/-/ ⇐ .gitignore:2:!*?
+! ~/-/] ⇐ .gitignore:2:!*?
+### flat-183
+--- .gitignore
+*/
+**// a
+[[:alpha:]/*/c
+k.o
+--- tree
+*/src/a-b
+.c
+A
+AB/x.C
+[ab]/aB
+a-b/-
+aB/x.C
+ab/.x/ a
+c
+src
+x.C
+--- expect
+I */ ⇐ .gitignore:1:*/
+I */src/ ⇐ .gitignore:1:*/
+I */src/a-b ⇐ .gitignore:1:*/
+I AB/ ⇐ .gitignore:1:*/
+I AB/x.C ⇐ .gitignore:1:*/
+I [ab]/ ⇐ .gitignore:1:*/
+I [ab]/aB ⇐ .gitignore:1:*/
+I a-b/ ⇐ .gitignore:1:*/
+I a-b/- ⇐ .gitignore:1:*/
+I aB/ ⇐ .gitignore:1:*/
+I aB/x.C ⇐ .gitignore:1:*/
+I ab/ ⇐ .gitignore:1:*/
+I ab/.x/ ⇐ .gitignore:1:*/
+I ab/.x/ a ⇐ .gitignore:1:*/
+### flat-184
+--- .gitignore
+\\
+/\\
+!/#a
+--- tree
+!a/#a/k.o
+-/src
+B
+aB/x.c
+a\b
+b
+ba/build/.c
+k.o/!a/a.o/B
+src
+x.c/x.c/]
+--- expect
+### flat-185
+--- .gitignore
+![[:space:]]/
+x.?/[]a]/[[:lower:]]/
+!*.o/**/[a\-c]
+!aB/a
+--- tree
+!/build
+.x
+^/*/x.c
+build/a/a /aB
+k.o
+src
+x?/a\b
+--- expect
+### flat-186
+--- .gitignore
+![ab]/[ab]
+--- tree
+#/]/a /a⟨20⟩
+B/b/ba
+ba/c/c
+x.c
+x?/.c/[ab]/k.o
+--- expect
+### flat-187
+--- .gitignore
+!*.o/
+--- tree
+ a
+!a/build
+-/A
+A/x.c/ab
+B/a.o
+a-b/ab
+c/*/ a
+~
+--- expect
+### flat-188
+--- .gitignore
+/a \
+**/.c
+--- tree
+\/a
+\/a⟨20⟩
+^
+a.o/]
+a.o/a-b/#
+src/x.c
+x.C
+x?/~/#/aB
+~
+--- expect
+### flat-189
+--- .gitignore
+! a/]/
+#!/[a\-c]/\a
+!
+![[:space:]]/a\b
+--- tree
+!
+#a/a\b
+.x/ba/^/*
+]/b/a /*
+aB/x.C
+ab/a/ a
+c/[ab]/k.o
+k.o/.c
+src
+x?/c
+--- expect
+### flat-190
+--- .gitignore
+!build
+--- tree
+!a/!a
+.c/k.o/ a
+AB/\/x.c/!a
+B/!/]/a
+\
+a\b/AB/.c
+build/ba/~/*
+c/ a
+c/aB
+x?/^/!
+--- expect
+! build/ ⇐ .gitignore:1:!build
+### flat-191
+--- .gitignore
+\\/x.?/b/**
+\*
+*.c
+#![^a]/src/aB/**
+--- tree
+ a/AB
+ a/b
+!a/\/x.c
+#a/-
+*/a.o/c/x.C
+.c/AB/ab
+AB
+aB/ba/!a
+--- expect
+I !a/\/x.c ⇐ .gitignore:3:*.c
+I */ ⇐ .gitignore:2:\*
+I */a.o/ ⇐ .gitignore:2:\*
+I */a.o/c/ ⇐ .gitignore:2:\*
+I */a.o/c/x.C ⇐ .gitignore:2:\*
+I .c/ ⇐ .gitignore:3:*.c
+I .c/AB/ ⇐ .gitignore:3:*.c
+I .c/AB/ab ⇐ .gitignore:3:*.c
+### flat-192
+--- .gitignore
+\
+\x.?
+--- tree
+!/x.c/c/^
+AB/]
+B
+\/^/#a
+a /.c
+a\b/build/ a/[ab]
+x?
+--- expect
+I !/x.c/ ⇐ .gitignore:2:\x.?
+I !/x.c/c/ ⇐ .gitignore:2:\x.?
+I !/x.c/c/^ ⇐ .gitignore:2:\x.?
+### flat-193
+--- .gitignore
+[A]
+[!]]/#⟨20⟩
+!*.c
+!/[^a]
+--- tree
+ a/]
+!/^
+!/build
+^/#/-/ a
+aB/x.C/build
+ab
+--- expect
+! !/ ⇐ .gitignore:4:!/[^a]
+! ^/ ⇐ .gitignore:4:!/[^a]
+I ^/#/ ⇐ .gitignore:2:[!]]/#
+I ^/#/-/ ⇐ .gitignore:2:[!]]/#
+I ^/#/-/ a ⇐ .gitignore:2:[!]]/#
+### flat-194
+--- .gitignore
+-/k.o
+/!a/[A]/[a
+[[:upper:]]
+--- tree
+.c/k.o/.x
+AB
+B/*
+^
+a.o/b
+ab/b
+b/aB/-/\
+x.C/AB/!a/.c
+x?
+--- expect
+I B/ ⇐ .gitignore:3:[[:upper:]]
+I B/* ⇐ .gitignore:3:[[:upper:]]
+### flat-195
+--- .gitignore
+a/[[:alpha:]/*?
+[^a]/\\
+--- tree
+.c
+B/x?
+a.o
+a/ba
+aB/b
+ab
+x.c/ a
+~/*/[ab]/a⟨20⟩
+~/a.o/c
+~/ba
+--- expect
+### flat-196
+--- .gitignore
+[a/
+!*.c
+\[/[[:bogus:]]
+--- tree
+!a/]
+.x/c
+]
+aB/*/A/-
+--- expect
+### flat-197
+--- .gitignore
+!/x.C/#/
+!/
+--- tree
+#/aB
+build/a/x.C
+k.o/ab
+x.c/src/B
+--- expect
+### flat-198
+--- .gitignore
+.c/a**b⟨09⟩
+/[[:bogus:]]
+**/\A/[[:space:]]
+/
+a**b/*b
+--- tree
+!a/A/a-b/AB
+.c/[ab]/[ab]
+^/[ab]
+a-b
+c
+src
+--- expect
+### flat-199
+--- .gitignore
+*.o
+\*.o
+\!a /a⟨20⟩
+--- tree
+!/x?/AB
+#/a⟨20⟩
+#a
+*
+AB/c
+ab/a\b
+src/\/!a/ab
+x.c/a /src/-
+~/#
+--- expect
+### flat-200
+--- .gitignore
+!\?
+!\/k.o
+!/[[:lower:]]/*.o
+/build/*/*.o
+--- tree
+AB
+[ab]/\
+[ab]/build
+ab
+k.o/.x
+~
+--- expect
+### flat-201
+--- .gitignore
+\**/a*
+!
+#src/a**b/*A*/
+![ab]/\?
+/[[:upper:]]
+--- tree
+-
+AB/x?/a-b/\
+[ab]/\
+]/ a
+--- expect
+### flat-202
+--- .gitignore
+/c/
+--- tree
+ a/ba/*/ab
+#a
+*/k.o/#/c
+A/[ab]/-/A
+AB/src
+B/a⟨20⟩
+a/!a/ab
+x.C/c
+~/ a/*
+--- expect
+### flat-203
+--- .gitignore
+!/ba/[^a]/a //**
+--- tree
+!a/B
+A
+AB/a /ab/aB
+AB/b/]
+a/#a
+a\b/#a
+ba/#/~/*
+x.C/k.o
+x?
+--- expect
+### flat-204
+--- .gitignore
+!!a/[[:]⟨20⟩
+--- tree
+!a/build
+#/A/#
+#a
+AB
+a /!a
+aB/.c
+ab
+ba
+src/x.C/k.o/.c
+x?/#/#/B
+x?/x.c/c/c
+--- expect
+### flat-205
+--- .gitignore
+a-b
+\
+*?/[a\-c]
+/[[:space:]]/.c
+--- tree
+]/ba/AB/~
+a-b
+a.o/x.C/ba
+x?/src
+~/.c
+--- expect
+I a-b ⇐ .gitignore:1:a-b
+### flat-206
+--- .gitignore
+!a/[[:lower:]]/?
+/.c/!a/a⟨20⟩
+--- tree
+.x/.c
+B/a
+]/a\b/ a
+a⟨20⟩
+aB/src
+a\b/B/!
+~/k.o
+--- expect
+### flat-207
+--- .gitignore
+[a-c]
+!/[!a]/~/-
+--- tree
+!a/a\b/!
+*/.x/B
+.c/#a
+AB
+aB/~/-
+ba/#a
+k.o/!a
+k.o/a.o
+src/x.C/-
+--- expect
+### flat-208
+--- .gitignore
+![^a]
+--- tree
+ a
+.c/\/.c/c
+A/build
+a⟨20⟩
+ab
+b/a\b/]
+ba/!
+build/B/ba/x?
+src/x.c
+x?/*
+--- expect
+! .c/\/ ⇐ .gitignore:1:![^a]
+! .c/\/.c/c ⇐ .gitignore:1:![^a]
+! A/ ⇐ .gitignore:1:![^a]
+! b/ ⇐ .gitignore:1:![^a]
+! b/a\b/] ⇐ .gitignore:1:![^a]
+! ba/! ⇐ .gitignore:1:![^a]
+! build/B/ ⇐ .gitignore:1:![^a]
+! x?/* ⇐ .gitignore:1:![^a]
+### flat-209
+--- .gitignore
+a*
+/b/[a\-c]/
+--- tree
+*/a /ab
+a.o
+a\b/x.c/x.C/.x
+x.C/A
+x.C/ab
+x?/-/c
+--- expect
+I */a / ⇐ .gitignore:1:a*
+I */a /ab ⇐ .gitignore:1:a*
+I a.o ⇐ .gitignore:1:a*
+I a\b/ ⇐ .gitignore:1:a*
+I a\b/x.c/ ⇐ .gitignore:1:a*
+I a\b/x.c/x.C/ ⇐ .gitignore:1:a*
+I a\b/x.c/x.C/.x ⇐ .gitignore:1:a*
+I x.C/ab ⇐ .gitignore:1:a*
+### flat-210
+--- .gitignore
+![[:punct:]]
+!~/
+--- tree
+.x
+AB
+^/a
+a⟨20⟩
+a.o/b
+ab
+src/aB
+x?/ab
+~
+--- expect
+! ^/ ⇐ .gitignore:1:![[:punct:]]
+! ~ ⇐ .gitignore:1:![[:punct:]]
+### flat-211
+--- .gitignore
+#!b
+!a\b/
+[[:space:]]/x.?/?⟨09⟩
+ba/x.c\
+--- tree
+!a/ba
+#/[ab]
+A/x.c
+a /[ab]/a\b/a-b
+a-b/[ab]
+b
+--- expect
+### flat-212
+--- .gitignore
+![[:alpha:]]/\A
+/[A-Z]/
+a-b
+--- tree
+ a
+*/x.C/ a/a\b
+^/x.C
+a-b
+a.o/ab
+a/ab
+ab/a.o/\
+b/build
+build
+src
+x.C/.x
+--- expect
+I a-b ⇐ .gitignore:3:a-b
+### flat-213
+--- .gitignore
+![ab]/A/[^a]
+!/[a\-c]/
+--- tree
+!/a.o/\
+AB/ab
+[ab]/a\b/B
+aB
+x.c/\/[ab]/ a
+x?/a-b/ab/[ab]
+x?/k.o
+--- expect
+### flat-214
+--- .gitignore
+[[:lower:]]/a⟨20⟩
+\/[*]
+/?/\[
+--- tree
+.x
+A/.c
+a /!a
+a\b/a⟨20⟩
+src/a.o/B
+x.c/[ab]/-/\
+--- expect
+### flat-215
+--- .gitignore
+!]
+ /[[:upper:]]\⟨20⟩
+!/*A*/*
+--- tree
+-/!
+B
+]/x?/*/AB
+a/.c/-/a.o
+build/ab
+--- expect
+! ]/ ⇐ .gitignore:1:!]
+### flat-216
+--- .gitignore
+c
+[*]
+--- tree
+!a/!/a\b/AB
+A/-
+a⟨20⟩
+ab/*
+c
+x.C/b/a
+x.C/~
+x.c/ab
+--- expect
+I ab/* ⇐ .gitignore:2:[*]
+I c ⇐ .gitignore:1:c
+### flat-217
+--- .gitignore
+[[:]
+![[:]/!/b
+--- tree
+!/x.c/!a
+\/-/ab
+a/!a
+c
+k.o
+x.C/~
+x.c/a-b/src
+--- expect
+### flat-218
+--- .gitignore
+a/b/a**
+\\*
+ a
+--- tree
+!a
+#
+#a
+-/ab/b/.c
+A/aB
+\
+a / a/a\b/AB
+a-b/ab
+b/]/B
+src
+~/a-b/*/a
+--- expect
+I \ ⇐ .gitignore:2:\\*
+I a / a/ ⇐ .gitignore:3: a
+I a / a/a\b/ ⇐ .gitignore:3: a
+I a / a/a\b/AB ⇐ .gitignore:3: a
+### flat-219
+--- .gitignore
+![a
+build
+--- tree
+ a/A
+#a
+AB/c/x.c
+build/~
+x?/!
+x?/a\b/b/b
+~
+--- expect
+I build/ ⇐ .gitignore:2:build
+I build/~ ⇐ .gitignore:2:build
+### flat-220
+--- .gitignore
+\[]a]/!
+!*.o
+/[^a]
+--- tree
+-/!
+]/]
+^/x.c
+a.o/.x
+build
+src/[ab]
+x?/a-b
+~/ab
+--- expect
+I -/ ⇐ .gitignore:3:/[^a]
+I -/! ⇐ .gitignore:3:/[^a]
+I ]/ ⇐ .gitignore:3:/[^a]
+I ]/] ⇐ .gitignore:3:/[^a]
+I ^/ ⇐ .gitignore:3:/[^a]
+I ^/x.c ⇐ .gitignore:3:/[^a]
+! a.o/ ⇐ .gitignore:2:!*.o
+I ~/ ⇐ .gitignore:3:/[^a]
+I ~/ab ⇐ .gitignore:3:/[^a]
+### flat-221
+--- .gitignore
+**b/[[:alpha:]]
+--- tree
+]/a\b/#a
+a-b/!a/!
+ab/a /k.o/^
+ba
+k.o/ba/src
+src/B
+x.C/build
+--- expect
+### flat-222
+--- .gitignore
+!#a
+a/*
+--- tree
+#/a-b/.c/ab
+AB/aB/src
+AB/x?/[ab]
+[ab]/*/b/a
+a /*/\
+a/]
+c/^/]
+--- expect
+I a/] ⇐ .gitignore:2:a/*
+### flat-223
+--- .gitignore
+[[:]/x.C
+--- tree
+#/a.o
+*/#/a-b/x.C
+-/AB
+AB/a\b
+B/b
+[ab]/ a
+ab/#/a-b
+b/ a/ a/c
+ba
+x.c
+--- expect
+### flat-224
+--- .gitignore
+x?
+**//a/\[
+*b
+--- tree
+!a/a/A/*
+*/ a
+A/ab
+]/.x
+a
+a.o/AB
+k.o
+x?/a-b/a\b
+--- expect
+I A/ab ⇐ .gitignore:3:*b
+I x?/ ⇐ .gitignore:1:x?
+I x?/a-b/ ⇐ .gitignore:1:x?
+I x?/a-b/a\b ⇐ .gitignore:1:x?
+### flat-225
+--- .gitignore
+[[:space:]]/\
+
+b
+![[:alpha:]] \⟨20⟩
+--- tree
+.c
+B
+\/aB
+a-b
+b/build
+x.c/]
+--- expect
+I b/ ⇐ .gitignore:3:b
+I b/build ⇐ .gitignore:3:b
+### flat-226
+--- .gitignore
+!/[A-Z]/*?
+/a**b/x.C/.c
+!a\ /aB
+--- tree
+.c
+AB/.c/x.C/aB
+]/[ab]/#a
+a /AB
+aB/c
+build
+c/a.o
+x.C/src
+~
+--- expect
+### flat-227
+--- .gitignore
+#/[ab]
+/
+--- tree
+!a/x.c
+#
+[ab]
+ab
+k.o/.x
+--- expect
+### flat-228
+--- .gitignore
+#/!a/#a/x.C//**
+--- tree
+ a/x.C
+#a
+-/#
+A/.c/A/#a
+[ab]
+]
+a⟨20⟩
+a/]/ab
+a\b/!a/#
+build/b/AB/-
+--- expect
+### flat-229
+--- .gitignore
+[!]]
+#build/[[:bogus:]]
+--- tree
+*
+.c/build
+A/x?
+AB/x.C
+[ab]/x?
+a /AB
+a\b
+ab/a\b
+b/!
+k.o/build
+x.C
+--- expect
+I * ⇐ .gitignore:1:[!]]
+I A/ ⇐ .gitignore:1:[!]]
+I A/x? ⇐ .gitignore:1:[!]]
+I b/ ⇐ .gitignore:1:[!]]
+I b/! ⇐ .gitignore:1:[!]]
+### flat-230
+--- .gitignore
+[*]
+--- tree
+!a/a⟨20⟩
+B/ab
+]
+ab
+build/x?
+k.o/#/x.c/ a
+x.C/A/-/-
+--- expect
+### flat-231
+--- .gitignore
+\a
+[[:alpha:]]
+![ab]/
+--- tree
+AB/ba/\/a\b
+B
+\/.x
+^
+a⟨20⟩
+build/*
+x?
+--- expect
+I B ⇐ .gitignore:2:[[:alpha:]]
+### flat-232
+--- .gitignore
+build/
+*.o/?
+/\/ab/\
+--- tree
+!/!
+.c/.c
+A
+AB/^
+B/\/src
+\/c
+a⟨20⟩
+aB/ba/a /\
+x.C
+x?/!/!/.x
+--- expect
+### flat-233
+--- .gitignore
+\?/[[:lower:]]
+!~/
+\\
+#AB/[[:lower:]]
+--- tree
+!a/#/ab/AB
+.c
+AB
+a-b/!
+a/!/x.C
+ab/AB/ a/#a
+x?/k.o
+~
+--- expect
+### flat-234
+--- .gitignore
+!**
+b/a /
+[a-]/[[:bogus:]]/[[:bogus:]]\⟨20⟩
+c
+--- tree
+!
+.c/*
+.c/[ab]/!
+A
+a /!a
+a\b
+ba
+c
+x.c
+--- expect
+! ! ⇐ .gitignore:1:!**
+! .c/ ⇐ .gitignore:1:!**
+! .c/* ⇐ .gitignore:1:!**
+! .c/[ab]/ ⇐ .gitignore:1:!**
+! .c/[ab]/! ⇐ .gitignore:1:!**
+! .gitignore ⇐ .gitignore:1:!**
+! A ⇐ .gitignore:1:!**
+! a / ⇐ .gitignore:1:!**
+! a /!a ⇐ .gitignore:1:!**
+! a\b ⇐ .gitignore:1:!**
+! ba ⇐ .gitignore:1:!**
+I c ⇐ .gitignore:4:c
+! x.c ⇐ .gitignore:1:!**
+### flat-235
+--- .gitignore
+#![a\-c]
+--- tree
+ a
+\
+b/a\b
+ba/^
+src/#a
+x?/^
+~
+--- expect
+### flat-236
+--- .gitignore
+/[[:space:]]/
+**/[[:alpha:]]/*
+!a/***/a**b
+a**
+--- tree
+!a/-/.x
+#a
+A
+a.o
+--- expect
+I a.o ⇐ .gitignore:4:a**
+### flat-237
+--- .gitignore
+!?*/^
+!**//x.C/\
+~
+*b/build/?*
+--- tree
+!
+.c
+]/x?/#a
+^/ a
+a/.c/*/x.C
+build/!a
+src/!
+x.C
+~/x?/*
+--- expect
+I ~/ ⇐ .gitignore:3:~
+I ~/x?/ ⇐ .gitignore:3:~
+I ~/x?/* ⇐ .gitignore:3:~
+### flat-238
+--- .gitignore
+!a
+.x/.x/[!]]
+*/[*]
+b
+\
+--- tree
+*
+a-b/ba/]/.x
+aB/a.o/b/a⟨20⟩
+c/#a
+--- expect
+I aB/a.o/b/ ⇐ .gitignore:4:b
+I aB/a.o/b/a⟨20⟩ ⇐ .gitignore:4:b
+### flat-239
+--- .gitignore
+\![[:]/*b/ba
+--- tree
+#a
+.c
+B/\
+a/#a
+aB/A/.x/ a
+ba/ba
+--- expect
+### flat-240
+--- .gitignore
+/B/c
+/a /
+--- tree
+!/#/\/a\b
+.c/a⟨20⟩
+B/]/ba/]
+a\b/.x/src/B
+c/!
+--- expect
+### flat-241
+--- .gitignore
+ b
+--- tree
+ a
+!a/x.c
+#a/build/a/^
+*/*/[ab]/a⟨20⟩
+.x/k.o/a\b/build
+B
+^
+a\b
+b/#a/a/.c
+k.o/x.c/#a/a-b
+src/a\b
+--- expect
+### flat-242
+--- .gitignore
+a/[[:]/src
+**/[a
+--- tree
+#a/^
+-
+\/b/.x/AB
+a-b
+a/-
+aB
+a\b/ a/b/x.c
+ba/*/a/B
+build/build
+build/src
+--- expect
+### flat-243
+--- .gitignore
+?*
+--- tree
+#/[ab]
+-/[ab]/*
+\/k.o
+--- expect
+I #/ ⇐ .gitignore:1:?*
+I #/[ab] ⇐ .gitignore:1:?*
+I -/ ⇐ .gitignore:1:?*
+I -/[ab]/ ⇐ .gitignore:1:?*
+I -/[ab]/* ⇐ .gitignore:1:?*
+I .gitignore ⇐ .gitignore:1:?*
+I \/ ⇐ .gitignore:1:?*
+I \/k.o ⇐ .gitignore:1:?*
+### flat-244
+--- .gitignore
+[[:alpha:]/[[:punct:]]
+/[[:lower:]]
+--- tree
+ a/[ab]
+#a
+A/.x/#
+AB
+]
+a /aB
+a.o/b
+ba
+x.c/]/a.o
+--- expect
+I A/ ⇐ .gitignore:1:[[:alpha:]/[[:punct:]]
+I A/.x/ ⇐ .gitignore:1:[[:alpha:]/[[:punct:]]
+I A/.x/# ⇐ .gitignore:1:[[:alpha:]/[[:punct:]]
+I ] ⇐ .gitignore:1:[[:alpha:]/[[:punct:]]
+### flat-245
+--- .gitignore
+^
+ !!a/
+#[[:lower:]] \⟨20⟩
+--- tree
+ a/!a
+^
+a/.x
+build/a-b
+~/A/[ab]/a-b
+--- expect
+I ^ ⇐ .gitignore:1:^
+### flat-246
+--- .gitignore
+
+*.c
+--- tree
+!/!a/ a/a\b
+[ab]/AB/x?
+]/a.o
+a\b/k.o
+b/c
+--- expect
+### flat-247
+--- .gitignore
+!a/*//**
+src/x?
+!
+#!**/[]a]/***
+ba
+--- tree
+*
+-/a.o/build
+-/src/x?
+AB
+build
+k.o/ba/~/k.o
+--- expect
+I k.o/ba/ ⇐ .gitignore:5:ba
+I k.o/ba/~/ ⇐ .gitignore:5:ba
+I k.o/ba/~/k.o ⇐ .gitignore:5:ba
+### flat-248
+--- .gitignore
+\?
+**/\?/
+# c
+--- tree
+!a
+#a
+]/x.c/a
+a\b
+build/x.C
+--- expect
+### flat-249
+--- .gitignore
+**//**b
+/[[:bogus:]]/ba
+!*?
+--- tree
+*/\
+a.o/*
+ba/]
+--- expect
+! */ ⇐ .gitignore:3:!*?
+! */\ ⇐ .gitignore:3:!*?
+! .gitignore ⇐ .gitignore:3:!*?
+! a.o/ ⇐ .gitignore:3:!*?
+! a.o/* ⇐ .gitignore:3:!*?
+! ba/ ⇐ .gitignore:3:!*?
+! ba/] ⇐ .gitignore:3:!*?
+### flat-250
+--- .gitignore
+[!a]/build/?*
+ ![[:space:]]/[[:lower:]]
+[[:bogus:]]/\A
+*.C/a /[\]]
+--- tree
+ a
+!a/a-b/x.c
+-/A/A
+B/x.C
+a.o/^
+a/\/x?/!a
+ba/src/ba
+x.c/\/[ab]/-
+~/x.C/x.C/ba
+--- expect
+### flat-251
+--- .gitignore
+/#a/*A*
+!!
+\*/\?/#/\
+\/build/[ab]
+--- tree
+A
+B
+a/A/a\b/ab
+build/-/#
+k.o/#a/!/\
+x.c/^
+--- expect
+! k.o/#a/!/ ⇐ .gitignore:2:!!
+### flat-252
+--- .gitignore
+[[:bogus:]]
+a/[[:alpha:]]
+**/a /
+--- tree
+ a/!a/AB/build
+!a/b/x.c/a\b
+B
+a
+a /!a/.c/c
+a.o/]
+a\b/c
+b
+src/x.c/a\b
+x.c/a\b/A
+--- expect
+I a / ⇐ .gitignore:3:**/a /
+I a /!a/ ⇐ .gitignore:3:**/a /
+I a /!a/.c/ ⇐ .gitignore:3:**/a /
+I a /!a/.c/c ⇐ .gitignore:3:**/a /
+### flat-253
+--- .gitignore
+ba
+/x.C/!a/
+# c
+--- tree
+!/build
+B/src
+[ab]/*
+a-b/b/a-b/[ab]
+a.o/.x
+ba/aB/^/c
+c/a\b/build
+x.C
+x?
+--- expect
+I ba/ ⇐ .gitignore:1:ba
+I ba/aB/ ⇐ .gitignore:1:ba
+I ba/aB/^/ ⇐ .gitignore:1:ba
+I ba/aB/^/c ⇐ .gitignore:1:ba
+### flat-254
+--- .gitignore
+!
+/#a/a\ /x.C
+--- tree
+#/a.o
+#a/#
+B/x.c/!
+\
+^
+a⟨20⟩
+aB/#a/^/AB
+a\b/c/a/c
+src/]
+src/a\b
+x.C/a\b
+--- expect
+### flat-255
+--- .gitignore
+\[/
+/[[:bogus:]]
+**/.c/.x\⟨20⟩
+--- tree
+#/a/!
+.x/a/*
+[ab]
+\/b/a.o
+c
+src/#a/]
+--- expect
+### flat-256
+--- .gitignore
+!*?/**
+
+!b/[!a]/x.C
+--- tree
+#/^/x.C
+-
+\/c
+ba
+c
+x?
+--- expect
+! #/^/ ⇐ .gitignore:1:!*?/**
+! #/^/x.C ⇐ .gitignore:1:!*?/**
+! \/c ⇐ .gitignore:1:!*?/**
+### flat-257
+--- .gitignore
+build
+!/a**/*b
+![[:alpha:]]/[A]/a.o
+a.o
+--- tree
+!a
+.x
+]/build/a⟨20⟩
+^/A/build/a.o
+a⟨20⟩
+--- expect
+I ]/build/ ⇐ .gitignore:1:build
+I ]/build/a⟨20⟩ ⇐ .gitignore:1:build
+I ^/A/build/ ⇐ .gitignore:1:build
+I ^/A/build/a.o ⇐ .gitignore:1:build
+### flat-258
+--- .gitignore
+#![!]]/b/*b/
+**/.c/
+![a
+B/.c/
+--- tree
+!
+*/a-b
+.x/x.c
+B/~
+]
+a/a/.c
+a/c/ a/a-b
+ba/b
+build/*/B/B
+x.c
+--- expect
+### flat-259
+--- .gitignore
+[]a]/*?
+**/a\ /src
+!?*/\?/[!a]/**
+B\⟨20⟩
+--- tree
+#/.x/ a
+#/a /a.o/ba
+#a/ba
+AB/!a
+a⟨20⟩
+a\b/~/B
+build/]/src
+--- expect
+### flat-260
+--- .gitignore
+/*.c
+[[:upper:]]/[[:alpha:]/
+--- tree
+!/aB/ba
+!a/.x
+.c/a/#
+[ab]/.x
+b
+c/#a
+c/~
+x.C/A
+~/[ab]/x.c/*
+~/a⟨20⟩
+~/k.o
+--- expect
+I .c/ ⇐ .gitignore:1:/*.c
+I .c/a/ ⇐ .gitignore:1:/*.c
+I .c/a/# ⇐ .gitignore:1:/*.c
+### flat-261
+--- .gitignore
+!k.o
+![!a]/x.c
+a/[*]/[A]
+**/build/\\/a
+--- tree
+!/a.o/a
+-/src/x.c/a-b
+.x/c
+]
+a/AB/#/#a
+c/a.o
+x.c/!/x?/ a
+x?
+--- expect
+### flat-262
+--- .gitignore
+![[:lower:]]/#
+ab
+--- tree
+#
+-
+.x/x.c/.x/a.o
+a-b/ a
+ab
+ba/.c
+ba/^/]/x.c
+x.c/~
+--- expect
+I ab ⇐ .gitignore:2:ab
+### flat-263
+--- .gitignore
+#.c
+--- tree
+!a/B/build
+-/a.o/x?/x.C
+.c
+b/a⟨20⟩
+x?
+--- expect
+### flat-264
+--- .gitignore
+-
+--- tree
+ a
+-/a\b/#
+A
+B/*/b/x.c
+]/!/a.o
+a\b
+--- expect
+I -/ ⇐ .gitignore:1:-
+I -/a\b/ ⇐ .gitignore:1:-
+I -/a\b/# ⇐ .gitignore:1:-
+### flat-265
+--- .gitignore
+.x/#
+--- tree
+!
+.x/!
+.x/.x/^
+.x/k.o
+[ab]/!/aB/#
+a /c/c/#
+c/build
+k.o/[ab]
+src/-
+--- expect
+### flat-266
+--- .gitignore
+B/[[:alpha:]]⟨20⟩
+.c
+!.c/[[:alpha:]/\A
+--- tree
+#a/#a
+#a/.c/a/#
+.x/src/a
+^/#
+a-b
+aB/~/b
+b
+build
+k.o/B/k.o/a-b
+x?/c
+--- expect
+I #a/.c/ ⇐ .gitignore:2:.c
+I #a/.c/a/ ⇐ .gitignore:2:.c
+I #a/.c/a/# ⇐ .gitignore:2:.c
+### flat-267
+--- .gitignore
+ \
+!ab/\?/ a/**
+--- tree
+.c/build
+build/ab/\
+x?/ a/x.C
+--- expect
+### flat-268
+--- .gitignore
+!!/*.C/[A-Z]
+--- tree
+!
+^/~/a\b
+a\b
+b/^
+--- expect
+### flat-269
+--- .gitignore
+⟨20⟩⟨20⟩⟨20⟩
+ /a/a*
+--- tree
+.c/c/a/[ab]
+AB/b/[ab]
+B/]
+[ab]
+]/a/.c/ab
+build/aB
+src
+~/]
+--- expect
+### flat-270
+--- .gitignore
+k.o
+[A]/c
+--- tree
+!/~
+-/aB/x?
+.c/#
+A/]/x.C/k.o
+]/#a/src
+b/#/A
+ba/.c/#a
+k.o/#a/\
+x.C/k.o
+~/#a/c/.x
+--- expect
+I A/]/x.C/k.o ⇐ .gitignore:1:k.o
+I k.o/ ⇐ .gitignore:1:k.o
+I k.o/#a/ ⇐ .gitignore:1:k.o
+I k.o/#a/\ ⇐ .gitignore:1:k.o
+I x.C/k.o ⇐ .gitignore:1:k.o
+### flat-271
+--- .gitignore
+**
+![a-c]
+/ a/build/
+--- tree
+!/^/a.o/ a
+*/[ab]
+*/build
+-/~/k.o/*
+.c
+a⟨20⟩
+ab
+k.o/c
+x.C/a\b
+--- expect
+I !/ ⇐ .gitignore:1:**
+I !/^/ ⇐ .gitignore:1:**
+I !/^/a.o/ ⇐ .gitignore:1:**
+I !/^/a.o/ a ⇐ .gitignore:1:**
+I */ ⇐ .gitignore:1:**
+I */[ab] ⇐ .gitignore:1:**
+I */build ⇐ .gitignore:1:**
+I -/ ⇐ .gitignore:1:**
+I -/~/ ⇐ .gitignore:1:**
+I -/~/k.o/ ⇐ .gitignore:1:**
+I -/~/k.o/* ⇐ .gitignore:1:**
+I .c ⇐ .gitignore:1:**
+I .gitignore ⇐ .gitignore:1:**
+I a⟨20⟩ ⇐ .gitignore:1:**
+I ab ⇐ .gitignore:1:**
+I k.o/ ⇐ .gitignore:1:**
+I k.o/c ⇐ .gitignore:1:**
+I x.C/ ⇐ .gitignore:1:**
+I x.C/a\b ⇐ .gitignore:1:**
+### flat-272
+--- .gitignore
+![[:alpha:]/
+**/src/\a/?
+!/x.C
+--- tree
+!a/!a
+#/#a/x.c
+*/ba
+-/]/a.o/a\b
+]
+a-b
+src/build/[ab]
+x.C
+--- expect
+! x.C ⇐ .gitignore:3:!/x.C
+### flat-273
+--- .gitignore
+***/a\⟨20⟩⟨20⟩⟨20⟩
+*b
+!a**b/a-b/
+**/*.C/!/[--a]/
+--- tree
+!a
+.c/-/!
+AB/b
+]/a-b
+aB/-
+--- expect
+I AB/b ⇐ .gitignore:2:*b
+I ]/a-b ⇐ .gitignore:2:*b
+### flat-274
+--- .gitignore
+\/*?/c\
+![[:upper:]]/[[:bogus:]]/***
+!a**/!a/[ab]
+a*/
+--- tree
+*/.c
+.x/]/c
+[ab]/^
+\
+x.c
+--- expect
+### flat-275
+--- .gitignore
+!#/
+^/*.o
+src/**b/
+--- tree
+#/b/ab
+\
+^/c/a-b/A
+~/x?
+--- expect
+! #/ ⇐ .gitignore:1:!#/
+### flat-276
+--- .gitignore
+\*/.x
+![--a]/[*]
+/k.o/a⟨20⟩
+--- tree
+ a/-/!
+-/!
+a /AB
+a-b/!a/#
+ab/src
+b/a.o/]
+src/[ab]
+x.c/.x
+--- expect
+### flat-277
+--- .gitignore
+[[:lower:]]/a\ /***
+ [^a]⟨20⟩
+--- tree
+!a/src/b
+-/aB/]/aB
+.x/c/AB
+B
+aB
+--- expect
+### flat-278
+--- .gitignore
+src/~
+a.o/k.o
+--- tree
+*/~/build/c
+[ab]/#a
+\
+^
+a.o/!
+build/]/ab
+src
+x.c/#
+x.c/x.c/*
+--- expect
+### flat-279
+--- .gitignore
+!\[/[*]/x.C
+\a
+!/*/
+--- tree
+-
+A/AB
+B/k.o/\
+ab/x.C
+ba/x?/B
+~/!a
+--- expect
+! A/ ⇐ .gitignore:3:!/*/
+! B/ ⇐ .gitignore:3:!/*/
+! ab/ ⇐ .gitignore:3:!/*/
+! ba/ ⇐ .gitignore:3:!/*/
+! ~/ ⇐ .gitignore:3:!/*/
+### flat-280
+--- .gitignore
+/a/[[:alpha:]]
+!#a/x.C/build
+[[:punct:]]
+![A-Z]/**
+--- tree
+[ab]
+\
+aB/-
+build/^/ab/x.C
+x.c/a
+--- expect
+I \ ⇐ .gitignore:3:[[:punct:]]
+I aB/- ⇐ .gitignore:3:[[:punct:]]
+I build/^/ ⇐ .gitignore:3:[[:punct:]]
+I build/^/ab/ ⇐ .gitignore:3:[[:punct:]]
+I build/^/ab/x.C ⇐ .gitignore:3:[[:punct:]]
+### flat-281
+--- .gitignore
+/k.o/^
+--- tree
+#
+*
+-/c
+^
+a\b/build
+ab/k.o/a⟨20⟩
+--- expect
+### flat-282
+--- .gitignore
+!*
+!*
+\?/]/
+![^a]
+--- tree
+!a
+#
+]/build/a
+a
+a /*/a.o/a⟨20⟩
+c/aB/[ab]/a
+x.C/a\b/ba/x.c
+--- expect
+! !a ⇐ .gitignore:2:!*
+! # ⇐ .gitignore:4:![^a]
+! .gitignore ⇐ .gitignore:2:!*
+! ]/ ⇐ .gitignore:4:![^a]
+! ]/build/ ⇐ .gitignore:2:!*
+! ]/build/a ⇐ .gitignore:2:!*
+! a ⇐ .gitignore:2:!*
+! a / ⇐ .gitignore:2:!*
+! a /*/ ⇐ .gitignore:4:![^a]
+! a /*/a.o/ ⇐ .gitignore:2:!*
+! a /*/a.o/a⟨20⟩ ⇐ .gitignore:2:!*
+! c/ ⇐ .gitignore:4:![^a]
+! c/aB/ ⇐ .gitignore:2:!*
+! c/aB/[ab]/ ⇐ .gitignore:2:!*
+! c/aB/[ab]/a ⇐ .gitignore:2:!*
+! x.C/ ⇐ .gitignore:2:!*
+! x.C/a\b/ ⇐ .gitignore:2:!*
+! x.C/a\b/ba/ ⇐ .gitignore:2:!*
+! x.C/a\b/ba/x.c ⇐ .gitignore:2:!*
+### flat-283
+--- .gitignore
+/!a/*/[ab]/
+[]a]
+!
+x.?
+--- tree
+!a
+-/ba
+.c
+B/\
+\/*
+ba
+k.o/a
+--- expect
+I k.o/a ⇐ .gitignore:2:[]a]
+### flat-284
+--- .gitignore
+!
+b
+--- tree
+ a/]
+!/.x
+!a/]
+#
+*/a /[ab]
+[ab]
+a⟨20⟩
+ba/!a/x.c
+ba/*
+src/x?/b/.c
+--- expect
+I src/x?/b/ ⇐ .gitignore:2:b
+I src/x?/b/.c ⇐ .gitignore:2:b
+### flat-285
+--- .gitignore
+\a/[[:]/**
+*/
+\\
+b/a*/
+--- tree
+!a/a\b/x.c/AB
+AB/#a/.c/a\b
+B
+[ab]
+\/k.o
+a⟨20⟩
+c/b/ba
+--- expect
+I !a/ ⇐ .gitignore:2:*/
+I !a/a\b/ ⇐ .gitignore:2:*/
+I !a/a\b/x.c/ ⇐ .gitignore:2:*/
+I !a/a\b/x.c/AB ⇐ .gitignore:2:*/
+I AB/ ⇐ .gitignore:2:*/
+I AB/#a/ ⇐ .gitignore:2:*/
+I AB/#a/.c/ ⇐ .gitignore:2:*/
+I AB/#a/.c/a\b ⇐ .gitignore:2:*/
+I \/ ⇐ .gitignore:3:\\
+I \/k.o ⇐ .gitignore:3:\\
+I c/ ⇐ .gitignore:2:*/
+I c/b/ ⇐ .gitignore:2:*/
+I c/b/ba ⇐ .gitignore:2:*/
+### flat-286
+--- .gitignore
+**/#a
+!/#a/*.C/
+--- tree
+#/a.o
+#a
+[ab]/]
+^/k.o/.x
+a\b/!/src
+k.o/B
+src
+--- expect
+I #a ⇐ .gitignore:1:**/#a
+### flat-287
+--- .gitignore
+!src/c
+--- tree
+-
+\/A
+\/AB/.x
+ba
+src
+x.c/[ab]
+--- expect
+### flat-288
+--- .gitignore
+\?/\A/#a
+A/a**b/[[:punct:]]
+--- tree
+ a/x?/~
+#a
+]
+a.o
+k.o/B/!a/!a
+x?/a/#a
+--- expect
+### flat-289
+--- .gitignore
+![A]/.x/
+\\/?*
+ a/!a/a⟨20⟩
+[a-c]/
+--- tree
+!/c
+]/~
+^/x.C
+a /build/ a
+a\b/a-b/a\b/a\b
+ab
+c/A/.x/ a
+k.o
+x.c
+--- expect
+I c/ ⇐ .gitignore:4:[a-c]/
+I c/A/ ⇐ .gitignore:4:[a-c]/
+I c/A/.x/ ⇐ .gitignore:4:[a-c]/
+I c/A/.x/ a ⇐ .gitignore:4:[a-c]/
+### flat-290
+--- .gitignore
+!*A*/!/
+.c
+/*.c/!a/.x
+--- tree
+*/!a/#
+.c/!/a⟨20⟩
+.x/!
+build/]/k.o/#
+--- expect
+I .c/ ⇐ .gitignore:2:.c
+I .c/!/ ⇐ .gitignore:2:.c
+I .c/!/a⟨20⟩ ⇐ .gitignore:2:.c
+### flat-291
+--- .gitignore
+#a
+#!/[!a]
+#![[:alpha:]/k.o
+!build/\[/
+--- tree
+!/b/a /a⟨20⟩
+#a/-
+#a/.x
+#a/ab
+[ab]/a-b/.x
+a-b/.x/a
+a\b
+ab
+ba/B
+build/!/#/x.C
+x.C/*/.c/A
+--- expect
+### flat-292
+--- .gitignore
+![A-Z]
+[a/**
+--- tree
+#a/a.o/a-b/-
+AB/AB
+[ab]/-
+]
+^/.x
+ab/]/^/#
+build/.c/ a/ab
+x.c
+--- expect
+### flat-293
+--- .gitignore
+#/c
+[[:punct:]]/***/
+--- tree
+ a/^
+AB/!a
+[ab]/B/AB/src
+c/x?
+--- expect
+### flat-294
+--- .gitignore
+!/
+[ab]/*.c
+[a\-c]
+--- tree
+.c/a\b/k.o/aB
+AB
+]/*/A
+^/a.o/a⟨20⟩
+a
+a⟨20⟩
+src/\
+--- expect
+I a ⇐ .gitignore:3:[a\-c]
+### flat-295
+--- .gitignore
+**/?*
+!\?/[[:lower:]]/
+b
+#a⟨09⟩
+--- tree
+ a
+.c/!/x.c/\
+.c/!a
+\
+^
+aB/a.o
+ab
+b/#a
+x.c/b/aB
+--- expect
+I  a ⇐ .gitignore:1:**/?*
+I .c/ ⇐ .gitignore:1:**/?*
+I .c/!/ ⇐ .gitignore:1:**/?*
+I .c/!/x.c/ ⇐ .gitignore:1:**/?*
+I .c/!/x.c/\ ⇐ .gitignore:1:**/?*
+I .c/!a ⇐ .gitignore:1:**/?*
+I .gitignore ⇐ .gitignore:1:**/?*
+I \ ⇐ .gitignore:1:**/?*
+I ^ ⇐ .gitignore:1:**/?*
+I aB/ ⇐ .gitignore:1:**/?*
+I aB/a.o ⇐ .gitignore:1:**/?*
+I ab ⇐ .gitignore:1:**/?*
+I b/ ⇐ .gitignore:3:b
+I b/#a ⇐ .gitignore:3:b
+I x.c/ ⇐ .gitignore:1:**/?*
+I x.c/b/ ⇐ .gitignore:1:**/?*
+I x.c/b/aB ⇐ .gitignore:1:**/?*
+### flat-296
+--- .gitignore
+/*
+[[:bogus:]]/-
+--- tree
+a /a.o
+a.o
+ab/-
+b/k.o/*/*
+build/a-b
+--- expect
+I .gitignore ⇐ .gitignore:1:/*
+I a / ⇐ .gitignore:1:/*
+I a /a.o ⇐ .gitignore:1:/*
+I a.o ⇐ .gitignore:1:/*
+I ab/ ⇐ .gitignore:1:/*
+I ab/- ⇐ .gitignore:1:/*
+I b/ ⇐ .gitignore:1:/*
+I b/k.o/ ⇐ .gitignore:1:/*
+I b/k.o/*/ ⇐ .gitignore:1:/*
+I b/k.o/*/* ⇐ .gitignore:1:/*
+I build/ ⇐ .gitignore:1:/*
+I build/a-b ⇐ .gitignore:1:/*
+### flat-297
+--- .gitignore
+\A
+# c
+--- tree
+ a
+AB
+a⟨20⟩
+a.o/#a
+src/#/\
+--- expect
+### flat-298
+--- .gitignore
+#[\]]/a\b/build⟨20⟩
+--- tree
+AB/x?
+a.o/#a/[ab]
+aB
+ba/.c/a\b/a.o
+build/-/-
+--- expect
+### flat-299
+--- .gitignore
+*.o/c/[a-]
+!x.C
+/a/
+--- tree
+a\b/x.c/a
+x.C
+x.c
+--- expect
+! x.C ⇐ .gitignore:2:!x.C
+### flat-300
+--- .gitignore
+a
+\\
+![!a]/*A*/\a/**
+--- tree
+-/a/aB
+.c/k.o/B
+AB/\/a\b/x.c
+AB/c
+x?/#
+~/~/^/.x
+--- expect
+I -/a/ ⇐ .gitignore:1:a
+I -/a/aB ⇐ .gitignore:1:a
+I AB/\/ ⇐ .gitignore:2:\\
+I AB/\/a\b/ ⇐ .gitignore:2:\\
+I AB/\/a\b/x.c ⇐ .gitignore:2:\\
+### flat-301
+--- .gitignore
+#a
+/[*]
+!/ab/x.c/
+--- tree
+A/AB/#a
+]/-/[ab]
+aB/A/x.c
+ab/ab/a /a.o
+x.C/[ab]/AB/x.C
+--- expect
+### flat-302
+--- .gitignore
+build/[a-c]/*b
+![[:alpha:]/[[:lower:]]
+!~/
+--- tree
+ a/src/a\b
+-/b/x.C/aB
+.c/x.c
+a /.x
+x?/a⟨20⟩
+~/a⟨20⟩
+--- expect
+! ~/ ⇐ .gitignore:3:!~/
+### flat-303
+--- .gitignore
+!**/build/
+--- tree
+-/#a
+.x/aB
+AB
+B/a⟨20⟩
+[ab]/build/a-b
+\
+a-b/x.c
+src/#/^
+x?/\/a.o/.x
+~/A/a /x?
+~/x.c
+--- expect
+! [ab]/build/ ⇐ .gitignore:1:!**/build/
+### flat-304
+--- .gitignore
+src/[ab]
+--- tree
+ a/ab
+*/B/a\b
+.x/!a
+a /b/src
+ba/k.o
+src/a.o
+x.c/ab
+--- expect
+### flat-305
+--- .gitignore
+a**
+#build/*A*
+--- tree
+ a/a\b/aB/a\b
+!/-/ a
+!a
+#a/a
+^/-/b
+a/*/B/c
+ba/A/~/ab
+build/ab
+k.o/A/a\b/ba
+src/.x/!a
+src/]/build
+--- expect
+I  a/a\b/ ⇐ .gitignore:1:a**
+I  a/a\b/aB/ ⇐ .gitignore:1:a**
+I  a/a\b/aB/a\b ⇐ .gitignore:1:a**
+I #a/a ⇐ .gitignore:1:a**
+I a/ ⇐ .gitignore:1:a**
+I a/*/ ⇐ .gitignore:1:a**
+I a/*/B/ ⇐ .gitignore:1:a**
+I a/*/B/c ⇐ .gitignore:1:a**
+I ba/A/~/ab ⇐ .gitignore:1:a**
+I build/ab ⇐ .gitignore:1:a**
+I k.o/A/a\b/ ⇐ .gitignore:1:a**
+I k.o/A/a\b/ba ⇐ .gitignore:1:a**
+### flat-306
+--- .gitignore
+!/ab
+a\ /[[:lower:]]/[[:alpha:]]
+--- tree
+ a
+-/a.o
+B/x.C/ab
+\/src
+]/^
+a.o
+ab/[ab]/ab/!a
+x?/k.o
+--- expect
+! ab/ ⇐ .gitignore:1:!/ab
+### flat-307
+--- .gitignore
+[[:alpha:]/a**b/
+!build/*.o/[[:space:]]/ \⟨20⟩
+--- tree
+#/.x/x.c/a-b
+*/b/a.o
+.x/B
+B/a.o
+\
+a-b/x?/~
+a/a-b
+b
+ba
+build/ab
+x.c/aB
+~/-/a-b
+--- expect
+### flat-308
+--- .gitignore
+/\A
+--- tree
+#a/c/build
+a.o/ba
+ba/a\b/x.c/a\b
+src
+--- expect
+### flat-309
+--- .gitignore
+!**/\*
+--- tree
+!/a /c
+!/a.o/[ab]/\
+#a
+*
+.x/AB
+B
+a /a
+a.o
+a/A
+aB/A
+src/c
+--- expect
+! * ⇐ .gitignore:1:!**/\*
+### flat-310
+--- .gitignore
+!.x/**\
+\?
+.c
+[*]/[A-Z]
+--- tree
+!a/ a
+-/^
+-/x.c/a.o/.x
+AB/a\b
+[ab]
+a.o/ba
+a.o/x.c
+aB
+ab/\/#/.c
+x.c/-
+--- expect
+I ab/\/#/.c ⇐ .gitignore:3:.c
+### flat-311
+--- .gitignore
+c/a**b/
+c
+\/
+--- tree
+!/!/ a
+*/\/c
+c/a⟨20⟩
+x.c
+--- expect
+I */\/c ⇐ .gitignore:2:c
+I c/ ⇐ .gitignore:2:c
+I c/a⟨20⟩ ⇐ .gitignore:2:c
+### flat-312
+--- .gitignore
+!/[^a]/[[:bogus:]]/ \⟨20⟩
+**/A/[ab]/a**/
+--- tree
+A/^
+[ab]/]/]
+a /~/a /k.o
+aB/ a
+ba/.c
+k.o/a
+x.c
+--- expect
+### flat-313
+--- .gitignore
+.c/.x
+!?*
+--- tree
+!/c
+.c
+.x/b/b/]
+a.o/#
+ab/x?
+ba/x.c
+c/x.C
+x?/a⟨20⟩
+--- expect
+! !/ ⇐ .gitignore:2:!?*
+! !/c ⇐ .gitignore:2:!?*
+! .c ⇐ .gitignore:2:!?*
+! .gitignore ⇐ .gitignore:2:!?*
+! .x/ ⇐ .gitignore:2:!?*
+! .x/b/ ⇐ .gitignore:2:!?*
+! .x/b/b/ ⇐ .gitignore:2:!?*
+! .x/b/b/] ⇐ .gitignore:2:!?*
+! a.o/ ⇐ .gitignore:2:!?*
+! a.o/# ⇐ .gitignore:2:!?*
+! ab/ ⇐ .gitignore:2:!?*
+! ab/x? ⇐ .gitignore:2:!?*
+! ba/ ⇐ .gitignore:2:!?*
+! ba/x.c ⇐ .gitignore:2:!?*
+! c/ ⇐ .gitignore:2:!?*
+! c/x.C ⇐ .gitignore:2:!?*
+! x?/ ⇐ .gitignore:2:!?*
+! x?/a⟨20⟩ ⇐ .gitignore:2:!?*
+### flat-314
+--- .gitignore
+\a/B/a⟨20⟩
+--- tree
+!a
+*/!a
+A
+^
+a-b
+aB/x.c/a.o
+c/!/B
+src
+--- expect
+### flat-315
+--- .gitignore
+!/A/AB⟨20⟩⟨20⟩
+!***/[a/[^a]
+?*
+--- tree
+#a/a\b/c
+*
+AB
+ab
+--- expect
+I #a/ ⇐ .gitignore:3:?*
+I #a/a\b/ ⇐ .gitignore:3:?*
+I #a/a\b/c ⇐ .gitignore:3:?*
+I * ⇐ .gitignore:3:?*
+I .gitignore ⇐ .gitignore:3:?*
+I AB ⇐ .gitignore:3:?*
+I ab ⇐ .gitignore:3:?*
+### flat-316
+--- .gitignore
+!/build/x?
+--- tree
+!/]
+#/]
+#a/x?/#a
+AB
+B
+build/x?
+--- expect
+! build/x? ⇐ .gitignore:1:!/build/x?
+### flat-317
+--- .gitignore
+[*]//**
+k.o
+[*]/[[:upper:]]/**
+--- tree
+.x/x.C/k.o
+B
+[ab]
+k.o/*/#/.x
+x?/c/#
+--- expect
+I .x/x.C/k.o ⇐ .gitignore:2:k.o
+I k.o/ ⇐ .gitignore:2:k.o
+I k.o/*/ ⇐ .gitignore:2:k.o
+I k.o/*/#/ ⇐ .gitignore:2:k.o
+I k.o/*/#/.x ⇐ .gitignore:2:k.o
+### flat-318
+--- .gitignore
+!a.o
+x.?
+B
+--- tree
+ a/~/x.C/B
+!a/!
+!a/.x/B
+A/c
+AB/a /!
+AB/ab/*/c
+B/#a
+a /a/.x
+a-b/ a/x.C/x.c
+ba/\/a.o/build
+c
+--- expect
+I  a/~/x.C/ ⇐ .gitignore:2:x.?
+I  a/~/x.C/B ⇐ .gitignore:2:x.?
+I !a/.x/B ⇐ .gitignore:3:B
+I B/ ⇐ .gitignore:3:B
+I B/#a ⇐ .gitignore:3:B
+I a-b/ a/x.C/ ⇐ .gitignore:2:x.?
+I a-b/ a/x.C/x.c ⇐ .gitignore:2:x.?
+! ba/\/a.o/ ⇐ .gitignore:1:!a.o
+### flat-319
+--- .gitignore
+!]/
+.c/^⟨20⟩
+ !*?/*.o/B
+[!a]/*.o
+--- tree
+.x
+B
+a /x.C/[ab]/^
+ba/.x/]
+x?/a /]
+--- expect
+### flat-320
+--- .gitignore
+![[:space:]]/[a-]
+--- tree
+A/a/b/*
+[ab]/build
+a\b/^
+x.C
+--- expect
+### flat-321
+--- .gitignore
+/[[:alpha:]/build
+# c
+--- tree
+ a/.x
+A
+a
+a.o/!a/x?
+ba/build
+c/b
+src/-/B/[ab]
+x?/B
+--- expect
+### flat-322
+--- .gitignore
+!\
+--- tree
+.c
+.x/~/a-b
+[ab]
+\
+a/a-b/!a
+b/.x
+k.o/AB
+k.o/x.C
+x.c/b/a\b
+--- expect
+### flat-323
+--- .gitignore
+![A-Z]/.x/[A-Z]
+/[A-Z]/
+\[!a]/**
+a
+--- tree
+#
+a.o/.x
+a\b/a
+b
+build
+--- expect
+I a\b/a ⇐ .gitignore:4:a
+### flat-324
+--- .gitignore
+**/[!a]
+build/*?/
+!a**
+]
+--- tree
+#a/#/c/b
+B/-
+[ab]/k.o/x.C
+]/ a
+a
+a /a.o
+ba/a-b
+build/k.o
+x.C/a/a\b/a⟨20⟩
+--- expect
+I #a/#/ ⇐ .gitignore:1:**/[!a]
+I #a/#/c/ ⇐ .gitignore:1:**/[!a]
+I #a/#/c/b ⇐ .gitignore:1:**/[!a]
+I B/ ⇐ .gitignore:1:**/[!a]
+I B/- ⇐ .gitignore:1:**/[!a]
+I ]/ ⇐ .gitignore:4:]
+I ]/ a ⇐ .gitignore:4:]
+! a ⇐ .gitignore:3:!a**
+! a / ⇐ .gitignore:3:!a**
+! a /a.o ⇐ .gitignore:3:!a**
+! ba/a-b ⇐ .gitignore:3:!a**
+! x.C/a/ ⇐ .gitignore:3:!a**
+! x.C/a/a\b/ ⇐ .gitignore:3:!a**
+! x.C/a/a\b/a⟨20⟩ ⇐ .gitignore:3:!a**
+### flat-325
+--- .gitignore
+!**/k.o
+!a\ /src/b
+![[:space:]]/src/a/
+!*A*
+--- tree
+a-b/AB/a⟨20⟩
+aB/c/a.o
+build/#a/~
+k.o
+~/src
+--- expect
+! a-b/AB/ ⇐ .gitignore:4:!*A*
+! k.o ⇐ .gitignore:1:!**/k.o
+### flat-326
+--- .gitignore
+/[[:]/x.?/[a/**
+--- tree
+#/\/a-b/c
+A
+\/x?
+a-b/.x/x.C/a.o
+a.o/x.c
+a/*
+ab
+ba/a.o
+build
+~/x?/[ab]
+--- expect
+### flat-327
+--- .gitignore
+\!*A*/
+--- tree
+ a/.x/#/B
+AB/A/x.c/~
+c/#a/k.o
+x?/AB
+--- expect
+### flat-328
+--- .gitignore
+**/x.c/
+!B/^/
+x.c/[A]
+!#/⟨20⟩
+--- tree
+.c
+.x/\/aB/#
+\/#a/!
+^/ab/~/*
+a.o/c
+a\b/ba
+ab/B
+src/x.C/k.o
+x.c/B
+--- expect
+I x.c/ ⇐ .gitignore:1:**/x.c/
+I x.c/B ⇐ .gitignore:1:**/x.c/
+### flat-329
+--- .gitignore
+?*⟨20⟩
+--- tree
+^/src
+a
+a.o/AB
+ab/.x/a/-
+x?/src/*
+--- expect
+I .gitignore ⇐ .gitignore:1:?*
+I ^/ ⇐ .gitignore:1:?*
+I ^/src ⇐ .gitignore:1:?*
+I a ⇐ .gitignore:1:?*
+I a.o/ ⇐ .gitignore:1:?*
+I a.o/AB ⇐ .gitignore:1:?*
+I ab/ ⇐ .gitignore:1:?*
+I ab/.x/ ⇐ .gitignore:1:?*
+I ab/.x/a/ ⇐ .gitignore:1:?*
+I ab/.x/a/- ⇐ .gitignore:1:?*
+I x?/ ⇐ .gitignore:1:?*
+I x?/src/ ⇐ .gitignore:1:?*
+I x?/src/* ⇐ .gitignore:1:?*
+### flat-330
+--- .gitignore
+*.o/**
+![[:]/**b/\*/
+--- tree
+!/a.o
+*/a⟨20⟩
+AB
+\/a /a /[ab]
+a\b/a-b
+c/a /a-b
+k.o
+src/]
+x.c/build/-/#a
+--- expect
+### flat-331
+--- .gitignore
+![[:alpha:]]/[!a]/
+--- tree
+!a/[ab]/.c/*
+#
+*/.c/[ab]/x?
+.c/aB/.x
+[ab]
+^/~/a-b/.c
+a-b/a.o/~/[ab]
+a.o/AB
+k.o/build/!
+x.C
+--- expect
+### flat-332
+--- .gitignore
+[[:punct:]]/ab/.c/
+\/a**b
+[--a]/#/x?/
+ab
+--- tree
+ a
+!a/*/.x/x?
+#/x?/c
+A/.c/!/#
+B/a
+ab
+--- expect
+I ab ⇐ .gitignore:4:ab
+### flat-333
+--- .gitignore
+#/\\/
+!**/a-b/[ab]/
+--- tree
+!a
+-
+A/k.o/B/!a
+^/A/]
+a\b/!/a\b
+ab/a-b
+b/\/a
+build
+c/^/[ab]/~
+x.C/#a
+--- expect
+### flat-334
+--- .gitignore
+a**/*.o/**
+A/aB/[--a]
+--- tree
+a/b/ a
+aB
+ba/#/]
+k.o/x?
+src
+--- expect
+### flat-335
+--- .gitignore
+?*
+--- tree
+ a
+!/.c/x?/a⟨20⟩
+.c/[ab]
+x.C/a\b
+~/a-b/.x
+--- expect
+I  a ⇐ .gitignore:1:?*
+I !/ ⇐ .gitignore:1:?*
+I !/.c/ ⇐ .gitignore:1:?*
+I !/.c/x?/ ⇐ .gitignore:1:?*
+I !/.c/x?/a⟨20⟩ ⇐ .gitignore:1:?*
+I .c/ ⇐ .gitignore:1:?*
+I .c/[ab] ⇐ .gitignore:1:?*
+I .gitignore ⇐ .gitignore:1:?*
+I x.C/ ⇐ .gitignore:1:?*
+I x.C/a\b ⇐ .gitignore:1:?*
+I ~/ ⇐ .gitignore:1:?*
+I ~/a-b/ ⇐ .gitignore:1:?*
+I ~/a-b/.x ⇐ .gitignore:1:?*
+### flat-336
+--- .gitignore
+**/***
+k.o
+--- tree
+!
+!a/c/b/c
+#a/\
+a-b/\
+aB/a.o
+aB/b/]/~
+ab/b
+build/a /aB
+src/ba/\
+x.c/~/a
+--- expect
+I ! ⇐ .gitignore:1:**/***
+I !a/ ⇐ .gitignore:1:**/***
+I !a/c/ ⇐ .gitignore:1:**/***
+I !a/c/b/ ⇐ .gitignore:1:**/***
+I !a/c/b/c ⇐ .gitignore:1:**/***
+I #a/ ⇐ .gitignore:1:**/***
+I #a/\ ⇐ .gitignore:1:**/***
+I .gitignore ⇐ .gitignore:1:**/***
+I a-b/ ⇐ .gitignore:1:**/***
+I a-b/\ ⇐ .gitignore:1:**/***
+I aB/ ⇐ .gitignore:1:**/***
+I aB/a.o ⇐ .gitignore:1:**/***
+I aB/b/ ⇐ .gitignore:1:**/***
+I aB/b/]/ ⇐ .gitignore:1:**/***
+I aB/b/]/~ ⇐ .gitignore:1:**/***
+I ab/ ⇐ .gitignore:1:**/***
+I ab/b ⇐ .gitignore:1:**/***
+I build/ ⇐ .gitignore:1:**/***
+I build/a / ⇐ .gitignore:1:**/***
+I build/a /aB ⇐ .gitignore:1:**/***
+I src/ ⇐ .gitignore:1:**/***
+I src/ba/ ⇐ .gitignore:1:**/***
+I src/ba/\ ⇐ .gitignore:1:**/***
+I x.c/ ⇐ .gitignore:1:**/***
+I x.c/~/ ⇐ .gitignore:1:**/***
+I x.c/~/a ⇐ .gitignore:1:**/***
+### flat-337
+--- .gitignore
+!x.?/?*
+!
+--- tree
+ a
+*/a\b/a\b
+.c/#
+B/#a
+^/a /#a/x?
+b/[ab]/\
+build
+x?/b
+x?/c/[ab]
+--- expect
+### flat-338
+--- .gitignore
+[--a]
+--- tree
+AB/.c
+]/a/b/src
+a
+a⟨20⟩
+a-b/a-b/ba
+--- expect
+I ]/ ⇐ .gitignore:1:[--a]
+I ]/a/ ⇐ .gitignore:1:[--a]
+I ]/a/b/ ⇐ .gitignore:1:[--a]
+I ]/a/b/src ⇐ .gitignore:1:[--a]
+I a ⇐ .gitignore:1:[--a]
+### flat-339
+--- .gitignore
+B
+--- tree
+ a
+#a
+B/!/b
+]
+a⟨20⟩
+a-b/!a
+a.o
+src
+--- expect
+I B/ ⇐ .gitignore:1:B
+I B/!/ ⇐ .gitignore:1:B
+I B/!/b ⇐ .gitignore:1:B
+### flat-340
+--- .gitignore
+\a/[--a]
+/\A/
+ !/[[:alpha:]/!a
+--- tree
+*/aB/!a/#a
+.c
+[ab]/ a
+\/!a
+]
+a⟨20⟩
+src
+--- expect
+### flat-341
+--- .gitignore
+!src/a.o/.c
+!/#a/
+!build/a.o
+\**b/]/!a
+--- tree
+*
+.c/-/a⟨20⟩
+.x/^
+AB/.x
+b/!a/.x/a.o
+x.c/src/]/*
+--- expect
+### flat-342
+--- .gitignore
+/**b/*/src
+--- tree
+ a/a\b/*
+*/*/src
+*/src/a.o/\
+.c/\/-/src
+]/aB
+a /x?/a
+aB/build
+a\b/k.o/\
+c/.x/x?
+c/x.c
+--- expect
+### flat-343
+--- .gitignore
+!/.c
+!a**b/[a/[a-c]
+--- tree
+ a/a /AB/]
+.x
+B
+^/a.o/B/*
+a
+a\b/AB/a
+b/~
+src
+x?
+~/#a
+--- expect
+### flat-344
+--- .gitignore
+**/~/src
+/[[:lower:]]/[[:bogus:]]/\[
+#[a-]/
+*A*
+--- tree
+.c/aB/aB/-
+.x
+B
+[ab]/.x
+^/\
+a⟨20⟩
+a.o/ba/a.o
+aB/build/src
+k.o
+~/-
+--- expect
+### flat-345
+--- .gitignore
+b/\a/AB
+!b/
+!**/x.c/
+--- tree
+*
+.x/.c
+\/AB/x?/~
+a /#
+b/k.o
+build/]
+k.o
+x.c/#a
+--- expect
+! b/ ⇐ .gitignore:2:!b/
+! x.c/ ⇐ .gitignore:3:!**/x.c/
+### flat-346
+--- .gitignore
+!ab
+^
+*?
+# c
+/!/a-b
+--- tree
+!
+a-b
+a\b/-/b/^
+ab/-
+--- expect
+I ! ⇐ .gitignore:3:*?
+I .gitignore ⇐ .gitignore:3:*?
+I a-b ⇐ .gitignore:3:*?
+I a\b/ ⇐ .gitignore:3:*?
+I a\b/-/ ⇐ .gitignore:3:*?
+I a\b/-/b/ ⇐ .gitignore:3:*?
+I a\b/-/b/^ ⇐ .gitignore:3:*?
+I ab/ ⇐ .gitignore:3:*?
+I ab/- ⇐ .gitignore:3:*?
+### flat-347
+--- .gitignore
+!*.o⟨09⟩
+--- tree
+ a/k.o
+!a
+*
+-
+AB/build/A
+^/.c
+a-b/ a
+x.C/ a
+x.C/a-b
+x.C/k.o
+--- expect
+### flat-348
+--- .gitignore
+!/[*]
+/c
+--- tree
+#/!a/a.o/c
+\
+^/ab
+build/~
+k.o/b/k.o/c
+x.C/ba
+--- expect
+### flat-349
+--- .gitignore
+x.c
+![^a]
+!\\
+**//x?/*/[!]]
+--- tree
+!
+#/AB
+#a/ a/B/]
+#a/c/aB
+AB
+a\b/#
+x.c/#
+x?/build
+--- expect
+! ! ⇐ .gitignore:2:![^a]
+! #/ ⇐ .gitignore:2:![^a]
+! #a/ a/B/ ⇐ .gitignore:2:![^a]
+! #a/ a/B/] ⇐ .gitignore:2:![^a]
+! #a/c/ ⇐ .gitignore:2:![^a]
+! a\b/# ⇐ .gitignore:2:![^a]
+I x.c/ ⇐ .gitignore:1:x.c
+I x.c/# ⇐ .gitignore:1:x.c
+### flat-350
+--- .gitignore
+!/
+k.o
+--- tree
+-/.x
+.c/a-b
+B/B/A/[ab]
+[ab]/A
+\/\
+]/x.c/[ab]
+^
+ba
+k.o/AB
+src/a
+x.c/!
+--- expect
+I k.o/ ⇐ .gitignore:2:k.o
+I k.o/AB ⇐ .gitignore:2:k.o
+### flat-351
+--- .gitignore
+\[--a]
+!**/ a
+--- tree
+!a/a\b
+-/A
+^/ba
+ab/k.o/ a/*
+x.C
+--- expect
+! ab/k.o/ a/ ⇐ .gitignore:2:!**/ a
+### flat-352
+--- .gitignore
+x.C
+!\*
+--- tree
+!/#/.x
+ab
+build
+x.C/a.o/AB
+--- expect
+I x.C/ ⇐ .gitignore:1:x.C
+I x.C/a.o/ ⇐ .gitignore:1:x.C
+I x.C/a.o/AB ⇐ .gitignore:1:x.C
+### flat-353
+--- .gitignore
+!/x.c/A/a**b
+--- tree
+!/A/AB
+#
+AB/build
+B
+a /!
+a.o
+ab/x.c
+c
+--- expect
+### flat-354
+--- .gitignore
+!/a /
+ab
+!a/\a/A/
+!!a/.c
+--- tree
+.c/]
+.c/ba
+AB
+B/b/ a
+]
+a⟨20⟩
+ab
+build/[ab]/x?/!a
+x?/a-b
+--- expect
+I ab ⇐ .gitignore:2:ab
+### flat-355
+--- .gitignore
+[[:upper:]]/[--a]
+**/[A-Z]⟨20⟩
+--- tree
+ a/a-b
+#/\
+*
+B/a⟨20⟩
+^
+build/AB/x.c/c
+~/src/.c/x.c
+--- expect
+I B/ ⇐ .gitignore:2:**/[A-Z]
+I B/a⟨20⟩ ⇐ .gitignore:2:**/[A-Z]
+### flat-356
+--- .gitignore
+/\\/a-b
+--- tree
+ a/x?/-/a\b
+#/k.o
+#a/*/\
+-
+B
+\/a-b
+build/x?/a\b/ a
+x?
+--- expect
+I \/a-b ⇐ .gitignore:1:/\\/a-b
+### flat-357
+--- .gitignore
+?/**b
+--- tree
+ a/B/ a
+!/x.c
+-
+A/*
+AB
+\/x.c/.c/]
+a⟨20⟩
+a\b/#/*
+ba/.x
+build/build
+src/a⟨20⟩
+--- expect
+### flat-358
+--- .gitignore
+![a/
+!x.c/[^a]/[a
+--- tree
+ a/x.c/aB
+!
+*/c
+.c/a-b/.c
+A
+[ab]/^
+a
+a.o/src
+a\b/[ab]
+ab/a-b/~/aB
+src/#a
+--- expect
+### flat-359
+--- .gitignore
+/a /[[:upper:]]
+[ab]/
+![a/b/.c
+\A/a\b/[ab]/**
+--- tree
+!a/k.o
+#a/AB
+-
+A/k.o
+AB
+[ab]
+a.o/a\b
+aB/!
+ab/~
+k.o/ a/a\b
+x.C/B
+--- expect
+### flat-360
+--- .gitignore
+*.c
+/\A/#a/
+#a/*A*/*.C
+--- tree
+-
+.x
+A/!a/a-b/.x
+B/AB
+a
+a /]
+src/ a/.c
+--- expect
+I src/ a/.c ⇐ .gitignore:1:*.c
+### flat-361
+--- .gitignore
+[a/a /**b
+--- tree
+!
+.x/.c/x.c
+a /a.o
+aB
+a\b
+b/A/ab/aB
+b/ab/k.o
+ba/build
+x.C/ab/!
+--- expect
+### flat-362
+--- .gitignore
+**//*b/
+*.o/a\b
+/
+\a/a.o
+!!a
+--- tree
+!
+aB/!
+a\b/ba/.x
+a\b/c/a.o
+--- expect
+### flat-363
+--- .gitignore
+\a
+!*?/\*/#a
+--- tree
+ a/aB/k.o
+#/ba/build
+.x/*/a\b
+.x/a.o/k.o/]
+.x/x.c/c
+[ab]/!/^/-
+a\b
+ab/k.o
+k.o/!a/[ab]
+--- expect
+### flat-364
+--- .gitignore
+ab/[\]]
+c/a\b
+--- tree
+ba/c/ab
+k.o/B/\
+x.C
+~/a\b/.c/\
+~/x?/ba/a
+--- expect
+### flat-365
+--- .gitignore
+-
+--- tree
+!
+#
+-
+.c/a\b/^
+.x/a/A/ a
+B/a /.x/ba
+[ab]/~
+a.o
+aB/a/.x/AB
+a\b
+~
+--- expect
+I - ⇐ .gitignore:1:-
+### flat-366
+--- .gitignore
+!/a**/[ab]
+--- tree
+*/#a/#/.c
+-/x?/x.c
+^/ab
+a.o
+a\b/c/*/B
+ab
+ba/src/ a/#
+x.C/b/a/#a
+--- expect
+### flat-367
+--- .gitignore
+AB/\*
+/build/x.C
+--- tree
+!/build
+\/AB
+\/b
+^/!a/!
+a /~
+a\b/]/[ab]
+b/b
+build/A/#a/B
+k.o/^/x.C/a-b
+x.C
+--- expect
+### flat-368
+--- .gitignore
+!
+ab/a**
+--- tree
+!/#a
+!a/src
+#
+#a/ab/x.c/x.c
+AB/\
+]
+b
+x.C
+x?/!a/k.o
+~/src
+--- expect
+### flat-369
+--- .gitignore
+[[:punct:]]
+![[:alpha:]/ a/AB
+--- tree
+#/x.C/AB/ a
+.x/x.c/a⟨20⟩
+ba/B/*
+build/AB/a\b/src
+c
+x.C/B
+x?
+--- expect
+I #/ ⇐ .gitignore:1:[[:punct:]]
+I #/x.C/ ⇐ .gitignore:1:[[:punct:]]
+I #/x.C/AB/ ⇐ .gitignore:1:[[:punct:]]
+I #/x.C/AB/ a ⇐ .gitignore:1:[[:punct:]]
+I ba/B/* ⇐ .gitignore:1:[[:punct:]]
+### flat-370
+--- .gitignore
+!/src/a/
+--- tree
+B/A
+a /#a/#a/!a
+a.o
+a/c/b
+a\b/*
+x?/b/~
+--- expect
+### flat-371
+--- .gitignore
+/#
+*?/[ab]/B
+--- tree
+#/a\b
+#a/A/a.o/!
+-/AB
+.x/a-b
+b/B
+k.o/B
+--- expect
+I #/ ⇐ .gitignore:1:/#
+I #/a\b ⇐ .gitignore:1:/#
+### flat-372
+--- .gitignore
+?\⟨20⟩⟨20⟩
+A/\[
+--- tree
+!a/#
+.x
+\
+^/.c
+^/c
+a⟨20⟩
+a\b
+k.o
+--- expect
+I a⟨20⟩ ⇐ .gitignore:1:?\⟨20⟩
+### flat-373
+--- .gitignore
+\[/**
+/*.o
+!!a/[A]/A/
+?/src
+--- tree
+#a/#a/A
+a/b/]/#
+a\b/B
+ab/!a
+b/[ab]/b
+k.o/*
+src/#/a\b/b
+x?/AB
+--- expect
+I k.o/ ⇐ .gitignore:2:/*.o
+I k.o/* ⇐ .gitignore:2:/*.o
+### flat-374
+--- .gitignore
+!\\/
+!/a /**
+!*.C/⟨20⟩
+/k.o
+--- tree
+!/ba
+-
+[ab]/a /B/a-b
+aB/c
+a\b/!a/A
+c/A/AB
+k.o
+--- expect
+I k.o ⇐ .gitignore:4:/k.o
+### flat-375
+--- .gitignore
+[*]
+a\b/aB
+--- tree
+!
+#/x?/!/x.C
+aB/#/x?
+build/a\b/x?/a.o
+--- expect
+### flat-376
+--- .gitignore
+~/a-b
+**/[[:alpha:]]/x.c/a-b
+[[:bogus:]]
+a**b/
+--- tree
+.c/#
+.c/a-b/build/x.C
+a.o
+k.o
+~/x.c
+--- expect
+I .c/a-b/ ⇐ .gitignore:4:a**b/
+I .c/a-b/build/ ⇐ .gitignore:4:a**b/
+I .c/a-b/build/x.C ⇐ .gitignore:4:a**b/
+### flat-377
+--- .gitignore
+/AB/*?/*.c
+--- tree
+ a
+AB
+\/A/!a/#a
+a-b/ba/ba
+k.o/ab/A/a-b
+--- expect
+### flat-378
+--- .gitignore
+[]a]/#a/
+!\A/\A/a\ /⟨20⟩
+\?
+--- tree
+!/ba
+.x
+aB/#a
+build
+--- expect
+### flat-379
+--- .gitignore
+x.?/[^a]
+^/
+/~/build
+--- tree
+ a/ba/AB
+!a/*/!a/a\b
+^
+ab/A
+build/x.C
+k.o
+x.C
+~
+--- expect
+### flat-380
+--- .gitignore
+**/#a⟨20⟩⟨20⟩
+--- tree
+*/ a
+*/-
+ab
+--- expect
+### flat-381
+--- .gitignore
+b/A
+ab
+]/
+--- tree
+ a
+#/src
+A
+[ab]/b/x.c
+a /]
+ab/#a
+b/c/^
+src/~
+--- expect
+I ab/ ⇐ .gitignore:2:ab
+I ab/#a ⇐ .gitignore:2:ab
+### flat-382
+--- .gitignore
+/[ab]/#a/!
+.c
+x.?/#a
+\a\b/a\⟨20⟩
+--- tree
+-
+a-b/\/~/#a
+a\b/ab
+src/!/#
+src/src/c
+--- expect
+### flat-383
+--- .gitignore
+**/\[
+!/c
+*.o/c
+--- tree
+#/*/#a/#a
+#a/a.o
+*
+.c/AB/a\b
+\
+b
+c/]/^/ a
+c/]/x.c
+src
+~/c
+--- expect
+! c/ ⇐ .gitignore:2:!/c
+### flat-384
+--- .gitignore
+![ab]/
+--- tree
+*
+\/.x
+^/~
+a-b/ab
+a/]/.x/#a
+aB
+c
+src
+x.C/b/[ab]
+x.c
+--- expect
+! a/ ⇐ .gitignore:1:![ab]/
+! x.C/b/ ⇐ .gitignore:1:![ab]/
+### flat-385
+--- .gitignore
+!\\/a*
+**//[a-]
+[ab]/#a/[^a]
+--- tree
+!/!/-/a\b
+!a/.c/!/k.o
+#a/#
+-/-
+[ab]/AB
+]/b/build/\
+a.o
+build
+~/x?/!
+--- expect
+### flat-386
+--- .gitignore
+#build
+\\
+--- tree
+#a/*/ba
+-/~/*/-
+A
+[ab]/.x
+a/x?/#/ a
+ba/x?
+build/]
+x.c/ab
+--- expect
+### flat-387
+--- .gitignore
+⟨20⟩⟨20⟩⟨20⟩
+!AB/[[:alpha:]]
+!/\?/AB/A
+/x.c/\*
+[a/*.o\⟨20⟩⟨20⟩
+--- tree
+!a/a/^
+a-b
+aB
+ba/x.c/.c/x?
+build/aB/AB/#a
+~
+--- expect
+### flat-388
+--- .gitignore
+[!]]/**
+[a-]
+--- tree
+.x/ a
+^/B
+a-b/.c
+b/~/x.C/k.o
+k.o/B
+src/x?/^/x.c
+x?/A/#a/!a
+--- expect
+I ^/B ⇐ .gitignore:1:[!]]/**
+I b/~/ ⇐ .gitignore:1:[!]]/**
+I b/~/x.C/ ⇐ .gitignore:1:[!]]/**
+I b/~/x.C/k.o ⇐ .gitignore:1:[!]]/**
+### flat-389
+--- .gitignore
+!**/a\b/
+**b/a\⟨20⟩
+--- tree
+ a/x.C
+*/c/\
+-/a-b/x.c/a
+.c/AB/!a
+\/*/a\b/*
+ab/!a
+k.o/-
+x.C/x.c
+--- expect
+! ab/ ⇐ .gitignore:1:!**/a\b/
+### flat-390
+--- .gitignore
+/ba/[!a]
+\A/[!a]/⟨20⟩⟨20⟩
+!/[[:bogus:]]
+!b/x.C/[[:]
+--- tree
+-/ a/b
+AB/x?/aB/aB
+ab/!
+ba/!a/#a/!a
+x.C/ba
+--- expect
+### flat-391
+--- .gitignore
+!k.o
+!a⟨20⟩
+/\[/**b
+--- tree
+ a/a\b
+!a
+A/B
+^/x?/c/.x
+a-b
+c/.c/.x
+k.o
+x.C
+--- expect
+! k.o ⇐ .gitignore:1:!k.o
+### flat-392
+--- .gitignore
+\!/~/x.C/
+AB//**
+--- tree
+!a/\/k.o/aB
+#
+#a/#a/k.o/~
+B/]/#
+ba/b/a-b/x.C
+c/src
+x?/AB/-/.c
+--- expect
+### flat-393
+--- .gitignore
+*
+![^a]/b/\[
+[a\-c]/*.c
+--- tree
+!/build/B
+*/c
+.x/#a
+AB/a /B
+B/#a
+^/.x
+ab/b
+b/~/a
+c
+x.C
+~
+--- expect
+I !/ ⇐ .gitignore:1:*
+I !/build/ ⇐ .gitignore:1:*
+I !/build/B ⇐ .gitignore:1:*
+I */ ⇐ .gitignore:1:*
+I */c ⇐ .gitignore:1:*
+I .gitignore ⇐ .gitignore:1:*
+I .x/ ⇐ .gitignore:1:*
+I .x/#a ⇐ .gitignore:1:*
+I AB/ ⇐ .gitignore:1:*
+I AB/a / ⇐ .gitignore:1:*
+I AB/a /B ⇐ .gitignore:1:*
+I B/ ⇐ .gitignore:1:*
+I B/#a ⇐ .gitignore:1:*
+I ^/ ⇐ .gitignore:1:*
+I ^/.x ⇐ .gitignore:1:*
+I ab/ ⇐ .gitignore:1:*
+I ab/b ⇐ .gitignore:1:*
+I b/ ⇐ .gitignore:1:*
+I b/~/ ⇐ .gitignore:1:*
+I b/~/a ⇐ .gitignore:1:*
+I c ⇐ .gitignore:1:*
+I x.C ⇐ .gitignore:1:*
+I ~ ⇐ .gitignore:1:*
+### flat-394
+--- .gitignore
+ !\[
+.c/a /[!a]/
+--- tree
+*/a-b
+\
+a⟨20⟩
+ba/*
+--- expect
+### flat-395
+--- .gitignore
+!/[[:alpha:]]
+--- tree
+.c/\
+x?
+~/x?/[ab]
+--- expect
+### flat-396
+--- .gitignore
+[--a]/
+[[:upper:]]/[!a]
+#
+--- tree
+ a/ab
+!a/B/-
+#/a-b
+#a
+]/ a
+^/.c/^/!
+a /#
+a-b/ba/\/.x
+k.o/!a/#a
+x.C/ab
+x?/!
+--- expect
+I !a/B/ ⇐ .gitignore:1:[--a]/
+I !a/B/- ⇐ .gitignore:1:[--a]/
+I ]/ ⇐ .gitignore:1:[--a]/
+I ]/ a ⇐ .gitignore:1:[--a]/
+I ^/ ⇐ .gitignore:1:[--a]/
+I ^/.c/ ⇐ .gitignore:1:[--a]/
+I ^/.c/^/ ⇐ .gitignore:1:[--a]/
+I ^/.c/^/! ⇐ .gitignore:1:[--a]/
+I a-b/ba/\/ ⇐ .gitignore:1:[--a]/
+I a-b/ba/\/.x ⇐ .gitignore:1:[--a]/
+### flat-397
+--- .gitignore
+**//*b/
+[[:]/[*]
+/*
+--- tree
+ a/A
+!a
+#/.c/ a/k.o
+]/a-b/x?
+^/*/src/build
+a.o/-
+a.o/x.C/.x/x?
+aB/!a/*/~
+--- expect
+I  a/ ⇐ .gitignore:3:/*
+I  a/A ⇐ .gitignore:3:/*
+I !a ⇐ .gitignore:3:/*
+I #/ ⇐ .gitignore:3:/*
+I #/.c/ ⇐ .gitignore:3:/*
+I #/.c/ a/ ⇐ .gitignore:3:/*
+I #/.c/ a/k.o ⇐ .gitignore:3:/*
+I .gitignore ⇐ .gitignore:3:/*
+I ]/ ⇐ .gitignore:3:/*
+I ]/a-b/ ⇐ .gitignore:3:/*
+I ]/a-b/x? ⇐ .gitignore:3:/*
+I ^/ ⇐ .gitignore:3:/*
+I ^/*/ ⇐ .gitignore:3:/*
+I ^/*/src/ ⇐ .gitignore:3:/*
+I ^/*/src/build ⇐ .gitignore:3:/*
+I a.o/ ⇐ .gitignore:3:/*
+I a.o/- ⇐ .gitignore:3:/*
+I a.o/x.C/ ⇐ .gitignore:3:/*
+I a.o/x.C/.x/ ⇐ .gitignore:3:/*
+I a.o/x.C/.x/x? ⇐ .gitignore:3:/*
+I aB/ ⇐ .gitignore:3:/*
+I aB/!a/ ⇐ .gitignore:3:/*
+I aB/!a/*/ ⇐ .gitignore:3:/*
+I aB/!a/*/~ ⇐ .gitignore:3:/*
+### flat-398
+--- .gitignore
+\/AB/
+!AB/\\/
+--- tree
+!
+!a
+#a/\
+#a/b
+.c
+B/AB/[ab]
+\/-/a-b/ab
+a\b
+b/x.C/*/]
+x.C
+--- expect
+### flat-399
+--- .gitignore
+/[A-Z]
+!.c
+--- tree
+.c/^
+.x/-
+A/AB/-/x.c
+a
+a.o/x.c
+src
+x.c/A
+x.c/b/aB/]
+--- expect
+! .c/ ⇐ .gitignore:2:!.c
+I A/ ⇐ .gitignore:1:/[A-Z]
+I A/AB/ ⇐ .gitignore:1:/[A-Z]
+I A/AB/-/ ⇐ .gitignore:1:/[A-Z]
+I A/AB/-/x.c ⇐ .gitignore:1:/[A-Z]
+### flat-400
+--- .gitignore
+\!AB
+a**/*.o
+--- tree
+#a/[ab]/#/a⟨20⟩
+*/-
+-/^
+a.o/ab/a⟨20⟩
+aB/AB/AB/]
+b/#a
+ba/a
+build/^
+build/build/#
+k.o
+--- expect
+### flat-401
+--- .gitignore
+/src
+\[
+!AB/x?/*?
+--- tree
+#/AB/x?
+-
+.x/a.o
+AB/]
+[ab]/^
+a.o/k.o
+ab/src
+k.o
+x.C/!a/.x/!
+~/ab
+--- expect
+### flat-402
+--- .gitignore
+!-/***
+!*.C/\A/\?
+--- tree
+AB/*
+]
+a-b/!/c/^
+ab/build/x?/.c
+b/ a
+k.o/-/^
+x.C/ba/ab
+x.c/~
+--- expect
+### flat-403
+--- .gitignore
+\\/ab/[!a]
+![[:upper:]]
+--- tree
+#
+.x/k.o
+B
+]
+^
+aB/aB
+ab
+build/!/*/.c
+src/x.c
+x.c
+~
+--- expect
+! B ⇐ .gitignore:2:![[:upper:]]
+### flat-404
+--- .gitignore
+a**/ab
+***
+\[/[ab]
+--- tree
+B
+[ab]/A/!
+x.C
+x?/*/.x
+--- expect
+I .gitignore ⇐ .gitignore:2:***
+I B ⇐ .gitignore:2:***
+I [ab]/ ⇐ .gitignore:2:***
+I [ab]/A/ ⇐ .gitignore:2:***
+I [ab]/A/! ⇐ .gitignore:2:***
+I x.C ⇐ .gitignore:2:***
+I x?/ ⇐ .gitignore:2:***
+I x?/*/ ⇐ .gitignore:2:***
+I x?/*/.x ⇐ .gitignore:2:***
+### flat-405
+--- .gitignore
+a\b
+ B
+--- tree
+!
+#a/AB/a\b/a\b
+-/k.o/a\b/#
+.x
+B
+[ab]/~/.x
+^
+b
+x.C
+--- expect
+### flat-406
+--- .gitignore
+/**b/\
+ab/[--a]
+--- tree
+#a
+A/\
+A/^/#/b
+b
+src
+x.c/*
+x?/src
+--- expect
+### flat-407
+--- .gitignore
+!x.?/
+[*]/
+!*?/*b/a*
+/[[:bogus:]]
+--- tree
+#
+AB
+[ab]/aB
+a-b/a\b
+a\b/a
+ab/x.c/k.o/c
+c
+k.o
+x.c
+--- expect
+! ab/x.c/ ⇐ .gitignore:1:!x.?/
+### flat-408
+--- .gitignore
+c
+\!-/c/*.o
+--- tree
+ a/c/src/AB
+.x/]
+AB/-/#/\
+^
+x.C/.x
+--- expect
+I  a/c/ ⇐ .gitignore:1:c
+I  a/c/src/ ⇐ .gitignore:1:c
+I  a/c/src/AB ⇐ .gitignore:1:c
+### flat-409
+--- .gitignore
+![!a]
+!*.C
+--- tree
+ a
+]/^/-/[ab]
+b
+ba
+src
+--- expect
+! ]/ ⇐ .gitignore:1:![!a]
+! ]/^/ ⇐ .gitignore:1:![!a]
+! ]/^/-/ ⇐ .gitignore:1:![!a]
+! b ⇐ .gitignore:1:![!a]
+### flat-410
+--- .gitignore
+!/[[:lower:]]/\A/AB
+#/src/[]a]
+[ab]
+/a*
+--- tree
+!a
+AB
+[ab]/B
+a/B
+build/c
+x.c/build/ba
+--- expect
+I a/ ⇐ .gitignore:4:/a*
+I a/B ⇐ .gitignore:4:/a*
+### flat-411
+--- .gitignore
+[[:upper:]]
+--- tree
+#a
+.c
+.x/a\b
+[ab]/ab
+\/.c
+a/a/#a/*
+ba
+x.c
+--- expect
+### flat-412
+--- .gitignore
+k.o/*
+!**b/.c/a-b
+/b\⟨20⟩⟨20⟩
+[!a]/**b/#a
+--- tree
+!a
+*/a-b
+.c/A/*/ba
+a.o/]
+a\b
+ab/ a/x.C/!
+--- expect
+### flat-413
+--- .gitignore
+#a/.c
+--- tree
+ a/A/!a
+ a/x?
+#a/a /a\b/.c
+.c/AB
+]
+a-b/aB
+ab/*/c
+b
+--- expect
+### flat-414
+--- .gitignore
+*.C
+--- tree
+B/]
+a
+a /src/a.o/#
+a.o/aB/~/a⟨20⟩
+build
+~
+--- expect
+### flat-415
+--- .gitignore
+
+c/
+/c
+--- tree
+!a/-/a⟨20⟩
+B/x.C
+[ab]/[ab]/[ab]
+src/c/a/aB
+--- expect
+I src/c/ ⇐ .gitignore:2:c/
+I src/c/a/ ⇐ .gitignore:2:c/
+I src/c/a/aB ⇐ .gitignore:2:c/
+### flat-416
+--- .gitignore
+ab/
+a\b
+src//**
+/x?/#a
+--- tree
+.c/AB
+a /x?
+a-b/x.C
+aB/src
+a\b/aB
+build/#a/#/ a
+src/.c
+--- expect
+### flat-417
+--- .gitignore
+!/\a/[ab]
+--- tree
+*/a-b/A/ a
+*/x.c
+A/AB/!
+[ab]/a\b
+]/AB/!a/ba
+a.o/A
+a\b/.c/x.c/src
+c/#a
+c/AB
+src/]
+x.c
+--- expect
+### flat-418
+--- .gitignore
+![ab]
+--- tree
+*/AB
+.c/!
+.c/-/!a/AB
+[ab]
+\/AB/x.c
+\/b/!a/.x
+a⟨20⟩
+a.o/a
+a.o/x.c
+a/a.o
+ba/src
+x.C/*
+--- expect
+! \/b/ ⇐ .gitignore:1:![ab]
+! a/ ⇐ .gitignore:1:![ab]
+! a.o/a ⇐ .gitignore:1:![ab]
+### flat-419
+--- .gitignore
+\![[:alpha:]]/[a\-c]
+[[:punct:]]/[!]]/[ab]
+*.C/
+--- tree
+#a/x?/AB
+.x
+A/b/build
+[ab]/B/AB
+a.o/-
+a.o/aB/]
+a\b
+c
+k.o/#
+--- expect
+### flat-420
+--- .gitignore
+!/.x
+--- tree
+.x/!a
+B/A/a\b/x.C
+[ab]/b
+a /a\b
+src/.c
+src/a/a.o/*
+--- expect
+! .x/ ⇐ .gitignore:1:!/.x
+### flat-421
+--- .gitignore
+*
+--- tree
+!/[ab]
+#a/aB/build
+.c/ab
+B/build/aB/b
+\
+a
+a-b/*
+src/c/.x
+x?/ab/AB
+--- expect
+I !/ ⇐ .gitignore:1:*
+I !/[ab] ⇐ .gitignore:1:*
+I #a/ ⇐ .gitignore:1:*
+I #a/aB/ ⇐ .gitignore:1:*
+I #a/aB/build ⇐ .gitignore:1:*
+I .c/ ⇐ .gitignore:1:*
+I .c/ab ⇐ .gitignore:1:*
+I .gitignore ⇐ .gitignore:1:*
+I B/ ⇐ .gitignore:1:*
+I B/build/ ⇐ .gitignore:1:*
+I B/build/aB/ ⇐ .gitignore:1:*
+I B/build/aB/b ⇐ .gitignore:1:*
+I \ ⇐ .gitignore:1:*
+I a ⇐ .gitignore:1:*
+I a-b/ ⇐ .gitignore:1:*
+I a-b/* ⇐ .gitignore:1:*
+I src/ ⇐ .gitignore:1:*
+I src/c/ ⇐ .gitignore:1:*
+I src/c/.x ⇐ .gitignore:1:*
+I x?/ ⇐ .gitignore:1:*
+I x?/ab/ ⇐ .gitignore:1:*
+I x?/ab/AB ⇐ .gitignore:1:*
+### flat-422
+--- .gitignore
+k.o/[*]/[[:]
+![]a]/*.c
+--- tree
+#a/AB/a-b/ab
+*/x?
+.c/[ab]/x.c/B
+A/ a/-
+A/-
+A/.x/*/B
+aB/ba/]
+ba/a/#
+x.C/k.o
+x.c
+--- expect
+### flat-423
+--- .gitignore
+!/
+/ab/[[:space:]]/
+--- tree
+*/a-b
+.x/~
+a /B/b/a⟨20⟩
+a\b/#
+ab/\/aB/.x
+build/a-b
+k.o/a
+x?
+--- expect
+### flat-424
+--- .gitignore
+[--a]/.c/#a
+--- tree
+ a
+!a
+^/a-b/!a/A
+a\b/]/.c
+ba/\/#a/^
+--- expect
+### flat-425
+--- .gitignore
+\![\]]/a**
+a**/
+*b
+--- tree
+#
+#a
+B
+^/*
+a.o/aB
+aB/ a/]/a
+aB/[ab]
+ab/src/x.C/-
+x?
+~
+--- expect
+I a.o/ ⇐ .gitignore:2:a**/
+I a.o/aB ⇐ .gitignore:2:a**/
+I aB/ ⇐ .gitignore:2:a**/
+I aB/ a/ ⇐ .gitignore:2:a**/
+I aB/ a/]/ ⇐ .gitignore:2:a**/
+I aB/ a/]/a ⇐ .gitignore:2:a**/
+I aB/[ab] ⇐ .gitignore:2:a**/
+I ab/ ⇐ .gitignore:3:*b
+I ab/src/ ⇐ .gitignore:3:*b
+I ab/src/x.C/ ⇐ .gitignore:3:*b
+I ab/src/x.C/- ⇐ .gitignore:3:*b
+### flat-426
+--- .gitignore
+[A]
+/a**b
+##/[A]
+![[:]/a**b
+--- tree
+!
+!a/!
+-
+AB
+ab/.x/a\b
+build/ a/^/A
+src/]/#
+src/ba/aB
+x?
+--- expect
+I ab/ ⇐ .gitignore:2:/a**b
+I ab/.x/ ⇐ .gitignore:2:/a**b
+I ab/.x/a\b ⇐ .gitignore:2:/a**b
+I build/ a/^/A ⇐ .gitignore:1:[A]
+### flat-427
+--- .gitignore
+\!a //**
+--- tree
+]/~/*
+a /src/\
+aB/a\b/.x
+ba/k.o/#a
+src/a-b/build
+~
+--- expect
+### flat-428
+--- .gitignore
+[[:alpha:]]/\A/*A*
+/A/[!]]/[a/
+# c
+[a-c]
+--- tree
+ a
+AB/AB/.c
+a /AB
+aB/~
+a\b
+ab/a⟨20⟩
+build/k.o/A/^
+--- expect
+### flat-429
+--- .gitignore
+\[⟨20⟩
+--- tree
+A/]/\/a.o
+a⟨20⟩
+a.o
+aB/c
+a\b/x?/!
+ab/!/B
+ba/build
+~/ba
+--- expect
+### flat-430
+--- .gitignore
+![[:punct:]]
+!
+a**/a\b
+--- tree
+B
+[ab]/A/src
+\/!a
+a\b
+ab/!/x.C/A
+c/!
+k.o
+--- expect
+! \/ ⇐ .gitignore:1:![[:punct:]]
+! ab/!/ ⇐ .gitignore:1:![[:punct:]]
+! c/! ⇐ .gitignore:1:![[:punct:]]
+### flat-431
+--- .gitignore
+#a/!a/[a-]
+!/a
+/[!a]/b/[[:alpha:]]
+a\b/.c/**
+--- tree
+!/k.o
+#a
+*/a
+-
+.c/ a
+A
+a
+a-b
+b
+build/a\b
+--- expect
+! a ⇐ .gitignore:2:!/a
+### flat-432
+--- .gitignore
+c/
+--- tree
+*/k.o/aB
+.c/build/a⟨20⟩
+B/#/.x
+a /x.c/x?/a.o
+aB/ab/*
+a\b
+b/aB
+c
+x.c/^
+x?/#a
+~/a-b/build/^
+--- expect
+### flat-433
+--- .gitignore
+![[:space:]]/a\⟨20⟩
+a\ /[a/[!a]
+k.o
+!a**b
+--- tree
+-/^
+AB/.x
+[ab]/build
+a-b/ab/aB
+a\b/a-b/B
+ab/ab/k.o/k.o
+k.o/build/aB
+--- expect
+! a-b/ ⇐ .gitignore:4:!a**b
+! a-b/ab/ ⇐ .gitignore:4:!a**b
+! a\b/ ⇐ .gitignore:4:!a**b
+! a\b/a-b/ ⇐ .gitignore:4:!a**b
+! ab/ ⇐ .gitignore:4:!a**b
+! ab/ab/ ⇐ .gitignore:4:!a**b
+I ab/ab/k.o/ ⇐ .gitignore:3:k.o
+I ab/ab/k.o/k.o ⇐ .gitignore:3:k.o
+I k.o/ ⇐ .gitignore:3:k.o
+I k.o/build/ ⇐ .gitignore:3:k.o
+I k.o/build/aB ⇐ .gitignore:3:k.o
+### flat-434
+--- .gitignore
+\[/\\
+/#a/[[:]
+--- tree
+!/AB/ab
+!/c
+#a/-/#
+.c/b/b
+A
+a.o/A/A
+a/-
+aB/!a
+ab/ a/build/~
+x.C
+~/ba/x.c/build
+--- expect
+### flat-435
+--- .gitignore
+/ab
+! a
+\![A-Z]/A/aB/
+/a**
+--- tree
+ a/a⟨20⟩
+a-b/!a
+ab/AB/aB
+ba
+--- expect
+!  a/ ⇐ .gitignore:2:! a
+I a-b/ ⇐ .gitignore:4:/a**
+I a-b/!a ⇐ .gitignore:4:/a**
+I ab/ ⇐ .gitignore:4:/a**
+I ab/AB/ ⇐ .gitignore:4:/a**
+I ab/AB/aB ⇐ .gitignore:4:/a**
+### flat-436
+--- .gitignore
+#/[[:bogus:]]/?
+![[:bogus:]]/#/*.C/
+a/[]a]/[[:punct:]]/
+[ab]/b/
+--- tree
+#
+A/ba
+x?/x.C/a-b/a\b
+--- expect
+### flat-437
+--- .gitignore
+!\*/
+!\a
+*.C
+--- tree
+#/#
+[ab]/-/a /src
+a-b/*
+a\b
+x.c/x.C/]/.c
+--- expect
+I x.c/x.C/ ⇐ .gitignore:3:*.C
+I x.c/x.C/]/ ⇐ .gitignore:3:*.C
+I x.c/x.C/]/.c ⇐ .gitignore:3:*.C
+### flat-438
+--- .gitignore
+ab/src
+--- tree
+#/b
+[ab]/ab/.c
+\/x.C
+^/*/\/ab
+aB
+ba
+c
+src/[ab]/ a/x.c
+src/ab/a/AB
+x?/^
+x?/src
+--- expect
+### flat-439
+--- .gitignore
+a /x.C
+x.C/aB/
+[a-]
+build
+--- tree
+#/x.C/ab/build
+-
+.c
+A/^
+]/aB
+a⟨20⟩
+k.o
+x.C/a⟨20⟩
+x.C/c
+x.c/ a
+--- expect
+I #/x.C/ab/build ⇐ .gitignore:4:build
+I - ⇐ .gitignore:3:[a-]
+### flat-440
+--- .gitignore
+[^a]/x.C
+--- tree
+#/ab/*/aB
+AB
+a-b/x.C
+a.o/.x/x.C
+a/*
+aB/^/build/[ab]
+a\b/a\b/\/x.C
+ab/B/A
+x.C/.x/~/!a
+--- expect
+### flat-441
+--- .gitignore
+a**/
+!/[a\-c]
+--- tree
+#a
+*/a.o/c/b
+.x/#a/.x/B
+AB/a/a
+a-b/aB
+ab
+b/ba
+c/~
+--- expect
+I */a.o/ ⇐ .gitignore:1:a**/
+I */a.o/c/ ⇐ .gitignore:1:a**/
+I */a.o/c/b ⇐ .gitignore:1:a**/
+I AB/a/ ⇐ .gitignore:1:a**/
+I AB/a/a ⇐ .gitignore:1:a**/
+I a-b/ ⇐ .gitignore:1:a**/
+I a-b/aB ⇐ .gitignore:1:a**/
+! c/ ⇐ .gitignore:2:!/[a\-c]
+### flat-442
+--- .gitignore
+![[:alpha:]]/]
+ab
+![[:upper:]]
+!
+[[:space:]]/~
+--- tree
+!/AB/x.c/ab
+]
+a⟨20⟩
+aB/c
+ba/!
+~
+--- expect
+I !/AB/x.c/ab ⇐ .gitignore:2:ab
+### flat-443
+--- .gitignore
+\
+!a*/*?/.c/
+--- tree
+-
+\
+a/x.c/\
+x.c/k.o/.c/x.c
+--- expect
+### flat-444
+--- .gitignore
+~/
+!a\ /*.o/[a\-c]
+--- tree
+#a/ a/a\b/*
+.c/\
+AB/a-b
+\/ba/.c
+^
+ba/a-b
+x.C
+~/ a
+--- expect
+I ~/ ⇐ .gitignore:1:~/
+I ~/ a ⇐ .gitignore:1:~/
+### flat-445
+--- .gitignore
+x.C/?
+*.o/*?
+a⟨09⟩
+--- tree
+#
+.c/]/-
+AB/aB
+ab/^/a /ba
+x.C/x?/#a
+x.c/\/a.o/a
+--- expect
+### flat-446
+--- .gitignore
+**/a-b/[a-]
+!/a-b/a⟨20⟩
+/#a
+!a/[[:alpha:]
+--- tree
+-/!
+B/#a
+\/k.o
+a/a-b
+aB
+--- expect
+### flat-447
+--- .gitignore
+\?
+--- tree
+B
+]
+a-b/A/B/~
+aB
+a\b/\
+b/B
+src
+x?/c
+--- expect
+### flat-448
+--- .gitignore
+[[:bogus:]]/
+!/a*/[[:alpha:]]/\⟨20⟩
+!*.o/*?/x.C
+--- tree
+!a/a
+#/x.C
+#a/.c/x.C/ a
+A/[ab]
+B
+\/^
+a-b/A
+aB/!a
+b
+build/A/~/[ab]
+x?/^/a-b/^
+--- expect
+### flat-449
+--- .gitignore
+[[:lower:]]
+--- tree
+ a
+*/aB/A
+A/!a/#a
+ba/ a/~
+build/]
+k.o/ba/#a/^
+src/B
+~/#
+--- expect
+### flat-450
+--- .gitignore
+#
+!k.o/a**/*
+src/a\ /
+!B
+--- tree
+!a/*
+*
+\/#
+]
+a\b
+k.o/B
+x.c/]
+--- expect
+! k.o/B ⇐ .gitignore:4:!B
+### flat-451
+--- .gitignore
+*.C/
+--- tree
+ a/aB/AB
+ a/k.o
+!a/AB/#a
+#
+a /k.o
+a.o/a\b/ab
+a/~/.c/ a
+ba/!/.x
+build
+k.o
+x.c
+--- expect
+### flat-452
+--- .gitignore
+#/!a/*A*/**
+*
+--- tree
+AB
+B/*/B
+B/*/ab/a.o
+a-b/*
+a.o/aB
+a\b/src/ab/\
+b
+ba
+c/!a/b/#
+src/build
+x.C/!
+~
+--- expect
+I .gitignore ⇐ .gitignore:2:*
+I AB ⇐ .gitignore:2:*
+I B/ ⇐ .gitignore:2:*
+I B/*/ ⇐ .gitignore:2:*
+I B/*/B ⇐ .gitignore:2:*
+I B/*/ab/ ⇐ .gitignore:2:*
+I B/*/ab/a.o ⇐ .gitignore:2:*
+I a-b/ ⇐ .gitignore:2:*
+I a-b/* ⇐ .gitignore:2:*
+I a.o/ ⇐ .gitignore:2:*
+I a.o/aB ⇐ .gitignore:2:*
+I a\b/ ⇐ .gitignore:2:*
+I a\b/src/ ⇐ .gitignore:2:*
+I a\b/src/ab/ ⇐ .gitignore:2:*
+I a\b/src/ab/\ ⇐ .gitignore:2:*
+I b ⇐ .gitignore:2:*
+I ba ⇐ .gitignore:2:*
+I c/ ⇐ .gitignore:2:*
+I c/!a/ ⇐ .gitignore:2:*
+I c/!a/b/ ⇐ .gitignore:2:*
+I c/!a/b/# ⇐ .gitignore:2:*
+I src/ ⇐ .gitignore:2:*
+I src/build ⇐ .gitignore:2:*
+I x.C/ ⇐ .gitignore:2:*
+I x.C/! ⇐ .gitignore:2:*
+I ~ ⇐ .gitignore:2:*
+### flat-453
+--- .gitignore
+ab
+/[\]]/a /x.c
+x.?/
+--- tree
+!
+B
+a
+ab/a⟨20⟩
+x.c
+--- expect
+I ab/ ⇐ .gitignore:1:ab
+I ab/a⟨20⟩ ⇐ .gitignore:1:ab
+### flat-454
+--- .gitignore
+!/A/[a
+src
+--- tree
+ a/c/a-b/k.o
+.x/a\b
+A/ a
+^/#a/*
+^/a⟨20⟩
+a.o/*
+ab/b/x?/x.c
+src/!/a/B
+~/*/[ab]/x.c
+--- expect
+I src/ ⇐ .gitignore:2:src
+I src/!/ ⇐ .gitignore:2:src
+I src/!/a/ ⇐ .gitignore:2:src
+I src/!/a/B ⇐ .gitignore:2:src
+### flat-455
+--- .gitignore
+a*/
+a*
+a /[[:space:]]
+--- tree
+ a
+]/a.o
+ab/-
+b/!a
+c/\/!a
+c/x.c
+--- expect
+I ]/a.o ⇐ .gitignore:2:a*
+I ab/ ⇐ .gitignore:2:a*
+I ab/- ⇐ .gitignore:2:a*
+### flat-456
+--- .gitignore
+[[:lower:]]/
+--- tree
+!/B/B
+#a/~/a/ab
+A
+AB
+B
+[ab]/ a
+\
+b
+k.o
+x.C/build
+--- expect
+I #a/~/a/ ⇐ .gitignore:1:[[:lower:]]/
+I #a/~/a/ab ⇐ .gitignore:1:[[:lower:]]/
+### flat-457
+--- .gitignore
+.x//**
+/#a/a/#a
+a
+/\?/a-b
+--- tree
+.x/\
+a-b/src/src/A
+a/src/a/AB
+b/.x/]/#a
+--- expect
+I a/ ⇐ .gitignore:3:a
+I a/src/ ⇐ .gitignore:3:a
+I a/src/a/ ⇐ .gitignore:3:a
+I a/src/a/AB ⇐ .gitignore:3:a
+### flat-458
+--- .gitignore
+\[⟨20⟩
+/?*
+/
+-
+.c/\/[ab]/
+--- tree
+!
+#a/x?
+-
+^
+a/*/^/\
+ab
+c/*
+~/!
+--- expect
+I ! ⇐ .gitignore:2:/?*
+I #a/ ⇐ .gitignore:2:/?*
+I #a/x? ⇐ .gitignore:2:/?*
+I - ⇐ .gitignore:4:-
+I .gitignore ⇐ .gitignore:2:/?*
+I ^ ⇐ .gitignore:2:/?*
+I a/ ⇐ .gitignore:2:/?*
+I a/*/ ⇐ .gitignore:2:/?*
+I a/*/^/ ⇐ .gitignore:2:/?*
+I a/*/^/\ ⇐ .gitignore:2:/?*
+I ab ⇐ .gitignore:2:/?*
+I c/ ⇐ .gitignore:2:/?*
+I c/* ⇐ .gitignore:2:/?*
+I ~/ ⇐ .gitignore:2:/?*
+I ~/! ⇐ .gitignore:2:/?*
+### flat-459
+--- .gitignore
+![\]]/ab/k.o
+!/
+**/*/ab/[--a]
+build
+--- tree
+!/*
+#/A
+A/]/!/-
+]
+a /.c
+a\b/build/x?/^
+ab
+build
+--- expect
+I a\b/build/ ⇐ .gitignore:4:build
+I a\b/build/x?/ ⇐ .gitignore:4:build
+I a\b/build/x?/^ ⇐ .gitignore:4:build
+I build ⇐ .gitignore:4:build
+### flat-460
+--- .gitignore
+ab/
+!**/**/a /
+--- tree
+!/*
+-
+.c
+B/a⟨20⟩
+\/!a/ab/a⟨20⟩
+^/ a
+a
+a /AB
+a.o/a/\/src
+aB
+ab/ba/a-b/AB
+x.C
+--- expect
+I \/!a/ab/ ⇐ .gitignore:1:ab/
+I \/!a/ab/a⟨20⟩ ⇐ .gitignore:1:ab/
+! a / ⇐ .gitignore:2:!**/**/a /
+I ab/ ⇐ .gitignore:1:ab/
+I ab/ba/ ⇐ .gitignore:1:ab/
+I ab/ba/a-b/ ⇐ .gitignore:1:ab/
+I ab/ba/a-b/AB ⇐ .gitignore:1:ab/
+### flat-461
+--- .gitignore
+#!k.o/
+!\\
+/?*/[a-]
+--- tree
+ a/!a/ba
+ a/AB/#
+!a/\/k.o/a.o
+.x
+A/.c/b
+[ab]/x.C
+\
+]/src
+a\b/A
+build
+k.o
+--- expect
+! !a/\/ ⇐ .gitignore:2:!\\
+! \ ⇐ .gitignore:2:!\\
+### flat-462
+--- .gitignore
+k.o/*.o/src
+~/a**\⟨20⟩
+--- tree
+!
+*/k.o/a /\
+^
+a-b
+k.o/x?/ab/~
+x.C
+~/ a/x?
+--- expect
+### flat-463
+--- .gitignore
+!-/\/
+**/build
+--- tree
+-
+AB/[ab]/.c
+[ab]
+\/b/aB
+aB/!a
+x.C
+x?/ a
+--- expect
+### flat-464
+--- .gitignore
+\[[:punct:]]/
+!-
+![ab]
+--- tree
+#a/[ab]
+*/AB
+-/!a
+.c
+AB/*/AB
+[ab]
+\/aB/#
+a.o/a.o
+a.o/aB
+k.o
+src
+x.C/src
+--- expect
+! -/ ⇐ .gitignore:2:!-
+### flat-465
+--- .gitignore
+a /a\⟨20⟩
+[*]
+--- tree
+.c
+.x
+A/~/\
+B
+a /-
+a-b/a-b
+a.o/!a
+a\b/build/A/c
+build
+x?/x.C
+--- expect
+### flat-466
+--- .gitignore
+*?
+--- tree
+!a/-/.c/a-b
+AB/AB/c
+a⟨20⟩
+a-b/#
+a.o/B/b/B
+--- expect
+I !a/ ⇐ .gitignore:1:*?
+I !a/-/ ⇐ .gitignore:1:*?
+I !a/-/.c/ ⇐ .gitignore:1:*?
+I !a/-/.c/a-b ⇐ .gitignore:1:*?
+I .gitignore ⇐ .gitignore:1:*?
+I AB/ ⇐ .gitignore:1:*?
+I AB/AB/ ⇐ .gitignore:1:*?
+I AB/AB/c ⇐ .gitignore:1:*?
+I a⟨20⟩ ⇐ .gitignore:1:*?
+I a-b/ ⇐ .gitignore:1:*?
+I a-b/# ⇐ .gitignore:1:*?
+I a.o/ ⇐ .gitignore:1:*?
+I a.o/B/ ⇐ .gitignore:1:*?
+I a.o/B/b/ ⇐ .gitignore:1:*?
+I a.o/B/b/B ⇐ .gitignore:1:*?
+### flat-467
+--- .gitignore
+!x.C/\a
+*A*/\⟨20⟩⟨20⟩
+!*A*
+--- tree
+ a/a /c
+*/k.o
+a/b
+aB
+a\b/#
+ab/!
+b/x.C/A/B
+src/]/#a
+--- expect
+! b/x.C/A/ ⇐ .gitignore:3:!*A*
+### flat-468
+--- .gitignore
+!build
+--- tree
+!/x.c
+!a
+a /B/A/k.o
+a/[ab]
+ab/[ab]/a/a.o
+k.o
+~
+--- expect
+### flat-469
+--- .gitignore
+ab/#/#a
+--- tree
+\/k.o/a.o/x?
+^/.x/\
+a.o
+aB/A/.x/\
+aB/~
+ba/*
+build/[ab]/ab/ba
+x.C
+x?/#/x?
+--- expect
+### flat-470
+--- .gitignore
+!**//!/
+ab/ab/[a-c]/\
+!a\b/ab/
+[a-]/[[:bogus:]]
+--- tree
+ a/.x
+!/a⟨20⟩
+#/ a
+#a/x.c/AB
+\
+^/c
+a\b
+ab/^/aB
+ba
+build
+k.o
+src/.x
+--- expect
+### flat-471
+--- .gitignore
+![[:space:]]
+\A/
+--- tree
+ a/B
+!/a\b
+#a
+a/!/a\b/build
+ba/\/[ab]
+c/x.c
+x.c
+--- expect
+### flat-472
+--- .gitignore
+/[[:lower:]]
+[*]/[a-]//**
+#a/#a/*?/
+!build/
+--- tree
+a/#a/x.C
+build/!a
+x.c/a
+--- expect
+I a/ ⇐ .gitignore:1:/[[:lower:]]
+I a/#a/ ⇐ .gitignore:1:/[[:lower:]]
+I a/#a/x.C ⇐ .gitignore:1:/[[:lower:]]
+! build/ ⇐ .gitignore:4:!build/
+### flat-473
+--- .gitignore
+/x.?
+!**/.x
+--- tree
+#a/^/#/]
+*/a⟨20⟩
+-/]
+.x
+A/.c/!a
+a/*
+build
+x?
+--- expect
+! .x ⇐ .gitignore:2:!**/.x
+### flat-474
+--- .gitignore
+*.o/~/a\b
+!a\b/**b
+!/\?/
+build/aB
+--- tree
+*/ a
+a /AB
+aB
+a\b/*/\
+src/B
+~
+--- expect
+### flat-475
+--- .gitignore
+[A]/[[:lower:]]/.c
+]/*.o/**
+--- tree
+!
+#a
+]/#/x?
+ba
+--- expect
+### flat-476
+--- .gitignore
+*A*
+ba
+--- tree
+!
+-/a-b
+.x/AB
+]/b/ba
+a
+ab/#/aB/*
+ba
+build/c/!a/!a
+c/AB/aB/aB
+k.o/a /!
+x.c/x?/*
+--- expect
+I .x/AB ⇐ .gitignore:1:*A*
+I ]/b/ba ⇐ .gitignore:2:ba
+I ba ⇐ .gitignore:2:ba
+I c/AB/ ⇐ .gitignore:1:*A*
+I c/AB/aB/ ⇐ .gitignore:1:*A*
+I c/AB/aB/aB ⇐ .gitignore:1:*A*
+### flat-477
+--- .gitignore
+#/k.o/
+[^a]/
+[a-c]/
+--- tree
+!/x.C/a\b/k.o
+#
+B/#/^
+B/*/a.o/A
+^/^
+a /ab
+a-b/a-b
+a\b/ba/~
+build
+k.o/^/aB/[ab]
+src/k.o
+x.C/x.C/x?
+--- expect
+I !/ ⇐ .gitignore:2:[^a]/
+I !/x.C/ ⇐ .gitignore:2:[^a]/
+I !/x.C/a\b/ ⇐ .gitignore:2:[^a]/
+I !/x.C/a\b/k.o ⇐ .gitignore:2:[^a]/
+I B/ ⇐ .gitignore:2:[^a]/
+I B/#/ ⇐ .gitignore:2:[^a]/
+I B/#/^ ⇐ .gitignore:2:[^a]/
+I B/*/ ⇐ .gitignore:2:[^a]/
+I B/*/a.o/ ⇐ .gitignore:2:[^a]/
+I B/*/a.o/A ⇐ .gitignore:2:[^a]/
+I ^/ ⇐ .gitignore:2:[^a]/
+I ^/^ ⇐ .gitignore:2:[^a]/
+I k.o/^/ ⇐ .gitignore:2:[^a]/
+I k.o/^/aB/ ⇐ .gitignore:2:[^a]/
+I k.o/^/aB/[ab] ⇐ .gitignore:2:[^a]/
+### flat-478
+--- .gitignore
+[A-Z]/
+B
+--- tree
+!a/B/x.C
+#
+.x/!a
+[ab]
+]/#
+]/ba/build
+a⟨20⟩
+aB
+b/*
+c/\
+--- expect
+I !a/B/ ⇐ .gitignore:2:B
+I !a/B/x.C ⇐ .gitignore:2:B
+### flat-479
+--- .gitignore
+[--a]/x?/
+--- tree
+*/b
+.x/~/c
+a
+ba
+k.o/build
+x?/~/.x
+--- expect
+### flat-480
+--- .gitignore
+[^a]
+!**//x.?/]/
+--- tree
+!a
+#a
+*/a /a.o
+A
+]
+a/a.o/]/~
+aB/ab
+src/\
+x?/*
+--- expect
+I */ ⇐ .gitignore:1:[^a]
+I */a / ⇐ .gitignore:1:[^a]
+I */a /a.o ⇐ .gitignore:1:[^a]
+I A ⇐ .gitignore:1:[^a]
+I ] ⇐ .gitignore:1:[^a]
+I a/a.o/]/ ⇐ .gitignore:1:[^a]
+I a/a.o/]/~ ⇐ .gitignore:1:[^a]
+I src/\ ⇐ .gitignore:1:[^a]
+I x?/* ⇐ .gitignore:1:[^a]
+### flat-481
+--- .gitignore
+![a/#a
+build/^
+![*]/[[:space:]]/
+^/***
+--- tree
+.c/x.C/-/build
+a /^/a.o/#
+x.c/.c
+--- expect
+### flat-482
+--- .gitignore
+src/k.o
+!**
+[ab]
+--- tree
+!/src
+*
+.x
+AB/b
+[ab]
+\/a/x?/A
+a /*/\
+a-b/[ab]/.c
+a-b/a.o
+b/a /a\b
+b/ab/build/#
+ba/[ab]
+--- expect
+! !/ ⇐ .gitignore:2:!**
+! !/src ⇐ .gitignore:2:!**
+! * ⇐ .gitignore:2:!**
+! .gitignore ⇐ .gitignore:2:!**
+! .x ⇐ .gitignore:2:!**
+! AB/ ⇐ .gitignore:2:!**
+I AB/b ⇐ .gitignore:3:[ab]
+! [ab] ⇐ .gitignore:2:!**
+! \/ ⇐ .gitignore:2:!**
+I \/a/ ⇐ .gitignore:3:[ab]
+I \/a/x?/ ⇐ .gitignore:3:[ab]
+I \/a/x?/A ⇐ .gitignore:3:[ab]
+! a / ⇐ .gitignore:2:!**
+! a /*/ ⇐ .gitignore:2:!**
+! a /*/\ ⇐ .gitignore:2:!**
+! a-b/ ⇐ .gitignore:2:!**
+! a-b/[ab]/ ⇐ .gitignore:2:!**
+! a-b/[ab]/.c ⇐ .gitignore:2:!**
+! a-b/a.o ⇐ .gitignore:2:!**
+I b/ ⇐ .gitignore:3:[ab]
+I b/a / ⇐ .gitignore:3:[ab]
+I b/a /a\b ⇐ .gitignore:3:[ab]
+I b/ab/ ⇐ .gitignore:3:[ab]
+I b/ab/build/ ⇐ .gitignore:3:[ab]
+I b/ab/build/# ⇐ .gitignore:3:[ab]
+! ba/ ⇐ .gitignore:2:!**
+! ba/[ab] ⇐ .gitignore:2:!**
+### flat-483
+--- .gitignore
+**/x.c
+--- tree
+#/ba/.x/ a
+.c
+.x/~
+B/-/B
+a.o/*/aB/a.o
+aB/A
+ab/AB/aB
+ba/.c
+x.c
+x?/a
+--- expect
+I x.c ⇐ .gitignore:1:**/x.c
+### flat-484
+--- .gitignore
+/c/*A*/?*
+![A]/[a-c]
+--- tree
+!/a-b
+#/#a
+#a/b
+#a/~
+A/a.o/a /src
+\/^/x?/c
+a⟨20⟩
+a-b/a\b
+c
+src/x?/x.c
+--- expect
+### flat-485
+--- .gitignore
+[--a]/[a\-c]/\a
+!a**
+!/a**
+# c
+--- tree
+A
+aB
+b/!a/-
+x.c
+--- expect
+! aB ⇐ .gitignore:3:!/a**
+### flat-486
+--- .gitignore
+**/c/!a
+c/*.o/
+--- tree
+#/b
+.c/x.C/a\b/c
+B/!
+\
+a /src/ab
+ab/!
+k.o/a\b/build
+x?
+~/.c/ba/^
+--- expect
+### flat-487
+--- .gitignore
+!src/**
+--- tree
+ a/!a
+ a/a /ab
+ a/src/c/]
+!
+A/k.o
+B/#/]
+\/a /-/a-b
+^/build
+x.C/*/B
+--- expect
+### flat-488
+--- .gitignore
+\?/[a-]
+/**b
+--- tree
+!/B/ab
+#a/.c/x.C
+.x/~
+A/.c/.x/#a
+AB
+B
+a\b/a-b
+b
+ba/B/k.o/.c
+c/a-b/build
+k.o/k.o
+--- expect
+I a\b/ ⇐ .gitignore:2:/**b
+I a\b/a-b ⇐ .gitignore:2:/**b
+I b ⇐ .gitignore:2:/**b
+### flat-489
+--- .gitignore
+**/\A
+k.o/A/x?/
+!
+*b/b/[a-c]/
+--- tree
+ a/aB
+.x/ba/^
+ba/~/B
+x.C
+~/x?
+--- expect
+### flat-490
+--- .gitignore
+x.c/[!a]/
+/a-b/A/\?
+\?/b/ a
+!/a-b
+--- tree
+ a/x.c/.c
+!a/a-b/a-b
+*
+.c/#a
+.c/a.o
+.c/x.c/a.o
+A/a\b
+a⟨20⟩
+ab/a\b
+b/x.c
+c
+--- expect
+### flat-491
+--- .gitignore
+a**b
+[*]/.x
+--- tree
+#
+.c/build/ab
+.x/.c/[ab]
+\/ a
+a/x.C
+a/x.c/x.c/a⟨20⟩
+a\b
+src/^
+x.C/^/ab
+x?/src
+--- expect
+I .c/build/ab ⇐ .gitignore:1:a**b
+I a\b ⇐ .gitignore:1:a**b
+I x.C/^/ab ⇐ .gitignore:1:a**b
+### flat-492
+--- .gitignore
+\\/-
+[!a]/[[:alpha:]/a**
+--- tree
+!a/~
+#a/*/AB/-
+#a/AB
+.c/^/a /*
+A
+a /!/a⟨20⟩
+a\b
+ab
+b/a/!
+build/^/-/x?
+c/ a
+~/ab/ab
+--- expect
+### flat-493
+--- .gitignore
+*.C\⟨20⟩⟨20⟩
+\?/^/a**
+!/c
+--- tree
+*/.x
+.x/AB/!/a-b
+AB
+^/]
+a
+build/]
+--- expect
+### flat-494
+--- .gitignore
+\?
+*.o/a⟨20⟩
+--- tree
+-
+.c/-
+.c/a
+.x/ a
+[ab]
+]/a /#a/#a
+a-b
+a/[ab]
+ba
+--- expect
+### flat-495
+--- .gitignore
+!/x?/
+!**/!a/[[:punct:]]/#a
+!ab/*.C
+--- tree
+!a/AB
+#a/.c/x?
+.c
+.x
+\/^/x.C/ab
+]/]
+a-b/x?
+ba
+--- expect
+### flat-496
+--- .gitignore
+A
+**/-
+ab/
+--- tree
+!a/A/b
+ab/-
+ba/a-b
+x.c/ab/k.o
+--- expect
+I !a/A/ ⇐ .gitignore:1:A
+I !a/A/b ⇐ .gitignore:1:A
+I ab/ ⇐ .gitignore:3:ab/
+I ab/- ⇐ .gitignore:3:ab/
+I x.c/ab/ ⇐ .gitignore:3:ab/
+I x.c/ab/k.o ⇐ .gitignore:3:ab/
+### flat-497
+--- .gitignore
+ba
+\/[!a]
+--- tree
+#
+\/a⟨20⟩
+a /a/src
+a.o/aB/]/a⟨20⟩
+ab/build/B
+k.o/*/]/ba
+x.C
+--- expect
+I k.o/*/]/ba ⇐ .gitignore:1:ba
+### flat-498
+--- .gitignore
+!/k.o
+\!\?/[A]/
+--- tree
+!a/#a/.c
+AB/#/A/a\b
+[ab]/aB/-/ab
+\
+]
+a⟨20⟩
+aB
+x?/x.C/a⟨20⟩
+~/ba
+--- expect
+### flat-499
+--- .gitignore
+!/*A*
+**/*?/
+/
+#[[:alpha:]]
+\!**/[[:punct:]]
+--- tree
+#a
+.x/a⟨20⟩
+[ab]/-/!
+a-b/c/x.c
+ba/*
+build/]
+--- expect
+I .x/ ⇐ .gitignore:2:**/*?/
+I .x/a⟨20⟩ ⇐ .gitignore:2:**/*?/
+I [ab]/ ⇐ .gitignore:2:**/*?/
+I [ab]/-/ ⇐ .gitignore:2:**/*?/
+I [ab]/-/! ⇐ .gitignore:2:**/*?/
+I a-b/ ⇐ .gitignore:2:**/*?/
+I a-b/c/ ⇐ .gitignore:2:**/*?/
+I a-b/c/x.c ⇐ .gitignore:2:**/*?/
+I ba/ ⇐ .gitignore:2:**/*?/
+I ba/* ⇐ .gitignore:2:**/*?/
+I build/ ⇐ .gitignore:2:**/*?/
+I build/] ⇐ .gitignore:2:**/*?/
+### flat-500
+--- .gitignore
+!/.c/c
+--- tree
+!
+-/x?/.x
+.c
+B/#
+]/!
+a /src/!a
+aB/A
+b/a-b/[ab]
+ba/k.o
+src/B/a⟨20⟩
+x.c/ba/ba
+~/c
+--- expect
+### flat-501
+--- .gitignore
+\!*b/a**
+x.?
+!/.x
+!src/\
+--- tree
+.x
+a.o/.c/.x/x?
+build/\/a\b
+src/A/a-b/a.o
+x.c
+--- expect
+! .x ⇐ .gitignore:3:!/.x
+I x.c ⇐ .gitignore:2:x.?
+### flat-502
+--- .gitignore
+!A/a\b/
+--- tree
+A/build
+a-b/a\b
+k.o/!a
+x.c/c
+--- expect
+### flat-503
+--- .gitignore
+!ba/***
+ba
+\[/*
+--- tree
+!a/ a
+AB/!
+a
+a.o/ba/^
+ba
+c/b
+x.c/*
+--- expect
+I a.o/ba/ ⇐ .gitignore:2:ba
+I a.o/ba/^ ⇐ .gitignore:2:ba
+I ba ⇐ .gitignore:2:ba
+### flat-504
+--- .gitignore
+b/~/
+--- tree
+.c/\
+]/]
+a-b
+aB
+ab/a.o/.x/^
+src
+~/c
+--- expect
+### flat-505
+--- .gitignore
+?/
+[[:]/
+--- tree
+#/build
+AB/a-b
+B
+\/b/!a/B
+]/x.c/x.C/!
+a/.c/ a
+ba
+build/!a
+build/b/a/aB
+x?/ a/b
+--- expect
+I #/ ⇐ .gitignore:1:?/
+I #/build ⇐ .gitignore:1:?/
+I \/ ⇐ .gitignore:1:?/
+I \/b/ ⇐ .gitignore:1:?/
+I \/b/!a/ ⇐ .gitignore:1:?/
+I \/b/!a/B ⇐ .gitignore:1:?/
+I ]/ ⇐ .gitignore:1:?/
+I ]/x.c/ ⇐ .gitignore:1:?/
+I ]/x.c/x.C/ ⇐ .gitignore:1:?/
+I ]/x.c/x.C/! ⇐ .gitignore:1:?/
+I a/ ⇐ .gitignore:1:?/
+I a/.c/ ⇐ .gitignore:1:?/
+I a/.c/ a ⇐ .gitignore:1:?/
+I build/b/ ⇐ .gitignore:1:?/
+I build/b/a/ ⇐ .gitignore:1:?/
+I build/b/a/aB ⇐ .gitignore:1:?/
+### flat-506
+--- .gitignore
+[a-c]
+--- tree
+!a/c/!
+*/x?
+-/*/a.o/x.c
+B/src
+\
+a.o
+aB/src/!/c
+b/.c/]/.x
+c
+k.o/x.C
+x.C/ab
+--- expect
+I !a/c/ ⇐ .gitignore:1:[a-c]
+I !a/c/! ⇐ .gitignore:1:[a-c]
+I aB/src/!/c ⇐ .gitignore:1:[a-c]
+I b/ ⇐ .gitignore:1:[a-c]
+I b/.c/ ⇐ .gitignore:1:[a-c]
+I b/.c/]/ ⇐ .gitignore:1:[a-c]
+I b/.c/]/.x ⇐ .gitignore:1:[a-c]
+I c ⇐ .gitignore:1:[a-c]
+### flat-507
+--- .gitignore
+!*?
+--- tree
+!/~
+!a/[ab]/#a/[ab]
+#/x.c/c
+*/x?
+-/src
+.c/a /a\b
+\/.x
+]
+a/aB/-/A
+x.C/!
+x.C/src
+x.c/ a
+--- expect
+! !/ ⇐ .gitignore:1:!*?
+! !/~ ⇐ .gitignore:1:!*?
+! !a/ ⇐ .gitignore:1:!*?
+! !a/[ab]/ ⇐ .gitignore:1:!*?
+! !a/[ab]/#a/ ⇐ .gitignore:1:!*?
+! !a/[ab]/#a/[ab] ⇐ .gitignore:1:!*?
+! #/ ⇐ .gitignore:1:!*?
+! #/x.c/ ⇐ .gitignore:1:!*?
+! #/x.c/c ⇐ .gitignore:1:!*?
+! */ ⇐ .gitignore:1:!*?
+! */x? ⇐ .gitignore:1:!*?
+! -/ ⇐ .gitignore:1:!*?
+! -/src ⇐ .gitignore:1:!*?
+! .c/ ⇐ .gitignore:1:!*?
+! .c/a / ⇐ .gitignore:1:!*?
+! .c/a /a\b ⇐ .gitignore:1:!*?
+! .gitignore ⇐ .gitignore:1:!*?
+! \/ ⇐ .gitignore:1:!*?
+! \/.x ⇐ .gitignore:1:!*?
+! ] ⇐ .gitignore:1:!*?
+! a/ ⇐ .gitignore:1:!*?
+! a/aB/ ⇐ .gitignore:1:!*?
+! a/aB/-/ ⇐ .gitignore:1:!*?
+! a/aB/-/A ⇐ .gitignore:1:!*?
+! x.C/ ⇐ .gitignore:1:!*?
+! x.C/! ⇐ .gitignore:1:!*?
+! x.C/src ⇐ .gitignore:1:!*?
+! x.c/ ⇐ .gitignore:1:!*?
+! x.c/ a ⇐ .gitignore:1:!*?
+### flat-508
+--- .gitignore
+**/[*]
+--- tree
+^/a /a⟨20⟩
+a/~
+a\b/aB
+k.o
+x.c/!/B/~
+--- expect
+### flat-509
+--- .gitignore
+\\*
+/ab/**b
+--- tree
+#/]/!a/ a
+a.o/!a/build
+ab/a.o/A
+build
+k.o/-
+--- expect
+### flat-510
+--- .gitignore
+!x.?/*.c
+a**b
+build/[a-c]
+[*]/
+--- tree
+*
+-/~/!a
+]/AB/build
+]/x.c
+^
+x.c
+~/a.o
+--- expect
+### flat-511
+--- .gitignore
+![[:bogus:]]
+--- tree
+ a
+*/c
+-/~
+B/~
+^/ba
+a⟨20⟩
+aB/c
+a\b/ba
+c/A
+x.c/]
+~/a\b/~
+--- expect
+### flat-512
+--- .gitignore
+!!
+#!k.o/**
+--- tree
+*
+B
+\
+a/\/a
+a\b/#a
+b/AB/aB
+c/!
+x.c/k.o/#a
+--- expect
+! c/! ⇐ .gitignore:1:!!
+### flat-513
+--- .gitignore
+**/[[:lower:]]
+--- tree
+-/a.o/-/k.o
+A
+a-b
+a.o/*
+a/\
+x.c/ a
+--- expect
+I a/ ⇐ .gitignore:1:**/[[:lower:]]
+I a/\ ⇐ .gitignore:1:**/[[:lower:]]
+### flat-514
+--- .gitignore
+B/\*\
+--- tree
+ a/!a
+!/x?
+!a
+*/B/.x/a\b
+]/a\b
+a-b/ba/a.o
+a\b/[ab]/a /.x
+b/a
+ba/^/#/ba
+k.o
+--- expect
+### flat-515
+--- .gitignore
+\a/.c/-
+/[--a]
+![[:alpha:]/**
+!a\b/**⟨09⟩
+--- tree
+ a/a\b
+.c/B
+a.o
+a\b
+k.o/!/ba/-
+k.o/ab/!a
+k.o/src
+src
+x.c/b
+--- expect
+### flat-516
+--- .gitignore
+x.C/
+\
+#
+--- tree
+*/build/build/x.C
+-/aB
+B
+a\b/a /#
+--- expect
+### flat-517
+--- .gitignore
+/\/**
+#!/[^a]
+ k.o/**
+-/
+--- tree
+ a
+-
+AB
+\
+]
+a-b/#a/x.c/#a
+aB/a-b
+x.c
+--- expect
+### flat-518
+--- .gitignore
+!a
+[ab]
+--- tree
+#/#/A/~
+.x
+B/\
+]/*/*
+]/a /^/aB
+^/A
+b/build/~
+src/A/#a/a⟨20⟩
+~/^
+--- expect
+I b/ ⇐ .gitignore:2:[ab]
+I b/build/ ⇐ .gitignore:2:[ab]
+I b/build/~ ⇐ .gitignore:2:[ab]
+### flat-519
+--- .gitignore
+/*.C
+#[a-]/b/
+!/
+\?
+--- tree
+AB
+B/x.c/.c/k.o
+\/A/ab
+]/.c/ba/a⟨20⟩
+aB/k.o
+aB/x.c
+src/src/b/B
+~/a
+--- expect
+### flat-520
+--- .gitignore
+**b/[[:lower:]]
+!#/
+--- tree
+#
+#a/a
+*
+-/a
+.c/ a
+.x/c
+AB/a /aB/-
+[ab]/AB/x.c
+a/!
+--- expect
+### flat-521
+--- .gitignore
+#/aB
+src/a.o/[[:lower:]]
+#?*/k.o
+--- tree
+!
+#a/AB
+-/#a/[ab]/a⟨20⟩
+-/a.o
+AB/^/A/x.c
+a-b
+aB/a-b/ab/b
+b/*/ba/!a
+ba/~
+src/c/A
+--- expect
+### flat-522
+--- .gitignore
+/src/[]a]
+--- tree
+ a/#
+#a
+*/k.o/.c/#
+.c/[ab]
+A
+\
+a.o/src
+aB/k.o
+a\b
+--- expect
+### flat-523
+--- .gitignore
+/[[:punct:]]
+![[:lower:]]
+--- tree
+-
+A
+[ab]
+]/!
+a\b
+ba/x.c
+build
+x.C
+x.c/^/#
+~/~/build
+--- expect
+I - ⇐ .gitignore:1:/[[:punct:]]
+I ]/ ⇐ .gitignore:1:/[[:punct:]]
+I ]/! ⇐ .gitignore:1:/[[:punct:]]
+I ~/ ⇐ .gitignore:1:/[[:punct:]]
+I ~/~/ ⇐ .gitignore:1:/[[:punct:]]
+I ~/~/build ⇐ .gitignore:1:/[[:punct:]]
+### flat-524
+--- .gitignore
+!*.C/[[:bogus:]]
+\[/A
+--- tree
+!a/x.C
+.c
+A/x.c
+AB/]/#/src
+\/c
+a /x.C
+a\b
+x.C/.x/.c
+--- expect
+### flat-525
+--- .gitignore
+a/!a
+!*.C/[A]/
+--- tree
+B/.c
+B/ba/.c/!a
+ba/B/ba/c
+c
+x?
+~
+--- expect
+### flat-526
+--- .gitignore
+!a
+!a**/\\/
+src/src/[[:lower:]]
+/[[:alpha:]/*.c/a**b
+--- tree
+!
+*/.x
+AB/b/src/a-b
+]
+a /b
+a/#/a⟨20⟩
+--- expect
+! a/ ⇐ .gitignore:1:!a
+### flat-527
+--- .gitignore
+/[^a]
+--- tree
+ a/B
+!/B/.c
+!/~/[ab]
+.x/-/ba/B
+B/c
+a /#/.c
+a /a\b/x.c
+a.o/build/k.o
+a/.x
+c/build
+k.o/.x/\/.c
+--- expect
+I !/ ⇐ .gitignore:1:/[^a]
+I !/B/ ⇐ .gitignore:1:/[^a]
+I !/B/.c ⇐ .gitignore:1:/[^a]
+I !/~/ ⇐ .gitignore:1:/[^a]
+I !/~/[ab] ⇐ .gitignore:1:/[^a]
+I B/ ⇐ .gitignore:1:/[^a]
+I B/c ⇐ .gitignore:1:/[^a]
+I c/ ⇐ .gitignore:1:/[^a]
+I c/build ⇐ .gitignore:1:/[^a]
+### flat-528
+--- .gitignore
+x?/[ab]
+**/k.o/x.?/**
+[[:lower:]]/\⟨20⟩⟨20⟩
+--- tree
+!a/a.o
+.c
+AB
+B/a-b
+\
+a /b
+a-b/x?/*
+ba
+x.c
+~/#a
+--- expect
+### flat-529
+--- .gitignore
+#a/\?
+/[a-c]/[--a]
+\?
+--- tree
+!/!
+!/src
+src/x.C/x.c/ba
+~
+--- expect
+### flat-530
+--- .gitignore
+#
+--- tree
+#/ab
+^/b
+a.o
+x.C
+--- expect
+### flat-531
+--- .gitignore
+**//#/#/[[:upper:]]/
+--- tree
+ a/x.C
+!a
+#/#a
+*
+A/*
+\
+]/a-b
+a.o/AB
+b/ab/ab/AB
+ba
+x.c/ab/a-b
+--- expect
+### flat-532
+--- .gitignore
+*b
+**/\\/[A-Z]
+--- tree
+!/^/a/[ab]
+\/x?/ba/[ab]
+build/!/x.C
+src/ a/!/x.C
+--- expect
+### flat-533
+--- .gitignore
+/~/a\ /**/
+[a-c]/[!a]/c/
+/[[:bogus:]]
+⟨20⟩⟨20⟩⟨20⟩
+[[:]/***/
+--- tree
+#/#a
+#a
+.c/B
+A/b
+\
+^/~
+a.o/!
+a\b
+ab/build/!
+c/src/a⟨20⟩
+src/~
+--- expect
+### flat-534
+--- .gitignore
+[*]/[A-Z]/^
+a**b/\\/[[:alpha:]]
+![ab]/[ab]/?*
+a.o
+--- tree
+!a/c
+B
+[ab]
+]/AB/a.o
+]/src/^/c
+a /aB
+b/#a/build/]
+k.o
+x.C
+x?/ a
+~/aB
+~/b/x?/\
+--- expect
+I ]/AB/a.o ⇐ .gitignore:4:a.o
+### flat-535
+--- .gitignore
+!/AB
+--- tree
+ a/AB
+!/x?
+!a/x.C
+A/a/#a
+AB/#a/]/*
+[ab]/#a
+b
+ba/#
+c
+k.o
+--- expect
+! AB/ ⇐ .gitignore:1:!/AB
+### flat-536
+--- .gitignore
+[a-c]/x?/\A
+\\*/
+--- tree
+!/a-b/x?/#a
+.c
+.x/src/a
+AB
+\/a-b
+a /~
+aB
+ab
+ba
+build/k.o/build
+c/aB
+--- expect
+I \/ ⇐ .gitignore:2:\\*/
+I \/a-b ⇐ .gitignore:2:\\*/
+### flat-537
+--- .gitignore
+*.C/!a/
+!a//**
+![A-Z]
+--- tree
+ a/]/b/\
+!a/#a/.x/.x
+-
+.x/!
+A/[ab]
+]/a.o
+a/aB
+a\b
+b/build
+--- expect
+! A/ ⇐ .gitignore:3:![A-Z]
+### flat-538
+--- .gitignore
+![ab]/[\]]/
+/\*/b
+.c
+![[:]/AB/*?/
+--- tree
+*/A/]
+.c/ba/[ab]/b
+\
+aB/AB/k.o
+ab/a.o
+--- expect
+I .c/ ⇐ .gitignore:3:.c
+I .c/ba/ ⇐ .gitignore:3:.c
+I .c/ba/[ab]/ ⇐ .gitignore:3:.c
+I .c/ba/[ab]/b ⇐ .gitignore:3:.c
+### flat-539
+--- .gitignore
+*A*
+--- tree
+ a/\/c/]
+ a/c
+#a/.x/B
+a-b/x.C
+a/ab
+k.o/b
+x.c/.c/a
+--- expect
+### flat-540
+--- .gitignore
+#?*/build
+\a/.x/[a/
+--- tree
+#a/b/.c
+AB/src
+]/a.o/.x/#a
+a
+a\b/b
+ba/.x
+c/a-b/x?/b
+c/~/-/A
+--- expect
+### flat-541
+--- .gitignore
+/\/
+[\]]/\[/ba
+*.C/a.o
+!AB/[\]]/build/
+--- tree
+ a/.x/a-b/a.o
+!a/~/x?/B
+.c/src
+\/k.o
+a-b/!a/!
+a.o/-/a
+a.o/aB
+a\b/#a/a.o/AB
+ba/!/c
+build
+~/a /x.c/ab
+--- expect
+### flat-542
+--- .gitignore
+[]a]/
+k.o/a⟨20⟩
+#!a**/**
+--- tree
+a /~
+a/a\b
+a\b/#a
+k.o/]/c/A
+x.c/A/k.o
+x?
+--- expect
+I a/ ⇐ .gitignore:1:[]a]/
+I a/a\b ⇐ .gitignore:1:[]a]/
+I k.o/]/ ⇐ .gitignore:1:[]a]/
+I k.o/]/c/ ⇐ .gitignore:1:[]a]/
+I k.o/]/c/A ⇐ .gitignore:1:[]a]/
+### flat-543
+--- .gitignore
+\src/
+--- tree
+.c
+B/k.o
+[ab]/src
+\
+^/AB
+aB
+src
+--- expect
+### flat-544
+--- .gitignore
+ !/k.o/[!a]/[[:punct:]]
+x?/c\⟨20⟩⟨20⟩
+a /
+\b
+--- tree
+a / a
+build/-
+k.o/c/b/~
+x?
+--- expect
+I a / ⇐ .gitignore:3:a /
+I a / a ⇐ .gitignore:3:a /
+I k.o/c/b/ ⇐ .gitignore:4:\b
+I k.o/c/b/~ ⇐ .gitignore:4:\b
+### flat-545
+--- .gitignore
+!**/[A]/
+ \A/*.o
+\a/A/
+\\/*/]
+--- tree
+!a/!a
+[ab]/*
+]/[ab]/[ab]
+a/AB/x?
+x?
+--- expect
+### flat-546
+--- .gitignore
+/**
+/[^a]/\[
+--- tree
+-/c
+.c
+c/aB
+src/A/B
+~/k.o
+--- expect
+I -/ ⇐ .gitignore:1:/**
+I -/c ⇐ .gitignore:1:/**
+I .c ⇐ .gitignore:1:/**
+I .gitignore ⇐ .gitignore:1:/**
+I c/ ⇐ .gitignore:1:/**
+I c/aB ⇐ .gitignore:1:/**
+I src/ ⇐ .gitignore:1:/**
+I src/A/ ⇐ .gitignore:1:/**
+I src/A/B ⇐ .gitignore:1:/**
+I ~/ ⇐ .gitignore:1:/**
+I ~/k.o ⇐ .gitignore:1:/**
+### flat-547
+--- .gitignore
+**//\\
+[!a]
+![A]/\*/
+!#a/**
+--- tree
+#a/*/#/a.o
+[ab]/*/!
+[ab]/a\b/!a
+\
+^/.c/x?/-
+a
+a.o/B
+a.o/c/ab
+a\b/^
+ba
+c/#a/aB/~
+--- expect
+! #a/*/ ⇐ .gitignore:4:!#a/**
+! #a/*/#/ ⇐ .gitignore:4:!#a/**
+! #a/*/#/a.o ⇐ .gitignore:4:!#a/**
+I [ab]/*/ ⇐ .gitignore:2:[!a]
+I [ab]/*/! ⇐ .gitignore:2:[!a]
+I \ ⇐ .gitignore:2:[!a]
+I ^/ ⇐ .gitignore:2:[!a]
+I ^/.c/ ⇐ .gitignore:2:[!a]
+I ^/.c/x?/ ⇐ .gitignore:2:[!a]
+I ^/.c/x?/- ⇐ .gitignore:2:[!a]
+I a.o/B ⇐ .gitignore:2:[!a]
+I a.o/c/ ⇐ .gitignore:2:[!a]
+I a.o/c/ab ⇐ .gitignore:2:[!a]
+I a\b/^ ⇐ .gitignore:2:[!a]
+I c/ ⇐ .gitignore:2:[!a]
+I c/#a/ ⇐ .gitignore:2:[!a]
+I c/#a/aB/ ⇐ .gitignore:2:[!a]
+I c/#a/aB/~ ⇐ .gitignore:2:[!a]
+### flat-548
+--- .gitignore
+!/k.o/a-b
+!/AB/k.o
+k.o/#a/.c
+--- tree
+#a/a\b/a-b
+AB
+\
+ab
+ba/a-b/k.o/src
+k.o/x.c
+x.c/src
+--- expect
+### flat-549
+--- .gitignore
+![*]
+--- tree
+A
+[ab]/ba
+^
+a⟨20⟩
+a\b/.c/aB/x?
+a\b/a-b/a\b/a⟨20⟩
+src
+--- expect
+### flat-550
+--- .gitignore
+!aB
+!#a/
+\x.?
+k.o//**
+--- tree
+!a/k.o/.c
+.x/x.c
+B/.x
+aB/b/.c/!
+ab/a\b/!
+c/#a
+src
+--- expect
+I .x/x.c ⇐ .gitignore:3:\x.?
+! aB/ ⇐ .gitignore:1:!aB
+### flat-551
+--- .gitignore
+/\[/*?/
+a-b/\a/
+--- tree
+B/ab/aB/*
+[ab]
+a
+a⟨20⟩
+a-b/[ab]
+a.o
+a\b
+ab/.c
+ba
+c/]
+k.o/ba
+x.c/^/src/x.c
+--- expect
+### flat-552
+--- .gitignore
+!x?
+--- tree
+!
+!a/*/!/.c
+#a/]/ba
+\
+a
+a /!
+aB
+a\b/-/[ab]
+x?/#a
+--- expect
+! x?/ ⇐ .gitignore:1:!x?
+### flat-553
+--- .gitignore
+**/k.o/~/?*
+![*]/
+ba
+x?/ba/
+--- tree
+!a/build/ab/a-b
+*/ab
+B/~/B/!a
+\/x.C
+\/x?/#a
+aB/AB
+ba/#
+c/a /a/x.C
+k.o/ab
+~/c/[ab]
+--- expect
+! */ ⇐ .gitignore:2:![*]/
+I ba/ ⇐ .gitignore:3:ba
+I ba/# ⇐ .gitignore:3:ba
+### flat-554
+--- .gitignore
+**/[[:space:]]\⟨20⟩
+--- tree
+#a
+.x
+AB/#
+B
+[ab]
+a.o/ba/B/b
+a\b/a⟨20⟩
+c/A/A
+x.c/aB/src/!
+~/B/A
+~/c
+--- expect
+### flat-555
+--- .gitignore
+c/*
+x.C/*.C/**
+--- tree
+!a/!/#a/k.o
+!a/#a/aB/a
+!a/src
+*/AB
+.x/~
+B
+a-b
+ba/a\b/k.o/ab
+k.o/k.o
+x.C
+--- expect
+### flat-556
+--- .gitignore
+*.C/
+]/[!a]
+--- tree
+!a
+#/x?/-
+A
+B
+a /]/.x
+ab
+b
+c/ab/a-b/src
+x.c
+~/\
+~/c/#/src
+--- expect
+### flat-557
+--- .gitignore
+ a**b/b
+/*.o
+--- tree
+!a/a⟨20⟩
+A
+a-b/b/\/x.c
+a\b/[ab]/a⟨20⟩
+c/^/~/a.o
+x?/B
+--- expect
+### flat-558
+--- .gitignore
+/k.o/
+/*/***/build
+**/[^a]/
+/?/[!a]
+--- tree
+ a/^/.c
+!/a.o/x.C/ a
+#a/x?
+[ab]/c/c
+]/x.c
+ab/^/a⟨20⟩
+k.o/.x
+x.C/#/]
+--- expect
+I  a/^/ ⇐ .gitignore:3:**/[^a]/
+I  a/^/.c ⇐ .gitignore:3:**/[^a]/
+I !/ ⇐ .gitignore:3:**/[^a]/
+I !/a.o/ ⇐ .gitignore:3:**/[^a]/
+I !/a.o/x.C/ ⇐ .gitignore:3:**/[^a]/
+I !/a.o/x.C/ a ⇐ .gitignore:3:**/[^a]/
+I [ab]/c/ ⇐ .gitignore:3:**/[^a]/
+I [ab]/c/c ⇐ .gitignore:3:**/[^a]/
+I ]/ ⇐ .gitignore:3:**/[^a]/
+I ]/x.c ⇐ .gitignore:3:**/[^a]/
+I ab/^/ ⇐ .gitignore:3:**/[^a]/
+I ab/^/a⟨20⟩ ⇐ .gitignore:3:**/[^a]/
+I k.o/ ⇐ .gitignore:1:/k.o/
+I k.o/.x ⇐ .gitignore:1:/k.o/
+I x.C/#/ ⇐ .gitignore:3:**/[^a]/
+I x.C/#/] ⇐ .gitignore:3:**/[^a]/
+### flat-559
+--- .gitignore
+!build
+aB/[a/
+\c/.c
+!\[/[\]]
+--- tree
+*/]/a-b
+*/a-b
+.c
+a.o/a-b
+aB/!
+aB/a-b
+ab/~
+--- expect
+### flat-560
+--- .gitignore
+/x.?
+![[:punct:]]/ab/*.C
+k.o
+--- tree
+.x/c/a-b/~
+\
+c/[ab]/AB/a-b
+x?/a.o
+--- expect
+### flat-561
+--- .gitignore
+\a.o/[[:punct:]]/ba/
+!a*/
+a.o
+--- tree
+#a
+AB/ba
+B/build/x.C/!a
+^/x?
+a.o
+a/#
+b/ a/.c/B
+build/.c
+--- expect
+! a/ ⇐ .gitignore:2:!a*/
+I a.o ⇐ .gitignore:3:a.o
+### flat-562
+--- .gitignore
+\\/
+!
+!/***/\/[A]
+.c/AB/
+--- tree
+a-b
+ba/a /\/AB
+k.o/*/!a
+x.C/x.c
+--- expect
+I ba/a /\/ ⇐ .gitignore:1:\\/
+I ba/a /\/AB ⇐ .gitignore:1:\\/
+### flat-563
+--- .gitignore
+~/k.o
+#**b/a**\⟨20⟩
+\!?/~
+--- tree
+#
+.c
+.x/!
+AB/a /!a
+AB/a.o/.c/ a
+a-b/x.C/B
+aB/~/b/*
+c/a/b/.c
+x?/a\b
+~
+--- expect
+### flat-564
+--- .gitignore
+⟨20⟩⟨20⟩⟨20⟩
+[[:alpha:]]/c/ a
+ba/
+--- tree
+#/a\b/*/x.C
+*/x.C
+-/\
+.x/b
+a-b/k.o/AB/src
+a\b/-/*
+a\b/]/A
+ba/src
+src/src/-
+x.C/ a/c
+~/A
+--- expect
+I ba/ ⇐ .gitignore:3:ba/
+I ba/src ⇐ .gitignore:3:ba/
+### flat-565
+--- .gitignore
+k.o
+\/a⟨20⟩
+--- tree
+ a/a-b/ a/build
+ a/ba
+#a/A
+#a/a-b/build/[ab]
+B/^
+\/A
+]
+a\b/k.o
+ba
+src/]/k.o
+--- expect
+I a\b/k.o ⇐ .gitignore:1:k.o
+I src/]/k.o ⇐ .gitignore:1:k.o
+### flat-566
+--- .gitignore
+!B/
+!!/[*]
+!***/\\
+--- tree
+!/a-b/!a
+B/b
+^/[ab]/[ab]
+ab/build
+b/^/.c
+ba/a /~/#
+src
+x.c/B/ a/a
+x.c/aB
+--- expect
+! B/ ⇐ .gitignore:1:!B/
+! x.c/B/ ⇐ .gitignore:1:!B/
+### flat-567
+--- .gitignore
+!a*/
+a*/A
+~/*.C/[ab]/
+--- tree
+.c
+AB/[ab]/.c
+]/x.c/c
+aB/ba/a
+ab/#/c
+x.c/.x
+x.c/A
+x?/#a
+x?/a⟨20⟩
+~/!a
+~/\
+--- expect
+! aB/ ⇐ .gitignore:1:!a*/
+! ab/ ⇐ .gitignore:1:!a*/
+### flat-568
+--- .gitignore
+[A-Z]/*.o/
+^/\a/\⟨20⟩
+!build/ba
+!**/a.o
+--- tree
+ a/.x/src
+#a/ a
+-
+.x
+[ab]/x?/a.o/b
+aB/b/^
+b/src
+ba
+src/]
+--- expect
+! [ab]/x?/a.o/ ⇐ .gitignore:4:!**/a.o
+### flat-569
+--- .gitignore
+!**/build \⟨20⟩
+ a-b
+[!]]/
+--- tree
+ a/.c
+*/#
+.x/*
+[ab]/AB/!/build
+a-b/k.o/src/-
+--- expect
+I */ ⇐ .gitignore:3:[!]]/
+I */# ⇐ .gitignore:3:[!]]/
+I [ab]/AB/!/ ⇐ .gitignore:3:[!]]/
+I [ab]/AB/!/build ⇐ .gitignore:3:[!]]/
+### flat-570
+--- .gitignore
+a\ /!a
+--- tree
+.c/*/A/!a
+a\b
+k.o
+x.C/B/ a
+~/k.o
+--- expect
+### flat-571
+--- .gitignore
+.c/src\⟨20⟩⟨20⟩
+!
+# a/**
+#src/b/[--a]
+--- tree
+*
+-/src
+.x/b
+b
+src/ a/\/!
+--- expect
+### flat-572
+--- .gitignore
+[a\-c]
+--- tree
+-
+a/a.o/-
+a\b
+~/x.C
+--- expect
+I - ⇐ .gitignore:1:[a\-c]
+I a/ ⇐ .gitignore:1:[a\-c]
+I a/a.o/ ⇐ .gitignore:1:[a\-c]
+I a/a.o/- ⇐ .gitignore:1:[a\-c]
+### flat-573
+--- .gitignore
+!src/
+![[:upper:]]/a /*.c⟨20⟩
+\a/b/#a/
+--- tree
+#a/ba/a\b
+.x/.c/#a
+B/ba
+b/k.o
+build/a
+build/aB
+build/ab
+k.o/!a/!
+~/^/src
+--- expect
+### flat-574
+--- .gitignore
+\[[:space:]]/]⟨09⟩
+/x.C/[a-c]/
+--- tree
+#
+-/aB/~/!a
+a /build
+a.o/!/k.o/]
+aB/[ab]/x.c/[ab]
+c/ab/x.C
+x.C/ab/#
+x.c
+--- expect
+### flat-575
+--- .gitignore
+\/AB
+!.x
+# c
+!a /[[:alpha:]]
+[ab]
+--- tree
+.x
+AB/src/k.o
+B/A/a⟨20⟩
+\/A
+^
+a
+a.o/*/#
+aB
+b
+~/[ab]
+~/a-b
+--- expect
+! .x ⇐ .gitignore:2:!.x
+I a ⇐ .gitignore:5:[ab]
+I b ⇐ .gitignore:5:[ab]
+### flat-576
+--- .gitignore
+!#a/[ab]
+*
+--- tree
+#a/.c
+B
+[ab]/[ab]
+a⟨20⟩
+ab/x?
+build/\
+c/AB
+--- expect
+I #a/ ⇐ .gitignore:2:*
+I #a/.c ⇐ .gitignore:2:*
+I .gitignore ⇐ .gitignore:2:*
+I B ⇐ .gitignore:2:*
+I [ab]/ ⇐ .gitignore:2:*
+I [ab]/[ab] ⇐ .gitignore:2:*
+I a⟨20⟩ ⇐ .gitignore:2:*
+I ab/ ⇐ .gitignore:2:*
+I ab/x? ⇐ .gitignore:2:*
+I build/ ⇐ .gitignore:2:*
+I build/\ ⇐ .gitignore:2:*
+I c/ ⇐ .gitignore:2:*
+I c/AB ⇐ .gitignore:2:*
+### flat-577
+--- .gitignore
+![[:punct:]]
+\.c/x.? \⟨20⟩
+!
+#/[[:space:]]/**
+\?
+--- tree
+!a
+#/x?
+B
+\
+a /b
+ba/c
+build/.c/x?/a⟨20⟩
+~/build/x.C
+--- expect
+! #/ ⇐ .gitignore:1:![[:punct:]]
+! \ ⇐ .gitignore:1:![[:punct:]]
+! ~/ ⇐ .gitignore:1:![[:punct:]]
+### flat-578
+--- .gitignore
+x.C/*
+--- tree
+!/!/aB/.c
+#a
+.x
+AB/.x/build
+\
+]/x.C/.x/b
+a-b/a.o
+a\b/x?/build
+b/ba/b
+build/x?/\/~
+x?/a\b
+--- expect
+### flat-579
+--- .gitignore
+/a**b/
+![[:alpha:]
+-\⟨20⟩
+/\/
+--- tree
+ a
+!/k.o/[ab]
+#a/*/x?
+#a/\
+#a/x.c
+.x
+a-b
+c
+x.c/ a/src/-
+~/b
+--- expect
+### flat-580
+--- .gitignore
+k.o/[^a]/
+--- tree
+!
+.c
+AB/~/c
+^/a⟨20⟩
+a-b/B
+a-b/src
+a.o
+b/^
+build/~
+c/c
+x?/b
+--- expect
+### flat-581
+--- .gitignore
+!]/*.C
+[[:alpha:]/
+*A*/x?/ a
+!/-/**
+--- tree
+!a/k.o
+-/A/ a/aB
+]/x?
+aB/k.o
+--- expect
+! -/A/ ⇐ .gitignore:4:!/-/**
+! -/A/ a/ ⇐ .gitignore:4:!/-/**
+! -/A/ a/aB ⇐ .gitignore:4:!/-/**
+### flat-582
+--- .gitignore
+[A]
+--- tree
+#
+A/aB
+\/a /]/ab
+^
+b
+ba/.c
+x.c
+x?
+--- expect
+I A/ ⇐ .gitignore:1:[A]
+I A/aB ⇐ .gitignore:1:[A]
+### flat-583
+--- .gitignore
+.x/[!]]/#a/**
+--- tree
+!
+.x/[ab]
+\/~
+^/#
+a /b/-/.c
+b/a/!
+src/a
+~/*/x?/B
+--- expect
+### flat-584
+--- .gitignore
+x.C/a\⟨20⟩
+# c
+!A/*/
+--- tree
+!/a.o/ab
+!a/*
+!a/x.C
+[ab]/#a/[ab]/*
+]/.c/.c
+a
+a-b/^
+x.C
+x?/AB/a/ab
+--- expect
+### flat-585
+--- .gitignore
+!**/[!]]
+**/[A]
+]
+**/*?
+--- tree
+#a/a.o/^/[ab]
+.c
+B/]/*/c
+aB
+ab/!a
+build/x?/c
+k.o/!/.x
+src
+--- expect
+I #a/ ⇐ .gitignore:4:**/*?
+I #a/a.o/ ⇐ .gitignore:4:**/*?
+I #a/a.o/^/ ⇐ .gitignore:4:**/*?
+I #a/a.o/^/[ab] ⇐ .gitignore:4:**/*?
+I .c ⇐ .gitignore:4:**/*?
+I .gitignore ⇐ .gitignore:4:**/*?
+I B/ ⇐ .gitignore:4:**/*?
+I B/]/ ⇐ .gitignore:4:**/*?
+I B/]/*/ ⇐ .gitignore:4:**/*?
+I B/]/*/c ⇐ .gitignore:4:**/*?
+I aB ⇐ .gitignore:4:**/*?
+I ab/ ⇐ .gitignore:4:**/*?
+I ab/!a ⇐ .gitignore:4:**/*?
+I build/ ⇐ .gitignore:4:**/*?
+I build/x?/ ⇐ .gitignore:4:**/*?
+I build/x?/c ⇐ .gitignore:4:**/*?
+I k.o/ ⇐ .gitignore:4:**/*?
+I k.o/!/ ⇐ .gitignore:4:**/*?
+I k.o/!/.x ⇐ .gitignore:4:**/*?
+I src ⇐ .gitignore:4:**/*?
+### flat-586
+--- .gitignore
+!\A/
+!/a*/#a/b
+--- tree
+-
+[ab]/*/a⟨20⟩
+a /#a/\/!a
+x.c/]
+--- expect
+### flat-587
+--- .gitignore
+!*.c/*/x.?
+--- tree
+!/.x
+#a
+*/]/c/!a
+.c/b
+.x/#/B/a⟨20⟩
+^
+--- expect
+### flat-588
+--- .gitignore
+![ab]/k.o/**\⟨20⟩⟨20⟩
+[[:]/
+!**//[a/
+!/***
+--- tree
+!
+B/[ab]/A
+aB/#a
+build
+k.o/a\b
+x.C/-
+--- expect
+! ! ⇐ .gitignore:4:!/***
+! .gitignore ⇐ .gitignore:4:!/***
+! B/ ⇐ .gitignore:4:!/***
+! B/[ab]/ ⇐ .gitignore:4:!/***
+! B/[ab]/A ⇐ .gitignore:4:!/***
+! aB/ ⇐ .gitignore:4:!/***
+! aB/#a ⇐ .gitignore:4:!/***
+! build ⇐ .gitignore:4:!/***
+! k.o/ ⇐ .gitignore:4:!/***
+! k.o/a\b ⇐ .gitignore:4:!/***
+! x.C/ ⇐ .gitignore:4:!/***
+! x.C/- ⇐ .gitignore:4:!/***
+### flat-589
+--- .gitignore
+c/*.c
+src/[[:alpha:]]/\?/
+--- tree
+*/B
+A/a⟨20⟩
+\/a.o/#a
+]/\/src/k.o
+^
+a-b/]/^
+a/*/a.o/.c
+a\b/a-b
+b/A/!a/.c
+c/.c/[ab]
+--- expect
+I c/.c/ ⇐ .gitignore:1:c/*.c
+I c/.c/[ab] ⇐ .gitignore:1:c/*.c
+### flat-590
+--- .gitignore
+!\[\⟨20⟩⟨20⟩
+*/.c
+!*.C/
+--- tree
+!/aB
+.x/a⟨20⟩
+]/AB
+a /A
+a-b/b/B
+a.o/k.o/!
+a/!
+build
+--- expect
+### flat-591
+--- .gitignore
+!a-b
+**/a**b/aB/src/
+
+--- tree
+!/a\b
+#/!a/AB
+A
+^/a
+^/x.C/a.o/#a
+a-b/B/a-b
+aB/*
+b/~/#a
+--- expect
+! a-b/ ⇐ .gitignore:1:!a-b
+! a-b/B/a-b ⇐ .gitignore:1:!a-b
+### flat-592
+--- .gitignore
+x.c
+x.c/[A-Z]/
+!\*
+--- tree
+!a/build/!/!
+*/!a
+.c
+]
+aB/^/a-b
+a\b/a/!/.x
+b/!
+ba
+c/!a/\/^
+x.c/a⟨20⟩
+--- expect
+! */ ⇐ .gitignore:3:!\*
+I x.c/ ⇐ .gitignore:1:x.c
+I x.c/a⟨20⟩ ⇐ .gitignore:1:x.c
+### flat-593
+--- .gitignore
+a⟨20⟩
+]/A
+[[:bogus:]]/
+--- tree
+!a/!
+#a/B/a /*
+-/B/a\b
+]
+ab
+~/x?/x.c
+--- expect
+### flat-594
+--- .gitignore
+ab
+!/
+a/*.o
+--- tree
+A/!/~/!
+AB
+B
+]
+a.o/#/B
+aB
+ab
+build/build
+build/src
+x?/a /a
+--- expect
+I ab ⇐ .gitignore:1:ab
+### flat-595
+--- .gitignore
+[^a]/[A-Z]/
+[[:]
+--- tree
+#a
+*/~/.c/~
+.c/ a/src/\
+\
+^/c
+a / a/aB
+a.o
+a\b/c
+build
+c
+src/x.c
+~/AB
+--- expect
+### flat-596
+--- .gitignore
+#!**/b/
+/x.?
+x?/.x/#a
+--- tree
+.x/#a
+.x/B
+a /!/k.o/x?
+aB/!a
+aB/ba/x.c/c
+~/b/B/x.c
+--- expect
+### flat-597
+--- .gitignore
+/a /*
+!/!a
+--- tree
+*
+-/\/a⟨20⟩
+aB/!a
+c/a\b/B/a.o
+--- expect
+### flat-598
+--- .gitignore
+/[[:space:]]
+\/a-b/c/\?
+--- tree
+!/c/b
+#/b/[ab]
+-/c/k.o/b
+A/[ab]
+AB/ba/c
+\/build/ba/b
+]/^
+^/src
+a
+a⟨20⟩
+a-b/a
+--- expect
+### flat-599
+--- .gitignore
+**b
+![[:upper:]]/[!]]
+--- tree
+!/x.c
+#a
+-
+.x/#
+\/src
+a.o/c/!a/]
+a/#/B
+x.c/c
+x.c/src/ba
+x?/#a/*
+--- expect
+### flat-600
+--- .gitignore
+#
+![]a]/x?
+--- tree
+#
+b/!a
+x.c/src
+x?
+--- expect
+### flat-601
+--- .gitignore
+\A
+[\]]/k.o
+[!a]/*b/[a\-c]/
+[a-]/a /#a
+!
+--- tree
+ a/src/b/AB
+A/ba
+^
+c/a.o/!
+x.C/a.o
+~/x.C/ a
+--- expect
+I A/ ⇐ .gitignore:1:\A
+I A/ba ⇐ .gitignore:1:\A
+### flat-602
+--- .gitignore
+!**/[A-Z]/
+aB/[a-c]/[[:upper:]]
+A/?*
+--- tree
+-/-/*
+A
+AB/.c
+^
+a /k.o
+aB
+build/a⟨20⟩
+x.C/!
+--- expect
+### flat-603
+--- .gitignore
+/a-b⟨09⟩
+[A-Z]/a-b
+a /AB
+--- tree
+\/x.c/.x/k.o
+a /a /~
+b/a-b/a-b
+build/a⟨20⟩
+x.C/AB/#/-
+~
+--- expect
+### flat-604
+--- .gitignore
+a/k.o
+!~
+*.o/.x/k.o/
+--- tree
+ a/.x
+.x/AB/aB/~
+A
+a-b/a\b/~/x.C
+ba
+c/c/a-b
+k.o
+--- expect
+! .x/AB/aB/~ ⇐ .gitignore:2:!~
+! a-b/a\b/~/ ⇐ .gitignore:2:!~
+### flat-605
+--- .gitignore
+-/ba/**
+--- tree
+.c/a.o/x.c
+AB/ba
+[ab]/.x
+a.o/-
+--- expect
+### flat-606
+--- .gitignore
+-/\A
+--- tree
+-/x.c/.c
+.x
+]/.x/\/\
+a\b/^
+--- expect
+### flat-607
+--- .gitignore
+\\/[!]]
+[ab]/.x/[]a]/
+--- tree
+#a
+.x
+A/AB
+[ab]/A
+a.o/k.o/A
+ba
+c/a.o
+x?/b/B/a-b
+--- expect
+### flat-608
+--- .gitignore
+\A
+--- tree
+ a/c/.x/!
+#/build
+A
+x.c
+--- expect
+I A ⇐ .gitignore:1:\A
+### flat-609
+--- .gitignore
+!.x/x.c/c/**
+--- tree
+!a/c
+#
+#a/*
+#a/B
+-
+]/ab
+a-b
+ba/AB
+x.C/.x
+x.c
+--- expect
+### flat-610
+--- .gitignore
+![ab]
+!.c/
+[a-c]
+
+--- tree
+*/#/a /src
+*/*/.c
+[ab]
+a⟨20⟩
+ab
+--- expect
+### flat-611
+--- .gitignore
+!**/A/**
+[a-]/
+--- tree
+ a
+#a/build
+A/build
+[ab]
+a.o/\/^
+b/a\b
+ba/B
+x.C
+x?
+--- expect
+! A/build ⇐ .gitignore:1:!**/A/**
+### flat-612
+--- .gitignore
+[a-c]
+!ab/k.o//**
+#/*A*
+--- tree
+#/[ab]/]
+#a/k.o
+a/x.c
+a\b/x.c
+--- expect
+I a/ ⇐ .gitignore:1:[a-c]
+I a/x.c ⇐ .gitignore:1:[a-c]
+### flat-613
+--- .gitignore
+**/a**/a\b
+--- tree
+#/a\b
+-
+.x/x?/A
+[ab]/a-b
+a.o
+c/!a
+k.o
+x.c/a-b/c
+x.c/ab
+x?/*/a /#a
+--- expect
+### flat-614
+--- .gitignore
+![A]
+--- tree
+!
+-/build
+AB/ba
+B/a\b/a-b/a\b
+a\b/a-b/c/B
+ba
+build
+~/]/]
+--- expect
+### flat-615
+--- .gitignore
+*.c/
+*.c/\a
+/src/!a/
+--- tree
+ a
+!/a-b/#
+!a/c/ a/src
+#/a⟨20⟩
+#/src/a / a
+#a
+\
+^/*
+a-b/a.o/x.C/\
+--- expect
+### flat-616
+--- .gitignore
+/[^a]/b/[!a]/
+--- tree
+ a/k.o/build
+#
+AB
+src/x.C
+x.c/#a/a-b
+--- expect
+### flat-617
+--- .gitignore
+[*]/\?/**b
+--- tree
+\/B
+a
+a.o/^/#a
+a.o/x.C/x?
+a\b
+x.c/a.o/#/\
+--- expect
+### flat-618
+--- .gitignore
+!*A*/\*/c
+ab/
+!a.o
+!/src/
+--- tree
+B
+\/k.o/[ab]/^
+]/!a
+^/ab/a/a-b
+a⟨20⟩
+a.o
+build/c
+src
+x.c/ a
+--- expect
+I ^/ab/ ⇐ .gitignore:2:ab/
+I ^/ab/a/ ⇐ .gitignore:2:ab/
+I ^/ab/a/a-b ⇐ .gitignore:2:ab/
+! a.o ⇐ .gitignore:3:!a.o
+### flat-619
+--- .gitignore
+
+!/[[:lower:]]/a\b/b
+--- tree
+ a/[ab]
+-/^
+AB/*/[ab]/!a
+]/k.o
+a\b/k.o
+ba/ab
+x?/ab
+--- expect
+### flat-620
+--- .gitignore
+AB/a\⟨20⟩
+!/[a\-c]/#a
+--- tree
+#a/a /c
+*/a-b/k.o/*
+.c/*
+aB
+a\b
+b
+src
+x.c/a /AB
+--- expect
+### flat-621
+--- .gitignore
+*/ab
+--- tree
+#
+#a/x.C/\
+.c
+A
+AB
+]/b
+x.C/#a/^
+~/src/a/ab
+--- expect
+### flat-622
+--- .gitignore
+/[[:]/a**
+![a-c]/a\⟨20⟩
+![\]]
+***
+--- tree
+#
+*
+-/b/c/ a
+\
+c
+src/a⟨20⟩
+src/k.o
+x.C/aB
+x.c/-
+--- expect
+I # ⇐ .gitignore:4:***
+I * ⇐ .gitignore:4:***
+I -/ ⇐ .gitignore:4:***
+I -/b/ ⇐ .gitignore:4:***
+I -/b/c/ ⇐ .gitignore:4:***
+I -/b/c/ a ⇐ .gitignore:4:***
+I .gitignore ⇐ .gitignore:4:***
+I \ ⇐ .gitignore:4:***
+I c ⇐ .gitignore:4:***
+I src/ ⇐ .gitignore:4:***
+I src/a⟨20⟩ ⇐ .gitignore:4:***
+I src/k.o ⇐ .gitignore:4:***
+I x.C/ ⇐ .gitignore:4:***
+I x.C/aB ⇐ .gitignore:4:***
+I x.c/ ⇐ .gitignore:4:***
+I x.c/- ⇐ .gitignore:4:***
+### flat-623
+--- .gitignore
+/?/
+![[:alpha:]]
+/*A*
+A/
+--- tree
+#a
+a
+a⟨20⟩
+b
+--- expect
+! a ⇐ .gitignore:2:![[:alpha:]]
+! b ⇐ .gitignore:2:![[:alpha:]]
+### flat-624
+--- .gitignore
+.c
+--- tree
+ a
+!/a.o/.x
+#
+.x/a.o
+src
+--- expect
+### flat-625
+--- .gitignore
+[A-Z]/[ab]/*.C
+a/***
+/#a
+\!/*/AB/c
+--- tree
+-/!/src/b
+B
+a /#/AB
+a /^/#a
+ab/AB/[ab]
+b/a
+ba/c/build/x.C
+x.c/#a/b
+--- expect
+### flat-626
+--- .gitignore
+[^a]/[!]]/src
+--- tree
+ a
+!a
+.c/a.o/src
+]/.x
+a /~/x?/.x
+a.o/aB/a⟨20⟩
+a\b/ a
+ab
+--- expect
+### flat-627
+--- .gitignore
+[[:]
+![!a]/-
+c
+--- tree
+!a/#
+!a/a/a /[ab]
+!a/k.o
+*/x?
+A
+^/-/-
+a.o
+ba/a-b/c
+k.o/\/!/src
+x.c/\
+--- expect
+! ^/-/ ⇐ .gitignore:2:![!a]/-
+I ba/a-b/c ⇐ .gitignore:3:c
+### flat-628
+--- .gitignore
+\A
+ab/k.o/#a
+--- tree
+A
+]/k.o
+a.o/x.C/^/ a
+ba/!
+src
+--- expect
+I A ⇐ .gitignore:1:\A
+### flat-629
+--- .gitignore
+**/src/build/[[:]/
+\x.c/[[:upper:]]/
+.c
+!/
+--- tree
+!a/A
+#a
+.c
+AB
+[ab]/*/*/x.c
+\/[ab]/src
+k.o/[ab]
+~
+--- expect
+I .c ⇐ .gitignore:3:.c
+### flat-630
+--- .gitignore
+/[[:space:]]⟨20⟩⟨20⟩
+[ab]
+**b/*A*
+--- tree
+!a
+-/AB
+]/ba/#/A
+a⟨20⟩
+ab/c/B
+--- expect
+### flat-631
+--- .gitignore
+!x?
+!a /
+--- tree
+!/[ab]
+#/-/ba
+#a
+AB/AB/aB
+[ab]/x.C
+^/src/~
+a /x.C/ a
+aB/x?/!
+build
+src
+--- expect
+! a / ⇐ .gitignore:2:!a /
+! aB/x?/ ⇐ .gitignore:1:!x?
+### flat-632
+--- .gitignore
+!\/
+[^a]
+--- tree
+ a
+!a
+*/c/a/]
+[ab]/\/!a
+a-b/a.o/a⟨20⟩
+a\b
+ab/x.c
+b
+ba
+x?/b/~/\
+~/.x
+--- expect
+I */ ⇐ .gitignore:2:[^a]
+I */c/ ⇐ .gitignore:2:[^a]
+I */c/a/ ⇐ .gitignore:2:[^a]
+I */c/a/] ⇐ .gitignore:2:[^a]
+I [ab]/\/ ⇐ .gitignore:2:[^a]
+I [ab]/\/!a ⇐ .gitignore:2:[^a]
+I b ⇐ .gitignore:2:[^a]
+I x?/b/ ⇐ .gitignore:2:[^a]
+I x?/b/~/ ⇐ .gitignore:2:[^a]
+I x?/b/~/\ ⇐ .gitignore:2:[^a]
+I ~/ ⇐ .gitignore:2:[^a]
+I ~/.x ⇐ .gitignore:2:[^a]
+### flat-633
+--- .gitignore
+-/build/
+/**/*
+--- tree
+!
+a⟨20⟩
+a.o/k.o/-
+aB
+x?/*/-
+--- expect
+I ! ⇐ .gitignore:2:/**/*
+I .gitignore ⇐ .gitignore:2:/**/*
+I a⟨20⟩ ⇐ .gitignore:2:/**/*
+I a.o/ ⇐ .gitignore:2:/**/*
+I a.o/k.o/ ⇐ .gitignore:2:/**/*
+I a.o/k.o/- ⇐ .gitignore:2:/**/*
+I aB ⇐ .gitignore:2:/**/*
+I x?/ ⇐ .gitignore:2:/**/*
+I x?/*/ ⇐ .gitignore:2:/**/*
+I x?/*/- ⇐ .gitignore:2:/**/*
+### flat-634
+--- .gitignore
+[^a]
+a.o
+x.?/[[:alpha:]]/a**b
+a\ /x.C
+--- tree
+#/k.o/b/#
+*
+a.o/.x/a\b
+aB
+a\b
+build/a-b
+k.o
+src
+x.C/src
+--- expect
+I #/ ⇐ .gitignore:1:[^a]
+I #/k.o/ ⇐ .gitignore:1:[^a]
+I #/k.o/b/ ⇐ .gitignore:1:[^a]
+I #/k.o/b/# ⇐ .gitignore:1:[^a]
+I * ⇐ .gitignore:1:[^a]
+I a.o/ ⇐ .gitignore:2:a.o
+I a.o/.x/ ⇐ .gitignore:2:a.o
+I a.o/.x/a\b ⇐ .gitignore:2:a.o
+### flat-635
+--- .gitignore
+!**/a /
+a /**
+--- tree
+ a/k.o/ a/src
+a⟨20⟩
+a.o/#/a\b/A
+a\b/~
+k.o/.c/ a
+--- expect
+### flat-636
+--- .gitignore
+**/A
+ a/ab
+!x.?/*.o/
+--- tree
+.c
+.x/a /-/c
+\
+a.o
+ab/ a
+b
+x.c
+~/a-b
+~/k.o/b/!
+--- expect
+### flat-637
+--- .gitignore
+!a/!/*
+# c
+--- tree
+-/!a
+A/^/!
+AB/^
+k.o
+x?/]/^/*
+--- expect
+### flat-638
+--- .gitignore
+[[:space:]]
+/
+--- tree
+!a/a-b
+#/ba
+#a/ba/AB/^
+[ab]/x.c
+]/a-b
+^/^
+a-b/#/~
+a.o/[ab]/a /!
+a\b/c/-/.x
+b/.c/a-b/a.o
+ba/[ab]/a\b/.x
+--- expect
+### flat-639
+--- .gitignore
+!ba/**
+[a/[[:bogus:]]/a**
+--- tree
+[ab]/ba/src
+]/build
+aB/ a/a.o
+x?/.x
+--- expect
+### flat-640
+--- .gitignore
+\\[
+/k.o/a /[a-]/
+--- tree
+!
+!a/ab/a-b/~
+AB/B
+b/src
+--- expect
+### flat-641
+--- .gitignore
+/**/[[:alpha:]]/\?/
+--- tree
+!a
+-/x?
+aB/b/a
+c/a
+x.c/a.o
+--- expect
+### flat-642
+--- .gitignore
+#[[:alpha:]/
+--- tree
+.c/x.c
+A/ab/ a/ba
+AB/#a
+B/.c/k.o
+[ab]
+^
+a
+aB/a/a.o/ a
+k.o/ a/x.C/ab
+x.C/#a
+x?/#/src
+--- expect
+### flat-643
+--- .gitignore
+/\/
+# c
+!a\⟨20⟩
+--- tree
+!a/AB/AB
+[ab]/x.C/x.c/build
+\/build/.x
+a
+a /!/a/b
+a-b/k.o
+ba/^/!a
+build/#a/build/[ab]
+k.o/-
+k.o/[ab]/ a/c
+k.o/a⟨20⟩
+k.o/~
+--- expect
+! a / ⇐ .gitignore:3:!a\⟨20⟩
+! k.o/a⟨20⟩ ⇐ .gitignore:3:!a\⟨20⟩
+### flat-644
+--- .gitignore
+\build/[!a]
+!a/
+\[*]/
+**/ba/-
+--- tree
+ a
+!a
+#/~/src/ba
+-/^
+aB
+build/~
+~/x.c
+--- expect
+I build/~ ⇐ .gitignore:1:\build/[!a]
+### flat-645
+--- .gitignore
+aB/[a/**
+!**/ a/build
+--- tree
+ a
+#/AB/src
+-/c
+aB/ba
+ab/build
+build/-/src
+build/x?
+k.o/k.o
+~
+--- expect
+### flat-646
+--- .gitignore
+/b
+/[[:space:]]
+--- tree
+.x/AB
+B/x.c
+^/.c/AB
+k.o
+x.c/^/x?
+--- expect
+### flat-647
+--- .gitignore
+a
+--- tree
+B
+[ab]
+a /x.C/aB/!a
+ab
+ba/ab
+x?/.c/!a/k.o
+--- expect
+### flat-648
+--- .gitignore
+/\\
+AB/*/[a-c]/**
+[\]]
+[[:alpha:]/ba
+--- tree
+.c/ba
+.x
+AB
+b
+--- expect
+### flat-649
+--- .gitignore
+\src/?*
+\\
+!B/
+--- tree
+!/^/]
+!a
+-/#/a-b
+[ab]
+]/.x/aB
+ba/~/[ab]
+x.c/src/B/b
+x?
+--- expect
+! x.c/src/B/ ⇐ .gitignore:3:!B/
+### flat-650
+--- .gitignore
+!\A
+!/.c
+a-b
+--- tree
+#/a-b
+*
+.c/\
+a/x?
+x?/.x
+--- expect
+I #/a-b ⇐ .gitignore:3:a-b
+! .c/ ⇐ .gitignore:2:!/.c
+### flat-651
+--- .gitignore
+!/[[:space:]]/B/?*
+#!#a
+/a**b/a\⟨20⟩
+#!.x
+--- tree
+-/ba/ba
+.x
+AB
+B/a-b/#/AB
+]/*
+]/~
+ba/b
+--- expect
+### flat-652
+--- .gitignore
+![[:]/-
+**b/c/
+--- tree
+-
+.x
+]/.c/AB/B
+a.o/!a/#a/#a
+aB/k.o/-/#
+ab/c
+c/a⟨20⟩
+x?/^/AB
+--- expect
+### flat-653
+--- .gitignore
+![a\-c]/*?/[[:alpha:]/ \⟨20⟩
+.c/\?/
+!/#
+[ab]
+--- tree
+#a/]
+.c/ a
+.x/#a/!
+A/!
+]/^
+]/c
+a-b/a /b/[ab]
+a\b/AB
+ab/#
+ba/!/x.c/A
+--- expect
+I a-b/a /b/ ⇐ .gitignore:4:[ab]
+I a-b/a /b/[ab] ⇐ .gitignore:4:[ab]
+### flat-654
+--- .gitignore
+![A]/
+/a\⟨20⟩
+/[\]]
+[[:upper:]]/
+--- tree
+#a/x?
+a / a
+b
+x?
+--- expect
+I a / ⇐ .gitignore:2:/a\⟨20⟩
+I a / a ⇐ .gitignore:2:/a\⟨20⟩
+### flat-655
+--- .gitignore
+/A
+--- tree
+#/a\b/x.C
+AB/src/*/B
+[ab]
+a.o
+k.o/A/a/build
+x?/]/a\b
+--- expect
+### flat-656
+--- .gitignore
+a*
+!*.C/-/
+/!/!/\?/
+--- tree
+!
+A
+AB/AB
+a\b/-
+build
+--- expect
+I a\b/ ⇐ .gitignore:1:a*
+I a\b/- ⇐ .gitignore:1:a*
+### flat-657
+--- .gitignore
+[[:lower:]]
+**//build/
+#^/a-b/a-b/
+--- tree
+#a/x.c/B
+.c/#a
+AB/a-b
+^/build/src
+a /x.c/build
+a\b
+x?
+--- expect
+### flat-658
+--- .gitignore
+#a/
+\!.x/[!]]/[!a]
+/
+--- tree
+#a
+*/a-b/a\b/k.o
+.x/a.o
+B/b
+[ab]/^
+[ab]/~
+a\b/#/#/~
+k.o/B
+--- expect
+### flat-659
+--- .gitignore
+#a
+*?
+**/[[:]/**
+--- tree
+ a/#a/AB/A
+!/a.o
+!a
+AB
+a/]
+a/aB
+aB/]/a\b/#
+aB/^
+ab/ba
+k.o/#a
+--- expect
+I  a/ ⇐ .gitignore:2:*?
+I  a/#a/ ⇐ .gitignore:2:*?
+I  a/#a/AB/ ⇐ .gitignore:2:*?
+I  a/#a/AB/A ⇐ .gitignore:2:*?
+I !/ ⇐ .gitignore:2:*?
+I !/a.o ⇐ .gitignore:2:*?
+I !a ⇐ .gitignore:2:*?
+I .gitignore ⇐ .gitignore:2:*?
+I AB ⇐ .gitignore:2:*?
+I a/ ⇐ .gitignore:2:*?
+I a/] ⇐ .gitignore:2:*?
+I a/aB ⇐ .gitignore:2:*?
+I aB/ ⇐ .gitignore:2:*?
+I aB/]/ ⇐ .gitignore:2:*?
+I aB/]/a\b/ ⇐ .gitignore:2:*?
+I aB/]/a\b/# ⇐ .gitignore:2:*?
+I aB/^ ⇐ .gitignore:2:*?
+I ab/ ⇐ .gitignore:2:*?
+I ab/ba ⇐ .gitignore:2:*?
+I k.o/ ⇐ .gitignore:2:*?
+I k.o/#a ⇐ .gitignore:2:*?
+### flat-660
+--- .gitignore
+!/
+/build/x.?
+!x.?/
+[a/*?/x.c
+--- tree
+*/x.c
+a /B/A
+src
+x.C
+--- expect
+### flat-661
+--- .gitignore
+!AB/*.c
+a**b\
+--- tree
+-/ba/#
+.x
+\/[ab]
+^
+a /.x/a-b/AB
+a-b/-/aB
+a\b/*
+build
+src/ba
+--- expect
+### flat-662
+--- .gitignore
+]
+a.o
+/a*/ab
+--- tree
+a.o
+ab/x?
+src/]
+x?/!a/A
+--- expect
+I a.o ⇐ .gitignore:2:a.o
+I src/] ⇐ .gitignore:1:]
+### flat-663
+--- .gitignore
+!#a
+![^a]/ab/**
+--- tree
+#a/[ab]/.c
+A/-/a.o
+a/x.C
+b
+--- expect
+! #a/ ⇐ .gitignore:1:!#a
+### flat-664
+--- .gitignore
+!a-b/B
+![[:]/\A
+\
+--- tree
+ a
+-/[ab]/!a
+.c
+AB/aB/ab/a-b
+B/aB/build
+]/k.o
+a-b/aB
+a/\/a\b/*
+x?/#a/#
+--- expect
+### flat-665
+--- .gitignore
+[--a]/
+a-b/#a/⟨09⟩
+--- tree
+!
+#a/ab/a/[ab]
+B/!/x.c/AB
+a-b/a
+a.o/src/!/x.C
+c
+src/.c
+x.C/x.C/ba/ a
+x?/!a/src
+--- expect
+I #a/ab/a/ ⇐ .gitignore:1:[--a]/
+I #a/ab/a/[ab] ⇐ .gitignore:1:[--a]/
+I B/ ⇐ .gitignore:1:[--a]/
+I B/!/ ⇐ .gitignore:1:[--a]/
+I B/!/x.c/ ⇐ .gitignore:1:[--a]/
+I B/!/x.c/AB ⇐ .gitignore:1:[--a]/
+### flat-666
+--- .gitignore
+![a-]/.c
+--- tree
+!a
+#/x.c/B
+-/#a/a /.x
+[ab]/]
+build
+--- expect
+### flat-667
+--- .gitignore
+[!]]/b/
+a\⟨20⟩
+--- tree
+!/c
+-
+build
+x.C/-/\/ab
+~
+--- expect
+### flat-668
+--- .gitignore
+a**/
+**/c
+![!]]/!a
+--- tree
+!a/!
+#
+-/B
+.c
+a-b/c
+a-b/k.o/ba/x.c
+a\b/ba/.c/src
+x.c/AB/AB/k.o
+x?
+--- expect
+I a-b/ ⇐ .gitignore:1:a**/
+I a-b/c ⇐ .gitignore:1:a**/
+I a-b/k.o/ ⇐ .gitignore:1:a**/
+I a-b/k.o/ba/ ⇐ .gitignore:1:a**/
+I a-b/k.o/ba/x.c ⇐ .gitignore:1:a**/
+I a\b/ ⇐ .gitignore:1:a**/
+I a\b/ba/ ⇐ .gitignore:1:a**/
+I a\b/ba/.c/ ⇐ .gitignore:1:a**/
+I a\b/ba/.c/src ⇐ .gitignore:1:a**/
+### flat-669
+--- .gitignore
+/\/
+A/\
+#aB/?*
+--- tree
+a-b/x.c/#
+a-b/~/x?/^
+a.o/!a
+a/\/build
+aB/#/aB
+aB/src/*/\
+x.c/A
+~
+--- expect
+### flat-670
+--- .gitignore
+c\⟨20⟩⟨20⟩
+!/
+!a*/\A
+/~
+--- tree
+!/.x
+-/x?/ a/~
+[ab]
+a⟨20⟩
+a.o
+a/#
+c
+src/a-b/build
+--- expect
+### flat-671
+--- .gitignore
+build
+/a**//**
+# c
+--- tree
+-/c/x.c/.c
+A
+AB
+a-b/build/ab/*
+aB/b/src/A
+x.c/#/\
+x?/[ab]/src
+--- expect
+I a-b/build/ ⇐ .gitignore:1:build
+I a-b/build/ab/ ⇐ .gitignore:1:build
+I a-b/build/ab/* ⇐ .gitignore:1:build
+### flat-672
+--- .gitignore
+/\A
+--- tree
+!
+A/c
+a /a /a.o
+a/aB
+ba/a
+build
+k.o/[ab]
+k.o/a-b/#
+--- expect
+I A/ ⇐ .gitignore:1:/\A
+I A/c ⇐ .gitignore:1:/\A
+### flat-673
+--- .gitignore
+!\\/
+b//**
+--- tree
+!a/a-b/k.o
+!a/x?/]
+A/.x/~/b
+\/.x
+]/x.C
+aB/!/c
+a\b/A/]/x?
+a\b/AB/]
+build/!
+--- expect
+! \/ ⇐ .gitignore:1:!\\/
+### flat-674
+--- .gitignore
+!/[[:lower:]]
+-/\A
+!a /ab//**
+--- tree
+*/!a
+-
+B/a /^
+\/k.o/[ab]/a⟨20⟩
+b
+--- expect
+! b ⇐ .gitignore:1:!/[[:lower:]]
+### flat-675
+--- .gitignore
+!?*/-
+/*?/x.?/
+**/[a
+--- tree
+!a/-
+B/#a
+^
+src
+~
+--- expect
+! !a/- ⇐ .gitignore:1:!?*/-
+### flat-676
+--- .gitignore
+/[!]]/aB/a\ /
+--- tree
+.c
+A
+B/ab/a/*
+[ab]/a\b
+a-b
+aB
+c/-/*
+src/[ab]
+--- expect
+### flat-677
+--- .gitignore
+!.x/src
+x.c/x.c/
+!ab
+--- tree
+!/.x/ab
+!/A
+-/build
+.x/x.c
+AB/\
+[ab]
+ab
+b/~
+build/b
+src/c/x?
+--- expect
+! !/.x/ab ⇐ .gitignore:3:!ab
+! ab ⇐ .gitignore:3:!ab
+### flat-678
+--- .gitignore
+ *.o/
+#*A*/
+!a**/?*/ab
+[[:bogus:]] \⟨20⟩
+--- tree
+!/.x
+#/a⟨20⟩
+.x/x?
+\/a /a⟨20⟩
+]
+a.o
+aB/.x
+build/a/\
+src/AB/k.o
+src/x.C/x.C/^
+--- expect
+### flat-679
+--- .gitignore
+**/a\ /? \⟨20⟩
+
+~/x?
+!**/[[:lower:]]
+--- tree
+#a
+a.o
+ab/ a/!
+build/~/aB/#a
+x?/ba/a /x?
+--- expect
+### flat-680
+--- .gitignore
+/!a/
+!
+--- tree
+!/.x
+!a/a /^/*
+-/!a
+.x
+a /]
+a-b/x.c
+aB
+b/src
+src/k.o/-
+x?/#
+--- expect
+I !a/ ⇐ .gitignore:1:/!a/
+I !a/a / ⇐ .gitignore:1:/!a/
+I !a/a /^/ ⇐ .gitignore:1:/!a/
+I !a/a /^/* ⇐ .gitignore:1:/!a/
+### flat-681
+--- .gitignore
+!.c/
+![ab]/*b
+--- tree
+!
+AB
+ab
+x.C/.c/[ab]
+--- expect
+! x.C/.c/ ⇐ .gitignore:1:!.c/
+### flat-682
+--- .gitignore
+!build/*/[a
+\A/.x⟨20⟩
+--- tree
+*
+.x
+a-b
+a.o/*
+--- expect
+### flat-683
+--- .gitignore
+!
+!a\⟨20⟩
+--- tree
+!a
+.x
+aB
+ab/ab/c/ a
+b/x.c/x.c/ a
+ba/]
+x.c/c
+--- expect
+### flat-684
+--- .gitignore
+[A]
+!src/!a/a.o
+--- tree
+\/a\b/a-b/ba
+a.o/#a
+aB/x.C
+a\b
+ab/^
+build/a
+k.o
+~/src/A/ a
+--- expect
+I ~/src/A/ ⇐ .gitignore:1:[A]
+I ~/src/A/ a ⇐ .gitignore:1:[A]
+### flat-685
+--- .gitignore
+**//[--a]
+--- tree
+.c/]
+B
+[ab]
+ab/k.o/a.o
+--- expect
+### flat-686
+--- .gitignore
+a
+!/[[:upper:]]/aB/*
+--- tree
+ a/x?/aB/AB
+.c/a\b
+]
+a
+a-b/!a/[ab]/x.C
+--- expect
+I a ⇐ .gitignore:1:a
+### flat-687
+--- .gitignore
+!-/
+a\b/x.C/a**b
+[a\-c]/k.o/
+b/b/[[:punct:]]
+--- tree
+ a/-
+#a
+A/]
+a-b/b/src/src
+aB/A
+build/a\b/x.C/*
+k.o/ba/a-b
+k.o/x?/a
+x.C/a
+~/#/src
+--- expect
+### flat-688
+--- .gitignore
+/b/ab
+\A/a.o/aB/
+/[--a]/\[/\\
+?*/
+--- tree
+!/ba
+.c/.x/#a
+AB/a⟨20⟩
+B/B
+B/aB
+^
+a-b/[ab]/a.o/.x
+a.o/AB
+b/[ab]
+c
+--- expect
+I !/ ⇐ .gitignore:4:?*/
+I !/ba ⇐ .gitignore:4:?*/
+I .c/ ⇐ .gitignore:4:?*/
+I .c/.x/ ⇐ .gitignore:4:?*/
+I .c/.x/#a ⇐ .gitignore:4:?*/
+I AB/ ⇐ .gitignore:4:?*/
+I AB/a⟨20⟩ ⇐ .gitignore:4:?*/
+I B/ ⇐ .gitignore:4:?*/
+I B/B ⇐ .gitignore:4:?*/
+I B/aB ⇐ .gitignore:4:?*/
+I a-b/ ⇐ .gitignore:4:?*/
+I a-b/[ab]/ ⇐ .gitignore:4:?*/
+I a-b/[ab]/a.o/ ⇐ .gitignore:4:?*/
+I a-b/[ab]/a.o/.x ⇐ .gitignore:4:?*/
+I a.o/ ⇐ .gitignore:4:?*/
+I a.o/AB ⇐ .gitignore:4:?*/
+I b/ ⇐ .gitignore:4:?*/
+I b/[ab] ⇐ .gitignore:4:?*/
+### flat-689
+--- .gitignore
+!a /k.o
+/\[/#a/\?
+--- tree
+-
+B/#a/b/[ab]
+^
+a /x.C
+ab/a
+k.o
+src/.c/-
+x?/b
+--- expect
+### flat-690
+--- .gitignore
+!!/#a/A
+build
+[!]]/c\
+--- tree
+*/B/^
+AB/~/build/b
+[ab]/a
+ba/!/.c
+x?/\
+--- expect
+I AB/~/build/ ⇐ .gitignore:2:build
+I AB/~/build/b ⇐ .gitignore:2:build
+### flat-691
+--- .gitignore
+/[[:bogus:]]
+#!B/*.c/x.?/
+!**b
+?*/[[:punct:]] \⟨20⟩
+--- tree
+.c/ba
+a /x.C/.c
+a/B/B
+aB
+ba/A
+build/aB/ a
+--- expect
+### flat-692
+--- .gitignore
+!a\b
+!a\b
+--- tree
+-/x.C/k.o
+.x/a\b/]/a
+AB
+^/ba/.c
+--- expect
+### flat-693
+--- .gitignore
+/*b
+?/\A
+--- tree
+!/!/A/aB
+!/.c/aB
+.c/!
+]/\/ba/a.o
+a /[ab]/x?
+a /x.c/#/a
+a/]
+b
+c/aB
+k.o/.x
+x?/.c
+--- expect
+I b ⇐ .gitignore:1:/*b
+### flat-694
+--- .gitignore
+/[[:punct:]]
+![[:punct:]]/
+--- tree
+AB/a-b/build
+[ab]
+]/[ab]
+^/\/x?
+aB/a.o/x.C
+ab/!
+~/x?
+--- expect
+! ]/ ⇐ .gitignore:2:![[:punct:]]/
+! ^/ ⇐ .gitignore:2:![[:punct:]]/
+! ^/\/ ⇐ .gitignore:2:![[:punct:]]/
+! ~/ ⇐ .gitignore:2:![[:punct:]]/
+### flat-695
+--- .gitignore
+[\]]
+a/[[:alpha:]]/
+**b/~/#
+#a
+--- tree
+#a/a
+A/#/k.o
+[ab]/]
+~
+--- expect
+I [ab]/] ⇐ .gitignore:1:[\]]
+### flat-696
+--- .gitignore
+/build/[a-c]/src
+/a**/c
+--- tree
+ a/AB/c
+!/.c
+!a/x?/b/x.C
+*
+B/b
+\/k.o
+a-b
+b/k.o
+c/aB/-/.x
+~/x?
+--- expect
+### flat-697
+--- .gitignore
+!/~/[!a]/*b/
+!/
+[a-c]
+ c/src/!a
+--- tree
+!/[ab]
+A
+[ab]/!a
+a /B/x.C/x.c
+c/src/]
+c/~/!
+x.C
+--- expect
+I c/ ⇐ .gitignore:3:[a-c]
+I c/src/ ⇐ .gitignore:3:[a-c]
+I c/src/] ⇐ .gitignore:3:[a-c]
+I c/~/ ⇐ .gitignore:3:[a-c]
+I c/~/! ⇐ .gitignore:3:[a-c]
+### flat-698
+--- .gitignore
+#!*.c/x.C/*.c⟨09⟩
+!ab/*b/#a
+[a-c]
+--- tree
+!/ a/A/build
+*
+^/^
+ab
+src/#a
+x.C/^/B
+--- expect
+### flat-699
+--- .gitignore
+![[:alpha:]
+--- tree
+!/]/A/a-b
+-/\/ab/^
+B/B/\/AB
+aB/B
+a\b/a⟨20⟩
+x.c/B
+--- expect
+### flat-700
+--- .gitignore
+\.c/*.C/
+--- tree
+AB/ a/~
+B/x?/k.o/\
+\/!
+a-b/ba
+a.o/ba/*
+ab/AB
+ba/aB
+--- expect
+### flat-701
+--- .gitignore
+#a/build
+-/[a-]/ab
+build
+--- tree
+#a
+-/#a
+AB/#/build
+ab/a-b
+ba
+--- expect
+I AB/#/build ⇐ .gitignore:3:build
+### flat-702
+--- .gitignore
+**/#/#a/**
+--- tree
+*/a.o/x.C
+-/~/k.o
+]/b/ba/AB
+a /#
+a-b/x?/]/a\b
+a.o/a\b
+aB
+build/AB/!
+src
+x?/a.o/x?/a\b
+~/~
+--- expect
+### flat-703
+--- .gitignore
+!/[ab]
+[*]/⟨20⟩
+!a/x?/#a/
+!/#
+--- tree
+ a/[ab]
+!a/a/src/b
+#a/B/a-b/ba
+[ab]/b/ a
+^/src
+a-b
+a/x.c/a/a-b
+ba
+c
+x?
+~/#/AB
+--- expect
+! a/ ⇐ .gitignore:1:!/[ab]
+### flat-704
+--- .gitignore
+[a
+!a*/**b
+![^a]/
+ ![ab]\
+--- tree
+.c/x.C
+.x
+[ab]/ a
+\/-
+a⟨20⟩
+a.o/#a
+a/build/]/x?
+ba/ba
+build
+x.C/x?/src/build
+--- expect
+! \/ ⇐ .gitignore:3:![^a]/
+! a/build/]/ ⇐ .gitignore:3:![^a]/
+### flat-705
+--- .gitignore
+!*?/
+[\]]
+!/~/[A-Z]/[^a]
+--- tree
+B/aB/ab
+]/x.C/!a/c
+a/~
+a\b
+b
+x?/~/^/#
+--- expect
+! B/ ⇐ .gitignore:1:!*?/
+! B/aB/ ⇐ .gitignore:1:!*?/
+I ]/ ⇐ .gitignore:2:[\]]
+I ]/x.C/ ⇐ .gitignore:2:[\]]
+I ]/x.C/!a/ ⇐ .gitignore:2:[\]]
+I ]/x.C/!a/c ⇐ .gitignore:2:[\]]
+! a/ ⇐ .gitignore:1:!*?/
+! x?/ ⇐ .gitignore:1:!*?/
+! x?/~/ ⇐ .gitignore:1:!*?/
+! x?/~/^/ ⇐ .gitignore:1:!*?/
+### flat-706
+--- .gitignore
+\
+*?⟨20⟩⟨20⟩
+![[:alpha:]]
+--- tree
+ a
+#/a.o/]
+.c/!
+.c/[ab]
+b/c/.x
+--- expect
+I  a ⇐ .gitignore:2:*?
+I #/ ⇐ .gitignore:2:*?
+I #/a.o/ ⇐ .gitignore:2:*?
+I #/a.o/] ⇐ .gitignore:2:*?
+I .c/ ⇐ .gitignore:2:*?
+I .c/! ⇐ .gitignore:2:*?
+I .c/[ab] ⇐ .gitignore:2:*?
+I .gitignore ⇐ .gitignore:2:*?
+! b/ ⇐ .gitignore:3:![[:alpha:]]
+! b/c/ ⇐ .gitignore:3:![[:alpha:]]
+I b/c/.x ⇐ .gitignore:2:*?
+### flat-707
+--- .gitignore
+#a/a\b
+--- tree
+.x/~/-/a⟨20⟩
+B/\
+a-b/#
+aB/^
+a\b
+build
+~/*
+--- expect
+### flat-708
+--- .gitignore
+!*.o/
+--- tree
+!a
+.x/a.o
+A
+a.o
+a\b/src
+src/]/x?
+x.C
+--- expect
+### flat-709
+--- .gitignore
+a/#a/~
+!ba/[!a]\
+#a/A/~
+--- tree
+!/ab/.c
+.c/#a/src
+.x/B
+.x/~/ba
+\/!/[ab]
+^
+aB
+~/src
+--- expect
+### flat-710
+--- .gitignore
+src/a**/
+\**/*
+**/[ab]/build
+[[:bogus:]]/a//**
+--- tree
+*
+\
+a
+a /src
+build/AB/\/ab
+--- expect
+### flat-711
+--- .gitignore
+# c
+x.c/[a
+#!**/a-b
+--- tree
+!/^/ a/^
+#/A
+a-b/a.o
+a/x.C/a⟨20⟩
+a\b/ab
+k.o/k.o
+src/x.c/a⟨20⟩
+x.c/ba
+x?/b/x?
+--- expect
+### flat-712
+--- .gitignore
+?
+!a/c/
+!**/#
+--- tree
+ a/\
+!
+#/ba/a⟨20⟩
+.c
+AB
+b/]
+build
+src
+--- expect
+I  a/\ ⇐ .gitignore:1:?
+I ! ⇐ .gitignore:1:?
+! #/ ⇐ .gitignore:3:!**/#
+I b/ ⇐ .gitignore:1:?
+I b/] ⇐ .gitignore:1:?
+### flat-713
+--- .gitignore
+!/
+**/ba
+--- tree
+!a/b/.x
+#/ba
+[ab]
+a.o/ba/build/[ab]
+~/]/]/x.c
+--- expect
+I #/ba ⇐ .gitignore:2:**/ba
+I a.o/ba/ ⇐ .gitignore:2:**/ba
+I a.o/ba/build/ ⇐ .gitignore:2:**/ba
+I a.o/ba/build/[ab] ⇐ .gitignore:2:**/ba
+### flat-714
+--- .gitignore
+**/***/ab
+!#a/a**
+
+AB/**
+--- tree
+!
+#
+#a
+*
+A/a.o
+b/AB
+b/~
+~
+--- expect
+### flat-715
+--- .gitignore
+**/\a/\A/
+!**//*/ab
+--- tree
+#/a-b/AB/x.c
+A
+AB/^
+\
+a-b/]/!a/#a
+ab/a
+src/#
+--- expect
+### flat-716
+--- .gitignore
+[[:lower:]]/a⟨20⟩
+/c
+[[:space:]]/*b/x.c
+--- tree
+!/build/src
+*
+-/c/build/]
+.c/AB
+]/!/aB
+^/a-b
+^/src
+aB
+x.c/k.o
+--- expect
+### flat-717
+--- .gitignore
+#/a
+~/^
+a-b/a /
+--- tree
+!a/#a
+AB
+^/a /~/a-b
+a\b/b/!a
+b/B
+x.c/-/.c
+--- expect
+### flat-718
+--- .gitignore
+\\/a⟨20⟩
+!\a
+--- tree
+#a/AB/\/!a
+#a/~/ a
+.x/a⟨20⟩
+A/~
+^
+a-b/ba/]
+ab/a.o
+build/ba
+src
+x.c/#
+x.c/a.o/x.C/.c
+--- expect
+### flat-719
+--- .gitignore
+/[ab]/.x
+[]a]/
+**/src
+--- tree
+.x/ a
+A/!a
+]/[ab]/A/src
+aB/aB
+a\b/aB
+--- expect
+I ]/ ⇐ .gitignore:2:[]a]/
+I ]/[ab]/ ⇐ .gitignore:2:[]a]/
+I ]/[ab]/A/ ⇐ .gitignore:2:[]a]/
+I ]/[ab]/A/src ⇐ .gitignore:2:[]a]/
+### flat-720
+--- .gitignore
+!B/build/
+!/a*/
+--- tree
+B/x.c
+]/a-b
+build
+x.c/#
+--- expect
+### flat-721
+--- .gitignore
+[[:alpha:]
+ /[!]]/.c/[a-c]
+!\[/a-b/***
+--- tree
+ a/a-b/c/a⟨20⟩
+!a/src
+.x/B
+a\b/#
+ab
+ba/a.o/k.o
+c/!/x?
+--- expect
+### flat-722
+--- .gitignore
+/B
+--- tree
+ a/k.o
+#a/*/A/[ab]
+*/x.c/c/ba
+-/!
+B
+]/AB
+^/ba/c
+k.o
+--- expect
+I B ⇐ .gitignore:1:/B
+### flat-723
+--- .gitignore
+/[a\-c]/[!a]/[[:]
+/
+--- tree
+!
+!a/*/ab/src
+B
+\/[ab]/[ab]/ a
+^
+a /k.o/a/^
+a.o
+build/]/!a/~
+c/#a/a.o/.x
+x?
+~/*/]
+--- expect
+### flat-724
+--- .gitignore
+/?
+\! a
+/\a/[ab]/
+--- tree
+-/#a/x?
+.c/ a/]/src
+AB
+a.o/x?/a /c
+ba/ab/ a
+--- expect
+I -/ ⇐ .gitignore:1:/?
+I -/#a/ ⇐ .gitignore:1:/?
+I -/#a/x? ⇐ .gitignore:1:/?
+### flat-725
+--- .gitignore
+*.c
+--- tree
+#a
+aB/ a
+ab/a /]
+k.o/~/B/x.C
+x.c/!/c/-
+--- expect
+I x.c/ ⇐ .gitignore:1:*.c
+I x.c/!/ ⇐ .gitignore:1:*.c
+I x.c/!/c/ ⇐ .gitignore:1:*.c
+I x.c/!/c/- ⇐ .gitignore:1:*.c
+### flat-726
+--- .gitignore
+[^a]/[[:alpha:]]
+*.c/a\⟨20⟩
+^/]/*.C/
+--- tree
+ a/a/build/]
+^
+aB/x?/]/]
+x.C/ba
+--- expect
+### flat-727
+--- .gitignore
+![ab]
+--- tree
+!
+#a/a
+.c/.x
+]
+a-b
+a/[ab]
+a\b/ a/]/#
+b
+ba/#a
+c
+src/ab
+--- expect
+! #a/a ⇐ .gitignore:1:![ab]
+! a/ ⇐ .gitignore:1:![ab]
+! b ⇐ .gitignore:1:![ab]
+### flat-728
+--- .gitignore
+ab
+\?/*b/a**
+--- tree
+ a/a/.x
+!a/B/k.o/a⟨20⟩
+*
+a-b/aB
+a\b/a-b
+c/a\b/!a
+~/a-b/B/k.o
+--- expect
+### flat-729
+--- .gitignore
+!**/B/ab/\?/**
+--- tree
+ a/k.o
+-
+\/x.c
+^/B
+a.o/k.o
+--- expect
+### flat-730
+--- .gitignore
+!**b
+/[[:space:]]
+--- tree
+!
+#/build/~
+AB/\
+a/ab/ab/.c
+c/ba/a\b
+src/!/a/c
+src/a-b/ a
+x.c/B
+--- expect
+! a/ab/ ⇐ .gitignore:1:!**b
+! a/ab/ab/ ⇐ .gitignore:1:!**b
+! c/ba/a\b ⇐ .gitignore:1:!**b
+! src/a-b/ ⇐ .gitignore:1:!**b
+### flat-731
+--- .gitignore
+[a-c]/
+[[:upper:]]/k.o
+/ab/*?\⟨20⟩⟨20⟩
+--- tree
+!a/c/src
+*
+A/a⟨20⟩
+A/a\b/^
+[ab]
+^/a-b
+a/\
+aB/!a/a
+b/.x/#
+k.o/a/aB
+--- expect
+I !a/c/ ⇐ .gitignore:1:[a-c]/
+I !a/c/src ⇐ .gitignore:1:[a-c]/
+I a/ ⇐ .gitignore:1:[a-c]/
+I a/\ ⇐ .gitignore:1:[a-c]/
+I b/ ⇐ .gitignore:1:[a-c]/
+I b/.x/ ⇐ .gitignore:1:[a-c]/
+I b/.x/# ⇐ .gitignore:1:[a-c]/
+I k.o/a/ ⇐ .gitignore:1:[a-c]/
+I k.o/a/aB ⇐ .gitignore:1:[a-c]/
+### flat-732
+--- .gitignore
+!/\a
+#[!a]/[\]]/a⟨20⟩
+!** \⟨20⟩
+--- tree
+!/.c
+\/ab
+a-b/A
+a-b/ba/-/a.o
+a.o/!
+a.o/k.o
+k.o/B
+src
+x.C
+--- expect
+### flat-733
+--- .gitignore
+k.o
+[[:bogus:]]
+\A
+--- tree
+!
+#a/ a/!
+.c
+[ab]/aB
+a-b
+k.o/a\b
+src/*
+~/-
+--- expect
+I k.o/ ⇐ .gitignore:1:k.o
+I k.o/a\b ⇐ .gitignore:1:k.o
+### flat-734
+--- .gitignore
+#~
+![*]/~
+***/build/[A]
+--- tree
+[ab]/a-b
+\/-
+\/build/.x
+]/\/]
+a-b/~/a-b/!a
+~/ba/]
+--- expect
+### flat-735
+--- .gitignore
+a⟨20⟩
+*.c/*A*//**
+!x?/
+!?*
+--- tree
+[ab]
+]/ba/ba
+a-b
+x?
+--- expect
+! .gitignore ⇐ .gitignore:4:!?*
+! [ab] ⇐ .gitignore:4:!?*
+! ]/ ⇐ .gitignore:4:!?*
+! ]/ba/ ⇐ .gitignore:4:!?*
+! ]/ba/ba ⇐ .gitignore:4:!?*
+! a-b ⇐ .gitignore:4:!?*
+! x? ⇐ .gitignore:4:!?*
+### flat-736
+--- .gitignore
+![[:bogus:]]/**b
+!a**
+--- tree
+#
+#a
+-/]
+.x/B
+]/#a
+]/x?
+ab
+ba
+x.C/ba
+~/.x/^
+--- expect
+! ab ⇐ .gitignore:2:!a**
+### flat-737
+--- .gitignore
+[[:punct:]]/
+/.c
+--- tree
+!
+.x/]
+AB/k.o/k.o
+B/k.o
+[ab]
+]/.c
+a /[ab]/ a/A
+a /ab/A
+ab/A
+build/x.C
+x.c
+--- expect
+I ]/ ⇐ .gitignore:1:[[:punct:]]/
+I ]/.c ⇐ .gitignore:1:[[:punct:]]/
+### flat-738
+--- .gitignore
+b/x?/
+[A]
+/[a-c]/
+/**b/[[:alpha:]/ a
+--- tree
+#/src
+*
+a-b
+a.o/#a/c/ a
+a.o/~/!/aB
+b/src/!/[ab]
+k.o/!a
+k.o/aB/ a
+k.o/build/ba
+x?
+--- expect
+I b/ ⇐ .gitignore:3:/[a-c]/
+I b/src/ ⇐ .gitignore:3:/[a-c]/
+I b/src/!/ ⇐ .gitignore:3:/[a-c]/
+I b/src/!/[ab] ⇐ .gitignore:3:/[a-c]/
+### flat-739
+--- .gitignore
+\b/aB
+--- tree
+#/ba/#/a.o
+#a
+.c/]
+AB
+[ab]/]
+^/c
+a-b/x?
+aB
+ab/aB
+c/A/[ab]/build
+x?
+--- expect
+### flat-740
+--- .gitignore
+!
+\[/a⟨20⟩
+--- tree
+!a/b/aB/^
+-
+B/]/[ab]
+\
+a-b/ab
+a.o/B
+aB
+ab/[ab]
+--- expect
+### flat-741
+--- .gitignore
+#[a-]
+[A]/
+--- tree
+*/a\b/a\b/x.c
+.c/src/[ab]
+a⟨20⟩
+a.o
+src
+x.c
+~/src/ab/!
+--- expect
+### flat-742
+--- .gitignore
+\\A
+/x.C/[[:alpha:]/[[:bogus:]]/
+a/
+--- tree
+!a/aB/~
+B/!
+B/a /a/#
+a.o
+aB/]/ab
+build/b
+build/x.C
+x?/A
+--- expect
+I B/a /a/ ⇐ .gitignore:3:a/
+I B/a /a/# ⇐ .gitignore:3:a/
+### flat-743
+--- .gitignore
+!/\*/x.C⟨20⟩
+!/***
+--- tree
+#/*
+*
+-/.x/A
+-/b/]/x?
+a-b
+aB/]
+ab
+x.C
+x.c
+--- expect
+! #/ ⇐ .gitignore:2:!/***
+! #/* ⇐ .gitignore:2:!/***
+! * ⇐ .gitignore:2:!/***
+! -/ ⇐ .gitignore:2:!/***
+! -/.x/ ⇐ .gitignore:2:!/***
+! -/.x/A ⇐ .gitignore:2:!/***
+! -/b/ ⇐ .gitignore:2:!/***
+! -/b/]/ ⇐ .gitignore:2:!/***
+! -/b/]/x? ⇐ .gitignore:2:!/***
+! .gitignore ⇐ .gitignore:2:!/***
+! a-b ⇐ .gitignore:2:!/***
+! aB/ ⇐ .gitignore:2:!/***
+! aB/] ⇐ .gitignore:2:!/***
+! ab ⇐ .gitignore:2:!/***
+! x.C ⇐ .gitignore:2:!/***
+! x.c ⇐ .gitignore:2:!/***
+### flat-744
+--- .gitignore
+**b/
+!*.c/
+ !/c
+--- tree
+.x
+A/B/.c
+B/.c/x.C/^
+B/A/c
+a /.c
+aB/k.o
+a\b
+ab/a-b
+ab/a/x?/]
+k.o/[ab]
+~
+--- expect
+! B/.c/ ⇐ .gitignore:2:!*.c/
+I ab/ ⇐ .gitignore:1:**b/
+I ab/a/ ⇐ .gitignore:1:**b/
+I ab/a-b ⇐ .gitignore:1:**b/
+I ab/a/x?/ ⇐ .gitignore:1:**b/
+I ab/a/x?/] ⇐ .gitignore:1:**b/
+### flat-745
+--- .gitignore
+[[:upper:]]/k.o/
+**/~/[*]
+--- tree
+!/]/x.c/-
+*
+.x
+aB/A/a.o
+ab
+x?/A
+~
+--- expect
+### flat-746
+--- .gitignore
+/b/#a/*/
+!*.c/A
+/\a
+--- tree
+!/.c
+A/.x/*/AB
+A/a-b
+AB/a\b/B/!a
+B/a⟨20⟩
+B/aB
+^/ba/#a/b
+ab
+x?
+--- expect
+### flat-747
+--- .gitignore
+#!/*.c
+--- tree
+!
+]/[ab]/^
+^/^/a.o
+a
+build
+x.c/.x
+~
+--- expect
+### flat-748
+--- .gitignore
+!~
+/\\/
+--- tree
+ a/-
+.x/build
+A
+^/*
+a.o/x?
+a\b/aB
+a\b/c
+ab/!
+c/~/ba/B
+--- expect
+! c/~/ ⇐ .gitignore:1:!~
+### flat-749
+--- .gitignore
+\a
+--- tree
+#a/^/x.C/AB
+-/a.o/.c/[ab]
+-/build
+.x/aB/build
+a-b
+a\b/c
+k.o/AB/a-b
+k.o/src/~
+--- expect
+### flat-750
+--- .gitignore
+!/.x
+--- tree
+.x
+^
+a /[ab]/^/a
+a /x.c/b/AB
+src
+x.C
+--- expect
+! .x ⇐ .gitignore:1:!/.x
+### flat-751
+--- .gitignore
+!\[/a
+c
+-/a**b/
+\
+--- tree
+#a
+.c/src
+[ab]/!a/\
+[ab]/#a/*/]
+\/-
+^/B
+a.o/.x/!a/ a
+a/aB/a/ba
+c/#/AB/src
+src/-
+x.C/~
+x?
+--- expect
+I c/ ⇐ .gitignore:2:c
+I c/#/ ⇐ .gitignore:2:c
+I c/#/AB/ ⇐ .gitignore:2:c
+I c/#/AB/src ⇐ .gitignore:2:c
+### flat-752
+--- .gitignore
+ !build
+--- tree
+A
+a /~/build
+a.o
+aB/c
+--- expect
+### flat-753
+--- .gitignore
+-/
+ /[[:punct:]]/[a-]
+--- tree
+!/a
+*/b/ a
+.c/-/!/!a
+]/AB/!a
+a
+a.o/.c
+ba/x?/A
+build
+k.o/*/build
+~
+--- expect
+I .c/-/ ⇐ .gitignore:1:-/
+I .c/-/!/ ⇐ .gitignore:1:-/
+I .c/-/!/!a ⇐ .gitignore:1:-/
+### flat-754
+--- .gitignore
+?*/build/c/**
+*
+--- tree
+AB
+B/^/a/a\b
+^/ba/x?
+a/^/a/a
+b/]/.x/a\b
+build/B/.c/a.o
+--- expect
+I .gitignore ⇐ .gitignore:2:*
+I AB ⇐ .gitignore:2:*
+I B/ ⇐ .gitignore:2:*
+I B/^/ ⇐ .gitignore:2:*
+I B/^/a/ ⇐ .gitignore:2:*
+I B/^/a/a\b ⇐ .gitignore:2:*
+I ^/ ⇐ .gitignore:2:*
+I ^/ba/ ⇐ .gitignore:2:*
+I ^/ba/x? ⇐ .gitignore:2:*
+I a/ ⇐ .gitignore:2:*
+I a/^/ ⇐ .gitignore:2:*
+I a/^/a/ ⇐ .gitignore:2:*
+I a/^/a/a ⇐ .gitignore:2:*
+I b/ ⇐ .gitignore:2:*
+I b/]/ ⇐ .gitignore:2:*
+I b/]/.x/ ⇐ .gitignore:2:*
+I b/]/.x/a\b ⇐ .gitignore:2:*
+I build/ ⇐ .gitignore:2:*
+I build/B/ ⇐ .gitignore:2:*
+I build/B/.c/ ⇐ .gitignore:2:*
+I build/B/.c/a.o ⇐ .gitignore:2:*
+### flat-755
+--- .gitignore
+!
+#a**b
+[\]]
+**
+.c/[a/a//**
+--- tree
+#/a\b/!a/k.o
+-/aB/AB
+.c/.c
+.x/*
+a
+a.o/!a/ a
+build/ba/build
+x?/^/build
+--- expect
+I #/ ⇐ .gitignore:4:**
+I #/a\b/ ⇐ .gitignore:4:**
+I #/a\b/!a/ ⇐ .gitignore:4:**
+I #/a\b/!a/k.o ⇐ .gitignore:4:**
+I -/ ⇐ .gitignore:4:**
+I -/aB/ ⇐ .gitignore:4:**
+I -/aB/AB ⇐ .gitignore:4:**
+I .c/ ⇐ .gitignore:4:**
+I .c/.c ⇐ .gitignore:4:**
+I .gitignore ⇐ .gitignore:4:**
+I .x/ ⇐ .gitignore:4:**
+I .x/* ⇐ .gitignore:4:**
+I a ⇐ .gitignore:4:**
+I a.o/ ⇐ .gitignore:4:**
+I a.o/!a/ ⇐ .gitignore:4:**
+I a.o/!a/ a ⇐ .gitignore:4:**
+I build/ ⇐ .gitignore:4:**
+I build/ba/ ⇐ .gitignore:4:**
+I build/ba/build ⇐ .gitignore:4:**
+I x?/ ⇐ .gitignore:4:**
+I x?/^/ ⇐ .gitignore:4:**
+I x?/^/build ⇐ .gitignore:4:**
+### flat-756
+--- .gitignore
+c
+![a/*?
+[[:punct:]]
+--- tree
+.c/A/aB/x?
+.c/\/~/ba
+A/~/k.o/ab
+AB/~/\/~
+B
+]/a.o/aB/-
+a /a.o
+a/ a/ a
+c/AB
+src/!/^
+x.c/a.o
+--- expect
+I .c/\/ ⇐ .gitignore:3:[[:punct:]]
+I .c/\/~/ ⇐ .gitignore:3:[[:punct:]]
+I .c/\/~/ba ⇐ .gitignore:3:[[:punct:]]
+I A/~/ ⇐ .gitignore:3:[[:punct:]]
+I A/~/k.o/ ⇐ .gitignore:3:[[:punct:]]
+I A/~/k.o/ab ⇐ .gitignore:3:[[:punct:]]
+I AB/~/ ⇐ .gitignore:3:[[:punct:]]
+I AB/~/\/ ⇐ .gitignore:3:[[:punct:]]
+I AB/~/\/~ ⇐ .gitignore:3:[[:punct:]]
+I ]/ ⇐ .gitignore:3:[[:punct:]]
+I ]/a.o/ ⇐ .gitignore:3:[[:punct:]]
+I ]/a.o/aB/ ⇐ .gitignore:3:[[:punct:]]
+I ]/a.o/aB/- ⇐ .gitignore:3:[[:punct:]]
+I c/ ⇐ .gitignore:1:c
+I c/AB ⇐ .gitignore:1:c
+I src/!/ ⇐ .gitignore:3:[[:punct:]]
+I src/!/^ ⇐ .gitignore:3:[[:punct:]]
+### flat-757
+--- .gitignore
+!/\[
+
+--- tree
+#/x.c/!/-
+.c/x.c/A
+\/a\b
+aB/k.o/k.o/ba
+c/]/x.C
+x?
+~/.x
+--- expect
+### flat-758
+--- .gitignore
+!\?/
+[A]/\?/!a
+⟨20⟩⟨20⟩⟨20⟩
+!~/
+[\]]/***/a
+--- tree
+!/a-b/~/build
+a.o/k.o
+ab
+ba/A
+src/#a
+--- expect
+! !/a-b/~/ ⇐ .gitignore:4:!~/
+### flat-759
+--- .gitignore
+[[:punct:]]/\*/*.C/
+a\ /***
+\/[\]]
+!/[]a]\
+--- tree
+#/.c/x.c
+#a/aB/x.c
+\/x.C/!a/a
+a-b/src/]
+--- expect
+### flat-760
+--- .gitignore
+*
+[A]
+[[:]/\
+--- tree
+!a/^/ab
+.x/]/~/src
+[ab]/[ab]
+[ab]/a.o
+[ab]/c/-
+a /!a/src
+a.o/.x
+ab/#
+b/build
+x.C/a/x.c
+--- expect
+I !a/ ⇐ .gitignore:1:*
+I !a/^/ ⇐ .gitignore:1:*
+I !a/^/ab ⇐ .gitignore:1:*
+I .gitignore ⇐ .gitignore:1:*
+I .x/ ⇐ .gitignore:1:*
+I .x/]/ ⇐ .gitignore:1:*
+I .x/]/~/ ⇐ .gitignore:1:*
+I .x/]/~/src ⇐ .gitignore:1:*
+I [ab]/ ⇐ .gitignore:1:*
+I [ab]/[ab] ⇐ .gitignore:1:*
+I [ab]/a.o ⇐ .gitignore:1:*
+I [ab]/c/ ⇐ .gitignore:1:*
+I [ab]/c/- ⇐ .gitignore:1:*
+I a / ⇐ .gitignore:1:*
+I a /!a/ ⇐ .gitignore:1:*
+I a /!a/src ⇐ .gitignore:1:*
+I a.o/ ⇐ .gitignore:1:*
+I a.o/.x ⇐ .gitignore:1:*
+I ab/ ⇐ .gitignore:1:*
+I ab/# ⇐ .gitignore:1:*
+I b/ ⇐ .gitignore:1:*
+I b/build ⇐ .gitignore:1:*
+I x.C/ ⇐ .gitignore:1:*
+I x.C/a/ ⇐ .gitignore:1:*
+I x.C/a/x.c ⇐ .gitignore:1:*
+### flat-761
+--- .gitignore
+![[:lower:]]/***/*
+/a**b/*b/[A-Z]
+***/k.o
+*.o
+--- tree
+#/#a
+*/a\b
+-/[ab]/build/x.C
+a/!/!/x?
+k.o/.x
+--- expect
+! a/!/ ⇐ .gitignore:1:![[:lower:]]/***/*
+! a/!/!/ ⇐ .gitignore:1:![[:lower:]]/***/*
+! a/!/!/x? ⇐ .gitignore:1:![[:lower:]]/***/*
+I k.o/ ⇐ .gitignore:4:*.o
+I k.o/.x ⇐ .gitignore:4:*.o
+### flat-762
+--- .gitignore
+\
+\c/A
+ !A/x.?
+*/ab/\*//**
+--- tree
+#
+A/#
+\/#
+\/a\b/a.o
+a⟨20⟩
+ab/c
+--- expect
+### flat-763
+--- .gitignore
+/\\/\[/***
+!**/!/[]a]/**
+a\⟨20⟩
+[ab]
+--- tree
+!a/!a
+!a/-/x.C/a.o
+#/ a/a⟨20⟩
+#a
+-/a.o
+.x
+[ab]/.c/ba
+\/x.C
+aB/!/-
+build/b
+--- expect
+I #/ a/a⟨20⟩ ⇐ .gitignore:3:a\⟨20⟩
+I build/b ⇐ .gitignore:4:[ab]
+### flat-764
+--- .gitignore
+b
+!/
+--- tree
+#a
+\/.x/^/b
+a /ba/#/.x
+build/a /ba
+src/^/.c
+x.c/-/x.c/!
+x?/^/#/ba
+x?/ab/c
+--- expect
+I \/.x/^/b ⇐ .gitignore:1:b
+### flat-765
+--- .gitignore
+!/*.o/a*/
+--- tree
+ a/-
+!/A
+.c
+^/]/a.o/!
+^/src/b/#
+a⟨20⟩
+b/#
+k.o/~/#a
+src/#
+--- expect
+### flat-766
+--- .gitignore
+[A-Z]/*b/
+#.c
+![a-c]
+k.o⟨09⟩
+--- tree
+!
+!a/ba/!
+a⟨20⟩
+ab
+build/[ab]
+--- expect
+### flat-767
+--- .gitignore
+ab/**b
+\/a**b
+*/!/
+--- tree
+*/[ab]/x.C
+*/a/!/~
+B/ a
+]/!a
+a-b/x.c
+ab
+x.c/aB
+~
+--- expect
+### flat-768
+--- .gitignore
+[[:punct:]]/**
+*b
+#[[:bogus:]]
+![\]]/\*
+--- tree
+*
+-/a.o
+AB/]
+aB/ a/ab
+b/ a
+ba/build/!a/#
+--- expect
+I -/a.o ⇐ .gitignore:1:[[:punct:]]/**
+I aB/ a/ab ⇐ .gitignore:2:*b
+I b/ ⇐ .gitignore:2:*b
+I b/ a ⇐ .gitignore:2:*b
+### flat-769
+--- .gitignore
+/.c⟨20⟩⟨20⟩
+!/aB/[A-Z]/⟨20⟩⟨20⟩
+--- tree
+ a
+!/]
+!a/a /a/#a
+.c/!/b/ab
+AB/#a
+[ab]/a\b
+aB
+ab
+k.o/]
+k.o/a.o/a/!
+--- expect
+I .c/ ⇐ .gitignore:1:/.c
+I .c/!/ ⇐ .gitignore:1:/.c
+I .c/!/b/ ⇐ .gitignore:1:/.c
+I .c/!/b/ab ⇐ .gitignore:1:/.c
+### flat-770
+--- .gitignore
+c
+a-b/[[:alpha:]/**
+!build/A
+!x?/*A*/x?/
+--- tree
+!/c
+*/c/A/*
+.c
+A/a-b/x?
+A/b/x?/-
+]/src
+aB/AB/[ab]
+b/!a
+c/.x/.c
+src/a.o
+--- expect
+I !/c ⇐ .gitignore:1:c
+I */c/ ⇐ .gitignore:1:c
+I */c/A/ ⇐ .gitignore:1:c
+I */c/A/* ⇐ .gitignore:1:c
+I c/ ⇐ .gitignore:1:c
+I c/.x/ ⇐ .gitignore:1:c
+I c/.x/.c ⇐ .gitignore:1:c
+### flat-771
+--- .gitignore
+*A*/
+!b/!a/#a/⟨20⟩⟨20⟩
+\/[A-Z]
+ab⟨20⟩⟨20⟩
+--- tree
+!/!a
+#/ba/b
+.c/build
+a.o/a.o/src
+a/ a/\/!
+ab/-
+b
+k.o/a-b/x.c/b
+x?
+--- expect
+I ab/ ⇐ .gitignore:4:ab
+I ab/- ⇐ .gitignore:4:ab
+### flat-772
+--- .gitignore
+/aB/[[:lower:]]/
+A/
+--- tree
+*
+AB/^/ab/[ab]
+[ab]
+^/]/ a
+aB/*
+ba/]
+x.C
+--- expect
+### flat-773
+--- .gitignore
+ a/
+[[:alpha:]]/a /
+--- tree
+.c/ a/b
+.x/^/src
+AB/A
+[ab]/#a/a⟨20⟩
+a-b
+a.o/x?
+a\b/!a
+build/#/x?/build
+--- expect
+I .c/ a/ ⇐ .gitignore:1: a/
+I .c/ a/b ⇐ .gitignore:1: a/
+### flat-774
+--- .gitignore
+\a/AB
+\!/.x/?/.x/**
+/b/\A
+x.C/
+--- tree
+*/~
+.c/[ab]/a.o
+.x/.x
+AB/build
+a\b/x.C/x?/src
+x.c/-
+--- expect
+I a\b/x.C/ ⇐ .gitignore:4:x.C/
+I a\b/x.C/x?/ ⇐ .gitignore:4:x.C/
+I a\b/x.C/x?/src ⇐ .gitignore:4:x.C/
+### flat-775
+--- .gitignore
+b
+[!a]/?*/build
+#a/[\]]
+--- tree
+ a/a.o/a\b
+#
+#a/*/A
+-/b/^/k.o
+.c/#a
+.c/AB
+AB/b/ba
+[ab]/!/b
+a\b/a
+build/.x/a⟨20⟩
+--- expect
+I -/b/ ⇐ .gitignore:1:b
+I -/b/^/ ⇐ .gitignore:1:b
+I -/b/^/k.o ⇐ .gitignore:1:b
+I AB/b/ ⇐ .gitignore:1:b
+I AB/b/ba ⇐ .gitignore:1:b
+I [ab]/!/b ⇐ .gitignore:1:b
+### flat-776
+--- .gitignore
+#!!/!a
+/ a/*/!a/
+aB/\*/
+--- tree
+!/#/ a
+!a/#/aB
+a.o/.c/x?/a⟨20⟩
+a.o/x.c/#a/k.o
+build/x.C/[ab]/ab
+x.c
+--- expect
+### flat-777
+--- .gitignore
+[*]/[!a]/ab
+*
+\
+a**/#a/
+--- tree
+ a/x.C
+!a/a
+#a/^/x.c/#
+*/\/[ab]/]
+-/ab
+a\b/#/#a/src
+ab
+ba/a.o/.c/#a
+c/a /build/#a
+k.o
+x.C
+--- expect
+I  a/ ⇐ .gitignore:2:*
+I  a/x.C ⇐ .gitignore:2:*
+I !a/ ⇐ .gitignore:2:*
+I !a/a ⇐ .gitignore:2:*
+I #a/ ⇐ .gitignore:2:*
+I #a/^/ ⇐ .gitignore:2:*
+I #a/^/x.c/ ⇐ .gitignore:2:*
+I #a/^/x.c/# ⇐ .gitignore:2:*
+I */ ⇐ .gitignore:2:*
+I */\/ ⇐ .gitignore:2:*
+I */\/[ab]/ ⇐ .gitignore:2:*
+I */\/[ab]/] ⇐ .gitignore:2:*
+I -/ ⇐ .gitignore:2:*
+I -/ab ⇐ .gitignore:2:*
+I .gitignore ⇐ .gitignore:2:*
+I a\b/ ⇐ .gitignore:2:*
+I a\b/#/ ⇐ .gitignore:2:*
+I a\b/#/#a/ ⇐ .gitignore:2:*
+I a\b/#/#a/src ⇐ .gitignore:2:*
+I ab ⇐ .gitignore:2:*
+I ba/ ⇐ .gitignore:2:*
+I ba/a.o/ ⇐ .gitignore:2:*
+I ba/a.o/.c/ ⇐ .gitignore:2:*
+I ba/a.o/.c/#a ⇐ .gitignore:2:*
+I c/ ⇐ .gitignore:2:*
+I c/a / ⇐ .gitignore:2:*
+I c/a /build/ ⇐ .gitignore:2:*
+I c/a /build/#a ⇐ .gitignore:2:*
+I k.o ⇐ .gitignore:2:*
+I x.C ⇐ .gitignore:2:*
+### flat-778
+--- .gitignore
+!a\b/
+--- tree
+!
+.x/ a
+A/ a/x?
+]
+a /k.o/ a/ab
+a.o
+a/a\b/B/a\b
+a\b/a⟨20⟩
+c/a\b/ba/ a
+k.o/c/a.o
+--- expect
+### flat-779
+--- .gitignore
+#![[:space:]]/
+[[:]
+[[:upper:]]
+--- tree
+B
+[ab]/.x
+build
+x.C
+~/a/ab/\
+~/build/ab
+--- expect
+I B ⇐ .gitignore:3:[[:upper:]]
+### flat-780
+--- .gitignore
+!/#
+/aB
+\\
+--- tree
+*/a-b/~/x.C
+[ab]/a.o
+[ab]/aB
+\
+ab/c/a-b
+build
+k.o/x.c/#
+--- expect
+I \ ⇐ .gitignore:3:\\
+### flat-781
+--- .gitignore
+ !build
+\a
+!build
+[a-c]
+--- tree
+!a
+.c
+ab
+build/a/ba/.x
+k.o
+~
+--- expect
+! build/ ⇐ .gitignore:3:!build
+I build/a/ ⇐ .gitignore:4:[a-c]
+I build/a/ba/ ⇐ .gitignore:4:[a-c]
+I build/a/ba/.x ⇐ .gitignore:4:[a-c]
+### flat-782
+--- .gitignore
+!ab/[ab]/**
+--- tree
+-/aB
+.x/#/A
+[ab]/~
+^/x?/x?
+a /.x
+b
+build/a/AB/*
+build/x?/.c
+--- expect
+### flat-783
+--- .gitignore
+a
+--- tree
+!
+!a/#a/ a/x.C
+!a/x.c/a-b
+#/a.o
+.x/a\b
+A
+^/a/ a
+a.o/c/^
+ab/k.o/AB
+c/]/build
+--- expect
+I ^/a/ ⇐ .gitignore:1:a
+I ^/a/ a ⇐ .gitignore:1:a
+### flat-784
+--- .gitignore
+*?/[--a]
+!**/[[:upper:]]/
+#.c
+B/?/**
+--- tree
+#/#/a\b/build
+#a/[ab]
+B/.c
+B/b
+^/a-b/x?/-
+ab/ab
+build
+c/!
+k.o/k.o/-
+--- expect
+! B/ ⇐ .gitignore:2:!**/[[:upper:]]/
+### flat-785
+--- .gitignore
+***
+!/.c
+--- tree
+!a
+*/~
+.c
+b
+ba/]/a\b/a\b
+--- expect
+I !a ⇐ .gitignore:1:***
+I */ ⇐ .gitignore:1:***
+I */~ ⇐ .gitignore:1:***
+! .c ⇐ .gitignore:2:!/.c
+I .gitignore ⇐ .gitignore:1:***
+I b ⇐ .gitignore:1:***
+I ba/ ⇐ .gitignore:1:***
+I ba/]/ ⇐ .gitignore:1:***
+I ba/]/a\b/ ⇐ .gitignore:1:***
+I ba/]/a\b/a\b ⇐ .gitignore:1:***
+### flat-786
+--- .gitignore
+/#/a⟨20⟩
+/[[:]/*b
+--- tree
+!/#
+!a/k.o
+a /x?/ba
+aB
+--- expect
+### flat-787
+--- .gitignore
+/.x/.x
+/?*
+--- tree
+!a
+*/\/!
+.c/x.c
+.x
+A/*
+A/ab
+]/a-b/b/*
+a /a.o/c/A
+a\b/b
+ab
+b/x.c/x.C
+--- expect
+I !a ⇐ .gitignore:2:/?*
+I */ ⇐ .gitignore:2:/?*
+I */\/ ⇐ .gitignore:2:/?*
+I */\/! ⇐ .gitignore:2:/?*
+I .c/ ⇐ .gitignore:2:/?*
+I .c/x.c ⇐ .gitignore:2:/?*
+I .gitignore ⇐ .gitignore:2:/?*
+I .x ⇐ .gitignore:2:/?*
+I A/ ⇐ .gitignore:2:/?*
+I A/* ⇐ .gitignore:2:/?*
+I A/ab ⇐ .gitignore:2:/?*
+I ]/ ⇐ .gitignore:2:/?*
+I ]/a-b/ ⇐ .gitignore:2:/?*
+I ]/a-b/b/ ⇐ .gitignore:2:/?*
+I ]/a-b/b/* ⇐ .gitignore:2:/?*
+I a / ⇐ .gitignore:2:/?*
+I a /a.o/ ⇐ .gitignore:2:/?*
+I a /a.o/c/ ⇐ .gitignore:2:/?*
+I a /a.o/c/A ⇐ .gitignore:2:/?*
+I a\b/ ⇐ .gitignore:2:/?*
+I a\b/b ⇐ .gitignore:2:/?*
+I ab ⇐ .gitignore:2:/?*
+I b/ ⇐ .gitignore:2:/?*
+I b/x.c/ ⇐ .gitignore:2:/?*
+I b/x.c/x.C ⇐ .gitignore:2:/?*
+### flat-788
+--- .gitignore
+B/**
+--- tree
+!/]/*
+*/]
+.c/]
+.c/build/a-b
+]/a-b
+^/^/B/AB
+a⟨20⟩
+a-b
+a/[ab]/ a
+aB
+c/ab
+--- expect
+### flat-789
+--- .gitignore
+?/
+--- tree
+!/!
+#/c/*/aB
+#a
+*/#a/A/^
+B/a
+a.o/x.C/a\b
+a/-
+a\b/build/[ab]/AB
+ab/a-b
+ba
+~/a/x?
+--- expect
+I !/ ⇐ .gitignore:1:?/
+I !/! ⇐ .gitignore:1:?/
+I #/ ⇐ .gitignore:1:?/
+I #/c/ ⇐ .gitignore:1:?/
+I #/c/*/ ⇐ .gitignore:1:?/
+I #/c/*/aB ⇐ .gitignore:1:?/
+I */ ⇐ .gitignore:1:?/
+I */#a/ ⇐ .gitignore:1:?/
+I */#a/A/ ⇐ .gitignore:1:?/
+I */#a/A/^ ⇐ .gitignore:1:?/
+I B/ ⇐ .gitignore:1:?/
+I B/a ⇐ .gitignore:1:?/
+I a/ ⇐ .gitignore:1:?/
+I a/- ⇐ .gitignore:1:?/
+I ~/ ⇐ .gitignore:1:?/
+I ~/a/ ⇐ .gitignore:1:?/
+I ~/a/x? ⇐ .gitignore:1:?/
+### flat-790
+--- .gitignore
+![a-]/a**b/
+[!a]/?/-
+ [\]]/
+!.c
+--- tree
+!/-/ab/a
+!/A
+!/x.c/ab/ab
+A/ba
+ba/x.c/]/.c
+x.C/[ab]
+--- expect
+! ba/x.c/]/.c ⇐ .gitignore:4:!.c
+### flat-791
+--- .gitignore
+\!**/x?/*/ab
+!*/
+**/**
+!*b/#/a**
+--- tree
+-/.c/src
+-/ba
+a⟨20⟩
+ab/build/ a/x.c
+b/\
+c/#
+x.c/b
+x?/AB
+--- expect
+I -/ ⇐ .gitignore:3:**/**
+I -/.c/ ⇐ .gitignore:3:**/**
+I -/.c/src ⇐ .gitignore:3:**/**
+I -/ba ⇐ .gitignore:3:**/**
+I .gitignore ⇐ .gitignore:3:**/**
+I a⟨20⟩ ⇐ .gitignore:3:**/**
+I ab/ ⇐ .gitignore:3:**/**
+I ab/build/ ⇐ .gitignore:3:**/**
+I ab/build/ a/ ⇐ .gitignore:3:**/**
+I ab/build/ a/x.c ⇐ .gitignore:3:**/**
+I b/ ⇐ .gitignore:3:**/**
+I b/\ ⇐ .gitignore:3:**/**
+I c/ ⇐ .gitignore:3:**/**
+I c/# ⇐ .gitignore:3:**/**
+I x.c/ ⇐ .gitignore:3:**/**
+I x.c/b ⇐ .gitignore:3:**/**
+I x?/ ⇐ .gitignore:3:**/**
+I x?/AB ⇐ .gitignore:3:**/**
+### flat-792
+--- .gitignore
+![A-Z]
+--- tree
+!
+!a/ a/#
+-
+[ab]/aB/a\b
+]/x.C/.x
+a /#
+a-b/build/a\b
+aB/x.c
+x.C
+~
+--- expect
+### flat-793
+--- .gitignore
+k.o/[a-c]/**
+#/!a
+/a*
+--- tree
+!a
+-/x.c
+.x
+A
+^/A/k.o/\
+a-b/]/a/\
+aB/!a
+ab/#/x.c/[ab]
+ba
+build/a.o
+src/b/src
+--- expect
+I a-b/ ⇐ .gitignore:3:/a*
+I a-b/]/ ⇐ .gitignore:3:/a*
+I a-b/]/a/ ⇐ .gitignore:3:/a*
+I a-b/]/a/\ ⇐ .gitignore:3:/a*
+I aB/ ⇐ .gitignore:3:/a*
+I aB/!a ⇐ .gitignore:3:/a*
+I ab/ ⇐ .gitignore:3:/a*
+I ab/#/ ⇐ .gitignore:3:/a*
+I ab/#/x.c/ ⇐ .gitignore:3:/a*
+I ab/#/x.c/[ab] ⇐ .gitignore:3:/a*
+### flat-794
+--- .gitignore
+\*.o/a /
+--- tree
+-/k.o
+.x/\/aB/c
+\/!/a/^
+]/ab
+]/ba
+src/a-b/#
+x.C/.x
+x.C/A/c/c
+--- expect
+### flat-795
+--- .gitignore
+build/[]a]
+--- tree
+*
+-/a\b/A/aB
+A/build
+AB/A
+]/[ab]
+a-b
+a/\
+src
+--- expect
+### flat-796
+--- .gitignore
+AB
+^/-/*?/
+![a-]/!a
+ab
+--- tree
+!a
+*
+.x
+AB/x?
+\
+a.o
+ab/\/x.c
+x.c
+x?/^
+~/.c/-
+--- expect
+I AB/ ⇐ .gitignore:1:AB
+I AB/x? ⇐ .gitignore:1:AB
+I ab/ ⇐ .gitignore:4:ab
+I ab/\/ ⇐ .gitignore:4:ab
+I ab/\/x.c ⇐ .gitignore:4:ab
+### flat-797
+--- .gitignore
+[[:]
+![A]
+--- tree
+ a/B/a⟨20⟩
+!/#a
+#/^/a /a-b
+a-b/\/[ab]/!a
+a.o/!
+b
+~/]
+--- expect
+### flat-798
+--- .gitignore
+!/#/[^a]
+*.c
+--- tree
+#a/]/ab
+*/#
+-/b/a-b/x.C
+A
+aB/-/a⟨20⟩
+build/a/\/!a
+x.C/.x/^/ba
+--- expect
+### flat-799
+--- .gitignore
+**b
+\a/a**b/A
+--- tree
+!/a.o/b
+#
+*
+aB/x.c
+c/!/k.o
+k.o/AB/\
+k.o/src/-
+x.c/A/x?
+--- expect
+I !/a.o/b ⇐ .gitignore:1:**b

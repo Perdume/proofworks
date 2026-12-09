@@ -1,0 +1,31 @@
+package main
+
+import (
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r13/b64/cases.json")
+	var cs [][]string
+	json.Unmarshal(b, &cs)
+	std := []string{}
+	strict := []string{}
+	for _, c := range cs {
+		inp := c[1]
+		if d, err := base64.StdEncoding.DecodeString(inp); err == nil {
+			std = append(std, hex.EncodeToString(d))
+		} else {
+			std = append(std, "ERR")
+		}
+		if d, err := base64.StdEncoding.Strict().DecodeString(inp); err == nil {
+			strict = append(strict, hex.EncodeToString(d))
+		} else {
+			strict = append(strict, "ERR")
+		}
+	}
+	o, _ := json.Marshal(map[string]any{"go StdEncoding": std, "go StdEncoding.Strict": strict})
+	os.WriteFile("/tmp/probe_r13/b64/o_go.json", o, 0644)
+}
