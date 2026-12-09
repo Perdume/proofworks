@@ -31,6 +31,9 @@ result is a certificate that anyone can re-check in seconds.
   the anchors CAN(2,13,3) = 15, CAN(3,20,2) = 18, CAN(4,13,2) = 32 (as a
   union of 8 cosets of a binary [13,2] code, reached by plain `covarr ca`), the best known CA(45;3,14,3)
   and CA(363;4,30,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)).
+  `catalog/records/` holds 13 strength-2 arrays smaller than the best known
+  sizes in the living covering array table, e.g. CA(73;2,324,5) (was 75) and
+  CA(426;2,22,18) (was 442), listed in [`records.toml`](records.toml).
   Every certificate in `catalog/` is also proved in Lean 4 to be the covering array its
   header names, by the kernel evaluating a checker that is itself proved sound
   ([`lean/Covarr/README.md`](../../lean/Covarr/README.md)). `catalog/exact/` holds 16

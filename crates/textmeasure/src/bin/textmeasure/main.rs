@@ -1,13 +1,16 @@
-//! `textmeasure`: count text the way each program counts it.
+//! `textmeasure`: count text the way each program counts it. Follows the
+//! repository's CLI rules (CLI.md, src/cli_std.rs).
 
-use std::io::{IsTerminal, Read, Write};
+use std::io::Write;
 use std::process::exit;
 use std::time::Instant;
 
 use textmeasure::{Finding, Kind, Options, Unit, compat, fit, graphemes, measure, scan, width};
 
-const NAME: &str = "textmeasure";
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+#[rustfmt::skip]
+#[path = "../../cli_std.rs"]
+mod cli;
+use cli::{NAME, fatal, json_str, usage_error};
 
 const USAGE: &str = "\
 textmeasure: count text the way each program counts it (Unicode 17.0)
@@ -58,17 +61,6 @@ maintainer commands (see crates/textmeasure/Makefile):
   textmeasure selftest CORPUS ICU WCWIDTH   compare with recorded oracle output
   textmeasure bench [--quick] [--min-rate MB_PER_S]
 ";
-
-fn usage_error(msg: impl std::fmt::Display) -> ! {
-    eprintln!("{NAME}: {msg}");
-    eprintln!("Try '{NAME} --help'.");
-    exit(2)
-}
-
-fn fatal(msg: impl std::fmt::Display) -> ! {
-    eprintln!("{NAME}: {msg}");
-    exit(2)
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Cmd {
@@ -164,16 +156,7 @@ fn inputs(a: &Args) -> Vec<(String, String)> {
     let files = if a.files.is_empty() { vec!["-".to_string()] } else { a.files.clone() };
     for f in files {
         let bytes = if f == "-" {
-            if std::io::stdin().is_terminal() {
-                eprint!("{USAGE}");
-                exit(2);
-            }
-            let mut v = Vec::new();
-            std::io::stdin()
-                .lock()
-                .read_to_end(&mut v)
-                .unwrap_or_else(|e| fatal(format_args!("cannot read standard input: {e}")));
-            v
+            cli::read_stdin(USAGE)
         } else {
             std::fs::read(&f).unwrap_or_else(|e| fatal(format_args!("{f}: {e}")))
         };
@@ -204,26 +187,6 @@ fn inputs(a: &Args) -> Vec<(String, String)> {
         }
     }
     out
-}
-
-fn json_str(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 2);
-    o.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            '\u{2028}' => o.push_str("\\u2028"),
-            '\u{2029}' => o.push_str("\\u2029"),
-            c if (c as u32) < 0x20 || c == '\u{7f}' => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
 }
 
 /// The text quoted for a terminal, with the characters `scan` reports and
@@ -598,20 +561,8 @@ fn bench(args: &[String]) -> i32 {
 }
 
 fn main() {
+    cli::std_flags(USAGE);
     let argv: Vec<String> = std::env::args().skip(1).collect();
-    for a in &argv {
-        if a == "--" {
-            break;
-        }
-        if a == "-h" || a == "--help" {
-            print!("{USAGE}");
-            exit(0);
-        }
-        if a == "-V" || a == "--version" {
-            println!("{NAME} {VERSION}");
-            exit(0);
-        }
-    }
     match argv.first().map(String::as_str) {
         Some("conformance") => match argv.get(1) {
             Some(p) => exit(conformance(p)),

@@ -3,8 +3,12 @@ use std::process::ExitCode;
 
 use kmask::json::Json;
 
-const USAGE: &str = "개인정보 가리개 (kmask)
+#[path = "cli_std.rs"]
+mod cli;
 
+const USAGE: &str = "kmask - 개인정보 가리개: mask Korean personal data in a text or CSV file, and put it back
+
+usage:
   kmask [mask] FILE [--style token|partial|full] [-o OUT] [--table TABLE] [--kinds LIST] [--suggested]
   kmask restore FILE --table TABLE [-o OUT]
   kmask scan FILE [--json]
@@ -19,7 +23,13 @@ restore needs; an existing TABLE is continued (its values keep their
 pseudonyms). Keep the table private: it undoes the masking.
 --suggested also masks low-confidence findings (the app shows them unchecked).
 --kinds: comma-separated ids (rrn,frn,phone,email,card,account,bizno,passport,
-license,plate,ip,address,name); default: all but bizno.";
+license,plate,ip,address,name); default: all but bizno.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 done, 2 usage or I/O error";
 
 fn this_year() -> usize {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -28,9 +38,9 @@ fn this_year() -> usize {
 
 fn run() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        println!("{USAGE}");
-        return Ok(());
+    if args.is_empty() {
+        eprintln!("{USAGE}");
+        std::process::exit(cli::EXIT_USAGE);
     }
     let cmd = match args[0].as_str() {
         "mask" | "restore" | "scan" => args.remove(0),
@@ -186,6 +196,7 @@ fn run() -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
