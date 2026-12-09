@@ -55,6 +55,12 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    go-git read the values git reads
   lint [--format F] FILE...        report constructs other readers misread,
                                    and values git would die on
+  fix [--dry-run] FILE...          repair, in place, the findings that have one
+                                   clear fix: a misspelt key or word, #rgb
+                                   colors, a color git takes for a comment,
+                                   an alias git may not run as written;
+                                   prints each repair; exit 1 if findings
+                                   are left
   doctor [--all | --files] [--format F]
                                    lint every file git reads here: system,
                                    global, repository, worktree and the
@@ -1005,6 +1011,74 @@ fn main() -> ExitCode {
                     )
                 }
             }
+        }
+        "fix" => {
+            let dry_run = take_flag(&mut args, "--dry-run");
+            if args.is_empty() || args.iter().any(|a| a.starts_with('-')) {
+                return die(USAGE, 129);
+            }
+            let (mut status, mut repaired, mut left) = (0u8, 0usize, 0usize);
+            for path in &args {
+                let input = match read(path) {
+                    Ok(Some(b)) => b,
+                    Ok(None) => {
+                        return die(&format!("error: {path}: No such file or directory"), 1);
+                    }
+                    Err(c) => return c,
+                };
+                let fixes = match gitconfig::fix::fixes(&input) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        let _ = writeln!(
+                            stdout,
+                            "{path}:{}: rejected by git ({:?})",
+                            e.line(),
+                            e.reason()
+                        );
+                        status = 2;
+                        continue;
+                    }
+                };
+                for f in &fixes {
+                    let _ = writeln!(
+                        stdout,
+                        "{path}:{}: {:?}: '{}' -> '{}'",
+                        f.line,
+                        f.hazard,
+                        String::from_utf8_lossy(&input[f.range.clone()]),
+                        String::from_utf8_lossy(f.replacement.trim_ascii_end())
+                    );
+                }
+                let fixed = gitconfig::fix::apply(&input, &fixes);
+                if !dry_run && !fixes.is_empty() {
+                    if let Err(c) = write_atomic(path, &fixed) {
+                        return c;
+                    }
+                }
+                repaired += fixes.len();
+                let remaining = lint::lint(&fixed).map_or(0, |f| f.len());
+                left += remaining;
+                if remaining > 0 {
+                    status = status.max(1);
+                }
+            }
+            let _ = stdout.flush();
+            eprintln!(
+                "fix: {repaired} {}{}, {left} finding{} left{}",
+                if repaired == 1 { "repair" } else { "repairs" },
+                if dry_run {
+                    " (not written: --dry-run)"
+                } else {
+                    ""
+                },
+                if left == 1 { "" } else { "s" },
+                if left > 0 {
+                    " (gitconfig lint shows them)"
+                } else {
+                    ""
+                }
+            );
+            ExitCode::from(status)
         }
         "lint" => {
             let format = match take_format(&mut args) {
