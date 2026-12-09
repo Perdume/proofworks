@@ -73,6 +73,10 @@
 #               git 2.52.0 used it, of the system, global, repository and
 #               worktree config, their includes, -c and GIT_CONFIG_COUNT
 #               (research/gitconfig/scopes); git 2.43 differs only where noted
+#             - url rewriting: gitconfig::remote prints what git 2.43 and
+#               2.52.0 print for 20,000 random insteadOf / pushInsteadOf /
+#               url / pushurl cases each (research/gitconfig/insteadof);
+#               removing a rule lint reports as shadowed changes nothing
 #             - path keys: lint::path_key holds the path-valued keys git
 #               2.43 and 2.52.0 die on or ignore when the path is missing,
 #               as recorded (research/gitconfig/paths), and the keys where
@@ -126,7 +130,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|scoped keys|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|scoped keys|url rewriting|url rewriting lint|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 
