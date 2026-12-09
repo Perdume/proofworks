@@ -1,0 +1,27 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=euc-kr">
+<title>거래내역조회</title>
+<style>
+td { font-size: 9pt }
+.txt { mso-number-format:"\@"; }
+.amt { mso-number-format:"\#\,\#\#0"; }
+.day { mso-number-format:"yyyy\-mm\-dd"; }
+</style>
+<script>var x = "<td>not a cell</td>";</script>
+</head>
+<body>
+<h3>거래내역 조회 결과</h3>
+계좌번호 : 012-34-567890 &nbsp; 예금주 : 홍길동<br>
+조회기간 : 2026.03.01 ~ 2026.03.31
+<table border=1>
+<tr><th>번호</th><th>거래일</th><th>적요</th><th>입금액</th><th>출금액</th><th>잔액</th><th>메모</th></tr>
+<tr><td>1</td><td class=day>2026-03-02</td><td>타행이체</td><td class=amt>1,000,000</td><td>&nbsp;</td><td class=amt>1,500,000</td><td class=txt>00123</td></tr>
+<tr><td>2</td><td class=day>2026/03/05</td><td rowspan=2>자동이체<br>보험료</td><td></td><td class=amt>35,000</td><td class=amt>1,465,000</td><td style="mso-number-format:'\@'">0012</td></tr>
+<tr><td>3</td><td class=day>2026.03.06</td><td class=amt>10,000</td><td></td><td class=amt>1,475,000</td><td>  김 철수&amp;이영희  </td></tr>
+<tr><td colspan=3>합 계</td><td class=amt>1,010,000</td><td class=amt>35,000</td><td></td><td>
+<table><tr><td>안쪽</td><td>표</td></tr><tr><td>둘째 줄</td></tr></table></td></tr>
+</table>
+<p>※ 본 자료는 참고용입니다.</p>
+<!-- <table><tr><td>주석 속 표</td></tr></table> -->
+</body></html>

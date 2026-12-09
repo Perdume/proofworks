@@ -1,0 +1,29 @@
+[package]
+name = "xlslegacy"
+version = "0.1.0"
+description = "Zero-dependency no_std reader for the old .xls files banks and government systems hand out: Excel 97-2003 and 5.0/95 binary workbooks (BIFF8, BIFF5), HTML tables saved as .xls (euc-kr included) and Excel 2003 XML, into xlsxread's table shape with the text Excel shows"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/xlslegacy"
+publish = false
+autobins = false
+keywords = ["xls", "excel", "biff8", "spreadsheetml", "no_std"]
+categories = ["parser-implementations", "encoding", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error and the command line tool.
+std = []
+
+[dependencies]
+
+[dev-dependencies]
+# Every CP949 two-byte code is compared with hanenc's decoder (tests/robust.rs).
+hanenc = { path = "../hanenc" }
+
+[[bin]]
+name = "xlslegacy"
+path = "src/bin/xlslegacy.rs"
+required-features = ["std"]
