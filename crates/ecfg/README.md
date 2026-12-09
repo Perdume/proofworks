@@ -39,6 +39,12 @@ robustness fuzz guards against panics on malformed input.
 - `resolve(target, &[EcFile]) -> Vec<(String, String)>` — final properties;
   only `.editorconfig` files in an ancestor directory of `target` apply, nearest
   wins, stopping at `root = true`.
+- `resolve_traced(target, &[EcFile]) -> Resolution` — the same properties, plus
+  for each one the file and `[section]` that set it (or `Origin::Derived` for
+  `tab_width`/`indent_size` filled in by the preprocessing), the files read
+  (nearest first) and the one that said `root = true`. `resolve` is
+  `resolve_traced(..).properties`, so both always agree (the corpus test checks
+  it on all 1099 cases).
 - `matches(config_path, pattern, target) -> bool` — does one section pattern
   match a path (exposed for tooling).
 - `EcFile { path, text }`.

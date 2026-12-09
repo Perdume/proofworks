@@ -1,0 +1,542 @@
+# Go strconv shortest-output certificate, f32 (internal/strconv/uscale.go, go1.27.0..go1.27.5,
+# uscale.go sha256 bd6b0f22f08b35182c18103b1dad93590bb54f007da1eda908daf44f4331a8b8).
+# Table: data/go_pow10tab.txt (Go's pow10tab.go sha256 aae76904...). Format: GOUSCALE.md.
+T pow10 p=-348..347 entries=696 exact=56
+E sub1 e=-212 z=63 p=45 s=60 j=1..3 tau=j*2^-43*5^45 exact=0 danger=0 explicit=1
+X sub1 1 1e-45
+E sub2 e=-211 z=62 p=45 s=59 j=3..7 tau=j*2^-44*5^45 exact=0 danger=0 explicit=2
+X sub2 2 3e-45
+X sub2 3 4e-45
+E sub3 e=-210 z=61 p=45 s=58 j=7..f tau=j*2^-45*5^45 exact=0 danger=0 explicit=4
+X sub3 4 6e-45
+X sub3 5 7e-45
+X sub3 6 8e-45
+X sub3 7 1e-44
+E sub4 e=-209 z=60 p=45 s=57 j=f..1f tau=j*2^-46*5^45 exact=0 danger=0 explicit=0
+E sub5 e=-208 z=59 p=45 s=56 j=1f..3f tau=j*2^-47*5^45 exact=0 danger=0 explicit=0
+E sub6 e=-207 z=58 p=45 s=55 j=3f..7f tau=j*2^-48*5^45 exact=0 danger=0 explicit=0
+E sub7 e=-206 z=57 p=45 s=54 j=7f..ff tau=j*2^-49*5^45 exact=0 danger=0 explicit=0
+E sub8 e=-205 z=56 p=45 s=53 j=ff..1ff tau=j*2^-50*5^45 exact=0 danger=0 explicit=0
+E sub9 e=-204 z=55 p=45 s=52 j=1ff..3ff tau=j*2^-51*5^45 exact=0 danger=0 explicit=0
+E sub10 e=-203 z=54 p=45 s=51 j=3ff..7ff tau=j*2^-52*5^45 exact=0 danger=0 explicit=0
+E sub11 e=-202 z=53 p=45 s=50 j=7ff..fff tau=j*2^-53*5^45 exact=0 danger=0 explicit=0
+E sub12 e=-201 z=52 p=45 s=49 j=fff..1fff tau=j*2^-54*5^45 exact=0 danger=0 explicit=0
+E sub13 e=-200 z=51 p=45 s=48 j=1fff..3fff tau=j*2^-55*5^45 exact=0 danger=0 explicit=0
+E sub14 e=-199 z=50 p=45 s=47 j=3fff..7fff tau=j*2^-56*5^45 exact=0 danger=0 explicit=0
+E sub15 e=-198 z=49 p=45 s=46 j=7fff..ffff tau=j*2^-57*5^45 exact=0 danger=0 explicit=0
+E sub16 e=-197 z=48 p=45 s=45 j=ffff..1ffff tau=j*2^-58*5^45 exact=0 danger=0 explicit=0
+E sub17 e=-196 z=47 p=45 s=44 j=1ffff..3ffff tau=j*2^-59*5^45 exact=0 danger=0 explicit=0
+E sub18 e=-195 z=46 p=45 s=43 j=3ffff..7ffff tau=j*2^-60*5^45 exact=0 danger=0 explicit=0
+E sub19 e=-194 z=45 p=45 s=42 j=7ffff..fffff tau=j*2^-61*5^45 exact=0 danger=0 explicit=0
+E sub20 e=-193 z=44 p=45 s=41 j=fffff..1fffff tau=j*2^-62*5^45 exact=0 danger=0 explicit=0
+E sub21 e=-192 z=43 p=45 s=40 j=1fffff..3fffff tau=j*2^-63*5^45 exact=0 danger=0 explicit=0
+E sub22 e=-191 z=42 p=45 s=39 j=3fffff..7fffff tau=j*2^-64*5^45 exact=0 danger=0 explicit=0
+E sub23 e=-190 z=41 p=45 s=38 j=7fffff..ffffff tau=j*2^-65*5^45 exact=0 danger=0 explicit=0
+E 1 e=-189 z=40 p=45 s=37 j=ffffff..1ffffff tau=j*2^-66*5^45 exact=0 danger=0 explicit=0
+E 2 e=-188 z=40 p=45 s=36 j=1000001..1ffffff tau=j*2^-66*5^45 exact=0 danger=0 explicit=0
+E 3 e=-187 z=40 p=45 s=35 j=1000001..1ffffff tau=j*2^-66*5^45 exact=0 danger=0 explicit=0
+E 4 e=-186 z=40 p=44 s=37 j=1000001..1ffffff tau=j*2^-64*5^44 exact=0 danger=0 explicit=0
+E 5 e=-185 z=40 p=44 s=36 j=1000001..1ffffff tau=j*2^-64*5^44 exact=0 danger=0 explicit=0
+E 6 e=-184 z=40 p=44 s=35 j=1000001..1ffffff tau=j*2^-64*5^44 exact=0 danger=0 explicit=0
+E 7 e=-183 z=40 p=44 s=34 j=1000001..1ffffff tau=j*2^-64*5^44 exact=0 danger=0 explicit=0
+E 8 e=-182 z=40 p=43 s=37 j=1000001..1ffffff tau=j*2^-61*5^43 exact=0 danger=0 explicit=0
+E 9 e=-181 z=40 p=43 s=36 j=1000001..1ffffff tau=j*2^-61*5^43 exact=0 danger=0 explicit=0
+E 10 e=-180 z=40 p=43 s=35 j=1000001..1ffffff tau=j*2^-61*5^43 exact=0 danger=0 explicit=0
+E 11 e=-179 z=40 p=42 s=37 j=1000001..1ffffff tau=j*2^-59*5^42 exact=0 danger=0 explicit=0
+E 12 e=-178 z=40 p=42 s=36 j=1000001..1ffffff tau=j*2^-59*5^42 exact=0 danger=0 explicit=0
+E 13 e=-177 z=40 p=42 s=35 j=1000001..1ffffff tau=j*2^-59*5^42 exact=0 danger=0 explicit=0
+E 14 e=-176 z=40 p=41 s=37 j=1000001..1ffffff tau=j*2^-57*5^41 exact=0 danger=0 explicit=0
+E 15 e=-175 z=40 p=41 s=36 j=1000001..1ffffff tau=j*2^-57*5^41 exact=0 danger=0 explicit=0
+E 16 e=-174 z=40 p=41 s=35 j=1000001..1ffffff tau=j*2^-57*5^41 exact=0 danger=0 explicit=0
+E 17 e=-173 z=40 p=41 s=34 j=1000001..1ffffff tau=j*2^-57*5^41 exact=0 danger=0 explicit=0
+E 18 e=-172 z=40 p=40 s=37 j=1000001..1ffffff tau=j*2^-54*5^40 exact=0 danger=0 explicit=0
+E 19 e=-171 z=40 p=40 s=36 j=1000001..1ffffff tau=j*2^-54*5^40 exact=0 danger=0 explicit=0
+E 20 e=-170 z=40 p=40 s=35 j=1000001..1ffffff tau=j*2^-54*5^40 exact=0 danger=0 explicit=0
+E 21 e=-169 z=40 p=39 s=37 j=1000001..1ffffff tau=j*2^-52*5^39 exact=0 danger=0 explicit=0
+E 22 e=-168 z=40 p=39 s=36 j=1000001..1ffffff tau=j*2^-52*5^39 exact=0 danger=0 explicit=0
+E 23 e=-167 z=40 p=39 s=35 j=1000001..1ffffff tau=j*2^-52*5^39 exact=0 danger=0 explicit=0
+E 24 e=-166 z=40 p=38 s=37 j=1000001..1ffffff tau=j*2^-50*5^38 exact=0 danger=0 explicit=0
+E 25 e=-165 z=40 p=38 s=36 j=1000001..1ffffff tau=j*2^-50*5^38 exact=0 danger=0 explicit=0
+E 26 e=-164 z=40 p=38 s=35 j=1000001..1ffffff tau=j*2^-50*5^38 exact=0 danger=0 explicit=0
+E 27 e=-163 z=40 p=38 s=34 j=1000001..1ffffff tau=j*2^-50*5^38 exact=0 danger=0 explicit=0
+E 28 e=-162 z=40 p=37 s=37 j=1000001..1ffffff tau=j*2^-47*5^37 exact=0 danger=0 explicit=0
+E 29 e=-161 z=40 p=37 s=36 j=1000001..1ffffff tau=j*2^-47*5^37 exact=0 danger=0 explicit=0
+E 30 e=-160 z=40 p=37 s=35 j=1000001..1ffffff tau=j*2^-47*5^37 exact=0 danger=0 explicit=0
+E 31 e=-159 z=40 p=36 s=37 j=1000001..1ffffff tau=j*2^-45*5^36 exact=0 danger=0 explicit=0
+E 32 e=-158 z=40 p=36 s=36 j=1000001..1ffffff tau=j*2^-45*5^36 exact=0 danger=0 explicit=0
+E 33 e=-157 z=40 p=36 s=35 j=1000001..1ffffff tau=j*2^-45*5^36 exact=0 danger=0 explicit=0
+E 34 e=-156 z=40 p=35 s=37 j=1000001..1ffffff tau=j*2^-43*5^35 exact=0 danger=0 explicit=0
+E 35 e=-155 z=40 p=35 s=36 j=1000001..1ffffff tau=j*2^-43*5^35 exact=0 danger=0 explicit=0
+E 36 e=-154 z=40 p=35 s=35 j=1000001..1ffffff tau=j*2^-43*5^35 exact=0 danger=0 explicit=0
+E 37 e=-153 z=40 p=35 s=34 j=1000001..1ffffff tau=j*2^-43*5^35 exact=0 danger=0 explicit=0
+E 38 e=-152 z=40 p=34 s=37 j=1000001..1ffffff tau=j*2^-40*5^34 exact=0 danger=0 explicit=0
+E 39 e=-151 z=40 p=34 s=36 j=1000001..1ffffff tau=j*2^-40*5^34 exact=0 danger=0 explicit=0
+E 40 e=-150 z=40 p=34 s=35 j=1000001..1ffffff tau=j*2^-40*5^34 exact=0 danger=0 explicit=0
+E 41 e=-149 z=40 p=33 s=37 j=1000001..1ffffff tau=j*2^-38*5^33 exact=0 danger=0 explicit=0
+E 42 e=-148 z=40 p=33 s=36 j=1000001..1ffffff tau=j*2^-38*5^33 exact=0 danger=0 explicit=0
+E 43 e=-147 z=40 p=33 s=35 j=1000001..1ffffff tau=j*2^-38*5^33 exact=0 danger=0 explicit=0
+E 44 e=-146 z=40 p=32 s=37 j=1000001..1ffffff tau=j*2^-36*5^32 exact=0 danger=0 explicit=0
+E 45 e=-145 z=40 p=32 s=36 j=1000001..1ffffff tau=j*2^-36*5^32 exact=0 danger=0 explicit=0
+E 46 e=-144 z=40 p=32 s=35 j=1000001..1ffffff tau=j*2^-36*5^32 exact=0 danger=0 explicit=0
+E 47 e=-143 z=40 p=32 s=34 j=1000001..1ffffff tau=j*2^-36*5^32 exact=0 danger=0 explicit=0
+E 48 e=-142 z=40 p=31 s=37 j=1000001..1ffffff tau=j*2^-33*5^31 exact=0 danger=0 explicit=0
+E 49 e=-141 z=40 p=31 s=36 j=1000001..1ffffff tau=j*2^-33*5^31 exact=0 danger=0 explicit=0
+E 50 e=-140 z=40 p=31 s=35 j=1000001..1ffffff tau=j*2^-33*5^31 exact=0 danger=0 explicit=0
+E 51 e=-139 z=40 p=30 s=37 j=1000001..1ffffff tau=j*2^-31*5^30 exact=0 danger=0 explicit=0
+E 52 e=-138 z=40 p=30 s=36 j=1000001..1ffffff tau=j*2^-31*5^30 exact=0 danger=0 explicit=0
+E 53 e=-137 z=40 p=30 s=35 j=1000001..1ffffff tau=j*2^-31*5^30 exact=0 danger=0 explicit=0
+E 54 e=-136 z=40 p=29 s=37 j=1000001..1ffffff tau=j*2^-29*5^29 exact=0 danger=0 explicit=0
+E 55 e=-135 z=40 p=29 s=36 j=1000001..1ffffff tau=j*2^-29*5^29 exact=0 danger=0 explicit=0
+E 56 e=-134 z=40 p=29 s=35 j=1000001..1ffffff tau=j*2^-29*5^29 exact=0 danger=0 explicit=0
+E 57 e=-133 z=40 p=28 s=37 j=1000001..1ffffff tau=j*2^-27*5^28 exact=0 danger=0 explicit=0
+E 58 e=-132 z=40 p=28 s=36 j=1000001..1ffffff tau=j*2^-27*5^28 exact=0 danger=0 explicit=0
+E 59 e=-131 z=40 p=28 s=35 j=1000001..1ffffff tau=j*2^-27*5^28 exact=0 danger=0 explicit=0
+E 60 e=-130 z=40 p=28 s=34 j=1000001..1ffffff tau=j*2^-27*5^28 exact=0 danger=0 explicit=0
+E 61 e=-129 z=40 p=27 s=37 j=1000001..1ffffff tau=j*2^-24*5^27 exact=0 danger=0 explicit=0
+E 62 e=-128 z=40 p=27 s=36 j=1000001..1ffffff tau=j*2^-24*5^27 exact=0 danger=0 explicit=0
+E 63 e=-127 z=40 p=27 s=35 j=1000001..1ffffff tau=j*2^-24*5^27 exact=0 danger=0 explicit=0
+E 64 e=-126 z=40 p=26 s=37 j=1000001..1ffffff tau=j*2^-22*5^26 exact=3 danger=0 explicit=0
+E 65 e=-125 z=40 p=26 s=36 j=1000001..1ffffff tau=j*2^-22*5^26 exact=3 danger=0 explicit=0
+E 66 e=-124 z=40 p=26 s=35 j=1000001..1ffffff tau=j*2^-22*5^26 exact=3 danger=0 explicit=0
+E 67 e=-123 z=40 p=25 s=37 j=1000001..1ffffff tau=j*2^-20*5^25 exact=15 danger=0 explicit=0
+E 68 e=-122 z=40 p=25 s=36 j=1000001..1ffffff tau=j*2^-20*5^25 exact=15 danger=0 explicit=0
+E 69 e=-121 z=40 p=25 s=35 j=1000001..1ffffff tau=j*2^-20*5^25 exact=15 danger=0 explicit=0
+E 70 e=-120 z=40 p=25 s=34 j=1000001..1ffffff tau=j*2^-20*5^25 exact=15 danger=0 explicit=0
+E 71 e=-119 z=40 p=24 s=37 j=1000001..1ffffff tau=j*2^-17*5^24 exact=127 danger=0 explicit=0
+E 72 e=-118 z=40 p=24 s=36 j=1000001..1ffffff tau=j*2^-17*5^24 exact=127 danger=0 explicit=0
+E 73 e=-117 z=40 p=24 s=35 j=1000001..1ffffff tau=j*2^-17*5^24 exact=127 danger=0 explicit=0
+E 74 e=-116 z=40 p=23 s=37 j=1000001..1ffffff tau=j*2^-15*5^23 exact=511 danger=0 explicit=0
+E 75 e=-115 z=40 p=23 s=36 j=1000001..1ffffff tau=j*2^-15*5^23 exact=511 danger=0 explicit=0
+E 76 e=-114 z=40 p=23 s=35 j=1000001..1ffffff tau=j*2^-15*5^23 exact=511 danger=0 explicit=0
+E 77 e=-113 z=40 p=22 s=37 j=1000001..1ffffff tau=j*2^-13*5^22 exact=2047 danger=0 explicit=0
+E 78 e=-112 z=40 p=22 s=36 j=1000001..1ffffff tau=j*2^-13*5^22 exact=2047 danger=0 explicit=0
+E 79 e=-111 z=40 p=22 s=35 j=1000001..1ffffff tau=j*2^-13*5^22 exact=2047 danger=0 explicit=0
+E 80 e=-110 z=40 p=22 s=34 j=1000001..1ffffff tau=j*2^-13*5^22 exact=2047 danger=0 explicit=0
+E 81 e=-109 z=40 p=21 s=37 j=1000001..1ffffff tau=j*2^-10*5^21 exact=16383 danger=0 explicit=0
+E 82 e=-108 z=40 p=21 s=36 j=1000001..1ffffff tau=j*2^-10*5^21 exact=16383 danger=0 explicit=0
+E 83 e=-107 z=40 p=21 s=35 j=1000001..1ffffff tau=j*2^-10*5^21 exact=16383 danger=0 explicit=0
+E 84 e=-106 z=40 p=20 s=37 j=1000001..1ffffff tau=j*2^-8*5^20 exact=65535 danger=0 explicit=0
+E 85 e=-105 z=40 p=20 s=36 j=1000001..1ffffff tau=j*2^-8*5^20 exact=65535 danger=0 explicit=0
+E 86 e=-104 z=40 p=20 s=35 j=1000001..1ffffff tau=j*2^-8*5^20 exact=65535 danger=0 explicit=0
+E 87 e=-103 z=40 p=19 s=37 j=1000001..1ffffff tau=j*2^-6*5^19 exact=262143 danger=0 explicit=0
+E 88 e=-102 z=40 p=19 s=36 j=1000001..1ffffff tau=j*2^-6*5^19 exact=262143 danger=0 explicit=0
+E 89 e=-101 z=40 p=19 s=35 j=1000001..1ffffff tau=j*2^-6*5^19 exact=262143 danger=0 explicit=0
+E 90 e=-100 z=40 p=19 s=34 j=1000001..1ffffff tau=j*2^-6*5^19 exact=262143 danger=0 explicit=0
+E 91 e=-99 z=40 p=18 s=37 j=1000001..1ffffff tau=j*2^-3*5^18 exact=2097151 danger=0 explicit=0
+E 92 e=-98 z=40 p=18 s=36 j=1000001..1ffffff tau=j*2^-3*5^18 exact=2097151 danger=0 explicit=0
+E 93 e=-97 z=40 p=18 s=35 j=1000001..1ffffff tau=j*2^-3*5^18 exact=2097151 danger=0 explicit=0
+E 94 e=-96 z=40 p=17 s=37 j=1000001..1ffffff tau=j*2^-1*5^17 exact=8388607 danger=0 explicit=0
+E 95 e=-95 z=40 p=17 s=36 j=1000001..1ffffff tau=j*2^-1*5^17 exact=8388607 danger=0 explicit=0
+E 96 e=-94 z=40 p=17 s=35 j=1000001..1ffffff tau=j*2^-1*5^17 exact=8388607 danger=0 explicit=0
+E 97 e=-93 z=40 p=16 s=37 j=1000001..1ffffff tau=j*2^1*5^16 exact=16777215 danger=0 explicit=0
+E 98 e=-92 z=40 p=16 s=36 j=1000001..1ffffff tau=j*2^1*5^16 exact=16777215 danger=0 explicit=0
+E 99 e=-91 z=40 p=16 s=35 j=1000001..1ffffff tau=j*2^1*5^16 exact=16777215 danger=0 explicit=0
+E 100 e=-90 z=40 p=16 s=34 j=1000001..1ffffff tau=j*2^1*5^16 exact=16777215 danger=0 explicit=0
+E 101 e=-89 z=40 p=15 s=37 j=1000001..1ffffff tau=j*2^4*5^15 exact=16777215 danger=0 explicit=0
+E 102 e=-88 z=40 p=15 s=36 j=1000001..1ffffff tau=j*2^4*5^15 exact=16777215 danger=0 explicit=0
+E 103 e=-87 z=40 p=15 s=35 j=1000001..1ffffff tau=j*2^4*5^15 exact=16777215 danger=0 explicit=0
+E 104 e=-86 z=40 p=14 s=37 j=1000001..1ffffff tau=j*2^6*5^14 exact=16777215 danger=0 explicit=0
+E 105 e=-85 z=40 p=14 s=36 j=1000001..1ffffff tau=j*2^6*5^14 exact=16777215 danger=0 explicit=0
+E 106 e=-84 z=40 p=14 s=35 j=1000001..1ffffff tau=j*2^6*5^14 exact=16777215 danger=0 explicit=0
+E 107 e=-83 z=40 p=13 s=37 j=1000001..1ffffff tau=j*2^8*5^13 exact=16777215 danger=0 explicit=0
+E 108 e=-82 z=40 p=13 s=36 j=1000001..1ffffff tau=j*2^8*5^13 exact=16777215 danger=0 explicit=0
+E 109 e=-81 z=40 p=13 s=35 j=1000001..1ffffff tau=j*2^8*5^13 exact=16777215 danger=0 explicit=0
+E 110 e=-80 z=40 p=13 s=34 j=1000001..1ffffff tau=j*2^8*5^13 exact=16777215 danger=0 explicit=0
+E 111 e=-79 z=40 p=12 s=37 j=1000001..1ffffff tau=j*2^11*5^12 exact=16777215 danger=0 explicit=0
+E 112 e=-78 z=40 p=12 s=36 j=1000001..1ffffff tau=j*2^11*5^12 exact=16777215 danger=0 explicit=0
+E 113 e=-77 z=40 p=12 s=35 j=1000001..1ffffff tau=j*2^11*5^12 exact=16777215 danger=0 explicit=0
+E 114 e=-76 z=40 p=11 s=37 j=1000001..1ffffff tau=j*2^13*5^11 exact=16777215 danger=0 explicit=0
+E 115 e=-75 z=40 p=11 s=36 j=1000001..1ffffff tau=j*2^13*5^11 exact=16777215 danger=0 explicit=0
+E 116 e=-74 z=40 p=11 s=35 j=1000001..1ffffff tau=j*2^13*5^11 exact=16777215 danger=0 explicit=0
+E 117 e=-73 z=40 p=10 s=37 j=1000001..1ffffff tau=j*2^15*5^10 exact=16777215 danger=0 explicit=0
+E 118 e=-72 z=40 p=10 s=36 j=1000001..1ffffff tau=j*2^15*5^10 exact=16777215 danger=0 explicit=0
+E 119 e=-71 z=40 p=10 s=35 j=1000001..1ffffff tau=j*2^15*5^10 exact=16777215 danger=0 explicit=0
+E 120 e=-70 z=40 p=10 s=34 j=1000001..1ffffff tau=j*2^15*5^10 exact=16777215 danger=0 explicit=0
+E 121 e=-69 z=40 p=9 s=37 j=1000001..1ffffff tau=j*2^18*5^9 exact=16777215 danger=0 explicit=0
+E 122 e=-68 z=40 p=9 s=36 j=1000001..1ffffff tau=j*2^18*5^9 exact=16777215 danger=0 explicit=0
+E 123 e=-67 z=40 p=9 s=35 j=1000001..1ffffff tau=j*2^18*5^9 exact=16777215 danger=0 explicit=0
+E 124 e=-66 z=40 p=8 s=37 j=1000001..1ffffff tau=j*2^20*5^8 exact=16777215 danger=0 explicit=0
+E 125 e=-65 z=40 p=8 s=36 j=1000001..1ffffff tau=j*2^20*5^8 exact=16777215 danger=0 explicit=0
+E 126 e=-64 z=40 p=8 s=35 j=1000001..1ffffff tau=j*2^20*5^8 exact=16777215 danger=0 explicit=0
+E 127 e=-63 z=40 p=7 s=37 j=1000001..1ffffff tau=j*2^22*5^7 exact=16777215 danger=0 explicit=0
+E 128 e=-62 z=40 p=7 s=36 j=1000001..1ffffff tau=j*2^22*5^7 exact=16777215 danger=0 explicit=0
+E 129 e=-61 z=40 p=7 s=35 j=1000001..1ffffff tau=j*2^22*5^7 exact=16777215 danger=0 explicit=0
+E 130 e=-60 z=40 p=7 s=34 j=1000001..1ffffff tau=j*2^22*5^7 exact=16777215 danger=0 explicit=0
+E 131 e=-59 z=40 p=6 s=37 j=1000001..1ffffff tau=j*2^25*5^6 exact=16777215 danger=0 explicit=0
+E 132 e=-58 z=40 p=6 s=36 j=1000001..1ffffff tau=j*2^25*5^6 exact=16777215 danger=0 explicit=0
+E 133 e=-57 z=40 p=6 s=35 j=1000001..1ffffff tau=j*2^25*5^6 exact=16777215 danger=0 explicit=0
+E 134 e=-56 z=40 p=5 s=37 j=1000001..1ffffff tau=j*2^27*5^5 exact=16777215 danger=0 explicit=0
+E 135 e=-55 z=40 p=5 s=36 j=1000001..1ffffff tau=j*2^27*5^5 exact=16777215 danger=0 explicit=0
+E 136 e=-54 z=40 p=5 s=35 j=1000001..1ffffff tau=j*2^27*5^5 exact=16777215 danger=0 explicit=0
+E 137 e=-53 z=40 p=4 s=37 j=1000001..1ffffff tau=j*2^29*5^4 exact=16777215 danger=0 explicit=0
+E 138 e=-52 z=40 p=4 s=36 j=1000001..1ffffff tau=j*2^29*5^4 exact=16777215 danger=0 explicit=0
+E 139 e=-51 z=40 p=4 s=35 j=1000001..1ffffff tau=j*2^29*5^4 exact=16777215 danger=0 explicit=0
+E 140 e=-50 z=40 p=4 s=34 j=1000001..1ffffff tau=j*2^29*5^4 exact=16777215 danger=0 explicit=0
+E 141 e=-49 z=40 p=3 s=37 j=1000001..1ffffff tau=j*2^32*5^3 exact=16777215 danger=0 explicit=0
+E 142 e=-48 z=40 p=3 s=36 j=1000001..1ffffff tau=j*2^32*5^3 exact=16777215 danger=0 explicit=0
+E 143 e=-47 z=40 p=3 s=35 j=1000001..1ffffff tau=j*2^32*5^3 exact=16777215 danger=0 explicit=0
+E 144 e=-46 z=40 p=2 s=37 j=1000001..1ffffff tau=j*2^34*5^2 exact=16777215 danger=0 explicit=0
+E 145 e=-45 z=40 p=2 s=36 j=1000001..1ffffff tau=j*2^34*5^2 exact=16777215 danger=0 explicit=0
+E 146 e=-44 z=40 p=2 s=35 j=1000001..1ffffff tau=j*2^34*5^2 exact=16777215 danger=0 explicit=0
+E 147 e=-43 z=40 p=1 s=37 j=1000001..1ffffff tau=j*2^36*5^1 exact=16777215 danger=0 explicit=0
+E 148 e=-42 z=40 p=1 s=36 j=1000001..1ffffff tau=j*2^36*5^1 exact=16777215 danger=0 explicit=0
+E 149 e=-41 z=40 p=1 s=35 j=1000001..1ffffff tau=j*2^36*5^1 exact=16777215 danger=0 explicit=0
+E 150 e=-40 z=40 p=0 s=37 j=1000001..1ffffff tau=j*2^38*5^0 exact=16777215 danger=0 explicit=0
+E 151 e=-39 z=40 p=0 s=36 j=1000001..1ffffff tau=j*2^38*5^0 exact=16777215 danger=0 explicit=0
+E 152 e=-38 z=40 p=0 s=35 j=1000001..1ffffff tau=j*2^38*5^0 exact=16777215 danger=0 explicit=0
+E 153 e=-37 z=40 p=0 s=34 j=1000001..1ffffff tau=j*2^38*5^0 exact=16777215 danger=0 explicit=0
+E 154 e=-36 z=40 p=-1 s=37 j=1000001..1ffffff tau=j*2^41*5^-1 exact=3355443 danger=0 explicit=0
+E 155 e=-35 z=40 p=-1 s=36 j=1000001..1ffffff tau=j*2^41*5^-1 exact=3355443 danger=0 explicit=0
+E 156 e=-34 z=40 p=-1 s=35 j=1000001..1ffffff tau=j*2^41*5^-1 exact=3355443 danger=0 explicit=0
+E 157 e=-33 z=40 p=-2 s=37 j=1000001..1ffffff tau=j*2^43*5^-2 exact=671089 danger=0 explicit=0
+E 158 e=-32 z=40 p=-2 s=36 j=1000001..1ffffff tau=j*2^43*5^-2 exact=671089 danger=0 explicit=0
+E 159 e=-31 z=40 p=-2 s=35 j=1000001..1ffffff tau=j*2^43*5^-2 exact=671089 danger=0 explicit=0
+E 160 e=-30 z=40 p=-3 s=37 j=1000001..1ffffff tau=j*2^45*5^-3 exact=134218 danger=0 explicit=0
+E 161 e=-29 z=40 p=-3 s=36 j=1000001..1ffffff tau=j*2^45*5^-3 exact=134218 danger=0 explicit=0
+E 162 e=-28 z=40 p=-3 s=35 j=1000001..1ffffff tau=j*2^45*5^-3 exact=134218 danger=0 explicit=0
+E 163 e=-27 z=40 p=-3 s=34 j=1000001..1ffffff tau=j*2^45*5^-3 exact=134218 danger=0 explicit=0
+E 164 e=-26 z=40 p=-4 s=37 j=1000001..1ffffff tau=j*2^48*5^-4 exact=26844 danger=0 explicit=0
+E 165 e=-25 z=40 p=-4 s=36 j=1000001..1ffffff tau=j*2^48*5^-4 exact=26844 danger=0 explicit=0
+E 166 e=-24 z=40 p=-4 s=35 j=1000001..1ffffff tau=j*2^48*5^-4 exact=26844 danger=0 explicit=0
+E 167 e=-23 z=40 p=-5 s=37 j=1000001..1ffffff tau=j*2^50*5^-5 exact=5369 danger=0 explicit=0
+E 168 e=-22 z=40 p=-5 s=36 j=1000001..1ffffff tau=j*2^50*5^-5 exact=5369 danger=0 explicit=0
+E 169 e=-21 z=40 p=-5 s=35 j=1000001..1ffffff tau=j*2^50*5^-5 exact=5369 danger=0 explicit=0
+E 170 e=-20 z=40 p=-6 s=37 j=1000001..1ffffff tau=j*2^52*5^-6 exact=1074 danger=0 explicit=0
+E 171 e=-19 z=40 p=-6 s=36 j=1000001..1ffffff tau=j*2^52*5^-6 exact=1074 danger=0 explicit=0
+E 172 e=-18 z=40 p=-6 s=35 j=1000001..1ffffff tau=j*2^52*5^-6 exact=1074 danger=0 explicit=0
+E 173 e=-17 z=40 p=-6 s=34 j=1000001..1ffffff tau=j*2^52*5^-6 exact=1074 danger=0 explicit=0
+E 174 e=-16 z=40 p=-7 s=37 j=1000001..1ffffff tau=j*2^55*5^-7 exact=215 danger=0 explicit=0
+E 175 e=-15 z=40 p=-7 s=36 j=1000001..1ffffff tau=j*2^55*5^-7 exact=215 danger=0 explicit=0
+E 176 e=-14 z=40 p=-7 s=35 j=1000001..1ffffff tau=j*2^55*5^-7 exact=215 danger=0 explicit=0
+E 177 e=-13 z=40 p=-8 s=37 j=1000001..1ffffff tau=j*2^57*5^-8 exact=43 danger=0 explicit=0
+E 178 e=-12 z=40 p=-8 s=36 j=1000001..1ffffff tau=j*2^57*5^-8 exact=43 danger=0 explicit=0
+E 179 e=-11 z=40 p=-8 s=35 j=1000001..1ffffff tau=j*2^57*5^-8 exact=43 danger=0 explicit=0
+E 180 e=-10 z=40 p=-9 s=37 j=1000001..1ffffff tau=j*2^59*5^-9 exact=9 danger=0 explicit=0
+E 181 e=-9 z=40 p=-9 s=36 j=1000001..1ffffff tau=j*2^59*5^-9 exact=9 danger=0 explicit=0
+E 182 e=-8 z=40 p=-9 s=35 j=1000001..1ffffff tau=j*2^59*5^-9 exact=9 danger=0 explicit=0
+E 183 e=-7 z=40 p=-9 s=34 j=1000001..1ffffff tau=j*2^59*5^-9 exact=9 danger=0 explicit=0
+E 184 e=-6 z=40 p=-10 s=37 j=1000001..1ffffff tau=j*2^62*5^-10 exact=2 danger=0 explicit=0
+E 185 e=-5 z=40 p=-10 s=36 j=1000001..1ffffff tau=j*2^62*5^-10 exact=2 danger=0 explicit=0
+E 186 e=-4 z=40 p=-10 s=35 j=1000001..1ffffff tau=j*2^62*5^-10 exact=2 danger=0 explicit=0
+E 187 e=-3 z=40 p=-11 s=37 j=1000001..1ffffff tau=j*2^64*5^-11 exact=0 danger=0 explicit=0
+E 188 e=-2 z=40 p=-11 s=36 j=1000001..1ffffff tau=j*2^64*5^-11 exact=0 danger=0 explicit=0
+E 189 e=-1 z=40 p=-11 s=35 j=1000001..1ffffff tau=j*2^64*5^-11 exact=0 danger=0 explicit=0
+E 190 e=0 z=40 p=-12 s=37 j=1000001..1ffffff tau=j*2^66*5^-12 exact=0 danger=0 explicit=0
+E 191 e=1 z=40 p=-12 s=36 j=1000001..1ffffff tau=j*2^66*5^-12 exact=0 danger=0 explicit=0
+E 192 e=2 z=40 p=-12 s=35 j=1000001..1ffffff tau=j*2^66*5^-12 exact=0 danger=0 explicit=0
+E 193 e=3 z=40 p=-12 s=34 j=1000001..1ffffff tau=j*2^66*5^-12 exact=0 danger=0 explicit=0
+E 194 e=4 z=40 p=-13 s=37 j=1000001..1ffffff tau=j*2^69*5^-13 exact=0 danger=0 explicit=0
+E 195 e=5 z=40 p=-13 s=36 j=1000001..1ffffff tau=j*2^69*5^-13 exact=0 danger=0 explicit=0
+E 196 e=6 z=40 p=-13 s=35 j=1000001..1ffffff tau=j*2^69*5^-13 exact=0 danger=0 explicit=0
+E 197 e=7 z=40 p=-14 s=37 j=1000001..1ffffff tau=j*2^71*5^-14 exact=0 danger=0 explicit=0
+E 198 e=8 z=40 p=-14 s=36 j=1000001..1ffffff tau=j*2^71*5^-14 exact=0 danger=0 explicit=0
+E 199 e=9 z=40 p=-14 s=35 j=1000001..1ffffff tau=j*2^71*5^-14 exact=0 danger=0 explicit=0
+E 200 e=10 z=40 p=-15 s=37 j=1000001..1ffffff tau=j*2^73*5^-15 exact=0 danger=0 explicit=0
+E 201 e=11 z=40 p=-15 s=36 j=1000001..1ffffff tau=j*2^73*5^-15 exact=0 danger=0 explicit=0
+E 202 e=12 z=40 p=-15 s=35 j=1000001..1ffffff tau=j*2^73*5^-15 exact=0 danger=0 explicit=0
+E 203 e=13 z=40 p=-15 s=34 j=1000001..1ffffff tau=j*2^73*5^-15 exact=0 danger=0 explicit=0
+E 204 e=14 z=40 p=-16 s=37 j=1000001..1ffffff tau=j*2^76*5^-16 exact=0 danger=0 explicit=0
+E 205 e=15 z=40 p=-16 s=36 j=1000001..1ffffff tau=j*2^76*5^-16 exact=0 danger=0 explicit=0
+E 206 e=16 z=40 p=-16 s=35 j=1000001..1ffffff tau=j*2^76*5^-16 exact=0 danger=0 explicit=0
+E 207 e=17 z=40 p=-17 s=37 j=1000001..1ffffff tau=j*2^78*5^-17 exact=0 danger=0 explicit=0
+E 208 e=18 z=40 p=-17 s=36 j=1000001..1ffffff tau=j*2^78*5^-17 exact=0 danger=0 explicit=0
+E 209 e=19 z=40 p=-17 s=35 j=1000001..1ffffff tau=j*2^78*5^-17 exact=0 danger=0 explicit=0
+E 210 e=20 z=40 p=-18 s=37 j=1000001..1ffffff tau=j*2^80*5^-18 exact=0 danger=0 explicit=0
+E 211 e=21 z=40 p=-18 s=36 j=1000001..1ffffff tau=j*2^80*5^-18 exact=0 danger=0 explicit=0
+E 212 e=22 z=40 p=-18 s=35 j=1000001..1ffffff tau=j*2^80*5^-18 exact=0 danger=0 explicit=0
+E 213 e=23 z=40 p=-18 s=34 j=1000001..1ffffff tau=j*2^80*5^-18 exact=0 danger=0 explicit=0
+E 214 e=24 z=40 p=-19 s=37 j=1000001..1ffffff tau=j*2^83*5^-19 exact=0 danger=0 explicit=0
+E 215 e=25 z=40 p=-19 s=36 j=1000001..1ffffff tau=j*2^83*5^-19 exact=0 danger=0 explicit=0
+E 216 e=26 z=40 p=-19 s=35 j=1000001..1ffffff tau=j*2^83*5^-19 exact=0 danger=0 explicit=0
+E 217 e=27 z=40 p=-20 s=37 j=1000001..1ffffff tau=j*2^85*5^-20 exact=0 danger=0 explicit=0
+E 218 e=28 z=40 p=-20 s=36 j=1000001..1ffffff tau=j*2^85*5^-20 exact=0 danger=0 explicit=0
+E 219 e=29 z=40 p=-20 s=35 j=1000001..1ffffff tau=j*2^85*5^-20 exact=0 danger=0 explicit=0
+E 220 e=30 z=40 p=-21 s=37 j=1000001..1ffffff tau=j*2^87*5^-21 exact=0 danger=0 explicit=0
+E 221 e=31 z=40 p=-21 s=36 j=1000001..1ffffff tau=j*2^87*5^-21 exact=0 danger=0 explicit=0
+E 222 e=32 z=40 p=-21 s=35 j=1000001..1ffffff tau=j*2^87*5^-21 exact=0 danger=0 explicit=0
+E 223 e=33 z=40 p=-21 s=34 j=1000001..1ffffff tau=j*2^87*5^-21 exact=0 danger=0 explicit=0
+E 224 e=34 z=40 p=-22 s=37 j=1000001..1ffffff tau=j*2^90*5^-22 exact=0 danger=0 explicit=0
+E 225 e=35 z=40 p=-22 s=36 j=1000001..1ffffff tau=j*2^90*5^-22 exact=0 danger=0 explicit=0
+E 226 e=36 z=40 p=-22 s=35 j=1000001..1ffffff tau=j*2^90*5^-22 exact=0 danger=0 explicit=0
+E 227 e=37 z=40 p=-23 s=37 j=1000001..1ffffff tau=j*2^92*5^-23 exact=0 danger=0 explicit=0
+E 228 e=38 z=40 p=-23 s=36 j=1000001..1ffffff tau=j*2^92*5^-23 exact=0 danger=0 explicit=0
+E 229 e=39 z=40 p=-23 s=35 j=1000001..1ffffff tau=j*2^92*5^-23 exact=0 danger=0 explicit=0
+E 230 e=40 z=40 p=-24 s=37 j=1000001..1ffffff tau=j*2^94*5^-24 exact=0 danger=0 explicit=0
+E 231 e=41 z=40 p=-24 s=36 j=1000001..1ffffff tau=j*2^94*5^-24 exact=0 danger=0 explicit=0
+E 232 e=42 z=40 p=-24 s=35 j=1000001..1ffffff tau=j*2^94*5^-24 exact=0 danger=0 explicit=0
+E 233 e=43 z=40 p=-24 s=34 j=1000001..1ffffff tau=j*2^94*5^-24 exact=0 danger=0 explicit=0
+E 234 e=44 z=40 p=-25 s=37 j=1000001..1ffffff tau=j*2^97*5^-25 exact=0 danger=0 explicit=0
+E 235 e=45 z=40 p=-25 s=36 j=1000001..1ffffff tau=j*2^97*5^-25 exact=0 danger=0 explicit=0
+E 236 e=46 z=40 p=-25 s=35 j=1000001..1ffffff tau=j*2^97*5^-25 exact=0 danger=0 explicit=0
+E 237 e=47 z=40 p=-26 s=37 j=1000001..1ffffff tau=j*2^99*5^-26 exact=0 danger=0 explicit=0
+E 238 e=48 z=40 p=-26 s=36 j=1000001..1ffffff tau=j*2^99*5^-26 exact=0 danger=0 explicit=0
+E 239 e=49 z=40 p=-26 s=35 j=1000001..1ffffff tau=j*2^99*5^-26 exact=0 danger=0 explicit=0
+E 240 e=50 z=40 p=-27 s=37 j=1000001..1ffffff tau=j*2^101*5^-27 exact=0 danger=0 explicit=0
+E 241 e=51 z=40 p=-27 s=36 j=1000001..1ffffff tau=j*2^101*5^-27 exact=0 danger=0 explicit=0
+E 242 e=52 z=40 p=-27 s=35 j=1000001..1ffffff tau=j*2^101*5^-27 exact=0 danger=0 explicit=0
+E 243 e=53 z=40 p=-27 s=34 j=1000001..1ffffff tau=j*2^101*5^-27 exact=0 danger=0 explicit=0
+E 244 e=54 z=40 p=-28 s=37 j=1000001..1ffffff tau=j*2^104*5^-28 exact=0 danger=0 explicit=0
+E 245 e=55 z=40 p=-28 s=36 j=1000001..1ffffff tau=j*2^104*5^-28 exact=0 danger=0 explicit=0
+E 246 e=56 z=40 p=-28 s=35 j=1000001..1ffffff tau=j*2^104*5^-28 exact=0 danger=0 explicit=0
+E 247 e=57 z=40 p=-29 s=37 j=1000001..1ffffff tau=j*2^106*5^-29 exact=0 danger=0 explicit=0
+E 248 e=58 z=40 p=-29 s=36 j=1000001..1ffffff tau=j*2^106*5^-29 exact=0 danger=0 explicit=0
+E 249 e=59 z=40 p=-29 s=35 j=1000001..1ffffff tau=j*2^106*5^-29 exact=0 danger=0 explicit=0
+E 250 e=60 z=40 p=-30 s=37 j=1000001..1ffffff tau=j*2^108*5^-30 exact=0 danger=0 explicit=0
+E 251 e=61 z=40 p=-30 s=36 j=1000001..1ffffff tau=j*2^108*5^-30 exact=0 danger=0 explicit=0
+E 252 e=62 z=40 p=-30 s=35 j=1000001..1ffffff tau=j*2^108*5^-30 exact=0 danger=0 explicit=0
+E 253 e=63 z=40 p=-31 s=37 j=1000001..1ffffff tau=j*2^110*5^-31 exact=0 danger=0 explicit=0
+E 254 e=64 z=40 p=-31 s=36 j=1000001..1ffffff tau=j*2^110*5^-31 exact=0 danger=0 explicit=0
+I 2 p=45 23509887e-45
+I 3 p=45 47019774e-45
+I 4 p=45 9403955e-44
+I 5 p=44 1880791e-43
+I 6 p=44 3761582e-43
+I 7 p=44 7523164e-43
+I 8 p=43 15046328e-43
+I 9 p=43 30092655e-43
+I 10 p=43 6018531e-42
+I 11 p=42 12037062e-42
+I 12 p=42 24074124e-42
+I 13 p=42 4814825e-41
+I 14 p=42 962965e-40
+I 15 p=41 192593e-39
+I 16 p=41 385186e-39
+I 17 p=41 770372e-39
+I 18 p=40 1540744e-39
+I 19 p=40 3081488e-39
+I 20 p=40 6162976e-39
+I 21 p=39 12325952e-39
+I 22 p=39 24651903e-39
+I 23 p=39 49303807e-39
+I 24 p=39 98607613e-39
+I 25 p=38 19721523e-38
+I 26 p=38 39443045e-38
+I 27 p=38 7888609e-37
+I 28 p=37 15777218e-37
+I 29 p=37 31554436e-37
+I 30 p=37 63108872e-37
+I 31 p=36 12621775e-36
+I 32 p=36 2524355e-35
+I 33 p=36 504871e-34
+I 34 p=36 1009742e-34
+I 35 p=35 2019484e-34
+I 36 p=35 4038968e-34
+I 37 p=35 8077936e-34
+I 38 p=34 16155871e-34
+I 39 p=34 32311743e-34
+I 40 p=34 64623485e-34
+I 41 p=33 12924697e-33
+I 42 p=33 25849394e-33
+I 43 p=33 5169879e-32
+I 44 p=33 10339758e-32
+I 45 p=32 20679515e-32
+I 46 p=32 4135903e-31
+I 47 p=32 8271806e-31
+I 48 p=31 16543612e-31
+I 49 p=31 33087225e-31
+I 50 p=31 6617445e-30
+I 51 p=30 1323489e-29
+I 52 p=30 2646978e-29
+I 53 p=30 5293956e-29
+I 54 p=30 10587912e-29
+I 55 p=29 21175824e-29
+I 56 p=29 42351647e-29
+I 57 p=29 84703295e-29
+I 58 p=28 16940659e-28
+I 59 p=28 33881318e-28
+I 60 p=28 67762636e-28
+I 61 p=27 13552527e-27
+I 62 p=27 27105054e-27
+I 63 p=27 5421011e-26
+I 64 p=27 10842022e-26
+I 65 p=26 21684043e-26
+I 66 p=26 43368087e-26
+I 67 p=26 86736174e-26
+I 68 p=25 17347235e-25
+I 69 p=25 3469447e-24
+I 70 p=25 6938894e-24
+I 71 p=24 13877788e-24
+I 72 p=24 27755576e-24
+I 73 p=24 5551115e-23
+I 74 p=24 1110223e-22
+I 75 p=23 2220446e-22
+I 76 p=23 4440892e-22
+I 77 p=23 8881784e-22
+I 78 p=22 17763568e-22
+I 79 p=22 35527137e-22
+I 80 p=22 71054274e-22
+I 81 p=21 14210855e-21
+I 82 p=21 2842171e-20
+I 83 p=21 5684342e-20
+I 84 p=20 11368684e-20
+I 85 p=20 22737368e-20
+I 86 p=20 45474735e-20
+I 87 p=20 9094947e-19
+I 88 p=19 18189894e-19
+I 89 p=19 3637979e-18
+I 90 p=19 7275958e-18
+I 91 p=18 14551915e-18
+I 92 p=18 2910383e-17
+I 93 p=18 5820766e-17
+I 94 p=17 11641532e-17
+I 95 p=17 23283064e-17
+I 96 p=17 4656613e-16
+I 97 p=17 9313226e-16
+I 98 p=16 18626451e-16
+I 99 p=16 37252903e-16
+I 100 p=16 7450581e-15
+I 101 p=15 14901161e-15
+I 102 p=15 29802322e-15
+I 103 p=15 59604645e-15
+I 104 p=14 11920929e-14
+I 105 p=14 23841858e-14
+I 106 p=14 47683716e-14
+I 107 p=14 9536743e-13
+I 108 p=13 19073486e-13
+I 109 p=13 38146973e-13
+I 110 p=13 76293945e-13
+I 111 p=12 15258789e-12
+I 112 p=12 30517578e-12
+I 113 p=12 61035156e-12
+I 114 p=11 12207031e-11
+I 115 p=11 24414062e-11
+I 116 p=11 48828125e-11
+I 117 p=11 9765625e-10
+I 118 p=10 1953125e-9
+I 119 p=10 390625e-8
+I 120 p=10 78125e-7
+I 121 p=9 15625e-6
+I 122 p=9 3125e-5
+I 123 p=9 625e-4
+I 124 p=8 125e-3
+I 125 p=8 25e-2
+I 126 p=8 5e-1
+I 127 p=8 1e0
+I 128 p=7 2e0
+I 129 p=7 4e0
+I 130 p=7 8e0
+I 131 p=6 16e0
+I 132 p=6 32e0
+I 133 p=6 64e0
+I 134 p=5 128e0
+I 135 p=5 256e0
+I 136 p=5 512e0
+I 137 p=5 1024e0
+I 138 p=4 2048e0
+I 139 p=4 4096e0
+I 140 p=4 8192e0
+I 141 p=3 16384e0
+I 142 p=3 32768e0
+I 143 p=3 65536e0
+I 144 p=2 131072e0
+I 145 p=2 262144e0
+I 146 p=2 524288e0
+I 147 p=2 1048576e0
+I 148 p=1 2097152e0
+I 149 p=1 4194304e0
+I 150 p=1 8388608e0
+I 151 p=0 16777216e0
+I 152 p=0 33554432e0
+I 153 p=0 67108864e0
+I 154 p=-1 13421773e1
+I 155 p=-1 26843546e1
+I 156 p=-1 5368709e2
+I 157 p=-1 10737418e2
+I 158 p=-2 21474836e2
+I 159 p=-2 42949673e2
+I 160 p=-2 8589935e3
+I 161 p=-3 1717987e4
+I 162 p=-3 3435974e4
+I 163 p=-3 6871948e4
+I 164 p=-4 13743895e4
+I 165 p=-4 2748779e5
+I 166 p=-4 5497558e5
+I 167 p=-4 10995116e5
+I 168 p=-5 21990233e5
+I 169 p=-5 43980465e5
+I 170 p=-5 8796093e6
+I 171 p=-6 17592186e6
+I 172 p=-6 35184372e6
+I 173 p=-6 70368744e6
+I 174 p=-7 14073749e7
+I 175 p=-7 28147498e7
+I 176 p=-7 56294995e7
+I 177 p=-8 11258999e8
+I 178 p=-8 22517998e8
+I 179 p=-8 45035996e8
+I 180 p=-8 9007199e9
+I 181 p=-9 18014399e9
+I 182 p=-9 36028797e9
+I 183 p=-9 72057594e9
+I 184 p=-10 14411519e10
+I 185 p=-10 28823038e10
+I 186 p=-10 57646075e10
+I 187 p=-11 11529215e11
+I 188 p=-11 2305843e12
+I 189 p=-11 4611686e12
+I 190 p=-11 9223372e12
+I 191 p=-12 18446744e12
+I 192 p=-12 3689349e13
+I 193 p=-12 7378698e13
+I 194 p=-13 14757395e13
+I 195 p=-13 2951479e14
+I 196 p=-13 5902958e14
+I 197 p=-14 11805916e14
+I 198 p=-14 23611832e14
+I 199 p=-14 47223665e14
+I 200 p=-14 9444733e15
+I 201 p=-15 18889466e15
+I 202 p=-15 37778932e15
+I 203 p=-15 75557864e15
+I 204 p=-16 15111573e16
+I 205 p=-16 30223145e16
+I 206 p=-16 6044629e17
+I 207 p=-17 12089258e17
+I 208 p=-17 24178516e17
+I 209 p=-17 48357033e17
+I 210 p=-17 9671407e18
+I 211 p=-18 19342813e18
+I 212 p=-18 38685626e18
+I 213 p=-18 77371252e18
+I 214 p=-19 15474251e19
+I 215 p=-19 30948501e19
+I 216 p=-19 61897002e19
+I 217 p=-20 12379401e20
+I 218 p=-20 24758801e20
+I 219 p=-20 49517602e20
+I 220 p=-20 99035203e20
+I 221 p=-21 19807041e21
+I 222 p=-21 39614081e21
+I 223 p=-21 79228163e21
+I 224 p=-22 15845633e22
+I 225 p=-22 31691265e22
+I 226 p=-22 6338253e23
+I 227 p=-23 12676506e23
+I 228 p=-23 25353012e23
+I 229 p=-23 50706024e23
+I 230 p=-23 10141205e24
+I 231 p=-24 2028241e25
+I 232 p=-24 4056482e25
+I 233 p=-24 8112964e25
+I 234 p=-25 16225928e25
+I 235 p=-25 32451855e25
+I 236 p=-25 6490371e26
+I 237 p=-26 12980742e26
+I 238 p=-26 25961484e26
+I 239 p=-26 5192297e27
+I 240 p=-26 10384594e27
+I 241 p=-27 20769187e27
+I 242 p=-27 41538375e27
+I 243 p=-27 8307675e28
+I 244 p=-28 1661535e29
+I 245 p=-28 332307e30
+I 246 p=-28 664614e30
+I 247 p=-29 1329228e30
+I 248 p=-29 2658456e30
+I 249 p=-29 5316912e30
+I 250 p=-29 10633824e30
+I 251 p=-30 21267648e30
+I 252 p=-30 42535296e30
+I 253 p=-30 8507059e31
+I 254 p=-31 17014118e31
+S sections=277 window_calls=0 differing_calls=0 explicit=7 irregular=253 failures=0

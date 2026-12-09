@@ -1,0 +1,67 @@
+# devfacts gate. Run from the repository root as `make verify.devfacts`, or
+# here as `make verify`.
+#
+# verify (quick, no network; needs git and python3 on PATH; about 20 s warm):
+#   hygiene   forbid(unsafe_code) in the library and the binary, no `unsafe`
+#             in src/. The root gate (scripts/hygiene.sh, bundle rule) checks
+#             that every dependency is a crate of this workspace.
+#   test      cargo test --release:
+#             - oracle: gitignore_check against `git check-ignore -v -n
+#               --no-index` + `git ls-files` on random working trees;
+#               gitignore_whatif against `git ls-files -o -i --exclude-standard`
+#               on a copy with the edit written; ignorespec's recorded git
+#               answers, ecfg's EditorConfig-core corpus and codeowners'
+#               hmarr/codeowners corpus replayed through the tools on disk
+#             - oracle (robots.txt): robotsguard's recorded corpus (4,101
+#               files, 27,576 queries; google/robotstxt and five pinned
+#               CPythons) through robots_check, half as text and half from
+#               disk; 400 fresh files through robots_check and the
+#               urllib.robotparser of the python3 on PATH
+#             - contract: every structured result matches its outputSchema,
+#               every schema stays in mcpserve's validator subset, the root
+#               cannot be left, whatif writes nothing, the binary speaks MCP
+#               over stdio, the command line keeps its exit statuses, every
+#               console example in README.md reproduces byte for byte
+# No wasm32 build: the tools read the file system and the binary serves
+# stdio, so the crate is std-only by design (the engines it wraps keep their
+# own wasm32 gates).
+#
+# verify-full: the git oracles again on ten times as many trees and edits,
+# and the live robotparser oracle on ten times as many files, from a seed
+# never recorded (the current hour unless ORACLE_SEED is given).
+
+SHELL := /bin/bash
+CARGO ?= cargo
+ROOT := ../..
+ORACLE_SEED ?= $(shell date +%Y%m%d%H)
+
+.PHONY: verify verify-full hygiene tools test oracle-full
+
+verify: hygiene tools test
+
+hygiene:
+	@grep -qx '#!\[forbid(unsafe_code)\]' src/lib.rs || { echo 'devfacts: src/lib.rs is missing #![forbid(unsafe_code)]'; exit 1; }
+	@grep -qx '#!\[forbid(unsafe_code)\]' src/main.rs || { echo 'devfacts: src/main.rs is missing #![forbid(unsafe_code)]'; exit 1; }
+	@! grep -rnE '\bunsafe[[:space:]]*(\{|fn\b|impl\b|trait\b|extern\b)' src --include=*.rs || { echo 'devfacts: unsafe in src/'; exit 1; }
+	@echo 'devfacts: forbid(unsafe_code), no unsafe blocks'
+
+tools:
+	@command -v git >/dev/null || { echo 'devfacts: the oracle tests need git on PATH'; exit 1; }
+	@command -v python3 >/dev/null || { echo 'devfacts: the README examples need python3 on PATH'; exit 1; }
+
+LOG := $(ROOT)/target/devfacts-test.log
+test:
+	@mkdir -p $(ROOT)/target
+	$(CARGO) test -q --release -p devfacts -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
+	@grep -oE '(oracle|documented|protocol):.*' $(LOG)
+
+verify-full: verify oracle-full
+
+FULL_LOG := $(ROOT)/target/devfacts-oracle-full.log
+oracle-full:
+	DEVFACTS_ORACLE_SEED=$(ORACLE_SEED) DEVFACTS_ORACLE_REPOS=600 DEVFACTS_ORACLE_EDITS=2000 \
+	  $(CARGO) test -q --release -p devfacts --test gitignore_oracle -- --nocapture > $(FULL_LOG) 2>&1 || { tail -60 $(FULL_LOG); exit 1; }
+	@grep -oE 'oracle:.*' $(FULL_LOG)
+	DEVFACTS_ORACLE_SEED=$(ORACLE_SEED) DEVFACTS_ROBOTS_FILES=4000 \
+	  $(CARGO) test -q --release -p devfacts --test robots_oracle live -- --nocapture > $(FULL_LOG) 2>&1 || { tail -60 $(FULL_LOG); exit 1; }
+	@grep -oE 'oracle:.*' $(FULL_LOG)

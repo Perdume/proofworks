@@ -1,0 +1,9 @@
+{
+ "conclusion": "failure",
+ "head_sha": "820a7b82330e9501a6f9257265253d73094d93ae",
+ "id": 48303785478,
+ "jobs": [],
+ "name": ".github/workflows/ghaflow-oracle-s09a3d.yml",
+ "path": ".github/workflows/ghaflow-oracle-s09a3d.yml",
+ "status": "completed"
+}

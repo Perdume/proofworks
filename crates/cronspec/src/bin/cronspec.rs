@@ -5,12 +5,20 @@ use std::process::ExitCode;
 use cronspec::civil::{Civil, Offset, Utc, parse_datetime};
 use cronspec::{Dialect, DstPolicy, LintOptions, Severity, Zone, lint_with, parse};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
+cronspec - cron expressions as cronie, Kubernetes, Quartz, GitHub Actions and
+AWS EventBridge read them: next/prev runs, DST policies, cross-dialect lint
+
 usage:
   cronspec next    [-d DIALECT] [-z ZONE] [--from TIME] [-n N] [--dst POLICY] EXPR
   cronspec prev    [-d DIALECT] [-z ZONE] [--from TIME] [-n N] [--dst POLICY] EXPR
   cronspec lint    [-d D1,D2,..] [-z ZONE] [--from TIME] [--years N] EXPR...
   cronspec lint    [-z ZONE] --crontab FILE      (lint each schedule in a crontab)
+  cronspec lint    --tsv [...]                   machine-readable lint; with no EXPR,
+                                                 one expression per line of standard input
   cronspec explain [-d DIALECT] EXPR
 
 dialects: cronie (default), k8s, quartz, github, aws
@@ -19,7 +27,14 @@ TIME:     2026-03-08T02:30:00Z, an offset, or a wall-clock time in ZONE; default
 POLICY:   cronie | robfig | <skip|transition|shift>/<early|late|twice>
           (default: what the dialect's scheduler does)
 
-lint exit status: 0 clean, 1 warnings, 2 errors";
+options:
+  --fail-on L    lint fails on findings at or above L: error, warning (default) or never
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 success / lint clean, 1 an expression does not parse or lint
+found a finding at or above --fail-on, 2 usage or I/O error
+";
 
 struct Args {
     cmd: String,
@@ -31,13 +46,14 @@ struct Args {
     policy: Option<DstPolicy>,
     crontab: Option<String>,
     tsv: bool,
+    fail_on: Option<Severity>,
     exprs: Vec<String>,
 }
 
 fn parse_args() -> Result<Args, String> {
     let mut it = std::env::args().skip(1);
     let cmd = it.next().ok_or("missing command")?;
-    let mut a = Args { cmd, dialects: None, zone: None, from: None, n: 10, years: 2, policy: None, crontab: None, tsv: false, exprs: Vec::new() };
+    let mut a = Args { cmd, dialects: None, zone: None, from: None, n: 10, years: 2, policy: None, crontab: None, tsv: false, fail_on: Some(Severity::Warning), exprs: Vec::new() };
     while let Some(x) = it.next() {
         let mut val = |name: &str| it.next().ok_or(format!("{name} needs a value"));
         match x.as_str() {
@@ -56,7 +72,17 @@ fn parse_args() -> Result<Args, String> {
             "--dst" => a.policy = Some(DstPolicy::from_name(&val("--dst")?).ok_or("bad --dst")?),
             "--crontab" => a.crontab = Some(val("--crontab")?),
             "--tsv" => a.tsv = true,
-            "-h" | "--help" => return Err(String::new()),
+            "--fail-on" => {
+                a.fail_on = match val("--fail-on")?.as_str() {
+                    "error" => Some(Severity::Error),
+                    "warning" => Some(Severity::Warning),
+                    "info" => Some(Severity::Info),
+                    "never" => None,
+                    v => return Err(format!("bad --fail-on {v} (want error, warning, info or never)")),
+                }
+            }
+            "--" => a.exprs.extend(it.by_ref()),
+            _ if x.len() > 2 && x.starts_with("--") => return Err(format!("unknown option '{x}'")),
             _ => a.exprs.push(x),
         }
     }
@@ -92,16 +118,17 @@ fn zone(a: &Args) -> Result<Zone, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    if std::env::args().len() < 2 {
+        cli::stdin_or_usage(USAGE);
+    }
     let a = match parse_args() {
         Ok(a) => a,
-        Err(e) => {
-            if !e.is_empty() {
-                eprintln!("cronspec: {e}");
-            }
-            eprintln!("{USAGE}");
-            return ExitCode::from(2);
-        }
+        Err(e) => cli::usage_error(e),
     };
+    if !matches!(a.cmd.as_str(), "next" | "prev" | "lint" | "explain") {
+        cli::usage_error(format_args!("unknown command '{}'", a.cmd));
+    }
     match run(a) {
         Ok(c) => ExitCode::from(c),
         Err(e) => {
@@ -111,13 +138,22 @@ fn main() -> ExitCode {
     }
 }
 
+/// An expression that does not parse: report it and exit 1 (rejected input).
+fn rejected(expr: &str, e: impl std::fmt::Display) -> Result<u8, String> {
+    eprintln!("cronspec: {expr}: {e}");
+    Ok(1)
+}
+
 fn run(a: Args) -> Result<u8, String> {
     let z = zone(&a)?;
     match a.cmd.as_str() {
         "next" | "prev" => {
             let d = a.dialects.as_ref().map_or(Dialect::Cronie, |v| v[0]);
             let expr = a.exprs.join(" ");
-            let s = parse(d, &expr).map_err(|e| e.to_string())?;
+            let s = match parse(d, &expr) {
+                Ok(s) => s,
+                Err(e) => return rejected(&expr, e),
+            };
             let zz = match s.tz() {
                 Some(n) if a.zone.is_none() => Zone::load(n).map_err(|e| format!("cannot load zone {n}: {e:?}"))?,
                 _ => z,
@@ -142,7 +178,10 @@ fn run(a: Args) -> Result<u8, String> {
         "explain" => {
             let d = a.dialects.as_ref().map_or(Dialect::Cronie, |v| v[0]);
             let expr = a.exprs.join(" ");
-            let s = parse(d, &expr).map_err(|e| e.to_string())?;
+            let s = match parse(d, &expr) {
+                Ok(s) => s,
+                Err(e) => return rejected(&expr, e),
+            };
             let list = |bits: u64, lo: u32, hi: u32| -> String {
                 let v: Vec<String> = (lo..=hi).filter(|i| bits >> i & 1 == 1).map(|i| i.to_string()).collect();
                 if v.len() as u32 == hi - lo + 1 { "*".into() } else { v.join(",") }
@@ -184,6 +223,7 @@ fn run(a: Args) -> Result<u8, String> {
             }
             if a.tsv && exprs.is_empty() {
                 // One expression per stdin line (machine-readable output).
+                cli::stdin_or_usage(USAGE);
                 for l in std::io::stdin().lines() {
                     let l = l.map_err(|e| e.to_string())?;
                     exprs.push((l.clone(), l));
@@ -194,7 +234,7 @@ fn run(a: Args) -> Result<u8, String> {
             }
             let from = start(&a, &z)?;
             let opts = LintOptions { dialects: a.dialects.clone(), zone: a.zone.as_ref().map(|_| &z), from, years: a.years };
-            let mut worst = 0u8;
+            let mut failed = false;
             for (label, e) in &exprs {
                 let fs = lint_with(e, &opts);
                 if a.tsv {
@@ -242,16 +282,12 @@ fn run(a: Args) -> Result<u8, String> {
                             }
                         }
                     }
-                    worst = worst.max(match f.severity {
-                        Severity::Info => 0,
-                        Severity::Warning => 1,
-                        Severity::Error => 2,
-                    });
+                    failed |= a.fail_on.is_some_and(|t| f.severity >= t);
                 }
             }
             let _ = Civil::from_secs(0);
-            Ok(worst)
+            Ok(u8::from(failed))
         }
-        other => Err(format!("unknown command {other}\n{USAGE}")),
+        other => Err(format!("unknown command {other}")),
     }
 }
