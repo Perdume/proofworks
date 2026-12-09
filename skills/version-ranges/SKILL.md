@@ -1,6 +1,6 @@
 ---
 name: version-ranges
-description: Decides which versions a dependency range admits exactly as npm, Cargo, pip and Go read it, by running semverreq (node-semver's own answers), verdiff and proofkit check version instead of guessing. Use when writing, reviewing, widening or upgrading a version range in package.json, Cargo.toml, requirements.txt, pyproject.toml or go.mod, when the user asks whether a version satisfies a range ("does 1.3.0-beta satisfy ^1.2.0", "will npm update pick up 0.3.0"), what ^0.2.3, ~1.2, ~=1.4, 1.0 or 1.2 - 2.3 allow, whether an installed version is at or past a security fix, why a pre-release is or is not installed, or when a range is copied from one ecosystem to another. Also for Korean requests about 버전 범위, 캐럿과 틸드, 이 버전이 범위에 들어가나, 업그레이드 범위, 프리릴리스.
+description: Decides which versions a dependency range admits exactly as npm, Cargo, pip and Go read it, by running semverreq (node-semver's own answers), python_requirement_check and verdiff pep440 (Python packaging's own answers), and proofkit check version instead of guessing. Use when writing, reviewing, widening or upgrading a version range in package.json, Cargo.toml, requirements.txt, pyproject.toml or go.mod, when the user asks whether a version satisfies a range ("does 1.3.0-beta satisfy ^1.2.0", "will npm update pick up 0.3.0"), what ^0.2.3, ~1.2, ~=1.4, ==1.2.*, 1.0 or 1.2 - 2.3 allow, whether an environment marker (python_version, sys_platform) applies, whether an installed version is at or past a security fix, why a pre-release is or is not installed, or when a range is copied from one ecosystem to another. Also for Korean requests about 버전 범위, 캐럿과 틸드, 이 버전이 범위에 들어가나, 업그레이드 범위, 프리릴리스.
 ---
 
 # Version ranges
@@ -47,9 +47,18 @@ range between ecosystems from memory.** Run the tool, then report what it printe
      string**, and prints a `HAZARD` line when they disagree.
    - `proofkit check version VERSION...` is the same check with an explanation, and
      `--json` for scripts. `proofkit mcp call semver_check` is tool 1 above.
-3. **Cargo and Python ranges** have no engine in this repository yet. Use the project's own
-   tool (`cargo update -p CRATE --precise VERSION --dry-run`, `pip install --dry-run`,
-   `SpecifierSet.filter()`; the exact commands are in
+3. **pip ranges** (`requirements.txt`, `pyproject.toml` `[project]`, `setup.cfg`,
+   `Requires-Dist`): the MCP tool **`python_requirement_check`** of the same server, decided
+   as Python packaging 26.3 (pip 26.3's copy) decides it. Pass a whole requirement line
+   (`requests[socks]>=2.8,<3; python_version < "3.10"`) or just a specifier set (`~=1.4`) as
+   `requirement`, the candidate `versions`, and `prereleases: true` for `pip --pre`. It says
+   whether the line parses and the fix when not, the range in packaging's notation, why each
+   version is out (the specifier, or the pre-release rule) and the one pip picks; with
+   `python`, `platform` or `environment` it decides the marker, comparison by comparison.
+   On the command line: `proofkit mcp call --summary python_requirement_check '{...}'`, or
+   `verdiff pep440 match|filter|range|compare` for a specifier set alone.
+4. **Cargo ranges** have no engine in this repository yet. Use Cargo itself
+   (`cargo update -p CRATE --precise VERSION --dry-run`; the exact commands are in
    [reference/ecosystems.md](reference/ecosystems.md#cargo)) and the measured tables there.
    If neither the tool nor a matching table row is available, say that the answer is
    unverified.
@@ -62,7 +71,7 @@ range between ecosystems from memory.** Run the tool, then report what it printe
 |---|---|---|
 | `package.json` `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies`; `npm install pkg@RANGE` | npm (node-semver) | `semverreq` |
 | `Cargo.toml` `[dependencies]` and friends; `cargo add crate@REQ` | Cargo | bare version = caret; commas join |
-| `requirements*.txt`, `pyproject.toml` `[project] dependencies`, `[build-system] requires`, `setup.cfg` `install_requires` | pip / PEP 440 (uv reads the same syntax) | every clause needs an operator; commas join |
+| `requirements*.txt`, `pyproject.toml` `[project] dependencies`, `[build-system] requires`, `setup.cfg` `install_requires` | pip / PEP 440 (uv reads the same syntax) | `python_requirement_check`; every clause needs an operator; commas join |
 | `pyproject.toml` `[tool.poetry.dependencies]` | Poetry | `^` and `~` like Cargo, but a bare version is **exact** |
 | `go.mod` `require` | Go | no ranges: a minimum version, `v` prefix required |
 
@@ -107,9 +116,15 @@ $ proofkit mcp call --summary semver_check '{"range": "^0.2.3", "versions": ["0.
 ```
 
 (`<0.3.0-0` keeps out 0.3.0 and its pre-releases as well.) For a version from a lockfile, an
-SBOM or an advisory, test that exact string. For Cargo and
-Python use the commands in [reference/ecosystems.md](reference/ecosystems.md) and test the
-same boundaries.
+SBOM or an advisory, test that exact string. For pip, the same boundaries go to
+`python_requirement_check`:
+
+```console
+$ proofkit mcp call --summary python_requirement_check '{"requirement": "~=1.4", "versions": ["1.4.0", "1.9.2", "2.0.0"]}'
+`~=1.4` is ~=1.4 in packaging's normal form, versions [1.4, 2.dev0). Allowed: 2 of 3 versions; pip picks 1.9.2.
+```
+
+For Cargo use the commands in [reference/ecosystems.md](reference/ecosystems.md#cargo).
 
 ### 4. Report
 
@@ -234,6 +249,42 @@ Package ecosystems do not agree on what this version string means.
 
 and pip installs it for `>=1.7.0`. Answer with the ecosystem the version came from, and run
 the check on every version string with a suffix before comparing it with a fixed version.
+
+### pip: which digit `~=` lets grow, local builds, post- and pre-releases
+
+`~=1.4` admits every 1.x from 1.4 (above); `~=1.4.0` only 1.4.x. The last number written is
+the one that may grow:
+
+```console
+$ proofkit mcp call --summary python_requirement_check '{"requirement": "~=1.4.0", "versions": ["1.4.9", "1.5.0"]}'
+`~=1.4.0` is ~=1.4.0 in packaging's normal form, versions [1.4.0, 1.5.dev0). Allowed: 1 of 2 versions; pip picks 1.4.9.
+$ verdiff pep440 match '>1.7.0,<2.0' 1.7.0.post1 1.7.1 2.0rc1
+1.7.0.post1	no match: excluded by >1.7.0 (accepts (1.7.0[AFTER_POSTS], +inf)); >V does not match V's post-releases or local versions (PEP 440)
+1.7.1	match
+2.0rc1	no match: excluded by <2.0 (accepts (-inf, 2.0.dev0)); <V does not match pre-releases of V itself unless V is one (PEP 440)
+$ verdiff pep440 match '==1.2' 1.2.0 1.2.0+build.5
+1.2.0	match
+1.2.0+build.5	match (==V without a local label matches every V+local)
+```
+
+When only a pre-release is in range, pip installs it, which npm and Cargo never do:
+
+```console
+$ proofkit mcp call --summary python_requirement_check '{"requirement": "acme-schema>=1.5", "versions": ["1.4.0", "2.0.0rc1"]}'
+`acme-schema>=1.5` is valid: acme-schema >=1.5, versions [1.5, +inf). Allowed: 1 of 2 versions; pip picks 2.0.0rc1, a pre-release, because no final release matches.
+```
+
+### pip: the marker after `;` decides whether the line counts at all
+
+A requirement with a marker is skipped where the marker is false, and markers have traps of
+their own (`python_version in "3.10 3.11"` is a substring test that 3.1 passes;
+`sys_platform > "a"` is never true; `platform_system == "windows"` never matches `Windows`).
+Give the target Python and platform:
+
+```console
+$ proofkit mcp call --summary python_requirement_check '{"requirement": "tomli>=1.1; python_version < \"3.11\"", "python": "3.12"}'
+`tomli>=1.1; python_version < "3.11"` is valid: tomli >=1.1, versions [1.1, +inf). The marker `python_version < "3.11"` is false here, so pip skips this requirement.
+```
 
 ### Version strings that only some ecosystems accept
 

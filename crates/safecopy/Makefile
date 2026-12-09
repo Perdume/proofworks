@@ -6,15 +6,15 @@
 #              exported functions); cli_std.rs is scripts/cli_std.rs byte for
 #              byte; bundle depends on workspace crates only (root Makefile)
 #   test       cargo test: the 14 P33 PDFs (research/safecopy/mk_pdfs.py) give
-#              P33's kinds through the paint-log stand-in and maskcheck, the 5
+#              P33's kinds through pdftext's paint log and maskcheck, the 5
 #              correct ones nothing, no report carries the hidden text; P32
 #              photo facts (GPS, EXIF thumbnail bytes, bytes after IEND); box
 #              verdicts and thumbnail comparison through `run`; the check
 #              before download blocks metadata, GPS, thumbnails, trailers and
 #              covers that are not opaque; the PDF copy is the card's size, the
-#              JPEG byte for byte, no /Info; the AES-256 lock (standin/pdfsec:
-#              FIPS 180-4, FIPS 197 and SP 800-38A vectors) opens only with its
-#              password; the CLI (check, pdf, exit codes, JSON lines)
+#              JPEG byte for byte, no /Info; the AES-256 lock (lockkit) opens
+#              only with its password, a wrong one is "wrong-password"; the
+#              CLI (check, pdf, exit codes, JSON lines)
 #   wasm       crates/safecopy builds for wasm32-unknown-unknown
 #   dist       apps/safecopy/build.py --check: both committed pages are what the
 #              app sources build, the engine sources did not change since, the
@@ -61,7 +61,7 @@ hygiene:
 test:
 	@mkdir -p $(ROOT)/target
 	@$(CARGO) test -q -p safecopy > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@echo "safecopy: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: P33 PDFs, copies and checks, CLI, stand-ins)"
+	@echo "safecopy: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: P33 PDFs and images through forms, copies and checks, CLI)"
 
 wasm:
 	$(CARGO) build -q --release -p safecopy --lib --target wasm32-unknown-unknown

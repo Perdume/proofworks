@@ -40,6 +40,12 @@
 #               (node-semver change lists) through lockfile_diff as texts,
 #               commit vs working tree and commit vs commit; its 33 tampered
 #               npm, yarn and pnpm lockfiles raise exactly their signals through git
+#             - oracle (HTTP caching): httpcache's corpus (6,036 scenarios,
+#               npm http-cache-semantics 4.3.0's own answers) through
+#               http_cache_check, number for number; its 59 exchanges
+#               replayed in Chromium 158 (43 as Chromium answered, 16
+#               departures each with a chromium note); every timeline
+#               re-evaluated second by second
 #             - oracle: date_format against datefmt's recorded runs of
 #               java.time, SimpleDateFormat, ICU4J, date-fns, glibc, CPython,
 #               Ruby and PHP (267,932 outputs, through `renders` and
@@ -55,6 +61,10 @@
 #               Marker.evaluate() on 3,441 markers x 16 environments and
 #               SpecifierSet.filter() on 3,609 lists x 3 pre-release policies,
 #               all recorded from packaging 26.3 (pip 26.3's vendored copy)
+#             - oracle (Python wheels): wheeltags' corpus through wheel_compat:
+#               5,483 file names (packaging 26.3), 2,336 real tag strings x 34
+#               environments ranked as pip 26.3 ranks them, and the wheel 38
+#               `pip install --dry-run` scenarios picked
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP

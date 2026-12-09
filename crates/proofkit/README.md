@@ -13,7 +13,7 @@ Each of these is how an allow-list, a signature check or a limit gets bypassed: 
 
 Files are input too. A `USER app` line inside a heredoc is an instruction to a Dockerfile scanner and plain text to `docker build`; `DB_PASS=p@ss#word` is nine characters for python-dotenv and four for Node. `proofkit scan` walks a repository and reports these with file and line.
 
-> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS)도 함께 제공합니다. 외부 의존성은 없습니다.
+> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS, 날짜 형식 문자열, 상대 URL 해석, 텍스트 길이)도 함께 제공합니다. 외부 의존성은 없습니다.
 
 ## See it
 
@@ -392,7 +392,7 @@ A good first run is `proofkit scan --fail-on high`: it fails only where readers 
 
 ## Use it from a coding assistant (MCP)
 
-`proofkit mcp` serves the same checks over the [Model Context Protocol](https://modelcontextprotocol.io), so that an assistant asks how parsers read something instead of answering from memory. The same server also answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes and Chrome's CORS checks do: it registers every tool of [devfacts](../devfacts) after its own, so one server is all an assistant needs.
+`proofkit mcp` serves the same checks over the [Model Context Protocol](https://modelcontextprotocol.io), so that an assistant asks how parsers read something instead of answering from memory. The same server also answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, browsers, date libraries and text length limits do: it registers every tool of [devfacts](../devfacts) after its own, so one server is all an assistant needs.
 
 ```sh
 claude mcp add proofkit -- proofkit mcp
@@ -414,7 +414,7 @@ VS Code reads `.vscode/mcp.json`, with `"servers"` in place of `"mcpServers"` an
 | `canonical_form` | the canonical spelling of a value | `proofkit canon` |
 | `explain_rule` | what a rule id means | `proofkit explain` |
 
-The [devfacts tools](../devfacts/README.md#tools) follow: `gitignore_check` and `gitignore_whatif` (git's verdict for a path, and what a `.gitignore` edit would change), `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `cron_schedule`, `semver_check`, `license_check`, `k8s_quantity`, `test_matrix`, `lockfile_diff`, `cors_check`, `date_format`, `url_resolve`, `text_measure` and `python_requirement_check`. `proofkit mcp tools` lists every tool the server has.
+The [devfacts tools](../devfacts/README.md#tools) follow: `gitignore_check` and `gitignore_whatif` (git's verdict for a path, and what a `.gitignore` edit would change), `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `cron_schedule`, `semver_check`, `license_check`, `k8s_quantity`, `test_matrix`, `lockfile_diff`, `cors_check`, `http_cache_check`, `date_format`, `url_resolve`, `text_measure`, `python_requirement_check` and `wheel_compat`. `proofkit mcp tools` lists every tool the server has.
 
 `proofkit mcp call` runs one tool from the shell and prints what the assistant would get: a sentence, then the data.
 

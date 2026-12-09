@@ -1,6 +1,6 @@
 # 명령줄 규칙
 
-저장소의 바이너리 123개(크레이트별 도구 122개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
+저장소의 바이너리 130개(크레이트별 도구 129개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
 도구 하나를 익히면 나머지도 같은 방식으로 쓰고, 스크립트와 CI에서는 종료 코드와 JSON 모양을
 도구마다 따로 외우지 않아도 된다.
 
@@ -109,6 +109,11 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
   외부 의존성 0 규칙 때문에 공용 크레이트로 묶지 않고, [scripts/cli-sync.sh](scripts/cli-sync.sh)가 이 파일을 쓰는 크레이트마다
   `src/cli_std.rs`로 복사한다. 복사본이 원본과 다르면 `make cli`가 실패한다. 고칠 때는 `scripts/cli_std.rs`를 고치고 `scripts/cli-sync.sh`를 돌린다.
 - proofkit은 자체 CLI 계층을 쓰지만 같은 검사(도움말, 버전, 사용 오류, 터미널, JSON)를 통과해야 한다.
+- 개발자용 도구 63개는 proofkit의 하위 명령이기도 하다(`proofkit globdiff ...`, [crates/proofkit/src/tools.rs](crates/proofkit/src/tools.rs)).
+  proofkit은 각 도구 바이너리의 소스를 그대로 컴파일해 넣으므로 옵션·출력·종료 코드가 같다. `cli_std.rs`는 라이브러리 안에
+  컴파일될 때(`CARGO_BIN_NAME`이 없을 때) 하위 명령 단어를 인자에서 빼고, 도움말·`--version`·사용 오류의 `Try` 줄에
+  `proofkit <도구>`를 쓴다. 그래서 도구는 인자를 `std::env::args()`가 아니라 `cli::args()`·`cli::args_os()`로 읽는다.
+  `make cli`는 proofkit을 확인할 때 이 도구마다 자기 바이너리와 도움말·사용 오류가 같은지도 본다.
 - [scripts/cli-conformance.py](scripts/cli-conformance.py)는 바이너리마다 표준입력을 열어 둔 파이프, 터미널(pty), `/dev/null` 세 가지로
   위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 74개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
 

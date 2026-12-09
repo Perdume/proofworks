@@ -29,7 +29,7 @@ options:
 exit status: 0 expanded, 1 the template is invalid, 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
     let (flags, ops) = cli::flags_and_operands(&["--json"]);
     let json = !flags.is_empty();

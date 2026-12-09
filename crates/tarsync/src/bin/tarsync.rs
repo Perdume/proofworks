@@ -90,9 +90,9 @@ fn json_str(s: &str) -> String {
     o
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     let Some(cmd) = args.first() else {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
