@@ -1,0 +1,26 @@
+[package]
+name = "lockkit"
+version = "0.1.0"
+description = "Zero-dependency password open/lock for files whose password you know: Office (MS-OFFCRYPTO Agile/Standard), WinZip AES zip entries, PDF standard security R2-R6; AES, SHA-1/2, MD5, RC4, HMAC, PBKDF2 inside; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/lockkit"
+publish = false
+keywords = ["encryption", "office", "zip", "pdf", "no_std"]
+categories = ["cryptography", "encoding", "no-std"]
+
+[dependencies]
+
+[dev-dependencies]
+zipkit = { path = "../zipkit" }
+pdfpages = { path = "../pdfpages" }
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "lockkit"
+required-features = ["std"]
