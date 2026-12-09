@@ -1,0 +1,7 @@
+{
+  "name": "dotenv-canon-oracles",
+  "private": true,
+  "dependencies": {
+    "dotenv": "18.0.10"
+  }
+}

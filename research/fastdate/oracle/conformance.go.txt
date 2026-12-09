@@ -1,0 +1,137 @@
+// Go parsers on the fastdate conformance corpora (research/fastdate/oracle/build.sh).
+// Usage: conformance RFC.tsv HTTP.tsv
+package main
+
+import (
+	"bufio"
+	"runtime"
+	"fmt"
+	"net/http"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type parser struct {
+	name string
+	f    func(string) (int64, bool)
+}
+
+func run(title, path string, ps []parser, skip map[string]bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+	var rows [][]string
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		l := sc.Text()
+		if strings.HasPrefix(l, "#") {
+			continue
+		}
+		r := strings.Split(l, "\t")
+		if skip[r[1]] {
+			continue
+		}
+		rows = append(rows, r)
+	}
+	fmt.Printf("## %s\n\n| parser | accepts invalid | rejects valid | wrong instant |\n|---|---|---|---|\n", title)
+	details := ""
+	for _, p := range ps {
+		fa, fr, wv, nv, ni := map[string][]string{}, map[string][]string{}, []string{}, 0, 0
+		for _, r := range rows {
+			secs, ok := p.f(r[2])
+			if r[0] == "valid" {
+				nv++
+				if !ok {
+					fr[r[1]] = append(fr[r[1]], r[2])
+				} else if want, _ := strconv.ParseInt(r[3], 10, 64); !strings.Contains(r[2], ":60") && secs != want {
+					wv = append(wv, fmt.Sprintf("%s -> %d (want %d)", r[2], secs, want))
+				}
+			} else {
+				ni++
+				if ok {
+					fa[r[1]] = append(fa[r[1]], r[2])
+				}
+			}
+		}
+		count := func(m map[string][]string) int {
+			n := 0
+			for _, v := range m {
+				n += len(v)
+			}
+			return n
+		}
+		nfa, nfr := count(fa), count(fr)
+		fmt.Printf("| %s | %d / %d (%.1f%%) | %d / %d (%.1f%%) | %d |\n", p.name, nfa, ni, 100*float64(nfa)/float64(ni), nfr, nv, 100*float64(nfr)/float64(nv), len(wv))
+		if nfa+nfr+len(wv) > 0 {
+			details += "### " + p.name + "\n\n"
+			for _, kind := range []struct {
+				label string
+				m     map[string][]string
+			}{{"accepts invalid", fa}, {"rejects valid", fr}} {
+				keys := []string{}
+				for k := range kind.m {
+					keys = append(keys, k)
+				}
+				sort.Strings(keys)
+				for _, k := range keys {
+					ex := kind.m[k]
+					if len(ex) > 3 {
+						ex = ex[:3]
+					}
+					q := []string{}
+					for _, e := range ex {
+						q = append(q, "`"+e+"`")
+					}
+					details += fmt.Sprintf("- %s `%s` (%d): %s\n", kind.label, k, len(kind.m[k]), strings.Join(q, ", "))
+				}
+			}
+			if len(wv) > 0 {
+				ex := wv
+				if len(ex) > 3 {
+					ex = ex[:3]
+				}
+				details += fmt.Sprintf("- wrong instant (%d): %s\n", len(wv), strings.Join(ex, "; "))
+			}
+			details += "\n"
+		}
+	}
+	fmt.Println()
+	fmt.Print(details)
+}
+
+func main() {
+	rfc := []parser{
+		{"Go " + strings.TrimPrefix(goVersion(), "go") + " time.Parse(time.RFC3339)", func(s string) (int64, bool) {
+			t, err := time.Parse(time.RFC3339, s)
+			return t.Unix(), err == nil
+		}},
+		{"Go time.Parse(time.RFC3339Nano)", func(s string) (int64, bool) {
+			t, err := time.Parse(time.RFC3339Nano, s)
+			return t.Unix(), err == nil
+		}},
+		{"Go Time.UnmarshalText (strictness off: go.dev/issue/54580)", func(s string) (int64, bool) {
+			var t time.Time
+			err := t.UnmarshalText([]byte(s))
+			return t.Unix(), err == nil
+		}},
+	}
+	run("RFC 3339 (Go)", os.Args[1], rfc, map[string]bool{})
+	h := []parser{
+		{"Go net/http.ParseTime", func(s string) (int64, bool) {
+			t, err := http.ParseTime(s)
+			return t.Unix(), err == nil
+		}},
+		{"Go time.Parse(http.TimeFormat)", func(s string) (int64, bool) {
+			t, err := time.Parse(http.TimeFormat, s)
+			return t.Unix(), err == nil
+		}},
+	}
+	run("HTTP-date, IMF-fixdate (Go)", os.Args[2], h, map[string]bool{"obsolete": true})
+}
+
+func goVersion() string { return runtime.Version() }

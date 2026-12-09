@@ -1,0 +1,22 @@
+[package]
+name = "fastdate"
+version = "0.1.0"
+description = "Zero-dependency no_std date/time kernel: Joffe's 64-bit days->civil algorithm with a full-range proof and an independent checker, strict RFC 3339 and HTTP-date formatting/parsing, and batch SIMD formatting"
+edition.workspace = true
+# AVX-512 intrinsics (simd.rs) are stable since Rust 1.89.
+rust-version = "1.89"
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error impls, the proof module (threads, Vec) and the CLI.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "fastdate"
+path = "src/bin/fastdate/main.rs"
+required-features = ["std"]

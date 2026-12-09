@@ -1,0 +1,30 @@
+package main
+
+import (
+	"encoding/json"
+	"net"
+	"net/netip"
+	"os"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r9/ip/cases.json")
+	var cs []string
+	json.Unmarshal(b, &cs)
+	pi := map[string]string{}
+	na := map[string]string{}
+	for _, s := range cs {
+		if ip := net.ParseIP(s); ip != nil {
+			pi[s] = ip.String()
+		} else {
+			pi[s] = "ERR"
+		}
+		if a, err := netip.ParseAddr(s); err == nil {
+			na[s] = a.String()
+		} else {
+			na[s] = "ERR"
+		}
+	}
+	o, _ := json.Marshal(map[string]any{"go net.ParseIP": pi, "go netip.ParseAddr": na})
+	os.WriteFile("/tmp/probe_r9/ip/o_go.json", o, 0644)
+}
