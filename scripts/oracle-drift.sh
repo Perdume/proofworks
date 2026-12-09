@@ -37,7 +37,7 @@ CRATES=(
   hexguard httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
-  uritemplate uucode verdiff unorm
+  uritemplate uucode verdiff unorm yamlguard
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -694,6 +694,29 @@ recipe() {
     runsh research/unorm/oracle 'node node_probe.js > ../../../crates/unorm/tests/data/oracle-node.txt'
     runsh research/unorm/oracle 'python3 -I py_probe.py > ../../../crates/unorm/tests/data/oracle-python.txt'
     ORACLES+=("unicode.org UCD 18.0.0 (sha256-pinned)" "$(node -p '"ICU " + process.versions.icu + " (Unicode " + process.versions.unicode + ")"')")
+    ;;
+
+  yamlguard)
+    # The vendored yaml-test-suite is re-derived from the pinned data commit
+    # (vendor.py writes suite/MANIFEST; tests/suite.rs holds the vendored files
+    # to it), and the three pinned YAML parsers (libfyaml built with CMake, the
+    # spec-generated reference parser, eemeli/yaml) re-record the verdicts of
+    # tests/data/differential.tsv.
+    need_python
+    need_npm
+    need_cc
+    command -v cmake >/dev/null || unverified "cmake not found (libfyaml is built with CMake)"
+    need_net github.com raw.githubusercontent.com registry.npmjs.org
+    stage research/yamlguard crates/yamlguard/suite
+    rm -rf "$TMP/crates/yamlguard/suite/yaml-test-suite"
+    git_fixture SUITE_YAML research/yamlguard/upstream
+    expect crates/yamlguard/suite/MANIFEST crates/yamlguard/tests/data/differential.tsv
+    run research/yamlguard python3 -I vendor.py upstream ../../crates/yamlguard/suite
+    suite SUITE_YAML_LICENSE crates/yamlguard/suite/yaml-test-suite License:LICENSE
+    npm_ci research/yamlguard/oracles/node
+    run research/yamlguard/oracles ./install.sh
+    run research/yamlguard/diff python3 -I record.py --no-yamlguard
+    ORACLES+=("$(sed -n 's/^\(LIBFYAML\|REFPARSER\)=//p' "$ROOT/research/yamlguard/oracles/pins.env" | cut -c1-40 | tr '\n' ' ')")
     ;;
 
   *)

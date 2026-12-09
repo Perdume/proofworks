@@ -1,0 +1,161 @@
+%PDF-1.3
+%‚„œ”
+1 0 obj
+<<
+/Producer (pypdf)
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Count 5
+/Kids [ 5 0 R 7 0 R 9 0 R 11 0 R 13 0 R ]
+>>
+endobj
+3 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+4 0 obj
+<<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+>>
+endobj
+5 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 4 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 612 792 ]
+/Parent 2 0 R
+/Contents 6 0 R
+>>
+endobj
+6 0 obj
+<<
+/Length 50
+>>
+stream
+BT /F1 24 Tf 72 672 Td (PYPDF page 1 Letter) Tj ET
+endstream
+endobj
+7 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 4 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 842 595 ]
+/Parent 2 0 R
+/Contents 8 0 R
+>>
+endobj
+8 0 obj
+<<
+/Length 51
+>>
+stream
+BT /F1 24 Tf 72 475 Td (PYPDF page 2 A4 wide) Tj ET
+endstream
+endobj
+9 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 4 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 612 792 ]
+/Parent 2 0 R
+/Contents 10 0 R
+/Rotate 90
+>>
+endobj
+10 0 obj
+<<
+/Length 53
+>>
+stream
+BT /F1 24 Tf 72 672 Td (PYPDF page 3 turned 90) Tj ET
+endstream
+endobj
+11 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 4 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 612 792 ]
+/Parent 2 0 R
+/Contents 12 0 R
+/CropBox [ 36 36 576 756 ]
+>>
+endobj
+12 0 obj
+<<
+/Length 51
+>>
+stream
+BT /F1 24 Tf 72 672 Td (PYPDF page 4 cropped) Tj ET
+endstream
+endobj
+13 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 4 0 R
+>>
+>>
+/MediaBox [ 0.0 0.0 595 842 ]
+/Parent 2 0 R
+/Contents 14 0 R
+/Rotate 270
+>>
+endobj
+14 0 obj
+<<
+/Length 54
+>>
+stream
+BT /F1 24 Tf 72 722 Td (PYPDF page 5 turned 270) Tj ET
+endstream
+endobj
+xref
+0 15
+0000000000 65535 f 
+0000000015 00000 n 
+0000000054 00000 n 
+0000000139 00000 n 
+0000000188 00000 n 
+0000000258 00000 n 
+0000000390 00000 n 
+0000000490 00000 n 
+0000000622 00000 n 
+0000000723 00000 n 
+0000000867 00000 n 
+0000000971 00000 n 
+0000001132 00000 n 
+0000001234 00000 n 
+0000001380 00000 n 
+trailer
+<<
+/Size 15
+/Root 3 0 R
+/Info 1 0 R
+>>
+startxref
+1485
+%%EOF

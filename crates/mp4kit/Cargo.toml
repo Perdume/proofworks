@@ -1,0 +1,22 @@
+[package]
+name = "mp4kit"
+version = "0.1.0"
+description = "Zero-dependency MP4 / MOV container reader and faststart writer: sample tables, fragments, edit lists (ffprobe-exact timestamps), H.264 / HEVC / AAC / Opus configs; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/mp4kit"
+publish = false
+keywords = ["mp4", "mov", "isobmff", "demuxer", "no_std"]
+categories = ["multimedia::video", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "mp4kit"
+required-features = ["std"]

@@ -66,6 +66,9 @@
 2026	high	-	+	contest-outside	지역 예선을 거쳐 전국 본선에 오름.
 2026	middle	-	+	contest-outside	전국 대회에 출전한 경험을 발표함.
 2026	high	award_name	+	contest-outside	도대회 우수상
+2026	high	-	+	contest-outside	도지사배 태권도대회에서 우승함.
+2026	high	-	+	contest-outside	경기도대회에 학교 대표로 출전함.
+2025	high	award_name	+	contest-outside	교육감배 축구대회 준우승
 2026	high	-	-	contest-outside	교과 수업 중 모둠별 탐구 발표를 함.
 2026	high	-	-	contest-outside	전국 각지의 방언을 조사하여 지도로 만듦.
 2026	high	-	-	contest-outside	국제 정세에 관한 기사를 읽고 토론함.
@@ -88,6 +91,11 @@
 2026	high	-	-	contest-outside	외부 강사의 진로 특강을 듣고 소감문을 씀.
 2026	high	-	-	contest-outside	지역 예산 편성 과정을 모의로 체험함.
 2026	high	-	-	contest-outside	도대체 왜 그런지 끝까지 질문하는 탐구 태도를 보임.
+# 교내대회 이름 안의 '시대회'·'도대회' (생기부 점검기에서 보고된 오탐)
+2026	high	award_name	-	contest-outside	교내 수학경시대회에 참가하여 장려상을 받음.
+2026	high	award_name	-	contest-outside	교내 태권도대회 금상
+2025	high	award_name	-	contest-outside	교내 동시 대회 은상
+2024	high	award_name	-	contest-outside	교내 합기도대회 우수상
 # outside-award 교외상
 2026	high	-	+	outside-award	교육감상을 받을 만큼 봉사 정신이 투철함.
 2026	high	-	+	outside-award	구청장상을 수상한 경험을 바탕으로 리더십을 발휘함.

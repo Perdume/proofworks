@@ -42,23 +42,20 @@ Pages are moved at the object level and never drawn: the page dictionary is copi
 inherited `/Resources /MediaBox /CropBox /Rotate` made explicit, `/Rotate` becomes the old turn
 plus the extra one, and only the objects the kept pages reach are written, renumbered, with a
 classic cross-reference table. Content streams, images and fonts are copied byte for byte.
-Annotations and links stay; a link to a page that is not kept becomes inert. Document-level
-parts are dropped and not merged: outlines (bookmarks), named destinations, the interactive
-form dictionary (`/AcroForm`; widget appearances still print), the structure tree, optional
-content properties, page labels. The output is deterministic (the same input gives the same
-bytes).
+Annotations and links stay; a link to a named destination is turned into the page it names,
+and a link to a page that is not kept becomes inert. Document-level parts are dropped and not
+merged: outlines (bookmarks), the name tree, the interactive form dictionary (`/AcroForm`;
+widget appearances still print), the structure tree, the document information dictionary.
+The output is deterministic (the same input gives the same bytes).
 
 ### The engine
 
-The PDF reading and writing is the `pdfpages` engine's job (R5-02, its own crate). Until that
-crate merges, [`src/engine.rs`](src/engine.rs) stands in for it with the same API contract
-(`Doc::open`, `page_count`, `page_info`, `recovered`, `assemble(docs, &[(doc, page, turn)])`):
-classic tables, cross-reference streams (Flate with PNG predictors), object streams, hybrid
-files, the `/Prev` chain of incremental updates, recovery by scanning for `N G obj` and
-`trailer` when the table is missing or wrong, the page tree with inheritance and cycle
-guards. Encrypted files (`/Encrypt` in the trailer) are refused. Limits: nesting 64,
-an inflated cross-reference or object stream 64 MB, 4 million objects, 200,000 pages.
-When `pdfpages` lands, `engine.rs` goes and `lib.rs` imports the same names from it.
+The PDF reading and writing is the [`pdfpages`](../pdfpages) engine (R5-02, its own crate,
+built without its `std` feature): `Doc::open`, `page_count`, `page_info`, `recovered`,
+`version` and `assemble(docs, &[(doc, page, turn)])`. It reads classic tables,
+cross-reference streams, object streams, hybrid files, incremental updates and damaged files
+(by scanning), and refuses encrypted files; see its README for its limits. This crate adds
+the page lists, the split plans, part names and the ZIP.
 
 ## Command line
 

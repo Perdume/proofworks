@@ -1,6 +1,6 @@
 # CANDIDATES-NONDEV-INDEX — 비개발자용 도구 작업 전체 목록
 
-2026-12-09 기준. 1~10회차에서 고른 작업 76개(엔진 35, 앱 41)를 한 표로 모았다. 근거·실측·의존 순서는 회차별 문서에 있다.
+2026-12-09 기준. 1~11회차에서 고른 작업 79개(엔진 36, 앱 43)를 한 표로 모았다. 12회차는 조사·실측만 하고 구현을 요청하지 않았다(아래 "보류"). 근거·실측·의존 순서는 회차별 문서에 있다.
 브리프 원문은 프로젝트 파일 `nondev/<폴더>/`에 있고, 공통 규칙은 `nondev/briefs/_common.md`다. 진행 상태는 프로젝트의 스레드 목록에서 본다.
 
 | 회차 | 작업 | 크레이트 | 종류 | 무엇 | 브리프 |
@@ -81,6 +81,9 @@
 | [10회차](CANDIDATES-NONDEV-10.md) | R10-04 | clubassign | 앱 | 동아리·방과후·선택과목 희망 배정 | `briefs10/R10-04-clubassign.md` |
 | [10회차](CANDIDATES-NONDEV-10.md) | R10-05 | surveystat | 엔진 | 설문 응답 정리(유형 추정, 체크박스 보기 배우기, 교차표) | `briefs10/R10-05-surveystat.md` |
 | [10회차](CANDIDATES-NONDEV-10.md) | R10-06 | surveyreport | 앱 | 설문 결과 보고서 | `briefs10/R10-06-surveyreport.md` |
+| [11회차](CANDIDATES-NONDEV-11.md) | R11-01 | kanon | 엔진 | k-익명성·l-다양성 계산과 일반화 격자 탐색 | `briefs11/R11-01-kanon.md` |
+| [11회차](CANDIDATES-NONDEV-11.md) | R11-02 | pseudocheck | 앱 | 가명처리 적정성 검사 | `briefs11/R11-02-pseudocheck.md` |
+| [11회차](CANDIDATES-NONDEV-11.md) | R11-03 | panelassign | 앱 | 면접·심사 위원 배정, 면접·상담 시간 배정 | `briefs11/R11-03-panelassign.md` |
 
 ## 엔진을 함께 쓰는 곳
 
@@ -96,3 +99,9 @@
 - `jpegmeta`(R2-11): 사진 규격, 사진 → PDF, 사진 정리, 파일 이름 정리, 신분증 사본(썸네일·파일 끝 뒤 바이트)
 - `maskcheck`(R10-01): 신분증 사본, 개인정보 가리개(kmask) 결과 확인, PDF로 내는 앱의 마지막 확인
 - `xlsxread`·`hwpxwrite`·`docxwrite`·`ooxml`: 희망 배정·설문 보고서의 명단 읽기와 결과 내보내기
+- `choicealloc`(R10-03): 희망 배정, 면접·심사 위원 배정과 면접·상담 시간 배정(b-매칭)
+- `kanon`(R11-01): 가명처리 적정성 검사
+
+## 보류 (조사·실측만)
+
+- [12회차](CANDIDATES-NONDEV-12.md): 고교학점제 선택과목 블록·분반 편성(blockplan), 지필고사 시간표(examslot), 둘을 묶은 앱. 실측은 `research/nondev/probes12/`. 사용자가 스레드를 줄이라고 해서 구현 스레드를 요청하지 않았다.

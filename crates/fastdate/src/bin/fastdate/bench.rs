@@ -184,3 +184,132 @@ pub fn run(quick: bool) -> ExitCode {
     }
     ExitCode::SUCCESS
 }
+
+/// Howard Hinnant's weekday_from_days (Sunday = 0), the usual baseline.
+#[inline(never)]
+fn hinnant_weekday(z: i64) -> u8 {
+    (if z >= -4 { (z + 4) % 7 } else { (z + 5) % 7 + 6 }) as u8
+}
+
+/// The weekday code fastdate used before (rem_euclid).
+#[inline(never)]
+fn rem_euclid_weekday(z: i64) -> u8 {
+    ((z.rem_euclid(7) as usize + 3) % 7) as u8
+}
+
+#[inline(never)]
+fn joffe_weekday(z: i64) -> u8 {
+    fastdate::dow::weekday_index(z)
+}
+
+#[inline(never)]
+fn textbook_leap(y: i64) -> bool {
+    y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
+}
+
+/// Neri-Schneider version 1, fastdate's `is_leap_year` before.
+#[inline(never)]
+fn ns_leap(y: i64) -> bool {
+    if y % 100 != 0 { y % 4 == 0 } else { y % 16 == 0 }
+}
+
+#[inline(never)]
+fn fuzzy_leap(y: i64) -> bool {
+    fastdate::leap::is_leap_fuzzy64(y)
+}
+
+/// Ordinal date the usual way: civil date, then days since January 1.
+#[inline(never)]
+fn civil_ordinal(z: i64) -> (i64, u16, bool) {
+    let (y, m, d) = civil_from_days(z);
+    const CUM: [u16; 13] = [0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    let leap = fastdate::civil::is_leap_year(y);
+    (y, CUM[m as usize] + d as u16 + (leap && m > 2) as u16, leap)
+}
+
+#[inline(never)]
+fn hinnant_ordinal(z: i64) -> (i64, u16, bool) {
+    let (y, m, d) = hinnant(z);
+    const CUM: [u16; 13] = [0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    (y, CUM[m as usize] + d as u16 + (leap && m > 2) as u16, leap)
+}
+
+#[inline(never)]
+fn joffe_ordinal(z: i64) -> (i64, u16, bool) {
+    fastdate::ordinal::ordinal_from_days(z)
+}
+
+/// Cross-measured comparison for the OP-09 functions: each round times every
+/// candidate once (order rotated per round); the reported ratio is the median over
+/// rounds of candidate/baseline from the same round, which cancels the minute-scale
+/// drift of this VM.
+pub fn series(quick: bool) -> ExitCode {
+    let n = WORKING_SET;
+    let rounds = if quick { 15 } else { 41 };
+    let passes = if quick { 60 } else { 200 };
+    let mut x = 0x9E37_79B9_7F4A_7C15u64;
+    let days: Vec<i64> = (0..n)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % 3_000_000) as i64 - 1_000_000 // years ~ -770 .. 6180
+        })
+        .collect();
+    let years: Vec<i64> = days.iter().map(|d| d / 365 + 1970).collect();
+    let time = |f: &dyn Fn() -> u64| {
+        let t = Instant::now();
+        for _ in 0..passes {
+            black_box(f());
+        }
+        t.elapsed().as_nanos() as f64 / (passes * n) as f64
+    };
+    type Case<'a> = (&'static str, &'static str, Box<dyn Fn() -> u64 + 'a>);
+    let cases: Vec<Case> = vec![
+        ("weekday", "Hinnant weekday_from_days", Box::new(|| days.iter().map(|&d| hinnant_weekday(black_box(d)) as u64).sum())),
+        ("weekday", "rem_euclid (fastdate before)", Box::new(|| days.iter().map(|&d| rem_euclid_weekday(black_box(d)) as u64).sum())),
+        ("weekday", "Joffe get_weekday_64e3 (proved, i64)", Box::new(|| days.iter().map(|&d| joffe_weekday(black_box(d)) as u64).sum())),
+        ("leap", "textbook", Box::new(|| years.iter().map(|&y| textbook_leap(black_box(y)) as u64).sum())),
+        ("leap", "Neri-Schneider v1 (fastdate before)", Box::new(|| years.iter().map(|&y| ns_leap(black_box(y)) as u64).sum())),
+        ("leap", "fuzzy century 64 (proved, i64)", Box::new(|| years.iter().map(|&y| fuzzy_leap(black_box(y)) as u64).sum())),
+        ("ordinal", "Hinnant civil + table", Box::new(|| days.iter().map(|&d| hinnant_ordinal(black_box(d)).1 as u64).sum())),
+        ("ordinal", "Joffe64 civil + table", Box::new(|| days.iter().map(|&d| civil_ordinal(black_box(d)).1 as u64).sum())),
+        ("ordinal", "Joffe ordinal64 (proved)", Box::new(|| days.iter().map(|&d| joffe_ordinal(black_box(d)).1 as u64).sum())),
+    ];
+    let mut samples: Vec<Vec<f64>> = vec![Vec::new(); cases.len()];
+    for r in 0..rounds {
+        for i in 0..cases.len() {
+            let j = (i + r) % cases.len();
+            samples[j].push(time(&*cases[j].2));
+        }
+    }
+    let median = |v: &mut Vec<f64>| {
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        v[v.len() / 2]
+    };
+    println!("fastdate series-bench: {rounds} rounds x {passes} passes over {n} values; ns per value (median) and median per-round ratio");
+    let mut ok = true;
+    let mut ratios = Vec::new();
+    for (i, (group, name, _)) in cases.iter().enumerate() {
+        let base = cases.iter().position(|c| c.0 == *group).unwrap();
+        let mut rs: Vec<f64> = samples[i].iter().zip(&samples[base]).map(|(a, b)| a / b).collect();
+        let ratio = median(&mut rs);
+        let ns = median(&mut samples[i].clone());
+        println!("  {group:<8} {name:<40} {ns:>6.2} ns  {ratio:>5.2}x {}", if i == base { "(baseline)" } else { "" });
+        ratios.push(ratio);
+    }
+    if quick {
+        // the proved replacements must not be slower than what they replaced
+        let checks = [
+            ("weekday: Joffe <= 1.10x rem_euclid", ratios[2] <= 1.10 * ratios[1]),
+            ("leap: fuzzy64 <= 1.25x Neri-Schneider v1", ratios[5] <= 1.25 * ratios[4]),
+            ("ordinal: ordinal64 <= 1.10x Joffe64 civil + table", ratios[8] <= 1.10 * ratios[7]),
+        ];
+        for (name, pass) in checks {
+            println!("  gate: {name}: {}", if pass { "ok" } else { "FAIL" });
+            ok &= pass;
+        }
+    }
+    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}

@@ -22,6 +22,12 @@ pub struct Fact {
     pub exif_gps: bool,
     pub expect_gps: bool,
     pub pos: Option<(f64, f64)>,
+    /// ISO 8601, as `Taken::iso` writes it.
+    pub taken: Option<String>,
+    pub taken_tag: Option<String>,
+    pub subsec_ms: Option<u16>,
+    pub make: Option<String>,
+    pub model: Option<String>,
     pub data: Vec<u8>,
 }
 
@@ -46,6 +52,11 @@ pub fn facts() -> Vec<Fact> {
                 exif_gps: c[7] == "1",
                 expect_gps: c[8] == "1",
                 pos: opt::<f64>(c[9]).map(|x| (x, opt(c[10]).unwrap())),
+                taken: opt(c[11]),
+                taken_tag: opt(c[12]),
+                subsec_ms: opt(c[13]),
+                make: opt(c[14]),
+                model: opt(c[15]),
                 data,
             }
         })

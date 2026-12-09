@@ -25,6 +25,16 @@ fn compares_and_writes() {
     let json = bin().arg(fx("stock-old.xlsx")).arg(fx("stock-new.xlsx")).args(["--key", "품번", "--json"]).output().unwrap();
     let j = sheetdiff::json::parse(std::str::from_utf8(&json.stdout).unwrap().trim()).unwrap();
     assert_eq!(j.get("dup_keys").and_then(|d| d.as_arr()).map(<[_]>::len), Some(1));
+    assert_eq!(j.get("ok").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(j.get("input").and_then(|d| d.as_arr()).map(<[_]>::len), Some(2));
+    let rules: Vec<&str> = j
+        .get("findings")
+        .and_then(|d| d.as_arr())
+        .unwrap()
+        .iter()
+        .filter_map(|f| f.get("rule").and_then(|r| r.as_str()))
+        .collect();
+    assert!(rules.contains(&"sheetdiff/duplicate-keys") && rules.contains(&"sheetdiff/rows-changed"), "{rules:?}");
     let order = bin().arg(fx("stock-old.xlsx")).arg(fx("stock-new.xlsx")).args(["--order"]).output().unwrap();
     assert!(String::from_utf8(order.stdout).unwrap().contains("줄 순서대로 비교"));
 }

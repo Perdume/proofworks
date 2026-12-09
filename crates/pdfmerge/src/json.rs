@@ -1,7 +1,7 @@
 //! JSON for reports (the WASM API and `pdfmerge --json`) and a small reader
 //! for the options object the app sends. No dependencies, so by hand.
 
-use crate::{Error, FileInfo, Part, Pick, SplitBy, engine};
+use crate::{Error, FileInfo, Part, Pick, SplitBy};
 use std::fmt::Write;
 
 /// A JSON string literal (control characters, U+2028/2029 escaped).
@@ -96,7 +96,7 @@ pub fn error(e: &Error) -> String {
 }
 
 /// The engine's error for one file, in the same shape.
-pub fn pdf_error(e: &engine::Error, file: usize) -> String {
+pub fn pdf_error(e: &pdfpages::Error, file: usize) -> String {
     error(&Error::Pdf {
         file,
         err: e.clone(),

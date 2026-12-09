@@ -1480,3 +1480,42 @@ config and ran eight commands on git 2.43 and 2.52.0.
 `lint` reports a refused name as `BadValue`. The CLI quotes git's message
 and names `git init -b NAME` as the way around it.
 `tests/defaultbranch.rs` holds both records to it.
+
+## 31. `git config --global core.fileMode false` never works; `core.symlinks = false` from Windows breaks links on Linux
+
+Some `core.*` settings describe a file system, and `git init` and `git
+clone` probe it and write what they find into each new repository's
+config. Advice such as `git config --global core.fileMode false` and
+config files copied between Windows, macOS and Linux run into this.
+`research/gitconfig/initkeys/probe.py` put one setting at a time in a
+global config, made a repository with `git init` and with `git clone`,
+and checked what git then did. git 2.43 and 2.52.0 on Linux behave alike.
+
+- **Written into every repository, so a global value never applies:**
+  `core.fileMode` (`filemode = true` where the file system keeps the
+  executable bit). With `fileMode = false` in `~/.gitconfig`, `git
+  status` still reports a `chmod +x`. `core.bare` and
+  `core.repositoryFormatVersion` are written too; git reads those only
+  from the repository's own config anyway (`WrongScope`, §18).
+- **Not written, so a global value applies:**
+  - `core.symlinks = false` (what git writes on Windows where symbolic
+    links are not enabled) makes git check out every symbolic link as a plain file
+    that holds the link's target, on a system with links.
+  - `core.ignoreCase = true` (what git writes on macOS and Windows) makes
+    git take names that differ only in case for one file on a
+    case-sensitive file system: an untracked `readme` beside a tracked
+    `README` is never shown.
+  - `core.autocrlf = true` (Windows' setting) writes CRLF into every text
+    file git checks out on Linux.
+  - `core.logAllRefUpdates = false` turns reflogs off in new
+    repositories; git writes `true` only when the key is unset.
+  - `core.precomposeUnicode` is written only on macOS.
+
+`doctor` reports `core.fileMode` in the system or global config
+(`WrongScope`). It also reports `PlatformMismatch` (silent) where the value that
+applies, in any file, belongs to another kind of machine: `core.symlinks
+= false` on a system with symbolic links, `core.ignoreCase = true` where
+the file system tells case apart, and `core.autocrlf = true` off Windows.
+It tests the file system by looking for the working directory's name in
+the other case. `lint::INIT_KEYS` holds the table. `tests/initkeys.rs`
+holds both records to it.

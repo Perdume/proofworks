@@ -1,0 +1,4 @@
+start: live=240 care_vectors=269024 maxw=18 plateau=0.5 stall=1500
+[  300.2s] progress: best=240 cur=240 windows=371 plateau_moves=149
+[  600.7s] progress: best=240 cur=240 windows=769 plateau_moves=295
+[  902.0s] progress: best=240 cur=240 windows=1122 plateau_moves=449
