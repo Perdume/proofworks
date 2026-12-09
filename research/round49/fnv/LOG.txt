@@ -1,0 +1,62 @@
+Round 49 — fnv (FNV-1 / FNV-1a, 32/64/128-bit), oracle = Go hash/fnv
+====================================================================
+
+Goal
+----
+A zero-dependency, no_std, allocation-free FNV hash crate that is byte-for-byte
+compatible with Go's hash/fnv across all six variants
+(New32/New32a/New64/New64a/New128/New128a), with incremental + one-shot APIs
+and core::hash::Hasher integration so it drops into std HashMap.
+
+Why FNV
+-------
+FNV is one of the most widely used non-cryptographic hashes: hash tables
+(including a very common Rust choice for small keys), bloom filters, caches,
+content addressing, and Go's own ecosystem. It is trivially third-party
+verifiable: Go hash/fnv is a rock-solid stdlib oracle, and the canonical FNV
+test vectors (offset bases, "a", "foobar") are public. Clean dual-condition
+fit: verifiable in seconds + indispensable dev tool, dependency surface 0.
+
+Constants (verified: empty input == offset basis in all widths)
+---------------------------------------------------------------
+32:  offset 0x811c9dc5             prime 0x01000193
+64:  offset 0xcbf29ce484222325     prime 0x00000100000001b3
+128: offset 0x6c62272e07bb014262b821756295c58d
+     prime  0x0000000001000000000000000000013b   (2^88 + 2^8 + 0x3b)
+
+FNV-1  : for each byte b:  h = h*prime; h ^= b
+FNV-1a : for each byte b:  h ^= b; h = h*prime
+All arithmetic wraps mod 2^bits. Go's Sum128 output is 16 bytes big-endian
+(matched by Fnv128::finish_bytes = u128::to_be_bytes).
+
+Micro-PoC / measured numbers (cargo test --release, 4 vCPU)
+-----------------------------------------------------------
+oracle: 1825/1825 inputs hash identically to Go hash/fnv across all 6 variants, 0 mismatch
+        (empty, canonical strings, every single byte 0x00..0xff, 1600 random
+         inputs of length 0..95; hashes carried as hex, 128-bit as 32-hex)
+robustness: 1000000 inputs — chunked streaming (write(a); write(b)) == one-shot
+        for all 6 variants (FNV is a pure left-fold, so splitting is identity)
+whole gate (hygiene + wasm build + tests): ~1 s.
+
+Corpus regenerable with `make verify-full.fnv` (re-runs gen.go vs Go hash/fnv).
+
+Design notes
+------------
+- #![no_std] with NO alloc — FNV is pure integer arithmetic. The wasm build is
+  --no-default-features and allocation-free.
+- 128-bit uses native u128 (Rust), so FNV-128 needs no bignum helper.
+- A macro generates the six hashers from (int type, offset, prime, variant).
+- core::hash::Hasher is implemented for the 32- and 64-bit hashers; a
+  FnvBuildHasher yields Fnv64a for `HashMap<K, V, FnvBuildHasher>`.
+
+Inventory check (lesson from round 48): confirmed no existing fnv/hash crate
+before building. base32hex is NOT covered by the base32 crate (a future vein).
+
+Veins noted for later rounds
+----------------------------
+- base32hex / base16 (RFC 4648) — Go encoding/base32.HexEncoding, Python
+  base64.b32hexencode/b16.
+- Go hash/crc32 generalized (RevEng catalog) beyond round-43 checksum.
+- Go hash/adler32 already in checksum; Go hash/maphash is seeded (not an oracle).
+- Non-stdlib-oracle hashes (xxHash, Murmur3, SipHash) would need published
+  vectors + a self-written reference — weaker than a live stdlib oracle.
