@@ -40,6 +40,8 @@ datefmt = { path = "../datefmt", version = "=0.1.0" }
 lockdiff = { path = "../lockdiff", version = "=0.1.0" }
 # CORS (src/tools/cors.rs)
 corsguard = { path = "../corsguard", version = "=0.1.0" }
+# Content-Security-Policy (src/tools/csp.rs)
+cspguard = { path = "../cspguard", version = "=0.1.0", default-features = false }
 # relative URL resolution (src/tools/url.rs)
 urlguard = { path = "../urlguard", version = "=0.1.0", default-features = false }
 uriref = { path = "../uriref", version = "=0.1.0", default-features = false }
