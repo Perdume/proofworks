@@ -18,9 +18,11 @@ bundle = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-hanenc = { version = "0.1.0", path = "../hanenc", default-features = false }
-ooxml = { version = "0.1.0", path = "../ooxml", default-features = false }
-zipkit = { version = "0.1.0", path = "../zipkit", default-features = false }
+# `=` pins: `ooxml` is also a name on crates.io (0.1.2), and a caret range would let the
+# publish dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+hanenc = { version = "=0.1.0", path = "../hanenc", default-features = false }
+ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
 
 [dev-dependencies]
 csvguard = { path = "../csvguard" }
