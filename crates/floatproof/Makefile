@@ -7,8 +7,11 @@
 #                     rebuild, the formatter differential, the zmij link in all six
 #                     build configurations, other languages' printers on the
 #                     corpus (needs crates.io and python3 with numpy + ml_dtypes)
-#                     and the real xjb C++ harness (needs g++; about 11 min on
-#                     4 vCPU in all)
+#                     and the real xjb C++ harness (needs g++), and for the
+#                     integer <-> float conversions all 2^32 32-bit arguments,
+#                     z3 on the 36 queries and 11 mutants (z3 on PATH, else
+#                     UNVERIFIED) and the compiler_builtins harness (about 30 min
+#                     on 4 vCPU in all)
 #   make findings     re-measure the third-party defects listed in research/floatproof/REPORT.md
 CARGO ?= cargo
 PY ?= python3
@@ -25,12 +28,14 @@ CXX ?= g++
 	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
 	link-all langs \
 	cert-xjb mutate-xjb pycheck-xjb harness-xjb \
-	cert-gouscale mutate-gouscale pycheck-gouscale harness-gouscale
+	cert-gouscale mutate-gouscale pycheck-gouscale harness-gouscale \
+	cert-conv mutate-conv pycheck-conv smt-conv sample-conv exhaustive-conv z3-conv z3-mutate-conv harness-intconv
 
 verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
 	render render-mutate render-py link-tokens link \
 	cert-xjb mutate-xjb pycheck-xjb \
-	cert-gouscale mutate-gouscale pycheck-gouscale
+	cert-gouscale mutate-gouscale pycheck-gouscale \
+	cert-conv mutate-conv pycheck-conv smt-conv sample-conv
 	@echo "floatproof: all quick gates passed"
 
 build:
@@ -98,6 +103,32 @@ mutate-gouscale: build
 pycheck-gouscale:
 	@$(PY) -I tools/check_gouscale.py proofs
 
+# Gate 6j (integer <-> float conversions, PROOF.md section 11): re-derive the
+# case-split certificate of all 36 compiler_builtins 0.1.160 conversions
+# (BDDs per class; model == specification and no debug-build overflow) and
+# compare it byte for byte with proofs/conv/intconv.cert.
+cert-conv: build
+	@$(BIN) conv-cert check proofs/conv
+
+# Gate 6k: each of the 11 injected defects (rounding, sticky and round bits,
+# exponent, saturation bound, NaN, sign) must make some function fail.
+mutate-conv: build
+	@$(BIN) conv-cert mutate
+
+# Gate 6l: independent Python re-derivation (own transcription, BDDs, specification).
+pycheck-conv:
+	@$(PY) -I tools/check_conv.py proofs
+
+# Gate 6m: the committed z3 queries are what the transcription generates.
+smt-conv: build
+	@$(BIN) conv-cert smt-check proofs/conv
+
+# Gate 6n: every 256th 32-bit argument of the 12 conversions that take 32 bits,
+# model vs specification, digests as in proofs/conv/stride256.txt (the full
+# sweep, proofs/conv/exhaustive32.txt, is exhaustive-conv in verify-full).
+sample-conv: build
+	@$(BIN) conv-cert exhaustive proofs/conv 256
+
 # Gate 7: the f32 boundary-hard corpus is reproducible.
 corpus32: build
 	@mkdir -p $(TMP)/corpus
@@ -133,7 +164,7 @@ link:
 	@$(RESEARCH)/link/run.sh proofs sse2
 
 verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
-	link-all langs harness-xjb harness-gouscale
+	link-all langs harness-xjb harness-gouscale exhaustive-conv z3-conv z3-mutate-conv harness-intconv
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -209,6 +240,25 @@ link-all:
 # printer that cannot run here makes the gate fail as UNVERIFIED, never pass.
 langs:
 	@$(RESEARCH)/oracles/langs/run.sh corpus $(TMP)/langs
+
+# Gate 18: all 2^32 arguments of the 12 conversions that take 32 bits
+# (model vs specification, digests in proofs/conv/exhaustive32.txt; ~6 min).
+exhaustive-conv: build
+	@$(BIN) conv-cert exhaustive proofs/conv
+
+# Gate 19: z3 on the 36 committed queries: both check-sat unsat (~4 min),
+# then each injected defect gives a sat query (~6 min). UNVERIFIED without z3.
+z3-conv:
+	@$(PY) -I tools/run_z3_conv.py proofs/conv
+z3-mutate-conv: build
+	@$(PY) -I tools/run_z3_conv.py proofs/conv --mutants $(abspath $(BIN))
+
+# Gate 20: the pinned compiler_builtins 0.1.160 crate, the toolchain's own
+# symbols and `as` (x86-64 instructions for 64-bit and narrower) against the
+# model and the specification: every certificate boundary argument and
+# 100,000,000 random arguments per function (research/floatproof/intconv).
+harness-intconv:
+	@sh $(RESEARCH)/intconv/run.sh
 
 findings:
 	cd $(HARNESS) && $(CARGO) build -q --release --locked --bins
