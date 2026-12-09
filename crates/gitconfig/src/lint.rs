@@ -205,6 +205,16 @@ pub enum Hazard {
     /// (`core.hooksPath` naming a missing directory runs no hooks at all,
     /// not even `.git/hooks`).
     IgnoredPath,
+    /// Reported by the CLI's `doctor`, which looks at `PATH`: a key names a
+    /// command that is not installed, and the git command that runs it dies
+    /// or loses its output (see [`command_key`]): `core.editor = code
+    /// --wait` without `code` stops `git commit`; `core.pager = delta`
+    /// without `delta` stops `git log` on a terminal on git 2.52.0, and in
+    /// the shell form (`delta --dark`) every release shows only the shell's
+    /// error; `filter.lfs.process = git-lfs filter-process` with
+    /// `filter.lfs.required` and no git-lfs stops `git add` and `checkout`
+    /// of every LFS file ("the remote end hung up unexpectedly").
+    MissingCommand,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -228,7 +238,7 @@ impl Hazard {
         use Hazard::*;
         match self {
             BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort
-            | OptionalPath | MissingPath => Severity::Breaks,
+            | OptionalPath | MissingPath | MissingCommand => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath => Severity::Silent,
             PlaintextPassword => Severity::Secret,
@@ -303,6 +313,7 @@ impl Hazard {
             }
             MissingPath => "names a path that does not exist: the command that reads it dies",
             IgnoredPath => "names a path that does not exist: git ignores the setting",
+            MissingCommand => "names a command that is not installed: git dies when it runs it",
         }
     }
 }
@@ -652,6 +663,191 @@ pub fn path_key(key: &[u8]) -> Option<&'static PathKey> {
     PATH_KEYS
         .iter()
         .find(|p| p.name.as_bytes().eq_ignore_ascii_case(key))
+}
+
+/// A key whose value is a command git runs, and what goes wrong when the
+/// command is not installed, as measured on git 2.43 and 2.52.0
+/// (research/gitconfig/commands). Only keys where a git command dies or
+/// loses its output are here: a missing `credential.helper` only warns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CommandKey {
+    /// The key, with `*` for any subsection (`diff.*.textconv`), or
+    /// `pager.*` for `pager.<command>`.
+    pub name: &'static str,
+    /// An environment variable that takes precedence over the key
+    /// (`GIT_EDITOR` over `core.editor`).
+    pub env: Option<&'static str>,
+    /// The key matters only when `filter.<driver>.required` is true
+    /// (otherwise git warns and goes on).
+    pub needs_required: bool,
+    /// What happens when git runs the command directly (no shell syntax).
+    pub effect: &'static str,
+    /// What happens when git hands it to the shell (`cmd --flag`).
+    pub shell_effect: &'static str,
+}
+
+const COMMAND_KEYS: [CommandKey; 10] = [
+    CommandKey {
+        name: "core.editor",
+        env: Some("GIT_EDITOR"),
+        needs_required: false,
+        effect: "git commit without -m dies",
+        shell_effect: "git commit without -m dies",
+    },
+    CommandKey {
+        name: "sequence.editor",
+        env: Some("GIT_SEQUENCE_EDITOR"),
+        needs_required: false,
+        effect: "git rebase -i dies",
+        shell_effect: "git rebase -i dies",
+    },
+    CommandKey {
+        name: "core.pager",
+        env: Some("GIT_PAGER"),
+        needs_required: false,
+        effect: "on a terminal, git 2.52.0 dies in every paged command (log, diff, show); \
+                 git 2.43 prints an error and the output unpaged",
+        shell_effect: "on a terminal, paged commands (log, diff, show) print nothing but the \
+                       shell's error",
+    },
+    CommandKey {
+        name: "pager.*",
+        env: Some("GIT_PAGER"),
+        needs_required: false,
+        effect: "on a terminal, git 2.52.0 dies in this command; git 2.43 prints an error and \
+                 the output unpaged",
+        shell_effect: "on a terminal, this command prints nothing but the shell's error",
+    },
+    CommandKey {
+        name: "gpg.program",
+        env: None,
+        needs_required: false,
+        effect: "signing (commit -S, commit.gpgSign, tag -s) dies",
+        shell_effect: "signing (commit -S, commit.gpgSign, tag -s) dies",
+    },
+    CommandKey {
+        name: "diff.external",
+        env: Some("GIT_EXTERNAL_DIFF"),
+        needs_required: false,
+        effect: "git diff dies",
+        shell_effect: "git diff dies",
+    },
+    CommandKey {
+        name: "diff.*.textconv",
+        env: None,
+        needs_required: false,
+        effect: "git diff of files with this diff driver dies",
+        shell_effect: "git diff of files with this diff driver dies",
+    },
+    CommandKey {
+        name: "filter.*.clean",
+        env: None,
+        needs_required: true,
+        effect: "git add of files with this filter dies (filter.<driver>.required)",
+        shell_effect: "git add of files with this filter dies (filter.<driver>.required)",
+    },
+    CommandKey {
+        name: "filter.*.process",
+        env: None,
+        needs_required: true,
+        effect: "git add and checkout of files with this filter die (filter.<driver>.required)",
+        shell_effect: "git add and checkout of files with this filter die \
+                       (filter.<driver>.required)",
+    },
+    CommandKey {
+        name: "filter.*.smudge",
+        env: None,
+        needs_required: true,
+        effect: "git checkout of files with this filter dies (filter.<driver>.required)",
+        shell_effect: "git checkout of files with this filter dies (filter.<driver>.required)",
+    },
+];
+
+/// The [`CommandKey`] for a key (`core.pager`, `diff.jupyter.textconv`,
+/// `pager.log`), if git runs its value as a command.
+pub fn command_key(key: &[u8]) -> Option<&'static CommandKey> {
+    let (sec, sub, name) = crate::key::split3(key);
+    COMMAND_KEYS.iter().find(|k| {
+        let mut parts = k.name.split('.');
+        let (ksec, kmid, klast) = (parts.next(), parts.next(), parts.next());
+        match (klast, sub) {
+            (Some(kname), Some(_)) => {
+                kmid == Some("*")
+                    && ksec.is_some_and(|s| s.as_bytes() == sec)
+                    && kname.as_bytes().eq_ignore_ascii_case(name)
+            }
+            (None, None) if kmid == Some("*") => ksec.is_some_and(|s| s.as_bytes() == sec),
+            (None, None) => {
+                ksec.is_some_and(|s| s.as_bytes() == sec)
+                    && kmid.is_some_and(|m| m.as_bytes().eq_ignore_ascii_case(name))
+            }
+            _ => false,
+        }
+    })
+}
+
+/// The program git (or the shell) looks up on `PATH` to run `cmd`, and
+/// whether git hands `cmd` to the shell. git runs a command directly when
+/// it holds none of its shell characters (blanks, quotes, a backslash, a
+/// backtick, `| & ; < > ( ) $ * ? [ # ~ = %`), and as `sh -c` otherwise,
+/// where the program is the first word. `None` when the first word is
+/// shell syntax this does not follow (quotes, variables, an assignment, a
+/// builtin such as `exec` or `true`).
+///
+/// ```
+/// use gitconfig::lint::command_program;
+/// assert_eq!(command_program(b"vim"), Some((&b"vim"[..], false)));
+/// assert_eq!(command_program(b"code --wait"), Some((&b"code"[..], true)));
+/// assert_eq!(command_program(b"\"C:/Program Files/x.exe\""), None);
+/// assert_eq!(command_program(b"LESS=FRX less"), None);
+/// ```
+pub fn command_program(cmd: &[u8]) -> Option<(&[u8], bool)> {
+    const META: &[u8] = b"|&;<>()$`\\\"' \t\n*?[#~=%";
+    let cmd = parse::cstr(cmd);
+    if cmd.is_empty() {
+        return None;
+    }
+    if !cmd.iter().any(|c| META.contains(c)) {
+        return Some((cmd, false));
+    }
+    let end = cmd
+        .iter()
+        .position(|&c| matches!(c, b' ' | b'\t' | b'\n'))
+        .unwrap_or(cmd.len());
+    let word = &cmd[..end];
+    let builtin = [
+        &b"exec"[..],
+        b"true",
+        b"false",
+        b":",
+        b"cd",
+        b"echo",
+        b"test",
+        b"[",
+        b"command",
+        b"eval",
+        b".",
+        b"exit",
+        b"set",
+        b"export",
+        b"if",
+        b"for",
+        b"while",
+        b"until",
+        b"case",
+        b"{",
+        b"!",
+        b"printf",
+        b"read",
+        b"type",
+        b"env",
+    ];
+    let shell_syntax = word.iter().any(|c| META.contains(c) && *c != b'~')
+        || word.first() == Some(&b'~') && !word.starts_with(b"~/");
+    if word.is_empty() || shell_syntax || builtin.contains(&word) {
+        return None;
+    }
+    Some((word, true))
 }
 
 /// Whether a `gitdir:` pattern can match no `.../.git` directory (see
@@ -1422,6 +1618,7 @@ mod tests {
             OptionalPath,
             MissingPath,
             IgnoredPath,
+            MissingCommand,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -1434,7 +1631,7 @@ mod tests {
             .iter()
             .filter(|h| h.severity() == Severity::Breaks)
             .count();
-        assert_eq!(breaks, 8);
+        assert_eq!(breaks, 9);
         assert_eq!(PlaintextPassword.severity(), Severity::Secret);
         assert_eq!(IgnoredUrlSection.severity(), Severity::Silent);
     }

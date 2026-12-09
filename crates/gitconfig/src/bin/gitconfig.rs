@@ -707,6 +707,33 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
     }
 }
 
+/// git's exec path: `$GIT_EXEC_PATH`, else `libexec/git-core` or
+/// `lib/git-core` next to the `git` found on `PATH`, else the usual
+/// install locations.
+fn exec_dirs() -> Vec<std::path::PathBuf> {
+    use std::path::PathBuf;
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(exec) = std::env::var_os("GIT_EXEC_PATH") {
+        dirs.push(exec.into());
+        return dirs;
+    }
+    let path: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    let git = path.iter().map(|d| d.join("git")).find(|g| is_program(g));
+    if let Some(prefix) = git
+        .and_then(|g| std::fs::canonicalize(g).ok())
+        .and_then(|g| Some(g.parent()?.parent()?.to_path_buf()))
+    {
+        dirs.push(prefix.join("libexec/git-core"));
+        dirs.push(prefix.join("lib/git-core"));
+    }
+    for d in ["/usr/libexec/git-core", "/usr/lib/git-core"] {
+        dirs.push(d.into());
+    }
+    dirs
+}
+
 /// The program `git NAME` runs when git has no built-in command `NAME`:
 /// `git-NAME` in git's exec path (`$GIT_EXEC_PATH`, else `libexec/git-core`
 /// or `lib/git-core` next to the `git` found on `PATH`, else the usual
@@ -717,27 +744,40 @@ fn git_program(name: &[u8]) -> Option<std::path::PathBuf> {
     let path: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    if let Some(exec) = std::env::var_os("GIT_EXEC_PATH") {
-        dirs.push(exec.into());
-    } else {
-        let git = path.iter().map(|d| d.join("git")).find(|g| is_program(g));
-        if let Some(prefix) = git
-            .and_then(|g| std::fs::canonicalize(g).ok())
-            .and_then(|g| Some(g.parent()?.parent()?.to_path_buf()))
-        {
-            dirs.push(prefix.join("libexec/git-core"));
-            dirs.push(prefix.join("lib/git-core"));
-        }
-        for d in ["/usr/libexec/git-core", "/usr/lib/git-core"] {
-            dirs.push(d.into());
-        }
-    }
+    let mut dirs = exec_dirs();
     dirs.extend(path);
     let file = format!("git-{name}");
     dirs.iter()
         .flat_map(|d| [d.join(&file), d.join(format!("{file}.exe"))])
         .find(|p| is_program(p))
+}
+
+/// Whether `program` (the first word of a command, see
+/// `lint::command_program`) is found where git and the shell look: a path
+/// (`~/` expanded) as it stands, a name in git's exec path or on `PATH`.
+fn command_found(program: &[u8], env: &mut gitconfig::include::StdEnv) -> bool {
+    use gitconfig::include::Env;
+    let Ok(name) = std::str::from_utf8(program) else {
+        return true;
+    };
+    if let Some(rest) = name.strip_prefix("~/") {
+        return match env.home() {
+            Some(h) => is_program(&std::path::Path::new(&*String::from_utf8_lossy(&h)).join(rest)),
+            None => true,
+        };
+    }
+    if name.contains('/') {
+        let p = std::path::Path::new(name);
+        // A relative path depends on where git runs it: not checked.
+        return !p.is_absolute() || is_program(p);
+    }
+    let mut dirs: Vec<std::path::PathBuf> = exec_dirs();
+    if let Some(p) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&p));
+    }
+    dirs.iter()
+        .flat_map(|d| [d.join(name), d.join(format!("{name}.exe"))])
+        .any(|p| is_program(&p))
 }
 
 fn is_program(p: &std::path::Path) -> bool {
@@ -853,6 +893,67 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             if let Some(note) = note {
                 path_notes.push((loc.path.to_vec(), loc.entry.span().start, note));
             }
+        }
+    }
+    // Commands that are not installed: only the value git uses (the last
+    // one), unless an environment variable takes precedence.
+    {
+        let mut last: Vec<(&'static lint::CommandKey, include::Located<'_>)> = Vec::new();
+        let mut required: Vec<(Vec<u8>, bool)> = Vec::new();
+        for loc in loaded.entries() {
+            let key = loc.entry.key();
+            if let (b"filter", Some(driver), b"required") = (
+                loc.entry.section(),
+                loc.entry.subsection(),
+                loc.entry.name(),
+            ) {
+                let on = gitconfig::value::boolean(loc.entry.value()).unwrap_or(false);
+                required.retain(|(d, _)| d != driver);
+                required.push((driver.to_vec(), on));
+            }
+            let Some(k) = lint::command_key(key) else {
+                continue;
+            };
+            last.retain(|(_, l)| l.entry.key() != key);
+            last.push((k, loc));
+        }
+        for (k, loc) in last {
+            if k.env.is_some_and(|v| std::env::var_os(v).is_some()) {
+                continue;
+            }
+            if k.needs_required {
+                let driver = loc.entry.subsection().unwrap_or_default();
+                if !required.iter().any(|(d, on)| d == driver && *on) {
+                    continue;
+                }
+            }
+            let Some(value) = loc.entry.value() else {
+                continue;
+            };
+            let pager = k.name == "core.pager" || k.name == "pager.*";
+            if pager
+                && (value.is_empty()
+                    || value == b"cat"
+                    || (k.name == "pager.*" && gitconfig::value::boolean(Some(value)).is_ok()))
+            {
+                continue;
+            }
+            let Some((program, shell)) = lint::command_program(value) else {
+                continue;
+            };
+            if command_found(program, &mut env) {
+                continue;
+            }
+            let effect = if shell { k.shell_effect } else { k.effect };
+            let key = String::from_utf8_lossy(loc.entry.key()).into_owned();
+            path_notes.push((
+                loc.path.to_vec(),
+                loc.entry.span().start,
+                format!(
+                    "MissingCommand: {key} runs {}, which is not installed (not on PATH): {effect}",
+                    String::from_utf8_lossy(program)
+                ),
+            ));
         }
     }
     let (mut shown, mut hidden, mut status) = (0usize, 0usize, 0u8);

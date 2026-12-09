@@ -1,0 +1,16 @@
+# git version 2.52.0: key, what runs it, control (ran|not-run), missing command, missing command with an argument, first message
+core.editor	commit -q -a	ran	dies	dies	
+sequence.editor	rebase -q -i HEAD~1	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
+core.pager	log -1 on a terminal	ran	dies	loses-output	error: cannot run no-such-command-xyz: No such file or directory
+pager.log	log -1 on a terminal	ran	dies	loses-output	error: cannot run no-such-command-xyz: No such file or directory
+credential.helper	credential fill	ran	warns	warns	git: 'credential-no-such-command-xyz' is not a git command. See 'git --help'.
+credential.helper	credential fill	ran	warns	warns	$W/bin/no-such-command-xyz get: 1: $W/bin/no-such-command-xyz: not found
+credential.helper	credential fill	ran	warns	warns	no-such-command-xyz get: 1: no-such-command-xyz: not found
+gpg.program	commit -q -S --allow-empty -m s	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
+diff.external	diff	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
+diff.x.textconv	diff	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
+filter.x.clean	add b.bin	ran	warns	warns	error: cannot run no-such-command-xyz: No such file or directory
+filter.x.clean	add b.bin (filter.x.required)	ran	dies	dies	error: cannot run no-such-command-xyz: No such file or directory
+filter.x.smudge	checkout HEAD -- b.bin (filter.x.required)	ran	dies	dies	fatal: b.bin: clean filter 'x' failed
+filter.lfs	add b.bin	-	dies	dies	fatal: the remote end hung up unexpectedly
+filter.lfs	checkout HEAD~0 -- b.bin	-	dies	dies	fatal: the remote end hung up unexpectedly
