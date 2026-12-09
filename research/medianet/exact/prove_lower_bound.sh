@@ -4,21 +4,30 @@
 # with drat-trim, and record CNF/proof hashes in a certificate file.
 #
 # usage: prove_lower_bound.sh N G OUTDIR [SOLVER_TIMEOUT_S]
+# env:   RESTRICT=FILE RDEPTH=d  restriction counting constraints (maj_cnf.py --restrict,
+#                                LEMMAS.md L5; FILE must hold proven THR lower bounds only)
+#        KISSAT_OPTS="--unsat"   extra solver options;  HLOW=h  stop after refuting h
 # needs: kissat and drat-trim (tools/build_solvers.sh), python3
 set -euo pipefail
 n="$1"; G="$2"; out="$3"; budget="${4:-86400}"
 here="$(cd "$(dirname "$0")" && pwd)"
 KISSAT="${KISSAT:-/tmp/kissat/build/kissat}"
 DRATTRIM="${DRATTRIM:-/tmp/drat-trim/drat-trim}"
+extra=()
+[ -n "${RESTRICT:-}" ] && extra=(--restrict "$RESTRICT" --rdepth "${RDEPTH:-1}")
+[ -n "${RESTRICT:-}" ] && [ -n "${STRUCTURAL:-}" ] && extra+=(--structural)
 mkdir -p "$out"
 cert="$out/MAJ${n}_lb${G}.cert"
 echo "# MAJ_$n lower bound $G: every h < $G refuted (exact synthesis, research/medianet/exact/maj_cnf.py)" > "$cert"
+if [ -n "${RESTRICT:-}" ]; then
+  echo "# maj_cnf.py options: ${extra[*]}; restriction table sha256 $(sha256sum "$RESTRICT" | cut -c1-16); kissat ${KISSAT_OPTS:-}" >> "$cert"
+fi
 echo "# columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim" >> "$cert"
-for ((h = G - 1; h >= 1; h--)); do
+for ((h = G - 1; h >= ${HLOW:-1}; h--)); do
   cnf="$out/maj${n}_g${h}.cnf"; prf="$out/maj${n}_g${h}.drat"
-  python3 "$here/maj_cnf.py" "$n" "$h" -o "$cnf" 2>/dev/null
+  python3 "$here/maj_cnf.py" "$n" "$h" "${extra[@]}" -o "$cnf" 2>/dev/null
   t0=$(date +%s.%N)
-  set +e; timeout "$budget" "$KISSAT" -q "$cnf" "$prf" > "$out/maj${n}_g${h}.log" 2>&1; rc=$?; set -e
+  set +e; timeout "$budget" "$KISSAT" -q ${KISSAT_OPTS:-} "$cnf" "$prf" > "$out/maj${n}_g${h}.log" 2>&1; rc=$?; set -e
   t1=$(date +%s.%N)
   if [ "$rc" -ne 20 ]; then
     echo "h=$h: solver exit $rc (10 = SAT, 20 = UNSAT, 124 = timeout)" >&2
@@ -28,6 +37,7 @@ for ((h = G - 1; h >= 1; h--)); do
   t2=$(date +%s.%N)
   printf '%s  UNSAT  %.2f  %.2f  %s  %s  %s\n' "$h" "$(echo "$t1-$t0" | bc)" "$(echo "$t2-$t1" | bc)" \
     "$(sha256sum "$cnf" | cut -c1-16)" "$(sha256sum "$prf" | cut -c1-16)" "$chk" | tee -a "$cert"
+  [ -n "${KEEP_PROOFS:-}" ] || rm -f "$prf"
   [ "$chk" = "s VERIFIED" ] || { echo "proof check failed for h=$h" >&2; exit 1; }
 done
-echo "MAJ_$n: all h < $G refuted and verified" | tee -a "$cert"
+if [ "${HLOW:-1}" -le 1 ]; then echo "MAJ_$n: all h < $G refuted and verified" | tee -a "$cert"; fi
