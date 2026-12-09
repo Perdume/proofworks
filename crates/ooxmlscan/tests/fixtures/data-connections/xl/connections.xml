@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<connections xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><connection id="1" name="학생DB" type="1" refreshedVersion="6"><dbPr connection="DSN=student;UID=ZQdc_admin;PWD=secret;SERVER=10.0.0.5" command="SELECT * FROM students"/></connection></connections>
