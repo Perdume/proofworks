@@ -11,7 +11,10 @@
 #               gitignore_whatif against `git ls-files -o -i --exclude-standard`
 #               on a copy with the edit written; ignorespec's recorded git
 #               answers, ecfg's EditorConfig-core corpus and codeowners'
-#               hmarr/codeowners corpus replayed through the tools on disk
+#               hmarr/codeowners corpus replayed through the tools on disk;
+#               date_format against datefmt's recorded runs of java.time,
+#               SimpleDateFormat, ICU4J, date-fns, glibc, CPython, Ruby and
+#               PHP (267,932 outputs, through `renders` and `other_dialects`)
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif writes nothing, the binary speaks MCP
@@ -22,14 +25,19 @@
 # own wasm32 gates).
 #
 # verify-full: the git oracles again on ten times as many trees and edits,
-# from a seed never recorded (the current hour unless ORACLE_SEED is given).
+# from a seed never recorded (the current hour unless ORACLE_SEED is given);
+# date_format against the eight date libraries run now on fresh patterns and
+# instants from the same seed (research/devfacts/datefmt/gen_live.py, then
+# research/datefmt/record.sh; needs java + javac 21, node + npm 22, python3
+# 3.13, ruby 3.3, php 8.3, gcc, curl, and network for the first ICU4J and
+# date-fns download).
 
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 ORACLE_SEED ?= $(shell date +%Y%m%d%H)
 
-.PHONY: verify verify-full hygiene tools test oracle-full
+.PHONY: verify verify-full hygiene tools test oracle-full datefmt-live
 
 verify: hygiene tools test
 
@@ -49,10 +57,20 @@ test:
 	$(CARGO) test -q --release -p devfacts -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(oracle|documented|protocol):.*' $(LOG)
 
-verify-full: verify oracle-full
+verify-full: verify oracle-full datefmt-live
 
 FULL_LOG := $(ROOT)/target/devfacts-oracle-full.log
 oracle-full:
 	DEVFACTS_ORACLE_SEED=$(ORACLE_SEED) DEVFACTS_ORACLE_REPOS=600 DEVFACTS_ORACLE_EDITS=2000 \
 	  $(CARGO) test -q --release -p devfacts --test gitignore_oracle -- --nocapture > $(FULL_LOG) 2>&1 || { tail -60 $(FULL_LOG); exit 1; }
 	@grep -oE 'oracle:.*' $(FULL_LOG)
+
+LIVE := $(abspath $(ROOT)/target/devfacts-datefmt-live)
+LIVE_LOG := $(ROOT)/target/devfacts-datefmt-live.log
+datefmt-live:
+	@for t in java javac node npm ruby php gcc curl; do command -v $$t >/dev/null || { echo "devfacts: datefmt-live needs $$t on PATH"; exit 1; }; done
+	rm -rf $(LIVE) && mkdir -p $(LIVE)
+	python3 -I $(ROOT)/research/devfacts/datefmt/gen_live.py --seed $(ORACLE_SEED) $(ROOT)/crates/datefmt/tests/data $(LIVE)
+	$(ROOT)/research/datefmt/record.sh $(LIVE) > $(LIVE_LOG) 2>&1 || { tail -30 $(LIVE_LOG); exit 1; }
+	DEVFACTS_DATEFMT_DATA=$(LIVE) $(CARGO) test -q --release -p devfacts --test date_format_corpus -- --nocapture >> $(LIVE_LOG) 2>&1 || { tail -60 $(LIVE_LOG); exit 1; }
+	@grep -oE '(datefmt record|oracle):.*' $(LIVE_LOG)

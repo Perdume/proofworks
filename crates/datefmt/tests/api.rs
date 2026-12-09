@@ -31,6 +31,9 @@ fn translate_cases() {
     ok("python", "date-fns", "%G-W%V-%u", "RRRR-'W'II-i", en);
     ok("ruby", "python", "%Y%m%d", "%Y%m%d", en);
     ok("c", "java", "%c", "EEE MMM ppd HH:mm:ss yyyy", en);
+    // Ruby prints microseconds as %6N (a width on %N is the digit count).
+    ok("python", "ruby", "%H:%M:%S.%f", "%H:%M:%S.%6N", en);
+    ok("ruby", "java", "%H:%M:%S.%6N", "HH:mm:ss.SSSSSS", en);
 
     // No equivalent: copied as a quoted literal and reported.
     let (p, verified, bad) = tr("python", "java", "%G-W%V-%u", en);
@@ -112,6 +115,9 @@ fn lint_cases() {
     clean(Java, "h:mm a", Medium);
     clean(Glibc, "%I:%M %p", Medium);
     clean(Ruby, "%s %-d", Low);
+    // Ruby's %3N / %6N is the fraction at that many digits, not a quirk.
+    clean(Ruby, "%Y-%m-%dT%H:%M:%S.%6N%:z", Low);
+    clean(Ruby, "%H:%M:%S.%3N", Low);
 
     // Findings are sorted by position and carry the token's byte range.
     let f = lint(Java, "yyyy-mm-DD");
@@ -129,6 +135,29 @@ fn tokens_cases() {
     assert!(tokens(Dialect::Java, "yyyy-MM-dd'T").is_err());
     assert!(tokens(Dialect::Java, "q{").is_err());
     assert!(tokens(Dialect::Glibc, "%Y %q").is_ok());
+    // Ruby raises on a cut-off `%` or flag, and prints a cut-off modifier.
+    assert!(tokens(Dialect::Ruby, "100%").is_err());
+    assert!(tokens(Dialect::Ruby, "%-").is_err());
+    for p in ["%E", "%3O", "%::"] {
+        let t = tokens(Dialect::Ruby, p).unwrap();
+        assert!(matches!(&t[0].kind, datefmt::TokenKind::Quirk { text, .. } if text == p), "{p}: {t:?}");
+    }
+    // A modifier before '%': glibc prints only that '%', Ruby copies the
+    // modifier through and starts the next conversion at the '%'.
+    let t = tokens(Dialect::Glibc, "%^O%_v").unwrap();
+    assert_eq!(t.iter().map(|t| t.text.as_str()).collect::<Vec<_>>(), ["%^O%", "_v"]);
+    assert!(matches!(&t[0].kind, datefmt::TokenKind::Quirk { text, .. } if text == "%"));
+    let t = tokens(Dialect::Ruby, "%^O%_v").unwrap();
+    assert_eq!(t.iter().map(|t| t.text.as_str()).collect::<Vec<_>>(), ["%^O", "%_v"]);
+    // Ruby: `%:` before '%' ends there, so `%:%1` ends in a cut-off `%1`.
+    assert!(tokens(Dialect::Ruby, "%:%1").is_err() && tokens(Dialect::Ruby, "%:%").is_err());
+    assert!(tokens(Dialect::Glibc, "%:%1").is_ok());
+    let at = Instant::new(599788800, 0); // 1989-01-03T00:00:00Z
+    assert_eq!(render(Dialect::Glibc, "%_t%^O%_v", at, &Zone::utc(), Locale::En).unwrap(), "\t%_v");
+    assert_eq!(render(Dialect::Ruby, "%_t%^O%_v", at, &Zone::utc(), Locale::En).unwrap(), "\t%^O 3-JAN-1989");
+    // Ruby %6N is a field, and renders the same as the token says.
+    let t = tokens(Dialect::Ruby, "%6N|%3N|%12N").unwrap();
+    assert!(t.iter().filter(|t| t.text != "|").all(|t| matches!(t.kind, datefmt::TokenKind::Field(datefmt::Spec::Fraction { .. }))), "{t:?}");
 }
 
 fn contexts(file: &str) -> Vec<(Instant, Zone)> {

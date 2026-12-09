@@ -25,6 +25,8 @@ jcs = { path = "../jcs", version = "=0.1.0" }
 ignorespec = { path = "../ignorespec", version = "=0.1.0" }
 codeowners = { path = "../codeowners", version = "=0.1.0" }
 ecfg = { path = "../ecfg", version = "=0.1.0" }
+# date format strings (src/tools/dates.rs)
+datefmt = { path = "../datefmt", version = "=0.1.0" }
 
 [[bin]]
 name = "devfacts"

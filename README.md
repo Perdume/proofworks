@@ -45,8 +45,10 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 [devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
-CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처를 알려 준다.
-각 도구는 실제 git과 엔진의 기록 사례로 대조 검증된다.
+CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
+날짜 형식 문자열(`yyyy-MM-dd`, `%Y-%m-%d`)이 Java·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP에서 실제로 찍는 값과
+함정(주 기준 연도 `YYYY`, 연중 일 `DD`, 다른 계열 문법)·같은 계열 라이브러리와의 차이·검증된 번역을 알려 준다.
+각 도구는 실제 git·날짜 라이브러리와 엔진의 기록 사례로 대조 검증된다.
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks devfacts
