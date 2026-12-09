@@ -1,0 +1,13 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case cls-single-range
+name: gf-cls-single-range
+on:
+  push:
+    branches: ["oracle/gha-filters-p/**"]
+    paths:
+      - "[a-c]"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

@@ -1,0 +1,13 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case q-astral
+name: gf-q-astral
+on:
+  push:
+    branches: ["oracle/gha-filters-p/**"]
+    paths:
+      - "x😀?"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

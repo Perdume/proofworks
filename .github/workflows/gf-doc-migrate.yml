@@ -1,0 +1,13 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case doc-migrate
+name: gf-doc-migrate
+on:
+  push:
+    branches: ["oracle/gha-filters-p/**"]
+    paths:
+      - "**/migrate-*.sql"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

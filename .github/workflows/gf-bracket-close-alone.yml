@@ -1,0 +1,13 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case bracket-close-alone
+name: gf-bracket-close-alone
+on:
+  push:
+    branches: ["oracle/gha-filters-p/**"]
+    paths:
+      - "]"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

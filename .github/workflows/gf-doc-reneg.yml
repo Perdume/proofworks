@@ -1,0 +1,15 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case doc-reneg
+name: gf-doc-reneg
+on:
+  push:
+    branches: ["oracle/gha-filters-p/**"]
+    paths:
+      - "*.md"
+      - "!README.md"
+      - "README*"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

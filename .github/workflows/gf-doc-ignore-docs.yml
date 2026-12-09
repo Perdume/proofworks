@@ -1,0 +1,13 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case doc-ignore-docs
+name: gf-doc-ignore-docs
+on:
+  push:
+    branches: ["oracle/gha-filters-p/f000", "oracle/gha-filters-p/f014", "oracle/gha-filters-p/f019", "oracle/gha-filters-p/f015", "oracle/gha-filters-p/m1", "oracle/gha-filters-p/m2", "oracle/gha-filters-p/m3"]
+    paths-ignore:
+      - "docs/**"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
