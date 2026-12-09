@@ -58,7 +58,7 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 ## devfacts: AI 에이전트용 MCP 서버
 
-[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
 CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
 robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
@@ -66,7 +66,8 @@ cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 
 npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값도 답한다.
 lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git 기준 판과 작업 트리, 두 판, 두 파일)을 패키지 관리자가 읽는 그대로 요약해 추가·제거·semver 단계별 업그레이드·직접 의존성과
 같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트 같은 변조 신호를 알려 준다(`lockfile_diff`, 엔진 [lockdiff](crates/lockdiff)).
-각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery와 엔진의 기록 사례로 대조 검증된다.
+교차 출처 `fetch()`를 Chrome이 CORS로 막는지(preflight 여부와 이유, 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더, JavaScript가 읽을 수 있는 헤더)도 판정한다(`cors_check`, 엔진 [corsguard](crates/corsguard)).
+각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery·Chromium과 엔진의 기록 사례로 대조 검증된다.
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks devfacts
