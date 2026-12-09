@@ -133,3 +133,31 @@ fn wrong_arithmetic_rejected() {
 step natural 1 L\nremove tE>2E\nsym B row 340282366920938463463374607431768211455\nsym E vec 340282366920938463463374607431768211455\nsym t mat 1 ; 1\nsym 2 mat 1 ; 0\nendstep\nqed\n";
     expect_fail(big, "overflow");
 }
+
+#[test]
+fn graph_claims_match() {
+    use srscert::graph::{prove, MapName};
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../research/collatz/srs/graph-claims.txt");
+    let text = std::fs::read_to_string(path).unwrap();
+    let (mut proved, mut open) = (0, 0);
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let t: Vec<&str> = line.split_whitespace().collect();
+        let map = MapName::parse(t[0]).unwrap();
+        let k: u32 = t[1].parse().unwrap();
+        let classes: Vec<u64> = t[2].split(',').map(|c| c.parse().unwrap()).collect();
+        let r = prove(map, k, &classes);
+        match (t[3], r) {
+            ("proved", Ok(p)) => {
+                proved += 1;
+                println!("graph: {} (small values checked below {})", p.statement, p.bound);
+            }
+            ("open", Err(_)) => open += 1,
+            (want, got) => panic!("{line}: expected {want}, got {:?}", got.map(|p| p.statement)),
+        }
+    }
+    println!("graph: {proved} claims proved, {open} open cases not decided, as expected");
+}

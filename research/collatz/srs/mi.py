@@ -15,8 +15,6 @@ N u {-inf}; monotone iff M_a[0][0] is finite; weak iff >= everywhere; strict iff
 (x >> y iff x > y or x = y = -inf). Start functionals need r[0] finite and the value is the
 first... see check_step_arctic for the exact arctic conditions used.
 """
-import itertools
-import threading
 
 from cnf import CNF
 
@@ -496,31 +494,37 @@ class Encoder:
         return out
 
 
-def solve_cnf(cnf, timeout, solver="cadical195"):
+def solve_cnf(cnf, solver="cadical195", negative=False, shuffle=None):
+    """Solve without a time limit (callers run this in a child process and kill it).
+    negative: initial phase false for every variable (MiniSat-style negative branching, which
+    Yolcu et al. found effective with sparse interpretations); shuffle: seed for a random
+    clause order (diversity across parallel runs)."""
     from pysat.solvers import Solver
-    s = Solver(name=solver, bootstrap_with=cnf.clauses)
-    timer = None
-    if timeout:
-        timer = threading.Timer(timeout, lambda: s.interrupt())
-        timer.start()
+    clauses = cnf.clauses
+    if shuffle is not None:
+        import random
+        clauses = list(clauses)
+        random.Random(shuffle).shuffle(clauses)
+    s = Solver(name=solver, bootstrap_with=clauses)
     try:
-        res = s.solve_limited(expect_interrupt=True)
+        if negative:
+            s.set_phases([-v for v in range(1, cnf.n + 1)])
+        res = s.solve()
         model = s.get_model() if res else None
     finally:
-        if timer:
-            timer.cancel()
         s.delete()
     return res, model
 
 
-def find_step(rules, starts, ends, d, b, kind, direction, timeout, removable=None, shape="full"):
-    """One relative-termination step; returns (interp, strict_rules) or None."""
+def find_step(rules, starts, ends, d, b, kind, direction, timeout=None, removable=None, shape="full",
+              solver="cadical195", negative=False, shuffle=None):
+    """One relative-termination step; returns (res, interp, strict_rules, size)."""
     o_rules = orient(rules, direction)
     o_starts, o_ends = (starts, ends) if direction == "L" else (ends, starts)
     o_rem = None if removable is None else orient(removable, direction)
     enc = Encoder(o_rules, o_starts, o_ends, d, b, kind, shape)
     enc.build(o_rem)
-    res, model = solve_cnf(enc.c, timeout)
+    res, model = solve_cnf(enc.c, solver, negative, shuffle)
     if not res:
         return res, None, None, (enc.c.n, len(enc.c.clauses))
     interp = enc.decode(model)

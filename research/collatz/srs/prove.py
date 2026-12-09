@@ -52,26 +52,29 @@ def step_lines(kind, d, direction, strict, interp, starts, ends):
     return lines
 
 
-def _worker(q, idx, rules, starts, ends, d, b, kind, direction):
+def _worker(q, idx, rules, starts, ends, d, b, kind, direction, variant):
     try:
-        res, interp, strict, size = find_step(rules, starts, ends, d, b, kind, direction, None)
+        solver, negative, shuffle = variant
+        res, interp, strict, size = find_step(rules, starts, ends, d, b, kind, direction,
+                                              solver=solver, negative=negative, shuffle=shuffle)
         q.put((idx, res, interp, strict, size))
     except Exception as e:  # report, never hang the portfolio
         q.put((idx, "error: %r" % (e,), None, None, None))
 
 
-def portfolio_step(remaining, starts, ends, configs, timeout, jobs, deadline):
-    """Run configs in parallel (jobs at a time); return the first SAT result or None."""
+def portfolio_step(remaining, starts, ends, configs, timeout, jobs, deadline, unsat=None):
+    """Run configs in parallel (jobs at a time); return the first SAT result or None.
+    Configs that finish UNSAT are added to `unsat` (a set of indices) so later rounds skip them."""
     import multiprocessing as mp
     ctx = mp.get_context("fork")
     q = ctx.Queue()
-    pending = list(enumerate(configs))
+    pending = [(i, c) for i, c in enumerate(configs) if unsat is None or i not in unsat]
     running = {}
     result = None
     while (pending or running) and result is None:
         while pending and len(running) < jobs:
-            idx, (kind, d, b, direction) = pending.pop(0)
-            p = ctx.Process(target=_worker, args=(q, idx, remaining, starts, ends, d, b, kind, direction))
+            idx, (kind, d, b, direction, variant) = pending.pop(0)
+            p = ctx.Process(target=_worker, args=(q, idx, remaining, starts, ends, d, b, kind, direction, variant))
             p.start()
             running[idx] = (p, time.time())
         try:
@@ -80,6 +83,8 @@ def portfolio_step(remaining, starts, ends, configs, timeout, jobs, deadline):
             p.join()
             if res is True:
                 result = (configs[idx], interp, strict, size)
+            elif res is False and unsat is not None:
+                unsat.add(idx)
             elif isinstance(res, str):
                 print("  worker", configs[idx], res)
         except Exception:
@@ -98,20 +103,31 @@ def portfolio_step(remaining, starts, ends, configs, timeout, jobs, deadline):
     return result
 
 
-def prove(rules, starts, ends, schedule, timeout, budget, log=print, directions=("L", "R"), jobs=4):
+VARIANTS = [("cadical195", True, None), ("cadical195", False, None), ("kissat404", False, 1)]
+
+
+def prove(rules, starts, ends, schedule, timeout, budget, log=print, directions=("L", "R"), jobs=4,
+          variants=VARIANTS):
     remaining = list(rules)
     steps = []
     t0 = time.time()
     deadline = t0 + budget if budget else None
-    configs = [(k, d, b, dr) for k, d, b in schedule for dr in directions]
+    configs = [(k, d, b, dr, v) for k, d, b in schedule for dr in directions for v in variants]
     while remaining:
         t1 = time.time()
-        r = portfolio_step(remaining, starts, ends, configs, timeout, jobs, deadline)
+        # iterative deepening over the per-run time limit: quick SAT instances are found
+        # first; runs that ended UNSAT are not repeated within this step
+        unsat = set()
+        r = None
+        for tl in sorted({min(timeout, x) for x in (15, 90, 600, timeout)}):
+            r = portfolio_step(remaining, starts, ends, configs, tl, jobs, deadline, unsat)
+            if r is not None or (deadline and time.time() > deadline):
+                break
         if r is None:
             return None, steps, remaining
-        (kind, d, b, direction), interp, strict, size = r
-        log("  step %d: %s d=%d b=%d %s removes %s (%.1fs, %d vars, %d clauses)" % (
-            len(steps) + 1, kind, d, b, direction,
+        (kind, d, b, direction, variant), interp, strict, size = r
+        log("  step %d: %s d=%d b=%d %s [%s%s] removes %s (%.1fs, %d vars, %d clauses)" % (
+            len(steps) + 1, kind, d, b, direction, variant[0], "-neg" if variant[1] else "",
             " ".join(S.rule_str(x) for x in strict), time.time() - t1, size[0], size[1]))
         steps.append((kind, d, direction, strict, interp))
         remaining = [x for x in remaining if x not in strict]

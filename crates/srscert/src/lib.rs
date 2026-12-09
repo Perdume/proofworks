@@ -38,6 +38,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 pub mod collatz;
+pub mod graph;
 
 /// A rewriting rule `lhs -> rhs` over single-byte symbols.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

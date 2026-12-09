@@ -38,7 +38,7 @@ LOG := $(ROOT)/target/srscert-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p srscert -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(certs: [0-9]+ certificates verified|documented:.*)' $(LOG)
+	@grep -oE '(certs: [0-9]+ certificates verified|documented:.*|graph: [0-9]+ claims.*)' $(LOG)
 	@grep -c '^rejects:' $(LOG) | sed 's/^/srscert: broken certificates rejected: /'
 
 CHECKLOG := $(ROOT)/target/srscert-check.log

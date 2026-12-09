@@ -26,6 +26,39 @@ fn main() -> ExitCode {
             }
             if bad == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
+        Some("graph") if args.len() > 3 => {
+            // srscert graph MAP K CLASS[,CLASS...]   e.g. srscert graph C 4 6
+            let map = match srscert::graph::MapName::parse(&args[1]) {
+                Some(m) => m,
+                None => {
+                    eprintln!("map must be C, T or S");
+                    return ExitCode::from(2);
+                }
+            };
+            let k: u32 = args[2].parse().unwrap_or(0);
+            let classes: Result<Vec<u64>, _> = args[3].split(',').map(|t| t.parse::<u64>()).collect();
+            let classes = match classes {
+                Ok(c) => c,
+                Err(_) => {
+                    eprintln!("bad class list");
+                    return ExitCode::from(2);
+                }
+            };
+            match srscert::graph::prove(map, k, &classes) {
+                Ok(p) => {
+                    println!("PROVED {}", p.statement);
+                    for s in &p.sccs {
+                        println!("  scc {:?}: {} (N1 = {})", s.vertices, s.kind, s.n1);
+                    }
+                    println!("  every n < {} checked to reach 1", p.bound);
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    println!("NOT DECIDED {}: {}", args[1..].join(" "), e);
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some("system") if args.len() > 1 => {
             let claim = args[1..].join(" ");
             let mut cert = srscert::Certificate::default();
@@ -61,7 +94,7 @@ fn main() -> ExitCode {
             }
         }
         _ => {
-            eprintln!("usage: srscert check FILE... | srscert system T|S|avoid K KIND");
+            eprintln!("usage: srscert check FILE... | srscert graph C|T|S K CLASSES | srscert system T|S|avoid K KIND");
             ExitCode::from(2)
         }
     }
