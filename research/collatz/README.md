@@ -7,6 +7,7 @@
 - 결과 요약과 표: [RESULTS.md](RESULTS.md)
 - 증명 시도와 레드팀(왜 막혔는가): [ATTEMPTS.md](ATTEMPTS.md)
 - 검사기 크레이트: [crates/srscert](../../crates/srscert) (외부 의존성 0, `no_std`, wasm32)
+- Lean 4 증명: [lean/Srscert/Mod16.lean](../../lean/Srscert/Mod16.lean) (6, 12 mod 16 정리)
 
 ## 한 줄 결론
 
@@ -19,11 +20,12 @@
    미해결 문제는 전부 **팽창 사이클을 품은 분기형 강연결성분**이라는 같은 구조를 가진다.
 3. **새로 증명한 명제(작지만 새것):** 모든 비수렴 콜라츠 궤적은 `6 (mod 16)`, `12 (mod 16)`인 원소를
    무한히 자주 지나고, `{7, 9} (mod 16)`, `{2, 3} (mod 16)` 등 mod 16 최소 쌍 15개, mod 8 쌍 `{0, 1}`,
-   mod 32 최소 쌍 15개에 대해서도 마찬가지다(6과 12 mod 16은 SAT 증명서로도 따로 확인 중). S 맵에서는
+   mod 32 최소 쌍 15개에 대해서도 마찬가지다. `6`과 `12 (mod 16)`은 **Lean 4로 기계 검증**했고
+   (`lean/Srscert/Mod16.lean`, Mathlib 없음), `6 (mod 16)`은 SAT 증명서로도 따로 확인했다. S 맵에서는
    Prop. 4.6의 `3 (mod 4)`를 `3 (mod 8)`로 강화했다. 반대로 mod 32 이상에서는 단일 잔여류 하나로 되는
    명제가 이 방법으로는 하나도 없다(전부 Collatz형).
-4. **미해결 문제 공략은 실패했다.** $500 추측 4.11–4.14와 S1·S2에 대해 SAT 탐색을 돌렸지만 증명을 찾지
-   못했다. 왜 이 방법이 막히는지(음수 2진 사이클 장벽, 잔여류 리아푸노프 함수 불가능성)를
+4. **미해결 문제는 풀지 못했다.** $500 추측 4.11–4.14와 S1·S2는 그래프 증명기로 판정 불가이고, 장시간 SAT
+   탐색 기록은 [RESULTS.md](RESULTS.md) 5절에 있다. 왜 이 방법이 막히는지(음수 2진 사이클 장벽, 잔여류 리아푸노프 함수 불가능성)를
    [ATTEMPTS.md](ATTEMPTS.md)에 정리했다.
 
 ## 문헌 지형 (2026-12 기준, 시도 전에 확인한 것)
@@ -53,6 +55,7 @@ m-사이클 방향은 이미 비심사 주장이 136까지 쌓여 있어 여기�
 | `srs/fuzz_diff.py` | 증명서 변이 → Rust·Python 판정 비교 |
 | `srs/graph.py` | 잔여류 전이 그래프 분류기(빠른 탐색용, 부동소수점) |
 | `srs/minimal_sets.py` | 그래프 논증으로 증명되는 최소 잔여류 집합 열거 |
+| `srs/lean_weights.py` | Lean 증명(12 mod 16)에 쓰는 정수 가중치 퍼텐셜 계산 |
 | `srs/mixed_graph.py` | 법 `2^k·3^j`로 세분해도 추측 4.14의 분기 구조가 그대로임을 확인(음성 결과) |
 | `srs/graph-claims.txt` | Rust 정확 증명기(`srscert graph`)의 회귀 목록: 증명 45건, 미판정 53건 |
 | `srs/certs/*.cert` | 종료성 증명서 |
@@ -70,4 +73,5 @@ python3 research/collatz/srs/prove.py T-minus "f0>0f"   # 표 1의 한 줄을 �
 python3 research/collatz/srs/prove.py avoid 3 2         # 2 (mod 8) 정리의 SAT 증명서
 python3 research/collatz/srs/minimal_sets.py 4 2        # mod 16 최소 증명 가능 집합
 make verify.srscert                                     # 게이트
+make lean                                               # Lean 4 증명 (elan 필요, lean/README.md)
 ```

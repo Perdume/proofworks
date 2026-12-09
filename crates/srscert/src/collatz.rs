@@ -56,7 +56,10 @@ pub fn affine(s: &[u8]) -> Result<(i128, i128), String> {
             _ => return Err(format!("unknown symbol {:?}", ch as char)),
         };
         a = a.checked_mul(m).ok_or("overflow")?;
-        b = b.checked_mul(m).and_then(|x| x.checked_add(c)).ok_or("overflow")?;
+        b = b
+            .checked_mul(m)
+            .and_then(|x| x.checked_add(c))
+            .ok_or("overflow")?;
     }
     Ok((a, b))
 }
@@ -73,23 +76,73 @@ pub struct Branch {
 
 /// Collatz C: n/2 or 3n+1.
 pub fn c_branch(res: i128, modulus: i128) -> Branch {
-    if res % 2 == 0 { Branch { modulus, res, p: 1, q: 0, s: 2 } } else { Branch { modulus, res, p: 3, q: 1, s: 1 } }
+    if res % 2 == 0 {
+        Branch {
+            modulus,
+            res,
+            p: 1,
+            q: 0,
+            s: 2,
+        }
+    } else {
+        Branch {
+            modulus,
+            res,
+            p: 3,
+            q: 1,
+            s: 1,
+        }
+    }
 }
 
 /// Collatz T: n/2 or (3n+1)/2.
 pub fn t_branch(res: i128, modulus: i128) -> Branch {
-    if res % 2 == 0 { Branch { modulus, res, p: 1, q: 0, s: 2 } } else { Branch { modulus, res, p: 3, q: 1, s: 2 } }
+    if res % 2 == 0 {
+        Branch {
+            modulus,
+            res,
+            p: 1,
+            q: 0,
+            s: 2,
+        }
+    } else {
+        Branch {
+            modulus,
+            res,
+            p: 3,
+            q: 1,
+            s: 2,
+        }
+    }
 }
 
 /// The map S on odd numbers (Section 4.4): (3n+1)/2 on 3 mod 4, (3n+1)/4 on 1 mod 8,
 /// (n-1)/4 on 5 mod 8.
 pub fn s_branch(res: i128, modulus: i128) -> Branch {
     if res % 4 == 3 {
-        Branch { modulus, res, p: 3, q: 1, s: 2 }
+        Branch {
+            modulus,
+            res,
+            p: 3,
+            q: 1,
+            s: 2,
+        }
     } else if res % 8 == 1 {
-        Branch { modulus, res, p: 3, q: 1, s: 4 }
+        Branch {
+            modulus,
+            res,
+            p: 3,
+            q: 1,
+            s: 4,
+        }
     } else {
-        Branch { modulus, res, p: 1, q: -1, s: 4 }
+        Branch {
+            modulus,
+            res,
+            p: 1,
+            q: -1,
+            s: 4,
+        }
     }
 }
 
@@ -109,7 +162,10 @@ pub fn applies_branch(rule: &Rule, br: &Branch) -> Result<bool, String> {
 }
 
 fn bits(n: i128, k: u32) -> String {
-    (0..k).rev().map(|i| if (n >> i) & 1 == 1 { 't' } else { 'f' }).collect()
+    (0..k)
+        .rev()
+        .map(|i| if (n >> i) & 1 == 1 { 't' } else { 'f' })
+        .collect()
 }
 
 /// Word w with affine(w)(x) = a x + c, for a = 2^j or 3·2^j and 0 <= c < a.
@@ -156,7 +212,11 @@ pub fn dynamic_rule(br: &Branch, k: u32, end: u8) -> Result<Rule, String> {
     }
     let (a, c) = (num_a / br.s, num_c / br.s);
     let rhs = if end == b'E' {
-        let mut r = if a > 1 || c != 0 { tail(c, a)? } else { String::new() };
+        let mut r = if a > 1 || c != 0 {
+            tail(c, a)?
+        } else {
+            String::new()
+        };
         r.push('E');
         r
     } else {
@@ -169,7 +229,10 @@ pub fn dynamic_rule(br: &Branch, k: u32, end: u8) -> Result<Rule, String> {
     };
     let rule = Rule::new(&lhs, &rhs);
     if !applies_branch(&rule, br)? {
-        return Err(format!("generated rule {} does not apply its branch", rule.text()));
+        return Err(format!(
+            "generated rule {} does not apply its branch",
+            rule.text()
+        ));
     }
     Ok(rule)
 }
@@ -180,7 +243,10 @@ fn aux_rules() -> Vec<Rule> {
 
 /// System T (11 rules) of the paper.
 pub fn system_t() -> Result<Vec<Rule>, String> {
-    let mut v = alloc::vec![dynamic_rule(&t_branch(0, 2), 1, b'E')?, dynamic_rule(&t_branch(1, 2), 1, b'E')?];
+    let mut v = alloc::vec![
+        dynamic_rule(&t_branch(0, 2), 1, b'E')?,
+        dynamic_rule(&t_branch(1, 2), 1, b'E')?
+    ];
     v.extend(aux_rules());
     Ok(v)
 }
@@ -249,8 +315,16 @@ fn same_rule_set(cert: &Certificate, expected: &[Rule]) -> Result<(), String> {
         return Err("duplicate rule in certificate".to_string());
     }
     if a != b {
-        let extra: Vec<String> = a.iter().filter(|r| !b.contains(r)).map(Rule::text).collect();
-        let missing: Vec<String> = b.iter().filter(|r| !a.contains(r)).map(Rule::text).collect();
+        let extra: Vec<String> = a
+            .iter()
+            .filter(|r| !b.contains(r))
+            .map(Rule::text)
+            .collect();
+        let missing: Vec<String> = b
+            .iter()
+            .filter(|r| !a.contains(r))
+            .map(Rule::text)
+            .collect();
         return Err(format!(
             "certificate rules differ from the claimed system (extra: [{}], missing: [{}])",
             extra.join(" "),
@@ -294,7 +368,11 @@ pub fn check_claim(claim: &str, cert: &Certificate) -> Result<String, String> {
             let tok = it.next().ok_or("claim needs a rule")?;
             let (l, r) = tok.split_once('>').ok_or("bad rule in claim")?;
             let left_out = Rule::new(l, r);
-            let (full, end) = if what == "T-minus" { (system_t()?, "E") } else { (system_s()?, "D") };
+            let (full, end) = if what == "T-minus" {
+                (system_t()?, "E")
+            } else {
+                (system_s()?, "D")
+            };
             if !full.contains(&left_out) {
                 return Err(format!("{} is not a rule of the system", left_out.text()));
             }
@@ -308,7 +386,10 @@ pub fn check_claim(claim: &str, cert: &Certificate) -> Result<String, String> {
                 alloc::vec![s_branch(1, 8), s_branch(5, 8), s_branch(3, 4)]
             };
             for rule in &cert.rules {
-                let ok = is_aux_correct(rule)? || branches.iter().any(|b| applies_branch(rule, b).unwrap_or(false));
+                let ok = is_aux_correct(rule)?
+                    || branches
+                        .iter()
+                        .any(|b| applies_branch(rule, b).unwrap_or(false));
                 if !ok {
                     return Err(format!("rule {} is arithmetically wrong", rule.text()));
                 }
@@ -321,9 +402,15 @@ pub fn check_claim(claim: &str, cert: &Certificate) -> Result<String, String> {
             );
             if what == "S-minus" {
                 let note = match tok {
-                    "ffD>0D" => " Equivalently: every nonconvergent S-trajectory contains some n = 1 (mod 8) (Prop. 4.5.1; open in the paper).",
-                    "tfD>D" => " Equivalently: every nonconvergent S-trajectory contains some n = 5 (mod 8) (Prop. 4.5.2; open in the paper).",
-                    "tD>2D" => " Equivalently: every nonconvergent S-trajectory contains some n = 3 (mod 4) (Prop. 4.6).",
+                    "ffD>0D" => {
+                        " Equivalently: every nonconvergent S-trajectory contains some n = 1 (mod 8) (Prop. 4.5.1; open in the paper)."
+                    }
+                    "tfD>D" => {
+                        " Equivalently: every nonconvergent S-trajectory contains some n = 5 (mod 8) (Prop. 4.5.2; open in the paper)."
+                    }
+                    "tD>2D" => {
+                        " Equivalently: every nonconvergent S-trajectory contains some n = 3 (mod 4) (Prop. 4.6)."
+                    }
                     _ => "",
                 };
                 s.push_str(note);
@@ -331,7 +418,10 @@ pub fn check_claim(claim: &str, cert: &Certificate) -> Result<String, String> {
             Ok(s)
         }
         "avoid" => {
-            let k: u32 = it.next().and_then(|t| t.parse().ok()).ok_or("avoid needs K")?;
+            let k: u32 = it
+                .next()
+                .and_then(|t| t.parse().ok())
+                .ok_or("avoid needs K")?;
             if !(1..=12).contains(&k) {
                 return Err("K must be 1..=12".to_string());
             }
@@ -377,7 +467,9 @@ pub fn check_claim(claim: &str, cert: &Certificate) -> Result<String, String> {
             // avoided there is a rule whose left side is exactly that class's k bits + E and
             // which applies the map's branch.
             for rule in &cert.rules {
-                let dynamic_ok = split.iter().any(|(_, _, b)| applies_branch(rule, b).unwrap_or(false));
+                let dynamic_ok = split
+                    .iter()
+                    .any(|(_, _, b)| applies_branch(rule, b).unwrap_or(false));
                 if !(is_aux_correct(rule)? || dynamic_ok) {
                     return Err(format!("rule {} is arithmetically wrong", rule.text()));
                 }

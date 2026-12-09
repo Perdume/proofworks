@@ -49,7 +49,10 @@ pub struct Rule {
 
 impl Rule {
     pub fn new(l: &str, r: &str) -> Rule {
-        Rule { lhs: l.as_bytes().to_vec(), rhs: r.as_bytes().to_vec() }
+        Rule {
+            lhs: l.as_bytes().to_vec(),
+            rhs: r.as_bytes().to_vec(),
+        }
     }
     /// `lhs>rhs`, the certificate spelling.
     pub fn text(&self) -> String {
@@ -182,8 +185,15 @@ pub fn parse(text: &str) -> Result<Certificate, String> {
                             if rest.len() != d {
                                 return err(ln, "vector length differs from the dimension");
                             }
-                            let v = rest.iter().map(|t| parse_val(t, ln)).collect::<Result<Vec<_>, _>>()?;
-                            if role == "row" { Sym::Row(v) } else { Sym::Vec(v) }
+                            let v = rest
+                                .iter()
+                                .map(|t| parse_val(t, ln))
+                                .collect::<Result<Vec<_>, _>>()?;
+                            if role == "row" {
+                                Sym::Row(v)
+                            } else {
+                                Sym::Vec(v)
+                            }
                         }
                         "mat" => {
                             let joined = rest.join(" ");
@@ -197,13 +207,19 @@ pub fn parse(text: &str) -> Result<Certificate, String> {
                             }
                             let mut mm = Vec::new();
                             for r in rows {
-                                let vals = r.split_whitespace().map(|t| parse_val(t, ln)).collect::<Result<Vec<_>, _>>()?;
+                                let vals = r
+                                    .split_whitespace()
+                                    .map(|t| parse_val(t, ln))
+                                    .collect::<Result<Vec<_>, _>>()?;
                                 if vals.len() != d {
                                     return err(ln, "matrix row length differs from the dimension");
                                 }
                                 mm.push(vals);
                             }
-                            let vv = v.split_whitespace().map(|t| parse_val(t, ln)).collect::<Result<Vec<_>, _>>()?;
+                            let vv = v
+                                .split_whitespace()
+                                .map(|t| parse_val(t, ln))
+                                .collect::<Result<Vec<_>, _>>()?;
                             if vv.len() != d {
                                 return err(ln, "vector length differs from the dimension");
                             }
@@ -254,7 +270,13 @@ pub fn parse(text: &str) -> Result<Certificate, String> {
                     Some("R") => Dir::R,
                     _ => return err(ln, "direction must be L or R"),
                 };
-                cur = Some(Step { kind, dim, dir, remove: Vec::new(), syms: Vec::new() });
+                cur = Some(Step {
+                    kind,
+                    dim,
+                    dir,
+                    remove: Vec::new(),
+                    syms: Vec::new(),
+                });
             }
             "qed" => done = true,
             _ => return err(ln, &format!("unknown keyword {:?}", kw)),
@@ -291,7 +313,11 @@ impl Sr {
     }
     fn add(self, a: Val, b: Val) -> Result<Val, String> {
         match self.0 {
-            Kind::Natural => a.unwrap().checked_add(b.unwrap()).map(Some).ok_or_else(|| "overflow".to_string()),
+            Kind::Natural => a
+                .unwrap()
+                .checked_add(b.unwrap())
+                .map(Some)
+                .ok_or_else(|| "overflow".to_string()),
             Kind::Arctic => Ok(match (a, b) {
                 (None, x) | (x, None) => x,
                 (Some(x), Some(y)) => Some(x.max(y)),
@@ -300,9 +326,16 @@ impl Sr {
     }
     fn mul(self, a: Val, b: Val) -> Result<Val, String> {
         match self.0 {
-            Kind::Natural => a.unwrap().checked_mul(b.unwrap()).map(Some).ok_or_else(|| "overflow".to_string()),
+            Kind::Natural => a
+                .unwrap()
+                .checked_mul(b.unwrap())
+                .map(Some)
+                .ok_or_else(|| "overflow".to_string()),
             Kind::Arctic => match (a, b) {
-                (Some(x), Some(y)) => x.checked_add(y).map(Some).ok_or_else(|| "overflow".to_string()),
+                (Some(x), Some(y)) => x
+                    .checked_add(y)
+                    .map(Some)
+                    .ok_or_else(|| "overflow".to_string()),
                 _ => Ok(None),
             },
         }
@@ -392,16 +425,31 @@ impl View<'_> {
         let he = !s.is_empty() && self.ends.contains(&s[s.len() - 1]) && !(hs && s.len() == 1);
         let lo = if hs { 1 } else { 0 };
         let hi = if he { s.len() - 1 } else { s.len() };
-        let mut m: Mat = (0..d).map(|i| (0..d).map(|j| if i == j { sr.one() } else { sr.zero() }).collect()).collect();
+        let mut m: Mat = (0..d)
+            .map(|i| {
+                (0..d)
+                    .map(|j| if i == j { sr.one() } else { sr.zero() })
+                    .collect()
+            })
+            .collect();
         let mut v: Vec<Val> = vec![sr.zero(); d];
         for &ch in s[lo..hi].iter().rev() {
             match self.get(ch)? {
                 Sym::Mat(ma, va) => {
                     m = matmul(sr, ma, &m)?;
                     let mv = matvec(sr, ma, &v)?;
-                    v = mv.iter().zip(va).map(|(a, b)| sr.add(*a, *b)).collect::<Result<_, _>>()?;
+                    v = mv
+                        .iter()
+                        .zip(va)
+                        .map(|(a, b)| sr.add(*a, *b))
+                        .collect::<Result<_, _>>()?;
                 }
-                _ => return Err(format!("symbol {:?} must be a matrix (interior position)", ch as char)),
+                _ => {
+                    return Err(format!(
+                        "symbol {:?} must be a matrix (interior position)",
+                        ch as char
+                    ));
+                }
             }
         }
         if he {
@@ -410,17 +458,30 @@ impl View<'_> {
                 _ => return Err("end-role symbol must be a vec".to_string()),
             };
             let mv = matvec(sr, &m, e)?;
-            let vec: Vec<Val> = mv.iter().zip(&v).map(|(a, b)| sr.add(*a, *b)).collect::<Result<_, _>>()?;
+            let vec: Vec<Val> = mv
+                .iter()
+                .zip(&v)
+                .map(|(a, b)| sr.add(*a, *b))
+                .collect::<Result<_, _>>()?;
             if !hs {
-                return Ok(Side { entries: vec, key: 0 });
+                return Ok(Side {
+                    entries: vec,
+                    key: 0,
+                });
             }
             let r = self.row(s[0])?;
-            return Ok(Side { entries: vec![dot(sr, r, &vec)?], key: 0 });
+            return Ok(Side {
+                entries: vec![dot(sr, r, &vec)?],
+                key: 0,
+            });
         }
         if !hs {
             let mut entries: Vec<Val> = m.into_iter().flatten().collect();
             entries.extend_from_slice(&v);
-            return Ok(Side { entries, key: d * d });
+            return Ok(Side {
+                entries,
+                key: d * d,
+            });
         }
         let r = self.row(s[0])?;
         let mut entries = Vec::with_capacity(d + 1);
@@ -456,12 +517,30 @@ fn check_rule_shape(r: &Rule, starts: &[u8], ends: &[u8]) -> Result<(), String> 
         }
     }
     if r.lhs.is_empty() || r.rhs.is_empty() {
-        return Err(format!("rule {}: empty side (sides keep their markers, so never empty)", r.text()));
+        return Err(format!(
+            "rule {}: empty side (sides keep their markers, so never empty)",
+            r.text()
+        ));
     }
-    let first = |s: &Vec<u8>| if starts.contains(&s[0]) { Some(s[0]) } else { None };
-    let last = |s: &Vec<u8>| if ends.contains(&s[s.len() - 1]) { Some(s[s.len() - 1]) } else { None };
+    let first = |s: &Vec<u8>| {
+        if starts.contains(&s[0]) {
+            Some(s[0])
+        } else {
+            None
+        }
+    };
+    let last = |s: &Vec<u8>| {
+        if ends.contains(&s[s.len() - 1]) {
+            Some(s[s.len() - 1])
+        } else {
+            None
+        }
+    };
     if first(&r.lhs) != first(&r.rhs) || last(&r.lhs) != last(&r.rhs) {
-        return Err(format!("rule {}: both sides must carry the same markers", r.text()));
+        return Err(format!(
+            "rule {}: both sides must carry the same markers",
+            r.text()
+        ));
     }
     if starts.iter().any(|s| ends.contains(s)) {
         return Err("a symbol cannot be both start and end marker".to_string());
@@ -469,7 +548,13 @@ fn check_rule_shape(r: &Rule, starts: &[u8], ends: &[u8]) -> Result<(), String> 
     Ok(())
 }
 
-fn check_monotone(kind: Kind, syms: &[(u8, Sym)], starts: &[u8], ends: &[u8], d: usize) -> Result<(), String> {
+fn check_monotone(
+    kind: Kind,
+    syms: &[(u8, Sym)],
+    starts: &[u8],
+    ends: &[u8],
+    d: usize,
+) -> Result<(), String> {
     for (ch, s) in syms {
         let c = *ch as char;
         match s {
@@ -494,7 +579,10 @@ fn check_monotone(kind: Kind, syms: &[(u8, Sym)], starts: &[u8], ends: &[u8], d:
                     Kind::Arctic => e[0].is_some(),
                 };
                 if !ok {
-                    return Err(format!("{:?}: end vector has -inf where a finite value is needed", c));
+                    return Err(format!(
+                        "{:?}: end vector has -inf where a finite value is needed",
+                        c
+                    ));
                 }
             }
             Sym::Mat(m, v) => {
@@ -503,7 +591,9 @@ fn check_monotone(kind: Kind, syms: &[(u8, Sym)], starts: &[u8], ends: &[u8], d:
                 }
                 let ok = match kind {
                     Kind::Natural => {
-                        m.iter().flatten().all(|x| x.is_some()) && v.iter().all(|x| x.is_some()) && m[0][0].unwrap() >= 1
+                        m.iter().flatten().all(|x| x.is_some())
+                            && v.iter().all(|x| x.is_some())
+                            && m[0][0].unwrap() >= 1
                     }
                     Kind::Arctic => m[0][0].is_some() && v.iter().all(|x| x.is_none()),
                 };
@@ -539,29 +629,49 @@ pub fn check_termination(cert: &Certificate) -> Result<(), String> {
         }
         let (starts, ends, rules): (&[u8], &[u8], Vec<Rule>) = match step.dir {
             Dir::L => (&cert.starts, &cert.ends, remaining.clone()),
-            Dir::R => (&cert.ends, &cert.starts, remaining.iter().map(Rule::reversed).collect()),
+            Dir::R => (
+                &cert.ends,
+                &cert.starts,
+                remaining.iter().map(Rule::reversed).collect(),
+            ),
         };
         check_monotone(step.kind, &step.syms, starts, ends, step.dim).map_err(tag)?;
         for (_, s) in &step.syms {
             let ok = match s {
                 Sym::Row(v) | Sym::Vec(v) => v.len() == step.dim,
-                Sym::Mat(m, v) => m.len() == step.dim && m.iter().all(|r| r.len() == step.dim) && v.len() == step.dim,
+                Sym::Mat(m, v) => {
+                    m.len() == step.dim
+                        && m.iter().all(|r| r.len() == step.dim)
+                        && v.len() == step.dim
+                }
             };
             if !ok {
                 return Err(tag("dimension mismatch".to_string()));
             }
         }
-        let view = View { sr: Sr(step.kind), d: step.dim, starts, ends, syms: &step.syms };
+        let view = View {
+            sr: Sr(step.kind),
+            d: step.dim,
+            starts,
+            ends,
+            syms: &step.syms,
+        };
         let mut strict = Vec::new();
         for (orig, r) in remaining.iter().zip(&rules) {
             let l = view.side(&r.lhs).map_err(tag)?;
             let rr = view.side(&r.rhs).map_err(tag)?;
             if l.entries.len() != rr.entries.len() || l.key != rr.key {
-                return Err(tag(format!("rule {}: sides have different shapes", orig.text())));
+                return Err(tag(format!(
+                    "rule {}: sides have different shapes",
+                    orig.text()
+                )));
             }
             let weak = l.entries.iter().zip(&rr.entries).all(|(a, b)| ge(*a, *b));
             if !weak {
-                return Err(tag(format!("rule {} is not weakly decreasing", orig.text())));
+                return Err(tag(format!(
+                    "rule {} is not weakly decreasing",
+                    orig.text()
+                )));
             }
             let s = match step.kind {
                 Kind::Natural => l.entries[l.key].unwrap() > rr.entries[rr.key].unwrap(),
@@ -573,7 +683,10 @@ pub fn check_termination(cert: &Certificate) -> Result<(), String> {
         }
         for r in &step.remove {
             if !remaining.contains(r) {
-                return Err(tag(format!("removes {} which is not a remaining rule", r.text())));
+                return Err(tag(format!(
+                    "removes {} which is not a remaining rule",
+                    r.text()
+                )));
             }
             if !strict.contains(r) {
                 return Err(tag(format!("rule {} is not strictly decreasing", r.text())));
@@ -583,7 +696,10 @@ pub fn check_termination(cert: &Certificate) -> Result<(), String> {
     }
     if !remaining.is_empty() {
         let left: Vec<String> = remaining.iter().map(Rule::text).collect();
-        return Err(format!("proof incomplete; remaining rules: {}", left.join(" ")));
+        return Err(format!(
+            "proof incomplete; remaining rules: {}",
+            left.join(" ")
+        ));
     }
     Ok(())
 }
@@ -599,5 +715,10 @@ pub fn check(text: &str) -> Result<Report, String> {
             cert.rules.len()
         ),
     };
-    Ok(Report { claim: cert.claim.clone(), rules: cert.rules.len(), steps: cert.steps.len(), statement })
+    Ok(Report {
+        claim: cert.claim.clone(),
+        rules: cert.rules.len(),
+        steps: cert.steps.len(),
+        statement,
+    })
 }

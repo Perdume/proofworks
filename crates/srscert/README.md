@@ -73,6 +73,12 @@ qed
 [research/collatz/RESULTS.md](../../research/collatz/RESULTS.md), 시도와 레드팀은
 [research/collatz/ATTEMPTS.md](../../research/collatz/ATTEMPTS.md).
 
+## Lean 4 교차 검증
+
+그래프 증명기가 내는 정리 가운데 `6 (mod 16)`과 `12 (mod 16)`은 [lean/Srscert/Mod16.lean](../../lean/Srscert/Mod16.lean)에서
+콜라츠 함수의 정의로부터 다시 증명했다(core Lean만, 공리 `propext, Classical.choice, Quot.sound`).
+루트에서 `make lean`.
+
 ## 한계
 
 - 검사하는 것은 정규 문자열 위의 종료다. 모든 문자열로의 확장은 YAH Lemma 3.16(타입 도입)에 기댄다.

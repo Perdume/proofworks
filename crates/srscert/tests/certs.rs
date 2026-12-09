@@ -1,6 +1,6 @@
 //! Certificates in research/collatz/srs/certs must pass; broken ones must fail.
-use srscert::collatz::{split_rules, system_s, system_t, SplitKind};
-use srscert::{check, Rule};
+use srscert::collatz::{SplitKind, split_rules, system_s, system_t};
+use srscert::{Rule, check};
 use std::path::PathBuf;
 
 fn cert_dir() -> PathBuf {
@@ -12,7 +12,10 @@ fn all_certs() -> Vec<(String, String)> {
     for e in std::fs::read_dir(cert_dir()).expect("cert dir") {
         let p = e.unwrap().path();
         if p.extension().map(|x| x == "cert").unwrap_or(false) {
-            out.push((p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap()));
+            out.push((
+                p.file_name().unwrap().to_string_lossy().into_owned(),
+                std::fs::read_to_string(&p).unwrap(),
+            ));
         }
     }
     out.sort();
@@ -22,7 +25,10 @@ fn all_certs() -> Vec<(String, String)> {
 #[test]
 fn committed_certificates_pass() {
     let certs = all_certs();
-    assert!(certs.len() >= 11, "expected the 11 Table 1 certificates at least");
+    assert!(
+        certs.len() >= 11,
+        "expected the 11 Table 1 certificates at least"
+    );
     for (name, text) in &certs {
         match check(text) {
             Ok(r) => println!("certs: {name}: {}", r.statement),
@@ -39,15 +45,39 @@ fn generated_systems_match_the_paper() {
     assert_eq!(&t[..2], &["fE>E", "tE>2E"]);
     let s: Vec<String> = system_s().unwrap().iter().map(Rule::text).collect();
     assert_eq!(&s[..3], &["ffD>0D", "tfD>D", "tD>2D"]);
-    let ce: Vec<String> = split_rules(SplitKind::CEven, 3).unwrap().iter().map(|(_, r, _)| r.text()).collect();
-    assert_eq!(ce, ["fffE>ffE", "ftfE>ftE", "tffE>tfE", "ttfE>ttE", "tE>2fE"]);
-    let to: Vec<String> = split_rules(SplitKind::TOdd, 3).unwrap().iter().map(|(_, r, _)| r.text()).collect();
-    assert_eq!(to, ["fftE>0tfE", "fttE>1ftE", "tftE>2ffE", "tttE>2ttE", "fE>E"]);
-    let ce4: Vec<String> = split_rules(SplitKind::CEven, 2).unwrap().iter().map(|(_, r, _)| r.text()).collect();
+    let ce: Vec<String> = split_rules(SplitKind::CEven, 3)
+        .unwrap()
+        .iter()
+        .map(|(_, r, _)| r.text())
+        .collect();
+    assert_eq!(
+        ce,
+        ["fffE>ffE", "ftfE>ftE", "tffE>tfE", "ttfE>ttE", "tE>2fE"]
+    );
+    let to: Vec<String> = split_rules(SplitKind::TOdd, 3)
+        .unwrap()
+        .iter()
+        .map(|(_, r, _)| r.text())
+        .collect();
+    assert_eq!(
+        to,
+        ["fftE>0tfE", "fttE>1ftE", "tftE>2ffE", "tttE>2ttE", "fE>E"]
+    );
+    let ce4: Vec<String> = split_rules(SplitKind::CEven, 2)
+        .unwrap()
+        .iter()
+        .map(|(_, r, _)| r.text())
+        .collect();
     assert_eq!(ce4, ["ffE>fE", "tfE>tE", "tE>2fE"]);
-    let to4: Vec<String> = split_rules(SplitKind::TOdd, 2).unwrap().iter().map(|(_, r, _)| r.text()).collect();
+    let to4: Vec<String> = split_rules(SplitKind::TOdd, 2)
+        .unwrap()
+        .iter()
+        .map(|(_, r, _)| r.text())
+        .collect();
     assert_eq!(to4, ["ftE>1fE", "ttE>2tE", "fE>E"]);
-    println!("documented: generated T, S, CEven/4, CEven/8, TOdd/4, TOdd/8 equal the paper's rules");
+    println!(
+        "documented: generated T, S, CEven/4, CEven/8, TOdd/4, TOdd/8 equal the paper's rules"
+    );
 }
 
 fn base() -> String {
@@ -73,10 +103,16 @@ fn broken_certificates_fail() {
     expect_fail(&cut, "last step dropped");
 
     // 2. claim a different left-out rule
-    expect_fail(&good.replace("claim T-minus tE>2E", "claim T-minus fE>E"), "claim names another rule");
+    expect_fail(
+        &good.replace("claim T-minus tE>2E", "claim T-minus fE>E"),
+        "claim names another rule",
+    );
 
     // 3. an extra rule (the left-out one) in the rule list
-    expect_fail(&good.replace("rule fE E\n", "rule fE E\nrule tE 2E\n"), "extra rule");
+    expect_fail(
+        &good.replace("rule fE E\n", "rule fE E\nrule tE 2E\n"),
+        "extra rule",
+    );
 
     // 4. remove a rule that is not strictly decreasing: claim every rule in step 1
     let mut lines: Vec<String> = good.lines().map(String::from).collect();
@@ -88,7 +124,10 @@ fn broken_certificates_fail() {
     //    must either fail or still be a valid proof that the Python checker also accepts; here
     //    we only require that zeroing a monotonicity-critical entry fails.
     let mut lines: Vec<String> = good.lines().map(String::from).collect();
-    let pos = lines.iter().position(|l| l.starts_with("sym f mat ")).unwrap();
+    let pos = lines
+        .iter()
+        .position(|l| l.starts_with("sym f mat "))
+        .unwrap();
     let mut toks: Vec<String> = lines[pos].split(' ').map(String::from).collect();
     toks[3] = "0".into(); // M_f[0][0] = 0
     lines[pos] = toks.join(" ");
@@ -96,7 +135,10 @@ fn broken_certificates_fail() {
 
     // 6. -inf in a natural step
     let mut lines: Vec<String> = good.lines().map(String::from).collect();
-    let pos = lines.iter().position(|l| l.starts_with("sym ") && l.contains(" row ")).unwrap();
+    let pos = lines
+        .iter()
+        .position(|l| l.starts_with("sym ") && l.contains(" row "))
+        .unwrap();
     let mut toks: Vec<String> = lines[pos].split(' ').map(String::from).collect();
     toks[3] = "-".into(); // r[0] = -inf
     lines[pos] = toks.join(" ");
@@ -136,8 +178,9 @@ step natural 1 L\nremove tE>2E\nsym B row 34028236692093846346337460743176821145
 
 #[test]
 fn graph_claims_match() {
-    use srscert::graph::{prove, MapName};
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../research/collatz/srs/graph-claims.txt");
+    use srscert::graph::{MapName, prove};
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../research/collatz/srs/graph-claims.txt");
     let text = std::fs::read_to_string(path).unwrap();
     let (mut proved, mut open) = (0, 0);
     for line in text.lines() {
@@ -153,10 +196,16 @@ fn graph_claims_match() {
         match (t[3], r) {
             ("proved", Ok(p)) => {
                 proved += 1;
-                println!("graph: {} (small values checked below {})", p.statement, p.bound);
+                println!(
+                    "graph: {} (small values checked below {})",
+                    p.statement, p.bound
+                );
             }
             ("open", Err(_)) => open += 1,
-            (want, got) => panic!("{line}: expected {want}, got {:?}", got.map(|p| p.statement)),
+            (want, got) => panic!(
+                "{line}: expected {want}, got {:?}",
+                got.map(|p| p.statement)
+            ),
         }
     }
     println!("graph: {proved} claims proved, {open} open cases not decided, as expected");

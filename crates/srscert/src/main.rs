@@ -17,14 +17,21 @@ fn main() -> ExitCode {
                     }
                 };
                 match srscert::check(&text) {
-                    Ok(r) => println!("OK   {path} ({} rules, {} steps)\n     {}", r.rules, r.steps, r.statement),
+                    Ok(r) => println!(
+                        "OK   {path} ({} rules, {} steps)\n     {}",
+                        r.rules, r.steps, r.statement
+                    ),
                     Err(e) => {
                         println!("FAIL {path}: {e}");
                         bad += 1;
                     }
                 }
             }
-            if bad == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+            if bad == 0 {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         Some("graph") if args.len() > 3 => {
             // srscert graph MAP K CLASS[,CLASS...]   e.g. srscert graph C 4 6
@@ -36,7 +43,8 @@ fn main() -> ExitCode {
                 }
             };
             let k: u32 = args[2].parse().unwrap_or(0);
-            let classes: Result<Vec<u64>, _> = args[3].split(',').map(|t| t.parse::<u64>()).collect();
+            let classes: Result<Vec<u64>, _> =
+                args[3].split(',').map(|t| t.parse::<u64>()).collect();
             let classes = match classes {
                 Ok(c) => c,
                 Err(_) => {
@@ -75,7 +83,8 @@ fn main() -> ExitCode {
                         Some("Ceven") => srscert::collatz::SplitKind::CEven,
                         _ => srscert::collatz::SplitKind::TOdd,
                     };
-                    srscert::collatz::split_rules(kind, k).map(|v| v.into_iter().map(|(_, r, _)| r).collect())
+                    srscert::collatz::split_rules(kind, k)
+                        .map(|v| v.into_iter().map(|(_, r, _)| r).collect())
                 }
                 _ => Err("usage: srscert system T | S | avoid K C|Ceven|Todd".to_string()),
             };
@@ -94,7 +103,9 @@ fn main() -> ExitCode {
             }
         }
         _ => {
-            eprintln!("usage: srscert check FILE... | srscert graph C|T|S K CLASSES | srscert system T|S|avoid K KIND");
+            eprintln!(
+                "usage: srscert check FILE... | srscert graph C|T|S K CLASSES | srscert system T|S|avoid K KIND"
+            );
             ExitCode::from(2)
         }
     }

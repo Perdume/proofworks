@@ -58,12 +58,60 @@ impl MapName {
     }
     fn branches(self) -> Vec<Br> {
         match self {
-            MapName::C => vec![Br { modulus: 2, res: 0, p: 1, q: 0, s: 2 }, Br { modulus: 2, res: 1, p: 3, q: 1, s: 1 }],
-            MapName::T => vec![Br { modulus: 2, res: 0, p: 1, q: 0, s: 2 }, Br { modulus: 2, res: 1, p: 3, q: 1, s: 2 }],
+            MapName::C => vec![
+                Br {
+                    modulus: 2,
+                    res: 0,
+                    p: 1,
+                    q: 0,
+                    s: 2,
+                },
+                Br {
+                    modulus: 2,
+                    res: 1,
+                    p: 3,
+                    q: 1,
+                    s: 1,
+                },
+            ],
+            MapName::T => vec![
+                Br {
+                    modulus: 2,
+                    res: 0,
+                    p: 1,
+                    q: 0,
+                    s: 2,
+                },
+                Br {
+                    modulus: 2,
+                    res: 1,
+                    p: 3,
+                    q: 1,
+                    s: 2,
+                },
+            ],
             MapName::S => vec![
-                Br { modulus: 4, res: 3, p: 3, q: 1, s: 2 },
-                Br { modulus: 8, res: 1, p: 3, q: 1, s: 4 },
-                Br { modulus: 8, res: 5, p: 1, q: -1, s: 4 },
+                Br {
+                    modulus: 4,
+                    res: 3,
+                    p: 3,
+                    q: 1,
+                    s: 2,
+                },
+                Br {
+                    modulus: 8,
+                    res: 1,
+                    p: 3,
+                    q: 1,
+                    s: 4,
+                },
+                Br {
+                    modulus: 8,
+                    res: 5,
+                    p: 1,
+                    q: -1,
+                    s: 4,
+                },
             ],
         }
     }
@@ -93,7 +141,12 @@ impl MapName {
 }
 
 /// Upper convergents P/Q of log2 3 tried in order.
-const UPPER: [(u64, u64); 4] = [(485, 306), (24727, 15601), (125743, 79335), (301994, 190537)];
+const UPPER: [(u64, u64); 4] = [
+    (485, 306),
+    (24727, 15601),
+    (125743, 79335),
+    (301994, 190537),
+];
 
 /// 3^q < 2^p, exactly (little-endian u32 limbs).
 pub fn three_pow_below_two_pow(q: u64, p: u64) -> bool {
@@ -148,18 +201,27 @@ fn build(map: MapName, k: u32, avoid: &[u64]) -> Result<(G, Vec<Br>), String> {
     let brs = map.branches();
     for b in &brs {
         if m % b.modulus != 0 {
-            return Err(format!("this map needs k >= {}", 63 - b.modulus.leading_zeros()));
+            return Err(format!(
+                "this map needs k >= {}",
+                63 - b.modulus.leading_zeros()
+            ));
         }
     }
     let in_dom = |r: u64| !map.odd_only() || r % 2 == 1;
-    let verts: Vec<u64> = (0..m).filter(|r| in_dom(*r) && !avoid.contains(r)).collect();
+    let verts: Vec<u64> = (0..m)
+        .filter(|r| in_dom(*r) && !avoid.contains(r))
+        .collect();
     let mut idx = vec![None; m as usize];
     for (i, r) in verts.iter().enumerate() {
         idx[*r as usize] = Some(i);
     }
     let mut out = vec![Vec::new(); verts.len()];
     for (i, &r) in verts.iter().enumerate() {
-        let (bi, b) = brs.iter().enumerate().find(|(_, b)| r % b.modulus == b.res).ok_or("residue outside every branch")?;
+        let (bi, b) = brs
+            .iter()
+            .enumerate()
+            .find(|(_, b)| r % b.modulus == b.res)
+            .ok_or("residue outside every branch")?;
         for x in 0..b.s {
             let n = r as i128 + (m as i128) * x as i128;
             let num = b.p * n + b.q;
@@ -262,13 +324,18 @@ pub fn prove(map: MapName, k: u32, avoid: &[u64]) -> Result<GraphProof, String> 
     let mut checked_pq: Vec<(u64, u64)> = Vec::new();
     for comp in sccs(&g) {
         let inside = |j: usize| comp.contains(&j);
-        let internal: usize = comp.iter().map(|&v| g.out[v].iter().filter(|(j, _)| inside(*j)).count()).sum();
+        let internal: usize = comp
+            .iter()
+            .map(|&v| g.out[v].iter().filter(|(j, _)| inside(*j)).count())
+            .sum();
         if internal == 0 {
             continue;
         }
         let verts: Vec<u64> = comp.iter().map(|&v| g.verts[v]).collect();
         // isolated simple cycle?
-        let simple = comp.iter().all(|&v| g.out[v].iter().filter(|(j, _)| inside(*j)).count() == 1);
+        let simple = comp
+            .iter()
+            .all(|&v| g.out[v].iter().filter(|(j, _)| inside(*j)).count() == 1);
         if simple {
             // compose x -> (α x + β)/γ along the cycle, exactly
             let (mut a, mut bb, mut c) = (1i128, 0i128, 1i128);
@@ -279,7 +346,9 @@ pub fn prove(map: MapName, k: u32, avoid: &[u64]) -> Result<GraphProof, String> 
                 let b = brs[bi];
                 // (p (a x + bb)/c + q)/s = (p a x + p bb + q c)/(c s)
                 let na = b.p.checked_mul(a);
-                let nb = b.p.checked_mul(bb).and_then(|t| b.q.checked_mul(c).and_then(|u| t.checked_add(u)));
+                let nb =
+                    b.p.checked_mul(bb)
+                        .and_then(|t| b.q.checked_mul(c).and_then(|u| t.checked_add(u)));
                 let nc = c.checked_mul(b.s as i128);
                 match (na, nb, nc) {
                     (Some(x), Some(y), Some(z)) => {
@@ -299,9 +368,16 @@ pub fn prove(map: MapName, k: u32, avoid: &[u64]) -> Result<GraphProof, String> 
                 let den = c - a;
                 let fixed_pos_int = bb % den == 0 && bb / den > 0;
                 if fixed_pos_int && !reaches_one(map, (bb / den) as u128) {
-                    return Err(format!("isolated expanding cycle through {:?} has a positive integer fixed point that does not reach 1", verts));
+                    return Err(format!(
+                        "isolated expanding cycle through {:?} has a positive integer fixed point that does not reach 1",
+                        verts
+                    ));
                 }
-                reports.push(SccReport { vertices: verts, kind: "isolated-expanding", n1: 0 });
+                reports.push(SccReport {
+                    vertices: verts,
+                    kind: "isolated-expanding",
+                    n1: 0,
+                });
                 continue;
             }
         }
@@ -311,7 +387,7 @@ pub fn prove(map: MapName, k: u32, avoid: &[u64]) -> Result<GraphProof, String> 
         for &(pp, qq) in UPPER.iter() {
             let w_of = |bi: usize| -> i128 {
                 let b = brs[bi];
-                let l2s = 63 - (b.s as u64).leading_zeros() as i128;
+                let l2s = 63 - b.s.leading_zeros() as i128;
                 (if b.p == 3 { pp as i128 } else { 0 }) - qq as i128 * l2s
             };
             // longest-path potentials: psi(v) >= psi(u) + S w + 1
@@ -371,20 +447,31 @@ pub fn prove(map: MapName, k: u32, avoid: &[u64]) -> Result<GraphProof, String> 
         match done {
             Some(n1) => {
                 bound = bound.max(n1);
-                let kind = if simple { "isolated-contracting" } else { "contracting" };
-                reports.push(SccReport { vertices: verts, kind, n1 });
+                let kind = if simple {
+                    "isolated-contracting"
+                } else {
+                    "contracting"
+                };
+                reports.push(SccReport {
+                    vertices: verts,
+                    kind,
+                    n1,
+                });
             }
             None => {
                 return Err(format!(
                     "SCC {:?} has a cycle that does not contract (or is too close to 1 for the convergents tried): \
                      a Collatz-type case, not decided by the graph argument",
                     verts
-                ))
+                ));
             }
         }
     }
     if bound > 50_000_000 {
-        return Err(format!("small-value bound {} too large to check here", bound));
+        return Err(format!(
+            "small-value bound {} too large to check here",
+            bound
+        ));
     }
     for n in 1..bound {
         if map.odd_only() && n % 2 == 0 {
