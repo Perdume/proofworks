@@ -135,7 +135,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 
 | 크레이트 | 한 줄 정의 |
 |---|---|
-| [verdiff](crates/verdiff) | SemVer·PEP 440·Go semver가 다르게 수용·정렬하는 버전 문자열 탐지 |
+| [verdiff](crates/verdiff) | SemVer·PEP 440·Go semver가 다르게 수용·정렬하는 버전 문자열 탐지, PEP 440 지정자(`~=`, `==1.*`, `!=`, `===`, 프리릴리스·로컬 버전 규칙) 판정과 버전 순서(pip 26.3이 쓰는 packaging 26.3과 대조) |
 | [semverreq](crates/semverreq) | node-semver와 같은 npm 범위 매처(`satisfies`) |
 | [purl](crates/purl) | packageurl-go와 바이트 단위로 같은 Package URL 파서·정규화기 |
 | [spdx](crates/spdx) | npm과 같은 SPDX 라이선스 표현식 파서 + 라이선스 만족 판정 |
