@@ -137,6 +137,23 @@ Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 
 
 반례 0, 닫히지 않은 `p` 0. 변이 8개 모두 거부, Python 독립 재유도 바이트 일치. 실제 go1.27.5는 양의 유한 f32 전부(21억 개, 다이제스트 비교 + 되읽기), 인증서 값 4,350줄, 무작위 600만 줄에서 모델과 같다. 모델은 인증된 zmij f32 모델과도 f32 전부에서 같다. Go 결함은 찾지 못했다. 범위 밖: `fixedWidthFloat`(정밀도 지정 출력), 문자열 → `(d, p)` 읽기, 자릿수 → 문자열 렌더링(시험만).
 
+## SQLite 실수 ↔ 문자열 (OP-16, 2026-12-09)
+
+대상: SQLite 3.55.0(2026-12-07) 아말가메이션, ZIP SHA3-256 `d1ae05ff…b824214`, `sqlite3.c` SHA-256 `d16663a4…1df5a`. 3.52.0에서 실수 변환이 64비트 정수 산술로 다시 쓰였고 `CAST(x AS TEXT)` 기본값이 왕복하는 17자리가 됐다(3.51.3은 `%!.15g`, 더블-더블 곱). 문서(floatingpoint.html)는 "15자리로 반올림, 안 되돌아오면 17자리"라고 설명하지만 3.55.0 코드는 18자리 분해 → 17자리 반올림 → `99`/`000` 꼬리일 때만 SQLite 자신의 재파싱으로 확인해 줄이는 방식이고, 인증은 이 코드에 대해 했다. 자세한 내용은 [crates/floatproof/SQLITE.md](../../crates/floatproof/SQLITE.md).
+
+- **보조정리 W**: `sqlite3Fp10Convert2`(96비트 거듭제곱, 32비트 중간 워드, `mid1 - mid2 > 1` 스티키)의 비반올림 값은 정확한 값에서 `(2 + |pm - P|)·2^-32`(곱의 마지막 비트 단위) 안에 있는 어떤 `t`의 비반올림 값이다. `pm - P`가 `[0, 1)`이고 정확한 값이 정수면 정확하다. 단어 크기 일반 손 증명 + (7, 4)까지 2억 8천만 경우 전수.
+- **파싱**: SQLite 표에서 `|pm - P| <= 2.297`이라 오차는 `2^-39.8` ulp 미만이다. 반올림 경계에서 `2^-38` ulp보다 멀거나 경계 위(정확한 동점, `p`가 -4..23일 때만 생기고 그 표 값은 모두 정확값이나 올림값)인 모든 `d < 2^64`, 모든 `p`에서 정확히 반올림된다. 이 창 안의 입력은 인증 범위 밖이다(결과는 비공개 노트).
+- **출력·왕복**: 이진 지수 구간 2,729개마다 17자리 출력이 반올림 구간 안에 `2^-38` ulp 여유를 두고 든다는 부등식을 정확한 유리수로 확인하고(최소 여유 반 ulp의 9%), 2의 거듭제곱 2,045개는 하나씩, 줄인 출력은 SQLite 자신의 확인 호출과 읽기 호출이 같거나(정수 고정 표기, 한 자리 지수 표기) 같은 값을 냄을 보였다.
+
+| 질문 | 결과 |
+|---|---|
+| `CAST(CAST(x AS TEXT) AS REAL) == x` | 모든 유한 double에서 **인증** (`-0.0`만 `+0.0`으로 돌아옴) |
+| `sqlite3Fp10Convert2(d, p)` 정확한 반올림 | 동점과 경계 `2^-38` ulp 밖에서 **인증** |
+| 경계 창 안의 입력, n자리 `printf` 자릿수 | 인증 범위 밖 (`sqlite-cert counts`로 정확히 셈, 결과는 비공개 노트) |
+| 올바르게 반올림한 15자리가 되돌아오는 양의 유한 double | 555,582,171,566,793,542개 / 9,218,868,437,227,405,311개 (6.03%) |
+
+변이 8개 모두 거부, Python 독립 재유도 바이트 일치. 실제 SQLite 3.55.0(기본 빌드와 `SQLITE_DISABLE_INTRINSIC` 빌드)이 인증서 값 42,125줄, f64 코퍼스 97,174줄, 무작위 출력 1,000만 개(되읽기 실패 0), 무작위 십진 문자열 1억 개에서 모델과 같다. 범위 밖: `printf`의 `%f`/`%e`, `round()`.
+
 ## xjb (OP-06, 2026-12-09)
 
 대상: [xjb](https://github.com/xjb714/xjb) 커밋 `455270ae07ebef7e260ea20bc3b626e207bc95c2`(2026-11-19)의 `src/ftoa.cpp`(일반)와 `src/ftoa_json.cpp`(JSON). 저장소 README의 "algorithm correctness proof" 절은 `bench`의 `make check` 실행을 가리키고 증명 문서는 "추후"라고 적혀 있다(2026-12-09 확인). 논문(preprints.org 202511.1698 v2)은 f32를 2^32 전수로, f64는 무작위 표본으로 확인했고, 한 단계의 증명이 "not-so-perfect"하다고 스스로 적었으며 2의 거듭제곱과 비정규수는 소스로 미뤘다.
@@ -196,6 +213,8 @@ Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 
 | xjb 하네스(실제 C++) | `make -C crates/floatproof harness-xjb` | 5분 6초(f32 전수 5개 빌드 294초 포함) |
 | Go uscale 인증서 재생성 | `floatproof gouscale-cert gen proofs` | 0.6초 |
 | 실제 Go 대조 (go1.27.5) | `sh research/floatproof/gouscale/run_go.sh BIN proofs full` | 약 5분 |
+| SQLite 인증서 재생성 | `floatproof sqlite-cert gen proofs` | 0.2초 |
+| 실제 SQLite 대조 (3.55.0, 빌드 2개) | `make -C crates/floatproof harness-sqlite` | 약 50초 |
 
 ## 남은 일
 
@@ -203,3 +222,4 @@ Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 
 - aarch64 NEON, Apple, 빅엔디언, 32비트 빌드는 실행하지 않았다. 같은 소스라는 데 기댄다(NEON용 `to_digits`와 셔플 표는 이 환경에서 돌릴 수 없다).
 - 다른 언어 대조에서 결함은 나오지 않았다. C++ `{fmt}`, Rust 외 SIMD 구현(simdjson 계열) 등으로 넓힐 수 있다.
 - Go의 이전 경로(go1.24 Ryū, go1.26 Dragonbox·Eisel-Lemire)와 `fixedWidthFloat`는 인증하지 않았다. Go 1.27의 최단 출력·파싱은 위 uscale 인증서로 다뤘다.
+- SQLite: 반올림 경계 `2^-38` ulp 창 안의 파싱과 n자리 `printf` 자릿수는 인증하지 않았다(개수는 셀 수 있고 결과는 비공개 노트). aarch64 빌드는 실행하지 않았다(같은 `__uint128_t` 분기).
