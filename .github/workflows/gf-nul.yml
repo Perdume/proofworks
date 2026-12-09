@@ -1,0 +1,14 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case nul
+name: gf-nul
+on:
+  push:
+    branches: ["oracle/gha-filters-canary2"]
+    paths:
+      - "zz/a\u0000b"
+      - "README"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
