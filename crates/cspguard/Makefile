@@ -6,12 +6,12 @@
 #             (zero external dependencies is checked by the root Makefile)
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
-#             - oracle: the engine against Chromium 158 on the 6,270 recorded
+#             - oracle: the engine against Chromium 158 on the 6,670 recorded
 #               cases (tests/data/cases.jsonl, tests/data/chromium.jsonl): the
 #               same securitypolicyviolation events, the same operative
 #               directives, the same outcome (request made, code ran, frame
 #               rendered) and the same parse warnings on every case
-#             - url: the URL parser against urlguard's WHATWG parser on 51,330
+#             - url: the URL parser against urlguard's WHATWG parser on 52,167
 #               URLs and 16,872 relative references
 #             - cli, unit tests, doc tests
 #

@@ -49,10 +49,18 @@ check OPTIONS:
   --integrity META    the script's integrity attribute
   --dynamic           inserted by a script, not by the HTML parser
   --redirected        TARGET was reached through a redirect (paths ignored)
+  --document          object: the <object>/<embed> shows a document (HTML,
+                      SVG, text), which is checked against object-src as
+                      written, then frame-src as a nested frame
 
 TYPE and TARGET:
   script style img font connect media object frame fencedframe worker
   manifest base form                 TARGET is a URL (relative to --page)
+                                     connect is XMLHttpRequest, EventSource
+                                     or WebSocket; use fetch or beacon for
+                                     fetch() and sendBeacon(), which Chromium
+                                     checks before and after
+                                     upgrade-insecure-requests
   inline-script inline-style script-attr style-attr javascript-url
   speculationrules                   TARGET is the code (a javascript: URL
                                      for javascript-url)
@@ -88,6 +96,7 @@ struct Opts {
     integrity: String,
     dynamic: bool,
     redirected: bool,
+    document: bool,
     json: bool,
     alg: Option<String>,
     fail_on: Option<String>,
@@ -126,6 +135,7 @@ fn parse_args(cmd: &str, args: Vec<String>) -> Result<Opts, Usage> {
             "--integrity" if cmd == "check" => o.integrity = value(&name)?,
             "--dynamic" if cmd == "check" && inline.is_none() => o.dynamic = true,
             "--redirected" if cmd == "check" && inline.is_none() => o.redirected = true,
+            "--document" if cmd == "check" && inline.is_none() => o.document = true,
             "--alg" if cmd == "hash" => o.alg = Some(value(&name)?),
             "--fail-on" if cmd == "lint" => o.fail_on = Some(value(&name)?),
             "--json" if inline.is_none() => o.json = true,
@@ -272,6 +282,10 @@ fn check(mut o: Opts) -> Result<u8, Usage> {
             if o.rest.is_empty() {
                 return Err(usage_err(format!("'{ty}' needs a TARGET URL")));
             }
+            if o.document && d != Destination::Object {
+                return Err(usage_err("--document is for object (or embed)"));
+            }
+            let fetch = matches!(ty.as_str(), "fetch" | "beacon");
             for t in &o.rest {
                 let r = match Url::join(&page_url, t) {
                     Err(e) => Err(format!("not a URL: {e}")),
@@ -284,7 +298,14 @@ fn check(mut o: Opts) -> Result<u8, Usage> {
                             parser_inserted: !o.dynamic,
                             redirected: o.redirected,
                         };
-                        Ok((url.to_string(), page.check_request(&req)))
+                        let v = if fetch {
+                            page.check_fetch(&req)
+                        } else if o.document {
+                            page.check_object_document(&req)
+                        } else {
+                            page.check_request(&req)
+                        };
+                        Ok((url.to_string(), v))
                     }
                 };
                 results.push((t.clone(), r));
@@ -366,15 +387,25 @@ fn write_verdict(out: &mut impl Write, page: &Page, ty: &str, target: &str, v: &
         };
         writeln!(
             out,
-            "  policy {} ({} {}) {verdict}: {}: {}",
+            "  policy {} ({} {}) {verdict}{}: {}: {}",
             pv.policy + 1,
             delivery(p.delivery),
             disp(p.disposition),
+            which_url(v, pv),
             directive_text(pv),
             pv.reason
         )?;
     }
     Ok(())
+}
+
+/// Which URL a decision is about, when upgrade-insecure-requests made two.
+fn which_url(v: &Verdict, pv: &cspguard::PolicyVerdict) -> &'static str {
+    match (&v.upgraded_url, pv.upgraded) {
+        (None, _) => "",
+        (Some(_), true) => " the upgraded URL",
+        (Some(_), false) => " the URL as written",
+    }
 }
 
 fn directive_text(pv: &cspguard::PolicyVerdict) -> String {
@@ -394,10 +425,11 @@ fn verdict_json(page: &Page, ty: &str, input: &str, target: &str, v: &Verdict) -
             Disposition::Report => ("low", "reports"),
         };
         let msg = format!(
-            "policy {} ({} {}) {verb}: {}: {}",
+            "policy {} ({} {}) {verb}{}: {}: {}",
             pv.policy + 1,
             delivery(p.delivery),
             disp(p.disposition),
+            which_url(v, pv),
             directive_text(pv),
             pv.reason
         );
@@ -432,13 +464,14 @@ fn verdict_json(page: &Page, ty: &str, input: &str, target: &str, v: &Verdict) -
             _ => "null".to_string(),
         };
         s.push_str(&format!(
-            "{{\"policy\":{},\"text\":{},\"disposition\":\"{}\",\"delivery\":\"{}\",\"effective\":\"{}\",\"directive\":{},\"violation\":{},\"reason\":\"{}\",\"detail\":{},\"message\":{}}}",
+            "{{\"policy\":{},\"text\":{},\"disposition\":\"{}\",\"delivery\":\"{}\",\"effective\":\"{}\",\"directive\":{},\"upgraded\":{},\"violation\":{},\"reason\":\"{}\",\"detail\":{},\"message\":{}}}",
             pv.policy + 1,
             cli::json_str(&p.text),
             disp(p.disposition),
             delivery(p.delivery),
             pv.effective.as_str(),
             pv.directive.map(|d| format!("\"{}\"", d.as_str())).unwrap_or_else(|| "null".into()),
+            pv.upgraded,
             pv.is_violation(),
             pv.reason.code(),
             detail,
