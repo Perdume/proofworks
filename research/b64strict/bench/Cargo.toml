@@ -1,0 +1,18 @@
+# Throughput of b64strict against the `base64` crate (the de-facto Rust codec), on the same
+# 1 MiB input. Separate workspace: it has an external dependency, which the proofworks crates
+# may not. Run: cargo run --release --manifest-path research/b64strict/bench/Cargo.toml
+[package]
+name = "b64strict-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+b64strict = { path = "../../../crates/b64strict" }
+base64 = "=0.22.1"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"

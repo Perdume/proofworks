@@ -1,0 +1,22 @@
+[package]
+name = "b64strict"
+version = "0.1.0"
+description = "Canonical-only base64 (RFC 4648 §3.5) with a proof that decode and encode are inverse bijections, a constant-time path, and verified models of how Python, Go, Node, browsers, Java, Ruby, PHP and Perl actually read base64: lint, malleability count, canonicalize"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+# alloc adds Vec/String helpers, the decoder models and the lint.
+alloc = []
+# std adds the command-line tool.
+std = ["alloc"]
+
+[[bin]]
+name = "b64strict"
+required-features = ["std"]

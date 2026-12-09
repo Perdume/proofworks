@@ -24,7 +24,7 @@
 | 10 | idnaguard | UTS-46(브라우저) 일치 IDNA 처리기 (호모글리프) | Unicode IdnaTestV2 | 요청됨 |
 | 11 | tomlguard | TOML 1.0/1.1 버전 핀 스펙 정확 파서 + 최소 버전 판정·1.1→1.0 다운그레이드·이식성 린터 | toml-test 공식 러너(1.0·1.1) + 13개 파서 기록 | 구현됨 (crates/tomlguard, toml-test 1.0·1.1 0 실패, FINDINGS 7건) |
 | 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 불일치 린터 | RFC 4180 | 요청됨 |
-| 13 | b64strict | RFC 4648 §3.5 canonical-by-default base64 + malleability 탐지기 | RFC 4648 canonical rule | 진행중 (claude/b64strict-core) |
+| 13 | b64strict | RFC 4648 정규형 전용 base64 코덱(전단사 전수 검증) + 실제 디코더 25종 모델·lint·가변성 측정 | CPython·Go·Node·JDK·Ruby·PHP·Perl 실제 런타임 61만 문자열 기록 | **구현됨 (crates/b64strict, PR #42, FINDINGS 10건, make verify 통과)** |
 | 14 | cookieguard | RFC 6265bis 쿠키 파서 + 접두사 강제 + 불일치 탐지기 | Go net/http · Python http.cookies | 요청됨 |
 | 15 | multiguard | RFC 7578 멀티파트 파서 + 경계 desync·파일명 traversal 탐지기 | Go mime/multipart · python-multipart | 진행중 (claude/multiguard-core) |
 | 16 | qsguard | x-www-form-urlencoded/쿼리스트링 파서 + HPP 불일치 탐지기 | Go url.ParseQuery · Python parse_qs · Node querystring | **구현됨 (crates/qsguard, 이 스레드 PR #41, make verify 통과)** |
