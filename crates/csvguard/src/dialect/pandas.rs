@@ -100,8 +100,7 @@ impl T<'_> {
             }
         };
         grow(self.stream_len, &mut self.stream_cap, 2 * n);
-        let length =
-            if self.words_len + n < MAX_WORDS_CAP { MAX_WORDS_CAP - n - 1 } else { self.words_len };
+        let length = if self.words_len + n < MAX_WORDS_CAP { MAX_WORDS_CAP - n - 1 } else { self.words_len };
         grow(length, &mut self.words_cap, n);
         let buffered = self.lines.len() - self.consumed;
         grow(buffered + 1, &mut self.lines_cap, n);

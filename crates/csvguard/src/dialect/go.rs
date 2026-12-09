@@ -49,7 +49,7 @@ impl R<'_> {
 
     /// `Ok(None)` at the end, `Err(kind)` on an error.
     fn read_record(&mut self) -> Result<Option<Vec<String>>, &'static str> {
-        let mut line;
+        let line;
         loop {
             let (l, eof) = self.read_line();
             if eof {

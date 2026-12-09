@@ -1,6 +1,7 @@
 //! Shared by the integration tests: the corpus, the oracle record, and its digest.
 #![allow(dead_code)]
 pub mod corpus;
+pub mod json;
 
 use csvguard::Reading;
 

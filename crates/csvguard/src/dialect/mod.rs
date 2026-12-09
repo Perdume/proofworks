@@ -126,6 +126,17 @@ impl Dialect {
     }
 }
 
+/// The line ending and delimiter papaparse guesses for `text` (`None`: it finds no
+/// delimiter, reports `UndetectableDelimiter` and splits on commas).
+pub fn papaparse_guesses(text: &str) -> (&'static str, Option<&'static str>) {
+    papaparse::guesses(text)
+}
+
+/// The row separator Ruby's `CSV` picks for `text` with `row_sep: :auto`.
+pub fn ruby_row_sep(text: &str) -> &'static str {
+    ruby::row_sep(text)
+}
+
 /// Bytes to `String`. Every model splits only at ASCII bytes, so the pieces of a `&str` are
 /// valid UTF-8; the lossy conversion never actually replaces anything.
 pub(crate) fn string(bytes: &[u8]) -> String {

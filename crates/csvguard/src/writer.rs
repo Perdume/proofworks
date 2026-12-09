@@ -65,8 +65,8 @@ pub fn write_field(out: &mut Vec<u8>, value: &[u8], quote: bool) {
 }
 
 /// Write `rows` as CSV. A field is quoted when it needs to be (or always, with
-/// [`WriteOptions::quote_all`]); a record that is one empty field is written `""` so it is
-/// not a blank line. [`crate::parse`] reads the output back as exactly `rows`.
+/// [`WriteOptions::quote_all`]), and so is a first value starting with U+FEFF; a record
+/// that is one empty field is written `""` so it is not a blank line. [`crate::parse`] reads the output back as exactly `rows`.
 pub fn write<R, F>(rows: R, opts: WriteOptions) -> Result<Vec<u8>, WriteError>
 where
     R: IntoIterator,
@@ -91,7 +91,9 @@ where
             if fi > 0 {
                 out.push(b',');
             }
-            write_field(&mut out, v, opts.quote_all || needs_quotes(v));
+            // A first value that starts with U+FEFF is quoted, or it would read as a BOM.
+            let bom = ri == 0 && fi == 0 && v.starts_with(b"\xef\xbb\xbf");
+            write_field(&mut out, v, opts.quote_all || needs_quotes(v) || bom);
             n += 1;
             last_empty = v.is_empty();
         }

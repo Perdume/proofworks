@@ -76,11 +76,11 @@ impl Rng {
 
 /// Pieces values are made of.
 const TOKENS: &[&str] = &[
-    "a", "b", "x y", "42", "-1.5", " ", "  ", "\t", ",", ";", "|", "\"", "\"\"", "\n", "\r\n", "\r", "\\", "\\\"",
-    "é", "日本", "\u{a0}", "\u{feff}", "\u{2028}", "\u{0b}", "\u{0c}", "#", "'", "NA", "null", "true", "\0", "\u{1e}",
+    "a", "b", "x y", "42", "-1.5", " ", "  ", "\t", ",", ";", "|", "\"", "\"\"", "\n", "\r\n", "\r", "\\", "\\\"", "é",
+    "日本", "\u{a0}", "\u{feff}", "\u{2028}", "\u{0b}", "\u{0c}", "#", "'", "NA", "null", "true", "\0", "\u{1e}",
 ];
 
-fn value(r: &mut Rng) -> String {
+pub fn value(r: &mut Rng) -> String {
     let n = match r.below(10) {
         0 => 0,
         1..=5 => 1,

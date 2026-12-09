@@ -45,7 +45,12 @@ fn models_reproduce_the_oracle_record() {
                                 h.update(&buf);
                             }
                             if h.hex16() != rec.digests[i] {
-                                bad.push(format!("{name} documents {}..{}: {}", rec.first, rec.first + rec.count, d.id()));
+                                bad.push(format!(
+                                    "{name} documents {}..{}: {}",
+                                    rec.first,
+                                    rec.first + rec.count,
+                                    d.id()
+                                ));
                             }
                         }
                     }
@@ -55,7 +60,11 @@ fn models_reproduce_the_oracle_record() {
             .collect();
         handles.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
-    assert!(bad.is_empty(), "models differ from the recorded readers (research/csvguard/compare.py shows how):\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "models differ from the recorded readers (research/csvguard/compare.py shows how):\n{}",
+        bad.join("\n")
+    );
     let n: usize = families.iter().map(|f| f.docs.len()).sum();
     let fams: Vec<String> = families.iter().map(|f| format!("{} {}", f.name, f.docs.len())).collect();
     println!("oracle record: {n} documents x 8 readers reproduced exactly ({})", fams.join(", "));

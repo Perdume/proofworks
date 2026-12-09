@@ -80,7 +80,6 @@ fn fgetcsv(mut buf: Vec<u8>, lines: &mut Lines) -> Option<Vec<String>> {
             let mut hunk_begin = bptr;
             'q2: loop {
                 if inc_len == 0 {
-                    let mut case0 = false;
                     match state {
                         2 => {
                             temp.extend_from_slice(&buf[hunk_begin..bptr - 1]);
@@ -90,11 +89,10 @@ fn fgetcsv(mut buf: Vec<u8>, lines: &mut Lines) -> Option<Vec<String>> {
                         1 => {
                             temp.extend_from_slice(&buf[hunk_begin..bptr]);
                             hunk_begin = bptr;
-                            case0 = true;
                         }
-                        _ => case0 = true,
+                        _ => {}
                     }
-                    if case0 {
+                    {
                         if hunk_begin != line_end {
                             temp.extend_from_slice(&buf[hunk_begin..bptr.min(buf.len())]);
                             hunk_begin = bptr;

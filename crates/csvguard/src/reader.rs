@@ -280,7 +280,12 @@ impl Parser<'_> {
                     // Reported at the opening quote.
                     let chars = self.src[open_line_start..start].iter().filter(|&&b| b & 0xC0 != 0x80).count();
                     let column = chars as u32 + 1;
-                    self.issues.push(Issue { problem: Problem::UnterminatedQuote, offset: start, line: open_line, column });
+                    self.issues.push(Issue {
+                        problem: Problem::UnterminatedQuote,
+                        offset: start,
+                        line: open_line,
+                        column,
+                    });
                     return Field { span: start..self.pos, quoted: true };
                 }
                 Some(b'"') => {

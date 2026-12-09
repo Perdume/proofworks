@@ -13,7 +13,7 @@ fn main() {
     let mut out = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
     for fam in corpus::families() {
         for (i, doc) in fam.docs.iter().enumerate() {
-            write!(out, "{} {} {}\n", fam.name, i, doc.len()).unwrap();
+            writeln!(out, "{} {} {}", fam.name, i, doc.len()).unwrap();
             out.write_all(doc.as_bytes()).unwrap();
         }
     }
