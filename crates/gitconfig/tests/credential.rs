@@ -190,8 +190,9 @@ fn records() {
 
 const DEMO: &str = "\
 [credential]
-\thelper = cache --timeout=3600
 \tusername = alice
+[credential \"github.com\"]
+\thelper = cache --timeout=3600
 [credential \"https://github.com\"]
 \thelper =
 \thelper = manager
@@ -272,19 +273,23 @@ fn cli() {
             "\
 helpers, in the order git asks them:
   1. git credential-manager get
-     (credential.https://github.com.helper, {f}:6)
+     (credential.https://github.com.helper, {f}:7)
   2. gh auth git-credential get
-     (credential.alice@github.com.helper, {f}:10) (partial URL, compared field by field)
+     (credential.alice@github.com.helper, {f}:11) (partial URL, compared field by field)
 cleared by an empty helper value:
-  cache --timeout=3600 (credential.helper, {f}:2)
-     cleared by credential.https://github.com.helper, {f}:5
-username: alice (credential.username, {f}:3)
+  cache --timeout=3600 (credential.github.com.helper, {f}:4) (partial URL)
+     cleared by credential.https://github.com.helper, {f}:6
+username: alice (credential.username, {f}:2)
 path: not sent ('org/repo.git' only selects entries; credential.useHttpPath sends it)
 if no helper answers, git asks: Password for 'https://alice@github.com'
+cargo (git2-rs) runs other helpers, unless net.git-fetch-with-cli = true:
+  1. git credential-manager get
+     (credential.https://github.com.helper, {f}:7)
+  (it reads only credential.<URL as written>.helper, credential.<scheme>://<host>.helper and credential.helper, one value each)
 entries for this host that do not apply:
-  credential.https://github.com/org/repo.helper, {f}:8 (the path does not cover this URL's)
-  credential.https://alice@github.com.helper, {f}:12 (names a user the URL lacks; credential.username does not count here)
-  credential.GitHub.com.usehttppath, {f}:14 (a partial URL, compared case-sensitively)
+  credential.https://github.com/org/repo.helper, {f}:9 (the path does not cover this URL's)
+  credential.https://alice@github.com.helper, {f}:13 (names a user the URL lacks; credential.username does not count here)
+  credential.GitHub.com.usehttppath, {f}:15 (a partial URL, compared case-sensitively)
 "
         )
     );
@@ -370,4 +375,76 @@ if no helper answers, git asks: Username for 'https://example.com/a/b'
         )
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// git2-rs, as cargo asks it: research/gitconfig/credential/git2.py replayed
+/// the cases through `git2::Cred::credential_helper`.
+#[test]
+fn git2_records() {
+    let tsv = include_str!("../../../research/gitconfig/credential/credential-git2-0.21.0.tsv");
+    let (mut checked, mut wrong) = (0, Vec::new());
+    // Of the git cases where git or git2 runs a helper (a URL with a
+    // password aside: git asks no helper then, and libgit2 uses the URL's
+    // password before it calls cargo): how many git2 runs alike.
+    let (mut some, mut alike, mut none) = (0, 0, 0);
+    let git: Vec<&str> = RECORDS[1]
+        .1
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .collect();
+    for (i, line) in tsv.lines().filter(|l| !l.starts_with('#')).enumerate() {
+        let f: Vec<&str> = line.split('\t').collect();
+        let text = config(f[0]);
+        let url = unhex(f[1]);
+        let calls: Vec<String> = f[3]
+            .split(',')
+            .filter(|c| !c.is_empty())
+            .map(|c| c.split('+').map(unhex).collect::<Vec<_>>().join("+"))
+            .collect();
+        let cfg = parse(text.as_bytes()).unwrap();
+        let user = gitconfig::credential::Request::from_url(&url)
+            .unwrap()
+            .username
+            .filter(|u| !u.is_empty());
+        let s = gitconfig::credential::git2_settings(&cfg, url.as_bytes(), user.as_deref());
+        let input: String = s
+            .lines
+            .iter()
+            .map(|(k, v)| format!("+{k}={}", String::from_utf8_lossy(v)))
+            .collect();
+        let want: Vec<String> = s
+            .helpers
+            .iter()
+            .map(|e| format!("{}{input}", e.value_str().unwrap()))
+            .collect();
+        if want != calls {
+            wrong.push(format!(
+                "{text}{url}\n  git2:  {calls:?}\n  model: {want:?}"
+            ));
+        }
+        // The replayed git cases, then git2.py's extra ones.
+        if let Some(g) = git.get(i).and_then(|g| g.split('\t').nth(3)) {
+            let password = gitconfig::credential::Request::from_url(&url)
+                .unwrap()
+                .password
+                .is_some();
+            if !password && !(g.is_empty() && f[3].is_empty()) {
+                some += 1;
+                alike += usize::from(g == f[3]);
+                none += usize::from(f[3].is_empty());
+            }
+        }
+        checked += 1;
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} of {checked} differ, e.g.\n{}",
+        wrong.len(),
+        wrong[..wrong.len().min(8)].join("\n")
+    );
+    eprintln!(
+        "credential helpers: git2 0.21.0 (cargo): {checked} cases predicted; where git 2.52.0 \
+         or git2 runs a helper, git2 runs the same ones with the same input in {alike} of \
+         {some}, and none at all in {none}"
+    );
 }

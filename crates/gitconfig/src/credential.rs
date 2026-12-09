@@ -553,3 +553,218 @@ pub fn settings_for(entries: &[Entry], mut c: Request) -> Result<Settings<'_>, C
     s.request = c;
     Ok(s)
 }
+
+/// What `git2::Cred::credential_helper(config, url, user)` does (git2-rs
+/// 0.21.0, `CredentialHelper`): the lookup cargo makes for a git
+/// dependency over http(s), unless `net.git-fetch-with-cli` is set, with
+/// `user` the user name libgit2 found in the URL. Measured on the 4,176
+/// cases of research/gitconfig/credential (credential-git2-0.21.0.tsv).
+///
+/// git2 does not match URLs as git does. It reads three keys, each with
+/// `get_string` (one value, the last):
+///
+/// 1. `credential.<URL>.helper`, the URL exactly as given;
+/// 2. `credential.<scheme>://<host>.helper`, the host lower-cased and
+///    without the port or user name (none for an IP address);
+/// 3. `credential.helper`;
+///
+/// and runs them in that order (the same entry twice when the first two
+/// keys are one). No path prefixes, no `*`, no partial URLs.
+/// `credential.username` is read and then replaced by
+/// the URL's user name, so helpers never see it; `useHttpPath` comes from
+/// the same three keys, first readable value first, and sends the URL's
+/// path as written (percent-encoded, `''` for none).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Git2Settings<'a> {
+    /// The helpers git2 runs, in order.
+    pub helpers: Vec<&'a Entry>,
+    /// The lines it writes to each helper: `protocol`, `host` (with the
+    /// port only if the URL has a non-default one), `path`, `username`.
+    pub lines: Vec<(&'static str, Vec<u8>)>,
+}
+
+/// A URL as git2's `url::Url::parse` sees it, for http(s), ws(s) and ftp: the
+/// scheme, a domain host (lower-cased; `None` for an IP address), a
+/// non-default port, and the path.
+struct WhatwgUrl {
+    scheme: Vec<u8>,
+    host: Option<Vec<u8>>,
+    port: Option<u16>,
+    path: Vec<u8>,
+}
+
+fn whatwg(url: &[u8]) -> Option<WhatwgUrl> {
+    let colon = url.iter().position(|&c| c == b':')?;
+    let scheme = url[..colon].to_ascii_lowercase();
+    let default = match &scheme[..] {
+        b"http" | b"ws" => 80,
+        b"https" | b"wss" => 443,
+        b"ftp" => 21,
+        _ => return None,
+    };
+    let rest = url[colon + 1..].strip_prefix(b"//")?;
+    let end = rest
+        .iter()
+        .position(|&c| matches!(c, b'/' | b'?' | b'#' | b'\\'))
+        .unwrap_or(rest.len());
+    let auth = &rest[..end];
+    let hostport = match auth.iter().rposition(|&c| c == b'@') {
+        Some(at) => &auth[at + 1..],
+        None => auth,
+    };
+    let (host, port) = match hostport.iter().rposition(|&c| c == b':') {
+        Some(i) if !hostport[i..].contains(&b']') => (&hostport[..i], &hostport[i + 1..]),
+        _ => (hostport, &b""[..]),
+    };
+    if host.is_empty() || !port.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let port = match port {
+        b"" => None,
+        p => {
+            let n: u32 = p.iter().try_fold(0u32, |n, &d| {
+                n.checked_mul(10)?.checked_add(u32::from(d - b'0'))
+            })?;
+            let n = u16::try_from(n).ok()?;
+            (n != default).then_some(n)
+        }
+    };
+    let host = host.to_ascii_lowercase();
+    let last = host
+        .rsplit(|&c| c == b'.')
+        .find(|l| !l.is_empty())
+        .unwrap_or(b"");
+    let ip = host.starts_with(b"[")
+        || !last.is_empty() && last.iter().all(u8::is_ascii_digit)
+        || last.starts_with(b"0x") && last[2..].iter().all(u8::is_ascii_hexdigit);
+    if !ip
+        && host
+            .iter()
+            .any(|&c| !(c.is_ascii_alphanumeric() || b"-._~%!$&'()*+,;=".contains(&c)))
+    {
+        return None;
+    }
+    let raw = &rest[end..];
+    let raw = &raw[..raw
+        .iter()
+        .position(|&c| c == b'?' || c == b'#')
+        .unwrap_or(raw.len())];
+    // The URL standard's path state: `.` and `..` (also `%2e`) go away, and
+    // leave an empty last segment (a final `/`) when they end the path.
+    let mut segments: Vec<Vec<u8>> = Vec::new();
+    let parts: Vec<&[u8]> = raw.split(|&c| c == b'/' || c == b'\\').skip(1).collect();
+    for (i, seg) in parts.iter().enumerate() {
+        let last = i + 1 == parts.len();
+        let lower = seg.to_ascii_lowercase();
+        match &lower[..] {
+            b"." | b"%2e" => {
+                if last {
+                    segments.push(Vec::new());
+                }
+            }
+            b".." | b".%2e" | b"%2e." | b"%2e%2e" => {
+                segments.pop();
+                if last {
+                    segments.push(Vec::new());
+                }
+            }
+            _ => {
+                let mut out = Vec::new();
+                for &c in *seg {
+                    if c <= 0x20 || c >= 0x7f || b"\"#<>?`{}".contains(&c) {
+                        const HEX: &[u8; 16] = b"0123456789ABCDEF";
+                        out.extend_from_slice(&[
+                            b'%',
+                            HEX[usize::from(c >> 4)],
+                            HEX[usize::from(c & 15)],
+                        ]);
+                    } else {
+                        out.push(c);
+                    }
+                }
+                segments.push(out);
+            }
+        }
+    }
+    let mut path = Vec::new();
+    for seg in &segments {
+        path.push(b'/');
+        path.extend_from_slice(seg);
+    }
+    if path.is_empty() {
+        path.push(b'/');
+    }
+    Some(WhatwgUrl {
+        scheme,
+        host: (!ip).then_some(host),
+        port,
+        path,
+    })
+}
+
+/// [`Git2Settings`] for `url`, with `user` the URL's user name as libgit2
+/// hands it to cargo (decoded), or `None`.
+pub fn git2_settings<'a>(cfg: &'a Config, url: &[u8], user: Option<&[u8]>) -> Git2Settings<'a> {
+    let parsed = whatwg(url);
+    let get = |sub: Option<&[u8]>, name: &[u8]| {
+        cfg.entries()
+            .iter()
+            .rev()
+            .find(|e| e.section() == b"credential" && e.subsection() == sub && e.name() == name)
+    };
+    let host_key = parsed.as_ref().and_then(|u| {
+        let host = u.host.as_ref()?;
+        let mut k = u.scheme.clone();
+        k.extend_from_slice(b"://");
+        k.extend_from_slice(host);
+        Some(k)
+    });
+    let keys: [Option<&[u8]>; 3] = [Some(url), host_key.as_deref(), None];
+    let keys: Vec<Option<&[u8]>> = keys
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| i != 1 || host_key.is_some())
+        .map(|(_, k)| *k)
+        .collect();
+    let mut helpers = Vec::new();
+    for k in &keys {
+        if let Some(e) = get(*k, b"helper").filter(|e| e.value().is_some_and(|v| !v.is_empty())) {
+            helpers.push(e);
+        }
+    }
+    let use_http_path = keys
+        .iter()
+        .find_map(|k| get(*k, b"usehttppath").and_then(|e| git2_bool(e.value())))
+        .unwrap_or(false);
+    let mut lines = Vec::new();
+    if let Some(u) = &parsed {
+        lines.push(("protocol", u.scheme.clone()));
+        if let Some(h) = &u.host {
+            let mut h = h.clone();
+            if let Some(p) = u.port {
+                h.extend_from_slice(alloc::format!(":{p}").as_bytes());
+            }
+            lines.push(("host", h));
+        }
+        if use_http_path {
+            lines.push(("path", u.path[1..].to_vec()));
+        }
+    }
+    if let Some(u) = user {
+        lines.push(("username", u.to_vec()));
+    }
+    Git2Settings { helpers, lines }
+}
+
+/// libgit2's `git_config_parse_bool`: no value is true; `true`, `yes`,
+/// `on`, `false`, `no`, `off` (any case) and the empty string (false); else
+/// a number, non-zero for true.
+fn git2_bool(v: Option<&[u8]>) -> Option<bool> {
+    let Some(v) = v else { return Some(true) };
+    let l = v.to_ascii_lowercase();
+    match &l[..] {
+        b"true" | b"yes" | b"on" => Some(true),
+        b"false" | b"no" | b"off" | b"" => Some(false),
+        _ => crate::value::int64(Some(v)).ok().map(|n| n != 0),
+    }
+}
