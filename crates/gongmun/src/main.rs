@@ -98,7 +98,26 @@ fn run() -> Result<u8, String> {
             let text = read_input(rest.first().map(String::as_str))?;
             let found = check(&text, &opts);
             if json {
-                writeln!(out, "{}", findings_json(&text, &found)).map_err(|e| e.to_string())?;
+                // One line (CLI.md): the shared fields, then the engine's own
+                // finding objects (with UTF-16 offsets) under "details".
+                let findings: Vec<String> = found
+                    .iter()
+                    .map(|f| {
+                        let (l, c) = line_col(&text, f.span.start);
+                        let severity = if f.level.as_str() == "error" { "high" } else { "low" };
+                        let base = cli::finding_json(&format!("gongmun/{}", f.rule_id), severity, &f.message);
+                        format!(
+                            "{},\"line\":{l},\"column\":{c},\"text\":{},\"fix\":{}}}",
+                            &base[..base.len() - 1],
+                            cli::json_str(&text[f.span.clone()]),
+                            f.fix.as_deref().map_or_else(|| String::from("null"), cli::json_str)
+                        )
+                    })
+                    .collect();
+                let input = rest.first().map_or("-", String::as_str);
+                let details = format!("{{\"details\":{}}}", findings_json(&text, &found));
+                writeln!(out, "{}", cli::json_line(input, found.is_empty(), &findings, &details))
+                    .map_err(|e| e.to_string())?;
             } else {
                 for f in &found {
                     let (l, c) = line_col(&text, f.span.start);

@@ -53,8 +53,9 @@ ghaflow check [--json] <WORKFLOW.yml>...
 ```
 
 * `matrix` lists the jobs of every matrix in a workflow (exit 1 if GitHub
-  would reject one). `--json` prints one object per workflow job with
-  `status` (`ok`, `rejected`, `needs-input`, `no-matrix`), `jobs[]` (`index`,
+  would reject one). `--json` prints one line per workflow job with
+  `input` (the workflow file), `ok`, `findings` (`ghaflow/rejected`, and the
+  notes as `ghaflow/<kind>`), then `status` (`ok`, `rejected`, `needs-input`, `no-matrix`), `jobs[]` (`index`,
   `name`, `matrix`, `from`: `product`, `product+include[i]`, `include[i]`),
   `error`, `needs` and `notes`.
 * `check` prints only problems and exits 1 if there is a warning or a

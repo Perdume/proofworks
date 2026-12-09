@@ -1,0 +1,38 @@
+[package]
+name = "devfacts"
+version = "0.1.0"
+description = "MCP server that answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm and Kubernetes actually do (gitignore verdicts, CODEOWNERS owners, effective editor settings, crawler access, cron runs per scheduler, npm ranges, SPDX licenses, resource quantities) from engines checked against the real programs, so an AI agent stops guessing; zero third-party dependencies"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/devfacts"
+publish = false
+keywords = ["mcp", "gitignore", "codeowners", "editorconfig", "ai"]
+categories = ["command-line-utilities", "development-tools"]
+
+# devfacts bundles engine crates of this workspace behind one MCP server. It
+# may depend on crates inside this workspace (path dependencies) and on
+# nothing else; scripts/hygiene.sh enforces exactly that for `bundle` crates.
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+# MCP stdio server layer and its JSON value
+mcpserve = { path = "../mcpserve", version = "=0.1.0" }
+jcs = { path = "../jcs", version = "=0.1.0" }
+# repository rules (src/tools/repo.rs)
+ignorespec = { path = "../ignorespec", version = "=0.1.0" }
+codeowners = { path = "../codeowners", version = "=0.1.0" }
+ecfg = { path = "../ecfg", version = "=0.1.0" }
+# robots.txt (src/tools/robots.rs)
+robotsguard = { path = "../robotsguard", version = "=0.1.0" }
+# schedules, versions, licenses, quantities (src/tools/schedule.rs)
+cronspec = { path = "../cronspec", version = "=0.1.0" }
+semverreq = { path = "../semverreq", version = "=0.1.0" }
+spdx = { path = "../spdx", version = "=0.1.0" }
+k8squantity = { path = "../k8squantity", version = "=0.1.0" }
+
+[[bin]]
+name = "devfacts"
+path = "src/main.rs"
