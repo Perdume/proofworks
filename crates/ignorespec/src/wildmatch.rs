@@ -12,9 +12,9 @@
 //! - `**` counts as "any number of directories" only when it is a whole
 //!   path segment of the pattern string it is handed. Callers that strip a
 //!   literal prefix first (git's `match_pathname` does) therefore turn
-//!   `a**/b` into a real `**/` (see `SPEC.md`, rule 4.3).
+//!   `a**/b` into a real `**/` (see ignorespec's `SPEC.md`, rule 4.3).
 //!
-//! C strings end at NUL; [`at`] returns 0 past the end so the port can read
+//! C strings end at NUL; `at` returns 0 past the end so the port can read
 //! one byte beyond a slice exactly where the C code reads the terminator.
 
 /// `WM_CASEFOLD`: ASCII case-insensitive matching (git's `core.ignoreCase`).
@@ -339,7 +339,7 @@ fn dowild(pat: &[u8], p0: usize, text: &[u8], t0: usize, flags: u32) -> R {
 /// git's `wildmatch(pattern, text, flags) == WM_MATCH`.
 ///
 /// Both slices are treated as C strings: matching stops at the first NUL
-/// byte. Patterns produced by [`crate::Pattern`] never contain NUL.
+/// byte. (Patterns read from files never contain NUL.)
 pub fn wildmatch(pattern: &[u8], text: &[u8], flags: u32) -> bool {
     let pattern = cut_nul(pattern);
     let text = cut_nul(text);

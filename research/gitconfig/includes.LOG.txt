@@ -1,0 +1,18 @@
+git version 2.43.0
+
+## §5a git config -f with a valueless remote URL and a hasconfig: condition
+./includes.sh: line 13: 27009 Segmentation fault      ( cd "$T" && git config -f c1 --includes --list )
+exit 139
+
+## §5b every command in such a repository, with hasconfig: in ~/.gitconfig
+./includes.sh: line 21: 27014 Segmentation fault      HOME="$T/home" git $cmd > /dev/null 2>&1
+git status: exit 139
+./includes.sh: line 21: 27016 Segmentation fault      HOME="$T/home" git $cmd > /dev/null 2>&1
+git log: exit 139
+./includes.sh: line 21: 27018 Segmentation fault      HOME="$T/home" git $cmd > /dev/null 2>&1
+git rev-parse HEAD: exit 139
+
+## §4 go-git ignores include.path (identity kept in an included file)
+git:    Included Name <inc@example.com>
+go-git: user.name="" user.email=""
+go-git: raw include.path=~/.gitconfig-identity

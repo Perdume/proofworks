@@ -12,7 +12,12 @@ use gitconfig::{Dialect, lint};
 const USAGE: &str = "\
 usage: gitconfig [--git244] <command> FILE [args]
 
-  list [-z] FILE                   like git config -f FILE --list [-z]
+  list [-z] [--includes] [--show-origin] FILE
+                                   like git config -f FILE --list [-z];
+                                   --includes follows include.path and
+                                   includeIf (gitdir:, gitdir/i:,
+                                   onbranch:, hasconfig:remote.*.url:)
+                                   from the current directory's repository
   get [--type T] [--all] FILE KEY  like git config -f FILE --get[-all] KEY
                                    T: bool | int | bool-or-int
   set FILE KEY VALUE               like git config -f FILE KEY VALUE
@@ -97,6 +102,58 @@ fn take_opt(args: &mut Vec<String>, flag: &str) -> Option<String> {
     }
 }
 
+/// Prefix every record of `--list` output with `file:PATH`.
+fn with_origin(path: &str, listed: &[u8], nul: bool) -> Vec<u8> {
+    let mut prefix = b"file:".to_vec();
+    if nul {
+        prefix.extend_from_slice(path.as_bytes());
+        prefix.push(0);
+    } else {
+        gitconfig::include::quote_c_style(path.as_bytes(), &mut prefix);
+        prefix.push(b'\t');
+    }
+    let mut out = Vec::new();
+    let mut rest = listed;
+    while !rest.is_empty() {
+        let end = if nul {
+            // key \n value \0  or  key \0
+            rest.iter()
+                .position(|&c| c == 0)
+                .map_or(rest.len(), |i| i + 1)
+        } else {
+            rest.iter()
+                .position(|&c| c == b'\n')
+                .map_or(rest.len(), |i| i + 1)
+        };
+        out.extend_from_slice(&prefix);
+        out.extend_from_slice(&rest[..end]);
+        rest = &rest[end..];
+    }
+    out
+}
+
+fn list_includes(path: &str, dialect: Dialect, nul: bool, origin: bool) -> ExitCode {
+    use gitconfig::include::{self, Env, Fetch, Options, StdEnv};
+    let mut env = match StdEnv::from_process() {
+        Ok(e) => e,
+        Err(e) => return die(&format!("fatal: {e}"), 128),
+    };
+    if env.fetch(path.as_bytes()) == Fetch::Missing {
+        return die(
+            &format!("fatal: unable to read config file '{path}': No such file or directory"),
+            128,
+        );
+    }
+    let loaded = include::load(&mut env, &[path.as_bytes()], Options::git(dialect, false));
+    let mut stdout = std::io::stdout().lock();
+    let _ = stdout.write_all(&loaded.list(nul, origin));
+    let _ = stdout.flush();
+    match loaded.result() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => die(&format!("fatal: {e}"), e.exit_code() as u8),
+    }
+}
+
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let dialect = if take_flag(&mut args, "--git244") {
@@ -113,9 +170,14 @@ fn main() -> ExitCode {
     match cmd.as_str() {
         "list" => {
             let nul = take_flag(&mut args, "-z");
+            let includes = take_flag(&mut args, "--includes");
+            let origin = take_flag(&mut args, "--show-origin");
             let [path] = &args[..] else {
                 return die(USAGE, 129);
             };
+            if includes {
+                return list_includes(path, dialect, nul, origin);
+            }
             let input = match read(path) {
                 Ok(Some(b)) => b,
                 Ok(None) => {
@@ -129,6 +191,11 @@ fn main() -> ExitCode {
                 Err(c) => return c,
             };
             let (out, res) = gitconfig::list(&input, dialect, nul);
+            let out = if origin {
+                with_origin(path, &out, nul)
+            } else {
+                out
+            };
             let _ = stdout.write_all(&out);
             let _ = stdout.flush();
             match res {

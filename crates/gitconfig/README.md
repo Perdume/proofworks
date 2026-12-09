@@ -24,6 +24,9 @@ of git's own tokenizer and editor, checked against the git binary.
 - A canonical writer whose output git reads back unchanged.
 - A linter for the constructs on which readers (and git's own section
   editor) disagree.
+- `include.path` and `includeIf` (`gitdir:`, `gitdir/i:`, `onbranch:`,
+  `hasconfig:remote.*.url:`) resolved as git resolves them, with git's
+  `wildmatch`, `interpolate_path` and real-path rules.
 
 ## Use
 
@@ -49,10 +52,33 @@ true), git's line number and the byte span the entry occupies.
 `gitconfig::list` returns exactly what `git config --list [-z]` prints,
 including the entries git printed before dying on a bad line.
 
+Includes:
+
+```rust
+use gitconfig::include::{load, Options, StdEnv};
+// The current process: cwd, $PWD, $HOME, the repository found from cwd.
+let mut env = StdEnv::from_process()?;
+let loaded = load(&mut env, &[b"/home/me/.gitconfig".as_slice(), b".git/config"], Options::default());
+loaded.result()?;                       // git's fatal errors, with file and line
+let cfg = loaded.config();              // merged view: get, get_bool, ...
+for e in loaded.entries() { /* e.path: the file it came from */ }
+```
+
+`load` delivers entries in git's order (an included file's entries right
+after the `include.path` that names it), follows relative paths from the
+directory of the *including* file, expands `~/`, `~user/` and `%(prefix)/`,
+skips missing files, stops where git stops (directories, valueless
+`include.path`, unknown `~user`, more than 10 levels, a `remote.*.url` inside
+a file a `hasconfig:` condition included), and evaluates `gitdir:` against
+the git dir's real path and then its `$PWD`-based absolute path, as git
+does. Everything outside the bytes goes through the `Env` trait, so the
+resolver is `no_std` too; `StdEnv` is the file system implementation
+(git's `strbuf_realpath`, `$PWD` handling, repository discovery, `HEAD`).
+
 CLI:
 
 ```
-gitconfig list [-z] FILE                       # git config -f FILE --list
+gitconfig list [-z] [--includes] [--show-origin] FILE   # git config -f FILE --list
 gitconfig get [--type bool|int|bool-or-int] [--all] FILE KEY
 gitconfig set|add FILE KEY VALUE
 gitconfig unset|unset-all FILE KEY [--fixed-value V]
@@ -86,6 +112,29 @@ cases; gitconfig has to reproduce every digest. `make verify-full` runs git
 on all 129,909 cases again (0 mismatches, and the record reproduces byte for
 byte) and on 20,000 cases from a seed that was never recorded (0
 mismatches).
+
+Includes are checked the same way, on 34,061 generated directory trees. Each
+tree has a repository (odd names: `[`, `*`, `?`, `\`, spaces, mixed case),
+config files that include each other, symbolic links to the repository, to
+files and to nothing, a home directory (real, symlinked, missing, empty,
+unset), and git runs in it as
+`git config -f TOP --includes --show-origin --list [-z]` with varying
+`$PWD`. Both git and gitconfig read the same tree, so `StdEnv` is tested
+along with the resolver; the root path is replaced by a token before
+hashing, so the record does not depend on where it was made.
+
+| family | trees | what |
+|---|---:|---|
+| inc-curated | 61 | every rule above, one at a time |
+| inc-graph | 8,000 | random include graphs: relative, `./`, `../`, absolute, `~/`, `~user/`, `%(prefix)/`, through links, dangling links, directories, cycles, depth, valueless and quoted paths, `[Include] PATH`, `[include "x"]`, syntax errors in included files |
+| inc-gitdir | 8,000 | `gitdir:`/`gitdir/i:` patterns derived from the repository name (wildcards, classes, escapes, case flips), `./`, `../`, `~/` with a symlinked or broken `$HOME`, real path vs `$PWD` path |
+| inc-branch | 4,000 | `onbranch:` patterns against branch names, detached and non-branch `HEAD`, chained symbolic refs, invalid ref names |
+| inc-url | 10,000 | `hasconfig:remote.*.url:` as a wildmatch oracle: random URLs and patterns over `a b / * ? [ ] ! ^ - \ . : A` |
+| inc-hasconfig | 4,000 | URLs in included files and after the condition, forbidden URLs in `hasconfig:`-included files, valueless URLs, conditions on keys other than `path` |
+
+The include oracle found git crashing too ([FINDINGS.md](FINDINGS.md) §5);
+the corpus has 39 such trees and gitconfig predicts each crash
+(`ValuelessUrl::Fail`; the default follows the fix in git's master).
 
 Things git 2.43 does that gitconfig deliberately does not do:
 
