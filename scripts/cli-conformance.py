@@ -228,6 +228,9 @@ JSON_CASES = [
     ("sheetdiff", ["--json", "{r:apps/sheetdiff/tests/fixtures/stock-old.xlsx}",
                    "{r:apps/sheetdiff/tests/fixtures/stock-new.xlsx}", "--key", "품번"]),
     ("sheetdiff", ["--json", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}"]),
+    ("doccompare", ["--json", "{r:crates/doccompare/tests/data/contract-v1.docx}", "{r:crates/doccompare/tests/data/contract-v2.hwp}"]),
+    ("doccompare", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
+    ("doccompare", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
     ("img2pdf", ["inspect", "{r:apps/img2pdf/tests/fixtures/phone-samsung.jpg}", "{f:" + NASTY + "}"]),
     ("img2pdf", ["--json", "{r:apps/img2pdf/tests/fixtures/phone-samsung.jpg}", "-o", "{f:}"]),
     ("img2pdf", ["--json", "{r:apps/img2pdf/tests/fixtures/lossy.webp}", "-o", "{f:}"]),
@@ -242,6 +245,11 @@ JSON_CASES = [
     ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
     ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
+    ("pdfpages", ["info", "--json", "{r:crates/pdfpages/tests/data/bad-offsets.pdf}"]),
+    ("pdfpages", ["info", "--json", "{f:" + NASTY + "}"]),
+    ("pdfpages", ["images", "--json", "{r:crates/pdfpages/tests/data/reportlab.pdf}"]),
+    ("pdfpages", ["revisions", "--json", "{r:crates/pdfpages/tests/data/incremental3-xs.pdf}"]),
+    ("pdfpages", ["revisions", "--json", "{f:" + NASTY + "}"]),
     ("kakaolog", ["--json", "{r:crates/kakaolog/tests/data/android-ko-pasted.txt}"]),
     ("kakaolog", ["--json", "{f:[" + NASTY + "] [오후 3:04] " + NASTY + "\n[x] [오후 3:05] " + NASTY + "\n}"]),
     ("kakaolog", ["--json", "{f:" + NASTY + "}"]),
@@ -249,6 +257,8 @@ JSON_CASES = [
                  "{r:crates/doctext/tests/data/old-word.doc}"]),
     ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),
     ("doctext", ["--sniff", "--json", "{f:" + NASTY + "}", "{r:crates/doctext/tests/data/hand-hangul.hwpx}"]),
+    ("photosort", ["plan", "--json", "{r:apps/photosort/tests/fixtures/album}"]),
+    ("photosort", ["plan", "--json", "--folders", "flat", "{f:" + NASTY + "}", "{r:apps/photosort/tests/fixtures/album/phone/IMG_0001.JPG}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
