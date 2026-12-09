@@ -10,6 +10,7 @@ pub mod array;
 pub mod constraint;
 pub mod construct;
 pub mod coset;
+pub mod cphf;
 pub mod cyclic;
 pub mod engine;
 pub mod gf;

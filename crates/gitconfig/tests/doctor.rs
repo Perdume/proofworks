@@ -1015,6 +1015,181 @@ fn merge_tools() {
 }
 
 #[test]
+fn tls_files_and_backend() {
+    // research/gitconfig/ssl: what git dies on, and what rescues it.
+    let s = Scenario {
+        name: "tls",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[http]\n\tsslCAInfo = ~/certs/corp-ca.pem\n\tsslBackend = openssl\n\
+                 [http \"https://git.example.com\"]\n\tsslCert = ~/certs/me.pem\n\
+                 \tsslKey = ~/certs/me.key\n\
+                 [http \"https://other.example.com\"]\n\tsslVerify = false\n\
+                 \tsslCAInfo = ~/certs/none.pem\n\tsslKey = ~/certs/none.key\n\tsslBackend = gnutls\n\
+                 [http \"https://dir.example.com\"]\n\tsslCAInfo = ~/certs\n\
+                 \tsslCert = ~/certs/me.pem\n\tsslKey =\n\
+                 [http \"https://win.example.com\"]\n\tsslBackend = schannel\n",
+            ),
+            ("home/certs/me.pem", "certificate\n"),
+            // Debian and Ubuntu's git-remote-https links libcurl-gnutls.
+            ("exec/git-remote-https", "\u{7f}ELF\0libcurl-gnutls.so.4\0"),
+        ],
+        dirs: &["noexec"],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    let run = |extra: &[(&str, &str)]| {
+        let mut c = command(BIN, &s, &root);
+        for &(k, v) in extra {
+            c.env(k, subst(v, &root));
+        }
+        let out = c.arg("doctor").output().unwrap();
+        let text = String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}");
+        (text, out.status.code().unwrap())
+    };
+    let effect = |k: &str| gitconfig::lint::path_key(k.as_bytes()).unwrap().effect;
+    let (ca, key) = (effect("http.sslCAInfo"), effect("http.sslKey"));
+    let backend = |line: usize, key: &str, name: &str, why: &str| {
+        format!(
+            "{{root}}/home/.gitconfig:{line}: UnsupportedBackend: {key} = {name}, but {why}: every \
+             http and https fetch, pull, push and clone dies (\"Unsupported SSL backend \
+             '{name}'\"), though git's documentation says the setting is then ignored\n"
+        )
+    };
+    let gnutls = "this machine's git has libcurl with GnuTLS alone ({root}/exec/git-remote-https \
+                  links libcurl-gnutls), so only gnutls works";
+    let (out, code) = run(&[("GIT_EXEC_PATH", "{root}/exec")]);
+    let want = [
+        format!(
+            "{{root}}/home/.gitconfig:2: MissingPath: http.sslCAInfo names \
+             {{root}}/home/certs/corp-ca.pem, which does not exist: {ca} (git 2.52 and later skip \
+             ':(optional)~/certs/corp-ca.pem')\n"
+        ),
+        backend(3, "http.sslBackend", "openssl", gnutls),
+        format!(
+            "{{root}}/home/.gitconfig:6: MissingPath: http.https://git.example.com.sslKey names \
+             {{root}}/home/certs/me.key, which does not exist: {key} (git 2.52 and later skip \
+             ':(optional)~/certs/me.key')\n"
+        ),
+        // other.example.com: no verification, no certificate, gnutls.
+        format!(
+            "{{root}}/home/.gitconfig:13: MissingPath: http.https://dir.example.com.sslCAInfo \
+             names {{root}}/home/certs, which is a directory: {ca}\n"
+        ),
+        format!(
+            "{{root}}/home/.gitconfig:15: MissingPath: http.https://dir.example.com.sslKey is \
+             empty: {key}\n"
+        ),
+        backend(
+            17,
+            "http.https://win.example.com.sslBackend",
+            "schannel",
+            gnutls,
+        ),
+    ]
+    .concat();
+    assert_eq!(out, want);
+    assert_eq!(code, 1);
+    // The environment wins over the files; without libcurl-gnutls only
+    // schannel (Windows' own) is known not to work here.
+    let (out, _) = run(&[
+        ("GIT_EXEC_PATH", "{root}/noexec"),
+        ("GIT_SSL_NO_VERIFY", "1"),
+        ("GIT_SSL_KEY", "{root}/home/certs/me.pem"),
+    ]);
+    let schannel = if cfg!(windows) {
+        String::new()
+    } else {
+        backend(
+            17,
+            "http.https://win.example.com.sslBackend",
+            "schannel",
+            "schannel is Windows' own TLS library, which no libcurl here has",
+        )
+    };
+    assert_eq!(out, schannel);
+    // A certificate from the environment makes every key count.
+    let (out, _) = run(&[
+        ("GIT_EXEC_PATH", "{root}/noexec"),
+        ("GIT_SSL_NO_VERIFY", "1"),
+        ("GIT_SSL_CERT", "{root}/home/certs/me.pem"),
+    ]);
+    assert!(
+        out.contains(".gitconfig:10: MissingPath: http.https://other.example.com.sslKey"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn tls_proxy_pins_and_cookies() {
+    let s = Scenario {
+        name: "tls proxy",
+        files: &[(
+            "home/.gitconfig",
+            "[http]\n\tproxy = https://proxy.example:3128\n\
+             \tproxySSLCAInfo = ~/certs/proxy-ca.pem\n\tproxySSLCert = {root}/certs/none.pem\n\
+             \tproxySSLKey = {root}/certs/none.key\n\tpinnedPubkey = sha256//AAAA=\n\
+             \tcookieFile = ~/.gitcookies\n[http \"https://git.example.com\"]\n\
+             \tpinnedPubkey = ~/certs/pin.pem\n\tcookieFile = -\n",
+        )],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    let run = |extra: &[(&str, &str)]| {
+        let mut c = command(BIN, &s, &root);
+        for &(k, v) in extra {
+            c.env(k, subst(v, &root));
+        }
+        let out = c.arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let effect = |k: &str| gitconfig::lint::path_key(k.as_bytes()).unwrap().effect;
+    let want = format!(
+        "{{root}}/home/.gitconfig:3: LiteralPath: git passes http.proxySSLCAInfo to libcurl as \
+         written, though its documentation calls it a pathname: '~/certs/proxy-ca.pem' is not \
+         expanded and names no file: {}; write the full path\n\
+         {{root}}/home/.gitconfig:4: MissingPath: http.proxySSLCert names {{root}}/certs/none.pem, \
+         which does not exist: {}\n\
+         {{root}}/home/.gitconfig:5: MissingPath: http.proxySSLKey names {{root}}/certs/none.key, \
+         which does not exist: {}\n\
+         {{root}}/home/.gitconfig:7: IgnoredPath: http.cookieFile names {{root}}/home/.gitcookies, \
+         which does not exist: git sends none of its cookies, without a word\n\
+         {{root}}/home/.gitconfig:9: MissingPath: http.https://git.example.com.pinnedPubkey names \
+         {{root}}/home/certs/pin.pem, which does not exist: {} (git 2.52 and later skip \
+         ':(optional)~/certs/pin.pem')\n",
+        effect("http.proxySSLCAInfo"),
+        effect("http.proxySSLCert"),
+        effect("http.proxySSLKey"),
+        effect("http.pinnedPubkey"),
+    );
+    assert_eq!(run(&[]), want);
+    // The environment's certificate and key replace the files.
+    let out = run(&[
+        ("GIT_PROXY_SSL_CERT", "{root}/home/.gitconfig"),
+        ("GIT_PROXY_SSL_KEY", "{root}/home/.gitconfig"),
+    ]);
+    assert!(!out.contains("MissingPath: http.proxySSL"), "{out}");
+    assert!(
+        out.contains(":3: LiteralPath") && out.contains(":9: MissingPath"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn valueless_crash() {
     let s = Scenario {
         name: "valueless",
