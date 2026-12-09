@@ -1,0 +1,27 @@
+[package]
+name = "cspguard"
+version = "0.1.0"
+description = "Content-Security-Policy without dependencies: the policy parser and the allow/block decision for scripts, styles, images, frames, workers, inline code, eval and frame-ancestors as Chromium makes it, with the directive that decided, and a linter for source expressions that do nothing"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/cspguard"
+publish = false
+keywords = ["csp", "content-security-policy", "security", "no_std", "browser"]
+categories = ["web-programming", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[dev-dependencies]
+jcs = { path = "../jcs" }
+urlguard = { path = "../urlguard" }
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "cspguard"
+path = "src/bin/cspguard.rs"
+required-features = ["std"]
