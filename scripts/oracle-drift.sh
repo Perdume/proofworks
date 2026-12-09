@@ -691,22 +691,32 @@ recipe() {
     # (vendor.py writes suite/MANIFEST; tests/suite.rs holds the vendored files
     # to it), and the three pinned YAML parsers (libfyaml built with CMake, the
     # spec-generated reference parser, eemeli/yaml) re-record the verdicts of
-    # tests/data/differential.tsv.
+    # tests/data/differential.tsv. The 13 pinned YAML readers of the reader
+    # models (PyYAML, ruamel, Psych, SnakeYAML, go-yaml v2/v3, kubectl's
+    # sigs.k8s.io/yaml, compose-go, js-yaml 4.1/4.3/5, eemeli/yaml, GitHub's
+    # workflow parser) re-record tests/data/readers.tsv.
     need_python
     need_npm
     need_cc
+    need_go
+    need_java
+    need_ruby
     command -v cmake >/dev/null || unverified "cmake not found (libfyaml is built with CMake)"
-    need_net github.com raw.githubusercontent.com registry.npmjs.org
+    need_net github.com raw.githubusercontent.com registry.npmjs.org pypi.org files.pythonhosted.org proxy.golang.org repo1.maven.org
     stage research/yamlguard crates/yamlguard/suite
-    rm -rf "$TMP/crates/yamlguard/suite/yaml-test-suite"
+    rm -rf "$TMP/crates/yamlguard/suite/yaml-test-suite" "$TMP/research/yamlguard/readers/bin"
     git_fixture SUITE_YAML research/yamlguard/upstream
-    expect crates/yamlguard/suite/MANIFEST crates/yamlguard/tests/data/differential.tsv
+    expect crates/yamlguard/suite/MANIFEST crates/yamlguard/tests/data/differential.tsv crates/yamlguard/tests/data/readers.tsv
     run research/yamlguard python3 -I vendor.py upstream ../../crates/yamlguard/suite
     suite SUITE_YAML_LICENSE crates/yamlguard/suite/yaml-test-suite License:LICENSE
     npm_ci research/yamlguard/oracles/node
     run research/yamlguard/oracles ./install.sh
     run research/yamlguard/diff python3 -I record.py --no-yamlguard
+    npm_ci research/yamlguard/readers/node
+    run research/yamlguard/readers ./install.sh
+    run research/yamlguard/readers python3 -I record.py
     ORACLES+=("$(sed -n 's/^\(LIBFYAML\|REFPARSER\)=//p' "$ROOT/research/yamlguard/oracles/pins.env" | cut -c1-40 | tr '\n' ' ')")
+    ORACLES+=("readers: $(tr '\n' ';' < "$TMP/research/yamlguard/readers/pins.txt")")
     ;;
 
   *)
