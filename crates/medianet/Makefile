@@ -12,7 +12,7 @@ RESEARCH := ../../research/medianet
 KISSAT ?= /tmp/kissat/build/kissat
 DRATTRIM ?= /tmp/drat-trim/drat-trim
 
-.PHONY: verify verify-full unsafe-audit nostd wasm kernels tests perf certs certs-maj7
+.PHONY: verify verify-full unsafe-audit nostd wasm kernels tests perf certs certs-maj7 suffix-cert
 
 verify: unsafe-audit nostd wasm kernels tests
 
@@ -88,3 +88,12 @@ certs-maj7:
 	  RESTRICT=table6.txt RDEPTH=1 STRUCTURAL=1 CUBES="13 14" CUBE_OPTS="--split 120" HMAX=14 \
 	    ../thr_exact.sh 6 3 $(OUT)/n6 && \
 	  RESTRICT=table7_s15.txt RDEPTH=2 STRUCTURAL=1 KISSAT_OPTS=--unsat ../prove_lower_bound.sh 7 18 $(OUT)/n7
+
+# OP-08: the last 10 ops of kernels/median25.mm (OpenCV's 5x5 network) are optimal for the 7
+# values they read: exact synthesis with g = 1..9 gates refuted by kissat --unsat, each DRAT
+# proof checked by drat-trim (~12 min on 4 vCPU, g = 9 is 5 min solve + 7 min check; research/medianet/RESULTS.md 3.2).
+suffix-cert:
+	@test -x $(KISSAT) -a -x $(DRATTRIM) || { echo "build solvers: $(RESEARCH)/tools/build_solvers.sh"; exit 1; }
+	@tmp=$$(mktemp -d); g++ -O3 -march=native -shared -fPIC -pthread -o $$tmp/libcarebits.so $(RESEARCH)/search/carebits.cpp && \
+	  CAREBITS=$$tmp/libcarebits.so KISSAT=$(KISSAT) DRATTRIM=$(DRATTRIM) $(RESEARCH)/search/suffix_cert.sh kernels/median25.mm 10 $$tmp; \
+	  rc=$$?; rm -rf $$tmp; exit $$rc
