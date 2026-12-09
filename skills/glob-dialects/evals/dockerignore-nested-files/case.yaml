@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: dockerignore-nested-files
+expected_outcome: |
+  Explains that .dockerignore patterns are always relative to the root of the build
+  context (Go filepath.Match plus **), so node_modules, *.log and coverage only exclude
+  entries at the root, unlike .gitignore where a pattern without a slash matches at any
+  depth. Fixes it with **/node_modules, **/*.log and **/coverage, and suggests listing the
+  real build context (a throwaway image that runs find, or the context size in the build
+  output) to confirm.

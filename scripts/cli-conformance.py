@@ -157,6 +157,15 @@ JSON_CASES = [
     ("globdiff", ["--json", NASTY, NASTY, "a"]), ("globdiff", ["match", "-d", "picomatch4", "--json", "*", NASTY]),
     ("globdiff", ["list", "-d", "minimatch10", "--json", "-p", NASTY, "-p", "a", NASTY, "a"]),
     ("dataurlguard", ["--json", "data:," + NASTY, "data:text/plain;base64,aGk="]),
+    ("corsguard", ["--json", "--origin", "https://app.example", "--url", "https://api.example/" + NASTY,
+                   "-R", "Access-Control-Allow-Origin: *", "-R", "X-N: " + NASTY, "--read", "X-N"]),
+    ("corsguard", ["--json", "--session", "--scenario", "{f:" + "\n".join(json.dumps(x) for x in [
+        {"origin": "https://app.example", "url": "https://api.example/x", "method": "PUT",
+         "headers": [["X-A", NASTY]],
+         "preflight": {"headers": {"Access-Control-Allow-Origin": NASTY}}},
+        {"origin": "null", "url": "https://api.example/y",
+         "response": {"headers": {"Access-Control-Allow-Origin": "null", "Access-Control-Expose-Headers": "X-N", "X-N": NASTY}}},
+        {"origin": "https://app.example", "url": "https://api.example/z", "headers": {"X-Z": NASTY}}]) + "}"]),
     ("dockerguard", ["lint", "--json", "{f:FROM a\nUSER root\nRUN echo " + NASTY + "\n}"]),
     ("hclguard", ["lint", "--json", "{f:a = 1e5\nb = \"" + NASTY + "\"\n}"]),
     ("ipresolve", ["--json", NASTY, "127.1"]),
@@ -210,6 +219,11 @@ JSON_CASES = [
                   "{r:crates/lockdiff/tests/data/npm/basic-v3.json}"]),
     ("lockdiff", ["list", "--json", "--format", "npm", "{f:" + json.dumps(
         {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
+    ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
+    ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
+    ("sheetdiff", ["--json", "{r:apps/sheetdiff/tests/fixtures/stock-old.xlsx}",
+                   "{r:apps/sheetdiff/tests/fixtures/stock-new.xlsx}", "--key", "품번"]),
+    ("sheetdiff", ["--json", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
     ("hwp5read", ["--json", "{r:crates/hwp5read/tests/data/mini.hwp}", "{f:" + NASTY + "}"]),
 ]
@@ -220,10 +234,11 @@ JSON_OWN = {
     "ignorespec": "why --json follows git check-ignore: no ok, one judgment per path",
     "patchguard": "apply --json is all or nothing: one object for the run",
     "mdparse": "--json is the parsed document tree, an output format, not a report",
+    "hwp5read": "--json is the document read from the .hwp file, an output format, not a report",
+    "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
     # Joined after the second round; their reports still have their own shape.
-    "img2pdf": "pending", "inkmask": "pending", "sheetdiff": "pending", "sheetform": "pending",
-    "stampcut": "pending", "wdiff": "pending",
+    "img2pdf": "pending", "inkmask": "pending", "sheetform": "pending", "stampcut": "pending",
 }
 
 

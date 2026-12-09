@@ -33,7 +33,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checksum codeowners datefmt ecfg floatparse fnv ghaflow globdiff
+  base32 base85 cbor checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
   hexguard httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
@@ -597,6 +597,27 @@ recipe() {
     runsh research/round23/img 'go run gen.go > golden.tsv'
     run research/round23/img python3 -I gen.py
     gomod research/round23/img
+    ;;
+
+  corsguard)
+    # Playwright's Chromium (package-lock pins playwright, which pins the
+    # browser build) runs every corpus case against local servers.
+    local dir=research/corsguard/oracle got
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/corsguard
+    expect crates/corsguard/tests/data/corpus.jsonl crates/corsguard/tests/data/chromium.jsonl
+    npm_ci "$dir"
+    if ! (cd "$TMP/$dir" && node -e "process.exit(require('fs').existsSync(require('playwright').chromium.executablePath()) ? 0 : 1)"); then
+      (cd "$TMP/$dir" && npx --no-install playwright install --with-deps chromium) >"$TMP/.pw.log" 2>&1 \
+        || { tail -5 "$TMP/.pw.log"; unverified "could not install Playwright's Chromium"; }
+    fi
+    run "$dir" python3 -I gen.py ../../../crates/corsguard/tests/data/corpus.jsonl
+    run "$dir" node run.mjs ../../../crates/corsguard/tests/data/corpus.jsonl ../../../crates/corsguard/tests/data/chromium.jsonl
+    got="$(head -1 "$TMP/crates/corsguard/tests/data/chromium.jsonl" | sed -E 's/.*"chromium": ?"([^"]*)".*/\1/')"
+    [ "$got" = "$ORACLE_CHROMIUM" ] || unverified "Chromium $got is not the pinned $ORACLE_CHROMIUM (scripts/oracle-pins.env)"
+    ORACLES+=("Chromium $got")
     ;;
 
   robotsguard)
