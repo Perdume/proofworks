@@ -1,0 +1,22 @@
+ND	"10"	parseInt10=10	parseIntAuto=10	Number=10
+ND	" 10"	parseInt10=10	parseIntAuto=10	Number=10
+ND	"10 "	parseInt10=10	parseIntAuto=10	Number=10
+ND	" 10 "	parseInt10=10	parseIntAuto=10	Number=10
+ND	"+10"	parseInt10=10	parseIntAuto=10	Number=10
+ND	"-10"	parseInt10=-10	parseIntAuto=-10	Number=-10
+ND	"010"	parseInt10=10	parseIntAuto=10	Number=10
+ND	"0x10"	parseInt10=0	parseIntAuto=16	Number=16
+ND	"0X1F"	parseInt10=0	parseIntAuto=31	Number=31
+ND	"0o17"	parseInt10=0	parseIntAuto=0	Number=15
+ND	"0b101"	parseInt10=0	parseIntAuto=0	Number=5
+ND	"1_000"	parseInt10=1	parseIntAuto=1	Number=NaN
+ND	"10abc"	parseInt10=10	parseIntAuto=10	Number=NaN
+ND	"0xg"	parseInt10=0	parseIntAuto=NaN	Number=NaN
+ND	"abc"	parseInt10=NaN	parseIntAuto=NaN	Number=NaN
+ND	""	parseInt10=NaN	parseIntAuto=NaN	Number=0
+ND	"9999999999999999999999"	parseInt10=1e+22	parseIntAuto=1e+22	Number=1e+22
+ND	"-0"	parseInt10=0	parseIntAuto=0	Number=0
+ND	"  -5  "	parseInt10=-5	parseIntAuto=-5	Number=-5
+ND	"１２３"	parseInt10=NaN	parseIntAuto=NaN	Number=NaN
+ND	"١٢٣"	parseInt10=NaN	parseIntAuto=NaN	Number=NaN
+ND	"0000"	parseInt10=0	parseIntAuto=0	Number=0
