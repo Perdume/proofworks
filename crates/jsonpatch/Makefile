@@ -5,22 +5,26 @@
 #   hygiene   no_std + alloc, forbid(unsafe_code), no `unsafe` in src/
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
-#             - oracle: the official json-patch/json-patch-tests suite
-#               (RFC 6902, 108 cases: 74 success, 34 error; 4 disabled skipped).
-#               doc+patch are parsed with the crate's own JSON parser, the patch
-#               applied, and the result deep-compared (order-independent for
-#               objects) to the suite's expected (research/round34).
+#             - oracle (RFC 6902): the official json-patch/json-patch-tests
+#               suite (108 cases: 74 success, 34 error; 4 disabled skipped).
+#               doc+patch parsed with the crate's own JSON parser, applied, and
+#               deep-compared (order-independent for objects) (research/round34).
+#             - oracle (RFC 7386 merge patch): the RFC 7386 Appendix A table
+#               plus a 4000-case differential corpus from the npm
+#               json-merge-patch reference (research/round35).
 #             - robustness: 500k random texts never panic the parser and
 #               serialize round-trips; 300k random patches on random docs never
 #               panic and never corrupt.
-#             - documented: RFC 6901 pointer escaping, RFC 6902 move/test.
+#             - documented: RFC 6901 pointer escaping, RFC 6902 move/test,
+#               RFC 7386 idempotence / wholesale replacement.
 #
-# verify-full re-fetches the official suite JSON and regenerates the corpus.
+# verify-full re-fetches both oracles and regenerates the corpora.
 
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 RES := $(ROOT)/research/round34/jsonpatch
+RES_MERGE := $(ROOT)/research/round35/jsonmergepatch
 
 .PHONY: verify verify-full hygiene wasm test oracle-drift
 
@@ -45,7 +49,9 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'jsonpatch: re-fetch the official suite and regenerate with research/round34/jsonpatch/gen.py (needs network for the JSON)'
+	@echo 'jsonpatch: re-fetch the RFC 6902 suite and regenerate (needs network for the JSON)'
 	@cd $(RES) && bash fetch.sh && python3 -I gen.py
-	@git --no-pager diff --stat crates/jsonpatch/tests/corpus.rs || true
-	@echo 'jsonpatch: corpus regenerated; run `make verify.jsonpatch` to re-check'
+	@echo 'jsonpatch: regenerate the RFC 7386 merge-patch corpus from the npm reference (needs node + npm)'
+	@cd $(RES_MERGE) && bash fetch.sh && python3 -I gen.py
+	@git --no-pager diff --stat crates/jsonpatch/tests/corpus.rs crates/jsonpatch/tests/merge_corpus.rs || true
+	@echo 'jsonpatch: corpora regenerated; run `make verify.jsonpatch` to re-check'

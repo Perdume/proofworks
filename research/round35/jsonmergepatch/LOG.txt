@@ -1,0 +1,57 @@
+Round 35 — jsonpatch::merge_patch (RFC 7386 JSON Merge Patch)
+=============================================================
+
+Target (self-directed): RFC 7386 JSON Merge Patch -- the sister standard to
+RFC 6902 (round 34), carried by the application/merge-patch+json media type and
+used for HTTP PATCH and config overlays. Implemented as an extension of the
+existing crates/jsonpatch crate (reusing its JSON model / parser / serializer),
+the same "extend, don't duplicate" pattern as round 30 (spdx + satisfies); a
+separate crate would need a path dependency, which the zero-external-dependency
+hygiene rule forbids.
+
+Oracle: the RFC 7386 Appendix A authoritative table PLUS a differential corpus
+from the npm `json-merge-patch` reference implementation (the round 28/29
+differential pattern). probe.js first applies the 15 Appendix A cases through
+the reference and ASSERTS the reference agrees with the RFC (exiting non-zero on
+any disagreement), anchoring the oracle to the standard; it then generates 4000
+random (doc, patch) pairs over a small structured key space {a,b,c,d} with
+nested objects, arrays, scalars and nulls (patches lean toward objects with
+frequent nulls -- the interesting merge cases), applies each through the
+reference, and emits {doc, patch, expected}.
+
+Files:
+  probe.js       -- generates out.json (RFC appendix + 4000 differential) using
+                    npm json-merge-patch; deep-clones inputs (the reference's
+                    apply() mutates) so emitted docs are pristine.
+  package.json   -- pins json-merge-patch.
+  fetch.sh       -- npm install + node probe.js > out.json (needs network).
+  out.json       -- captured oracle output (vendored so gen.py runs offline).
+  gen.py         -- reads out.json, emits crates/jsonpatch/tests/merge_corpus.rs
+                    (4015 MergeCase rows: doc, patch, expected as compact JSON).
+
+Algorithm (RFC 7386 §2), crates/jsonpatch/src/lib.rs merge_patch():
+  if patch is an Object:
+      if target is not an Object: discard it (start from {})
+      for each (name, value) in patch:
+          if value is null: remove name from target (if present)
+          else: target[name] = merge_patch(target[name] or Null, value)
+      return target
+  else: return patch   (wholesale replace -- arrays are replaced, not merged)
+Member positions are preserved on update; object equality in the test is
+order-independent, so order is not load-bearing.
+
+Result (make verify.jsonpatch):
+  oracle (RFC 7386): 4015/4015 merge-patch cases (15 Appendix A + 4000
+                     reference-differential), 0 mismatch.
+  oracle (RFC 6902): 108/108 json-patch-tests still 0 mismatch.
+  documented:        null-free idempotence, wholesale replacement, arrays
+                     replaced not merged.
+  (hygiene / wasm / robustness unchanged from round 34.)
+
+Iteration note: the recursive definition transcribed directly; 4015/4015 with 0
+mismatch on the first run. The reference's agreement with the RFC Appendix A is
+checked inside probe.js, so the differential oracle is anchored to the standard.
+
+Scope: RFC 7386 exactly. Reuses the round-34 JSON model (no path dependency).
+Follow-on veins: relative JSON Pointer, JSONPath (RFC 9535 CTS), JSON Schema,
+JSON Canonicalization Scheme (RFC 8785).

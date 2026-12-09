@@ -1,4 +1,5 @@
 //! Zero-dependency [RFC 6902](https://www.rfc-editor.org/rfc/rfc6902) **JSON
+//! Patch** and [RFC 7386](https://www.rfc-editor.org/rfc/rfc7386) **JSON Merge
 //! Patch** engine with [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901)
 //! **JSON Pointer** resolution, over a self-contained
 //! [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259) JSON parser.
@@ -9,7 +10,8 @@
 //! (`add`, `remove`, `replace`, `move`, `copy`, `test`), and returns the
 //! patched document or a well-defined error. A patch is applied in order and
 //! fails atomically: if any operation fails, the call returns `Err` (callers
-//! that need the original keep their own copy).
+//! that need the original keep their own copy). [`merge_patch`] additionally
+//! implements the simpler RFC 7386 overlay (`application/merge-patch+json`).
 //!
 //! The crate is `#![no_std]` (only `alloc` is required), forbids
 //! non-memory-safe code, and has zero external dependencies. Every build runs
@@ -698,6 +700,50 @@ fn remove(mut doc: Json, tokens: &[String]) -> Result<(Json, Json), Error> {
         }
         _ => Err(Error::MissingLocation),
     }
+}
+
+// ---------------------------------------------------------------------------
+// JSON Merge Patch (RFC 7386)
+// ---------------------------------------------------------------------------
+
+/// Apply an [RFC 7386](https://www.rfc-editor.org/rfc/rfc7386) JSON Merge Patch.
+///
+/// A merge patch that is an object is applied recursively: a `null` member
+/// removes the corresponding key, any other member replaces or (for nested
+/// objects) merges it. A merge patch that is anything else replaces the target
+/// wholesale (so arrays are replaced, never merged). Merge Patch never fails.
+pub fn merge_patch(target: Json, patch: &Json) -> Json {
+    match patch {
+        Json::Object(members) => {
+            // If the target is not an object, its contents are discarded.
+            let mut obj = match target {
+                Json::Object(o) => o,
+                _ => Vec::new(),
+            };
+            for (name, pval) in members {
+                if matches!(pval, Json::Null) {
+                    if let Some(pos) = obj.iter().position(|(k, _)| k == name) {
+                        obj.remove(pos);
+                    }
+                } else {
+                    match obj.iter().position(|(k, _)| k == name) {
+                        Some(pos) => {
+                            let existing = core::mem::replace(&mut obj[pos].1, Json::Null);
+                            obj[pos].1 = merge_patch(existing, pval);
+                        }
+                        None => obj.push((name.clone(), merge_patch(Json::Null, pval))),
+                    }
+                }
+            }
+            Json::Object(obj)
+        }
+        _ => patch.clone(),
+    }
+}
+
+/// Convenience: parse `doc` and `patch` from JSON text and apply a merge patch.
+pub fn merge_patch_str(doc: &str, patch_text: &str) -> Result<Json, Error> {
+    Ok(merge_patch(parse(doc)?, &parse(patch_text)?))
 }
 
 fn replace(mut doc: Json, tokens: &[String], value: Json) -> Result<Json, Error> {
