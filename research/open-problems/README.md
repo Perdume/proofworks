@@ -32,7 +32,7 @@
 | [OP-11](OP-11-sequence-covering-arrays.md) | 순서 커버링 배열: SeqCAN(3, 11)은 9인가 10인가, 상한 기록 + 이벤트 순서 테스트 생성기 `seqcov` | 새 seqcov | t=3 정확값은 v<=10까지, Rust 생성기 없음 | 준비됨 |
 | [OP-12](OP-12-swiftdtoa-proof.md) | Swift `SwiftDtoa` v2의 Double·Float80 최단 출력 증명 | floatproof | binary64·float80은 무작위 수십억 개 시험뿐 | 준비됨 |
 | [OP-13](OP-13-locating-arrays.md) | 위치 배열 (1̄,2)-LA 최소 크기 확정(v=2, k>=13 미확정) + 실패 원인 짚는 생성기 `locarr` | 새 locarr | 2019 SAT 탐색이 12시간 제한에서 미확정으로 남김 | 준비됨 |
-| [OP-14](../minmax-sort/README.md) | 팬아웃 자유 min/max로 n개 값을 정렬하는 최소 연산 수 (CE 네트워크 2배보다 작을 수 있나) | research | sort3 = 6, sort4 = 10 DRAT 증명. sort5는 이 스레드에서 진행 | 진행 중 (이 스레드) |
+| [OP-14](OP-14-minmax-sort.md) | 팬아웃 자유 min/max로 n개 값을 정렬하는 최소 연산 수 (CE 네트워크 2배보다 작을 수 있나) | research | sort3 = 6, sort4 = 10 DRAT 증명(이 스레드). sort5 17개는 30분 큐브로 미해결 | 준비됨 (긴 탐색) |
 | [OP-15](OP-15-int-float-conv-proof.md) | Rust `compiler_builtins` 정수 <-> 실수 변환(u128 as f64 등) 전 범위 증명, .NET Int128과 같은 코드 | floatproof | 손으로 고른 시험 + 무작위 표본뿐 | 준비됨 |
 | [OP-16](OP-16-sqlite-float-text-proof.md) | SQLite 3.52 실수 <-> 문자열 변환(정수 산술 재작성, 15/17자리 왕복 규칙)의 증명 | floatproof | 문서가 왕복을 약속하지만 반올림·파서 정확성은 시험뿐 | 준비됨 |
 | [OP-17](OP-17-protobuf-canonical.md) | protobuf 단일 해석 검증기 `protocanon`: 정규 인코딩 전단사 + 파서 차분 결함 헌팅 | 새 protocanon | 같은 메시지의 여러 바이트열(Cosmos ADR-027·076이 따로 다룸), 스키마 기반 무의존 정규성 검사기 부재 | 준비됨 |
