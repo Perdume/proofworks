@@ -261,11 +261,27 @@ pub fn build(p: &Problem) -> Model {
             if !must.is_empty() {
                 let sel = cnf.new_var().pos();
                 selectors.push((sel, Origin::Fill));
+                let back = n.saturating_sub(must.len());
                 let mut g = Guarded::new(&mut cnf, sel);
-                for i in must {
+                for &i in &must {
                     let c: Vec<Lit> = order_s.iter().map(|&s| x[s][i]).collect();
                     g.add_clause(&c);
                 }
+                // Implied, but CDCL cannot count: filling the front leaves only `back`
+                // students for the back zone. Without this, a fixed back seat plus its
+                // "짝으로" partner one over the limit is a pigeonhole the solver can
+                // spend its whole budget on. `b[s]`: student s sits in the back zone.
+                let b: Vec<Lit> = order_s
+                    .iter()
+                    .map(|&s| {
+                        let bs = g.new_var().pos();
+                        for i in (0..slots).filter(|&i| room.seats[i].0 >= first_zone_row) {
+                            g.add_clause(&[!x[s][i], bs]);
+                        }
+                        bs
+                    })
+                    .collect();
+                encode::at_most_k(&mut g, &b, back);
             }
         }
     }

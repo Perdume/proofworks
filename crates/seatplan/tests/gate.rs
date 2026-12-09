@@ -3,7 +3,7 @@
 //! that each is needed, and that "best" really is best); reshuffles; determinism.
 
 use seatplan::check::{self, Arrangement, partners};
-use seatplan::model::{Origin, Rng};
+use seatplan::model::{self, Origin, Rng};
 use seatplan::problem::{Layout, Mode, PrevPair, Problem, Rule, Strength, Student};
 use seatplan::solve::{self, Answer};
 
@@ -301,7 +301,9 @@ fn tiny_classes_against_enumeration() {
 fn random_classes_checked() {
     // 400 in the quick gate (4 threads); verify-full sets SEATPLAN_RANDOM=4000
     let count: usize = std::env::var("SEATPLAN_RANDOM").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
-    let mut r = Rng::new(42);
+    // SEATPLAN_SEED picks another generator stream (exploration); the gate uses 42
+    let seed: u64 = std::env::var("SEATPLAN_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(42);
+    let mut r = Rng::new(seed);
     let mut problems = Vec::new();
     for case in 0..count {
         let mode = if case % 2 == 0 { Mode::Seats } else { Mode::Groups };
@@ -314,12 +316,15 @@ fn random_classes_checked() {
         p.effort = 100_000;
         problems.push(p);
     }
+    // SEATPLAN_CASES=1826,3798 reruns only those cases (from the same generator)
+    let only: Vec<usize> = std::env::var("SEATPLAN_CASES").map(|v| v.split(',').filter_map(|c| c.trim().parse().ok()).collect()).unwrap_or_default();
+    let cases: Vec<usize> = (0..count).filter(|c| only.is_empty() || only.contains(c)).collect();
     let tally = std::sync::Mutex::new((0, 0, 0));
     std::thread::scope(|sc| {
         for t in 0..4 {
-            let (problems, tally) = (&problems, &tally);
+            let (problems, tally, cases) = (&problems, &tally, &cases);
             sc.spawn(move || {
-                for case in (t..problems.len()).step_by(4) {
+                for &case in cases.iter().skip(t).step_by(4) {
                     let o = one_random(&problems[case], case);
                     let mut g = tally.lock().unwrap();
                     match o {
@@ -333,12 +338,15 @@ fn random_classes_checked() {
     });
     let (placed, clashes, unknown) = tally.into_inner().unwrap();
     eprintln!("random: {placed} placed and checked, {clashes} clashes confirmed, {unknown} out of budget");
-    assert!(placed * 3 > count && clashes * 8 > count && unknown == 0);
+    assert_eq!(unknown, 0, "cases out of budget");
+    if only.is_empty() {
+        assert!(placed * 3 > count && clashes * 8 > count, "the generator should give both kinds");
+    }
 }
 
 /// Solve one random class and check the answer: 0 placed, 1 clash, 2 out of budget.
 fn one_random(p: &Problem, case: usize) -> u8 {
-    let (ans, _) = solve::solve(p);
+    let (ans, stats) = solve::solve(p);
     match ans {
         Answer::Placed { arrangement, .. } => {
             let rep = check::check(p, &arrangement);
@@ -363,7 +371,22 @@ fn one_random(p: &Problem, case: usize) -> u8 {
             1
         }
         Answer::Unknown => {
-            eprintln!("unknown case {case}: {p:?}");
+            eprintln!("unknown case {case}: {stats:?} {p:?}");
+            if let Ok(dir) = std::env::var("SEATPLAN_DUMP") {
+                // the hard part as DIMACS (every selector as a unit), for another solver
+                let m = model::build(p);
+                let mut out = format!("p cnf {} {}\n", m.cnf.num_vars(), m.cnf.len() + m.selectors.len());
+                for c in m.cnf.clauses() {
+                    for l in c {
+                        out += &format!("{} ", l.to_dimacs());
+                    }
+                    out += "0\n";
+                }
+                for (l, _) in &m.selectors {
+                    out += &format!("{} 0\n", l.to_dimacs());
+                }
+                std::fs::write(format!("{dir}/case{case}.cnf"), out).unwrap();
+            }
             2
         }
     }

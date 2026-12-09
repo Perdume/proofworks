@@ -73,7 +73,7 @@ node: wasm
 verify-full: verify long e2e
 
 long:
-	@SEATPLAN_TINY=100000 SEATPLAN_RANDOM=4000 $(CARGO) test -q --release -p seatplan --test gate -- --nocapture 2>&1 | grep -E '^\.*(tiny|random)|test result' | sed 's/^\.*/seatplan: /'
+	@set -o pipefail; SEATPLAN_TINY=100000 SEATPLAN_RANDOM=4000 $(CARGO) test -q --release -p seatplan --test gate -- --nocapture 2>&1 | tee $(ROOT)/target/seatplan-long.log | grep -E '^\.*(tiny|random)|unknown case|panicked|test result' | cut -c1-300 | sed 's/^\.*/seatplan: /'
 
 e2e:
 	@node $(APP)/tests/e2e.js

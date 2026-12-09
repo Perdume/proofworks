@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use satkit::maxsat::{self, Hooks, Options};
-use satkit::{Cnf, DratFormat, Limits, Lit, Solver, Status, Wcnf, check_drat};
+use satkit::{Cnf, Config, DratFormat, Limits, Lit, Restarts, Solver, Status, Wcnf, check_drat};
 
 use crate::check::Arrangement;
 use crate::model::{self, Model, Origin};
@@ -77,7 +77,7 @@ pub fn solve(p: &Problem) -> (Answer, Stats) {
     stats.vars = m.cnf.num_vars();
     stats.clauses = m.cnf.len();
     stats.soft = m.soft.len();
-    let mut solver = Solver::new();
+    let mut solver = solver();
     m.cnf.load_into(&mut solver);
     let sel: Vec<Lit> = m.selectors.iter().map(|s| s.0).collect();
     let budget = Limits { conflicts: Some(p.effort), propagations: None };
@@ -153,6 +153,14 @@ fn optimise(p: &Problem, m: &Model, fallback: &[bool]) -> (Vec<bool>, Option<boo
     }
 }
 
+/// The SAT solver, with Luby restarts. Glucose restarts (satkit's default) can go a
+/// hundred thousand conflicts without one on these models: a class of 12 in 46 seats
+/// with no rule at all took 102,741 conflicts and 0 restarts, against 101 conflicts with
+/// Luby (`research/seatplan/README.md`).
+fn solver() -> Solver {
+    Solver::with_config(Config { restarts: Restarts::Luby, ..Config::default() })
+}
+
 /// On UNSAT: shrink the failed selectors to a set where every member is needed, and prove
 /// that set unsatisfiable with a DRAT proof checked by satkit's checker.
 fn explain(p: &Problem, m: &Model, solver: &mut Solver) -> Answer {
@@ -203,7 +211,7 @@ pub fn prove(cnf: &Cnf, units: &[Lit], step: Limits) -> Option<Proof> {
     for &u in units {
         f.push(&[u]);
     }
-    let mut s = Solver::new();
+    let mut s = solver();
     s.record_proof(DratFormat::Binary);
     f.load_into(&mut s);
     if s.solve_limited(&[], step, None) != Status::Unsat {
