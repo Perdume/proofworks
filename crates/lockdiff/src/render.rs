@@ -66,11 +66,19 @@ fn show_version(v: &str) -> &str {
 
 fn signal_subject(s: &Signal) -> String {
     if s.name.is_empty() {
-        s.id.clone()
-    } else if s.version.is_empty() {
-        format!("{} ({})", s.name, s.id)
+        return s.id.clone();
+    }
+    let what = if s.version.is_empty() {
+        s.name.clone()
     } else {
-        format!("{}@{} ({})", s.name, s.version, s.id)
+        format!("{}@{}", s.name, s.version)
+    };
+    // npm names the install location; the other formats' ids are the
+    // package itself unless two entries share a name and version
+    if s.id == what || s.id == s.name {
+        what
+    } else {
+        format!("{what} ({})", s.id)
     }
 }
 

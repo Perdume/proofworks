@@ -78,6 +78,10 @@ drawproof draw announcement.txt --roster names.txt --secret $S --beacon-value "3
 drawproof verify record.txt --published 9aa246e1e5f82565      # exit 0 = VERIFIED
 ```
 
+`--json` (roster, announce, draw, verify) writes one line as in [CLI.md](../../CLI.md): `input`,
+`ok`, `findings` (verify: each failed check as `drawproof/<id>` `high`, each warning `low`;
+roster: repeated names), then the `json::*` report. `--help` and `--version` work after any argument.
+
 ## How it is checked
 
 `make verify` (about 30 s on 4 vCPU, no network, no Python): SHA-256 on the FIPS 180-2 and

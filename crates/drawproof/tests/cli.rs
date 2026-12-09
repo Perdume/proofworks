@@ -85,7 +85,8 @@ fn end_to_end() {
     assert!(out.ends_with("VERIFIED\n") && out.contains("ok   published"), "{out}");
     let (code, out, _) = run(&["verify", "-", "--json"], Some(&rec));
     assert_eq!(code, 0);
-    assert!(out.starts_with("{\"ok\":true,"), "{out}");
+    assert!(out.starts_with("{\"input\":\"-\",\"ok\":true,\"findings\":["), "{out}");
+    assert!(out.contains("],\"checks\":[{\"id\":"), "{out}");
 
     // A result line swapped: refused, exit 1.
     let lines: Vec<&str> = rec.lines().collect();
