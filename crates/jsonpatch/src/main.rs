@@ -30,9 +30,9 @@ options:
 exit status: 0 success, 1 invalid JSON or the patch does not apply, 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args = cli::operands(std::env::args().skip(1).collect());
+    let args = cli::operands(cli::args().skip(1).collect());
     let [cmd, doc, patch] = args.as_slice() else {
         if args.is_empty() {
             cli::stdin_or_usage(USAGE);

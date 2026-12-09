@@ -34,16 +34,17 @@ the quoting is not tool-checked.
 
    ```sh
    cargo install --git https://github.com/Perdume/proofworks proofkit
-   cargo install --git https://github.com/Perdume/proofworks shlex   # optional, smaller
    ```
 
    `proofkit sh quote -- WORD...` prints one line that a POSIX shell splits back into exactly
    those words. `proofkit sh split [--json] [-- LINE]` prints the words of a line, one per
    line (`--json` for words that contain a newline); without `LINE` it reads standard input.
    Both match Python's `shlex.quote`, `shlex.join` and `shlex.split` byte for byte (checked
-   against Python on 1,906 split and 767 quote cases). The workspace's smaller `shlex` binary
-   ([crate](https://github.com/Perdume/proofworks/tree/main/crates/shlex)) is the same engine:
-   `shlex join -- WORD...`, `shlex quote -- WORD`, `shlex split [LINE]`.
+   against Python on 1,906 split and 767 quote cases). `proofkit shlex` runs the workspace's
+   [shlex](https://github.com/Perdume/proofworks/tree/main/crates/shlex) command line, the
+   same engine: `proofkit shlex join -- WORD...`, `proofkit shlex quote -- WORD`,
+   `proofkit shlex split [LINE]`; it reads only its own options, so a word `--json` after
+   `--` stays a word there too.
    **Always write `--` after `quote`**: proofkit reads options anywhere on its command line,
    so without it a word `--` or `--json` is taken as proofkit's own option and dropped:
 

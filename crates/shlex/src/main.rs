@@ -26,9 +26,9 @@ exit status: 0 success, 1 the line does not split (unclosed quote, trailing
 escape), 2 usage or I/O error
 ";
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let args = cli::operands(std::env::args().skip(1).collect());
+    let args = cli::operands(cli::args().skip(1).collect());
     let Some(mode) = args.first() else {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command (split, join or quote)")
