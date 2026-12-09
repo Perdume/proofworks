@@ -955,6 +955,17 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
                     None => base.to_string(),
                 };
             }
+            if let Some(e) = at_line().find(|e| e.key() == b"gpg.format") {
+                let fix = match e.value().and_then(|v| lint::suggest_value(e.key(), v)) {
+                    Some(w) => format!("; did you mean '{w}'?"),
+                    None => String::new(),
+                };
+                return format!(
+                    "git signs only with gpg.format = openpgp, x509 or ssh, in lower case: \
+                     commit -S, commit.gpgSign and tag -s die (\"invalid value for \
+                     'gpg.format'\"), other commands ignore it{fix}"
+                );
+            }
             match at_line().find_map(|e| lint::suggest_value(e.key(), e.value()?)) {
                 Some(w) => format!("{summary}: did you mean '{w}'?"),
                 None => summary.to_string(),
@@ -1281,6 +1292,15 @@ fn command_found(program: &[u8], env: &mut gitconfig::include::StdEnv) -> bool {
         .any(|p| is_program(&p))
 }
 
+/// `gpg.openpgp.program` as `gpg.program`: git keeps one openpgp program,
+/// the last of the two keys (research/gitconfig/signing).
+fn openpgp_one(key: &[u8]) -> &[u8] {
+    match key {
+        b"gpg.openpgp.program" => b"gpg.program",
+        k => k,
+    }
+}
+
 /// What git prints when the program a `credential.helper` value runs is
 /// not installed (it then goes on with the next helper), or `None` when
 /// it is installed or cannot be checked (a complex shell command, a
@@ -1516,8 +1536,10 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             };
             // git takes the first core.gitProxy that matches the host, and
             // each may name another host: every one counts.
+            // git keeps one openpgp program: the last of gpg.program and
+            // gpg.openpgp.program.
             if k.name != "core.gitProxy" {
-                last.retain(|(_, l)| l.entry.key() != key);
+                last.retain(|(_, l)| openpgp_one(l.entry.key()) != openpgp_one(key));
             }
             last.push((k, loc));
         }
@@ -1585,6 +1607,96 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                     String::from_utf8_lossy(program)
                 ),
             ));
+        }
+    }
+    // Signing that cannot work: commit.gpgSign or tag.gpgSign is on, and
+    // the format's own program (no key names another) is not installed, or
+    // ssh signing has no key (research/gitconfig/signing).
+    {
+        let mut last: Vec<(&[u8], include::Located<'_>)> = Vec::new();
+        for loc in loaded.entries() {
+            let key = openpgp_one(loc.entry.key());
+            if matches!(
+                key,
+                b"commit.gpgsign"
+                    | b"tag.gpgsign"
+                    | b"gpg.format"
+                    | b"gpg.program"
+                    | b"gpg.ssh.program"
+                    | b"gpg.x509.program"
+                    | b"user.signingkey"
+                    | b"gpg.ssh.defaultkeycommand"
+            ) {
+                last.retain(|(k, _)| *k != key);
+                last.push((key, loc));
+            }
+        }
+        let get = |k: &[u8]| last.iter().find(|(x, _)| *x == k).map(|(_, l)| l);
+        let format = get(b"gpg.format")
+            .map(|l| {
+                let v = l.entry.value().unwrap_or_default();
+                v.split(|&b| b == 0).next().unwrap_or_default()
+            })
+            .unwrap_or(b"openpgp");
+        let (program_key, program) = match format {
+            b"openpgp" => (&b"gpg.program"[..], "gpg"),
+            b"x509" => (&b"gpg.x509.program"[..], "gpgsm"),
+            b"ssh" => (&b"gpg.ssh.program"[..], "ssh-keygen"),
+            _ => (&b""[..], ""), // BadValue
+        };
+        let switches = [
+            (
+                &b"commit.gpgsign"[..],
+                "commit.gpgSign",
+                "every git commit dies",
+            ),
+            (
+                &b"tag.gpgsign"[..],
+                "tag.gpgSign",
+                "making a tag dies, even git tag NAME (tag.gpgSign makes every new tag annotated \
+                 and signed)",
+            ),
+        ];
+        let named = if get(b"gpg.format").is_some() {
+            ""
+        } else {
+            ", the default"
+        };
+        for (key, name, effect) in switches {
+            let Some(loc) = get(key) else {
+                continue;
+            };
+            if !gitconfig::value::boolean(loc.entry.value()).unwrap_or(false) || program.is_empty()
+            {
+                continue;
+            }
+            let format = String::from_utf8_lossy(format);
+            if get(program_key).is_none() && !command_found(program.as_bytes(), &mut env) {
+                path_notes.push((
+                    loc.path.to_vec(),
+                    loc.entry.span().start,
+                    format!(
+                        "MissingCommand: {name} = true signs with {program} (gpg.format = \
+                         {format}{named}), which is not installed (not on PATH): {effect} \
+                         (\"cannot run {program}\")"
+                    ),
+                ));
+            }
+            if format == "ssh"
+                && get(b"user.signingkey").is_none()
+                && get(b"gpg.ssh.defaultkeycommand").is_none()
+            {
+                path_notes.push((
+                    loc.path.to_vec(),
+                    loc.entry.span().start,
+                    format!(
+                        "NoSigningKey: {name} = true with gpg.format = ssh, and neither \
+                         user.signingKey nor gpg.ssh.defaultKeyCommand is set: {effect} \
+                         (\"either user.signingkey or gpg.ssh.defaultKeyCommand needs to be \
+                         configured\")"
+                    ),
+                ));
+            }
         }
     }
     // Credential helpers that are not installed: git says so each time it
