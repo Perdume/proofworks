@@ -14,7 +14,11 @@
 #               deterministic, and the canonical form is idempotent.
 #             - documented: RFC 8941 examples round-trip via the public API.
 #
-# verify-full re-fetches the official suite JSON and regenerates the corpus.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh sfield): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -44,7 +48,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'sfield: re-fetch the official suite and regenerate with research/round32/sfield/gen.py (needs network for the JSON)'
-	@cd $(RES) && bash fetch.sh && python3 -I gen.py
-	@git --no-pager diff --stat crates/sfield/tests/corpus.rs || true
-	@echo 'sfield: corpus regenerated; run `make verify.sfield` to re-check'
+	@$(ROOT)/scripts/oracle-drift.sh sfield

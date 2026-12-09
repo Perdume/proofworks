@@ -136,7 +136,10 @@ pub enum Hazard {
     /// stops `git status`, research/gitconfig/refspecs). Also a key git
     /// needs a value for, written with no `=` (`url.<base>.insteadOf`
     /// stops `git fetch` with "missing value";
-    /// see [`valueless_dies`]).
+    /// see [`valueless_dies`]). Also a `gpg.format` other than `openpgp`,
+    /// `x509` or `ssh`, in that case: git reads it only to sign, and then
+    /// dies ("invalid value for 'gpg.format': 'SSH'",
+    /// research/gitconfig/signing).
     BadValue,
     /// A number git parses and then refuses (a range check):
     /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
@@ -265,6 +268,27 @@ pub enum Hazard {
     /// `http.<url>` (research/gitconfig/credential; see
     /// [`crate::credential`]).
     CredentialGlob,
+    /// An alias that `git <alias>` cannot run (see [`alias_run`]): its
+    /// value does not split (an unclosed quote), starts with a global
+    /// option that changes the environment (`--no-pager`, `-P`,
+    /// `--git-dir=...`, `-C dir`: write `!git --no-pager log` instead) or
+    /// one git does not know, holds only options, runs itself, loops
+    /// through other aliases, or runs the empty string (an empty value, or
+    /// one that starts with a quoted space). Also an alias that starts with
+    /// `--exec-path` or `--html-path`, which print a path and run nothing
+    /// else (research/gitconfig/aliasdefs).
+    BadAlias,
+    /// A key git runs as a command without a shell whose value git does
+    /// not run as written (see [`literal_program`]). git runs the whole
+    /// value of `gpg.program`, `gpg.ssh.program`, `gpg.x509.program`,
+    /// `core.askPass` and `core.gitProxy` as one program, so arguments
+    /// become part of its name (`gpg.program = gpg2 --batch` looks for a
+    /// program called `gpg2 --batch` and signing dies). It expands a
+    /// leading `~` in the gpg programs only since git 2.51 (git 2.43 runs
+    /// `~/bin/gpg` as is and dies), and never in `core.askPass`,
+    /// `core.gitProxy` or `gpg.ssh.defaultKeyCommand`
+    /// (research/gitconfig/commands).
+    LiteralProgram,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -288,9 +312,8 @@ impl Hazard {
         use Hazard::*;
         match self {
             BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort
-            | OptionalPath | MissingPath | MissingCommand | ValuelessCrash | RewritesEveryUrl => {
-                Severity::Breaks
-            }
+            | OptionalPath | MissingPath | MissingCommand | ValuelessCrash | RewritesEveryUrl
+            | BadAlias | LiteralProgram => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope
             | ShadowedInsteadOf | CredentialGlob => Severity::Silent,
@@ -373,6 +396,10 @@ impl Hazard {
             ShadowedInsteadOf => "an earlier url.<base> has the same prefix: git never uses this",
             CredentialGlob => {
                 "* without scheme://: git compares the host as text and never matches"
+            }
+            BadAlias => "git cannot run this alias: it stops before running a command",
+            LiteralProgram => {
+                "git runs this without a shell: arguments or ~ become part of the program's name"
             }
         }
     }
@@ -501,6 +528,18 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
     }
 
     let shadowed = crate::remote::shadowed_rules(new.entries());
+    // Each alias's last definition, by lower-case name.
+    let mut aliases = alloc::collections::BTreeMap::new();
+    for (i, e) in new.entries().iter().enumerate() {
+        if let (b"alias", None) = (e.section(), e.subsection()) {
+            aliases.insert(e.name().to_ascii_lowercase(), i);
+        }
+    }
+    let alias_lookup = |n: &[u8]| {
+        aliases
+            .get(&n.to_ascii_lowercase())
+            .and_then(|&i| new.entries()[i].value())
+    };
     for (i, raw) in doc.entries.iter().enumerate() {
         let e = &new.entries()[i];
         if let (b"url", Some(base), b"insteadof" | b"pushinsteadof") =
@@ -574,6 +613,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         }
         if let Some(h) = typed_value(e.key(), e.value())
             .or_else(|| choice_value(e.key(), e.value()))
+            .or_else(|| signing_format(e.key(), e.value()))
             .or_else(|| refspec_value(e.key(), e.value()))
         {
             push(at, h);
@@ -592,9 +632,19 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if e.value().is_some_and(|v| v.starts_with(b":(optional)")) && path_key(e.key()).is_some() {
             push(at, Hazard::OptionalPath);
         }
+        if e.value()
+            .is_some_and(|v| literal_program(e.key(), v).is_some())
+        {
+            push(at, Hazard::LiteralProgram);
+        }
         if let (b"alias", None) = (e.section(), e.subsection()) {
             if builtin_command(e.name()).is_some() {
                 push(at, Hazard::ShadowedAlias);
+            } else if e.value().is_some()
+                && aliases.get(&e.name().to_ascii_lowercase()) == Some(&i)
+                && alias_run(alias_lookup, e.name(), false).is_some()
+            {
+                push(at, Hazard::BadAlias);
             }
         }
         match color_slot(e.section(), e.subsection(), e.name()) {
@@ -1052,8 +1102,9 @@ pub fn scoped_key(key: &[u8]) -> Option<&'static ScopedKey> {
 
 /// A key whose value is a command git runs, and what goes wrong when the
 /// command is not installed, as measured on git 2.43 and 2.52.0
-/// (research/gitconfig/commands). Only keys where a git command dies or
-/// loses its output are here: a missing `credential.helper` only warns.
+/// (research/gitconfig/commands). Only keys where a git command dies,
+/// stops with a conflict or loses its output are here: a missing
+/// `credential.helper` or `core.fsmonitor` only warns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CommandKey {
     /// The key, with `*` for any subsection (`diff.*.textconv`), or
@@ -1065,17 +1116,43 @@ pub struct CommandKey {
     /// The key matters only when `filter.<driver>.required` is true
     /// (otherwise git warns and goes on).
     pub needs_required: bool,
+    /// How git starts the value.
+    pub launch: Launch,
     /// What happens when git runs the command directly (no shell syntax).
     pub effect: &'static str,
     /// What happens when git hands it to the shell (`cmd --flag`).
     pub shell_effect: &'static str,
 }
 
-const COMMAND_KEYS: [CommandKey; 10] = [
+/// How git starts a command-valued key, as measured by running a control
+/// script with an argument after it and as `~/bin/<script>`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Launch {
+    /// Directly when the value has no shell syntax, through `sh -c`
+    /// otherwise: arguments and `~/` work.
+    Shell,
+    /// The whole value is one program's path, run without a shell:
+    /// arguments become part of the name. git expands a leading `~` from
+    /// the release given (`gpg.program` is a pathname since git 2.51), or
+    /// never.
+    Program {
+        /// The first release that expands `~/`, if any.
+        tilde_since: Option<&'static str>,
+    },
+    /// git splits the value into words itself (as for an alias), without a
+    /// shell: arguments work, `~` does not.
+    Words,
+}
+
+const SIGN: &str = "signing (commit -S, commit.gpgSign, tag -s) dies";
+const SIGN_SSH: &str = "signing with gpg.format = ssh (commit -S, commit.gpgSign, tag -s) dies";
+
+const COMMAND_KEYS: [CommandKey; 21] = [
     CommandKey {
         name: "core.editor",
         env: Some("GIT_EDITOR"),
         needs_required: false,
+        launch: Launch::Shell,
         effect: "git commit without -m dies",
         shell_effect: "git commit without -m dies",
     },
@@ -1083,6 +1160,7 @@ const COMMAND_KEYS: [CommandKey; 10] = [
         name: "sequence.editor",
         env: Some("GIT_SEQUENCE_EDITOR"),
         needs_required: false,
+        launch: Launch::Shell,
         effect: "git rebase -i dies",
         shell_effect: "git rebase -i dies",
     },
@@ -1090,6 +1168,7 @@ const COMMAND_KEYS: [CommandKey; 10] = [
         name: "core.pager",
         env: Some("GIT_PAGER"),
         needs_required: false,
+        launch: Launch::Shell,
         effect: "on a terminal, git 2.52.0 dies in every paged command (log, diff, show); \
                  git 2.43 prints an error and the output unpaged",
         shell_effect: "on a terminal, paged commands (log, diff, show) print nothing but the \
@@ -1099,6 +1178,7 @@ const COMMAND_KEYS: [CommandKey; 10] = [
         name: "pager.*",
         env: Some("GIT_PAGER"),
         needs_required: false,
+        launch: Launch::Shell,
         effect: "on a terminal, git 2.52.0 dies in this command; git 2.43 prints an error and \
                  the output unpaged",
         shell_effect: "on a terminal, this command prints nothing but the shell's error",
@@ -1107,27 +1187,131 @@ const COMMAND_KEYS: [CommandKey; 10] = [
         name: "gpg.program",
         env: None,
         needs_required: false,
-        effect: "signing (commit -S, commit.gpgSign, tag -s) dies",
-        shell_effect: "signing (commit -S, commit.gpgSign, tag -s) dies",
+        launch: Launch::Program {
+            tilde_since: Some("2.51"),
+        },
+        effect: SIGN,
+        shell_effect: SIGN,
+    },
+    CommandKey {
+        name: "gpg.openpgp.program",
+        env: None,
+        needs_required: false,
+        launch: Launch::Program {
+            tilde_since: Some("2.51"),
+        },
+        effect: SIGN,
+        shell_effect: SIGN,
+    },
+    CommandKey {
+        name: "gpg.ssh.program",
+        env: None,
+        needs_required: false,
+        launch: Launch::Program {
+            tilde_since: Some("2.51"),
+        },
+        effect: SIGN_SSH,
+        shell_effect: SIGN_SSH,
+    },
+    CommandKey {
+        name: "gpg.x509.program",
+        env: None,
+        needs_required: false,
+        launch: Launch::Program {
+            tilde_since: Some("2.51"),
+        },
+        effect: "signing with gpg.format = x509 (commit -S, commit.gpgSign, tag -s) dies",
+        shell_effect: "signing with gpg.format = x509 (commit -S, commit.gpgSign, tag -s) dies",
+    },
+    CommandKey {
+        name: "gpg.ssh.defaultKeyCommand",
+        env: None,
+        needs_required: false,
+        launch: Launch::Words,
+        effect: "signing with gpg.format = ssh and no user.signingKey dies",
+        shell_effect: "signing with gpg.format = ssh and no user.signingKey dies",
+    },
+    CommandKey {
+        name: "core.sshCommand",
+        env: Some("GIT_SSH_COMMAND"),
+        needs_required: false,
+        launch: Launch::Shell,
+        effect: "fetch, pull, push and clone over ssh die",
+        shell_effect: "fetch, pull, push and clone over ssh die",
+    },
+    CommandKey {
+        name: "core.gitProxy",
+        env: Some("GIT_PROXY_COMMAND"),
+        needs_required: false,
+        launch: Launch::Program { tilde_since: None },
+        effect: "fetch, pull and clone of git:// URLs die",
+        shell_effect: "fetch, pull and clone of git:// URLs die",
+    },
+    CommandKey {
+        name: "core.askPass",
+        env: Some("GIT_ASKPASS"),
+        needs_required: false,
+        launch: Launch::Program { tilde_since: None },
+        effect: "fetch and push that need a password ask on the terminal instead, and die \
+                 without one (an editor's git panel, a script)",
+        shell_effect: "fetch and push that need a password ask on the terminal instead, and die \
+                       without one (an editor's git panel, a script)",
     },
     CommandKey {
         name: "diff.external",
         env: Some("GIT_EXTERNAL_DIFF"),
         needs_required: false,
+        launch: Launch::Shell,
         effect: "git diff dies",
         shell_effect: "git diff dies",
+    },
+    CommandKey {
+        name: "diff.*.command",
+        env: None,
+        needs_required: false,
+        launch: Launch::Shell,
+        effect: "git diff of files with this diff driver dies",
+        shell_effect: "git diff of files with this diff driver dies",
     },
     CommandKey {
         name: "diff.*.textconv",
         env: None,
         needs_required: false,
+        launch: Launch::Shell,
         effect: "git diff of files with this diff driver dies",
         shell_effect: "git diff of files with this diff driver dies",
+    },
+    CommandKey {
+        name: "merge.*.driver",
+        env: None,
+        needs_required: false,
+        launch: Launch::Shell,
+        effect: "git merge of files with this merge driver stops with a conflict and leaves \
+                 this side's version",
+        shell_effect: "git merge of files with this merge driver stops with a conflict and \
+                       leaves this side's version",
+    },
+    CommandKey {
+        name: "difftool.*.cmd",
+        env: None,
+        needs_required: false,
+        launch: Launch::Shell,
+        effect: "git difftool with this tool dies",
+        shell_effect: "git difftool with this tool dies",
+    },
+    CommandKey {
+        name: "mergetool.*.cmd",
+        env: None,
+        needs_required: false,
+        launch: Launch::Shell,
+        effect: "git mergetool with this tool dies and leaves the conflict",
+        shell_effect: "git mergetool with this tool dies and leaves the conflict",
     },
     CommandKey {
         name: "filter.*.clean",
         env: None,
         needs_required: true,
+        launch: Launch::Shell,
         effect: "git add of files with this filter dies (filter.<driver>.required)",
         shell_effect: "git add of files with this filter dies (filter.<driver>.required)",
     },
@@ -1135,6 +1319,7 @@ const COMMAND_KEYS: [CommandKey; 10] = [
         name: "filter.*.process",
         env: None,
         needs_required: true,
+        launch: Launch::Shell,
         effect: "git add and checkout of files with this filter die (filter.<driver>.required)",
         shell_effect: "git add and checkout of files with this filter die \
                        (filter.<driver>.required)",
@@ -1143,6 +1328,7 @@ const COMMAND_KEYS: [CommandKey; 10] = [
         name: "filter.*.smudge",
         env: None,
         needs_required: true,
+        launch: Launch::Shell,
         effect: "git checkout of files with this filter dies (filter.<driver>.required)",
         shell_effect: "git checkout of files with this filter dies (filter.<driver>.required)",
     },
@@ -1156,8 +1342,8 @@ pub fn command_key(key: &[u8]) -> Option<&'static CommandKey> {
         let mut parts = k.name.split('.');
         let (ksec, kmid, klast) = (parts.next(), parts.next(), parts.next());
         match (klast, sub) {
-            (Some(kname), Some(_)) => {
-                kmid == Some("*")
+            (Some(kname), Some(sub)) => {
+                kmid.is_some_and(|m| m == "*" || m.as_bytes() == sub)
                     && ksec.is_some_and(|s| s.as_bytes() == sec)
                     && kname.as_bytes().eq_ignore_ascii_case(name)
             }
@@ -1169,6 +1355,79 @@ pub fn command_key(key: &[u8]) -> Option<&'static CommandKey> {
             _ => false,
         }
     })
+}
+
+/// What git runs for a [`Launch::Program`] key's value: the whole value,
+/// or for `core.gitProxy` the part before ` for <domain>`. `None` for
+/// other keys, an empty value, and `none` (no proxy).
+///
+/// ```
+/// use gitconfig::lint::{command_key, program_value};
+/// let proxy = command_key(b"core.gitproxy").unwrap();
+/// assert_eq!(program_value(proxy, b"socks-gw for example.com"), Some(&b"socks-gw"[..]));
+/// assert_eq!(program_value(proxy, b"none for example.com"), None);
+/// let gpg = command_key(b"gpg.program").unwrap();
+/// assert_eq!(program_value(gpg, b"/opt/My Tools/gpg"), Some(&b"/opt/My Tools/gpg"[..]));
+/// ```
+pub fn program_value<'v>(key: &CommandKey, value: &'v [u8]) -> Option<&'v [u8]> {
+    if !matches!(key.launch, Launch::Program { .. }) {
+        return None;
+    }
+    let mut program = value;
+    if key.name == "core.gitProxy" {
+        if let Some(at) = value.windows(5).position(|w| w == b" for ") {
+            program = &value[..at];
+        }
+        if program == b"none" {
+            return None;
+        }
+    }
+    (!program.is_empty()).then_some(program)
+}
+
+/// Why git cannot run a command-valued key as written (see
+/// [`Hazard::LiteralProgram`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Literal<'v> {
+    /// A [`Launch::Program`] value with arguments: git looks for a program
+    /// named by the whole value. Holds the program the value starts with.
+    Arguments(&'v [u8]),
+    /// A value that starts with `~`, which git runs as is: in every
+    /// release (`None`), or before the release given.
+    Tilde(Option<&'static str>),
+}
+
+/// Whether git runs a command-valued key's value as something other than
+/// what it seems to name: arguments after a program git runs without a
+/// shell, or a `~` git does not expand there (research/gitconfig/commands).
+///
+/// ```
+/// use gitconfig::lint::{literal_program, Literal};
+/// assert_eq!(literal_program(b"gpg.program", b"gpg2 --batch"), Some(Literal::Arguments(b"gpg2")));
+/// assert_eq!(literal_program(b"gpg.program", b"~/bin/gpg"), Some(Literal::Tilde(Some("2.51"))));
+/// assert_eq!(literal_program(b"core.askpass", b"~/bin/askpass"), Some(Literal::Tilde(None)));
+/// assert_eq!(literal_program(b"gpg.program", b"/Applications/GPG Keychain.app/gpg2"), None);
+/// assert_eq!(literal_program(b"core.editor", b"~/bin/vim --nofork"), None);
+/// ```
+pub fn literal_program<'v>(key: &[u8], value: &'v [u8]) -> Option<Literal<'v>> {
+    let k = command_key(key)?;
+    match k.launch {
+        Launch::Shell => None,
+        Launch::Words => value
+            .trim_ascii_start()
+            .starts_with(b"~")
+            .then_some(Literal::Tilde(None)),
+        Launch::Program { tilde_since } => {
+            let program = program_value(k, value)?;
+            if program.starts_with(b"~") {
+                return Some(Literal::Tilde(tilde_since));
+            }
+            let args = program
+                .windows(2)
+                .position(|w| matches!(w[0], b' ' | b'\t') && w[1] == b'-')?;
+            Some(Literal::Arguments(program[..args].trim_ascii_end()))
+        }
+    }
 }
 
 /// The program git (or the shell) looks up on `PATH` to run `cmd`, and
@@ -1340,6 +1599,8 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
     false
 }
 
+mod alias;
+pub use alias::{AliasFailure, AliasRun, alias_run, split_cmdline};
 mod choices;
 mod commands;
 mod keys;
@@ -1383,6 +1644,19 @@ fn choice(key: &[u8]) -> Option<&'static Choice> {
     buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
     buf[sec.len() + 3..].copy_from_slice(name);
     find(buf)
+}
+
+/// The signing formats git knows (`gpg.format`), compared exactly.
+pub const SIGNING_FORMATS: [&str; 3] = ["openpgp", "x509", "ssh"];
+
+/// [`Hazard::BadValue`] for a `gpg.format` git does not know. git reads
+/// the key only when it signs, so other commands do not mind.
+fn signing_format(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    if key != b"gpg.format" {
+        return None;
+    }
+    let v = parse::cstr(value?);
+    (!SIGNING_FORMATS.iter().any(|f| f.as_bytes() == v)).then_some(Hazard::BadValue)
 }
 
 /// Whether `key` holds refspecs: `Some(true)` for `remote.<name>.fetch`,
@@ -1477,7 +1751,12 @@ pub fn suggest_value(key: &[u8], value: &[u8]) -> Option<&'static str> {
     let k = &*k;
     const BOOL: &[&[u8]] = &[b"true", b"false", b"yes", b"no", b"on", b"off"];
     let none: &'static [&'static [u8]] = &[];
+    const FORMATS: &[&[u8]] = &[b"openpgp", b"x509", b"ssh"];
     let (words, icase, boolean) = match (choice(k), typed_value(k, Some(value))) {
+        (None, _) if k == b"gpg.format" => {
+            signing_format(k, Some(value))?;
+            (FORMATS, none, false)
+        }
         (Some(c), _) => {
             choice_value(k, Some(value))?;
             (c.words, c.words_icase, c.boolean)
@@ -2010,6 +2289,8 @@ mod tests {
             RewritesEveryUrl,
             ShadowedInsteadOf,
             CredentialGlob,
+            BadAlias,
+            LiteralProgram,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -2022,7 +2303,7 @@ mod tests {
             .iter()
             .filter(|h| h.severity() == Severity::Breaks)
             .count();
-        assert_eq!(breaks, 11);
+        assert_eq!(breaks, 13);
         assert_eq!(PlaintextPassword.severity(), Severity::Secret);
         assert_eq!(IgnoredUrlSection.severity(), Severity::Silent);
     }

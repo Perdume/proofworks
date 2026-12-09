@@ -14,15 +14,18 @@
 #               (years 0100..=9999) format and parse back exactly.
 #             - documented: obs-zone table, 68/69 pivot, HHMM offsets, -0000.
 #
-# verify-full re-derives the oracle (needs python3) and runs the Go net/mail
-# cross-check (needs go): where Go also parses, it agrees on the instant.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh maildate): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 RES := $(ROOT)/research/round44/maildate
 
-.PHONY: verify verify-full hygiene wasm test oracle-drift go-crosscheck
+.PHONY: verify verify-full hygiene wasm test oracle-drift
 
 verify: hygiene wasm test
 
@@ -42,14 +45,7 @@ test:
 	$(CARGO) test -q --release -p maildate -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(oracle|robustness|documented):.*' $(LOG)
 
-verify-full: verify oracle-drift go-crosscheck
+verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'maildate: regenerate oracle from CPython email.utils, then diff'
-	@cd $(RES) && python3 -I gen.py
-	@git --no-pager diff --stat crates/maildate/tests/corpus.rs || true
-	@echo 'maildate: corpus regenerated; run `make verify.maildate` to re-check'
-
-go-crosscheck:
-	@echo 'maildate: cross-check against Go net/mail on the subset it also parses'
-	@cd $(RES) && GOCACHE=$${GOCACHE:-/tmp/gocache-maildate} go run gen.go > go_out.tsv && python3 -I xcheck.py
+	@$(ROOT)/scripts/oracle-drift.sh maildate

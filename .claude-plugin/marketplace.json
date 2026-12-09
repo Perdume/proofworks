@@ -1,0 +1,22 @@
+{
+  "name": "proofworks",
+  "description": "Agent skills that answer from verified engines instead of guesses. Every example in a skill is executed by the repository's gate.",
+  "owner": {
+    "name": "Perdume",
+    "url": "https://github.com/Perdume"
+  },
+  "plugins": [
+    {
+      "name": "proofworks",
+      "source": "./skills",
+      "description": "Skills backed by zero-dependency, conformance-checked tools: cron schedules as each scheduler reads them (GitHub Actions, Kubernetes, crontab, Quartz, EventBridge), with more to come.",
+      "category": "development",
+      "tags": [
+        "cron",
+        "scheduling",
+        "devops",
+        "verification"
+      ]
+    }
+  ]
+}

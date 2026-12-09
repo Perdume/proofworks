@@ -15,7 +15,11 @@
 #               panic and finite values round-trip exactly.
 #             - documented: whitespace removal, UTF-16 key order, escaping.
 #
-# verify-full re-fetches the official vectors and the number differential.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh jcs): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -45,7 +49,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'jcs: re-fetch official vectors + regenerate number differential (needs network + node), then gen.py'
-	@cd $(RES) && bash fetch.sh && python3 -I gen.py
-	@git --no-pager diff --stat crates/jcs/tests/corpus.rs || true
-	@echo 'jcs: corpus regenerated; run `make verify.jcs` to re-check'
+	@$(ROOT)/scripts/oracle-drift.sh jcs

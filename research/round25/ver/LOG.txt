@@ -52,3 +52,8 @@ a third party reruns gen.py. SURVIVES.
 - New crafted rows surfaced a latent bug: node-semver 7.8.6 rejects an
   uppercase `V` prefix; verdiff::parse accepted it. Fixed.
 Oracles: node semver 7.8.6, packaging 26.3, golang.org/x/mod v0.43.0.
+Pinned for `make oracle-drift.verdiff` (research/ORACLES.md): semver 7.8.6
+(package-lock.json), packaging 26.3 (requirements.txt), golang.org/x/mod
+v0.33.0 (go.mod; the newest release that builds on the pinned Go 1.24). The
+corpus body is byte-identical to the one generated with x/mod v0.43.0; only
+the header line now names the pinned module version.

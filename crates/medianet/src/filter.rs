@@ -95,6 +95,47 @@ pub struct Job<'a, T> {
     y_end: usize,
 }
 
+/// A job tagged with its pixel type. Hidden: only the dispatch plumbing uses it.
+#[doc(hidden)]
+#[allow(dead_code)] // matched only by the x86 rows
+#[derive(Debug)]
+pub enum AnyJob<'s, 'a> {
+    U8(&'s mut Job<'a, u8>),
+    U16(&'s mut Job<'a, u16>),
+    I16(&'s mut Job<'a, i16>),
+    U32(&'s mut Job<'a, u32>),
+    I32(&'s mut Job<'a, i32>),
+    F32(&'s mut Job<'a, f32>),
+    F64(&'s mut Job<'a, f64>),
+}
+
+impl<'a, T: Pixel> Job<'a, T> {
+    /// Output rows this job computes.
+    #[allow(dead_code)] // used by the x86 rows only
+    pub(crate) fn rows(&self) -> core::ops::Range<usize> {
+        self.y_begin..self.y_end
+    }
+
+    /// 3x3 window with the separable strategy (what the hand-scheduled x86 rows compute).
+    #[allow(dead_code)]
+    pub(crate) fn is_separable3(&self) -> bool {
+        self.size == KernelSize::K3 && self.method == Method::Separable
+    }
+
+    /// Source rows `y - 1`, `y`, `y + 1` (clamped to the image, i.e. replicated borders),
+    /// the row after them (`y + 2`, clamped; the next output row's new input, for
+    /// prefetching) and output row `y`, each `width` pixels long.
+    #[allow(dead_code)]
+    pub(crate) fn window3(&mut self, y: usize) -> ([&[T]; 4], &mut [T]) {
+        let w = self.width;
+        let last = self.height - 1;
+        let row = |sy: usize| &self.src[sy * self.src_stride..sy * self.src_stride + w];
+        let r = [row(y.saturating_sub(1)), row(y), row((y + 1).min(last)), row((y + 2).min(last))];
+        let base = (y - self.y_begin) * self.dst_stride;
+        (r, &mut self.dst[base..base + w])
+    }
+}
+
 /// Median-filter a `width x height` image with contiguous rows.
 pub fn median_filter<T: Pixel>(
     src: &[T],
@@ -152,7 +193,7 @@ fn run_checked<T: Pixel>(
     isa: Option<&str>,
 ) -> Result<(), Error> {
     validate(src.len(), src_stride, dst.len(), dst_stride, width, height)?;
-    let method = resolve_method::<T>(method, size)?;
+    let method = resolve_method(method, size)?;
     let mut job = Job { src, src_stride, dst, dst_stride, width, height, size, method, y_begin: 0, y_end: height };
     match isa {
         None => crate::dispatch::run(&mut job),
@@ -183,13 +224,11 @@ fn validate(
     Ok(())
 }
 
-fn resolve_method<T>(method: Method, size: KernelSize) -> Result<Method, Error> {
+fn resolve_method(method: Method, size: KernelSize) -> Result<Method, Error> {
     Ok(match (method, size) {
-        // measured on AVX-512 and AVX2 (research/medianet/RESULTS.md): for 3x3 with 16- and
-        // 32-bit pixels the direct network wins because the separable buffers cost more
-        // memory traffic than the 12 ops they save; for 8-bit pixels (64 lanes per vector)
-        // the separable path wins by about 10%; from 5x5 up the shared column sorts win
-        (Method::Auto, KernelSize::K3) if core::mem::size_of::<T>() > 1 => Method::Direct,
+        // measured on AVX-512, AVX2 and the portable path (research/medianet/RESULTS.md):
+        // the separable rows (column sorts kept in registers on x86, an L1 strip buffer
+        // elsewhere) beat the direct network for every window size and pixel type
         (Method::Auto, _) => Method::Separable,
         (Method::Direct, KernelSize::K7) => return Err(Error::Unsupported),
         (m, _) => m,
@@ -214,7 +253,7 @@ pub fn median_filter_threads<T: Pixel>(
     threads: usize,
 ) -> Result<(), Error> {
     validate(src.len(), src_stride, dst.len(), dst_stride, width, height)?;
-    let method = resolve_method::<T>(method, size)?;
+    let method = resolve_method(method, size)?;
     let threads = if threads == 0 { std::thread::available_parallelism().map_or(1, |n| n.get()) } else { threads };
     let band = height.div_ceil(threads.max(1)).max(8);
     std::thread::scope(|sc| {
@@ -400,32 +439,175 @@ fn direct<T: Pixel, const L: usize, const K: usize, const KK: usize, W: Window<T
 
 #[inline(always)]
 fn separable<T: Pixel, const L: usize, const K: usize, const KK: usize, W: Window<T, L, K, KK>>(job: &mut Job<'_, T>) {
+    if K == 3 {
+        separable_rows::<T, L>(job);
+        return;
+    }
+    separable_blocks::<T, L, K, KK, W>(job)
+}
+
+/// `l/m/h[x]` = sorted `(a[x], b[x], c[x])` for every `x < l.len()`. A separate function
+/// (inlined) so that its slice arguments carry `noalias` and the loop vectorizes without
+/// run-time overlap checks.
+#[inline(always)]
+fn sort_cols<T: Pixel>(a: &[T], b: &[T], c: &[T], l: &mut [T], m: &mut [T], h: &mut [T]) {
+    let n = l.len();
+    let (a, b, c, m, h) = (&a[..n], &b[..n], &c[..n], &mut m[..n], &mut h[..n]);
+    for x in 0..n {
+        let s = kernels::sort3::<T, 1>(&[[a[x]], [b[x]], [c[x]]]);
+        l[x] = s[0][0];
+        m[x] = s[1][0];
+        h[x] = s[2][0];
+    }
+}
+
+/// `out[x]` = median of the 3x3 window whose sorted columns are `x, x + 1, x + 2` of
+/// `lo/mid/hi`, for every `x < out.len()`.
+#[inline(always)]
+fn select_cols<T: Pixel>(lo: &[T], mid: &[T], hi: &[T], out: &mut [T]) {
+    let n = out.len();
+    let (l0, l1, l2) = (&lo[0..n], &lo[1..n + 1], &lo[2..n + 2]);
+    let (m0, m1, m2) = (&mid[0..n], &mid[1..n + 1], &mid[2..n + 2]);
+    let (h0, h1, h2) = (&hi[0..n], &hi[1..n + 1], &hi[2..n + 2]);
+    for x in 0..n {
+        // sel3x3 inputs are column-major: column c, rank j at c * 3 + j
+        let o =
+            kernels::sel3x3::<T, 1>(&[[l0[x]], [m0[x]], [h0[x]], [l1[x]], [m1[x]], [h1[x]], [l2[x]], [m2[x]], [h2[x]]]);
+        out[x] = o[0][0];
+    }
+}
+
+/// Strip width for the 3x3 separable path, in bytes of pixel data. A row is filtered in
+/// strips of about this width so that the three rank buffers of a strip stay in L1 for
+/// any image width.
+const STRIP_BYTES: usize = 2048;
+
+/// 3x3 separable filter written as plain loops over the pixels of a row, one scalar
+/// kernel call per pixel, so that LLVM's loop vectorizer picks the vector width and keeps
+/// every value in registers (the block path below moves lane arrays through the stack).
+/// Source rows are read in place, without a padded copy. Each row is cut into strips; a
+/// strip first sorts its columns into `lo/mid/hi`, then selects from three adjacent
+/// sorted columns.
+#[inline(always)]
+fn separable_rows<T: Pixel, const L: usize>(job: &mut Job<'_, T>) {
+    let w = job.width;
+    let strip = (STRIP_BYTES / core::mem::size_of::<T>()).max(L) / L * L;
+    // lo/mid/hi[i] = sorted column x0 - 1 + i of the current strip [x0, x1); the column
+    // left or right of the image replicates the edge column
+    let cap = w.min(strip + L) + 2;
+    let mut lo: Vec<T> = vec![T::default(); cap];
+    let mut mid: Vec<T> = vec![T::default(); cap];
+    let mut hi: Vec<T> = vec![T::default(); cap];
+    for y in job.y_begin..job.y_end {
+        let row = |sy: usize| &job.src[sy * job.src_stride..sy * job.src_stride + w];
+        let (a, b, c) = (row(y.saturating_sub(1)), row(y), row((y + 1).min(job.height - 1)));
+        let dst_row = (y - job.y_begin) * job.dst_stride;
+        let mut x0 = 0;
+        while x0 < w {
+            // the last strip absorbs a remainder shorter than one vector
+            let x1 = if w - x0 < strip + L { w } else { x0 + strip };
+            let n = x1 - x0;
+            // the two columns just outside the strip (clamped to the image) first: these
+            // narrow stores then retire long before the selection loop reads them back
+            // inside a vector load
+            for (i, cx) in [(0, x0.saturating_sub(1)), (n + 1, x1.min(w - 1))] {
+                let s = kernels::sort3::<T, 1>(&[[a[cx]], [b[cx]], [c[cx]]]);
+                lo[i] = s[0][0];
+                mid[i] = s[1][0];
+                hi[i] = s[2][0];
+            }
+            let (sa, sb, sc) = (&a[x0..x1], &b[x0..x1], &c[x0..x1]);
+            let (l, m, h) = (&mut lo[1..n + 1], &mut mid[1..n + 1], &mut hi[1..n + 1]);
+            let out = &mut job.dst[dst_row + x0..dst_row + x1];
+            if n < L {
+                sort_cols(sa, sb, sc, l, m, h);
+                select_cols(&lo, &mid, &hi, out);
+            } else {
+                // whole vectors, then one vector that overlaps the previous one instead of
+                // a scalar epilogue (overlapping outputs are recomputed from the same
+                // inputs, so they do not change)
+                let full = n / L * L;
+                sort_cols(&sa[..full], &sb[..full], &sc[..full], &mut l[..full], &mut m[..full], &mut h[..full]);
+                if full < n {
+                    let t = n - L;
+                    sort_cols(&sa[t..], &sb[t..], &sc[t..], &mut l[t..], &mut m[t..], &mut h[t..]);
+                }
+                select_cols(&lo, &mid, &hi, &mut out[..full]);
+                if full < n {
+                    let t = n - L;
+                    select_cols(&lo[t..], &mid[t..], &hi[t..], &mut out[t..]);
+                }
+            }
+            x0 = x1;
+        }
+    }
+}
+
+#[inline(always)]
+fn separable_blocks<T: Pixel, const L: usize, const K: usize, const KK: usize, W: Window<T, L, K, KK>>(
+    job: &mut Job<'_, T>,
+) {
     debug_assert_eq!(K * K, KK);
     let r = K / 2;
-    let len = buffer_len(job.width, r, L);
-    let padded = job.width + 2 * r;
-    let mut rows = Rows::<T, K>::new(len);
-    // sorted[j][x] = rank-j value of padded column x
-    let mut sorted: Vec<Vec<T>> = vec![vec![T::default(); len]; K];
+    let w = job.width;
+    // sorted[j * stride + OFF + x] = rank-j value of image column x (window rows of the
+    // current output row), with `r` replicated columns on either side. Rows are read
+    // straight from the source: no padded copy of the image rows.
+    let off = r.div_ceil(L) * L;
+    let stride = off + w.div_ceil(L) * L + off;
+    let mut store: Vec<T> = vec![T::default(); K * stride + L];
+    // start the rank rows on a 64-byte boundary when the allocator allows it
+    let base = match store.as_ptr().align_offset(64) {
+        a if a < L => a,
+        _ => 0,
+    };
+    let sorted = &mut store[base..base + K * stride];
     for y in job.y_begin..job.y_end {
-        let slots = rows.window(job, y);
+        let mut rows: [&[T]; K] = [&[]; K];
+        for (d, row) in rows.iter_mut().enumerate() {
+            let sy = (y + d).saturating_sub(r).min(job.height - 1);
+            *row = &job.src[sy * job.src_stride..sy * job.src_stride + w];
+        }
         let mut x = 0;
-        while x < padded {
+        while x < w {
             let mut v = [[T::default(); L]; K];
-            for d in 0..K {
-                v[d] = load::<T, L>(&rows.buf[slots[d]][x..x + L], 0);
+            if x + L <= w {
+                for d in 0..K {
+                    v[d] = load::<T, L>(rows[d], x);
+                }
+            } else {
+                // last partial block: lanes past the edge repeat the edge pixel, so their
+                // sorted columns already equal the replicated border column
+                let n = w - x;
+                for d in 0..K {
+                    v[d] = [rows[d][w - 1]; L];
+                    v[d][..n].copy_from_slice(&rows[d][x..w]);
+                }
             }
             let s = W::sort(&v);
-            for (j, col) in sorted.iter_mut().enumerate() {
-                col[x..x + L].copy_from_slice(&s[j]);
+            for (j, sj) in s.iter().enumerate() {
+                sorted[j * stride + off + x..j * stride + off + x + L].copy_from_slice(sj);
+            }
+            if x == 0 {
+                // left border, written early so the stores retire before the selection
+                // pass reads them back with an overlapping vector load
+                for j in 0..K {
+                    let first = sorted[j * stride + off];
+                    sorted[j * stride + off - r..j * stride + off].fill(first);
+                }
             }
             x += L;
         }
+        for j in 0..K {
+            let last = sorted[j * stride + off + w - 1];
+            sorted[j * stride + off + w..j * stride + off + w + r].fill(last);
+        }
         let mut x = 0;
-        while x < job.width {
+        while x < w {
             let mut v = [[T::default(); L]; KK];
             for j in 0..K {
-                let win = &sorted[j][x..x + L + K - 1];
+                let at = j * stride + off + x - r;
+                let win = &sorted[at..at + L + K - 1];
                 for c in 0..K {
                     v[c * K + j] = load::<T, L>(win, c);
                 }

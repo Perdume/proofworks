@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: github-weekday-9am-seoul
+expected_outcome: |
+  Explains that GitHub Actions schedules run in UTC unless the entry sets timezone, so 0
+  9 * * 1-5 fires at 18:00 in Seoul. Fixes it with timezone: 'Asia/Seoul' on the schedule
+  entry (or 0 0 * * 1-5 in UTC) and lists the next three weekday runs at 09:00 Seoul
+  time, computed with cronspec or the cron_schedule tool.
