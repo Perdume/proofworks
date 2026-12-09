@@ -3,6 +3,7 @@
 
 use mcpserve::Tool;
 
+pub mod cors;
 pub mod repo;
 pub mod robots;
 pub mod schedule;
@@ -13,5 +14,6 @@ pub fn all() -> Vec<Tool> {
     tools.extend(repo::tools());
     tools.extend(robots::tools());
     tools.extend(schedule::tools());
+    tools.extend(cors::tools());
     tools
 }

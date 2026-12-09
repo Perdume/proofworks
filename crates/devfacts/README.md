@@ -1,6 +1,6 @@
 # devfacts
 
-**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm and Kubernetes actually do**, instead of letting it guess. One binary, no third-party code.
+**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes and Chrome's CORS checks actually do**, instead of letting it guess. One binary, no third-party code.
 
 Ask a model whether a file is ignored, who has to review a path, or what indentation a file uses, and it answers from a mental model of the tool. The model is wrong in exactly the cases that matter:
 
@@ -10,11 +10,12 @@ Ask a model whether a file is ignored, who has to review a path, or what indenta
 - an `.editorconfig` that sets `indent_style = tab` for `Makefile` still takes `indent_size` from `[*]`;
 - in robots.txt `Disallow: /private` also blocks `/private-notes`, a `User-agent: GPTBot` group replaces the `*` group for GPTBot instead of adding to it, and Googlebot takes the longest matching rule while Python's `urllib.robotparser` before 3.13.14 takes the first;
 - the cron line `0 0 1 * MON` runs on the 1st **and** on every Monday, and a 02:30 job on a DST night runs at 03:00 under cronie but not at all in a Kubernetes CronJob;
-- npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`.
+- npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`;
+- a `fetch()` with `credentials: 'include'` is refused `Access-Control-Allow-Origin: *`, `Content-Type: application/json` sends a preflight first, a preflight answered `401` fails however correct its headers are, and `fetch(url, {method: 'patch'})` goes out lower-case and does not match `Access-Control-Allow-Methods: PATCH`.
 
 Each devfacts tool answers from an engine of this workspace that is checked against the real program, and names the rule that decided.
 
-> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값을 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
+> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값, 브라우저(Chrome)가 교차 출처 `fetch()`를 CORS로 막는지와 막는 단계·콘솔 메시지·고칠 응답 헤더를 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
 
 ## Install and register
 
@@ -48,6 +49,7 @@ Paths are relative to the project root: the tool's `root` argument, else `$CLAUD
 | `semver_check` | for each version whether npm's range accepts it and why not (outside the range, or only npm's prerelease rule), the range desugared as node-semver prints it, the version npm would pick | `^0.2.3` allows 0.3.0; `>=1.0.0` matches `2.0.0-rc.1`; Cargo's reading of a bare `1.2` |
 | `license_check` | whether a package.json `license` is valid for npm, each problem with a suggested fix, the parsed tree, deprecated ids, and whether it satisfies an approved list exactly as npm spdx-satisfies decides, through which alternative | `Apache 2.0`, `mit`, `GPL-2.0 +`; treating `GPL-2.0` as a current id; "MIT OR GPL-3.0 needs GPL approved" |
 | `k8s_quantity` | whether the Kubernetes API server accepts each quantity, what it stores (`String()`), the exact value, `Value()`/`MilliValue()`, and the order of the quantities | `0.5` CPU is kept as written; `1G` equals `1Gi`; `1e3` and `1k` differ |
+| `cors_check` | what Chrome does with a cross-origin `fetch()`, from the request and the response headers (as an object, pairs, or pasted `curl -i`/DevTools text): whether and why it sends a preflight, each CORS step, the failing one with Chromium's exact console message and the headers to change, which response headers JavaScript can read; without responses, what the server must send, with `curl` commands to get the live answers | `*` with credentials; "`Allow-Headers: *` covers everything" (not with credentials, and not `Authorization` in Firefox); OPTIONS behind an auth check; `https://app.example/` with a trailing slash; the `null` origin after a cross-origin redirect |
 
 Every result carries a one-sentence `summary` and a structured result that matches the tool's `outputSchema`; clients that do not read structured content get the same JSON as a second text block.
 
@@ -170,6 +172,32 @@ $ devfacts call --summary k8s_quantity '{"quantities":["500m","0.5","1Gi","1G","
 
 The structured result says more than the sentence. For the DST case it names what each scheduler does on that night: cronie and GitHub run the 02:30 job at 03:00, Kubernetes skips it, so a CronJob that must run daily should avoid 02:00-03:00 in zones with DST.
 
+CORS: what Chrome does with a cross-origin `fetch()`, from the headers alone. With `credentials: 'include'` the preflight's `Access-Control-Allow-Origin: *` is refused; the tool names the step, prints the console message Chromium shows and the headers to send instead (here pasted as `curl -i` text):
+
+```console
+$ devfacts call --summary cors_check '{"origin":"https://app.example","url":"https://api.example/v1/cart","method":"PUT","request_headers":{"Content-Type":"application/json"},"credentials":"include","preflight_response_headers":"HTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Methods: PUT, POST"}'
+Blocked at the preflight (OPTIONS https://api.example/v1/cart): Access-Control-Allow-Origin is `*`, which is refused when the request includes credentials (credentials: 'include'). (The preflight is sent because the method PUT is not GET, HEAD or POST; Content-Type `application/json` is not application/x-www-form-urlencoded, multipart/form-data or text/plain.) Fix the preflight response: `Access-Control-Allow-Origin: https://app.example`, `Access-Control-Allow-Credentials: true`, `Vary: Origin`, `Access-Control-Allow-Headers: content-type`. Note: credentials 'include': cookies are sent only if the cookie's SameSite and third-party cookie rules allow it.
+$ devfacts call cors_check '{"origin":"https://app.example","url":"https://api.example/v1/cart","method":"PUT","request_headers":{"Content-Type":"application/json"},"credentials":"include","preflight_response_headers":"HTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Methods: PUT, POST"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["console"])'
+Access to fetch at 'https://api.example/v1/cart' from origin 'https://app.example' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: The value of the 'Access-Control-Allow-Origin' header in the response must not be the wildcard '*' when the request's credentials mode is 'include'.
+```
+
+Without any response the tool says what the browser will send and what the server must answer, with `curl` commands that send the same requests, so the live server's headers can be checked next:
+
+```console
+$ devfacts call --summary cors_check '{"origin":"http://localhost:5173","url":"https://api.example/v1/orders","method":"POST","request_headers":{"Content-Type":"application/json","Authorization":"Bearer t"}}'
+Chromium sends a preflight first (Content-Type `application/json` is not application/x-www-form-urlencoded, multipart/form-data or text/plain; authorization is not a CORS-safelisted header): OPTIONS https://api.example/v1/orders with Origin: http://localhost:5173, Access-Control-Request-Method: POST, Access-Control-Request-Headers: authorization,content-type. For JavaScript to read the response, the server must answer the preflight with a 2xx status such as 204 (no redirect), `Access-Control-Allow-Origin: http://localhost:5173`, `Access-Control-Allow-Headers: authorization, content-type`; and the response with `Access-Control-Allow-Origin: http://localhost:5173`.
+$ devfacts call cors_check '{"origin":"http://localhost:5173","url":"https://api.example/v1/orders","method":"POST","request_headers":{"Content-Type":"application/json","Authorization":"Bearer t"}}' | python3 -c 'import json,sys; [print(r["curl"]) for r in json.load(sys.stdin)["network"]]'
+curl -sS -o /dev/null -D - -X OPTIONS https://api.example/v1/orders -H 'Origin: http://localhost:5173' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type'
+curl -sS -o /dev/null -D - -X POST https://api.example/v1/orders -H 'Origin: http://localhost:5173' -H 'Content-Type: application/json' -H 'Authorization: Bearer t'
+```
+
+A response header that JavaScript reads must be listed in `Access-Control-Expose-Headers`:
+
+```console
+$ devfacts call --summary cors_check '{"origin":"https://app.example","url":"https://api.example/v1/items","read":["X-Total-Count"],"response_headers":"HTTP/2 200\naccess-control-allow-origin: *\ncontent-type: application/json\nx-total-count: 42"}'
+Readable, but x-total-count is hidden: Chromium sends it without a preflight, and JavaScript gets the 200 response; response.headers shows content-type and hides access-control-allow-origin, x-total-count. JavaScript cannot read x-total-count (headers.get() returns null); fix the response: `Access-Control-Expose-Headers: x-total-count`.
+```
+
 ## Command line
 
 ```console
@@ -183,6 +211,7 @@ cron_schedule         When a cron line really runs, per scheduler
 semver_check          Which versions an npm range accepts
 license_check         Is this license expression valid and approved
 k8s_quantity          What Kubernetes stores for a quantity
+cors_check            Why a cross-origin fetch() is blocked by CORS, and the fix
 ```
 
 - `devfacts mcp`: serve MCP over stdin/stdout, one JSON-RPC message per line (protocol layer: [mcpserve](../mcpserve), the 2026-07-28 stateless protocol and the `initialize` handshake of 2024-11-05 to 2025-11-25).
@@ -201,6 +230,7 @@ k8s_quantity          What Kubernetes stores for a quantity
 - **semver_check against node-semver 7.8.6**: 9,274 satisfies cases (7,577 ranges), 3,088 desugared ranges and 2,983 maxSatisfying pools recorded from node-semver.
 - **license_check against npm**: 11,471 expressions (validity and tree) recorded from spdx-expression-parse 5.0.0 and 8,047 policy cases from spdx-satisfies 6.0.1, including where spdx-satisfies throws (it parses with spdx-expression-parse 3.0.1, so lower-case `or` and `LicenseRef-x WITH y` throw there): the tool then gives no verdict and says why.
 - **k8s_quantity against apimachinery v0.37.3**: 40,713 strings (accepted or not, `String()`, `Value()`, `MilliValue()`, exact value) and 7,183 `Cmp` pairs recorded from `k8s.io/apimachinery/pkg/api/resource`.
+- **cors_check against Chromium**: corsguard's oracle corpus (3,441 `fetch()` calls with the servers' answers: request headers and bodies, preflight answers, final responses, redirect chains, the opaque `null` origin, Local Network Access, the preflight cache) was run through Chromium 158 by Playwright, recording every request the servers saw, the header values they received, the `fetch()` result with the header names JavaScript could read, and the console message. Every case goes through the tool as JSON arguments and must give the same requests (preflight or not, method, `Origin`, `Access-Control-Request-*`), the same sent header values, the same outcome and readable header names, and the console message byte for byte (1,283 readable, 2,136 blocked, 20 TypeError, 2 network errors). The tool's own advice is checked too: a server that sends exactly the headers it lists without responses makes all 3,062 valid cross-origin requests readable, and writing its `fixes` into the failing response, round after round, makes 2,098 of the 2,136 blocked cases readable (the other 38 are a plain-http public page reaching a private address, which no header fixes). corsguard's own gate re-runs the corpus and 20,000 fresh random cases in Chromium.
 - **Live, beyond the recordings** (`make verify-full`, needs node, npm and Go): random ranges, versions, SPDX expressions and policies sent to `devfacts mcp` over stdio and compared with the real semver 7.8.6, spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1 (13,000 ranges and 13,000 expressions with policies over six seeds while building this, all equal), and fresh quantities and pairs labelled by the pinned apimachinery oracle (60,000 strings and 8,467 `Cmp` pairs over three seeds, all equal).
 - **Contract**: every structured result in every test matches the tool's `outputSchema`; every schema stays inside the subset `mcpserve::schema::validate` checks; arguments outside the schema are tool errors; `..`, outside absolute paths and escaping symbolic links are refused by every tool; `gitignore_whatif` writes nothing; the binary answers `initialize`, `tools/list` and `tools/call` over stdio; every console example in this README reproduces.
 
@@ -216,3 +246,4 @@ k8s_quantity          What Kubernetes stores for a quantity
 - `semver_check` follows npm only (node-semver with default options, no `includePrerelease` or `loose`); Cargo, pip and Go ranges read differently and the tool says where.
 - `license_check` uses the license list bundled with npm's packages (spdx-license-ids 3.0.24, spdx-exceptions 2.5.0); it does not read license files or decide compatibility between licenses.
 - `k8s_quantity` takes at most 100 quantities per call.
+- `cors_check` follows Chromium (Chrome, Edge); Firefox and Safari differ in the places its notes name (`Access-Control-Allow-Headers: *` and `Authorization`, client-hint headers, `Max-Age` caps), which it does not model. It covers `fetch()` from a document: not `XMLHttpRequest`, `<img crossorigin>`, service workers or `mode: 'no-cors'`. It says when cookies are sent, not whether a given cookie is (SameSite, third-party cookie settings). It checks one request with an empty preflight cache, and does not fetch anything: the `curl` commands in `network` get the live answers. Header arguments take at most 200 lines (64 KiB as text), redirect chains at most 25 URLs.

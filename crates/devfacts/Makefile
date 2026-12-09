@@ -17,6 +17,11 @@
 #               CPythons) through robots_check, half as text and half from
 #               disk; 400 fresh files through robots_check and the
 #               urllib.robotparser of the python3 on PATH
+#             - oracle (CORS): corsguard's 3,441 cases recorded from Chromium
+#               158 (requests, sent headers, outcome, readable headers,
+#               console message) through cors_check as JSON arguments; its
+#               requirements and fixes, written back into the responses, make
+#               the requests readable
 #             - oracle: cron_schedule on cronspec's recorded cronie, robfig/cron
 #               (Kubernetes) and Quartz runs; semver_check on node-semver 7.8.6
 #               satisfies/desugar/maxSatisfying; license_check on npm

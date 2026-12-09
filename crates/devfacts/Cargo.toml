@@ -1,7 +1,7 @@
 [package]
 name = "devfacts"
 version = "0.1.0"
-description = "MCP server that answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm and Kubernetes actually do (gitignore verdicts, CODEOWNERS owners, effective editor settings, crawler access, cron runs per scheduler, npm ranges, SPDX licenses, resource quantities) from engines checked against the real programs, so an AI agent stops guessing; zero third-party dependencies"
+description = "MCP server that answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes and Chrome's CORS checks actually do (gitignore verdicts, CODEOWNERS owners, effective editor settings, crawler access, cron runs per scheduler, npm ranges, SPDX licenses, resource quantities, why Chrome blocks a cross-origin fetch() and the CORS headers that fix it) from engines checked against the real programs, so an AI agent stops guessing; zero third-party dependencies"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -32,6 +32,8 @@ cronspec = { path = "../cronspec", version = "=0.1.0" }
 semverreq = { path = "../semverreq", version = "=0.1.0" }
 spdx = { path = "../spdx", version = "=0.1.0" }
 k8squantity = { path = "../k8squantity", version = "=0.1.0" }
+# CORS (src/tools/cors.rs)
+corsguard = { path = "../corsguard", version = "=0.1.0" }
 
 [[bin]]
 name = "devfacts"
