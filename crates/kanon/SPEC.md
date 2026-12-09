@@ -123,15 +123,23 @@ What the table holds (counts for this version):
 `종로구(서울)`, `종로구 (서울특별시)`, `11110` (5 digits), `1111010100` (10
 digits: the first 5, or for a split unit its 동), a road or 지번 address after
 the unit, `(03154) 서울특별시 ...` (a postcode in front), `종로구 ...` (a
-unit name unique in the country), the 시도 names in use before the changes
-above (`강원도`, `전라북도`, `광주광역시`, `전라남도`, `경상북도 군위군`).
+unit name unique in the country), an 일반구 with only its 시도 (`장안구(경기)`,
+`경기도 장안구`), the 시도 names in use before the changes above (`강원도`,
+`전라북도`, `광주광역시`, `전라남도`, `경상북도 군위군`).
+
+`광주시` is the official name of 경기 광주시, and an everyday name of
+광주광역시. The word after it decides: a 자치구 of 광주 (`광주시 북구 ...`)
+is that 구 of 전남광주; a 읍 or 면 (`광주시 오포읍`) is 경기 광주시, the only
+one of the two with 읍·면. `광주시` alone or followed by anything else
+(`광주시 경안로 1`) is left unread, even at the 시도 level. With a 시도
+(`경기 광주시`, `광주시(경기)`) there is nothing to decide.
 
 Left unread at the 시군구 level (`Unknown`), by design: a 시군구 name that
-several 시도 have, written alone (`중구`, `고성군`, `북구`), a 시도 alone
-(`서울`: read at the 시도 level), a unit the list does not have under that
-시도, anything else. kanon never guesses between two places.
+several 시도 have, written alone (`중구`, `고성군`, `북구`), `광주시` as
+above, a 시도 alone (`서울`: read at the 시도 level), a unit the list does not
+have under that 시도, anything else. kanon never guesses between two places.
 
-The gate's 437 spellings (`tests/data/regions.tsv`) are made by
+The gate's 489 spellings (`tests/data/regions.tsv`) are made by
 `research/kanon/mk_spellings.py` from the official file, not from kanon's
 table: the answer for each comes from the list itself (the current unit of a
 code, the 시 of an 일반구, the unit that took over an abolished one).

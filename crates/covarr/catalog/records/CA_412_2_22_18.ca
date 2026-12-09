@@ -1,7 +1,7 @@
 # CA(412;2,22,18): below the best known size 442, simulated annealing (Torres-Jimenez) (table entry k=22), in the living covering array table
 # (github.com/chrispbsmolen/ca-tools, table/ca_frame.csv and ca_table.csv, fetched 2026-12-09).
 # Start: table/arrays/CA_360_2_21_18.txt (sha256 82d7c7b1136b82aba4eb12a21c9527adb1f4c70a0cca17961dee86ed331a603c).
-# Method: `covarr extend CA_360_2_21_18.txt -t 2 --add 1 --moves 3000000` (covarr 0.1.0) (416 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 1) (413), then examples/postopt_hunt.rs (the reducer alone, 1.5e8 moves, seed 1).
+# Method: `covarr extend CA_360_2_21_18.txt -t 2 --add 1 --steps 20000 --moves 3000000 --seed 1` (covarr 0.1.0) (416 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 1) (413 rows), then examples/postopt_hunt.rs (the reducer alone, 1.5e8 moves, seed 1).
 ca 412 2 22 18
 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 5 9
 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0 1 9

@@ -1,7 +1,7 @@
 # CA(109;2,93,7): below the best known size 110, Row-deletion post-optimization by hybrid tabu/SA search from Christopher Smolen's table ar (table entry k=96), in the living covering array table
 # (github.com/chrispbsmolen/ca-tools, table/ca_frame.csv and ca_table.csv, fetched 2026-12-09).
 # Start: table/arrays/CA_109_2_91_7.txt (sha256 e508639c78a44c0c72dacd5cc244dedff2a1caa19c9b8e83a16515a97a6aceaa).
-# Method: covarr examples/extend2.rs adds 1 column(s) one at a time (tabu over the new column, coordinate-ascent extra rows, then the reducer; 2e4 tabu steps and 1e6 reducer moves per column) (110 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 17) (109 rows), then `covarr extend CA_109_2_92_7.ca --add 1 --moves 40000000` (covarr 0.1.0) (110 rows), then examples/postopt_hunt.rs (the reducer alone, 1.5e8 moves, seed 1).
+# Method: covarr examples/extend2.rs adds 1 column(s) one at a time (tabu over the new column, coordinate-ascent extra rows, then the reducer; 2e4 tabu steps and 1e6 reducer moves per column) (110 rows), then examples/postopt_hunt.rs (the reducer alone, 4e7 moves, seed 17) (109 rows), then 1 column(s) one at a time by `covarr extend` (--add 1 --moves 40000000, seed 1) (110 rows), then examples/postopt_hunt.rs (the reducer alone, 1.5e8 moves, seed 1).
 ca 109 2 93 7
 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000233364
 111111111111111111111111111111111111111111111111111111111111111111111100000000000000000301452

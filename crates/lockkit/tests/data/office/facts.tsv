@@ -1,0 +1,5 @@
+# file	password	scheme (office_oracle.py form)	SHA-256 of the decrypted package	source
+mso-agile.docx	Password1234_	Agile-256-SHA512-100000	8c8212db6e624bfc69286e94d09b7e68c753ee86b6826e51427a33c841f133d1	msoffcrypto-tool tests/inputs/example_password.docx (MIT); plaintext = its tests/outputs/example.docx
+mso-agile.xlsx	Password1234_	Agile-256-SHA512-100000	4dd9dd0ccbfc7fb8769f1f3307830d3cc4c5042e32d619f4b2835fada89d13c6	msoffcrypto-tool tests/inputs/example_password.xlsx (MIT); plaintext = its tests/outputs/example.xlsx
+mso-standard.docx	Password1234_	Standard-128-SHA1-50000	ca1c0ebb465553361b9034e696d4081df0a2d41918f820060325b3ca634eb69b	msoffcrypto-tool tests/inputs/ecma376standard_password.docx (MIT); plaintext = its tests/outputs/ecma376standard_password_plain.docx
+lo-standard.xlsx	900101	Standard-128-SHA1-50000	787cb4326ae8a0c407f3c1166d7bc768aad58620662bc052840765c09571dd84	LibreOffice 24.2 saved lo-plain.xlsx with a password (research/lockkit/make_office_fixtures.py)

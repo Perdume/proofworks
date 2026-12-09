@@ -66,15 +66,16 @@ pseudocheck 진료.csv --qi 나이:age,성별:keep,주소:region,진료일:date 
 
 ## 엔진
 
-위험 계산과 격자 탐색은 `kanon` 엔진(R11-01, 따로 만드는 중)의 몫입니다. kanon이 병합되기 전까지는 같은 계약을 따르는
-임시 엔진([`src/kanon_stub.rs`](src/kanon_stub.rs))이 들어 있습니다.
+위험 계산과 격자 탐색은 [kanon](../kanon) 엔진이 합니다(아래 마디 무리를 합치는 롤업, 양방향 단조 가지치기).
+1만 명·준식별자 4개에서 읽기 포함 0.2초(브라우저 WASM도 비슷). 조합이 400만 개를 넘으면 탐색하지 않고 "열마다 최대 단계를 정해 주세요"라고 알려 줍니다.
 
-- 마디마다 무리를 다시 묶습니다(kanon은 아래 마디 무리를 합치는 롤업으로 10만 명까지 빠르게). 1만 명·준식별자 4개에서 읽기 포함 0.4초(브라우저 WASM도 비슷).
-- 지역 계층은 시도 17개와 권역을 알고, 시군구는 주소에서 시도 이름 다음 낱말로 읽습니다. 시도 없이 "종로구"만 있으면 읽지 못한 값이 되고,
-  법정동코드는 코드 그대로 시군구로 씁니다. kanon이 행정표준코드 시군구 표를 넣으면 이 둘도 읽힙니다.
-- 탐색 결과는 매 게이트에서 생성기의 정답으로 전수 탐색한 결과와 비교합니다(아래). kanon으로 바꾼 뒤에도 같은 게이트를 지나야 합니다.
+- 지역 계층은 국토교통부 법정동코드(2026-09-29) 표로 읽습니다. 시도 정식·줄임 이름, `종로구(서울)`, 법정동코드, 도로명·동 주소,
+  시 + 일반구(`경기 수원시 장안구`, `장안구(경기)` → `경기 수원시`), 옛 이름(강원도, 전라북도, 광주광역시, 전라남도, 인천 남구, 군위군)을 읽고
+  (`광주시 북구`는 광주의 북구, `광주시 오포읍`은 경기 광주시),
+  2026년 통합된 광주·전남은 `전남광주` 시도 하나로 묶습니다. 시도 없이 여러 시도에 있는 이름(`중구`)만 있으면 읽지 못한 값이 됩니다.
+- 탐색 결과는 매 게이트에서 생성기의 정답으로 전수 탐색한 결과와 비교합니다(아래).
 
-번들에 든 크레이트: kanon(임시), [xlsxread](../xlsxread)·[hanenc](../hanenc)·[csvguard](../csvguard)·[zipkit](../zipkit)(읽기),
+번들에 든 크레이트: [kanon](../kanon)(위험·탐색·계층), [xlsxread](../xlsxread)·[hanenc](../hanenc)·[csvguard](../csvguard)·[zipkit](../zipkit)(읽기),
 [kpii](../kpii)(식별자 열 찾기: 값 표본의 주민번호·전화·이메일·카드·이름 모양 비율), [ooxml](../ooxml)(결과 엑셀),
 [hwpxwrite](../hwpxwrite)·[docxwrite](../docxwrite)(검토 보고서). 옛 엑셀(.xls)은 cfbkit·xlslegacy가 병합되면 받습니다. 지금은 .xlsx로 다시 저장하라고 알려 줍니다.
 
@@ -85,7 +86,7 @@ pseudocheck 진료.csv --qi 나이:age,성별:keep,주소:region,진료일:date 
   처리 후 지표는 엔진을 거치지 않고 `자료` 시트를 그대로 묶어 잽니다.
 - **검토 보고서**(.hwpx/.docx): 처리 목적·제공 대상·작성자(빈칸), 처리 기준과 결과, 열별 처리, 위험 지표(처리 전·후), 읽지 못한 값, 재지 않은 것.
 - **`--json`**(CLI.md 형식 한 줄): `input`, `ok`(작은 무리에 든 사람이 없음), `findings`(`pseudocheck/unique`, `below-k`, `below-l`,
-  `unknown-values`, `no-candidate`, `no-quasi-identifiers`), 그 뒤에 화면이 받는 `risk_report`, `search`, (`--apply`면) `applied`.
+  `unknown-values`, `no-candidate`, `too-many-combinations`, `no-quasi-identifiers`), 그 뒤에 화면이 받는 `risk_report`, `search`, (`--apply`면) `applied`.
 
 종료 코드: 0 작은 무리에 든 사람이 없음(`--apply`면 결과 기준), 1 있음, 2 사용 오류 또는 읽을 수 없는 파일.
 
@@ -97,10 +98,10 @@ make verify-full.pseudocheck   # + 54개 설정 전수 비교, Playwright, Libre
 ```
 
 - 시험 자료: [`research/pseudocheck/gen.py`](../../research/pseudocheck/gen.py)가 P34와 같은 합성 진료 기록 1만 명을 .xlsx와 CP949 CSV로 만듭니다
-  (생년월일 열, 주소 표기 네 가지, 읽을 수 없는 주소 0.2%, 날짜 표기 네 가지와 엑셀 날짜 칸).
+  (생년월일 열, 법정동코드의 실제 시군구 230개, 주소 표기 일곱 가지와 2026년 전 시도 이름, 읽을 수 없는 주소 0.2%, 날짜 표기 네 가지와 엑셀 날짜 칸).
 - 오라클: [`research/pseudocheck/oracle.py`](../../research/pseudocheck/oracle.py)가 CLI가 읽는 글자 대신 생성기의 정답(나이, 시군구 번호, 날짜)으로
   격자 전체를 전수 탐색합니다. k 2·5·10 × l 없음·2·3 × 지움 0·1·5% × 열 제한 있음·없음 54개 설정에서 최소 통과 조합(마디, 지우는 행, 남는 무리 수)이
-  CLI와 같습니다(321개). 읽기가 틀리면 여기서 걸립니다. `--apply` 결과는 openpyxl로 읽어 식별자 열이 없고, 모든 무리가 k명 이상(l종 이상)이고,
+  CLI와 같습니다(306개). 읽기가 틀리면 여기서 걸립니다. `--apply` 결과는 openpyxl로 읽어 식별자 열이 없고, 모든 무리가 k명 이상(l종 이상)이고,
   처리 내역의 수가 시트와 맞는지 봅니다.
 - 화면: 단독판·아티팩트판 모두 WASM 결과가 CLI와 같고(위험, 위험한 곳, 읽지 못한 값, 후보, 받은 .xlsx/.hwpx/.docx 바이트),
   Playwright로 file://에서 1만 명 .xlsx와 CP949 CSV를 넣어 후보 표가 CLI와 같고, 받은 파일 바이트가 CLI와 같고, 네트워크 요청 0, 콘솔 오류 0입니다.

@@ -29,10 +29,10 @@ What is already known, so that nothing below is claimed twice:
 |---:|---:|---:|---|---|
 | 3 | 4 | 4 | **exact** | `exact/certs/MAJ3_lb4.cert`: h = 1..3 UNSAT, DRAT VERIFIED |
 | 5 | 10 | 10 | **exact** | `exact/certs/MAJ5_lb10.cert`: h = 1..9 UNSAT, DRAT VERIFIED (h = 9: 5.6 s solve, 5.9 s check, 7.6 MB proof); 10-op program `crates/medianet/kernels/median5_exact.mm` |
-| 7 | 20 | **17** | open (17..20) | `exact/certs/MAJ7_lb17.cert`: h = 1..16 UNSAT, DRAT VERIFIED; upper bound: Dobbelaere 13-CE network, cost 20 |
+| 7 | 20 | **18** | open (18..20) | `exact/certs/MAJ7_lb18.cert`: h = 1..17 UNSAT, DRAT VERIFIED (h = 17: 1.1 s solve); upper bound: Dobbelaere 13-CE network, cost 20 |
 
-**MAJ_7 >= 17 (2026-12-09, OP-01).** No min/max program with 16 or fewer operations returns the
-median of 7. The plain encoding did not get there: kissat ran "exactly 17/18/19 gates" for
+**MAJ_7 >= 18 (2026-12-09, OP-01).** No min/max program with 17 or fewer operations returns the
+median of 7 (first step, `MAJ7_lb17.cert`, used s(3,6) >= 14; the second uses s(3,6) = 15). The plain encoding did not get there: kissat ran "exactly 17/18/19 gates" for
 45 min to 1 h 25 min each without an answer. Three additions made the difference:
 
 1. *Restriction counting* (`exact/LEMMAS.md` L5). Fixing inputs of a circuit for THR_k^n leaves
@@ -47,9 +47,13 @@ median of 7. The plain encoding did not get there: kissat ran "exactly 17/18/19 
    `exact/certs/THR_table.md`), and cube-and-conquer (`exact/cube_prove.py`, kissat --unsat per
    cube, drat-trim per proof, one cover proof per split) where a single proof would be too large.
 
-The MAJ_7 step uses s(3,6) = s(4,6) >= 14 for one fixed input and s(k,5) = 10 for two. The
-gap to 20 rests on s(3,6) (the next lower-bound step needs s(3,6) = 15; 13-gate refutation:
-280 cubes, 105 s solve in total) and on the h = 17..19 MAJ_7 instances.
+The MAJ_7 records use s(3,6) = s(4,6) for one fixed input and s(k,5) = 10 for two. s(3,6) = 15
+is the expensive part: 13 gates refuted by 280 cubes (105 s of solving), 14 gates by 1,608 CNFs
+(280 cubes, 44 of them re-split after 120 s into 1,283 sub-cubes, plus covers; 4.5 h of solving
+on 3 cores, every proof checked by drat-trim; the hardest region is the comparator prefix
+AND(0,1), OR(0,1), AND/OR(2,3)). With s(3,6) = 15, h = 17 for MAJ_7 takes 1.1 s.
+
+Still open: h = 18 and 19 for MAJ_7 (the median of 7 in 18 or 19 ops). See 2.3.
 
 ### 2.1 Exact sizes of small threshold functions (k-th largest of n)
 
@@ -58,7 +62,7 @@ gap to 20 rests on s(3,6) (the next lower-bound step needs s(3,6) = 15; 13-gate 
 | 3 | 2 | **4** | 2 | | |
 | 4 | 3 | **7** | **7** | 3 | |
 | 5 | 4 | **10** | **10** | **10** | 4 |
-| 6 | 5 | 12..13 | 14..15 | 14..15 | 12..13 |
+| 6 | 5 | 12..13 | **15** | **15** | 12..13 |
 
 Bold: exact (DRAT-checked refutations of every smaller h plus a circuit checked on all 2^n
 inputs, `exact/circuits/`). Asymptotics are known (Sergeev, Diskretnaya Matematika 32(1), 2020:
@@ -75,6 +79,14 @@ selectors with operand-value auxiliaries cut clauses 47,527 -> 13,462 (g = 10); 
 
 `search/resynth.py` on the 20-op Dobbelaere program, windows up to 14 ops (14 inputs), 30 min,
 590 windows: no smaller program (it also accepts equal-size moves, so it walked the plateau).
+
+### 2.3 MAJ_7 with 18 gates (in progress)
+
+`cube_prove.py 7 18 -k 4 --restrict table7_s15.txt --rdepth 2 --structural --depth 3 --split 120`
+(95 cubes on the first three gates). State at 16:50 UTC: all 95 top-level cubes tried, 63 refuted
+directly, 32 re-split after 120 s (about 30 sub-cubes each), 1.8 h of solving so far; continuing
+on 4 cores with `--resume` (journal of finished jobs). A refutation of h = 18 would give
+MAJ_7 >= 19; h = 19 would then decide between 19 and 20.
 
 ## 3. Kernels shipped in `crates/medianet/kernels/`
 

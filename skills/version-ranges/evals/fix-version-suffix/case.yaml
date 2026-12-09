@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: fix-version-suffix
+expected_outcome: |
+  Explains that the answer depends on the ecosystem: SemVer (npm) reads 2.4.0-1 as a
+  pre-release that sorts before 2.4.0, so npm's >=2.4.0 does not admit it and it must be
+  treated as not containing the fix, while PEP 440 (pip) reads it as the post-release
+  2.4.0.post1, after 2.4.0, which >=2.4.0 admits. Backs this with verdiff or proofkit check
+  version and semverreq, and recommends not using -N suffixes for rebuilds.

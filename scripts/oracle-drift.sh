@@ -33,11 +33,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checkdigit checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
+  base32 base85 cbor checkdigit checksum codeowners composespec corsguard datefmt ecfg floatparse fnv ghaflow globdiff
   hexguard httpcache httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
-  uritemplate uucode verdiff unorm yamlguard
+  uritemplate uucode verdiff unorm wheeltags yamlguard
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -605,16 +605,35 @@ recipe() {
     need_go
     need_npm
     need_net registry.npmjs.org proxy.golang.org pypi.org files.pythonhosted.org
-    stage research/round25/ver research/verdiff/specifiers
+    stage research/round25/ver research/verdiff/specifiers research/verdiff/pep508
     expect crates/verdiff/tests/corpus.rs \
       crates/verdiff/tests/data/spec-sets.tsv crates/verdiff/tests/data/spec-contains.tsv \
-      crates/verdiff/tests/data/spec-filter.tsv crates/verdiff/tests/data/pep440-order.tsv
+      crates/verdiff/tests/data/spec-filter.tsv crates/verdiff/tests/data/pep440-order.tsv \
+      crates/verdiff/tests/data/pep508-reqs.tsv crates/verdiff/tests/data/pep508-markers.tsv \
+      crates/verdiff/tests/data/pep508-envs.tsv
     npm_ci research/round25/ver
     py_venv research/round25/ver/requirements.txt
     run research/round25/ver python3 -I gen.py
     py_venv research/verdiff/specifiers/requirements.txt
     run research/verdiff/specifiers python3 -I gen.py
+    py_venv research/verdiff/pep508/requirements.txt
+    run research/verdiff/pep508 python3 -I gen.py
     gomod research/round25/ver
+    ;;
+  wheeltags)
+    # packaging 26.3 + pip 26.3: file names, versions, platform and tag
+    # lists, pip --platform lists, and real `pip install --dry-run` picks
+    # from a directory of generated wheels (offline, --no-index).
+    need_python
+    need_net pypi.org files.pythonhosted.org
+    stage research/wheeltags
+    local f
+    for f in versions filenames platforms tags pip check pip_e2e; do
+      expect "crates/wheeltags/tests/data/$f.tsv"
+    done
+    expect crates/wheeltags/src/unicode.rs
+    py_venv research/wheeltags/requirements.txt
+    run research/wheeltags python3 -I gen.py
     ;;
 
   datefmt)
@@ -817,6 +836,27 @@ recipe() {
     runsh research/unorm/oracle 'node node_probe.js > ../../../crates/unorm/tests/data/oracle-node.txt'
     runsh research/unorm/oracle 'python3 -I py_probe.py > ../../../crates/unorm/tests/data/oracle-python.txt'
     ORACLES+=("unicode.org UCD 18.0.0 (sha256-pinned)" "$(node -p '"ICU " + process.versions.icu + " (Unicode " + process.versions.unicode + ")"')")
+    ;;
+
+  composespec)
+    # docker compose v5.8.1's own `config` command (with the compose-go v2.17.0
+    # loader it embeds), pinned in research/composespec/oracle/go.mod and run
+    # in-process over every generated case, on the toolchain that go.mod
+    # requires. record.py runs it twice and refuses results that depend on Go
+    # map order. src/gotypes.rs (the Go struct layout the engine binds to) is
+    # re-derived from compose-go's own types by typedump + gentypes.py.
+    need_python
+    need_go_toolchain "$ORACLE_GO_COMPOSESPEC"
+    stage research/composespec
+    expect crates/composespec/tests/data/cases.jsonl crates/composespec/tests/data/oracle.jsonl \
+      crates/composespec/src/gotypes.rs
+    runsh research/composespec/typedump 'go run . > ../types.json'
+    runsh research/composespec 'python3 -I gentypes.py types.json > ../../crates/composespec/src/gotypes.rs'
+    run research/composespec python3 -I gen.py ../../crates/composespec/tests/data/cases.jsonl
+    run research/composespec python3 -I record.py ../../crates/composespec/tests/data/cases.jsonl \
+      ../../crates/composespec/tests/data/oracle.jsonl --runs 2
+    ORACLES+=("$(awk '$1 ~ /docker\/compose\/v5$|compose-spec\/compose-go\/v2$/ {print $1"@"$2}' \
+      "$ROOT/research/composespec/oracle/go.mod" | tr '\n' ' ')")
     ;;
 
   yamlguard)
