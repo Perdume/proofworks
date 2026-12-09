@@ -1128,6 +1128,68 @@ fn tls_files_and_backend() {
 }
 
 #[test]
+fn tls_proxy_pins_and_cookies() {
+    let s = Scenario {
+        name: "tls proxy",
+        files: &[(
+            "home/.gitconfig",
+            "[http]\n\tproxy = https://proxy.example:3128\n\
+             \tproxySSLCAInfo = ~/certs/proxy-ca.pem\n\tproxySSLCert = {root}/certs/none.pem\n\
+             \tproxySSLKey = {root}/certs/none.key\n\tpinnedPubkey = sha256//AAAA=\n\
+             \tcookieFile = ~/.gitcookies\n[http \"https://git.example.com\"]\n\
+             \tpinnedPubkey = ~/certs/pin.pem\n\tcookieFile = -\n",
+        )],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    let run = |extra: &[(&str, &str)]| {
+        let mut c = command(BIN, &s, &root);
+        for &(k, v) in extra {
+            c.env(k, subst(v, &root));
+        }
+        let out = c.arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let effect = |k: &str| gitconfig::lint::path_key(k.as_bytes()).unwrap().effect;
+    let want = format!(
+        "{{root}}/home/.gitconfig:3: LiteralPath: git passes http.proxySSLCAInfo to libcurl as \
+         written, though its documentation calls it a pathname: '~/certs/proxy-ca.pem' is not \
+         expanded and names no file: {}; write the full path\n\
+         {{root}}/home/.gitconfig:4: MissingPath: http.proxySSLCert names {{root}}/certs/none.pem, \
+         which does not exist: {}\n\
+         {{root}}/home/.gitconfig:5: MissingPath: http.proxySSLKey names {{root}}/certs/none.key, \
+         which does not exist: {}\n\
+         {{root}}/home/.gitconfig:7: IgnoredPath: http.cookieFile names {{root}}/home/.gitcookies, \
+         which does not exist: git sends none of its cookies, without a word\n\
+         {{root}}/home/.gitconfig:9: MissingPath: http.https://git.example.com.pinnedPubkey names \
+         {{root}}/home/certs/pin.pem, which does not exist: {} (git 2.52 and later skip \
+         ':(optional)~/certs/pin.pem')\n",
+        effect("http.proxySSLCAInfo"),
+        effect("http.proxySSLCert"),
+        effect("http.proxySSLKey"),
+        effect("http.pinnedPubkey"),
+    );
+    assert_eq!(run(&[]), want);
+    // The environment's certificate and key replace the files.
+    let out = run(&[
+        ("GIT_PROXY_SSL_CERT", "{root}/home/.gitconfig"),
+        ("GIT_PROXY_SSL_KEY", "{root}/home/.gitconfig"),
+    ]);
+    assert!(!out.contains("MissingPath: http.proxySSL"), "{out}");
+    assert!(
+        out.contains(":3: LiteralPath") && out.contains(":9: MissingPath"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn valueless_crash() {
     let s = Scenario {
         name: "valueless",

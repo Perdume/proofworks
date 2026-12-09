@@ -3,8 +3,11 @@ use csvguard::{Dialect, FormatOptions, Profile, Rule, check, format, lint, parse
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
-csvguard: CSV that every reader reads the same way
+csvguard - CSV that every reader reads the same way
 
 usage:
   csvguard check [--strict] [FILE...]   list where files leave the portable profile
@@ -22,6 +25,11 @@ FILE '-' or no FILE reads standard input.
 --pad        fill short rows with empty values
 --lf-values  turn CRLF and CR inside values into LF (changes the data; Go drops those CRs)
 --force      format a file that breaks RFC 4180, as RFC 4180 (and Python) read it
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
 exit status: 0 fine, 1 problems found (or fmt refused), 2 usage or I/O error
 ";
 
@@ -58,7 +66,8 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
             "-o" | "--output" => a.out = Some(it.next().ok_or("-o needs a file")?.clone()),
             "--reader" => a.reader = Some(it.next().ok_or("--reader needs a reader id")?.clone()),
             "-" => a.files.push(s.clone()),
-            s if s.starts_with('-') => return Err(format!("unknown option {s}")),
+            "--" => a.files.extend(it.by_ref().cloned()),
+            s if s.starts_with('-') => return Err(format!("unknown option '{s}'")),
             _ => a.files.push(s.clone()),
         }
     }
@@ -67,6 +76,7 @@ fn parse_args(raw: &[String]) -> Result<Args, String> {
 
 fn load(path: &str) -> Result<Vec<u8>, String> {
     if path == "-" {
+        cli::stdin_or_usage(USAGE);
         let mut buf = Vec::new();
         io::stdin().read_to_end(&mut buf).map_err(|e| format!("standard input: {e}"))?;
         Ok(buf)
@@ -76,17 +86,15 @@ fn load(path: &str) -> Result<Vec<u8>, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let raw: Vec<String> = std::env::args().skip(1).collect();
     let Some((cmd, rest)) = raw.split_first() else {
-        eprint!("{USAGE}");
-        return ExitCode::from(2);
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
     };
     let args = match parse_args(rest) {
         Ok(a) => a,
-        Err(e) => {
-            eprintln!("csvguard: {e}\n\n{USAGE}");
-            return ExitCode::from(2);
-        }
+        Err(e) => cli::usage_error(e),
     };
     let result = match cmd.as_str() {
         "check" => cmd_check(&args),
@@ -99,7 +107,7 @@ fn main() -> ExitCode {
             print!("{USAGE}");
             Ok(true)
         }
-        other => Err(format!("unknown command {other}\n\n{USAGE}")),
+        other => cli::usage_error(format_args!("unknown command '{other}'")),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,

@@ -1,17 +1,22 @@
-//! http.sslCAInfo, sslCert, sslKey and sslBackend, against git itself.
+//! http.sslCAInfo, sslCert, sslKey, sslBackend, the proxy's TLS files,
+//! pinnedPubkey and cookieFile, against git itself.
 //!
 //! research/gitconfig/ssl/probe.py ran `git ls-remote` against a local
-//! HTTPS server (and a plain HTTP one) that answers 404, under 45
+//! HTTPS server (and a plain HTTP one) that answers 404, under 72
 //! configurations, on git 2.43 (Ubuntu's, whose libcurl uses GnuTLS) and
 //! git 2.52.0 (built against libcurl with OpenSSL). "reached" means git got
-//! through TLS to the 404.
+//! through TLS to the 404 (through an HTTPS proxy, or with a cookie, where
+//! the row says so).
 //!
 //! lint::path_key must hold the three files git dies on when they are
 //! missing, empty or a directory, quoting the TLS library's own message;
 //! what rescues them (http.sslVerify = false for the CA file, the
 //! environment, no certificate for the key) must be what doctor skips;
 //! lint must report an empty CA file or certificate and every
-//! http.sslBackend, as BadValue where no git takes it.
+//! http.sslBackend, as BadValue where no git takes it. The proxy's files
+//! are read as plain strings (`~/` and `:(optional)` stay as written):
+//! PathKey::literal, and lint's LiteralPath. http.pinnedPubkey dies on a
+//! missing file, http.cookieFile is ignored without a word.
 
 use gitconfig::lint::{Hazard, SSL_BACKENDS, lint, path_key};
 
@@ -34,6 +39,8 @@ struct Row<'a> {
     scheme: &'a str,
     message: &'a str,
     reached: bool,
+    via_proxy: bool,
+    cookie: bool,
 }
 
 fn rows(record: &str) -> Vec<Row<'_>> {
@@ -52,7 +59,9 @@ fn rows(record: &str) -> Vec<Row<'_>> {
                 config: f[1],
                 scheme: f[3],
                 message: f[5],
-                reached: f[6] == "reached",
+                reached: f[6].starts_with("reached"),
+                via_proxy: f[6] == "reached via proxy",
+                cookie: f[6] == "reached with cookie",
             }
         })
         .collect()
@@ -76,8 +85,16 @@ fn file(config: &str) -> String {
 /// file name, as `PathKey::effect` quotes them.
 fn words(message: &str) -> &str {
     let m = message.strip_prefix("fatal: ").unwrap_or(message);
-    let m = m.split_once("': ").map_or(m, |(_, rest)| rest);
-    m.split(": $W").next().unwrap().trim_end_matches(':')
+    let m = m
+        .split_once("' with http.pinnedPubkey configuration: ")
+        .or_else(|| m.split_once("': "))
+        .map_or(m, |(_, rest)| rest);
+    // OpenSSL's message ends with the file name as git passed it.
+    const NAMED: &str = "error setting certificate file";
+    if m.starts_with(NAMED) {
+        return NAMED;
+    }
+    m
 }
 
 fn hazards(config: &str) -> Vec<Hazard> {
@@ -100,6 +117,17 @@ fn records() {
         };
         let https = |case: &str| get(case, "https");
         let nothing = https("nothing");
+        let dies_as = |case: &str, key: &str| {
+            let r = https(case);
+            assert!(!r.reached, "git {version}: {case}");
+            let k = path_key(key.as_bytes()).unwrap();
+            assert!(k.dies && !k.directory, "{key}");
+            assert!(
+                k.effect.contains(words(r.message)),
+                "git {version}: {case}: '{}' is not in {key}'s effect",
+                words(r.message)
+            );
+        };
         assert!(
             !nothing.reached,
             "git {version}: the probe's CA is not trusted by default"
@@ -130,16 +158,11 @@ fn records() {
             ("key missing", "http.sslKey"),
             ("key empty", "http.sslKey"),
         ] {
-            let r = https(case);
-            assert!(!r.reached, "git {version}: {case}");
-            let k = path_key(key.as_bytes()).unwrap();
-            assert!(k.dies && !k.directory, "{key}");
+            dies_as(case, key);
             assert!(
-                k.effect.contains(words(r.message)),
-                "git {version}: {case}: '{}' is not in {key}'s effect",
-                words(r.message)
+                path_key(key.as_bytes()).unwrap().effect.contains(library),
+                "{key}"
             );
-            assert!(k.effect.contains(library), "{key}");
             dies += 1;
         }
         // lint reports the empty CA file and certificate; an empty key
@@ -244,6 +267,76 @@ fn records() {
                 assert_eq!(found, [Hazard::SslBackend], "{}", r.config);
             }
         }
+        // The HTTPS proxy's files: git passes them to libcurl as written,
+        // so `~/` and `:(optional)` name no file, on both releases; the
+        // documentation calls them pathnames.
+        assert!(https("proxy CA").via_proxy && https("client proxy cert").via_proxy);
+        assert!(!https("proxy, no proxy CA").reached && !https("client proxy, no cert").reached);
+        for (case, key) in [
+            ("proxy CA ~", "http.proxySSLCAInfo"),
+            ("proxy CA :(optional)", "http.proxySSLCAInfo"),
+            ("proxy CA missing", "http.proxySSLCAInfo"),
+            ("proxy CA missing, no verify", "http.proxySSLCAInfo"),
+            ("client proxy cert ~", "http.proxySSLCert"),
+            ("client proxy key ~", "http.proxySSLKey"),
+            ("client proxy cert missing", "http.proxySSLCert"),
+            ("proxy cert missing, not asked", "http.proxySSLCert"),
+        ] {
+            dies_as(case, key);
+            assert!(path_key(key.as_bytes()).unwrap().literal, "{key}");
+            let literal = case.contains('~') || case.contains(":(optional)");
+            assert_eq!(
+                hazards(https(case).config).contains(&Hazard::LiteralPath),
+                literal,
+                "{case}"
+            );
+            dies += 1;
+        }
+        if library == "OpenSSL" {
+            assert!(https("proxy CA ~").message.ends_with(": ~/ca.pem"));
+        }
+        assert!(
+            path_key(b"http.proxySSLCAInfo")
+                .unwrap()
+                .effect
+                .contains("even with http.sslVerify false")
+        );
+        assert!(https("proxy key missing, no cert").via_proxy);
+        assert!(https("proxy CA missing, GIT_PROXY_SSL_CAINFO").via_proxy);
+        for case in ["proxy CA", "client proxy cert"] {
+            assert!(hazards(https(case).config).is_empty(), "{case}");
+        }
+        // http.pinnedPubkey: a file (expanded) or sha256// hashes; a file
+        // that is not there fails like the wrong key, sslVerify or not.
+        for case in ["pinned file", "pinned ~", "pinned hash"] {
+            assert!(https(case).reached, "git {version}: {case}");
+            assert!(hazards(https(case).config).is_empty(), "{case}");
+        }
+        for case in [
+            "pinned missing",
+            "pinned other key",
+            "pinned wrong hash",
+            "pinned missing, no verify",
+        ] {
+            dies_as(case, "http.pinnedPubkey");
+            dies += 1;
+        }
+        let pinned = https("pinned :(optional) missing");
+        assert!(hazards(pinned.config).contains(&Hazard::OptionalPath));
+        assert_eq!(pinned.reached, version == "2.52.0");
+        // http.cookieFile: ~ expanded; a missing file or a directory is
+        // ignored without a word.
+        assert!(https("cookie file").cookie && https("cookie ~").cookie);
+        assert!(get("cookie file over http", "http").cookie);
+        let cookies = path_key(b"http.cookieFile").unwrap();
+        assert!(!cookies.dies && !cookies.literal);
+        let mut silent = 0;
+        for case in ["cookie missing", "cookie missing, save", "cookie directory"] {
+            let r = https(case);
+            assert!(r.reached && !r.cookie, "git {version}: {case}");
+            silent += 1;
+        }
+
         accepted.sort_unstable();
         accepted.dedup();
         let lower = library.to_ascii_lowercase();
@@ -259,8 +352,8 @@ fn records() {
         );
         assert_eq!(get("backend openssl", "http").reached, lower == "openssl");
         summary.push(format!(
-            "git {version} ({library}): {} cases, {dies} files git dies on, {rescued} rescues, \
-             http.sslBackend takes only {lower}",
+            "git {version} ({library}): {} cases, {dies} files git dies on, {silent} it ignores, \
+             {rescued} rescues, http.sslBackend takes only {lower}",
             rows.len()
         ));
     }
@@ -301,4 +394,16 @@ fn lint_values() {
     );
     // No value: git sets no backend.
     assert_eq!(found("[http]\n\tsslBackend\n"), [Hazard::Valueless]);
+    // The proxy's files are not expanded; the server's are.
+    assert_eq!(
+        found("[http]\n\tproxySSLCAInfo = ~/ca.pem\n\tproxySSLKey = %(prefix)/k\n"),
+        [Hazard::LiteralPath, Hazard::LiteralPath]
+    );
+    assert_eq!(
+        found("[http \"https://x\"]\n\tproxySSLCert = :(optional)/c.pem\n"),
+        [Hazard::LiteralPath]
+    );
+    assert_eq!(found("[http]\n\tproxySSLCAInfo = /etc/ca.pem\n"), []);
+    assert_eq!(found("[http]\n\tsslCAInfo = ~/ca.pem\n"), []);
+    assert_eq!(found("[http]\n\tpinnedPubkey = sha256//AAAA\n"), []);
 }
