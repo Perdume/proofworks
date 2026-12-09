@@ -1,0 +1,27 @@
+[package]
+name = "hwp5read"
+version = "0.1.0"
+description = "Zero-dependency reader for Hangul word processor .hwp (HWP 5.0) files: paragraphs, tables with merged cells, headers and footers, footnotes and endnotes, text boxes, picture references, outline numbering and bullets, bold/italic/size/alignment; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/hwp5read"
+publish = false
+keywords = ["hwp", "hangul", "korean", "document", "no_std"]
+categories = ["parser-implementations", "text-processing", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "hwp5read"
+path = "src/main.rs"
+required-features = ["std"]
+
+[dev-dependencies]
+# Only to compress test fixtures; the library itself has no dependencies.
+zipkit = { path = "../zipkit" }
