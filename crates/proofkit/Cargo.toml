@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/proofkit"
 publish = false
 keywords = ["cli", "mcp", "lint", "security", "parser-differential"]
 categories = ["command-line-utilities", "development-tools"]
@@ -16,32 +17,42 @@ categories = ["command-line-utilities", "development-tools"]
 [package.metadata.proofworks]
 bundle = true
 
+# Every engine is pinned to one exact version. The README examples and the
+# oracle tests compare proofkit's output with the engines byte for byte, so a
+# bundle is only ever verified against the versions it names. The pin also
+# keeps `cargo publish --dry-run` (make publish-check) from resolving a
+# workspace name that is taken on crates.io to somebody else's newer 0.1.x.
 [dependencies]
 # value checks (who reads what)
-urlguard = { path = "../urlguard", default-features = false }
-b64strict = { path = "../b64strict", default-features = false, features = ["alloc"] }
-hexguard = { path = "../hexguard", default-features = false }
-numguard = { path = "../numguard", default-features = false }
-floatparse = { path = "../floatparse", default-features = false }
-pctguard = { path = "../pctguard", default-features = false }
-jsonguard = { path = "../jsonguard", default-features = false }
-qsguard = { path = "../qsguard", default-features = false }
-imgref = { path = "../imgref", default-features = false }
-verdiff = { path = "../verdiff", default-features = false }
+urlguard = { path = "../urlguard", version = "=0.1.0", default-features = false }
+b64strict = { path = "../b64strict", version = "=0.1.0", default-features = false, features = ["alloc"] }
+hexguard = { path = "../hexguard", version = "=0.1.0", default-features = false }
+numguard = { path = "../numguard", version = "=0.1.0", default-features = false }
+floatparse = { path = "../floatparse", version = "=0.1.0", default-features = false }
+pctguard = { path = "../pctguard", version = "=0.1.0", default-features = false }
+jsonguard = { path = "../jsonguard", version = "=0.1.0", default-features = false }
+qsguard = { path = "../qsguard", version = "=0.1.0", default-features = false }
+imgref = { path = "../imgref", version = "=0.1.0", default-features = false }
+verdiff = { path = "../verdiff", version = "=0.1.0", default-features = false }
+ipresolve = { path = "../ipresolve", version = "=0.1.0", default-features = false }
+idnaguard = { path = "../idnaguard", version = "=0.1.0", default-features = false }
+mimeguard = { path = "../mimeguard", version = "=0.1.0", default-features = false }
+dataurlguard = { path = "../dataurlguard", version = "=0.1.0", default-features = false }
+cookieguard = { path = "../cookieguard", version = "=0.1.0", default-features = false }
 # codecs
-base32 = { path = "../base32", default-features = false }
-base85 = { path = "../base85", default-features = false }
-uucode = { path = "../uucode", default-features = false }
-qprint = { path = "../qprint", default-features = false }
-punycode = { path = "../punycode", default-features = false }
+base32 = { path = "../base32", version = "=0.1.0", default-features = false }
+base85 = { path = "../base85", version = "=0.1.0", default-features = false }
+uucode = { path = "../uucode", version = "=0.1.0", default-features = false }
+qprint = { path = "../qprint", version = "=0.1.0", default-features = false }
+punycode = { path = "../punycode", version = "=0.1.0", default-features = false }
 # hashes and checksums
-fnv = { path = "../fnv", default-features = false }
-checksum = { path = "../checksum", default-features = false }
+fnv = { path = "../fnv", version = "=0.1.0", default-features = false }
+checksum = { path = "../checksum", version = "=0.1.0", default-features = false }
 # canonical forms
-jcs = { path = "../jcs", default-features = false }
-ipcanon = { path = "../ipcanon", default-features = false }
+jcs = { path = "../jcs", version = "=0.1.0", default-features = false }
+ipcanon = { path = "../ipcanon", version = "=0.1.0", default-features = false }
 # shell words
-shlex = { path = "../shlex", default-features = false }
+shlex = { path = "../shlex", version = "=0.1.0", default-features = false }
 
 [[bin]]
 name = "proofkit"
