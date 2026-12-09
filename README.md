@@ -58,7 +58,7 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 ## devfacts: AI 에이전트용 MCP 서버
 
-[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열·URL 해석·pip 의존성 지정자·wheel 태그·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·HTTP 캐시·날짜 형식 문자열·URL 해석·pip 의존성 지정자·wheel 태그·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
 CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
 robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
@@ -69,10 +69,11 @@ npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인
 lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git 기준 판과 작업 트리, 두 판, 두 파일)을 패키지 관리자가 읽는 그대로 요약해 추가·제거·semver 단계별 업그레이드·직접 의존성과
 같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트 같은 변조 신호를 알려 준다(`lockfile_diff`, 엔진 [lockdiff](crates/lockdiff)).
 교차 출처 `fetch()`를 Chrome이 CORS로 막는지(preflight 여부와 이유, 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더, JavaScript가 읽을 수 있는 헤더)도 판정한다(`cors_check`, 엔진 [corsguard](crates/corsguard)).
+응답을 CDN(공유 캐시)과 브라우저(개인 캐시)가 저장하는지, 신선 기간과 그 출처, 몇 초 뒤 같은 요청이 캐시에서 나가는지 재검증되는지(보낼 `If-None-Match`·`If-Modified-Since`)와 그 답이 바뀌는 시점, npm http-cache-semantics·Chromium과 다른 곳도 알려 준다(`http_cache_check`, 엔진 [httpcache](crates/httpcache)).
 상대 URL·리다이렉트가 브라우저(WHATWG)·RFC 3986·Python `urljoin`·Go `net/url`에서 각각 어디로 풀리는지와 그 이유도 답한다(`url_resolve`, 엔진 [urlguard](crates/urlguard)·[uriref](crates/uriref)).
 Python 의존성 줄(PEP 508)과 버전 지정자가 pip에서 받는 버전과 고를 버전, 마커가 주어진 Python·플랫폼에서 참인지와 비교마다 적용된 규칙(`python_version in` 부분 문자열, 문자열 `<`·`>`는 항상 거짓)도 답한다(`python_requirement_check`, 엔진 [verdiff](crates/verdiff)의 `pep508`). wheel이 주어진 Python·머신이나 `pip --platform`에서 설치되는지와 안 되는 이유, 여러 wheel 중 pip가 고르는 것도 답한다(`wheel_compat`, 엔진 [wheeltags](crates/wheeltags)).
 글자 수를 단위마다(UTF-8 바이트·UTF-16·코드 포인트·자소 클러스터·터미널 폭) 세고, X 게시물·SMS·CP949/EUC-KR·MySQL/PostgreSQL/SQL Server/Oracle 컬럼에 들어가는지(오류 코드, 저장 못 하는 문자, 끝 공백 버림)와 한도 안으로 자를 위치(자소 경계, 바이트·JavaScript·Python 인덱스)를 알려 준다(`text_measure`, 엔진 [textmeasure](crates/textmeasure)).
-각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
+각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·http-cache-semantics·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
 
 devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit mcp` 하나가 proofkit의 파서 검사와 devfacts 도구를 함께
 제공하므로 서버를 둘 등록할 필요가 없다. `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.

@@ -13,7 +13,7 @@
 //! - [`pdfout`]: the PDF copy (pdfpages), the AES-256 lock (lockkit), and its check.
 //! - [`pdfcheck`]: a PDF's pages and revisions judged by maskcheck; places,
 //!   glyph counts and kinds of data (kpii), never the text.
-//! - [`standin`]: pdftext's paint log until that engine is merged.
+//! - [`paint`]: a page's paint log from pdftext, read from pdfpages.
 //!
 //! The page talks to the WebAssembly build through [`run`]: one operation
 //! name, input bytes, JSON options; the answer is JSON metadata and bytes
@@ -24,9 +24,9 @@
 
 pub mod json;
 pub mod pdfcheck;
+pub mod paint;
 pub mod pdfout;
 pub mod photo;
-pub mod standin;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 

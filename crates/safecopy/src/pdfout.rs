@@ -188,7 +188,7 @@ pub fn check(pdf: &[u8], password: Option<&str>, gray: &maskcheck::Gray, boxes: 
     };
     v.push(Check { id: "pdf-pages", ok: doc.page_count() == 1, detail: format!("{}", doc.page_count()) });
     let content = doc.page_contents(0).unwrap_or_default();
-    let pages = crate::standin::paintlog::record(&doc);
+    let pages = crate::paint::record(&doc);
     let glyphs = pages.first().map_or(0, |p| p.log.ops.iter().filter(|o| matches!(o, maskcheck::Op::Glyph(_))).count());
     let text_ops = content.windows(2).any(|w| w == b"BT");
     v.push(Check { id: "pdf-text", ok: glyphs == 0 && !text_ops, detail: format!("{glyphs} glyphs") });
