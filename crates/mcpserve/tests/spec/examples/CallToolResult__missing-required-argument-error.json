@@ -1,0 +1,10 @@
+{
+ "content": [
+  {
+   "text": "Invalid arguments for tool calculate: Missing required property 'expression'",
+   "type": "text"
+  }
+ ],
+ "isError": true,
+ "resultType": "complete"
+}

@@ -1,0 +1,23 @@
+encoding mixed (detected mixed, High, bom false, errors 0, first error line None)
+delimiter ',' header true rows 3 line ends LineEnds { crlf: 0, lf: 3, cr: 0 }
+irregular Irregular { quote_in_unquoted: 0, text_after_quote: 0, unterminated_quote: 0, bare_cr: 0 }
+
+[xlsx]
+excel_open garbled harmful 0 width 2 ragged []
+headline 엑셀에서 바로 열면 한글이 깨져요
+bad garbled: 한 파일 안에 두 가지 글자 저장 방식이 섞여 있어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g. 이름 → �대쫫
+col A "이름": text=false (text) none=2
+col B "도시": text=false (text) none=2
+preview A1:garbled, B1:garbled
+preview A2:garbled, B2:garbled
+preview A3:garbled, B3:garbled
+
+[legacy-csv]
+excel_open garbled harmful 0 width 2 ragged []
+headline 엑셀에서 바로 열면 한글이 깨져요
+bad garbled: 한 파일 안에 두 가지 글자 저장 방식이 섞여 있어서, 엑셀에서 바로 열면 한글이 깨져 보여요
+    e.g. 이름 → �대쫫
+preview A1:garbled, B1:garbled
+preview A2:garbled, B2:garbled
+preview A3:garbled, B3:garbled

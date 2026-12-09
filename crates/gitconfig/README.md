@@ -424,3 +424,12 @@ shell alias is enough). The CLI uses these unless given `--git-scanner`.
 The tokenizer is a single pass with no backtracking. On 4 MiB inputs: one
 continued value 290 MiB/s, 180k entries 75 MiB/s, 250k sections 45 MiB/s
 (`make verify` checks for linear time). Real config files are a few KiB.
+
+`lint` and `doctor` take linear time (up to a log factor) in the number of
+entries, too, and `make verify` checks seven lint shapes and four CLI shapes
+at four times the size. Before this was checked, 120,000 `insteadOf` lines
+under one `[url]` took 52 s to lint (now 0.35 s), 60,000 `[url]` sections
+22 s (0.24 s), 60,000 shadowed keys or bad values over two minutes (0.7 s
+and 0.3 s), and 30,000 credential helpers 8.7 s in `doctor` (0.4 s): the
+shadowing checks compared every pair of rules, every finding searched the
+whole file for its line, and alias chains were walked again from every alias.
