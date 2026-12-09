@@ -1,0 +1,13 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case star-q-lead
+name: gf-star-q-lead
+on:
+  push:
+    branches: ["oracle/gha-filters-check3"]
+    paths:
+      - "*?"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
