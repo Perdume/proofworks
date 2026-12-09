@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자리 배치·모둠 편성</title>
+<meta name="claude:search" content="학급 자리 배치와 모둠 편성 도구. 학생 명단(엑셀, CSV, 붙여넣기)을 넣고 교실 줄·칸·짝 단위나 모둠 수를 정한 뒤, 이 둘은 떨어뜨리기, 짝으로 붙이기, 시력 때문에 앞쪽 줄, 자리 고정, 지난번 짝·모둠과 겹치지 않기, 모둠마다 남녀·수준 고르게 같은 조건을 모두 지키는 배치를 찾는다. 지킬 수 없는 조건이면 서로 부딪치는 조건만 골라 알려 준다. 다시 섞기, 손으로 자리 바꾸기, 인쇄, 엑셀 받기, 다음에 쓸 기록 파일. 명단은 컴퓨터 밖으로 나가지 않는다.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>자리 배치·모둠 편성</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>명단이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band">
+  <section class="step" id="step-roster">
+    <h2><span class="num">1</span>학생 명단</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="in" accept=".xlsx,.csv,.tsv,.txt,.json,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <svg class="art" viewBox="0 0 240 110" aria-hidden="true">
+        <rect x="10" y="12" width="70" height="86" rx="8" class="paper"/>
+        <path d="M22 32h46M22 48h46M22 64h46M22 80h30" class="grid"/>
+        <path d="M92 55h28" class="arrow"/><path d="M114 49l6 6-6 6" class="arrow"/>
+        <rect x="134" y="12" width="96" height="14" rx="4" class="deskbar"/>
+        <rect x="134" y="36" width="20" height="16" rx="4" class="seat a"/><rect x="156" y="36" width="20" height="16" rx="4" class="seat b"/>
+        <rect x="188" y="36" width="20" height="16" rx="4" class="seat b"/><rect x="210" y="36" width="20" height="16" rx="4" class="seat a"/>
+        <rect x="134" y="58" width="20" height="16" rx="4" class="seat b"/><rect x="156" y="58" width="20" height="16" rx="4" class="seat a"/>
+        <rect x="188" y="58" width="20" height="16" rx="4" class="seat a"/><rect x="210" y="58" width="20" height="16" rx="4" class="seat b"/>
+        <rect x="134" y="80" width="20" height="16" rx="4" class="seat a"/><rect x="156" y="80" width="20" height="16" rx="4" class="seat b"/>
+        <rect x="188" y="80" width="20" height="16" rx="4" class="seat b"/>
+      </svg>
+      <span class="big">명단 파일을 여기에 놓으세요</span>
+      <span class="small">또는 눌러서 고르기 · 엑셀(.xlsx), CSV, 텍스트 · 지난번 기록 파일도 됩니다</span>
+    </label>
+    <p class="alt">
+      <button type="button" class="link" id="paste-open">명단 붙여넣기</button>
+      <span class="sep" aria-hidden="true">·</span>
+      <button type="button" class="link" id="sample">예시 명단으로 해 보기</button>
+    </p>
+    <div id="paste-box" hidden>
+      <textarea id="paste" rows="6" placeholder="엑셀에서 번호·이름·성별 열을 복사해 붙여넣거나, 한 줄에 한 명씩 이름을 적어 주세요" aria-label="붙여넣을 명단"></textarea>
+      <button type="button" class="secondary" id="paste-go">이 명단 쓰기</button>
+    </div>
+    <p class="status" id="roster-status" role="status"></p>
+    <div id="roster-box" hidden>
+      <p class="summary" id="roster-summary"></p>
+      <details class="roster-edit">
+        <summary>명단 보기·고치기</summary>
+        <div class="scroll"><table class="roster"><thead><tr><th>번호</th><th>이름</th><th>성별</th><th>수준</th><th></th></tr></thead><tbody id="roster-rows"></tbody></table></div>
+        <button type="button" class="secondary small-btn" id="add-student">학생 추가</button>
+      </details>
+    </div>
+  </section>
+
+  <section class="step" id="step-shape" hidden>
+    <h2><span class="num">2</span>무엇을 할까요</h2>
+    <div class="seg big-seg" role="radiogroup" aria-label="할 일">
+      <button type="button" role="radio" aria-checked="true" data-mode="seats">자리 배치</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="groups">모둠 편성</button>
+    </div>
+    <div id="shape-seats">
+      <div class="inline">
+        <label>줄 <input type="number" id="rows" min="1" max="30" value="5"></label>
+        <label>칸 <input type="number" id="cols" min="1" max="30" value="6"></label>
+        <label>책상 <select id="pair"><option value="1">1인용</option><option value="2" selected>2인용(짝)</option><option value="3">3인용</option></select></label>
+        <span class="seg small" role="radiogroup" aria-label="교탁 위치">
+          <button type="button" role="radio" aria-checked="true" data-desk="top">교탁 위</button>
+          <button type="button" role="radio" aria-checked="false" data-desk="bottom">교탁 아래(교사 쪽에서 보기)</button>
+        </span>
+      </div>
+      <p class="hint-p">자리를 누르면 <b>쓰지 않는 자리</b>가 돼요. 다시 누르면 돌아와요.</p>
+      <div class="room-wrap"><div class="room editor" id="room-editor"></div></div>
+      <p class="hint-p" id="room-count"></p>
+    </div>
+    <div id="shape-groups" hidden>
+      <div class="inline">
+        <label><input type="radio" name="gby" value="count" checked> 모둠 수 <input type="number" id="gcount" min="1" max="60" value="6"></label>
+        <label><input type="radio" name="gby" value="size"> 모둠당 인원 <input type="number" id="gsize" min="1" max="60" value="4"></label>
+      </div>
+      <p class="hint-p" id="group-count"></p>
+    </div>
+  </section>
+
+  <section class="step" id="step-rules" hidden>
+    <h2><span class="num">3</span>조건</h2>
+    <div class="rule-form">
+      <select id="r-type" aria-label="조건 종류"></select>
+      <select id="r-a" aria-label="학생"></select>
+      <span id="r-b-wrap"><select id="r-b" aria-label="다른 학생"></select></span>
+      <span id="r-rows-wrap" hidden>앞쪽 <select id="r-rows" aria-label="줄 수"></select>줄 안</span>
+      <span id="r-seat-wrap" hidden><select id="r-row" aria-label="줄"></select>줄 <select id="r-col" aria-label="칸"></select>번째 칸</span>
+      <span id="r-group-wrap" hidden><select id="r-group" aria-label="모둠"></select>모둠</span>
+      <button type="button" class="secondary" id="r-add">조건 추가</button>
+    </div>
+    <ul class="rules" id="rules"></ul>
+    <div class="opts">
+      <fieldset>
+        <legend>되도록 맞추기</legend>
+        <label><input type="checkbox" id="o-gender" checked> <span id="o-gender-t">짝은 남녀로</span></label>
+        <label><input type="checkbox" id="o-level"> <span id="o-level-t">짝은 수준이 다르게</span></label>
+        <label class="seats-only"><input type="checkbox" id="o-fill" checked> 빈자리는 뒤쪽에 <span class="hint">앞줄부터 채워요</span></label>
+      </fieldset>
+      <fieldset>
+        <legend>지난번 배치</legend>
+        <ul class="prev" id="prev-list"></ul>
+        <label class="file-btn secondary small-btn">기록 파일 고르기<input type="file" id="prev-in" accept=".json,application/json" multiple></label>
+        <span class="hint inline-hint">이 도구로 받은 기록 파일을 넣으면 지난번 <span class="pair-word">짝</span>과 겹치지 않게 해요</span>
+        <div class="seg small" role="radiogroup" aria-label="지난번과 겹치지 않기" id="avoid">
+          <button type="button" role="radio" aria-checked="true" data-avoid="hard">꼭 피하기</button>
+          <button type="button" role="radio" aria-checked="false" data-avoid="soft">되도록</button>
+          <button type="button" role="radio" aria-checked="false" data-avoid="off">상관없음</button>
+        </div>
+      </fieldset>
+    </div>
+    <div class="go">
+      <button type="button" class="primary" id="go">자리 배치하기</button>
+      <p class="status" id="status" role="status"></p>
+    </div>
+  </section>
+
+  <section id="out" hidden>
+    <div class="diag">
+      <h2 id="headline"></h2>
+      <ul class="facts" id="facts"></ul>
+    </div>
+    <div class="actions" id="actions">
+      <button type="button" class="primary" id="shuffle">다시 섞기</button>
+      <button type="button" class="secondary" id="more" hidden>더 찾아보기</button>
+      <label class="title-in">제목 <input type="text" id="title" maxlength="80"></label>
+      <button type="button" class="secondary" id="print">인쇄</button>
+      <button type="button" class="secondary" id="get-xlsx">엑셀로 받기</button>
+      <button type="button" class="secondary" id="get-record">기록 파일로 받기</button>
+      <p class="status" id="save-status" role="status"></p>
+    </div>
+    <p class="hint-p" id="swap-hint"></p>
+    <div class="sheet-print">
+      <h2 class="print-title" id="print-title"></h2>
+      <div class="room-wrap"><div class="room chart" id="chart"></div></div>
+      <div class="cards" id="cards"></div>
+    </div>
+    <details class="tech">
+      <summary>자세히 (어떻게 찾았나)</summary>
+      <div id="tech"></div>
+    </details>
+  </section>
+</main>
+
+<section class="band how">
+  <div>
+    <h2>조건을 모두 지켜요</h2>
+    <p>"떨어뜨리기", "짝으로", "앞쪽 2줄 안", "지난번 짝 피하기" 같은 조건을 <b>모두 지키는 배치</b>만 보여 줘요. 다시 섞으면 같은 조건에서 다른 배치를 찾아요. 남녀·수준 고르게는 되도록 맞추는 조건이에요.</p>
+  </div>
+  <div>
+    <h2>안 되면 왜 안 되는지</h2>
+    <p>조건끼리 부딪치면 그냥 실패하지 않고, <b>함께 지킬 수 없는 조건만</b> 골라서 보여 줘요. 그중 하나만 빼면 배치가 돼요. 컴퓨터가 확인한 증명도 함께 남겨요.</p>
+  </div>
+  <div>
+    <h2>명단은 어디로 가나요</h2>
+    <p>어디로도 가지 않아요. 이 페이지는 인터넷 연결 없이 이 컴퓨터 안에서만 계산해요. 다음에 쓸 기록 파일도 이 컴퓨터에 저장돼요.</p>
+  </div>
+</section>
+<script>/*JS*/</script>
+</body>
+</html>
