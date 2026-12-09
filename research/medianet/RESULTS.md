@@ -277,4 +277,9 @@ median of per-round ratios):
 | 1, 13:11 | default (AVX-512), medianet AVX2 | 1.34 | 1.26 | 1.19 |
 | 1, 13:11 | default (AVX-512), medianet AVX-512 | 1.80 | 1.66 | 1.56 |
 | 1, 13:16 | AVX-512 disabled, medianet AVX2 | 2.18 | 2.10 | 1.89 |
-SESSION2_ROWS
+| 2, 14:08 | default (AVX-512), medianet AVX2 | 1.33 | 1.25 | 1.13 |
+| 2, 14:08 | default (AVX-512), medianet AVX-512 | 1.81 | 1.64 | 1.43 |
+| 2, 14:09 | AVX-512 disabled, medianet AVX2 | 2.16 | 2.05 | 1.86 |
+
+Both sessions clear the gate (4096x4096 AVX2 >= 1.0, no smaller size behind). Before, at
+13:18 on main 7dbae0e: 0.94 against OpenCV's default build, 1.55 against its AVX2 build.
