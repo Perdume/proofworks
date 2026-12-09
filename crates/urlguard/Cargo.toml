@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/urlguard"
 publish = false
+keywords = ["url", "whatwg", "ssrf", "security", "no_std"]
+categories = ["web-programming", "parser-implementations", "no-std"]
 
 [dependencies]
 

@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/pctguard"
 publish = false
 keywords = ["percent-encoding", "urldecode", "security", "ssrf", "no_std"]
 categories = ["encoding", "web-programming", "no-std"]

@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/cbor"
 publish = false
 keywords = ["cbor", "rfc8949", "serialization", "cose", "no_std"]
 categories = ["encoding", "parser-implementations", "no-std"]

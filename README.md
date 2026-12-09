@@ -42,7 +42,11 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 ## 설치
 
-crates.io에는 아직 올리지 않았다. Git에서 바로 설치한다.
+미리 빌드한 바이너리: 태그 릴리스가 나오면 [Releases](https://github.com/Perdume/proofworks/releases)에서
+플랫폼 압축 파일 하나(Linux x86_64/arm64 정적 빌드, macOS Apple silicon/Intel, Windows x86_64)만 받으면
+55개 도구가 모두 들어 있다. 릴리스를 만드는 방법은 [RELEASING.md](RELEASING.md).
+
+crates.io에는 아직 올리지 않았다(이름 결정 대기, [GAPS.md](GAPS.md) G4). Rust가 있으면 Git에서 바로 설치한다.
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks <크레이트>   # 예: tarsync, urlguard, covarr
