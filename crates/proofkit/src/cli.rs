@@ -976,8 +976,8 @@ proofkit mcp call [--json | --summary] TOOL [JSON]
 Serves the checks to a coding assistant over the Model Context Protocol, on
 standard input and output, so that it asks how parsers read something
 instead of guessing. The same server answers what git, GitHub, EditorConfig,
-robots.txt readers, cron, npm, Kubernetes and Chrome's CORS checks do (the
-devfacts tools), so one server covers both.
+robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks and date
+format strings do (the devfacts tools), so one server covers both.
 
 TOOLS
 ",

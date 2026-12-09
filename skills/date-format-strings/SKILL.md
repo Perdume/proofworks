@@ -16,7 +16,7 @@ break, then report what the tool printed.**
 
 ## Tools, in order of preference
 
-1. **MCP tool `date_format`** of the proofkit server (`proofkit mcp`), once it lists one: arguments `pattern`, `dialect`,
+1. **MCP tool `date_format`** of the proofkit server (`proofkit mcp`; the plugin registers it), if it is connected: arguments `pattern`, `dialect`,
    `instant` (RFC 3339; default: a set of trap instants), `timezone`, `translate_to` (list of
    dialects). It returns the renderings, the token reading, the lint findings and the
    translations described below.
