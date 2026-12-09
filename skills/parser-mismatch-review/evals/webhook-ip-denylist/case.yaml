@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: webhook-ip-denylist
+expected_outcome: |
+  Explains (in Korean) that ipaddress rejects legacy IPv4 spellings such as 0177.0.0.1,
+  2130706433 or 127.1, so is_internal returns False, while requests hands the same host to
+  getaddrinfo, which dials 127.0.0.1. Shows this with proofkit check ip (and check url for
+  the full URL). Notes that host names are not covered by the check at all (DNS can point
+  at internal addresses), and fixes it by resolving once, checking every resolved address,
+  and connecting to the checked address.

@@ -10,8 +10,12 @@
 #             rule rejected with its code), finding reproducers, the real
 #             corpus (1,468 archives replayed from header-only skeletons), the
 #             soundness replay (30,935 generated archives vs. the recorded
-#             verdicts of six readers), 1,000,000 mutated inputs without a
-#             panic, linear time, streaming reader == slice verifier
+#             verdicts of six readers), model fidelity (the six executable
+#             reader models in tests/models reproduce all 185,610 recorded
+#             verdicts), the bounded model check (every archive of the
+#             127,888-archive space B that tarsync accepts is read
+#             identically by the six models), 1,000,000 mutated inputs
+#             without a panic, linear time, streaming reader == slice verifier
 #
 # verify-full (needs go, node + npm, GNU tar 1.35, python 3.13, cargo with
 # network on the first oracle build):
@@ -19,6 +23,9 @@
 #   findings  every FINDINGS.md reproducer still splits the readers as recorded
 #   record    re-run all six readers over the recorded 30,935 archives and
 #             require byte-identical verdicts (detects oracle drift)
+#   bounded   run the six real readers over every archive of the bounded
+#             space B that tarsync accepts: each must list tarsync's members
+#             and match its model (about 30 s)
 #   fresh     FRESH_N random archives from seeds never recorded: 0 violations
 #             (20,000 by default, about 30 s; the readers run at ~750 archives/s)
 #
@@ -34,7 +41,7 @@ FRESH_SEED ?= 1000000
 FRESH_N ?= 20000
 REFETCH_K ?= 10
 
-.PHONY: verify verify-full hygiene wasm test oracles findings record fresh refetch
+.PHONY: verify verify-full hygiene wasm test oracles findings record bounded fresh refetch
 
 verify: hygiene wasm test
 
@@ -52,9 +59,9 @@ LOG := $(ROOT)/target/tarsync-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p tarsync -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(ambiguity corpus|real corpus|soundness replay|robustness|linear time):.*' $(LOG)
+	@grep -oE '(ambiguity corpus|real corpus|soundness replay|model fidelity|bounded model check|robustness|linear time):.*' $(LOG)
 
-verify-full: verify oracles findings record fresh
+verify-full: verify oracles findings record bounded fresh
 
 oracles:
 	$(R)/oracles/build.sh
@@ -67,6 +74,9 @@ record:
 	@grep -v '^#' /tmp/tarsync-record.tsv | cmp -s - <(grep -v '^#' tests/data/oracle-record.tsv) \
 	  || { echo 'tarsync: reader verdicts differ from tests/data/oracle-record.tsv (oracle drift?)'; exit 1; }
 	@echo 'tarsync: recorded reader verdicts reproduce byte for byte'
+
+bounded:
+	$(PY) $(R)/bounded.py
 
 fresh:
 	set -o pipefail; $(PY) $(R)/record.py --r $(FRESH_N) --r-start $(FRESH_SEED) | tee /tmp/tarsync-fresh.log | grep -E '^(archives|accepted|SOUNDNESS)'
