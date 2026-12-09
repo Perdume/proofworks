@@ -27,7 +27,11 @@ some twin errors in base 10; the question here is about every code, not only gro
 | **6** | **4** | **T, W** | **does not exist** | `certs/Q6_L4_T_W.cert`: 2 symmetry cubes, kissat DRAT proofs checked by drat-trim |
 | **6** | **4** | **W at 2-3 and 3-4, T at 3-4 only** | **does not exist** | `certs/Q6_L4_Ta2_Wa1_Wa2.cert` (stronger: three of the six pair conditions already clash) |
 | 6 | 4 | T and W at 1-2 and 3-4 only | exists | `codes/q6_L4_TW_pairs12_34.txt` (verify_code.py counts the 2-3 errors it misses) |
+| 6 | 3 | T, W, JT, JW | does not exist | `certs/Q6_L3_all.cert` (DRAT) |
+| 26 | 3 | T, W, JT, JW | exists | `codes/q26_L3_all.txt` |
 | 10 | 3 | T, W, JT, JW | exists | `codes/q10_L3_all.txt` (Verhoeff's 1969 result, re-found by SAT in 0.04 s) |
+| 10 | 4 | T, W, JT, JW | open | 27 min undecided under Z9 and Z3×Z3 (RESULTS.md §2) |
+| 10 | 5 | T, W | open | 27 min undecided under Z9 (RESULTS.md §2) |
 | **10** | **4** | **T, W** | **exists (answers Verhoeff 1969)** | `codes/q10_L4_TW_z9.txt`, `codes/q10_L4_TW_z3x3.txt`: SAT under a symbol symmetry (`sym_cnf.py`), see [RESULTS.md](RESULTS.md) |
 
 ## Method
