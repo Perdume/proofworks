@@ -34,7 +34,7 @@ use alloc::vec::Vec;
 use core::cmp::Ordering;
 use core::fmt::Write;
 
-use crate::bigint::{Big, count_mod_window, solve_mod_window};
+use crate::bigint::{Big, count_mod_window, first_mod_window_parity, solve_mod_window};
 use crate::reference::{Decimal, ratio, shortest};
 use crate::zmij::{self, Regular, Width};
 
@@ -189,6 +189,98 @@ pub fn inv_mod(a: &Big, m: &Big) -> Big {
     s0
 }
 
+/// `r = 2^e / 10^(k+1) = N / D` in lowest terms for a section's constants.
+pub fn ratio_nd(reg: &Regular) -> (Big, Big) {
+    let (e, k) = (reg.bin_exp, reg.dec_exp);
+    let a2 = e - (k + 1);
+    let a5 = -(k + 1);
+    let mut nn = Big::one();
+    let mut dd = Big::one();
+    if a2 >= 0 { nn = nn.shl(a2 as u32) } else { dd = dd.shl((-a2) as u32) }
+    if a5 >= 0 { nn = nn.mul(&Big::pow(5, a5 as u32)) } else { dd = dd.mul(&Big::pow(5, (-a5) as u32)) }
+    (nn, dd)
+}
+
+/// Every threshold of either side in a section, sorted and deduplicated, and
+/// the specification's `delta` (units of `2^-F`; PROOF.md section 4 step 1).
+pub fn cuts(reg: &Regular, nn: &Big, dd: &Big) -> (Vec<Frac>, Frac) {
+    let width = reg.width;
+    let f = width.frac_bits();
+    let two_f = Big::pow2(f);
+    // delta = N * 2^(F-1) / D
+    let delta = Frac::new(nn.shl(f - 1), dd.clone());
+    let h0 = reg.half_ulp_base();
+    let bias = width.digit_bias();
+    let special = width.special_fraction();
+    let mut cuts: Vec<Frac> = Vec::new();
+    for even in [0u64, 1] {
+        let h = h0 + even;
+        cuts.push(Frac::half_below(&Big::from_u64(h)));
+        cuts.push(Frac::half_below(&two_f.sub_u64(h)));
+    }
+    for j in 1..=10u64 {
+        // first fractional with digit >= j: ceil((j*2^F - bias) / 10)
+        let t = Frac::new(two_f.mul_u64(j).sub(&Big::from_u128(bias)), Big::from_u64(10)).ceil();
+        cuts.push(Frac::half_below(&t));
+    }
+    cuts.push(Frac::half_below(&Big::from_u64(special)));
+    cuts.push(Frac::half_below(&Big::from_u64(special + 1)));
+    cuts.push(delta.clone());
+    cuts.push(Frac::new(two_f.mul(&dd).sub(&delta.n), dd.clone()));
+    for j in 0..10u64 {
+        cuts.push(Frac::new(two_f.mul_u64(2 * j + 1), Big::from_u64(20)));
+    }
+    cuts.push(Frac::int(Big::zero()));
+    cuts.push(Frac::int(two_f.clone()));
+    cuts.sort();
+    cuts.dedup();
+
+    (cuts, delta)
+}
+
+/// One significand per (gap, parity) of a section whose exact fraction `x`
+/// lies more than `RADIUS` from both ends of the gap (the significands the
+/// gap evaluation of [`section`] stands for), found with
+/// [`first_mod_window_parity`]. Returns the points and how many (gap, parity)
+/// pairs hold no significand at all.
+pub fn gap_points(width: Width, raw_exp: i32, s_lo: u64, s_hi: u64) -> (Vec<(u64, bool)>, u64) {
+    let reg = Regular::new(width, raw_exp);
+    let two_f = Big::pow2(width.frac_bits());
+    let (nn, dd) = ratio_nd(&reg);
+    let (cuts, _) = cuts(&reg, &nn, &dd);
+    let n_mod = nn.rem(&dd);
+    let (blo, bhi) = (Big::from_u64(s_lo), Big::from_u64(s_hi));
+    let dm1 = dd.sub_u64(1);
+    let mut out = Vec::new();
+    let mut empty = 0;
+    for w in cuts.windows(2) {
+        let (ca, cb) = (&w[0], &w[1]);
+        if cb.minus_sat(2 * RADIUS) <= *ca {
+            continue;
+        }
+        // x = y * 2^F / D strictly inside (ca + RADIUS, cb - RADIUS)
+        let a = ca.plus(RADIUS);
+        let b = cb.minus_sat(RADIUS);
+        let ylo = Frac::new(a.n.mul(&dd), a.d.mul(&two_f)).floor().add_u64(1);
+        let yb = Frac::new(b.n.mul(&dd), b.d.mul(&two_f));
+        let mut yhi = yb.ceil().sub_u64(1);
+        if yhi > dm1 {
+            yhi = dm1.clone();
+        }
+        for parity in [false, true] {
+            if ylo > yhi {
+                empty += 1;
+                continue;
+            }
+            match first_mod_window_parity(&n_mod, &dd, &blo, &bhi, &ylo, &yhi, parity) {
+                Some(sig) => out.push((sig.to_u64().unwrap(), !parity)),
+                None => empty += 1,
+            }
+        }
+    }
+    (out, empty)
+}
+
 /// One certificate section: a binade (or the subnormal range) of one width.
 pub struct Section {
     pub text: String,
@@ -225,12 +317,7 @@ pub fn section(width: Width, raw_exp: i32, s_lo: u64, s_hi: u64, tag: &str) -> S
     }
 
     // r = 2^e / 10^(k+1) = N / D, reduced.
-    let a2 = e - (k + 1);
-    let a5 = -(k + 1);
-    let mut nn = Big::one();
-    let mut dd = Big::one();
-    if a2 >= 0 { nn = nn.shl(a2 as u32) } else { dd = dd.shl((-a2) as u32) }
-    if a5 >= 0 { nn = nn.mul(&Big::pow(5, a5 as u32)) } else { dd = dd.mul(&Big::pow(5, (-a5) as u32)) }
+    let (nn, dd) = ratio_nd(&reg);
     // Model: Q = floor(sig * M / 2^S).
     let (m, s) = match width {
         Width::F64 => (Big::from_u128(reg.pow10).shl(reg.shift), 70u32),
@@ -250,33 +337,8 @@ pub fn section(width: Width, raw_exp: i32, s_lo: u64, s_hi: u64, tag: &str) -> S
     }
     let margin = if kabs.is_zero() { String::from("exact") } else { format!("{}", kden.bits() as i64 - dmax.bits() as i64) };
 
-    // delta = N * 2^(F-1) / D
-    let delta = Frac::new(nn.shl(f - 1), dd.clone());
+    let (cuts, delta) = cuts(&reg, &nn, &dd);
     let h0 = reg.half_ulp_base();
-    let bias = width.digit_bias();
-    let special = width.special_fraction();
-    let mut cuts: Vec<Frac> = Vec::new();
-    for even in [0u64, 1] {
-        let h = h0 + even;
-        cuts.push(Frac::half_below(&Big::from_u64(h)));
-        cuts.push(Frac::half_below(&two_f.sub_u64(h)));
-    }
-    for j in 1..=10u64 {
-        // first fractional with digit >= j: ceil((j*2^F - bias) / 10)
-        let t = Frac::new(two_f.mul_u64(j).sub(&Big::from_u128(bias)), Big::from_u64(10)).ceil();
-        cuts.push(Frac::half_below(&t));
-    }
-    cuts.push(Frac::half_below(&Big::from_u64(special)));
-    cuts.push(Frac::half_below(&Big::from_u64(special + 1)));
-    cuts.push(delta.clone());
-    cuts.push(Frac::new(two_f.mul(&dd).sub(&delta.n), dd.clone()));
-    for j in 0..10u64 {
-        cuts.push(Frac::new(two_f.mul_u64(2 * j + 1), Big::from_u64(20)));
-    }
-    cuts.push(Frac::int(Big::zero()));
-    cuts.push(Frac::int(two_f.clone()));
-    cuts.sort();
-    cuts.dedup();
 
     // Gaps between consecutive cuts wider than 2*RADIUS: one evaluation each.
     let mut gaps = 0u64;

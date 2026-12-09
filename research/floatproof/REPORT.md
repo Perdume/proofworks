@@ -3,7 +3,7 @@
 floatproof는 외부 의존성 없는 실수 출력 라이브러리이자 검사 도구다. 세 가지를 낸다.
 
 1. f16, bf16, FP8(E4M3, E5M2)을 std와 같은 규칙으로 최단 출력하는 포맷터. 모든 비트 패턴을 정의 그대로의 큰 정수 레퍼런스와 대조해 증명했다.
-2. serde_json 1.0.157이 쓰는 zmij 1.0.23의 f64/f32 출력이 모든 유한값에서 최단 왕복 + 짝수 동률임을 보이는 지수별 인증서. Rust와 Python이 각자 다시 유도해 바이트 단위로 같아야 통과한다.
+2. serde_json 1.0.157이 쓰는 zmij 1.0.23의 f64/f32 출력이 모든 유한값에서 최단 왕복 + 짝수 동률임을 보이는 지수별 인증서, 그 십진수를 문자열로 바꾸는 단계의 클래스별 렌더링 인증서, 그리고 두 인증서를 실제 zmij 소스에 잇는 기계적 연결(비트에서 텍스트까지). Rust와 Python이 각자 다시 유도해 바이트 단위로 같아야 통과한다.
 3. 판정 경계에 가장 가까운 값만 모은 코퍼스. 이 코퍼스로 Rust 실수 포맷터 9종을 돌려 lexical-core와 teju의 결함을 찾았다.
 
 코드는 `crates/floatproof/`, 실제 crate를 돌리는 하네스와 오라클은 `research/floatproof/`에 있다. 증명 방법은 [crates/floatproof/PROOF.md](../../crates/floatproof/PROOF.md).
@@ -33,6 +33,45 @@ floatproof는 외부 의존성 없는 실수 출력 라이브러리이자 검사
 | 실패 | 0 | 0 |
 
 변이 시험 6/6 거부. zmij의 `+6` 반올림 보정만 빼면 f64에서 정확히 두 값(`raw 209 sig 0x17c0747bd76fa1`, `raw 1239 sig 0x13de005bd620df`)이 틀어진다. 무작위 시험으로는 찾을 수 없는 위치다.
+
+## 비트에서 텍스트까지: 렌더링 증명과 실제 zmij 연결 (OP-04)
+
+지수별 인증서는 floatproof의 모델(`src/zmij.rs`)에 대한 것이고, 렌더링은 시험만 했었다. 이번에 두 빈틈을 닫았다. 자세한 논증은 [PROOF.md 7절, 8절](../../crates/floatproof/PROOF.md).
+
+**렌더링 인증서** (`crates/floatproof/proofs/zmij_render.cert`, 22,905줄). zmij의 `write`는 `to_decimal` 결과를 `to_digits`로 자릿수 바이트로 바꾼 뒤, 클래스(자릿수 c, 끝자리 유무 l, 마지막 0 아닌 자리 m, 과학 지수 E)만 보고 바이트를 옮긴다. 그래서 클래스 안에서는 모든 출력 바이트가 상수이거나 자릿수 하나의 복사다(복사-또는-상수 보조정리). 클래스마다 분리 벡터(모든 자유 자리가 두 값 이상, 어느 두 자리도 늘 같지 않음) 4~5개를 돌리면 템플릿 하나가 확정되고, 그 템플릿이 클래스 전체의 출력이다.
+
+| 항목 | f64 | f32 |
+|---|---:|---:|
+| 클래스(위치 표기 / 과학 표기) | 20,889 (693 / 20,196) | 2,016 (456 / 1,560) |
+| 정의역 보조정리 (지수별 정수부 범위) | 2,046구간, 0 실패 | 254구간, 0 실패 |
+| 서브노멀 정규화 경로 클래스 | 153 | 36 |
+| `to_digits` 실행 | 하위 절반 10^8개 전부, 상위 절반 10^6..10^8 전부(하위 0, 비0), 무작위 100만 쌍 | 10^8개 전부 |
+
+같은 파일을 세 경로가 바이트 단위로 낸다: 서술한 형식 규칙 4개를 구현한 floatproof `zmij_style`, 같은 규칙에서 템플릿을 바로 만드는 `tools/check_render.py`, 그리고 실제 zmij의 `write`. 렌더링 결함 3개(위치 표기 경계 하나 앞당김, `0.` 뒤 0 채우기 누락, 음수 지수에 `+`)를 심으면 각각 57, 252, 11,463개 클래스가 달라져 거부된다. 실제 `write`는 24바이트 버퍼의 24번째 바이트를 넘어 쓰지 않는다.
+
+**기계적 연결** (`research/floatproof/link/`). `mkprobe.py`가 고정한 crates.io 타르볼(sha256 `29666d0a...`)의 `src/lib.rs`를 바이트 그대로 두고 `probe` 모듈만 덧붙여 컴파일한다. 자식 모듈이라 비공개 함수를 고치지 않고 부른다.
+
+- 결정 지점: 인증서의 S줄 전부, K류마다 처음·끝·한 주기 안쪽 4개, I줄 전부, 갭×짝홀마다 갭 안쪽 가수 하나(O(log D) 탐색)를 실제 `to_decimal`과 `write`에 넣는다. f64 61,921개, f32 10,453개, 불일치 0, 누락 0. 가수가 없는 (갭, 짝홀) 쌍 206개는 D가 작은 2^-11~2^10 지수 17개에 몰려 있다.
+- 상수: 지수마다 zmij의 십진 지수, 시프트(표 또는 계산), 128비트 10의 거듭제곱(표 또는 압축)이 모델과 같다.
+- 토큰 대조: 실제 `to_decimal`과 보조 함수 6개의 토큰 1,185개를 `align.txt` 45항목(same 9, equiv 18, const 4, exhaust 1, shape 10, debug 2, barrier 1)이 빠짐없이 덮고, 각 항목의 모델 쪽 코드가 `src/zmij.rs`에 실제로 있다.
+- 빌드 구성 6개: x86_64 SSE2(기본), SSE4.1(f32 셔플 표 경로), 이식 코드(wasm32·riscv64가 컴파일하는 코드, `--cfg miri`로 선택), 각각의 `opt-level = "s"`. 모두 위 검사 전부 통과. 실행하지 않은 것: aarch64 NEON, Apple 타깃(다른 정수 공식 2개는 단위 시험으로 전 범위 확인), 빅엔디언·32비트.
+- 검사의 검사: 탐침 소스에 `FIXED_DEC_EXP` 상한 14, `biased_half`의 `+6` 제거, 서브노멀 루프 `threshold / 10`을 심으면 각각 실패한다.
+
+## 다른 언어의 최단 출력기 (경계 코퍼스)
+
+경계 코퍼스(f64 48,587개, f32 5,837개)를 다른 언어 출력기로 돌리고 Python Fraction으로 분류했다(`research/floatproof/oracles/langs/`, `make verify-full`의 `langs`, 표가 한 줄이라도 다르면 실패, 도구가 없으면 UNVERIFIED로 실패).
+
+| 출력기 | 알고리즘 | f64 | f32 |
+|---|---|---|---|
+| Go 1.24.7 `strconv.FormatFloat` | Ryu | 48,587 전부 최단·최근접 | 5,837 전부 |
+| Go 1.26.12 | Dragonbox | 전부 | 전부 |
+| Go 1.27.5 | uscale | 전부 | 전부 |
+| Node 22 `Number#toString` | V8 | 전부 | (f32 출력기 없음) |
+| CPython 3.13 `repr` | Gay dtoa mode 0 | 전부 | (없음) |
+| Java 21 `Double/Float.toString` | Schubfach | 전부 | 전부 |
+| libstdc++ 13 `std::to_chars` | Ryu | 48,266 + 정확한 정수 321 | 5,517 + 정확한 정수 320 |
+
+libstdc++의 "정확한 정수"는 C++ 표준의 최소 문자 수 규칙(`[charconv.to.chars]/2`)에 따른 것으로 결함이 아니다(`2^54 + 8`을 `1801439850948199e1` 대신 `18014398509481992`로 쓴다). 왕복 실패, 최단보다 긺, 최근접 아님은 어느 출력기에서도 0건이다. 이번 대조에서 새 결함은 없다.
 
 ## 정정: 업스트림 Lean 증명
 
@@ -85,14 +124,17 @@ f16, bf16을 f32로 넓혀 출력한다. 왕복은 되지만 f16 비영 유한�
 
 | 무엇 | 명령 | 시간(4 vCPU) |
 |---|---|---|
-| 빠른 게이트 | `make verify.floatproof` | 23초 |
+| 빠른 게이트 | `make verify.floatproof` | 37초 |
 | 전체 게이트 | `make verify-full.floatproof` | 2분 43초 |
 | 외부 결함 재측정 | `make -C crates/floatproof findings` | 약 2분 |
 | 인증서 재생성 | `floatproof zmij-cert gen proofs` | 1초 |
+| 렌더링 인증서 재생성 | `floatproof zmij-render gen proofs` | 0.1초 |
+| 실제 zmij 연결 (구성 6개) | `research/floatproof/link/run.sh crates/floatproof/proofs sse2 sse41 portable opt-s sse41-opt-s portable-opt-s` | 약 30초(빌드 포함 1분 이내) |
+| 다른 언어 대조 | `research/floatproof/oracles/langs/run.sh crates/floatproof/corpus` | 약 1분 |
 | 코퍼스 재생성 | `floatproof corpus corpus` | 28초 |
 
 ## 남은 일
 
-- 모델(`src/zmij.rs`)과 실제 zmij 바이너리의 연결은 시험(f32 전수, f64 인증서 값 13,281개, 무작위 100만 개)으로만 한다. 기계적 연결(예: zmij 소스를 직접 컴파일해 같은 결정 함수를 뽑는 것)은 하지 않았다.
-- 렌더링(자릿수 → 문자열)은 시험만 했다.
-- 코퍼스를 다른 언어 포맷터(C++ fmt, Go strconv, JavaScript)에도 돌리면 도구의 쓸모가 커진다.
+- 실제 zmij와 모델의 연결은 토큰 대조 + 결정 지점 실행이다. `equiv` 18항목의 근거는 사람이 읽는 서술이고 증명기로 확인하지 않았다(PROOF.md 8.4).
+- aarch64 NEON, Apple, 빅엔디언, 32비트 빌드는 실행하지 않았다. 같은 소스라는 데 기댄다(NEON용 `to_digits`와 셔플 표는 이 환경에서 돌릴 수 없다).
+- 다른 언어 대조에서 결함은 나오지 않았다. C++ `{fmt}`, Rust 외 SIMD 구현(simdjson 계열) 등으로 넓힐 수 있다.

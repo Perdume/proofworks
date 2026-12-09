@@ -1,9 +1,13 @@
 # floatproof gates (CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
 #
-#   make verify       quick gate, about 15 s of checks on 4 vCPU after the build
+#   make verify       quick gate, about 25 s of checks on 4 vCPU after the build;
+#                     the link gate reads the pinned zmij 1.0.23 source from the
+#                     cargo cache or static.crates.io (no network: it fails)
 #   make verify-full  verify + the real zmij/half/std/numpy oracles, the f64 corpus
-#                     rebuild and the formatter differential (needs crates.io and
-#                     python3 with numpy + ml_dtypes; about 4 min on 4 vCPU)
+#                     rebuild, the formatter differential, the zmij link in all six
+#                     build configurations and other languages' printers on the
+#                     corpus (needs crates.io and python3 with numpy + ml_dtypes;
+#                     about 6 min on 4 vCPU)
 #   make findings     re-measure the third-party defects listed in research/floatproof/REPORT.md
 CARGO ?= cargo
 PY ?= python3
@@ -14,9 +18,12 @@ HBIN := $(HARNESS)/target/release
 TMP := $(or $(TMPDIR),/tmp)/floatproof-gate
 
 .PHONY: verify verify-full findings build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
-	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench
+	render render-mutate render-py link-tokens link \
+	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
+	link-all langs
 
-verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32
+verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
+	render render-mutate render-py link-tokens link
 	@echo "floatproof: all quick gates passed"
 
 build:
@@ -60,7 +67,36 @@ corpus32: build
 	@$(BIN) corpus $(TMP)/corpus f32 > /dev/null
 	@cmp corpus/f32_hard.tsv $(TMP)/corpus/f32_hard.tsv && echo "gate: corpus/f32_hard.tsv reproduced"
 
-verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench
+# Gate 7a: the rendering certificate (PROOF.md §7). The class enumeration and
+# its domain lemma are re-derived and every class template is compared byte for
+# byte with proofs/zmij_render.cert.
+render: build
+	@$(BIN) zmij-render check proofs
+
+# Gate 7b: each of the 3 injected rendering defects (exponent boundary off by
+# one, zero fill missing, negative exponent sign) must change the certificate.
+render-mutate: build
+	@$(BIN) zmij-render mutate
+
+# Gate 7c: an independent Python reading of the written rules reproduces the
+# rendering certificate byte for byte.
+render-py:
+	@$(PY) tools/check_render.py proofs
+
+# Gate 7d: token link (PROOF.md §8). Every token of zmij 1.0.23's to_decimal and
+# its 6 helpers is accounted for by research/floatproof/link/align.txt; each
+# entry is checked against src/zmij.rs.
+link-tokens:
+	@$(PY) -I $(RESEARCH)/link/token_link.py
+
+# Gate 7e: compile the pinned zmij 1.0.23 source (x86_64 default build) and run
+# it on the rendering classes, to_digits exhaustively, and every certificate
+# decision point (S/K/I lines, gap windows); 0 differences and 0 missing.
+link:
+	@$(RESEARCH)/link/run.sh proofs sse2
+
+verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
+	link-all langs
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -104,6 +140,17 @@ numpy: build
 
 bench: $(HBIN)/floatproof-harness
 	@cd $(HARNESS) && target/release/floatproof-harness bench
+
+# Gate 16: the zmij link in the other five build configurations (SSE4.1 shuffle
+# writer, portable scalar code, opt-level "s" tables, and their combinations).
+link-all:
+	@$(RESEARCH)/link/run.sh proofs sse41 portable opt-s sse41-opt-s portable-opt-s
+
+# Gate 17: Go (3 pinned toolchains), Node, CPython, Java and libstdc++ printers on
+# both corpora, compared with research/floatproof/oracles/langs/RESULTS.md. A
+# printer that cannot run here makes the gate fail as UNVERIFIED, never pass.
+langs:
+	@$(RESEARCH)/oracles/langs/run.sh corpus $(TMP)/langs
 
 findings:
 	cd $(HARNESS) && $(CARGO) build -q --release --locked --bins
