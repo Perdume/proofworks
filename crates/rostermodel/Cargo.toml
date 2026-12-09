@@ -1,0 +1,29 @@
+[package]
+name = "rostermodel"
+version = "0.1.0"
+description = "Zero-dependency no_std shift-roster model: ward, guard and on-call rules (cover, grades, forbidden sequences, runs, rest after nights, day counts, requests, carry-over, fairness) as weighted MaxSAT (DIMACS WCNF), solver bits back to a roster, and an independent rule checker that explains violations"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/rostermodel"
+publish = false
+keywords = ["roster", "scheduling", "maxsat", "sat", "no_std"]
+categories = ["algorithms", "no-std", "wasm"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error for the error types and the command line tool.
+std = []
+
+[dependencies]
+
+# Tests solve the encodings with the workspace SAT/MaxSAT solver; the library itself
+# depends on nothing (engines may not depend on each other).
+[dev-dependencies]
+satkit = { path = "../satkit" }
+
+[[bin]]
+name = "rostermodel"
+path = "src/bin/rostermodel.rs"
+required-features = ["std"]
