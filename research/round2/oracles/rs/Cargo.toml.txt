@@ -1,0 +1,22 @@
+[package]
+name = "oracles"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ignore = "*"
+globset = "*"
+cron = "*"
+croner = "*"
+saffron = "*"
+chrono = "*"
+semver = "*"
+pep440_rs = "*"
+debversion = "*"
+shlex = "*"
+shell-escape = "*"
+shell-words = "*"
+shell-quote = "*"
+diffy = "*"
+jiff = "*"
+humantime = "*"

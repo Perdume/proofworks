@@ -1,0 +1,70 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/adhocore/gronx"
+	"github.com/robfig/cron/v3"
+)
+
+type C struct {
+	Expr string   `json:"expr"`
+	Ref  []string `json:"ref"`
+}
+
+func main() {
+	f, _ := os.Open("/tmp/probe_r2/cron/cases.jsonl")
+	sc := bufio.NewScanner(f)
+	var cs []C
+	for sc.Scan() {
+		var c C
+		json.Unmarshal(sc.Bytes(), &c)
+		cs = append(cs, c)
+	}
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	out := map[string][]any{}
+	impls := map[string]func(C) any{
+		"robfig/cron": func(c C) any {
+			s, err := cron.ParseStandard(c.Expr)
+			if err != nil {
+				return "ERR:" + err.Error()
+			}
+			r := []string{}
+			t := start
+			for range c.Ref {
+				t = s.Next(t)
+				r = append(r, t.Format("2006-01-02T15:04"))
+			}
+			return r
+		},
+		"gronx": func(c C) any {
+			if !gronx.New().IsValid(c.Expr) {
+				return "ERR:invalid"
+			}
+			r := []string{}
+			t := start
+			for range c.Ref {
+				n, err := gronx.NextTickAfter(c.Expr, t, false)
+				if err != nil {
+					return "ERR:" + err.Error()
+				}
+				t = n
+				r = append(r, t.Format("2006-01-02T15:04"))
+			}
+			return r
+		},
+	}
+	for name, fn := range impls {
+		t0 := time.Now()
+		for _, c := range cs {
+			out[name] = append(out[name], fn(c))
+		}
+		fmt.Fprintf(os.Stderr, "%s %.0f exprs/s\n", name, float64(len(cs))/time.Since(t0).Seconds())
+	}
+	b, _ := json.Marshal(out)
+	os.WriteFile("/tmp/probe_r2/cron/out_go.json", b, 0644)
+}

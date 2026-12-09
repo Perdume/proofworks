@@ -1,0 +1,30 @@
+# shellquote probe (2026-12-08T23:57:40Z): 3014 strings, oracle = bash 5.2 / dash: sh -c "printf '%s\0' <quoted>" must print the input
+20512 shell runs in 12s
+go go-shellquote.Join        bash-wrong    69  dash-wrong    69  refused 0
+go shellescape.Quote         bash-wrong     0  dash-wrong     0  refused 0
+npm any-shell-escape         bash-wrong     0  dash-wrong     0  refused 0
+npm shell-escape             bash-wrong     0  dash-wrong     0  refused 0
+npm shell-quote              bash-wrong     0  dash-wrong     0  refused 0
+npm shescape(bash)           bash-wrong   331  dash-wrong   331  refused 0
+npm shescape(dash)           bash-wrong   331  dash-wrong   331  refused 0
+python shlex.quote           bash-wrong     0  dash-wrong     0  refused 0
+rust shell-escape            bash-wrong     0  dash-wrong     0  refused 0
+rust shell-quote Bash        bash-wrong     0  dash-wrong  2930  refused 0
+rust shell-quote Sh          bash-wrong     0  dash-wrong     0  refused 0
+rust shell-words::quote      bash-wrong     1  dash-wrong     0  refused 0
+rust shlex::try_quote        bash-wrong     0  dash-wrong     0  refused 0
+  [go go-shellquote.Join / bash] in='#' quoted='#' out=b'\x00'
+  [go go-shellquote.Join / bash] in='#+}' quoted='#+}' out=b'\x00'
+  [go go-shellquote.Join / dash] in='#' quoted='#' out=b'\x00'
+  [go go-shellquote.Join / dash] in='#+}' quoted='#+}' out=b'\x00'
+  [npm shescape(bash) / bash] in='<\r!\x7f' quoted="'<!\x7f'" out=b'<!\x7f\x00END'
+  [npm shescape(bash) / bash] in='*\r\u3000?\\*' quoted="'*\u3000?\\*'" out=b'*\xe3\x80\x80?\\*\x00END'
+  [npm shescape(bash) / dash] in='<\r!\x7f' quoted="'<!\x7f'" out=b'<!\x7f\x00END'
+  [npm shescape(bash) / dash] in='*\r\u3000?\\*' quoted="'*\u3000?\\*'" out=b'*\xe3\x80\x80?\\*\x00END'
+  [npm shescape(dash) / bash] in='<\r!\x7f' quoted="'<!\x7f'" out=b'<!\x7f\x00END'
+  [npm shescape(dash) / bash] in='*\r\u3000?\\*' quoted="'*\u3000?\\*'" out=b'*\xe3\x80\x80?\\*\x00END'
+  [npm shescape(dash) / dash] in='<\r!\x7f' quoted="'<!\x7f'" out=b'<!\x7f\x00END'
+  [npm shescape(dash) / dash] in='*\r\u3000?\\*' quoted="'*\u3000?\\*'" out=b'*\xe3\x80\x80?\\*\x00END'
+  [rust shell-quote Bash / dash] in='~' quoted="$'~'" out=b'$~\x00END'
+  [rust shell-quote Bash / dash] in='#' quoted="$'#'" out=b'$#\x00END'
+  [rust shell-words::quote / bash] in='{q,z}' quoted='{q,z}' out=b'q\x00z\x00END'

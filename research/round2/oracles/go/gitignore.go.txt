@@ -1,0 +1,94 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"time"
+
+	gg "github.com/go-git/go-git/v5/plumbing/format/gitignore"
+	sab "github.com/sabhiram/go-gitignore"
+	"github.com/moby/patternmatcher"
+)
+
+type C struct {
+	Pats  []string `json:"pats"`
+	Files []string `json:"files"`
+}
+
+func gogit(c C) []string {
+	var ps []gg.Pattern
+	for _, p := range c.Pats {
+		if !strings.HasPrefix(p, "#") && strings.TrimSpace(p) != "" {
+			ps = append(ps, gg.ParsePattern(p, nil))
+		}
+	}
+	m := gg.NewMatcher(ps)
+	var r []string
+	for _, f := range c.Files {
+		seg := strings.Split(f, "/")
+		ign := false
+		for i := 1; i <= len(seg) && !ign; i++ { // walk: excluded dir stops descent
+			ign = m.Match(seg[:i], i < len(seg))
+		}
+		if ign {
+			r = append(r, f)
+		}
+	}
+	return r
+}
+func sabh(c C) []string {
+	g := sab.CompileIgnoreLines(c.Pats...)
+	var r []string
+	for _, f := range c.Files {
+		if g.MatchesPath(f) {
+			r = append(r, f)
+		}
+	}
+	return r
+}
+func moby(c C) (r []string) {
+	defer func() {
+		if e := recover(); e != nil {
+			r = []string{"ERR:panic"}
+		}
+	}()
+	pm, err := patternmatcher.New(c.Pats)
+	if err != nil {
+		return []string{"ERR:compile"}
+	}
+	for _, f := range c.Files {
+		if ok, _ := pm.MatchesOrParentMatches(f); ok {
+			r = append(r, f)
+		}
+	}
+	return r
+}
+func main() {
+	f, _ := os.Open("/tmp/probe_r2/gitignore/cases.jsonl")
+	sc := bufio.NewScanner(f)
+	var cs []C
+	for sc.Scan() {
+		var c C
+		json.Unmarshal(sc.Bytes(), &c)
+		cs = append(cs, c)
+	}
+	out := map[string][][]string{}
+	for name, fn := range map[string]func(C) []string{"go-git": gogit, "sabhiram": sabh, "moby(dockerignore)": moby} {
+		t := time.Now()
+		for _, c := range cs {
+			r := fn(c)
+			if r == nil {
+				r = []string{}
+			}
+			sort.Strings(r)
+			out[name] = append(out[name], r)
+		}
+		fmt.Fprintf(os.Stderr, "%s %.0f cases/s\n", name, float64(len(cs))/time.Since(t).Seconds())
+	}
+	b, _ := json.Marshal(out)
+	os.WriteFile("/tmp/probe_r2/gitignore/out_go.json", b, 0644)
+}
