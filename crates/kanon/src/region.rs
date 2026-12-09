@@ -177,11 +177,21 @@ fn unit_in(sido: u8, name: &str, rest: &[&str]) -> Option<UnitRef> {
     if let Some(u) = UNITS.iter().find(|u| inside(u.0) && u.1 == name) {
         return Some(UnitRef::Cur(u.0));
     }
+    // an 일반구, glued to its 시 or alone (when no other 시 of the 시도 has it)
+    let mut alone: Option<u32> = None;
+    let mut twice = false;
     for g in GU.iter().filter(|g| inside(g.0)) {
         let city = unit_name(g.1).unwrap_or("");
         if name.len() == city.len() + g.2.len() && name.starts_with(city) && name.ends_with(g.2) {
             return Some(UnitRef::Cur(g.1));
         }
+        if g.2 == name {
+            twice |= alone.is_some_and(|p| p != g.1);
+            alone = Some(g.1);
+        }
+    }
+    if let (Some(p), false) = (alone, twice) {
+        return Some(UnitRef::Cur(p));
     }
     // abolished units written with an old or a current 시도 name
     for o in OLD {
@@ -310,6 +320,21 @@ pub(crate) fn parse(v: &str) -> Option<Place> {
         }
     }
     let first = clean(words[0]);
+    // "광주시" is 경기 광주시, and in everyday writing 광주광역시 as well: the
+    // word after it decides (a 자치구 of 광주, or a 읍·면, which only 경기
+    // 광주시 has); without one it is left unread
+    if first == "광주시" {
+        let next = words.get(1).map(|w| clean(w)).unwrap_or("");
+        if let Some(u @ UnitRef::Cur(c)) = unit_in(12, next, words.get(2..).unwrap_or(&[])) {
+            if unit_name(c).is_some_and(|n| n.ends_with('구')) {
+                return Some(place(u));
+            }
+        }
+        if next.ends_with('읍') || next.ends_with('면') {
+            return unit_in(41, first, &[]).map(place);
+        }
+        return None;
+    }
     if let Some(s) = sido_of(first) {
         let unit = match words.get(1) {
             Some(w) => unit_in(s, clean(w), &words[2..]),
@@ -421,7 +446,29 @@ mod tests {
         );
         assert_eq!(lab("세종시").as_deref(), Some("세종"));
         assert_eq!(lab("경기 광주시 오포읍").as_deref(), Some("경기 광주시"));
-        assert_eq!(lab("광주시").as_deref(), Some("경기 광주시"));
+        // 광주시: 경기 광주시 or 광주광역시, by the word after it
+        assert_eq!(lab("광주시 북구 3번길 2").as_deref(), Some("전남광주 북구"));
+        assert_eq!(
+            lab("광주시 광산구 첨단중앙로 1").as_deref(),
+            Some("전남광주 광산구")
+        );
+        assert_eq!(lab("광주시 오포읍 신현리").as_deref(), Some("경기 광주시"));
+        assert_eq!(lab("광주시 퇴촌면").as_deref(), Some("경기 광주시"));
+        assert_eq!(parse("광주시"), None);
+        assert_eq!(parse("광주시 경안로 1"), None);
+        assert_eq!(lab("광주시(경기)").as_deref(), Some("경기 광주시"));
+        assert_eq!(lab("경기광주시").as_deref(), Some("경기 광주시"));
+        // an 일반구 with its 시도 only
+        assert_eq!(lab("장안구(경기)").as_deref(), Some("경기 수원시"));
+        assert_eq!(
+            lab("경기도 장안구 정자로 1").as_deref(),
+            Some("경기 수원시")
+        );
+        assert_eq!(lab("북구(경북)").as_deref(), Some("경북 포항시"));
+        assert_eq!(
+            lab("덕진구 (전북특별자치도)").as_deref(),
+            Some("전북 전주시")
+        );
         assert_eq!(
             lab("(03154) 서울특별시 종로구 세종대로 209").as_deref(),
             Some("서울 종로구")

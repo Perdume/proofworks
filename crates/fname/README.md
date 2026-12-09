@@ -49,7 +49,7 @@ Applied in order to the stem (the name without its extension) unless noted.
 | `Spaces`, `Underscores` | Runs of white space (including U+3000 and NBSP) or underscores become a given text. |
 | `StripCopy` | Removes ` - 복사본`, ` - 복사본 (2)`, ` 복사본 2` (macOS), `의 사본` (Google Drive), ` (1)`, `(1)`, `[1]`, ` - Copy (3)`, ` copy`, `Copy of `, `복사본 - `, repeatedly. |
 | `Trim` | White space at both ends; optionally runs inside become one space. |
-| `Template` | `{학번}_{이름}_{과제}`: roster columns, user variables, `{원래이름}`, `{현재이름}`, `{번호}`, `{날짜}`, `{찍은날짜}`, `{수정날짜}`, `{확장자}`. A file without a sure roster match keeps its name and gets an issue. |
+| `Template` | `{학번}_{이름}_{과제}`: roster columns, user variables, `{원래이름}`, `{현재이름}`, `{번호}` (or `{순번}`: the file's place in name order), `{날짜}`, `{찍은날짜}`, `{수정날짜}`, `{확장자}`. A roster column or variable with a built-in's name fills it instead (a class list's `번호` column fills `{번호}`) and the plan says so with a `shadowed_placeholder` info issue. A file without a sure roster match keeps its name and gets an issue. |
 | `Map` | Explicit old → new rows (an Excel mapping sheet). A new name without an extension keeps the old one. |
 
 Before the rules, names are put in NFC (`Rules::nfc`, on by default) so a Mac's `ㅎㅏㄴ`

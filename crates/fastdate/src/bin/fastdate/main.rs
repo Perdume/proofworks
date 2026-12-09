@@ -18,6 +18,7 @@ use std::time::Instant;
 mod bench;
 #[path = "../../cli_std.rs"]
 mod cli;
+mod gotime;
 mod series;
 mod tools;
 
@@ -46,6 +47,13 @@ Joffe's date and time series (PROOF.md part II):
   fastdate series-cert | check-series [CERT]    64-bit certificate: prove / re-derive
   fastdate series-mutants | ord64-range | series-digest
   fastdate series-bench [--quick]               same-process speed of the proved replacements
+
+Go's time package, go1.24 .. go1.27 (PROOF.md section 11):
+  fastdate gotime-cert | check-gotime [CERT]    full-range certificate: derive / re-derive
+  fastdate gotime-mutants | gotime-boundaries   constant mutants / the harness's boundary cases
+  fastdate gotime-model random N SEED [--print] | lines FILE
+                                                the transcription on harness cases
+  fastdate gotime-exhaustive LO HI              absDays LO..=HI against a stepped calendar
 
 FILE '-' or no FILE reads standard input. RFC-OPTION: --abnf, --no-lowercase,
 --allow-space, --any-leap-second, --no-leap-second, --exact-fraction.
@@ -360,6 +368,12 @@ fn main() -> ExitCode {
         "lint" => return tools::lint(&argv.collect::<Vec<_>>()),
         "scan" => return tools::scan(&argv.collect::<Vec<_>>()),
         "db-check" => return tools::db_check(&argv.collect::<Vec<_>>()),
+        "gotime-model" => return gotime::model(&argv.collect::<Vec<_>>()),
+        "gotime-cert" => return gotime::gen_cert(),
+        "check-gotime" => return gotime::check_cert(argv.next().as_deref().unwrap_or("proofs/gotime.cert")),
+        "gotime-mutants" => return gotime::mutants(),
+        "gotime-boundaries" => return gotime::boundaries(),
+        "gotime-exhaustive" => return gotime::exhaustive(&argv.collect::<Vec<_>>()),
         _ => {}
     }
     let a = parse_args(argv);

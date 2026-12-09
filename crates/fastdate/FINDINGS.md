@@ -1,9 +1,10 @@
 # What fastdate found
 
 Three kinds of results: proofs about published algorithms (Joffe's 64-bit date
-algorithm, section 1, and the rest of his date and time series, section 6), a
-measured comparison of how widely used date libraries read RFC 3339 and HTTP-date,
-and an every-input check of the date conversions inside four databases (section 7).
+algorithm, section 1, the rest of his date and time series, section 6, and the date
+code of Go's `time` package, section 8), a measured comparison of how widely used
+date libraries read RFC 3339 and HTTP-date, and an every-input check of the date
+conversions inside four databases (section 7).
 
 **Disclosure status: nothing here has been reported upstream.** This repository
 is public; whether and how to report the parser behaviours below is the
@@ -248,3 +249,29 @@ ranges.
 `fastdate db-check` command: for a date, whether each database stores it, the
 integer it keeps and the exact text it prints. Its answers equal the excerpts on
 every day of each range and the servers' text on every sampled date.
+
+## 8. Go's `time` package: correct on its whole range (OP-10)
+
+The date code that every Go program runs since go1.24.0 (CL 586257, Neri-Schneider
+arithmetic; unchanged through go1.27.5, the newest release on 2026-12-09) is proved
+against the proleptic Gregorian calendar on its whole range. Go's own tests cover one
+million consecutive days and January 1 of 9,999 years. Argument: [`PROOF.md`](PROOF.md)
+part III; certificate: [`proofs/gotime.cert`](proofs/gotime.cert); commands and logs:
+[`research/fastdate/gotime/README.md`](../../research/fastdate/gotime/README.md).
+
+| | |
+|---|---|
+| `t.Date()`, `Year`, `Month`, `Day`, `YearDay`, `Weekday`, `ISOWeek`, `Clock` of `time.Unix(s, ns)` | right for every local second from `-292277022400-03-01T00:00:00` up; in UTC every `int64` Unix second from `-9223372028741760000` to `math.MaxInt64` (`292277026596-12-04T15:30:07Z`) |
+| `time.Date(...).Unix()` | right from `-292277022400-03-01T00:00:00` (local) to `292277026596-12-04T15:30:07Z` |
+| maximal | yes, to the second: all 8,113,015,808 `int64` seconds before the lower end, and every date before it, are wrong; Go's source says dates before its absolute epoch "will not compute correctly" |
+| kernel `absDays.date` | right on `0 ..= 2^62 - 1` (wraps at `2^62`); a `Time` only reaches `0 ..= 213,503,982,334,601` |
+| cases | one era (146,097 residues) per direction, because the 64-bit day count is only divided exactly by 146097; 1,899,288 evaluations, Rust 0.1 s, Python 5 s, same digest |
+| real Go | go1.24.7 and go1.27.5 agree with the transcription on 462 boundary cases and 10,000,000 generated cases (identical SHA-256); inside the range all 5,963,503 calendar-checkable cases are right, outside all 3,333,873 are wrong |
+| independent of the proof | the first and last 2^32 reachable days exhaustively, 0 mismatches |
+| mutants | each of the 18 constants moved by one: 29 of 36 give a counterexample, 6 are equivalent on the whole range (slack in the Neri-Schneider constants), `absoluteYears - 400` moves the range |
+
+The range is asymmetric (-2.92277022400e11 to +2.92277026596e11 years), not the
+"±292,277,022,399 years" one might read off `absoluteYears`. `time.Unix(math.MaxInt64, 0)`,
+which Go's documentation names as a value with no corresponding time, still has the
+right date. How Go behaves outside the range is kept out of this repository; nothing
+has been reported upstream.

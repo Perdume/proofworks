@@ -60,3 +60,54 @@ fn table() {
             .all(|&(c, s, _)| !s.is_empty() && (11000..53000).contains(&c))
     );
 }
+
+#[test]
+fn no_panic_on_pieces() {
+    // every prefix, suffix and word subset of every spelling (and odd
+    // brackets, digits, lone words) is read or refused, never a panic
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/data/regions.tsv"
+    ))
+    .unwrap();
+    let h = Hierarchy::Region;
+    let mut n = 0;
+    let mut try_all = |v: &str| {
+        for lv in 0..3 {
+            let _ = h.generalize(v, lv);
+        }
+        n += 1;
+    };
+    for line in text.lines() {
+        let s = line.split('\t').next().unwrap();
+        for (i, _) in s.char_indices() {
+            try_all(&s[..i]);
+            try_all(&s[i..]);
+        }
+        let words: Vec<&str> = s.split_whitespace().collect();
+        for w in &words {
+            try_all(w);
+            try_all(&format!("{w}("));
+            try_all(&format!("({w}"));
+            try_all(&format!("{w} {w}"));
+        }
+    }
+    for v in [
+        "(",
+        ")",
+        "()",
+        "((",
+        "(서울)",
+        "종로구(",
+        "1",
+        "12345",
+        "1234567890",
+        "(03154)",
+        "03154",
+        "광주시 ",
+        " 광주시",
+    ] {
+        try_all(v);
+    }
+    println!("regions: {n} pieces of the spellings read without a panic");
+}

@@ -38,14 +38,22 @@ ramsey swap K S T FILE.g6 [--threads T] [--limit M]
 ramsey swap-at S T FILE.g6 INDEX V...       one subgraph: graph INDEX (1-based) minus vertices V...; prints
                                        one-vertex extensions, re-extensions by |V| and by |V|+1
 ramsey sym-cases N                     cycle types of prime-order automorphisms on N vertices
-ramsey sym-cnf N S T P K [--degree LO HI] [--sb|--sb2]
+ramsey sym-cnf N S T P K [--degree LO HI] [--sb|--sb2|--sb3]
                                        DIMACS for (S,T,N)-graphs with an automorphism made of K
                                        P-cycles and N-KP fixed points (P=1,K=0: plain formula);
                                        --degree: every degree in LO..HI; --sb: symmetry breaking
-                                       (cnf::add_symmetry_breaking); --sb2: also sort the cycles
-ramsey sym-check N S T P K PROOF [--degree LO HI] [--sb|--sb2]
+                                       (cnf::add_symmetry_breaking); --sb2: also sort the cycles;
+                                       --sb3: also sort cycles 1.. by their edges to cycle 0
+ramsey sym-check N S T P K PROOF [--degree LO HI] [--sb|--sb2|--sb3]
                                        rebuild that formula and check a DRAT proof of it
                                        (PROOF may be - for stdin; text or binary DRAT)
+ramsey cube-check N S T P K PROOF [--degree LO HI] [--sb|--sb2|--sb3] [--threads N]
+                                       the same for a cube-and-conquer certificate: text DRAT
+                                       cut by `c cube L1 .. Lm 0` lines, one refutation of the
+                                       formula plus those units per cube; the cubes must be the
+                                       leaves of a complete decision tree
+ramsey cube-cover RECIPE               check that the cubes of a recipe (lines `L1 .. Lm 0 ...`,
+                                       research/ramsey/cube.py) form a complete decision tree
 ramsey drat FORMULA.cnf PROOF          check a DRAT proof of a DIMACS formula
 ramsey -h | --help                     this text
 ramsey -V | --version                  the version
@@ -71,6 +79,8 @@ fn main() -> ExitCode {
         "sym-cases" => cmd_sym_cases(&args[1..]),
         "sym-cnf" => cmd_sym_cnf(&args[1..]),
         "sym-check" => cmd_sym_check(&args[1..]),
+        "cube-check" => cmd_cube_check(&args[1..]),
+        "cube-cover" => cmd_cube_cover(&args[1..]),
         "drat" => cmd_drat(&args[1..]),
         "-h" | "--help" | "help" => {
             print!("{USAGE}");
@@ -470,7 +480,9 @@ fn build_sym(args: &[String], pos: &[String]) -> Result<Cnf, String> {
         let hi = num(args.get(i + 2).ok_or("--degree LO HI")?)?;
         cnf::add_degree_bounds(&mut sym, ct, lo, hi);
     }
-    if flag(args, "--sb2") {
+    if flag(args, "--sb3") {
+        cnf::add_symmetry_breaking_v3(&mut sym, ct);
+    } else if flag(args, "--sb2") {
         cnf::add_symmetry_breaking_v2(&mut sym, ct);
     } else if flag(args, "--sb") {
         cnf::add_symmetry_breaking(&mut sym, ct);
@@ -539,6 +551,68 @@ fn cmd_sym_check(args: &[String]) -> Result<bool, String> {
     let c = build_sym(args, &pos[..5])?;
     println!("formula: {} variables, {} clauses", c.nvars, c.clauses.len());
     report(drat::check_reader(&c, open_proof(&pos[5])?), t0)
+}
+
+fn cmd_cube_check(args: &[String]) -> Result<bool, String> {
+    let pos = positional(args);
+    if pos.len() != 6 {
+        return Err("cube-check N S T P K PROOF".into());
+    }
+    let t0 = Instant::now();
+    let c = build_sym(args, &pos[..5])?;
+    println!("formula: {} variables, {} clauses", c.nvars, c.clauses.len());
+    match ramsey::cube::check_cubes(&c, open_proof(&pos[5])?, threads(args)) {
+        Ok(r) => {
+            println!(
+                "VERIFIED: {} cubes (complete decision tree, depth <= {}), {} lemmas ({} RAT), {} deletions ({} unmatched, {} of reasons kept), {:.1}s",
+                r.cubes,
+                r.max_depth,
+                r.lemmas,
+                r.rat_lemmas,
+                r.deletions,
+                r.missing_deletions,
+                r.reason_deletions,
+                t0.elapsed().as_secs_f64()
+            );
+            Ok(true)
+        }
+        Err(e) => {
+            println!("REJECTED: {e}");
+            Ok(false)
+        }
+    }
+}
+
+fn cmd_cube_cover(args: &[String]) -> Result<bool, String> {
+    let pos = positional(args);
+    let path = pos.first().ok_or("cube-cover RECIPE")?;
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut cubes = Vec::new();
+    let mut up = 0;
+    for (i, line) in text.lines().enumerate() {
+        let t = line.trim();
+        if t.is_empty() || t.starts_with('c') {
+            continue;
+        }
+        let toks: Vec<&str> = t.split_whitespace().collect();
+        let z = toks.iter().position(|&x| x == "0").ok_or(format!("{path}:{}: no 0", i + 1))?;
+        let lits: Result<Vec<i32>, _> = toks[..z].iter().map(|x| x.parse::<i32>()).collect();
+        cubes.push(lits.map_err(|_| format!("{path}:{}: bad literal", i + 1))?);
+        if toks.get(z + 1) == Some(&"up") {
+            up += 1;
+        }
+    }
+    match ramsey::cube::check_cover(&cubes) {
+        Ok(()) => {
+            let depth = cubes.iter().map(|c| c.len()).max().unwrap_or(0);
+            println!("COMPLETE: {} cubes ({up} refuted by propagation), depth <= {depth}", cubes.len());
+            Ok(true)
+        }
+        Err(e) => {
+            println!("INCOMPLETE: {e}");
+            Ok(false)
+        }
+    }
 }
 
 fn cmd_drat(args: &[String]) -> Result<bool, String> {

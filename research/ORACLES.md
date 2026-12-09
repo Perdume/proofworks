@@ -1,6 +1,6 @@
 # Oracle drift
 
-37 crates claim "0 mismatches against the reference implementation". Each such
+38 crates claim "0 mismatches against the reference implementation". Each such
 claim rests on a corpus that a reference implementation (the *oracle*) produced
 and that the crate's tests compare against. `make oracle-drift.<crate>` (also
 the last step of `make verify-full.<crate>`) re-runs that oracle and checks
@@ -89,6 +89,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | purl | Go packageurl-go v0.1.7 | `tests/corpus.rs` |
 | qprint | CPython `binascii` | `tests/corpus.rs` |
 | qsguard | Go `ParseQuery`, Python `parse_qs`, Node `querystring` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs` |
+| robotsguard | google/robotstxt@22b355f (abseil 20260107.1) + CPython `urllib.robotparser` 3.12.13, 3.13 pin, 3.13.13, 3.14.4, 3.14.6 | `tests/data/oracle.txt`, `src/pytables.rs` |
 | semverreq | npm semver 7.8.6 | `tests/corpus.rs`, `tests/data/desugar.tsv` |
 | sfield | RFC 8941 suite, httpwg/structured-field-tests@d263143 | 11 suite files, `tests/corpus.rs` |
 | shlex | CPython `shlex` | `tests/corpus.rs` |
@@ -96,7 +97,8 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | uriref | Go `net/url` (go1.24.7), CPython 3.13 `urljoin` | `tests/corpus.rs`, `tests/join_corpus.rs` |
 | uritemplate | RFC 6570 suite, uri-templates/uritemplate-test@4171dac | 4 suite files, `tests/corpus.rs` |
 | uucode | CPython `binascii` | `tests/corpus.rs` |
-| verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv` |
+| verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv`, `tests/data/pep508-{reqs,markers,envs}.tsv` (PEP 508 requirements and markers; `requires_dist.txt` is a committed PyPI snapshot, not re-fetched) |
+| wheeltags | PyPI packaging 26.3 + pip 26.3 (`packaging.tags`, `pip install --dry-run` on built wheels), CPython 3.13 `str` tables | 7 `tests/data/*.tsv`, `src/unicode.rs` |
 
 The seven crates whose tests used hand-transcribed tables (floatparse,
 hexguard, imgref, jsonguard, numguard, pctguard, qsguard) now have a generated

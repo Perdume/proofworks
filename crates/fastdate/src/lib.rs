@@ -18,6 +18,9 @@
 //!   1,381,054,434,006,886 days (`PROOF.md` sections 6-10, `proofs/series64.cert`).
 //! * [`batch`]: slice APIs; on x86-64 with AVX2 the RFC 3339 batch formatter runs a
 //!   SIMD kernel whose 32-bit arithmetic is verified exhaustively on its whole domain.
+//! * [`gotime`]: a step-for-step transcription of the date conversions in Go's `time`
+//!   package (go1.24 .. go1.27), proved against the calendar on Go's whole range
+//!   (`PROOF.md` section 11, `proofs/gotime.cert`; `gotime_proof`, feature `std`).
 //! * `proof` (feature `std`): the piecewise proof and its independent checker.
 //! * `series` (feature `std`): the checks of the range claims in Joffe's article
 //!   series (OP-09): residue-class proofs, exhaustive scans, the ordinal pieces.
@@ -32,6 +35,9 @@ pub mod batch;
 pub mod civil;
 pub mod db;
 pub mod dow;
+pub mod gotime;
+#[cfg(feature = "std")]
+pub mod gotime_proof;
 pub mod httpdate;
 pub mod leap;
 pub mod ordinal;
