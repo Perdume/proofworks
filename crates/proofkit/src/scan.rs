@@ -638,6 +638,9 @@ fn strip_jsonc(text: &str) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
+/// Why a JSON document that is nested too deep was not checked.
+pub(crate) const JSON_TOO_DEEP: &str = "nested deeper than 128 levels";
+
 /// Where a JSON hazard first occurs, and how often.
 struct Place {
     /// The engine's name for the hazard (`UnsafeInteger`).
@@ -648,14 +651,22 @@ struct Place {
     token: String,
 }
 
-/// Places of the hazards in a document, and the document with every `NaN`
-/// and `Infinity` literal replaced by `0` (the same length, so the same
-/// lines). This only locates: which hazards a document has is the engine's
+/// Places of the hazards in a document, and its twin: the document with every
+/// `NaN`, `Infinity` and `-Infinity` literal replaced by `[]` and spaces (the
+/// same length, so the same offsets and lines). An empty array is valid
+/// exactly where Python's json module takes one of those literals, where a
+/// value stands and nowhere else: `0` would also make `1NaN` and `-NaN`
+/// valid, and a string would make `{NaN: 1}` valid, and Python refuses all
+/// three. This only locates: which hazards a document has is the engine's
 /// answer, and numbers are classified by the engine.
 fn json_places(doc: &[u8]) -> (Vec<Place>, Vec<u8>) {
     use jsonguard::NumberKind;
     let mut places: Vec<Place> = Vec::new();
-    let mut zeroed = doc.to_vec();
+    let mut twin = doc.to_vec();
+    let mut blank = |from: usize, len: usize| {
+        twin[from..from + 2].copy_from_slice(b"[]");
+        twin[from + 2..from + len].fill(b' ');
+    };
     let mut record = |hazard: &'static str, line: usize, token: &[u8]| match places.iter_mut().find(|p| p.hazard == hazard) {
         Some(place) => place.count += 1,
         None => places.push(Place { hazard, line, count: 1, token: String::from_utf8_lossy(token).into_owned() }),
@@ -699,6 +710,11 @@ fn json_places(doc: &[u8]) -> (Vec<Place>, Vec<u8>) {
                 line += doc[i..end].iter().filter(|&&b| b == b'\n').count();
                 i = end;
             }
+            b'-' if doc[i..].starts_with(b"-Infinity") => {
+                record("NanInfinityLiteral", line, b"-Infinity");
+                blank(i, 9);
+                i += 9;
+            }
             b'-' | b'0'..=b'9' => {
                 let start = i;
                 i += 1;
@@ -727,15 +743,52 @@ fn json_places(doc: &[u8]) -> (Vec<Place>, Vec<u8>) {
                     i += 1;
                 } else {
                     record("NanInfinityLiteral", line, word);
-                    zeroed[i] = b'0';
-                    zeroed[i + 1..i + word.len()].fill(b' ');
+                    blank(i, word.len());
                     i += word.len();
                 }
             }
             _ => i += 1,
         }
     }
-    (places, zeroed)
+    (places, twin)
+}
+
+/// How the compared parsers take a JSON document, as far as the engine says.
+pub(crate) enum JsonReading {
+    /// Strict JSON (RFC 8259): Go, Python and JavaScript all read it.
+    Strict,
+    /// Strict JSON but for `NaN`, `Infinity` or `-Infinity` where a value
+    /// stands: Python's json module reads it, Go and JavaScript refuse it.
+    PythonOnly,
+    /// Nested deeper than the engine reads (128 levels); the parsers go
+    /// further, so the document may well be read. The error says where the
+    /// engine stopped.
+    TooDeep(jsonguard::Error),
+    /// None of them reads it. The error is the strict parser's.
+    Invalid(jsonguard::Error),
+}
+
+/// Which of those a document is. The strict parser is the only engine code
+/// that reads input nobody vouched for, and it stops at 128 levels: whatever
+/// recurses without a limit (the hazard scanner, canonicalization) is only
+/// called on a document that passed here, so nesting cannot exhaust the stack.
+pub(crate) fn json_reading(doc: &[u8]) -> JsonReading {
+    let too_deep = |error: &jsonguard::Error| matches!(error.kind, jsonguard::ErrorKind::DepthLimit);
+    match jsonguard::parse(doc) {
+        Ok(_) => JsonReading::Strict,
+        Err(error) if too_deep(&error) => JsonReading::TooDeep(error),
+        Err(error) => {
+            let (places, twin) = json_places(doc);
+            if !places.iter().any(|p| p.hazard == "NanInfinityLiteral") {
+                return JsonReading::Invalid(error);
+            }
+            match jsonguard::parse(&twin) {
+                Ok(_) => JsonReading::PythonOnly,
+                Err(deeper) if too_deep(&deeper) => JsonReading::TooDeep(deeper),
+                Err(_) => JsonReading::Invalid(error),
+            }
+        }
+    }
 }
 
 fn json_file(content: &[u8], show_values: bool) -> Vec<Finding> {
@@ -743,29 +796,26 @@ fn json_file(content: &[u8], show_values: bool) -> Vec<Finding> {
     let content = text.as_bytes();
     let mut findings = Vec::new();
     let not_strict = |line: usize| finding("json/not-strict".to_string(), Severity::Low, "comments or trailing commas: JSONC readers accept the file, strict JSON parsers reject it", Some(line));
+    // The engine stops at 128 levels; the parsers it models go deeper.
+    let too_deep = |doc: &[u8], error: jsonguard::Error| vec![not_checked("json", JSON_TOO_DEEP, Some(line_at(doc, error.pos)))];
     // The document whose values are compared: the file itself; the file as a
     // JSONC reader sees it; or either one where Python reads NaN or Infinity.
     let mut document = Cow::Borrowed(content);
-    if let Err(error) = jsonguard::parse(content) {
-        let line = line_at(content, error.pos);
-        let relaxed = strip_jsonc(&text).into_bytes();
-        let python_reads = |doc: &[u8]| {
-            let (places, zeroed) = json_places(doc);
-            places.iter().any(|p| p.hazard == "NanInfinityLiteral") && jsonguard::parse(&zeroed).is_ok()
-        };
-        // The engine stops at 128 levels; the parsers it models go deeper.
-        let too_deep = |doc: &[u8]| matches!(jsonguard::parse(doc), Err(error) if matches!(error.kind, jsonguard::ErrorKind::DepthLimit));
-        if jsonguard::parse(&relaxed).is_ok() {
-            findings.push(not_strict(line));
-            document = Cow::Owned(relaxed);
-        } else if python_reads(content) {
-        } else if python_reads(&relaxed) {
-            findings.push(not_strict(line));
-            document = Cow::Owned(relaxed);
-        } else if too_deep(content) || too_deep(&relaxed) || too_deep(&json_places(content).1) || too_deep(&json_places(&relaxed).1) {
-            return vec![not_checked("json", "nested deeper than 128 levels", Some(line))];
-        } else {
-            return vec![finding("json/invalid".to_string(), Severity::Low, format!("not JSON ({}); nothing was compared", crate::words(&error.kind)), Some(line))];
+    match json_reading(content) {
+        JsonReading::Strict | JsonReading::PythonOnly => {}
+        JsonReading::TooDeep(error) => return too_deep(content, error),
+        JsonReading::Invalid(error) => {
+            let line = line_at(content, error.pos);
+            let relaxed = strip_jsonc(&text).into_bytes();
+            match json_reading(&relaxed) {
+                JsonReading::Strict | JsonReading::PythonOnly => {
+                    findings.push(not_strict(line));
+                    document = Cow::Owned(relaxed);
+                }
+                // Comments are gone and line breaks are kept: the same lines.
+                JsonReading::TooDeep(error) => return too_deep(&relaxed, error),
+                JsonReading::Invalid(_) => return vec![finding("json/invalid".to_string(), Severity::Low, format!("not JSON ({}); nothing was compared", crate::words(&error.kind)), Some(line))],
+            }
         }
     }
     // Apart from its encoding the file is JSON.
@@ -1658,11 +1708,24 @@ mod tests {
         assert!(find("env").unwrap().too_large(4, "; name the file to check it").is_some_and(|f| f.message == "not checked: larger than 4 MiB; name the file to check it"));
         assert!(find("json").unwrap().too_large(4, "").is_none() && find("csv").unwrap().too_large(4, "").is_none() && find("toml").unwrap().too_large(4, "").is_none());
 
-        // JSON with comments that nests deeper than the engine reads.
+        // JSON with comments that nests deeper than the engine reads: the
+        // line is the one where the nesting is, not the one of the comment.
         let deep = format!("// c\n{}1{}", "[".repeat(200), "]".repeat(200));
-        assert_eq!(rules_of("json", &deep), [("json/not-checked".to_string(), Some(1), Severity::Medium)]);
+        assert_eq!(rules_of("json", &deep), [("json/not-checked".to_string(), Some(2), Severity::Medium)]);
         let deep = format!("{}NaN{}", "[".repeat(200), "]".repeat(200));
         assert_eq!(rules_of("json", &deep)[0].0, "json/not-checked");
+        let deep = format!("[NaN,\n{}1{}]", "[".repeat(200), "]".repeat(200));
+        assert_eq!(rules_of("json", &deep), [("json/not-checked".to_string(), Some(2), Severity::Medium)]);
+
+        // NaN and Infinity only where Python reads them. Anywhere else the
+        // file is one nobody reads, and that is what is said.
+        for python_reads in ["NaN", "[NaN]", "-Infinity", "{\"a\": [Infinity, -Infinity]}", "[NaN] // c\n", "[NaN,]"] {
+            assert!(rules_of("json", python_reads).iter().any(|(rule, _, _)| rule == "json/nan-infinity-literal"), "{python_reads}");
+            assert!(rules_of("json", python_reads).iter().all(|(rule, _, _)| rule != "json/invalid"), "{python_reads}");
+        }
+        for nobody_reads in ["NaN1", "[1NaN]", "-NaN", "[1.NaN]", "[1e+NaN]", "[1-Infinity]", "--Infinity", "{NaN:1}", "NaNNaN", "[\"a\"NaN]", "[NaN[]]", "[1NaN] // c\n"] {
+            assert_eq!(rules_of("json", nobody_reads), [("json/invalid".to_string(), Some(1), Severity::Low)], "{nobody_reads}");
+        }
 
         // CSV of short cells: far more of them than its size suggests.
         let csv = find("csv").unwrap();

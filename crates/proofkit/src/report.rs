@@ -13,6 +13,9 @@ pub enum Verdict {
     Divergent,
     /// Every reader rejects the input.
     Rejected,
+    /// Readers may well accept the input, and the engine behind the check
+    /// does not take it in: nothing was compared, so nothing is claimed.
+    NotChecked,
 }
 
 impl Verdict {
@@ -22,6 +25,7 @@ impl Verdict {
             Verdict::Consistent => "consistent",
             Verdict::Divergent => "divergent",
             Verdict::Rejected => "rejected",
+            Verdict::NotChecked => "not-checked",
         }
     }
 
@@ -31,6 +35,7 @@ impl Verdict {
             Verdict::Consistent => "OK",
             Verdict::Divergent => "DIVERGENT",
             Verdict::Rejected => "REJECTED",
+            Verdict::NotChecked => "NOT CHECKED",
         }
     }
 }
@@ -124,10 +129,11 @@ impl Report {
     }
 
     /// Whether the report fails a run at this threshold: a rejected input
-    /// always does, readers that disagree do unless only `high` counts,
-    /// and otherwise a finding at or above `fail_on` does.
+    /// always does, and so does one that was not checked (what was not
+    /// compared cannot pass at any level); readers that disagree do unless
+    /// only `high` counts, and otherwise a finding at or above `fail_on` does.
     pub fn fails(&self, fail_on: Severity) -> bool {
-        self.verdict == Verdict::Rejected || self.worst().is_some_and(|worst| worst >= fail_on) || (self.verdict == Verdict::Divergent && fail_on <= Severity::Medium)
+        matches!(self.verdict, Verdict::Rejected | Verdict::NotChecked) || self.worst().is_some_and(|worst| worst >= fail_on) || (self.verdict == Verdict::Divergent && fail_on <= Severity::Medium)
     }
 
     /// Add a finding and keep the list ordered most-severe first (stable).
@@ -181,6 +187,7 @@ impl Report {
                 Verdict::Consistent => "32",
                 Verdict::Divergent => "31",
                 Verdict::Rejected => "33",
+                Verdict::NotChecked => "35",
             };
             format!("\x1b[1;{code}m{label}\x1b[0m")
         } else {
@@ -356,6 +363,19 @@ mod tests {
         assert!(r.render(false).contains("\n  notes\n"));
         r.verdict = Verdict::Divergent;
         assert!(r.render(false).contains("\n  findings\n"));
+    }
+
+    #[test]
+    fn what_was_not_checked_fails_at_every_level() {
+        let mut r = Report::new("k", "in", Verdict::NotChecked, "s");
+        r.push(Finding { rule: "k/not-checked".into(), severity: Severity::Medium, message: "m".into(), line: None });
+        for level in [Severity::Low, Severity::Medium, Severity::High] {
+            assert!(r.fails(level), "{level:?}");
+        }
+        assert!(!r.is_clean());
+        assert!(r.render(false).starts_with("NOT CHECKED  k  in\n"));
+        assert!(r.render(true).starts_with("\x1b[1;35mNOT CHECKED\x1b[0m"));
+        assert_eq!(json::as_str(json::get(&r.to_json(), "verdict").unwrap()), Some("not-checked"));
     }
 
     #[test]

@@ -105,6 +105,8 @@ fn any_input_gives_a_printable_report_and_valid_json() {
                 Verdict::Divergent => assert!(worst >= Some(Severity::Medium) || kind.name == "query", "{} {:?}: divergent without a reason", kind.name, input),
                 Verdict::Consistent => assert!(worst <= Some(Severity::Low), "{} {:?}: consistent with {:?}", kind.name, input, worst),
                 Verdict::Rejected => {}
+                // Only the JSON check has a limit below its readers', and it names it.
+                Verdict::NotChecked => assert!(kind.name == "json" && report.findings.iter().any(|f| f.rule == "json/not-checked"), "{} {:?}: not checked without saying why", kind.name, input),
             }
             total += 1;
         }
@@ -491,6 +493,51 @@ fn files_built_to_exhaust_the_stack_end_in_a_report() {
     }
     assert!(not_checked > 50, "{not_checked}");
     println!("robustness: {total} files built to exhaust a parser, on a 1 MiB stack: every one ends in a report ({not_checked} as not-checked)");
+}
+
+#[test]
+fn values_built_to_exhaust_the_stack_end_in_a_verdict() {
+    // The value check, the canonical form and proofkit's own JSON reader, on
+    // the same 1 MiB stack: what the engine reads at this depth, and whether
+    // each of the three gave an answer rather than the end of the process.
+    fn on_a_small_stack(value: Vec<u8>) -> (Verdict, Result<String, String>, bool) {
+        let run = move || {
+            let text = String::from_utf8(value.clone()).expect("text");
+            (check("json", &value).expect("json takes any bytes").verdict, proofkit::canon::canonicalize("json", &text), json::parse(&text).is_some())
+        };
+        std::thread::Builder::new().stack_size(1 << 20).spawn(run).expect("a thread").join().expect("no panic")
+    }
+    let nest = |open: &str, middle: &str, close: &str, depth: usize| format!("{}{middle}{}", open.repeat(depth), close.repeat(depth)).into_bytes();
+    let (mut total, mut not_checked) = (0, 0);
+    for depth in [1usize, 64, 127, 128, 129, 130, 1000, 100_000, 1_000_000, 5_000_000] {
+        // Read to 128 levels; past them, said not to be compared.
+        for (value, plain) in [(nest("[", "1", "]", depth), true), (nest("{\"a\":", "1", "}", depth), true), (nest("[\"]\",", "1", "]", depth), true), (nest("[", "NaN", "]", depth), false)] {
+            let (verdict, canonical, parsed) = on_a_small_stack(value);
+            if depth > 128 {
+                assert_eq!(verdict, Verdict::NotChecked, "{depth} levels");
+                assert!(canonical.is_err_and(|error| error.contains("nested deeper than 128 levels")) && !parsed, "{depth} levels");
+                not_checked += 1;
+            } else {
+                assert_eq!(verdict, if plain { Verdict::Consistent } else { Verdict::Divergent }, "{depth} levels");
+                assert_eq!((canonical.is_ok(), parsed), (plain, plain), "{depth} levels");
+            }
+            total += 1;
+        }
+        // Never closed: nobody reads it, and past its limit the engine cannot tell.
+        for value in [nest("[", "", "", depth), nest("{\"a\":", "", "", depth), nest("[", "NaN", "", depth)] {
+            let (verdict, canonical, parsed) = on_a_small_stack(value);
+            // At 129 the engine stops where a value would start, whether or not one does.
+            match depth {
+                0..=128 => assert_eq!(verdict, Verdict::Rejected, "{depth} levels, never closed"),
+                129 => assert!(matches!(verdict, Verdict::Rejected | Verdict::NotChecked)),
+                _ => assert_eq!(verdict, Verdict::NotChecked, "{depth} levels, never closed"),
+            }
+            assert!(canonical.is_err() && !parsed);
+            not_checked += usize::from(verdict == Verdict::NotChecked);
+            total += 1;
+        }
+    }
+    println!("robustness: {total} JSON values built to exhaust a parser, on a 1 MiB stack: check, canon and proofkit's own reader all answer ({not_checked} as not checked)");
 }
 
 // ---- the MCP server (proofkit mcp) ---------------------------------------------
