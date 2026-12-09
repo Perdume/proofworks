@@ -489,6 +489,153 @@ def write_odt(out):
         dump(os.path.join(out, "hand-open.odt.%s.json" % v), odt_expect(v))
 
 
+# --------------------------------------------------------------------------- tracked changes across paragraphs
+
+# The same contract in Word and in OpenDocument, with tracked changes that cross
+# paragraph boundaries: an inserted paragraph, a deleted paragraph, a moved
+# paragraph, a deleted paragraph mark, an insertion that starts inside a
+# paragraph and ends at the next heading, and runs inside one paragraph. The
+# OpenDocument part is written the way LibreOffice saves the Word file
+# (change-start in one paragraph and change-end at the start of the next;
+# deleted paragraphs as a change point holding <text:p>...</text:p><text:p/>).
+# `hand.py OUT --check` runs LibreOffice's own Accept All / Reject All on both
+# files: they agree with the expectation except one paragraph of the .odt, a
+# deleted body paragraph restored in front of a heading, which LibreOffice
+# restores with the heading's look; doctext keeps the look stored with the
+# deleted paragraph, as the .docx has it.
+
+TW = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+
+
+def tw_change(kind, i):
+    return '<w:%s w:id="%d" w:author="kim" w:date="2026-12-01T00:00:00Z"/>' % (kind, i)
+
+
+def tw_h(t):
+    return '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>%s</w:t></w:r></w:p>' % t
+
+
+def tw_p(inner, mark=""):
+    ppr = "<w:pPr><w:rPr>%s</w:rPr></w:pPr>" % mark if mark else ""
+    return "<w:p>%s%s</w:p>" % (ppr, inner)
+
+
+def tw_run(t, kind=None, i=0):
+    tag = "delText" if kind in ("del", "moveFrom") else "t"
+    run = '<w:r><w:%s xml:space="preserve">%s</w:%s></w:r>' % (tag, t, tag)
+    if kind:
+        return '<w:%s w:id="%d" w:author="kim" w:date="2026-12-01T00:00:00Z">%s</w:%s>' % (kind, i, run, kind)
+    return run
+
+
+TDOC = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document %s><w:body>' % TW + "".join([
+    tw_h("제1조(목적)"), tw_p(tw_run("갑은 원래 문장을 쓴다.")),
+    tw_p(tw_run("을은 개편한 문장을 쓴다.", "ins", 2), tw_change("ins", 1)),
+    tw_h("제3조(계약 기간)"), tw_p(tw_run("기간은 1년이다.")),
+    tw_p(tw_run("을은 납품한 물품을 검사한다.", "del", 4), tw_change("del", 3)),
+    tw_h("제8조(비밀 유지)"), tw_p(tw_run("비밀을 지킨다.")),
+    tw_p(tw_run("옮긴 문장이다.", "moveFrom", 6), tw_change("moveFrom", 5)),
+    tw_p(tw_run("중간 문장.")),
+    tw_p(tw_run("옮긴 문장이다.", "moveTo", 8), tw_change("moveTo", 7)),
+    tw_h("제10조(분쟁 해결)"), tw_p(tw_run("법원에서 해결한다.")),
+    # no xml:space="preserve": the spaces around the word are not text
+    tw_p(tw_run("문단 안 ") + '<w:ins w:id="9" w:author="kim" w:date="2026-12-01T00:00:00Z"><w:r><w:t> 삽입과 </w:t></w:r></w:ins>'
+         + tw_run("삭제", "del", 10) + tw_run(".")),
+    tw_p(tw_run("문단 표시만 지운 앞 "), tw_change("del", 11)), tw_p(tw_run("뒤 문단.")),
+    tw_p(tw_run("앞 글 ") + tw_run("덧붙인 글", "ins", 13), tw_change("ins", 12)),
+    tw_h("제11조(효력)"),
+]) + "<w:sectPr/></w:body></w:document>")
+
+TSTYLES = ('<?xml version="1.0" encoding="UTF-8"?><w:styles %s><w:style w:type="paragraph" w:default="1" w:styleId="Normal">'
+           '<w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/>'
+           '<w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style></w:styles>' % TW)
+
+
+def to_region(i, kind, inner=""):
+    return ('<text:changed-region xml:id="ct%d" text:id="ct%d"><text:%s><office:change-info><dc:creator>kim</dc:creator>'
+            '<dc:date>2026-12-01</dc:date></office:change-info>%s</text:%s></text:changed-region>' % (i, i, kind, inner, kind))
+
+
+TO_H = '<text:h text:style-name="Heading_20_1" text:outline-level="1">%s</text:h>'
+TO_P = '<text:p text:style-name="Standard">%s</text:p>'
+
+TCONTENT = ('<?xml version="1.0" encoding="UTF-8"?><office:document-content %s office:version="1.3"><office:body><office:text>'
+            '<text:tracked-changes text:track-changes="false">' % ONS + "".join([
+                to_region(1, "insertion"),
+                to_region(2, "deletion", TO_P % "을은 납품한 물품을 검사한다." + '<text:h text:style-name="Heading_20_1" text:outline-level="1"/>'),
+                to_region(3, "deletion", TO_P % "옮긴 문장이다." + '<text:p text:style-name="Standard"/>'),
+                to_region(4, "insertion"),
+                to_region(5, "insertion"),
+                to_region(6, "deletion", TO_P % "삭제"),
+                to_region(7, "deletion", '<text:p text:style-name="Standard"/><text:p text:style-name="Standard"/>'),
+                to_region(8, "insertion"),
+            ]) + "</text:tracked-changes>" + "".join([
+                TO_H % "제1조(목적)", TO_P % "갑은 원래 문장을 쓴다.",
+                TO_P % '<text:change-start text:change-id="ct1"/>을은 개편한 문장을 쓴다.',
+                TO_H % '<text:change-end text:change-id="ct1"/>제3조(계약 기간)', TO_P % "기간은 1년이다.",
+                TO_H % '<text:change text:change-id="ct2"/>제8조(비밀 유지)', TO_P % "비밀을 지킨다.",
+                TO_P % '<text:change text:change-id="ct3"/>중간 문장.',
+                TO_P % '<text:change-start text:change-id="ct4"/>옮긴 문장이다.',
+                TO_H % '<text:change-end text:change-id="ct4"/>제10조(분쟁 해결)', TO_P % "법원에서 해결한다.",
+                TO_P % ('문단 안 <text:change-start text:change-id="ct5"/>삽입과<text:change-end text:change-id="ct5"/>'
+                        '<text:change text:change-id="ct6"/>.'),
+                TO_P % '문단 표시만 지운 앞 <text:change text:change-id="ct7"/>뒤 문단.',
+                TO_P % '앞 글 <text:change-start text:change-id="ct8"/>덧붙인 글',
+                TO_H % '<text:change-end text:change-id="ct8"/>제11조(효력)',
+            ]) + "</office:text></office:body></office:document-content>")
+
+
+def tracked_expect(view):
+    """The same for both files. Rejected, a paragraph whose mark was inserted joins
+    the next one and the joined paragraph keeps the first one's look if text of it
+    stays (Writer's rule); restored deleted paragraphs are paragraphs again."""
+    h = lambda t: para(t, 1)
+    if view == "accept":
+        blocks = [h("제1조(목적)"), para("갑은 원래 문장을 쓴다."), para("을은 개편한 문장을 쓴다."), h("제3조(계약 기간)"),
+                  para("기간은 1년이다."), h("제8조(비밀 유지)"), para("비밀을 지킨다."), para("중간 문장."),
+                  para("옮긴 문장이다."), h("제10조(분쟁 해결)"), para("법원에서 해결한다."), para("문단 안 삽입과."),
+                  para("문단 표시만 지운 앞 뒤 문단."), para("앞 글 덧붙인 글"), h("제11조(효력)")]
+    elif view == "reject":
+        blocks = [h("제1조(목적)"), para("갑은 원래 문장을 쓴다."), h("제3조(계약 기간)"), para("기간은 1년이다."),
+                  para("을은 납품한 물품을 검사한다."), h("제8조(비밀 유지)"), para("비밀을 지킨다."), para("옮긴 문장이다."),
+                  para("중간 문장."), h("제10조(분쟁 해결)"), para("법원에서 해결한다."), para("문단 안 삭제."),
+                  para("문단 표시만 지운 앞 "), para("뒤 문단."), para("앞 글 제11조(효력)")]
+    else:
+        blocks = [h("제1조(목적)"), para("갑은 원래 문장을 쓴다."), para("을은 개편한 문장을 쓴다.", marks=[("inserted", 0, 14)]),
+                  h("제3조(계약 기간)"), para("기간은 1년이다."), para("을은 납품한 물품을 검사한다.", marks=[("deleted", 0, 16)]),
+                  h("제8조(비밀 유지)"), para("비밀을 지킨다."), para("옮긴 문장이다.", marks=[("deleted", 0, 8)]),
+                  para("중간 문장."), para("옮긴 문장이다.", marks=[("inserted", 0, 8)]), h("제10조(분쟁 해결)"),
+                  para("법원에서 해결한다."), para("문단 안 삽입과삭제.", marks=[("inserted", 5, 8), ("deleted", 8, 10)]),
+                  para("문단 표시만 지운 앞 "), para("뒤 문단."), para("앞 글 덧붙인 글", marks=[("inserted", 4, 9)]),
+                  h("제11조(효력)")]
+    return doc(blocks, rev=True)
+
+
+def write_tracked(out):
+    rels = ('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+            'Target="word/document.xml"/></Relationships>')
+    drels = ('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" '
+             'Target="styles.xml"/></Relationships>')
+    ct = ('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+          '<Default Extension="xml" ContentType="application/xml"/>'
+          '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+          '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>')
+    put(os.path.join(out, "hand-tracked.docx"), {"[Content_Types].xml": ct, "_rels/.rels": rels,
+                                                 "word/_rels/document.xml.rels": drels, "word/document.xml": TDOC,
+                                                 "word/styles.xml": TSTYLES})
+    manifest = ('<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">'
+                '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
+                '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>')
+    put(os.path.join(out, "hand-tracked.odt"), {"mimetype": "application/vnd.oasis.opendocument.text",
+                                                "content.xml": TCONTENT, "META-INF/manifest.xml": manifest})
+    for name in ("hand-tracked.docx", "hand-tracked.odt"):
+        for v in ("accept", "reject", "show"):
+            dump(os.path.join(out, "%s.%s.json" % (name, v)), tracked_expect(v))
+
+
 # --------------------------------------------------------------------------- common
 
 def put(d, files):
@@ -507,9 +654,11 @@ def dump(path, obj):
 
 
 def check(out):
-    """Pack the .docx and .odt fixtures and print LibreOffice's text export of each."""
+    """Pack the .docx and .odt fixtures and print LibreOffice's text export of each,
+    and LibreOffice's own accepted and rejected readings of the tracked-change pair
+    (paragraph outline level and text) next to the expectation."""
     tmp = tempfile.mkdtemp()
-    for name in ("hand-word.docx", "hand-open.odt"):
+    for name in ("hand-word.docx", "hand-open.odt", "hand-tracked.docx", "hand-tracked.odt"):
         src = os.path.join(out, name)
         pkg = os.path.join(tmp, name)
         with zipfile.ZipFile(pkg, "w", zipfile.ZIP_DEFLATED) as z:
@@ -525,6 +674,20 @@ def check(out):
         print("==> LibreOffice text of %s" % name)
         with open(os.path.join(tmp, name.rsplit(".", 1)[0] + ".txt"), encoding="utf-8-sig") as f:
             print(f.read())
+    pair = [os.path.join(tmp, n) for n in ("hand-tracked.docx", "hand-tracked.odt")]
+    jl = os.path.join(tmp, "uno.jsonl")
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lo_revisions.py"), jl] + pair,
+                   check=True, timeout=600)
+    with open(jl, encoding="utf-8") as f:
+        for line in f:
+            lo = json.loads(line)
+            want = [[b["style_level"], b["text"]] for b in tracked_expect(lo["reading"])["blocks"]]
+            got = [[b[1], b[3]] for b in lo["blocks"] if b[0] == "p"]
+            print("==> LibreOffice %s of %s: %s" % (lo["reading"], os.path.basename(lo["file"]),
+                                                   "as expected" if got == want else "differs"))
+            for g, w in zip(got, want):
+                if g != w:
+                    print("    LibreOffice %r, expected %r" % (g, w))
 
 
 def main():
@@ -533,6 +696,7 @@ def main():
     write_docx(out)
     write_hwpx(out)
     write_odt(out)
+    write_tracked(out)
     if "--check" in sys.argv:
         check(out)
 

@@ -24,6 +24,7 @@ ooxml = { version = "=0.1.0", path = "../ooxml" }
 zipkit = { version = "=0.1.0", path = "../zipkit" }
 hanenc = { version = "=0.1.0", path = "../hanenc" }
 kpii = { version = "=0.1.0", path = "../kpii" }
+kakaolog = { version = "=0.1.0", path = "../kakaolog" }
 
 [[bin]]
 name = "chatlog"

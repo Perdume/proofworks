@@ -19,6 +19,11 @@ For each random document model this script
        (lines compared after trimming, notes and headers left out as LibreOffice
        does, both sides of tracked changes kept as LibreOffice does).
 
+--uno N also opens the first N files of each kind in LibreOffice through UNO,
+runs Accept All and Reject All there (lo_revisions.py), and compares every body
+paragraph's text and outline level with doctext's accepted and rejected readings:
+LibreOffice's own reading of the changes, not the model's.
+
 --fixtures DIR copies the first K (--keep) documents, unpacked, with the
 expected JSON of each reading, as test fixtures (tests/data/lo-*).
 Exit 0 when every document matches.
@@ -127,11 +132,27 @@ def gen_list(rng, depth=0):
     return items
 
 
+def gen_para_change(rng):
+    """Tracked changes across a paragraph boundary, before a paragraph or heading:
+    ("insp", prefix, inserted, next): a paragraph whose end (and `inserted`) was inserted;
+    ("delp", text, next): a deleted whole paragraph; ("joinp", a, b): a deleted paragraph mark."""
+    nxt = ("h", rng.randint(1, 3), [("t", words(rng, 1, 5))]) if rng.random() < 0.4 else ("p", [("t", words(rng))])
+    kind = rng.random()
+    if kind < 0.4:
+        return ("insp", words(rng, 1, 3) + " " if rng.random() < 0.3 else "", words(rng, 1, 6), nxt)
+    if kind < 0.75:
+        return ("delp", words(rng, 1, 6), nxt)
+    return ("joinp", words(rng, 1, 5) + " ", words(rng, 1, 5))
+
+
 def gen_doc(rng):
     doc = {"outline": rng.random() < 0.6, "lists": [], "blocks": [],
            "header": words(rng) if rng.random() < 0.5 else None,
            "footer": words(rng) if rng.random() < 0.4 else None}
     for _ in range(rng.randint(3, 14)):
+        if rng.random() < 0.15:
+            doc["blocks"].append(gen_para_change(rng))
+            continue
         r = rng.random()
         if r < 0.15:
             doc["blocks"].append(("h", rng.randint(1, 3), [("t", words(rng, 1, 5))]))
@@ -203,7 +224,7 @@ class Fodt:
                            % (cid, escape(s[1]), cid))
             elif k == "del":
                 cid = "ct%d" % len(self.changes)
-                self.changes.append((cid, "deletion", s[1]))
+                self.changes.append((cid, "deletion", "<text:p>%s</text:p>" % escape(s[1])))
                 out.append('<text:change text:change-id="%s"/>' % cid)
         return "".join(out)
 
@@ -234,16 +255,36 @@ class Fodt:
         out.append("</table:table>")
         return "".join(out)
 
+    def para_xml(self, b, lead=""):
+        """A paragraph or heading block, `lead` (change marks) first in it."""
+        if b[0] == "h":
+            return ('<text:h text:style-name="Heading_20_%d" text:outline-level="%d">%s%s</text:h>'
+                    % (b[1], b[1], lead, self.seg_xml(b[2])))
+        return "<text:p>%s%s</text:p>" % (lead, self.seg_xml(b[1]))
+
+    def change_id(self, kind, inner=""):
+        cid = "ct%d" % len(self.changes)
+        self.changes.append((cid, kind, inner))
+        return cid
+
     def render(self):
         d = self.doc
         body = []
         ti = 0
         for b in d["blocks"]:
-            if b[0] == "h":
-                body.append('<text:h text:style-name="Heading_20_%d" text:outline-level="%d">%s</text:h>'
-                            % (b[1], b[1], self.seg_xml(b[2])))
-            elif b[0] == "p":
-                body.append("<text:p>%s</text:p>" % self.seg_xml(b[1]))
+            if b[0] in ("h", "p"):
+                body.append(self.para_xml(b))
+            elif b[0] == "insp":
+                cid = self.change_id("insertion")
+                body.append('<text:p>%s<text:change-start text:change-id="%s"/>%s</text:p>' % (escape(b[1]), cid, escape(b[2])))
+                body.append(self.para_xml(b[3], '<text:change-end text:change-id="%s"/>' % cid))
+            elif b[0] == "delp":
+                last = '<text:h text:outline-level="%d"/>' % b[2][1] if b[2][0] == "h" else "<text:p/>"
+                cid = self.change_id("deletion", "<text:p>%s</text:p>%s" % (escape(b[1]), last))
+                body.append(self.para_xml(b[2], '<text:change text:change-id="%s"/>' % cid))
+            elif b[0] == "joinp":
+                cid = self.change_id("deletion", "<text:p/><text:p/>")
+                body.append('<text:p>%s<text:change text:change-id="%s"/>%s</text:p>' % (escape(b[1]), cid, escape(b[2])))
             elif b[0] == "list":
                 body.append(self.list_xml(b[2], b[1]))
             elif b[0] == "table":
@@ -280,7 +321,7 @@ class Fodt:
             regions = []
             for cid, kind, text in self.changes:
                 info = "<office:change-info><dc:creator>oracle</dc:creator><dc:date>2026-01-01T00:00:00</dc:date></office:change-info>"
-                inner = "<text:p>%s</text:p>" % escape(text) if kind == "deletion" else ""
+                inner = text if kind == "deletion" else ""
                 regions.append('<text:changed-region text:id="%s"><text:%s>%s%s</text:%s></text:changed-region>'
                                % (cid, kind, info, inner, kind))
             tracked = "<text:tracked-changes>%s</text:tracked-changes>" % "".join(regions)
@@ -392,7 +433,10 @@ class Expect:
         if d["footer"]:
             out.append({"type": "note", "kind": "footer", "label": "", "blocks": [self.para(d["footer"])]})
         outline = [0, 0, 0]
-        for b in d["blocks"]:
+
+        def simple(b, prefix=""):
+            """A paragraph or heading, `prefix` (text joined from before) first."""
+            pending = []
             if b[0] == "h":
                 lvl = b[1]
                 for j in range(lvl - 1):
@@ -404,13 +448,48 @@ class Expect:
                 if d["outline"]:
                     shown = [outline[j] if outline[j] else 1 for j in range(3)]
                     label = {1: "%d." % shown[0], 2: "%d.%d." % (shown[0], shown[1]), 3: GANADA[shown[2] - 1] + ")"}[lvl]
-                text, marks = self.para_text(b[2], [])
-                out.append(self.para(text, marks, lvl, 0, label))
-            elif b[0] == "p":
-                pending = []
+                text, marks = self.para_text(b[2], pending)
+                lvl_label = (lvl, label)
+            else:
                 text, marks = self.para_text(b[1], pending)
-                out.append(self.para(text, marks))
-                out.extend(pending)
+                lvl_label = (0, "")
+            shift = u16(prefix)
+            marks = [dict(m, start=m["start"] + shift, end=m["end"] + shift) for m in marks]
+            out.append(self.para(prefix + text, marks, lvl_label[0], 0, lvl_label[1]))
+            out.extend(pending)
+            return out[-1 - len(pending)]
+
+        for b in d["blocks"]:
+            if b[0] in ("h", "p"):
+                simple(b)
+            elif b[0] == "insp":
+                self.has_rev = True
+                _, prefix, ins, nxt = b
+                if self.view == "reject":
+                    # the rest of the paragraph joins the next one; as in Writer, the
+                    # joined paragraph keeps the first one's look when text of it stays
+                    simple(nxt if not prefix else ("p", nxt[2] if nxt[0] == "h" else nxt[1]), prefix)
+                else:
+                    marks = [{"kind": "inserted", "start": u16(prefix), "end": u16(prefix + ins)}] if self.view == "show" else []
+                    out.append(self.para(prefix + ins, marks))
+                    simple(nxt)
+            elif b[0] == "delp":
+                self.has_rev = True
+                _, text, nxt = b
+                if self.view != "accept":
+                    # LibreOffice restores a paragraph deleted before a heading with the
+                    # heading's look: it loads the source that way and saves it so
+                    restored = simple(("h", nxt[1], [("t", text)]) if nxt[0] == "h" else ("p", [("t", text)]))
+                    if self.view == "show":
+                        restored["marks"] = [{"kind": "deleted", "start": 0, "end": u16(text)}]
+                simple(nxt)
+            elif b[0] == "joinp":
+                self.has_rev = True
+                if self.view == "accept":
+                    out.append(self.para(b[1] + b[2]))
+                else:
+                    out.append(self.para(b[1]))
+                    out.append(self.para(b[2]))
             elif b[0] == "list":
                 style = next(s for s in d["lists"] if s["name"] == b[1])
                 self.list_items(out, style, b[2], 0, [0, 0, 0])
@@ -480,6 +559,17 @@ def norm_bullets(blocks):
     return blocks
 
 
+def docx_bullets(blocks):
+    """Bullets as Word draws them from LibreOffice's .docx: LibreOffice saves an en
+    dash bullet as Symbol-font code point F02D, which Symbol draws as a minus sign."""
+    for b in blocks:
+        if b["type"] == "para" and b["list_label"] == "\u2013":
+            b["list_label"] = "\u2212"
+        elif b["type"] == "note":
+            docx_bullets(b["blocks"])
+    return blocks
+
+
 # --------------------------------------------------------------------------- run
 
 def soffice(fmt, outdir, files):
@@ -529,6 +619,7 @@ def main():
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--fixtures")
     ap.add_argument("--keep", type=int, default=6)
+    ap.add_argument("--uno", type=int, default=0)
     a = ap.parse_args()
     seed = a.seed if a.seed is not None else random.randrange(1 << 30)
     print("doctext oracle: %d documents, seed %d" % (a.n, seed))
@@ -596,6 +687,24 @@ def main():
                 fails += 1
                 if fails <= 12:
                     print("FAIL d%04d.%s LibreOffice text: %s" % (i, ext, first_diff(norm_lines(mine), norm_lines(lo))))
+    uno_checked = 0
+    if a.uno:
+        files = [os.path.join(work, "pkg", "d%04d.%s" % (i, ext)) for i in range(min(a.uno, a.n)) for ext in ("docx", "odt")]
+        jl = os.path.join(work, "uno.jsonl")
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lo_revisions.py"), jl]
+                       + files, check=True, timeout=7200)
+        with open(jl, encoding="utf-8") as f:
+            for line in f:
+                lo = json.loads(line)
+                name = os.path.basename(lo["file"])
+                got = results[lo["reading"]].get(os.path.join(work, "unpacked", name))
+                mine = [[b["style_level"], b["text"]] for b in (got or {}).get("blocks", []) if b["type"] == "para"]
+                theirs = [[b[1], b[3]] for b in lo["blocks"] if b[0] == "p"]
+                uno_checked += 1
+                if mine != theirs:
+                    fails += 1
+                    if fails <= 12:
+                        print("FAIL %s %s against LibreOffice's own reading: %s" % (name, lo["reading"], first_diff(mine, theirs)))
     if a.fixtures:
         for i in range(min(a.keep, a.n)):
             for ext in ("docx", "odt"):
@@ -610,11 +719,15 @@ def main():
                         os.makedirs(os.path.dirname(os.path.join(dest, rel)), exist_ok=True)
                         shutil.copy(os.path.join(root, f), os.path.join(dest, rel))
                 for view in ("accept", "reject", "show"):
+                    want = Expect(docs[i], view).json()
+                    if ext == "docx":
+                        docx_bullets(want["blocks"])
                     with open(os.path.join(a.fixtures, "lo-%02d.%s.%s.json" % (i, ext, view)), "w", encoding="utf-8") as f:
-                        json.dump(Expect(docs[i], view).json(), f, ensure_ascii=False, sort_keys=True)
+                        json.dump(want, f, ensure_ascii=False, sort_keys=True)
                         f.write("\n")
-    print("doctext oracle: %d extractions against the source model, %d against LibreOffice text, %d failed (seed %d)"
-          % (checked, lo_checked, fails, seed))
+    uno = ", %d against LibreOffice's accept/reject" % uno_checked if a.uno else ""
+    print("doctext oracle: %d extractions against the source model, %d against LibreOffice text%s, %d failed (seed %d)"
+          % (checked, lo_checked, uno, fails, seed))
     sys.exit(1 if fails else 0)
 
 

@@ -113,6 +113,9 @@ fn block(b: &Block) -> hwpxwrite::Block {
         },
         Block::Rule => H::Rule,
         Block::PageBreak => H::PageBreak,
+        // aidoc's readers make neither; hwpxwrite has no counterpart yet
+        Block::Aligned { content, .. } => H::Paragraph(inlines(content)),
+        Block::Image(im) => H::Paragraph(alloc::vec![hwpxwrite::Inline::text(&im.alt)]),
     }
 }
 

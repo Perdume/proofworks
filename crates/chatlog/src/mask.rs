@@ -4,7 +4,10 @@
 //! text, system lines, room name, file name) with `[이름_N]`, numbered in the
 //! order the people first appear in the chat. A three-syllable Korean name
 //! also hides its two-syllable given name (`김민수` → `민수야` becomes
-//! `[이름_1]야`), unless that text is part of a name that stays visible.
+//! `[이름_1]야`), unless that text is part of a name that stays visible; a
+//! name with a trailing tag also hides the name before it (`서준 (총무)`:
+//! `서준`); a name in Latin letters of several words also hides each word (`Mina Park`:
+//! `Mina`, `Park`), and Latin names match whole words only (`Jun`, not `June`).
 //! Phone numbers, resident numbers, e-mail addresses, card and account
 //! numbers and names that `kpii` finds by context are display-limited
 //! (`010-****-5678`, `홍*동`).
@@ -40,6 +43,28 @@ pub struct Masker {
     pub hidden: Vec<(String, String)>,
 }
 
+/// The name without a trailing tag: `서준 (총무)` → `서준`, `민지[3반]` → `민지`
+/// (the name itself when there is no tag).
+pub fn base_name(p: &str) -> &str {
+    let t = p.trim_end();
+    for (open, close) in [('(', ')'), ('[', ']'), ('（', '）')] {
+        if t.ends_with(close) {
+            if let Some(i) = t.rfind(open) {
+                let b = t[..i].trim_end();
+                if !b.is_empty() {
+                    return b;
+                }
+            }
+        }
+    }
+    p
+}
+
+/// `Mina`, `O'Neil`: a capitalized word of two or more Latin letters.
+fn latin_name_part(w: &str) -> bool {
+    w.len() >= 2 && w.starts_with(|c: char| c.is_ascii_uppercase()) && w.chars().all(|c| c.is_ascii_alphabetic() || c == '\'' || c == '-')
+}
+
 fn hangul_syllable(c: char) -> bool {
     ('\u{AC00}'..='\u{D7A3}').contains(&c)
 }
@@ -57,12 +82,23 @@ impl Masker {
             let token = format!("[이름_{}]", i + 1);
             senders.insert((*p).clone(), token.clone());
             hidden.push(((*p).clone(), token.clone()));
-            if p.chars().count() >= 2 {
-                needles.push(((*p).clone(), Some(token.clone())));
-            }
-            let cs: Vec<char> = p.chars().collect();
-            if o.given && cs.len() == 3 && cs.iter().all(|&c| hangul_syllable(c)) {
-                needles.push((cs[1..].iter().collect(), Some(token.clone())));
+            for form in [p.as_str(), base_name(p)] {
+                if form.chars().count() < 2 {
+                    continue;
+                }
+                needles.push((form.to_string(), Some(token.clone())));
+                let cs: Vec<char> = form.chars().collect();
+                if o.given && cs.len() == 3 && cs.iter().all(|&c| hangul_syllable(c)) {
+                    needles.push((cs[1..].iter().collect(), Some(token.clone())));
+                }
+                // `Mina Park`: also `Mina` and `Park` as whole words (either can
+                // be the one people are called by)
+                let parts: Vec<&str> = form.split(' ').collect();
+                if o.given && parts.len() > 1 && parts.iter().all(|w| latin_name_part(w)) {
+                    for w in parts {
+                        needles.push((w.to_string(), Some(token.clone())));
+                    }
+                }
             }
         }
         if !needles.is_empty() {
@@ -125,7 +161,14 @@ impl Masker {
         while i < s.len() {
             let c = s[i..].chars().next().unwrap_or('\0');
             if let Some(v) = self.by_first.get(&c) {
-                if let Some((n, r)) = v.iter().find(|(n, _)| s[i..].starts_with(n.as_str())) {
+                // a name in Latin letters matches whole words only (`Jun`, not `June`)
+                let whole = |n: &str| {
+                    let (first, last) = (n.as_bytes()[0], n.as_bytes()[n.len() - 1]);
+                    let end = i + n.len();
+                    (!first.is_ascii_alphanumeric() || i == 0 || !b[i - 1].is_ascii_alphanumeric())
+                        && (!last.is_ascii_alphanumeric() || end >= b.len() || !b[end].is_ascii_alphanumeric())
+                };
+                if let Some((n, r)) = v.iter().find(|(n, _)| s[i..].starts_with(n.as_str()) && whole(n)) {
                     out.push_str(r.as_deref().unwrap_or(n));
                     i += n.len();
                     continue;
@@ -181,6 +224,32 @@ mod tests {
         // a one-letter name is hidden as a sender only
         assert_eq!(m.text("abc"), "abc");
         assert!(Masker::new(&MaskOptions::default(), &all).is_noop());
+    }
+
+    #[test]
+    fn latin_names_match_whole_words() {
+        let all = people(&["Mina Park", "Jun", "Sora Lee"]);
+        let o = MaskOptions { people: people(&["Mina Park", "Jun"]), given: true, pii: false };
+        let m = Masker::new(&o, &all);
+        assert_eq!(m.sender("Mina Park"), "[이름_1]");
+        assert_eq!(
+            m.text("Mina Park said June is fine, ask Jun. Mina? Park님, Minami, Sora Lee stays"),
+            "[이름_1] said June is fine, ask [이름_2]. [이름_1]? [이름_1]님, Minami, Sora Lee stays"
+        );
+        let o = MaskOptions { people: people(&["Mina Park"]), given: false, pii: false };
+        assert_eq!(Masker::new(&o, &all).text("Mina Park, Mina"), "[이름_1], Mina");
+    }
+
+    #[test]
+    fn tagged_names() {
+        assert_eq!(base_name("서준 (총무)"), "서준");
+        assert_eq!(base_name("박[총무]"), "박");
+        assert_eq!(base_name("(총무)"), "(총무)");
+        assert_eq!(base_name("이: 서연"), "이: 서연");
+        let all = people(&["서준 (총무)", "한별", "강지우[3반]"]);
+        let o = MaskOptions { people: people(&["서준 (총무)", "강지우[3반]"]), given: true, pii: false };
+        let m = Masker::new(&o, &all);
+        assert_eq!(m.text("월: 한별, 화: 서준, 수: 지우야 강지우"), "월: 한별, 화: [이름_1], 수: [이름_2]야 [이름_2]");
     }
 
     #[test]

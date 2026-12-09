@@ -20,3 +20,12 @@ diff <(strip "$cert") <(strip "$here/certs/Q6_L4_T_W.cert") > /dev/null \
 grep -q "base_cnf_sha256 $(grep -o 'base_cnf_sha256 [0-9a-f]*' "$here/certs/Q6_L4_T_W.cert" | cut -d' ' -f2)" "$cert" \
   || { echo "cert: base CNF hash differs"; exit 1; }
 echo "cert: q=6 length-4 T+W impossibility re-derived: $(grep -c 'VERIFIED' "$cert") cubes refuted, DRAT proofs checked by drat-trim, hashes equal"
+# q = 6, length 3, all five classes: one instance, refuted directly
+python3 "$here/sym_cnf.py" 6 3 T,W,JT,JW none "$tmp/l3.cnf" > /dev/null
+want=$(awk '$1 == "q6_L3_all" {print $3}' "$here/certs/Q6_L3_all.cert")
+[ "$(sha256sum "$tmp/l3.cnf" | cut -c1-16)" = "$want" ] || { echo "cert: q6_L3_all CNF hash differs"; exit 1; }
+set +e; "$K" -q --no-binary "$tmp/l3.cnf" "$tmp/l3.drat" > /dev/null; rc=$?; set -e
+[ $rc = 20 ] || { echo "cert: q6_L3_all not refuted (kissat rc=$rc)"; exit 1; }
+v=$("$D" "$tmp/l3.cnf" "$tmp/l3.drat" || true)
+grep -aq 's VERIFIED' <<< "$v" || { echo "cert: q6_L3_all DRAT proof not verified"; exit 1; }
+echo "cert: q=6 length-3 all-five-classes impossibility re-derived (DRAT checked by drat-trim, CNF hash equal)"

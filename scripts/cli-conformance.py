@@ -138,6 +138,7 @@ def check(binary, crate, version, crate_dir, bindir):
 # likely to break a hand-written JSON writer. {f:TEXT} is a temporary file
 # holding TEXT; {r:PATH} a file of this repository.
 NASTY = 'a"b\\c\x01\x1f\x7f\t\u00e9\u2028z'
+PRINTABLE = 'a"b\\c \u00e9\u2028z'
 JSON_CASES = [
     ("proofkit", ["check", "url", "--json", "http://" + NASTY + "@x/"]),
     ("proofkit", ["check", "int", "--json", "010", NASTY]),
@@ -179,6 +180,9 @@ JSON_CASES = [
     ("textmeasure", ["--json", NASTY, "a\u200d\U0001F600"]), ("textmeasure", ["--json", "--unit", "js", "--max", "3", NASTY]),
     ("textmeasure", ["scan", "--json", NASTY + "\u200b\U000E0041", "ok"]), ("textmeasure", ["graphemes", "--json", NASTY]),
     ("textmeasure", ["fit", "--json", "--unit", "width", "--max", "2", NASTY, "a"]),
+    ("textmeasure", ["platforms", "--json", NASTY, "a\uFFFE\U0001F600 https://x.co"]),
+    ("textmeasure", ["--json", "--unit", "x", NASTY]), ("textmeasure", ["--json", "--unit", "euc_kr", "--max", "9", NASTY]),
+    ("textmeasure", ["fit", "--json", "--unit", "mysql_utf8mb3", "--max", "4", NASTY]),
     ("unorm", ["compare", "--json", NASTY, "a"]), ("unorm", ["explain", "-f", "nfd", "--json", NASTY + "\u00e9"]),
     ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
     ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
@@ -244,6 +248,11 @@ JSON_CASES = [
     ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}", "{f:" + NASTY + "}", "--json"]),
     ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
     ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
+    # Rosters and titles refuse control characters (exit 2), so these carry the rest.
+    ("drawproof", ["roster", "--json", "{f:김민준\n" + PRINTABLE + "\n김민준\n}"]),
+    ("drawproof", ["verify", "--json", "{f:" + NASTY + "}"]),
+    ("drawproof", ["announce", "--json", "--title", PRINTABLE, "--roster", "{f:a\nb\n}",
+                   "--secret", "00112233445566778899aabbccddeeff", "--order"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
     ("pdfpages", ["info", "--json", "{r:crates/pdfpages/tests/data/bad-offsets.pdf}"]),
     ("pdfpages", ["info", "--json", "{f:" + NASTY + "}"]),
@@ -253,6 +262,9 @@ JSON_CASES = [
     ("kakaolog", ["--json", "{r:crates/kakaolog/tests/data/android-ko-pasted.txt}"]),
     ("kakaolog", ["--json", "{f:[" + NASTY + "] [오후 3:04] " + NASTY + "\n[x] [오후 3:05] " + NASTY + "\n}"]),
     ("kakaolog", ["--json", "{f:" + NASTY + "}"]),
+    ("chatlog", ["--json", "{r:apps/chatlog/tests/fixtures/pc-ko.txt}"]),
+    ("chatlog", ["--json", "--hide", NASTY, "--find", NASTY, "{f:[" + NASTY + "] [오후 3:04] " + NASTY + "\n[x] [오후 3:05] " + NASTY + "\n}"]),
+    ("chatlog", ["--json", "{f:" + NASTY + "}"]),
     ("doctext", ["--json", "--revisions", "show", "{r:crates/doctext/tests/data/hand-word.docx}",
                  "{r:crates/doctext/tests/data/old-word.doc}"]),
     ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),
@@ -263,6 +275,10 @@ JSON_CASES = [
     ("checkdigit", ["gen", "-s", "iban", "--json", "GBWEST12345698765432", NASTY]),
     ("checkdigit", ["profile", "-s", "luhn", "-n", "4..5", "--json"]),
     ("checkdigit", ["code", "--json", "{r:research/checkdigit/codes/q10_L3_all.txt}"]),
+    ("httpcache", ["--json", "--compare", "-R", "Cache-Control: max-age=60, " + NASTY, "-R", "Set-Cookie: " + NASTY, "--after", "90"]),
+    ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
+    ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
+                                                               "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

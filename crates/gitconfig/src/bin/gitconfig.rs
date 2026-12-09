@@ -290,9 +290,8 @@ impl<W: Write> Report<W> {
 /// How much a finding doctor makes itself matters, by its kind.
 fn doctor_severity(kind: &str) -> lint::Severity {
     match kind {
-        "ShadowedAlias" | "ShadowedInsteadOf" | "WrongScope" | "PlatformMismatch" => {
-            lint::Severity::Silent
-        }
+        "ShadowedAlias" | "ShadowedInsteadOf" | "WrongScope" | "PlatformMismatch"
+        | "ShadowedIdent" | "EmptyEmail" => lint::Severity::Silent,
         "MissingInclude" => lint::Severity::Portability,
         // MissingCommand, MissingHelper, MissingPath, NoSigningKey,
         // UnknownTool, and git refusing the file.
@@ -1300,6 +1299,23 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                     ),
                 };
             }
+            if let Some(e) = at_line()
+                .find(|e| matches!(e.key(), b"user.name" | b"author.name" | b"committer.name"))
+            {
+                let v = e.value().unwrap_or_default();
+                return if v.is_empty() {
+                    "git commit dies (\"empty ident name (for <...>) not allowed\"): an empty \
+                     user.name does not fall back to anything; set a name or remove the line"
+                        .to_string()
+                } else {
+                    format!(
+                        "git commit dies (\"name consists only of disallowed characters: {}\"): \
+                         git drops whitespace, quotes, <, > and , : ; around a name, and nothing \
+                         is left",
+                        String::from_utf8_lossy(v)
+                    )
+                };
+            }
             if let Some(e) = at_line().find(|e| e.key() == b"init.defaultbranch") {
                 let v = String::from_utf8_lossy(e.value().unwrap_or_default());
                 return format!(
@@ -1490,6 +1506,46 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::IdentValue => match at_line().find(|e| {
+            matches!(e.section(), b"user" | b"author" | b"committer")
+                && matches!(e.name(), b"name" | b"email")
+        }) {
+            Some(e) => {
+                let v = e.value().unwrap_or_default();
+                let w = gitconfig::ident::written(v);
+                let what = if e.name() == b"email" {
+                    "address"
+                } else {
+                    "name"
+                };
+                if w.is_empty() {
+                    let who = match e.section() {
+                        b"author" => "author ",
+                        b"committer" => "committer ",
+                        _ => "",
+                    };
+                    let why = if v.is_empty() {
+                        format!(
+                            "git takes an empty {} as set and looks no further",
+                            String::from_utf8_lossy(e.key())
+                        )
+                    } else {
+                        "git drops '<', '>', quotes and , : ; around an email, and nothing is \
+                         left"
+                            .to_string()
+                    };
+                    format!("every commit gets an empty {who}email (<>): {why}; set the address")
+                } else {
+                    format!(
+                        "git writes '{}' on every commit: it drops '<', '>' and newlines; set \
+                         {} to the {what} alone",
+                        String::from_utf8_lossy(&w),
+                        String::from_utf8_lossy(e.key())
+                    )
+                }
+            }
+            None => summary.to_string(),
+        },
         // Never the secret itself: the header's name at most.
         lint::Hazard::PlaintextSecret => match at_line().find(|e| e.value().is_some()) {
             Some(e) if e.name() == b"extraheader" => {
@@ -2162,6 +2218,173 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 loc.entry.span().start,
                 format!("PlatformMismatch: {name} = {foreign}, but {why}: {effect}"),
             ));
+        }
+    }
+    // Who commits: author.* and committer.* win over user.* from any file,
+    // and what is missing when only one of them is set
+    // (research/gitconfig/identity). lint reports the values themselves.
+    {
+        use gitconfig::ident::{Death, IdentEnv, Identity, Role};
+        let locs: Vec<include::Located<'_>> = loaded.entries().collect();
+        let mut id = Identity::default();
+        let mut last: std::collections::BTreeMap<&[u8], usize> = std::collections::BTreeMap::new();
+        for (i, loc) in locs.iter().enumerate() {
+            if id.set(loc.entry.key(), loc.entry.value()) {
+                last.insert(loc.entry.key(), i);
+            }
+        }
+        let var = |k: &str| std::env::var_os(k).map(|v| v.into_encoded_bytes());
+        let (an, ae, cn, ce) = (
+            var("GIT_AUTHOR_NAME"),
+            var("GIT_AUTHOR_EMAIL"),
+            var("GIT_COMMITTER_NAME"),
+            var("GIT_COMMITTER_EMAIL"),
+        );
+        let email = var("EMAIL");
+        let env = IdentEnv {
+            author_name: an.as_deref(),
+            author_email: ae.as_deref(),
+            committer_name: cn.as_deref(),
+            committer_email: ce.as_deref(),
+            email: email.as_deref(),
+        };
+        let shown = |i: usize| String::from_utf8_lossy(locs[i].entry.value().unwrap_or_default());
+        let mut note = |i: usize, text: String| {
+            path_notes.push((locs[i].path.to_vec(), locs[i].entry.span().start, text));
+        };
+        // author.email in ~/.gitconfig beats user.email in the repository.
+        for (own, user, envvar, role) in [
+            ("author.name", "user.name", "GIT_AUTHOR_NAME", "author"),
+            ("author.email", "user.email", "GIT_AUTHOR_EMAIL", "author"),
+            (
+                "committer.name",
+                "user.name",
+                "GIT_COMMITTER_NAME",
+                "committer",
+            ),
+            (
+                "committer.email",
+                "user.email",
+                "GIT_COMMITTER_EMAIL",
+                "committer",
+            ),
+        ] {
+            let (Some(&o), Some(&u)) = (last.get(own.as_bytes()), last.get(user.as_bytes())) else {
+                continue;
+            };
+            if var(envvar).is_some()
+                || locs[o].entry.value().is_none_or(<[u8]>::is_empty)
+                || o > u
+                || locs[o].path == locs[u].path
+            {
+                continue;
+            }
+            note(
+                o,
+                format!(
+                    "ShadowedIdent: {own} = {} wins over {user} = {} in {}, though git reads that \
+                     file later: commits here get {} as {role} {field}; remove {own} or set it \
+                     there too",
+                    shown(o),
+                    shown(u),
+                    String::from_utf8_lossy(locs[u].path),
+                    String::from_utf8_lossy(&gitconfig::ident::written(
+                        locs[o].entry.value().unwrap_or_default()
+                    )),
+                    field = &own[own.find('.').unwrap_or(0) + 1..],
+                ),
+            );
+        }
+        // Only author.* (or committer.*) and no user.*: the other one is
+        // empty. An empty user.* is lint's.
+        let gap = |field: &str, role: Role| -> Option<(usize, &'static str)> {
+            let (mine, other, envvar) = match (field, role) {
+                ("name", Role::Author) => ("author.name", "committer.name", "GIT_AUTHOR_NAME"),
+                ("name", Role::Committer) => {
+                    ("committer.name", "author.name", "GIT_COMMITTER_NAME")
+                }
+                (_, Role::Author) => ("author.email", "committer.email", "GIT_AUTHOR_EMAIL"),
+                (_, Role::Committer) => ("committer.email", "author.email", "GIT_COMMITTER_EMAIL"),
+            };
+            let user: &[u8] = if field == "name" {
+                b"user.name"
+            } else {
+                b"user.email"
+            };
+            if last.contains_key(user) || var(envvar).is_some() {
+                return None;
+            }
+            let set = |k: &str| {
+                last.get(k.as_bytes())
+                    .copied()
+                    .filter(|&i| locs[i].entry.value().is_some_and(|v| !v.is_empty()))
+            };
+            if set(mine).is_some() {
+                return None;
+            }
+            set(other).map(|i| {
+                (
+                    i,
+                    if role == Role::Author {
+                        "author"
+                    } else {
+                        "committer"
+                    },
+                )
+            })
+        };
+        let gap_text = |i: usize, field: &str, role: &str| {
+            format!(
+                "{} without user.{field}: git takes the {role}'s {field} from {role}.{field} or \
+                 user.{field} only",
+                String::from_utf8_lossy(locs[i].entry.key()),
+            )
+        };
+        match id.commit(&env) {
+            Err(d @ (Death::NoEmail | Death::NoName)) => {
+                let in_repo = roots.iter().any(|(s, _)| *s == include::Scope::Local);
+                if let (true, Some(&i)) = (in_repo, last.get(b"user.useconfigonly".as_slice())) {
+                    let field = if d == Death::NoEmail { "email" } else { "name" };
+                    note(
+                        i,
+                        format!(
+                            "IdentDies: user.useConfigOnly is set and no file sets user.{field} \
+                             for this repository: git commit dies (\"{}\"); set it here (git \
+                             config user.{field} ...)",
+                            d.message()
+                        ),
+                    );
+                }
+            }
+            Err(d @ Death::EmptyName { .. }) => {
+                for role in [Role::Author, Role::Committer] {
+                    if let Some((i, who)) = gap("name", role) {
+                        let why = gap_text(i, "name", who);
+                        note(
+                            i,
+                            format!("IdentDies: {why}: git commit dies (\"{}\")", d.message()),
+                        );
+                        break;
+                    }
+                }
+            }
+            Err(Death::OnlyCrud { .. }) => {}
+            Ok((author, committer)) => {
+                for (role, person) in [(Role::Author, author), (Role::Committer, committer)] {
+                    if person.email.as_deref() != Some(b"".as_slice()) {
+                        continue;
+                    }
+                    if let Some((i, who)) = gap("email", role) {
+                        let why = gap_text(i, "email", who);
+                        note(
+                            i,
+                            format!(
+                                "EmptyEmail: {why}: every commit gets an empty {who} email (<>)"
+                            ),
+                        );
+                    }
+                }
+            }
         }
     }
     // insteadOf rules that a rule in another file shadows (lint reports

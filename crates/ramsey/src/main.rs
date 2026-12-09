@@ -13,7 +13,14 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
+ramsey - small Ramsey numbers: (S,T)-graph checks, one-vertex extension, canonical
+labelling, symmetric Ramsey CNF and a streaming DRAT proof checker
+
+usage:
 ramsey check S T FILE.g6...            every graph is an (S,T)-graph (no K_S, no independent T-set)
 ramsey extend S T FILE.g6 [--certify] [--complements]
                                        count one-vertex extensions of each graph; with --certify,
@@ -40,9 +47,15 @@ ramsey sym-check N S T P K PROOF [--degree LO HI] [--sb|--sb2]
                                        rebuild that formula and check a DRAT proof of it
                                        (PROOF may be - for stdin; text or binary DRAT)
 ramsey drat FORMULA.cnf PROOF          check a DRAT proof of a DIMACS formula
+ramsey -h | --help                     this text
+ramsey -V | --version                  the version
+
+exit status: 0 the check passed (or the command finished), 1 a graph failed the check or
+a proof was rejected, 2 usage or input error
 ";
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         eprint!("{USAGE}");
