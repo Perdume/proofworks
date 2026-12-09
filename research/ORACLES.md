@@ -1,6 +1,6 @@
 # Oracle drift
 
-32 crates claim "0 mismatches against the reference implementation". Each such
+34 crates claim "0 mismatches against the reference implementation". Each such
 claim rests on a corpus that a reference implementation (the *oracle*) produced
 and that the crate's tests compare against. `make oracle-drift.<crate>` (also
 the last step of `make verify-full.<crate>`) re-runs that oracle and checks
@@ -8,7 +8,7 @@ the committed corpus is exactly what it produces today.
 
 ```
 make oracle-drift.base32      # one crate
-make oracle-drift             # all 32 (about 20 s with warm caches)
+make oracle-drift             # all 34 (about 20 s with warm caches)
 scripts/oracle-drift.sh --list
 ```
 
@@ -86,6 +86,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | purl | Go packageurl-go v0.1.7 | `tests/corpus.rs` |
 | qprint | CPython `binascii` | `tests/corpus.rs` |
 | qsguard | Go `ParseQuery`, Python `parse_qs`, Node `querystring` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs` |
+| robotsguard | google/robotstxt@22b355f (abseil 20260107.1) + CPython `urllib.robotparser` 3.12.13, 3.13 pin, 3.13.13, 3.14.4, 3.14.6 | `tests/data/oracle.txt`, `src/pytables.rs` |
 | semverreq | npm semver 7.8.6 | `tests/corpus.rs`, `tests/data/desugar.tsv` |
 | sfield | RFC 8941 suite, httpwg/structured-field-tests@d263143 | 11 suite files, `tests/corpus.rs` |
 | shlex | CPython `shlex` | `tests/corpus.rs` |

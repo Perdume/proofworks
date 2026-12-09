@@ -1259,6 +1259,25 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                     None => base.to_string(),
                 };
             }
+            if let Some(e) = at_line().find(|e| {
+                e.section() == b"http"
+                    && matches!(e.name(), b"sslbackend" | b"sslcainfo" | b"sslcert")
+            }) {
+                let v = String::from_utf8_lossy(e.value().unwrap_or_default());
+                return match lint::path_key(e.key()) {
+                    Some(k) => format!("an empty {} names no file: {}", http_key(e, k.name), k.effect),
+                    None if v.is_empty() => "an empty http.sslBackend names no TLS library: every \
+                         http and https fetch, pull, push and clone dies (\"Unsupported SSL backend \
+                         ''\")"
+                        .to_string(),
+                    None => format!(
+                        "no libcurl has a TLS library called '{v}': every http and https fetch, \
+                         pull, push and clone dies (\"Unsupported SSL backend '{v}'\"); libcurl \
+                         knows {}",
+                        lint::SSL_BACKENDS[..8].join(", ")
+                    ),
+                };
+            }
             if let Some(e) = at_line().find(|e| e.key() == b"gpg.format") {
                 let fix = match e.value().and_then(|v| lint::suggest_value(e.key(), v)) {
                     Some(w) => format!("; did you mean '{w}'?"),
@@ -1443,6 +1462,16 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::SslBackend => match at_line().find_map(|e| e.value()) {
+            Some(v) => format!(
+                "git dies on every http and https fetch, pull, push and clone where its libcurl \
+                 lacks '{}' (\"Unsupported SSL backend\"), though its documentation says the \
+                 setting is then ignored: Debian and Ubuntu's git takes only gnutls, a git whose \
+                 libcurl has OpenSSL alone only openssl, and schannel is Windows' own library",
+                String::from_utf8_lossy(v)
+            ),
+            None => summary.to_string(),
+        },
         _ => summary.to_string(),
     }
 }
@@ -1512,6 +1541,38 @@ fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
         }
     }
     text + "; give it a value or remove the line"
+}
+
+/// A key as `http.sslCAInfo` or `http.<url>.sslCAInfo`, in the case git
+/// documents (`name`), with the entry's URL.
+fn http_key(e: &gitconfig::Entry, name: &str) -> String {
+    match (name.split_once('.'), e.subsection()) {
+        (Some((sec, var)), Some(url)) => {
+            format!("{sec}.{}.{var}", String::from_utf8_lossy(url))
+        }
+        _ => name.to_string(),
+    }
+}
+
+/// The value up to a NUL byte, as git reads it.
+fn gitconfig_cstr(v: &[u8]) -> &[u8] {
+    v.split(|&b| b == 0).next().unwrap_or_default()
+}
+
+/// The `git-remote-https` git runs, when it links Debian's and Ubuntu's
+/// `libcurl-gnutls.so` (libcurl built with GnuTLS alone, which takes no
+/// `http.sslBackend` but `gnutls`; research/gitconfig/ssl).
+fn gnutls_only_curl() -> Option<std::path::PathBuf> {
+    let prog = exec_dirs()
+        .into_iter()
+        .map(|d| d.join("git-remote-https"))
+        .find(|p| p.is_file())?;
+    let bytes = std::fs::read(&prog).ok()?;
+    let needle = b"libcurl-gnutls.so";
+    bytes
+        .windows(needle.len())
+        .any(|w| w == needle)
+        .then_some(prog)
 }
 
 /// git's exec path: `$GIT_EXEC_PATH`, else `libexec/git-core` or
@@ -1689,66 +1750,193 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             Err(e) => die(&format!("fatal: {e}"), e.exit_code() as u8),
         };
     }
-    // Path-valued keys that name nothing, keyed by (file, entry start): only
-    // the value git uses counts (the last one; for blame.ignoreRevsFile,
-    // which collects a list, every one after the last empty value).
+    // Path-valued keys that name nothing, per key (`http.<url>.sslCAInfo`
+    // apart from `http.sslCAInfo`): only the value git uses counts (the
+    // last one; for blame.ignoreRevsFile, which collects a list, every one
+    // after the last empty value).
     let mut path_notes: Vec<(Vec<u8>, usize, String)> = Vec::new();
     {
-        let mut last: Vec<(&'static lint::PathKey, include::Located<'_>)> = Vec::new();
+        use std::collections::{BTreeMap, BTreeSet};
+        type Locs<'a> = Vec<include::Located<'a>>;
+        let mut last: BTreeMap<Vec<u8>, (&'static lint::PathKey, Locs<'_>)> = BTreeMap::new();
+        // http.sslVerify, the URLs with a client certificate, and
+        // http.sslBackend; `None` is `http.*` (every URL).
+        let mut verify: BTreeMap<Option<&[u8]>, bool> = BTreeMap::new();
+        let mut cert: BTreeSet<Option<&[u8]>> = BTreeSet::new();
+        let mut keyed: BTreeSet<Option<&[u8]>> = BTreeSet::new();
+        let mut backend: BTreeMap<Vec<u8>, include::Located<'_>> = BTreeMap::new();
         for loc in loaded.entries() {
-            let Some(k) = lint::path_key(loc.entry.key()) else {
+            let e = &loc.entry;
+            if e.section() == b"http" {
+                // git ignores a section whose URL it cannot parse.
+                if e.subsection()
+                    .is_some_and(|u| gitconfig::urlmatch::Url::parse_pattern(u).is_err())
+                {
+                    continue;
+                }
+                match e.name() {
+                    b"sslverify" => {
+                        if let Ok(b) = value::boolean(e.value()) {
+                            verify.insert(e.subsection(), b);
+                        }
+                    }
+                    b"sslcert" => {
+                        cert.insert(e.subsection());
+                    }
+                    b"sslkey" => {
+                        keyed.insert(e.subsection());
+                    }
+                    b"sslbackend" => {
+                        backend.insert(e.key().to_vec(), loc);
+                    }
+                    _ => {}
+                }
+            }
+            let Some(k) = lint::path_key(e.key()) else {
                 continue;
             };
             let list = k.name == "blame.ignoreRevsFile";
-            if !list || loc.entry.value() == Some(b"".as_slice()) {
-                last.retain(|(o, _)| o.name != k.name);
+            let slot = last.entry(e.key().to_vec()).or_insert((k, Vec::new()));
+            if !list || e.value() == Some(b"".as_slice()) {
+                slot.1.clear();
             }
-            last.push((k, loc));
+            slot.1.push(loc);
         }
-        for (k, loc) in last {
-            let Some(value) = loc.entry.value().filter(|v| !v.is_empty()) else {
-                continue;
-            };
-            let optional = value.starts_with(b":(optional)");
-            let bare = value.strip_prefix(b":(optional)").unwrap_or(value);
-            let shown_value = String::from_utf8_lossy(value);
-            let note = match env.config_path(bare) {
-                None => Some(format!(
-                    "MissingPath: git cannot expand '{shown_value}': every command that reads \
-                     {} dies",
-                    k.name
-                )),
-                // git 2.52 skips a missing `:(optional)` path; lint reports
-                // the prefix itself.
-                Some(_) if optional => None,
-                Some(p) => {
-                    let problem = match std::fs::metadata(&p) {
-                        Ok(m) if k.directory && !m.is_dir() => Some("is not a directory"),
-                        Ok(_) => None,
-                        Err(e) => matches!(
-                            e.kind(),
-                            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-                        )
-                        .then_some("does not exist"),
-                    };
-                    problem.map(|what| {
-                        let kind = if k.dies { "MissingPath" } else { "IgnoredPath" };
-                        let hint = if k.dies && !k.optional_crashes {
-                            format!(" (git 2.52 and later skip ':(optional){shown_value}')")
-                        } else {
-                            String::new()
-                        };
-                        format!(
-                            "{kind}: {} names {}, which {what}: {}{hint}",
-                            k.name,
-                            p.display(),
-                            k.effect
-                        )
-                    })
+        let env_set = |name: &str| std::env::var_os(name).is_some();
+        for (k, locs) in last.values() {
+            let url = locs[0].entry.subsection();
+            // The environment wins over the files; http.<url>.* over http.*.
+            let skip = match k.name {
+                "http.sslCAInfo" => {
+                    let off = |u| verify.get(&u) == Some(&false);
+                    env_set("GIT_SSL_CAINFO")
+                        || env_set("GIT_SSL_NO_VERIFY")
+                        || match url {
+                            Some(_) => off(url) || (!verify.contains_key(&url) && off(None)),
+                            None => off(None) && verify.values().all(|&v| !v),
+                        }
                 }
+                "http.sslCert" => env_set("GIT_SSL_CERT"),
+                // A key without a certificate is never read; http.sslKey
+                // only where no http.<url>.sslKey replaces it.
+                "http.sslKey" => {
+                    env_set("GIT_SSL_KEY")
+                        || !(env_set("GIT_SSL_CERT")
+                            || match url {
+                                Some(_) => cert.contains(&url) || cert.contains(&None),
+                                None => cert.iter().any(|u| u.is_none() || !keyed.contains(u)),
+                            })
+                }
+                _ => false,
             };
-            if let Some(note) = note {
-                path_notes.push((loc.path.to_vec(), loc.entry.span().start, note));
+            if skip {
+                continue;
+            }
+            for loc in locs {
+                let shown_key = http_key(loc.entry, k.name);
+                let Some(value) = loc.entry.value() else {
+                    continue;
+                };
+                // lint reports an empty http.sslCAInfo and http.sslCert
+                // (BadValue); an empty http.sslKey matters only with a
+                // certificate.
+                if value.is_empty() {
+                    if k.name == "http.sslKey" {
+                        path_notes.push((
+                            loc.path.to_vec(),
+                            loc.entry.span().start,
+                            format!("MissingPath: {shown_key} is empty: {}", k.effect),
+                        ));
+                    }
+                    continue;
+                }
+                let optional = value.starts_with(b":(optional)");
+                let bare = value.strip_prefix(b":(optional)").unwrap_or(value);
+                let shown_value = String::from_utf8_lossy(value);
+                let note = match env.config_path(bare) {
+                    None => Some(format!(
+                        "MissingPath: git cannot expand '{shown_value}': every command that reads \
+                         {shown_key} dies"
+                    )),
+                    // git 2.52 skips a missing `:(optional)` path; lint reports
+                    // the prefix itself.
+                    Some(_) if optional => None,
+                    Some(p) => {
+                        let problem = match std::fs::metadata(&p) {
+                            Ok(m) if k.directory && !m.is_dir() => Some("is not a directory"),
+                            Ok(m) if !k.directory && m.is_dir() && k.name.starts_with("http.") => {
+                                Some("is a directory")
+                            }
+                            Ok(_) => None,
+                            Err(e) => matches!(
+                                e.kind(),
+                                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                            )
+                            .then_some("does not exist"),
+                        };
+                        problem.map(|what| {
+                            let kind = if k.dies { "MissingPath" } else { "IgnoredPath" };
+                            let hint = if k.dies && !k.optional_crashes && what == "does not exist"
+                            {
+                                format!(" (git 2.52 and later skip ':(optional){shown_value}')")
+                            } else {
+                                String::new()
+                            };
+                            format!(
+                                "{kind}: {shown_key} names {}, which {what}: {}{hint}",
+                                p.display(),
+                                k.effect
+                            )
+                        })
+                    }
+                };
+                if let Some(note) = note {
+                    path_notes.push((loc.path.to_vec(), loc.entry.span().start, note));
+                }
+            }
+        }
+        // http.sslBackend naming a TLS library this machine's git does not
+        // have (lint reports an empty value and names no libcurl knows).
+        if !backend.is_empty() {
+            let gnutls = gnutls_only_curl();
+            for loc in backend.values() {
+                let Some(v) = loc.entry.value().map(gitconfig_cstr) else {
+                    continue;
+                };
+                if !lint::SSL_BACKENDS
+                    .iter()
+                    .any(|b| b.as_bytes().eq_ignore_ascii_case(v))
+                {
+                    continue;
+                }
+                let is = |name: &str| v.eq_ignore_ascii_case(name.as_bytes());
+                let why = match &gnutls {
+                    Some(_) if is("gnutls") => continue,
+                    Some(prog) => format!(
+                        "this machine's git has libcurl with GnuTLS alone ({} links \
+                         libcurl-gnutls), so only gnutls works",
+                        prog.display()
+                    ),
+                    None if !cfg!(windows) && is("schannel") => {
+                        "schannel is Windows' own TLS library, which no libcurl here has".into()
+                    }
+                    None if !cfg!(target_os = "macos") && is("secure-transport") => {
+                        "secure-transport is macOS's own TLS library, which no libcurl here has"
+                            .into()
+                    }
+                    None => continue,
+                };
+                let shown = String::from_utf8_lossy(v);
+                path_notes.push((
+                    loc.path.to_vec(),
+                    loc.entry.span().start,
+                    format!(
+                        "UnsupportedBackend: {} = {shown}, but {why}: every http and https fetch, \
+                         pull, push and clone dies (\"Unsupported SSL backend '{shown}'\"), though \
+                         git's documentation says the setting is then ignored",
+                        http_key(loc.entry, "http.sslBackend")
+                    ),
+                ));
             }
         }
     }
