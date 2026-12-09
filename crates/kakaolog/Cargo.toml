@@ -1,0 +1,23 @@
+[package]
+name = "kakaolog"
+version = "0.1.0"
+description = "KakaoTalk chat export reader: PC, Android, iPhone and Mac/PC CSV exports in Korean and English settings into a message table, with every line kept and pasted-chat lines flagged as doubtful instead of silently guessed"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/kakaolog"
+publish = false
+keywords = ["kakaotalk", "chat", "export", "korean", "no_std"]
+categories = ["parser-implementations", "text-processing", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "kakaolog"
+path = "src/main.rs"
+required-features = ["std"]

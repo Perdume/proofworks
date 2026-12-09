@@ -31,13 +31,13 @@ IF [Target] LIKE "C*" THEN NOT [Codec] = "none";
 ```
 
 ```console
-$ covarr gen features.model --quiet > cases.tsv
+$ proofkit covarr gen features.model --quiet > cases.tsv
 $ head -4 cases.tsv
 Source	Target	Size	Codec	Level	Backup
 Network	Local	100	gzip	3	Network
 ~Corrupt	Cloud	10000	zstd	3	Local
 Local	Local	10	zstd	9	Cloud
-$ covarr check features.model cases.tsv
+$ proofkit covarr check features.model cases.tsv
 34 rows: 0 violate constraints, 0 incomplete; 0 of 142 required 2-way and sub-model tuples missing (lower bound 34 rows)
 ```
 
@@ -95,7 +95,7 @@ When the constraints cannot all hold at once:
 
 ```console
 $ printf 'A: 1, 2\nB: x, y\n[A] = 3;\n' > none.model
-$ covarr gen none.model --quiet; echo "exit=$?"
+$ proofkit covarr gen none.model --quiet; echo "exit=$?"
 covarr: warning: none.model line 3: "3" is not a value of [A]
 covarr: no row satisfies the constraints
 exit=2

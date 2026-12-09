@@ -1399,3 +1399,174 @@ backend is not `gnutls`, and `schannel` off Windows.
 `tests/ssl.rs` holds both releases' records to this: each file git died
 on, in the TLS library's words quoted by `path_key`, each rescue, the
 backends each release took, and lint's finding for every backend row.
+
+## 29. `http.proxySSLCAInfo = ~/proxy-ca.pem` never works: the proxy's files are not pathnames
+
+git's documentation calls `http.proxySSLCAInfo`, `http.proxySSLCert` and
+`http.proxySSLKey` pathnames, and says a pathname value gets `~/`,
+`~user/` and `%(prefix)/` expanded and honors `:(optional)`. git's
+`http.c` reads these three with `git_config_string`, not
+`git_config_pathname`, and libcurl gets the value as written. The server's
+files (`http.sslCAInfo`, `sslCert`, `sslKey`), `http.pinnedPubkey` and
+`http.cookieFile` are real pathnames.
+
+`research/gitconfig/ssl/probe.py` puts two HTTPS proxies (CONNECT only)
+in front of the server; the second asks for a client certificate. It ran
+on git 2.43 (GnuTLS) and 2.52.0 (OpenSSL), 72 configurations in all.
+
+- **`~/` is not expanded at the proxy's files.** With `ca.pem` in `$HOME`,
+  `proxySSLCAInfo = ~/ca.pem` dies like a missing file: "Problem with the
+  SSL CA cert (path? access rights?)" (GnuTLS) or "error setting
+  certificate file: ~/ca.pem" (OpenSSL, naming the literal `~`). The
+  same value at `http.sslCAInfo` works. `proxySSLCert = ~/client.pem` and
+  `proxySSLKey = ~/client.key` fail the same way. `:(optional)` is taken
+  for part of the path on 2.52.0 too. Absolute paths work, and so do
+  `GIT_PROXY_SSL_CAINFO`, `GIT_PROXY_SSL_CERT` and `GIT_PROXY_SSL_KEY`.
+- **The proxy's files are read whether or not the proxy asks.** A missing
+  `proxySSLCert` dies even when the proxy requests no certificate. A key
+  without a certificate is never read. `http.sslVerify = false` does not
+  save a missing proxy CA file.
+- **`http.pinnedPubkey`:** a file (`~/` expanded) or `sha256//` hashes.
+  A file that does not exist fails exactly like the wrong key: "unable to
+  access '...' with http.pinnedPubkey configuration: SSL: public key does
+  not match pinned public key". This happens on every HTTPS operation,
+  with `http.sslVerify = false` too. git 2.52.0 skips a missing
+  `:(optional)` file.
+- **`http.cookieFile`** (Gerrit's `~/.gitcookies`): a file that does not
+  exist, or a directory, is ignored without a word, with or without
+  `http.saveCookies`. The requests go out with no cookie, and the server
+  then refuses the push or fetch as unauthenticated.
+
+`lint` reports `~`, `%(prefix)/` and `:(optional)` at the proxy's three
+keys as `LiteralPath` (Breaks). `lint::PathKey` has a `literal` flag for
+them, and `OptionalPath` is not reported there. `lint::path_key` now also
+holds `http.pinnedPubkey` (dies) and `http.cookieFile` (ignored), also as
+`http.<url>.*`.
+
+`doctor` reports such files that name nothing (`MissingPath`,
+`IgnoredPath`). It reports the proxy's files only when an HTTPS proxy is
+configured (`http.proxy`, `remote.<name>.proxy` or the environment), and
+skips them where a `GIT_PROXY_SSL_*` variable takes precedence. It skips
+`sha256//` pins and `cookieFile = -`.
+
+`tests/ssl.rs` holds both releases' records to this.
+
+## 30. `init.defaultBranch = foo bar` stops `git init`, and every `git clone` on git 2.43
+
+`init.defaultBranch` names the branch a new repository starts on. git
+checks it with `check_refname_format("refs/heads/<name>")` whenever it
+needs a default branch, and dies on a name that fails: "fatal: invalid
+branch name: init.defaultBranch = foo bar".
+`research/gitconfig/defaultbranch/probe.py` set 29 values in a global
+config and ran eight commands on git 2.43 and 2.52.0.
+
+- **19 values are refused:** an empty value, a blank (`foo bar`, or
+  `"x "` with a trailing blank in quotes), `..`, a trailing `/` or `.`,
+  `.lock`, a leading `/` or `.`, `//`, a component starting with `.`,
+  `@{`, and `~ ^ : ? * [ \`.
+- **What dies:** `git init` and `git var GIT_DEFAULT_BRANCH` on both
+  releases. On git 2.43, `git clone` dies too, of a repository with
+  commits as much as of an empty one: a broken `~/.gitconfig` stops every
+  clone. git 2.52.0 clones without reading the name. `git init -b main`
+  works on both, and `git status` and `git fetch` in an existing
+  repository never read the key.
+- **Names git takes that `git branch` refuses:** `HEAD` and `-x` pass
+  `check_refname_format`, so `git init` starts on a branch called `HEAD`
+  or `-x`, which `git branch` and `git switch -c` would not create. After
+  the first commit on `HEAD`, git warns "refname 'HEAD' is ambiguous" in
+  every command that reads it. A value with `;` in quotes is a branch
+  name too. Unquoted, `;` starts a comment.
+
+`lint` reports a refused name as `BadValue`. The CLI quotes git's message
+and names `git init -b NAME` as the way around it.
+`tests/defaultbranch.rs` holds both records to it.
+
+## 31. `git config --global core.fileMode false` never works; `core.symlinks = false` from Windows breaks links on Linux
+
+Some `core.*` settings describe a file system, and `git init` and `git
+clone` probe it and write what they find into each new repository's
+config. Advice such as `git config --global core.fileMode false` and
+config files copied between Windows, macOS and Linux run into this.
+`research/gitconfig/initkeys/probe.py` put one setting at a time in a
+global config, made a repository with `git init` and with `git clone`,
+and checked what git then did. git 2.43 and 2.52.0 on Linux behave alike.
+
+- **Written into every repository, so a global value never applies:**
+  `core.fileMode` (`filemode = true` where the file system keeps the
+  executable bit). With `fileMode = false` in `~/.gitconfig`, `git
+  status` still reports a `chmod +x`. `core.bare` and
+  `core.repositoryFormatVersion` are written too; git reads those only
+  from the repository's own config anyway (`WrongScope`, §18).
+- **Not written, so a global value applies:**
+  - `core.symlinks = false` (what git writes on Windows where symbolic
+    links are not enabled) makes git check out every symbolic link as a plain file
+    that holds the link's target, on a system with links.
+  - `core.ignoreCase = true` (what git writes on macOS and Windows) makes
+    git take names that differ only in case for one file on a
+    case-sensitive file system: an untracked `readme` beside a tracked
+    `README` is never shown.
+  - `core.autocrlf = true` (Windows' setting) writes CRLF into every text
+    file git checks out on Linux.
+  - `core.logAllRefUpdates = false` turns reflogs off in new
+    repositories; git writes `true` only when the key is unset.
+  - `core.precomposeUnicode` is written only on macOS.
+
+`doctor` reports `core.fileMode` in the system or global config
+(`WrongScope`). It also reports `PlatformMismatch` (silent) where the value that
+applies, in any file, belongs to another kind of machine: `core.symlinks
+= false` on a system with symbolic links, `core.ignoreCase = true` where
+the file system tells case apart, and `core.autocrlf = true` off Windows.
+It tests the file system by looking for the working directory's name in
+the other case. `lint::INIT_KEYS` holds the table. `tests/initkeys.rs`
+holds both records to it.
+
+## 32. A global `author.email` beats the repository's `user.email`; `author.email` alone leaves the committer's email empty
+
+A common setup keeps a personal `user.email` in `~/.gitconfig` and a work
+one in each work repository's config. git has six identity keys, though,
+and `author.name`, `author.email`, `committer.name` and `committer.email`
+win over `user.name` and `user.email` whatever file each comes from.
+`research/gitconfig/identity/probe.py` wrote a global and a repository
+config (and a few environment variables) for 59 cases and made a commit;
+git 2.43 and 2.52.0 wrote the same thing in every case.
+
+- **A global `author.email` beats the repository's `user.email`.** With
+  `author.email = old@home.example` in `~/.gitconfig` and `user.email =
+  ann@work.example` in the repository, every commit there has the author
+  `old@home.example` and the committer `ann@work.example`. `git config
+  user.email` in that repository still answers `ann@work.example`. An
+  empty `author.email =` in the repository gives control back to
+  `user.email`.
+- **`author.email` without `user.email` leaves the committer's email
+  empty.** Once any of the three email keys is set, git stops guessing
+  from `EMAIL` or the account, and the committer's email comes from
+  `committer.email` or `user.email` only: commits get `Ann <>` as
+  committer, with no warning, even with `EMAIL` set or
+  `user.useConfigOnly` on. `author.name` without `user.name` is worse:
+  `git commit` dies (`empty ident name (for <ann@home.example>) not
+  allowed`). The same holds the other way round for `committer.*`.
+- **Empty values.** An empty `user.email` (or one of only `<>`) puts `<>`
+  on every commit; it does not fall back to anything. An empty
+  `user.name`, and a name of only whitespace, quotes and `<>,:;\`, stop
+  every commit (`name consists only of disallowed characters: <>`).
+- **Values git changes.** git drops `<`, `>` and newlines inside a name
+  or email and the punctuation around it: `user.email = Ann Lee
+  <ann@example.com>` puts `Ann Lee ann@example.com` on every commit, which
+  no forge links to an account. Quotes around a name (`name = 'Ann
+  Lee'`) are dropped harmlessly; a dot, a dash and a comma inside a name
+  are kept.
+- `user.useConfigOnly` makes `git commit` die when no file sets an email
+  (`no email was given and auto-detection is disabled`), also when
+  `EMAIL` is set; an empty `user.email` counts as set.
+
+`lint` reports a name `git commit` dies on as `BadValue` and a name or
+email git writes otherwise (or as `<>`) as `IdentValue` (silent).
+`doctor` works out the identity from every file git reads and the
+environment (`GIT_AUTHOR_*`, `GIT_COMMITTER_*`, `EMAIL`), and reports an
+`author.*` or `committer.*` that beats a `user.*` set in a file git reads
+later (`ShadowedIdent`), an email the gap leaves empty (`EmptyEmail`), and
+a commit that dies for want of a name, or of an email under
+`user.useConfigOnly` inside a repository (`IdentDies`).
+`gitconfig::ident::Identity` is the model: `tests/identity.rs` holds it to
+both records, the author and committer of every commit or git's fatal
+message, apart from the 3 cases where git guessed from the account.

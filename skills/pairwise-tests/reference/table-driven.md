@@ -11,11 +11,11 @@ hand, and CI re-checks it.
 JSON and CSV:
 
 ```console
-$ covarr gen checkout.model --quiet --format json | head -3
+$ proofkit covarr gen checkout.model --quiet --format json | head -3
 [
   {"Browser": "Safari", "OS": "iOS", "Locale": "en-US", "Payment": "ApplePay"},
   {"Browser": "Chrome", "OS": "Android", "Locale": "ar-SA", "Payment": "PayPal"},
-$ covarr gen checkout.model --quiet --format csv | head -3
+$ proofkit covarr gen checkout.model --quiet --format csv | head -3
 Browser,OS,Locale,Payment
 Safari,iOS,en-US,ApplePay
 Chrome,Android,ar-SA,PayPal
@@ -138,20 +138,20 @@ When the model changes, extend the old table instead of replacing it, so existin
 their names and history. Adding a fifth locale to the checkout model:
 
 ```console
-$ covarr gen checkout.model --quiet > checkout.tsv
+$ proofkit covarr gen checkout.model --quiet > checkout.tsv
 $ sed 's/ar-SA$/ar-SA, ja-JP/' checkout.model > v2.model
-$ covarr check v2.model checkout.tsv; echo "exit=$?"
+$ proofkit covarr check v2.model checkout.tsv; echo "exit=$?"
 22 rows: 0 violate constraints, 0 incomplete; 12 of 95 required 2-way tuples missing (lower bound 25 rows)
 e.g. missing: Browser=Chrome, Locale=ja-JP
 exit=1
-$ covarr gen v2.model --seeds checkout.tsv --quiet > v2.tsv
+$ proofkit covarr gen v2.model --seeds checkout.tsv --quiet > v2.tsv
 $ tail -n +24 v2.tsv
 Chrome	Windows	ja-JP	Card
 Firefox	Linux	ja-JP	PayPal
 Safari	iOS	ja-JP	ApplePay
 Edge	Android	ja-JP	Card
 Firefox	macOS	ja-JP	PayPal
-$ covarr check v2.model v2.tsv
+$ proofkit covarr check v2.model v2.tsv
 27 rows: 0 violate constraints, 0 incomplete; 0 of 95 required 2-way tuples missing (lower bound 25 rows)
 ```
 

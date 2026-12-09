@@ -5,9 +5,29 @@
 //!   cbor diag  <hex>   # print diagnostic notation of the decoded item
 //!   cbor canon <hex>   # print the deterministic re-encoding as hex
 //!
-//! Exit status is 0 on success, 1 on a decode error, 2 on bad usage.
+//! Exit status is 0 on success, 1 on bad hex or a decode error, 2 on bad usage.
 
 use std::process::ExitCode;
+
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+cbor - CBOR (RFC 8949) decoder and Core Deterministic encoder
+
+usage:
+  cbor diag [HEX]     print the diagnostic notation of the decoded item
+  cbor canon [HEX]    print the Core Deterministic re-encoding as hex
+
+HEX is one CBOR data item in hex. Without HEX, the hex is read from standard
+input (surrounding whitespace ignored).
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 success, 1 invalid hex or CBOR, 2 usage or I/O error
+";
 
 fn from_hex(s: &str) -> Option<Vec<u8>> {
     let s = s.trim();
@@ -40,33 +60,36 @@ fn to_hex(b: &[u8]) -> String {
     s
 }
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().collect();
-    if args.len() != 3 {
-        eprintln!("usage: cbor <diag|canon> <hex>");
-        return ExitCode::from(2);
-    }
-    let bytes = match from_hex(&args[2]) {
-        Some(b) => b,
-        None => {
-            eprintln!("invalid hex");
-            return ExitCode::from(2);
+pub fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let args = cli::operands(cli::args().skip(1).collect());
+    let (cmd, hex) = match args.as_slice() {
+        [c, h] => (c.as_str(), h.clone()),
+        [c] => (c.as_str(), String::from_utf8_lossy(&cli::read_stdin(USAGE)).into_owned()),
+        [] => {
+            cli::stdin_or_usage(USAGE);
+            cli::usage_error("missing command (diag or canon)")
         }
+        _ => cli::usage_error("too many arguments"),
+    };
+    if cmd != "diag" && cmd != "canon" {
+        cli::usage_error(format_args!("unknown command '{cmd}' (want diag or canon)"));
+    }
+    let Some(bytes) = from_hex(&hex) else {
+        eprintln!("cbor: invalid hex");
+        return ExitCode::from(1);
     };
     match cbor::decode(&bytes) {
         Ok(v) => {
-            match args[1].as_str() {
-                "diag" => println!("{}", cbor::diagnostic(&v)),
-                "canon" => println!("{}", to_hex(&cbor::encode(&v))),
-                other => {
-                    eprintln!("unknown command {other:?} (want diag or canon)");
-                    return ExitCode::from(2);
-                }
+            if cmd == "diag" {
+                println!("{}", cbor::diagnostic(&v));
+            } else {
+                println!("{}", to_hex(&cbor::encode(&v)));
             }
             ExitCode::SUCCESS
         }
         Err(e) => {
-            eprintln!("decode error: {e:?}");
+            eprintln!("cbor: decode error: {e:?}");
             ExitCode::from(1)
         }
     }

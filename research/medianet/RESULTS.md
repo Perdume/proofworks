@@ -29,20 +29,64 @@ What is already known, so that nothing below is claimed twice:
 |---:|---:|---:|---|---|
 | 3 | 4 | 4 | **exact** | `exact/certs/MAJ3_lb4.cert`: h = 1..3 UNSAT, DRAT VERIFIED |
 | 5 | 10 | 10 | **exact** | `exact/certs/MAJ5_lb10.cert`: h = 1..9 UNSAT, DRAT VERIFIED (h = 9: 5.6 s solve, 5.9 s check, 7.6 MB proof); 10-op program `crates/medianet/kernels/median5_exact.mm` |
-| 7 | 20 | open | not settled on this machine (see below) | Dobbelaere 13-CE network, cost 20 |
+| 7 | 20 | **18** | open (18..20) | `exact/certs/MAJ7_lb18.cert`: h = 1..17 UNSAT, DRAT VERIFIED (h = 17: 1.1 s solve); upper bound: Dobbelaere 13-CE network, cost 20 |
 
-**MAJ_7 is not settled here.** The instances use the weight-slice principle (only the
-70 inputs of weight 3 and 4 constrain the circuit) and the same symmetry breaking as MAJ_5.
-kissat 4.0.4 with DRAT logging ran "exactly 19 gates" and "exactly 18 gates" for
-1 h 25 min each and the first step of the lower-bound chain ("exactly 17 gates", which
-`prove_lower_bound.sh 7 18` must refute) for 45 min, all without an answer (proof files
-at 2.2, 2.0 and 1.5 GB). Whether the median of 7 needs 20 min/max ops stays open; no
-claim is made for n = 7, and `sel7x7`/`median7` do not depend on it.
+**MAJ_7 >= 18 (2026-12-09, OP-01).** No min/max program with 17 or fewer operations returns the
+median of 7 (first step, `MAJ7_lb17.cert`, used s(3,6) >= 14; the second uses s(3,6) = 15). The plain encoding did not get there: kissat ran "exactly 17/18/19 gates" for
+45 min to 1 h 25 min each without an answer. Three additions made the difference:
+
+1. *Restriction counting* (`exact/LEMMAS.md` L5). Fixing inputs of a circuit for THR_k^n leaves
+   a circuit for a smaller threshold function, so on the matching care rows at least s(k', n')
+   gates must stay "new" (not constant, not a copy of a free input or of an earlier gate), where
+   s is the proven size of the smaller function. Implied by correctness, so no circuit is lost.
+   MAJ_5, h = 9: 3.9 s -> 0.28 s.
+2. *Selector-level form* (`--structural`): gates that read a fixed input, or an AND/OR chain that
+   absorbs it, cannot be new. Hardest THR_3^6 cube at h = 13: 59 s -> 8 s; MAJ_7 h = 16:
+   14 s -> 0.85 s.
+3. *Exact sizes of the smaller threshold functions*, proved the same way (table below and
+   `exact/certs/THR_table.md`), and cube-and-conquer (`exact/cube_prove.py`, kissat --unsat per
+   cube, drat-trim per proof, one cover proof per split) where a single proof would be too large.
+
+The MAJ_7 records use s(3,6) = s(4,6) for one fixed input and s(k,5) = 10 for two. s(3,6) = 15
+is the expensive part: 13 gates refuted by 280 cubes (105 s of solving), 14 gates by 1,608 CNFs
+(280 cubes, 44 of them re-split after 120 s into 1,283 sub-cubes, plus covers; 4.5 h of solving
+on 3 cores, every proof checked by drat-trim; the hardest region is the comparator prefix
+AND(0,1), OR(0,1), AND/OR(2,3)). With s(3,6) = 15, h = 17 for MAJ_7 takes 1.1 s.
+
+Still open: h = 18 and 19 for MAJ_7 (the median of 7 in 18 or 19 ops). See 2.3.
+
+### 2.1 Exact sizes of small threshold functions (k-th largest of n)
+
+| n \\ k | 1 | 2 | 3 | 4 | 5 |
+|---:|---:|---:|---:|---:|---:|
+| 3 | 2 | **4** | 2 | | |
+| 4 | 3 | **7** | **7** | 3 | |
+| 5 | 4 | **10** | **10** | **10** | 4 |
+| 6 | 5 | 12..13 | **15** | **15** | 12..13 |
+
+Bold: exact (DRAT-checked refutations of every smaller h plus a circuit checked on all 2^n
+inputs, `exact/circuits/`). Asymptotics are known (Sergeev, Diskretnaya Matematika 32(1), 2020:
+2n + Theta(sqrt n) for k = 2, 3n + O(log n) for k = 3); these small exact values were not found
+in the literature (checked 2026-12-09). s(2,4) = 7 and s(3,4) = 7 are also refuted at 6 by
+`exact/naive_cnf.py`, an independent encoder without symmetry breaking.
 
 Encoding improvements over the phase-0 probe (MAJ_5, same machine): separate operand
 selectors with operand-value auxiliaries cut clauses 47,527 -> 13,462 (g = 10); SAT time
 63.8 s -> 5.8 s; UNSAT g = 9 22.7 s -> 5.3 s with first-use input ordering. MAJ_7 g = 20:
 1,173,323 -> 163,548 clauses.
+
+### 2.2 Upper-bound search for MAJ_7
+
+`search/resynth.py` on the 20-op Dobbelaere program, windows up to 14 ops (14 inputs), 30 min,
+590 windows: no smaller program (it also accepts equal-size moves, so it walked the plateau).
+
+### 2.3 MAJ_7 with 18 gates (in progress)
+
+`cube_prove.py 7 18 -k 4 --restrict table7_s15.txt --rdepth 2 --structural --depth 3 --split 120`
+(95 cubes on the first three gates). State at 16:50 UTC: all 95 top-level cubes tried, 63 refuted
+directly, 32 re-split after 120 s (about 30 sub-cubes each), 1.8 h of solving so far; continuing
+on 4 cores with `--resume` (journal of finished jobs). A refutation of h = 18 would give
+MAJ_7 >= 19; h = 19 would then decide between 19 and 20.
 
 ## 3. Kernels shipped in `crates/medianet/kernels/`
 
@@ -54,12 +98,12 @@ All verified exhaustively by `medianet verify` (counts recomputed from the files
 | median3 / 5 / 7 / 9 | 3..9 | none | 4 / 10 / 20 / 30 | Dobbelaere list |
 | median5_exact | 5 | none | 10 | SAT, optimal (section 2) |
 | median25 | 25 | none | 146 | Dobbelaere / OpenCV 4.x 5x5 network |
-| sel3x3 | 9 | 3 sorted columns | 12 | classic med3(max lows, med3 mids, min highs) |
+| sel3x3 | 9 | 3 sorted columns | 12 | classic med3(max lows, med3 mids, min highs); optimal (section 3.1) |
 | sel5x5 | 25 | 5 sorted columns | 86 | tableau construction (98) + SAT window resynthesis with observability don't-cares |
-| sel7x7 | 49 | 7 sorted columns | 250 | tableau construction (294) + SAT window resynthesis with observability don't-cares |
+| sel7x7 | 49 | 7 sorted columns | 240 | tableau construction (294) + SAT window resynthesis with observability don't-cares (250) + plateau moves (`resynth2.py`, section 3.1) |
 
 Per-pixel cost of the filters: 3x3 direct 30 or separable 6 + 12 = 18; 5x5 separable
-18 + 86 = 104 (OpenCV's direct network: 146); 7x7 separable 32 + 250 = 282 (best direct
+18 + 86 = 104 (OpenCV's direct network: 146); 7x7 separable 32 + 240 = 272 (best direct
 network: 410).
 
 ### Selection-kernel search history (live ops)
@@ -74,6 +118,9 @@ network: 410).
 | tableau construction (`search/tableau.py`) | 98 | 294 |
 | **tableau + SAT window resynthesis** | **86** | **250** |
 | multi-start: 8 random tableau starts x 90 s resynthesis (`search/multistart.sh`) | 86-90 | |
+| resynthesis, windows up to 16 ops / 14 inputs, 25 min (7x7) and 10 min (5x5) (OP-02) | 86 | 250 |
+| **`resynth2.py`: ODC-weighted windows, plateau moves, restarts (OP-02)** | 86 | **240** |
+| multi-start: 6 random tableau starts x 240 s `resynth2.py` (`search/multistart2.sh`) | 86-88 | |
 
 The tableau construction sorts the rank-rows across the columns, which turns the k x k
 window into a Young tableau. Cell (i, j) then has at least (i+1)(j+1)-1 elements below
@@ -93,14 +140,140 @@ In the filter, 7x7 went from 624 to 697 Mpix/s (u8), 331 to 383 (u16) and 180 to
 in an interleaved A/B run of the 308- and 250-op builds (2048x2048, best of 8 x 5); the
 5x5 change (94 -> 86) is within this VM's noise (-6% to +5%).
 
+## 3.1 OP-02 (2026-12-09): optimality and lower bounds of the selection kernels
+
+Open problem OP-02 asked whether the selection kernels can shrink and how far they are from
+optimal. Summary (min/max ops = AND/OR gates on 0-1 inputs):
+
+| kernel | before | now | proven lower bound | evidence |
+|---|---:|---:|---:|---|
+| sel3x3 | 12 | 12 | **12 (exact)** | `exact/certs/SEL3x3_lb12.cert` = restriction lemma + DRAT refutations |
+| sort3 (min, median and max together) | 6 | 6 | **6 (exact)** | `exact/certs/SORT3_lb6.cert` |
+| sel5x5 | 86 | 86 | 30 | restriction lemma + `MAJ5_lb10.cert` |
+| sel7x7 | 250 | 240 | 59 | restriction lemma + `MAJ7_lb17.cert` (OP-01) |
+
+### The restriction lemma
+
+If rho fixes m inputs of f (here: bottom entries of some columns to -inf, top entries to
++inf, so the rest are again sorted columns), every fixed input is essential and f|rho is not
+constant, then L(f) >= L(f|rho) + m. Proof (also in `exact/sel_reduction.py`): in a minimum
+circuit for f, call a node constant if it is a fixed input or a gate that the constants make
+constant, and a gate a copy if one operand is constant and the gate equals the other one.
+Removing the constant and copy gates D leaves a circuit for f|rho. Each constant node is read
+at least once (fixed inputs are essential; a minimum circuit has no unread gate but the
+output, and the output is not constant), and every reader of a constant node is in D. A copy
+gate reads one constant node and a constant gate at most two, so m + |D_const| <=
+2 |D_const| + |D_copy|, i.e. |D| >= m.
+
+### sel3x3 needs 12 ops
+
+Direct exact synthesis on the 9 sorted-column inputs (24 care rows: the admissible vectors of
+weight 4 and 5) gets slow fast even with the new rules: h = 8 0.3 s, h = 9 10.8 s, h = 10 not
+finished in 100 s, h = 11 not finished within 6 minutes with the DRAT proof growing by about
+100 MB a minute. The lemma avoids it: with a0 = -inf and b2 = +inf (two essential inputs in different
+columns), sel3x3 restricts to the median of 7 values in sorted columns of heights 2, 2, 3, so
+L(sel3x3) >= L(that) + 2. For the 7-input problem every h <= 9 is refuted with DRAT (h = 9:
+57 s solve, 95 s drat-trim check; `SEL3x3_lb12.cert`), so L(sel3x3) >= 12, which the classic
+kernel meets. The restricted problem is not "too easy": with a0 = -inf and a2 = +inf instead
+(both in column A) the median of 7 on columns 1, 3, 3 has an 8-op program, and that restriction
+only gives L(sel3x3) >= 10.
+
+`make verify-full` re-runs `sel_reduction.py` (the lemma's side conditions: both inputs
+essential, the restricted set and function by enumeration, f|rho not constant) and re-proves
+the 9 refutations, comparing CNF hashes with the certificate.
+
+### The 3x3 filter: 18 ops per pixel is optimal in the sorted-column model
+
+Model S: each image column is sorted once by a program P (shared by the three windows that
+contain it) and each output pixel runs a program Q on its three sorted columns; cost per pixel
+|P| + |Q|. P must output min, median and max of 3, which needs 6 ops (`SORT3_lb6.cert`,
+`maj_cnf.py 3 h --ranks 0,1,2`, h <= 5 refuted), and Q needs 12, so 6 + 12 = 18 is optimal in
+model S. Model G, where P may compute any set of monotone functions of a column and Q may read
+the raw pixels as well, is open: it contains P = nothing, i.e. "the median of 9 needs 18 ops",
+and the median of 7 is itself unsettled (OP-01). Reusing work between neighbouring output
+pixels beyond the column sorts (horizontal sharing) is outside both models; see the patent
+note in `crates/medianet/README.md`.
+
+### Lower bounds for sel5x5 and sel7x7
+
+`sel_reduction.py 5 2:2,2:2,2:2,2:2,2:2 10`: fix the two lowest entries of every column to
+-inf and the two highest to +inf (20 essential inputs); what is left is the median of the 5
+middle entries with no order between them, MAJ_5, which needs 10 (`MAJ5_lb10.cert`). So
+sel5x5 >= 30. For 7x7, `sel_reduction.py 7 0:7,7:0,3:3,3:3,3:3,3:3,3:3 10` fixes one column to
++inf, one to -inf and three at each end of the other five (44 inputs), again leaving MAJ_5:
+sel7x7 >= 54. With OP-01's MAJ_7 >= 17 (`MAJ7_lb17.cert`) this improves:
+`sel_reduction.py 7 3:3,3:3,3:3,3:3,3:3,3:3,3:3 17` fixes three entries at each end of every
+column (42 inputs) and leaves the median of the 7 middle entries, MAJ_7, so sel7x7 >= 59. The
+bound is 25 + s or 49 + s, s = L - n of the restricted problem; s = 5 for MAJ_5 is the largest
+found for 5x5 and s = 10 for MAJ_7 for 7x7 (5x5 has only 5 columns, so no restriction leaves
+7 unordered inputs). Other restricted problems tried (kissat, 120 s per h): T(5,2) 10
+(s = 5), T(4,2) 7 (s = 3), columns 2,1,1,1,1 with threshold 3 or 4 >= 10 (s >= 4), T(6,3)
+>= 11 (s >= 5). A restricted problem with s = 6 would need a refutation near h = 12 on 7 or
+more inputs, where these encodings stop finishing.
+
+These bounds are far below the kernels (86, 240): the method charges one op per fixed
+input, while the kernels spend about 3.4 (5x5) and 4.9 (7x7) ops per input.
+
+### Search for smaller sel5x5 / sel7x7 (OP-02)
+
+All runs on this 4 vCPU machine, logs in `search/logs/op02/` (seed, windows tried, plateau
+moves, time). Every kept program was re-verified by `medianet verify` on all admissible
+vectors (6^5 = 7,776 and 8^7 = 2,097,152).
+
+| run | start | windows / plateau | time | windows tried | result |
+|---|---|---|---:|---:|---|
+| `resynth.py`, seed 101 (baseline, larger windows) | sel7x7 250 | <= 16 ops, <= 14 in / none | 25 min | 3,628 | 250 |
+| same | sel5x5 86 | same | 10 min | 1,457 | 86 |
+| `resynth2.py` seed 1 | sel7x7 250 | <= 18 / p = 0.3 | 40 min | 4,243 | **246** (248 at 632 s) |
+| `resynth2.py` seed 2 | sel7x7 250 | <= 12 / p = 0.5 | 40 min | 3,218 | **244** (at 1,527 s) |
+| `resynth2.py` seed 3 | 248 (seed 1) | <= 18 / p = 0.4 | 30 min | 2,910 | 248 |
+| `resynth2.py` seed 21 | 244 (seed 2) | <= 18 / p = 0.4 | 50 min | 4,158 | **240** (at 832 s) |
+| `resynth2.py` seed 22 | 244 | <= 12 / p = 0.6 | 35 min | 2,531 | 244 |
+| `resynth2.py` seed 23 | 246 (seed 1) | <= 14 / p = 0.5 | 35 min | 2,951 | 242 |
+| `resynth2.py` seeds 41, 42 | 240 | <= 18, <= 14 / p = 0.5, 0.4 | 15 min each | 1,122 / 1,378 | 240 |
+| `resynth2.py` seed 1 | sel5x5 86 | <= 18 / p = 0.5 | 20 min | 3,551 | 86 |
+| `resynth2.py` seed 31 | sel5x5 86 | <= 24 ops, <= 20 in / p = 0.8 | 45 min | 4,656 | 86 |
+| `multistart2.sh` seeds 101-106 | random tableau starts 98-104 | <= 18 / p = 0.4 | 4 min each | 723-1,243 | 86, 86, 86, 88, 88, 86 |
+
+What changed for 7x7 is the plateau move: when no smaller replacement exists, the window is
+re-synthesised at its own size with random solver phases and kept if the whole program still
+verifies. Every 7x7 gain came after a few hundred such moves (the earlier search had stalled
+at 250 for 23 minutes and 4,700 windows, and again for 25 minutes with windows up to 16 ops).
+The stop rule of OP-02 (four hours without a gain on both kernels) did not trigger: 7x7 last
+improved at 13:42 UTC, and the runs were stopped at 14:21 after 40 minutes at 240 on three
+seeds. 5x5 never moved from 86 in about 100 CPU-minutes across 9 runs, from the shipped kernel
+and from 6 random starts; 86 looks like a robust local optimum of this neighbourhood, still
+not a lower bound.
+
+Throughput. The first 240-op build lost 4.5% on AVX2 `f32` (all 7 rounds below 1.0): the
+splices had raised the program's register pressure (up to 51 values live at once, mean 33,
+inputs counted from first to last use; the 250-op kernel: 50, mean 25.5), and `build.rs`
+emits the ops in file order. `tools/reorder.py` (greedy list scheduling) brought it to 30
+(mean 20.4). The shipped 240-op kernel against the 250-op one, `bench/ab_kernels.py`, one
+process, 2048x2048, 7 rounds, median per-round ratio (best Mpix/s A -> B), on the code
+after the OP-03 merge (a run before it gave 1.036 / 1.052, 1.037 / 1.034, 1.007 / 1.012):
+
+| case | AVX-512 | AVX2 |
+|---|---:|---:|
+| 7x7 u8  | 1.026 (817 -> 839) | 1.058 (765 -> 809) |
+| 7x7 u16 | 1.031 (397 -> 405) | 1.029 (373 -> 384) |
+| 7x7 f32 | 1.028 (238 -> 241) | 1.016 (163 -> 169) |
+
+Against OpenCV 5.1 (`bench/interleaved.py --rounds 7 --cases 7u8`, 4096x4096, before the
+OP-03 merge, OpenCV on its AVX-512 path): 30.8 vs 813 (medianet AVX-512, median round
+26.75x) and 759 (medianet AVX2, 25.03x).
+
 ## 4. Filter throughput
 
-See `crates/medianet/README.md` for the tables. Summary (2026-12-09, GAPS.md G7), one
-thread, 4096x4096, vs OpenCV 5.1.0 `cv::medianBlur` in the same process
-(`bench/interleaved.py --rounds 7`, median of per-round ratios), AVX-512 / AVX2:
-3x3 u8 1.74 / 1.66, 3x3 u16 1.26 / 1.19, 3x3 f32 1.07 / 1.08, 5x5 u8 1.84 / 1.71,
-5x5 u16 1.54 / 1.45, 5x5 f32 1.06 / 0.90, 7x7 u8 26.6 / 25.0 (OpenCV falls back to a
-histogram filter). Outputs byte-identical to OpenCV for u8 (3, 5, 7) and u16 (3, 5).
+See `crates/medianet/README.md` for the tables. Summary (2026-12-09, GAPS.md G7 and
+open-problems OP-03), one thread, 4096x4096, `bench/interleaved.py --rounds 7`, median of
+per-round ratios. OpenCV 5.1.0 dispatches `medianBlur` to AVX-512 on this CPU (4.3), so the
+AVX-512 column is against OpenCV's default build and the AVX2 column against the same
+OpenCV with `OPENCV_CPU_DISABLE=AVX512-SKX,AVX512-CLX`. AVX-512 / AVX2: 3x3 u8 1.70 / 3.07,
+3x3 u16 1.26 / 1.52, 3x3 f32 1.13 / 1.38, 5x5 u8 2.00 / 2.28, 5x5 u16 1.90 / 1.78, 5x5 f32
+1.50 / 1.90, 7x7 u8 27.0 / 24.7 (OpenCV falls back to a histogram filter). Against OpenCV's
+default (AVX-512) build the medianet AVX2 path is also ahead in every cell; the smallest
+margin is 5x5 f32 at 1.19. Outputs byte-identical to OpenCV for u8 (3, 5, 7) and u16 (3, 5).
 
 ### 4.1 Why 3x3 lost, and what changed
 
@@ -147,8 +320,8 @@ portable 3x3 path and the 5x5/7x7 blocks sort columns into an L1-sized strip (ro
 strips inner); the 5x5/7x7 blocks read the source rows in place, with an aligned
 left/right border fill, instead of copying them into a ring buffer.
 
-Remaining gap: 5x5 f32 on AVX2 is 0.90x OpenCV (AVX-512 1.06x). It was not part of G7 and
-is listed in GAPS.md.
+The 5x5 gap this section used to list (f32 on AVX2 at 0.90x) is closed in 4.3; the 5x5 rows
+on x86 no longer use the block code below.
 
 Code-generation findings worth keeping:
 - Passing kernels as `impl Fn` fn items left them in `Fn::call` shims compiled for the
@@ -167,3 +340,116 @@ Code-generation findings worth keeping:
   separate `#[inline(always)]` functions that take slices (noalias) vectorized.
 - LLVM rewrites `valignd` with a register-shuffle pattern into `vpermt2ps` for f32; same
   speed.
+
+### 4.3 5x5 on x86: an L1 strip instead of registers (OP-03)
+
+The last cell behind OpenCV was 5x5 f32 on AVX2: 0.90x at 4096x4096 (0.93 / 0.90 / 0.85 at
+640x480 / 1920x1080 / 4096x4096 when re-measured at the start of this work).
+
+**OpenCV runs AVX-512 here.** OpenCV 5.1.0 (`opencv-python-headless` 5.1.0.95, dispatch list
+`AVX2 AVX512_SKX ...`) has a 5x5 f32 loop for each ISA. Disassembled from `cv2.abi3.so`: the
+AVX2 loop is 270 instructions per 8 pixels (25 unaligned loads, 202 `vminps`/`vmaxps`, about
+18 spills); the AVX-512 loop is 240 instructions per 16 pixels (202 min/max on zmm, no
+spills), and that is the one that runs. `cv2.getCPUFeaturesLine()` marks AVX512-SKX as
+dispatched, and disabling it changes the speed (2048x2048 f32, best of 12: 5x5 431 -> 270
+Mpix/s, 3x3 2,219 -> 1,821). The README's earlier "OpenCV has no AVX-512 code for
+medianBlur (same speed with either disabled)" came from `OPENCV_CPU_DISABLE=AVX512_SKX`,
+which OpenCV ignores with "unknown CPU feature"; the names are `AVX512-SKX,AVX512-CLX`. So
+the 0.90x cell compared medianet's AVX2 code with OpenCV's AVX-512 code. AVX2 against AVX2,
+the old code was already ahead: 1.69 / 1.66 / 1.55 (main at 7dbae0e, 7 rounds, 13:18 UTC).
+`interleaved.py` now prints OpenCV's feature line, and the README table has both
+comparisons. The goal below was kept as stated, against OpenCV's fastest path.
+
+**Where the old AVX2 loop spent its time.** No `perf` on this VM (Firecracker guest kernel,
+no linux-tools), so: microbenchmarks (`vminps`/`vmaxps` ymm 2.0 per cycle on two ports,
+latency 4; `vpalignr` 1 per cycle; clock about 3.8 GHz from an `imul` chain; zmm min/max
+1.5 per cycle) and instruction counts from `objdump` of the bench shim, per vector of 8
+f32 pixels:
+
+| loop | instructions | min/max | loads | stores | spills | other |
+|---|---:|---:|---:|---:|---:|---|
+| old block path, column sorts | ~70 | 18 | 5 + 5 reloads | 5 + 5 stack copies | 0 | bounds checks, row pointers reloaded from the stack |
+| old block path, selection | 189 | 86 | 25 | 1 | 1 | ~50 scalar (bounds checks, pointer reloads) |
+| register rows (shifts) | 215 | 104 | 5 + 34 reloads | 1 + 34 spills | 34 | 15 `vpalignr`, 5 `vperm2f128`, 5 `vpermpd` + 5 `vblendps` |
+| **L1 strip, column sorts** | 40 | 18 | 5 | 5 | 0 | 6 scalar |
+| **L1 strip, selection** | 121 | 86 | 26 (most folded into min/max) | 1 | 0 | 9 scalar |
+
+The 104 min/max of a vector take 52 cycles on two ports, so that is the floor. The old path
+ran at about 76 cycles per vector (400 Mpix/s), the 1 KiB strip at about 55 (555 Mpix/s at
+640x480 in the A/B run), within 6% of the floor. Scalar ALU work competes for the same two ports, which is why
+deleting bounds checks and stack copies mattered as much as the spills.
+
+**Attempts (A/B, AVX2 f32, ratio to OpenCV's default build, median of 5 rounds).** Variants
+were switched in one process by an environment variable at commits c6e3b20 and 25d1565 of
+the `claude/medianet-5x5-f32-avx2` branch and timed by `bench/ab_variants.py` (OpenCV, then
+each variant, every round); the switch is gone from the merged code. Rows from different
+runs differ by the VM's drift.
+
+| variant | 640x480 | 1920x1080 | 4096x4096 |
+|---|---:|---:|---:|
+| old block path | 0.93 | 0.90 | 0.85 |
+| registers + shifts (3x3 recipe), PREFETCHT0 row y+3 at x | 1.03 | 0.95-0.98 | 0.91-0.92 |
+| registers + shifts, no prefetch | 1.12-1.14 | 1.04-1.05 | 0.98-0.99 |
+| same, PREFETCHT0 of row y+2 1 KiB ahead / PREFETCHT1 row y+2 2 KiB ahead | 1.01 / 1.01 | | 0.91 / 0.87 |
+| same, PREFETCHT1 of row y+3 at x | 1.02 | | 0.93 |
+| L1 strip, 512 B | 1.30 | 1.24 | 1.13 |
+| L1 strip, 1 KiB (chosen) | 1.30 | 1.24 | 1.15 |
+| L1 strip, 2 KiB | 1.27 | 1.22 | 1.07 |
+| L1 strip, 4 KiB | 1.21 | 1.20 | 1.04 |
+| L1 strip, 8 KiB | 1.05 | 1.06 | 1.00 |
+
+What the table says:
+- Keeping the 5x5 column sorts in registers (the 3x3 solution, brief item 2b) needs 15
+  carried sorted vectors (left boundary halves, current, next) plus the selection's
+  temporaries; with 16 ymm registers that is 34 spills per vector, on top of 25 shuffle
+  uops. It reached 0.99 at 4096x4096. Keeping only the 13 tableau
+  candidates does not help: `sel5x5` reads all 25 inputs (its first layer sorts the rank
+  rows), the 13-candidate reduction happens inside it.
+- Prefetching, which gave 3x3 +15-20%, costs 5x5 7-12% at every distance and level tried.
+  Five 16 KiB rows of a 4096-wide f32 image are 80 KiB, more than the 48 KiB L1, so a
+  row prefetched into L1 a whole output row early most likely evicts rows still in use;
+  the hardware prefetchers already keep up with one new row per output row (not measured
+  directly: no performance counters on this VM).
+- When another variant with a 10 KiB stack array was compiled into the same function, the
+  register variant's spill slots lost their 32-byte alignment (`vmovups` spills crossing
+  cache lines) and it fell to 0.65-0.69. Spill-heavy code is fragile in a way the strip
+  is not.
+- The strip keeps the five rank rows of 1 KiB of columns in L1 and reads the shifted
+  columns with unaligned loads, which x86 folds into the min/max instructions and which go
+  to the three load ports, not to the two min/max ports. No shuffles, no spills. Smaller
+  strips are better up to a point: the rank rows of one strip are read back while they are
+  still in L1 and the stores have long retired; 512 B and 1 KiB tie, 8 KiB loses the gain.
+- Rescheduling `sel5x5` to lower its register pressure (brief item 2a) was not needed: the
+  strip's selection loop has no spills on AVX2, so `kernels/sel5x5.mm` is unchanged and so
+  is its 0-1 proof.
+- Two output rows per pass sharing the middle column sorts was not tried (Adams patent,
+  README).
+
+**Other types and AVX-512.** The same strip row is generated for all seven pixel types on
+both ISAs (`row5_fn!` in `src/x86.rs`). A/B against the old block path in one process
+(best of 3 rounds each, Mpix/s ratio new / old, commit 25d1565):
+
+| ISA, image | u8 | u16 | i16 | u32 | f32 | f64 |
+|---|---:|---:|---:|---:|---:|---:|
+| AVX2, 1920x1080 | 1.14 | 1.20 | 1.13 | 1.20 | 1.25 | 1.24 |
+| AVX2, 4096x4096 | 1.18 | 1.21 | 1.23 | 1.19 | 1.23 | 1.26 |
+| AVX-512, 1920x1080 | 1.08 | 1.08 | 1.10 | 1.21 | 1.36 | 1.41 |
+| AVX-512, 4096x4096 | 1.16 | 1.17 | 1.20 | 1.17 | 1.32 | 1.37 |
+
+No cell got slower, so there is no per-type branch: `Method::Auto` 5x5 on x86 always takes
+the strip rows. 7x7 still uses the block path.
+
+**Gate runs** (`interleaved.py --cases 5f32 --rounds 7 --sizes 640x480,1920x1080,4096x4096`,
+median of per-round ratios):
+
+| session (UTC, 2026-12-09) | OpenCV build | 640x480 | 1920x1080 | 4096x4096 |
+|---|---|---:|---:|---:|
+| 1, 13:11 | default (AVX-512), medianet AVX2 | 1.34 | 1.26 | 1.19 |
+| 1, 13:11 | default (AVX-512), medianet AVX-512 | 1.80 | 1.66 | 1.56 |
+| 1, 13:16 | AVX-512 disabled, medianet AVX2 | 2.18 | 2.10 | 1.89 |
+| 2, 14:08 | default (AVX-512), medianet AVX2 | 1.33 | 1.25 | 1.13 |
+| 2, 14:08 | default (AVX-512), medianet AVX-512 | 1.81 | 1.64 | 1.43 |
+| 2, 14:09 | AVX-512 disabled, medianet AVX2 | 2.16 | 2.05 | 1.86 |
+
+Both sessions clear the gate (4096x4096 AVX2 >= 1.0, no smaller size behind). Before, at
+13:18 on main 7dbae0e: 0.94 against OpenCV's default build, 1.55 against its AVX2 build.

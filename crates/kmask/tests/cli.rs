@@ -100,11 +100,15 @@ fn utf16_and_partial_style() {
 fn scan_json_and_errors() {
     let src = fixture("memo.txt");
     let (ok, out, _) = run(&["scan", src.to_str().unwrap(), "--json"]);
-    assert!(ok);
-    // one JSON object per finding (JSON Lines)
+    assert!(!ok, "scan exits 1 when it finds personal data");
+    // one JSON line for the file, its findings inside (CLI.md)
     let lines: Vec<_> = out.lines().map(|l| kmask::json::parse(l).unwrap()).collect();
-    assert!(lines.len() >= 14, "{out}");
-    assert!(lines.iter().any(|j| j.get("kind").and_then(|k| k.as_str()) == Some("rrn")));
+    assert_eq!(lines.len(), 1, "{out}");
+    assert_eq!(lines[0].get("input").and_then(|k| k.as_str()), src.to_str());
+    let found = lines[0].get("findings").and_then(|f| f.as_arr()).unwrap();
+    assert!(found.len() >= 14, "{out}");
+    assert!(found.iter().any(|j| j.get("kind").and_then(|k| k.as_str()) == Some("rrn")));
+    assert!(found.iter().all(|j| j.get("rule").and_then(|k| k.as_str()).is_some_and(|r| r.starts_with("kmask/"))));
     let (ok, _, err) = run(&["restore", src.to_str().unwrap()]);
     assert!(!ok && err.contains("--table"), "{err}");
     let (ok, _, err) = run(&["nope.txt"]);

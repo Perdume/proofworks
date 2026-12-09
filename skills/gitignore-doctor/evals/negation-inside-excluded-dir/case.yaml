@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: negation-inside-excluded-dir
+expected_outcome: |
+  Explains that dist/ excludes the directory itself, git never looks inside an excluded
+  directory, so the !dist/robots.txt line is never applied. Changes dist/ to dist/* (keeping
+  !dist/robots.txt after it), and shows with ignorespec why (or git status) that
+  dist/robots.txt is no longer ignored while dist/bundle.js still is.
+context:
+  scaffold_script: scaffold.sh

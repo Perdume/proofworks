@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hh:head xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" version="1.4" secCnt="2"><hh:refList>
+<hh:numberings itemCnt="2">
+ <hh:numbering id="1" start="0">
+  <hh:paraHead start="1" level="1" numFormat="DIGIT">^1.</hh:paraHead>
+  <hh:paraHead start="1" level="2" numFormat="HANGUL_SYLLABLE">^2.</hh:paraHead>
+ </hh:numbering>
+ <hh:numbering id="2" start="0">
+  <hh:paraHead start="1" level="1" numFormat="DIGIT">^1.</hh:paraHead>
+  <hh:paraHead start="1" level="2" numFormat="DIGIT">^1-^2</hh:paraHead>
+  <hh:paraHead start="1" level="3" numFormat="CIRCLED_HANGUL_SYLLABLE">^3</hh:paraHead>
+ </hh:numbering>
+</hh:numberings>
+<hh:bullets itemCnt="1"><hh:bullet id="1" char="●" useImage="0"/></hh:bullets>
+<hh:paraProperties itemCnt="6">
+ <hh:paraPr id="0"><hh:heading type="NONE" idRef="0" level="0"/></hh:paraPr>
+ <hh:paraPr id="1"><hh:heading type="OUTLINE" idRef="0" level="0"/></hh:paraPr>
+ <hh:paraPr id="2"><hh:heading type="NUMBER" idRef="2" level="0"/></hh:paraPr>
+ <hh:paraPr id="3"><hh:heading type="NUMBER" idRef="2" level="1"/></hh:paraPr>
+ <hh:paraPr id="4"><hh:heading type="BULLET" idRef="1" level="0"/></hh:paraPr>
+ <hh:paraPr id="5"><hh:heading type="OUTLINE" idRef="0" level="1"/></hh:paraPr>
+ <hh:paraPr id="6"><hh:heading type="NUMBER" idRef="2" level="2"/></hh:paraPr>
+</hh:paraProperties>
+<hh:styles itemCnt="2"><hh:style id="0" type="PARA" name="바탕글" paraPrIDRef="0"/><hh:style id="2" type="PARA" name="개요 1" paraPrIDRef="1"/></hh:styles>
+</hh:refList></hh:head>

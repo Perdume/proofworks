@@ -5,7 +5,11 @@ use std::process::ExitCode;
 use urlguard::confusion::Reading;
 use urlguard::{analyze, check, Backend, Finding, Url, Verdict};
 
-const USAGE: &str = "urlguard: WHATWG URL parser and SSRF parser-confusion detector (zero dependencies)
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+urlguard - WHATWG URL parser and SSRF parser-confusion detector (zero dependencies)
 
 usage:
   urlguard diff  [--json] [URL...]
@@ -22,7 +26,15 @@ usage:
       hostname, port, pathname, search, hash, origin).
 
 With no URL arguments, URLs are read from standard input, one per line.
-Exit status: 0 clean, 1 findings or rejections, 2 usage error.";
+
+options:
+  --json         one JSON object per URL with \"input\" and \"ok\"; diff and check
+                 add \"findings\": [{\"rule\", \"severity\", \"message\"}]
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 clean, 1 findings or rejections, 2 usage or I/O error
+";
 
 fn json_str(s: &str) -> String {
     let mut o = String::with_capacity(s.len() + 2);
@@ -77,7 +89,21 @@ fn diff(urls: &[String], json: bool, out: &mut impl Write) -> io::Result<bool> {
         let w_err = a.whatwg.as_ref().err().map(|e| e.to_string());
         let groups = a.host_groups();
         if json {
-            let f: Vec<String> = findings.iter().map(|f| json_str(&f.to_string())).collect();
+            let f: Vec<String> = findings
+                .iter()
+                .map(|f| {
+                    let (rule, sev) = match f {
+                        Finding::HostMismatch { .. } => ("host-mismatch", "high"),
+                        Finding::PortMismatch { .. } => ("port-mismatch", "high"),
+                        Finding::BackendRejects(_) => ("backend-rejects", "low"),
+                        Finding::WhatwgRejects(_) => ("whatwg-rejects", "low"),
+                    };
+                    format!(
+                        "{{\"rule\":\"urlguard/{rule}\",\"severity\":\"{sev}\",\"message\":{}}}",
+                        json_str(&f.to_string())
+                    )
+                })
+                .collect();
             let b: Vec<String> = Backend::ALL.iter().map(|&b| format!("\"{}\":{}", b.short(), reading_json(a.reading(b), err(b)))).collect();
             let g: Vec<String> = groups
                 .iter()
@@ -85,8 +111,9 @@ fn diff(urls: &[String], json: bool, out: &mut impl Write) -> io::Result<bool> {
                 .collect();
             writeln!(
                 out,
-                "{{\"input\":{},\"verdict\":{},\"whatwg\":{},{},\"hosts\":[{}],\"findings\":[{}]}}",
+                "{{\"input\":{},\"ok\":{},\"verdict\":{},\"whatwg\":{},{},\"hosts\":[{}],\"findings\":[{}]}}",
                 json_str(u),
+                v != Verdict::Divergent,
                 json_str(&v.to_string()),
                 reading_json(a.whatwg_reading(), w_err),
                 b.join(","),
@@ -133,7 +160,14 @@ fn check_cmd(urls: &[String], schemes: &[String], json: bool, out: &mut impl Wri
             Err(r) => {
                 rejected = true;
                 if json {
-                    writeln!(out, "{{\"input\":{},\"ok\":false,\"rule\":{},\"reason\":{}}}", json_str(u), json_str(r.code()), json_str(&r.to_string()))?;
+                    let reason = json_str(&r.to_string());
+                    writeln!(
+                        out,
+                        "{{\"input\":{},\"ok\":false,\"rule\":{},\"reason\":{reason},\"findings\":[{{\"rule\":{},\"severity\":\"high\",\"message\":{reason}}}]}}",
+                        json_str(u),
+                        json_str(r.code()),
+                        json_str(&format!("urlguard/{}", r.code())),
+                    )?;
                 } else {
                     writeln!(out, "FAIL {}  {r}", show_input(u))?;
                 }
@@ -167,7 +201,7 @@ fn parse_cmd(urls: &[String], base: Option<&str>, json: bool, out: &mut impl Wri
                 ];
                 if json {
                     let body: Vec<String> = fields.iter().map(|(k, v)| format!("{}:{}", json_str(k), json_str(v))).collect();
-                    writeln!(out, "{{\"input\":{},{}}}", json_str(u), body.join(","))?;
+                    writeln!(out, "{{\"input\":{},\"ok\":true,{}}}", json_str(u), body.join(","))?;
                 } else {
                     for (k, v) in fields {
                         writeln!(out, "{k:9} {v}")?;
@@ -178,7 +212,7 @@ fn parse_cmd(urls: &[String], base: Option<&str>, json: bool, out: &mut impl Wri
             Err(e) => {
                 failed = true;
                 if json {
-                    writeln!(out, "{{\"input\":{},\"error\":{}}}", json_str(u), json_str(&e.to_string()))?;
+                    writeln!(out, "{{\"input\":{},\"ok\":false,\"error\":{}}}", json_str(u), json_str(&e.to_string()))?;
                 } else {
                     writeln!(out, "error     {e}  ({})\n", show_input(u))?;
                 }
@@ -188,15 +222,19 @@ fn parse_cmd(urls: &[String], base: Option<&str>, json: bool, out: &mut impl Wri
     Ok(failed)
 }
 
-fn main() -> ExitCode {
-    let mut args = std::env::args().skip(1);
+pub fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let mut args = cli::args().skip(1);
     let Some(cmd) = args.next() else {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
     };
-    if cmd == "-h" || cmd == "--help" || cmd == "help" {
-        println!("{USAGE}");
+    if cmd == "help" {
+        print!("{}", cli::usage_text(USAGE));
         return ExitCode::SUCCESS;
+    }
+    if !matches!(cmd.as_str(), "diff" | "check" | "parse") {
+        cli::usage_error(format_args!("unknown command '{cmd}'"));
     }
     let mut json = false;
     let mut base = None;
@@ -205,13 +243,18 @@ fn main() -> ExitCode {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--json" => json = true,
-            "--base" => base = args.next(),
-            "--schemes" => schemes = args.next().unwrap_or_default().split(',').map(|s| s.trim().to_ascii_lowercase()).collect(),
+            "--base" => base = Some(args.next().unwrap_or_else(|| cli::usage_error("--base needs a URL"))),
+            "--schemes" => {
+                let v = args.next().unwrap_or_else(|| cli::usage_error("--schemes needs a list"));
+                schemes = v.split(',').map(|s| s.trim().to_ascii_lowercase()).collect();
+            }
             "--" => urls.extend(args.by_ref()),
+            o if o.len() > 2 && o.starts_with("--") => cli::usage_error(format_args!("unknown option '{o}'")),
             _ => urls.push(a),
         }
     }
     if urls.is_empty() {
+        cli::stdin_or_usage(USAGE);
         urls = io::stdin().lock().lines().map_while(Result::ok).filter(|l| !l.is_empty()).collect();
     }
     let mut out = io::BufWriter::new(io::stdout().lock());
@@ -219,10 +262,7 @@ fn main() -> ExitCode {
         "diff" => diff(&urls, json, &mut out),
         "check" => check_cmd(&urls, &schemes, json, &mut out),
         "parse" => parse_cmd(&urls, base.as_deref(), json, &mut out),
-        _ => {
-            eprintln!("unknown command {cmd:?}\n\n{USAGE}");
-            return ExitCode::from(2);
-        }
+        _ => unreachable!("command checked above"),
     };
     let _ = out.flush();
     match r {

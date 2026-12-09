@@ -25,15 +25,16 @@ fn check_lists_bad_rows_and_missing_tuples() {
     let (code, out, _) = run(&d, &["check", "m.model", "t.tsv", "--missing", "3"]);
     assert_eq!(code, 1);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines[0], "3 rows: 1 violate constraints, 1 incomplete; 13 of 18 required 2-way tuples missing (lower bound 6 rows)");
-    assert_eq!(lines[1], "t.tsv: line 4: breaks m.model line 6: IF [Browser] = \"Safari\" THEN [OS] <> \"Windows\";");
-    assert_eq!(lines[2], "t.tsv: line 5: incomplete, not counted (no value for Locale)");
-    // By hand: Browser x OS 9 - 3 excluded - Chrome/Windows; Browser x Locale 6 - 2; OS x Locale 6 - 2.
+    assert_eq!(lines[0], "3 rows: 1 violate constraints, 1 incomplete; 15 of 18 required 2-way tuples missing (lower bound 6 rows)");
+    assert_eq!(lines[1], "t.tsv: line 4: not counted: breaks m.model line 6: IF [Browser] = \"Safari\" THEN [OS] <> \"Windows\";");
+    assert_eq!(lines[2], "t.tsv: line 5: not counted: no value for Locale");
+    // Only line 2 counts (line 4 breaks a constraint, line 5 is incomplete). By hand:
+    // Browser x OS 9 - 3 excluded - Chrome/Windows; Browser x Locale 6 - 1; OS x Locale 6 - 1.
     assert_eq!(lines[3], "missing: Browser=Chrome, OS=macOS");
     assert_eq!(lines[4], "missing: Browser=Firefox, OS=Windows");
-    assert_eq!(lines[6], "... 10 more (--missing all lists every one)");
+    assert_eq!(lines[6], "... 12 more (--missing all lists every one)");
     let (_, all, _) = run(&d, &["check", "m.model", "t.tsv", "--missing", "all"]);
-    assert_eq!(all.lines().filter(|l| l.starts_with("missing: ")).count(), 13);
+    assert_eq!(all.lines().filter(|l| l.starts_with("missing: ")).count(), 15);
     // Without --missing: one example, as before.
     let (_, one, _) = run(&d, &["check", "m.model", "t.tsv"]);
     assert_eq!(one.lines().last().unwrap(), "e.g. missing: Browser=Chrome, OS=macOS");

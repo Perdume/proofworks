@@ -1,0 +1,30 @@
+[package]
+name = "composespec"
+version = "0.1.0"
+description = "Zero-dependency Compose Spec engine: interpolation, .env/env_file precedence, multi-file merge with !reset/!override, extends and profiles, producing the same effective configuration as `docker compose config`"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/composespec"
+publish = false
+keywords = ["docker-compose", "compose", "yaml", "config", "no_std"]
+categories = ["config", "parser-implementations", "no-std"]
+
+# composespec reuses engines of this workspace (the YAML 1.2 parser of yamlguard and the
+# Compose interpolation model of dotenv-canon) and nothing from outside it;
+# scripts/hygiene.sh enforces exactly that for crates marked `bundle`.
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+yamlguard = { path = "../yamlguard", version = "=0.1.0", default-features = false }
+dotenv-canon = { path = "../dotenv-canon", version = "=0.1.0", default-features = false }
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "composespec"
+required-features = ["std"]

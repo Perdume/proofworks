@@ -2,7 +2,7 @@ schema_version: "1.1"
 name: existing-table-gaps
 expected_outcome: |
   Converts the cases to a tab-separated table and runs covarr check against a model with the
-  four constraints. Reports that the list is not pairwise: 33 of 83 valid pairs are missing
+  four constraints. Reports that the list is not pairwise: 37 of 83 valid pairs are missing (the Edge-on-Linux row does not count)
   (gives examples such as Chrome on Linux or Firefox on macOS), and that the Edge-on-Linux case
   cannot run under the user's own constraints. Asks for or proposes fixing or dropping that
   case, keeps the other nine unchanged, adds only the missing coverage with covarr gen --seeds

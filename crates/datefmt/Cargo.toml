@@ -1,0 +1,23 @@
+[package]
+name = "datefmt"
+version = "0.1.0"
+description = "Date format strings as Java, SimpleDateFormat, ICU, date-fns, C strftime, Python, Ruby and PHP read them: tokens, rendering, cross-dialect translation and trap lint"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/datefmt"
+publish = false
+keywords = ["strftime", "datetimeformatter", "date-format", "icu", "date-fns"]
+categories = ["date-and-time", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the command-line tool and loading zones from /usr/share/zoneinfo.
+std = []
+
+[[bin]]
+name = "datefmt"
+required-features = ["std"]

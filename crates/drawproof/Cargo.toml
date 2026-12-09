@@ -1,0 +1,24 @@
+[package]
+name = "drawproof"
+version = "0.1.0"
+description = "Zero-dependency no_std verifiable draws: commit to a secret and a roster, mix in a future public value, unbiased SHA-256 rejection sampling and Fisher-Yates, a plain-text record anyone can re-check"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/drawproof"
+publish = false
+keywords = ["lottery", "draw", "commitment", "sha256", "shuffle"]
+categories = ["algorithms", "cryptography", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error for Error and the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "drawproof"
+path = "src/bin/drawproof.rs"
+required-features = ["std"]

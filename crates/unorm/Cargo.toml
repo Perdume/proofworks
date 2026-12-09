@@ -1,0 +1,24 @@
+[package]
+name = "unorm"
+version = "0.1.0"
+description = "Zero-dependency no_std Unicode normalization (NFC, NFD, NFKC, NFKD) with Unicode 18.0.0 tables: passes every line of NormalizationTest.txt, quick check, canonical/compatibility equivalence, and a CLI that finds macOS NFD file names"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/unorm"
+publish = false
+keywords = ["unicode", "normalization", "nfc", "nfd", "hangul"]
+categories = ["no-std", "text-processing", "internationalization"]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "unorm"
+path = "src/bin/unorm.rs"
+required-features = ["std"]
