@@ -18,7 +18,12 @@ unitdist cnf FILE --colors K [--units 'L..']   k-coloring formula (DIMACS) on st
 unitdist star FILE --colors K --step R --ring-start U [--center C] [--cubes CUBES]
                                                check a rotation star split; with CUBES, check that
                                                its cubes cover every case and print their units
-unitdist drup CNF PROOF|-                      check a DRUP/DRAT proof that CNF is unsatisfiable
+unitdist drup CNF PROOF|- [--core OUT] [--trim OUT]
+                                               check a DRUP/DRAT proof that CNF is unsatisfiable;
+                                               --core writes the 1-based indices of the CNF clauses
+                                               the refutation uses (one per line); --trim writes the
+                                               proof cut down to the lemmas it uses (PROOF must be
+                                               a file, it is read twice)
 
 FILE format: header `<label> <n> <d> <D> <V>`, then V rows of d integers (optional color):
 the point (c0 + c1 xi + ... + c_{d-1} xi^{d-1}) / D with xi = exp(2 pi i / n).
@@ -198,7 +203,12 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             let cnf_path = args.get(1).ok_or(USAGE)?;
             let proof_path = args.get(2).ok_or(USAGE)?;
             let t = Instant::now();
-            let mut ch = Checker::new();
+            let core_out = opt(args, "--core");
+            let trim_out = opt(args, "--trim");
+            if trim_out.is_some() && proof_path == "-" {
+                return Err("--trim needs the proof as a file (it is read twice)".into());
+            }
+            let mut ch = if core_out.is_some() || trim_out.is_some() { Checker::with_core() } else { Checker::new() };
             let f = fs::File::open(cnf_path).map_err(|e| format!("{cnf_path}: {e}"))?;
             let (v, c) = read_cnf(&mut ch, f).map_err(|e| e.to_string())?;
             let res = if proof_path == "-" {
@@ -224,6 +234,18 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             writeln!(out, "c checked in {:.2} s", t.elapsed().as_secs_f64()).ok();
             match res {
                 Ok(()) => {
+                    if let Some(path) = core_out {
+                        let core = ch.core().ok_or("no core: a RAT step was used, or tracking failed")?;
+                        let text: String = core.iter().map(|i| format!("{}\n", i + 1)).collect();
+                        fs::write(path, text).map_err(|e| format!("{path}: {e}"))?;
+                        writeln!(out, "c core: {} of {} formula clauses, written to {path}", core.len(), c).ok();
+                    }
+                    if let Some(path) = trim_out {
+                        let f = fs::File::open(proof_path).map_err(|e| e.to_string())?;
+                        let w = io::BufWriter::new(fs::File::create(path).map_err(|e| format!("{path}: {e}"))?);
+                        let kept = ch.trim(f, w).map_err(|e| e.to_string())?;
+                        writeln!(out, "c trimmed proof: {kept} of {} lemmas, written to {path}", ch.stats.lemmas).ok();
+                    }
                     writeln!(out, "s VERIFIED UNSAT").ok();
                     Ok(ExitCode::SUCCESS)
                 }

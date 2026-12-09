@@ -6,7 +6,8 @@ usage: python3 g449_check.py G449.k21 WORKDIR [--jobs 4] [--bin PATH]
    that the cubes cover every coloring up to symmetry, and prints each cube's unit literals.
 2. For each cube: `unitdist cnf` writes base formula + units, and
    `zcat WORKDIR/proofs/<word>.drup.gz | unitdist drup cube.cnf -` must print `s VERIFIED UNSAT`.
-Results: WORKDIR/check.tsv (word, verdict, lemmas, seconds, proof sha256 of the decompressed text).
+Results: WORKDIR/check.tsv (word, verdict, lemmas, seconds, proof sha256 of the decompressed text),
+and WORKDIR/cores/<word>.core: 1-based indices of the CNF clauses the refutation uses.
 """
 import argparse, hashlib, os, subprocess, sys, itertools, time
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +22,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--bin', default=os.path.join(ROOT, 'target', 'release', 'unitdist'))
     ap.add_argument('--only', default='')
+    ap.add_argument('--ready-only', action='store_true', help='only cubes already solved (solve.tsv)')
     a = ap.parse_args()
     words = sorted({canon(w) for w in itertools.product((2, 3, 4), repeat=7)})
     cubes = os.path.join(a.workdir, 'cubes.txt')
@@ -38,6 +40,9 @@ def main():
             f = ln.split()
             units[f[1]] = f[2:]
     todo = sorted(units)
+    if a.ready_only:
+        solved = {ln.split('\t')[0] for ln in open(os.path.join(a.workdir, 'solve.tsv')) if '\tUNSAT\t' in ln}
+        todo = [w for w in todo if w in solved]
     if a.only:
         todo = [w for w in todo if w in a.only.split(',')]
     done = set()
@@ -57,7 +62,9 @@ def main():
         t = time.time()
         z = subprocess.Popen(['zcat', proof], stdout=subprocess.PIPE)
         h = hashlib.sha256()
-        chk = subprocess.Popen([a.bin, 'drup', cnf, '-'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=False)
+        os.makedirs(os.path.join(a.workdir, 'cores'), exist_ok=True)
+        core = os.path.join(a.workdir, 'cores', w + '.core')
+        chk = subprocess.Popen([a.bin, 'drup', cnf, '-', '--core', core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=False)
         while True:
             b = z.stdout.read(1 << 20)
             if not b:

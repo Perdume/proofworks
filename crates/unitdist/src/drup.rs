@@ -99,6 +99,30 @@ pub struct Checker {
     inconsistent: bool,
     /// Counters.
     pub stats: Stats,
+    // core tracking (see `with_core`)
+    track: bool,
+    origin: Vec<u32>,
+    dep_start: Vec<u64>,
+    dep_len: Vec<u32>,
+    deps: Vec<u32>,
+    final_deps: Option<Vec<u32>>,
+    seen: Vec<bool>,
+    rat_used: bool,
+    next_original: u32,
+    steps: Vec<u32>,
+}
+
+/// Flag bit in `Checker::steps` for an applied deletion.
+const DEL: u32 = 1 << 31;
+
+/// Outcome of a reverse unit propagation test.
+enum Rup {
+    /// Propagation ran into a conflict in this clause.
+    Conflict(u32),
+    /// A literal of the clause is true at the top level (this variable).
+    Satisfied(u32),
+    /// No conflict: the clause is not RUP.
+    Open,
 }
 
 #[inline]
@@ -140,7 +164,123 @@ impl Checker {
             mark: vec![false; 2],
             inconsistent: false,
             stats: Stats::default(),
+            track: false,
+            origin: Vec::new(),
+            dep_start: Vec::new(),
+            dep_len: Vec::new(),
+            deps: Vec::new(),
+            final_deps: None,
+            seen: vec![false],
+            rat_used: false,
+            next_original: 0,
+            steps: Vec::new(),
         }
+    }
+
+    /// A checker that also records, for every lemma, the clauses its RUP step used, so
+    /// that [`Checker::core`] can report which formula clauses the refutation needs.
+    pub fn with_core() -> Checker {
+        let mut c = Checker::new();
+        c.track = true;
+        c
+    }
+
+    /// Indices (0-based, in CNF order) of the formula clauses that the refutation uses,
+    /// following dependencies back from the empty clause. `None` unless the checker was
+    /// made with [`Checker::with_core`], the proof derived the empty clause, and no lemma
+    /// needed RAT (RAT steps are checked but not traced).
+    pub fn core(&self) -> Option<Vec<u32>> {
+        let marked = self.marked()?;
+        let mut core: Vec<u32> = (0..self.clauses.len()).filter(|&c| marked[c] && self.origin[c] != NONE).map(|c| self.origin[c]).collect();
+        core.sort_unstable();
+        core.dedup();
+        Some(core)
+    }
+
+    /// Clauses (formula clauses and lemmas) reachable from the empty clause.
+    fn marked(&self) -> Option<Vec<bool>> {
+        if !self.track || self.rat_used {
+            return None;
+        }
+        let fin = self.final_deps.as_ref()?;
+        let mut marked = vec![false; self.clauses.len()];
+        let mut stack: Vec<u32> = fin.clone();
+        while let Some(c) = stack.pop() {
+            let ci = c as usize;
+            if marked[ci] {
+                continue;
+            }
+            marked[ci] = true;
+            if self.origin[ci] == NONE {
+                let st = self.dep_start[ci] as usize;
+                stack.extend_from_slice(&self.deps[st..st + self.dep_len[ci] as usize]);
+            }
+        }
+        Some(marked)
+    }
+
+    /// Write the proof restricted to the lemmas the refutation uses (and the deletions
+    /// of those lemmas that were applied), ending with the empty clause. `proof` must be
+    /// the same proof that was checked. The result is a DRUP proof of the core formula.
+    pub fn trim<R: Read, W: io::Write>(&self, proof: R, mut out: W) -> Result<u64, Failure> {
+        let marked = self.marked().ok_or_else(|| Failure::Parse("no core to trim with".into()))?;
+        let mut reader = io::BufReader::with_capacity(1 << 20, proof);
+        let binary = {
+            let buf = reader.fill_buf().map_err(|e| Failure::Parse(e.to_string()))?;
+            is_binary(buf)
+        };
+        let mut lits = Vec::new();
+        let mut kept = 0u64;
+        let io_err = |e: io::Error| Failure::Parse(e.to_string());
+        for &st in &self.steps {
+            let is_delete = if binary { read_binary_step(&mut reader, &mut lits)? } else { read_text_step(&mut reader, &mut lits)? };
+            let Some(is_delete) = is_delete else { break };
+            if st == NONE || is_delete != (st & DEL != 0) {
+                continue;
+            }
+            let id = (st & !DEL) as usize;
+            if !marked[id] {
+                continue;
+            }
+            let body: Vec<String> = lits.iter().map(|x| x.to_string()).collect();
+            if is_delete {
+                write!(out, "d ").map_err(io_err)?;
+            } else {
+                kept += 1;
+            }
+            writeln!(out, "{} 0", body.join(" ")).map_err(io_err)?;
+        }
+        writeln!(out, "0").map_err(io_err)?;
+        Ok(kept)
+    }
+
+    /// The clause `start` (if any) plus the reasons of every variable reachable from it and
+    /// from `vars` in the implication graph.
+    fn analyze(&mut self, start: Option<u32>, vars: &[u32]) -> Vec<u32> {
+        let mut out = Vec::new();
+        let mut stack: Vec<u32> = vars.to_vec();
+        if let Some(c) = start {
+            out.push(c);
+            stack.extend(self.clauses[c as usize].lits.iter().map(|&l| l >> 1));
+        }
+        let mut touched = Vec::new();
+        while let Some(v) = stack.pop() {
+            let vi = v as usize;
+            if self.seen[vi] {
+                continue;
+            }
+            self.seen[vi] = true;
+            touched.push(vi);
+            let r = self.reason[vi];
+            if r != NONE {
+                out.push(r);
+                stack.extend(self.clauses[r as usize].lits.iter().map(|&l| l >> 1).filter(|&w| w != v));
+            }
+        }
+        for vi in touched {
+            self.seen[vi] = false;
+        }
+        out
     }
 
     /// True once the empty clause has been derived.
@@ -155,6 +295,7 @@ impl Checker {
             self.mark.resize(need, false);
             self.watches.resize_with(need, Vec::new);
             self.reason.resize(var as usize + 1, NONE);
+            self.seen.resize(var as usize + 1, false);
         }
     }
 
@@ -191,8 +332,8 @@ impl Checker {
         self.qhead = to;
     }
 
-    /// Unit propagation; returns true on conflict.
-    fn propagate(&mut self) -> bool {
+    /// Unit propagation; returns the conflicting clause, or `NONE`.
+    fn propagate(&mut self) -> u32 {
         while self.qhead < self.trail.len() {
             let p = self.trail[self.qhead];
             self.qhead += 1;
@@ -200,7 +341,7 @@ impl Checker {
             let mut ws = std::mem::take(&mut self.watches[fl as usize]);
             let mut i = 0;
             let mut j = 0;
-            let mut conflict = false;
+            let mut conflict = NONE;
             while i < ws.len() {
                 let w = ws[i];
                 i += 1;
@@ -238,7 +379,7 @@ impl Checker {
                 ws[j] = Watch { cref: w.cref, blocker: first };
                 j += 1;
                 if self.val[first as usize] == -1 {
-                    conflict = true;
+                    conflict = w.cref;
                     while i < ws.len() {
                         ws[j] = ws[i];
                         i += 1;
@@ -254,16 +395,23 @@ impl Checker {
             }
             ws.truncate(j);
             self.watches[fl as usize] = ws;
-            if conflict {
-                return true;
+            if conflict != NONE {
+                return conflict;
             }
         }
-        false
+        NONE
     }
 
-    /// Store a clause (already normalized) and attach it at the top level.
-    fn store(&mut self, lits: Vec<u32>) {
+    /// Store a clause (already normalized) and attach it at the top level. `origin` is
+    /// the CNF index of a formula clause or `NONE` for a lemma with dependencies `deps`.
+    fn store(&mut self, lits: Vec<u32>, origin: u32, deps: &[u32]) {
         let cref = self.clauses.len() as u32;
+        if self.track {
+            self.origin.push(origin);
+            self.dep_start.push(self.deps.len() as u64);
+            self.dep_len.push(deps.len() as u32);
+            self.deps.extend_from_slice(deps);
+        }
         let h = lits.iter().fold(0u64, |a, &l| a.wrapping_add(mix(l)));
         self.table.entry(h).or_default().push(cref);
         let mut lits = lits;
@@ -293,13 +441,20 @@ impl Checker {
             0 => {
                 self.clauses.push(Clause { lits, deleted: false });
                 self.inconsistent = true;
+                if self.track {
+                    self.final_deps = Some(self.analyze(Some(cref), &[]));
+                }
             }
             1 => {
                 let u = lits[0];
                 self.clauses.push(Clause { lits, deleted: false });
                 self.assign(u, cref);
-                if self.propagate() {
+                let k = self.propagate();
+                if k != NONE {
                     self.inconsistent = true;
+                    if self.track {
+                        self.final_deps = Some(self.analyze(Some(k), &[]));
+                    }
                 }
             }
             _ => {
@@ -313,27 +468,44 @@ impl Checker {
     /// Add a clause of the formula.
     pub fn add_original(&mut self, lits: &[i32]) {
         self.stats.original += 1;
+        let idx = self.next_original;
+        self.next_original += 1;
         if let Some(v) = self.normalize(lits) {
-            self.store(v);
+            self.store(v, idx, &[]);
         }
     }
 
-    /// RUP test of normalized `lits` against the current clause set.
-    fn rup(&mut self, lits: &[u32]) -> bool {
+    /// RUP test of normalized `lits` against the current clause set. With core tracking,
+    /// `deps` receives the clauses the derivation used.
+    fn rup(&mut self, lits: &[u32], deps: Option<&mut Vec<u32>>) -> bool {
         let mark = self.trail.len();
+        let mut res = Rup::Open;
         for &l in lits {
             match self.val[l as usize] {
                 1 => {
-                    self.backtrack(mark);
-                    return true;
+                    res = Rup::Satisfied(l >> 1);
+                    break;
                 }
                 0 => self.assign(l ^ 1, NONE),
                 _ => {}
             }
         }
-        let c = self.propagate();
+        if let Rup::Open = res {
+            let k = self.propagate();
+            if k != NONE {
+                res = Rup::Conflict(k);
+            }
+        }
+        let ok = !matches!(res, Rup::Open);
+        if let Some(d) = deps {
+            match res {
+                Rup::Conflict(k) => *d = self.analyze(Some(k), &[]),
+                Rup::Satisfied(v) => *d = self.analyze(None, &[v]),
+                Rup::Open => {}
+            }
+        }
         self.backtrack(mark);
-        c
+        ok
     }
 
     /// Check a lemma; on success it is added to the clause set.
@@ -342,7 +514,7 @@ impl Checker {
         if self.inconsistent {
             self.stats.after_conflict += 1;
             if let Some(v) = self.normalize(lits) {
-                self.store(v);
+                self.store(v, NONE, &[]);
             }
             return Ok(());
         }
@@ -350,14 +522,17 @@ impl Checker {
             self.stats.trivial += 1;
             return Ok(());
         };
-        if v.iter().any(|&l| self.val[l as usize] == 1) {
+        if let Some(&l) = v.iter().find(|&&l| self.val[l as usize] == 1) {
             self.stats.trivial += 1;
-            self.store(v);
+            let d = if self.track { self.analyze(None, &[l >> 1]) } else { Vec::new() };
+            self.store(v, NONE, &d);
             return Ok(());
         }
-        if self.rup(&v) {
+        let mut d = Vec::new();
+        let tracking = self.track;
+        if self.rup(&v, if tracking { Some(&mut d) } else { None }) {
             self.stats.rup += 1;
-            self.store(v);
+            self.store(v, NONE, &d);
             return Ok(());
         }
         // RAT on the first literal as written in the proof
@@ -365,7 +540,8 @@ impl Checker {
             let p = lit_of(first);
             if self.rat(&v, p) {
                 self.stats.rat += 1;
-                self.store(v);
+                self.rat_used = true;
+                self.store(v, NONE, &[]);
                 return Ok(());
             }
         }
@@ -388,7 +564,7 @@ impl Checker {
             if r.windows(2).any(|w| w[0] ^ 1 == w[1]) {
                 continue; // tautological resolvent
             }
-            if !self.rup(&r) {
+            if !self.rup(&r, None) {
                 return false;
             }
         }
@@ -396,10 +572,10 @@ impl Checker {
     }
 
     /// Apply a deletion (see the module documentation for which ones are ignored).
-    pub fn delete(&mut self, lits: &[i32]) {
+    pub fn delete(&mut self, lits: &[i32]) -> u32 {
         let Some(v) = self.normalize(lits) else {
             self.stats.deletions_missing += 1;
-            return;
+            return NONE;
         };
         let h = v.iter().fold(0u64, |a, &l| a.wrapping_add(mix(l)));
         for &l in &v {
@@ -420,7 +596,7 @@ impl Checker {
         }
         let Some((pos, c)) = found else {
             self.stats.deletions_missing += 1;
-            return;
+            return NONE;
         };
         let is_reason = self.clauses[c as usize]
             .lits
@@ -428,7 +604,7 @@ impl Checker {
             .any(|&l| self.val[l as usize] == 1 && self.reason[(l >> 1) as usize] == c);
         if is_reason {
             self.stats.deletions_ignored += 1;
-            return;
+            return NONE;
         }
         let list = self.table.get_mut(&h).unwrap();
         list.swap_remove(pos);
@@ -439,6 +615,7 @@ impl Checker {
         cl.deleted = true;
         cl.lits = Vec::new();
         self.stats.deleted += 1;
+        c
     }
 
     /// Feed a whole proof; `Ok` when the empty clause has been derived.
@@ -456,11 +633,17 @@ impl Checker {
         while let Some(is_delete) = next(&mut reader, &mut lits)? {
             step += 1;
             if is_delete {
-                if !self.inconsistent {
-                    self.delete(&lits);
+                let before = self.stats.deleted;
+                let id = if !self.inconsistent { self.delete(&lits) } else { NONE };
+                if self.track {
+                    self.steps.push(if self.stats.deleted > before { id | DEL } else { NONE });
                 }
             } else {
+                let before = self.clauses.len();
                 self.add_lemma(step, &lits)?;
+                if self.track {
+                    self.steps.push(if self.clauses.len() > before { before as u32 } else { NONE });
+                }
                 if self.inconsistent {
                     // the empty clause follows; later steps cannot change that
                     return Ok(());
@@ -687,6 +870,66 @@ mod tests {
         let mut c = checker(TWO);
         assert!(c.check_proof("3 0\n2 0\n0\n".as_bytes()).is_ok());
         assert_eq!(c.stats.rat, 1);
+    }
+
+    #[test]
+    fn core_excludes_unused_clauses() {
+        // clauses 0..3 are TWO, clause 4 (3 4) and clause 5 (-3 5) are not needed
+        let mut c = Checker::with_core();
+        for cl in TWO.iter().copied().chain([&[3, 4][..], &[-3, 5][..]]) {
+            c.add_original(cl);
+        }
+        assert!(c.check_proof("2 0\n0\n".as_bytes()).is_ok());
+        assert_eq!(c.core(), Some(vec![0, 1, 2, 3]));
+        // a proof whose first lemma uses only (1 2) (-1 2): core still needs all four,
+        // because the empty clause comes from 2 together with (1 -2) and (-1 -2)
+        let mut c = Checker::with_core();
+        for cl in [&[9, 9][..]].into_iter().chain(TWO.iter().copied()) {
+            c.add_original(cl);
+        }
+        assert!(c.check_proof("2 0\n0\n".as_bytes()).is_ok());
+        assert_eq!(c.core(), Some(vec![1, 2, 3, 4]));
+        // without tracking there is no core
+        let mut c = checker(TWO);
+        assert!(c.check_proof("2 0\n0\n".as_bytes()).is_ok());
+        assert_eq!(c.core(), None);
+    }
+
+    #[test]
+    fn trimmed_proof_checks_on_core_formula() {
+        // formula: TWO plus junk; proof with a useless lemma and a deletion
+        let cnf: Vec<&[i32]> = vec![&[1, 2], &[3, 4], &[-1, 2], &[1, -2], &[-3, 5], &[-1, -2]];
+        let proof = "3 5 4 0\nd 3 5 4 0\n1 2 3 0\n2 0\n0\n";
+        let mut c = Checker::with_core();
+        for cl in &cnf {
+            c.add_original(cl);
+        }
+        assert!(c.check_proof(proof.as_bytes()).is_ok());
+        let core = c.core().unwrap();
+        assert_eq!(core, vec![0, 2, 3, 5]);
+        let mut out = Vec::new();
+        let kept = c.trim(proof.as_bytes(), &mut out).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        assert_eq!(kept, 1, "{text}");
+        assert_eq!(text, "2 0\n0\n");
+        // the trimmed proof refutes the core formula alone
+        let mut c2 = Checker::new();
+        for &i in &core {
+            c2.add_original(cnf[i as usize]);
+        }
+        assert!(c2.check_proof(text.as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn core_of_unit_propagation_refutation() {
+        // (1) (-1 2) (-2) is refuted by propagation alone; (3 4) is not in the core
+        let mut c = Checker::with_core();
+        for cl in [&[3, 4][..], &[1], &[-1, 2], &[-2]] {
+            c.add_original(cl);
+        }
+        assert!(c.is_inconsistent());
+        assert!(c.check_proof("".as_bytes()).is_ok());
+        assert_eq!(c.core(), Some(vec![1, 2, 3]));
     }
 
     #[test]
