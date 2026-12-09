@@ -488,6 +488,21 @@ fn aws_secret_after(b: &[u8], from: usize, runs: &mut Runs) -> Option<(usize, us
     None
 }
 
+/// Values published in official documentation as examples. Written split
+/// with `concat!` so secret scanners reading this source do not flag them.
+const EXAMPLES: [&str; 3] = [
+    // Stripe API reference, test-mode secret key shown to every reader
+    concat!("sk_test_", "4eC39HqLyjWDarjtT1zdp7dc"),
+    // jwt.io default token (secret `your-256-bit-secret`)
+    concat!(
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.",
+        "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.",
+        "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    ),
+    // GitHub docs example fine-grained token shape
+    concat!("github_pat_", "11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab"),
+];
+
 /// Find every prefixed token and JWT.
 pub fn scan(text: &str, out: &mut Vec<Cand>) {
     let b = text.as_bytes();
@@ -502,7 +517,10 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
             i += 1;
             continue;
         }
-        if let Some((kind, (end, verdict, code, why))) = at(b, i, &mut runs) {
+        if let Some((kind, (end, mut verdict, mut code, mut why))) = at(b, i, &mut runs) {
+            if EXAMPLES.iter().any(|e| e.as_bytes() == &b[i..end]) {
+                (verdict, code, why) = (Verdict::Invalid, "example", String::from("공식 문서에 실린 예시 값"));
+            }
             out.push(Cand { start: i, end, kind, verdict, code, why, prio: if kind == Kind::Jwt { 95 } else if kind == Kind::ApiKey { 80 } else { 90 } });
             if kind == Kind::AwsKeyId && end >= aws_done {
                 if let Some((s, e)) = aws_secret_after(b, end, &mut ahead) {

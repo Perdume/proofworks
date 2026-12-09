@@ -90,7 +90,7 @@ fn one_char_edits() {
         let sec = key_secret(&mut r, which, &rsa_keys, &dsa_keys);
         assert_eq!(verdicts(&sec.text)[0].1, Verdict::Valid, "{}", sec.name);
         let b = sec.text.as_bytes();
-        let body_start = sec.text.find("-----", 5).unwrap() + 5;
+        let body_start = sec.text[5..].find("-----").unwrap() + 10;
         let body_end = sec.text.rfind("-----END").unwrap();
         let k = loop {
             let k = r.range(body_start as u64, body_end as u64 - 1) as usize;
@@ -134,6 +134,8 @@ fn documented_examples_are_invalid() {
     // live Stripe and Slack keys when they appear literally in a commit.
     let stripe = format!("sk_{}_{}", "live", "x".repeat(24));
     let slack = format!("xox{}-0000000000-0000000000-{}", "b", "x".repeat(24));
+    let stripe_doc = format!("sk_{}_{}", "test", "4eC39HqLyjWDarjtT1zdp7dc");
+    let jwt_io = ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ", "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"].join(".");
     let cases = [
         "AKIAIOSFODNN7EXAMPLE",
         "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
@@ -141,13 +143,13 @@ fn documented_examples_are_invalid() {
         "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
         "npm_000000000000000000000000000000000000",
         stripe.as_str(),
-        "sk_test_4eC39HqLyjWDarjtT1zdp7dc_EXAMPLE",
+        stripe_doc.as_str(),
+        jwt_io.as_str(),
         "AIzaSyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
         slack.as_str(),
         "sk-proj-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
         "sk-ant-api03-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
         "password: ********",
-        "DB_PASSWORD=<your-password>",
         "api_key: \"YOUR_API_KEY_HERE_REPLACE\"",
         "postgres://user:password_placeholder@localhost/db",
         "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA...\n-----END RSA PRIVATE KEY-----",
@@ -167,9 +169,9 @@ fn documented_examples_are_invalid() {
         n += f.len();
     }
     // references are not findings at all
-    for c in ["password: ${DB_PASSWORD}", "token = os.environ[\"TOKEN\"]", "api_key: \"{{ .Values.apiKey }}\"", "DB_PASSWORD=$DB_PASSWORD", "password: str", "fn login(password: &str)", "token_type: bearer", "max_tokens: 4096", "secretName: my-app-secret", "password = getpass()", "login(user, password=pw)"] {
+    for c in ["password: ${DB_PASSWORD}", "token = os.environ[\"TOKEN\"]", "api_key: \"{{ .Values.apiKey }}\"", "DB_PASSWORD=$DB_PASSWORD", "password: str", "fn login(password: &str)", "token_type: bearer", "max_tokens: 4096", "secretName: my-app-secret", "password = getpass()", "login(user, password=pw)", "DB_PASSWORD=<your-password>"] {
         let f = scan(c, &Options::default());
         assert!(f.is_empty(), "{c}: {:?}", f.iter().map(|x| (x.kind, x.verdict, &x.why)).collect::<Vec<_>>());
     }
-    println!("documented: {n} examples and placeholders from {} snippets all Invalid and left as they are; 11 references and code snippets not reported", cases.len());
+    println!("documented: {n} examples and placeholders from {} snippets all Invalid and left as they are; 12 references, templates and code snippets not reported", cases.len());
 }
