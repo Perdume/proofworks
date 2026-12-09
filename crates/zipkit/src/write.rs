@@ -35,7 +35,7 @@ pub struct FileOptions {
     /// Unix permission bits (`0o644` by default for files, `0o755` for
     /// directories). Entries are always marked as made on Unix: Info-ZIP
     /// UnZip translates FAT-made names from an OEM code page even when bit 11
-    /// says UTF-8 (see `rewrite::RewriteOptions::unix_host`).
+    /// says UTF-8 (see `rewrite::Host::Unix`).
     pub unix_mode: Option<u32>,
     /// Entry comment.
     pub comment: Vec<u8>,
