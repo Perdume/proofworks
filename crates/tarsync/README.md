@@ -57,8 +57,8 @@ How far that is checked:
   part of `make verify`, about 2 s). `tests/models/` holds an executable model
   of each reader, transcribed from its source: GNU tar 1.35 (the Ubuntu 24.04
   build, `1.35+dfsg-3ubuntu0.4`), CPython 3.13 `tarfile`, Go 1.24.7
-  `archive/tar`, tar-rs 0.4.46, node-tar 7.5.24 and 8.1.5. B holds 181,382
-  archives, the union of 20 full products (`tests/common/bounded.rs`):
+  `archive/tar`, tar-rs 0.4.46, node-tar 7.5.24 and 8.1.5. B holds 181,510
+  archives, the union of 21 full products (`tests/common/bounded.rs`):
   every typeflag byte under 8 magics; 20 encodings of 16 boundary values in
   each numeric field; 96 checksum forms; names, link targets and prefixes;
   40 pax keys x 32 values on every member type; every pair of 12 pax keys
@@ -66,15 +66,16 @@ How far that is checked:
   headers over 13 header kinds, and of exactly four over five; 32 changes to an extension header's own fields; device
   numbers, modes against typeflags, two related members, long names and
   ustar prefix splits at their exact lengths, 32 unusual names, extension
-  data around block boundaries; end-of-archive layouts; record padding. For
-  every one of the 41,449 archives of B that tarsync accepts, all six models list exactly
+  data around block boundaries, extension and member headers under
+  different magics; end-of-archive layouts; record padding. For
+  every one of the 41,561 archives of B that tarsync accepts, all six models list exactly
   tarsync's members.
 - **The models are held to the real readers.** They reproduce all 185,610
   recorded verdicts of the six real readers on the 30,935-archive soundness
   record (`tests/models_fidelity.rs`, in `make verify`), and `make
-  verify-full` runs the six real readers over all 41,449 accepted archives
+  verify-full` runs the six real readers over all 41,561 accepted archives
   of B and requires the same listing as tarsync and as each model
-  (`research/tarsync/bounded.py`, 248,694 reader runs, 0 differences).
+  (`research/tarsync/bounded.py`, 249,366 reader runs, 0 differences).
 - **Outside B** the claim rests on the differential runs below and on the
   rules being conservative where no split was found. It is a statement
   about these six pinned builds; another reader version can disagree where
@@ -135,8 +136,8 @@ truncation at a member boundary.
 
 | check | result |
 |---|---|
-| bounded model check: all 181,382 archives of B against the six reader models | 41,449 accepted, 0 read differently by any model |
-| the same 41,449 accepted archives through the six real readers (`make verify-full`) | 0 read differently by any reader; every model matches its reader |
+| bounded model check: all 181,510 archives of B against the six reader models | 41,561 accepted, 0 read differently by any model |
+| the same 41,561 accepted archives through the six real readers (`make verify-full`) | 0 read differently by any reader; every model matches its reader |
 | model fidelity: the six models on the 30,935-archive soundness record | 185,610 of 185,610 recorded reader verdicts reproduced |
 | soundness: generated archives (10,935 bounded-exhaustive + 20,000 random) run through all six readers | 8,717 accepted, 0 accepted archives read differently by any reader; all 18,432 reader splits rejected |
 | soundness on seeds never recorded (`make fresh FRESH_N=100000 FRESH_SEED=2000000`) | 41,743 of 100,000 accepted, 0 read differently by any reader |

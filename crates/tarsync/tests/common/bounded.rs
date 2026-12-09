@@ -26,6 +26,7 @@
 //! | `meta-sizes` | extension kind (4) x data length around 512 and 1024 (8) x member (3) |
 //! | `pax-types` | the `pax-keys` menu (40 x 32) on hard links, devices, FIFOs and `\0` files (5) |
 //! | `names` | 32 unusual names (blanks, controls, ` -> `, quotes, BOM, NFD, emoji, overlong and surrogate UTF-8, U+2028) x type (3) x header / pax / `L` |
+//! | `meta-magic` | extension kind (4) x its magic (POSIX, GNU) x the member's magic (4) x member type (4) |
 //! | `chains4` | every chain of exactly four headers over `x` `g` `L` `K` and empty `x` (5^4) x member (5) x tail (2) |
 //!
 //! Every archive is checked by `tests/bounded.rs`: if tarsync accepts it,
@@ -1365,6 +1366,32 @@ fn chains4(i: u64) -> Vec<u8> {
     out
 }
 
+// --------------------------------------------------------------- meta-magic
+
+/// An extension header and the member after it under different magics.
+fn meta_magic(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let t = b"xgLK"[m.take(4)];
+    let emg = [POSIX, GNU][m.take(2)];
+    let mmg = [POSIX, GNU, OLDUSTAR, V7][m.take(4)];
+    let kind = b"0521"[m.take(4)];
+    let data: Vec<u8> = match t {
+        b'x' => pax_record(b"path", if kind == b'5' { b"m2/" } else { b"m2" }),
+        b'g' => pax_record(b"comment", b"c"),
+        b'L' => if kind == b'5' { b"m2/\0".to_vec() } else { b"m2\0".to_vec() },
+        _ => b"pre\0".to_vec(),
+    };
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    meta(&mut out, t, &data, emg);
+    let body: &[u8] = if kind == b'0' { b"evil" } else { b"" };
+    let link: &[u8] = if matches!(kind, b'1' | b'2') { b"pre" } else { b"" };
+    member(&mut out, &Hb::new(if kind == b'5' { b"m/" } else { b"m" }, kind, body.len() as u64, mmg).link(link), body);
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
 // --------------------------------------------------------------- the union
 
 pub struct Space {
@@ -1373,7 +1400,7 @@ pub struct Space {
     pub make: fn(u64) -> Vec<u8>,
 }
 
-pub const SPACES: [Space; 20] = [
+pub const SPACES: [Space; 21] = [
     Space { name: "types", count: 256 * 8 * 3 * 2 * 2, make: types },
     Space { name: "numeric", count: 7 * NUM_ENCODINGS as u64 * 16 * 4 * 3, make: numeric },
     Space { name: "checksum", count: 12 * 2 * 4, make: checksum },
@@ -1394,6 +1421,7 @@ pub const SPACES: [Space; 20] = [
     Space { name: "pax-types", count: 40 * 32 * 5, make: pax_types },
     Space { name: "names", count: 32 * 3 * 3, make: names },
     Space { name: "chains4", count: 5 * 5 * 5 * 5 * 5 * 2, make: chains4 },
+    Space { name: "meta-magic", count: 4 * 2 * 4 * 4, make: meta_magic },
 ];
 
 /// |B|

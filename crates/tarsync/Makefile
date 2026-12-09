@@ -13,7 +13,7 @@
 #             verdicts of six readers), model fidelity (the six executable
 #             reader models in tests/models reproduce all 185,610 recorded
 #             verdicts), the bounded model check (every archive of the
-#             181,382-archive space B that tarsync accepts is read
+#             181,510-archive space B that tarsync accepts is read
 #             identically by the six models), 1,000,000 mutated inputs
 #             without a panic, linear time, streaming reader == slice verifier
 #
