@@ -16,7 +16,7 @@
 //! ```
 //!
 //! The WebAssembly exports (`mem_alloc`, `mem_free`, `op_check`, `op_copy`)
-//! live in the `wasm` module, the only place with `unsafe` code.
+//! live in the `wasm` module, the only module allowed `unsafe_code`.
 #![deny(unsafe_code)]
 
 pub mod json;
@@ -28,12 +28,12 @@ mod wasm;
 use std::string::String;
 use std::vec::Vec;
 
-pub use open::{Limits, Opened, Refusal};
 use ooxmlscan::clean::{self, Options as CleanOptions};
 use ooxmlscan::{Action, DocKind, Package, Report, ScanLimits, TextItem, Where};
+pub use open::{Limits, Opened, Refusal};
 
 /// What to look for and how much a file may cost.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Settings {
     /// Personal-data scanner options (kinds, lowest confidence, latest birth year).
     pub pii: kpii::Options,
@@ -43,15 +43,6 @@ pub struct Settings {
     pub scan: ScanLimits,
 }
 
-impl Default for Settings {
-    fn default() -> Self {
-        Settings {
-            pii: kpii::Options::default(),
-            limits: Limits::default(),
-            scan: ScanLimits::default(),
-        }
-    }
-}
 
 /// One piece of personal data in one text item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,8 +104,32 @@ pub const PERSON_FIELDS: [&str; 9] = [
 
 /// Words that fill a person field without naming anyone.
 const NOT_NAMES: [&str; 26] = [
-    "관리자", "사용자", "작성자", "담당자", "선생님", "교감", "교장", "교사", "직원", "학생", "담당", "미상", "익명", "고객",
-    "회원", "본인", "팀장", "과장", "부장", "대리", "사원", "주임", "선생", "행정실", "교무실", "총무",
+    "관리자",
+    "사용자",
+    "작성자",
+    "담당자",
+    "선생님",
+    "교감",
+    "교장",
+    "교사",
+    "직원",
+    "학생",
+    "담당",
+    "미상",
+    "익명",
+    "고객",
+    "회원",
+    "본인",
+    "팀장",
+    "과장",
+    "부장",
+    "대리",
+    "사원",
+    "주임",
+    "선생",
+    "행정실",
+    "교무실",
+    "총무",
 ];
 
 fn hangul(c: char) -> bool {

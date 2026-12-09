@@ -4,15 +4,22 @@
 For each case and each ooxmlscan fixture: `sendcheck copy` (recommended: remove
 what does not change visible values, mask what stays in hidden places) writes a
 copy, and this requires
-  * openpyxl 3.1 to load it, with the same values in every visible cell of every
-    visible sheet (formulas and cached values) as the original;
-  * LibreOffice headless to open it and save it again, and openpyxl to read the
-    same visible cells from LibreOffice's file.
-A visible cell is one on a visible sheet whose row and column are not hidden.
+  * openpyxl 3.1 to load it, with the same value in every visible cell as the
+    original (formulas, and the cached values a reader shows);
+  * LibreOffice headless to open it and save it again, with the same visible
+    cells as LibreOffice's own re-save of the original.
+Visible cells are the cells of visible sheets that the check does not list in
+a hidden place (`sendcheck check --json --texts`): a hidden row or column, a
+`;;;` format, white or tiny text, outside the print area and so on are exactly
+what a copy is meant to change. After LibreOffice, cells whose formula reads
+another workbook are left out too: LibreOffice shows them from the external
+link's cached values, which the copy masks on purpose (Excel shows the value
+stored in the cell until links are updated).
 
 usage: oracle_copies.py --bin target/release/sendcheck [DIR ...]
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -20,31 +27,31 @@ import sys
 import tempfile
 
 import openpyxl
-from openpyxl.utils import get_column_letter
 
 
-def hidden_columns(ws):
-    out = set()
-    for key, d in ws.column_dimensions.items():
-        if d.hidden or (d.width is not None and d.width == 0 and d.customWidth):
-            lo, hi = d.min or openpyxl.utils.column_index_from_string(key), d.max or openpyxl.utils.column_index_from_string(key)
-            out.update(get_column_letter(i) for i in range(lo, hi + 1))
-    return out
+def hidden_cells(bin_, path):
+    r = subprocess.run([bin_, "check", path, "--json", "--texts", "--year", "2026"], capture_output=True, text=True)
+    d = json.loads(r.stdout)
+    return {(t["sheet"], t["cell"]) for t in d.get("texts", []) if t["hidden"] and "cell" in t}
 
 
-def visible_cells(path, data_only):
+def external_formula_cells(path):
+    wb = openpyxl.load_workbook(path)
+    return {(ws.title, c.coordinate) for ws in wb.worksheets for row in ws.iter_rows() for c in row
+            if isinstance(c.value, str) and c.value.startswith("=") and "[" in c.value}
+
+
+def visible_cells(path, data_only, hidden):
     wb = openpyxl.load_workbook(path, data_only=data_only)
     out = {}
     for ws in wb.worksheets:
         if ws.sheet_state != "visible":
             continue
-        cols = hidden_columns(ws)
-        rows = {r for r, d in ws.row_dimensions.items() if d.hidden or d.height == 0}
         for row in ws.iter_rows():
             for c in row:
-                if isinstance(c, openpyxl.cell.cell.MergedCell) or c.value is None:
+                if isinstance(c, openpyxl.cell.cell.MergedCell) or c.value is None or str(c.value) == "":
                     continue
-                if c.row in rows or c.column_letter in cols:
+                if (ws.title, c.coordinate) in hidden:
                     continue
                 out[(ws.title, c.coordinate)] = str(c.value)
     return out
@@ -62,6 +69,7 @@ def main():
     work = tempfile.mkdtemp(prefix="sendcheck-oracle-")
     failures = []
     copies = []
+    compared = 0
     try:
         for i, src in enumerate(files):
             out = os.path.join(work, f"{i:03d}.xlsx")
@@ -72,48 +80,59 @@ def main():
                 continue
             if os.path.basename(src) == "unreadable.xlsx":
                 continue  # a damaged part on purpose: openpyxl refuses the original too
+            hidden = hidden_cells(a.bin, src)
             for data_only in (False, True):
                 try:
-                    want = visible_cells(src, data_only)
-                    got = visible_cells(out, data_only)
+                    want = visible_cells(src, data_only, hidden)
+                    got = visible_cells(out, data_only, hidden)
                 except Exception as e:  # noqa: BLE001
                     failures.append(f"{name}: openpyxl: {e!r}")
                     break
                 if want != got:
                     diff = sorted(set(want.items()) ^ set(got.items()))[:4]
                     failures.append(f"{name}: visible cells differ (data_only={data_only}): {diff}")
-            copies.append((name, src, out))
-        # LibreOffice: open every copy and save it again, in one call.
+            copies.append((name, src, out, hidden))
+        # LibreOffice: open every original and every copy and save them again.
         lo = os.path.join(work, "lo")
+        orig = os.path.join(work, "orig")
         os.makedirs(lo)
-        r = subprocess.run(
-            ["soffice", f"-env:UserInstallation=file://{work}/profile", "--headless", "--convert-to", "xlsx:Calc MS Excel 2007 XML", "--outdir", lo]
-            + [c[2] for c in copies],
-            capture_output=True, text=True, timeout=1200,
-        )
-        for name, src, out in copies:
-            back = os.path.join(lo, os.path.basename(out))
-            if not os.path.exists(back):
+        os.makedirs(orig)
+        for i, (name, src, out, _) in enumerate(copies):
+            shutil.copy(src, os.path.join(orig, os.path.basename(out)))
+        for d in (orig, work):
+            subprocess.run(
+                ["soffice", f"-env:UserInstallation=file://{work}/profile", "--headless", "--convert-to", "xlsx:Calc MS Excel 2007 XML",
+                 "--outdir", os.path.join(lo, os.path.basename(d))]
+                + [os.path.join(d, os.path.basename(c[2])) for c in copies],
+                capture_output=True, text=True, timeout=1800,
+            )
+        compared = 0
+        for name, src, out, hidden in copies:
+            a_ = os.path.join(lo, "orig", os.path.basename(out))
+            b_ = os.path.join(lo, os.path.basename(work), os.path.basename(out))
+            if not os.path.exists(b_):
                 failures.append(f"{name}: LibreOffice did not open the copy")
                 continue
+            if not os.path.exists(a_):
+                continue  # LibreOffice cannot open the original either
             try:
-                want = visible_cells(src, True)
-                got = visible_cells(back, True)
+                skip = hidden | external_formula_cells(src)
+                want = visible_cells(a_, True, skip)
+                got = visible_cells(b_, True, skip)
             except Exception as e:  # noqa: BLE001
-                failures.append(f"{name}: openpyxl on LibreOffice's file: {e!r}")
+                failures.append(f"{name}: openpyxl on LibreOffice's files: {e!r}")
                 continue
-            # LibreOffice writes numbers its own way (1 vs 1.0) and drops empty strings.
-            norm = lambda d: {k: v.rstrip("0").rstrip(".") if v.replace(".", "", 1).isdigit() else v for k, v in d.items() if v != ""}
-            if norm(want) != norm(got):
-                diff = sorted(set(norm(want).items()) ^ set(norm(got).items()))[:4]
+            compared += 1
+            if want != got:
+                diff = sorted(set(want.items()) ^ set(got.items()))[:4]
                 failures.append(f"{name}: visible cells differ after LibreOffice: {diff}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
     if failures:
         print("\n".join(failures))
         sys.exit(1)
-    print(f"oracle: {len(files)} recommended copies, openpyxl reads the same visible cells (formulas and values), "
-          f"LibreOffice opens and re-saves {len(copies)} of them with the same visible values")
+    print(f"oracle: {len(files)} recommended copies, openpyxl reads the same visible cells (formulas and values) in {len(copies)}, "
+          f"LibreOffice opens every copy and shows the same visible values as for the original in {compared}")
 
 
 if __name__ == "__main__":

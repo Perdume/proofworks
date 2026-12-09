@@ -143,10 +143,7 @@ pub fn open(bytes: &[u8], lim: &Limits) -> Result<Opened, Refusal> {
     if bytes.starts_with(&CFB_MAGIC) {
         return Err(if cfb_encrypted(bytes) { Refusal::Encrypted } else { Refusal::Legacy });
     }
-    let zl = zipkit::read::Limits {
-        max_entries: lim.max_entries,
-        max_central_dir: 64 << 20,
-    };
+    let zl = zipkit::read::Limits { max_entries: lim.max_entries, max_central_dir: 64 << 20 };
     let archive = Archive::open_with(bytes, &zl).map_err(zip_error)?;
     let mut package = Package::new();
     let mut order = Vec::new();
@@ -167,7 +164,8 @@ pub fn open(bytes: &[u8], lim: &Limits) -> Result<Opened, Refusal> {
         if e.uncompressed_size > lim.max_part as u64 {
             return Err(Refusal::TooLarge("파일 안 항목 하나의 크기"));
         }
-        if e.uncompressed_size > lim.ratio_floor && e.uncompressed_size > e.compressed_size.saturating_mul(lim.max_ratio)
+        if e.uncompressed_size > lim.ratio_floor
+            && e.uncompressed_size > e.compressed_size.saturating_mul(lim.max_ratio)
         {
             return Err(Refusal::Bomb);
         }

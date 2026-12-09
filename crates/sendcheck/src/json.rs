@@ -267,6 +267,11 @@ pub fn text(c: &Checked, name: &str) -> String {
 
 /// The check as JSON.
 pub fn check(c: &Checked) -> String {
+    check_with(c, false)
+}
+
+/// The check as JSON; with `texts`, every text item (place, location, text).
+pub fn check_with(c: &Checked, texts: bool) -> String {
     let r = &c.report;
     let t = tallies(c);
     let (visible, per, order) = (t.visible, t.per, t.order);
@@ -369,6 +374,26 @@ pub fn check(c: &Checked) -> String {
     }
     o.strs("warnings", &warnings);
     o.strs("notes", &r.notes);
+    if texts {
+        let a = o.key("texts");
+        a.push('[');
+        for (i, t) in r.texts.iter().enumerate() {
+            if i > 0 {
+                a.push(',');
+            }
+            let mut to = Obj::new(a);
+            to.str("place", t.place.id());
+            to.bool("hidden", t.place.is_hidden());
+            to.str("at", &r.location(t));
+            if let ooxmlscan::Where::Cell { sheet, row, col } = t.at {
+                to.str("sheet", r.sheets.get(sheet as usize).map_or("", |s| s.name.as_str()));
+                to.str("cell", &ooxmlscan::report::cell_ref(row, col));
+            }
+            to.str("text", &t.text);
+            to.end();
+        }
+        a.push(']');
+    }
     o.end();
     out
 }

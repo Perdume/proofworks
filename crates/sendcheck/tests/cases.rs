@@ -242,7 +242,9 @@ fn refusals() {
     // Real files pass with the default limits.
     let p = cases_dir().join("school-hidden-sheet.xlsx");
     assert!(sendcheck::check(&std::fs::read(p).unwrap(), &settings()).is_ok());
-    println!("refusals: empty, not zip, .xls, encrypted (compound file and zip entry), Word, duplicate names, bomb ratio, total, part and input caps");
+    println!(
+        "refusals: empty, not zip, .xls, encrypted (compound file and zip entry), Word, duplicate names, bomb ratio, total, part and input caps"
+    );
 }
 
 #[test]
@@ -251,7 +253,8 @@ fn options() {
     let o = parse("").unwrap();
     assert_eq!(o.remove, CopyOptions::recommended().remove);
     assert_eq!(o.mask, MaskScope::Hidden);
-    let o = parse("remove=remove-comments,clear-properties&mask=off&style=full&year=2026&min=high&kinds=rrn,phone").unwrap();
+    let o = parse("remove=remove-comments,clear-properties&mask=off&style=full&year=2026&min=high&kinds=rrn,phone")
+        .unwrap();
     assert!(o.remove.remove_comments && o.remove.clear_properties && !o.remove.remove_hidden_sheets);
     assert_eq!((o.mask, o.style), (MaskScope::Off, kpii::Style::Full));
     assert_eq!(o.settings.pii.latest_birth_year, 2026);

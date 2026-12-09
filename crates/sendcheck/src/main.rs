@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use sendcheck::{ACTIONS, Settings, action_caution, action_label, json, opts};
 
 const USAGE: &str = "usage:
-  sendcheck check FILE.xlsx [--json] [--year Y] [--min low|medium|high] [--kinds LIST]
+  sendcheck check FILE.xlsx [--json [--texts]] [--year Y] [--min low|medium|high] [--kinds LIST]
   sendcheck copy  FILE.xlsx OUT.xlsx [--remove recommended|all|none|LIST] [--keep LIST]
                   [--mask hidden|all|off] [--style partial|full] [--json] [--year Y] [--min L] [--kinds LIST]
   sendcheck actions
@@ -32,14 +32,17 @@ struct Args {
     files: Vec<String>,
     query: Vec<String>,
     json: bool,
+    texts: bool,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
-    let mut a = Args { files: Vec::new(), query: vec![std::format!("year={}", this_year())], json: false };
+    let mut a =
+        Args { files: Vec::new(), query: vec![std::format!("year={}", this_year())], json: false, texts: false };
     let mut it = args.iter();
     while let Some(x) = it.next() {
         match x.as_str() {
             "--json" => a.json = true,
+            "--texts" => a.texts = true,
             "--remove" | "--keep" | "--mask" | "--style" | "--year" | "--min" | "--kinds" => {
                 let v = it.next().ok_or_else(|| std::format!("{x} needs a value"))?;
                 a.query.push(std::format!("{}={}", &x[2..], v.replace('%', "%25").replace('&', "%26")));
@@ -91,9 +94,11 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             match sendcheck::check(&bytes, &s) {
                 Ok(c) => {
                     if a.json {
-                        println!("{}", json::check(&c));
+                        println!("{}", json::check_with(&c, a.texts));
                     } else {
-                        let name = std::path::Path::new(file).file_name().map_or(file.clone(), |n| n.to_string_lossy().into_owned());
+                        let name = std::path::Path::new(file)
+                            .file_name()
+                            .map_or(file.clone(), |n| n.to_string_lossy().into_owned());
                         print!("{}", json::text(&c, &name));
                     }
                     Ok(if c.summary.hidden_places > 0 { ExitCode::from(1) } else { ExitCode::SUCCESS })
