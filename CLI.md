@@ -1,6 +1,6 @@
 # 명령줄 규칙
 
-저장소의 바이너리 79개(크레이트별 도구 78개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
+저장소의 바이너리 84개(크레이트별 도구 83개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
 도구 하나를 익히면 나머지도 같은 방식으로 쓰고, 스크립트와 CI에서는 종료 코드와 JSON 모양을
 도구마다 따로 외우지 않아도 된다.
 
@@ -52,7 +52,7 @@ Try 'tarsync --help'.
 
 ## `--json`
 
-아래 형식을 쓰는 도구는 처음 통일한 24개, globdiff, lockdiff, emailguard와 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
+아래 형식을 쓰는 도구는 처음 통일한 24개, globdiff, lockdiff, unorm, emailguard와 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
 
 ```
 $ numguard detect --json 010

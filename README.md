@@ -160,6 +160,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [httpdate](crates/httpdate) | RFC 9110 HTTP-date 파서·포매터 |
 | [ipcanon](crates/ipcanon) | 엄격한 IPv4/IPv6·CIDR 파서 + RFC 5952 정준 텍스트 |
 | [punycode](crates/punycode) | RFC 3492 Punycode(IDN `xn--`) 변환, 오버플로 검사 |
+| [unorm](crates/unorm) | 유니코드 정규화 NFC/NFD/NFKC/NFKD(18.0, NormalizationTest 전 줄 통과) + "같은 글자인가" 판정 + macOS NFD 파일 이름 탐지 |
 
 ### 코덱·해시·이메일
 
