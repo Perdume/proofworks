@@ -2,8 +2,7 @@
 //! stand-in for the merged crate changes only this file.
 //!
 //! - NEIS bytes and 기재 금지 사항: `neiscount` (brief R2-07);
-//! - `.xlsx` cells: [`crate::fake::xlsxread`] (brief R2-01) until `xlsxread`
-//!   is merged.
+//! - `.xlsx` cells as Excel shows them: `xlsxread` (brief R2-01).
 //!
 //! What the page needs beyond the engine also lives here: which areas teachers
 //! write sentences in (and their short names), area names that make sense on
@@ -11,8 +10,8 @@
 
 use std::ops::Range;
 
-pub use crate::fake::xlsxread::{SheetState, Workbook};
 pub use neiscount::{Boundary, ByteRules, Count, Level, Limit, RuleSet, Trim, count, trim_to};
+pub use xlsxread::{SheetState, Workbook};
 
 /// The NEIS engine, for the page's 자세히 section.
 pub const NEISCOUNT: &str = "neiscount";
@@ -53,17 +52,22 @@ pub fn check_area(text: &str, rs: &RuleSet, area: &str) -> Vec<Found> {
 /// Levels from 고등학교 down, the order the page lists them.
 pub const LEVELS: [Level; 3] = [Level::High, Level::Middle, Level::Elementary];
 
-/// (year, level) of every built-in rule set, newest year first.
+/// (year, level) of every built-in rule set, newest year first (worked out
+/// once: it reads every rules file).
 pub fn rulesets() -> Vec<(u16, Level)> {
-    let mut out = Vec::new();
-    for (y, _) in neiscount::BUILTIN.iter().rev() {
-        for l in LEVELS {
-            if RuleSet::builtin(*y, l).is_ok() {
-                out.push((*y, l));
+    static SETS: std::sync::OnceLock<Vec<(u16, Level)>> = std::sync::OnceLock::new();
+    SETS.get_or_init(|| {
+        let mut out = Vec::new();
+        for (y, _) in neiscount::BUILTIN.iter().rev() {
+            for l in LEVELS {
+                if RuleSet::builtin(*y, l).is_ok() {
+                    out.push((*y, l));
+                }
             }
         }
-    }
-    out
+        out
+    })
+    .clone()
 }
 
 /// The rule set for a year and level.
@@ -73,7 +77,7 @@ pub fn ruleset(year: u16, level: Level) -> Option<RuleSet> {
 
 /// The newest year with rules for a level.
 pub fn latest_year(level: Level) -> Option<u16> {
-    RuleSet::builtin_years(level).into_iter().max()
+    rulesets().into_iter().filter(|(_, l)| *l == level).map(|(y, _)| y).max()
 }
 
 /// Areas teachers write sentences in, in the order the page lists them, with

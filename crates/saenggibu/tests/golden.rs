@@ -198,11 +198,7 @@ fn report_reads_back() {
 
 #[test]
 fn bad_files() {
-    for (input, code) in [
-        (&b""[..], "empty"),
-        (&b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1rest"[..], "xls"),
-        (&b"PK\x03\x04broken"[..], "zip"),
-    ] {
+    for (input, code) in [(&b""[..], "empty"), (&b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1rest"[..], "xls"), (&b"PK\x03\x04broken"[..], "zip")] {
         let m = json::parse(&run("batch", input, b"{}").meta).unwrap();
         assert_eq!(m.get("error").and_then(Json::as_str), Some(code));
     }

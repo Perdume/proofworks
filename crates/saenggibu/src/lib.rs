@@ -19,12 +19,11 @@
 //!   reasons in cell notes and a column beside each area).
 //!
 //! Engines (see [`engine`]): `neiscount` (bytes, limits, 기재 금지 사항),
-//! `xlsxread` (a stand-in in [`fake`] until merged), `ooxml` and `zipkit` for
-//! the report, `hanenc` and `csvguard` for CSV files.
+//! `xlsxread` (cells as Excel shows them), `ooxml` and `zipkit` for the
+//! report, `hanenc` and `csvguard` for CSV files.
 #![deny(unsafe_code)]
 
 pub mod engine;
-pub mod fake;
 pub mod json;
 pub mod report;
 pub mod table;
@@ -100,21 +99,50 @@ pub fn settings(o: &Json) -> Result<Settings, (String, String)> {
         Some(y) => u16::try_from(y).map_err(|_| bad("ruleset", "학년도가 이상해요."))?,
         None => engine::latest_year(level).ok_or_else(|| bad("ruleset", &format!("{} 규칙이 아직 없어요.", level.korean())))?,
     };
-    let mut rules =
-        engine::ruleset(year, level).ok_or_else(|| bad("ruleset", &format!("{year}학년도 {} 규칙이 아직 없어요.", level.korean())))?;
-    if let Some(names) = o.get("school").and_then(Json::as_str) {
-        let names: Vec<&str> = names.split([',', '\n']).map(str::trim).filter(|s| !s.is_empty()).take(20).collect();
-        if !names.is_empty() {
-            // 중학교·초등학교 have no school-name rule: nothing to add to
-            let _ = rules.add_terms("school-own", &names);
-        }
-    }
+    let school: Vec<String> = o
+        .get("school")
+        .and_then(Json::as_str)
+        .map(|n| n.split([',', '\n']).map(str::trim).filter(|s| !s.is_empty()).take(20).map(str::to_string).collect())
+        .unwrap_or_default();
+    let rules = cached_rules(year, level, &school)
+        .ok_or_else(|| bad("ruleset", &format!("{year}학년도 {} 규칙이 아직 없어요.", level.korean())))?;
     let bytes = match o.get("newline").and_then(Json::as_usize) {
         None | Some(1) => ByteRules::OFFICIAL,
         Some(2) => ByteRules::NEWLINE_2,
         Some(_) => return Err(bad("newline", "줄바꿈은 1바이트나 2바이트예요.")),
     };
     Ok(Settings { rules, bytes })
+}
+
+/// (year, level, school names) → compiled rule set.
+type RuleCache = Vec<((u16, Level, Vec<String>), RuleSet)>;
+
+thread_local! {
+    /// Compiled rule sets: reading a rules file and building its matcher takes
+    /// milliseconds, and the page checks on every keystroke.
+    static RULES: std::cell::RefCell<RuleCache> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The rule set of a year and level with the school's own names added
+/// (중학교·초등학교 have no school-name rule: nothing is added), compiled once.
+fn cached_rules(year: u16, level: Level, school: &[String]) -> Option<RuleSet> {
+    let key = (year, level, school.to_vec());
+    if let Some(r) = RULES.with(|c| c.borrow().iter().find(|(k, _)| *k == key).map(|(_, r)| r.clone())) {
+        return Some(r);
+    }
+    let mut rules = engine::ruleset(year, level)?;
+    if !school.is_empty() {
+        let names: Vec<&str> = school.iter().map(String::as_str).collect();
+        let _ = rules.add_terms("school-own", &names);
+    }
+    RULES.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() >= 16 {
+            c.remove(0);
+        }
+        c.push((key, rules.clone()));
+    });
+    Some(rules)
 }
 
 fn settings_json(m: &mut String, s: &Settings) {
@@ -256,7 +284,11 @@ fn findings_json(m: &mut String, text: &str, fs: &[Found]) {
 }
 
 fn checked_json(m: &mut String, text: &str, c: &Checked) {
-    let _ = write!(m, "\"bytes\":{},\"chars\":{},\"lines\":{},\"unspecified\":{},\"limit\":", c.count.bytes, c.count.chars, c.count.lines, c.count.unspecified);
+    let _ = write!(
+        m,
+        "\"bytes\":{},\"chars\":{},\"lines\":{},\"unspecified\":{},\"limit\":",
+        c.count.bytes, c.count.chars, c.count.lines, c.count.unspecified
+    );
     match c.limit {
         Some(l) => {
             let _ = write!(m, "{l},\"limit_chars\":{}", l / 3);

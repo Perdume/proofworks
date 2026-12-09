@@ -19,8 +19,8 @@ their output. It checks instead that
   * the pages fit the 1.5 MB budget,
   * and, when the recorded rustc is the one installed, the embedded engine is
     byte for byte the one this checkout builds.
-A change in a crate the engine uses (neiscount, ooxml, zipkit, hanenc,
-csvguard) only warns: the page keeps working with the older copy, and the
+A change in a crate the engine uses (neiscount, xlsxread, ooxml, zipkit,
+hanenc, csvguard) only warns: the page keeps working with the older copy, and the
 golden fixtures (native and in Node) say whether results changed.
 """
 import base64
@@ -43,7 +43,7 @@ CSP = (
     'img-src data: blob:; worker-src blob:">'
 )
 ENGINE = ("crates/saenggibu",)
-SUPPORT = ("crates/neiscount", "crates/ooxml", "crates/zipkit", "crates/hanenc", "crates/csvguard")
+SUPPORT = ("crates/neiscount", "crates/xlsxread", "crates/ooxml", "crates/zipkit", "crates/hanenc", "crates/csvguard")
 STAMP = re.compile(
     r"<!-- saenggibu build: engine (?P<engine>[0-9a-f]{64}) support (?P<support>[0-9a-f]{64}) "
     r"rustc (?P<rustc>[^ ]+) -->"
@@ -171,7 +171,7 @@ def check():
     if m.group("engine") != digest(ENGINE):
         bad.append("crates/saenggibu changed since the page was built")
     if m.group("support") != digest(SUPPORT):
-        print("warning: neiscount, ooxml, zipkit, hanenc or csvguard changed since the page was built (the page keeps the older copy; rebuild with python3 apps/saenggibu/build.py)")
+        print("warning: neiscount, xlsxread, ooxml, zipkit, hanenc or csvguard changed since the page was built (the page keeps the older copy; rebuild with python3 apps/saenggibu/build.py)")
     local = rustc_version()
     if m.group("rustc") == local and not bad:
         fresh = base64.b64encode(build_wasm()).decode()

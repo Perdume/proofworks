@@ -134,7 +134,7 @@ fn read_xlsx(input: &[u8]) -> Result<Book, Problem> {
     let mut sheets = Vec::new();
     for info in wb.sheets() {
         let t = wb.read(info.index).map_err(|_| problem("sheet", format!("'{}' 시트를 읽지 못했어요.", info.name)))?;
-        let grid = t.rows.into_iter().map(|r| r.into_iter().map(|c| c.display.replace("_x000D_", "")).collect()).collect();
+        let grid = t.rows.into_iter().map(|r| r.into_iter().map(|c| c.display).collect()).collect();
         sheets.push(Sheet { name: info.name.clone(), hidden: info.state != SheetState::Visible, grid: trim_grid(grid) });
     }
     if sheets.is_empty() {
@@ -208,16 +208,56 @@ pub struct Layout {
 }
 
 fn key(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace() && !matches!(c, '(' | ')' | '[' | ']' | '·' | '_' | '-' | '.')).collect::<String>().to_lowercase()
+    s.chars()
+        .filter(|c| !c.is_whitespace() && !matches!(c, '(' | ')' | '[' | ']' | '·' | '_' | '-' | '.'))
+        .collect::<String>()
+        .to_lowercase()
 }
 
 const LABELS: &[&str] = &["번호", "이름", "성명", "학번", "반", "학생", "학년"];
 
 /// Subject names that, as a header, mean 과목별 세특.
 const SUBJECTS: &[&str] = &[
-    "국어", "수학", "영어", "사회", "과학", "한국사", "역사", "도덕", "윤리", "지리", "정치", "경제", "물리", "화학", "생명과학", "지구과학",
-    "통합사회", "통합과학", "정보", "기술", "가정", "기술가정", "음악", "미술", "체육", "한문", "일본어", "중국어", "독일어", "프랑스어",
-    "스페인어", "문학", "독서와작문", "화법", "언어와매체", "확률과통계", "미적분", "기하", "탐구", "실험",
+    "국어",
+    "수학",
+    "영어",
+    "사회",
+    "과학",
+    "한국사",
+    "역사",
+    "도덕",
+    "윤리",
+    "지리",
+    "정치",
+    "경제",
+    "물리",
+    "화학",
+    "생명과학",
+    "지구과학",
+    "통합사회",
+    "통합과학",
+    "정보",
+    "기술",
+    "가정",
+    "기술가정",
+    "음악",
+    "미술",
+    "체육",
+    "한문",
+    "일본어",
+    "중국어",
+    "독일어",
+    "프랑스어",
+    "스페인어",
+    "문학",
+    "독서와작문",
+    "화법",
+    "언어와매체",
+    "확률과통계",
+    "미적분",
+    "기하",
+    "탐구",
+    "실험",
 ];
 
 /// The area a header names, if the rule set has it.
@@ -231,7 +271,8 @@ pub fn area_for_header(name: &str, rs: &RuleSet) -> Option<&'static str> {
     let free = k.contains("자유학기");
     if k.contains("개인별") {
         has(&["individual_note"])
-    } else if k.contains("세특") || k.contains("세부능력") || k.contains("과목별") || k.contains("교과") || k.contains("성취") {
+    } else if k.contains("세특") || k.contains("세부능력") || k.contains("과목별") || k.contains("교과") || k.contains("성취")
+    {
         has(&["subject_note", "subject_achievement"])
     } else if k.contains("행특") || k.contains("행동특성") || k.contains("종합의견") {
         has(&["behavior"])
@@ -312,10 +353,7 @@ pub fn guess_layout(grid: &[Vec<String>], rs: &RuleSet) -> Layout {
         r.iter().filter(|c| area_for_header(c, rs).is_some() || is_label(c)).count()
     };
     let best = (0..n).map(|i| (score(&grid[i]), i)).filter(|(s, _)| *s > 0).max_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-    let header = best
-        .map(|(_, i)| i)
-        .or_else(|| grid.iter().position(|r| r.iter().any(|c| !c.trim().is_empty())))
-        .unwrap_or(0);
+    let header = best.map(|(_, i)| i).or_else(|| grid.iter().position(|r| r.iter().any(|c| !c.trim().is_empty()))).unwrap_or(0);
     layout_at(grid, rs, header)
 }
 

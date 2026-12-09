@@ -1,38 +1,45 @@
 //! `saenggibu`: check 학교생활기록부 sentences for NEIS byte limits and the
 //! 기재요령's 기재 금지 사항, one text or a whole class file.
-use std::io::{Read, Write};
+use std::io::Write;
 use std::process::ExitCode;
 
 use saenggibu::json::{self, Json, push_str};
-use saenggibu::{frame, run};
+use saenggibu::run;
 
-const USAGE: &str = "생기부 점검기 (saenggibu)
+#[path = "cli_std.rs"]
+mod cli;
 
-  saenggibu [FILE] [--area AREA] [--level high|middle|elementary] [--year YEAR] [--newline 1|2] [--school NAMES] [--json]
-  saenggibu --batch FILE [-o REPORT.xlsx] [--sheet N] [--header ROW] [--col LETTER=AREA]... [--json]
-  saenggibu --areas [--level high|middle|elementary]
+const USAGE: &str = "saenggibu - 생기부 점검기: 나이스 바이트 한도와 기재 금지 사항 (한 학생 글, 반 전체 파일)
 
-Checks one text (FILE, or standard input when absent or `-`) for its NEIS
-bytes against the area's limit and for 기재 금지 사항 the 학교생활기록부
-기재요령 lists (공인어학시험, 교외상, 논문, 대학명, 부모 직업, …):
+사용법:
+  saenggibu [--area 영역] [--level high|middle|elementary] [--year 학년도] [--newline 1|2]
+            [--school 이름,...] [--json] [파일]
+  saenggibu --batch 파일 [-o 결과.xlsx] [--sheet N] [--header 행] [--col 열=영역]... [--json]
+  saenggibu --areas [--level high|middle|elementary] [--json]
+
+한 학생 글: 파일을 주지 않거나 '-'이면 표준 입력을 읽습니다(UTF-8). 나이스 바이트
+(한글 3, 영문·숫자·공백 1, 엔터 1)를 영역 한도와 비교하고, 학교생활기록부 기재요령이
+적지 말라는 것(공인어학시험, 교외상, 논문, 대학명, 부모 직업 등)으로 보이는 표현을 찾습니다.
 
   saenggibu --area behavior < 행특.txt
 
---area      subject_note (세특, default), individual_note, behavior (행특),
-            autonomous, club, career, volunteer, reading_common, …: see --areas
---level     high (default), middle or elementary
---school    the school's own names, comma-separated (가람고,가람제): found as
-            재학 학교를 알 수 있는 내용 (고등학교)
---year      school year of the rules (default: the newest for the level)
---newline   bytes per line break: 1 (기재요령, default) or 2
---batch     an .xlsx or CSV with one student per row and one area per column
-            (columns are recognised by their headers: 세특, 행특, 자율, 진로 …);
-            prints a summary and writes the coloured report to -o
---col B=behavior   check column B as 행특 (--col B=none: do not check it)
---json      the JSON the web app gets
+--area      subject_note(과목별 세특, 기본), individual_note(개인별 세특), behavior(행특),
+            autonomous(자율·자치), club(동아리), career(진로), volunteer(봉사) 등: --areas로 전체
+--level     high(고, 기본), middle(중), elementary(초)
+--year      기재요령 학년도 (기본: 그 학교급의 가장 최근). 규칙은 학년도마다 바뀝니다
+--newline   엔터 1바이트(기재요령, 기본) 또는 2바이트
+--school    재학 학교 이름·별칭·축제명, 쉼표로 구분(가람고,가람제): 고등학교에서 찾음
+--batch     학생 한 명이 한 줄, 영역 하나가 한 열인 엑셀(.xlsx)이나 CSV. 머리글(세특, 행특,
+            자율, 진로 …)로 열을 알아보고, 요약을 쓰고, 문제 칸을 칠하고 메모를 단 결과를 -o에 저장
+--sheet     시트 번호(1부터), --header 머리글 행(1부터)
+--col B=behavior   B열을 행특으로 점검 (--col B=none: 점검하지 않음)
+--json      한 줄 JSON: input, ok, findings(규칙 saenggibu/over-limit 또는 saenggibu/<규칙>),
+            그 뒤에 웹 화면이 받는 결과(한 학생 글의 찾은 목록은 details)
+-h, --help  이 도움말    -V, --version  버전
 
-Nothing is sent anywhere. Exit codes: 0 no problem, 1 over a limit or a
-suspected 기재 금지 사항, 2 usage or I/O error.";
+어디로도 보내지 않습니다(인터넷 없이 동작).
+종료 코드: 0 문제 없음, 1 한도 초과나 기재 금지 사항 의심, 2 사용법·입력 오류.
+";
 
 struct Args {
     file: Option<String>,
@@ -44,10 +51,11 @@ struct Args {
     cols: Vec<(usize, Option<String>)>,
 }
 
-fn parse() -> Result<Option<Args>, String> {
+fn parse() -> Result<Args, String> {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let mut a = Args { file: None, out: None, batch: None, areas: false, json: false, opts: Vec::new(), cols: Vec::new() };
     let mut i = 0;
+    let mut operands = Vec::new();
     while i < argv.len() {
         let s = argv[i].as_str();
         let mut val = || {
@@ -55,7 +63,10 @@ fn parse() -> Result<Option<Args>, String> {
             argv.get(i).cloned().ok_or(format!("{s} needs a value"))
         };
         match s {
-            "-h" | "--help" => return Ok(None),
+            "--" => {
+                operands.extend(argv[i + 1..].iter().cloned());
+                break;
+            }
             "-o" | "--out" => a.out = Some(val()?),
             "--batch" => a.batch = Some(val()?),
             "--areas" => a.areas = true,
@@ -76,21 +87,21 @@ fn parse() -> Result<Option<Args>, String> {
             "--col" => {
                 let v = val()?;
                 let (l, area) = v.split_once('=').ok_or("--col needs LETTER=AREA")?;
-                let col = ooxml::col_index(&l.to_ascii_uppercase()).ok_or(format!("bad column {l}"))?;
+                let col = ooxml::col_index(&l.to_ascii_uppercase()).ok_or(format!("bad column '{l}'"))?;
                 a.cols.push((col, (area != "none").then(|| area.to_string())));
             }
-            "-" => a.file = Some("-".into()),
-            f if f.starts_with('-') => return Err(format!("unknown option {f}")),
-            f => {
-                if a.file.is_some() {
-                    return Err("one FILE at a time".into());
-                }
-                a.file = Some(f.into());
-            }
+            "-" => operands.push("-".into()),
+            f if f.starts_with('-') => return Err(format!("unknown option '{f}'")),
+            f => operands.push(f.into()),
         }
         i += 1;
     }
-    Ok(Some(a))
+    match operands.len() {
+        0 => {}
+        1 if a.batch.is_none() && !a.areas => a.file = operands.pop(),
+        _ => return Err(format!("unexpected argument '{}'", operands[usize::from(a.batch.is_none() && !a.areas)])),
+    }
+    Ok(a)
 }
 
 fn opts_json(a: &Args) -> String {
@@ -125,11 +136,7 @@ fn opts_json(a: &Args) -> String {
 
 fn read_input(f: Option<&str>) -> Result<Vec<u8>, String> {
     match f {
-        None | Some("-") => {
-            let mut b = Vec::new();
-            std::io::stdin().read_to_end(&mut b).map_err(|e| e.to_string())?;
-            Ok(b)
-        }
+        None | Some("-") => Ok(cli::read_stdin(USAGE)),
         Some(p) => std::fs::read(p).map_err(|e| format!("{p}: {e}")),
     }
 }
@@ -140,87 +147,163 @@ fn s<'a>(j: &'a Json, k: &str) -> &'a str {
 fn n(j: &Json, k: &str) -> usize {
     j.get(k).and_then(Json::as_usize).unwrap_or(0)
 }
+fn over(j: &Json) -> bool {
+    j.get("over").and_then(Json::as_bool) == Some(true)
+}
+fn list<'a>(j: &'a Json, k: &str) -> &'a [Json] {
+    j.get(k).and_then(Json::as_arr).unwrap_or(&[])
+}
+
+/// `j` as JSON text (strings escaped the way CLI.md asks: one object per line).
+fn write_json(j: &Json, o: &mut String) {
+    match j {
+        Json::Null => o.push_str("null"),
+        Json::Bool(b) => o.push_str(if *b { "true" } else { "false" }),
+        Json::Num(x) if x.fract() == 0.0 && x.abs() < 9e15 => o.push_str(&(*x as i64).to_string()),
+        Json::Num(x) => o.push_str(&x.to_string()),
+        Json::Str(t) => o.push_str(&cli::json_str(t)),
+        Json::Arr(v) => {
+            o.push('[');
+            for (i, x) in v.iter().enumerate() {
+                if i > 0 {
+                    o.push(',');
+                }
+                write_json(x, o);
+            }
+            o.push(']');
+        }
+        Json::Obj(v) => {
+            o.push('{');
+            for (i, (k, x)) in v.iter().enumerate() {
+                if i > 0 {
+                    o.push(',');
+                }
+                o.push_str(&cli::json_str(k));
+                o.push(':');
+                write_json(x, o);
+            }
+            o.push('}');
+        }
+    }
+}
+
+/// The page's result as a report for [`cli::json_line`]: without `ok`, and
+/// with a top-level `findings` list renamed `details` (CLI.md).
+fn report(m: &Json) -> String {
+    let Json::Obj(v) = m else { return "{}".into() };
+    let kept: Vec<(String, Json)> = v
+        .iter()
+        .filter(|(k, _)| k != "ok")
+        .map(|(k, x)| (if k == "findings" { "details".to_string() } else { k.clone() }, x.clone()))
+        .collect();
+    let mut o = String::new();
+    write_json(&Json::Obj(kept), &mut o);
+    o
+}
+
+/// The CLI.md finding objects of one checked text (a whole text, or one cell
+/// of a class file when `at` holds its place).
+fn cli_findings(c: &Json, at: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if over(c) {
+        let msg = format!("한도 {}바이트를 {}바이트 넘었어요 (지금 {}바이트)", n(c, "limit"), n(c, "over_by"), n(c, "bytes"));
+        out.push(cli::finding_with(
+            "saenggibu/over-limit",
+            "high",
+            &msg,
+            format!("{at}\"bytes\":{},\"limit\":{}", n(c, "bytes"), n(c, "limit")).trim_end_matches(','),
+        ));
+    }
+    for f in list(c, "findings") {
+        let extra = format!(
+            "{at}\"text\":{},\"category\":{},\"source\":{}",
+            cli::json_str(s(f, "text")),
+            cli::json_str(s(f, "category_name")),
+            cli::json_str(s(f, "source"))
+        );
+        out.push(cli::finding_with(&format!("saenggibu/{}", s(f, "rule_id")), "high", s(f, "message"), &extra));
+    }
+    out
+}
 
 fn print_findings(out: &mut String, m: &Json, indent: &str) {
-    for f in m.get("findings").and_then(Json::as_arr).unwrap_or(&[]) {
+    for f in list(m, "findings") {
         out.push_str(&format!("{indent}{} '{}' — {} ({})\n", s(f, "category_name"), s(f, "text"), s(f, "message"), s(f, "source")));
     }
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let a = match parse() {
-        Ok(Some(a)) => a,
-        Ok(None) => {
-            println!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
-        Err(e) => {
-            eprintln!("saenggibu: {e}\n\n{USAGE}");
-            return ExitCode::from(2);
-        }
+        Ok(a) => a,
+        Err(e) => cli::usage_error(e),
     };
     let opts = opts_json(&a);
-    let (op, input) = if a.areas {
-        ("info", Vec::new())
+    let (op, input, name) = if a.areas {
+        ("info", Vec::new(), String::new())
     } else if let Some(b) = &a.batch {
         match read_input(Some(b)) {
-            Ok(x) => ("batch", x),
-            Err(e) => {
-                eprintln!("saenggibu: {e}");
-                return ExitCode::from(2);
-            }
+            Ok(x) => ("batch", x, b.clone()),
+            Err(e) => cli::fatal(e),
         }
     } else {
         match read_input(a.file.as_deref()) {
-            Ok(x) => ("check", x),
-            Err(e) => {
-                eprintln!("saenggibu: {e}");
-                return ExitCode::from(2);
-            }
+            Ok(x) => ("check", x, a.file.clone().unwrap_or_else(|| "-".into())),
+            Err(e) => cli::fatal(e),
         }
     };
     let o = run(op, &input, opts.as_bytes());
     let m = match json::parse(&o.meta) {
         Ok(m) => m,
-        Err(e) => {
-            eprintln!("saenggibu: internal error {e}");
-            return ExitCode::from(2);
-        }
+        Err(e) => cli::fatal(format_args!("internal error {e}")),
     };
     if m.get("ok").and_then(Json::as_bool) != Some(true) {
-        eprintln!("saenggibu: {}", s(&m, "message"));
-        return ExitCode::from(2);
+        let msg = s(&m, "message").to_string();
+        if a.json && op != "info" {
+            // an unreadable file is still one line (CLI.md), with exit 2
+            let line = format!("{{\"input\":{},\"ok\":false,\"error\":{},\"findings\":[]}}\n", cli::json_str(&name), cli::json_str(&msg));
+            let _ = std::io::stdout().write_all(line.as_bytes());
+        }
+        cli::fatal(msg);
     }
     if let (Some(path), false) = (&a.out, o.data.is_empty()) {
         if let Err(e) = std::fs::write(path, &o.data) {
-            eprintln!("saenggibu: {path}: {e}");
-            return ExitCode::from(2);
+            cli::fatal(format_args!("{path}: {e}"));
         }
     }
     let mut out = String::new();
     let mut problem = false;
-    if a.json {
-        out.push_str(&o.meta);
-        out.push('\n');
-        let _ = frame; // the same bytes the WebAssembly module returns, without the frame
-    }
     match op {
-        "info" if !a.json => {
+        "info" if a.json => {
+            out.push_str(&o.meta);
+            out.push('\n');
+        }
+        "info" => {
             let want_level = a.opts.iter().find(|(k, _)| k == "level").map(|(_, v)| v.trim_matches('"').to_string());
-            for rs in m.get("rulesets").and_then(Json::as_arr).unwrap_or(&[]) {
+            for rs in list(&m, "rulesets") {
                 if want_level.as_deref().is_some_and(|l| l != s(rs, "level")) {
                     continue;
                 }
                 out.push_str(&format!("{} (--year {} --level {})\n", s(rs, "title"), n(rs, "year"), s(rs, "level")));
-                for ar in rs.get("areas").and_then(Json::as_arr).unwrap_or(&[]) {
-                    out.push_str(&format!("  {:<16} {:>5}자 {:>5}바이트  {}\n", s(ar, "id"), n(ar, "chars"), n(ar, "bytes"), s(ar, "name")));
+                for ar in list(rs, "areas") {
+                    out.push_str(&format!(
+                        "  {:<16} {:>5}자 {:>5}바이트  {}\n",
+                        s(ar, "id"),
+                        n(ar, "chars"),
+                        n(ar, "bytes"),
+                        s(ar, "name")
+                    ));
                 }
             }
             out.push_str(&format!("바이트: {} ({})\n", s(&m, "byte_rule"), s(&m, "byte_source")));
         }
         "check" => {
-            problem = m.get("over").and_then(Json::as_bool) == Some(true) || !m.get("findings").and_then(Json::as_arr).unwrap_or(&[]).is_empty();
-            if !a.json {
+            let fs = cli_findings(&m, "");
+            problem = !fs.is_empty();
+            if a.json {
+                out.push_str(&cli::json_line(&name, !problem, &fs, &report(&m)));
+                out.push('\n');
+            } else {
                 out.push_str(&format!(
                     "{} ({}): {}바이트 / 한도 {}바이트, {}자, {}줄\n",
                     s(&m, "area_name"),
@@ -230,16 +313,21 @@ fn main() -> ExitCode {
                     n(&m, "chars"),
                     n(&m, "lines")
                 ));
-                if m.get("over").and_then(Json::as_bool) == Some(true) {
+                if over(&m) {
                     out.push_str(&format!("  한도를 {}바이트 넘었어요.\n", n(&m, "over_by")));
                     if let Some(t) = m.get("trim").filter(|t| !matches!(t, Json::Null)) {
                         let text = String::from_utf8_lossy(&input);
-                        let keep: String = char::decode_utf16(text.encode_utf16().take(n(t, "cut"))).map(|c| c.unwrap_or('\u{fffd}')).collect();
+                        let keep: String =
+                            char::decode_utf16(text.encode_utf16().take(n(t, "cut"))).map(|c| c.unwrap_or('\u{fffd}')).collect();
                         let tail: String = keep.chars().rev().take(20).collect::<Vec<_>>().into_iter().rev().collect();
                         out.push_str(&format!(
                             "  자를 곳: …{}{}\n",
                             tail,
-                            if t.get("sentence").and_then(Json::as_bool) == Some(true) { " (문장 끝)" } else { "" }
+                            match s(t, "boundary") {
+                                "sentence" => " (문장 끝)",
+                                "word" => " (낱말 끝)",
+                                _ => "",
+                            }
                         ));
                     }
                 }
@@ -249,7 +337,26 @@ fn main() -> ExitCode {
         "batch" => {
             let sm = m.get("summary").cloned().unwrap_or(Json::Null);
             problem = n(&sm, "over") + n(&sm, "flagged") > 0;
-            if !a.json {
+            let cols = list(&m, "columns");
+            let name_of = |c: usize| cols.iter().find(|x| n(x, "col") == c).map_or(String::new(), |x| s(x, "name").to_string());
+            let letter_of = |c: usize| cols.iter().find(|x| n(x, "col") == c).map_or(String::new(), |x| s(x, "letter").to_string());
+            if a.json {
+                let mut fs = Vec::new();
+                for r in list(&m, "rows") {
+                    for c in list(r, "cells") {
+                        let at = format!(
+                            "\"cell\":{},\"row\":{},\"student\":{},\"column\":{},",
+                            cli::json_str(&format!("{}{}", letter_of(n(c, "col")), n(r, "row"))),
+                            n(r, "row"),
+                            cli::json_str(s(r, "label")),
+                            cli::json_str(&name_of(n(c, "col")))
+                        );
+                        fs.extend(cli_findings(c, &at));
+                    }
+                }
+                out.push_str(&cli::json_line(&name, !problem, &fs, &report(&m)));
+                out.push('\n');
+            } else {
                 out.push_str(&format!(
                     "{}: 학생 {}명, 칸 {}개 — 한도 초과 {}칸, 금지 의심 {}칸({}건), 문제 없음 {}칸\n",
                     s(&m, "ruleset"),
@@ -260,17 +367,13 @@ fn main() -> ExitCode {
                     n(&sm, "findings"),
                     n(&sm, "clean")
                 ));
-                let cols = m.get("columns").and_then(Json::as_arr).unwrap_or(&[]);
-                let name = |c: usize| cols.iter().find(|x| n(x, "col") == c).map_or(String::new(), |x| s(x, "name").to_string());
-                for r in m.get("rows").and_then(Json::as_arr).unwrap_or(&[]) {
-                    for c in r.get("cells").and_then(Json::as_arr).unwrap_or(&[]) {
-                        let over = c.get("over").and_then(Json::as_bool) == Some(true);
-                        let fs = c.get("findings").and_then(Json::as_arr).map_or(0, <[Json]>::len);
-                        if !over && fs == 0 {
+                for r in list(&m, "rows") {
+                    for c in list(r, "cells") {
+                        if !over(c) && list(c, "findings").is_empty() {
                             continue;
                         }
-                        out.push_str(&format!("{} {} {}바이트/{}", s(r, "label"), name(n(c, "col")), n(c, "bytes"), n(c, "limit")));
-                        out.push_str(if over { " 초과\n" } else { "\n" });
+                        out.push_str(&format!("{} {} {}바이트/{}", s(r, "label"), name_of(n(c, "col")), n(c, "bytes"), n(c, "limit")));
+                        out.push_str(if over(c) { " 초과\n" } else { "\n" });
                         print_findings(&mut out, c, "  ");
                     }
                 }

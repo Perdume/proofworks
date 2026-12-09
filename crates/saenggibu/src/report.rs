@@ -38,7 +38,8 @@ fn thousands(n: usize) -> String {
 pub fn describe(c: &Checked, text: &str) -> String {
     let mut lines = Vec::new();
     if let (true, Some(limit)) = (c.over(), c.limit) {
-        let mut l = format!("{}바이트 초과 (한도 {}바이트, 지금 {}바이트)", thousands(c.over_by()), thousands(limit), thousands(c.count.bytes));
+        let mut l =
+            format!("{}바이트 초과 (한도 {}바이트, 지금 {}바이트)", thousands(c.over_by()), thousands(limit), thousands(c.count.bytes));
         if let Some(t) = c.trim {
             let tail: String = text[..t.cut].chars().rev().take(12).collect::<Vec<_>>().into_iter().rev().collect();
             let at = match t.boundary {
@@ -70,7 +71,8 @@ fn fill_for(c: &CellResult) -> Fill {
 pub fn write(book: &Book, sheet_ix: usize, layout: &Layout, res: &Results, s: &Settings) -> Vec<u8> {
     let sheet = &book.sheets[sheet_ix];
     let checked: Vec<usize> = layout.columns.iter().filter(|c| c.area.is_some()).map(|c| c.col).collect();
-    let by_cell: BTreeMap<(usize, usize), &CellResult> = res.rows.iter().flat_map(|r| r.cells.iter().map(move |c| ((r.row, c.col), c))).collect();
+    let by_cell: BTreeMap<(usize, usize), &CellResult> =
+        res.rows.iter().flat_map(|r| r.cells.iter().map(move |c| ((r.row, c.col), c))).collect();
     let width = layout.columns.len();
 
     let mut w = WorkbookWriter::new();
@@ -104,7 +106,11 @@ pub fn write(book: &Book, sheet_ix: usize, layout: &Layout, res: &Results, s: &S
                         notes.push((r, out.len(), why.clone()));
                     }
                     out.push((v, false, Look { fill, ..Look::default() }));
-                    out.push((c.checked.count.bytes.to_string(), true, Look { fill: if c.checked.over() { Fill::Removed } else { Fill::None }, ..Look::default() }));
+                    out.push((
+                        c.checked.count.bytes.to_string(),
+                        true,
+                        Look { fill: if c.checked.over() { Fill::Removed } else { Fill::None }, ..Look::default() },
+                    ));
                     out.push((if why.is_empty() { "문제 없음".to_string() } else { why }, false, Look { fill, ..Look::default() }));
                 }
                 None => {
@@ -157,7 +163,11 @@ fn about_rows(rs: &RuleSet, s: &Settings) -> Vec<Vec<String>> {
         engine::byte_source(rs),
     ]);
     rows.push(vec!["빨간 칸".into(), "바이트 한도를 넘었어요.".into(), String::new()]);
-    rows.push(vec!["노란 칸".into(), "기재 금지 사항으로 의심되는 표현이 있어요. 칸의 메모와 '점검 내용' 열을 보세요.".into(), String::new()]);
+    rows.push(vec![
+        "노란 칸".into(),
+        "기재 금지 사항으로 의심되는 표현이 있어요. 칸의 메모와 '점검 내용' 열을 보세요.".into(),
+        String::new(),
+    ]);
     rows.push(vec![
         "주의".into(),
         "규칙은 학년도마다 바뀌어요. 위 '기준'의 학년도가 올해 기재요령인지 확인하세요. 표시는 의심 표현이고 판단은 선생님이 해요.".into(),
@@ -165,14 +175,23 @@ fn about_rows(rs: &RuleSet, s: &Settings) -> Vec<Vec<String>> {
     ]);
     for l in engine::prose_limits(rs) {
         let v = match l.chars {
-            Some(c) => format!("{}자 ({}바이트){}", thousands(c as usize), thousands(c as usize * 3), if l.per.is_empty() { String::new() } else { format!(", {}", l.per) }),
+            Some(c) => format!(
+                "{}자 ({}바이트){}",
+                thousands(c as usize),
+                thousands(c as usize * 3),
+                if l.per.is_empty() { String::new() } else { format!(", {}", l.per) }
+            ),
             None => "제한 없음".to_string(),
         };
         rows.push(vec![format!("한도: {}", engine::area_name(l)), v, engine::limit_source(rs, l)]);
     }
     for (id, label) in rs.categories() {
         let rule = rs.rules.iter().find(|r| r.category == id);
-        rows.push(vec![format!("금지: {label}"), rule.map_or(String::new(), |r| r.message.clone()), rule.map_or(String::new(), |r| r.source.clone())]);
+        rows.push(vec![
+            format!("금지: {label}"),
+            rule.map_or(String::new(), |r| r.message.clone()),
+            rule.map_or(String::new(), |r| r.source.clone()),
+        ]);
     }
     rows
 }

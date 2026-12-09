@@ -76,6 +76,7 @@
     batchSeq: 0,
     choice: { sheet: null, header: null, columns: null },
     selected: null,     // [row, col] of the detail view
+    lastOpts: null,     // options of the last batch call (the tests repeat it)
   };
 
   function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -256,6 +257,7 @@
     if (S.choice.sheet != null) opts.sheet = S.choice.sheet;
     if (S.choice.header != null) opts.header = S.choice.header;
     if (S.choice.columns) opts.columns = S.choice.columns;
+    S.lastOpts = opts;
     setStatus('save-status', '점검하는 중…');
     let r;
     try {

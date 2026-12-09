@@ -55,11 +55,7 @@ fn give(v: Vec<u8>) -> u64 {
 }
 
 fn op(name: &str, ip: *const u8, il: usize, op: *const u8, ol: usize) -> u64 {
-    give(crate::frame(&crate::run(
-        name,
-        slice(ip, il),
-        slice(op, ol),
-    )))
+    give(crate::frame(&crate::run(name, slice(ip, il), slice(op, ol))))
 }
 
 /// Rule sets, areas, limits (see [`crate::run`]).
