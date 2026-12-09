@@ -6,7 +6,7 @@
 
 use crate::model::{Align, Block, Doc, Inline, Style};
 use crate::options::{ListNumbers, Options};
-use crate::text::{STEP, TASK_DONE, TASK_OPEN, Target, code_lines, link_suffix, link_target, plain, table_cols};
+use crate::text::{HeadingLevels, STEP, TASK_DONE, TASK_OPEN, Target, code_lines, link_suffix, link_target, plain, table_cols};
 use crate::xml::keep_char;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -150,12 +150,12 @@ struct Out<'a> {
     page_break: bool,
     last_table: bool,
     numbered_lists: u32,
-    heading: u8,
+    headings: HeadingLevels,
 }
 
 /// The outline `doc` should produce with `opts`.
 pub fn outline(doc: &Doc, opts: &Options) -> Vec<Line> {
-    let mut o = Out { opts, lines: Vec::new(), page_break: false, last_table: false, numbered_lists: 0, heading: 0 };
+    let mut o = Out { opts, lines: Vec::new(), page_break: false, last_table: false, numbered_lists: 0, headings: HeadingLevels::default() };
     o.blocks(&doc.blocks, Ctx { left: 0, quote: false, depth: 0 });
     if o.lines.is_empty() || o.page_break || o.last_table {
         o.push(Kind::Para, 0, Vec::new());
@@ -347,8 +347,7 @@ impl Out<'_> {
             Block::Heading { level, content } => {
                 let mut level = (*level).clamp(1, 6);
                 if self.opts.heading_numbers {
-                    level = level.min(self.heading + 1);
-                    self.heading = level;
+                    level = self.headings.next(level);
                 }
                 let runs = self.inlines(content, Look::Heading(level));
                 self.push(Kind::Heading(level), left, runs);

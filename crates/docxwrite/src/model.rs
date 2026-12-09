@@ -21,10 +21,11 @@ pub enum Block {
     /// A heading, level 1..=6 (clamped). Written with Word's built-in styles
     /// "heading 1" to "heading 6" (shown as "제목 1" .. in Korean Word), so it is
     /// in the navigation pane and a generated table of contents. With
-    /// [`crate::Options::heading_numbers`] a heading is at most one level below
-    /// the heading before it (the first is level 1): an answer that starts at
-    /// `###` is numbered `1.`, not `가)` under an invisible `1.` (Word and
-    /// LibreOffice number skipped levels differently).
+    /// [`crate::Options::heading_numbers`] the levels are written as an
+    /// outline (see [`crate::text::HeadingLevels`]): siblings stay siblings and
+    /// no level is skipped, so an answer made of `### A`, `### B`, `#### C` is
+    /// numbered `1.`, `2.`, `가.`, not `가)` under an invisible `1.` (how a
+    /// skipped level is numbered is not pinned down between applications).
     Heading { level: u8, content: Vec<Inline> },
     /// A paragraph.
     Paragraph(Vec<Inline>),
