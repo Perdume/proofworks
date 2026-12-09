@@ -187,14 +187,38 @@ pub fn lint(s: &Scenario, v: &Verdict) -> Vec<Finding> {
             add("httpcache/invalid-age", Severity::Low, format!("Age: {a} is not a non-negative integer; caches ignore it (RFC 9111 §5.1)"));
         }
     }
-    if ccv.is_none() && header(h, "pragma").is_some_and(|p| p.to_ascii_lowercase().contains("no-cache")) {
-        add(
-            "httpcache/pragma-response",
-            Severity::Medium,
-            String::from(
-                "Pragma: no-cache has no defined meaning in a response (RFC 9111 §5.4); Chromium and http-cache-semantics honor it, RFC caches need Cache-Control: no-cache",
-            ),
-        );
+    if header(h, "pragma").is_some_and(|p| p.to_ascii_lowercase().contains("no-cache")) {
+        if ccv.is_none() {
+            add(
+                "httpcache/pragma-response",
+                Severity::Medium,
+                String::from(
+                    "Pragma: no-cache has no defined meaning in a response (RFC 9111 §5.4); Chromium and http-cache-semantics honor it, RFC caches need Cache-Control: no-cache",
+                ),
+            );
+        } else if !has("no-cache") && !has("no-store") {
+            add(
+                "httpcache/pragma-response",
+                Severity::Medium,
+                String::from(
+                    "Pragma: no-cache next to Cache-Control: RFC 9111 caches and http-cache-semantics ignore it (§5.4), but Chromium treats it as no-cache and revalidates on every use",
+                ),
+            );
+        }
+    }
+    for (name, rule) in [("no-cache", "§5.2.2.4"), ("private", "§5.2.2.7")] {
+        if let Some(Some(a)) = d.arg(name).filter(|a| a.is_some_and(|a| !a.trim().is_empty())) {
+            let what = if name == "no-cache" {
+                "caches may reuse the response but must not send those fields without revalidation (Chromium does exactly that)"
+            } else {
+                "shared caches may store the response without those fields"
+            };
+            add(
+                "httpcache/qualified-directive",
+                Severity::Low,
+                format!("{name}=\"{a}\": {what} (RFC 9111 {rule}); http-cache-semantics, and many caches (RFC 9111 notes it), treat it as plain {name}"),
+            );
+        }
     }
     let explicit = has("max-age") || has("s-maxage") || header(h, "expires").is_some();
     if !explicit && !has("no-cache") && !has("no-store") && header(h, "last-modified").is_some() && v.storable && v.source == crate::Source::Heuristic {

@@ -148,6 +148,7 @@ pub fn verdict_to_json(v: &Verdict, model: &str) -> Json {
         ("fresh", Json::Bool(v.fresh)),
         ("ttl_ms", Json::Num(v.ttl_ms)),
         ("reuse", reuse),
+        ("withheld", Json::Arr(v.withheld.iter().map(|f| s(f.clone())).collect())),
         ("revalidated", match &v.revalidated {
             None => Json::Null,
             Some(r) => obj(vec![

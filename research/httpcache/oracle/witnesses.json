@@ -1266,5 +1266,79 @@
     ]
    ]
   }
+ },
+ {
+  "id": "w-qualified-no-cache-as-unqualified",
+  "quirk": "qualified-no-cache-as-unqualified",
+  "note": "no-cache=\"Set-Cookie\", max-age=3600, a minute later: RFC reuses it without Set-Cookie, the library revalidates as for plain no-cache",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "no-cache=\"Set-Cookie\", max-age=3600"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ],
+    [
+     "set-cookie",
+     "s=1"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225660,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-qualified-private-as-unqualified",
+  "quirk": "qualified-private-as-unqualified",
+  "note": "private=\"X-User\", max-age=3600 in a shared cache: RFC stores it without X-User, the library does not store it",
+  "cache": "shared",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "private=\"X-User\", max-age=3600"
+    ],
+    [
+     "x-user",
+     "alice"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225660,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
  }
 ]

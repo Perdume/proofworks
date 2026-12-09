@@ -33,6 +33,8 @@
 {"id":"w-strong-matches-weak-stored","storable":true,"max_age":60,"age":120,"stale":true,"ttl":0,"hit":false,"reval":{"sync":true,"inm":"W/\"v1\"","ims":null},"revalidated":{"matches":true,"modified":false,"storable":true,"max_age":60,"age":0,"stale":false,"ttl":60000}}
 {"id":"w-no-date-added","storable":true,"max_age":3600,"age":7200,"stale":true,"ttl":0,"hit":false,"reval":{"sync":true,"inm":"\"v1\"","ims":null},"revalidated":{"matches":true,"modified":false,"storable":true,"max_age":3600,"age":0,"stale":false,"ttl":3600000}}
 {"id":"w-keeps-stored-age","storable":true,"max_age":3600,"age":4100,"stale":true,"ttl":0,"hit":false,"reval":{"sync":true,"inm":"\"v1\"","ims":null},"revalidated":{"matches":true,"modified":false,"storable":true,"max_age":3600,"age":100,"stale":false,"ttl":3500000}}
+{"id":"w-qualified-no-cache-as-unqualified","storable":true,"max_age":0,"age":60,"stale":true,"ttl":0,"hit":false,"reval":{"sync":true,"inm":"\"v1\"","ims":null}}
+{"id":"w-qualified-private-as-unqualified","storable":false,"max_age":0,"age":60,"stale":true,"ttl":0,"hit":false,"reval":{"sync":true,"inm":null,"ims":null}}
 {"id":"r00000","storable":true,"max_age":60,"age":121,"stale":true,"ttl":0,"hit":false,"reval":{"sync":true,"inm":null,"ims":null},"revalidated":{"matches":false,"modified":false,"storable":false,"max_age":0,"age":0,"stale":true,"ttl":0}}
 {"id":"r00001","storable":true,"max_age":59,"age":121,"stale":true,"ttl":0}
 {"id":"r00002","storable":true,"max_age":1,"age":60,"stale":true,"ttl":0,"hit":false,"reval":{"sync":true,"inm":"\"v1\"","ims":null}}

@@ -267,10 +267,16 @@ pub enum Quirk {
     /// The stored `Age` survives a successful validation, so the updated
     /// response starts old (§4.2: age counts from generation or validation).
     KeepsStoredAge,
+    /// `no-cache="field, ..."` acts as plain `no-cache` (§5.2.2.4: the
+    /// response may be reused; only the listed fields need revalidation).
+    QualifiedNoCacheAsUnqualified,
+    /// `private="field, ..."` keeps the whole response out of a shared cache
+    /// (§5.2.2.7: only the listed fields must not be stored).
+    QualifiedPrivateAsUnqualified,
 }
 
 /// Every quirk, in declaration order.
-pub const QUIRKS: [Quirk; 28] = [
+pub const QUIRKS: [Quirk; 30] = [
     Quirk::AgeIgnoresDate,
     Quirk::MustRevalidateWhileFresh,
     Quirk::NoCacheIsZeroLifetime,
@@ -299,6 +305,8 @@ pub const QUIRKS: [Quirk; 28] = [
     Quirk::StrongMatchesWeakStored,
     Quirk::NoDateAdded,
     Quirk::KeepsStoredAge,
+    Quirk::QualifiedNoCacheAsUnqualified,
+    Quirk::QualifiedPrivateAsUnqualified,
 ];
 
 impl Quirk {
@@ -333,6 +341,8 @@ impl Quirk {
             Quirk::StrongMatchesWeakStored => "strong-matches-weak-stored",
             Quirk::NoDateAdded => "no-date-added",
             Quirk::KeepsStoredAge => "keeps-stored-age",
+            Quirk::QualifiedNoCacheAsUnqualified => "qualified-no-cache-as-unqualified",
+            Quirk::QualifiedPrivateAsUnqualified => "qualified-private-as-unqualified",
         }
     }
 
@@ -367,6 +377,8 @@ impl Quirk {
             Quirk::StrongMatchesWeakStored => "RFC 9111 §4.3.4",
             Quirk::NoDateAdded => "RFC 9110 §6.6.1",
             Quirk::KeepsStoredAge => "RFC 9111 §4.2, §4.2.3",
+            Quirk::QualifiedNoCacheAsUnqualified => "RFC 9111 §5.2.2.4",
+            Quirk::QualifiedPrivateAsUnqualified => "RFC 9111 §5.2.2.7",
         }
     }
 
@@ -457,6 +469,8 @@ impl Model {
                 Quirk::StrongMatchesWeakStored,
                 Quirk::NoDateAdded,
                 Quirk::KeepsStoredAge,
+                Quirk::QualifiedNoCacheAsUnqualified,
+                Quirk::QualifiedPrivateAsUnqualified,
             ]),
         }
     }
@@ -595,6 +609,10 @@ pub struct Verdict {
     pub ttl_ms: f64,
     /// The later request, if the scenario has one and the response is storable.
     pub reuse: Option<Reuse>,
+    /// Header fields (lower-case) the cache must leave out: listed by
+    /// `no-cache="..."` (not sent without revalidation, §5.2.2.4) or, in a
+    /// shared cache, by `private="..."` (not stored, §5.2.2.7).
+    pub withheld: Vec<String>,
     /// What the scenario's `validation` response does to the stored response.
     pub revalidated: Option<alloc::boxed::Box<Revalidated>>,
     /// Header advice (see [`lint`]); RFC reading only.
@@ -674,6 +692,14 @@ fn seconds(d: &Directives, name: &str, p: Profile) -> Option<Result<f64, ()>> {
     }
 }
 
+/// The field names of a qualified directive (`no-cache="Set-Cookie"`),
+/// lower-cased; `None` when it has no argument or an empty one.
+fn field_list(d: &Directives, name: &str) -> Option<Vec<String>> {
+    let Some(Some(a)) = d.arg(name) else { return None };
+    let v: Vec<String> = a.split(',').map(|f| f.trim_matches([' ', '\t']).to_ascii_lowercase()).filter(|f| !f.is_empty()).collect();
+    if v.is_empty() { None } else { Some(v) }
+}
+
 fn pragma_no_cache(v: Option<&str>, p: Profile) -> bool {
     let Some(v) = v else { return false };
     if p.has(Quirk::NaiveDirectives) {
@@ -719,7 +745,9 @@ pub fn evaluate_core(s: &Scenario, p: Profile) -> Verdict {
     let response_ms = s.response_time as f64 * 1000.0;
     let now_ms = s.now as f64 * 1000.0;
 
-    let res_no_cache = res_cc.has("no-cache")
+    let no_cache_fields = if p.has(Quirk::QualifiedNoCacheAsUnqualified) { None } else { field_list(&res_cc, "no-cache") };
+    let private_fields = if p.has(Quirk::QualifiedPrivateAsUnqualified) { None } else { field_list(&res_cc, "private") };
+    let res_no_cache = (res_cc.has("no-cache") && no_cache_fields.is_none())
         || (p.has(Quirk::ResponsePragma) && !res.present("cache-control") && pragma_no_cache(res.get("pragma").as_deref(), p));
     let explicit = (shared && res_cc.has("s-maxage")) || res_cc.has("max-age") || res.get("expires").is_some();
 
@@ -777,8 +805,19 @@ pub fn evaluate_core(s: &Scenario, p: Profile) -> Verdict {
             fail.push(step("no-store", "RFC 9111 §5.2.2.5", "the response says Cache-Control: no-store"));
         }
     }
+    let mut withheld: Vec<String> = no_cache_fields.clone().unwrap_or_default();
     if shared && res_cc.has("private") {
-        fail.push(step("private", "RFC 9111 §5.2.2.7", "Cache-Control: private keeps the response out of shared caches"));
+        match &private_fields {
+            Some(f) => {
+                store.push(step("private-fields", "RFC 9111 §5.2.2.7", format!("private=\"{}\": a shared cache stores the response without those fields", f.join(", "))));
+                for x in f {
+                    if !withheld.contains(x) {
+                        withheld.push(x.clone());
+                    }
+                }
+            }
+            None => fail.push(step("private", "RFC 9111 §5.2.2.7", "Cache-Control: private keeps the response out of shared caches")),
+        }
     }
     let auth_ok = res_cc.has("must-revalidate") || res_cc.has("public") || res_cc.has("s-maxage");
     let has_auth = if p.has(Quirk::EmptyFieldAbsent) { req.get("authorization").is_some() } else { req.present("authorization") };
@@ -892,10 +931,22 @@ pub fn evaluate_core(s: &Scenario, p: Profile) -> Verdict {
     };
 
     // ---- §4 reuse ------------------------------------------------------------
-    let reuse = match (&s.next, storable) {
+    let mut reuse = match (&s.next, storable) {
         (Some(next), true) => Some(reuse(s, next, p, &res, &res_cc, res_no_cache, lifetime, &age, prohibit, swr)),
         _ => None,
     };
+    if let (Some(r), Some(f)) = (reuse.as_mut(), &no_cache_fields) {
+        if r.outcome.served_from_cache() {
+            r.steps.push(step(
+                "no-cache-fields",
+                "RFC 9111 §5.2.2.4",
+                format!("no-cache=\"{}\": served without those fields (they need revalidation)", f.join(", ")),
+            ));
+        }
+    }
+    if !storable {
+        withheld.clear();
+    }
 
     Verdict {
         cache: s.cache,
@@ -909,6 +960,7 @@ pub fn evaluate_core(s: &Scenario, p: Profile) -> Verdict {
         fresh,
         ttl_ms,
         reuse,
+        withheld,
         revalidated: match (&s.validation, storable) {
             (Some(v), true) => Some(alloc::boxed::Box::new(revalidate(s, v, p))),
             _ => None,

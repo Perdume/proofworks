@@ -1,29 +1,31 @@
 quirk	clause	needed_by	changes_rfc	witness
 age-ignores-date	RFC 9111 §4.2.3	2775	2552	w-age-ignores-date
-must-revalidate-while-fresh	RFC 9111 §5.2.2.2	75	50	w-must-revalidate-while-fresh
-no-cache-is-zero-lifetime	RFC 9111 §5.2.2.4	372	346	w-no-cache-is-zero-lifetime
-stale-despite-prohibition	RFC 9111 §4.2.4	129	79	w-stale-despite-prohibition
-same-method-only	RFC 9110 §9.3.2, §9.3.3	89	21	w-same-method-only
-non-safe-from-cache	RFC 9111 §4	63	7	w-non-safe-from-cache
+must-revalidate-while-fresh	RFC 9111 §5.2.2.2	75	54	w-must-revalidate-while-fresh
+no-cache-is-zero-lifetime	RFC 9111 §5.2.2.4	373	285	w-no-cache-is-zero-lifetime
+stale-despite-prohibition	RFC 9111 §4.2.4	129	80	w-stale-despite-prohibition
+same-method-only	RFC 9110 §9.3.2, §9.3.3	89	22	w-same-method-only
+non-safe-from-cache	RFC 9111 §4	63	8	w-non-safe-from-cache
 response-pragma	RFC 9111 §5.4	30	15	w-response-pragma
 request-pragma-always	RFC 7234 §5.4	9	9	w-request-pragma-always
-set-cookie-zero-in-shared	RFC 9111 §7.3	81	89	w-set-cookie-zero-in-shared
-proxy-revalidate-zero	RFC 9111 §5.2.2.8	49	59	w-proxy-revalidate-zero
-immutable-min-ttl	RFC 8246 §2	101	119	w-immutable-min-ttl
-vary-star-zero-lifetime	RFC 9111 §4.1	57	68	w-vary-star-zero-lifetime
-understood-statuses-only	RFC 9111 §3	313	312	w-understood-statuses-only
+set-cookie-zero-in-shared	RFC 9111 §7.3	81	93	w-set-cookie-zero-in-shared
+proxy-revalidate-zero	RFC 9111 §5.2.2.8	49	61	w-proxy-revalidate-zero
+immutable-min-ttl	RFC 8246 §2	101	121	w-immutable-min-ttl
+vary-star-zero-lifetime	RFC 9111 §4.1	57	71	w-vary-star-zero-lifetime
+understood-statuses-only	RFC 9111 §3	313	319	w-understood-statuses-only
 private-not-a-cacheable-mark	RFC 9111 §3, §5.2.2.7	8	24	w-private-not-a-cacheable-mark
 max-stale-exclusive	RFC 9111 §5.2.1.2	7	2	w-max-stale-exclusive
 vary-exact-bytes	RFC 9111 §4.1	3	2	w-vary-exact-bytes
-weak-validators-dropped	RFC 9111 §4.3.1	125	70	w-weak-validators-dropped
-post-without-content-location	RFC 9110 §9.3.3	129	157	w-post-without-content-location
+weak-validators-dropped	RFC 9111 §4.3.1	125	74	w-weak-validators-dropped
+post-without-content-location	RFC 9110 §9.3.3	129	160	w-post-without-content-location
 must-understand-ignored	RFC 9111 §5.2.2.3	6	8	w-must-understand-ignored
 only-if-cached-ignored	RFC 9111 §5.2.1.7	64	64	w-only-if-cached-ignored
-naive-directives	RFC 9111 §5.2, §4.2.1	384	456	w-naive-directives-case
-lenient-numbers	RFC 9111 §1.2.2, §4.2.1	258	259	w-lenient-numbers
-v8-dates	RFC 9111 §4.2, RFC 9110 §5.6.7	166	379	w-v8-dates-zone
-empty-field-absent	RFC 9111 §5.3	77	78	w-empty-field-absent
-merge-only-existing-fields	RFC 9111 §3.2	78	84	w-merge-only-existing-fields
-strong-matches-weak-stored	RFC 9111 §4.3.4	14	18	w-strong-matches-weak-stored
-no-date-added	RFC 9110 §6.6.1	23	93	w-no-date-added
-keeps-stored-age	RFC 9111 §4.2, §4.2.3	77	72	w-keeps-stored-age
+naive-directives	RFC 9111 §5.2, §4.2.1	384	481	w-naive-directives-case
+lenient-numbers	RFC 9111 §1.2.2, §4.2.1	258	261	w-lenient-numbers
+v8-dates	RFC 9111 §4.2, RFC 9110 §5.6.7	166	380	w-v8-dates-zone
+empty-field-absent	RFC 9111 §5.3	77	80	w-empty-field-absent
+merge-only-existing-fields	RFC 9111 §3.2	78	85	w-merge-only-existing-fields
+strong-matches-weak-stored	RFC 9111 §4.3.4	14	19	w-strong-matches-weak-stored
+no-date-added	RFC 9110 §6.6.1	23	96	w-no-date-added
+keeps-stored-age	RFC 9111 §4.2, §4.2.3	77	74	w-keeps-stored-age
+qualified-no-cache-as-unqualified	RFC 9111 §5.2.2.4	74	52	w-qualified-no-cache-as-unqualified
+qualified-private-as-unqualified	RFC 9111 §5.2.2.7	61	63	w-qualified-private-as-unqualified

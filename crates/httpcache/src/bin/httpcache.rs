@@ -174,6 +174,9 @@ fn report(out: &mut String, s: &Scenario, v: &Verdict, compare: Option<&Verdict>
             let _ = writeln!(out, "             also: {} [{}]", x.text, x.clause);
         }
     }
+    if !v.withheld.is_empty() {
+        let _ = writeln!(out, "  withhold:  {} (sent only after revalidation, or never stored by a shared cache)", v.withheld.join(", "));
+    }
     if v.storable {
         let why = v.freshness.iter().map(|x| format!("{} [{}]", x.text, x.clause)).collect::<Vec<_>>().join("; ");
         let _ = writeln!(out, "  lifetime:  {} s: {}", secs(v.lifetime), why);

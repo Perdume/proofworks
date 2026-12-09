@@ -87,12 +87,15 @@ fresh:
 chromium:
 	@mkdir -p $(TMP)
 	@cd $(C) && { [ -d node_modules/playwright ] || npm ci --ignore-scripts --no-audit --no-fund --loglevel=error; }
-	cd $(C) && $(NODE) run.mjs cases.jsonl $(TMP)/chromium.jsonl
+	cd $(C) && $(PY) -I cases.py $(TMP)/chromium-cases.jsonl
+	@cmp -s $(TMP)/chromium-cases.jsonl $(D)/chromium-cases.jsonl || { echo 'httpcache: cases.py no longer produces tests/data/chromium-cases.jsonl (make record)'; exit 1; }
+	cd $(C) && $(NODE) run.mjs $(CURDIR)/$(D)/chromium-cases.jsonl $(TMP)/chromium.jsonl
 	@cmp -s $(TMP)/chromium.jsonl $(D)/chromium.jsonl || { diff $(D)/chromium.jsonl $(TMP)/chromium.jsonl | head -20; echo 'httpcache: Chromium no longer produces the committed record'; exit 1; }
 	@echo "httpcache: Chromium re-ran $$(($$(wc -l < $(D)/chromium.jsonl) - 1)) cases; record identical"
 
 record:
 	cd $(R) && $(PY) -I gen.py $(CURDIR)/$(D)/corpus.jsonl
 	cd $(R) && TZ=UTC $(NODE) run.js $(CURDIR)/$(D)/corpus.jsonl $(CURDIR)/$(D)/hcs.jsonl
-	cd $(C) && $(NODE) run.mjs cases.jsonl $(CURDIR)/$(D)/chromium.jsonl
+	cd $(C) && $(PY) -I cases.py $(CURDIR)/$(D)/chromium-cases.jsonl
+	cd $(C) && $(NODE) run.mjs $(CURDIR)/$(D)/chromium-cases.jsonl $(CURDIR)/$(D)/chromium.jsonl
 	HTTPCACHE_WRITE_DIVERGENCES=1 $(CARGO) test -q --release -p httpcache --test oracle
