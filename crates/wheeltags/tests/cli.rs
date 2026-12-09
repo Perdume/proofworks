@@ -36,11 +36,9 @@ fn help_version_usage() {
         (code, out.trim()),
         (0, concat!("wheeltags ", env!("CARGO_PKG_VERSION")))
     );
-    let (code, out, _) = run(&[], "");
-    assert_eq!(code, 0);
-    assert!(out.starts_with("usage: wheeltags"));
     for args in [
-        &["frobnicate"][..],
+        &[][..],
+        &["frobnicate"],
         &["check", "--bogus"],
         &["check", "x.whl", "--python", "3.12"],
         &["tags", "--platform", "win32"],
@@ -67,8 +65,26 @@ fn check_exit_codes_and_json() {
     assert_eq!(code, 1);
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2);
-    assert!(lines[0].starts_with("{\"file\":") && lines[0].contains("\"installable\":true"));
+    // CLI.md: input as given, ok (installs), findings first; then the report.
+    assert!(
+        lines[0].starts_with(&format!(
+            "{{\"input\":\"{good}\",\"ok\":true,\"findings\":[],\"file\":"
+        )) && lines[0].contains("\"installable\":true")
+    );
+    assert!(lines[1].starts_with(&format!("{{\"input\":\"{bad}\",\"ok\":false,\"findings\":[{{\"rule\":\"wheeltags/glibc-too-old\",\"severity\":\"high\"")));
     assert!(lines[1].contains("\"code\":\"glibc_too_old\""));
+    // DEL and U+2028 are escaped, paths kept in input and reduced in file.
+    let odd = "dist/a\u{7f}\u{2028}-1.0-py3-none-any.whl";
+    let (_, out, _) = run(&[&["check", odd, "--json"][..], &env].concat(), "");
+    assert!(
+        out.starts_with("{\"input\":\"dist/a\\u007f\\u2028-1.0-py3-none-any.whl\""),
+        "{out}"
+    );
+    assert!(
+        out.contains("\"file\":\"a\\u007f\\u2028-1.0-py3-none-any.whl\""),
+        "{out}"
+    );
+    assert_eq!(out.lines().count(), 1);
     // Names from standard input, paths reduced to file names.
     let (code, out, _) = run(
         &[&["check"][..], &env].concat(),
@@ -128,9 +144,9 @@ fn pip_mode_and_select() {
         "",
     );
     assert_eq!(code, 0);
-    assert!(
-        out.starts_with("{\"project\":\"foo\",\"chosen\":\"foo-1.1-cp312-cp312-win_amd64.whl\"")
-    );
+    assert!(out.starts_with(
+        "{\"input\":[\"foo-1.0-py3-none-any.whl\",\"foo-1.1-cp312-cp312-win_amd64.whl\"],\"ok\":true,\"findings\":[],\"project\":\"foo\",\"chosen\":\"foo-1.1-cp312-cp312-win_amd64.whl\""
+    ));
     let (code, out, _) = run(
         &[
             "tags",

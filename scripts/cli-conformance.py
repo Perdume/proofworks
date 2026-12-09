@@ -325,6 +325,12 @@ JSON_CASES = [
     ("composespec", ["config", "--json", "-f", "{f:services:\n  web:\n    image: " + json.dumps(NASTY) +
                      "\n    environment: [" + json.dumps("X=${UNSET_" + "CLI}") + "]\n    deploy: {mode: global}\n}"]),
     ("composespec", ["config", "--json", "-f", "{f:" + NASTY + "}"]),
+    ("wheeltags", ["check", "--json", "--python", "3.12", "--platform", "manylinux2014_x86_64", NASTY,
+                   "numpy-2.3.0-cp312-cp312-manylinux_2_28_x86_64.whl", "dist/" + NASTY + "-1.0-py3-none-any.whl"]),
+    ("wheeltags", ["parse", "--json", NASTY, "foo-01.0-py3-none-any.whl"]),
+    ("wheeltags", ["select", "--json", "--python", "3.12", "--platform", "win_amd64", "foo-1.0-py3-none-any.whl", NASTY,
+                   "foo-1.1-cp312-cp312-win_amd64.whl", "bar-1.0-cp312-cp312-macosx_11_0_arm64.whl"]),
+    ("wheeltags", ["tags", "--json", "--limit", "3", "--pip", "--python", "3.12", "--platform", "manylinux_2_28_x86_64"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

@@ -44,8 +44,9 @@ environment (check, select, tags):
                     the options leave out (--pip only; default 3.13)
 
 output:
-  --json            one JSON object per line: per wheel (check, parse), per
-                    project (select), one for tags
+  --json            JSON Lines (CLI.md): one object per wheel (check, parse),
+                    per project (select), one for tags; each starts with
+                    input, ok and findings (rule wheeltags/<reason>)
   --pre             select: allow pre-releases although a final release installs
   --limit N         tags: the first N tags only
 
@@ -331,7 +332,12 @@ fn json_str(s: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            // Valid in JSON, but line breaks to JavaScript and Python splitlines().
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            c if (c as u32) < 0x20 || c == '\u{7f}' => {
+                out.push_str(&format!("\\u{:04x}", c as u32))
+            }
             c => out.push(c),
         }
     }
@@ -350,6 +356,47 @@ fn json_list(items: &[String]) -> String {
     )
 }
 
+/// The start of a `--json` line (CLI.md): `{"input","ok","findings"`, without
+/// the closing brace, so the command's own fields follow.
+fn json_head(input: &str, ok: bool, findings: &[String]) -> String {
+    format!(
+        "{{\"input\":{},\"ok\":{ok},\"findings\":[{}]",
+        json_str(input),
+        findings.join(",")
+    )
+}
+
+/// One finding: rule `wheeltags/<kebab name>`, severity, message, extra fields
+/// (`extra` is empty or starts with a comma).
+fn finding(name: &str, severity: &str, message: &str, extra: &str) -> String {
+    format!(
+        "{{\"rule\":{},\"severity\":{},\"message\":{}{}}}",
+        json_str(&format!("wheeltags/{}", name.replace('_', "-"))),
+        json_str(severity),
+        json_str(message),
+        extra
+    )
+}
+
+/// A wheel name that does not parse: one line with `ok: false`, `error` and a
+/// `wheeltags/invalid-name` finding.
+fn invalid_json(input: &str, name: &str, e: &wheeltags::FilenameError) -> String {
+    let msg = e.to_string();
+    let f = finding(
+        "invalid_name",
+        "high",
+        &format!("invalid wheel file name: {msg}"),
+        &format!(",\"kind\":{}", json_str(e.kind())),
+    );
+    format!(
+        "{},\"file\":{},\"kind\":{},\"error\":{}}}",
+        json_head(input, false, &[f]),
+        json_str(name),
+        json_str(e.kind()),
+        json_str(&msg)
+    )
+}
+
 fn reason_json(r: &Reason) -> String {
     let tags: Vec<String> = r.tags.iter().map(|t| t.to_string()).collect();
     format!(
@@ -365,9 +412,15 @@ fn file_name(arg: &str) -> &str {
     arg.rsplit(['/', '\\']).next().unwrap_or(arg)
 }
 
-fn wheels_from(o: &Opts, stdin_tty: bool) -> Result<Vec<String>, Fail> {
+/// The wheels to look at: each input as given (argument or line) and its
+/// file name.
+fn wheels_from(o: &Opts, stdin_tty: bool) -> Result<Vec<(String, String)>, Fail> {
     if !o.wheels.is_empty() {
-        return Ok(o.wheels.iter().map(|w| file_name(w).to_string()).collect());
+        return Ok(o
+            .wheels
+            .iter()
+            .map(|w| (w.clone(), file_name(w).to_string()))
+            .collect());
     }
     if stdin_tty {
         return Err(Fail::Usage(String::from(
@@ -379,7 +432,7 @@ fn wheels_from(o: &Opts, stdin_tty: bool) -> Result<Vec<String>, Fail> {
         let line = line?;
         let line = line.trim_end_matches(['\r', '\n']);
         if !line.trim().is_empty() {
-            out.push(file_name(line).to_string());
+            out.push((line.to_string(), file_name(line).to_string()));
         }
     }
     if out.is_empty() {
@@ -390,30 +443,35 @@ fn wheels_from(o: &Opts, stdin_tty: bool) -> Result<Vec<String>, Fail> {
     Ok(out)
 }
 
-fn cmd_parse(o: &Opts, names: &[String], out: &mut dyn Write) -> Result<u8, Fail> {
+fn cmd_parse(o: &Opts, names: &[(String, String)], out: &mut dyn Write) -> Result<u8, Fail> {
     let mut code = EXIT_OK;
-    for n in names {
+    for (input, n) in names {
         match parse_wheel_name(n) {
             Ok(w) => {
                 let tags: Vec<String> = w.tags.iter().map(|t| t.to_string()).collect();
                 let mut notes = Vec::new();
+                let mut findings = Vec::new();
                 if !wheeltags::tag::is_sorted(&w.tag_text) {
-                    notes.push(String::from(
-                        "compressed tag set is not in sorted order (PEP 425); pip does not mind",
-                    ));
+                    let m =
+                        "compressed tag set is not in sorted order (PEP 425); pip does not mind";
+                    findings.push(finding("unsorted_tags", "low", m, ""));
+                    notes.push(String::from(m));
                 }
                 let raw_version = n.trim_end_matches(".whl").split('-').nth(1).unwrap_or("");
                 if raw_version != w.version.to_string() {
-                    notes.push(format!(
+                    let m = format!(
                         "version '{raw_version}' is not in normal form '{}'",
                         w.version
-                    ));
+                    );
+                    findings.push(finding("version_not_normalized", "low", &m, ""));
+                    notes.push(m);
                 }
                 let build = w.build.as_ref().map(|b| format!("{}{}", b.number, b.rest));
                 if o.json {
                     writeln!(
                         out,
-                        "{{\"file\":{},\"ok\":true,\"name\":{},\"version\":{},\"build\":{},\"tags\":{},\"notes\":{}}}",
+                        "{},\"file\":{},\"name\":{},\"version\":{},\"build\":{},\"tags\":{},\"notes\":{}}}",
+                        json_head(input, true, &findings),
                         json_str(n),
                         json_str(&w.name),
                         json_str(&w.version.to_string()),
@@ -440,13 +498,7 @@ fn cmd_parse(o: &Opts, names: &[String], out: &mut dyn Write) -> Result<u8, Fail
             Err(e) => {
                 code = EXIT_FINDINGS;
                 if o.json {
-                    writeln!(
-                        out,
-                        "{{\"file\":{},\"ok\":false,\"kind\":{},\"error\":{}}}",
-                        json_str(n),
-                        json_str(e.kind()),
-                        json_str(&e.to_string())
-                    )?;
+                    writeln!(out, "{}", invalid_json(input, n, &e))?;
                 } else {
                     writeln!(out, "{n}: invalid wheel file name: {e}")?;
                 }
@@ -459,23 +511,17 @@ fn cmd_parse(o: &Opts, names: &[String], out: &mut dyn Write) -> Result<u8, Fail
 fn cmd_check(
     o: &Opts,
     checker: &Checker,
-    names: &[String],
+    names: &[(String, String)],
     out: &mut dyn Write,
 ) -> Result<u8, Fail> {
     let mut code = EXIT_OK;
-    for n in names {
+    for (input, n) in names {
         let wheel = match parse_wheel_name(n) {
             Ok(w) => w,
             Err(e) => {
                 code = EXIT_FINDINGS;
                 if o.json {
-                    writeln!(
-                        out,
-                        "{{\"file\":{},\"ok\":false,\"kind\":{},\"error\":{}}}",
-                        json_str(n),
-                        json_str(e.kind()),
-                        json_str(&e.to_string())
-                    )?;
+                    writeln!(out, "{}", invalid_json(input, n, &e))?;
                 } else {
                     writeln!(out, "{n}: invalid wheel file name: {e}")?;
                 }
@@ -487,7 +533,8 @@ fn cmd_check(
                 if o.json {
                     writeln!(
                         out,
-                        "{{\"file\":{},\"ok\":true,\"installable\":true,\"tag\":{},\"rank\":{},\"of\":{}}}",
+                        "{},\"file\":{},\"installable\":true,\"tag\":{},\"rank\":{},\"of\":{}}}",
+                        json_head(input, true, &[]),
                         json_str(n),
                         json_str(&tag.to_string()),
                         priority + 1,
@@ -505,9 +552,18 @@ fn cmd_check(
                 code = EXIT_FINDINGS;
                 if o.json {
                     let rs: Vec<String> = reasons.iter().map(reason_json).collect();
+                    let fs: Vec<String> = reasons
+                        .iter()
+                        .map(|r| {
+                            let tags: Vec<String> = r.tags.iter().map(|t| t.to_string()).collect();
+                            let extra = format!(",\"tags\":{}", json_list(&tags));
+                            finding(r.code, "high", &r.message, &extra)
+                        })
+                        .collect();
                     writeln!(
                         out,
-                        "{{\"file\":{},\"ok\":true,\"installable\":false,\"reasons\":[{}]}}",
+                        "{},\"file\":{},\"installable\":false,\"reasons\":[{}]}}",
+                        json_head(input, false, &fs),
                         json_str(n),
                         rs.join(",")
                     )?;
@@ -526,34 +582,32 @@ fn cmd_check(
 fn cmd_select(
     o: &Opts,
     checker: &Checker,
-    names: &[String],
+    names: &[(String, String)],
     out: &mut dyn Write,
 ) -> Result<u8, Fail> {
     let mut code = EXIT_OK;
-    let mut projects: Vec<(String, Vec<WheelName>)> = Vec::new();
-    for n in names {
+    // Per project: its wheels and the inputs they came from.
+    let mut projects: Vec<(String, Vec<WheelName>, Vec<String>)> = Vec::new();
+    for (input, n) in names {
         match parse_wheel_name(n) {
-            Ok(w) => match projects.iter_mut().find(|(p, _)| *p == w.name) {
-                Some((_, ws)) => ws.push(w),
-                None => projects.push((w.name.clone(), vec![w])),
+            Ok(w) => match projects.iter_mut().find(|(p, _, _)| *p == w.name) {
+                Some((_, ws, ins)) => {
+                    ws.push(w);
+                    ins.push(input.clone());
+                }
+                None => projects.push((w.name.clone(), vec![w], vec![input.clone()])),
             },
             Err(e) => {
                 code = EXIT_FINDINGS;
                 if o.json {
-                    writeln!(
-                        out,
-                        "{{\"file\":{},\"ok\":false,\"kind\":{},\"error\":{}}}",
-                        json_str(n),
-                        json_str(e.kind()),
-                        json_str(&e.to_string())
-                    )?;
+                    writeln!(out, "{}", invalid_json(input, n, &e))?;
                 } else {
                     writeln!(out, "{n}: invalid wheel file name: {e}")?;
                 }
             }
         }
     }
-    for (project, wheels) in &projects {
+    for (project, wheels, inputs) in &projects {
         let sel = select(wheels, checker, o.pre);
         let chosen = sel.chosen.map(|i| &wheels[i]);
         if chosen.is_none() {
@@ -608,9 +662,22 @@ fn cmd_select(
                 .iter()
                 .map(|(f, why)| format!("{{\"file\":{},\"why\":{}}}", json_str(f), json_str(why)))
                 .collect();
+            let findings: Vec<String> = if chosen.is_none() {
+                vec![finding(
+                    "no_installable_wheel",
+                    "high",
+                    &format!("no wheel of {project} installs in this environment"),
+                    "",
+                )]
+            } else {
+                Vec::new()
+            };
             writeln!(
                 out,
-                "{{\"project\":{},\"chosen\":{},\"others\":[{}]}}",
+                "{{\"input\":{},\"ok\":{},\"findings\":[{}],\"project\":{},\"chosen\":{},\"others\":[{}]}}",
+                json_list(inputs),
+                chosen.is_some(),
+                findings.join(","),
                 json_str(project),
                 chosen
                     .map(|c| json_str(&c.filename))
@@ -646,10 +713,12 @@ fn cmd_tags(o: &Opts, checker: &Checker, out: &mut dyn Write) -> Result<u8, Fail
     let tags: Vec<String> = checker.tags().iter().map(|t| t.to_string()).collect();
     let shown = &tags[..o.limit.unwrap_or(tags.len()).min(tags.len())];
     if o.json {
+        let env = describe(checker.target());
         writeln!(
             out,
-            "{{\"environment\":{},\"count\":{},\"tags\":{}}}",
-            json_str(&describe(checker.target())),
+            "{},\"environment\":{},\"count\":{},\"tags\":{}}}",
+            json_head(&env, true, &[]),
+            json_str(&env),
             tags.len(),
             json_list(shown)
         )?;
@@ -677,9 +746,10 @@ fn run(
         return Ok(EXIT_OK);
     }
     let Some(command) = o.command.clone() else {
-        if stdin_tty || args.is_empty() {
-            write!(out, "{USAGE}")?;
-            return Ok(EXIT_OK);
+        if stdin_tty && args.is_empty() {
+            // Typed with nothing else on a terminal: the usage, as an error.
+            write!(err, "{USAGE}")?;
+            return Ok(EXIT_USAGE);
         }
         return Err(Fail::Usage(String::from(
             "no command (check, select, tags or parse)",

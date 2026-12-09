@@ -82,8 +82,18 @@ cp312-none-win_amd64
 Commands: `check` (exit 1 if any wheel does not install), `select` (per
 project), `tags`, `parse`. Wheel names come from the arguments (paths are fine)
 or, one per line, from standard input (`ls dist | wheeltags check --python 3.12
---platform win_amd64`). `--json` prints one JSON object per wheel (per project
-for `select`). Exit status 0/1/2 (findings / usage), `--help`, `--version`.
+--platform win_amd64`). `--json` prints JSON Lines in the repository's shared
+shape ([CLI.md](../../CLI.md)): one object per wheel (per project for `select`,
+one for `tags`) that starts with `input` (as given), `ok` (installs / parses /
+a wheel is chosen) and `findings` (`wheeltags/glibc-too-old`, …, severity
+`high`; `parse` notes are `low`), followed by the command's own fields (`file`,
+`installable`, `tag`, `rank`, `of`, `reasons`, …). Exit status 0/1/2 (findings /
+usage), `--help`, `--version`.
+
+```console
+$ wheeltags check --json --python 3.12 --platform manylinux2014_x86_64 dist/numpy-2.3.0-cp312-cp312-manylinux_2_28_x86_64.whl
+{"input":"dist/numpy-2.3.0-cp312-cp312-manylinux_2_28_x86_64.whl","ok":false,"findings":[{"rule":"wheeltags/glibc-too-old","severity":"high","message":"manylinux_2_28_x86_64 needs glibc 2.28 or newer; this system has glibc 2.17","tags":["cp312-cp312-manylinux_2_28_x86_64"]}],"file":"numpy-2.3.0-cp312-cp312-manylinux_2_28_x86_64.whl","installable":false,"reasons":[{"code":"glibc_too_old","message":"manylinux_2_28_x86_64 needs glibc 2.28 or newer; this system has glibc 2.17","tags":["cp312-cp312-manylinux_2_28_x86_64"]}]}
+```
 
 The environment:
 
