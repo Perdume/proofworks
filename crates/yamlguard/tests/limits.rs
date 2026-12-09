@@ -90,7 +90,7 @@ fn nesting_depth_limit() {
 #[test]
 fn very_deep_documents_do_not_overflow_the_stack() {
     let deep = 200_000;
-    let limits = Limits { max_depth: deep + 10, max_alias_expansion: 10_000_000 };
+    let limits = Limits { max_depth: deep + 10, max_alias_expansion: 10_000_000, ..Limits::default() };
     let t = Instant::now();
     let text = "[".repeat(deep) + "x" + &"]".repeat(deep);
     let docs = load_with_limits(&text, &limits).unwrap();
@@ -104,4 +104,39 @@ fn very_deep_documents_do_not_overflow_the_stack() {
     let docs = load_with_limits(&s, &limits).unwrap();
     assert!(json::to_json(&docs[0], 0, &limits).is_ok());
     println!("limits: {deep}-deep flow nesting and a 2000-level alias chain converted in {} ms", t.elapsed().as_millis());
+}
+
+#[test]
+fn libyaml_indentation_mode() {
+    let go = Limits { libyaml_indentation: true, ..Limits::default() };
+    let scalar = |docs: &[yamlguard::Document], key: &str| -> String {
+        let root = &docs[0].nodes[docs[0].root];
+        let NodeKind::Mapping { entries, .. } = &root.kind else { panic!("mapping") };
+        for (k, v) in entries {
+            if let NodeKind::Scalar { value, .. } = &docs[0].nodes[*k].kind {
+                if value == key {
+                    if let NodeKind::Scalar { value, .. } = &docs[0].nodes[*v].kind {
+                        return value.clone();
+                    }
+                }
+            }
+        }
+        panic!("no {key}")
+    };
+    // YAML 1.2 rejects these; libyaml (go-yaml, PyYAML) reads them
+    for text in ["a:\n  b: \"x\ny\"\n", "a:\n  b: [\n1]\n", "a:\n  b: 'x\n y'\n"] {
+        assert!(load(text).is_err(), "{text:?} is invalid YAML 1.2");
+        assert!(load_with_limits(text, &go).is_ok(), "{text:?} is read by libyaml");
+    }
+    let docs = load_with_limits("k: \"x\ny\"\n", &go).unwrap();
+    assert_eq!(scalar(&docs, "k"), "x y");
+    // go-yaml v4: an implicit key on an earlier line is reported where it is dropped
+    let e = load_with_limits("a: 1\nb\nc: 2\n", &go).unwrap_err();
+    assert_eq!((e.mark.line, e.message.as_str()), (2, "could not find expected ':' after this implicit key"));
+    let e = load("a: 1\nb\nc: 2\n").unwrap_err();
+    assert_eq!(e.mark.line, 1);
+    // a flow ':' no deeper than the block, and unknown directives
+    assert_eq!(load_with_limits("a:\n  b: {\nx: 1}\n", &go).unwrap_err().message, "mapping values are not allowed in this context");
+    assert_eq!(load_with_limits("%FOO bar\n---\na: 1\n", &go).unwrap_err().message, "found unknown directive name");
+    assert!(load("%FOO bar\n---\na: 1\n").is_ok());
 }
