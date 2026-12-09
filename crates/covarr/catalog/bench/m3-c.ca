@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=120 (greedy (4 candidates per row))
-# moves=12275712 lower_bound=64
+# moves=18280448 lower_bound=64
 ca 86 3 levels 4 4 4 4 4 3 3 3 3 3 2 2 2 2 2
 021221221000000
 310201121010101

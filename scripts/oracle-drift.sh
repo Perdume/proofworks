@@ -434,9 +434,10 @@ recipe() {
     need_npm
     need_net registry.npmjs.org
     stage research/round27/ver
-    expect crates/semverreq/tests/corpus.rs
+    expect crates/semverreq/tests/corpus.rs crates/semverreq/tests/data/desugar.tsv
     npm_ci research/round27/ver
     run research/round27/ver python3 -I gen.py
+    run research/round27/ver node desugar.js
     ;;
   spdx)
     need_python
@@ -455,11 +456,15 @@ recipe() {
     need_go
     need_npm
     need_net registry.npmjs.org proxy.golang.org pypi.org files.pythonhosted.org
-    stage research/round25/ver
-    expect crates/verdiff/tests/corpus.rs
+    stage research/round25/ver research/verdiff/specifiers
+    expect crates/verdiff/tests/corpus.rs \
+      crates/verdiff/tests/data/spec-sets.tsv crates/verdiff/tests/data/spec-contains.tsv \
+      crates/verdiff/tests/data/spec-filter.tsv crates/verdiff/tests/data/pep440-order.tsv
     npm_ci research/round25/ver
     py_venv research/round25/ver/requirements.txt
     run research/round25/ver python3 -I gen.py
+    py_venv research/verdiff/specifiers/requirements.txt
+    run research/verdiff/specifiers python3 -I gen.py
     gomod research/round25/ver
     ;;
 

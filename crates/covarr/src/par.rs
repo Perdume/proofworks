@@ -50,6 +50,9 @@ pub struct Progress {
     pub elapsed: Duration,
 }
 
+/// A start array and how it was found, if a stage found one.
+type Found = Option<(Array, String)>;
+
 fn threads_for(po: &ParOptions) -> usize {
     po.threads.max(1)
 }
@@ -62,6 +65,48 @@ pub fn generate_parallel(p: &Problem, o: &Options, po: &ParOptions, progress: &m
     let prep = p.prepare()?;
     let mut rng = Rng::new(o.seed);
     let (mut start, mut how) = prep.start_basic(p, o, &mut rng)?;
+    {
+        let mut dl = Deadline(po.time_limit.map(|d| t0 + d.mul_f64(0.10)));
+        if let Some((a, h)) = prep.cphf_start(p, o, start.rows(), &mut dl) {
+            start = a;
+            how = h;
+        }
+    }
+    // Coset-union jobs, spread over the threads; each job has its own random
+    // stream and work budget, so the result does not depend on the thread
+    // count. With a time limit the stage ends at 15% of it.
+    if let Some((t, k, v)) = prep.coset_target(p, o) {
+        let jobs = crate::coset::portfolio(t, k, v, start.rows());
+        let n = threads_for(po).min(jobs.len()).max(1);
+        let cdl = Deadline(po.time_limit.map(|d| t0 + d.mul_f64(0.15)));
+        let known = start.rows();
+        let mut crng = crate::engine::coset_rng(o.seed);
+        let rngs: Vec<Rng> = (0..jobs.len()).map(|j| crng.fork(j as u64)).collect();
+        let mut results: Vec<Found> = (0..jobs.len()).map(|_| None).collect();
+        std::thread::scope(|s| {
+            let mut slots: Vec<Vec<(usize, &mut Found)>> = (0..n).map(|_| Vec::new()).collect();
+            for (j, slot) in results.iter_mut().enumerate() {
+                slots[j % n].push((j, slot));
+            }
+            for mine in slots {
+                let (prep, jobs, rngs) = (&prep, &jobs, &rngs);
+                let mut dl = cdl;
+                s.spawn(move || {
+                    for (j, slot) in mine {
+                        let mut r = rngs[j].clone();
+                        *slot = prep.coset_job(p, t, k, v, jobs[j], known, o.coset_work, &mut r, &mut dl);
+                    }
+                });
+            }
+        });
+        for (a, h) in results.into_iter().flatten() {
+            if a.rows() < start.rows() {
+                start = a;
+                how = h;
+            }
+        }
+        progress(Progress { rows: start.rows(), moves: 0, elapsed: t0.elapsed() });
+    }
     // Symbol-group searches, one structure per thread, within 40% of the time.
     if let Some((t, k, v)) = prep.structured_target(p, o) {
         let specs = crate::cyclic::specs(v, t, k);

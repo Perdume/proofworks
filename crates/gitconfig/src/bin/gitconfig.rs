@@ -53,15 +53,26 @@ usage: gitconfig [--git244] <command> FILE [args]
   portable [--valueless-true] FILE rewrite to stdout so that libgit2,
                                    gix-config, dulwich, GitPython and
                                    go-git read the values git reads
-  lint FILE...                     report constructs other readers misread,
+  lint [--format F] FILE...        report constructs other readers misread,
                                    and values git would die on
-  doctor [--all | --files]         lint every file git reads here: system,
+  fix [--dry-run] FILE...          repair, in place, the findings that have one
+                                   clear fix: a misspelt key or word, #rgb
+                                   colors, a color git takes for a comment,
+                                   an alias git may not run as written;
+                                   prints each repair; exit 1 if findings
+                                   are left
+  doctor [--all | --files] [--format F]
+                                   lint every file git reads here: system,
                                    global, repository, worktree and the
                                    files they include; without --all, only
                                    what breaks git, what git silently
                                    ignores, and passwords (--all adds
                                    portability notes and missing include
                                    files); --files lists the files instead
+                                   F: text (FILE:LINE: Kind: message), json
+                                   (one object per line: file, line, kind,
+                                   severity, message) or github (GitHub
+                                   Actions annotations)
 
   --git244   read as git <= 2.44 does: its value whitespace rules,
              and no #rgb colors (default: current git)
@@ -129,6 +140,146 @@ fn take_opt(args: &mut Vec<String>, flag: &str) -> Option<String> {
         Some(v)
     } else {
         None
+    }
+}
+
+/// How `lint` and `doctor` print what they find.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Format {
+    /// `FILE:LINE: Kind: message`, one per line.
+    Text,
+    /// One JSON object per line: file, line, kind, severity, message.
+    Json,
+    /// GitHub Actions workflow commands: each finding annotates its line.
+    Github,
+}
+
+/// `--format text|json|github` (or `--format=...`); text by default.
+fn take_format(args: &mut Vec<String>) -> Result<Format, ExitCode> {
+    let value = match args.iter().position(|a| a.starts_with("--format=")) {
+        Some(i) => Some(args.remove(i)["--format=".len()..].to_string()),
+        None => take_opt(args, "--format"),
+    };
+    if args.iter().any(|a| a == "--format") {
+        return Err(die(USAGE, 129));
+    }
+    match value.as_deref() {
+        None | Some("text") => Ok(Format::Text),
+        Some("json") => Ok(Format::Json),
+        Some("github") => Ok(Format::Github),
+        Some(other) => Err(die(
+            &format!("error: unknown --format '{other}' (text, json or github)\n\n{USAGE}"),
+            129,
+        )),
+    }
+}
+
+/// A JSON string literal: quotes, backslashes and control characters
+/// escaped, everything else as is (the input is already UTF-8).
+fn json_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// A workflow command's message (`::error ...::MESSAGE`), escaped as the
+/// GitHub Actions toolkit does.
+fn github_data(s: &str) -> String {
+    s.replace('%', "%25")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+}
+
+/// A workflow command's property value (`file=...`), which also escapes
+/// `:` and `,`.
+fn github_property(s: &str) -> String {
+    github_data(s).replace(':', "%3A").replace(',', "%2C")
+}
+
+fn severity_name(s: lint::Severity) -> &'static str {
+    match s {
+        lint::Severity::Breaks => "breaks",
+        lint::Severity::Silent => "silent",
+        lint::Severity::Secret => "secret",
+        lint::Severity::Portability => "portability",
+    }
+}
+
+/// Prints findings in the chosen [`Format`].
+struct Report<W: Write> {
+    format: Format,
+    out: W,
+}
+
+impl<W: Write> Report<W> {
+    /// One finding. `text` is what the text format prints after
+    /// `FILE:LINE: ` (`Kind: message` for most findings); the other formats
+    /// label it with `kind` and `severity` and give the message alone.
+    fn finding(
+        &mut self,
+        file: &str,
+        line: Option<usize>,
+        kind: &str,
+        severity: lint::Severity,
+        text: &str,
+    ) {
+        let message = text
+            .strip_prefix(kind)
+            .and_then(|t| t.strip_prefix(": "))
+            .unwrap_or(text);
+        let _ = match self.format {
+            Format::Text => match line {
+                Some(l) => writeln!(self.out, "{file}:{l}: {text}"),
+                None => writeln!(self.out, "{file}: {text}"),
+            },
+            Format::Json => writeln!(
+                self.out,
+                "{{\"file\":{},\"line\":{},\"kind\":{},\"severity\":\"{}\",\"message\":{}}}",
+                json_str(file),
+                line.map_or("null".to_string(), |l| l.to_string()),
+                json_str(kind),
+                severity_name(severity),
+                json_str(message)
+            ),
+            Format::Github => {
+                let level = match severity {
+                    lint::Severity::Breaks | lint::Severity::Secret => "error",
+                    lint::Severity::Silent => "warning",
+                    lint::Severity::Portability => "notice",
+                };
+                let line = line.map_or(String::new(), |l| format!(",line={l}"));
+                writeln!(
+                    self.out,
+                    "::{level} file={}{line},title={}::{}",
+                    github_property(file),
+                    github_property(&format!("gitconfig {kind}")),
+                    github_data(message)
+                )
+            }
+        };
+    }
+}
+
+/// How much a finding doctor makes itself matters, by its kind.
+fn doctor_severity(kind: &str) -> lint::Severity {
+    match kind {
+        "ShadowedAlias" | "ShadowedInsteadOf" | "WrongScope" => lint::Severity::Silent,
+        "MissingInclude" => lint::Severity::Portability,
+        // MissingCommand, MissingHelper, MissingPath, NoSigningKey,
+        // UnknownTool, and git refusing the file.
+        _ => lint::Severity::Breaks,
     }
 }
 
@@ -861,10 +1012,86 @@ fn main() -> ExitCode {
                 }
             }
         }
+        "fix" => {
+            let dry_run = take_flag(&mut args, "--dry-run");
+            if args.is_empty() || args.iter().any(|a| a.starts_with('-')) {
+                return die(USAGE, 129);
+            }
+            let (mut status, mut repaired, mut left) = (0u8, 0usize, 0usize);
+            for path in &args {
+                let input = match read(path) {
+                    Ok(Some(b)) => b,
+                    Ok(None) => {
+                        return die(&format!("error: {path}: No such file or directory"), 1);
+                    }
+                    Err(c) => return c,
+                };
+                let fixes = match gitconfig::fix::fixes(&input) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        let _ = writeln!(
+                            stdout,
+                            "{path}:{}: rejected by git ({:?})",
+                            e.line(),
+                            e.reason()
+                        );
+                        status = 2;
+                        continue;
+                    }
+                };
+                for f in &fixes {
+                    let _ = writeln!(
+                        stdout,
+                        "{path}:{}: {:?}: '{}' -> '{}'",
+                        f.line,
+                        f.hazard,
+                        String::from_utf8_lossy(&input[f.range.clone()]),
+                        String::from_utf8_lossy(f.replacement.trim_ascii_end())
+                    );
+                }
+                let fixed = gitconfig::fix::apply(&input, &fixes);
+                if !dry_run && !fixes.is_empty() {
+                    if let Err(c) = write_atomic(path, &fixed) {
+                        return c;
+                    }
+                }
+                repaired += fixes.len();
+                let remaining = lint::lint(&fixed).map_or(0, |f| f.len());
+                left += remaining;
+                if remaining > 0 {
+                    status = status.max(1);
+                }
+            }
+            let _ = stdout.flush();
+            eprintln!(
+                "fix: {repaired} {}{}, {left} finding{} left{}",
+                if repaired == 1 { "repair" } else { "repairs" },
+                if dry_run {
+                    " (not written: --dry-run)"
+                } else {
+                    ""
+                },
+                if left == 1 { "" } else { "s" },
+                if left > 0 {
+                    " (gitconfig lint shows them)"
+                } else {
+                    ""
+                }
+            );
+            ExitCode::from(status)
+        }
         "lint" => {
+            let format = match take_format(&mut args) {
+                Ok(f) => f,
+                Err(c) => return c,
+            };
             if args.is_empty() {
                 return die(USAGE, 129);
             }
+            let mut report = Report {
+                format,
+                out: stdout,
+            };
             let mut status = 0u8;
             for path in &args {
                 let input = match read(path) {
@@ -874,13 +1101,15 @@ fn main() -> ExitCode {
                 match lint::lint(&input) {
                     Ok(findings) => {
                         let cfg = gitconfig::parse(&input).ok();
+                        let ctx = Context::new(&input, cfg.as_ref());
                         for f in &findings {
-                            let _ = writeln!(
-                                stdout,
-                                "{path}:{}: {:?}: {}",
-                                f.line,
-                                f.hazard,
-                                explain(&input, cfg.as_ref(), f)
+                            let kind = format!("{:?}", f.hazard);
+                            report.finding(
+                                path,
+                                Some(f.line),
+                                &kind,
+                                f.hazard.severity(),
+                                &format!("{kind}: {}", explain(&ctx, f)),
                             );
                         }
                         if !findings.is_empty() {
@@ -888,16 +1117,18 @@ fn main() -> ExitCode {
                         }
                     }
                     Err(e) => {
-                        let _ = writeln!(
-                            stdout,
-                            "{path}:{}: rejected by git ({:?})",
-                            e.line(),
-                            e.reason()
+                        report.finding(
+                            path,
+                            Some(e.line()),
+                            "GitRefuses",
+                            lint::Severity::Breaks,
+                            &format!("rejected by git ({:?})", e.reason()),
                         );
                         status = 2;
                     }
                 }
             }
+            let _ = report.out.flush();
             ExitCode::from(status)
         }
         "doctor" => doctor(args, dialect),
@@ -909,23 +1140,96 @@ fn main() -> ExitCode {
     }
 }
 
+/// What [`explain`] looks up for the findings of one file, worked out
+/// once so that a file with many findings takes linear time: the line each
+/// entry starts on, the entries on each line, the insteadOf rules git
+/// never applies, and each alias's last definition and what git does
+/// with it.
+struct Context<'a> {
+    entries: &'a [gitconfig::Entry],
+    /// Where each line feed is.
+    newlines: Vec<usize>,
+    lines: Vec<usize>,
+    by_line: std::collections::BTreeMap<usize, Vec<usize>>,
+    shadowed: Vec<(usize, usize)>,
+    aliases: std::collections::BTreeMap<Vec<u8>, usize>,
+    runs: std::cell::OnceCell<std::collections::BTreeMap<Vec<u8>, Option<lint::AliasRun>>>,
+}
+
+impl<'a> Context<'a> {
+    fn new(input: &[u8], cfg: Option<&'a gitconfig::Config>) -> Self {
+        let entries = cfg.map(|c| c.entries()).unwrap_or_default();
+        let newlines: Vec<usize> = input
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &c)| (c == b'\n').then_some(i))
+            .collect();
+        let lines: Vec<usize> = entries
+            .iter()
+            .map(|e| 1 + newlines.partition_point(|&p| p < e.span().start))
+            .collect::<Vec<usize>>();
+        let mut by_line = std::collections::BTreeMap::<usize, Vec<usize>>::new();
+        for (i, &l) in lines.iter().enumerate() {
+            by_line.entry(l).or_default().push(i);
+        }
+        let mut aliases = std::collections::BTreeMap::new();
+        for (i, e) in entries.iter().enumerate() {
+            if (e.section(), e.subsection()) == (b"alias", None) {
+                aliases.insert(e.name().to_ascii_lowercase(), i);
+            }
+        }
+        Context {
+            entries,
+            newlines,
+            lines,
+            by_line,
+            shadowed: gitconfig::remote::shadowed_rules(entries),
+            aliases,
+            runs: std::cell::OnceCell::new(),
+        }
+    }
+
+    /// The line (from 1) holding the byte at `offset`.
+    fn line_of(&self, offset: usize) -> usize {
+        1 + self.newlines.partition_point(|&p| p < offset)
+    }
+
+    /// An alias's value, the last definition's (names compare ignoring case).
+    fn alias(&self, name: &[u8]) -> Option<&'a [u8]> {
+        let entries = self.entries;
+        self.aliases
+            .get(&name.to_ascii_lowercase())
+            .and_then(|&i| entries[i].value())
+    }
+
+    /// [`lint::alias_run`] for an alias, all of them worked out at once.
+    fn alias_run(&self, name: &[u8]) -> Option<lint::AliasRun> {
+        let runs = self.runs.get_or_init(|| {
+            let names: Vec<&[u8]> = self
+                .aliases
+                .values()
+                .map(|&i| self.entries[i].name())
+                .collect();
+            let found = lint::alias_runs(|n| self.alias(n), &names, false);
+            self.aliases.keys().cloned().zip(found).collect()
+        });
+        runs.get(&name.to_ascii_lowercase()).cloned().flatten()
+    }
+}
+
 /// A finding's one-line summary, with the key it misspells for
 /// [`lint::Hazard::UnknownKey`], the word for [`lint::Hazard::BadValue`],
 /// the command for [`lint::Hazard::ShadowedAlias`] and the URL for
 /// [`lint::Hazard::IgnoredUrlSection`].
-fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> String {
+fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
     let summary = f.hazard.summary();
     // Findings name the line an entry starts on.
-    let start = |e: &gitconfig::Entry| {
-        1 + input[..e.span().start]
-            .iter()
-            .filter(|&&c| c == b'\n')
-            .count()
-    };
     let at_line = || {
-        cfg.into_iter()
-            .flat_map(|c| c.entries())
-            .filter(move |e| start(e) == f.line)
+        ctx.by_line
+            .get(&f.line)
+            .into_iter()
+            .flatten()
+            .map(|&i| &ctx.entries[i])
     };
     match f.hazard {
         lint::Hazard::UnknownKey => match at_line().find_map(|e| lint::suggest(e.key())) {
@@ -1013,25 +1317,26 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             }
         }
         lint::Hazard::ShadowedInsteadOf => {
-            let winner = cfg.and_then(|c| {
-                let all = c.entries();
-                gitconfig::remote::shadowed_rules(all)
-                    .into_iter()
-                    .find(|&(s, _)| start(&all[s]) == f.line)
-                    .map(|(_, w)| &all[w])
-            });
+            let winner = ctx
+                .shadowed
+                .iter()
+                .find(|&&(s, _)| ctx.lines[s] == f.line)
+                .map(|&(_, w)| w);
             match winner {
-                Some(w) => format!(
-                    "url.{}.{} on line {} has the same prefix and git met that base first: git \
+                Some(wi) => {
+                    let w = &ctx.entries[wi];
+                    format!(
+                        "url.{}.{} on line {} has the same prefix and git met that base first: git \
                      never uses this rule",
-                    String::from_utf8_lossy(w.subsection().unwrap_or_default()),
-                    if w.name() == b"insteadof" {
-                        "insteadOf"
-                    } else {
-                        "pushInsteadOf"
-                    },
-                    start(w)
-                ),
+                        String::from_utf8_lossy(w.subsection().unwrap_or_default()),
+                        if w.name() == b"insteadof" {
+                            "insteadOf"
+                        } else {
+                            "pushInsteadOf"
+                        },
+                        ctx.lines[wi]
+                    )
+                }
                 None => summary.to_string(),
             }
         }
@@ -1059,20 +1364,10 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             }
         }
         lint::Hazard::BadAlias => {
-            let alias = |n: &[u8]| {
-                cfg.into_iter()
-                    .flat_map(|c| c.entries())
-                    .rev()
-                    .find(|x| {
-                        x.section() == b"alias"
-                            && x.subsection().is_none()
-                            && x.name().eq_ignore_ascii_case(n)
-                    })
-                    .and_then(|x| x.value())
-            };
+            let alias = |n: &[u8]| ctx.alias(n);
             let found = at_line()
                 .find(|e| e.section() == b"alias")
-                .and_then(|e| Some((e, lint::alias_run(alias, e.name(), false)?)));
+                .and_then(|e| Some((e, ctx.alias_run(e.name())?)));
             match found {
                 Some((e, r)) => {
                     let name = String::from_utf8_lossy(e.name());
@@ -1223,6 +1518,12 @@ fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
 /// `lib/git-core` next to the `git` found on `PATH`, else the usual
 /// install locations.
 fn exec_dirs() -> Vec<std::path::PathBuf> {
+    // The same for every program doctor looks up.
+    static DIRS: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
+    DIRS.get_or_init(find_exec_dirs).clone()
+}
+
+fn find_exec_dirs() -> Vec<std::path::PathBuf> {
     use std::path::PathBuf;
     let mut dirs: Vec<PathBuf> = Vec::new();
     if let Some(exec) = std::env::var_os("GIT_EXEC_PATH") {
@@ -1353,6 +1654,10 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
     use gitconfig::lint::Severity;
     let all = take_flag(&mut args, "--all");
     let list_files = take_flag(&mut args, "--files");
+    let format = match take_format(&mut args) {
+        Ok(f) => f,
+        Err(c) => return c,
+    };
     if !args.is_empty() {
         return die(USAGE, 129);
     }
@@ -1699,6 +2004,182 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             }
         }
     }
+    // merge.tool and diff.tool: a name git does not know (and no
+    // mergetool.<name>.cmd), or a known tool whose program is not
+    // installed (research/gitconfig/tools). git difftool falls back to
+    // merge.tool, and to mergetool.<name>.cmd and .path.
+    {
+        let mut last = std::collections::BTreeMap::<Vec<u8>, include::Located<'_>>::new();
+        for loc in loaded.entries() {
+            let e = loc.entry;
+            let tracked = match (e.section(), e.subsection(), e.name()) {
+                (b"merge" | b"diff", None, b"tool") => true,
+                (b"mergetool" | b"difftool", Some(_), b"cmd" | b"path") => true,
+                _ => false,
+            };
+            if tracked {
+                last.insert(e.key().to_vec(), loc);
+            }
+        }
+        let get = |k: &[u8]| last.get(k);
+        let value = |k: &[u8]| {
+            get(k)
+                .and_then(|l| l.entry.value())
+                .filter(|v| !v.is_empty())
+        };
+        let key = |section: &str, name: &[u8], var: &str| {
+            let mut k = format!("{section}.").into_bytes();
+            k.extend_from_slice(name);
+            k.extend_from_slice(format!(".{var}").as_bytes());
+            k
+        };
+        // What goes wrong in each command, for the entry that names the tool.
+        #[derive(PartialEq)]
+        enum Trouble {
+            /// git does not know the name: it says so and guesses a tool.
+            Unknown,
+            /// Known from this release on only.
+            Newer(&'static str),
+            /// The program is not installed: git dies.
+            Missing(String),
+        }
+        let mut found: Vec<(&include::Located<'_>, Trouble, Vec<&str>)> = Vec::new();
+        for diff in [false, true] {
+            let chosen = if diff {
+                get(b"diff.tool").or_else(|| get(b"merge.tool"))
+            } else {
+                get(b"merge.tool")
+            };
+            let Some(loc) = chosen else {
+                continue;
+            };
+            let Some(name) = loc.entry.value().filter(|v| !v.is_empty()) else {
+                continue;
+            };
+            let what = if diff {
+                "git difftool"
+            } else {
+                "git mergetool"
+            };
+            let cmd = value(&key("mergetool", name, "cmd")).is_some()
+                || diff && value(&key("difftool", name, "cmd")).is_some();
+            if cmd {
+                continue; // MissingCommand checks the command.
+            }
+            let trouble =
+                match lint::merge_tool(name).filter(|t| if diff { t.diff } else { t.merge }) {
+                    None => Trouble::Unknown,
+                    Some(tool) => {
+                        let mode = if diff { "difftool" } else { "mergetool" };
+                        let path = value(&key(mode, name, "path")).or_else(|| {
+                            diff.then(|| value(&key("mergetool", name, "path")))
+                                .flatten()
+                        });
+                        let programs: Vec<&[u8]> = match path {
+                            Some(p) => vec![p],
+                            None => tool
+                                .programs_for(diff)
+                                .iter()
+                                .map(|p| p.as_bytes())
+                                .collect(),
+                        };
+                        if !programs.iter().any(|p| command_found(p, &mut env)) {
+                            // git names the last program it tried.
+                            Trouble::Missing(
+                                String::from_utf8_lossy(programs[programs.len() - 1]).into(),
+                            )
+                        } else if let Some(since) = tool.since {
+                            Trouble::Newer(since)
+                        } else {
+                            continue;
+                        }
+                    }
+                };
+            match found
+                .iter_mut()
+                .find(|(l, t, _)| std::ptr::eq(*l, loc) && *t == trouble)
+            {
+                Some((_, _, whats)) => whats.push(what),
+                None => found.push((loc, trouble, vec![what])),
+            }
+        }
+        for (loc, trouble, whats) in found {
+            let k = String::from_utf8_lossy(loc.entry.key()).into_owned();
+            let name = loc.entry.value().unwrap_or_default();
+            let shown = String::from_utf8_lossy(name).into_owned();
+            let set = |what: &str| {
+                if what == "git difftool" {
+                    "diff.tool"
+                } else {
+                    "merge.tool"
+                }
+            };
+            let says = whats
+                .iter()
+                .map(|w| {
+                    format!(
+                        "{w} says \"git config option {} set to unknown tool: {shown}\"",
+                        set(w)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let text = match trouble {
+                Trouble::Unknown => {
+                    let who = whats.join(" and ");
+                    let (why, hint) = match (lint::merge_tool(name), lint::suggest_tool(name)) {
+                        (Some(t), _) if t.diff => (
+                            format!("{who} cannot use {shown}"),
+                            format!("; {shown} works only with git difftool (diff.tool)"),
+                        ),
+                        (Some(_), _) => (
+                            format!("{who} cannot use {shown}"),
+                            format!("; {shown} works only with git mergetool (merge.tool)"),
+                        ),
+                        (None, Some(t)) => (
+                            "git knows no such tool".into(),
+                            format!("; did you mean '{t}'?"),
+                        ),
+                        (None, None) => (
+                            "git knows no such tool".into(),
+                            format!("; or set mergetool.{shown}.cmd"),
+                        ),
+                    };
+                    format!(
+                        "UnknownTool: {k} = {shown}: {why} and no mergetool.{shown}.cmd is set: \
+                         {says}, then uses the first tool it finds instead (vimdiff, emerge, ...) \
+                         or stops{hint}"
+                    )
+                }
+                Trouble::Newer(since) => format!(
+                    "UnknownTool: {k} = {shown}: git before {since} does not know {shown}: there \
+                     {says}, then uses the first tool it finds instead or stops; set \
+                     mergetool.{shown}.cmd for older releases"
+                ),
+                Trouble::Missing(program) => {
+                    let msgs = whats
+                        .iter()
+                        .map(|w| {
+                            let mode = if *w == "git difftool" {
+                                "diff"
+                            } else {
+                                "merge"
+                            };
+                            format!("\"The {mode} tool {shown} is not available as '{program}'\"")
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let die = if whats.len() > 1 { "die" } else { "dies" };
+                    format!(
+                        "MissingCommand: {k} = {shown} runs {program}, which is not installed \
+                         (not on PATH): {} {die} ({msgs})",
+                        whats.join(" and ")
+                    )
+                }
+            };
+            path_notes.push((loc.path.to_vec(), loc.entry.span().start, text));
+        }
+    }
     // Credential helpers that are not installed: git says so each time it
     // asks one for a password (and on store and erase), then goes on.
     for loc in loaded.entries() {
@@ -1723,6 +2204,10 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
         }
     }
     let (mut shown, mut hidden, mut status) = (0usize, 0usize, 0u8);
+    let mut report = Report {
+        format,
+        out: stdout,
+    };
     for &path in &files {
         let name = String::from_utf8_lossy(path);
         let Fetch::Found(input) = env.fetch(path) else {
@@ -1731,16 +2216,19 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
         match lint::lint(&input) {
             Ok(findings) => {
                 let cfg = gitconfig::parse(&input).ok();
-                // (line, text): lint's findings, and aliases named after a
-                // program git finds before them.
-                let mut lines: Vec<(usize, String)> = Vec::new();
+                // (line, kind, severity, text): lint's findings, and
+                // aliases named after a program git finds before them.
+                let mut lines: Vec<(usize, String, Severity, String)> = Vec::new();
+                let ctx = Context::new(&input, cfg.as_ref());
                 for f in findings {
                     if !all && f.hazard.severity() == Severity::Portability {
                         hidden += 1;
                         continue;
                     }
-                    let text = explain(&input, cfg.as_ref(), &f);
-                    lines.push((f.line, format!("{:?}: {text}", f.hazard)));
+                    let text = explain(&ctx, &f);
+                    let kind = format!("{:?}", f.hazard);
+                    let text = format!("{kind}: {text}");
+                    lines.push((f.line, kind, f.hazard.severity(), text));
                 }
                 for e in cfg.iter().flat_map(|c| c.entries()) {
                     let (b"alias", None) = (e.section(), e.subsection()) else {
@@ -1750,12 +2238,11 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                         continue;
                     }
                     if let Some(prog) = git_program(e.name()) {
-                        let line = 1 + input[..e.span().start]
-                            .iter()
-                            .filter(|&&c| c == b'\n')
-                            .count();
+                        let line = ctx.line_of(e.span().start);
                         lines.push((
                             line,
+                            "ShadowedAlias".into(),
+                            doctor_severity("ShadowedAlias"),
                             format!(
                                 "ShadowedAlias: 'git {}' runs {} and never this alias",
                                 String::from_utf8_lossy(e.name()),
@@ -1765,23 +2252,32 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                     }
                 }
                 for (_, at, note) in path_notes.iter().filter(|(f, _, _)| f == path) {
-                    let line = 1 + input[..*at].iter().filter(|&&c| c == b'\n').count();
-                    lines.push((line, note.clone()));
+                    let kind = note.split_once(": ").map_or("", |(k, _)| k);
+                    lines.push((
+                        ctx.line_of(*at),
+                        kind.into(),
+                        doctor_severity(kind),
+                        note.clone(),
+                    ));
                 }
-                lines.sort_by_key(|&(line, _)| line);
-                for (line, text) in lines {
+                lines.sort_by_key(|&(line, ..)| line);
+                for (line, kind, severity, text) in lines {
                     shown += 1;
-                    let _ = writeln!(stdout, "{name}:{line}: {text}");
+                    report.finding(&name, Some(line), &kind, severity, &text);
                 }
             }
             Err(e) => {
                 shown += 1;
                 status = 2;
-                let _ = writeln!(
-                    stdout,
-                    "{name}:{}: git cannot parse this line ({:?}): every git command dies",
-                    e.line(),
-                    e.reason()
+                report.finding(
+                    &name,
+                    Some(e.line()),
+                    "GitRefuses",
+                    Severity::Breaks,
+                    &format!(
+                        "git cannot parse this line ({:?}): every git command dies",
+                        e.reason()
+                    ),
                 );
             }
         }
@@ -1799,11 +2295,15 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             continue;
         }
         shown += 1;
-        let _ = writeln!(
-            stdout,
-            "{}:{line}: MissingInclude: git skips {} without a word: it does not exist",
-            String::from_utf8_lossy(from),
-            String::from_utf8_lossy(target)
+        report.finding(
+            &String::from_utf8_lossy(from),
+            Some(line),
+            "MissingInclude",
+            doctor_severity("MissingInclude"),
+            &format!(
+                "MissingInclude: git skips {} without a word: it does not exist",
+                String::from_utf8_lossy(target)
+            ),
         );
     }
     if let Err(e) = loaded.result() {
@@ -1811,19 +2311,19 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
         if !matches!(e.kind, include::LoadErrorKind::Syntax(_)) {
             shown += 1;
             status = 2;
-            let file = String::from_utf8_lossy(&e.file);
-            let at = if e.line > 0 {
-                format!("{file}:{}", e.line)
-            } else {
-                file.into_owned()
-            };
-            let _ = writeln!(stdout, "{at}: every git command dies here: {e}");
+            report.finding(
+                &String::from_utf8_lossy(&e.file),
+                (e.line > 0).then_some(e.line),
+                "GitRefuses",
+                Severity::Breaks,
+                &format!("every git command dies here: {e}"),
+            );
         }
     }
     if status == 0 && shown > 0 {
         status = 1;
     }
-    let _ = stdout.flush();
+    let _ = report.out.flush();
     let mut note = format!(
         "doctor: {} file{} read, {shown} finding{}",
         files.len(),

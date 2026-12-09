@@ -9,7 +9,7 @@ pub struct Case {
     pub result: bool,
 }
 
-// 8028 cases (8023 valid, 923 satisfied).
+// 8047 cases (8029 valid, 927 satisfied).
 pub const CASES: &[Case] = &[
     Case { expr: "MIT", licenses: &["MIT"], valid: true, result: true },
     Case { expr: "MIT", licenses: &["ISC", "MIT"], valid: true, result: true },
@@ -39,6 +39,25 @@ pub const CASES: &[Case] = &[
     Case { expr: "not-a-license", licenses: &["MIT"], valid: false, result: false },
     Case { expr: "MIT", licenses: &["not-a-license"], valid: false, result: false },
     Case { expr: "", licenses: &["MIT"], valid: false, result: false },
+    Case { expr: "MIT or ISC", licenses: &["MIT"], valid: false, result: false },
+    Case { expr: "MIT and ISC", licenses: &["MIT", "ISC"], valid: false, result: false },
+    Case { expr: "MIT Or ISC", licenses: &["MIT"], valid: false, result: false },
+    Case { expr: "GPL-2.0 with Classpath-exception-2.0", licenses: &["GPL-2.0 WITH Classpath-exception-2.0"], valid: false, result: false },
+    Case { expr: "MIT", licenses: &["GPL-2.0 with Classpath-exception-2.0"], valid: false, result: false },
+    Case { expr: "(MIT OR ISC) and Apache-2.0", licenses: &["MIT", "Apache-2.0"], valid: false, result: false },
+    Case { expr: "LicenseRef-x WITH Classpath-exception-2.0", licenses: &["LicenseRef-x"], valid: false, result: false },
+    Case { expr: "LicenseRef-x", licenses: &["LicenseRef-x"], valid: true, result: true },
+    Case { expr: "MIT OR LicenseRef-x WITH LLVM-exception", licenses: &["MIT"], valid: false, result: false },
+    Case { expr: "GFDL-1.2-invariants-or-later", licenses: &["MIT"], valid: false, result: false },
+    Case { expr: "GFDL-1.2-invariants-or-later", licenses: &["GFDL-1.2-invariants-or-later"], valid: true, result: true },
+    Case { expr: "GFDL-1.2-invariants-or-later", licenses: &["GFDL-1.2-or-later"], valid: true, result: false },
+    Case { expr: "GFDL-1.3-no-invariants-only", licenses: &["GPL-2.0-or-later"], valid: false, result: false },
+    Case { expr: "GFDL-1.3-no-invariants-only", licenses: &["GFDL-1.3-no-invariants-only"], valid: true, result: true },
+    Case { expr: "MIT OR GFDL-1.2-invariants-or-later", licenses: &["MIT"], valid: true, result: true },
+    Case { expr: "GFDL-1.2-invariants-or-later OR MIT", licenses: &["MIT"], valid: false, result: false },
+    Case { expr: "GFDL-1.2-invariants-or-later AND MIT", licenses: &["ISC"], valid: false, result: false },
+    Case { expr: "MIT AND GFDL-1.2-invariants-or-later", licenses: &["ISC"], valid: false, result: false },
+    Case { expr: "Apache-2.0 AND GFDL-1.1-invariants-or-later", licenses: &["MIT", "GFDL-1.1-or-later"], valid: true, result: false },
     Case { expr: "LGPL-2.1", licenses: &["BSD-2-Clause", "GPL-2.0-only+", "AGPL-3.0-only+"], valid: true, result: false },
     Case { expr: "Artistic-2.0", licenses: &["GPL-3.0+"], valid: true, result: false },
     Case { expr: "GPL-3.0 WITH Classpath-exception-2.0 AND (CC-BY-2.0+ AND (GPL-2.0-or-later))", licenses: &["GPL-3.0-only", "Artistic-1.0", "0BSD"], valid: true, result: false },
