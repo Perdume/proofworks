@@ -54,7 +54,8 @@ A `semverreq` CLI (feature `std`) prints `<version>\t<satisfies>` per version.
   deterministic; an invalid range is never satisfied.
 
 The corpus is regenerated from node-semver by `research/round27/ver/gen.py`
-(`make verify-full` when Node is present).
+(`make verify-full` re-derives it with the pinned `semver` 7.8.6 and fails on
+any byte difference; see research/ORACLES.md).
 
 ## Scope
 

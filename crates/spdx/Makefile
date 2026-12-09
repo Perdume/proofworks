@@ -14,7 +14,11 @@
 #               every one of the 734 license ids and 66 exception ids behaves
 #               correctly (id alone valid; exception only valid after WITH)
 #
-# verify-full re-captures the oracle + id/range tables from npm if node is present.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh spdx): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -39,9 +43,9 @@ LOG := $(ROOT)/target/spdx-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p spdx -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(oracle|satisfies|robustness|documented):.*' $(LOG)
+	@grep -oE '(oracle|satisfies|robustness|documented|infix):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v node >/dev/null && echo 'spdx: node present; research/round29/spdx/gen.py regenerates corpus + src/data.rs, research/round30/spdxsat/gen.py regenerates satisfies_corpus + src/ranges.rs (needs the spdx-* packages in each js/node_modules)' || echo 'spdx: oracle-drift needs node + spdx-* packages; skipping'
+	@$(ROOT)/scripts/oracle-drift.sh spdx

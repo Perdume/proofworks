@@ -89,7 +89,11 @@ C("case_sensitive_miss", {".editorconfig": ROOT+"[Makefile]\nk=v\n[*]\nc=1\n"}, 
 
 import re, random
 
-SUITE = "/tmp/ec-test"
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+# Official editorconfig-core-test fixtures at the commit pinned in
+# scripts/oracle-pins.env (SUITE_EC_CORE); fetch.sh checks them out here.
+SUITE = os.path.join(HERE, "core-test")
 
 def load_suite():
     """Fold in the official editorconfig-core-test fixtures (glob + properties)."""
@@ -97,7 +101,7 @@ def load_suite():
     for sub in ("glob", "properties"):
         cm = os.path.join(SUITE, sub, "CMakeLists.txt")
         if not os.path.exists(cm):
-            continue
+            raise SystemExit("missing %s: run research/round24/ec/fetch.sh first" % cm)
         txt = open(cm, encoding="utf-8").read()
         # join continuation lines, then match new_ec_test / _multiline (skip _version)
         for m in re.finditer(r'new_ec_test(_multiline)?\(\s*(\S+)\s+(\S+)\s+(\S+)\s+"', txt, re.S):
@@ -205,8 +209,9 @@ for label, conf, target, props in rows:
     exp = ", ".join("(%s, %s)" % (rs(k), rs(v)) for k,v in props)
     lines.append("    Case { label: %s, configs: &[%s], target: %s, expected: &[%s] }," % (rs(label), cfg, rs(target), exp))
 lines.append("];")
-os.makedirs("crates/ecfg/tests", exist_ok=True)
-with open("crates/ecfg/tests/corpus.rs","w",encoding="utf-8") as f:
+OUT = os.path.join(REPO, "crates", "ecfg", "tests", "corpus.rs")
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
+with open(OUT,"w",encoding="utf-8") as f:
     f.write("\n".join(lines)+"\n")
 print("wrote", len(rows), "cases to crates/ecfg/tests/corpus.rs")
 # show a few expected outputs for sanity

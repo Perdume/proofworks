@@ -806,7 +806,7 @@ pseudo-terminal, because git starts a pager only for one. Results on git
   `sequence.editor` (`git rebase -i`), `gpg.program` (signing),
   `diff.external` and `diff.<driver>.textconv` (`git diff`), and a
   filter's `clean`, `smudge` or `process` when `filter.<driver>.required`
-  is set (`git add`, `checkout`). That last case is what `git lfs install`
+  is set (`git add`, `checkout`). §25 adds twelve more keys. That last case is what `git lfs install`
   writes: without git-lfs, `git add` and `git checkout` of every LFS file
   die with "fatal: the remote end hung up unexpectedly".
 - **`core.pager` and `pager.<command>` changed:**
@@ -815,7 +815,8 @@ pseudo-terminal, because git starts a pager only for one. Results on git
   - in the shell form (`delta --dark`) both releases show nothing but the shell's "not found".
 - **A warning only:** `credential.helper` (git says the helper "is not a
   git command" and asks for the password), and a filter that is not
-  required. These are not reported.
+  required. These are not reported here; §24 reports missing helpers
+  with git's own message.
 
 `doctor` reports a key whose command is not on `PATH` (or in git's exec
 path) as `MissingCommand`, with what goes wrong. It counts only the value
@@ -852,8 +853,8 @@ git status; echo $?   # git 2.52.0: Segmentation fault, 139
   2.48): `git status`, `branch`, `remote`, `fetch`, `pull`, `push`,
   `switch`, `clone`, `ls-remote`, 14 of the 52 commands.
 - `grep.patternType`: `git log`, `show`, `grep`, `format-patch`.
-- `core.alternateRefsCommand`, `core.alternateRefsPrefixes`: `git fetch`
-  and `pull` in a repository with an alternate.
+- `core.alternateRefsCommand`, `core.alternateRefsPrefixes`: `git fetch`,
+  `pull` and `push` in a repository with an alternate.
 - `safe.bareRepository`: every command in a bare repository git finds
   (the check runs during discovery).
 - `branch.<name>.mergeOptions` (`git merge`, `pull`),
@@ -974,3 +975,269 @@ the rules across files. `gitconfig remote-url [--push] FILE NAME` prints
 the URLs git uses. `tests/insteadof.rs` holds `gitconfig::remote` to the
 records, and checks that removing a rule lint reports as shadowed changes
 nothing git does.
+
+## 20. A key with no `=` that git needs a value for: 345 keys stop git 2.52.0
+
+Most keys that do not crash on a missing value (§17) still need one:
+git stops with "error: missing value for 'user.name'" (or "bad numeric
+config value ''" for numbers) in every command that reads the key.
+`research/gitconfig/valueless/dies.py` runs §17's 52 commands for each of
+the 1,173 keys written with no value and keeps the commands whose exit
+status changed and whose first error names the key (a changed status for
+another reason is what the key does as `true`: `pull.rebase` with no
+value rebases). The fixture now fetches from and pushes to its own
+upstream (the first run of §17 shared one; rerun, the crashes are the same
+keys, and `core.alternateRefs*` also crash `git push`).
+
+- git 2.52.0 stops on 345 keys, git 2.43 on 232 (228 on both). 117 keys
+  that crash git 2.43 or that it ignores stop git 2.52.0 instead (every
+  `trace2.*` key, `core.checkStat`, `diff.dirstat`, the `fsck.<msg-id>`
+  keys, ...); git 2.43 alone stops on `init.defaultBranch`,
+  `init.templateDir`, `maintenance.<task>.schedule` and
+  `status.showUntrackedFiles`.
+- 54 keys stop 40 or more of the 52 commands on git 2.52.0:
+  `include.path` and the `trace2.*` keys 50, `user.name`, `user.email`,
+  `core.editor`, `core.abbrev`, `core.excludesFile`, `core.attributesFile`,
+  `core.whitespace`, `i18n.commitEncoding` and the other keys git's
+  default configuration reads 47.
+- `diff.renames` with no value is `true` to `git log` and `git diff`
+  but stops `git merge` and `git cherry-pick` ("missing value for
+  'diff.renames'"), on both releases: merge reads it with a callback of
+  its own.
+- `url.<base>.insteadOf` and `remote.<name>.url` stop `git status`,
+  `branch`, `fetch`, `push` and `remote` (14 commands).
+- `push.recurseSubmodules` with no value prints
+  "fatal: bad push.recursesubmodules argument: (null)": git passes the
+  NULL value to `printf("%s")`, which glibc prints as `(null)` (the C
+  standard leaves it undefined).
+
+`lint` reports these as `BadValue` (unless `ValuelessCrash` already
+applies), and the CLI says which commands stop, with git's message
+(`lint::valueless_dies`). `tests/valueless.rs` checks every key in the
+records.
+
+## 21. Credential helpers: every matching section applies, and `[credential "*.example.com"]` matches nothing
+
+git picks the helpers for a URL from `credential.*` and
+`credential.<url>.*` (`credential_apply_config` in credential.c).
+`research/gitconfig/credential/probe.py` wrote 4,176 configs as the
+global config (each of 48 `<url>` patterns alone against 24 URLs, then
+3,000 random lists of up to six `helper`, `username`, `useHttpPath` and
+other entries, valueless and empty ones included) and ran
+`printf 'url=URL\n\n' | git credential fill` with helpers that log what
+git sends them, on git 2.43 and 2.52.0. Both answer alike, and
+`gitconfig::credential` predicts every helper run, its input lines and
+git's final prompt or error, in all 8,352 cases. git's rules:
+
+- Unlike `http.<url>.*`, where the best match wins, every entry whose URL
+  matches applies, in config order. Helpers add up:
+  `credential.helper = cache` in `~/.gitconfig` and
+  `[credential "https://github.com"] helper = manager` run both, cache
+  first, for github.com. Only an empty `helper =` clears the list (176
+  random cases ran more than one helper). The last `username` wins,
+  unless the URL names a user.
+- A `<url>` git can normalize matches as for `http.<url>` (scheme, host,
+  port, a user name if given, the path as a prefix on a `/` boundary).
+  So `[credential "https://example.com/org/repo"]` does not cover
+  `https://example.com/org/repo.git`, the form `git clone` URLs usually
+  have.
+- Any other `<url>` is read as a partial URL and compared field by field,
+  byte for byte (the fallback git 2.26 added for `example.com`-style
+  keys): `example.com` matches every protocol but neither
+  `https://EXAMPLE.COM/x` nor `https://example.com:443/x`;
+  `/repo` matches the path `repo` on every host; `repo` is a host name;
+  `https://` matches every https URL; and `*.example.com` matches no host
+  at all (git compares the `*` as text). `https://exa%6Dple.com` is a
+  partial URL too: git's normalizer refuses `%` in host names.
+- The user name a partial URL is compared with is the one the request has
+  at that point of the config, which an earlier `credential.username`
+  sets; a normalized URL pattern only sees the URL's own user name. With
+  `credential.username = alice`, `[credential "alice@example.com"]`
+  applies to `https://example.com/x` and `[credential
+  "https://alice@example.com"]` does not, although git then asks
+  "Password for 'https://alice@example.com'" (5 random cases matched a
+  partial URL only through `credential.username`).
+- The request's path takes part in the matching even though, for http
+  and https, git drops it before calling the helpers unless
+  `credential.useHttpPath` is true.
+- A URL with a user name and a password (`https://u:pw@host/x`) asks no
+  helper and reads no `credential` config, not even to die on a bad one.
+- A matching entry with no `=` stops git ("missing value for
+  'credential.helper'"); an entry for another URL does not.
+  `useHttpPath = maybe` stops it ("bad boolean config value").
+
+`gitconfig credential URL [FILE...]` lists the helpers git runs, in
+order, with the command each one is (`git credential-cache get`, a `!`
+shell snippet), the helpers an empty value cleared, the user name and
+whether the path is sent, the prompt git falls back to, and the
+`credential.<url>` entries for the same host that do not apply, with the
+reason (path, port, scheme, user name, case). Without FILE it reads every
+file git reads, as `doctor` does. `lint` reports a `*` without
+`scheme://` as `CredentialGlob` (none of the 135 such helpers in the
+records ever ran) and now also reports a password in a `credential.<url>`,
+`http.<url>` or `url.<base>` header as `PlaintextPassword`.
+
+## 22. cargo picks credential helpers its own way: 153 of 1,196 cases alike
+
+cargo fetches a git dependency over http(s) with libgit2, and asks for a
+password with `git2::Cred::credential_helper`, unless
+`net.git-fetch-with-cli = true` makes it run git. git2-rs (0.21.0) has
+its own `CredentialHelper`, which reads three keys with `get_string` (one
+value each, the last): `credential.<URL as written>.helper`,
+`credential.<scheme>://<host>.helper`, then `credential.helper`, and runs
+them in that order. `research/gitconfig/credential/git2.py` replayed §21's
+4,176 cases (and 22 more for IP hosts, repeated keys, paths and ports)
+through it with the harness `git2-harness.rs.txt`;
+`gitconfig::credential::git2_settings` predicts all 4,198. Leaving out
+URLs with a password, git or git2 ran a helper in 1,196 cases, and git2
+ran the same helpers with the same input in 153. In 924 it ran none
+where git ran some. The differences:
+
+- No URL matching: `[credential "https://example.com/"]` (trailing
+  slash), path prefixes such as `[credential "https://example.com/org"]`,
+  `https://*.example.com`, partial URLs (`example.com`) and a section
+  naming a user (`https://me@example.com`) never apply; a section for the
+  exact remote URL string, `.git` and all, does.
+- Order: git runs the helpers in config order (a `credential.helper` in
+  `~/.gitconfig` before a host's section in the repository); git2 always
+  runs the URL's, then the host's, then `credential.helper`. A helper
+  that answers stops the rest, so cargo and git can end up with
+  different accounts.
+- One value per key: `helper = a` and `helper = b` in one section run
+  both under git, only `b` under git2.
+- When the remote URL has no path (`https://example.com`), the exact key
+  and the host key are the same key, and git2 runs that helper twice.
+- `credential.username` never reaches the helpers (git2 reads it, then
+  `Cred::credential_helper` replaces it with the URL's user name, or
+  none). With `useHttpPath`, git2 sends the path as the URL standard
+  writes it (`path=` for none, a final `/` kept). It sends `host=` in
+  lower case and drops IP addresses altogether (`https://192.168.0.1`
+  gets `protocol=https` and no host).
+- git2 also differs from git in how sections apply across ports and
+  after an empty value; details are held back pending a disclosure
+  decision.
+
+`gitconfig credential URL` now ends with the helpers cargo runs when they
+are not git's, and says that `net.git-fetch-with-cli = true` makes cargo
+use git's.
+
+## 23. Aliases git cannot run: `lg = --no-pager log`, `x = ""`, `y = -c k=v`
+
+Before it runs an alias, git splits its value like a shell would
+(`split_cmdline`) and applies the global options at its start
+(`handle_options`). `research/gitconfig/aliasdefs/probe.py` ran 147
+alias definitions with git 2.43 and 2.52.0 (quoting, each global option
+git takes, empty values, recursion, loops, chains, case). git stops
+before running any command on 116 of them, alike on both releases except
+where noted:
+
+- 18 options change git's environment, and git refuses them at the start
+  of an alias: `-P`/`--no-pager`, `--git-dir`, `--work-tree`, `--bare`,
+  `-C <dir>`, `--namespace`, `--no-replace-objects`, the `*-pathspecs`
+  options, `--no-optional-locks`, `--shallow-file`, `--attr-source`, and
+  on 2.52.0 `--no-lazy-fetch` and `--no-advice` (2.43 does not know these
+  two: "unknown option", exit 129). `lg = --no-pager log --oneline` stops
+  with "alias 'lg' changes environment variables"; `!git --no-pager log
+  --oneline` works. `-p`, `-c k=v`, `--config-env` and `--exec-path=<dir>`
+  are allowed. `-C ''` is allowed too: it changes nothing.
+- An option that takes an argument takes the next word: `y = -c version`
+  reads `version` as the `-c` setting and stops with "empty alias for y",
+  like `y = -p` does.
+- `--exec-path`, `--html-path`, `--man-path`, `--info-path` and
+  `--list-cmds=...` print what they print and exit 0: `x = --exec-path
+  log` never runs `git log`.
+- An empty value, or one that starts with a quoted space (`x = " log"`),
+  makes the first word the empty string: "expansion of alias 'x' failed;
+  '' is not a git command", exit 1 (not "empty alias"). `--help`, `-h`,
+  `--version` and `-v` at the start end the options and are then not a
+  command either.
+- An unclosed quote or a final backslash: "bad alias.x string: unclosed
+  quote". `x = x --flag` and `x = X`: "recursive alias". `x = y`,
+  `y = x`: "alias loop detected" (git follows aliases until it reaches a
+  built-in command, `x = log`, `log = x` runs `git log`). `x = !`:
+  nothing to run.
+- Not detected by git, and not probed beyond one run: a `!` alias that
+  runs `git <itself>` (`x = !git x`) starts a new git and shell for each
+  level until it is killed; in one try about 185 git processes were
+  running when the probe's 30-second timeout killed the first.
+
+`lint` reports each alias git stops on as `BadAlias` (breaks), on the
+alias's last definition, through any chain of aliases in the file
+(`lint::alias_run`, `lint::split_cmdline`); the CLI gives git's message
+and, for an environment option, the `!git ...` form.
+`tests/aliasdefs.rs` holds `alias_run` to every record, including the
+exit status.
+
+## 24. A credential helper that is not installed: an error on every fetch, then the next helper
+
+Dotfiles carry helpers from one machine to another: `helper =
+osxkeychain` on Linux, `manager-core` after Git Credential Manager
+renamed it, a `!` command whose tool is gone.
+`research/gitconfig/credential/missing.sh` (log in `missing.LOG.txt`)
+configured each form before a helper that logs itself, on git 2.43 and
+2.52.0. git does not stop: it prints `git: 'credential-osxkeychain' is
+not a git command. See 'git --help'.` (or the shell's `nosuch-cmd: not
+found`, for `!` commands and absolute paths) and asks the next helper.
+It does so each time it asks for a password, and again when it stores
+or erases one.
+
+`doctor` now reports such helpers as `MissingHelper`, with the message git
+prints, looking where git does: built-in helpers (`cache`, `store`), then
+`git-credential-<name>` in git's exec path and on `PATH`, and for `!`
+commands and absolute paths the program the shell would run.
+`gitconfig credential URL` marks them in its list.
+
+## 25. More commands: ssh, proxies, signing, merge drivers, and values git runs without a shell
+
+`research/gitconfig/commands/probe.py` now covers twelve more keys,
+with the same control script, missing command and missing command with
+an argument, on git 2.43 and 2.52.0. Each run starts from a fresh
+repository, because a control that works (a commit, a merge) changes
+what the next run sees. Both releases agree:
+
+- **The command dies:**
+  - `core.sshCommand`: `ls-remote` over ssh, and so every ssh fetch, pull, push and clone;
+  - `core.gitProxy`: git:// URLs;
+  - `gpg.openpgp.program`, `gpg.ssh.program`, `gpg.x509.program`: signing in that format;
+  - `gpg.ssh.defaultKeyCommand`: ssh signing without `user.signingKey`;
+  - `diff.<driver>.command`: `git diff` of the driver's files;
+  - `difftool.<tool>.cmd` and `mergetool.<tool>.cmd`: `git difftool`, `git mergetool`;
+  - `core.askPass`: `credential fill` with no terminal to fall back to. On a terminal git asks there instead.
+- **A conflict instead of a merge:** a missing `merge.<driver>.driver`
+  makes `git merge` stop with "CONFLICT (content)" and leave this
+  side's version in the file. The shell's "not found" is the only sign
+  that the driver never ran.
+- **A warning only:** `core.fsmonitor`. git prints "cannot run" and
+  exits as the control does.
+
+`doctor` reports the dying keys as `MissingCommand`. Several of them
+take an environment variable first: `GIT_SSH_COMMAND`,
+`GIT_PROXY_COMMAND`, `GIT_ASKPASS`. `core.gitProxy` is checked for
+every value, since each may serve another domain (`proxy for
+example.com`; `none` means no proxy). `gpg.ssh.defaultKeyCommand` is
+checked only when no `user.signingKey` is set.
+
+The probe also runs each control two more ways: with an argument after
+it (`ctl --x`), and as `~/bin/ctl`. This shows how git starts each value.
+
+- **No shell:** git runs the whole value of `gpg.program`,
+  `gpg.openpgp.program`, `gpg.ssh.program`, `gpg.x509.program`,
+  `core.askPass` and `core.gitProxy` as one program.
+  - `gpg.program = gpg2 --batch` looks for a program named `gpg2 --batch`, and signing dies ("cannot exec 'gpg2 --batch'").
+  - A path with spaces (`/Applications/GPG Keychain.app/...`) works.
+- **Words, no shell:** git splits `gpg.ssh.defaultKeyCommand` into words
+  itself, so arguments work but `~` does not.
+- **`~` in the gpg programs:** `gpg.program = ~/bin/gpg` runs on git
+  2.52.0. On git 2.43 it dies: "cannot exec '~/bin/gpg'", then "gpg
+  failed to sign the data".
+  - The git 2.51.0 release notes announce it: `gpg.program` became a pathname.
+  - The probe shows all three `gpg.*.program` keys changed.
+  - Neither release expands `~` in `core.askPass` or `core.gitProxy`.
+
+`lint` reports these as `LiteralProgram` (Breaks).
+`lint::literal_program` says which case applies: arguments, with the
+program the value starts with, or a `~` that git expands only from a
+given release, or never. `lint::CommandKey::launch` records how git
+starts each key, and `tests/commands.rs` holds it to the probe's
+columns for both releases.
+

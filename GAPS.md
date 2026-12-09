@@ -1,0 +1,236 @@
+# GAPS.md: 기존 크레이트·난제 결과 감사 (2026-12-09)
+
+저장소의 55개 크레이트(감사 중에 병합된 cookieguard는 제외), 난제 결과(covarr·sortnet·medianet·tarsync·fastdate·floatproof),
+`research/`, `CANDIDATES*.md`, `PROGRESS.md`를 점검해 남은 빈틈을 영향 순으로 정리했다.
+각 항목의 상태는 아래 셋 중 하나다.
+
+- **수정됨**: 이 감사 PR에서 고쳤다.
+- **스레드**: 따로 맡을 작업. 항목마다 자기완결 브리프를 적었다.
+- **결정 필요**: 되돌릴 수 없거나 방향을 바꾸는 일이라 사용자 결정이 먼저다.
+
+## 점검 방법
+
+- `make -k verify` 전체 실행(4 vCPU), 크레이트별 결과는 맨 아래 "게이트 실측".
+- 크레이트마다 README, CLI, `verify`/`verify-full` 타깃, `#[ignore]` 테스트, TODO/`unimplemented!`,
+  Cargo 메타데이터(`publish`, keywords, categories), crates.io 이름 점유 여부를 스캔.
+- 난제 크레이트는 README·`records.toml`·`research/*/RESULTS.md`의 주장과 실제 인증서를 대조.
+- 실제 TODO는 0건이다. `csvguard`의 `"TODO: Meaningful message"`는 Ruby CSV 파서의 오류 문구를 그대로 옮긴 것이다.
+
+## 순위별 빈틈
+
+| 순위 | ID | 빈틈 | 영향 | 상태 |
+|---|---|---|---|---|
+| 1 | G1 | CI가 없다. "make verify 통과"는 전부 작업 컨테이너의 자체 보고이고, PR은 독립 실행 없이 자체 병합됐다 | 모든 크레이트 주장의 신뢰도 | 수정됨 (워크플로 추가) |
+| 2 | G2 | `verify-full`의 오라클 재검(oracle-drift)이 실패하지 못한다 | 31개 크레이트의 "오라클과 0 불일치" 주장이 고정 코퍼스로만 확인됨 | 수정됨 (scripts/oracle-drift.sh, 주간 CI) |
+| 3 | G3 | covarr: 일반 파이프라인이 CA(4,13,2)에서 34행(정답 32), 32행은 시드 운에 기대는 별도 명령으로만 나온다. 기존 상한을 이긴 기록 0건 | 난제 축의 대표 결과가 비어 있음 | 스레드 |
+| 4 | G4 | 배포 경로가 없다: 전 크레이트 `publish = false`, 17개 이름이 crates.io에서 이미 점유, 바이너리 릴리스 없음 | 개발자가 실제로 가져다 쓸 수 없음 | 준비 수정됨 (메타데이터·dry-run·릴리스 워크플로), 게시는 결정 필요 |
+| 5 | G5 | 작은 CLI들이 `--help`/`--version`을 모르고, 일부는 표준입력을 기다리며 멈춘다(`fnv --help`) | 첫 사용 경험 | 스레드 (proofkit과 조율) |
+| 6 | G6 | sortnet: n=29~32 깊이 13 네트워크 미발견(새 기록 0) | 난제 축 | 스레드 (장시간 탐색) |
+| 7 | G7 | medianet: 3x3 `u8`만 OpenCV보다 느리다(0.74배). 같은 프로세스에서 재면 3x3 `u16`(0.66배)·`f32`(0.71배)도 열세였다 | 성능 주장 중 유일한 열세 | 수정됨 (4096² u8 1.74배, u16 1.26배, f32 1.07배). 남은 열세: 5x5 `f32` AVX2 0.90배 |
+| 8 | G8 | 보안 패리티 스위트를 묶는 `httpguard` 통합이 계획만 있고 없다 | 10여 개 guard 크레이트가 따로 논다 | proofkit 스레드로 이관 권장 |
+| 9 | G9 | 37~50차 코덱·해시 크레이트가 crates.io의 성숙한 무의존 크레이트(fnv, shlex, crc32fast 등)와 겹친다. README에 "왜 이것을 쓰나"가 없다 | 레드팀 기준 (1) 약함 | 결정 필요 (G4와 함께) |
+| 10 | G10 | tarsync의 건전성은 "테스트된 주장이지 증명이 아니다"(README). Phase 0의 형식 술어·유계 검증 약속이 남아 있다 | 난제 축 | 스레드 (낮은 우선순위) |
+| 11 | G11 | README 없는 크레이트 6개(fnv, shlex, qprint, mimeword, uucode, k8squantity-ffi) | 문서 | 수정됨 |
+| 12 | G12 | 루트 README가 "Phase 0 후보 발굴 중" 상태로 크레이트 목록·설치법이 없었다 | 저장소 첫 화면 | 수정됨 |
+| 13 | G13 | PROGRESS.md 상태가 낡음(idnaguard·b64strict가 미구현으로 표기) | 문서 정확성 | 수정됨 |
+| 14 | G14 | wasm32 타깃이 없으면 54개 게이트가 `can't find crate for core`로 불친절하게 실패 | 재현성 | 수정됨 (`make toolchain` 선행 검사) |
+| 15 | G15 | 루트에 CANDIDATES 보고서 50개가 흩어져 있다 | 저장소 탐색성 | 보류 (다른 스레드가 쓰는 중이라 이동 시 충돌) |
+| 16 | G16 | verdiff: `1.2.3-post.1`, `-rev1`, `-r1`을 SemVer는 프리릴리스(<), PEP 440은 post(>)로 읽는데 `Pep440PostNotPre`가 `-숫자`만 잡았다 | 순서가 뒤집히는 버전을 놓침 | 수정됨 |
+| 17 | G17 | verdiff: Go 판정이 `v`를 뗀 문자열을 전제해 `v1.2.3`이 `AcceptanceDiverges` 오탐 | 가장 흔한 Go 태그 형식에서 오탐 | 수정됨 |
+| 18 | G18 | spdx: `canonical()`이 S-식만 내고, 사람이 쓰는 중위 표기 정규형이 없다 | proofkit `canon` 출력 | 수정됨 |
+| 19 | G19 | fastdate 성능 게이트가 절대 시간(파싱 14ns)이라 GitHub 러너에서 실패(main CI 2회) | CI가 기능과 무관하게 빨개짐 | 수정됨 (같은 실행의 기준 알고리즘 대비 비율) |
+
+## 항목 상세
+
+### G1. CI 부재 (수정됨)
+
+`.github/workflows/verify.yml`을 추가했다. PR과 main 푸시마다 `make list`로 크레이트를 모아
+크레이트당 한 잡으로 `make verify.<crate>`를 돌린다(rustup stable + wasm32, ipresolve 잡은 musl 타깃 2개 추가). 실패하면 크레이트 이름이
+잡 이름에 나온다. 성능 게이트(sortnet 5배, fastdate·idnaguard perf)가 GitHub 러너에서 흔들리면
+그 자체가 게이트 이식성 빈틈이므로 G2 스레드가 함께 다룬다. (G2 스레드 확인: PR #109의 CI 실행에서
+56개 잡 전부 통과, 성능 게이트 흔들림 없음.)
+
+### G2. oracle-drift가 실패하지 못한다 (수정됨)
+
+수정 전 `verify-full`의 `oracle-drift` 타깃 실태:
+
+| 유형 | 크레이트 | 하는 일 |
+|---|---|---|
+| 안내문만 출력 | codeowners, ecfg, imgref, purl, semverreq, spdx, uritemplate, verdiff | 재생성 스크립트 경로를 echo할 뿐 아무것도 실행하지 않음 |
+| 파일 존재만 확인 | floatparse, hexguard, numguard, pctguard | 프로브 파일이 있는지만 봄 |
+| 재생성하지만 실패 안 함 | base32, base85, cbor, checksum, fnv, httpdate, ipcanon, jcs, jsonguard, jsonpatch, maildate, mimeword, punycode, qprint, qsguard, sfield, shlex, uriref, uucode | 추적 중인 코퍼스를 제자리에서 덮어쓰고 `git diff --stat ... \|\| true`, 종료 코드는 항상 0 |
+
+브리프: 크레이트마다 오라클을 임시 디렉터리에 재생성해 커밋된 코퍼스와 비교하고, 차이가 있으면
+0이 아닌 코드로 끝나게 한다(추적 파일을 덮어쓰지 않는다). 오라클 버전(Python·Go·Node 패키지)을
+스크립트에 고정하고, 오라클이 없으면 "건너뜀"이 아니라 "미검증"으로 명시한다. 주 1회 예약 CI
+잡(`verify-full` 중 oracle-drift만)을 추가한다. 완료 기준: 31개 전부 코퍼스를 한 바이트 바꾸면
+`make verify-full.<crate>`가 실패한다.
+
+수정 내용 (자세한 표는 `research/ORACLES.md`):
+
+- `scripts/oracle-drift.sh <crate>`가 31개 타깃을 대신한다. 생성기 입력을 임시 디렉터리에 복사하고,
+  만들어져야 할 파일을 지운 뒤 고정된 오라클을 돌려 커밋된 파일과 바이트 단위로 비교한다. 추적 파일은
+  쓰지 않는다. 종료 코드 0 `VERIFIED`, 1 `DRIFT`(diff 출력), 2 `UNVERIFIED`(오라클을 못 돌림, 통과로
+  치지 않음). `make oracle-drift`(전체, 약 20초)와 `make oracle-drift.<crate>`를 루트에 추가했다.
+- 고정: `scripts/oracle-pins.env`에 CPython 3.13·Go 1.24·Node 22 계열과 공식 스위트 5개 + editorconfig
+  픽스처의 커밋 SHA, 프로브 옆에 npm `package-lock.json`, `go.mod`/`go.sum`, pip `requirements.txt`.
+  `/tmp/...node_modules`·`/tmp/vmod`에 기대던 생성기(codeowners, semverreq, verdiff, jsonguard, qsguard 등)를
+  자기 디렉터리 기준으로 고쳤다. imgref의 모듈 오라클은 Go 1.25 이상을 요구해 go1.25.0 툴체인을 정확히 받아 쓴다.
+- 손으로 옮긴 표만 있던 7개(floatparse, hexguard, numguard, pctguard, jsonguard, qsguard, imgref)는 프로브를
+  다시 돌릴 수 있게 하고, 기록된 출력에서 `tests/oracle.rs`(imgref는 `tests/golden.rs`)를 생성해 테스트가
+  그것과 같은지 확인하게 했다. 이 과정에서 jsonguard 테스트가 오라클 기록 20건 중 `bom_prefix` 1건을
+  빠뜨린 것을 찾아 복원했다(세 파서 모두 거부, 크레이트도 hazard 없음·strict 거부로 일치).
+- 주간 CI `.github/workflows/oracle-drift.yml`: 매주 월요일 04:17 UTC, 크레이트당 한 잡. 각 계열의 최신
+  패치를 설치하므로 패치 릴리스의 표준 라이브러리 변화도 드리프트로 잡힌다. 공식 스위트 6개는 상류 HEAD
+  기준으로도 돌리는 비차단 잡이 있다.
+- 실측(2026-12-09, CPython 3.13.18 / Go 1.24.7 / Node 22.23.5): 31개 전부 `VERIFIED`. 비교 대상 91개 파일
+  각각을 한 바이트 바꾸면 91/91이 종료 코드 1로 실패했다.
+- 첫 CI 실행이 실제 드리프트 1건을 잡았다: GitHub 러너의 gcc 15는 기본이 C23이고, glibc 2.38 이상에서
+  C23 `strtol(s, 0)`은 `0b` 접두사도 받아 `"0b101"`을 5로 읽는다(기록은 C17의 0). numguard의 C 프로브를
+  `-std=gnu17`로 고정했다(`ORACLE_CSTD`). 두 경우 모두 `"0b101"`은 발산 사례라 크레이트 판정은 그대로다.
+
+### G3. covarr: 32행과 기록 (스레드)
+
+- `bench/BENCH.md`: `covarr ca 4 13 2`(60초)는 34행. CAN(4,13,2) = 32는 `covarr coset 4 13 2 2 8`로만
+  나오고, `catalog/anchors/README.md` 표대로 시드 1~8 중 60초 안에 성공하는 것은 시드 3뿐이다.
+- `records.toml`은 비어 있다. 지금까지의 결과는 모두 알려진 최선값과 같거나 크다.
+  Colbourn CA 표는 Cloudflare Access 로그인 뒤에 있고, 이 컨테이너에서 Wayback Machine은 egress 정책으로
+  막힌다. arXiv는 열린다.
+
+브리프: (1) `ca` 파이프라인에 coset-union 단계를 포트폴리오로 넣어 `covarr ca 4 13 2 --threads 4`가
+결정론 예산 안에서 32행에 도달하게 하고, 생성기 고정 + leader 탐색(6/8 성공) 같은 안정화로 시드
+의존을 줄인다. 게이트에 "32행 도달"을 추가한다. (2) arXiv 논문(2510.17596, 1711.10040, 1509.03547 및
+Torres-Jimenez 계열)에서 t=3~4, v=2~4 중간 k의 최선 상한 표를 만들어 `research/covarr/bounds.tsv`로
+커밋하고, 그 표를 기준으로 coset·symbol-group 탐색을 돌려 실제로 더 작은 배열을 찾으면 인증서와 함께
+`records.toml`에 올린다. 못 찾으면 비교한 인스턴스와 차이를 기록한다.
+
+### G4. 배포 (스레드 + 결정 필요)
+
+- 전 크레이트 `publish = false`.
+- crates.io에 이미 있는 이름 17개: base32, base85, cbor, checksum, codeowners, fastdate, fnv, gitconfig,
+  httpdate, imgref, jsonguard, punycode, purl, shlex, sortnet, spdx, uritemplate.
+- keywords/categories 없는 크레이트 18개: b64strict, cronspec, csvguard, dataurlguard, dockerguard,
+  dotenv-canon, fastdate, hclguard, ignorespec, k8squantity, k8squantity-ffi, mimeguard, multiguard,
+  patchguard, sortnet, tarsync, tomlguard, urlguard.
+- 미리 빌드한 바이너리 없음. 지금은 `cargo install --git`만 가능(루트 README에 적어 둠).
+
+결정 필요: crates.io 게시는 되돌릴 수 없으므로 이름 체계(예: 공통 접두사)와 게시 여부는 사용자가
+정한다. 스레드가 결정 없이 할 수 있는 일: 메타데이터 보강, `cargo publish --dry-run` 전수 통과,
+태그 푸시 시 linux/macOS/windows 바이너리를 만드는 릴리스 워크플로(게시 단계는 수동 승인).
+
+**준비 완료 (2026-12-09, [RELEASING.md](RELEASING.md))**
+
+- 56개 크레이트 전부 keywords·categories·`homepage` 보강, covarr의 crates.io 규칙 위반 키워드
+  (`combinatorial-testing`, 21자) 수정, k8squantity-ffi 경로 의존성에 `version` 추가.
+- 루트 `LICENSE-MIT`·`LICENSE-APACHE`(선언만 있고 본문이 없었다)와 크레이트별 링크.
+- `make publish-check`: 매니페스트 린트 + 잠금을 뺀 복사본에서 `cargo publish --dry-run --workspace`.
+  56개 전부 통과, 최대 압축본 tarsync 6.06 MiB(한도 10 MiB).
+- `.github/workflows/release.yml`: 태그 `v*` 푸시 시 5개 타깃(Linux x86_64/arm64 musl 정적,
+  macOS arm64/x86_64, Windows x86_64)에서 55개 바이너리 빌드·스모크 실행, 타깃별 압축 파일 +
+  `SHA256SUMS`로 **릴리스 초안** 생성(공개는 사람이 Publish).
+- 남은 결정: crates.io 게시 여부와 이름(점유 17개), G9의 중복 코덱 처리, 첫 태그(`v0.1.0`) 시점.
+  `publish = false` 잠금은 결정 전까지 유지.
+
+### G5. CLI 사용성 (스레드, proofkit과 조율)
+
+54개 바이너리에 `--help`와 `--version`을 `</dev/null`로 돌린 결과:
+
+| 동작 | 개수 | 바이너리 |
+|---|---|---|
+| `--help`에 사용법 출력, 종료 0 | 15 | b64strict, csvguard, dataurlguard, dotenv-canon, gitconfig, hclguard, idnaguard, ignorespec, ipresolve, k8sq, mimeguard, multiguard, patchguard, tomlguard, urlguard |
+| `--help`를 입력 데이터로 처리(조용히 빈 출력 또는 "INVALID") | 11 | ecfg, httpdate, ipcanon, maildate, mimeword, purl, spdx, uritemplate, verdiff, jcs, uriref |
+| "unknown command" 또는 사용법과 함께 종료 1~2 | 28 | 나머지 |
+| `--version` 지원 | 3 | dotenv-canon, hclguard, patchguard |
+
+터미널에서 `fnv --help`를 치면 `--help`를 변형 이름으로 받고 표준입력을 기다리며 멈춘다. 브리프: 모든 바이너리가
+`--help`/`-h`(사용법, 종료 0), `--version`(크레이트 버전)을 처리하고, 표준입력이 터미널이면 사용법을
+출력하며, 잘못된 인자에는 종료 코드 2를 쓰게 한다. 테스트는 바이너리 전부에 `--help`를 `</dev/null`로
+돌려 5초 안에 종료 0을 확인하는 스크립트 하나. 진행 중인 proofkit 통합 CLI가 같은 엔진을 감싸므로
+옵션 이름과 출력 형식을 맞춘다.
+
+### G6. sortnet 기록 (스레드, 장시간)
+
+`research/sortnet/RESULTS.md`: n=29~32 깊이 13 미발견, 예산 안에 답이 안 나온 공간 5건. 같은 문서 6절의
+다음 시도(6층 후보를 묶어 좁힌 8층 SAT 인스턴스, 앞 몇 층을 대칭으로 고정한 비대칭 완성,
+Wang식 전수 접두부 풀)를 실행하고 결과(발견 또는 조건부 음성)를 RESULTS.md에 추가한다.
+성공 확률이 낮으므로 G3 이후에 둔다.
+
+### G7. medianet 3x3 u8 (스레드)
+
+README 표에서 OpenCV `medianBlur` 대비 3x3 `u8`만 0.74배였다. 3x3 전용 경로(열 정렬 재사용 폭 확대,
+AVX-512 바이트 min/max, 행 2개 동시 처리)를 시도해 1.0배 이상을 목표로 하고, 커널은 기존대로
+`.mm` 파일 + 0-1 전수 검증으로 만든다.
+
+**결과 (수정됨).** 예전 표는 프로세스를 따로 띄워 잰 값이었다. 같은 프로세스에서 같은 numpy 배열로
+번갈아 재는 `research/medianet/bench/interleaved.py`를 만들어 다시 재니 예전 코드는 3x3 세 타입 모두
+열세였다(u8 약 1.0배, u16 0.66배, f32 0.71배). 원인은 연산 수가 아니라 메모리 왕복이었다(행을 링
+버퍼로 복사, u8은 정렬된 열을 버퍼에 저장 후 다시 읽음).
+
+새 3x3 경로(`crates/medianet/src/x86.rs`, AVX-512·AVX2, 7개 픽셀 타입 전부)는 한 벡터의 세 열을
+레지스터에서 `sort3`로 정렬하고, 이웃 열은 앞뒤 벡터와의 1픽셀 시프트(`valignq`+`vpalignr` 등)로 만든
+뒤 `sel3x3`를 돌려 바로 저장한다. 중간 버퍼가 없고, 두 행 아래 원본 행을 소프트웨어 프리페치한다.
+커널은 같은 `.mm` 파일에서 `build.rs`가 레지스터 전용 매크로로도 생성하므로 0-1 전수 증명이 그대로
+적용된다. 행 2개가 가운데 열 정렬을 공유하는 방식은 Adams 특허(US 11,756,175) 회피를 위해 쓰지 않았다.
+
+4096² 한 스레드, 7라운드 교차 측정의 라운드별 비율 중앙값(AVX-512 / AVX2): 3x3 u8 1.74 / 1.66,
+u16 1.26 / 1.19, f32 1.07 / 1.08. 640x480 1.87·1.71·1.53, 1080p 1.34·1.34·1.27, 4K 1.53·1.42·1.22.
+u8·u16 출력은 OpenCV와 바이트 단위로 같다. `Method::Auto`는 이제 모든 창 크기·타입에서 분리형을 쓴다.
+게이트에 3x3 폭 1~200 전수와 5,000까지의 넓은 행, 멀티스레드 동일성(u8·u16) 테스트를 추가했다.
+
+L2(2 MB)를 넘는 이미지는 이 VM에서 다른 테넌트와 메모리 대역폭을 나눠 써서 세션마다 비율이 흔들린다
+(프리페치 전 1080p u8 0.9~1.6배). **남은 열세**: 5x5 `f32` AVX2 경로 0.90배(AVX-512는 1.06배). G7
+범위 밖이라 손대지 않았다.
+
+### G8. httpguard 통합 (proofkit 스레드로 이관 권장)
+
+PROGRESS.md는 guard 계열을 하나의 `httpguard`로 묶는 것을 다음 단계로 적었지만 착수 흔적이 없다.
+진행 중인 proofkit(통합 CLI·MCP)이 같은 일을 더 넓게 하므로 별도 크레이트보다 proofkit의 한 모듈로
+흡수하는 편이 낫다.
+
+### G9. 코덱·해시 크레이트의 차별점 (결정 필요)
+
+37~50차 크레이트 다수는 crates.io의 무의존 크레이트와 기능이 겹친다. 차별점(레퍼런스와 바이트 단위
+일치, 비정규형 거부)은 실제로 있지만 README에 "기존 X 대신 이것을 쓸 이유" 절이 없다. 선택지:
+README마다 비교 절을 추가하거나, 하나의 `codecs` 크레이트로 합치거나, proofkit 안의 내부 엔진으로만
+둔다. G4 이름 결정과 함께 정하면 된다.
+
+### G10. tarsync 형식 검증 (스레드, 낮은 우선순위)
+
+README 54행: "This is a tested claim, not a proof." 정규 해석 술어를 순수 함수로 분리하고, 헤더 체인
+길이·필드 값이 유계인 공간에서 술어 통과 입력이 6개 리더 모델과 같은 멤버 목록을 낸다는 것을
+전수 또는 SAT로 확인하는 검증기를 추가한다.
+
+### G19. 성능 게이트의 기계 의존성 (수정됨)
+
+CI를 켠 뒤 main 실행 두 번에서 fastdate만 실패했다. `RFC 3339 parse <= 14 ns`가 개발 컨테이너(Xeon 2.3 GHz)
+기준 절대값이었고, GitHub 러너는 기준 알고리즘(Hinnant `civil_from_days`)까지 포함해 전부 약 1.45배 느려
+14.4~15.8 ns가 나왔다. 게이트를 같은 실행에서 잰 Hinnant 시간 대비 비율(포맷 1.35배, 파싱 2.4배 이하)로
+바꿔 예전과 같은 여유를 유지했다(개발 컨테이너 0.61배/1.72배, 러너 0.62배/1.70~1.76배). sortnet(5배),
+idnaguard·medianet 성능 게이트는 이미 비율이거나 러너에서 통과했다.
+
+### G16~G18. proofkit 통합 중 발견한 엔진 빈틈 (수정됨)
+
+proofkit(통합 CLI·MCP)이 엔진을 묶다가 찾았다.
+
+- **G16 verdiff post 표기**: `verdiff::pep440::parse`를 새로 넣었다. packaging의 정규식 캡처(epoch, release,
+  pre, post, dev, local)를 같은 순서로 재현하고 정규형(`str(Version)`)을 출력한다. `hazards`는 이제 "SemVer는
+  프리릴리스, PEP 440은 자기 릴리스보다 뒤(post)"인 모든 표기를 잡는다(`-post.1`, `-post1`, `-post`,
+  `-rev1`, `-r1`, `-1.dev`). 코퍼스 1,176건의 정규형과 무작위 40만 건을 packaging 26.3과 대조해 0 불일치.
+- **G17 Go `v` 접두사**: `accepts(Go, s)`는 `s`가 `v`로 시작하면 그대로, 아니면 `v`를 붙여 판정한다. 오라클
+  (`govalid.go`)도 같은 규칙으로 바꿔 코퍼스를 다시 만들었고, 바뀐 행은 `v`로 시작하는 19행뿐이다. 새 행을
+  추가하다 node-semver 7.8.6이 대문자 `V` 접두사를 거부하는데 verdiff는 받아들이던 버그도 찾아 고쳤다.
+- **G18 spdx 중위 정규형**: `Expr::infix()` / `spdx::infix()`와 CLI `--infix`. 연산자 대문자, 공백 하나, 트리에
+  필요한 괄호만 쓴다. 코퍼스의 유효 식 3,785개와 무작위 트리 20만 개가 같은 트리로 되돌아오고, 괄호를 하나라도
+  빼면 트리가 바뀐다. npm spdx-expression-parse 5.0.0에 3만 3,785개를 넣어 같은 AST를 확인했다.
+
+## 게이트 실측
+
+2026-12-09 `make -k verify`, 4 vCPU 컨테이너, rustc 1.97.0, 전체 19분 6초.
+
+- **54개 게이트 전부 통과** (`k8squantity-ffi`는 `k8squantity` 게이트 안에서 검사).
+- b64strict는 처음에 wasm32 타깃 미설치로 실패했다(`can't find crate for core`). 타깃 설치 후 재실행해
+  통과(10초). 이 실패가 G14의 근거다.
+- ipresolve는 musl 타깃이 없으면 musl·musl32 라이브 차분을 건너뛴다(게이트는 통과). 두 타깃을 설치하고
+  다시 돌리면 라이브 차분 전부 0 불일치로 통과(22초). CI 워크플로는 ipresolve 잡에만 두 타깃을 설치한다.
+- `#[ignore]` 테스트 2개는 보고서·벤치용이다(idnaguard `code_diff_report`, sfield `bench_throughput`).
+  건너뛰어서 빠지는 검증은 없다.

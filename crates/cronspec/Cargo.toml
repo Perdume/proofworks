@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/cronspec"
 publish = false
+keywords = ["cron", "crontab", "schedule", "kubernetes", "quartz"]
+categories = ["date-and-time", "parser-implementations", "no-std"]
 
 [dependencies]
 

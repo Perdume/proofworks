@@ -13,6 +13,14 @@ fn main() {
         accepts(Ecosystem::Pep440, s),
         accepts(Ecosystem::Go, s)
     );
+    if let Some(p) = verdiff::pep440::parse(s) {
+        let kind = match p.position() {
+            std::cmp::Ordering::Less => "before",
+            std::cmp::Ordering::Equal => "is",
+            std::cmp::Ordering::Greater => "after",
+        };
+        println!("pep440: {p} ({kind} its release)");
+    }
     let hz = hazards(s);
     if hz.is_empty() {
         println!("portable: all three agree");

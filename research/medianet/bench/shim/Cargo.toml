@@ -1,0 +1,22 @@
+# C ABI shim used only by interleaved.py to call medianet from the same Python process as
+# OpenCV. Not part of the workspace (the empty [workspace] table) and not a library anyone
+# should depend on.
+[package]
+name = "medianet-bench-shim"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+medianet = { path = "../../../../crates/medianet" }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "thin"
+
+[workspace]

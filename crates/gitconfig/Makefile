@@ -64,11 +64,16 @@
 #               the refspecs git 2.43 and 2.52.0 died on, of 12,892
 #               (research/gitconfig/refspecs)
 #             - commands: lint::command_key holds the keys whose command,
-#               when not installed, makes git 2.43 or 2.52.0 die or lose
-#               the output (research/gitconfig/commands)
+#               when not installed, makes git 2.43 or 2.52.0 die, stop a
+#               merge with a conflict or lose the output, and how git
+#               starts each (shell, its own word split, or the whole value
+#               as one program, with or without ~) (research/gitconfig/commands)
 #             - valueless crashes: lint's ValuelessCrash is exactly the keys
 #               with no `=` that git 2.43 or 2.52.0 died of a signal on,
 #               of 1,173 keys in 52 commands (research/gitconfig/valueless)
+#             - valueless dies: lint's BadValue covers every key that git
+#               2.43 or 2.52.0 stopped on with no `=` ("missing value for"),
+#               with the commands it stopped in
 #             - scoped keys: lint::scoped_key places each key exactly where
 #               git 2.52.0 used it, of the system, global, repository and
 #               worktree config, their includes, -c and GIT_CONFIG_COUNT
@@ -77,6 +82,19 @@
 #               2.52.0 print for 20,000 random insteadOf / pushInsteadOf /
 #               url / pushurl cases each (research/gitconfig/insteadof);
 #               removing a rule lint reports as shadowed changes nothing
+#             - credential helpers: gitconfig::credential predicts the
+#               helpers git 2.43 and 2.52.0 run, with the lines they get,
+#               and the prompt, for 4,176 credential.<url> configs each
+#               (research/gitconfig/credential); no helper of an entry
+#               lint reports as CredentialGlob ever runs;
+#               credential::git2_settings predicts the helpers git2-rs
+#               0.21.0 (cargo) runs, with their input, in all 4,198 cases
+#               replayed through it
+#             - alias values: of 147 alias definitions run with git 2.43
+#               and 2.52.0, lint::alias_run gives git's exit status and
+#               message for the 116 git stops on, and nothing for those
+#               where git runs a command (research/gitconfig/aliasdefs);
+#               lint's BadAlias matches it
 #             - path keys: lint::path_key holds the path-valued keys git
 #               2.43 and 2.52.0 die on or ignore when the path is missing,
 #               as recorded (research/gitconfig/paths), and the keys where
@@ -130,7 +148,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|scoped keys|url rewriting|url rewriting lint|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 

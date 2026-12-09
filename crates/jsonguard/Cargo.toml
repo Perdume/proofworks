@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/jsonguard"
 publish = false
 keywords = ["json", "rfc8259", "interop", "security", "no_std"]
 categories = ["parser-implementations", "encoding", "no-std"]

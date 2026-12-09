@@ -153,13 +153,42 @@ rewrites every URL (`RewritesEveryUrl`), and a rule git never applies
 because an earlier base has the same prefix (`ShadowedInsteadOf`: a
 repository cannot take back a global `insteadOf` that way).
 
+`gitconfig::credential` computes which credential helpers git runs for a
+URL, in order, and what it sends them, matching git 2.43 and 2.52.0 on
+4,176 configs each (FINDINGS.md §21): every matching `credential.<url>`
+section applies (helpers add up until an empty `helper =`), and a
+`<url>` git cannot normalize (`example.com`, `/repo`) is compared field by
+field, byte for byte. The CLI's `credential URL [FILE...]` prints the
+helper commands, the user name, whether the path is sent, the prompt, and
+the entries for the same host that do not apply and why (a path that
+misses `.git`, another port, a user name only `credential.username`
+gives). `lint` reports `[credential "*.example.com"]`, which matches no
+host (`CredentialGlob`; `https://*.example.com` works).
+cargo picks helpers its own way (git2-rs's `CredentialHelper`: the URL as
+written, then `<scheme>://<host>`, then `credential.helper`, one value
+each), alike with git in 153 of 1,196 measured cases (FINDINGS.md §22);
+`credential::git2_settings` models it and the CLI shows cargo's list
+when it differs. Helpers that are not installed (`osxkeychain` on Linux,
+the old `manager-core`) are marked there, and `doctor` reports them
+(`MissingHelper`): git prints an error each time it asks one, then goes
+on (FINDINGS.md §24).
+
+`lint` reports aliases git cannot run (`BadAlias`, FINDINGS.md §23,
+measured on git 2.43 and 2.52.0): `lg = --no-pager log` (an option that
+changes git's environment: write `!git --no-pager log`), an unclosed
+quote, only options (`-c k=v`), an empty value or a quoted leading space,
+`--exec-path` at the start, recursion and loops through other aliases.
+
 A line with no `=` is `true` to git, but 21 keys crash git 2.52.0 when
 they have no value, and 106 crash git 2.43 (FINDINGS.md §17, measured
 over 1,173 keys and 52 commands). A bare `tagOpt` or `followRemoteHEAD`
 under `[remote "origin"]` makes `git status`, `fetch` and `push` die of
 SIGSEGV; a bare `trace2.*` key crashes every git 2.43 command. `lint`
 reports these as `ValuelessCrash`, and the CLI names the commands and
-what git 2.52.0 does instead (`lint::valueless_crash`).
+what git 2.52.0 does instead (`lint::valueless_crash`). 345 more keys stop
+git 2.52.0 with "missing value" when they have no `=` (`user.name`,
+`core.editor`, `include.path`, `url.<base>.insteadOf`; FINDINGS.md §20):
+`lint` reports them as `BadValue` (`lint::valueless_dies`).
 
 `lint` reports settings git ignores without a word (FINDINGS.md §11): a key
 git does not know that is one or two edits from one it does (`UnknownKey`;
@@ -225,7 +254,13 @@ By default it shows three kinds of findings:
   one (`core.editor = code --wait` without `code` stops `git commit`;
   `core.pager = delta` without `delta` stops `git log` on a terminal on
   git 2.52.0; git-lfs filters without git-lfs stop `git add` and
-  `checkout`), unless `GIT_EDITOR` or the like takes precedence;
+  `checkout`; a missing `core.sshCommand` stops every ssh fetch and push,
+  a missing merge driver turns every merge of its files into a
+  conflict), unless `GIT_EDITOR` or the like takes precedence; a value
+  git runs without a shell and so not as written (`gpg.program = gpg2
+  --batch` looks for a program called `gpg2 --batch`; git 2.50 and older
+  do not expand `~/` in `gpg.program`, and no release does in
+  `core.askPass`);
 - what git silently ignores: a misspelt key, with the key it most likely
   means; a key in a file git does not read it from (`safe.directory` in a
   repository's config, `core.worktree` in `~/.gitconfig` or an included

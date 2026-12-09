@@ -29,6 +29,15 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    for NAME as a URL (git ls-remote
                                    --get-url): url.<base>.insteadOf and
                                    pushInsteadOf applied as git does
+  credential URL [FILE...]         the credential helpers git runs for URL,
+                                   in order, with the user name and path
+                                   it sends them and what it prompts for;
+                                   reads FILEs, or every file git reads
+                                   here (as doctor does); also lists
+                                   credential.<url> entries for the same
+                                   host that do not apply, and why, and
+                                   the helpers cargo (git2-rs) runs
+                                   instead when they differ
   set FILE KEY VALUE               like git config -f FILE KEY VALUE
   add FILE KEY VALUE               like git config -f FILE --add KEY VALUE
   replace-all FILE KEY VALUE [--fixed-value V]
@@ -254,6 +263,225 @@ fn remote_url(path: &str, name: &str, push: bool, dialect: Dialect) -> ExitCode 
         let _ = out.write_all(b"\n");
     }
     let _ = out.flush();
+    ExitCode::SUCCESS
+}
+
+fn credential(url: &str, files: &[String], dialect: Dialect) -> ExitCode {
+    use gitconfig::credential::{
+        ConfigError, Matched, Miss, Request, helper_command, settings_for,
+    };
+    use gitconfig::include::{self, Options, StdEnv};
+    let request = match Request::from_url(url) {
+        Ok(r) => r,
+        Err(_) => {
+            return die(
+                &format!("fatal: credential url cannot be parsed: {url}"),
+                128,
+            );
+        }
+    };
+    let mut env = match StdEnv::from_process() {
+        Ok(e) => e,
+        Err(e) => return die(&format!("fatal: {e}"), 128),
+    };
+    let roots: Vec<Vec<u8>> = if files.is_empty() {
+        match env.config_scopes(|k| std::env::var_os(k).map(|v| v.into_encoded_bytes())) {
+            Ok(r) => r.into_iter().map(|(_, p)| p).collect(),
+            Err(e) => return die(&format!("fatal: {e}"), 128),
+        }
+    } else {
+        files.iter().map(|f| f.as_bytes().to_vec()).collect()
+    };
+    let refs: Vec<&[u8]> = roots.iter().map(|p| p.as_slice()).collect();
+    let loaded = include::load(&mut env, &refs, Options::git(dialect, false));
+    if let Err(e) = loaded.result() {
+        return die(&format!("fatal: {e}"), e.exit_code() as u8);
+    }
+    let cfg = loaded.config();
+    let located: Vec<include::Located<'_>> = loaded.entries().collect();
+    let at = |e: &gitconfig::Entry| -> String {
+        let i = cfg
+            .entries()
+            .iter()
+            .position(|x| std::ptr::eq(x, e))
+            .expect("entry of cfg");
+        format!(
+            "{}, {}:{}",
+            String::from_utf8_lossy(e.key()),
+            String::from_utf8_lossy(located[i].path),
+            e.line()
+        )
+    };
+    let s = match settings_for(cfg.entries(), request) {
+        Ok(s) => s,
+        Err(err) => {
+            let e = err.entry();
+            let i = cfg
+                .entries()
+                .iter()
+                .position(|x| std::ptr::eq(x, e))
+                .unwrap();
+            let name = String::from_utf8_lossy(e.name());
+            let msg = match err {
+                ConfigError::MissingValue(_) => format!(
+                    "error: missing value for 'credential.{name}'\n\
+                     fatal: bad config variable '{}' in file '{}' at line {}",
+                    String::from_utf8_lossy(e.key()),
+                    String::from_utf8_lossy(located[i].path),
+                    e.line()
+                ),
+                ConfigError::BadBool(_) => format!(
+                    "fatal: bad boolean config value '{}' for 'credential.{name}'",
+                    String::from_utf8_lossy(e.value().unwrap_or_default())
+                ),
+            };
+            return die(&msg, 128);
+        }
+    };
+    let mut out = String::new();
+    if s.complete {
+        out += "the URL has a user name and a password: git asks no helper and reads no \
+                credential config\n";
+        print!("{out}");
+        return ExitCode::SUCCESS;
+    }
+    let partial = |e: &gitconfig::Entry| {
+        s.applied
+            .iter()
+            .any(|(x, how)| std::ptr::eq(*x, e) && *how == Matched::Partial)
+    };
+    if s.helpers.is_empty() {
+        out += "helpers: none\n";
+    } else {
+        out += "helpers, in the order git asks them:\n";
+    }
+    for (n, e) in s.helpers.iter().enumerate() {
+        let cmd = helper_command(e.value().unwrap(), "get");
+        out += &format!("  {}. {}\n", n + 1, String::from_utf8_lossy(&cmd));
+        out += &format!("     ({})", at(e));
+        if partial(e) {
+            out += " (partial URL, compared field by field)";
+        }
+        out += "\n";
+        if let Some(why) = helper_missing(e.value().unwrap(), &mut env) {
+            out += &format!("     not installed: {why}, and git goes on with the next\n");
+        }
+    }
+    // Helpers an empty `helper =` threw away, with the entry that did it.
+    let mut dropped: Vec<(&gitconfig::Entry, &gitconfig::Entry)> = Vec::new();
+    let mut pending: Vec<&gitconfig::Entry> = Vec::new();
+    for (e, _) in &s.applied {
+        if e.name() == b"helper" {
+            if e.value() == Some(b"".as_slice()) {
+                dropped.extend(pending.drain(..).map(|p| (p, *e)));
+            } else {
+                pending.push(e);
+            }
+        }
+    }
+    if !dropped.is_empty() {
+        out += "cleared by an empty helper value:\n";
+        for (e, by) in dropped {
+            out += &format!(
+                "  {} ({}){}\n     cleared by {}\n",
+                String::from_utf8_lossy(e.value().unwrap()),
+                at(e),
+                if partial(e) { " (partial URL)" } else { "" },
+                at(by)
+            );
+        }
+    }
+    let r = &s.request;
+    match &r.username {
+        Some(u) => {
+            let from = s
+                .applied
+                .iter()
+                .rev()
+                .find(|(e, _)| e.name() == b"username" && !r.username_from_url);
+            out += &format!("username: {}", String::from_utf8_lossy(u));
+            match from {
+                Some((e, _)) => out += &format!(" ({})\n", at(e)),
+                None => out += " (from the URL)\n",
+            }
+        }
+        None => out += "username: none\n",
+    }
+    if r.protocol
+        .as_deref()
+        .is_some_and(|p| p == b"http" || p == b"https")
+    {
+        let full = Request::from_url(url).ok().and_then(|f| f.path);
+        match (&r.path, full) {
+            (Some(p), _) => {
+                out += &format!("path: sent ('{}')\n", String::from_utf8_lossy(p));
+            }
+            (None, Some(p)) => {
+                out += &format!(
+                    "path: not sent ('{}' only selects entries; credential.useHttpPath \
+                     sends it)\n",
+                    String::from_utf8_lossy(&p)
+                );
+            }
+            (None, None) => {}
+        }
+    }
+    let (what, desc) = s.prompt();
+    out += &format!(
+        "if no helper answers, git asks: {what} for '{}'\n",
+        String::from_utf8_lossy(&desc)
+    );
+    if r.protocol
+        .as_deref()
+        .is_some_and(|p| p == b"http" || p == b"https")
+    {
+        // cargo's own lookup (git2-rs), unless net.git-fetch-with-cli.
+        let user = Request::from_url(url)
+            .ok()
+            .and_then(|f| f.username)
+            .filter(|u| !u.is_empty());
+        let g = gitconfig::credential::git2_settings(&cfg, url.as_bytes(), user.as_deref());
+        let same = g.helpers.len() == s.helpers.len()
+            && g.helpers
+                .iter()
+                .zip(&s.helpers)
+                .all(|(a, b)| a.value() == b.value());
+        if !same {
+            out += if g.helpers.is_empty() {
+                "cargo (git2-rs) runs no helper here, unless net.git-fetch-with-cli = true\n"
+            } else {
+                "cargo (git2-rs) runs other helpers, unless net.git-fetch-with-cli = true:\n"
+            };
+            for (n, e) in g.helpers.iter().enumerate() {
+                let cmd = helper_command(e.value().unwrap(), "get");
+                out += &format!(
+                    "  {}. {}\n     ({})\n",
+                    n + 1,
+                    String::from_utf8_lossy(&cmd),
+                    at(e)
+                );
+            }
+            out += "  (it reads only credential.<URL as written>.helper, \
+                    credential.<scheme>://<host>.helper and credential.helper, one value each)\n";
+        }
+    }
+    if !s.missed.is_empty() {
+        out += "entries for this host that do not apply:\n";
+        for (e, why) in &s.missed {
+            let why = match why {
+                Miss::Scheme => "another scheme",
+                Miss::Port => "another port",
+                Miss::HostCase => "a partial URL, compared case-sensitively",
+                Miss::User => "another user name",
+                Miss::UserNotInUrl => {
+                    "names a user the URL lacks; credential.username does not count here"
+                }
+                Miss::Path => "the path does not cover this URL's",
+            };
+            out += &format!("  {} ({why})\n", at(e));
+        }
+    }
+    print!("{out}");
     ExitCode::SUCCESS
 }
 
@@ -673,6 +901,10 @@ fn main() -> ExitCode {
             ExitCode::from(status)
         }
         "doctor" => doctor(args, dialect),
+        "credential" => match args.split_first() {
+            Some((url, files)) => credential(url, files, dialect),
+            None => die(USAGE, 129),
+        },
         _ => die(USAGE, 129),
     }
 }
@@ -704,6 +936,13 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             None => summary.to_string(),
         },
         lint::Hazard::BadValue => {
+            let dies = at_line().find(|e| e.value().is_none()).and_then(|e| {
+                let key = String::from_utf8_lossy(e.key()).into_owned();
+                Some((lint::valueless_dies(e.key())?, key))
+            });
+            if let Some((d, key)) = dies {
+                return valueless_dies_text(d, &key);
+            }
             let refspec = at_line().find(|e| {
                 matches!(e.section(), b"remote")
                     && e.subsection().is_some()
@@ -808,26 +1047,138 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::BadAlias => {
+            let alias = |n: &[u8]| {
+                cfg.into_iter()
+                    .flat_map(|c| c.entries())
+                    .rev()
+                    .find(|x| {
+                        x.section() == b"alias"
+                            && x.subsection().is_none()
+                            && x.name().eq_ignore_ascii_case(n)
+                    })
+                    .and_then(|x| x.value())
+            };
+            let found = at_line()
+                .find(|e| e.section() == b"alias")
+                .and_then(|e| Some((e, lint::alias_run(alias, e.name(), false)?)));
+            match found {
+                Some((e, r)) => {
+                    let name = String::from_utf8_lossy(e.name());
+                    let failing = String::from_utf8_lossy(&r.alias);
+                    let via = if r.alias == e.name() {
+                        String::new()
+                    } else {
+                        format!(" (through alias '{failing}')")
+                    };
+                    match &r.failure {
+                        lint::AliasFailure::Query(o) => format!(
+                            "'git {name}' prints what {} asks for and exits: the rest never runs",
+                            String::from_utf8_lossy(o)
+                        ),
+                        lint::AliasFailure::ChangesEnvironment(o) => format!(
+                            "'git {name}' stops{via}: {} changes git's environment, which an \
+                             alias may not do; write alias.{failing} as '!git {}'",
+                            String::from_utf8_lossy(o),
+                            String::from_utf8_lossy(alias(&r.alias).unwrap_or_default())
+                        ),
+                        _ => format!(
+                            "'git {name}' stops{via}: {} (exit {})",
+                            r.message(e.name()).trim_end_matches(':'),
+                            r.exit_code()
+                        ),
+                    }
+                }
+                None => summary.to_string(),
+            }
+        }
+        lint::Hazard::CredentialGlob => {
+            match at_line()
+                .find_map(|e| e.subsection())
+                .filter(|s| !s.windows(3).any(|w| w == b"://"))
+            {
+                Some(sub) => format!(
+                    "{summary}; write [credential \"https://{}\"] (one '*' per host name \
+                     component, any path)",
+                    String::from_utf8_lossy(sub)
+                ),
+                None => summary.to_string(),
+            }
+        }
+        lint::Hazard::LiteralProgram => {
+            let found = at_line().find_map(|e| {
+                let v = e.value()?;
+                Some((
+                    lint::command_key(e.key())?,
+                    v,
+                    lint::literal_program(e.key(), v)?,
+                ))
+            });
+            match found {
+                Some((k, v, lint::Literal::Arguments(p))) => format!(
+                    "git runs '{}' as one program, without a shell, so {}: set {} to '{}' \
+                     alone, or to a script that adds the arguments",
+                    String::from_utf8_lossy(lint::program_value(k, v).unwrap_or(v)),
+                    k.effect,
+                    k.name,
+                    String::from_utf8_lossy(p)
+                ),
+                Some((k, v, lint::Literal::Tilde(Some(since)))) => format!(
+                    "git before {since} runs '{}' as is, without expanding ~, so {}: write the \
+                     full path if an older git reads this file",
+                    String::from_utf8_lossy(v),
+                    k.effect
+                ),
+                Some((k, v, lint::Literal::Tilde(None))) => format!(
+                    "git runs '{}' as is, without expanding ~, so {}: write the full path",
+                    String::from_utf8_lossy(v),
+                    k.effect
+                ),
+                None => summary.to_string(),
+            }
+        }
         _ => summary.to_string(),
+    }
+}
+
+/// What `explain` says for a key git dies on with no value.
+fn valueless_dies_text(d: &lint::ValuelessDies, key: &str) -> String {
+    let both = d.git_2_43 == d.git_2_52 && d.every_2_43 == d.every_2_52;
+    let (release, cmds, every) = if !d.git_2_52.is_empty() || d.every_2_52 {
+        (
+            if both { "git" } else { "git 2.52.0" },
+            d.git_2_52,
+            d.every_2_52,
+        )
+    } else {
+        ("git 2.43", d.git_2_43, d.every_2_43)
+    };
+    format!(
+        "no '=': {release} dies in {} ({}); give it a value or remove the line",
+        command_list(cmds, every),
+        d.message.replace("{key}", key)
+    )
+}
+
+/// "git status, git fetch and 3 more", "every command".
+fn command_list(cmds: &[&str], every: bool) -> String {
+    if every {
+        return "every command".into();
+    }
+    if cmds.iter().all(|c| c.ends_with(" in a bare repository")) {
+        return "every command in a bare repository git finds".into();
+    }
+    let shown: Vec<String> = cmds.iter().take(4).map(|c| format!("git {c}")).collect();
+    match cmds.len() {
+        n if n > 4 => format!("{} and {} more", shown.join(", "), n - 4),
+        _ => shown.join(", "),
     }
 }
 
 /// What `explain` says for [`lint::Hazard::ValuelessCrash`]: where git
 /// 2.52.0 and 2.43 crash, and what 2.52.0 does when only 2.43 crashes.
 fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
-    let list = |cmds: &[&str], every: bool| -> String {
-        if every {
-            return "every command".into();
-        }
-        if cmds.iter().all(|c| c.ends_with(" in a bare repository")) {
-            return "every command in a bare repository git finds".into();
-        }
-        let shown: Vec<String> = cmds.iter().take(4).map(|c| format!("git {c}")).collect();
-        match cmds.len() {
-            n if n > 4 => format!("{} and {} more", shown.join(", "), n - 4),
-            _ => shown.join(", "),
-        }
-    };
+    let list = command_list;
     let new = !c.git_2_52.is_empty() || c.every_2_52;
     let old = !c.git_2_43.is_empty() || c.every_2_43;
     let mut text = String::from("no '=': ");
@@ -928,6 +1279,37 @@ fn command_found(program: &[u8], env: &mut gitconfig::include::StdEnv) -> bool {
     dirs.iter()
         .flat_map(|d| [d.join(name), d.join(format!("{name}.exe"))])
         .any(|p| is_program(&p))
+}
+
+/// What git prints when the program a `credential.helper` value runs is
+/// not installed (it then goes on with the next helper), or `None` when
+/// it is installed or cannot be checked (a complex shell command, a
+/// relative path).
+fn helper_missing(helper: &[u8], env: &mut gitconfig::include::StdEnv) -> Option<String> {
+    if let Some(shell) = helper.strip_prefix(b"!") {
+        let (program, _) = lint::command_program(shell.trim_ascii_start())?;
+        return (!command_found(program, env)).then(|| {
+            let p = String::from_utf8_lossy(program);
+            format!("the shell says '{p}: not found'")
+        });
+    }
+    if helper.first() == Some(&b'/') {
+        let (program, _) = lint::command_program(helper)?;
+        return (!command_found(program, env)).then(|| {
+            format!(
+                "the shell says '{}: not found'",
+                String::from_utf8_lossy(program)
+            )
+        });
+    }
+    let name = helper.split(|c| c.is_ascii_whitespace()).next()?;
+    let mut cmd = b"credential-".to_vec();
+    cmd.extend_from_slice(name);
+    if lint::builtin_command(&cmd).is_some() || git_program(&cmd).is_some() {
+        return None;
+    }
+    let cmd = String::from_utf8_lossy(&cmd);
+    Some(format!("git says \"git: '{cmd}' is not a git command\""))
 }
 
 fn is_program(p: &std::path::Path) -> bool {
@@ -1114,6 +1496,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
     {
         let mut last: Vec<(&'static lint::CommandKey, include::Located<'_>)> = Vec::new();
         let mut required: Vec<(Vec<u8>, bool)> = Vec::new();
+        let mut signing_key = false;
         for loc in loaded.entries() {
             let key = loc.entry.key();
             if let (b"filter", Some(driver), b"required") = (
@@ -1125,13 +1508,24 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 required.retain(|(d, _)| d != driver);
                 required.push((driver.to_vec(), on));
             }
+            if key == b"user.signingkey" {
+                signing_key = loc.entry.value().is_some_and(|v| !v.is_empty());
+            }
             let Some(k) = lint::command_key(key) else {
                 continue;
             };
-            last.retain(|(_, l)| l.entry.key() != key);
+            // git takes the first core.gitProxy that matches the host, and
+            // each may name another host: every one counts.
+            if k.name != "core.gitProxy" {
+                last.retain(|(_, l)| l.entry.key() != key);
+            }
             last.push((k, loc));
         }
         for (k, loc) in last {
+            // git runs gpg.ssh.defaultKeyCommand only without a signing key.
+            if k.name == "gpg.ssh.defaultKeyCommand" && signing_key {
+                continue;
+            }
             if k.env.is_some_and(|v| std::env::var_os(v).is_some()) {
                 continue;
             }
@@ -1152,20 +1546,66 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             {
                 continue;
             }
-            let Some((program, shell)) = lint::command_program(value) else {
+            // A value git does not run as written is LiteralProgram's.
+            if lint::literal_program(loc.entry.key(), value).is_some() {
                 continue;
+            }
+            let words;
+            let (program, shell) = match k.launch {
+                lint::Launch::Shell => match lint::command_program(value) {
+                    Some(p) => p,
+                    None => continue,
+                },
+                lint::Launch::Program { .. } => match lint::program_value(k, value) {
+                    Some(p) => (p, false),
+                    None => continue,
+                },
+                lint::Launch::Words => {
+                    words = lint::split_cmdline(value).unwrap_or_default();
+                    match words.first().filter(|w| !w.is_empty()) {
+                        Some(w) => (&w[..], false),
+                        None => continue,
+                    }
+                }
             };
             if command_found(program, &mut env) {
                 continue;
             }
             let effect = if shell { k.shell_effect } else { k.effect };
-            let key = String::from_utf8_lossy(loc.entry.key()).into_owned();
+            // The key as git's documentation spells it, where it has no `*`.
+            let key = match k.name.contains('*') {
+                true => String::from_utf8_lossy(loc.entry.key()).into_owned(),
+                false => k.name.to_string(),
+            };
             path_notes.push((
                 loc.path.to_vec(),
                 loc.entry.span().start,
                 format!(
                     "MissingCommand: {key} runs {}, which is not installed (not on PATH): {effect}",
                     String::from_utf8_lossy(program)
+                ),
+            ));
+        }
+    }
+    // Credential helpers that are not installed: git says so each time it
+    // asks one for a password (and on store and erase), then goes on.
+    for loc in loaded.entries() {
+        let e = loc.entry;
+        let Some(helper) = e.value().filter(|v| !v.is_empty()) else {
+            continue;
+        };
+        if e.section() != b"credential" || e.name() != b"helper" {
+            continue;
+        }
+        if let Some(why) = helper_missing(helper, &mut env) {
+            path_notes.push((
+                loc.path.to_vec(),
+                e.span().start,
+                format!(
+                    "MissingHelper: {} runs '{}', which is not installed: each time git asks it \
+                     for a password {why}, and goes on with the next helper",
+                    String::from_utf8_lossy(e.key()),
+                    String::from_utf8_lossy(&gitconfig::credential::helper_command(helper, "get"))
                 ),
             ));
         }

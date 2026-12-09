@@ -21,6 +21,9 @@
 //! - [`Config::get_urlmatch`] answers `http.<url>.*` lookups like
 //!   `git config --get-urlmatch`, with [`urlmatch::Url`] as git's URL
 //!   normalization.
+//! - [`remote::remote`] gives a remote's fetch and push URLs with
+//!   `insteadOf` rewriting, and [`credential::settings`] the credential
+//!   helpers git runs for a URL, in order, as git computes them.
 //!
 //! ```
 //! let text = b"[core]\n\tbare = false\n\teditor = \"vim -f\" ; quoted\n\
@@ -53,6 +56,7 @@ extern crate alloc;
 extern crate std;
 
 pub mod color;
+pub mod credential;
 pub mod edit;
 pub mod include;
 mod key;

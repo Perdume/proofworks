@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/patchguard"
 publish = false
+keywords = ["diff", "patch", "unified-diff", "apply", "no_std"]
+categories = ["text-processing", "development-tools", "no-std"]
 
 [dependencies]
 

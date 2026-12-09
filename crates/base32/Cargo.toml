@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/base32"
 publish = false
 keywords = ["base32", "rfc4648", "codec", "totp", "no_std"]
 categories = ["encoding", "no-std"]

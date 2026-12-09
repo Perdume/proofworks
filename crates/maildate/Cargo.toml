@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/maildate"
 publish = false
 keywords = ["rfc5322", "email", "date", "mime", "no_std"]
 categories = ["email", "date-and-time", "parser-implementations", "no-std"]

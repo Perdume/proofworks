@@ -21,7 +21,7 @@
 | 7 | mimeguard | WHATWG 일치 Content-Type 파서 (charset/XSS) | WPT mime-types | 구현됨 (crates/mimeguard) |
 | 8 | dataurlguard | WHATWG 일치 data: URL 파서 (CSP/XSS) | WPT data-urls | 구현됨 (crates/dataurlguard) |
 | 9 | ipresolve | OS connect()(glibc·musl) 일치 IP/호스트 해석기 + SSRF 판정 | 실제 glibc 2.39·musl 64/32비트 (FFI 오라클) | **구현됨 (crates/ipresolve, PR #49, 라이브 차분 7,500만 × 3 libc 0 불일치, make verify 통과)** |
-| 10 | idnaguard | UTS-46(브라우저) 일치 IDNA 처리기 (호모글리프) | Unicode IdnaTestV2 | 요청됨 |
+| 10 | idnaguard | UTS-46(브라우저) 일치 IDNA 처리기 (호모글리프) | Unicode IdnaTestV2 | 구현됨 (crates/idnaguard, IdnaTestV2 전 줄 통과, make verify 통과) |
 | 11 | tomlguard | TOML 1.0/1.1 버전 핀 스펙 정확 파서 + 최소 버전 판정·1.1→1.0 다운그레이드·이식성 린터 | toml-test 공식 러너(1.0·1.1) + 13개 파서 기록 | 구현됨 (crates/tomlguard, toml-test 1.0·1.1 0 실패, FINDINGS 7건) |
 | 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 8개 리더 불일치 린터·이식성 검사·정규 포매터 | 실제 리더 8종(CPython csv·pandas·Go·Rust csv·papaparse·csv-parse·Ruby·PHP) 320,062건 기록 | **구현됨 (crates/csvguard, 모델 8종 0 불일치, 이식 문서 24만 건 실제 리더 0 불일치, FINDINGS 17건+, make verify 통과)** |
 | 13 | b64strict | RFC 4648 정규형 전용 base64 코덱(전단사 전수 검증) + 실제 디코더 25종 모델·lint·가변성 측정 | CPython·Go·Node·JDK·Ruby·PHP·Perl 실제 런타임 61만 문자열 기록 | **구현됨 (crates/b64strict, PR #42, FINDINGS 10건, make verify 통과)** |
@@ -104,9 +104,9 @@
 ## 구현 현황 요약 (2026-12-09)
 
 - **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref·ecfg·verdiff·codeowners·semverreq·purl·spdx(+satisfies)·uritemplate·sfield·cbor·jsonpatch**(이 스레드).
-- **진행중(-core 브랜치)**: b64strict.
 - **multiguard**(15차): 구현됨 (crates/multiguard). 48개 규칙, 11개 실제 파서 차분에서 타깃별 위반 0. formidable 결함 3건(동명 파일 순서 뒤섞임, boundary 키워드로 파서 오선택) 등 FINDINGS 18건, 가용성 문제 1건은 메인테이너 통지 전까지 공개 보류.
-- **요청됨(스레드 대기)**: idnaguard, cookieguard.
+- **idnaguard**(10차)·**b64strict**(13차): 구현 완료 (crates/, main 병합).
+- **남은 빈틈과 후속 작업**: [GAPS.md](GAPS.md) (2026-12-09 감사).
 - **csvguard**(12차): 구현 완료 (claude/csvguard-core). 8개 CSV 리더 실행 모델 + 이식성 프로필 19규칙 + lint/fmt CLI.
 - qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
 
@@ -172,3 +172,23 @@
 | 크레이트 | 레이어 | 오라클 / 핵심 |
 |---|---|---|
 | codeowners | CODEOWNERS 소유권 해석 | github.com/hmarr/codeowners(Go, GitHub) · codeowners-utils(npm `ignore`, gitignore). GitHub 매처 = hmarr 충실 포팅, gitignore 매처 = `ignore` 조상-디렉터리 드라이버 역설계. `Hazard`로 GithubUnowned/GitignoreUnowned/DifferentOwner 분류. no_std·wasm. 양 오라클 5352 케이스(307 방언-불일치) 0 불일치 |
+
+## 통합 제품 레이어 (51차~): proofkit
+
+51차부터는 작은 크레이트를 더 늘리지 않고, 지금까지의 엔진을 한 제품으로 묶는다. GAPS.md §G8의 `httpguard` 통합도 별도 크레이트가 아니라 proofkit의 모듈로 흡수한다.
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| 1 | `crates/proofkit`: 단일 바이너리 CLI. `check` 10종(url·base64·hex·int·float·percent·json·query·image·version), `canon` 5종, 코덱 13종, 체크섬 10종, 셸 단어 분리·인용, `explain`·`list`, `--json`·`--lines`·`--fail-on`, 종료 코드 0/1/2 | 완료 |
+| 1.5 | httpguard 흡수: `check` 5종 추가(ip·domain·cookie·content-type·data-url), 합계 15종. ip에는 URL 파서 행을 더해 `127.0.0.1.`·`①②⑦.0.0.1`·`%31%32%37.0.0.1`처럼 URL 파서만 주소로 읽는 호스트를 잡는다 | 완료 |
+| 2 | `scan`: 저장소 파일(Dockerfile·.env·TOML·CSV·git 설정·Terraform) 검사, 줄 번호가 붙은 결과. 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 예정 |
+| 3 | `mcp`: 같은 검사를 MCP 서버로 제공 | 예정 |
+| 4 | 브라우저 플레이그라운드(같은 라이브러리의 wasm 빌드) | 예정 |
+
+게이트(`make verify.proofkit`, 1.5단계 기준 약 20초): 생성 입력 64,038건에서 판정이 엔진 판정과 일치(15종 중 12종), 적대적 입력 79,289건에서 패닉 없음·출력 안전·JSON 유효, 정규형 4,793건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 21개 바이트 단위 재현, ip의 URL 파서 행은 Node.js 22 기록 4,000건(`crates/proofkit/tests/data/whatwg-host.tsv`, 생성기 `research/proofkit/whatwg-host.mjs`)과 대조. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다(엔진 25개). 1단계 수치는 40,643건·55,894건·3,684건·예시 18개였다.
+
+proofkit은 엔진을 `version = "=0.1.0"`으로 정확히 고정한다. README 예시와 판정 대조가 엔진 출력과 바이트 단위로 묶여 있고, `make publish-check`의 dry run이 crates.io에 이미 있는 같은 이름의 다른 크레이트(예: `shlex` 0.1.1)로 해석되는 것을 막기 위해서다. 엔진의 `version`을 올리면 `crates/proofkit/Cargo.toml`의 해당 줄도 같이 올려야 워크스페이스가 풀린다.
+
+Node 대조에서 드러난 표준 판본 차이(urlguard README에 이미 적혀 있던 것 하나, 새로 본 것 하나): ASCII 도메인의 잘못된 `xn--` 라벨은 2026년 URL 표준에서 소문자화만 하고 통과시키지만 Node 22는 거부한다(72건). 비ASCII 도메인에서 ASCII로만 풀리는 `xn--` 라벨은 UTS #46 현행 규칙으로는 오류인데 Node 22는 받아들인다(1건). 두 경우 모두 ip 검사의 해당 행에 문구로 표시하고, 주소 판정에는 영향이 없다.
+
+묶는 과정에서 드러난 엔진 쪽 빈틈 세 가지는 PR #113에서 고쳐졌다: verdiff의 Go 판정이 `v1.2.3`과 `1.2.3`을 같은 태그로 보고(proofkit 어댑터의 보정 코드는 삭제), `1.2.3-post.1`·`-rev1`·`-r1`처럼 SemVer는 프리릴리스로, PEP 440은 post 릴리스로 읽는 표기를 모두 잡으며, spdx에는 표기용 중위 정규형 `spdx::infix`가 생겼다.
