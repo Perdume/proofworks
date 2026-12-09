@@ -196,7 +196,12 @@ pub fn kebab(name: &str) -> String {
 /// One finding as a JSON object, `{"rule", "severity", "message"}`. Severity
 /// is `low`, `medium` or `high`; the rule id is `<tool>/<kebab-name>`.
 pub fn finding_json(rule: &str, severity: &str, message: &str) -> String {
-    format!("{{\"rule\":{},\"severity\":{},\"message\":{}}}", json_str(rule), json_str(severity), json_str(message))
+    format!(
+        "{{\"rule\":{},\"severity\":{},\"message\":{}}}",
+        json_str(rule),
+        json_str(severity),
+        json_str(message)
+    )
 }
 
 /// One `--json` line for one input: `{"input", "ok", "findings": [...]}`

@@ -289,6 +289,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
 | [photosort](crates/photosort) | **사진 정리**: 휴대폰·카메라·카톡·캡처에서 모인 사진과 동영상을 찍은 시각(EXIF·HEIC·아이폰 MOV·MP4·파일 이름·수정 시각, 근거 표시)으로 `2026-03-02_143015.jpg`처럼 이름 짓고 연/월 폴더로 나누고, 똑같은 파일(SHA-256)과 비슷한 사진(돌려도 찾는 dHash)을 골라 남길 것을 고른 뒤 정리된 사본을 ZIP으로(크롬은 폴더에 바로) 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/photosort/dist/photosort.html)) + CLI. 원본은 건드리지 않음, Pillow·ffprobe로 검증 |
 | [maskcheck](crates/maskcheck) | **가린 사진·PDF가 정말 가려졌나** 판정 엔진: 사진 상자가 불투명인지(JPEG 잡음 문턱 1.3), 아니면 반투명·모자이크(블록 크기)·흐림인지, 손대지 않은 상자 찾기, 가리기 전 EXIF 썸네일 대조. PDF 칠하기 기록에서 덮개 밑 글자·반투명 덮개·그림 위 덮개(픽셀 남음)·가린 스캔 위 OCR 글자층·적용 안 한 Redact, 증분 저장 이전 판(difflib와 같은 단계). 숨은 글자는 돌려주지 않고 자리와 개수만. P32·P33 고정 파일 17/17, 카드 100장 불투명 판정 1,100/1,100. `no_std`·wasm |
+| [tplfill](crates/tplfill) | **명단으로 양식 채우기** 엔진: 워드(.docx)·한글(.hwpx) 양식의 `{{이름}}`·`{{금액:쉼표}}`를 맞춤법 표시·책갈피·서식 차이·하이퍼링크·변경 추적으로 여러 조각에 걸쳐 있어도 찾아 첫 조각의 서식 그대로 채우고, 워드 MERGEFIELD·내용 컨트롤, 한글 누름틀, 대체 글자로 지목한 사진도 채움. 사람마다 한 파일과 인쇄용 합본(사람마다 새 쪽, 쪽 번호 1부터), 한글 미리보기 글 다시 쓰기. 양식 19종 × 300명에서 조각별 바꾸기는 34%, tplfill은 전부; LibreOffice PDF 4,800쪽 = 사람 수 × 양식 쪽 수. wasm32에서 .docx 300개를 압축까지 0.25초 |
 
 #### 보내기 전 30초 점검
 
