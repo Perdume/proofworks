@@ -32,14 +32,17 @@ def _batch(name, paths, chunk=2000):
         env = {**os.environ, **ENV.get(name, {})}
         r = subprocess.run(CMDS[name], input='\n'.join(part) + '\n', capture_output=True, text=True,
                            encoding='utf-8', errors='surrogateescape', env=env)
-        lines = r.stdout.splitlines()
+        # one JSON object per '\n'-terminated line; str.splitlines would also
+        # split inside strings at U+0085 and U+2028, which JSON.stringify
+        # (node-tar oracles) leaves unescaped
+        lines = r.stdout.split('\n')[:-1]
         if len(lines) != len(part):
             # the oracle process itself crashed: retry one by one to isolate
             lines = []
             for p in part:
                 rr = subprocess.run(CMDS[name], input=p + '\n', capture_output=True, text=True,
                                     encoding='utf-8', errors='surrogateescape', env=env)
-                ls = rr.stdout.splitlines()
+                ls = rr.stdout.split('\n')[:-1]
                 lines.append(ls[0] if ls else json.dumps({'m': [], 'err': 'oracle crashed: ' + rr.stderr[-200:]}))
         out += [json.loads(l) for l in lines]
     return out

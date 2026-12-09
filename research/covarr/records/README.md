@@ -87,3 +87,50 @@ CA(34;4,14,2) = 8 cosets of a [14,2] code + 2 rows (best 108, 172, 256
 uncovered tuples for balanced codes with 2, 1, 0 zero columns, 1e9 work
 each) nor 35 = 32 + 3 or 36 = 32 + 4 at k = 14 (87 and 95 uncovered); the fold-over (17 cosets of the repetition code) gets closer to 34
 (6 uncovered) but not there. CAN(4,14,2) stays 34 or 35.
+
+## 5. Post-optimisation of published best arrays (`postopt_hunt.rs`)
+
+covarr's reducer (row deletion with annealing repair) started from the
+published best array itself, 6e7 moves each: CA(63;3,21,3), CA(69;3,26,3),
+CA(82;3,34,3) and CA(83;3,37,3) keep their size; so does CA(675;5,13,3)
+(the "aligned cphf" array, 3e7 moves). A sweep over the 57 open t = 3, 4,
+v = 2, 3 instances with arrays was started at 1.5e7 moves and stopped
+without a result after 40 minutes at low priority: these arrays have
+already been post-optimised by their authors, many with the same kind of
+tool.
+
+## 6. Column extension where the table jumps (`extend2.rs`)
+
+`extend2` is `extend_hunt` with incremental tabu deltas for the new column
+(fast enough for N in the thousands), extra rows built by coordinate ascent
+to cover as many missing (group, symbol) pairs as possible, then the
+reducer; it chains to k + 2, k + 3 while the result stays near the table.
+Targets: every published array whose next column costs the table at least
+2 rows (377 instances; the 160 with the largest jump per row, settled lower
+bounds left out). First results:
+
+| from | to k | new column leaves | extra rows | after reduction | best known |
+|---|---|---|---|---|---|
+| CA(477;5,12,3) | 13 | 4212 pairs | 242 | 684 (3e6 moves), 676 (4e7) | 675 |
+| CA(152;3,38,4) | 39 | 1664 | 51 | 187 (2e6), 188 (4e7) | 180 |
+| CA(128;6,15,2) | 16 | 7776 | 105 | 180 | 178 |
+| CA(1457;6,13,3) | 14 | 43308 | 1145 | 2588 | 2431 |
+| chain from 477 | 14, 15 | | | 845, 943 | 723, 842 |
+| chain from 1457 | 15 | | | 3084 | 2872 |
+
+The jumps are real: a new column costs about as many rows as the table
+already charges. CA(5,13,3) is the closest (676 against 675); two runs of
+2e8 moves are under way.
+
+## 7. Covering perfect hash families (`covarr::cphf`)
+
+A weighted tabu search over CPHF(n; k, q, t) (now a covarr stage and the
+`covarr cphf` command) does not reach the literature at the record
+frontier: CPHF(3; 56, 5, 3) of Sherwood, Martirosyan and Colbourn
+(CA(373;3,56,5)) stays at 19 uncovered 3-sets after 5e5 steps, and
+CPHF(3; 14, 3, 6) (it would give CA(2185;6,14,3) against 2431) at 24
+uncovered 6-sets. Its value is speed for many columns: CA(485;3,60,5),
+CA(157;3,100,3) and CA(127;3,20,4) (the best known size for that instance)
+in about a second, where greedy needs seconds for 695, and as a start it
+moved the benchmark (u3-20-4 172 -> 127, u4-10-3 170 -> 159, u4-15-3
+255 -> 237).

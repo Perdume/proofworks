@@ -84,6 +84,7 @@ jobs:
 | 종류 (`kind`) | 형식 | 판정 | 공식 출처 |
 |---|---|---|---|
 | GitHub 토큰 (`github`) | `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_` + 30자 + CRC-32 base62 6자 | 진짜형 / 예시·변조 | [GitHub 블로그: 새 토큰 형식](https://github.blog/engineering/behind-githubs-new-authentication-token-formats/) |
+| GitHub 앱 설치 토큰 (`github`) | `ghs_<앱 번호>_<JWT>` (수백 자, 2026년 새 형식) | 검증 불가 | [GitHub Changelog](https://github.blog/changelog/) |
 | GitHub 세분화 토큰 (`github-pat`) | `github_pat_` + 22자 `_` 59자 | 검증 불가 | [GitHub Docs: 토큰](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) |
 | npm 토큰 (`npm`) | `npm_` + 36자 (검증 숫자가 맞으면 진짜형) | 진짜형 / 검증 불가 | [npm Docs: 접근 토큰](https://docs.npmjs.com/about-access-tokens) |
 | PyPI 토큰 (`pypi`) | `pypi-AgEIcHlwaS5vcmc…` (pypi.org 매크로) | 검증 불가 | [PyPI: API 토큰](https://pypi.org/help/#apitoken) |

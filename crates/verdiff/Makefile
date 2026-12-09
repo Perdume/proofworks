@@ -8,8 +8,13 @@
 #               x/mod/semver on 1176 version strings (921 acceptance-divergent),
 #               pep440::parse() == packaging str(Version), and compare() ==
 #               node-semver on 112 pairs (research/round25)
-#             - robustness: 300k random strings never panic; accepts
-#               deterministic; SemVer precedence antisymmetric
+#             - specifiers (research/verdiff/specifiers): SpecifierSet parse,
+#               str(), prereleases, is_unsatisfiable and ranges on 4326 sets,
+#               contains() on 68343 pairs and filter() on 3609 lists x 3
+#               pre-release policies, PEP 440 ordering on 13600 pairs, all ==
+#               packaging 26.3; intersection == every specifier on 1.6M checks
+#             - robustness: 300k random strings and 200k random specifier
+#               sets never panic; accepts deterministic; orders antisymmetric
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh verdiff): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte

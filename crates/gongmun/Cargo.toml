@@ -1,0 +1,23 @@
+[package]
+name = "gongmun"
+version = "0.1.0"
+description = "공문서 표기 점검·자동 수정: dates (2026. 12. 9.), weekdays, 24-hour times, amounts with the Korean reading (금113,560원(금일십일만삼천오백육십원)), item symbols 1. 가. 1) 가) (1) (가) ① ㉮, the 끝 mark, 붙임, colons, commas, brackets, spelling and plain-word lists of the Korean public-document manual (행정업무운영 편람), with page references"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/gongmun"
+publish = false
+keywords = ["korean", "hangul", "lint", "document", "no_std"]
+categories = ["text-processing", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "gongmun"
+path = "src/main.rs"
+required-features = ["std"]
