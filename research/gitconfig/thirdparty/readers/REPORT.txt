@@ -1,4 +1,4 @@
-135844 distinct config files from gitconfig's corpus (git reads 80710); 3.4s
+135844 distinct config files from gitconfig's corpus (git reads 80710); 3.5s
 
 === libgit2 1.9.7: agrees with git on 111824 of 135844
 --- lint-silent divergences: 0

@@ -167,3 +167,101 @@ fn reader_scenarios() {
         assert_eq!(lint(doc).unwrap(), vec![], "{:?}", String::from_utf8_lossy(doc));
     }
 }
+
+const PORTABLE: &str = include_str!("data/readers-portable.txt");
+
+/// `write_portable` on every corpus file git reads: git reads the output
+/// back as the same entries (valueless ones as `true`) in both dialects, the
+/// output is a fixed point and has no reader finding, and the distinct
+/// outputs are exactly the ones the research run fed to the five libraries,
+/// which all read every one of them as git does.
+#[test]
+fn portable_writer() {
+    use gitconfig::write::{Portable, write_portable};
+    use gitconfig::{Dialect, parse_with};
+    let opts = Portable {
+        valueless_as_true: true,
+    };
+    // Findings about editing, URL semantics or generic INI readers, not
+    // about how the five libraries read values.
+    let harmless = [
+        Hazard::QuotedOrEscaped,
+        Hazard::SectionScanner,
+        Hazard::IgnoredUrlSection,
+        Hazard::ControlWhitespace,
+        Hazard::LoneCarriageReturn,
+        Hazard::PlaintextPassword,
+    ];
+    let mut seen = HashSet::new();
+    let mut stream = Vec::new();
+    let (mut read, mut written) = (0, 0);
+    let mut unportable = std::collections::BTreeMap::new();
+    for doc in corpus() {
+        let Ok(cfg) = parse_with(&doc, Dialect::Git245) else {
+            continue;
+        };
+        read += 1;
+        let out = match write_portable(cfg.entries(), opts) {
+            Ok(out) => out,
+            Err(e) => {
+                *unportable.entry(format!("{:?}", e.reason)).or_insert(0) += 1;
+                continue;
+            }
+        };
+        written += 1;
+        let want: Vec<(Vec<u8>, Vec<u8>)> = cfg
+            .entries()
+            .iter()
+            .map(|e| (e.key().to_vec(), e.value().unwrap_or(b"true").to_vec()))
+            .collect();
+        for d in [Dialect::Git244, Dialect::Git245] {
+            let back = parse_with(&out, d).expect("portable output parses");
+            let got: Vec<(Vec<u8>, Vec<u8>)> = back
+                .entries()
+                .iter()
+                .map(|e| (e.key().to_vec(), e.value().expect("no valueless").to_vec()))
+                .collect();
+            assert_eq!(got, want, "{:?}", String::from_utf8_lossy(&out));
+            assert_eq!(write_portable(back.entries(), opts).unwrap(), out);
+        }
+        for f in lint(&out).unwrap() {
+            assert!(
+                harmless.contains(&f.hazard),
+                "{:?}: {f:?}",
+                String::from_utf8_lossy(&out)
+            );
+        }
+        if seen.insert(out.clone()) {
+            stream.extend_from_slice(&(out.len() as u32).to_le_bytes());
+            stream.extend_from_slice(&out);
+        }
+    }
+    let mut digest: u64 = common::FNV0;
+    for &c in &stream {
+        digest = (digest ^ u64::from(c)).wrapping_mul(0x100_0000_01b3);
+    }
+    let mut lines = PORTABLE.lines().filter(|l| !l.starts_with('#'));
+    assert_eq!(
+        lines.next().unwrap(),
+        format!("outputs {} {digest:016x}", seen.len()),
+        "write_portable output changed: re-run research/gitconfig/thirdparty/readers/run.sh"
+    );
+    let mut readers = Vec::new();
+    for l in lines {
+        let rest = l.strip_prefix("agree ").unwrap();
+        let (n, name) = rest.split_once(' ').unwrap();
+        assert_eq!(
+            n.parse::<usize>().unwrap(),
+            seen.len(),
+            "{name} misreads some output"
+        );
+        readers.push(name);
+    }
+    assert_eq!(readers.len(), 5);
+    println!(
+        "portable writer: {written} of {read} corpus files git reads written portably; \
+         the {} distinct outputs read alike by git and {} (recorded); unportable: {unportable:?}",
+        seen.len(),
+        readers.join(", ")
+    );
+}
