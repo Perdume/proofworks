@@ -44,8 +44,12 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 [skills/](skills/README.md)는 AI 에이전트가 cron, git, npm 같은 도구의 동작을 추측하지 않고 이 저장소의
 검증된 엔진을 실행해서 답하게 하는 skill 모음이다. skill 안의 `console` 예시는 `make skills`가 실제
-바이너리로 실행해 출력까지 대조한다. 첫 skill은 [cron-schedules](skills/cron-schedules/SKILL.md)
-(GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의 방언 차이와 DST를 `cronspec`으로 확인).
+바이너리로 실행해 출력까지 대조한다.
+
+- [cron-schedules](skills/cron-schedules/SKILL.md): GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의
+  방언 차이와 DST를 `cronspec`으로 확인
+- [gitignore-doctor](skills/gitignore-doctor/SKILL.md): 파일이 왜 무시되는지(안 되는지)를 결정한 파일·줄과 함께,
+  이미 추적 중인 파일, git이 적용하지 않는 `!` 규칙, `.gitignore` 수정 전 영향 미리보기를 `ignorespec`으로 확인
 
 ```sh
 claude plugin marketplace add Perdume/proofworks

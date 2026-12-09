@@ -15,7 +15,9 @@
     "kubernetes",
     "github-actions",
     "quartz",
-    "eventbridge"
+    "eventbridge",
+    "git",
+    "gitignore"
   ],
   "skills": "./"
 }
