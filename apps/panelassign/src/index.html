@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위원·시간 배정</title>
+<meta name="claude:search" content="면접·심사 위원 배정과 면접·학부모 상담 시간 배정 도구. 지원자(작품·논문) 명단과 위원 명단(소속, 분야, 정원)을 넣으면 지원자마다 위원 몇 명씩을 같은 소속·신고한 관계 제척, 위원별 정원과 고른 부담, 전문 분야 맞춤을 지켜 배정하고, 못 채운 자리가 있으면 그 지원자와 이유를 보여 준다. 면접·상담 시간은 1~3지망이나 구글 설문지 체크박스(가능한 시간 모두)로 받아 시간마다 정원에 맞춰 배정하고 개인별 안내 문구를 만든다. 최적 증명서, 엑셀·한글 명단 받기. 명단은 컴퓨터 밖으로 나가지 않는다.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>위원·시간 배정</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>명단이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band">
+  <div class="seg big-seg" role="tablist" aria-label="할 일">
+    <button type="button" role="tab" aria-selected="true" id="tab-panel" data-mode="panel">면접·심사 위원 배정</button>
+    <button type="button" role="tab" aria-selected="false" id="tab-slots" data-mode="slots">면접·상담 시간 배정</button>
+  </div>
+
+  <!-- ===================== 위원 배정 ===================== -->
+  <div id="mode-panel" role="tabpanel" aria-labelledby="tab-panel">
+    <p class="lead">지원자(작품·논문)마다 위원을 몇 명씩 붙여요. 같은 소속·신고한 관계는 빼고, 위원마다 맡는 수를 고르게, 전문 분야가 맞게 배정해요.
+      <button type="button" class="link" id="p-sample">예시 자료로 해 보기</button></p>
+
+    <section class="step">
+      <h2><span class="num">1</span>지원자 명단</h2>
+      <label class="drop" data-slot="applicants">
+        <input type="file" id="a-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <span class="big">지원자 명단 파일을 여기에 놓으세요</span>
+        <span class="small">엑셀(.xlsx), CSV · 열: 번호(수험번호), 소속, 분야</span>
+      </label>
+      <p class="alt"><button type="button" class="link" data-paste="applicants">붙여넣기</button></p>
+      <p class="status" id="a-status" role="status"></p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">2</span>위원 명단</h2>
+      <label class="drop" data-slot="reviewers">
+        <input type="file" id="r-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <span class="big">위원 명단 파일을 여기에 놓으세요</span>
+        <span class="small">열: 이름, 소속, 분야1~3, 정원(빈칸이면 고르게 자동)</span>
+      </label>
+      <p class="alt"><button type="button" class="link" data-paste="reviewers">붙여넣기</button></p>
+      <p class="status" id="r-status" role="status"></p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">3</span>제척 목록·이웃 분야 <span class="opt">(선택)</span></h2>
+      <div class="pair">
+        <div>
+          <label class="drop small-drop" data-slot="conflicts">
+            <input type="file" id="c-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            <span class="mid">제척 목록</span>
+            <span class="small">지원자 번호 + 위원 이름 (신고한 관계, 직접 넣는 쌍)</span>
+          </label>
+          <p class="alt"><button type="button" class="link" data-paste="conflicts">붙여넣기</button> <button type="button" class="link quiet" data-clear="conflicts" hidden>지우기</button></p>
+          <p class="status" id="c-status" role="status"></p>
+        </div>
+        <div>
+          <label class="drop small-drop" data-slot="neighbors">
+            <input type="file" id="n-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            <span class="mid">이웃 분야</span>
+            <span class="small">한 줄에 분야와 그 이웃 분야 (예: 물리, 화학)</span>
+          </label>
+          <p class="alt"><button type="button" class="link" data-paste="neighbors">붙여넣기</button> <button type="button" class="link quiet" data-clear="neighbors" hidden>지우기</button></p>
+          <p class="status" id="n-status" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">4</span>규칙</h2>
+      <div class="rules">
+        <label>지원자마다 위원 <input type="number" id="p-per" min="1" max="20" value="3"> 명</label>
+        <label class="check"><input type="checkbox" id="p-same" checked> 같은 소속 위원은 빼기(제척)</label>
+        <label>우선순위 <select id="p-policy">
+          <option value="fit-first" selected>분야 안 맞는 배정 최소 → 점수 합 최대</option>
+          <option value="score">점수 합 최대</option>
+        </select></label>
+        <label>제목 <input type="text" id="p-title" value="위원 배정 결과" maxlength="80"></label>
+      </div>
+      <p class="hint-p">분야 점수: 위원의 1분야와 같으면 3, 2·3분야와 같으면 2, 이웃 분야면 1, 아니면 0. 빈자리 없음 → 분야 안 맞는 배정 최소 → 점수 합 최대 → 위원 부담 고르게 순서로 가장 좋은 배정을 찾아요.</p>
+      <button type="button" class="primary" id="p-go" disabled>위원 배정하기</button>
+      <p class="status" id="p-status" role="status"></p>
+    </section>
+
+    <section class="step" id="p-result" hidden>
+      <h2><span class="num">5</span>결과</h2>
+      <div class="cards">
+        <div class="card" id="p-c-missing"><span class="k">못 채운 자리</span><span class="v" id="p-missing">0</span></div>
+        <div class="card" id="p-c-zero"><span class="k">분야 안 맞는 배정</span><span class="v" id="p-zero">0</span></div>
+        <div class="card" id="p-c-load"><span class="k">위원 부담</span><span class="v" id="p-load">0</span></div>
+      </div>
+      <p class="compare" id="p-compare"></p>
+      <div id="p-unfilled" class="unfilled" hidden></div>
+      <div class="viz">
+        <div>
+          <h3>분야 점수 분포</h3>
+          <div class="stack" id="p-dist" role="img"></div>
+          <ul class="legend" id="p-dist-legend"></ul>
+        </div>
+        <div>
+          <h3>위원별 부담</h3>
+          <div class="loads" id="p-loads"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="p-xlsx">엑셀로 받기 (.xlsx)</button>
+        <button type="button" class="secondary" id="p-hwpx">한글 명단 받기 (.hwpx)</button>
+        <button type="button" class="secondary" id="p-verify">이 배정이 최선인지 확인</button>
+      </div>
+      <p class="status" id="p-verify-status" role="status"></p>
+      <p class="internal">결과 파일은 <b>내부용</b>이에요. 제척 정보와 배정 근거가 들어 있으니 지원자에게 그대로 보내지 마세요.</p>
+      <h3>지원자별 위원</h3>
+      <input type="search" id="p-filter" placeholder="번호·소속·분야·위원 이름으로 찾기" aria-label="지원자별 위원 찾기">
+      <div class="scroll"><table class="list"><thead id="p-head"></thead><tbody id="p-rows"></tbody></table></div>
+      <details class="tech" id="p-tech"><summary>자세히</summary><div id="p-tech-body"></div></details>
+    </section>
+  </div>
+
+  <!-- ===================== 시간 배정 ===================== -->
+  <div id="mode-slots" role="tabpanel" aria-labelledby="tab-slots" hidden>
+    <p class="lead">면접 시간이나 학부모 상담 시간을 1~3지망(또는 가능한 시간 모두)으로 받아, 시간마다 정원에 맞춰 배정하고 개인별 안내 문구를 만들어요.
+      <button type="button" class="link" id="s-sample">예시 자료로 해 보기</button></p>
+
+    <section class="step">
+      <h2><span class="num">1</span>신청 표</h2>
+      <label class="drop" data-slot="requests">
+        <input type="file" id="q-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <span class="big">신청 표 파일을 여기에 놓으세요</span>
+        <span class="small">이름 + 1~3지망 열, 또는 구글 설문지 응답(가능한 시간을 모두 고른 체크박스) 그대로</span>
+      </label>
+      <p class="alt"><button type="button" class="link" data-paste="requests">붙여넣기</button></p>
+      <p class="status" id="q-status" role="status"></p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">2</span>시간 표 <span class="opt">(시간, 정원)</span></h2>
+      <label class="drop small-drop" data-slot="times">
+        <input type="file" id="t-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <span class="mid">시간 표 파일을 여기에 놓으세요</span>
+        <span class="small">설문지의 보기 목록을 한 줄에 하나씩 붙여 넣어도 돼요. 없으면 신청에 나온 시간을 씁니다</span>
+      </label>
+      <p class="alt"><button type="button" class="link" data-paste="times">붙여넣기</button> <button type="button" class="link quiet" data-clear="times" hidden>지우기</button></p>
+      <p class="status" id="t-status" role="status"></p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">3</span>규칙</h2>
+      <div class="rules">
+        <label>정원 빈칸이면 <input type="number" id="s-cap" min="1" max="1000" value="1"> 명</label>
+        <label>신청 형식 <select id="s-format">
+          <option value="auto" selected>자동으로 알아보기</option>
+          <option value="ranked">1~3지망 (지망 순서)</option>
+          <option value="checkbox">가능한 시간 모두 (순서 없음)</option>
+        </select></label>
+        <label>정책 <select id="s-policy">
+          <option value="min-unassigned" selected>미배정 최소 → 1지망 최대</option>
+          <option value="rank-maximal">1지망 최대 → 미배정 최소</option>
+        </select></label>
+        <label>제목 <input type="text" id="s-title" value="시간 배정 결과" maxlength="80"></label>
+      </div>
+      <label class="wide">안내 문구 <input type="text" id="s-notice" value="{이름} 학부모님, 상담 시간은 {시간}입니다." maxlength="500"></label>
+      <p class="hint-p">{이름}과 {시간} 자리에 각자의 이름과 배정 시간이 들어가요.
+        <button type="button" class="link" data-preset="{이름} 학부모님, 상담 시간은 {시간}입니다.">학부모 상담</button>
+        <button type="button" class="link" data-preset="{이름}님, 면접 시간은 {시간}입니다. 10분 전까지 대기실로 와 주세요.">면접</button></p>
+      <button type="button" class="primary" id="s-go" disabled>시간 배정하기</button>
+      <p class="status" id="s-status" role="status"></p>
+    </section>
+
+    <section class="step" id="s-result" hidden>
+      <h2><span class="num">4</span>결과</h2>
+      <div class="cards">
+        <div class="card" id="s-c-none"><span class="k">배정 못 받은 사람</span><span class="v" id="s-none">0</span></div>
+        <div class="card" id="s-c-first"><span class="k" id="s-first-k">1지망</span><span class="v" id="s-first">0</span></div>
+        <div class="card"><span class="k">배정한 사람</span><span class="v" id="s-done">0</span></div>
+      </div>
+      <p class="compare" id="s-compare"></p>
+      <div id="s-unassigned" class="unfilled" hidden></div>
+      <div class="actions">
+        <button type="button" class="primary" id="s-xlsx">엑셀로 받기 (.xlsx)</button>
+        <button type="button" class="secondary" id="s-copy">안내 문구 모두 복사</button>
+        <button type="button" class="secondary" id="s-verify">이 배정이 최선인지 확인</button>
+      </div>
+      <p class="status" id="s-verify-status" role="status"></p>
+      <div class="viz">
+        <div>
+          <h3>시간표</h3>
+          <div class="scroll"><table class="list"><thead><tr><th>시간</th><th>정원</th><th>이름</th></tr></thead><tbody id="s-times"></tbody></table></div>
+        </div>
+        <div>
+          <h3>개인별 안내 문구</h3>
+          <textarea id="s-notices" rows="12" readonly aria-label="개인별 안내 문구"></textarea>
+        </div>
+      </div>
+      <details class="tech" id="s-tech"><summary>자세히</summary><div id="s-tech-body"></div></details>
+    </section>
+  </div>
+
+  <dialog id="paste-dlg" aria-labelledby="paste-title">
+    <form method="dialog">
+      <h2 id="paste-title">붙여넣기</h2>
+      <p class="hint-p" id="paste-hint">엑셀에서 머리글까지 범위를 복사해 붙여 넣으세요.</p>
+      <textarea id="paste-text" rows="10" aria-label="붙여넣을 표"></textarea>
+      <div class="actions"><button type="submit" class="primary" value="ok">이 표 쓰기</button><button type="submit" class="secondary" value="cancel">닫기</button></div>
+    </form>
+  </dialog>
+</main>
+<footer class="band foot">
+  <p>같은 입력이면 같은 결과가 나와요. 배정마다 <b>최적 증명서</b>가 함께 나오고, 단추 하나로 다시 확인할 수 있어요. 인터넷 연결 없이 이 파일 하나로 동작해요.</p>
+</footer>
+<script>/*JS*/</script>
+</body>
+</html>

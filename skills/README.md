@@ -47,17 +47,17 @@ cargo install --git https://github.com/Perdume/proofworks datefmt
 cargo install --git https://github.com/Perdume/proofworks shlex
 ```
 
-The plugin also registers two MCP servers, the first choice wherever a skill names one of
-their tools: [devfacts](../crates/devfacts) (`devfacts mcp`) and
-[proofkit](../crates/proofkit) (`proofkit mcp`, used by parser-mismatch-review). Install
-their binaries too:
+The plugin also registers one MCP server, the first choice wherever a skill names one of
+its tools: [proofkit](../crates/proofkit) (`proofkit mcp`). It carries proofkit's parser
+checks (used by parser-mismatch-review) and every [devfacts](../crates/devfacts) tool
+(`gitignore_check`, `codeowners_lookup`, `cron_schedule`, `lockfile_diff`, ...). Install its
+binary too:
 
 ```sh
-cargo install --git https://github.com/Perdume/proofworks devfacts
 cargo install --git https://github.com/Perdume/proofworks proofkit
 ```
 
-Without one, Claude Code shows that server as failed and the skills fall back to the CLI.
+Without it, Claude Code shows the server as failed and the skills fall back to the CLI.
 
 ## How these differ from other skills
 
@@ -99,7 +99,7 @@ skills instead of the whole 100 MB workspace.
   `claude` or `anthropic`; `description` at most 1024 characters, third person, saying what
   the skill does *and when to use it* in the words users type. Only keys Claude Code knows
   are allowed (a misspelt key would be ignored silently).
-- **Tool order**, stated in the body: (1) the devfacts MCP tool if connected, (2) the
+- **Tool order**, stated in the body: (1) the proofkit MCP server's tool if connected, (2) the
   workspace CLI with its `cargo install --git https://github.com/Perdume/proofworks <crate>`
   line (the gate requires it for every binary the examples run), (3) plain tools such as git,
   with their limits.
