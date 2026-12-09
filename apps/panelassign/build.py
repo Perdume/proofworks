@@ -22,7 +22,7 @@ CSP = ('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'
        '\'wasm-unsafe-eval\'; style-src \'unsafe-inline\'; img-src data: blob:; worker-src blob:">')
 BUDGET = 1_500_000
 # the assignment code: a change here means the WASM must be rebuilt
-ENGINE = ('crates/panelassign',)
+ENGINE = ('crates/panelassign', 'crates/choicealloc', 'crates/xlsxread', 'crates/ooxml', 'crates/zipkit', 'crates/hanenc', 'crates/hwpxwrite')
 STAMP = re.compile(r'<!-- panelassign engine sources sha256 ([0-9a-f]{64}) -->')
 
 

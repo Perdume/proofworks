@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use panelassign::alloc::{self, Cost, Instance};
+use panelassign::flow::{self, Cost, Instance};
 use panelassign::json::{self, Json};
 use panelassign::{panel, slots, table};
 
@@ -117,16 +117,16 @@ fn tiny_instances_against_enumeration() {
     let (mut accepted_alt, mut refused_alt, mut refused_pot) = (0, 0, 0);
     for case in 0..count {
         let inst = tiny(&mut r);
-        let sol = alloc::solve(&inst).unwrap();
+        let sol = flow::solve(&inst).unwrap();
         let all = enumerate(&inst);
-        let best = all.iter().map(|(a, m)| alloc::cost_of(&inst, a, m)).min().unwrap();
+        let best = all.iter().map(|(a, m)| flow::cost_of(&inst, a, m)).min().unwrap();
         assert_eq!(sol.cost, best, "case {case}: solver {} vs enumeration {best}: {inst:?}", sol.cost);
-        assert_eq!(alloc::cost_of(&inst, &sol.assign, &sol.missing), sol.cost, "case {case}: reported cost");
-        alloc::verify(&inst, &sol.assign, &sol.missing, &sol.potentials).unwrap_or_else(|w| panic!("case {case}: {w:?} {inst:?}"));
+        assert_eq!(flow::cost_of(&inst, &sol.assign, &sol.missing), sol.cost, "case {case}: reported cost");
+        flow::verify(&inst, &sol.assign, &sol.missing, &sol.potentials).unwrap_or_else(|w| panic!("case {case}: {w:?} {inst:?}"));
         // soundness: the certificate never accepts a worse assignment
         for (a, m) in &all {
-            let ok = alloc::verify(&inst, a, m, &sol.potentials).is_ok();
-            let c = alloc::cost_of(&inst, a, m);
+            let ok = flow::verify(&inst, a, m, &sol.potentials).is_ok();
+            let c = flow::cost_of(&inst, a, m);
             if ok {
                 assert_eq!(c, best, "case {case}: certificate accepted a worse assignment");
                 accepted_alt += 1;
@@ -141,7 +141,7 @@ fn tiny_instances_against_enumeration() {
                 let mut m = sol.missing.clone();
                 a[i].push(j as u32);
                 m[i] -= 1;
-                assert!(alloc::verify(&inst, &a, &m, &sol.potentials).is_err(), "case {case}: over capacity accepted");
+                assert!(flow::verify(&inst, &a, &m, &sol.potentials).is_err(), "case {case}: over capacity accepted");
             }
         }
         // a tight potential moved by one breaks the proof
@@ -151,7 +151,7 @@ fn tiny_instances_against_enumeration() {
         for x in 0..v {
             for d in [1, -1] {
                 pot[x] += d;
-                if alloc::verify(&inst, &sol.assign, &sol.missing, &pot).is_err() {
+                if flow::verify(&inst, &sol.assign, &sol.missing, &pot).is_err() {
                     broke = true;
                 }
                 pot[x] -= d;
@@ -355,7 +355,7 @@ fn p35_cases_match_the_probe() {
             }
         }
         assert!(load.iter().zip(&p.caps).all(|(l, c)| l <= c), "p35-{k}: quota");
-        alloc::verify(&ans.inst, &ans.sol.assign, &ans.sol.missing, &ans.sol.potentials).unwrap();
+        flow::verify(&ans.inst, &ans.sol.assign, &ans.sol.missing, &ans.sol.potentials).unwrap();
         let (lo, hi) = (load.iter().min().unwrap(), load.iter().max().unwrap());
         println!(
             "p35-{k}: {} applicants, {} reviewers, {per} each: empty {}, score 0 {}, score total {} = P35 flow; \
@@ -419,7 +419,7 @@ fn slots_cases_match_p31() {
         let want: Vec<u64> = e.get("slots_ranked").unwrap().get(key).unwrap().get("by_rank").unwrap().as_arr().unwrap().iter().map(|x| x.as_usize().unwrap() as u64).collect();
         assert_eq!(by, want, "{key}");
         assert_eq!(none, num(&e, &["slots_ranked", key, "unassigned"]), "{key}");
-        alloc::verify(&ans.inst, &ans.sol.assign, &ans.sol.missing, &ans.sol.potentials).unwrap();
+        flow::verify(&ans.inst, &ans.sol.assign, &ans.sol.missing, &ans.sol.potentials).unwrap();
         println!("slots-ranked {key}: by rank {by:?}, without a time {none} = P31 flow; certificate checked");
     }
     let input = slots::Input {
@@ -447,7 +447,7 @@ fn slots_cases_match_p31() {
         }
     }
     assert!(load.iter().zip(&p.caps).all(|(l, c)| l <= c));
-    alloc::verify(&ans.inst, &ans.sol.assign, &ans.sol.missing, &ans.sol.potentials).unwrap();
+    flow::verify(&ans.inst, &ans.sol.assign, &ans.sol.missing, &ans.sol.potentials).unwrap();
     println!("slots-checkbox: 60 answers, 40 times of 1: without a time {none} = P31 flow (first come {fc}); certificate checked");
 }
 
