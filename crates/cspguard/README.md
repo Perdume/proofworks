@@ -28,7 +28,7 @@ allowed: worker https://shop.example/w.js
 
 ## Checked against Chromium
 
-`tests/data/cases.jsonl` holds 6,670 generated cases: a page URL, its
+`tests/data/cases.jsonl` holds 6,750 generated cases: a page URL, its
 policies (headers, report-only headers, `<meta>`) and one thing to try.
 `research/cspguard/oracle.js` ran every case in Chromium 158.0.8127.88
 (Playwright 1.63.0, no server: Playwright answers every request) and recorded
@@ -36,7 +36,7 @@ what the browser did in `tests/data/chromium.jsonl`. `make verify` requires,
 on every case:
 
 - the same `securitypolicyviolation` events (disposition, effective
-  directive, policy), 5,166 in all;
+  directive, policy), 5,279 in all;
 - the same operative directive as Chromium's violation console message (the
   directive of the policy that decided, after fallback);
 - the same outcome where the page can see it: the request was made (after
@@ -59,11 +59,12 @@ on every case:
 | misc | 390 | workers, WebSockets, `base-uri`, `form-action`, redirects (paths ignored after one), `frame-ancestors`, `about:` and `data:` frames and objects |
 | extra | 200 | stylesheet nonces, nonce whitespace and case, attribute hashes, `blob:`/`data:` workers and scripts |
 | steps | 400 | which URL each policy sees: report-only policies before `upgrade-insecure-requests`, `fetch()`/`sendBeacon()` before and after it, `XMLHttpRequest`/`EventSource`/WebSocket, `<object>`/`<embed>` documents (`object-src`, then `frame-src`), redirects |
+| media | 80 | `<video>` loads, checked like `fetch()`: before and after `upgrade-insecure-requests`, redirects |
 
 `make verify-full` (or `make oracle-drift.cspguard` at the root) regenerates
 the cases and re-runs them in the pinned Chromium, and fails on any byte
 difference. The URL parser the engine uses is checked against urlguard's
-WHATWG parser on 52,167 URLs and 16,872 relative references.
+WHATWG parser on 52,331 URLs and 16,872 relative references.
 
 Where Chromium and the CSP3 text differ, the engine follows Chromium and
 [SPEC.md](SPEC.md) lists the difference.
