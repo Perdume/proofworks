@@ -14,7 +14,7 @@ fn main() {
     let mut rng = Rng::new(seed);
     let cr = std::env::var("CONST").map(|s| s == "1").unwrap_or(true);
     let grp = if std::env::var("GROUP").map(|s| s == "affine").unwrap_or(false) { covarr::cyclic::Group::Affine } else { covarr::cyclic::Group::Cyclic };
-    let spec = covarr::cyclic::Spec { group: grp, constant_rows: cr };
+    let spec = covarr::cyclic::Spec { group: grp, constant_rows: cr, cyclic_cols: std::env::var("ROT").map(|s| s == "1").unwrap_or(false) };
     let target: usize = std::env::var("TARGET").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
     match search(t, k, v, spec, start, target, moves, pat, &mut rng, &mut NoStop) {
         Some(ca) => {

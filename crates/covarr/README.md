@@ -11,7 +11,8 @@ result is a certificate that anyone can re-check in seconds.
   designs, Kleitman-Spencer, product and Roux doubling) and, for strength 3
   and up, a search over arrays with a symbol group (difference covering
   arrays under Z_v, and AGL(1,q) developments with constant rows, the
-  structure behind the best known ternary strength-3 arrays). Then it deletes
+  structure behind the best known ternary strength-3 arrays, optionally
+  combined with cyclic column rotations for strength 4 and many columns). Then it deletes
   rows and repairs them by simulated annealing until the time or move budget
   runs out.
   On the 39-instance benchmark in [`bench/`](bench/) it never loses to the
@@ -21,8 +22,8 @@ result is a certificate that anyone can re-check in seconds.
 - **Certificates.** `covarr verify` and the independent
   [`tools/verify_ca.py`](tools/verify_ca.py) recount every t-subset of columns
   from scratch. `catalog/` holds verified arrays: every benchmark result and
-  the anchors CAN(2,13,3) = 15, CAN(3,20,2) = 18 and the best known
-  CA(45;3,14,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)
+  the anchors CAN(2,13,3) = 15, CAN(3,20,2) = 18, the best known
+  CA(45;3,14,3) and CA(363;4,30,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)
   for CA(32;4,13,2)).
 - **Real models.** PICT model files: aliases, negative values, weights,
   parameter references, sub-models with their own strength, and constraints
@@ -91,6 +92,6 @@ force, seed rows), both verifiers over `catalog/`, the benchmark gate
 | `gf`, `construct`, `seeds` | GF(q) arithmetic, algebraic constructions, smallest verified construction per instance |
 | `constraint`, `model` | compiled three-valued constraint formulas, backtracking completion, PICT parser |
 | `greedy` | constraint-aware density greedy (AETG/PICT family) |
-| `cyclic` | symbol-group search: base arrays whose Z_v / AGL(1,q) development (plus constant rows) is a covering array |
+| `cyclic` | symbol-group search: base arrays whose Z_v / AGL(1,q) development (optionally x Z_k column rotations, plus constant rows) is a covering array |
 | `anneal` | O(1) uncovered-tuple sampling, targeted single-cell moves scored over the best-matching rows, Metropolis acceptance, row deletion with restarts |
 | `engine`, `par` | end-to-end pipeline, epoch-synchronised worker threads |

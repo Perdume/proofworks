@@ -31,11 +31,24 @@ fn can_3_20_2_is_18_by_construction() {
 fn ca_45_3_14_3_by_affine_symbol_group() {
     // Best known size (arXiv:2510.17596 lists CAN(3,14,3) = 45): a 7-row base
     // array developed under AGL(1,3) plus the 3 constant rows, 6*7 + 3 = 45.
-    let spec = Spec { group: Group::Affine, constant_rows: true };
+    let spec = Spec { group: Group::Affine, constant_rows: true, cyclic_cols: false };
     let mut rng = Rng::new(1);
     let a = search(3, 14, 3, spec, 9, 7, 20_000_000, 500_000, &mut rng, &mut NoStop).unwrap();
     assert_eq!(a.rows(), 45);
     assert!(verify_uniform(&a, 3).ok());
+}
+
+#[test]
+fn ca_363_4_30_3_by_affine_group_and_column_rotations() {
+    // arXiv:1509.03547 (2015) gives 363 for CAN(4,30,3) (previously 393) from
+    // two starter rows developed under PGL(2,2) on the symbols and the 30
+    // cyclic column shifts, plus constant rows. Same structure here:
+    // AGL(1,3) (= S_3) x Z_30, 2 base rows: 6 * 2 * 30 + 3 = 363.
+    let spec = Spec { group: Group::Affine, constant_rows: true, cyclic_cols: true };
+    let mut rng = Rng::new(1);
+    let a = search(4, 30, 3, spec, 3, 2, 6_000_000, 500_000, &mut rng, &mut NoStop).unwrap();
+    assert_eq!(a.rows(), 363);
+    assert!(verify_uniform(&a, 4).ok());
 }
 
 #[test]

@@ -201,7 +201,7 @@ impl Prepared {
         let (mut best, how) = self.start_basic(p, o, rng)?;
         let mut how = how;
         if let Some((t, k, v)) = self.structured_target(p, o) {
-            let specs = cyclic::specs(v);
+            let specs = cyclic::specs(v, t, k);
             let budget = o.structured_moves / specs.len() as u64;
             for spec in specs {
                 if let Some((a, h)) = self.structured(p, t, k, v, spec, best.rows(), budget, o.patience / 4, rng, stop) {
@@ -241,10 +241,11 @@ impl Prepared {
         rng: &mut Rng,
         stop: &mut dyn Stop,
     ) -> Option<(Array, String)> {
-        let order = spec.order(v as usize);
+        let mult = spec.multiplier(v as usize, k);
         let fixed = if spec.constant_rows { v as usize } else { 0 };
-        let m0 = (known_rows.saturating_sub(fixed)).div_ceil(order) + 1;
-        let a = cyclic::search(t, k, v, spec, m0.max(t), 0, budget, patience.max(50_000), rng, stop)?;
+        let m0 = (known_rows.saturating_sub(fixed)).div_ceil(mult) + 1;
+        let start = if spec.cyclic_cols { m0 } else { m0.max(t) };
+        let a = cyclic::search(t, k, v, spec, start, 0, budget, patience.max(50_000), rng, stop)?;
         if !verify_uniform(&a, t).ok() {
             return None;
         }
