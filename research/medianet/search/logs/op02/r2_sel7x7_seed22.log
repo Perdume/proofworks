@@ -1,0 +1,8 @@
+start: live=244 care_vectors=269024 maxw=12 plateau=0.6 stall=1500
+[  300.9s] progress: best=244 cur=244 windows=370 plateau_moves=191
+[  601.7s] progress: best=244 cur=244 windows=733 plateau_moves=374
+[  902.4s] progress: best=244 cur=244 windows=1088 plateau_moves=549
+[ 1204.9s] progress: best=244 cur=244 windows=1435 plateau_moves=729
+[ 1505.8s] progress: best=244 cur=244 windows=1800 plateau_moves=907
+[ 1806.1s] progress: best=244 cur=244 windows=2150 plateau_moves=1086
+[ 2106.7s] progress: best=244 cur=244 windows=2531 plateau_moves=1292

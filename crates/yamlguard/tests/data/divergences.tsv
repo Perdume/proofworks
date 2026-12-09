@@ -1,0 +1,47 @@
+# Recorded mutants (differential.tsv) where yamlguard and the YAML reference
+# parser disagree, each reviewed with research/yamlguard/diff/classify.py.
+# tests/differential.rs fails if this list and the actual disagreements
+# differ, or if a listed row has no other pinned parser (libfyaml,
+# eemeli/yaml) agreeing with yamlguard.
+#
+# Categories (the reference parser is generated from the spec grammar but
+# carries code of its own around it; these are places where that code and
+# the spec text part ways):
+#   ref-malformed-directive  a malformed %YAML or %TAG line ("%YAML 1.]",
+#                            "%YAML  # comment") is read as a reserved
+#                            directive; the suite's MUS6/00 rejects one
+#   ref-duplicate-tag        two %TAG directives for one handle: spec 6.8.2
+#                            "It is an error to specify more than one TAG
+#                            directive for the same handle"
+#   ref-auto-indent          block scalar indentation auto-detected from a
+#                            following line that is less indented than the
+#                            parent (that line becomes content)
+#   ref-empty-lines          folded/keep block scalars: k >= 2 empty lines give
+#                            2k line feeds instead of 1+k (productions 178, 181)
+#   ref-escaped-break        double quotes: an empty line after an escaped line
+#                            break is a line feed (production s-double-escaped)
+#   ref-alias-document       a document that is only an alias loses its
+#                            +DOC/-DOC events in the reference's event writer
+#   ref-crash                the reference parser throws a JavaScript exception
+id	category
+0	ref-malformed-directive
+193	ref-duplicate-tag
+358	ref-malformed-directive
+515	ref-malformed-directive
+604	ref-escaped-break
+667	ref-malformed-directive
+733	ref-duplicate-tag
+940	ref-empty-lines
+1256	ref-crash
+1350	ref-empty-lines
+1485	ref-duplicate-tag
+1648	ref-malformed-directive
+1756	ref-duplicate-tag
+1782	ref-malformed-directive
+2032	ref-auto-indent
+2169	ref-crash
+2207	ref-alias-document
+2447	ref-malformed-directive
+2536	ref-empty-lines
+2804	ref-alias-document
+2815	ref-auto-indent

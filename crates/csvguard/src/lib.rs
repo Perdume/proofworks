@@ -10,7 +10,8 @@
 //!   real one on a generated corpus (tests/corpus.rs replays the record).
 //! * [`portable`]: the rules a document must keep for all eight to read it as the RFC 4180
 //!   table ([`check`]).
-//! * [`lint`]: what each reader makes of a document, and where it first differs.
+//! * [`lint`]: what each reader makes of a document, and where it first differs
+//!   ([`lint_summary`]: the differences alone, in a fraction of the memory).
 //! * [`format`]: a writer whose output passes [`check`], so every reader reads the table back.
 #![no_std]
 #![forbid(unsafe_code)]
@@ -28,7 +29,7 @@ pub mod writer;
 
 pub use dialect::{Dialect, Reading};
 pub use format::{FormatError, FormatOptions, format};
-pub use lint::{Difference, Report, lint};
+pub use lint::{Difference, Report, Summary, lint, lint_summary};
 pub use portable::{Profile, Rule, Violation, check, is_portable};
 pub use reader::{Document, Field, Issue, LineBreak, Problem, Record, parse, parse_strict};
 pub use writer::{WriteError, WriteOptions, write};

@@ -36,7 +36,7 @@ git's own tokenizer and editor, checked against the git binary.
 - `gitconfig doctor`: finds every config file git reads where you run it
   (system, global, repository, worktree, and what they include) and
   reports what would make git die, abort or silently ignore a setting,
-  plus plaintext passwords.
+  plus plaintext passwords and tokens.
 - `include.path` and `includeIf` (`gitdir:`, `gitdir/i:`, `onbranch:`,
   `hasconfig:remote.*.url:`) resolved as git resolves them, with git's
   `wildmatch`, `interpolate_path` and real-path rules.
@@ -179,6 +179,26 @@ changes git's environment: write `!git --no-pager log`), an unclosed
 quote, only options (`-c k=v`), an empty value or a quoted leading space,
 `--exec-path` at the start, recursion and loops through other aliases.
 
+`git config --global core.fileMode false` never applies: `git init` and
+`git clone` write `core.fileMode` into every repository. A global
+`core.symlinks = false`, `core.ignoreCase = true` or `core.autocrlf = true`
+copied from Windows or macOS applies on Linux, and checks symbolic links
+out as plain files, hides new files that differ in case, or writes CRLF.
+`doctor` reports these (`WrongScope`, `PlatformMismatch`; FINDINGS.md §31).
+
+A global `author.email` beats the `user.email` a repository sets for
+itself, and `author.email` without `user.email` gives every commit an
+empty committer email (`Ann <>`); `author.name` without `user.name` stops
+`git commit` (FINDINGS.md §32, git 2.43 and 2.52.0 alike). `doctor`
+reports these (`ShadowedIdent`, `EmptyEmail`, `IdentDies`) and `lint`
+reports names and emails git changes (`user.email = Ann <ann@example.com>`
+becomes `Ann ann@example.com`, `IdentValue`) or dies on (`BadValue`).
+`gitconfig::ident` predicts the author and committer of a commit.
+
+An `init.defaultBranch` that is no branch name (`foo bar`, `main/`, an
+empty value) makes `git init` die, and on git 2.43 every `git clone` too
+(FINDINGS.md §30); `lint` reports it as `BadValue`.
+
 HTTPS settings travel badly (FINDINGS.md §28, measured with a local HTTPS
 server on git 2.43, whose libcurl uses GnuTLS, and 2.52.0 with OpenSSL).
 `http.sslBackend = openssl` makes Debian and Ubuntu's git die on every
@@ -189,7 +209,13 @@ as a portability note (`SslBackend`), and an empty one, or a name no
 libcurl knows, as `BadValue`, with an empty `http.sslCAInfo` or
 `http.sslCert`. `doctor` reports a backend this machine's git lacks
 (`UnsupportedBackend`) and a CA file, certificate or key that names
-nothing.
+nothing. The files for an HTTPS proxy (`http.proxySSLCAInfo`,
+`proxySSLCert`, `proxySSLKey`) are documented as pathnames, but git hands
+them to libcurl as written: `~/certs/proxy-ca.pem` names no file and every
+fetch through the proxy dies (`LiteralPath`, FINDINGS.md §29). A missing
+`http.pinnedPubkey` file fails every HTTPS operation like a wrong key, and a
+missing `http.cookieFile` (`~/.gitcookies`) sends no cookies without a
+word; `doctor` reports both.
 
 A line with no `=` is `true` to git, but 21 keys crash git 2.52.0 when
 they have no value, and 106 crash git 2.43 (FINDINGS.md §17, measured
@@ -212,8 +238,15 @@ matches no repository below the directory it names (`GitdirPattern`:
 `gitdir:~/work` without the trailing `/`, `gitdir:~/work/proj/.git/`).
 
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
-whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores
-because their URL does not parse (`[http "example.com"]`).
+whether or not the URL is otherwise well formed (`PlaintextPassword`; also
+a proxy URL with one), other passwords and tokens kept in plain text
+(`PlaintextSecret`): an `http.extraHeader` that sends credentials
+(`AUTHORIZATION: basic ...`, as `actions/checkout` writes into
+`.git/config`, or `Private-Token:`), git's own `sendemail.smtpPass`,
+`imap.pass` and `gitcvs.dbPass`, and tools' keys such as `github.token`.
+The messages name the key or header, never the secret. It also reports
+`http.<url>.*` sections git ignores because their URL does not parse
+(`[http "example.com"]`).
 
 CLI:
 

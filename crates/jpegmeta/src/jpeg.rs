@@ -2,8 +2,8 @@
 //! classification, removal and JFIF density.
 use crate::tiff;
 use crate::{
-    Dpi, DpiSource, Error, ExifMode, Format, GpsPos, Id, Info, Kind, Seg, StripOptions, Stripped, Warning, contains,
-    find, push, xmp_has_gps,
+    Dpi, DpiSource, Error, ExifMode, Format, Id, Info, Kind, Seg, StripOptions, Stripped, Warning, contains, find,
+    push, xmp_has_gps,
 };
 use alloc::vec::Vec;
 
@@ -85,7 +85,7 @@ fn attach(info: &mut Info, from: usize, to: usize) {
 }
 
 /// `depth` 0 also looks inside the data after EOI for location data.
-pub(crate) fn inspect(d: &[u8], depth: u8) -> Result<Info, Error> {
+pub(crate) fn inspect(d: &[u8], depth: u8, prefix: bool) -> Result<Info, Error> {
     let n = d.len();
     if n < 2 || d[0] != 0xFF || d[1] != 0xD8 {
         return Err(Error::UnknownFormat);
@@ -134,6 +134,10 @@ pub(crate) fn inspect(d: &[u8], depth: u8) -> Result<Info, Error> {
             _ => {}
         }
         if p + 2 > n {
+            if prefix {
+                push(&mut info.segments, classify(m, &[]), Id::Marker(m), start, n - start)?;
+                break;
+            }
             return Err(Error::Truncated("marker segment length"));
         }
         let len = be16(d, p) as usize;
@@ -142,6 +146,10 @@ pub(crate) fn inspect(d: &[u8], depth: u8) -> Result<Info, Error> {
         }
         let end = p + len;
         if end > n {
+            if prefix {
+                push(&mut info.segments, classify(m, &d[p + 2..]), Id::Marker(m), start, n - start)?;
+                break;
+            }
             return Err(Error::Truncated("marker segment"));
         }
         let pl = &d[p + 2..end];
@@ -182,11 +190,8 @@ pub(crate) fn inspect(d: &[u8], depth: u8) -> Result<Info, Error> {
                 exif_read = true;
                 match pl.get(6..).and_then(tiff::facts) {
                     Some(f) => {
-                        info.orientation = f.orientation;
-                        info.has_gps |= f.gps;
-                        info.gps = f.gps_pos.map(|(lat, lon)| GpsPos { lat, lon });
-                        info.has_thumbnail = f.thumbnail;
                         exif_dpi = f.resolution.map(|(x, y, u)| if u == 3 { (x * 2.54, y * 2.54) } else { (x, y) });
+                        crate::apply_exif(&mut info, f);
                     }
                     None => warn(&mut info, Warning::BadExif { offset: start }),
                 }
@@ -241,7 +246,7 @@ pub(crate) fn trailer_has_gps(d: &[u8], start: usize, mpf: &[usize]) -> bool {
     }
     cands.sort_unstable();
     cands.dedup();
-    cands.iter().take(MAX_TRAILER_IMAGES).any(|&c| inspect(&d[c..], 1).is_ok_and(|i| i.has_gps))
+    cands.iter().take(MAX_TRAILER_IMAGES).any(|&c| inspect(&d[c..], 1, false).is_ok_and(|i| i.has_gps))
 }
 
 pub(crate) fn strip(d: &[u8], info: &Info, opts: &StripOptions) -> Result<Stripped, Error> {

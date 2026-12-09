@@ -1,0 +1,38 @@
+[package]
+name = "pseudocheck"
+version = "0.1.0"
+description = "가명처리 적정성 검사: find people singled out by age, sex, region and date in an .xlsx or CSV table, list the least generalizations that reach k-anonymity (and l-diversity), and write the processed .xlsx and a review report (.hwpx/.docx). CLI and a WebAssembly module for the offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/pseudocheck"
+publish = false
+keywords = ["k-anonymity", "pseudonymization", "xlsx", "korean", "wasm"]
+categories = ["command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let a
+# publish dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+hanenc = { version = "=0.1.0", path = "../hanenc" }
+zipkit = { version = "=0.1.0", path = "../zipkit" }
+csvguard = { version = "=0.1.0", path = "../csvguard" }
+ooxml = { version = "=0.1.0", path = "../ooxml" }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }
+kpii = { version = "=0.1.0", path = "../kpii", default-features = false }
+hwpxwrite = { version = "=0.1.0", path = "../hwpxwrite", default-features = false }
+docxwrite = { version = "=0.1.0", path = "../docxwrite", default-features = false }
+
+[[bin]]
+name = "pseudocheck"
+path = "src/main.rs"
+
+[dev-dependencies]
+# read the written reports back with an independent reader (R3-02)
+doctext = { version = "=0.1.0", path = "../doctext" }

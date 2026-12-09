@@ -1,0 +1,23 @@
+{"groups": [
+ {"id": "globstar-zero", "p": "**/*.js", "o": {}, "f": ["a.js", "src/a.js", "src/lib/a.js", ".a.js"]},
+ {"id": "slashless", "p": "*.js", "o": {}, "f": ["a.js", "src/a.js", "lib.js/a.txt"]},
+ {"id": "dotfiles", "p": "*", "o": {}, "f": [".env", "src/.env"]},
+ {"id": "dir-itself", "p": "a/**", "o": {}, "f": ["a", "a/", "a/b"]},
+ {"id": "bang-bracket", "p": "x[!a]", "o": {}, "f": ["xa", "x!", "xb"]},
+ {"id": "bang-bracket-posix", "p": "x[!a]", "o": {"posix": true}, "f": ["xa", "x!", "xb"]},
+ {"id": "slash-in-class", "p": "a[/]b", "o": {}, "f": ["a/b"]},
+ {"id": "leading-slash", "p": "*/*", "o": {}, "f": ["/c", "a/c"]},
+ {"id": "hash", "p": "#*", "o": {}, "f": ["#a"]},
+ {"id": "leading-bang", "p": "!*.js", "o": {}, "f": ["a.ts", "a.js"]},
+ {"id": "bang-paren", "p": "!(a)", "o": {}, "f": ["a", "b", "(a)"]},
+ {"id": "matchbase-slash", "p": "src/**", "o": {"matchBase": true}, "f": ["src/b", "src/c/d"]},
+ {"id": "qmark-unicode", "p": "a?c", "o": {}, "f": ["abc", "aéc"]},
+ {"id": "qmark-astral", "p": "?", "o": {}, "f": ["😀"]},
+ {"id": "qmark2-astral", "p": "??", "o": {}, "f": ["😀"]},
+ {"id": "braces", "p": "{a,b}.js", "o": {}, "f": ["a.js", "{a,b}.js"]},
+ {"id": "ranges", "p": "x{1..3}", "o": {}, "f": ["x2", "x{1..3}"]},
+ {"id": "reversed-range", "p": "[z-a]*", "o": {}, "f": ["z.a", "a.a"]},
+ {"id": "posix-hash", "p": "[[:alnum:]]#", "o": {}, "f": ["a#"]},
+ {"id": "proto-class", "p": "[[:constructor:]]", "o": {}, "f": ["f }]", "f"]},
+ {"id": "escaped-bracket", "p": "a\\[*", "o": {}, "f": ["a[b", "a["]}
+]}

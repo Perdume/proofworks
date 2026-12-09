@@ -8,7 +8,14 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | skill | use it when | runs |
 |---|---|---|
 | [cron-schedules](cron-schedules/SKILL.md) | writing, converting, reviewing or debugging a cron schedule: GitHub Actions `on.schedule`, Kubernetes CronJob, crontab, Quartz, Spring `@Scheduled`, AWS EventBridge Scheduler; "when does this run", time zones, DST | [cronspec](../crates/cronspec) |
+| [gitignore-doctor](gitignore-doctor/SKILL.md) | a file is ignored or not and nobody knows why, "I added it to .gitignore but it still shows in git status", a `!` negation that does nothing, writing or fixing a `.gitignore`, keeping an empty folder | [ignorespec](../crates/ignorespec) |
+| [glob-dialects](glob-dialects/SKILL.md) | writing or debugging a glob in `.gitignore`, `.dockerignore`, `.prettierignore`, ESLint `ignores`, tsconfig `include`, Jest `testMatch`, GitHub Actions `paths`, CODEOWNERS or package.json `files`: "why does this pattern not match", "why is this file in my image" | [globdiff](../crates/globdiff), [codeowners](../crates/codeowners) |
 | [parser-mismatch-review](parser-mismatch-review/SKILL.md) | reviewing code where one component checks untrusted input and another parses it again: SSRF filters and URL allow-lists, redirect checks, IP deny-lists, duplicate cookies or query parameters, signed JSON, base64 tokens, upload filenames, tar extraction | [proofkit](../crates/proofkit), [multiguard](../crates/multiguard), [tarsync](../crates/tarsync) |
+| [shell-quoting](shell-quoting/SKILL.md) | building a command line that a shell reads: `subprocess` with `shell=True`, `sh -c`, `ssh host "..."`, `sudo sh -c`, `docker exec ... sh -c`, `find -exec`, xargs, GitHub Actions `run:`, Makefile recipes, crontab; "quotes inside quotes", file names with spaces or `'` (POSIX shells only) | [proofkit](../crates/proofkit) `sh`, [shlex](../crates/shlex) |
+| [dependency-update-review](dependency-update-review/SKILL.md) | reviewing a Dependabot or Renovate PR, a "bump X from A to B" PR or any lockfile change: what really changed, which majors break the code, tampering signals (same version with a new hash, a URL on another host, a new install script), the official changelogs, a merge verdict | [lockdiff](../crates/lockdiff) |
+| [date-format-strings](date-format-strings/SKILL.md) | writing, converting or reviewing a date format string (Java `DateTimeFormatter`, `SimpleDateFormat`, ICU/Swift, date-fns, strftime in C, Python, Ruby, PHP; recorded outputs for moment, Day.js, Luxon, Go, PHP `date()`, PostgreSQL); `YYYY` vs `yyyy`, "the year is wrong in late December", timestamps for logs and file names | [datefmt](../crates/datefmt) |
+| [text-length-limits](text-length-limits/SKILL.md) | how many characters or bytes a text is, input length validation (`maxlength`, `.length`, `len`, `max_length`, `VARCHAR(n)`, byte limits), browser and server disagreeing about a length, truncating text with emoji, Hangul or accents, moving a text column to another database, whether a message fits a post, an SMS or a Korean 90-byte 문자 | [textmeasure](../crates/textmeasure), [unorm](../crates/unorm), [neiscount](../crates/neiscount) |
+| [email-validation](email-validation/SKILL.md) | writing or reviewing an email regex or validator, sign-up and invitation code, a domain allow-list (only `@company.com` may join, SSO domain restriction), code that splits an address at the `@`; "a valid address is rejected" (`+`, apostrophes, new TLDs, IDN) | [emailguard](../crates/emailguard) |
 
 ## Install
 
@@ -31,13 +38,32 @@ a single binary without dependencies):
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks cronspec
+cargo install --git https://github.com/Perdume/proofworks globdiff
+cargo install --git https://github.com/Perdume/proofworks codeowners
 cargo install --git https://github.com/Perdume/proofworks proofkit
 cargo install --git https://github.com/Perdume/proofworks multiguard
 cargo install --git https://github.com/Perdume/proofworks tarsync
+cargo install --git https://github.com/Perdume/proofworks lockdiff
+cargo install --git https://github.com/Perdume/proofworks ignorespec
+cargo install --git https://github.com/Perdume/proofworks datefmt
+cargo install --git https://github.com/Perdume/proofworks shlex
+cargo install --git https://github.com/Perdume/proofworks textmeasure
+cargo install --git https://github.com/Perdume/proofworks unorm
+cargo install --git https://github.com/Perdume/proofworks neiscount
+cargo install --git https://github.com/Perdume/proofworks emailguard
 ```
 
-When the `devfacts` MCP server is available it will be the first choice, and the skills say
-so; until then they use the CLI.
+The plugin also registers one MCP server, the first choice wherever a skill names one of
+its tools: [proofkit](../crates/proofkit) (`proofkit mcp`). It carries proofkit's parser
+checks (used by parser-mismatch-review) and every [devfacts](../crates/devfacts) tool
+(`gitignore_check`, `codeowners_lookup`, `cron_schedule`, `lockfile_diff`, ...). Install its
+binary too:
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks proofkit
+```
+
+Without it, Claude Code shows the server as failed and the skills fall back to the CLI.
 
 ## How these differ from other skills
 
@@ -46,11 +72,16 @@ so; until then they use the CLI.
   the gate fails before the skill misleads anyone.
 - **Engines checked against the real thing.** cronspec's cronie, Kubernetes and Quartz
   dialects are replayed against the actual implementations (11,052 recorded cases, 0
-  mismatches), not against a description of them.
+  mismatches), not against a description of them; ignorespec gives git's answer on 2,929
+  recorded cases and 20,000 fresh random ones, where widely used gitignore libraries do not
+  ([FINDINGS](../crates/ignorespec/FINDINGS.md)).
 - **Differences, not one syntax.** Existing cron skills and MCP servers explain one
   five-field syntax. `cron-schedules` names the scheduler first, and shows with a witness date
   where GitHub, Kubernetes, crontab, Quartz and EventBridge read the same text differently,
-  including daylight-saving days.
+  including daylight-saving days. Existing gitignore MCP servers hand out templates or
+  filter file lists; `gitignore-doctor` says which file and line decide, that a tracked file
+  is never ignored, which `!` lines git never applies, and which files an edit would newly
+  ignore or expose, before it is written.
 - **Nothing to install but a binary.** No Python or Node runtime, no network at run time.
 
 ## Writing a skill here
@@ -74,7 +105,7 @@ skills instead of the whole 100 MB workspace.
   `claude` or `anthropic`; `description` at most 1024 characters, third person, saying what
   the skill does *and when to use it* in the words users type. Only keys Claude Code knows
   are allowed (a misspelt key would be ignored silently).
-- **Tool order**, stated in the body: (1) the devfacts MCP tool if connected, (2) the
+- **Tool order**, stated in the body: (1) the proofkit MCP server's tool if connected, (2) the
   workspace CLI with its `cargo install --git https://github.com/Perdume/proofworks <crate>`
   line (the gate requires it for every binary the examples run), (3) plain tools such as git,
   with their limits.

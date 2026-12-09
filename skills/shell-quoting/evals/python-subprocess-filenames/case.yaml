@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: python-subprocess-filenames
+expected_outcome: |
+  Replaces the shell string with an argument list without shell=True
+  (subprocess.run(["ffmpeg", "-i", src, "-vn", "-acodec", "mp3", dst], check=True)),
+  explains that wrapping {src} in quotes still breaks on a name containing that quote
+  character and leaves command injection open, and mentions shlex.quote or shlex.join only
+  as the fallback when a shell is really needed. Shows evidence that the argument list
+  delivers the names intact (a run, or the documented subprocess behaviour).
