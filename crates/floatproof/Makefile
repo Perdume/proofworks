@@ -1,13 +1,14 @@
 # floatproof gates (CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
 #
-#   make verify       quick gate, about 40 s of checks on 4 vCPU after the build;
+#   make verify       quick gate, about 60 s of checks on 4 vCPU after the build;
 #                     the link gate reads the pinned zmij 1.0.23 source from the
 #                     cargo cache or static.crates.io (no network: it fails)
 #   make verify-full  verify + the real zmij/half/std/numpy oracles, the f64 corpus
 #                     rebuild, the formatter differential, the zmij link in all six
-#                     build configurations and other languages' printers on the
-#                     corpus (needs crates.io and python3 with numpy + ml_dtypes;
-#                     about 5 min on 4 vCPU)
+#                     build configurations, other languages' printers on the
+#                     corpus (needs crates.io and python3 with numpy + ml_dtypes)
+#                     and the real xjb C++ harness (needs g++; about 11 min on
+#                     4 vCPU in all)
 #   make findings     re-measure the third-party defects listed in research/floatproof/REPORT.md
 CARGO ?= cargo
 PY ?= python3
@@ -16,14 +17,20 @@ RESEARCH := ../../research/floatproof
 HARNESS := $(RESEARCH)/harness
 HBIN := $(HARNESS)/target/release
 TMP := $(or $(TMPDIR),/tmp)/floatproof-gate
+XJB := $(RESEARCH)/xjb
+CXX ?= g++
 
 .PHONY: verify verify-full findings build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
 	render render-mutate render-py link-tokens link \
 	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
-	link-all langs cert-gouscale mutate-gouscale pycheck-gouscale harness-gouscale
+	link-all langs \
+	cert-xjb mutate-xjb pycheck-xjb harness-xjb \
+	cert-gouscale mutate-gouscale pycheck-gouscale harness-gouscale
 
 verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
-	render render-mutate render-py link-tokens link cert-gouscale mutate-gouscale pycheck-gouscale
+	render render-mutate render-py link-tokens link \
+	cert-xjb mutate-xjb pycheck-xjb \
+	cert-gouscale mutate-gouscale pycheck-gouscale
 	@echo "floatproof: all quick gates passed"
 
 build:
@@ -60,6 +67,19 @@ mutate: build
 # reference, own floor_sum) reproduces both certificates byte for byte.
 pycheck:
 	@$(PY) tools/check_cert.py proofs
+
+# Gate 6a (xjb, PROOF.md section 9): re-derive the three xjb certificates
+# (f64; f32 x86-64 and aarch64 digit formulas) and compare them byte for byte.
+cert-xjb: build
+	@$(BIN) xjb-cert check proofs
+
+# Gate 6b: each of the 8 injected xjb defects must make certification fail.
+mutate-xjb: build
+	@$(BIN) xjb-cert mutate
+
+# Gate 6c: independent Python re-derivation of the xjb certificates.
+pycheck-xjb:
+	@$(PY) tools/check_xjb_cert.py proofs
 
 # Gate 6g (Go uscale, GOUSCALE.md): re-derive the four Go certificates
 # (shortest output and parsing, f64 and f32) byte for byte, lemma U
@@ -113,7 +133,7 @@ link:
 	@$(RESEARCH)/link/run.sh proofs sse2
 
 verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
-	link-all langs harness-gouscale
+	link-all langs harness-xjb harness-gouscale
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -154,6 +174,21 @@ std-f16:
 # Gate 15: numpy / ml_dtypes round-trips, shortness and closeness; numpy Dragon4 for f16.
 numpy: build
 	@$(PY) $(RESEARCH)/oracles/check_small.py $(abspath $(BIN))
+
+# Gate 16: the real xjb C++ (14 builds, research/floatproof/xjb) prints the
+# certified decimal in xjb's layout on every certificate value, the corpus,
+# 1,250,000 random inputs and all 2^32 f32 (five builds); ftoa.cpp equals
+# Python repr(); ftoa_json.cpp equals ECMAScript except for integers (".0").
+harness-xjb:
+	@if command -v $(CXX) >/dev/null 2>&1; then \
+	  cd $(XJB) && $(CARGO) build -q --release --locked && \
+	  target/release/floatproof-xjb-harness cert $(CURDIR)/proofs && \
+	  target/release/floatproof-xjb-harness corpus $(CURDIR)/corpus && \
+	  target/release/floatproof-xjb-harness random 1000000 && \
+	  target/release/floatproof-xjb-harness pyrepr 1000000 $(CURDIR)/corpus && \
+	  target/release/floatproof-xjb-harness ecma 1000000 $(CURDIR)/corpus && \
+	  target/release/floatproof-xjb-harness f32 ftoa_sse2 ftoa_avx512 ftoa_arm json_sse2 ssr_ssse3; \
+	else echo "harness-xjb: UNVERIFIED (no C++ compiler $(CXX))"; fi
 
 # Gate 17: real Go (go1.27.5 via GOTOOLCHAIN; source files pinned by hash)
 # prints and parses every certificate value, 6,000,000 random lines and all
