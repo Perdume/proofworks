@@ -972,6 +972,45 @@ fn merge_tools() {
         run("[diff]\n\ttool = Meld\n[difftool \"Meld\"]\n\tcmd = mine-tool\n"),
         ""
     );
+    // The same findings for programs and CI.
+    std::fs::write(&config, "[merge]\n\ttool = vimdif\n[diff]\n\ttool = meld\n").unwrap();
+    let doctor_as = |format: &str| {
+        let out = command(BIN, &s, &root)
+            .args(["doctor", format])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let json = doctor_as("--format=json");
+    let lines: Vec<&str> = json.lines().collect();
+    assert_eq!(lines.len(), 2, "{json}");
+    assert!(
+        lines[0].starts_with(
+            "{\"file\":\"{root}/home/.gitconfig\",\"line\":2,\"kind\":\"UnknownTool\",\
+             \"severity\":\"breaks\",\"message\":\"merge.tool = vimdif: git knows no such tool \
+             and no mergetool.vimdif.cmd is set: git mergetool says \\\"git config option"
+        ),
+        "{json}"
+    );
+    assert!(
+        lines[1].starts_with(
+            "{\"file\":\"{root}/home/.gitconfig\",\"line\":4,\"kind\":\"MissingCommand\",\
+             \"severity\":\"breaks\",\"message\":\"diff.tool = meld runs meld,"
+        ),
+        "{json}"
+    );
+    let github = doctor_as("--format=github");
+    assert!(
+        github.starts_with(
+            "::error file={root}/home/.gitconfig,line=2,title=gitconfig UnknownTool::merge.tool \
+             = vimdif: git knows"
+        ),
+        "{github}"
+    );
+    assert_eq!(github.lines().count(), 2);
     let _ = std::fs::remove_dir_all(&root);
 }
 
