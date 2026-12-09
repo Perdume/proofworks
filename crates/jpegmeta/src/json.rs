@@ -44,6 +44,31 @@ pub(crate) fn marker_name(m: u8) -> String {
     s
 }
 
+/// A JSON string literal.
+fn string(s: &mut String, t: &str) {
+    s.push('"');
+    for c in t.chars() {
+        match c {
+            '"' => s.push_str("\\\""),
+            '\\' => s.push_str("\\\\"),
+            c if (c as u32) < 0x20 || c == '\u{2028}' || c == '\u{2029}' => {
+                let _ = write!(s, "\\u{:04x}", c as u32);
+            }
+            c => s.push(c),
+        }
+    }
+    s.push('"');
+}
+
+fn opt_string(s: &mut String, key: &str, v: Option<&str>) {
+    let _ = write!(s, "\"{key}\":");
+    match v {
+        Some(t) => string(s, t),
+        None => s.push_str("null"),
+    }
+    s.push(',');
+}
+
 fn num(s: &mut String, x: f64) {
     if x.is_finite() {
         let _ = write!(s, "{x}");
@@ -96,7 +121,22 @@ pub(crate) fn info(i: &Info) -> String {
         }
         None => s.push_str("\"gps\":null,"),
     }
-    let _ = write!(s, "\"has_thumbnail\":{},\"segments\":[", i.has_thumbnail);
+    let _ = write!(s, "\"has_thumbnail\":{},", i.has_thumbnail);
+    match &i.taken {
+        Some(t) => {
+            let _ = write!(s, "\"taken\":\"{}\",\"taken_tag\":\"{}\",", t.iso(), t.tag.name());
+            match t.subsec_ms {
+                Some(ms) => {
+                    let _ = write!(s, "\"taken_subsec_ms\":{ms},");
+                }
+                None => s.push_str("\"taken_subsec_ms\":null,"),
+            }
+        }
+        None => s.push_str("\"taken\":null,\"taken_tag\":null,\"taken_subsec_ms\":null,"),
+    }
+    opt_string(&mut s, "make", i.make.as_deref());
+    opt_string(&mut s, "model", i.model.as_deref());
+    s.push_str("\"segments\":[");
     for (k, g) in i.segments.iter().enumerate() {
         if k > 0 {
             s.push(',');

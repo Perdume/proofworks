@@ -1,0 +1,5 @@
+known set: 656 graphs (328 in the file + complements)
+2-swap over 328 graphs: 282408 subgraphs on 40 vertices; one-vertex extensions per subgraph: mean 3.65, max 24
+re-extensions by 2 vertices: 501227 (labelled), new graphs outside the known set: 0
+extensions by 3 vertices (order 43): 0
+time 38.0s on 4 threads

@@ -24,6 +24,7 @@ hanenc = { version = "=0.1.0", path = "../hanenc" }
 zipkit = { version = "=0.1.0", path = "../zipkit" }
 csvguard = { version = "=0.1.0", path = "../csvguard" }
 ooxml = { version = "=0.1.0", path = "../ooxml" }
+tablediff = { version = "=0.1.0", path = "../tablediff" }
 
 [[bin]]
 name = "sheetdiff"

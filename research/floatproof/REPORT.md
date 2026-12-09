@@ -122,6 +122,21 @@ f16, bf16을 f32로 넓혀 출력한다. 왕복은 되지만 f16 비영 유한�
 
 업스트림에 이슈를 올리는 것은 사용자 승인 뒤에 한다. 재현은 `make -C crates/floatproof findings`.
 
+## Go `strconv` 실수 출력·파싱 (uscale, OP-07)
+
+Go 1.27부터 `strconv`는 Russ Cox의 "빠른 비반올림 스케일링"으로 실수를 출력·파싱한다(커밋 71300e80, 2026-05-20, 첫 릴리스 go1.27rc1, go1.27.0~1.27.5와 2026-12-08 master에서 `uscale.go`·`pow10tab.go`·`ftoa.go` 동일). 저자 증명은 알고리즘(`Scale`)에 대한 손 증명 + Ivy 계산이고, 출하된 코드의 최적화(`hi<<64 - lo` 표, `hi` 하위 비트 빠른 경로, `mid-mid2 > 1` 스티키)는 본문에서 말로 연결한다. 여기서는 출하 코드 자체를 확인했다. 자세한 내용은 [crates/floatproof/GOUSCALE.md](../../crates/floatproof/GOUSCALE.md).
+
+- **보조정리 U**: Go의 `uscale`은 스케일된 값의 소수부 `f`가 0이거나 `2^-64 < f <= 1 - 2^-63`이면 정확한 비반올림 값을 낸다. 손 증명(단어 크기 `w` 일반)이고 `w = 2..8`에서 1억 5천만 경우를 전수로 확인한다.
+- **인증서 4개**: 구간마다 `uscale` 호출의 `f`가 두 창에 드는 입력을 floor_sum으로 세고 나열해 하나씩 정확히 계산한다.
+
+| | f64 출력 | f32 출력 | f64 파싱 | f32 파싱 |
+|---|---:|---:|---:|---:|
+| 구간 | 2,098 | 277 | 2,453 | 1,576 |
+| 창에 든 호출 / 틀린 호출 | 0 / 0 | 0 / 0 | 932 / 0 | 111 / 0 |
+| 결과 | 모든 유한값 인증 | 모든 유한값 인증 | `d < 2^64`, `p` -345..310 인증 | `d < 2^64`, `p` -70..40 인증 |
+
+반례 0, 닫히지 않은 `p` 0. 변이 8개 모두 거부, Python 독립 재유도 바이트 일치. 실제 go1.27.5는 양의 유한 f32 전부(21억 개, 다이제스트 비교 + 되읽기), 인증서 값 4,350줄, 무작위 600만 줄에서 모델과 같다. 모델은 인증된 zmij f32 모델과도 f32 전부에서 같다. Go 결함은 찾지 못했다. 범위 밖: `fixedWidthFloat`(정밀도 지정 출력), 문자열 → `(d, p)` 읽기, 자릿수 → 문자열 렌더링(시험만).
+
 ## xjb (OP-06, 2026-12-09)
 
 대상: [xjb](https://github.com/xjb714/xjb) 커밋 `455270ae07ebef7e260ea20bc3b626e207bc95c2`(2026-11-19)의 `src/ftoa.cpp`(일반)와 `src/ftoa_json.cpp`(JSON). 저장소 README의 "algorithm correctness proof" 절은 `bench`의 `make check` 실행을 가리키고 증명 문서는 "추후"라고 적혀 있다(2026-12-09 확인). 논문(preprints.org 202511.1698 v2)은 f32를 2^32 전수로, f64는 무작위 표본으로 확인했고, 한 단계의 증명이 "not-so-perfect"하다고 스스로 적었으며 2의 거듭제곱과 비정규수는 소스로 미뤘다.
@@ -169,8 +184,8 @@ f16, bf16을 f32로 넓혀 출력한다. 왕복은 되지만 f16 비영 유한�
 
 | 무엇 | 명령 | 시간(4 vCPU) |
 |---|---|---|
-| 빠른 게이트 | `make verify.floatproof` | 약 45초(렌더링 인증서·실제 zmij 연결·xjb 인증서·변이·Python 검사 포함) |
-| 전체 게이트 | `make verify-full.floatproof` | 3분 26초 + xjb 하네스 5분 6초 |
+| 빠른 게이트 | `make verify.floatproof` | 약 60초(렌더링 인증서·실제 zmij 연결·xjb 인증서·Go uscale 인증서·변이·Python 검사 포함) |
+| 전체 게이트 | `make verify-full.floatproof` | 3분 26초 + xjb 하네스 5분 6초 + Go 대조 약 5분 |
 | 외부 결함 재측정 | `make -C crates/floatproof findings` | 약 2분 |
 | 인증서 재생성 | `floatproof zmij-cert gen proofs` | 1초 |
 | 렌더링 인증서 재생성 | `floatproof zmij-render gen proofs` | 0.1초 |
@@ -179,9 +194,12 @@ f16, bf16을 f32로 넓혀 출력한다. 왕복은 되지만 f16 비영 유한�
 | 코퍼스 재생성 | `floatproof corpus corpus` | 28초 |
 | xjb 인증서 재생성 | `floatproof xjb-cert gen proofs` | 1.3초 |
 | xjb 하네스(실제 C++) | `make -C crates/floatproof harness-xjb` | 5분 6초(f32 전수 5개 빌드 294초 포함) |
+| Go uscale 인증서 재생성 | `floatproof gouscale-cert gen proofs` | 0.6초 |
+| 실제 Go 대조 (go1.27.5) | `sh research/floatproof/gouscale/run_go.sh BIN proofs full` | 약 5분 |
 
 ## 남은 일
 
 - 실제 zmij와 모델의 연결은 토큰 대조 + 결정 지점 실행이다. `equiv` 18항목의 근거는 사람이 읽는 서술이고 증명기로 확인하지 않았다(PROOF.md 8.4).
 - aarch64 NEON, Apple, 빅엔디언, 32비트 빌드는 실행하지 않았다. 같은 소스라는 데 기댄다(NEON용 `to_digits`와 셔플 표는 이 환경에서 돌릴 수 없다).
 - 다른 언어 대조에서 결함은 나오지 않았다. C++ `{fmt}`, Rust 외 SIMD 구현(simdjson 계열) 등으로 넓힐 수 있다.
+- Go의 이전 경로(go1.24 Ryū, go1.26 Dragonbox·Eisel-Lemire)와 `fixedWidthFloat`는 인증하지 않았다. Go 1.27의 최단 출력·파싱은 위 uscale 인증서로 다뤘다.

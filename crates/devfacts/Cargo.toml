@@ -1,0 +1,31 @@
+[package]
+name = "devfacts"
+version = "0.1.0"
+description = "MCP server that answers what git, GitHub and EditorConfig actually do (gitignore verdicts, CODEOWNERS owners, effective editor settings) from engines checked against the real programs, so an AI agent stops guessing; zero third-party dependencies"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/devfacts"
+publish = false
+keywords = ["mcp", "gitignore", "codeowners", "editorconfig", "ai"]
+categories = ["command-line-utilities", "development-tools"]
+
+# devfacts bundles engine crates of this workspace behind one MCP server. It
+# may depend on crates inside this workspace (path dependencies) and on
+# nothing else; scripts/hygiene.sh enforces exactly that for `bundle` crates.
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+# MCP stdio server layer and its JSON value
+mcpserve = { path = "../mcpserve", version = "=0.1.0" }
+jcs = { path = "../jcs", version = "=0.1.0" }
+# repository rules (src/tools/repo.rs)
+ignorespec = { path = "../ignorespec", version = "=0.1.0" }
+codeowners = { path = "../codeowners", version = "=0.1.0" }
+ecfg = { path = "../ecfg", version = "=0.1.0" }
+
+[[bin]]
+name = "devfacts"
+path = "src/main.rs"

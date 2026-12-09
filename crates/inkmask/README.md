@@ -64,7 +64,7 @@ Errors: `BadSize` (buffer is not `width * height * 4` bytes, or a side is 0),
 
 ```console
 $ magick research/inkmask/sample/seal-photo.jpg pam:- | inkmask --json --trim - seal.pam
-{"width":640,"height":480,"ink":"#af2c44","paper":"#c0bbb1","threshold":122,"auto_threshold":122,"bbox":[115,3,424,424],"ink_pixels":42618}
+{"input":"-","ok":true,"findings":[],"width":640,"height":480,"ink":"#af2c44","paper":"#c0bbb1","threshold":122,"auto_threshold":122,"bbox":[115,3,424,424],"ink_pixels":42618}
 $ magick seal.pam seal.png
 ```
 
@@ -75,7 +75,9 @@ RGB_ALPHA, or the alpha plane as PGM with `--mask`. `--ink`, `--threshold`,
 `--softness`, `--no-flatten`, `--min-speck`, `--recolor` set the options.
 Without file names it reads standard input and writes standard output.
 Exit status 0 done, 1 the input is not a picture inkmask reads (format,
-size), 2 bad usage or a file that cannot be read or written.
+size), 2 bad usage or a file that cannot be read or written. `--json` follows
+[CLI.md](../../CLI.md): `input`, `ok` and `findings` (`inkmask/no-ink`, or
+`inkmask/not-a-picture` on an `ok: false` line) before the report.
 
 ## Gate (`make verify.inkmask`, about 40 s cold on 4 vCPU)
 
