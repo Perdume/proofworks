@@ -23,6 +23,9 @@ extern crate alloc;
 
 pub mod bigint;
 pub mod cert;
+pub mod conv;
+#[cfg(feature = "std")]
+pub mod conv_cert;
 pub mod corpus;
 pub mod format;
 pub mod gouscale;
