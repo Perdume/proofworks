@@ -8,6 +8,12 @@
 //! the way git rewrites them, including its choices of where a new variable
 //! goes and when an emptied section header is dropped.
 //!
+//! git's section rename/remove works line by line instead of through its
+//! parser and gets some files wrong (`FINDINGS.md` §1).
+//! [`rename_section_parsed`] and [`remove_section_parsed`] do the same job
+//! through the parser: byte-identical to git where git is right, and
+//! correct where it is not.
+//!
 //! Inputs are whole file contents (`None` for a file that does not exist);
 //! outputs are the new contents. Nothing here touches the file system.
 //!
@@ -684,7 +690,9 @@ fn section_name_match(buf: &[u8], name: &[u8]) -> usize {
 /// non-blank byte is `[` is taken as a header, the old name is compared
 /// case-sensitively, and a line holding a NUL byte is cut at the NUL. Those
 /// are git's behaviours; see `FINDINGS.md` for where they disagree with the
-/// parser, and [`crate::lint`] to detect such files first.
+/// parser, [`crate::lint`] to detect such files, and
+/// [`rename_section_parsed`] / [`remove_section_parsed`] for versions that
+/// use the parser.
 pub fn rename_section(
     contents: Option<&[u8]>,
     old: impl AsRef<[u8]>,
@@ -796,6 +804,178 @@ fn copy_or_rename(
     if count == 0 {
         return Err(EditError::NoSuchSection);
     }
+    Ok(out)
+}
+
+/// The base (`section` or `section.subsection`) a name refers to, the way
+/// the parser spells it: section lower-cased, the rest kept.
+fn canonical_base(name: &[u8]) -> Vec<u8> {
+    let dot = name.iter().position(|&c| c == b'.').unwrap_or(name.len());
+    let mut out: Vec<u8> = name[..dot].iter().map(u8::to_ascii_lowercase).collect();
+    out.extend_from_slice(&name[dot..]);
+    out
+}
+
+/// A section header as the parser found it.
+struct Header {
+    /// `[` offset.
+    begin: usize,
+    /// Just past `]`.
+    end: usize,
+    /// Only whitespace between the start of the line and `[`.
+    line_start: Option<usize>,
+    /// `cs->var` without the final dot.
+    base: Vec<u8>,
+}
+
+fn headers(contents: &[u8]) -> Result<Vec<Header>, EditError> {
+    let (doc, result) = parse::parse_doc(contents, Dialect::default());
+    if let Err(fail) = result {
+        return Err(EditError::BadConfigLine(fail));
+    }
+    let mut out = Vec::new();
+    for ev in doc.events.iter().filter(|e| e.kind == EventKind::Section) {
+        let ls = contents[..ev.begin]
+            .iter()
+            .rposition(|&c| c == b'\n')
+            .map_or(0, |p| p + 1);
+        let at_line_start = contents[ls..ev.begin].iter().all(|&c| is_space(c));
+        // The event runs to the next event; the header itself ends at `]`.
+        let end = ev.begin
+            + contents[ev.begin..ev.end]
+                .iter()
+                .rposition(|&c| c == b']')
+                .map_or(ev.end - ev.begin, |p| p + 1);
+        out.push(Header {
+            begin: ev.begin,
+            end,
+            line_start: at_line_start.then_some(ls),
+            base: ev.var[..ev.var.len() - 1].to_vec(),
+        });
+    }
+    Ok(out)
+}
+
+/// `git config --remove-section`, done with git's parser instead of git's
+/// line scanner.
+///
+/// Removes every section whose header the parser reads as `name` (section
+/// part in any case, subsection exact, the deprecated `[section.sub]` form
+/// lower-cased): the header line and everything up to the next real header,
+/// comments and blank lines included. On a file where
+/// [`crate::lint::lint`] reports no `SectionScanner`, `NulByte`,
+/// `HeaderCase` or `ByteOrderMark` and `name` has a lower-case section part,
+/// the result is byte for byte what [`remove_section`] (and git) produce.
+/// On the other files it removes exactly the variables of that section and
+/// nothing else, where git breaks the file (`FINDINGS.md` §1).
+///
+/// ```
+/// let text = b"[alias]\n\tsw = \"!f() { \\\n\t\t[ -z \\\"$1\\\" ] && exit 1; \\\n\t}; f\"\n[user]\n\tname = Ada\n";
+/// let out = gitconfig::edit::remove_section_parsed(Some(text), "alias").unwrap();
+/// assert_eq!(out, b"[user]\n\tname = Ada\n");
+/// ```
+pub fn remove_section_parsed(
+    contents: Option<&[u8]>,
+    name: impl AsRef<[u8]>,
+) -> Result<Vec<u8>, EditError> {
+    let Some(contents) = contents else {
+        return Err(EditError::NoSuchSection);
+    };
+    let want = canonical_base(name.as_ref());
+    let hs = headers(contents)?;
+    let mut out = Vec::with_capacity(contents.len());
+    let mut copy_from = 0usize;
+    let mut count = 0usize;
+    for (i, h) in hs.iter().enumerate() {
+        if h.base != want {
+            continue;
+        }
+        count += 1;
+        let start = h.line_start.unwrap_or(h.begin);
+        let stop = match hs.get(i + 1) {
+            Some(next) => next.line_start.unwrap_or(next.begin),
+            None => contents.len(),
+        };
+        out.extend_from_slice(&contents[copy_from..start.max(copy_from)]);
+        // A header that shared its line with the previous one leaves that
+        // line without its end.
+        if h.line_start.is_none()
+            && stop < contents.len()
+            && hs.get(i + 1).is_some_and(|n| n.line_start.is_some())
+        {
+            out.push(b'\n');
+        }
+        copy_from = copy_from.max(stop);
+    }
+    if count == 0 {
+        return Err(EditError::NoSuchSection);
+    }
+    out.extend_from_slice(&contents[copy_from..]);
+    Ok(out)
+}
+
+/// `git config --rename-section`, done with git's parser instead of git's
+/// line scanner. Same matching and the same guarantee as
+/// [`remove_section_parsed`]: byte-identical to git on files without
+/// scanner hazards, and on the others it renames exactly the sections the
+/// parser sees, touching no value.
+///
+/// Like git, a header at the start of its line is rewritten as the new
+/// header on a line of its own (indentation dropped) and anything after it
+/// on the same line moves to the next line behind a tab.
+pub fn rename_section_parsed(
+    contents: Option<&[u8]>,
+    old: impl AsRef<[u8]>,
+    new: impl AsRef<[u8]>,
+) -> Result<Vec<u8>, EditError> {
+    let new = new.as_ref();
+    if !section_name_is_ok(cstr(new)) {
+        return Err(EditError::InvalidSectionName);
+    }
+    let Some(contents) = contents else {
+        return Err(EditError::NoSuchSection);
+    };
+    let want = canonical_base(old.as_ref());
+    let mut header = Vec::new();
+    push_section(&mut header, cstr(new));
+    let hs = headers(contents)?;
+    let mut out = Vec::with_capacity(contents.len() + 32);
+    let mut copy_from = 0usize;
+    let mut count = 0usize;
+    for h in &hs {
+        if h.base != want {
+            continue;
+        }
+        count += 1;
+        match h.line_start {
+            Some(ls) => {
+                out.extend_from_slice(&contents[copy_from..ls]);
+                out.extend_from_slice(&header);
+                let line_end = contents[h.end..]
+                    .iter()
+                    .position(|&c| c == b'\n')
+                    .map_or(contents.len(), |p| h.end + p + 1);
+                let mut r = h.end;
+                while r < line_end && is_space(contents[r]) {
+                    r += 1;
+                }
+                if r < line_end {
+                    out.push(b'\t');
+                    out.extend_from_slice(&contents[r..line_end]);
+                }
+                copy_from = line_end;
+            }
+            None => {
+                out.extend_from_slice(&contents[copy_from..h.begin]);
+                out.extend_from_slice(&header[..header.len() - 1]);
+                copy_from = h.end;
+            }
+        }
+    }
+    if count == 0 {
+        return Err(EditError::NoSuchSection);
+    }
+    out.extend_from_slice(&contents[copy_from..]);
     Ok(out)
 }
 

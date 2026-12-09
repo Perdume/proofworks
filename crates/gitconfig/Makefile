@@ -17,6 +17,9 @@
 #               every block
 #             - canonical writer: parse(write(x)) lists like x, write is a
 #               fixed point, and both dialects read it the same
+#             - section ops: the parser-based rename/remove equal git's own
+#               byte for byte on hazard-free files, and on all files touch
+#               exactly the named section (git's scanner is measured too)
 #             - 300,000 mutated/random inputs without a panic, linear time
 #             - documented corners and README examples, doctests
 #
@@ -52,7 +55,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|canonical writer|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|canonical writer|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh
 

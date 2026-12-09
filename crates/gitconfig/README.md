@@ -57,8 +57,8 @@ gitconfig get [--type bool|int|bool-or-int] [--all] FILE KEY
 gitconfig set|add FILE KEY VALUE
 gitconfig unset|unset-all FILE KEY [--fixed-value V]
 gitconfig replace-all FILE KEY VALUE [--fixed-value V]
-gitconfig rename-section FILE OLD NEW
-gitconfig remove-section FILE NAME
+gitconfig rename-section [--git-scanner] FILE OLD NEW
+gitconfig remove-section [--git-scanner] FILE NAME
 gitconfig canonical FILE
 gitconfig lint FILE...                         # exit 1 if anything found
 ```
@@ -100,6 +100,14 @@ Everything else, including git's section editor treating continuation
 lines that start with `[` as headers, is reproduced as git does it: the
 point of `edit` is to write what git writes. `gitconfig lint` tells you
 when a file is one where that matters ([FINDINGS.md](FINDINGS.md) §1).
+
+For section rename/remove there is also a correct version:
+`edit::remove_section_parsed` / `edit::rename_section_parsed` find sections
+with the parser. On files without scanner hazards they write exactly what
+git writes; on the others they change exactly the named section where git
+deletes the wrong variables, misses the section or leaves a file it then
+refuses to read (removing an `[alias]` section that holds a multi-line
+shell alias is enough). The CLI uses these unless given `--git-scanner`.
 
 ## Performance
 

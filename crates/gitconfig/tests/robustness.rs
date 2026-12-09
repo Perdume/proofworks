@@ -38,6 +38,8 @@ fn no_panic_on_mutated_and_random_input() {
             let _ = edit::unset_all(Some(&doc), key, ValuePattern::Any);
             let _ = edit::remove_section(Some(&doc), "a");
             let _ = edit::rename_section(Some(&doc), "core", "x.y");
+            let _ = edit::remove_section_parsed(Some(&doc), "a");
+            let _ = edit::rename_section_parsed(Some(&doc), "core", "x.y");
         }
         n += 1;
     }

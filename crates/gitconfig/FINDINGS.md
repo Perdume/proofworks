@@ -81,7 +81,27 @@ git config -f b2 --list                  # b.x=1
 git config -f b2 --remove-section b      # fatal: no such section: b
 ```
 
-### 1d. A failed rename/remove still rewrites the file
+### 1d. Subsections containing `]`: IPv6 URLs, branch names
+
+The scanner stops comparing at the first `]`, even inside the quoted
+subsection, so it never finds such a section. Per-URL settings for IPv6
+hosts and branch names with `]` (legal: `check-ref-format` forbids `[` but
+not `]`) are affected:
+
+```sh
+printf '[http "https://[::1]:8443/"]\n\tsslVerify = false\n' > v6
+git config -f v6 --remove-section 'http.https://[::1]:8443/'   # fatal: no such section
+
+git init -q r && cd r && git commit -q --allow-empty -m x
+git branch 'fix]1' && git config 'branch.fix]1.description' 'my notes'
+git branch -m 'fix]1' fix-2          # exit 0, no warning
+git config --list --local | grep branch   # branch.fix]1.description=my notes
+```
+
+The renamed branch silently loses its description and upstream settings,
+and `git branch -D` leaves them behind.
+
+### 1e. A failed rename/remove still rewrites the file
 
 The scanner copies the file into the lock file and commits it before it
 reports "no such section" (exit 128):
@@ -97,11 +117,31 @@ git config -f n6 --remove-section zzz    # fatal: no such section: zzz
 git config -f n6 --list                  # a.b=1  a.d=2   ([c] is now in a comment)
 ```
 
-gitconfig reproduces all of 1a-1d byte for byte in `edit::rename_section` /
+gitconfig reproduces all of 1a-1e byte for byte in `edit::rename_section` /
 `edit::remove_section` (that is what the recorded corpus checks), except
 that its functions return an error without producing output when nothing
-matched (1d). The differential test models 1d with
+matched (1e). The differential test models 1e with
 `edit::git_rewrite_unmatched`.
+
+### The fix: do it with the parser
+
+`edit::remove_section_parsed` and `edit::rename_section_parsed` (and the
+CLI's `remove-section`/`rename-section` without `--git-scanner`) locate
+sections through git's parser. `make verify` checks two things about them
+on 20,000 generated files:
+
+- on the 6,565 files where `gitconfig lint` reports no `SectionScanner`,
+  `NulByte`, `HeaderCase` or `ByteOrderMark`, their output is byte for byte
+  what git's scanner writes (99,584 calls), so they are drop-in where git is
+  right;
+- on all 9,690 files git accepts, they remove exactly the variables of the
+  named section, or move exactly those to the new name, and leave a file git
+  still reads (162,304 calls). On the same files git's scanner removed the
+  wrong variables, broke the file or missed the section in 2,718 of 20,288
+  remove calls (2,374 files). The generator is built to hit these corners
+  (continuation lines, headers sharing a line, upper-case headers), so that
+  rate says nothing about real configs; it shows the property is tested,
+  not how often it bites.
 
 ## 2. git 2.43 segfaults on `--fixed-value` with a valueless variable
 
