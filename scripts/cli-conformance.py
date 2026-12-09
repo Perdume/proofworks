@@ -163,6 +163,8 @@ JSON_CASES = [
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
     ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
     ("unorm", ["compare", "--json", NASTY, "a"]), ("unorm", ["explain", "-f", "nfd", "--json", NASTY + "\u00e9"]),
+    ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
+    ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
 ]
 
 
