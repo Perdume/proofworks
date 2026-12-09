@@ -61,7 +61,13 @@ fn every_tool_is_well_formed() {
     assert_eq!(unique.len(), names.len(), "tool names are unique");
     let mut problems = Vec::new();
     for t in tools {
-        assert!(t.name.bytes().all(|c| c.is_ascii_lowercase() || c == b'_'), "{}: snake_case", t.name);
+        // snake_case: lower-case letters, digits (not first) and underscores, e.g. k8s_quantity
+        assert!(
+            t.name.starts_with(|c: char| c.is_ascii_lowercase())
+                && t.name.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_'),
+            "{}: snake_case",
+            t.name
+        );
         assert!(!t.title.is_empty() && t.description.len() > 100, "{}: title and a description that says when to use it", t.name);
         if REPO_TOOLS.contains(&t.name.as_str()) {
             assert!(t.annotations.read_only && t.annotations.idempotent && !t.annotations.destructive, "{}: read-only", t.name);
