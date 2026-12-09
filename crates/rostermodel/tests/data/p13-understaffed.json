@@ -1,0 +1,861 @@
+{
+ "days": 31,
+ "first_weekday": "fri",
+ "shifts": [
+  {
+   "id": "D",
+   "name": "데이"
+  },
+  {
+   "id": "E",
+   "name": "이브닝"
+  },
+  {
+   "id": "N",
+   "name": "나이트"
+  },
+  {
+   "id": "O",
+   "name": "휴무",
+   "work": false
+  }
+ ],
+ "people": [
+  {
+   "name": "간호사01"
+  },
+  {
+   "name": "간호사02"
+  },
+  {
+   "name": "간호사03"
+  },
+  {
+   "name": "간호사04"
+  },
+  {
+   "name": "간호사05"
+  },
+  {
+   "name": "간호사06"
+  },
+  {
+   "name": "간호사07"
+  },
+  {
+   "name": "간호사08"
+  },
+  {
+   "name": "간호사09"
+  },
+  {
+   "name": "간호사10"
+  },
+  {
+   "name": "간호사11"
+  },
+  {
+   "name": "간호사12"
+  },
+  {
+   "name": "간호사13"
+  },
+  {
+   "name": "간호사14"
+  },
+  {
+   "name": "간호사15"
+  },
+  {
+   "name": "간호사16"
+  },
+  {
+   "name": "간호사17"
+  },
+  {
+   "name": "간호사18"
+  },
+  {
+   "name": "간호사19"
+  },
+  {
+   "name": "간호사20"
+  },
+  {
+   "name": "간호사21"
+  },
+  {
+   "name": "간호사22"
+  },
+  {
+   "name": "간호사23"
+  },
+  {
+   "name": "간호사24"
+  },
+  {
+   "name": "간호사25"
+  }
+ ],
+ "rules": [
+  {
+   "type": "cover",
+   "shift": "D",
+   "min": 7,
+   "weight": 10,
+   "label": "필요 인원"
+  },
+  {
+   "type": "cover",
+   "shift": "E",
+   "min": 7,
+   "weight": 10,
+   "label": "필요 인원"
+  },
+  {
+   "type": "cover",
+   "shift": "N",
+   "min": 6,
+   "weight": 10,
+   "label": "필요 인원"
+  },
+  {
+   "type": "forbid",
+   "pattern": [
+    "N",
+    "D"
+   ]
+  },
+  {
+   "type": "forbid",
+   "pattern": [
+    "N",
+    "E"
+   ]
+  },
+  {
+   "type": "forbid",
+   "pattern": [
+    "E",
+    "D"
+   ]
+  },
+  {
+   "type": "max_run",
+   "shift": "N",
+   "max": 3
+  },
+  {
+   "type": "rest_after",
+   "shift": "N",
+   "rest": "O",
+   "rest_days": 2
+  },
+  {
+   "type": "count",
+   "shift": "O",
+   "min": 8,
+   "max": 10
+  },
+  {
+   "type": "request",
+   "who": "간호사01",
+   "day": 1,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사01",
+   "day": 9,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사01",
+   "day": 17,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사01",
+   "day": 25,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사02",
+   "day": 8,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사02",
+   "day": 16,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사02",
+   "day": 24,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사02",
+   "day": 1,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사03",
+   "day": 15,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사03",
+   "day": 23,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사03",
+   "day": 31,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사03",
+   "day": 8,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사04",
+   "day": 22,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사04",
+   "day": 30,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사04",
+   "day": 7,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사04",
+   "day": 15,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사05",
+   "day": 29,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사05",
+   "day": 6,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사05",
+   "day": 14,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사05",
+   "day": 22,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사06",
+   "day": 5,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사06",
+   "day": 13,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사06",
+   "day": 21,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사06",
+   "day": 29,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사07",
+   "day": 12,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사07",
+   "day": 20,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사07",
+   "day": 28,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사07",
+   "day": 5,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사08",
+   "day": 19,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사08",
+   "day": 27,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사08",
+   "day": 4,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사08",
+   "day": 12,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사09",
+   "day": 26,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사09",
+   "day": 3,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사09",
+   "day": 11,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사09",
+   "day": 19,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사10",
+   "day": 2,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사10",
+   "day": 10,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사10",
+   "day": 18,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사10",
+   "day": 26,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사11",
+   "day": 9,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사11",
+   "day": 17,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사11",
+   "day": 25,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사11",
+   "day": 2,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사12",
+   "day": 16,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사12",
+   "day": 24,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사12",
+   "day": 1,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사12",
+   "day": 9,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사13",
+   "day": 23,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사13",
+   "day": 31,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사13",
+   "day": 8,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사13",
+   "day": 16,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사14",
+   "day": 30,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사14",
+   "day": 7,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사14",
+   "day": 15,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사14",
+   "day": 23,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사15",
+   "day": 6,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사15",
+   "day": 14,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사15",
+   "day": 22,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사15",
+   "day": 30,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사16",
+   "day": 13,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사16",
+   "day": 21,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사16",
+   "day": 29,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사16",
+   "day": 6,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사17",
+   "day": 20,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사17",
+   "day": 28,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사17",
+   "day": 5,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사17",
+   "day": 13,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사18",
+   "day": 27,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사18",
+   "day": 4,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사18",
+   "day": 12,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사18",
+   "day": 20,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사19",
+   "day": 3,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사19",
+   "day": 11,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사19",
+   "day": 19,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사19",
+   "day": 27,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사20",
+   "day": 10,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사20",
+   "day": 18,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사20",
+   "day": 26,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사20",
+   "day": 3,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사21",
+   "day": 17,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사21",
+   "day": 25,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사21",
+   "day": 2,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사21",
+   "day": 10,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사22",
+   "day": 24,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사22",
+   "day": 1,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사22",
+   "day": 9,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사22",
+   "day": 17,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사23",
+   "day": 31,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사23",
+   "day": 8,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사23",
+   "day": 16,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사23",
+   "day": 24,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사24",
+   "day": 7,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사24",
+   "day": 15,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사24",
+   "day": 23,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사24",
+   "day": 31,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사25",
+   "day": 14,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사25",
+   "day": 22,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사25",
+   "day": 30,
+   "shift": "O",
+   "weight": 1
+  },
+  {
+   "type": "request",
+   "who": "간호사25",
+   "day": 7,
+   "shift": "O",
+   "weight": 1
+  }
+ ]
+}
