@@ -189,7 +189,13 @@ as a portability note (`SslBackend`), and an empty one, or a name no
 libcurl knows, as `BadValue`, with an empty `http.sslCAInfo` or
 `http.sslCert`. `doctor` reports a backend this machine's git lacks
 (`UnsupportedBackend`) and a CA file, certificate or key that names
-nothing.
+nothing. The files for an HTTPS proxy (`http.proxySSLCAInfo`,
+`proxySSLCert`, `proxySSLKey`) are documented as pathnames, but git hands
+them to libcurl as written: `~/certs/proxy-ca.pem` names no file and every
+fetch through the proxy dies (`LiteralPath`, FINDINGS.md §29). A missing
+`http.pinnedPubkey` file fails every HTTPS operation like a wrong key, and a
+missing `http.cookieFile` (`~/.gitcookies`) sends no cookies without a
+word; `doctor` reports both.
 
 A line with no `=` is `true` to git, but 21 keys crash git 2.52.0 when
 they have no value, and 106 crash git 2.43 (FINDINGS.md §17, measured

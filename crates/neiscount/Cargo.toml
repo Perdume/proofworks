@@ -1,0 +1,24 @@
+[package]
+name = "neiscount"
+version = "0.1.0"
+description = "Zero-dependency no_std checker for Korean school records (학교생활기록부): NEIS byte counting by the official rule (Hangul 3, ASCII 1, Enter 1), per-area character limits by school level and year, sentence-first trimming, and detection of the items the official writing guide forbids (language tests, outside contests and awards, mock exam scores, papers, books, patents, overseas activities, parents' jobs, scholarships, university, institution, company and lecturer names, the school's own name, in-school contests and licences outside their sections), with one rules file per school year"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/neiscount"
+publish = false
+keywords = ["korean", "neis", "school", "byte-count", "no_std"]
+categories = ["text-processing", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error for the parse error and the command line tool.
+std = []
+
+[[bin]]
+name = "neiscount"
+path = "src/main.rs"
+required-features = ["std"]

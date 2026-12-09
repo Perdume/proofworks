@@ -58,8 +58,11 @@ def run(path, args, stdin):
             os.close(k)
 
 
-# A usage section: "usage:" or a "USAGE" heading at the start of a line.
-USAGE = re.compile(r"^\s*usage\b", re.I | re.M)
+# A usage section: "usage:" or a "USAGE" heading at the start of a line
+# ("사용법" in a tool whose help is in Korean).
+USAGE = re.compile(r"^\s*(usage\b|사용법)", re.I | re.M)
+# The exit status line ("종료 코드" in Korean help).
+EXIT_STATUS = re.compile(r"exit status|종료 코드", re.I)
 
 
 def uses_cli_std(crate_dir):
@@ -86,7 +89,7 @@ def check(binary, crate, version, crate_dir, bindir):
     expect(rc == 0, f"--help exits {rc}, want 0")
     expect(USAGE.search(help_out), "--help prints no usage section on stdout")
     expect(binary in help_out, f"--help does not name '{binary}'")
-    expect("exit status" in help_out.lower(), "--help does not describe the exit status")
+    expect(EXIT_STATUS.search(help_out), "--help does not describe the exit status")
     expect(err == "", "--help writes to stderr")
 
     rc, out, _ = run(path, ["-h"], "block")

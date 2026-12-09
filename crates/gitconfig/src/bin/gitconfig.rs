@@ -1475,6 +1475,20 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::LiteralPath => match at_line().find_map(|e| {
+            let k = lint::path_key(e.key())?;
+            Some((
+                http_key(e, k.name),
+                String::from_utf8_lossy(e.value()?),
+                k.effect,
+            ))
+        }) {
+            Some((key, v, effect)) => format!(
+                "git passes {key} to libcurl as written, though its documentation calls it a \
+                 pathname: '{v}' is not expanded and names no file: {effect}; write the full path"
+            ),
+            None => summary.to_string(),
+        },
         lint::Hazard::SslBackend => match at_line().find_map(|e| e.value()) {
             Some(v) => format!(
                 "git dies on every http and https fetch, pull, push and clone where its libcurl \
@@ -1772,14 +1786,23 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
         use std::collections::{BTreeMap, BTreeSet};
         type Locs<'a> = Vec<include::Located<'a>>;
         let mut last: BTreeMap<Vec<u8>, (&'static lint::PathKey, Locs<'_>)> = BTreeMap::new();
-        // http.sslVerify, the URLs with a client certificate, and
+        // http.sslVerify, the URLs with a client certificate (for the
+        // server, `sslcert`, or the proxy, `proxysslcert`) or a key, and
         // http.sslBackend; `None` is `http.*` (every URL).
         let mut verify: BTreeMap<Option<&[u8]>, bool> = BTreeMap::new();
-        let mut cert: BTreeSet<Option<&[u8]>> = BTreeSet::new();
-        let mut keyed: BTreeSet<Option<&[u8]>> = BTreeSet::new();
+        let mut cert: BTreeSet<(&[u8], Option<&[u8]>)> = BTreeSet::new();
+        let mut keyed: BTreeSet<(&[u8], Option<&[u8]>)> = BTreeSet::new();
         let mut backend: BTreeMap<Vec<u8>, include::Located<'_>> = BTreeMap::new();
+        // An HTTPS proxy anywhere: the proxy's files matter only then.
+        let https = |v: &[u8]| v.len() >= 8 && v[..8].eq_ignore_ascii_case(b"https://");
+        let mut https_proxy = ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"]
+            .iter()
+            .any(|v| std::env::var_os(v).is_some_and(|v| https(v.as_encoded_bytes())));
         for loc in loaded.entries() {
             let e = &loc.entry;
+            if matches!(e.section(), b"http" | b"remote") && e.name() == b"proxy" {
+                https_proxy |= e.value().is_some_and(https);
+            }
             if e.section() == b"http" {
                 // git ignores a section whose URL it cannot parse.
                 if e.subsection()
@@ -1793,11 +1816,11 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                             verify.insert(e.subsection(), b);
                         }
                     }
-                    b"sslcert" => {
-                        cert.insert(e.subsection());
+                    b"sslcert" | b"proxysslcert" => {
+                        cert.insert((e.name(), e.subsection()));
                     }
-                    b"sslkey" => {
-                        keyed.insert(e.subsection());
+                    b"sslkey" | b"proxysslkey" => {
+                        keyed.insert((e.name(), e.subsection()));
                     }
                     b"sslbackend" => {
                         backend.insert(e.key().to_vec(), loc);
@@ -1816,6 +1839,14 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             slot.1.push(loc);
         }
         let env_set = |name: &str| std::env::var_os(name).is_some();
+        // Whether a client certificate goes with a key at this URL; a
+        // `None` key only where no http.<url> key replaces it.
+        let with_cert = |name: &'static [u8], key: &'static [u8], url: Option<&[u8]>| match url {
+            Some(_) => cert.contains(&(name, url)) || cert.contains(&(name, None)),
+            None => cert
+                .iter()
+                .any(|&(n, u)| n == name && (u.is_none() || !keyed.contains(&(key, u)))),
+        };
         for (k, locs) in last.values() {
             let url = locs[0].entry.subsection();
             // The environment wins over the files; http.<url>.* over http.*.
@@ -1830,15 +1861,19 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                         }
                 }
                 "http.sslCert" => env_set("GIT_SSL_CERT"),
-                // A key without a certificate is never read; http.sslKey
-                // only where no http.<url>.sslKey replaces it.
+                // A key without a certificate is never read.
                 "http.sslKey" => {
                     env_set("GIT_SSL_KEY")
-                        || !(env_set("GIT_SSL_CERT")
-                            || match url {
-                                Some(_) => cert.contains(&url) || cert.contains(&None),
-                                None => cert.iter().any(|u| u.is_none() || !keyed.contains(u)),
-                            })
+                        || !(env_set("GIT_SSL_CERT") || with_cert(b"sslcert", b"sslkey", url))
+                }
+                // The proxy's files (sslVerify does not reach them).
+                "http.proxySSLCAInfo" => !https_proxy || env_set("GIT_PROXY_SSL_CAINFO"),
+                "http.proxySSLCert" => !https_proxy || env_set("GIT_PROXY_SSL_CERT"),
+                "http.proxySSLKey" => {
+                    !https_proxy
+                        || env_set("GIT_PROXY_SSL_KEY")
+                        || !(env_set("GIT_PROXY_SSL_CERT")
+                            || with_cert(b"proxysslcert", b"proxysslkey", url))
                 }
                 _ => false,
             };
@@ -1854,13 +1889,25 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 // (BadValue); an empty http.sslKey matters only with a
                 // certificate.
                 if value.is_empty() {
-                    if k.name == "http.sslKey" {
+                    if matches!(k.name, "http.sslKey" | "http.proxySSLKey") {
                         path_notes.push((
                             loc.path.to_vec(),
                             loc.entry.span().start,
                             format!("MissingPath: {shown_key} is empty: {}", k.effect),
                         ));
                     }
+                    continue;
+                }
+                // Not a file: hashes of the key, and "-" (git reads no
+                // cookies then); a path git does not expand is lint's
+                // LiteralPath.
+                if (k.name == "http.pinnedPubkey" && value.starts_with(b"sha256//"))
+                    || (k.name == "http.cookieFile" && value == b"-")
+                    || (k.literal
+                        && [b"~".as_slice(), b"%(prefix)/", b":(optional)"]
+                            .iter()
+                            .any(|p| value.starts_with(p)))
+                {
                     continue;
                 }
                 let optional = value.starts_with(b":(optional)");
@@ -1889,7 +1936,10 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                         };
                         problem.map(|what| {
                             let kind = if k.dies { "MissingPath" } else { "IgnoredPath" };
-                            let hint = if k.dies && !k.optional_crashes && what == "does not exist"
+                            let hint = if k.dies
+                                && !k.optional_crashes
+                                && !k.literal
+                                && what == "does not exist"
                             {
                                 format!(" (git 2.52 and later skip ':(optional){shown_value}')")
                             } else {

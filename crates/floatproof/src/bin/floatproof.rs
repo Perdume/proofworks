@@ -6,6 +6,7 @@
 //!   floatproof show FMT HEXBITS...     one value in every style
 //!   floatproof zmij-cert gen [DIR]     derive the zmij 1.0.23 certificates into DIR (proofs/)
 //!   floatproof zmij-cert check [DIR]   re-derive and compare with the stored ones
+//!   floatproof zmij-render gen|check|mutate [DIR]   the writer's class certificate (proofs/zmij_render.cert)
 //!   floatproof corpus [DIR] [f32|f64]  boundary-hard f32/f64 corpus with expected outputs (corpus/)
 //!
 //! FMT is one of f16, bf16, e4m3, e5m2.
@@ -34,6 +35,8 @@ usage:
   floatproof zmij-cert gen [DIR]          derive the zmij 1.0.23 certificates into DIR (proofs/)
   floatproof zmij-cert check [DIR]        re-derive and compare with the stored ones
   floatproof zmij-cert mutate             every injected defect must be rejected
+  floatproof zmij-render gen|check|mutate [DIR]
+                                          the writer's class certificate (proofs/zmij_render.cert)
   floatproof corpus [DIR] [f32|f64]       boundary-hard f32/f64 corpus with expected outputs (corpus/)
 
 FMT is one of f16, bf16, e4m3, e5m2.
@@ -209,6 +212,66 @@ fn zmij_cert(args: &[String]) -> ExitCode {
     }
 }
 
+fn zmij_render(args: &[String]) -> ExitCode {
+    use floatproof::render::{RENDER_MUTATION, RENDER_MUTATIONS};
+    use floatproof::render_cert::{F32_LAYOUT, F64_LAYOUT, domain_check, spec_certificate};
+    use std::sync::atomic::Ordering;
+    let sub = args.first().map(String::as_str).unwrap_or("");
+    if !matches!(sub, "gen" | "check" | "mutate") {
+        cli::usage_error("zmij-render needs gen, check or mutate");
+    }
+    let dir = args.get(1).cloned().unwrap_or_else(|| String::from("proofs"));
+    let path = format!("{dir}/zmij_render.cert");
+    let t = Instant::now();
+    let mut ok = true;
+    for l in [F64_LAYOUT, F32_LAYOUT] {
+        let (fails, note) = domain_check(&l);
+        println!("domain {note}: {} failures", fails.len());
+        for f in fails.iter().take(10) {
+            println!("  FAIL {f}");
+        }
+        ok &= fails.is_empty();
+    }
+    match sub {
+        "gen" | "check" => {
+            let (text, failures, runs) = spec_certificate();
+            for f in failures.iter().take(20) {
+                println!("  FAIL {f}");
+            }
+            ok &= failures.is_empty();
+            let lines = text.lines().filter(|l| !l.starts_with('#') && !l.starts_with('T')).count();
+            if sub == "gen" {
+                std::fs::write(&path, &text).expect("write certificate");
+                println!("zmij-render: {lines} classes, {runs} writer runs, {} failures -> {path} ({:.1}s, fnv {:016x})",
+                    failures.len(), t.elapsed().as_secs_f64(), floatproof::cert::fingerprint(&text));
+            } else {
+                let stored = std::fs::read_to_string(&path).unwrap_or_default();
+                let same = stored == text;
+                println!("zmij-render: {lines} classes, {runs} writer runs, {} failures; stored {path} {} ({:.1}s, fnv {:016x})",
+                    failures.len(), if same { "matches byte for byte" } else { "DIFFERS" }, t.elapsed().as_secs_f64(),
+                    floatproof::cert::fingerprint(&text));
+                ok &= same;
+            }
+        }
+        "mutate" => {
+            let stored = std::fs::read_to_string(&path).unwrap_or_default();
+            let mut caught = 0;
+            for (i, what) in RENDER_MUTATIONS.iter().enumerate() {
+                RENDER_MUTATION.store(i as u8 + 1, Ordering::Relaxed);
+                let (text, _, _) = spec_certificate();
+                let differ = text.lines().zip(stored.lines()).filter(|(a, b)| a != b).count();
+                println!("render mutation {}: {what}: {differ} certificate classes differ", i + 1);
+                caught += (differ > 0) as usize;
+            }
+            RENDER_MUTATION.store(0, Ordering::Relaxed);
+            println!("{caught}/{} injected rendering defects rejected", RENDER_MUTATIONS.len());
+            ok &= caught == RENDER_MUTATIONS.len();
+        }
+        _ => unreachable!("checked above"),
+    }
+    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
 fn corpus(args: &[String]) -> ExitCode {
     use floatproof::corpus::binade;
     use floatproof::zmij::Width;
@@ -291,6 +354,7 @@ fn main() -> ExitCode {
             if exhaustive(&fmts) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "zmij-cert" => zmij_cert(&args[1..]),
+        "zmij-render" => zmij_render(&args[1..]),
         "corpus" => corpus(&args[1..]),
         "dump" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {

@@ -1,6 +1,6 @@
 # 명령줄 규칙
 
-저장소의 바이너리 75개(크레이트별 도구 74개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
+저장소의 바이너리 78개(크레이트별 도구 77개 + [proofkit](crates/proofkit))는 같은 규칙으로 움직인다.
 도구 하나를 익히면 나머지도 같은 방식으로 쓰고, 스크립트와 CI에서는 종료 코드와 JSON 모양을
 도구마다 따로 외우지 않아도 된다.
 
@@ -48,6 +48,7 @@ Try 'tarsync --help'.
 ```
 
 표준오류에 `<도구>: <내용>` 한 줄, 사용 오류면 `Try '<도구> --help'.`를 덧붙인다. 표준출력에는 결과만 쓴다.
+비개발자용으로 도움말이 한국어인 도구(neiscount 등)는 `usage:`·`exit status:` 대신 `사용법:`·`종료 코드:`를 쓴다.
 
 ## `--json`
 
@@ -74,8 +75,8 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 실행 전체에 객체 하나(`ok`, `files`, `hunks`, `refused`, `written`)를 쓴다. `ignorespec why --json`은 git
 check-ignore 종료 코드를 따르므로 `ok` 없이 경로마다 판정 근거(`path`, `ignored`, `decided_by` 등)를 쓴다.
 
-통일 이후 들어온 도구의 `--json`(csvfix, ghaflow, gongmun, jpegmeta, kmask, ooxmlscan, robotsguard, rostermodel, seatplan,
-secretmask, sendcheck, tablediff, zipfix)은 아직 각자의 보고서 모양이고 각 README에 있다. 이 도구들도 `--help`, `--version`, 종료 코드,
+통일 이후 들어온 도구의 `--json`(csvfix, ghaflow, gongmun, gongmunapp, jpegmeta, kmask, neiscount, ooxmlscan, robotsguard,
+rostermodel, seatplan, secretmask, sendcheck, sheetmerge, tablediff, zipfix)은 아직 각자의 보고서 모양이고 각 README에 있다. 이 도구들도 `--help`, `--version`, 종료 코드,
 터미널 규칙은 지키며 `make cli`가 확인한다. JSON 모양을 맞추는 일은 남은 작업이다.
 
 ## `--fail-on`
