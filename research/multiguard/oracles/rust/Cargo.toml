@@ -1,0 +1,14 @@
+# multer oracle (axum's multipart parser). Not part of the proofworks workspace.
+[package]
+name = "mg-oracle-multer"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+multer = "=3.1.0"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-executor = "0.3"
+bytes = "1"
