@@ -181,11 +181,27 @@
 |---|---|---|
 | 1 | `crates/proofkit`: 단일 바이너리 CLI. `check` 10종(url·base64·hex·int·float·percent·json·query·image·version), `canon` 5종, 코덱 13종, 체크섬 10종, 셸 단어 분리·인용, `explain`·`list`, `--json`·`--lines`·`--fail-on`, 종료 코드 0/1/2 | 완료 |
 | 1.5 | httpguard 흡수: `check` 5종 추가(ip·domain·cookie·content-type·data-url), 합계 15종. ip에는 URL 파서 행을 더해 `127.0.0.1.`·`①②⑦.0.0.1`·`%31%32%37.0.0.1`처럼 URL 파서만 주소로 읽는 호스트를 잡는다 | 완료 |
-| 2 | `scan`: 저장소 파일(Dockerfile·.env·TOML·CSV·git 설정·Terraform) 검사, 줄 번호가 붙은 결과. 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 예정 |
+| 2 | `scan`: 저장소 파일 7종(Dockerfile·.env·Terraform·TOML·JSON·CSV·git 설정)을 git이 보는 대로 훑어 파일·줄 번호로 보고. 심각도 한 척도(high 서로 다르게 읽음, medium 한쪽만 거부 또는 비교 못 함, low 참고), 출력 4종(text·json·github·sarif), `--only`·`--exclude`·`--disable`·`--as`·`--show-values`, 종료 코드 0/1/2 | 완료 |
+| 2b | 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 예정 |
 | 3 | `mcp`: 같은 검사를 MCP 서버로 제공 | 예정 |
 | 4 | 브라우저 플레이그라운드(같은 라이브러리의 wasm 빌드) | 예정 |
 
-게이트(`make verify.proofkit`, 1.5단계 기준 약 20초): 생성 입력 64,038건에서 판정이 엔진 판정과 일치(15종 중 12종), 적대적 입력 79,289건에서 패닉 없음·출력 안전·JSON 유효, 정규형 4,793건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 21개 바이트 단위 재현, ip의 URL 파서 행은 Node.js 22 기록 4,000건(`crates/proofkit/tests/data/whatwg-host.tsv`, 생성기 `research/proofkit/whatwg-host.mjs`)과 대조. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다(엔진 25개). 1단계 수치는 40,643건·55,894건·3,684건·예시 18개였다.
+게이트(`make verify.proofkit`, 빌드된 상태에서 약 6초): 생성 입력 64,038건에서 판정이 엔진 판정과 일치(15종 중 12종), 적대적 입력 79,289건에서 패닉 없음·출력 안전·JSON 유효, 정규형 4,793건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 24개 바이트 단위 재현, ip의 URL 파서 행은 Node.js 22 기록 4,000건(`crates/proofkit/tests/data/whatwg-host.tsv`, 생성기 `research/proofkit/whatwg-host.mjs`)과 대조. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다(엔진 32개). 1단계 수치는 40,643건·55,894건·3,684건·예시 18개였다.
+
+2단계(`scan`)가 게이트에 더한 것:
+
+- 생성 파일 15,533개(7종)에서 모든 지적이 엔진의 지적과 같다(같은 규칙, 같은 줄). 엔진이 증명한 portable 프로파일 안의 파일에는 지적이 없다.
+- 적대적 파일 42,028개에서 패닉 없음, 모든 지적에 설명이 있음, 출력은 인쇄 가능한 텍스트이고 JSON·SARIF가 유효.
+- 파서를 고갈시키도록 만든 파일 299개(중첩 100만 단계, 키 한 개에 점 10만 개, 끝없는 주석 블록 등)가 1 MiB 스택에서 전부 보고로 끝난다(80개는 `not-checked`).
+- 표시한 값을 넣은 `.env`·CSV·JSON·git 설정 15,000개(지적이 나온 것 14,373개)에서 어떤 지적도 그 값을 인용하지 않는다(`--show-values`를 줄 때만 값이 나온다).
+- git 인덱스 리더: 실제 git 2.43이 쓴 인덱스 4종(버전 2·3·4, SHA-1·SHA-256) 282개 경로가 `git ls-files`와 같고, 분할 인덱스는 거부하며, 손상된 인덱스 48,304개에서 패닉도 부분 목록도 없다. `research/proofkit/git-index.sh`가 기록을 다시 만들고, 무시·강제 추가·부정 패턴·중첩 저장소가 섞인 실제 저장소에서 걷기 전체를 git과 대조한다.
+- 통합 테스트 11개(`tests/scan.rs`): 종료 코드, git이 보는 대로 걷기, 읽지 못한 인덱스는 추측하지 않고 경고, 심볼릭 링크 미추적, `--exclude`·`--only`·`--disable`, `--as`, 값 비노출, 네 출력 형식의 지적 일치, 너무 큰 파일, 파서 고갈 파일, 옵션 범위.
+
+게이트 밖 기록: SARIF 출력 5종(데모, 실제 패키지, 적대적 파일, 대형, 빈 결과)이 OASIS SARIF 2.1.0 스키마를 통과한다(`research/proofkit/sarif-validate.py`). PyPI·npm·crates.io에 공개된 패키지 117개를 풀어 돌린 결과는 해당 종류 파일 2,789개에 16초, 기본 기준(medium 이상)에서 Dockerfile 0/98, TOML 0/469, Terraform 0/5, JSON 3/1,964(2^53 초과 정수 2건, 짝 없는 서러게이트 1건, 모두 실제로 있는 것), `.env` 3/7과 git 설정 1/5(모두 bat·environs의 시험용 파일), CSV 45/237(대부분 csvkit·agate·bat·papaparse가 일부러 깨뜨려 둔 시험 파일, 나머지는 Latin-1 데이터와 줄바꿈 혼용)이다. 실제 파일에서 `not-checked`는 한 건도 나오지 않았다.
+
+scan의 원칙은 "비교하지 못한 것을 깨끗하다고 보이게 두지 않는다"이다. 엔진이 받아들이지 못하는 파일(너무 깊은 중첩, UTF-8이 아닌 텍스트, 4 MiB를 넘는 설정 파일)은 medium `<종류>/not-checked`로 보고하고, 건너뛴 파일은 모든 출력 형식에 남기며, `.gitignore`에 줄을 더해도 커밋된 파일은 검사에서 빠지지 않는다(git 인덱스를 직접 읽는다). `.env`·CSV·JSON의 값과 git 설정 URL의 비밀번호는 보고서에 나오지 않는다.
+
+scan을 만들며 드러난 엔진 쪽 빈틈 다섯 가지(proofkit 쪽에서는 한도를 두어 `not-checked`로 보고하고, 엔진 수정은 엔진 빈틈 스레드로 넘김): tomlguard는 점으로 이은 키가 10만 개쯤이면 재귀로 스택이 넘친다. dotenv-canon은 `${...}` 중첩에서 시간과 메모리가 제곱으로 늘고, 주석 줄이 연속되면 줄마다 한 번씩 재귀한다(`get_statement_start`, Go 원본의 재귀를 그대로 옮긴 부분; 1 MiB 스택에서 약 3만 줄). gitconfig는 `insteadOf` 항목 검사가 제곱 시간이다. csvguard는 리더 8개의 표를 모두 메모리에 두어 짧은 칸으로 채운 파일에서 입력 1바이트당 약 400바이트를 쓴다.
 
 proofkit은 엔진을 `version = "=0.1.0"`으로 정확히 고정한다. README 예시와 판정 대조가 엔진 출력과 바이트 단위로 묶여 있고, `make publish-check`의 dry run이 crates.io에 이미 있는 같은 이름의 다른 크레이트(예: `shlex` 0.1.1)로 해석되는 것을 막기 위해서다. 엔진의 `version`을 올리면 `crates/proofkit/Cargo.toml`의 해당 줄도 같이 올려야 워크스페이스가 풀린다.
 

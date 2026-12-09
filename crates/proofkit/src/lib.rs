@@ -44,7 +44,9 @@ pub mod hash;
 pub mod json;
 pub mod report;
 pub mod rules;
+pub mod scan;
 pub mod shell;
+pub mod walk;
 
 /// The version of this build.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
