@@ -1,0 +1,23 @@
+# DRAT certificates checked by `make verify` (tier quick) and `make verify-full` (all).
+# Each line: n s t p k file tier [options]. The checker rebuilds the formula
+# `ramsey sym-cnf n s t p k [options]` itself; the proof file is the only input.
+# Meaning of an UNSAT certificate: no (s,t,n)-graph has an automorphism made of
+# k cycles of length p and n-kp fixed points (with --sb: after the symmetry
+# breaking of cnf::add_symmetry_breaking, which keeps a representative of every
+# isomorphism class; see research/ramsey/README.md).
+43 5 5 43 1 n43_p43_k1.drat.xz quick
+43 5 5 41 1 n43_p41_k1.drat.xz quick
+43 5 5 37 1 n43_p37_k1.drat.xz quick
+43 5 5 31 1 n43_p31_k1.drat.xz quick
+43 5 5 29 1 n43_p29_k1.drat.xz quick
+43 5 5 23 1 n43_p23_k1.drat.xz quick
+43 5 5 19 2 n43_p19_k2.drat.xz quick
+43 5 5 19 1 n43_p19_k1.drat.xz quick
+43 5 5 17 2 n43_p17_k2.drat.xz quick
+43 5 5 17 1 n43_p17_k1.drat.xz quick
+43 5 5 13 3 n43_p13_k3.drat.xz full
+43 5 5 13 2 n43_p13_k2.drat.xz quick
+43 5 5 11 3 n43_p11_k3.drat.xz quick
+43 5 5 11 2 n43_p11_k2.drat.xz quick
+43 5 5 7 4 n43_p7_k4_sb.drat.xz quick --sb
+43 5 5 7 5 n43_p7_k5_sb.drat.xz full --sb

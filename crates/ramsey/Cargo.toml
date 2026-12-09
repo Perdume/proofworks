@@ -1,0 +1,18 @@
+[package]
+name = "ramsey"
+version = "0.1.0"
+description = "Zero-dependency Ramsey graph toolkit: (s,t)-graph verifier, exact one-vertex extension search with RUP proofs, canonical labelling, symmetric CNF generator and a DRAT proof checker"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/ramsey"
+publish = false
+keywords = ["ramsey", "graph", "sat", "drat", "combinatorics"]
+categories = ["mathematics", "algorithms"]
+
+[dependencies]
+
+[[bin]]
+name = "ramsey"
+path = "src/main.rs"
