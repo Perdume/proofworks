@@ -633,7 +633,7 @@ Limits to keep in mind:
 - devfacts tools that write files (`patch_apply`) are not registered in this server, which only takes the devfacts tools declared read-only; use `devfacts mcp` for them.
 - Values from `.env`, CSV and JSON files on disk are never part of a `scan_files` result, and the caller cannot ask for them. `scan_text` can quote values, from text that the caller sent.
 - No result of `find_secrets` or `mask_secrets` carries a secret that was found. A finding has a masked preview; the numbered placeholders of `mask_secrets` come without the map that would turn them back into values, and there is no argument that asks for it.
-- One call does a bounded amount of work: for `scan_files`, at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`. `find_secrets` and `mask_secrets` take a text of at most 1,048,576 characters; a longer one is refused, not cut.
+- One call does a bounded amount of work: for `scan_files`, at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`. `check_value` takes a value of at most 100,000 characters and lists at most ten findings of one rule; the rest are counted in `not_listed` and named in the summary. `find_secrets` and `mask_secrets` take a text of at most 1,048,576 characters; a longer one is refused, not cut.
 - Arguments are checked against the tool's schema before anything runs; a call that does not fit comes back as an error that names the field, for the assistant to correct.
 
 The protocol layer is [`mcpserve`](../mcpserve), a crate of this repository: MCP 2026-07-28 and, for older clients, the `initialize` handshake of 2024-11-05 to 2025-11-25, checked against the official schemas of each revision.
@@ -762,6 +762,8 @@ $ proofkit check int --json 010
 ```
 
 Keys of a check result: `input`, `ok`, `kind`, `verdict` (`consistent`, `divergent`, `rejected`, `not-checked`), `summary`, `findings` (each with `rule`, `severity`, `message`, and `detail` when the rule is documented), `readings` (each with `reader`, `result`) and `canonical` (or `null`).
+
+A report is something to read, however long the value is. A rule that fires on every byte of a value is listed ten times and counted: the text form says how many more findings the rule has, and the JSON form has `omitted` (each with `rule`, `severity`, `count`) after `findings` when anything was left out. The verdict, the exit status and the canonical form are those of the whole value.
 
 `scan` has its own formats and options: see [In CI](#in-ci) above.
 

@@ -202,10 +202,13 @@ fn check_value() -> Tool {
             "ok":{{"type":"boolean","description":"false when readers disagree, the input is rejected or was not checked, or a finding is medium or high"}},
             "verdict":{{"type":"string","enum":["consistent","divergent","rejected","not-checked"]}},
             "summary":{{"type":"string"}},
-            "findings":{{"type":"array","items":{{"type":"object","properties":{{"rule":{{"type":"string"}},"severity":{SEVERITY_SCHEMA},"message":{{"type":"string"}},"detail":{{"type":"string","description":"what the rule means and what to do"}}}},"required":["rule","severity","message"]}}}},
+            "findings":{{"type":"array","description":"most severe first; at most {per_rule} of one rule and severity","items":{{"type":"object","properties":{{"rule":{{"type":"string"}},"severity":{SEVERITY_SCHEMA},"message":{{"type":"string"}},"detail":{{"type":"string","description":"what the rule means and what to do"}}}},"required":["rule","severity","message"]}}}},
+            "not_listed":{counted},
             "readings":{{"type":"array","description":"what each reader makes of the value, when the check models readers one by one","items":{{"type":"object","properties":{{"reader":{{"type":"string"}},"result":{{"type":"string"}}}},"required":["reader","result"]}}}},
             "canonical":{{"type":["string","null"],"description":"a spelling every reader agrees on, when there is one"}}
-        }},"required":["kind","ok","verdict","summary","findings","readings","canonical"]}}"#
+        }},"required":["kind","ok","verdict","summary","findings","readings","canonical"]}}"#,
+        per_rule = crate::report::PER_RULE,
+        counted = counted_schema(),
     );
     Tool::new(
         "check_value",
@@ -223,16 +226,42 @@ fn check_value() -> Tool {
             let ok = !report.fails(Severity::Medium);
             let mut summary = format!("{}: {}", report.verdict.label(), report.summary);
             if !report.findings.is_empty() {
-                let listed: Vec<String> = report.findings.iter().take(6).map(|f| format!("{} ({})", f.rule, f.severity.as_str())).collect();
-                let more = if report.findings.len() > listed.len() { ", ..." } else { "" };
+                // Each rule and severity once, with how many findings it has in all.
+                let mut groups: Vec<(&str, Severity, usize)> = Vec::new();
+                for f in &report.findings {
+                    match groups.iter_mut().find(|(rule, severity, _)| *rule == f.rule && *severity == f.severity) {
+                        Some(group) => group.2 += 1,
+                        None => groups.push((&f.rule, f.severity, 1)),
+                    }
+                }
+                for (rule, severity, count) in &report.omitted {
+                    if let Some(group) = groups.iter_mut().find(|(r, s, _)| r == rule && s == severity) {
+                        group.2 += count;
+                    }
+                }
+                let listed: Vec<String> = groups
+                    .iter()
+                    .take(6)
+                    .map(|(rule, severity, count)| match count {
+                        1 => format!("{rule} ({})", severity.as_str()),
+                        _ => format!("{rule} ({}, {} findings)", severity.as_str(), scan::thousands(*count)),
+                    })
+                    .collect();
+                let more = if groups.len() > listed.len() { ", ..." } else { "" };
                 summary.push_str(&format!(" Findings: {}{more}.", listed.join(", ")));
             }
+            let unlisted: usize = report.omitted.iter().map(|(_, _, count)| count).sum();
+            if unlisted > 0 {
+                summary.push_str(&format!(" {} of them are counted in not_listed, not listed.", scan::thousands(unlisted)));
+            }
             if let (Some(canonical), true) = (&report.canonical, report.verdict != Verdict::Rejected) {
-                summary.push_str(&format!(" Canonical form: {}", visible(canonical, 200)));
+                let shown = if canonical.is_empty() { "(empty)".to_string() } else { visible(canonical, 200) };
+                summary.push_str(&format!(" Canonical form: {shown}"));
             }
             let mut pairs = vec![("kind".to_string(), json::s(kind)), ("ok".to_string(), Json::Bool(ok))];
             if let Json::Object(rest) = report.to_json() {
-                pairs.extend(rest.into_iter().filter(|(key, _)| key != "kind" && key != "input"));
+                // What the command line calls omitted is not_listed in every tool here.
+                pairs.extend(rest.into_iter().filter(|(key, _)| key != "kind" && key != "input").map(|(key, value)| (if key == "omitted" { "not_listed".to_string() } else { key }, value)));
             }
             ToolResult::ok(summary, Json::Object(pairs))
         },
@@ -944,6 +973,32 @@ mod tests {
         let agreed = call(&server, "check_value", r#"{"kind":"url","value":"HTTPS://Example.COM:443/a"}"#);
         assert_eq!(agreed.summary, "OK: Browsers and the server-side parsers extract the same host and port. Canonical form: https://example.com/a");
         assert_eq!(json::get(agreed.structured.as_ref().unwrap(), "ok"), Some(&Json::Bool(true)));
+        assert_eq!(json::get(agreed.structured.as_ref().unwrap(), "not_listed"), None);
+    }
+
+    #[test]
+    fn the_longest_value_gets_a_report_of_a_size_to_read() {
+        // Base64 has a finding for every byte that is not base64. A value of
+        // the longest length made of nothing else used to come back as a
+        // list of a hundred thousand of them, after minutes.
+        let server = here();
+        let started = std::time::Instant::now();
+        let value = "!".repeat(MAX_VALUE_CHARS);
+        let result = call(&server, "check_value", &format!(r#"{{"kind":"base64","value":"{value}"}}"#));
+        assert!(!result.is_error, "{}", result.summary);
+        assert_eq!(
+            result.summary,
+            "DIVERGENT: Lenient decoders accept this spelling; strict decoders reject it. Findings: base64/non-canonical (medium), base64/stray-byte (low, 100,000 findings). 99,990 of them are counted in not_listed, not listed. Canonical form: (empty)"
+        );
+        let structured = result.structured.unwrap();
+        let findings = json::get(&structured, "findings").and_then(json::as_array).unwrap();
+        let stray = findings.iter().filter(|f| json::get(f, "rule").and_then(json::as_str) == Some("base64/stray-byte")).count();
+        assert_eq!(stray, crate::report::PER_RULE);
+        assert_eq!(json::to_string(json::get(&structured, "not_listed").unwrap()), r#"[{"rule":"base64/stray-byte","severity":"low","count":99990}]"#);
+        // The whole answer, not only the list: a few kilobytes.
+        let size = json::to_string(&structured).len();
+        assert!(size < 16_384, "{size} bytes");
+        assert!(started.elapsed() < std::time::Duration::from_secs(20), "{:?}", started.elapsed());
     }
 
     #[test]
