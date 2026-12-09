@@ -490,7 +490,7 @@ fn selftest(corpus: &str, icu: &str, wcw: &str) -> i32 {
     }
     let narrow = Options::default();
     let wide = Options { ambiguous_wide: true };
-    let (mut gbad, mut wbad, mut corrected) = (0, 0, 0);
+    let (mut gbad, mut wbad, mut differ) = (0, 0, 0);
     for k in 0..c.len() {
         let s = decode_hex(c[k]).unwrap_or_else(|| fatal(format_args!("{corpus}:{}: bad line", k + 1)));
         let seg: Vec<String> = graphemes(&s).map(|g| g.chars().count().to_string()).collect();
@@ -513,11 +513,11 @@ fn selftest(corpus: &str, icu: &str, wcw: &str) -> i32 {
             }
         }
         if width(&s, &narrow).map_or(-1, |v| v as i64) != compat::wcswidth(&s, &narrow) {
-            corrected += 1;
+            differ += 1;
         }
     }
     println!(
-        "selftest: {} strings; graphemes differ from Intl.Segmenter: {gbad}; wcswidth differs from Python wcwidth: {wbad}; width corrections (ZWJ, VS15): {corrected}",
+        "selftest: {} strings; graphemes differ from Intl.Segmenter: {gbad}; wcswidth differs from Python wcwidth: {wbad}; width differs from wcswidth (ZWJ, VS15): {differ}",
         c.len()
     );
     if gbad == 0 && wbad == 0 { 0 } else { 1 }

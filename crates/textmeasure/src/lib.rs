@@ -14,7 +14,7 @@
 //! Grapheme clusters follow UAX #29 for Unicode 17.0 and agree with every case of
 //! the official `GraphemeBreakTest.txt` and with `Intl.Segmenter` of Node 22 (ICU
 //! 78). Terminal width per code point is exactly Python `wcwidth` 0.8.3; for strings
-//! see [`width`] (and [`compat`] for that library bug for bug). [`scan`] lists
+//! see [`width`] (and [`compat`] for that library's exact string results). [`scan`] lists
 //! invisible, bidi, control and other characters a reader cannot see, and [`fit`]
 //! cuts text to a limit without splitting a character.
 //!

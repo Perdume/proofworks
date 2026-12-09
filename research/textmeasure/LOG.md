@@ -26,8 +26,8 @@ Unicode 18, `wcwidth` >= 0.8.4).
 | `oracle/wcwidth_strings.py` | `wcswidth` (narrow, wide, controls removed) of each corpus string |
 | `oracle/wcwidth_codepoints.py` | wcwidth of every scalar value alone and in 9 contexts, run-length encoded (1,800 runs) |
 | `oracle/live.sh` | `make verify-full`: fresh corpora through both oracles and `textmeasure selftest` |
-| `oracle/glibc_wcwidth.c`, `oracle/compare_glibc.py` | `make survey`: FINDINGS.md finding 3 |
-| `probes/form_crlf.js` | FINDINGS.md finding 4 (Chromium textarea `maxlength` and CRLF) |
+| `oracle/glibc_wcwidth.c`, `oracle/compare_glibc.py` | `make survey`: FINDINGS.md finding 1 |
+| `probes/form_crlf.js` | FINDINGS.md finding 2 (Chromium textarea `maxlength` and CRLF) |
 
 ## Results
 
@@ -37,8 +37,8 @@ Unicode 18, `wcwidth` >= 0.8.4).
 - Recorded corpus (15,000 strings): `Intl.Segmenter` 0 differences;
   `wcswidth` narrow/wide/controls-removed 0 differences.
 - Fresh corpora, seeds 101, 202, 303, 200,000 strings each: 0 and 0.
-- `width` (with the two corrections) differs from `wcswidth` on 1,627 of the
-  15,000 recorded strings, every one involving a ZWJ or a VS15.
+- `width` differs from `wcswidth` on 1,627 of the 15,000 recorded strings,
+  every one involving a ZWJ or a VS15 (the two places the models differ).
 - `make oracle-drift.textmeasure`: VERIFIED, 5 files identical.
 - Speed (`textmeasure bench`, one core): graphemes ~400 MB/s, width ~400 MB/s,
   `measure` (all units) ~120 MB/s, `scan` ~200 MB/s.

@@ -130,7 +130,7 @@ fn wcwidth_every_code_point_in_ten_contexts() {
 }
 
 #[test]
-fn wcswidth_corpus_bug_for_bug() {
+fn wcswidth_corpus_result_for_result() {
     let strings = corpus();
     let want = data("wcwidth_strings.txt");
     let want: Vec<&str> = want.lines().collect();
@@ -150,8 +150,8 @@ fn wcswidth_corpus_bug_for_bug() {
     assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), strings.len(), bad[..bad.len().min(20)].join("\n"));
 }
 
-/// `width` differs from wcwidth 0.8.3 only through its two documented
-/// corrections, so every difference must involve a ZWJ or a VS15.
+/// `width` differs from wcwidth 0.8.3 only in its two documented places, so
+/// every difference must involve a ZWJ or a VS15.
 #[test]
 fn width_differs_from_wcswidth_only_at_zwj_or_vs15() {
     let mut differ = 0;
@@ -163,6 +163,6 @@ fn width_differs_from_wcswidth_only_at_zwj_or_vs15() {
             assert!(s.contains('\u{200D}') || s.contains('\u{FE0E}'), "{s:?}: {ours} vs {theirs}");
         }
     }
-    // Both corrections show up in the corpus (the count is a regression guard).
+    // Both show up in the corpus (the count is a regression guard).
     assert!(differ > 50, "{differ}");
 }

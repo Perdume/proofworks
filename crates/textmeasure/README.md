@@ -30,7 +30,7 @@ width        7     terminal cells
 | grapheme clusters | official Unicode 17.0 [`GraphemeBreakTest.txt`](https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt) | 766 of 766 cases |
 | grapheme clusters | Node 22 `Intl.Segmenter` (ICU 78.3, Unicode 17.0) | 15,000 recorded strings + 600,000 fresh ones in `verify-full`: 0 differences |
 | width of one code point | Python [`wcwidth`](https://pypi.org/project/wcwidth/) 0.8.3 (last release on Unicode 17.0) | all 1,112,064 scalar values, both `ambiguous_width` settings, alone and in 8 more contexts (VS16, VS15, after a letter, between consonants, after a virama, before a skin tone, before ZWJ, after a regional indicator): 0 differences |
-| width of a string | Python `wcwidth.wcswidth` 0.8.3 | `compat::wcswidth` (narrow, wide and controls-removed) on 15,000 recorded + 600,000 fresh strings: 0 differences |
+| width of a string | Python `wcwidth.wcswidth` 0.8.3 | `compat::wcswidth` (narrow, wide and controls-removed) on 15,000 recorded + 600,000 fresh strings: 0 differences; `width` differs only on strings with a ZWJ or VS15 (checked for every difference) |
 | tables | regenerated from the pinned UCD files (`research/textmeasure/SOURCES.sha256`) | byte-identical (`make tables-check`) |
 
 The generated strings (`research/textmeasure/oracle/corpus.py`) concentrate on
@@ -69,7 +69,7 @@ $ textmeasure --json --unit utf16 --max 3 abcd
 - `count` (the default): every unit; `--unit U --max N` exits 1 when a text is
   over the limit. Line breaks are reported because a browser submits each one
   as CRLF: a `<textarea maxlength=100>` accepts 100 UTF-16 units with LF, and
-  the server receives more (FINDINGS.md, finding 4).
+  the server receives more (FINDINGS.md, finding 2).
 - `graphemes`: each cluster with code points, offsets (`--json`) and width.
 - `scan`: characters a reader cannot see or that change what they see, with
   their position as a byte offset, a Python index and a JavaScript index. Kinds:
@@ -129,9 +129,11 @@ cluster is at most 2 cells, VS16 widens a narrow emoji-capable base, VS15
 narrows a wide one, a spacing mark makes its cluster 2 cells, a virama joins
 the next consonant into the same cluster, the second regional indicator of a
 pair and a skin tone after an emoji add nothing, and an emoji ZWJ sequence is
-one 2-cell cluster. It corrects two wcwidth 0.8.3 bugs (FINDINGS.md, findings
-1 and 2); `compat::wcswidth` keeps them, to predict what a Python program
-using that library computes.
+one 2-cell cluster. It differs from wcwidth 0.8.3's `wcswidth` in two places: the
+character after a ZWJ joins the ZWJ's cluster only in an emoji ZWJ sequence
+(UAX #29 GB11; any other ZWJ is zero-width by itself), and VS15 narrows a
+character at most once. `compat::wcswidth` returns exactly what wcwidth 0.8.3
+returns, to predict what a Python program using that library computes.
 
 Terminals differ in what they actually draw, mostly for emoji sequences and
 complex scripts; the model is what wcwidth-based programs (and terminals that
@@ -143,7 +145,7 @@ terminal.
 ```sh
 make verify        # < 60 s: unsafe audit, no_std, wasm32, tests, conformance, selftest, speed floor
 make verify-full   # + tables regenerated and diffed, 3 x 200,000 fresh strings through Node and Python
-make survey        # FINDINGS.md finding 3 (glibc)
+make survey        # FINDINGS.md finding 1 (glibc)
 ```
 
 Speed (one core, `textmeasure bench`): graphemes about 400 MB/s, width about

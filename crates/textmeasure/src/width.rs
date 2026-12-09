@@ -4,16 +4,14 @@
 //! the 1,114,112 code points, both `ambiguous_width` settings; tests/data). For
 //! strings it is that library's `wcswidth()` state machine (grapheme clusters
 //! capped at 2 cells, VS16 widens, VS15 narrows, spacing marks and virama
-//! conjuncts, emoji ZWJ sequences, regional indicator pairs, skin tones), with two
-//! corrections that the [`compat`](crate::compat) module leaves in:
+//! conjuncts, emoji ZWJ sequences, regional indicator pairs, skin tones), except
+//! in two places, where [`compat`](crate::compat) keeps the library's results:
 //!
-//! 1. A ZWJ swallows the next character only in an emoji ZWJ sequence (the last
-//!    measured character is an emoji or regional indicator and the next one is
-//!    Extended_Pictographic). wcwidth 0.8.3 swallows whatever follows any ZWJ, so
-//!    `"a\u{200D}b"` measures 1 and `"一\u{200D}一"` measures 2, against its own
-//!    specification ("only the ZWJ itself is zero-width").
-//! 2. VS15 narrows a wide character once. wcwidth 0.8.3 subtracts a cell for every
-//!    repeated VS15, so `"⌚\u{FE0E}\u{FE0E}\u{FE0E}"` measures -1 and four measure -2.
+//! 1. The character after a ZWJ joins the ZWJ's cluster (and adds no width) only
+//!    in an emoji ZWJ sequence: the last measured character is an emoji or
+//!    regional indicator and the next one is Extended_Pictographic (UAX #29
+//!    GB11). Any other ZWJ is zero-width by itself.
+//! 2. VS15 narrows a wide character at most once.
 
 use crate::Options;
 use crate::props::{Props, is_fitzpatrick, is_regional_indicator, props, props_u32};
@@ -29,7 +27,7 @@ pub(crate) struct WidthMachine {
     cluster: i64,
     /// wcwidth's `last_measured_idx >= 0`: a base that VS16/VS15/Mc may modify.
     last_valid: bool,
-    /// wcwidth's `last_measured_ucs` (NONE for -1).
+    /// wcwidth's `last_measured_ucs` (NONE when there is none).
     last_ucs: u32,
     last_w: i64,
     prev_virama: bool,
@@ -91,11 +89,11 @@ impl WidthMachine {
             if self.prev_virama {
                 return;
             }
-            let swallow = match next {
+            let joins = match next {
                 None => false,
                 Some(n) => self.compat || (emoji_zwj_member(self.last_ucs) && props(n).ext_pict()),
             };
-            if swallow {
+            if joins {
                 self.last_w = 0;
                 self.skip_next = true;
             }

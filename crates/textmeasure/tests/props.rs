@@ -54,15 +54,15 @@ fn clusters_tile_the_text() {
 }
 
 #[test]
-fn width_never_negative_and_compat_marks_controls() {
+fn width_none_exactly_for_controls() {
     for s in corpus() {
         let has_control = s.chars().any(|c| (1..0x20).contains(&(c as u32)) || (0x7F..0xA0).contains(&(c as u32)));
         match width(&s, &O) {
             None => assert!(has_control),
             Some(_) => assert!(!has_control),
         }
-        if has_control {
-            assert!(compat::wcswidth(&s, &O) == -1 || s.contains('\u{200D}'), "{s:?}");
+        if has_control && !s.contains('\u{200D}') {
+            assert_eq!(compat::wcswidth(&s, &O), -1, "{s:?}");
         }
     }
 }
@@ -127,22 +127,18 @@ fn ambiguous_wide_only_changes_ambiguous() {
 }
 
 #[test]
-fn width_corrections() {
-    // ZWJ after a letter or ideograph: wcwidth 0.8.3 drops the next character.
+fn width_zwj_and_vs15() {
+    // A ZWJ outside an emoji sequence is zero-width by itself.
     assert_eq!(width("a\u{200D}b", &O), Some(2));
-    assert_eq!(compat::wcswidth("a\u{200D}b", &O), 1);
     assert_eq!(width("一\u{200D}一", &O), Some(4));
-    assert_eq!(compat::wcswidth("一\u{200D}一", &O), 2);
-    // Emoji ZWJ sequences still make one two-cell cluster.
+    // Emoji ZWJ sequences are one two-cell cluster.
     assert_eq!(width("👩\u{200D}💻", &O), Some(2));
     assert_eq!(width("🏳\u{FE0F}\u{200D}🌈", &O), Some(2));
-    // Repeated VS15 narrows once.
+    // VS15 narrows a wide emoji-capable character once.
+    assert_eq!(width("⌚\u{FE0E}", &O), Some(1));
     assert_eq!(width("⌚\u{FE0E}\u{FE0E}\u{FE0E}", &O), Some(1));
-    assert_eq!(compat::wcswidth("⌚\u{FE0E}\u{FE0E}\u{FE0E}", &O), -1);
-    assert_eq!(compat::wcswidth("⌚\u{FE0E}\u{FE0E}\u{FE0E}\u{FE0E}", &O), -2);
-    // A regional indicator after a ZWJ is not swallowed.
+    // A regional indicator after a ZWJ is measured.
     assert_eq!(width("🇰\u{200D}🇷🇰", &O), Some(4));
-    assert_eq!(compat::wcswidth("🇰\u{200D}🇷🇰", &O), 2);
 }
 
 #[test]
