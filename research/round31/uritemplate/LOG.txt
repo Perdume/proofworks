@@ -1,0 +1,59 @@
+Round 31 — uritemplate (RFC 6570 URI Template expander)
+=======================================================
+
+Target (self-directed): RFC 6570 URI Template expansion -- the hypermedia
+mechanism in REST APIs, OpenAPI/JSON-Hyper-Schema, and Link headers.
+
+Pivot note: round 31 was planned as CPE (the other vuln-feed identifier
+alongside purl). The only runnable CPE oracle is the `cpe` PyPI package, which
+is a 2015-era project that fails to build a wheel on Python 3.13 and is not a
+faithful NIST IR 7695 implementation -- a poor oracle. URI Templates have a far
+crisper oracle: the OFFICIAL uritemplate-test suite, maintained by the spec
+authors, with published expected expansions. CPE remains a candidate for a later
+round once a trustworthy oracle is found (e.g. a maintained Go library).
+
+Oracle: the official uritemplate-test suite
+(github.com/uri-templates/uritemplate-test). Its JSON files publish the
+authoritative expansions (and, where variable order is unspecified, the SET of
+acceptable answers), plus negative tests whose templates must be rejected. Every
+conforming library self-certifies against it, so no third-party process needs to
+run -- the expected outputs ARE the oracle.
+
+Files (vendored suite + generator):
+  spec-examples.json, spec-examples-by-section.json, extended-tests.json,
+  negative-tests.json  -- the official suite, fetched from raw.githubusercontent.
+  gen.py  -- reads the JSON and emits crates/uritemplate/tests/corpus.rs
+             (groups of {variables, cases}; Exp::One / Exp::Any / Exp::Invalid).
+
+Algorithm (RFC 6570 §3.2), implemented in crates/uritemplate/src/lib.rs:
+  - Literals: copy unreserved ∪ reserved and existing %XX triplets; percent-
+    encode everything else (space, ", <, >, \, ^, `, |, non-ASCII). NB the
+    suite keeps `'` as a literal even though the §2.1 ABNF omits it.
+  - Operator table (first, sep, named, ifemp, allow) for  (none) + . / ; ? & #.
+  - Value encoding: U = unreserved only; U+R (for + and #) = unreserved ∪
+    reserved kept and valid %XX triplets preserved (a lone % becomes %25).
+  - Prefix `:N` counts N Unicode code points, then encodes (multibyte-correct:
+    {greek:1} -> %CE%B1, {clef:1} -> %F0%9D%84%9E).
+  - Explode `*`: lists emit members (named: name=member); associative arrays
+    always emit key=value (key encoded), named uses ifemp for empty values.
+  - Rejection: invalid operators (= , ! @ | $ ~ - ...), bad varnames (space,
+    '-', leading/trailing/doubled '.', bad %XX), bad prefixes (:0, :01, :10000,
+    :non-digit, : empty, :N combined with *), prefix on a composite value,
+    unterminated '{' / stray '}' / nested '{'.
+
+Fixes to 0 mismatch:
+  2 fails -> literal `'` (and the rest of the reserved set) must be kept, not
+             percent-encoded. Changed is_literal_ascii to unreserved ∪ reserved.
+  0 fails -> all 270 cases pass.
+
+Results (make verify.uritemplate):
+  oracle:     270 cases (234 positive, 36 negative) pass the official
+              uritemplate-test suite (0 mismatch).
+  robustness: 400000 random templates, no panic, deterministic, ASCII output.
+  documented: RFC 6570 examples hold.
+  hygiene:    no_std + alloc, forbid(unsafe_code), 0 external deps, wasm32.
+
+Regenerate: cd research/round31/uritemplate && \
+  for f in spec-examples spec-examples-by-section extended-tests negative-tests; do \
+    curl -sSO https://raw.githubusercontent.com/uri-templates/uritemplate-test/master/$f.json; done && \
+  python3 -I gen.py
