@@ -916,7 +916,7 @@ fn main() -> ExitCode {
         "doctor" => doctor(args, dialect),
         "credential" => match args.split_first() {
             Some((url, files)) => credential(url, files, dialect),
-            None => bad_args(cmd),
+            None => bad_args(&cmd),
         },
         _ => cli::usage_error(format_args!("unknown command '{cmd}'")),
     }
