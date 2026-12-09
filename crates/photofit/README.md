@@ -74,15 +74,19 @@ WASM 호출 규약은 안올림 공통입니다: `mem_alloc(len)`, `mem_free(ptr
 
 ```sh
 photofit specs                                  # 규격 표
-photofit plan passport --kb 200                 # 목표(JSON): 413×531, 300DPI, 200000바이트
-photofit plan custom --cm 3x4 --dpi 600         # 709×945
+photofit plan passport --kb 200                 # 목표: 413×531, 300DPI, 200000바이트
+photofit plan custom --cm 3x4 --dpi 600 --json  # 709×945, JSON 한 줄
 photofit inspect IMG_0001.jpg                   # 위치정보·촬영정보·방향·DPI
+photofit inspect --json *.jpg                   # 사진마다 한 줄, 위치정보는 photofit/gps finding
 photofit clean IMG_0001.jpg -o 보낼사진.jpg       # 화질 그대로 위치정보만 지우기
 photofit clean IMG_0001.jpg --all --dpi 300     # 방향만 남기고 모두 지우기 + DPI
 photofit zip 모음.zip a.jpg b.jpg
 ```
 
 크기 맞추기와 JPEG 압축은 브라우저 화면이 합니다(브라우저의 인코더를 쓰므로 CLI에는 없음).
+
+명령줄 규칙은 저장소 공통([CLI.md](../../CLI.md))을 따릅니다: `--help`, `--version`, `--json`은 입력마다 JSON 한 줄(`input`, `ok`, `findings` 뒤에 보고서),
+종료 코드 0 성공, 1 읽을 수 없는 사진·없는 규격·맞출 수 없는 크기·지운 뒤 확인 실패, 2 사용 오류·파일 없음.
 
 ## 검증
 
