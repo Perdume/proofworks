@@ -45,8 +45,9 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 [devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
-CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처를 알려 준다.
-각 도구는 실제 git과 엔진의 기록 사례로 대조 검증된다.
+CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
+robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
+각 도구는 실제 git·Python과 엔진의 기록 사례로 대조 검증된다.
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks devfacts
@@ -229,6 +230,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [gongmun](crates/gongmun) | 공문서 표기 점검·자동 수정 엔진: 날짜 `2026. 12. 9.`·틀린 요일, 24시각제 시각, 금액 `금113,560원(금일십일만삼천오백육십원)`과 한글 불일치, 항목 기호 1.→가.→1)→가)→(1)→(가)→①→㉮, `끝.`·붙임, 쌍점·쉼표·괄호와 괄호 뒤 조사, 맞춤법·띄어쓰기·다듬은 말·극존칭. 규칙마다 2025 행정업무운영 편람 쪽수 |
 | [gongmunapp](crates/gongmunapp) | **공문서 점검기**: 공문 본문을 붙여 넣으면 편람 표기 위반마다 밑줄과 이유·근거 쪽수를 보여 주고, 하나씩·종류별·전부 고쳐 처음 글과 비교한 뒤 복사하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/gongmun/dist/gongmun.html)) + CLI. 금액 한글 변환, 날짜·시각 변환, 민원 문서 모드 |
 | [neiscount](crates/neiscount) | 학교생활기록부 글자수 엔진: 나이스 바이트(기재요령 각주대로 한글 3·영문·숫자 1·엔터 1), 학교급·학년도별 영역 한도(2024 고, 2025·2026 초·중·고), 한도에 맞춰 문장 끝에서 자르기, 기재요령이 금지한 표현 16개 범주(공인어학시험·교외대회·대학명·부모 직업 등)를 근거 쪽수와 함께 찾음. 규칙은 학년도별 데이터 파일 |
+| [saenggibu](crates/saenggibu) | **생기부 점검기**: 학교생활기록부 문장의 나이스 바이트를 영역 한도와 비교하고 기재요령이 금지한 표현에 밑줄과 근거 쪽수를 다는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/saenggibu/dist/saenggibu.html)) + CLI. 한도에 맞춰 문장 끝에서 자르기, 반 전체 엑셀·CSV를 점검해 문제 칸을 칠하고 메모를 단 결과 엑셀. 규칙은 학년도마다 바뀌므로 화면의 학년도를 확인 |
 | [fname](crates/fname) | 파일 이름 규칙 엔진: 윈도우·맥·리눅스·OneDrive가 받지 않는 이름(예약어 `CON.txt`, 끝의 `.`, 금지 문자, 길이)을 출처 단 표로 검사, 찾아 바꾸기(`*`·`?`)·번호·날짜·복사 흔적 지우기·명단 틀 `{학번}_{이름}` 규칙 줄, 한국어 이름 명단 짝짓기(가장 긴 일치, 경계, 동명이인은 "확인 필요"), 겹치지 않고 순환(a→b, b→a)도 임시 이름으로 푸는 바꾸기 계획과 정확한 되돌리기. 이름을 직접 바꾸지는 않음 |
 | [sheetmap](crates/sheetmap) | **양식 변환 규칙** 엔진: 주문서를 택배·마켓 업로드 양식으로 바꾸는 레시피(버전 있는 JSON: 출력 열마다 단계, 취소 줄 빼기·한 칸 여러 상품 펼치기·중복 빼기·정렬). 전화(+82·빠진 0·전각)·우편번호 5자리·날짜(오전/오후·엑셀 일련번호)·숫자 정리, 못 고친 값은 그대로 두고 알림, 레시피를 한국어로 설명. 파이썬 2차 구현과 400만 입력 일치 |
 | [stampcut](crates/stampcut) | **도장·서명 배경 제거**: 스캔·휴대폰 사진의 도장·서명에서 종이와 그림자를 지우고 잉크만 남겨, 정한 mm·DPI(PNG `pHYs` 기록)의 투명 PNG로 만드는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/stampcut/dist/stampcut.html)) + CLI. 잉크 색 고르기·통일, 회전·자르기, 여러 장 ZIP. 받은 파일이 엔진 결과와 바이트 단위로 같음 |
@@ -236,6 +238,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [sheetdiff](crates/sheetdiff) | **엑셀 비교**: 명단·재고·정산 파일의 옛 판과 새 판에서 추가된 줄, 삭제된 줄, 바뀐 칸을 찾아 색칠한 .xlsx 보고서로 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetdiff/dist/sheetdiff.html)) + CLI. 키 열 추천, 머리글 행·열 순서 맞추기, CSV(CP949)와 엑셀 섞어 비교 |
 | [hwp5read](crates/hwp5read) | 한글 **.hwp(HWP 5.0) 본문 읽기** 엔진: 문단(개요 번호 1.·가.·글머리표 재구성), 표(합친 칸·캡션·표 안의 표), 머리말·꼬리말, 각주·미주, 글상자, 그림 참조를 doctext와 같은 블록 모형으로, 굵게·기울임·크기·정렬까지. 암호·배포용·DRM 문서는 판별해 안내만. 옛한글 PUA는 그대로 두고 경고. pyhwp 샘플과 옛한글 자리 뺀 일치 1.0000, 보도자료 23건 pdftotext 대조 가중 평균 0.992 |
 | [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
+| [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
 
 #### 보내기 전 30초 점검
 
@@ -260,6 +263,10 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 #### 엑셀 두 판 비교
 
 명단·재고·정산 파일이 고쳐져 돌아왔을 때 [`apps/sheetdiff/dist/sheetdiff.html`](apps/sheetdiff/dist/sheetdiff.html)을 내려받아 더블클릭하고 옛 판과 새 판을 끌어다 놓는다. 인터넷이 없어도 되고 파일은 그 컴퓨터 밖으로 나가지 않는다. 사번·학번·주문번호처럼 줄마다 다른 열을 찾아 짝지을 열로 추천하고(없으면 줄 순서로 비교), 열 순서가 다르거나 `연락처`가 `전화번호`로 바뀌어도 같은 열로 맞춘다. 화면에는 추가(초록)·삭제(빨강)·바뀐 칸(노랑, 이전 값 함께)이 개수와 함께 나오고, **비교 보고서 받기**를 누르면 새 판에 바뀐 곳을 칠한 엑셀 파일이 저장된다. 한쪽이 옛 한글 CSV(CP949)여도 된다. 명령줄에서는 `sheetdiff 옛판.xlsx 새판.xlsx --xlsx 보고서.xlsx`.
+
+#### 생기부 글자수와 기재 금지 사항 점검
+
+[`apps/saenggibu/dist/saenggibu.html`](apps/saenggibu/dist/saenggibu.html)을 내려받아 더블클릭하고 학교급과 학년도를 고른 뒤 세특·행특 글을 붙여 넣는다. 인터넷이 없어도 되고 학생 기록은 그 컴퓨터 밖으로 나가지 않는다. 기재요령 각주대로 센 나이스 바이트가 영역 한도까지 얼마 남았는지, 넘으면 문장 끝 어디서 자르면 되는지 보여 주고, 공인어학시험·교외상·대학명·부모 직업처럼 적지 말라는 표현에 밑줄과 기재요령 쪽수를 단다. 반 전체 엑셀·CSV를 넣으면 학생마다 점검해 넘은 칸은 빨강, 금지 의심 칸은 노랑으로 칠하고 메모를 단 결과 엑셀을 준다. 규칙은 학년도마다 바뀌므로 화면의 학년도를 확인한다. 명령줄에서는 `saenggibu --batch 3반.xlsx -o 결과.xlsx`.
 
 #### 자리 바꾸기·모둠 나누기
 

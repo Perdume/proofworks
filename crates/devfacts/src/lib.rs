@@ -5,7 +5,8 @@
 //! mental model of git, GitHub or EditorConfig, and the model is wrong in the
 //! common traps: a tracked file is not affected by `.gitignore`, `!keep.txt`
 //! cannot re-include a file inside an excluded directory, the last matching
-//! CODEOWNERS line wins, `apps/*` on GitHub owns only direct children. Each
+//! CODEOWNERS line wins, `apps/*` on GitHub owns only direct children,
+//! Googlebot takes the longest robots.txt rule and older Pythons the first. Each
 //! devfacts tool answers from an engine of this workspace that is checked
 //! against the real program, and says which rule decided.
 //!
@@ -24,7 +25,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// What every client is told about when to use this server. The list of
 /// tools is appended by [`instructions`].
-pub const INSTRUCTIONS: &str = "devfacts gives the exact answer of git, GitHub, EditorConfig and other developer tools for questions about this project. When you need to know how git, GitHub, npm, cron or Kubernetes treats something (whether a path is ignored, what a .gitignore edit changes, who owns a path under CODEOWNERS, which editor settings apply to a file), call the matching tool instead of reasoning it out: the common mental models are wrong in exactly the cases that matter, and each tool reports the rule that decided. Paths are relative to the project root and may not leave it.";
+pub const INSTRUCTIONS: &str = "devfacts gives the exact answer of git, GitHub, EditorConfig and other developer tools for questions about this project. When you need to know how git, GitHub, npm, cron or Kubernetes treats something (whether a path is ignored, what a .gitignore edit changes, who owns a path under CODEOWNERS, which editor settings apply to a file, whether robots.txt lets a crawler fetch a URL), call the matching tool instead of reasoning it out: the common mental models are wrong in exactly the cases that matter, and each tool reports the rule that decided. Paths are relative to the project root and may not leave it.";
 
 /// The server instructions: [`INSTRUCTIONS`] and one line per tool.
 pub fn instructions() -> String {

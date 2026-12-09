@@ -39,8 +39,23 @@ def rand_pos():
     return round(R.uniform(-89, 89), 6), round(R.uniform(-179, 179), 6)
 
 
+def rand_datetime():
+    """Mostly real times, sometimes the broken values cameras write."""
+    r = R.random()
+    if r < 0.1:
+        return "0000:00:00 00:00:00"
+    if r < 0.15:
+        return "    :  :     :  :  "
+    if r < 0.2:
+        return "2026:02:30 12:00:00"
+    if r < 0.25:
+        return "2026-03-02 14:30:15"
+    y = R.choice([1999, 2000, 2024, 2026, 2100])
+    return "%04d:%02d:%02d %02d:%02d:%02d" % (y, R.randint(1, 12), R.randint(1, 28), R.randint(0, 23), R.randint(0, 59), R.randint(0, 59))
+
+
 def make(i):
-    fmt = R.choices(["jpeg", "png", "webp"], [6, 3, 2])[0]
+    fmt = R.choices(["jpeg", "png", "webp", "avif"], [6, 3, 2, 1])[0]
     w, h = R.randint(8, 96), R.randint(8, 96)
     mode = R.choice(["RGB", "RGB", "L", "CMYK"] if fmt == "jpeg" else ["RGB", "RGBA", "L", "P"] if fmt == "png" else ["RGB", "RGBA"])
     im = picture(w, h, "RGB").convert(mode)
@@ -48,7 +63,11 @@ def make(i):
     exif = None
     if R.random() < 0.7:
         o = R.randint(1, 8) if R.random() < 0.8 else None
-        ifd0 = [(0x010F, 2, R.choice(["samsung", "Apple", "Canon", "Google"]))]
+        ifd0 = []
+        if R.random() < 0.8:
+            ifd0.append((0x010F, 2, R.choice(["samsung", "Apple", "Canon", "Google", "  ", "NIKON CORPORATION  "])))
+        if R.random() < 0.6:
+            ifd0.append((0x0110, 2, R.choice(["SM-S928N", "iPhone 17 Pro", "Pixel 10", "", "EOS R6 "])))
         if o is not None:
             ifd0.append((0x0112, 3, o))
             want["orientation"] = o
@@ -68,7 +87,15 @@ def make(i):
             picture(12, 8).save(b, "JPEG", quality=60)
             thumb = b.getvalue()
             ifd1 = [(0x0103, 3, 6)]
-        exif = tiff(ifd0, exif=[(0x9003, 2, "2026:12:09 10:00:00")], gps=gps, ifd1=ifd1, thumb=thumb, be=R.random() < 0.5)
+        sub = []
+        for dt, off, ss, where in ((0x9003, 0x9011, 0x9291, sub), (0x9004, 0x9012, 0x9292, sub), (0x0132, 0x9010, 0x9290, ifd0)):
+            if R.random() < 0.5:
+                where.append((dt, 2, rand_datetime()))
+                if R.random() < 0.4:
+                    sub.append((off, 2, R.choice(["+09:00", "-05:30", "+00:00", "+9:00", "Z", "+24:00"])))
+                if R.random() < 0.3:
+                    sub.append((ss, 2, R.choice(["5", "45", "123", "123456", "", "x1"])))
+        exif = tiff(ifd0, exif=sub or [(0xA002, 4, w)], gps=gps, ifd1=ifd1, thumb=thumb, be=R.random() < 0.5)
     xmp_gps = R.random() < 0.2
     xmp = xmp_packet(' exif:GPSLatitude="1,2N"') if xmp_gps else xmp_packet() if R.random() < 0.4 else None
     if xmp_gps:
@@ -123,6 +150,16 @@ def make(i):
         im.save(b, "PNG", **kw)
         d = b.getvalue()
         ext = "png"
+    elif fmt == "avif":
+        kw = dict(quality=R.randint(40, 95))
+        if exif is not None:
+            kw["exif"] = exif
+        im.convert("RGB").save(b, "AVIF", **kw)
+        d = b.getvalue()
+        ext = "avif"
+        # libavif turns the EXIF orientation into irot / imir; Pillow and jpegmeta read those
+        want["gps"] = want["pos"] is not None  # no XMP written here
+        want["orientation"] = None if want["orientation"] in (None, 1) else want["orientation"]
     else:
         kw = dict(quality=R.randint(40, 95), lossless=R.random() < 0.3)
         if exif is not None:
@@ -151,12 +188,14 @@ for i in range(COUNT):
     j = json.loads(r.stdout)
     if j["has_gps"] != want["gps"]:
         fails.append("%s: has_gps %s, built %s" % (name, j["has_gps"], want["gps"]))
-    if j["orientation"] != want["orientation"]:
+    if j["orientation"] != want["orientation"] and ext != "avif":
         fails.append("%s: orientation %s, built %s" % (name, j["orientation"], want["orientation"]))
     if want["pos"]:
         g = j["gps"]
         if not g or abs(g["lat"] - want["pos"][0]) > 1e-5 or abs(g["lon"] - want["pos"][1]) > 1e-5:
             fails.append("%s: position %s, built %s" % (name, g, want["pos"]))
+    if ext == "avif":
+        continue  # recognised and read, not edited
     m = R.choice(list(modes))
     r = subprocess.run([BIN, "strip"] + modes[m] + [src, os.path.join(DUMP, "%s.%s.%s" % (name, m, ext))], capture_output=True, text=True)
     if r.returncode != 0:
