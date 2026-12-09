@@ -22,6 +22,21 @@
 //! `no_std` + `alloc`, no dependencies, no `unsafe`. The `std` feature (on
 //! by default) adds [`fs`]: loading the rules of a real repository and
 //! walking its working tree like `git ls-files -o`.
+//!
+//! [`glob`] is bash 5.3's pathname expansion (a port of `glob.c`,
+//! `sm_loop.c` and `braces.c`), checked against bash on the cases in
+//! `spec/glob/` (see `GLOB.md`):
+//!
+//! ```
+//! use ignorespec::glob::{expand, Glob, MemTree, Options};
+//! let tree = MemTree::new([(&b"src/a.c"[..], false), (b"src/.hidden.c", false), (b"docs", true)]);
+//! let opts = Options::default(); // globstar on, no dotglob, case-sensitive
+//! assert_eq!(expand(b"**/*.{c,h}", opts, &tree), [b"src/a.c".to_vec()]);
+//! assert_eq!(expand(b"*/", opts, &tree), [b"docs/".to_vec(), b"src/".to_vec()]);
+//! let g = Glob::new(b"src/**/*.c", opts);
+//! assert!(g.matches(b"src/a.c", false));
+//! assert!(!g.matches(b"src/.hidden.c", false));
+//! ```
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -33,6 +48,7 @@ extern crate std;
 pub mod case;
 #[cfg(feature = "std")]
 pub mod fs;
+pub mod glob;
 pub mod index;
 pub mod pattern;
 pub mod stack;

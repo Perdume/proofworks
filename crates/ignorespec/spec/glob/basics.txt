@@ -1,0 +1,2973 @@
+# Hand-written glob cases; the expect sections are bash 5.3 output (bashoracle.py fill).
+
+### basics-0
+--- glob
+*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+a
+d
+e
+x.c
+
+### basics-1
+--- glob
+**
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+B/x.c
+a
+a/b
+a/b/g
+a/f
+d
+e
+x.c
+
+### basics-2
+--- glob
+a/**
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/
+a/b
+a/b/g
+a/f
+
+### basics-3
+--- glob
+**/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+B/
+a/
+a/b/
+d/
+e/
+
+### basics-4
+--- glob
+*/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+B/
+a/
+d/
+e/
+
+### basics-5
+--- glob
+.*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.dot
+.h
+
+### basics-6
+--- glob
+[.]dot
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+
+### basics-7
+--- glob
+?dot
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+
+### basics-8
+--- glob
+**/.e
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/.e
+
+### basics-9
+--- glob
+.h/**
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.h/
+.h/x
+.h/x/y
+
+### basics-10
+--- glob
+[a/b]
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+[a/b]
+
+### basics-11
+--- glob
+\*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+*
+
+### basics-12
+--- glob
+a//f
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a//f
+
+### basics-13
+--- glob
+a/*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b
+a/f
+
+### basics-14
+--- glob
+**/*.c
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+B/x.c
+x.c
+
+### basics-15
+--- glob
+**/x.c
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+B/x.c
+x.c
+
+### basics-16
+--- glob
+*.[cC]
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+x.c
+
+### basics-17
+--- glob
+*.?
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+x.c
+
+### basics-18
+--- glob
+a/**/g
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b/g
+
+### basics-19
+--- glob
+a/**/b/**
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b
+a/b/g
+
+### basics-20
+--- glob
+**/**
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+B/x.c
+a
+a/b
+a/b/g
+a/f
+d
+e
+x.c
+
+### basics-21
+--- glob
+**/**/f
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/f
+
+### basics-22
+--- glob
+**/.*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.dot
+.h
+a/.e
+d/.k
+
+### basics-23
+--- glob
+.h/**/y
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.h/x/y
+
+### basics-24
+--- glob
+a/b/../f
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b/../f
+
+### basics-25
+--- glob
+a/[bf]
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b
+a/f
+
+### basics-26
+--- glob
+a/[!b]
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/f
+
+### basics-27
+--- glob
+a/[^b]
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/f
+
+### basics-28
+--- glob
+[[:upper:]]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+
+### basics-29
+--- glob
+[[:lower:]]
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a
+d
+e
+
+### basics-30
+--- glob
+nothing*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+
+### basics-31
+--- glob
+nothing
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+nothing
+
+### basics-32
+--- glob
+a/\f
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/f
+
+### basics-33
+--- glob
+a\/f
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/f
+
+### basics-34
+--- glob
+{a,d}/*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b
+a/f
+
+### basics-35
+--- glob
+{a,d}/.*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/.e
+d/.k
+
+### basics-36
+--- glob
+x.{c,h}
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+x.c
+x.h
+
+### basics-37
+--- glob
+{x,y}.c
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+x.c
+y.c
+
+### basics-38
+--- glob
+a/{b,f}
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b
+a/f
+
+### basics-39
+--- glob
+*/{b,f}
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b
+a/f
+
+### basics-40
+--- glob
+{1..3}
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+1
+2
+3
+
+### basics-41
+--- glob
+{a..c}
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a
+b
+c
+
+### basics-42
+--- glob
+e/*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+
+### basics-43
+--- glob
+e/**
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+e/
+
+### basics-44
+--- glob
+e/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+e/
+
+### basics-45
+--- glob
+e/**/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+e/
+
+### basics-46
+--- glob
+a/b/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b/
+
+### basics-47
+--- glob
+a/b/**/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b/
+
+### basics-48
+--- glob
+*/**/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+B/
+a/
+a/b/
+d/
+e/
+
+### basics-49
+--- glob
+***
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+a
+d
+e
+x.c
+
+### basics-50
+--- glob
+a/***
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b
+a/f
+
+### basics-51
+--- glob
+*/*/*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b/g
+
+### basics-52
+--- glob
+*/*/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b/
+
+### basics-53
+--- glob
+**/g/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+
+### basics-54
+--- glob
+[!.]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+a
+d
+e
+x.c
+
+### basics-55
+--- glob
+[^.]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+a
+d
+e
+x.c
+
+### basics-56
+--- glob
+[.]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+
+### basics-57
+--- glob
+\.*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.dot
+.h
+
+### basics-58
+--- glob
+.?
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.h
+
+### basics-59
+--- glob
+..
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+..
+
+### basics-60
+--- glob
+.
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.
+
+### basics-61
+--- glob
+.[a-z]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.dot
+.h
+
+### basics-62
+--- glob
+a/.[!.]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/.e
+
+### basics-63
+config dotglob
+--- glob
+*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.dot
+.h
+A.C
+B
+a
+d
+e
+x.c
+
+### basics-64
+config dotglob
+--- glob
+**
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.dot
+.h
+.h/x
+.h/x/y
+A.C
+B
+B/x.c
+a
+a/.e
+a/b
+a/b/g
+a/f
+d
+d/.k
+e
+x.c
+
+### basics-65
+config dotglob
+--- glob
+**/x
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.h/x
+
+### basics-66
+config dotglob
+--- glob
+*/*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.h/x
+B/x.c
+a/.e
+a/b
+a/f
+d/.k
+
+### basics-67
+config dotglob
+--- glob
+.*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+.dot
+.h
+
+### basics-68
+config dotglob
+--- glob
+a/*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/.e
+a/b
+a/f
+
+### basics-69
+config nocaseglob
+--- glob
+*.c
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+x.c
+
+### basics-70
+config nocaseglob
+--- glob
+b/*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+
+### basics-71
+config nocaseglob
+--- glob
+[a]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+a
+
+### basics-72
+config nocaseglob
+--- glob
+[[:upper:]]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+
+### basics-73
+config nocaseglob
+--- glob
+X.c
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+X.c
+
+### basics-74
+config nocaseglob
+--- glob
+a.c
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a.c
+
+### basics-75
+config nocaseglob
+--- glob
+*.C
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+x.c
+
+### basics-76
+config nocaseglob
+--- glob
+[A-Z]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+a
+d
+e
+x.c
+
+### basics-77
+config nocaseglob
+--- glob
+[a-z]*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+a
+d
+e
+x.c
+
+### basics-78
+config nocaseglob
+--- glob
+A.*
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+
+### basics-79
+config noglobstar
+--- glob
+**
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+A.C
+B
+a
+d
+e
+x.c
+
+### basics-80
+config noglobstar
+--- glob
+**/x.c
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+B/x.c
+
+### basics-81
+config noglobstar
+--- glob
+a/**
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+a/b
+a/f
+
+### basics-82
+config noglobstar
+--- glob
+**/
+--- tree
+a/b/g
+a/f
+a/.e
+.dot
+.h/x/y
+d/.k
+x.c
+A.C
+B/x.c
+e/
+--- expect
+B/
+a/
+d/
+e/
+
+### basics-83
+--- glob
+[[]*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+[a]
+
+### basics-84
+--- glob
+[]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+]
+
+### basics-85
+--- glob
+[!]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+*
+-
+?
+a
+b
+
+### basics-86
+--- glob
+\[a\]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+[a]
+
+### basics-87
+--- glob
+[\[]a]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+[a]
+
+### basics-88
+--- glob
+*\]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+[a]
+]
+a]
+
+### basics-89
+--- glob
+[a-]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+-
+a
+
+### basics-90
+--- glob
+[-]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+-
+
+### basics-91
+--- glob
+[!a-z]*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+!a
+*
+-
+?
+[a]
+\a
+]
+^b
+{a,b}
+⟨c3⟩⟨a9⟩
+
+### basics-92
+--- glob
+\\*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+\a
+
+### basics-93
+--- glob
+*\\*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+\a
+
+### basics-94
+--- glob
+?
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+*
+-
+?
+]
+a
+b
+
+### basics-95
+--- glob
+\*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+*
+
+### basics-96
+--- glob
+\?
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+?
+
+### basics-97
+--- glob
+[*?]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+*
+?
+
+### basics-98
+--- glob
+\{a,b\}
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+{a,b}
+
+### basics-99
+--- glob
+{a\,b}
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+{a,b}
+
+### basics-100
+--- glob
+[[:punct:]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+*
+-
+?
+]
+
+### basics-101
+--- glob
+[[:punct:]]*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+!a
+*
+-
+?
+[a]
+\a
+]
+^b
+{a,b}
+
+### basics-102
+--- glob
+[[:alpha:]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+a
+b
+
+### basics-103
+--- glob
+[![:alnum:]]*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+!a
+*
+-
+?
+[a]
+\a
+]
+^b
+{a,b}
+⟨c3⟩⟨a9⟩
+
+### basics-104
+--- glob
+[[.hyphen.]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+-
+
+### basics-105
+--- glob
+[[.-.]]*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+-
+
+### basics-106
+--- glob
+[[=a=]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+a
+
+### basics-107
+--- glob
+[[:bogus:]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+
+### basics-108
+--- glob
+[a
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+[a
+
+### basics-109
+--- glob
+a[
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+a[
+
+### basics-110
+--- glob
+[
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+[
+
+### basics-111
+--- glob
+]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+]
+
+### basics-112
+--- glob
+[\]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+]
+
+### basics-113
+--- glob
+[^]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+*
+-
+?
+a
+b
+
+### basics-114
+--- glob
+[]-a]*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+]
+^b
+a
+a b
+a,b
+a-b
+a]
+
+### basics-115
+--- glob
+*[[:space:]]*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+a b
+
+### basics-116
+--- glob
+?\ b
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+a b
+
+### basics-117
+--- glob
+[[:print:]]?[[:print:]]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+[a]
+a b
+a,b
+a-b
+
+### basics-118
+--- glob
+[!-]-*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+a-b
+
+### basics-119
+--- glob
+[z-a]
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+
+### basics-120
+--- glob
+[--.]*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+-
+
+### basics-121
+--- glob
+*[^[:ascii:]]*
+--- tree
+[a]
+a
+b
+!a
+^b
+]
+a]
+-
+a-b
+\a
+⟨c3⟩⟨a9⟩
+a b
+*
+?
+{a,b}
+a,b
+.x
+--- expect
+⟨c3⟩⟨a9⟩
+
+### basics-122
+--- glob
+a{1..3}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a1
+a2
+a3
+
+### basics-123
+--- glob
+a{01..10}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a01
+a02
+a03
+a04
+a05
+a06
+a07
+a08
+a09
+a10
+
+### basics-124
+--- glob
+a{1..10..9}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a1
+a10
+
+### basics-125
+--- glob
+a{3..1}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a3
+a2
+a1
+
+### basics-126
+--- glob
+{a,b}{1,2}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a1
+a2
+b1
+b2
+
+### basics-127
+--- glob
+{a,b}{1..2}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a1
+a2
+b1
+b2
+
+### basics-128
+--- glob
+a{,1}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a
+a1
+
+### basics-129
+--- glob
+a{1}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a{1}
+
+### basics-130
+--- glob
+a{1,}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a1
+a
+
+### basics-131
+--- glob
+{x/y,x/z}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+x/y
+x/z
+
+### basics-132
+--- glob
+x/{y,z,w}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+x/y
+x/z
+x/w
+
+### basics-133
+--- glob
+{x,q}/*
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+x/y
+x/z
+
+### basics-134
+--- glob
+{,a}*
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a01
+a1
+a10
+a2
+a3
+b1
+x
+a01
+a1
+a10
+a2
+a3
+
+### basics-135
+--- glob
+{a..b}*
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a01
+a1
+a10
+a2
+a3
+b1
+
+### basics-136
+--- glob
+a{1..2..-1}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a1
+a2
+
+### basics-137
+--- glob
+a{1,{2,3}}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a1
+a2
+a3
+
+### basics-138
+--- glob
+a{}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a{}
+
+### basics-139
+--- glob
+{}a1
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+{}a1
+
+### basics-140
+--- glob
+{a,b}*{1,3}
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a01
+a1
+a3
+b1
+
+### basics-141
+--- glob
+{{a,b},{1,2}}*
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a01
+a1
+a10
+a2
+a3
+b1
+
+### basics-142
+--- glob
+a{1..
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a{1..
+
+### basics-143
+--- glob
+a{,}1
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a1
+a1
+
+### basics-144
+--- glob
+{[ab],x}*
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a01
+a1
+a10
+a2
+a3
+b1
+x
+
+### basics-145
+--- glob
+{*,?}1
+--- tree
+a1
+a2
+a3
+a10
+a01
+b1
+x/y
+x/z
+--- expect
+a01
+a1
+b1
+a1
+b1

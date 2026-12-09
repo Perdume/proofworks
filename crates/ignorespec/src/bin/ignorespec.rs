@@ -6,7 +6,11 @@
 //!   ignorespec ls [-i] [-z]                list untracked files (or ignored ones,
 //!                                          with -i), like `git ls-files -o [-i]
 //!                                          --exclude-standard`
+//!   ignorespec glob [OPTIONS] WORD...      bash's pathname expansion of each
+//!                                          WORD (globstar, nullglob), optionally
+//!                                          without the paths git ignores
 //!   ignorespec conform FILE...             run conformance case files
+//!   ignorespec conform-glob FILE...        run glob conformance case files
 //!
 //! Options for every command (before it):
 //!   -C DIR          run as if started in DIR
@@ -46,7 +50,14 @@ commands:
                                  same output as git check-ignore
   ls [-i] [-z] [--directory]      untracked files (-i: ignored files), like
                                  git ls-files -o [-i] --exclude-standard
+  glob [--dotglob] [--nocaseglob] [--no-globstar] [-z]
+       [--exclude-standard | --ignored] WORD...
+                                 bash's expansion of each WORD (brace expansion,
+                                 then globstar + nullglob pathname expansion, C
+                                 locale); --exclude-standard drops what git
+                                 ignores, --ignored keeps only that
   conform FILE...                run conformance case files (SPEC.md format)
+  conform-glob FILE...           run glob conformance case files (GLOB.md)
 ";
 
 fn main() -> ExitCode {
@@ -96,6 +107,8 @@ fn main() -> ExitCode {
         "check" | "check-ignore" => check(&g, &args),
         "ls" => ls(&g, &args),
         "conform" => conform(&args),
+        "glob" => glob(&g, &args),
+        "conform-glob" => conform_glob(&args),
         _ => {
             eprint!("{USAGE}");
             ExitCode::from(129)
@@ -615,6 +628,97 @@ fn ls(g: &Global, args: &[String]) -> ExitCode {
         return die(e);
     }
     ExitCode::SUCCESS
+}
+
+// ---- glob ----
+
+fn glob(g: &Global, args: &[String]) -> ExitCode {
+    use ignorespec::glob::{FsTree, Options, expand};
+    let mut opts = Options::default();
+    let (mut z, mut filter) = (false, None::<bool>);
+    let mut words: Vec<Vec<u8>> = Vec::new();
+    let mut take_opts = true;
+    for a in args {
+        if take_opts && a.starts_with("--") || take_opts && a == "-z" {
+            match a.as_str() {
+                "--dotglob" => opts.dotglob = true,
+                "--nocaseglob" => opts.nocaseglob = true,
+                "--no-globstar" => opts.globstar = false,
+                "-z" => z = true,
+                "--exclude-standard" => filter = Some(false),
+                "--ignored" => filter = Some(true),
+                "--" => take_opts = false,
+                _ => return die(format!("glob: unknown option {a}")),
+            }
+        } else {
+            words.push(arg_bytes(std::ffi::OsStr::new(a)));
+        }
+    }
+    let tree = FsTree::new(&g.cwd);
+    let mut paths: Vec<Vec<u8>> = Vec::new();
+    for w in &words {
+        paths.extend(expand(w, opts, &tree));
+    }
+    if let Some(keep_ignored) = filter {
+        let (repo, index) = match open(g) {
+            Ok(r) => r,
+            Err(e) => return die(e),
+        };
+        let mut kept = Vec::with_capacity(paths.len());
+        for p in paths {
+            let ignored = match resolve(&repo, &g.cwd, &p) {
+                Some((rel, is_dir)) if !rel.is_empty() => {
+                    let tracked = index.as_ref().is_some_and(|i| i.pathspec_seen(&rel));
+                    let ig = match repo.load_for(&rel) {
+                        Ok(ig) => ig,
+                        Err(e) => return die(e),
+                    };
+                    !tracked && ig.decide(&rel, is_dir).is_ignored()
+                }
+                _ => false,
+            };
+            if ignored == keep_ignored {
+                kept.push(p);
+            }
+        }
+        paths = kept;
+    }
+    let out = io::stdout();
+    let mut out = io::BufWriter::new(out.lock());
+    for p in &paths {
+        let _ = out
+            .write_all(p)
+            .and_then(|_| out.write_all(if z { b"\0" } else { b"\n" }));
+    }
+    let _ = out.flush();
+    ExitCode::SUCCESS
+}
+
+fn conform_glob(files: &[String]) -> ExitCode {
+    let (mut n, mut bad) = (0usize, 0usize);
+    for f in files {
+        let text = match std::fs::read_to_string(f) {
+            Ok(t) => t,
+            Err(e) => return die(format!("{f}: {e}")),
+        };
+        let cases = match ignorespec::case::GlobCase::parse_many(&text) {
+            Ok(c) => c,
+            Err(e) => return die(format!("{f}: {e}")),
+        };
+        for c in &cases {
+            n += 1;
+            if let Some(e) = c.check() {
+                bad += 1;
+                println!("{e}");
+            }
+        }
+    }
+    println!("glob cases {n}, mismatching cases {bad}");
+    if bad == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
 }
 
 // ---- conform ----

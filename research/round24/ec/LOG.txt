@@ -1,0 +1,43 @@
+=== Round 24: .editorconfig resolution — reference-conformance ===
+Date: 2026-12-09
+Oracle: the OFFICIAL EditorConfig Python core v0.17.1 (pip install editorconfig),
+which itself passes the editorconfig-core-test conformance suite. Runnable
+reference implementation => third party verifies in seconds.
+
+gen.py builds an oracle corpus of 1099 cases and resolves each with
+editorconfig.get_properties(), emitting crates/ecfg/tests/corpus.rs:
+  - 61 crafted cases: * (not crossing /), **, ?, [seq]/[!seq]/[a-z], {a,b},
+    {single} literal braces, {1..10} numeric ranges (incl leading-zero and
+    reverse), escaping, /-anchored vs dot-less patterns, property name/value
+    lowercasing, indent_style/indent_size/tab_width interplay, empty value,
+    inline comment stripping, duplicate-key last-wins, section precedence,
+    nested .editorconfig override, root=true stop, BOM, utf-8 section, case
+    sensitivity.
+  - the official editorconfig-core-test glob/ + properties/ fixtures
+    (new_ec_test lines, filesystem mode).
+  - 900 randomly fuzzed configs (2 seeds): random section patterns built from
+    the full glob vocabulary + random properties + random query paths.
+
+ecfg (crates/ecfg) is a faithful no_std port of the reference:
+  - glob: fnmatch.translate ported char-for-char into a token AST + a
+    backtracking matcher. KEY SUBTLETY reproduced: the Python core matches the
+    compiled regex GREEDILY, then validates numeric groups ONCE (no backtracking
+    to satisfy the range, and \d+ requires >=1 digit). Getting this wrong caused
+    the only two fuzz-found bugs (a false positive on adjacent {..}{..} ranges,
+    and a false negative where an empty numeric capture was accepted
+    structurally then failed validation).
+  - ini parser: section headers (unescaped #/; excluded), comment stripping
+    (';'/'#' only after a space), root only before sections, matching-section
+    option recording, last-write-wins.
+  - handler: walk dirs upward, nearer config wins, stop at root=true, then the
+    indent_style/indent_size/tab_width + lowercasing preprocessing.
+
+RESULT: ecfg::resolve == Python core on all 1099 cases (0 mismatches).
+Robustness: 300k random patterns + 40k random configs, no panic, deterministic.
+
+Red-team: EditorConfig is read by every editor/formatter/LSP, yet there is no
+no_std zero-dependency Rust core to drop into a wasm plugin or embedded tool.
+The glob dialect (** vs *, brace ranges, anchoring) is exactly where
+implementations drift. Oracle = the official Python core (passes the
+conformance suite); a third party reruns gen.py to re-verify. Tool = the no_std
+library. SURVIVES (Track D: conformance suite + reference implementation).

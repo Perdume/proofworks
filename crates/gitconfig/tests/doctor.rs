@@ -1,0 +1,819 @@
+//! `gitconfig doctor`: which files git reads, and what it reports in them.
+//!
+//! Each scenario is a directory tree (system file, `$HOME`, XDG directory,
+//! repositories, linked worktrees, includes) built without git. The files
+//! `doctor --files` names must be the expected ones, in git's order.
+//! With `GITCONFIG_ORACLE_GIT=/path/to/git` (`make verify-full`), git runs
+//! too, and the files its `config --list --show-origin` names must be the
+//! same list (every file in a scenario holds at least one entry, so git
+//! names each file it reads).
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const BIN: &str = env!("CARGO_BIN_EXE_gitconfig");
+
+struct Scenario {
+    name: &'static str,
+    /// (path relative to the scenario root, contents).
+    files: &'static [(&'static str, &'static str)],
+    /// Directories to create (for `objects/`, `refs/`, run directories).
+    dirs: &'static [&'static str],
+    /// Environment; `{root}` in a value is the scenario root.
+    env: &'static [(&'static str, &'static str)],
+    /// Where to run, relative to the root.
+    cwd: &'static str,
+    /// Where git's relative `--show-origin` paths start (after setup).
+    top: &'static str,
+    /// `doctor --files`, relative to the root.
+    expect: &'static [&'static str],
+}
+
+fn repo(dir: &str) -> [String; 3] {
+    [
+        format!("{dir}/objects"),
+        format!("{dir}/refs/heads"),
+        format!("{dir}/refs/tags"),
+    ]
+}
+
+const SCENARIOS: &[Scenario] = &[
+    Scenario {
+        name: "system, XDG, global and repository, run from a subdirectory",
+        files: &[
+            ("sys/gitconfig", "[sys]\n\tx = 1\n"),
+            ("xdg/git/config", "[xdg]\n\tx = 1\n"),
+            ("home/.gitconfig", "[home]\n\tx = 1\n"),
+            ("home/.config/git/config", "[unused]\n\tx = 1\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            ("repo/.git/config", "[core]\n\tbare = false\n"),
+        ],
+        dirs: &["repo/sub/dir"],
+        env: &[
+            ("GIT_CONFIG_SYSTEM", "{root}/sys/gitconfig"),
+            ("XDG_CONFIG_HOME", "{root}/xdg"),
+        ],
+        cwd: "repo/sub/dir",
+        top: "repo",
+        expect: &[
+            "sys/gitconfig",
+            "xdg/git/config",
+            "home/.gitconfig",
+            "repo/.git/config",
+        ],
+    },
+    Scenario {
+        name: "default XDG directory, nested includes, outside a repository",
+        files: &[
+            ("home/.config/git/config", "[xdg]\n\tx = 1\n"),
+            (
+                "home/.gitconfig",
+                "[a]\n\tx = 1\n[include]\n\tpath = inc/a.cfg\n[z]\n\tx = 1\n",
+            ),
+            (
+                "home/inc/a.cfg",
+                "[b]\n\tx = 1\n[include]\n\tpath = ~/b.cfg\n",
+            ),
+            ("home/b.cfg", "[c]\n\tx = 1\n"),
+        ],
+        dirs: &["out"],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1"), ("XDG_CONFIG_HOME", "")],
+        cwd: "out",
+        top: "out",
+        expect: &[
+            "home/.config/git/config",
+            "home/.gitconfig",
+            "home/inc/a.cfg",
+            "home/b.cfg",
+        ],
+    },
+    Scenario {
+        name: "GIT_CONFIG_GLOBAL replaces both global files; includeIf gitdir and onbranch",
+        files: &[
+            ("sys/gitconfig", "[sys]\n\tx = 1\n"),
+            ("g.cfg", "[g]\n\tx = 1\n"),
+            ("home/.gitconfig", "[unused]\n\tx = 1\n"),
+            ("xdg/git/config", "[unused]\n\tx = 1\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[r]\n\tx = 1\n\
+                 [includeIf \"gitdir:**/repo/\"]\n\tpath = extra.cfg\n\
+                 [includeIf \"onbranch:main\"]\n\tpath = br.cfg\n\
+                 [includeIf \"onbranch:other\"]\n\tpath = no.cfg\n\
+                 [includeIf \"gitdir:/nowhere/\"]\n\tpath = no.cfg\n",
+            ),
+            ("repo/.git/extra.cfg", "[extra]\n\tx = 1\n"),
+            ("repo/.git/br.cfg", "[br]\n\tx = 1\n"),
+            ("repo/.git/no.cfg", "[no]\n\tx = 1\n"),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_SYSTEM", "{root}/sys/gitconfig"),
+            ("GIT_CONFIG_GLOBAL", "{root}/g.cfg"),
+            ("XDG_CONFIG_HOME", "{root}/xdg"),
+        ],
+        cwd: "repo",
+        top: "repo",
+        expect: &[
+            "sys/gitconfig",
+            "g.cfg",
+            "repo/.git/config",
+            "repo/.git/extra.cfg",
+            "repo/.git/br.cfg",
+        ],
+    },
+    Scenario {
+        name: "GIT_CONFIG_NOSYSTEM=true wins over GIT_CONFIG_SYSTEM; missing files skipped",
+        files: &[
+            ("sys/gitconfig", "[sys]\n\tx = 1\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[r]\n\tx = 1\n[include]\n\tpath = missing.cfg\n",
+            ),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_SYSTEM", "{root}/sys/gitconfig"),
+            ("GIT_CONFIG_NOSYSTEM", "true"),
+            ("GIT_CONFIG_GLOBAL", "{root}/none"),
+        ],
+        cwd: "repo",
+        top: "repo",
+        expect: &["repo/.git/config"],
+    },
+    Scenario {
+        name: "linked worktree with extensions.worktreeConfig",
+        files: &[
+            ("main/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "main/.git/config",
+                "[core]\n\trepositoryformatversion = 1\n[extensions]\n\tworktreeConfig = true\n",
+            ),
+            ("main/.git/config.worktree", "[mainwt]\n\tx = 1\n"),
+            ("main/.git/worktrees/wt/HEAD", "ref: refs/heads/wt\n"),
+            ("main/.git/worktrees/wt/commondir", "../..\n"),
+            ("main/.git/worktrees/wt/gitdir", "{root}/wt/.git\n"),
+            ("main/.git/worktrees/wt/config.worktree", "[wt]\n\tx = 1\n"),
+            ("wt/.git", "gitdir: ../main/.git/worktrees/wt\n"),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("GIT_CONFIG_GLOBAL", "{root}/none"),
+        ],
+        cwd: "wt",
+        top: "wt",
+        expect: &["main/.git/config", "main/.git/worktrees/wt/config.worktree"],
+    },
+    Scenario {
+        name: "config.worktree without the extension is not read",
+        files: &[
+            ("main/.git/HEAD", "ref: refs/heads/main\n"),
+            ("main/.git/config", "[core]\n\tbare = false\n"),
+            ("main/.git/config.worktree", "[mainwt]\n\tx = 1\n"),
+            ("main/.git/worktrees/wt/HEAD", "ref: refs/heads/wt\n"),
+            ("main/.git/worktrees/wt/commondir", "../..\n"),
+            ("main/.git/worktrees/wt/gitdir", "{root}/wt/.git\n"),
+            ("main/.git/worktrees/wt/config.worktree", "[wt]\n\tx = 1\n"),
+            ("wt/.git", "gitdir: ../main/.git/worktrees/wt\n"),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("GIT_CONFIG_GLOBAL", "{root}/none"),
+        ],
+        cwd: "wt",
+        top: "wt",
+        expect: &["main/.git/config"],
+    },
+    Scenario {
+        name: "main worktree with extensions.worktreeConfig",
+        files: &[
+            ("main/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "main/.git/config",
+                "[core]\n\trepositoryformatversion = 1\n[extensions]\n\tworktreeConfig = true\n",
+            ),
+            ("main/.git/config.worktree", "[mainwt]\n\tx = 1\n"),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("GIT_CONFIG_GLOBAL", "{root}/none"),
+        ],
+        cwd: "main",
+        top: "main",
+        expect: &["main/.git/config", "main/.git/config.worktree"],
+    },
+    Scenario {
+        name: "inside a bare repository, includes relative to it",
+        files: &[
+            ("bare.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "bare.git/config",
+                "[core]\n\tbare = true\n[include]\n\tpath = more.cfg\n",
+            ),
+            ("bare.git/more.cfg", "[more]\n\tx = 1\n"),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("GIT_CONFIG_GLOBAL", "{root}/none"),
+        ],
+        cwd: "bare.git",
+        top: "bare.git",
+        expect: &["bare.git/config", "bare.git/more.cfg"],
+    },
+    Scenario {
+        name: "GIT_DIR names the repository",
+        files: &[
+            ("store/HEAD", "ref: refs/heads/main\n"),
+            ("store/config", "[core]\n\tbare = true\n"),
+            ("home/.gitconfig", "[home]\n\tx = 1\n"),
+        ],
+        dirs: &["elsewhere"],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_DIR", "{root}/store")],
+        cwd: "elsewhere",
+        top: "elsewhere",
+        expect: &["home/.gitconfig", "store/config"],
+    },
+];
+
+fn root_for(name: &str) -> PathBuf {
+    let base = std::env::temp_dir().join(format!("gitconfig-doctor-{}", std::process::id()));
+    let slug: String = name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let dir = base.join(slug);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::canonicalize(dir).unwrap()
+}
+
+fn subst(v: &str, root: &Path) -> String {
+    v.replace("{root}", &root.to_string_lossy())
+}
+
+fn build(s: &Scenario) -> PathBuf {
+    let root = root_for(s.name);
+    for &(rel, text) in s.files {
+        let p = root.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, subst(text, &root)).unwrap();
+        if rel.ends_with("/HEAD") && !rel.contains("/worktrees/") {
+            for d in repo(p.parent().unwrap().to_str().unwrap()) {
+                std::fs::create_dir_all(d).unwrap();
+            }
+        }
+    }
+    for d in s.dirs {
+        std::fs::create_dir_all(root.join(d)).unwrap();
+    }
+    root
+}
+
+fn command(prog: &str, s: &Scenario, root: &Path) -> Command {
+    let mut c = Command::new(prog);
+    c.current_dir(root.join(s.cwd))
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("HOME", root.join("home"))
+        .env("PWD", root.join(s.cwd))
+        .env("GIT_CEILING_DIRECTORIES", root);
+    for &(k, v) in s.env {
+        c.env(k, subst(v, root));
+    }
+    c
+}
+
+fn relative(root: &Path, base: &Path, p: &[u8]) -> String {
+    let p = Path::new(std::str::from_utf8(p).unwrap());
+    let abs = if p.is_absolute() {
+        p.to_path_buf()
+    } else {
+        base.join(p)
+    };
+    let abs = std::fs::canonicalize(&abs).unwrap_or(abs);
+    abs.strip_prefix(root)
+        .unwrap_or(&abs)
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// The distinct files git's `config --list --show-origin -z` names, in
+/// order.
+fn git_files(git: &str, s: &Scenario, root: &Path) -> Vec<String> {
+    let out = command(git, s, root)
+        .args(["config", "--list", "--show-origin", "-z"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}: git failed: {}",
+        s.name,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut files = Vec::new();
+    let mut fields = out.stdout.split(|&b| b == 0);
+    while let Some(origin) = fields.next() {
+        let Some(path) = origin.strip_prefix(b"file:") else {
+            break;
+        };
+        let _entry = fields.next();
+        let f = relative(root, &root.join(s.top), path);
+        if !files.contains(&f) {
+            files.push(f);
+        }
+    }
+    files
+}
+
+#[test]
+fn files_git_reads() {
+    let oracle = std::env::var("GITCONFIG_ORACLE_GIT").ok();
+    let mut checked = 0;
+    for s in SCENARIOS {
+        let root = build(s);
+        let out = command(BIN, s, &root)
+            .args(["doctor", "--files"])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}: {}",
+            s.name,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let got: Vec<String> = out
+            .stdout
+            .split(|&b| b == b'\n')
+            .filter(|l| !l.is_empty())
+            .map(|l| relative(&root, &root.join(s.cwd), l))
+            .collect();
+        assert_eq!(got, s.expect, "{}", s.name);
+        if let Some(git) = &oracle {
+            assert_eq!(git_files(git, s, &root), s.expect, "{}: git", s.name);
+            checked += 1;
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+    println!(
+        "doctor files: {} scenarios name the files git reads{}",
+        SCENARIOS.len(),
+        if checked > 0 {
+            format!(", and git names the same in all {checked}")
+        } else {
+            String::new()
+        }
+    );
+}
+
+fn doctor(s: &Scenario, args: &[&str]) -> (String, String, i32) {
+    let root = build(s);
+    let out = command(BIN, s, &root)
+        .arg("doctor")
+        .args(args)
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout)
+        .unwrap()
+        .replace(&*root.to_string_lossy(), "{root}");
+    let err = String::from_utf8(out.stderr).unwrap();
+    let _ = std::fs::remove_dir_all(&root);
+    (text, err, out.status.code().unwrap())
+}
+
+#[test]
+fn findings_across_files() {
+    let s = Scenario {
+        name: "findings across files",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[user]\n\tname = x\n\tmail = x@y\n[include]\n\tpath = ~/.gitconfig.local\n",
+            ),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[core]\n\tbare = maybe\n[color \"diff\"]\n\tmeta = bold #ff8800\n\
+                 [include]\n\tpath = extra.cfg\n",
+            ),
+            (
+                "repo/.git/extra.cfg",
+                "[merge]\n\tverbosity = 6\n[remote \"o\"]\n\turl = https://u:pw@h/x\n",
+            ),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, err, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:3: UnknownKey: git does not know this key and ignores it: \
+         did you mean user.email?\n\
+         {root}/repo/.git/config:2: BadValue: git cannot parse this value: commands that read the key die\n\
+         {root}/repo/.git/config:4: CommentedHexColor: unquoted #rrggbb starts a comment: the color is dropped\n\
+         {root}/repo/.git/extra.cfg:2: MergeAbort: git merge, rebase and cherry-pick abort on it and leave .git/index.lock behind\n\
+         {root}/repo/.git/extra.cfg:4: PlaintextPassword: password in a URL, in plain text\n"
+    );
+    assert_eq!(
+        err,
+        "doctor: 3 files read, 5 findings, 2 more notes (--all)\n"
+    );
+    assert_eq!(code, 1);
+    let (all, err, code) = doctor(&s, &["--all"]);
+    assert!(
+        all.contains("{root}/repo/.git/config:4: InlineComment: "),
+        "{all}"
+    );
+    assert!(
+        all.contains(
+            "{root}/home/.gitconfig:5: MissingInclude: git skips \
+             {root}/home/.gitconfig.local without a word: it does not exist\n"
+        ),
+        "{all}"
+    );
+    assert_eq!(err, "doctor: 3 files read, 7 findings\n");
+    assert_eq!(code, 1);
+
+    // A clean setup: nothing printed, exit 0.
+    let clean = Scenario {
+        name: "clean",
+        files: &[
+            ("home/.gitconfig", "[user]\n\tname = x\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            ("repo/.git/config", "[core]\n\tbare = false\n"),
+        ],
+        ..s
+    };
+    assert_eq!(
+        doctor(&clean, &[]),
+        (
+            String::new(),
+            "doctor: 2 files read, 0 findings\n".into(),
+            0
+        )
+    );
+}
+
+#[test]
+fn files_git_dies_on() {
+    let base = Scenario {
+        name: "unparsable",
+        files: &[
+            ("home/.gitconfig", "[user]\n\tname = x\n[bad\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            ("repo/.git/config", "[core]\n\tbare = false\n"),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    // git stops at the first bad file: the repository's is never read.
+    let (out, err, code) = doctor(&base, &[]);
+    assert!(
+        out.starts_with("{root}/home/.gitconfig:3: git cannot parse this line ("),
+        "{out}"
+    );
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert_eq!(err, "doctor: 1 file read, 1 finding\n");
+    assert_eq!(code, 2);
+
+    let dir = Scenario {
+        name: "include of a directory",
+        files: &[
+            ("home/.gitconfig", "[include]\n\tpath = sub\n"),
+            ("home/sub/x", ""),
+        ],
+        dirs: &["repo"],
+        ..base
+    };
+    let (out, _, code) = doctor(&dir, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:2: every git command dies here: \
+         bad config line 2 in file {root}/home/.gitconfig\n"
+    );
+    assert_eq!(code, 2);
+
+    let env = Scenario {
+        name: "bad GIT_CONFIG_NOSYSTEM",
+        env: &[("GIT_CONFIG_NOSYSTEM", "maybe")],
+        ..base
+    };
+    let (_, err, code) = doctor(&env, &[]);
+    assert_eq!(
+        err,
+        "fatal: bad boolean environment value 'maybe' for 'GIT_CONFIG_NOSYSTEM'\n"
+    );
+    assert_eq!(code, 128);
+}
+
+#[test]
+fn aliases_git_never_runs() {
+    let s = Scenario {
+        name: "aliases",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[alias]\n\tst = status -sb\n\tstatus = status -sb\n\trepo = log\n\
+                 \tlfsx = log\n\thub = log\n[http \"github.com\"]\n\tsslVerify = false\n\
+                 [includeIf \"onbranch:refs/heads/main\"]\n\tpath = x\n",
+            ),
+            ("bin/git-lfsx", "#!/bin/sh\n"),
+            ("exec/git-hub", "#!/bin/sh\n"),
+            ("exec/git-st", "not a program\n"),
+        ],
+        dirs: &[],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["bin/git-lfsx", "exec/git-hub"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let out = command(BIN, &s, &root).arg("doctor").output().unwrap();
+    let text = String::from_utf8(out.stdout)
+        .unwrap()
+        .replace(&*root.to_string_lossy(), "{root}");
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(
+        text,
+        "{root}/home/.gitconfig:3: ShadowedAlias: 'git status' runs git's own command and never this alias\n\
+         {root}/home/.gitconfig:4: ShadowedAlias: git 2.52.0 has its own 'repo' command and never runs this alias (git 2.43 did)\n\
+         {root}/home/.gitconfig:5: ShadowedAlias: 'git lfsx' runs {root}/bin/git-lfsx and never this alias\n\
+         {root}/home/.gitconfig:6: ShadowedAlias: 'git hub' runs {root}/exec/git-hub and never this alias\n\
+         {root}/home/.gitconfig:8: IgnoredUrlSection: git cannot parse this http.<url> section's URL and ignores it \
+         (invalid URL scheme name or missing '://' suffix; write [http \"https://github.com\"])\n\
+         {root}/home/.gitconfig:10: OnbranchPattern: onbranch: pattern that matches no ordinary branch (write main, not refs/heads/main)\n"
+    );
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
+fn paths_that_name_nothing() {
+    let s = Scenario {
+        name: "paths",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[core]\n\texcludesFile = ~/.gitignore_global\n\tattributesFile = ~/.gitattributes\n\
+                 \thooksPath = ~/hooks\n[blame]\n\tignoreRevsFile = .git-blame-ignore-revs\n\
+                 [commit]\n\ttemplate = ~/.gitmessage\n[diff]\n\torderFile = :(optional)~/order\n\
+                 [mailmap]\n\tfile = ~no-such-user-xyz/m\n[format]\n\
+                 \tsignatureFile = /no-such-dir-xyz/sig\n",
+            ),
+            ("home/hooks", "not a directory\n"),
+            ("home/.gitmessage", "subject\n"),
+            ("home/ignore", "*.o\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[core]\n\texcludesFile = {root}/home/ignore\n",
+            ),
+        ],
+        dirs: &["repo/sub"],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo/sub",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:3: IgnoredPath: core.attributesFile names {root}/home/.gitattributes, \
+         which does not exist: git applies none of its attributes, without a word\n\
+         {root}/home/.gitconfig:4: IgnoredPath: core.hooksPath names {root}/home/hooks, \
+         which is not a directory: git runs no hooks, not even those in .git/hooks, without a word\n\
+         {root}/home/.gitconfig:6: MissingPath: blame.ignoreRevsFile names \
+         {root}/repo/.git-blame-ignore-revs, which does not exist: git blame dies\n\
+         {root}/home/.gitconfig:10: OptionalPath: ':(optional)' is new in git 2.52; older git \
+         takes it for part of the path: git diff dies\n\
+         {root}/home/.gitconfig:12: MissingPath: git cannot expand '~no-such-user-xyz/m': \
+         every command that reads mailmap.file dies\n\
+         {root}/home/.gitconfig:14: MissingPath: format.signatureFile names /no-such-dir-xyz/sig, \
+         which does not exist: git format-patch dies (git 2.52 and later skip \
+         ':(optional)/no-such-dir-xyz/sig')\n"
+    );
+    assert_eq!(code, 1);
+}
+
+#[test]
+fn refspec_typo() {
+    let s = Scenario {
+        name: "refspec",
+        files: &[
+            ("home/.gitconfig", "[user]\n\tname = x\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[remote \"origin\"]\n\turl = ../up.git\n\tfetch = +refs/heads/*:refs/remotes/origin\n",
+            ),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/repo/.git/config:3: BadValue: git cannot parse this refspec: git status, branch, \
+         fetch and push die: did you mean '+refs/heads/*:refs/remotes/origin/*'?\n"
+    );
+    assert_eq!(code, 1);
+}
+
+#[test]
+fn commands_not_installed() {
+    let s = Scenario {
+        name: "commands",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[core]\n\teditor = no-such-editor-xyz --wait\n\tpager = no-such-pager-xyz\n\
+                 [gpg]\n\tprogram = signer\n[filter \"lfs\"]\n\
+                 \tprocess = no-such-lfs-xyz filter-process\n\trequired = true\n\
+                 [filter \"opt\"]\n\tclean = no-such-clean-xyz\n[pager]\n\tlog = false\n\
+                 [diff \"nb\"]\n\ttextconv = ~/bin/nbconv\n",
+            ),
+            ("bin/signer", "#!/bin/sh\n"),
+            ("home/bin/nbconv", "#!/bin/sh\n"),
+        ],
+        dirs: &["exec"],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["bin/signer", "home/bin/nbconv"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let run = |extra: &[(&str, &str)]| {
+        let mut c = command(BIN, &s, &root);
+        for &(k, v) in extra {
+            c.env(k, v);
+        }
+        let out = c.arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let out = run(&[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:2: MissingCommand: core.editor runs no-such-editor-xyz, which is \
+         not installed (not on PATH): git commit without -m dies\n\
+         {root}/home/.gitconfig:3: MissingCommand: core.pager runs no-such-pager-xyz, which is \
+         not installed (not on PATH): on a terminal, git 2.52.0 dies in every paged command \
+         (log, diff, show); git 2.43 prints an error and the output unpaged\n\
+         {root}/home/.gitconfig:7: MissingCommand: filter.lfs.process runs no-such-lfs-xyz, which \
+         is not installed (not on PATH): git add and checkout of files with this filter die \
+         (filter.<driver>.required)\n"
+    );
+    // GIT_EDITOR and GIT_PAGER take precedence over the keys.
+    let out = run(&[("GIT_EDITOR", "vi"), ("GIT_PAGER", "less")]);
+    assert!(
+        !out.contains("core.editor") && !out.contains("core.pager"),
+        "{out}"
+    );
+    assert!(out.contains("filter.lfs.process"), "{out}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn valueless_crash() {
+    let s = Scenario {
+        name: "valueless",
+        files: &[
+            ("home/.gitconfig", "[trace2]\n\tnormalTarget\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[remote \"origin\"]\n\turl = ../up.git\n\tfollowRemoteHEAD\n",
+            ),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:2: ValuelessCrash: no '=': git 2.43 crashes (SIGSEGV) in every \
+         command; git 2.52.0 dies instead (error: missing value for 'trace2.normaltarget'); give \
+         it a value or remove the line\n\
+         {root}/repo/.git/config:3: ValuelessCrash: no '=': git 2.52.0 crashes (SIGSEGV) in git \
+         status, git branch, git remote, git fetch and 10 more (git 2.43 does not crash); give it \
+         a value or remove the line\n"
+    );
+    assert_eq!(code, 1);
+}
+
+#[test]
+fn keys_in_the_wrong_file() {
+    let s = Scenario {
+        name: "scopes",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[safe]\n\tdirectory = *\n[core]\n\tworktree = /elsewhere\n",
+            ),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[core]\n\tbare = false\n[safe]\n\tdirectory = *\n[trace2]\n\
+                 \teventTarget = /tmp/trace\n[include]\n\tpath = more\n",
+            ),
+            ("repo/.git/more", "[extensions]\n\tobjectFormat = sha256\n"),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:4: WrongScope: core.worktree names the work tree, but git reads \
+         it only from the repository's own config and config.worktree, not from a file they \
+         include: in the global config it has no effect\n\
+         {root}/repo/.git/config:4: WrongScope: safe.directory lets git work in a repository \
+         someone else owns, but git reads it only from the system and global config and the \
+         command line (a repository cannot vouch for itself): in the repository's config it has \
+         no effect\n\
+         {root}/repo/.git/config:6: WrongScope: trace2.eventtarget sets up trace2 tracing, but \
+         git reads it only from the system and global config, which git reads before it finds \
+         the repository (not even from git -c): in the repository's config it has no effect\n\
+         {root}/repo/.git/more:2: WrongScope: extensions.objectformat turns on a repository \
+         extension, but git reads it only from the repository's own config, not from \
+         config.worktree or a file it includes: in a file the repository's config includes it \
+         has no effect\n"
+    );
+    assert_eq!(code, 1);
+}
+
+#[test]
+fn insteadof_rules() {
+    let s = Scenario {
+        name: "insteadof",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[url \"git@github.com:\"]\n\tinsteadOf = https://github.com/\n\
+                 [url \"git@gitlab.com:\"]\n\tpushInsteadOf =\n",
+            ),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[url \"https://github.com/\"]\n\tinsteadOf = https://github.com/\n\
+                 [remote \"origin\"]\n\turl = https://github.com/o/r\n",
+            ),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:4: RewritesEveryUrl: empty pushInsteadOf matches every URL: git \
+         pushes https://example.com/r to 'git@gitlab.com:https://example.com/r' unless a longer \
+         prefix matches\n\
+         {root}/repo/.git/config:2: ShadowedInsteadOf: url.git@github.com:.insteadOf in \
+         {root}/home/.gitconfig:2 has the same prefix and git meets that base first: git never \
+         uses this rule\n"
+    );
+    assert_eq!(code, 1);
+}

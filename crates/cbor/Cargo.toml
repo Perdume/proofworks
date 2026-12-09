@@ -1,0 +1,21 @@
+[package]
+name = "cbor"
+version = "0.1.0"
+description = "Zero-dependency CBOR (RFC 8949) decoder and Core Deterministic encoder; passes the official Appendix A vectors, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["cbor", "rfc8949", "serialization", "cose", "no_std"]
+categories = ["encoding", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "cbor"
+required-features = ["std"]

@@ -36,3 +36,11 @@ differentiator here is zero-dep/no_std + the cross-standard disagreement detecto
 + the backend-parity framing, not a brand-new parser. Oracle-verifiable in
 seconds against IdnaTestV2.txt. SURVIVES (scoped novelty). Engine for the
 urlguard/ipresolve security suite's host-normalization step.
+
+ERRATUM (2026-12-09, idnaguard implementation): the counts above read the
+toAsciiN column without its status column, so UTS-46 error rows were counted
+as browser results, and the a<ZWNJ>b / a<ZWJ>b examples fail in browsers too
+([C1]/[C2]). Corrected over 6394 distinct sources of IdnaTestV2 18.0.0:
+URL Standard browser accepts 2890; python stdlib silent different domain 145,
+browser ok/py err 262, browser err/py ok 2462; idna lib 0 / 2453 / 21.
+See crates/idnaguard/FINDINGS.md and research/idnaguard/parity_python.py.

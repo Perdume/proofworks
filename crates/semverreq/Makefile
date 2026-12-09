@@ -1,0 +1,43 @@
+# semverreq gate. Run from the repository root as `make verify.semverreq`,
+# or here as `make verify`.
+#
+# verify (quick, no network; a few seconds):
+#   hygiene   no_std + alloc, forbid(unsafe_code), no `unsafe` in src/
+#   wasm      the library builds for wasm32-unknown-unknown without std
+#   test      cargo test --release:
+#             - oracle: valid_range + satisfies == node-semver on 9274 cases
+#               (1509 satisfied) across npm's full range grammar (research/round27)
+#             - robustness: 200k random (version, range) pairs never panic and
+#               are deterministic; an invalid range is never satisfied
+#
+# verify-full re-captures the oracle from node-semver if present.
+
+SHELL := /bin/bash
+CARGO ?= cargo
+ROOT := ../..
+RES := $(ROOT)/research/round27/ver
+
+.PHONY: verify verify-full hygiene wasm test oracle-drift
+
+verify: hygiene wasm test
+
+hygiene:
+	@grep -qx '#!\[no_std\]' src/lib.rs || { echo 'semverreq: src/lib.rs is not #![no_std]'; exit 1; }
+	@grep -qx '#!\[forbid(unsafe_code)\]' src/lib.rs || { echo 'semverreq: missing #![forbid(unsafe_code)]'; exit 1; }
+	@! grep -rnw unsafe src --include=*.rs || { echo 'semverreq: unsafe in src/'; exit 1; }
+	@echo 'semverreq: no_std, forbid(unsafe_code), no unsafe blocks'
+
+wasm:
+	$(CARGO) build -q -p semverreq --lib --no-default-features --target wasm32-unknown-unknown
+	@echo 'semverreq: wasm32-unknown-unknown no_std build ok'
+
+LOG := $(ROOT)/target/semverreq-test.log
+test:
+	@mkdir -p $(ROOT)/target
+	$(CARGO) test -q --release -p semverreq -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
+	@grep -oE '(oracle|robustness|documented):.*' $(LOG)
+
+verify-full: verify oracle-drift
+
+oracle-drift:
+	@command -v node >/dev/null && echo 'semverreq: node present; research/round27/ver/gen.py regenerates the corpus (needs the `semver` package in node_modules)' || echo 'semverreq: oracle-drift needs node + node-semver; skipping'

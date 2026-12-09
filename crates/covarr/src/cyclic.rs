@@ -30,6 +30,11 @@
 //!   result has `q(q-1)M + q` rows (the Chateauneuf-Colbourn-Kreher style
 //!   construction used for the best known strength-3 ternary arrays).
 //!
+//! With [`Spec::cyclic_cols`] every base row is also developed under the
+//! `k` cyclic column rotations, so the array has `|G| k M (+ v)` rows and `D`
+//! only has to meet each orbit of t-sets under rotation (the PGL(2,q) x Z_k
+//! constructions of arXiv:1509.03547; CA(363;4,30,3) from two base rows).
+//!
 //! The search for `D` is an annealing scheme like [`crate::anneal`] on the
 //! much smaller orbit space. Results are re-verified by callers.
 
@@ -43,7 +48,7 @@ use crate::anneal::Stop;
 use crate::array::{Array, Sym};
 use crate::gf::Field;
 use crate::rng::Rng;
-use crate::space::Space;
+use crate::space::for_each_combination;
 
 /// Symbol group used to develop the base array.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,6 +65,9 @@ pub struct Spec {
     pub group: Group,
     /// Add the `v` constant rows (then `D` need not cover constant tuples).
     pub constant_rows: bool,
+    /// Also develop every base row under the `k` cyclic column rotations
+    /// (the column action of the PGL(2,q) x Z_k constructions).
+    pub cyclic_cols: bool,
 }
 
 impl Spec {
@@ -70,14 +78,23 @@ impl Spec {
             Group::Affine => v * (v - 1),
         }
     }
-    /// Rows of the developed array for an `m`-row base array (before
-    /// removing duplicates).
-    pub fn rows(&self, v: usize, m: usize) -> usize {
-        self.order(v) * m + if self.constant_rows { v } else { 0 }
+    /// Developed rows per base row (`k` columns).
+    pub fn multiplier(&self, v: usize, k: usize) -> usize {
+        self.order(v) * if self.cyclic_cols { k } else { 1 }
+    }
+    /// Rows of the developed array for an `m`-row base array with `k`
+    /// columns (before removing duplicates).
+    pub fn rows(&self, v: usize, m: usize, k: usize) -> usize {
+        self.multiplier(v, k) * m + if self.constant_rows { v } else { 0 }
     }
     /// Short description.
     pub fn name(&self) -> String {
-        format!("{}{}", if self.group == Group::Cyclic { "cyclic" } else { "affine" }, if self.constant_rows { "+constant rows" } else { "" })
+        format!(
+            "{}{}{}",
+            if self.group == Group::Cyclic { "cyclic" } else { "affine" },
+            if self.cyclic_cols { " x column rotations" } else { "" },
+            if self.constant_rows { "+constant rows" } else { "" }
+        )
     }
 }
 
@@ -149,9 +166,81 @@ impl Tables {
     }
 }
 
+/// The ordered column tuples a base row is evaluated on, each tied to a
+/// coverage requirement ("target"). Without column rotations every sorted
+/// t-set is its own target. With them, targets are the rotation orbits of
+/// t-sets, and the tuples of a target are its representative shifted by
+/// every `s` in `0..k`, kept in the representative's column order.
+struct Tuples {
+    t: usize,
+    cols: Vec<u16>,
+    target: Vec<u32>,
+    members: Vec<Vec<u32>>,
+    inc: Vec<Vec<u32>>,
+}
+
+impl Tuples {
+    fn new(k: usize, t: usize, cyclic_cols: bool) -> Option<Tuples> {
+        if binomial_capped(k, t) > 50_000_000 {
+            return None;
+        }
+        let mut tp = Tuples { t, cols: Vec::new(), target: Vec::new(), members: Vec::new(), inc: vec![Vec::new(); k] };
+        let mut buf = vec![0usize; t];
+        for_each_combination(k, t, |c| {
+            if cyclic_cols {
+                // Representative: the lexicographically least sorted rotation.
+                for s in 1..k {
+                    for (b, &x) in buf.iter_mut().zip(c) {
+                        *b = (x + s) % k;
+                    }
+                    buf.sort_unstable();
+                    if buf.as_slice() < c {
+                        return;
+                    }
+                }
+                let id = tp.members.len() as u32;
+                let mut m = Vec::with_capacity(k);
+                for s in 0..k {
+                    m.push(tp.target.len() as u32);
+                    tp.target.push(id);
+                    tp.cols.extend(c.iter().map(|&x| ((x + s) % k) as u16));
+                }
+                tp.members.push(m);
+            } else {
+                tp.members.push(vec![tp.target.len() as u32]);
+                tp.target.push(tp.target.len() as u32);
+                tp.cols.extend(c.iter().map(|&x| x as u16));
+            }
+        });
+        for i in 0..tp.target.len() {
+            for j in 0..t {
+                let c = tp.cols[i * t + j] as usize;
+                tp.inc[c].push(i as u32);
+            }
+        }
+        Some(tp)
+    }
+    #[inline]
+    fn len(&self) -> usize {
+        self.target.len()
+    }
+    #[inline]
+    fn cols(&self, i: usize) -> &[u16] {
+        &self.cols[i * self.t..(i + 1) * self.t]
+    }
+}
+
+fn binomial_capped(n: usize, k: usize) -> usize {
+    let mut r: usize = 1;
+    for i in 0..k.min(n) {
+        r = r.saturating_mul(n - i) / (i + 1);
+    }
+    r
+}
+
 /// Fixed-size annealing state for a base array.
 pub struct DiffState {
-    sp: Space,
+    tp: Tuples,
     tab: Tables,
     spec: Spec,
     v: usize,
@@ -165,6 +254,8 @@ pub struct DiffState {
     pos: Vec<u32>,
     pub moves: u64,
     scratch: Vec<Sym>,
+    net: Vec<i32>,
+    touched: Vec<u32>,
 }
 
 const NOPOS: u32 = u32::MAX;
@@ -175,16 +266,16 @@ impl DiffState {
         if t < 2 || k < t || v < 2 {
             return None;
         }
-        let sp = Space::uniform(&vec![v; k], t).ok()?;
+        let tp = Tuples::new(k, t, spec.cyclic_cols)?;
         let v = v as usize;
         let tab = Tables::new(spec.group, v, t)?;
         let classes = tab.reps.len();
-        let total = sp.num_sets().checked_mul(classes)?;
+        let total = tp.members.len().checked_mul(classes)?;
         if total > 200_000_000 {
             return None;
         }
         let mut st = DiffState {
-            sp,
+            tp,
             tab,
             spec,
             v,
@@ -198,10 +289,12 @@ impl DiffState {
             pos: (0..total as u32).collect(),
             moves: 0,
             scratch: vec![0; k],
+            net: if spec.cyclic_cols { vec![0; total] } else { Vec::new() },
+            touched: Vec::new(),
         };
         if spec.constant_rows {
             // Class of the zero difference vector (always class 0).
-            for s in 0..st.sp.num_sets() {
+            for s in 0..st.tp.members.len() {
                 let g = (s * classes) as u32;
                 st.inc(g);
                 st.cnt[g as usize] = 1 << 30;
@@ -218,15 +311,15 @@ impl DiffState {
     }
 
     #[inline]
-    fn class_of(&self, s: usize, row: &[Sym]) -> u32 {
-        let cols = self.sp.set_cols(s);
+    fn class_of(&self, i: usize, row: &[Sym]) -> u32 {
+        let cols = self.tp.cols(i);
         let q = self.tab.q;
         let base = row[cols[0] as usize] as usize;
         let mut x = 0usize;
         for &c in &cols[1..] {
             x = x * q + self.tab.sub[row[c as usize] as usize * q + base] as usize;
         }
-        (s * self.classes) as u32 + self.tab.canon[x]
+        self.tp.target[i] * self.classes as u32 + self.tab.canon[x]
     }
     #[inline]
     fn inc(&mut self, g: u32) {
@@ -253,7 +346,7 @@ impl DiffState {
     fn push_row(&mut self, row: &[Sym]) {
         self.cells.extend_from_slice(row);
         self.n += 1;
-        for s in 0..self.sp.num_sets() {
+        for s in 0..self.tp.len() {
             let g = self.class_of(s, row);
             self.inc(g);
         }
@@ -263,7 +356,7 @@ impl DiffState {
     pub fn delete_row(&mut self, r: usize) {
         let k = self.k;
         let row: Vec<Sym> = self.cells[r * k..(r + 1) * k].to_vec();
-        for s in 0..self.sp.num_sets() {
+        for s in 0..self.tp.len() {
             let g = self.class_of(s, &row);
             self.dec(g);
         }
@@ -285,7 +378,7 @@ impl DiffState {
         for r in 0..self.n {
             let row = &self.cells[r * k..(r + 1) * k];
             let mut u = 0;
-            for s in 0..self.sp.num_sets() {
+            for s in 0..self.tp.len() {
                 if self.cnt[self.class_of(s, row) as usize] == 1 {
                     u += 1;
                 }
@@ -313,25 +406,66 @@ impl DiffState {
     fn delta(&mut self, r: usize, c: usize, x: Sym) -> i64 {
         let k = self.k;
         self.scratch.copy_from_slice(&self.cells[r * k..(r + 1) * k]);
-        let mut d = 0i64;
-        for inc in self.sp.incidence(c) {
-            let g = self.class_of(inc.set as usize, &self.scratch);
-            d += (self.cnt[g as usize] == 1) as i64;
-        }
-        let old = self.scratch[c];
-        self.scratch[c] = x;
-        for inc in self.sp.incidence(c) {
-            let g = self.class_of(inc.set as usize, &self.scratch);
-            d -= (self.cnt[g as usize] == 0) as i64;
-        }
-        self.scratch[c] = old;
+        let incs = core::mem::take(&mut self.tp.inc[c]);
+        let d = if self.spec.cyclic_cols {
+            // One row can meet the same target through several tuples:
+            // aggregate the count changes per class before judging them.
+            let mut net = core::mem::take(&mut self.net);
+            let mut touched = core::mem::take(&mut self.touched);
+            touched.clear();
+            for &i in &incs {
+                let g = self.class_of(i as usize, &self.scratch) as usize;
+                if net[g] == 0 {
+                    touched.push(g as u32);
+                }
+                net[g] -= 1;
+            }
+            self.scratch[c] = x;
+            for &i in &incs {
+                let g = self.class_of(i as usize, &self.scratch) as usize;
+                if net[g] == 0 {
+                    touched.push(g as u32);
+                }
+                net[g] += 1;
+            }
+            let mut d = 0i64;
+            for &g in &touched {
+                let g = g as usize;
+                let before = self.cnt[g] as i64;
+                let after = before + net[g] as i64;
+                // a class touched twice with net 0 in between is listed twice: count it once
+                if net[g] != i32::MIN {
+                    d += (before > 0 && after == 0) as i64 - (before == 0 && after > 0) as i64;
+                    net[g] = i32::MIN;
+                }
+            }
+            for &g in &touched {
+                net[g as usize] = 0;
+            }
+            self.net = net;
+            self.touched = touched;
+            d
+        } else {
+            let mut d = 0i64;
+            for &i in &incs {
+                let g = self.class_of(i as usize, &self.scratch);
+                d += (self.cnt[g as usize] == 1) as i64;
+            }
+            self.scratch[c] = x;
+            for &i in &incs {
+                let g = self.class_of(i as usize, &self.scratch);
+                d -= (self.cnt[g as usize] == 0) as i64;
+            }
+            d
+        };
+        self.tp.inc[c] = incs;
         d
     }
 
     fn set(&mut self, r: usize, c: usize, x: Sym) {
         let k = self.k;
         let mut row: Vec<Sym> = self.cells[r * k..(r + 1) * k].to_vec();
-        let incs: Vec<u32> = self.sp.incidence(c).iter().map(|i| i.set).collect();
+        let incs = core::mem::take(&mut self.tp.inc[c]);
         for &s in &incs {
             let g = self.class_of(s as usize, &row);
             self.dec(g);
@@ -341,6 +475,7 @@ impl DiffState {
             let g = self.class_of(s as usize, &row);
             self.inc(g);
         }
+        self.tp.inc[c] = incs;
         self.cells[r * k + c] = x;
     }
 
@@ -369,7 +504,9 @@ impl DiffState {
             let g = self.unc[rng.below(self.unc.len())] as usize;
             let s = g / self.classes;
             let cls = g % self.classes;
-            for (dst, &c) in cols.iter_mut().zip(self.sp.set_cols(s)) {
+            let mem = &self.tp.members[s];
+            let tuple = mem[rng.below(mem.len())] as usize;
+            for (dst, &c) in cols.iter_mut().zip(self.tp.cols(tuple)) {
                 *dst = c as usize;
             }
             // (row, representative) pairs needing the fewest changes, keeping column c_0.
@@ -458,16 +595,19 @@ pub fn develop(d: &Array, spec: Spec) -> Option<Array> {
         Group::Cyclic => (0..v).map(|b| (1, b)).collect(),
         Group::Affine => (1..v).flat_map(|a| (0..v).map(move |b| (a, b))).collect(),
     };
+    let shifts = if spec.cyclic_cols { k } else { 1 };
     for &(a, b) in &maps {
         for r in 0..d.rows() {
-            let row: Vec<Sym> = (0..k)
-                .map(|c| {
-                    let x = d.get(r, c) as usize;
-                    let ax = if spec.group == Group::Cyclic { x } else { tab.mul[a * v + x] as usize };
-                    tab.add[ax * v + b]
-                })
-                .collect();
-            emit(row, &mut out);
+            for s in 0..shifts {
+                let row: Vec<Sym> = (0..k)
+                    .map(|c| {
+                        let x = d.get(r, (c + s) % k) as usize;
+                        let ax = if spec.group == Group::Cyclic { x } else { tab.mul[a * v + x] as usize };
+                        tab.add[ax * v + b]
+                    })
+                    .collect();
+                emit(row, &mut out);
+            }
         }
     }
     if spec.constant_rows {
@@ -499,7 +639,8 @@ pub fn search(
         return None;
     }
     let mut st = DiffState::random(t, k, v, start_rows, spec, rng)?;
-    let lb = (st.classes - spec.constant_rows as usize).max(min_base_rows);
+    let per_row = if spec.cyclic_cols { k } else { 1 };
+    let lb = (st.classes - spec.constant_rows as usize).div_ceil(per_row).max(min_base_rows);
     let mut best: Option<Array> = None;
     let mut spent = 0u64;
     let mut pat = patience;
@@ -543,14 +684,31 @@ pub fn search(
     best.and_then(|d| develop(&d, spec))
 }
 
-/// The structures worth trying for `v` symbols, most promising first.
-pub fn specs(v: u16) -> Vec<Spec> {
+/// The structures worth trying for `v` symbols, strength `t` and `k`
+/// columns, most promising first.
+pub fn specs(v: u16, t: usize, k: usize) -> Vec<Spec> {
     let mut out = Vec::new();
-    if v >= 3 && Field::new(v as usize).is_some() {
-        out.push(Spec { group: Group::Affine, constant_rows: true });
+    let affine = v >= 3 && Field::new(v as usize).is_some();
+    let rot = t >= 3 && k >= 16;
+    if affine {
+        let plain = Spec { group: Group::Affine, constant_rows: true, cyclic_cols: false };
+        let rotated = Spec { cyclic_cols: true, ..plain };
+        // Rotations pay off once 6k-row granularity is small against the
+        // array size: strength 4 and many columns (CA(363;4,30,3) in seconds).
+        if rot && t >= 4 && k >= 28 {
+            out.extend([rotated, plain]);
+        } else {
+            out.push(plain);
+            if rot {
+                out.push(rotated);
+            }
+        }
     }
-    out.push(Spec { group: Group::Cyclic, constant_rows: true });
-    out.push(Spec { group: Group::Cyclic, constant_rows: false });
+    out.push(Spec { group: Group::Cyclic, constant_rows: true, cyclic_cols: false });
+    out.push(Spec { group: Group::Cyclic, constant_rows: false, cyclic_cols: false });
+    if rot && !affine {
+        out.push(Spec { group: Group::Cyclic, constant_rows: true, cyclic_cols: true });
+    }
     out
 }
 
@@ -571,15 +729,29 @@ mod tests {
     #[test]
     fn developed_arrays_cover() {
         let mut rng = Rng::new(5);
-        for spec in specs(3) {
-            let target = (45 - spec.rows(3, 0)) / spec.order(3);
+        for spec in specs(3, 3, 8) {
+            let target = (45 - spec.rows(3, 0, 8)) / spec.multiplier(3, 8);
             let ca = search(3, 8, 3, spec, 12, target, 3_000_000, 300_000, &mut rng, &mut NoStop).unwrap();
             assert!(verify_uniform(&ca, 3).ok(), "{:?}", spec);
             assert!(ca.rows() <= 45, "{:?} {}", spec, ca.rows());
         }
-        let spec = Spec { group: Group::Affine, constant_rows: true };
+        let spec = Spec { group: Group::Affine, constant_rows: true, cyclic_cols: false };
         let ca = search(3, 6, 4, spec, 8, 8, 3_000_000, 300_000, &mut rng, &mut NoStop).unwrap();
         assert!(verify_uniform(&ca, 3).ok());
         assert!(ca.rows() <= 100, "{}", ca.rows());
+    }
+
+    #[test]
+    fn column_rotations_develop_into_covering_arrays() {
+        let mut rng = Rng::new(3);
+        let tp = Tuples::new(7, 3, true).unwrap();
+        assert_eq!(tp.members.len(), 5); // C(7,3) / 7 rotation orbits
+        let spec = Spec { group: Group::Affine, constant_rows: true, cyclic_cols: true };
+        let ca = search(3, 20, 3, spec, 3, 0, 4_000_000, 300_000, &mut rng, &mut NoStop).unwrap();
+        assert!(verify_uniform(&ca, 3).ok());
+        assert!(ca.rows() <= 243, "{}", ca.rows());
+        let spec = Spec { group: Group::Cyclic, constant_rows: true, cyclic_cols: true };
+        let ca = search(3, 11, 2, spec, 3, 0, 1_000_000, 100_000, &mut rng, &mut NoStop).unwrap();
+        assert!(verify_uniform(&ca, 3).ok());
     }
 }

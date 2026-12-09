@@ -1,0 +1,3 @@
+[core]
+	editor = vim ; was C:\tools\
+	pager = less

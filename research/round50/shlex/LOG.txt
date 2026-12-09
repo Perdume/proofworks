@@ -1,0 +1,62 @@
+Round 50 — shlex (POSIX word splitting + quote/join), oracle = Python shlex
+===========================================================================
+
+Goal
+----
+A zero-dependency, no_std port of Python's shlex: split() (POSIX word splitting)
+plus quote() and join() (shell-safe quoting / command building), matching the
+standard library exactly, including its ValueError cases.
+
+Why shlex
+---------
+Parsing and building shell command lines correctly — without spawning a shell —
+is a safety primitive (it avoids the injection hazards of string interpolation),
+which fits this repo's "guard" family (csvguard, dockerguard, qsguard, urlguard).
+Python's shlex is the de-facto reference many tools follow and a clean, live,
+deterministic oracle. No stdlib shlex exists in Go/Rust; crates.io's `shlex`
+differs subtly from Python. This crate matches Python shlex byte-for-byte.
+
+Configuration pinned (from shlex.split)
+---------------------------------------
+posix=True, whitespace_split=True, commenters='' (comments off),
+punctuation_chars='' ; whitespace=" \t\r\n", escape="\\", quotes="'\"",
+escapedquotes="\"". (Form feed / vertical tab are NOT whitespace.)
+
+Algorithm (ported function-for-function from shlex.read_token)
+--------------------------------------------------------------
+A four-state machine over the character stream: Space, Word, Quote(q), Escape,
+with a per-token `quoted` flag and an `escapedstate` (word vs double-quote).
+Key fidelity points, all pinned by probing the live interpreter:
+  - Single quotes take EVERYTHING literally, including backslash. So "'a\\'b'"
+    is an unterminated quote (ValueError), not an escaped quote.
+  - Double quotes: backslash escapes only " and \ ; before any other char the
+    backslash stays literal ("a\nb" -> a\nb, not a<newline>b).
+  - Unquoted backslash escapes the next char literally (a\ b -> "a b"); a\<nl>b
+    -> "a\nb" (escaped newline becomes a literal newline, not a continuation).
+  - Empty quotes still produce a word: `a "" b` -> ["a", "", "b"]; the `quoted`
+    flag makes an empty token emit (posix: result '' with quoted stays '').
+  - Errors: unterminated quote -> NoClosingQuote; trailing backslash ->
+    NoEscapedChar (shlex's "No closing quotation" / "No escaped character").
+quote(): empty -> ''; if all chars are in the safe set (ASCII \w plus @%+=:,./-)
+  return as-is; else single-quote and replace each ' with '"'"'. join(): quote
+  each part and join with single spaces. Hence split(join(parts)) == parts.
+
+Micro-PoC / measured numbers (cargo test --release, 4 vCPU)
+-----------------------------------------------------------
+oracle: 1906/1906 inputs split identically to Python shlex.split (1115 ok, 791 raise), 0 mismatch
+oracle:  767/767  inputs quote identically to Python shlex.quote, 0 mismatch
+robustness: 200000 argument lists round-trip split(join(parts)) == parts
+robustness: 500000 random strings split without panic (270868 ok)
+whole gate (hygiene + wasm build + tests): ~1 s.
+
+Corpus regenerable with `make verify-full.shlex` (re-runs gen.py vs live shlex).
+
+Inventory check (round-48 lesson): confirmed no existing shlex/shell crate.
+
+Veins noted for later rounds
+----------------------------
+- Go time.ParseDuration / Duration.String ("1h30m", "300ms") — clean Go oracle,
+  very common in cloud configs.
+- Go strconv.Quote / Unquote (Go string-literal escaping) — clean Go oracle.
+- Go path.Clean / filepath.Clean (path normalization).
+- base32hex / base16 (RFC 4648) — still uncovered.

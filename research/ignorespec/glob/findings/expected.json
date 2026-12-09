@@ -1,0 +1,129 @@
+{
+ "G1-bracket-negation": {
+  "micromatch": [
+   "!",
+   "a"
+  ],
+  "micromatch {posix:true}": [
+   "!",
+   "b"
+  ],
+  "picomatch": [
+   "!",
+   "a"
+  ],
+  "picomatch {posix:true}": [
+   "!",
+   "b"
+  ]
+ },
+ "G10-class-then-hyphen": {
+  "glob": [
+   "a-x"
+  ],
+  "node:fs.globSync": "error: Invalid regular expression"
+ },
+ "G11-globstar-hidden-directory": {
+  "glob": [
+   ".h"
+  ],
+  "node:fs.globSync": [
+   ".h",
+   ".h/.A"
+  ],
+  "rust glob": [],
+  "tinyglobby": []
+ },
+ "G12-print-class": {
+  "glob": [
+   "a",
+   "b"
+  ],
+  "node:fs.globSync": []
+ },
+ "G13-negated-close-bracket-and-class": {
+  "glob": [
+   "a",
+   "b"
+  ],
+  "minimatch": [
+   "a",
+   "b"
+  ],
+  "wcmatch.glob": []
+ },
+ "G15-bash-5.2-equivalence-class": {},
+ "G2-negated-bracket-with-close-bracket": {
+  "micromatch": [],
+  "picomatch": [],
+  "picomatch {posix:true}": [
+   "b"
+  ]
+ },
+ "G3-leading-period-negated-bracket": {
+  "fast-glob": [
+   ".h",
+   "ab"
+  ],
+  "glob": [
+   "ab"
+  ],
+  "micromatch {posix:true}": [
+   ".h",
+   "ab"
+  ],
+  "picomatch {posix:true}": [
+   ".h",
+   "ab"
+  ],
+  "tinyglobby": [
+   ".h",
+   "ab"
+  ]
+ },
+ "G4-trailing-slash": {
+  "fast-glob": [
+   "d"
+  ],
+  "tinyglobby": [
+   "d",
+   "f"
+  ]
+ },
+ "G5-bracket-matches-dot-entry": {
+  "glob": [
+   "."
+  ],
+  "tinyglobby": [
+   "."
+  ]
+ },
+ "G6-question-mark-directory": {
+  "fast-glob": [],
+  "tinyglobby": [
+   "d/x"
+  ]
+ },
+ "G7-file-as-directory-error": {
+  "fast-glob": "error: ENOTDIR"
+ },
+ "G8-file-slash-globstar": {
+  "glob": [
+   "f"
+  ],
+  "node:fs.globSync": [
+   "f"
+  ],
+  "tinyglobby": [
+   "f"
+  ],
+  "wcmatch.glob": []
+ },
+ "G9-brace-sequence-step-zero": {
+  "glob": [
+   "1",
+   "2"
+  ],
+  "node:fs.globSync": "error: Invalid array length"
+ }
+}

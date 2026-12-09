@@ -1,0 +1,15 @@
+# git version 2.43.0: key, value, what runs, then for each of system, system-include, global, global-include, local, local-include, worktree, worktree-include, command-line, environment: used, ignored or - (no such place)
+safe.directory	*	a repository owned by someone else	used	used	used	used	ignored	ignored	ignored	ignored	used	used
+safe.bareRepository	explicit	a bare repository git finds	used	used	used	used	ignored	ignored	-	-	used	used
+uploadpack.packObjectsHook	{W}/hook	clone from upstream.git	used	used	used	used	ignored	ignored	-	-	ignored	ignored
+init.templateDir	{W}/tmpl	git init inside the work tree	used	used	used	used	ignored	ignored	ignored	ignored	used	used
+init.templateDir	{W}/tmpl	git init again in the repository	used	used	used	used	used	used	ignored	ignored	used	used
+trace2.normalTarget	{W}/trace	git status	used	used	used	used	ignored	ignored	ignored	ignored	ignored	ignored
+trace2.eventTarget	{W}/trace	git status	used	used	used	used	ignored	ignored	ignored	ignored	ignored	ignored
+trace2.perfTarget	{W}/trace	git status	used	used	used	used	ignored	ignored	ignored	ignored	ignored	ignored
+core.bare	true	git status in the work tree	ignored	ignored	ignored	ignored	used	ignored	used	ignored	ignored	ignored
+core.worktree	{W}/home	git rev-parse --show-toplevel	ignored	ignored	ignored	ignored	used	ignored	used	ignored	ignored	ignored
+extensions.worktreeConfig	true	config.worktree with user.name	ignored	ignored	ignored	ignored	used	ignored	ignored	ignored	ignored	ignored
+extensions.noSuchExtension	true	an extension git does not know (git status dies where git reads it)	ignored	ignored	ignored	ignored	used	ignored	ignored	ignored	ignored	ignored
+core.repositoryFormatVersion	99	a format git does not know (git status dies where git reads it)	ignored	ignored	ignored	ignored	used	ignored	ignored	ignored	ignored	ignored
+core.abbrev	12	an ordinary key, for comparison	used	used	used	used	used	used	used	used	used	used

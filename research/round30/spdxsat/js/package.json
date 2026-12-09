@@ -1,0 +1,1 @@
+{"name":"spdxsatprobe","version":"1.0.0","private":true,"dependencies":{"spdx-satisfies":"^6.0.1"}}

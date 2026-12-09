@@ -1,0 +1,66 @@
+# semverreq
+
+Zero-dependency, npm-compatible semver **range** matcher — `satisfies(version,
+range)` exactly as [node-semver], the npm reference.
+
+`#![no_std]` (uses `alloc`), no external dependencies, `#![forbid(unsafe_code)]`,
+builds for `wasm32-unknown-unknown`.
+
+## Why
+
+Cargo's `semver` crate implements Cargo's *own* `VersionReq` semantics. It
+cannot even parse most npm range grammar — `||` unions, `1.2.3 - 2.3.4` hyphen
+ranges, `1.x` / `1.2.*` x-ranges — and where the surface overlaps (`^`, `~`) the
+prerelease rules differ. So a Rust tool that has to reason about **npm** ranges
+(an SBOM reader, a registry mirror, a monorepo policy linter, a `package.json`
+auditor) needs npm semantics, and no `no_std`, zero-dependency crate provided
+them.
+
+```rust
+use semverreq::satisfies;
+
+assert!( satisfies("0.2.5", "^0.2.3"));
+assert!(!satisfies("0.3.0", "^0.2.3"));   // caret on 0.x pins the minor
+assert!( satisfies("1.5.0", "1.2.3 - 2.3.4"));
+assert!( satisfies("2.0.0", "1.0.0 || 2.0.0"));
+assert!( satisfies("1.2.3", "1.x"));
+
+// node's prerelease rule: a prerelease only satisfies a range when a
+// comparator pins the same major.minor.patch.
+assert!(!satisfies("1.2.3-alpha", "^1.2.0"));
+assert!( satisfies("1.2.3-alpha.2", "^1.2.3-alpha.1"));
+assert!(!satisfies("1.2.4-alpha", "^1.2.3-alpha.1"));
+```
+
+## API
+
+* `satisfies(version, range) -> bool` — the npm `satisfies`. Invalid version or
+  range → `false`.
+* `valid_range(range) -> bool` — does the range parse (the strings node accepts)?
+* `Version::parse(&str) -> Option<Version>` — a strict SemVer 2.0.0 version.
+* `Range::parse(&str) -> Option<Range>` + `Range::test(&Version)` — parse once,
+  test many versions.
+
+A `semverreq` CLI (feature `std`) prints `<version>\t<satisfies>` per version.
+
+## Verification
+
+`make verify` (from the repo root: `make verify.semverreq`), no network:
+
+* **hygiene** — `no_std`, `forbid(unsafe_code)`, zero dependencies, wasm build;
+* **oracle** — `valid_range` + `satisfies` equal [node-semver] on 9274 cases
+  (crafted edge cases + fuzz over npm's full range grammar; 1509 satisfied);
+* **robustness** — 200k random `(version, range)` pairs never panic and are
+  deterministic; an invalid range is never satisfied.
+
+The corpus is regenerated from node-semver by `research/round27/ver/gen.py`
+(`make verify-full` when Node is present).
+
+## Scope
+
+The full npm range grammar: comparator sets (space = AND), `||` unions, `^`/`~`,
+`x`/`X`/`*` x-ranges, `a - b` hyphen ranges, and the `includePrerelease=false`
+(default) prerelease rule. Cargo-`VersionReq` semantics and `coerce()` are out of
+scope.
+
+[node-semver]: https://github.com/npm/node-semver

@@ -1,0 +1,8 @@
+{
+  "_doc": "The logical forms every producer sends. Files: [field, filename, content type, content]; content 'bytes:0-255' is every byte value, 'png' an 8-byte PNG signature.",
+  "simple":  {"fields": [["title", "hello"]], "files": [["upload", "a.txt", "text/plain", "hello file\n"]]},
+  "unicode": {"fields": [["korean", "안녕하세요"], ["emoji", "😀"]], "files": [["photo", "사진.png", "image/png", "png"]]},
+  "tricky":  {"fields": [["quote", "say \"hi\""], ["note", "line1\r\nline2"], ["empty", ""]], "files": [["weird", "a\"b.txt", "text/plain", "x"]]},
+  "binary":  {"fields": [["n", "1"]], "files": [["blob", "data.bin", "application/octet-stream", "bytes:0-255"]]},
+  "multi":   {"fields": [["tags[]", "a"], ["tags[]", "b"]], "files": [["files", "one.txt", "text/plain", "1"], ["files", "two.txt", "text/plain", "2"]]}
+}

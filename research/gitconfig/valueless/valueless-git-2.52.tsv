@@ -1,0 +1,77 @@
+# git version 2.52.0: 1173 keys x 52 commands; key with no value, command, signal, git's last message
+bitmapPseudoMerge.pm.pattern	repack -adb in a bare repository	11	error: pack-objects died of signal 11
+branch.main.mergeOptions	pull	11	error: merge died of signal 11
+branch.main.mergeOptions	merge	11	
+color.blame.highlightRecent	blame	11	
+color.blame.highlightRecent	blame with color	11	
+color.blame.repeatedLines	blame	11	
+color.blame.repeatedLines	blame with color	11	
+color.diff.context	add -p with color	11	
+color.diff.context	add -i with color	11	
+color.diff.frag	add -p with color	11	
+color.diff.frag	add -i with color	11	
+color.diff.new	add -p with color	11	
+color.diff.new	add -i with color	11	
+color.diff.old	add -p with color	11	
+color.diff.old	add -i with color	11	
+color.diff.plain	add -p with color	11	
+color.diff.plain	add -i with color	11	
+color.interactive.error	add -p with color	11	
+color.interactive.error	add -i with color	11	
+color.interactive.header	add -p with color	11	
+color.interactive.header	add -i with color	11	
+color.interactive.help	add -p with color	11	
+color.interactive.help	add -i with color	11	
+color.interactive.prompt	add -p with color	11	
+color.interactive.prompt	add -i with color	11	
+core.alternateRefsCommand	rev-list --alternate-refs	11	
+core.alternateRefsCommand	fetch	11	error: rev-list died of signal 11
+core.alternateRefsCommand	pull	11	error: fetch died of signal 11
+core.alternateRefsCommand	fetch (remote group)	11	error: could not fetch origin
+core.alternateRefsCommand	fetch --all	11	error: rev-list died of signal 11
+core.alternateRefsCommand	pull --rebase	11	error: fetch died of signal 11
+core.alternateRefsPrefixes	rev-list --alternate-refs	11	
+core.alternateRefsPrefixes	fetch	11	error: rev-list died of signal 11
+core.alternateRefsPrefixes	pull	11	error: fetch died of signal 11
+core.alternateRefsPrefixes	fetch (remote group)	11	error: could not fetch origin
+core.alternateRefsPrefixes	fetch --all	11	error: rev-list died of signal 11
+core.alternateRefsPrefixes	pull --rebase	11	error: fetch died of signal 11
+grep.patternType	log	11	
+grep.patternType	show	11	
+grep.patternType	grep	11	
+grep.patternType	format-patch	11	
+grep.patternType	log --pretty	11	
+grep.patternType	log with color	11	
+grep.patternType	grep with color	11	
+rebase.missingCommitsCheck	rebase -i	11	
+remote.origin.followRemoteHEAD	status	11	
+remote.origin.followRemoteHEAD	branch	11	
+remote.origin.followRemoteHEAD	remote	11	
+remote.origin.followRemoteHEAD	fetch	11	
+remote.origin.followRemoteHEAD	pull	11	error: fetch died of signal 11
+remote.origin.followRemoteHEAD	switch	11	
+remote.origin.followRemoteHEAD	push	11	
+remote.origin.followRemoteHEAD	clone	11	warning: templates not found in /root/share/git-core/templates
+remote.origin.followRemoteHEAD	fetch (remote group)	11	error: could not fetch origin
+remote.origin.followRemoteHEAD	fetch --all	11	
+remote.origin.followRemoteHEAD	pull --rebase	11	
+remote.origin.followRemoteHEAD	ls-remote	11	
+remote.origin.followRemoteHEAD	status with color	11	
+remote.origin.followRemoteHEAD	branch with color	11	
+remote.origin.tagOpt	status	11	
+remote.origin.tagOpt	branch	11	
+remote.origin.tagOpt	remote	11	
+remote.origin.tagOpt	fetch	11	
+remote.origin.tagOpt	pull	11	error: fetch died of signal 11
+remote.origin.tagOpt	switch	11	
+remote.origin.tagOpt	push	11	
+remote.origin.tagOpt	clone	11	warning: templates not found in /root/share/git-core/templates
+remote.origin.tagOpt	fetch (remote group)	11	error: could not fetch origin
+remote.origin.tagOpt	fetch --all	11	
+remote.origin.tagOpt	pull --rebase	11	
+remote.origin.tagOpt	ls-remote	11	
+remote.origin.tagOpt	status with color	11	
+remote.origin.tagOpt	branch with color	11	
+remotes.grp	fetch (remote group)	11	
+safe.bareRepository	rev-parse in a bare repository	11	
+safe.bareRepository	repack -adb in a bare repository	11	

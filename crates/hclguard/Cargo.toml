@@ -1,0 +1,19 @@
+[package]
+name = "hclguard"
+version = "0.1.0"
+description = "Terraform-exact HCL native syntax parser (hashicorp/hcl v2 acceptance set) and a scanner-desync linter"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "hclguard"
+required-features = ["std"]

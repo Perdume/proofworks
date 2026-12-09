@@ -1,0 +1,1289 @@
+//! `gitconfig`: read, check and edit git config files without git.
+//!
+//! Output and exit codes follow `git config --file FILE ...`.
+
+use std::io::Write;
+use std::process::ExitCode;
+
+use gitconfig::edit::{self, EditError, ValuePattern};
+use gitconfig::value::{self, BoolOrInt};
+use gitconfig::{Dialect, color, lint};
+
+const USAGE: &str = "\
+usage: gitconfig [--git244] <command> FILE [args]
+
+  list [-z] [--includes] [--show-origin] FILE
+                                   like git config -f FILE --list [-z];
+                                   --includes follows include.path and
+                                   includeIf (gitdir:, gitdir/i:,
+                                   onbranch:, hasconfig:remote.*.url:)
+                                   from the current directory's repository
+  get [--type T] [--all] FILE KEY  like git config -f FILE --get[-all] KEY
+                                   T: bool | int | bool-or-int | color
+  get-urlmatch [-z] [--type T] FILE NAME URL
+                                   like git config -f FILE --get-urlmatch:
+                                   the http.<url>.* (or any section) entry
+                                   that matches URL best, git's ranking
+  remote-url [--push] FILE NAME    the URLs git uses for the remote NAME
+                                   (git remote get-url [--push] --all), or
+                                   for NAME as a URL (git ls-remote
+                                   --get-url): url.<base>.insteadOf and
+                                   pushInsteadOf applied as git does
+  set FILE KEY VALUE               like git config -f FILE KEY VALUE
+  add FILE KEY VALUE               like git config -f FILE --add KEY VALUE
+  replace-all FILE KEY VALUE [--fixed-value V]
+  unset FILE KEY [--fixed-value V]
+  unset-all FILE KEY [--fixed-value V]
+  rename-section [--git-scanner] FILE OLD NEW
+  remove-section [--git-scanner] FILE NAME
+                                   by default these use git's parser and
+                                   touch exactly the named section;
+                                   --git-scanner reproduces git byte for
+                                   byte, including its scanner bugs
+  canonical FILE                   rewrite in canonical form to stdout
+  portable [--valueless-true] FILE rewrite to stdout so that libgit2,
+                                   gix-config, dulwich, GitPython and
+                                   go-git read the values git reads
+  lint FILE...                     report constructs other readers misread,
+                                   and values git would die on
+  doctor [--all | --files]         lint every file git reads here: system,
+                                   global, repository, worktree and the
+                                   files they include; without --all, only
+                                   what breaks git, what git silently
+                                   ignores, and passwords (--all adds
+                                   portability notes and missing include
+                                   files); --files lists the files instead
+
+  --git244   read as git <= 2.44 does: its value whitespace rules,
+             and no #rgb colors (default: current git)
+";
+
+fn die(msg: &str, code: u8) -> ExitCode {
+    eprintln!("{msg}");
+    ExitCode::from(code)
+}
+
+fn read(path: &str) -> Result<Option<Vec<u8>>, ExitCode> {
+    match std::fs::read(path) {
+        Ok(b) => Ok(Some(b)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(die(&format!("error: {path}: {e}"), 1)),
+    }
+}
+
+fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), ExitCode> {
+    let tmp = format!("{path}.lock");
+    let res = (|| {
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
+        if let Ok(meta) = std::fs::metadata(path) {
+            f.set_permissions(meta.permissions())?;
+        }
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, path)
+    })();
+    res.map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        die(
+            &format!("error: could not write config file {path}: {e}"),
+            4,
+        )
+    })
+}
+
+fn edit_exit(path: &str, e: EditError) -> ExitCode {
+    let msg = match &e {
+        EditError::BadConfigLine(f) => format!("fatal: bad config line {} in file {path}", f.line),
+        EditError::InvalidFile(_) => format!("error: invalid config file {path}"),
+        other => format!("error: {other}"),
+    };
+    die(&msg, e.exit_code() as u8)
+}
+
+fn take_flag(args: &mut Vec<String>, flag: &str) -> bool {
+    if let Some(i) = args.iter().position(|a| a == flag) {
+        args.remove(i);
+        true
+    } else {
+        false
+    }
+}
+
+fn take_opt(args: &mut Vec<String>, flag: &str) -> Option<String> {
+    let i = args.iter().position(|a| a == flag)?;
+    if i + 1 < args.len() {
+        let v = args.remove(i + 1);
+        args.remove(i);
+        Some(v)
+    } else {
+        None
+    }
+}
+
+/// Why a `--type` conversion failed.
+enum Bad {
+    /// git died with its own message (bool and int).
+    Died(ExitCode),
+    /// `--type=color`: git printed this error and the config callback
+    /// failed, so `--get` dies with `bad config line N` and
+    /// `--get-urlmatch` goes on to the next key.
+    Color(String),
+}
+
+/// `--type=bool|int|bool-or-int|color` formatting, as git's
+/// `format_config`.
+fn format_typed(
+    v: Option<&[u8]>,
+    ty: &str,
+    key: &str,
+    path: &str,
+    dialect: Dialect,
+) -> Result<Vec<u8>, Bad> {
+    let tf = |b: bool| {
+        if b {
+            b"true".to_vec()
+        } else {
+            b"false".to_vec()
+        }
+    };
+    let shown = String::from_utf8_lossy(v.unwrap_or_default()).into_owned();
+    let numeric = |err: &dyn std::fmt::Display| {
+        Bad::Died(die(
+            &format!("fatal: bad numeric config value '{shown}' for '{key}' in file {path}: {err}"),
+            128,
+        ))
+    };
+    match ty {
+        "bool" => value::boolean(v).map(tf).map_err(|_| {
+            Bad::Died(die(
+                &format!("fatal: bad boolean config value '{shown}' for '{key}'"),
+                128,
+            ))
+        }),
+        "int" => value::int64(Some(v.unwrap_or_default()))
+            .map(|n| n.to_string().into_bytes())
+            .map_err(|err| numeric(&err)),
+        "bool-or-int" => match value::bool_or_int(v) {
+            Ok(BoolOrInt::Bool(b)) => Ok(tf(b)),
+            Ok(BoolOrInt::Int(n)) => Ok(n.to_string().into_bytes()),
+            Err(err) => Err(numeric(&err)),
+        },
+        "color" => {
+            let Some(v) = v else {
+                return Err(Bad::Color(format!("error: missing value for '{key}'")));
+            };
+            let parsed = match dialect {
+                Dialect::Git244 => color::parse_before_2_46(v),
+                _ => color::parse(v),
+            };
+            parsed.map(|c| c.to_ansi()).map_err(|_| {
+                // git prints the value up to a NUL, as a C string.
+                let end = v.iter().position(|&c| c == 0).unwrap_or(v.len());
+                Bad::Color(format!(
+                    "error: invalid color value: {}",
+                    String::from_utf8_lossy(&v[..end])
+                ))
+            })
+        }
+        other => Err(Bad::Died(die(
+            &format!("error: unsupported type {other}"),
+            129,
+        ))),
+    }
+}
+
+/// `--get` dying on a bad typed value of the entry on `line`.
+fn typed_death(bad: Bad, line: usize, path: &str) -> ExitCode {
+    match bad {
+        Bad::Died(c) => c,
+        Bad::Color(msg) => {
+            eprintln!("{msg}");
+            die(
+                &format!("fatal: bad config line {line} in file {path}"),
+                128,
+            )
+        }
+    }
+}
+
+/// `remote-url`: the URLs of a remote, or a URL rewritten for fetching.
+fn remote_url(path: &str, name: &str, push: bool, dialect: Dialect) -> ExitCode {
+    use gitconfig::remote::{EmptyUrl, fetch_url, remote};
+    let input = match read(path) {
+        Ok(b) => b.unwrap_or_default(),
+        Err(c) => return c,
+    };
+    let cfg = match gitconfig::parse_with(&input, dialect) {
+        Ok(c) => c,
+        Err(e) => {
+            return die(
+                &format!("fatal: bad config line {} in file {path}", e.line()),
+                128,
+            );
+        }
+    };
+    let empty = match dialect {
+        Dialect::Git244 => EmptyUrl::Kept,
+        _ => EmptyUrl::Resets,
+    };
+    let missing = |m: gitconfig::remote::MissingValue| {
+        die(
+            &format!(
+                "error: missing value for '{}'",
+                String::from_utf8_lossy(&m.key)
+            ),
+            128,
+        )
+    };
+    let urls = match remote(&cfg, name.as_bytes(), empty) {
+        Ok(Some(r)) if push => r.push_urls,
+        Ok(Some(r)) => r.urls,
+        Ok(None) => match fetch_url(&cfg, name.as_bytes(), empty) {
+            Ok(Some(u)) => vec![u],
+            Ok(None) => return die(&format!("fatal: bad repository '{name}'"), 128),
+            Err(m) => return missing(m),
+        },
+        Err(m) => return missing(m),
+    };
+    let mut out = std::io::stdout().lock();
+    for u in urls {
+        let _ = out.write_all(&u);
+        let _ = out.write_all(b"\n");
+    }
+    let _ = out.flush();
+    ExitCode::SUCCESS
+}
+
+fn get_urlmatch(
+    path: &str,
+    name: &str,
+    url: &str,
+    ty: Option<&str>,
+    nul: bool,
+    dialect: Dialect,
+) -> ExitCode {
+    if let Err(e) = gitconfig::urlmatch::Url::parse(url) {
+        return die(&format!("fatal: {e}"), 128);
+    }
+    let input = match read(path) {
+        Ok(b) => b.unwrap_or_default(),
+        Err(c) => return c,
+    };
+    let cfg = match gitconfig::parse_with(&input, dialect) {
+        Ok(c) => c,
+        Err(e) => {
+            return die(
+                &format!("fatal: bad config line {} in file {path}", e.line()),
+                128,
+            );
+        }
+    };
+    let Ok(found) = cfg.get_urlmatch(name, url) else {
+        return ExitCode::from(128);
+    };
+    if found.is_empty() {
+        return ExitCode::from(1);
+    }
+    let show_keys = !name.contains('.');
+    let (delim, term) = if nul { (b'\n', 0u8) } else { (b' ', b'\n') };
+    let mut stdout = std::io::stdout().lock();
+    for m in found.iter() {
+        let mut buf = Vec::new();
+        if show_keys {
+            buf.extend_from_slice(m.key);
+        }
+        let key = String::from_utf8_lossy(m.key).into_owned();
+        let v = match ty {
+            Some(t) => match format_typed(m.entry.value(), t, &key, path, dialect) {
+                Ok(b) => Some(b),
+                Err(Bad::Died(c)) => return c,
+                Err(Bad::Color(msg)) => {
+                    // git ignores format_config's failure here: what it
+                    // had formatted (the key and delimiter) is printed
+                    // without a terminator, and the next key follows.
+                    eprintln!("{msg}");
+                    if show_keys {
+                        buf.push(delim);
+                    }
+                    let _ = stdout.write_all(&buf);
+                    continue;
+                }
+            },
+            None => m.entry.value().map(<[u8]>::to_vec),
+        };
+        if let Some(v) = v {
+            if show_keys {
+                buf.push(delim);
+            }
+            buf.extend_from_slice(&v);
+        }
+        buf.push(term);
+        let _ = stdout.write_all(&buf);
+    }
+    ExitCode::SUCCESS
+}
+
+/// Prefix every record of `--list` output with `file:PATH`.
+fn with_origin(path: &str, listed: &[u8], nul: bool) -> Vec<u8> {
+    let mut prefix = b"file:".to_vec();
+    if nul {
+        prefix.extend_from_slice(path.as_bytes());
+        prefix.push(0);
+    } else {
+        gitconfig::include::quote_c_style(path.as_bytes(), &mut prefix);
+        prefix.push(b'\t');
+    }
+    let mut out = Vec::new();
+    let mut rest = listed;
+    while !rest.is_empty() {
+        let end = if nul {
+            // key \n value \0  or  key \0
+            rest.iter()
+                .position(|&c| c == 0)
+                .map_or(rest.len(), |i| i + 1)
+        } else {
+            rest.iter()
+                .position(|&c| c == b'\n')
+                .map_or(rest.len(), |i| i + 1)
+        };
+        out.extend_from_slice(&prefix);
+        out.extend_from_slice(&rest[..end]);
+        rest = &rest[end..];
+    }
+    out
+}
+
+fn list_includes(path: &str, dialect: Dialect, nul: bool, origin: bool) -> ExitCode {
+    use gitconfig::include::{self, Env, Fetch, Options, StdEnv};
+    let mut env = match StdEnv::from_process() {
+        Ok(e) => e,
+        Err(e) => return die(&format!("fatal: {e}"), 128),
+    };
+    if env.fetch(path.as_bytes()) == Fetch::Missing {
+        return die(
+            &format!("fatal: unable to read config file '{path}': No such file or directory"),
+            128,
+        );
+    }
+    let loaded = include::load(&mut env, &[path.as_bytes()], Options::git(dialect, false));
+    let mut stdout = std::io::stdout().lock();
+    let _ = stdout.write_all(&loaded.list(nul, origin));
+    let _ = stdout.flush();
+    match loaded.result() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => die(&format!("fatal: {e}"), e.exit_code() as u8),
+    }
+}
+
+fn main() -> ExitCode {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let dialect = if take_flag(&mut args, "--git244") {
+        Dialect::Git244
+    } else {
+        Dialect::Git245
+    };
+    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
+        print!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    let cmd = args.remove(0);
+    let mut stdout = std::io::stdout().lock();
+    match cmd.as_str() {
+        "list" => {
+            let nul = take_flag(&mut args, "-z");
+            let includes = take_flag(&mut args, "--includes");
+            let origin = take_flag(&mut args, "--show-origin");
+            let [path] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            if includes {
+                return list_includes(path, dialect, nul, origin);
+            }
+            let input = match read(path) {
+                Ok(Some(b)) => b,
+                Ok(None) => {
+                    return die(
+                        &format!(
+                            "fatal: unable to read config file '{path}': No such file or directory"
+                        ),
+                        128,
+                    );
+                }
+                Err(c) => return c,
+            };
+            let (out, res) = gitconfig::list(&input, dialect, nul);
+            let out = if origin {
+                with_origin(path, &out, nul)
+            } else {
+                out
+            };
+            let _ = stdout.write_all(&out);
+            let _ = stdout.flush();
+            match res {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => die(
+                    &format!("fatal: bad config line {} in file {path}", e.line()),
+                    128,
+                ),
+            }
+        }
+        "get" => {
+            let ty = take_opt(&mut args, "--type");
+            let all = take_flag(&mut args, "--all");
+            let [path, key] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            let input = match read(path) {
+                Ok(b) => b.unwrap_or_default(),
+                Err(c) => return c,
+            };
+            if let Err(e) = gitconfig::Key::parse(key) {
+                return die(&format!("error: {e}: {key}"), e.exit_code() as u8);
+            }
+            let cfg = match gitconfig::parse_with(&input, dialect) {
+                Ok(c) => c,
+                Err(e) => {
+                    // git formats each match while it parses, so a bad
+                    // typed value before the bad line dies first.
+                    if let (Some(t), Ok(k)) = (ty.as_deref(), gitconfig::Key::parse(key)) {
+                        for x in e
+                            .entries_before()
+                            .iter()
+                            .filter(|x| x.key() == k.as_bytes())
+                        {
+                            if let Err(bad) = format_typed(x.value(), t, key, path, dialect) {
+                                return typed_death(bad, x.line(), path);
+                            }
+                        }
+                    }
+                    return die(
+                        &format!("fatal: bad config line {} in file {path}", e.line()),
+                        128,
+                    );
+                }
+            };
+            let hits: Vec<_> = cfg.get_all(key).collect();
+            let hits = if all {
+                &hits[..]
+            } else {
+                &hits[hits.len().saturating_sub(1)..]
+            };
+            if hits.is_empty() {
+                return ExitCode::from(1);
+            }
+            // git formats every match (and can die on any of them)
+            // before it prints the last one.
+            let mut out = Vec::new();
+            for e in cfg.get_all(key) {
+                let v = e.value();
+                let mut line: Vec<u8> = match ty.as_deref() {
+                    None => v.unwrap_or_default().to_vec(),
+                    Some(t) => match format_typed(v, t, key, path, dialect) {
+                        Ok(b) => b,
+                        Err(bad) => return typed_death(bad, e.line(), path),
+                    },
+                };
+                line.push(b'\n');
+                out.push(line);
+            }
+            for line in &out[out.len() - hits.len()..] {
+                let _ = stdout.write_all(line);
+            }
+            ExitCode::SUCCESS
+        }
+        "remote-url" => {
+            let push = take_flag(&mut args, "--push");
+            let [path, name] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            remote_url(path, name, push, dialect)
+        }
+        "get-urlmatch" => {
+            let ty = take_opt(&mut args, "--type");
+            let nul = take_flag(&mut args, "-z");
+            let [path, name, url] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            get_urlmatch(path, name, url, ty.as_deref(), nul, dialect)
+        }
+        "set" | "add" | "replace-all" | "unset" | "unset-all" => {
+            let fixed = take_opt(&mut args, "--fixed-value");
+            let needs_value = matches!(cmd.as_str(), "set" | "add" | "replace-all");
+            let (path, key, val) = match (&args[..], needs_value) {
+                ([p, k, v], true) => (p, k, Some(v.as_bytes())),
+                ([p, k], false) => (p, k, None),
+                _ => return die(USAGE, 129),
+            };
+            let input = match read(path) {
+                Ok(b) => b,
+                Err(c) => return c,
+            };
+            let pattern = match (&fixed, cmd.as_str()) {
+                (_, "add") => ValuePattern::Nothing,
+                (Some(f), _) => ValuePattern::Fixed(f.as_bytes()),
+                (None, _) => ValuePattern::Any,
+            };
+            let multi = matches!(cmd.as_str(), "replace-all" | "unset-all");
+            match edit::set_multivar(input.as_deref(), key, val, pattern, multi, dialect) {
+                Ok(out) => match write_atomic(path, &out) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(c) => c,
+                },
+                Err(e) => edit_exit(path, e),
+            }
+        }
+        "rename-section" | "remove-section" => {
+            let scanner = take_flag(&mut args, "--git-scanner");
+            let input = match args.first().map(|p| read(p)) {
+                Some(Ok(b)) => b,
+                Some(Err(c)) => return c,
+                None => return die(USAGE, 129),
+            };
+            let res = match (&args[..], scanner) {
+                ([_, old, new], true) if cmd == "rename-section" => {
+                    edit::rename_section(input.as_deref(), old, new)
+                }
+                ([_, old, new], false) if cmd == "rename-section" => {
+                    edit::rename_section_parsed(input.as_deref(), old, new)
+                }
+                ([_, name], true) if cmd == "remove-section" => {
+                    edit::remove_section(input.as_deref(), name)
+                }
+                ([_, name], false) if cmd == "remove-section" => {
+                    edit::remove_section_parsed(input.as_deref(), name)
+                }
+                _ => return die(USAGE, 129),
+            };
+            match res {
+                Ok(out) => match write_atomic(&args[0], &out) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(c) => c,
+                },
+                Err(e) => edit_exit(&args[0], e),
+            }
+        }
+        "canonical" => {
+            let [path] = &args[..] else {
+                return die(USAGE, 129);
+            };
+            let input = match read(path) {
+                Ok(b) => b.unwrap_or_default(),
+                Err(c) => return c,
+            };
+            match gitconfig::parse_with(&input, dialect) {
+                Ok(cfg) => match cfg.to_canonical() {
+                    Ok(out) => {
+                        let _ = stdout.write_all(&out);
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => die(&format!("error: {e}"), 1),
+                },
+                Err(e) => die(
+                    &format!("fatal: bad config line {} in file {path}", e.line()),
+                    128,
+                ),
+            }
+        }
+        "portable" => {
+            let (valueless_as_true, rest) = match &args[..] {
+                [flag, rest @ ..] if flag == "--valueless-true" => (true, rest),
+                rest => (false, rest),
+            };
+            let [path] = rest else {
+                return die(USAGE, 129);
+            };
+            let input = match read(path) {
+                Ok(b) => b.unwrap_or_default(),
+                Err(c) => return c,
+            };
+            let cfg = match gitconfig::parse_with(&input, dialect) {
+                Ok(cfg) => cfg,
+                Err(e) => {
+                    return die(
+                        &format!("fatal: bad config line {} in file {path}", e.line()),
+                        128,
+                    );
+                }
+            };
+            let opts = gitconfig::write::Portable { valueless_as_true };
+            match gitconfig::write::write_portable(cfg.entries(), opts) {
+                Ok(out) => {
+                    let _ = stdout.write_all(&out);
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    let entry = &cfg.entries()[e.index];
+                    die(
+                        &format!(
+                            "error: {path}:{}: {} {}",
+                            entry.line(),
+                            String::from_utf8_lossy(entry.key()),
+                            match e.reason {
+                                gitconfig::write::UnportableReason::Valueless => {
+                                    "has no value (go-git reads it as \"\"); --valueless-true writes `= true`"
+                                }
+                                _ => "cannot be written so that every reader agrees",
+                            }
+                        ),
+                        1,
+                    )
+                }
+            }
+        }
+        "lint" => {
+            if args.is_empty() {
+                return die(USAGE, 129);
+            }
+            let mut status = 0u8;
+            for path in &args {
+                let input = match read(path) {
+                    Ok(b) => b.unwrap_or_default(),
+                    Err(c) => return c,
+                };
+                match lint::lint(&input) {
+                    Ok(findings) => {
+                        let cfg = gitconfig::parse(&input).ok();
+                        for f in &findings {
+                            let _ = writeln!(
+                                stdout,
+                                "{path}:{}: {:?}: {}",
+                                f.line,
+                                f.hazard,
+                                explain(&input, cfg.as_ref(), f)
+                            );
+                        }
+                        if !findings.is_empty() {
+                            status = status.max(1);
+                        }
+                    }
+                    Err(e) => {
+                        let _ = writeln!(
+                            stdout,
+                            "{path}:{}: rejected by git ({:?})",
+                            e.line(),
+                            e.reason()
+                        );
+                        status = 2;
+                    }
+                }
+            }
+            ExitCode::from(status)
+        }
+        "doctor" => doctor(args, dialect),
+        _ => die(USAGE, 129),
+    }
+}
+
+/// A finding's one-line summary, with the key it misspells for
+/// [`lint::Hazard::UnknownKey`], the word for [`lint::Hazard::BadValue`],
+/// the command for [`lint::Hazard::ShadowedAlias`] and the URL for
+/// [`lint::Hazard::IgnoredUrlSection`].
+fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> String {
+    let summary = f.hazard.summary();
+    // Findings name the line an entry starts on.
+    let start = |e: &gitconfig::Entry| {
+        1 + input[..e.span().start]
+            .iter()
+            .filter(|&&c| c == b'\n')
+            .count()
+    };
+    let at_line = || {
+        cfg.into_iter()
+            .flat_map(|c| c.entries())
+            .filter(move |e| start(e) == f.line)
+    };
+    match f.hazard {
+        lint::Hazard::UnknownKey => match at_line().find_map(|e| lint::suggest(e.key())) {
+            Some(k) => format!(
+                "{}: did you mean {k}?",
+                summary.trim_end_matches(" (a misspelling?)")
+            ),
+            None => summary.to_string(),
+        },
+        lint::Hazard::BadValue => {
+            let refspec = at_line().find(|e| {
+                matches!(e.section(), b"remote")
+                    && e.subsection().is_some()
+                    && matches!(e.name(), b"fetch" | b"push")
+            });
+            if let Some(e) = refspec {
+                let base = "git cannot parse this refspec: git status, branch, fetch and push die";
+                return match e.value().and_then(|v| lint::suggest_refspec(e.key(), v)) {
+                    Some(r) => format!("{base}: did you mean '{}'?", String::from_utf8_lossy(&r)),
+                    None => base.to_string(),
+                };
+            }
+            match at_line().find_map(|e| lint::suggest_value(e.key(), e.value()?)) {
+                Some(w) => format!("{summary}: did you mean '{w}'?"),
+                None => summary.to_string(),
+            }
+        }
+        lint::Hazard::ShadowedAlias => match at_line().find_map(|e| {
+            let since = lint::builtin_command(e.name())?;
+            Some((String::from_utf8_lossy(e.name()).into_owned(), since))
+        }) {
+            Some((name, "")) => {
+                format!("'git {name}' runs git's own command and never this alias")
+            }
+            Some((name, since)) => format!(
+                "git {since} has its own '{name}' command and never runs this alias \
+                 (git 2.43 did)"
+            ),
+            None => summary.to_string(),
+        },
+        lint::Hazard::OptionalPath => match at_line().find_map(|e| lint::path_key(e.key())) {
+            Some(k) if k.optional_crashes => format!(
+                "git 2.52.0 crashes here when the file does not exist (it frees a path it never \
+                 set); git 2.51 and older take ':(optional)' for part of the path: {}",
+                k.effect
+            ),
+            Some(k) => format!(
+                "':(optional)' is new in git 2.52; older git takes it for part of the path: {}",
+                k.effect
+            ),
+            None => summary.to_string(),
+        },
+        lint::Hazard::RewritesEveryUrl => {
+            match at_line().find_map(|e| Some((e.subsection()?, e.name()))) {
+                Some((base, name)) => {
+                    let (kind, verb) = match name {
+                        b"insteadof" => ("insteadOf", "fetches https://example.com/r from"),
+                        _ => ("pushInsteadOf", "pushes https://example.com/r to"),
+                    };
+                    format!(
+                        "empty {kind} matches every URL: git {verb} '{}https://example.com/r' \
+                     unless a longer prefix matches",
+                        String::from_utf8_lossy(base)
+                    )
+                }
+                None => summary.to_string(),
+            }
+        }
+        lint::Hazard::ShadowedInsteadOf => {
+            let winner = cfg.and_then(|c| {
+                let all = c.entries();
+                gitconfig::remote::shadowed_rules(all)
+                    .into_iter()
+                    .find(|&(s, _)| start(&all[s]) == f.line)
+                    .map(|(_, w)| &all[w])
+            });
+            match winner {
+                Some(w) => format!(
+                    "url.{}.{} on line {} has the same prefix and git met that base first: git \
+                     never uses this rule",
+                    String::from_utf8_lossy(w.subsection().unwrap_or_default()),
+                    if w.name() == b"insteadof" {
+                        "insteadOf"
+                    } else {
+                        "pushInsteadOf"
+                    },
+                    start(w)
+                ),
+                None => summary.to_string(),
+            }
+        }
+        lint::Hazard::ValuelessCrash => {
+            match at_line().find_map(|e| lint::valueless_crash(e.key())) {
+                Some(c) => valueless_crash_text(c),
+                None => summary.to_string(),
+            }
+        }
+        lint::Hazard::IgnoredUrlSection => {
+            let fix = at_line().find_map(|e| {
+                let sub = e.subsection()?;
+                let err = gitconfig::urlmatch::Url::parse_pattern(sub).err()?;
+                let mut https = b"https://".to_vec();
+                https.extend_from_slice(sub);
+                let hint = match gitconfig::urlmatch::Url::parse_pattern(&https) {
+                    Ok(_) => format!("; write [http \"{}\"]", String::from_utf8_lossy(&https)),
+                    Err(_) => String::new(),
+                };
+                Some(format!("{err}{hint}"))
+            });
+            match fix {
+                Some(why) => format!("{summary} ({why})"),
+                None => summary.to_string(),
+            }
+        }
+        _ => summary.to_string(),
+    }
+}
+
+/// What `explain` says for [`lint::Hazard::ValuelessCrash`]: where git
+/// 2.52.0 and 2.43 crash, and what 2.52.0 does when only 2.43 crashes.
+fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
+    let list = |cmds: &[&str], every: bool| -> String {
+        if every {
+            return "every command".into();
+        }
+        if cmds.iter().all(|c| c.ends_with(" in a bare repository")) {
+            return "every command in a bare repository git finds".into();
+        }
+        let shown: Vec<String> = cmds.iter().take(4).map(|c| format!("git {c}")).collect();
+        match cmds.len() {
+            n if n > 4 => format!("{} and {} more", shown.join(", "), n - 4),
+            _ => shown.join(", "),
+        }
+    };
+    let new = !c.git_2_52.is_empty() || c.every_2_52;
+    let old = !c.git_2_43.is_empty() || c.every_2_43;
+    let mut text = String::from("no '=': ");
+    if new {
+        text += &format!(
+            "git 2.52.0 crashes (SIGSEGV) in {}",
+            list(c.git_2_52, c.every_2_52)
+        );
+        if old && c.git_2_43 != c.git_2_52 {
+            text += &format!("; git 2.43 in {}", list(c.git_2_43, c.every_2_43));
+        } else if old {
+            text += "; git 2.43 too";
+        } else {
+            text += " (git 2.43 does not crash)";
+        }
+    } else {
+        text += &format!(
+            "git 2.43 crashes (SIGSEGV) in {}",
+            list(c.git_2_43, c.every_2_43)
+        );
+        match c.git_2_52_instead.split_once(": ") {
+            Some(("dies", msg)) => text += &format!("; git 2.52.0 dies instead ({msg})"),
+            Some(("warns", msg)) => text += &format!("; git 2.52.0 warns instead ({msg})"),
+            _ => text += "; git 2.52.0 ignores it",
+        }
+    }
+    text + "; give it a value or remove the line"
+}
+
+/// git's exec path: `$GIT_EXEC_PATH`, else `libexec/git-core` or
+/// `lib/git-core` next to the `git` found on `PATH`, else the usual
+/// install locations.
+fn exec_dirs() -> Vec<std::path::PathBuf> {
+    use std::path::PathBuf;
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(exec) = std::env::var_os("GIT_EXEC_PATH") {
+        dirs.push(exec.into());
+        return dirs;
+    }
+    let path: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    let git = path.iter().map(|d| d.join("git")).find(|g| is_program(g));
+    if let Some(prefix) = git
+        .and_then(|g| std::fs::canonicalize(g).ok())
+        .and_then(|g| Some(g.parent()?.parent()?.to_path_buf()))
+    {
+        dirs.push(prefix.join("libexec/git-core"));
+        dirs.push(prefix.join("lib/git-core"));
+    }
+    for d in ["/usr/libexec/git-core", "/usr/lib/git-core"] {
+        dirs.push(d.into());
+    }
+    dirs
+}
+
+/// The program `git NAME` runs when git has no built-in command `NAME`:
+/// `git-NAME` in git's exec path (`$GIT_EXEC_PATH`, else `libexec/git-core`
+/// or `lib/git-core` next to the `git` found on `PATH`, else the usual
+/// install locations), then on `PATH`.
+fn git_program(name: &[u8]) -> Option<std::path::PathBuf> {
+    use std::path::PathBuf;
+    let name = std::str::from_utf8(name).ok()?;
+    let path: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    let mut dirs = exec_dirs();
+    dirs.extend(path);
+    let file = format!("git-{name}");
+    dirs.iter()
+        .flat_map(|d| [d.join(&file), d.join(format!("{file}.exe"))])
+        .find(|p| is_program(p))
+}
+
+/// Whether `program` (the first word of a command, see
+/// `lint::command_program`) is found where git and the shell look: a path
+/// (`~/` expanded) as it stands, a name in git's exec path or on `PATH`.
+fn command_found(program: &[u8], env: &mut gitconfig::include::StdEnv) -> bool {
+    use gitconfig::include::Env;
+    let Ok(name) = std::str::from_utf8(program) else {
+        return true;
+    };
+    if let Some(rest) = name.strip_prefix("~/") {
+        return match env.home() {
+            Some(h) => is_program(&std::path::Path::new(&*String::from_utf8_lossy(&h)).join(rest)),
+            None => true,
+        };
+    }
+    if name.contains('/') {
+        let p = std::path::Path::new(name);
+        // A relative path depends on where git runs it: not checked.
+        return !p.is_absolute() || is_program(p);
+    }
+    let mut dirs: Vec<std::path::PathBuf> = exec_dirs();
+    if let Some(p) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&p));
+    }
+    dirs.iter()
+        .flat_map(|d| [d.join(name), d.join(format!("{name}.exe"))])
+        .any(|p| is_program(&p))
+}
+
+fn is_program(p: &std::path::Path) -> bool {
+    let Ok(m) = std::fs::metadata(p) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        m.is_file() && m.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        m.is_file()
+    }
+}
+
+/// `gitconfig doctor`: lint every file git reads here.
+fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
+    use gitconfig::include::{self, Env, Fetch, Options, StdEnv};
+    use gitconfig::lint::Severity;
+    let all = take_flag(&mut args, "--all");
+    let list_files = take_flag(&mut args, "--files");
+    if !args.is_empty() {
+        return die(USAGE, 129);
+    }
+    let mut env = match StdEnv::from_process() {
+        Ok(e) => e,
+        Err(e) => return die(&format!("fatal: {e}"), 128),
+    };
+    let roots = match env.config_scopes(|k| std::env::var_os(k).map(|v| v.into_encoded_bytes())) {
+        Ok(r) => r,
+        Err(e) => return die(&format!("fatal: {e}"), 128),
+    };
+    let refs: Vec<&[u8]> = roots.iter().map(|(_, p)| p.as_slice()).collect();
+    let loaded = include::load(&mut env, &refs, Options::git(dialect, false));
+    let mut files: Vec<&[u8]> = Vec::new();
+    for f in loaded.files() {
+        if !files.contains(&f.as_slice()) {
+            files.push(f);
+        }
+    }
+    let mut stdout = std::io::stdout().lock();
+    if list_files {
+        for f in &files {
+            let _ = stdout.write_all(f);
+            let _ = stdout.write_all(b"\n");
+        }
+        let _ = stdout.flush();
+        return match loaded.result() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => die(&format!("fatal: {e}"), e.exit_code() as u8),
+        };
+    }
+    // Path-valued keys that name nothing, keyed by (file, entry start): only
+    // the value git uses counts (the last one; for blame.ignoreRevsFile,
+    // which collects a list, every one after the last empty value).
+    let mut path_notes: Vec<(Vec<u8>, usize, String)> = Vec::new();
+    {
+        let mut last: Vec<(&'static lint::PathKey, include::Located<'_>)> = Vec::new();
+        for loc in loaded.entries() {
+            let Some(k) = lint::path_key(loc.entry.key()) else {
+                continue;
+            };
+            let list = k.name == "blame.ignoreRevsFile";
+            if !list || loc.entry.value() == Some(b"".as_slice()) {
+                last.retain(|(o, _)| o.name != k.name);
+            }
+            last.push((k, loc));
+        }
+        for (k, loc) in last {
+            let Some(value) = loc.entry.value().filter(|v| !v.is_empty()) else {
+                continue;
+            };
+            let optional = value.starts_with(b":(optional)");
+            let bare = value.strip_prefix(b":(optional)").unwrap_or(value);
+            let shown_value = String::from_utf8_lossy(value);
+            let note = match env.config_path(bare) {
+                None => Some(format!(
+                    "MissingPath: git cannot expand '{shown_value}': every command that reads \
+                     {} dies",
+                    k.name
+                )),
+                // git 2.52 skips a missing `:(optional)` path; lint reports
+                // the prefix itself.
+                Some(_) if optional => None,
+                Some(p) => {
+                    let problem = match std::fs::metadata(&p) {
+                        Ok(m) if k.directory && !m.is_dir() => Some("is not a directory"),
+                        Ok(_) => None,
+                        Err(e) => matches!(
+                            e.kind(),
+                            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                        )
+                        .then_some("does not exist"),
+                    };
+                    problem.map(|what| {
+                        let kind = if k.dies { "MissingPath" } else { "IgnoredPath" };
+                        let hint = if k.dies && !k.optional_crashes {
+                            format!(" (git 2.52 and later skip ':(optional){shown_value}')")
+                        } else {
+                            String::new()
+                        };
+                        format!(
+                            "{kind}: {} names {}, which {what}: {}{hint}",
+                            k.name,
+                            p.display(),
+                            k.effect
+                        )
+                    })
+                }
+            };
+            if let Some(note) = note {
+                path_notes.push((loc.path.to_vec(), loc.entry.span().start, note));
+            }
+        }
+    }
+    // Keys in a file git does not read them from.
+    for loc in loaded.entries() {
+        let Some(k) = lint::scoped_key(loc.entry.key()) else {
+            continue;
+        };
+        use include::Scope;
+        use lint::Place;
+        let place = match (roots[loc.root].0, loc.included) {
+            (Scope::System, false) => Place::System,
+            (Scope::System, true) => Place::SystemInclude,
+            (Scope::Global, false) => Place::Global,
+            (Scope::Global, true) => Place::GlobalInclude,
+            (Scope::Local, false) => Place::Local,
+            (Scope::Local, true) => Place::LocalInclude,
+            (Scope::Worktree, false) => Place::Worktree,
+            (Scope::Worktree, true) => Place::WorktreeInclude,
+        };
+        if k.read_from.contains(&place) {
+            continue;
+        }
+        let older = match k.git_2_43 {
+            "" => String::new(),
+            n => format!(" ({n})"),
+        };
+        path_notes.push((
+            loc.path.to_vec(),
+            loc.entry.span().start,
+            format!(
+                "WrongScope: {} {}, but git reads it {}: in {} it has no effect{older}",
+                String::from_utf8_lossy(loc.entry.key()),
+                k.effect,
+                k.where_read,
+                place.describe()
+            ),
+        ));
+    }
+    // insteadOf rules that a rule in another file shadows (lint reports
+    // those within one file).
+    {
+        let locs: Vec<include::Located<'_>> = loaded.entries().collect();
+        let entries: Vec<gitconfig::Entry> = locs.iter().map(|l| l.entry.clone()).collect();
+        for (s, w) in gitconfig::remote::shadowed_rules(&entries) {
+            let (shadowed, winner) = (&locs[s], &locs[w]);
+            if shadowed.path == winner.path {
+                continue;
+            }
+            path_notes.push((
+                shadowed.path.to_vec(),
+                shadowed.entry.span().start,
+                format!(
+                    "ShadowedInsteadOf: url.{}.{} in {}:{} has the same prefix and git meets \
+                     that base first: git never uses this rule",
+                    String::from_utf8_lossy(winner.entry.subsection().unwrap_or_default()),
+                    if winner.entry.name() == b"insteadof" {
+                        "insteadOf"
+                    } else {
+                        "pushInsteadOf"
+                    },
+                    String::from_utf8_lossy(winner.path),
+                    winner.entry.line()
+                ),
+            ));
+        }
+    }
+    // Commands that are not installed: only the value git uses (the last
+    // one), unless an environment variable takes precedence.
+    {
+        let mut last: Vec<(&'static lint::CommandKey, include::Located<'_>)> = Vec::new();
+        let mut required: Vec<(Vec<u8>, bool)> = Vec::new();
+        for loc in loaded.entries() {
+            let key = loc.entry.key();
+            if let (b"filter", Some(driver), b"required") = (
+                loc.entry.section(),
+                loc.entry.subsection(),
+                loc.entry.name(),
+            ) {
+                let on = gitconfig::value::boolean(loc.entry.value()).unwrap_or(false);
+                required.retain(|(d, _)| d != driver);
+                required.push((driver.to_vec(), on));
+            }
+            let Some(k) = lint::command_key(key) else {
+                continue;
+            };
+            last.retain(|(_, l)| l.entry.key() != key);
+            last.push((k, loc));
+        }
+        for (k, loc) in last {
+            if k.env.is_some_and(|v| std::env::var_os(v).is_some()) {
+                continue;
+            }
+            if k.needs_required {
+                let driver = loc.entry.subsection().unwrap_or_default();
+                if !required.iter().any(|(d, on)| d == driver && *on) {
+                    continue;
+                }
+            }
+            let Some(value) = loc.entry.value() else {
+                continue;
+            };
+            let pager = k.name == "core.pager" || k.name == "pager.*";
+            if pager
+                && (value.is_empty()
+                    || value == b"cat"
+                    || (k.name == "pager.*" && gitconfig::value::boolean(Some(value)).is_ok()))
+            {
+                continue;
+            }
+            let Some((program, shell)) = lint::command_program(value) else {
+                continue;
+            };
+            if command_found(program, &mut env) {
+                continue;
+            }
+            let effect = if shell { k.shell_effect } else { k.effect };
+            let key = String::from_utf8_lossy(loc.entry.key()).into_owned();
+            path_notes.push((
+                loc.path.to_vec(),
+                loc.entry.span().start,
+                format!(
+                    "MissingCommand: {key} runs {}, which is not installed (not on PATH): {effect}",
+                    String::from_utf8_lossy(program)
+                ),
+            ));
+        }
+    }
+    let (mut shown, mut hidden, mut status) = (0usize, 0usize, 0u8);
+    for &path in &files {
+        let name = String::from_utf8_lossy(path);
+        let Fetch::Found(input) = env.fetch(path) else {
+            continue;
+        };
+        match lint::lint(&input) {
+            Ok(findings) => {
+                let cfg = gitconfig::parse(&input).ok();
+                // (line, text): lint's findings, and aliases named after a
+                // program git finds before them.
+                let mut lines: Vec<(usize, String)> = Vec::new();
+                for f in findings {
+                    if !all && f.hazard.severity() == Severity::Portability {
+                        hidden += 1;
+                        continue;
+                    }
+                    let text = explain(&input, cfg.as_ref(), &f);
+                    lines.push((f.line, format!("{:?}: {text}", f.hazard)));
+                }
+                for e in cfg.iter().flat_map(|c| c.entries()) {
+                    let (b"alias", None) = (e.section(), e.subsection()) else {
+                        continue;
+                    };
+                    if lint::builtin_command(e.name()).is_some() {
+                        continue;
+                    }
+                    if let Some(prog) = git_program(e.name()) {
+                        let line = 1 + input[..e.span().start]
+                            .iter()
+                            .filter(|&&c| c == b'\n')
+                            .count();
+                        lines.push((
+                            line,
+                            format!(
+                                "ShadowedAlias: 'git {}' runs {} and never this alias",
+                                String::from_utf8_lossy(e.name()),
+                                prog.display()
+                            ),
+                        ));
+                    }
+                }
+                for (_, at, note) in path_notes.iter().filter(|(f, _, _)| f == path) {
+                    let line = 1 + input[..*at].iter().filter(|&&c| c == b'\n').count();
+                    lines.push((line, note.clone()));
+                }
+                lines.sort_by_key(|&(line, _)| line);
+                for (line, text) in lines {
+                    shown += 1;
+                    let _ = writeln!(stdout, "{name}:{line}: {text}");
+                }
+            }
+            Err(e) => {
+                shown += 1;
+                status = 2;
+                let _ = writeln!(
+                    stdout,
+                    "{name}:{}: git cannot parse this line ({:?}): every git command dies",
+                    e.line(),
+                    e.reason()
+                );
+            }
+        }
+    }
+    let mut skipped: Vec<(&[u8], usize, &[u8])> = Vec::new();
+    for m in loaded.missing() {
+        if !skipped.contains(&m) {
+            skipped.push(m);
+        }
+    }
+    for (from, line, target) in skipped {
+        // Often on purpose (an optional ~/.gitconfig.local): a note.
+        if !all {
+            hidden += 1;
+            continue;
+        }
+        shown += 1;
+        let _ = writeln!(
+            stdout,
+            "{}:{line}: MissingInclude: git skips {} without a word: it does not exist",
+            String::from_utf8_lossy(from),
+            String::from_utf8_lossy(target)
+        );
+    }
+    if let Err(e) = loaded.result() {
+        // A file git cannot parse was reported above, with its line.
+        if !matches!(e.kind, include::LoadErrorKind::Syntax(_)) {
+            shown += 1;
+            status = 2;
+            let file = String::from_utf8_lossy(&e.file);
+            let at = if e.line > 0 {
+                format!("{file}:{}", e.line)
+            } else {
+                file.into_owned()
+            };
+            let _ = writeln!(stdout, "{at}: every git command dies here: {e}");
+        }
+    }
+    if status == 0 && shown > 0 {
+        status = 1;
+    }
+    let _ = stdout.flush();
+    let mut note = format!(
+        "doctor: {} file{} read, {shown} finding{}",
+        files.len(),
+        if files.len() == 1 { "" } else { "s" },
+        if shown == 1 { "" } else { "s" },
+    );
+    if hidden > 0 {
+        note += &format!(
+            ", {hidden} more note{} (--all)",
+            if hidden == 1 { "" } else { "s" }
+        );
+    }
+    eprintln!("{note}");
+    ExitCode::from(status)
+}

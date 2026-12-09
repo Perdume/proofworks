@@ -18,6 +18,8 @@ USAGE:
   covarr ca <t> <k> <v> [opts] [-o out.ca]   pure covering array CA(N;t,k,v) as a certificate
   covarr ca <t> --levels 3,3,2,2 [opts]      mixed-level covering array
   covarr construct <t> <k> <v> [-o out.ca]   algebraic construction only (no search)
+  covarr coset <t> <k> <v> <d> <m> [opts]    CA(m*v^d;t,k,v) as m cosets of a d-dim. linear code
+                                             (v prime; --threads P runs seeds S..S+P-1, first wins)
   covarr verify <file.ca>... [-t N]          recount coverage of certificates
   covarr check <model.txt> <tests.tsv> [-t N]  check a test table (any tool's) against a model
 
@@ -281,6 +283,60 @@ fn cmd_construct(o: &Opts) -> Result<(), String> {
     emit(o, &b.array.to_certificate(t, &[format!("covarr construct: {}", b.how)]))
 }
 
+/// Stops at a deadline or once another worker has succeeded.
+struct Race<'a>(Option<Instant>, &'a std::sync::atomic::AtomicBool);
+
+impl covarr::anneal::Stop for Race<'_> {
+    fn expired(&mut self) -> bool {
+        self.1.load(std::sync::atomic::Ordering::Relaxed) || self.0.is_some_and(|d| Instant::now() >= d)
+    }
+}
+
+fn cmd_coset(o: &Opts) -> Result<bool, String> {
+    if o.pos.len() != 5 {
+        return Err("usage: covarr coset <t> <k> <v> <d> <m>".into());
+    }
+    let n = |i: usize, what: &str| o.pos[i].parse::<usize>().map_err(|_| format!("bad {what}"));
+    let (t, k, v, d, m) = (n(0, "t")?, n(1, "k")?, n(2, "v")? as u16, n(3, "d")?, n(4, "m")?);
+    let rows = (v as usize).checked_pow(d as u32).and_then(|q| q.checked_mul(m)).ok_or("too many rows")?;
+    let t0 = Instant::now();
+    let deadline = o.time.map(|s| t0 + Duration::from_secs_f64(s));
+    let moves = o.moves.unwrap_or(if o.time.is_some() { u64::MAX } else { 50_000_000 });
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let found: std::sync::Mutex<Option<(u64, Array)>> = std::sync::Mutex::new(None);
+    std::thread::scope(|s| {
+        for i in 0..o.threads.max(1) as u64 {
+            let (done, found) = (&done, &found);
+            s.spawn(move || {
+                let seed = o.seed + i;
+                let mut rng = covarr::rng::Rng::new(seed);
+                let kn = covarr::coset::Knobs { gen_every: 2, ..Default::default() };
+                if let Some(a) = covarr::coset::search_with(t, k, v, d, m, moves, 100_000, kn, &mut rng, &mut Race(deadline, done)) {
+                    done.store(true, std::sync::atomic::Ordering::Relaxed);
+                    let mut f = found.lock().unwrap();
+                    if f.as_ref().is_none_or(|(s0, _)| seed < *s0) {
+                        *f = Some((seed, a));
+                    }
+                }
+            });
+        }
+    });
+    let Some((seed, a)) = found.into_inner().unwrap() else {
+        if !o.quiet {
+            eprintln!("covarr: no CA({rows};{t},{k},{v}) of {m} cosets found ({:.2}s)", t0.elapsed().as_secs_f64());
+        }
+        return Ok(false);
+    };
+    if !verify_uniform(&a, t).ok() {
+        return Err("internal error: result failed verification".into());
+    }
+    if !o.quiet {
+        eprintln!("covarr: CA({rows};{t},{k},{v}) as {m} cosets of a {d}-dim. code, seed {seed} ({:.2}s)", t0.elapsed().as_secs_f64());
+    }
+    let how = format!("covarr {} coset t={t} k={k} v={v} d={d} m={m} seed={seed}", env!("CARGO_PKG_VERSION"));
+    emit(o, &a.to_certificate(t, &[how])).map(|_| true)
+}
+
 fn cmd_verify(o: &Opts) -> Result<bool, String> {
     if o.pos.is_empty() {
         return Err("usage: covarr verify <file.ca> [more.ca ...]".into());
@@ -352,7 +408,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let (cmd, rest) = match args[0].as_str() {
-        "gen" | "ca" | "construct" | "verify" | "check" => (args[0].clone(), &args[1..]),
+        "gen" | "ca" | "construct" | "coset" | "verify" | "check" => (args[0].clone(), &args[1..]),
         _ => ("pict".to_string(), &args[..]),
     };
     let o = match parse_args(rest) {
@@ -372,6 +428,7 @@ fn main() -> ExitCode {
         },
         "ca" => cmd_ca(&o).map(|_| true),
         "construct" => cmd_construct(&o).map(|_| true),
+        "coset" => cmd_coset(&o),
         "verify" => cmd_verify(&o),
         "check" => cmd_check(&o),
         _ => unreachable!(),

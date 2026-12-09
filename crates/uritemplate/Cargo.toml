@@ -1,0 +1,21 @@
+[package]
+name = "uritemplate"
+version = "0.1.0"
+description = "Zero-dependency RFC 6570 URI Template expander (all 4 levels); passes the official uritemplate-test conformance suite, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["uri-template", "rfc6570", "uri", "hypermedia", "no_std"]
+categories = ["parser-implementations", "no-std", "web-programming"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "uritemplate"
+required-features = ["std"]

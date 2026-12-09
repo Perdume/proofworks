@@ -1,0 +1,16 @@
+# Oracle driver for tomlguard's record: the Rust `toml` crate at the last
+# TOML-1.0 release (0.8.23) and the current TOML-1.1 release (1.2.3).
+# Its own workspace: not part of the proofworks workspace and its
+# zero-dependency rule (it is a test oracle, not shipped code).
+[workspace]
+
+[package]
+name = "tomlguard-oracle-rust"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+toml08 = { package = "toml", version = "=0.8.23" }
+toml12 = { package = "toml", version = "=1.2.3" }
+serde_json = "1"

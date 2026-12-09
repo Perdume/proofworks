@@ -1,0 +1,66 @@
+# git version 2.43.0: onbranch: pattern (hex), the branches that included it, of master main Main dev x a.b release-1.0 feature/login feature/a/b heads/main refs/heads/main refs/heads/feature/login origin/main fix-#12
+6d61696e	main
+4d61696e	Main
+4d41494e
+6d6173746572	master
+646576	dev
+78	x
+612e62	a.b
+613f62	a.b
+612a62	a.b
+72656c656173652d2a	release-1.0
+72656c656173652d5b302d395d2a	release-1.0
+72656c656173652d312e30	release-1.0
+66656174757265
+666561747572652f	feature/login	feature/a/b
+666561747572652f2a	feature/login
+666561747572652f2a2a	feature/login	feature/a/b
+666561747572652f6c6f67696e	feature/login
+666561747572652f6c2a	feature/login
+666561742a
+662a2f6c2a	feature/login
+2a2f6c6f67696e	feature/login
+2a2a2f6c6f67696e	feature/login	refs/heads/feature/login
+2a	master	main	Main	dev	x	a.b	release-1.0	fix-#12
+2a2a	master	main	Main	dev	x	a.b	release-1.0	feature/login	feature/a/b	heads/main	refs/heads/main	refs/heads/feature/login	origin/main	fix-#12
+3f	x
+3f61696e	main	Main
+5b6d4d5d61696e	main	Main
+5c6d61696e	main
+6d615c696e	main
+68656164732f6d61696e	heads/main
+68656164732f2a	heads/main
+726566732f68656164732f6d61696e	refs/heads/main
+726566732f68656164732f2a	refs/heads/main
+726566732f68656164732f2a2a	refs/heads/main	refs/heads/feature/login
+726566732f68656164732f	refs/heads/main	refs/heads/feature/login
+726566732f	refs/heads/main	refs/heads/feature/login
+726566732f2a
+6f726967696e2f6d61696e	origin/main
+6f726967696e2f2a	origin/main
+6d61696e2f
+6d61696e2f2a
+2f6d61696e
+2f2f6d61696e
+2e2f6d61696e
+666561747572652f2f6c6f67696e
+666561747572652f2e2f6c6f67696e
+666561747572652f2e2e2f6d61696e
+206d61696e
+6d61696e20
+096d61696e
+6d61696e09
+20
+-
+7e6d61696e
+6d61696e7e31
+6d61696e5e
+48454144
+40
+6669782d233132	fix-#12
+72656c656173652d312e302f
+466561747572652f
+2a2a2f6d61696e	main	heads/main	refs/heads/main	origin/main
+2a2a2f	master	main	Main	dev	x	a.b	release-1.0	feature/login	feature/a/b	heads/main	refs/heads/main	refs/heads/feature/login	origin/main	fix-#12
+2a2f	feature/login	feature/a/b	heads/main	refs/heads/main	refs/heads/feature/login	origin/main
+6d2a6e	main

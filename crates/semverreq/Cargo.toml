@@ -1,0 +1,21 @@
+[package]
+name = "semverreq"
+version = "0.1.0"
+description = "Zero-dependency npm-compatible semver range matcher: satisfies(version, range) exactly as node-semver, including ^/~/x-ranges/hyphen/|| and node's prerelease rule (distinct from Cargo's VersionReq)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["semver", "npm", "node-semver", "version-range", "no_std"]
+categories = ["parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "semverreq"
+required-features = ["std"]

@@ -1,0 +1,21 @@
+[package]
+name = "uriref"
+version = "0.1.0"
+description = "Zero-dependency RFC 3986 URI reference resolution (section 5.2, strict) and remove_dot_segments; matches Go net/url on the full section 5.4 table, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["uri", "url", "rfc3986", "resolve", "no_std"]
+categories = ["parser-implementations", "web-programming", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "uriref"
+required-features = ["std"]

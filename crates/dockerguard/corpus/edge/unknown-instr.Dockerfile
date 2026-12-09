@@ -1,0 +1,3 @@
+FROM a
+FROB x y
+FROB

@@ -1,0 +1,747 @@
+//! Differential: git (via gitconfig, verified against git 2.43) vs libgit2
+//! (git2 0.21, vendored libgit2 1.9.7) vs gix-config 0.63, on every config
+//! file in gitconfig's generated corpus.
+//!
+//! Usage: tpharness OUTDIR [LIMIT]
+#[path = "@REPO@/crates/gitconfig/tests/common/mod.rs"]
+#[allow(unused)]
+mod common;
+
+use std::collections::{BTreeMap, HashSet};
+use std::io::Write;
+
+use gitconfig::Dialect;
+
+type List = Vec<(Vec<u8>, Option<Vec<u8>>)>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Read {
+    Ok(List),
+    Err(String),
+}
+
+fn git(doc: &[u8], d: Dialect) -> Read {
+    match gitconfig::parse_with(doc, d) {
+        Ok(cfg) => Read::Ok(
+            cfg.entries()
+                .iter()
+                .map(|e| (e.key().to_vec(), e.value().map(|v| v.to_vec())))
+                .collect(),
+        ),
+        Err(e) => Read::Err(format!("line {}", e.line())),
+    }
+}
+
+fn libgit2(path: &std::path::Path) -> Read {
+    let cfg = match git2::Config::open(path) {
+        Ok(c) => c,
+        Err(e) => return Read::Err(e.message().to_string()),
+    };
+    let mut out = Vec::new();
+    let mut it = match cfg.entries(None) {
+        Ok(i) => i,
+        Err(e) => return Read::Err(e.message().to_string()),
+    };
+    while let Some(e) = it.next() {
+        match e {
+            Ok(e) => {
+                let v = if e.has_value() {
+                    Some(e.value_bytes().to_vec())
+                } else {
+                    None
+                };
+                out.push((e.name_bytes().to_vec(), v));
+            }
+            Err(e) => return Read::Err(e.message().to_string()),
+        }
+    }
+    Read::Ok(out)
+}
+
+/// gix-config's events, folded into `key -> value` the way its `File`
+/// lookups fold them (`value_implicit`, `values`): a name with no value
+/// event before the next name is implicit (`None`).
+fn gix(doc: &[u8]) -> Read {
+    use gix_config::parse::{EventRef, Events};
+    let ev = match Events::from_bytes(doc, None) {
+        Ok(e) => e,
+        Err(e) => return Read::Err(format!("{e}")),
+    };
+    let mut out: List = Vec::new();
+    let mut prefix: Vec<u8> = Vec::new();
+    let mut key: Option<Vec<u8>> = None;
+    let mut partial: Vec<u8> = Vec::new();
+    // gix's `File` keeps events before the first header as front matter:
+    // no lookup reaches a name there.
+    let mut in_section = false;
+    // `value_implicit`: a name is valueless unless a `=` follows it
+    // (whitespace allowed in between).
+    let mut sep: Option<bool> = None;
+    let flush = |out: &mut List, key: &mut Option<Vec<u8>>| {
+        if let Some(k) = key.take() {
+            out.push((k, None));
+        }
+    };
+    for e in ev.iter() {
+        match e {
+            EventRef::SectionHeader {
+                name,
+                separator,
+                subsection_name,
+            } => {
+                flush(&mut out, &mut key);
+                in_section = true;
+                prefix = name.to_ascii_lowercase();
+                if let Some(s) = subsection_name {
+                    prefix.push(b'.');
+                    if separator.map(|s| &s[..] == b".") == Some(true) {
+                        prefix.extend(s.to_ascii_lowercase());
+                    } else {
+                        prefix.extend_from_slice(s);
+                    }
+                }
+            }
+            EventRef::SectionValueName(n) => {
+                flush(&mut out, &mut key);
+                partial.clear();
+                sep = None;
+                if in_section {
+                    let mut k = prefix.clone();
+                    k.push(b'.');
+                    k.extend(n.to_ascii_lowercase());
+                    key = Some(k);
+                }
+            }
+            EventRef::KeyValueSeparator if sep.is_none() => sep = Some(true),
+            EventRef::Whitespace(_) => {}
+            EventRef::Value(v) => {
+                if let Some(k) = key.take() {
+                    let val = (sep == Some(true)).then(|| gix_config::value::normalize(v).to_vec());
+                    out.push((k, val));
+                }
+                sep.get_or_insert(false);
+            }
+            EventRef::ValueNotDone(v) => {
+                partial.extend_from_slice(v);
+                sep.get_or_insert(false);
+            }
+            EventRef::ValueDone(v) => {
+                partial.extend_from_slice(v);
+                if let Some(k) = key.take() {
+                    let val = (sep == Some(true))
+                        .then(|| gix_config::value::normalize(partial.as_slice()).to_vec());
+                    out.push((k, val));
+                }
+                partial.clear();
+            }
+            _ => {
+                sep.get_or_insert(false);
+            }
+        }
+    }
+    flush(&mut out, &mut key);
+    Read::Ok(out)
+}
+
+fn show(b: &[u8]) -> String {
+    let mut s = String::new();
+    for &c in b {
+        match c {
+            b'\n' => s.push_str("\\n"),
+            b'\t' => s.push_str("\\t"),
+            b'\r' => s.push_str("\\r"),
+            b'\\' => s.push_str("\\\\"),
+            0x20..=0x7e => s.push(c as char),
+            _ => s.push_str(&format!("\\x{c:02x}")),
+        }
+    }
+    s
+}
+
+fn show_read(r: &Read) -> String {
+    match r {
+        Read::Err(e) => format!("ERROR {}", e.replace('\n', " ")),
+        Read::Ok(l) => l
+            .iter()
+            .map(|(k, v)| match v {
+                Some(v) => format!("{}=\"{}\"", show(k), show(v)),
+                None => format!("{}(no value)", show(k)),
+            })
+            .collect::<Vec<_>>()
+            .join(" | "),
+    }
+}
+
+type Grouped = BTreeMap<Vec<u8>, Vec<Option<Vec<u8>>>>;
+
+/// What a lookup API exposes: each key's values, in order. (Readers that
+/// merge repeated sections reorder keys; nobody can observe that.)
+fn group(l: &List) -> Grouped {
+    let mut g = Grouped::new();
+    for (k, v) in l {
+        g.entry(k.clone()).or_default().push(v.clone());
+    }
+    g
+}
+
+/// Coarse class of a disagreement between git and another reader.
+fn class(git: &Read, other: &Read) -> &'static str {
+    match (git, other) {
+        (Read::Ok(_), Read::Err(_)) => "rejects a file git reads",
+        (Read::Err(_), Read::Ok(_)) => "reads a file git rejects",
+        (Read::Err(_), Read::Err(_)) => "both reject",
+        (Read::Ok(a), Read::Ok(b)) => {
+            let (a, b) = (group(a), group(b));
+            if !a.keys().eq(b.keys()) || a.values().zip(b.values()).any(|(x, y)| x.len() != y.len()) {
+                "different keys"
+            } else if a
+                .values()
+                .zip(b.values())
+                .any(|(x, y)| x.iter().zip(y).any(|(p, q)| p.is_none() != q.is_none()))
+            {
+                "valueless vs empty"
+            } else {
+                "different values"
+            }
+        }
+    }
+}
+
+fn has(doc: &[u8], pat: &[u8]) -> bool {
+    doc.windows(pat.len()).any(|w| w == pat)
+}
+
+/// Root causes recognized so far, in priority order.
+fn cause(doc: &[u8], git: &Read) -> Option<&'static str> {
+    if doc.iter().any(|&c| c == 0x0b || c == 0x0c) {
+        return Some("A: \\v or \\f taken as whitespace");
+    }
+    if let Read::Ok(l) = git {
+        if l.iter().any(|(k, _)| !k.contains(&b'.')) {
+            return Some("B: variable before the first section");
+        }
+    }
+    let lone_cr = doc
+        .iter()
+        .enumerate()
+        .any(|(i, &c)| c == b'\r' && doc.get(i + 1) != Some(&b'\n'));
+    if lone_cr {
+        return Some("C: CR not followed by LF");
+    }
+    // backslash-newline, then a line holding only blanks
+    for (i, &c) in doc.iter().enumerate() {
+        if c != b'\\' {
+            continue;
+        }
+        let mut j = i + 1;
+        if doc.get(j) == Some(&b'\r') {
+            j += 1;
+        }
+        if doc.get(j) != Some(&b'\n') {
+            continue;
+        }
+        j += 1;
+        while matches!(doc.get(j), Some(b' ' | b'\t')) {
+            j += 1;
+        }
+        if matches!(doc.get(j), Some(b'\n' | b'\r' | b'#' | b';') | None) {
+            return Some("D: continuation onto an empty or comment line");
+        }
+    }
+    None
+}
+
+/// Causes read off the two results.
+fn cause2(doc: &[u8], git: &Read, other: &Read) -> Option<&'static str> {
+    match (git, other) {
+        (Read::Ok(_), Read::Ok(_)) if has(doc, b"\\\\\"") => {
+            Some("H: escaped backslash before a quote, then a comment or quote")
+        }
+        (Read::Ok(a), Read::Ok(b)) => {
+            let (a, b) = (group(a), group(b));
+            let same_shape = a.keys().eq(b.keys()) && a.values().zip(b.values()).all(|(x, y)| x.len() == y.len());
+            let lead = same_shape
+                && a.values().zip(b.values()).all(|(x, y)| {
+                    x.iter().zip(y).all(|(p, q)| match (p, q) {
+                        (Some(p), Some(q)) => {
+                            p == q
+                                || (q.ends_with(p)
+                                    && q[..q.len() - p.len()].iter().all(|c| matches!(c, b' ' | b'\t')))
+                        }
+                        (p, q) => p == q,
+                    })
+                });
+            lead.then_some("E: leading blanks kept after a continuation that starts the value")
+        }
+        (Read::Err(e), Read::Ok(_)) => {
+            let n: usize = e.trim_start_matches("line ").parse().ok()?;
+            let line = doc.split(|&c| c == b'\n').nth(n - 1)?;
+            let t: Vec<u8> = line.iter().copied().skip_while(|c| matches!(c, b' ' | b'\t' | b'\r')).collect();
+            let quotes = t.iter().filter(|&&c| c == b'"').count();
+            match t.first() {
+                Some(c) if !c.is_ascii_alphabetic() && *c != b'[' && *c != b'#' && *c != b';' => {
+                    Some("F: variable name not starting with a letter")
+                }
+                _ if quotes % 2 == 1 => Some("G: unterminated quote"),
+                _ if {
+                    let name_end = t.iter().position(|c| !(c.is_ascii_alphanumeric() || *c == b'-')).unwrap_or(t.len());
+                    let rest: Vec<u8> = t[name_end..].iter().copied().skip_while(|c| matches!(c, b' ' | b'\t')).collect();
+                    matches!(rest.first(), Some(b';' | b'#'))
+                } => Some("J: comment right after a valueless name"),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+type Examples = Vec<(Vec<u8>, String, String)>;
+
+struct Tally {
+    /// Indices of the documents this reader reads differently from git.
+    diverge: Vec<usize>,
+    /// Divergent files git reads that `gitconfig lint` passes silently.
+    silent: (usize, Examples),
+    name: String,
+    /// The reader returns "true" for a variable without `=`.
+    valueless_true: bool,
+    agree: usize,
+    classes: BTreeMap<&'static str, (usize, Examples)>,
+}
+
+impl Tally {
+    fn new(name: &str, valueless_true: bool) -> Tally {
+        Tally {
+            diverge: Vec::new(),
+            silent: (0, Vec::new()),
+            name: name.to_string(),
+            valueless_true,
+            agree: 0,
+            classes: BTreeMap::new(),
+        }
+    }
+
+    fn add_at(&mut self, n: usize, doc: &[u8], g: &Read, g2: &Read, o: &Read) {
+        let before = self.agree;
+        self.add(doc, g, g2, o);
+        if self.agree == before {
+            self.diverge.push(n);
+        }
+    }
+
+    fn add(&mut self, doc: &[u8], g: &Read, g2: &Read, o: &Read) {
+        let vt = self.valueless_true;
+        let fix = |r: &Read| match r {
+            Read::Ok(l) if vt => Read::Ok(
+                l.iter()
+                    .map(|(k, v)| (k.clone(), Some(v.clone().unwrap_or_else(|| b"true".to_vec()))))
+                    .collect(),
+            ),
+            r => r.clone(),
+        };
+        let (g, g2) = (&fix(g), &fix(g2));
+        let same = |a: &Read, b: &Read| match (a, b) {
+            (Read::Err(_), Read::Err(_)) => true,
+            (Read::Ok(x), Read::Ok(y)) => group(x) == group(y),
+            _ => false,
+        };
+        if same(g, o) || same(g2, o) {
+            self.agree += 1;
+            return;
+        }
+        if matches!(g2, Read::Ok(_)) && gitconfig::lint::lint(doc).map(|f| f.is_empty()).unwrap_or(false) {
+            self.silent.0 += 1;
+            self.silent.1.push((doc.to_vec(), show_read(g2), show_read(o)));
+            self.silent.1.sort_by(|a, b| (a.0.len(), &a.0).cmp(&(b.0.len(), &b.0)));
+            self.silent.1.truncate(12);
+        }
+        let c = cause(doc, g2)
+            .or_else(|| cause2(doc, g2, o))
+            .unwrap_or_else(|| class(g2, o));
+        let slot = self.classes.entry(c).or_default();
+        slot.0 += 1;
+        slot.1.push((doc.to_vec(), show_read(g2), show_read(o)));
+        slot.1.sort_by(|a, b| (a.0.len(), &a.0).cmp(&(b.0.len(), &b.0)));
+        slot.1.dedup_by(|a, b| a.0 == b.0);
+        slot.1.truncate(12);
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args[1] == "--files" {
+        for f in &args[2..] {
+            let doc = std::fs::read(f).unwrap();
+            println!("## {f}: {}", show(&doc));
+            println!("  git 2.45+ (gitconfig): {}", show_read(&git(&doc, Dialect::Git245)));
+            println!("  libgit2 1.9.7:         {}", show_read(&libgit2(std::path::Path::new(f))));
+            println!("  gix-config 0.63.0:     {}", show_read(&gix(&doc)));
+        }
+        return;
+    }
+    let outdir = std::path::PathBuf::from(&args[2]);
+    std::fs::create_dir_all(&outdir).unwrap();
+    let docs_path = outdir.join("docs.bin");
+    if args[1] == "dump" {
+        let mut seen: HashSet<Vec<u8>> = HashSet::new();
+        let mut out = Vec::new();
+        for fam in common::reader_families() {
+            for i in 0..fam.len {
+                let Some(doc) = (fam.make)(i, 0).doc else { continue };
+                if doc.contains(&0) || !seen.insert(doc.clone()) {
+                    continue;
+                }
+                out.extend_from_slice(&(doc.len() as u32).to_le_bytes());
+                out.extend_from_slice(&doc);
+            }
+        }
+        std::fs::write(&docs_path, out).unwrap();
+        println!("{} documents -> {}", seen.len(), docs_path.display());
+        return;
+    }
+    if args[1] == "hazards" {
+        // Which lint findings come with each reader's divergences.
+        let docs = read_docs(&std::fs::read(&docs_path).unwrap());
+        let mut ext = Vec::new();
+        for spec in &args[3..] {
+            let (name, rest) = spec.split_once('=').unwrap();
+            let (file, vt) = match rest.strip_suffix(":valueless-true") {
+                Some(f) => (f, true),
+                None => (rest, false),
+            };
+            ext.push((name.to_string(), vt, read_results(&std::fs::read(file).unwrap())));
+        }
+        let names = ["libgit2", "gix", "dulwich", "GitPython", "go-git"];
+        // per reader: hazard -> (present, present & diverges, sole hazard & diverges)
+        let mut stats: Vec<BTreeMap<String, (usize, usize, usize)>> = vec![BTreeMap::new(); 5];
+        let mut sets: Vec<Vec<Vec<String>>> = vec![Vec::new(); 5];
+        for (n, doc) in docs.iter().enumerate() {
+            let Ok(f) = gitconfig::lint::lint(doc) else { continue };
+            let mut hz: Vec<String> = f.iter().map(|f| format!("{:?}", f.hazard)).collect();
+            hz.sort();
+            hz.dedup();
+            let g44 = git(doc, Dialect::Git244);
+            let g45 = git(doc, Dialect::Git245);
+            let path = outdir.join("h.cfg");
+            std::fs::write(&path, doc).unwrap();
+            let mut reads = vec![(false, libgit2(&path)), (false, gix(doc))];
+            for (_, vt, res) in &ext {
+                reads.push((*vt, res[n].clone()));
+            }
+            let reads_copy: Vec<Read> = reads.iter().map(|r| r.1.clone()).collect();
+            for (r, (vt, read)) in reads.into_iter().enumerate() {
+                let mut t = Tally::new("x", vt);
+                t.add(doc, &g44, &g45, &read);
+                let div = t.agree == 0;
+                for h in &hz {
+                    let e = stats[r].entry(h.clone()).or_default();
+                    e.0 += 1;
+                    if div {
+                        e.1 += 1;
+                        if hz.len() == 1 {
+                            e.2 += 1;
+                        }
+                    }
+                }
+                if div {
+                    sets[r].push(hz.clone());
+                    if hz.len() == 1 && std::env::var("SOLE").ok().as_deref() == Some(&format!("{}:{}", names[r], hz[0])) {
+                        let rd = &reads_copy[r];
+                        println!("  file: {}\n    git: {}\n    lib: {}", show(doc), show_read(&g45), show_read(rd));
+                    }
+                }
+            }
+        }
+        for r in 0..5 {
+            println!("== {} ({} divergent accepted files)", names[r], sets[r].len());
+            for (h, (p, d, sole)) in &stats[r] {
+                if *d > 0 {
+                    println!("  {h:<20} present {p:>6}  diverges {d:>6} ({:>5.1}%)  sole {sole}", 100.0 * *d as f64 / *p as f64);
+                }
+            }
+        }
+        return;
+    }
+    if args[1] == "portable-dump" {
+        // Rewrite every corpus file git reads with write_portable.
+        let src = std::path::PathBuf::from(&args[3]);
+        let docs = read_docs(&std::fs::read(src.join("docs.bin")).unwrap());
+        let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
+        let mut out = Vec::new();
+        let (mut ok, mut accepted, mut lint_hits, mut changed) = (0, 0, 0, 0);
+        let mut seen = HashSet::new();
+        for doc in &docs {
+            let Ok(cfg) = gitconfig::parse_with(doc, Dialect::Git245) else { continue };
+            accepted += 1;
+            let opts = gitconfig::write::Portable { valueless_as_true: true };
+            match gitconfig::write::write_portable(cfg.entries(), opts) {
+                Err(e) => *reasons.entry(format!("{:?}", e.reason)).or_default() += 1,
+                Ok(p) => {
+                    ok += 1;
+                    let want: List = cfg
+                        .entries()
+                        .iter()
+                        .map(|e| (e.key().to_vec(), Some(e.value().unwrap_or(b"true").to_vec())))
+                        .collect();
+                    if git(&p, Dialect::Git245) != Read::Ok(want.clone()) || git(&p, Dialect::Git244) != Read::Ok(want) {
+                        changed += 1;
+                        if changed < 5 {
+                            println!("CHANGED: {} -> {}", show(doc), show(&p));
+                        }
+                    }
+                    let quiet = gitconfig::lint::lint(&p)
+                        .map(|f| f.iter().all(|f| f.hazard == gitconfig::lint::Hazard::QuotedOrEscaped))
+                        .unwrap_or(false);
+                    if !quiet {
+                        for f in gitconfig::lint::lint(&p).unwrap_or_default() {
+                            if f.hazard != gitconfig::lint::Hazard::QuotedOrEscaped {
+                                *reasons.entry(format!("lint {:?}", f.hazard)).or_default() += 1;
+                            }
+                        }
+                        lint_hits += 1;
+                        if lint_hits < 5 {
+                            println!("LINT: {} -> {:?}", show(&p), gitconfig::lint::lint(&p));
+                        }
+                    }
+                    if seen.insert(p.clone()) {
+                        out.extend_from_slice(&(p.len() as u32).to_le_bytes());
+                        out.extend_from_slice(&p);
+                    }
+                }
+            }
+        }
+        let digest = {
+            let mut d: u64 = 0xcbf2_9ce4_8422_2325;
+            for &c in &out {
+                d = (d ^ c as u64).wrapping_mul(0x100_0000_01b3);
+            }
+            d
+        };
+        std::fs::write(&docs_path, out).unwrap();
+        std::fs::write(
+            outdir.join("portable.txt"),
+            format!(
+                "# gitconfig::write::write_portable(valueless_as_true) on every corpus file git reads,\n\
+                 # then every distinct output read by each library and compared with git.\n\
+                 # Written by research/gitconfig/thirdparty/readers/run.sh; checked by tests/readers.rs.\n\
+                 outputs {} {digest:016x}\n",
+                seen.len()
+            ),
+        )
+        .unwrap();
+        println!(
+            "{accepted} files git reads: {ok} written portably ({} distinct outputs, digest {digest:016x}), {changed} read back differently by git, {lint_hits} with findings other than QuotedOrEscaped; unportable: {reasons:?}",
+            seen.len()
+        );
+        return;
+    }
+    if args[1] == "pack" {
+        let mut out = Vec::new();
+        for f in &args[3..] {
+            let doc = std::fs::read(f).unwrap();
+            out.extend_from_slice(&(doc.len() as u32).to_le_bytes());
+            out.extend_from_slice(&doc);
+        }
+        std::fs::write(&docs_path, out).unwrap();
+        std::fs::write(outdir.join("names.txt"), args[3..].join("\n")).unwrap();
+        return;
+    }
+    if args[1] == "show" {
+        let docs = read_docs(&std::fs::read(&docs_path).unwrap());
+        let names = std::fs::read_to_string(outdir.join("names.txt")).unwrap();
+        let names: Vec<&str> = names.lines().collect();
+        let mut ext = Vec::new();
+        for spec in &args[3..] {
+            let (name, rest) = spec.split_once('=').unwrap();
+            let (file, vt) = match rest.strip_suffix(":valueless-true") {
+                Some(f) => (f, true),
+                None => (rest, false),
+            };
+            ext.push((name.to_string(), vt, read_results(&std::fs::read(file).unwrap())));
+        }
+        for (n, doc) in docs.iter().enumerate() {
+            let g = git(doc, Dialect::Git245);
+            let g44 = git(doc, Dialect::Git244);
+            println!("### {}\n    file: {}\n    git:  {}", names[n].rsplit('/').next().unwrap(), show(doc), show_read(&g));
+            let path = outdir.join("show.cfg");
+            std::fs::write(&path, doc).unwrap();
+            let mut reads = vec![
+                ("libgit2 1.9.7".to_string(), false, libgit2(&path)),
+                ("gix-config 0.63.0".to_string(), false, gix(doc)),
+            ];
+            for (name, vt, res) in &ext {
+                reads.push((name.clone(), *vt, res[n].clone()));
+            }
+            for (name, vt, r) in reads {
+                let mut t = Tally::new(&name, vt);
+                t.add(doc, &g44, &g, &r);
+                if t.agree == 1 {
+                    println!("    {name}: same");
+                } else {
+                    println!("    {name}: DIFFERENT: {}", show_read(&r));
+                }
+            }
+        }
+        return;
+    }
+    assert_eq!(args[1], "report");
+    let docs = read_docs(&std::fs::read(&docs_path).unwrap());
+    let work = outdir.join("files");
+    std::fs::create_dir_all(&work).unwrap();
+    let mut tallies = vec![Tally::new("libgit2 1.9.7", false), Tally::new("gix-config 0.63.0", false)];
+    let mut external = Vec::new();
+    for spec in &args[3..] {
+        let (name, rest) = spec.split_once('=').unwrap();
+        let (file, vt) = match rest.strip_suffix(":valueless-true") {
+            Some(f) => (f, true),
+            None => (rest, false),
+        };
+        let res = read_results(&std::fs::read(file).unwrap());
+        assert_eq!(res.len(), docs.len(), "{name}: result count");
+        tallies.push(Tally::new(name, vt));
+        external.push(res);
+    }
+    let t0 = std::time::Instant::now();
+    let mut git_ok = 0usize;
+    for (n, doc) in docs.iter().enumerate() {
+        let g44 = git(doc, Dialect::Git244);
+        let g45 = git(doc, Dialect::Git245);
+        if matches!(g45, Read::Ok(_)) {
+            git_ok += 1;
+        }
+        let path = work.join(format!("c{n}-zz.cfg"));
+        std::fs::write(&path, doc).unwrap();
+        let l = libgit2(&path);
+        std::fs::remove_file(&path).unwrap();
+        tallies[0].add_at(n, doc, &g44, &g45, &l);
+        tallies[1].add_at(n, doc, &g44, &g45, &gix(doc));
+        for (t, res) in tallies[2..].iter_mut().zip(&external) {
+            t.add_at(n, doc, &g44, &g45, &res[n]);
+        }
+    }
+    let total = docs.len();
+    let mut rep = std::fs::File::create(outdir.join("REPORT.txt")).unwrap();
+    writeln!(
+        rep,
+        "{total} distinct config files from gitconfig's corpus (git reads {git_ok}); {:.1}s",
+        t0.elapsed().as_secs_f64()
+    )
+    .unwrap();
+    for t in &tallies {
+        writeln!(rep, "\n=== {}: agrees with git on {} of {}", t.name, t.agree, total).unwrap();
+        writeln!(rep, "--- lint-silent divergences: {}", t.silent.0).unwrap();
+        for (d, g, o) in t.silent.1.iter().take(12) {
+            writeln!(rep, "  file: {}", show(d)).unwrap();
+            writeln!(rep, "    git: {g}").unwrap();
+            writeln!(rep, "    lib: {o}").unwrap();
+        }
+        for (c, (n, ex)) in &t.classes {
+            writeln!(rep, "\n--- {c}: {n}").unwrap();
+            for (d, g, o) in ex.iter().take(8) {
+                writeln!(rep, "  file: {}", show(d)).unwrap();
+                writeln!(rep, "    git: {g}").unwrap();
+                writeln!(rep, "    lib: {o}").unwrap();
+            }
+        }
+    }
+    // Divergence record for gitconfig's tests: the union of the readers'
+    // divergent documents as a bitmap (bit n = document n, LSB first),
+    // base64, 76 columns.
+    let mut digest: u64 = 0xcbf2_9ce4_8422_2325;
+    for d in &docs {
+        for &c in (d.len() as u32).to_le_bytes().iter().chain(d.iter()) {
+            digest = (digest ^ c as u64).wrapping_mul(0x100_0000_01b3);
+        }
+    }
+    let mut bits = vec![0u8; docs.len().div_ceil(8)];
+    for t in &tallies {
+        for &n in &t.diverge {
+            bits[n / 8] |= 1 << (n % 8);
+        }
+    }
+    let union: usize = bits.iter().map(|b| b.count_ones() as usize).sum();
+    let mut rec = String::new();
+    rec.push_str("# Files of gitconfig's differential corpus (deduplicated, NUL-free, in family\n");
+    rec.push_str("# order) that at least one other library reads differently from git.\n");
+    rec.push_str("# Written by research/gitconfig/thirdparty/readers/run.sh; checked by\n");
+    rec.push_str("# tests/readers.rs (gitconfig::lint must flag every one of them).\n");
+    for t in &tallies {
+        rec.push_str(&format!("# {}: {} files\n", t.name, t.diverge.len()));
+    }
+    rec.push_str(&format!("corpus {} {:016x}\n", docs.len(), digest));
+    rec.push_str(&format!("union {union}\n"));
+    let b64 = base64(&bits);
+    for chunk in b64.as_bytes().chunks(76) {
+        rec.push_str(std::str::from_utf8(chunk).unwrap());
+        rec.push('\n');
+    }
+    std::fs::write(outdir.join("readers-divergent.txt"), rec).unwrap();
+    let r = std::fs::read_to_string(outdir.join("REPORT.txt")).unwrap();
+    for l in r.lines() {
+        if l.starts_with("===") || l.starts_with("---") || l.contains("distinct") {
+            println!("{l}");
+        }
+    }
+}
+
+fn read_docs(b: &[u8]) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let n = u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+        out.push(b[i + 4..i + 4 + n].to_vec());
+        i += 4 + n;
+    }
+    out
+}
+
+fn read_results(b: &[u8]) -> Vec<Read> {
+    let mut i = 0;
+    let u32_at = |i: &mut usize| {
+        let n = u32::from_le_bytes(b[*i..*i + 4].try_into().unwrap()) as usize;
+        *i += 4;
+        n
+    };
+    let mut out = Vec::new();
+    while i < b.len() {
+        let tag = b[i];
+        i += 1;
+        if tag == b'E' {
+            let n = u32_at(&mut i);
+            out.push(Read::Err(String::from_utf8_lossy(&b[i..i + n]).into_owned()));
+            i += n;
+            continue;
+        }
+        let count = u32_at(&mut i);
+        let mut l = List::new();
+        for _ in 0..count {
+            let n = u32_at(&mut i);
+            let k = b[i..i + n].to_vec();
+            i += n;
+            let has = b[i] == 1;
+            i += 1;
+            let n = u32_at(&mut i);
+            let v = b[i..i + n].to_vec();
+            i += n;
+            l.push((k, has.then_some(v)));
+        }
+        out.push(Read::Ok(l));
+    }
+    out
+}
+
+fn base64(b: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in b.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for k in 0..4 {
+            if k <= c.len() {
+                out.push(T[(n >> (18 - 6 * k) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}

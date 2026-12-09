@@ -1,0 +1,50 @@
+# One minimal witness per rule, from the oracle record (`corpus witness`): rule, case, content type, body, parser split
+# (framing rules: the views each group of parsers produced; semantic rules: the protected parsers that read it differently)
+C01	x21	multipart/mixed; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X--\r\n	{php} {go-reader} refuse{go-form,starlette,werkzeug,django,busboy,undici,multer,rack} {formidable}
+C02	x15	multipart/form-data; boundary=X; boundary=Y	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X--\r\n	{werkzeug} {busboy,undici,multer} refuse{go-reader,go-form,starlette,rack} {django} {formidable,php}
+C03	x17	multipart/form-data; boundary= X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X--\r\n	{werkzeug,php} {go-reader,starlette} refuse{busboy,formidable,undici,multer,rack} {go-form,django}
+C04	x34	multipart/form-data; boundary="X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X--\r\n	{werkzeug,php} {undici} refuse{go-reader,go-form,starlette,busboy,formidable,multer,rack} {django}
+C05	x66	multipart/form-data; boundary=octet-stream	--octet-stream\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--octet-stream--\r\n	differ: formidable
+B01	x72	multipart/form-data; boundary=X	 --X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X--\r\n	{go-form,formidable,php} {go-reader,busboy} {multer} refuse{starlette,undici,rack} {werkzeug,django}
+B02	x102	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X-\r\n	{werkzeug} {starlette} refuse{go-reader,go-form,busboy,formidable,undici,multer,rack} {django,php}
+B03	x87	multipart/form-data; boundary=X	--X\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X--\r\n	{django} {busboy} refuse{go-reader,go-form,starlette,formidable,undici,multer,rack} {werkzeug,php}
+B04	x93	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv--X--\r\n	{werkzeug} {starlette} refuse{go-reader,go-form,busboy,formidable,undici,multer,rack} {django} {php}
+B05	x101	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X\r\n	{werkzeug} {go-reader,starlette} refuse{busboy,undici,multer,rack} {go-form,django,formidable,php}
+B06	x116	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X--\r\n--X\r\nContent-Disposition: form-data; name="s"\r\n\r\nsmuggled\r\n--X--\r\n	{go-reader,starlette,busboy,multer} {django,php} refuse{undici} {go-form,werkzeug,formidable,rack}
+B07	r14765	multipart/form-data; boundary=X	--X--	differ: rack
+B08	r15665	multipart/form-data; boundary=0	--0\r\nContent-Disposition: form-data; name="file"; filename=".."\r\nContent-Type: image/png\r\n\r\nv0\r\n--0--\r\n	differ: undici
+H01	x384	multipart/form-data; boundary=X	--X\r\nContent-Disposition :form-data; name="f"\r\n\r\nv\r\n--X--\r\n	{go-form,php} {rack} {go-reader} {undici} refuse{starlette,busboy,formidable,multer} {werkzeug,django}
+H02	x390	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data;\r\n name="f"\r\n\r\nv\r\n--X--\r\n	{django} {go-reader,busboy} refuse{starlette,formidable,undici,multer} {go-form,werkzeug,rack,php}
+H03	x335	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\nContent-Disposition: form-data; name="g"\r\n\r\nv\r\n--X--\r\n	{go-reader,busboy} {starlette,undici,multer} {django,formidable} {go-form,werkzeug,rack,php}
+H04	x323	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\nContent-Transfer-Encoding: base64\r\n\r\nv\r\n--X--\r\n	{undici} {go-reader,starlette,busboy,multer} {go-form,werkzeug,django,rack,php} {formidable}
+H05	x189	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="a\x00b"\r\n\r\nv\r\n--X--\r\n	{werkzeug,django,formidable,rack} {php} refuse{go-reader,go-form,busboy,multer} {starlette,undici}
+H06	x393	multipart/form-data; boundary=X	--X\r\n\r\nv\r\n--X--\r\n	{go-form,werkzeug,django,php} {formidable} {go-reader} refuse{starlette,busboy,undici,multer,rack}
+D01	x125	multipart/form-data; boundary=X	--X\r\nContent-Disposition: name="f"\r\n\r\nv\r\n--X--\r\n	{go-form,django} {go-reader} {werkzeug} {busboy} {multer} refuse{starlette,undici,rack} {formidable,php}
+D02	x150	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f\r\n\r\nv\r\n--X--\r\n	{go-form} {rack} {formidable} {go-reader} {werkzeug} {busboy} {multer} {django} refuse{undici} {php} {starlette}
+D03	x146	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; name="g"\r\n\r\nv\r\n--X--\r\n	{go-form} {go-reader} {busboy,multer} {starlette} {werkzeug,django,rack,php} refuse{undici} {formidable}
+D04	x138	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; NAME="f"\r\n\r\nv\r\n--X--\r\n	differ: multer,rack
+D05	x144	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name*=UTF-8''f\r\n\r\nv\r\n--X--\r\n	{php} {rack} {formidable} {busboy,multer} {go-reader} refuse{starlette,undici} {go-form,werkzeug,django}
+D06	x198	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="a\\b"\r\n\r\nv\r\n--X--\r\n	{go-reader,starlette,busboy,undici,multer} {werkzeug,rack} {go-form,django,formidable,php}
+D07	x137	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name='f'\r\n\r\nv\r\n--X--\r\n	differ: php
+D08	x160	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data\r\n\r\nv\r\n--X--\r\n	{go-form,django,php} {formidable} {go-reader} {werkzeug} {busboy,multer} refuse{starlette,undici,rack}
+D09	x154	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename=a.txt\r\n\r\nv\r\n--X--\r\n	differ: undici
+T01	x668	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="a.txt"\r\nContent-Type: \r\n\r\nhello\r\n--X--\r\n	differ: formidable
+N01	x193	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="\xe9"\r\n\r\nv\r\n--X--\r\n	{werkzeug,django} {formidable} {go-reader} {starlette,busboy} {multer} {undici} {go-form,rack,php}
+N02	x170	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name=""\r\n\r\nv\r\n--X--\r\n	differ: go-form,busboy,rack,php
+N03	x172	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name=" a"\r\n\r\nv\r\n--X--\r\n	differ: php
+N04	x174	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="a\t"\r\n\r\nv\r\n--X--\r\n	differ: django
+N05	x192	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="\xc3\xa9"\r\n\r\nv\r\n--X--\r\n	differ: busboy
+N06	x182	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="a%22b"\r\n\r\nv\r\n--X--\r\n	differ: werkzeug,undici
+N07	x394	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nv\r\n--X\r\nContent-Disposition: form-data; name="f"\r\n\r\nsecond\r\n--X--\r\n	differ: rack,php
+F01	x159	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename=""\r\n\r\nv\r\n--X--\r\n	differ: go-form,django,php
+F02	x215	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="/"\r\nContent-Type: text/plain\r\n\r\nv\r\n--X--\r\n	differ: django,busboy,rack,php
+F03	x218	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="."\r\nContent-Type: text/plain\r\n\r\nv\r\n--X--\r\n	differ: django,busboy
+F04	x225	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="&amp"\r\nContent-Type: text/plain\r\n\r\nv\r\n--X--\r\n	differ: django
+F05	x239	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="a\t.txt"\r\nContent-Type: text/plain\r\n\r\nv\r\n--X--\r\n	differ: django
+F06	x257	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="\xe2\x88\x95x"\r\nContent-Type: text/plain\r\n\r\nv\r\n--X--\r\n	differ: busboy
+F07	x227	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="a%22.txt"\r\nContent-Type: text/plain\r\n\r\nv\r\n--X--\r\n	differ: werkzeug,formidable,undici,rack
+F08	x233	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="\xe9.txt"\r\nContent-Type: text/plain\r\n\r\nv\r\n--X--\r\n	{werkzeug,django} {go-form,rack,php} {undici} {multer} {go-reader} {starlette,busboy} {formidable}
+F09	x662	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="a.txt"\r\n\r\nhello\r\n--X--\r\n	differ: formidable
+V01	x300	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\n\xff\xfe\r\n--X--\r\n	differ: starlette,werkzeug,django,busboy,formidable,undici
+V02	x315	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"\r\n\r\n\xef\xbb\xbfv\r\n--X--\r\n	differ: undici
+P01	x220	multipart/form-data; boundary=X	--X\r\nContent-Disposition: form-data; name="f"; filename="..."\r\nContent-Type: text/plain\r\n\r\nv\r\n--X--\r\n	policy

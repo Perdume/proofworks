@@ -1,0 +1,6 @@
+git version 2.43.0
+
+## exact key first, wildcard key later, same host-pattern length (13 bytes)
+wildcard
+## exact key longer than the wildcard key (14 bytes)
+exact

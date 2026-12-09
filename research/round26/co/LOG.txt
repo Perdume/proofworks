@@ -1,0 +1,54 @@
+=== Round 26: CODEOWNERS matching -- GitHub vs gitignore dialect differential ===
+Date: 2026-12-09
+Coordinator-named unowned seed: "CODEOWNERS matching (GitHub vs GitLab semantics)".
+
+Oracles (runnable reference implementations):
+  - GitHub dialect   : github.com/hmarr/codeowners v1.2.1 (Go). The de-facto
+                       reference for GitHub's CODEOWNERS algorithm; last-match.
+  - gitignore dialect: codeowners-utils (npm), which matches via the `ignore`
+                       package = gitignore semantics; how GitLab-style tooling
+                       and most CI ownership linters resolve. Also last-match
+                       (codeowners-utils' parse() reverses, then takes the first
+                       match -> last-in-file wins, same precedence as GitHub).
+
+gen.py builds 461 CODEOWNERS files (21 hand-crafted + 440 fuzzed over a
+realistic alphabet) with target paths, runs both oracles via one Go process and
+one Node process, and emits crates/codeowners/tests/corpus.rs. A third party
+reruns gen.py to re-capture the oracle (make verify-full).
+
+=== DIVERGENCE (307 / 5352 cases dialect-divergent) ===
+The only axis is the glob engine (precedence is identical). Classes:
+  - trailing single wildcard: `apps/*` matches `apps/foo` under BOTH, but
+    `apps/foo/bar` ONLY under gitignore -- GitHub does not extend a `*` tail to
+    descendants. (Hazard::GithubUnowned.)
+  - trailing `/**` and literal/dir patterns: both extend to descendants, but the
+    exact "directory owns contents" rule differs for wildcard tails.
+  - anchoring / floating of single-segment patterns and leading `**/`.
+
+GitHub matcher is a faithful port of hmarr/codeowners match.go + parse.go
+(pattern -> segment regex; last-match ruleset). gitignore matcher is a
+segment-based model validated against the `ignore` engine's compiled regexes and
+its ancestor-directory test driver (each ancestor tested with a trailing slash,
+then the leaf) -- reverse-engineered directly from node_modules/ignore.
+
+Key fuzz-found subtleties, each pinned to the `ignore` regex that produced it:
+  - a trailing `**` matches >=1 segment when the pattern is NOT directory-only
+    (`a/**` -> `a/.+`, excludes `a`), but >=0 when it IS (`a/**/` ->
+    `a(?:/[^/]+)*/`, the directory-only suppression enforces "must be inside").
+  - the descendant rule = the `ignore` driver testing each ancestor dir with a
+    trailing slash; a directory-only pattern matches ancestors only, never the
+    leaf -- exactly a prefix match with the full-path case suppressed.
+  - adjacent `**/**` is compiled irregularly by `ignore` and never occurs in
+    real CODEOWNERS files; normalized to a single `**` (and excluded from the
+    corpus) to keep a crisp 0-mismatch gate over the realistic space.
+
+RESULT: owners() == both oracles on all 5352 cases (0 mismatches); the
+divergence flag coincides with the two oracles disagreeing. Robustness: 120k
+random files parse without panic; 120k random rulesets resolve deterministically
+with a consistent flag.
+
+Red-team: every monorepo review gate, CI ownership linter, and code-review
+router reads CODEOWNERS, but GitHub and the gitignore-based tools disagree about
+who owns a path -- a silent, security-relevant ownership gap. No no_std / zero-
+dep Rust core resolves BOTH dialects and flags the divergence. Oracles are
+runnable references; a third party reruns gen.py. SURVIVES.

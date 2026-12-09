@@ -64,7 +64,7 @@ pub fn generate_parallel(p: &Problem, o: &Options, po: &ParOptions, progress: &m
     let (mut start, mut how) = prep.start_basic(p, o, &mut rng)?;
     // Symbol-group searches, one structure per thread, within 40% of the time.
     if let Some((t, k, v)) = prep.structured_target(p, o) {
-        let specs = crate::cyclic::specs(v);
+        let specs = crate::cyclic::specs(v, t, k);
         let n = threads_for(po);
         let sdl = Deadline(po.time_limit.map(|d| t0 + d.mul_f64(0.4)));
         let known = start.rows();

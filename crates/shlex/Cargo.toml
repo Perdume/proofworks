@@ -1,0 +1,21 @@
+[package]
+name = "shlex"
+version = "0.1.0"
+description = "Zero-dependency POSIX shell word splitting + shell-safe quoting matching Python shlex (split/quote/join); no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["shlex", "shell", "split", "quote", "no_std"]
+categories = ["parsing", "command-line-interface", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "shlex"
+required-features = ["std"]

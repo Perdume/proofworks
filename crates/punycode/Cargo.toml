@@ -1,0 +1,21 @@
+[package]
+name = "punycode"
+version = "0.1.0"
+description = "Zero-dependency RFC 3492 Punycode (Bootstring) transcoding for IDNA (xn--), overflow-checked, matches the CPython/punycode.js encoding; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["punycode", "rfc3492", "idna", "bootstring", "no_std"]
+categories = ["encoding", "internationalization", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "punycode"
+required-features = ["std"]

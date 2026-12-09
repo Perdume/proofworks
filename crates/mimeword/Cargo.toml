@@ -1,0 +1,21 @@
+[package]
+name = "mimeword"
+version = "0.1.0"
+description = "Zero-dependency RFC 2047 encoded-word (=?charset?B/Q?...?=) header decoder matching Python email.header.decode_header; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["rfc2047", "encoded-word", "mime", "email", "no_std"]
+categories = ["email", "encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "mimeword"
+required-features = ["std"]

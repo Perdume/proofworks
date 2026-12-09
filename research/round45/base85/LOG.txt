@@ -1,0 +1,70 @@
+Round 45 — crates/base85 (Ascii85 + base85/RFC 1924) — LOG
+==========================================================
+Date: 2026-12-09
+
+Target
+------
+Base-85 binary-to-text codecs as one zero-dep crate:
+  Ascii85 (Adobe/btoa): used by PostScript, PDF, git binary diffs
+  base85 / RFC 1924: the base64.b85 alphabet
+Base-85 packs 4 bytes -> 5 chars (denser than base-64's 3->4). Zero deps,
+no_std + alloc, forbid(unsafe_code), wasm32.
+
+Oracles (probed; /tmp/b85probe)
+-------------------------------
+Ascii85: TWO references.
+  - Python base64.a85encode/a85decode (defaults) — gold, strict/correct.
+  - Go encoding/ascii85 — agrees with Python on ENCODE and on every VALID
+    decode, but its DECODER overflows silently on overlong groups ("uuuuu" ->
+    0x08780ec4) where Python rejects. So Python is the gate oracle; Go is an
+    encoder cross-check (269/269 identical).
+base85/RFC 1924: Python base64.b85encode/b85decode (gold).
+
+Pinned Ascii85 semantics (defaults)
+-----------------------------------
+  - ENCODE: all-zero 4-byte group -> 'z' (Python AND Go do this by default);
+    "\0\0\0\0\0" -> "z!!"; 0xffffffff -> "s8W-!"; partial k bytes -> k+1 chars.
+  - DECODE: skip whitespace bytes {\t \n \v \r space} but NOT \f (0x0c);
+    'z' only at a group boundary ("!z" -> error); overlong (>0xffffffff) group
+    rejected ("uuuuu", 's8W-"'); a 1-char final group decodes to 0 bytes BUT its
+    padded group is still overflow-checked ("!" -> "", "t" -> rejected); Adobe
+    "<~ ~>" framing and btoa 'y'/space-fold NOT accepted in default mode.
+base85: no whitespace skipped, no shortcuts, different 85-char alphabet, same
+4<->5 group structure, overlong rejected.
+
+Corpus (gen.py -> crates/base85/tests/corpus.rs)
+------------------------------------------------
+ENC 269 (input_hex, a85, b85); DEC_A85 1669 (143 rejected); DEC_B85 1440 (187
+rejected). Structured edges + round-trip (with whitespace injection for a85) +
+~3000 random/malformed strings. Rejection parity is part of the differential.
+
+Gate (make verify.base85)
+-------------------------
+base85: no_std, forbid(unsafe_code), no unsafe blocks
+base85: wasm32-unknown-unknown no_std build ok
+documented: z shortcut, strict overlong, whitespace rule (no \f), lone-char, b85 alphabet
+oracle: 269 inputs encode identically to Python a85/b85 (and Go ascii85 on encode)
+oracle: 1669 a85-decode (143 rejected) + 1440 b85-decode (187 rejected) agree with Python, 0 mismatch
+robustness: all-zero groups encode to runs of 'z' and decode back
+robustness: 400000 random ASCII strings decoded by both codecs without panic
+robustness: 200000 byte strings (len 0..80) round-trip through both codecs exactly
+==> verify base85: PASS
+
+Go cross-check (verify-full; gen.go + xcheck.py)
+------------------------------------------------
+go-crosscheck: 269/269 Ascii85 encodings identical between Go encoding/ascii85 and Python base64.a85
+
+CLI check
+---------
+printf 'Man ' | base85 a85 -> 9jqo^
+printf '9jqo^' | base85 a85d -> Man  (4d 61 6e 20)
+
+Iteration note
+--------------
+Encode matched both oracles immediately. Two decode fixes:
+  (1) the partial-group overlong check must run even for a lone trailing char,
+      so "t" (pads to an overflowing group) is rejected while "!" decodes to
+      nothing — initially I short-circuited count==1 and skipped the check;
+  (2) a test's own output-length bound was too tight for 'z'-runs (1 char -> 4
+      bytes); relaxed to <= 4*len.
+verify-full re-runs gen.py (python3) and the Go encoder cross-check (go).

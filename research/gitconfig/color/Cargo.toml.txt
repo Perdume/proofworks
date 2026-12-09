@@ -1,0 +1,11 @@
+# Copied to a scratch directory as Cargo.toml by run.sh; @REPO@ is the
+# repository root.
+[package]
+name = "gixcolor"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+gitconfig = { path = "@REPO@/crates/gitconfig" }
+gix-config-value = "=0.21.2"
+bstr = "1"

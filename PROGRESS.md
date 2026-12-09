@@ -7,23 +7,60 @@
 | 라운드 | 크레이트 | 한 줄 정의 | 핵심 오라클 | 구현 상태 |
 |---|---|---|---|---|
 | 1 | covarr, medianet, sortnet, tarsync | 초기 수치/네트워크/정렬망/동기화 커널 | 자체 검증기 | 구현됨 (crates/) |
-| 2 | ignorespec | git과 일치하는 gitignore 매처 + 적합성 스펙 | `git check-ignore` 2.56.1/2.43.0 | 구현됨 (crates/ignorespec, FINDINGS 14건) |
+| 2 | ignorespec | git과 일치하는 gitignore 매처 + 적합성 스펙, bash 5.3 글롭 레이어 | `git check-ignore` 2.56.1/2.43.0, bash 5.3 | 구현됨 (crates/ignorespec, FINDINGS 14건 + 글롭 15건, GLOB.md) |
 | 2 | cronspec | cronie 기준 cron 적합성 + 엔진 | cronie 소스 | 구현됨 |
 | 2 | patchguard | 모호하면 거부하는 unified diff 적용기 | GNU patch/git apply | 구현됨 (PR #16) |
 | 2 | dotenv-canon | 이식성 있는 .env 로더 | 6종 구현 차분 | 구현됨 |
 | 3 | fastdate | Joffe 2025 64비트 날짜 알고리즘 증명 + RFC3339 커널 | 전범위 차분 | 구현됨 |
-| 3 | floatproof | serde_json 실수 포맷(Żmij) 증명 | ryu 차분 | (요청) |
-| 4 | hclguard | Terraform(hashicorp/hcl v2) 호환 HCL 파서 + 스캐너 안전성 | hcl v2 | 요청됨 |
-| 4 | k8squantity | apimachinery 일치 Quantity 엔진 | apimachinery | 요청됨 |
-| 5 | dockerguard | buildkit 호환 Dockerfile 파서 + 스캐너 안전성 | buildkit | 요청됨 |
-| 5 | gitconfig | git과 일치하는 git-config 파서·라이터 | `git config` | 요청됨 |
-| 6 | urlguard | WHATWG 일치 URL 호스트 추출기 (SSRF) | WPT urltestdata | 요청됨 |
-| 7 | mimeguard | WHATWG 일치 Content-Type 파서 (charset/XSS) | WPT mime-types | 요청됨 |
-| 8 | dataurlguard | WHATWG 일치 data: URL 파서 (CSP/XSS) | WPT data-urls | 요청됨 |
-| 9 | ipresolve | OS connect()(glibc) 일치 IP 정규화기 (SSRF) | glibc inet_aton/gai | 요청됨 |
+| 3 | floatproof | serde_json 실수 포맷(Żmij) 증명 | ryu 차분 | 구현됨 (crates/floatproof, PR #30) |
+| 4 | hclguard | Terraform(hashicorp/hcl v2) 호환 HCL 파서 + 스캐너 안전성 | hcl v2.25.0 + go-cty v1.19.0, Checkov 3.4.14 | 구현됨 (crates/hclguard, 차분 17,681건+새 시드 10만 건 0 불일치, Checkov 우회 재현·자동수정) |
+| 4 | k8squantity | apimachinery 일치 Quantity 엔진 (+ C ABI/WASM, 린터) | apimachinery v0.37.3 | 구현됨 (crates/k8squantity, 오라클 152,072건 0 불일치, FINDINGS 10건) |
+| 5 | dockerguard | buildkit 호환 Dockerfile 파서 + 스캐너 안전성 | buildkit v0.35.1 파서·dockerfile2llb, docker run | 구현됨 (crates/dockerguard, 차분 14만 건+공식 이미지 1,078개 0 불일치) |
+| 5 | gitconfig | git과 일치하는 git-config 파서·라이터 | `git config` | 구현됨 (crates/gitconfig, PR #28/#31) |
+| 6 | urlguard | WHATWG 일치 URL 호스트 추출기 (SSRF) | WPT urltestdata | 구현됨 (crates/urlguard) |
+| 7 | mimeguard | WHATWG 일치 Content-Type 파서 (charset/XSS) | WPT mime-types | 구현됨 (crates/mimeguard) |
+| 8 | dataurlguard | WHATWG 일치 data: URL 파서 (CSP/XSS) | WPT data-urls | 구현됨 (crates/dataurlguard) |
+| 9 | ipresolve | OS connect()(glibc·musl) 일치 IP/호스트 해석기 + SSRF 판정 | 실제 glibc 2.39·musl 64/32비트 (FFI 오라클) | **구현됨 (crates/ipresolve, PR #49, 라이브 차분 7,500만 × 3 libc 0 불일치, make verify 통과)** |
 | 10 | idnaguard | UTS-46(브라우저) 일치 IDNA 처리기 (호모글리프) | Unicode IdnaTestV2 | 요청됨 |
-| 11 | tomlguard | TOML 1.0 스펙 정확 파서 + 적합성 린터 | TOML 1.0 스펙 | 요청됨 |
-| 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 불일치 린터 | RFC 4180 | 요청됨 |
+| 11 | tomlguard | TOML 1.0/1.1 버전 핀 스펙 정확 파서 + 최소 버전 판정·1.1→1.0 다운그레이드·이식성 린터 | toml-test 공식 러너(1.0·1.1) + 13개 파서 기록 | 구현됨 (crates/tomlguard, toml-test 1.0·1.1 0 실패, FINDINGS 7건) |
+| 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 8개 리더 불일치 린터·이식성 검사·정규 포매터 | 실제 리더 8종(CPython csv·pandas·Go·Rust csv·papaparse·csv-parse·Ruby·PHP) 320,062건 기록 | **구현됨 (crates/csvguard, 모델 8종 0 불일치, 이식 문서 24만 건 실제 리더 0 불일치, FINDINGS 17건+, make verify 통과)** |
+| 13 | b64strict | RFC 4648 정규형 전용 base64 코덱(전단사 전수 검증) + 실제 디코더 25종 모델·lint·가변성 측정 | CPython·Go·Node·JDK·Ruby·PHP·Perl 실제 런타임 61만 문자열 기록 | **구현됨 (crates/b64strict, PR #42, FINDINGS 10건, make verify 통과)** |
+| 14 | cookieguard | RFC 6265bis 쿠키 파서 + 접두사 강제 + 불일치 탐지기 | Go net/http · Python http.cookies | 요청됨 |
+| 15 | multiguard | RFC 7578 멀티파트 검증기(11개 파서가 같게 읽는 바디만 수용) + 파일명 traversal 검사 | Go ×2 · Starlette · Werkzeug · Django · busboy · formidable · undici · multer · Rack · PHP 실제 파서 기록 32,272건 | **구현됨 (crates/multiguard, 타깃별 건전성 위반 0, 새 시드 15.6만 건 위반 0, FINDINGS 18건+보류 1, make verify 통과)** |
+| 16 | qsguard | x-www-form-urlencoded/쿼리스트링 파서 + HPP 불일치 탐지기 | Go url.ParseQuery · Python parse_qs · Node querystring | **구현됨 (crates/qsguard, 이 스레드 PR #41, make verify 통과)** |
+| 17 | jsonguard | 무손실 JSON 파서 + Go/Python/Node 상호운용 불일치 탐지기 | Go encoding/json · Python json.loads · Node JSON.parse | **구현됨 (crates/jsonguard, 이 스레드 PR #43, make verify 통과)** |
+| 19 | numguard | strict 정수 문자열 파서 + 4자 불일치(검증 우회) 탐지기 | Go strconv · Python int() · Node parseInt · C strtol | **구현됨 (crates/numguard, 이 스레드 PR #48, make verify 통과)** |
+| 20 | floatparse | strict float 문자열 파서 + 4자 불일치 탐지기 | Go ParseFloat · Python float() · Node Number · C strtod | **구현됨 (crates/floatparse, 이 스레드, make verify 통과)** |
+| 21 | hexguard | strict hex 디코더 + 3자 불일치 탐지기 | Go encoding/hex · Python bytes.fromhex · Node Buffer.from | **구현됨 (crates/hexguard, 이 스레드, make verify 통과)** |
+| 22 | pctguard | strict percent(`%XX`) 디코더 + 3자 불일치 탐지기 | Python unquote · Node decodeURIComponent · Go QueryUnescape/PathUnescape | **구현됨 (crates/pctguard, 이 스레드, make verify 통과)** |
+| 23 | imgref | distribution 정규형 이미지 레퍼런스 파서 + 3자 불일치 탐지기 (공급망) | distribution/reference · containerd · go-containerregistry (실제 Go 라이브러리) | **구현됨 (crates/imgref, 이 스레드, golden 52행 0 불일치, make verify 통과)** |
+| 24 | ecfg | 무의존 EditorConfig 코어 (글롭 `**`·`{a,b}`·`{1..9}`·`[seq]` + root 워크 + 속성 전처리) | 공식 EditorConfig Python core v0.17.1 (적합성 스위트 통과) | **구현됨 (crates/ecfg, 이 스레드, 레퍼런스 대조 1099케이스 0 불일치, make verify 통과)** |
+| 25 | verdiff | 무의존 버전 문자열 교차-생태계 차분 코어 (SemVer 2.0.0 / PEP 440 / Go 수용·순서 + Hazard 분류) | node-semver · Python packaging · golang.org/x/mod/semver (실행 가능 레퍼런스 3종) | **구현됨 (crates/verdiff, 이 스레드, accepts 1155 문자열 0 불일치·compare 96쌍 0 불일치, make verify 통과)** |
+| 26 | codeowners | 무의존 CODEOWNERS 매처 + GitHub/gitignore 방언 불일치 탐지기 (소유권 리뷰 게이트 갭) | github.com/hmarr/codeowners(Go, GitHub) · codeowners-utils(npm `ignore`, gitignore) | **구현됨 (crates/codeowners, 이 스레드, 양 오라클 5352 케이스 0 불일치·307 방언-불일치, make verify 통과)** |
+| 27 | semverreq | 무의존 npm 호환 semver 범위 매처 (`satisfies` — ^·~·x-range·하이픈·`||` + 프리릴리즈 규칙) | node-semver `satisfies` (npm 레퍼런스) | **구현됨 (crates/semverreq, 이 스레드, node-semver 9274 케이스 0 불일치, make verify 통과)** |
+| 28 | purl | 무의존 Package URL(purl) 파서/정규화기/캐노니컬 인코더 (SBOM·취약점 피드 공통 식별자) | packageurl-go v0.1.7 (Syft/Grype 내장) | **구현됨 (crates/purl, 이 스레드, 6989 케이스(1441 유효) 0 불일치·50만 퍼즈 무패닉·멱등, make verify 통과)** |
+| 29 | spdx | 무의존 SPDX 라이선스 표현식 파서/검증기 (매니페스트·SBOM `license` 필드) | npm spdx-expression-parse v5.0.0 (npm 자체 검증기) | **구현됨 (crates/spdx, 이 스레드, 11471 케이스(3785 유효) 0 불일치·전 734+66 ID·40만 퍼즈 무패닉, make verify 통과)** |
+| 30 | spdx::satisfies | 무의존 SPDX 라이선스 만족 판정 (라이선스 정책 게이트; 29차 spdx 크레이트 확장) | npm spdx-satisfies v6.0.1 (+ spdx-ranges 2.1.1) | **구현됨 (crates/spdx에 satisfies 추가, 이 스레드, 8028 케이스(923 만족) 0 불일치, make verify 통과)** |
+| 31 | uritemplate | 무의존 RFC 6570 URI Template 확장기 (REST/하이퍼미디어 API) | 공식 uritemplate-test 적합성 스위트 (스펙 저자 관리) | **구현됨 (crates/uritemplate, 이 스레드, 공식 스위트 270 케이스(양성234·음성36) 0 불일치·40만 퍼즈 무패닉, make verify 통과)** |
+| 32 | sfield | 무의존 RFC 8941 HTTP Structured Fields 파서·직렬화기 (Cache-Status·Priority·Signature 등 현대 HTTP 헤더) | 공식 httpwg/structured-field-tests 스위트 (HTTP WG 관리) | **구현됨 (crates/sfield, 이 스레드, 공식 스위트 807 케이스(거부538·can-fail5·정규형왕복264) 0 불일치·40만 퍼즈 무패닉·멱등, make verify 통과)** |
+| 33 | cbor | 무의존 RFC 8949 CBOR 디코더 + Core Deterministic 인코더 (COSE·WebAuthn·CoAP·임베디드) | 공식 RFC 8949 Appendix A 테스트 벡터 (cbor/test-vectors) | **구현됨 (crates/cbor, 이 스레드, 공식 벡터 82개(비선호17) 0 불일치·디코드+결정론 재인코딩 바이트일치·EDN 60건·50만/20만 퍼즈 무패닉·멱등, make verify 통과)** |
+| 34 | jsonpatch | 무의존 RFC 6902 JSON Patch 엔진 + RFC 6901 Pointer (자체 JSON 파서; k8s·설정·HTTP PATCH) | 공식 json-patch/json-patch-tests 스위트 (크로스 구현) | **구현됨 (crates/jsonpatch, 이 스레드, 공식 스위트 108 케이스(성공74·오류34) 0 불일치·50만/30만 퍼즈 무패닉·파서 왕복 멱등, make verify 통과)** |
+| 35 | jsonpatch::merge_patch | 무의존 RFC 7386 JSON Merge Patch (34차 jsonpatch 확장; application/merge-patch+json) | RFC 7386 부록 A + npm json-merge-patch 레퍼런스 차분 | **구현됨 (crates/jsonpatch에 merge_patch 추가, 이 스레드, 부록15+차분4000=4015 케이스 0 불일치·RFC6902 108 케이스 유지, make verify 통과)** |
+| 36 | jcs | 무의존 RFC 8785 JSON Canonicalization Scheme (서명·해시 입력용 정준 바이트열; JWS·검증가능 자격증명) | cyberphone/json-canonicalization 공식 벡터 + ECMAScript JSON.stringify 숫자 차분 | **구현됨 (crates/jcs, 이 스레드, 공식 벡터 6/6 + 숫자 30032/30032 0 불일치·50만 텍스트 멱등·100만 더블 왕복, make verify 통과)** |
+| 37 | base32 | 무의존 RFC 4648 strict base32 + base32hex 코덱 (정규형 전용; base32 malleability 제거 — TOTP/2FA 시크릿·콘텐츠 주소·서명) | CPython base64 (b32/b32hex) + Go encoding/base32 (인코드 일치) + RFC 4648 §10 벡터 | **구현됨 (crates/base32, 이 스레드, 13차 b64strict 자매; 인코드 2507 + 디코드 33150 케이스 0 불일치·비정규 12018개 거부(CPython 수용)·전수 꼬리 전단사·300만 퍼즈, make verify 통과)** |
+| 38 | punycode | 무의존 RFC 3492 Punycode(Bootstring) 트랜스코딩 (IDN `xn--` 변환 계층; `idna` 크레이트 트리 없이) | CPython punycode 코덱 + node punycode.js (인코드 일치) + RFC 3492 §7.1 권위 예제 | **구현됨 (crates/punycode, 이 스레드, 인코드 8002 + 디코드 14937 케이스 0 불일치·오버플로 전수 체크·서로게이트(비-스칼라) 거부 3건·200만 퍼즈, make verify 통과)** |
+| 39 | ipcanon | 무의존 strict IPv4/IPv6 파서 + RFC 5952 캐노니컬 텍스트 (로깅·dedup·허용목록 정규화; 텍스트 우회 차단) | CPython ipaddress (.compressed = RFC 5952) + Go net/netip (일치) | **구현됨 (crates/ipcanon, 이 스레드, 28285 케이스 0 불일치·비정준 13634개 플래그·멱등·300만 퍼즈, make verify 통과)** |
+| 40 | ipcanon::prefix | 무의존 RFC 4632 CIDR 프리픽스 파싱·정준화·포함 판정 (39차 ipcanon 확장; 방화벽·허용목록·서브넷 검사) | CPython ipaddress ip_network (strict + strict=False) + Go net/netip (일치) | **구현됨 (crates/ipcanon에 prefix 추가, 이 스레드, 프리픽스 17749 + 포함 6002 케이스 0 불일치·39차 28285 유지·400만 퍼즈, make verify 통과)** |
+| 41 | uriref | 무의존 RFC 3986 URI 참조 해석(§5.2 strict) + remove_dot_segments (`<a href>`·HTTP 리다이렉트·링크 재작성; `url` 크레이트 트리 없이) | RFC 3986 §5.4 권위 예제표 + Go net/url ResolveReference (§5.4 전표 일치) | **구현됨 (crates/uriref, 이 스레드, §5.4 42 + Go 차분 27816 케이스 0 불일치·parse/recompose 항등·220만 퍼즈, make verify 통과)** |
+| 42 | httpdate | 무의존 RFC 9110 HTTP-date 파서/포매터 (IMF-fixdate·RFC 850·asctime; Date·Expires·Last-Modified·HTTP 캐시) | Go net/http.ParseTime + http.TimeFormat | **구현됨 (crates/httpdate, 이 스레드, 56984 케이스 0 불일치·7518 거부·연 0000~9999 왕복 200만·300만 퍼즈, make verify 통과)** |
+| 43 | checksum | 무의존 CRC-32(IEEE)·CRC-32C(Castagnoli)·Adler-32·CRC-64/XZ 체크섬 (일괄+증분; gzip·zlib·PNG·ext4·Btrfs·.xz 무결성) | Go hash/crc32(IEEE+Castagnoli)·hash/adler32·hash/crc64(ECMA) + Python zlib(crc32·adler32 2차) | **구현됨 (crates/checksum, 이 스레드, 명시 2201 + 시드 64 케이스 최대 1 MB 0 불일치·증분=일괄 4000분할·NMAX 경계·랜덤 20만 퍼즈, make verify 통과)** |
+| 44 | maildate | 무의존 RFC 5322 email Date: 파서 (요일·2/4자리 연도·숫자/명명 존·RFC850·초 생략; 메일·MIME 날짜) | CPython email.utils.parsedate_to_datetime(§4.3 obs-zone 충실) + Go net/mail 교차검증(파싱 서브셋 일치) | **구현됨 (crates/maildate, 이 스레드, 6150 케이스 0 불일치·550 거부·연 0100~9999 왕복 100만·랜덤 토큰 50만 퍼즈·Go 665/665, make verify 통과)** |
+| 45 | base85 | 무의존 Ascii85(Adobe/btoa; PDF·PostScript·git diff) + base85/RFC1924 코덱 (인코드/디코드; z 숏컷·엄격 오버롱) | Python base64.a85/b85(골드) + Go encoding/ascii85 인코드 교차검증 | **구현됨 (crates/base85, 이 스레드, 269 인코드 + 3109 디코드 0 불일치·바이트열 20만 왕복·랜덤 40만 퍼즈·Go 269/269, make verify 통과)** |
+| 46 | qprint | 무의존 quoted-printable(RFC 2045 §6.7) 코덱 (text/binary/header 모드; 메일·MIME CTE) | CPython binascii.b2a_qp/a2b_qp(quopri; 권위 C 소스 포팅) | **구현됨 (crates/qprint, 이 스레드, 807×4 인코드 + 1669×2 디코드 0 불일치·바이트열 30만 왕복·랜덤 50만 퍼즈, make verify 통과)** |
+| 47 | mimeword | 무의존 RFC 2047 encoded-word(=?cs?B/Q?…?=) 헤더 디코더 (Subject·From 비-ASCII; bytes+charset 세그먼트) | CPython email.header.decode_header(+ 관용 a2b_base64 권위 C 소스 포팅) | **구현됨 (crates/mimeword, 이 스레드, 6832 케이스 0 불일치·정상 워드 20만 왕복·랜덤 =?-laden 50만 퍼즈, make verify 통과)** |
+| 48 | uucode | 무의존 uuencode/uudecode (라인 코덱 b2a_uu/a2b_uu + begin/end 파일 봉투; .uu·sharutils·구 메일/Usenet) | CPython binascii.b2a_uu/a2b_uu (상위 uu 모듈은 3.13서 제거 → 라인 함수만 라이브 오라클) | **구현됨 (crates/uucode, 이 스레드, 인코드 556×2 + 디코드 3182 0 불일치·라인 왕복 30만·파일 봉투 왕복 2만·랜덤 라인 50만 퍼즈, make verify 통과)** |
+| 49 | fnv | 무의존 FNV-1/FNV-1a 해시 32·64·128비트 (증분+원샷+core::hash::Hasher; 해시테이블·블룸필터·캐시) | Go hash/fnv (New32/New32a/New64/New64a/New128/New128a) | **구현됨 (crates/fnv, 이 스레드, 6변형×1825 0 불일치·청크 스트리밍=원샷 100만, make verify 통과)** |
+| 50 | shlex | 무의존 POSIX 셸 단어 분리 + 셸-안전 인용 (split/quote/join; 명령줄 파싱·조립, 주입 회피) | Python shlex.split / shlex.quote (표준 라이브러리) | **구현됨 (crates/shlex, 이 스레드, split 1906 + quote 767 0 불일치·split∘join 왕복 20만·랜덤 50만 퍼즈, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -36,8 +73,13 @@
 | idnaguard | 도메인 IDNA | 호모글리프·허용목록 | `faß.de` → 브라우저 xn--fa-hia.de / Python fass.de |
 | mimeguard | Content-Type 헤더 | charset 혼동 XSS | `text/html;test;charset=gbk` → 브라우저 gbk / Go None |
 | dataurlguard | data: URL | CSP/XSS 우회 | `data:; base64,WA` → 브라우저 "X" / Python "WA" |
+| b64strict | base64 토큰 | 토큰 malleability (서명/JWT 우회) | `aGVsbG8=`·`aGVsbG9=` 둘 다 "hello"로 디코드(비정규) |
+| cookieguard | Cookie/Set-Cookie 헤더 | 세션 고정·쿠키 하이딩·접두사 우회 | `a=b; ; c=d` → Python이 c=d 버림 / Go 유지 |
+| multiguard | multipart/form-data 바디 | 업로드 필터 우회·필드 스머글링 | `filename=../../etc/passwd` → Go `passwd` / Python 전체 경로 |
+| qsguard | 쿼리스트링/form-urlencoded (파라미터 레이어) | HTTP 파라미터 폴루션·캐시 포이즈닝 | `a=1;b=2&c=3` → Go `{c:3}` / Python·Node `{a:"1;b=2",c:3}` |
+| jsonguard | JSON 페이로드 (수치/문자열) | 상호운용 취약성 (id/금액 불일치) | `100000000000000000001` → Python 정확 / Go·Node 반올림 |
 
-이들을 한 크레이트군(공용 오라클 하네스 공유, 각각 독립 크레이트)으로 묶으면 "브라우저가 실제로 하는 파싱 vs 백엔드가 검증에 쓰는 파싱"의 전 레이어를 커버하는 무의존 보안 검증 툴킷이 된다.
+이들을 한 크레이트군(공용 오라클 하네스 공유, 각각 독립 크레이트)으로 묶으면 "브라우저·프런트가 실제로 하는 파싱 vs 백엔드가 검증에 쓰는 파싱"의 HTTP 입력 전 레이어(호스트·IP·도메인·MIME·data:·base64·쿠키·멀티파트·파라미터·JSON)를 커버하는 무의존 보안 검증 툴킷이 된다. 다음 통합 단계는 이를 단일 `httpguard` 메타 크레이트로 묶는 것(각 -core 스레드 착지 후 코디네이터가 진행).
 
 ## 탈락(레드팀 컷) 기록
 
@@ -51,7 +93,82 @@
 | JSON Patch/Pointer | 6 | python 108/108 적합(해결됨) |
 | Structured Fields(RFC 8941) | 9 | 성숙한 적합 파서 다수 존재 |
 | yamldiff | 4 | 유명 문제라 난제 축 약함(예비) |
+| path normalization | 18 | Go/Python/Node 3자 수렴(보안 케이스 전원 일치), 해저드 아님 |
 
-## 발굴 성숙도 메모
+## 발굴 성숙도 메모 (18차 기준: 발굴 단계 종료)
 
-4~12라운드에서 개발자 실무 포맷·보안 파서를 집중 발굴해 11개 후보가 생존했다. 깨끗한 ground-truth 오라클 + 미해결 + 비중복 조건을 모두 만족하는 벤은 점차 얇아지는 중이며(쿠키·멀티파트는 오라클 확보가 과제, 구조화 필드·JSON·TOML 코어는 상당 부분 해결), 앞으로는 (1) 남은 깨끗한 오라클 타깃 발굴과 (2) 구현 스레드 지원·통합을 병행한다.
+4~17라운드에서 개발자 실무 포맷·보안 파서를 집중 발굴해 **16개 후보가 생존**했다(1차 수치/정렬 커널 4개 별도). "크리스프 3자 stdlib 오라클 + 파서 불일치 → 보안 우회" 광맥은 JSON(17차)에서 정점에 도달했고, 18차 path normalization이 3자 수렴(생존 0)으로 바닥을 확인했다. 남은 HTTP 씨앗(Range/If-Range, Accept q-value, chunked)은 독립 오라클이 1개뿐이라 차분 강도가 약하다.
+
+**방침 전환**: 추가 발굴은 3개 이상 독립 오라클이 확보되는 크리스프 타깃이 나타날 때만 1회성으로. 비중은 (1) 생존 후보 구현 완주와 (2) 보안 패리티 스위트의 단일 `httpguard` 메타 크레이트 통합으로 이동.
+
+## 구현 현황 요약 (2026-12-09)
+
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref·ecfg·verdiff·codeowners·semverreq·purl·spdx(+satisfies)·uritemplate·sfield·cbor·jsonpatch**(이 스레드).
+- **진행중(-core 브랜치)**: b64strict.
+- **multiguard**(15차): 구현됨 (crates/multiguard). 48개 규칙, 11개 실제 파서 차분에서 타깃별 위반 0. formidable 결함 3건(동명 파일 순서 뒤섞임, boundary 키워드로 파서 오선택) 등 FINDINGS 18건, 가용성 문제 1건은 메인테이너 통지 전까지 공개 보류.
+- **요청됨(스레드 대기)**: idnaguard, cookieguard.
+- **csvguard**(12차): 구현 완료 (claude/csvguard-core). 8개 CSV 리더 실행 모델 + 이식성 프로필 19규칙 + lint/fmt CLI.
+- qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
+
+## 입력-값 파싱 불일치 툴킷
+
+보안 스위트가 "레이어마다 파서가 입력을 다르게 본다"(호스트~바디)를 겨냥한다면, 그 위에서 **애플리케이션이 사용자 값을 실제 타입으로 해석하는 지점**의 불일치를 겨냥하는 그룹이 따로 자란다. 모두 이 발굴 스레드에서 직접 구현(no_std, 무의존, 실제 다자 파서 코퍼스를 오라클로):
+
+| 크레이트 | 레이어 | 대표 불일치 |
+|---|---|---|
+| qsguard | 쿼리/form 파라미터 추출 | `a=1;b=2&c=3` → Go `{c:3}` / Python·Node `{a,c}` |
+| jsonguard | JSON 수치/문자열 | `100000000000000000001` → Python 정확 / Go·Node 반올림 |
+| numguard | 정수 문자열 | `010` → C/Go base-0 =8 / Python·Node =10; `١٢٣` → Python =123 |
+| floatparse | 실수 문자열 | `0x1p4` → Go·C =16 / Python·Node 거부; `Number("")`=0 |
+| hexguard | hex 디코딩 | `dead beef` → Python deadbeef(ws skip) / Go 거부 / Node dead(절삭); `dea` → Node de |
+| pctguard | percent(`%XX`) 디코딩 | `%2`·`100%` → Python 리터럴 유지 / Node throw / Go 거부; `%C0%80` → Python U+FFFD / Node throw / Go raw 바이트 |
+
+## 공급망 레이어 (23차~)
+
+입력-값 파싱(값→타입) 광맥이 22차로 완결된 뒤, 코디네이터 지정 미소유 시드 중 **컨테이너 이미지 레퍼런스**로 이동했다. 오라클이 "3개 stdlib 파서"가 아니라 **3개 레퍼런스 구현**(실제 Go 라이브러리)인 광맥.
+
+| 크레이트 | 레이어 | 대표 불일치 |
+|---|---|---|
+| imgref | 이미지 레퍼런스 정규화(공급망) | `nginx` → distribution/containerd `docker.io` / go-containerregistry `index.docker.io`; `nginx:1.2@sha256:…` → distribution 태그 유지 / containerd·gcr 태그 버림; `MyReg/nginx` → distribution 호스트 수용 / gcr 거부 |
+| purl (28차) | Package URL 파싱/정규화(SBOM·취약점 피드 공통 식별자) | 오라클 packageurl-go v0.1.7(Syft/Grype 내장). 스킴·슬래시·서브패스/쿼리 분리·우측-우선 `@`/`/` 분할·세그먼트별 percent·타입별 규칙(pypi `_`→`-`, mlflow databricks, chrome-extension/cpan/julia/swift…) 바이트 단위 재현. crates.io `packageurl`의 percent-encoding·phf 의존 제거(의존성 0). no_std·wasm. 6989 케이스(1441 유효) 0 불일치 |
+| spdx (29차) | SPDX 라이선스 표현식 파싱/검증(매니페스트·SBOM `license` 필드) | 오라클 npm spdx-expression-parse v5.0.0(npm이 package.json 검증에 사용) + spdx-license-ids 3.0.24 + spdx-exceptions 2.5.0. 연산자 대소문자 무시/ID 민감, `+`/공백 규칙, `AND`>`OR` 우결합, 괄호=구조, LicenseRef/DocumentRef를 바이트 단위 재현. ID 테이블(734+66) 임베드. cargo-deny의 crates.io `spdx`(smallvec 의존) 대비 의존성 0. no_std·wasm. 11471 케이스(3785 유효) 0 불일치 |
+| spdx::satisfies (30차) | SPDX 라이선스 만족 판정(정책 게이트) | 오라클 npm spdx-satisfies v6.0.1 + spdx-ranges 2.1.1(동일 ID 버전 해석). replace_gpl(`-or-later`/`-only`) + DNF 전개 + 범위 호환성(예외 일치·4-케이스 plus·spdx-ranges 인덱스) 재현. 29차 크레이트 확장(파서 재사용 → 의존성 0 유지). range 테이블(36) 임베드. no_std·wasm. 8028 케이스(923 만족) 0 불일치 |
+
+## 웹/API 인프라 레이어 (31차~)
+
+식별자/공급망 레이어에서 **웹·API 인프라 포맷**으로 인접 확장. 지금까지 중 가장 크리스프한 오라클 유형 — 스펙 저자가 관리하는 **공식 적합성 스위트**(실행 프로세스 불필요, 기대 출력이 JSON에 공개). 36차 jcs는 여기에 **ECMAScript 레퍼런스 고정 숫자 차분**을 더함(부동소수 정준화 = big-integer 정확 산술이 코어).
+
+| 크레이트 | 레이어 | 오라클 / 핵심 |
+|---|---|---|
+| uritemplate | RFC 6570 URI Template 확장(REST/하이퍼미디어) | 공식 uritemplate-test 스위트(스펙 저자 관리). 연산자 `+ # . / ; ? &` + prefix(`:N` 코드포인트)·explode(`*`) + list/map 비대칭 + reserved-vs-unreserved 인코딩 + 무효 템플릿 거부. 기존 Rust 크레이트와 달리 공식 스위트 전통과 + 의존성 0. no_std·wasm. 270 케이스(양성234·음성36) 0 불일치. (31차 CPE는 유일 오라클이 빌드 불가 2015 파이썬 패키지뿐이라 보류 — 오라클 품질이 타깃 선정을 좌우) |
+| sfield | RFC 8941 HTTP Structured Fields 파서·직렬화기(Cache-Status·Priority·Signature 등) | 공식 httpwg/structured-field-tests 스위트(HTTP WG 관리). Item·List·Dictionary + Integer·Decimal(이진부동소수 금지, i64 천분위)·String·Token·ByteSeq(엄격 base64)·Boolean + 파라미터·inner list. `canonical`이 파싱값에서 유도돼 **파서·직렬화기 동시 검증**(수용→정규형 재직렬화, 거부→실패). 최상위 SP-only vs 내부 OWS, 중복키 위치/승리, Boolean 축약. no_std·wasm. 807 케이스(거부538·can-fail5·정규형왕복264) 0 불일치·2.7M ops/s. |
+| cbor | RFC 8949 CBOR 디코더 + Core Deterministic 인코더(COSE·WebAuthn·CoAP·임베디드) | 공식 RFC 8949 Appendix A 벡터(cbor/test-vectors). 전 major type·indefinite→definite·태그 보존(bignum 포함)·simple/undefined·half/single/double. 결정론 인코딩(§4.2.1): 최단 정수·**값 보존 최단 부동소수**(NaN→캐노니컬 half)·맵 키 바이트열 정렬. 디코드 + 결정론 재인코딩 바이트일치로 **디코더·인코더 동시 검증**. no_std·wasm. 벡터 82개(비선호17) 0 불일치·EDN 60건·멱등. |
+| jsonpatch | RFC 6902 JSON Patch + RFC 7386 Merge Patch 엔진 + RFC 6901 Pointer(k8s·설정·HTTP PATCH) | 공식 json-patch/json-patch-tests 스위트(크로스 구현) + RFC 7386 부록 A·npm json-merge-patch 레퍼런스. 6연산(add·remove·replace·move·copy·test)·**오류 경계**(부모 존재·재귀 금지·배열 인덱스 규칙·대상 존재·심층 동치) + RFC 7386 재귀 오버레이(null 키 제거·배열 비병합) + 자체 RFC 8259 JSON 파서·RFC 6901 포인터 2단계 이스케이프. no_std·wasm. RFC6902 108 + RFC7386 4015 케이스 0 불일치. |
+| jcs | RFC 8785 JSON Canonicalization Scheme(서명·해시 입력; JWS·검증가능 자격증명·결정론 로그) | cyberphone/json-canonicalization 공식 벡터(스펙 저자 관리) + ECMAScript JSON.stringify 숫자 차분. 공백 제거·객체 키 UTF-16 코드유닛 정렬·문자열 최소 이스케이프 + **ECMAScript Number::toString 숫자 포맷**. 핵심 난제: 정확 등거리에서 Rust 최단-부동소수(홀수 택) vs ECMAScript(round-half-to-even) 분기 → **정확 big-integer tie 판정기**(`halfway_partner`/`eq_scaled`/base-2³² `Big`)로 `2a==C·10^p` 무오차 검출·짝수 보정. 기존 Rust JCS 크레이트의 serde_json·ryu 의존 제거(자체 파서+포매터, 의존성 0). no_std·wasm. 공식 벡터 6/6 + 숫자 30032/30032 0 불일치·50만 멱등·100만 왕복. |
+
+남은 미소유/인접 시드: relative JSON Pointer·JSONPath(RFC 9535 CTS 공식 스위트)·JSON Schema(JSON-Schema-Test-Suite), dCBOR/CDE(RFC 8949 §4.2.2)·COSE(RFC 9052)·CBOR 시퀀스(RFC 8742, `decode_prefix` 기 지원), RFC 9651(SF 개정 — Date·Display String), RFC 3986 URI 참조 분해·정규화, RFC 7239 Forwarded, RFC 8288 Link, 버전 범위 번역(cargo/pip/maven; npm은 27차 semverreq 완료), CPE(cpe:2.3) 파싱·바인딩. JSON 계열은 파싱(jsonguard)·포인터/패치/머지(jsonpatch)·정규화(jcs)로 성숙 — 다음은 쿼리(JSONPath)나 스키마. glob(ignorespec PR #56)·보안 스위트는 소유됨. RFC 4648 코덱 계열은 base64(13차 b64strict)·base32/base32hex(37차 base32)로 성숙 — 전이 커널(정규형 전단사+잔여비트/패딩 강제)은 base64url·Crockford base32·z-base-32로 확장 가능. 38차 punycode(RFC 3492)는 국제화 변환으로 인접 확장 — full IDNA(UTS-46, 10차 idnaguard)의 핵심 부품이며 오버플로/비-스칼라 하드닝 포함. 39차 ipcanon(RFC 5952)은 IP 텍스트 정규화 — std `Ipv6Addr::Display`가 완전히 따르지 않는 공백을 무의존으로 메우고(유일 정준형 부재 → ACL/SSRF 텍스트 우회), ipaddress·netip 두 레퍼런스에 일치. 40차는 ipcanon에 CIDR 프리픽스(RFC 4632) 파싱·정준화·포함 판정을 더해 주소+네트워크를 한 크레이트로 제공(파서 재사용, 의존성 0 유지). 41차 uriref(RFC 3986 §5)는 URI 참조 해석 — `url` 크레이트의 무거운 트리 없이 §5.2 해석만 무의존으로; §5.4 권위 예제표를 하드코딩하고 Go net/url의 충실 서브셋으로 대규모 차분(Go 특이점은 스코프 아웃). 42차 httpdate(RFC 9110 §5.6.7)는 HTTP 날짜 세 포맷 파싱 + IMF-fixdate 생성 — Go net/http.ParseTime 차분, Hinnant epoch로 연 0000~9999 왕복. 43차 checksum은 파서 계열에서 **알고리즘 커널**로 축을 넓혀 CRC-32(IEEE)·CRC-32C(Castagnoli)·Adler-32·CRC-64/XZ 네 체크섬을 일괄+증분으로 제공 — Go hash/*(crc32c·crc64/xz 정식 레퍼런스) 차분 + Python zlib 2차 교차검증(crc32·adler32), RevEng 카탈로그 체크값으로 즉시 검증, 공유 xorshift64* 스트림으로 1 MB 케이스를 코퍼스 1행에 담고 증분=일괄 불변식 확인. 인접 광맥: FNV·CRC-16 계열, 체크 문자(Luhn·Verhoeff·ISO 7064), zlib/gzip 헤더 파서(Adler-32 재사용), CRC 파라미터 일반화(RevEng 모델 테이블). 44차 maildate는 날짜 축을 HTTP(42차)→email(RFC 5322 §3.3/§4.3)로 확장 — 오라클 선정을 **프로브로 검증**해, §4.3 obs-zone 표에 충실한 CPython email.utils를 골드로 쓰고(Go net/mail은 명명 존을 0으로 처리해 불충실 → 파싱 서브셋 교차검증만), `_parsedate_tz`를 바이트 단위 포팅. 68/69 정수 피벗·±HHMM 분 스케일·`-0000` 존-미상이 핵심 특이점. 인접: RFC 5322 주소(parseaddr), cookie Expires. 45차 base85는 코덱 계열(b64strict 13차·base32 37차·punycode 38차)을 base-85로 확장 — Ascii85(Adobe/btoa; PDF·PostScript·git diff)와 base85/RFC1924를 한 크레이트로. 오라클은 Python base64.a85/b85(골드)·Go encoding/ascii85(인코드 교차검증 269/269). Go가 오버롱을 침묵 오버플로하는 반면 Python/base85는 거부 — `z` 숏컷·오버롱 거부(full/partial)·공백 스킵(\f 제외)·lone-char 패딩 검사가 핵심. 인접: Z85(ZeroMQ RFC 32), Adobe 프레이밍/foldspaces, Base58, quoted-printable(quopri). 46차 qprint는 코덱(base85)과 이메일(maildate)을 quoted-printable(RFC 2045 §6.7)로 연결 — quopri가 위임하는 binascii.b2a_qp/a2b_qp(C 구현)를 권위 소스에서 바이트 단위 포팅. CRLF 자동 감지·76열 소프트 랩·행말 공백 제자리 인코딩·whole-line `.`→=2E·header `_` 모드가 인코드의 핵심, 디코드는 절대 실패 없는 관용. text/binary/header 세 플래그 모두 지원. 인접: RFC 2047 encoded-word(=?Q?/=?B?; header 모드 + b64strict 재사용), Go mime/quotedprintable 2차 오라클. 47차 mimeword는 이메일 3부작(maildate·qprint·mimeword)을 완결 — RFC 2047 encoded-word(=?cs?B/Q?…?=)를 (bytes, charset) 세그먼트로 디코드. CPython email.header.decode_header + 관용 a2b_base64(strict=False)를 권위 C 소스에서 바이트 단위 포팅. ecre 정규식의 비-regex 결정적 스캔·Q(`_`→space)·B(관용 base64·깨진 입력도 디코드)·인접어 공백 제거·동일 charset run 병합이 핵심. charset 변환은 호출자 몫(decode_header 동형). 인접: encoded-word 인코더, RFC 2231 파라미터, parseaddr, Go mime/encodedword 2차 오라클. 48차 uucode는 binascii 코덱 광맥(base64 13차·base32 37차·base85 45차·QP 46차·encoded-word 47차)의 남은 고전 **uuencode**를 추가 — binascii.b2a_uu/a2b_uu(6↔8비트 누산기)를 바이트 단위 포팅하고 그 위에 begin/end 파일 봉투를 얹음. 짧은 줄 제로 패딩·작은 len의 잉여 본문=Trailing garbage·`` ` ``(0x60) 제로 수용·빈 줄 Missing length가 핵심. 상위 `uu` 모듈이 3.13서 제거돼 라이브 오라클은 라인 함수뿐이라 파일 봉투는 라운드트립+구조로 규정. 이 라운드 시작 시 `crates/punycode`(38차)와 이름 충돌을 발견·원복(원본 보존) → 이후 **크레이트 인벤토리 확인**을 선행 규칙으로. 인접: binascii BinHex(a2b_hqx/rlecode_hqx), Go hash/fnv, base16/base32hex, Z85, 체크 숫자(Luhn/Verhoeff). 49차 fnv는 43차 checksum(CRC/Adler) 이후 처음으로 **비-CRC 해시 축**을 열어 FNV-1/FNV-1a를 32·64·128비트로 제공 — Go hash/fnv(6변형) 바이트 단위 일치, 128비트 prime(2^88+2^8+0x3b)·`Sum(nil)` big-endian 출력까지. 순수 정수 폴드라 **무할당 no_std**이고 `core::hash::Hasher`(32·64)+`FnvBuildHasher`(Fnv64a)로 `HashMap` 드롭인. 자명한 알고리즘이라 "빠른 승리"지만 상수·순서·바이트 순서의 바이트 단위 검증이 가치. 인접: base32hex/base16(RFC 4648, base32 크레이트 미포함 확인), 일반화 CRC, stdlib 오라클 부재 해시(xxHash·Murmur3·SipHash)는 공개 벡터+자작 레퍼런스 필요. 50차 shlex는 보안·파싱 guard 계열(csvguard·dockerguard·qsguard·urlguard)에 **POSIX 셸 단어 분리 + 셸-안전 인용**을 더함 — Python shlex(split/quote/join)의 4상태 토크나이저를 바이트 단위 포팅. 단일 인용=전부 리터럴·이중 인용=`"`/`\`만 이스케이프·비인용 백슬래시·빈 인용 토큰·2종 ValueError가 핵심이고 `split(join(parts))==parts` 왕복 보장. 셸을 띄우지 않고 명령줄을 파싱/조립하는 주입 회피 안전 원시연산. crates.io `shlex`와 달리 Python과 바이트 단위 일치. 인접: Go time.ParseDuration/Duration.String, Go strconv.Quote/Unquote, Go path.Clean/filepath.Clean, base32hex/base16.
+
+## 개발 설정 레이어 (24차~)
+
+24차부터는 "실행 가능한 레퍼런스/적합성 스위트가 있는 개발 환경 설정 포맷"으로 확장. 오라클은 공식 레퍼런스 구현 1개면 충분(Track D).
+
+| 크레이트 | 레이어 | 오라클 / 핵심 |
+|---|---|---|
+| ecfg | `.editorconfig` 속성 해석 | 공식 EditorConfig Python core v0.17.1(적합성 스위트 통과). 글롭 `**`/`{a,b}`/`{1..9}`/`[seq]` + root 워크 + indent/tab 전처리. no_std·wasm. 1099케이스 0 불일치 |
+
+## 버전 의미 레이어 (25차~)
+
+25차는 "같은 버전 문자열을 서로 다르게 해석하는 폴리글랏 생태계"로 확장. 단일 레퍼런스가 아니라 **교차-불일치 자체**가 도구 가치. 오라클은 실행 가능한 레퍼런스 3종을 동시에 사용(Track B/D).
+
+| 크레이트 | 레이어 | 오라클 / 핵심 |
+|---|---|---|
+| verdiff | 버전 문자열 교차-생태계 해석 | node-semver · Python packaging · golang.org/x/mod/semver. SemVer 2.0.0 수용·순서 + PEP 440 수용(VERSION_PATTERN) + Go 수용. `Hazard`로 AcceptanceDiverges/Pep440PostNotPre/Pep440BuildIsLocal 분류. no_std·wasm. accepts 1155 문자열(923 수용-불일치) 0 불일치, compare 96쌍 0 불일치 |
+| semverreq | npm semver 범위 만족 판정 (27차) | node-semver `satisfies`(npm 레퍼런스). 범위 문법 전체(`^`·`~`·x-range·하이픈·`||`·비교자) + 프리릴리즈 규칙 정확 재현. Cargo `semver` 크레이트가 못 하는 npm 범위를 무의존으로 제공. no_std·wasm. 9274 케이스(1509 만족) 0 불일치 |
+
+## 소유권/리뷰 게이트 레이어 (26차~)
+
+26차는 "같은 CODEOWNERS 파일을 서로 다르게 해석하는 방언"으로 확장(verdiff와 동형: 교차-불일치 자체가 가치). 레퍼런스 2종을 동시에 오라클로 사용.
+
+| 크레이트 | 레이어 | 오라클 / 핵심 |
+|---|---|---|
+| codeowners | CODEOWNERS 소유권 해석 | github.com/hmarr/codeowners(Go, GitHub) · codeowners-utils(npm `ignore`, gitignore). GitHub 매처 = hmarr 충실 포팅, gitignore 매처 = `ignore` 조상-디렉터리 드라이버 역설계. `Hazard`로 GithubUnowned/GitignoreUnowned/DifferentOwner 분류. no_std·wasm. 양 오라클 5352 케이스(307 방언-불일치) 0 불일치 |

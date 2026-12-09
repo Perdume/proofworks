@@ -1,0 +1,22 @@
+C	"10"	strtol0=10	strtol10=10
+C	" 10"	strtol0=10	strtol10=10
+C	"10 "	strtol0=10	strtol10=10
+C	" 10 "	strtol0=10	strtol10=10
+C	"+10"	strtol0=10	strtol10=10
+C	"-10"	strtol0=-10	strtol10=-10
+C	"010"	strtol0=8	strtol10=10
+C	"0x10"	strtol0=16	strtol10=0
+C	"0X1F"	strtol0=31	strtol10=0
+C	"0o17"	strtol0=0	strtol10=0
+C	"0b101"	strtol0=0	strtol10=0
+C	"1_000"	strtol0=1	strtol10=1
+C	"10abc"	strtol0=10	strtol10=10
+C	"0xg"	strtol0=0	strtol10=0
+C	"abc"	strtol0=ERR	strtol10=ERR
+C	""	strtol0=ERR	strtol10=ERR
+C	"9999999999999999999999"	strtol0=9223372036854775807	strtol10=9223372036854775807
+C	"-0"	strtol0=0	strtol10=0
+C	"  -5  "	strtol0=-5	strtol10=-5
+C	"１２３"	strtol0=ERR	strtol10=ERR
+C	"١٢٣"	strtol0=ERR	strtol10=ERR
+C	"0000"	strtol0=0	strtol10=0

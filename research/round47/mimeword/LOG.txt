@@ -1,0 +1,65 @@
+Round 47 — crates/mimeword (RFC 2047 encoded-word decode) — LOG
+===============================================================
+Date: 2026-12-09
+
+Target
+------
+Decode RFC 2047 "encoded-words" (=?charset?B?...?= and =?charset?Q?...?=) in
+email header values (Subject, From, ...) into (bytes, charset) segments, like
+Python's email.header.decode_header. Does NOT transcode charsets (returns the
+declared charset name, as decode_header does). Completes the email trilogy
+(maildate r44, qprint r46) and reuses the base64 (b64strict r13) idea.
+Zero deps, no_std + alloc, forbid(unsafe_code), wasm32.
+
+Oracle (CPython email.header.decode_header)
+-------------------------------------------
+Read the full decode_header algorithm + email.quoprimime.header_decode, and the
+lenient binascii.a2b_base64 (strict_mode=False) it relies on, from the
+authoritative C source (binascii.c). Ported all three exactly.
+
+Pinned semantics (from source + probes)
+---------------------------------------
+  - ecre regex: =\?(charset [^?]*?)\?(enc [qQbB])\?(encoded .*?)\?=. charset is
+    non-'?' up to the first '?', encoding one of q/Q/b/B, encoded shortest up to
+    the first '?='. A non-greedy hand scan reproduces it deterministically
+    (charset can't skip a '?'; encoded stops at the first '?=').
+  - No encoded-word anywhere  -> [(whole, None)] verbatim.
+  - Per line (str.splitlines): first unencoded run is lstripped; others kept.
+  - Drop a whitespace-only plain word between two encoded words.
+  - Q: '_' -> space, '=XX' -> byte (upper/lower hex), else literal.
+  - B: pad raw length to a multiple of 4 ('==='[:4-paderr]) then lenient
+    a2b_base64 (skip non-alphabet bytes, '=' padding stops at quad_pos>=2; error
+    only if quad_pos != 0 at the end -> HeaderParseError). "bad***" -> b'm\\xa7'.
+  - Collapse: consecutive same-charset words merge (concat); consecutive None
+    words join with a space; different charset -> separate segments. charset is
+    lower-cased.
+
+Corpus (gen.py -> crates/mimeword/tests/corpus.rs)
+--------------------------------------------------
+Header bytes and decoded segment bytes carried as hex (no escaping). 6832 cases
+(header_hex, Some([(bytes_hex, charset|None)]) | None on HeaderParseError).
+Structured edges (B/Q, merge, adjacent/plain whitespace, unknown encoding,
+missing padding, bad base64, malformed, newlines, touching words) + 6000
+randomized header mixes + 2000 '=?'-laden junk strings. 1 case raises.
+
+Gate (make verify.mimeword)
+---------------------------
+mimeword: no_std, forbid(unsafe_code), no unsafe blocks
+mimeword: wasm32-unknown-unknown no_std build ok
+documented: B lenient base64, Q underscore->space, same-charset merge, whitespace kept around plain text
+oracle: 6832/6832 email.header.decode_header cases agree (6831 ok, 1 raise), 0 mismatch
+robustness: 500000 random =?-laden strings decoded without panic
+robustness: 200000 well-formed B/Q encoded-words round-trip (payload recovered exactly)
+==> verify mimeword: PASS
+
+CLI check
+---------
+printf '=?utf-8?Q?=E2=9C=93?= done\n' | mimeword
+  -> utf-8\t✓    (then)    -\t done    (then)    --
+
+Iteration note
+--------------
+Matched decode_header on the FIRST build across all 6832 cases. The subtle parts
+were (1) the hand scan reproducing the non-greedy ecre regex, (2) the lenient
+a2b_base64 pad/skip logic, and (3) the collapse rule (None words joined with a
+space, same-charset concatenated). verify-full re-runs gen.py (python3).

@@ -1,0 +1,62 @@
+=== Round 22: percent-decoding (%XX) — 3-way differential ===
+Date: 2026-12-09
+Oracles: Python urllib.parse.unquote | Node decodeURIComponent | Go url.QueryUnescape/PathUnescape
+15 inputs. SURVIVOR: pctguard. Python lenient / Node strict-throws / Go raw-bytes+(query +->space).
+
+--- PYTHON (unquote) ---
+PY	unquote='a b' 	input='a%20b'
+PY	unquote='a+b' 	input='a+b'
+PY	unquote='%2' 	input='%2'
+PY	unquote='%' 	input='%'
+PY	unquote='%gg' 	input='%gg'
+PY	unquote='%2G' 	input='%2G'
+PY	unquote='€' 	input='%E2%82%AC'
+PY	unquote='�' 	input='%ff'
+PY	unquote='��' 	input='%C0%80'
+PY	unquote='100%' 	input='100%'
+PY	unquote='% ' 	input='%%20'
+PY	unquote='a/b' 	input='a%2fb'
+PY	unquote='../' 	input='%2e%2e%2f'
+PY	unquote='abc' 	input='abc'
+PY	unquote='A' 	input='%41'
+--- NODE (decodeURIComponent) ---
+ND	"a%20b"	decodeURIComponent="a b"
+ND	"a+b"	decodeURIComponent="a+b"
+ND	"%2"	decodeURIComponent=ERR(URIError)
+ND	"%"	decodeURIComponent=ERR(URIError)
+ND	"%gg"	decodeURIComponent=ERR(URIError)
+ND	"%2G"	decodeURIComponent=ERR(URIError)
+ND	"%E2%82%AC"	decodeURIComponent="€"
+ND	"%ff"	decodeURIComponent=ERR(URIError)
+ND	"%C0%80"	decodeURIComponent=ERR(URIError)
+ND	"100%"	decodeURIComponent=ERR(URIError)
+ND	"%%20"	decodeURIComponent=ERR(URIError)
+ND	"a%2fb"	decodeURIComponent="a/b"
+ND	"%2e%2e%2f"	decodeURIComponent="../"
+ND	"abc"	decodeURIComponent="abc"
+ND	"%41"	decodeURIComponent="A"
+--- GO (QueryUnescape / PathUnescape) ---
+GO	"a%20b"	Query="a b"	Path="a b"
+GO	"a+b"	Query="a b"	Path="a+b"
+GO	"%2"	Query=ERR	Path=ERR
+GO	"%"	Query=ERR	Path=ERR
+GO	"%gg"	Query=ERR	Path=ERR
+GO	"%2G"	Query=ERR	Path=ERR
+GO	"%E2%82%AC"	Query="€"	Path="€"
+GO	"%ff"	Query="\xff"	Path="\xff"
+GO	"%C0%80"	Query="\xc0\x80"	Path="\xc0\x80"
+GO	"100%"	Query=ERR	Path=ERR
+GO	"%%20"	Query=ERR	Path=ERR
+GO	"a%2fb"	Query="a/b"	Path="a/b"
+GO	"%2e%2e%2f"	Query="../"	Path="../"
+GO	"abc"	Query="abc"	Path="abc"
+GO	"%41"	Query="A"	Path="A"
+
+=== DIVERGENCE CLASSES (9/15 flagged) ===
+MalformedPercent '%2','%','%gg','%2G','100%','%%20': Python keeps LITERAL; Node THROWS URIError; Go errors.
+InvalidUtf8 '%ff','%C0%80'(overlong): Python -> U+FFFD (replace); Node THROWS; Go keeps RAW BYTES. Overlong/invalid-encoding bypass.
+PlusChar 'a+b': Go QueryUnescape -> 'a b' (+ to space); Python/Node/Go PathUnescape keep '+'.
+
+CONVERGENT (not flagged): 'a%20b'(a b),'%E2%82%AC'(euro),'a%2fb'(a/b),'%2e%2e%2f'(../),'abc','%41'(A).
+
+Red-team: percent-decoding is on the path-traversal/double-encoding/WAF-bypass surface; Python-lenient vs Node-throw vs Go-raw-bytes means a filter and the backend behind it can decode the same bytes differently -> %252e / %C0%AF style bypass. Tool = no_std strict byte decoder (one answer) + divergence detector. Invariant: decode_strict ok iff no MalformedPercent. SURVIVES (scoped: distinct focus from qsguard param-splitting and urlguard host-extraction; value is cross-decoder divergence detection + no_std).

@@ -1,0 +1,23 @@
+[package]
+name = "imgref"
+version = "0.1.0"
+description = "Zero-dependency container image reference parser: distribution/reference-canonical normalization plus a detector for refs that distribution, containerd and go-containerregistry resolve differently (docker.io vs index.docker.io, tag dropped on digest, dot-less uppercase registry)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["oci", "docker", "container", "registry", "no_std"]
+categories = ["parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the `imgref` CLI. The parser and the divergence detector are
+# no_std + alloc and build for wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "imgref"
+required-features = ["std"]

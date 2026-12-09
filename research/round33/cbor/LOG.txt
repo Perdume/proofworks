@@ -1,0 +1,81 @@
+Round 33 — cbor (RFC 8949 CBOR decoder + Core Deterministic encoder)
+====================================================================
+
+Target (self-directed): RFC 8949 CBOR -- the compact binary format behind COSE
+(RFC 9052), CWT, WebAuthn / FIDO2, CoAP, and embedded/IoT. Shifts the vein from
+text formats (round 31 URI Template, round 32 HTTP Structured Fields) to binary
+serialization with a determinism ("canonical encoding") property.
+
+Oracle: the OFFICIAL RFC 8949 Appendix A test vectors, as published in
+github.com/cbor/test-vectors (appendix_a.json). Each entry carries:
+    hex         the item's bytes
+    roundtrip   true if the bytes are the PREFERRED serialization (re-encoding
+                a decode yields the same bytes); false for non-preferred inputs
+                (float Inf/NaN as f32/f64, indefinite-length items).
+    decoded     the value (JSON), when JSON-representable
+    diagnostic  EDN, when not (tags, simple values, byte strings, Inf/NaN,
+                non-string map keys)
+
+Check (decode + Core-Deterministic encode in one, mirroring prior rounds):
+  For every vector: decode(hex) MUST succeed -> V.
+    (1) encode(V) == canon_hex, byte-exact.
+        roundtrip:true  -> canon_hex = hex (the preferred form).
+        roundtrip:false -> canon_hex = the §4.2.1 deterministic form it
+            canonicalizes to, DERIVED by hand from the spec and cross-checked
+            against the roundtrip:true vectors that share those encodings
+            (the 17 are listed in gen.py FALSE_CANON).
+    (2) where a comparable EDN is published, diagnostic(V) == it. EDN is
+        compared only where it reflects the DECODED value: the suite's
+        `diagnostic` for roundtrip:true items, or an EDN computed from a
+        float-free `decoded`. Floats are pinned by (1); indefinite-length
+        `diagnostic` (which shows the wire structure, not the decoded value)
+        and bignum tags (kept as tags, not integers) are skipped for EDN.
+    (3) encode(V) is itself a byte-exact fixed point of encode(decode(..)).
+
+Files (vendored vectors + generator):
+  suite/appendix_a.json  -- the official vectors (fetch.sh fetches it).
+  fetch.sh               -- re-fetches the vectors.
+  gen.py                 -- reads the JSON, derives canon/EDN, emits
+                            crates/cbor/tests/corpus.rs (82 Case rows).
+
+Implementation (crates/cbor/src/lib.rs):
+  Decoder (§3): major types 0-7, definite and indefinite byte/text strings
+    (chunks of the same major type, concatenated), arrays, maps, tags (kept,
+    not interpreted -- so bignum tags round-trip byte-exact), simple values
+    (false/true/null/undefined + simple(n)), and half/single/double floats (all
+    decoded to f64). Rejects reserved ai 28-30, stray break, trailing data,
+    invalid UTF-8; depth-limited to 256.
+  Core-Deterministic encoder (§4.2.1):
+    - integers: minimal width (0-23 inline, then 1/2/4/8 bytes).
+    - floats: shortest of half/single/double that preserves the EXACT value
+      (bitwise, so sign of zero is kept); NaN -> canonical half f97e00. The
+      exact-half test (f64_to_f16_exact) handles subnormal (f90001 = 2^-24) and
+      normal (f90400 = 2^-14) boundaries and max half (f97bff = 65504).
+    - strings/arrays/maps: definite length; indefinite inputs canonicalize to
+      definite. Map keys sorted bytewise-lexicographically by their encodings
+      (§4.2.1, NOT length-first).
+    - simple(n): 1-byte e0..f7 for n<=23, else f8 nn (so simple(24)=f818,
+      simple(255)=f8ff per the RFC 7049 vector set).
+  Diagnostic notation (§8) and a hex CLI (diag / canon).
+  no_std note: f64::powi lives in std, so half->double uses an exact
+  power-of-two from the IEEE-754 bit pattern (pow2).
+
+Result (make verify.cbor):
+  hygiene:    cbor has 0 external dependencies; no_std + forbid(unsafe_code);
+              no unsafe blocks; wasm32-unknown-unknown no_std build ok.
+  oracle:     82/82 RFC 8949 Appendix A vectors, 0 mismatch (60 EDN value
+              checks, 17 non-preferred canonicalized).
+  robustness: 500000 random byte strings, no panic, deterministic, canonical
+              encoding idempotent (10237 decoded); 200000 constructed values
+              survive encode -> decode -> encode unchanged.
+  documented: shortest-float selection, deterministic map order, nested
+              round-trip.
+
+Iteration note: pinning the half-float exact-representation rule and the
+bytewise map-key sort up front from the vector analysis gave 82/82 with 0
+mismatch on the first integrated run.
+
+Scope: decode + Core-Deterministic encode. Tags are preserved, not interpreted.
+Follow-on veins: dCBOR / CDE (§4.2.2 preferred serialization depth), COSE
+(RFC 9052), CBOR sequences (RFC 8742, decode_prefix already provided), RFC 4648
+base-N vectors.

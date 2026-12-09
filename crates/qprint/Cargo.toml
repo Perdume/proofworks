@@ -1,0 +1,21 @@
+[package]
+name = "qprint"
+version = "0.1.0"
+description = "Zero-dependency quoted-printable (RFC 2045 §6.7) codec matching Python binascii b2a_qp/a2b_qp (quopri); text/binary/header modes, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["quoted-printable", "rfc2045", "mime", "email", "no_std"]
+categories = ["encoding", "email", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "qprint"
+required-features = ["std"]

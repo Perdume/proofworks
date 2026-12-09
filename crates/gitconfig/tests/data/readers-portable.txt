@@ -1,0 +1,9 @@
+# gitconfig::write::write_portable(valueless_as_true) on every corpus file git reads,
+# then every distinct output read by each library and compared with git.
+# Written by research/gitconfig/thirdparty/readers/run.sh; checked by tests/readers.rs.
+outputs 30462 895da3e093a45e83
+agree 30462 libgit2 1.9.7
+agree 30462 gix-config 0.63.0
+agree 30462 dulwich 1.2.22
+agree 30462 GitPython 3.2.1
+agree 30462 go-git v5.19.4

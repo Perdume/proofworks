@@ -1,0 +1,21 @@
+[package]
+name = "base85"
+version = "0.1.0"
+description = "Zero-dependency Ascii85 (Adobe/btoa) and base85/RFC 1924 codecs matching Python base64.a85/b85 and Go encoding/ascii85; strict, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["ascii85", "base85", "rfc1924", "codec", "no_std"]
+categories = ["encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "base85"
+required-features = ["std"]

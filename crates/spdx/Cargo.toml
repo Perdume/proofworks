@@ -1,0 +1,21 @@
+[package]
+name = "spdx"
+version = "0.1.0"
+description = "Zero-dependency SPDX license-expression parser/validator; byte-for-byte compatible with npm spdx-expression-parse v5.0.0 (the validator npm uses for package.json) across 11,471 differential cases, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["spdx", "license", "sbom", "license-expression", "no_std"]
+categories = ["parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "spdx"
+required-features = ["std"]

@@ -1,0 +1,72 @@
+Round 37 — crates/base32 (RFC 4648 strict base32 + base32hex) — LOG
+====================================================================
+Date: 2026-12-09
+
+Target
+------
+Strict RFC 4648 base32 (A-Z2-7) and base32hex (0-9A-V) codec. Encoding is
+ordinary RFC 4648 (uppercase, '=' padding). Decoding is CANONICAL-FORM ONLY:
+every byte string has exactly one accepted encoding and decode() is a bijection
+onto that set. Zero external deps, no_std + alloc, forbid(unsafe_code), wasm32.
+
+Breakthrough / finding (base32 malleability)
+--------------------------------------------
+RFC 4648 section 3.5 requires the spare low bits of a partial block's final
+character to be zero. The two dominant decoders do NOT enforce it:
+
+  CPython base64.b32decode("MY======") -> b"f"  (0x66, canonical)
+  CPython base64.b32decode("MZ======") -> b"f"  (0x66, NON-canonical alias)
+  Go base32.StdEncoding.DecodeString("MZ======") -> 0x66 (re-encodes to "MY======")
+
+So distinct strings decode to identical bytes -> the encoding is malleable.
+Measured over the differential corpus:
+  CPython accepts 9547/26383 base32 and 2471/6767 base32hex NON-canonical
+  strings that this crate rejects.
+For TOTP/2FA secrets, content addressing, de-dup and signing over base32 text,
+the single canonical form is the property you want. This crate accepts only it;
+DecodeError names why a string is non-canonical (doubles as a lint).
+
+Probes
+------
+research/round37/base32/probe.py (python3 -I): RFC 4648 section 10 vectors pass;
+  b32decode("MZ======")==b32decode("MY======")==0x66; 152712/200000 random
+  partial blocks accepted by CPython are non-canonical (trailing bits ignored).
+research/round37/base32/probe.go (go run): Go StdEncoding decodes "MZ======"
+  to 0x66 and re-encodes to "MY======" (same malleability); "M=======" -> error.
+
+Oracle
+------
+research/round37/base32/gen.py (python3 -I) emits crates/base32/tests/corpus.rs:
+  ENC     2507 (bytes_hex, base32, base32hex) from CPython base64 (Go agrees).
+  DEC_STD 26383 (input, CPython result) — canonical encodings, random alphabet
+          partial blocks (mostly non-canonical), and malformed strings.
+  DEC_HEX 6767  likewise for base32hex.
+The Rust test derives each verdict: canonical (CPython OK and re-encode==input)
+<=> our decode OK with same bytes; otherwise our decode must Err. CPython-
+rejected inputs must be rejected by us too (we are at least as strict).
+
+Gate (make verify.base32)
+-------------------------
+base32: no_std, forbid(unsafe_code), no unsafe blocks
+base32: wasm32-unknown-unknown no_std build ok
+documented: canonical form, trailing-bit rejection, padding and alphabet rules hold
+oracle: 2507/2507 CPython base64 encode cases (base32 + base32hex), 0 mismatch
+oracle: 26383/26383 CPython base32 decode cases agree on the canonical set (13421 canonical round-trips, 9547 non-canonical rejected), 0 mismatch
+oracle: 6767/6767 CPython base32hex decode cases agree (3411 canonical, 2471 non-canonical rejected), 0 mismatch
+oracle: exhaustive tail bijection (0..=3 bytes) + trailing-bit rejection over all 32 final symbols, holds
+robustness: 2000000 random texts, strict decoder no panic, every accepted string is canonical (116266 base32-canonical)
+robustness: 1000000 random byte strings round-trip through base32 and base32hex exactly
+==> verify base32: PASS
+
+CLI check
+---------
+printf foobar          | base32 enc      -> MZXW6YTBOI======
+printf MZXW6YTBOI====== | base32 dec      -> foobar (raw bytes)
+printf MZ======        | base32 dec      -> stderr "non-zero trailing bits (non-canonical)", exit 1
+
+Iteration note
+--------------
+First build matched the RFC vectors and both differentials with 0 mismatch; the
+exhaustive tail test confirmed the trailing-bit decision for every final symbol
+of every partial-block type. Oracle is CPython itself (no network); verify-full
+re-runs gen.py. corpus.rs (~35k lines) vendored so the gate runs offline.

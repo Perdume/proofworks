@@ -1,0 +1,13 @@
+# Copied to a scratch directory as Cargo.toml by run.sh (a Cargo.toml here
+# would be taken for a member of the proofworks workspace). @REPO@ is the
+# repository root.
+[package]
+name = "gitconfig-readers"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+gitconfig = { path = "@REPO@/crates/gitconfig" }
+git2 = { version = "=0.21.0", features = ["vendored-libgit2"] }   # libgit2 1.9.7
+gix-config = "=0.63.0"
+gix-hash = { version = "=0.29.0", features = ["sha1"] }

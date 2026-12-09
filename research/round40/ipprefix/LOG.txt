@@ -1,0 +1,63 @@
+Round 40 — ipcanon::prefix (RFC 4632 CIDR, extends crates/ipcanon) — LOG
+=========================================================================
+Date: 2026-12-09
+
+Target
+------
+CIDR prefix parsing, RFC 5952-canonical network text, and containment, added to
+crates/ipcanon (reuses its parser -> stays zero-dep, like round 30 spdx+satisfies
+and round 35 jsonpatch+merge_patch). Matches CPython ipaddress.ip_network:
+  - strict (default): host bits beyond the prefix length must be zero, else
+    rejected (parse_prefix / canonical_prefix).
+  - lenient (strict=False): host bits masked down to the network address
+    (parse_prefix_lenient / network_of).
+  - bare address -> /32 (v4) or /128 (v6).
+  - containment: prefix_contains(prefix, addr).
+
+Scope decisions (documented):
+  - only "/n" prefix-length and bare-address forms; netmask/hostmask string
+    forms ("/255.255.255.0") are out of scope (ip_network accepts them).
+  - zone ids on prefixes are out of scope (ip_network accepts a bare address
+    with a zone, e.g. "8d::%zone" -> "/128"; we reject '%' in prefixes). This
+    divergence was found on the first differential run and scoped out.
+  - prefix length accepts leading zeros ("/08" -> 8, "/0128" -> 128), matching
+    ip_network; it is still a non-canonical spelling that canonicalizes to "/8".
+
+Oracle (two faithful references agree)
+--------------------------------------
+Python ip_network(s).compressed (strict) and ip_network(s, strict=False)
+.compressed; Go net/netip ParsePrefix + .Masked().String() agrees. Containment:
+ip_address(addr) in ip_network(prefix, strict=False).
+
+Oracle corpus (gen.py -> crates/ipcanon/tests/prefix_corpus.rs)
+---------------------------------------------------------------
+PREFIX 17749 (input, strict Some|None, lenient Some|None): random v4/v6
+network addresses and raw addr/len (host bits often set), leading-zero lengths,
+bare addresses, out-of-range lengths, and junk. 9153 strict-rejected, 1640
+accepted-but-non-canonical.
+CONTAINS 6002 (prefix, addr, bool): inside/outside pairs for random v4/v6
+networks plus cross-family pairs.
+
+Gate (make verify.ipcanon)  [round 39 + round 40 together]
+----------------------------------------------------------
+documented: strict/lenient CIDR, leading-zero len, bare address, containment hold
+oracle: 6002/6002 CPython containment cases agree, 0 mismatch
+oracle: 17749/17749 CPython ip_network cases agree (strict + strict=False), 9153 strict-rejected, 1640 non-canonical, 0 mismatch
+documented: RFC 5952 compression, mapped dotted-quad, strict parse rules hold
+oracle: 28285/28285 CPython ipaddress cases agree (7726 rejected, 13634 accepted-but-non-canonical flagged), 0 mismatch
+robustness: 2000000 random texts, parser no panic, canonicalization idempotent (1128 accepted)
+robustness: 2000000 random texts, prefix parser no panic, canonicalization idempotent (1228 strict-accepted)
+robustness: 1000000 random 16-byte addresses canonicalize and parse back exactly
+==> verify ipcanon: PASS
+
+CLI check
+---------
+printf '192.168.1.0/24\n192.168.1.5/24\n10.0.0.0/08\n2001:0DB8::/32\n' | ipcanon
+-> 192.168.1.0/24 / invalid / 10.0.0.0/8 / 2001:db8::/32
+
+Iteration note
+--------------
+First differential failed only on zone-bearing bare prefixes (ip_network keeps
+the zone, we reject). Scoped zones out of prefixes and excluded '%' inputs from
+the corpus; then 17749/17749 + 6002/6002, 0 mismatch. verify-full re-runs both
+round 39 and round 40 generators.

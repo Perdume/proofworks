@@ -1,0 +1,61 @@
+Round 42 — crates/httpdate (RFC 9110 HTTP-date) — LOG
+======================================================
+Date: 2026-12-09
+
+Target
+------
+Parse the three RFC 9110 §5.6.7 HTTP-date formats into a Unix timestamp and
+format the preferred IMF-fixdate:
+  IMF-fixdate : "Sun, 06 Nov 1994 08:49:37 GMT"
+  RFC 850     : "Sunday, 06-Nov-94 08:49:37 GMT"
+  asctime     : "Sun Nov  6 08:49:37 1994"
+Used in Date / Expires / Last-Modified / If-Modified-Since and HTTP caching.
+Zero external deps, no_std + alloc, forbid(unsafe_code), wasm32.
+
+Oracle (Go net/http)
+--------------------
+Go net/http.ParseTime parses all three; http.TimeFormat emits IMF-fixdate.
+Probed strictness (/tmp/httpdate.go, /tmp/httpdate2.go):
+  - only "GMT" zone accepted (IMF/RFC850); asctime has no zone. "UTC" -> ERR.
+    (RFC 9110 requires GMT; net/http's RFC850 MST-leniency for non-GMT zones is
+    NOT exercised — such inputs are not generated.)
+  - fixed field widths: 2-digit day/hour/min/sec, 4-digit year; "6" -> ERR.
+  - calendar validity enforced (Gregorian leap): 30 Feb / 29 Feb 1900 / 29 Feb
+    2001 -> ERR; 29 Feb 2000 ok. day 0, day 32, hour 24, min 60, leap sec -> ERR.
+  - year 0000 ok (negative unix); 5-digit year -> ERR.
+  - weekday name must be valid but need NOT match the date (net/http does not
+    validate it): "Thursday, 01-Oct-91 ..." -> "Tue, 01 Oct 1991 ...".
+  - RFC 850 2-digit year pivot: 00..68 -> 2000..2068, 69..99 -> 1969..1999.
+  - asctime day accepts 1 or 2 digits with 1 or 2 leading spaces ("_2").
+
+Implementation notes
+--------------------
+Epoch conversion uses Howard Hinnant's days_from_civil / civil_from_days
+(valid for the whole proleptic-Gregorian range, negative years included).
+Weekday for the canonical form: (days.rem_euclid(7) + 4) % 7, 1970-01-01 = Thu.
+
+Corpus (gen.go -> cases.tsv -> gen.py -> crates/httpdate/tests/corpus.rs)
+-------------------------------------------------------------------------
+56984 cases (input, Some((unix, canonical)) | None). 15000 random instants
+(years 0..9999) rendered in all three formats + a one-space asctime variant,
+plus structural invalids and random junk. 7518 rejected by net/http.
+
+Gate (make verify.httpdate)
+---------------------------
+httpdate: no_std, forbid(unsafe_code), no unsafe blocks
+httpdate: wasm32-unknown-unknown no_std build ok
+documented: three HTTP-date formats, GMT-only, calendar and 2-digit-year rules hold
+oracle: 56984/56984 Go net/http.ParseTime cases agree (7518 rejected), 0 mismatch
+robustness: 3000000 random texts, parser no panic (0 parsed)
+robustness: 2000000 random instants (years 0..=9999) format and parse back exactly
+==> verify httpdate: PASS
+
+CLI check
+---------
+printf 'Sunday, 06-Nov-94 08:49:37 GMT\n' | httpdate canon -> Sun, 06 Nov 1994 08:49:37 GMT
+printf '0\n' | httpdate format -> Thu, 01 Jan 1970 00:00:00 GMT
+
+Iteration note
+--------------
+Matched net/http on the first build across all three formats and the full
+differential. verify-full re-runs gen.go + gen.py (needs go + python3).

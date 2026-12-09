@@ -1,0 +1,976 @@
+# gitconfig findings
+
+Places where two readers (or two parts of git) read the same config bytes
+differently. Every reproducer below was run on 2026-12-09 in this
+repository's container: git 2.43.0 (Ubuntu `1:2.43.0-1ubuntu7.4`, which
+carries the 2.43.7 security fixes), go-git v5.19.4, npm `ini` 7.0.0,
+libgit2 1.9.7, gix-config 0.63.0, dulwich 1.2.22, GitPython 3.2.1. For
+git, the relevant source is also compared with v2.52.0 (the current
+release) where noted. `gitconfig lint` reports every construct listed here.
+
+Shell setup for the git reproducers:
+
+```sh
+export GIT_CONFIG_NOSYSTEM=1 HOME=/nonexistent
+```
+
+## 1. git's section rename/remove does not use git's parser
+
+`git config --rename-section`, `--remove-section`, and the callers of the
+same function (`git branch -m/-c/-d`, `git remote rename/remove`) rewrite the
+file with a line scanner (`git_config_copy_or_rename_section_in_file`) that
+treats any line whose first non-blank byte is `[` as a section header and
+compares names byte for byte. git's parser disagrees with that scanner in
+the cases below. The function is unchanged in v2.52.0 apart from repository
+plumbing, so these are expected to reproduce there too (not run: building
+v2.52.0 here was not allowed).
+
+### 1a. `--remove-section` leaves a config that no git command can read
+
+A multi-line shell alias whose continuation line starts with a `[ ... ]`
+test is ordinary. Removing the section stops at that line, keeps the rest
+of the alias as junk, and git then refuses the file:
+
+```sh
+cat > a1 <<'EOF'
+[core]
+	bare = false
+[alias]
+	sw = "!f() { \
+		[ -z \"$1\" ] && echo usage && return 1; \
+		git switch \"$1\"; \
+	}; f"
+	st = status
+[user]
+	name = Ada
+EOF
+git config -f a1 --remove-section alias   # exit 0
+git config -f a1 --list                    # fatal: bad config line 3 in file a1
+```
+
+On a repository's `.git/config` every command then dies with
+`fatal: bad config line 3`. gitconfig's parser-based reading puts the line
+inside `alias.sw`, and `gitconfig lint` flags line 5 as `SectionScanner`.
+
+### 1b. A continued value that starts a line with `[` is renamed or deleted
+
+```sh
+printf '[a]\n\tx = foo\\\n[b]\n\ty = 1\n' > f2
+git config -f f2 --list              # a.x=foo[b]  a.y=1   (no section b)
+git config -f f2 --rename-section b c   # exit 0
+git config -f f2 --list              # a.x=foo[c]  a.y=1   (a value changed)
+printf '[a]\n\tx = foo\\\n[b]\n\ty = 1\n' > f2
+git config -f f2 --remove-section b     # exit 0
+git config -f f2 --list              # a.x=foo             (a.y deleted)
+```
+
+Both commands report success for a section git's parser says does not
+exist, and change or delete variables of section `a`.
+
+### 1c. Headers the scanner does not see
+
+```sh
+printf '[Core]\n\tbare = 1\n' > n4
+git config -f n4 core.bare               # 1   (sections are case-insensitive)
+git config -f n4 --remove-section core   # fatal: no such section: core
+
+printf '\xef\xbb\xbf[core]\n\tbare = true\n' > b1   # UTF-8 BOM, which git skips
+git config -f b1 --remove-section core   # fatal: no such section: core
+
+printf '[a] [b]\n\tx = 1\n' > b2
+git config -f b2 --list                  # b.x=1
+git config -f b2 --remove-section b      # fatal: no such section: b
+```
+
+### 1d. Subsections containing `]`: IPv6 URLs, branch names
+
+The scanner stops comparing at the first `]`, even inside the quoted
+subsection, so it never finds such a section. Per-URL settings for IPv6
+hosts and branch names with `]` (legal: `check-ref-format` forbids `[` but
+not `]`) are affected:
+
+```sh
+printf '[http "https://[::1]:8443/"]\n\tsslVerify = false\n' > v6
+git config -f v6 --remove-section 'http.https://[::1]:8443/'   # fatal: no such section
+
+git init -q r && cd r && git commit -q --allow-empty -m x
+git branch 'fix]1' && git config 'branch.fix]1.description' 'my notes'
+git branch -m 'fix]1' fix-2          # exit 0, no warning
+git config --list --local | grep branch   # branch.fix]1.description=my notes
+```
+
+The renamed branch silently loses its description and upstream settings,
+and `git branch -D` leaves them behind.
+
+### 1e. A failed rename/remove still rewrites the file
+
+The scanner copies the file into the lock file and commits it before it
+reports "no such section" (exit 128):
+
+- a config file that did not exist is created, empty;
+- every line holding a NUL byte is cut at the NUL, line feed included, so
+  the next line joins it. Here a section header ends up inside a comment:
+
+```sh
+printf '[a]\n\tb = 1 ;x\0yz\n[c]\n\td = 2\n' > n6
+git config -f n6 --list                  # a.b=1  c.d=2
+git config -f n6 --remove-section zzz    # fatal: no such section: zzz
+git config -f n6 --list                  # a.b=1  a.d=2   ([c] is now in a comment)
+```
+
+gitconfig reproduces all of 1a-1e byte for byte in `edit::rename_section` /
+`edit::remove_section` (that is what the recorded corpus checks), except
+that its functions return an error without producing output when nothing
+matched (1e). The differential test models 1e with
+`edit::git_rewrite_unmatched`.
+
+### The fix: do it with the parser
+
+`edit::remove_section_parsed` and `edit::rename_section_parsed` (and the
+CLI's `remove-section`/`rename-section` without `--git-scanner`) locate
+sections through git's parser. `make verify` checks two things about them
+on 20,000 generated files:
+
+- on the 6,565 files where `gitconfig lint` reports no `SectionScanner`,
+  `NulByte`, `HeaderCase` or `ByteOrderMark`, their output is byte for byte
+  what git's scanner writes (99,584 calls), so they are drop-in where git is
+  right;
+- on all 9,690 files git accepts, they remove exactly the variables of the
+  named section, or move exactly those to the new name, and leave a file git
+  still reads (162,304 calls). On the same files git's scanner removed the
+  wrong variables, broke the file or missed the section in 2,718 of 20,288
+  remove calls (2,374 files). The generator is built to hit these corners
+  (continuation lines, headers sharing a line, upper-case headers), so that
+  rate says nothing about real configs; it shows the property is tested,
+  not how often it bites.
+
+## 2. git 2.43 segfaults on `--fixed-value` with a valueless variable
+
+```sh
+printf '[a]\n\tb\n' > f3
+git config -f f3 --fixed-value a.b x y   # Segmentation fault (exit 139)
+```
+
+`matches()` calls `strcmp(fixed_value, value)` with `value == NULL`. Current
+git checks `value` first and treats a valueless variable as a match;
+gitconfig follows current git. The recorded corpus contains 28 such cases,
+and gitconfig predicts each crash of git 2.43 exactly
+(`edit::set_multivar_git243`).
+
+## 3. The same file reads differently in git 2.44 and 2.45
+
+git 2.45 stopped turning unquoted whitespace inside a value into spaces:
+
+```text
+[core]
+	pager = less<TAB>-R
+git <= 2.44: core.pager="less -R"       git >= 2.45: core.pager="less\t-R"
+```
+
+Both are git; a tool has to pick. gitconfig has `Dialect::Git244` and
+`Dialect::Git245` (default), and `lint` reports `WhitespaceDialect` where
+they differ. Only the 2.44 side is checked against a git binary here.
+
+## 4. Other readers
+
+Same files, `key="value"` as each reader returns it.
+
+| file | git 2.43 | go-git v5.19.4 | npm `ini` 7.0.0 |
+|---|---|---|---|
+| `lg = log --graph \`<br>`\t\t--oneline` | `"log --graph   --oneline"` | `"log --graph \n\t\t--oneline"` (newline kept) | `"log --graph \\"` plus a key `alias.--oneline="true"` |
+| `foo = a\` at end of file | `"a"` | `"a\n"` | `"a\\"` |
+| `[core]`<br>`\tbare` (no `=`) | `core.bare` with no value: **true** | `""` | `"true"` |
+| `pager = less<TAB>-R` | `"less -R"` (2.44) / `"less\t-R"` (2.45) | `"less\t-R"` | `"less\t-R"` |
+| `editor = "code --wait" ; VS Code` | `"code --wait"` | `"code --wait"` | `"\"code --wait\""` |
+| `url = "unterminated` | rejected, line 2 | rejected | accepted, quote kept |
+| `[core` | rejected, line 1 | rejected | accepted as section `[core` |
+| `[Branch "Main"]`<br>`\tRemote = origin` | `branch.Main.remote` | `branch.Main.remote` | `Branch "Main".Remote` |
+
+go-git also ignores `include.path` and `includeIf` altogether, although
+its package documentation (`plumbing/format/config/doc.go`) copies git's
+description of them. A `~/.gitconfig` that keeps the identity in another
+file, the usual dotfiles layout
+(`[include] path = ~/.gitconfig-identity`, or
+`[includeIf "gitdir:~/work/"]` for a work identity), gives git
+`Included Name <inc@example.com>` and gives go-git's
+`config.LoadConfig(config.GlobalScope)` an empty `User.Name` and
+`User.Email` (`research/gitconfig/thirdparty/gogit-include.go.txt`).
+
+The go-git rows matter for anything built on it (it reads
+`.git/config` and `.gitmodules` for many Go tools): a continued alias comes
+back with a line feed in it. Booleans go further apart than the table
+shows: go-git sets `Core.IsBare` only when the value is the exact string
+`true` (`config/config.go:318`, `s.Options.Get(bareKey) == "true"`), so a
+repository whose config says `bare`, `bare = yes`, `bare = on` or
+`bare = 1` is bare to git and not bare to go-git. The `ini`
+package is not a git-config reader, but it is what a lot of JavaScript
+tooling uses to read `.gitconfig`.
+
+## 5. git 2.36 to 2.52 segfault on a valueless `remote.*.url` with `hasconfig:`
+
+```sh
+printf '[remote "o"]\n\turl\n[includeIf "hasconfig:remote.*.url:x"]\n\tpath = a\n' > c1
+git config -f c1 --includes --list      # Segmentation fault (exit 139)
+```
+
+To evaluate the first `hasconfig:remote.*.url:` condition, git reads the
+whole configuration again and collects every `remote.<name>.url`.
+`add_remote_url()` hands the value to `string_list_append()` on a list that
+copies its strings, and a variable written without `=` has a NULL value:
+`strdup(NULL)`. The condition only has to exist somewhere in the
+configuration (any key under it triggers the collection, not just `path`),
+and the URL can be in any file and come after the condition. A valueless
+variable is legal config, so one stray `url` line in a repository's
+`.git/config` is enough to make every git command there crash once the
+user's `~/.gitconfig` uses the documented "identity by remote URL" setup:
+
+```sh
+printf '[includeIf "hasconfig:remote.*.url:https://github.com/work/**"]\n\tpath = ~/.gitconfig-work\n' > ~/.gitconfig
+git init -q r && cd r && printf '[remote "o"]\n\turl\n' >> .git/config
+git status    # Segmentation fault (exit 139); so do git log, git commit, ...
+```
+
+Found by the include oracle (39 crashing trees in the corpus). The source of git 2.52.0 still has the bug;
+git's current master checks `value` first (`!strcmp(key, "url") && value`).
+gitconfig skips the URL like master does; `ValuelessUrl::Fail` reports the
+crash instead, which is how the test predicts git 2.43.
+
+## 6. URL ranking goes by host pattern length
+
+git's `urlmatch.c` decides which `http.<url>.*` key applies to a URL.
+Among matching keys git prefers the longer *host pattern string*, so an
+exact host only outranks a wildcard when it is longer. For `https://a.example.com/`, a later
+`[http "https://*.example.com"]` wins over `[http "https://a.example.com"]`
+(both 13 bytes, the tie goes to the later key); for `ab.example.com` the
+exact key wins wherever it is. Reproducer: `research/gitconfig/urlmatch.sh`.
+
+## 7. Held back
+
+Two further findings in git's URL handling are kept out of this public
+repository until a disclosure decision is made. `gitconfig` itself is
+unaffected: it reports every `url`/`pushurl` that carries a password
+(`PlaintextPassword`), and the differential corpus leaves out the URLs
+whose result in git is not reproducible from run to run.
+
+## 8. Five more libraries over the whole corpus
+
+Every distinct file of the differential corpus (135,844 files, 80,710 of
+which git reads) was read by five libraries that programs use instead of
+running git, and compared with git: each key's values in order, the way a
+lookup returns them, with section and variable names folded as git folds
+them. A library matching either git's 2.44 or 2.45+ reading of unquoted tabs
+counts as agreeing.
+
+| library | agrees with git | where it differs |
+|---|---|---|
+| libgit2 1.9.7 (git2 0.21, vendored) | 111,824 | continuations (8a), comments after `\\"`, `\v`/`\f`, files git rejects |
+| gix-config 0.63.0 | 126,595 | only variables before the first section, a CR without LF, `\v`/`\f` |
+| dulwich 1.2.22 | 112,564 | backslash ending a comment, continuation at end of file, header spacing, `[a.B]` case |
+| GitPython 3.2.1 | 71,535 | quotes and escapes inside values, header lines, many files git rejects |
+| go-git v5.19.4 | 97,382 | line feeds kept in continued values, BOM, `[a.b]`, valueless variables |
+
+The corpus is built to be hostile (every value up to 5 bytes over the
+grammar's byte classes, mutated files), so these counts measure coverage,
+not how often a real file is affected. The everyday shapes, with git 2.43
+as the reference (`=` means the same as git):
+
+| file | git | libgit2 | gix | dulwich | GitPython | go-git |
+|---|---|---|---|---|---|---|
+| `[alias]`<br>`lg = log --oneline \`<br>*(empty line)*<br>`[user]`<br>`name = Ada` | `alias.lg="log --oneline "`, `user.name=Ada` | `alias.lg="log --oneline [user]"`, **`alias.name=Ada`, no `user.name`** | = | `lg` loses its trailing blank | `lg` loses its trailing blank | `lg` ends in a line feed |
+| `st = status \`<br>`# short form`<br>`co = checkout` | `st="status "`, `co` | **`st="status \tco = checkout"`, no `co`** | = | `st` loses its trailing blank | `st` loses its trailing blank | `st` ends in a line feed |
+| `sshCommand = \`<br>`ssh -i key` | `ssh -i key` | `\t\tssh -i key` | = | = | = | `\n\t\tssh -i key` |
+| `lg = log \` at the end of the file | `log ` | = | = | **variable missing** | = | `log \n` |
+| `directory = "C:\\work\\" # trusted` | `C:\work\` | **`C:\work\ # trusted`** | = | = | = | = |
+| UTF-8 BOM, then `[user]` | read | = | = | = | = | **file rejected** |
+| `[remote.origin]` | `remote.origin.url` | = | = | = | = | **file rejected** |
+| `[core]`<br>`bare` | true | = | = | = | = | `""` (false) |
+| `[remote<TAB>"origin"]` | read | = | = | **file rejected** | = | = |
+| `[user] name = Ada` | `user.name=Ada` | = | = | = | **missing** | **file rejected** |
+| `editor = vim ; was C:\tools\`<br>`pager = less` | `editor=vim`, `pager=less` | = | = | **no `pager`** | = | = |
+| `todo = grep -n "TODO"` | `grep -n TODO` | = | = | = | `grep -n "TODO"` | = |
+| `cols = log --format=%h\t%s` | tab | = | = | = | `\t` kept | = |
+
+Escaped quotes in quoted aliases, `;`/`#` comments, quoted `;`, repeated
+keys, CRLF files with blank lines, empty and quoted values: all five agree
+with git. Scenario files, the harness (Rust for libgit2 and gix-config,
+Python for dulwich and GitPython, Go for go-git) and the full log:
+`research/gitconfig/thirdparty/readers/` (`run.sh` → `LOG.txt`,
+`REPORT.txt` with the shortest examples of every class).
+
+### 8a. libgit2 joins a continuation across empty and comment lines
+
+`parse_multiline_variable` (`src/libgit2/config_parse.c`) reads the line
+after a trailing backslash, strips comments, and when nothing is left
+("If it was just a comment, pretend it didn't exist") goes on to the next
+line. git ends the value at an empty line. So a stray backslash before a
+blank line moves every variable of the next section into the previous one:
+in the first row above, a program reading `user.name` through libgit2 gets
+nothing, and gets `alias.name` instead (2,926 of the corpus files libgit2
+reads differently are of this kind). The same function keeps the next
+line's indentation when the value starts on it (376 files).
+
+`strip_comments` decides whether `#`/`;` is inside quotes by counting `"`
+not preceded by a backslash, without checking whether that backslash is
+itself escaped: after `"C:\\work\\"` the quote still looks open, so the
+comment becomes part of the value (85 files; with a quoted `;` after
+`\\"`, the value is cut short instead). libgit2 also treats `\v` and `\f`
+as blanks and reads more than 12,000 of the files git rejects (variable
+names starting with a digit, unterminated quotes, `name ;comment`). Both functions are
+unchanged on libgit2's main branch as of 2026-12-09.
+
+### 8b. gix-config agrees except in three corners
+
+Over the whole corpus gix-config 0.63.0 differs from git only on variables
+before the first section header (git lists them; gix keeps them as front
+matter that no lookup reaches), on a carriage return not followed by a line
+feed (git treats it as a blank; gix rejects the file), and on `\v`/`\f`.
+
+### 8c. dulwich, GitPython, go-git
+
+- dulwich takes a backslash at the end of an inline comment for a
+  continuation, so the next line disappears into the comment
+  (`editor = vim ; was C:\tools\` followed by `pager = less`: no
+  `core.pager`). It also drops a variable continued onto the end of the
+  file, rejects the whole file when a tab or several blanks separate the
+  section name from its subsection, or when two headers share a line,
+  keeps the case of `[a.B]` subsections (git lower-cases them), and
+  collapses blanks inside continued values.
+- GitPython keeps double quotes that do not enclose the whole value and
+  backslash escapes outside quotes, drops a variable on its header's line,
+  takes a comment after a header for part of the section name, keeps
+  backslashes in subsections, and raises on bytes that are not UTF-8. It
+  reads more than 27,000 of the files git rejects.
+- go-git keeps the line feed in continued values (§4), rejects a file that
+  starts with a byte order mark (which Windows editors write), rejects
+  `[section.subsection]` headers, reads a valueless variable as `""`
+  (false), and rejects a variable on its header's line.
+
+### 8d. What `gitconfig lint` does with this
+
+`write::write_portable` (CLI `gitconfig portable`) goes the other way:
+it writes entries in the one form all five read as git does, and refuses,
+with the reason, what has no such form (README, "Writing a config every
+library reads the same"). On the corpus, all five libraries read every one
+of its 30,462 distinct outputs as git does.
+
+Each of these has a `lint` finding (`ContinuationGap`, `BackslashQuote`,
+`HeaderLineVariable`, `HeaderComment`, `UnusualHeader`, `SubsectionEscape`,
+`Valueless`, `ControlWhitespace`, `NotUtf8`, next to the existing
+`LineContinuation`, `QuotedOrEscaped`, `ByteOrderMark`,
+`DottedSubsection`, `NoSection`, `LoneCarriageReturn`). On the corpus,
+every file that one of the five libraries reads differently from git gets
+at least one finding: 48,972 files that git reads, and 43,910 that git
+rejects (which `lint` rejects too). `tests/readers.rs` checks this against
+the recorded set (`tests/data/readers-divergent.txt`, which `run.sh`
+reproduces byte for byte), so a lint that stops flagging one of them fails
+`make verify`. None of this has been reported upstream.
+
+## 9. Colors: one `#rgb` stops `git status` on git 2.45 and older
+
+git 2.46 added the short `#rgb` form to color values (`#f80` for
+`#ff8800`). Older git rejects it, and a color git rejects is not skipped:
+the config callback fails, so every command that reads that key dies.
+With git 2.43:
+
+```sh
+git init -q r && cd r && git commit -q --allow-empty -m x
+git config color.diff.meta '#f80'
+git status     # error: invalid color value: #f80
+               # fatal: bad config variable 'color.diff.meta' in file '.git/config' at line 7
+               # exit 128; so do log, diff, show, commit, stash list
+git branch     # exit 0: it does not read color.diff.*
+```
+
+Put in a shared `~/.gitconfig` (dotfiles, a team bootstrap script), it
+works on a laptop with git 2.46+ and breaks `git status` on a server or CI
+image with an older git (Ubuntu 24.04 and Debian 12 ship 2.43 and 2.39).
+The same happens to any other value git does not read as a color, such as
+a misspelt attribute (`bold underline`; git's attribute is `ul`) or
+attributes in capitals (`Bold`: names are case-insensitive, attributes
+are not).
+
+One section is stricter still. Unknown slots are ignored everywhere
+(`color.diff.typo` does nothing) except under `color.grep`, where
+`grep_config` returns -1 for a slot it does not know, before looking at
+the value. `grep_config` is also the config callback of `git log`, `show`,
+`whatchanged` and `format-patch`, so a misspelt slot stops them:
+
+```sh
+git -c color.grep.lineNumbers=red log -1   # the slot is lineNumber
+# fatal: unable to parse 'color.grep.lineNumbers' from command-line config
+# exit 128 (git 2.43; grep.c has the same `if (i < 0) return -1;` in 2.52)
+```
+
+And a hex color written by hand is usually not a color at all: `#` starts
+a comment outside quotes, so `meta = bold #ff8800` reads as `bold`, and
+`meta = #ff8800` as an empty value (no color), without a word from git.
+`git config color.diff.meta '#ff8800'` quotes it; an editor does not.
+
+`gitconfig lint` reports all four: `BadColor` (a value git does not read
+as a color, or no value, at a key git parses as one), `ShortHexColor`
+(`#rgb`, fatal before 2.46), `UnknownGrepColor`, and `CommentedHexColor`
+(an unquoted hex color that became a comment). Which keys git parses, and
+dies on, comes from git 2.52's sources; `research/gitconfig/color/slots.sh`
+runs the command that reads each of the 88 keys with a bad value on git
+2.43, and `tests/colors.rs` holds `lint` to that log (every key git died on
+is flagged, every key it ignored is not). Keys git reads but does not die
+on (`color.transport.*`, `color.remote.*`, `color.blame.repeatedLines`)
+are left alone.
+
+`color::parse` (2.46+) and `color::parse_before_2_46` are ports of
+`color_parse_mem`; `make verify` replays 38,530 `git config --type=color`
+cases against git 2.43 (README), and `research/gitconfig/color` checks the
+CLI's `get`/`get-urlmatch --type color` against git byte for byte (6,000
+cases, stderr included; `--get-urlmatch` does not die on a bad color, it
+prints the key without a value and goes on).
+
+gix-config-value 0.21.2 (gix-config 0.63.0) reads the same 58,058 of
+64,091 generated values as git 2.46, including `#rgb`; it differs only in
+corners (`research/gitconfig/color/LOG.txt`): it splits words on any
+Unicode white space (vertical tab, form feed, no-break space), which git
+does not, it rejects `-0` and `-01`, which git's `strtol` reads as 0 and
+-1, and it rejects a value with a NUL where git stops reading at the NUL.
+
+## 10. Typed values: one typo stops every command, and documented values abort `git merge`
+
+git reads most settings through `git_config_bool`, `git_config_int` and
+`git_config_ulong`, which die on a value they cannot parse. For the keys in
+`core.*` and a few others, that is every command:
+
+```sh
+printf '[core]\n\tfileMode = flase\n' >> .git/config
+git status        # fatal: bad boolean config value 'flase' for 'core.filemode'
+git log; git add  # the same; only `git --version` and `git help` still run
+```
+
+`research/gitconfig/typed` measures this. From git 2.52's sources it takes
+the 215 keys read with one of those parsers (with the words some of them
+accept first: `core.autocrlf = input`, `format.thread = deep`, ...), runs
+50 everyday commands on git 2.43 with each key set to `nonsense`, and
+finds 149 keys that at least one command reads; 33 of them stop
+`git rev-parse` and nearly everything else. It then probes each of the 149
+with 43 values (the boolean words in several cases, numbers with `k`/`m`/`g`
+units, octal and hex, out of range for `int` and for 64 bits, a trailing
+blank, no value, and words other keys accept), and the 48 keys read as
+numbers with 31 more numbers from -1000 to 2^31-1, to find the range
+checks git makes after parsing (`core.compression` -1 to 9, `core.abbrev`
+4 to 40, `pack.indexVersion` up to 2, no negative `diff.context`,
+`fetch.parallel`, `grep.threads`, `pack.threads`, `merge.summary`).
+`lint` predicts every one of the 7,771 verdicts (`tests/typed.rs`): 3,676
+values the parser rejects (`BadValue`), 181 numbers refused after parsing
+(`OutOfRange`), 47 aborts (`MergeAbort`, below), and no finding on any
+value git takes.
+
+The same run on a git 2.52.0 built from source reaches 156 keys (7 that no
+battery command reads on 2.43, such as `fetch.all`, `pull.autoStash` and
+`stash.index`; `help.autocorrect` is left out, see `run.sh`) and 8,072
+verdicts, and `lint` predicts them too, with two differences that it
+resolves toward the older git. 2.52 has no upper bound for `core.abbrev`,
+while 2.43 refuses anything above 40, so `core.abbrev = 64` (the SHA-256
+length) in a shared `~/.gitconfig` stops every command on the older git.
+And a negative `core.maxTreeDepth` no longer aborts `cherry-pick` in 2.52;
+every tree walk still fails.
+
+The probes also found git aborting on its own assertions. The
+documentation of `merge.verbosity` says "Level 5 and above outputs
+debugging information", but merge-ort.c reads the value without a range
+check and asserts `opt->verbosity >= 0 && opt->verbosity <= 5` when a
+merge starts; it asserts `opt->rename_limit >= -1` on `diff.renameLimit`
+and `merge.renameLimit` the same way:
+
+```sh
+git -c merge.verbosity=6 merge main
+# git: merge-ort.c:4987: merge_start: Assertion `opt->verbosity >= 0 && opt->verbosity <= 5' failed.
+git -c merge.renameLimit=-2 merge main
+# git: merge-ort.c:4969: merge_start: Assertion `opt->rename_limit >= -1' failed.
+# exit 134 both times, and .git/index.lock stays behind: the next
+# `git add`, `commit` or `merge` fails until it is removed by hand
+```
+
+`git merge`, `pull`, `rebase` (which also leaves `.git/rebase-merge`),
+`cherry-pick` and `revert` abort this way on 2.43, from the config or, for
+the verbosity, from `GIT_MERGE_VERBOSITY`; a v2.52.0 built from source
+aborts at the lines quoted above. On 2.43 a negative `core.maxTreeDepth`
+also aborts `cherry-pick` (the failed tree walk reaches
+`assert(opt->priv == NULL)` in `merge_switch_to_result`); 2.52.0 fails
+cleanly there. `lint` reports all of these as `MergeAbort`. Not reported
+upstream.
+
+## 11. Settings git ignores without a word
+
+Section 10 is about values git dies on. The opposite failure is quieter: a
+setting git never applies, with no warning, so the user believes it is in
+effect.
+
+**Misspelt keys.** git reads the keys it knows and skips every other one.
+`user.mail`, `core.excludesFiles` (for `core.excludesFile`),
+`remote.origin.ulr` or `[color "Diff"]` (git compares the subsection
+case-sensitively: `[color "diff"]` and `[color.Diff]`, whose subsection the
+parser lower-cases, both work) are accepted and do nothing.
+`research/gitconfig/keys` collects the keys git knows: `git help --config`
+on 2.43 and on a 2.52.0 build (971 keys in 2.52.0, with placeholders such as
+`remote.<name>.url`) plus the keys the 2.52.0 C, shell and Perl sources
+read (string literals, `section.%s.name` formats, the names compared after
+`parse_config_key`). `lint` reports a key that is none of these but one or
+two edits from a documented one as `UnknownKey`, and `lint::suggest` names
+the key it misses. To check that these are ignored rather than merely
+undocumented, `ignored.py` takes every key from section 10 that kills a
+command when set to `nonsense`, and every color slot that does, misspells
+each in up to six ways, and runs the same command with the misspelling set
+to `nonsense`: git 2.43 ignores all 820 misspellings of 200 keys that lint
+reports, git 2.52.0 all 847 of 207 keys, while dying on every original
+(`tests/keys.rs`). Over every documented key, dropping or swapping its last
+letters gives 1,743 misspellings lint reports, 1,739 of them with the key
+itself as the suggestion. One exception, measured the same way: an unknown
+`color.grep.<slot>` is not ignored, `git log` dies on it (section 9), so
+lint reports `UnknownGrepColor` there instead.
+
+**`includeIf` conditions.** git knows exactly four prefixes, `gitdir:`,
+`gitdir/i:`, `onbranch:` and `hasconfig:remote.*.url:`, compared
+case-sensitively. Anything else is false, silently: `GitDir:`, `gitdir :`,
+`onBranch:`, `hasconfig:remote.origin.url:`. And a `gitdir:` pattern is
+matched against the repository's git directory, which for a repository
+with a work tree ends in `/.git`, with only two rewrites (`**/` before a
+relative pattern, `**` after a trailing `/`). So:
+
+```ini
+[includeIf "gitdir:~/work"]          # matches only a git dir named work: nothing
+[includeIf "gitdir:~/work/proj"]     # the same: proj/.git is not proj
+[includeIf "gitdir:~/work/proj/.git/"]  # becomes .git/**: inside .git only
+[includeIf "gitdir:~/work//proj/"]   # not normalized: never matches
+[includeIf "gitdir: ~/work/"]        # the blank is part of the pattern
+[includeIf "gitdir:$HOME/work/"]     # no variables
+[includeIf "gitdir:~/work/"]         # what was meant: every repository below
+```
+
+`research/gitconfig/includeif/probe.sh` puts each of 545 conditions (63
+path shapes under 8 spellings of `gitdir:`, and `onbranch:`/`hasconfig:`
+variants) into `~/.gitconfig` and asks five repositories (three with a work
+tree, two bare) whether they see the included file; git 2.43 and 2.52.0
+answer identically. `lint` reports 337 conditions as `UnknownCondition` and
+106 patterns as `GitdirPattern`; none of the former included anything and
+none of the latter included anything in a repository with a work tree
+(`tests/includeif.rs`). Bare repositories named `*.git` are left alone, since
+`gitdir:/srv/git/project.git` is how one names them.
+
+**Missing include files.** git skips an `include.path` whose file does not
+exist, by design (an optional `~/.gitconfig.local`). `gitconfig doctor
+--all` lists those it met, from `include::Loaded::missing`.
+
+## 12. Words: `push.default = currnet` stops every command
+
+Section 10 covered the keys git reads as booleans and numbers. Many other
+keys take one of a few words, and git checks those too, often for every
+command: `push.default` is read by git's default configuration callback, so
+
+```sh
+git config push.default currnet
+git status   # fatal: malformed value for push.default: currnet
+git log      # the same, and so is nearly every other command
+```
+
+`research/gitconfig/enums` measures which keys behave like this and what
+they accept. `battery.py` sets each of 528 documented keys that are neither
+booleans nor numbers (section 10) nor colors to `nonsense` in 50 everyday
+commands: on git 2.43, 186 make some command die, 212 on a 2.52.0 build.
+Besides word-valued keys, that finds booleans section 10's extraction did
+not see because git reads them through tables: every `advice.*` key (39
+of them on 2.43, 47 on 2.52.0)
+(`advice.detachedHead = flase` stops every command), `core.commitGraph`,
+`index.sparse`, `remote.<name>.prune`. `probe.py` then tries, at each such
+key, the words of its documentation, git's boolean words, numbers, the
+shapes open-ended values take (`format:%h`, `-refname`, `2.weeks.ago`, a
+single character), made-up words, upper-case and capitalized forms, lists
+joined by `,` and by a blank, and the string literals within 40 lines of
+every accepted word in the 2.52.0 sources, until no new word is accepted.
+That last step finds values the documentation lists elsewhere:
+`diff.colorMoved = zebra` and `dimmed_zebra`, every `log.diffMerges` mode.
+
+`gen.py` keeps the 183 keys whose values form a list of words, skipping 31
+that take paths, commands, URLs, refs, dates, sort keys or numbers (the
+skip list and the reason for each are printed). `lint` reports any other value
+at those keys as `BadValue` and agrees with git on every probe of every
+kept key on both releases (`tests/choices.rs`); `lint::suggest_value`
+offers the closest word (`currnet` → `current`, `zdiff` → `zdiff3`,
+`flase` → `false`), and the CLI prints it. Case matters for some keys and
+not others, as measured: `push.default = Simple` stops git,
+`diff.algorithm = Histogram` does not.
+
+The two releases disagree on a few keys, and lint reports what either one
+dies on (the policy of section 10). Two of them are worth knowing before an
+upgrade or a downgrade:
+
+```sh
+git config status.showUntrackedFiles true
+git status   # git 2.43: error: Invalid untracked files mode 'true'
+             # git 2.52.0 reads it as "normal"
+git config pack.allowPackReuse 1
+git push     # git 2.52.0: fatal: invalid pack.allowPackReuse value: '1'
+git gc       # the same, from git repack; git 2.43 reads 1 as true
+```
+
+`pack.allowPackReuse` was a boolean, and git reads `1` and `0` as booleans
+everywhere else; since it also takes `single` and `multi`, git parses it
+with the function that knows only the words (`git_parse_maybe_bool_text`),
+so a config that worked on 2.43 stops `push`, `gc` and `repack` on 2.52.0.
+It is the only key of the 183 that takes git's boolean words but not `1`.
+
+## 13. Aliases git never runs, `onbranch:refs/heads/main`, `[http "github.com"]`
+
+Three more kinds of settings git ignores without a word (section 11).
+
+**An alias named after a git command.** git looks for a built-in command
+first, then for a `git-NAME` program in its exec path and on `PATH`, and
+only then for `alias.NAME`:
+
+```sh
+git config alias.status 'status -sb'
+git status        # the long format: git never reads alias.status
+```
+
+`research/gitconfig/aliases/probe.py` sets `alias.NAME = !echo ALIAS` for
+every built-in command, every program `git --list-cmds=main,others`
+lists, git's deprecated commands and ten everyday alias names (`st`, `co`,
+`lg`, ...), and runs `git NAME`. On git 2.43 and a 2.52.0 build, every
+built-in command wins over its alias (140 and 144 commands), and so does
+every program in the exec path or on `PATH` (`git lfs` runs git-lfs);
+every everyday name runs its alias. There are two exceptions on 2.52.0:
+`whatchanged` and `pack-redundant` are deprecated there, and git runs an
+alias of that name so that people can keep using the name (2.43 does not).
+Six built-in commands are newer than 2.43: `backfill`, `diff-pairs`,
+`last-modified`, `refs`, `replay` and `repo`. An alias named `repo` or
+`refs` works on 2.43 and stops working silently on upgrade.
+
+`lint` reports an alias named after a built-in command (`gen.py` writes
+the list, with the release that has each) as `ShadowedAlias`, and the CLI
+says which release has the command. `doctor` also looks for a `git-NAME`
+program: in `$GIT_EXEC_PATH`, else in `libexec/git-core` or `lib/git-core`
+next to the `git` on `PATH` and the usual install locations, then on
+`PATH`.
+
+**An `onbranch:` pattern written as a ref.** git matches the pattern
+against the short name of the checked-out branch, with `**` added after a
+trailing `/`:
+
+```ini
+[includeIf "onbranch:refs/heads/main"]   # matches a branch named refs/heads/main
+	path = main.inc
+[includeIf "onbranch:main"]              # what was meant
+	path = main.inc
+```
+
+`research/gitconfig/includeif/onbranch.py` checks out 14 branch names
+(`main`, `Main`, `feature/login`, `heads/main`, `refs/heads/main`, ...)
+under 65 patterns. The records of git 2.43 and 2.52.0 are identical. lint
+reports 21 patterns as `OnbranchPattern`:
+- patterns that start with `refs/`, which match only a branch whose own name starts with `refs/`, as `git branch refs/heads/x` makes;
+- patterns that match nothing: empty, a leading `/`, `//`, a `.` or `..` component, a blank (`onbranch: main`), `~`, `^` or `:`.
+
+None of them included its file on an ordinary branch.
+The records also show what lint cannot report, because some branch might
+match: `onbranch:feature` does not match `feature/login` (`feature/`
+does), and `feat*` does not cross the `/`.
+
+**An `http.<url>.*` section without a scheme.** git applies
+`http.<url>.*` only when `<url>` normalizes as a URL. Otherwise the
+section matches nothing, and unlike `credential.<url>.*` there is no
+fallback that accepts a bare host:
+
+```ini
+[http "github.com"]          # applies to nothing
+	sslVerify = false
+[http "https://github.com"]  # what was meant
+	sslVerify = false
+```
+
+`git config --get-urlmatch http https://github.com/x` prints nothing for
+the first section on both releases. `lint` already reported such sections
+as `IgnoredUrlSection`; the CLI now gives git's reason and the `https://`
+spelling when that one parses.
+
+## 14. Paths that name nothing, and `:(optional)` crashing git 2.52.0
+
+git reads some keys as paths (`git_config_pathname`: `~/`, `~user/` and
+`%(prefix)/` expanded). When the path does not exist, it either ignores
+the setting without a word or the command that reads it dies, and which
+one depends on the key:
+
+```sh
+git config --global blame.ignoreRevsFile .git-blame-ignore-revs
+git blame README    # in a repository without that file:
+                    # fatal: could not open object name list: .git-blame-ignore-revs
+git config --global core.hooksPath ~/.githooks   # a directory that is gone
+git commit          # runs no hooks at all, not even .git/hooks, and says nothing
+```
+
+`research/gitconfig/paths/probe.py` runs the command that reads each key
+four ways: with the key unset, set to a path that exists and changes the
+output (a control that proves the command reads the key), set to a path
+that does not exist, and set to such a path behind `:(optional)` and under
+`~no-such-user/`. The records of git 2.43 and 2.52.0 agree on everything
+except `:(optional)`:
+
+- Ignored without a word: `core.excludesFile`, `core.attributesFile`,
+  `mailmap.file`, and `core.hooksPath`, which then also skips the
+  repository's `.git/hooks`.
+- The command dies: `blame.ignoreRevsFile` (`git blame`),
+  `commit.template` (`git commit` without `-m`; with `-m` git does not
+  read it), `diff.orderFile` (`git diff`), `format.signatureFile`
+  (`git format-patch`), `fsck.skipList` (`git fsck`).
+- A warning: `init.templateDir` and a `core.fsmonitor` hook path. These are
+  not reported.
+- A relative path is taken from the top of the work tree, from any
+  subdirectory.
+- `~no-such-user/file` stops every command that reads the key: git cannot
+  expand it.
+
+git 2.52.0 added `:(optional)`: a path that does not exist is then as if
+the key were unset. The release notes name `blame.ignoreRevsFile` as the
+use case, but git 2.52.0 crashes there and at `fsck.skipList` when the
+file is missing:
+
+```sh
+git -c 'blame.ignoreRevsFile=:(optional).git-blame-ignore-revs' blame README
+munmap_chunk(): invalid pointer          # Aborted (exit 134)
+git -c 'fsck.skipList=:(optional)/no/such/file' fsck   # Segmentation fault
+```
+
+When the path is missing, `git_config_pathname` returns success without
+setting the result, and both callers then use and free an uninitialized
+pointer. `commit.template`, `diff.orderFile` and
+`format.signatureFile` work, because their results start out NULL.
+This is public: it was reported and analysed on the git mailing list in
+November 2025 (`git config get --type=path` crashes the same way). git
+2.51 and older take the prefix for part of the path, so they never find
+the file.
+
+`lint` reports a `:(optional)` value at any of these keys as
+`OptionalPath`, with what goes wrong where. `doctor` resolves every such
+key the way git does, from the top of the current repository. It counts
+only the value git uses: the last one, or for `blame.ignoreRevsFile`,
+which collects a list, every one after the last empty value. It reports
+a path that names nothing as `MissingPath` when the command dies and as
+`IgnoredPath` when git ignores it. Where `:(optional)` works on 2.52, it
+suggests the prefix. `tests/paths.rs` holds `lint::path_key` to the
+records.
+
+## 15. Refspecs: a missing `/*` stops `git status`
+
+git parses every `remote.<name>.fetch` and `remote.<name>.push` refspec of
+every remote when it reads the remote configuration, and dies on the first
+one it cannot parse. That happens in `git status`, which reads the
+upstream branch's remote, not only in `fetch` and `push`:
+
+```sh
+git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin'
+git status   # fatal: invalid refspec '+refs/heads/*:refs/remotes/origin'
+git branch -vv; git fetch; git push      # the same
+git log      # works: it does not read remotes
+```
+
+`research/gitconfig/refspecs/probe.py` runs `git -c
+remote.origin.KIND=SPEC status` in a repository whose branch tracks
+`origin`, for each of 6,446 refspecs as a fetch and as a push refspec:
+- every string up to 4 characters over `a * : + ^ / . @`;
+- 25 refspecs people write: the defaults, tags, pull requests, negative ones, object names, `HEAD`, `@`, `:`;
+- up to 3,000 mutations of those (120 each): a blank, `~`, `^`, `:`, `?`, `*`, `[`, `\`, `..`, `@{`, `//`, `.lock` or a control character inserted, or a character dropped or doubled.
+
+git 2.43 and 2.52.0 refuse the same 9,612 of the 12,892.
+lint's port of `parse_refspec` (refspec.c) and `check_refname_format`
+(refs.c), in `src/lint/refspec.rs`, agrees with both on every one. The
+rules are:
+- a pattern needs a `*` on both sides, except a fetch's negative `^` refspec and a push without a destination;
+- each side has at most one `*`;
+- a fetch's source may be empty (`HEAD`) or a 40-digit object name;
+- a fetch's empty destination means "do not store", while a push's empty destination is an error;
+- `:` alone pushes matching refs;
+- every side that is a ref name follows `git check-ref-format`.
+
+`lint` reports such a value as `BadValue`. `lint::suggest_refspec` offers
+a refspec close to it that git parses: blanks removed, or `/*` added to
+the side of a pattern that lacks it. It finds one for 522 of the refused
+refspecs.
+
+## 16. Commands that are not installed: `core.pager = delta` stops `git log` on 2.52.0
+
+Dotfiles move between machines, and with them settings that name
+programs: an editor, a pager, a signing program, a diff text converter,
+the git-lfs filters. `research/gitconfig/commands/probe.py` runs the git
+command that uses each such key three times: with a control script that
+proves git runs it, with a command that does not exist, and with that
+command plus an argument (which git hands to `sh -c`). Pagers run on a
+pseudo-terminal, because git starts a pager only for one. Results on git
+2.43 and 2.52.0:
+
+- **The command dies:** `core.editor` (`git commit` without `-m`),
+  `sequence.editor` (`git rebase -i`), `gpg.program` (signing),
+  `diff.external` and `diff.<driver>.textconv` (`git diff`), and a
+  filter's `clean`, `smudge` or `process` when `filter.<driver>.required`
+  is set (`git add`, `checkout`). That last case is what `git lfs install`
+  writes: without git-lfs, `git add` and `git checkout` of every LFS file
+  die with "fatal: the remote end hung up unexpectedly".
+- **`core.pager` and `pager.<command>` changed:**
+  - git 2.43 prints "cannot run" and shows the output unpaged;
+  - git 2.52.0 dies ("fatal: unable to execute pager"), so `core.pager = delta` without delta stops `git log`, `diff` and `show` on a terminal after an upgrade;
+  - in the shell form (`delta --dark`) both releases show nothing but the shell's "not found".
+- **A warning only:** `credential.helper` (git says the helper "is not a
+  git command" and asks for the password), and a filter that is not
+  required. These are not reported.
+
+`doctor` reports a key whose command is not on `PATH` (or in git's exec
+path) as `MissingCommand`, with what goes wrong. It counts only the value
+git uses, and skips a key when an environment variable takes precedence
+(`GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_PAGER`, `GIT_EXTERNAL_DIFF`),
+filters that are not required, and boolean `pager.<command>` values.
+`lint::command_program` finds the program the way git does: the whole
+value when it has none of git's shell characters, else the first word.
+It gives up on quotes, variables, assignments and shell builtins.
+
+## 17. A key with no `=`: 21 keys crash git 2.52.0, 106 crash git 2.43
+
+A line with a name and no `=` is a valueless variable. To a boolean it
+is `true`; to everything else git hands the callback a NULL value, which
+the callback must check. Some do not, and git dies of SIGSEGV.
+`research/gitconfig/valueless/probe.py` writes each of the 1,173 keys
+git documents or its sources name (`research/gitconfig/keys`) with no
+value to the global config of a fresh fixture (a clone with an origin,
+a side branch, an alternate, a remote group, a modified file), fills
+placeholders with names the fixture uses (`remote.<name>` is
+`remote.origin`), and runs 52 commands. A crash is git, or a child it
+starts, dying of a signal.
+
+```sh
+git init -q r && cd r && git commit -q --allow-empty -m one
+git remote add origin /nonexistent
+printf '[remote "origin"]\n\tfollowRemoteHEAD\n' >> .git/config
+git status; echo $?   # git 2.52.0: Segmentation fault, 139
+```
+
+**git 2.52.0: 21 keys.**
+
+- `remote.<name>.tagOpt` and `remote.<name>.followRemoteHEAD` (new in
+  2.48): `git status`, `branch`, `remote`, `fetch`, `pull`, `push`,
+  `switch`, `clone`, `ls-remote`, 14 of the 52 commands.
+- `grep.patternType`: `git log`, `show`, `grep`, `format-patch`.
+- `core.alternateRefsCommand`, `core.alternateRefsPrefixes`: `git fetch`
+  and `pull` in a repository with an alternate.
+- `safe.bareRepository`: every command in a bare repository git finds
+  (the check runs during discovery).
+- `branch.<name>.mergeOptions` (`git merge`, `pull`),
+  `rebase.missingCommitsCheck` (`git rebase -i`), `remotes.<group>`
+  (`git fetch --multiple <group>`), `bitmapPseudoMerge.<name>.pattern`
+  (`git repack -adb`), `color.blame.repeatedLines` and
+  `highlightRecent` (`git blame`).
+- `color.diff.{context,frag,new,old,plain}` and
+  `color.interactive.{error,header,help,prompt}`: `git add -p` and
+  `add -i` with color. Other commands that read these die with "missing
+  value" (§9's `BadColor`).
+
+**git 2.43 (Ubuntu 24.04's git): 106 keys**, the 19 above that it has,
+and 87 that git 2.44 or later fixed: every `trace2.*` key in the system or global config crashes every
+command (`git version` included; `-c` does not, trace2 reads only those
+files); `core.notesRef`, `core.checkStat`, `core.createObject` and
+`core.checkRoundtripEncoding` crash 49 of the 52 commands;
+`diff.dirstat`, `diff.wsErrorHighlight`, `diff.ignoreSubmodules`,
+`diff.colorMovedWS` and `diff.submodule` crash `status`, `log`, `diff`,
+`commit` and `merge`; `log.diffMerges` crashes `log`, `show` and
+`format-patch`; 58 `fsck.<msg-id>` keys
+crash `git fsck`; four `trailer` keys, `clone.defaultRemoteName`,
+`blame.coloring`, `uploadpack.blobPackfileUri` and `notes.rewriteRef`
+(`git pull --rebase`) crash the command that reads them.
+`research/gitconfig/valueless/fixed.py` ran the same commands on git
+2.52.0 for these: it dies with "missing value for" 86 of them and
+ignores `notes.rewriteRef`.
+
+A gitgitgadget pull request (gitgitgadget/git#2297, November 2026,
+closed) lists most of the 2.52.0 keys, and git's master branch (read on
+2026-12-09) now checks for a missing value at `safe.bareRepository`,
+`grep.patternType`, `remote.<name>.tagOpt`, `color.blame.*`,
+`branch.<name>.mergeOptions`, `remotes.<group>`,
+`rebase.missingCommitsCheck` and `bitmapPseudoMerge.<name>.pattern`.
+`remote.<name>.followRemoteHEAD` is not in that list, and master's
+`remote.c` still compares its value with `strcmp` unchecked. Not
+reported upstream from here.
+
+`lint` reports these keys with no value as `ValuelessCrash`
+(`lint::valueless_crash`), with the commands each release crashes in and,
+for keys only git 2.43 crashes on, what 2.52.0 does instead;
+`tests/valueless.rs` holds it to the records and checks that no key is
+reported once it has a value.
+
+## 18. Keys in the wrong file: `safe.directory` in a repository's config, `core.worktree` in `~/.gitconfig`
+
+Most keys mean the same in any of git's config files. A few do not: git
+reads them only from some files and ignores them elsewhere, without a
+word. `research/gitconfig/scopes/probe.py` sets each such key in one
+place at a time (the system, global, repository and worktree config, a
+file each of them includes, `git -c`, `GIT_CONFIG_COUNT`) and runs a
+command whose result shows whether git used it, with an ordinary key
+(`core.abbrev`, used everywhere) for comparison. Results, the same on git
+2.43 and 2.52.0 but for one key:
+
+| key | git reads it from | ignored in |
+|---|---|---|
+| `safe.directory`, `safe.bareRepository` | system and global config and their includes, `git -c`, `GIT_CONFIG_COUNT` | the repository's config, `config.worktree`, their includes |
+| `init.templateDir` | the same | the same on 2.52.0; git 2.43 read the repository's config when `git init` ran again in it |
+| `uploadpack.packObjectsHook` | system and global config and their includes | the repository's config; `git -c` on `git clone` too (it does not reach the upload-pack the clone starts) |
+| `trace2.*` | system and global config and their includes | everything else, `git -c` included: git reads them before it finds the repository |
+| `core.bare`, `core.worktree` | the repository's own `config` and `config.worktree` | system and global config, every included file, `git -c` |
+| `core.repositoryFormatVersion`, `extensions.*` | the repository's own `config` | everything else, `config.worktree` and included files too |
+
+The first group is git's "protected" configuration: a repository cannot
+vouch for itself, so `git config safe.directory /path` run inside it (no
+`--global`) does nothing. The last two read the repository's format from
+its own file only: `core.worktree` in a file the repository's config
+includes is never used, and `extensions.objectFormat = sha256` in
+`~/.gitconfig` does not make new repositories SHA-256 (measured;
+`init.defaultObjectFormat = sha256` does on git 2.52.0, and git 2.43
+does not know it).
+
+`doctor`, which knows which file is which (`StdEnv::config_scopes`, and
+`include::Located::root` and `included` for each entry), reports such a
+key as `WrongScope` (silently ignored), with where git reads it
+(`lint::scoped_key`); `tests/scopes.rs` holds the table to the records.
+
+## 19. `insteadOf`: an empty prefix rewrites every URL, and a repository cannot take back a global rule
+
+`url.<base>.insteadOf = <prefix>` makes git fetch from `<base><rest>`
+whatever URL starts with `<prefix>`; `pushInsteadOf` does the same for
+pushes. `research/gitconfig/insteadof/probe.py` wrote 20,000 random cases
+(up to four rules over 7 bases and 17 prefixes, the empty one included,
+and a remote with up to two `url` and two `pushurl` lines) and recorded
+`git remote get-url --all`, `git remote get-url --push --all` and
+`git ls-remote --get-url`, on git 2.43 and 2.52.0. `gitconfig::remote`
+reproduces all 120,000 answers. git's rules:
+
+- The longest matching prefix wins, compared byte for byte (`HTTPS://`
+  does not match `https://`). A URL is rewritten once.
+- Equal prefixes go to the base git met first, whatever the order of the
+  lines: in
+  `[url "A:"] insteadOf = x`, `[url "B:"] insteadOf = https://`,
+  `[url "A:"] insteadOf = https://`, `A:` wins. So a repository's config
+  cannot take back `[url "git@github.com:"] insteadOf =
+  https://github.com/` from `~/.gitconfig` with
+  `[url "https://github.com/"] insteadOf = https://github.com/`: the
+  global base comes first, and git keeps using SSH.
+- An empty prefix matches every URL: `[url "git@github.com:"] insteadOf
+  =` makes `git clone https://gitlab.com/o/r` fetch from
+  `git@github.com:https://gitlab.com/o/r`. In the records, git rewrote
+  the URL in 1,449 of the 1,469 cases with such a rule (in the rest a
+  longer prefix mapped it back to itself).
+- Push URLs: the `pushurl` lines rewritten with `insteadOf`; without
+  them, each `url` rewritten with `pushInsteadOf` if a prefix matches,
+  else with `insteadOf`. A remote with no `url` takes its name for one.
+- An empty `url` or `pushurl` value clears the list before it on git
+  2.52.0; git 2.43 keeps it as a URL (git's "remote: allow resetting url
+  list", 2024).
+- `insteadOf`, `pushInsteadOf`, `url` or `pushurl` with no `=` stops
+  `git fetch`, `push` and `remote` ("missing value").
+
+`lint` reports an empty prefix under a non-empty base as
+`RewritesEveryUrl` (breaks) and a rule another base's equal prefix
+shadows as `ShadowedInsteadOf` (silently ignored); `doctor` also compares
+the rules across files. `gitconfig remote-url [--push] FILE NAME` prints
+the URLs git uses. `tests/insteadof.rs` holds `gitconfig::remote` to the
+records, and checks that removing a rule lint reports as shadowed changes
+nothing git does.

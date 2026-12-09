@@ -1,0 +1,82 @@
+Round 32 — sfield (RFC 8941 HTTP Structured Field Values)
+=========================================================
+
+Target (self-directed): RFC 8941 Structured Field Values -- the data model
+behind modern HTTP headers (Cache-Status RFC 9211, Priority RFC 9218, Accept-CH
+/ Client-Hints, Signature / Signature-Input RFC 9421, and more). Pushes the
+"official conformance suite = crispest oracle" vein (round 31) one layer further
+into web/API infrastructure.
+
+Oracle: the OFFICIAL httpwg/structured-field-tests suite, maintained by the HTTP
+Working Group that owns the spec. Every conforming implementation self-certifies
+against it. Each case publishes:
+    raw          array of wire field values (combined with ", " like HTTP does)
+    header_type  "item" | "list" | "dictionary"
+    expected     the parsed value (JSON encoding; byte sequences shown as base32)
+    canonical    the canonical re-serialization (array; [] means empty output)
+    must_fail    parser MUST reject
+    can_fail     parser MAY reject, or accept and re-serialize to canonical
+Because `canonical` is DERIVED from the parsed value, the single check
+"parse(raw) then serialize == canonical" exercises BOTH parser and serializer:
+a wrong parse re-serializes to a different string and is caught. The expected
+outputs ARE the oracle -- no third-party process runs.
+
+Files (vendored suite + generator):
+  suite/item.json number.json string.json token.json binary.json boolean.json
+  suite/list.json dictionary.json examples.json key-generated.json(640)
+  suite/large-generated.json(11)   -- the official suite (fetch.sh fetches it
+                                       from raw.githubusercontent, httpwg repo).
+  fetch.sh  -- re-fetches the suite into suite/.
+  gen.py    -- reads the JSON, joins raw with ", ", and emits
+               crates/sfield/tests/corpus.rs (807 Case rows:
+               name, input, ht, must_fail, can_fail, canonical).
+
+Comparison representation: we do NOT reconstruct `expected` (the suite's base32
+byte-sequence encoding is never needed). We re-serialize to `canonical`:
+    canonical = case.canonical[0] if present ([] -> "" empty field),
+                else ", ".join(raw)   (raw is already canonical when omitted).
+
+Algorithm (RFC 8941 §4.1 serialize / §4.2 parse), crates/sfield/src/lib.rs:
+  - Top-level wrapper (§4.2) strips leading/trailing SP ONLY; list/dict member
+    separators strip OWS (SP+HTAB). So " \t 1" as item fails (tab left after SP
+    strip), but "1\t,\t42" as list is fine (tab is OWS around the comma).
+  - Integer/Decimal (§4.2.4): integer <=15 digits; decimal integer part <=12,
+    fraction <=3. Decimal stored as i64 thousandths (value*1000) -- exact, no
+    binary float. Serialize trims trailing fractional zeros, keeps >=1 ("1.0").
+  - String (§4.2.5): printable ASCII 0x20..0x7e, backslash-escape " and \.
+  - Token (§4.2.6): first ALPHA or '*', then tchar | ':' | '/'.
+  - Byte Sequence (§4.2.7): collect to ':', STRICT standard-alphabet base64 --
+    length %4==0, padding only trailing, padding bits must be zero. This is
+    required: ":iZ==:" (non-zero pad bits) is can_fail, and if accepted it would
+    re-serialize to ":iQ==:" != canonical, so a conformant parser must reject.
+    base64url ("_-") must fail; '=' mid-string must fail.
+  - Boolean (§4.2.8): ?0 / ?1 only.
+  - Key (§4.2.3.3): lcalpha|'*' first, then lcalpha|DIGIT|_|-|.|*.
+  - Parameters (§4.2.3.2): ';' then optional SP, key, optional '='+bare item;
+    duplicate key keeps first position, last value wins.
+  - Dictionary (§4.2.2): same dedup rule ("a=1,b=2,a=3" -> "a=3, b=2").
+    Boolean-true member serializes with the shorthand (b=?1 -> b;params).
+  - Inner list (§4.2.1.2): '(' items separated by SP ')', then params.
+
+Result (make verify.sfield):
+  hygiene:    sfield has 0 external dependencies; no_std + forbid(unsafe_code);
+              no unsafe blocks; wasm32-unknown-unknown no_std build ok.
+  oracle:     807/807 official structured-field-tests (RFC 8941) cases,
+              0 mismatch (538 must-fail, 5 can-fail, 264 canonical round-trip).
+  robustness: 400000 random inputs, no panic, deterministic, canonical form
+              idempotent (5898 items, 16279 lists, 11545 dicts parsed);
+              pathological / oversized inputs rejected without panic.
+  documented: RFC 8941 dictionary, inner-list and byte-sequence examples
+              round-trip via the public API.
+  bench:      2.70 M parse+serialize ops/s on realistic headers (single core,
+              release; `cargo test -p sfield bench_throughput -- --ignored`).
+
+Iteration note: the suite-format analysis up front (base64 pad-bit strictness,
+top-level SP-only vs internal OWS, i64-thousandths decimals, duplicate-key
+position rule, boolean shorthand) pinned the tricky rules before the first
+build, which reached 807/807 with 0 mismatch on the first run.
+
+Scope: parse + serialize only. HTTP message I/O and multi-line field combining
+are the caller's job (the suite models combining as ", "-joined input).
+Follow-on veins: RFC 9651 (SF revision: Date + Display String, same suite),
+RFC 3986, RFC 6901 JSON Pointer, RFC 6902 JSON Patch (json-patch-tests).

@@ -1,0 +1,3 @@
+[core]
+	sshCommand = \
+		ssh -i ~/.ssh/work_key

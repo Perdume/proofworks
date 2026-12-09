@@ -1,0 +1,397 @@
+// hclguard oracle: hashicorp/hcl v2 (the parser Terraform uses) as ground truth.
+//
+// Input : one document per line, hex-encoded (documents may hold any bytes).
+// Output: one line per document, three tab-separated fields:
+//
+//	LEX    token stream of hclsyntax.LexConfig: "<type>@<start>-<end>" joined by ' '
+//	PARSE  "R" when ParseConfig reports an error, else "A" + canonical AST
+//	EVAL   "E" when ParseConfig, JustAttributes, Value(nil) or ctyjson.Marshal
+//	       fails (the exact check of research/round4/oracles/go/hc.go.txt),
+//	       else the canonical value of the attribute object.
+//
+// A panic inside hcl is reported as "P" in the field where it happened.
+// The canonical encodings are defined in crates/hclguard/src/canon.rs and
+// must stay byte-identical with it.
+package main
+
+import (
+	"bufio"
+	"encoding/hex"
+	"fmt"
+	"math/big"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
+	"github.com/zclconf/go-cty/cty"
+	ctyjson "github.com/zclconf/go-cty/cty/json"
+)
+
+func encStr(b *strings.Builder, s string) {
+	b.WriteByte('"')
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '"' || c == '\\':
+			b.WriteByte('\\')
+			b.WriteByte(c)
+		case c < 0x20 || c >= 0x7f:
+			fmt.Fprintf(b, "\\x%02x", c)
+		default:
+			b.WriteByte(c)
+		}
+	}
+	b.WriteByte('"')
+}
+
+func encNum(b *strings.Builder, f *big.Float) {
+	b.WriteByte('#')
+	b.WriteString(f.Text('f', -1))
+}
+
+func encVal(b *strings.Builder, v cty.Value) {
+	if v.IsMarked() {
+		b.WriteString("<marked>")
+		return
+	}
+	if !v.IsKnown() {
+		b.WriteByte('?')
+		return
+	}
+	if v.IsNull() {
+		b.WriteByte('N')
+		return
+	}
+	t := v.Type()
+	switch {
+	case t == cty.String:
+		encStr(b, v.AsString())
+	case t == cty.Number:
+		encNum(b, v.AsBigFloat())
+	case t == cty.Bool:
+		if v.True() {
+			b.WriteByte('T')
+		} else {
+			b.WriteByte('F')
+		}
+	case t.IsListType() || t.IsSetType() || t.IsTupleType():
+		b.WriteByte('[')
+		i := 0
+		for it := v.ElementIterator(); it.Next(); i++ {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			_, ev := it.Element()
+			encVal(b, ev)
+		}
+		b.WriteByte(']')
+	case t.IsMapType() || t.IsObjectType():
+		keys := []string{}
+		m := map[string]cty.Value{}
+		for it := v.ElementIterator(); it.Next(); {
+			k, ev := it.Element()
+			keys = append(keys, k.AsString())
+			m[k.AsString()] = ev
+		}
+		sort.Strings(keys)
+		b.WriteByte('{')
+		for i, k := range keys {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			encStr(b, k)
+			b.WriteByte(':')
+			encVal(b, m[k])
+		}
+		b.WriteByte('}')
+	default:
+		b.WriteString("<" + t.FriendlyName() + ">")
+	}
+}
+
+var opNames = map[*hclsyntax.Operation]string{
+	hclsyntax.OpLogicalOr: "||", hclsyntax.OpLogicalAnd: "&&", hclsyntax.OpLogicalNot: "!",
+	hclsyntax.OpEqual: "==", hclsyntax.OpNotEqual: "!=",
+	hclsyntax.OpGreaterThan: ">", hclsyntax.OpGreaterThanOrEqual: ">=",
+	hclsyntax.OpLessThan: "<", hclsyntax.OpLessThanOrEqual: "<=",
+	hclsyntax.OpAdd: "+", hclsyntax.OpSubtract: "-", hclsyntax.OpMultiply: "*",
+	hclsyntax.OpDivide: "/", hclsyntax.OpModulo: "%", hclsyntax.OpNegate: "neg",
+}
+
+func encTrav(b *strings.Builder, t hcl.Traversal) {
+	for _, s := range t {
+		switch st := s.(type) {
+		case hcl.TraverseRoot:
+			b.WriteByte(' ')
+			encStr(b, st.Name)
+		case hcl.TraverseAttr:
+			b.WriteString(" .")
+			encStr(b, st.Name)
+		case hcl.TraverseIndex:
+			b.WriteString(" [")
+			encVal(b, st.Key)
+			b.WriteByte(']')
+		case hcl.TraverseSplat:
+			b.WriteString(" *")
+		default:
+			fmt.Fprintf(b, " <%T>", s)
+		}
+	}
+}
+
+func encExpr(b *strings.Builder, e hclsyntax.Expression) {
+	if e == nil {
+		b.WriteString("-")
+		return
+	}
+	switch x := e.(type) {
+	case *hclsyntax.LiteralValueExpr:
+		b.WriteString("(lit ")
+		encVal(b, x.Val)
+		b.WriteByte(')')
+	case *hclsyntax.TemplateExpr:
+		b.WriteString("(tmpl")
+		for _, p := range x.Parts {
+			b.WriteByte(' ')
+			encExpr(b, p)
+		}
+		b.WriteByte(')')
+	case *hclsyntax.TemplateWrapExpr:
+		b.WriteString("(wrap ")
+		encExpr(b, x.Wrapped)
+		b.WriteByte(')')
+	case *hclsyntax.TemplateJoinExpr:
+		b.WriteString("(join ")
+		encExpr(b, x.Tuple)
+		b.WriteByte(')')
+	case *hclsyntax.ScopeTraversalExpr:
+		b.WriteString("(var")
+		encTrav(b, x.Traversal)
+		b.WriteByte(')')
+	case *hclsyntax.RelativeTraversalExpr:
+		b.WriteString("(rel ")
+		encExpr(b, x.Source)
+		encTrav(b, x.Traversal)
+		b.WriteByte(')')
+	case *hclsyntax.FunctionCallExpr:
+		b.WriteString("(call ")
+		encStr(b, x.Name)
+		for _, a := range x.Args {
+			b.WriteByte(' ')
+			encExpr(b, a)
+		}
+		if x.ExpandFinal {
+			b.WriteString(" ...")
+		}
+		b.WriteByte(')')
+	case *hclsyntax.ConditionalExpr:
+		b.WriteString("(cond ")
+		encExpr(b, x.Condition)
+		b.WriteByte(' ')
+		encExpr(b, x.TrueResult)
+		b.WriteByte(' ')
+		encExpr(b, x.FalseResult)
+		b.WriteByte(')')
+	case *hclsyntax.BinaryOpExpr:
+		b.WriteString("(" + opNames[x.Op] + " ")
+		encExpr(b, x.LHS)
+		b.WriteByte(' ')
+		encExpr(b, x.RHS)
+		b.WriteByte(')')
+	case *hclsyntax.UnaryOpExpr:
+		b.WriteString("(" + opNames[x.Op] + " ")
+		encExpr(b, x.Val)
+		b.WriteByte(')')
+	case *hclsyntax.TupleConsExpr:
+		b.WriteString("(tuple")
+		for _, it := range x.Exprs {
+			b.WriteByte(' ')
+			encExpr(b, it)
+		}
+		b.WriteByte(')')
+	case *hclsyntax.ObjectConsExpr:
+		b.WriteString("(object")
+		for _, it := range x.Items {
+			b.WriteString(" (")
+			encExpr(b, it.KeyExpr)
+			b.WriteByte(' ')
+			encExpr(b, it.ValueExpr)
+			b.WriteByte(')')
+		}
+		b.WriteByte(')')
+	case *hclsyntax.ObjectConsKeyExpr:
+		if x.ForceNonLiteral {
+			b.WriteString("(key! ")
+		} else {
+			b.WriteString("(key ")
+		}
+		encExpr(b, x.Wrapped)
+		b.WriteByte(')')
+	case *hclsyntax.ForExpr:
+		b.WriteString("(for ")
+		encStr(b, x.KeyVar)
+		b.WriteByte(' ')
+		encStr(b, x.ValVar)
+		b.WriteByte(' ')
+		encExpr(b, x.CollExpr)
+		b.WriteByte(' ')
+		encExpr(b, x.KeyExpr)
+		b.WriteByte(' ')
+		encExpr(b, x.ValExpr)
+		b.WriteByte(' ')
+		encExpr(b, x.CondExpr)
+		if x.Group {
+			b.WriteString(" ...")
+		}
+		b.WriteByte(')')
+	case *hclsyntax.IndexExpr:
+		b.WriteString("(index ")
+		encExpr(b, x.Collection)
+		b.WriteByte(' ')
+		encExpr(b, x.Key)
+		b.WriteByte(')')
+	case *hclsyntax.SplatExpr:
+		b.WriteString("(splat ")
+		encExpr(b, x.Source)
+		b.WriteByte(' ')
+		encExpr(b, x.Each)
+		b.WriteByte(')')
+	case *hclsyntax.AnonSymbolExpr:
+		b.WriteString("(anon)")
+	case *hclsyntax.ParenthesesExpr:
+		b.WriteString("(paren ")
+		encExpr(b, x.Expression)
+		b.WriteByte(')')
+	default:
+		fmt.Fprintf(b, "(<%T>)", e)
+	}
+}
+
+func encBody(b *strings.Builder, body *hclsyntax.Body) {
+	b.WriteString("(body")
+	names := []string{}
+	for k := range body.Attributes {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	for _, k := range names {
+		b.WriteString(" (attr ")
+		encStr(b, k)
+		b.WriteByte(' ')
+		encExpr(b, body.Attributes[k].Expr)
+		b.WriteByte(')')
+	}
+	for _, blk := range body.Blocks {
+		b.WriteString(" (block ")
+		encStr(b, blk.Type)
+		for _, l := range blk.Labels {
+			b.WriteByte(' ')
+			encStr(b, l)
+		}
+		b.WriteByte(' ')
+		encBody(b, blk.Body)
+		b.WriteByte(')')
+	}
+	b.WriteByte(')')
+}
+
+func lexField(src []byte) (out string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = "P"
+		}
+	}()
+	toks, _ := hclsyntax.LexConfig(src, "x.tf", hcl.InitialPos)
+	var b strings.Builder
+	for i, t := range toks {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(strconv.Itoa(int(t.Type)))
+		fmt.Fprintf(&b, "@%d-%d", t.Range.Start.Byte, t.Range.End.Byte)
+	}
+	return b.String()
+}
+
+func parseField(src []byte) (out string, f *hcl.File, ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			out, f, ok = "P", nil, false
+		}
+	}()
+	f, diags := hclsyntax.ParseConfig(src, "x.tf", hcl.InitialPos)
+	if diags.HasErrors() {
+		return "R", nil, false
+	}
+	var b strings.Builder
+	b.WriteByte('A')
+	encBody(&b, f.Body.(*hclsyntax.Body))
+	return b.String(), f, true
+}
+
+func evalField(f *hcl.File) (out string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = "P"
+		}
+	}()
+	attrs, diags := f.Body.JustAttributes()
+	if diags.HasErrors() {
+		return "E"
+	}
+	keys := []string{}
+	for k := range attrs {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	b.WriteByte('{')
+	for i, k := range keys {
+		v, dg := attrs[k].Expr.Value(nil)
+		if dg.HasErrors() {
+			return "E"
+		}
+		if _, err := ctyjson.Marshal(v, v.Type()); err != nil {
+			return "E"
+		}
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		encStr(&b, k)
+		b.WriteByte(':')
+		encVal(&b, v)
+	}
+	b.WriteByte('}')
+	return b.String()
+}
+
+func main() {
+	in := bufio.NewScanner(os.Stdin)
+	in.Buffer(make([]byte, 1<<20), 1<<30)
+	w := bufio.NewWriterSize(os.Stdout, 1<<20)
+	defer w.Flush()
+	for in.Scan() {
+		src, err := hex.DecodeString(strings.TrimSpace(in.Text()))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "bad hex line:", err)
+			os.Exit(2)
+		}
+		lex := lexField(src)
+		parse, f, ok := parseField(src)
+		ev := "E"
+		if parse == "P" {
+			ev = "P"
+		} else if ok {
+			ev = evalField(f)
+		}
+		w.WriteString(lex)
+		w.WriteByte('\t')
+		w.WriteString(parse)
+		w.WriteByte('\t')
+		w.WriteString(ev)
+		w.WriteByte('\n')
+	}
+}

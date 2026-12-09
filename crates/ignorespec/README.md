@@ -22,6 +22,10 @@ all of them.
 - Faster than the `ignore` crate (ripgrep, fd) on the Linux kernel's 398
   `.gitignore` files: 1.15x on single-list matching, 1.55x on whole-tree
   decisions (100,000 paths, same answers as git).
+- A glob layer, `ignorespec::glob`, with bash 5.3's pathname expansion as
+  its reference: braces, `**`, dotfiles, a trailing `/`, and bash's order.
+  It agrees with bash on 9,007 recorded cases, where the popular glob
+  libraries differ on 0.1% to 41% ([GLOB.md](GLOB.md)).
 
 ## Library
 
@@ -63,7 +67,10 @@ ignorespec [-C DIR] [--plain] [--before-2.52] [--[no-]ignore-case] <command>
   check [-v] [-n] [-z] [--stdin] [--no-index] PATH...
                               byte-identical to git check-ignore
   ls [-i] [-z] [--directory]  git ls-files -o [-i] --exclude-standard
+  glob [--dotglob] [--nocaseglob] [--no-globstar] [-z] [--exclude-standard | --ignored] WORD...
+                              what bash prints for each WORD
   conform FILE...             run conformance case files
+  conform-glob FILE...        run glob conformance case files
 ```
 
 `why` is the command git does not have:
@@ -83,6 +90,36 @@ It also says when a path is tracked (ignore rules do not apply), when a
 rule sits in a `.gitignore` git never reads, and which rules a match
 overrides. `--json` gives the same as one object per path.
 
+## Glob
+
+`ignorespec::glob` answers what bash prints for
+`for f in WORD; do printf '%s\n' "$f"; done` with `globstar` and
+`nullglob`, in the C locale. It is a port of bash 5.3's `glob.c`,
+`sm_loop.c` and `braces.c`.
+
+```rust
+use ignorespec::glob::{expand, Glob, MemTree, Options};
+
+let tree = MemTree::new([(&b"src/a.c"[..], false), (b"src/.hidden.c", false), (b"docs", true)]);
+let opts = Options::default();
+assert_eq!(expand(b"**/*.{c,h}", opts, &tree), [b"src/a.c".to_vec()]);
+assert!(Glob::new(b"src/**/*.c", opts).matches(b"src/a.c", false));
+```
+
+```
+$ ignorespec glob --exclude-standard '**/*.rs'
+```
+
+This prints bash's answer without the files git ignores. `--ignored`
+keeps only those. `spec/glob/` holds 9,007 cases with bash 5.3's answers.
+The same random trees given to 13 glob libraries (picomatch, micromatch,
+minimatch, fast-glob, tinyglobby, glob, Node's `fs.globSync`, Python's
+`glob` and `pathlib`, wcmatch, doublestar, Go's `filepath.Glob`, and the
+Rust `glob` and `globset` crates) differ from bash on 0.1% to 41% of
+3,996 patterns. For example, picomatch and micromatch read `[!a]` as "`!`
+or `a`" unless `posix: true` is set. [GLOB.md](GLOB.md) has the rules and
+the API, and FINDINGS.md part 2 has 15 reproducers.
+
 ## The specification and the suite
 
 [SPEC.md](SPEC.md) states the rules in prose, with 32 examples whose
@@ -97,11 +134,12 @@ format is described at the top of `SPEC.md`.
 ## Gate
 
 ```sh
-make verify          # hygiene, wasm32 build, unit + conformance + on-disk CLI tests (~5 s warm)
-make verify-full     # builds git 2.56.1 and 2.43.0 and the other implementations, then:
-                     # every recorded answer re-asked from git, 20,000 fresh random cases,
-                     # 1,500 fresh repositories through the CLI vs git, FINDINGS reproducers,
-                     # kernel benchmark
+make verify          # hygiene, wasm32 build, unit + conformance + on-disk CLI tests (~9 s warm),
+                     # including the 9,007 glob cases and 946 of them on disk
+make verify-full     # builds git 2.56.1 and 2.43.0, bash 5.3 and the other implementations, then:
+                     # every recorded answer re-asked from git and bash, 20,000 fresh random
+                     # gitignore cases and 6,000 glob cases, 1,500 fresh repositories and 1,000
+                     # glob trees through the CLI, FINDINGS reproducers, kernel benchmark
 ```
 
 The oracles are installed by `research/ignorespec/build-oracles.sh` into

@@ -1,0 +1,15 @@
+ND	"a%20b"	decodeURIComponent="a b"
+ND	"a+b"	decodeURIComponent="a+b"
+ND	"%2"	decodeURIComponent=ERR(URIError)
+ND	"%"	decodeURIComponent=ERR(URIError)
+ND	"%gg"	decodeURIComponent=ERR(URIError)
+ND	"%2G"	decodeURIComponent=ERR(URIError)
+ND	"%E2%82%AC"	decodeURIComponent="€"
+ND	"%ff"	decodeURIComponent=ERR(URIError)
+ND	"%C0%80"	decodeURIComponent=ERR(URIError)
+ND	"100%"	decodeURIComponent=ERR(URIError)
+ND	"%%20"	decodeURIComponent=ERR(URIError)
+ND	"a%2fb"	decodeURIComponent="a/b"
+ND	"%2e%2e%2f"	decodeURIComponent="../"
+ND	"abc"	decodeURIComponent="abc"
+ND	"%41"	decodeURIComponent="A"

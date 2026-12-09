@@ -1,0 +1,21 @@
+[package]
+name = "ipcanon"
+version = "0.1.0"
+description = "Zero-dependency strict IPv4/IPv6 parser and RFC 5952 canonical-text generator (dedup, logging, allow-list normalization); matches CPython ipaddress / Go net/netip, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["ipv6", "rfc5952", "canonical", "ipaddress", "no_std"]
+categories = ["network-programming", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "ipcanon"
+required-features = ["std"]

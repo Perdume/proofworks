@@ -1,0 +1,330 @@
+# 2026-12-09T03:28:00Z git version 2.43.0, go1.24.7, Python 3.13.18
+
+## Corpus: every file of gitconfig's differential corpus
+135844 documents -> /tmp/gitconfig-readers/out/docs.bin
+135844 distinct config files from gitconfig's corpus (git reads 80710); 3.5s
+=== libgit2 1.9.7: agrees with git on 111824 of 135844
+    lint-silent divergences: 0
+--- A: \v or \f taken as whitespace: 210
+--- B: variable before the first section: 527
+--- C: CR not followed by LF: 7209
+--- D: continuation onto an empty or comment line: 2926
+--- E: leading blanks kept after a continuation that starts the value: 376
+--- F: variable name not starting with a letter: 814
+--- G: unterminated quote: 8155
+--- H: escaped backslash before a quote, then a comment or quote: 85
+--- J: comment right after a valueless name: 1005
+--- reads a file git rejects: 2713
+=== gix-config 0.63.0: agrees with git on 126595 of 135844
+    lint-silent divergences: 0
+--- A: \v or \f taken as whitespace: 23
+--- B: variable before the first section: 6078
+--- C: CR not followed by LF: 3148
+=== dulwich 1.2.22: agrees with git on 112564 of 135844
+    lint-silent divergences: 0
+--- A: \v or \f taken as whitespace: 188
+--- B: variable before the first section: 6078
+--- C: CR not followed by LF: 5506
+--- D: continuation onto an empty or comment line: 998
+--- E: leading blanks kept after a continuation that starts the value: 69
+--- F: variable name not starting with a letter: 585
+--- G: unterminated quote: 452
+--- H: escaped backslash before a quote, then a comment or quote: 23
+--- J: comment right after a valueless name: 2
+--- different keys: 1650
+--- different values: 1082
+--- reads a file git rejects: 4780
+--- rejects a file git reads: 1867
+=== GitPython 3.2.1: agrees with git on 71535 of 135844
+    lint-silent divergences: 0
+--- A: \v or \f taken as whitespace: 439
+--- B: variable before the first section: 6078
+--- C: CR not followed by LF: 14192
+--- D: continuation onto an empty or comment line: 3445
+--- F: variable name not starting with a letter: 5031
+--- G: unterminated quote: 11934
+--- H: escaped backslash before a quote, then a comment or quote: 324
+--- J: comment right after a valueless name: 9
+--- different keys: 3605
+--- different values: 8746
+--- reads a file git rejects: 10487
+--- rejects a file git reads: 19
+=== go-git v5.19.4: agrees with git on 97382 of 135844
+    lint-silent divergences: 0
+--- A: \v or \f taken as whitespace: 67
+--- B: variable before the first section: 6078
+--- C: CR not followed by LF: 6214
+--- D: continuation onto an empty or comment line: 2825
+--- E: leading blanks kept after a continuation that starts the value: 57
+--- G: unterminated quote: 72
+--- H: escaped backslash before a quote, then a comment or quote: 47
+--- J: comment right after a valueless name: 754
+--- different values: 2237
+--- reads a file git rejects: 111
+--- rejects a file git reads: 11468
+--- valueless vs empty: 8532
+tests/data/readers-divergent.txt: reproduced byte for byte
+
+## Portable writer: write_portable on every corpus file git reads, then the five libraries
+80710 files git reads: 66801 written portably (30462 distinct outputs, digest 895da3e093a45e83), 0 read back differently by git, 7654 with findings other than QuotedOrEscaped; unportable: {"CarriageReturn": 2772, "NoSection": 6099, "NotUtf8": 22, "SectionName": 206, "Subsection": 4810, "lint ControlWhitespace": 86, "lint IgnoredUrlSection": 12614, "lint LoneCarriageReturn": 10, "lint SectionScanner": 2178}
+=== libgit2 1.9.7: agrees with git on 30462 of 30462
+=== gix-config 0.63.0: agrees with git on 30462 of 30462
+=== dulwich 1.2.22: agrees with git on 30462 of 30462
+=== GitPython 3.2.1: agrees with git on 30462 of 30462
+=== go-git v5.19.4: agrees with git on 30462 of 30462
+tests/data/readers-portable.txt: reproduced byte for byte
+
+## Scenarios (scenarios/): the git 2.43 binary first, then each library against git; "git:" is the 2.45+ reading (2.43 turns unquoted tabs into spaces; a library matching either counts as same)
+01-blank-line-after-trailing-backslash.gitconfig: alias.lg=log --graph --oneline |user.name=Ada|user.email=ada@example.com|
+02-comment-line-after-continuation.gitconfig: alias.st=status |alias.co=checkout|
+03-value-starts-on-continuation-line.gitconfig: core.sshcommand=ssh -i ~/.ssh/work_key|
+04-continued-value.gitconfig: alias.lg=log --graph   --oneline|
+05-backslash-before-closing-quote-then-comment.gitconfig: safe.directory=C:\work\|
+06-utf8-bom.gitconfig: user.name=Ada|
+07-legacy-subsection.gitconfig: remote.origin.url=https://example.com/r.git|
+08-valueless-boolean.gitconfig: core.bare|
+09-escaped-quotes-in-alias.gitconfig: alias.say=!f() { echo "$1"; }; f|
+10-tab-escape.gitconfig: pretty.cols=%h	%s|
+11-inline-comment.gitconfig: core.editor=vim|
+12-quoted-semicolon.gitconfig: alias.both=!echo a; echo b|
+13-unquoted-semicolon.gitconfig: alias.both=!echo a|
+14-multivalue.gitconfig: remote.origin.fetch=+refs/heads/*:refs/remotes/origin/*|remote.origin.fetch=+refs/tags/*:refs/tags/*|
+15-tab-before-subsection.gitconfig: remote.origin.url=https://example.com/r.git|
+16-crlf-with-blank-line.gitconfig: user.name=Ada|core.autocrlf=true|
+17-variable-on-header-line.gitconfig: user.name=Ada|
+18-empty-value.gitconfig: user.email=|
+19-trailing-blanks.gitconfig: user.name=Ada  |user.email=ada@example.com|
+20-tab-in-value.gitconfig: core.pager=less -R|
+21-trailing-backslash-at-eof.gitconfig: alias.lg=log --graph |
+22-fully-quoted-value.gitconfig: remote.origin.url=https://example.com/r.git|
+23-continuation-inside-quotes.gitconfig: alias.p=!git push 		origin HEAD|
+24-escape-outside-quotes.gitconfig: alias.cols=log --format=%h	%s|
+25-quotes-mid-value.gitconfig: alias.todo=grep -n TODO|
+26-semicolon-comment.gitconfig: remote.origin.url=https://example.com/r.git|
+27-comment-ending-in-backslash.gitconfig: core.editor=vim|core.pager=less|
+28-comment-line-ending-in-backslash.gitconfig: core.pager=less|
+
+### 01-blank-line-after-trailing-backslash.gitconfig
+    file: [alias]\n\tlg = log --graph --oneline \\\n\n[user]\n\tname = Ada\n\temail = ada@example.com\n
+    git:  alias.lg="log --graph --oneline " | user.name="Ada" | user.email="ada@example.com"
+    libgit2 1.9.7: DIFFERENT: alias.lg="log --graph --oneline [user]" | alias.name="Ada" | alias.email="ada@example.com"
+    gix-config 0.63.0: same
+    dulwich 1.2.22: DIFFERENT: alias.lg="log --graph --oneline" | user.name="Ada" | user.email="ada@example.com"
+    GitPython 3.2.1: DIFFERENT: alias.lg="log --graph --oneline" | user.name="Ada" | user.email="ada@example.com"
+    go-git v5.19.4: DIFFERENT: alias.lg="log --graph --oneline \n" | user.name="Ada" | user.email="ada@example.com"
+### 02-comment-line-after-continuation.gitconfig
+    file: [alias]\n\tst = status \\\n\t# short form\n\tco = checkout\n
+    git:  alias.st="status " | alias.co="checkout"
+    libgit2 1.9.7: DIFFERENT: alias.st="status \tco = checkout"
+    gix-config 0.63.0: same
+    dulwich 1.2.22: DIFFERENT: alias.st="status" | alias.co="checkout"
+    GitPython 3.2.1: DIFFERENT: alias.st="status" | alias.co="checkout"
+    go-git v5.19.4: DIFFERENT: alias.st="status \n" | alias.co="checkout"
+### 03-value-starts-on-continuation-line.gitconfig
+    file: [core]\n\tsshCommand = \\\n\t\tssh -i ~/.ssh/work_key\n
+    git:  core.sshcommand="ssh -i ~/.ssh/work_key"
+    libgit2 1.9.7: DIFFERENT: core.sshcommand="\t\tssh -i ~/.ssh/work_key"
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: DIFFERENT: core.sshcommand="\n\t\tssh -i ~/.ssh/work_key"
+### 04-continued-value.gitconfig
+    file: [alias]\n\tlg = log --graph \\\n\t\t--oneline\n
+    git:  alias.lg="log --graph \t\t--oneline"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: DIFFERENT: alias.lg="log --graph --oneline"
+    GitPython 3.2.1: same
+    go-git v5.19.4: DIFFERENT: alias.lg="log --graph \n\t\t--oneline"
+### 05-backslash-before-closing-quote-then-comment.gitconfig
+    file: [safe]\n\tdirectory = "C:\\\\work\\\\" # trusted\n
+    git:  safe.directory="C:\\work\\"
+    libgit2 1.9.7: DIFFERENT: safe.directory="C:\\work\\ # trusted"
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 06-utf8-bom.gitconfig
+    file: \xef\xbb\xbf[user]\n\tname = Ada\n
+    git:  user.name="Ada"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: DIFFERENT: ERROR 1:1: illegal character U+FEFF
+### 07-legacy-subsection.gitconfig
+    file: [remote.origin]\n\turl = https://example.com/r.git\n
+    git:  remote.origin.url="https://example.com/r.git"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: DIFFERENT: ERROR 1:8: illegal character U+002E '.'
+### 08-valueless-boolean.gitconfig
+    file: [core]\n\tbare\n
+    git:  core.bare(no value)
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: DIFFERENT: core.bare=""
+### 09-escaped-quotes-in-alias.gitconfig
+    file: [alias]\n\tsay = "!f() { echo \\"$1\\"; }; f"\n
+    git:  alias.say="!f() { echo "$1"; }; f"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 10-tab-escape.gitconfig
+    file: [pretty]\n\tcols = "%h\\t%s"\n
+    git:  pretty.cols="%h\t%s"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 11-inline-comment.gitconfig
+    file: [core]\n\teditor = vim # my editor\n
+    git:  core.editor="vim"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 12-quoted-semicolon.gitconfig
+    file: [alias]\n\tboth = "!echo a; echo b"\n
+    git:  alias.both="!echo a; echo b"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 13-unquoted-semicolon.gitconfig
+    file: [alias]\n\tboth = !echo a; echo b\n
+    git:  alias.both="!echo a"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 14-multivalue.gitconfig
+    file: [remote "origin"]\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n\tfetch = +refs/tags/*:refs/tags/*\n
+    git:  remote.origin.fetch="+refs/heads/*:refs/remotes/origin/*" | remote.origin.fetch="+refs/tags/*:refs/tags/*"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 15-tab-before-subsection.gitconfig
+    file: [remote\t"origin"]\n\turl = https://example.com/r.git\n
+    git:  remote.origin.url="https://example.com/r.git"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: DIFFERENT: ERROR ValueError: invalid section name b'remote\t"origin"'
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 16-crlf-with-blank-line.gitconfig
+    file: [user]\r\n\tname = Ada\r\n\r\n[core]\r\n\tautocrlf = true\r\n
+    git:  user.name="Ada" | core.autocrlf="true"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 17-variable-on-header-line.gitconfig
+    file: [user] name = Ada\n
+    git:  user.name="Ada"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: DIFFERENT: 
+    go-git v5.19.4: DIFFERENT: ERROR 1:8: expected EOL, EOF, or comment
+### 18-empty-value.gitconfig
+    file: [user]\n\temail =\n
+    git:  user.email=""
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 19-trailing-blanks.gitconfig
+    file: [user]\n\tname = "Ada  "\n\temail = ada@example.com   \n
+    git:  user.name="Ada  " | user.email="ada@example.com"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 20-tab-in-value.gitconfig
+    file: [core]\n\tpager = less\t-R\n
+    git:  core.pager="less\t-R"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 21-trailing-backslash-at-eof.gitconfig
+    file: [alias]\n\tlg = log --graph \\\n
+    git:  alias.lg="log --graph "
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: DIFFERENT: 
+    GitPython 3.2.1: same
+    go-git v5.19.4: DIFFERENT: alias.lg="log --graph \n"
+### 22-fully-quoted-value.gitconfig
+    file: [remote "origin"]\n\turl = "https://example.com/r.git"\n
+    git:  remote.origin.url="https://example.com/r.git"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 23-continuation-inside-quotes.gitconfig
+    file: [alias]\n\tp = "!git push \\\n\t\torigin HEAD"\n
+    git:  alias.p="!git push \t\torigin HEAD"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: DIFFERENT: alias.p="!git push origin HEAD"
+    GitPython 3.2.1: same
+    go-git v5.19.4: DIFFERENT: alias.p="!git push \n\t\torigin HEAD"
+### 24-escape-outside-quotes.gitconfig
+    file: [alias]\n\tcols = log --format=%h\\t%s\n
+    git:  alias.cols="log --format=%h\t%s"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: DIFFERENT: alias.cols="log --format=%h\\t%s"
+    go-git v5.19.4: same
+### 25-quotes-mid-value.gitconfig
+    file: [alias]\n\ttodo = grep -n "TODO"\n
+    git:  alias.todo="grep -n TODO"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: DIFFERENT: alias.todo="grep -n "TODO""
+    go-git v5.19.4: same
+### 26-semicolon-comment.gitconfig
+    file: [remote "origin"]\n\turl = https://example.com/r.git ; mirror\n
+    git:  remote.origin.url="https://example.com/r.git"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 27-comment-ending-in-backslash.gitconfig
+    file: [core]\n\teditor = vim ; was C:\\tools\\\n\tpager = less\n
+    git:  core.editor="vim" | core.pager="less"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: DIFFERENT: core.editor="vim"
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 28-comment-line-ending-in-backslash.gitconfig
+    file: [core]\n\t# old: C:\\tools\\\n\tpager = less\n
+    git:  core.pager="less"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
