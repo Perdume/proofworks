@@ -18,6 +18,7 @@ M03-r7990.tar	M03	witness	g+7+8+i | p+o+r
 M04-x7377.tar	M04	witness	g+p+o+7+8+i | r
 M05-longname-with-linkname.tar	M05	witness	g+p+o+r+8+i | 7
 M05-r794.tar	M05	witness	g+8+i | p+o+r | 7
+M06-link-field-empty-pax-linkpath.tar	M06	witness	g+p+o+r+8+i | 7
 M06-r15525.tar	M06	witness	p+o+r | g+i | 7+8
 M07-r3120.tar	M07	witness	g+p+o+r+7+8 ; error: i
 M08-r56.tar	M08	witness	p+o+r+7+8 ; error: g+i

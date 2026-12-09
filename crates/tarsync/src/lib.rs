@@ -24,7 +24,7 @@
 //! identically (kind, path, link target, size, permission bits, content
 //! hash, uid, gid, device numbers; not mtime) by all six pinned reader
 //! builds, without errors. The crate's `make verify` checks this exhaustively
-//! over a finite space of 181,510 archives against executable models of the
+//! over a finite space of 181,670 archives against executable models of the
 //! six readers (which must reproduce 185,610 recorded verdicts of the real
 //! readers), and replays a recorded differential run of the real readers
 //! over generated archives; `make verify-full` re-runs the real readers.

@@ -205,7 +205,11 @@ rules! {
     /// GNU `K`), or a GNU `L`/`K` header has a link name field. node-tar 7
     /// rejects the header and resynchronizes.
     LinkOnNonLink = "M05", "link-on-non-link";
-    /// A hard or symbolic link has an empty target.
+    /// A hard or symbolic link has an empty target, or an empty link name
+    /// field with the target given only by a pax `linkpath` or GNU `K`
+    /// header. node-tar 7 validates links on the header field alone, drops
+    /// such a member and applies its pending long name and target to the
+    /// member after it.
     EmptyLinkTarget = "M06", "empty-link-target";
     /// An absolute member path or hard link target. GNU tar strips the
     /// leading `/` and extracts somewhere else than the listing says;

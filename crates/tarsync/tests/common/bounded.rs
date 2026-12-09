@@ -27,6 +27,7 @@
 //! | `pax-types` | the `pax-keys` menu (40 x 32) on hard links, devices, FIFOs and `\0` files (5) |
 //! | `names` | 32 unusual names (blanks, controls, ` -> `, quotes, BOM, NFD, emoji, overlong and surrogate UTF-8, U+2028) x type (3) x header / pax / `L` |
 //! | `meta-magic` | extension kind (4) x its magic (POSIX, GNU) x the member's magic (4) x member type (4) |
+//! | `link-sources` | hard or symbolic link x header link field (empty, same, other, 100 bytes) x target from nothing, pax `linkpath` or `K` (5) x a member after it x magic (2) |
 //! | `chains4` | every chain of exactly four headers over `x` `g` `L` `K` and empty `x` (5^4) x member (5) x tail (2) |
 //!
 //! Every archive is checked by `tests/bounded.rs`: if tarsync accepts it,
@@ -1392,6 +1393,38 @@ fn meta_magic(i: u64) -> Vec<u8> {
     out
 }
 
+// --------------------------------------------------------------- link-sources
+
+/// Link targets from the header field, a pax `linkpath` or a GNU `K`,
+/// with the header field empty, equal or different.
+fn link_sources(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let t = b"12"[m.take(2)];
+    let field: &[u8] = [&b""[..], b"pre", b"other", &[b'l'; 100]][m.take(4)];
+    let source = m.take(5);
+    let next = m.take(2) == 1;
+    let mg = [POSIX, GNU][m.take(2)];
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    file(&mut out, b"other", b"othr");
+    match source {
+        1 => meta(&mut out, b'x', &pax_record(b"linkpath", b"pre"), POSIX),
+        2 => meta(&mut out, b'x', &pax_record(b"linkpath", b"other"), POSIX),
+        3 => meta(&mut out, b'K', b"pre\0", GNU),
+        4 => meta(&mut out, b'K', b"other\0", GNU),
+        _ => {}
+    }
+    let mut h = Hb::new(b"m", t, 0, mg);
+    h.b[157..257].fill(0);
+    h.b[157..157 + field.len()].copy_from_slice(field);
+    member(&mut out, &h, b"");
+    if next {
+        file(&mut out, b"post", b"post");
+    }
+    end(&mut out);
+    out
+}
+
 // --------------------------------------------------------------- the union
 
 pub struct Space {
@@ -1400,7 +1433,7 @@ pub struct Space {
     pub make: fn(u64) -> Vec<u8>,
 }
 
-pub const SPACES: [Space; 21] = [
+pub const SPACES: [Space; 22] = [
     Space { name: "types", count: 256 * 8 * 3 * 2 * 2, make: types },
     Space { name: "numeric", count: 7 * NUM_ENCODINGS as u64 * 16 * 4 * 3, make: numeric },
     Space { name: "checksum", count: 12 * 2 * 4, make: checksum },
@@ -1422,6 +1455,7 @@ pub const SPACES: [Space; 21] = [
     Space { name: "names", count: 32 * 3 * 3, make: names },
     Space { name: "chains4", count: 5 * 5 * 5 * 5 * 5 * 2, make: chains4 },
     Space { name: "meta-magic", count: 4 * 2 * 4 * 4, make: meta_magic },
+    Space { name: "link-sources", count: 2 * 4 * 5 * 2 * 2, make: link_sources },
 ];
 
 /// |B|
