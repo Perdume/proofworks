@@ -8,6 +8,38 @@
 - 크레이트마다 CLI 하나와 `README.md`, `Makefile`(`verify` / `verify-full` 게이트).
 - 아직 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md), 발굴 라운드별 기록은 [PROGRESS.md](PROGRESS.md).
 
+## proofkit: 한 바이너리로 쓰기
+
+[proofkit](crates/proofkit)은 아래 엔진들을 하나의 명령줄 도구로 묶은 제품이다. 값 하나를 넣으면
+어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 준다.
+
+```console
+$ proofkit check url 'http://127.0.0.1:80\@example.com/'
+DIVERGENT  url  http://127.0.0.1:80\@example.com/
+Parsers do not agree on where this URL points.
+
+  who reads what
+    WHATWG (browsers, fetch, Node)   127.0.0.1 port 80
+    Go net/url                       rejects (net/url: invalid userinfo)
+    Python urllib.parse              example.com port 80 (userinfo)
+    Python urllib3                   127.0.0.1 port 80
+    Python requests connects to      127.0.0.1 port 80
+  ...
+```
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks proofkit
+proofkit --help
+```
+
+- `check`: URL, base64, hex, 정수, 실수, percent, JSON, 쿼리 문자열, 컨테이너 이미지, 버전 문자열을 실제 파서들이 어떻게 읽는지 비교
+- `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
+- `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
+- `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
+
+proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다
+(`scripts/hygiene.sh`의 번들 규칙이 확인한다).
+
 ## 설치
 
 crates.io에는 아직 올리지 않았다. Git에서 바로 설치한다.
@@ -126,7 +158,7 @@ make list             # 게이트에 참여하는 크레이트 목록
 ## 저장소 구조
 
 - `Cargo.toml`: 루트 Cargo 워크스페이스(`members = ["crates/*"]`, 새 크레이트는 폴더만 만들면 합류)
-- `Makefile`: 루트 게이트. `make verify`는 각 `crates/<이름>/Makefile`의 `verify`를 이름 순으로 실행하고, 그 전에 `scripts/hygiene.sh`로 외부 의존성 0을 확인한다.
+- `Makefile`: 루트 게이트. `make verify`는 각 `crates/<이름>/Makefile`의 `verify`를 이름 순으로 실행하고, 그 전에 `scripts/hygiene.sh`로 외부 의존성 0을 확인한다. `Cargo.toml`에 `[package.metadata.proofworks] bundle = true`를 둔 번들 크레이트(proofkit)만 워크스페이스 안의 크레이트에 의존할 수 있다.
 - `crates/<이름>/`: 크레이트별 라이브러리·바이너리. no_std, `forbid(unsafe_code)`, wasm32 빌드 같은 규칙은 각 크레이트의 `verify`가 검사한다.
 - `research/<이름>/`, `research/round<N>/`: 프로브, 탐색기, 퍼저, 오라클 생성 스크립트
 - `CANDIDATES*.md`: 발굴 라운드별 후보 보고서, `PROGRESS.md`: 종합 현황, `GAPS.md`: 남은 빈틈

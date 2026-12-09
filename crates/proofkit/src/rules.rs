@@ -1,0 +1,421 @@
+//! What each finding means: one entry per rule, shown by `proofkit explain`.
+//!
+//! Rule ids are `<kind>/<name>`. The name is derived from the engine's own
+//! name for the hazard, so an engine that grows a new hazard still produces a
+//! usable id; a rule without an entry here falls back to a generic description
+//! instead of failing.
+
+use crate::report::Severity;
+
+/// The documentation of one rule.
+#[derive(Clone, Copy, Debug)]
+pub struct Rule {
+    /// `<kind>/<name>`.
+    pub id: &'static str,
+    /// Default severity of a finding with this rule.
+    pub severity: Severity,
+    /// One line: what was found.
+    pub title: &'static str,
+    /// Who reads it how, and why that matters.
+    pub detail: &'static str,
+}
+
+use Severity::{High, Low, Medium};
+
+/// Every documented rule.
+pub const RULES: &[Rule] = &[
+    // ---- url ---------------------------------------------------------------
+    Rule {
+        id: "url/host-mismatch",
+        severity: High,
+        title: "Parsers extract different hosts from the same URL",
+        detail: "A service that validates a URL with one parser and fetches it with another ends up checking one host and connecting to a different one. This is the mechanism behind many SSRF and open-redirect bypasses: the allow-list check passes, the request goes elsewhere. Validate and fetch with the same parser, or accept only URLs that every parser reads the same way.",
+    },
+    Rule {
+        id: "url/port-mismatch",
+        severity: High,
+        title: "Parsers agree on the host but not on the port",
+        detail: "A port allow-list or deny-list checked with one parser does not hold for a client that uses another: the filter sees one port, the connection is made to a different one.",
+    },
+    Rule {
+        id: "url/backend-rejects",
+        severity: Medium,
+        title: "A server-side parser rejects a URL that browsers accept",
+        detail: "Code that treats a parse error as \"not a URL, nothing to check\" fails open: the filter skips the value, while a browser or fetch() still follows it. Treat a parse failure as a rejection.",
+    },
+    Rule {
+        id: "url/whatwg-rejects",
+        severity: Medium,
+        title: "Browsers reject a URL that a server-side parser accepts",
+        detail: "The server can be made to request a URL that no browser would follow, and a link validated on the server may not work in the client. The two sides do not share a definition of a valid URL here.",
+    },
+    Rule {
+        id: "url/outside-proven-subset",
+        severity: Low,
+        title: "Outside the subset proven to be read identically",
+        detail: "The parsers modelled here agree on this URL. It is still outside the strict subset (printable ASCII, no userinfo, no backslash, a canonical host and port) on which agreement is checked exhaustively, so a filter that must not be bypassed should reject it or re-serialize it first.",
+    },
+    // ---- base64 ------------------------------------------------------------
+    Rule {
+        id: "base64/differential",
+        severity: High,
+        title: "Decoders accept the string and return different bytes",
+        detail: "Two components that both decode this string successfully hold different data afterwards. A signature, token or checksum verified by one decoder does not cover what the other one uses.",
+    },
+    Rule {
+        id: "base64/non-canonical",
+        severity: Medium,
+        title: "More than one spelling decodes to these bytes",
+        detail: "Lenient decoders accept this spelling and strict decoders reject it. Because the same bytes have several accepted spellings, comparing or deduplicating the encoded text (token revocation lists, cache keys, signatures over the text) can be bypassed by respelling it. RFC 4648 section 3.5 defines the single canonical spelling.",
+    },
+    Rule {
+        id: "base64/other-alphabet",
+        severity: Low,
+        title: "Canonical in one alphabet, read differently by decoders for the other",
+        detail: "The text is the canonical spelling in its own dialect (for example unpadded URL-safe base64, as in a JWT). A lenient decoder for the other alphabet does not fail on it: Python's base64.b64decode drops '-' and '_' and decodes what is left, so it returns different bytes without an error. Decode it with a decoder for the dialect it was written in; nothing about the text needs to change.",
+    },
+    Rule {
+        id: "base64/whitespace",
+        severity: Low,
+        title: "Whitespace inside the base64 text",
+        detail: "Python, Ruby, PHP, Perl and Java's MIME decoder skip whitespace; Go skips only CR and LF; strict decoders reject it.",
+    },
+    Rule {
+        id: "base64/stray-byte",
+        severity: Low,
+        title: "A byte that is not a base64 symbol",
+        detail: "Lenient decoders (Python's default, PHP's default, Perl, Ruby's decode64) silently drop bytes outside the alphabet; Node stops or skips depending on the byte; strict decoders reject the string.",
+    },
+    Rule {
+        id: "base64/mixed-alphabet",
+        severity: Low,
+        title: "Symbols of both the standard and the URL-safe alphabet",
+        detail: "'+' '/' belong to standard base64 and '-' '_' to the URL-safe alphabet. Node accepts both in one string; most decoders treat the other alphabet's symbols as stray bytes and drop or reject them, so the decoded bytes differ.",
+    },
+    Rule {
+        id: "base64/leading-padding",
+        severity: Low,
+        title: "'=' at the very start",
+        detail: "Decoders stop at the padding, skip it, or reject the string.",
+    },
+    Rule {
+        id: "base64/padding-in-middle",
+        severity: Low,
+        title: "'=' followed by more data",
+        detail: "Some decoders stop at the first padding and return what came before it, some skip the padding and keep decoding, and strict decoders reject the string.",
+    },
+    Rule {
+        id: "base64/excess-padding",
+        severity: Low,
+        title: "More '=' than the last group needs",
+        detail: "Lenient decoders ignore the extra padding; strict decoders reject it.",
+    },
+    Rule {
+        id: "base64/unpadded",
+        severity: Low,
+        title: "The last group has no '=' padding",
+        detail: "Correct for unpadded codecs (JWT segments use unpadded base64url). Padded decoders such as Python's b64decode and Go's StdEncoding reject it; Node and PHP accept it.",
+    },
+    Rule {
+        id: "base64/impossible-length",
+        severity: Low,
+        title: "One symbol more than a multiple of four",
+        detail: "A single leftover symbol carries six bits, less than one byte. Decoders drop it or reject the string.",
+    },
+    Rule {
+        id: "base64/non-zero-unused-bits",
+        severity: Low,
+        title: "The last symbol has unused bits set",
+        detail: "The final symbol of a partial group carries bits that belong to no byte. Lenient decoders ignore them, so several different final symbols decode to the same bytes; Go's Strict() mode and other canonical decoders reject the string.",
+    },
+    // ---- hex ---------------------------------------------------------------
+    Rule {
+        id: "hex/whitespace",
+        severity: High,
+        title: "Whitespace inside hex text",
+        detail: "Python's bytes.fromhex skips it, Go's hex.DecodeString rejects the string, and Node's Buffer.from(s, 'hex') stops at it and returns the bytes before it.",
+    },
+    Rule {
+        id: "hex/invalid-char",
+        severity: High,
+        title: "A character that is not a hex digit",
+        detail: "Go and Python reject the string; Node stops at the character and silently returns the bytes decoded so far.",
+    },
+    Rule {
+        id: "hex/odd-length",
+        severity: High,
+        title: "An odd number of hex digits",
+        detail: "Go and Python reject the string; Node drops the last digit and returns the rest.",
+    },
+    // ---- int ---------------------------------------------------------------
+    Rule {
+        id: "int/empty",
+        severity: Medium,
+        title: "Empty or whitespace-only text",
+        detail: "JavaScript's Number(\"\") is 0; Go, Python and C reject it. A missing value becomes a valid zero in one layer only.",
+    },
+    Rule {
+        id: "int/whitespace",
+        severity: Medium,
+        title: "Whitespace around the digits",
+        detail: "Python's int(), JavaScript and C strtol strip it and accept the number; Go's strconv.Atoi rejects it.",
+    },
+    Rule {
+        id: "int/leading-zero-octal",
+        severity: High,
+        title: "A leading zero before other digits",
+        detail: "C's strtol with base 0 and other base-detecting parsers read \"010\" as octal 8; Go's Atoi and Python's int() read decimal 10. The same text is two different numbers.",
+    },
+    Rule {
+        id: "int/radix-prefix",
+        severity: High,
+        title: "A 0x, 0o or 0b prefix",
+        detail: "The value depends on whether the parser detects the base: JavaScript's Number and base-0 parsers read the prefix, decimal-only parsers reject the text or stop at the letter and read 0.",
+    },
+    Rule {
+        id: "int/trailing-garbage",
+        severity: High,
+        title: "Digits followed by other characters",
+        detail: "C's strtol and JavaScript's parseInt read the leading digits and ignore the rest (\"10abc\" is 10); Go and Python reject the text.",
+    },
+    Rule {
+        id: "int/non-ascii-digit",
+        severity: Medium,
+        title: "A digit outside ASCII",
+        detail: "Python's int() accepts Unicode decimal digits such as Arabic-Indic or fullwidth digits; Go, JavaScript and C reject them.",
+    },
+    Rule {
+        id: "int/overflow",
+        severity: High,
+        title: "A magnitude beyond 64-bit integers",
+        detail: "Python keeps the exact value, Go returns a range error, JavaScript rounds to a floating-point number, and C's strtol saturates at the limit. Limits checked in one layer do not hold in the next.",
+    },
+    Rule {
+        id: "int/underscore",
+        severity: High,
+        title: "An underscore between digits",
+        detail: "Python's int() and Go's base-0 parsing accept \"1_000\" as 1000; JavaScript's parseInt and C's strtol stop at the underscore and read 1.",
+    },
+    // ---- float -------------------------------------------------------------
+    Rule {
+        id: "float/empty",
+        severity: Medium,
+        title: "Empty or whitespace-only text",
+        detail: "JavaScript's Number(\"\") is 0; Go, Python and C reject it.",
+    },
+    Rule {
+        id: "float/whitespace",
+        severity: Medium,
+        title: "Whitespace around the number",
+        detail: "Python, JavaScript and C accept it; Go's strconv.ParseFloat rejects it.",
+    },
+    Rule {
+        id: "float/hex-float",
+        severity: Medium,
+        title: "A hexadecimal floating-point literal",
+        detail: "Go and C accept forms like 0x1p-2; Python's float() and JavaScript reject them.",
+    },
+    Rule {
+        id: "float/radix-prefix",
+        severity: High,
+        title: "A 0b or 0o prefix",
+        detail: "JavaScript's Number(\"0b101\") is 5; other parsers reject the text or stop after the leading zero.",
+    },
+    Rule {
+        id: "float/trailing-garbage",
+        severity: High,
+        title: "A number followed by other characters",
+        detail: "C's strtod and JavaScript's parseFloat read the leading number and ignore the rest (\"1.5abc\" is 1.5, \"1,5\" is 1); Go and Python reject the text.",
+    },
+    Rule {
+        id: "float/underscore",
+        severity: High,
+        title: "An underscore between digits",
+        detail: "Python and Go accept \"1_000.5\"; JavaScript's parseFloat and C stop at the underscore, and Number() returns NaN.",
+    },
+    Rule {
+        id: "float/inf-nan",
+        severity: Medium,
+        title: "An infinity or not-a-number token",
+        detail: "Go, Python and C accept spellings such as inf, +Inf or nan; JavaScript's Number accepts only the exact spelling Infinity. Non-finite values then flow into code that assumed finite numbers.",
+    },
+    Rule {
+        id: "float/overflow",
+        severity: Medium,
+        title: "A value too large for a 64-bit float",
+        detail: "Go's ParseFloat reports a range error; Python, JavaScript and C quietly return infinity.",
+    },
+    // ---- percent -----------------------------------------------------------
+    Rule {
+        id: "percent/malformed-percent",
+        severity: Medium,
+        title: "A '%' that does not start a %XX escape",
+        detail: "Python's unquote keeps it as a literal '%'; Go's url.QueryUnescape returns an error and JavaScript's decodeURIComponent throws.",
+    },
+    Rule {
+        id: "percent/invalid-utf8",
+        severity: High,
+        title: "The decoded bytes are not valid UTF-8",
+        detail: "Python replaces the bad bytes with U+FFFD, JavaScript throws, and Go keeps the raw bytes. Filters that inspect the decoded text see three different strings; overlong and invalid encodings are a classic way past them.",
+    },
+    Rule {
+        id: "percent/plus-char",
+        severity: High,
+        title: "A literal '+'",
+        detail: "Go's url.QueryUnescape (and form decoding in general) turns '+' into a space; Python's unquote, JavaScript's decodeURIComponent and Go's PathUnescape keep the '+'.",
+    },
+    // ---- json --------------------------------------------------------------
+    Rule {
+        id: "json/unsafe-integer",
+        severity: High,
+        title: "An integer beyond the exact range of a 64-bit float",
+        detail: "Python keeps every digit; JavaScript and Go (when decoding into float64 or interface{}) round to the nearest representable number. Identifiers and amounts above 2^53 change value between services.",
+    },
+    Rule {
+        id: "json/overflow",
+        severity: Medium,
+        title: "A number too large for a 64-bit float",
+        detail: "Go's encoding/json returns an error; Python and JavaScript read infinity.",
+    },
+    Rule {
+        id: "json/nan-infinity-literal",
+        severity: Medium,
+        title: "A NaN or Infinity literal",
+        detail: "Python's json module accepts these non-standard literals by default; Go and JavaScript reject the document.",
+    },
+    Rule {
+        id: "json/lone-surrogate",
+        severity: High,
+        title: "An unpaired UTF-16 surrogate escape in a string",
+        detail: "Go replaces it with U+FFFD; Python and JavaScript keep the lone surrogate. Two services comparing or hashing the same string value get different results.",
+    },
+    Rule {
+        id: "json/negative-zero",
+        severity: Low,
+        title: "Negative zero",
+        detail: "Go's float64 keeps the sign (-0); Python reads the integer 0 for \"-0\", and JavaScript prints it as 0. Re-serialized documents and signatures over them differ.",
+    },
+    // ---- query -------------------------------------------------------------
+    Rule {
+        id: "query/semicolon-separator",
+        severity: High,
+        title: "A ';' in the query string",
+        detail: "Go's net/url rejects the pair or the whole query; Python's parse_qs and Node's URLSearchParams keep ';' as part of a value. A proxy, cache or WAF in front and the application behind it then see different parameters (web-cache poisoning and filter-bypass class).",
+    },
+    Rule {
+        id: "query/blank-drop",
+        severity: Medium,
+        title: "A key with an empty value",
+        detail: "Python's parse_qs drops \"a\" and \"a=\" by default (keep_blank_values=False); Go and Node keep the key with an empty value. A check for \"is the parameter present\" gives different answers in different layers.",
+    },
+    // ---- image -------------------------------------------------------------
+    Rule {
+        id: "image/implied-registry",
+        severity: Low,
+        title: "No registry was written; Docker Hub is assumed",
+        detail: "\"company/app\" always means docker.io/company/app, never a private registry. Every tool agrees on that reading, but it is a common way to pull a public image that happens to share a private image's name.",
+    },
+    Rule {
+        id: "image/docker-hub-registry",
+        severity: Low,
+        title: "Docker Hub is spelled differently by different tools",
+        detail: "distribution and containerd render the registry as docker.io; go-containerregistry (crane, ko, cosign) renders index.docker.io. Policies that compare the registry as text need both spellings.",
+    },
+    Rule {
+        id: "image/uppercase-registry",
+        severity: Medium,
+        title: "A dot-less registry host with uppercase letters",
+        detail: "distribution and containerd accept it as a registry host; go-containerregistry rejects the reference.",
+    },
+    Rule {
+        id: "image/tag-and-digest",
+        severity: Medium,
+        title: "Both a tag and a digest",
+        detail: "distribution keeps the tag next to the digest; containerd and go-containerregistry drop the tag. Tooling that reports or verifies the tag sees different references.",
+    },
+    // ---- version -----------------------------------------------------------
+    Rule {
+        id: "version/acceptance-diverges",
+        severity: Medium,
+        title: "Ecosystems disagree on whether this is a version",
+        detail: "SemVer 2.0.0 (npm, Cargo), PEP 440 (Python) and Go module versions do not all accept the string. A version that one package manager resolves is an error, or a different kind of reference, in another.",
+    },
+    Rule {
+        id: "version/pep440-post-not-pre",
+        severity: High,
+        title: "A pre-release in SemVer, a post-release in PEP 440",
+        detail: "For a version like 1.2.3-1, SemVer sorts it before 1.2.3 and PEP 440 sorts it after. \"Is this newer than the fixed version?\" has opposite answers in the two ecosystems.",
+    },
+    Rule {
+        id: "version/pep440-build-is-local",
+        severity: High,
+        title: "Build metadata in SemVer, a local version in PEP 440",
+        detail: "For a version like 1.2.3+build, SemVer ignores the suffix when ordering; PEP 440 sorts the local version after 1.2.3. Version comparisons differ across ecosystems.",
+    },
+];
+
+/// The rule with this id.
+pub fn find(id: &str) -> Option<&'static Rule> {
+    RULES.iter().find(|r| r.id == id)
+}
+
+/// Severity and title for a rule id, with a fallback for rules an engine
+/// reports that have no entry yet.
+pub fn describe(id: &str) -> (Severity, String) {
+    match find(id) {
+        Some(rule) => (rule.severity, rule.title.to_string()),
+        None => (Severity::Medium, format!("{} (reported by the engine; no description yet)", id)),
+    }
+}
+
+/// `HostMismatch { .. }` / `OddLength` to `host-mismatch` / `odd-length`: the
+/// engine's own name for a hazard, as a rule name.
+pub fn name_of(debug: &str) -> String {
+    let ident: String = debug.chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+    let mut out = String::new();
+    let chars: Vec<char> = ident.chars().collect();
+    for (i, &c) in chars.iter().enumerate() {
+        if c.is_ascii_uppercase() {
+            let prev_lower = i > 0 && (chars[i - 1].is_ascii_lowercase() || chars[i - 1].is_ascii_digit());
+            let next_lower = i + 1 < chars.len() && chars[i + 1].is_ascii_lowercase();
+            if i > 0 && (prev_lower || next_lower) {
+                out.push('-');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_follow_the_engine() {
+        assert_eq!(name_of("OddLength"), "odd-length");
+        assert_eq!(name_of("HostMismatch { backend: Go }"), "host-mismatch");
+        assert_eq!(name_of("Pep440PostNotPre"), "pep440-post-not-pre");
+        assert_eq!(name_of("InvalidUtf8"), "invalid-utf8");
+        assert_eq!(name_of("NanInfinityLiteral"), "nan-infinity-literal");
+        assert_eq!(name_of("BackendRejects(Go)"), "backend-rejects");
+    }
+
+    #[test]
+    fn ids_are_unique_and_well_formed() {
+        for (i, rule) in RULES.iter().enumerate() {
+            assert!(rule.id.split_once('/').is_some(), "{} has no kind", rule.id);
+            assert!(RULES[i + 1..].iter().all(|other| other.id != rule.id), "duplicate {}", rule.id);
+            assert!(!rule.title.is_empty() && !rule.detail.is_empty());
+        }
+    }
+
+    #[test]
+    fn unknown_rules_degrade_gracefully() {
+        let (severity, title) = describe("hex/brand-new");
+        assert_eq!(severity, Severity::Medium);
+        assert!(title.contains("hex/brand-new"));
+    }
+}
