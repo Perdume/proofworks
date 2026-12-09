@@ -1,18 +1,25 @@
-// composespec oracle: what `docker compose config` prints, computed with
-// compose-go (version pinned in go.mod) along the same path docker/compose
-// v5.7.1 takes (cmd/compose/config.go runConfig, internal/projectloader).
+// composespec oracle: what `docker compose config` prints, computed by docker
+// compose v5.7.1's own command code (github.com/docker/compose/v5/cmd/compose,
+// pinned with every dependency, compose-go v2.16.2 among them, by go.mod and
+// go.sum) run in this process, the way the docker CLI runs the compose plugin.
 //
 // Reads one JSON case per line on stdin and writes one JSON result per line:
 //
 //	{"id":..., "dir":"/abs/dir", "files":{"compose.yaml":"..."}, "env":{"K":"V"},
-//	 "cwd":"sub", "config_files":["-f", ...], "env_files":[...], "profiles":[...],
+//	 "cwd":"sub", "config_files":[...], "env_files":[...], "profiles":[...],
 //	 "project_name":"", "project_dir":""}
 //	-> {"id":..., "ok":true, "yaml":"...", "warnings":[...]}
 //	-> {"id":..., "ok":false, "error":"...", "warnings":[...]}
 //
 // Each case is written under dir (removed first), the process environment is
-// replaced by env, and the working directory is dir/cwd, so compose-go sees
-// exactly what docker compose would see in a shell there.
+// replaced by env, the working directory is dir/cwd, and the command line is
+//
+//	docker compose [--file=F]... [--env-file=E]... [--profile=P]...
+//	    [--project-name=N] [--project-directory=D] config
+//
+// "yaml" is what the command writes to stdout, "error" what the docker CLI
+// prints for the error it returns, "warnings" the messages logrus logs at
+// warning level, as "warning: <message>".
 package main
 
 import (
@@ -28,9 +35,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/compose-spec/compose-go/v2/cli"
-	"github.com/compose-spec/compose-go/v2/types"
+	dockercli "github.com/docker/cli/cli"
+	"github.com/docker/cli/cli/command"
+	"github.com/docker/cli/cli/flags"
+	commands "github.com/docker/compose/v5/cmd/compose"
+	"github.com/docker/compose/v5/pkg/api"
 	"github.com/sirupsen/logrus"
+	"github.com/spf13/cobra"
 )
 
 type Case struct {
@@ -93,71 +104,60 @@ func materialize(c *Case) error {
 	return nil
 }
 
-// config mirrors docker/compose v5.7.1: configOptions.toProjectOptionsFns,
-// ProjectOptions.toProjectOptions / projectloader.buildProjectOptions,
-// projectloader.postProcessProject, runConfigInterpolate and runConfig.
+// Args is the docker compose command line of a case (flags in --name=value
+// form, so a value starting with '-' stays a value).
+func Args(c *Case) []string {
+	var a []string
+	for _, f := range c.ConfigFiles {
+		a = append(a, "--file="+f)
+	}
+	for _, f := range c.EnvFiles {
+		a = append(a, "--env-file="+f)
+	}
+	for _, p := range c.Profiles {
+		a = append(a, "--profile="+p)
+	}
+	if c.ProjectName != "" {
+		a = append(a, "--project-name="+c.ProjectName)
+	}
+	if c.ProjectDir != "" {
+		a = append(a, "--project-directory="+c.ProjectDir)
+	}
+	return append(a, "config")
+}
+
+// config runs `docker compose <args>` as the docker CLI runs the plugin
+// (cmd/main.go pluginMain, cli-plugins/plugin.Run) and returns its stdout.
 func config(c *Case) ([]byte, error) {
-	ctx := context.Background()
-	fns := []cli.ProjectOptionsFn{
-		cli.WithInterpolation(true),
-		cli.WithResolvedPaths(true),
-		cli.WithNormalization(true),
-		cli.WithConsistency(true),
-		cli.WithDefaultProfiles(c.Profiles...),
-		cli.WithDiscardEnvFile,
-		cli.WithWorkingDirectory(c.ProjectDir),
-		cli.WithOsEnv,
-	}
-	if _, present := os.LookupEnv("PWD"); !present {
-		if pwd, err := os.Getwd(); err == nil {
-			fns = append(fns, cli.WithEnv([]string{"PWD=" + pwd}))
-		}
-	}
-	fns = append(fns,
-		cli.WithEnvFiles(c.EnvFiles...),
-		cli.WithDotEnv,
-		cli.WithConfigFileEnv,
-		cli.WithDefaultConfigPath,
-		cli.WithEnvFiles(c.EnvFiles...),
-		cli.WithDotEnv,
-		cli.WithDefaultProfiles(c.Profiles...),
-		cli.WithName(c.ProjectName),
+	var out bytes.Buffer
+	cli, err := command.NewDockerCli(
+		command.WithOutputStream(&out),
+		command.WithErrorStream(io.Discard),
+		command.WithInputStream(io.NopCloser(strings.NewReader(""))),
 	)
-	po, err := cli.NewProjectOptions(c.ConfigFiles, fns...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("oracle: %w", err)
 	}
-	project, err := po.LoadProject(ctx)
+	if err := cli.Initialize(flags.NewClientOptions()); err != nil {
+		return nil, fmt.Errorf("oracle: %w", err)
+	}
+	compose := commands.RootCommand(cli, &commands.BackendOptions{})
+	root := &cobra.Command{Use: "docker", SilenceUsage: true, SilenceErrors: true, TraverseChildren: true}
+	root.AddCommand(compose)
+	root.SetArgs(append([]string{"compose"}, Args(c)...))
+	root.SetOut(io.Discard)
+	root.SetErr(io.Discard)
+	compose.SilenceUsage = true
+	compose.SilenceErrors = true
+	err = root.ExecuteContext(context.Background())
 	if err != nil {
+		var se dockercli.StatusError
+		if errors.As(err, &se) && se.Status != "" {
+			return nil, errors.New(se.Status)
+		}
 		return nil, err
 	}
-	// postProcessProject
-	if project.Name == "" {
-		return nil, errors.New("project name can't be empty. Use ProjectName option to set a valid name")
-	}
-	project, err = project.WithServicesEnabled()
-	if err != nil {
-		return nil, err
-	}
-	project, err = project.WithSelectedServices(nil)
-	if err != nil {
-		return nil, err
-	}
-	project = project.WithoutUnnecessaryResources()
-	// runConfigInterpolate
-	project, err = project.WithServicesEnvironmentResolved(true)
-	if err != nil {
-		return nil, err
-	}
-	if err := project.CheckContainerNameUnicity(); err != nil {
-		return nil, err
-	}
-	content, err := project.MarshalYAML()
-	if err != nil {
-		return nil, err
-	}
-	// runConfig
-	return bytes.ReplaceAll(content, []byte{'$'}, []byte{'$', '$'}), nil
+	return out.Bytes(), nil
 }
 
 func run(c *Case, logs *bytes.Buffer) (out []byte, err error) {
@@ -181,15 +181,17 @@ func run(c *Case, logs *bytes.Buffer) (out []byte, err error) {
 	if err := os.Chdir(filepath.Join(c.Dir, c.Cwd)); err != nil {
 		return nil, fmt.Errorf("oracle: %w", err)
 	}
+	// process-wide state the command may change
+	api.Separator = "-"
+	logrus.SetOutput(logs)
+	logrus.SetFormatter(msgOnly{})
+	logrus.SetLevel(logrus.WarnLevel)
 	logs.Reset()
 	return config(c)
 }
 
 func main() {
 	logs := &bytes.Buffer{}
-	logrus.SetOutput(logs)
-	logrus.SetFormatter(msgOnly{})
-	logrus.SetLevel(logrus.WarnLevel)
 	in := bufio.NewReaderSize(os.Stdin, 1<<20)
 	w := bufio.NewWriter(os.Stdout)
 	defer w.Flush()
@@ -231,5 +233,3 @@ func main() {
 		}
 	}
 }
-
-var _ = types.Project{}

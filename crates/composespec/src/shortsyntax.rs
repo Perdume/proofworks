@@ -3,7 +3,7 @@
 //! maps compose-go's `encode` (mapstructure, `yaml` tags, `omitempty`) makes of them.
 
 use alloc::format;
-use alloc::string::{String, ToString};
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::gostd;
@@ -205,36 +205,48 @@ impl Port {
     }
 }
 
-/// nat `ParsePortRange`.
-fn parse_port_range(ports: &str) -> Result<(u64, u64), String> {
-    if ports.is_empty() {
-        return Err(String::from("Empty string specified for ports."));
+// go-connections v0.8.2 `nat` (the version docker compose v5.8.1 builds with).
+
+/// nat `parsePortNumber`.
+fn parse_port_number(raw: &str) -> Result<i64, ()> {
+    if raw.is_empty() {
+        return Err(());
     }
-    if !ports.contains('-') {
-        let start = gostd::parse_uint(ports, 10, 16).map_err(|e| e.to_string())?;
-        return Ok((start, start));
+    let port = gostd::parse_int(raw, 10, 64).map_err(|_| ())?;
+    if !(0..=65535).contains(&port) {
+        return Err(());
     }
-    let parts: Vec<&str> = ports.split('-').collect();
-    let start = gostd::parse_uint(parts[0], 10, 16).map_err(|e| e.to_string())?;
-    let end = gostd::parse_uint(parts[1], 10, 16).map_err(|e| e.to_string())?;
-    if end < start {
-        return Err(format!("Invalid range specified for the Port: {ports}"));
-    }
-    Ok((start, end))
+    Ok(port)
 }
 
+/// nat `parsePortRange`.
+fn parse_port_range(ports: &str) -> Result<(i64, i64), ()> {
+    if ports.is_empty() {
+        return Err(());
+    }
+    let (start, end, ok) = match ports.split_once('-') {
+        Some((a, b)) => (a, b, true),
+        None => (ports, "", false),
+    };
+    let start_port = parse_port_number(start)?;
+    if !ok || start == end {
+        return Ok((start_port, start_port));
+    }
+    let end_port = parse_port_number(end)?;
+    if end_port < start_port {
+        return Err(());
+    }
+    Ok((start_port, end_port))
+}
+
+/// nat `SplitProtoPort`.
 fn split_proto_port(raw: &str) -> (String, String) {
-    let parts: Vec<&str> = raw.split('/').collect();
-    if raw.is_empty() || parts[0].is_empty() {
+    let (port, proto) = raw.split_once('/').unwrap_or((raw, ""));
+    if port.is_empty() {
         return (String::new(), String::new());
     }
-    if parts.len() == 1 {
-        return (String::from("tcp"), String::from(raw));
-    }
-    if parts[1].is_empty() {
-        return (String::from("tcp"), String::from(parts[0]));
-    }
-    (String::from(parts[1]), String::from(parts[0]))
+    let proto = if proto.is_empty() { "tcp" } else { proto };
+    (String::from(proto), String::from(port))
 }
 
 fn split_parts(raw: &str) -> (String, String, String) {
@@ -249,48 +261,48 @@ fn split_parts(raw: &str) -> (String, String, String) {
     }
 }
 
-/// `types.ParsePortConfig(value)`: the port mappings, ordered by their `port/proto` key as a
-/// string (Go sorts the keys of the exposed-port set).
+/// `types.ParsePortConfig(value)` over nat `ParsePortSpec`: the port mappings, ordered by
+/// their `port/proto` key as a string (Go sorts the keys of the exposed-port set).
 pub fn parse_ports(raw: &str) -> Result<Vec<Port>, String> {
-    let (raw_ip, mut host_port, container) = split_parts(raw);
+    let (mut ip, host_port, container) = split_parts(raw);
     let (proto, container) = split_proto_port(&container);
-    let (ip, _) = gostd::split_host_port(&format!("{raw_ip}:")).map_err(|e| format!("Invalid ip address {raw_ip}: {e}"))?;
-    if !ip.is_empty() && !gostd::is_ip(&ip) {
-        return Err(format!("Invalid ip address: {ip}"));
-    }
     if container.is_empty() {
-        return Err(format!("No port specified: {raw}<empty>"));
+        return Err(format!("no port specified: {raw}<empty>"));
     }
-    let (start, end) = parse_port_range(&container).map_err(|_| format!("Invalid containerPort: {container}"))?;
-    let (mut hstart, mut hend) = (0u64, 0u64);
+    let proto = gostd::to_lower(&proto);
+    if !matches!(proto.as_str(), "tcp" | "udp" | "sctp") {
+        return Err(format!("invalid proto: {proto}"));
+    }
+    if ip.starts_with('[') {
+        let (h, _) = gostd::split_host_port(&format!("{ip}:")).map_err(|e| format!("invalid IP address {ip}: {e}"))?;
+        ip = h;
+    }
+    if !ip.is_empty() && !gostd::is_ip(&ip) {
+        return Err(format!("invalid IP address: {ip}"));
+    }
+    let (start, end) = parse_port_range(&container).map_err(|_| format!("invalid containerPort: {container}"))?;
+    let (mut hstart, mut hend) = (0i64, 0i64);
     if !host_port.is_empty() {
-        let r = parse_port_range(&host_port).map_err(|_| format!("Invalid hostPort: {host_port}"))?;
-        hstart = r.0;
-        hend = r.1;
+        (hstart, hend) = parse_port_range(&host_port).map_err(|_| format!("invalid hostPort: {host_port}"))?;
+        if end - start != hend - hstart && end != start {
+            return Err(format!("invalid ranges specified for container and host Ports: {container} and {host_port}"));
+        }
     }
-    if !host_port.is_empty() && (end - start) != (hend.wrapping_sub(hstart)) && end != start {
-        return Err(format!("Invalid ranges specified for container and host Ports: {container} and {host_port}"));
-    }
-    let lproto = proto.to_lowercase();
-    if !matches!(lproto.as_str(), "tcp" | "udp" | "sctp") {
-        return Err(format!("Invalid proto: {proto}"));
-    }
+    let count = end - start + 1;
     let mut out: Vec<(String, Port)> = Vec::new();
-    let mut i = 0u64;
-    while i <= end - start {
-        let cport = start + i;
+    for i in 0..count {
+        let mut published = String::new();
         if !host_port.is_empty() {
-            host_port = (hstart + i).to_string();
+            published = format!("{}", hstart + i);
+            if count == 1 && hstart != hend {
+                published = format!("{published}-{hend}");
+            }
         }
-        if start == end && hstart != hend {
-            host_port = format!("{host_port}-{hend}");
-        }
-        let key = format!("{cport}/{lproto}");
+        let cport = start + i;
         out.push((
-            key,
-            Port { host_ip: ip.clone(), protocol: lproto.clone(), target: cport as u32, published: host_port.clone(), mode: String::from("ingress") },
+            format!("{cport}/{proto}"),
+            Port { host_ip: ip.clone(), protocol: proto.clone(), target: cport as u32, published, mode: String::from("ingress") },
         ));
-        i += 1;
     }
     // ParsePortSpecs groups bindings by port; within one spec every port is distinct
     out.sort_by(|a, b| a.0.cmp(&b.0));
@@ -326,7 +338,10 @@ mod tests {
         assert_eq!(p.iter().map(|p| p.target).collect::<Vec<_>>(), [100, 101, 99]);
         let p = parse_ports("8000-8010:80").unwrap();
         assert_eq!(p[0].published, "8000-8010");
-        assert!(parse_ports("::1:80:80").is_err());
+        // go-connections v0.8.2 only strips brackets; a bare IPv6 host parses
+        assert_eq!(parse_ports("::1:80:80").unwrap()[0].host_ip, "::1");
+        assert_eq!(parse_ports("+80").unwrap()[0].target, 80);
+        assert_eq!(parse_ports("80/TCP/x").unwrap_err(), "invalid proto: tcp/x");
         assert_eq!(parse_ports("[::1]:80:80").unwrap()[0].host_ip, "::1");
     }
 }

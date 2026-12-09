@@ -692,10 +692,175 @@ def gen_resources():
         env = {"A": "alpha"}
         case("resources-%04d" % i, {"compose.yaml": svc_yaml([("web", web)], "\n".join(top) + "\n")}, env=env)
 
+# ---------------------------------------------------------------------------
+# the docker compose layer: Swarm-only attribute warnings, the `raw` env_file
+# format, the COMPOSE_* export of the env-file pre-pass, go-connections port
+# specs
+# ---------------------------------------------------------------------------
+DEPLOY = {
+    "mode": ["replicated", "global"], "replicas": ["2"], "labels": ["{com.example.a: b}", "[x=1]"],
+    "update_config": ["{parallelism: 2, delay: 10s}", "{}"], "rollback_config": ["{failure_action: pause}"],
+    "endpoint_mode": ["vip", "dnsrr"], "placement": ["{constraints: [node.role==manager]}",
+                                                     "{preferences: [{spread: node.labels.zone}], max_replicas_per_node: 1}"],
+    "resources": ["{limits: {cpus: '0.5', memory: 50M}}"], "restart_policy": ["{condition: on-failure}"],
+    "x-deploy-ext": ["{a: 1}"],
+}
+LONG_PORTS = ["{target: 80, mode: host}", "{target: 80, protocol: udp, mode: host, published: '8080'}",
+              "{target: 81, mode: ingress}", "{target: '82', mode: host}", "{target: 83, published: 9000-9001, mode: host, protocol: tcp}",
+              "{target: 84, host_ip: 127.0.0.1, mode: host, name: web}", "{target: 85, x-p: 1, mode: host}"]
+CLUSTER_VOLS = ["{type: cluster, source: data, target: /data}", "{type: cluster, target: /nosrc}",
+                "{type: volume, source: data, target: /v}", "{type: bind, source: ./b, target: /b}",
+                "{type: cluster, source: 'grp:shared', target: /g, read_only: true}"]
+RAW_LINES = ["A=1", "B= spaced ", "  LEAD=x", "\tTAB=y", "# comment", "", "   ", "K1", "SHELLV", "NEW", "UNSETX",
+             "Q='quoted'", 'D="dq"', "I=${A}", "E=", "M=a=b=c", "CR=x\r", "U=h\u00e9llo", "\u00a0NBSP=1",
+             "#K1=no", "LOWER=v", "lower=w"]
+RAW_BAD = ["=novalue", "BAD KEY=1", "BADTAB\t=1", "NO SPACE", " =x", "export X=1"]
+PORT_SPECS = ["80", "+80", "0080", "80-80", "80-81", "8000-8001:80-81", "8000-8002:80-81", "8000-8010:80", "0",
+              "65535", "65536", "80-", "-80", "80-79", "x", "::1:80:80", "[::1]:80:80", "[::1:80:80", "1.2.3.4::80",
+              "1.2.3.4:8080:80", "999.1.1.1:80:80", "80/TCP", "80/udp", "80/tcp/x", "80/", "/tcp", ":80", "80:",
+              "127.0.0.1:80:80/sctp", "a:b:c:d:80:80", "8080:80/Udp", "80/xyz", "+1-+2", "1_000"]
+
+
+def gen_docker():
+    r = random.Random(1212)
+    # Swarm-only attributes
+    for i in range(220):
+        files = {}
+        services = []
+        top = []
+        names = r.sample(["web", "a.b", "db", "z", "S_2", "app-1"], r.randint(1, 3))
+        for name in names:
+            body = ["image: a"]
+            if r.random() < 0.7:
+                body.append("deploy:")
+                for d in r.sample(sorted(DEPLOY), r.randint(1, 4)):
+                    body.append("  %s: %s" % (d, r.choice(DEPLOY[d])))
+            if r.random() < 0.25:
+                body.append("credential_spec: %s" % r.choice(["{file: spec.json}", "{registry: reg}", "{config: cfg}"]))
+            if r.random() < 0.4:
+                ps = r.sample(LONG_PORTS, r.randint(1, 3))
+                if r.random() < 0.3:
+                    ps.append(q(r.choice(["8080:80", "80", "127.0.0.1:81:81/udp"])))
+                body.append("ports: [%s]" % ", ".join(ps))
+            if r.random() < 0.3:
+                body.append("volumes: [%s]" % ", ".join(r.sample(CLUSTER_VOLS, r.randint(1, 2))))
+            if r.random() < 0.2:
+                body.append("x-svc: {deploy: {mode: global}}")
+            if r.random() < 0.15:
+                body.append("configs: [cfg]")
+            services.append((name, body))
+        if r.random() < 0.4:
+            files["c.conf"] = "c\n"
+            top.append("configs:")
+            top.append("  cfg: {file: ./c.conf%s}" % r.choice(["", ", labels: {a: b}", ", labels: [l=1], x-c: 1"]))
+            if r.random() < 0.3:
+                top.append("  my.cfg: {content: x, labels: {k: v}}")
+        elif any("cfg" in " ".join(b) for _, b in services):
+            files["c.conf"] = "c\n"
+            top += ["configs:", "  cfg: {file: ./c.conf}"]
+        if r.random() < 0.4:
+            files["s.txt"] = "s\n"
+            top.append("secrets:")
+            top.append("  sec: {file: ./s.txt%s}" % r.choice(["", ", labels: [a=b]", ", driver_opts: {o: 1}", ", labels: {a: b}, driver_opts: {o: x}"]))
+        if any("data" in " ".join(b) for _, b in services):
+            top += ["volumes:", "  data: {}"]
+        if r.random() < 0.2:
+            top.append("x-top: {deploy: {mode: global}}")
+        files["compose.yaml"] = svc_yaml(services, "\n".join(top) + ("\n" if top else ""))
+        case("docker-swarm-%04d" % i, files, env={"A": "alpha"})
+    # the raw env_file format
+    for i in range(140):
+        lines = r.sample(RAW_LINES, r.randint(1, 8))
+        if r.random() < 0.15:
+            lines.insert(r.randrange(len(lines) + 1), r.choice(RAW_BAD))
+        text = r.choice(["\n", "\r\n"]).join(lines) + r.choice(["\n", "", "\r\n"])
+        if r.random() < 0.1:
+            text = "\ufeff" + text
+        files = {"raw.env": text}
+        env = {}
+        if r.random() < 0.5:
+            env["SHELLV"] = "from-shell"
+        if r.random() < 0.3:
+            files[".env"] = "K1=from-dotenv\nA=dot\n"
+        body = ["image: a", "env_file:", "  - path: raw.env", "    format: raw"]
+        if r.random() < 0.4:
+            files["plain.env"] = "P=1\nQ=${A:-none}\n"
+            body.insert(1 if r.random() < 0.5 else 4, "")
+            body = [b for b in body if b]
+            body.append("  - plain.env" if r.random() < 0.5 else "  - {path: plain.env, format: .env}")
+        if r.random() < 0.5:
+            body.append("environment: {NEW: from-environment, A: '${A:-unset}'}")
+        files["compose.yaml"] = svc_yaml([("web", body)])
+        case("docker-raw-%04d" % i, files, env=env)
+    # COMPOSE_* exported by the env-file pre-pass
+    for i in range(160):
+        files = {}
+        env = {}
+        cwd = ""
+        cfg = []
+        env_files = []
+        pdir = ""
+        dot = []
+        for k, vals in (("COMPOSE_PROJECT_NAME", ["dotname", "Bad Name", ""]),
+                        ("COMPOSE_PROFILES", ["p1", "p1,p2", ""]),
+                        ("COMPOSE_FILE", ["other.yaml", "compose.yaml:other.yaml", "missing.yaml"]),
+                        ("COMPOSE_DISABLE_ENV_FILE", ["true", "false", "bogus", "1"]),
+                        ("COMPOSE_PATH_SEPARATOR", [";", ""]),
+                        ("COMPOSE_COMPATIBILITY", ["true"]),
+                        ("COMPOSE_X", ["${PWD}", "${HOME:-nohome}", "${UNSETV}"]),
+                        ("DOTV", ["dot-value", "${COMPOSE_PROJECT_NAME:-np}"])):
+            if r.random() < 0.3:
+                dot.append("%s=%s" % (k, r.choice(vals)))
+        if not dot:
+            dot.append("COMPOSE_PROFILES=p1")
+        main = svc_yaml([("web", ["image: a", "environment: [DOTV, COMPOSE_X, COMPOSE_PROJECT_NAME]"]),
+                         ("prof", ["image: p", "profiles: [p1]"])])
+        k = r.randrange(5)
+        if k == 0:
+            files["compose.yaml"] = main
+            files[".env"] = "\n".join(dot) + "\n"
+        elif k == 1:
+            files["compose.yaml"] = main
+            files["alt.env"] = "\n".join(dot) + "\n"
+            env_files = ["alt.env"]
+            if r.random() < 0.4:
+                files[".env"] = "DOTV=from-default\n"
+        elif k == 2:
+            # discovery walks up from cwd: the pre-pass reads cwd/.env, the main pass the
+            # project directory's
+            files["compose.yaml"] = main
+            files[".env"] = "\n".join(dot) + "\n"
+            files["sub/"] = ""
+            if r.random() < 0.5:
+                files["sub/.env"] = "COMPOSE_PROFILES=p1\nDOTV=from-sub\n"
+            cwd = "sub"
+        elif k == 3:
+            files["proj/compose.yaml"] = main
+            files["proj/.env"] = "\n".join(dot) + "\n"
+            cfg = ["proj/compose.yaml"]
+            if r.random() < 0.5:
+                pdir = "proj"
+        else:
+            files["compose.yaml"] = main
+            files[".env"] = "\n".join(dot) + "\n"
+            pdir = "."
+        if r.random() < 0.3 or any(l.startswith("COMPOSE_FILE") for l in dot):
+            files["other.yaml"] = svc_yaml([("other", ["image: o"])])
+        if r.random() < 0.3:
+            env[r.choice(["COMPOSE_PROJECT_NAME", "COMPOSE_PROFILES", "COMPOSE_DISABLE_ENV_FILE", "COMPOSE_X"])] = r.choice(["shellval", "false", ""])
+        if r.random() < 0.3:
+            env["PWD"] = "/somewhere"
+        case("docker-export-%04d" % i, files, env=env, cwd=cwd, config_files=cfg, env_files=env_files, project_dir=pdir)
+    # go-connections v0.8.2 port specs
+    for i in range(120):
+        specs = r.sample(PORT_SPECS, r.randint(1, 2))
+        files = {"compose.yaml": svc_yaml([("web", ["image: a", "ports: [%s]" % ", ".join(q(s) for s in specs)])])}
+        case("docker-ports-%04d" % i, files)
+
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../crates/composespec/tests/data/cases.jsonl")
-    for g in (gen_interp, gen_envprec, gen_fields, gen_scalars, gen_merge, gen_extends, gen_profiles, gen_schema, gen_project, gen_resources):
+    for g in (gen_interp, gen_envprec, gen_fields, gen_scalars, gen_merge, gen_extends, gen_profiles, gen_schema, gen_project, gen_resources, gen_docker):
         g()
     ids = [c["id"] for c in CASES]
     assert len(ids) == len(set(ids)), "duplicate ids"

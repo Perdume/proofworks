@@ -1,0 +1,66 @@
+# globdiff corpus: CODEOWNERS lines GitHub refuses (GET codeowners/errors), recorded by
+# research/globdiff/github/codeowners_probe.py; do not edit
+# per line: R GitHub refuses the pattern, O it refuses the owners (whitespace split the
+# pattern), W it warns, A it accepts; the error kinds; the pattern
+A	-	*
+A	-	*.js
+A	-	/build/logs/
+A	-	docs/*
+A	-	apps/
+A	-	/docs/
+A	-	**/logs
+A	-	/apps/github
+A	-	a/**/b
+A	-	**
+A	-	/**
+A	-	a**b
+R	Invalid pattern	***
+R	Invalid pattern	a/***
+A	-	**/
+W	Warning	/
+A	-	?
+A	-	a?b
+A	-	!a
+R	Invalid pattern	[ab]
+R	Invalid pattern	a[b
+R	Invalid pattern	a]b
+A	-	\\#a
+A	-	a\\ b
+R	Invalid pattern	a\\*
+A	-	{a,b}
+A	-	a,b
+A	-	é
+O	Invalid owner	a b\\
+A	-	~a
+A	-	a~
+A	-	a@b
+A	-	a:b
+A	-	a;b
+A	-	a=b
+A	-	a%b
+A	-	a&b
+A	-	a'b
+A	-	a"b
+A	-	a$b
+A	-	a^b
+A	-	a|b
+A	-	a<b
+A	-	a>b
+A	-	a+b
+A	-	a(b)
+A	-	.a
+A	-	a.
+A	-	./a
+A	-	../a
+A	-	a/./b
+A	-	a//b
+R	Invalid pattern	\\a
+A	-	a\\
+A	-	\\\\
+A	-	A
+A	-	-a
+A	-	_a
+A	-	@a
+A	-	1
+O	Invalid owner	a\u{9}b
+A	-	😀

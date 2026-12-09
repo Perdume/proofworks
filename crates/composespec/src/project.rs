@@ -592,6 +592,55 @@ pub struct EnvResolver<'a> {
     pub warnings: &'a mut Vec<String>,
 }
 
+/// docker/cli `kvfile.ParseFromReader`: `KEY=VALUE` lines kept as written, `KEY` lines
+/// completed by `lookup` (or dropped).
+pub fn parse_kvfile(bytes: &[u8], lookup: &dyn Fn(&str) -> Option<String>) -> Result<Vec<String>, String> {
+    // bufio.Scanner with ScanLines: '\n'-separated, one trailing '\r' dropped, no empty
+    // final token, at most bufio.MaxScanTokenSize bytes buffered per line
+    const MAX_TOKEN: usize = 64 * 1024;
+    let mut out = Vec::new();
+    let mut rest = bytes;
+    let mut line_no = 0usize;
+    while !rest.is_empty() {
+        line_no += 1;
+        let (mut line, next) = match rest.iter().position(|&b| b == b'\n') {
+            Some(i) if i < MAX_TOKEN => (&rest[..i], &rest[i + 1..]),
+            Some(_) => return Err(String::from("bufio.Scanner: token too long")),
+            None if rest.len() >= MAX_TOKEN => return Err(String::from("bufio.Scanner: token too long")),
+            None => (rest, &rest[rest.len()..]),
+        };
+        rest = next;
+        if let [head @ .., b'\r'] = line {
+            line = head;
+        }
+        let Ok(text) = core::str::from_utf8(line) else {
+            let bytes: Vec<String> = line.iter().map(|b| format!("{b}")).collect();
+            return Err(format!("invalid utf8 bytes at line {line_no}: [{}]", bytes.join(" ")));
+        };
+        let text = if line_no == 1 { text.strip_prefix('\u{feff}').unwrap_or(text) } else { text };
+        let text = text.trim_start();
+        if text.is_empty() || text.starts_with('#') {
+            continue;
+        }
+        let (key, has_value) = match text.split_once('=') {
+            Some((k, _)) => (k, true),
+            None => (text, false),
+        };
+        if key.is_empty() {
+            return Err(format!("no variable name on line '{text}'"));
+        }
+        if key.contains([' ', '\t']) {
+            return Err(format!("variable '{key}' contains whitespaces"));
+        }
+        if has_value {
+            out.push(String::from(text));
+        } else if let Some(v) = lookup(text) {
+            out.push(format!("{key}={v}"));
+        }
+    }
+    Ok(out)
+}
+
 fn dotenv_err(path: &str, e: &DotenvError) -> String {
     format!("failed to read {path}: {}", crate::loader::dotenv_error(e))
 }
@@ -647,6 +696,27 @@ impl EnvResolver<'_> {
                 continue;
             }
             let format = str_of(ef, "format");
+            if format == "raw" {
+                // docker compose's `rawEnv`: docker/cli's kvfile parser, no interpolation
+                if self.fs.is_dir(&path) {
+                    return Err(format!("failed to parse env_file {path}: read {path}: is a directory"));
+                }
+                let bytes = self.fs.read(&path).unwrap_or_default();
+                let env = self.env;
+                let envref = &environment;
+                let lookup = |k: &str| -> Option<String> {
+                    if let Some(v) = env.get(k) {
+                        return Some(v.clone());
+                    }
+                    envref.get(k).and_then(|v| v.as_str()).map(String::from)
+                };
+                let lines = parse_kvfile(&bytes, &lookup).map_err(|e| format!("failed to parse env_file {path}: {e}"))?;
+                for line in lines {
+                    let (k, v) = line.split_once('=').unwrap_or((line.as_str(), ""));
+                    mapping.insert(String::from(k), String::from(v));
+                }
+                continue;
+            }
             if !format.is_empty() && format != ".env" {
                 return Err(format!("unsupported env_file format {}", quote(format)));
             }

@@ -360,6 +360,25 @@ pub fn parse_bool(s: &str) -> Result<bool, NumError> {
 // ---------------------------------------------------------------------------------------
 // fmt
 
+/// Go `strings.ToLower`: simple (one rune to one rune) case mapping.
+pub fn to_lower(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+    s.chars()
+        .map(|c| {
+            if c == '\u{130}' {
+                return 'i';
+            }
+            let mut l = c.to_lowercase();
+            match (l.next(), l.next()) {
+                (Some(x), None) => x,
+                _ => c,
+            }
+        })
+        .collect()
+}
+
 /// Go `fmt.Sprintf("%s", v)` / `"%d"` / `"%v"` on a dynamic value.
 pub fn fmt_verb(v: &Value, verb: char) -> String {
     let mut out = String::new();

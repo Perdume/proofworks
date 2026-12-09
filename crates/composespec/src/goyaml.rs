@@ -714,6 +714,7 @@ struct Decoder<'d> {
 }
 
 /// Why go-yaml cannot construct a scalar.
+#[derive(Debug)]
 pub enum ScalarError {
     /// The tag does not match the resolved value (`!!int x`): a resolver failure.
     Resolve(String),

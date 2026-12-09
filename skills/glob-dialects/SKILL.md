@@ -34,16 +34,22 @@ file, then ask globdiff (for the glob libraries it models) or the tool's own dry
    ```
 
    `globdiff [-d IDS] PATTERN PATH...` compares dialects, `globdiff match -d ID PATTERN
-   PATH...` answers for one, `globdiff list -d gitignore -f FILE PATH...` applies a whole
-   pattern file (last match wins, `!` re-includes), `globdiff dialects` lists the ids.
+   PATH...` answers for one, `globdiff list -d gitignore -f FILE PATH...` (or
+   `-d dockerignore`) applies a whole pattern file (last match wins, `!` re-includes),
+   `globdiff dialects` lists the ids.
    Options `--dot`, `--nocase`, `--match-base`, `--posix`, `--dir`, `--json`.
+   `globdiff list -d gha --filter paths -p PATTERN... CHANGED_FILE...` says whether a
+   workflow with that `paths:` list runs for a push of those files (also `paths-ignore`,
+   `branches`, `tags`; GitHub's answers were recorded on github.com).
    `codeowners FILE PATH...` prints each path's owners as GitHub and as gitignore-based
    tools read the file.
 3. **The tool itself**, always the last word for the user's project, because it adds rules
    no glob library has (base directory, which ignore files count, defaults). Each has a
-   dry run that lists what it selects; they are in the table below. globdiff does not yet
-   model `.dockerignore`, Python's `fnmatch`/`pathlib`, Go's `path.Match` or GitHub's
-   filters: for those, use the dry run or the documentation linked in
+   dry run that lists what it selects; they are in the table below. globdiff also models
+   `.dockerignore` (BuildKit), Python's `fnmatch`, `PurePath.match` (3.11, 3.12, 3.13+),
+   `full_match` and `glob.glob`, Go's `path.Match` / `filepath.Match`, and GitHub's
+   workflow filters (`-d gha`, recorded on github.com); for anything else, use the dry run
+   or the documentation linked in
    [reference/dialects.md](reference/dialects.md), and say that the answer is not
    tool-checked when you could not run anything.
 
@@ -74,8 +80,8 @@ package.json:6:    "testMatch": ["**/[!_]*.test.js"]
 | tsconfig `include` / `exclude` | TypeScript's own matcher: `*`, `?`, `**/` only | the tsconfig's directory | root only | `tsc -p tsconfig.json --listFilesOnly` |
 | Jest `testMatch` | picomatch 4 (Jest 30), `dot: true` | **absolute** path | matches nothing | `jest --listTests` |
 | Jest `testPathIgnorePatterns`, `coveragePathIgnorePatterns`, `modulePathIgnorePatterns` | **regular expressions**, not globs | absolute path, substring | – | `jest --listTests` |
-| GitHub Actions `on.<push\|pull_request>.paths`, `paths-ignore` | GitHub's own filter | repository root, whole path | root only | none offline: the documented cheat sheet |
-| `CODEOWNERS` (`.github/`, root, `docs/`) | GitHub (gitignore-like, no `!`, no `[ ]`) | repository root | any depth | `codeowners FILE PATH` |
+| GitHub Actions `on.<push\|pull_request>.paths`, `paths-ignore` | GitHub's own filter (Go regexp) | repository root, whole path | root only | `globdiff list -d gha --filter paths -p PATTERN... FILE...` |
+| `CODEOWNERS` (`.github/`, root, `docs/`) | GitHub (gitignore-like, no `!`, `[ ]` is an error) | repository root | any depth | `codeowners FILE PATH` |
 | `package.json` `files`, `.npmignore` | npm (npm-packlist) | package root | root only | `npm pack --dry-run` |
 | `.editorconfig` `[section]` | EditorConfig cores | the file's directory | any depth | `globdiff -d editorconfig` |
 | fast-glob, tinyglobby, globby, Vite/Rollup filters, micromatch, minimatch in code | the library and version in the lockfile | the `cwd` option | root only | `globdiff -d minimatch10,picomatch4 --posix ...` |
@@ -160,7 +166,9 @@ file and line that decides, and a path that is already tracked is not affected b
 
 Recorded with the matcher `docker build` uses (moby/patternmatcher 0.6.1 through fsutil, the
 versions BuildKit pins; the cases are in
-[results.md](https://github.com/Perdume/proofworks/blob/main/research/glob-dialects/results.md)):
+[results.md](https://github.com/Perdume/proofworks/blob/main/research/glob-dialects/results.md);
+`globdiff list -d dockerignore -f .dockerignore PATH...` gives the same answers and names
+the deciding line):
 
 | `.dockerignore` | excluded from the context |
 |---|---|
@@ -228,16 +236,40 @@ to slashless ones, or load a gitignore-style file with `includeIgnoreFile` from
 
 ### GitHub Actions `paths`: `?` and `+` repeat the previous character
 
-From GitHub's [filter pattern cheat sheet](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#filter-pattern-cheat-sheet)
-(GitHub runs the filter; there is no offline oracle yet, so cite the documentation):
+GitHub runs the filter on its servers; `globdiff -d gha` reproduces its answers, which were
+recorded on github.com (1,247 workflow runs), and the
+[filter pattern cheat sheet](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#filter-pattern-cheat-sheet)
+gives the documented rules. For the fixture's `ci.yml` (`'src/**'`, `'*.md'`):
+
+```console
+$ globdiff list -d gha --filter paths -p 'src/**' -p '*.md' docs/guide.md README.md; echo "exit=$?"
+not included	docs/guide.md
+included	README.md	line 2: *.md
+=> runs (paths)
+exit=0
+$ globdiff match -d gha '**/README.md' xREADME.md
+yes	xREADME.md
+$ globdiff match -d gha '[!a]b' xb
+throws	xb	GitHub refuses the workflow: `!` inside `[]` (only ASCII letters and digits)
+```
+
 
 - `*` does not match `/`: `'*.md'` is the root only; `'**.md'` or `'**/*.md'` is every
   directory. Patterns are matched against the whole path from the repository root.
 - `?` means "zero or one of the preceding character" and `+` "one or more of it":
-  `'*.jsx?'` matches `page.js` and `page.jsx`. `[]` takes only `a-z`, `A-Z`, `0-9`.
+  `'*.jsx?'` matches `page.js` and `page.jsx`. GitHub turns the pattern into a regular
+  expression, so a `?` first in the pattern makes the start optional (`'?a'` matches every
+  path ending in `a`), `**/README.md` also matches `xREADME.md`, `\d` and `\b` are regex
+  escapes, and braces are literal (`'*.{js,ts}'` matches neither).
+- `[]` takes only letters, digits and `a-z`-style ranges; `[!a]`, `[_]`, `[.]` and
+  `a/***` make the **whole workflow file fail to load** (it never runs). Write `[^a]` to
+  negate.
+- `/docs/**` and `docs/` match nothing: changed files have no leading `/` and are files,
+  not directories. Write `docs/**`.
 - Order matters: a `!` pattern after a match excludes, a later positive pattern
-  re-includes. A list of only `!` patterns is invalid; `paths` and `paths-ignore` cannot be
-  combined on one event. Quote patterns that start with `*`, `[` or `!` in YAML.
+  re-includes, in `paths-ignore` too. A list of only `!` patterns loads but never runs;
+  `paths` and `paths-ignore` cannot be combined on one event. Quote patterns that start
+  with `*`, `[` or `!` in YAML.
 - A workflow skipped by a path filter leaves its required checks **Pending**, which blocks
   merging. Pushes of more than 1,000 commits always run; a diff of more than 3,000 files
   may not. Tag pushes ignore path filters.
@@ -254,7 +286,7 @@ exit=1
 ```
 
 The columns are GitHub's answer and a gitignore-based linter's. Use `/apps/` for the whole
-tree under the root's `apps`, `apps/` for every `apps` directory at any depth. GitHub ignores `!` and `[ ]` in CODEOWNERS, the last
+tree under the root's `apps`, `apps/` for every `apps` directory at any depth. `!` is not negation in CODEOWNERS and an unescaped `[ ]` makes the line an error that GitHub skips, the last
 matching line wins, and paths are case-sensitive
 ([GitHub docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#codeowners-syntax)).
 
