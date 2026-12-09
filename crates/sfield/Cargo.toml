@@ -1,0 +1,21 @@
+[package]
+name = "sfield"
+version = "0.1.0"
+description = "Zero-dependency HTTP Structured Field Values (RFC 8941) parser and serializer; passes the official httpwg conformance suite, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["http", "rfc8941", "structured-fields", "header", "no_std"]
+categories = ["parser-implementations", "no-std", "web-programming"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "sfield"
+required-features = ["std"]
