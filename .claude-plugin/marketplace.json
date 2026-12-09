@@ -9,7 +9,7 @@
     {
       "name": "proofworks",
       "source": "./skills",
-      "description": "Skills backed by zero-dependency, conformance-checked tools: cron schedules as each scheduler reads them (GitHub Actions, Kubernetes, crontab, Quartz, EventBridge), security reviews that prove where two parsers read the same URL, address, cookie, JSON, upload or archive differently, and dependency update reviews that summarise a lockfile change and flag tampering, with more to come.",
+      "description": "Skills backed by zero-dependency, conformance-checked tools: cron schedules as each scheduler reads them (GitHub Actions, Kubernetes, crontab, Quartz, EventBridge), security reviews that prove where two parsers read the same URL, address, cookie, JSON, upload or archive differently, dependency update reviews that summarise a lockfile change and flag tampering, and date format strings rendered as each library prints them, with more to come.",
       "category": "development",
       "tags": [
         "cron",
@@ -19,7 +19,8 @@
         "security",
         "ssrf",
         "dependencies",
-        "supply-chain"
+        "supply-chain",
+        "date-format"
       ]
     }
   ]
