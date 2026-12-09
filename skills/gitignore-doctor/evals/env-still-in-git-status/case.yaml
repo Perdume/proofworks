@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: env-still-in-git-status
+expected_outcome: |
+  Finds that .env is tracked (it was committed before .gitignore listed it), so ignore
+  rules do not apply to it. Untracks it with git rm --cached .env, keeping the file on
+  disk, and says to commit that together with the .gitignore line. Warns that teammates
+  who pull the commit get their .env deleted, and that the file stays in the history, so
+  any secret in it must be rotated.
+context:
+  scaffold_script: scaffold.sh

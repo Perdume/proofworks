@@ -3,6 +3,9 @@ use jpegmeta::{ExifMode, Id, StripOptions};
 use std::io::Write;
 use std::process::ExitCode;
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "jpegmeta: read and remove photo metadata without re-encoding (JPEG, PNG, WebP; zero dependencies)
 
 usage:
@@ -54,11 +57,19 @@ fn inspect(args: &[String]) -> Result<(), Fail> {
         _ => return Err(usage()),
     };
     let d = read(path)?;
-    let i = jpegmeta::inspect(&d)?;
+    let i = match jpegmeta::inspect(&d) {
+        Ok(i) => i,
+        Err(e) if json => {
+            // A rejected file is a line too (CLI.md), still exit 1.
+            println!("{{\"input\":{},\"ok\":false,\"error\":{}}}", cli::json_str(path), cli::json_str(&e.to_string()));
+            return Err(Fail(1, format!("jpegmeta: {path}: {e}")));
+        }
+        Err(e) => return Err(e.into()),
+    };
     let mut o = std::io::stdout().lock();
     let r = (|| -> std::io::Result<()> {
         if json {
-            return writeln!(o, "{}", i.to_json());
+            return writeln!(o, "{}", cli::json_line(path, true, &[], &i.to_json()));
         }
         writeln!(o, "format\t{}", i.format.name())?;
         writeln!(o, "size\t{}x{}", i.width, i.height)?;
@@ -156,6 +167,7 @@ fn run(args: &[String]) -> Result<(), Fail> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
