@@ -63,7 +63,10 @@ async function save(name, bytes, type) {
   const blob = new Blob([bytes], { type });
   if (window.claude?.use) {
     await Promise.race([dlReady, new Promise((r) => setTimeout(r, 1500))]);
-    if (downloads) { await downloads.save({ filename: name, data: blob }); return; }
+    if (downloads) {
+      try { await downloads.save({ filename: name, data: blob }); } catch (e) { throw new Error('저장하지 않았어요 (' + (e && e.message ? e.message : e) + ')'); }
+      return;
+    }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -278,7 +281,7 @@ async function getFile(kind) {
     await save(meta.file, data, TYPES[kind]);
     status(`${meta.file} 저장 (${Math.max(1, Math.round(data.length / 1024))} KB)` + (kind === 'hwpx' ? ' · 한글 2014 이후에서 열려요' : ''), 'ok');
   } catch (e) {
-    status('만들지 못했어요: ' + e.message, 'err');
+    status(/^저장하지/.test(e.message) ? e.message : '만들지 못했어요: ' + e.message, 'err');
   } finally {
     btn.disabled = false;
   }
