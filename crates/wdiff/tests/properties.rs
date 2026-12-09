@@ -20,12 +20,13 @@ struct Tally {
     moves: usize,
     moves_found: usize,
     hunks: usize,
+    as_moves: usize,
 }
 
-fn run_case(seed: u64, paras: usize, edits: usize, moves: usize, t: &mut Tally) {
+fn run_case(seed: u64, paras: usize, edits: usize, moves: usize, templated: bool, t: &mut Tally) {
     let mut g = Gen::new(seed);
-    let da = g.doc(paras);
-    let (db, eds) = revise(&mut g, &da, edits, moves);
+    let da = if templated { g.templated_doc(paras) } else { g.doc(paras) };
+    let (db, eds) = revise_with(&mut g, &da, edits, moves, templated);
     let (a, at_a) = render(&da);
     let (b, at_b) = render(&db);
     let ctx = || format!("seed {seed}\nA:\n{a}\nB:\n{b}");
@@ -46,13 +47,22 @@ fn run_case(seed: u64, paras: usize, edits: usize, moves: usize, t: &mut Tally) 
         match &e.expect {
             Expect::Change(class) => {
                 t.edits += 1;
+                // A deleted and an inserted paragraph that differ in a few tokens (templated
+                // clauses whose numbers happen to agree) may be reported as one edited move:
+                // the move's halves then cover the edits.
                 let mut hit = None;
                 for (k, h) in d.hunks.iter().enumerate() {
-                    if h.kind == Kind::Move {
+                    if h.kind == Kind::Move && class.is_some() {
                         continue;
                     }
                     if ar.iter().any(|r| touches(&h.a_range, r)) || br.iter().any(|r| touches(&h.b_range, r)) {
                         explained[k] = true;
+                        if let Some(p) = h.pair {
+                            explained[p] = true;
+                        }
+                        if h.kind == Kind::Move {
+                            t.as_moves += 1;
+                        }
                         hit.get_or_insert(k);
                     }
                 }
@@ -90,18 +100,40 @@ fn run_case(seed: u64, paras: usize, edits: usize, moves: usize, t: &mut Tally) 
 
 #[test]
 fn random_revisions() {
-    let mut t = Tally { cases: 0, edits: 0, found: 0, classed: 0, class_ok: 0, moves: 0, moves_found: 0, hunks: 0 };
+    let mut t = Tally { cases: 0, edits: 0, found: 0, classed: 0, class_ok: 0, moves: 0, moves_found: 0, hunks: 0, as_moves: 0 };
     let mut r = Rng(0x5EED_0001);
     for case in 0..3000u64 {
         let paras = r.range(1, 40);
         let edits = r.range(0, 8);
         let moves = r.range(0, 2);
-        run_case(case * 7919 + 13, paras, edits, moves, &mut t);
+        run_case(case * 7919 + 13, paras, edits, moves, false, &mut t);
     }
     println!(
-        "properties: {} revisions, exact apply and structure ok, default = exact minus spacing; recall {}/{} edits, \
+        "properties: {} revisions of random clauses, exact apply and structure ok, default = exact minus spacing; recall {}/{} edits, \
          class {}/{} number changes, moves {}/{}; precision: all {} reported hunks match an edit",
         t.cases, t.found, t.edits, t.class_ok, t.classed, t.moves_found, t.moves, t.hunks
+    );
+    assert_eq!(t.found, t.edits);
+    assert_eq!(t.moves_found, t.moves);
+}
+
+/// The probe's documents: every clause the same template, only numbers differ, so every
+/// paragraph is similar to every other one.
+#[test]
+fn templated_revisions() {
+    let mut t = Tally { cases: 0, edits: 0, found: 0, classed: 0, class_ok: 0, moves: 0, moves_found: 0, hunks: 0, as_moves: 0 };
+    let mut r = Rng(0x5EED_0002);
+    for case in 0..1500u64 {
+        let paras = r.range(1, 60);
+        let edits = r.range(0, 8);
+        let moves = r.range(0, 2);
+        run_case(case * 104_729 + 7, paras, edits, moves, true, &mut t);
+    }
+    println!(
+        "properties: {} revisions of templated clauses (p10), recall {}/{} edits, class {}/{} number changes, \
+         moves {}/{}; precision: all {} reported hunks match an edit ({} paragraph insertions or deletions \
+         read as an edited move of a look-alike clause)",
+        t.cases, t.found, t.edits, t.class_ok, t.classed, t.moves_found, t.moves, t.hunks, t.as_moves
     );
     assert_eq!(t.found, t.edits);
     assert_eq!(t.moves_found, t.moves);

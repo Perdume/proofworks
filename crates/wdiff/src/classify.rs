@@ -252,7 +252,7 @@ fn is_weekday_word(t: &str) -> bool {
     let mut cs = t.chars();
     let Some(c) = cs.next() else { return false };
     let rest = cs.as_str();
-    matches!(c, '월' | '화' | '수' | '목' | '금' | '토' | '일') && (rest.is_empty() || rest == "요일")
+    matches!(c, '월' | '화' | '수' | '목' | '금' | '토' | '일') && (rest.is_empty() || rest.starts_with("요일"))
 }
 
 /// A weekday word that belongs to a date: `목요일`, or `(목)` after a day.
@@ -261,7 +261,7 @@ fn weekday(s: &Side, k: usize) -> bool {
     if !is_weekday_word(t) {
         return false;
     }
-    if t.ends_with("요일") {
+    if t.contains("요일") {
         return true;
     }
     let Some(o) = prev(s, k) else { return false };
@@ -314,7 +314,7 @@ fn role(s: &Side, k: usize) -> Class {
     if is_amount_unit(nt) || magnitude_then_won(s, k) || CURRENCY_PREFIX.contains(&pt) {
         return Class::Amount;
     }
-    if starts_any(nt, RATIO_UNITS) && !starts_any(nt, NOT_RATIO) {
+    if (starts_any(nt, RATIO_UNITS) && !starts_any(nt, NOT_RATIO)) || pt.ends_with("분의") {
         return Class::Ratio;
     }
     if date_chain(s, k) || year_month_decimal(t) {

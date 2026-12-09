@@ -161,6 +161,42 @@ impl Gen {
         (0..paras).map(|i| self.paragraph(i + 1)).collect()
     }
 
+    /// The clause of the p10 probe: every paragraph the same words, only the numbers differ.
+    pub fn templated(&mut self, no: usize) -> Vec<Word> {
+        let r = &mut self.r;
+        let amount = format!("{}원(부가세", commas(r.range(1, 98) as u64 * 100_000));
+        let (m, d) = (r.range(1, 12), r.range(1, 28));
+        let days = *r.pick(&[7usize, 10, 14, 30, 60]);
+        let spec: Vec<(String, Option<Class>)> = vec![
+            (format!("제{no}조(대금)"), None),
+            ("갑은".into(), None),
+            ("을에게".into(), None),
+            ("용역".into(), None),
+            ("대금으로".into(), None),
+            ("금".into(), None),
+            (amount, Some(Class::Amount)),
+            ("별도)을".into(), None),
+            ("2026.".into(), None),
+            (format!("{m}."), None),
+            (format!("{d}.까지"), Some(Class::Date)),
+            ("지급한다.".into(), None),
+            ("지급은".into(), None),
+            ("계좌".into(), None),
+            ("이체로".into(), None),
+            ("하며".into(), None),
+            ("세금계산서".into(), None),
+            ("발행일로부터".into(), None),
+            (format!("{days}일"), Some(Class::Period)),
+            ("이내로".into(), None),
+            ("한다.".into(), None),
+        ];
+        spec.into_iter().map(|(t, c)| self.w(t, c)).collect()
+    }
+
+    pub fn templated_doc(&mut self, paras: usize) -> Doc {
+        (0..paras).map(|i| self.templated(i + 1)).collect()
+    }
+
     /// A new value for a number slot, different from the old one.
     fn change_slot(&mut self, w: &Word) -> String {
         loop {
@@ -194,6 +230,11 @@ pub struct Edit {
 }
 
 pub fn revise(g: &mut Gen, a: &Doc, edits: usize, moves: usize) -> (Doc, Vec<Edit>) {
+    revise_with(g, a, edits, moves, false)
+}
+
+/// `templated`: inserted paragraphs follow the probe's template too.
+pub fn revise_with(g: &mut Gen, a: &Doc, edits: usize, moves: usize, templated: bool) -> (Doc, Vec<Edit>) {
     let mut b: Doc = a.clone();
     let mut out = Vec::new();
     let n = a.len();
@@ -300,7 +341,7 @@ pub fn revise(g: &mut Gen, a: &Doc, edits: usize, moves: usize) -> (Doc, Vec<Edi
             }
             5 => {
                 // A new paragraph after p.
-                let np = g.paragraph(900 + p);
+                let np = if templated { g.templated(900 + p) } else { g.paragraph(900 + p) };
                 out.push(Edit { expect: Expect::Change(None), a_ids: vec![], b_ids: np.iter().map(|w| w.id).collect() });
                 inserted.push((p, np));
             }

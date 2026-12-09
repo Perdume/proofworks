@@ -225,8 +225,189 @@ pub(crate) fn diff(a: &str, b: &str, opts: &Options) -> Diff {
     }
 }
 
-/// Exact moves (an unaligned paragraph of the old text equal to one of the new text) and
-/// edited moves (similar enough, in another part of the document).
+/// Token keys of paragraph `p` in order. The article number of a paragraph that starts with
+/// `제N조` counts as the same token whatever N is: a clause renumbered as it moved is still the
+/// same clause.
+fn seq(s: &Side, p: usize) -> Vec<u32> {
+    let pr = &s.paras[p];
+    let (t0, t1) = (pr.t0 as usize, pr.t1 as usize);
+    let mut v: Vec<u32> = s.toks[t0..t1].iter().map(|t| t.key).collect();
+    if t1 - t0 >= 2 && s.toks[t0 + 1].kind == TokenKind::Number && s.tok_text(t0).ends_with('제') {
+        v[1] = u32::MAX;
+    }
+    v
+}
+
+fn sorted(mut v: Vec<u32>) -> Vec<u32> {
+    v.sort_unstable();
+    v
+}
+
+/// Number of separate places where two token sequences differ.
+fn change_runs(x: &[u32], y: &[u32]) -> usize {
+    let mut alpha: Vec<u32> = x.iter().chain(y.iter()).copied().collect();
+    alpha.sort_unstable();
+    alpha.dedup();
+    let dense = |v: &[u32]| -> Vec<u32> { v.iter().map(|k| alpha.binary_search(k).unwrap_or(0) as u32).collect() };
+    let pairs = Aligner::new(alpha.len()).align(&dense(x), &dense(y));
+    let (mut i, mut j, mut runs) = (0usize, 0usize, 0usize);
+    for k in 0..=pairs.len() {
+        let (pi, pj) = pairs.get(k).map_or((x.len(), y.len()), |p| (p.0 as usize, p.1 as usize));
+        if pi > i || pj > j {
+            runs += 1;
+        }
+        i = pi + 1;
+        j = pj + 1;
+    }
+    runs
+}
+
+/// Dice coefficient of two sorted bags, in thousandths.
+fn dice(x: &[u32], y: &[u32]) -> u32 {
+    if x.is_empty() && y.is_empty() {
+        return 1000;
+    }
+    (2000 * common_count(x, y) / (x.len() + y.len())) as u32
+}
+
+/// Paragraph ids with every number masked: a clause that was renumbered or whose amount
+/// changed keeps its masked id.
+fn masked_ids(s: &Side, mit: &mut Interner) -> Vec<u32> {
+    let mut buf: Vec<u8> = Vec::new();
+    s.paras
+        .iter()
+        .map(|p| {
+            buf.clear();
+            for t in &s.toks[p.t0 as usize..p.t1 as usize] {
+                let k = if t.kind == TokenKind::Number { u32::MAX } else { t.key };
+                buf.extend_from_slice(&k.to_le_bytes());
+            }
+            mit.intern(&buf)
+        })
+        .collect()
+}
+
+/// Paragraphs edited in place: within each gap between equal paragraphs, the paragraphs that
+/// pair up in order, first by masked id, then by similarity (Dice of at least 0.6, by dynamic
+/// programming over the gap). A pair is not made when either paragraph is more similar to an
+/// unaligned paragraph in another gap (it moved there). They are not move candidates.
+struct Sim<'s, 'a> {
+    sa: &'s Side<'a>,
+    sb: &'s Side<'a>,
+    seqs_a: Vec<Vec<u32>>,
+    seqs_b: Vec<Vec<u32>>,
+    bags_a: Vec<Vec<u32>>,
+    bags_b: Vec<Vec<u32>>,
+    best_out_a: Vec<u32>,
+    best_out_b: Vec<u32>,
+}
+
+impl Sim<'_, '_> {
+    fn dice(&self, p: usize, q: usize) -> u32 {
+        dice(&self.bags_a[p], &self.bags_b[q])
+    }
+    fn ok(&self, p: usize, q: usize, d: u32) -> bool {
+        d >= self.best_out_a[p] && d >= self.best_out_b[q]
+    }
+    /// Similar enough to be the same paragraph moved and lightly edited: at least 4 tokens each,
+    /// a Dice coefficient of at least 0.8, and the differences in one place (one more per 80
+    /// tokens). A clause with the same template but other numbers in several places is not one.
+    fn movable(&self, p: usize, q: usize) -> Option<u32> {
+        let (x, y) = (&self.bags_a[p], &self.bags_b[q]);
+        let (la, lb) = (x.len(), y.len());
+        if la < 4 || lb < 4 || la * 5 < lb * 3 || lb * 5 < la * 3 {
+            return None;
+        }
+        let c = common_count(x, y);
+        let d = (2000 * c / (la + lb)) as u32;
+        if d < 800 || (la - c) + (lb - c) > 8.max((la + lb) / 10) {
+            return None;
+        }
+        (change_runs(&self.seqs_a[p], &self.seqs_b[q]) <= 1.max((la + lb) / 80)).then_some(d)
+    }
+}
+
+fn soft_pairs(sim: &Sim, ppairs: &[(u32, u32)], ma: &[u32], mb: &[u32], n_masked: usize) -> Vec<(u32, u32)> {
+    let (na, nb) = (sim.sa.paras.len(), sim.sb.paras.len());
+    let mut out = Vec::new();
+    let mut mal = Aligner::new(n_masked);
+    let (mut a0, mut b0) = (0usize, 0usize);
+    for k in 0..=ppairs.len() {
+        let (a1, b1) = ppairs.get(k).map_or((na, nb), |&(i, j)| (i as usize, j as usize));
+        if a1 > a0 && b1 > b0 {
+            let pairs: Vec<(usize, usize)> = mal
+                .align(&ma[a0..a1], &mb[b0..b1])
+                .into_iter()
+                .map(|(i, j)| (a0 + i as usize, b0 + j as usize))
+                .filter(|&(p, q)| sim.ok(p, q, sim.dice(p, q)))
+                .collect();
+            let (mut x0, mut y0) = (a0, b0);
+            for q in 0..=pairs.len() {
+                let (x1, y1) = pairs.get(q).copied().unwrap_or((a1, b1));
+                if x1 > x0 && y1 > y0 && (x1 - x0) * (y1 - y0) <= 40_000 {
+                    similar_in_order(sim, x0..x1, y0..y1, &mut out);
+                }
+                if q < pairs.len() {
+                    out.push((x1 as u32, y1 as u32));
+                    x0 = x1 + 1;
+                    y0 = y1 + 1;
+                }
+            }
+        }
+        if k < ppairs.len() {
+            a0 = a1 + 1;
+            b0 = b1 + 1;
+        }
+    }
+    out.sort_unstable();
+    out
+}
+
+/// The in-order pairing of paragraphs `xa` with `xb` that maximizes the total similarity, among
+/// pairs with a Dice coefficient of at least 0.6.
+fn similar_in_order(sim: &Sim, xa: Range<usize>, xb: Range<usize>, out: &mut Vec<(u32, u32)>) {
+    let (n, m) = (xa.len(), xb.len());
+    let w = m + 1;
+    let mut dp = vec![0u32; (n + 1) * w];
+    let score = |i: usize, j: usize| -> u32 {
+        let (p, q) = (xa.start + i, xb.start + j);
+        let d = sim.dice(p, q);
+        if d >= 600 && sim.ok(p, q, d) { d } else { 0 }
+    };
+    let mut sc = vec![0u32; n * m];
+    for i in 0..n {
+        for j in 0..m {
+            sc[i * m + j] = score(i, j);
+        }
+    }
+    for i in 1..=n {
+        for j in 1..=m {
+            let s = sc[(i - 1) * m + j - 1];
+            let diag = if s > 0 { dp[(i - 1) * w + j - 1] + s } else { 0 };
+            dp[i * w + j] = dp[(i - 1) * w + j].max(dp[i * w + j - 1]).max(diag);
+        }
+    }
+    let (mut i, mut j) = (n, m);
+    let mut got = Vec::new();
+    while i > 0 && j > 0 {
+        let v = dp[i * w + j];
+        if v == dp[(i - 1) * w + j] {
+            i -= 1;
+        } else if v == dp[i * w + j - 1] {
+            j -= 1;
+        } else {
+            got.push(((xa.start + i - 1) as u32, (xb.start + j - 1) as u32));
+            i -= 1;
+            j -= 1;
+        }
+    }
+    got.reverse();
+    out.extend(got);
+}
+
+/// Moves among the paragraphs that are neither equal to one in the same place nor edited in
+/// place: equal paragraphs first (exact moves), then equal up to numbers (a clause renumbered
+/// as it moved), then similar ones (Dice of at least 0.8) in another part of the document.
 fn find_moves(sa: &Side, sb: &Side, ppairs: &[(u32, u32)]) -> Vec<Move> {
     let mut ma = vec![false; sa.paras.len()];
     let mut mb = vec![false; sb.paras.len()];
@@ -234,63 +415,92 @@ fn find_moves(sa: &Side, sb: &Side, ppairs: &[(u32, u32)]) -> Vec<Move> {
         ma[i as usize] = true;
         mb[j as usize] = true;
     }
-    let ua: Vec<usize> = (0..sa.paras.len()).filter(|&p| !ma[p]).collect();
-    let ub: Vec<usize> = (0..sb.paras.len()).filter(|&p| !mb[p]).collect();
+    if ma.iter().all(|&x| x) || mb.iter().all(|&x| x) {
+        return Vec::new();
+    }
+    let ua0: Vec<usize> = (0..sa.paras.len()).filter(|&p| !ma[p]).collect();
+    let ub0: Vec<usize> = (0..sb.paras.len()).filter(|&p| !mb[p]).collect();
+    // Similarity of unaligned paragraphs: bags, and each one's best match in another gap.
+    let mut sim = Sim {
+        sa,
+        sb,
+        seqs_a: (0..sa.paras.len()).map(|p| if ma[p] { Vec::new() } else { seq(sa, p) }).collect(),
+        seqs_b: (0..sb.paras.len()).map(|q| if mb[q] { Vec::new() } else { seq(sb, q) }).collect(),
+        bags_a: Vec::new(),
+        bags_b: Vec::new(),
+        best_out_a: vec![0; sa.paras.len()],
+        best_out_b: vec![0; sb.paras.len()],
+    };
+    sim.bags_a = sim.seqs_a.iter().map(|v| sorted(v.clone())).collect();
+    sim.bags_b = sim.seqs_b.iter().map(|v| sorted(v.clone())).collect();
+    let gap_a = |p: usize| ppairs.partition_point(|e| (e.0 as usize) < p);
+    let gap_b = |q: usize| ppairs.partition_point(|e| (e.1 as usize) < q);
+    let small = ua0.len() * ub0.len() <= 40_000;
+    if small {
+        for &p in &ua0 {
+            for &q in &ub0 {
+                if gap_a(p) != gap_b(q)
+                    && let Some(d) = sim.movable(p, q)
+                {
+                    sim.best_out_a[p] = sim.best_out_a[p].max(d);
+                    sim.best_out_b[q] = sim.best_out_b[q].max(d);
+                }
+            }
+        }
+    }
+    let mut mit = Interner::new();
+    let mia = masked_ids(sa, &mut mit);
+    let mib = masked_ids(sb, &mut mit);
+    let soft = soft_pairs(&sim, ppairs, &mia, &mib, mit.len());
+    let mut all: Vec<(u32, u32)> = ppairs.iter().chain(soft.iter()).copied().collect();
+    all.sort_unstable();
+    for &(i, j) in &soft {
+        ma[i as usize] = true;
+        mb[j as usize] = true;
+    }
+    let ua: Vec<usize> = ua0.iter().filter(|&&p| !ma[p]).copied().collect();
+    let ub: Vec<usize> = ub0.iter().filter(|&&q| !mb[q]).copied().collect();
     let mut found: Vec<(usize, usize, bool)> = Vec::new();
     if ua.is_empty() || ub.is_empty() {
         return Vec::new();
     }
     let long_enough = |s: &Side, p: usize| visible_chars(&s.text[s.para_range(p)]) >= 6;
-    // Exact: equal paragraph ids, paired in order.
-    let mut by_id: Vec<(u32, usize)> = ua.iter().map(|&p| (sa.paras[p].id, p)).collect();
-    by_id.sort_unstable();
+    let region_a = |p: usize| all.partition_point(|e| (e.0 as usize) < p);
+    let region_b = |q: usize| all.partition_point(|e| (e.1 as usize) < q);
     let mut used_a = vec![false; sa.paras.len()];
     let mut used_b = vec![false; sb.paras.len()];
+    // Exact: equal ids paired in order.
+    let mut by_id: Vec<(u32, usize)> = ua.iter().map(|&p| (sa.paras[p].id, p)).collect();
+    by_id.sort_unstable();
     for &q in &ub {
+        if !long_enough(sb, q) {
+            continue;
+        }
         let id = sb.paras[q].id;
-        let lo = by_id.partition_point(|e| e.0 < id);
-        let mut k = lo;
+        let mut k = by_id.partition_point(|e| e.0 < id);
         while k < by_id.len() && by_id[k].0 == id && used_a[by_id[k].1] {
             k += 1;
         }
-        if k < by_id.len() && by_id[k].0 == id && long_enough(sb, q) {
+        if k < by_id.len() && by_id[k].0 == id {
             used_a[by_id[k].1] = true;
             used_b[q] = true;
             found.push((by_id[k].1, q, false));
         }
     }
-    // Edited: token multisets with a Dice coefficient of at least 0.8, in different regions
-    // (between different aligned paragraphs: within one region the token diff shows the edit
-    // in place).
-    let ra: Vec<usize> = ua.iter().filter(|&&p| !used_a[p]).copied().collect();
-    let rb: Vec<usize> = ub.iter().filter(|&&p| !used_b[p]).copied().collect();
-    if !ra.is_empty() && !rb.is_empty() && ra.len() * rb.len() <= 40_000 {
-        let region_a = |p: usize| ppairs.partition_point(|e| (e.0 as usize) < p);
-        let region_b = |p: usize| ppairs.partition_point(|e| (e.1 as usize) < p);
-        let bag = |s: &Side, p: usize| -> Vec<u32> {
-            let pr = &s.paras[p];
-            let mut v: Vec<u32> = s.toks[pr.t0 as usize..pr.t1 as usize].iter().map(|t| t.key).collect();
-            v.sort_unstable();
-            v
-        };
-        let bags_a: Vec<Vec<u32>> = ra.iter().map(|&p| bag(sa, p)).collect();
-        let bags_b: Vec<Vec<u32>> = rb.iter().map(|&p| bag(sb, p)).collect();
-        let mut cand: Vec<(u64, usize, usize)> = Vec::new();
-        for (y, &q) in rb.iter().enumerate() {
-            let lb = bags_b[y].len();
-            if lb < 4 || !long_enough(sb, q) {
+    // Edited: movable pairs in different regions (within one region the token diff shows the
+    // edit in place), best pairs first.
+    if small {
+        let mut cand: Vec<(u32, usize, usize)> = Vec::new();
+        for &q in &ub {
+            if used_b[q] || !long_enough(sb, q) {
                 continue;
             }
-            for (x, &p) in ra.iter().enumerate() {
-                let la = bags_a[x].len();
-                if la < 4 || la * 5 < lb * 3 || lb * 5 < la * 3 || region_a(p) == region_b(q) {
+            for &p in &ua {
+                if used_a[p] || region_a(p) == region_b(q) {
                     continue;
                 }
-                let common = common_count(&bags_a[x], &bags_b[y]);
-                // dice >= 0.8  <=>  2 * common * 5 >= 4 * (la + lb)
-                if 10 * common >= 4 * (la + lb) {
-                    let score = (common as u64 * 2_000_000) / (la + lb) as u64;
-                    cand.push((u64::MAX - score, p, q));
+                if let Some(d) = sim.movable(p, q) {
+                    cand.push((1000 - d, p, q));
                 }
             }
         }
