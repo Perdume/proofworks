@@ -1,0 +1,81 @@
+Round 28 — purl (Package URL) parser/normalizer/canonicalizer
+=============================================================
+
+Target (self-directed): Package URL (purl), the backbone identifier of SBOM
+formats (CycloneDX, SPDX) and vuln feeds (OSV, GHSA). Supply-chain layer
+(continues round 23 imgref). If two tools parse/re-emit the same purl string
+differently, they mint different identifiers and silently miss matches.
+
+Oracle: github.com/package-url/packageurl-go v0.1.7 — the implementation
+embedded in Syft and Grype (the most widely deployed SBOM/scan tools). It is a
+clean spec string-split parser (FromString -> Normalize -> ToString). Fetched
+with `go get github.com/package-url/packageurl-go@v0.1.7`.
+
+Why this oracle (red-team):
+  - Runnable reference => third party reruns gen.py to re-verify in seconds.
+  - packageurl-python has url.urlsplit quirks; the purl-spec test-suite JSON
+    moved (issue #407, 404). packageurl-go is the cleanest runnable oracle and
+    the one that actually ships in production scanners.
+  - Existing Rust crate `packageurl` depends on percent-encoding + phf; a
+    zero-dep no_std/wasm port is a real gap (a supply-chain tool shouldn't carry
+    its own supply-chain surface).
+
+Files:
+  probe.go   JSON batch oracle: reads ["purl", ...] from argv[1], prints
+             [{input, valid, canonical, type, namespace, name, version,
+               qualifiers, subpath, utf8_ok}]. utf8_ok flags any decoded
+             component (incl. a qualifier value) that is not valid UTF-8.
+  gen.py     builds crafted (scheme casing, percent en/decode, per-type
+             normalization, qualifier sort/lowercase/drop-empty/dup/semicolon,
+             version @, subpath ./.., npm scope, multibyte, slash-absorption,
+             every custom-rule type) + 7000 fuzzed purls, runs probe.go, drops
+             out-of-scope (non-UTF8) cases, emits crates/purl/tests/corpus.rs.
+  go.mod     module purlprobe, requires packageurl-go v0.1.7.
+
+Algorithm captured from packageurl.go (998 lines), ported faithfully:
+  - scheme: len>=4 && lower(purl[:4])=="pkg:"; strip leading '/'.
+  - subpath = everything after first '#', per-segment percent-decoded.
+  - query   = everything after first '?'.
+  - type    = up to first '/', ASCII-lowered (Cut; no '/' => missing type/name).
+  - qualifiers: split '&'; ';' in a pair => error; empty pair skipped; key
+    lowered + validated [A-Za-z.-_][0-9A-Za-z.-_]*; value PathUnescape'd.
+  - name/version/namespace: npm scope rules; rightmost '@' (idx>0) -> version;
+    rightmost '/' -> name; remaining split '/', empty dropped, each decoded,
+    joined; empty name => error.
+  - Normalize: valid type grammar [A-Za-z.-+][0-9A-Za-z.-+]*; trim '/' on ns;
+    qualifiers normalized (drop empty value, lower key, sort, dup => error);
+    empty name => error; subpath '.'/'..' only at index 0 (checked on untrimmed,
+    then trim '/'); typeAdjust namespace/name/version; validCustomRules.
+  - percent decode = url.PathUnescape: '%' needs two hex; '+' literal.
+  - percent encode: unreserved = alnum + - . _ ~ : ; everything else %XX
+    (uppercase hex). Namespace splits on '/'; name/version encode '/' as %2F;
+    subpath keeps '/'. Qualifier key/value use the same unreserved set.
+
+Scope decision (UTF-8):
+  purl spec mandates UTF-8 components. packageurl-go stores raw decoded BYTES;
+  Go's json encoder lossily replaces invalid UTF-8 with U+FFFD. This crate
+  rejects non-UTF8 components after decode (strictly more spec-correct). The
+  differential is therefore restricted to the UTF-8-valid subset both agree on;
+  gen.py drops the pathological fuzz-only cases.
+
+Iteration to 0 mismatch:
+  7 fails  -> qualifier VALUE decoding to invalid UTF-8 (%AB) was not covered by
+              the initial ns/name/version/subpath-only U+FFFD filter.
+              Fix: probe.go emits utf8_ok covering qualifier values too.
+  5 fails  -> Go strings.ToLower (per-type ns/name lowercasing on golang, pypi,
+              github, deb, ...) REPAIRS an invalid byte into U+FFFD, yielding a
+              valid-UTF8 string (utf8_ok=true) that ASCII-only lowercasing never
+              produces. Fix: also drop valid cases whose components contain
+              U+FFFD or whose canonical contains %EF%BF%BD.
+  0 fails  -> 6989 cases (1441 valid), exact match.
+
+Results (make verify.purl):
+  oracle:      6989 purls (1441 valid) match packageurl-go v0.1.7 exactly.
+  robustness:  300k random + 200k structured strings; no panic; deterministic;
+               canonical is pure ASCII and a fixed point of parse (idempotent);
+               121,874 valid in the structured pass.
+  documented:  scope @ -> %40, qualifier sort/drop, pypi _->-, multibyte
+               uppercase hex, cpan/julia/chrome-extension custom rules.
+  hygiene:     no_std + alloc, forbid(unsafe_code), 0 external deps, wasm32.
+
+Regenerate: cd research/round28/purl && go get github.com/package-url/packageurl-go@v0.1.7 && python3 -I gen.py

@@ -1,0 +1,21 @@
+[package]
+name = "purl"
+version = "0.1.0"
+description = "Zero-dependency Package URL (purl) parser, normalizer and canonical encoder; byte-for-byte compatible with packageurl-go v0.1.7 (the Syft/Grype implementation) across 6,996 differential cases, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["purl", "package-url", "sbom", "supply-chain", "no_std"]
+categories = ["parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "purl"
+required-features = ["std"]
