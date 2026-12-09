@@ -42,8 +42,13 @@ fn die(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::from(128)
 }
 
-const USAGE: &str =
-    "usage: ignorespec [-C DIR] [--plain] [--before-2.52] [--[no-]ignore-case] <command> ...
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+ignorespec - git's ignore rules without git: decides every path exactly as git does
+
+usage: ignorespec [-C DIR] [--plain] [--before-2.52] [--[no-]ignore-case] <command> ...
 commands:
   why [--json] PATH...           explain why each path is or is not ignored
   check [-v] [-n] [-z] [--stdin] [--no-index] PATH...
@@ -58,9 +63,22 @@ commands:
                                  ignores, --ignored keeps only that
   conform FILE...                run conformance case files (SPEC.md format)
   conform-glob FILE...           run glob conformance case files (GLOB.md)
+
+options (before the command):
+  -C DIR             run as if started in DIR
+  --plain            no git repository: the current directory is the top and
+                     only .gitignore files count
+  --before-2.52      follow git releases older than 2.52.0 (SPEC.md 4.3)
+  --[no-]ignore-case override core.ignoreCase
+  -h, --help         print this help
+  -V, --version      print the version
+
+exit status: check and why, as git check-ignore: 0 some path is ignored, 1 none
+is, 128 an error; conform: 0 all cases pass, 1 a case fails; 2 usage error
 ";
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut g = Global {
         cwd: std::env::current_dir().unwrap_or_default(),
@@ -90,16 +108,12 @@ fn main() -> ExitCode {
                 g.ignore_case = Some(false);
                 args.remove(0);
             }
-            "-h" | "--help" => {
-                print!("{USAGE}");
-                return ExitCode::SUCCESS;
-            }
             _ => break,
         }
     }
     if args.is_empty() {
-        eprint!("{USAGE}");
-        return ExitCode::from(129);
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
     }
     let cmd = args.remove(0);
     match cmd.as_str() {
@@ -109,10 +123,7 @@ fn main() -> ExitCode {
         "conform" => conform(&args),
         "glob" => glob(&g, &args),
         "conform-glob" => conform_glob(&args),
-        _ => {
-            eprint!("{USAGE}");
-            ExitCode::from(129)
-        }
+        _ => cli::usage_error(format_args!("unknown command '{cmd}'")),
     }
 }
 
@@ -218,14 +229,14 @@ fn check(g: &Global, args: &[String]) -> ExitCode {
                 "--no-index" => no_index = true,
                 "-q" | "--quiet" => quiet = true,
                 "--" => opts = false,
-                _ => return die(format!("check: unknown option {a}")),
+                _ => cli::usage_error(format_args!("check: unknown option '{a}'")),
             }
         } else {
             paths.push(arg_bytes(std::ffi::OsStr::new(a)));
         }
     }
     if non_matching && !verbose {
-        return die("check: --non-matching is only valid with --verbose");
+        cli::usage_error("check: --non-matching is only valid with --verbose");
     }
     let (repo, index) = match open(g) {
         Ok(r) => r,
@@ -233,6 +244,7 @@ fn check(g: &Global, args: &[String]) -> ExitCode {
     };
     let quote_path = repo.config.quote_path.unwrap_or(true);
     if stdin {
+        cli::stdin_or_usage(USAGE);
         let mut buf = Vec::new();
         if io::stdin().lock().read_to_end(&mut buf).is_err() {
             return die("cannot read standard input");
@@ -588,7 +600,7 @@ fn ls(g: &Global, args: &[String]) -> ExitCode {
             "-i" | "--ignored" => ignored = true,
             "-z" => z = true,
             "--directory" => directory = true,
-            _ => return die(format!("ls: unknown option {a}")),
+            _ => cli::usage_error(format_args!("ls: unknown option '{a}'")),
         }
     }
     let (repo, index) = match open(g) {
@@ -648,7 +660,7 @@ fn glob(g: &Global, args: &[String]) -> ExitCode {
                 "--exclude-standard" => filter = Some(false),
                 "--ignored" => filter = Some(true),
                 "--" => take_opts = false,
-                _ => return die(format!("glob: unknown option {a}")),
+                _ => cli::usage_error(format_args!("glob: unknown option '{a}'")),
             }
         } else {
             words.push(arg_bytes(std::ffi::OsStr::new(a)));
@@ -727,6 +739,7 @@ fn conform(files: &[String]) -> ExitCode {
     let (mut n, mut bad, mut paths) = (0usize, 0usize, 0usize);
     let stdin;
     let inputs: Vec<(String, String)> = if files.is_empty() || files == ["-"] {
+        cli::stdin_or_usage(USAGE);
         let mut s = String::new();
         let _ = io::stdin().lock().read_to_string(&mut s);
         stdin = s;
