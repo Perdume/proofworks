@@ -208,7 +208,8 @@ final release also matches:
 | `>=1.0.0` | 1.0.0 1.9.0 2.0.0rc1 | 1.0.0, 1.9.0, 2.0.0-rc.1 | 1.0.0, 1.9.0 |
 <!-- /oracle -->
 
-To answer "which of these versions would pip take" in Python, use `filter()` on the whole
+`python_requirement_check` (and `verdiff pep440 filter`) answer "which of these versions would
+pip take" with `filter()`'s semantics, without Python. In Python, use `filter()` on the whole
 candidate list (or ask pip itself with `pip install --dry-run --report -`):
 
 ```sh
