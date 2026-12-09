@@ -77,14 +77,3 @@ rest were Arborist behaviour lockdiff had not ported yet: flags recomputed by
 derived from the graph (`Node#getBundler`) rather than read, workspaces and
 stale workspace folders, and the effective type of an edge declared twice. Each
 was ported from Arborist's source until all 262 matched.
-
-## Finding while building the oracle
-
-- **npm's bundled-dependency search** (`Node#getBundler`, run once per node
-  with a fresh cycle guard, behind `node.inBundle`) is quadratic, and it runs
-  even when nothing is bundled. Measured with npm 12.2.3 on synthetic v3
-  lockfiles (4 dependencies per package, no bundling): 2.7 s for 2,000
-  packages, 9.5 s for 4,000. A straight port behaved the same. lockdiff
-  answers `false` at once when no package bundles, searches only below
-  packages that do (both exact), and stops at a step budget with a note: it
-  reads and diffs 16,000 such packages in about half a second.

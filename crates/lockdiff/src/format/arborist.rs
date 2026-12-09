@@ -293,8 +293,8 @@ pub fn compute(inputs: &[Input], workspaces: &[(String, String)], v1: bool) -> O
     }
 }
 
-/// Visits of [`get_bundler`] allowed per lockfile. npm's search is quadratic
-/// in the worst case; real lockfiles need far less (research/lockdiff/README.md).
+/// Visits of [`get_bundler`] allowed per lockfile; real lockfiles need far
+/// less.
 pub const BUNDLE_BUDGET: u64 = 20_000_000;
 
 /// `node.inBundle` for every node: `Node#getBundler() !== null`.

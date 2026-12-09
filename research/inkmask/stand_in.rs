@@ -1,3 +1,7 @@
+//! Copied from `crates/stampcut/src/inkmask_fake.rs` (branch claude/stampcut-app,
+//! commit 4e3fe22) so `crates/inkmask/tests/gate.rs` can score it on the same
+//! synthetic scenes (`make verify-full`, test `stand_in_comparison`).
+//!
 //! Stand-in for the `inkmask` engine (R3-10) until it merges. It follows the
 //! API this product was written against, so the swap is one `use` line in
 //! `lib.rs` (`use inkmask as engine;`) and the golden digests re-recorded.
@@ -440,73 +444,5 @@ fn despeckle(alpha: &mut [u8], w: usize, h: usize, min: usize) {
                 alpha[i] = 0;
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn page(w: u32, h: u32, f: impl Fn(u32, u32) -> Option<[u8; 3]>) -> Vec<u8> {
-        let mut v = Vec::new();
-        for y in 0..h {
-            for x in 0..w {
-                let c = f(x, y).unwrap_or([245, 240, 232]);
-                v.extend_from_slice(&[c[0], c[1], c[2], 255]);
-            }
-        }
-        v
-    }
-
-    #[test]
-    fn red_ring_on_paper() {
-        let (w, h) = (120u32, 100u32);
-        let ring = |x: u32, y: u32| {
-            let (dx, dy) = (x as f32 - 60.0, y as f32 - 50.0);
-            let r = (dx * dx + dy * dy).sqrt();
-            (30.0..38.0).contains(&r)
-        };
-        let img = page(w, h, |x, y| ring(x, y).then_some([196, 32, 44]));
-        let o = extract(w, h, &img, &Options::default()).unwrap();
-        assert!(o.ink[0] > 150 && o.ink[1] < 90, "{:?}", o.ink);
-        let mut wrong = 0;
-        for y in 0..h {
-            for x in 0..w {
-                let a = o.rgba[((y * w + x) * 4 + 3) as usize];
-                if ring(x, y) != (a >= 128) {
-                    wrong += 1;
-                }
-            }
-        }
-        assert!(wrong < 40, "{wrong} pixels wrong");
-        let (bx, by, bw, bh) = o.bbox.unwrap();
-        assert!(bx >= 20 && by >= 10 && bw <= 80 && bh <= 80);
-    }
-
-    #[test]
-    fn black_text_is_not_red_ink() {
-        let (w, h) = (80u32, 40u32);
-        let img = page(w, h, |x, y| {
-            if (10..20).contains(&y) && (5..75).contains(&x) {
-                Some([20, 20, 20])
-            } else if (24..34).contains(&y) && (5..75).contains(&x) {
-                Some([200, 30, 40])
-            } else {
-                None
-            }
-        });
-        let o = extract(w, h, &img, &Options { ink: Ink::Red, ..Options::default() }).unwrap();
-        let a = |x: u32, y: u32| o.rgba[((y * w + x) * 4 + 3) as usize];
-        assert_eq!(a(40, 15), 0, "black text dropped");
-        assert_eq!(a(40, 29), 255, "red ink kept");
-    }
-
-    #[test]
-    fn errors_and_blank() {
-        assert_eq!(extract(0, 1, &[], &Options::default()), Err(Error::BadSize));
-        assert_eq!(extract(2, 2, &[0; 15], &Options::default()), Err(Error::BadSize));
-        let blank = page(32, 32, |_, _| None);
-        let o = extract(32, 32, &blank, &Options::default()).unwrap();
-        assert_eq!(o.ink_pixels, 0);
     }
 }

@@ -18,6 +18,7 @@ bundle = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+inkmask = { version = "0.1.0", path = "../inkmask", default-features = false }
 jpegmeta = { version = "0.1.0", path = "../jpegmeta" }
 zipkit = { version = "0.1.0", path = "../zipkit" }
 

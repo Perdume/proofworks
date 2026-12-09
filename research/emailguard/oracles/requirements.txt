@@ -1,0 +1,7 @@
+# PyPI oracles for emailguard (installed into a venv by build.sh).
+asgiref==3.13.0
+Django==6.1.4
+dnspython==2.9.2
+email-validator==2.4.0
+idna==3.21
+sqlparse==0.6.1

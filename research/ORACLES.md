@@ -1,6 +1,6 @@
 # Oracle drift
 
-31 crates claim "0 mismatches against the reference implementation". Each such
+37 crates claim "0 mismatches against the reference implementation". Each such
 claim rests on a corpus that a reference implementation (the *oracle*) produced
 and that the crate's tests compare against. `make oracle-drift.<crate>` (also
 the last step of `make verify-full.<crate>`) re-runs that oracle and checks
@@ -8,7 +8,7 @@ the committed corpus is exactly what it produces today.
 
 ```
 make oracle-drift.base32      # one crate
-make oracle-drift             # all 31 (about 20 s with warm caches)
+make oracle-drift             # all of them
 scripts/oracle-drift.sh --list
 ```
 
@@ -37,8 +37,8 @@ official suites from the default branch instead of the pinned commit,
 
 ## Pins
 
-- Interpreters: `scripts/oracle-pins.env` (CPython 3.13, Go 1.24, Node 22, as
-  major.minor lines; imgref's module oracles need Go 1.25, so that probe runs
+- Interpreters: `scripts/oracle-pins.env` (CPython 3.13, Go 1.24, Node 22, and
+  for datefmt JDK 21, Ruby 3.3, PHP 8.3, as major.minor lines; imgref's module oracles need Go 1.25, so that probe runs
   on the exact go1.25.0 toolchain the go command downloads).
 - C library probes: compiled with `-std=gnu17` (`ORACLE_CSTD`). The first CI run
   found why this matters: gcc 15 defaults to C23, and glibc >= 2.38 then maps
@@ -67,6 +67,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | cbor | RFC 8949 vectors, cbor/test-vectors@aba89b6 | `suite/appendix_a.json`, `tests/corpus.rs` |
 | checksum | Go `hash/*` + CPython `zlib` | `tests/corpus.rs` |
 | codeowners | Go hmarr/codeowners v1.2.1 + npm codeowners-utils 1.0.2 | `tests/corpus.rs` |
+| datefmt | JDK 21 `java.time` + `SimpleDateFormat`, ICU4J 78.3 (Maven Central, sha256-checked), npm date-fns 4.4.0, glibc `strftime` (gcc, C locale), CPython 3.13 / Ruby 3.3 / PHP 8.3 `strftime`; TZif footers of the system tz database | 16 `tests/data/{,sweep-}<dialect>.tsv`, `tests/data/zonenames.tsv`, `src/zonenames.rs` |
 | ecfg | PyPI editorconfig 0.17.1 + editorconfig-core-test@895b3a6 | `tests/corpus.rs` |
 | floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C17 `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | fnv | Go `hash/fnv` | `tests/corpus.rs` |
@@ -108,3 +109,7 @@ by all three parsers); it is back in the test.
 Checked on 2026-12-09 (CPython 3.13.18, Go 1.24.7, Node 22.23.5, gcc 13 /
 glibc 2.39): all 31 `VERIFIED`; changing one byte in any of the 91 compared
 files makes its check exit 1 with the diff.
+
+datefmt was added on 2026-12-09 and checked the same day (JDK 21.0.13,
+ICU4J 78.3, date-fns 4.4.0, glibc 2.39, CPython 3.13.18, Ruby 3.3.6, PHP 8.3.6,
+tzdata 2026e): `VERIFIED`, 18 files, about 8 s with a warm ICU4J download.
