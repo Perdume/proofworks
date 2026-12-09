@@ -84,14 +84,32 @@ rejected (`floatproof zmij-cert mutate`). Dropping the `+6` alone fails at
 exactly two f64 inputs (`raw 209 sig 0x17c0747bd76fa1` and `raw 1239 sig
 0x13de005bd620df`), which random testing would not find.
 
-The certificate is about [`src/zmij.rs`](src/zmij.rs), a line-by-line integer
-transcription of zmij's `to_decimal`. That transcription is tied to the real
-crate by running zmij 1.0.23 itself: all 2^32 f32 bit patterns give the same
-output, as do every f64 the certificate names and 1,000,000 random f64
-(`make verify-full`). Upstream's C++ zmij gained a Lean proof of its regular
-binary64 path in August 2026 (with `extra_shift = 9`); the Rust port keeps
-`extra_shift = 6` and also has f32, subnormal and power-of-two paths, which
-this certificate covers.
+**From bits to text.** For every finite f64 and f32, the text serde_json
+1.0.157 writes (zmij 1.0.23's `format_finite`) is the shortest, closest,
+ties-to-even decimal, laid out by four written rules (positional for `E` in
+`-5..=15`, f32 `-6..=12`, else `d.ddde±E`; [PROOF.md §7.2](PROOF.md)). Three
+pieces make that one statement:
+
+| step | what | how |
+|---|---|---|
+| bits to decimal | `to_decimal` = specification | the two certificates above, about the model `src/zmij.rs` |
+| model to real code | the model is zmij's code | token alignment of all 1,185 tokens of the real `to_decimal` and its helpers, and the real crate, compiled from the pinned tarball, run at every certificate decision point (61,921 f64, 10,453 f32 significands, 0 missing) with every per-binade constant compared |
+| decimal to text | `write` = the rules | `proofs/zmij_render.cert`: one template per class of `to_decimal` result (22,905), derived from the rules, again in Python, and byte for byte from zmij's own writer; digit extraction run on every input it can get; subnormal normalisation run per class |
+
+Zero (`0.0`) has its own branch and is run; NaN and infinities never reach
+zmij (serde_json writes `null`). The real code is run in six build
+configurations: x86_64 SSE2 (default), SSE4.1, the portable code that wasm32
+and other targets compile, and each of those at `opt-level = "s"`. Not run:
+aarch64 NEON, Apple targets (two integer formulas differ; both are checked
+over their full input range in unit tests), big-endian and 32-bit targets;
+there the claim rests on the source being the same. Details, and what the
+link does not give, are in [PROOF.md §7 and §8](PROOF.md).
+
+The real crate also agrees with the model on all 2^32 f32 bit patterns and
+1,000,000 random f64 (`make verify-full`). Upstream's C++ zmij gained a Lean
+proof of its regular binary64 path in August 2026 (with `extra_shift = 9`);
+the Rust port keeps `extra_shift = 6` and also has f32, subnormal and
+power-of-two paths, which these certificates cover.
 
 ### yyjson 0.13.0 and yy_double.c (the yy algorithm)
 
@@ -118,7 +136,7 @@ independently in about 9 s.
 Result: both yyjson paths and yy_double.c print the shortest round-trip
 decimal (closest, ties to even) for every finite f64 and f32. The method is
 the zmij one with the unit changed to yy's "last digit plus fraction" and the
-fallback regions windowed; [PROOF.md section 7](PROOF.md#7-the-yy-certificates-yyjson-0130-and-yy_doublec)
+fallback regions windowed; [PROOF.md section 10](PROOF.md#10-the-yy-certificates-yyjson-0130-and-yy_doublec)
 has the details, including how Schubfach is settled for whole residue classes.
 
 Eight injected defects are each rejected (`floatproof yy-cert mutate`).
@@ -168,6 +186,7 @@ two-line fix for lexical is in
 floatproof exhaustive [f16|bf16|e4m3|e5m2]   every bit pattern vs the reference
 floatproof show f16 3c00 0001                one value: digits, std style, both tie rules
 floatproof zmij-cert gen|check|mutate [DIR]  derive, re-check, mutation test
+floatproof zmij-render gen|check|mutate [DIR] rendering certificate: derive, re-check, mutation test
 floatproof yy-cert gen|check [DIR]           the three yy certificates
 floatproof yy-cert mutate|variants|explain N mutation test, harmless variants, one defect's failures
 floatproof yy-dec yyjson_f64 3ff0000000000000 one value through a yy model
@@ -176,12 +195,18 @@ floatproof corpus [DIR] [f32|f64]            rebuild the boundary-hard corpus
 
 ## Gates
 
-`make verify` (about 40 s): build, `no_std` + `forbid(unsafe_code)`, wasm32
-build, unit tests, exhaustive small formats, both zmij certificates re-derived
-byte for byte, 6/6 zmij mutations rejected, the Python checker, the f32 corpus
-rebuilt, and `make cert-yy`: the three yy certificates re-derived, 8/8 yy
-mutations rejected, the Python yy checker.
+`make verify` (about 45 s on 4 vCPU, build included): build, `no_std` +
+`forbid(unsafe_code)`, wasm32 build, unit tests, exhaustive small formats,
+both zmij certificates re-derived byte for byte, 6/6 mutations rejected, the
+Python checker, the f32 corpus rebuilt, the rendering certificate re-derived
+(Rust and Python) with 3/3 rendering mutations rejected, the token alignment,
+the real zmij 1.0.23 source linked in the default configuration (needs the
+cargo cache or static.crates.io; without them it fails as UNVERIFIED), and
+`make cert-yy`: the three yy certificates re-derived, 8/8 yy mutations
+rejected, the Python yy checker.
 `make verify-full` adds the real-crate harness (zmij, half), nightly std
 `f16`, numpy/ml_dtypes, the f64 corpus rebuild, the printer differential, the
-harmless yy variants and the real yyjson / yy_double.c C code (`make
-harness-yy`, needs git access to github.com and a C compiler).
+link in the other five build configurations, other languages' printers on the
+corpus (research/floatproof/oracles/langs), the harmless yy variants and the
+real yyjson / yy_double.c C code (`make harness-yy`, needs git access to
+github.com and a C compiler).

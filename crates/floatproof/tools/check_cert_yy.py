@@ -7,7 +7,7 @@ yy_double.c's f64_bin_to_dec from c_numconv_benchmark bdacf33) is
 transcribed again from the C sources with Python integers; the reference
 (`shortest`) and the modular counting (`count`, `solutions`) are the ones of
 tools/check_cert.py, which are themselves independent of the crate. The
-derivation follows PROOF.md section 7; the script prints the certificate text
+derivation follows PROOF.md section 10; the script prints the certificate text
 and compares it byte for byte with the stored files.
 
 usage: check_cert_yy.py PROOFS_DIR [--jobs N]
@@ -419,7 +419,7 @@ def derive(name, jobs):
         parts = pool.map(section, plan, chunksize=8)
     text = HEADERS[name] + (
         "# Derived by `floatproof yy-cert gen`; re-derived by `floatproof yy-cert check` and\n"
-        "# independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 7):\n"
+        "# independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 10):\n"
         "#   E tag ...  one binade (tag = raw exponent, or `sub` for subnormals) and its constants\n"
         "#   S tag sig digits'e'exp   a significand near a decision cut or fallback region, checked one by one\n"
         "#   K tag y= first= count= ...  a residue class settled together (/f fast path, /s Schubfach, /y yy full path)\n"

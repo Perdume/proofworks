@@ -6,6 +6,7 @@
 //!   floatproof show FMT HEXBITS...     one value in every style
 //!   floatproof zmij-cert gen [DIR]     derive the zmij 1.0.23 certificates into DIR (proofs/)
 //!   floatproof zmij-cert check [DIR]   re-derive and compare with the stored ones
+//!   floatproof zmij-render gen|check|mutate [DIR]   the writer's class certificate (proofs/zmij_render.cert)
 //!   floatproof yy-cert gen [DIR]       derive the yyjson 0.13.0 / yy_double.c certificates into DIR
 //!   floatproof yy-cert check [DIR]     re-derive and compare with the stored ones
 //!   floatproof yy-cert mutate          every injected yy defect must be rejected
@@ -192,6 +193,66 @@ fn zmij_cert(args: &[String]) -> ExitCode {
     }
 }
 
+fn zmij_render(args: &[String]) -> ExitCode {
+    use floatproof::render::{RENDER_MUTATION, RENDER_MUTATIONS};
+    use floatproof::render_cert::{F32_LAYOUT, F64_LAYOUT, domain_check, spec_certificate};
+    use std::sync::atomic::Ordering;
+    let sub = args.first().map(String::as_str).unwrap_or("");
+    let dir = args.get(1).cloned().unwrap_or_else(|| String::from("proofs"));
+    let path = format!("{dir}/zmij_render.cert");
+    let t = Instant::now();
+    let mut ok = true;
+    for l in [F64_LAYOUT, F32_LAYOUT] {
+        let (fails, note) = domain_check(&l);
+        println!("domain {note}: {} failures", fails.len());
+        for f in fails.iter().take(10) {
+            println!("  FAIL {f}");
+        }
+        ok &= fails.is_empty();
+    }
+    match sub {
+        "gen" | "check" => {
+            let (text, failures, runs) = spec_certificate();
+            for f in failures.iter().take(20) {
+                println!("  FAIL {f}");
+            }
+            ok &= failures.is_empty();
+            let lines = text.lines().filter(|l| !l.starts_with('#') && !l.starts_with('T')).count();
+            if sub == "gen" {
+                std::fs::write(&path, &text).expect("write certificate");
+                println!("zmij-render: {lines} classes, {runs} writer runs, {} failures -> {path} ({:.1}s, fnv {:016x})",
+                    failures.len(), t.elapsed().as_secs_f64(), floatproof::cert::fingerprint(&text));
+            } else {
+                let stored = std::fs::read_to_string(&path).unwrap_or_default();
+                let same = stored == text;
+                println!("zmij-render: {lines} classes, {runs} writer runs, {} failures; stored {path} {} ({:.1}s, fnv {:016x})",
+                    failures.len(), if same { "matches byte for byte" } else { "DIFFERS" }, t.elapsed().as_secs_f64(),
+                    floatproof::cert::fingerprint(&text));
+                ok &= same;
+            }
+        }
+        "mutate" => {
+            let stored = std::fs::read_to_string(&path).unwrap_or_default();
+            let mut caught = 0;
+            for (i, what) in RENDER_MUTATIONS.iter().enumerate() {
+                RENDER_MUTATION.store(i as u8 + 1, Ordering::Relaxed);
+                let (text, _, _) = spec_certificate();
+                let differ = text.lines().zip(stored.lines()).filter(|(a, b)| a != b).count();
+                println!("render mutation {}: {what}: {differ} certificate classes differ", i + 1);
+                caught += (differ > 0) as usize;
+            }
+            RENDER_MUTATION.store(0, Ordering::Relaxed);
+            println!("{caught}/{} injected rendering defects rejected", RENDER_MUTATIONS.len());
+            ok &= caught == RENDER_MUTATIONS.len();
+        }
+        _ => {
+            eprintln!("usage: floatproof zmij-render gen|check|mutate [DIR]");
+            return ExitCode::FAILURE;
+        }
+    }
+    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
 /// Derive the whole certificate of a yy target on `threads` workers.
 fn derive_yy(target: floatproof::yy::Target, threads: usize) -> (String, Vec<String>, String) {
     derive_yy_until(target, threads, false)
@@ -231,7 +292,7 @@ fn derive_yy_until(target: floatproof::yy::Target, threads: usize, stop_early: b
     let mut text = String::from(header(target));
     text.push_str(
         "# Derived by `floatproof yy-cert gen`; re-derived by `floatproof yy-cert check` and\n\
-         # independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 7):\n\
+         # independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 10):\n\
          #   E tag ...  one binade (tag = raw exponent, or `sub` for subnormals) and its constants\n\
          #   S tag sig digits'e'exp   a significand near a decision cut or fallback region, checked one by one\n\
          #   K tag y= first= count= ...  a residue class settled together (/f fast path, /s Schubfach, /y yy full path)\n\
@@ -424,6 +485,7 @@ fn main() -> ExitCode {
             if exhaustive(&fmts) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "zmij-cert" => zmij_cert(&args[1..]),
+        "zmij-render" => zmij_render(&args[1..]),
         "corpus" => corpus(&args[1..]),
         "yy-cert" => yy_cert(&args[1..]),
         "yy-dec" => {
@@ -487,7 +549,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         _ => {
-            eprintln!("{}", include_str!("floatproof.rs").lines().take(12).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n"));
+            eprintln!("{}", include_str!("floatproof.rs").lines().take(13).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n"));
             ExitCode::FAILURE
         }
     }

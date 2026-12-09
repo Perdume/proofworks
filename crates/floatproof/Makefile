@@ -1,11 +1,15 @@
 # floatproof gates (CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
 #
-#   make verify       quick gate, about 35 s of checks on 4 vCPU after the build
+#   make verify       quick gate, about 45 s of checks on 4 vCPU after the build;
+#                     the link gate reads the pinned zmij 1.0.23 source from the
+#                     cargo cache or static.crates.io (no network: it fails)
 #   make cert-yy      the yyjson / yy_double.c certificates alone (part of verify)
 #   make verify-full  verify + the real zmij/half/std/numpy oracles, the f64 corpus
-#                     rebuild, the formatter differential and the real yyjson / yy_double.c
-#                     C code (needs crates.io, git access to github.com, a C compiler and
-#                     python3 with numpy + ml_dtypes; about 4 min on 4 vCPU)
+#                     rebuild, the formatter differential, the zmij link in all six
+#                     build configurations, other languages' printers on the
+#                     corpus and the real yyjson / yy_double.c C code (needs
+#                     crates.io, git access to github.com, a C compiler and
+#                     python3 with numpy + ml_dtypes; about 5 min on 4 vCPU)
 #   make harness-yy   the real yyjson / yy_double.c C code alone (part of verify-full)
 #   make findings     re-measure the third-party defects listed in research/floatproof/REPORT.md
 CARGO ?= cargo
@@ -19,10 +23,14 @@ HBIN := $(HARNESS)/target/release
 TMP := $(or $(TMPDIR),/tmp)/floatproof-gate
 
 .PHONY: verify verify-full findings build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
+	render render-mutate render-py link-tokens link \
 	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
+	link-all langs \
 	cert-yy yy-certs yy-mutate yy-pycheck yy-variants harness-yy
 
-verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 cert-yy
+verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
+	render render-mutate render-py link-tokens link \
+	cert-yy
 	@echo "floatproof: all quick gates passed"
 
 build:
@@ -66,7 +74,35 @@ corpus32: build
 	@$(BIN) corpus $(TMP)/corpus f32 > /dev/null
 	@cmp corpus/f32_hard.tsv $(TMP)/corpus/f32_hard.tsv && echo "gate: corpus/f32_hard.tsv reproduced"
 
-# Gate 7b (OP-05): the yy certificates, PROOF.md section 7. Re-derive
+# Gate 7a: the rendering certificate (PROOF.md §7). The class enumeration and
+# its domain lemma are re-derived and every class template is compared byte for
+# byte with proofs/zmij_render.cert.
+render: build
+	@$(BIN) zmij-render check proofs
+
+# Gate 7b: each of the 3 injected rendering defects (exponent boundary off by
+# one, zero fill missing, negative exponent sign) must change the certificate.
+render-mutate: build
+	@$(BIN) zmij-render mutate
+
+# Gate 7c: an independent Python reading of the written rules reproduces the
+# rendering certificate byte for byte.
+render-py:
+	@$(PY) tools/check_render.py proofs
+
+# Gate 7d: token link (PROOF.md §8). Every token of zmij 1.0.23's to_decimal and
+# its 6 helpers is accounted for by research/floatproof/link/align.txt; each
+# entry is checked against src/zmij.rs.
+link-tokens:
+	@$(PY) -I $(RESEARCH)/link/token_link.py
+
+# Gate 7e: compile the pinned zmij 1.0.23 source (x86_64 default build) and run
+# it on the rendering classes, to_digits exhaustively, and every certificate
+# decision point (S/K/I lines, gap windows); 0 differences and 0 missing.
+link:
+	@$(RESEARCH)/link/run.sh proofs sse2
+
+# yy gates (OP-05): the yy certificates, PROOF.md section 10. Re-derive
 # proofs/yyjson_f32.cert, yyjson_f64.cert (yyjson 0.13.0) and yy_f64.cert
 # (yy_double.c) byte for byte with 0 failures; each of the 8 injected yy defects
 # must be rejected; tools/check_cert_yy.py re-derives all three independently.
@@ -82,7 +118,8 @@ yy-pycheck:
 yy-variants: build
 	@$(BIN) yy-cert variants
 
-verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy yy-variants harness-yy bench
+verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
+	link-all langs yy-variants harness-yy
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -135,6 +172,17 @@ harness-yy: build
 
 bench: $(HBIN)/floatproof-harness
 	@cd $(HARNESS) && target/release/floatproof-harness bench
+
+# Gate 16: the zmij link in the other five build configurations (SSE4.1 shuffle
+# writer, portable scalar code, opt-level "s" tables, and their combinations).
+link-all:
+	@$(RESEARCH)/link/run.sh proofs sse41 portable opt-s sse41-opt-s portable-opt-s
+
+# Gate 17: Go (3 pinned toolchains), Node, CPython, Java and libstdc++ printers on
+# both corpora, compared with research/floatproof/oracles/langs/RESULTS.md. A
+# printer that cannot run here makes the gate fail as UNVERIFIED, never pass.
+langs:
+	@$(RESEARCH)/oracles/langs/run.sh corpus $(TMP)/langs
 
 findings:
 	cd $(HARNESS) && $(CARGO) build -q --release --locked --bins
