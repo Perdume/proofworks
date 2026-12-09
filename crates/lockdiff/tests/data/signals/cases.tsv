@@ -1,0 +1,13 @@
+# case	before (tests/data/npm)	signals the change must raise, in report order
+integrity-changed	basic-v3	integrity-changed
+resolved-mismatch	basic-v3	resolved-mismatch
+new-host-userinfo	basic-v3	new-host
+new-host-lookalike	basic-v3	new-host
+duplicate-key	basic-v3	new-host,duplicate-key
+sections-disagree	basic-v2	sections-disagree
+install-script	basic-v3	install-script
+git-source	basic-v3	new-host,non-registry-source
+integrity-removed	basic-v3	integrity-removed
+range-mismatch	basic-v3	range-mismatch
+insecure-url	basic-v3	insecure-url
+integrity-missing	basic-v3	integrity-missing

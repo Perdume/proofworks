@@ -92,6 +92,10 @@ def check(binary, crate, version, crate_dir, bindir):
     expect(EXIT_STATUS.search(help_out), "--help does not describe the exit status")
     expect(err == "", "--help writes to stderr")
 
+    if "--json" in help_out:
+        expect(binary in {b for b, _ in JSON_CASES} or binary in JSON_OWN,
+               "--help offers --json but make cli does not check it: add a JSON_CASES entry")
+
     rc, out, _ = run(path, ["-h"], "block")
     expect(rc == 0 and out == help_out, "-h differs from --help")
     rc, out, _ = run(path, ["no-such-command", "--help"], "block")
@@ -150,6 +154,8 @@ JSON_CASES = [
     ("semverreq", ["--json", "^1", NASTY, "1.2.3"]), ("uritemplate", ["--json", "{x}" + NASTY, "x=" + NASTY]),
     ("codeowners", ["--json", "{f:* @a\n/docs/ @b\n}", NASTY, "docs/x"]),
     ("ecfg", ["--json", NASTY]),
+    ("globdiff", ["--json", NASTY, NASTY, "a"]), ("globdiff", ["match", "-d", "picomatch4", "--json", "*", NASTY]),
+    ("globdiff", ["list", "-d", "minimatch10", "--json", "-p", NASTY, "-p", "a", NASTY, "a"]),
     ("dataurlguard", ["--json", "data:," + NASTY, "data:text/plain;base64,aGk="]),
     ("dockerguard", ["lint", "--json", "{f:FROM a\nUSER root\nRUN echo " + NASTY + "\n}"]),
     ("hclguard", ["lint", "--json", "{f:a = 1e5\nb = \"" + NASTY + "\"\n}"]),
@@ -159,6 +165,10 @@ JSON_CASES = [
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
+    ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
+    ("unorm", ["compare", "--json", NASTY, "a"]), ("unorm", ["explain", "-f", "nfd", "--json", NASTY + "\u00e9"]),
+    ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
+    ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
     # Tools that joined after the first round; they keep their report fields
     # after input, ok and findings.
     ("csvfix", ["check", "--json", "{f:id,name\n007," + NASTY + "\n}"]),
@@ -186,7 +196,22 @@ JSON_CASES = [
     ("tablediff", ["align", "--json", "{f:연락처," + NASTY + "\n1,2\n}", "{f:전화번호\n1\n}"]),
     ("zipfix", ["check", "--json", "{r:crates/zipfix/tests/data/mac-finder.zip}"]),
     ("zipfix", ["check", "--json", "{f:" + NASTY + "}"]),
+    ("lockdiff", ["--json", "{r:crates/lockdiff/tests/data/npm/basic-old-v3.json}",
+                  "{r:crates/lockdiff/tests/data/npm/basic-v3.json}"]),
+    ("lockdiff", ["list", "--json", "--format", "npm", "{f:" + json.dumps(
+        {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
+    ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
 ]
+
+# Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
+# whose --help offers --json must have a JSON_CASES entry.
+JSON_OWN = {
+    "ignorespec": "why --json follows git check-ignore: no ok, one judgment per path",
+    "patchguard": "apply --json is all or nothing: one object for the run",
+    "mdparse": "--json is the parsed document tree, an output format, not a report",
+    # Joined after the second round; their reports still have their own shape.
+    "img2pdf": "pending", "inkmask": "pending", "sheetform": "pending", "stampcut": "pending",
+}
 
 
 def check_json(binary, args, bindir, tmp):
