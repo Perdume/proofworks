@@ -14,6 +14,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | [shell-quoting](shell-quoting/SKILL.md) | building a command line that a shell reads: `subprocess` with `shell=True`, `sh -c`, `ssh host "..."`, `sudo sh -c`, `docker exec ... sh -c`, `find -exec`, xargs, GitHub Actions `run:`, Makefile recipes, crontab; "quotes inside quotes", file names with spaces or `'` (POSIX shells only) | [proofkit](../crates/proofkit) `sh`, [shlex](../crates/shlex) |
 | [dependency-update-review](dependency-update-review/SKILL.md) | reviewing a Dependabot or Renovate PR, a "bump X from A to B" PR or any lockfile change: what really changed, which majors break the code, tampering signals (same version with a new hash, a URL on another host, a new install script), the official changelogs, a merge verdict | [lockdiff](../crates/lockdiff) |
 | [date-format-strings](date-format-strings/SKILL.md) | writing, converting or reviewing a date format string (Java `DateTimeFormatter`, `SimpleDateFormat`, ICU/Swift, date-fns, strftime in C, Python, Ruby, PHP; recorded outputs for moment, Day.js, Luxon, Go, PHP `date()`, PostgreSQL); `YYYY` vs `yyyy`, "the year is wrong in late December", timestamps for logs and file names | [datefmt](../crates/datefmt) |
+| [email-validation](email-validation/SKILL.md) | writing or reviewing an email regex or validator, sign-up and invitation code, a domain allow-list (only `@company.com` may join, SSO domain restriction), code that splits an address at the `@`; "a valid address is rejected" (`+`, apostrophes, new TLDs, IDN) | [emailguard](../crates/emailguard) |
 
 ## Install
 
@@ -45,6 +46,7 @@ cargo install --git https://github.com/Perdume/proofworks lockdiff
 cargo install --git https://github.com/Perdume/proofworks ignorespec
 cargo install --git https://github.com/Perdume/proofworks datefmt
 cargo install --git https://github.com/Perdume/proofworks shlex
+cargo install --git https://github.com/Perdume/proofworks emailguard
 ```
 
 The plugin also registers two MCP servers, the first choice wherever a skill names one of

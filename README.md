@@ -100,6 +100,10 @@ claude mcp add devfacts -- devfacts mcp
   `SimpleDateFormat`, ICU, date-fns, C·Python·Ruby·PHP strftime)을 쓰거나 바꾸거나 리뷰할 때 글자 뜻을 추측하지
   않고 `datefmt`로 12월 말·ISO 53주·자정 같은 함정 시각에 렌더링해 확인. moment·Day.js·Luxon·Go·PHP `date()`·
   PostgreSQL은 실제 라이브러리로 기록한 출력표를 씀
+- [email-validation](skills/email-validation/SKILL.md): 이메일 정규식·검증기, 가입·초대, 회사 도메인 허용목록(SSO
+  도메인 제한)을 쓰거나 리뷰할 때 새 정규식을 만들지 않고, 형식 확인·수신 확인·도메인 허가를 나눈 뒤 `emailguard`로
+  RFC·HTML 판정과 실제 라이브러리 12개의 해석을 확인. 허용목록에는 모든 라이브러리가 같은 주소로 읽는 평범한 주소만
+  받는 6개 언어 코드(코퍼스 110,618건으로 검증)를 씀
 
 ```sh
 claude plugin marketplace add Perdume/proofworks
