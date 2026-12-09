@@ -1,0 +1,48 @@
+[package]
+name = "proofkit"
+version = "0.1.0"
+description = "One zero-third-party-dependency binary that finds input different programs read differently (URLs, base64, JSON, numbers, image refs, versions...) and bundles reference-exact codecs and hashes; CLI and MCP server"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["cli", "mcp", "lint", "security", "parser-differential"]
+categories = ["command-line-utilities", "development-tools"]
+
+# proofkit is the product that bundles the workspace's engine crates. It may
+# depend on crates inside this workspace (path dependencies) and on nothing
+# else; scripts/hygiene.sh enforces exactly that for crates marked `bundle`.
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+# value checks (who reads what)
+urlguard = { path = "../urlguard", default-features = false }
+b64strict = { path = "../b64strict", default-features = false, features = ["alloc"] }
+hexguard = { path = "../hexguard", default-features = false }
+numguard = { path = "../numguard", default-features = false }
+floatparse = { path = "../floatparse", default-features = false }
+pctguard = { path = "../pctguard", default-features = false }
+jsonguard = { path = "../jsonguard", default-features = false }
+qsguard = { path = "../qsguard", default-features = false }
+imgref = { path = "../imgref", default-features = false }
+verdiff = { path = "../verdiff", default-features = false }
+# codecs
+base32 = { path = "../base32", default-features = false }
+base85 = { path = "../base85", default-features = false }
+uucode = { path = "../uucode", default-features = false }
+qprint = { path = "../qprint", default-features = false }
+punycode = { path = "../punycode", default-features = false }
+# hashes and checksums
+fnv = { path = "../fnv", default-features = false }
+checksum = { path = "../checksum", default-features = false }
+# canonical forms
+jcs = { path = "../jcs", default-features = false }
+ipcanon = { path = "../ipcanon", default-features = false }
+# shell words
+shlex = { path = "../shlex", default-features = false }
+
+[[bin]]
+name = "proofkit"
+path = "src/main.rs"
