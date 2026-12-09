@@ -57,11 +57,14 @@ impl Source for FileSrc {
         self.1
     }
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> bool {
-        use std::os::unix::fs::FileExt;
+        // Seek + Read through `&File`: portable (Unix, Windows, WASI), single-threaded here.
+        use std::io::{Read, Seek, SeekFrom};
+        let mut f = &self.0;
         offset
             .checked_add(buf.len() as u64)
             .is_some_and(|e| e <= self.1)
-            && self.0.read_exact_at(buf, offset).is_ok()
+            && f.seek(SeekFrom::Start(offset)).is_ok()
+            && f.read_exact(buf).is_ok()
     }
 }
 

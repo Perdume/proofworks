@@ -31,3 +31,5 @@ node_modules/
 # `claude plugin eval` results (skills/README.md)
 /skills/*/evals/results/
 /evals/results/
+# Lean build output (lean/README.md)
+/lean/.lake/
