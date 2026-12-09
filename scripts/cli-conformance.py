@@ -357,6 +357,10 @@ JSON_CASES = [
     ("wheeltags", ["tags", "--json", "--limit", "3", "--pip", "--python", "3.12", "--platform", "manylinux_2_28_x86_64"]),
     ("seqcov", ["verify", "--json", "{r:crates/seqcov/catalog/t3/v10.sca}", "{f:" + NASTY + "}"]),
     ("seqcov", ["verify", "--json", "-t", "2", "{f:" + NASTY.replace("\t", " ") + " b\nb " + NASTY.replace("\t", " ") + "\n}"]),
+    ("protocanon", ["check", "--descriptor", "{r:crates/protocanon/tests/data/torture.pb}", "--type", "pc3.Small", "--json",
+                    "{f:\x08\x01}", "{f:" + NASTY + "}", "{f:\x08}"]),
+    ("protocanon", ["check", "--descriptor", "{r:crates/protocanon/tests/data/torture.pb}", "--type", "pc3.Small", "--hex", "--json",
+                    "{f:0801}", "{f:" + NASTY + "}", "{f:4a0410010801}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

@@ -2,8 +2,38 @@
 //! `srscert system CLAIM`    print the rules a claim names (e.g. `srscert system avoid 3 Todd 1`).
 use std::process::ExitCode;
 
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+srscert - check termination certificates for string rewriting systems
+(Collatz-type maps) and print what they prove.
+
+usage:
+  srscert check FILE...             verify certificates, one line per FILE
+  srscert graph C|T|S K CLASSES     prove the residue classes CLASSES (mod 2^K)
+                                    reach 1 under the map, by the SCC argument
+  srscert system T|S|avoid K KIND   print the rules a claim names
+                                    (e.g. srscert system avoid 3 Todd)
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 every certificate checks (check) or the claim is proved
+(graph) or printed (system), 1 a certificate fails or a claim is not
+decided, 2 usage or I/O error
+";
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    cli::std_flags(USAGE);
+    let args: Vec<String> = cli::args().skip(1).collect();
+    if args.is_empty() {
+        cli::usage_error("missing command");
+    }
+    for a in &args {
+        cli::reject_option(a);
+    }
     match args.first().map(String::as_str) {
         Some("check") if args.len() > 1 => {
             let mut bad = 0;
@@ -102,11 +132,8 @@ fn main() -> ExitCode {
                 }
             }
         }
-        _ => {
-            eprintln!(
-                "usage: srscert check FILE... | srscert graph C|T|S K CLASSES | srscert system T|S|avoid K KIND"
-            );
-            ExitCode::from(2)
-        }
+        Some(cmd @ ("check" | "graph" | "system")) => cli::usage_error(format_args!("{cmd}: missing arguments")),
+        Some(cmd) => cli::usage_error(format_args!("unknown command '{cmd}'")),
+        None => cli::usage_error("missing command"),
     }
 }
