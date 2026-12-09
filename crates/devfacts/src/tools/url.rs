@@ -218,7 +218,10 @@ pub fn read(reader: Reader, base: &str, reference: &str) -> Reading {
 
 const COMPONENTS: [&str; 5] = ["scheme", "authority", "path", "query", "fragment"];
 
-fn component<'a>(url: &'a str, which: usize) -> Option<&'a str> {
+/// The characters a reader kept as written and the ones it percent-encoded.
+type KeptEncoded = (Vec<String>, Vec<String>);
+
+fn component(url: &str, which: usize) -> Option<&str> {
     let p = uriref::parse(url);
     match which {
         0 => p.scheme,
@@ -513,9 +516,8 @@ pub fn causes(base: &str, reference: &str, readings: &[Reading]) -> Vec<(String,
             out.push(cause(
                 "special-scheme-without-slashes",
                 format!(
-                    "{} names {}, a scheme WHATWG treats specially, without `//`: WHATWG {how}, while RFC 3986, Python and Go keep it as a URI without a host.",
+                    "{} names `{lower}:`, a scheme WHATWG treats specially, without `//`: WHATWG {how}, while RFC 3986, Python and Go keep it as a URI without a host.",
                     quote(reference),
-                    format!("`{lower}:`")
                 ),
             ));
         }
@@ -636,7 +638,7 @@ pub fn causes(base: &str, reference: &str, readings: &[Reading]) -> Vec<(String,
     let chars: Vec<char> = not_uri_chars(reference).into_iter().filter(|c| !matches!(c, '\\') || !special_base).collect();
     if !chars.is_empty() {
         // (kept, encoded) per group of readers.
-        let mut groups: Vec<((Vec<String>, Vec<String>), Vec<&str>)> = Vec::new();
+        let mut groups: Vec<(KeptEncoded, Vec<&str>)> = Vec::new();
         for r in readings {
             let Ok(url) = &r.result else { continue };
             let (mut kept, mut encoded) = (Vec::new(), Vec::new());

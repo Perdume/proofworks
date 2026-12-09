@@ -9,7 +9,8 @@
 //! segments from a merged relative path (`a//b` becomes `a/b`), and gives back
 //! an empty reference as the base, fragment and all. [`urljoin`] reproduces
 //! each of these, and the `ValueError`s that `urlsplit` raises for a bad
-//! bracketed host or an NFKC-unsafe netloc in either argument.
+//! bracketed host, or for a netloc that NFKC normalization would give a new
+//! delimiter, in either argument.
 //!
 //! Python strings are code point sequences; every operation here splits at
 //! ASCII characters, so working on UTF-8 `str` slices gives the same result.

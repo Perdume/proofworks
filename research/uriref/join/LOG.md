@@ -55,7 +55,7 @@ python3 -I gen_cases.py && python3 -I oracle_py.py && go run oracle.go && python
   (seed = the current hour) through the local `python3` and `go`, 0 mismatches.
 - `tests/robustness.rs`: 300k random pairs through both models, no panic.
 - For scale: strict RFC 3986 equals CPython on 4,885 and Go on 3,876 of the
-  9,782 pairs where every reader gives an answer.
+  9,782 pairs with an absolute base.
 
 ## Model notes
 
