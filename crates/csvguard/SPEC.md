@@ -82,7 +82,8 @@ a file ending in a lone CR) and 9 that break only X01 (such as `"\\"`).
 2. **Exhaustive check on the models.** Every document of up to 6 characters over
    `a , " LF CR space TAB \ ; NUL é U+FEFF` (3,257,437 documents) and every corpus document
    that passes either profile is read as its table by all eight models
-   (`tests/portable.rs`; 7 characters in `make verify-full`).
+   (`tests/portable.rs`). `make verify-full` goes to 7 characters: 39,089,245 documents,
+   1,914,846 of them portable, all read alike.
 3. **Check on the real readers.** `make verify-full` runs the real readers on all
    portable documents of step 2 (230,591 default, 54,096 strict) and 15,000 outputs of
    `csvguard fmt`, and on each rule's examples: 0 disagreements, and each rule's examples
