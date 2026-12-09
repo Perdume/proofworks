@@ -1,0 +1,11 @@
+{
+  "name": "mcpserve-interop",
+  "private": true,
+  "description": "Drives the mcpserve demo server with the official MCP TypeScript SDK clients (make verify-full.mcpserve).",
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/sdk": "1.32.2"
+  }
+}

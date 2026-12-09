@@ -28,3 +28,8 @@ node_modules/
 /research/tomlguard/oracles/go/driver
 # medianet benchmark shim (research/medianet/bench/interleaved.py)
 /research/medianet/bench/shim/Cargo.lock
+# `claude plugin eval` results (skills/README.md)
+/skills/*/evals/results/
+/evals/results/
+# Lean build output (lean/README.md)
+/lean/.lake/
