@@ -32,11 +32,11 @@ pub fn matches_10(pattern: &str, path: &str, o: &Options) -> Result<bool, Patter
     minimatch(Version::V10, &js::w(pattern), &js::w(path), o)
 }
 
-fn thrown(msg: &str) -> PatternError {
+pub(super) fn thrown(msg: &str) -> PatternError {
     PatternError::Rejected(msg.to_string())
 }
 
-fn regex_error(e: jsre::Error) -> PatternError {
+pub(super) fn regex_error(e: jsre::Error) -> PatternError {
     match e {
         jsre::Error::Syntax(m) => PatternError::Rejected(alloc::format!("Invalid regular expression: {m}")),
         jsre::Error::TooLarge => PatternError::Unsupported("regular expression too large for this engine".into()),
@@ -1007,7 +1007,7 @@ impl Pat {
 }
 
 /// `p.split(/\/+/)`
-fn slash_split(p: &[u16]) -> Vec<JsStr> {
+pub(super) fn slash_split(p: &[u16]) -> Vec<JsStr> {
     let mut out = Vec::new();
     let mut cur = Vec::new();
     let mut i = 0;
@@ -1027,7 +1027,7 @@ fn slash_split(p: &[u16]) -> Vec<JsStr> {
 }
 
 /// `/\{(?:(?!\{).)*\}/.test(pattern)`
-fn has_brace_set(p: &[u16]) -> bool {
+pub(super) fn has_brace_set(p: &[u16]) -> bool {
     for (i, &c) in p.iter().enumerate() {
         if c != u('{') {
             continue;
@@ -1044,7 +1044,7 @@ fn has_brace_set(p: &[u16]) -> bool {
     false
 }
 
-fn level_one_optimize(parts: Vec<JsStr>) -> Vec<JsStr> {
+pub(super) fn level_one_optimize(parts: Vec<JsStr>) -> Vec<JsStr> {
     let mut set: Vec<JsStr> = Vec::new();
     for part in parts {
         let prev = set.last();

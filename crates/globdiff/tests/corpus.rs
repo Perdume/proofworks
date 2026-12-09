@@ -110,6 +110,18 @@ fn check(name: &str, text: &str) {
                     ('1', Ok(true)) | ('0', Ok(false)) | ('E', Err(PatternError::Rejected(_))) => true,
                     _ => false,
                 };
+                if dialect == Dialect::Minimatch11 {
+                    // minimatch 11 answers from its path prefilter unless the
+                    // previous call used the same path; both must agree.
+                    if let Ok(Some((pre, full))) = globdiff::dialect::minimatch11::paths_agree(&g.pattern, path, &opts) {
+                        let e = stats.entry("minimatch11-prefilter".into()).or_default();
+                        e.0 += 1;
+                        if pre != full {
+                            e.1 += 1;
+                            println!("PREFILTER {:?} {:?} opts={:?}: prefilter {pre}, full {full}", g.pattern, path, g.opts);
+                        }
+                    }
+                }
                 let e = stats.entry(d.clone()).or_default();
                 e.0 += 1;
                 if !ok {
