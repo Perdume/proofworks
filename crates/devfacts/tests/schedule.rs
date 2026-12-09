@@ -535,14 +535,33 @@ fn unesc(s: &str) -> Option<String> {
 fn k8s_quantity_matches_apimachinery() {
     let mut n = 0;
     for file in ["realistic", "boundary", "random-r4", "fuzz", "exhaustive4"] {
-        let text = std::fs::read_to_string(format!("{K8SQ_DATA}/{file}.tsv")).unwrap();
+        // exhaustive4 has 111k rows: every 7th keeps the gate fast and still covers all shapes.
+        n += replay_k8s_parse(&format!("{K8SQ_DATA}/{file}.tsv"), if file == "exhaustive4" { 7 } else { 1 });
+    }
+    println!("oracle: k8s_quantity == apimachinery parse/String()/Value()/MilliValue() on {n} strings");
+}
+
+/// Fresh quantities and pairs labelled live by the Go oracle
+/// (research/devfacts/schedule/live-k8s.sh sets DEVFACTS_K8SQ_FRESH); skipped otherwise.
+#[test]
+fn k8s_quantity_matches_fresh_apimachinery_labels() {
+    let Ok(dir) = std::env::var("DEVFACTS_K8SQ_FRESH") else { return };
+    let n = replay_k8s_parse(&format!("{dir}/fresh.tsv"), 1);
+    let m = replay_k8s_cmp(&format!("{dir}/fresh-pairs.tsv"));
+    assert!(n > 0 && m > 0, "no fresh rows in {dir}");
+    println!("oracle: k8s_quantity == apimachinery on {n} fresh strings and Cmp on {m} fresh pairs (labelled live)");
+}
+
+/// Replays one `oracle parse` TSV through the tool; returns the rows checked.
+fn replay_k8s_parse(path: &str, step: usize) -> usize {
+    let mut n = 0;
+    {
+        let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
         let rows: Vec<Vec<&str>> = text
             .lines()
             .map(|l| l.split('\t').collect::<Vec<_>>())
             .filter(|f| f.len() > 1 && f[1] != "PANIC" && !f.contains(&"PANIC") && !f.contains(&"TOO-LARGE"))
             .collect();
-        // exhaustive4 has 111k rows: every 7th keeps the gate fast and still covers all shapes.
-        let step = if file == "exhaustive4" { 7 } else { 1 };
         let rows: Vec<(String, &Vec<&str>)> = rows.iter().step_by(step).filter_map(|f| unesc(f[0]).map(|s| (s, f))).collect();
         for chunk in rows.chunks(100) {
             let out = call("k8s_quantity", o(vec![("quantities", json::strs(chunk.iter().map(|(s, _)| s.clone())))]));
@@ -569,13 +588,19 @@ fn k8s_quantity_matches_apimachinery() {
             }
         }
     }
-    println!("oracle: k8s_quantity == apimachinery parse/String()/Value()/MilliValue() on {n} strings");
+    n
 }
 
 /// apimachinery's Cmp on the recorded pairs.
 #[test]
 fn k8s_quantity_order_matches_apimachinery_cmp() {
-    let text = std::fs::read_to_string(format!("{K8SQ_DATA}/pairs.tsv")).unwrap();
+    let n = replay_k8s_cmp(&format!("{K8SQ_DATA}/pairs.tsv"));
+    println!("oracle: k8s_quantity order == apimachinery Cmp on {n} pairs");
+}
+
+/// Replays one `oracle pairs` TSV (a, b, Cmp, ...) through the tool's order.
+fn replay_k8s_cmp(path: &str) -> usize {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let mut n = 0;
     for line in text.lines() {
         let f: Vec<&str> = line.split('\t').collect();
@@ -598,7 +623,7 @@ fn k8s_quantity_order_matches_apimachinery_cmp() {
         }
         n += 1;
     }
-    println!("oracle: k8s_quantity order == apimachinery Cmp on {n} pairs");
+    n
 }
 
 #[test]

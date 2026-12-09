@@ -50,9 +50,12 @@ recordings through the tools:
 | `license_check` | npm spdx-expression-parse 5.0.0 on 11,471 expressions and spdx-satisfies 6.0.1 on 8,047 policy cases |
 | `k8s_quantity` | k8s.io/apimachinery v0.37.3 `resource.Quantity` on 40,713 strings (accepted or not, String(), Value(), MilliValue()) and `Cmp` on 7,183 pairs |
 
-`research/devfacts/schedule/live.js` also drives `devfacts mcp` over stdio
-with random ranges, expressions and policies and compares every answer with
-the real npm packages (`make verify-full.devfacts`).
+Two live checks go beyond the recordings (`make verify-full.devfacts`):
+`research/devfacts/schedule/live.js` drives `devfacts mcp` over stdio with
+random ranges, expressions and policies and compares every answer with the
+real npm packages, and `research/devfacts/schedule/live-k8s.sh` labels fresh
+quantities and pairs with the pinned apimachinery oracle (Go) and replays them
+through `k8s_quantity`.
 
 Known deliberate differences: Quartz's `W` next to a month end (cronspec
 FINDINGS F5) is reported with a `quartz-w` warning instead of copied, and
