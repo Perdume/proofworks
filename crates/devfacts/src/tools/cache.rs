@@ -36,7 +36,7 @@ pub const MAX_HEADERS: usize = 200;
 /// Longest header text in one argument.
 pub const MAX_HEADER_TEXT: usize = 65_536;
 /// Largest number of seconds an argument may give (about 3,000 years).
-pub const MAX_SECONDS: usize = 100_000_000_000;
+pub const MAX_SECONDS: u64 = 100_000_000_000;
 
 fn headers_schema(what: &str) -> String {
     format!(

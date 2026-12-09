@@ -41,7 +41,7 @@ Exit status: check 0 when every URL is allowed under every chosen dialect,
 
 fn usage_error(msg: &str) -> ExitCode {
     eprintln!("robotsguard: {msg}");
-    eprintln!("Try 'robotsguard --help'.");
+    eprintln!("Try '{} --help'.", cli::invocation());
     ExitCode::from(2)
 }
 
@@ -341,20 +341,20 @@ fn cmd_lint(args: &[String]) -> ExitCode {
     if findings.iter().any(|f| f.severity == Severity::Warning) { ExitCode::from(1) } else { ExitCode::SUCCESS }
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     let Some(cmd) = args.first() else {
-        eprintln!("{USAGE}");
+        eprintln!("{}", cli::usage_text(USAGE));
         return ExitCode::from(2);
     };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
-            println!("{USAGE}");
+            println!("{}", cli::usage_text(USAGE));
             ExitCode::SUCCESS
         }
         "-V" | "--version" => {
-            println!("robotsguard {}", env!("CARGO_PKG_VERSION"));
+            println!("{} {}", cli::invocation(), cli::VERSION);
             ExitCode::SUCCESS
         }
         "check" => cmd_check(&args[1..]),

@@ -7,7 +7,7 @@
 //! compares them). Every operation keeps Go's integer width and wraps the way Go
 //! wraps: `uint64`, `uint32` and `int` (64-bit) arithmetic, `bits.Mul32`, and the
 //! conversions between them. Nothing here is meant to be fast or idiomatic; it is
-//! the object of the proof in `PROOF.md` section 11 (`fastdate check-gotime`,
+//! the object of the proof in `PROOF.md` part III (`fastdate check-gotime`,
 //! `proofs/gotime.cert`), and `research/fastdate/gotime/harness` runs the real Go
 //! code on the same inputs to compare.
 //!

@@ -392,7 +392,7 @@ fn run_one(input: &str, s: &Scenario, kinds: &[CacheKind], model: Model, compare
     ok
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(HELP);
     let mut s = Scenario::new(CacheKind::Private);
     let (mut res_h, mut req_h, mut next_h, mut val_h) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -403,7 +403,7 @@ fn main() {
     let mut expects = Vec::new();
     let mut scenario_file = None;
     let mut files = Vec::new();
-    let mut args = std::env::args().skip(1);
+    let mut args = cli::args().skip(1);
     while let Some(a) = args.next() {
         let (flag, inline) = match a.split_once('=') {
             Some((f, v)) if f.starts_with("--") => (f.to_string(), Some(v.to_string())),

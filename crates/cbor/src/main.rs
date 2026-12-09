@@ -60,9 +60,9 @@ fn to_hex(b: &[u8]) -> String {
     s
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args = cli::operands(std::env::args().skip(1).collect());
+    let args = cli::operands(cli::args().skip(1).collect());
     let (cmd, hex) = match args.as_slice() {
         [c, h] => (c.as_str(), h.clone()),
         [c] => (c.as_str(), String::from_utf8_lossy(&cli::read_stdin(USAGE)).into_owned()),
