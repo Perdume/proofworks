@@ -12,7 +12,11 @@
 #             - robustness: 200k random inputs never panic; decode_strict
 #               succeeds iff no MalformedPercent hazard; %XX round-trips
 #
-# verify-full re-runs the reference decoders if go/python3/node are present.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh pctguard): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -37,11 +41,9 @@ LOG := $(ROOT)/target/pctguard-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p pctguard -- --nocapture > $(LOG) 2>&1 || { tail -40 $(LOG); exit 1; }
-	@grep -oE '(detector|robustness):.*' $(LOG)
+	@grep -oE '(oracle|detector|robustness):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v python3 >/dev/null && command -v node >/dev/null && command -v go >/dev/null || { \
-	  echo 'pctguard: oracle-drift needs go, python3 and node; skipping'; exit 0; }
-	@test -f $(RES)/cases.txt && echo 'pctguard: reference probes present under research/round22/pct'
+	@$(ROOT)/scripts/oracle-drift.sh pctguard

@@ -16,7 +16,11 @@
 #               string is canonical; 1M random byte strings round-trip.
 #             - documented: canonical form, padding and alphabet rules.
 #
-# verify-full re-derives the CPython oracle corpus (needs python3).
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh base32): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -46,7 +50,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'base32: regenerate CPython oracle corpus (needs python3), then diff'
-	@cd $(RES) && python3 -I gen.py
-	@git --no-pager diff --stat crates/base32/tests/corpus.rs || true
-	@echo 'base32: corpus regenerated; run `make verify.base32` to re-check'
+	@$(ROOT)/scripts/oracle-drift.sh base32

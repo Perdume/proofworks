@@ -13,7 +13,11 @@
 #             - robustness: 200k random inputs never panic; strict parser
 #               round-trips finite f64 exactly via Rust's own formatter
 #
-# verify-full re-runs the reference parsers if go/python3/node/gcc are present.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh floatparse): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -38,11 +42,9 @@ LOG := $(ROOT)/target/floatparse-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p floatparse -- --nocapture > $(LOG) 2>&1 || { tail -40 $(LOG); exit 1; }
-	@grep -oE '(detector|robustness):.*' $(LOG)
+	@grep -oE '(oracle|detector|robustness):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v python3 >/dev/null && command -v node >/dev/null && command -v go >/dev/null && command -v gcc >/dev/null || { \
-	  echo 'floatparse: oracle-drift needs go, python3, node and gcc; skipping'; exit 0; }
-	@test -f $(RES)/cases.txt && echo 'floatparse: reference probes present under research/round20/floatparse'
+	@$(ROOT)/scripts/oracle-drift.sh floatparse

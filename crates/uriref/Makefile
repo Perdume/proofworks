@@ -13,7 +13,11 @@
 #               free projection; absolute references resolve to themselves.
 #             - documented: remove_dot_segments worked examples.
 #
-# verify-full re-derives the oracle (needs Go + python3).
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh uriref): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -43,7 +47,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'uriref: regenerate oracle from Go net/url (needs go + python3), then diff'
-	@cd $(RES) && GOCACHE=$${GOCACHE:-/tmp/gocache-uriref} go run gen.go > cases.tsv && python3 -I gen.py
-	@git --no-pager diff --stat crates/uriref/tests/corpus.rs || true
-	@echo 'uriref: corpus regenerated; run `make verify.uriref` to re-check'
+	@$(ROOT)/scripts/oracle-drift.sh uriref
