@@ -193,5 +193,8 @@ asking the interface table.
   `net::resolve` does this.
 - Interface names in scope ids (`fe80::1%eth0`) depend on the host; `check`
   assumes the interface exists, and blocks link-local addresses anyway.
-- The URL layer (how `http://0x7f.1/` becomes a host string) is a separate
-  problem; the WHATWG parser already normalizes legacy IPv4 forms.
+- The URL layer (how `http://2130706433/` becomes a host string) is
+  `crates/urlguard`'s job: Go's `net/url` and Python's `urlsplit` hand the
+  backend the host `2130706433`, and `ipresolve::check` says what the socket
+  layer then dials (127.0.0.1). The WHATWG parser normalizes legacy IPv4
+  forms itself.
