@@ -1,0 +1,6 @@
+# nvme: shortest weight-4 multiple of the CRC polynomial
+# found by: zech 0xad93d23594c93659 4 4500001 4  (2026-12-09T16:43:14Z, 8.9 s)
+# exhaustive: every weight-4 multiple with lowest term x^0 and degree < 4500001 was enumerated;
+# the minimum degree among them is 3838780, so a 4-bit error is undetected from data length 3838717 bits
+poly=0xad93d23594c93659 width=64 weight=4 degree=3838780 bound=4500001
+exps=0,1188938,1422297,3838780

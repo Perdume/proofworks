@@ -1,0 +1,6 @@
+# jones: shortest weight-7 multiple of the CRC polynomial
+# found by: hdsearch mitm 0xad93d23594c935a9 64 7 5521  (2026-12-09T15:53:36Z, 125.5 s)
+# exhaustive: every weight-7 multiple with lowest term x^0 and degree < 5521 was enumerated;
+# the minimum degree among them is 5002, so a 7-bit error is undetected from data length 4939 bits
+poly=0xad93d23594c935a9 width=64 weight=7 degree=5002 bound=5521
+exps=0,1956,2380,2654,4647,4800,5002

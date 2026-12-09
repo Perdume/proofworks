@@ -1,0 +1,5 @@
+### 2026-12-09T16:35:33Z $ zech 0xad93d23594c935a9 6 21100 4
+zech poly=0xad93d23594c935a9 w=6 N=21100 m1=2 m2=2 |L1|=2.226e8 |L2|=2.226e8 (tables 0.4s)
+HIT w=6 D=21011 exps=0,1420,10812,13775,15075,21011
+FOUND weight=6 count=1 min_degree=21011
+RESULT poly=0xad93d23594c935a9 width=64 w=6 N=21100 L_w=21011 (exact: every weight-6 multiple of degree < 21100 enumerated) secs=454.8 candidates=31

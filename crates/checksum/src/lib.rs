@@ -332,6 +332,179 @@ pub fn crc64_xz(data: &[u8]) -> u64 {
     h.finalize()
 }
 
+// ---------------------------------------------------------------------------
+// More reflected CRC-64s: NVMe, Redis (Jones), Go ISO
+// ---------------------------------------------------------------------------
+
+/// Bit-reverses a 64-bit word (normal-form polynomial -> reflected form).
+const fn reflect64(x: u64) -> u64 {
+    let mut r = 0u64;
+    let mut i = 0;
+    while i < 64 {
+        if x & (1u64 << i) != 0 {
+            r |= 1u64 << (63 - i);
+        }
+        i += 1;
+    }
+    r
+}
+
+/// Normal-form polynomial of CRC-64/NVME (NVMe end-to-end protection, the
+/// "Rocksoft" polynomial; Linux `crc64_rocksoft`).
+pub const CRC64_NVME_POLY: u64 = 0xAD93_D235_94C9_3659;
+/// Normal-form polynomial of CRC-64/REDIS (Jones; Redis RDB and cluster).
+pub const CRC64_REDIS_POLY: u64 = 0xAD93_D235_94C9_35A9;
+/// Normal-form polynomial of CRC-64/GO-ISO (ISO 3309, Go `crc64.ISO`).
+pub const CRC64_GO_ISO_POLY: u64 = 0x0000_0000_0000_001B;
+/// Normal-form polynomial of CRC-64/XZ (ECMA-182, Go `crc64.ECMA`).
+pub const CRC64_XZ_POLY: u64 = 0x42F0_E1EB_A9EA_3693;
+
+static CRC64NVME_T: [u64; 256] = crc64_table(reflect64(CRC64_NVME_POLY));
+static CRC64REDIS_T: [u64; 256] = crc64_table(reflect64(CRC64_REDIS_POLY));
+static CRC64GOISO_T: [u64; 256] = crc64_table(reflect64(CRC64_GO_ISO_POLY));
+
+macro_rules! reflected_crc64 {
+    ($(#[$doc:meta])* $name:ident, $func:ident, $table:ident, $init:expr, $xorout:expr, $fdoc:literal) => {
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug)]
+        pub struct $name {
+            state: u64,
+        }
+
+        impl $name {
+            /// A fresh hasher.
+            #[inline]
+            pub const fn new() -> Self {
+                $name { state: $init }
+            }
+
+            /// Feed more bytes. May be called any number of times.
+            #[inline]
+            pub fn update(&mut self, data: &[u8]) {
+                let mut crc = self.state;
+                for &b in data {
+                    crc = (crc >> 8) ^ $table[((crc ^ b as u64) & 0xff) as usize];
+                }
+                self.state = crc;
+            }
+
+            /// The checksum of everything fed so far.
+            #[inline]
+            pub const fn finalize(&self) -> u64 {
+                self.state ^ $xorout
+            }
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                Self::new()
+            }
+        }
+
+        #[doc = $fdoc]
+        #[inline]
+        pub fn $func(data: &[u8]) -> u64 {
+            let mut h = $name::new();
+            h.update(data);
+            h.finalize()
+        }
+    };
+}
+
+reflected_crc64!(
+    /// Incremental CRC-64/NVME: polynomial `0xAD93D23594C93659` reflected,
+    /// init and xorout all ones (RevEng check `0xae8b14860a799888`).
+    Crc64Nvme, crc64_nvme, CRC64NVME_T, CRC64_INIT, CRC64_INIT,
+    "CRC-64/NVME of `data` (NVMe end-to-end data protection, Linux `crc64_rocksoft`)."
+);
+reflected_crc64!(
+    /// Incremental CRC-64/REDIS (Jones polynomial `0xAD93D23594C935A9`
+    /// reflected, init 0, xorout 0; RevEng check `0xe9c6d914c4b8d9ca`).
+    Crc64Redis, crc64_redis, CRC64REDIS_T, 0, 0,
+    "CRC-64/REDIS of `data`, the checksum of Redis RDB files and `CLUSTER` slots."
+);
+reflected_crc64!(
+    /// Incremental CRC-64/GO-ISO (polynomial `0x1B` reflected, init and xorout
+    /// all ones; RevEng check `0xb90956c775a41001`), Go `crc64.ISO`.
+    Crc64GoIso, crc64_go_iso, CRC64GOISO_T, CRC64_INIT, CRC64_INIT,
+    "CRC-64/GO-ISO of `data`. Equal to Go `crc64.Checksum(data, crc64.MakeTable(crc64.ISO))`."
+);
+
+/// `x^e1 + x^e2 + ...` reduced modulo the CRC generator `x^width + poly`
+/// (`poly` in normal, MSB-first form without the `x^width` term).
+///
+/// A zero result means the exponent list is a multiple of the generator: an
+/// error pattern that flips exactly those bit positions of a codeword is not
+/// detected. This is how the witnesses behind a Hamming-distance table are
+/// checked; see [`hd`] (with the `std` feature) for the search that finds them.
+///
+/// ```
+/// // CRC-32 (IEEE): 1 + x^41678 + x^91639 is a multiple of the generator, so
+/// // a 3-bit error is undetected once the codeword is 91,640 bits long.
+/// assert_eq!(checksum::poly_mod_exps(0x04C1_1DB7, 32, &[0, 41678, 91639]), 0);
+/// assert_ne!(checksum::poly_mod_exps(0x04C1_1DB7, 32, &[0, 41678, 91638]), 0);
+/// ```
+pub fn poly_mod_exps(poly: u64, width: u32, exps: &[u64]) -> u64 {
+    let mut r = 0u64;
+    for &e in exps {
+        r ^= xpow_mod(poly, width, e);
+    }
+    r
+}
+
+/// Multiply by x modulo `x^width + poly`.
+#[inline]
+const fn mulx_mod(s: u64, poly: u64, width: u32, mask: u64) -> u64 {
+    let top = s >> (width - 1) & 1;
+    let s = (s << 1) & mask;
+    if top != 0 { s ^ (poly & mask) } else { s }
+}
+
+const fn width_mask(width: u32) -> u64 {
+    if width >= 64 { u64::MAX } else { (1u64 << width) - 1 }
+}
+
+/// `a * b mod (x^width + poly)`, both reduced.
+const fn mulmod(a: u64, b: u64, poly: u64, width: u32) -> u64 {
+    let mask = width_mask(width);
+    let (mut r, mut a, mut b) = (0u64, a, b);
+    while b != 0 {
+        if b & 1 == 1 {
+            r ^= a;
+        }
+        a = mulx_mod(a, poly, width, mask);
+        b >>= 1;
+    }
+    r
+}
+
+/// `x^e mod (x^width + poly)` by square-and-multiply (64 steps at most).
+pub const fn xpow_mod(poly: u64, width: u32, e: u64) -> u64 {
+    assert!(width >= 1 && width <= 64);
+    let mask = width_mask(width);
+    let mut r = 1u64 & mask;
+    if width == 1 {
+        // generator x + 1 (poly = 1): x = 1
+        r = 1;
+    }
+    let mut base = mulx_mod(1, poly, width, mask);
+    let mut e = e;
+    while e != 0 {
+        if e & 1 == 1 {
+            r = mulmod(r, base, poly, width);
+        }
+        base = mulmod(base, base, poly, width);
+        e >>= 1;
+    }
+    r
+}
+
+#[cfg(feature = "std")]
+extern crate std;
+
+#[cfg(feature = "std")]
+pub mod hd;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -342,6 +515,14 @@ mod tests {
         assert_eq!(crc32c(b"123456789"), 0xe306_9283);
         assert_eq!(adler32(b"123456789"), 0x091e_01de);
         assert_eq!(crc64_xz(b"123456789"), 0x995d_c9bb_df19_39fa);
+    }
+
+    #[test]
+    fn catalogue_check_values_crc64() {
+        assert_eq!(crc64_nvme(b"123456789"), 0xae8b_1486_0a79_9888);
+        assert_eq!(crc64_redis(b"123456789"), 0xe9c6_d914_c4b8_d9ca);
+        assert_eq!(crc64_go_iso(b"123456789"), 0xb909_56c7_75a4_1001);
+        assert_eq!(reflect64(CRC64_XZ_POLY), CRC64XZ_POLY);
     }
 
     #[test]
