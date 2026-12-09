@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=40 (Hadamard(20) fold-over)
-# moves=1273856 lower_bound=16
+# moves=1853440 lower_bound=16
 ca 39 4 20 2
 10000000000000000000
 00100111101010000110

@@ -1,0 +1,34 @@
+{
+ "cacheScope": "public",
+ "nextCursor": "next-page-cursor",
+ "resultType": "complete",
+ "tools": [
+  {
+   "description": "Get current weather information for a location",
+   "icons": [
+    {
+     "mimeType": "image/png",
+     "sizes": [
+      "48x48"
+     ],
+     "src": "https://example.com/weather-icon.png"
+    }
+   ],
+   "inputSchema": {
+    "properties": {
+     "location": {
+      "description": "City name or zip code",
+      "type": "string"
+     }
+    },
+    "required": [
+     "location"
+    ],
+    "type": "object"
+   },
+   "name": "get_weather",
+   "title": "Weather Information Provider"
+  }
+ ],
+ "ttlMs": 300000
+}
