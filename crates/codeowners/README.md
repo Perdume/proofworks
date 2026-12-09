@@ -65,7 +65,8 @@ network:
   rulesets resolve deterministically with a consistent divergence flag.
 
 The corpus is regenerated from the oracles by `research/round26/co/gen.py`
-(`make verify-full` when Go and Node are present).
+(`make verify-full` re-derives it with the pinned Go module and npm package and
+fails on any byte difference; see research/ORACLES.md).
 
 ## Scope
 

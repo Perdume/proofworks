@@ -14,7 +14,7 @@ git push origin v0.1.0
 태그를 푸시하면 [.github/workflows/release.yml](.github/workflows/release.yml)이 돈다.
 
 1. `make publish-check`: 아래 crates.io 준비 검사.
-2. 5개 타깃에서 55개 바이너리 전부 `cargo build --release`(심벌 제거):
+2. 5개 타깃에서 56개 바이너리 전부 `cargo build --release`(심벌 제거):
    `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`(둘 다 정적 링크),
    `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`.
 3. 스모크: 바이너리마다 `--help`를 빈 표준입력으로 한 번 실행해, 로더 오류·크래시·멈춤이 없는지 본다
@@ -60,6 +60,10 @@ dry run을 돌린다. 검사가 통과하면, 저장소에서 잠금을 빼는 �
 ln -s ../../LICENSE-MIT ../../LICENSE-APACHE crates/<새 크레이트>/
 ```
 
+엔진의 `version`을 올릴 때는 `crates/proofkit/Cargo.toml`에서 그 엔진의 `version = "=..."` 고정도 같이 올린다.
+proofkit은 묶는 엔진을 정확한 버전으로 고정한다. 문서 예시와 판정 대조가 엔진 출력과 바이트 단위로 묶여 있고,
+dry run이 crates.io에 이미 있는 같은 이름의 크레이트(예: `shlex` 0.1.1)를 고르는 것을 막기 위해서다.
+
 `python3 scripts/release.py names`는 각 이름이 crates.io에서 이미 쓰이는지 표로 보여 준다
 (2026-12-09 기준 56개 중 17개 점유).
 
@@ -70,5 +74,6 @@ ln -s ../../LICENSE-MIT ../../LICENSE-APACHE crates/<새 크레이트>/
 1. 게시할 크레이트의 이름을 정하고(점유된 이름은 바꿔야 한다), 해당 `Cargo.toml`에서
    `publish = false`를 지운다.
 2. `make publish-check`를 다시 통과시킨다.
-3. 의존 순서대로 게시한다: `k8squantity` 다음 `k8squantity-ffi`, 나머지는 서로 의존하지 않는다.
+3. 의존 순서대로 게시한다: `k8squantity` 다음 `k8squantity-ffi`. 번들인 `proofkit`은 묶는 엔진 25개를 모두 게시한 뒤 마지막에 낸다.
+   나머지는 서로 의존하지 않는다.
    `cargo publish -p <crate>` (crates.io API 토큰 필요).

@@ -11,7 +11,11 @@
 #             - robustness: 300k random patterns + 40k random configs never
 #               panic; matching and resolution are deterministic
 #
-# verify-full re-captures the oracle from the Python core if it is installed.
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh ecfg): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -41,4 +45,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@python3 -c 'import editorconfig' 2>/dev/null && echo 'ecfg: python editorconfig present; research/round24/ec/gen.py regenerates the corpus' || echo 'ecfg: python editorconfig not installed; skipping oracle-drift'
+	@$(ROOT)/scripts/oracle-drift.sh ecfg

@@ -64,8 +64,10 @@
 #               the refspecs git 2.43 and 2.52.0 died on, of 12,892
 #               (research/gitconfig/refspecs)
 #             - commands: lint::command_key holds the keys whose command,
-#               when not installed, makes git 2.43 or 2.52.0 die or lose
-#               the output (research/gitconfig/commands)
+#               when not installed, makes git 2.43 or 2.52.0 die, stop a
+#               merge with a conflict or lose the output, and how git
+#               starts each (shell, its own word split, or the whole value
+#               as one program, with or without ~) (research/gitconfig/commands)
 #             - valueless crashes: lint's ValuelessCrash is exactly the keys
 #               with no `=` that git 2.43 or 2.52.0 died of a signal on,
 #               of 1,173 keys in 52 commands (research/gitconfig/valueless)
@@ -88,6 +90,15 @@
 #               credential::git2_settings predicts the helpers git2-rs
 #               0.21.0 (cargo) runs, with their input, in all 4,198 cases
 #               replayed through it
+#             - alias values: of 147 alias definitions run with git 2.43
+#               and 2.52.0, lint::alias_run gives git's exit status and
+#               message for the 116 git stops on, and nothing for those
+#               where git runs a command (research/gitconfig/aliasdefs);
+#               lint's BadAlias matches it
+#             - signing: lint's BadValue at gpg.format is exactly the
+#               values git 2.43 and 2.52.0 refused when signing, of 26
+#               signing setups each (research/gitconfig/signing); doctor
+#               quotes git's own messages for signing that cannot work
 #             - path keys: lint::path_key holds the path-valued keys git
 #               2.43 and 2.52.0 die on or ignore when the path is missing,
 #               as recorded (research/gitconfig/paths), and the keys where
@@ -141,7 +152,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|signing|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 

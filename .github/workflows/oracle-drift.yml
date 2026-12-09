@@ -1,0 +1,90 @@
+# Weekly oracle re-derivation (GAPS.md G2). Every crate whose tests compare
+# against a recorded oracle corpus re-runs that oracle with the pinned
+# toolchain and packages (scripts/oracle-pins.env, lockfiles under research/)
+# in a scratch directory and fails on any byte difference. One job per crate,
+# so a failure names the crate. No Rust toolchain is needed.
+#
+# Python/Go/Node are pinned to a major.minor line, not a patch: each run gets
+# the newest patch, so a stdlib behaviour change in a patch release surfaces
+# here as drift. The `upstream` job additionally checks whether the official
+# test suites have moved past their pinned commits; it is informational and
+# never fails the run.
+name: oracle-drift
+
+on:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/oracle-drift.sh
+      - scripts/oracle-pins.env
+      - .github/workflows/oracle-drift.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oracle-drift-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      crates: ${{ steps.list.outputs.crates }}
+      python: ${{ steps.list.outputs.python }}
+      go: ${{ steps.list.outputs.go }}
+      node: ${{ steps.list.outputs.node }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        run: |
+          echo "crates=$(scripts/oracle-drift.sh --list | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
+          . scripts/oracle-pins.env
+          { echo "python=$ORACLE_PYTHON"; echo "go=$ORACLE_GO"; echo "node=$ORACLE_NODE"; } >> "$GITHUB_OUTPUT"
+
+  drift:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: ${{ fromJSON(needs.list.outputs.crates) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ needs.list.outputs.python }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ needs.list.outputs.go }}
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ needs.list.outputs.node }}
+          package-manager-cache: false
+      - name: make oracle-drift.${{ matrix.crate }}
+        run: make oracle-drift.${{ matrix.crate }}
+
+  upstream:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [cbor, ecfg, jcs, jsonpatch, sfield, uritemplate]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ needs.list.outputs.python }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ needs.list.outputs.node }}
+          package-manager-cache: false
+      - name: official suite at upstream HEAD vs pinned commit (${{ matrix.crate }})
+        run: ORACLE_DRIFT_UPSTREAM=1 make oracle-drift.${{ matrix.crate }}
