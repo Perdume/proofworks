@@ -779,7 +779,7 @@ impl Subject<'_, '_, '_> {
         self.pos += n;
         let input = self.input;
         let node = self.text(&input[start..start + n]);
-        if (left || right) && (n == 1 || n == 2) {
+        if (left || right) && (n == 2 || (n == 1 && !self.ctx.opts.strikethrough_double_tilde)) {
             self.push_delim(b'~', left, right, node, n);
         }
         node
@@ -1114,10 +1114,17 @@ impl Subject<'_, '_, '_> {
 
     fn www_match(&mut self) -> Option<u32> {
         let s = self.input;
-        let data = &s[self.pos..];
+        let mut data = &s[self.pos..];
         let mut link_end = check_domain(data, false);
         if link_end == 0 {
             return None;
+        }
+        if self.ctx.opts.cjk_autolinks {
+            data = &data[..cjk_link_limit(data)];
+            link_end = check_domain(data, false);
+            if link_end == 0 {
+                return None;
+            }
         }
         while link_end < data.len() && !is_ws(data[link_end]) && data[link_end] != b'<' {
             link_end += 1;
@@ -1154,11 +1161,18 @@ impl Subject<'_, '_, '_> {
         if !safe {
             return None;
         }
-        let data = &s[p..];
+        let mut data = &s[p..];
         let mut link_end = 3;
-        let domain_len = check_domain(&data[3..], true);
+        let mut domain_len = check_domain(&data[3..], true);
         if domain_len == 0 {
             return None;
+        }
+        if self.ctx.opts.cjk_autolinks {
+            data = &data[..cjk_link_limit(data)];
+            domain_len = check_domain(&data[3..], true);
+            if domain_len == 0 {
+                return None;
+            }
         }
         link_end += domain_len;
         while link_end < data.len() && !is_ws(data[link_end]) && data[link_end] != b'<' {
@@ -1236,6 +1250,33 @@ fn is_valid_hostchar(s: &[u8], i: usize) -> bool {
         Some(c) => !is_space(c) && !is_punct_p(c),
         None => false,
     }
+}
+
+/// With `cjk_autolinks`: how much of `data` a bare link may use. It ends before a CJK
+/// character that directly follows an ASCII character other than `/ ? = & # % + - _ .`
+/// (the particle in `www.example.com에서`, `(https://example.com)을`); the scan stops at the
+/// whitespace or `<` that ends every bare link anyway.
+fn cjk_link_limit(data: &[u8]) -> usize {
+    let mut prev = 0u8; // the previous ASCII byte, or 0 after a non-ASCII character
+    let mut i = 0;
+    while i < data.len() {
+        let b = data[i];
+        if b < 0x80 {
+            if is_ws(b) || b == b'<' {
+                break;
+            }
+            prev = b;
+            i += 1;
+            continue;
+        }
+        let Some(c) = char_at(data, i) else { break };
+        if prev != 0 && is_cjk(c) && !b"/?=&#%+-_.".contains(&prev) {
+            return i;
+        }
+        prev = 0;
+        i += c.len_utf8();
+    }
+    data.len()
 }
 
 /// cmark-gfm `check_domain`.

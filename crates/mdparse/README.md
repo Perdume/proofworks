@@ -21,7 +21,7 @@ reference implementation.
 use mdparse::{parse, runs, to_html, NodeKind, Options};
 
 let md = "## 결과\n\n**\"인용\"**을 보면 $E=mc^2$ 입니다[^1].\n\n| 항목 | 값 |\n|:--|--:|\n| 가 | 1<br>2 |\n\n[^1]: 출처.\n";
-let opts = Options::ai(); // GFM + footnotes + math + CJK-friendly emphasis, raw HTML escaped
+let opts = Options::ai(); // GFM + footnotes + math + Korean-friendly emphasis, ~ and links; raw HTML escaped
 let doc = parse(md, &opts);
 for block in doc.children(doc.root()) {
     match doc.kind(block) {
@@ -49,7 +49,7 @@ let html = to_html(&doc, &opts);
 | `runs(&doc, block)` | The inline content of a paragraph, heading or table cell flattened into runs with emphasis, strong, strikethrough and enclosing link, adjacent text merged; images become their alt text, raw `<br>` a hard break (AI answers put `<br>` in table cells) |
 | `to_html(&doc, &Options)`, `markdown_to_html` | HTML as cmark (CommonMark) and cmark-gfm (GFM) write it, including tables, task lists, footnote sections and the tag filter |
 | `to_json(&doc)` | The tree as one line of JSON |
-| `Options` | `tables`, `strikethrough`, `autolinks`, `tasklists`, `footnotes`, `math`, `cjk_friendly`, `tagfilter`, `gfm_strong`, `raw_html` (`Pass`, `Omit` like cmark's safe mode, `Escape`; the last two also blank `javascript:`/`vbscript:`/`file:`/non-image `data:` URLs and keep `<br>`). Presets: `commonmark()`, `gfm()`, `ai()` |
+| `Options` | `tables`, `strikethrough`, `strikethrough_double_tilde`, `autolinks`, `cjk_autolinks`, `tasklists`, `footnotes`, `math`, `cjk_friendly`, `tagfilter`, `gfm_strong`, `raw_html` (`Pass`, `Omit` like cmark's safe mode, `Escape`; the last two also blank `javascript:`/`vbscript:`/`file:`/non-image `data:` URLs and keep `<br>`). Presets: `commonmark()`, `gfm()`, `ai()` |
 | `mdparse` (binary) | `mdparse [--commonmark\|--gfm\|--ai] [--html\|--json\|--runs] [--safe\|--escape\|--pass-html] [FILE]`, standard input when FILE is missing or `-`. Follows the repository's [command-line conventions](../../CLI.md): `--help`, `--version`, exit 0, or 2 on a usage error or when the input cannot be read |
 
 Math (`$..$`, `$$..$$`, `\(..\)`, `\[..\]`) is kept verbatim: no emphasis, escapes or links
@@ -114,6 +114,16 @@ oracle corpora with `npm ci` of the exact lockfile in `research/mdparse/oracle`.
   reference after `!` only when footnotes are on.
 - **Autolink host names** treat only Unicode punctuation (P*) as invalid, as cmark-gfm does,
   while emphasis uses CommonMark 0.31.2's punctuation (P* and S*).
+- **Korean text next to `~` and bare links** (both on in `ai()`, off in `gfm()`). Korean
+  writes ranges with one tilde, `14:00~16:00` and `1~3학년`; GFM's `~single~`
+  strikethrough strikes the text between two of them. `strikethrough_double_tilde` keeps
+  only `~~double~~`, as cmark-gfm's `CMARK_OPT_STRIKETHROUGH_DOUBLE_TILDE` does. GFM bare
+  links run to the next space, so `(www.weather.go.kr)에서` links `www.weather.go.kr)에서`.
+  With `cjk_autolinks` a bare link ends before a CJK character written right after an ASCII
+  character other than `/ ? = & # % + - _ .`, and the usual trimming of an unmatched `)` and
+  trailing punctuation then applies: the link is `www.weather.go.kr`, while
+  `https://ko.wikipedia.org/wiki/서울_특별시` and `?query=날씨` keep their Korean. Bare email
+  addresses already stop at non-ASCII letters.
 
 ## Performance
 

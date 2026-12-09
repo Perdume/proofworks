@@ -82,8 +82,17 @@ pub struct Options {
     pub tables: bool,
     /// GFM `~~strikethrough~~` (and `~single~`).
     pub strikethrough: bool,
+    /// Only `~~double~~` tildes strike through (cmark-gfm's
+    /// `CMARK_OPT_STRIKETHROUGH_DOUBLE_TILDE`): Korean answers use a single `~` for ranges,
+    /// as in `14:00~16:00` and `1~3학년`, which `~single~` strikethrough would eat.
+    pub strikethrough_double_tilde: bool,
     /// GFM bare links: `www.example.com`, `https://...`, `ftp://...`, `user@example.com`.
     pub autolinks: bool,
+    /// A bare `www.` or `http(s)://` link ends before a CJK character written right after an
+    /// ASCII character other than `/ ? = & # % + - _ .`, so the Korean particle in
+    /// `www.example.com에서` or `(https://example.com)을` stays outside the link, while
+    /// `https://ko.wikipedia.org/wiki/서울` and `?q=검색` keep their Korean. Not GFM.
+    pub cjk_autolinks: bool,
     /// GFM task list items: `- [ ]` and `- [x]`.
     pub tasklists: bool,
     /// Footnotes: `[^1]` and `[^1]: text`.
@@ -114,7 +123,9 @@ impl Options {
         Options {
             tables: false,
             strikethrough: false,
+            strikethrough_double_tilde: false,
             autolinks: false,
+            cjk_autolinks: false,
             tasklists: false,
             footnotes: false,
             math: false,
@@ -138,9 +149,18 @@ impl Options {
         }
     }
     /// For answers written by language models: GFM plus footnotes, math and CJK-friendly
-    /// emphasis; raw HTML is shown as text (except `<br>`) and dangerous URLs are blanked.
+    /// emphasis; only `~~double~~` tildes strike through, bare links stop before Korean
+    /// particles, raw HTML is shown as text (except `<br>`) and dangerous URLs are blanked.
     pub const fn ai() -> Options {
-        Options { footnotes: true, math: true, cjk_friendly: true, raw_html: RawHtml::Escape, ..Options::gfm() }
+        Options {
+            footnotes: true,
+            math: true,
+            cjk_friendly: true,
+            strikethrough_double_tilde: true,
+            cjk_autolinks: true,
+            raw_html: RawHtml::Escape,
+            ..Options::gfm()
+        }
     }
 }
 
