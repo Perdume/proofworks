@@ -1,0 +1,74 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/BurntSushi/toml"
+)
+
+func norm(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		keys := []string{}
+		for k := range x {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		m := map[string]any{}
+		for _, k := range keys {
+			m[k] = norm(x[k])
+		}
+		return m
+	case []map[string]any:
+		out := []any{}
+		for _, e := range x {
+			out = append(out, norm(e))
+		}
+		return out
+	case []any:
+		out := []any{}
+		for _, e := range x {
+			out = append(out, norm(e))
+		}
+		return out
+	case time.Time:
+		return "DT:" + x.Format(time.RFC3339Nano)
+	case float64:
+		return "f:" + fmt.Sprintf("%v", x)
+	case int64:
+		return "i:" + fmt.Sprintf("%d", x)
+	case bool:
+		return x
+	case string:
+		return x
+	default:
+		return fmt.Sprintf("?%T:%v", v, v)
+	}
+}
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r11/toml/docs.json")
+	var docs []string
+	json.Unmarshal(b, &docs)
+	out := []any{}
+	for _, d := range docs {
+		var m map[string]any
+		_, err := toml.Decode(d, &m)
+		if err != nil {
+			out = append(out, map[string]any{"ok": false})
+		} else {
+			// normalize via a generic re-decode to any
+			var g map[string]any
+			toml.Decode(d, &g)
+			_ = strings.TrimSpace
+			out = append(out, map[string]any{"ok": true, "val": norm(g)})
+		}
+	}
+	o, _ := json.Marshal(map[string]any{"go BurntSushi/toml 1.6": out})
+	os.WriteFile("/tmp/probe_r11/toml/o_go.json", o, 0644)
+}
