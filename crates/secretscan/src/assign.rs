@@ -75,7 +75,7 @@ fn urls(b: &[u8], out: &mut Vec<Cand>) {
         let mut at = None;
         while q < b.len() && q - a < 512 {
             let c = b[q];
-            if matches!(c, b'/' | b'?' | b'#' | b'"' | b'\'' | b'<' | b'>' | b'`' | b'\\' | b'{' | b'}' | b'|' | b'^') || c.is_ascii_whitespace() || c < 0x20 {
+            if matches!(c, b'/' | b'?' | b'#' | b'"' | b'\'' | b'<' | b'>' | b'`' | b'\\' | b'{' | b'}' | b'|') || c.is_ascii_whitespace() || c < 0x20 {
                 break;
             }
             if c == b'@' {
@@ -188,10 +188,13 @@ fn is_code(v: &[u8]) -> bool {
     if TYPES.contains(&v) {
         return true;
     }
-    if v.starts_with(b"Option<") || v.starts_with(b"&") || v.starts_with(b"*") && v.len() > 1 && v[1].is_ascii_alphabetic() || v.starts_with(b"[]") || v.starts_with(b"Secret<") {
+    if v.starts_with(b"*") && TYPES.contains(&&v[1..]) {
         return true;
     }
-    if v.contains(&b'(') {
+    if v.starts_with(b"Option<") || v.starts_with(b"&str") || v.starts_with(b"&'") || v.starts_with(b"[]") || v.starts_with(b"Secret<") {
+        return true;
+    }
+    if v.iter().any(|&c| matches!(c, b'(' | b'[' | b'{')) {
         return true;
     }
     // dotted attribute path: config.db.password
@@ -262,12 +265,29 @@ fn value_after(b: &[u8], s: usize, e: usize, flag: bool) -> Option<(usize, usize
         }
         k += 1;
     }
-    // a value of `***` style or a sentence-ending period
     while k > p && b[k - 1] == b'.' {
         k -= 1;
     }
     if k == p {
         return None;
+    }
+    // the value must end the statement: end of line, a delimiter or a comment;
+    // `token = await getToken()` is code
+    let mut r = k;
+    while r < b.len() && (b[r] == b' ' || b[r] == b'\t' || b[r] == b'.') {
+        r += 1;
+    }
+    let v = &b[p..k];
+    match b.get(r) {
+        _ if flag => {}
+        None | Some(b'\n' | b'\r' | b';' | b'&' | b'}' | b']' | b'#' | b'<' | b'"' | b'\'' | b'`') => {}
+        Some(b',' | b')') => {
+            // `f(password=pw)`, `{password: pw}`: a variable, not a literal
+            if v[0].is_ascii_alphabetic() && v.iter().all(|&c| c.is_ascii_alphanumeric() || c == b'_') && v.iter().any(u8::is_ascii_lowercase) && !v.iter().any(u8::is_ascii_digit) {
+                return None;
+            }
+        }
+        _ => return None,
     }
     Some((p, k, false))
 }
@@ -287,33 +307,19 @@ fn assignment(b: &[u8], s: usize, e: usize, out: &mut Vec<Cand>) {
         return;
     }
     let Some(class) = classify(name) else { return };
+    if class == Name::Auth {
+        auth(b, s, e, out);
+        return;
+    }
     let Some((vs, ve, quoted)) = value_after(b, s, e, flag) else { return };
+    if !quoted && b[vs..ve].eq_ignore_ascii_case(name) {
+        return; // `password = password`
+    }
     if !char_boundary(b, ve) || !char_boundary(b, vs) {
         return;
     }
     let mut v = &b[vs..ve];
     let mut vs = vs;
-    if class == Name::Auth {
-        const SCHEMES: [&str; 9] = ["bearer", "basic", "token", "digest", "apikey", "key", "negotiate", "ntlm", "sso-key"];
-        let sp = v.iter().position(|&c| c == b' ');
-        let first: String = String::from_utf8_lossy(&v[..sp.unwrap_or(v.len())]).to_ascii_lowercase();
-        if SCHEMES.contains(&first.as_str()) {
-            let (mut k, lim) = if quoted { (vs + first.len(), ve) } else { (ve, b.len()) };
-            while k < lim && b[k] == b' ' {
-                k += 1;
-            }
-            let c0 = k;
-            while k < lim && k - c0 < 4096 && !b[k].is_ascii_whitespace() && !matches!(b[k], b'"' | b'\'' | b',' | b';') {
-                k += 1;
-            }
-            if k > c0 && char_boundary(b, k) {
-                push_auth(b, c0, k, &first, out);
-            }
-        } else if sp.is_none() {
-            push_auth(b, vs, ve, "", out);
-        }
-        return;
-    }
     // strip a `Bearer ` inside a quoted secret value
     if quoted && v.len() > 7 && v[..7].eq_ignore_ascii_case(b"bearer ") {
         vs += 7;
@@ -349,6 +355,48 @@ fn assignment(b: &[u8], s: usize, e: usize, out: &mut Vec<Cand>) {
         _ => format!("비밀 이름({})에 붙은 무작위 값", String::from_utf8_lossy(name)),
     };
     out.push(Cand { start: vs, end: vs + v.len(), kind, verdict: Verdict::Unverifiable, code: "assignment", why, prio: 50 });
+}
+
+/// `Authorization: <scheme> <credential>` (also quoted, as in `curl -H`).
+fn auth(b: &[u8], s: usize, e: usize, out: &mut Vec<Cand>) {
+    const SCHEMES: [&str; 9] = ["bearer", "basic", "token", "digest", "apikey", "key", "negotiate", "ntlm", "sso-key"];
+    let mut p = e;
+    if s > 0 && matches!(b[s - 1], b'"' | b'\'') && b.get(p) == Some(&b[s - 1]) {
+        p += 1;
+    }
+    while p < b.len() && b[p] == b' ' {
+        p += 1;
+    }
+    if p >= b.len() || !(b[p] == b':' || b[p] == b'=') {
+        return;
+    }
+    p += 1;
+    while p < b.len() && b[p] == b' ' {
+        p += 1;
+    }
+    if p < b.len() && matches!(b[p], b'"' | b'\'') {
+        p += 1;
+    }
+    let w0 = p;
+    while p < b.len() && (b[p].is_ascii_alphanumeric() || b[p] == b'-') && p - w0 < 16 {
+        p += 1;
+    }
+    let word: String = String::from_utf8_lossy(&b[w0..p]).to_ascii_lowercase();
+    let (c0, scheme) = if SCHEMES.contains(&word.as_str()) && b.get(p) == Some(&b' ') {
+        while p < b.len() && b[p] == b' ' {
+            p += 1;
+        }
+        (p, word)
+    } else {
+        (w0, String::new())
+    };
+    let mut k = c0;
+    while k < b.len() && k - c0 < 4096 && !b[k].is_ascii_whitespace() && !matches!(b[k], b'"' | b'\'' | b',' | b';' | b'`') {
+        k += 1;
+    }
+    if k > c0 && char_boundary(b, k) {
+        push_auth(b, c0, k, &scheme, out);
+    }
 }
 
 fn push_auth(b: &[u8], s: usize, e: usize, scheme: &str, out: &mut Vec<Cand>) {
