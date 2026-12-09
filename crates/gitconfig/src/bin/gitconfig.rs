@@ -1770,6 +1770,182 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             }
         }
     }
+    // merge.tool and diff.tool: a name git does not know (and no
+    // mergetool.<name>.cmd), or a known tool whose program is not
+    // installed (research/gitconfig/tools). git difftool falls back to
+    // merge.tool, and to mergetool.<name>.cmd and .path.
+    {
+        let mut last = std::collections::BTreeMap::<Vec<u8>, include::Located<'_>>::new();
+        for loc in loaded.entries() {
+            let e = loc.entry;
+            let tracked = match (e.section(), e.subsection(), e.name()) {
+                (b"merge" | b"diff", None, b"tool") => true,
+                (b"mergetool" | b"difftool", Some(_), b"cmd" | b"path") => true,
+                _ => false,
+            };
+            if tracked {
+                last.insert(e.key().to_vec(), loc);
+            }
+        }
+        let get = |k: &[u8]| last.get(k);
+        let value = |k: &[u8]| {
+            get(k)
+                .and_then(|l| l.entry.value())
+                .filter(|v| !v.is_empty())
+        };
+        let key = |section: &str, name: &[u8], var: &str| {
+            let mut k = format!("{section}.").into_bytes();
+            k.extend_from_slice(name);
+            k.extend_from_slice(format!(".{var}").as_bytes());
+            k
+        };
+        // What goes wrong in each command, for the entry that names the tool.
+        #[derive(PartialEq)]
+        enum Trouble {
+            /// git does not know the name: it says so and guesses a tool.
+            Unknown,
+            /// Known from this release on only.
+            Newer(&'static str),
+            /// The program is not installed: git dies.
+            Missing(String),
+        }
+        let mut found: Vec<(&include::Located<'_>, Trouble, Vec<&str>)> = Vec::new();
+        for diff in [false, true] {
+            let chosen = if diff {
+                get(b"diff.tool").or_else(|| get(b"merge.tool"))
+            } else {
+                get(b"merge.tool")
+            };
+            let Some(loc) = chosen else {
+                continue;
+            };
+            let Some(name) = loc.entry.value().filter(|v| !v.is_empty()) else {
+                continue;
+            };
+            let what = if diff {
+                "git difftool"
+            } else {
+                "git mergetool"
+            };
+            let cmd = value(&key("mergetool", name, "cmd")).is_some()
+                || diff && value(&key("difftool", name, "cmd")).is_some();
+            if cmd {
+                continue; // MissingCommand checks the command.
+            }
+            let trouble =
+                match lint::merge_tool(name).filter(|t| if diff { t.diff } else { t.merge }) {
+                    None => Trouble::Unknown,
+                    Some(tool) => {
+                        let mode = if diff { "difftool" } else { "mergetool" };
+                        let path = value(&key(mode, name, "path")).or_else(|| {
+                            diff.then(|| value(&key("mergetool", name, "path")))
+                                .flatten()
+                        });
+                        let programs: Vec<&[u8]> = match path {
+                            Some(p) => vec![p],
+                            None => tool
+                                .programs_for(diff)
+                                .iter()
+                                .map(|p| p.as_bytes())
+                                .collect(),
+                        };
+                        if !programs.iter().any(|p| command_found(p, &mut env)) {
+                            // git names the last program it tried.
+                            Trouble::Missing(
+                                String::from_utf8_lossy(programs[programs.len() - 1]).into(),
+                            )
+                        } else if let Some(since) = tool.since {
+                            Trouble::Newer(since)
+                        } else {
+                            continue;
+                        }
+                    }
+                };
+            match found
+                .iter_mut()
+                .find(|(l, t, _)| std::ptr::eq(*l, loc) && *t == trouble)
+            {
+                Some((_, _, whats)) => whats.push(what),
+                None => found.push((loc, trouble, vec![what])),
+            }
+        }
+        for (loc, trouble, whats) in found {
+            let k = String::from_utf8_lossy(loc.entry.key()).into_owned();
+            let name = loc.entry.value().unwrap_or_default();
+            let shown = String::from_utf8_lossy(name).into_owned();
+            let set = |what: &str| {
+                if what == "git difftool" {
+                    "diff.tool"
+                } else {
+                    "merge.tool"
+                }
+            };
+            let says = whats
+                .iter()
+                .map(|w| {
+                    format!(
+                        "{w} says \"git config option {} set to unknown tool: {shown}\"",
+                        set(w)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let text = match trouble {
+                Trouble::Unknown => {
+                    let who = whats.join(" and ");
+                    let (why, hint) = match (lint::merge_tool(name), lint::suggest_tool(name)) {
+                        (Some(t), _) if t.diff => (
+                            format!("{who} cannot use {shown}"),
+                            format!("; {shown} works only with git difftool (diff.tool)"),
+                        ),
+                        (Some(_), _) => (
+                            format!("{who} cannot use {shown}"),
+                            format!("; {shown} works only with git mergetool (merge.tool)"),
+                        ),
+                        (None, Some(t)) => (
+                            "git knows no such tool".into(),
+                            format!("; did you mean '{t}'?"),
+                        ),
+                        (None, None) => (
+                            "git knows no such tool".into(),
+                            format!("; or set mergetool.{shown}.cmd"),
+                        ),
+                    };
+                    format!(
+                        "UnknownTool: {k} = {shown}: {why} and no mergetool.{shown}.cmd is set: \
+                         {says}, then uses the first tool it finds instead (vimdiff, emerge, ...) \
+                         or stops{hint}"
+                    )
+                }
+                Trouble::Newer(since) => format!(
+                    "UnknownTool: {k} = {shown}: git before {since} does not know {shown}: there \
+                     {says}, then uses the first tool it finds instead or stops; set \
+                     mergetool.{shown}.cmd for older releases"
+                ),
+                Trouble::Missing(program) => {
+                    let msgs = whats
+                        .iter()
+                        .map(|w| {
+                            let mode = if *w == "git difftool" {
+                                "diff"
+                            } else {
+                                "merge"
+                            };
+                            format!("\"The {mode} tool {shown} is not available as '{program}'\"")
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let die = if whats.len() > 1 { "die" } else { "dies" };
+                    format!(
+                        "MissingCommand: {k} = {shown} runs {program}, which is not installed \
+                         (not on PATH): {} {die} ({msgs})",
+                        whats.join(" and ")
+                    )
+                }
+            };
+            path_notes.push((loc.path.to_vec(), loc.entry.span().start, text));
+        }
+    }
     // Credential helpers that are not installed: git says so each time it
     // asks one for a password (and on store and erase), then goes on.
     for loc in loaded.entries() {
