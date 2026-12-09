@@ -37,9 +37,9 @@ exit status: 0 success / the standards agree, 1 a domain is rejected or
 DIVERGENT, or a check failed, 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     let Some(cmd) = args.first() else {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
@@ -60,7 +60,7 @@ fn main() -> ExitCode {
         "bench" => cmd_bench(rest),
         "stress" => cmd_stress(rest),
         "help" => {
-            print!("{USAGE}");
+            print!("{}", cli::usage_text(USAGE));
             Ok(ExitCode::SUCCESS)
         }
         _ => cli::usage_error(format_args!("unknown command '{cmd}'")),

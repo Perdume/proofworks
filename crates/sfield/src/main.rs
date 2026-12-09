@@ -29,9 +29,9 @@ options:
 exit status: 0 valid value, 1 parse error, 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args = cli::operands(std::env::args().skip(1).collect());
+    let args = cli::operands(cli::args().skip(1).collect());
     let (kind, input) = match args.as_slice() {
         [k, v] => (k.as_str(), v.clone()),
         [k] => {

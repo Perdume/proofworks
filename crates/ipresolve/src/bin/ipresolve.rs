@@ -229,13 +229,13 @@ fn report(host: &[u8], o: &Opts, out: &mut impl Write) -> std::io::Result<bool> 
     Ok(allowed)
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
     let mut o = Opts { json: false, resolve: false, escapes: false, policy: Policy::default() };
     let mut hosts: Vec<Vec<u8>> = Vec::new();
     let mut stdin = false;
     let mut only_hosts = false;
-    for a in std::env::args().skip(1) {
+    for a in cli::args().skip(1) {
         if !only_hosts && a.starts_with('-') && a != "-" {
             match a.as_str() {
                 "--json" => o.json = true,

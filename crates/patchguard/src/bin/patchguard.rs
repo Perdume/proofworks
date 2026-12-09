@@ -42,9 +42,9 @@ exit status: 0 success (diff: no differences), 1 refused (diff: differences),
 2 usage, parse or I/O error
 ";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
@@ -59,7 +59,7 @@ fn main() -> ExitCode {
         Some("diff") => cmd_diff(&args[1..]),
         Some("reanchor") => cmd_reanchor(&args[1..]),
         Some("help") => {
-            print!("{USAGE}");
+            print!("{}", cli::usage_text(USAGE));
             Ok(0)
         }
         Some(c) => cli::usage_error(format_args!("unknown command '{c}'")),
