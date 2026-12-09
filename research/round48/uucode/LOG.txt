@@ -1,0 +1,68 @@
+Round 48 — uucode (uuencode / uudecode), oracle = CPython binascii.b2a_uu/a2b_uu
+================================================================================
+
+Goal
+----
+A zero-dependency, no_std uuencode/uudecode. The line codec matches CPython's
+binascii.b2a_uu / a2b_uu exactly; the file layer adds the classic
+`begin <mode> <name>` … `end` envelope that POSIX uuencode(1) writes.
+
+Why uuencode
+------------
+The binascii codec family is a vein of de-facto-C oracles we have been mining
+(b64strict=base64, qprint=quoted-printable, mimeword=encoded-word B/Q). uuencode
+(b2a_uu/a2b_uu) was the remaining classic binascii codec with no crate. It is
+still met in the wild: `.uu` files, GNU sharutils uuencode/uudecode, old email
+and Usenet archives, some firmware blobs. Note: Python's high-level `uu` module
+was *removed* in 3.13, so only the line-level binascii functions remain as a
+live oracle — the file envelope is specified by round-trip + structure tests.
+
+Source read (CPython binascii.c, cached /tmp/qpprobe/cpy/binascii.c)
+--------------------------------------------------------------------
+b2a_uu: length byte = (backtick && !len) ? '`' : ' '+len. Then a bit
+accumulator consuming 8 bits/byte and emitting 6-bit groups as (val==0 &&
+backtick ? '`' : val+' '); loop runs while `bin_len>0 || leftbits!=0`, so a
+1-byte input still emits a full 4-char group with zero padding. >45 bytes =>
+"At most 45 bytes at once".
+
+a2b_uu: first byte gives bin_len=(c-' ')&077. Then a 6-bits-in / 8-bits-out
+accumulator producing exactly bin_len bytes. A body char that is '\n'/'\r' or
+past end-of-input is treated as 0 (short lines zero-pad). Legal body chars are
+0x20..=0x60 inclusive (the 64 — not 63 — admits '`' as a zero, 0x60&077==0);
+anything else => "Illegal char". After bin_len bytes, any remaining non-
+whitespace (whitespace = ' ', '`', '\n', '\r') => "Trailing garbage". The live
+3.13 oracle also rejects a fully empty line with "Missing length byte"; the
+crate mirrors that (the cached C had no such guard — the corpus, generated from
+the *running* interpreter, is the authority and confirms the match).
+
+Key quirks captured
+--------------------
+- A short body pads with zeros AND can read the last partial group from the
+  newline: a2b_uu("#0V\n") = b"C`\x00" (len 3, 2 body chars).
+- Because a2b_uu stops once it has bin_len bytes, extra body chars for a small
+  length are "Trailing garbage": a2b_uu("!0V%T\n") raises (len 1 needs 2 chars).
+- '`'(0x60) is accepted as a zero digit in the body and as trailing padding.
+
+Micro-PoC / measured numbers (cargo test --release, 4 vCPU)
+-----------------------------------------------------------
+oracle:  556/556  inputs encode identically to binascii.b2a_uu (both modes), 0 mismatch
+oracle: 3182/3182 lines decode identically to binascii.a2b_uu (2365 ok, 817 raise), 0 mismatch
+robustness: 300000 byte strings round-trip a2b_uu(b2a_uu(x)) == x (both modes)
+robustness:  20000 payloads round-trip through begin/end file envelope (both modes)
+robustness: 500000 random byte lines decoded without panic (9832 ok)
+whole gate (hygiene + wasm build + tests): ~1 s.
+
+Corpus regenerable with `make verify-full.uucode` (re-runs gen.py vs live binascii).
+
+Note
+----
+A near-miss this round: `crates/punycode` already exists (round 38). Verified
+the crate inventory before committing a second time; uucode is new.
+
+Veins noted for later rounds
+----------------------------
+- binascii remaining: a2b_hqx/b2a_hqx + rlecode_hqx (BinHex 4.0), crc_hqx.
+- Go hash/fnv (FNV-1 / FNV-1a, 32/64/128) — clean, trivial-but-ubiquitous.
+- base32hex / base16 (RFC 4648) if not already covered; Crockford base32.
+- Check digits: Luhn / Verhoeff / ISO 7064 (no single stdlib oracle — would
+  need published vectors + a self-written reference).
