@@ -11,3 +11,6 @@ __pycache__/
 # tarsync oracle builds (research/tarsync/oracles/build.sh)
 /research/tarsync/oracles/bin/
 node_modules/
+# tomlguard oracles (research/tomlguard/oracles/install.sh)
+/research/tomlguard/oracles/py/site/
+/research/tomlguard/oracles/go/driver
