@@ -37,6 +37,17 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `tests/typed.rs` holds `lint` to. Found `merge.verbosity` above 5 and
   `diff.renameLimit`/`merge.renameLimit` below -1 aborting `git merge`
   (2.43 and 2.52.0). FINDINGS.md §10.
+- `includeif/`: `probe.sh < patterns.txt` (from `gen.py`) →
+  `LOG-git-2.43.tsv`, `LOG-git-2.52.tsv`: for 545 `includeIf` conditions,
+  which of five repositories (three with a work tree, two bare) see the
+  included file. `crates/gitconfig/tests/includeif.rs` holds lint's
+  `UnknownCondition` and `GitdirPattern` to it. FINDINGS.md §11.
+- `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
+  (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
+  2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.
+  `ignored.py` → `ignored-git-*.tsv`: misspellings lint reports as
+  `UnknownKey`, each run with `nonsense` in a command that dies on the real
+  key; git ignores all of them. FINDINGS.md §11.
 - The differential runner itself is `crates/gitconfig/examples/oracle.rs`
   (`cargo run --release -p gitconfig --example oracle -- check`, and
   `inc-check` for includes).

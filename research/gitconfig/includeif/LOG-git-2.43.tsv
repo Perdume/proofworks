@@ -1,0 +1,545 @@
+gitdir:	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir:/	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir:~
+gitdir:~/	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir:~/work
+gitdir:~/work/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir:~/work/*	work/bare.git	work/plainbare
+gitdir:~/work/**	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir:~/work/*/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir:~/work/**/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir:~/work/proj
+gitdir:~/work/proj/	work/proj
+gitdir:~/work/proj/.git	work/proj
+gitdir:~/work/proj/.git/
+gitdir:~/work/proj/.git/*
+gitdir:~/work/proj/.git/**
+gitdir:~/WORK/
+gitdir:~/work/PROJ
+gitdir:~/work/PROJ/
+gitdir:~/work/proj/.GIT
+gitdir:~/work/proj/.GIT/
+gitdir:work
+gitdir:work/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir:work/*	work/bare.git	work/plainbare
+gitdir:work/**	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir:proj
+gitdir:proj/	work/proj	work/deep/x/proj	workother/proj
+gitdir:proj/*	work/proj	work/deep/x/proj	workother/proj
+gitdir:.git	work/proj	work/deep/x/proj	workother/proj
+gitdir:.git/
+gitdir:*	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir:**	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir:*/	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir:*.git	work/proj	work/deep/x/proj	workother/proj	work/bare.git
+gitdir:~/work/*.git	work/bare.git
+gitdir:~/work/**/.git	work/proj	work/deep/x/proj
+gitdir:~/work/[p]roj/	work/proj
+gitdir:~/work/[p]roj
+gitdir:~/work/pro?/	work/proj
+gitdir:~/work/deep
+gitdir:~/work/deep/	work/deep/x/proj
+gitdir:~/work/deep/*
+gitdir:~/work/deep/*/	work/deep/x/proj
+gitdir:~/work/deep/**	work/deep/x/proj
+gitdir:~/work/deep/x/proj/.git	work/deep/x/proj
+gitdir:~/workother
+gitdir:~/workother/	workother/proj
+gitdir:~/work/bare.git	work/bare.git
+gitdir:~/work/plainbare	work/plainbare
+gitdir:~/work/bare.git/	work/bare.git
+gitdir:$HOME/work/
+gitdir:~work/
+gitdir:./	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir:./work
+gitdir:./work/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir:./work/*	work/bare.git	work/plainbare
+gitdir:../
+gitdir:~/work/proj/.git/.
+gitdir:~/work/./proj/
+gitdir:~/work//proj/
+gitdir:~/work/proj//
+gitdir: ~/work/
+gitdir:~/work/ 
+gitdir:\~/work/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir/i:	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir/i:/	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir/i:~
+gitdir/i:~/	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir/i:~/work
+gitdir/i:~/work/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir/i:~/work/*	work/bare.git	work/plainbare
+gitdir/i:~/work/**	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir/i:~/work/*/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir/i:~/work/**/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir/i:~/work/proj
+gitdir/i:~/work/proj/	work/proj
+gitdir/i:~/work/proj/.git	work/proj
+gitdir/i:~/work/proj/.git/
+gitdir/i:~/work/proj/.git/*
+gitdir/i:~/work/proj/.git/**
+gitdir/i:~/WORK/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir/i:~/work/PROJ
+gitdir/i:~/work/PROJ/	work/proj
+gitdir/i:~/work/proj/.GIT	work/proj
+gitdir/i:~/work/proj/.GIT/
+gitdir/i:work
+gitdir/i:work/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir/i:work/*	work/bare.git	work/plainbare
+gitdir/i:work/**	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir/i:proj
+gitdir/i:proj/	work/proj	work/deep/x/proj	workother/proj
+gitdir/i:proj/*	work/proj	work/deep/x/proj	workother/proj
+gitdir/i:.git	work/proj	work/deep/x/proj	workother/proj
+gitdir/i:.git/
+gitdir/i:*	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir/i:**	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir/i:*/	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir/i:*.git	work/proj	work/deep/x/proj	workother/proj	work/bare.git
+gitdir/i:~/work/*.git	work/bare.git
+gitdir/i:~/work/**/.git	work/proj	work/deep/x/proj
+gitdir/i:~/work/[p]roj/	work/proj
+gitdir/i:~/work/[p]roj
+gitdir/i:~/work/pro?/	work/proj
+gitdir/i:~/work/deep
+gitdir/i:~/work/deep/	work/deep/x/proj
+gitdir/i:~/work/deep/*
+gitdir/i:~/work/deep/*/	work/deep/x/proj
+gitdir/i:~/work/deep/**	work/deep/x/proj
+gitdir/i:~/work/deep/x/proj/.git	work/deep/x/proj
+gitdir/i:~/workother
+gitdir/i:~/workother/	workother/proj
+gitdir/i:~/work/bare.git	work/bare.git
+gitdir/i:~/work/plainbare	work/plainbare
+gitdir/i:~/work/bare.git/	work/bare.git
+gitdir/i:$HOME/work/
+gitdir/i:~work/
+gitdir/i:./	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+gitdir/i:./work
+gitdir/i:./work/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+gitdir/i:./work/*	work/bare.git	work/plainbare
+gitdir/i:../
+gitdir/i:~/work/proj/.git/.
+gitdir/i:~/work/./proj/
+gitdir/i:~/work//proj/
+gitdir/i:~/work/proj//
+gitdir/i: ~/work/
+gitdir/i:~/work/ 
+gitdir/i:\~/work/	work/proj	work/deep/x/proj	work/bare.git	work/plainbare
+GitDir:
+GitDir:/
+GitDir:~
+GitDir:~/
+GitDir:~/work
+GitDir:~/work/
+GitDir:~/work/*
+GitDir:~/work/**
+GitDir:~/work/*/
+GitDir:~/work/**/
+GitDir:~/work/proj
+GitDir:~/work/proj/
+GitDir:~/work/proj/.git
+GitDir:~/work/proj/.git/
+GitDir:~/work/proj/.git/*
+GitDir:~/work/proj/.git/**
+GitDir:~/WORK/
+GitDir:~/work/PROJ
+GitDir:~/work/PROJ/
+GitDir:~/work/proj/.GIT
+GitDir:~/work/proj/.GIT/
+GitDir:work
+GitDir:work/
+GitDir:work/*
+GitDir:work/**
+GitDir:proj
+GitDir:proj/
+GitDir:proj/*
+GitDir:.git
+GitDir:.git/
+GitDir:*
+GitDir:**
+GitDir:*/
+GitDir:*.git
+GitDir:~/work/*.git
+GitDir:~/work/**/.git
+GitDir:~/work/[p]roj/
+GitDir:~/work/[p]roj
+GitDir:~/work/pro?/
+GitDir:~/work/deep
+GitDir:~/work/deep/
+GitDir:~/work/deep/*
+GitDir:~/work/deep/*/
+GitDir:~/work/deep/**
+GitDir:~/work/deep/x/proj/.git
+GitDir:~/workother
+GitDir:~/workother/
+GitDir:~/work/bare.git
+GitDir:~/work/plainbare
+GitDir:~/work/bare.git/
+GitDir:$HOME/work/
+GitDir:~work/
+GitDir:./
+GitDir:./work
+GitDir:./work/
+GitDir:./work/*
+GitDir:../
+GitDir:~/work/proj/.git/.
+GitDir:~/work/./proj/
+GitDir:~/work//proj/
+GitDir:~/work/proj//
+GitDir: ~/work/
+GitDir:~/work/ 
+GitDir:\~/work/
+gitdir :
+gitdir :/
+gitdir :~
+gitdir :~/
+gitdir :~/work
+gitdir :~/work/
+gitdir :~/work/*
+gitdir :~/work/**
+gitdir :~/work/*/
+gitdir :~/work/**/
+gitdir :~/work/proj
+gitdir :~/work/proj/
+gitdir :~/work/proj/.git
+gitdir :~/work/proj/.git/
+gitdir :~/work/proj/.git/*
+gitdir :~/work/proj/.git/**
+gitdir :~/WORK/
+gitdir :~/work/PROJ
+gitdir :~/work/PROJ/
+gitdir :~/work/proj/.GIT
+gitdir :~/work/proj/.GIT/
+gitdir :work
+gitdir :work/
+gitdir :work/*
+gitdir :work/**
+gitdir :proj
+gitdir :proj/
+gitdir :proj/*
+gitdir :.git
+gitdir :.git/
+gitdir :*
+gitdir :**
+gitdir :*/
+gitdir :*.git
+gitdir :~/work/*.git
+gitdir :~/work/**/.git
+gitdir :~/work/[p]roj/
+gitdir :~/work/[p]roj
+gitdir :~/work/pro?/
+gitdir :~/work/deep
+gitdir :~/work/deep/
+gitdir :~/work/deep/*
+gitdir :~/work/deep/*/
+gitdir :~/work/deep/**
+gitdir :~/work/deep/x/proj/.git
+gitdir :~/workother
+gitdir :~/workother/
+gitdir :~/work/bare.git
+gitdir :~/work/plainbare
+gitdir :~/work/bare.git/
+gitdir :$HOME/work/
+gitdir :~work/
+gitdir :./
+gitdir :./work
+gitdir :./work/
+gitdir :./work/*
+gitdir :../
+gitdir :~/work/proj/.git/.
+gitdir :~/work/./proj/
+gitdir :~/work//proj/
+gitdir :~/work/proj//
+gitdir : ~/work/
+gitdir :~/work/ 
+gitdir :\~/work/
+gitdir/I:
+gitdir/I:/
+gitdir/I:~
+gitdir/I:~/
+gitdir/I:~/work
+gitdir/I:~/work/
+gitdir/I:~/work/*
+gitdir/I:~/work/**
+gitdir/I:~/work/*/
+gitdir/I:~/work/**/
+gitdir/I:~/work/proj
+gitdir/I:~/work/proj/
+gitdir/I:~/work/proj/.git
+gitdir/I:~/work/proj/.git/
+gitdir/I:~/work/proj/.git/*
+gitdir/I:~/work/proj/.git/**
+gitdir/I:~/WORK/
+gitdir/I:~/work/PROJ
+gitdir/I:~/work/PROJ/
+gitdir/I:~/work/proj/.GIT
+gitdir/I:~/work/proj/.GIT/
+gitdir/I:work
+gitdir/I:work/
+gitdir/I:work/*
+gitdir/I:work/**
+gitdir/I:proj
+gitdir/I:proj/
+gitdir/I:proj/*
+gitdir/I:.git
+gitdir/I:.git/
+gitdir/I:*
+gitdir/I:**
+gitdir/I:*/
+gitdir/I:*.git
+gitdir/I:~/work/*.git
+gitdir/I:~/work/**/.git
+gitdir/I:~/work/[p]roj/
+gitdir/I:~/work/[p]roj
+gitdir/I:~/work/pro?/
+gitdir/I:~/work/deep
+gitdir/I:~/work/deep/
+gitdir/I:~/work/deep/*
+gitdir/I:~/work/deep/*/
+gitdir/I:~/work/deep/**
+gitdir/I:~/work/deep/x/proj/.git
+gitdir/I:~/workother
+gitdir/I:~/workother/
+gitdir/I:~/work/bare.git
+gitdir/I:~/work/plainbare
+gitdir/I:~/work/bare.git/
+gitdir/I:$HOME/work/
+gitdir/I:~work/
+gitdir/I:./
+gitdir/I:./work
+gitdir/I:./work/
+gitdir/I:./work/*
+gitdir/I:../
+gitdir/I:~/work/proj/.git/.
+gitdir/I:~/work/./proj/
+gitdir/I:~/work//proj/
+gitdir/I:~/work/proj//
+gitdir/I: ~/work/
+gitdir/I:~/work/ 
+gitdir/I:\~/work/
+Gitdir/i:
+Gitdir/i:/
+Gitdir/i:~
+Gitdir/i:~/
+Gitdir/i:~/work
+Gitdir/i:~/work/
+Gitdir/i:~/work/*
+Gitdir/i:~/work/**
+Gitdir/i:~/work/*/
+Gitdir/i:~/work/**/
+Gitdir/i:~/work/proj
+Gitdir/i:~/work/proj/
+Gitdir/i:~/work/proj/.git
+Gitdir/i:~/work/proj/.git/
+Gitdir/i:~/work/proj/.git/*
+Gitdir/i:~/work/proj/.git/**
+Gitdir/i:~/WORK/
+Gitdir/i:~/work/PROJ
+Gitdir/i:~/work/PROJ/
+Gitdir/i:~/work/proj/.GIT
+Gitdir/i:~/work/proj/.GIT/
+Gitdir/i:work
+Gitdir/i:work/
+Gitdir/i:work/*
+Gitdir/i:work/**
+Gitdir/i:proj
+Gitdir/i:proj/
+Gitdir/i:proj/*
+Gitdir/i:.git
+Gitdir/i:.git/
+Gitdir/i:*
+Gitdir/i:**
+Gitdir/i:*/
+Gitdir/i:*.git
+Gitdir/i:~/work/*.git
+Gitdir/i:~/work/**/.git
+Gitdir/i:~/work/[p]roj/
+Gitdir/i:~/work/[p]roj
+Gitdir/i:~/work/pro?/
+Gitdir/i:~/work/deep
+Gitdir/i:~/work/deep/
+Gitdir/i:~/work/deep/*
+Gitdir/i:~/work/deep/*/
+Gitdir/i:~/work/deep/**
+Gitdir/i:~/work/deep/x/proj/.git
+Gitdir/i:~/workother
+Gitdir/i:~/workother/
+Gitdir/i:~/work/bare.git
+Gitdir/i:~/work/plainbare
+Gitdir/i:~/work/bare.git/
+Gitdir/i:$HOME/work/
+Gitdir/i:~work/
+Gitdir/i:./
+Gitdir/i:./work
+Gitdir/i:./work/
+Gitdir/i:./work/*
+Gitdir/i:../
+Gitdir/i:~/work/proj/.git/.
+Gitdir/i:~/work/./proj/
+Gitdir/i:~/work//proj/
+Gitdir/i:~/work/proj//
+Gitdir/i: ~/work/
+Gitdir/i:~/work/ 
+Gitdir/i:\~/work/
+gitdir: 
+gitdir: /
+gitdir: ~
+gitdir: ~/
+gitdir: ~/work
+gitdir: ~/work/
+gitdir: ~/work/*
+gitdir: ~/work/**
+gitdir: ~/work/*/
+gitdir: ~/work/**/
+gitdir: ~/work/proj
+gitdir: ~/work/proj/
+gitdir: ~/work/proj/.git
+gitdir: ~/work/proj/.git/
+gitdir: ~/work/proj/.git/*
+gitdir: ~/work/proj/.git/**
+gitdir: ~/WORK/
+gitdir: ~/work/PROJ
+gitdir: ~/work/PROJ/
+gitdir: ~/work/proj/.GIT
+gitdir: ~/work/proj/.GIT/
+gitdir: work
+gitdir: work/
+gitdir: work/*
+gitdir: work/**
+gitdir: proj
+gitdir: proj/
+gitdir: proj/*
+gitdir: .git
+gitdir: .git/
+gitdir: *
+gitdir: **
+gitdir: */
+gitdir: *.git
+gitdir: ~/work/*.git
+gitdir: ~/work/**/.git
+gitdir: ~/work/[p]roj/
+gitdir: ~/work/[p]roj
+gitdir: ~/work/pro?/
+gitdir: ~/work/deep
+gitdir: ~/work/deep/
+gitdir: ~/work/deep/*
+gitdir: ~/work/deep/*/
+gitdir: ~/work/deep/**
+gitdir: ~/work/deep/x/proj/.git
+gitdir: ~/workother
+gitdir: ~/workother/
+gitdir: ~/work/bare.git
+gitdir: ~/work/plainbare
+gitdir: ~/work/bare.git/
+gitdir: $HOME/work/
+gitdir: ~work/
+gitdir: ./
+gitdir: ./work
+gitdir: ./work/
+gitdir: ./work/*
+gitdir: ../
+gitdir: ~/work/proj/.git/.
+gitdir: ~/work/./proj/
+gitdir: ~/work//proj/
+gitdir: ~/work/proj//
+gitdir:  ~/work/
+gitdir: ~/work/ 
+gitdir: \~/work/
+gitdir
+gitdir/
+gitdir~
+gitdir~/
+gitdir~/work
+gitdir~/work/
+gitdir~/work/*
+gitdir~/work/**
+gitdir~/work/*/
+gitdir~/work/**/
+gitdir~/work/proj
+gitdir~/work/proj/
+gitdir~/work/proj/.git
+gitdir~/work/proj/.git/
+gitdir~/work/proj/.git/*
+gitdir~/work/proj/.git/**
+gitdir~/WORK/
+gitdir~/work/PROJ
+gitdir~/work/PROJ/
+gitdir~/work/proj/.GIT
+gitdir~/work/proj/.GIT/
+gitdirwork
+gitdirwork/
+gitdirwork/*
+gitdirwork/**
+gitdirproj
+gitdirproj/
+gitdirproj/*
+gitdir.git
+gitdir.git/
+gitdir*
+gitdir**
+gitdir*/
+gitdir*.git
+gitdir~/work/*.git
+gitdir~/work/**/.git
+gitdir~/work/[p]roj/
+gitdir~/work/[p]roj
+gitdir~/work/pro?/
+gitdir~/work/deep
+gitdir~/work/deep/
+gitdir~/work/deep/*
+gitdir~/work/deep/*/
+gitdir~/work/deep/**
+gitdir~/work/deep/x/proj/.git
+gitdir~/workother
+gitdir~/workother/
+gitdir~/work/bare.git
+gitdir~/work/plainbare
+gitdir~/work/bare.git/
+gitdir$HOME/work/
+gitdir~work/
+gitdir./
+gitdir./work
+gitdir./work/
+gitdir./work/*
+gitdir../
+gitdir~/work/proj/.git/.
+gitdir~/work/./proj/
+gitdir~/work//proj/
+gitdir~/work/proj//
+gitdir ~/work/
+gitdir~/work/ 
+gitdir\~/work/
+onbranch:master	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+OnBranch:master
+onbranch :master
+onbranch: master
+onbranch:ma*	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+onbranch:
+onbranch:main
+onbranch:master/
+onbranch:mast
+onbranch:*	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+onbranch:**	work/proj	work/deep/x/proj	workother/proj	work/bare.git	work/plainbare
+onbranch:refs/heads/master
+onbranch
+hasconfig:remote.*.url:https://example.com/**	work/proj
+hasconfig:remote.*.url:https://example.com/*	work/proj
+hasconfig:remote.*.url:*
+hasconfig:remote.*.url:**	work/proj
+hasconfig:remote.origin.url:https://example.com/**
+hasconfig:remote.*.URL:https://example.com/**
+HasConfig:remote.*.url:https://example.com/**
+hasconfig:remote.*.pushurl:**
+hasconfig:remote.*.url :**
+hasconfig: remote.*.url:**
+hasconfig:remote.*.url: **
+hasconfig:remotes.*.url:**
+hasconfig:remote.*.url
+hasconfig:remote.*.url:
+gitdirx:~/work/
+git-dir:~/work/
+gitdir/x:~/work/
+onbranches:master
+condition
+

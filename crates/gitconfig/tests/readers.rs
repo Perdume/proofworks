@@ -198,6 +198,9 @@ fn portable_writer() {
         Hazard::BadColor,
         Hazard::ShortHexColor,
         Hazard::UnknownGrepColor,
+        Hazard::UnknownCondition,
+        Hazard::GitdirPattern,
+        Hazard::UnknownKey,
     ];
     let mut seen = HashSet::new();
     let mut stream = Vec::new();

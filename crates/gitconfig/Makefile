@@ -47,6 +47,14 @@
 #               byte for byte on hazard-free files, and on all files touch
 #               exactly the named section (git's scanner is measured too)
 #             - 300,000 mutated/random inputs without a panic, linear time
+#             - includeIf conditions: lint's UnknownCondition and
+#               GitdirPattern on 545 conditions whose effect git 2.43 and
+#               2.52.0 recorded (research/gitconfig/includeif): nothing
+#               reported ever applied in a work tree
+#             - key typos: git 2.43 and 2.52.0 ignore every one of 1,667
+#               misspellings lint reports as UnknownKey while dying on the
+#               keys themselves (research/gitconfig/keys); no key git
+#               knows is reported
 #             - doctor: the files `gitconfig doctor` reads (system, XDG,
 #               global, repository, linked worktree, bare, $GIT_DIR,
 #               includes) in 9 layouts, its findings and its exit codes
@@ -92,7 +100,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 

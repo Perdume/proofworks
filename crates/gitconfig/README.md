@@ -134,6 +134,15 @@ command), a number git parses and then refuses (`OutOfRange`:
 (`MergeAbort`: `merge.verbosity = 6`, `merge.renameLimit = -2`), all
 measured on git 2.43 and on a git 2.52.0 build (FINDINGS.md §10).
 
+`lint` reports settings git ignores without a word (FINDINGS.md §11): a key
+git does not know that is one or two edits from one it does (`UnknownKey`;
+`lint::suggest(b"user.mail")` is `Some("user.email")`; measured: git
+ignores each of 1,667 such misspellings of keys whose real spelling makes
+it die), an `includeIf` condition git does not know (`UnknownCondition`:
+`GitDir:`, `hasconfig:remote.origin.url:`), and a `gitdir:` pattern that
+matches no repository below the directory it names (`GitdirPattern`:
+`gitdir:~/work` without the trailing `/`, `gitdir:~/work/proj/.git/`).
+
 `lint` also reports every `url`/`pushurl` value with a plaintext password,
 whether or not the URL is otherwise well formed, and `http.<url>.*` sections git ignores
 because their URL does not parse (`[http "example.com"]`).
@@ -168,15 +177,19 @@ they include whose `includeIf` condition holds here.
 
 ```
 $ gitconfig doctor
+/home/me/.gitconfig:4: UnknownKey: git does not know this key and ignores it: did you mean user.email?
+/home/me/.gitconfig:9: GitdirPattern: gitdir: pattern that matches no repository below the directory it names
 /home/me/.gitconfig:12: ShortHexColor: #rgb color: git 2.45 and older die on it
 /work/app/.git/config:7: MergeAbort: git merge, rebase and cherry-pick abort on it and leave .git/index.lock behind
 /work/app/.git/creds.cfg:3: PlaintextPassword: password in a URL, in plain text
-doctor: 4 files read, 3 findings, 2 portability notes (--all)
+doctor: 4 files read, 5 findings, 2 more notes (--all)
 ```
 
-By default it shows what breaks or misleads git itself (a value git dies
-on, a color git drops, an `http.<url>` section git ignores) and secrets;
-`--all` adds the portability notes about other readers. It exits 0 when
+By default it shows what breaks git (a value it dies on), what git silently
+ignores (a misspelt key, with the key it most likely means; an `includeIf`
+that can never apply; a color it drops; an `http.<url>` section it cannot
+parse) and secrets; `--all` adds the portability notes about other readers
+and the include files git skipped because they do not exist. It exits 0 when
 nothing is shown, 1 when something is, and 2 when git itself cannot read
 the configuration (a file it cannot parse, an include of a directory), as
 `git status` would then die. `--files` only lists the files.

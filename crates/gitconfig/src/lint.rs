@@ -140,6 +140,28 @@ pub enum Hazard {
     /// documentation allows "5 and above"), `diff.renameLimit` or
     /// `merge.renameLimit` below -1, a negative `core.maxTreeDepth`.
     MergeAbort,
+    /// An `includeIf.<condition>.path` whose condition git does not know:
+    /// anything but `gitdir:`, `gitdir/i:`, `onbranch:` and
+    /// `hasconfig:remote.*.url:`, spelled exactly so (`GitDir:`,
+    /// `gitdir :`, `hasconfig:remote.origin.url:` are unknown). git never
+    /// includes the file, without a warning.
+    UnknownCondition,
+    /// A `gitdir:` (or `gitdir/i:`) pattern that cannot match the git
+    /// directory of a repository with a work tree, which ends in `/.git`:
+    /// a last component other than `.git` with no wildcard and no trailing
+    /// `/` (`gitdir:~/work` matches only a git directory named `work`;
+    /// `gitdir:~/work/` matches every repository below `~/work`), `.git/`
+    /// at the end (git appends `**`, so only paths inside `.git` match), a
+    /// `.`, `..` or empty component (git does not normalize the pattern),
+    /// or a blank or `$` at the start (no trimming, no variables). Bare
+    /// repositories named `*.git` are not reported.
+    GitdirPattern,
+    /// A key git does not know, close to one it does (see [`suggest`]):
+    /// `user.mail` for `user.email`, `core.excludesFiles` for
+    /// `core.excludesFile`, `[color "Diff"]` for `[color "diff"]` (git
+    /// compares the subsection case-sensitively). git ignores it, without a
+    /// warning.
+    UnknownKey,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -165,7 +187,8 @@ impl Hazard {
             BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort => {
                 Severity::Breaks
             }
-            IgnoredUrlSection | CommentedHexColor | NulByte => Severity::Silent,
+            IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
+            | UnknownKey => Severity::Silent,
             PlaintextPassword => Severity::Secret,
             _ => Severity::Portability,
         }
@@ -222,6 +245,13 @@ impl Hazard {
             MergeAbort => {
                 "git merge, rebase and cherry-pick abort on it and leave .git/index.lock behind"
             }
+            UnknownCondition => {
+                "git does not know this includeIf condition and never includes the file"
+            }
+            GitdirPattern => {
+                "gitdir: pattern that matches no repository below the directory it names"
+            }
+            UnknownKey => "git does not know this key and ignores it (a misspelling?)",
         }
     }
 }
@@ -390,6 +420,17 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if let Some(h) = typed_value(e.key(), e.value()) {
             push(at, h);
         }
+        // An unknown color.grep slot is not ignored: git dies on it
+        // (UnknownGrepColor).
+        if (e.section(), e.subsection()) != (b"color", Some(b"grep")) && suggest(e.key()).is_some()
+        {
+            push(at, Hazard::UnknownKey);
+        }
+        if let (b"includeif", Some(cond), b"path") = (e.section(), e.subsection(), e.name()) {
+            if let Some(h) = include_condition(cond) {
+                push(at, h);
+            }
+        }
         match color_slot(e.section(), e.subsection(), e.name()) {
             Slot::None => {}
             Slot::UnknownGrep => push(at, Hazard::UnknownGrepColor),
@@ -403,6 +444,57 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
     out.sort();
     out.dedup();
     Ok(out)
+}
+
+/// [`Hazard::UnknownCondition`] or [`Hazard::GitdirPattern`] for an
+/// `includeIf` condition.
+fn include_condition(cond: &[u8]) -> Option<Hazard> {
+    let (pattern, icase) = if let Some(p) = cond.strip_prefix(b"gitdir:") {
+        (p, false)
+    } else if let Some(p) = cond.strip_prefix(b"gitdir/i:") {
+        (p, true)
+    } else if cond.starts_with(b"onbranch:") || cond.starts_with(b"hasconfig:remote.*.url:") {
+        return None;
+    } else {
+        return Some(Hazard::UnknownCondition);
+    };
+    gitdir_matches_no_work_tree(pattern, icase).then_some(Hazard::GitdirPattern)
+}
+
+/// Whether a `gitdir:` pattern can match no `.../.git` directory (see
+/// [`Hazard::GitdirPattern`]). git anchors a pattern that starts with `/`,
+/// `~` (home), `%(prefix)/` or `./` (the config file's directory), puts
+/// `**/` before any other, and `**` after a trailing `/`.
+fn gitdir_matches_no_work_tree(p: &[u8], icase: bool) -> bool {
+    let Some(&first) = p.first() else {
+        return false;
+    };
+    if matches!(first, b' ' | b'\t' | b'$') {
+        return true;
+    }
+    let eq = |a: &[u8], b: &[u8]| {
+        if icase {
+            a.eq_ignore_ascii_case(b)
+        } else {
+            a == b
+        }
+    };
+    let trailing = p.last() == Some(&b'/');
+    let body = if trailing { &p[..p.len() - 1] } else { p };
+    let mut last: &[u8] = b"";
+    for (i, c) in body.split(|&c| c == b'/').enumerate() {
+        let anchor = i == 0 && (c.is_empty() || c[0] == b'~' || c == b"." || c == b"%(prefix)");
+        if !anchor && (c.is_empty() || c == b"." || c == b"..") {
+            return true;
+        }
+        last = c;
+    }
+    if trailing {
+        return eq(last, b".git");
+    }
+    let wild = last.iter().any(|c| b"*?[\\".contains(c));
+    let bare = last.len() >= 4 && eq(&last[last.len() - 4..], b".git");
+    !wild && !bare
 }
 
 /// A header other than `[name]`, `[name.sub]` or `[name "sub"]` with one
@@ -474,7 +566,167 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
     false
 }
 
+mod keys;
 mod known;
+
+/// For a key git does not know, the documented key it most likely
+/// misspells; `None` for a key git knows and for one close to none.
+///
+/// Known keys are those `git help --config` lists in git 2.43 and 2.52.0
+/// and those the git 2.52.0 sources read (research/gitconfig/keys).
+/// Close means, within the same section, a name one edit away (two for
+/// names of five letters or more; an edit inserts, deletes or changes a
+/// letter, or swaps two adjacent ones), a subsection that differs in case
+/// or by one edit, or a missing subsection (`remote.url`); or a section one
+/// edit away with the same name (`usr.name`). The section and name are
+/// compared without regard to case, as git does.
+///
+/// ```
+/// use gitconfig::lint::suggest;
+/// assert_eq!(suggest(b"user.mail"), Some("user.email"));
+/// assert_eq!(suggest(b"remote.origin.ulr"), Some("remote.<name>.url"));
+/// assert_eq!(suggest(b"color.Diff.meta"), Some("color.diff.meta"));
+/// assert_eq!(suggest(b"user.email"), None);
+/// assert_eq!(suggest(b"mytool.option"), None);
+/// ```
+pub fn suggest(key: &[u8]) -> Option<&'static str> {
+    let (sec, sub, name) = crate::key::split3(key);
+    if sec.is_empty() || name.is_empty() {
+        return None;
+    }
+    let (mut sbuf, mut nbuf) = ([0u8; 64], [0u8; 64]);
+    let (Some(sec), Some(name)) = (lowered(sec, &mut sbuf), lowered(name, &mut nbuf)) else {
+        return None;
+    };
+    let rows = section_rows(sec);
+    let fits = |s: Option<&str>| match (s, sub) {
+        (None, None) => true,
+        (Some("*"), Some(_)) => true,
+        (Some(l), Some(t)) => l.as_bytes() == t,
+        _ => false,
+    };
+    if rows
+        .iter()
+        .any(|r| fits(r.1) && (r.2 == "*" || r.2.as_bytes() == name))
+    {
+        return None;
+    }
+    let limit = if name.len() <= 4 { 1 } else { 2 };
+    let mut best: Option<(usize, &'static str)> = None;
+    let mut consider = |d: usize, spelling: &'static str| {
+        if !spelling.is_empty() && best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, spelling));
+        }
+    };
+    if rows.is_empty() {
+        if sec.len() < 3 {
+            return None;
+        }
+        let mut i = 0;
+        while i < keys::KEYS.len() {
+            let other = keys::KEYS[i].0;
+            let n = keys::KEYS[i..].partition_point(|r| r.0 == other);
+            if distance(sec, other.as_bytes(), 1).is_some() {
+                for r in &keys::KEYS[i..i + n] {
+                    if fits(r.1) && r.2.as_bytes() == name {
+                        consider(1, r.3);
+                    }
+                }
+            }
+            i += n;
+        }
+        return best.map(|(_, s)| s);
+    }
+    for r in rows {
+        if r.2 == "*" {
+            continue;
+        }
+        let d = distance(name, r.2.as_bytes(), limit);
+        match (r.1, sub) {
+            (None, None) | (Some("*"), Some(_)) => {
+                if let Some(d) = d {
+                    consider(d, r.3);
+                }
+            }
+            (Some(l), Some(t)) => {
+                let l = l.as_bytes();
+                if l == t {
+                    if let Some(d) = d {
+                        consider(d, r.3);
+                    }
+                } else if d == Some(0) && (l.eq_ignore_ascii_case(t) || distance(t, l, 1).is_some())
+                {
+                    consider(1, r.3);
+                }
+            }
+            (Some(_), None) => {
+                if d == Some(0) {
+                    consider(1, r.3);
+                }
+            }
+            (None, Some(_)) => {}
+        }
+    }
+    best.map(|(_, s)| s)
+}
+
+/// `s` in lower case, in `buf`; `None` when it does not fit.
+fn lowered<'a>(s: &[u8], buf: &'a mut [u8]) -> Option<&'a [u8]> {
+    let out = buf.get_mut(..s.len())?;
+    for (o, c) in out.iter_mut().zip(s) {
+        *o = c.to_ascii_lowercase();
+    }
+    Some(out)
+}
+
+/// The rows of [`keys::KEYS`] for one section.
+fn section_rows(
+    sec: &[u8],
+) -> &'static [(
+    &'static str,
+    Option<&'static str>,
+    &'static str,
+    &'static str,
+)] {
+    let k = keys::KEYS;
+    let start = k.partition_point(|r| r.0.as_bytes() < sec);
+    let end = start + k[start..].partition_point(|r| r.0.as_bytes() == sec);
+    &k[start..end]
+}
+
+/// The optimal string alignment distance between `a` and `b` (inserts,
+/// deletes, changes, adjacent swaps), when it is at most `limit`.
+fn distance(a: &[u8], b: &[u8], limit: usize) -> Option<usize> {
+    if a.len().abs_diff(b.len()) > limit || a.len() > 63 || b.len() > 63 {
+        return None;
+    }
+    // Rows i, i - 1 and i - 2 of the dynamic programming table, at i % 3.
+    let mut rows = [[0usize; 64]; 3];
+    for (j, v) in rows[0].iter_mut().enumerate().take(b.len() + 1) {
+        *v = j;
+    }
+    for i in 1..=a.len() {
+        let (cur, prev, pp) = (i % 3, (i + 2) % 3, (i + 1) % 3);
+        rows[cur][0] = i;
+        let mut low = i;
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut v = (rows[prev][j] + 1)
+                .min(rows[cur][j - 1] + 1)
+                .min(rows[prev][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                v = v.min(rows[pp][j - 2] + 1);
+            }
+            rows[cur][j] = v;
+            low = low.min(v);
+        }
+        if low > limit {
+            return None;
+        }
+    }
+    let d = rows[a.len() % 3][b.len()];
+    (d <= limit).then_some(d)
+}
 
 /// How git parses a key's value.
 #[derive(Clone, Copy, Debug)]
@@ -799,6 +1051,9 @@ mod tests {
             BadValue,
             OutOfRange,
             MergeAbort,
+            UnknownCondition,
+            GitdirPattern,
+            UnknownKey,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {

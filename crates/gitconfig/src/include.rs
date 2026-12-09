@@ -238,6 +238,7 @@ pub struct Located<'a> {
 pub struct Loaded {
     files: Vec<Vec<u8>>,
     entries: Vec<(usize, Entry)>,
+    missing: Vec<(Vec<u8>, usize, Vec<u8>)>,
     result: Result<(), LoadError>,
     dialect: Dialect,
 }
@@ -256,6 +257,15 @@ impl Loaded {
     /// is listed twice).
     pub fn files(&self) -> &[Vec<u8>] {
         &self.files
+    }
+
+    /// Includes git skipped because the file does not exist, which it does
+    /// without a word: the including file, the line of the `path` entry,
+    /// and the path git looked for. An include met twice is listed twice.
+    pub fn missing(&self) -> impl Iterator<Item = (&[u8], usize, &[u8])> + '_ {
+        self.missing
+            .iter()
+            .map(|(f, l, p)| (f.as_slice(), *l, p.as_slice()))
     }
 
     /// Whether loading completed.
@@ -347,6 +357,7 @@ pub fn load<E: Env + ?Sized>(env: &mut E, files: &[&[u8]], opts: Options) -> Loa
         roots: files,
         files: Vec::new(),
         entries: Vec::new(),
+        missing: Vec::new(),
         urls: None,
         collecting: Vec::new(),
     };
@@ -358,6 +369,7 @@ pub fn load<E: Env + ?Sized>(env: &mut E, files: &[&[u8]], opts: Options) -> Loa
     Loaded {
         files: w.files,
         entries: w.entries,
+        missing: w.missing,
         result,
         dialect: opts.dialect,
     }
@@ -386,6 +398,7 @@ struct Walk<'a, E: Env + ?Sized> {
     roots: &'a [&'a [u8]],
     files: Vec<Vec<u8>>,
     entries: Vec<(usize, Entry)>,
+    missing: Vec<(Vec<u8>, usize, Vec<u8>)>,
     urls: Option<Vec<Vec<u8>>>,
     collecting: Vec<Vec<u8>>,
 }
@@ -501,7 +514,12 @@ impl<E: Env + ?Sized> Walk<'_, E> {
         };
         let fetched = self.env.fetch(&path);
         match fetched {
-            Fetch::Missing => return Ok(()),
+            Fetch::Missing => {
+                if sink == Sink::Main {
+                    self.missing.push((from.to_vec(), line, path));
+                }
+                return Ok(());
+            }
             Fetch::Inaccessible => {
                 return Err(err(LoadErrorKind::Inaccessible, from, line, &path));
             }

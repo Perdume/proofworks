@@ -44,9 +44,10 @@ usage: gitconfig [--git244] <command> FILE [args]
   doctor [--all | --files]         lint every file git reads here: system,
                                    global, repository, worktree and the
                                    files they include; without --all, only
-                                   what breaks or misleads git itself
-                                   (and passwords), not portability notes;
-                                   --files lists the files instead
+                                   what breaks git, what git silently
+                                   ignores, and passwords (--all adds
+                                   portability notes and missing include
+                                   files); --files lists the files instead
 
   --git244   read as git <= 2.44 does: its value whitespace rules,
              and no #rgb colors (default: current git)
@@ -584,13 +585,14 @@ fn main() -> ExitCode {
                 };
                 match lint::lint(&input) {
                     Ok(findings) => {
+                        let cfg = gitconfig::parse(&input).ok();
                         for f in &findings {
                             let _ = writeln!(
                                 stdout,
                                 "{path}:{}: {:?}: {}",
                                 f.line,
                                 f.hazard,
-                                f.hazard.summary()
+                                explain(&input, cfg.as_ref(), f)
                             );
                         }
                         if !findings.is_empty() {
@@ -612,6 +614,35 @@ fn main() -> ExitCode {
         }
         "doctor" => doctor(args, dialect),
         _ => die(USAGE, 129),
+    }
+}
+
+/// A finding's one-line summary, with the key it misspells for
+/// [`lint::Hazard::UnknownKey`].
+fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> String {
+    let summary = f.hazard.summary();
+    if f.hazard != lint::Hazard::UnknownKey {
+        return summary.to_string();
+    }
+    // Findings name the line an entry starts on.
+    let start = |e: &gitconfig::Entry| {
+        1 + input[..e.span().start]
+            .iter()
+            .filter(|&&c| c == b'\n')
+            .count()
+    };
+    let guess = cfg.and_then(|c| {
+        c.entries()
+            .iter()
+            .filter(|e| start(e) == f.line)
+            .find_map(|e| lint::suggest(e.key()))
+    });
+    match guess {
+        Some(k) => format!(
+            "{}: did you mean {k}?",
+            summary.trim_end_matches(" (a misspelling?)")
+        ),
+        None => summary.to_string(),
     }
 }
 
@@ -660,6 +691,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
         };
         match lint::lint(&input) {
             Ok(findings) => {
+                let cfg = gitconfig::parse(&input).ok();
                 for f in findings {
                     if !all && f.hazard.severity() == Severity::Portability {
                         hidden += 1;
@@ -671,7 +703,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                         "{name}:{}: {:?}: {}",
                         f.line,
                         f.hazard,
-                        f.hazard.summary()
+                        explain(&input, cfg.as_ref(), &f)
                     );
                 }
             }
@@ -686,6 +718,26 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 );
             }
         }
+    }
+    let mut skipped: Vec<(&[u8], usize, &[u8])> = Vec::new();
+    for m in loaded.missing() {
+        if !skipped.contains(&m) {
+            skipped.push(m);
+        }
+    }
+    for (from, line, target) in skipped {
+        // Often on purpose (an optional ~/.gitconfig.local): a note.
+        if !all {
+            hidden += 1;
+            continue;
+        }
+        shown += 1;
+        let _ = writeln!(
+            stdout,
+            "{}:{line}: MissingInclude: git skips {} without a word: it does not exist",
+            String::from_utf8_lossy(from),
+            String::from_utf8_lossy(target)
+        );
     }
     if let Err(e) = loaded.result() {
         // A file git cannot parse was reported above, with its line.
@@ -713,7 +765,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
     );
     if hidden > 0 {
         note += &format!(
-            ", {hidden} portability note{} (--all)",
+            ", {hidden} more note{} (--all)",
             if hidden == 1 { "" } else { "s" }
         );
     }
