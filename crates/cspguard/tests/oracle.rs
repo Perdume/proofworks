@@ -234,7 +234,7 @@ fn engine(case: &Json) -> Outcome {
         let checked = v.upgraded_url.clone().unwrap_or_else(|| url.clone());
         if v.allowed && network(raw) && dest != Destination::BaseUri {
             out.net.push(checked.to_string());
-            if let Some(target) = get(load, "redirect").and_then(|_| Some(s(load, "redirect"))) {
+            if let Some(target) = get(load, "redirect").map(|_| s(load, "redirect")) {
                 let turl = Url::parse(target).expect("redirect URL");
                 let req2 = Request { url: &turl, redirected: true, ..req.clone() };
                 let v2 = page.check_request(&req2);

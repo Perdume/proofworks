@@ -33,7 +33,8 @@ verify: hygiene wasm test
 hygiene:
 	@grep -qx '#!\[no_std\]' src/lib.rs || { echo 'cspguard: src/lib.rs is not #![no_std]'; exit 1; }
 	@grep -qx '#!\[forbid(unsafe_code)\]' src/lib.rs || { echo 'cspguard: missing #![forbid(unsafe_code)]'; exit 1; }
-	@! grep -rnw unsafe src --include=*.rs || { echo 'cspguard: unsafe in src/'; exit 1; }
+	@# (the CSP keywords 'unsafe-inline' and friends are everywhere, so look for code)
+	@! grep -rnE 'unsafe[[:space:]]*(\{|fn[[:space:]]|impl[[:space:]]|trait[[:space:]]|extern[[:space:]])' src --include=*.rs || { echo 'cspguard: unsafe in src/'; exit 1; }
 	@echo 'cspguard: no_std, forbid(unsafe_code), no unsafe blocks'
 
 wasm:

@@ -29,6 +29,7 @@ impl Algorithm {
     }
 
     /// The digest (or key) length in bytes.
+    #[allow(clippy::len_without_is_empty)]
     pub fn len(self) -> usize {
         match self {
             Algorithm::Sha256 | Algorithm::Ed25519 => 32,

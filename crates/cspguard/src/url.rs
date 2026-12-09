@@ -271,7 +271,7 @@ const C0: &str = "";
 fn encode(s: &str, set: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
-        if c < ' ' || c > '~' || set.contains(c) {
+        if !(' '..='~').contains(&c) || set.contains(c) {
             let mut buf = [0u8; 4];
             for b in c.encode_utf8(&mut buf).bytes() {
                 out.push_str(&alloc::format!("%{b:02X}"));
