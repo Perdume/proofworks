@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="사진 정리: 휴대폰·카메라 사진과 동영상을 찍은 날짜로 이름 바꾸고 연·월 폴더로 나누는 오프라인 도구. 같은 사진·비슷한 사진을 찾아 골라내고, 원본은 그대로 둔 채 정리된 사본을 zip으로 받아요.">
+<title>사진 정리 · 안올림</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>사진 정리</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">뒤섞인 <code>IMG_1234.jpg</code>를 찍은 날짜 이름(<code>2026-03-02_143015.jpg</code>)으로 바꾸고 연·월 폴더로 나눠요. 똑같은 사진과 거의 같은 사진도 찾아 드려요. 원본은 건드리지 않고 정리된 사본을 받아요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="step-input" aria-labelledby="h-input">
+    <h2 id="h-input"><span class="num">1</span>사진 폴더를 놓으세요</h2>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-describedby="drop-hint">
+      <p class="drop-big"><span aria-hidden="true">🗂️</span> 사진 폴더나 사진 파일을 여기에 끌어 놓으세요</p>
+      <p id="drop-hint" class="drop-hint">
+        <span>휴대폰에서 옮긴 폴더 통째로 넣어도 돼요. 동영상도 함께 정리해요.</span>
+        <button type="button" id="pick-folder" class="primary">폴더 고르기</button>
+        <button type="button" id="pick-files">파일 고르기</button>
+        <button type="button" id="sample" class="link">예시 넣어 보기</button>
+      </p>
+      <input type="file" id="folder" webkitdirectory multiple hidden>
+      <input type="file" id="files" multiple hidden>
+    </div>
+    <div id="reading" class="reading" hidden>
+      <p id="reading-text" class="status" aria-live="polite"></p>
+      <div class="bar" role="progressbar" aria-labelledby="reading-text"><span id="bar"></span></div>
+    </div>
+  </section>
+
+  <section class="card" id="step-plan" aria-labelledby="h-plan" hidden>
+    <h2 id="h-plan"><span class="num">2</span>이렇게 정리해요</h2>
+    <p id="summary" class="summary" aria-live="polite"></p>
+    <ul id="sources" class="chips" aria-label="찍은 날짜를 어디서 알았나"></ul>
+    <div class="opts">
+      <fieldset>
+        <legend>폴더 나누기</legend>
+        <label><input type="radio" name="folders" value="flat"> 안 나눔</label>
+        <label><input type="radio" name="folders" value="year"> 연</label>
+        <label><input type="radio" name="folders" value="month" checked> 연/월</label>
+        <label><input type="radio" name="folders" value="day"> 연/월/일</label>
+      </fieldset>
+      <fieldset>
+        <legend>똑같은 파일</legend>
+        <label><input type="radio" name="identical" value="one" checked> 하나만 넣기</label>
+        <label><input type="radio" name="identical" value="all"> 모두 넣기</label>
+      </fieldset>
+      <fieldset>
+        <legend>비슷한 사진 찾기</legend>
+        <label><input type="radio" name="near" value="off"> 안 함</label>
+        <label><input type="radio" name="near" value="4"> 거의 똑같은 것만</label>
+        <label><input type="radio" name="near" value="7" checked> 보통</label>
+        <label><input type="radio" name="near" value="12"> 넉넉히</label>
+      </fieldset>
+    </div>
+    <div class="actions">
+      <label class="filter">보기
+        <select id="filter" aria-label="목록 거르기">
+          <option value="all">모두</option>
+          <option value="guess">날짜를 짐작한 것 (파일 이름·수정한 시각)</option>
+          <option value="out">빼는 것</option>
+        </select>
+      </label>
+      <span id="shown" class="status"></span>
+    </div>
+    <div class="table-wrap">
+      <table id="table" class="plan">
+        <thead><tr><th scope="col">지금 이름</th><th scope="col" aria-label="바뀌는 이름"></th><th scope="col">정리된 이름</th><th scope="col">찍은 날짜를 알아낸 곳</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="actions"><button type="button" id="more-rows" hidden>더 보기</button><button type="button" id="again" class="link">다른 폴더로 다시 하기</button></div>
+  </section>
+
+  <section class="card" id="step-dups" aria-labelledby="h-dups" hidden>
+    <h2 id="h-dups"><span class="num">3</span>겹치는 사진을 고르세요</h2>
+    <p class="hint">체크된 것만 정리된 사본에 들어가요. 원본 폴더에서는 아무것도 지우지 않아요.</p>
+    <div id="identical"></div>
+    <div id="near"></div>
+  </section>
+
+  <section class="card" id="step-save" aria-labelledby="h-save" hidden>
+    <h2 id="h-save"><span class="num" id="save-num">4</span>정리된 사본 받기</h2>
+    <p id="save-summary" class="summary"></p>
+    <div class="actions">
+      <label class="namebox">파일 이름 <input type="text" id="zipname" spellcheck="false"></label>
+      <button type="button" id="download" class="primary big">zip으로 받기</button>
+      <button type="button" id="to-folder" hidden>폴더에 바로 쓰기</button>
+      <span id="dl-status" class="status" aria-live="polite"></span>
+    </div>
+    <p class="hint">zip 안에는 정리된 사진·동영상과 <b>정리 목록.csv</b>(원래 이름, 새 이름, 찍은 날짜와 근거, 기종)가 들어 있어요. 사진은 다시 저장하지 않아 화질과 사진 정보가 그대로예요.</p>
+  </section>
+
+  <details class="card more">
+    <summary>자세히: 날짜는 어디서 알아내고, 같은 사진은 어떻게 찾나요</summary>
+    <h3>찍은 날짜를 알아내는 순서</h3>
+    <ol>
+      <li><b>사진 정보</b>: 카메라가 사진 안에 적어 둔 촬영 시각(EXIF DateTimeOriginal, 없으면 DateTimeDigitized, DateTime; 그다음 XMP). 아이폰 HEIC도 읽어요.</li>
+      <li><b>동영상 정보</b>: 아이폰 동영상의 촬영 시각(QuickTime creationdate, 현지 시각), 없으면 동영상 머리의 생성 시각(mvhd, 세계 표준시라 이 컴퓨터의 시간대로 바꿔요).</li>
+      <li><b>파일 이름</b>: <code>20260302_143015.jpg</code>, <code>KakaoTalk_20260305_091500123.jpg</code>, <code>Screenshot_20260306-201530.png</code>, <code>스크린샷 2026-03-07 오후 3.04.05.png</code>처럼 이름에 시각이 있으면 그걸 써요. 카카오톡으로 받은 사진은 사진 정보가 지워져 있어서 이름의 시각(받거나 저장한 시각)이 들어가요.</li>
+      <li><b>수정한 시각</b>: 아무것도 없으면 파일의 수정한 시각을 써요. 목록에서 '날짜를 짐작한 것'으로 골라 볼 수 있어요.</li>
+    </ol>
+    <h3>이름 규칙</h3>
+    <p>현지 시각으로 <code>연-월-일_시분초.확장자</code>. 같은 초에 찍은 사진은 1/1000초 순서대로 <code>_2</code>, <code>_3</code>이 붙어요. 아이폰 라이브 포토처럼 같은 폴더에 이름이 같은 사진·동영상(<code>IMG_0005.HEIC</code>, <code>IMG_0005.MOV</code>)은 같은 이름을 나눠 가져요. 같은 폴더를 다시 넣으면 언제나 같은 이름이 나와요.</p>
+    <h3>똑같은 파일과 비슷한 사진</h3>
+    <p><b>똑같은 파일</b>은 내용이 한 바이트도 다르지 않은 사본이에요(크기와 SHA-256 지문이 같음). 하나만 넣고 나머지는 빼요. <b>비슷한 사진</b>은 크기를 줄였거나, 다시 저장했거나, 돌려서 저장한 사본이에요. 브라우저가 사진을 작게(72×72 흑백) 그려 밝기 차이로 지문(dHash 64비트)을 만들고, 돌린 사본도 찾도록 네 방향을 비교해요. 비슷한 묶음은 자동으로 빼지 않고 고르게 해 드려요. '추천'은 화소가 가장 많은 사진이에요.</p>
+    <h3>어떻게 동작하나요</h3>
+    <p>이 페이지 하나에 정리 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 사진은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요. 큰 동영상은 필요한 부분만 읽어요. zip은 원본 파일을 그대로 이어 붙여 만들기 때문에 수천 장이어도 메모리를 많이 쓰지 않아요. 엔진과 검증 기록은 오픈소스(proofworks의 photosort, jpegmeta)로 공개되어 있어요.</p>
+  </details>
+</main>
+
+<footer class="wrap foot">안올림 · 사진 정리 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

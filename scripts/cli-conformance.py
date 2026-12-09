@@ -241,6 +241,8 @@ JSON_CASES = [
     ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
     ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
+    ("photosort", ["plan", "--json", "{r:apps/photosort/tests/fixtures/album}"]),
+    ("photosort", ["plan", "--json", "--folders", "flat", "{f:" + NASTY + "}", "{r:apps/photosort/tests/fixtures/album/phone/IMG_0001.JPG}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
