@@ -1,0 +1,191 @@
+{
+ "has_revisions": true,
+ "has_hidden": false,
+ "blocks": [
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "",
+   "text": "제1조(목적)",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "갑은 원래 문장을 쓴다.",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "을은 개편한 문장을 쓴다.",
+   "marks": [
+    {
+     "kind": "inserted",
+     "start": 0,
+     "end": 14
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "",
+   "text": "제3조(계약 기간)",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "기간은 1년이다.",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "을은 납품한 물품을 검사한다.",
+   "marks": [
+    {
+     "kind": "deleted",
+     "start": 0,
+     "end": 16
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "",
+   "text": "제8조(비밀 유지)",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "비밀을 지킨다.",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "옮긴 문장이다.",
+   "marks": [
+    {
+     "kind": "deleted",
+     "start": 0,
+     "end": 8
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "중간 문장.",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "옮긴 문장이다.",
+   "marks": [
+    {
+     "kind": "inserted",
+     "start": 0,
+     "end": 8
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "",
+   "text": "제10조(분쟁 해결)",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "법원에서 해결한다.",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "문단 안 삽입과삭제.",
+   "marks": [
+    {
+     "kind": "inserted",
+     "start": 5,
+     "end": 8
+    },
+    {
+     "kind": "deleted",
+     "start": 8,
+     "end": 10
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "문단 표시만 지운 앞 ",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "뒤 문단.",
+   "marks": []
+  },
+  {
+   "type": "para",
+   "style_level": 0,
+   "list_level": 0,
+   "list_label": "",
+   "text": "앞 글 덧붙인 글",
+   "marks": [
+    {
+     "kind": "inserted",
+     "start": 4,
+     "end": 9
+    }
+   ]
+  },
+  {
+   "type": "para",
+   "style_level": 1,
+   "list_level": 0,
+   "list_label": "",
+   "text": "제11조(효력)",
+   "marks": []
+  }
+ ]
+}

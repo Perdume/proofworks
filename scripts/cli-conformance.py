@@ -245,8 +245,6 @@ JSON_CASES = [
     ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}", "{f:" + NASTY + "}", "--json"]),
     ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
     ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
-    ("chatlog", ["{r:apps/chatlog/tests/fixtures/pc-ko.txt}", "--json"]),
-    ("chatlog", ["{f:" + NASTY + "}", "--json"]),
     # Rosters and titles refuse control characters (exit 2), so these carry the rest.
     ("drawproof", ["roster", "--json", "{f:김민준\n" + PRINTABLE + "\n김민준\n}"]),
     ("drawproof", ["verify", "--json", "{f:" + NASTY + "}"]),
@@ -261,6 +259,9 @@ JSON_CASES = [
     ("kakaolog", ["--json", "{r:crates/kakaolog/tests/data/android-ko-pasted.txt}"]),
     ("kakaolog", ["--json", "{f:[" + NASTY + "] [오후 3:04] " + NASTY + "\n[x] [오후 3:05] " + NASTY + "\n}"]),
     ("kakaolog", ["--json", "{f:" + NASTY + "}"]),
+    ("chatlog", ["--json", "{r:apps/chatlog/tests/fixtures/pc-ko.txt}"]),
+    ("chatlog", ["--json", "--hide", NASTY, "--find", NASTY, "{f:[" + NASTY + "] [오후 3:04] " + NASTY + "\n[x] [오후 3:05] " + NASTY + "\n}"]),
+    ("chatlog", ["--json", "{f:" + NASTY + "}"]),
     ("doctext", ["--json", "--revisions", "show", "{r:crates/doctext/tests/data/hand-word.docx}",
                  "{r:crates/doctext/tests/data/old-word.doc}"]),
     ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),

@@ -128,7 +128,6 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - [img2pdf](crates/img2pdf): `--json`과 `inspect` 줄 앞에 `input`, `ok`, `findings`가 붙었고, 거절된 그림도 `--json`이면 한 줄을 쓴다.
 - [stampcut](crates/stampcut): `--json`과 `inspect` 줄 앞에 `input`, `ok`, `findings`가 붙었다. 읽을 수 없는 그림과 잉크가 없는 그림은 종료 1(이전 2), `--json`이면 `ok: false` 한 줄.
 - [inkmask](crates/inkmask) `--json`: 보고서 앞에 `input`, `ok`, `findings`(잉크가 없으면 `inkmask/no-ink`)가 붙었고, 그림이 아닌 입력도 `ok: false` 한 줄을 쓴다(종료 1 그대로).
-- [chatlog](crates/chatlog) `--json`: `load`, `query` 앞에 `input`, `ok`, `findings`(확인이 필요한 메시지, 읽지 못한 줄)가 붙었고, 대화 내보내기 파일이 아니면 `ok: false` 한 줄을 쓴다(종료 1 그대로).
 - [drawproof](crates/drawproof) `--json`: `input`, `ok`, `findings`가 앞에 붙었다. `verify --json`의 맨 앞 `ok`는 공통 필드가 됐고 실패한 검사는 `drawproof/<id>` finding이다. `--version`과 다른 인자 뒤의 `--help`를 이제 받는다.
 - [ramsey](crates/ramsey): 도움말에 사용법·종료 코드 절이 생겼고 `--version`과 다른 인자 뒤의 `--help`를 받는다.
 - [sheetform](crates/sheetform) `--json`(inspect, form, convert): 보고서 앞에 `input`, `ok`, `findings`(convert는 확인할 값마다 `sheetform/<종류>`, 빈 필수 칸은 `high`)가 붙었고, 거절된 파일·레시피도 `ok: false` 한 줄을 쓴다.
