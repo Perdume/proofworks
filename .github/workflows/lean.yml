@@ -3,7 +3,13 @@
 name: lean
 
 on:
+  # Pull requests that change the Lean sources (crates keep their generated Lean
+  # copies in sync through their own gates); main builds on every push.
   pull_request:
+    paths:
+      - 'lean/**'
+      - .github/workflows/lean.yml
+      - Makefile
   push:
     branches: [main]
   workflow_dispatch:
