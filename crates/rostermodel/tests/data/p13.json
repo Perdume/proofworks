@@ -1,0 +1,155 @@
+{
+ "days": 31,
+ "first_weekday": "fri",
+ "shifts": [
+  {
+   "id": "D",
+   "name": "데이"
+  },
+  {
+   "id": "E",
+   "name": "이브닝"
+  },
+  {
+   "id": "N",
+   "name": "나이트"
+  },
+  {
+   "id": "O",
+   "name": "휴무",
+   "work": false
+  }
+ ],
+ "people": [
+  {
+   "name": "간호사01"
+  },
+  {
+   "name": "간호사02"
+  },
+  {
+   "name": "간호사03"
+  },
+  {
+   "name": "간호사04"
+  },
+  {
+   "name": "간호사05"
+  },
+  {
+   "name": "간호사06"
+  },
+  {
+   "name": "간호사07"
+  },
+  {
+   "name": "간호사08"
+  },
+  {
+   "name": "간호사09"
+  },
+  {
+   "name": "간호사10"
+  },
+  {
+   "name": "간호사11"
+  },
+  {
+   "name": "간호사12"
+  },
+  {
+   "name": "간호사13"
+  },
+  {
+   "name": "간호사14"
+  },
+  {
+   "name": "간호사15"
+  },
+  {
+   "name": "간호사16"
+  },
+  {
+   "name": "간호사17"
+  },
+  {
+   "name": "간호사18"
+  },
+  {
+   "name": "간호사19"
+  },
+  {
+   "name": "간호사20"
+  },
+  {
+   "name": "간호사21"
+  },
+  {
+   "name": "간호사22"
+  },
+  {
+   "name": "간호사23"
+  },
+  {
+   "name": "간호사24"
+  },
+  {
+   "name": "간호사25"
+  }
+ ],
+ "rules": [
+  {
+   "type": "cover",
+   "shift": "D",
+   "min": 5
+  },
+  {
+   "type": "cover",
+   "shift": "E",
+   "min": 5
+  },
+  {
+   "type": "cover",
+   "shift": "N",
+   "min": 4
+  },
+  {
+   "type": "forbid",
+   "pattern": [
+    "N",
+    "D"
+   ]
+  },
+  {
+   "type": "forbid",
+   "pattern": [
+    "N",
+    "E"
+   ]
+  },
+  {
+   "type": "forbid",
+   "pattern": [
+    "E",
+    "D"
+   ]
+  },
+  {
+   "type": "max_run",
+   "shift": "N",
+   "max": 3
+  },
+  {
+   "type": "rest_after",
+   "shift": "N",
+   "rest": "O",
+   "rest_days": 2
+  },
+  {
+   "type": "count",
+   "shift": "O",
+   "min": 8,
+   "max": 10
+  }
+ ]
+}
