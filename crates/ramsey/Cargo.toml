@@ -10,6 +10,9 @@ homepage = "https://github.com/Perdume/proofworks/tree/main/crates/ramsey"
 publish = false
 keywords = ["ramsey", "graph", "sat", "drat", "combinatorics"]
 categories = ["mathematics", "algorithms"]
+# The DRAT certificates (13 MB) are checked by `make certs` from the repository;
+# they are data for that gate, not part of the library.
+exclude = ["certs/"]
 
 [dependencies]
 
