@@ -22,6 +22,9 @@ pub struct Rule {
 
 use Severity::{High, Low, Medium};
 
+/// Shared by the `<kind>/not-checked` rules.
+const NOT_CHECKED: &str = "The programs that read this file may well accept it, and the engine behind this check does not take it in: it is nested deeper, or repeats a construct more often, or is larger, than any file written by hand. Nothing in it was compared, so it is reported instead of passed: otherwise padding a file would be a way around the check. If the file is meant to look like this, leave it out of the scan; if it arrived in a change you are reviewing, look at why.";
+
 /// Every documented rule.
 pub const RULES: &[Rule] = &[
     // ---- url ---------------------------------------------------------------
@@ -597,6 +600,106 @@ pub const RULES: &[Rule] = &[
         title: "Build metadata in SemVer, a local version in PEP 440",
         detail: "For a version like 1.2.3+build, SemVer ignores the suffix when ordering; PEP 440 sorts the local version after 1.2.3. Version comparisons differ across ecosystems.",
     },
+    // ---- files (proofkit scan) ----------------------------------------------
+    // Rules that proofkit words itself. The rules the file engines document
+    // (dockerfile/..., env/..., toml/...) are read from the engines by
+    // `scan::rule_text`.
+    Rule {
+        id: "dockerfile/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "env/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "terraform/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "toml/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "json/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "gitconfig/not-checked",
+        severity: Medium,
+        title: "The file was not checked",
+        detail: NOT_CHECKED,
+    },
+    Rule {
+        id: "env/loaders-disagree",
+        severity: High,
+        title: "Loaders read different values for a key",
+        detail: "The same .env file gives this variable one value in one runtime and another value, or none, in the next: python-dotenv, npm dotenv, Node's --env-file, godotenv, Docker Compose and dotenvy each have their own rules for quotes, comments, escapes and line continuations. A secret or a URL that is cut short, or a flag that stays unset, shows up only in the service that uses the other loader. Write the value in a form all six read alike. 'proofkit scan --show-values' prints what each loader gets.",
+    },
+    Rule {
+        id: "env/loader-rejects",
+        severity: Medium,
+        title: "Some loaders refuse a file that the others read",
+        detail: "One runtime starts with the variables set. Another stops with a parse error, or (where the wrapper ignores the error, as several do by default) starts with none of them set.",
+    },
+    Rule {
+        id: "env/invalid",
+        severity: Low,
+        title: "No loader reads the file",
+        detail: "All six modelled loaders report an error, so there is nothing to compare. Either this is not a .env file (a template, an encrypted copy) or it is broken for everyone.",
+    },
+    Rule {
+        id: "toml/invalid",
+        severity: Low,
+        title: "Not a TOML document",
+        detail: "The file is not valid TOML 1.1, and so not TOML 1.0 either: a conforming parser rejects it, and nothing was compared. A template that becomes TOML only after rendering ends up here. scan compares readers; it is not a syntax checker.",
+    },
+    Rule {
+        id: "json/invalid",
+        severity: Low,
+        title: "Not a JSON document",
+        detail: "Neither strict JSON (RFC 8259) nor JSON with comments and trailing commas, so no values were compared. JSON Lines, JSON5 and templates end up here. scan compares readers; it is not a syntax checker.",
+    },
+    Rule {
+        id: "json/not-strict",
+        severity: Low,
+        title: "JSON with comments or trailing commas",
+        detail: "Readers made for it accept the file (TypeScript for tsconfig.json, VS Code for its settings); JSON.parse, Python's json and Go's encoding/json reject it. That is fine while only the owning tool reads the file, and a failure on the day a script opens it with a plain JSON parser. The values in the file were compared as a JSONC reader sees them.",
+    },
+    Rule {
+        id: "csv/readers-disagree",
+        severity: High,
+        title: "CSV readers return different tables",
+        detail: "The models of Python csv, pandas, Go encoding/csv, Rust csv, papaparse, csv-parse, Ruby CSV and PHP fgetcsv were run on the file, and at least one returns rows or fields that differ from the table RFC 4180 describes. Data exported by one program and imported by another changes on the way: a field is split, a row is dropped, a line break inside a cell is altered.",
+    },
+    Rule {
+        id: "csv/reader-rejects",
+        severity: Medium,
+        title: "Some CSV readers stop on a file that the others read",
+        detail: "The models of the eight readers were run on the file, and at least one reports an error where the others return a table. An import job fails in one language and passes in another, or (where the error is caught and the rows so far are kept) loads only the first part of the file.",
+    },
+    Rule {
+        id: "csv/not-comma-separated",
+        severity: Low,
+        title: "The fields are separated by another character",
+        detail: "Split on that character (a semicolon, a tab, a bar) every row has the same number of fields; split on commas the rows do not line up. Every reader has to be told the delimiter, so comparing what they do with commas says nothing. papaparse guesses the delimiter and reads the table; readers that default to a comma see one column, or a ragged one where a decimal comma appears.",
+    },
+    Rule {
+        id: "gitconfig/invalid",
+        severity: Low,
+        title: "git cannot parse the file",
+        detail: "git stops with 'fatal: bad config line' at the line named, in every command that reads this file. Nothing else in it was checked.",
+    },
 ];
 
 /// The rule with this id.
@@ -610,6 +713,18 @@ pub fn describe(id: &str) -> (Severity, String) {
     match find(id) {
         Some(rule) => (rule.severity, rule.title.to_string()),
         None => (Severity::Medium, format!("{} (reported by the engine; no description yet)", id)),
+    }
+}
+
+/// A rule in one sentence, for a finding that is shown without the rule's
+/// page: the title, and the first sentence of the detail.
+pub fn sentence(id: &str) -> String {
+    match find(id) {
+        Some(rule) => {
+            let first = rule.detail.split_inclusive(". ").next().unwrap_or(rule.detail).trim_end();
+            format!("{}: {first}", rule.title)
+        }
+        None => describe(id).1,
     }
 }
 

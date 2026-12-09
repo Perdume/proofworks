@@ -262,6 +262,10 @@ JSON_CASES = [
     ("doctext", ["--sniff", "--json", "{f:" + NASTY + "}", "{r:crates/doctext/tests/data/hand-hangul.hwpx}"]),
     ("photosort", ["plan", "--json", "{r:apps/photosort/tests/fixtures/album}"]),
     ("photosort", ["plan", "--json", "--folders", "flat", "{f:" + NASTY + "}", "{r:apps/photosort/tests/fixtures/album/phone/IMG_0001.JPG}"]),
+    ("checkdigit", ["check", "-s", "luhn", "--json", NASTY, "79927398713", "7992739871" + NASTY]),
+    ("checkdigit", ["gen", "-s", "iban", "--json", "GBWEST12345698765432", NASTY]),
+    ("checkdigit", ["profile", "-s", "luhn", "-n", "4..5", "--json"]),
+    ("checkdigit", ["code", "--json", "{r:research/checkdigit/codes/q10_L3_all.txt}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
