@@ -1,0 +1,22 @@
+GO	"1.5"	1.5
+GO	"1e5"	100000
+GO	" 1.5 "	ERR(0)
+GO	"1."	1
+GO	".5"	0.5
+GO	"1_000.5"	1000.5
+GO	"0x1p4"	16
+GO	"inf"	+Inf
+GO	"Inf"	+Inf
+GO	"Infinity"	+Inf
+GO	"nan"	NaN
+GO	"NaN"	NaN
+GO	"1e999"	ERR(+Inf)
+GO	"-0.0"	-0
+GO	"0.1"	0.1
+GO	"1,5"	ERR(0)
+GO	""	ERR(0)
+GO	"abc"	ERR(0)
+GO	"1.5abc"	ERR(0)
+GO	"0b101"	ERR(0)
+GO	"1.5e"	ERR(0)
+GO	"00.5"	0.5

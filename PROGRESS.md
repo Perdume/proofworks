@@ -29,6 +29,9 @@
 | 15 | multiguard | RFC 7578 멀티파트 파서 + 경계 desync·파일명 traversal 탐지기 | Go mime/multipart · python-multipart | 진행중 (claude/multiguard-core) |
 | 16 | qsguard | x-www-form-urlencoded/쿼리스트링 파서 + HPP 불일치 탐지기 | Go url.ParseQuery · Python parse_qs · Node querystring | **구현됨 (crates/qsguard, 이 스레드 PR #41, make verify 통과)** |
 | 17 | jsonguard | 무손실 JSON 파서 + Go/Python/Node 상호운용 불일치 탐지기 | Go encoding/json · Python json.loads · Node JSON.parse | **구현됨 (crates/jsonguard, 이 스레드 PR #43, make verify 통과)** |
+| 15 | multiguard | RFC 7578 멀티파트 파서 + 경계 desync·파일명 traversal 탐지기 | Go mime/multipart · python-multipart | 진행중 (claude/multiguard-core) |
+| 19 | numguard | strict 정수 문자열 파서 + 4자 불일치(검증 우회) 탐지기 | Go strconv · Python int() · Node parseInt · C strtol | **구현됨 (crates/numguard, 이 스레드 PR #48, make verify 통과)** |
+| 20 | floatparse | strict float 문자열 파서 + 4자 불일치 탐지기 | Go ParseFloat · Python float() · Node Number · C strtod | **구현됨 (crates/floatparse, 이 스레드, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -71,8 +74,18 @@
 
 ## 구현 현황 요약 (2026-12-09)
 
-- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard, **qsguard·jsonguard**(이 스레드).
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse**(이 스레드).
 - **진행중(-core 브랜치)**: b64strict·multiguard.
 - **요청됨(스레드 대기)**: hclguard, idnaguard, csvguard, cookieguard.
-- **ipresolve**(9차): 구현됨 (crates/ipresolve, PR #49).
-- qsguard(16차)·jsonguard(17차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다. 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
+- qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
+
+## 입력-값 파싱 불일치 툴킷
+
+보안 스위트가 "레이어마다 파서가 입력을 다르게 본다"(호스트~바디)를 겨냥한다면, 그 위에서 **애플리케이션이 사용자 값을 실제 타입으로 해석하는 지점**의 불일치를 겨냥하는 그룹이 따로 자란다. 모두 이 발굴 스레드에서 직접 구현(no_std, 무의존, 실제 다자 파서 코퍼스를 오라클로):
+
+| 크레이트 | 레이어 | 대표 불일치 |
+|---|---|---|
+| qsguard | 쿼리/form 파라미터 추출 | `a=1;b=2&c=3` → Go `{c:3}` / Python·Node `{a,c}` |
+| jsonguard | JSON 수치/문자열 | `100000000000000000001` → Python 정확 / Go·Node 반올림 |
+| numguard | 정수 문자열 | `010` → C/Go base-0 =8 / Python·Node =10; `١٢٣` → Python =123 |
+| floatparse | 실수 문자열 | `0x1p4` → Go·C =16 / Python·Node 거부; `Number("")`=0 |
