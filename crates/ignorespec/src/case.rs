@@ -66,7 +66,7 @@ pub fn unescape(s: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(s.len());
     let mut rest = s;
     while let Some(i) = rest.find('\u{27E8}') {
-        out.extend_from_slice(rest[..i].as_bytes());
+        out.extend_from_slice(&rest.as_bytes()[..i]);
         let after = &rest[i + '\u{27E8}'.len_utf8()..];
         let close = after.find('\u{27E9}').ok_or_else(|| format!("unclosed escape in {s:?}"))?;
         let hex = &after[..close];
