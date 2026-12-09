@@ -143,6 +143,10 @@ fn num(h: &Block, f: Field, off: u64, b256: bool, empty_ok: bool) -> Result<u64,
         if b256 { base256(b) } else { None }
     } else if empty_ok && b.iter().all(|&c| c == 0) {
         Some(0)
+    } else if f == Field::Size && b.iter().skip_while(|&&c| c != 0).any(|&c| c != 0) {
+        // node-tar 8 reads the size as spaces, digits, spaces, then NULs
+        // only, and fails the archive on a space after the NUL.
+        None
     } else {
         octal(b)
     };

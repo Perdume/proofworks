@@ -75,6 +75,11 @@
 #               helpers git runs, traced (300 cases); alias failures
 #               against git's exit status and message (150 cases); author
 #               and committer against `git var` (140 cases)
+#             - oracle (Docker Compose): composespec's recorded corpus (4,627
+#               cases, docker compose v5.8.1's own config command) written to
+#               disk and asked through compose_config: the tool equals the
+#               engine on every case and docker compose on all 4,596 that the
+#               engine supports and a root can ask
 #             - oracle (globs): globdiff's recorded corpora (889,610 answers of
 #               minimatch, picomatch, bash, git, EditorConfig core, CPython, Go
 #               and BuildKit; 34,788 of the GitHub filter model) through
