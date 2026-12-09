@@ -17,17 +17,20 @@ on 11 events? (Bounds and sources: [`research/seqcov/bounds.tsv`](../../research
 
 **Not decided within the 4-hour budget.** No 9-row array was found, and the
 search that would prove there is none was split into pieces whose cost was
-measured: one half of the split (case B below) is a few dozen CPU hours and was
-partly run with DRAT certificates; the other half (case A) is estimated at
+measured: one half of the split (case B below) is about 80 CPU hours with DRAT
+checks, and 341 of its 4,741 pieces were refuted with checked certificates; the other half (case A) is estimated at
 thousands of CPU hours with this method. All evidence points to
 SeqCAN(3, 11) = 10, but none of it is a proof.
+A proof that no 9-row array exists for 11 events would settle
+SeqCAN(3, v) = 10 for every 11 <= v <= 16 at once (10 rows suffice up to
+v = 16, Chee et al. 2013).
 
 | evidence | result |
 |---|---|
 | plain SAT (brief, 2026-12-09) | 4 solver configurations x 40 min, no answer |
 | simulated annealing, 9 rows | 10 events: a full array in 9 to 70 s (3 of 4 seeds). 11 events: best 4 or 5 uncovered triples in every run (4 seeds x 5 min, 1 x 2 min; brief: 4 and 6) |
 | large-neighbourhood search | from the best 11-event state (4 uncovered), keep row 0 and all but k rows, SAT-solve the k free rows: UNSAT for every choice with k = 3 (56), 4 (70) and 5 (56): no 9-row array shares 4 rows with it |
-| case B: some pair splits 3/6 | run in progress (section 5) |
+| case B: some pair splits 3/6 | 3 of 22 tight-pair positions fully refuted, 341 of 4,741 cubes, every one UNSAT with a DRAT proof drat-trim verified; none satisfiable (section 5) |
 | case A: every pair splits 4/5 | not run to completion; a single 4-column cube took over 900 s, and its 37 five-column sub-cubes take about 5 min each |
 
 ## 3. Encoding
@@ -83,7 +86,27 @@ that i = |events before a in row 0| is the smallest of the six region sizes
 remaining regions it takes in row 1 (row 2 gets the last): 22 cases (i, j), 4,741
 cubes, sampled at 6 to 62 s each.
 
-Progress of the run (updated at the end of the thread): `research/seqcov/certs/caseB.tsv`.
+Run of 2026-12-09 (kissat 4.0.4 with DRAT output, then drat-trim on every
+proof, 3 workers on 4 vCPU, 600 s cap per cube, stopped at 17:43 UTC):
+
+| case (i, j) | cubes | refuted (DRAT checked) | open | seconds (kissat + drat-trim) |
+|---|---|---|---|---|
+| (3, 7) | 28 | 28 | 0 | 1,783 |
+| (2, 5) | 86 | 86 | 0 | 5,856 |
+| (1, 3) | 127 | 127 | 0 | 7,757 |
+| (2, 6) | 146 | 100 | 46 | 6,153 |
+| 18 others | 4,354 | 0 | 4,354 | - |
+| **total** | **4,741** | **341** | **4,400** | 21,549 |
+
+No cube hit the 600 s cap and none was satisfiable. Per cube: 27 s kissat and
+36 s drat-trim on average. Hashes of each case's CNF and cube file:
+`research/seqcov/certs/caseB.tsv`; per-cube status, times and DRAT proof hashes:
+`research/seqcov/certs/caseB_run.log` (proofs deleted after checking).
+`make verify-full` regenerates case (3, 7), checks both hashes and re-proves
+its 28 cubes with DRAT (`CASES=all research/seqcov/certify.sh` does all three
+finished cases, about 4 CPU hours). Three cubes of (2, 6) were interrupted
+mid-check when the run was stopped and were re-run to completion before the
+table was written.
 
 **Case A (every pair 4/5).** Every 10-event array sampled (8 found by SAT,
 3 by annealing) is of this kind, although tight 10-event arrays exist
@@ -98,7 +121,8 @@ this split.
 ## 6. What a longer run needs
 
 1. Case B: `research/seqcov/run_cubes.sh` is resumable; the job list is every
-   line of every `b_<i>_<j>.cubes`, about 26 CPU hours with DRAT checks.
+   line of every `b_<i>_<j>.cubes`. At the measured 63 s per cube the 4,400
+   open cubes are about 77 CPU hours with DRAT checks (33 without).
 2. Case A needs a better idea than column cubes, for example a canonical choice
    of the identity row that cuts the 18 symmetric copies, or a lemma proved on
    10 events that every extension must break.
@@ -119,7 +143,7 @@ research/seqcov/anneal N v SECONDS SEED 1.0 OUT`, log in
 | 17 | 11 | 10 | not reached: best 16 and 10 uncovered triples (seeds 1, 2, 300 s each) | - |
 | 18 | 12 | 11 | **SCA(11; 3, 18)**, seeds 1 and 2 | 103 s, 13 s |
 | 19 | 12 | 11 | **SCA(11; 3, 19)** | 277 s |
-| 20 | 12 | 11 | not reached: 6 uncovered (seeds 1, 2) | - |
+| 20 | 12 | 11 | not reached: 6, 6 and 4 uncovered (seeds 1, 2 at 300 s; seed 3 at 600 s) | - |
 | 23 | 13 | 12 | **SCA(12; 3, 23)** | 40 s |
 | 24 | 13 | 12 | **SCA(12; 3, 24)** | 221 s |
 | 25 | 14 | 12 | not reached: 2 uncovered (seeds 1, 2) | - |
@@ -127,8 +151,12 @@ research/seqcov/anneal N v SECONDS SEED 1.0 OUT`, log in
 | 26 | 14 | 13 | **SCA(13; 3, 26)** | 12 s |
 | 27 | 14 | 13 | **SCA(13; 3, 27)** | 45 s |
 | 28 | 14 | 13 | **SCA(13; 3, 28)** | 294 s |
-| 29 | 14 | 13 | not reached: 6 and 7 uncovered (seeds 1, 2) | - |
-V16_V40_ROWS
+| 29 | 14 | 13 | not reached: 6, 7 and 2 uncovered (seeds 1, 2 at 300 s; seed 3 at 600 s) | - |
+
+v = 16 with 10 rows (the published size; the catalog has 11) was not reached
+either: 6 uncovered triples with seeds 3 and 4 at 300 s each. v = 40 with 15
+rows was dropped once the product construction (40, 15) in Colbourn's 2014 talk
+turned out to give that size already.
 Each array found is stored in `catalog/t3/v<v>.sca`, passes `seqcov verify` and
 the independent `tools/verify_sca.py` (`make verify` runs both), and is a
 `[[candidate]]` in [`records.toml`](records.toml). Re-check one with

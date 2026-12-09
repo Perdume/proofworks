@@ -43,7 +43,7 @@
 | 21 | G21 | dotenv-canon: 주석 줄 200만 개에서 스택 넘침(godotenv·compose 모델의 재귀 주석 건너뛰기) | `lint`가 exit 134로 죽음 | 수정됨 (반복문) |
 | 22 | G22 | dotenv-canon: compose 모델의 `${A:-${A:-…}}` 중첩이 시간·메모리 제곱(20만 단계 메모리 부족). 같은 종류로 npm 모델(빈 줄 연속)과 python 모델(닫히지 않은 `${` 연속)도 제곱 | 큰 `.env`에서 `lint`가 멈춤 | 수정됨 (compose 256 한도 오류, npm·python 선형화) |
 | 23 | G23 | csvguard `lint`가 리더 결과 8개와 RFC 표를 전부 문자열로 들고 있음(4 MB 파일 RSS 1.2 GB) | 큰 CSV에서 메모리 부족 | 수정됨 (`lint_summary`, RSS 210 MB) |
-| 24 | G24 | seqcov (OP-11): SeqCAN(3,11)이 9인지 10인지 미결. 9행 배열 없음(담금질 최선 미커버 4, LNS 3~5행 재해결 전부 UNSAT), 불가 증명은 쌍 균형으로 나눈 case B(긴밀한 쌍)만 일부 DRAT 인증, case A(전 쌍 4/5)는 이 분할로 수천 CPU 시간 추정 | 난제 축 | 스레드 (crates/seqcov/RESULTS.md, 재개 가능한 큐브 실행기) |
+| 24 | G24 | seqcov (OP-11): SeqCAN(3,11)이 9인지 10인지 미결. 9행 배열 없음(담금질 최선 미커버 4, LNS 3~5행 재해결 전부 UNSAT), 불가 증명은 case B(긴밀한 쌍) 22경우 중 3경우 완료·큐브 4,741개 중 341개 DRAT 검증 UNSAT(남은 약 77 CPU 시간), case A(전 쌍 4/5)는 이 분할로 수천 CPU 시간 추정. t=3 v=18,19,23~28과 t=4 v=7,10,11,12,14,16 배열은 읽은 최선값보다 작지만 2022년 표(유료)를 못 읽어 후보로만 등록 | 난제 축 | 스레드 (crates/seqcov/RESULTS.md, 재개 가능한 큐브 실행기, records.toml) |
 
 ## 항목 상세
 
