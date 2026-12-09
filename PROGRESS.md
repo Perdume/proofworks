@@ -43,6 +43,7 @@
 | 30 | spdx::satisfies | 무의존 SPDX 라이선스 만족 판정 (라이선스 정책 게이트; 29차 spdx 크레이트 확장) | npm spdx-satisfies v6.0.1 (+ spdx-ranges 2.1.1) | **구현됨 (crates/spdx에 satisfies 추가, 이 스레드, 8028 케이스(923 만족) 0 불일치, make verify 통과)** |
 | 31 | uritemplate | 무의존 RFC 6570 URI Template 확장기 (REST/하이퍼미디어 API) | 공식 uritemplate-test 적합성 스위트 (스펙 저자 관리) | **구현됨 (crates/uritemplate, 이 스레드, 공식 스위트 270 케이스(양성234·음성36) 0 불일치·40만 퍼즈 무패닉, make verify 통과)** |
 | 32 | sfield | 무의존 RFC 8941 HTTP Structured Fields 파서·직렬화기 (Cache-Status·Priority·Signature 등 현대 HTTP 헤더) | 공식 httpwg/structured-field-tests 스위트 (HTTP WG 관리) | **구현됨 (crates/sfield, 이 스레드, 공식 스위트 807 케이스(거부538·can-fail5·정규형왕복264) 0 불일치·40만 퍼즈 무패닉·멱등, make verify 통과)** |
+| 33 | cbor | 무의존 RFC 8949 CBOR 디코더 + Core Deterministic 인코더 (COSE·WebAuthn·CoAP·임베디드) | 공식 RFC 8949 Appendix A 테스트 벡터 (cbor/test-vectors) | **구현됨 (crates/cbor, 이 스레드, 공식 벡터 82개(비선호17) 0 불일치·디코드+결정론 재인코딩 바이트일치·EDN 60건·50만/20만 퍼즈 무패닉·멱등, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -85,7 +86,7 @@
 
 ## 구현 현황 요약 (2026-12-09)
 
-- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref·ecfg·verdiff·codeowners·semverreq·purl·spdx(+satisfies)·uritemplate·sfield**(이 스레드).
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref·ecfg·verdiff·codeowners·semverreq·purl·spdx(+satisfies)·uritemplate·sfield·cbor**(이 스레드).
 - **진행중(-core 브랜치)**: b64strict.
 - **multiguard**(15차): 구현됨 (crates/multiguard). 48개 규칙, 11개 실제 파서 차분에서 타깃별 위반 0. formidable 결함 3건(동명 파일 순서 뒤섞임, boundary 키워드로 파서 오선택) 등 FINDINGS 18건, 가용성 문제 1건은 메인테이너 통지 전까지 공개 보류.
 - **요청됨(스레드 대기)**: idnaguard, cookieguard.
@@ -124,8 +125,9 @@
 |---|---|---|
 | uritemplate | RFC 6570 URI Template 확장(REST/하이퍼미디어) | 공식 uritemplate-test 스위트(스펙 저자 관리). 연산자 `+ # . / ; ? &` + prefix(`:N` 코드포인트)·explode(`*`) + list/map 비대칭 + reserved-vs-unreserved 인코딩 + 무효 템플릿 거부. 기존 Rust 크레이트와 달리 공식 스위트 전통과 + 의존성 0. no_std·wasm. 270 케이스(양성234·음성36) 0 불일치. (31차 CPE는 유일 오라클이 빌드 불가 2015 파이썬 패키지뿐이라 보류 — 오라클 품질이 타깃 선정을 좌우) |
 | sfield | RFC 8941 HTTP Structured Fields 파서·직렬화기(Cache-Status·Priority·Signature 등) | 공식 httpwg/structured-field-tests 스위트(HTTP WG 관리). Item·List·Dictionary + Integer·Decimal(이진부동소수 금지, i64 천분위)·String·Token·ByteSeq(엄격 base64)·Boolean + 파라미터·inner list. `canonical`이 파싱값에서 유도돼 **파서·직렬화기 동시 검증**(수용→정규형 재직렬화, 거부→실패). 최상위 SP-only vs 내부 OWS, 중복키 위치/승리, Boolean 축약. no_std·wasm. 807 케이스(거부538·can-fail5·정규형왕복264) 0 불일치·2.7M ops/s. |
+| cbor | RFC 8949 CBOR 디코더 + Core Deterministic 인코더(COSE·WebAuthn·CoAP·임베디드) | 공식 RFC 8949 Appendix A 벡터(cbor/test-vectors). 전 major type·indefinite→definite·태그 보존(bignum 포함)·simple/undefined·half/single/double. 결정론 인코딩(§4.2.1): 최단 정수·**값 보존 최단 부동소수**(NaN→캐노니컬 half)·맵 키 바이트열 정렬. 디코드 + 결정론 재인코딩 바이트일치로 **디코더·인코더 동시 검증**. no_std·wasm. 벡터 82개(비선호17) 0 불일치·EDN 60건·멱등. |
 
-남은 미소유/인접 시드: RFC 9651(SF 개정 — Date·Display String, 동일 httpwg 스위트 확장), RFC 3986 URI 참조 분해·정규화, RFC 6901 JSON Pointer, RFC 6902 JSON Patch(json-patch-tests), RFC 7239 Forwarded, RFC 8288 Link, 버전 범위 번역(cargo/pip/maven; npm은 27차 semverreq 완료), CPE(cpe:2.3) 파싱·바인딩. glob(ignorespec PR #56)·보안 스위트는 소유됨.
+남은 미소유/인접 시드: dCBOR/CDE(RFC 8949 §4.2.2 preferred serialization 심화)·COSE(RFC 9052)·CBOR 시퀀스(RFC 8742, `decode_prefix` 기 지원), base64/32/16(RFC 4648 §10 벡터), RFC 9651(SF 개정 — Date·Display String), RFC 3986 URI 참조 분해·정규화, RFC 6901 JSON Pointer, RFC 6902 JSON Patch(json-patch-tests), RFC 7239 Forwarded, RFC 8288 Link, 버전 범위 번역(cargo/pip/maven; npm은 27차 semverreq 완료), CPE(cpe:2.3) 파싱·바인딩. glob(ignorespec PR #56)·보안 스위트는 소유됨.
 
 ## 개발 설정 레이어 (24차~)
 
