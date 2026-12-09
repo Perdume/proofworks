@@ -66,9 +66,9 @@ def render(subdir, name, path):
         "namespace Covarr.Catalog",
         "",
     ]
-    if len(rows) > 200 or max(len(r) for r in rows) > 100:
+    if len(rows) > 200 or max(len(r) for r in rows) > 90 or len(rows) * max(len(r) for r in rows) > 5000:
         # a long list literal nests one `List.cons` per row (and per entry
-        # of a long row)
+        # of a long row); CA(109;2,93,7) already needs it
         out += ["set_option maxRecDepth 100000 in"]
     # The proofs only need the kernel to unfold the rows. A very large list is
     # also too much for the code generator (it times out compiling the

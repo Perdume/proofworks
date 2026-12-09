@@ -85,8 +85,12 @@ Each dialect is one module, `src/dialect/<name>.rs`, plus one row of the
 table in `src/dialect/mod.rs`. minimatch and picomatch are ported from their
 JavaScript sources; the regular expressions they build run on `jsre`, a
 JavaScript-compatible regex engine (V8 semantics, `u`/`i` flags, Unicode 17
-tables, matching on UTF-16 like JavaScript does). minimatch 11 has no
-RegExp and is ported with its matcher. bash and gitignore reuse
+tables, matching on UTF-16 like JavaScript does). It is also what
+[textmeasure](../textmeasure) runs twitter-text's URL and emoji expressions
+on: an alternation of four or more branches dispatches on the next unit
+(branches that cannot start with it are skipped; order and captures are
+unchanged), which makes twitter-text's 1,800-way TLD list cheap. minimatch 11
+has no RegExp and is ported with its matcher. bash and gitignore reuse
 [`ignorespec`](../ignorespec), EditorConfig reuses [`ecfg`](../ecfg),
 CODEOWNERS reuses [`codeowners`](../codeowners) (a port of
 hmarr/codeowners) behind GitHub's own syntax check. The GitHub Actions

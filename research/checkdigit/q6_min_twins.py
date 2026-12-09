@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""q=6, L=4: all single errors and adjacent transpositions detected; minimise the number of undetected
+"""usage: q6_min_twins.py q L [START_BOUND]   (writes the best code to q<q>_L<L>_T_minW.txt after each improvement)
+q=6, L=4: all single errors and adjacent transpositions detected; minimise the number of undetected
 twin errors (ordered (codeword, error) pairs = 2 per unordered pair of twin-related codewords).
 Iterative SAT with a totalizer bound on the number of violated twin pairs (pysat, CaDiCaL)."""
 import itertools, sys, time
@@ -49,11 +50,11 @@ while True:
         used = sum(1 for (u, v) in sorted(twin) if u in m and v in m)
         print(f"SAT: {used} undetected twin pairs = {2*used} ordered twin errors ({time.time()-t0:.1f}s)", flush=True)
         best = (used, [w for w in words if idx[w] in m])
+        with open(f'q{q}_L{L}_T_minW.txt', 'w') as f:
+            for w in best[1]:
+                f.write(' '.join(map(str, w)) + '\n')
         if used == 0:
             break
         k = used - 1
 if best:
-    with open(f'q{q}_L{L}_T_minW.txt', 'w') as f:
-        for w in best[1]:
-            f.write(' '.join(map(str, w)) + '\n')
-    print(f"best: {best[0]} pairs, code written")
+    print(f"best: {best[0]} pairs, code in q{q}_L{L}_T_minW.txt")

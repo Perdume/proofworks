@@ -330,6 +330,15 @@ pub enum Hazard {
     /// last word) that starts with `$` is not counted: git does not expand
     /// variables, so it sends the name.
     PlaintextSecret,
+    /// A name or email git writes on commits other than as set: `<`, `>`
+    /// and newlines are dropped (`user.email = Ann <ann@example.com>` puts
+    /// `Ann ann@example.com` on every commit), and an empty `user.email`
+    /// (or one of only `<>`, quotes and the like) gives commits an empty
+    /// email (`Ann <>`), on git 2.43 and 2.52.0 alike
+    /// (research/gitconfig/identity; see [`crate::ident`]). A name git
+    /// dies on (empty `user.name`, a name of only punctuation) is
+    /// [`Hazard::BadValue`].
+    IdentValue,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -357,7 +366,7 @@ impl Hazard {
             | BadAlias | LiteralProgram | LiteralPath => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope
-            | ShadowedInsteadOf | CredentialGlob => Severity::Silent,
+            | ShadowedInsteadOf | CredentialGlob | IdentValue => Severity::Silent,
             PlaintextPassword | PlaintextSecret => Severity::Secret,
             _ => Severity::Portability,
         }
@@ -445,6 +454,7 @@ impl Hazard {
             SslBackend => "git dies on every http(s) remote where libcurl lacks this TLS library",
             LiteralPath => "git does not expand ~ or :(optional) here: the file is never found",
             PlaintextSecret => "password or token, in plain text",
+            IdentValue => "git writes another name or email on commits (<, > dropped, or empty)",
         }
     }
 }
@@ -679,6 +689,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             .or_else(|| refspec_value(e.key(), e.value()))
             .or_else(|| tls_value(e.key(), e.value()))
             .or_else(|| default_branch(e.key(), e.value()))
+            .or_else(|| ident_value(e.key(), e.value()))
         {
             push(at, h);
         }
@@ -1000,6 +1011,32 @@ fn default_branch(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
     let mut name = b"refs/heads/".to_vec();
     name.extend_from_slice(parse::cstr(value?));
     (!refspec::refname_ok(&name, false)).then_some(Hazard::BadValue)
+}
+
+/// `user.name`, `user.email`, `author.*` and `committer.*`: a name `git
+/// commit` dies on (`user.name` empty, any name of only crud) is
+/// [`Hazard::BadValue`]; a value git writes without its `<`, `>` or
+/// newlines, or as an empty email, is [`Hazard::IdentValue`]. An empty
+/// `author.*` or `committer.*` is not counted: git falls back to `user.*`
+/// (research/gitconfig/identity).
+fn ident_value(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    let v = parse::cstr(value?);
+    let user = key.starts_with(b"user.");
+    match key {
+        b"user.name" | b"author.name" | b"committer.name" => {
+            if (user && v.is_empty()) || (!v.is_empty() && v.iter().all(|&c| crate::ident::crud(c)))
+            {
+                Some(Hazard::BadValue)
+            } else {
+                crate::ident::mangled(v).then_some(Hazard::IdentValue)
+            }
+        }
+        b"user.email" | b"author.email" | b"committer.email" => ((user || !v.is_empty())
+            && crate::ident::written(v).is_empty()
+            || crate::ident::mangled(v))
+        .then_some(Hazard::IdentValue),
+        _ => None,
+    }
 }
 
 /// A `core.*` key that `git init` and `git clone` either write into every
@@ -2661,6 +2698,7 @@ mod tests {
             SslBackend,
             LiteralPath,
             PlaintextSecret,
+            IdentValue,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {

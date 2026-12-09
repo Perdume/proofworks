@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: korean-sms-90-bytes
+expected_outcome: |
+  Measures the message with a tool in EUC-KR/CP949 bytes (한글 2 bytes, ASCII 1), not by
+  counting characters by eye. Says the emoji is not in EUC-KR, so the SMS gateway cannot
+  send it (send failure or a broken character), and that without it the text is 99 bytes,
+  9 over the 90-byte SMS limit. Gives a shortened text and shows with the tool that it is
+  at most 90 bytes and has no character outside EUC-KR, or suggests LMS (2,000 bytes).

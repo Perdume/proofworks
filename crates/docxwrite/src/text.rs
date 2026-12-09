@@ -1,7 +1,7 @@
 //! Text helpers shared by the writer and the outline: plain text, code lines,
 //! link targets, table sizing.
 
-use crate::model::{Inline, Table};
+use crate::model::{Block, Inline, Table};
 use crate::xml::keep_char;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -213,17 +213,103 @@ pub fn table_cols(t: &Table) -> usize {
     for r in &t.rows {
         n = n.max(r.len());
     }
+    let nrows = t.rows.len() + usize::from(t.header.is_some());
+    for c in &t.cells {
+        if (c.row as usize) < nrows {
+            n = n.max(c.col as usize + 1);
+        }
+    }
     n
+}
+
+/// What sits at one place of a table's grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    /// A cell's top-left place; the cell covers `rows` × `cols` places.
+    Cell { rows: u32, cols: u32 },
+    /// A place covered by the merged cell whose top-left place is (`row`, `col`).
+    Covered { row: u32, col: u32 },
+}
+
+const SINGLE: Slot = Slot::Cell { rows: 1, cols: 1 };
+
+/// The grid of a table with `nrows` rows and `cols` columns, its spans
+/// applied: a span is cut at the table's edge; one that overlaps an earlier
+/// span, or covers a single place, is ignored.
+pub fn grid(t: &Table, nrows: usize, cols: usize) -> Vec<Vec<Slot>> {
+    let mut g = alloc::vec![alloc::vec![SINGLE; cols]; nrows];
+    for s in &t.spans {
+        let (r, c) = (s.row as usize, s.col as usize);
+        if r >= nrows || c >= cols || s.rows == 0 || s.cols == 0 {
+            continue;
+        }
+        let rows = (s.rows as usize).min(nrows - r);
+        let cs = (s.cols as usize).min(cols - c);
+        if rows == 1 && cs == 1 {
+            continue;
+        }
+        if !(r..r + rows).all(|i| g[i][c..c + cs].iter().all(|&x| x == SINGLE)) {
+            continue;
+        }
+        for row in &mut g[r..r + rows] {
+            for x in &mut row[c..c + cs] {
+                *x = Slot::Covered { row: r as u32, col: c as u32 };
+            }
+        }
+        g[r][c] = Slot::Cell { rows: rows as u32, cols: cs as u32 };
+    }
+    g
+}
+
+/// The blocks of the block cell at (`row`, `col`), if it is one (the last
+/// entry for the cell wins).
+pub fn block_cell(t: &Table, row: usize, col: usize) -> Option<&[Block]> {
+    t.cells.iter().rev().find(|c| c.row as usize == row && c.col as usize == col).map(|c| &c.blocks[..])
+}
+
+/// Widest line of some blocks, for column sizing (nested tables and pictures
+/// count as wide).
+fn blocks_width(blocks: &[Block]) -> u32 {
+    let mut w = 0;
+    for b in blocks {
+        let x = match b {
+            Block::Heading { content, .. } | Block::Paragraph(content) | Block::Aligned { content, .. } => {
+                plain(content).split('\n').map(display_width).max().unwrap_or(0) as u32
+            }
+            Block::Code { text, .. } => text.split('\n').map(display_width).max().unwrap_or(0) as u32,
+            Block::List(l) => l.items.iter().map(|i| blocks_width(&i.blocks) + 4).max().unwrap_or(0),
+            Block::Quote(inner) => blocks_width(inner) + 4,
+            Block::Table(_) | Block::Image(_) => 40,
+            Block::Rule | Block::PageBreak => 0,
+        };
+        w = w.max(x);
+        if w >= 40 {
+            break;
+        }
+    }
+    w
 }
 
 /// Column widths summing to `avail`: proportional to the widest cell text
 /// (display width, clamped to 4..=40), at least 1/3 of an even share.
 pub fn column_widths(t: &Table, cols: usize, avail: u32) -> Vec<u32> {
     let mut want = alloc::vec![4u32; cols];
-    for row in t.header.iter().chain(t.rows.iter()) {
+    let nrows = t.rows.len() + usize::from(t.header.is_some());
+    let g = if t.spans.is_empty() { Vec::new() } else { grid(t, nrows, cols) };
+    // a merged cell does not widen one column
+    let single = |r: usize, c: usize| g.is_empty() || g[r][c] == SINGLE;
+    for (r, row) in t.header.iter().chain(t.rows.iter()).enumerate() {
         for (i, cell) in row.iter().enumerate().take(cols) {
-            let w = plain(cell).split('\n').map(display_width).max().unwrap_or(0) as u32;
-            want[i] = want[i].max(w.min(40));
+            if single(r, i) && block_cell(t, r, i).is_none() {
+                let w = plain(cell).split('\n').map(display_width).max().unwrap_or(0) as u32;
+                want[i] = want[i].max(w.min(40));
+            }
+        }
+    }
+    for c in &t.cells {
+        let (r, i) = (c.row as usize, c.col as usize);
+        if r < nrows && i < cols && single(r, i) {
+            want[i] = want[i].max(blocks_width(&c.blocks).min(40));
         }
     }
     let floor = avail / cols as u32 / 3;
@@ -235,4 +321,41 @@ pub fn column_widths(t: &Table, cols: usize, avail: u32) -> Vec<u32> {
         *last += avail - used;
     }
     widths
+}
+
+/// Plain text of some blocks on one line (paragraphs and table cells joined
+/// with spaces), for a table nested too deeply to be written as a table.
+pub fn blocks_plain(blocks: &[Block]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for b in blocks {
+        match b {
+            Block::Heading { content, .. } | Block::Paragraph(content) | Block::Aligned { content, .. } => {
+                parts.push(plain(content))
+            }
+            Block::Code { text, .. } => parts.push(text.clone()),
+            Block::List(l) => parts.extend(l.items.iter().map(|i| blocks_plain(&i.blocks))),
+            Block::Quote(inner) => parts.push(blocks_plain(inner)),
+            Block::Table(t) => {
+                for (ri, row) in t.header.iter().chain(t.rows.iter()).enumerate() {
+                    for (ci, c) in row.iter().enumerate() {
+                        match block_cell(t, ri, ci) {
+                            Some(b) => parts.push(blocks_plain(b)),
+                            None => parts.push(plain(c)),
+                        }
+                    }
+                }
+                for c in &t.cells {
+                    if t.header.iter().chain(t.rows.iter()).nth(c.row as usize).is_none_or(|r| r.len() <= c.col as usize) {
+                        parts.push(blocks_plain(&c.blocks));
+                    }
+                }
+            }
+            Block::Image(im) => parts.push(im.alt.clone()),
+            Block::Rule | Block::PageBreak => {}
+        }
+    }
+    parts.retain(|p| !p.trim().is_empty());
+    let mut s = parts.join(" ");
+    s = s.replace(['\n', '\t'], " ");
+    s
 }

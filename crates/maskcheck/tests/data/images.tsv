@@ -1,0 +1,16 @@
+# file	x	y	w	h	want	block
+opaque-q50.pgm	12	12	204	38	opaque	0
+opaque-q60.pgm	12	12	204	38	opaque	0
+opaque-q75.pgm	12	12	204	38	opaque	0
+opaque-q85.pgm	12	12	204	38	opaque	0
+opaque-q95.pgm	12	12	204	38	opaque	0
+semi-80.pgm	12	12	204	38	semi	0
+semi-90.pgm	12	12	204	38	semi	0
+semi-95.pgm	12	12	204	38	semi	0
+semi-98.pgm	12	12	204	38	semi	0
+mosaic-8.pgm	12	12	204	38	mosaic	8
+mosaic-12.pgm	12	12	204	38	mosaic	12
+mosaic-16.pgm	12	12	204	38	mosaic	16
+blur-3.pgm	12	12	204	38	blur	0
+blur-6.pgm	12	12	204	38	blur	0
+none.pgm	12	12	204	38	none	0

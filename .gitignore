@@ -44,5 +44,7 @@ node_modules/
 /research/yamlguard/oracles/src/
 /research/yamlguard/oracles/ref/
 /research/yamlguard/upstream/
+# yamlguard reader oracles (research/yamlguard/readers/install.sh)
+/research/yamlguard/readers/bin/
 # globdiff GitHub model binary (research/globdiff/github/model)
 /research/globdiff/github/model/ghamodel
