@@ -38,6 +38,7 @@
 | [OP-17](OP-17-protobuf-canonical.md) | protobuf 단일 해석 검증기 `protocanon`: 정규 인코딩 전단사 + 파서 차분 결함 헌팅 | 새 protocanon | 같은 메시지의 여러 바이트열(Cosmos ADR-027·076이 따로 다룸), 스키마 기반 무의존 정규성 검사기 부재 | 스레드 요청 |
 | [OP-18](OP-18-db-date-conversions.md) | DB 날짜·시각 변환(PostgreSQL·SQLite·DuckDB·MariaDB)의 문서 범위 전체 검증 + 최대 범위 + UB | fastdate | 범위가 수십억 일 이하라 전수 가능, 범위 끝은 시험 몇 점뿐 | 스레드 요청 |
 | [OP-19](OP-19-check-digit-codes.md) | 검사 숫자 1개로 자리바꿈·쌍둥이 오류를 다 잡는 4자리 10진 코드(Verhoeff 1969 미해결) + 검출 프로필 도구 | 새 checkdigit | 6글자판은 불가능을 DRAT로 증명했고 10진판은 큐브 10개로 진행 중 | 스레드 요청 (10진 판정은 브리프 작성 스레드에서 진행) |
+| [OP-20](OP-20-crc64-hd-profiles.md) | 널리 쓰는 CRC-64(xz/Go ECMA, Redis Jones, NVMe)의 HD 표 빈칸(Koopman 64비트 표 "UNDER CONSTRUCTION") 채우기 | checksum | 상한은 증인 하나로 수 밀리초 확인, 하한은 중간에서 만나기 전수 | 스레드 요청 |
 
 ## 검토했지만 올리지 않은 것
 
