@@ -146,8 +146,12 @@ $ xlsxread 주문.xlsx --sheet 주문내역      # tab-separated, each cell as E
 $ xlsxread 주문.xlsx --json                # every sheet: type, value, shown text, formula
 ```
 
-A directory of unzipped parts works in place of the file. The tool has its own unzip
-(stored and deflate, CRC-checked; encrypted entries refused).
+A directory of unzipped parts works in place of the file, and `-` (or no file) reads the
+workbook from standard input. The tool has its own unzip (stored and deflate, CRC-checked;
+encrypted entries refused). Exit status: 0 read, 1 not a workbook xlsxread can read (not a
+ZIP, damaged XML, a missing part, a size limit), 2 a usage or I/O error. `--help`,
+`--version` and the rest follow the workspace's [command-line rules](../../CLI.md); the
+`--json` report keeps its own shape (one object for the workbook).
 
 ## License
 

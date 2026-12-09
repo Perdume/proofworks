@@ -8,8 +8,12 @@
 //! xlsxread DIR --json                the same from a folder of unzipped parts
 //! ```
 //! In tab-separated output a tab, line break or backslash inside a cell is written `\t`,
-//! `\n`, `\r`, `\\`.
+//! `\n`, `\r`, `\\`. Exit status 0 when the workbook was read, 1 when it is not a workbook
+//! xlsxread can read (not a ZIP, damaged XML, a missing part, a size limit), 2 for a usage
+//! or I/O error (CLI.md).
 
+#[path = "../cli_std.rs"]
+mod cli;
 mod unzip;
 
 use std::collections::BTreeMap;
@@ -18,49 +22,56 @@ use std::path::Path;
 use std::process::ExitCode;
 use xlsxread::{Cell, SheetState, Table, Value, Workbook};
 
-const USAGE: &str = "usage: xlsxread FILE.xlsx|DIR [--sheet N|NAME] [--sheets] [--json]
+const USAGE: &str = "usage: xlsxread [FILE.xlsx|DIR|-] [--sheet N|NAME] [--sheets] [--json]
   prints the first sheet as tab-separated text, each cell as Excel shows it
+  (a tab, line break or backslash in a cell as \\t, \\n, \\r, \\\\)
+  FILE.xlsx       the workbook (.xlsx, .xlsm); DIR a folder of its unzipped parts;
+                  - or nothing: the workbook's bytes from standard input
   --sheet N|NAME  the sheet at position N (from 1) or with this name
   --sheets        list the sheets (position, name, visible/hidden/veryHidden)
-  --json          every sheet as JSON: each cell's type, value, shown text and formula";
+  --json          every sheet as JSON: each cell's type, value, shown text and formula
+  -h, --help      this help;  -V, --version  the version
+exit status: 0 read, 1 not a workbook xlsxread can read (not a ZIP, damaged XML,
+  missing part, size limit), 2 usage or I/O error
+";
 
-fn load(path: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+/// What went wrong: the workbook (exit 1) or the command or the file system (exit 2).
+enum Fail {
+    Input(String),
+    Usage(String),
+    Io(String),
+}
+
+fn load(path: &Path) -> Result<BTreeMap<String, Vec<u8>>, Fail> {
     if path.is_dir() {
         let mut out = BTreeMap::new();
         let mut stack = vec![path.to_path_buf()];
         while let Some(d) = stack.pop() {
-            for e in std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))? {
-                let e = e.map_err(|e| e.to_string())?;
+            for e in std::fs::read_dir(&d).map_err(|e| Fail::Io(format!("{}: {e}", d.display())))? {
+                let e = e.map_err(|e| Fail::Io(e.to_string()))?;
                 let p = e.path();
                 if p.is_dir() {
                     stack.push(p);
                 } else {
-                    let rel = p.strip_prefix(path).map_err(|e| e.to_string())?;
+                    let rel = p.strip_prefix(path).map_err(|e| Fail::Io(e.to_string()))?;
                     let name = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
-                    out.insert(name, std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?);
+                    out.insert(name, std::fs::read(&p).map_err(|e| Fail::Io(format!("{}: {e}", p.display())))?);
                 }
             }
         }
         return Ok(out);
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    unzip::unzip(&bytes)
+    let bytes = if path.as_os_str() == "-" {
+        cli::read_stdin(USAGE)
+    } else {
+        std::fs::read(path).map_err(|e| Fail::Io(format!("{}: {e}", path.display())))?
+    };
+    let shown = if path.as_os_str() == "-" { String::from("standard input") } else { path.display().to_string() };
+    unzip::unzip(&bytes).map_err(|e| Fail::Input(format!("{shown}: {e}")))
 }
 
 fn json_str(s: &str, out: &mut String) {
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
+    out.push_str(&cli::json_str(s));
 }
 
 fn json_num(n: f64) -> String {
@@ -145,26 +156,40 @@ fn tsv_cell(s: &str, out: &mut String) {
     }
 }
 
-fn run(args: &[String]) -> Result<String, String> {
+fn run(args: &[String]) -> Result<String, Fail> {
     let mut file = None;
     let mut sheet: Option<String> = None;
     let mut list = false;
     let mut json = false;
     let mut it = args.iter();
+    let operand = |a: &str, file: &mut Option<String>| match file {
+        Some(_) => Err(Fail::Usage(String::from("one workbook at a time"))),
+        None => {
+            *file = Some(a.to_string());
+            Ok(())
+        }
+    };
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--sheet" => sheet = Some(it.next().ok_or("--sheet needs a position or a name")?.clone()),
+            "--" => {
+                for a in it.by_ref() {
+                    operand(a, &mut file)?;
+                }
+            }
+            "--sheet" => {
+                let v = it.next().ok_or_else(|| Fail::Usage(String::from("--sheet needs a position or a name")))?;
+                sheet = Some(v.clone());
+            }
             "--sheets" => list = true,
             "--json" => json = true,
-            "-h" | "--help" => return Ok(format!("{USAGE}\n")),
-            s if s.starts_with('-') => return Err(format!("unknown option {s}\n{USAGE}")),
-            s => file = Some(s.to_string()),
+            s if s.len() > 1 && s.starts_with('-') => return Err(Fail::Usage(format!("unknown option '{s}'"))),
+            s => operand(s, &mut file)?,
         }
     }
-    let file = file.ok_or(USAGE)?;
+    let file = file.unwrap_or_else(|| String::from("-"));
     let parts = load(Path::new(&file))?;
     let get = |name: &str| parts.get(name).map(Vec::as_slice);
-    let wb = Workbook::open(&get).map_err(|e| format!("{file}: {e}"))?;
+    let wb = Workbook::open(&get).map_err(|e| Fail::Input(format!("{file}: {e}")))?;
     let mut out = String::new();
     if list {
         for s in wb.sheets() {
@@ -198,10 +223,14 @@ fn run(args: &[String]) -> Result<String, String> {
         None => 0,
         Some(s) => match s.parse::<usize>() {
             Ok(n) if n >= 1 && n <= wb.sheets().len() => n - 1,
-            _ => wb.sheets().iter().position(|x| &x.name == s).ok_or_else(|| format!("no sheet {s}"))?,
+            _ => wb
+                .sheets()
+                .iter()
+                .position(|x| &x.name == s)
+                .ok_or_else(|| Fail::Usage(format!("{file} has no sheet '{s}' (see --sheets)")))?,
         },
     };
-    let t = wb.read(idx).map_err(|e| format!("{file}: {e}"))?;
+    let t = wb.read(idx).map_err(|e| Fail::Input(format!("{file}: {e}")))?;
     for row in &t.rows {
         for (c, cell) in row.iter().enumerate() {
             if c > 0 {
@@ -215,16 +244,23 @@ fn run(args: &[String]) -> Result<String, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(s) => {
             let mut o = std::io::stdout().lock();
-            let _ = o.write_all(s.as_bytes());
+            if let Err(e) = o.write_all(s.as_bytes()).and_then(|()| o.flush()) {
+                if e.kind() != std::io::ErrorKind::BrokenPipe {
+                    cli::fatal(format_args!("cannot write: {e}"));
+                }
+            }
             ExitCode::SUCCESS
         }
-        Err(e) => {
-            eprintln!("xlsxread: {e}");
-            ExitCode::from(2)
+        Err(Fail::Usage(m)) => cli::usage_error(m),
+        Err(Fail::Io(m)) => cli::fatal(m),
+        Err(Fail::Input(m)) => {
+            eprintln!("{}: {m}", cli::NAME);
+            ExitCode::from(cli::EXIT_FAIL as u8)
         }
     }
 }
