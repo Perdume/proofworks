@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/qsguard"
 publish = false
 keywords = ["urlencoded", "querystring", "hpp", "security", "no_std"]
 categories = ["parser-implementations", "web-programming", "no-std"]

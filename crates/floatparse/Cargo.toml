@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/floatparse"
 publish = false
 keywords = ["float", "parse", "strtod", "validation", "no_std"]
 categories = ["parser-implementations", "no-std"]
