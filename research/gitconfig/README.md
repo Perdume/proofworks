@@ -48,6 +48,12 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `ignored.py` → `ignored-git-*.tsv`: misspellings lint reports as
   `UnknownKey`, each run with `nonsense` in a command that dies on the real
   key; git ignores all of them. FINDINGS.md §11.
+- `enums/`: `run.sh`. `battery.py` → `battery-*.tsv`: which of 528
+  documented string-valued keys make a command die on `nonsense` (git 2.43
+  and a 2.52.0 build); `candidates.py` and `probe.py` → `probe-git-*.tsv`:
+  every value tried at those keys and whether git rejected it; `gen.py`
+  writes `crates/gitconfig/src/lint/choices.rs`, which
+  `crates/gitconfig/tests/choices.rs` holds to the probes. FINDINGS.md §12.
 - The differential runner itself is `crates/gitconfig/examples/oracle.rs`
   (`cargo run --release -p gitconfig --example oracle -- check`, and
   `inc-check` for includes).

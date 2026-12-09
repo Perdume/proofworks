@@ -1,0 +1,529 @@
+# git version 2.43.0: key, commands that die on KEY=nonsense, commands that only warn
+add.ignoreErrors	add	
+advice.addEmbeddedRepo	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.addEmptyPathspec	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.addIgnoredFile	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.amWorkDir	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.ambiguousFetchRefspec	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.checkoutAmbiguousRemoteBranchName	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.commitBeforeMerge	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.defaultBranchName		
+advice.detachedHead	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.diverging	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.fetchRemoteHEADWarn		
+advice.fetchShowForcedUpdates	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.forceDeleteBranch		
+advice.graftFileDeprecated	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.ignoredHook	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.implicitIdentity	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.mergeConflict		
+advice.nestedTag	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.objectNameWarning	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.pushAlreadyExists	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.pushFetchFirst	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.pushNeedsForce	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.pushNonFFCurrent	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.pushNonFFMatching	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.pushNonFastForward	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.pushRefNeedsUpdate	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.pushUnqualifiedRefName	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.pushUpdateRejected	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.rebaseTodoError		
+advice.refSyntax		
+advice.resetNoRefresh	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.resolveConflict	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.rmHints	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.sequencerInUse	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.setUpstreamFailure	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.skippedCherryPicks	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.sparseIndexExpanded		
+advice.statusAheadBehindWarning	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.statusHints	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.statusUoption	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.submoduleAlternateErrorStrategyDie	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.submoduleMergeConflict		
+advice.submodulesNotUpdated	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.suggestDetachingHead	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.updateSparsePath	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.waitingForEditor	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+advice.worktreeAddOrphan	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+apply.ignoreWhitespace		apply
+apply.whitespace		apply
+attr.tree		
+author.email		
+author.name		
+bitmapPseudoMerge.x.decay		
+bitmapPseudoMerge.x.maxMerges		
+bitmapPseudoMerge.x.pattern		
+bitmapPseudoMerge.x.sampleRate		
+bitmapPseudoMerge.x.stableSize		
+bitmapPseudoMerge.x.stableThreshold		
+bitmapPseudoMerge.x.threshold		
+blame.coloring		blame
+blame.date	blame	
+blame.ignoreRevsFile	blame	
+branch.autoSetupRebase	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+branch.master.description		
+branch.master.merge		
+branch.master.mergeOptions		
+branch.master.pushRemote		
+branch.master.rebase	pull	
+branch.master.remote		
+branch.sort	branch	
+browser.x.cmd		
+browser.x.path		
+bundle.heuristic		
+bundle.mode		
+bundle.version		
+bundle.x.uri		
+checkout.defaultRemote		
+clone.defaultRemoteName		
+column.branch	branch	
+column.clean	clean	
+column.status	status,commit	
+column.tag	tag	
+column.ui	status,branch,tag,commit,clean	
+commit.cleanup	commit,pull,merge	cherry-pick,revert
+commit.template		
+commitGraph.changedPathsVersion		
+commitGraph.readChangedPaths	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+committer.email		
+committer.name		
+completion.commands		
+core.alternateRefsCommand		
+core.alternateRefsPrefixes		
+core.askPass		
+core.attributesFile		
+core.bigFileThreshold	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+core.checkRoundtripEncoding		
+core.checkStat		
+core.commentChar	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+core.commentString		
+core.commitGraph	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+core.createObject	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+core.editor		
+core.eol		
+core.excludesFile		
+core.fsmonitor		status,diff,commit,add,grep,blame,fetch,ls-files,checkout,clean,rm,mv,fsck,repack,pull,submodule,cherry-pick,revert,update-index,merge
+core.fsync		status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,submodule,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch
+core.fsyncMethod		status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,submodule,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch
+core.gitProxy		
+core.hideDotFiles		
+core.hooksPath		
+core.logAllRefUpdates	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+core.multiPackIndex	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+core.notesRef	notes	
+core.pager		
+core.repositoryFormatVersion		
+core.sharedRepository	status,commit,add,checkout,rm,mv,clone,pull,update-index,read-tree,pack-refs,switch	fetch,cherry-pick,revert
+core.splitIndex		
+core.sshCommand		
+core.unsetenvvars		
+core.untrackedCache		
+core.useReplaceRefs	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+core.warnAmbiguousRefs	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+core.whitespace		
+core.worktree		
+diff.algorithm	status,log,diff,show,commit,format-patch,reflog,pull,range-diff,merge	
+diff.colorMoved	status,log,diff,show,commit,format-patch,reflog,pull,range-diff,merge	
+diff.colorMovedWS	status,log,diff,show,commit,format-patch,reflog,pull,range-diff,merge	
+diff.dirstat		status,log,diff,show,commit,stash,format-patch,reflog,pull,cherry-pick,revert,range-diff,merge
+diff.dstPrefix		
+diff.external	diff	
+diff.guitool		
+diff.ignoreSubmodules	status,log,diff,show,commit,format-patch,reflog,checkout,pull,range-diff,merge,switch	
+diff.orderFile	status,log,diff,show,commit,format-patch,range-diff	
+diff.renames	status,log,diff,show,commit,format-patch,reflog,pull,range-diff,merge	cherry-pick,revert
+diff.srcPrefix		
+diff.submodule		status,log,diff,show,commit,reflog,pull,range-diff,merge
+diff.suppressBlankEmpty	status,log,diff,show,commit,stash,format-patch,reflog,pull,range-diff,merge	cherry-pick,revert
+diff.tool		
+diff.wordRegex		
+diff.wsErrorHighlight	status,log,diff,show,commit,stash,format-patch,reflog,pull,range-diff,merge	cherry-pick,revert
+diff.x.binary	status,log,diff,show,commit,stash,grep,blame,format-patch,cat-file,reflog,pull,range-diff,merge	cherry-pick,revert
+diff.x.cachetextconv	status,log,diff,show,commit,stash,grep,blame,format-patch,cat-file,reflog,pull,range-diff,merge	cherry-pick,revert
+diff.x.command		
+diff.x.textconv		
+diff.x.trustExitCode		
+diff.x.wordRegex		
+diff.x.xfuncname		
+feature.manyFiles	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+fetch.bundleCreationToken		
+fetch.bundleURI		fetch,pull
+fetch.fsck.skipList		
+fetch.negotiationAlgorithm	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+fetch.output	fetch,pull	
+fetch.recurseSubmodules	fetch,pull	
+fetch.writeCommitGraph	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+filter.x.clean		
+filter.x.smudge		
+format.attach		
+format.cc		
+format.coverFromDescription	format-patch	
+format.from	format-patch	
+format.headers		
+format.noprefix		
+format.notes		format-patch
+format.outputDirectory		
+format.pretty	log,show,reflog,range-diff	
+format.signature		
+format.signatureFile	format-patch	
+format.subjectPrefix		
+format.suffix		
+format.to		
+fsck.badDate	fsck	
+fsck.badDateOverflow	fsck	
+fsck.badEmail	fsck	
+fsck.badFilemode	fsck	
+fsck.badGpgsig		
+fsck.badHeaderContinuation		
+fsck.badName	fsck	
+fsck.badObjectSha1	fsck	
+fsck.badPackedRefEntry		
+fsck.badPackedRefHeader		
+fsck.badParentSha1	fsck	
+fsck.badRefContent		
+fsck.badRefFiletype		
+fsck.badRefName		
+fsck.badReferentName		
+fsck.badReftableTableName		
+fsck.badTagName	fsck	
+fsck.badTimezone	fsck	
+fsck.badTree	fsck	
+fsck.badTreeSha1	fsck	
+fsck.badType	fsck	
+fsck.duplicateEntries	fsck	
+fsck.emptyName	fsck	
+fsck.emptyPackedRefsFile		
+fsck.extraHeaderEntry	fsck	
+fsck.fullPathname	fsck	
+fsck.gitattributesBlob	fsck	
+fsck.gitattributesLarge	fsck	
+fsck.gitattributesLineLength	fsck	
+fsck.gitattributesMissing	fsck	
+fsck.gitattributesSymlink	fsck	
+fsck.gitignoreSymlink	fsck	
+fsck.gitmodulesBlob	fsck	
+fsck.gitmodulesLarge	fsck	
+fsck.gitmodulesMissing	fsck	
+fsck.gitmodulesName	fsck	
+fsck.gitmodulesParse	fsck	
+fsck.gitmodulesPath	fsck	
+fsck.gitmodulesSymlink	fsck	
+fsck.gitmodulesUpdate	fsck	
+fsck.gitmodulesUrl	fsck	
+fsck.hasDot	fsck	
+fsck.hasDotdot	fsck	
+fsck.hasDotgit	fsck	
+fsck.largePathname	fsck	
+fsck.mailmapSymlink	fsck	
+fsck.missingAuthor	fsck	
+fsck.missingCommitter	fsck	
+fsck.missingEmail	fsck	
+fsck.missingNameBeforeEmail	fsck	
+fsck.missingObject	fsck	
+fsck.missingSpaceBeforeDate	fsck	
+fsck.missingSpaceBeforeEmail	fsck	
+fsck.missingTag	fsck	
+fsck.missingTagEntry	fsck	
+fsck.missingTaggerEntry	fsck	
+fsck.missingTree	fsck	
+fsck.missingType	fsck	
+fsck.missingTypeEntry	fsck	
+fsck.multipleAuthors	fsck	
+fsck.nulInCommit	fsck	
+fsck.nulInHeader	fsck	
+fsck.nullSha1	fsck	
+fsck.packedRefEntryNotTerminated		
+fsck.packedRefUnsorted		
+fsck.refMissingNewline		
+fsck.skipList	fsck	
+fsck.symlinkRef		
+fsck.symrefTargetIsNotARef		
+fsck.trailingRefContent		
+fsck.treeNotSorted	fsck	
+fsck.unknownType	fsck	
+fsck.unterminatedHeader	fsck	
+fsck.zeroPaddedDate	fsck	
+fsck.zeroPaddedFilemode	fsck	
+fsmonitor.socketDir		
+gc.logExpiry	gc	fetch,pull
+gc.packRefs	gc	fetch,pull
+gc.pruneExpire	gc	fetch,pull
+gc.recentObjectsHook		
+gc.reflogExpire	gc	fetch,pull
+gc.reflogExpireUnreachable		
+gc.repackFilter		
+gc.repackFilterTo		
+gc.rerereResolved		
+gc.rerereUnresolved		
+gc.worktreePruneExpire	gc	fetch,pull
+gc.writeCommitGraph	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+gc.x.reflogExpire		
+gc.x.reflogExpireUnreachable		
+gpg.format		
+gpg.minTrustLevel		
+gpg.program		
+gpg.ssh.allowedSignersFile		
+gpg.ssh.defaultKeyCommand		
+gpg.ssh.revocationFile		
+gpg.x.program		
+grep.patternType	log,show,grep,format-patch,reflog,range-diff	
+help.browser		
+help.format		
+help.htmlPath		
+i18n.commitEncoding		
+i18n.logOutputEncoding		
+imap.authMethod		
+imap.folder		
+imap.host		
+imap.pass		
+imap.port		
+imap.preformattedHTML		
+imap.sslverify		
+imap.tunnel		
+imap.user		
+include.path		
+includeIf.x.path		
+index.skipHash	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+index.sparse	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+init.defaultBranch		
+init.defaultObjectFormat		
+init.defaultRefFormat		
+init.templateDir		clone
+interactive.diffFilter		
+log.date	log,show,reflog,range-diff	
+log.decorate		
+log.diffMerges	log,show,format-patch,reflog,range-diff	
+log.excludeDecoration		
+log.graphColors		
+log.initialDecorationSet		
+lsrefs.unborn		
+mailmap.blob		
+mailmap.file		
+maintenance.strategy		
+maintenance.x.enabled		
+maintenance.x.schedule		
+man.viewer		
+man.x.cmd		
+man.x.path		
+merge.conflictStyle	checkout,switch	apply,cherry-pick,revert
+merge.directoryRenames		
+merge.ff		
+merge.guitool		
+merge.log	pull,merge	
+merge.renames		cherry-pick,revert
+merge.stat	pull,merge	
+merge.suppressDest		
+merge.tool		
+merge.x.driver		
+merge.x.name		
+merge.x.recursive		
+notes.displayRef		log,show,reflog,range-diff
+notes.mergeStrategy		
+notes.rewriteMode		
+notes.rewriteRef		
+notes.x.mergeStrategy		
+pack.allowPackReuse	repack	
+pack.island		
+pack.islandCore		
+pack.preferBitmapTips		
+pack.readReverseIndex	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+pack.useBitmapBoundaryTraversal	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+pack.usePathWalk		
+pack.useSparse	status,log,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,merge,switch	cherry-pick,revert,rebase
+promisor.acceptFromServer		
+promisor.checkFields		
+promisor.sendFields		
+protocol.allow	fetch,push,ls-remote,clone,pull	
+protocol.version	fetch,push,ls-remote,clone,pull	
+protocol.x.allow		
+pull.ff		
+pull.octopus		
+pull.rebase	pull	
+pull.twohead	cherry-pick	
+push.default	status,log,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,clone,pull,submodule,update-index,read-tree,pack-refs,for-each-ref,range-diff,var,merge,switch	apply,cherry-pick,revert,rebase
+push.gpgSign	push	
+push.pushOption		
+push.recurseSubmodules	push	
+rebase.backend		
+rebase.instructionFormat		
+rebase.missingCommitsCheck		
+rebase.rebaseMerges		rebase
+receive.advertiseAtomic		
+receive.advertisePushOptions		
+receive.autogc		
+receive.certNonceSeed		
+receive.certNonceSlop		
+receive.denyCurrentBranch		
+receive.denyDeleteCurrent		
+receive.denyDeletes		
+receive.denyNonFastForwards		
+receive.fsck.badDate		
+receive.fsck.badDateOverflow		
+receive.fsck.badEmail		
+receive.fsck.badFilemode		
+receive.fsck.badGpgsig		
+receive.fsck.badHeaderContinuation		
+receive.fsck.badName		
+receive.fsck.badObjectSha1		
+receive.fsck.badPackedRefEntry		
+receive.fsck.badPackedRefHeader		
+receive.fsck.badParentSha1		
+receive.fsck.badRefContent		
+receive.fsck.badRefFiletype		
+receive.fsck.badRefName		
+receive.fsck.badReferentName		
+receive.fsck.badReftableTableName		
+receive.fsck.badTagName		
+receive.fsck.badTimezone		
+receive.fsck.badTree		
+receive.fsck.badTreeSha1		
+receive.fsck.badType		
+receive.fsck.duplicateEntries		
+receive.fsck.emptyName		
+receive.fsck.emptyPackedRefsFile		
+receive.fsck.extraHeaderEntry		
+receive.fsck.fullPathname		
+receive.fsck.gitattributesBlob		
+receive.fsck.gitattributesLarge		
+receive.fsck.gitattributesLineLength		
+receive.fsck.gitattributesMissing		
+receive.fsck.gitattributesSymlink		
+receive.fsck.gitignoreSymlink		
+receive.fsck.gitmodulesBlob		
+receive.fsck.gitmodulesLarge		
+receive.fsck.gitmodulesMissing		
+receive.fsck.gitmodulesName		
+receive.fsck.gitmodulesParse		
+receive.fsck.gitmodulesPath		
+receive.fsck.gitmodulesSymlink		
+receive.fsck.gitmodulesUpdate		
+receive.fsck.gitmodulesUrl		
+receive.fsck.hasDot		
+receive.fsck.hasDotdot		
+receive.fsck.hasDotgit		
+receive.fsck.largePathname		
+receive.fsck.mailmapSymlink		
+receive.fsck.missingAuthor		
+receive.fsck.missingCommitter		
+receive.fsck.missingEmail		
+receive.fsck.missingNameBeforeEmail		
+receive.fsck.missingObject		
+receive.fsck.missingSpaceBeforeDate		
+receive.fsck.missingSpaceBeforeEmail		
+receive.fsck.missingTag		
+receive.fsck.missingTagEntry		
+receive.fsck.missingTaggerEntry		
+receive.fsck.missingTree		
+receive.fsck.missingType		
+receive.fsck.missingTypeEntry		
+receive.fsck.multipleAuthors		
+receive.fsck.nulInCommit		
+receive.fsck.nulInHeader		
+receive.fsck.nullSha1		
+receive.fsck.packedRefEntryNotTerminated		
+receive.fsck.packedRefUnsorted		
+receive.fsck.refMissingNewline		
+receive.fsck.skipList		
+receive.fsck.symlinkRef		
+receive.fsck.symrefTargetIsNotARef		
+receive.fsck.trailingRefContent		
+receive.fsck.treeNotSorted		
+receive.fsck.unknownType		
+receive.fsck.unterminatedHeader		
+receive.fsck.zeroPaddedDate		
+receive.fsck.zeroPaddedFilemode		
+receive.fsckObjects		
+receive.hideRefs		
+receive.keepAlive		
+receive.maxInputSize		
+receive.procReceiveRefs		
+receive.shallowUpdate		
+receive.unpackLimit		
+receive.updateServerInfo		
+remote.origin.fetch	fetch,clone	
+remote.origin.followRemoteHEAD		
+remote.origin.mirror	status,commit,fetch,push,ls-remote,checkout,clone,pull,switch	
+remote.origin.partialclonefilter		
+remote.origin.promisor	status,log,diff,show,commit,add,blame,format-patch,fetch,checkout,fsck,repack,archive,pull,range-diff	cherry-pick,revert
+remote.origin.proxy		
+remote.origin.proxyAuthMethod		
+remote.origin.prune	status,commit,fetch,push,ls-remote,checkout,clone,pull,switch	
+remote.origin.pruneTags	status,commit,fetch,push,ls-remote,checkout,clone,pull,switch	
+remote.origin.push		
+remote.origin.pushurl	push	
+remote.origin.receivepack	push	
+remote.origin.serverOption		
+remote.origin.skipDefaultUpdate	status,commit,fetch,push,ls-remote,checkout,clone,pull,switch	
+remote.origin.skipFetchAll	status,commit,fetch,push,ls-remote,checkout,clone,pull,switch	
+remote.origin.tagOpt		
+remote.origin.uploadpack	fetch,ls-remote,pull	
+remote.origin.url	push	
+remote.origin.vcs	fetch,push,ls-remote,clone,pull	
+remote.pushDefault		
+repack.cruftDepth		
+repack.cruftThreads		
+repack.cruftWindow		
+repack.cruftWindowMemory		
+repack.updateServerInfo	repack	
+repack.writeBitmaps	repack	
+safe.bareRepository		
+safe.directory		
+sequence.editor		
+showBranch.default		
+splitIndex.sharedIndexExpire		
+ssh.variant		
+status.renames	status,commit	
+status.showUntrackedFiles	status,commit	
+submodule.active		
+submodule.alternateErrorStrategy		
+submodule.alternateLocation		
+submodule.fetchJobs	fetch,pull	
+submodule.propagateBranches	branch	
+submodule.x.active		
+submodule.x.branch		
+submodule.x.fetchRecurseSubmodules		
+submodule.x.ignore		
+submodule.x.update		
+submodule.x.url		
+tag.sort	tag	
+trace2.configParams		
+trace2.destinationDebug		
+trace2.envVars		
+trace2.eventBrief		
+trace2.eventNesting		
+trace2.eventTarget		
+trace2.maxFiles		
+trace2.normalBrief		
+trace2.normalTarget		
+trace2.perfBrief		
+trace2.perfTarget		
+trailer.ifexists		
+trailer.ifmissing		
+trailer.separators		
+trailer.where		
+trailer.x.cmd		
+trailer.x.command		
+trailer.x.ifexists		
+trailer.x.ifmissing		
+trailer.x.key		
+trailer.x.where		
+transfer.credentialsInUrl	fetch,push,ls-remote,clone,pull	
+transfer.hideRefs		
+uploadpack.allowAnySHA1InWant		
+uploadpack.allowFilter		
+uploadpack.allowReachableSHA1InWant		
+uploadpack.allowRefInWant		
+uploadpack.allowTipSHA1InWant		
+uploadpack.hideRefs		
+uploadpack.keepAlive		
+uploadpack.packObjectsHook		
+uploadpackfilter.allow		
+uploadpackfilter.tree.maxDepth		
+uploadpackfilter.x.allow		
+user.email		
+user.name		
+user.signingKey		
+versionsort.suffix		
+web.browser		

@@ -134,6 +134,12 @@ command), a number git parses and then refuses (`OutOfRange`:
 (`MergeAbort`: `merge.verbosity = 6`, `merge.renameLimit = -2`), all
 measured on git 2.43 and on a git 2.52.0 build (FINDINGS.md §10).
 
+`lint` also knows the keys whose value is one of a list of words, as
+measured on git 2.43 and 2.52.0 (FINDINGS.md §12): `push.default = currnet`
+or `advice.detachedHead = flase` stops every git command, and `lint`
+reports it as `BadValue` with the word it most likely means
+(`lint::suggest_value`; the CLI prints "did you mean 'current'?").
+
 `lint` reports settings git ignores without a word (FINDINGS.md §11): a key
 git does not know that is one or two edits from one it does (`UnknownKey`;
 `lint::suggest(b"user.mail")` is `Some("user.email")`; measured: git

@@ -556,3 +556,61 @@ none of the latter included anything in a repository with a work tree
 **Missing include files.** git skips an `include.path` whose file does not
 exist, by design (an optional `~/.gitconfig.local`). `gitconfig doctor
 --all` lists those it met, from `include::Loaded::missing`.
+
+## 12. Words: `push.default = currnet` stops every command
+
+Section 10 covered the keys git reads as booleans and numbers. Many other
+keys take one of a few words, and git checks those too, often for every
+command: `push.default` is read by git's default configuration callback, so
+
+```sh
+git config push.default currnet
+git status   # fatal: malformed value for push.default: currnet
+git log      # the same, and so is nearly every other command
+```
+
+`research/gitconfig/enums` measures which keys behave like this and what
+they accept. `battery.py` sets each of 528 documented keys that are neither
+booleans nor numbers (section 10) nor colors to `nonsense` in 50 everyday
+commands: on git 2.43, 186 make some command die, 212 on a 2.52.0 build.
+Besides word-valued keys, that finds booleans section 10's extraction did
+not see because git reads them through tables: every `advice.*` key (39
+of them on 2.43, 47 on 2.52.0)
+(`advice.detachedHead = flase` stops every command), `core.commitGraph`,
+`index.sparse`, `remote.<name>.prune`. `probe.py` then tries, at each such
+key, the words of its documentation, git's boolean words, numbers, the
+shapes open-ended values take (`format:%h`, `-refname`, `2.weeks.ago`, a
+single character), made-up words, upper-case and capitalized forms, lists
+joined by `,` and by a blank, and the string literals within 40 lines of
+every accepted word in the 2.52.0 sources, until no new word is accepted.
+That last step finds values the documentation lists elsewhere:
+`diff.colorMoved = zebra` and `dimmed_zebra`, every `log.diffMerges` mode.
+
+`gen.py` keeps the 183 keys whose values form a list of words, skipping 31
+that take paths, commands, URLs, refs, dates, sort keys or numbers (the
+skip list and the reason for each are printed). `lint` reports any other value
+at those keys as `BadValue` and agrees with git on every probe of every
+kept key on both releases (`tests/choices.rs`); `lint::suggest_value`
+offers the closest word (`currnet` → `current`, `zdiff` → `zdiff3`,
+`flase` → `false`), and the CLI prints it. Case matters for some keys and
+not others, as measured: `push.default = Simple` stops git,
+`diff.algorithm = Histogram` does not.
+
+The two releases disagree on a few keys, and lint reports what either one
+dies on (the policy of section 10). Two of them are worth knowing before an
+upgrade or a downgrade:
+
+```sh
+git config status.showUntrackedFiles true
+git status   # git 2.43: error: Invalid untracked files mode 'true'
+             # git 2.52.0 reads it as "normal"
+git config pack.allowPackReuse 1
+git push     # git 2.52.0: fatal: invalid pack.allowPackReuse value: '1'
+git gc       # the same, from git repack; git 2.43 reads 1 as true
+```
+
+`pack.allowPackReuse` was a boolean, and git reads `1` and `0` as booleans
+everywhere else; since it also takes `single` and `multi`, git parses it
+with the function that knows only the words (`git_parse_maybe_bool_text`),
+so a config that worked on 2.43 stops `push`, `gc` and `repack` on 2.52.0.
+It is the only key of the 183 that takes git's boolean words but not `1`.

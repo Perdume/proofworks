@@ -47,6 +47,9 @@
 #               byte for byte on hazard-free files, and on all files touch
 #               exactly the named section (git's scanner is measured too)
 #             - 300,000 mutated/random inputs without a panic, linear time
+#             - choice values: lint's BadValue matches git 2.43 and 2.52.0
+#               on every probe of the keys whose values are a list of
+#               words (research/gitconfig/enums)
 #             - includeIf conditions: lint's UnknownCondition and
 #               GitdirPattern on 545 conditions whose effect git 2.43 and
 #               2.52.0 recorded (research/gitconfig/includeif): nothing
@@ -100,7 +103,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 

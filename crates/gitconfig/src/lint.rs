@@ -417,7 +417,9 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, Hazard::IgnoredUrlSection);
             }
         }
-        if let Some(h) = typed_value(e.key(), e.value()) {
+        if let Some(h) =
+            typed_value(e.key(), e.value()).or_else(|| choice_value(e.key(), e.value()))
+        {
             push(at, h);
         }
         // An unknown color.grep slot is not ignored: git dies on it
@@ -566,8 +568,135 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
     false
 }
 
+mod choices;
 mod keys;
 mod known;
+
+/// A key whose value git checks against a list of words
+/// (research/gitconfig/enums).
+struct Choice {
+    /// `section.name`, or `section.*.name` for any subsection.
+    key: &'static [u8],
+    /// git's boolean words and numbers are accepted too.
+    boolean: bool,
+    /// No `=` is accepted.
+    valueless: bool,
+    /// Words, compared exactly.
+    words: &'static [&'static [u8]],
+    /// Words, compared ignoring ASCII case.
+    words_icase: &'static [&'static [u8]],
+    /// When not empty, a list of words separated by any of these.
+    separators: &'static [u8],
+}
+
+/// The [`Choice`] for a key, by its own name or with any subsection.
+fn choice(key: &[u8]) -> Option<&'static Choice> {
+    let find = |k: &[u8]| {
+        choices::CHOICES
+            .binary_search_by(|c| c.key.cmp(k))
+            .ok()
+            .map(|i| &choices::CHOICES[i])
+    };
+    if let Some(c) = find(key) {
+        return Some(c);
+    }
+    let (sec, sub, name) = crate::key::split3(key);
+    sub?;
+    let mut star = [0u8; 96];
+    let buf = star.get_mut(..sec.len() + 3 + name.len())?;
+    buf[..sec.len()].copy_from_slice(sec);
+    buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
+    buf[sec.len() + 3..].copy_from_slice(name);
+    find(buf)
+}
+
+/// [`Hazard::BadValue`] for a value git does not accept at a [`Choice`]
+/// key.
+fn choice_value(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    let c = choice(key)?;
+    let Some(v) = value else {
+        return (!c.valueless).then_some(Hazard::BadValue);
+    };
+    let v = parse::cstr(v);
+    let word = |w: &[u8]| {
+        c.words.contains(&w)
+            || c.words_icase.iter().any(|x| x.eq_ignore_ascii_case(w))
+            || (c.boolean && crate::value::boolean(Some(w)).is_ok())
+    };
+    if word(v) {
+        return None;
+    }
+    if !c.separators.is_empty() && v.iter().any(|b| c.separators.contains(b)) {
+        let mut items = v
+            .split(|b| c.separators.contains(b))
+            .filter(|i| !i.is_empty());
+        if items.all(word) {
+            return None;
+        }
+    }
+    Some(Hazard::BadValue)
+}
+
+/// For a value git rejects at a key whose values are words (a list of
+/// them, or git's boolean words), the word it most likely misspells (one
+/// edit away, two for words of five letters or more). `None` when the
+/// value is fine, the key takes other values, or no word is close.
+///
+/// ```
+/// use gitconfig::lint::suggest_value;
+/// assert_eq!(suggest_value(b"push.default", b"currnet"), Some("current"));
+/// assert_eq!(suggest_value(b"merge.conflictStyle", b"zdiff"), Some("zdiff3"));
+/// assert_eq!(suggest_value(b"core.bare", b"flase"), Some("false"));
+/// assert_eq!(suggest_value(b"push.default", b"simple"), None);
+/// ```
+pub fn suggest_value(key: &[u8], value: &[u8]) -> Option<&'static str> {
+    let (sec, _, name) = crate::key::split3(key);
+    let mut buf = [0u8; 128];
+    let k = buf.get_mut(..key.len())?;
+    k.copy_from_slice(key);
+    // Section and name in lower case, as git and the table hold them.
+    k[..sec.len()].make_ascii_lowercase();
+    let n = k.len() - name.len();
+    k[n..].make_ascii_lowercase();
+    let k = &*k;
+    const BOOL: &[&[u8]] = &[b"true", b"false", b"yes", b"no", b"on", b"off"];
+    let none: &'static [&'static [u8]] = &[];
+    let (words, icase, boolean) = match (choice(k), typed_value(k, Some(value))) {
+        (Some(c), _) => {
+            choice_value(k, Some(value))?;
+            (c.words, c.words_icase, c.boolean)
+        }
+        (None, Some(Hazard::BadValue)) => {
+            let t = &known::KNOWN[known::KNOWN.binary_search_by(|t| t.key.cmp(k)).ok()?];
+            (
+                t.words,
+                t.words_icase,
+                matches!(t.kind, Kind::Bool | Kind::BoolOrInt),
+            )
+        }
+        _ => return None,
+    };
+    let mut lower = [0u8; 64];
+    let v = lowered(parse::cstr(value), &mut lower)?;
+    let limit = if v.len() <= 4 { 1 } else { 2 };
+    let mut best: Option<(usize, &'static [u8])> = None;
+    let bools = if boolean { BOOL } else { none };
+    for &w in words.iter().chain(icase).chain(bools) {
+        if w.is_empty() || w.iter().all(u8::is_ascii_digit) {
+            continue;
+        }
+        let mut wl = [0u8; 64];
+        let Some(lw) = lowered(w, &mut wl) else {
+            continue;
+        };
+        if let Some(d) = distance(v, lw, limit) {
+            if best.is_none_or(|(b, _)| d < b) {
+                best = Some((d, w));
+            }
+        }
+    }
+    best.and_then(|(_, w)| core::str::from_utf8(w).ok())
+}
 
 /// For a key git does not know, the documented key it most likely
 /// misspells; `None` for a key git knows and for one close to none.
