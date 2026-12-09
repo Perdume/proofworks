@@ -18,11 +18,15 @@
 //!   reads the first), a v2 lockfile whose two sections disagree, and more
 //!   ([`SignalKind`]).
 //!
-//! Each lockfile format has one parser module ([`format`]); this version reads
-//! npm's `package-lock.json` (lockfileVersion 1, 2, 3 and 4),
-//! `npm-shrinkwrap.json` and the hidden `node_modules/.package-lock.json`,
-//! exactly as npm's Arborist does (tested against npm 12 on real lockfile
-//! histories).
+//! Each lockfile format has one parser module ([`format`]) that returns the
+//! same [`Lockfile`] model. This version reads npm's `package-lock.json`
+//! (lockfileVersion 1, 2, 3 and 4), `npm-shrinkwrap.json` and the hidden
+//! `node_modules/.package-lock.json` exactly as npm's Arborist does (tested
+//! against npm 12 on real lockfile histories), and `Cargo.lock` (every
+//! encoding cargo reads), `uv.lock`, `poetry.lock`, `pdm.lock`, hash-pinned
+//! `requirements.txt`, `go.sum` and `go.mod` as cargo, uv, Poetry, PDM, pip
+//! and go read them. Versions are compared by each ecosystem's rules:
+//! node-semver, PEP 440 (with Poetry's caret) and Go's module versions.
 //!
 //! ```
 //! let before = br#"{"lockfileVersion":3,"packages":{
@@ -43,8 +47,9 @@
 //! ```
 //!
 //! `#![no_std]` + `alloc`, `#![forbid(unsafe_code)]`, no dependencies outside
-//! this workspace (strict JSON from `jsonguard`, WHATWG URLs from `urlguard`,
-//! node-semver ordering from `verdiff` and ranges from `semverreq`).
+//! this workspace (strict JSON from `jsonguard`, TOML from `tomlguard`, WHATWG
+//! URLs from `urlguard`, node-semver and PEP 440 ordering from `verdiff` and
+//! ranges from `semverreq`).
 
 extern crate alloc;
 
@@ -61,9 +66,11 @@ mod source;
 
 #[doc(hidden)]
 pub use signals::range_mismatches;
+#[doc(hidden)]
+pub use source::host;
 
 pub use diff::diff;
-pub use format::{Format, detect, parse, parse_named};
+pub use format::{Format, Versioning, detect, parse, parse_named};
 pub use level::Level;
 pub use source::Source;
 
@@ -121,16 +128,60 @@ pub struct Package {
     pub install_script: bool,
     /// For a symlink (npm workspace or `file:` directory), the id it points to.
     pub link: Option<String>,
+    /// Where the package comes from, when the format states it outright
+    /// (Cargo, Python and Go lockfiles). `None` derives it from
+    /// [`Package::resolved`] the way npm does.
+    pub origin: Option<Source>,
+    /// The files the package manager may download for this package, each with
+    /// its own hash: a Python release's wheels and sdist, a Go module's zip and
+    /// `go.mod`. Empty when the format records one [`Package::integrity`] for
+    /// the whole package (npm, Cargo, hashed `requirements.txt`).
+    pub files: Vec<Artifact>,
+    /// Other places the package manager may take the package from, because
+    /// the lockfile does not pin one (pip's `--extra-index-url` and
+    /// `--find-links`: pip picks the best match across all of them).
+    pub alternates: Vec<String>,
+    /// The lockfile records only this package's metadata, not its code: a
+    /// `go.sum` line for a module's `go.mod` without one for its zip, kept
+    /// because version selection read it. Such packages are left out of the
+    /// version changes but their hashes are still compared.
+    pub metadata_only: bool,
 }
 
 impl Package {
-    /// Where the package comes from, derived from [`Package::resolved`].
+    /// Where the package comes from: [`Package::origin`] when the format says
+    /// so, else derived from [`Package::resolved`].
     pub fn source(&self) -> Source {
         if self.link.is_some() {
             return Source::Link;
         }
+        if let Some(o) = self.origin {
+            return o;
+        }
         source::classify(self.resolved.as_deref())
     }
+
+    /// Every URL the package may be fetched from: [`Package::resolved`], each
+    /// file's URL, then [`Package::alternates`].
+    pub fn urls(&self) -> impl Iterator<Item = &str> {
+        self.resolved
+            .as_deref()
+            .into_iter()
+            .chain(self.files.iter().filter_map(|f| f.url.as_deref()))
+            .chain(self.alternates.iter().map(String::as_str))
+    }
+}
+
+/// One downloadable file of a package.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Artifact {
+    /// The file name (`requests-2.32.3-py3-none-any.whl`, `go.mod`), unique
+    /// within its package.
+    pub name: String,
+    /// Where it is downloaded from, when the lockfile records it.
+    pub url: Option<String>,
+    /// Its hash as written, `algorithm:digest` (`sha256:…`, `h1:…`).
+    pub hash: Option<String>,
 }
 
 /// A dependency the project declares.
@@ -422,35 +473,35 @@ impl SignalKind {
     pub fn explain(self) -> &'static str {
         match self {
             SignalKind::IntegrityChanged => {
-                "same name and version, different tarball digest: the registry served other bytes or the lockfile was edited; compare with `npm view <name>@<version> dist.integrity`"
+                "same name and version, different hash (npm integrity, Cargo checksum, wheel or sdist hash, go.sum line): the registry served other bytes or the lockfile was edited; compare with the registry (`npm view <name>@<version> dist.integrity`, PyPI's JSON API, sum.golang.org)"
             }
             SignalKind::ResolvedMismatch => {
-                "the registry tarball URL is for another package or version than the entry says; npm installs what the URL serves"
+                "the download (npm tarball URL, Python wheel or sdist file name) is for another package or version than the entry says; the package manager installs what it fetches"
             }
             SignalKind::NewHost => {
                 "packages now come from a host the old lockfile never used; confirm it is your registry"
             }
             SignalKind::DuplicateKey => {
-                "a JSON key appears twice; npm uses the last value while a diff reviewer usually reads the first"
+                "something is written twice and the tool reads one copy: a JSON key (npm uses the last value), a go.sum line with a second hash (go checks the first); a diff reviewer may read the other"
             }
             SignalKind::SectionsDisagree => {
                 "lockfileVersion 2 keeps two copies; npm 6 installs from `dependencies`, npm 7+ from `packages`, and they differ"
             }
             SignalKind::InstallScript => {
-                "the package runs a preinstall/install/postinstall script on `npm install`"
+                "the package runs code when installed: an npm preinstall/install/postinstall script, or a Python package with no wheel (sdist, git, directory) whose build runs"
             }
             SignalKind::NonRegistrySource => {
-                "the package now comes from git, a tarball URL or a local path rather than a registry"
+                "the package now comes from git, a tarball URL, a local path or (Go) another module rather than a registry"
             }
             SignalKind::IntegrityRemoved => {
-                "the entry lost its integrity hash, so npm can no longer verify the tarball"
+                "the entry lost its hash, so the package manager can no longer verify the download"
             }
             SignalKind::RangeMismatch => {
-                "the locked version does not satisfy the range the project declares (npm ls: invalid); an `overrides` entry can explain it"
+                "the locked version does not satisfy the range the project declares (npm ls: invalid; uv: the project's requires-dist); an override can explain it"
             }
             SignalKind::InsecureUrl => "fetched over plain http: or git: (no transport security)",
             SignalKind::IntegrityMissing => {
-                "a new registry package without an integrity hash; npm 7+ always records one"
+                "a new registry package without a hash; npm 7+, cargo, uv, Poetry, PDM and hashed requirements files always record one"
             }
         }
     }
