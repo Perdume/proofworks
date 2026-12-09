@@ -83,6 +83,14 @@ fn run(d: Dialect, ctx_file: &str, file: &str, patterns: &str, verbose: bool) ->
         }
         let fields: Vec<&str> = o.split('\t').collect();
         assert_eq!(fields.len(), ctx.len(), "{file}: {p:?}: field count");
+        // A pattern the library accepts must tokenize too (tokens and lint
+        // would otherwise call it rejected).
+        if tokens_in(d, &p, ctx[0].locale).is_err() {
+            bad += 1;
+            if verbose && bad <= 40 {
+                eprintln!("{d} {p:?}: tokens() rejects a pattern the library accepts");
+            }
+        }
         for (c, want) in ctx.iter().zip(fields) {
             cases += 1;
             let want = unesc(want);

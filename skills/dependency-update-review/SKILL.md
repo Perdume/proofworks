@@ -1,6 +1,6 @@
 ---
 name: dependency-update-review
-description: Reviews dependency update pull requests (Dependabot, Renovate, npm update, hand-edited lockfiles) by summarising the lockfile change with lockdiff (or the devfacts lockfile_diff MCP tool) instead of reading thousands of lockfile lines, so the review sees which packages were added, removed, upgraded or downgraded and by which semver level, which of them are direct, and the tampering signals a line diff hides (same version with a new integrity hash, a resolved URL on another host or for another package, a new install script, a duplicate JSON key). It then digs only into signals, major changes and new transitive packages, links the official changelog of each major change, and ends with a merge verdict. Use when reviewing a Dependabot or Renovate PR or any "bump X from A to B" PR, or when the user asks "is this lockfile change OK", "what changed in package-lock.json", "is this dependency update safe to merge". Also for Korean requests about 의존성 업데이트 PR 리뷰, 디펜다봇 PR 검토, lockfile 변경 괜찮아, package-lock 변경 확인.
+description: Reviews dependency update pull requests (Dependabot, Renovate, npm update, hand-edited lockfiles) by summarising the lockfile change with lockdiff (or the lockfile_diff tool of `proofkit mcp`) instead of reading thousands of lockfile lines, so the review sees which packages were added, removed, upgraded or downgraded and by which semver level, which of them are direct, and the tampering signals a line diff hides (same version with a new integrity hash, a resolved URL on another host or for another package, a new install script, a duplicate JSON key). It then digs only into signals, major changes and new transitive packages, links the official changelog of each major change, and ends with a merge verdict. Use when reviewing a Dependabot or Renovate PR or any "bump X from A to B" PR, or when the user asks "is this lockfile change OK", "what changed in package-lock.json", "is this dependency update safe to merge". Also for Korean requests about 의존성 업데이트 PR 리뷰, 디펜다봇 PR 검토, lockfile 변경 괜찮아, package-lock 변경 확인.
 ---
 
 # Dependency update review
@@ -17,7 +17,7 @@ lines that matter: signals, major changes, new packages.
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tool `lockfile_diff`**, if it is connected: the same engine as below in one
+1. **MCP tool `lockfile_diff`** of the proofkit server (`proofkit mcp`), if it is connected: the same engine as below in one
    call, with nothing to install or parse. Pick the arguments by situation:
 
    | situation | arguments |
@@ -45,12 +45,12 @@ lines that matter: signals, major changes, new packages.
 
    ```console
    $ sh pr-checkout.sh dotenv
-   $ devfacts call --summary lockfile_diff '{"base_ref":"origin/main","merge_base":true}'
+   $ proofkit mcp call --summary lockfile_diff '{"base_ref":"origin/main","merge_base":true}'
    package-lock.json, origin/main...HEAD -> the working tree: npm lockfile v3, 66 -> 66 packages; 0 added, 0 removed, 1 upgraded (1 minor), 0 downgraded; names with several versions 0 -> 0. Direct: dotenv 16.4.7 -> 16.6.1 (minor). Signals: 2 high, 0 medium, 0 low (integrity-changed ms@2.1.3; new-host debug@4.4.3 (evil.example)); do not merge until each high signal is explained.
    ```
 
-   Install and register it once (`cargo install --git https://github.com/Perdume/proofworks devfacts`,
-   then `claude mcp add devfacts -- devfacts mcp`; the `proofworks` plugin registers the
+   Install and register it once (`cargo install --git https://github.com/Perdume/proofworks proofkit`,
+   then `claude mcp add proofkit -- proofkit mcp`; the `proofworks` plugin registers the
    server for you).
 2. **`lockdiff` CLI**. If it is not on `PATH` and `cargo` is, install it (one binary, no
    dependencies):

@@ -1,0 +1,18 @@
+# fixture	P33 check(): kind:tier:glyphs;...
+trap-black-box	covered-text:sure:7
+trap-white-box	covered-text:sure:7
+trap-semi-black	semi-cover:sure:7
+trap-square-annot	covered-text:sure:7
+trap-redact-annot	unapplied-redact:sure:7
+trap-box-over-scan	image-under-cover:sure:0
+trap-ocr-layer	invisible-text:sure:5
+ok-text-removed	-
+ok-highlight	-
+ok-pixels-masked	-
+ok-pixels-masked-box	-
+ok-shaded-table	-
+trap-libreoffice-shape	covered-text:sure:12
+ok-hancom-gradient-text	-
+ok-hancom-gradient-band	-
+incremental	old-revision:sure:7
+linearized	-

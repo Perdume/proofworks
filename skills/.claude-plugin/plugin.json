@@ -48,12 +48,6 @@
   ],
   "skills": "./",
   "mcpServers": {
-    "devfacts": {
-      "command": "devfacts",
-      "args": [
-        "mcp"
-      ]
-    },
     "proofkit": {
       "command": "proofkit",
       "args": [
