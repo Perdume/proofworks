@@ -83,7 +83,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [sortnet](crates/sortnet) | 2^n 비트슬라이스 정렬망 검증기, SAT 깊이 탐색, SIMD 소형·배치 정렬과 top-k 커널 |
 | [medianet](crates/medianet) | 0-1 원리로 전수 검증한 min/max 커널로 만든 SIMD 메디안 필터(3x3, 5x5, 7x7) |
 | [fastdate](crates/fastdate) | Joffe 64비트 날짜 알고리즘의 전범위 증명 + 엄격한 RFC 3339/HTTP-date 커널 |
-| [floatproof](crates/floatproof) | f16·bf16·FP8 최단 왕복 출력(전 비트 패턴 증명) + serde_json 실수 출력기 인증서 |
+| [floatproof](crates/floatproof) | f16·bf16·FP8 최단 왕복 출력(전 비트 패턴 증명) + serde_json(zmij)·yyjson(yy) 실수 출력기 인증서 |
 
 ### 파서 불일치 보안 도구 (같은 입력을 레이어마다 다르게 읽는 문제)
 

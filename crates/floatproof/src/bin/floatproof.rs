@@ -6,6 +6,12 @@
 //!   floatproof show FMT HEXBITS...     one value in every style
 //!   floatproof zmij-cert gen [DIR]     derive the zmij 1.0.23 certificates into DIR (proofs/)
 //!   floatproof zmij-cert check [DIR]   re-derive and compare with the stored ones
+//!   floatproof yy-cert gen [DIR]       derive the yyjson 0.13.0 / yy_double.c certificates into DIR
+//!   floatproof yy-cert check [DIR]     re-derive and compare with the stored ones
+//!   floatproof yy-cert mutate          every injected yy defect must be rejected
+//!   floatproof yy-cert variants        two harmless changes must still certify
+//!   floatproof yy-cert explain N       every failure that injected defect N causes
+//!   floatproof yy-dec TARGET HEXBITS   one value through a yy model (yyjson_f64, yyjson_f32, yy_f64)
 //!   floatproof corpus [DIR] [f32|f64]  boundary-hard f32/f64 corpus with expected outputs (corpus/)
 //!
 //! FMT is one of f16, bf16, e4m3, e5m2.
@@ -109,7 +115,7 @@ fn derive(width: floatproof::zmij::Width, threads: usize) -> (String, Vec<String
     let (mut sigs, mut classes, mut gaps) = (0u64, 0u64, 0u64);
     let mut class_sigs = floatproof::bigint::Big::zero();
     for slot in &slots {
-        let s = slot.lock().unwrap().take().unwrap();
+        let Some(s) = slot.lock().unwrap().take() else { continue };
         text.push_str(&s.text);
         failures.extend(s.failures);
         sigs += s.sigs;
@@ -186,6 +192,170 @@ fn zmij_cert(args: &[String]) -> ExitCode {
     }
 }
 
+/// Derive the whole certificate of a yy target on `threads` workers.
+fn derive_yy(target: floatproof::yy::Target, threads: usize) -> (String, Vec<String>, String) {
+    derive_yy_until(target, threads, false)
+}
+
+/// [`derive_yy`]; with `stop_early` the workers stop at the first failure (for
+/// the mutation gate, which only needs to know that a defect is rejected).
+fn derive_yy_until(target: floatproof::yy::Target, threads: usize, stop_early: bool) -> (String, Vec<String>, String) {
+    use floatproof::yycert::{header, irregular_lines, plan, section};
+    let plan = plan(target);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let slots: Vec<std::sync::Mutex<Option<floatproof::cert::Section>>> = plan.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    let failed = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|sc| {
+        for _ in 0..threads {
+            sc.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if i >= plan.len() || (stop_early && failed.load(std::sync::atomic::Ordering::Relaxed)) {
+                    break;
+                }
+                let (raw, lo, hi, tag) = &plan[i];
+                let s = std::panic::catch_unwind(|| section(target, *raw, *lo, *hi, tag)).unwrap_or_else(|_| floatproof::cert::Section {
+                    text: format!("E {tag} PANIC\n"),
+                    failures: vec![format!("raw {raw}: derivation panicked")],
+                    sigs: 0,
+                    classes: 0,
+                    class_sigs: floatproof::bigint::Big::zero(),
+                    gaps: 0,
+                });
+                if !s.failures.is_empty() {
+                    failed.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                *slots[i].lock().unwrap() = Some(s);
+            });
+        }
+    });
+    let mut text = String::from(header(target));
+    text.push_str(
+        "# Derived by `floatproof yy-cert gen`; re-derived by `floatproof yy-cert check` and\n\
+         # independently by tools/check_cert_yy.py. Line kinds (see PROOF.md section 7):\n\
+         #   E tag ...  one binade (tag = raw exponent, or `sub` for subnormals) and its constants\n\
+         #   S tag sig digits'e'exp   a significand near a decision cut or fallback region, checked one by one\n\
+         #   K tag y= first= count= ...  a residue class settled together (/f fast path, /s Schubfach, /y yy full path)\n\
+         #   I raw digits'e'exp   the power of two 2^(raw-offset)\n",
+    );
+    let mut failures = Vec::new();
+    let (mut sigs, mut classes, mut gaps) = (0u64, 0u64, 0u64);
+    let mut class_sigs = floatproof::bigint::Big::zero();
+    for slot in &slots {
+        let Some(s) = slot.lock().unwrap().take() else { continue };
+        text.push_str(&s.text);
+        failures.extend(s.failures);
+        sigs += s.sigs;
+        classes += s.classes;
+        gaps += s.gaps;
+        class_sigs = class_sigs.add(&s.class_sigs);
+    }
+    if stop_early && !failures.is_empty() {
+        return (text, failures, String::new());
+    }
+    let (irr, irr_fail) = std::panic::catch_unwind(|| irregular_lines(target))
+        .unwrap_or_else(|_| (String::new(), vec![String::from("powers of two: derivation panicked")]));
+    text.push_str(&irr);
+    failures.extend(irr_fail);
+    let summary = format!(
+        "{}: {} sections, {gaps} gap evaluations x 2 parities, {sigs} boundary significands checked one by one, \
+         {classes} residue classes covering {class_sigs} significands, {} powers of two, {} failures",
+        target.name(),
+        plan.len(),
+        target.max_raw_exp(),
+        failures.len()
+    );
+    text.push_str(&format!("T {summary}\n"));
+    (text, failures, summary)
+}
+
+fn yy_cert(args: &[String]) -> ExitCode {
+    use floatproof::yy::{MUTATION, MUTATIONS, Target};
+    let sub = args.first().map(String::as_str).unwrap_or("");
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    match sub {
+        "gen" | "check" => {
+            let dir = args.get(1).cloned().unwrap_or_else(|| String::from("proofs"));
+            let mut ok = true;
+            for target in Target::ALL {
+                let t = Instant::now();
+                let (text, failures, summary) = derive_yy(target, threads);
+                for f in failures.iter().take(20) {
+                    println!("  FAIL {f}");
+                }
+                let path = format!("{dir}/{}.cert", target.name());
+                if sub == "gen" {
+                    std::fs::write(&path, &text).expect("write certificate");
+                    println!("{summary} -> {path} ({:.1}s, fnv {:016x})", t.elapsed().as_secs_f64(), floatproof::cert::fingerprint(&text));
+                } else {
+                    let stored = std::fs::read_to_string(&path).unwrap_or_default();
+                    let same = stored == text;
+                    println!(
+                        "{summary}; stored {path} {} ({:.1}s, fnv {:016x})",
+                        if same { "matches byte for byte" } else { "DIFFERS" },
+                        t.elapsed().as_secs_f64(),
+                        floatproof::cert::fingerprint(&text)
+                    );
+                    ok &= same;
+                }
+                ok &= failures.is_empty();
+            }
+            if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "mutate" => {
+            // Every injected defect must be rejected by at least one target;
+            // targets are tried in order and derivation stops at the first failure.
+            let mut caught = 0;
+            for (i, what) in MUTATIONS.iter().enumerate() {
+                MUTATION.store(i as u8 + 1, std::sync::atomic::Ordering::Relaxed);
+                let t = Instant::now();
+                let mut by = None;
+                for target in Target::ALL {
+                    let (_, failures, _) = derive_yy_until(target, threads, true);
+                    if let Some(f) = failures.first() {
+                        by = Some(format!("rejected by {}: {f}", target.name()));
+                        break;
+                    }
+                }
+                println!("mutation {}: {what}: {} ({:.1}s)", i + 1, by.as_deref().unwrap_or("NOT REJECTED"), t.elapsed().as_secs_f64());
+                caught += by.is_some() as usize;
+            }
+            MUTATION.store(0, std::sync::atomic::Ordering::Relaxed);
+            println!("{caught}/{} injected yy defects rejected", MUTATIONS.len());
+            if caught == MUTATIONS.len() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "variants" | "explain" => {
+            // variants: each harmless change must still certify every target.
+            // explain N: every failure of mutation N, in full.
+            let list: Vec<u8> = if sub == "variants" {
+                (0..floatproof::yy::VARIANTS.len() as u8).map(|i| MUTATIONS.len() as u8 + 1 + i).collect()
+            } else {
+                vec![args.get(1).and_then(|a| a.parse().ok()).unwrap_or(1)]
+            };
+            let mut ok = true;
+            for m in list {
+                MUTATION.store(m, std::sync::atomic::Ordering::Relaxed);
+                let what = MUTATIONS.iter().chain(floatproof::yy::VARIANTS.iter()).nth(m as usize - 1).copied().unwrap_or("?");
+                for target in Target::ALL {
+                    let (_, failures, _) = derive_yy(target, threads);
+                    println!("{m} {what}: {} failures {}", target.name(), failures.len());
+                    if sub == "explain" {
+                        for f in &failures {
+                            println!("  {f}");
+                        }
+                    }
+                    ok &= failures.is_empty();
+                }
+            }
+            MUTATION.store(0, std::sync::atomic::Ordering::Relaxed);
+            if ok || sub == "explain" { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        _ => {
+            eprintln!("usage: floatproof yy-cert gen|check [DIR] | mutate | variants | explain N");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn corpus(args: &[String]) -> ExitCode {
     use floatproof::corpus::binade;
     use floatproof::zmij::Width;
@@ -255,6 +425,25 @@ fn main() -> ExitCode {
         }
         "zmij-cert" => zmij_cert(&args[1..]),
         "corpus" => corpus(&args[1..]),
+        "yy-cert" => yy_cert(&args[1..]),
+        "yy-dec" => {
+            use floatproof::yy::{Target, to_decimal};
+            let target = match args.get(1).map(String::as_str) {
+                Some("yyjson_f64") => Target::YyjsonF64,
+                Some("yyjson_f32") => Target::YyjsonF32,
+                Some("yy_f64") => Target::YyF64,
+                _ => {
+                    eprintln!("usage: floatproof yy-dec yyjson_f64|yyjson_f32|yy_f64 HEXBITS...");
+                    return ExitCode::FAILURE;
+                }
+            };
+            for h in &args[2..] {
+                let bits = u64::from_str_radix(h.trim_start_matches("0x"), 16).unwrap_or(0);
+                let (d, e) = to_decimal(target, bits);
+                println!("{} {bits:#x}: {d}e{e}", target.name());
+            }
+            ExitCode::SUCCESS
+        }
         "dump" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {
                 eprintln!("usage: floatproof dump f16|bf16|e4m3|e5m2");

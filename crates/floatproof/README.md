@@ -1,8 +1,10 @@
 # floatproof
 
 Shortest round-trip printing for low-precision floats, proved over every bit
-pattern, and a checked certificate that the f64/f32 printer inside serde_json
-(`zmij` 1.0.23) prints the shortest round-trip decimal for every finite input.
+pattern, and checked certificates that two widely used f64/f32 printers print
+the shortest round-trip decimal for every finite input: the one inside
+serde_json (`zmij` 1.0.23) and the one inside the C JSON library yyjson
+(the `yy` algorithm, yyjson 0.13.0).
 No dependencies, `no_std` + `alloc`, `#![forbid(unsafe_code)]`, builds for
 wasm32.
 
@@ -56,7 +58,9 @@ digits" (tested), but not for bf16: bf16 `0x0001` (about 9.18e-41) gives `1e-40`
 by the coarsest grid and `9e-41` by fewest digits then closest. floatproof uses
 the definition.
 
-## 2. A certificate for zmij 1.0.23 (serde_json's float printer)
+## 2. Certificates for zmij and yy (serde_json's and yyjson's float printers)
+
+### zmij 1.0.23 (serde_json)
 
 `proofs/zmij_f64.cert` and `proofs/zmij_f32.cert` record, for every binary
 exponent, why zmij's 128-bit truncated arithmetic decides exactly as the exact
@@ -89,6 +93,52 @@ binary64 path in August 2026 (with `extra_shift = 9`); the Rust port keeps
 `extra_shift = 6` and also has f32, subnormal and power-of-two paths, which
 this certificate covers.
 
+### yyjson 0.13.0 and yy_double.c (the yy algorithm)
+
+yy is ibireme's double-to-decimal algorithm, used by yyjson and described in
+"The fastest double-to-string algorithm you've never heard of" (2026-08). It
+has no paper and, before this, no proof. Three certificates cover it:
+`proofs/yyjson_f64.cert` and `proofs/yyjson_f32.cert` for yyjson 0.13.0's
+`f64_bin_to_dec` and `f32_bin_to_dec` (the yy fast path with a Schubfach
+fallback), and `proofs/yy_f64.cert` for `yy_double.c` from the author's
+benchmark repository (the same fast path with yy's own fallback, the version
+the blog post discusses). `floatproof yy-cert check` re-derives all three in
+about 4 s; [`tools/check_cert_yy.py`](tools/check_cert_yy.py) re-derives them
+independently in about 9 s.
+
+| | yyjson f64 | yyjson f32 | yy_double.c f64 |
+|---|---:|---:|---:|
+| sections (binades + subnormals) | 2,047 | 255 | 2,047 |
+| gap evaluations (x 2 parities) | 45,024 | 5,600 | 45,024 |
+| boundary significands checked one by one | 10,582 | 5,966 | 10,582 |
+| residue classes settled together | 659 (39,283,582,901,543,433 significands) | 215 (73,165,400) | 659 |
+| powers of two | 2,046 | 254 | 2,046 |
+| failures | 0 | 0 | 0 |
+
+Result: both yyjson paths and yy_double.c print the shortest round-trip
+decimal (closest, ties to even) for every finite f64 and f32. The method is
+the zmij one with the unit changed to yy's "last digit plus fraction" and the
+fallback regions windowed; [PROOF.md section 7](PROOF.md#7-the-yy-certificates-yyjson-0130-and-yy_doublec)
+has the details, including how Schubfach is settled for whole residue classes.
+
+Eight injected defects are each rejected (`floatproof yy-cert mutate`).
+yy's one-unit bias (the fast path gives up when `t0 - t1 <= 1`, not only at
+`t0 == t1`) is what keeps `2e2` from becoming `19e1` in the blog's 8-bit
+example. Without it, 258 f32 and 563 f64 significands the certificates check
+one by one come out one digit too long, for example f32 `0x55015792`
+(`8.888832e12` becomes `8.888319e12`) and f64 `0x46f0069efb362cda`
+(`5.20068999938048e33` becomes `5.200689999380479e33`). Three changes that
+look like defects turn out harmless, and the certificate proves it (`yy-cert
+variants`): a rounded-up power-of-ten table in the fast path, zmij's constant
+for the irregular exponent, and a looser Schubfach sticky bit.
+
+The models in [`src/yy.rs`](src/yy.rs) are tied to the real C code by
+[`research/floatproof/harness-c`](../../research/floatproof/harness-c), which
+compiles the pinned, SHA-256-checked sources unmodified: the power-of-ten
+tables match, every value the certificates name gives the same result in C
+and in the model (and the JSON writer's text parses back), as do 1,000,000
+random f64 and all 2,139,095,039 positive finite f32 (`make harness-yy`).
+
 ## 3. A corpus for anyone who writes a float printer
 
 `corpus/f64_hard.tsv.gz` (48,587 values) and `corpus/f32_hard.tsv` (5,837)
@@ -118,13 +168,20 @@ two-line fix for lexical is in
 floatproof exhaustive [f16|bf16|e4m3|e5m2]   every bit pattern vs the reference
 floatproof show f16 3c00 0001                one value: digits, std style, both tie rules
 floatproof zmij-cert gen|check|mutate [DIR]  derive, re-check, mutation test
+floatproof yy-cert gen|check [DIR]           the three yy certificates
+floatproof yy-cert mutate|variants|explain N mutation test, harmless variants, one defect's failures
+floatproof yy-dec yyjson_f64 3ff0000000000000 one value through a yy model
 floatproof corpus [DIR] [f32|f64]            rebuild the boundary-hard corpus
 ```
 
 ## Gates
 
-`make verify` (about 25 s): build, `no_std` + `forbid(unsafe_code)`, wasm32
-build, unit tests, exhaustive small formats, both certificates re-derived byte
-for byte, 6/6 mutations rejected, the Python checker, the f32 corpus rebuilt.
+`make verify` (about 40 s): build, `no_std` + `forbid(unsafe_code)`, wasm32
+build, unit tests, exhaustive small formats, both zmij certificates re-derived
+byte for byte, 6/6 zmij mutations rejected, the Python checker, the f32 corpus
+rebuilt, and `make cert-yy`: the three yy certificates re-derived, 8/8 yy
+mutations rejected, the Python yy checker.
 `make verify-full` adds the real-crate harness (zmij, half), nightly std
-`f16`, numpy/ml_dtypes, the f64 corpus rebuild and the printer differential.
+`f16`, numpy/ml_dtypes, the f64 corpus rebuild, the printer differential, the
+harmless yy variants and the real yyjson / yy_double.c C code (`make
+harness-yy`, needs git access to github.com and a C compiler).

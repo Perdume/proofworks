@@ -191,3 +191,176 @@ file starts with a comment header naming the zmij version.
   f32, subnormal and irregular paths, which this certificate covers. The two
   results are independent and agree where they overlap in method, not in
   constants.
+
+## 7. The yy certificates (yyjson 0.13.0 and yy_double.c)
+
+`proofs/yyjson_f64.cert`, `proofs/yyjson_f32.cert` and `proofs/yy_f64.cert`
+apply sections 2-4 to ibireme's yy algorithm. Code:
+[`src/yy.rs`](src/yy.rs) (models), [`src/yycert.rs`](src/yycert.rs)
+(derivation), [`tools/check_cert_yy.py`](tools/check_cert_yy.py) (independent
+derivation).
+
+### 7.1 Targets
+
+| certificate | C function | source |
+|---|---|---|
+| `yyjson_f64.cert` | `f64_bin_to_dec` | yyjson 0.13.0 `src/yyjson.c` (tag commit 6447536, same code on master be9bd74) |
+| `yyjson_f32.cert` | `f32_bin_to_dec` (used by `YYJSON_WRITE_FP_TO_FLOAT` and float values) | same file |
+| `yy_f64.cert` | `f64_bin_to_dec` | c_numconv_benchmark bdacf33 `vendor/yy_double/yy_double.c` |
+
+The two `f64_bin_to_dec` share the yy fast path but differ where it gives up:
+yyjson calls a Schubfach implementation (round-to-odd with the table entry
+plus one), yy_double.c runs yy's own "full path", which settles exact ties by
+parity. Both are certified; yyjson is the code people run. Not covered:
+`YYJSON_WRITE_FP_TO_FIXED` (`f64_bin_to_dec_fast`, not shortest by design) and
+builds with `YYJSON_DISABLE_FAST_FP_CONV` (libc `snprintf`).
+
+**Statement.** For every finite nonzero f64 (f32) bit pattern, the model's
+`sig_dec * 10^exp_dec` equals the specification of section 1 after removing
+trailing zeros (the writers strip them).
+
+### 7.2 What yy computes
+
+With `10^k <= 2^e < 10^(k+1)` (`k = (e * 315653) >> 20`, checked per
+binade) and the table entry `P` of `10^-k` (128 bits, rounded down; f32 uses
+its high 64 bits), the fast path forms
+
+    s_hi * 2^f + s_lo = Q = floor(sig * P * 2^(h+1) / 2^64)      f = 64
+                          = floor(sig * P_hi * 2^(h+1) / 2^32)   f = 32 (f32)
+
+so `s_hi` counts units of `10^k`. It then looks only at `mod = s_hi % 10` and
+`s_lo`: with `c = (mod << (f-4)) | (s_lo >> 4)`, `half_ulp = P_hi >> (4-h)`
+(f32 `>> (36-h)`), `t0 = 10 << (f-4)`, `t1 = c + half_ulp`:
+
+* give up if `s_lo == 2^(f-1)`, if `half_ulp == c`, or if `t0 - t1 <= 1`
+  (wrapping);
+* otherwise round down to the coarse grid if `half_ulp >= c`, up if
+  `t1 >= t0`, else print `s_hi` rounded to nearest (`s_lo >= 2^(f-1)`).
+
+`t0 - t1 <= 1` is the one-unit bias from the blog post ("2e2, not 19e1"):
+the fast path refuses to decide when the upper end of the interval is within
+one unit of the next multiple of ten. In units of `U = 10 * 2^f` per coarse
+step, every decision is a threshold function of `R = Q mod U`
+(`mod = R >> f`, `s_lo = R mod 2^f`, `c = floor(R / 16)`), and
+`Q div U = floor(s_hi / 10)` is the coarse index. That is section 3 with
+`2^F` replaced by `U`.
+
+### 7.3 Derivation
+
+The exact counterpart is `x = sig * 2^e / 10^(k+1) * U mod U`, and again
+`|Q - (n * U + x)| < 2` from `|sig_max * kappa| < 1` (`margin=`). Per binade:
+
+1. **Cuts** (48 for f64 after deduplication): the fast path's thresholds,
+   each half an integer below the first integer `R` on the new side
+   (`16*half_ulp`, `16*half_ulp + 16`, `U - 16*half_ulp - 16`, `U -
+   16*half_ulp`, `U - 16*half_ulp + 16`, the nine `j * 2^f`, and `t` and `t +
+   1` for the ten tie points `t = (2j+1) * 2^(f-1)`), plus the specification's
+   `delta`, `U - delta`, ten digit midpoints, `0` and `U`.
+2. **Fallback regions.** The three give-up sets are intervals of `R`
+   (`[16*half_ulp, 16*half_ulp + 15]`, `[U - 16*half_ulp - 16, U -
+   16*half_ulp + 15]`, the ten tie points). Each becomes a window widened by
+   `RADIUS`, so a significand whose `R` falls in one has its `x` in a window.
+3. **Gaps** between cuts wider than `2*RADIUS` get one evaluation of the fast
+   path, compared with the specification for both parities. A gap where the
+   fast path gives up must lie inside a window (checked); it is not
+   evaluated.
+4. **Windows**: significands listed by `floor_sum` bisection and run through
+   the whole model (fast path and fallback) against the big-integer reference
+   (`S` lines), or, where `D` is small, **residue classes** (`K` lines). In a
+   class `x` is fixed and `R` takes at most three values; each one where the
+   fast path decides must give the specification's answer. If any gives up:
+   * yy_double.c: the full path is also a function of `R` and the parity
+     (it uses `sig_hi & 1 = mod & 1`), so it is evaluated the same way
+     (`/y` in the line);
+   * yyjson: Schubfach is checked for the whole class (`/s`). Its state is
+     `(floor(N/2^A), sticky)` for each of `vbl`, `vb`, `vbr`, where `N` is the
+     exact product `(4*sig + offset) * 2^(h+1) * (P + 1)`, `A = 128` (f32:
+     64) and sticky is `floor(N / 2^(A/2)) mod 2^(A/2) > 1`. Taken relative to
+     `40 * (n - 1) * 2^A`, each `N` moves by the same constant when `sig`
+     moves by `D` (with `P*` the unrounded table value, `4 * D * 2^(h+1) * P*
+     = 40 * N_r * 2^A` where `2^e / 10^(k+1) = N_r / D`, so the step is
+     `4 * D * 2^(h+1) * (P + 1 - P*)`), so the high part is monotone along the
+     class and the sticky
+     bit is monotone while the high part is fixed. Equal states at the first
+     and last member of each parity therefore mean one state for all of them,
+     and Schubfach's result minus `10 * n` depends only on that state and the
+     parity (its comparisons are against `4*s`, `40*sp` and `4*s + 2`, all
+     moved by the same multiple of 40). The certificate checks the two states
+     and Schubfach's actual result at both ends against the specification.
+5. **Powers of two** (`sig_raw == 0`, 2,046 for f64): one by one (`I` lines).
+   yyjson sends them all to Schubfach; yy_double.c treats `sig_bin == 2^52`
+   as irregular, which includes `2^-1022` (raw 1, whose interval is in fact
+   symmetric); its output is still the shortest.
+
+### 7.4 Numbers
+
+| | yyjson f64 | yyjson f32 | yy_double.c f64 |
+|---|---:|---:|---:|
+| sections | 2,047 | 255 | 2,047 |
+| gap evaluations (x 2 parities) | 45,024 | 5,600 | 45,024 |
+| significands checked one by one | 10,582 (3,614 through Schubfach) | 5,966 (2,228) | 10,582 |
+| residue classes | 659 (39,283,582,901,543,433 significands; 236 with Schubfach) | 215 (73,165,400; 74) | 659 (236 with the full path) |
+| powers of two | 2,046 | 254 | 2,046 |
+| failures | 0 | 0 | 0 |
+
+The value `1.3076622631878654e65` (`raw 1239 sig 0x13de005bd620df`), which
+the author's `verify.py` reports as "enters an incorrect branch but
+coincidentally produces the correct result", is an `S` line in both f64
+certificates. Its computed `s_lo` is exactly `2^63` while the exact fraction
+is 0.69 units above, so the fast path gives up. yy_double.c's full path takes
+it for an exact tie and, because `s_hi = 13076622631878653` is odd, rounds up
+to the even neighbour, which happens to be the right answer; yyjson's
+Schubfach gets it right without luck.
+
+### 7.5 Mutations and harmless variants
+
+`floatproof yy-cert mutate` injects 8 defects; each makes the derivation fail
+(the gate stops at the first failure):
+
+| # | defect | first rejected by |
+|---|---|---|
+| 1 | drop the one-unit bias (`t0 - t1 <= 1` becomes `== 0`; yy_double.c's full path no longer treats `t0 - t1 == 1` as a tie) | yyjson f32 raw 3 |
+| 2 | drop the exact-tie check `s_lo == 2^63` | yyjson f32 raw 118 sig 0xa00000 (24414063e-10 instead of 24414062e-10) |
+| 3 | drop the `half_ulp == c` check | yyjson f32 raw 1 |
+| 4 | `half_ulp` one unit too small | yyjson f32 raw 3 |
+| 5 | Schubfach with the floor table entry (no `+1`) | yyjson f32 raw 154 class |
+| 6 | Schubfach ignores parity at the interval ends | yyjson f32 raw 152 class |
+| 7 | Schubfach rounds an exact midpoint up | yyjson f32 raw 118 sig 0xa00000 |
+| 8 | yy_double.c full path drops the `k == 0` rule for `t0 == t1` | yy_double.c raw 1077 class |
+
+Dropping only the bias (`floatproof yy-cert explain 1`) gives 520 f32 and
+3,085 f64 failures, of which 258 f32 and 563 f64 are concrete significands
+checked one by one (the same 563 for both f64 targets). Each prints one digit
+more than needed, the f64 analogue of the blog's `19e1`:
+
+| input | with the bias | without |
+|---|---|---|
+| f32 `0x55015792` | `8.888832e12` | `8.888319e12`, 7 digits |
+| f64 `0x46f0069efb362cda` | `5.20068999938048e33` | `5.200689999380479e33` |
+| f64 `0x47f52d02c7e14af6` | `4.503599627370496e38` | `4.5035996273704956e38` |
+
+`floatproof yy-cert variants` checks three changes that look like defects
+and are not: the whole certificate still goes through with 0 failures if the
+fast path uses the table entry rounded up (`P + 1`), if the irregular `k`
+uses zmij's constant `131072` instead of `131237`, or if Schubfach's sticky
+bit is `y_lo > 0` instead of `y_lo > 1`.
+
+### 7.6 Trust base and the link to the C code
+
+* Rust derivation and the Python one (`tools/check_cert_yy.py`: own yy
+  transcription with Python integers, `check_cert.py`'s length-based
+  reference and `floor_sum`) print the same bytes for all three files.
+* `research/floatproof/harness-c` fetches the pinned C sources (SHA-256
+  checked), compiles them unmodified with the system C compiler and checks:
+  both `pow10_sig_table`s equal the model's table (668 rows); every value the
+  certificates name (S, the first member of each K class, I) gives the same
+  `(sig_dec, exp_dec)` in C and in the model, equals the certified digits,
+  and the JSON writer's text parses back to the input; 1,000,000 seeded random
+  f64 through both C versions; all 2,139,095,039 positive finite f32 through
+  yyjson's `f32_bin_to_dec` equal the model (writer on every 251st). The
+  model is tied to the C code by these runs, not by a mechanised link.
+* Prior work: `verify.py` in the benchmark repository (2024) searches the
+  boundary conditions of yy_double.c's f64 fast path with three-gap counting
+  and reports the value above. It covers the fast path's give-up conditions,
+  not the full decision, f32 or yyjson's Schubfach fallback, and produces no
+  checkable artifact.

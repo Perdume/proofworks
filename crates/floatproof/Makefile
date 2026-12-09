@@ -1,22 +1,28 @@
 # floatproof gates (CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
 #
-#   make verify       quick gate, about 15 s of checks on 4 vCPU after the build
+#   make verify       quick gate, about 35 s of checks on 4 vCPU after the build
+#   make cert-yy      the yyjson / yy_double.c certificates alone (part of verify)
 #   make verify-full  verify + the real zmij/half/std/numpy oracles, the f64 corpus
-#                     rebuild and the formatter differential (needs crates.io and
+#                     rebuild, the formatter differential and the real yyjson / yy_double.c
+#                     C code (needs crates.io, git access to github.com, a C compiler and
 #                     python3 with numpy + ml_dtypes; about 4 min on 4 vCPU)
+#   make harness-yy   the real yyjson / yy_double.c C code alone (part of verify-full)
 #   make findings     re-measure the third-party defects listed in research/floatproof/REPORT.md
 CARGO ?= cargo
 PY ?= python3
+CC ?= cc
 BIN := ../../target/release/floatproof
 RESEARCH := ../../research/floatproof
 HARNESS := $(RESEARCH)/harness
+HARNESS_C := $(RESEARCH)/harness-c
 HBIN := $(HARNESS)/target/release
 TMP := $(or $(TMPDIR),/tmp)/floatproof-gate
 
 .PHONY: verify verify-full findings build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
-	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench
+	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
+	cert-yy yy-certs yy-mutate yy-pycheck yy-variants harness-yy
 
-verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32
+verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 cert-yy
 	@echo "floatproof: all quick gates passed"
 
 build:
@@ -60,7 +66,23 @@ corpus32: build
 	@$(BIN) corpus $(TMP)/corpus f32 > /dev/null
 	@cmp corpus/f32_hard.tsv $(TMP)/corpus/f32_hard.tsv && echo "gate: corpus/f32_hard.tsv reproduced"
 
-verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench
+# Gate 7b (OP-05): the yy certificates, PROOF.md section 7. Re-derive
+# proofs/yyjson_f32.cert, yyjson_f64.cert (yyjson 0.13.0) and yy_f64.cert
+# (yy_double.c) byte for byte with 0 failures; each of the 8 injected yy defects
+# must be rejected; tools/check_cert_yy.py re-derives all three independently.
+cert-yy: yy-certs yy-mutate yy-pycheck
+yy-certs: build
+	@$(BIN) yy-cert check proofs
+yy-mutate: build
+	@$(BIN) yy-cert mutate
+yy-pycheck:
+	@$(PY) tools/check_cert_yy.py proofs
+
+# Three harmless-looking changes must still certify every yy target (verify-full).
+yy-variants: build
+	@$(BIN) yy-cert variants
+
+verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy yy-variants harness-yy bench
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -101,6 +123,15 @@ std-f16:
 # Gate 15: numpy / ml_dtypes round-trips, shortness and closeness; numpy Dragon4 for f16.
 numpy: build
 	@$(PY) $(RESEARCH)/oracles/check_small.py $(abspath $(BIN))
+
+# Gate 16 (OP-05): the real C code. Fetch the pinned yyjson 0.13.0 and
+# yy_double.c sources (SHA-256 checked), compile them unmodified, then: both C
+# pow10 tables == the model's; every value the yy certificates name (C == model,
+# C == certified digits, writer text parses back); 1,000,000 seeded random f64
+# through both C versions; all 2^31 positive finite f32 through yyjson's f32
+# path == model. Prints UNVERIFIED without network access or a C compiler.
+harness-yy: build
+	@CARGO=$(CARGO) CC=$(CC) $(HARNESS_C)/run.sh $(CURDIR)/proofs
 
 bench: $(HBIN)/floatproof-harness
 	@cd $(HARNESS) && target/release/floatproof-harness bench

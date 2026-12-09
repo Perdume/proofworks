@@ -33,3 +33,4 @@ node_modules/
 /evals/results/
 # Lean build output (lean/README.md)
 /lean/.lake/
+/research/floatproof/harness-c/vendor/
