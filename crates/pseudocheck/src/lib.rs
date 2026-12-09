@@ -20,19 +20,18 @@
 //! offline web app ([`run`]): `inspect`, `risk`, `search`, `preview`,
 //! `xlsx`, `report`.
 //!
-//! The risk engine is `kanon` (R11-01). Until it is merged, [`kanon_stub`]
-//! implements its contract.
+//! The risk engine is [`kanon`] (k-anonymity, l-diversity, the
+//! generalization lattice and the Korean hierarchies).
 #![deny(unsafe_code)]
 
 pub mod json;
-pub mod kanon_stub;
 pub mod report;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
+pub use ::kanon;
 use json::{Json, push_str};
 use kanon::{Column, Hierarchy, Role, SearchOptions, Suppress};
-pub use kanon_stub as kanon;
 use std::fmt::Write as _;
 use xlsxread::{SheetState, Workbook};
 
@@ -1154,12 +1153,25 @@ pub fn risk_report(p: &Prepared) -> String {
     out
 }
 
-/// `search`: every minimal passing node with its figures.
-pub fn search_report(p: &Prepared) -> (String, Vec<kanon::Candidate>) {
+/// `search`: every minimal passing node with its figures. A lattice too large
+/// to search is reported in `refused` (limit some columns first), not as "no
+/// candidate".
+pub fn search_report(p: &Prepared) -> (String, Vec<kanon::Candidate>, Option<String>) {
     let o = p.search_options();
-    let cands = if p.qi.is_empty() { Vec::new() } else { kanon::search(&p.cols, &o) };
+    let (cands, refused) = match p.qi.is_empty() {
+        true => (Vec::new(), None),
+        false => match kanon::try_search(&p.cols, &o) {
+            Ok((c, _)) => (c, None),
+            Err(e) => (Vec::new(), Some(e.to_string())),
+        },
+    };
     let mut out = String::from("{\"qi\":");
     qi_json(&mut out, p);
+    out.push_str(",\"refused\":");
+    match &refused {
+        Some(m) => push_str(&mut out, m),
+        None => out.push_str("null"),
+    }
     let _ = write!(
         out,
         ",\"k\":{},\"l\":{},\"suppress\":{},\"limit_rows\":{},\"rows\":{},\"candidates\":[",
@@ -1189,7 +1201,7 @@ pub fn search_report(p: &Prepared) -> (String, Vec<kanon::Candidate>) {
         );
     }
     out.push_str("]}");
-    (out, cands)
+    (out, cands, refused)
 }
 
 /// Class-size bands for the bar chart: label and people in classes of that size.

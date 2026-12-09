@@ -49,9 +49,13 @@ def cnf_comment(k, n, h, restrict, rdepth, structural):
             + (" --structural" if structural else ""))
 
 
+CTX = {}   # nvars, clauses, comment: set before the worker pool forks
+
+
 def refute(job):
-    """Solve one CNF with LRAT output and check it. Returns a result row."""
-    tag, cnf, timeout, lrat = job
+    """Write one CNF (base + extra clauses), solve it with a proof, check the proof."""
+    tag, cnf, timeout, lrat, extra = job
+    write_cnf(cnf, CTX["nvars"], CTX["clauses"], extra, CTX["comment"] + f", {tag.replace(':', ' ')}")
     prf = cnf[:-4] + (".lrat" if lrat else ".drat")
     cmd = ([CADICAL, "-q", "--lrat=true", "--binary=false", cnf, prf] if lrat
            else [KISSAT, "-q", "--unsat", cnf, prf])
@@ -122,6 +126,7 @@ def main():
     ap.add_argument("--sample", type=int, default=0)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--lrat", action="store_true", help="CaDiCaL + LRAT instead of kissat + DRAT")
+    ap.add_argument("--resume", action="store_true", help="keep finished jobs from OUT/<name>.journal")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     table = maj_cnf.thr_size_table(a.restrict) if a.restrict else None
@@ -144,52 +149,72 @@ def main():
     status = {}            # tag -> "UNSAT" (verified) | "SPLIT" | other
     children = {}          # tag -> list of sub-cube tags
     rows = []
+    CTX.update(nvars=nvars, clauses=clauses, comment=comment)
     pool = Pool(a.j)
     pending = [0]
     t_start = time.time()
+    journal = os.path.join(a.out, name + f"_d{a.depth}.journal")
+    done_jobs = set()
 
     def submit(kind, tag, lits, subs, timeout):
+        if (kind, tag) in done_jobs:
+            return
         p = os.path.join(a.out, f"{name}_{tag}.cnf")
         if kind == "cube":
             extra = [[x] for x in lits]
         else:                                   # cover of `lits` by `subs`
             extra = [[x] for x in lits] + [[-x for x in c] for c in subs]
-        write_cnf(p, nvars, clauses, extra, comment + f", {kind} {tag}")
         pending[0] += 1
-        pool.apply_async(refute, ((f"{kind}:{tag}", p, timeout, a.lrat),), callback=done)
+        pool.apply_async(refute, ((f"{kind}:{tag}", p, timeout, a.lrat, extra),), callback=done)
 
     results = []
 
     def done(row):
         results.append(row)
 
-    def handle(row):
+    def register_split(tag):
+        lits = allcubes[tag]
+        subs = cuber.extend(lits)
+        ctags = []
+        for j, c in enumerate(subs):
+            ct = f"{tag}.{j}"
+            allcubes[ct] = c
+            ctags.append(ct)
+        children[tag] = ctags
+        return subs, ctags
+
+    def handle(row, replay=False):
         kind, tag = row["tag"].split(":", 1)
-        st = {10: "SAT", 20: "UNSAT", 124: "TIMEOUT"}.get(row["rc"], f"rc{row['rc']}")
-        if st == "UNSAT" and not row.get("verified"):
-            st = "UNSAT-UNCHECKED"
-        lits = allcubes.get(tag, [])
-        if kind == "cube" and st == "TIMEOUT" and a.split and len(lits) // 3 < a.max_depth and not a.sample:
-            subs = cuber.extend(lits)
-            ctags = []
-            for j, c in enumerate(subs):
-                ct = f"{tag}.{j}"
-                allcubes[ct] = c
-                ctags.append(ct)
-            children[tag] = ctags
-            st = "SPLIT"
-            submit("cover", tag, lits, subs, None)
-            for ct in ctags:
-                submit("cube", ct, allcubes[ct], None, None if (len(allcubes[ct]) // 3 >= a.max_depth) else a.split)
+        if replay:
+            st = row["status"]
+        else:
+            st = {10: "SAT", 20: "UNSAT", 124: "TIMEOUT"}.get(row["rc"], f"rc{row['rc']}")
+            if st == "UNSAT" and not row.get("verified"):
+                st = "UNSAT-UNCHECKED"
+            lits = allcubes.get(tag, [])
+            if kind == "cube" and st == "TIMEOUT" and a.split and len(lits) // 3 < a.max_depth and not a.sample:
+                st = "SPLIT"
+        if kind == "cube" and st == "SPLIT":
+            subs, ctags = register_split(tag)
+            if not replay:
+                submit("cover", tag, allcubes[tag], subs, None)
+                for ct in ctags:
+                    submit("cube", ct, allcubes[ct], None,
+                           None if (len(allcubes[ct]) // 3 >= a.max_depth) else a.split)
         row["status"] = st
         row["kind"] = kind
         if kind == "cube":
             status[tag] = st
         else:
             status["cover:" + tag] = st
+        if st in ("UNSAT", "SPLIT"):
+            done_jobs.add((kind, tag))
         rows.append(row)
-        print(f"[{time.time() - t_start:8.1f}s] {kind:5} {tag:>14} {st:8} {row['solve']:9.2f}s"
-              + (f" (+{row.get('check', 0)}s check)" if 'check' in row else ""), flush=True)
+        if not replay:
+            with open(journal, "a") as jf:
+                jf.write(json.dumps(row) + "\n")
+            print(f"[{time.time() - t_start:8.1f}s] {kind:5} {tag:>14} {st:8} {row['solve']:9.2f}s"
+                  + (f" (+{row.get('check', 0)}s check)" if 'check' in row else ""), flush=True)
 
     idx = list(range(len(cubes)))
     if a.sample:
@@ -197,10 +222,25 @@ def main():
         idx = sorted(idx[: a.sample])
     for i in idx:
         allcubes[f"c{i}"] = cubes[i]
+    allcubes["top"] = []
+    if a.resume and os.path.exists(journal):
+        old_rows = [json.loads(l) for l in open(journal) if l.strip()]
+        for row in old_rows:                  # parents come before their children in the journal
+            if row["status"] in ("UNSAT", "SPLIT"):
+                handle(row, replay=True)
+        print(f"resumed {len(rows)} finished jobs from {os.path.basename(journal)}", flush=True)
+    elif os.path.exists(journal):
+        os.remove(journal)
+    for i in idx:
         submit("cube", f"c{i}", cubes[i], None, a.split or a.timeout)
     if not a.sample:
-        allcubes["top"] = []
         submit("cover", "top", [], cubes, None)
+    for tag in list(children):                # open work under splits found in the journal
+        submit("cover", tag, allcubes[tag], [allcubes[c] for c in children[tag]], None)
+        for ct in children[tag]:
+            if ct not in children:
+                submit("cube", ct, allcubes[ct], None,
+                       None if (len(allcubes[ct]) // 3 >= a.max_depth) else a.split)
     while pending[0]:
         while results:
             row = results.pop(0)

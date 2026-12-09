@@ -106,6 +106,12 @@ fn analyze_job(id: &str, line: u32, job: &Node, inputs: &Inputs) -> JobReport {
         return report;
     };
     collect_rewrites(matrix, &mut report.rewrites);
+    if let Some(key) = duplicate_key(matrix) {
+        // GitHub's workflow reader refuses the whole file; a `fromJSON`
+        // matrix with such keys is accepted (expand keeps the first).
+        report.outcome = Outcome::Rejected(MatrixError::DuplicateKey { key });
+        return report;
+    }
     let value = match resolve_dynamic(id, matrix, inputs, &mut report.expressions) {
         Ok(v) => v,
         Err(needs) => {
@@ -258,6 +264,24 @@ fn collect_expressions(n: &Node, out: &mut Vec<(u32, String)>) {
         Kind::Seq(items) => items.iter().for_each(|i| collect_expressions(i, out)),
         Kind::Map(entries) => entries.iter().for_each(|e| collect_expressions(&e.value, out)),
         _ => {}
+    }
+}
+
+/// The first key that repeats an earlier key of the same mapping, ignoring
+/// case (observed: a workflow file with `os:` and `OS:` in one matrix is
+/// rejected).
+fn duplicate_key(n: &Node) -> Option<String> {
+    match &n.kind {
+        Kind::Seq(items) => items.iter().find_map(duplicate_key),
+        Kind::Map(entries) => {
+            for (i, e) in entries.iter().enumerate() {
+                if entries[..i].iter().any(|p| eq_ignore_case(&p.key, &e.key)) {
+                    return Some(e.key.clone());
+                }
+            }
+            entries.iter().find_map(|e| duplicate_key(&e.value))
+        }
+        _ => None,
     }
 }
 
