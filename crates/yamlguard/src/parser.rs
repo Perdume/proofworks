@@ -64,7 +64,7 @@ impl Parser {
     pub fn with_limits(text: &str, limits: &Limits) -> Result<Parser> {
         let chars = crate::input::chars(text)?;
         Ok(Parser {
-            scanner: Scanner::new(chars, limits.max_depth),
+            scanner: Scanner::new(chars, limits.max_depth, limits.libyaml_indentation),
             state: State::StreamStart,
             states: Vec::new(),
             tags: Vec::new(),

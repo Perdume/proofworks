@@ -34,7 +34,7 @@ exit status:
   1  some address is not, or has a hazard, or models disagree
   2  usage error (unknown command or option, bad -x escape, input not UTF-8)";
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
     let (flags, mut words) = cli::flags_and_operands(&["--json", "-x", "--smtputf8"]);
     let has = |f: &str| flags.iter().any(|g| g == f);

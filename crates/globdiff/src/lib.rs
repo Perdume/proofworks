@@ -12,7 +12,8 @@
 //! `pathlib` and `glob`, Go's `path` / `path/filepath` and BuildKit's
 //! `.dockerignore` handling are ported from CPython, the Go standard library
 //! and moby/patternmatcher + fsutil. Each dialect is checked against the
-//! real program on a recorded corpus (`tests/corpus.rs`).
+//! real program on a recorded corpus (`tests/corpus.rs`); the GitHub Actions
+//! filters and CODEOWNERS against github.com itself (`tests/github.rs`).
 //!
 //! ```
 //! use globdiff::{compare, matches, Dialect, Options};
@@ -32,6 +33,10 @@
 //! assert_eq!(matches(Dialect::FullMatch, "*.py", "src/a.py", &o), Ok(false));
 //! // .dockerignore: a file inside an excluded directory is left out
 //! assert_eq!(matches(Dialect::Dockerignore, "build", "build/a.o", &o), Ok(true));
+//! // GitHub Actions `paths:`: `**/` may match nothing before the name
+//! assert_eq!(matches(Dialect::GithubActions, "**/README.md", "xREADME.md", &o), Ok(true));
+//! let paths = ["sub-project/**".to_string(), "!sub-project/docs/**".to_string()];
+//! assert_eq!(globdiff::dialect::gha::triggers(&paths, false, &["sub-project/docs/a.md"]), Ok(false));
 //! let all = compare("*.JS", "a.js", &Options { nocase: true, ..o });
 //! assert!(all.iter().all(|(d, r)| *r == Ok(true) || !globdiff::dialect::row(*d).options.contains(&"nocase")));
 //! ```
@@ -98,6 +103,11 @@ pub enum Dialect {
     /// One `.dockerignore` line as BuildKit reads it (moby/patternmatcher
     /// 0.6.1, tonistiigi/fsutil).
     Dockerignore,
+    /// A GitHub Actions `paths`/`branches`/`tags` filter pattern (recorded
+    /// on github.com, 2026-12).
+    GithubActions,
+    /// A CODEOWNERS pattern (GitHub's reading).
+    Codeowners,
 }
 
 impl Dialect {

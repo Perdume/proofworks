@@ -1,0 +1,2 @@
+# Python dependency-specifier oracle for crates/verdiff pep508 (pip 26.3 vendors this version).
+packaging==26.3

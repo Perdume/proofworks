@@ -1,17 +1,18 @@
 # THR_3^6 exact monotone (AND/OR, fan-in 2) circuit size: maj_cnf.py -k 3 --restrict table6.txt --rdepth 1 --structural
 # restriction table table6.txt sha256 412c556ae7615c47
 # columns: h  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim
-1  UNSAT  0.00  0.04  186db3bd52c2a67c  950219a3a6d75059  s VERIFIED
-2  UNSAT  0.00  0.06  c24db1c350519c88  60f2822094317738  s VERIFIED
-3  UNSAT  0.00  0.05  dfbec261f501c59c  a628d4725da39d24  s VERIFIED
-4  UNSAT  0.00  0.06  6aa6854fa506cc58  df7fcb719c0c7009  s VERIFIED
-5  UNSAT  0.00  0.06  93efa8826f280702  560b19706e03436d  s VERIFIED
+1  UNSAT  0.01  0.06  186db3bd52c2a67c  950219a3a6d75059  s VERIFIED
+2  UNSAT  0.01  0.06  c24db1c350519c88  60f2822094317738  s VERIFIED
+3  UNSAT  0.01  0.07  dfbec261f501c59c  a628d4725da39d24  s VERIFIED
+4  UNSAT  0.01  0.07  6aa6854fa506cc58  df7fcb719c0c7009  s VERIFIED
+5  UNSAT  0.00  0.05  93efa8826f280702  560b19706e03436d  s VERIFIED
 6  UNSAT  0.00  0.06  919dafd22c2cf9a2  9392ce5a78589e67  s VERIFIED
-7  UNSAT  0.00  0.06  023a3ecab0b9ef23  d0dc823bd486ac83  s VERIFIED
+7  UNSAT  0.01  0.06  023a3ecab0b9ef23  d0dc823bd486ac83  s VERIFIED
 8  UNSAT  0.01  0.06  cef2f0a2a972f6f1  11ce8e3147090c07  s VERIFIED
 9  UNSAT  0.01  0.07  e3238fa94d6c353d  290501c6c0735f71  s VERIFIED
-10  UNSAT  0.01  0.07  1dd9dbe6bac49baf  16af2608ccc919dc  s VERIFIED
-11  UNSAT  0.01  0.07  ef969fa0657b7f10  a6c7ba09900392cf  s VERIFIED
-12  UNSAT  0.10  0.54  23d116b7bb46abed  f1affd4b7ebfe2f5  s VERIFIED
+10  UNSAT  0.01  0.08  1dd9dbe6bac49baf  16af2608ccc919dc  s VERIFIED
+11  UNSAT  0.02  0.11  ef969fa0657b7f10  a6c7ba09900392cf  s VERIFIED
+12  UNSAT  0.11  0.53  23d116b7bb46abed  f1affd4b7ebfe2f5  s VERIFIED
 13  UNSAT  105s  -  e3e56b26b8ccc74c  cubes  VERIFIED THR3_6_g13_r1s_d3.cert
-THR_3^6: lower bound 14 (h = 1..13 refuted)
+14  UNSAT  16116s  -  dd538876155cad4d  cubes  VERIFIED THR3_6_g14_r1s_d3.cert
+THR_3^6: lower bound 15 (h = 1..14 refuted)

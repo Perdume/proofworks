@@ -43,8 +43,8 @@ fn message(h: Hazard) -> &'static str {
     }
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub fn main() {
+    let args: Vec<String> = cli::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "pep440") {
         cli_pep440::main(&args[1..]);
     }

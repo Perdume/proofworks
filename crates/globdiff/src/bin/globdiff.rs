@@ -3,6 +3,7 @@
 //!   globdiff [compare] [OPTIONS] PATTERN PATH...    every dialect side by side
 //!   globdiff match -d DIALECT [OPTIONS] PATTERN PATH...
 //!   globdiff list -d DIALECT [OPTIONS] -f FILE PATH...
+//!   globdiff list -d gha --filter KEY (-f FILE | -p PATTERN...) PATH...
 //!   globdiff dialects [--json]
 //!
 //! Exit status: 0 yes (compare: the dialects agree; match/list: every path
@@ -25,9 +26,14 @@ Usage:
   globdiff match -d DIALECT [OPTIONS] PATTERN PATH...
         one dialect; exit 0 when every PATH matches
   globdiff list -d DIALECT [OPTIONS] (-f FILE | -p PATTERN...) PATH...
-        a pattern file with the dialect's list rule (gitignore and
-        dockerignore: the last matching line decides, `!` re-includes;
-        others: any line matches)
+        a pattern file with the dialect's list rule (gitignore,
+        dockerignore, gha: the last matching line decides, `!` re-includes;
+        codeowners: the file, the last matching line decides, a line
+        without owners unowns; others: any line matches)
+  globdiff list -d gha --filter KEY (-f FILE | -p PATTERN...) PATH...
+        does a workflow with this filter run for a push that changed these
+        PATHs (KEY paths, paths-ignore) or for this ref (branches,
+        branches-ignore, tags, tags-ignore)? exit 0 when it runs
   globdiff dialects [--json]
         the dialects, their versions and options
 
@@ -47,8 +53,10 @@ Options:
                       no PATH operand they are read from it anyway)
       --json          one JSON object per PATH (JSON Lines): `input` the path,
                       `ok` the exit-0 condition for it, then the answers
-  -f, --file FILE     (list) the pattern file, one pattern per line
+  -f, --file FILE     (list) the pattern file, one pattern per line (gha:
+                      blank lines are skipped)
   -p, --pattern PAT   (list) a pattern; repeatable
+      --filter KEY    (list -d gha) the workflow key the patterns are under
   -h, --help          this help
   -V, --version       the version
 
@@ -67,6 +75,7 @@ struct Args {
     json: bool,
     file: Option<String>,
     patterns: Vec<String>,
+    filter: Option<String>,
     rest: Vec<String>,
 }
 
@@ -113,6 +122,15 @@ fn parse(argv: &[String], list_mode: bool) -> Result<Args, String> {
             "--json" => a.json = true,
             "-f" | "--file" if list_mode => a.file = Some(value(flag)?),
             "-p" | "--pattern" if list_mode => a.patterns.push(value(flag)?),
+            "--filter" if list_mode => {
+                let v = value(flag)?;
+                const KEYS: [&str; 6] =
+                    ["paths", "paths-ignore", "branches", "branches-ignore", "tags", "tags-ignore"];
+                if !KEYS.contains(&v.as_str()) {
+                    return Err(format!("unknown filter '{v}' ({})", KEYS.join(", ")));
+                }
+                a.filter = Some(v);
+            }
             _ => return Err(format!("unknown option '{s}'")),
         }
         i += 1;
@@ -318,6 +336,11 @@ fn cmd_list(argv: &[String]) -> ExitCode {
             }
             Err(e) => cli::fatal(format_args!("{f}: {e}")),
         }
+        if d == Dialect::GithubActions {
+            // A YAML list has no blank items; a blank line in the file is
+            // layout, not the empty pattern GitHub refuses.
+            patterns.retain(|p| !p.is_empty());
+        }
     }
     if patterns.is_empty() {
         return usage_error("list needs -f FILE or -p PATTERN");
@@ -327,6 +350,12 @@ fn cmd_list(argv: &[String]) -> ExitCode {
         Ok(_) => return usage_error("missing PATH"),
         Err(e) => return usage_error(&e),
     };
+    if let Some(key) = &a.filter {
+        if d != Dialect::GithubActions {
+            return usage_error("--filter needs -d gha");
+        }
+        return cmd_filter(key, &patterns, &paths, a.json);
+    }
     let list = PatternList::new(d, &patterns);
     let mut code = 0u8;
     let mut out = io::stdout().lock();
@@ -389,6 +418,89 @@ fn cmd_list(argv: &[String]) -> ExitCode {
     ExitCode::from(code)
 }
 
+/// `input` of a `--filter` answer: the changed files of the push (an array,
+/// CLI.md: several inputs, one result) or the ref name.
+fn json_input(s: &mut String, key: &str, g: &[&str]) {
+    if key.starts_with("paths") {
+        s.push('[');
+        for (k, p) in g.iter().enumerate() {
+            if k > 0 {
+                s.push(',');
+            }
+            json_str(s, p);
+        }
+        s.push(']');
+    } else {
+        json_str(s, g[0]);
+    }
+}
+
+/// `list -d gha --filter KEY`: one answer for the push (paths) or per ref.
+fn cmd_filter(key: &str, patterns: &[String], paths: &[String], json: bool) -> ExitCode {
+    let ignore = key.ends_with("-ignore");
+    let mut out = io::stdout().lock();
+    // A push changes several files at once; a ref is one name per push.
+    let groups: Vec<Vec<&str>> = if key.starts_with("paths") {
+        vec![paths.iter().map(String::as_str).collect()]
+    } else {
+        paths.iter().map(|p| vec![p.as_str()]).collect()
+    };
+    let list = PatternList::new(Dialect::GithubActions, patterns);
+    let o = Options::default();
+    let mut code = 0u8;
+    for g in &groups {
+        match dialect::gha::triggers(patterns, ignore, g) {
+            Ok(runs) => {
+                if !runs {
+                    code = code.max(1);
+                }
+                if json {
+                    let mut s = String::from("{\"input\":");
+                    json_input(&mut s, key, g);
+                    s.push_str(&format!(",\"ok\":{runs},\"filter\":"));
+                    json_str(&mut s, key);
+                    s.push_str(&format!(",\"runs\":{runs}}}"));
+                    let _ = writeln!(out, "{s}");
+                    continue;
+                }
+                for p in g {
+                    // triggers() succeeded, so every pattern compiles.
+                    let (sel, why) = match list.decide(p, &o) {
+                        Ok(dec) => (
+                            dec.selected,
+                            dec.by.map(|k| format!("\tline {}: {}", k + 1, patterns[k])).unwrap_or_default(),
+                        ),
+                        Err(_) => (false, String::new()),
+                    };
+                    let word = match (ignore, sel) {
+                        (false, true) => "included",
+                        (false, false) => "not included",
+                        (true, true) => "ignored",
+                        (true, false) => "not ignored",
+                    };
+                    let _ = writeln!(out, "{word}\t{p}{why}");
+                }
+                let _ = writeln!(out, "=> {} ({key})", if runs { "runs" } else { "does not run" });
+            }
+            Err(e) => {
+                code = 2;
+                if json {
+                    let mut s = String::from("{\"input\":");
+                    json_input(&mut s, key, g);
+                    s.push_str(",\"ok\":false,\"error\":");
+                    json_str(&mut s, &e.to_string());
+                    s.push('}');
+                    let _ = writeln!(out, "{s}");
+                } else {
+                    let (ans, why) = answer_text(&Err(e));
+                    let _ = writeln!(out, "{ans}\t{}\t{why}", g.join(" "));
+                }
+            }
+        }
+    }
+    ExitCode::from(code)
+}
+
 fn cmd_dialects(argv: &[String]) -> ExitCode {
     let json = match argv {
         [] => false,
@@ -427,16 +539,16 @@ fn cmd_dialects(argv: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let argv: Vec<String> = cli::args().skip(1).collect();
     if argv.is_empty() {
         cli::stdin_or_usage(USAGE);
         return usage_error("missing PATTERN");
     }
     match argv[0].as_str() {
         "help" => {
-            print!("{USAGE}");
+            print!("{}", cli::usage_text(USAGE));
             ExitCode::SUCCESS
         }
         "compare" => cmd_compare(&argv[1..]),

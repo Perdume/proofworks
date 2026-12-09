@@ -141,11 +141,14 @@ pub(crate) struct Scanner {
     /// top slot can become possible again), which keeps the stale-key scan
     /// linear for deeply nested flow collections.
     live_key: usize,
+    /// `Limits::libyaml_indentation`: no indentation check for flow content and
+    /// quoted-scalar continuation lines.
+    lenient_indent: bool,
     error: Option<Error>,
 }
 
 impl Scanner {
-    pub fn new(chars: Vec<char>, max_depth: usize) -> Scanner {
+    pub fn new(chars: Vec<char>, max_depth: usize, lenient_indent: bool) -> Scanner {
         Scanner {
             chars,
             pos: 0,
@@ -167,6 +170,7 @@ impl Scanner {
             in_quoted: false,
             content_on_line: false,
             live_key: 0,
+            lenient_indent,
             error: None,
         }
     }
@@ -350,7 +354,7 @@ impl Scanner {
             if self.tab_before() && self.flow_level == 0 && sp <= self.indent {
                 return Err(self.tab_err(self.mark, "tab character used as indentation"));
             }
-            if self.flow_level > 0 && sp <= self.indent && self.indent >= 0 {
+            if self.flow_level > 0 && sp <= self.indent && self.indent >= 0 && !self.lenient_indent {
                 return Err(self.err(self.mark, "flow content is not indented more than the enclosing block"));
             }
         }
@@ -450,11 +454,15 @@ impl Scanner {
         let end = pos >= self.chars.len();
         while let Some(i) = self.first_possible_key() {
             let k = self.simple_keys[i];
-            if !(end || k.mark.line < line || k.pos + 1024 < pos) {
+            // go-yaml v4 keeps a key possible across lines (a ':' on a later line
+            // just cannot use it) and reports a required one where it is dropped
+            let stale = if self.lenient_indent { end } else { end || k.mark.line < line || k.pos + 1024 < pos };
+            if !stale {
                 break;
             }
             if k.required {
-                return Err(self.err(k.mark, "could not find expected ':' after this implicit key"));
+                let at = if self.lenient_indent { self.mark } else { k.mark };
+                return Err(self.err(at, "could not find expected ':' after this implicit key"));
             }
             self.simple_keys[i].possible = false;
         }
@@ -480,9 +488,11 @@ impl Scanner {
     }
 
     fn remove_simple_key(&mut self) -> Result<()> {
+        let at = self.mark;
+        let lenient = self.lenient_indent;
         let k = self.simple_keys.last_mut().expect("simple key slot");
         if k.possible && k.required {
-            let m = k.mark;
+            let m = if lenient { at } else { k.mark };
             return Err(self.err(m, "could not find expected ':' after this implicit key"));
         }
         k.possible = false;
@@ -645,8 +655,12 @@ impl Scanner {
     }
 
     fn fetch_value(&mut self) -> Result<()> {
+        // go-yaml v4 (not libyaml) rejects a flow `:` that is no deeper than the block
+        if self.lenient_indent && self.flow_level > 0 && (self.mark.column as isize) <= self.indent {
+            return Err(self.err(self.mark, "mapping values are not allowed in this context"));
+        }
         let k = *self.simple_keys.last().expect("simple key slot");
-        if k.possible {
+        if k.possible && (!self.lenient_indent || k.mark.line == self.mark.line) {
             let t = Token { kind: TokenKind::Key, start: k.mark, end: k.mark };
             self.tokens.insert(k.token_number - self.tokens_parsed, t);
             self.roll_indent(k.mark.column as isize, Some(k.token_number), TokenKind::BlockMappingStart, k.mark, k.after_tab)?;
@@ -810,6 +824,10 @@ impl Scanner {
                 TokenKind::TagDirective(handle, prefix)
             }
             _ => {
+                if self.lenient_indent {
+                    // libyaml knows only %YAML and %TAG
+                    return Err(self.err(m, "found unknown directive name"));
+                }
                 // Reserved directive: parameters are any non-space runs.
                 loop {
                     while is_blank(self.ch(0)) {
@@ -1196,7 +1214,7 @@ impl Scanner {
             if leading_blanks {
                 // a continuation line: indentation must be deeper than the
                 // enclosing block (s-flow-line-prefix)
-                if !(is_z(self.ch(0)) && self.pos >= self.chars.len()) && self.indent >= 0 && (self.line_indent() as isize) <= self.indent {
+                if !(is_z(self.ch(0)) && self.pos >= self.chars.len()) && self.indent >= 0 && (self.line_indent() as isize) <= self.indent && !self.lenient_indent {
                     return Err(self.err(self.mark, "continuation line of a quoted scalar is not indented enough"));
                 }
                 match leading_break {
@@ -1298,7 +1316,7 @@ impl Scanner {
             if leading_blanks {
                 let c = self.ch(0);
                 let content = !(c == '#' || (is_z(c) && self.pos >= self.chars.len()) || self.is_document_marker());
-                if content && (self.line_indent() as isize) < indent && self.indent >= 0 {
+                if content && (self.line_indent() as isize) < indent && self.indent >= 0 && !(self.lenient_indent && self.flow_level > 0) {
                     if self.flow_level == 0 {
                         return Err(self.tab_err(self.mark, "tab character used as indentation"));
                     }

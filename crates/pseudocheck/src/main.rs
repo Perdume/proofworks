@@ -244,7 +244,7 @@ fn real(args: &[String]) -> Result<bool, String> {
     }
     let mut p = prepare(&bytes, &plan).map_err(|e| format!("{input}: {}", e.message))?;
     let risk = risk_report(&p);
-    let (search, cands) = search_report(&p);
+    let (search, cands, refused) = search_report(&p);
     let now = pseudocheck::kanon::risk(&p.cols, &p.bottom(), p.plan.k, p.l());
     let mut ok = now.below_k_rows == 0 && now.below_l_classes == 0;
     let mut applied = String::new();
@@ -277,9 +277,9 @@ fn real(args: &[String]) -> Result<bool, String> {
         applied.push('}');
     }
     if a.json {
-        println!("{}", json_line(&input, ok, &p, &now, &risk, &search, &applied, cands.is_empty()));
+        println!("{}", json_line(&input, ok, &p, &now, &risk, &search, &applied, cands.is_empty(), refused.as_deref()));
     } else {
-        print_text(&input, &p, &now, &cands, &applied);
+        print_text(&input, &p, &now, &cands, &applied, refused.as_deref());
     }
     Ok(ok)
 }
@@ -304,6 +304,7 @@ fn json_line(
     search: &str,
     applied: &str,
     none: bool,
+    refused: Option<&str>,
 ) -> String {
     let mut findings = Vec::new();
     let rows = p.data.rows;
@@ -342,6 +343,8 @@ fn json_line(
     }
     if p.qi.is_empty() {
         findings.push(cli::finding_json("pseudocheck/no-quasi-identifiers", "medium", "준식별자 열이 없어요"));
+    } else if let Some(m) = refused {
+        findings.push(cli::finding_json("pseudocheck/too-many-combinations", "high", m));
     } else if none {
         findings.push(cli::finding_json(
             "pseudocheck/no-candidate",
@@ -360,7 +363,14 @@ fn json_line(
     cli::json_line(input, ok, &findings, &extra)
 }
 
-fn print_text(input: &str, p: &Prepared, now: &pseudocheck::kanon::Risk, cands: &[pseudocheck::kanon::Candidate], applied: &str) {
+fn print_text(
+    input: &str,
+    p: &Prepared,
+    now: &pseudocheck::kanon::Risk,
+    cands: &[pseudocheck::kanon::Candidate],
+    applied: &str,
+    refused: Option<&str>,
+) {
     let rows = p.data.rows;
     let pc = |n: usize| n as f64 * 100.0 / rows.max(1) as f64;
     println!("{input}: {}명 ({}행 머리글)", rows, p.data.header + 1);
@@ -386,6 +396,10 @@ fn print_text(input: &str, p: &Prepared, now: &pseudocheck::kanon::Risk, cands: 
     );
     if p.qi.is_empty() {
         println!("준식별자 열이 없어요.");
+        return;
+    }
+    if let Some(m) = refused {
+        println!("{m}");
         return;
     }
     println!(

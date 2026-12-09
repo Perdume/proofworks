@@ -52,19 +52,19 @@ lines that matter: signals, major changes, new packages.
    Install and register it once (`cargo install --git https://github.com/Perdume/proofworks proofkit`,
    then `claude mcp add proofkit -- proofkit mcp`; the `proofworks` plugin registers the
    server for you).
-2. **`lockdiff` CLI**. If it is not on `PATH` and `cargo` is, install it (one binary, no
-   dependencies):
+2. **`proofkit lockdiff`** (same engine, on the command line). If `proofkit` is not on `PATH`
+   and `cargo` is, install it (one binary with every tool of this workspace, no dependencies):
 
    ```sh
-   cargo install --git https://github.com/Perdume/proofworks lockdiff
+   cargo install --git https://github.com/Perdume/proofworks proofkit
    ```
 
-   `lockdiff --git REV PATH` compares PATH at REV with the working tree,
-   `lockdiff BEFORE AFTER` compares two files, `lockdiff list FILE` lists every package as
-   the package manager reads it, `lockdiff explain [SIGNAL]` says what a signal means.
+   `proofkit lockdiff --git REV PATH` compares PATH at REV with the working tree,
+   `proofkit lockdiff BEFORE AFTER` compares two files, `proofkit lockdiff list FILE` lists every package as
+   the package manager reads it, `proofkit lockdiff explain [SIGNAL]` says what a signal means.
    `--top N` (default 20, `0` = all), `--json` (one line), `--fail-on high|medium|low|never`.
    Exit status: 0 no signal at the `--fail-on` level (default `high`), 1 such a signal,
-   2 a usage or input error. The `formats` list of `lockdiff --help` names the lockfiles this
+   2 a usage or input error. The `formats` list of `proofkit lockdiff --help` names the lockfiles this
    build reads: npm `package-lock.json` v1-v4, `npm-shrinkwrap.json` and
    `node_modules/.package-lock.json`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `pdm.lock`,
    hash-pinned `requirements*.txt`, `go.mod` and `go.sum` today (not yet `yarn.lock` or
@@ -112,7 +112,7 @@ update, whatever it looks like.
 
 ```console
 $ sh pr-checkout.sh express
-$ lockdiff --git origin/main package-lock.json
+$ proofkit lockdiff --git origin/main package-lock.json
 npm lockfile v3: 69 -> 66 packages (68 -> 66 names)
 4 added, 6 removed, 22 upgraded (17 major, 5 minor; 18 outside the old caret range), 0 downgraded; names with several versions 1 -> 0
 signals: none
@@ -245,7 +245,7 @@ $ sh pr-checkout.sh dotenv
 $ git diff --stat origin/main
  package-lock.json | 10 +++++-----
  1 file changed, 5 insertions(+), 5 deletions(-)
-$ lockdiff --git origin/main package-lock.json; echo "exit=$?"
+$ proofkit lockdiff --git origin/main package-lock.json; echo "exit=$?"
 npm lockfile v3: 66 -> 66 packages (66 -> 66 names)
 0 added, 0 removed, 1 upgraded (1 minor), 0 downgraded; names with several versions 0 -> 0
 signals: 2 high, 0 medium, 0 low
@@ -274,7 +274,7 @@ rather than patched.
 $ sh pr-checkout.sh es5-ext
 $ git log --format=%s origin/main..HEAD
 Update dependency es5-ext to v0.10.62
-$ lockdiff --git origin/main package-lock.json; echo "exit=$?"
+$ proofkit lockdiff --git origin/main package-lock.json; echo "exit=$?"
 npm lockfile v3: 8 -> 8 packages (7 -> 7 names)
 0 added, 0 removed, 2 upgraded (1 minor, 1 patch), 0 downgraded; names with several versions 1 -> 1
 signals: 0 high, 1 medium, 0 low
@@ -284,7 +284,7 @@ changes (2):
   patch      es5-ext 0.10.53 -> 0.10.62  (direct)
   minor      next-tick 1.0.0 -> 1.1.0
 exit=0
-$ lockdiff --fail-on medium --git origin/main package-lock.json > /dev/null; echo "exit=$?"
+$ proofkit lockdiff --fail-on medium --git origin/main package-lock.json > /dev/null; echo "exit=$?"
 exit=1
 ```
 

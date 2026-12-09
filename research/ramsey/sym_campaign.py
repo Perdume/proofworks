@@ -76,7 +76,9 @@ def options(degree, sb):
     o = []
     if degree:
         o += ["--degree", "18", "24"]
-    if sb == 2:
+    if sb == 3:
+        o += ["--sb3"]
+    elif sb == 2:
         o += ["--sb2"]
     elif sb:
         o += ["--sb"]
@@ -84,7 +86,7 @@ def options(degree, sb):
 
 
 def run_case(n, p, k, degree, sb, timeout, outdir, keep_cnf=False, first_limit=30.0, s=5, t=5, first_seed=1):
-    tag = ("" if (s, t) == (5, 5) else f"r{s}{t}_") + f"n{n}_p{p}_k{k}" + ("_deg" if degree else "") + ("_sb2" if sb == 2 else ("_sb" if sb else ""))
+    tag = ("" if (s, t) == (5, 5) else f"r{s}{t}_") + f"n{n}_p{p}_k{k}" + ("_deg" if degree else "") + ({2: "_sb2", 3: "_sb3"}.get(sb, "_sb" if sb else ""))
     rec = {"s": s, "t": t, "n": n, "p": p, "k": k, "f": n - k * p, "degree": "18..24" if degree else None, "sb": sb}
     opts = options(degree, sb)
     t0 = time.time()
@@ -198,6 +200,7 @@ def main():
     ap.add_argument("--degree", action="store_true", help="add degree bounds 18..24 (needs R(4,5)=25)")
     ap.add_argument("--sb", action="store_true", help="add symmetry breaking (see crates/ramsey/src/cnf.rs)")
     ap.add_argument("--sb2", action="store_true", help="--sb plus cycle sorting")
+    ap.add_argument("--sb3", action="store_true", help="--sb2 plus sorting cycles 1.. by their edges to cycle 0")
     ap.add_argument("--timeout", type=float, default=600, help="budget per case, restarts included")
     ap.add_argument("--first-limit", type=float, default=30.0, help="limit of the first attempt")
     ap.add_argument("--out", default=os.path.join(HERE, "sym"))
@@ -212,7 +215,7 @@ def main():
     if not a.cases:
         todo = [c for c in todo if a.min_p <= c[0] <= a.max_p and c[0] > 1]
     for p, k in todo:
-        rec = run_case(a.n, p, k, a.degree, 2 if a.sb2 else a.sb, a.timeout, a.out, a.keep_cnf, a.first_limit, a.s, a.t, a.first_seed)
+        rec = run_case(a.n, p, k, a.degree, 3 if a.sb3 else (2 if a.sb2 else a.sb), a.timeout, a.out, a.keep_cnf, a.first_limit, a.s, a.t, a.first_seed)
         print(json.dumps(rec), flush=True)
         with open(os.path.join(a.out, "results.jsonl"), "a") as fh:
             fh.write(json.dumps(rec) + "\n")
