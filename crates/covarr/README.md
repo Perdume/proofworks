@@ -28,6 +28,12 @@ result is a certificate that anyone can re-check in seconds.
   the anchors CAN(2,13,3) = 15, CAN(3,20,2) = 18, CAN(4,13,2) = 32 (as a
   union of 8 cosets of a binary [13,2] code, reached by plain `covarr ca`), the best known CA(45;3,14,3)
   and CA(363;4,30,3) (see [`catalog/anchors/README.md`](catalog/anchors/README.md)).
+  Every certificate in `catalog/` is also proved in Lean 4 to be the covering array its
+  header names, by the kernel evaluating a checker that is itself proved sound
+  ([`lean/Covarr/README.md`](../../lean/Covarr/README.md)). `catalog/exact/` holds 16
+  arrays whose size is proved optimal in Lean (e.g. CAN(3,k,2) = 12 for 6 <= k <= 11,
+  CAN(4,k,2) = 24 for 7 <= k <= 12), the lower bound by a SAT refutation that Lean's
+  verified LRAT checker accepts.
 - **Real models.** PICT model files: aliases, negative values, weights,
   parameter references, sub-models with their own strength, and constraints
   (`IF/THEN/ELSE`, `AND/OR/NOT`, `=, <>, <, <=, >, >=`, `IN {..}`, `LIKE`,
@@ -84,7 +90,8 @@ ca <N> <t> <k> <v>                  (or: ca <N> <t> levels <v1> ... <vk>)
 `make verify` (from this directory, or `make verify.covarr` at the root):
 hygiene (zero dependencies), `forbid(unsafe_code)` + `no_std` + wasm32 build,
 unit and integration tests (anchors, determinism, constraints against brute
-force, seed rows), both verifiers over `catalog/`, the benchmark gate
+force, seed rows), both verifiers over `catalog/`, the Lean copies of `catalog/` in sync
+(`lean-sync`; `make lean` at the root proves them), the benchmark gate
 (`tools/bench_gate.py`), `records.toml`, a CLI determinism check, and
 `reach32`: `covarr ca 4 13 2` must reach CAN(4,13,2) = 32 rows, with the same
 array on 1 and 4 threads.
