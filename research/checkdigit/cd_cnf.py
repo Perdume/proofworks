@@ -4,9 +4,15 @@ single errors plus the chosen error classes?  Words w in [q]^L, var x[w].
 single: every line (L-1 fixed coords) has exactly one codeword.
 classes: T adjacent transposition ab<->ba, W twin aa<->bb, JT jump transposition abc<->cba,
          JW jump twin aca<->bcb, P phonetic (q=10) 1a<->a0 for a=2..9.
-usage: cd_cnf.py q L CLASSES(e.g. T,W) OUT.cnf"""
+A class can be limited to one adjacent pair: T@i / W@i (i = 0 for positions 1-2, 1 for 2-3, ...).
+usage: cd_cnf.py q L CLASSES(e.g. T,W or T@2,W@1,W@2) OUT.cnf"""
 import itertools, sys
 q, L, classes, out = int(sys.argv[1]), int(sys.argv[2]), set(sys.argv[3].split(',')), sys.argv[4]
+
+
+def on(cls, i):
+    """class cls applies at adjacent pair i (positions i+1, i+2)"""
+    return cls in classes or f"{cls}@{i}" in classes
 words = list(itertools.product(range(q), repeat=L))
 idx = {w: i + 1 for i, w in enumerate(words)}
 cl = []
@@ -23,9 +29,9 @@ def forbid(u, v):
 for w in words:
     for i in range(L - 1):
         a, b = w[i], w[i + 1]
-        if 'T' in classes and a != b:
+        if on('T', i) and a != b:
             forbid(w, w[:i] + (b, a) + w[i + 2:])
-        if 'W' in classes and a == b:
+        if on('W', i) and a == b:
             for c in range(q):
                 if c != a: forbid(w, w[:i] + (c, c) + w[i + 2:])
         if 'P' in classes and q == 10 and a == 1 and b >= 2:
@@ -40,8 +46,8 @@ for w in words:
 cl += [[-a, -b] for a, b in sorted(pairs)]
 # implied (W): along each adjacent pair (i,i+1) every slice (other coords fixed) holds exactly one twin codeword,
 # because the q^(L-2) slices hold q^(L-2) twin codewords in total (Latin property) and each holds at most one.
-if 'W' in classes:
-    for i in range(L - 1):
+for i in range(L - 1):
+    if on('W', i):
         for rest in itertools.product(range(q), repeat=L - 2):
             cl.append([idx[rest[:i] + (s, s) + rest[i:]] for s in range(q)])
 with open(out, 'w') as f:

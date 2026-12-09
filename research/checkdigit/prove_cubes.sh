@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
-# prove_cubes.sh q OUTDIR [SOLVER_TIMEOUT_S]
-# Refutes "a length-4 code over q symbols with one check symbol detects all single errors, adjacent
-# transpositions and twin errors": builds the CNF (cd_cnf.py), splits it into the symmetry cubes (mkcubes.py,
+# prove_cubes.sh q OUTDIR [CLASSES] [SOLVER_TIMEOUT_S]
+# Refutes "a length-4 code over q symbols with one check symbol detects all single errors plus CLASSES"
+# (default T,W = adjacent transpositions and twin errors everywhere; T@i/W@i limits a class to one adjacent pair,
+# and the cubes need T and W at pair 2 = positions 3-4): builds the CNF (cd_cnf.py), splits it into the symmetry cubes (mkcubes.py,
 # whose cover lemma is re-checked by brute force), refutes every cube with kissat + DRAT, checks each proof
 # with drat-trim and writes OUTDIR/Q<q>_L4_TW.cert.  Proofs are deleted after checking (they can be large).
 set -euo pipefail
-q=$1; out=$2; tmo=${3:-36000}
+q=$1; out=$2; classes=${3:-T,W}; tmo=${4:-36000}
+case ",$classes," in *,T,*|*,T@2,*) ;; *) echo "cubes need T at positions 3-4" >&2; exit 2;; esac
+case ",$classes," in *,W,*|*,W@2,*) ;; *) echo "cubes need W at positions 3-4" >&2; exit 2;; esac
+tag=$(echo "$classes" | tr ',@' '_a')
 here=$(cd "$(dirname "$0")" && pwd)
 KISSAT=${KISSAT:-/tmp/kissat/build/kissat}; DRATTRIM=${DRATTRIM:-/tmp/drat-trim/drat-trim}
 mkdir -p "$out/cubes"
-python3 "$here/cd_cnf.py" "$q" 4 T,W "$out/base.cnf" >&2
+python3 "$here/cd_cnf.py" "$q" 4 "$classes" "$out/base.cnf" >&2
 python3 "$here/mkcubes.py" --check-cover "$q" >&2
 python3 "$here/mkcubes.py" "$out/base.cnf" "$out/cubes" "$q" >/dev/null
-cert="$out/Q${q}_L4_TW.cert"
+cert="$out/Q${q}_L4_${tag}.cert"
 {
-  echo "# q=$q length 4, classes single+T+W: every symmetry cube refuted (research/checkdigit/prove_cubes.sh)"
+  echo "# q=$q length 4, classes single+$classes: every symmetry cube refuted (research/checkdigit/prove_cubes.sh $q OUT $classes)"
   echo "# base_cnf_sha256 $(sha256sum "$out/base.cnf" | cut -c1-16)"
   echo "# columns: cube  status  solve_s  check_s  cnf_sha256  proof_sha256  drat-trim"
 } > "$cert"

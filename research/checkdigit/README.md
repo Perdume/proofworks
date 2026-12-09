@@ -24,13 +24,15 @@ some twin errors in base 10; the question here is about every code, not only gro
 |---|---|---|---|---|
 | 6 | 3 | T, W | exists | `codes/q6_L3_TW.txt` |
 | 6 | 4 | T | exists | `codes/q6_L4_T.txt` |
-| **6** | **4** | **T, W** | **does not exist** | `certs/Q6_L4_TW.cert`: 2 symmetry cubes, kissat DRAT proofs checked by drat-trim |
+| **6** | **4** | **T, W** | **does not exist** | `certs/Q6_L4_T_W.cert`: 2 symmetry cubes, kissat DRAT proofs checked by drat-trim |
+| **6** | **4** | **W at 2-3 and 3-4, T at 3-4 only** | **does not exist** | `certs/Q6_L4_Ta2_Wa1_Wa2.cert` (stronger: three of the six pair conditions already clash) |
+| 6 | 4 | T and W at 1-2 and 3-4 only | exists | `codes/q6_L4_TW_pairs12_34.txt` (verify_code.py counts the 2-3 errors it misses) |
 | 10 | 3 | T, W, JT, JW | exists | `codes/q10_L3_all.txt` (Verhoeff's 1969 result, re-found by SAT in 0.04 s) |
 | **10** | **4** | **T, W** | **open (Verhoeff 1969)** | the 10 symmetry cubes are running (see below) |
 
 ## Method
 
-- `cd_cnf.py q L CLASSES OUT.cnf`: one variable per word; exactly one codeword per line; a binary clause for
+- `cd_cnf.py q L CLASSES OUT.cnf`: one variable per word (classes may be limited to one pair, `T@2`); exactly one codeword per line; a binary clause for
   every pair of words related by an error in CLASSES. With W it also adds an implied clause per slice: along
   each adjacent pair of positions every slice holds exactly one twin codeword (the slices hold q^(L-2) twin
   codewords in total by the Latin property, and W allows at most one per slice).
@@ -40,8 +42,9 @@ some twin errors in base 10; the question here is about every code, not only gro
   `mkcubes.py --check-cover q` checks by brute force that every admissible sigma and every choice of the symbol
   sent to 0 is mapped onto a cube by an explicit relabelling (q = 6: 144 permutations, 2 cubes;
   q = 10: 808,640 permutations, 10 cubes).
-- `prove_cubes.sh q OUTDIR`: builds the CNF and the cubes, refutes each cube with kissat writing DRAT, checks
+- `prove_cubes.sh q OUTDIR [CLASSES]`: builds the CNF and the cubes, refutes each cube with kissat writing DRAT, checks
   every proof with drat-trim and writes the certificate (cube, status, times, CNF hash, proof hash, verdict).
+  CLASSES defaults to `T,W`; `T@i` / `W@i` limit a class to adjacent pair i (0 = positions 1-2).
 - `verify_code.py q CODE.txt`: independent checker for a found code (counts undetected errors per class).
 
 Calibration (4 vCPU): without the symmetry cubes kissat did not decide q = 6, L = 4 in 300 s; with them each
