@@ -9,18 +9,28 @@
 #               12 tampered) is read exactly as npm 12's Arborist reads it, and
 #               the change lists between 18 fixture pairs equal node-semver's
 #               (tests/data/oracle, tests/data/changes.tsv; research/lockdiff)
+#             - formats: 71 Cargo.lock, uv.lock, poetry.lock, pdm.lock, hashed
+#               requirements.txt, go.sum and go.mod files (fixtures, edge cases,
+#               tampered copies) read as cargo metadata, uv, Poetry, PDM, pip
+#               and go read them, refusals included
 #             - semver: compare / diff / caret == node-semver on 8,852 pairs
-#             - signals: each of 12 attacks raises exactly its signals, every
-#               signal kind is covered, honest changes raise none
-#             - robustness: mutated lockfiles never panic, deep input is an
-#               error or read, 4x input costs ~4x time, the bundled-dependency
-#               search is bounded
+#             - pep440: compare / level / Poetry caret == packaging and
+#               poetry-core on 4,624 valid pairs; go versions: order and canonical
+#               form == x/mod/semver and go/version on 2,809 pairs
+#             - signals: each of 12 npm attacks and 21 Cargo/Python/Go edits
+#               raises exactly its signals, every signal kind is covered,
+#               honest changes raise none
+#             - robustness: mutated lockfiles of every format never panic,
+#               deep input is an error or read, 4x input costs ~4x time, the
+#               bundled-dependency search is bounded
 #             - cli: help, version, exit codes 0/1/2, one JSON line, stdin, --git
 #
 # verify-full also runs
 #   oracle-drift  scripts/oracle-drift.sh lockdiff: npm 12.2.3 (pinned in
-#                 research/lockdiff/package-lock.json) re-derives every committed
-#                 oracle file in a scratch directory; any byte difference fails
+#                 research/lockdiff/package-lock.json), cargo, uv, Poetry, PDM,
+#                 pip (pinned in research/lockdiff/python/requirements.txt) and
+#                 go re-derive every committed oracle file in a scratch
+#                 directory; any byte difference fails
 #   realworld     research/lockdiff/realworld/realworld.py: 262 real lockfiles
 #                 from 132 commits of 36 repositories (fetched once, ~140 MB,
 #                 sha256-pinned), read by npm and by lockdiff, must be identical,
@@ -49,7 +59,7 @@ LOG := $(ROOT)/target/lockdiff-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p lockdiff -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(inventories|changes|semver|signals|mutations|4k packages|16k packages|400-level chain)[ :].*' $(LOG)
+	@grep -oE '(inventories|formats|changes|semver|pep440|go versions|signals|tampered|mutations|4k packages|16k packages|400-level chain|Cargo.lock 4k|requirements.txt 4k|go.sum 4k)[ :].*' $(LOG)
 
 verify-full: verify oracle-drift realworld
 

@@ -1,0 +1,20 @@
+[package]
+name = "fx"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+publish = false
+
+[workspace]
+members = ["util"]
+
+[dependencies]
+fx-util = { path = "util" }
+itoa = "=1.0.9"
+ryu = "=1.0.17"
+cfg-if = "0.1"
+cfg-if-1 = { package = "cfg-if", version = "1" }
+memchr = "=2.6.4"
+
+[dev-dependencies]
+either = "=1.9.0"

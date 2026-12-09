@@ -1,0 +1,22 @@
+[project]
+name = "fx"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = [
+    "requests>=2.31,<2.32",
+    "attrs==23.1.0",
+    "idna",
+    "typing_extensions; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+fast = ["ujson==5.9.0"]
+
+[dependency-groups]
+dev = ["pytest>=7.4,<8"]
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=7.4,<8"
+
+[tool.uv]
+package = false
