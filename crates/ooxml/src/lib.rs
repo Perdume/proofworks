@@ -30,7 +30,7 @@ pub mod reader;
 mod writer;
 pub mod xml;
 
-pub use writer::{CellPos, Report, SheetOptions, WorkbookWriter, sheet_name};
+pub use writer::{CellPos, Fill, Look, Report, SheetOptions, WorkbookWriter, sheet_name};
 
 use alloc::string::String;
 use alloc::vec::Vec;
