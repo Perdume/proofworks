@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="공문서 점검기: 공문 본문을 붙여 넣으면 행정업무운영 편람의 날짜·시각·금액·항목 기호·붙임·끝 표시·쌍점·띄어쓰기·순화어 표기를 점검해 밑줄과 이유·근거 쪽수를 보여 주고, 하나씩·종류별·전부 고쳐 복사하는 오프라인 도구. 금액 한글 변환과 날짜·시각 변환 포함.">
+<title>공문서 점검기 · 안올림</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>공문서 점검기</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">공문 본문을 붙여 넣으면 날짜·시각·금액·항목 기호·붙임·‘끝.’ 표시·띄어쓰기를 「행정업무운영 편람」에 맞춰 점검해요. 문제마다 이유와 근거 쪽수를 보여 주고, 눌러서 고친 뒤 복사할 수 있어요.</p>
+    <nav class="tabs" role="tablist" aria-label="도구">
+      <button type="button" role="tab" id="tab-check" aria-controls="panel-check" aria-selected="true">공문 점검</button>
+      <button type="button" role="tab" id="tab-amount" aria-controls="panel-amount" aria-selected="false" tabindex="-1">금액 한글로</button>
+      <button type="button" role="tab" id="tab-datetime" aria-controls="panel-datetime" aria-selected="false" tabindex="-1">날짜·시각 바꾸기</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+<div id="panel-check" role="tabpanel" aria-labelledby="tab-check">
+  <section class="card" id="step-input" aria-labelledby="h-input">
+    <h2 id="h-input"><span class="num">1</span>공문 본문을 붙여 넣으세요</h2>
+    <textarea id="src" spellcheck="false" placeholder="한글 프로그램에서 수신·제목·본문·붙임을 복사해 그대로 붙여 넣으세요."></textarea>
+    <div class="drop-hint">
+      <span>줄바꿈·탭·전각 공백은 그대로 둬요.</span>
+      <button type="button" id="sample" class="link">예시 넣어 보기</button>
+      <button type="button" id="clear" class="link">지우기</button>
+    </div>
+    <fieldset class="settings">
+      <legend>설정</legend>
+      <label class="check"><input type="checkbox" id="colon"><span><b>쌍점 양쪽 띄움 허용</b> <span class="muted">‘장소 : 본관’도 맞게 봐요. 경기도교육청 안내(12쪽)는 허용하고, 2025 편람(44쪽)은 앞말에 붙여 써요.</span></span></label>
+      <label class="check"><input type="checkbox" id="petition"><span><b>민원 문서 모드</b> <span class="muted">민원인에게 보내는 글이라 존칭(교장선생님 등)을 허용해요.</span></span></label>
+      <label class="check"><input type="checkbox" id="fragment"><span><b>본문 일부만 점검</b> <span class="muted">‘끝.’ 표시가 없다고 알리지 않아요.</span></span></label>
+    </fieldset>
+  </section>
+
+  <section class="card" id="step-review" aria-labelledby="h-review" hidden>
+    <h2 id="h-review"><span class="num">2</span>찾은 문제</h2>
+    <p id="summary" class="summary" aria-live="polite"></p>
+    <div class="actions">
+      <button type="button" id="fixall" class="primary">전부 고치기</button>
+      <button type="button" id="undo" disabled>되돌리기</button>
+      <button type="button" id="reset" disabled>처음 글로</button>
+      <span id="fix-status" class="status" aria-live="polite"></span>
+    </div>
+    <p class="hint">밑줄 친 곳을 누르면 아래 목록에서 그 문제의 이유와 근거를 보여 줘요. <span class="badge lv-error">고칠 것</span>은 편람이 정한 표기에 어긋난 것, <span class="badge lv-advice">권고</span>는 읽어 보고 고를 것이에요.</p>
+    <div id="preview" class="preview" tabindex="0" aria-label="밑줄 친 본문"></div>
+    <div id="groups" class="groups" aria-label="종류별 문제"></div>
+  </section>
+
+  <section class="card" id="step-result" aria-labelledby="h-result" hidden>
+    <h2 id="h-result"><span class="num">3</span>고친 글</h2>
+    <p id="result-summary" class="summary" aria-live="polite"></p>
+    <div id="diff" class="preview diff" tabindex="0" aria-label="처음 글과 고친 글 비교" hidden></div>
+    <div class="actions">
+      <button type="button" id="copy" class="primary">고친 글 복사</button>
+      <button type="button" id="download">파일로 받기</button>
+      <span id="copy-status" class="status" aria-live="polite"></span>
+    </div>
+    <p class="muted small">복사한 글을 한글 프로그램의 본문에 그대로 붙여 넣으면 돼요. 지운 곳은 <del>빨간 줄</del>, 넣은 곳은 <ins>초록 바탕</ins>으로 보여 줘요.</p>
+  </section>
+</div>
+
+<div id="panel-amount" role="tabpanel" aria-labelledby="tab-amount" hidden>
+  <section class="card" aria-labelledby="h-amount">
+    <h2 id="h-amount">금액을 공문 표기로 바꾸기</h2>
+    <label class="outlabel" for="amt">금액 (숫자나 한글)</label>
+    <input id="amt" class="field" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="113560, 113,560원, 일십일만삼천오백육십, 1억 2,500만">
+    <div id="amt-result" class="result" hidden>
+      <p id="amt-text" class="big"></p>
+      <dl class="pairs">
+        <dt>숫자</dt><dd id="amt-digits"></dd>
+        <dt>한글</dt><dd id="amt-hangul"></dd>
+      </dl>
+      <div class="actions">
+        <button type="button" id="amt-copy" class="primary">복사하기</button>
+        <span id="amt-status" class="status" aria-live="polite"></span>
+      </div>
+    </div>
+    <p id="amt-error" class="note" hidden></p>
+    <p class="muted small">공문에는 금액을 숫자로 쓰고 괄호 안에 한글로도 적어요(시행규칙 제2조제2항, 2025 편람 49쪽). 한글은 모든 자리에 숫자를 붙여 읽어요: 10원은 ‘금일십원’, 1,100원은 ‘금일천일백원’. ‘21,345천원’ 같은 천 원 단위도 읽어요.</p>
+  </section>
+</div>
+
+<div id="panel-datetime" role="tabpanel" aria-labelledby="tab-datetime" hidden>
+  <section class="card" aria-labelledby="h-datetime">
+    <h2 id="h-datetime">날짜와 시각을 공문 표기로 바꾸기</h2>
+    <label class="outlabel" for="dt-in">바꿀 날짜·시각</label>
+    <textarea id="dt-in" class="short" spellcheck="false" placeholder="2026-12-09 오후 3시&#10;2026년 12월 28일 ~ 2027년 2월 26일&#10;9시 30분, 6:00 PM"></textarea>
+    <label class="check"><input type="checkbox" id="dt-weekday" checked><span><b>요일 붙이기</b> <span class="muted">2026. 12. 9.(수)처럼 연·월·일이 다 있는 날짜 뒤에</span></span></label>
+    <label class="outlabel" for="dt-out">공문 표기</label>
+    <textarea id="dt-out" class="short" readonly spellcheck="false"></textarea>
+    <ul id="dt-notes" class="notes"></ul>
+    <div class="actions">
+      <button type="button" id="dt-copy" class="primary">복사하기</button>
+      <span id="dt-status" class="status" aria-live="polite"></span>
+    </div>
+    <p class="muted small">날짜는 연·월·일 글자 대신 마침표를 찍고 사이를 한 칸 띄워요(2026. 12. 9.). 시각은 24시각제로 쌍점을 찍어요(15:20, 09:05). 기간의 물결표는 붙여 써요(09:00~13:30). 2025 편람 49·44쪽.</p>
+  </section>
+</div>
+
+  <details class="card more">
+    <summary>자세히: 무엇을 어떤 근거로 점검하나요</summary>
+    <p id="edition" class="muted"></p>
+    <table class="kinds">
+      <thead><tr><th>점검 항목</th><th>수준</th><th>근거</th></tr></thead>
+      <tbody id="rules"></tbody>
+    </table>
+    <h3>하지 않는 것</h3>
+    <p>문장의 뜻을 판단해야 하는 것(‘~하는 바’와 ‘~한바’, ‘뿐’이 조사인지 의존 명사인지, 문장 호응)은 보지 않아요. 표의 칸 배치와 들여쓰기 위치는 한글 프로그램에서 복사한 글에 남지 않는 경우가 많아 보지 않아요. 오전·오후 없이 쓴 1~6시처럼 두 가지로 읽히는 것은 고치지 않고 알려만 줘요.</p>
+    <h3>개발자라면</h3>
+    <p>같은 점검을 명령줄 도구로 쓸 수 있어요. <code>gongmunapp check 공문.txt</code>는 문제를 줄마다 알려 주고, <code>gongmunapp fix 공문.txt -o 고친공문.txt</code>는 고친 글을 저장해요. <code>gongmunapp amount 113560</code>, <code>gongmunapp datetime --weekday 2026-12-09 오후 3시</code>도 있어요.</p>
+    <h3>어떻게 동작하나요</h3>
+    <p>이 페이지 하나에 점검 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 붙여 넣은 글은 이 브라우저 안에서만 처리되고 어디로도 보내지지 않아요. 엔진과 검증 기록은 오픈소스(proofworks의 gongmun, gongmunapp)로 공개되어 있어요.</p>
+  </details>
+</main>
+
+<footer class="wrap foot">안올림 · 공문서 점검기 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
