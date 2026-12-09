@@ -9,17 +9,19 @@
     {
       "name": "proofworks",
       "source": "./skills",
-      "description": "Skills backed by zero-dependency, conformance-checked tools: cron schedules as each scheduler reads them (GitHub Actions, Kubernetes, crontab, Quartz, EventBridge), security reviews that prove where two parsers read the same URL, address, cookie, JSON, upload or archive differently, dependency update reviews that summarise a lockfile change and flag tampering, and date format strings rendered as each library prints them, with more to come.",
+      "description": "Skills backed by zero-dependency, conformance-checked tools: cron schedules as each scheduler reads them (GitHub Actions, Kubernetes, crontab, Quartz, EventBridge), glob patterns as the tool that reads them does (.gitignore, .dockerignore, ESLint, Jest, tsconfig, CODEOWNERS, npm files), why git ignores a file and how to fix .gitignore, security reviews that prove where two parsers read the same URL, address, cookie, JSON, upload or archive differently, dependency update reviews that summarise a lockfile change and flag tampering, and date format strings rendered as each library prints them, with more to come.",
       "category": "development",
       "tags": [
         "cron",
         "scheduling",
         "devops",
+        "git",
         "verification",
         "security",
         "ssrf",
         "dependencies",
         "supply-chain",
+        "glob",
         "date-format"
       ]
     }

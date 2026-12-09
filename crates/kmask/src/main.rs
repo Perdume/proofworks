@@ -29,7 +29,8 @@ options:
   -h, --help     print this help
   -V, --version  print the version
 
-exit status: 0 done, 2 usage or I/O error";
+exit status: 0 done (scan: nothing found), 1 scan found personal data,
+2 usage or I/O error";
 
 fn this_year() -> usize {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -102,13 +103,34 @@ fn run() -> Result<(), String> {
         "scan" => {
             use std::io::Write;
             let mut w = std::io::BufWriter::new(std::io::stdout().lock());
-            for f in &findings {
+            if json {
+                // One line for the file (CLI.md); a finding's severity is its confidence.
+                let fs: Vec<String> = findings
+                    .iter()
+                    .map(|f| {
+                        let a = f.as_arr().unwrap();
+                        let (s, e) = (a[0].as_usize().unwrap(), a[1].as_usize().unwrap());
+                        let (k, conf, why) = (a[2].as_str().unwrap(), a[3].as_str().unwrap(), a[4].as_str().unwrap());
+                        let label = meta.get("labels").and_then(|l| l.get(k)).and_then(Json::as_str).unwrap_or(k);
+                        let reason = meta.get("reasons").and_then(|r| r.get(why)).and_then(Json::as_str).unwrap_or("");
+                        let message = if reason.is_empty() { label.to_string() } else { format!("{label}: {reason}") };
+                        let base = cli::finding_json(&format!("kmask/{k}"), conf, &message);
+                        format!(
+                            "{},\"start\":{s},\"end\":{e},\"kind\":{},\"confidence\":{},\"reason\":{}}}",
+                            &base[..base.len() - 1],
+                            cli::json_str(k),
+                            cli::json_str(conf),
+                            cli::json_str(why)
+                        )
+                    })
+                    .collect();
+                let _ = writeln!(w, "{}", cli::json_line(&file, fs.is_empty(), &fs, "{}"));
+            }
+            for f in findings.iter().filter(|_| !json) {
                 let a = f.as_arr().unwrap();
                 let (s, e) = (a[0].as_usize().unwrap(), a[1].as_usize().unwrap());
                 let k = a[2].as_str().unwrap();
-                let r = if json {
-                    writeln!(w, "{{\"start\":{s},\"end\":{e},\"kind\":\"{k}\",\"confidence\":\"{}\",\"reason\":\"{}\"}}", a[3].as_str().unwrap(), a[4].as_str().unwrap())
-                } else {
+                let r = {
                     let label = meta.get("labels").and_then(|l| l.get(k)).and_then(Json::as_str).unwrap_or(k);
                     let reason = meta.get("reasons").and_then(|r| r.get(a[4].as_str().unwrap())).and_then(Json::as_str).unwrap_or("");
                     writeln!(w, "{label}\t{}\t{}\t{reason}", a[3].as_str().unwrap(), text[s..e].replace(['\n', '\t'], " "))
@@ -118,6 +140,9 @@ fn run() -> Result<(), String> {
                 }
             }
             let _ = w.flush();
+            if !findings.is_empty() {
+                std::process::exit(cli::EXIT_FAIL);
+            }
             Ok(())
         }
         "mask" => {

@@ -1,0 +1,4 @@
+# Owners, last match wins
+*.log        @acme/ops
+apps/*       @acme/apps
+/docs/       @acme/docs
