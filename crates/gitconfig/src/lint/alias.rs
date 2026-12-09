@@ -2,6 +2,7 @@
 //! (`handle_alias`, `split_cmdline` and `handle_options` in git.c and
 //! alias.c), measured on git 2.43 and 2.52.0 (research/gitconfig/aliasdefs).
 
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
 /// Why `git <alias>` fails, or does something else than run a command.
@@ -260,56 +261,234 @@ pub fn alias_run<'a>(
     name: &[u8],
     older: bool,
 ) -> Option<AliasRun> {
+    // The names expanded so far, in order and as a set.
     let mut expanded: Vec<Vec<u8>> = Vec::new();
+    let mut seen: BTreeSet<Vec<u8>> = BTreeSet::new();
     let mut cmd = name.to_vec();
     loop {
-        let value = lookup(&cmd)?;
-        let fail = |failure| {
-            Some(AliasRun {
-                alias: cmd.clone(),
-                failure,
-            })
+        let next = match step(&lookup, &cmd, older) {
+            Step::Stop(r) => return r,
+            Step::Next(next) => next,
         };
-        if let Some(shell) = value.strip_prefix(b"!") {
-            return if shell.is_empty() {
-                fail(AliasFailure::EmptyShell)
-            } else {
-                None
-            };
-        }
-        let words = match split_cmdline(value) {
-            Ok(w) => w,
-            Err(why) => return fail(AliasFailure::BadString(why)),
-        };
-        let skip = match options(&words, older) {
-            Ok(n) => n,
-            Err(f) => return fail(f),
-        };
-        let Some(next) = words.get(skip) else {
-            return fail(AliasFailure::Empty);
-        };
-        if *next == cmd {
-            return fail(AliasFailure::Recursive);
-        }
         expanded.push(cmd.clone());
-        if expanded.contains(next) {
+        seen.insert(cmd.clone());
+        if seen.contains(&next) {
             return Some(AliasRun {
                 alias: cmd,
                 failure: AliasFailure::Loop(expanded),
             });
         }
-        if next.is_empty()
-            || next.iter().any(|&c| space(c))
-            || matches!(&next[..], b"--help" | b"-h" | b"--version" | b"-v")
-        {
-            return Some(AliasRun {
-                alias: cmd,
-                failure: AliasFailure::NotACommand(next.clone()),
-            });
+        if let Some(r) = arrive(&cmd, &next) {
+            return r;
         }
-        if super::builtin_command(next).is_some() {
-            return None;
-        }
-        cmd = next.clone();
+        cmd = next;
     }
+}
+
+/// One expansion: what `cmd`'s value runs next, or where git stops.
+enum Step {
+    Stop(Option<AliasRun>),
+    Next(Vec<u8>),
+}
+
+fn step<'a>(lookup: &impl Fn(&[u8]) -> Option<&'a [u8]>, cmd: &[u8], older: bool) -> Step {
+    let Some(value) = lookup(cmd) else {
+        return Step::Stop(None);
+    };
+    let fail = |failure| {
+        Step::Stop(Some(AliasRun {
+            alias: cmd.to_vec(),
+            failure,
+        }))
+    };
+    if let Some(shell) = value.strip_prefix(b"!") {
+        return if shell.is_empty() {
+            fail(AliasFailure::EmptyShell)
+        } else {
+            Step::Stop(None)
+        };
+    }
+    let words = match split_cmdline(value) {
+        Ok(w) => w,
+        Err(why) => return fail(AliasFailure::BadString(why)),
+    };
+    let skip = match options(&words, older) {
+        Ok(n) => n,
+        Err(f) => return fail(f),
+    };
+    let Some(next) = words.get(skip) else {
+        return fail(AliasFailure::Empty);
+    };
+    if *next == cmd {
+        return fail(AliasFailure::Recursive);
+    }
+    Step::Next(next.clone())
+}
+
+/// What git does with `next`, the command `cmd` expands to, once it is
+/// not a loop: `Some` when it stops there (or runs a built-in command),
+/// `None` when `next` may be another alias.
+fn arrive(cmd: &[u8], next: &[u8]) -> Option<Option<AliasRun>> {
+    if next.is_empty()
+        || next.iter().any(|&c| space(c))
+        || matches!(next, b"--help" | b"-h" | b"--version" | b"-v")
+    {
+        return Some(Some(AliasRun {
+            alias: cmd.to_vec(),
+            failure: AliasFailure::NotACommand(next.to_vec()),
+        }));
+    }
+    super::builtin_command(next).is_some().then_some(None)
+}
+
+/// [`alias_run`] for many names at once, in time linear in the aliases:
+/// a chain of aliases shares the outcome of the alias it ends in, which
+/// is worked out once. The one difference: [`AliasFailure::Loop`] holds
+/// only the name run, not every name git expanded (for a long chain into
+/// a loop that list alone grows with the square of the chain), which is
+/// all [`AliasRun::message`] needs.
+///
+/// ```
+/// use gitconfig::lint::{AliasFailure, alias_run, alias_runs};
+/// let aliases = [("a", "b"), ("b", "c"), ("c", "--no-pager log"), ("x", "y"), ("y", "z"), ("z", "y")];
+/// let lookup = |n: &[u8]| {
+///     aliases.iter().find(|(k, _)| k.as_bytes().eq_ignore_ascii_case(n)).map(|(_, v)| v.as_bytes())
+/// };
+/// let names: Vec<&[u8]> = aliases.iter().map(|(k, _)| k.as_bytes()).collect();
+/// let runs = alias_runs(lookup, &names, false);
+/// for (n, r) in names.iter().zip(&runs) {
+///     let one = alias_run(lookup, n, false).unwrap();
+///     let r = r.as_ref().unwrap();
+///     assert_eq!((&r.alias, r.message(n)), (&one.alias, one.message(n)));
+/// }
+/// assert_eq!(runs[3].as_ref().unwrap().failure, AliasFailure::Loop(vec![b"x".to_vec()]));
+/// ```
+pub fn alias_runs<'a>(
+    lookup: impl Fn(&[u8]) -> Option<&'a [u8]>,
+    names: &[&[u8]],
+    older: bool,
+) -> Vec<Option<AliasRun>> {
+    /// What a name's expansion comes to.
+    #[derive(Clone)]
+    enum Known {
+        /// On the walk in progress.
+        Walking,
+        Done(Option<AliasRun>),
+        /// It ends in a loop that git closes at this alias (the one
+        /// before where the walk first came back).
+        Loop(Vec<u8>),
+    }
+    let mut known: BTreeMap<Vec<u8>, Known> = BTreeMap::new();
+    let mut out = Vec::with_capacity(names.len());
+    for &name in names {
+        // git checks every name an alias expands to, but never the one
+        // run: from an alias named after a built-in command, the walk can
+        // come back to it as a loop where any other walk runs the command.
+        // Such names (an alias git never runs) get a walk of their own.
+        if arrive(name, name).is_some() {
+            out.push(alias_run(&lookup, name, older).map(|mut r| {
+                if let AliasFailure::Loop(names) = &mut r.failure {
+                    names.truncate(1);
+                }
+                r
+            }));
+            continue;
+        }
+        let mut path: Vec<Vec<u8>> = Vec::new();
+        let mut cmd = name.to_vec();
+        // How the walk ends: an outcome, or a loop (closing alias) that
+        // the names on the path from `entry` on go round.
+        let end = loop {
+            match known.get(&cmd) {
+                Some(Known::Done(r)) => break Known::Done(r.clone()),
+                Some(Known::Loop(closer)) => break Known::Loop(closer.clone()),
+                _ => {}
+            }
+            let next = match step(&lookup, &cmd, older) {
+                Step::Stop(r) => break Known::Done(r),
+                Step::Next(next) => next,
+            };
+            known.insert(cmd.clone(), Known::Walking);
+            path.push(cmd.clone());
+            if matches!(known.get(&next), Some(Known::Walking)) {
+                // A new loop: path[k..] goes round, and each name in it
+                // closes at the one before it; the names before k close
+                // where the walk did.
+                let k = path.iter().position(|p| *p == next).unwrap_or(0);
+                let last = path[path.len() - 1].clone();
+                for j in k..path.len() {
+                    let closer = if j == k {
+                        last.clone()
+                    } else {
+                        path[j - 1].clone()
+                    };
+                    known.insert(path[j].clone(), Known::Loop(closer));
+                }
+                path.truncate(k);
+                break Known::Loop(last);
+            }
+            if let Some(r) = arrive(&cmd, &next) {
+                break Known::Done(r);
+            }
+            cmd = next;
+        };
+        for p in path {
+            known.insert(p, end.clone());
+        }
+        out.push(match known.get(name).cloned().unwrap_or(end) {
+            Known::Done(r) => r,
+            Known::Loop(closer) => Some(AliasRun {
+                alias: closer,
+                failure: AliasFailure::Loop(alloc::vec![name.to_vec()]),
+            }),
+            Known::Walking => None,
+        });
+    }
+    out
+}
+
+/// Which of `names` [`alias_run`] stops on, in time linear in the aliases,
+/// loops included: an alias whose expansion reaches a loop stops.
+pub(crate) fn alias_stops<'a>(
+    lookup: impl Fn(&[u8]) -> Option<&'a [u8]>,
+    names: &[&[u8]],
+    older: bool,
+) -> Vec<bool> {
+    // Each name's outcome; `None` while it is on the walk in progress.
+    let mut known: BTreeMap<Vec<u8>, Option<bool>> = BTreeMap::new();
+    let mut out = Vec::with_capacity(names.len());
+    for &name in names {
+        // As in alias_runs: a walk of its own for a name git never runs.
+        if arrive(name, name).is_some() {
+            out.push(alias_run(&lookup, name, older).is_some());
+            continue;
+        }
+        let mut path: Vec<Vec<u8>> = Vec::new();
+        let mut cmd = name.to_vec();
+        let stops = loop {
+            match known.get(&cmd) {
+                Some(Some(r)) => break *r,
+                Some(None) => break true, // back on this walk: a loop
+                None => {}
+            }
+            let next = match step(&lookup, &cmd, older) {
+                Step::Stop(r) => break r.is_some(),
+                Step::Next(next) => next,
+            };
+            known.insert(cmd.clone(), None);
+            path.push(cmd.clone());
+            if known.get(&next) == Some(&None) {
+                break true;
+            }
+            if let Some(r) = arrive(&cmd, &next) {
+                break r.is_some();
+            }
+            cmd = next;
+        };
+        for p in path {
+            known.insert(p, Some(stops));
+        }
+        out.push(stops);
+    }
+    out
 }
