@@ -32,7 +32,7 @@ some twin errors in base 10; the question here is about every code, not only gro
 | 10 | 3 | T, W, JT, JW | exists | `codes/q10_L3_all.txt` (Verhoeff's 1969 result, re-found by SAT in 0.04 s) |
 | 10 | 4 | T, W, JT, JW | open | 27 min undecided under Z9 and Z3×Z3 (RESULTS.md §2) |
 | 10 | 5 | T, W | open | 27 min undecided under Z9 (RESULTS.md §2) |
-| **10** | **4** | **T, W** | **exists (answers Verhoeff 1969)** | `codes/q10_L4_TW_z9.txt`, `codes/q10_L4_TW_z3x3.txt`: SAT under a symbol symmetry (`sym_cnf.py`), see [RESULTS.md](RESULTS.md) |
+| **10** | **4** | **T, W** | **exists (answers Verhoeff 1969)** | `codes/q10_L4_TW_z9.txt`, `codes/q10_L4_TW_z3x3.txt`: SAT under a symbol symmetry (`sym_cnf.py`), see [RESULTS.md](RESULTS.md); reproduced independently with the same Z9 symmetry written as equality clauses over `cd_cnf.py` and another kissat seed (about 4 min): `codes/q10_L4_TW_z9_independent.txt`, a different code |
 
 ## Method
 
@@ -56,4 +56,5 @@ some twin errors in base 10; the question here is about every code, not only gro
 
 Calibration (4 vCPU): without the symmetry cubes kissat did not decide q = 6, L = 4 in 300 s; with them each
 cube takes under 1 s. For q = 10, L = 4 the whole instance was undecided after 40 minutes in two solver
-configurations; the cube runs are recorded in `certs/` when they finish.
+configurations, and the unrestricted symmetry cubes were still open after 20 minutes when the symmetry-forced
+search found codes, so they were stopped.
