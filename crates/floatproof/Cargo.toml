@@ -1,0 +1,25 @@
+[package]
+name = "floatproof"
+version = "0.1.0"
+description = "Zero-dependency shortest round-trip formatting for f16, bf16 and FP8 (E4M3, E5M2) proved over every bit pattern, plus a certificate checker for the f64/f32 formatter that serde_json ships (zmij 1.0.23)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["float", "f16", "bf16", "fp8", "dtoa"]
+categories = ["value-formatting", "no-std", "mathematics"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the CLI, worker threads and file I/O. The formatters are no_std and
+# allocation-free; the big-integer reference, the zmij model and the
+# certificate checker need `alloc` only.
+std = []
+
+[[bin]]
+name = "floatproof"
+path = "src/bin/floatproof.rs"
+required-features = ["std"]
