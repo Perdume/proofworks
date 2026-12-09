@@ -21,7 +21,7 @@
 | [OP-05](OP-05-yy-dtoa-proof.md) | yyjson의 yy 실수 출력 알고리즘 전 범위 증명 | floatproof | 이름·논문·증명 없음, Żmij가 핵심을 yy로 바꿈 (vitaut.net 2026-08) | 스레드 요청 |
 | [OP-06](OP-06-xjb-proof.md) | xjb 실수 출력기 증명 + JSON(ECMAScript) 변형 | floatproof | README의 "proof" 절이 `make check` 실행을 가리킴, 문서는 추후 | 스레드 요청 |
 | [OP-07](OP-07-go-strconv-ryu-proof.md) | Go `strconv` 실수 변환(uscale: 최단 출력 + 파싱)의 독립 인증서 | floatproof | 저자 증명은 손 증명 + Ivy 계산이고 알고리즘에 대한 것. 우선순위 낮음(2026-12-09 재조정, 처음엔 Ryū 변형 대상) | 스레드 요청 (재조정 통보) |
-| [OP-08](OP-08-direct-median-fanout.md) | 직접 중앙값 커널을 CE 네트워크 비용 밑으로 (median9 < 30, median25 < 146) | medianet | Dobbelaere cost는 CE 네트워크만, 팬아웃 자유 프로그램의 공개 결과 없음 | 더 작은 프로그램 없음 ([PR #391](https://github.com/Perdume/proofworks/pull/391), 약 18 프로세스시간: median9 출발점 390개·g=29 kissat 2.5시간 답 없음, median25 재합성 6종). 덤: median25 마지막 10개 연산 최적(DRAT), 그룹 정렬로 시작하는 median9 8개 모양은 30 필요(DRAT, 5,1,1,1,1은 [PR #NNN](https://github.com/Perdume/proofworks/pull/NNN)). 4,3,2 모양·꼬리 14개·g=29는 미결 (RESULTS 3.2) |
+| [OP-08](OP-08-direct-median-fanout.md) | 직접 중앙값 커널을 CE 네트워크 비용 밑으로 (median9 < 30, median25 < 146) | medianet | Dobbelaere cost는 CE 네트워크만, 팬아웃 자유 프로그램의 공개 결과 없음 | 더 작은 프로그램 없음 ([PR #391](https://github.com/Perdume/proofworks/pull/391), 약 18 프로세스시간: median9 출발점 390개·g=29 kissat 2.5시간 답 없음, median25 재합성 6종). 덤: median25 마지막 10개 연산 최적(DRAT), 그룹 정렬로 시작하는 median9 8개 모양은 30 필요(DRAT, 5,1,1,1,1은 [PR #398](https://github.com/Perdume/proofworks/pull/398)). 4,3,2 모양·꼬리 14개·g=29는 미결 (RESULTS 3.2) |
 | [OP-09](OP-09-joffe-series-proofs.md) | Joffe 날짜·시간 알고리즘 시리즈(요일 64비트, 서수 날짜, 윤년, 시각)의 범위 주장 증명 | fastdate | 64비트는 표본 시험뿐, 일부는 검증 방법 미기재 | 스레드 요청 |
 
 ## 3라운드 (2026-12-09)
