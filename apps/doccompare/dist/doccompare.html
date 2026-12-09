@@ -750,7 +750,9 @@ async function get(op, name, type) {
     st.textContent = `${name} 파일을 저장했어요.`;
   } catch (e) {
     st.className = 'status err';
-    st.textContent = '만들지 못했어요: ' + e.message;
+    st.textContent = e && e.code === 'declined' ? '저장을 취소했어요.'
+      : e && e.code === 'host_unavailable' ? '이 앱에서는 파일을 저장할 수 없어요. 브라우저나 컴퓨터에서 열어 저장해 주세요.'
+      : '만들지 못했어요: ' + (e && e.message ? e.message : e);
   }
 }
 $('get-report').addEventListener('click', () => meta && get('report', `문서 비교 보고서 - ${stem(meta)}.html`, 'text/html'));
