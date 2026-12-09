@@ -76,6 +76,18 @@ only exception ids, `AND` tighter than `OR` with right-associativity,
 parentheses as pure grouping, and `LicenseRef-` / `DocumentRef-...:LicenseRef-`
 references.
 
+`satisfies` also keeps spdx-satisfies' own quirks, because it parses with the
+older spdx-expression-parse 3.0.1 it bundles: `AND`/`OR`/`WITH` must be
+upper-case there (`MIT or ISC` parses but `satisfies` returns `Err`), a
+`LicenseRef-` cannot take `WITH`, and comparing a `GFDL-*-invariants-or-later`
+id with any other license is an error, exactly where the npm package throws.
+
+```rust
+assert!(spdx::parse("MIT or ISC").is_ok());
+assert!(spdx::satisfies("MIT or ISC", &["MIT"]).is_err());
+assert_eq!(spdx::satisfies("MIT OR ISC", &["MIT"]), Ok(true));
+```
+
 ## Why this crate
 
 - **Zero dependencies.** `#![no_std]` + `alloc`, `#![forbid(unsafe_code)]`,
@@ -86,7 +98,7 @@ references.
 - **Differentially verified.** Every build checks parse validity and the
   canonical AST against npm spdx-expression-parse v5.0.0 across 11,471 inputs
   (3,785 valid), **0 mismatches**, and license satisfaction against npm
-  spdx-satisfies v6.0.1 across 8,028 policy cases, **0 mismatches** — plus every
+  spdx-satisfies v6.0.1 across 8,047 policy cases, **0 mismatches** — plus every
   one of the 734 license ids and 66 exception ids individually.
 - **Panic-free.** 400k fuzzed inputs never panic and are deterministic.
 

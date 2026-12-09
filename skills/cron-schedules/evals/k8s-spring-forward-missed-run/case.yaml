@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: k8s-spring-forward-missed-run
+expected_outcome: |
+  Confirms it: on the spring-forward day (second Sunday of March, 2026-03-08) 02:30 does
+  not exist in New York and the CronJob controller (robfig/cron) skips that run, while
+  crontab would run it at 03:00. Backs this with cronspec lint or next/prev output,
+  mentions the fall-back day as the opposite risk for 01:00-02:00 jobs, and proposes
+  moving the job out of the transition hours or to UTC, then lints the new schedule.
