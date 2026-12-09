@@ -66,6 +66,8 @@ cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 
 npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값,
 날짜 형식 문자열(`yyyy-MM-dd`, `%Y-%m-%d`)이 Java·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP에서 실제로 찍는 값과
 함정(주 기준 연도 `YYYY`, 연중 일 `DD`, 다른 계열 문법)·같은 계열 라이브러리와의 차이·검증된 번역도 답한다.
+lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git 기준 판과 작업 트리, 두 판, 두 파일)을 패키지 관리자가 읽는 그대로 요약해 추가·제거·semver 단계별 업그레이드·직접 의존성과
+같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트 같은 변조 신호를 알려 준다(`lockfile_diff`, 엔진 [lockdiff](crates/lockdiff)).
 각 도구는 실제 git·Python·node-semver·npm SPDX 패키지·apimachinery·날짜 라이브러리 8종과 엔진의 기록 사례로 대조 검증된다.
 
 ```sh
@@ -217,6 +219,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [textmeasure](crates/textmeasure) | 글자 수를 단위마다 정확히: UTF-8 바이트·UTF-16(JS `.length`, HTML `maxlength`)·코드 포인트(Python `len`)·자소 클러스터(UAX #29, Unicode 17, GraphemeBreakTest 766건·`Intl.Segmenter` 61만 건 일치)·터미널 폭(Python wcwidth와 전 코드 포인트 일치), 숨은·방향 제어·태그 문자 탐지, 자소 경계에서 자르기 |
 | [unorm](crates/unorm) | 유니코드 정규화 NFC/NFD/NFKC/NFKD(18.0, NormalizationTest 전 줄 통과) + "같은 글자인가" 판정 + macOS NFD 파일 이름 탐지 |
 | [corsguard](crates/corsguard) | 요청과 응답 헤더만으로 Chromium과 같게 CORS 판정(preflight·리다이렉트·읽을 수 있는 헤더): 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더 |
+| [httpcache](crates/httpcache) | 요청·응답 헤더만으로 RFC 9111 캐시 판정(공유·개인 캐시 저장 여부, 신선도 수명, 나이, 재사용·재검증과 조건부 헤더, 304 갱신), 조항 근거와 헤더 린트. npm `http-cache-semantics` 4.3.0을 quirk 30개로 정확 재현(6,036건 일치), Chromium 158 대표 사례 59건 대조 |
 
 ### 코덱·해시·이메일
 
