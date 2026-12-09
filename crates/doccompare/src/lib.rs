@@ -3,9 +3,10 @@
 //!
 //! A product bundle of the workspace's engines: `wdiff` (word-level Korean comparison with
 //! amount, date, period, ratio and clause classes), `zipkit` (the document package), `hanenc`
-//! (text file encodings), `hwp5read` (Hangul's binary .hwp) and the `doctext` contract (document body; [`doctext`] is a stand-in
-//! until that engine is merged). The same code runs the command line tool and, compiled to
-//! WebAssembly, the offline page `apps/doccompare`.
+//! (text file encodings), `hwp5read` (Hangul's binary .hwp) and `doctext` (the body of .docx,
+//! .hwpx and .odt files with headings, list numbers, tables, notes and tracked changes). The
+//! same code runs the command line tool and, compiled to WebAssembly, the offline page
+//! `apps/doccompare`.
 //!
 //! ```
 //! use doccompare::{compare, Input, Options};
@@ -18,8 +19,6 @@
 //! ```
 #![deny(unsafe_code)]
 
-#[path = "doctext_fake/mod.rs"]
-pub mod doctext;
 pub mod csv;
 pub mod input;
 pub mod json;
@@ -29,7 +28,16 @@ pub mod view;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
-pub use doctext::Tracked;
+/// How to read tracked changes (변경 추적) left in a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Tracked {
+    /// Every change accepted: the version the author proposes.
+    #[default]
+    Accept,
+    /// Every change rejected: the version before the tracked edits.
+    Reject,
+}
+
 pub use input::{Format, LoadError, Loaded};
 use lin::Linear;
 pub use wdiff::{Class, Kind};
@@ -215,8 +223,8 @@ pub fn read_side(inp: &Input, opts: &Options) -> Result<Side, LoadError> {
         name: inp.name.clone(),
         format: l.format,
         lin,
-        tracked: l.doc.tracked_changes,
-        hidden: l.doc.hidden_runs,
+        tracked: l.tracked,
+        hidden: l.hidden,
         encoding: l.encoding,
         warnings: l.warnings,
     })
@@ -266,19 +274,26 @@ fn slide(d: &mut wdiff::Diff, a: &str, b: &str) {
             continue;
         }
         // the side with the text (t, r) and the other side (o, p)
-        let (t, o, r, p) = if del { (a, b, h.a_range.clone(), h.b_range.start) } else { (b, a, h.b_range.clone(), h.a_range.start) };
+        let (t, o, r, p) =
+            if del { (a, b, h.a_range.clone(), h.b_range.start) } else { (b, a, h.b_range.clone(), h.a_range.start) };
         if line_start(t, r.start) {
             continue;
         }
         let side_range = |k: usize| if del { &d.hunks[k].a_range } else { &d.hunks[k].b_range };
         let other_pos = |k: usize| if del { d.hunks[k].b_range.clone() } else { d.hunks[k].a_range.clone() };
         let (lo_t, lo_o) = if i > 0 { (side_range(i - 1).end, other_pos(i - 1).end) } else { (0, 0) };
-        let (hi_t, hi_o) = if i + 1 < d.hunks.len() { (side_range(i + 1).start, other_pos(i + 1).start) } else { (t.len(), o.len()) };
+        let (hi_t, hi_o) =
+            if i + 1 < d.hunks.len() { (side_range(i + 1).start, other_pos(i + 1).start) } else { (t.len(), o.len()) };
         let (tb, ob) = (t.as_bytes(), o.as_bytes());
         let mut best: Option<isize> = None;
         // right: t[r.start + k] == t[r.end + k], and o after p matches
         let mut k = 0usize;
-        while k < MAX && r.end + k < hi_t && p + k < hi_o && tb[r.start + k] == tb[r.end + k] && ob[p + k] == tb[r.end + k] {
+        while k < MAX
+            && r.end + k < hi_t
+            && p + k < hi_o
+            && tb[r.start + k] == tb[r.end + k]
+            && ob[p + k] == tb[r.end + k]
+        {
             k += 1;
             if t.is_char_boundary(r.start + k) && line_start(t, r.start + k) {
                 best = Some(k as isize);
@@ -287,7 +302,12 @@ fn slide(d: &mut wdiff::Diff, a: &str, b: &str) {
         }
         // left: t[r.start - k - 1] == t[r.end - k - 1], and o before p matches
         let mut k = 0usize;
-        while k < MAX && r.start > lo_t + k && p > lo_o + k && tb[r.start - k - 1] == tb[r.end - k - 1] && ob[p - k - 1] == tb[r.start - k - 1] {
+        while k < MAX
+            && r.start > lo_t + k
+            && p > lo_o + k
+            && tb[r.start - k - 1] == tb[r.end - k - 1]
+            && ob[p - k - 1] == tb[r.start - k - 1]
+        {
             k += 1;
             if t.is_char_boundary(r.start - k) && line_start(t, r.start - k) {
                 if best.is_none_or(|b| (k as isize) < b) {
@@ -327,7 +347,11 @@ pub fn compare_sides(a: Side, b: Side, opts: &Options) -> Comparison {
             hunk_change[p] = n;
         }
         // where: in the new version, but a deletion lives in the old one
-        let (side, pos, end) = if h.kind == Kind::Delete { (&a, h.a_range.start, h.a_range.end) } else { (&b, h.b_range.start, h.b_range.end) };
+        let (side, pos, end) = if h.kind == Kind::Delete {
+            (&a, h.a_range.start, h.a_range.end)
+        } else {
+            (&b, h.b_range.start, h.b_range.end)
+        };
         let unit = side.lin.unit_at(pos);
         let where_ko = unit.map(|u| side.lin.where_ko(u)).unwrap_or_default();
         let in_table = unit.is_some_and(|u| matches!(side.lin.units[u].loc, lin::Loc::Cell { .. }));

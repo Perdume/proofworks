@@ -52,7 +52,7 @@ pub fn marked_html(text: &str, parts: &[(usize, usize)], max: usize) -> String {
         to -= 1;
     }
     let mut out = String::new();
-    if from > 0 && text[..from].trim_matches('\n').len() > 0 {
+    if from > 0 && !text[..from].trim_matches('\n').is_empty() {
         out.push('…');
     }
     let mut p = from;

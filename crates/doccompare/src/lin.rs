@@ -3,14 +3,18 @@
 //! and note is one unit; units are separated by `\n` (or by a blank line when line breaks
 //! inside paragraphs are ignored, so the engine still sees the paragraphs).
 
-use crate::doctext::{Block, Doc, NoteKind};
+use doctext::{Block, Doc, NoteKind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Loc {
     Para,
     Heading(u8),
     /// Table, row and column, from 0.
-    Cell { table: usize, row: usize, col: usize },
+    Cell {
+        table: usize,
+        row: usize,
+        col: usize,
+    },
     Note(NoteKind),
 }
 
@@ -107,8 +111,13 @@ pub fn linearize(doc: &Doc, blank_line_between: bool) -> Linear {
     };
     for b in &doc.blocks {
         match b {
-            Block::Para { style_level, list_label, text } => {
-                let full = if list_label.is_empty() { text.clone() } else { format!("{list_label} {}", text.trim_start()) };
+            Block::Para(p) => {
+                let (style_level, text) = (&p.style_level, &p.text);
+                let full = if p.list_label.is_empty() {
+                    text.clone()
+                } else {
+                    format!("{} {}", p.list_label, text.trim_start())
+                };
                 if full.trim().is_empty() {
                     continue;
                 }
@@ -124,7 +133,7 @@ pub fn linearize(doc: &Doc, blank_line_between: bool) -> Linear {
                 let loc = if *style_level > 0 { Loc::Heading(*style_level) } else { Loc::Para };
                 push(&mut l, &full, loc, para_no, section);
             }
-            Block::Table { rows } => {
+            Block::Table(doctext::Table { rows }) => {
                 let table = l.tables;
                 l.tables += 1;
                 for (r, row) in rows.iter().enumerate() {
@@ -133,7 +142,7 @@ pub fn linearize(doc: &Doc, blank_line_between: bool) -> Linear {
                     }
                 }
             }
-            Block::Note { kind, text } => push(&mut l, text, Loc::Note(*kind), para_no, section),
+            Block::Note(n) => push(&mut l, &crate::input::note_text(&n.blocks), Loc::Note(n.kind), para_no, section),
         }
     }
     l

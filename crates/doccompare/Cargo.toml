@@ -22,6 +22,7 @@ wdiff = { version = "0.1.0", path = "../wdiff", default-features = false }
 zipkit = { version = "0.1.0", path = "../zipkit" }
 hanenc = { version = "0.1.0", path = "../hanenc" }
 hwp5read = { version = "0.1.0", path = "../hwp5read", default-features = false }
+doctext = { version = "0.1.0", path = "../doctext", default-features = false }
 
 [[bin]]
 name = "doccompare"

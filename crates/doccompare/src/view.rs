@@ -83,7 +83,15 @@ fn marks(c: &Comparison, side_a: bool) -> Marks {
 }
 
 /// Renders `text[s..e]` with marks. `done` records carets already drawn.
-fn render_range(out: &mut String, text: &str, s: usize, e: usize, m: &Marks, done: &mut [bool], anchors: &mut Option<Vec<bool>>) {
+fn render_range(
+    out: &mut String,
+    text: &str,
+    s: usize,
+    e: usize,
+    m: &Marks,
+    done: &mut [bool],
+    anchors: &mut Option<Vec<bool>>,
+) {
     let mut cuts = vec![s, e];
     let first_span = m.spans.partition_point(|x| x.0.end <= s);
     for x in &m.spans[first_span..] {
@@ -102,8 +110,12 @@ fn render_range(out: &mut String, text: &str, s: usize, e: usize, m: &Marks, don
         cuts.push(x.end.clamp(s, e));
     }
     let first_caret = m.carets.partition_point(|x| x.0 < s);
-    let carets: Vec<(usize, usize)> =
-        m.carets[first_caret..].iter().enumerate().take_while(|(_, x)| x.0 <= e).map(|(k, x)| (first_caret + k, x.0)).collect();
+    let carets: Vec<(usize, usize)> = m.carets[first_caret..]
+        .iter()
+        .enumerate()
+        .take_while(|(_, x)| x.0 <= e)
+        .map(|(k, x)| (first_caret + k, x.0))
+        .collect();
     for &(_, p) in &carets {
         cuts.push(p);
     }
@@ -274,7 +286,8 @@ fn unit_changes(c: &Comparison, side_a: bool) -> Vec<Vec<usize>> {
         let n = c.hunk_change[i];
         let first = lin.units.partition_point(|u| u.end < r.start);
         for (k, u) in lin.units.iter().enumerate().skip(first) {
-            let touches = if r.is_empty() { u.start <= r.start && r.start <= u.end } else { u.start < r.end && u.end > r.start };
+            let touches =
+                if r.is_empty() { u.start <= r.start && r.start <= u.end } else { u.start < r.end && u.end > r.start };
             if touches {
                 if !v[k].contains(&n) {
                     v[k].push(n);
@@ -310,7 +323,9 @@ pub fn side(c: &Comparison) -> String {
         Ok(k)
     };
     let mut groups: Vec<(Range<usize>, Range<usize>)> = Vec::new();
-    let mut gkeys: Vec<Option<(Option<(usize, usize)>, Option<(usize, usize)>)>> = Vec::new();
+    // the (table, row) each side of a row belongs to, when the row is one table row
+    type RowKey = Option<(Option<(usize, usize)>, Option<(usize, usize)>)>;
+    let mut gkeys: Vec<RowKey> = Vec::new();
     for (ra, rb) in rows {
         let k = match (key(&c.a.lin, &ra), key(&c.b.lin, &rb)) {
             (Ok(ka), Ok(kb)) if ka.is_some() || kb.is_some() => Some((ka, kb)),
@@ -332,7 +347,11 @@ pub fn side(c: &Comparison) -> String {
     let changed: Vec<Vec<usize>> = groups
         .iter()
         .map(|(ra, rb)| {
-            let mut v: Vec<usize> = ra.clone().flat_map(|k| ua[k].iter().copied()).chain(rb.clone().flat_map(|k| ub[k].iter().copied())).collect();
+            let mut v: Vec<usize> = ra
+                .clone()
+                .flat_map(|k| ua[k].iter().copied())
+                .chain(rb.clone().flat_map(|k| ub[k].iter().copied()))
+                .collect();
             v.sort_unstable();
             v.dedup();
             v
@@ -340,7 +359,9 @@ pub fn side(c: &Comparison) -> String {
         .collect();
     let n = groups.len();
     let shown: Vec<bool> = (0..n)
-        .map(|i| !changed[i].is_empty() || (i > 0 && !changed[i - 1].is_empty()) || (i + 1 < n && !changed[i + 1].is_empty()))
+        .map(|i| {
+            !changed[i].is_empty() || (i > 0 && !changed[i - 1].is_empty()) || (i + 1 < n && !changed[i + 1].is_empty())
+        })
         .collect();
     let mut out = String::with_capacity(c.a.lin.text.len() + c.b.lin.text.len() + 4096);
     out.push_str("<div class=\"sv\">");
@@ -353,8 +374,8 @@ pub fn side(c: &Comparison) -> String {
             }
             let paras: usize = groups[i..j].iter().map(|(_, rb)| rb.len()).sum();
             let _ = write!(out, "<div class=\"skip\">같은 문단 {paras}개</div><div class=\"same\">");
-            for k in i..j {
-                row_html(&mut out, c, &groups[k], &[], &ma, &mb, &mut done_a, &mut done_b);
+            for g in &groups[i..j] {
+                row_html(&mut out, c, g, &[], &ma, &mb, &mut done_a, &mut done_b);
             }
             out.push_str("</div>");
             i = j;
@@ -382,7 +403,11 @@ fn row_html(
     if changed.is_empty() {
         out.push_str("<div class=\"row\">");
     } else {
-        let _ = write!(out, "<div class=\"row chg\" data-cs=\"{}\">", changed.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(" "));
+        let _ = write!(
+            out,
+            "<div class=\"row chg\" data-cs=\"{}\">",
+            changed.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(" ")
+        );
     }
     for (lin, r, m, done, cls) in [(&c.a.lin, ra, ma, &mut *done_a, "a"), (&c.b.lin, rb, mb, &mut *done_b, "b")] {
         let _ = write!(out, "<div class=\"col {cls}\">");
@@ -483,14 +508,24 @@ pub fn inline(c: &Comparison, anchors: bool) -> String {
                     match loc {
                         Loc::Cell { table, row: r, .. } => {
                             if row.is_none() {
-                                let _ = write!(out, "<div class=\"tr\"><span class=\"tl\">표 {} · {}행</span>", table + 1, r + 1);
+                                let _ = write!(
+                                    out,
+                                    "<div class=\"tr\"><span class=\"tl\">표 {} · {}행</span>",
+                                    table + 1,
+                                    r + 1
+                                );
                                 row = key;
                             }
                             out.push_str("<div class=\"td\">");
                             open = Some("div");
                         }
                         Loc::Note(k) => {
-                            let _ = write!(out, "<p class=\"{}\"><span class=\"tag\">{}</span>", unit_class(loc), note_ko(k));
+                            let _ = write!(
+                                out,
+                                "<p class=\"{}\"><span class=\"tag\">{}</span>",
+                                unit_class(loc),
+                                note_ko(k)
+                            );
                             open = Some("p");
                         }
                         _ => {

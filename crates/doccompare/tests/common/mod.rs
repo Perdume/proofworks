@@ -52,7 +52,9 @@ pub fn hwp_from_text(src: &str) -> Vec<u8> {
             let cells: Vec<C> = rows
                 .iter()
                 .enumerate()
-                .flat_map(|(r, row)| row.iter().enumerate().map(move |(k, t)| c(r as u16, k as u16, &[*t])).collect::<Vec<_>>())
+                .flat_map(|(r, row)| {
+                    row.iter().enumerate().map(move |(k, t)| c(r as u16, k as u16, &[*t])).collect::<Vec<_>>()
+                })
                 .collect();
             para(&mut w, 0, &[T::C(11, b"tbl ")], P { last: i >= lines.len(), ..P::default() });
             table(&mut w, 1, rows.len() as u16, cols as u16, &cells, None);

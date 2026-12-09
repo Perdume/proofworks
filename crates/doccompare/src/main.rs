@@ -190,7 +190,10 @@ fn main() -> ExitCode {
         }
         _ => {
             if a.json {
-                println!("{}", cli::json_line_all(&a.files, c.changes.is_empty(), &findings(&c), &json::meta(&c, true)));
+                println!(
+                    "{}",
+                    cli::json_line_all(&a.files, c.changes.is_empty(), &findings(&c), &json::meta(&c, true))
+                );
             } else {
                 for n in c.notes_ko() {
                     println!("# {n}");

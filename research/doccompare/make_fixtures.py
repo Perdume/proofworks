@@ -119,7 +119,10 @@ def write_hwpx(blocks, path, tracked_edits=None):
     paras = []
     for b in blocks:
         if b[0] in ('h1', 'h2'):
-            p = d.add_heading(b[1], 1 if b[0] == 'h1' else 2)
+            # Plain paragraphs, as Korean contracts are usually written in Hangul: python-hwpx's
+            # add_heading uses the outline styles (개요 1, 개요 2), which Hangul shows numbered
+            # ("1.", "가."), and the other formats have no such numbers.
+            p = d.add_paragraph(b[1])
         elif b[0] == 'p':
             p = d.add_paragraph(b[1])
         else:
@@ -291,4 +294,5 @@ def main():
         print(f'{n:32} {os.path.getsize(os.path.join(out, n)):>7} B')
 
 
-main()
+if __name__ == '__main__':
+    main()

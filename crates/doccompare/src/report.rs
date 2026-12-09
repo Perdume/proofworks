@@ -65,8 +65,16 @@ fn change_row(out: &mut String, c: &Change) {
         let _ = write!(out, "<span class=\"ctx\">“{ctx}”</span>");
     }
     out.push_str("</td>");
-    let old = if c.kind == Kind::Insert { String::from("<span class=\"none\">(없음)</span>") } else { crate::json::marked_html(&c.old, &c.old_parts, 400) };
-    let new = if c.kind == Kind::Delete { String::from("<span class=\"none\">(삭제됨)</span>") } else { crate::json::marked_html(&c.new, &c.new_parts, 400) };
+    let old = if c.kind == Kind::Insert {
+        String::from("<span class=\"none\">(없음)</span>")
+    } else {
+        crate::json::marked_html(&c.old, &c.old_parts, 400)
+    };
+    let new = if c.kind == Kind::Delete {
+        String::from("<span class=\"none\">(삭제됨)</span>")
+    } else {
+        crate::json::marked_html(&c.new, &c.new_parts, 400)
+    };
     let _ = write!(out, "<td class=\"old\">{old}</td><td class=\"new\">{new}</td></tr>");
 }
 
@@ -84,7 +92,9 @@ pub fn html(c: &Comparison, date: Option<&str>) -> String {
     let s = c.stats();
     let mut out = String::with_capacity(16384 + c.b.lin.text.len() * 3);
     out.push_str("<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n");
-    out.push_str("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n");
+    out.push_str(
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n",
+    );
     out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>문서 비교 보고서: ");
     esc(&mut out, c.a.title());
     out.push_str(" → ");
@@ -141,7 +151,12 @@ pub fn html(c: &Comparison, date: Option<&str>) -> String {
         for cl in Class::ALL {
             let k = s.count(cl);
             if k > 0 {
-                let _ = write!(out, "<li{}>{} {k}곳</li>", if cl.is_key_term() { " class=\"key\"" } else { "" }, cl.label_ko());
+                let _ = write!(
+                    out,
+                    "<li{}>{} {k}곳</li>",
+                    if cl.is_key_term() { " class=\"key\"" } else { "" },
+                    cl.label_ko()
+                );
             }
         }
         for (label, k) in [("추가", s.inserts), ("삭제", s.deletes), ("바꿈", s.replaces), ("이동", s.moves)] {

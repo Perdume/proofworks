@@ -151,6 +151,8 @@ def edit(r, blocks):
             t = out[r.choice(tables)][1]
             row = r.randrange(1, len(t))
             t[row][r.choice([2, 3])] = amount(r) if r.random() < 0.5 else f'{r.choice([10, 25, 35, 45])}%'
+    if out == blocks:  # the edits undid themselves (a word for the same word, a move in place)
+        out.insert(r.randrange(1, len(out) + 1), ('p', sentence(r)))
     return out
 
 

@@ -32,7 +32,10 @@ fn row(out: &mut String, fields: &[&str]) {
 
 pub fn changes(c: &Comparison) -> Vec<u8> {
     let mut out = String::from("\u{FEFF}");
-    row(&mut out, &["번호", "종류", "분류", "꼭 확인", "위치", "옮기기 전 위치", "바뀌기 전", "바뀐 뒤", "앞 문맥", "뒤 문맥"]);
+    row(
+        &mut out,
+        &["번호", "종류", "분류", "꼭 확인", "위치", "옮기기 전 위치", "바뀌기 전", "바뀐 뒤", "앞 문맥", "뒤 문맥"],
+    );
     for ch in &c.changes {
         let n = ch.n.to_string();
         let old = if ch.kind == Kind::Insert { "" } else { ch.old.trim_matches('\n') };

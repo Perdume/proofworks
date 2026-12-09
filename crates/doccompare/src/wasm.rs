@@ -75,7 +75,13 @@ fn inputs(b: &[u8]) -> Option<(Input<'_>, Input<'_>)> {
     Some((a, b))
 }
 
-fn run(ip: *const u8, il: usize, op: *const u8, ol: usize, out: fn(&crate::Comparison, &str) -> (String, Vec<u8>)) -> u64 {
+fn run(
+    ip: *const u8,
+    il: usize,
+    op: *const u8,
+    ol: usize,
+    out: fn(&crate::Comparison, &str) -> (String, Vec<u8>),
+) -> u64 {
     let Some((a, b)) = inputs(slice(ip, il)) else { return error("bad input", None) };
     let o = std::str::from_utf8(slice(op, ol)).unwrap_or("");
     match compare(&a, &b, &json::parse_options(o)) {

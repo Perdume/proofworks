@@ -2,7 +2,8 @@
 //! bytes, not its name), unpacking the package with zipkit, text through hanenc, the body
 //! through doctext.
 
-use crate::doctext::{self, Block, Doc, Tracked};
+use crate::Tracked;
+use doctext::{Block, Doc, Note, NoteKind, Para, Table};
 use zipkit::read::Archive;
 
 /// What was read.
@@ -104,7 +105,9 @@ impl LoadError {
             LoadError::Pdf => {
                 "PDF는 아직 비교하지 못해요. PDF에서 글을 모두 선택해 복사한 뒤 붙여넣기 칸에 넣고, '줄바꿈 차이 무시'를 켜 보세요."
             }
-            LoadError::Encrypted => "암호가 걸린 문서예요. 문서를 연 프로그램에서 암호를 풀고 다시 저장한 뒤 놓아 주세요.",
+            LoadError::Encrypted => {
+                "암호가 걸린 문서예요. 문서를 연 프로그램에서 암호를 풀고 다시 저장한 뒤 놓아 주세요."
+            }
             LoadError::Spreadsheet => "엑셀 같은 표 계산 파일이에요. 이 도구는 워드·한글 문서와 글을 비교해요.",
             LoadError::Presentation => "발표 자료 파일이에요. 이 도구는 워드·한글 문서와 글을 비교해요.",
             LoadError::Rtf => "RTF 문서예요. 워드에서 열어 'Word 문서(.docx)'로 저장한 뒤 놓아 주세요.",
@@ -123,7 +126,12 @@ impl LoadError {
 #[derive(Clone, Debug)]
 pub struct Loaded {
     pub format: Format,
+    /// The body; headers and footers moved to the end, each once.
     pub doc: Doc,
+    /// Tracked changes in the file (insertions and deletions, each run once).
+    pub tracked: usize,
+    /// Runs of hidden text (their text is compared).
+    pub hidden: usize,
     /// Text encoding of a text file (`utf-8`, `cp949`, ...).
     pub encoding: Option<&'static str>,
     /// What the reader left out (equations, OLE objects, old Hangul kept as private-use
@@ -146,7 +154,7 @@ fn utf16le(s: &str) -> Vec<u8> {
 pub fn text_doc(text: &str, paragraphs_at_blank_lines: bool) -> Doc {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let mut blocks = Vec::new();
-    let para = |t: String| Block::Para { style_level: 0, list_label: String::new(), text: t };
+    let para = |t: String| Block::Para(Para { text: t, ..Para::default() });
     if paragraphs_at_blank_lines {
         let mut cur: Vec<&str> = Vec::new();
         for line in text.split('\n') {
@@ -172,22 +180,88 @@ pub fn text_doc(text: &str, paragraphs_at_blank_lines: bool) -> Doc {
                 continue;
             }
             if !rows.is_empty() {
-                blocks.push(Block::Table { rows: std::mem::take(&mut rows) });
+                blocks.push(Block::Table(Table { rows: std::mem::take(&mut rows) }));
             }
             blocks.push(para(line.to_string()));
         }
         if !rows.is_empty() {
-            blocks.push(Block::Table { rows });
+            blocks.push(Block::Table(Table { rows }));
         }
     }
-    Doc { blocks, tracked_changes: 0, hidden_runs: 0 }
+    Doc { blocks, ..Doc::default() }
+}
+
+fn plain(format: Format, doc: Doc, encoding: Option<&'static str>, warnings: Vec<String>) -> Loaded {
+    Loaded { format, doc: margins_last(doc), tracked: 0, hidden: 0, encoding, warnings }
+}
+
+/// Headers and footers after the body, each distinct one once: formats put them at the start
+/// of every section (or of the file), and a page's margin is not part of the running text.
+fn margins_last(mut doc: Doc) -> Doc {
+    let mut body = Vec::with_capacity(doc.blocks.len());
+    let mut margins: Vec<Block> = Vec::new();
+    for b in doc.blocks {
+        match b {
+            Block::Note(n) if matches!(n.kind, NoteKind::Header | NoteKind::Footer) => {
+                let text = note_text(&n.blocks);
+                let dup = margins
+                    .iter()
+                    .any(|m| matches!(m, Block::Note(o) if o.kind == n.kind && note_text(&o.blocks) == text));
+                if !text.trim().is_empty() && !dup {
+                    margins.push(Block::Note(n));
+                }
+            }
+            b => body.push(b),
+        }
+    }
+    // headers first, then footers
+    margins.sort_by_key(|m| matches!(m, Block::Note(n) if n.kind == NoteKind::Footer));
+    body.extend(margins);
+    doc.blocks = body;
+    doc
+}
+
+/// The text of a note's blocks: paragraphs with their labels, one per line; table rows as
+/// tab-separated lines.
+pub fn note_text(blocks: &[Block]) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for b in blocks {
+        match b {
+            Block::Para(p) if p.list_label.is_empty() => lines.push(p.text.clone()),
+            Block::Para(p) => lines.push(format!("{} {}", p.list_label, p.text.trim_start())),
+            Block::Table(t) => lines.extend(t.rows.iter().map(|r| r.join("\t"))),
+            Block::Note(n) => lines.push(note_text(&n.blocks)),
+        }
+    }
+    lines.join("\n")
+}
+
+/// Runs of marked text of the given kinds, in paragraphs and notes (touching runs count once).
+fn count_marks(blocks: &[Block], kinds: &[doctext::MarkKind]) -> usize {
+    let mut n = 0;
+    for b in blocks {
+        match b {
+            Block::Para(p) => {
+                let mut end = usize::MAX;
+                for m in p.marks.iter().filter(|m| kinds.contains(&m.kind)) {
+                    if m.start != end {
+                        n += 1;
+                    }
+                    end = m.end;
+                }
+            }
+            Block::Note(note) => n += count_marks(&note.blocks, kinds),
+            Block::Table(_) => {}
+        }
+    }
+    n
 }
 
 /// Reads a file (`pasted == false`) or pasted UTF-8 text.
 pub fn load(bytes: &[u8], pasted: bool, tracked: Tracked, line_breaks: bool) -> Result<Loaded, LoadError> {
     if pasted {
         let text = String::from_utf8_lossy(bytes);
-        return Ok(Loaded { format: Format::Paste, doc: text_doc(&text, line_breaks), encoding: None, warnings: Vec::new() });
+        return Ok(plain(Format::Paste, text_doc(&text, line_breaks), None, Vec::new()));
     }
     let head = &bytes[..bytes.len().min(16)];
     if head.starts_with(b"PK\x03\x04") || head.starts_with(b"PK\x05\x06") {
@@ -242,18 +316,12 @@ pub fn load(bytes: &[u8], pasted: bool, tracked: Tracked, line_breaks: bool) -> 
         return Err(LoadError::Binary);
     }
     let chars = dec.text.chars().count().max(1);
-    let controls =
-        dec.text.chars().filter(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t' | '\u{c}')).count();
+    let controls = dec.text.chars().filter(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t' | '\u{c}')).count();
     // A few stray control characters in a short note are still text; a file of them is not.
     if dec.errors * 20 > chars || (controls >= 16 && controls * 20 > chars) {
         return Err(LoadError::Binary);
     }
-    Ok(Loaded {
-        format: Format::Txt,
-        doc: text_doc(&dec.text, line_breaks),
-        encoding: Some(det.encoding.name()),
-        warnings: Vec::new(),
-    })
+    Ok(plain(Format::Txt, text_doc(&dec.text, line_breaks), Some(det.encoding.name()), Vec::new()))
 }
 
 fn load_zip(bytes: &[u8], tracked: Tracked) -> Result<Loaded, LoadError> {
@@ -267,9 +335,10 @@ fn load_zip(bytes: &[u8], tracked: Tracked) -> Result<Loaded, LoadError> {
         archive.extract(bytes, &archive.entries[i], MAX_PART).ok()
     };
     let mimetype = read("mimetype").map(|m| String::from_utf8_lossy(&m).trim().to_string()).unwrap_or_default();
-    let kind = if has("word/document.xml") {
+    let docx = has("word/document.xml") || (has("_rels/.rels") && names.iter().any(|n| n.starts_with("word/")));
+    let kind = if docx {
         doctext::Kind::Docx
-    } else if mimetype == "application/hwp+zip" || has("Contents/section0.xml") {
+    } else if mimetype == "application/hwp+zip" || has("Contents/content.hpf") || has("Contents/section0.xml") {
         doctext::Kind::Hwpx
     } else if mimetype.starts_with("application/vnd.oasis.opendocument.text") {
         doctext::Kind::Odt
@@ -282,15 +351,12 @@ fn load_zip(bytes: &[u8], tracked: Tracked) -> Result<Loaded, LoadError> {
     } else {
         return Err(LoadError::Zip);
     };
+    // the XML parts (body, styles, numbering, notes, headers, relationships), not the pictures
     let wanted = |n: &str| {
         let l = n.to_ascii_lowercase();
-        match kind {
-            doctext::Kind::Docx => l.starts_with("word/") && l.ends_with(".xml") && !l.contains("/media/"),
-            doctext::Kind::Hwpx => l.starts_with("contents/") && l.ends_with(".xml"),
-            doctext::Kind::Odt => l == "content.xml",
-        }
+        l.ends_with(".xml") || l.ends_with(".rels") || l.ends_with(".hpf") || l == "mimetype"
     };
-    let mut parts = Vec::new();
+    let mut unpacked = Vec::new();
     let mut total = 0usize;
     for (i, e) in archive.entries.iter().enumerate() {
         if e.is_dir() || !wanted(&names[i]) {
@@ -307,44 +373,64 @@ fn load_zip(bytes: &[u8], tracked: Tracked) -> Result<Loaded, LoadError> {
         if total > MAX_PART {
             return Err(LoadError::TooBig);
         }
-        parts.push((names[i].clone(), data));
+        unpacked.push((names[i].clone(), data));
     }
-    let doc = doctext::extract_with(&parts, kind, &doctext::Options { tracked }).map_err(|e| broken(&e))?;
+    let parts: doctext::Parts = unpacked.iter().map(|(n, d)| (n.as_str(), d.as_slice())).collect();
+    let revisions = match tracked {
+        Tracked::Accept => doctext::Revisions::Accept,
+        Tracked::Reject => doctext::Revisions::Reject,
+    };
+    let opts = doctext::Options { revisions, ..doctext::Options::default() };
+    let doc = doctext::extract_with(&parts, kind, &opts).map_err(|e| broken(&e))?;
+    // how many tracked changes: the reading that shows both sides marks each one
+    let tracked = if doc.has_revisions {
+        let shown = doctext::Options { revisions: doctext::Revisions::Show, ..opts };
+        let both = doctext::extract_with(&parts, kind, &shown).map_err(|e| broken(&e))?;
+        count_marks(&both.blocks, &[doctext::MarkKind::Inserted, doctext::MarkKind::Deleted]).max(1)
+    } else {
+        0
+    };
+    let hidden = if doc.has_hidden { count_marks(&doc.blocks, &[doctext::MarkKind::Hidden]).max(1) } else { 0 };
     let format = match kind {
         doctext::Kind::Docx => Format::Docx,
         doctext::Kind::Hwpx => Format::Hwpx,
-        doctext::Kind::Odt => Format::Odt,
+        _ => Format::Odt,
     };
-    Ok(Loaded { format, doc, encoding: None, warnings: Vec::new() })
+    Ok(Loaded { tracked, hidden, ..plain(format, doc, None, Vec::new()) })
 }
 
 fn hwp_blocks(blocks: &[hwp5read::Block], out: &mut Vec<Block>) {
     for b in blocks {
         match b {
-            hwp5read::Block::Para(p) => out.push(Block::Para {
+            hwp5read::Block::Para(p) => out.push(Block::Para(Para {
                 style_level: p.style_level,
                 list_label: p.list_label.clone(),
                 text: p.text.clone(),
-            }),
+                ..Para::default()
+            })),
             hwp5read::Block::Table(t) => {
                 // the caption is a paragraph of its own, before the table
                 hwp_blocks(&t.caption, out);
-                out.push(Block::Table { rows: t.rows.clone() });
+                out.push(Block::Table(Table { rows: t.rows.clone() }));
             }
-            hwp5read::Block::Note(n) => out.push(Block::Note {
-                kind: match n.kind {
-                    hwp5read::NoteKind::Footnote => doctext::NoteKind::Footnote,
-                    hwp5read::NoteKind::Endnote => doctext::NoteKind::Endnote,
-                },
-                text: n.text.clone(),
-            }),
-            hwp5read::Block::HeaderFooter(h) => out.push(Block::Note {
-                kind: match h.kind {
-                    hwp5read::MarginKind::Header => doctext::NoteKind::Header,
-                    hwp5read::MarginKind::Footer => doctext::NoteKind::Footer,
-                },
-                text: hwp5read::blocks_text(&h.blocks),
-            }),
+            hwp5read::Block::Note(n) => {
+                let mut blocks = Vec::new();
+                hwp_blocks(&n.blocks, &mut blocks);
+                let kind = match n.kind {
+                    hwp5read::NoteKind::Footnote => NoteKind::Footnote,
+                    hwp5read::NoteKind::Endnote => NoteKind::Endnote,
+                };
+                out.push(Block::Note(Note { kind, label: n.label.clone(), blocks }));
+            }
+            hwp5read::Block::HeaderFooter(h) => {
+                let mut blocks = Vec::new();
+                hwp_blocks(&h.blocks, &mut blocks);
+                let kind = match h.kind {
+                    hwp5read::MarginKind::Header => NoteKind::Header,
+                    hwp5read::MarginKind::Footer => NoteKind::Footer,
+                };
+                out.push(Block::Note(Note { kind, label: String::new(), blocks }));
+            }
             hwp5read::Block::Image(_) => {}
         }
     }
@@ -354,5 +440,5 @@ fn from_hwp(d: hwp5read::Document) -> Loaded {
     let mut blocks = Vec::new();
     hwp_blocks(&d.blocks, &mut blocks);
     let warnings = d.warnings.iter().map(|w| w.message.clone()).collect();
-    Loaded { format: Format::Hwp, doc: Doc { blocks, tracked_changes: 0, hidden_runs: 0 }, encoding: None, warnings }
+    plain(Format::Hwp, Doc { blocks, ..Doc::default() }, None, warnings)
 }

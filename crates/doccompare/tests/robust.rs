@@ -38,8 +38,30 @@ enum B {
 }
 
 const WORDS: [&str; 24] = [
-    "갑은", "을에게", "용역을", "맡기고", "대금을", "지급한다", "계약", "기간", "동안", "성실히", "수행하며", "결과물을", "납품한다", "다만", "서면으로",
-    "알린", "경우에는", "그러하지", "아니하다", "상대방의", "동의", "없이", "제3자에게", "양도할",
+    "갑은",
+    "을에게",
+    "용역을",
+    "맡기고",
+    "대금을",
+    "지급한다",
+    "계약",
+    "기간",
+    "동안",
+    "성실히",
+    "수행하며",
+    "결과물을",
+    "납품한다",
+    "다만",
+    "서면으로",
+    "알린",
+    "경우에는",
+    "그러하지",
+    "아니하다",
+    "상대방의",
+    "동의",
+    "없이",
+    "제3자에게",
+    "양도할",
 ];
 
 fn sentence(r: &mut Rng) -> String {
@@ -65,7 +87,17 @@ fn document(r: &mut Rng, articles: usize) -> Vec<B> {
         if r.below(6) == 0 {
             let rows = 2 + r.below(3);
             let t = (0..rows)
-                .map(|i| (0..3).map(|j| if i == 0 { ["회차", "시기", "금액"][j].to_string() } else { format!("{},000원", r.below(900) + i * 10 + j) }).collect())
+                .map(|i| {
+                    (0..3)
+                        .map(|j| {
+                            if i == 0 {
+                                ["회차", "시기", "금액"][j].to_string()
+                            } else {
+                                format!("{},000원", r.below(900) + i * 10 + j)
+                            }
+                        })
+                        .collect()
+                })
                 .collect();
             v.push(B::T(t));
         }
@@ -154,12 +186,19 @@ fn docx(d: &[B]) -> Vec<u8> {
             }
         }
     }
-    let doc = format!("<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}<w:sectPr/></w:body></w:document>");
+    let doc = format!(
+        "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}<w:sectPr/></w:body></w:document>"
+    );
     zip(&[("[Content_Types].xml", "<Types/>".into()), ("word/document.xml", doc)])
 }
 
 fn hwpx(d: &[B]) -> Vec<u8> {
-    let p = |t: &str| format!("<hp:p paraPrIDRef=\"0\" styleIDRef=\"0\"><hp:run charPrIDRef=\"0\"><hp:t>{}</hp:t></hp:run></hp:p>", esc(t));
+    let p = |t: &str| {
+        format!(
+            "<hp:p paraPrIDRef=\"0\" styleIDRef=\"0\"><hp:run charPrIDRef=\"0\"><hp:t>{}</hp:t></hp:run></hp:p>",
+            esc(t)
+        )
+    };
     let mut body = String::new();
     for b in d {
         match b {
@@ -177,7 +216,9 @@ fn hwpx(d: &[B]) -> Vec<u8> {
             }
         }
     }
-    let sec = format!("<?xml version=\"1.0\"?><hs:sec xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\">{body}</hs:sec>");
+    let sec = format!(
+        "<?xml version=\"1.0\"?><hs:sec xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\">{body}</hs:sec>"
+    );
     zip(&[("mimetype", "application/hwp+zip".into()), ("Contents/section0.xml", sec)])
 }
 
@@ -219,13 +260,21 @@ fn odt(d: &[B]) -> Vec<u8> {
             }
         }
     }
-    let content = format!("<?xml version=\"1.0\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"><office:body><office:text>{body}</office:text></office:body></office:document-content>");
+    let content = format!(
+        "<?xml version=\"1.0\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"><office:body><office:text>{body}</office:text></office:body></office:document-content>"
+    );
     zip(&[("mimetype", "application/vnd.oasis.opendocument.text".into()), ("content.xml", content)])
 }
 
 fn formats(d: &[B]) -> Vec<(&'static str, Vec<u8>)> {
     let t = txt(d);
-    vec![("txt", t.clone().into_bytes()), ("docx", docx(d)), ("hwpx", hwpx(d)), ("odt", odt(d)), ("hwp", hwp_from_text(&t))]
+    vec![
+        ("txt", t.clone().into_bytes()),
+        ("docx", docx(d)),
+        ("hwpx", hwpx(d)),
+        ("odt", odt(d)),
+        ("hwp", hwp_from_text(&t)),
+    ]
 }
 
 #[test]
@@ -251,7 +300,8 @@ fn random_documents_in_every_format() {
                 if !all && (ka + kb + pairs) % 7 != 0 {
                     continue;
                 }
-                let c = compare(&Input::file(&format!("a.{fa}"), ba), &Input::file(&format!("b.{fb}"), bb), &o).unwrap();
+                let c =
+                    compare(&Input::file(&format!("a.{fa}"), ba), &Input::file(&format!("b.{fb}"), bb), &o).unwrap();
                 assert_eq!(canon(&c), want, "{fa} vs {fb}\n{}\n---\n{}", txt(&v1), txt(&v2));
                 assert_eq!(wheres(&c), wheres(&base), "{fa} vs {fb}: places");
                 pairs += 1;
@@ -265,13 +315,18 @@ fn random_documents_in_every_format() {
             assert!(side.contains(&tag) && inline.contains(&tag));
         }
         let rows = view::rows(&base);
-        assert_eq!(rows.last().map(|r| (r.0.end, r.1.end)).unwrap_or((0, 0)), (base.a.lin.units.len(), base.b.lin.units.len()));
+        assert_eq!(
+            rows.last().map(|r| (r.0.end, r.1.end)).unwrap_or((0, 0)),
+            (base.a.lin.units.len(), base.b.lin.units.len())
+        );
         let rep = report::html(&base, None);
         assert!(!rep.contains("http:") && !rep.contains("https:") && !rep.contains("<script"));
         assert_eq!(String::from_utf8(csv::changes(&base)).unwrap().matches("\r\n").count(), base.changes.len() + 1);
         assert!(json::meta(&base, true).starts_with("{\"a\":"));
     }
-    println!("properties: {n} random documents, {pairs} format pairs (txt, docx, hwpx, odt, hwp) equal to text vs text; {changes} changes ({key} key terms); views, report and CSV consistent");
+    println!(
+        "properties: {n} random documents, {pairs} format pairs (txt, docx, hwpx, odt, hwp) equal to text vs text; {changes} changes ({key} key terms); views, report and CSV consistent"
+    );
 }
 
 #[test]
@@ -311,7 +366,10 @@ fn refused_files_say_why() {
     // text in other encodings and an empty file are documents
     for (bytes, enc) in [
         (hanenc::cp949::encode("계약 금액은 금 100원", hanenc::cp949::Fallback::Question).bytes, "cp949"),
-        ([&[0xFFu8, 0xFE][..], &"계약".encode_utf16().flat_map(|u| u.to_le_bytes()).collect::<Vec<u8>>()].concat(), "utf-16le"),
+        (
+            [&[0xFFu8, 0xFE][..], &"계약".encode_utf16().flat_map(|u| u.to_le_bytes()).collect::<Vec<u8>>()].concat(),
+            "utf-16le",
+        ),
         (Vec::new(), "ascii"),
     ] {
         let s = doccompare::read_side(&Input::file("t.txt", &bytes), &Options::default()).unwrap();

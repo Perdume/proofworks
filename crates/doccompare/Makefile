@@ -1,4 +1,4 @@
-# doccompare gate (product bundle: wdiff + zipkit + hanenc + hwp5read + the doctext contract).
+# doccompare gate (product bundle: wdiff + doctext + hwp5read + zipkit + hanenc).
 # Run from the repository root as `make verify.doccompare`, or here as `make verify`.
 #
 # verify (quick, no network; about 40 s cold on 4 vCPU):
@@ -43,8 +43,7 @@ verify: hygiene test app
 
 hygiene:
 	@grep -qx '#!\[deny(unsafe_code)\]' src/lib.rs || { echo 'doccompare: src/lib.rs lacks #![deny(unsafe_code)]'; exit 1; }
-	@! grep -rln 'allow(unsafe_code)' src --include=*.rs | grep -vx 'src/wasm.rs' || { echo 'doccompare: unsafe allowed outside src/wasm.rs'; exit 1; }
-	@grep -q 'forbid(unsafe_code)' src/doctext_fake/mod.rs || ! grep -rn 'unsafe' src/doctext_fake src/input.rs src/lin.rs src/view.rs src/report.rs src/csv.rs src/json.rs || { echo 'doccompare: unsafe outside src/wasm.rs'; exit 1; }
+	@! grep -rnE '(^|[^_a-z])unsafe([^-_a-z]|$$)' src --include=*.rs | grep -v '^src/wasm.rs:' | grep -vE '^src/lib.rs:[0-9]+:#!\[deny\(unsafe_code\)\]$$' || { echo 'doccompare: unsafe outside src/wasm.rs'; exit 1; }
 	@echo 'doccompare: unsafe code only in src/wasm.rs (WASM exports)'
 
 test:
