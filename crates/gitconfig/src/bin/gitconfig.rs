@@ -177,16 +177,13 @@ fn take_format(args: &mut Vec<String>) -> Result<Format, ExitCode> {
         None => take_opt(args, "--format"),
     };
     if args.iter().any(|a| a == "--format") {
-        return Err(die(USAGE, 129));
+        cli::usage_error("--format needs a value: text, json or github");
     }
     match value.as_deref() {
         None | Some("text") => Ok(Format::Text),
         Some("json") => Ok(Format::Json),
         Some("github") => Ok(Format::Github),
-        Some(other) => Err(die(
-            &format!("error: unknown --format '{other}' (text, json or github)\n\n{USAGE}"),
-            129,
-        )),
+        Some(other) => cli::usage_error(format_args!("unknown --format '{other}' (text, json or github)")),
     }
 }
 
@@ -1031,7 +1028,7 @@ fn main() -> ExitCode {
         "fix" => {
             let dry_run = take_flag(&mut args, "--dry-run");
             if args.is_empty() || args.iter().any(|a| a.starts_with('-')) {
-                return die(USAGE, 129);
+                return bad_args("fix");
             }
             let (mut status, mut repaired, mut left) = (0u8, 0usize, 0usize);
             for path in &args {
