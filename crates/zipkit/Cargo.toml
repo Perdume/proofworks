@@ -1,0 +1,25 @@
+[package]
+name = "zipkit"
+version = "0.1.0"
+description = "Zero-dependency ZIP reader, name-only rewriter, writer, deflate and inflate (ZIP64, data descriptors, Unicode path fields); no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/zipkit"
+publish = false
+keywords = ["zip", "deflate", "inflate", "archive", "no_std"]
+categories = ["compression", "encoding", "no-std"]
+
+[dependencies]
+
+[dev-dependencies]
+checksum = { path = "../checksum" }
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "zipkit"
+required-features = ["std"]

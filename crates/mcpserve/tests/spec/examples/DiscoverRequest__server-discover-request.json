@@ -1,0 +1,15 @@
+{
+ "id": "discover-1",
+ "jsonrpc": "2.0",
+ "method": "server/discover",
+ "params": {
+  "_meta": {
+   "io.modelcontextprotocol/clientCapabilities": {},
+   "io.modelcontextprotocol/clientInfo": {
+    "name": "ExampleClient",
+    "version": "1.0.0"
+   },
+   "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+  }
+ }
+}
