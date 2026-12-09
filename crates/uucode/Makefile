@@ -13,7 +13,11 @@
 #               500k random lines decode without panic.
 #             - documented: length byte, backtick, padding, begin/end framing.
 #
-# verify-full re-derives the oracle (needs python3).
+# verify-full also runs oracle-drift (scripts/oracle-drift.sh uucode): the pinned
+# oracle re-derives the committed corpus in a scratch directory and any byte
+# difference fails (exit 1); an oracle that cannot run here fails as
+# UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
+# research/; table in research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -43,7 +47,4 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'uucode: regenerate oracle from CPython binascii.b2a_uu/a2b_uu, then diff'
-	@cd $(RES) && python3 -I gen.py
-	@git --no-pager diff --stat crates/uucode/tests/corpus.rs || true
-	@echo 'uucode: corpus regenerated; run `make verify.uucode` to re-check'
+	@$(ROOT)/scripts/oracle-drift.sh uucode

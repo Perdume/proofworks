@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>WASM probe</title>
+<meta name="claude:search" content="A one-line technical probe page that checks whether WebAssembly can run inside this page. It shows OK or the error text.">
+</head><body><h1 id="r">checking…</h1>
+<script>
+(async()=>{const el=document.getElementById('r');try{const b=Uint8Array.from(atob("AGFzbQEAAAABBgFgAX8BfwMCAQAEBQFwAQEBBQMBABAGCQF/AUGAgMAACwcbAgZtZW1vcnkCAA5uZmNfaGFuZ3VsX2xlbgAACgwBCgAgAEEDbEEHagsAOwRuYW1lAA0Md2FzbWNzcC53YXNtAREBAA5uZmNfaGFuZ3VsX2xlbgcSAQAPX19zdGFja19wb2ludGVyAE0JcHJvZHVjZXJzAghsYW5ndWFnZQEEUnVzdAAMcHJvY2Vzc2VkLWJ5AQVydXN0Yx0xLjk3LjAgKDJkODE0NGI3OCAyMDI2LTA3LTA3KQCUAQ90YXJnZXRfZmVhdHVyZXMIKwtidWxrLW1lbW9yeSsPYnVsay1tZW1vcnktb3B0KxZjYWxsLWluZGlyZWN0LW92ZXJsb25nKwptdWx0aXZhbHVlKw9tdXRhYmxlLWdsb2JhbHMrE25vbnRyYXBwaW5nLWZwdG9pbnQrD3JlZmVyZW5jZS10eXBlcysIc2lnbi1leHQ="),c=>c.charCodeAt(0));const {instance}=await WebAssembly.instantiate(b,{});const v=instance.exports.nfc_hangul_len(5);el.textContent='WASM OK '+v;console.log('WASM OK',v);}catch(e){el.textContent='WASM FAIL '+e;console.log('WASM FAIL',String(e));}})();
+</script></body></html>

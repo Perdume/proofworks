@@ -1,4 +1,6 @@
 import json
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
 cases = {
     "semicolon":        "a=1;b=2",
     "semicolon_amp":    "a=1;b=2&c=3",
@@ -17,5 +19,5 @@ cases = {
     "bracket_array":    "a[]=1&a[]=2",
     "semicolon_lead":   ";a=1",
 }
-json.dump({"cases": cases}, open("/tmp/probe_r16/qs/cases.json", "w"), indent=0)
+json.dump({"cases": cases}, open(os.path.join(HERE, "cases.json"), "w"), indent=0)
 print(len(cases), "query-string cases")

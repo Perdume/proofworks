@@ -5,7 +5,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="$HERE/suite"
-BASE="https://raw.githubusercontent.com/json-patch/json-patch-tests/master"
+. "$HERE/../../../scripts/oracle-pins.env"   # pinned upstream commit
+BASE="https://raw.githubusercontent.com/${SUITE_JSONPATCH%@*}/${SUITE_JSONPATCH#*@}"
 mkdir -p "$DEST"
 for f in tests.json spec_tests.json; do
   echo "fetch $f"

@@ -1,4 +1,6 @@
 import json
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
 # Each case is a raw JSON *document* (bytes). We compare how Go/Python/Node
 # stdlib parse it: accept/reject, and the normalized value.
 cases = {
@@ -23,5 +25,5 @@ cases = {
     "empty_doc":          '',                                   # empty input
     "bare_value":         '42',                                 # top-level scalar
 }
-json.dump({"cases": cases}, open("/tmp/probe_r17/js/cases.json", "w"))
+json.dump({"cases": cases}, open(os.path.join(HERE, "cases.json"), "w"))
 print(len(cases), "JSON documents")

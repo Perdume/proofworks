@@ -1,0 +1,2 @@
+# Oracle for crates/ecfg: the official EditorConfig Python core.
+editorconfig==0.17.1

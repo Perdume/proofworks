@@ -4,7 +4,7 @@
 실제 레퍼런스 구현(브라우저, git, Go/Python/Node 표준 라이브러리, 공식 적합성 스위트)과
 바이트 단위로 대조한 기록을 저장소에 함께 두고, `make verify`가 그 기록을 다시 확인한다.
 
-- 56개 크레이트, 전부 `cargo tree -e normal` 한 줄(외부 의존성 0). 대부분 `no_std` + `wasm32` 빌드.
+- 57개 크레이트(엔진 56개와 이를 묶는 proofkit), 외부 의존성 0. 엔진은 전부 `cargo tree -e normal` 한 줄이고, 대부분 `no_std` + `wasm32` 빌드.
 - 크레이트마다 CLI 하나와 `README.md`, `Makefile`(`verify` / `verify-full` 게이트).
 - 아직 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md), 발굴 라운드별 기록은 [PROGRESS.md](PROGRESS.md).
 
@@ -32,7 +32,7 @@ cargo install --git https://github.com/Perdume/proofworks proofkit
 proofkit --help
 ```
 
-- `check`: URL, base64, hex, 정수, 실수, percent, JSON, 쿼리 문자열, 컨테이너 이미지, 버전 문자열을 실제 파서들이 어떻게 읽는지 비교
+- `check`: URL, 호스트·IP, 도메인(IDNA), 쿼리 문자열, 쿠키, Content-Type, data: URL, base64, hex, percent, 정수, 실수, JSON, 컨테이너 이미지, 버전 문자열을 실제 파서들이 어떻게 읽는지 비교 (15종)
 - `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
 - `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
 - `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
@@ -52,11 +52,27 @@ cargo install --git https://github.com/Perdume/proofworks devfacts
 claude mcp add devfacts -- devfacts mcp
 ```
 
+아래 skill 플러그인(`proofworks`)을 설치하면 devfacts MCP 서버도 함께 등록된다(바이너리는 위 `cargo install`로 설치).
+
+## Claude Code skill: 추측 대신 도구 실행
+
+[skills/](skills/README.md)는 AI 에이전트가 cron, git, npm 같은 도구의 동작을 추측하지 않고 이 저장소의
+검증된 엔진을 실행해서 답하게 하는 skill 모음이다. skill 안의 `console` 예시는 `make skills`가 실제
+바이너리로 실행해 출력까지 대조한다. 첫 skill은 [cron-schedules](skills/cron-schedules/SKILL.md)
+(GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의 방언 차이와 DST를 `cronspec`으로 확인).
+
+```sh
+claude plugin marketplace add Perdume/proofworks
+claude plugin install proofworks@proofworks
+```
+
+Claude Code 세션 안에서는 `/plugin install proofworks --marketplace perdume/proofworks` 한 줄로도 된다.
+
 ## 설치
 
 미리 빌드한 바이너리: 태그 릴리스가 나오면 [Releases](https://github.com/Perdume/proofworks/releases)에서
 플랫폼 압축 파일 하나(Linux x86_64/arm64 정적 빌드, macOS Apple silicon/Intel, Windows x86_64)만 받으면
-55개 도구가 모두 들어 있다. 릴리스를 만드는 방법은 [RELEASING.md](RELEASING.md).
+56개 도구가 모두 들어 있다. 릴리스를 만드는 방법은 [RELEASING.md](RELEASING.md).
 
 crates.io에는 아직 올리지 않았다(이름 결정 대기, [GAPS.md](GAPS.md) G4). Rust가 있으면 Git에서 바로 설치한다.
 

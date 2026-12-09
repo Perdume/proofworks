@@ -8,7 +8,7 @@
 # crates/spdx/tests/corpus.rs. It also emits crates/spdx/src/data.rs with the
 # exact license + exception id sets the oracle uses. A third party reruns gen.py
 # (make verify-full).
-import json, os, subprocess, random, sys
+import json, os, subprocess, random, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 JS = os.path.join(HERE, "js")
@@ -166,7 +166,7 @@ for s in inputs:
 inputs = uniq
 
 # ---- run the oracle ----
-ij = "/tmp/spdx_inputs.json"
+ij = os.path.join(tempfile.mkdtemp(prefix="spdx_"), "inputs.json")
 with open(ij, "w") as f:
     json.dump(inputs, f)
 res = subprocess.run(["node", "probe.js", ij], cwd=JS, capture_output=True, text=True)

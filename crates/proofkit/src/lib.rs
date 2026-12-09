@@ -39,6 +39,7 @@ pub mod canon;
 pub mod check;
 pub mod cli;
 pub mod codec;
+mod guards;
 pub mod hash;
 pub mod json;
 pub mod report;

@@ -102,6 +102,11 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `git2 = { version = "=0.21.0", default-features = false, features =
   ["vendored-libgit2", "cred"] }` and `url = "2"`) →
   `credential-git2-0.21.0.tsv`. FINDINGS.md §22.
+- `aliasdefs/probe.py` → `aliasdefs-git-*.tsv`: 147 sets of `alias.*`
+  entries run as `git <name>` (quoting, every global option at the start
+  of an alias, empty values, recursion, loops, chains), with git's exit
+  status, first line of output and stderr; `crates/gitconfig/tests/aliasdefs.rs`
+  holds `lint::alias_run` to it. FINDINGS.md §23.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.
