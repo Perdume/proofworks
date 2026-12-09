@@ -18,10 +18,10 @@ fn random_text(r: &mut Rng) -> String {
     for _ in 0..r.range(1, 40) {
         match r.below(4) {
             0 => s.push_str(r.pick(&FRAGS)),
-            1 => s.push_str(&r.from(ALNUM, r.range(1, 50) as usize)),
-            2 => s.push_str(&r.from(b"+/=_-.:@ \n\\\"'{}[]<>", r.range(1, 4) as usize)),
+            1 => s.push_str(&{ let n = r.range(1, 50) as usize; r.from(ALNUM, n) }),
+            2 => s.push_str(&{ let n = r.range(1, 4) as usize; r.from(b"+/=_-.:@ \n\\\"'{}[]<>", n) }),
             _ => {
-                let b = r.bytes(r.range(1, 12) as usize);
+                let b = { let n = r.range(1, 12) as usize; r.bytes(n) };
                 s.push_str(&String::from_utf8_lossy(&b));
             }
         }
@@ -82,9 +82,8 @@ fn linear_time() {
     for p in pats {
         let small: String = p.repeat(262_144 / p.len());
         let big: String = p.repeat(1_048_576 / p.len());
-        let _ = time_scan(&small);
-        let ts = time_scan(&small).max(1e-4);
-        let tb = time_scan(&big);
+        let ts = (0..3).map(|_| time_scan(&small)).fold(f64::MAX, f64::min).max(1e-4);
+        let tb = (0..2).map(|_| time_scan(&big)).fold(f64::MAX, f64::min);
         let ratio = tb / ts;
         if ratio > worst.0 {
             worst = (ratio, p);

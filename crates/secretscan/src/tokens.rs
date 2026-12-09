@@ -50,15 +50,33 @@ pub fn in_class(c: u8, k: Class) -> bool {
     }
 }
 
-/// Maximal-run ends, cached per class.
+/// Maximal-run ends, cached per class; dot positions for JWT parts.
 pub struct Runs<'a> {
     b: &'a [u8],
     cache: [(usize, usize); NCLASS],
+    dots: jwt::Dots<'a>,
+    /// No JWT starts before this (inside the header of a failed attempt).
+    jwt_skip: usize,
 }
 
 impl<'a> Runs<'a> {
     pub fn new(b: &'a [u8]) -> Runs<'a> {
-        Runs { b, cache: [(usize::MAX, 0); NCLASS] }
+        Runs { b, cache: [(usize::MAX, 0); NCLASS], dots: jwt::Dots::new(b), jwt_skip: 0 }
+    }
+    /// A JWT at `i` in the B64ud run ending at `e`.
+    fn jwt(&mut self, i: usize, e: usize) -> Option<(usize, Result<String, &'static str>)> {
+        if i < self.jwt_skip {
+            return None;
+        }
+        self.dots.forget_before(i);
+        let p = jwt::parse_at(self.b, i, e, &mut self.dots);
+        match p.result {
+            Some(Ok(alg)) => Some((p.end, Ok(alg))),
+            r => {
+                self.jwt_skip = self.jwt_skip.max(p.header_end);
+                r.map(|r| (p.end, r))
+            }
+        }
     }
     /// End of the run of `k` starting at `p` (`p` itself when `b[p]` is not in `k`).
     pub fn end(&mut self, p: usize, k: Class) -> usize {
@@ -94,7 +112,7 @@ fn ph(end: usize, body: &[u8]) -> Option<Out> {
 fn crc_token(b: &[u8], p: usize, e: usize, who: &str, longer_ok: bool) -> Option<Out> {
     let body = &b[p..e];
     let n = body.len();
-    if n < 30 {
+    if n < 30 || (n > 36 && (!longer_ok || n > 255)) {
         return None;
     }
     if let Some(o) = ph(e, body) {
@@ -132,16 +150,12 @@ fn ghs_jwt(b: &[u8], runs: &mut Runs, p: usize) -> Option<Out> {
     }
     let s = q + 1;
     let e = runs.end(s, Class::B64ud);
-    let j = jwt::parse(&b[s..e])?;
+    let (end, j) = runs.jwt(s, e)?;
     let (verdict, code, why) = match j {
         Ok(alg) => (Verdict::Unverifiable, "jwt", format!("GitHub 앱 설치 토큰 (앱 {}번, JWT alg={alg}): 서명은 오프라인 확인 불가", core::str::from_utf8(&b[p..q]).unwrap_or("?"))),
         Err(w) => (Verdict::Invalid, "jwt-structure", format!("GitHub 앱 토큰 모양이지만 {w}")),
     };
-    Some((s + j_len(&b[s..e]), verdict, code, why))
-}
-
-fn j_len(seg: &[u8]) -> usize {
-    jwt::span_len(seg)
+    Some((end, verdict, code, why))
 }
 
 /// Macaroon v2 binary (libmacaroons): version 2, optional location, identifier,
@@ -224,7 +238,7 @@ fn macaroon(raw: &[u8]) -> Result<(String, usize), &'static str> {
 
 fn pypi(b: &[u8], p: usize, e: usize) -> Option<Out> {
     let body = &b[p..e];
-    if body.len() < 16 {
+    if body.len() < 16 || body.len() > 64 << 10 {
         return None;
     }
     if let Some(o) = ph(e, body) {
@@ -302,7 +316,7 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
         b'g' => {
             rule!(b"github_pat_", Class::Word, Kind::Github, |p, e| {
                 let body = &b[p..e];
-                if body.len() < 40 {
+                if body.len() < 40 || body.len() > 255 {
                     None
                 } else if let Some(o) = ph(e, body) {
                     Some(o)
@@ -376,19 +390,23 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
             });
             for pre in [&b"sk-proj-"[..], b"sk-svcacct-", b"sk-admin-", b"sk-None-"] {
                 rule!(pre, Class::B64u, Kind::Openai, |p, e| {
-                    let marker = b[p..e].windows(8).any(|w| w == b"T3BlbkFJ");
+                    let marker = e - p <= 512 && b[p..e].windows(8).any(|w| w == b"T3BlbkFJ");
                     plain(b, p, e, 20, 512, if marker { "OpenAI 키 (T3BlbkFJ 표지 있음)" } else { "OpenAI 키 (형식만 확인)" })
                 });
             }
             rule!(b"sk-or-v1-", Class::Alnum, Kind::ApiKey, |p, e| plain(b, p, e, 64, 64, "OpenRouter API 키"));
+            // other `sk-` keys (DeepSeek, Moonshot, …): letters and digits only,
+            // so slugs like `sk-hynix-…` and `task-…` are not keys
             rule!(b"sk-", Class::B64u, Kind::ApiKey, |p, e| {
                 let body = &b[p..e];
-                if body.len() < 32 || body.len() > 256 || !has_digit_and_letter(body) {
+                if body.len() < 32 || body.len() > 256 {
                     None
                 } else if body.windows(8).any(|w| w == b"T3BlbkFJ") {
-                    plain(b, p, e, 32, 256, "OpenAI 키 (옛 형식, T3BlbkFJ 표지)").map(|o| o)
-                } else {
+                    plain(b, p, e, 32, 256, "OpenAI 키 (옛 형식, T3BlbkFJ 표지)")
+                } else if body.iter().all(u8::is_ascii_alphanumeric) && has_digit_and_letter(body) {
                     plain(b, p, e, 32, 256, "sk- 형식 API 키 (공급자 불명, 형식만 확인)")
+                } else {
+                    None
                 }
             });
         }
@@ -414,7 +432,7 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
         b'G' => rule!(b"GOCSPX-", Class::B64u, Kind::Google, |p, e| plain(b, p, e, 24, 64, "Google OAuth 클라이언트 비밀")),
         b'h' => {
             rule!(b"hf_", Class::Alnum, Kind::Huggingface, |p, e| {
-                if b[p..e].iter().all(u8::is_ascii_alphabetic) || b[p..e].len() >= 34 { plain(b, p, e, 30, 64, "Hugging Face 토큰") } else { None }
+                if e - p >= 30 && e - p <= 64 { plain(b, p, e, 30, 64, "Hugging Face 토큰") } else { None }
             });
             if starts(b, i, b"https://hooks.slack.com/") {
                 let mut q = i + 24;
@@ -439,8 +457,7 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
         }
         b'S' => rule!(b"SG.", Class::B64ud, Kind::Sendgrid, |p, e| {
             let body = &b[p..e];
-            let parts: Vec<&[u8]> = body.split(|&c| c == b'.').collect();
-            if parts.len() == 2 && parts[0].len() == 22 && parts[1].len() == 43 {
+            if body.len() == 66 && body[22] == b'.' && body.iter().filter(|&&c| c == b'.').count() == 1 {
                 plain(b, p, e, 66, 66, "SendGrid API 키 (형식 일치)")
             } else {
                 None
@@ -449,8 +466,7 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
         b'e' => {
             if starts(b, i, b"eyJ") {
                 let e = runs.end(i, Class::B64ud);
-                if let Some(j) = jwt::parse(&b[i..e]) {
-                    let end = i + jwt::span_len(&b[i..e]);
+                if let Some((end, j)) = runs.jwt(i, e) {
                     return Some((
                         Kind::Jwt,
                         match j {
