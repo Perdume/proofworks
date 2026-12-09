@@ -212,7 +212,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 |---|---|
 | [verdiff](crates/verdiff) | SemVer·PEP 440·Go semver가 다르게 수용·정렬하는 버전 문자열 탐지, PEP 440 지정자(`~=`, `==1.*`, `!=`, `===`, 프리릴리스·로컬 버전 규칙) 판정과 버전 순서(pip 26.3이 쓰는 packaging 26.3과 대조) |
 | [semverreq](crates/semverreq) | node-semver와 같은 npm 범위 매처(`satisfies`) |
-| [lockdiff](crates/lockdiff) | lockfile 변경 요약(추가·제거·버전 등급·직접/전이) + 줄 diff가 숨기는 변조 신호. package-lock.json은 npm 12와, Cargo.lock·uv.lock·poetry.lock·pdm.lock·requirements.txt·go.sum·go.mod는 cargo·uv·Poetry·PDM·pip·go와 같게 읽음 |
+| [lockdiff](crates/lockdiff) | lockfile 변경 요약(추가·제거·버전 등급·직접/전이) + 줄 diff가 숨기는 변조 신호. package-lock.json은 npm 12, yarn.lock(Yarn 1·Berry)은 yarn 1·Yarn 4, pnpm-lock.yaml(5.4-9.0)은 pnpm 8·10, Cargo.lock·uv.lock·poetry.lock·pdm.lock·requirements.txt·go.sum·go.mod는 cargo·uv·Poetry·PDM·pip·go와 같게 읽음 |
 | [purl](crates/purl) | packageurl-go와 바이트 단위로 같은 Package URL 파서·정규화기 |
 | [spdx](crates/spdx) | npm과 같은 SPDX 라이선스 표현식 파서 + 라이선스 만족 판정 |
 | [imgref](crates/imgref) | 컨테이너 이미지 레퍼런스 정규화 + distribution/containerd/ggcr 불일치 탐지 |

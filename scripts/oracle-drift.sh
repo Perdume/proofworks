@@ -510,10 +510,12 @@ recipe() {
     gomod research/round28/purl
     ;;
   lockdiff)
-    # npm 12's Arborist (loadVirtual) re-reads every committed npm lockfile,
-    # node-semver re-derives the change lists and version answers, and
-    # attacks.py re-derives the tampered lockfiles from the npm fixtures
-    # (gen.py). cargo metadata, uv / Poetry / PDM / pip (pinned in
+    # npm 12's Arborist (loadVirtual), yarn 1's and Yarn 4's lockfile readers
+    # and pnpm 8/10's readWantedLockfile re-read every committed npm, yarn
+    # and pnpm lockfile, node-semver re-derives the change lists and version
+    # answers, the three YAML readers re-load the YAML corpus, and attacks.py
+    # re-derives the tampered lockfiles from the fixtures (gen.py). cargo
+    # metadata, uv / Poetry / PDM / pip (pinned in
     # research/lockdiff/python/requirements.txt) and go (go mod edit -json,
     # readGoSum, go mod graph, x/mod/semver pinned in research/lockdiff/go)
     # re-read the Cargo, Python and Go fixtures, edge cases and tampered
@@ -532,6 +534,7 @@ recipe() {
       expect "${f#"$ROOT"/}"
     done
     expect crates/lockdiff/tests/data/changes.tsv crates/lockdiff/tests/data/semver.tsv \
+      crates/lockdiff/tests/data/yaml/corpus.jsonl \
       crates/lockdiff/tests/data/pep440.tsv crates/lockdiff/tests/data/goversions.tsv \
       crates/lockdiff/tests/data/cargo/cargo-old-v1.lock crates/lockdiff/tests/data/cargo/cargo-old-v2.lock \
       crates/lockdiff/tests/data/cargo/cargo-new-v3.lock
