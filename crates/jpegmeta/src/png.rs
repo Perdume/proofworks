@@ -2,7 +2,7 @@
 use crate::crc32::crc32;
 use crate::tiff;
 use crate::{
-    Dpi, DpiSource, Error, ExifMode, Format, GpsPos, Id, Info, Kind, StripOptions, Stripped, Warning, push, xmp_has_gps,
+    Dpi, DpiSource, Error, ExifMode, Format, Id, Info, Kind, StripOptions, Stripped, Warning, push, xmp_has_gps,
 };
 use alloc::vec::Vec;
 
@@ -113,7 +113,7 @@ fn text_profile_tiff(s: &crate::Seg, bytes: &[u8]) -> Option<Vec<u8>> {
     text_tiff(&bytes[8..bytes.len() - 4])
 }
 
-pub(crate) fn inspect(d: &[u8]) -> Result<Info, Error> {
+pub(crate) fn inspect(d: &[u8], prefix: bool) -> Result<Info, Error> {
     let n = d.len();
     if !d.starts_with(SIGNATURE) {
         return Err(Error::UnknownFormat);
@@ -125,6 +125,11 @@ pub(crate) fn inspect(d: &[u8]) -> Result<Info, Error> {
     let mut exif_read = false;
     while p < n {
         if p + 12 > n {
+            if prefix {
+                let ty = d.get(p + 4..p + 8).map_or([0; 4], |t| [t[0], t[1], t[2], t[3]]);
+                push(&mut info.segments, classify(&ty, &[]), Id::Chunk(ty), p, n - p)?;
+                break;
+            }
             return Err(Error::Truncated("PNG chunk header"));
         }
         let len = be32(d, p) as usize;
@@ -132,10 +137,14 @@ pub(crate) fn inspect(d: &[u8]) -> Result<Info, Error> {
             return Err(Error::Corrupt("PNG chunk length over 2^31-1"));
         }
         let end = p + 12 + len;
+        let ty = [d[p + 4], d[p + 5], d[p + 6], d[p + 7]];
         if end > n {
+            if prefix {
+                push(&mut info.segments, classify(&ty, &d[p + 8..]), Id::Chunk(ty), p, n - p)?;
+                break;
+            }
             return Err(Error::Truncated("PNG chunk"));
         }
-        let ty = [d[p + 4], d[p + 5], d[p + 6], d[p + 7]];
         let data = &d[p + 8..p + 8 + len];
         if crc32(&d[p + 4..p + 8 + len]) != be32(d, p + 8 + len) && info.warnings.len() < MAX_WARNINGS {
             info.warnings.push(Warning::BadCrc { offset: p });
@@ -177,12 +186,7 @@ pub(crate) fn inspect(d: &[u8]) -> Result<Info, Error> {
             if let Some(t) = tiff_bytes {
                 exif_read = true;
                 match tiff::facts(&t) {
-                    Some(f) => {
-                        info.orientation = f.orientation;
-                        info.has_gps |= f.gps;
-                        info.gps = f.gps_pos.map(|(lat, lon)| GpsPos { lat, lon });
-                        info.has_thumbnail = f.thumbnail;
-                    }
+                    Some(f) => crate::apply_exif(&mut info, f),
                     None => info.warnings.push(Warning::BadExif { offset: p }),
                 }
             }

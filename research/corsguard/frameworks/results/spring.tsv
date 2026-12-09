@@ -1,0 +1,368 @@
+# framework	spring
+# versions	spring-boot 4.2.0, spring-webmvc 7.1.0, tomcat-embed-core 11.0.27.0
+# config	defaults	"registry.addMapping(\"/**\")"
+# config	any	"registry.addMapping(\"/**\").allowedOrigins(\"*\")"
+# config	any-creds	"registry.addMapping(\"/**\").allowedOrigins(\"*\").allowCredentials(true)"
+# config	any-all	"registry.addMapping(\"/**\").allowedOrigins(\"*\").allowedMethods(\"*\").allowedHeaders(\"*\")"
+# config	any-all-creds	"registry.addMapping(\"/**\").allowedOrigins(\"*\").allowCredentials(true).allowedMethods(\"*\").allowedHeaders(\"*\")"
+# config	list	"registry.addMapping(\"/**\").allowedOrigins(\"https://app.example\")"
+# config	list-creds	"registry.addMapping(\"/**\").allowedOrigins(\"https://app.example\").allowCredentials(true)"
+# config	list-full	"registry.addMapping(\"/**\").allowedOrigins(\"https://app.example\").allowCredentials(true).allowedMethods(\"GET\", \"POST\", \"PUT\", \"DELETE\").allowedHeaders(\"Content-Type\", \"Authorization\", \"X-Custom\").exposedHeaders(\"X-Total-Count\").maxAge(600)"
+# config	list-star-creds	"registry.addMapping(\"/**\").allowedOrigins(\"https://app.example\").allowCredentials(true).allowedMethods(\"*\").allowedHeaders(\"*\").exposedHeaders(\"*\")"
+# config	null-origin	"registry.addMapping(\"/**\").allowedOrigins(\"null\")"
+# config	subdomain-pattern	"registry.addMapping(\"/**\").allowedOriginPatterns(\"https://*.example.com\")"
+# n/a	regex-unanchored	CorsRegistration has no regex option (allowedOriginPatterns takes * wildcards and port lists)
+# config	pna	"registry.addMapping(\"/**\").allowedOrigins(\"https://app.example\").allowPrivateNetwork(true)"
+# config	crossorigin-annotation	"@CrossOrigin on the @RestController class, no CorsRegistry mapping"
+config	request	status	handler	acao	acac	acam	acah	aceh	acma	acapn	vary
+defaults	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-app	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-evil	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-null	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-app-cookie	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-evil-cookie	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-sub	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-sub2	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-suffix	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-nodot	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-http-sub	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	post-app-json	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-app-404	404	-	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	get-app-500	500	-	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-app-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-app-post-ct	200	-	*	-	GET,HEAD,POST	content-type	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-app-get-auth	200	-	*	-	GET,HEAD,POST	authorization	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-app-delete-custom	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-app-patch-lower	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-evil-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-null-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-sub-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-suffix-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-app-pna	200	-	*	-	GET,HEAD,POST	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-app-404	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	opt-app-noacrm	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+defaults	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-app	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-evil	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-null	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-app-cookie	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-evil-cookie	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-sub	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-sub2	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-suffix	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-nodot	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-http-sub	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	post-app-json	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-app-404	404	-	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	get-app-500	500	-	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-app-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-app-post-ct	200	-	*	-	GET,HEAD,POST	content-type	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-app-get-auth	200	-	*	-	GET,HEAD,POST	authorization	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-app-delete-custom	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-app-patch-lower	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-evil-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-null-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-sub-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-suffix-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-app-pna	200	-	*	-	GET,HEAD,POST	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-app-404	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	opt-app-noacrm	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-creds	get-none	500	-	-	-	-	-	-	-	-	-
+any-creds	get-app	500	-	-	-	-	-	-	-	-	-
+any-creds	get-evil	500	-	-	-	-	-	-	-	-	-
+any-creds	get-null	500	-	-	-	-	-	-	-	-	-
+any-creds	get-app-cookie	500	-	-	-	-	-	-	-	-	-
+any-creds	get-evil-cookie	500	-	-	-	-	-	-	-	-	-
+any-creds	get-sub	500	-	-	-	-	-	-	-	-	-
+any-creds	get-sub2	500	-	-	-	-	-	-	-	-	-
+any-creds	get-suffix	500	-	-	-	-	-	-	-	-	-
+any-creds	get-nodot	500	-	-	-	-	-	-	-	-	-
+any-creds	get-http-sub	500	-	-	-	-	-	-	-	-	-
+any-creds	post-app-json	500	-	-	-	-	-	-	-	-	-
+any-creds	get-app-404	500	-	-	-	-	-	-	-	-	-
+any-creds	get-app-500	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-app-put	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-app-post-ct	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-app-get-auth	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-app-delete-custom	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-app-patch-lower	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-evil-put	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-null-put	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-sub-put	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-suffix-put	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-app-pna	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-app-404	500	-	-	-	-	-	-	-	-	-
+any-creds	opt-app-noacrm	500	-	-	-	-	-	-	-	-	-
+any-creds	pf-none-put	500	-	-	-	-	-	-	-	-	-
+any-all	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-app	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-evil	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-null	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-app-cookie	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-evil-cookie	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-sub	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-sub2	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-suffix	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-nodot	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-http-sub	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	post-app-json	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-app-404	404	-	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	get-app-500	500	-	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-app-put	200	-	*	-	PUT	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-app-post-ct	200	-	*	-	POST	content-type	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-app-get-auth	200	-	*	-	GET	authorization	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-app-delete-custom	200	-	*	-	DELETE	content-type, x-custom	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-app-patch-lower	200	-	*	-	PATCH	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-evil-put	200	-	*	-	PUT	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-null-put	200	-	*	-	PUT	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-sub-put	200	-	*	-	PUT	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-suffix-put	200	-	*	-	PUT	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-app-pna	200	-	*	-	GET	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-app-404	200	-	*	-	PUT	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	opt-app-noacrm	200	-	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+any-all-creds	get-none	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-app	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-evil	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-null	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-app-cookie	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-evil-cookie	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-sub	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-sub2	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-suffix	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-nodot	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-http-sub	500	-	-	-	-	-	-	-	-	-
+any-all-creds	post-app-json	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-app-404	500	-	-	-	-	-	-	-	-	-
+any-all-creds	get-app-500	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-app-put	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-app-post-ct	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-app-get-auth	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-app-delete-custom	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-app-patch-lower	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-evil-put	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-null-put	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-sub-put	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-suffix-put	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-app-pna	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-app-404	500	-	-	-	-	-	-	-	-	-
+any-all-creds	opt-app-noacrm	500	-	-	-	-	-	-	-	-	-
+any-all-creds	pf-none-put	500	-	-	-	-	-	-	-	-	-
+list	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-evil	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-null	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-evil-cookie	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-sub2	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-suffix	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-nodot	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-http-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	get-app-500	500	-	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-app-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-app-post-ct	200	-	https://app.example	-	GET,HEAD,POST	content-type	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-app-get-auth	200	-	https://app.example	-	GET,HEAD,POST	authorization	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-app-delete-custom	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-app-patch-lower	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-evil-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-null-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-sub-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-suffix-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-app-pna	200	-	https://app.example	-	GET,HEAD,POST	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-app-404	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	opt-app-noacrm	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-app	200	hit	https://app.example	true	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-evil	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-null	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-app-cookie	200	hit	https://app.example	true	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-evil-cookie	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-sub2	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-suffix	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-nodot	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-http-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	post-app-json	200	hit	https://app.example	true	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-app-404	404	-	https://app.example	true	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	get-app-500	500	-	https://app.example	true	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-app-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-app-post-ct	200	-	https://app.example	true	GET,HEAD,POST	content-type	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-app-get-auth	200	-	https://app.example	true	GET,HEAD,POST	authorization	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-app-delete-custom	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-app-patch-lower	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-evil-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-null-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-sub-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-suffix-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-app-pna	200	-	https://app.example	true	GET,HEAD,POST	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-app-404	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	opt-app-noacrm	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-creds	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-app	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-evil	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-null	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-app-cookie	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-evil-cookie	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-sub2	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-suffix	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-nodot	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-http-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	post-app-json	200	hit	https://app.example	true	-	-	X-Total-Count	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-app-404	404	-	https://app.example	true	-	-	X-Total-Count	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	get-app-500	500	-	https://app.example	true	-	-	X-Total-Count	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-app-put	200	-	https://app.example	true	GET,POST,PUT,DELETE	-	X-Total-Count	600	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-app-post-ct	200	-	https://app.example	true	GET,POST,PUT,DELETE	content-type	X-Total-Count	600	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-app-get-auth	200	-	https://app.example	true	GET,POST,PUT,DELETE	authorization	X-Total-Count	600	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-app-delete-custom	200	-	https://app.example	true	GET,POST,PUT,DELETE	content-type, x-custom	X-Total-Count	600	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-app-patch-lower	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-evil-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-null-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-sub-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-suffix-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-app-pna	200	-	https://app.example	true	GET,POST,PUT,DELETE	-	X-Total-Count	600	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-app-404	200	-	https://app.example	true	GET,POST,PUT,DELETE	-	X-Total-Count	600	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	opt-app-noacrm	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-full	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-app	200	hit	https://app.example	true	-	-	*	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-evil	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-null	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-app-cookie	200	hit	https://app.example	true	-	-	*	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-evil-cookie	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-sub2	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-suffix	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-nodot	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-http-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	post-app-json	200	hit	https://app.example	true	-	-	*	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-app-404	404	-	https://app.example	true	-	-	*	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	get-app-500	500	-	https://app.example	true	-	-	*	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-app-put	200	-	https://app.example	true	PUT	-	*	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-app-post-ct	200	-	https://app.example	true	POST	content-type	*	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-app-get-auth	200	-	https://app.example	true	GET	authorization	*	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-app-delete-custom	200	-	https://app.example	true	DELETE	content-type, x-custom	*	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-app-patch-lower	200	-	https://app.example	true	PATCH	-	*	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-evil-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-null-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-sub-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-suffix-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-app-pna	200	-	https://app.example	true	GET	-	*	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-app-404	200	-	https://app.example	true	PUT	-	*	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	opt-app-noacrm	200	-	https://app.example	true	-	-	*	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+list-star-creds	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-app	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-evil	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-null	200	hit	null	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-app-cookie	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-evil-cookie	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-sub2	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-suffix	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-nodot	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-http-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	post-app-json	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-app-404	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	get-app-500	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-app-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-app-post-ct	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-app-get-auth	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-app-delete-custom	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-app-patch-lower	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-evil-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-null-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-sub-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-suffix-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-app-pna	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-app-404	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	opt-app-noacrm	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+null-origin	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-app	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-evil	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-null	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-app-cookie	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-evil-cookie	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-sub	200	hit	https://a.example.com	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-sub2	200	hit	https://a.b.example.com	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-suffix	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-nodot	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-http-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	post-app-json	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-app-404	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	get-app-500	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-app-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-app-post-ct	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-app-get-auth	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-app-delete-custom	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-app-patch-lower	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-evil-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-null-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-sub-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-suffix-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-app-pna	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-app-404	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	opt-app-noacrm	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+subdomain-pattern	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-app	200	hit	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-evil	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-null	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-app-cookie	200	hit	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-evil-cookie	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-sub2	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-suffix	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-nodot	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-http-sub	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	post-app-json	200	hit	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-app-404	404	-	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	get-app-500	500	-	https://app.example	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-app-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-app-post-ct	200	-	https://app.example	-	GET,HEAD,POST	content-type	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-app-get-auth	200	-	https://app.example	-	GET,HEAD,POST	authorization	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-app-delete-custom	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-app-patch-lower	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-evil-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-null-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-sub-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-suffix-put	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-app-pna	200	-	https://app.example	-	GET,HEAD,POST	-	-	1800	true	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-app-404	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	opt-app-noacrm	403	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+pna	pf-none-put	200	-	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-none	200	hit	-	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-app	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-evil	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-null	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-app-cookie	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-evil-cookie	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-sub	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-sub2	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-suffix	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-nodot	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-http-sub	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	post-app-json	200	hit	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	get-app-404	404	-	-	-	-	-	-	-	-	-
+crossorigin-annotation	get-app-500	500	-	*	-	-	-	-	-	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-app-put	200	-	*	-	GET,POST,PUT,DELETE,PATCH	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-app-post-ct	200	-	*	-	GET,POST,PUT,DELETE,PATCH	content-type	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-app-get-auth	200	-	*	-	GET,POST,PUT,DELETE,PATCH	authorization	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-app-delete-custom	200	-	*	-	GET,POST,PUT,DELETE,PATCH	content-type, x-custom	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-app-patch-lower	200	-	-	-	-	-	-	-	-	-
+crossorigin-annotation	pf-evil-put	200	-	*	-	GET,POST,PUT,DELETE,PATCH	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-null-put	200	-	*	-	GET,POST,PUT,DELETE,PATCH	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-sub-put	200	-	*	-	GET,POST,PUT,DELETE,PATCH	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-suffix-put	200	-	*	-	GET,POST,PUT,DELETE,PATCH	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-app-pna	200	-	*	-	GET,POST,PUT,DELETE,PATCH	-	-	1800	-	Origin | Access-Control-Request-Method | Access-Control-Request-Headers
+crossorigin-annotation	pf-app-404	200	-	-	-	-	-	-	-	-	-
+crossorigin-annotation	opt-app-noacrm	200	-	-	-	-	-	-	-	-	-
+crossorigin-annotation	pf-none-put	200	-	-	-	-	-	-	-	-	-

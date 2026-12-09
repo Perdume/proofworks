@@ -6,8 +6,9 @@
 //! sortnet search prefix <spec> [--beam B] [--keep K] [--asym] [--threads T] [--out DIR]
 //!     spec: green<d> | vv16 | vv16x2 | file:<path> | stack:<specA>+<specB>
 //! sortnet search encode <prefix.txt> --depth D [--asym] [--noend] [--both] [--fix c=1,..]
-//!     [--merge-last] [--sym-layers K] --out <base>
-//!     writes <base>.lits (raw i32 clauses), <base>.map, and with --dimacs <base>.cnf
+//!     [--merge-last] [--sym-layers K] [--idle c,..] [--groups] --out <base>
+//!     writes <base>.lits (raw i32 clauses), <base>.map, with --dimacs <base>.cnf, and with
+//!     --groups <base>.groups (first clause index and vector of each encoded vector)
 //! sortnet search decode <prefix.txt> <base.map> <model.txt> --out <net.txt>
 //!     model: whitespace-separated signed literals (DIMACS "v" lines accepted)
 //! ```
@@ -43,6 +44,7 @@ fn positional(args: &[String]) -> Vec<String> {
         "--from",
         "--fix",
         "--sym-layers",
+        "--idle",
     ];
     let mut out = Vec::new();
     let mut skip = false;
@@ -425,6 +427,24 @@ pub fn run(args: &[String]) -> ExitCode {
                 }
                 opts.first_blocked = blocked;
             }
+            if let Some(list) = opt(rest, "--idle") {
+                // prefix channels that stay idle in the first suffix layer (for cube splitting);
+                // a symmetric suffix leaves their mirror images idle too
+                if opts.first_blocked.is_empty() {
+                    opts.first_blocked = vec![false; n];
+                }
+                for c in list.split(',').filter(|c| !c.is_empty()) {
+                    let c: usize = c.parse().unwrap_or_else(|_| die("--idle c,d,..."));
+                    if c >= n {
+                        die("--idle channel out of range");
+                    }
+                    let p = perm[c] as usize;
+                    opts.first_blocked[p] = true;
+                    if opts.symmetric && opts.sym_layers.is_none_or(|k| k > 0) {
+                        opts.first_blocked[n - 1 - p] = true;
+                    }
+                }
+            }
             let po = permute_set(&o, &perm);
             let cnf = encode(&po, n, &opts);
             // Raw little-endian i32 literals with 0 terminators (fast to load); DIMACS on request.
@@ -438,6 +458,16 @@ pub fn run(args: &[String]) -> ExitCode {
             if flag(rest, "--dimacs") {
                 std::fs::write(format!("{base}.cnf"), cnf.dimacs())
                     .unwrap_or_else(|e| die(&e.to_string()));
+            }
+            if flag(rest, "--groups") {
+                // one line per encoded vector: first clause index and the vector (suffix channel
+                // order, hex); a last "end" line gives the clause count
+                let mut g = String::with_capacity(cnf.groups.len() * 24);
+                for &(v, start) in &cnf.groups {
+                    let _ = writeln!(g, "{start} {v:x}");
+                }
+                let _ = writeln!(g, "end {}", cnf.clauses);
+                std::fs::write(format!("{base}.groups"), g).unwrap_or_else(|e| die(&e.to_string()));
             }
             let mut m = String::new();
             let _ = writeln!(m, "n {n}\ndepth {depth}");
@@ -523,6 +553,7 @@ pub fn run(args: &[String]) -> ExitCode {
                 gmap,
                 vectors: 0,
                 window_total: 0,
+                groups: Vec::new(),
             };
             let suffix = cnf.decode(depth, n, &truth);
             let mut full = if merge_last {

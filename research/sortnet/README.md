@@ -28,6 +28,8 @@
 | `batch.py JOBS.tsv --jobs K --log L` | 접두부·깊이·인코딩 옵션 목록을 병렬로 `solve.py`에 넣는다 (작업마다 별도 작업 디렉터리) |
 | `partial.py SPEC OUT (--keep K \| --fixed "i,j;...")` | 마지막 층을 일부만 고정한 접두부를 만든다 (`--merge-last`용) |
 | `enumerate.py PREFIX D --count K --out DIR` | 같은 인스턴스의 해를 여러 개, 첫 SAT 층이 서로 다르게 모은다 (SAT가 고르는 층 연구용) |
+| `cubes.py PARTIAL.txt C OUTDIR` | 채널 C의 6층 짝으로 큐브 분할: C를 쉬게 두는 큐브 하나와 짝 p·방향마다 하나(거울 비교기도 함께 고정). `batch.py` 작업 목록을 출력한다 |
+| `cegar.py PREFIX D [--init K] [--add K]` | 반례 유도 풀이: 출력 벡터를 일부만 넣고 풀어, 접미부가 정렬하지 못하는 벡터만 더해 가며 같은 솔버로 다시 푼다 (`encode --groups` 사용) |
 | `phase0_probe/` | Phase 0 프로브 원본 (트랙 A) |
 | `calibration/` | Wang 2025의 28채널 네트워크(인코더 보정용)와 자체 재현 결과 |
 
@@ -40,6 +42,10 @@
 | `--sym-layers K` | 앞 K개 SAT 층만 대칭, 나머지 자유 (쌍대 축약 끔) |
 | `--merge-last` | 첫 SAT 층이 접두부의 부분 마지막 층을 채운다 (전체 깊이 = 접두부 + SAT − 1) |
 | `--fix c=1,d=0` | 입력 채널을 +∞(1)/−∞(0)로 고정한 출력만 정렬. 디코딩이 그 채널을 지워 n−k채널 네트워크를 검증한다 |
+| `--idle c,...` | 첫 SAT 층이 채널 c(와 거울)를 쓰지 못하게 한다 (`--merge-last`와 함께 큐브 분할용) |
+| `--groups` | `<base>.groups`에 벡터마다 첫 절 번호와 벡터 값을 쓴다 (`cegar.py`용) |
+
+`solve.py --config "elimreleff=10,stabilizeonly=1,subsumereleff=60,seed=3"`처럼 CaDiCaL 옵션을 줄 수 있고, `batch.py` 작업 목록의 다섯 번째 열도 같은 값이다. 풀이 시간의 시드 편차가 커서(RESULTS.md 8.9절) 시드 목록을 적당한 제한 시간으로 돌리는 편이 낫다.
 
 필요한 것: `cargo build --release -p sortnet`, `pip install python-sat numpy`.
 

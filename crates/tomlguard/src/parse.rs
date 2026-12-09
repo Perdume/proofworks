@@ -17,9 +17,11 @@ use crate::error::{Error, ErrorKind as E};
 use crate::value::{Array, Date, Datetime, Offset, Origin, Table, Time, Value};
 use crate::{Feature, Version};
 
-/// Arrays and inline tables nested deeper than this are rejected
-/// ([`E::Unexpected`] at the opening bracket) instead of exhausting the stack.
-/// The spec sets no limit; no real document comes close.
+/// Documents nested deeper than this are rejected with [`E::TooDeep`] instead
+/// of exhausting the stack. A value's depth counts the parts of its table
+/// header, the parts of its dotted key, and every enclosing array and inline
+/// table (with the parts of the dotted keys inside it). The spec sets no
+/// limit; no real document comes close.
 pub const MAX_NESTING: u32 = 256;
 
 /// Something the parser saw, with its byte span: a 1.1 feature, or (when
@@ -242,6 +244,7 @@ impl<'a> Parser<'a> {
         // Where keyvals go: entry indices from the root (an index that lands
         // on an array of tables means its last element).
         let mut path: Vec<usize> = Vec::new();
+        let mut header_depth: u32 = 0;
         let mut section: u32 = 0;
         loop {
             self.skip_ws();
@@ -259,15 +262,17 @@ impl<'a> Parser<'a> {
                         self.expect(b']')?;
                     }
                     path = self.open_header(&mut root, &keys, array)?;
+                    header_depth = keys.len() as u32;
                     section = self.next_section;
                     self.next_section += 1;
                 }
                 Some(_) => {
                     let keys = self.key()?;
+                    let depth = self.key_depth(header_depth, &keys)?;
                     self.skip_ws();
                     self.expect(b'=')?;
                     self.skip_ws();
-                    let value = self.value(0)?;
+                    let value = self.value(depth)?;
                     let table = navigate(&mut root, &path);
                     self.insert_keyval(table, keys, value, section)?;
                 }
@@ -275,6 +280,15 @@ impl<'a> Parser<'a> {
             self.end_of_line()?;
         }
         Ok(root)
+    }
+
+    /// The depth of a value under `depth` levels and the dotted key `keys`.
+    fn key_depth(&self, depth: u32, keys: &[Key]) -> R<u32> {
+        let d = depth + keys.len() as u32;
+        if d > MAX_NESTING {
+            return self.err(E::TooDeep, keys[0].start);
+        }
+        Ok(d)
     }
 
     /// `[a.b.c]` or `[[a.b.c]]`: find or create the table, return its path.
@@ -392,6 +406,9 @@ impl<'a> Parser<'a> {
             if name.is_empty() {
                 self.observe(MarkKind::EmptyKey, start, self.pos);
             }
+            if keys.len() as u32 >= MAX_NESTING {
+                return self.err(E::TooDeep, start);
+            }
             keys.push(Key { name, start });
             let save = self.pos;
             self.skip_ws();
@@ -446,7 +463,7 @@ impl<'a> Parser<'a> {
     fn array(&mut self, depth: u32) -> R<Value> {
         let open = self.pos;
         if depth >= MAX_NESTING {
-            return self.err(E::Unexpected, open);
+            return self.err(E::TooDeep, open);
         }
         self.pos += 1;
         let mut arr = Array::new();
@@ -492,7 +509,7 @@ impl<'a> Parser<'a> {
     fn inline_table(&mut self, depth: u32) -> R<Value> {
         let open = self.pos;
         if depth >= MAX_NESTING {
-            return self.err(E::Unexpected, open);
+            return self.err(E::TooDeep, open);
         }
         self.pos += 1;
         let id = self.next_section;
@@ -505,10 +522,11 @@ impl<'a> Parser<'a> {
         }
         loop {
             let keys = self.key()?;
+            let inner = self.key_depth(depth, &keys)?;
             self.skip_ws();
             self.expect(b'=')?;
             self.skip_ws();
-            let v = self.value(depth + 1)?;
+            let v = self.value(inner)?;
             self.insert_keyval(&mut t, keys, v, id)?;
             self.inline_ws()?;
             match self.peek() {

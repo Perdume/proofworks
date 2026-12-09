@@ -75,5 +75,5 @@ fn stdin_lines_and_errors() {
     assert!(out.contains("bad escape"));
     let (code, out) = run(&[], None);
     assert_eq!(code, 2);
-    assert!(out.contains("usage:"));
+    assert!(out.contains("missing command") && out.contains("Try 'mimeguard --help'."), "{out}");
 }
