@@ -12,7 +12,20 @@
 ## proofkit: 한 바이너리로 쓰기
 
 [proofkit](crates/proofkit)은 아래 엔진들을 하나의 명령줄 도구로 묶은 제품이다. 값 하나를 넣으면
-어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 준다.
+어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 주고,
+`proofkit scan`은 저장소의 파일을 같은 방식으로 검사해 파일과 줄 번호로 알려 준다.
+
+```console
+$ proofkit scan demo
+demo/.env:3  high  env/unquoted-hash
+    DB_PASS: python, godotenv, compose, dotenvy read 9 characters; npm, node read 4
+    characters
+demo/Dockerfile:4  high  dockerfile/heredoc-phantom-instruction
+    `USER app` is heredoc text of the RUN at line 2 (shell, not an instruction); parsers
+    without heredoc support read it as USER
+  ...
+11 findings in 7 of 7 files checked: 8 high, 3 medium.
+```
 
 ```console
 $ proofkit check url 'http://127.0.0.1:80\@example.com/'
@@ -33,9 +46,11 @@ cargo install --git https://github.com/Perdume/proofworks proofkit
 proofkit --help
 ```
 
+- `scan`: 저장소의 Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정 파일을 git이 보는 대로 훑어, 프로그램마다 다르게 읽는 줄을 보고 (7종). 값은 보고서에 나오지 않고, CI용 출력(`--format github`, `--format sarif`)이 있다
 - `check`: URL, 호스트·IP, 도메인(IDNA), 쿼리 문자열, 쿠키, Content-Type, data: URL, base64, hex, percent, 정수, 실수, JSON, 컨테이너 이미지, 버전 문자열을 실제 파서들이 어떻게 읽는지 비교 (15종)
 - `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
 - `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
+- `mcp`: 같은 검사를 MCP 서버로 제공한다. `claude mcp add proofkit -- proofkit mcp` 한 줄이면 Claude Code가 파서 동작을 추측하지 않고 물어본다. 도구는 전부 읽기 전용이고, 파일은 프로젝트 루트 아래만 읽는다
 - `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
 
 proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다
