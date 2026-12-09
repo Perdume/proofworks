@@ -6,7 +6,7 @@ length limits, grammar edge cases, published research strings). Run them instead
 recalling what a validator accepts:
 
 ```console
-$ emailguard models
+$ proofkit emailguard models
 python           parser    Python 3.13 email.utils.parseaddr(s)
 python-legacy    parser    Python 3.13 email.utils.parseaddr(s, strict=False) (= Python <= 3.12.5)
 email-validator  validator email-validator 2.4.0 validate_email(s).normalized [only ASCII inputs without "xn--" (Unicode input goes through NFC and IDNA 2008)]
@@ -28,7 +28,7 @@ part and domain, and who rejects it:
 ## Ordinary addresses that hand-written checks reject
 
 ```console
-$ emailguard desync "o'brien@corp.example" bob@studio.photography Alice.Smith@CORP.EXAMPLE
+$ proofkit emailguard desync "o'brien@corp.example" bob@studio.photography Alice.Smith@CORP.EXAMPLE
 o'brien@corp.example: agree
   local "o'brien" domain "corp.example"  python python-legacy email-validator django go validator-js php php-unicode jakarta jakarta-validate ruby chromium
 bob@studio.photography: agree
@@ -43,7 +43,7 @@ domains without case; `check` prints the domain as typed.)
 ## Where they disagree
 
 ```console
-$ emailguard desync admin@example 'user@[192.0.2.1]' .user@example.com 'John Doe <jdoe@example.com>'
+$ proofkit emailguard desync admin@example 'user@[192.0.2.1]' .user@example.com 'John Doe <jdoe@example.com>'
 admin@example: agree
   local "admin" domain "example"  python python-legacy go jakarta jakarta-validate ruby chromium
   rejected  email-validator django validator-js php php-unicode
@@ -71,7 +71,7 @@ John Doe <jdoe@example.com>: agree
 ## Non-ASCII
 
 ```console
-$ emailguard desync é@example.com user@bücher.de
+$ proofkit emailguard desync é@example.com user@bücher.de
 é@example.com: agree
   local "é" domain "example.com"  python python-legacy go validator-js php-unicode jakarta jakarta-validate
   rejected  django php ruby chromium
@@ -90,7 +90,7 @@ rejects both, so a form that must accept them needs `type=text` and a server-sid
 ## Normalization
 
 ```console
-$ emailguard desync INFO@corp.example
+$ proofkit emailguard desync INFO@corp.example
 INFO@corp.example: local-split
   local "INFO" domain "corp.example"  python python-legacy django go validator-js php php-unicode jakarta jakarta-validate ruby chromium
   local "info" domain "corp.example"  email-validator

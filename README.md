@@ -9,9 +9,38 @@
 - 모든 바이너리가 같은 명령줄 규칙(`--help`, `--version`, 종료 코드 0/1/2, `--json` JSON Lines)을 따른다: [CLI.md](CLI.md).
 - 아직 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md), 발굴 라운드별 기록은 [PROGRESS.md](PROGRESS.md).
 
-## proofkit: 한 바이너리로 쓰기
+## proofkit: 개발자 도구는 이 바이너리 하나로
 
-[proofkit](crates/proofkit)은 아래 엔진들을 하나의 명령줄 도구로 묶은 제품이다. 값 하나를 넣으면
+[proofkit](crates/proofkit)이 개발자용 도구 전부의 단일 진입점이다. 바이너리 하나를 설치하면
+
+- 저장소의 개발자 도구 65개를 하위 명령으로 쓴다: `proofkit globdiff`, `proofkit lockdiff`, `proofkit cronspec`,
+  `proofkit ignorespec`, `proofkit corsguard`, `proofkit httpcache`, `proofkit yamlguard`, `proofkit datefmt` …
+  (`proofkit list tools`가 전부 보여 준다). 각 도구 바이너리의 코드를 그대로 넣었으므로 옵션·출력·종료 코드가 같고,
+  `make cli`가 도구마다 자기 바이너리와 같은지 확인한다.
+- `proofkit mcp` 하나가 MCP 서버 전부다: proofkit의 파서 검사와 [devfacts](crates/devfacts)의 도구(git 무시 판정,
+  CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS, 날짜 형식, 상대 URL 해석, 텍스트 길이, Python 의존성 줄)를 함께 제공한다.
+- [skill 플러그인](skills/README.md)(`proofworks`)도 이 바이너리 하나와 MCP 서버 하나만 쓴다.
+
+```sh
+cargo install --git https://github.com/Perdume/proofworks proofkit
+claude mcp add proofkit -- proofkit mcp      # Claude Code에 MCP 서버 등록
+proofkit list tools
+```
+
+```console
+$ proofkit globdiff -d minimatch10,gitignore,fnmatch,gha '*.js' src/app.js
+*.js  vs  src/app.js
+  no     minimatch10   minimatch 10.2.6
+  yes    gitignore     gitignore (git 2.56)
+  yes    fnmatch       Python fnmatch.fnmatchcase
+  no     gha           GitHub Actions filter
+  => DIFFER
+```
+
+기존 개별 바이너리(`globdiff`, `lockdiff`, `devfacts` …)는 이미 쓰고 있는 스크립트를 위해 그대로 남겨 두었고,
+크레이트는 라이브러리로 계속 쓸 수 있다. 비개발자용 오프라인 웹 앱(아래 "사무 문서·개인정보")은 proofkit에 넣지 않았다.
+
+proofkit 자체의 검사도 같은 바이너리에 있다. 값 하나를 넣으면
 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 주고,
 `proofkit scan`은 저장소의 파일을 같은 방식으로 검사해 파일과 줄 번호로 알려 준다.
 
@@ -41,22 +70,18 @@ Parsers do not agree on where this URL points.
   ...
 ```
 
-```sh
-cargo install --git https://github.com/Perdume/proofworks proofkit
-proofkit --help
-```
-
 - `scan`: 저장소의 Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정 파일을 git이 보는 대로 훑어, 프로그램마다 다르게 읽는 줄을 보고 (7종). 값은 보고서에 나오지 않고, CI용 출력(`--format github`, `--format sarif`)이 있다
 - `check`: URL, 호스트·IP, 도메인(IDNA), 쿼리 문자열, 쿠키, Content-Type, data: URL, base64, hex, percent, 정수, 실수, JSON, 컨테이너 이미지, 버전 문자열을 실제 파서들이 어떻게 읽는지 비교 (15종)
 - `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
 - `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
 - `mcp`: 같은 검사와 아래 devfacts 도구 전부를 MCP 서버 하나로 제공한다. `claude mcp add proofkit -- proofkit mcp` 한 줄이면 Claude Code가 파서 동작, git·GitHub·cron·npm·Kubernetes·CORS 동작을 추측하지 않고 물어본다. 파일은 프로젝트 루트 아래만 읽고, 파일을 쓰거나 네트워크에 연결하는 도구는 없다
 - `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
+- `<도구>`: 위의 개발자 도구 65개. 옵션은 각 도구의 것이다(`proofkit globdiff --help`)
 
 proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다
 (`scripts/hygiene.sh`의 번들 규칙이 확인한다).
 
-## devfacts: AI 에이전트용 MCP 서버
+## devfacts: proofkit MCP 서버의 프로젝트 도구
 
 [devfacts](crates/devfacts)는 AI가 git(무시 규칙과 설정)·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·HTTP 캐시·날짜 형식 문자열·URL 해석·pip 의존성 지정자·wheel 태그·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
@@ -77,14 +102,8 @@ git 설정 값이 어느 파일 몇째 줄에서 왔는지(`include`·`includeIf
 각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·http-cache-semantics·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
 
 devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit mcp` 하나가 proofkit의 파서 검사와 devfacts 도구를 함께
-제공하므로 서버를 둘 등록할 필요가 없다. `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
-
-```sh
-cargo install --git https://github.com/Perdume/proofworks proofkit
-claude mcp add proofkit -- proofkit mcp
-```
-
-아래 skill 플러그인(`proofworks`)을 설치하면 이 proofkit MCP 서버 하나가 함께 등록된다(바이너리는 위 `cargo install`로 설치).
+제공하므로 서버를 둘 등록할 필요가 없다(등록은 위 proofkit 절). `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
+아래 skill 플러그인(`proofworks`)을 설치하면 이 proofkit MCP 서버 하나가 함께 등록된다(바이너리는 `cargo install ... proofkit`으로 설치).
 
 ## Claude Code skill: 추측 대신 도구 실행
 
@@ -120,6 +139,9 @@ claude mcp add proofkit -- proofkit mcp
   RFC·HTML 판정과 실제 라이브러리 12개의 해석을 확인. 허용목록에는 모든 라이브러리가 같은 주소로 읽는 평범한 주소만
   받는 6개 언어 코드(코퍼스 110,618건으로 검증)를 씀
 
+skill이 부르는 도구(`cronspec`, `globdiff`, `lockdiff`, `textmeasure`, `emailguard` …)는 모두 `proofkit <도구>` 하위
+명령으로 들어 있어서, 플러그인과 함께 설치할 바이너리는 proofkit 하나다(생기부 바이트용 `neiscount`만 따로).
+
 ```sh
 claude plugin marketplace add Perdume/proofworks
 claude plugin install proofworks@proofworks
@@ -134,9 +156,11 @@ Claude Code 세션 안에서는 `/plugin install proofworks --marketplace perdum
 56개 도구가 모두 들어 있다. 릴리스를 만드는 방법은 [RELEASING.md](RELEASING.md).
 
 crates.io에는 아직 올리지 않았다(이름 결정 대기, [GAPS.md](GAPS.md) G4). Rust가 있으면 Git에서 바로 설치한다.
+개발자 도구는 proofkit 하나면 된다(`proofkit <도구>`, MCP 서버 `proofkit mcp`). 개별 바이너리도 그대로 설치할 수 있다.
 
 ```sh
-cargo install --git https://github.com/Perdume/proofworks <크레이트>   # 예: tarsync, urlguard, covarr
+cargo install --git https://github.com/Perdume/proofworks proofkit       # 개발자 도구 전부 + MCP 서버
+cargo install --git https://github.com/Perdume/proofworks <크레이트>     # 개별 바이너리, 예: tarsync, csvfix
 ```
 
 라이브러리로 쓸 때:
@@ -148,11 +172,15 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 
 ## 크레이트 목록
 
+아래 "파서 불일치 보안 도구", "개발 환경·인프라 설정", "패키지·버전·SBOM", "웹·API 표준", "코덱·해시·이메일" 표의 CLI와
+covarr·checkdigit는 `proofkit <이름>`으로도 실행된다(k8squantity는 `proofkit k8sq`). 크레이트는 라이브러리로도 쓴다.
+
 ### 검증된 알고리즘 커널
 
 | 크레이트 | 한 줄 정의 |
 |---|---|
 | [covarr](crates/covarr) | t-wise 커버링 어레이 생성기(PICT 호환 모델). 결과마다 수 초 안에 재검사 가능한 인증서 |
+| [seqcov](crates/seqcov) | 이벤트 순서 테스트 생성기(순서 커버링 배열): 순서 제약, 기존 테스트 유지, 검증기 2종, t=3 v≤30·t=4 v≤16 카탈로그(읽은 최선값보다 작은 후보 14개). SeqCAN(3,11) 탐색 기록 |
 | [sortnet](crates/sortnet) | 2^n 비트슬라이스 정렬망 검증기, SAT 깊이 탐색, SIMD 소형·배치 정렬과 top-k 커널 |
 | [medianet](crates/medianet) | 0-1 원리로 전수 검증한 min/max 커널로 만든 SIMD 메디안 필터(3x3, 5x5, 7x7) |
 | [ramsey](crates/ramsey) | 램지 그래프 검증기, RUP 증명을 남기는 한 정점 확장 탐색, 정규 표지, 대칭 램지 CNF 생성기, DRAT 검사기. R(5,5) 부분 결과의 인증서 |
