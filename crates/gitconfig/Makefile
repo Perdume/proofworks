@@ -47,6 +47,9 @@
 #               byte for byte on hazard-free files, and on all files touch
 #               exactly the named section (git's scanner is measured too)
 #             - 300,000 mutated/random inputs without a panic, linear time
+#             - lint and doctor take linear time on 11 large shapes (insteadOf
+#               rules, url sections, shadowed keys, bad values, alias chains,
+#               credential helpers, ...)
 #             - choice values: lint's BadValue matches git 2.43 and 2.52.0
 #               on every probe of the keys whose values are a list of
 #               words (research/gitconfig/enums)
@@ -64,8 +67,10 @@
 #               the refspecs git 2.43 and 2.52.0 died on, of 12,892
 #               (research/gitconfig/refspecs)
 #             - commands: lint::command_key holds the keys whose command,
-#               when not installed, makes git 2.43 or 2.52.0 die or lose
-#               the output (research/gitconfig/commands)
+#               when not installed, makes git 2.43 or 2.52.0 die, stop a
+#               merge with a conflict or lose the output, and how git
+#               starts each (shell, its own word split, or the whole value
+#               as one program, with or without ~) (research/gitconfig/commands)
 #             - valueless crashes: lint's ValuelessCrash is exactly the keys
 #               with no `=` that git 2.43 or 2.52.0 died of a signal on,
 #               of 1,173 keys in 52 commands (research/gitconfig/valueless)
@@ -93,6 +98,14 @@
 #               message for the 116 git stops on, and nothing for those
 #               where git runs a command (research/gitconfig/aliasdefs);
 #               lint's BadAlias matches it
+#             - signing: lint's BadValue at gpg.format is exactly the
+#               values git 2.43 and 2.52.0 refused when signing, of 26
+#               signing setups each (research/gitconfig/signing); doctor
+#               quotes git's own messages for signing that cannot work
+#             - merge tools: lint::TOOLS is exactly the tools git 2.43 and
+#               2.52.0 list for git mergetool and git difftool, with the
+#               programs each looks for (research/gitconfig/tools); doctor
+#               reports unknown tools and missing programs in git's words
 #             - path keys: lint::path_key holds the path-valued keys git
 #               2.43 and 2.52.0 die on or ignore when the path is missing,
 #               as recorded (research/gitconfig/paths), and the keys where
@@ -146,7 +159,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|credential helpers|alias values|signing|merge tools|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 

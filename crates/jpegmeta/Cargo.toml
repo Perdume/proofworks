@@ -1,0 +1,22 @@
+[package]
+name = "jpegmeta"
+version = "0.1.0"
+description = "Zero-dependency photo metadata reader and remover: JPEG, PNG and WebP metadata (EXIF, GPS, XMP, IPTC, ICC, comments) stripped without re-encoding, DPI written; no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/jpegmeta"
+publish = false
+keywords = ["exif", "jpeg", "png", "metadata", "no_std"]
+categories = ["multimedia::images", "encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "jpegmeta"
+required-features = ["std"]

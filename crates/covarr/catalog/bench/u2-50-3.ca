@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=27 (product [full factorial 3^2] x [product [Bush OA(q=3, t=2)] x [product [Bush OA(q=3, t=2)] x [Bush OA(q=3, t=2)]]])
-# moves=44437504 lower_bound=9
+# moves=68798464 lower_bound=9
 ca 21 2 50 3
 00220210122010202011200122211010112010112211210010
 10012101100110020210011222022020122001201102121001

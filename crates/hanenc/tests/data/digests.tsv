@@ -1,0 +1,9 @@
+# name	items	sha256	source  (research/hanenc/oracle.py; serialization in its docstring)
+cp437-decode-single	256	a73cf27bc82934770953d9e1921e98553f2cb77df171035407308352b59d460f	Microsoft CP437.TXT (= Python cp437)
+cp949-decode-pairs	32256	35ca5911093d6cfbd45c0c2cb1bdd8f89c7966b3f1422689fc9f73e7b47309c0	WHATWG index-euc-kr (= Chromium TextDecoder)
+cp949-decode-single	256	e02eeabed37cb715ffa5a8fc800fabaec400804de1e32beff545c028b67b465c	WHATWG index-euc-kr (= Chromium TextDecoder)
+cp949-encode-scalars	1112064	8992fa58fa02741deed75418b9fcf3605bfe3d5ab040e0e9395145331bb51166	WHATWG index-euc-kr
+nfc-scalars	1112064	fd9220223fe059b71d2392d485bb26b63d805ba358f0b92e9d3a23b2a06b13d5	Node ICU 78.3
+nfd-scalars	1112064	8e12e72f77e135fb47fae5038769aaab330aa1bee282bd2f0167d6bbdcd40533	Node ICU 78.3
+nfkc-scalars	1112064	563d698671fbb386077f9b5539e31dd017055ae152194db94cd04e2d4d3b7b6a	Node ICU 78.3
+nfkd-scalars	1112064	f5168150be8f30d5d82f2521f536fbe1ed3b264539c8c87df099882e5340346e	Node ICU 78.3

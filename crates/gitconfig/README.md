@@ -168,7 +168,10 @@ cargo picks helpers its own way (git2-rs's `CredentialHelper`: the URL as
 written, then `<scheme>://<host>`, then `credential.helper`, one value
 each), alike with git in 153 of 1,196 measured cases (FINDINGS.md §22);
 `credential::git2_settings` models it and the CLI shows cargo's list
-when it differs.
+when it differs. Helpers that are not installed (`osxkeychain` on Linux,
+the old `manager-core`) are marked there, and `doctor` reports them
+(`MissingHelper`): git prints an error each time it asks one, then goes
+on (FINDINGS.md §24).
 
 `lint` reports aliases git cannot run (`BadAlias`, FINDINGS.md §23,
 measured on git 2.43 and 2.52.0): `lg = --no-pager log` (an option that
@@ -251,7 +254,19 @@ By default it shows three kinds of findings:
   one (`core.editor = code --wait` without `code` stops `git commit`;
   `core.pager = delta` without `delta` stops `git log` on a terminal on
   git 2.52.0; git-lfs filters without git-lfs stop `git add` and
-  `checkout`), unless `GIT_EDITOR` or the like takes precedence;
+  `checkout`; a missing `core.sshCommand` stops every ssh fetch and push,
+  a missing merge driver turns every merge of its files into a
+  conflict), unless `GIT_EDITOR` or the like takes precedence; a value
+  git runs without a shell and so not as written (`gpg.program = gpg2
+  --batch` looks for a program called `gpg2 --batch`; git 2.50 and older
+  do not expand `~/` in `gpg.program`, and no release does in
+  `core.askPass`); signing that cannot work (`commit.gpgSign = true`
+  without gpg, ssh signing without `user.signingKey`, `gpg.format =
+  SSH`, which git refuses only when it signs); a `merge.tool` or
+  `diff.tool` that git does not know (`vimdif`: git says so, then guesses
+  another tool or stops; `vscode` before git 2.47; `kompare` for merges)
+  or whose program is not installed (`meld` without `meld` stops `git
+  mergetool` and `git difftool`);
 - what git silently ignores: a misspelt key, with the key it most likely
   means; a key in a file git does not read it from (`safe.directory` in a
   repository's config, `core.worktree` in `~/.gitconfig` or an included
@@ -413,3 +428,12 @@ shell alias is enough). The CLI uses these unless given `--git-scanner`.
 The tokenizer is a single pass with no backtracking. On 4 MiB inputs: one
 continued value 290 MiB/s, 180k entries 75 MiB/s, 250k sections 45 MiB/s
 (`make verify` checks for linear time). Real config files are a few KiB.
+
+`lint` and `doctor` take linear time (up to a log factor) in the number of
+entries, too, and `make verify` checks seven lint shapes and four CLI shapes
+at four times the size. Before this was checked, 120,000 `insteadOf` lines
+under one `[url]` took 52 s to lint (now 0.35 s), 60,000 `[url]` sections
+22 s (0.24 s), 60,000 shadowed keys or bad values over two minutes (0.7 s
+and 0.3 s), and 30,000 credential helpers 8.7 s in `doctor` (0.4 s): the
+shadowing checks compared every pair of rules, every finding searched the
+whole file for its line, and alias chains were walked again from every alias.

@@ -8,6 +8,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | skill | use it when | runs |
 |---|---|---|
 | [cron-schedules](cron-schedules/SKILL.md) | writing, converting, reviewing or debugging a cron schedule: GitHub Actions `on.schedule`, Kubernetes CronJob, crontab, Quartz, Spring `@Scheduled`, AWS EventBridge Scheduler; "when does this run", time zones, DST | [cronspec](../crates/cronspec) |
+| [parser-mismatch-review](parser-mismatch-review/SKILL.md) | reviewing code where one component checks untrusted input and another parses it again: SSRF filters and URL allow-lists, redirect checks, IP deny-lists, duplicate cookies or query parameters, signed JSON, base64 tokens, upload filenames, tar extraction | [proofkit](../crates/proofkit), [multiguard](../crates/multiguard), [tarsync](../crates/tarsync) |
 | [safe-patch](safe-patch/SKILL.md) | applying a diff or `.patch` someone gave (file, PR, email, another AI), a patch that "applied cleanly" in the wrong place, `offset`/`fuzz` messages, making a patch to send | [patchguard](../crates/patchguard) |
 
 ## Install
@@ -31,6 +32,9 @@ a single binary without dependencies):
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks cronspec
+cargo install --git https://github.com/Perdume/proofworks proofkit
+cargo install --git https://github.com/Perdume/proofworks multiguard
+cargo install --git https://github.com/Perdume/proofworks tarsync
 cargo install --git https://github.com/Perdume/proofworks patchguard
 ```
 
