@@ -18,7 +18,7 @@ exhaustive search below it):
 |---|---:|---:|---:|
 | ECMA-182 (xz, Go `crc64.ECMA`) | 7, 8 | **65,470** (also proved, below) | >= 32,768 |
 | | 9, 10 | **1,339** | ? |
-| | 11, 12 | **460** | ? / >= 168 |
+| | 11, 12 | **460** | >= 168 / ? |
 | | 13, 14 | **171** | ? |
 | | 15, 16 | **88** | ? |
 | Jones (Redis) | 8 | **4,938** | >= 1,024 |
@@ -26,7 +26,6 @@ exhaustive search below it):
 | | 10 | **653** | ? |
 | | 11 | **463** | >= 163 |
 | | 12 | **273** | >= 109 |
-JONES13
 | | 14 | **153** | >= 75 |
 | ISO (Go `crc64.ISO`) | 4 | **2,302,312,099** | >= 500,000,000 |
 
@@ -92,19 +91,19 @@ lists the `L_w` behind the entries and their evidence.
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
 | 2 | 8,589,606,914 | order of x |
-| 3 | inf | odd weight, (x+1) | g |
+| 3 | inf | odd weight: x+1 divides g |
 | 4 | 126,765 | [witness](witnesses/ecma_w4.txt), exhaustive below 126,800 |
-| 5 | inf | odd weight, (x+1) | g |
+| 5 | inf | odd weight: x+1 divides g |
 | 6 | 65,534 | [witness](witnesses/ecma_w6.txt), exhaustive below 65,600 |
-| 7 | inf | odd weight, (x+1) | g |
+| 7 | inf | odd weight: x+1 divides g |
 | 8 | 1,403 | [witness](witnesses/ecma_w8.txt), exhaustive below 1,851 |
-| 9 | inf | odd weight, (x+1) | g |
+| 9 | inf | odd weight: x+1 divides g |
 | 10 | 524 | [witness](witnesses/ecma_w10.txt), exhaustive below 562 |
-| 11 | inf | odd weight, (x+1) | g |
+| 11 | inf | odd weight: x+1 divides g |
 | 12 | 235 | [witness](witnesses/ecma_w12.txt), exhaustive below 278 |
-| 13 | inf | odd weight, (x+1) | g |
+| 13 | inf | odd weight: x+1 divides g |
 | 14 | 152 | [witness](witnesses/ecma_w14.txt), exhaustive below 176 |
-| 15 | inf | odd weight, (x+1) | g |
+| 15 | inf | odd weight: x+1 divides g |
 | 16 | >= 15 | not searched |
 
 ### Jones (CRC-64/REDIS): `0xad93d23594c935a9`
@@ -121,7 +120,7 @@ lists the `L_w` behind the entries and their evidence.
 | 10 | 653 | exact | ? |
 | 11 | 463 | exact | ? (>= 163) |
 | 12 | 273 | exact | ? (>= 109) |
-| 13 | 153 .. 273 | interval | ? (>= 88) |
+| 13 | 232 .. 273 | interval | ? (>= 88) |
 | 14 | 153 | exact | ? (>= 75) |
 | 15 | <= 153 | upper bound | ? (>= 66) |
 | 16 | <= 153 | upper bound | ? (>= 66) |
@@ -138,7 +137,7 @@ lists the `L_w` behind the entries and their evidence.
 | 9 | 717 | [witness](witnesses/jones_w9.txt), exhaustive below 880 |
 | 10 | 527 | [witness](witnesses/jones_w10.txt), exhaustive below 611 |
 | 11 | 337 | [witness](witnesses/jones_w11.txt), exhaustive below 350 |
-| 12 | >= 217 | [search](logs/jones_w12.log), none below 217 |
+| 12 | >= 296 | [search](logs/jones_w12.log), none below 296 |
 | 13 | 217 | [witness](witnesses/jones_w13.txt), exhaustive below 225 |
 | 14 | >= 13 | not searched |
 | 15 | >= 14 | not searched |
@@ -272,20 +271,22 @@ lower bound for that weight). Commands are in the logs and witness headers;
 | 2026-12-09 19:01 | nvme | 12 | hdsearch | 213 | none below 213 | 230 |
 | 2026-12-09 19:05 | jones | 10 | hdsearch | 611 | **L = 527** | 9,066 |
 | 2026-12-09 19:41 | ecma | 14 | hdsearch | 176 | **L = 152** | 3,779 |
+| 2026-12-09 21:36 | jones | 12 | hdsearch | 296 | none below 296 | 4,274 |
 
-41 runs, 14.0 hours of wall time in all (several ran side by side on 4 cores).
+42 runs; their wall times add up to 15.2 hours, but runs overlapped (and some were paused while another ran), so the searching took about 7 hours of elapsed time on 4 cores.
 
 <!-- runlog end -->
 
 Searching stopped at the 8-hour budget the brief sets (about 7 hours of
-searching on 4 cores, 15:50 to 22:40 UTC). The cells that stay open, with the
+searching on 4 cores, 15:50 to 22:48 UTC). The cells that stay open, with the
 range they are known to lie in (from the tables above) and what would close
 them:
 
 | generator | HD | known range (bits) | what is missing | estimated cost |
 |---|---:|---|---|---|
 | Jones | 4 | 1,999,999,936 .. 12,296,205,748 | weight-3 search from 2*10^9 to Koopman's 1.23*10^10 (Koopman's value is exact; our witness meets it from above) | ~30 min, `hdsearch tri` |
-JONES13ROW| Jones | 15, 16 | <= 153 (Koopman >= 66) | weight 14 below 217 and weight 15 below that | ~4*10^12 lookups, hours |
+| Jones | 13 | 232 .. 273 (Koopman >= 88) | weight 12 from 296 to 337 (the run at 332 was stopped at the budget) | ~10^12 lookups, ~1.5 h |
+| Jones | 15, 16 | <= 153 (Koopman >= 66) | weight 14 below 217 and weight 15 below that | ~4*10^12 lookups, hours |
 | ECMA-182 | 17 | <= 88 (Koopman >= 60) | weight 16 below 152 | ~6*10^12 lookups, hours |
 | NVMe | 9 | 1,015 .. 4,434 | weight 8 from 1,079 to 4,498 (the minimum is probably near 2,000, as for Jones) | ~10^12 lookups, ~1 h |
 | NVMe | 11 | 337 .. 1,015 | weight 10 from 401 to 1,079 | ~7*10^11, ~45 min |

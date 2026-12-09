@@ -75,7 +75,7 @@ def lengths(name, poly):
     out = {2: (gf2.order(g), gf2.order(g), "order of x")}
     for w in range(3, MAXW + 1):
         if even and w % 2:
-            out[w] = (INF, INF, "odd weight, (x+1) | g")
+            out[w] = (INF, INF, "odd weight: x+1 divides g")
             continue
         wb = witness(name, w)
         if wb is not None and wb[1] > wb[0]:
@@ -184,7 +184,7 @@ def render_runlog():
         total += secs
         md.append(f"| {start[:16].replace('T', ' ')} | {name} | {w} | {prog} | {n:,} | {out} | {secs:,.0f} |")
     md.append("")
-    md.append(f"{len(runs)} runs, {total / 3600:.1f} hours of wall time in all (several ran side by side on 4 cores).")
+    md.append(f"{len(runs)} runs; their wall times add up to {total / 3600:.1f} hours, but runs overlapped (and some were paused while another ran), so the searching took about 7 hours of elapsed time on 4 cores.")
     return "\n".join(md)
 
 
