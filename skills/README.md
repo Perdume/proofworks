@@ -10,6 +10,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | [cron-schedules](cron-schedules/SKILL.md) | writing, converting, reviewing or debugging a cron schedule: GitHub Actions `on.schedule`, Kubernetes CronJob, crontab, Quartz, Spring `@Scheduled`, AWS EventBridge Scheduler; "when does this run", time zones, DST | [cronspec](../crates/cronspec) |
 | [glob-dialects](glob-dialects/SKILL.md) | writing or debugging a glob in `.gitignore`, `.dockerignore`, `.prettierignore`, ESLint `ignores`, tsconfig `include`, Jest `testMatch`, GitHub Actions `paths`, CODEOWNERS or package.json `files`: "why does this pattern not match", "why is this file in my image" | [globdiff](../crates/globdiff), [codeowners](../crates/codeowners) |
 | [parser-mismatch-review](parser-mismatch-review/SKILL.md) | reviewing code where one component checks untrusted input and another parses it again: SSRF filters and URL allow-lists, redirect checks, IP deny-lists, duplicate cookies or query parameters, signed JSON, base64 tokens, upload filenames, tar extraction | [proofkit](../crates/proofkit), [multiguard](../crates/multiguard), [tarsync](../crates/tarsync) |
+| [shell-quoting](shell-quoting/SKILL.md) | building a command line that a shell reads: `subprocess` with `shell=True`, `sh -c`, `ssh host "..."`, `sudo sh -c`, `docker exec ... sh -c`, `find -exec`, xargs, GitHub Actions `run:`, Makefile recipes, crontab; "quotes inside quotes", file names with spaces or `'` (POSIX shells only) | [proofkit](../crates/proofkit) `sh`, [shlex](../crates/shlex) |
 | [dependency-update-review](dependency-update-review/SKILL.md) | reviewing a Dependabot or Renovate PR, a "bump X from A to B" PR or any lockfile change: what really changed, which majors break the code, tampering signals (same version with a new hash, a URL on another host, a new install script), the official changelogs, a merge verdict | [lockdiff](../crates/lockdiff) |
 
 ## Install
@@ -39,6 +40,7 @@ cargo install --git https://github.com/Perdume/proofworks proofkit
 cargo install --git https://github.com/Perdume/proofworks multiguard
 cargo install --git https://github.com/Perdume/proofworks tarsync
 cargo install --git https://github.com/Perdume/proofworks lockdiff
+cargo install --git https://github.com/Perdume/proofworks shlex
 ```
 
 The plugin also registers the [devfacts](../crates/devfacts) MCP server (`devfacts mcp`), the

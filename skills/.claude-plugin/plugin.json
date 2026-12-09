@@ -28,7 +28,11 @@
     "glob",
     "gitignore",
     "dockerignore",
-    "codeowners"
+    "codeowners",
+    "shell",
+    "quoting",
+    "ssh",
+    "command-injection"
   ],
   "skills": "./",
   "mcpServers": {

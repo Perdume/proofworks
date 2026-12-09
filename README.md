@@ -67,6 +67,9 @@ claude mcp add devfacts -- devfacts mcp
 [dependency-update-review](skills/dependency-update-review/SKILL.md)는 Dependabot·Renovate 같은 의존성 업데이트
 PR을 리뷰할 때 수천 줄 lockfile diff를 읽지 않고 `lockdiff`로 요약한 뒤, 변조 신호(같은 버전의 해시 변경, 다른
 호스트의 URL, 새 설치 스크립트)·메이저 변경·새 전이 의존성만 깊게 보고 공식 changelog 링크와 병합 판단을 내게 한다.
+[shell-quoting](skills/shell-quoting/SKILL.md)은 `subprocess(shell=True)`·`sh -c`·`ssh host "…"`·`sudo sh -c`·CI `run:`·
+Makefile처럼 셸이 읽는 명령 문자열을 만들 때 손으로 이스케이프하지 않고, 셸을 빼거나 값을 위치 인자로 넘기거나
+`proofkit sh quote`로 인용한 뒤 `sh split`과 `printf` 시험 실행으로 단계마다 단어를 확인하게 한다(POSIX 셸 한정).
 
 ```sh
 claude plugin marketplace add Perdume/proofworks
