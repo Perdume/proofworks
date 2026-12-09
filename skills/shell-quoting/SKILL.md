@@ -26,8 +26,8 @@ array and say that the quoting is not tool-checked.
 
 ## Tools, in order of preference
 
-1. **An MCP tool for shell words.** There is none yet: neither devfacts nor `proofkit mcp`
-   has one. If one is connected, use it like the CLI.
+1. **An MCP tool for shell words.** There is none yet: the proofkit MCP server (`proofkit mcp`)
+   does not have one. If one is listed later, use it like the CLI.
 2. **The `proofkit` CLI.** One binary, no dependencies. If it is missing and `cargo` is
    available:
 

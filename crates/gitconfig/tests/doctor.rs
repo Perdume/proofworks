@@ -1525,3 +1525,107 @@ fn cli_linear_time() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn commit_identity() {
+    // research/gitconfig/identity: author.* and committer.* win over user.*
+    // from any file; with only author.email the committer's email is
+    // empty, with only author.name git commit dies.
+    let scenario = |name: &'static str, global: &'static str, repo_config: &'static str| Scenario {
+        name,
+        files: Box::leak(Box::new([
+            ("home/.gitconfig", global),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            ("repo/.git/config", repo_config),
+        ])),
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let user = "[user]\n\tname = Ann\n\temail = ann@home.example\n";
+    let shadowed = scenario(
+        "identity shadowed",
+        "[user]\n\tname = Ann\n\temail = ann@home.example\n[author]\n\temail = old@home.example\n",
+        "[user]\n\temail = ann@work.example\n",
+    );
+    let (out, _, code) = doctor(&shadowed, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:5: ShadowedIdent: author.email = old@home.example wins over \
+         user.email = ann@work.example in {root}/repo/.git/config, though git reads that file \
+         later: commits here get old@home.example as author email; remove author.email or set \
+         it there too\n"
+    );
+    assert_eq!(code, 1);
+    // In the same file, or read later, author.email is meant to win.
+    for (name, global, repo) in [
+        (
+            "identity same file",
+            user,
+            "[user]\n\temail = ann@work.example\n[author]\n\temail = a@b\n",
+        ),
+        (
+            "identity author later",
+            user,
+            "[author]\n\temail = ann@work.example\n",
+        ),
+        (
+            "identity author emptied",
+            "[user]\n\tname = Ann\n[author]\n\temail = old@home.example\n",
+            "[user]\n\temail = ann@work.example\n[author]\n\temail =\n",
+        ),
+    ] {
+        let (out, _, _) = doctor(&scenario(name, global, repo), &[]);
+        assert!(
+            !out.contains("Ident") && !out.contains("EmptyEmail"),
+            "{name}: {out}"
+        );
+    }
+    let (out, _, _) = doctor(
+        &scenario(
+            "identity half email",
+            "[user]\n\tname = Ann\n[author]\n\temail = ann@home.example\n",
+            "",
+        ),
+        &[],
+    );
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:4: EmptyEmail: author.email without user.email: git takes the \
+         committer's email from committer.email or user.email only: every commit gets an empty \
+         committer email (<>)\n"
+    );
+    let (out, _, _) = doctor(
+        &scenario(
+            "identity half name",
+            "[user]\n\temail = ann@home.example\n[author]\n\tname = Ann\n",
+            "",
+        ),
+        &[],
+    );
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:4: IdentDies: author.name without user.name: git takes the \
+         committer's name from committer.name or user.name only: git commit dies (\"empty ident \
+         name (for <ann@home.example>) not allowed\")\n"
+    );
+    let only = "[user]\n\tname = Ann\n\tuseConfigOnly = true\n";
+    let (out, _, _) = doctor(&scenario("identity config only", only, ""), &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:3: IdentDies: user.useConfigOnly is set and no file sets \
+         user.email for this repository: git commit dies (\"no email was given and \
+         auto-detection is disabled\"); set it here (git config user.email ...)\n"
+    );
+    let (out, _, _) = doctor(
+        &scenario(
+            "identity config only, set",
+            only,
+            "[user]\n\temail = ann@work.example\n",
+        ),
+        &[],
+    );
+    assert_eq!(out, "");
+}

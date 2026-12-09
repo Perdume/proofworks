@@ -14,6 +14,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | [shell-quoting](shell-quoting/SKILL.md) | building a command line that a shell reads: `subprocess` with `shell=True`, `sh -c`, `ssh host "..."`, `sudo sh -c`, `docker exec ... sh -c`, `find -exec`, xargs, GitHub Actions `run:`, Makefile recipes, crontab; "quotes inside quotes", file names with spaces or `'` (POSIX shells only) | [proofkit](../crates/proofkit) `sh`, [shlex](../crates/shlex) |
 | [dependency-update-review](dependency-update-review/SKILL.md) | reviewing a Dependabot or Renovate PR, a "bump X from A to B" PR or any lockfile change: what really changed, which majors break the code, tampering signals (same version with a new hash, a URL on another host, a new install script), the official changelogs, a merge verdict | [lockdiff](../crates/lockdiff) |
 | [date-format-strings](date-format-strings/SKILL.md) | writing, converting or reviewing a date format string (Java `DateTimeFormatter`, `SimpleDateFormat`, ICU/Swift, date-fns, strftime in C, Python, Ruby, PHP; recorded outputs for moment, Day.js, Luxon, Go, PHP `date()`, PostgreSQL); `YYYY` vs `yyyy`, "the year is wrong in late December", timestamps for logs and file names | [datefmt](../crates/datefmt) |
+| [text-length-limits](text-length-limits/SKILL.md) | how many characters or bytes a text is, input length validation (`maxlength`, `.length`, `len`, `max_length`, `VARCHAR(n)`, byte limits), browser and server disagreeing about a length, truncating text with emoji, Hangul or accents, moving a text column to another database, whether a message fits a post, an SMS or a Korean 90-byte 문자 | [textmeasure](../crates/textmeasure), [unorm](../crates/unorm), [neiscount](../crates/neiscount) |
 
 ## Install
 
@@ -45,16 +46,22 @@ cargo install --git https://github.com/Perdume/proofworks lockdiff
 cargo install --git https://github.com/Perdume/proofworks ignorespec
 cargo install --git https://github.com/Perdume/proofworks datefmt
 cargo install --git https://github.com/Perdume/proofworks shlex
+cargo install --git https://github.com/Perdume/proofworks textmeasure
+cargo install --git https://github.com/Perdume/proofworks unorm
+cargo install --git https://github.com/Perdume/proofworks neiscount
 ```
 
-The plugin also registers the [devfacts](../crates/devfacts) MCP server (`devfacts mcp`), the
-first choice wherever a skill names one of its tools. Install its binary too:
+The plugin also registers one MCP server, the first choice wherever a skill names one of
+its tools: [proofkit](../crates/proofkit) (`proofkit mcp`). It carries proofkit's parser
+checks (used by parser-mismatch-review) and every [devfacts](../crates/devfacts) tool
+(`gitignore_check`, `codeowners_lookup`, `cron_schedule`, `lockfile_diff`, ...). Install its
+binary too:
 
 ```sh
-cargo install --git https://github.com/Perdume/proofworks devfacts
+cargo install --git https://github.com/Perdume/proofworks proofkit
 ```
 
-Without it Claude Code shows the server as failed and the skills fall back to the CLI.
+Without it, Claude Code shows the server as failed and the skills fall back to the CLI.
 
 ## How these differ from other skills
 
@@ -96,7 +103,7 @@ skills instead of the whole 100 MB workspace.
   `claude` or `anthropic`; `description` at most 1024 characters, third person, saying what
   the skill does *and when to use it* in the words users type. Only keys Claude Code knows
   are allowed (a misspelt key would be ignored silently).
-- **Tool order**, stated in the body: (1) the devfacts MCP tool if connected, (2) the
+- **Tool order**, stated in the body: (1) the proofkit MCP server's tool if connected, (2) the
   workspace CLI with its `cargo install --git https://github.com/Perdume/proofworks <crate>`
   line (the gate requires it for every binary the examples run), (3) plain tools such as git,
   with their limits.

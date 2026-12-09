@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: truncate-card-title
+expected_outcome: |
+  Explains that .length and slice count UTF-16 code units, so slice can cut an emoji's
+  surrogate pair (the � ) or the middle of a ZWJ sequence or skin tone, and that a family
+  emoji is one character to a reader but up to 11 units. Rewrites the helper to cut between
+  grapheme clusters with Intl.Segmenter, reserving room for the ellipsis, and states which
+  unit the 40 means (clusters for display). Checks the behaviour with a tool or a run on
+  real strings (for example textmeasure fit or graphemes) instead of asserting it.

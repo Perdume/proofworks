@@ -43,9 +43,9 @@ Two strategies, chosen by `Method::Auto`:
 
 | window | strategy | kernels | live min/max ops per pixel |
 |---|---|---|---:|
-| 3x3 | separable: sort each column once, then select from 3 sorted columns | `sort3` + `sel3x3` | 6 + 12 = 18 |
+| 3x3 | separable: sort each column once, then select from 3 sorted columns | `sort3` + `sel3x3` | 6 + 12 = 18 (both proven minimal) |
 | 5x5 | separable | `sort5` + `sel5x5` | 18 + 86 = 104 |
-| 7x7 | separable | `sort7` + `sel7x7` | 32 + 250 = 282 |
+| 7x7 | separable | `sort7` + `sel7x7` | 32 + 240 = 272 |
 
 `Method::Direct` runs one median network per window instead: `median9` (30 ops, OpenCV's
 3x3 network) or `median25` (146 ops, OpenCV's 5x5 network); the best known 49-input median
@@ -76,7 +76,14 @@ found by `research/medianet/search/`: sorting the rank-rows as well turns the wi
 Young tableau in which only 13 (5x5) or 29 (7x7) cells can hold the median, a published
 median network on those candidates is pruned to the comparators that can still swap
 (`tableau.py`), and SAT window resynthesis with observability don't-cares (`resynth.py`)
-shrinks the result from 98 to 86 ops (5x5) and from 294 to 250 (7x7).
+shrinks the result from 98 to 86 ops (5x5) and from 294 to 250 (7x7); plateau moves in
+`resynth2.py` took 7x7 on to 240 (OP-02).
+
+How close to optimal: `sel3x3` (12) and `sort3` (6) are proven minimal by DRAT-checked
+exact synthesis (`research/medianet/exact/certs/SEL3x3_lb12.cert`, `SORT3_lb6.cert`), so 18
+ops per pixel is the minimum for a 3x3 filter that sorts each column once and selects from
+the sorted columns. For 5x5 and 7x7 only weak bounds are proven: `sel5x5` >= 30 and
+`sel7x7` >= 59 (`research/medianet/RESULTS.md` section 3.1).
 
 ## Throughput
 
@@ -110,7 +117,10 @@ Measured 2026-12-09 13:12-13:17 UTC. The medianet AVX2 path is also ahead of Ope
 AVX-512 code in every cell (same run as the AVX-512 columns, median per-round ratio): 3x3
 u8 1.59, u16 1.23, f32 1.14; 5x5 u8 2.01, u16 1.89, f32 1.19; 7x7 u8 25.2.
 
-The 7x7 `u16`/`f32` cells come from `medianet bench 4096 4096`. Smaller images fit in L2
+All 7x7 cells were measured with the 250-op `sel7x7` (`u16`/`f32` by `medianet bench 4096
+4096`); the 240-op kernel of OP-02 was A/B-timed against it in one process (`research/medianet/bench/ab_kernels.py`,
+2048x2048, 7 rounds, median per-round ratio, AVX-512 / AVX2): `u8` 1.026 / 1.058, `u16`
+1.031 / 1.029, `f32` 1.028 / 1.016. Smaller images fit in L2
 and the 3x3 ratios grow; larger ones are bound by memory bandwidth that other tenants of
 this VM share, so their ratios move between sessions (1080p `u8` ranged from 0.9x to 1.6x
 before the prefetch was added). 3x3, AVX-512, median per-round ratio, 7 rounds:
@@ -149,6 +159,29 @@ covered by US 11,756,175 B2 (Adobe, active). Its method sorts a core shared by a
 output pixels and merges the remaining rows and columns in stages. medianet does not do
 that: it sorts single image columns and runs a fixed per-window selection network, the
 1990s FPGA arrangement cited above.
+
+**Claims read for OP-02 (2026-12-09).** The independent claims are 1 (medium), 9 (system)
+and 17 (method). Claims 1 and 9 need all of: (a) selecting a subset (core) of pixels of an
+input tile; (b) combining groups of extra columns with that subset into column-modified
+subsets; (c) selecting a middle number of pixels from each; (d) combining groups of extra
+rows with each into row-column-modified subsets; (e) generating an output tile by sorting
+those with a diagonal sorting network that discards hyperbolic slices. Claim 17 inflates a
+template median filter by a factor chosen from the processor type and runs it with a
+sorting-network interpreter. medianet has no input tile, no core shared by several output
+pixels and no column- or row-modified subsets, and no runtime-inflated template. Two notes
+for anyone changing the filters:
+
+- *Horizontal sharing* (two neighbouring 3x3 outputs reuse a partial result of the two
+  columns they share, such as `max(lo[x], lo[x+1])`) would be a tile of output pixels with
+  a shared core and one extra column per output, i.e. (a)-(c) almost word for word. We
+  cannot tell whether the missing extra-row step keeps it outside the claims, so it is not
+  in the crate (OP-02 item 4 stops at this reading).
+- The tableau construction used offline to *derive* `sel5x5`/`sel7x7` (sort the rank rows
+  of the window, keep the cells whose rank bounds allow the median) is the per-window form
+  of element (e). The shipped kernels are fixed min/max programs on one window's sorted
+  columns; elements (a)-(d) do not occur.
+
+This is a reading of the claims, not legal advice.
 
 ## Floating point
 

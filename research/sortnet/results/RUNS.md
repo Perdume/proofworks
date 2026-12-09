@@ -49,6 +49,10 @@ python3 research/sortnet/solve.py research/sortnet/results/prefixes/<prefix file
 | 28 | 13 | SAT | 2897 | 1438 | 1,170,857 | --merge-last | 877.66 | `bcfcba7b9f_n28_empty6_c0_0-18.txt` | verified 2^28: depth 13, size 174 |
 | 28 | 13 | TIMEOUT | 2905 | 1442 | 2,915,921 | --both | 1500.03 | `5b09a83692_n28_nest5_o2905.txt` |  |
 | 28 | 13 | SAT | 2905 | 1442 | 1,191,181 | symmetric (reflection) [elimreleff=10,stabilizeonly=1,subsumereleff=60] | 325.39 | `5b09a83692_n28_nest5_o2905.txt` | verified 2^28: depth 13, size 168 |
+| 28 | 13 | SAT | 2310 | 1143 | 886,477 | --merge-last --first-nowithin 0-7,20-27;8-19 [elimreleff=10,stabilizeonly=1,subsumereleff=60] | 271.8 | `29855811c6_n28_pair.txt` | verified 2^28: depth 13, size 166 |
+| 28 | 13 | SAT | 2310 | 1143 | 894,210 | --merge-last --first-nowithin 8-19 [elimreleff=10,stabilizeonly=1,subsumereleff=60] | 283.73 | `29855811c6_n28_pair.txt` | verified 2^28: depth 13, size 170 |
+| 28 | 13 | UNSAT | 1619 | 798 | 379,971 | symmetric (reflection) [elimreleff=10,stabilizeonly=1,subsumereleff=60] | 142.94 | `4a4d41ffa5_p00_o1619.txt` |  |
+| 28 | 13 | UNSAT | 1627 | 804 | 383,755 | symmetric (reflection) [elimreleff=10,stabilizeonly=1,subsumereleff=60] | 178.29 | `72b6995816_p01_o1627.txt` |  |
 | 30 | 13 | UNSAT | 1853 | 917 | 634,897 | symmetric (reflection) | 152.49 | `93895428b1_p00_o1853.txt` |  |
 | 30 | 13 | UNSAT | 1693 | 837 | 596,247 | symmetric (reflection) | 129.58 | `d4936ac46a_p00_o1693.txt` |  |
 | 30 | 13 | UNSAT | 1693 | 837 | 592,835 | symmetric (reflection) | 121.29 | `83e2fd5de8_p01_o1693.txt` |  |

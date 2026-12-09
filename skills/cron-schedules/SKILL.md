@@ -15,7 +15,7 @@ generic "cron explainer" for them.** Run the tool, then report what it printed.
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tool `cron_schedule`**, if it is connected: arguments `expression`,
+1. **MCP tool `cron_schedule`** of the proofkit server (`proofkit mcp`; the plugin registers it), if it is connected: arguments `expression`,
    `dialect` (`cronie` | `k8s` | `quartz` | `github` | `aws`), `timezone`, `from`, `count`.
    It returns the runs, the field-by-field reading and the cross-dialect warnings below.
 2. **`cronspec` CLI** (same engine). If it is not on `PATH` and `cargo` is, install it

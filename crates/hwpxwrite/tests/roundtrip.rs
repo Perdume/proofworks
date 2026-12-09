@@ -46,7 +46,9 @@ fn random_documents_round_trip() {
     let t = Instant::now();
     let n = 1000u64;
     let mut lines = 0usize;
-    let mut kinds = [0usize; 8];
+    let mut kinds = [0usize; 10];
+    let mut spans = 0usize;
+    let mut pictures = 0usize;
     for seed in 0..n {
         let doc = common::doc(seed);
         let opts = common::options(seed);
@@ -63,18 +65,26 @@ fn random_documents_round_trip() {
                 Kind::Code => 4,
                 Kind::Rule => 5,
                 Kind::Table { .. } => 6,
-                Kind::Cell { .. } => 7,
+                Kind::Cell { rows, cols, .. } => {
+                    spans += usize::from(rows > 1 || cols > 1);
+                    7
+                }
+                Kind::Aligned(_) => 8,
+                Kind::Image { .. } => 9,
             }] += 1;
         }
+        pictures += write(&doc, &opts).iter().filter(|p| p.name.starts_with("BinData/")).count();
     }
     println!(
-        "roundtrip: {n} random documents, {lines} lines (heading {}, para {}, quote {}, item {}, code {}, rule {}, table {}, cell {}): package rules hold and read back equal, {:.1} s",
+        "roundtrip: {n} random documents, {lines} lines (heading {}, para {}, aligned {}, quote {}, item {}, code {}, rule {}, picture {} ({pictures} BinData parts), table {}, cell {} ({spans} merged)): package rules hold and read back equal, {:.1} s",
         kinds[0],
         kinds[1],
+        kinds[8],
         kinds[2],
         kinds[3],
         kinds[4],
         kinds[5],
+        kinds[9],
         kinds[6],
         kinds[7],
         t.elapsed().as_secs_f64()
@@ -102,7 +112,12 @@ fn empty_document_has_one_paragraph_with_page_settings() {
 fn document_starting_with_a_table_keeps_page_settings_in_the_holder() {
     let doc = Doc {
         title: String::new(),
-        blocks: vec![Block::Table(Table { align: vec![], header: None, rows: vec![vec![vec![Inline::text("a")]]] })],
+        blocks: vec![Block::Table(Table {
+            align: vec![],
+            header: None,
+            rows: vec![vec![vec![Inline::text("a")]]],
+            ..Table::default()
+        })],
     };
     roundtrip(&doc, &Options::basic()).unwrap();
 }

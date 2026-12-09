@@ -1,11 +1,11 @@
 //! `proofkit mcp`: the checks as tools of a Model Context Protocol server,
 //! so a coding assistant can ask instead of guessing how a parser reads
-//! something.
+//! something, or what git, GitHub, cron, npm, Kubernetes or Chrome do.
 //!
 //! The protocol is the workspace's `mcpserve` layer (standard input and
-//! output, one JSON-RPC message a line). The five tools are thin wrappers
-//! over the functions the command line uses, so a tool and its command give
-//! the same answer:
+//! output, one JSON-RPC message a line). proofkit's own five tools are thin
+//! wrappers over the functions the command line uses, so a tool and its
+//! command give the same answer:
 //!
 //! | tool | command |
 //! |---|---|
@@ -15,14 +15,22 @@
 //! | `canonical_form` | `proofkit canon <form> <text>` |
 //! | `explain_rule` | `proofkit explain <rule>` |
 //!
+//! After them the server registers every tool of the `devfacts` crate
+//! (`gitignore_check`, `codeowners_lookup`, `cron_schedule`, `lockfile_diff`,
+//! `cors_check` and the rest; [`devfacts::tools::all`]), so one server
+//! answers both kinds of question. A devfacts tool that reads the project
+//! takes a `root` argument; when a call leaves it out, the server passes its
+//! own root, so `--root` means the same directory for every tool.
+//!
 //! What the server can touch is small on purpose. `scan_files` checks files
 //! below one directory, the root, and refuses a path that leads out of it;
-//! the other tools read nothing. (To walk the root as git does, the walk
-//! also reads git's ignore rules and index when the root is inside a
-//! repository; nothing of those is part of a result.) No tool writes, runs
-//! a program or opens a connection. Values from `.env`, CSV and JSON files
-//! on disk never reach a result: the caller of `scan_files` cannot ask for
-//! them.
+//! the devfacts tools that read files do the same below their root.
+//! (To walk the root as git does, the walk also reads git's ignore rules and
+//! index when the root is inside a repository; nothing of those is part of a
+//! result.) No tool writes a file or opens a connection; the one program a
+//! tool runs is `git`, read-only, when `lockfile_diff` reads a lockfile at a
+//! revision. Values from `.env`, CSV and JSON files on disk never reach a
+//! result of `scan_files`: its caller cannot ask for them.
 //!
 //! One call does a bounded amount of work: a value and a text have a
 //! longest length, and `scan_files` stops after [`MAX_FILES`] files or
@@ -59,21 +67,59 @@ Use scan_files on a repository, and scan_text on file content you are about to w
 A finding names a rule; explain_rule says what the rule means. canonical_form gives the spelling every reader agrees on. \
 A clean result says that the listed readers agree. It does not say the input is valid or safe for a reader that is not listed.";
 
-/// The server. `root` is the one directory `scan_files` checks files below;
-/// it must exist.
+/// The server instructions: proofkit's own ([`INSTRUCTIONS`]), the devfacts
+/// tools' ([`devfacts::INSTRUCTIONS`]), and one line per tool.
+pub fn instructions() -> String {
+    let mut text = format!("{INSTRUCTIONS}\n\nThe devfacts tools of this server: {}", devfacts::INSTRUCTIONS);
+    text.push_str("\n\nTools:");
+    for tool in tools(Path::new(".")) {
+        text.push_str(&format!("\n- {}: {}", tool.name, tool.title));
+    }
+    text
+}
+
+/// Every tool of the server, in the order of `tools/list`: proofkit's five,
+/// then the devfacts tools with `root` defaulting to `root`.
+fn tools(root: &Path) -> Vec<Tool> {
+    let mut tools = vec![check_value(), scan_files(root.to_path_buf()), scan_text(), canonical_form(), explain_rule()];
+    tools.extend(devfacts::tools::all().into_iter().map(|tool| rooted(tool, root)));
+    tools
+}
+
+/// A devfacts tool whose `root` argument, when a call leaves it out, is the
+/// server's root (devfacts alone would take `$CLAUDE_PROJECT_DIR` or the
+/// working directory, which `--root` is there to override). A tool without
+/// a `root` argument is returned as it is.
+fn rooted(mut tool: Tool, root: &Path) -> Tool {
+    let takes_root = json::get(&tool.input_schema, "properties").and_then(|properties| json::get(properties, "root")).is_some();
+    if !takes_root {
+        return tool;
+    }
+    let root = root.to_string_lossy().into_owned();
+    let inner = std::mem::replace(&mut tool.handler, Box::new(|_| ToolResult::error("unreachable")));
+    tool.handler = Box::new(move |args| match args {
+        Json::Object(pairs) if !pairs.iter().any(|(key, _)| key == "root") => {
+            let mut pairs = pairs.clone();
+            pairs.push(("root".to_string(), json::s(root.as_str())));
+            inner(&Json::Object(pairs))
+        }
+        _ => inner(args),
+    });
+    tool
+}
+
+/// The server. `root` is the one directory `scan_files` checks files below,
+/// and the default `root` of the devfacts tools; it must exist.
 pub fn server(root: &Path) -> std::io::Result<Server> {
     let root = std::fs::canonicalize(root)?;
     if !root.is_dir() {
         return Err(std::io::Error::other("the root is not a directory"));
     }
-    Ok(Server::new("proofkit", crate::VERSION)
-        .title("proofkit")
-        .instructions(INSTRUCTIONS)
-        .tool(check_value())
-        .tool(scan_files(root))
-        .tool(scan_text())
-        .tool(canonical_form())
-        .tool(explain_rule()))
+    let mut server = Server::new("proofkit", crate::VERSION).title("proofkit").instructions(&instructions());
+    for tool in tools(&root) {
+        server = server.tool(tool);
+    }
+    Ok(server)
 }
 
 // ---- arguments ---------------------------------------------------------------
@@ -561,8 +607,11 @@ mod tests {
     fn the_tools_are_the_documented_five_and_read_only() {
         let server = here();
         let names: Vec<&str> = server.tools().iter().map(|tool| tool.name.as_str()).collect();
-        assert_eq!(names, ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
-        for tool in server.tools() {
+        assert_eq!(names[..5], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
+        // Then every devfacts tool, as devfacts registers it; each declares its own hints.
+        let devfacts: Vec<String> = devfacts::tools::all().into_iter().map(|tool| tool.name).collect();
+        assert_eq!(names[5..], devfacts);
+        for tool in &server.tools()[..5] {
             assert!(tool.annotations.read_only && tool.annotations.idempotent && !tool.annotations.destructive && !tool.annotations.open_world, "{}", tool.name);
             assert!(tool.output_schema.is_some(), "{}", tool.name);
             assert!(tool.description.len() < 1500, "{}: a description is read on every turn", tool.name);

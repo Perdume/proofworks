@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: db-column-migration
+expected_outcome: |
+  Explains that PostgreSQL varchar(30) counts code points, SQL Server nvarchar(30) UTF-16
+  code units (emoji outside the BMP count 2) and Oracle VARCHAR2(30) bytes by default
+  (NLS_LENGTH_SEMANTICS BYTE, so 한글 is 3 bytes in AL32UTF8). Measures the example names
+  per column type with a tool, reports which ones fail where (all three are too long for
+  Oracle byte semantics; the family name is 32 UTF-16 units for nvarchar(30)), and
+  recommends VARCHAR2(30 CHAR) or a byte size large enough, a wider nvarchar, and checking
+  the real column values before the copy.

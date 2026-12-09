@@ -1,0 +1,227 @@
+//! The independent checker: reads a list of duties (made by the solver or edited by hand)
+//! and checks every rule from the timetable, the rooms and the teacher list directly. It
+//! shares nothing with the model or the matching; the gate runs it on every answer.
+
+use crate::problem::{Duty, Place, Problem, Role, SubjectRule};
+
+/// One rule broken.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Violation {
+    /// `posts`, `double`, `away`, `subject`, `homeroom`, `daily`, `run`, `lock`, `bad`.
+    pub rule: &'static str,
+    /// Slot concerned.
+    pub slot: Option<usize>,
+    /// Teacher concerned.
+    pub teacher: Option<usize>,
+    /// Day concerned (`daily`, `run`).
+    pub day: Option<usize>,
+    /// Lock concerned (`lock`).
+    pub lock: Option<usize>,
+    /// Words.
+    pub text: String,
+}
+
+/// What each teacher got.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Tally {
+    /// Duties.
+    pub count: usize,
+    /// Duties in the first period of a day.
+    pub first: usize,
+    /// Duties in the last period of a day.
+    pub last: usize,
+    /// 정감독.
+    pub chief: usize,
+    /// 부감독.
+    pub assistant: usize,
+    /// 복도.
+    pub hall: usize,
+    /// Room duties in a room they had already watched.
+    pub repeats: usize,
+}
+
+/// The checker's report.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Report {
+    /// Rules broken (empty: every hard rule holds).
+    pub violations: Vec<Violation>,
+    /// Per teacher.
+    pub tally: Vec<Tally>,
+}
+
+impl Report {
+    /// Every hard rule holds.
+    pub fn ok(&self) -> bool {
+        self.violations.is_empty()
+    }
+}
+
+fn add(v: &mut Vec<Violation>, rule: &'static str, slot: Option<usize>, teacher: Option<usize>, text: String) {
+    v.push(Violation { rule, slot, teacher, day: None, lock: None, text });
+}
+
+fn set_last(v: &mut [Violation], day: Option<usize>, lock: Option<usize>) {
+    if let Some(x) = v.last_mut() {
+        x.day = day;
+        x.lock = lock;
+    }
+}
+
+/// Check `duties` against every rule of `p`.
+pub fn check(p: &Problem, duties: &[Duty]) -> Report {
+    let nt = p.teachers.len();
+    let ns = p.slots.len();
+    let mut v: Vec<Violation> = Vec::new();
+    let name = |t: usize| p.teachers.get(t).map_or("?", |x| x.name.as_str());
+    // well-formed duties only
+    let mut good: Vec<Duty> = Vec::new();
+    for d in duties {
+        let ok_place = match d.place {
+            Place::Room(r) => r < p.rooms.len() && d.role != Role::Hall,
+            Place::Hall(h) => h < p.halls.len() && d.role == Role::Hall,
+        };
+        if d.slot >= ns || d.teacher >= nt || !ok_place {
+            add(&mut v, "bad", None, None, "시간표·명단·고사실에 없는 칸이 있어요".to_string());
+            continue;
+        }
+        good.push(*d);
+    }
+    // every post filled exactly
+    for s in 0..ns {
+        let exam_grades: Vec<u32> = p.slots[s].exams.iter().map(|e| e.0).collect();
+        for (r, room) in p.rooms.iter().enumerate() {
+            let on = exam_grades.contains(&room.grade);
+            for (role, want) in [(Role::Chief, room.chief), (Role::Assistant, room.assistant)] {
+                let want = if on { want } else { 0 };
+                let got = good.iter().filter(|d| d.slot == s && d.place == Place::Room(r) && d.role == role).count();
+                if got != want {
+                    let what = if got < want { format!("{}명 부족", want - got) } else { format!("{}명 넘침", got - want) };
+                    let what = if want == 0 { "시험이 없는 시간에 감독이 있어요".to_string() } else { what };
+                    add(&mut v, "posts", Some(s), None, format!("{} {} {}: {what}", p.slot_label(s), room.name, role.word()));
+                }
+            }
+        }
+        for (h, hall) in p.halls.iter().enumerate() {
+            let on = if hall.grades.is_empty() { !exam_grades.is_empty() } else { hall.grades.iter().any(|g| exam_grades.contains(g)) };
+            let want = if on { hall.count } else { 0 };
+            let got = good.iter().filter(|d| d.slot == s && d.place == Place::Hall(h)).count();
+            if got != want {
+                let what = if got < want { format!("{}명 부족", want - got) } else { format!("{}명 넘침", got - want) };
+                add(&mut v, "posts", Some(s), None, format!("{} {}: {what}", p.slot_label(s), hall.name));
+            }
+        }
+    }
+    // one place at a time
+    for s in 0..ns {
+        for t in 0..nt {
+            let here: Vec<&Duty> = good.iter().filter(|d| d.slot == s && d.teacher == t).collect();
+            if here.len() > 1 {
+                let places: Vec<&str> = here.iter().map(|d| p.place_name(d.place)).collect();
+                add(&mut v, "double", Some(s), Some(t), format!("{} 선생님이 {}에 {}곳({})에 있어요", name(t), p.slot_label(s), here.len(), places.join(", ")));
+            }
+        }
+    }
+    // per duty: days off, exemption, own subject, homeroom
+    for d in &good {
+        let t = &p.teachers[d.teacher];
+        if t.reduce >= 100 {
+            add(&mut v, "away", Some(d.slot), Some(d.teacher), format!("{} 선생님은 감독 면제인데 {}에 감독이에요", t.name, p.slot_label(d.slot)));
+        } else if t.off[d.slot] {
+            add(&mut v, "away", Some(d.slot), Some(d.teacher), format!("{} 선생님은 {}에 빠지는데({}) 감독이에요", t.name, p.slot_label(d.slot), t.off_text));
+        }
+        let own = |subject: &str| t.subjects.iter().any(|x| crate::text::same_subject(x, subject));
+        let exams = &p.slots[d.slot].exams;
+        let watched: Vec<u32> = match d.place {
+            Place::Room(r) => vec![p.rooms[r].grade],
+            Place::Hall(h) => {
+                if p.halls[h].grades.is_empty() {
+                    exams.iter().map(|e| e.0).collect()
+                } else {
+                    p.halls[h].grades.clone()
+                }
+            }
+        };
+        let clash: Vec<&str> = match p.own_subject {
+            SubjectRule::Off => Vec::new(),
+            SubjectRule::Slot => exams.iter().filter(|e| own(&e.1)).map(|e| e.1.as_str()).collect(),
+            SubjectRule::Grade => exams.iter().filter(|e| watched.contains(&e.0) && own(&e.1)).map(|e| e.1.as_str()).collect(),
+        };
+        if !clash.is_empty() {
+            add(&mut v, "subject", Some(d.slot), Some(d.teacher), format!("{} 선생님의 과목({}) 시험 시간에 {} 감독이에요", t.name, clash.join(", "), p.place_name(d.place)));
+        }
+        if let Place::Room(r) = d.place {
+            if p.homeroom && t.homeroom == Some(r) {
+                add(&mut v, "homeroom", Some(d.slot), Some(d.teacher), format!("{} 선생님이 담임 반 {} 고사실 감독이에요({})", t.name, p.rooms[r].name, p.slot_label(d.slot)));
+            }
+        }
+    }
+    // a day and periods in a row
+    for t in 0..nt {
+        for (di, day) in p.days.iter().enumerate() {
+            let mut periods: Vec<u32> = good.iter().filter(|d| d.teacher == t && p.slots[d.slot].day == di).map(|d| p.slots[d.slot].period).collect();
+            periods.sort();
+            periods.dedup();
+            if p.max_day > 0 && periods.len() > p.max_day {
+                add(&mut v, "daily", None, Some(t), format!("{} 선생님이 {}에 {}번 감독이에요(하루 최대 {}번)", name(t), day.label, periods.len(), p.max_day));
+                set_last(&mut v, Some(di), None);
+            }
+            if p.max_run > 0 {
+                let mut run = 0;
+                let mut longest = 0;
+                let mut prev: Option<u32> = None;
+                for &q in &periods {
+                    run = if prev == Some(q.wrapping_sub(1)) { run + 1 } else { 1 };
+                    longest = longest.max(run);
+                    prev = Some(q);
+                }
+                if longest > p.max_run {
+                    add(&mut v, "run", None, Some(t), format!("{} 선생님이 {}에 {}교시 연속 감독이에요(연속 최대 {}교시)", name(t), day.label, longest, p.max_run));
+                    set_last(&mut v, Some(di), None);
+                }
+            }
+        }
+    }
+    // locks kept
+    for (i, l) in p.locks.iter().enumerate() {
+        if !good.contains(l) {
+            add(&mut v, "lock", Some(l.slot), Some(l.teacher), format!("고정한 칸이 바뀌었어요: {}", p.duty_label(l)));
+            set_last(&mut v, None, Some(i));
+        }
+    }
+    // tallies
+    let mut tally = vec![Tally::default(); nt];
+    let mut sorted = good.clone();
+    sorted.sort_by_key(|d| (d.slot, d.teacher));
+    let mut seen: Vec<Vec<usize>> = vec![Vec::new(); nt];
+    let day_periods: Vec<(u32, u32, usize)> = (0..p.days.len())
+        .map(|d| {
+            let ps: Vec<u32> = p.slots.iter().filter(|s| s.day == d).map(|s| s.period).collect();
+            (ps.iter().copied().min().unwrap_or(0), ps.iter().copied().max().unwrap_or(0), ps.len())
+        })
+        .collect();
+    for d in &sorted {
+        let x = &mut tally[d.teacher];
+        x.count += 1;
+        let sl = &p.slots[d.slot];
+        let (lo, hi, n) = day_periods[sl.day];
+        if sl.period == lo {
+            x.first += 1;
+        }
+        if n >= 2 && sl.period == hi {
+            x.last += 1;
+        }
+        match d.role {
+            Role::Chief => x.chief += 1,
+            Role::Assistant => x.assistant += 1,
+            Role::Hall => x.hall += 1,
+        }
+        if let Place::Room(r) = d.place {
+            if seen[d.teacher].contains(&r) {
+                x.repeats += 1;
+            } else {
+                seen[d.teacher].push(r);
+            }
+        }
+    }
+    Report { violations: v, tally }
+}
