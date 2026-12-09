@@ -50,6 +50,9 @@ pub struct Progress {
     pub elapsed: Duration,
 }
 
+/// A start array and how it was found, if a stage found one.
+type Found = Option<(Array, String)>;
+
 fn threads_for(po: &ParOptions) -> usize {
     po.threads.max(1)
 }
@@ -72,9 +75,9 @@ pub fn generate_parallel(p: &Problem, o: &Options, po: &ParOptions, progress: &m
         let known = start.rows();
         let mut crng = crate::engine::coset_rng(o.seed);
         let rngs: Vec<Rng> = (0..jobs.len()).map(|j| crng.fork(j as u64)).collect();
-        let mut results: Vec<Option<(Array, String)>> = (0..jobs.len()).map(|_| None).collect();
+        let mut results: Vec<Found> = (0..jobs.len()).map(|_| None).collect();
         std::thread::scope(|s| {
-            let mut slots: Vec<Vec<(usize, &mut Option<(Array, String)>)>> = (0..n).map(|_| Vec::new()).collect();
+            let mut slots: Vec<Vec<(usize, &mut Found)>> = (0..n).map(|_| Vec::new()).collect();
             for (j, slot) in results.iter_mut().enumerate() {
                 slots[j % n].push((j, slot));
             }

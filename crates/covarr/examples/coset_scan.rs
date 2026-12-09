@@ -25,7 +25,10 @@ fn main() {
                 let mut best = usize::MAX;
                 let mut won = None;
                 for s in 1..=seeds {
-                    let (res, b) = { let r = covarr::coset::leaders_tabu_run(t, k, v, &g, m, moves, u64::MAX, ten, &mut Rng::new(s), &mut NoStop); (r.array, r.best_uncovered) };
+                    let (res, b) = {
+                        let r = covarr::coset::leaders_tabu_run(t, k, v, &g, m, moves, u64::MAX, ten, &mut Rng::new(s), &mut NoStop);
+                        (r.array, r.best_uncovered)
+                    };
                     best = best.min(b);
                     if let Some(ca) = res {
                         assert!(verify_uniform(&ca, t).ok());
@@ -39,7 +42,11 @@ fn main() {
                         let path = format!("{}/CA_{n}_{t}_{k}_{v}.ca", std::env::var("OUTDIR").unwrap_or("/tmp".into()));
                         std::fs::write(&path, ca.to_certificate(t, &[format!("covarr coset leader tabu d={d} m={m} zeros={z} seed={s}")])).unwrap();
                     }
-                    None => println!("none  CA({n};{t},{k},{v}) d={d} m={m} zeros={z} best_uncovered={} {:.2}s", if best == usize::MAX { -1 } else { best as i64 }, t0.elapsed().as_secs_f64()),
+                    None => println!(
+                        "none  CA({n};{t},{k},{v}) d={d} m={m} zeros={z} best_uncovered={} {:.2}s",
+                        if best == usize::MAX { -1 } else { best as i64 },
+                        t0.elapsed().as_secs_f64()
+                    ),
                 }
             }
         }

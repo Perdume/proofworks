@@ -252,7 +252,18 @@ impl Prepared {
     /// One coset-union job (see [`coset::run_job`]) below `known_rows`. The
     /// result is verified and fused to the column alphabets.
     #[allow(clippy::too_many_arguments)]
-    pub fn coset_job(&self, p: &Problem, t: usize, k: usize, v: u16, job: coset::Job, known_rows: usize, work: u64, rng: &mut Rng, stop: &mut dyn Stop) -> Option<(Array, String)> {
+    pub fn coset_job(
+        &self,
+        p: &Problem,
+        t: usize,
+        k: usize,
+        v: u16,
+        job: coset::Job,
+        known_rows: usize,
+        work: u64,
+        rng: &mut Rng,
+        stop: &mut dyn Stop,
+    ) -> Option<(Array, String)> {
         let a = coset::run_job(t, k, v, job, known_rows, self.lower_bound, work, rng, stop)?;
         if !verify_uniform(&a, t).ok() {
             return None;

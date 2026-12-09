@@ -606,7 +606,17 @@ pub fn portfolio(t: usize, k: usize, v: u16, known_rows: usize) -> Vec<Job> {
 /// next size would fall below `lower_bound`, or `max_work` is spent. Returns
 /// the smallest array found.
 #[allow(clippy::too_many_arguments)]
-pub fn run_job(t: usize, k: usize, v: u16, job: Job, known_rows: usize, lower_bound: usize, max_work: u64, rng: &mut Rng, stop: &mut dyn Stop) -> Option<Array> {
+pub fn run_job(
+    t: usize,
+    k: usize,
+    v: u16,
+    job: Job,
+    known_rows: usize,
+    lower_bound: usize,
+    max_work: u64,
+    rng: &mut Rng,
+    stop: &mut dyn Stop,
+) -> Option<Array> {
     let q = (v as usize).checked_pow(job.d as u32)?;
     let gens = balanced_generator(k, v, job.d, job.zeros);
     // A covering array over v symbols has at least v^t rows.
