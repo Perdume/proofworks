@@ -1,0 +1,69 @@
+Round 38 — crates/punycode (RFC 3492 Punycode, IDNA variant) — LOG
+===================================================================
+Date: 2026-12-09
+
+Target
+------
+RFC 3492 Punycode (Bootstring) transcoding: encode a Unicode string to its
+ASCII Punycode form and decode back (the xn-- layer of IDNA). This is the
+transcoding step that punycode.js and CPython str.encode("punycode") provide;
+it is not full IDNA (UTS-46 mapping/validation). The optional RFC 3492
+uppercase/lowercase case-flag feature is omitted, matching every mainstream
+implementation (CPython IDNA, punycode.js, Go x/net/idna). Zero external deps,
+no_std + alloc, forbid(unsafe_code), wasm32.
+
+Parameters (RFC 3492): base 36, tmin 1, tmax 26, skew 38, damp 700,
+initial_bias 72, initial_n 0x80, delimiter '-'. All arithmetic overflow-checked.
+
+Oracle choice / case-flag note
+------------------------------
+CPython "punycode" codec reproduces the RFC 3492 section 7.1 examples that have
+NO ASCII letters (pure-script: Arabic (A), Chinese (B)) but not the mixed-case
+examples (e.g. Vietnamese, "3B..."), because those use the optional case-flag
+feature. So the universally-implemented variant is the no-case-flag one, and
+CPython is a faithful oracle for it.
+
+Probe (research/round38/punycode/probe.py + node):
+  4000 random code-point sequences (ASCII + BMP + astral), CPython
+  str.encode("punycode") vs node require("punycode").encode:
+  ok 4000, mismatch 0, errs 0  -> two independent faithful oracles.
+
+Oracle corpus (gen.py -> crates/punycode/tests/corpus.rs)
+---------------------------------------------------------
+ENC 8002 (input code points as &[u32], punycode) from CPython, every case
+  round-trip verified by CPython itself; includes RFC 7.1 anchors A and B.
+DEC 14937 (punycode ascii, Some(code points) | None if CPython rejected) from
+  canonical encodings + 8000 random ASCII + overflow probes; 3068 rejected.
+Code points are emitted as &[u32] so no Unicode passes through a Rust literal.
+
+Finding (decoder hardening)
+---------------------------
+CPython's punycode decode emits a LONE SURROGATE (U+D800..U+DFFF) for some
+inputs (legal in a Python str, not a Unicode scalar / not a valid Rust char,
+not valid in a domain name). This crate rejects them with InvalidCodePoint.
+3 such inputs appear in the decode corpus; our decoder is strictly stricter and
+never produces a non-scalar value.
+
+Gate (make verify.punycode)
+---------------------------
+punycode: no_std, forbid(unsafe_code), no unsafe blocks
+punycode: wasm32-unknown-unknown no_std build ok
+documented: round-trip, all-ASCII delimiter, empty, and error cases hold
+oracle: 14937/14937 CPython punycode decode cases agree (3068 rejected as invalid, 3 surrogate-producing inputs rejected as non-scalar), 0 mismatch
+oracle: 8002/8002 CPython punycode encode cases (round-trip verified), 0 mismatch
+robustness: 1000000 random ASCII texts, decoder no panic (618024 decoded)
+robustness: 1000000 random Unicode strings round-trip through punycode exactly
+==> verify punycode: PASS
+
+CLI check
+---------
+printf 'bücher'           | punycode enc  -> bcher-kva
+printf 'bcher-kva'        | punycode dec  -> bücher
+printf '他们为什么不说中文' | punycode enc  -> ihqwcrb4cv8a8dqg056pqjye
+
+Iteration note
+--------------
+Encode matched the oracle on the first build (8002/8002). The only decode
+divergence was CPython emitting lone surrogates; resolved by treating our
+InvalidCodePoint rejection as the correct (stricter) behaviour and asserting it.
+Oracle is CPython itself (no network); verify-full re-runs gen.py.
