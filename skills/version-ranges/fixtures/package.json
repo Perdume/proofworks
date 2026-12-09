@@ -1,0 +1,14 @@
+{
+  "name": "acme-app",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "acme-log": "^0.2.3",
+    "acme-http": "1.0",
+    "acme-schema": "~=3.22",
+    "acme-ws": ">=8.0, <9.0"
+  },
+  "devDependencies": {
+    "acme-test": "1.2 - 2.3"
+  }
+}

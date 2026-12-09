@@ -8,6 +8,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | skill | use it when | runs |
 |---|---|---|
 | [cron-schedules](cron-schedules/SKILL.md) | writing, converting, reviewing or debugging a cron schedule: GitHub Actions `on.schedule`, Kubernetes CronJob, crontab, Quartz, Spring `@Scheduled`, AWS EventBridge Scheduler; "when does this run", time zones, DST | [cronspec](../crates/cronspec) |
+| [version-ranges](version-ranges/SKILL.md) | writing, reviewing or widening a dependency range in `package.json`, `Cargo.toml`, `requirements.txt`, `pyproject.toml` or `go.mod`; "does this version satisfy the range", `^0.x`, pre-releases, "is 1.7.0-1 past the fix", ranges copied between ecosystems | [semverreq](../crates/semverreq), [verdiff](../crates/verdiff), [proofkit](../crates/proofkit) |
 
 ## Install
 
@@ -30,6 +31,7 @@ a single binary without dependencies):
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks cronspec
+cargo install --git https://github.com/Perdume/proofworks semverreq verdiff proofkit
 ```
 
 When the `devfacts` MCP server is available it will be the first choice, and the skills say

@@ -15,7 +15,11 @@
     "kubernetes",
     "github-actions",
     "quartz",
-    "eventbridge"
+    "eventbridge",
+    "semver",
+    "npm",
+    "cargo",
+    "pip"
   ],
   "skills": "./"
 }
