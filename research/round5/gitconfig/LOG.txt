@@ -1,0 +1,35 @@
+git-config parser conformance probe — round 5
+==============================================
+Oracle: git 2.43.0 itself — `git config -f F --list -z` (canonical key=value multimap).
+Under test:
+  go  go-git/v5 v5.19.4  config.Decoder
+  js  ini 7.0.0          (what many JS tools use to read .gitconfig)
+  (rust gix-config 0.63 dropped: its gix-hash dep fails to build without an
+   explicit sha feature flag in this sandbox; it is also part of the heavy
+   gitoxide stack, not a zero-dep option.)
+
+Corpus: 60 .gitconfig snippets — valueless keys, case rules, subsection case,
+quoting/escapes, inline ; and # comments, line continuations, multi-values,
+deprecated dotted subsections, malformed sections, unterminated quotes, unicode.
+
+vs git (git rejects 7 as malformed):
+  go-git  : accepts-git-rejects 0   rejects-git-accepts 3   value-diff 9
+  js ini  : accepts-git-rejects 7   rejects-git-accepts 0   value-diff 31
+
+go-git divergence classes (value-diff 9), all whitespace/continuation:
+  line continuation `foo = a\<nl> b`  git -> "a b"   ; go-git -> "a\n b" (embedded newline)
+  internal tab in value               git normalizes ; go-git keeps literal "\t"
+  trailing `\` at EOF `foo = a\`      git -> "a"      ; go-git -> "a\n"
+  => go-git yields values with embedded newlines git never produces; a consumer
+     relying on go-git gets different data than git for the same file.
+
+js ini: generic INI, not git-config. 31/53 value-diffs (no unquoting/escape/
+continuation/case semantics) and accepts 7 malformed files git rejects
+(unterminated quote, `[core` missing bracket). Developers who read .gitconfig
+with `ini` silently get wrong values.
+
+Conclusion: no tested non-git parser matches git's own semantics. A zero-dep,
+no_std-friendly git-exact config parser+writer (continuation, quoting, escapes,
+case, multi-values, subsection case) is a durable correctness primitive for
+non-Git tooling. Verifiable in seconds against the git binary. Sibling to
+round-2 ignorespec (gitignore vs git). SURVIVES (ranked #2, correctness not CVE).

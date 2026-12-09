@@ -1,0 +1,40 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+
+	"github.com/go-git/go-git/v5/plumbing/format/config"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r5/gitconfig/docs.json")
+	var docs []string
+	json.Unmarshal(b, &docs)
+	out := []any{}
+	for _, d := range docs {
+		cfg := config.New()
+		dec := config.NewDecoder(strings.NewReader(d))
+		if err := dec.Decode(cfg); err != nil {
+			out = append(out, "ERR")
+			continue
+		}
+		m := map[string][]string{}
+		for _, s := range cfg.Sections {
+			sn := strings.ToLower(s.Name)
+			for _, o := range s.Options {
+				m[sn+"."+strings.ToLower(o.Key)] = append(m[sn+"."+strings.ToLower(o.Key)], o.Value)
+			}
+			for _, sub := range s.Subsections {
+				for _, o := range sub.Options {
+					k := sn + "." + sub.Name + "." + strings.ToLower(o.Key)
+					m[k] = append(m[k], o.Value)
+				}
+			}
+		}
+		out = append(out, m)
+	}
+	o, _ := json.Marshal(map[string]any{"go go-git v5.19 config": out})
+	os.WriteFile("/tmp/probe_r5/gitconfig/o_go.json", o, 0644)
+}
