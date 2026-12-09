@@ -1044,6 +1044,51 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::BadAlias => {
+            let alias = |n: &[u8]| {
+                cfg.into_iter()
+                    .flat_map(|c| c.entries())
+                    .rev()
+                    .find(|x| {
+                        x.section() == b"alias"
+                            && x.subsection().is_none()
+                            && x.name().eq_ignore_ascii_case(n)
+                    })
+                    .and_then(|x| x.value())
+            };
+            let found = at_line()
+                .find(|e| e.section() == b"alias")
+                .and_then(|e| Some((e, lint::alias_run(alias, e.name(), false)?)));
+            match found {
+                Some((e, r)) => {
+                    let name = String::from_utf8_lossy(e.name());
+                    let failing = String::from_utf8_lossy(&r.alias);
+                    let via = if r.alias == e.name() {
+                        String::new()
+                    } else {
+                        format!(" (through alias '{failing}')")
+                    };
+                    match &r.failure {
+                        lint::AliasFailure::Query(o) => format!(
+                            "'git {name}' prints what {} asks for and exits: the rest never runs",
+                            String::from_utf8_lossy(o)
+                        ),
+                        lint::AliasFailure::ChangesEnvironment(o) => format!(
+                            "'git {name}' stops{via}: {} changes git's environment, which an \
+                             alias may not do; write alias.{failing} as '!git {}'",
+                            String::from_utf8_lossy(o),
+                            String::from_utf8_lossy(alias(&r.alias).unwrap_or_default())
+                        ),
+                        _ => format!(
+                            "'git {name}' stops{via}: {} (exit {})",
+                            r.message(e.name()).trim_end_matches(':'),
+                            r.exit_code()
+                        ),
+                    }
+                }
+                None => summary.to_string(),
+            }
+        }
         lint::Hazard::CredentialGlob => {
             match at_line()
                 .find_map(|e| e.subsection())
