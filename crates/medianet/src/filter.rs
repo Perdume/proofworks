@@ -122,6 +122,31 @@ impl<'a, T: Pixel> Job<'a, T> {
         self.size == KernelSize::K3 && self.method == Method::Separable
     }
 
+    /// 5x5 window with the separable strategy (the x86 5x5 rows).
+    #[allow(dead_code)]
+    pub(crate) fn is_separable5(&self) -> bool {
+        self.size == KernelSize::K5 && self.method == Method::Separable
+    }
+
+    /// Source rows `y - 2 ..= y + 2` (clamped to the image), the row after them (`y + 3`,
+    /// clamped; prefetched one output row ahead) and output row `y`, each `width` pixels long.
+    #[allow(dead_code)]
+    pub(crate) fn window5(&mut self, y: usize) -> ([&[T]; 6], &mut [T]) {
+        let w = self.width;
+        let last = self.height - 1;
+        let row = |sy: usize| &self.src[sy * self.src_stride..sy * self.src_stride + w];
+        let r = [
+            row(y.saturating_sub(2)),
+            row(y.saturating_sub(1)),
+            row(y),
+            row((y + 1).min(last)),
+            row((y + 2).min(last)),
+            row((y + 3).min(last)),
+        ];
+        let base = (y - self.y_begin) * self.dst_stride;
+        (r, &mut self.dst[base..base + w])
+    }
+
     /// Source rows `y - 1`, `y`, `y + 1` (clamped to the image, i.e. replicated borders),
     /// the row after them (`y + 2`, clamped; the next output row's new input, for
     /// prefetching) and output row `y`, each `width` pixels long.

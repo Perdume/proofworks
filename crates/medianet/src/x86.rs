@@ -47,6 +47,31 @@ pub(crate) fn median3x3_avx2(job: AnyJob<'_, '_>) {
     }
 }
 
+/// Run the 5x5 separable filter of `job` with AVX2 rows if this pixel type has one;
+/// returns false (without running) otherwise.
+#[target_feature(enable = "avx2")]
+pub(crate) fn median5x5_avx2(job: AnyJob<'_, '_>, v: &str) -> bool {
+    match (job, v) {
+        (AnyJob::F32(j), "strip") => rows5(j, row5s_f32_256),
+        (AnyJob::F32(j), "t0near") => rows5(j, row5a_f32_256),
+        (AnyJob::F32(j), "t1ahead") => rows5(j, row5b_f32_256),
+        (AnyJob::F32(j), "t0ahead") => rows5(j, row5c_f32_256),
+        (AnyJob::F32(j), "t1near") => rows5(j, row5d_f32_256),
+        (AnyJob::F32(j), _) => rows5(j, row5_f32_256),
+        _ => return false,
+    }
+    true
+}
+
+/// [`rows`] for the 5x5 rows.
+#[inline(always)]
+fn rows5<T: Pixel>(job: &mut Job<'_, T>, row: fn([&[T]; 6], &mut [T])) {
+    for y in job.rows() {
+        let (r, out) = job.window5(y);
+        row(r, out);
+    }
+}
+
 /// Calls `row` (a `#[target_feature]` fn item, so the call runs at that fn's ISA) for each
 /// output row. `row` is passed as a function pointer type the caller already proved it
 /// may call: only the `#[target_feature]` functions above pass them, and a safe
@@ -138,6 +163,261 @@ macro_rules! row_fn {
                     ),
                     |o| $store(&mut out[x..], o)
                 );
+            }
+        }
+    };
+}
+
+/// One output row of the 5x5 filter, the 5x5 analogue of `row_fn!`: the five column sorts
+/// (`sort5`) of one vector of pixels stay in registers and the four neighbour columns
+/// (two to the left, two to the right) are one- and two-pixel shifts of them across the
+/// vector boundaries. Per vector: five source loads, `18 + 86` min/max ops, one store, and
+/// 5 boundary permutes + 20 in-lane shifts; no column buffer.
+macro_rules! row5_fn {
+    ($name:ident, $feat:literal, $t:ty, $lanes:expr, $splat:ident, $load:ident, $load_full:ident, $store:ident,
+     $store_full:ident, $min:ident, $max:ident, $pre:ident, $left1:ident, $left2:ident, $right1:ident,
+     $right2:ident, $pf:ident) => {
+        #[target_feature(enable = $feat)]
+        fn $name(r: [&[$t]; 6], out: &mut [$t]) {
+            const N: usize = $lanes;
+            let w = out.len();
+            let ahead = &r[5][..w];
+            let r = [&r[0][..w], &r[1][..w], &r[2][..w], &r[3][..w], &r[4][..w]];
+            let last = [r[0][w - 1], r[1][w - 1], r[2][w - 1], r[3][w - 1], r[4][w - 1]];
+            // sorted columns of the previous, current and next N pixels; before the image
+            // every column is a copy of column 0, after it a copy of column w - 1
+            let prev = sort5_regs!(
+                $min,
+                $max,
+                [$splat(r[0][0]), $splat(r[1][0]), $splat(r[2][0]), $splat(r[3][0]), $splat(r[4][0])]
+            );
+            let mut cur = sort5_regs!(
+                $min,
+                $max,
+                [
+                    $load(r[0], 0, last[0]),
+                    $load(r[1], 0, last[1]),
+                    $load(r[2], 0, last[2]),
+                    $load(r[3], 0, last[3]),
+                    $load(r[4], 0, last[4]),
+                ]
+            );
+            let mut sl = [
+                $pre(prev[0], cur[0]),
+                $pre(prev[1], cur[1]),
+                $pre(prev[2], cur[2]),
+                $pre(prev[3], cur[3]),
+                $pre(prev[4], cur[4]),
+            ];
+            let mut x = 0;
+            macro_rules! step {
+                ($next:expr, $put:expr) => {{
+                    let next = $next;
+                    let sr = [
+                        $pre(cur[0], next[0]),
+                        $pre(cur[1], next[1]),
+                        $pre(cur[2], next[2]),
+                        $pre(cur[3], next[3]),
+                        $pre(cur[4], next[4]),
+                    ];
+                    // sel5x5 inputs are column-major: column c (x - 2 ..= x + 2), rank j at 5c + j
+                    let o = sel5x5_regs!(
+                        $min,
+                        $max,
+                        [
+                            $left2(sl[0], cur[0]),
+                            $left2(sl[1], cur[1]),
+                            $left2(sl[2], cur[2]),
+                            $left2(sl[3], cur[3]),
+                            $left2(sl[4], cur[4]),
+                            $left1(sl[0], cur[0]),
+                            $left1(sl[1], cur[1]),
+                            $left1(sl[2], cur[2]),
+                            $left1(sl[3], cur[3]),
+                            $left1(sl[4], cur[4]),
+                            cur[0],
+                            cur[1],
+                            cur[2],
+                            cur[3],
+                            cur[4],
+                            $right1(cur[0], sr[0]),
+                            $right1(cur[1], sr[1]),
+                            $right1(cur[2], sr[2]),
+                            $right1(cur[3], sr[3]),
+                            $right1(cur[4], sr[4]),
+                            $right2(cur[0], sr[0]),
+                            $right2(cur[1], sr[1]),
+                            $right2(cur[2], sr[2]),
+                            $right2(cur[3], sr[3]),
+                            $right2(cur[4], sr[4]),
+                        ]
+                    );
+                    $put(o[0]);
+                    cur = next;
+                    sl = sr;
+                    x += N;
+                }};
+            }
+            while x + 2 * N <= w {
+                let nx = x + N;
+                $pf(ahead, r[4], x);
+                step!(
+                    sort5_regs!(
+                        $min,
+                        $max,
+                        [
+                            $load_full(&r[0][nx..nx + N]),
+                            $load_full(&r[1][nx..nx + N]),
+                            $load_full(&r[2][nx..nx + N]),
+                            $load_full(&r[3][nx..nx + N]),
+                            $load_full(&r[4][nx..nx + N]),
+                        ]
+                    ),
+                    |o| $store_full(&mut out[x..x + N], o)
+                );
+            }
+            while x < w {
+                let nx = x + N;
+                step!(
+                    sort5_regs!(
+                        $min,
+                        $max,
+                        [
+                            $load(r[0], nx, last[0]),
+                            $load(r[1], nx, last[1]),
+                            $load(r[2], nx, last[2]),
+                            $load(r[3], nx, last[3]),
+                            $load(r[4], nx, last[4]),
+                        ]
+                    ),
+                    |o| $store(&mut out[x..], o)
+                );
+            }
+        }
+    };
+}
+
+/// One output row of the 5x5 filter through a small sorted-column strip in L1: for each
+/// strip of `S` columns, sort the five window rows of every column (`sort5`) into five
+/// rank rows, then run `sel5x5` on five unaligned loads from each rank row per vector.
+macro_rules! row5s_fn {
+    ($name:ident, $feat:literal, $t:ty, $lanes:expr, $splat:ident, $load:ident, $load_full:ident, $store:ident,
+     $store_full:ident, $min:ident, $max:ident) => {
+        #[target_feature(enable = $feat)]
+        fn $name(r: [&[$t]; 6], out: &mut [$t]) {
+            const N: usize = $lanes;
+            const S: usize = 2048 / size_of::<$t>();
+            const B: usize = S + 2 * N;
+            let w = out.len();
+            let r = [&r[0][..w], &r[1][..w], &r[2][..w], &r[3][..w], &r[4][..w]];
+            let last = [r[0][w - 1], r[1][w - 1], r[2][w - 1], r[3][w - 1], r[4][w - 1]];
+            // buf[j][N + i] = rank j of column x0 + i; buf[j][..N] holds the vector before the
+            // strip, buf[j][N + S..] the vector after it (only its first two columns are read)
+            let mut buf = [[<$t>::default(); B]; 5];
+            macro_rules! put {
+                ($q:expr, $v:expr) => {{
+                    let v = $v;
+                    let q = $q;
+                    $store_full(&mut buf[0][q..q + N], v[0]);
+                    $store_full(&mut buf[1][q..q + N], v[1]);
+                    $store_full(&mut buf[2][q..q + N], v[2]);
+                    $store_full(&mut buf[3][q..q + N], v[3]);
+                    $store_full(&mut buf[4][q..q + N], v[4]);
+                }};
+            }
+            macro_rules! sorted_at {
+                ($x:expr) => {{
+                    let x: usize = $x;
+                    if x + N <= w {
+                        sort5_regs!(
+                            $min,
+                            $max,
+                            [
+                                $load_full(&r[0][x..x + N]),
+                                $load_full(&r[1][x..x + N]),
+                                $load_full(&r[2][x..x + N]),
+                                $load_full(&r[3][x..x + N]),
+                                $load_full(&r[4][x..x + N]),
+                            ]
+                        )
+                    } else {
+                        sort5_regs!(
+                            $min,
+                            $max,
+                            [
+                                $load(r[0], x, last[0]),
+                                $load(r[1], x, last[1]),
+                                $load(r[2], x, last[2]),
+                                $load(r[3], x, last[3]),
+                                $load(r[4], x, last[4]),
+                            ]
+                        )
+                    }
+                }};
+            }
+            // column -1, -2: copies of column 0
+            put!(
+                0,
+                sort5_regs!(
+                    $min,
+                    $max,
+                    [$splat(r[0][0]), $splat(r[1][0]), $splat(r[2][0]), $splat(r[3][0]), $splat(r[4][0])]
+                )
+            );
+            put!(N, sorted_at!(0));
+            let mut x0 = 0;
+            while x0 < w {
+                let n = (w - x0).min(S);
+                let nv = n.div_ceil(N);
+                // sort vectors 1 ..= nv of the strip (vector 0 is carried over)
+                let mut i = 1;
+                while i <= nv && i <= S / N {
+                    put!(N + i * N, sorted_at!(x0 + i * N));
+                    i += 1;
+                }
+                // select
+                let mut i = 0;
+                while i < nv && i < S / N {
+                    let p = N + i * N - 2;
+                    let a = &buf[0][p..p + N + 4];
+                    let b = &buf[1][p..p + N + 4];
+                    let c = &buf[2][p..p + N + 4];
+                    let d = &buf[3][p..p + N + 4];
+                    let e = &buf[4][p..p + N + 4];
+                    macro_rules! col {
+                        ($k:expr) => {
+                            [
+                                $load_full(&a[$k..$k + N]),
+                                $load_full(&b[$k..$k + N]),
+                                $load_full(&c[$k..$k + N]),
+                                $load_full(&d[$k..$k + N]),
+                                $load_full(&e[$k..$k + N]),
+                            ]
+                        };
+                    }
+                    let (c0, c1, c2, c3, c4) = (col!(0), col!(1), col!(2), col!(3), col!(4));
+                    let o = sel5x5_regs!(
+                        $min,
+                        $max,
+                        [
+                            c0[0], c0[1], c0[2], c0[3], c0[4], c1[0], c1[1], c1[2], c1[3], c1[4], c2[0], c2[1],
+                            c2[2], c2[3], c2[4], c3[0], c3[1], c3[2], c3[3], c3[4], c4[0], c4[1], c4[2], c4[3],
+                            c4[4]
+                        ]
+                    );
+                    let x = x0 + i * N;
+                    if x + N <= w {
+                        $store_full(&mut out[x..x + N], o[0]);
+                    } else {
+                        $store(&mut out[x..], o[0]);
+                    }
+                    i += 1;
+                }
+                // carry the last vector and the one after the strip to the front
+                for j in 0..5 {
+                    buf[j].copy_within(S..S + 2 * N, 0);
+                }
+                x0 += S;
             }
         }
     };
@@ -503,6 +783,8 @@ shifts_256!(left8_256, right8_256, 1, 15);
 shifts_256!(left16_256, right16_256, 2, 14);
 shifts_256!(left32_256, right32_256, 4, 12);
 shifts_256!(left64_256, right64_256, 8, 8);
+// two-pixel shifts, for the 5x5 rows
+shifts_256!(left2x32_256, right2x32_256, 8, 8);
 
 macro_rules! minmax_256 {
     ($min:ident, $max:ident, $imin:ident, $imax:ident) => {
@@ -665,4 +947,142 @@ row_fn!(
     pre_256,
     left64_256,
     right64_256
+);
+
+row5_fn!(
+    row5_f32_256,
+    "avx2",
+    f32,
+    8,
+    splat_f32_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_f32_256,
+    max_f32_256,
+    pre_256,
+    left32_256,
+    left2x32_256,
+    right32_256,
+    right2x32_256,
+    pf_none
+);
+
+
+row5_fn!(
+    row5a_f32_256,
+    "avx2",
+    f32,
+    8,
+    splat_f32_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_f32_256,
+    max_f32_256,
+    pre_256,
+    left32_256,
+    left2x32_256,
+    right32_256,
+    right2x32_256,
+    pf_t0_near
+);
+
+
+row5_fn!(
+    row5b_f32_256,
+    "avx2",
+    f32,
+    8,
+    splat_f32_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_f32_256,
+    max_f32_256,
+    pre_256,
+    left32_256,
+    left2x32_256,
+    right32_256,
+    right2x32_256,
+    pf_t1_ahead
+);
+
+
+row5_fn!(
+    row5c_f32_256,
+    "avx2",
+    f32,
+    8,
+    splat_f32_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_f32_256,
+    max_f32_256,
+    pre_256,
+    left32_256,
+    left2x32_256,
+    right32_256,
+    right2x32_256,
+    pf_t0_ahead
+);
+
+
+row5_fn!(
+    row5d_f32_256,
+    "avx2",
+    f32,
+    8,
+    splat_f32_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_f32_256,
+    max_f32_256,
+    pre_256,
+    left32_256,
+    left2x32_256,
+    right32_256,
+    right2x32_256,
+    pf_t1_near
+);
+
+
+#[inline(always)]
+fn pf_none<T: Pixel>(_ahead: &[T], _r4: &[T], _x: usize) {}
+#[inline(always)]
+fn pf_t0_near<T: Pixel>(_ahead: &[T], r4: &[T], x: usize) {
+    mem::prefetch(r4, x + 1024 / size_of::<T>())
+}
+#[inline(always)]
+fn pf_t1_near<T: Pixel>(_ahead: &[T], r4: &[T], x: usize) {
+    mem::prefetch_l2(r4, x + 2048 / size_of::<T>())
+}
+#[inline(always)]
+fn pf_t0_ahead<T: Pixel>(ahead: &[T], _r4: &[T], x: usize) {
+    mem::prefetch(ahead, x)
+}
+#[inline(always)]
+fn pf_t1_ahead<T: Pixel>(ahead: &[T], _r4: &[T], x: usize) {
+    mem::prefetch_l2(ahead, x)
+}
+
+row5s_fn!(
+    row5s_f32_256,
+    "avx2",
+    f32,
+    8,
+    splat_f32_256,
+    load_256,
+    load_256_full,
+    store_256,
+    store_256_full,
+    min_f32_256,
+    max_f32_256
 );

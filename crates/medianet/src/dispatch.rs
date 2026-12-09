@@ -98,6 +98,12 @@ fn avx2<T: Pixel, const L: usize>(job: &mut Job<'_, T>) {
         crate::x86::median3x3_avx2(T::any_job(job));
         return;
     }
+    if job.is_separable5() {
+        let v = std::env::var("MEDIANET_X5").unwrap_or_default();
+        if v != "generic" && crate::x86::median5x5_avx2(T::any_job(job), &v) {
+            return;
+        }
+    }
     crate::filter::run_inline::<T, L>(job)
 }
 
@@ -171,6 +177,15 @@ pub(crate) mod mem {
             // SAFETY: PREFETCHT0 (SSE, part of the x86-64 baseline) never faults and has no
             // architectural effect; the address comes from a valid reference.
             unsafe { _mm_prefetch::<_MM_HINT_T0>((p as *const T).cast()) }
+        }
+    }
+
+    /// Hint the cache line holding `s[at]` into L2 (no-op if `at` is out of bounds).
+    #[inline]
+    pub(crate) fn prefetch_l2<T: Pixel>(s: &[T], at: usize) {
+        if let Some(p) = s.get(at) {
+            // SAFETY: as for `prefetch` (PREFETCHT1 never faults).
+            unsafe { _mm_prefetch::<_MM_HINT_T1>((p as *const T).cast()) }
         }
     }
 
