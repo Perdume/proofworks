@@ -35,7 +35,9 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    reads FILEs, or every file git reads
                                    here (as doctor does); also lists
                                    credential.<url> entries for the same
-                                   host that do not apply, and why
+                                   host that do not apply, and why, and
+                                   the helpers cargo (git2-rs) runs
+                                   instead when they differ
   set FILE KEY VALUE               like git config -f FILE KEY VALUE
   add FILE KEY VALUE               like git config -f FILE --add KEY VALUE
   replace-all FILE KEY VALUE [--fixed-value V]
@@ -378,9 +380,10 @@ fn credential(url: &str, files: &[String], dialect: Dialect) -> ExitCode {
         out += "cleared by an empty helper value:\n";
         for (e, by) in dropped {
             out += &format!(
-                "  {} ({})\n     cleared by {}\n",
+                "  {} ({}){}\n     cleared by {}\n",
                 String::from_utf8_lossy(e.value().unwrap()),
                 at(e),
+                if partial(e) { " (partial URL)" } else { "" },
                 at(by)
             );
         }
@@ -425,6 +428,40 @@ fn credential(url: &str, files: &[String], dialect: Dialect) -> ExitCode {
         "if no helper answers, git asks: {what} for '{}'\n",
         String::from_utf8_lossy(&desc)
     );
+    if r.protocol
+        .as_deref()
+        .is_some_and(|p| p == b"http" || p == b"https")
+    {
+        // cargo's own lookup (git2-rs), unless net.git-fetch-with-cli.
+        let user = Request::from_url(url)
+            .ok()
+            .and_then(|f| f.username)
+            .filter(|u| !u.is_empty());
+        let g = gitconfig::credential::git2_settings(&cfg, url.as_bytes(), user.as_deref());
+        let same = g.helpers.len() == s.helpers.len()
+            && g.helpers
+                .iter()
+                .zip(&s.helpers)
+                .all(|(a, b)| a.value() == b.value());
+        if !same {
+            out += if g.helpers.is_empty() {
+                "cargo (git2-rs) runs no helper here, unless net.git-fetch-with-cli = true\n"
+            } else {
+                "cargo (git2-rs) runs other helpers, unless net.git-fetch-with-cli = true:\n"
+            };
+            for (n, e) in g.helpers.iter().enumerate() {
+                let cmd = helper_command(e.value().unwrap(), "get");
+                out += &format!(
+                    "  {}. {}\n     ({})\n",
+                    n + 1,
+                    String::from_utf8_lossy(&cmd),
+                    at(e)
+                );
+            }
+            out += "  (it reads only credential.<URL as written>.helper, \
+                    credential.<scheme>://<host>.helper and credential.helper, one value each)\n";
+        }
+    }
     if !s.missed.is_empty() {
         out += "entries for this host that do not apply:\n";
         for (e, why) in &s.missed {

@@ -164,6 +164,11 @@ the entries for the same host that do not apply and why (a path that
 misses `.git`, another port, a user name only `credential.username`
 gives). `lint` reports `[credential "*.example.com"]`, which matches no
 host (`CredentialGlob`; `https://*.example.com` works).
+cargo picks helpers its own way (git2-rs's `CredentialHelper`: the URL as
+written, then `<scheme>://<host>`, then `credential.helper`, one value
+each), alike with git in 153 of 1,196 measured cases (FINDINGS.md §22);
+`credential::git2_settings` models it and the CLI shows cargo's list
+when it differs.
 
 A line with no `=` is `true` to git, but 21 keys crash git 2.52.0 when
 they have no value, and 106 crash git 2.43 (FINDINGS.md §17, measured

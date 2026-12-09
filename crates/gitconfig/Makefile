@@ -84,7 +84,10 @@
 #               helpers git 2.43 and 2.52.0 run, with the lines they get,
 #               and the prompt, for 4,176 credential.<url> configs each
 #               (research/gitconfig/credential); no helper of an entry
-#               lint reports as CredentialGlob ever runs
+#               lint reports as CredentialGlob ever runs;
+#               credential::git2_settings predicts the helpers git2-rs
+#               0.21.0 (cargo) runs, with their input, in all 4,198 cases
+#               replayed through it
 #             - path keys: lint::path_key holds the path-valued keys git
 #               2.43 and 2.52.0 die on or ignore when the path is missing,
 #               as recorded (research/gitconfig/paths), and the keys where

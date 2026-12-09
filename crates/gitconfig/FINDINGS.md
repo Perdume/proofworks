@@ -1075,3 +1075,47 @@ file git reads, as `doctor` does. `lint` reports a `*` without
 `scheme://` as `CredentialGlob` (none of the 135 such helpers in the
 records ever ran) and now also reports a password in a `credential.<url>`,
 `http.<url>` or `url.<base>` header as `PlaintextPassword`.
+
+## 22. cargo picks credential helpers its own way: 153 of 1,196 cases alike
+
+cargo fetches a git dependency over http(s) with libgit2, and asks for a
+password with `git2::Cred::credential_helper`, unless
+`net.git-fetch-with-cli = true` makes it run git. git2-rs (0.21.0) has
+its own `CredentialHelper`, which reads three keys with `get_string` (one
+value each, the last): `credential.<URL as written>.helper`,
+`credential.<scheme>://<host>.helper`, then `credential.helper`, and runs
+them in that order. `research/gitconfig/credential/git2.py` replayed §21's
+4,176 cases (and 22 more for IP hosts, repeated keys, paths and ports)
+through it with the harness `git2-harness.rs.txt`;
+`gitconfig::credential::git2_settings` predicts all 4,198. Leaving out
+URLs with a password, git or git2 ran a helper in 1,196 cases, and git2
+ran the same helpers with the same input in 153. In 924 it ran none
+where git ran some. The differences:
+
+- No URL matching: `[credential "https://example.com/"]` (trailing
+  slash), path prefixes such as `[credential "https://example.com/org"]`,
+  `https://*.example.com`, partial URLs (`example.com`) and a section
+  naming a user (`https://me@example.com`) never apply; a section for the
+  exact remote URL string, `.git` and all, does.
+- Order: git runs the helpers in config order (a `credential.helper` in
+  `~/.gitconfig` before a host's section in the repository); git2 always
+  runs the URL's, then the host's, then `credential.helper`. A helper
+  that answers stops the rest, so cargo and git can end up with
+  different accounts.
+- One value per key: `helper = a` and `helper = b` in one section run
+  both under git, only `b` under git2.
+- When the remote URL has no path (`https://example.com`), the exact key
+  and the host key are the same key, and git2 runs that helper twice.
+- `credential.username` never reaches the helpers (git2 reads it, then
+  `Cred::credential_helper` replaces it with the URL's user name, or
+  none). With `useHttpPath`, git2 sends the path as the URL standard
+  writes it (`path=` for none, a final `/` kept). It sends `host=` in
+  lower case and drops IP addresses altogether (`https://192.168.0.1`
+  gets `protocol=https` and no host).
+- git2 also differs from git in how sections apply across ports and
+  after an empty value; details are held back pending a disclosure
+  decision.
+
+`gitconfig credential URL` now ends with the helpers cargo runs when they
+are not git's, and says that `net.git-fetch-with-cli = true` makes cargo
+use git's.
