@@ -211,6 +211,7 @@ JSON_CASES = [
     ("lockdiff", ["list", "--json", "--format", "npm", "{f:" + json.dumps(
         {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
+    ("hwp5read", ["--json", "{r:crates/hwp5read/tests/data/mini.hwp}", "{f:" + NASTY + "}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

@@ -29,7 +29,7 @@ let json = hwp5read::to_json(&doc);
 
 ```sh
 hwp5read 문서.hwp            # 글자: 문단마다 한 줄, 표는 칸 사이 탭, 번호·글머리표 포함
-hwp5read --json 문서.hwp     # 블록 모형 전체
+hwp5read --json a.hwp b.hwp # 파일마다 JSON 한 줄(CLI.md): input, ok, findings(경고), 그 뒤에 블록 모형 전체
 hwp5read --info 문서.hwp     # 판, 문단·표·그림 수, 경고
 hwp5read --pua-table 표.tbl 문서.hwp   # 옛한글 PUA를 첫가끝 자모로(표는 사용자가 넣음)
 ```
