@@ -25,6 +25,14 @@
 //!   is a placeholder (`xxxx…`, `****`, `your-api-key`, AWS's documented
 //!   `…EXAMPLE` keys), which is [`Verdict::Invalid`].
 //!
+//! [`Verdict::Invalid`] is a verdict on that string, not on what stands inside
+//! it: a secret that begins inside an Invalid finding (a token between the
+//! lines of a key block that does not parse, the value after a name that
+//! starts like a token's prefix) is found as it is alone. A private key is
+//! the same key in the lines of a diff, of quoted mail or of a log that
+//! starts each line with a time or a name, and after a BEGIN line that is not
+//! its own.
+//!
 //! [`mask`] replaces findings with a partial preview, the kind, or a numbered
 //! token (`[GITHUB_TOKEN_1]`) whose [`Map`] lets [`restore`] put the originals
 //! back, also after a chat assistant rewrote the token as `[GITHUB TOKEN 1]` or

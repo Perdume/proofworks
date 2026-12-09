@@ -192,6 +192,22 @@ fn linear_time() {
         "aB3",
         "ghs_1_eyJ",
         "AGE-SECRET-KEY-1",
+        // BEGIN lines without an END line: each is read up to the next one
+        // (the first four took 2.4 to 14.3 s per MiB when a block without
+        // its end was read as far as it could go)
+        "-----BEGIN RSA PRIVATE KEY-----",
+        "-----BEGIN RSA PRIVATE KEY-----:\n",
+        "a: -----BEGIN RSA PRIVATE KEY-----\n",
+        "12:00:01 -----BEGIN RSA PRIVATE KEY-----\n12:00:02 MIIB\n",
+        "> -----BEGIN RSA PRIVATE KEY-----\n> MIIB\n",
+        "web | x: -----BEGIN RSA PRIVATE KEY-----\nweb | MIIB\nweb | -----END RSA PRIVATE KEY-----\n",
+        "-----BEGIN RSA PRIVATE KEY-----\na: -----END EC PRIVATE KEY-----\n",
+        // Invalid findings that are read on inside
+        "pypi-Ag-",
+        "pypi-a=",
+        "pypi-AgEIcHlwaS5vcmc=pypi-",
+        "eyJhbGciOiJIUzI1NiJ9.AAAA.",
+        "xoxb-xxxxxxxxxx-",
     ];
     let mut worst: (f64, &str) = (0.0, "");
     let mut slowest = 0.0f64;
