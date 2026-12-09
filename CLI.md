@@ -84,6 +84,7 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`, `devfacts tools`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
 - `tablediff merge --json`은 표를 표준출력에 쓰므로 `-o`가 없으면 JSON 줄을 표준오류에 쓴다.
 - `mdparse --json`은 보고서가 아니라 파싱한 문서 트리(출력 형식)다.
+- `xlsxread --json`도 보고서가 아니라 통합문서의 시트와 셀(출력 형식)이다. 실행 전체에 객체 하나(`date1904`, `sheets`)를 쓰고, 읽을 수 없는 통합문서는 종료 1과 표준오류 한 줄이다.
 - 이번 통일 뒤에 들어온 img2pdf, inkmask, sheetdiff, sheetform, stampcut의 `--json`은 아직 각자의 보고서 모양이다.
 
 `make cli`는 `--help`에 `--json`이 있는 바이너리마다 위 형식을 실제로 확인하는 사례가 있는지 본다. 사례가 없고
