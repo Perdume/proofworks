@@ -1,0 +1,23 @@
+[package]
+name = "sheetform"
+version = "0.1.0"
+description = "Turn one table into another system's upload form with a saved recipe (order sheet to courier invoice, staff list to another system); CLI and an offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/sheetform"
+publish = false
+keywords = ["xlsx", "csv", "korean", "spreadsheet", "convert"]
+categories = ["command-line-utilities", "encoding", "parser-implementations"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+zipkit = { version = "0.1.0", path = "../zipkit" }
+hanenc = { version = "0.1.0", path = "../hanenc" }
+csvguard = { version = "0.1.0", path = "../csvguard" }
