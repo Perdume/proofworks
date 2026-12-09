@@ -1,0 +1,12 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case r-v2
+name: gf-r-v2
+on:
+  push:
+    branches:
+      - "oracle/gha-filters-r/v2*"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
