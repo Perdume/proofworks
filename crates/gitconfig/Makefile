@@ -37,6 +37,9 @@
 #             - color slots: lint flags a bad color at each of the 88
 #               color keys git 2.43 died on and at none of those it ignored
 #               (research/gitconfig/color/slots.sh)
+#             - typed values: lint's BadValue/MergeVerbosityAbort match
+#               git 2.43 on 6,407 probes of 149 typed keys
+#               (research/gitconfig/typed)
 #             - canonical writer: parse(write(x)) lists like x, write is a
 #               fixed point, and both dialects read it the same
 #             - section ops: the parser-based rename/remove equal git's own
@@ -83,7 +86,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh
 

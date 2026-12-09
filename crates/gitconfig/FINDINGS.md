@@ -430,3 +430,47 @@ corners (`research/gitconfig/color/LOG.txt`): it splits words on any
 Unicode white space (vertical tab, form feed, no-break space), which git
 does not, it rejects `-0` and `-01`, which git's `strtol` reads as 0 and
 -1, and it rejects a value with a NUL where git stops reading at the NUL.
+
+## 10. Typed values: one typo stops every command, and a documented value aborts `git merge`
+
+git reads most settings through `git_config_bool`, `git_config_int` and
+`git_config_ulong`, which die on a value they cannot parse. For the keys in
+`core.*` and a few others, that is every command:
+
+```sh
+printf '[core]\n\tfileMode = flase\n' >> .git/config
+git status        # fatal: bad boolean config value 'flase' for 'core.filemode'
+git log; git add  # the same; only `git --version` and `git help` still run
+```
+
+`research/gitconfig/typed` measures this. From git 2.52's sources it takes
+the 215 keys read with one of those parsers (with the words some of them
+accept first: `core.autocrlf = input`, `format.thread = deep`, ...), runs
+50 everyday commands on git 2.43 with each key set to `nonsense`, and
+finds 149 keys that at least one command reads; 33 of them stop
+`git rev-parse` and nearly everything else. It then probes each of the 149
+with 43 values (the boolean words in several cases, numbers with `k`/`m`/`g`
+units, octal and hex, out of range for `int` and for 64 bits, a trailing
+blank, no value, and words other keys accept). `lint`'s `BadValue` predicts
+every one of the 6,407 verdicts (`tests/typed.rs`): 3,652 rejections, and
+no finding on the values git takes. It does not cover range checks done
+after parsing (`core.compression = 10`, `core.abbrev = 3`), which die with
+messages of their own.
+
+The probes also found a crash. The documentation of `merge.verbosity`
+says "Level 5 and above outputs debugging information", but merge-ort.c
+reads the value without a range check and later asserts
+`opt->verbosity >= 0 && opt->verbosity <= 5`:
+
+```sh
+git -c merge.verbosity=6 merge main
+# git: merge-ort.c:4786: merge_start: Assertion `opt->verbosity >= 0 && opt->verbosity <= 5' failed.
+# exit 134, and .git/index.lock stays behind: the next `git add`,
+# `commit` or `merge` fails until it is removed by hand
+```
+
+`git merge`, `pull`, `rebase` (which also leaves `.git/rebase-merge`),
+`cherry-pick` and `revert` abort this way on 2.43 for any value outside 0
+to 5, from the config or from `GIT_MERGE_VERBOSITY`; v2.52.0 has the same
+`repo_config_get_int` and the same assert. `lint` reports it as
+`MergeVerbosityAbort`. Not reported upstream.

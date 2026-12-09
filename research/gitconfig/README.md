@@ -30,6 +30,12 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   kept as `.txt`). `slots.sh` → `slots.LOG.txt`: which of 88 `color.*`
   keys make the command that reads them die on a bad value (git 2.43);
   `crates/gitconfig/tests/colors.rs` holds `lint` to it. FINDINGS.md §9.
+- `typed/`: `run.sh`. The keys git's sources read with a parser that
+  dies on a bad value, which everyday commands reach on git 2.43
+  (`battery-git-2.43.tsv`), and 43 values probed per key; `gen.py` writes
+  `crates/gitconfig/src/lint/known.rs` and the test data
+  `tests/typed.rs` holds `lint` to. Found `merge.verbosity` > 5 aborting
+  `git merge`. FINDINGS.md §10.
 - The differential runner itself is `crates/gitconfig/examples/oracle.rs`
   (`cargo run --release -p gitconfig --example oracle -- check`, and
   `inc-check` for includes).

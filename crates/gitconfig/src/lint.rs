@@ -11,8 +11,9 @@
 //! reads differently from git gets at least one finding).
 //!
 //! It also reports values git itself chokes on: a plaintext password in a
-//! remote URL, an `http.<url>` section git never applies, and color values
-//! that make every git command reading them die (FINDINGS.md §9).
+//! remote URL, an `http.<url>` section git never applies, color values and
+//! typed values that make every git command reading them die, and a
+//! `merge.verbosity` that makes `git merge` abort (FINDINGS.md §9-10).
 
 use alloc::vec::Vec;
 
@@ -121,6 +122,17 @@ pub enum Hazard {
     /// comment, so git reads the value without the color
     /// (`meta = bold #ff8800` is just bold); quote it: `"bold #ff8800"`.
     CommentedHexColor,
+    /// A value git's own parser rejects for this key: not a boolean for
+    /// `core.bare`, not a number or out of range for `core.compression`,
+    /// and so on for the keys in research/gitconfig/typed. git does not
+    /// skip it: the command that reads the key dies
+    /// (`fatal: bad boolean config value 'maybe' for 'core.bare'`), and for
+    /// `core.*` that is every command.
+    BadValue,
+    /// `merge.verbosity` outside 0 to 5. git's documentation allows "5 and
+    /// above", but `git merge`, `pull`, `rebase`, `cherry-pick` and
+    /// `revert` abort on an assertion and leave `.git/index.lock` behind.
+    MergeVerbosityAbort,
 }
 
 /// One finding.
@@ -284,6 +296,13 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, Hazard::IgnoredUrlSection);
             }
         }
+        if typed_rejects(e.key(), e.value()) {
+            push(at, Hazard::BadValue);
+        } else if e.key() == b"merge.verbosity"
+            && crate::value::int(e.value()).is_ok_and(|n| !(0..=5).contains(&n))
+        {
+            push(at, Hazard::MergeVerbosityAbort);
+        }
         match color_slot(e.section(), e.subsection(), e.name()) {
             Slot::None => {}
             Slot::UnknownGrep => push(at, Hazard::UnknownGrepColor),
@@ -366,6 +385,55 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
         run = if c == b'\\' { run + 1 } else { 0 };
     }
     false
+}
+
+mod known;
+
+/// How git parses a key's value.
+#[derive(Clone, Copy, Debug)]
+enum Kind {
+    /// `git_config_bool`
+    Bool,
+    /// `git_config_bool_or_int`
+    BoolOrInt,
+    /// `git_config_int`
+    Int,
+    /// `git_config_ulong`
+    Ulong,
+    /// Read as an `int` by one command and an `unsigned long` by another.
+    IntAndUlong,
+}
+
+/// A key git reads with a parser that dies on a bad value.
+struct Known {
+    key: &'static [u8],
+    kind: Kind,
+    /// Words git accepts before it calls the parser, compared exactly.
+    words: &'static [&'static [u8]],
+    /// The same, compared ignoring ASCII case.
+    words_icase: &'static [&'static [u8]],
+}
+
+/// git's parser for `key` rejects `value` ([`Hazard::BadValue`]).
+fn typed_rejects(key: &[u8], value: Option<&[u8]>) -> bool {
+    use crate::value;
+    let Ok(i) = known::KNOWN.binary_search_by(|k| k.key.cmp(key)) else {
+        return false;
+    };
+    let k = &known::KNOWN[i];
+    if let Some(v) = value {
+        let v = parse::cstr(v);
+        if k.words.contains(&v) || k.words_icase.iter().any(|w| w.eq_ignore_ascii_case(v)) {
+            return false;
+        }
+    }
+    match k.kind {
+        Kind::Bool => value::boolean(value).is_err(),
+        Kind::BoolOrInt => value::bool_or_int(value).is_err(),
+        Kind::Int => value::int(value).is_err(),
+        Kind::Ulong => value::ulong(value).is_err(),
+        Kind::IntAndUlong => value::int(value).is_err() || value::ulong(value).is_err(),
+    }
 }
 
 /// [`Hazard::BadColor`] and [`Hazard::ShortHexColor`] for a value at a
@@ -558,6 +626,29 @@ fn has_password(url: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn known_keys_sorted() {
+        assert!(known::KNOWN.windows(2).all(|w| w[0].key < w[1].key));
+        let f = lint(
+            b"[core]\n\tbare = maybe\n\tabbrev = no\n\tabbrev = 3000000000\n\
+                       \tautocrlf = Input\n[merge]\n\tverbosity = 6\n\tverbosity = 5\n",
+        )
+        .unwrap();
+        let got: Vec<(usize, Hazard)> = f
+            .iter()
+            .filter(|f| matches!(f.hazard, Hazard::BadValue | Hazard::MergeVerbosityAbort))
+            .map(|f| (f.line, f.hazard))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (2, Hazard::BadValue),
+                (4, Hazard::BadValue),
+                (7, Hazard::MergeVerbosityAbort)
+            ]
+        );
+    }
 
     #[test]
     fn colors() {

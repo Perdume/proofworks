@@ -191,6 +191,12 @@ fn portable_writer() {
         Hazard::ControlWhitespace,
         Hazard::LoneCarriageReturn,
         Hazard::PlaintextPassword,
+        // What the values mean to git, not how they are read.
+        Hazard::BadValue,
+        Hazard::MergeVerbosityAbort,
+        Hazard::BadColor,
+        Hazard::ShortHexColor,
+        Hazard::UnknownGrepColor,
     ];
     let mut seen = HashSet::new();
     let mut stream = Vec::new();
