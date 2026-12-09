@@ -47,3 +47,53 @@ fn compare_is_a_total_order_on_samples() {
     }
     println!("compare: antisymmetric on {} samples", vs.len());
 }
+
+const SPEC_ALPHA: &[&str] = &[
+    "~=", "==", "!=", "<=", ">=", "<", ">", "===", ",", " ", ".*", "*", "!", "+", "1", "0", "2", "10", ".",
+    "a", "b", "rc", "post", "dev", "-", "_", "v", "local", "\u{a0}", "\u{17f}", ";", ")", "9999999999999999999999",
+];
+
+#[test]
+fn random_specifier_sets_never_panic() {
+    use verdiff::pep440::{compare as cmp440, parse as parse440, SpecifierSet};
+    let mut rng = Rng(0x5EC1F1E5);
+    let versions = ["1.0", "1.0a1", "1.0.post1", "1.0+l", "1.0.dev0", "2", "0", "1!1", "foo", ""];
+    let (mut valid, mut n) = (0, 0);
+    for _ in 0..200_000u64 {
+        let mut s = String::new();
+        for _ in 0..rng.n(10) {
+            s.push_str(SPEC_ALPHA[rng.n(SPEC_ALPHA.len())]);
+        }
+        n += 1;
+        let Ok(set) = SpecifierSet::parse(&s) else { continue };
+        valid += 1;
+        let _ = set.to_string();
+        let _ = set.is_unsatisfiable();
+        for p in [None, Some(true), Some(false)] {
+            let kept = set.filter(versions, p);
+            for v in versions {
+                let c = set.contains(v, p);
+                // filter keeps a subset of what contains admits one at a time
+                if kept.contains(&v) {
+                    assert!(c, "{s:?}: filter kept {v:?} but contains is false (prereleases={p:?})");
+                }
+            }
+        }
+    }
+    // PEP 440 ordering is a total order on a mixed sample.
+    let sample: Vec<_> = ["1", "1.0", "1.0.0", "1.0a1", "1.0.dev0", "1.0.post1.dev1", "1.0+a", "1.0+1", "1.0+a.1", "1!0", "0.9", "1.0rc1.post1"]
+        .iter()
+        .map(|s| parse440(s).unwrap())
+        .collect();
+    for a in &sample {
+        for b in &sample {
+            assert_eq!(cmp440(a, b), cmp440(b, a).reverse(), "antisymmetry");
+            for c in &sample {
+                if cmp440(a, b).is_le() && cmp440(b, c).is_le() {
+                    assert!(cmp440(a, c).is_le(), "transitivity");
+                }
+            }
+        }
+    }
+    println!("robustness: {n} random specifier sets ({valid} valid), no panic, filter within contains; pep440::compare total order on samples");
+}

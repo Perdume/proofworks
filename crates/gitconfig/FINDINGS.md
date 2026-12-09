@@ -1339,3 +1339,114 @@ tool, with the commands it breaks and git's own message:
 
 `tests/tools.rs` holds `lint::TOOLS` to both releases' `--tool-help`
 lists, the program each names when missing, and every stub that ran.
+
+## 28. `http.sslBackend = openssl` stops every fetch on Ubuntu, though the documentation says it is ignored
+
+Corporate setups put TLS settings in `~/.gitconfig`: a CA bundle
+(`http.sslCAInfo`), a client certificate and key (`http.sslCert`,
+`http.sslKey`), and on Windows `http.sslBackend = schannel` to use the
+system's certificate store. These files travel in dotfiles to machines
+without the bundle, and to other platforms.
+`research/gitconfig/ssl/probe.py` makes a CA, a server and a client
+certificate with the `openssl` command, serves 404 over TLS and over plain
+HTTP on 127.0.0.1, and runs `git ls-remote` under 44 configurations from
+a global config file. It ran on git 2.43 (Ubuntu's, linked to
+`libcurl-gnutls`) and on git 2.52.0 built against libcurl with OpenSSL.
+
+- **`http.sslBackend`: git dies where libcurl lacks the library.** git's
+  documentation says the option "is ignored if cURL lacks support for
+  choosing the SSL backend at runtime". Measured, git passes it to
+  `curl_global_sslset`, which a libcurl built with one TLS library answers
+  with "unknown backend" for every other name, and git dies: "fatal:
+  Unsupported SSL backend 'openssl'. Supported SSL backends: gnutls". This
+  happens before any connection, for plain `http://` too, in every fetch,
+  pull, push, clone and `ls-remote`. Ubuntu's git 2.43 takes only `gnutls`
+  (and `GnuTLS`: names compare in any case); the OpenSSL build takes only
+  `openssl`. `schannel` and `secure-transport` die on both, and so does an
+  empty value. With no `=`, git sets no backend. `http.<url>.sslBackend`
+  applies to that URL.
+- **A CA file that names nothing kills HTTPS.** A missing
+  `http.sslCAInfo`, a directory or an empty value: "Problem with the SSL
+  CA cert (path? access rights?)" (GnuTLS) or "error setting certificate
+  file: PATH" (OpenSSL). `http.sslVerify = false`, `GIT_SSL_NO_VERIFY`
+  and `GIT_SSL_CAINFO` (when it names a file that exists) each rescue it.
+  `http.<url>.sslCAInfo` and `http.<url>.sslVerify` apply to that URL
+  only, over `http.*`. A missing `http.sslCAPath` changes nothing: with no
+  CA file, git fails as with neither set; with one, it succeeds.
+- **A client certificate or key that names nothing kills HTTPS.**
+  GnuTLS: "error reading X.509 key or certificate file". OpenSSL: git
+  takes the failure for an encrypted certificate, asks for its password
+  and, with no terminal, stops: "refusing to work with credential missing
+  host field". `http.sslVerify = false` does not help; `GIT_SSL_CERT` and
+  `GIT_SSL_KEY` replace the files. A key without a certificate is never
+  read, so a missing one is harmless.
+- **`:(optional)`** behaves as for the other path keys (§14): git 2.52.0
+  skips a missing file; 2.43 takes the prefix for part of the path and
+  dies.
+
+`lint` reports every `http.sslBackend` as a portability note
+(`SslBackend`). It reports as `BadValue` an empty one, a name no libcurl
+has ever known (`opensll`; `lint::SSL_BACKENDS` lists the 14 names curl
+has taken), and an empty `http.sslCAInfo` or `http.sslCert`.
+`lint::path_key` now holds `http.sslCAInfo`, `http.sslCert` and
+`http.sslKey`, also as `http.<url>.*`. `doctor` reports such a file that
+names nothing (`MissingPath`). It skips what git skips: the CA file when
+`http.sslVerify` is off for that URL or a `GIT_SSL_*` variable is set,
+the key when no certificate applies. It also reports `UnsupportedBackend`
+when this machine's `git-remote-https` links `libcurl-gnutls` and the
+backend is not `gnutls`, and `schannel` off Windows.
+
+`tests/ssl.rs` holds both releases' records to this: each file git died
+on, in the TLS library's words quoted by `path_key`, each rescue, the
+backends each release took, and lint's finding for every backend row.
+
+## 29. `http.proxySSLCAInfo = ~/proxy-ca.pem` never works: the proxy's files are not pathnames
+
+git's documentation calls `http.proxySSLCAInfo`, `http.proxySSLCert` and
+`http.proxySSLKey` pathnames, and says a pathname value gets `~/`,
+`~user/` and `%(prefix)/` expanded and honors `:(optional)`. git's
+`http.c` reads these three with `git_config_string`, not
+`git_config_pathname`, and libcurl gets the value as written. The server's
+files (`http.sslCAInfo`, `sslCert`, `sslKey`), `http.pinnedPubkey` and
+`http.cookieFile` are real pathnames.
+
+`research/gitconfig/ssl/probe.py` puts two HTTPS proxies (CONNECT only)
+in front of the server; the second asks for a client certificate. It ran
+on git 2.43 (GnuTLS) and 2.52.0 (OpenSSL), 72 configurations in all.
+
+- **`~/` is not expanded at the proxy's files.** With `ca.pem` in `$HOME`,
+  `proxySSLCAInfo = ~/ca.pem` dies like a missing file: "Problem with the
+  SSL CA cert (path? access rights?)" (GnuTLS) or "error setting
+  certificate file: ~/ca.pem" (OpenSSL, naming the literal `~`). The
+  same value at `http.sslCAInfo` works. `proxySSLCert = ~/client.pem` and
+  `proxySSLKey = ~/client.key` fail the same way. `:(optional)` is taken
+  for part of the path on 2.52.0 too. Absolute paths work, and so do
+  `GIT_PROXY_SSL_CAINFO`, `GIT_PROXY_SSL_CERT` and `GIT_PROXY_SSL_KEY`.
+- **The proxy's files are read whether or not the proxy asks.** A missing
+  `proxySSLCert` dies even when the proxy requests no certificate. A key
+  without a certificate is never read. `http.sslVerify = false` does not
+  save a missing proxy CA file.
+- **`http.pinnedPubkey`:** a file (`~/` expanded) or `sha256//` hashes.
+  A file that does not exist fails exactly like the wrong key: "unable to
+  access '...' with http.pinnedPubkey configuration: SSL: public key does
+  not match pinned public key". This happens on every HTTPS operation,
+  with `http.sslVerify = false` too. git 2.52.0 skips a missing
+  `:(optional)` file.
+- **`http.cookieFile`** (Gerrit's `~/.gitcookies`): a file that does not
+  exist, or a directory, is ignored without a word, with or without
+  `http.saveCookies`. The requests go out with no cookie, and the server
+  then refuses the push or fetch as unauthenticated.
+
+`lint` reports `~`, `%(prefix)/` and `:(optional)` at the proxy's three
+keys as `LiteralPath` (Breaks). `lint::PathKey` has a `literal` flag for
+them, and `OptionalPath` is not reported there. `lint::path_key` now also
+holds `http.pinnedPubkey` (dies) and `http.cookieFile` (ignored), also as
+`http.<url>.*`.
+
+`doctor` reports such files that name nothing (`MissingPath`,
+`IgnoredPath`). It reports the proxy's files only when an HTTPS proxy is
+configured (`http.proxy`, `remote.<name>.proxy` or the environment), and
+skips them where a `GIT_PROXY_SSL_*` variable takes precedence. It skips
+`sha256//` pins and `cookieFile = -`.
+
+`tests/ssl.rs` holds both releases' records to this.

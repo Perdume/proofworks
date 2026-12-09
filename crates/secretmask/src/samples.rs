@@ -98,7 +98,7 @@ fn pem(r: &mut Rng, cut: bool) -> String {
 /// One look-alike value of `kind` number `n`, or `None` for an unknown kind.
 ///
 /// Kinds: `github` (checksum right), `github-bad` (last character changed),
-/// `github-pat`, `npm`, `pypi`, `slack`, `stripe`, `openai`, `anthropic`,
+/// `github-app` (`ghs_<app id>_<JWT>`), `github-pat`, `npm`, `pypi`, `slack`, `stripe`, `openai`, `anthropic`,
 /// `google`, `aws-id`, `aws-secret`, `jwt`, `pem`, `pem-cut` (body cut short),
 /// `pem-json` (newlines written `\n`, as in a JSON string), `password`.
 pub fn sample(kind: &str, n: u64) -> Option<String> {
@@ -116,6 +116,20 @@ pub fn sample(kind: &str, n: u64) -> Option<String> {
             let i = ALNUM.iter().position(|&c| c == t[last]).unwrap_or(0);
             t[last] = ALNUM[(i + 1) % ALNUM.len()];
             String::from_utf8(t).ok()?
+        }
+        "github-app" => {
+            let h = b64(br#"{"alg":"RS256","typ":"JWT"}"#, URLSAFE_B64, false);
+            let p = format!(
+                r#"{{"iss":"{}","iat":{}}}"#,
+                100_000 + n,
+                1_760_000_000 + r.next() % 50_000_000
+            );
+            let sig = b64(&r.bytes(256), URLSAFE_B64, false);
+            format!(
+                "ghs_{}_{h}.{}.{sig}",
+                100_000 + n,
+                b64(p.as_bytes(), URLSAFE_B64, false)
+            )
         }
         "github-pat" => format!("github_pat_{}_{}", r.pick(ALNUM, 22), r.pick(ALNUM, 59)),
         "npm" => checksummed("npm_", &mut r),
@@ -220,9 +234,10 @@ mod tests {
 
     #[test]
     fn every_sample_is_found_with_its_expected_verdict() {
-        let cases: [(&str, Kind, Verdict); 16] = [
+        let cases: [(&str, Kind, Verdict); 17] = [
             ("github", Kind::GitHub, Verdict::Valid),
             ("github-bad", Kind::GitHub, Verdict::Invalid),
+            ("github-app", Kind::GitHub, Verdict::Unverifiable),
             ("github-pat", Kind::GitHubFine, Verdict::Unverifiable),
             ("npm", Kind::Npm, Verdict::Valid),
             ("pypi", Kind::PyPI, Verdict::Unverifiable),

@@ -1,0 +1,19 @@
+# Runs the pinned zmij 1.0.23 source (the probe crate that mkprobe.py
+# generates into ../probe) against floatproof's model, specification and
+# certificates. Not part of the workspace; `make verify` in crates/floatproof
+# runs it through ../run.sh.
+[package]
+name = "zmij-link"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+floatproof = { path = "../../../../crates/floatproof" }
+zmij-probe = { path = "../probe" }
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[workspace]

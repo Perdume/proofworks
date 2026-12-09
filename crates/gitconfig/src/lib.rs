@@ -58,6 +58,7 @@ extern crate std;
 pub mod color;
 pub mod credential;
 pub mod edit;
+pub mod fix;
 pub mod include;
 mod key;
 pub mod lint;
