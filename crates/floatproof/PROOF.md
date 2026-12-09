@@ -729,3 +729,13 @@ arguments of every class). Not covered: the ARM VFP assembly variants
 fallbacks, code generation for other targets, and LLVM's own saturation
 selects around the libcall for `as` (tested by the harness, not proved).
 `conv.rs` has no `f16` conversions, so none are covered.
+
+## 12. Swift's SwiftDtoa v2
+
+The binary64 and float80 certificates for Swift's float printer
+(`SwiftDtoa.cpp` of swift-6.2.4 and its Swift port in 6.4.3) use the cut and
+window machinery of section 4 with a different decision lemma: the code's
+output is fixed by which multiples of `10^(k+1)` and `10^k` lie in its scaled
+interval, so the cuts are the 20 points where an interval end crosses a
+multiple of `1/10`, and the claim is round trip + shortest (not closeness).
+See [SWIFTDTOA.md](SWIFTDTOA.md).

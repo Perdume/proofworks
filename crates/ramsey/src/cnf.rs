@@ -353,6 +353,34 @@ pub fn add_symmetry_breaking_v2(sym: &mut SymCnf, ct: CycleType) {
     }
 }
 
+/// [`add_symmetry_breaking_v2`] plus a finer order on cycles `1..k`: cycle 0 is
+/// already one with the smallest `W_i`, and the cycles after it may be sorted by
+/// `V_j = W_j ++ X_j` (internal vector, then the rotation-normalised edges to
+/// cycle 0). Reaching all normal forms in turn: pick cycle 0 among the cycles
+/// with the smallest `W`; rotate every other cycle to make its `X_j` lex-max
+/// (no `W` changes); sort cycles `1..k` by `V_j` (each `X_j` moves with its
+/// cycle and stays lex-max, and `W_1 >= W_0` because `W_0` is smallest); sort
+/// the fixed points (no `W` or `X` changes). `V_{j+1} >= V_j` implies the
+/// `W` order of v2 for `j >= 1`, so v2's clauses stay valid. Clause order: the
+/// clauses of [`add_symmetry_breaking_v2`], then `V_{j+1} >=_lex V_j` for
+/// `j = 1..k-2` ascending.
+pub fn add_symmetry_breaking_v3(sym: &mut SymCnf, ct: CycleType) {
+    add_symmetry_breaking_v2(sym, ct);
+    let CycleType { p, k, .. } = ct;
+    if p >= 2 {
+        let half = p / 2;
+        let v = |sym: &SymCnf, j: usize| -> Vec<i32> {
+            let mut out: Vec<i32> = (1..=half).map(|d| sym.edge_var[j * p][j * p + d] as i32).collect();
+            out.extend((0..p).map(|d| sym.edge_var[0][j * p + d] as i32));
+            out
+        };
+        for j in 1..k.saturating_sub(1) {
+            let (va, vb) = (v(sym, j), v(sym, j + 1));
+            lex_geq(&mut sym.cnf, &vb, &va);
+        }
+    }
+}
+
 pub fn is_prime(p: usize) -> bool {
     p >= 2 && (2..p).take_while(|d| d * d <= p).all(|d| p % d != 0)
 }
@@ -555,61 +583,74 @@ mod tests {
         // symmetry breaking: every class must still have a model.
         use crate::iso::canonical_g6;
         let mut nonempty = 0;
-        for (n, p, k) in [
-            (8usize, 3usize, 2usize),
-            (8, 2, 3),
-            (8, 2, 4),
-            (7, 3, 2),
-            (8, 3, 1),
-            (7, 2, 3),
-            (6, 2, 2),
-            (6, 3, 2),
-            (7, 7, 1),
-            (8, 5, 1),
+        for (n, p, k, s, t) in [
+            (8usize, 3usize, 2usize, 3usize, 4usize),
+            (8, 2, 3, 3, 4),
+            (8, 2, 4, 3, 4),
+            (7, 3, 2, 3, 4),
+            (8, 3, 1, 3, 4),
+            (7, 2, 3, 3, 4),
+            (6, 2, 2, 3, 4),
+            (6, 2, 3, 3, 4),
+            (6, 3, 2, 3, 4),
+            (7, 7, 1, 3, 4),
+            (8, 5, 1, 3, 4),
+            // k >= 3, where the v3 cycle order applies.
+            (9, 3, 3, 3, 5),
+            (10, 3, 3, 3, 5),
+            (8, 2, 3, 3, 5),
+            (7, 2, 3, 3, 5),
+            (9, 2, 4, 3, 5),
         ] {
             let ct = CycleType { n, p, k };
-            if orbit_numbering(ct).1 > 16 {
+            if orbit_numbering(ct).1 > 20 {
                 continue;
             }
-            let plain = ramsey_symmetric(ct, 3, 4);
-            let mut sb = plain.clone();
-            add_symmetry_breaking(&mut sb, ct);
-            let mut sb2 = plain.clone();
-            add_symmetry_breaking_v2(&mut sb2, ct);
+            let plain = ramsey_symmetric(ct, s, t);
+            let mut variants = Vec::new();
+            for level in 1..=3 {
+                let mut f = plain.clone();
+                match level {
+                    1 => add_symmetry_breaking(&mut f, ct),
+                    2 => add_symmetry_breaking_v2(&mut f, ct),
+                    _ => add_symmetry_breaking_v3(&mut f, ct),
+                }
+                variants.push(f);
+            }
             let nv = plain.orbit_vars as usize;
             let mut all = std::collections::BTreeSet::new();
-            let mut kept = std::collections::BTreeSet::new();
-            let mut kept2 = std::collections::BTreeSet::new();
+            let mut kept = vec![std::collections::BTreeSet::new(); variants.len()];
             for m in 0u64..(1 << nv) {
                 let model: Vec<bool> = (0..=nv).map(|v| v > 0 && (m >> (v - 1)) & 1 == 1).collect();
                 if !plain.cnf.satisfied_by(&model) {
                     continue;
                 }
                 let c = canonical_g6(&decode(&plain, &model));
-                all.insert(c.clone());
+                if !all.insert(c.clone()) && kept.iter().all(|kk| kk.contains(&c)) {
+                    continue;
+                }
                 // Is this assignment allowed by the SB formula (some aux extension)?
-                let mut f = sb.cnf.clone();
-                for v in 1..=nv as i32 {
-                    f.clauses.push(vec![if model[v as usize] { v } else { -v }]);
-                }
-                if brute_sat(&f) {
-                    kept.insert(c.clone());
-                }
-                let mut f2 = sb2.cnf.clone();
-                for v in 1..=nv as i32 {
-                    f2.clauses.push(vec![if model[v as usize] { v } else { -v }]);
-                }
-                if brute_sat(&f2) {
-                    kept2.insert(c);
+                for (f, kk) in variants.iter().zip(kept.iter_mut()) {
+                    if kk.contains(&c) {
+                        continue;
+                    }
+                    let mut g = f.cnf.clone();
+                    for v in 1..=nv as i32 {
+                        g.clauses.push(vec![if model[v as usize] { v } else { -v }]);
+                    }
+                    if brute_sat(&g) {
+                        kk.insert(c.clone());
+                    }
                 }
             }
             if !all.is_empty() {
                 nonempty += 1;
             }
-            assert_eq!(all, kept, "n={n} p={p} k={k}");
-            assert_eq!(all, kept2, "v2: n={n} p={p} k={k}");
+            for (level, kk) in kept.iter().enumerate() {
+                assert_eq!(&all, kk, "v{}: n={n} p={p} k={k} ({s},{t})", level + 1);
+            }
         }
-        assert!(nonempty >= 4, "only {nonempty} cycle types have (3,4)-graphs");
+        assert!(nonempty >= 8, "only {nonempty} cycle types have Ramsey graphs");
     }
 
     #[test]

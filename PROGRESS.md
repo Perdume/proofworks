@@ -185,6 +185,7 @@
 | 2b | 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 예정 |
 | 3 | `mcp`: 같은 검사를 MCP 서버로 제공. 도구 5개(`check_value`·`scan_files`·`scan_text`·`canonical_form`·`explain_rule`), 전부 읽기 전용. 프로토콜 층은 `mcpserve`(2026-07-28 무상태 프로토콜과 2024-11-05~2025-11-25 `initialize` 핸드셰이크). `proofkit mcp call TOOL JSON`으로 클라이언트 없이 한 번 호출 | 완료 |
 | 4 | 브라우저 플레이그라운드(같은 라이브러리의 wasm 빌드) | 예정 |
+| 5 | 흩어진 개발자 도구를 한 바이너리로: `proofkit mcp`가 devfacts의 MCP 도구까지 같은 서버에서 제공(플러그인은 MCP 서버 하나만 등록, `mcp call --summary`), 워크스페이스의 개발자 도구 65개(globdiff·cronspec·lockdiff·shlex 등)는 `proofkit <도구>` 하위명령. 각 도구의 `src/bin` 소스를 그대로 포함해 옵션·출력·종료 코드가 원래 바이너리와 같고, 원래 바이너리는 호환용으로 남는다 | 완료 (#317, #384) |
 
 게이트(`make verify.proofkit`, 빌드된 상태에서 약 6초): 생성 입력 64,038건에서 판정이 엔진 판정과 일치(15종 중 12종), 적대적 입력 79,289건에서 패닉 없음·출력 안전·JSON 유효, 정규형 4,793건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 24개 바이트 단위 재현, ip의 URL 파서 행은 Node.js 22 기록 4,000건(`crates/proofkit/tests/data/whatwg-host.tsv`, 생성기 `research/proofkit/whatwg-host.mjs`)과 대조. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다(엔진 32개). 1단계 수치는 40,643건·55,894건·3,684건·예시 18개였다.
 
@@ -202,6 +203,12 @@
 - 실제 바이너리를 클라이언트처럼 띄운 대화 테스트 6개(`tests/mcp.rs`): 2025 핸드셰이크와 2026 무상태 요청 모두 응답, 표준 출력에는 JSON-RPC 메시지만, 루트 밖으로 나가는 경로(절대 경로, `..`, 심볼릭 링크)는 전부 거부, 루트는 `--root` → 클라이언트가 알려 준 프로젝트 디렉터리(`CLAUDE_PROJECT_DIR`) → 시작 디렉터리 순, 디스크 파일의 값은 결과에 나오지 않고 호출자가 요청할 수도 없음, 한 번의 호출은 파일 10,000개 또는 64 MiB까지만 읽고 넘으면 `complete: false`.
 - 도구 호출 41,439건(생성 입력과 적대적 인자, 그중 9,768건은 이유를 붙여 거부): 전부 도구의 출력 스키마 안의 결과로 응답하고, `check_value`의 판정·`scan_text`의 지적·`canonical_form`의 결과가 명령줄과 같다.
 - README 콘솔 예시 26개.
+
+5단계(한 바이너리)가 게이트에 더한 것:
+
+- `tests/tools.rs`: 65개 도구 각각의 `--help`·`--version`(`proofkit <도구> 0.1.0`)·알 수 없는 옵션(종료 코드 2, `Try 'proofkit <도구> --help'.`)과 실제 호출 몇 가지(셸 단어 분리, CRC-32, 숫자 판정, glob 방언 차이, npm 범위).
+- `make cli`: `proofkit <도구> --help`의 내용이 `<도구> --help`와 같고(이름만 다름), 알 수 없는 옵션에 대한 응답도 같은지 65개 전부 대조.
+- `tests/mcp.rs`: devfacts 도구가 `--root`와 클라이언트가 알려 준 프로젝트 디렉터리를 proofkit 도구와 똑같이 따르는지.
 
 MCP 서버가 만질 수 있는 범위는 일부러 좁다. 파일을 읽는 도구는 `scan_files` 하나이고 루트 아래만 읽는다. 쓰기·프로그램 실행·네트워크 접속은 없다. `.env`·CSV·JSON 파일의 값은 `scan_files` 결과에 절대 나오지 않는다(명령줄의 `--show-values`에 해당하는 인자가 없다).
 

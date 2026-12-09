@@ -1,7 +1,9 @@
 # medianet gates. Run from this directory (the root Makefile does `make -C crates/medianet`).
 #
 #   make verify       quick gate (<= 60 s warm on 4 vCPU): safety audit, no_std and wasm32
-#                     builds, exhaustive 0-1 proof of every kernel, differential filter tests
+#                     builds, exhaustive 0-1 proof of every kernel, differential filter tests,
+#                     and the Lean copy of the kernels (lean/Medianet/Kernels.lean) in sync
+#                     with kernels/*.mm (the Lean proofs themselves: `make lean` at the root)
 #   make verify-full  verify + throughput gate + DRAT lower-bound certificates (needs the
 #                     SAT tool chain from research/medianet/tools/build_solvers.sh): MAJ3/MAJ5
 #                     re-proved, every other record (THR table, MAJ_7 >= 19, cube runs) rebuilt
@@ -12,9 +14,9 @@ RESEARCH := ../../research/medianet
 KISSAT ?= /tmp/kissat/build/kissat
 DRATTRIM ?= /tmp/drat-trim/drat-trim
 
-.PHONY: verify verify-full unsafe-audit nostd wasm kernels tests perf certs certs-maj7
+.PHONY: verify verify-full unsafe-audit nostd wasm kernels tests perf certs certs-maj7 lean-sync suffix-cert
 
-verify: unsafe-audit nostd wasm kernels tests
+verify: unsafe-audit nostd wasm kernels tests lean-sync
 
 # `unsafe` is denied crate-wide; only the CPU-dispatch module may opt out.
 unsafe-audit:
@@ -35,6 +37,11 @@ kernels:
 
 tests:
 	$(CARGO) test -q --release -p medianet
+
+# The Lean proofs (lean/Medianet) are about a generated copy of kernels/*.mm; editing a
+# kernel without regenerating it must fail here, not only in the Lean job.
+lean-sync:
+	@python3 ../../lean/Medianet/gen_kernels.py --check
 
 verify-full: verify perf certs
 
@@ -93,3 +100,12 @@ certs-maj7:
 	    ../thr_exact.sh 6 3 $(OUT)/n6 && \
 	  RESTRICT=table7_s15.txt RDEPTH=2 STRUCTURAL=1 KISSAT_OPTS=--unsat CUBES=18 \
 	    CUBE_OPTS="--split 120 --lrat" HMAX=18 ../thr_exact.sh 7 4 $(OUT)/n7
+
+# OP-08: the last 10 ops of kernels/median25.mm (OpenCV's 5x5 network) are optimal for the 7
+# values they read: exact synthesis with g = 1..9 gates refuted by kissat --unsat, each DRAT
+# proof checked by drat-trim (~12 min on 4 vCPU, g = 9 is 5 min solve + 7 min check; research/medianet/RESULTS.md 3.2).
+suffix-cert:
+	@test -x $(KISSAT) -a -x $(DRATTRIM) || { echo "build solvers: $(RESEARCH)/tools/build_solvers.sh"; exit 1; }
+	@tmp=$$(mktemp -d); g++ -O3 -march=native -shared -fPIC -pthread -o $$tmp/libcarebits.so $(RESEARCH)/search/carebits.cpp && \
+	  CAREBITS=$$tmp/libcarebits.so KISSAT=$(KISSAT) DRATTRIM=$(DRATTRIM) $(RESEARCH)/search/suffix_cert.sh kernels/median25.mm 10 $$tmp; \
+	  rc=$$?; rm -rf $$tmp; exit $$rc

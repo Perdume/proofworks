@@ -28,6 +28,10 @@ usage:
   covarr extend <in.ca|table> [--add N] [opts]   add N columns to a covering array (default 1):
                                              tabu over each new column, extra rows for what is left,
                                              then row deletion (--keep: never touch the old rows)
+  covarr shrink <model.txt> <tests.tsv> [--subset] [opts]   fewer test cases, same t-way coverage:
+                                             row deletion with repair (cells may change), or with
+                                             --subset only drop rows (kept lines are printed as given)
+  covarr shrink <in.ca> [--subset] [opts]    the same for a covering array certificate
   covarr coset <t> <k> <v> <d> <m> [opts]    CA(m*v^d;t,k,v) as m cosets of a d-dim. linear code
                                              (v prime): tabu over the leaders of balanced codes, then
                                              annealing over code and leaders (--threads P races seeds)
@@ -52,6 +56,7 @@ options:
   --level W          extend: symbols of each new column (default: the array's largest)
   --steps S          extend: tabu moves per new column (default 20000)
   --keep             extend: keep every input row as it is and only append rows (no deletion)
+  --subset           shrink: keep a subset of the given rows unchanged (no new or edited rows)
   --threads P        worker threads (default 1; deterministic for a fixed P and --moves)
   --seeds FILE       PICT seeding file (tab-separated; rows that must appear)
   --format F         gen output: tsv (default), csv, json, ca
@@ -76,6 +81,7 @@ struct Opts {
     level: Option<u16>,
     steps: u64,
     keep: bool,
+    subset: bool,
     time: Option<f64>,
     threads: usize,
     seeds: Option<String>,
@@ -102,6 +108,7 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
         level: None,
         steps: 20_000,
         keep: false,
+        subset: false,
         time: None,
         threads: 1,
         seeds: None,
@@ -158,6 +165,7 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
                 i += 1;
             }
             "--keep" => o.keep = true,
+            "--subset" => o.subset = true,
             "--time" => {
                 o.time = Some(need(i)?.parse().map_err(|_| "bad time")?);
                 i += 1;
@@ -267,29 +275,33 @@ fn cmd_gen(o: &Opts, model_path: &str) -> Result<(), String> {
         p.seeds = m.parse_rows(&read(sf)?).map_err(|e| format!("{sf}: {e}"))?;
     }
     let out = run_problem(&p, o)?;
-    let text = match o.format.as_str() {
-        "tsv" => m.format_tsv(&out.array),
-        "csv" => m.format_tsv(&out.array).replace('\t', ","),
+    emit(o, &render(o, &m, &out.array, &format!("gen {model_path}"))?)
+}
+
+/// A test table in the chosen output format.
+fn render(o: &Opts, m: &Model, a: &Array, what: &str) -> Result<String, String> {
+    Ok(match o.format.as_str() {
+        "tsv" => m.format_tsv(a),
+        "csv" => m.format_tsv(a).replace('\t', ","),
         "json" => {
             let mut s = String::from("[\n");
-            for r in 0..out.array.rows() {
+            for r in 0..a.rows() {
                 s.push_str("  {");
-                for (c, &x) in out.array.row(r).iter().enumerate() {
+                for (c, &x) in a.row(r).iter().enumerate() {
                     if c > 0 {
                         s.push_str(", ");
                     }
                     let v = &m.params[c].values[x as usize];
                     s.push_str(&format!("{}: {}", json_str(&m.params[c].name), json_str(&format!("{}{}", if v.negative { "~" } else { "" }, v.names[0]))));
                 }
-                s.push_str(if r + 1 < out.array.rows() { "},\n" } else { "}\n" });
+                s.push_str(if r + 1 < a.rows() { "},\n" } else { "}\n" });
             }
             s.push_str("]\n");
             s
         }
-        "ca" => out.array.to_certificate(o.t, &[format!("covarr {} gen {}", env!("CARGO_PKG_VERSION"), model_path)]),
+        "ca" => a.to_certificate(o.t, &[format!("covarr {} {what}", env!("CARGO_PKG_VERSION"))]),
         f => return Err(format!("unknown format {f}")),
-    };
-    emit(o, &text)
+    })
 }
 
 fn json_str(s: &str) -> String {
@@ -579,6 +591,115 @@ fn cmd_verify(o: &Opts) -> Result<bool, String> {
     Ok(all_ok)
 }
 
+/// Row deletion with annealing repair, started from a complete table.
+fn reduce_from(o: &Opts, p: &Problem, a: Array) -> Result<Array, String> {
+    let prep = p.prepare().map_err(|e| e.to_string())?;
+    let moves = o.moves.unwrap_or(4_000_000);
+    let opt = Options { seed: o.seed, max_moves: moves, patience: (moves / 4).max(1), ..Default::default() };
+    let mut rng = covarr::rng::Rng::new(o.seed);
+    let mut stop = Race(o.time.map(|s| Instant::now() + Duration::from_secs_f64(s)), &std::sync::atomic::AtomicBool::new(false));
+    Ok(covarr::engine::reduce(&prep, p, a, &opt, &mut rng, &mut stop).0)
+}
+
+fn cmd_shrink(o: &Opts) -> Result<bool, String> {
+    match o.pos.as_slice() {
+        [ca] => shrink_certificate(o, ca),
+        [model, tests] => shrink_table(o, model, tests),
+        _ => Err("usage: covarr shrink <model.txt> <tests.tsv> [--subset]  or  covarr shrink <in.ca> [--subset]".into()),
+    }
+}
+
+fn shrink_certificate(o: &Opts, path: &str) -> Result<bool, String> {
+    let (a, t) = Array::parse_certificate(&read(path)?).map_err(|e| format!("{path}: {}", e.0))?;
+    if !verify_uniform(&a, t).ok() {
+        return Err(format!("{path} is not a covering array of strength {t}"));
+    }
+    let n0 = a.rows();
+    let b = if o.subset {
+        let sp = covarr::space::Space::uniform(a.levels(), t).map_err(|_| "too many t-way tuples")?;
+        let keep = covarr::shrink::subset(&a, &sp, |_| true);
+        let rows: Vec<Vec<Sym>> = keep.iter().map(|&r| a.row(r).to_vec()).collect();
+        Array::from_rows(a.levels().to_vec(), &rows)
+    } else {
+        reduce_from(o, &Problem { levels: a.levels().to_vec(), strength: t, ..Default::default() }, a)?
+    };
+    if !verify_uniform(&b, t).ok() {
+        return Err("internal error: the result does not verify".into());
+    }
+    if !o.quiet {
+        eprintln!("covarr: {n0} rows -> {} rows, still a covering array of strength {t}", b.rows());
+    }
+    let how = if o.subset { "subset".to_string() } else { format!("seed={} moves={}", o.seed, o.moves.unwrap_or(4_000_000)) };
+    emit(o, &b.to_certificate(t, &[format!("covarr {} shrink {path}: {n0} -> {} rows; {how}", env!("CARGO_PKG_VERSION"), b.rows())]))?;
+    Ok(true)
+}
+
+fn shrink_table(o: &Opts, model_path: &str, tests_path: &str) -> Result<bool, String> {
+    let m = Model::parse(&read(model_path)?, o.separator, o.case_sensitive).map_err(|e| format!("{model_path}: {e}"))?;
+    let text = read(tests_path)?;
+    // Columns that are not parameters (expected results, ids, notes) are
+    // ignored for coverage and kept as they are by --subset.
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    let Some(header) = lines.first() else {
+        return Err(format!("{tests_path}: empty table"));
+    };
+    let known: Vec<bool> = header.split('\t').map(|h| m.param_index(h.trim()).is_some()).collect();
+    let pick = |l: &str| l.split('\t').zip(known.iter().chain(core::iter::repeat(&false))).filter(|&(_, &k)| k).map(|(c, _)| c).collect::<Vec<_>>().join("\t");
+    let filtered: String = lines.iter().map(|l| pick(l) + "\n").collect();
+    let rows = m.parse_rows(&filtered).map_err(|e| format!("{tests_path}: {e}"))?;
+    let p = m.problem(o.t);
+    let prep = p.prepare().map_err(|e| e.to_string())?;
+    for (i, r) in rows.iter().enumerate() {
+        if let Some(c) = r.iter().position(|&x| x == covarr::constraint::UNSET) {
+            return Err(format!("{tests_path}: test {} leaves `{}` empty; shrink needs complete rows", i + 1, m.params[c].name));
+        }
+        if !prep.cons.is_empty() && !prep.cons.valid(r) {
+            return Err(format!("{tests_path}: test {} violates the model's constraints", i + 1));
+        }
+    }
+    let a = Array::from_rows(m.levels(), &rows);
+    let required = |g: u32| prep.excluded.is_empty() || !prep.excluded[g as usize];
+    let rep = verify_space(&a, &prep.space, required);
+    let n0 = a.rows();
+    if o.subset {
+        let keep = covarr::shrink::subset(&a, &prep.space, required);
+        if !o.quiet {
+            eprintln!(
+                "covarr: {n0} tests -> {} tests, the same {}-way coverage ({} of {} required tuples{})",
+                keep.len(),
+                o.t,
+                rep.required - rep.missing,
+                rep.required,
+                if rep.missing > 0 { "; the table misses the rest, `covarr check` shows one" } else { "" }
+            );
+        }
+        let mut out = String::from(*header);
+        out.push('\n');
+        for &r in &keep {
+            out.push_str(lines[r + 1]);
+            out.push('\n');
+        }
+        emit(o, &out)?;
+        return Ok(true);
+    }
+    if rep.missing > 0 {
+        return Err(format!(
+            "{tests_path} misses {} of {} required {}-way tuples: complete it first (covarr gen {model_path} --seeds {tests_path}), or use --subset to keep what it covers",
+            rep.missing, rep.required, o.t
+        ));
+    }
+    let b = reduce_from(o, &p, a)?;
+    let check = verify_space(&b, &prep.space, required);
+    if check.missing > 0 || (!prep.cons.is_empty() && (0..b.rows()).any(|r| !prep.cons.valid(b.row(r)))) {
+        return Err("internal error: the result does not verify".into());
+    }
+    if !o.quiet {
+        eprintln!("covarr: {n0} tests -> {} tests, the same {}-way coverage ({} required tuples)", b.rows(), o.t, rep.required);
+    }
+    emit(o, &render(o, &m, &b, &format!("shrink {model_path} {tests_path}"))?)?;
+    Ok(true)
+}
+
 fn cmd_check(o: &Opts) -> Result<bool, String> {
     if o.pos.len() != 2 {
         return Err("usage: covarr check <model.txt> <tests.tsv>".into());
@@ -618,15 +739,15 @@ fn cmd_check(o: &Opts) -> Result<bool, String> {
     Ok(invalid == 0 && incomplete == 0 && rep.missing == 0)
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
         cli::stdin_or_usage(USAGE);
         cli::usage_error("missing command");
     }
     let (cmd, rest) = match args[0].as_str() {
-        "gen" | "ca" | "construct" | "cphf" | "extend" | "coset" | "verify" | "check" => (args[0].clone(), &args[1..]),
+        "gen" | "ca" | "construct" | "cphf" | "extend" | "shrink" | "coset" | "verify" | "check" => (args[0].clone(), &args[1..]),
         _ => ("pict".to_string(), &args[..]),
     };
     let o = match parse_args(rest) {
@@ -642,6 +763,7 @@ fn main() -> ExitCode {
         "construct" => cmd_construct(&o).map(|_| true),
         "cphf" => cmd_cphf(&o),
         "extend" => cmd_extend(&o),
+        "shrink" => cmd_shrink(&o),
         "coset" => cmd_coset(&o),
         "verify" => cmd_verify(&o),
         "check" => cmd_check(&o),

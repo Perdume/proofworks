@@ -10,6 +10,7 @@ R(5,5) 연구 기록과 결과표는 [research/ramsey](../../research/ramsey/REA
 - **정규 표지** `ramsey::iso`: 불변량 색칠 → 등분 세분(1-WL) → 개체화 분기, 잎 중 사전순 최소 인접행렬. 자기동형군이 작은 그래프(여기서 다루는 램지 그래프는 |Aut| ≤ 2)를 위한 구현.
 - **CNF** `ramsey::cnf`: DIMACS 입출력, 소수 차수 자기동형 σ(길이 p 순환 k개 + 고정점 f개)를 가정한 `(s,t,n)` 램지 공식(정점쌍 궤도마다 변수 하나), Sinz 순차 카운터 차수 제약, 사전순 대칭 깨기.
 - **DRAT 검사기** `ramsey::drat`: 텍스트·이진 DRAT를 스트림으로 읽어 RUP/RAT를 전진 검사하고 삭제를 반영한다. 빈 절을 유도해야만 통과.
+- **큐브 인증서** `ramsey::cube`: `c cube L1 .. Lm 0` 줄로 나뉜 DRAT 스트림. 큐브마다 "공식 + 큐브 단위 절"의 반박을 따로 (병렬로) 검사하고, 큐브들이 완전한 이진 결정 트리의 잎인지 확인한다.
 
 `unsafe` 없음(`#![forbid(unsafe_code)]`), 라이브러리는 wasm32로도 빌드된다.
 
@@ -23,8 +24,10 @@ ramsey canon FILE.g6 [--aut] [--complements]  정규 graph6 (+ |Aut|)
 ramsey enumerate S T NMAX                   (S,T)-그래프 전부를 차수별로 생성(동형 제거)해 개수 출력
 ramsey swap K S T FILE.g6                   K개 삭제 후 K개(그리고 K+1개) 재확장, 알려진 집합 밖 그래프 출력
 ramsey sym-cases N                          N정점 위 소수 차수 순열의 순환 유형
-ramsey sym-cnf N S T P K [--degree LO HI] [--sb]   대칭 램지 공식(DIMACS)
+ramsey sym-cnf N S T P K [--degree LO HI] [--sb|--sb2|--sb3]   대칭 램지 공식(DIMACS)
 ramsey sym-check N S T P K PROOF [...]      같은 공식을 직접 다시 만들어 DRAT 증명 검사(PROOF는 - 가능)
+ramsey cube-check N S T P K PROOF [...]     같은 공식의 큐브 분할 인증서 검사(--threads N)
+ramsey cube-cover RECIPE                    레시피의 큐브들이 완전한 결정 트리인지
 ramsey drat FORMULA.cnf PROOF               일반 DRAT 검사
 ```
 
@@ -51,5 +54,11 @@ R(4,4) = 18: no (4,4)-graph on 18 vertices
 5. 1정점 교체 폐포: 새 (5,5,42) 그래프 0, (5,5,43) 그래프 0
 6. `certs/sym/MANIFEST`의 DRAT 인증서 전부: 공식을 매개변수에서 다시 만들어 검사
 7. 음성 검사: 유효한 증명도 만족 가능한 공식(41정점 순환 그래프)에는 거부, 빈 절을 뺀 증명도 거부
+8. 큐브 인증서: 19:2를 큐브 4개로 나눈 인증서 통과, 큐브 하나를 빼거나 한 큐브의 증명을 비우면 거부,
+   `certs/cubes/*.tree` 레시피(3:10, 3:11, 5:8)의 큐브가 완전한 결정 트리인지
 
 `make verify-full`: 위에 더해 2정점 교체(약 40초)와 3정점 교체(4 vCPU 약 11분) 폐포를 다시 계산해 기록과 대조.
+
+`make cubes-rebuild` (게이트 밖, python-sat 필요): 레시피의 잎을 기록된 시드로 다시 풀어 인증서를 만들고 `cube-check`로
+검사한다(증명은 디스크에 한 번만 쓰고 검사기로 바로 흘려 보낸다). 풀이 CPU·검사 CPU·디스크: 3:10은 5분·21분·1 GB,
+3:11은 27분·95분·4.5 GB, 5:8은 70분·4.4시간·11 GB.

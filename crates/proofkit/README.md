@@ -13,7 +13,7 @@ Each of these is how an allow-list, a signature check or a limit gets bypassed: 
 
 Files are input too. A `USER app` line inside a heredoc is an instruction to a Dockerfile scanner and plain text to `docker build`; `DB_PASS=p@ss#word` is nine characters for python-dotenv and four for Node. `proofkit scan` walks a repository and reports these with file and line.
 
-> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS)도 함께 제공합니다. 외부 의존성은 없습니다.
+> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS, 날짜 형식 문자열, 상대 URL 해석, 텍스트 길이, Python 의존성 줄)도 함께 제공합니다. 개발자용 도구 65개(globdiff, lockdiff, cronspec, ignorespec, corsguard, httpcache 등)도 `proofkit <도구>` 하위 명령으로 들어 있어, 이 바이너리 하나만 설치하면 됩니다. 외부 의존성은 없습니다.
 
 ## See it
 
@@ -285,6 +285,31 @@ cargo install --git https://github.com/Perdume/proofworks proofkit
 
 Rust 1.85 or newer. The build downloads nothing from crates.io: every dependency is a crate of this repository.
 
+## Every developer tool of the workspace, as a subcommand
+
+The workspace ships each engine with a command line of its own. proofkit compiles those command lines in, so this one binary runs all 65 of them: `proofkit <tool> [ARGS...]` takes the tool's own arguments and prints what the tool prints, with the tool's exit status.
+
+```console
+$ proofkit globdiff -d minimatch10,gitignore,fnmatch,gha '*.js' src/app.js
+*.js  vs  src/app.js
+  no     minimatch10   minimatch 10.2.6
+  yes    gitignore     gitignore (git 2.56)
+  yes    fnmatch       Python fnmatch.fnmatchcase
+  no     gha           GitHub Actions filter
+  => DIFFER
+```
+
+| group | tools |
+|---|---|
+| who reads input how | [`urlguard`](../urlguard), [`ipresolve`](../ipresolve), [`idnaguard`](../idnaguard), [`mimeguard`](../mimeguard), [`dataurlguard`](../dataurlguard), [`b64strict`](../b64strict), [`qsguard`](../qsguard), [`cookieguard`](../cookieguard), [`emailguard`](../emailguard), [`jsonguard`](../jsonguard), [`numguard`](../numguard), [`floatparse`](../floatparse), [`hexguard`](../hexguard), [`pctguard`](../pctguard), [`csvguard`](../csvguard), [`multiguard`](../multiguard), [`tarsync`](../tarsync) |
+| repository and infrastructure files | [`ignorespec`](../ignorespec), [`globdiff`](../globdiff), [`codeowners`](../codeowners), [`gitconfig`](../gitconfig), [`ecfg`](../ecfg), [`dotenv-canon`](../dotenv-canon), [`tomlguard`](../tomlguard), [`yamlguard`](../yamlguard), [`dockerguard`](../dockerguard), [`composespec`](../composespec), [`hclguard`](../hclguard), [`ghaflow`](../ghaflow), [`cronspec`](../cronspec), [`k8sq`](../k8squantity), [`robotsguard`](../robotsguard), [`patchguard`](../patchguard), [`datefmt`](../datefmt) |
+| packages and versions | [`lockdiff`](../lockdiff), [`semverreq`](../semverreq), [`verdiff`](../verdiff), [`wheeltags`](../wheeltags), [`spdx`](../spdx), [`purl`](../purl), [`imgref`](../imgref) |
+| web and HTTP | [`corsguard`](../corsguard), [`httpcache`](../httpcache), [`uritemplate`](../uritemplate), [`uriref`](../uriref), [`sfield`](../sfield), [`httpdate`](../httpdate), [`ipcanon`](../ipcanon), [`punycode`](../punycode), [`jcs`](../jcs), [`jsonpatch`](../jsonpatch), [`cbor`](../cbor) |
+| text, codecs and checksums | [`textmeasure`](../textmeasure), [`unorm`](../unorm), [`shlex`](../shlex), [`base32`](../base32), [`base85`](../base85), [`qprint`](../qprint), [`uucode`](../uucode), [`mimeword`](../mimeword), [`maildate`](../maildate), [`checksum`](../checksum), [`fnv`](../fnv), [`checkdigit`](../checkdigit) |
+| test design | [`covarr`](../covarr) |
+
+`proofkit list tools` prints them with a line each, and `proofkit <tool> --help` shows a tool's options. The only differences from the tool's own binary are the ones that name it: `--version` prints `proofkit <tool> 0.1.0`, and the help and the "Try ... --help" line of a usage error say `proofkit <tool>`. `make cli` checks every tool against its own binary. The standalone binaries remain, for scripts that call them by name.
+
 ## Scan a repository
 
 `proofkit scan [PATH...]` checks files the way `check` checks a value. Without a path it checks the current directory. `proofkit scan --help` lists every option.
@@ -392,7 +417,7 @@ A good first run is `proofkit scan --fail-on high`: it fails only where readers 
 
 ## Use it from a coding assistant (MCP)
 
-`proofkit mcp` serves the same checks over the [Model Context Protocol](https://modelcontextprotocol.io), so that an assistant asks how parsers read something instead of answering from memory. The same server also answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes and Chrome's CORS checks do: it registers every tool of [devfacts](../devfacts) after its own, so one server is all an assistant needs.
+`proofkit mcp` serves the same checks over the [Model Context Protocol](https://modelcontextprotocol.io), so that an assistant asks how parsers read something instead of answering from memory. The same server also answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, pip, Kubernetes, browsers, date libraries and text length limits do: it registers every tool of [devfacts](../devfacts) after its own, so one server is all an assistant needs.
 
 ```sh
 claude mcp add proofkit -- proofkit mcp
@@ -414,7 +439,7 @@ VS Code reads `.vscode/mcp.json`, with `"servers"` in place of `"mcpServers"` an
 | `canonical_form` | the canonical spelling of a value | `proofkit canon` |
 | `explain_rule` | what a rule id means | `proofkit explain` |
 
-The [devfacts tools](../devfacts/README.md#tools) follow: `gitignore_check` and `gitignore_whatif` (git's verdict for a path, and what a `.gitignore` edit would change), `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `cron_schedule`, `semver_check`, `license_check`, `k8s_quantity`, `test_matrix`, `lockfile_diff`, `cors_check`, `date_format`, `url_resolve`, `text_measure` and `python_requirement_check`. `proofkit mcp tools` lists every tool the server has.
+The [devfacts tools](../devfacts/README.md#tools) follow: `gitignore_check` and `gitignore_whatif` (git's verdict for a path, and what a `.gitignore` edit would change), `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `cron_schedule`, `semver_check`, `license_check`, `k8s_quantity`, `test_matrix`, `lockfile_diff`, `cors_check`, `csp_check`, `http_cache_check`, `date_format`, `url_resolve`, `text_measure`, `python_requirement_check`, `wheel_compat`, `gitconfig_explain` (where a git setting comes from, why an `includeIf` does not apply, what `insteadOf` and the credential helpers do with a URL, why an alias fails), `compose_config` (the effective `docker compose config`, with the file and line behind each key) and `glob_match`. `proofkit mcp tools` lists every tool the server has.
 
 `proofkit mcp call` runs one tool from the shell and prints what the assistant would get: a sentence, then the data.
 
@@ -465,6 +490,7 @@ $ proofkit mcp call scan_text '{"kind":"env","content":"DB_PASS=p@ss#word\n"}'
 - `scan_files` checks files below one directory, the root, and no others. The root is `--root DIR`; without it, the project directory that the client names (Claude Code sets `CLAUDE_PROJECT_DIR`); without that, the directory the server is started in. A path that leads out of the root is refused, whether it is absolute, goes through `..` or goes through a symbolic link. To walk the root as git sees it, the walk also reads git's ignore rules and index when the root is inside a repository; nothing of those is part of a result. `check_value`, `scan_text`, `canonical_form` and `explain_rule` read nothing.
 - The devfacts tools that read the project (`gitignore_check`, `gitignore_whatif`, `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `lockfile_diff`) read below the same root unless a call names another in its `root` argument, and refuse paths that lead out of it in the same way.
 - No tool writes a file or opens a connection. The one program a tool runs is `git`, read-only (no optional locks, no hooks), when `lockfile_diff` reads a lockfile at a revision. proofkit's own five tools are declared read-only and idempotent; each devfacts tool declares its own hints.
+- devfacts tools that write files (`patch_apply`) are not registered in this server, which only takes the devfacts tools declared read-only; use `devfacts mcp` for them.
 - Values from `.env`, CSV and JSON files on disk are never part of a `scan_files` result, and the caller cannot ask for them. `scan_text` can quote values, from text that the caller sent.
 - One call does a bounded amount of work: for `scan_files`, at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`.
 - Arguments are checked against the tool's schema before anything runs; a call that does not fit comes back as an error that names the field, for the assistant to correct.

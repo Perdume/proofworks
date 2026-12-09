@@ -60,9 +60,9 @@ fn value_of(args: &[String], i: &mut usize, name: &str, inline: Option<&str>) ->
     }
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+    let args: Vec<String> = cli::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
     let mut o = Options::default();
     let mut json = false;
     let mut command: Option<String> = None;

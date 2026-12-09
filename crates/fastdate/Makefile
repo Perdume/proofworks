@@ -12,15 +12,25 @@
 #                     from the committed release excerpts, boundary windows rerun against
 #                     results/quick.txt, results/full.txt checked against its hash (part of verify)
 #   make db-full      every input again, diffed with results/full.txt (part of verify-full)
+#   make gotime       OP-10 (PROOF.md part III): Go's date conversions, certificate re-derived
+#                     by the Rust and the Python checker, tamper and mutant tests (part of verify)
+#   make gotime-full  real Go (installed toolchain) on the boundary cases and 10 million random
+#                     cases against the transcription, and 2^32 days at each end exhaustively
+#                     (part of verify-full; UNVERIFIED without Go)
+#   make javatime     OP-10 (PROOF.md part IV): java.time's LocalDate epoch-day conversions,
+#                     the same checks as gotime (part of verify)
+#   make javatime-full  the installed JDK on the boundary cases and 10 million random cases
+#                     against the transcription, and 2^32 epoch days at each end and around
+#                     year 0 exhaustively (part of verify-full; UNVERIFIED without a JDK)
 SHELL := /bin/bash
 CARGO ?= cargo
 BIN := ../../target/release/fastdate
 CERT := proofs/joffe64.cert
 TAMPERED := ../../target/fastdate-tampered.cert
 
-.PHONY: verify verify-full build unsafe-audit nostd wasm tests cert mutants simd exhaustive perf oracle series series-full db db-full
+.PHONY: verify verify-full build unsafe-audit nostd wasm tests cert mutants simd exhaustive perf oracle series series-full db db-full gotime gotime-full javatime javatime-full
 
-verify: unsafe-audit nostd wasm tests cert mutants simd exhaustive perf series db
+verify: unsafe-audit nostd wasm tests cert mutants simd exhaustive perf series db gotime javatime
 
 build:
 	$(CARGO) build -q --release -p fastdate
@@ -71,7 +81,7 @@ exhaustive: build
 perf: build
 	$(BIN) bench --quick
 
-verify-full: verify series-full db-full
+verify-full: verify series-full db-full gotime-full javatime-full
 	python3 ../../research/fastdate/check_cert.py $(CERT)
 	$(BIN) exhaustive --lo -690527216974164 --hi -690522922006869
 	$(BIN) exhaustive --lo 690522922065426 --hi 690527217032721
@@ -136,3 +146,57 @@ db:
 
 db-full: db
 	$(DBBIN) full 2> /dev/null | diff - $(DB)/results/full.txt && echo "db: full rerun matches results/full.txt"
+
+# OP-10, Go's time package (PROOF.md part III). The Go excerpts and the constants
+# read out of them match upstream/SHA256SUMS; the certificate is re-derived by the
+# Rust checker (which also regenerates it byte for byte) and by the Python checker
+# (its own transcription, driven by upstream/constants.txt); tampered copies are
+# rejected by both; the mutant table (every constant moved by one) is reproduced.
+GOTIME := ../../research/fastdate/gotime
+GOTIME_CERT := proofs/gotime.cert
+gotime: build
+	@cd $(GOTIME)/upstream && sha256sum -c --quiet SHA256SUMS && echo "gotime: Go excerpts and constants match upstream/SHA256SUMS"
+	@python3 $(GOTIME)/extract.py --check --offline
+	$(BIN) check-gotime $(GOTIME_CERT)
+	@diff <($(BIN) gotime-cert 2> /dev/null) $(GOTIME_CERT) > /dev/null && echo "gotime: gotime-cert reproduces $(GOTIME_CERT)" \
+	  || { echo "gotime: gotime-cert differs from $(GOTIME_CERT)"; exit 1; }
+	python3 $(GOTIME)/check_gotime.py $(GOTIME_CERT)
+	@$(GOTIME)/tamper.sh $(BIN) $(GOTIME_CERT)
+	@diff <($(BIN) gotime-mutants 2> /dev/null) proofs/gotime-mutants.txt > /dev/null \
+	  && echo "gotime: mutants reproduce proofs/gotime-mutants.txt" \
+	  || { $(BIN) gotime-mutants 2> /dev/null | diff - proofs/gotime-mutants.txt; echo "gotime: mutant table differs"; exit 1; }
+
+# The real Go code against the transcription (research/fastdate/gotime/run_go.sh;
+# GOTIME_TOOLCHAINS="local go1.27.5" adds a downloaded toolchain) and, independent of
+# the proof, the first and the last 2^32 reachable absDays exhaustively.
+gotime-full: build
+	@$(GOTIME)/tamper.sh $(BIN) $(GOTIME_CERT) --python-all
+	$(GOTIME)/run_go.sh $(GOTIME_TOOLCHAINS)
+	$(BIN) gotime-exhaustive 0 4294967295
+	$(BIN) gotime-exhaustive 213499687367306 213503982334601
+
+# OP-10, java.time (PROOF.md part IV): the same gate for LocalDate.ofEpochDay and
+# toEpochDay, from the excerpts of JDK 21, 25 and 27 in research/fastdate/javatime/upstream.
+JAVATIME := ../../research/fastdate/javatime
+JAVATIME_CERT := proofs/javatime.cert
+javatime: build
+	@cd $(JAVATIME)/upstream && sha256sum -c --quiet SHA256SUMS && echo "javatime: JDK excerpts and constants match upstream/SHA256SUMS"
+	@python3 $(JAVATIME)/extract.py --check --offline
+	$(BIN) check-javatime $(JAVATIME_CERT)
+	@diff <($(BIN) javatime-cert 2> /dev/null) $(JAVATIME_CERT) > /dev/null && echo "javatime: javatime-cert reproduces $(JAVATIME_CERT)" \
+	  || { echo "javatime: javatime-cert differs from $(JAVATIME_CERT)"; exit 1; }
+	python3 $(JAVATIME)/check_javatime.py $(JAVATIME_CERT)
+	@$(JAVATIME)/tamper.sh $(BIN) $(JAVATIME_CERT)
+	@diff <($(BIN) javatime-mutants 2> /dev/null) proofs/javatime-mutants.txt > /dev/null \
+	  && echo "javatime: mutants reproduce proofs/javatime-mutants.txt" \
+	  || { $(BIN) javatime-mutants 2> /dev/null | diff - proofs/javatime-mutants.txt; echo "javatime: mutant table differs"; exit 1; }
+
+# The installed JDK against the transcription (research/fastdate/javatime/run_java.sh)
+# and, independent of the proof, the first and the last 2^32 epoch days and the 2^32
+# around year 0 (both sign branches) exhaustively.
+javatime-full: build
+	@$(JAVATIME)/tamper.sh $(BIN) $(JAVATIME_CERT) --python-all
+	$(JAVATIME)/run_java.sh
+	$(BIN) javatime-exhaustive -365243219162 -360948251867
+	$(BIN) javatime-exhaustive -2147483648 2147483647
+	$(BIN) javatime-exhaustive 360946813176 365241780471

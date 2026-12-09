@@ -63,22 +63,22 @@ struct Opts {
 
 fn usage_error(msg: &str) -> ExitCode {
     eprintln!("ghaflow: {}", msg);
-    eprintln!("Try 'ghaflow --help'.");
+    eprintln!("Try '{} --help'.", cli::invocation());
     ExitCode::from(2)
 }
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub fn main() -> ExitCode {
+    let args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
-        eprint!("{}", HELP);
+        eprint!("{}", cli::usage_text(HELP));
         return ExitCode::from(2);
     }
     if args.iter().any(|a| a == "-h" || a == "--help") {
-        print!("{}", HELP);
+        print!("{}", cli::usage_text(HELP));
         return ExitCode::SUCCESS;
     }
     if args.iter().any(|a| a == "-V" || a == "--version") {
-        println!("ghaflow {}", env!("CARGO_PKG_VERSION"));
+        println!("{} {}", cli::invocation(), cli::VERSION);
         return ExitCode::SUCCESS;
     }
     let mut o = Opts { cmd: String::new(), job: None, matrix: None, sets: Vec::new(), name: None, json: false, files: Vec::new() };

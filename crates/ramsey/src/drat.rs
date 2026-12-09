@@ -35,7 +35,8 @@ pub struct Report {
     /// Lemmas that were already implied at the top level without a check.
     pub trivial_lemmas: u64,
     /// Deletions of a clause that was the reason of a top-level assignment
-    /// (each one recomputes the top level from scratch).
+    /// (each one recomputes the top level from scratch, or is ignored under
+    /// [`Checker::keep_reasons`]).
     pub reason_deletions: u64,
 }
 
@@ -310,19 +311,28 @@ impl Db {
 
     /// Delete one active clause equal (as a set) to `c`. Returns `None` if none,
     /// `Some(true)` if the top level had to be recomputed.
-    fn delete(&mut self, c: &[i32]) -> Option<bool> {
+    /// Delete one active copy of `c`. Returns `None` if there is none, `Some(true)` if the
+    /// clause was the reason of a top-level assignment. With `keep_reasons` such a clause is
+    /// left in place (the deletion is ignored, as drat-trim does for unit deletions); this is
+    /// sound because a checker that keeps more clauses only accepts lemmas that are implied by,
+    /// or satisfiability-preserving for, a superset of the specified clause set.
+    fn delete(&mut self, c: &[i32], keep_reasons: bool) -> Option<bool> {
         let key = Db::key(c);
         let list = self.by_key.get_mut(&key)?;
         let pos = list.iter().position(|&ci| self.active[ci as usize])?;
-        let ci = list.swap_remove(pos);
-        if list.is_empty() {
-            self.by_key.remove(&key);
-        }
-        self.active[ci as usize] = false;
+        let ci = list[pos];
         let is_reason = self.lits[ci as usize].iter().any(|&l| {
             let v = l.unsigned_abs() as usize;
             self.vals[v] != 0 && self.reason[v] == ci
         });
+        if is_reason && keep_reasons {
+            return Some(true);
+        }
+        list.swap_remove(pos);
+        if list.is_empty() {
+            self.by_key.remove(&key);
+        }
+        self.active[ci as usize] = false;
         if is_reason || self.top_conflict {
             self.rebuild_top();
             return Some(true);
@@ -386,6 +396,7 @@ pub struct Checker {
     steps: u64,
     empty_derived: bool,
     failed: Option<CheckError>,
+    keep_reasons: bool,
 }
 
 impl Checker {
@@ -394,7 +405,23 @@ impl Checker {
         for c in &cnf.clauses {
             db.add(c);
         }
-        Checker { db, report: Report::default(), steps: 0, empty_derived: false, failed: None }
+        Checker { db, report: Report::default(), steps: 0, empty_derived: false, failed: None, keep_reasons: false }
+    }
+
+    /// Ignore deletions of clauses that are reasons of top-level assignments instead of
+    /// recomputing the top level after each (see [`Report::reason_deletions`]).
+    pub fn keep_reasons(mut self, on: bool) -> Checker {
+        self.keep_reasons = on;
+        self
+    }
+
+    /// A checker for `cnf` plus the clauses `extra` (for example the unit clauses of a cube).
+    pub fn with_extra(cnf: &Cnf, extra: &[Vec<i32>]) -> Checker {
+        let mut c = Checker::new(cnf);
+        for e in extra {
+            c.db.add(e);
+        }
+        c
     }
 
     /// Process one step. After the first failure further steps are ignored.
@@ -406,7 +433,7 @@ impl Checker {
         match s {
             Step::Delete(c) => {
                 self.report.deletions += 1;
-                match self.db.delete(c) {
+                match self.db.delete(c, self.keep_reasons) {
                     None => self.report.missing_deletions += 1,
                     Some(true) => self.report.reason_deletions += 1,
                     Some(false) => {}

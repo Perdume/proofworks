@@ -33,11 +33,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checkdigit checksum codeowners composespec corsguard datefmt ecfg floatparse fnv ghaflow globdiff
+  base32 base85 cbor checkdigit checksum codeowners composespec corsguard cspguard datefmt ecfg floatparse fnv ghaflow globdiff
   hexguard httpcache httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
-  uritemplate uucode verdiff unorm yamlguard
+  uritemplate uucode verdiff unorm wheeltags yamlguard
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -224,6 +224,27 @@ npm_ci() {
     const l = require("./package-lock.json");
     const d = Object.keys((l.packages[""] || {}).dependencies || {});
     console.log(d.map(n => n + "@" + l.packages["node_modules/" + n].version).join(" "));')")
+}
+
+# need_chromium DIR: the Chromium of the Playwright that npm_ci installed in
+# DIR (downloaded by Playwright when not already there), at the pinned
+# version ORACLE_CHROMIUM.
+need_chromium() {
+  local dir="$1" v
+  if ! (cd "$TMP/$dir" && node -e 'require("fs").accessSync(require("playwright").chromium.executablePath())') 2>/dev/null; then
+    (cd "$TMP/$dir" && node node_modules/playwright/cli.js install --with-deps chromium) >"$TMP/.chromium.log" 2>&1 \
+      || { tail -5 "$TMP/.chromium.log"; unverified "could not download Playwright's Chromium (network?)"; }
+  fi
+  v="$(cd "$TMP/$dir" && node -e 'require("playwright").chromium.launch().then(async b => { console.log(b.version()); await b.close(); })' 2>"$TMP/.chromium.log")" \
+    || { tail -5 "$TMP/.chromium.log"; unverified "Chromium does not start here (missing system libraries? npx playwright install-deps chromium)"; }
+  if [ "$v" != "$ORACLE_CHROMIUM" ]; then
+    if [ "${ORACLE_DRIFT_ANY_VERSION:-0}" = 1 ]; then
+      UNPINNED+=("chromium $v (pinned $ORACLE_CHROMIUM)")
+    else
+      unverified "Chromium $v is not the pinned $ORACLE_CHROMIUM (scripts/oracle-pins.env; ORACLE_DRIFT_ANY_VERSION=1 to run anyway)"
+    fi
+  fi
+  ORACLES+=("Chromium $v")
 }
 
 # py_venv REQFILE: a cached venv with exactly the pinned PyPI oracle packages,
@@ -620,6 +641,21 @@ recipe() {
     run research/verdiff/pep508 python3 -I gen.py
     gomod research/round25/ver
     ;;
+  wheeltags)
+    # packaging 26.3 + pip 26.3: file names, versions, platform and tag
+    # lists, pip --platform lists, and real `pip install --dry-run` picks
+    # from a directory of generated wheels (offline, --no-index).
+    need_python
+    need_net pypi.org files.pythonhosted.org
+    stage research/wheeltags
+    local f
+    for f in versions filenames platforms tags pip check pip_e2e; do
+      expect "crates/wheeltags/tests/data/$f.tsv"
+    done
+    expect crates/wheeltags/src/unicode.rs
+    py_venv research/wheeltags/requirements.txt
+    run research/wheeltags python3 -I gen.py
+    ;;
 
   datefmt)
     # Fifteen formatters over the committed contexts x patterns
@@ -674,6 +710,20 @@ recipe() {
     run "$dir" node node_probe.js
     run "$dir" go run go_probe.go
     run "$dir" python3 -I compare.py
+    ;;
+  cspguard)
+    # Chromium is the oracle: gen.py writes the cases, oracle.js runs each
+    # one in the Chromium that the pinned Playwright ships and records what
+    # the browser did (no server; Playwright answers every request).
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/cspguard
+    expect crates/cspguard/tests/data/cases.jsonl crates/cspguard/tests/data/chromium.jsonl
+    npm_ci research/cspguard
+    need_chromium research/cspguard
+    run research/cspguard python3 -I gen.py
+    run research/cspguard node oracle.js
     ;;
   imgref)
     need_python

@@ -18,3 +18,10 @@ SORT3_lb6.cert              chain  3  6    -  --ranks 0,1,2
 MAJ7_lb18.cert              chain  7  18   -  --restrict table7_s15.txt --rdepth 2 --structural
 THR4_7.cert                 thr    7  -    4  --restrict table7_s15.txt --rdepth 2 --structural
 THR4_7_g18_r2s_d3.cert      cubes  7  18   4  --restrict table7_s15.txt --rdepth 2 --structural
+GRP_4_4_1_lb10.cert         chain  9  10   -  --heights 4,4,1
+GRP_5_2_2_lb8.cert          chain  9  8    -  --heights 5,2,2
+GRP_5_2_1_1_lb10.cert       chain  9  10   -  --heights 5,2,1,1
+GRP_5_4_lb2.cert            chain  9  2    -  --heights 5,4
+GRP_6_2_1_lb4.cert          chain  9  4    -  --heights 6,2,1
+GRP_5_3_1_lb6.cert          chain  9  6    -  --heights 5,3,1
+GRP_6_1_1_1_lb6.cert        chain  9  6    -  --heights 6,1,1,1

@@ -21,25 +21,28 @@ tool printed.**
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tool `http_cache_check`**, if it is connected: arguments `request`
-   (`method`, `headers`), `response` (`status`, `headers`), `cache` (`shared` or `private`) and
-   `response_age_seconds`. It returns the same verdicts as the CLI below.
-2. **`httpcache` CLI** (same engine). If it is not on `PATH` and `cargo` is, install it (one
-   binary, no dependencies):
+1. **MCP tool `http_cache_check` of the proofkit server** (`proofkit mcp`; the plugin
+   registers it), if it is connected: arguments `request` (`method`, `headers`), `response`
+   (`status`, `headers`), `cache` (`shared` or `private`) and `response_age_seconds`. It
+   returns the same verdicts as the CLI below.
+2. **`proofkit httpcache`** (same engine). If `proofkit` is not on `PATH` and `cargo` is,
+   install it (one binary, no dependencies):
 
    ```sh
-   cargo install --git https://github.com/Perdume/proofworks httpcache
+   cargo install --git https://github.com/Perdume/proofworks proofkit
    ```
 
-   `httpcache [options] FILE` reads a response head as `curl -sI` prints it (or `-R 'Name: value'`
-   per header, `-s STATUS`). `-H` and `-X` describe the request that fetched it; `--after N` asks
-   about a repeat request N seconds later (`-N` for its headers); `--cache shared|private`
-   (default both); `--compare` adds where npm `http-cache-semantics` 4.3.0 (used by got,
-   cacheable-request and npm's own fetch) decides differently; `--expect` and `--json` for tests.
-   Every line names its RFC clause. Its model of http-cache-semantics agrees with the library on
-   all 6,036 recorded scenarios, and 59 cases were replayed in Chromium 158's HTTP cache
+   `proofkit httpcache [options] FILE` reads a response head as `curl -sI` prints it (or
+   `-R 'Name: value'` per header, `-s STATUS`). `-H` and `-X` describe the request that
+   fetched it; `--after N` asks about a repeat request N seconds later (`-N` for its
+   headers); `--cache shared|private` (default both); `--compare` adds where npm
+   `http-cache-semantics` 4.3.0 (used by got, cacheable-request and npm's own fetch) decides
+   differently; `--expect` and `--json` for tests. Every line names its RFC clause. Its model
+   of http-cache-semantics agrees with the library on all 6,036 recorded scenarios, and 59
+   cases were replayed in Chromium 158's HTTP cache
    ([README](https://github.com/Perdume/proofworks/blob/main/crates/httpcache/README.md),
    [FINDINGS](https://github.com/Perdume/proofworks/blob/main/crates/httpcache/FINDINGS.md)).
+   A standalone `httpcache` binary from an earlier install behaves the same.
 3. **What the cache in front does differently**: [reference/cdns.md](reference/cdns.md)
    (Cloudflare, CloudFront, Fastly, Vercel, Netlify, nginx `proxy_cache`, Varnish, Chrome). The
    tool gives the standard's answer; that file says where each of them stores more or less.
@@ -93,7 +96,7 @@ answer HEAD with other headers, so confirm with the GET form.
 ### 3. Ask both caches
 
 ```console
-$ httpcache headers/index.html.txt; echo "exit=$?"
+$ proofkit httpcache headers/index.html.txt; echo "exit=$?"
 response 200 to GET, received Wed, 09 Dec 2026 10:00:00 GMT
 shared cache (CDN, proxy)
   store:     yes, storable because of a heuristically cacheable status [RFC 9111 §3]
@@ -117,7 +120,7 @@ where that number comes from; `age` how old it already is (an `Age` header from 
 see what the next visit does:
 
 ```console
-$ httpcache headers/index.html.txt --cache private --after 86400
+$ proofkit httpcache headers/index.html.txt --cache private --after 86400
 response 200 to GET, received Wed, 09 Dec 2026 10:00:00 GMT
 private cache (browser)
   store:     yes, storable because of a heuristically cacheable status [RFC 9111 §3]
@@ -135,7 +138,7 @@ page imports the previous build's hashed chunks.
 ### 4. Change the header, run it again, pin it in a test
 
 ```console
-$ httpcache -R 'Cache-Control: no-cache' -R 'ETag: "6930f0a0-2a1"' --cache private --after 86400
+$ proofkit httpcache -R 'Cache-Control: no-cache' -R 'ETag: "6930f0a0-2a1"' --cache private --after 86400
 response 200 to GET, received Thu, 01 Jan 2026 00:00:00 GMT (no Date: times are relative)
 private cache (browser)
   store:     yes, storable because of a heuristically cacheable status [RFC 9111 §3]
@@ -154,9 +157,9 @@ finding is a reminder, not a fault: for an entry page, storing and revalidating 
 `miss`, each optionally `shared:` or `private:`) for a test or CI step against the deployed site:
 
 ```console
-$ httpcache headers/index.html.txt --cache private --after 60 --expect private:miss >/dev/null; echo "exit=$?"
+$ proofkit httpcache headers/index.html.txt --cache private --after 60 --expect private:miss >/dev/null; echo "exit=$?"
 exit=1
-$ httpcache headers/account.txt --expect not-stored >/dev/null; echo "exit=$?"
+$ proofkit httpcache headers/account.txt --expect not-stored >/dev/null; echo "exit=$?"
 exit=0
 ```
 
@@ -191,7 +194,7 @@ expires, and purging a CDN does not reach browsers. The way out of an already sh
 Check each one you propose for both caches, with the request it will meet:
 
 ```console
-$ httpcache -R 'Cache-Control: public, max-age=60, stale-while-revalidate=60' --after 90
+$ proofkit httpcache -R 'Cache-Control: public, max-age=60, stale-while-revalidate=60' --after 90
 response 200 to GET, received Thu, 01 Jan 2026 00:00:00 GMT (no Date: times are relative)
 shared cache (CDN, proxy)
   store:     yes, storable because of public [RFC 9111 §3]
@@ -207,7 +210,7 @@ private cache (browser)
   repeat:    at +90 s: served from cache, stale; revalidated in the background
              stale: age 90 s >= lifetime 60 s [RFC 9111 §4.2]
              within stale-while-revalidate=60: served stale, revalidated in the background [RFC 5861 §3]
-$ httpcache -R 'Cache-Control: private, no-store' -H 'Authorization: Bearer t'
+$ proofkit httpcache -R 'Cache-Control: private, no-store' -H 'Authorization: Bearer t'
 response 200 to GET, received Thu, 01 Jan 2026 00:00:00 GMT (no Date: times are relative)
 shared cache (CDN, proxy)
   store:     no, the response says Cache-Control: no-store [RFC 9111 §5.2.2.5]
@@ -226,7 +229,7 @@ pass its value as `Cache-Control` with `--cache shared`.
 ### `no-cache` stores; `no-store` does not
 
 ```console
-$ httpcache headers/api-me.txt --after 30 --cache private
+$ proofkit httpcache headers/api-me.txt --after 30 --cache private
 response 200 to GET, received Wed, 09 Dec 2026 10:00:00 GMT
 private cache (browser)
   store:     yes, storable because of a heuristically cacheable status [RFC 9111 §3]
@@ -245,7 +248,7 @@ it, but Fastly does not check `Authorization`, and ignores `no-cache` too. `priv
 directive every shared cache in [reference/cdns.md](reference/cdns.md) obeys:
 
 ```console
-$ httpcache headers/api-me.txt -H 'Authorization: Bearer t' --cache shared
+$ proofkit httpcache headers/api-me.txt -H 'Authorization: Bearer t' --cache shared
 response 200 to GET, received Wed, 09 Dec 2026 10:00:00 GMT
 shared cache (CDN, proxy)
   store:     no, the request has Authorization and the response has none of must-revalidate, public, s-maxage [RFC 9111 §3.5]
@@ -256,7 +259,7 @@ findings
 ### `must-revalidate` and `public` open shared caches to `Authorization`
 
 ```console
-$ httpcache -R 'Cache-Control: max-age=600, must-revalidate' -H 'Authorization: Bearer t' --cache shared; echo "exit=$?"
+$ proofkit httpcache -R 'Cache-Control: max-age=600, must-revalidate' -H 'Authorization: Bearer t' --cache shared; echo "exit=$?"
 response 200 to GET, received Thu, 01 Jan 2026 00:00:00 GMT (no Date: times are relative)
 shared cache (CDN, proxy)
   store:     yes, Authorization in the request, but must-revalidate, public or s-maxage allows a shared cache to store it [RFC 9111 §3.5]
@@ -274,7 +277,7 @@ response at all (RFC 9111 §3.5).
 ### A response with `Set-Cookie` can be cached and its cookie handed out
 
 ```console
-$ httpcache headers/login.txt --cache shared; echo "exit=$?"
+$ proofkit httpcache headers/login.txt --cache shared; echo "exit=$?"
 response 200 to GET, received Wed, 09 Dec 2026 10:00:00 GMT
 shared cache (CDN, proxy)
   store:     yes, storable because of public [RFC 9111 §3]
@@ -293,7 +296,7 @@ login page also carries a CSRF token: `public` hands one token to everybody.
 ### `s-maxage` switches off `stale-while-revalidate` in shared caches
 
 ```console
-$ httpcache -R 'Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=60' --cache shared --after 330
+$ proofkit httpcache -R 'Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=60' --cache shared --after 330
 response 200 to GET, received Thu, 01 Jan 2026 00:00:00 GMT (no Date: times are relative)
 shared cache (CDN, proxy)
   store:     yes, storable because of public [RFC 9111 §3]
@@ -314,7 +317,7 @@ lifetime in `CDN-Cache-Control` and leave `s-maxage` out.
 ### The `Age` a CDN adds counts against the browser's `max-age`
 
 ```console
-$ httpcache headers/api-products.txt --after 30
+$ proofkit httpcache headers/api-products.txt --after 30
 response 200 to GET, received Wed, 09 Dec 2026 10:00:00 GMT
 shared cache (CDN, proxy)
   store:     yes, storable because of max-age [RFC 9111 §3]
@@ -339,7 +342,7 @@ browsers), or accept it.
 ### `max-age=0` is not `no-cache`
 
 ```console
-$ httpcache -R 'Cache-Control: max-age=0' -R 'ETag: "a"' --cache private --after 5
+$ proofkit httpcache -R 'Cache-Control: max-age=0' -R 'ETag: "a"' --cache private --after 5
 response 200 to GET, received Thu, 01 Jan 2026 00:00:00 GMT (no Date: times are relative)
 private cache (browser)
   store:     yes, storable because of max-age [RFC 9111 §3]
@@ -359,7 +362,7 @@ forbids it.
 ### `private` and `s-maxage` together
 
 ```console
-$ httpcache -R 'Cache-Control: private, s-maxage=600'
+$ proofkit httpcache -R 'Cache-Control: private, s-maxage=600'
 response 200 to GET, received Thu, 01 Jan 2026 00:00:00 GMT (no Date: times are relative)
 shared cache (CDN, proxy)
   store:     no, Cache-Control: private keeps the response out of shared caches [RFC 9111 §5.2.2.7]
@@ -377,7 +380,7 @@ at all (it does not read `s-maxage`). Say which of the two was meant.
 ### Two `Cache-Control` fields, and `Expires` next to `max-age`
 
 ```console
-$ httpcache 'headers/index-3f9c2b7e.js.txt' --cache private
+$ proofkit httpcache 'headers/index-3f9c2b7e.js.txt' --cache private
 response 200 to GET, received Wed, 09 Dec 2026 10:00:00 GMT
 private cache (browser)
   store:     yes, storable because of public [RFC 9111 §3]
@@ -395,7 +398,7 @@ its own (without `expires`) would leave `immutable` with no lifetime.
 ### `Vary: Cookie` makes one copy per user, or none
 
 ```console
-$ httpcache -R 'Cache-Control: max-age=600' -R 'Vary: Cookie' -H 'Cookie: sid=a' --after 10 -N 'Cookie: sid=b' --cache shared
+$ proofkit httpcache -R 'Cache-Control: max-age=600' -R 'Vary: Cookie' -H 'Cookie: sid=a' --after 10 -N 'Cookie: sid=b' --cache shared
 response 200 to GET, received Thu, 01 Jan 2026 00:00:00 GMT (no Date: times are relative)
 shared cache (CDN, proxy)
   store:     yes, storable because of max-age [RFC 9111 §3]
@@ -412,7 +415,7 @@ only through a Cache Rule and CloudFront keys on what its cache policy lists, so
 ### `Pragma: no-cache` in a response
 
 ```console
-$ httpcache -R 'Pragma: no-cache' -R 'Date: Wed, 09 Dec 2026 10:00:00 GMT' -R 'Last-Modified: Mon, 09 Nov 2026 10:00:00 GMT' --cache private --compare --after 60
+$ proofkit httpcache -R 'Pragma: no-cache' -R 'Date: Wed, 09 Dec 2026 10:00:00 GMT' -R 'Last-Modified: Mon, 09 Nov 2026 10:00:00 GMT' --cache private --compare --after 60
 response 200 to GET, received Wed, 09 Dec 2026 10:00:00 GMT
 private cache (browser)
   store:     yes, storable because of a heuristically cacheable status [RFC 9111 §3]

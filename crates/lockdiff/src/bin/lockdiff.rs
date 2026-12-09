@@ -434,10 +434,10 @@ fn cmd_explain(args: &[String]) -> Result<bool, Fail> {
     Ok(true)
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     // -h/--help and -V/--version anywhere before `--` (CLI.md)
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
         // on a terminal: the usage on stderr, exit 2, instead of waiting
         cli::stdin_or_usage(USAGE);
@@ -445,7 +445,7 @@ fn main() -> ExitCode {
     }
     let r = match args[0].as_str() {
         "help" => {
-            println!("{USAGE}");
+            println!("{}", cli::usage_text(USAGE));
             Ok(true)
         }
         "list" => cmd_list(&args[1..]),
