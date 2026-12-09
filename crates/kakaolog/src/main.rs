@@ -1,17 +1,21 @@
 //! `kakaolog` command line: read a KakaoTalk chat export into a table.
-use std::io::{Read, Write};
+use std::io::Write;
 use std::process::ExitCode;
 
+#[path = "cli_std.rs"]
+mod cli;
+
 use kakaolog::synth::{Options, Paste, synth};
-use kakaolog::{Format, Reason};
+use kakaolog::{Chat, Format, Reason};
 
 const USAGE: &str = "usage:
-  kakaolog [--tsv | --json | --summary] [--format ID] [FILE]
+  kakaolog [--tsv | --json | --summary] [--format ID] [FILE | -]
   kakaolog synth --format ID [--messages N] [--seed S] [--paste quote|block|same-minute] [--rate PERMILLE]
   kakaolog formats
 
-Reads a KakaoTalk export (FILE or standard input) and prints one message per
-line (--tsv, the default), the whole chat as JSON (--json), or counts
+Reads a KakaoTalk export (FILE, or standard input when FILE is - or absent)
+and prints one message per line (--tsv, the default), one JSON line for the
+file (--json: input, ok, findings, then the whole chat), or counts
 (--summary). The format is detected unless --format gives it. Messages that
 may be text pasted inside the previous message carry doubt reasons
 (order, date, day, trail, name): check those lines in the original.
@@ -19,83 +23,127 @@ may be text pasted inside the previous message carry doubt reasons
 `synth` writes a synthetic export (no real conversation) for tests and demos.
 `formats` lists the format ids.
 
-Exit status: 0 read, 1 usage or I/O error, 3 format not recognized.";
+Exit status: 0 read, 1 not a KakaoTalk export this reader knows (every line
+is then listed as unparsed), 2 usage or I/O error.";
 
-fn run() -> Result<ExitCode, String> {
+fn run() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("-h" | "--help") => {
-            println!("{USAGE}");
-            return Ok(ExitCode::SUCCESS);
-        }
         Some("formats") => {
+            if let Some(a) = cli::operands(args[1..].to_vec()).first() {
+                cli::usage_error(format_args!("formats takes no arguments ('{a}')"));
+            }
             for f in Format::ALL {
                 println!("{}\t{}", f.id(), f.label_ko());
             }
-            return Ok(ExitCode::SUCCESS);
+            return ExitCode::SUCCESS;
         }
         Some("synth") => return synth_cmd(&args[1..]),
         _ => {}
     }
     let mut mode = "tsv";
     let mut format: Option<Format> = None;
-    let mut file: Option<String> = None;
+    let mut files: Vec<String> = Vec::new();
     let mut i = 0;
     while i < args.len() {
-        match args[i].as_str() {
+        let a = args[i].as_str();
+        match a {
             "--tsv" => mode = "tsv",
             "--json" => mode = "json",
             "--summary" => mode = "summary",
             "--format" => {
                 i += 1;
-                let v = args.get(i).ok_or("--format needs a value")?;
-                format = Some(
-                    Format::from_id(v)
-                        .ok_or_else(|| format!("unknown format {v} (see `kakaolog formats`)"))?,
-                );
+                let Some(v) = args.get(i) else {
+                    cli::usage_error("--format needs a value (see 'kakaolog formats')")
+                };
+                format = Some(Format::from_id(v).unwrap_or_else(|| {
+                    cli::usage_error(format_args!(
+                        "unknown format '{v}' (see 'kakaolog formats')"
+                    ))
+                }));
             }
-            a if a.starts_with("--") => return Err(format!("unknown option {a}\n{USAGE}")),
-            a => {
-                if file.is_some() {
-                    return Err(USAGE.to_string());
-                }
-                file = Some(a.to_string());
+            "--" => {
+                files.extend(args[i + 1..].iter().cloned());
+                break;
             }
+            "-" => files.push(a.to_string()),
+            _ if a.starts_with('-') => cli::usage_error(format_args!("unknown option '{a}'")),
+            _ => files.push(a.to_string()),
         }
         i += 1;
     }
-    let bytes = match file.as_deref() {
-        None | Some("-") => {
-            let mut b = Vec::new();
-            std::io::stdin()
-                .read_to_end(&mut b)
-                .map_err(|e| format!("stdin: {e}"))?;
-            b
-        }
-        Some(p) => std::fs::read(p).map_err(|e| format!("{p}: {e}"))?,
+    if files.len() > 1 {
+        cli::usage_error("one FILE at a time");
+    }
+    let input = files.pop().unwrap_or_else(|| "-".to_string());
+    let bytes = if input == "-" {
+        cli::read_stdin(USAGE)
+    } else {
+        std::fs::read(&input).unwrap_or_else(|e| cli::fatal(format_args!("{input}: {e}")))
     };
     let chat = match format {
         None => kakaolog::parse(&bytes),
         Some(f) => kakaolog::parse_bytes_as(&bytes, f),
     };
+    let known = chat.format != Format::Unknown;
     let out = match mode {
         "json" => {
-            let mut s = chat.to_json();
+            let mut s = cli::json_line(&input, known, &findings(&chat), &chat.to_json());
             s.push('\n');
             s
         }
         "summary" => summary(&chat),
         _ => chat.to_tsv(),
     };
-    std::io::stdout()
-        .lock()
-        .write_all(out.as_bytes())
-        .map_err(|e| format!("stdout: {e}"))?;
-    if chat.format == Format::Unknown {
-        eprintln!("kakaolog: not a KakaoTalk export this reader knows (see `kakaolog formats`)");
-        return Ok(ExitCode::from(3));
+    if let Err(e) = std::io::stdout().lock().write_all(out.as_bytes()) {
+        cli::fatal(format_args!("standard output: {e}"));
     }
-    Ok(ExitCode::SUCCESS)
+    if !known {
+        eprintln!("kakaolog: not a KakaoTalk export this reader knows (see 'kakaolog formats')");
+        return ExitCode::from(cli::EXIT_FAIL as u8);
+    }
+    ExitCode::SUCCESS
+}
+
+/// The `--json` findings: the file is not an export this reader knows
+/// (high), a message that may be pasted text (low, with its reasons), a line
+/// before the first message that reads as nothing (low).
+fn findings(chat: &Chat) -> Vec<String> {
+    let mut v = Vec::new();
+    if chat.format == Format::Unknown {
+        v.push(cli::finding_json(
+            "kakaolog/unknown-format",
+            "high",
+            "not a KakaoTalk export this reader knows (see 'kakaolog formats')",
+        ));
+    }
+    for m in &chat.messages {
+        let Some(d) = m.doubt else { continue };
+        let ids: Vec<&str> = d.iter().map(|r| r.id()).collect();
+        let quoted: Vec<String> = ids.iter().map(|r| format!("\"{r}\"")).collect();
+        v.push(cli::finding_with(
+            "kakaolog/possibly-pasted",
+            "low",
+            &format!(
+                "line {} may be chat text pasted inside the previous message ({})",
+                m.line_no,
+                ids.join(", ")
+            ),
+            &format!("\"line\":{},\"reasons\":[{}]", m.line_no, quoted.join(",")),
+        ));
+    }
+    if chat.format != Format::Unknown {
+        for &n in &chat.unparsed {
+            v.push(cli::finding_with(
+                "kakaolog/unparsed-line",
+                "low",
+                &format!("line {n} is not a message and comes before the first message"),
+                &format!("\"line\":{n}"),
+            ));
+        }
+    }
+    v
 }
 
 fn summary(chat: &kakaolog::Chat) -> String {
@@ -136,47 +184,50 @@ fn summary(chat: &kakaolog::Chat) -> String {
     s
 }
 
-fn synth_cmd(args: &[String]) -> Result<ExitCode, String> {
+fn synth_cmd(args: &[String]) -> ExitCode {
     let mut o = Options::new(Format::PcKo, 200, 1);
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
+        if !matches!(
+            a,
+            "--format" | "--messages" | "--seed" | "--paste" | "--rate"
+        ) {
+            if a.starts_with('-') {
+                cli::usage_error(format_args!("unknown option '{a}'"));
+            }
+            cli::usage_error(format_args!("synth takes no operands ('{a}')"));
+        }
         i += 1;
-        let v = args.get(i).ok_or_else(|| format!("{a} needs a value"))?;
+        let Some(v) = args.get(i) else {
+            cli::usage_error(format_args!("{a} needs a value"))
+        };
+        let bad = || -> ! { cli::usage_error(format_args!("bad {a} '{v}'")) };
         match a {
             "--format" => {
-                o.format = Format::from_id(v).ok_or_else(|| format!("unknown format {v}"))?
+                o.format = Format::from_id(v)
+                    .filter(|f| *f != Format::Unknown)
+                    .unwrap_or_else(|| bad())
             }
-            "--messages" => o.messages = v.parse().map_err(|_| format!("bad --messages {v}"))?,
-            "--seed" => o.seed = v.parse().map_err(|_| format!("bad --seed {v}"))?,
+            "--messages" => o.messages = v.parse().unwrap_or_else(|_| bad()),
+            "--seed" => o.seed = v.parse().unwrap_or_else(|_| bad()),
             "--paste" => {
-                o.paste = Paste::from_id(v).ok_or_else(|| format!("bad --paste {v}"))?;
+                o.paste = Paste::from_id(v).unwrap_or_else(|| bad());
                 if o.rate_permille == 0 {
                     o.rate_permille = 10;
                 }
             }
-            "--rate" => o.rate_permille = v.parse().map_err(|_| format!("bad --rate {v}"))?,
-            _ => return Err(format!("unknown option {a}\n{USAGE}")),
+            _ => o.rate_permille = v.parse().unwrap_or_else(|_| bad()),
         }
         i += 1;
     }
-    if o.format == Format::Unknown {
-        return Err("synth needs a known --format".into());
-    }
     let (text, _) = synth(&o).render();
-    std::io::stdout()
-        .lock()
-        .write_all(text.as_bytes())
-        .map_err(|e| format!("stdout: {e}"))?;
-    Ok(ExitCode::SUCCESS)
+    if let Err(e) = std::io::stdout().lock().write_all(text.as_bytes()) {
+        cli::fatal(format_args!("standard output: {e}"));
+    }
+    ExitCode::SUCCESS
 }
 
 fn main() -> ExitCode {
-    match run() {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("kakaolog: {e}");
-            ExitCode::from(1)
-        }
-    }
+    run()
 }

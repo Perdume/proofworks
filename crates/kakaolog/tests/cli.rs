@@ -41,8 +41,9 @@ fn cli() {
     assert!(common::json_ok(json.trim_end()), "{json}");
     assert!(
         json.starts_with(
-            "{\"format\":\"csv\",\"format_label\":\"PC·맥 CSV\",\"encoding\":\"utf-8-bom\""
-        ),
+            "{\"input\":\"-\",\"ok\":true,\"findings\":[],\"format\":\"csv\",\"format_label\":\"PC·맥 CSV\",\"encoding\":\"utf-8-bom\""
+        ) && json.ends_with("}\n")
+            && json.matches('\n').count() == 1,
         "{json}"
     );
 
@@ -71,7 +72,20 @@ fn cli() {
     );
     assert!(s.contains("# unparsed: 4 5 6"), "{s}");
 
-    // not an export: exit 3, nothing lost
+    // JSON findings: one per possibly pasted message, with its reasons
+    let path = data("android-ko-pasted.txt");
+    let out = bin().args(["--json", &path]).output().unwrap();
+    assert!(out.status.success());
+    let json = String::from_utf8(out.stdout).unwrap();
+    assert!(common::json_ok(json.trim_end()), "{json}");
+    assert!(
+        json.contains(
+            "{\"rule\":\"kakaolog/possibly-pasted\",\"severity\":\"low\",\"message\":\"line 7 may be chat text pasted inside the previous message (order, date, name)\",\"line\":7,\"reasons\":[\"order\",\"date\",\"name\"]}"
+        ),
+        "{json}"
+    );
+
+    // not an export: exit 1, nothing lost
     let mut child = bin()
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -85,7 +99,7 @@ fn cli() {
         .write_all(b"hello\nworld\n")
         .unwrap();
     let out = child.wait_with_output().unwrap();
-    assert_eq!(out.status.code(), Some(3));
+    assert_eq!(out.status.code(), Some(1));
     assert!(
         String::from_utf8(out.stdout)
             .unwrap()
@@ -103,8 +117,63 @@ fn cli() {
         assert_eq!((chat.format.id(), chat.messages.len()), (f, 50));
     }
 
-    // usage errors
-    assert_eq!(bin().arg("--nope").output().unwrap().status.code(), Some(1));
+    // the same with --json: ok false, a high finding, exit 1
+    let mut child = bin()
+        .arg("--json")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"hello\x7f\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let json = String::from_utf8(out.stdout).unwrap();
+    assert!(common::json_ok(json.trim_end()), "{json}");
+    assert!(
+        json.starts_with(
+            "{\"input\":\"-\",\"ok\":false,\"findings\":[{\"rule\":\"kakaolog/unknown-format\",\"severity\":\"high\""
+        ),
+        "{json}"
+    );
+
+    // usage and I/O errors: exit 2
+    let out = bin().arg("--nope").output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8(out.stderr).unwrap(),
+        "kakaolog: unknown option '--nope'\nTry 'kakaolog --help'.\n"
+    );
+    assert_eq!(
+        bin()
+            .arg("/nonexistent/chat.txt")
+            .output()
+            .unwrap()
+            .status
+            .code(),
+        Some(2)
+    );
+    assert_eq!(
+        bin()
+            .args(["synth", "--rate"])
+            .output()
+            .unwrap()
+            .status
+            .code(),
+        Some(2)
+    );
+    let out = bin().args(["synth", "--help"]).output().unwrap();
+    assert!(out.status.success() && String::from_utf8(out.stdout).unwrap().starts_with("usage:"));
+    let out = bin().arg("-V").output().unwrap();
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        format!("kakaolog {}\n", env!("CARGO_PKG_VERSION"))
+    );
     assert_eq!(
         bin()
             .args(["--format", "pager"])
@@ -112,7 +181,7 @@ fn cli() {
             .unwrap()
             .status
             .code(),
-        Some(1)
+        Some(2)
     );
     let out = bin().arg("formats").output().unwrap();
     assert_eq!(String::from_utf8(out.stdout).unwrap().lines().count(), 8);

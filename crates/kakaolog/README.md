@@ -129,7 +129,7 @@ as block separators.
 ## CLI
 
 ```
-kakaolog [--tsv | --json | --summary] [--format ID] [FILE]
+kakaolog [--tsv | --json | --summary] [--format ID] [FILE | -]
 kakaolog synth --format ID [--messages N] [--seed S] [--paste quote|block|same-minute] [--rate PERMILLE]
 kakaolog formats
 ```
@@ -144,8 +144,15 @@ line	last	date	time	sender	kind	doubt	text
 8	8	2024-01-04	15:11	이 서연	text		확인
 ```
 
-Exit status: 0 read, 1 usage or I/O error, 3 not a format this reader knows
-(every line is then listed as unparsed).
+`--json` writes one line in the repository's JSON Lines shape ([CLI.md](../../CLI.md)):
+`input`, `ok` (the format was recognized), `findings`, then the fields of
+`Chat::to_json()`. Each possibly pasted message is a `kakaolog/possibly-pasted`
+finding (severity `low`, with `line` and `reasons`), a line before the first
+message that reads as nothing is `kakaolog/unparsed-line` (`low`), and a file
+this reader does not recognize is `kakaolog/unknown-format` (`high`).
+
+Exit status (CLI.md): 0 read, 1 not a KakaoTalk export this reader knows (every
+line is then listed as unparsed), 2 usage or I/O error.
 
 ## 새 형식 샘플 보내는 법 (for users)
 
