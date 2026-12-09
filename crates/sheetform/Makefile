@@ -1,5 +1,5 @@
-# sheetform gate (product bundle: zipkit + hanenc + csvguard, with stand-ins for xlsxread,
-# sheetmap and ooxml until those merge). Run from the repository root as
+# sheetform gate (product bundle: zipkit + hanenc + csvguard + ooxml, with stand-ins for
+# xlsxread and sheetmap until those merge). Run from the repository root as
 # `make verify.sheetform`, or here as `make verify`.
 #
 # verify (quick, no network, no LibreOffice; about 25 s cold, 6 s warm on 4 vCPU):

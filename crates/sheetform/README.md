@@ -4,8 +4,8 @@ Turn one table into another system's upload form with a saved recipe: a shopping
 sheet into a courier's invoice upload form, a staff list into another system's form. A CLI
 and an offline single-file web app (안올림 · 양식 변환기) built from the same Rust code. No
 dependency outside this workspace: [`zipkit`](../zipkit) (ZIP), [`hanenc`](../hanenc) (CP949
-and encoding detection), [`csvguard`](../csvguard) (CSV), and for now stand-ins for three
-engines that have not merged yet (see [Stand-ins](#stand-ins)).
+and encoding detection), [`csvguard`](../csvguard) (CSV), [`ooxml`](../ooxml) (.xlsx writer),
+and for now stand-ins for two engines that have not merged yet (see [Stand-ins](#stand-ins)).
 
 ## 사용법
 
@@ -112,7 +112,7 @@ as `--json`. Only `src/wasm.rs` has `unsafe`.
 
 ## Stand-ins
 
-Three engines this product bundles have not merged yet. `src/standin/` holds stand-ins with the
+Two engines this product bundles have not merged yet. `src/standin/` holds stand-ins with the
 API of each one's contract, so the product, its gate and the app work now; when an engine
 merges, its module goes away and `lib.rs` imports the crate.
 
@@ -120,7 +120,6 @@ merges, its module goes away and `lib.rs` imports the crate.
 |---|---|---|
 | `standin::xlsxread` | `xlsxread` (brief R2-01) | `Workbook::open(parts)`, `sheets()`, `read(i) -> Table { rows: Vec<Vec<Cell>>, merged, max_col }`, `Cell { value, display, formula }` |
 | `standin::sheetmap` | `sheetmap` (brief R2-05) | recipe JSON with a version, `run(recipe, table) -> (Table, Vec<Warning { row, col, why }>)`, `validate`, `explain` |
-| `standin::ooxml` | `ooxml` writer (PR #146) | `WorkbookWriter::new/start_sheet/push_row/finish -> Package { parts, report }`, `Value::{Empty, Text, Number}` |
 
 The stand-ins read and do what this product needs and are tested only through it; the engines'
 own gates (thousands of generated workbooks against openpyxl and LibreOffice, exhaustive phone and

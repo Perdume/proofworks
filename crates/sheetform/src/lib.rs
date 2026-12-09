@@ -16,8 +16,8 @@
 //! - [`write`]: the result as `.xlsx` (every cell typed up front, so `010…` and `06236`
 //!   keep their zeros) or CSV (UTF-8 with BOM, or CP949 for older upload pages).
 //!
-//! Engines: `zipkit` (ZIP), `hanenc` (CP949, encodings), `csvguard` (CSV), and
-//! `xlsxread`, `sheetmap`, `ooxml` (stand-ins in [`standin`] until they merge).
+//! Engines: `zipkit` (ZIP), `hanenc` (CP949, encodings), `csvguard` (CSV), `ooxml` (.xlsx
+//! writer), and `xlsxread`, `sheetmap` (stand-ins in [`standin`] until they merge).
 #![deny(unsafe_code)]
 
 pub mod json;
@@ -26,7 +26,7 @@ pub mod standin;
 pub mod wasm;
 
 pub use standin::sheetmap;
-use standin::{ooxml, xlsxread};
+use standin::xlsxread;
 
 use json::Json;
 use sheetmap::{ColRef, PhoneStyle, Recipe, Step, Table};

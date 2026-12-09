@@ -21,3 +21,4 @@ crate-type = ["cdylib", "rlib"]
 zipkit = { version = "0.1.0", path = "../zipkit" }
 hanenc = { version = "0.1.0", path = "../hanenc" }
 csvguard = { version = "0.1.0", path = "../csvguard" }
+ooxml = { version = "0.1.0", path = "../ooxml", default-features = false }
