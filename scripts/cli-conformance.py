@@ -197,6 +197,11 @@ JSON_CASES = [
     ("fname", ["match", "--json", "--roster", "{f:학번,이름\n10201,이민\n10202,이민수\n}", NASTY, "10201_이민.hwp"]),
     # Tools that joined after the first round; they keep their report fields
     # after input, ok and findings.
+    ("clubassign", ["solve", "--json", "{f:학번,이름,1지망,2지망\n10101," + NASTY.replace("\t", " ").replace(",", " ") + ",코딩반,댄스부\n10102,b,코딩반,"
+                    + NASTY.replace("\t", " ").replace(",", " ") + "\n}", "--cap", "{f:동아리,정원\n코딩반,1\n댄스부,1\n"
+                    + NASTY.replace("\t", " ").replace(",", " ") + ",1\n}", "--seed", NASTY]),
+    ("clubassign", ["inspect", "--json", "{f:학번,이름,1지망\n10101," + NASTY.replace("\t", " ").replace(",", " ") + ",코딩 반\n10102,b,코딩반\n}"]),
+    ("clubassign", ["verify", "--json", "{r:crates/clubassign/tests/data/small/결과-옮김.xlsx}"]),
     ("csvfix", ["check", "--json", "{f:id,name\n007," + NASTY + "\n}"]),
     ("ghaflow", ["check", "--json", "{f:on: push\njobs:\n  t:\n    runs-on: x\n    strategy:\n      matrix:\n"
                  "        py: [3.10, \"" + NASTY.replace("\\", "\\\\").replace('"', '\\"') + "\"]\n    steps: []\n}"]),
