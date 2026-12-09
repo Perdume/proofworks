@@ -6,6 +6,7 @@
 //! only needs one digest per block of cases.
 #![allow(dead_code)]
 
+pub mod color;
 pub mod inc;
 pub mod url;
 
@@ -273,15 +274,21 @@ pub fn predict(case: &Case) -> Outcome {
                         .entries_before()
                         .iter()
                         .filter(|x| x.key() == k.as_bytes())
-                        .any(|x| format_value(x.value(), *ty).is_none());
-                    return fail(128, if typed_bad { None } else { Some(e.line()) });
+                        .find(|x| format_value(x.value(), *ty).is_none());
+                    return fail(
+                        128,
+                        match typed_bad {
+                            Some(x) => type_error_line(*ty, x.line()),
+                            None => Some(e.line()),
+                        },
+                    );
                 }
             };
             let mut items = Vec::new();
             for e in cfg.get_all(key) {
                 match format_value(e.value(), *ty) {
                     Some(v) => items.push(v),
-                    None => return fail(128, None),
+                    None => return fail(128, type_error_line(*ty, e.line())),
                 }
             }
             if items.is_empty() {
@@ -393,8 +400,19 @@ fn format_value(v: Option<&[u8]>, ty: Option<&str>) -> Option<Vec<u8>> {
             Ok(BoolOrInt::Int(n)) => Some(n.to_string().into_bytes()),
             Err(_) => None,
         },
+        // The oracle is 2.43: no `#rgb`.
+        Some("color") => gitconfig::color::parse_before_2_46(v?)
+            .ok()
+            .map(|c| c.to_ansi()),
         Some(t) => panic!("type {t}"),
     }
+}
+
+/// git reports a bad `--type=color` value through the config callback, so
+/// it also says `bad config line N` (the entry's line); bool and int errors
+/// die with their own message.
+fn type_error_line(ty: Option<&str>, line: usize) -> Option<usize> {
+    (ty == Some("color")).then_some(line)
 }
 
 // ---------------------------------------------------------------- families
@@ -989,6 +1007,16 @@ fn list_case(doc: Vec<u8>) -> Case {
     }
 }
 
+/// The families the other-readers corpus is made of (tests/readers.rs,
+/// research/gitconfig/thirdparty/readers): all but the `--type=color`
+/// ones, whose files are one `[c] k = <value>` entry each and came later.
+pub fn reader_families() -> Vec<Family> {
+    families()
+        .into_iter()
+        .filter(|f| !f.name.starts_with("color"))
+        .collect()
+}
+
 pub fn families() -> Vec<Family> {
     vec![
         Family {
@@ -1056,6 +1084,21 @@ pub fn families() -> Vec<Family> {
             name: "urlmatch",
             len: 12_000,
             make: |i, s| url::random_case(&mut Rng::new(s ^ 6, i as u64)),
+        },
+        Family {
+            name: "colorw<=3",
+            len: color::words_len(),
+            make: |i, _| color::words_case(i),
+        },
+        Family {
+            name: "colorb<=4",
+            len: exhaustive(color::BYTES, 4).len(),
+            make: |i, _| color::bytes_case(i),
+        },
+        Family {
+            name: "color",
+            len: 8_000,
+            make: |i, s| color::random_case(&mut Rng::new(s ^ 7, i as u64)),
         },
     ]
 }

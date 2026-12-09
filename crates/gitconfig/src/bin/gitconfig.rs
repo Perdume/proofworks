@@ -7,7 +7,7 @@ use std::process::ExitCode;
 
 use gitconfig::edit::{self, EditError, ValuePattern};
 use gitconfig::value::{self, BoolOrInt};
-use gitconfig::{Dialect, lint};
+use gitconfig::{Dialect, color, lint};
 
 const USAGE: &str = "\
 usage: gitconfig [--git244] <command> FILE [args]
@@ -19,7 +19,7 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    onbranch:, hasconfig:remote.*.url:)
                                    from the current directory's repository
   get [--type T] [--all] FILE KEY  like git config -f FILE --get[-all] KEY
-                                   T: bool | int | bool-or-int
+                                   T: bool | int | bool-or-int | color
   get-urlmatch [-z] [--type T] FILE NAME URL
                                    like git config -f FILE --get-urlmatch:
                                    the http.<url>.* (or any section) entry
@@ -41,7 +41,8 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    go-git read the values git reads
   lint FILE...                     report constructs other readers misread
 
-  --git244   use git <= 2.44 value whitespace rules (default: 2.45+)
+  --git244   read as git <= 2.44 does: its value whitespace rules,
+             and no #rgb colors (default: current git)
 ";
 
 fn die(msg: &str, code: u8) -> ExitCode {
@@ -109,8 +110,25 @@ fn take_opt(args: &mut Vec<String>, flag: &str) -> Option<String> {
     }
 }
 
-/// `--type=bool|int|bool-or-int` formatting, dying like git on bad values.
-fn format_typed(v: Option<&[u8]>, ty: &str, key: &str, path: &str) -> Result<Vec<u8>, ExitCode> {
+/// Why a `--type` conversion failed.
+enum Bad {
+    /// git died with its own message (bool and int).
+    Died(ExitCode),
+    /// `--type=color`: git printed this error and the config callback
+    /// failed, so `--get` dies with `bad config line N` and
+    /// `--get-urlmatch` goes on to the next key.
+    Color(String),
+}
+
+/// `--type=bool|int|bool-or-int|color` formatting, as git's
+/// `format_config`.
+fn format_typed(
+    v: Option<&[u8]>,
+    ty: &str,
+    key: &str,
+    path: &str,
+    dialect: Dialect,
+) -> Result<Vec<u8>, Bad> {
     let tf = |b: bool| {
         if b {
             b"true".to_vec()
@@ -119,27 +137,62 @@ fn format_typed(v: Option<&[u8]>, ty: &str, key: &str, path: &str) -> Result<Vec
         }
     };
     let shown = String::from_utf8_lossy(v.unwrap_or_default()).into_owned();
+    let numeric = |err: &dyn std::fmt::Display| {
+        Bad::Died(die(
+            &format!("fatal: bad numeric config value '{shown}' for '{key}' in file {path}: {err}"),
+            128,
+        ))
+    };
     match ty {
-        "bool" => value::boolean(v)
-            .map(tf)
-            .map_err(|_| die(&format!("fatal: bad boolean config value '{shown}' for '{key}'"), 128)),
+        "bool" => value::boolean(v).map(tf).map_err(|_| {
+            Bad::Died(die(
+                &format!("fatal: bad boolean config value '{shown}' for '{key}'"),
+                128,
+            ))
+        }),
         "int" => value::int64(Some(v.unwrap_or_default()))
             .map(|n| n.to_string().into_bytes())
-            .map_err(|err| {
-                die(
-                    &format!("fatal: bad numeric config value '{shown}' for '{key}' in file {path}: {err}"),
-                    128,
-                )
-            }),
+            .map_err(|err| numeric(&err)),
         "bool-or-int" => match value::bool_or_int(v) {
             Ok(BoolOrInt::Bool(b)) => Ok(tf(b)),
             Ok(BoolOrInt::Int(n)) => Ok(n.to_string().into_bytes()),
-            Err(err) => Err(die(
-                &format!("fatal: bad numeric config value '{shown}' for '{key}' in file {path}: {err}"),
-                128,
-            )),
+            Err(err) => Err(numeric(&err)),
         },
-        other => Err(die(&format!("error: unsupported type {other}"), 129)),
+        "color" => {
+            let Some(v) = v else {
+                return Err(Bad::Color(format!("error: missing value for '{key}'")));
+            };
+            let parsed = match dialect {
+                Dialect::Git244 => color::parse_before_2_46(v),
+                _ => color::parse(v),
+            };
+            parsed.map(|c| c.to_ansi()).map_err(|_| {
+                // git prints the value up to a NUL, as a C string.
+                let end = v.iter().position(|&c| c == 0).unwrap_or(v.len());
+                Bad::Color(format!(
+                    "error: invalid color value: {}",
+                    String::from_utf8_lossy(&v[..end])
+                ))
+            })
+        }
+        other => Err(Bad::Died(die(
+            &format!("error: unsupported type {other}"),
+            129,
+        ))),
+    }
+}
+
+/// `--get` dying on a bad typed value of the entry on `line`.
+fn typed_death(bad: Bad, line: usize, path: &str) -> ExitCode {
+    match bad {
+        Bad::Died(c) => c,
+        Bad::Color(msg) => {
+            eprintln!("{msg}");
+            die(
+                &format!("fatal: bad config line {line} in file {path}"),
+                128,
+            )
+        }
     }
 }
 
@@ -183,9 +236,20 @@ fn get_urlmatch(
         }
         let key = String::from_utf8_lossy(m.key).into_owned();
         let v = match ty {
-            Some(t) => match format_typed(m.entry.value(), t, &key, path) {
+            Some(t) => match format_typed(m.entry.value(), t, &key, path, dialect) {
                 Ok(b) => Some(b),
-                Err(c) => return c,
+                Err(Bad::Died(c)) => return c,
+                Err(Bad::Color(msg)) => {
+                    // git ignores format_config's failure here: what it
+                    // had formatted (the key and delimiter) is printed
+                    // without a terminator, and the next key follows.
+                    eprintln!("{msg}");
+                    if show_keys {
+                        buf.push(delim);
+                    }
+                    let _ = stdout.write_all(&buf);
+                    continue;
+                }
             },
             None => m.entry.value().map(<[u8]>::to_vec),
         };
@@ -321,6 +385,19 @@ fn main() -> ExitCode {
             let cfg = match gitconfig::parse_with(&input, dialect) {
                 Ok(c) => c,
                 Err(e) => {
+                    // git formats each match while it parses, so a bad
+                    // typed value before the bad line dies first.
+                    if let (Some(t), Ok(k)) = (ty.as_deref(), gitconfig::Key::parse(key)) {
+                        for x in e
+                            .entries_before()
+                            .iter()
+                            .filter(|x| x.key() == k.as_bytes())
+                        {
+                            if let Err(bad) = format_typed(x.value(), t, key, path, dialect) {
+                                return typed_death(bad, x.line(), path);
+                            }
+                        }
+                    }
                     return die(
                         &format!("fatal: bad config line {} in file {path}", e.line()),
                         128,
@@ -336,17 +413,23 @@ fn main() -> ExitCode {
             if hits.is_empty() {
                 return ExitCode::from(1);
             }
-            for e in hits {
+            // git formats every match (and can die on any of them)
+            // before it prints the last one.
+            let mut out = Vec::new();
+            for e in cfg.get_all(key) {
                 let v = e.value();
                 let mut line: Vec<u8> = match ty.as_deref() {
                     None => v.unwrap_or_default().to_vec(),
-                    Some(t) => match format_typed(v, t, key, path) {
+                    Some(t) => match format_typed(v, t, key, path, dialect) {
                         Ok(b) => b,
-                        Err(c) => return c,
+                        Err(bad) => return typed_death(bad, e.line(), path),
                     },
                 };
                 line.push(b'\n');
-                let _ = stdout.write_all(&line);
+                out.push(line);
+            }
+            for line in &out[out.len() - hits.len()..] {
+                let _ = stdout.write_all(line);
             }
             ExitCode::SUCCESS
         }

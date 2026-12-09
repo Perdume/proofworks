@@ -164,4 +164,12 @@ fn readme_examples() {
     assert!(added.ends_with(b"\tfetch = +refs/heads/*:refs/remotes/origin/*\n"));
     let removed = edit::unset(Some(&added), "user.name", ValuePattern::Any).unwrap();
     assert_eq!(&removed[..20], b"[remote \"origin\"]\n\tu");
+
+    // README colors.
+    use gitconfig::color::{self, Spec};
+    let c = color::parse(b"bold brightred #1e1e2e").unwrap();
+    assert_eq!((c.fg, c.bg), (Spec::Ansi(91), Spec::Rgb(0x1e, 0x1e, 0x2e)));
+    assert_eq!(c.to_ansi(), b"\x1b[1;91;48;2;30;30;46m");
+    assert!(color::parse_before_2_46(b"#f80").is_err());
+    assert_eq!(color::parse(b"#f80").unwrap().fg, Spec::Rgb(0xff, 0x88, 0));
 }

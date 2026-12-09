@@ -6,7 +6,8 @@ repository's container: git 2.43.0 (Ubuntu `1:2.43.0-1ubuntu7.4`, which
 carries the 2.43.7 security fixes), go-git v5.19.4, npm `ini` 7.0.0,
 libgit2 1.9.7, gix-config 0.63.0, dulwich 1.2.22, GitPython 3.2.1. For
 git, the relevant source is also compared with v2.52.0 (the current
-release) where noted. `gitconfig lint` reports every construct listed here.
+release) where noted. `gitconfig lint` reports every construct listed in
+§1 to §8.
 
 Shell setup for the git reproducers:
 
@@ -364,3 +365,53 @@ rejects (which `lint` rejects too). `tests/readers.rs` checks this against
 the recorded set (`tests/data/readers-divergent.txt`, which `run.sh`
 reproduces byte for byte), so a lint that stops flagging one of them fails
 `make verify`. None of this has been reported upstream.
+
+## 9. Colors: one `#rgb` stops `git status` on git 2.45 and older
+
+git 2.46 added the short `#rgb` form to color values (`#f80` for
+`#ff8800`). Older git rejects it, and a color git rejects is not skipped:
+the config callback fails, so every command that reads that key dies.
+With git 2.43:
+
+```sh
+git init -q r && cd r && git commit -q --allow-empty -m x
+git config color.diff.meta '#f80'
+git status     # error: invalid color value: #f80
+               # fatal: bad config variable 'color.diff.meta' in file '.git/config' at line 7
+               # exit 128; so do log, diff, show, commit, stash list
+git branch     # exit 0: it does not read color.diff.*
+```
+
+Put in a shared `~/.gitconfig` (dotfiles, a team bootstrap script), it
+works on a laptop with git 2.46+ and breaks `git status` on a server or CI
+image with an older git (Ubuntu 24.04 and Debian 12 ship 2.43 and 2.39).
+The same happens to any other value git does not read as a color, such as
+a misspelt attribute (`bold underline`; git's attribute is `ul`) or
+attributes in capitals (`Bold`: names are case-insensitive, attributes
+are not).
+
+One section is stricter still. Unknown slots are ignored everywhere
+(`color.diff.typo` does nothing) except under `color.grep`, where
+`grep_config` returns -1 for a slot it does not know, before looking at
+the value. `grep_config` is also the config callback of `git log`, `show`,
+`whatchanged` and `format-patch`, so a misspelt slot stops them:
+
+```sh
+git -c color.grep.lineNumbers=red log -1   # the slot is lineNumber
+# fatal: unable to parse 'color.grep.lineNumbers' from command-line config
+# exit 128 (git 2.43; grep.c has the same `if (i < 0) return -1;` in 2.52)
+```
+
+`color::parse` (2.46+) and `color::parse_before_2_46` are ports of
+`color_parse_mem`; `make verify` replays 38,530 `git config --type=color`
+cases against git 2.43 (README), and `research/gitconfig/color` checks the
+CLI's `get`/`get-urlmatch --type color` against git byte for byte (6,000
+cases, stderr included; `--get-urlmatch` does not die on a bad color, it
+prints the key without a value and goes on).
+
+gix-config-value 0.21.2 (gix-config 0.63.0) reads the same 58,058 of
+64,091 generated values as git 2.46, including `#rgb`; it differs only in
+corners (`research/gitconfig/color/LOG.txt`): it splits words on any
+Unicode white space (vertical tab, form feed, no-break space), which git
+does not, it rejects `-0` and `-01`, which git's `strtol` reads as 0 and
+-1, and it rejects a value with a NUL where git stops reading at the NUL.

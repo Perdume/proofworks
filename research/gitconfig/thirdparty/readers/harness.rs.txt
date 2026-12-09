@@ -385,7 +385,7 @@ fn main() {
     if args[1] == "dump" {
         let mut seen: HashSet<Vec<u8>> = HashSet::new();
         let mut out = Vec::new();
-        for fam in common::families() {
+        for fam in common::reader_families() {
             for i in 0..fam.len {
                 let Some(doc) = (fam.make)(i, 0).doc else { continue };
                 if doc.contains(&0) || !seen.insert(doc.clone()) {
