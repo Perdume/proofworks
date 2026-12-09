@@ -1,0 +1,122 @@
+//! The command-line tool, end to end.
+
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+fn run(args: &[&str], stdin: &[u8]) -> (i32, String, String) {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_yamlguard")).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    c.stdin.take().unwrap().write_all(stdin).unwrap();
+    let o = c.wait_with_output().unwrap();
+    (o.status.code().unwrap(), String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap())
+}
+
+#[test]
+fn help_and_version() {
+    for a in ["--help", "-h", "help"] {
+        let (code, out, err) = run(&[a], b"");
+        assert_eq!(code, 0);
+        assert!(out.starts_with("yamlguard - YAML 1.2 parser"), "{out}");
+        assert!(err.is_empty());
+    }
+    assert_eq!(run(&["check", "--help"], b"").0, 0);
+    let (code, out, _) = run(&["--version"], b"");
+    assert_eq!(code, 0);
+    assert_eq!(out, format!("yamlguard {}\n", env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn usage_errors_exit_2() {
+    for args in [&["frobnicate"][..], &["check", "--bogus"], &["check", "--max-depth"], &["check", "--max-depth", "x"], &["json", "a", "b"], &[]] {
+        let (code, out, err) = run(args, b"a: 1\n");
+        assert_eq!(code, 2, "{args:?}");
+        assert!(out.is_empty(), "{args:?}: {out}");
+        let lines: Vec<&str> = err.lines().collect();
+        assert_eq!(lines.len(), 2, "{args:?}: {err}");
+        assert!(lines[0].starts_with("yamlguard: "), "{err}");
+        assert_eq!(lines[1], "Try 'yamlguard --help'.");
+    }
+    let (code, _, err) = run(&["check", "/nonexistent/x.yaml"], b"");
+    assert_eq!(code, 2);
+    assert!(err.starts_with("yamlguard: /nonexistent/x.yaml: "), "{err}");
+}
+
+#[test]
+fn check_reports_the_first_error() {
+    assert_eq!(run(&["check"], b"a: [1, 2]\nb: {c: d}\n"), (0, String::new(), String::new()));
+    let (code, out, _) = run(&["check"], b"a: 1\n\tb: 2\n");
+    assert_eq!(code, 1);
+    assert_eq!(out, "<stdin>:2:2: tab character used as indentation\n");
+    // an alias to an anchor that is not defined
+    let (code, out, _) = run(&["check"], b"a: *x\n");
+    assert_eq!(code, 1);
+    assert!(out.contains("1:4: ") && out.contains("x"), "{out}");
+    // UTF-16 input
+    let mut b = vec![0xFF, 0xFE];
+    for u in "k: v\n".encode_utf16() {
+        b.extend(u.to_le_bytes());
+    }
+    assert_eq!(run(&["check"], &b).0, 0);
+}
+
+#[test]
+fn check_json_prints_one_line_per_file() {
+    let dir = std::env::temp_dir().join(format!("yamlguard-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let good = dir.join("good.yaml");
+    let bad = dir.join("bad.yaml");
+    std::fs::write(&good, "a: 1\n").unwrap();
+    std::fs::write(&bad, "a: \"x\n").unwrap();
+    let (code, out, _) = run(&["check", "--json", good.to_str().unwrap(), bad.to_str().unwrap()], b"");
+    assert_eq!(code, 1);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0], format!("{{\"file\":\"{}\",\"ok\":true}}", good.display()));
+    assert!(lines[1].starts_with(&format!("{{\"file\":\"{}\",\"ok\":false,\"error\":{{\"kind\":\"syntax\",\"line\":", bad.display())), "{}", lines[1]);
+    assert!(lines[1].ends_with("\"}}"), "{}", lines[1]);
+    let (code, out, _) = run(&["check", "--json"], b"x: \x01\n");
+    assert_eq!(code, 1);
+    assert!(out.starts_with("{\"file\":\"<stdin>\",\"ok\":false,\"error\":{\"kind\":\"encoding\",\"line\":1,\"column\":4,\"offset\":3,"), "{out}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn events_use_the_test_suite_format() {
+    let (code, out, _) = run(&["events"], b"--- !!map\n&a k: [*a, 'q']\n");
+    assert_eq!(code, 0);
+    assert_eq!(out, "+STR\n+DOC ---\n+MAP <tag:yaml.org,2002:map>\n=VAL &a :k\n+SEQ []\n=ALI *a\n=VAL 'q\n-SEQ\n-MAP\n-DOC\n-STR\n");
+    let (code, out, err) = run(&["events"], b"[a\n");
+    assert_eq!(code, 1);
+    assert!(out.is_empty());
+    assert!(err.starts_with("<stdin>:"), "{err}");
+}
+
+#[test]
+fn json_converts_each_document() {
+    let (code, out, _) = run(&["json"], b"a: 0x1F\nb: [yes, true, ~, 1e3, .5]\n--- text\n");
+    assert_eq!(code, 0);
+    assert_eq!(out, "{\"a\":31,\"b\":[\"yes\",true,null,1e3,0.5]}\n\"text\"\n");
+    let (code, out, _) = run(&["json", "--pretty"], b"a: [1]\n");
+    assert_eq!(code, 0);
+    assert_eq!(out, "{\n  \"a\": [\n    1\n  ]\n}\n");
+    // a key that JSON cannot hold
+    assert_eq!(run(&["json"], b"[1]: x\n").0, 1);
+}
+
+#[test]
+fn alias_bombs_are_refused() {
+    let mut s = String::from("a: &a [x, x, x, x, x, x, x, x, x, x]\n");
+    for w in ["a", "b", "c", "d", "e", "f", "g", "h", "i"].windows(2) {
+        s.push_str(&format!("{}: &{} [{}]\n", w[1], w[1], vec![format!("*{}", w[0]); 10].join(", ")));
+    }
+    let (code, out, err) = run(&["json"], s.as_bytes());
+    assert_eq!(code, 1);
+    assert!(out.is_empty());
+    assert!(err.contains("alias bomb"), "{err}");
+    // still valid YAML
+    assert_eq!(run(&["check"], s.as_bytes()).0, 0);
+    // a lower limit refuses a small expansion, a higher one allows it
+    assert_eq!(run(&["json", "--max-alias-expansion", "3"], b"a: &a [1, 2]\nb: *a\n").0, 1);
+    assert_eq!(run(&["json", "--max-alias-expansion", "100"], b"a: &a [1, 2]\nb: *a\n").0, 0);
+    assert_eq!(run(&["check", "--max-depth", "2"], b"[[[1]]]\n").0, 1);
+    assert_eq!(run(&["check", "--max-depth", "3"], b"[[[1]]]\n").0, 0);
+}

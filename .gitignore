@@ -33,3 +33,8 @@ node_modules/
 /evals/results/
 # Lean build output (lean/README.md)
 /lean/.lake/
+# yamlguard oracles (research/yamlguard/oracles/install.sh)
+/research/yamlguard/oracles/bin/
+/research/yamlguard/oracles/build/
+/research/yamlguard/oracles/src/
+/research/yamlguard/oracles/ref/
