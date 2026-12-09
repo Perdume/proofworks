@@ -3,6 +3,7 @@
 
 use mcpserve::Tool;
 
+pub mod compose;
 pub mod cors;
 pub mod dates;
 pub mod lockfile;
@@ -25,5 +26,6 @@ pub fn all() -> Vec<Tool> {
     tools.extend(dates::tools());
     tools.extend(url::tools());
     tools.extend(text::tools());
+    tools.extend(compose::tools());
     tools
 }

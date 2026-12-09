@@ -50,6 +50,11 @@
 #               cp949/euc_kr, Chromium EUC-KR form bytes, and 6,592 inserts
 #               into MySQL, PostgreSQL, SQL Server and Oracle; every cut fits
 #               when measured again
+#             - oracle (Docker Compose): composespec's recorded corpus (3,987
+#               cases, compose-go v2.17.0 on docker compose v5.7.1's config
+#               path) written to disk and asked through compose_config: the
+#               tool equals the engine on every case, and docker compose
+#               wherever the engine does
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP
