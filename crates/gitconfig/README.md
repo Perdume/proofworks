@@ -216,8 +216,21 @@ gitconfig rename-section [--git-scanner] FILE OLD NEW
 gitconfig remove-section [--git-scanner] FILE NAME
 gitconfig canonical FILE
 gitconfig portable [--valueless-true] FILE     # every library reads what git reads
-gitconfig lint FILE...                         # exit 1 if anything found
-gitconfig doctor [--all | --files]             # every file git reads here
+gitconfig lint [--format F] FILE...            # exit 1 if anything found
+gitconfig doctor [--all | --files] [--format F]  # every file git reads here
+```
+
+`--format json` prints one object per finding and line, `{"file", "line",
+"kind", "severity", "message"}`. `severity` is `breaks`, `silent`, `secret`
+or `portability`, and `kind` is the `Hazard` name or doctor's own
+(`MissingHelper`, `UnknownTool`, `GitRefuses` for a file git cannot read).
+`--format github` prints GitHub Actions annotations: errors for what breaks
+git and secrets, warnings for what git silently ignores, and notices for
+portability. A dotfiles repository can check its config on every push:
+
+```yaml
+- run: cargo install --git https://github.com/Perdume/proofworks gitconfig
+- run: gitconfig lint --format github .gitconfig
 ```
 
 ## Checking the configuration git actually uses
@@ -284,6 +297,8 @@ and the include files git skipped because they do not exist. It exits 0 when
 nothing is shown, 1 when something is, and 2 when git itself cannot read
 the configuration (a file it cannot parse, an include of a directory), as
 `git status` would then die. `--files` only lists the files.
+`--format json` and `--format github` print the same findings for
+programs and CI, as for `lint`.
 
 The file list is checked against git: `tests/doctor.rs` builds system,
 `$HOME`, XDG, repository, linked worktree, bare repository, `$GIT_DIR` and
