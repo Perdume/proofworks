@@ -254,7 +254,13 @@ By default it shows three kinds of findings:
   one (`core.editor = code --wait` without `code` stops `git commit`;
   `core.pager = delta` without `delta` stops `git log` on a terminal on
   git 2.52.0; git-lfs filters without git-lfs stop `git add` and
-  `checkout`), unless `GIT_EDITOR` or the like takes precedence;
+  `checkout`; a missing `core.sshCommand` stops every ssh fetch and push,
+  a missing merge driver turns every merge of its files into a
+  conflict), unless `GIT_EDITOR` or the like takes precedence; a value
+  git runs without a shell and so not as written (`gpg.program = gpg2
+  --batch` looks for a program called `gpg2 --batch`; git 2.50 and older
+  do not expand `~/` in `gpg.program`, and no release does in
+  `core.askPass`);
 - what git silently ignores: a misspelt key, with the key it most likely
   means; a key in a file git does not read it from (`safe.directory` in a
   repository's config, `core.worktree` in `~/.gitconfig` or an included

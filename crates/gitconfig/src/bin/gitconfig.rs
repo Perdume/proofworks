@@ -1105,6 +1105,38 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
                 None => summary.to_string(),
             }
         }
+        lint::Hazard::LiteralProgram => {
+            let found = at_line().find_map(|e| {
+                let v = e.value()?;
+                Some((
+                    lint::command_key(e.key())?,
+                    v,
+                    lint::literal_program(e.key(), v)?,
+                ))
+            });
+            match found {
+                Some((k, v, lint::Literal::Arguments(p))) => format!(
+                    "git runs '{}' as one program, without a shell, so {}: set {} to '{}' \
+                     alone, or to a script that adds the arguments",
+                    String::from_utf8_lossy(lint::program_value(k, v).unwrap_or(v)),
+                    k.effect,
+                    k.name,
+                    String::from_utf8_lossy(p)
+                ),
+                Some((k, v, lint::Literal::Tilde(Some(since)))) => format!(
+                    "git before {since} runs '{}' as is, without expanding ~, so {}: write the \
+                     full path if an older git reads this file",
+                    String::from_utf8_lossy(v),
+                    k.effect
+                ),
+                Some((k, v, lint::Literal::Tilde(None))) => format!(
+                    "git runs '{}' as is, without expanding ~, so {}: write the full path",
+                    String::from_utf8_lossy(v),
+                    k.effect
+                ),
+                None => summary.to_string(),
+            }
+        }
         _ => summary.to_string(),
     }
 }
@@ -1464,6 +1496,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
     {
         let mut last: Vec<(&'static lint::CommandKey, include::Located<'_>)> = Vec::new();
         let mut required: Vec<(Vec<u8>, bool)> = Vec::new();
+        let mut signing_key = false;
         for loc in loaded.entries() {
             let key = loc.entry.key();
             if let (b"filter", Some(driver), b"required") = (
@@ -1475,13 +1508,24 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 required.retain(|(d, _)| d != driver);
                 required.push((driver.to_vec(), on));
             }
+            if key == b"user.signingkey" {
+                signing_key = loc.entry.value().is_some_and(|v| !v.is_empty());
+            }
             let Some(k) = lint::command_key(key) else {
                 continue;
             };
-            last.retain(|(_, l)| l.entry.key() != key);
+            // git takes the first core.gitProxy that matches the host, and
+            // each may name another host: every one counts.
+            if k.name != "core.gitProxy" {
+                last.retain(|(_, l)| l.entry.key() != key);
+            }
             last.push((k, loc));
         }
         for (k, loc) in last {
+            // git runs gpg.ssh.defaultKeyCommand only without a signing key.
+            if k.name == "gpg.ssh.defaultKeyCommand" && signing_key {
+                continue;
+            }
             if k.env.is_some_and(|v| std::env::var_os(v).is_some()) {
                 continue;
             }
@@ -1502,14 +1546,37 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             {
                 continue;
             }
-            let Some((program, shell)) = lint::command_program(value) else {
+            // A value git does not run as written is LiteralProgram's.
+            if lint::literal_program(loc.entry.key(), value).is_some() {
                 continue;
+            }
+            let words;
+            let (program, shell) = match k.launch {
+                lint::Launch::Shell => match lint::command_program(value) {
+                    Some(p) => p,
+                    None => continue,
+                },
+                lint::Launch::Program { .. } => match lint::program_value(k, value) {
+                    Some(p) => (p, false),
+                    None => continue,
+                },
+                lint::Launch::Words => {
+                    words = lint::split_cmdline(value).unwrap_or_default();
+                    match words.first().filter(|w| !w.is_empty()) {
+                        Some(w) => (&w[..], false),
+                        None => continue,
+                    }
+                }
             };
             if command_found(program, &mut env) {
                 continue;
             }
             let effect = if shell { k.shell_effect } else { k.effect };
-            let key = String::from_utf8_lossy(loc.entry.key()).into_owned();
+            // The key as git's documentation spells it, where it has no `*`.
+            let key = match k.name.contains('*') {
+                true => String::from_utf8_lossy(loc.entry.key()).into_owned(),
+                false => k.name.to_string(),
+            };
             path_notes.push((
                 loc.path.to_vec(),
                 loc.entry.span().start,
