@@ -27,6 +27,10 @@
 #               `git config -f TOP --includes --show-origin --list [-z]`
 #               outcomes are recorded per 500 trees; gitconfig's
 #               include::load + StdEnv must predict every block
+#             - include records: on the same trees, Loaded::includes lists
+#               every include entry once with its outcome; the files it
+#               says were read are exactly the files git read, in order,
+#               and the missing ones are Loaded::missing
 #             - other readers: every corpus file that libgit2, gix-config,
 #               dulwich, GitPython or go-git reads differently from git
 #               (recorded by research/gitconfig/thirdparty/readers) gets a
@@ -84,7 +88,8 @@
 #             - url rewriting: gitconfig::remote prints what git 2.43 and
 #               2.52.0 print for 20,000 random insteadOf / pushInsteadOf /
 #               url / pushurl cases each (research/gitconfig/insteadof);
-#               removing a rule lint reports as shadowed changes nothing
+#               removing a rule lint reports as shadowed changes nothing;
+#               Rewrites::rule names the rule that made each rewrite
 #             - credential helpers: gitconfig::credential predicts the
 #               helpers git 2.43 and 2.52.0 run, with the lines they get,
 #               and the prompt, for 4,176 credential.<url> configs each
