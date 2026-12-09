@@ -806,7 +806,7 @@ pseudo-terminal, because git starts a pager only for one. Results on git
   `sequence.editor` (`git rebase -i`), `gpg.program` (signing),
   `diff.external` and `diff.<driver>.textconv` (`git diff`), and a
   filter's `clean`, `smudge` or `process` when `filter.<driver>.required`
-  is set (`git add`, `checkout`). That last case is what `git lfs install`
+  is set (`git add`, `checkout`). §25 adds twelve more keys. That last case is what `git lfs install`
   writes: without git-lfs, `git add` and `git checkout` of every LFS file
   die with "fatal: the remote end hung up unexpectedly".
 - **`core.pager` and `pager.<command>` changed:**
@@ -815,7 +815,8 @@ pseudo-terminal, because git starts a pager only for one. Results on git
   - in the shell form (`delta --dark`) both releases show nothing but the shell's "not found".
 - **A warning only:** `credential.helper` (git says the helper "is not a
   git command" and asks for the password), and a filter that is not
-  required. These are not reported.
+  required. These are not reported here; §24 reports missing helpers
+  with git's own message.
 
 `doctor` reports a key whose command is not on `PATH` (or in git's exec
 path) as `MissingCommand`, with what goes wrong. It counts only the value
@@ -1166,3 +1167,77 @@ alias's last definition, through any chain of aliases in the file
 and, for an environment option, the `!git ...` form.
 `tests/aliasdefs.rs` holds `alias_run` to every record, including the
 exit status.
+
+## 24. A credential helper that is not installed: an error on every fetch, then the next helper
+
+Dotfiles carry helpers from one machine to another: `helper =
+osxkeychain` on Linux, `manager-core` after Git Credential Manager
+renamed it, a `!` command whose tool is gone.
+`research/gitconfig/credential/missing.sh` (log in `missing.LOG.txt`)
+configured each form before a helper that logs itself, on git 2.43 and
+2.52.0. git does not stop: it prints `git: 'credential-osxkeychain' is
+not a git command. See 'git --help'.` (or the shell's `nosuch-cmd: not
+found`, for `!` commands and absolute paths) and asks the next helper.
+It does so each time it asks for a password, and again when it stores
+or erases one.
+
+`doctor` now reports such helpers as `MissingHelper`, with the message git
+prints, looking where git does: built-in helpers (`cache`, `store`), then
+`git-credential-<name>` in git's exec path and on `PATH`, and for `!`
+commands and absolute paths the program the shell would run.
+`gitconfig credential URL` marks them in its list.
+
+## 25. More commands: ssh, proxies, signing, merge drivers, and values git runs without a shell
+
+`research/gitconfig/commands/probe.py` now covers twelve more keys,
+with the same control script, missing command and missing command with
+an argument, on git 2.43 and 2.52.0. Each run starts from a fresh
+repository, because a control that works (a commit, a merge) changes
+what the next run sees. Both releases agree:
+
+- **The command dies:**
+  - `core.sshCommand`: `ls-remote` over ssh, and so every ssh fetch, pull, push and clone;
+  - `core.gitProxy`: git:// URLs;
+  - `gpg.openpgp.program`, `gpg.ssh.program`, `gpg.x509.program`: signing in that format;
+  - `gpg.ssh.defaultKeyCommand`: ssh signing without `user.signingKey`;
+  - `diff.<driver>.command`: `git diff` of the driver's files;
+  - `difftool.<tool>.cmd` and `mergetool.<tool>.cmd`: `git difftool`, `git mergetool`;
+  - `core.askPass`: `credential fill` with no terminal to fall back to. On a terminal git asks there instead.
+- **A conflict instead of a merge:** a missing `merge.<driver>.driver`
+  makes `git merge` stop with "CONFLICT (content)" and leave this
+  side's version in the file. The shell's "not found" is the only sign
+  that the driver never ran.
+- **A warning only:** `core.fsmonitor`. git prints "cannot run" and
+  exits as the control does.
+
+`doctor` reports the dying keys as `MissingCommand`. Several of them
+take an environment variable first: `GIT_SSH_COMMAND`,
+`GIT_PROXY_COMMAND`, `GIT_ASKPASS`. `core.gitProxy` is checked for
+every value, since each may serve another domain (`proxy for
+example.com`; `none` means no proxy). `gpg.ssh.defaultKeyCommand` is
+checked only when no `user.signingKey` is set.
+
+The probe also runs each control two more ways: with an argument after
+it (`ctl --x`), and as `~/bin/ctl`. This shows how git starts each value.
+
+- **No shell:** git runs the whole value of `gpg.program`,
+  `gpg.openpgp.program`, `gpg.ssh.program`, `gpg.x509.program`,
+  `core.askPass` and `core.gitProxy` as one program.
+  - `gpg.program = gpg2 --batch` looks for a program named `gpg2 --batch`, and signing dies ("cannot exec 'gpg2 --batch'").
+  - A path with spaces (`/Applications/GPG Keychain.app/...`) works.
+- **Words, no shell:** git splits `gpg.ssh.defaultKeyCommand` into words
+  itself, so arguments work but `~` does not.
+- **`~` in the gpg programs:** `gpg.program = ~/bin/gpg` runs on git
+  2.52.0. On git 2.43 it dies: "cannot exec '~/bin/gpg'", then "gpg
+  failed to sign the data".
+  - The git 2.51.0 release notes announce it: `gpg.program` became a pathname.
+  - The probe shows all three `gpg.*.program` keys changed.
+  - Neither release expands `~` in `core.askPass` or `core.gitProxy`.
+
+`lint` reports these as `LiteralProgram` (Breaks).
+`lint::literal_program` says which case applies: arguments, with the
+program the value starts with, or a `~` that git expands only from a
+given release, or never. `lint::CommandKey::launch` records how git
+starts each key, and `tests/commands.rs` holds it to the probe's
+columns for both releases.
+

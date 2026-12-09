@@ -64,8 +64,10 @@
 #               the refspecs git 2.43 and 2.52.0 died on, of 12,892
 #               (research/gitconfig/refspecs)
 #             - commands: lint::command_key holds the keys whose command,
-#               when not installed, makes git 2.43 or 2.52.0 die or lose
-#               the output (research/gitconfig/commands)
+#               when not installed, makes git 2.43 or 2.52.0 die, stop a
+#               merge with a conflict or lose the output, and how git
+#               starts each (shell, its own word split, or the whole value
+#               as one program, with or without ~) (research/gitconfig/commands)
 #             - valueless crashes: lint's ValuelessCrash is exactly the keys
 #               with no `=` that git 2.43 or 2.52.0 died of a signal on,
 #               of 1,173 keys in 52 commands (research/gitconfig/valueless)
