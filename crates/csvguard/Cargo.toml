@@ -1,0 +1,19 @@
+[package]
+name = "csvguard"
+version = "0.1.0"
+description = "Verbatim RFC 4180 CSV reader, portable-CSV checker and formatter, and a lint that shows how Python csv, pandas, Go encoding/csv, Rust csv, papaparse, csv-parse, Ruby CSV and PHP fgetcsv read a file differently (verified models of all eight)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "csvguard"
+required-features = ["std"]
