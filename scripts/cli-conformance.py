@@ -224,6 +224,9 @@ JSON_CASES = [
     ("sheetdiff", ["--json", "{r:apps/sheetdiff/tests/fixtures/stock-old.xlsx}",
                    "{r:apps/sheetdiff/tests/fixtures/stock-new.xlsx}", "--key", "품번"]),
     ("sheetdiff", ["--json", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}"]),
+    ("img2pdf", ["inspect", "{r:apps/img2pdf/tests/fixtures/phone-samsung.jpg}", "{f:" + NASTY + "}"]),
+    ("img2pdf", ["--json", "{r:apps/img2pdf/tests/fixtures/phone-samsung.jpg}", "-o", "{f:}"]),
+    ("img2pdf", ["--json", "{r:apps/img2pdf/tests/fixtures/lossy.webp}", "-o", "{f:}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
 ]
 
@@ -237,7 +240,7 @@ JSON_OWN = {
     "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
     # Joined after the second round; their reports still have their own shape.
-    "img2pdf": "pending", "inkmask": "pending", "sheetform": "pending", "stampcut": "pending",
+    "inkmask": "pending", "sheetform": "pending", "stampcut": "pending",
 }
 
 
