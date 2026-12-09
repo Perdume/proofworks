@@ -339,7 +339,7 @@ const dlReady = (async () => { try { downloads = await window.claude?.use?.('dow
 async function save(name, bytes, type) {
   const blob = new Blob([bytes], { type });
   if (window.claude?.use) {
-    await Promise.race([dlReady, new Promise((r) => setTimeout(r, 1500))]);
+    await Promise.race([dlReady, new Promise((r) => setTimeout(r, 8000))]);
     if (downloads) { await downloads.save({ filename: name, data: blob }); return; }
   }
   const a = document.createElement('a');
@@ -627,7 +627,8 @@ async function getMerge() {
     await save(meta.name, data, 'application/pdf');
     if (mergedUrl) URL.revokeObjectURL(mergedUrl);
     mergedUrl = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
-    $('open-merged').hidden = false;
+    // the artifact viewer blocks new windows; there the saved file is the preview
+    $('open-merged').hidden = !!window.claude;
     st.className = 'status ok';
     st.textContent = `저장했어요: ${meta.name} (${meta.pages}쪽, ${bytesStr(data.length)})`;
   } catch (e) {
