@@ -1151,7 +1151,8 @@ struct Context<'a> {
     newlines: Vec<usize>,
     lines: Vec<usize>,
     by_line: std::collections::BTreeMap<usize, Vec<usize>>,
-    shadowed: Vec<(usize, usize)>,
+    /// The rule that shadows the insteadOf rule on a line, by line.
+    shadowed: std::collections::BTreeMap<usize, usize>,
     aliases: std::collections::BTreeMap<Vec<u8>, usize>,
     runs: std::cell::OnceCell<std::collections::BTreeMap<Vec<u8>, Option<lint::AliasRun>>>,
 }
@@ -1178,12 +1179,16 @@ impl<'a> Context<'a> {
                 aliases.insert(e.name().to_ascii_lowercase(), i);
             }
         }
+        let mut shadowed = std::collections::BTreeMap::new();
+        for (s, w) in gitconfig::remote::shadowed_rules(entries) {
+            shadowed.entry(lines[s]).or_insert(w);
+        }
         Context {
             entries,
             newlines,
             lines,
             by_line,
-            shadowed: gitconfig::remote::shadowed_rules(entries),
+            shadowed,
             aliases,
             runs: std::cell::OnceCell::new(),
         }
@@ -1336,11 +1341,9 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
             }
         }
         lint::Hazard::ShadowedInsteadOf => {
-            let winner = ctx
-                .shadowed
-                .iter()
-                .find(|&&(s, _)| ctx.lines[s] == f.line)
-                .map(|&(_, w)| w);
+            // One lookup per finding: a search of every shadowed rule
+            // made lint quadratic in them.
+            let winner = ctx.shadowed.get(&f.line).copied();
             match winner {
                 Some(wi) => {
                     let w = &ctx.entries[wi];
@@ -1462,6 +1465,29 @@ fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
                 None => summary.to_string(),
             }
         }
+        // Never the secret itself: the header's name at most.
+        lint::Hazard::PlaintextSecret => match at_line().find(|e| e.value().is_some()) {
+            Some(e) if e.name() == b"extraheader" => {
+                let v = e.value().unwrap_or_default();
+                let header = v
+                    .split(|&c| c == b':')
+                    .next()
+                    .unwrap_or_default()
+                    .trim_ascii();
+                format!(
+                    "{} sends a '{}' header with credentials stored here in plain text: anyone \
+                     who can read this file can use them",
+                    String::from_utf8_lossy(e.key()),
+                    String::from_utf8_lossy(header)
+                )
+            }
+            Some(e) => format!(
+                "{} holds a password or token in plain text: anyone who can read this file can \
+                 use it",
+                String::from_utf8_lossy(e.key())
+            ),
+            None => summary.to_string(),
+        },
         lint::Hazard::LiteralPath => match at_line().find_map(|e| {
             let k = lint::path_key(e.key())?;
             Some((
