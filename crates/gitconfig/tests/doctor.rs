@@ -614,3 +614,30 @@ fn paths_that_name_nothing() {
     );
     assert_eq!(code, 1);
 }
+
+#[test]
+fn refspec_typo() {
+    let s = Scenario {
+        name: "refspec",
+        files: &[
+            ("home/.gitconfig", "[user]\n\tname = x\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[remote \"origin\"]\n\turl = ../up.git\n\tfetch = +refs/heads/*:refs/remotes/origin\n",
+            ),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/repo/.git/config:3: BadValue: git cannot parse this refspec: git status, branch, \
+         fetch and push die: did you mean '+refs/heads/*:refs/remotes/origin/*'?\n"
+    );
+    assert_eq!(code, 1);
+}

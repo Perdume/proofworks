@@ -753,3 +753,40 @@ a path that names nothing as `MissingPath` when the command dies and as
 `IgnoredPath` when git ignores it. Where `:(optional)` works on 2.52, it
 suggests the prefix. `tests/paths.rs` holds `lint::path_key` to the
 records.
+
+## 15. Refspecs: a missing `/*` stops `git status`
+
+git parses every `remote.<name>.fetch` and `remote.<name>.push` refspec of
+every remote when it reads the remote configuration, and dies on the first
+one it cannot parse. That happens in `git status`, which reads the
+upstream branch's remote, not only in `fetch` and `push`:
+
+```sh
+git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin'
+git status   # fatal: invalid refspec '+refs/heads/*:refs/remotes/origin'
+git branch -vv; git fetch; git push      # the same
+git log      # works: it does not read remotes
+```
+
+`research/gitconfig/refspecs/probe.py` runs `git -c
+remote.origin.KIND=SPEC status` in a repository whose branch tracks
+`origin`, for each of 6,446 refspecs as a fetch and as a push refspec:
+- every string up to 4 characters over `a * : + ^ / . @`;
+- 25 refspecs people write: the defaults, tags, pull requests, negative ones, object names, `HEAD`, `@`, `:`;
+- up to 3,000 mutations of those (120 each): a blank, `~`, `^`, `:`, `?`, `*`, `[`, `\`, `..`, `@{`, `//`, `.lock` or a control character inserted, or a character dropped or doubled.
+
+git 2.43 and 2.52.0 refuse the same 9,612 of the 12,892.
+lint's port of `parse_refspec` (refspec.c) and `check_refname_format`
+(refs.c), in `src/lint/refspec.rs`, agrees with both on every one. The
+rules are:
+- a pattern needs a `*` on both sides, except a fetch's negative `^` refspec and a push without a destination;
+- each side has at most one `*`;
+- a fetch's source may be empty (`HEAD`) or a 40-digit object name;
+- a fetch's empty destination means "do not store", while a push's empty destination is an error;
+- `:` alone pushes matching refs;
+- every side that is a ref name follows `git check-ref-format`.
+
+`lint` reports such a value as `BadValue`. `lint::suggest_refspec` offers
+a refspec close to it that git parses: blanks removed, or `/*` added to
+the side of a pattern that lacks it. It finds one for 522 of the refused
+refspecs.
