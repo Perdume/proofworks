@@ -77,7 +77,11 @@ pub fn view(p: &Plan, roster: Option<&Roster>) -> Value {
                     }
                 }
                 if code.name() != "via_temp" && code.name() != "cycle" {
-                    notes[*f].push(obj([("code", s(code.name())), ("level", s(level.name())), ("message", s(message))]));
+                    notes[*f].push(obj([
+                        ("code", s(code.name())),
+                        ("level", s(level.name())),
+                        ("message", s(message)),
+                    ]));
                 }
                 if level.name() == "error" {
                     errors += 1;

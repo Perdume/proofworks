@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 use fname::json::{self, Value, int, obj, s};
 use fname::{Os, simulate};
-use renamer::{Copy, run};
+use renamer::run;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -176,9 +176,32 @@ impl Rng {
 
 fn random_request(r: &mut Rng) -> String {
     const STEMS: &[&str] = &[
-        "보고서", "보고서 최종", "보고서 최종(1)", "보고서 - 복사본", "IMG_0001", "IMG_0002", "KakaoTalk_20260302_1234",
-        "이민수_독후감", "10203 김서연", "김서연", "최예린 과제", "CON", "a:b", "공백  두칸 ", " 앞공백", "끝점.", "Yerin report",
-        "스캔0001", "사진", "img", "IMG", "정하은_모둠", "10205", "~$임시", "x?y", "탭\t이름",
+        "보고서",
+        "보고서 최종",
+        "보고서 최종(1)",
+        "보고서 - 복사본",
+        "IMG_0001",
+        "IMG_0002",
+        "KakaoTalk_20260302_1234",
+        "이민수_독후감",
+        "10203 김서연",
+        "김서연",
+        "최예린 과제",
+        "CON",
+        "a:b",
+        "공백  두칸 ",
+        " 앞공백",
+        "끝점.",
+        "Yerin report",
+        "스캔0001",
+        "사진",
+        "img",
+        "IMG",
+        "정하은_모둠",
+        "10205",
+        "~$임시",
+        "x?y",
+        "탭\t이름",
     ];
     const EXTS: &[&str] = &[".hwp", ".HWP", ".jpg", ".JPG", ".pdf", ".docx", "", ".hwpx", ".tar.gz"];
     const TARGETS: &[&str] = &["windows", "macos", "linux", "onedrive", "all"];
@@ -275,14 +298,18 @@ fn check(name: &str, req: &str) -> Value {
     // the undo operation on the CSV gives the same undo, and the folder after allows it
     let mut names = after.clone();
     names.extend(existing.iter().cloned());
-    let opts = json::to_string(&obj([("target", s(p.target.name())), ("names", Value::Arr(names.iter().map(|n| s(n)).collect()))]));
+    let opts = json::to_string(&obj([
+        ("target", s(p.target.name())),
+        ("names", Value::Arr(names.iter().map(|n| s(n)).collect())),
+    ]));
     let u = meta(&run("undo", &out.data, opts.as_bytes()));
     if p.steps.is_empty() {
         assert!(u.get("error").is_some());
     } else {
         assert_eq!(field(&u, &["check", "ready"]), &Value::Bool(true), "{name}: {}", json::to_string(&u));
         let up = fname::api::plan_from_value(field(&u, &["plan"])).unwrap();
-        let r = simulate(&after, &existing, &up.steps, p.order_key).unwrap_or_else(|e| panic!("{name}: {e:?} {req} {}", json::to_string(&u)));
+        let r = simulate(&after, &existing, &up.steps, p.order_key)
+            .unwrap_or_else(|e| panic!("{name}: {e:?} {req} {}", json::to_string(&u)));
         assert_eq!(r, orig, "{name}: undo from the CSV");
     }
     // the view counts what the plan says
@@ -305,7 +332,9 @@ fn same_plan_as_fname_and_golden() {
         let g = check(name, &req);
         if let Some(want) = want {
             let to: Vec<String> = match field(&g, &["plan", "files"]) {
-                Value::Arr(a) => a.iter().map(|f| if let Some(Value::Str(t)) = f.get("to") { t.clone() } else { panic!() }).collect(),
+                Value::Arr(a) => {
+                    a.iter().map(|f| if let Some(Value::Str(t)) = f.get("to") { t.clone() } else { panic!() }).collect()
+                }
                 _ => panic!(),
             };
             assert_eq!(to, want, "{name}");
@@ -324,14 +353,21 @@ fn same_plan_as_fname_and_golden() {
     // the teacher folder's preview: who handed nothing in, who handed in twice, marks
     let t = &golden[0];
     let missing: Vec<String> = match field(t, &["view", "missing"]) {
-        Value::Arr(a) => a.iter().map(|p| if let Some(Value::Str(n)) = p.get("name") { n.clone() } else { panic!() }).collect(),
+        Value::Arr(a) => {
+            a.iter().map(|p| if let Some(Value::Str(n)) = p.get("name") { n.clone() } else { panic!() }).collect()
+        }
         _ => panic!(),
     };
     assert_eq!(missing, ["이민", "김서연", "정하은"]);
-    let marks = |f: usize| strs(field(&match field(t, &["view", "files"]) {
-        Value::Arr(a) => a[f].clone(),
-        _ => panic!(),
-    }, &["marks"]));
+    let marks = |f: usize| {
+        strs(field(
+            &match field(t, &["view", "files"]) {
+                Value::Arr(a) => a[f].clone(),
+                _ => panic!(),
+            },
+            &["marks"],
+        ))
+    };
     assert_eq!(marks(2), ["check"]);
     assert_eq!(marks(4), ["clash", "twice"]);
     assert_eq!(marks(5), ["none"]);
@@ -342,9 +378,15 @@ fn same_plan_as_fname_and_golden() {
         std::fs::write(&path, &text).unwrap();
     } else {
         let have = std::fs::read_to_string(&path).expect("apps/renamer/tests/golden.json (RENAMER_BLESS=1 writes it)");
-        assert!(have == text, "apps/renamer/tests/golden.json is stale: run RENAMER_BLESS=1 cargo test -p renamer --test gate");
+        assert!(
+            have == text,
+            "apps/renamer/tests/golden.json is stale: run RENAMER_BLESS=1 cargo test -p renamer --test gate"
+        );
     }
-    println!("gate: {} fname cases and {n} random requests: the app's plan is fname's, steps and undo run", cases().len());
+    println!(
+        "gate: {} fname cases and {n} random requests: the app's plan is fname's, steps and undo run",
+        cases().len()
+    );
 }
 
 #[test]
@@ -352,7 +394,8 @@ fn zip_reads_back() {
     let req = &cases()[0].1;
     let m = meta(&run("plan", req.as_bytes(), b"{}"));
     let p = fname::api::plan_from_value(field(&m, &["plan"])).unwrap();
-    let data: Vec<Vec<u8>> = (0..p.files.len()).map(|i| format!("파일 {i} 내용\n").repeat(i * 37 + 1).into_bytes()).collect();
+    let data: Vec<Vec<u8>> =
+        (0..p.files.len()).map(|i| format!("파일 {i} 내용\n").repeat(i * 37 + 1).into_bytes()).collect();
     let members: Vec<Value> = p
         .files
         .iter()
@@ -472,10 +515,21 @@ fn tables_from_files() {
     );
     let p = meta(&run("plan", req.as_bytes(), b"{}"));
     let to: Vec<String> = match field(&p, &["plan", "files"]) {
-        Value::Arr(a) => a.iter().map(|f| if let Some(Value::Str(t)) = f.get("to") { t.clone() } else { panic!() }).collect(),
+        Value::Arr(a) => {
+            a.iter().map(|f| if let Some(Value::Str(t)) = f.get("to") { t.clone() } else { panic!() }).collect()
+        }
         _ => panic!(),
     };
-    assert_eq!(to, ["2번_이민수_독후감.hwp", "3번_김서연_독후감.hwp", "김서연 독후감.hwp", "5번_박지호_독후감.hwp", "6번_최예린_독후감.docx"]);
+    assert_eq!(
+        to,
+        [
+            "2번_이민수_독후감.hwp",
+            "3번_김서연_독후감.hwp",
+            "김서연 독후감.hwp",
+            "5번_박지호_독후감.hwp",
+            "6번_최예린_독후감.docx"
+        ]
+    );
     // the old -> new table, in .xlsx and in CP949 CSV, widened by the folder's names
     let names = r#"{"as":"map","names":["스캔0001.pdf","스캔0002.pdf","스캔0003.pdf","IMG_0001.JPG"]}"#;
     for f in ["대응표.xlsx", "대응표-cp949.csv"] {
@@ -503,7 +557,9 @@ fn tables_from_files() {
         );
         let p = meta(&run("plan", req.as_bytes(), b"{}"));
         let to: Vec<String> = match field(&p, &["plan", "files"]) {
-            Value::Arr(a) => a.iter().map(|f| if let Some(Value::Str(t)) = f.get("to") { t.clone() } else { panic!() }).collect(),
+            Value::Arr(a) => {
+                a.iter().map(|f| if let Some(Value::Str(t)) = f.get("to") { t.clone() } else { panic!() }).collect()
+            }
             _ => panic!(),
         };
         assert_eq!(to, ["가정통신문_3월.pdf", "가정통신문_4월.pdf", "스캔0003.pdf", "현장학습_01.jpg"], "{f}");
@@ -566,7 +622,9 @@ fn crc_in_chunks_and_errors_as_metadata() {
             assert_eq!(field(&m, &["size"]), &int(data.len()));
         }
     }
-    for (op, input, opts) in [("plan", &b"{"[..], &b"{}"[..]), ("plan", b"{}", b"{"), ("nope", b"", b"{}"), ("plan", b"\xff", b"{}")] {
+    for (op, input, opts) in
+        [("plan", &b"{"[..], &b"{}"[..]), ("plan", b"{}", b"{"), ("nope", b"", b"{}"), ("plan", b"\xff", b"{}")]
+    {
         let m = meta(&run(op, input, opts));
         assert!(m.get("error").is_some(), "{op}");
     }
@@ -585,7 +643,8 @@ fn command_line_apply_undo_zip() {
     let _ = std::fs::remove_dir_all(&tmp);
     let dir = tmp.join("과제");
     std::fs::create_dir_all(dir.join("하위폴더")).unwrap();
-    let names = ["이민수_독후감 최종(1).hwp", "독후감_10203_김서연.hwp", "박지호 - 복사본.hwp", "IMG_0001.JPG", "메모.txt"];
+    let names =
+        ["이민수_독후감 최종(1).hwp", "독후감_10203_김서연.hwp", "박지호 - 복사본.hwp", "IMG_0001.JPG", "메모.txt"];
     for (i, n) in names.iter().enumerate() {
         let body = if n.ends_with(".JPG") { jpeg_taken() } else { format!("{i}").into_bytes() };
         std::fs::write(dir.join(n), body).unwrap();
@@ -613,12 +672,23 @@ fn command_line_apply_undo_zip() {
     let a = zipkit::read::Archive::open(&zb[..]).unwrap();
     let mut zn: Vec<String> = a.entries.iter().map(|e| String::from_utf8(e.name.clone()).unwrap()).collect();
     zn.sort();
-    assert_eq!(zn, ["10202_이민수_독후감.hwp", "10203_김서연_독후감.hwp", "10205_박지호_독후감.hwp", "2026-03-02_IMG_0001.JPG", "메모.txt"]);
+    assert_eq!(
+        zn,
+        [
+            "10202_이민수_독후감.hwp",
+            "10203_김서연_독후감.hwp",
+            "10205_박지호_독후감.hwp",
+            "2026-03-02_IMG_0001.JPG",
+            "메모.txt"
+        ]
+    );
     // apply, then undo from the list
     let undo = tmp.join("되돌리기.csv");
-    let st = std::process::Command::new(bin()).args(["apply"]).arg(&req).arg(&dir).arg("-o").arg(&undo).status().unwrap();
+    let st =
+        std::process::Command::new(bin()).args(["apply"]).arg(&req).arg(&dir).arg("-o").arg(&undo).status().unwrap();
     assert!(st.success());
-    let mut now: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    let mut now: Vec<String> =
+        std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     now.sort();
     let mut want = zn.clone();
     want.push("하위폴더".into());
@@ -626,7 +696,8 @@ fn command_line_apply_undo_zip() {
     assert_eq!(now, want);
     let st = std::process::Command::new(bin()).args(["undo"]).arg(&undo).arg(&dir).arg("--apply").output().unwrap();
     assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
-    let mut back: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    let mut back: Vec<String> =
+        std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     back.sort();
     let mut orig: Vec<String> = names.iter().map(|s| s.to_string()).collect();
     orig.push("하위폴더".into());

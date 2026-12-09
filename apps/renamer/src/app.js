@@ -394,7 +394,9 @@
       target: $('target').value,
       files,
       rules: S.rules.map((r) => ({ ...r })),
-      roster: S.roster,
+      // the roster only goes with a template rule: left over from another job it would
+      // list everyone as not handing anything in
+      roster: S.rules.some((r) => r.type === 'template') ? S.roster : null,
       vars,
       existing,
       nfc: $('nfc').checked,
@@ -726,6 +728,9 @@
     ? '폴더를 고르거나 끌어 놓으면 그 폴더에서 바로 이름을 바꿔요. 파일만 넣으면 이름 바꾼 사본을 zip으로 받아요.'
     : '이름을 바꾼 사본을 zip으로 받아요. 원본은 그대로예요. (크롬·엣지에서 열면 폴더에서 바로 바꿀 수 있어요.)';
   $('pick-folder').hidden = !FSA;
+  $('copy-hint').innerHTML = FSA
+    ? '파일을 골라 넣었으니 이름을 바꾼 <b>사본</b>을 zip으로 드려요. 원본 파일은 그대로예요. 폴더에서 바로 바꾸려면 위의 \'폴더 고르기\'를 쓰세요.'
+    : '이 브라우저는 폴더 안 파일 이름을 바로 바꾸지 못해서, 이름을 바꾼 <b>사본</b>을 zip으로 드려요. 원본 파일은 그대로예요. (크롬·엣지에서는 폴더에서 바로 바꿀 수 있어요.)';
   $('step-restore').hidden = !FSA;
   const drop = $('drop');
   drop.addEventListener('click', (e) => { if (e.target === drop || e.target.closest('.drop-big')) (FSA ? $('pick-folder') : $('pick-files')).click(); });

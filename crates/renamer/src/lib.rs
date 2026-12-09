@@ -85,7 +85,9 @@ fn get_int(o: &Value, k: &str) -> Option<i64> {
 
 fn strings(o: &Value, k: &str) -> Vec<String> {
     match o.get(k) {
-        Some(Value::Arr(a)) => a.iter().filter_map(|x| if let Value::Str(t) = x { Some(t.clone()) } else { None }).collect(),
+        Some(Value::Arr(a)) => {
+            a.iter().filter_map(|x| if let Value::Str(t) = x { Some(t.clone()) } else { None }).collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -238,10 +240,7 @@ fn table_op(input: &[u8], o: &Value) -> Result<Value, String> {
                                 ("id", s(&p.id)),
                                 ("name", s(&p.name)),
                                 ("aliases", Value::Arr(p.aliases.iter().map(|a| s(a)).collect())),
-                                (
-                                    "fields",
-                                    Value::Obj(p.fields.iter().map(|(k, v)| (k.clone(), s(v))).collect()),
-                                ),
+                                ("fields", Value::Obj(p.fields.iter().map(|(k, v)| (k.clone(), s(v))).collect())),
                             ])
                         })
                         .collect(),
@@ -254,10 +253,7 @@ fn table_op(input: &[u8], o: &Value) -> Result<Value, String> {
                 return Err("대응표에서 '옛 이름 → 새 이름' 줄을 찾지 못했어요 (두 열이 필요해요)".into());
             }
             out.push(("header".into(), Value::Bool(p.header)));
-            out.push((
-                "pairs".into(),
-                Value::Arr(p.pairs.iter().map(|(a, b)| Value::Arr(vec![s(a), s(b)])).collect()),
-            ));
+            out.push(("pairs".into(), Value::Arr(p.pairs.iter().map(|(a, b)| Value::Arr(vec![s(a), s(b)])).collect())));
             out.push((
                 "widened".into(),
                 Value::Arr(
@@ -342,11 +338,5 @@ fn zip(o: &Value, _input: &[u8]) -> Result<(Value, Vec<u8>), String> {
     }
     let (lens, data) = zip_records(&copies)?;
     let total: u64 = data.len() as u64 + copies.iter().map(|c| c.size).sum::<u64>();
-    Ok((
-        obj([
-            ("headers", Value::Arr(lens.iter().map(|&l| int(l)).collect())),
-            ("total", int(total as i64)),
-        ]),
-        data,
-    ))
+    Ok((obj([("headers", Value::Arr(lens.iter().map(|&l| int(l)).collect())), ("total", int(total as i64))]), data))
 }

@@ -147,22 +147,12 @@ impl ZipPlan {
         p32(c, size32);
         p32(c, size32);
         p16(c, name.len() as u16);
-        p16(
-            c,
-            (if z.is_empty() { 0 } else { 4 + z.len() } + ts.len()) as u16,
-        );
+        p16(c, (if z.is_empty() { 0 } else { 4 + z.len() } + ts.len()) as u16);
         p16(c, 0);
         p16(c, 0);
         p16(c, 0);
         p32(c, (0o100644u32) << 16);
-        p32(
-            c,
-            if offset >= MAX32 || self.force_zip64 {
-                MAX32 as u32
-            } else {
-                offset as u32
-            },
-        );
+        p32(c, if offset >= MAX32 || self.force_zip64 { MAX32 as u32 } else { offset as u32 });
         c.extend_from_slice(name);
         if !z.is_empty() {
             p16(c, 0x0001);
@@ -183,13 +173,7 @@ impl ZipPlan {
         local: Option<DateTime>,
         unix: Option<i64>,
     ) -> Result<Vec<u8>, &'static str> {
-        let m = Member {
-            name: name.into(),
-            size: data.len() as u64,
-            crc: zipkit::crc32::crc32(data),
-            local,
-            unix,
-        };
+        let m = Member { name: name.into(), size: data.len() as u64, crc: zipkit::crc32::crc32(data), local, unix };
         let mut h = self.add(&m)?;
         h.extend_from_slice(data);
         Ok(h)

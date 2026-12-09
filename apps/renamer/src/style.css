@@ -141,7 +141,8 @@ table.plan { border-collapse: collapse; width: 100%; font-size: 14px; }
 .plan tr:last-child td { border-bottom: none; }
 .plan .from { color: var(--muted); }
 .plan .arrow { color: var(--muted); width: 1em; }
-.plan .to { font-weight: 600; }
+.plan .to { font-weight: 600; white-space: nowrap; }
+.plan td.from { min-width: 11em; }
 .plan tr.same .to { font-weight: 400; color: var(--muted); }
 .plan td.why { font-size: 13px; }
 .plan .why .r { color: var(--muted); }

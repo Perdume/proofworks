@@ -8,6 +8,8 @@ use std::process::ExitCode;
 use fname::json::{self, Value, s};
 use renamer::Copy;
 
+// a copy of scripts/cli_std.rs (scripts/cli-sync.sh); not reformatted here
+#[rustfmt::skip]
 #[path = "cli_std.rs"]
 mod cli;
 
@@ -162,7 +164,8 @@ fn listing(dir: &Path) -> Result<(Vec<Entry>, Vec<String>), Fail> {
     let mut dirs = Vec::new();
     for e in fs::read_dir(dir).map_err(|e| Fail(2, format!("{}: {e}", dir.display())))? {
         let e = e?;
-        let name = e.file_name().into_string().map_err(|n| Fail(2, format!("{}: name is not UTF-8", n.to_string_lossy())))?;
+        let name =
+            e.file_name().into_string().map_err(|n| Fail(2, format!("{}: name is not UTF-8", n.to_string_lossy())))?;
         let md = e.metadata()?;
         if md.is_dir() {
             dirs.push(name);
@@ -261,7 +264,8 @@ fn run_steps(dir: &Path, steps: &[Value]) -> Result<usize, Fail> {
         if to.symlink_metadata().is_ok() && fname::key(a, fname::Os::All) != fname::key(b, fname::Os::All) {
             return Err(Fail(2, format!("step {}: {b} is already there; stopped after {i} renames", i + 1)));
         }
-        fs::rename(dir.join(a), &to).map_err(|e| Fail(2, format!("step {}: {a} -> {b}: {e}; stopped after {i} renames", i + 1)))?;
+        fs::rename(dir.join(a), &to)
+            .map_err(|e| Fail(2, format!("step {}: {a} -> {b}: {e}; stopped after {i} renames", i + 1)))?;
     }
     Ok(steps.len())
 }
@@ -313,7 +317,9 @@ fn main_() -> Result<i32, Fail> {
                 }
                 _ => {
                     let plan = meta.get("plan").cloned().unwrap_or(Value::Null);
-                    let Some(Value::Arr(pf)) = plan.get("files") else { return Err(Fail(2, "no files in plan".into())) };
+                    let Some(Value::Arr(pf)) = plan.get("files") else {
+                        return Err(Fail(2, "no files in plan".into()));
+                    };
                     let mut copies = Vec::new();
                     for (f, r) in files.iter().zip(pf) {
                         let to = match r.get("to") {
@@ -335,7 +341,9 @@ fn main_() -> Result<i32, Fail> {
                     let list: Vec<Copy> = copies.iter().map(|(c, _)| c.clone()).collect();
                     let (lens, recs) = renamer::zip_records(&list).map_err(|e| Fail(2, e))?;
                     let path = o.out.as_ref().expect("checked");
-                    let mut w = std::io::BufWriter::new(File::create(path).map_err(|e| Fail(2, format!("{}: {e}", path.display())))?);
+                    let mut w = std::io::BufWriter::new(
+                        File::create(path).map_err(|e| Fail(2, format!("{}: {e}", path.display())))?,
+                    );
                     let mut at = 0;
                     for ((_, p), l) in copies.iter().zip(&lens) {
                         w.write_all(&recs[at..at + l])?;
@@ -378,7 +386,10 @@ fn main_() -> Result<i32, Fail> {
         }
         "table" => {
             let file = o.ops.first().ok_or_else(|| usage("missing FILE"))?;
-            let mut opts = vec![("as".to_string(), s(o.kind.as_deref().unwrap_or("rows"))), ("preview".into(), Value::Int(100_000))];
+            let mut opts = vec![
+                ("as".to_string(), s(o.kind.as_deref().unwrap_or("rows"))),
+                ("preview".into(), Value::Int(100_000)),
+            ];
             if let Some(d) = &o.names {
                 let (files, _) = listing(d)?;
                 opts.push(("names".into(), Value::Arr(files.iter().map(|f| s(&f.name)).collect())));

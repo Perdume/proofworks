@@ -128,17 +128,26 @@ pub fn from_text(text: &str) -> Result<Table, String> {
 }
 
 fn is_header_word(c: &str) -> bool {
-    matches!(
-        c.trim().to_lowercase().as_str(),
-        "학번" | "id" | "번호표" | "사번" | "이름" | "성명" | "name"
-    )
+    matches!(c.trim().to_lowercase().as_str(), "학번" | "id" | "번호표" | "사번" | "이름" | "성명" | "name")
 }
 
 /// Template placeholders fname fills itself (`{번호}` is the file's place in name order, not
 /// a roster column; crates/fname/src/plan.rs `BUILTIN`).
 pub const BUILTIN: &[&str] = &[
-    "원래이름", "original", "현재이름", "current", "번호", "n", "날짜", "date", "찍은날짜", "taken", "수정날짜", "modified",
-    "확장자", "ext",
+    "원래이름",
+    "original",
+    "현재이름",
+    "current",
+    "번호",
+    "n",
+    "날짜",
+    "date",
+    "찍은날짜",
+    "taken",
+    "수정날짜",
+    "modified",
+    "확장자",
+    "ext",
 ];
 
 /// A roster read from a table.
@@ -176,11 +185,37 @@ pub fn roster(rows: &[Vec<String>]) -> RosterTable {
 
 fn is_pair_header(a: &str, b: &str) -> bool {
     const OLD: &[&str] = &[
-        "옛 이름", "옛이름", "지금 이름", "현재 이름", "원래 이름", "원본", "원본 이름", "기존", "기존 이름", "기존 파일명",
-        "파일명", "파일 이름", "이전", "이전 이름", "old", "from", "old name", "source",
+        "옛 이름",
+        "옛이름",
+        "지금 이름",
+        "현재 이름",
+        "원래 이름",
+        "원본",
+        "원본 이름",
+        "기존",
+        "기존 이름",
+        "기존 파일명",
+        "파일명",
+        "파일 이름",
+        "이전",
+        "이전 이름",
+        "old",
+        "from",
+        "old name",
+        "source",
     ];
     const NEW: &[&str] = &[
-        "새 이름", "새이름", "바꿀 이름", "변경 이름", "변경", "변경 후", "새 파일명", "바꿀 파일명", "new", "to", "new name",
+        "새 이름",
+        "새이름",
+        "바꿀 이름",
+        "변경 이름",
+        "변경",
+        "변경 후",
+        "새 파일명",
+        "바꿀 파일명",
+        "new",
+        "to",
+        "new name",
         "target",
     ];
     let a = a.trim().to_lowercase();
@@ -208,7 +243,8 @@ pub fn pairs(rows: &[Vec<String>], names: &[String]) -> Pairs {
     let mut out = Pairs::default();
     // the first two columns that hold anything
     let width = rows.iter().map(Vec::len).max().unwrap_or(0);
-    let cols: Vec<usize> = (0..width).filter(|&c| rows.iter().any(|r| r.get(c).is_some_and(|x| !x.is_empty()))).take(2).collect();
+    let cols: Vec<usize> =
+        (0..width).filter(|&c| rows.iter().any(|r| r.get(c).is_some_and(|x| !x.is_empty()))).take(2).collect();
     if cols.len() < 2 {
         if !rows.is_empty() {
             out.skipped.push((0, "옛 이름과 새 이름, 두 열이 필요해요".into()));
@@ -227,14 +263,22 @@ pub fn pairs(rows: &[Vec<String>], names: &[String]) -> Pairs {
             continue;
         }
         if a.is_empty() || b.is_empty() {
-            out.skipped.push((i, if a.is_empty() { "옛 이름이 비어 있어요".into() } else { "새 이름이 비어 있어요".into() }));
+            out.skipped.push((
+                i,
+                if a.is_empty() {
+                    "옛 이름이 비어 있어요".into()
+                } else {
+                    "새 이름이 비어 있어요".into()
+                },
+            ));
             continue;
         }
         let na = fname::nfc(&a);
         let mut old = a.clone();
         if !names.is_empty() && !nfc_names.contains(&na) {
-            let with_stem: Vec<usize> =
-                (0..names.len()).filter(|&k| fname::split_ext(&nfc_names[k]).0 == na && !fname::split_ext(&nfc_names[k]).1.is_empty()).collect();
+            let with_stem: Vec<usize> = (0..names.len())
+                .filter(|&k| fname::split_ext(&nfc_names[k]).0 == na && !fname::split_ext(&nfc_names[k]).1.is_empty())
+                .collect();
             if with_stem.len() == 1 {
                 old = names[with_stem[0]].clone();
                 out.widened.push((i, a.clone(), old.clone()));
@@ -273,7 +317,10 @@ mod tests {
         let r = rows("옛 이름\t새 이름\n보고서 최종(1)\t10201_홍길동\n사진\t풍경\n\t빈칸\n");
         let p = pairs(&r, &names);
         assert!(p.header);
-        assert_eq!(p.pairs, [("보고서 최종(1).hwp".to_string(), "10201_홍길동".to_string()), ("사진".into(), "풍경".into())]);
+        assert_eq!(
+            p.pairs,
+            [("보고서 최종(1).hwp".to_string(), "10201_홍길동".to_string()), ("사진".into(), "풍경".into())]
+        );
         assert_eq!(p.widened.len(), 1); // 사진 has two files with that stem: not widened
         assert_eq!(p.skipped.len(), 1);
     }
