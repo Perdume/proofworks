@@ -1,0 +1,21 @@
+[package]
+name = "codeowners"
+version = "0.1.0"
+description = "Zero-dependency CODEOWNERS matcher that resolves ownership under both the GitHub and gitignore dialects and flags where they disagree (silent review-gate ownership gaps)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["codeowners", "github", "gitignore", "ownership", "no_std"]
+categories = ["parser-implementations", "no-std", "development-tools"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "codeowners"
+required-features = ["std"]
