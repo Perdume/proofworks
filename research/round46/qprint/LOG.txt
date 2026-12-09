@@ -1,0 +1,69 @@
+Round 46 — crates/qprint (quoted-printable, RFC 2045 §6.7) — LOG
+===============================================================
+Date: 2026-12-09
+
+Target
+------
+Quoted-printable codec (RFC 2045 §6.7): the Content-Transfer-Encoding that keeps
+mostly-ASCII email bodies / MIME parts readable while staying 7-bit safe.
+Printable bytes pass through, others become =XX, long lines get a soft break
+=\n. Zero deps, no_std + alloc, forbid(unsafe_code), wasm32.
+
+Oracle (CPython binascii)
+-------------------------
+quopri.encodestring/decodestring delegate to binascii.b2a_qp / a2b_qp (the C
+impl) when available, so b2a_qp/a2b_qp IS the de-facto reference for the Python
+email world. Fetched the authoritative C source (cpy/binascii.c, v3.13.0) and
+ported both functions exactly. (binascii.c is reference material, read as data.)
+
+Pinned b2a_qp semantics (from the C source + probes)
+----------------------------------------------------
+  - needsquoting: c>126, '=', (header && '_'), a whole-line '.' (linelen==0 and
+    next is \n/\r/NUL/end) -> =2E, (!istext && \r|\n), trailing \t/space at end
+    of data, and c<33 that is not \r/\n and (quotetabs or not \t/space).
+  - istext=True: \n and \r\n are line endings (not encoded); the encoder detects
+    CRLF from the FIRST '\n' and emits that ending for every soft/hard break it
+    adds (a documented side effect: it normalizes line endings). A lone \r is
+    passed through literally. Whitespace that would land at a line end is
+    encoded in place (e.g. "end " -> "end=20").
+  - istext=False: \r and \n are encoded (=0D/=0A); no line structure.
+  - Soft wrap at MAXLINESIZE=76: a '=' (+CRLF/LF) is inserted so no line exceeds
+    76; the '=' counts toward the limit.
+  - header=True: space -> '_', literal '_' -> =5F (RFC 2047 "Q" words).
+a2b_qp (decode) is lenient and never fails: =XX (upper OR lower hex) -> byte;
+'='+newline (\n or \r...\n) -> soft break; '=='-> single '=' (old-quopri bug);
+'=' not followed by valid hex -> kept literally (and the next char reprocessed);
+trailing '=' dropped; header -> '_' becomes space.
+
+Corpus (gen.py -> crates/qprint/tests/corpus.rs)
+------------------------------------------------
+Everything carried as hex (no escaping). ENC 807 rows (input + the 4 encodings:
+default / quotetabs / header / binary). DEC 1669 rows (input + decode + decode
+with header). Structured edges (=, dots, trailing ws, \r \n \r\n \t, high bytes,
+76-col boundaries) + random bytes (len 0..130) + text-flavoured + '='-laden
+strings + round-trip of the encodings.
+
+Gate (make verify.qprint)
+-------------------------
+qprint: no_std, forbid(unsafe_code), no unsafe blocks
+qprint: wasm32-unknown-unknown no_std build ok
+documented: trailing-ws, dot line, CRLF, binary mode, header mode, lenient decode
+oracle: 807 inputs encode identically to binascii.b2a_qp across 4 flag combos, 0 mismatch
+oracle: 1669 inputs decode identically to binascii.a2b_qp (both header modes), 0 mismatch
+robustness: short printable-ASCII lines pass through text-mode encoding unchanged
+robustness: 500000 random QP-ish strings decoded without panic (never expands)
+robustness: 300000 byte strings round-trip decode(encode(x)) == x in binary/quotetabs/header modes
+==> verify qprint: PASS
+
+CLI check
+---------
+printf 'caf\xc3\xa9' | qprint enc -> caf=C3=A9
+printf 'caf=C3=A9' | qprint dec -> café
+
+Iteration note
+--------------
+Matched b2a_qp/a2b_qp on the FIRST build across all 807x4 + 1669x2 cases. The
+only real design work was porting the C encoder's CRLF auto-detection and the
+in-place trailing-whitespace rewrite before a newline. verify-full re-runs
+gen.py (python3). A future second oracle is Go mime/quotedprintable (a different
+implementation; noted as a vein).
