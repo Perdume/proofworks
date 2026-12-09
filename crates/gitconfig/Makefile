@@ -106,6 +106,9 @@
 #               2.52.0 list for git mergetool and git difftool, with the
 #               programs each looks for (research/gitconfig/tools); doctor
 #               reports unknown tools and missing programs in git's words
+#             - secrets: passwords in URLs (remote, proxy) and tokens in
+#               http.extraHeader, smtpPass, imap.pass and tools' keys are
+#               reported, and no output format prints them
 #             - report formats: lint --format json and github give the same
 #               findings as the text format (file, line, kind, message),
 #               with every severity and the escapes each format needs
