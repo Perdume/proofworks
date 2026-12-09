@@ -434,9 +434,10 @@ recipe() {
     need_npm
     need_net registry.npmjs.org
     stage research/round27/ver
-    expect crates/semverreq/tests/corpus.rs
+    expect crates/semverreq/tests/corpus.rs crates/semverreq/tests/data/desugar.tsv
     npm_ci research/round27/ver
     run research/round27/ver python3 -I gen.py
+    run research/round27/ver node desugar.js
     ;;
   spdx)
     need_python

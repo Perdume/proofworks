@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/srv/app/jobs/sync.py", line 88, in run
+    client = Client(api_key="{{openai:41}}")
+  File "/srv/app/lib/db.py", line 12, in connect
+    engine = create_engine("mysql://report:{{password:42}}@10.0.3.17/report")
+sqlalchemy.exc.OperationalError: (1045, "Access denied for user 'report'@'10.0.3.17'")
+담당자: 김민수 과장 (010-3456-7890, minsu.kim@example.co.kr)
+요청 헤더: {'Authorization': 'Bearer {{jwt:43}}', 'X-Api-Key': '{{google:44}}'}
