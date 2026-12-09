@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: gateway-duplicate-cookie
+expected_outcome: |
+  Shows with proofkit check cookie that a header carrying the session cookie twice, such as
+  session=abc; session=evil, is read as the first value by Go and the last by Django, so the
+  gateway authenticates one session and the backend loads another. Explains how an attacker
+  gets a second cookie into the header (a cookie set for a parent domain or path). Fixes it
+  by having the gateway pass the authenticated identity to the backend (or strip and
+  re-issue the cookie) and by rejecting headers with a repeated session cookie.

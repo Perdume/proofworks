@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=45 (product [full factorial 5^2] x [Bush OA(q=5, t=2)])
-# moves=111015936 lower_bound=25
+# moves=174854144 lower_bound=25
 ca 37 2 10 5
 3421232200
 1232340223

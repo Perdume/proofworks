@@ -1,0 +1,14 @@
+{
+ "content": [
+  {
+   "text": "{\"temperature\": 22.5, \"conditions\": \"Partly cloudy\", \"humidity\": 65}",
+   "type": "text"
+  }
+ ],
+ "resultType": "complete",
+ "structuredContent": {
+  "conditions": "Partly cloudy",
+  "humidity": 65,
+  "temperature": 22.5
+ }
+}

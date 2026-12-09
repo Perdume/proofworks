@@ -13,7 +13,7 @@
 #             verdicts of six readers), model fidelity (the six executable
 #             reader models in tests/models reproduce all 185,610 recorded
 #             verdicts), the bounded model check (every archive of the
-#             127,888-archive space B that tarsync accepts is read
+#             181,510-archive space B that tarsync accepts is read
 #             identically by the six models), 1,000,000 mutated inputs
 #             without a panic, linear time, streaming reader == slice verifier
 #
@@ -25,7 +25,7 @@
 #             require byte-identical verdicts (detects oracle drift)
 #   bounded   run the six real readers over every archive of the bounded
 #             space B that tarsync accepts: each must list tarsync's members
-#             and match its model (about 30 s)
+#             and match its model (about 50 s)
 #   fresh     FRESH_N random archives from seeds never recorded: 0 violations
 #             (20,000 by default, about 30 s; the readers run at ~750 archives/s)
 #

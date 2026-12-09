@@ -1,0 +1,26 @@
+[package]
+name = "kmask"
+version = "0.1.0"
+description = "개인정보 가리개: mask Korean personal data before text goes to a chat assistant or a contractor, and put it back afterwards. CLI and a WebAssembly module for the offline single-file web app (engines: kpii, hanenc)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/kmask"
+publish = false
+keywords = ["pii", "korean", "masking", "privacy", "wasm"]
+categories = ["text-processing", "command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kpii = { version = "0.1.0", path = "../kpii" }
+hanenc = { version = "0.1.0", path = "../hanenc" }
+
+[[bin]]
+name = "kmask"
+path = "src/main.rs"

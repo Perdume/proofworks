@@ -1,0 +1,3 @@
+# fixture bytes are the test (CRLF, CP949, UTF-16): never convert them
+fixtures/* -text
+golden.json -text

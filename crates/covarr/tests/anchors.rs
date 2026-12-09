@@ -76,3 +76,46 @@ fn ca_32_4_13_2_by_coset_union() {
     assert_eq!(a.rows(), 32);
     assert!(verify_uniform(&a, 4).ok());
 }
+
+#[test]
+fn ca_32_4_13_2_by_leader_tabu_every_seed() {
+    // With the generator fixed to a balanced [13,2] code (one zero column,
+    // each nonzero column type 4 times) the quotient tabu search over the 7
+    // free coset leaders finds CA(32;4,13,2) from every seed tried (200 of
+    // 200 in research/covarr/coset32), each in a few thousand steps.
+    let gens = coset::balanced_generator(13, 2, 2, 1);
+    for seed in 1..=20 {
+        let r = coset::leaders_tabu_run(4, 13, 2, &gens, 8, u64::MAX, 100_000_000, 8, &mut Rng::new(seed), &mut NoStop);
+        let a = r.array.unwrap_or_else(|| panic!("seed {seed}: {} classes left", r.best_uncovered));
+        assert_eq!(a.rows(), 32);
+        assert!(verify_uniform(&a, 4).ok(), "seed {seed}");
+    }
+}
+
+#[test]
+fn ca_pipeline_reaches_32_for_4_13_2() {
+    // Gate: the plain `ca` pipeline reaches CAN(4,13,2) = 32 through its
+    // coset-union stage, for several seeds, with deterministic budgets.
+    for seed in [1, 2, 7] {
+        let o = Options { seed, max_moves: 20_000, structured_moves: 0, coset_work: 200_000_000, ..Default::default() };
+        let out = generate(&Problem::uniform(4, 13, 2), &o, &mut NoStop).unwrap();
+        assert!(verify_uniform(&out.array, 4).ok());
+        assert_eq!(out.array.rows(), 32, "seed {seed}: {}", out.start_how);
+        assert!(out.start_how.starts_with("coset union"), "{}", out.start_how);
+    }
+}
+
+#[test]
+fn ca_pipeline_starts_from_a_cphf_when_it_is_smaller() {
+    // CA(159; 4, 10, 3) from a CPHF(2; 10, 3, 4) in Sherwood's affine form
+    // (2 * (81 - 3) + 3 rows), against 195 for the Bush-based construction.
+    let o = Options { max_moves: 1, structured_moves: 0, coset_work: 0, ..Default::default() };
+    let out = generate(&Problem::uniform(4, 10, 3), &o, &mut NoStop).unwrap();
+    assert!(verify_uniform(&out.array, 4).ok());
+    assert!(out.start_how.starts_with("covering perfect hash family"), "{}", out.start_how);
+    assert!(out.array.rows() <= 159, "{} rows: {}", out.array.rows(), out.start_how);
+    // With the stage off the start is the algebraic construction again.
+    let o = Options { cphf_work: 0, ..o };
+    let out = generate(&Problem::uniform(4, 10, 3), &o, &mut NoStop).unwrap();
+    assert!(!out.start_how.contains("perfect hash"), "{}", out.start_how);
+}
