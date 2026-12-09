@@ -1,0 +1,20 @@
+[package]
+name = "devfacts"
+version = "0.1.0"
+description = "MCP server that answers how git, GitHub, npm, cron schedulers and Kubernetes actually behave, from verified engines instead of guesses"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/devfacts"
+publish = false
+
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+mcpserve = { path = "../mcpserve", version = "=0.1.0" }
+cronspec = { path = "../cronspec", version = "=0.1.0" }
+semverreq = { path = "../semverreq", version = "=0.1.0" }
+spdx = { path = "../spdx", version = "=0.1.0" }
+k8squantity = { path = "../k8squantity", version = "=0.1.0" }
