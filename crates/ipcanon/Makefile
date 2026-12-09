@@ -18,6 +18,7 @@ SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 RES := $(ROOT)/research/round39/ipcanon
+RES_PREFIX := $(ROOT)/research/round40/ipprefix
 
 .PHONY: verify verify-full hygiene wasm test oracle-drift
 
@@ -42,7 +43,8 @@ test:
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@echo 'ipcanon: regenerate CPython oracle corpus (needs python3), then diff'
+	@echo 'ipcanon: regenerate CPython oracle corpora (needs python3), then diff'
 	@cd $(RES) && python3 -I gen.py
-	@git --no-pager diff --stat crates/ipcanon/tests/corpus.rs || true
-	@echo 'ipcanon: corpus regenerated; run `make verify.ipcanon` to re-check'
+	@cd $(RES_PREFIX) && python3 -I gen.py
+	@git --no-pager diff --stat crates/ipcanon/tests/corpus.rs crates/ipcanon/tests/prefix_corpus.rs || true
+	@echo 'ipcanon: corpora regenerated; run `make verify.ipcanon` to re-check'
