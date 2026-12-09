@@ -27,3 +27,23 @@ pip install --target /tmp/r2/py/lib pathspec croniter packaging gitignore-parser
 ```
 
 git 2.43, ripgrep 14.1, GNU patch 2.7.6, dpkg 1.22.6, bash 5.2, dash는 컨테이너 기본 설치본을 썼다.
+
+## 구현 결과: patchguard (`crates/patchguard`, 2026-12-09)
+
+§2.4 후보를 무의존 `no_std` + `alloc` 크레이트와 `patchguard` 바이너리(apply, check, diff, reanchor)로 구현했다. 적용기는 git apply 2.43의 매칭 규칙(apply.c의 네 조건)을 그대로 쓰되 후보 위치가 정확히 하나일 때만 적용한다. 생성기는 바뀐 부분의 위아래 문맥이 각각 파일에서 한 번만 나오도록 문맥을 늘린다(양쪽 고유 앵커). 게이트는 `make -C crates/patchguard verify`(약 27초)와 `verify-full`(오라클 재실행, 이 저장소 이력 재생)이고, 구현 측정 스크립트는 `research/patchguard/`에 있다.
+
+| 게이트 (CANDIDATES-2 §2.4) | 결과 |
+|---|---|
+| 위생: 의존성 0, `forbid(unsafe_code)`, wasm32 | 통과 |
+| 고정 시드 2,000건 드리프트 벤치에서 조용한 오적용 0 | patchguard 생성 패치(-U3, -U1) 모두 0. 같은 2,000건의 일반 `diff -u` 패치에서 git apply 158, GNU patch 407, jsdiff fuzz 2 461, diffy 165 |
+| 정답 수 ≥ git apply | 프로브 계열 500건에서만 충족(242 대 241). 혼합 계열 1,500건은 683(-U3), 742(-U1) 대 git 808로 미달 |
+| 모호하지 않은 경우 git apply와 바이트 동일 | 적용한 모든 실행에서 git과 같은 바이트(정리 T1, 6,900회 실측). 내장 git 모델이 실제 git apply 선택을 6,900회 전부 재현 |
+| 생성 패치가 git apply, GNU patch로 적용됨 | 실제 저장소 6곳 1,800커밋, 4,037개 파일 diff를 patchguard, git apply, GNU patch -F0, GNU patch 모두 4,037/4,037 정확히 적용 |
+| 10^5 속성 퍼즈 | 삽입 전용 88,099회, 한 번 자르고 잇기 74,776회 오적용 0(같은 입력에서 git의 일반 패치는 2,913, 3,414회). 변형 패치 10만 개 패닉 0 |
+| 소형 모델 전수 검사 | 정리 T2 742,074회, T3 1,675,548회 오적용 0. T4(창이 살아남으면 정답 아니면 거부) patchguard 0 대 git 54 |
+
+혼합 계열에서 정답 수가 git보다 적은 이유: 고유 앵커 패치는 문맥이 더 넓어서, 대상 근처를 고치는 드리프트에 더 자주 걸려 거부한다. git apply에 같은 고유 패치를 주면 정답 수가 똑같으므로(683, 744) 차이는 적용기가 아니라 패치 형식에서 온다. 맞바꾸는 대가는 git의 일반 패치 74건 오적용이 0건으로 줄어드는 것이다. -U1은 이 손실을 절반 넘게 줄인다.
+
+실사용 근거: ripgrep, serde, requests, express, cobra, flask의 최근 커밋 1,800개에서 `git diff`가 만든 8,002개 헝크 중 109개(1.36%, requests는 4.53%)가 이미 만들어질 때부터 파일 안 두 곳 이상에 맞는다. 고유 앵커를 위해 3줄보다 넓은 문맥이 필요했던 헝크는 7,874개 중 862개(10.9%, 문맥 +4,262줄)다.
+
+한계: 편집된 블록을 그대로 복사한 뒤 원본을 바꾸는 적대적 드리프트(300건)는 어떤 적용기도 구별할 수 없다(파일이 블록을 옮긴 결과와 바이트 단위로 같다). patchguard 63건, git 64건 오적용이며 게이트에서 제외하고 보고만 한다(THEOREMS.md 명제 5).

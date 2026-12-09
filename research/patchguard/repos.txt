@@ -1,0 +1,6 @@
+https://github.com/BurntSushi/ripgrep
+https://github.com/serde-rs/serde
+https://github.com/psf/requests
+https://github.com/expressjs/express
+https://github.com/spf13/cobra
+https://github.com/pallets/flask
