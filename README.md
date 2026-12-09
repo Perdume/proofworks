@@ -41,6 +41,20 @@ proofkit --help
 proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다
 (`scripts/hygiene.sh`의 번들 규칙이 확인한다).
 
+## Claude Code skill: 추측 대신 도구 실행
+
+[skills/](skills/README.md)는 AI 에이전트가 cron, git, npm 같은 도구의 동작을 추측하지 않고 이 저장소의
+검증된 엔진을 실행해서 답하게 하는 skill 모음이다. skill 안의 `console` 예시는 `make skills`가 실제
+바이너리로 실행해 출력까지 대조한다. 첫 skill은 [cron-schedules](skills/cron-schedules/SKILL.md)
+(GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의 방언 차이와 DST를 `cronspec`으로 확인).
+
+```sh
+claude plugin marketplace add Perdume/proofworks
+claude plugin install proofworks@proofworks
+```
+
+Claude Code 세션 안에서는 `/plugin install proofworks --marketplace perdume/proofworks` 한 줄로도 된다.
+
 ## 설치
 
 미리 빌드한 바이너리: 태그 릴리스가 나오면 [Releases](https://github.com/Perdume/proofworks/releases)에서
