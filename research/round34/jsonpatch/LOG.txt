@@ -1,0 +1,72 @@
+Round 34 — jsonpatch (RFC 6902 JSON Patch + RFC 6901 JSON Pointer)
+==================================================================
+
+Target (self-directed): RFC 6902 JSON Patch -- the standard way to express a
+sequence of changes to a JSON document (Kubernetes, config management, HTTP
+PATCH APIs). Extends the vein from "format parse/serialize" (rounds 31-33) to
+document-transformation SEMANTICS, where the hard part is the error boundary,
+not the happy path.
+
+Oracle: the OFFICIAL json-patch/json-patch-tests suite, the cross-implementation
+suite that language ports align against. Each case publishes:
+    doc        the input document (JSON)
+    patch      the JSON Patch (array of operations)
+    expected   the result document (JSON), when the patch succeeds
+    error      present (any value) when the patch MUST fail
+    comment    a label
+    disabled   implementation-defined cases to skip
+Check: parse doc+patch with the crate's own JSON parser, apply the patch.
+    error case   -> application MUST fail.
+    success case -> result deep-equals expected (order-INDEPENDENT for objects;
+                    the suite's "rearrangements OK?" cases require this).
+The expected/error data IS the oracle -- no third-party process runs.
+
+Disabled (4, skipped -- implementation-defined):
+    top-level scalar replace at "", whole-document test at "", and the two
+    cases that treat a foreign operation member as an error (RFC 6902 §4 says
+    such members MUST be ignored, and the suite's non-error cases include
+    `xyz`/`spurious` members, so this crate ignores them).
+
+Files (vendored suite + generator):
+  suite/tests.json  spec_tests.json  -- the official suite (fetch.sh fetches it).
+  fetch.sh  -- re-fetches the suite.
+  gen.py    -- reads the JSON, emits crates/jsonpatch/tests/corpus.rs
+               (108 Case rows: name, doc, patch, err, expected).
+
+Implementation (crates/jsonpatch/src/lib.rs):
+  JSON parser (RFC 8259): objects (insertion order, last duplicate key wins),
+    arrays, strings (\" \\ \/ \b \f \n \r \t \uXXXX + surrogate pairs, control
+    chars rejected), numbers (stored as f64; non-finite overflow rejected),
+    true/false/null; rejects trailing data. Values: Null/Bool/Number/String/
+    Array/Object; deep_eq is order-independent for objects.
+  JSON Pointer (RFC 6901): "" = whole doc; otherwise must start with "/";
+    two-stage unescape ~1 -> / then ~0 -> ~ (so ~01 -> ~1); array index token
+    is 0 | [1-9][0-9]* | "-" (append, add only); leading zeros rejected.
+  JSON Patch (RFC 6902): add (parent must exist; object create/replace; array
+    insert/shift; "-" append; index <= len), remove / replace / test (target
+    must pre-exist), move (remove-then-add; from must not be a proper prefix of
+    path), copy (deep clone then add). Operations apply in order; the patch
+    fails atomically (returns Err) on the first failing operation. Foreign
+    members are ignored; missing op/path/value/from, null path, and pointers
+    without a leading slash are errors.
+  Serializer (compact) + a CLI (apply).
+
+Result (make verify.jsonpatch):
+  hygiene:    jsonpatch has 0 external dependencies; no_std + forbid(unsafe_code);
+              no unsafe blocks; wasm32-unknown-unknown no_std build ok.
+  oracle:     108/108 json-patch-tests (RFC 6902) cases, 0 mismatch
+              (74 success, 34 error).
+  robustness: 500000 random texts, parser no panic, deterministic, serialize
+              round-trips (idempotent); 300000 random patches on random docs,
+              no panic, every successful result re-serializes to valid JSON.
+  documented: RFC 6901 pointer escaping, RFC 6902 move/test.
+
+Iteration note: "1e999" parsed to Ok(inf) in Rust's f64 FromStr and then
+serialized as "inf" (not valid JSON), breaking the parser round-trip; rejecting
+non-finite numbers fixed it. The suite oracle was 108/108 from the first run.
+
+Scope: parse + patch; numbers are f64 (RFC 8259 interop range -- the suite has
+no fractional or big-integer values). Self-contained JSON parser (no path
+dependency on jsonguard, per the zero-external-dependency rule).
+Follow-on veins: JSON Merge Patch (RFC 7386), relative JSON Pointer, JSONPath
+(RFC 9535 CTS), JSON Schema (JSON-Schema-Test-Suite).
