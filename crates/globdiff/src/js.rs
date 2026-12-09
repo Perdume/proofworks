@@ -149,3 +149,32 @@ pub fn code_points(s: &[u16]) -> Vec<JsStr> {
     }
     out
 }
+
+/// Apply a `str` case mapping to the well-formed parts of a JavaScript
+/// string, keeping lone surrogates as they are (as V8 does).
+fn map_case(s: &[u16], f: fn(&str) -> String) -> JsStr {
+    let mut out = Vec::with_capacity(s.len());
+    let mut run = String::new();
+    for r in char::decode_utf16(s.iter().copied()) {
+        match r {
+            Ok(c) => run.push(c),
+            Err(e) => {
+                out.extend(f(&run).encode_utf16());
+                run.clear();
+                out.push(e.unpaired_surrogate());
+            }
+        }
+    }
+    out.extend(f(&run).encode_utf16());
+    out
+}
+
+/// `String.prototype.toLowerCase`.
+pub fn to_lower(s: &[u16]) -> JsStr {
+    map_case(s, str::to_lowercase)
+}
+
+/// `String.prototype.toUpperCase`.
+pub fn to_upper(s: &[u16]) -> JsStr {
+    map_case(s, str::to_uppercase)
+}

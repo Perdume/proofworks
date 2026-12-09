@@ -3,6 +3,7 @@
 //! variant and a row; nothing else changes.
 
 pub mod bash;
+pub mod braces;
 pub mod editorconfig;
 pub mod gitignore;
 pub mod minimatch;
