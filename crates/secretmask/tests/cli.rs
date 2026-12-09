@@ -147,7 +147,7 @@ fn check_fails_only_on_real_form() {
     let o = run(&dir, &["--check", "-"], &env);
     assert_eq!(code(&o), 1);
     assert!(
-        out(&o).starts_with("-:3:29: 검증 불가 주소 속 비밀번호 ********"),
+        out(&o).starts_with("-:3:29: 검증 불가 DB 접속 비밀번호 ********"),
         "{}",
         out(&o)
     );
