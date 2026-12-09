@@ -1339,3 +1339,63 @@ tool, with the commands it breaks and git's own message:
 
 `tests/tools.rs` holds `lint::TOOLS` to both releases' `--tool-help`
 lists, the program each names when missing, and every stub that ran.
+
+## 28. `http.sslBackend = openssl` stops every fetch on Ubuntu, though the documentation says it is ignored
+
+Corporate setups put TLS settings in `~/.gitconfig`: a CA bundle
+(`http.sslCAInfo`), a client certificate and key (`http.sslCert`,
+`http.sslKey`), and on Windows `http.sslBackend = schannel` to use the
+system's certificate store. These files travel in dotfiles to machines
+without the bundle, and to other platforms.
+`research/gitconfig/ssl/probe.py` makes a CA, a server and a client
+certificate with the `openssl` command, serves 404 over TLS and over plain
+HTTP on 127.0.0.1, and runs `git ls-remote` under 44 configurations from
+a global config file. It ran on git 2.43 (Ubuntu's, linked to
+`libcurl-gnutls`) and on git 2.52.0 built against libcurl with OpenSSL.
+
+- **`http.sslBackend`: git dies where libcurl lacks the library.** git's
+  documentation says the option "is ignored if cURL lacks support for
+  choosing the SSL backend at runtime". Measured, git passes it to
+  `curl_global_sslset`, which a libcurl built with one TLS library answers
+  with "unknown backend" for every other name, and git dies: "fatal:
+  Unsupported SSL backend 'openssl'. Supported SSL backends: gnutls". This
+  happens before any connection, for plain `http://` too, in every fetch,
+  pull, push, clone and `ls-remote`. Ubuntu's git 2.43 takes only `gnutls`
+  (and `GnuTLS`: names compare in any case); the OpenSSL build takes only
+  `openssl`. `schannel` and `secure-transport` die on both, and so does an
+  empty value. With no `=`, git sets no backend. `http.<url>.sslBackend`
+  applies to that URL.
+- **A CA file that names nothing kills HTTPS.** A missing
+  `http.sslCAInfo`, a directory or an empty value: "Problem with the SSL
+  CA cert (path? access rights?)" (GnuTLS) or "error setting certificate
+  file: PATH" (OpenSSL). `http.sslVerify = false`, `GIT_SSL_NO_VERIFY`
+  and `GIT_SSL_CAINFO` (when it names a file that exists) each rescue it.
+  `http.<url>.sslCAInfo` and `http.<url>.sslVerify` apply to that URL
+  only, over `http.*`. A missing `http.sslCAPath` changes nothing: with no
+  CA file, git fails as with neither set; with one, it succeeds.
+- **A client certificate or key that names nothing kills HTTPS.**
+  GnuTLS: "error reading X.509 key or certificate file". OpenSSL: git
+  takes the failure for an encrypted certificate, asks for its password
+  and, with no terminal, stops: "refusing to work with credential missing
+  host field". `http.sslVerify = false` does not help; `GIT_SSL_CERT` and
+  `GIT_SSL_KEY` replace the files. A key without a certificate is never
+  read, so a missing one is harmless.
+- **`:(optional)`** behaves as for the other path keys (§14): git 2.52.0
+  skips a missing file; 2.43 takes the prefix for part of the path and
+  dies.
+
+`lint` reports every `http.sslBackend` as a portability note
+(`SslBackend`). It reports as `BadValue` an empty one, a name no libcurl
+has ever known (`opensll`; `lint::SSL_BACKENDS` lists the 14 names curl
+has taken), and an empty `http.sslCAInfo` or `http.sslCert`.
+`lint::path_key` now holds `http.sslCAInfo`, `http.sslCert` and
+`http.sslKey`, also as `http.<url>.*`. `doctor` reports such a file that
+names nothing (`MissingPath`). It skips what git skips: the CA file when
+`http.sslVerify` is off for that URL or a `GIT_SSL_*` variable is set,
+the key when no certificate applies. It also reports `UnsupportedBackend`
+when this machine's `git-remote-https` links `libcurl-gnutls` and the
+backend is not `gnutls`, and `schannel` off Windows.
+
+`tests/ssl.rs` holds both releases' records to this: each file git died
+on, in the TLS library's words quoted by `path_key`, each rescue, the
+backends each release took, and lint's finding for every backend row.
