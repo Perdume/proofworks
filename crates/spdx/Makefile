@@ -8,11 +8,13 @@
 #             - oracle: parse validity + canonical AST == npm
 #               spdx-expression-parse v5.0.0 on 11471 cases (3785 valid)
 #               (research/round29)
+#             - satisfies: license satisfaction == npm spdx-satisfies v6.0.1 on
+#               8028 (expression, approved-licenses) cases (research/round30)
 #             - robustness: 400k random strings never panic / are deterministic;
 #               every one of the 734 license ids and 66 exception ids behaves
 #               correctly (id alone valid; exception only valid after WITH)
 #
-# verify-full re-captures the oracle + id tables from npm if node is present.
+# verify-full re-captures the oracle + id/range tables from npm if node is present.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -37,9 +39,9 @@ LOG := $(ROOT)/target/spdx-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p spdx -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(oracle|robustness|documented):.*' $(LOG)
+	@grep -oE '(oracle|satisfies|robustness|documented):.*' $(LOG)
 
 verify-full: verify oracle-drift
 
 oracle-drift:
-	@command -v node >/dev/null && echo 'spdx: node present; research/round29/spdx/gen.py regenerates the corpus + src/data.rs (needs spdx-expression-parse in js/node_modules)' || echo 'spdx: oracle-drift needs node + spdx-expression-parse; skipping'
+	@command -v node >/dev/null && echo 'spdx: node present; research/round29/spdx/gen.py regenerates corpus + src/data.rs, research/round30/spdxsat/gen.py regenerates satisfies_corpus + src/ranges.rs (needs the spdx-* packages in each js/node_modules)' || echo 'spdx: oracle-drift needs node + spdx-* packages; skipping'

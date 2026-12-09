@@ -1,0 +1,60 @@
+Round 30 — SPDX license satisfaction (extends crates/spdx)
+==========================================================
+
+Target (self-directed): license *satisfaction* -- "does this dependency's
+license expression satisfy our policy of approved licenses?" -- the check every
+license-compliance gate performs. Builds directly on round 29's parser, so it
+lives in crates/spdx (a separate crate could not depend on spdx without failing
+the zero-external-dependency hygiene rule).
+
+Oracle: npm `spdx-satisfies` v6.0.1 -- the standard satisfaction check. It pulls
+spdx-expression-parse 3.0.1 + spdx-compare 1.0.0 + spdx-ranges 2.1.1, which in
+this tree resolve to the SAME spdx-license-ids 3.0.24 / spdx-exceptions 2.5.0
+the crate already embeds. Verified that parse 3.0.1 and the crate's ported
+5.0.0 produce identical ASTs on normal expressions, so corpus inputs use common,
+stable ids (heavy on the GPL/AGPL/LGPL/AFL/Apache/CC-BY families where ranges
+matter).
+
+Files:
+  js/probe.js   JSON batch oracle: reads [{expr, licenses:[...]}, ...], prints
+                [{valid, result}] (valid=false means spdx-satisfies threw:
+                invalid expression, or an approved license that is AND/OR).
+  gen.py        dumps spdx-ranges to crates/spdx/src/ranges.rs; builds crafted
+                (README examples, GPL -or-later/+ ranges, exceptions, throw
+                cases) + fuzzed (expr, approved-list) cases; runs probe.js;
+                emits crates/spdx/tests/satisfies_corpus.rs.
+
+Algorithm captured from spdx-satisfies/index.js + spdx-compare/index.js, ported
+into crates/spdx/src/lib.rs:
+  - replace_gpl: rewrite `X-or-later` -> `X` + plus, `X-only` -> `X` (no plus),
+    recursively. (endsWith = first occurrence is at the end.)
+  - expand: disjunctive normal form -- OR concatenates AND-groups, AND takes the
+    cartesian product. (The oracle also sorts/dedupes group keys, but the
+    satisfies boolean is a `.some(group => group.every(...))`, independent of
+    order and duplicates, so the port skips that step.)
+  - compatibility: exception must match; then by (first.plus, second.plus):
+      (+,+) rangesAreCompatible  -- share a GPL-family range
+      (_,+) first at-or-above second in a range
+      (+,_) second at-or-above first in a range
+      (_,_) license strings equal
+    at-or-above = equal id OR range_gt OR range_eq, where range_gt/range_eq
+    compare element indices within a spdx-ranges range (sub-arrays are equal
+    rank, e.g. AGPL-3.0 == AGPL-3.0-only).
+  - satisfies: expand(expr); each approved license parsed + replace_gpl and must
+    be simple (else error); result = any AND-group all of whose elements are
+    compatible with some approved license.
+
+Results (make verify.spdx, satisfies portion):
+  satisfies: 8028 cases (8023 valid, 923 satisfied) match npm spdx-satisfies
+             v6.0.1 exactly (0 mismatch).
+  documented: README examples + GPL range + exception + throw cases hold.
+
+Confirmed semantics:
+  - GPL-3.0 satisfies [GPL-2.0-or-later] (true); GPL-2.0 satisfies
+    [GPL-3.0-or-later] (false).
+  - AGPL-3.0 satisfies [AGPL-3.0-only] (true, same rank in range).
+  - "GPL-2.0 WITH Classpath-exception-2.0" NOT satisfied by [GPL-2.0] (exception
+    mismatch) and vice versa.
+  - an approved license that is an AND/OR expression => error (throw).
+
+Regenerate: cd research/round30/spdxsat && (cd js && npm install) && python3 -I gen.py

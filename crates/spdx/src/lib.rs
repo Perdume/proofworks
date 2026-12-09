@@ -43,6 +43,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 mod data;
+mod ranges;
 
 /// Maximum grammar nesting depth. Real SPDX expressions are a handful deep;
 /// this only guards against a stack overflow on adversarial input (the npm
@@ -504,4 +505,159 @@ pub fn is_known_license(id: &str) -> bool {
 /// Whether `id` is a known SPDX license exception identifier.
 pub fn is_known_exception(id: &str) -> bool {
     is_exception(id)
+}
+
+// ---------------------------------------------------------------------------
+// Satisfaction — "does this expression satisfy a policy of approved licenses?"
+// A faithful port of npm `spdx-satisfies` v6.0.1 (spdx-compare 1.0.0 +
+// spdx-ranges 2.1.1), the standard license-policy check.
+// ---------------------------------------------------------------------------
+
+/// JS spdx-satisfies `endsWith`: the *first* occurrence of `suffix` is at the end.
+fn ends_with_once(s: &str, suffix: &str) -> bool {
+    match s.find(suffix) {
+        Some(i) => i == s.len() - suffix.len(),
+        None => false,
+    }
+}
+
+/// Rewrite `X-or-later` to `X` + `plus`, and `X-only` to `X` (no `plus`), in
+/// place, mirroring `replaceGPLOnlyOrLaterWithRanges`.
+fn replace_gpl(e: &mut Expr) {
+    match e {
+        Expr::Simple { id, plus, .. } => {
+            if ends_with_once(id, "-or-later") {
+                id.truncate(id.len() - "-or-later".len());
+                *plus = true;
+            } else if ends_with_once(id, "-only") {
+                id.truncate(id.len() - "-only".len());
+                *plus = false;
+            }
+        }
+        Expr::And(l, r) | Expr::Or(l, r) => {
+            replace_gpl(l);
+            replace_gpl(r);
+        }
+    }
+}
+
+/// Expand to disjunctive normal form: a list of AND-groups (OR'd together),
+/// each a list of simple licenses. Order/duplicates do not affect the result.
+fn expand(e: &Expr) -> Vec<Vec<Expr>> {
+    match e {
+        Expr::Or(l, r) => {
+            let mut v = expand(l);
+            v.append(&mut expand(r));
+            v
+        }
+        Expr::And(l, r) => {
+            let left = expand(l);
+            let right = expand(r);
+            let mut out = Vec::new();
+            for lg in &left {
+                for rg in &right {
+                    let mut g = lg.clone();
+                    g.extend(rg.iter().cloned());
+                    out.push(g);
+                }
+            }
+            out
+        }
+        Expr::Simple { .. } => alloc::vec![alloc::vec![e.clone()]],
+    }
+}
+
+fn element_index(range: &[&[&str]], lic: &str) -> Option<usize> {
+    range.iter().position(|el| el.contains(&lic))
+}
+
+/// `a` ranks strictly higher than `b` in some GPL-family range.
+fn range_gt(a: &str, b: &str) -> bool {
+    ranges::RANGES.iter().any(|r| match (element_index(r, a), element_index(r, b)) {
+        (Some(ia), Some(ib)) => ia > ib,
+        _ => false,
+    })
+}
+
+/// `a` and `b` rank equally (same element) in some range.
+fn range_eq(a: &str, b: &str) -> bool {
+    ranges::RANGES.iter().any(|r| match (element_index(r, a), element_index(r, b)) {
+        (Some(ia), Some(ib)) => ia == ib,
+        _ => false,
+    })
+}
+
+fn ranges_are_compatible(a: &str, b: &str) -> bool {
+    a == b
+        || ranges::RANGES
+            .iter()
+            .any(|r| element_index(r, a).is_some() && element_index(r, b).is_some())
+}
+
+/// `id` is at or above `range` in version order.
+fn identifier_at_or_above(id: &str, range: &str) -> bool {
+    id == range || range_gt(id, range) || range_eq(id, range)
+}
+
+fn simple_parts(e: &Expr) -> Option<(&str, bool, Option<&str>)> {
+    if let Expr::Simple { id, plus, exception } = e {
+        Some((id.as_str(), *plus, exception.as_deref()))
+    } else {
+        None
+    }
+}
+
+fn licenses_are_compatible(first: &Expr, second: &Expr) -> bool {
+    let (fl, fp, fe) = match simple_parts(first) {
+        Some(x) => x,
+        None => return false,
+    };
+    let (sl, sp, se) = match simple_parts(second) {
+        Some(x) => x,
+        None => return false,
+    };
+    if fe != se {
+        return false;
+    }
+    match (fp, sp) {
+        (true, true) => ranges_are_compatible(fl, sl),
+        (false, true) => identifier_at_or_above(fl, sl),
+        (true, false) => identifier_at_or_above(sl, fl),
+        (false, false) => fl == sl,
+    }
+}
+
+/// Does `expression` satisfy a policy consisting of the `approved` licenses?
+///
+/// Returns `Ok(true)`/`Ok(false)` as npm `spdx-satisfies` would, and
+/// `Err(ParseError)` when the oracle would throw — an invalid `expression`, an
+/// invalid approved license, or an approved license that is itself an `AND`/`OR`
+/// expression (approved licenses must be simple).
+///
+/// ```
+/// assert_eq!(spdx::satisfies("MIT", &["ISC", "MIT"]), Ok(true));
+/// assert_eq!(spdx::satisfies("GPL-3.0", &["GPL-2.0-or-later"]), Ok(true));
+/// assert_eq!(spdx::satisfies("GPL-2.0", &["GPL-3.0-or-later"]), Ok(false));
+/// assert!(spdx::satisfies("MIT", &["MIT OR ISC"]).is_err());
+/// ```
+pub fn satisfies(expression: &str, approved: &[&str]) -> Result<bool, ParseError> {
+    let mut parsed = parse(expression)?;
+    replace_gpl(&mut parsed);
+    let groups = expand(&parsed);
+
+    let mut approved_simple: Vec<Expr> = Vec::with_capacity(approved.len());
+    for l in approved {
+        let mut a = parse(l)?;
+        replace_gpl(&mut a);
+        match a {
+            Expr::Simple { .. } => approved_simple.push(a),
+            _ => return Err(ParseError), // approved licenses cannot be AND/OR expressions
+        }
+    }
+
+    Ok(groups.iter().any(|group| {
+        group
+            .iter()
+            .all(|element| approved_simple.iter().any(|ap| licenses_are_compatible(element, ap)))
+    }))
 }
