@@ -173,6 +173,7 @@ JSON_CASES = [
     ("multiguard", ["verify", "--json", "-b", "x", "{f:" + NASTY + "}"]),
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
+    ("yamlguard", ["check", "--json", "{f:k: [v, &a w, *a]\n}", "{f:k: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": x\n}", "{f:" + NASTY + "}"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
     ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
     ("textmeasure", ["--json", NASTY, "a\u200d\U0001F600"]), ("textmeasure", ["--json", "--unit", "js", "--max", "3", NASTY]),
