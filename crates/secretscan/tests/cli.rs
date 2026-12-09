@@ -12,13 +12,55 @@ fn run(args: &[&str], input: &str) -> (String, String, i32) {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    c.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    // a process that exits before reading (--version) closes the pipe early
+    let _ = c.stdin.take().unwrap().write_all(input.as_bytes());
     let o = c.wait_with_output().unwrap();
     (
         String::from_utf8(o.stdout).unwrap(),
         String::from_utf8(o.stderr).unwrap(),
         o.status.code().unwrap(),
     )
+}
+
+#[test]
+fn conventions() {
+    // CLI.md: --version, unknown options and commands are usage errors (2)
+    let (out, err, code) = run(&["--version"], "");
+    assert_eq!(
+        (out.as_str(), err.as_str(), code),
+        (
+            concat!("secretscan ", env!("CARGO_PKG_VERSION"), "\n"),
+            "",
+            0
+        )
+    );
+    let (help, _, code) = run(&["scan", "--help"], "");
+    assert!(
+        code == 0 && help.contains("usage:") && help.contains("exit status"),
+        "{help}"
+    );
+    for args in [
+        &["--no-such-option"][..],
+        &["scan", "--no-such-option"],
+        &["frobnicate"],
+        &["scan", "--kinds", "nope"],
+        &["mask", "--mode", "token"],
+        &["restore"],
+    ] {
+        let (out, err, code) = run(args, "");
+        assert_eq!(code, 2, "{args:?}: {err}");
+        assert!(
+            out.is_empty()
+                && err.starts_with("secretscan: ")
+                && err.contains("Try 'secretscan --help'."),
+            "{args:?}: {err}"
+        );
+    }
+    let (_, err, code) = run(&["scan", "/no/such/file"], "");
+    assert!(
+        code == 2 && err.starts_with("secretscan: /no/such/file"),
+        "{err}"
+    );
 }
 
 #[test]
