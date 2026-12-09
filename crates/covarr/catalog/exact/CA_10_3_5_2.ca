@@ -1,0 +1,13 @@
+# covarr 0.1.0 ca seed=1 start=10 (symbol-group search (cyclic+constant rows, 10 rows))
+# moves=65916928 lower_bound=8
+ca 10 3 5 2
+11100
+11001
+10101
+01101
+00011
+00110
+01010
+10010
+00000
+11111

@@ -540,6 +540,19 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             .get(&n.to_ascii_lowercase())
             .and_then(|&i| new.entries()[i].value())
     };
+    // Whether git stops on each alias (by its last definition's index),
+    // worked out for all of them at once.
+    let last: alloc::vec::Vec<usize> = aliases
+        .values()
+        .copied()
+        .filter(|&i| new.entries()[i].value().is_some())
+        .collect();
+    let names: alloc::vec::Vec<&[u8]> = last.iter().map(|&i| new.entries()[i].name()).collect();
+    let stops: alloc::collections::BTreeSet<usize> = last
+        .iter()
+        .zip(alias::alias_stops(alias_lookup, &names, false))
+        .filter_map(|(&i, stop)| stop.then_some(i))
+        .collect();
     for (i, raw) in doc.entries.iter().enumerate() {
         let e = &new.entries()[i];
         if let (b"url", Some(base), b"insteadof" | b"pushinsteadof") =
@@ -549,7 +562,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             if e.value() == Some(b"".as_slice()) && !base.is_empty() {
                 push(e.span().start, Hazard::RewritesEveryUrl);
             }
-            if shadowed.iter().any(|&(s, _)| s == i) {
+            if shadowed.binary_search_by_key(&i, |&(s, _)| s).is_ok() {
                 push(e.span().start, Hazard::ShadowedInsteadOf);
             }
         }
@@ -640,10 +653,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if let (b"alias", None) = (e.section(), e.subsection()) {
             if builtin_command(e.name()).is_some() {
                 push(at, Hazard::ShadowedAlias);
-            } else if e.value().is_some()
-                && aliases.get(&e.name().to_ascii_lowercase()) == Some(&i)
-                && alias_run(alias_lookup, e.name(), false).is_some()
-            {
+            } else if stops.contains(&i) {
                 push(at, Hazard::BadAlias);
             }
         }
@@ -1600,12 +1610,14 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
 }
 
 mod alias;
-pub use alias::{AliasFailure, AliasRun, alias_run, split_cmdline};
+pub use alias::{AliasFailure, AliasRun, alias_run, alias_runs, split_cmdline};
 mod choices;
 mod commands;
 mod keys;
 mod known;
 mod refspec;
+mod tools;
+pub use tools::{TOOLS, Tool, merge_tool, suggest_tool};
 mod valueless;
 
 /// A key whose value git checks against a list of words

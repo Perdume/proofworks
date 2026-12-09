@@ -216,9 +216,58 @@ gitconfig rename-section [--git-scanner] FILE OLD NEW
 gitconfig remove-section [--git-scanner] FILE NAME
 gitconfig canonical FILE
 gitconfig portable [--valueless-true] FILE     # every library reads what git reads
-gitconfig lint FILE...                         # exit 1 if anything found
-gitconfig doctor [--all | --files]             # every file git reads here
+gitconfig lint [--format F] FILE...            # exit 1 if anything found
+gitconfig fix [--dry-run] FILE...              # repair what has one clear fix
+gitconfig doctor [--all | --files] [--format F]  # every file git reads here
 ```
+
+`--format json` prints one object per finding and line, `{"file", "line",
+"kind", "severity", "message"}`. `severity` is `breaks`, `silent`, `secret`
+or `portability`, and `kind` is the `Hazard` name or doctor's own
+(`MissingHelper`, `UnknownTool`, `GitRefuses` for a file git cannot read).
+`--format github` prints GitHub Actions annotations: errors for what breaks
+git and secrets, warnings for what git silently ignores, and notices for
+portability. A dotfiles repository can check its config on every push:
+
+```yaml
+- run: cargo install --git https://github.com/Perdume/proofworks gitconfig
+- run: gitconfig lint --format github .gitconfig
+```
+
+## Repairing what lint finds
+
+`gitconfig fix FILE` repairs, in place, the findings that have one clear
+fix, and prints each repair:
+
+```
+$ gitconfig fix ~/.gitconfig
+/home/me/.gitconfig:2: UnknownKey: 'mail' -> 'email'
+/home/me/.gitconfig:6: BadValue: 'currnet' -> 'current'
+/home/me/.gitconfig:9: CommentedHexColor: 'bold #ff0000' -> '"bold #ff0000"'
+/home/me/.gitconfig:14: BadAlias: '--no-pager log' -> '!git --no-pager log'
+fix: 4 repairs, 1 finding left (gitconfig lint shows them)
+```
+
+It repairs:
+- a misspelt variable name, when the key it most likely means is in the
+  same section and not set already (`[user] mail`);
+- a misspelt word (`push.default = currnet`, `gpg.format = SSH`) or a
+  refspec git refuses that has one repair (`...:refs/remotes/origin`
+  gains `/*`);
+- `#rgb` colors, which git 2.45 and older die on, as `#rrggbb`;
+- a color git takes for a comment (`meta = bold #ff0000`, quoted);
+- an alias that starts with an option git refuses in an alias
+  (`--no-pager`, `-c`), as a `!git` shell alias, when a shell reads its
+  value the same.
+
+Values are written as `git config set` writes them, an inline comment
+after a value is kept, and nothing else in the file changes. Every repair
+is checked with lint before the file is written: lint must no longer
+report it, and must report nothing new on that line but portability
+notes. `tests/fix.rs` checks on 40,000 random and mutated configs that
+git reads every other entry as before and a second run repairs nothing.
+`--dry-run` prints the repairs without writing. In a library:
+`fix::fixes` and `fix::apply`.
 
 ## Checking the configuration git actually uses
 
@@ -262,7 +311,11 @@ By default it shows three kinds of findings:
   do not expand `~/` in `gpg.program`, and no release does in
   `core.askPass`); signing that cannot work (`commit.gpgSign = true`
   without gpg, ssh signing without `user.signingKey`, `gpg.format =
-  SSH`, which git refuses only when it signs);
+  SSH`, which git refuses only when it signs); a `merge.tool` or
+  `diff.tool` that git does not know (`vimdif`: git says so, then guesses
+  another tool or stops; `vscode` before git 2.47; `kompare` for merges)
+  or whose program is not installed (`meld` without `meld` stops `git
+  mergetool` and `git difftool`);
 - what git silently ignores: a misspelt key, with the key it most likely
   means; a key in a file git does not read it from (`safe.directory` in a
   repository's config, `core.worktree` in `~/.gitconfig` or an included
@@ -280,6 +333,8 @@ and the include files git skipped because they do not exist. It exits 0 when
 nothing is shown, 1 when something is, and 2 when git itself cannot read
 the configuration (a file it cannot parse, an include of a directory), as
 `git status` would then die. `--files` only lists the files.
+`--format json` and `--format github` print the same findings for
+programs and CI, as for `lint`.
 
 The file list is checked against git: `tests/doctor.rs` builds system,
 `$HOME`, XDG, repository, linked worktree, bare repository, `$GIT_DIR` and
@@ -424,3 +479,12 @@ shell alias is enough). The CLI uses these unless given `--git-scanner`.
 The tokenizer is a single pass with no backtracking. On 4 MiB inputs: one
 continued value 290 MiB/s, 180k entries 75 MiB/s, 250k sections 45 MiB/s
 (`make verify` checks for linear time). Real config files are a few KiB.
+
+`lint` and `doctor` take linear time (up to a log factor) in the number of
+entries, too, and `make verify` checks seven lint shapes and four CLI shapes
+at four times the size. Before this was checked, 120,000 `insteadOf` lines
+under one `[url]` took 52 s to lint (now 0.35 s), 60,000 `[url]` sections
+22 s (0.24 s), 60,000 shadowed keys or bad values over two minutes (0.7 s
+and 0.3 s), and 30,000 credential helpers 8.7 s in `doctor` (0.4 s): the
+shadowing checks compared every pair of rules, every finding searched the
+whole file for its line, and alias chains were walked again from every alias.

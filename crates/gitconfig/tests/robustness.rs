@@ -92,6 +92,95 @@ fn linear_time() {
     }
 }
 
+/// lint takes linear time in the number of entries for the shapes that
+/// went quadratic: many insteadOf rules under one base or one section
+/// each, rules shadowed by an earlier base, and long alias chains (to a
+/// command, to an alias git refuses, into a loop). Each runs at n and 4n
+/// entries: quadratic work takes 16 times as long, linear 4.
+#[test]
+fn lint_linear_time() {
+    type Shape = fn(usize) -> String;
+    let shapes: [(&str, Shape); 7] = [
+        ("insteadOf under one base", |n| {
+            let rules: String = (0..n).map(|i| format!("\tinsteadOf = x{i}\n")).collect();
+            format!("[url \"https://e.example/\"]\n{rules}")
+        }),
+        ("insteadOf, a base each", |n| {
+            (0..n)
+                .map(|i| format!("[url \"https://e{i}.example/\"]\n\tinsteadOf = x{i}\n"))
+                .collect()
+        }),
+        ("insteadOf shadowed", |n| {
+            (0..n)
+                .map(|i| {
+                    format!(
+                        "[url \"https://b{}.example/\"]\n\tinsteadOf = x{}\n",
+                        i % 2,
+                        i / 2
+                    )
+                })
+                .collect()
+        }),
+        ("aliases git refuses", |n| {
+            let a: String = (0..n).map(|i| format!("\ta{i} = -P log\n")).collect();
+            format!("[alias]\n{a}")
+        }),
+        ("alias chain to a command", |n| {
+            let a: String = (0..n).map(|i| format!("\ta{i} = a{}\n", i + 1)).collect();
+            format!("[alias]\n{a}\ta{n} = log\n")
+        }),
+        ("alias chain to a refused alias", |n| {
+            let a: String = (0..n).map(|i| format!("\ta{i} = a{}\n", i + 1)).collect();
+            format!("[alias]\n{a}\ta{n} = -P log\n")
+        }),
+        ("alias chain into a loop", |n| {
+            let a: String = (0..n).map(|i| format!("\ta{i} = a{}\n", i + 1)).collect();
+            format!("[alias]\n{a}\ta{n} = a{}\n", n / 2)
+        }),
+    ];
+    for (name, shape) in shapes {
+        let time = |n: usize| {
+            let doc = shape(n);
+            let t = std::time::Instant::now();
+            let found = gitconfig::lint::lint(doc.as_bytes()).unwrap().len();
+            // What the CLI explains for every BadAlias.
+            let cfg = gitconfig::parse(doc.as_bytes()).unwrap();
+            let aliases: Vec<&[u8]> = cfg
+                .entries()
+                .iter()
+                .filter(|e| e.section() == b"alias")
+                .map(|e| e.name())
+                .collect();
+            let last: std::collections::BTreeMap<Vec<u8>, Option<&[u8]>> = cfg
+                .entries()
+                .iter()
+                .filter(|e| e.section() == b"alias")
+                .map(|e| (e.name().to_ascii_lowercase(), e.value()))
+                .collect();
+            let lookup = |n: &[u8]| last.get(&n.to_ascii_lowercase()).copied().flatten();
+            let runs = gitconfig::lint::alias_runs(lookup, &aliases, false);
+            (
+                t.elapsed().as_secs_f64(),
+                found,
+                runs.iter().flatten().count(),
+            )
+        };
+        let n = 15_000;
+        let (small, _, _) = time(n);
+        let (large, found, stops) = time(4 * n);
+        println!(
+            "linear time: lint {name}: {} entries in {:.0} ms ({found} findings, {stops} alias stops), {:.1}x the time of a quarter",
+            4 * n,
+            large * 1e3,
+            large / small
+        );
+        assert!(
+            large < 10.0 * small + 0.05,
+            "{name}: {small:.3}s, then {large:.3}s at 4x"
+        );
+    }
+}
+
 #[test]
 fn documented_corners() {
     let p = |s: &[u8]| parse_with(s, Dialect::Git245);
