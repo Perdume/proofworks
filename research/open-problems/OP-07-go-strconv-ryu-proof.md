@@ -1,47 +1,46 @@
-# OP-07. Go `strconv`의 최단 실수 출력(ryuFtoaShortest) 전 범위 증명
+# OP-07. Go `strconv` 실수 변환(uscale)의 독립 인증서 (최단 출력 + 파싱)
 
-- 크레이트: `floatproof` · 브랜치: `claude/floatproof-go-ryu` · 공통 규칙: [`_common.md`](_common.md)
+- 크레이트: `floatproof` · 브랜치: `claude/floatproof-go-uscale` · 공통 규칙: [`_common.md`](_common.md)
 - 같은 방법의 선례: `crates/floatproof/PROOF.md`(zmij 1.0.23 인증서)
+- **우선순위 낮음 (2026-12-09 재조정).** 처음 브리프는 Go의 Ryū 변형(`ryuFtoaShortest`)을 대상으로 했지만, Go 개발 트리는 이미
+  Russ Cox의 새 알고리즘으로 바뀌었고 저자의 증명이 공개돼 있다. 아래처럼 "독립 재확인"으로 범위를 바꿨다.
 
 ## 1. 문제와 근거
 
-- Go의 `strconv.FormatFloat(x, 'g'|'e'|'f', -1, 64|32)`(그리고 이를 쓰는 `fmt`의 `%v`, `encoding/json`)는 최단 모드에서
-  `ryuFtoaShortest`(`src/strconv/ftoaryu.go`, tip에서는 `src/internal/strconv/ftoaryu.go`)만 부른다. 최단 모드에서는
-  `ok = true`라 `bigFtoa` 대체 경로로 가지 않는다([tip ftoa.go](https://tip.golang.org/src/strconv/ftoa.go) 125~132행,
-  2026-12-09 확인). 즉 Go 프로그램의 실수 출력 정확성은 이 함수 하나에 걸려 있다.
-- 이 구현은 Ulf Adams의 Ryū 논문 코드를 옮긴 것이 아니라 Go 쪽에서 새로 쓴 변형이다(128비트 곱 `mult128bitPow10`,
-  자체 경계 계산). 논문의 증명은 원래 Ryū 구현에 대한 것이고, Go판의 근거는 시험(`ftoa_random_test.go` 등 무작위
-  대조)이다. 전 범위 기계 검증이 공개된 적이 있는지 스레드 시작 시 한 번 더 찾고, 있으면 범위 차이를 적는다.
-- 도구 가치: 모든 Go 프로그램의 실수 출력이 최단·최근접·왕복임을 인증서 하나로 판별. floatproof의 대상이 Rust
-  생태계 밖으로 넓어진다.
+- Go 개발 트리의 `src/internal/strconv/uscale.go`는 "빠른 비반올림 스케일링"(`uscale(x, e, p) = unround(x * 2^e * 10^p)`) 하나로
+  최단 출력(`shortFloat`), 고정 자릿수 출력(`fixedWidthFloat`), 파싱(`parseFloat64`, `parseFloat32`)을 모두 한다
+  ([글](https://research.swtch.com/fp), 2026-01).
+- 저자의 [증명](https://research.swtch.com/fp-proof)은 손 증명(보조정리 1~8)과, 남은 경우를 Ivy(임의 정밀도 계산기) 프로그램으로
+  10의 거듭제곱마다 검사하는 계산으로 되어 있다. 증명 보조기(Lean 등) 형식화는 아니고, **Go 소스 코드 자체가 아니라 글의
+  알고리즘에 대한 증명**이다.
+- 같은 알고리즘이 Zig 표준 라이브러리에도 들어갔다(Codeberg ziglang/zig PR #37793, 2026-12-02 병합, f16~f128, 근거는 f16·f32 전수와
+  나머지 퍼즈).
+- 이 스레드의 가치: 실제 Go 코드에 대한 **독립적인 두 번째 확인**과, floatproof의 첫 **파싱 방향** 인증서. 새 기록이라기보다 검증
+  인프라의 확장이므로 다른 OP보다 뒤에 둔다.
 
 ## 2. 할 일
 
-1. **대상 고정.** 설치된 Go 1.24.7(`scripts/oracle-pins.env`)과 최신 tip의 `ftoaryu.go`를 비교해 차이를 적는다.
-   증명 대상은 릴리스 버전 하나로 고정하고, tip이 다르면 별도 항목으로.
-2. **모델.** `crates/floatproof/src/goryu.rs`에 `ryuFtoaShortest`와 그것이 부르는 `computeBounds`, `ryuDigits`,
-   `mult128bitPow10`, `divisibleByPower5` 등을 정수 전사. 표(`detailedPowersOfTen`)는 Go 소스에서 생성 스크립트로
-   뽑아 해시로 고정한다.
-3. **f32.** 2^32 전수를 Go로 직접 돌려(`research/floatproof/go/`, 4코어 수 분) floatproof `reference`와 대조한다. 이것만으로
-   f32는 증명이 끝난다(전수).
-4. **f64 인증서.** PROOF.md 방법을 적용해 `proofs/goryu_f64.cert`. Rust·Python 두 검사기 재유도. Go 실행 파일과 모델의
-   대조는 인증서 결정점 전부 + 무작위 100만 개.
-5. **(선택) 고정 정밀도.** `ryuFtoaFixed32/64`(`%e` 정밀도 15/18 이하 경로)는 별도 정리다. 최단 증명이 끝나고 시간이
-   남으면 범위와 방법을 정해 시작한다.
-6. **변이 시험** 결함 5개 이상 주입 시 거부.
-7. 결함이 나오면 정확성 결함으로 기록하고 Go 이슈 제출은 사용자 승인 뒤. OP-04가 만드는 다른 언어 대조 표의 Go
-   결과와 서로 맞춰 본다.
+1. **대상 고정.** uscale이 처음 들어간 Go 릴리스와 커밋을 확인해 적는다(릴리스 노트·`git log`). 그 릴리스 툴체인을 받아 쓴다
+   (`go install golang.org/dl/go1.xx@latest` 방식, 버전·해시 고정).
+2. **모델.** `crates/floatproof/src/gouscale.rs`에 `uscale`, `shortFloat`, `parseFloat64`의 정수 전사. 10의 거듭제곱 표는 Go 소스에서
+   스크립트로 뽑아 해시 고정.
+3. **최단 출력.** f32는 Go로 2^32 전수, f64는 PROOF.md 방법의 인증서(`proofs/gouscale_f64.cert`) + Rust·Python 검사기.
+4. **파싱.** 정의: 십진 문자열 d * 10^p를 최근접 짝수로 반올림. 저자 증명과 같은 정의역(유효숫자 19자리 이하 등, 글에서 정확히
+   옮길 것)에서, p마다 uscale의 오차 구간이 반올림 경계를 넘지 않음을 인증서로. 정의역 밖은 Go가 어떤 대체 경로를 쓰는지 적는다.
+5. **저자 증명과 대조.** 저자의 Ivy 검사와 같은 결론인지, 우리 인증서가 더 넓거나 좁은 곳이 있는지 표로.
+6. **(선택) 이전 Ryū 경로.** uscale 이전 릴리스의 `ryuFtoaShortest`는 시간이 남으면 같은 방법으로.
+7. 결함이 나오면 정확성 결함으로 기록하고 Go 이슈는 사용자 승인 뒤.
 
 ## 3. 검증 게이트
 
-- `make -C crates/floatproof verify`: goryu 인증서 재유도, 변이 거부, 기존 게이트 유지(합계 60초 이내).
-- `verify-full`: Go f32 전수(시간이 길면 샘플 + 커밋된 해시 비교)와 f64 결정점 대조(Go가 없으면 UNVERIFIED).
+- `make -C crates/floatproof verify`: 인증서 재유도(Rust·Python), 변이 5개 이상 거부, 기존 게이트 유지(합계 60초 이내).
+- `verify-full`: Go 실행 대조(툴체인이 없으면 UNVERIFIED).
 
 ## 4. 완료 기준
 
-- f32 전수 결과 + f64 인증서 + 두 검사기 + Go 실행 대조가 README·REPORT.md에 들어간다. 또는 결함 입력 목록과 원인.
+- 최단 출력과 파싱 각각 "인증됨/반례/닫히지 않은 p 목록"이 README·REPORT.md에 들어간다.
 - 중단 규칙: 6시간.
 
 ## 5. 겹치지 않게
 
-OP-05(yy)·OP-06(xjb)과 같은 크레이트. 자기 파일만 추가하고 공용 부분은 main을 자주 병합한다.
+OP-05(yy)·OP-06(xjb)·OP-12(Swift)·OP-15(정수↔실수)와 같은 크레이트. 자기 파일만 추가하고 공용 부분은 main을 자주 병합한다.
