@@ -1,0 +1,422 @@
+//! The gate: random classes solved and every answer checked by the independent checker;
+//! tiny classes against enumeration of every arrangement (yes/no, the clashing rules and
+//! that each is needed, and that "best" really is best); reshuffles; determinism.
+
+use seatplan::check::{self, Arrangement, partners};
+use seatplan::model::{Origin, Rng};
+use seatplan::problem::{Layout, Mode, PrevPair, Problem, Rule, Strength, Student};
+use seatplan::solve::{self, Answer};
+
+fn student(r: &mut Rng, i: usize) -> Student {
+    let genders = ["남", "여", "남", "여", ""];
+    let levels = ["상", "중", "하", ""];
+    Student {
+        name: format!("학생{i}"),
+        number: (i + 1).to_string(),
+        gender: {
+            let k = if r.below(4) == 0 { 5 } else { 4 };
+            genders[r.below(k)].into()
+        },
+        level: levels[r.below(4)].into(),
+    }
+}
+
+/// A random class: `n` students, a room or groups, `k` rules of every kind.
+fn random_problem(r: &mut Rng, mode: Mode, n: usize, rows: usize, cols: usize, k: usize) -> Problem {
+    let students: Vec<Student> = (0..n).map(|i| student(r, i)).collect();
+    let mut layout = Layout { rows, cols, pair: 1 + r.below(3), empty: Vec::new() };
+    if mode == Mode::Seats {
+        for _ in 0..r.below(3) {
+            let e = (r.below(rows), r.below(cols));
+            if !layout.empty.contains(&e) && layout.seats().len() > n {
+                layout.empty.push(e);
+            }
+        }
+    }
+    let groups = 1 + r.below((n / 2).max(1));
+    let group_sizes = seatplan::problem::even_sizes(n, groups);
+    let mut rules = Vec::new();
+    let two = |r: &mut Rng| {
+        let a = r.below(n);
+        let mut b = r.below(n);
+        if b == a {
+            b = (a + 1) % n;
+        }
+        (a, b)
+    };
+    if n >= 2 {
+        for _ in 0..k {
+            let t = r.below(10);
+            let rule = match (t, mode) {
+                (0..=3, _) => {
+                    let (a, b) = two(r);
+                    Rule::Apart(a, b)
+                }
+                (4..=5, _) => {
+                    let (a, b) = two(r);
+                    Rule::Together(a, b)
+                }
+                (6..=7, Mode::Seats) => Rule::Front { student: r.below(n), rows: 1 + r.below(rows) },
+                (_, Mode::Seats) => Rule::Seat { student: r.below(n), row: r.below(rows), col: r.below(cols) },
+                (_, Mode::Groups) => {
+                    let extra = usize::from(r.below(8) == 0);
+                    Rule::Group { student: r.below(n), group: r.below(groups + extra) }
+                }
+            };
+            rules.push(rule);
+        }
+    }
+    let mut previous = Vec::new();
+    if n >= 2 {
+        for _ in 0..r.below(n / 2 + 1) {
+            let (a, b) = two(r);
+            let (a, b) = (a.min(b), a.max(b));
+            if !previous.iter().any(|p: &PrevPair| p.a == a && p.b == b) {
+                previous.push(PrevPair { a, b, record: "지난번".into() });
+            }
+        }
+    }
+    Problem {
+        mode,
+        students,
+        layout,
+        group_sizes,
+        rules,
+        previous,
+        avoid_previous: [Strength::Hard, Strength::Soft, Strength::Off][r.below(3)],
+        balance_gender: r.below(2) == 0,
+        balance_level: r.below(3) == 0,
+        fill_front: r.below(4) != 0,
+        seed: r.next(),
+        effort: 200_000,
+        warnings: Vec::new(),
+    }
+    .tidy()
+}
+
+trait Tidy {
+    fn tidy(self) -> Self;
+}
+impl Tidy for Problem {
+    /// Previous pairs only count when avoided.
+    fn tidy(mut self) -> Self {
+        if self.avoid_previous == Strength::Off {
+            self.previous.clear();
+        }
+        self
+    }
+}
+
+/// The problem with only the rules in `core` (others dropped).
+fn restrict(p: &Problem, core: &[Origin], drop: Option<Origin>) -> Problem {
+    let keep = |o: Origin| core.contains(&o) && Some(o) != drop;
+    let mut q = p.clone();
+    q.rules = (0..p.rules.len()).filter(|&i| keep(Origin::Rule(i))).map(|i| p.rules[i]).collect();
+    if p.avoid_previous == Strength::Hard {
+        q.previous = (0..p.previous.len()).filter(|&i| keep(Origin::Previous(i))).map(|i| p.previous[i].clone()).collect();
+    }
+    q.fill_front = keep(Origin::Fill);
+    q.balance_gender = false;
+    q.balance_level = false;
+    q
+}
+
+/// Every arrangement of a tiny problem (seats: injective maps; groups: maps with the
+/// right sizes).
+fn all_arrangements(p: &Problem, f: &mut dyn FnMut(&Arrangement)) {
+    let n = p.students.len();
+    match p.mode {
+        Mode::Seats => {
+            let seats = p.layout.seats();
+            let mut used = vec![false; seats.len()];
+            let mut cur = Vec::new();
+            fn go(i: usize, n: usize, seats: &[(usize, usize)], used: &mut [bool], cur: &mut Vec<(usize, usize)>, f: &mut dyn FnMut(&Arrangement)) {
+                if i == n {
+                    f(&Arrangement { seats: cur.clone(), groups: Vec::new() });
+                    return;
+                }
+                for j in 0..seats.len() {
+                    if !used[j] {
+                        used[j] = true;
+                        cur.push(seats[j]);
+                        go(i + 1, n, seats, used, cur, f);
+                        cur.pop();
+                        used[j] = false;
+                    }
+                }
+            }
+            go(0, n, &seats, &mut used, &mut cur, f);
+        }
+        Mode::Groups => {
+            let g = p.group_sizes.len();
+            let mut cur = vec![0usize; n];
+            let total = g.pow(n as u32);
+            for mut code in 0..total {
+                for c in cur.iter_mut() {
+                    *c = code % g;
+                    code /= g;
+                }
+                let ok = (0..g).all(|k| cur.iter().filter(|&&x| x == k).count() == p.group_sizes[k]);
+                if ok {
+                    f(&Arrangement { seats: Vec::new(), groups: cur.clone() });
+                }
+            }
+        }
+    }
+}
+
+/// Preference cost, computed from the arrangement alone: (previous pairs together again
+/// when that is a preference, balance misses). Balance misses: groups, a value count below
+/// floor or above ceil of its fair share; seats, partners with the same known value.
+fn soft_cost(p: &Problem, a: &Arrangement) -> (usize, usize) {
+    let n = p.students.len();
+    let mut bal = 0;
+    for (on, level) in [(p.balance_gender, false), (p.balance_level, true)] {
+        if !on {
+            continue;
+        }
+        let val = |i: usize| if level { p.students[i].level.as_str() } else { p.students[i].gender.as_str() };
+        let mut values: Vec<&str> = (0..n).map(val).filter(|v| !v.is_empty()).collect();
+        values.sort_unstable();
+        values.dedup();
+        if values.len() < 2 {
+            continue;
+        }
+        match p.mode {
+            Mode::Groups => {
+                for (g, &size) in p.group_sizes.iter().enumerate() {
+                    for v in &values {
+                        let total = (0..n).filter(|&i| val(i) == *v).count();
+                        let here = (0..n).filter(|&i| val(i) == *v && a.groups[i] == g).count();
+                        if here * n < total * size {
+                            if here < total * size / n {
+                                bal += 1;
+                            }
+                        }
+                        if here > (total * size).div_ceil(n) {
+                            bal += 1;
+                        }
+                    }
+                }
+            }
+            Mode::Seats => {
+                for x in 0..n {
+                    for y in x + 1..n {
+                        if partners(p.layout.pair, a.seats[x], a.seats[y]) && !val(x).is_empty() && val(x) == val(y) {
+                            bal += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let rep = if p.avoid_previous == Strength::Soft {
+        p.previous
+            .iter()
+            .filter(|pp| match p.mode {
+                Mode::Seats => partners(p.layout.pair, a.seats[pp.a], a.seats[pp.b]),
+                Mode::Groups => a.groups[pp.a] == a.groups[pp.b],
+            })
+            .count()
+    } else {
+        0
+    };
+    (rep, bal)
+}
+
+/// Best (repeats, balance) over every arrangement keeping the hard rules; None if none.
+fn brute(p: &Problem) -> Option<(usize, usize)> {
+    let mut best: Option<(usize, usize)> = None;
+    all_arrangements(p, &mut |a| {
+        if check::check(p, a).hard_ok(p) {
+            let c = soft_cost(p, a);
+            if best.is_none_or(|b| c < b) {
+                best = Some(c);
+            }
+        }
+    });
+    best
+}
+
+fn feasible(p: &Problem) -> bool {
+    let mut any = false;
+    all_arrangements(p, &mut |a| {
+        if !any && check::check(p, a).hard_ok(p) {
+            any = true;
+        }
+    });
+    any
+}
+
+#[test]
+fn tiny_classes_against_enumeration() {
+    let mut r = Rng::new(20261209);
+    let (mut placed, mut clashes, mut optimal, mut cores) = (0, 0, 0, 0);
+    for case in 0..3_000 {
+        let mode = if case % 2 == 0 { Mode::Seats } else { Mode::Groups };
+        let (n, rows, cols) = match mode {
+            Mode::Seats => (2 + r.below(4), 1 + r.below(3), 1 + r.below(3)),
+            Mode::Groups => (2 + r.below(6), 0, 0),
+        };
+        let (rows, cols) = if mode == Mode::Seats && rows * cols < n { (rows + 1, cols + 1) } else { (rows, cols) };
+        let k = r.below(5);
+        let p = random_problem(&mut r, mode, n, rows, cols, k);
+        let (ans, _) = solve::solve(&p);
+        let truth = brute(&p);
+        match ans {
+            Answer::Placed { arrangement, optimal: opt, .. } => {
+                placed += 1;
+                let rep = check::check(&p, &arrangement);
+                assert!(rep.hard_ok(&p), "case {case}: checker rejects {arrangement:?} for {p:?}: {rep:?}");
+                let best = truth.unwrap_or_else(|| panic!("case {case}: solver placed but enumeration finds no arrangement: {p:?}"));
+                if opt == Some(true) {
+                    optimal += 1;
+                    assert_eq!(soft_cost(&p, &arrangement), best, "case {case}: 'optimal' is not the best: {p:?} {arrangement:?}");
+                }
+            }
+            Answer::Conflict { rules, minimal, proof, reason } => {
+                clashes += 1;
+                assert!(truth.is_none(), "case {case}: solver says clash ({rules:?} {reason:?}) but enumeration finds {truth:?}: {p:?}");
+                if reason.is_none() {
+                    cores += 1;
+                    let pr = proof.expect("a SAT clash comes with a proof");
+                    assert!(pr.verified, "case {case}: proof not verified");
+                    let only = restrict(&p, &rules, None);
+                    assert!(!feasible(&only), "case {case}: the reported rules {rules:?} alone are satisfiable: {p:?}");
+                    if minimal {
+                        for &o in &rules {
+                            assert!(feasible(&restrict(&p, &rules, Some(o))), "case {case}: {o:?} is not needed in {rules:?}: {p:?}");
+                        }
+                    }
+                }
+            }
+            Answer::Unknown => panic!("case {case}: tiny problem out of budget"),
+        }
+    }
+    eprintln!("tiny: {placed} placed ({optimal} optimal, all checked), {clashes} clashes ({cores} SAT cores, minimal by enumeration)");
+    assert!(placed > 1_000 && clashes > 300 && cores > 150);
+}
+
+#[test]
+fn random_classes_checked() {
+    let mut r = Rng::new(42);
+    let (mut placed, mut clashes, mut unknown) = (0, 0, 0);
+    for case in 0..400 {
+        let mode = if case % 2 == 0 { Mode::Seats } else { Mode::Groups };
+        let n = 6 + r.below(35);
+        let (rows, cols) = (3 + r.below(5), 4 + r.below(5));
+        let (rows, cols) = if rows * cols < n + 2 { (n.div_ceil(cols) + 1, cols) } else { (rows, cols) };
+        let k = r.below(n / 2 + 2);
+        let mut p = random_problem(&mut r, mode, n, rows, cols, k);
+        p.effort = 100_000;
+        let (ans, stats) = solve::solve(&p);
+        match ans {
+            Answer::Placed { arrangement, .. } => {
+                placed += 1;
+                let rep = check::check(&p, &arrangement);
+                assert!(rep.hard_ok(&p), "case {case}: checker rejects the answer: {rep:?}");
+            }
+            Answer::Conflict { rules, minimal, proof, reason } => {
+                clashes += 1;
+                match reason {
+                    None => {
+                        assert!(proof.is_some_and(|p| p.verified), "case {case}: unverified proof");
+                        let (only, _) = solve::solve(&restrict(&p, &rules, None));
+                        assert!(matches!(only, Answer::Conflict { .. }), "case {case}: {rules:?} alone solve");
+                        if minimal && rules.len() <= 6 {
+                            for &o in &rules {
+                                let (a, _) = solve::solve(&restrict(&p, &rules, Some(o)));
+                                assert!(matches!(a, Answer::Placed { .. }), "case {case}: {o:?} not needed");
+                            }
+                        }
+                    }
+                    Some(_) => hall_witness(&p, &rules, case),
+                }
+            }
+            Answer::Unknown => unknown += 1,
+        }
+        let _ = stats;
+    }
+    eprintln!("random: {placed} placed and checked, {clashes} clashes confirmed, {unknown} out of budget");
+    assert!(placed > 150 && clashes > 50 && unknown == 0);
+}
+
+/// A counting clash: the students named by the rules can sit in fewer seats than they are
+/// (or a group is named by more students than it holds), counted from the geometry.
+fn hall_witness(p: &Problem, rules: &[Origin], case: usize) {
+    let n = p.students.len();
+    if rules.is_empty() {
+        assert!(p.mode == Mode::Seats && p.layout.seats().len() < n, "case {case}: empty clash");
+        return;
+    }
+    match p.mode {
+        Mode::Seats => {
+            let mut who: Vec<usize> = Vec::new();
+            for o in rules {
+                let Origin::Rule(i) = *o else { panic!("case {case}: counting clash names {o:?}") };
+                let s = match p.rules[i] {
+                    Rule::Front { student, .. } | Rule::Seat { student, .. } => student,
+                    _ => panic!("case {case}: counting clash names {:?}", p.rules[i]),
+                };
+                if !who.contains(&s) {
+                    who.push(s);
+                }
+            }
+            let seats = p.layout.seats();
+            let ok_for = |s: usize, seat: (usize, usize)| {
+                p.rules.iter().all(|r| match *r {
+                    Rule::Front { student, rows } if student == s => seat.0 < rows,
+                    Rule::Seat { student, row, col } if student == s => seat == (row, col),
+                    _ => true,
+                })
+            };
+            let room = seats.iter().filter(|&&seat| who.iter().any(|&s| ok_for(s, seat))).count();
+            assert!(room < who.len(), "case {case}: {} students, {room} seats", who.len());
+        }
+        Mode::Groups => {
+            let Origin::Rule(i0) = rules[0] else { panic!() };
+            let Rule::Group { group, .. } = p.rules[i0] else { panic!() };
+            assert!(rules.len() > p.group_sizes[group], "case {case}: group not overfull");
+        }
+    }
+}
+
+#[test]
+fn reshuffle_gives_different_arrangements() {
+    let mut r = Rng::new(7);
+    let mut p = random_problem(&mut r, Mode::Seats, 24, 4, 6, 0);
+    p.previous.clear();
+    p.layout.empty.clear();
+    p.rules = vec![Rule::Apart(0, 1), Rule::Together(2, 3), Rule::Front { student: 4, rows: 1 }];
+    let mut seen = Vec::new();
+    for seed in 0..20 {
+        p.seed = seed;
+        let (Answer::Placed { arrangement, .. }, _) = solve::solve(&p) else { panic!("seed {seed}") };
+        assert!(check::check(&p, &arrangement).hard_ok(&p));
+        if !seen.contains(&arrangement.seats) {
+            seen.push(arrangement.seats);
+        }
+    }
+    assert!(seen.len() >= 18, "only {} different arrangements in 20 shuffles", seen.len());
+    // the same seed is the same arrangement, every time
+    p.seed = 3;
+    let a = seatplan::solve_json(&p);
+    assert_eq!(a, seatplan::solve_json(&p));
+}
+
+#[test]
+fn big_class_is_fast() {
+    let mut r = Rng::new(99);
+    let mut p = random_problem(&mut r, Mode::Seats, 40, 7, 6, 20);
+    p.balance_gender = true;
+    p.balance_level = true;
+    p.layout.pair = 2;
+    p.layout.empty.clear();
+    p.rules.retain(|r| !matches!(r, Rule::Together(..) | Rule::Seat { .. }));
+    p.effort = seatplan::problem::DEFAULT_EFFORT;
+    let t = std::time::Instant::now();
+    let (a, s) = solve::solve(&p);
+    let dt = t.elapsed();
+    eprintln!("40 students, {} rules: {:?} in {dt:?} ({s:?})", p.rules.len(), matches!(a, Answer::Placed { .. }));
+    assert!(dt.as_secs_f64() < 5.0);
+}
