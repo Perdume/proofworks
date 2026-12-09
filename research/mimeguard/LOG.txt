@@ -1,0 +1,65 @@
+# mimeguard implementation runs (2026-12-09T01:29Z), 4 vCPU Xeon @ 2.30GHz, rustc 1.97.0, go1.24.7, Python 3.13.18, Node v22.23.5
+
+## make verify.mimeguard + make -C crates/mimeguard oracles tables fuzz-full
+hygiene: mimeguard has 0 external dependencies
+==> verify mimeguard
+mimeguard: no_std, forbid(unsafe_code), no unsafe blocks
+mimeguard: wasm32-unknown-unknown no_std build ok
+fuzz: 200000 random Unicode strings: parse(&str) == reference
+fuzz: 100000 random lists of 1-3 Content-Type headers: extract == reference, repair strict
+fuzz: 300000 random structured/mutated values (648 strict): parse, split, extract == reference; invariants hold
+fuzz: exhaustive 1948717 values of length <= 6 over 11 bytes: parse, split, extract == reference; strict/canonical/repair invariants
+G3 canonical: 268 canonical forms are recorded (so checked by G2), strict, fixpoints, and parse as the original
+G4 repair: 4440 values repaired into strict values that keep the browser's MIME type (3051 dropped a parameter); 5869 have no browser MIME type
+G2 strict: 268 recorded values accepted, all read identically by real Go, Python and Node; all 9207 values with a real disagreement refused; 26 of 581 WPT parse successes are strict
+G1 completeness: 10309 recorded values, findings from real Go/Python == analyze() on all (140 Python-unmodeled values flagged as a whole)
+G1 real disagreements with the browser: Go 3260, Python 7097 of 10309 values (WPT inputs: Go 397, Python 390 of 956)
+G1   WPT     browser:browser-list                     4
+G1   WPT     go:accepts-what-browser-rejects          10
+G1   WPT     go:charset-differs                       4
+G1   WPT     go:charset-hidden                        20
+G1   WPT     go:charset-phantom                       5
+G1   WPT     go:rejects-what-browser-accepts          378
+G1   WPT     python:accepts-what-browser-rejects      375
+G1   WPT     python:charset-differs                   9
+G1   WPT     python:charset-hidden                    1
+G1   WPT     python:charset-phantom                   5
+G1   corpus  browser:browser-list                     1060
+G1   corpus  go:accepts-what-browser-rejects          255
+G1   corpus  go:charset-differs                       752
+G1   corpus  go:charset-hidden                        253
+G1   corpus  go:charset-phantom                       686
+G1   corpus  go:rejects-what-browser-accepts          1244
+G1   corpus  python:accepts-what-browser-rejects      5494
+G1   corpus  python:charset-differs                   78
+G1   corpus  python:charset-hidden                    12
+G1   corpus  python:charset-phantom                   2694
+G1   corpus  python:essence-differs                   102
+G1   corpus  python:raises                            43
+G5 strict theorem: 885552 enumerated strict values; browser, Go (every parameter) and Python agree on all, canonical forms are fixpoints
+oracle record: 10309 values; Go model 10309/10309 exact, Python model 10169/10169 exact (140 unmodeled), Node util.MIMEType = WHATWG with the v22 quirk 10309/10309 exact, differs from WHATWG on 95
+WPT fetch content-types: 20/20 header lists extract as specified
+WPT mime-types: 41 encodings, 77 minimized MIME types match
+Encoding Standard: 228 labels of 40 encodings resolve
+WPT mime-types: 958/958 serializations match (string), 956/956 (bytes); 376 expected failures
+mimeguard: 20 tests passed, 0 failed
+mimeguard: all quick gates passed
+==> verify mimeguard: PASS
+oracles: 10309 values through Go, Python and Node -> ../../target/mimeguard-oracles/record.tsv
+mimeguard: Go, Python and Node reproduce all 10309 recorded results byte for byte
+mimeguard: encoding label table and Python codec table regenerate unchanged
+fuzz: 1000000 random Unicode strings: parse(&str) == reference
+fuzz: 500000 random lists of 1-3 Content-Type headers: extract == reference, repair strict
+fuzz: 3000000 random structured/mutated values (7088 strict): parse, split, extract == reference; invariants hold
+fuzz: exhaustive 21435888 values of length <= 7 over 11 bytes: parse, split, extract == reference; strict/canonical/repair invariants
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.20s
+
+## cargo run --release -p mimeguard --example bench
+parse_bytes (typical)                           168.1 ns/value
+fetch::extract_from_combined (typical)          236.8 ns/value
+guard::strict (typical)                         215.8 ns/value
+guard::analyze (typical)                        976.1 ns/value
+parse_bytes (adversarial)                       101.7 ns/value
+fetch::extract_from_combined (adversarial)      217.2 ns/value
+guard::strict (adversarial)                      35.4 ns/value
+guard::analyze (adversarial)                   1015.3 ns/value

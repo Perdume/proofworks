@@ -1,0 +1,982 @@
+# derived from WPT url/resources/urltestdata.json sha256 b0e70aba2841c8c173381b0c5298a2905188742782d2373ef7254b7f5253f13f
+# and WPT url/resources/urltestdata-javascript-only.json sha256 a8190440b57604ea04d7fe4528617eb51ecdc7e993f9a89aaa222aad43f1fdb2
+# input	base	FAIL | href protocol username password host hostname port pathname search hash origin  (\N = null/absent)
+http://example\t.\norg	http://example.org/foo/bar	OK	http://example.org/	http:			example.org	example.org		/			http://example.org
+http://user:pass@foo:21/bar;par?b#c	http://example.org/foo/bar	OK	http://user:pass@foo:21/bar;par?b#c	http:	user	pass	foo:21	foo	21	/bar;par	?b	\u{23}c	http://foo:21
+https://test:@test	\N	OK	https://test@test/	https:	test		test	test		/			https://test
+https://:@test	\N	OK	https://test/	https:			test	test		/			https://test
+non-special://test:@test/x	\N	OK	non-special://test@test/x	non-special:	test		test	test		/x			null
+non-special://:@test/x	\N	OK	non-special://test/x	non-special:			test	test		/x			null
+http:foo.com	http://example.org/foo/bar	OK	http://example.org/foo/foo.com	http:			example.org	example.org		/foo/foo.com			http://example.org
+\t   :foo.com   \n	http://example.org/foo/bar	OK	http://example.org/foo/:foo.com	http:			example.org	example.org		/foo/:foo.com			http://example.org
+ foo.com  	http://example.org/foo/bar	OK	http://example.org/foo/foo.com	http:			example.org	example.org		/foo/foo.com			http://example.org
+a:\t foo.com	http://example.org/foo/bar	OK	a: foo.com	a:						 foo.com			null
+http://f:21/ b ? d # e 	http://example.org/foo/bar	OK	http://f:21/%20b%20?%20d%20#%20e	http:			f:21	f	21	/%20b%20	?%20d%20	\u{23}%20e	http://f:21
+lolscheme:x x#x x	\N	OK	lolscheme:x x#x%20x	lolscheme:						x x		\u{23}x%20x	\N
+http://f:/c	http://example.org/foo/bar	OK	http://f/c	http:			f	f		/c			http://f
+http://f:0/c	http://example.org/foo/bar	OK	http://f:0/c	http:			f:0	f	0	/c			http://f:0
+http://f:00000000000000/c	http://example.org/foo/bar	OK	http://f:0/c	http:			f:0	f	0	/c			http://f:0
+http://f:00000000000000000000080/c	http://example.org/foo/bar	OK	http://f/c	http:			f	f		/c			http://f
+http://f:b/c	http://example.org/foo/bar	FAIL
+http://f: /c	http://example.org/foo/bar	FAIL
+http://f:\n/c	http://example.org/foo/bar	OK	http://f/c	http:			f	f		/c			http://f
+http://f:fifty-two/c	http://example.org/foo/bar	FAIL
+http://f:999999/c	http://example.org/foo/bar	FAIL
+non-special://f:999999/c	http://example.org/foo/bar	FAIL
+http://f: 21 / b ? d # e 	http://example.org/foo/bar	FAIL
+	http://example.org/foo/bar	OK	http://example.org/foo/bar	http:			example.org	example.org		/foo/bar			http://example.org
+  \t	http://example.org/foo/bar	OK	http://example.org/foo/bar	http:			example.org	example.org		/foo/bar			http://example.org
+:foo.com/	http://example.org/foo/bar	OK	http://example.org/foo/:foo.com/	http:			example.org	example.org		/foo/:foo.com/			http://example.org
+:foo.com\\	http://example.org/foo/bar	OK	http://example.org/foo/:foo.com/	http:			example.org	example.org		/foo/:foo.com/			http://example.org
+:	http://example.org/foo/bar	OK	http://example.org/foo/:	http:			example.org	example.org		/foo/:			http://example.org
+:a	http://example.org/foo/bar	OK	http://example.org/foo/:a	http:			example.org	example.org		/foo/:a			http://example.org
+:/	http://example.org/foo/bar	OK	http://example.org/foo/:/	http:			example.org	example.org		/foo/:/			http://example.org
+:\\	http://example.org/foo/bar	OK	http://example.org/foo/:/	http:			example.org	example.org		/foo/:/			http://example.org
+:#	http://example.org/foo/bar	OK	http://example.org/foo/:#	http:			example.org	example.org		/foo/:			http://example.org
+\u{23}	http://example.org/foo/bar	OK	http://example.org/foo/bar#	http:			example.org	example.org		/foo/bar			http://example.org
+\u{23}/	http://example.org/foo/bar	OK	http://example.org/foo/bar#/	http:			example.org	example.org		/foo/bar		\u{23}/	http://example.org
+\u{23}\\	http://example.org/foo/bar	OK	http://example.org/foo/bar#\\	http:			example.org	example.org		/foo/bar		\u{23}\\	http://example.org
+\u{23};?	http://example.org/foo/bar	OK	http://example.org/foo/bar#;?	http:			example.org	example.org		/foo/bar		\u{23};?	http://example.org
+?	http://example.org/foo/bar	OK	http://example.org/foo/bar?	http:			example.org	example.org		/foo/bar			http://example.org
+/	http://example.org/foo/bar	OK	http://example.org/	http:			example.org	example.org		/			http://example.org
+:23	http://example.org/foo/bar	OK	http://example.org/foo/:23	http:			example.org	example.org		/foo/:23			http://example.org
+/:23	http://example.org/foo/bar	OK	http://example.org/:23	http:			example.org	example.org		/:23			http://example.org
+\\x	http://example.org/foo/bar	OK	http://example.org/x	http:			example.org	example.org		/x			http://example.org
+\\\\x\\hello	http://example.org/foo/bar	OK	http://x/hello	http:			x	x		/hello			http://x
+::	http://example.org/foo/bar	OK	http://example.org/foo/::	http:			example.org	example.org		/foo/::			http://example.org
+::23	http://example.org/foo/bar	OK	http://example.org/foo/::23	http:			example.org	example.org		/foo/::23			http://example.org
+foo://	http://example.org/foo/bar	OK	foo://	foo:									null
+http://a:b@c:29/d	http://example.org/foo/bar	OK	http://a:b@c:29/d	http:	a	b	c:29	c	29	/d			http://c:29
+http://é@é	\N	OK	http://%C3%A9@xn--9ca/	http:	%C3%A9		xn--9ca	xn--9ca		/			http://xn--9ca
+http://é@example.com	\N	OK	http://%C3%A9@example.com/	http:	%C3%A9		example.com	example.com		/			http://example.com
+http::@c:29	http://example.org/foo/bar	OK	http://example.org/foo/:@c:29	http:			example.org	example.org		/foo/:@c:29			http://example.org
+http://&a:foo(b]c@d:2/	http://example.org/foo/bar	OK	http://&a:foo(b%5Dc@d:2/	http:	&a	foo(b%5Dc	d:2	d	2	/			http://d:2
+http://::@c@d:2	http://example.org/foo/bar	OK	http://:%3A%40c@d:2/	http:		%3A%40c	d:2	d	2	/			http://d:2
+http://foo.com:b@d/	http://example.org/foo/bar	OK	http://foo.com:b@d/	http:	foo.com	b	d	d		/			http://d
+http://foo.com/\\@	http://example.org/foo/bar	OK	http://foo.com//@	http:			foo.com	foo.com		//@			http://foo.com
+http:\\\\foo.com\\	http://example.org/foo/bar	OK	http://foo.com/	http:			foo.com	foo.com		/			http://foo.com
+http:\\\\a\\b:c\\d@foo.com\\	http://example.org/foo/bar	OK	http://a/b:c/d@foo.com/	http:			a	a		/b:c/d@foo.com/			http://a
+http://a:b@c\\	\N	OK	http://a:b@c/	http:	a	b	c	c		/			http://c
+ws://a@b\\c	\N	OK	ws://a@b/c	ws:	a		b	b		/c			ws://b
+foo:/	http://example.org/foo/bar	OK	foo:/	foo:						/			null
+foo:/bar.com/	http://example.org/foo/bar	OK	foo:/bar.com/	foo:						/bar.com/			null
+foo://///////	http://example.org/foo/bar	OK	foo://///////	foo:						///////			null
+foo://///////bar.com/	http://example.org/foo/bar	OK	foo://///////bar.com/	foo:						///////bar.com/			null
+foo:////://///	http://example.org/foo/bar	OK	foo:////://///	foo:						//://///			null
+c:/foo	http://example.org/foo/bar	OK	c:/foo	c:						/foo			null
+//foo/bar	http://example.org/foo/bar	OK	http://foo/bar	http:			foo	foo		/bar			http://foo
+http://foo/path;a??e#f#g	http://example.org/foo/bar	OK	http://foo/path;a??e#f#g	http:			foo	foo		/path;a	??e	\u{23}f#g	http://foo
+http://foo/abcd?efgh?ijkl	http://example.org/foo/bar	OK	http://foo/abcd?efgh?ijkl	http:			foo	foo		/abcd	?efgh?ijkl		http://foo
+http://foo/abcd#foo?bar	http://example.org/foo/bar	OK	http://foo/abcd#foo?bar	http:			foo	foo		/abcd		\u{23}foo?bar	http://foo
+[61:24:74]:98	http://example.org/foo/bar	OK	http://example.org/foo/[61:24:74]:98	http:			example.org	example.org		/foo/[61:24:74]:98			http://example.org
+http:[61:27]/:foo	http://example.org/foo/bar	OK	http://example.org/foo/[61:27]/:foo	http:			example.org	example.org		/foo/[61:27]/:foo			http://example.org
+http://[1::2]:3:4	http://example.org/foo/bar	FAIL
+http://2001::1	http://example.org/foo/bar	FAIL
+http://2001::1]	http://example.org/foo/bar	FAIL
+http://2001::1]:80	http://example.org/foo/bar	FAIL
+http://[2001::1]	http://example.org/foo/bar	OK	http://[2001::1]/	http:			[2001::1]	[2001::1]		/			http://[2001::1]
+http://[::127.0.0.1]	http://example.org/foo/bar	OK	http://[::7f00:1]/	http:			[::7f00:1]	[::7f00:1]		/			http://[::7f00:1]
+http://[::127.0.0.1.]	http://example.org/foo/bar	FAIL
+http://[0:0:0:0:0:0:13.1.68.3]	http://example.org/foo/bar	OK	http://[::d01:4403]/	http:			[::d01:4403]	[::d01:4403]		/			http://[::d01:4403]
+http://[2001::1]:80	http://example.org/foo/bar	OK	http://[2001::1]/	http:			[2001::1]	[2001::1]		/			http://[2001::1]
+http:/example.com/	http://example.org/foo/bar	OK	http://example.org/example.com/	http:			example.org	example.org		/example.com/			http://example.org
+http:/	http://example.com/	OK	http://example.com/	http:			example.com	example.com		/			http://example.com
+ftp:/example.com/	http://example.org/foo/bar	OK	ftp://example.com/	ftp:			example.com	example.com		/			ftp://example.com
+https:/example.com/	http://example.org/foo/bar	OK	https://example.com/	https:			example.com	example.com		/			https://example.com
+madeupscheme:/example.com/	http://example.org/foo/bar	OK	madeupscheme:/example.com/	madeupscheme:						/example.com/			null
+file:/example.com/	http://example.org/foo/bar	OK	file:///example.com/	file:						/example.com/			\N
+file://example:1/	\N	FAIL
+file://example:test/	\N	FAIL
+file://example%/	\N	FAIL
+file://[example]/	\N	FAIL
+ftps:/example.com/	http://example.org/foo/bar	OK	ftps:/example.com/	ftps:						/example.com/			null
+gopher:/example.com/	http://example.org/foo/bar	OK	gopher:/example.com/	gopher:						/example.com/			null
+ws:/example.com/	http://example.org/foo/bar	OK	ws://example.com/	ws:			example.com	example.com		/			ws://example.com
+wss:/example.com/	http://example.org/foo/bar	OK	wss://example.com/	wss:			example.com	example.com		/			wss://example.com
+data:/example.com/	http://example.org/foo/bar	OK	data:/example.com/	data:						/example.com/			null
+javascript:/example.com/	http://example.org/foo/bar	OK	javascript:/example.com/	javascript:						/example.com/			null
+mailto:/example.com/	http://example.org/foo/bar	OK	mailto:/example.com/	mailto:						/example.com/			null
+http:example.com/	http://example.org/foo/bar	OK	http://example.org/foo/example.com/	http:			example.org	example.org		/foo/example.com/			http://example.org
+ftp:example.com/	http://example.org/foo/bar	OK	ftp://example.com/	ftp:			example.com	example.com		/			ftp://example.com
+https:example.com/	http://example.org/foo/bar	OK	https://example.com/	https:			example.com	example.com		/			https://example.com
+madeupscheme:example.com/	http://example.org/foo/bar	OK	madeupscheme:example.com/	madeupscheme:						example.com/			null
+ftps:example.com/	http://example.org/foo/bar	OK	ftps:example.com/	ftps:						example.com/			null
+gopher:example.com/	http://example.org/foo/bar	OK	gopher:example.com/	gopher:						example.com/			null
+ws:example.com/	http://example.org/foo/bar	OK	ws://example.com/	ws:			example.com	example.com		/			ws://example.com
+wss:example.com/	http://example.org/foo/bar	OK	wss://example.com/	wss:			example.com	example.com		/			wss://example.com
+data:example.com/	http://example.org/foo/bar	OK	data:example.com/	data:						example.com/			null
+javascript:example.com/	http://example.org/foo/bar	OK	javascript:example.com/	javascript:						example.com/			null
+mailto:example.com/	http://example.org/foo/bar	OK	mailto:example.com/	mailto:						example.com/			null
+/a/b/c	http://example.org/foo/bar	OK	http://example.org/a/b/c	http:			example.org	example.org		/a/b/c			http://example.org
+/a/ /c	http://example.org/foo/bar	OK	http://example.org/a/%20/c	http:			example.org	example.org		/a/%20/c			http://example.org
+/a%2fc	http://example.org/foo/bar	OK	http://example.org/a%2fc	http:			example.org	example.org		/a%2fc			http://example.org
+/a/%2f/c	http://example.org/foo/bar	OK	http://example.org/a/%2f/c	http:			example.org	example.org		/a/%2f/c			http://example.org
+\u{23}β	http://example.org/foo/bar	OK	http://example.org/foo/bar#%CE%B2	http:			example.org	example.org		/foo/bar		\u{23}%CE%B2	http://example.org
+data:text/html,test#test	http://example.org/foo/bar	OK	data:text/html,test#test	data:						text/html,test		\u{23}test	null
+tel:1234567890	http://example.org/foo/bar	OK	tel:1234567890	tel:						1234567890			null
+ssh://example.com/foo/bar.git	http://example.org/	OK	ssh://example.com/foo/bar.git	ssh:			example.com	example.com		/foo/bar.git			null
+file:c:\\foo\\bar.html	file:///tmp/mock/path	OK	file:///c:/foo/bar.html	file:						/c:/foo/bar.html			\N
+  File:c|////foo\\bar.html	file:///tmp/mock/path	OK	file:///c:////foo/bar.html	file:						/c:////foo/bar.html			\N
+C|/foo/bar	file:///tmp/mock/path	OK	file:///C:/foo/bar	file:						/C:/foo/bar			\N
+/C|\\foo\\bar	file:///tmp/mock/path	OK	file:///C:/foo/bar	file:						/C:/foo/bar			\N
+//C|/foo/bar	file:///tmp/mock/path	OK	file:///C:/foo/bar	file:						/C:/foo/bar			\N
+//server/file	file:///tmp/mock/path	OK	file://server/file	file:			server	server		/file			\N
+\\\\server\\file	file:///tmp/mock/path	OK	file://server/file	file:			server	server		/file			\N
+/\\server/file	file:///tmp/mock/path	OK	file://server/file	file:			server	server		/file			\N
+file:///foo/bar.txt	file:///tmp/mock/path	OK	file:///foo/bar.txt	file:						/foo/bar.txt			\N
+file:///home/me	file:///tmp/mock/path	OK	file:///home/me	file:						/home/me			\N
+//	file:///tmp/mock/path	OK	file:///	file:						/			\N
+///	file:///tmp/mock/path	OK	file:///	file:						/			\N
+///test	file:///tmp/mock/path	OK	file:///test	file:						/test			\N
+file://test	file:///tmp/mock/path	OK	file://test/	file:			test	test		/			\N
+file://localhost	file:///tmp/mock/path	OK	file:///	file:						/			\N
+file://localhost/	file:///tmp/mock/path	OK	file:///	file:						/			\N
+file://localhost/test	file:///tmp/mock/path	OK	file:///test	file:						/test			\N
+test	file:///tmp/mock/path	OK	file:///tmp/mock/test	file:						/tmp/mock/test			\N
+file:test	file:///tmp/mock/path	OK	file:///tmp/mock/test	file:						/tmp/mock/test			\N
+file:///w|m	\N	OK	file:///w|m	file:						/w|m			\N
+file:///w||m	\N	OK	file:///w||m	file:						/w||m			\N
+file:///w|/m	\N	OK	file:///w:/m	file:						/w:/m			\N
+file:C|/m/	\N	OK	file:///C:/m/	file:						/C:/m/			\N
+file:C||/m/	\N	OK	file:///C||/m/	file:						/C||/m/			\N
+http://example.com/././foo	\N	OK	http://example.com/foo	http:			example.com	example.com		/foo			http://example.com
+http://example.com/./.foo	\N	OK	http://example.com/.foo	http:			example.com	example.com		/.foo			http://example.com
+http://example.com/foo/.	\N	OK	http://example.com/foo/	http:			example.com	example.com		/foo/			http://example.com
+http://example.com/foo/./	\N	OK	http://example.com/foo/	http:			example.com	example.com		/foo/			http://example.com
+http://example.com/foo/bar/..	\N	OK	http://example.com/foo/	http:			example.com	example.com		/foo/			http://example.com
+http://example.com/foo/bar/../	\N	OK	http://example.com/foo/	http:			example.com	example.com		/foo/			http://example.com
+http://example.com/foo/..bar	\N	OK	http://example.com/foo/..bar	http:			example.com	example.com		/foo/..bar			http://example.com
+http://example.com/foo/bar/../ton	\N	OK	http://example.com/foo/ton	http:			example.com	example.com		/foo/ton			http://example.com
+http://example.com/foo/bar/../ton/../../a	\N	OK	http://example.com/a	http:			example.com	example.com		/a			http://example.com
+http://example.com/foo/../../..	\N	OK	http://example.com/	http:			example.com	example.com		/			http://example.com
+http://example.com/foo/../../../ton	\N	OK	http://example.com/ton	http:			example.com	example.com		/ton			http://example.com
+http://example.com/foo/%2e	\N	OK	http://example.com/foo/	http:			example.com	example.com		/foo/			http://example.com
+http://example.com/foo/%2e%2	\N	OK	http://example.com/foo/%2e%2	http:			example.com	example.com		/foo/%2e%2			http://example.com
+http://example.com/foo/%2e./%2e%2e/.%2e/%2e.bar	\N	OK	http://example.com/%2e.bar	http:			example.com	example.com		/%2e.bar			http://example.com
+http://example.com////../..	\N	OK	http://example.com//	http:			example.com	example.com		//			http://example.com
+http://example.com/foo/bar//../..	\N	OK	http://example.com/foo/	http:			example.com	example.com		/foo/			http://example.com
+http://example.com/foo/bar//..	\N	OK	http://example.com/foo/bar/	http:			example.com	example.com		/foo/bar/			http://example.com
+http://example.com/foo	\N	OK	http://example.com/foo	http:			example.com	example.com		/foo			http://example.com
+http://example.com/%20foo	\N	OK	http://example.com/%20foo	http:			example.com	example.com		/%20foo			http://example.com
+http://example.com/foo%	\N	OK	http://example.com/foo%	http:			example.com	example.com		/foo%			http://example.com
+http://example.com/foo%2	\N	OK	http://example.com/foo%2	http:			example.com	example.com		/foo%2			http://example.com
+http://example.com/foo%2zbar	\N	OK	http://example.com/foo%2zbar	http:			example.com	example.com		/foo%2zbar			http://example.com
+http://example.com/foo%2Â©zbar	\N	OK	http://example.com/foo%2%C3%82%C2%A9zbar	http:			example.com	example.com		/foo%2%C3%82%C2%A9zbar			http://example.com
+http://example.com/foo%41%7a	\N	OK	http://example.com/foo%41%7a	http:			example.com	example.com		/foo%41%7a			http://example.com
+http://example.com/foo\t\u{91}%91	\N	OK	http://example.com/foo%C2%91%91	http:			example.com	example.com		/foo%C2%91%91			http://example.com
+http://example.com/foo%00%51	\N	OK	http://example.com/foo%00%51	http:			example.com	example.com		/foo%00%51			http://example.com
+http://example.com/(%28:%3A%29)	\N	OK	http://example.com/(%28:%3A%29)	http:			example.com	example.com		/(%28:%3A%29)			http://example.com
+http://example.com/%3A%3a%3C%3c	\N	OK	http://example.com/%3A%3a%3C%3c	http:			example.com	example.com		/%3A%3a%3C%3c			http://example.com
+http://example.com/foo\tbar	\N	OK	http://example.com/foobar	http:			example.com	example.com		/foobar			http://example.com
+http://example.com\\\\foo\\\\bar	\N	OK	http://example.com//foo//bar	http:			example.com	example.com		//foo//bar			http://example.com
+http://example.com/%7Ffp3%3Eju%3Dduvgw%3Dd	\N	OK	http://example.com/%7Ffp3%3Eju%3Dduvgw%3Dd	http:			example.com	example.com		/%7Ffp3%3Eju%3Dduvgw%3Dd			http://example.com
+http://example.com/@asdf%40	\N	OK	http://example.com/@asdf%40	http:			example.com	example.com		/@asdf%40			http://example.com
+http://example.com/你好你好	\N	OK	http://example.com/%E4%BD%A0%E5%A5%BD%E4%BD%A0%E5%A5%BD	http:			example.com	example.com		/%E4%BD%A0%E5%A5%BD%E4%BD%A0%E5%A5%BD			http://example.com
+http://example.com/‥/foo	\N	OK	http://example.com/%E2%80%A5/foo	http:			example.com	example.com		/%E2%80%A5/foo			http://example.com
+http://example.com/﻿/foo	\N	OK	http://example.com/%EF%BB%BF/foo	http:			example.com	example.com		/%EF%BB%BF/foo			http://example.com
+http://example.com/‮/foo/‭/bar	\N	OK	http://example.com/%E2%80%AE/foo/%E2%80%AD/bar	http:			example.com	example.com		/%E2%80%AE/foo/%E2%80%AD/bar			http://example.com
+http://www.google.com/foo?bar=baz#	\N	OK	http://www.google.com/foo?bar=baz#	http:			www.google.com	www.google.com		/foo	?bar=baz		http://www.google.com
+http://www.google.com/foo?bar=baz# »	\N	OK	http://www.google.com/foo?bar=baz#%20%C2%BB	http:			www.google.com	www.google.com		/foo	?bar=baz	\u{23}%20%C2%BB	http://www.google.com
+data:test# »	\N	OK	data:test#%20%C2%BB	data:						test		\u{23}%20%C2%BB	null
+http://www.google.com	\N	OK	http://www.google.com/	http:			www.google.com	www.google.com		/			http://www.google.com
+http://192.0x00A80001	\N	OK	http://192.168.0.1/	http:			192.168.0.1	192.168.0.1		/			http://192.168.0.1
+http://www/foo%2Ehtml	\N	OK	http://www/foo%2Ehtml	http:			www	www		/foo%2Ehtml			http://www
+http://www/foo/%2E/html	\N	OK	http://www/foo/html	http:			www	www		/foo/html			http://www
+http://user:pass@/	\N	FAIL
+http://%25DOMAIN:foobar@foodomain.com/	\N	OK	http://%25DOMAIN:foobar@foodomain.com/	http:	%25DOMAIN	foobar	foodomain.com	foodomain.com		/			http://foodomain.com
+http:\\\\www.google.com\\foo	\N	OK	http://www.google.com/foo	http:			www.google.com	www.google.com		/foo			http://www.google.com
+http://foo:80/	\N	OK	http://foo/	http:			foo	foo		/			http://foo
+http://foo:81/	\N	OK	http://foo:81/	http:			foo:81	foo	81	/			http://foo:81
+httpa://foo:80/	\N	OK	httpa://foo:80/	httpa:			foo:80	foo	80	/			null
+http://foo:-80/	\N	FAIL
+https://foo:443/	\N	OK	https://foo/	https:			foo	foo		/			https://foo
+https://foo:80/	\N	OK	https://foo:80/	https:			foo:80	foo	80	/			https://foo:80
+ftp://foo:21/	\N	OK	ftp://foo/	ftp:			foo	foo		/			ftp://foo
+ftp://foo:80/	\N	OK	ftp://foo:80/	ftp:			foo:80	foo	80	/			ftp://foo:80
+gopher://foo:70/	\N	OK	gopher://foo:70/	gopher:			foo:70	foo	70	/			null
+gopher://foo:443/	\N	OK	gopher://foo:443/	gopher:			foo:443	foo	443	/			null
+ws://foo:80/	\N	OK	ws://foo/	ws:			foo	foo		/			ws://foo
+ws://foo:81/	\N	OK	ws://foo:81/	ws:			foo:81	foo	81	/			ws://foo:81
+ws://foo:443/	\N	OK	ws://foo:443/	ws:			foo:443	foo	443	/			ws://foo:443
+ws://foo:815/	\N	OK	ws://foo:815/	ws:			foo:815	foo	815	/			ws://foo:815
+wss://foo:80/	\N	OK	wss://foo:80/	wss:			foo:80	foo	80	/			wss://foo:80
+wss://foo:81/	\N	OK	wss://foo:81/	wss:			foo:81	foo	81	/			wss://foo:81
+wss://foo:443/	\N	OK	wss://foo/	wss:			foo	foo		/			wss://foo
+wss://foo:815/	\N	OK	wss://foo:815/	wss:			foo:815	foo	815	/			wss://foo:815
+http:/example.com/	\N	OK	http://example.com/	http:			example.com	example.com		/			http://example.com
+ftp:/example.com/	\N	OK	ftp://example.com/	ftp:			example.com	example.com		/			ftp://example.com
+https:/example.com/	\N	OK	https://example.com/	https:			example.com	example.com		/			https://example.com
+madeupscheme:/example.com/	\N	OK	madeupscheme:/example.com/	madeupscheme:						/example.com/			null
+file:/example.com/	\N	OK	file:///example.com/	file:						/example.com/			\N
+ftps:/example.com/	\N	OK	ftps:/example.com/	ftps:						/example.com/			null
+gopher:/example.com/	\N	OK	gopher:/example.com/	gopher:						/example.com/			null
+ws:/example.com/	\N	OK	ws://example.com/	ws:			example.com	example.com		/			ws://example.com
+wss:/example.com/	\N	OK	wss://example.com/	wss:			example.com	example.com		/			wss://example.com
+data:/example.com/	\N	OK	data:/example.com/	data:						/example.com/			null
+javascript:/example.com/	\N	OK	javascript:/example.com/	javascript:						/example.com/			null
+mailto:/example.com/	\N	OK	mailto:/example.com/	mailto:						/example.com/			null
+http:example.com/	\N	OK	http://example.com/	http:			example.com	example.com		/			http://example.com
+ftp:example.com/	\N	OK	ftp://example.com/	ftp:			example.com	example.com		/			ftp://example.com
+https:example.com/	\N	OK	https://example.com/	https:			example.com	example.com		/			https://example.com
+madeupscheme:example.com/	\N	OK	madeupscheme:example.com/	madeupscheme:						example.com/			null
+ftps:example.com/	\N	OK	ftps:example.com/	ftps:						example.com/			null
+gopher:example.com/	\N	OK	gopher:example.com/	gopher:						example.com/			null
+ws:example.com/	\N	OK	ws://example.com/	ws:			example.com	example.com		/			ws://example.com
+wss:example.com/	\N	OK	wss://example.com/	wss:			example.com	example.com		/			wss://example.com
+data:example.com/	\N	OK	data:example.com/	data:						example.com/			null
+javascript:example.com/	\N	OK	javascript:example.com/	javascript:						example.com/			null
+mailto:example.com/	\N	OK	mailto:example.com/	mailto:						example.com/			null
+https://example.com/aaa/bbb/%2e%2e?query	\N	OK	https://example.com/aaa/?query	https:			example.com	example.com		/aaa/	?query		https://example.com
+http:@www.example.com	\N	OK	http://www.example.com/	http:			www.example.com	www.example.com		/			http://www.example.com
+http:/@www.example.com	\N	OK	http://www.example.com/	http:			www.example.com	www.example.com		/			http://www.example.com
+http://@www.example.com	\N	OK	http://www.example.com/	http:			www.example.com	www.example.com		/			http://www.example.com
+http:a:b@www.example.com	\N	OK	http://a:b@www.example.com/	http:	a	b	www.example.com	www.example.com		/			http://www.example.com
+http:/a:b@www.example.com	\N	OK	http://a:b@www.example.com/	http:	a	b	www.example.com	www.example.com		/			http://www.example.com
+http://a:b@www.example.com	\N	OK	http://a:b@www.example.com/	http:	a	b	www.example.com	www.example.com		/			http://www.example.com
+http://@pple.com	\N	OK	http://pple.com/	http:			pple.com	pple.com		/			http://pple.com
+http::b@www.example.com	\N	OK	http://:b@www.example.com/	http:		b	www.example.com	www.example.com		/			http://www.example.com
+http:/:b@www.example.com	\N	OK	http://:b@www.example.com/	http:		b	www.example.com	www.example.com		/			http://www.example.com
+http://:b@www.example.com	\N	OK	http://:b@www.example.com/	http:		b	www.example.com	www.example.com		/			http://www.example.com
+http:/:@/www.example.com	\N	FAIL
+http://user@/www.example.com	\N	FAIL
+http:@/www.example.com	\N	FAIL
+http:/@/www.example.com	\N	FAIL
+http://@/www.example.com	\N	FAIL
+https:@/www.example.com	\N	FAIL
+http:a:b@/www.example.com	\N	FAIL
+http:/a:b@/www.example.com	\N	FAIL
+http://a:b@/www.example.com	\N	FAIL
+http::@/www.example.com	\N	FAIL
+http:a:@www.example.com	\N	OK	http://a@www.example.com/	http:	a		www.example.com	www.example.com		/			http://www.example.com
+http:/a:@www.example.com	\N	OK	http://a@www.example.com/	http:	a		www.example.com	www.example.com		/			http://www.example.com
+http://a:@www.example.com	\N	OK	http://a@www.example.com/	http:	a		www.example.com	www.example.com		/			http://www.example.com
+http://www.@pple.com	\N	OK	http://www.@pple.com/	http:	www.		pple.com	pple.com		/			http://pple.com
+http:@:www.example.com	\N	FAIL
+http:/@:www.example.com	\N	FAIL
+http://@:www.example.com	\N	FAIL
+http://:@www.example.com	\N	OK	http://www.example.com/	http:			www.example.com	www.example.com		/			http://www.example.com
+/	http://www.example.com/test	OK	http://www.example.com/	http:			www.example.com	www.example.com		/			http://www.example.com
+/test.txt	http://www.example.com/test	OK	http://www.example.com/test.txt	http:			www.example.com	www.example.com		/test.txt			http://www.example.com
+.	http://www.example.com/test	OK	http://www.example.com/	http:			www.example.com	www.example.com		/			http://www.example.com
+..	http://www.example.com/test	OK	http://www.example.com/	http:			www.example.com	www.example.com		/			http://www.example.com
+test.txt	http://www.example.com/test	OK	http://www.example.com/test.txt	http:			www.example.com	www.example.com		/test.txt			http://www.example.com
+./test.txt	http://www.example.com/test	OK	http://www.example.com/test.txt	http:			www.example.com	www.example.com		/test.txt			http://www.example.com
+../test.txt	http://www.example.com/test	OK	http://www.example.com/test.txt	http:			www.example.com	www.example.com		/test.txt			http://www.example.com
+../aaa/test.txt	http://www.example.com/test	OK	http://www.example.com/aaa/test.txt	http:			www.example.com	www.example.com		/aaa/test.txt			http://www.example.com
+../../test.txt	http://www.example.com/test	OK	http://www.example.com/test.txt	http:			www.example.com	www.example.com		/test.txt			http://www.example.com
+中/test.txt	http://www.example.com/test	OK	http://www.example.com/%E4%B8%AD/test.txt	http:			www.example.com	www.example.com		/%E4%B8%AD/test.txt			http://www.example.com
+http://www.example2.com	http://www.example.com/test	OK	http://www.example2.com/	http:			www.example2.com	www.example2.com		/			http://www.example2.com
+//www.example2.com	http://www.example.com/test	OK	http://www.example2.com/	http:			www.example2.com	www.example2.com		/			http://www.example2.com
+file:...	http://www.example.com/test	OK	file:///...	file:						/...			\N
+file:..	http://www.example.com/test	OK	file:///	file:						/			\N
+file:a	http://www.example.com/test	OK	file:///a	file:						/a			\N
+file:.	\N	OK	file:///	file:						/			\N
+file:.	http://www.example.com/test	OK	file:///	file:						/			\N
+HTTP://example.com/	\N	OK	http://example.com/	http:			example.com	example.com		/			http://example.com
+javascript:	\N	OK	javascript:	javascript:									null
+JavaScript:Foo	\N	OK	javascript:Foo	javascript:						Foo			null
+javascript:alert(\t 1 \n\r)	\N	OK	javascript:alert( 1 )	javascript:						alert( 1 )			null
+javascript:alert(" \u{1} β ")	\N	OK	javascript:alert(" %01 %CE%B2 ")	javascript:						alert(" %01 %CE%B2 ")			null
+http:////////user:@google.com:99?foo	\N	OK	http://user@google.com:99/?foo	http:	user		google.com:99	google.com	99	/	?foo		http://google.com:99
+http://ExAmPlE.CoM	http://other.com/	OK	http://example.com/	http:			example.com	example.com		/			http://example.com
+http://example example.com	http://other.com/	FAIL
+http://Goo%20 goo%7C|.com	http://other.com/	FAIL
+http://[]	http://other.com/	FAIL
+http://[:]	http://other.com/	FAIL
+http://GOO 　goo.com	http://other.com/	FAIL
+http://GOO​⁠﻿goo.com	http://other.com/	OK	http://googoo.com/	http:			googoo.com	googoo.com		/			http://googoo.com
+\u{0}\u{1b}\u{4}\u{12} http://example.com/\u{1f} \r 	\N	OK	http://example.com/	http:			example.com	example.com		/			http://example.com
+\u{7f}http://example.com/	\N	FAIL
+\u{7f}javascript:alert(1)	http://example.org/foo/bar	OK	http://example.org/foo/%7Fjavascript:alert(1)	http:			example.org	example.org		/foo/%7Fjavascript:alert(1)			http://example.org
+http://example.com/\u{7f}	\N	OK	http://example.com/%7F	http:			example.com	example.com		/%7F			http://example.com
+non-special:opaque  	\N	OK	non-special:opaque	non-special:						opaque			null
+non-special:opaque  ?hi	\N	OK	non-special:opaque %20?hi	non-special:						opaque %20	?hi		null
+non-special:opaque  #hi	\N	OK	non-special:opaque %20#hi	non-special:						opaque %20		\u{23}hi	null
+non-special:opaque  x?hi	\N	OK	non-special:opaque  x?hi	non-special:						opaque  x	?hi		null
+non-special:opaque  x#hi	\N	OK	non-special:opaque  x#hi	non-special:						opaque  x		\u{23}hi	null
+non-special:opaque \t\t  \t#hi	\N	OK	non-special:opaque  %20#hi	non-special:						opaque  %20		\u{23}hi	null
+non-special:opaque \t\t  #hi	\N	OK	non-special:opaque  %20#hi	non-special:						opaque  %20		\u{23}hi	null
+non-special:opaque\t\t  \r #hi	\N	OK	non-special:opaque  %20#hi	non-special:						opaque  %20		\u{23}hi	null
+http://www.foo。bar.com	http://other.com/	OK	http://www.foo.bar.com/	http:			www.foo.bar.com	www.foo.bar.com		/			http://www.foo.bar.com
+http://﷐zyx.com	http://other.com/	FAIL
+http://%ef%b7%90zyx.com	http://other.com/	FAIL
+https://�	\N	FAIL
+https://%EF%BF%BD	\N	FAIL
+https://x/�?�#�	\N	OK	https://x/%EF%BF%BD?%EF%BF%BD#%EF%BF%BD	https:			x	x		/%EF%BF%BD	?%EF%BF%BD	\u{23}%EF%BF%BD	https://x
+http://a.b.c.xn--pokxncvks	\N	OK	http://a.b.c.xn--pokxncvks/	http:			a.b.c.xn--pokxncvks	a.b.c.xn--pokxncvks		/			http://a.b.c.xn--pokxncvks
+http://10.0.0.xn--pokxncvks	\N	OK	http://10.0.0.xn--pokxncvks/	http:			10.0.0.xn--pokxncvks	10.0.0.xn--pokxncvks		/			http://10.0.0.xn--pokxncvks
+http://a.b.c.XN--pokxncvks	\N	OK	http://a.b.c.xn--pokxncvks/	http:			a.b.c.xn--pokxncvks	a.b.c.xn--pokxncvks		/			http://a.b.c.xn--pokxncvks
+http://a.b.c.Xn--pokxncvks	\N	OK	http://a.b.c.xn--pokxncvks/	http:			a.b.c.xn--pokxncvks	a.b.c.xn--pokxncvks		/			http://a.b.c.xn--pokxncvks
+http://10.0.0.XN--pokxncvks	\N	OK	http://10.0.0.xn--pokxncvks/	http:			10.0.0.xn--pokxncvks	10.0.0.xn--pokxncvks		/			http://10.0.0.xn--pokxncvks
+http://10.0.0.xN--pokxncvks	\N	OK	http://10.0.0.xn--pokxncvks/	http:			10.0.0.xn--pokxncvks	10.0.0.xn--pokxncvks		/			http://10.0.0.xn--pokxncvks
+http://Ｇｏ.com	http://other.com/	OK	http://go.com/	http:			go.com	go.com		/			http://go.com
+http://％４１.com	http://other.com/	FAIL
+http://%ef%bc%85%ef%bc%94%ef%bc%91.com	http://other.com/	FAIL
+http://％００.com	http://other.com/	FAIL
+http://%ef%bc%85%ef%bc%90%ef%bc%90.com	http://other.com/	FAIL
+http://example.com／foo/	\N	FAIL
+http://www.lookout.net：80/	\N	FAIL
+http://你好你好	http://other.com/	OK	http://xn--6qqa088eba/	http:			xn--6qqa088eba	xn--6qqa088eba		/			http://xn--6qqa088eba
+https://faß.ExAmPlE/	\N	OK	https://xn--fa-hia.example/	https:			xn--fa-hia.example	xn--fa-hia.example		/			https://xn--fa-hia.example
+sc://faß.ExAmPlE/	\N	OK	sc://fa%C3%9F.ExAmPlE/	sc:			fa%C3%9F.ExAmPlE	fa%C3%9F.ExAmPlE		/			null
+http://%E4%BD%A0%E5%A5%BD你好	http://other.com/	OK	http://xn--6qqa088eba/	http:			xn--6qqa088eba	xn--6qqa088eba		/			http://xn--6qqa088eba
+http://т(	http://other.com/	OK	http://xn--(-8tb/	http:			xn--(-8tb	xn--(-8tb		/			http://xn--(-8tb
+http://go\\@ogle.com	http://other.com/	OK	http://go/@ogle.com	http:			go	go		/@ogle.com			http://go
+http://go/@ogle.com	http://other.com/	OK	http://go/@ogle.com	http:			go	go		/@ogle.com			http://go
+http://www.lookout.net::80::443	\N	FAIL
+http://.//	\N	OK	http://.//	http:			.	.		//			http://.
+http://\\./	\N	OK	http://./	http:			.	.		/			http://.
+http://\\google.com/foo/	\N	OK	http://google.com/foo/	http:			google.com	google.com		/foo/			http://google.com
+http://\\\\google.com/foo/	\N	OK	http://google.com/foo/	http:			google.com	google.com		/foo/			http://google.com
+http:////:81/	\N	FAIL
+http://:///	\N	FAIL
+ws://UnicodeFête/	\N	OK	ws://xn--unicodefte-t7a/	ws:			xn--unicodefte-t7a	xn--unicodefte-t7a		/			ws://xn--unicodefte-t7a
+wss://CamelCase/	\N	OK	wss://camelcase/	wss:			camelcase	camelcase		/			wss://camelcase
+ftp://UnicodeFête/	\N	OK	ftp://xn--unicodefte-t7a/	ftp:			xn--unicodefte-t7a	xn--unicodefte-t7a		/			ftp://xn--unicodefte-t7a
+file://UnicodeFête/	\N	OK	file://xn--unicodefte-t7a/	file:			xn--unicodefte-t7a	xn--unicodefte-t7a		/			\N
+http://%zz%66%a.com	http://other.com/	FAIL
+http://%25	http://other.com/	FAIL
+http://hello%00	http://other.com/	FAIL
+http://%30%78%63%30%2e%30%32%35%30.01	http://other.com/	OK	http://192.168.0.1/	http:			192.168.0.1	192.168.0.1		/			http://192.168.0.1
+http://%30%78%63%30%2e%30%32%35%30.01%2e	http://other.com/	OK	http://192.168.0.1/	http:			192.168.0.1	192.168.0.1		/			http://192.168.0.1
+http://192.168.0.257	http://other.com/	FAIL
+http://%3g%78%63%30%2e%30%32%35%30%2E.01	http://other.com/	FAIL
+http://192.168.0.1 hello	http://other.com/	FAIL
+https://x x:12	\N	FAIL
+http://０Ｘｃ０．０２５０．０１	http://other.com/	OK	http://192.168.0.1/	http:			192.168.0.1	192.168.0.1		/			http://192.168.0.1
+http://./	\N	OK	http://./	http:			.	.		/			http://.
+http://../	\N	OK	http://../	http:			..	..		/			http://..
+h://.	\N	OK	h://.	h:			.	.					null
+http://[www.google.com]/	\N	FAIL
+http://[google.com]	http://other.com/	FAIL
+http://[::1.2.3.4x]	http://other.com/	FAIL
+http://[::1.2.3.]	http://other.com/	FAIL
+http://[::1.2.]	http://other.com/	FAIL
+http://[::.1.2]	http://other.com/	FAIL
+http://[::1.]	http://other.com/	FAIL
+http://[::.1]	http://other.com/	FAIL
+http://[::%31]	http://other.com/	FAIL
+http://%5B::1]	http://other.com/	FAIL
+http://[2001::1	\N	FAIL
+http://[[::]]	\N	FAIL
+http://[61:27]:98	\N	FAIL
+http://foo:💩@example.com/bar	http://other.com/	OK	http://foo:%F0%9F%92%A9@example.com/bar	http:	foo	%F0%9F%92%A9	example.com	example.com		/bar			http://example.com
+http://😀x@host/	\N	OK	http://%F0%9F%98%80x@host/	http:	%F0%9F%98%80x		host	host		/			http://host
+http://a:😀x@host/	\N	OK	http://a:%F0%9F%98%80x@host/	http:	a	%F0%9F%98%80x	host	host		/			http://host
+http://😀@host/	\N	OK	http://%F0%9F%98%80@host/	http:	%F0%9F%98%80		host	host		/			http://host
+https://localhost?q=🔥	\N	OK	https://localhost/?q=%F0%9F%94%A5	https:			localhost	localhost		/	?q=%F0%9F%94%A5		https://localhost
+https://localhost#🔥	\N	OK	https://localhost/#%F0%9F%94%A5	https:			localhost	localhost		/		\u{23}%F0%9F%94%A5	https://localhost
+\u{23}	test:test	OK	test:test#	test:						test			null
+\u{23}x	mailto:x@x.com	OK	mailto:x@x.com#x	mailto:						x@x.com		\u{23}x	null
+\u{23}x	data:,	OK	data:,#x	data:						,		\u{23}x	null
+\u{23}x	about:blank	OK	about:blank#x	about:						blank		\u{23}x	null
+\u{23}x:y	about:blank	OK	about:blank#x:y	about:						blank		\u{23}x:y	null
+\u{23}	test:test?test	OK	test:test?test#	test:						test	?test		null
+https://@test@test@example:800/	http://doesnotmatter/	OK	https://%40test%40test@example:800/	https:	%40test%40test		example:800	example	800	/			https://example:800
+https://@@@example	http://doesnotmatter/	OK	https://%40%40@example/	https:	%40%40		example	example		/			https://example
+http://`{}:`{}@h/`{}?`{}	http://doesnotmatter/	OK	http://%60%7B%7D:%60%7B%7D@h/%60%7B%7D?`{}	http:	%60%7B%7D	%60%7B%7D	h	h		/%60%7B%7D	?`{}		http://h
+http://host/?'	\N	OK	http://host/?%27	http:			host	host		/	?%27		http://host
+notspecial://host/?'	\N	OK	notspecial://host/?'	notspecial:			host	host		/	?'		null
+/some/path	http://user@example.org/smth	OK	http://user@example.org/some/path	http:	user		example.org	example.org		/some/path			http://example.org
+	http://user:pass@example.org:21/smth	OK	http://user:pass@example.org:21/smth	http:	user	pass	example.org:21	example.org	21	/smth			http://example.org:21
+/some/path	http://user:pass@example.org:21/smth	OK	http://user:pass@example.org:21/some/path	http:	user	pass	example.org:21	example.org	21	/some/path			http://example.org:21
+i	sc:sd	FAIL
+i	sc:sd/sd	FAIL
+i	sc:/pa/pa	OK	sc:/pa/i	sc:						/pa/i			null
+i	sc://ho/pa	OK	sc://ho/i	sc:			ho	ho		/i			null
+i	sc:///pa/pa	OK	sc:///pa/i	sc:						/pa/i			null
+../i	sc:sd	FAIL
+../i	sc:sd/sd	FAIL
+../i	sc:/pa/pa	OK	sc:/i	sc:						/i			null
+../i	sc://ho/pa	OK	sc://ho/i	sc:			ho	ho		/i			null
+../i	sc:///pa/pa	OK	sc:///i	sc:						/i			null
+/i	sc:sd	FAIL
+/i	sc:sd/sd	FAIL
+/i	sc:/pa/pa	OK	sc:/i	sc:						/i			null
+/i	sc://ho/pa	OK	sc://ho/i	sc:			ho	ho		/i			null
+/i	sc:///pa/pa	OK	sc:///i	sc:						/i			null
+?i	sc:sd	FAIL
+?i	sc:sd/sd	FAIL
+?i	sc:/pa/pa	OK	sc:/pa/pa?i	sc:						/pa/pa	?i		null
+?i	sc://ho/pa	OK	sc://ho/pa?i	sc:			ho	ho		/pa	?i		null
+?i	sc:///pa/pa	OK	sc:///pa/pa?i	sc:						/pa/pa	?i		null
+\u{23}i	sc:sd	OK	sc:sd#i	sc:						sd		\u{23}i	null
+\u{23}i	sc:sd/sd	OK	sc:sd/sd#i	sc:						sd/sd		\u{23}i	null
+\u{23}i	sc:/pa/pa	OK	sc:/pa/pa#i	sc:						/pa/pa		\u{23}i	null
+\u{23}i	sc://ho/pa	OK	sc://ho/pa#i	sc:			ho	ho		/pa		\u{23}i	null
+\u{23}i	sc:///pa/pa	OK	sc:///pa/pa#i	sc:						/pa/pa		\u{23}i	null
+about:/../	\N	OK	about:/	about:						/			null
+data:/../	\N	OK	data:/	data:						/			null
+javascript:/../	\N	OK	javascript:/	javascript:						/			null
+mailto:/../	\N	OK	mailto:/	mailto:						/			null
+sc://ñ.test/	\N	OK	sc://%C3%B1.test/	sc:			%C3%B1.test	%C3%B1.test		/			null
+sc://%/	\N	OK	sc://%/	sc:			%	%		/			\N
+sc://@/	\N	FAIL
+sc://te@s:t@/	\N	FAIL
+sc://:/	\N	FAIL
+sc://:12/	\N	FAIL
+x	sc://ñ	OK	sc://%C3%B1/x	sc:			%C3%B1	%C3%B1		/x			null
+sc:\\../	\N	OK	sc:\\../	sc:						\\../			null
+sc::a@example.net	\N	OK	sc::a@example.net	sc:						:a@example.net			null
+wow:%NBD	\N	OK	wow:%NBD	wow:						%NBD			null
+wow:%1G	\N	OK	wow:%1G	wow:						%1G			null
+wow:￿	\N	OK	wow:%EF%BF%BF	wow:						%EF%BF%BF			null
+sc://a\u{0}b/	\N	FAIL
+sc://a b/	\N	FAIL
+sc://a<b	\N	FAIL
+sc://a>b	\N	FAIL
+sc://a[b/	\N	FAIL
+sc://a\\b/	\N	FAIL
+sc://a]b/	\N	FAIL
+sc://a^b	\N	FAIL
+sc://a|b/	\N	FAIL
+foo://ho\tst/	\N	OK	foo://host/	foo:			host	host		/			\N
+foo://ho\nst/	\N	OK	foo://host/	foo:			host	host		/			\N
+foo://ho\rst/	\N	OK	foo://host/	foo:			host	host		/			\N
+http://a\u{0}b/	\N	FAIL
+http://a\u{1}b/	\N	FAIL
+http://a\u{2}b/	\N	FAIL
+http://a\u{3}b/	\N	FAIL
+http://a\u{4}b/	\N	FAIL
+http://a\u{5}b/	\N	FAIL
+http://a\u{6}b/	\N	FAIL
+http://a\u{7}b/	\N	FAIL
+http://a\u{8}b/	\N	FAIL
+http://a\u{b}b/	\N	FAIL
+http://a\u{c}b/	\N	FAIL
+http://a\u{e}b/	\N	FAIL
+http://a\u{f}b/	\N	FAIL
+http://a\u{10}b/	\N	FAIL
+http://a\u{11}b/	\N	FAIL
+http://a\u{12}b/	\N	FAIL
+http://a\u{13}b/	\N	FAIL
+http://a\u{14}b/	\N	FAIL
+http://a\u{15}b/	\N	FAIL
+http://a\u{16}b/	\N	FAIL
+http://a\u{17}b/	\N	FAIL
+http://a\u{18}b/	\N	FAIL
+http://a\u{19}b/	\N	FAIL
+http://a\u{1a}b/	\N	FAIL
+http://a\u{1b}b/	\N	FAIL
+http://a\u{1c}b/	\N	FAIL
+http://a\u{1d}b/	\N	FAIL
+http://a\u{1e}b/	\N	FAIL
+http://a\u{1f}b/	\N	FAIL
+http://a b/	\N	FAIL
+http://a%b/	\N	FAIL
+http://a<b	\N	FAIL
+http://a>b	\N	FAIL
+http://a[b/	\N	FAIL
+http://a]b/	\N	FAIL
+http://a^b	\N	FAIL
+http://a|b/	\N	FAIL
+http://a\u{7f}b/	\N	FAIL
+http://ho\tst/	\N	OK	http://host/	http:			host	host		/			\N
+http://ho\nst/	\N	OK	http://host/	http:			host	host		/			\N
+http://ho\rst/	\N	OK	http://host/	http:			host	host		/			\N
+http://ho%00st/	\N	FAIL
+http://ho%01st/	\N	FAIL
+http://ho%02st/	\N	FAIL
+http://ho%03st/	\N	FAIL
+http://ho%04st/	\N	FAIL
+http://ho%05st/	\N	FAIL
+http://ho%06st/	\N	FAIL
+http://ho%07st/	\N	FAIL
+http://ho%08st/	\N	FAIL
+http://ho%09st/	\N	FAIL
+http://ho%0Ast/	\N	FAIL
+http://ho%0Bst/	\N	FAIL
+http://ho%0Cst/	\N	FAIL
+http://ho%0Dst/	\N	FAIL
+http://ho%0Est/	\N	FAIL
+http://ho%0Fst/	\N	FAIL
+http://ho%10st/	\N	FAIL
+http://ho%11st/	\N	FAIL
+http://ho%12st/	\N	FAIL
+http://ho%13st/	\N	FAIL
+http://ho%14st/	\N	FAIL
+http://ho%15st/	\N	FAIL
+http://ho%16st/	\N	FAIL
+http://ho%17st/	\N	FAIL
+http://ho%18st/	\N	FAIL
+http://ho%19st/	\N	FAIL
+http://ho%1Ast/	\N	FAIL
+http://ho%1Bst/	\N	FAIL
+http://ho%1Cst/	\N	FAIL
+http://ho%1Dst/	\N	FAIL
+http://ho%1Est/	\N	FAIL
+http://ho%1Fst/	\N	FAIL
+http://ho%20st/	\N	FAIL
+http://ho%23st/	\N	FAIL
+http://ho%25st/	\N	FAIL
+http://ho%2Fst/	\N	FAIL
+http://ho%3Ast/	\N	FAIL
+http://ho%3Cst/	\N	FAIL
+http://ho%3Est/	\N	FAIL
+http://ho%3Fst/	\N	FAIL
+http://ho%40st/	\N	FAIL
+http://ho%5Bst/	\N	FAIL
+http://ho%5Cst/	\N	FAIL
+http://ho%5Dst/	\N	FAIL
+http://ho%7Cst/	\N	FAIL
+http://ho%7Fst/	\N	FAIL
+http://!"$&'()*+,-.;=_`{}~/	\N	OK	http://!"$&'()*+,-.;=_`{}~/	http:			!"$&'()*+,-.;=_`{}~	!"$&'()*+,-.;=_`{}~		/			http://!"$&'()*+,-.;=_`{}~
+sc://\u{1}\u{2}\u{3}\u{4}\u{5}\u{6}\u{7}\u{8}\u{b}\u{c}\u{e}\u{f}\u{10}\u{11}\u{12}\u{13}\u{14}\u{15}\u{16}\u{17}\u{18}\u{19}\u{1a}\u{1b}\u{1c}\u{1d}\u{1e}\u{1f}\u{7f}!"$%&'()*+,-.;=_`{}~/	\N	OK	sc://%01%02%03%04%05%06%07%08%0B%0C%0E%0F%10%11%12%13%14%15%16%17%18%19%1A%1B%1C%1D%1E%1F%7F!"$%&'()*+,-.;=_`{}~/	sc:			%01%02%03%04%05%06%07%08%0B%0C%0E%0F%10%11%12%13%14%15%16%17%18%19%1A%1B%1C%1D%1E%1F%7F!"$%&'()*+,-.;=_`{}~	%01%02%03%04%05%06%07%08%0B%0C%0E%0F%10%11%12%13%14%15%16%17%18%19%1A%1B%1C%1D%1E%1F%7F!"$%&'()*+,-.;=_`{}~		/			null
+ftp://example.com%80/	\N	FAIL
+ftp://example.com%A0/	\N	FAIL
+https://example.com%80/	\N	FAIL
+https://example.com%A0/	\N	FAIL
+ftp://%e2%98%83	\N	OK	ftp://xn--n3h/	ftp:			xn--n3h	xn--n3h		/			ftp://xn--n3h
+https://%e2%98%83	\N	OK	https://xn--n3h/	https:			xn--n3h	xn--n3h		/			https://xn--n3h
+http://127.0.0.1:10100/relative_import.html	\N	OK	http://127.0.0.1:10100/relative_import.html	http:			127.0.0.1:10100	127.0.0.1	10100	/relative_import.html			http://127.0.0.1:10100
+http://facebook.com/?foo=%7B%22abc%22	\N	OK	http://facebook.com/?foo=%7B%22abc%22	http:			facebook.com	facebook.com		/	?foo=%7B%22abc%22		http://facebook.com
+https://localhost:3000/jqueryui@1.2.3	\N	OK	https://localhost:3000/jqueryui@1.2.3	https:			localhost:3000	localhost	3000	/jqueryui@1.2.3			https://localhost:3000
+h\tt\nt\rp://h\to\ns\rt:9\t0\n0\r0/p\ta\nt\rh?q\tu\ne\rry#f\tr\na\rg	\N	OK	http://host:9000/path?query#frag	http:			host:9000	host	9000	/path	?query	\u{23}frag	http://host:9000
+?a=b&c=d	http://example.org/foo/bar	OK	http://example.org/foo/bar?a=b&c=d	http:			example.org	example.org		/foo/bar	?a=b&c=d		http://example.org
+??a=b&c=d	http://example.org/foo/bar	OK	http://example.org/foo/bar??a=b&c=d	http:			example.org	example.org		/foo/bar	??a=b&c=d		http://example.org
+http:	http://example.org/foo/bar	OK	http://example.org/foo/bar	http:			example.org	example.org		/foo/bar			http://example.org
+http:	https://example.org/foo/bar	FAIL
+sc:	https://example.org/foo/bar	OK	sc:	sc:									null
+http://foo.bar/baz?qux#foo\u{8}bar	\N	OK	http://foo.bar/baz?qux#foo%08bar	http:			foo.bar	foo.bar		/baz	?qux	\u{23}foo%08bar	http://foo.bar
+http://foo.bar/baz?qux#foo"bar	\N	OK	http://foo.bar/baz?qux#foo%22bar	http:			foo.bar	foo.bar		/baz	?qux	\u{23}foo%22bar	http://foo.bar
+http://foo.bar/baz?qux#foo<bar	\N	OK	http://foo.bar/baz?qux#foo%3Cbar	http:			foo.bar	foo.bar		/baz	?qux	\u{23}foo%3Cbar	http://foo.bar
+http://foo.bar/baz?qux#foo>bar	\N	OK	http://foo.bar/baz?qux#foo%3Ebar	http:			foo.bar	foo.bar		/baz	?qux	\u{23}foo%3Ebar	http://foo.bar
+http://foo.bar/baz?qux#foo`bar	\N	OK	http://foo.bar/baz?qux#foo%60bar	http:			foo.bar	foo.bar		/baz	?qux	\u{23}foo%60bar	http://foo.bar
+http://1.2.3.4/	http://other.com/	OK	http://1.2.3.4/	http:			1.2.3.4	1.2.3.4		/			http://1.2.3.4
+http://1.2.3.4./	http://other.com/	OK	http://1.2.3.4/	http:			1.2.3.4	1.2.3.4		/			http://1.2.3.4
+http://192.168.257	http://other.com/	OK	http://192.168.1.1/	http:			192.168.1.1	192.168.1.1		/			http://192.168.1.1
+http://192.168.257.	http://other.com/	OK	http://192.168.1.1/	http:			192.168.1.1	192.168.1.1		/			http://192.168.1.1
+http://192.168.257.com	http://other.com/	OK	http://192.168.257.com/	http:			192.168.257.com	192.168.257.com		/			http://192.168.257.com
+http://256	http://other.com/	OK	http://0.0.1.0/	http:			0.0.1.0	0.0.1.0		/			http://0.0.1.0
+http://256.com	http://other.com/	OK	http://256.com/	http:			256.com	256.com		/			http://256.com
+http://999999999	http://other.com/	OK	http://59.154.201.255/	http:			59.154.201.255	59.154.201.255		/			http://59.154.201.255
+http://999999999.	http://other.com/	OK	http://59.154.201.255/	http:			59.154.201.255	59.154.201.255		/			http://59.154.201.255
+http://999999999.com	http://other.com/	OK	http://999999999.com/	http:			999999999.com	999999999.com		/			http://999999999.com
+http://10000000000	http://other.com/	FAIL
+http://10000000000.com	http://other.com/	OK	http://10000000000.com/	http:			10000000000.com	10000000000.com		/			http://10000000000.com
+http://4294967295	http://other.com/	OK	http://255.255.255.255/	http:			255.255.255.255	255.255.255.255		/			http://255.255.255.255
+http://4294967296	http://other.com/	FAIL
+http://18446744073709551616	http://other.com/	FAIL
+http://18446744075840258049	http://other.com/	FAIL
+http://0xffffffff	http://other.com/	OK	http://255.255.255.255/	http:			255.255.255.255	255.255.255.255		/			http://255.255.255.255
+http://0xffffffff1	http://other.com/	FAIL
+http://256.256.256.256	http://other.com/	FAIL
+https://0x.0x.0	\N	OK	https://0.0.0.0/	https:			0.0.0.0	0.0.0.0		/			https://0.0.0.0
+https://0x.0x.0x.0x	\N	OK	https://0.0.0.0/	https:			0.0.0.0	0.0.0.0		/			https://0.0.0.0
+https://00.00.00.00	\N	OK	https://0.0.0.0/	https:			0.0.0.0	0.0.0.0		/			https://0.0.0.0
+https://0000000000000000000000000000000000000000177.0.0.1	\N	OK	https://127.0.0.1/	https:			127.0.0.1	127.0.0.1		/			https://127.0.0.1
+https://0x100000000/test	\N	FAIL
+https://256.0.0.1/test	\N	FAIL
+http://0300.0250.00.01	\N	OK	http://192.168.0.1/	http:			192.168.0.1	192.168.0.1		/			http://192.168.0.1
+http://0xC0.0Xa8.0x0.0x1	\N	OK	http://192.168.0.1/	http:			192.168.0.1	192.168.0.1		/			http://192.168.0.1
+http://030052000001	\N	OK	http://192.168.0.1/	http:			192.168.0.1	192.168.0.1		/			http://192.168.0.1
+http://0xc0.052000001	\N	OK	http://192.168.0.1/	http:			192.168.0.1	192.168.0.1		/			http://192.168.0.1
+http://19a.168.0.1	\N	FAIL
+http://0xCG.0xA8.0x0.0x1	\N	FAIL
+http://0.0xFFFFFF	\N	OK	http://0.255.255.255/	http:			0.255.255.255	0.255.255.255		/			http://0.255.255.255
+http://0.0x1000000	\N	FAIL
+http://0.0.0xFFFF	\N	OK	http://0.0.255.255/	http:			0.0.255.255	0.0.255.255		/			http://0.0.255.255
+http://0.0.0x10000	\N	FAIL
+http://0.0xFF.0.0	\N	OK	http://0.255.0.0/	http:			0.255.0.0	0.255.0.0		/			http://0.255.0.0
+http://0.0x100.0.0	\N	FAIL
+http://0.0.0xFF.0	\N	OK	http://0.0.255.0/	http:			0.0.255.0	0.0.255.0		/			http://0.0.255.0
+http://0.0.0x100.0	\N	FAIL
+http://192.168.0.1..	\N	OK	http://192.168.0.1../	http:			192.168.0.1..	192.168.0.1..		/			http://192.168.0.1..
+http://0.0.0.000000000000000000z	\N	OK	http://0.0.0.000000000000000000z/	http:			0.0.0.000000000000000000z	0.0.0.000000000000000000z		/			http://0.0.0.000000000000000000z
+http://0.0.0.100000000000000000z	\N	OK	http://0.0.0.100000000000000000z/	http:			0.0.0.100000000000000000z	0.0.0.100000000000000000z		/			http://0.0.0.100000000000000000z
+file:///C%3A/	\N	OK	file:///C%3A/	file:						/C%3A/			\N
+file:///C%7C/	\N	OK	file:///C%7C/	file:						/C%7C/			\N
+file://%43%3A	\N	FAIL
+file://%43%7C	\N	FAIL
+file://%43|	\N	FAIL
+file://C%7C	\N	FAIL
+file://%43%7C/	\N	FAIL
+https://%43%7C/	\N	FAIL
+asdf://%43|/	\N	FAIL
+asdf://%43%7C/	\N	OK	asdf://%43%7C/	asdf:			%43%7C	%43%7C		/			null
+pix/submit.gif	file:///C:/Users/Domenic/Dropbox/GitHub/tmpvar/jsdom/test/level2/html/files/anchor.html	OK	file:///C:/Users/Domenic/Dropbox/GitHub/tmpvar/jsdom/test/level2/html/files/pix/submit.gif	file:						/C:/Users/Domenic/Dropbox/GitHub/tmpvar/jsdom/test/level2/html/files/pix/submit.gif			\N
+..	file:///C:/	OK	file:///C:/	file:						/C:/			\N
+..	file:///	OK	file:///	file:						/			\N
+/	file:///C:/a/b	OK	file:///C:/	file:						/C:/			\N
+/	file://h/C:/a/b	OK	file://h/C:/	file:			h	h		/C:/			\N
+/	file://h/a/b	OK	file://h/	file:			h	h		/			\N
+//d:	file:///C:/a/b	OK	file:///d:	file:						/d:			\N
+//d:/..	file:///C:/a/b	OK	file:///d:/	file:						/d:/			\N
+..	file:///ab:/	OK	file:///	file:						/			\N
+..	file:///1:/	OK	file:///	file:						/			\N
+	file:///test?test#test	OK	file:///test?test	file:						/test	?test		\N
+file:	file:///test?test#test	OK	file:///test?test	file:						/test	?test		\N
+?x	file:///test?test#test	OK	file:///test?x	file:						/test	?x		\N
+file:?x	file:///test?test#test	OK	file:///test?x	file:						/test	?x		\N
+\u{23}x	file:///test?test#test	OK	file:///test?test#x	file:						/test	?test	\u{23}x	\N
+file:#x	file:///test?test#test	OK	file:///test?test#x	file:						/test	?test	\u{23}x	\N
+file:\\\\//	\N	OK	file:////	file:						//			\N
+file:\\\\\\\\	\N	OK	file:////	file:						//			\N
+file:\\\\\\\\?fox	\N	OK	file:////?fox	file:						//	?fox		\N
+file:\\\\\\\\#guppy	\N	OK	file:////#guppy	file:						//		\u{23}guppy	\N
+file://spider///	\N	OK	file://spider///	file:			spider	spider		///			\N
+file:\\\\localhost//	\N	OK	file:////	file:						//			\N
+file:///localhost//cat	\N	OK	file:///localhost//cat	file:						/localhost//cat			\N
+file://\\/localhost//cat	\N	OK	file:////localhost//cat	file:						//localhost//cat			\N
+file://localhost//a//../..//	\N	OK	file://///	file:						///			\N
+/////mouse	file:///elephant	OK	file://///mouse	file:						///mouse			\N
+\\//pig	file://lion/	OK	file:///pig	file:						/pig			\N
+\\/localhost//pig	file://lion/	OK	file:////pig	file:						//pig			\N
+//localhost//pig	file://lion/	OK	file:////pig	file:						//pig			\N
+/..//localhost//pig	file://lion/	OK	file://lion//localhost//pig	file:			lion	lion		//localhost//pig			\N
+file://	file://ape/	OK	file:///	file:						/			\N
+/rooibos	file://tea/	OK	file://tea/rooibos	file:			tea	tea		/rooibos			\N
+/?chai	file://tea/	OK	file://tea/?chai	file:			tea	tea		/	?chai		\N
+C|	file://host/dir/file	OK	file://host/C:	file:			host	host		/C:			\N
+C|	file://host/D:/dir1/dir2/file	OK	file://host/C:	file:			host	host		/C:			\N
+C|#	file://host/dir/file	OK	file://host/C:#	file:			host	host		/C:			\N
+C|?	file://host/dir/file	OK	file://host/C:?	file:			host	host		/C:			\N
+C|/	file://host/dir/file	OK	file://host/C:/	file:			host	host		/C:/			\N
+C|\n/	file://host/dir/file	OK	file://host/C:/	file:			host	host		/C:/			\N
+C|\\	file://host/dir/file	OK	file://host/C:/	file:			host	host		/C:/			\N
+C	file://host/dir/file	OK	file://host/dir/C	file:			host	host		/dir/C			\N
+C|a	file://host/dir/file	OK	file://host/dir/C|a	file:			host	host		/dir/C|a			\N
+/c:/foo/bar	file:///c:/baz/qux	OK	file:///c:/foo/bar	file:						/c:/foo/bar			\N
+/c|/foo/bar	file:///c:/baz/qux	OK	file:///c:/foo/bar	file:						/c:/foo/bar			\N
+file:\\c:\\foo\\bar	file:///c:/baz/qux	OK	file:///c:/foo/bar	file:						/c:/foo/bar			\N
+/c:/foo/bar	file://host/path	OK	file://host/c:/foo/bar	file:			host	host		/c:/foo/bar			\N
+..	abc://x/y/z/C:/	OK	abc://x/y/z/	abc:			x	x		/y/z/			\N
+..	file://x/C:/	OK	file://x/C:/	file:			x	x		/C:/			\N
+file://example.net/C:/	\N	OK	file://example.net/C:/	file:			example.net	example.net		/C:/			\N
+file://1.2.3.4/C:/	\N	OK	file://1.2.3.4/C:/	file:			1.2.3.4	1.2.3.4		/C:/			\N
+file://[1::8]/C:/	\N	OK	file://[1::8]/C:/	file:			[1::8]	[1::8]		/C:/			\N
+C|/	file://host/	OK	file://host/C:/	file:			host	host		/C:/			\N
+/C:/	file://host/	OK	file://host/C:/	file:			host	host		/C:/			\N
+file:C:/	file://host/	OK	file://host/C:/	file:			host	host		/C:/			\N
+file:/C:/	file://host/	OK	file://host/C:/	file:			host	host		/C:/			\N
+//C:/	file://host/	OK	file:///C:/	file:						/C:/			\N
+file://C:/	file://host/	OK	file:///C:/	file:						/C:/			\N
+///C:/	file://host/	OK	file:///C:/	file:						/C:/			\N
+file:///C:/	file://host/	OK	file:///C:/	file:						/C:/			\N
+file:/C|/	\N	OK	file:///C:/	file:						/C:/			\N
+file://C|/	\N	OK	file:///C:/	file:						/C:/			\N
+file:	\N	OK	file:///	file:						/			\N
+file:?q=v	\N	OK	file:///?q=v	file:						/	?q=v		\N
+file:#frag	\N	OK	file:///#frag	file:						/		\u{23}frag	\N
+file:///Y:	\N	OK	file:///Y:	file:						/Y:			\N
+file:///Y:/	\N	OK	file:///Y:/	file:						/Y:/			\N
+file:///./Y	\N	OK	file:///Y	file:						/Y			\N
+file:///./Y:	\N	OK	file:///Y:	file:						/Y:			\N
+\\\\\\.\\Y:	\N	FAIL
+file:///y:	\N	OK	file:///y:	file:						/y:			\N
+file:///y:/	\N	OK	file:///y:/	file:						/y:/			\N
+file:///./y	\N	OK	file:///y	file:						/y			\N
+file:///./y:	\N	OK	file:///y:	file:						/y:			\N
+\\\\\\.\\y:	\N	FAIL
+file://localhost//a//../..//foo	\N	OK	file://///foo	file:						///foo			\N
+file://localhost////foo	\N	OK	file://////foo	file:						////foo			\N
+file:////foo	\N	OK	file:////foo	file:						//foo			\N
+file:///one/two	file:///	OK	file:///one/two	file:						/one/two			\N
+file:////one/two	file:///	OK	file:////one/two	file:						//one/two			\N
+//one/two	file:///	OK	file://one/two	file:			one	one		/two			\N
+///one/two	file:///	OK	file:///one/two	file:						/one/two			\N
+////one/two	file:///	OK	file:////one/two	file:						//one/two			\N
+file:///.//	file:////	OK	file:////	file:						//			\N
+file:.//p	\N	OK	file:////p	file:						//p			\N
+file:/.//p	\N	OK	file:////p	file:						//p			\N
+https://[0:1:2:3:4:5:192.0.02.1]/	\N	FAIL
+https://[192.0.2.1::]/	\N	FAIL
+http://[1:0::]	http://example.net/	OK	http://[1::]/	http:			[1::]	[1::]		/			http://[1::]
+http://[0:1:2:3:4:5:6:7:8]	http://example.net/	FAIL
+https://[0::0::0]	\N	FAIL
+https://[0:.0]	\N	FAIL
+https://[0:0:]	\N	FAIL
+https://[0:1:2:3:4:5:6:7.0.0.0.1]	\N	FAIL
+https://[0:1.00.0.0.0]	\N	FAIL
+https://[0:1.290.0.0.0]	\N	FAIL
+https://[0:1.23.23]	\N	FAIL
+http://[	\N	FAIL
+http://[::]	\N	OK	http://[::]/	http:			[::]	[::]		/			http://[::]
+http://[000:01:02:003:004:5:6:007]	\N	OK	http://[0:1:2:3:4:5:6:7]/	http:			[0:1:2:3:4:5:6:7]	[0:1:2:3:4:5:6:7]		/			http://[0:1:2:3:4:5:6:7]
+http://[A:b:c:DE:fF:0:1:aC]	\N	OK	http://[a:b:c:de:ff:0:1:ac]/	http:			[a:b:c:de:ff:0:1:ac]	[a:b:c:de:ff:0:1:ac]		/			http://[a:b:c:de:ff:0:1:ac]
+http://[1:0:0:2::3:0]	\N	OK	http://[1::2:0:0:3:0]/	http:			[1::2:0:0:3:0]	[1::2:0:0:3:0]		/			http://[1::2:0:0:3:0]
+http://[1:2:3:4:5:6::8]	\N	OK	http://[1:2:3:4:5:6:0:8]/	http:			[1:2:3:4:5:6:0:8]	[1:2:3:4:5:6:0:8]		/			http://[1:2:3:4:5:6:0:8]
+http://[0:0::0:0:8]	\N	OK	http://[::8]/	http:			[::8]	[::8]		/			http://[::8]
+http://[2001::192.168.0.1]	\N	OK	http://[2001::c0a8:1]/	http:			[2001::c0a8:1]	[2001::c0a8:1]		/			http://[2001::c0a8:1]
+http://[1:2:3:4:5:6::192.168.0.1]	\N	FAIL
+http://[::ffff:0xC0.0Xa8.0x0.0x1]	\N	FAIL
+http://[2001:db8:::1]	\N	FAIL
+http://[:::]	\N	FAIL
+http://[:0:0::0:0:8]	\N	FAIL
+http://[-1:2:3:4:5:6:7:8]	\N	FAIL
+http://[::1 hello]	\N	FAIL
+http://[1::%1]	\N	FAIL
+http://[1::%eth0]	\N	FAIL
+http://?	\N	FAIL
+http://#	\N	FAIL
+http:///	\N	FAIL
+ws:///	\N	FAIL
+  wss:///  	\N	FAIL
+gopher:///	\N	OK	gopher:///	gopher:						/			null
+http://f:4294967377/c	http://example.org/	FAIL
+http://f:18446744073709551697/c	http://example.org/	FAIL
+http://f:340282366920938463463374607431768211537/c	http://example.org/	FAIL
+http://www.example.com:፩/	\N	FAIL
+http://www.example.com:𝟖/	\N	FAIL
+foo://user:password@[xxxxx]/	\N	FAIL
+    foo://user:password@[xxxxx]/    	\N	FAIL
+foo://user:password@[?tête à tête]/	\N	FAIL
+foo://user:password@host:80tête à tête	\N	FAIL
+http://host:tête	\N	FAIL
+ws://host:tête	\N	FAIL
+sc://ñ	\N	OK	sc://%C3%B1	sc:			%C3%B1	%C3%B1					null
+sc://ñ?x	\N	OK	sc://%C3%B1?x	sc:			%C3%B1	%C3%B1			?x		null
+sc://ñ#x	\N	OK	sc://%C3%B1#x	sc:			%C3%B1	%C3%B1				\u{23}x	null
+\u{23}x	sc://ñ	OK	sc://%C3%B1#x	sc:			%C3%B1	%C3%B1				\u{23}x	null
+?x	sc://ñ	OK	sc://%C3%B1?x	sc:			%C3%B1	%C3%B1			?x		null
+sc://?	\N	OK	sc://?	sc:									\N
+sc://#	\N	OK	sc://#	sc:									\N
+///	sc://x/	OK	sc:///	sc:						/			\N
+////	sc://x/	OK	sc:////	sc:						//			\N
+////x/	sc://x/	OK	sc:////x/	sc:						//x/			\N
+tftp://foobar.com/someconfig;mode=netascii	\N	OK	tftp://foobar.com/someconfig;mode=netascii	tftp:			foobar.com	foobar.com		/someconfig;mode=netascii			null
+telnet://user:pass@foobar.com:23/	\N	OK	telnet://user:pass@foobar.com:23/	telnet:	user	pass	foobar.com:23	foobar.com	23	/			null
+ut2004://10.10.10.10:7777/Index.ut2	\N	OK	ut2004://10.10.10.10:7777/Index.ut2	ut2004:			10.10.10.10:7777	10.10.10.10	7777	/Index.ut2			null
+redis://foo:bar@somehost:6379/0?baz=bam&qux=baz	\N	OK	redis://foo:bar@somehost:6379/0?baz=bam&qux=baz	redis:	foo	bar	somehost:6379	somehost	6379	/0	?baz=bam&qux=baz		null
+rsync://foo@host:911/sup	\N	OK	rsync://foo@host:911/sup	rsync:	foo		host:911	host	911	/sup			null
+git://github.com/foo/bar.git	\N	OK	git://github.com/foo/bar.git	git:			github.com	github.com		/foo/bar.git			null
+irc://myserver.com:6999/channel?passwd	\N	OK	irc://myserver.com:6999/channel?passwd	irc:			myserver.com:6999	myserver.com	6999	/channel	?passwd		null
+dns://fw.example.org:9999/foo.bar.org?type=TXT	\N	OK	dns://fw.example.org:9999/foo.bar.org?type=TXT	dns:			fw.example.org:9999	fw.example.org	9999	/foo.bar.org	?type=TXT		null
+ldap://localhost:389/ou=People,o=JNDITutorial	\N	OK	ldap://localhost:389/ou=People,o=JNDITutorial	ldap:			localhost:389	localhost	389	/ou=People,o=JNDITutorial			null
+git+https://github.com/foo/bar	\N	OK	git+https://github.com/foo/bar	git+https:			github.com	github.com		/foo/bar			null
+urn:ietf:rfc:2648	\N	OK	urn:ietf:rfc:2648	urn:						ietf:rfc:2648			null
+tag:joe@example.org,2001:foo/bar	\N	OK	tag:joe@example.org,2001:foo/bar	tag:						joe@example.org,2001:foo/bar			null
+non-spec:/.//	\N	OK	non-spec:/.//	non-spec:						//			\N
+non-spec:/..//	\N	OK	non-spec:/.//	non-spec:						//			\N
+non-spec:/a/..//	\N	OK	non-spec:/.//	non-spec:						//			\N
+non-spec:/.//path	\N	OK	non-spec:/.//path	non-spec:						//path			\N
+non-spec:/..//path	\N	OK	non-spec:/.//path	non-spec:						//path			\N
+non-spec:/a/..//path	\N	OK	non-spec:/.//path	non-spec:						//path			\N
+/.//path	non-spec:/p	OK	non-spec:/.//path	non-spec:						//path			\N
+/..//path	non-spec:/p	OK	non-spec:/.//path	non-spec:						//path			\N
+..//path	non-spec:/p	OK	non-spec:/.//path	non-spec:						//path			\N
+a/..//path	non-spec:/p	OK	non-spec:/.//path	non-spec:						//path			\N
+	non-spec:/..//p	OK	non-spec:/.//p	non-spec:						//p			\N
+path	non-spec:/..//p	OK	non-spec:/.//path	non-spec:						//path			\N
+../path	non-spec:/.//p	OK	non-spec:/path	non-spec:						/path			\N
+non-special://%E2%80%A0/	\N	OK	non-special://%E2%80%A0/	non-special:			%E2%80%A0	%E2%80%A0		/			\N
+non-special://H%4fSt/path	\N	OK	non-special://H%4fSt/path	non-special:			H%4fSt	H%4fSt		/path			\N
+non-special://[1:2:0:0:5:0:0:0]/	\N	OK	non-special://[1:2:0:0:5::]/	non-special:			[1:2:0:0:5::]	[1:2:0:0:5::]		/			\N
+non-special://[1:2:0:0:0:0:0:3]/	\N	OK	non-special://[1:2::3]/	non-special:			[1:2::3]	[1:2::3]		/			\N
+non-special://[1:2::3]:80/	\N	OK	non-special://[1:2::3]:80/	non-special:			[1:2::3]:80	[1:2::3]	80	/			\N
+non-special://[:80/	\N	FAIL
+blob:https://example.com:443/	\N	OK	blob:https://example.com:443/	blob:						https://example.com:443/			https://example.com
+blob:http://example.org:88/	\N	OK	blob:http://example.org:88/	blob:						http://example.org:88/			http://example.org:88
+blob:d3958f5c-0777-0845-9dcf-2cb28783acaf	\N	OK	blob:d3958f5c-0777-0845-9dcf-2cb28783acaf	blob:						d3958f5c-0777-0845-9dcf-2cb28783acaf			null
+blob:	\N	OK	blob:	blob:									null
+blob:blob:	\N	OK	blob:blob:	blob:						blob:			null
+blob:blob:https://example.org/	\N	OK	blob:blob:https://example.org/	blob:						blob:https://example.org/			null
+blob:about:blank	\N	OK	blob:about:blank	blob:						about:blank			null
+blob:file://host/path	\N	OK	blob:file://host/path	blob:						file://host/path			\N
+blob:ftp://host/path	\N	OK	blob:ftp://host/path	blob:						ftp://host/path			null
+blob:ws://example.org/	\N	OK	blob:ws://example.org/	blob:						ws://example.org/			null
+blob:wss://example.org/	\N	OK	blob:wss://example.org/	blob:						wss://example.org/			null
+blob:http%3a//example.org/	\N	OK	blob:http%3a//example.org/	blob:						http%3a//example.org/			null
+http://0x7f.0.0.0x7g	\N	OK	http://0x7f.0.0.0x7g/	http:			0x7f.0.0.0x7g	0x7f.0.0.0x7g		/			\N
+http://0X7F.0.0.0X7G	\N	OK	http://0x7f.0.0.0x7g/	http:			0x7f.0.0.0x7g	0x7f.0.0.0x7g		/			\N
+http://[::127.0.0.0.1]	\N	FAIL
+http://[0:1:0:1:0:1:0:1]	\N	OK	http://[0:1:0:1:0:1:0:1]/	http:			[0:1:0:1:0:1:0:1]	[0:1:0:1:0:1:0:1]		/			\N
+http://[1:0:1:0:1:0:1:0]	\N	OK	http://[1:0:1:0:1:0:1:0]/	http:			[1:0:1:0:1:0:1:0]	[1:0:1:0:1:0:1:0]		/			\N
+http://example.org/test?"	\N	OK	http://example.org/test?%22	http:			example.org	example.org		/test	?%22		\N
+http://example.org/test?#	\N	OK	http://example.org/test?#	http:			example.org	example.org		/test			\N
+http://example.org/test?<	\N	OK	http://example.org/test?%3C	http:			example.org	example.org		/test	?%3C		\N
+http://example.org/test?>	\N	OK	http://example.org/test?%3E	http:			example.org	example.org		/test	?%3E		\N
+http://example.org/test?⌣	\N	OK	http://example.org/test?%E2%8C%A3	http:			example.org	example.org		/test	?%E2%8C%A3		\N
+http://example.org/test?%23%23	\N	OK	http://example.org/test?%23%23	http:			example.org	example.org		/test	?%23%23		\N
+http://example.org/test?%GH	\N	OK	http://example.org/test?%GH	http:			example.org	example.org		/test	?%GH		\N
+http://example.org/test?a#%EF	\N	OK	http://example.org/test?a#%EF	http:			example.org	example.org		/test	?a	\u{23}%EF	\N
+http://example.org/test?a#%GH	\N	OK	http://example.org/test?a#%GH	http:			example.org	example.org		/test	?a	\u{23}%GH	\N
+a	\N	FAIL
+a/	\N	FAIL
+a//	\N	FAIL
+test-a-colon.html	a:	FAIL
+test-a-colon-b.html	a:b	FAIL
+test-a-colon-slash.html	a:/	OK	a:/test-a-colon-slash.html	a:						/test-a-colon-slash.html			\N
+test-a-colon-slash-slash.html	a://	OK	a:///test-a-colon-slash-slash.html	a:						/test-a-colon-slash-slash.html			\N
+test-a-colon-slash-b.html	a:/b	OK	a:/test-a-colon-slash-b.html	a:						/test-a-colon-slash-b.html			\N
+test-a-colon-slash-slash-b.html	a://b	OK	a://b/test-a-colon-slash-slash-b.html	a:			b	b		/test-a-colon-slash-slash-b.html			\N
+http://example.org/test?a#b\u{0}c	\N	OK	http://example.org/test?a#b%00c	http:			example.org	example.org		/test	?a	\u{23}b%00c	\N
+non-spec://example.org/test?a#b\u{0}c	\N	OK	non-spec://example.org/test?a#b%00c	non-spec:			example.org	example.org		/test	?a	\u{23}b%00c	\N
+non-spec:/test?a#b\u{0}c	\N	OK	non-spec:/test?a#b%00c	non-spec:						/test	?a	\u{23}b%00c	\N
+10.0.0.7:8080/foo.html	file:///some/dir/bar.html	OK	file:///some/dir/10.0.0.7:8080/foo.html	file:						/some/dir/10.0.0.7:8080/foo.html			\N
+a!@$*=/foo.html	file:///some/dir/bar.html	OK	file:///some/dir/a!@$*=/foo.html	file:						/some/dir/a!@$*=/foo.html			\N
+a1234567890-+.:foo/bar	http://example.com/dir/file	OK	a1234567890-+.:foo/bar	a1234567890-+.:						foo/bar			\N
+file://a­b/p	\N	OK	file://ab/p	file:			ab	ab		/p			\N
+file://a%C2%ADb/p	\N	OK	file://ab/p	file:			ab	ab		/p			\N
+file://loC𝐀𝐋𝐇𝐨𝐬𝐭/usr/bin	\N	OK	file:///usr/bin	file:						/usr/bin			\N
+file://­/p	\N	FAIL
+file://%C2%AD/p	\N	FAIL
+file://xn--/p	\N	OK	file://xn--/p	file:			xn--	xn--		/p			\N
+\u{23}link	https://example.org/##link	OK	https://example.org/#link	https:			example.org	example.org		/		\u{23}link	\N
+non-special:cannot-be-a-base-url-\u{0}\u{1}\u{1f}\u{1e}~\u{7f}\u{80}	\N	OK	non-special:cannot-be-a-base-url-%00%01%1F%1E~%7F%C2%80	non-special:						cannot-be-a-base-url-%00%01%1F%1E~%7F%C2%80			null
+non-special:cannot-be-a-base-url-!"$%&'()*+,-.;<=>@[\\]^_`{|}~@/	\N	OK	non-special:cannot-be-a-base-url-!"$%&'()*+,-.;<=>@[\\]^_`{|}~@/	non-special:						cannot-be-a-base-url-!"$%&'()*+,-.;<=>@[\\]^_`{|}~@/			null
+https://www.example.com/path{\u{7f}path.html?query'\u{7f}=query#fragment<\u{7f}fragment	\N	OK	https://www.example.com/path%7B%7Fpath.html?query%27%7F=query#fragment%3C%7Ffragment	https:			www.example.com	www.example.com		/path%7B%7Fpath.html	?query%27%7F=query	\u{23}fragment%3C%7Ffragment	https://www.example.com
+https://user:pass[\u{7f}@foo/bar	http://example.org	OK	https://user:pass%5B%7F@foo/bar	https:	user	pass%5B%7F	foo	foo		/bar			https://foo
+foo:// !"$%&'()*+,-.;<=>@[\\]^_`{|}~@host/	\N	OK	foo://%20!%22$%&'()*+,-.%3B%3C%3D%3E%40%5B%5C%5D%5E_%60%7B%7C%7D~@host/	foo:	%20!%22$%&'()*+,-.%3B%3C%3D%3E%40%5B%5C%5D%5E_%60%7B%7C%7D~		host	host		/			null
+wss:// !"$%&'()*+,-.;<=>@[]^_`{|}~@host/	\N	OK	wss://%20!%22$%&'()*+,-.%3B%3C%3D%3E%40%5B%5D%5E_%60%7B%7C%7D~@host/	wss:	%20!%22$%&'()*+,-.%3B%3C%3D%3E%40%5B%5D%5E_%60%7B%7C%7D~		host	host		/			wss://host
+foo://joe: !"$%&'()*+,-.:;<=>@[\\]^_`{|}~@host/	\N	OK	foo://joe:%20!%22$%&'()*+,-.%3A%3B%3C%3D%3E%40%5B%5C%5D%5E_%60%7B%7C%7D~@host/	foo:	joe	%20!%22$%&'()*+,-.%3A%3B%3C%3D%3E%40%5B%5C%5D%5E_%60%7B%7C%7D~	host	host		/			null
+wss://joe: !"$%&'()*+,-.:;<=>@[]^_`{|}~@host/	\N	OK	wss://joe:%20!%22$%&'()*+,-.%3A%3B%3C%3D%3E%40%5B%5D%5E_%60%7B%7C%7D~@host/	wss:	joe	%20!%22$%&'()*+,-.%3A%3B%3C%3D%3E%40%5B%5D%5E_%60%7B%7C%7D~	host	host		/			wss://host
+foo://!"$%&'()*+,-.;=_`{}~/	\N	OK	foo://!"$%&'()*+,-.;=_`{}~/	foo:			!"$%&'()*+,-.;=_`{}~	!"$%&'()*+,-.;=_`{}~		/			null
+wss://!"$&'()*+,-.;=_`{}~/	\N	OK	wss://!"$&'()*+,-.;=_`{}~/	wss:			!"$&'()*+,-.;=_`{}~	!"$&'()*+,-.;=_`{}~		/			wss://!"$&'()*+,-.;=_`{}~
+foo://host/ !"$%&'()*+,-./:;<=>@[\\]^_`{|}~	\N	OK	foo://host/%20!%22$%&'()*+,-./:;%3C=%3E@[\\]%5E_%60%7B|%7D~	foo:			host	host		/%20!%22$%&'()*+,-./:;%3C=%3E@[\\]%5E_%60%7B|%7D~			null
+wss://host/ !"$%&'()*+,-./:;<=>@[\\]^_`{|}~	\N	OK	wss://host/%20!%22$%&'()*+,-./:;%3C=%3E@[/]%5E_%60%7B|%7D~	wss:			host	host		/%20!%22$%&'()*+,-./:;%3C=%3E@[/]%5E_%60%7B|%7D~			wss://host
+foo://host/dir/? !"$%&'()*+,-./:;<=>?@[\\]^_`{|}~	\N	OK	foo://host/dir/?%20!%22$%&'()*+,-./:;%3C=%3E?@[\\]^_`{|}~	foo:			host	host		/dir/	?%20!%22$%&'()*+,-./:;%3C=%3E?@[\\]^_`{|}~		null
+wss://host/dir/? !"$%&'()*+,-./:;<=>?@[\\]^_`{|}~	\N	OK	wss://host/dir/?%20!%22$%&%27()*+,-./:;%3C=%3E?@[\\]^_`{|}~	wss:			host	host		/dir/	?%20!%22$%&%27()*+,-./:;%3C=%3E?@[\\]^_`{|}~		wss://host
+foo://host/dir/# !"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~	\N	OK	foo://host/dir/#%20!%22#$%&'()*+,-./:;%3C=%3E?@[\\]^_%60{|}~	foo:			host	host		/dir/		\u{23}%20!%22#$%&'()*+,-./:;%3C=%3E?@[\\]^_%60{|}~	null
+wss://host/dir/# !"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~	\N	OK	wss://host/dir/#%20!%22#$%&'()*+,-./:;%3C=%3E?@[\\]^_%60{|}~	wss:			host	host		/dir/		\u{23}%20!%22#$%&'()*+,-./:;%3C=%3E?@[\\]^_%60{|}~	wss://host
+abc:rootless	abc://host/path	OK	abc:rootless	abc:						rootless			\N
+abc:rootless	abc:/path	OK	abc:rootless	abc:						rootless			\N
+abc:rootless	abc:path	OK	abc:rootless	abc:						rootless			\N
+abc:/rooted	abc://host/path	OK	abc:/rooted	abc:						/rooted			\N
+\u{23}	\N	FAIL
+?	\N	FAIL
+http://1.2.3.4.5	http://other.com/	FAIL
+http://1.2.3.4.5.	http://other.com/	FAIL
+http://0..0x300/	\N	FAIL
+http://0..0x300./	\N	FAIL
+http://256.256.256.256.256	http://other.com/	FAIL
+http://256.256.256.256.256.	http://other.com/	FAIL
+http://1.2.3.08	\N	FAIL
+http://1.2.3.08.	\N	FAIL
+http://1.2.3.09	\N	FAIL
+http://09.2.3.4	\N	FAIL
+http://09.2.3.4.	\N	FAIL
+http://01.2.3.4.5	\N	FAIL
+http://01.2.3.4.5.	\N	FAIL
+http://0x100.2.3.4	\N	FAIL
+http://0x100.2.3.4.	\N	FAIL
+http://0x1.2.3.4.5	\N	FAIL
+http://0x1.2.3.4.5.	\N	FAIL
+http://foo.1.2.3.4	\N	FAIL
+http://foo.1.2.3.4.	\N	FAIL
+http://foo.2.3.4	\N	FAIL
+http://foo.2.3.4.	\N	FAIL
+http://foo.09	\N	FAIL
+http://foo.09.	\N	FAIL
+http://foo.0x4	\N	FAIL
+http://foo.0x4.	\N	FAIL
+http://foo.09..	\N	OK	http://foo.09../	http:			foo.09..	foo.09..		/			\N
+http://0999999999999999999/	\N	FAIL
+http://foo.0x	\N	FAIL
+http://foo.0XFfFfFfFfFfFfFfFfFfAcE123	\N	FAIL
+http://💩.123/	\N	FAIL
+https://\u{0}y	\N	FAIL
+https://x/\u{0}y	\N	OK	https://x/%00y	https:			x	x		/%00y			\N
+https://x/?\u{0}y	\N	OK	https://x/?%00y	https:			x	x		/	?%00y		\N
+https://x/?#\u{0}y	\N	OK	https://x/?#%00y	https:			x	x		/		\u{23}%00y	\N
+https://￿y	\N	FAIL
+https://x/￿y	\N	OK	https://x/%EF%BF%BFy	https:			x	x		/%EF%BF%BFy			\N
+https://x/?￿y	\N	OK	https://x/?%EF%BF%BFy	https:			x	x		/	?%EF%BF%BFy		\N
+https://x/?#￿y	\N	OK	https://x/?#%EF%BF%BFy	https:			x	x		/		\u{23}%EF%BF%BFy	\N
+non-special:\u{0}y	\N	OK	non-special:%00y	non-special:						%00y			\N
+non-special:x/\u{0}y	\N	OK	non-special:x/%00y	non-special:						x/%00y			\N
+non-special:x/?\u{0}y	\N	OK	non-special:x/?%00y	non-special:						x/	?%00y		\N
+non-special:x/?#\u{0}y	\N	OK	non-special:x/?#%00y	non-special:						x/		\u{23}%00y	\N
+non-special:￿y	\N	OK	non-special:%EF%BF%BFy	non-special:						%EF%BF%BFy			\N
+non-special:x/￿y	\N	OK	non-special:x/%EF%BF%BFy	non-special:						x/%EF%BF%BFy			\N
+non-special:x/?￿y	\N	OK	non-special:x/?%EF%BF%BFy	non-special:						x/	?%EF%BF%BFy		\N
+non-special:x/?#￿y	\N	OK	non-special:x/?#%EF%BF%BFy	non-special:						x/		\u{23}%EF%BF%BFy	\N
+	\N	FAIL
+https://example.com/"quoted"	\N	OK	https://example.com/%22quoted%22	https:			example.com	example.com		/%22quoted%22			https://example.com
+https://a%C2%ADb/	\N	OK	https://ab/	https:			ab	ab		/			https://ab
+https://­/	\N	FAIL
+https://%C2%AD/	\N	FAIL
+https://xn--/	\N	OK	https://xn--/	https:			xn--	xn--		/			https://xn--
+constructor:example	\N	OK	constructor:example	constructor:						example			null
+constructor:/example	\N	OK	constructor:/example	constructor:						/example			null
+constructor://HOST:80	\N	OK	constructor://HOST:80	constructor:			HOST:80	HOST	80				null
+data://example.com:8080/pathname?search#hash	\N	OK	data://example.com:8080/pathname?search#hash	data:			example.com:8080	example.com	8080	/pathname	?search	\u{23}hash	null
+data:///test	\N	OK	data:///test	data:						/test			null
+data://test/a/../b	\N	OK	data://test/b	data:			test	test		/b			null
+data://:443	\N	FAIL
+data://test:test	\N	FAIL
+data://[:1]	\N	FAIL
+javascript://example.com:8080/pathname?search#hash	\N	OK	javascript://example.com:8080/pathname?search#hash	javascript:			example.com:8080	example.com	8080	/pathname	?search	\u{23}hash	null
+javascript:///test	\N	OK	javascript:///test	javascript:						/test			null
+javascript://test/a/../b	\N	OK	javascript://test/b	javascript:			test	test		/b			null
+javascript://:443	\N	FAIL
+javascript://test:test	\N	FAIL
+javascript://[:1]	\N	FAIL
+mailto://example.com:8080/pathname?search#hash	\N	OK	mailto://example.com:8080/pathname?search#hash	mailto:			example.com:8080	example.com	8080	/pathname	?search	\u{23}hash	null
+mailto:///test	\N	OK	mailto:///test	mailto:						/test			null
+mailto://test/a/../b	\N	OK	mailto://test/b	mailto:			test	test		/b			null
+mailto://:443	\N	FAIL
+mailto://test:test	\N	FAIL
+mailto://[:1]	\N	FAIL
+intent://example.com:8080/pathname?search#hash	\N	OK	intent://example.com:8080/pathname?search#hash	intent:			example.com:8080	example.com	8080	/pathname	?search	\u{23}hash	null
+intent:///test	\N	OK	intent:///test	intent:						/test			null
+intent://test/a/../b	\N	OK	intent://test/b	intent:			test	test		/b			null
+intent://:443	\N	FAIL
+intent://test:test	\N	FAIL
+intent://[:1]	\N	FAIL
+urn://example.com:8080/pathname?search#hash	\N	OK	urn://example.com:8080/pathname?search#hash	urn:			example.com:8080	example.com	8080	/pathname	?search	\u{23}hash	null
+urn:///test	\N	OK	urn:///test	urn:						/test			null
+urn://test/a/../b	\N	OK	urn://test/b	urn:			test	test		/b			null
+urn://:443	\N	FAIL
+urn://test:test	\N	FAIL
+urn://[:1]	\N	FAIL
+turn://example.com:8080/pathname?search#hash	\N	OK	turn://example.com:8080/pathname?search#hash	turn:			example.com:8080	example.com	8080	/pathname	?search	\u{23}hash	null
+turn:///test	\N	OK	turn:///test	turn:						/test			null
+turn://test/a/../b	\N	OK	turn://test/b	turn:			test	test		/b			null
+turn://:443	\N	FAIL
+turn://test:test	\N	FAIL
+turn://[:1]	\N	FAIL
+stun://example.com:8080/pathname?search#hash	\N	OK	stun://example.com:8080/pathname?search#hash	stun:			example.com:8080	example.com	8080	/pathname	?search	\u{23}hash	null
+stun:///test	\N	OK	stun:///test	stun:						/test			null
+stun://test/a/../b	\N	OK	stun://test/b	stun:			test	test		/b			null
+stun://:443	\N	FAIL
+stun://test:test	\N	FAIL
+stun://[:1]	\N	FAIL
+w://x:0	\N	OK	w://x:0	w:			x:0	x	0				null
+west://x:0	\N	OK	west://x:0	west:			x:0	x	0				null
+android://x:0/a	\N	OK	android://x:0/a	android:			x:0	x	0	/a			null
+drivefs://x:0/a	\N	OK	drivefs://x:0/a	drivefs:			x:0	x	0	/a			null
+chromeos-steam://x:0/a	\N	OK	chromeos-steam://x:0/a	chromeos-steam:			x:0	x	0	/a			null
+steam://x:0/a	\N	OK	steam://x:0/a	steam:			x:0	x	0	/a			null
+materialized-view://x:0/a	\N	OK	materialized-view://x:0/a	materialized-view:			x:0	x	0	/a			null
+android-app://x:0	\N	OK	android-app://x:0	android-app:			x:0	x	0				null
+chrome-distiller://x:0	\N	OK	chrome-distiller://x:0	chrome-distiller:			x:0	x	0				null
+chrome-extension://x:0	\N	OK	chrome-extension://x:0	chrome-extension:			x:0	x	0				null
+chrome-native://x:0	\N	OK	chrome-native://x:0	chrome-native:			x:0	x	0				null
+chrome-resource://x:0	\N	OK	chrome-resource://x:0	chrome-resource:			x:0	x	0				null
+chrome-search://x:0	\N	OK	chrome-search://x:0	chrome-search:			x:0	x	0				null
+fuchsia-dir://x:0	\N	OK	fuchsia-dir://x:0	fuchsia-dir:			x:0	x	0				null
+isolated-app://x:0	\N	OK	isolated-app://x:0	isolated-app:			x:0	x	0				null
+///test	http://example.org/	OK	http://test/	http:			test	test		/			\N
+///\\//\\//test	http://example.org/	OK	http://test/	http:			test	test		/			\N
+///example.org/path	http://example.org/	OK	http://example.org/path	http:			example.org	example.org		/path			\N
+///example.org/../path	http://example.org/	OK	http://example.org/path	http:			example.org	example.org		/path			\N
+///example.org/../../	http://example.org/	OK	http://example.org/	http:			example.org	example.org		/			\N
+///example.org/../path/../../	http://example.org/	OK	http://example.org/	http:			example.org	example.org		/			\N
+///example.org/../path/../../path	http://example.org/	OK	http://example.org/path	http:			example.org	example.org		/path			\N
+/\\/\\//example.org/../path	http://example.org/	OK	http://example.org/path	http:			example.org	example.org		/path			\N
+///abcdef/../	file:///	OK	file:///	file:						/			\N
+/\\//\\/a/../	file:///	OK	file://////	file:						////			\N
+//a/../	file:///	OK	file://a/	file:			a	a		/			\N
+non-special:\\\\opaque	\N	OK	non-special:\\\\opaque	non-special:						\\\\opaque			null
+non-special:\\\\opaque/path	\N	OK	non-special:\\\\opaque/path	non-special:						\\\\opaque/path			null
+non-special:\\\\opaque\\path	\N	OK	non-special:\\\\opaque\\path	non-special:						\\\\opaque\\path			null
+non-special:\\/opaque	\N	OK	non-special:\\/opaque	non-special:						\\/opaque			null
+non-special:/\\path	\N	OK	non-special:/\\path	non-special:						/\\path			null
+non-special://host\\a	\N	FAIL
+non-special://host/a\\b	\N	OK	non-special://host/a\\b	non-special:			host	host		/a\\b			null
+\\a	foo://foo/a	OK	foo://foo/\\a	foo:			foo	foo		/\\a			\N
+\\/a	foo://foo/a	OK	foo://foo/\\/a	foo:			foo	foo		/\\/a			\N
+\\\\a	foo://foo/a	OK	foo://foo/\\\\a	foo:			foo	foo		/\\\\a			\N
+data:text/plain,test#<foo> <bar>	\N	OK	data:text/plain,test#%3Cfoo%3E%20%3Cbar%3E	data:						text/plain,test		\u{23}%3Cfoo%3E%20%3Cbar%3E	\N
+about:blank#<foo> <bar>	\N	OK	about:blank#%3Cfoo%3E%20%3Cbar%3E	about:						blank		\u{23}%3Cfoo%3E%20%3Cbar%3E	\N
+data:text/plain,test#\u{0}\u{1}\t\n\r\u{1f} !"#$%&'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~\u{7f}\u{80}\u{81}Éé	\N	OK	data:text/plain,test#%00%01%1F%20!%22#$%&'()*+,-./09:;%3C=%3E?@AZ[\\]^_%60az{|}~%7F%C2%80%C2%81%C3%89%C3%A9	data:						text/plain,test		\u{23}%00%01%1F%20!%22#$%&'()*+,-./09:;%3C=%3E?@AZ[\\]^_%60az{|}~%7F%C2%80%C2%81%C3%89%C3%A9	\N
+about:blank#\u{0}\u{1}\t\n\r\u{1f} !"#$%&'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~\u{7f}\u{80}\u{81}Éé	\N	OK	about:blank#%00%01%1F%20!%22#$%&'()*+,-./09:;%3C=%3E?@AZ[\\]^_%60az{|}~%7F%C2%80%C2%81%C3%89%C3%A9	about:						blank		\u{23}%00%01%1F%20!%22#$%&'()*+,-./09:;%3C=%3E?@AZ[\\]^_%60az{|}~%7F%C2%80%C2%81%C3%89%C3%A9	\N
+p	git://host?q#r	OK	git://host/p	git:			host	host		/p			null
+?q2	git://host?q#r	OK	git://host?q2	git:			host	host			?q2		null
+\u{23}h	git://host?q#r	OK	git://host?q#h	git:			host	host			?q	\u{23}h	null
+?q2	git:/.//a?q#r	OK	git:/.//a?q2	git:						//a	?q2		null
+\u{23}h	git:/.//a?q#r	OK	git:/.//a?q#h	git:						//a	?q	\u{23}h	null
+http://example.com/�𐟾�﷐﷏﷯ﷰ￾￿?�𐟾�﷐﷏﷯ﷰ￾￿	\N	OK	http://example.com/%EF%BF%BD%F0%90%9F%BE%EF%BF%BD%EF%B7%90%EF%B7%8F%EF%B7%AF%EF%B7%B0%EF%BF%BE%EF%BF%BF?%EF%BF%BD%F0%90%9F%BE%EF%BF%BD%EF%B7%90%EF%B7%8F%EF%B7%AF%EF%B7%B0%EF%BF%BE%EF%BF%BF	http:			example.com	example.com		/%EF%BF%BD%F0%90%9F%BE%EF%BF%BD%EF%B7%90%EF%B7%8F%EF%B7%AF%EF%B7%B0%EF%BF%BE%EF%BF%BF	?%EF%BF%BD%F0%90%9F%BE%EF%BF%BD%EF%B7%90%EF%B7%8F%EF%B7%AF%EF%B7%B0%EF%BF%BE%EF%BF%BF		http://example.com
+b/c	http://example.com/�/b	OK	http://example.com/%EF%BF%BD/b/c	http:			example.com	example.com		/%EF%BF%BD/b/c			http://example.com
+http://www.google.com/asdf#�	\N	OK	http://www.google.com/asdf#%EF%BF%BD	http:			www.google.com	www.google.com		/asdf		\u{23}%EF%BF%BD	http://www.google.com
