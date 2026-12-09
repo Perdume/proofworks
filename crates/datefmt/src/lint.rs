@@ -87,6 +87,7 @@ pub fn lint_in(dialect: Dialect, pattern: &str, locale: Locale) -> Vec<Finding> 
     let mut out = match dialect.family() {
         Family::Ldml => ldml(dialect, pattern, &toks, locale),
         Family::Strftime => strftime(dialect, &toks),
+        _ => Vec::new(),
     };
     out.sort_by_key(|f| (f.start, core::cmp::Reverse(f.severity)));
     out

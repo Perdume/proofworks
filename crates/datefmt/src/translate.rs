@@ -129,6 +129,7 @@ fn candidates(d: Dialect, locale: Locale) -> Vec<(String, TokenKind)> {
                 texts.push(String::from(s));
             }
         }
+        _ => {}
     }
     let mut out = Vec::new();
     for t in texts {
@@ -158,6 +159,7 @@ fn quoted_whole(d: Dialect, text: &str) -> String {
     match d.family() {
         Family::Strftime => text.replace('%', "%%"),
         Family::Ldml => format!("'{}'", text.replace('\'', "''")),
+        _ => String::from(text),
     }
 }
 
@@ -198,6 +200,7 @@ fn literal(d: Dialect, s: &str) -> Option<String> {
             flush(&mut out, &mut run);
             Some(out)
         }
+        _ => None,
     }
 }
 

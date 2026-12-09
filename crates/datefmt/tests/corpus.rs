@@ -1,6 +1,11 @@
 //! Replays the recorded oracle runs (tests/data/<dialect>.tsv): every
 //! pattern at every context must render byte-identically, and every pattern
 //! a library rejects must be rejected.
+//!
+//! The D1b dialects (moment, Day.js, Go, PHP date, PostgreSQL, MySQL, .NET)
+//! use contexts-ext.tsv: the D1 contexts plus instants in local mean time
+//! and other historical offsets, whose zones are the TZif files under
+//! tests/data/tzif (copied from the tz database the oracles ran with).
 
 use datefmt::{Dialect, Instant, Locale, RenderError, Zone, render, tokens_in};
 
@@ -42,12 +47,13 @@ fn contexts(file: &str) -> Vec<Ctx> {
         .iter()
         .map(|l| {
             let f: Vec<&str> = l.split('\t').collect();
-            Ctx {
-                id: f[0].into(),
-                at: Instant::new(f[1].parse().unwrap(), f[2].parse().unwrap()),
-                zone: Zone::builtin(f[3]).unwrap(),
-                locale: Locale::parse(f[4]).unwrap(),
-            }
+            let zone = if f.get(5) == Some(&"tzif") {
+                let data = std::fs::read(format!("{DATA}/tzif/{}", f[3])).unwrap();
+                Zone::tzif(f[3], &data).unwrap()
+            } else {
+                Zone::builtin(f[3]).unwrap()
+            };
+            Ctx { id: f[0].into(), at: Instant::new(f[1].parse().unwrap(), f[2].parse().unwrap()), zone, locale: Locale::parse(f[4]).unwrap() }
         })
         .collect()
 }
@@ -101,6 +107,8 @@ fn run(d: Dialect, ctx_file: &str, file: &str, patterns: &str, verbose: bool) ->
 #[test]
 fn corpus() {
     let verbose = std::env::var("DATEFMT_VERBOSE").is_ok();
+    // DATEFMT_ONLY=go,mysql replays only these dialects (while developing).
+    let only = std::env::var("DATEFMT_ONLY").ok();
     let sets = [
         (Dialect::Java, "java.tsv", "patterns-ldml.txt"),
         (Dialect::JavaSdf, "java-sdf.tsv", "patterns-ldml.txt"),
@@ -110,10 +118,21 @@ fn corpus() {
         (Dialect::Python, "python.tsv", "patterns-strftime.txt"),
         (Dialect::Ruby, "ruby.tsv", "patterns-strftime.txt"),
         (Dialect::Php, "php.tsv", "patterns-strftime.txt"),
+        (Dialect::Moment, "moment.tsv", "patterns-moment.txt"),
+        (Dialect::Dayjs, "dayjs.tsv", "patterns-moment.txt"),
+        (Dialect::Go, "go.tsv", "patterns-go.txt"),
+        (Dialect::PhpDate, "php-date.tsv", "patterns-php-date.txt"),
+        (Dialect::Postgres, "postgres.tsv", "patterns-postgres.txt"),
+        (Dialect::Mysql, "mysql.tsv", "patterns-mysql.txt"),
+        (Dialect::Dotnet, "dotnet.tsv", "patterns-dotnet.txt"),
     ];
     let (mut total, mut mismatches) = (0, 0);
     for (d, file, pats) in sets {
-        let (c, b) = run(d, "contexts.tsv", file, pats, verbose);
+        if only.as_ref().is_some_and(|o| !o.split(',').any(|x| x == d.name())) {
+            continue;
+        }
+        let ctx = if d.family() == datefmt::Family::Ldml || d.family() == datefmt::Family::Strftime { "contexts.tsv" } else { "contexts-ext.tsv" };
+        let (c, b) = run(d, ctx, file, pats, verbose);
         let sweep_pats = pats.replace("patterns-", "patterns-sweep-");
         let (c2, b2) = run(d, "sweep-contexts.tsv", &format!("sweep-{file}"), &sweep_pats, verbose);
         println!("corpus {d}: {c} cases + sweep {c2}, {} mismatches", b + b2);
