@@ -437,8 +437,14 @@ fn mutate_text(rng: &mut Rng, src: &[u8]) -> Vec<u8> {
         }
         let i = rng.below(v.len());
         // the start of the line holding i, and of the next one
-        let ls = v[..i].iter().rposition(|b| *b == b'\n').map_or(0, |p| p + 1);
-        let le = v[i..].iter().position(|b| *b == b'\n').map_or(v.len(), |p| i + p + 1);
+        let ls = v[..i]
+            .iter()
+            .rposition(|b| *b == b'\n')
+            .map_or(0, |p| p + 1);
+        let le = v[i..]
+            .iter()
+            .position(|b| *b == b'\n')
+            .map_or(v.len(), |p| i + p + 1);
         match rng.below(7) {
             0 => v[i] = rng.next() as u8,
             1 => {
@@ -497,7 +503,10 @@ fn mutated_yarn_and_pnpm_lockfiles_never_panic() {
                     let _ = lockdiff::render::text(&r, 5);
                     let j =
                         lockdiff::render::json(&r, 0, ["a", "b"], Some(lockdiff::Severity::High));
-                    assert!(!j.contains('\n'), "{path} round {round}: JSON output spans lines");
+                    assert!(
+                        !j.contains('\n'),
+                        "{path} round {round}: JSON output spans lines"
+                    );
                     let back = lockdiff::diff(&lock, &base[k]);
                     let _ = lockdiff::render::text(&back, 0);
                     let _ = lockdiff::range_mismatches(&lock);
@@ -531,8 +540,14 @@ fn deep_yaml_is_an_error_not_a_crash() {
         s
     };
     for (name, text) in [
-        ("pnpm-lock.yaml", deep("lockfileVersion: '9.0'\npackages: ", "[")),
-        ("pnpm-lock.yaml", deep("lockfileVersion: '9.0'\npackages: ", "{a: ")),
+        (
+            "pnpm-lock.yaml",
+            deep("lockfileVersion: '9.0'\npackages: ", "["),
+        ),
+        (
+            "pnpm-lock.yaml",
+            deep("lockfileVersion: '9.0'\npackages: ", "{a: "),
+        ),
         ("yarn.lock", deep("__metadata:\n  version: 8\nx: ", "[")),
         ("yarn.lock", deep("# yarn lockfile v1\nx ", "[")),
     ] {
@@ -591,17 +606,31 @@ fn synthetic_text(kind: &str, n: usize, bump: usize) -> String {
                 for d in 1..=3 {
                     writeln!(s, "    pkg-{}: \"npm:^1.0.0\"", dep(i, d)).unwrap();
                 }
-                writeln!(s, "  checksum: 10c0/{i:0>128}\n  languageName: node\n  linkType: hard").unwrap();
+                writeln!(
+                    s,
+                    "  checksum: 10c0/{i:0>128}\n  languageName: node\n  linkType: hard"
+                )
+                .unwrap();
             }
         }
         _ => {
             s.push_str("lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n");
             for i in 0..50.min(n) {
-                writeln!(s, "      pkg-{i}:\n        specifier: ^1.0.0\n        version: {}", v(i)).unwrap();
+                writeln!(
+                    s,
+                    "      pkg-{i}:\n        specifier: ^1.0.0\n        version: {}",
+                    v(i)
+                )
+                .unwrap();
             }
             s.push_str("\npackages:\n");
             for i in 0..n {
-                writeln!(s, "\n  pkg-{i}@{}:\n    resolution: {{integrity: sha512-{i:0>20}}}", v(i)).unwrap();
+                writeln!(
+                    s,
+                    "\n  pkg-{i}@{}:\n    resolution: {{integrity: sha512-{i:0>20}}}",
+                    v(i)
+                )
+                .unwrap();
             }
             s.push_str("\nsnapshots:\n");
             for i in 0..n {
@@ -616,7 +645,11 @@ fn synthetic_text(kind: &str, n: usize, bump: usize) -> String {
 }
 
 fn time_text_diff(kind: &str, n: usize) -> (f64, usize) {
-    let name = if kind == "pnpm" { "pnpm-lock.yaml" } else { "yarn.lock" };
+    let name = if kind == "pnpm" {
+        "pnpm-lock.yaml"
+    } else {
+        "yarn.lock"
+    };
     let (a, b) = (synthetic_text(kind, n, 0), synthetic_text(kind, n, n / 10));
     let t = Instant::now();
     let la = lockdiff::parse_named(name, a.as_bytes()).unwrap_or_else(|e| panic!("{kind}: {e}"));
@@ -640,6 +673,9 @@ fn yarn_and_pnpm_scale_linearly() {
             small * 1e3,
             large * 1e3
         );
-        assert!(ratio < 9.0, "{kind}: 16k/4k time ratio {ratio:.1}: superlinear");
+        assert!(
+            ratio < 9.0,
+            "{kind}: 16k/4k time ratio {ratio:.1}: superlinear"
+        );
     }
 }

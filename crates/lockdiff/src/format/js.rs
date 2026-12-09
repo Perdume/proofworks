@@ -47,7 +47,10 @@ impl<'a> Props<'a> {
 
 /// A canonical array index (`0`, `1`, ... without leading zeros).
 pub(crate) fn array_index(key: &str) -> Option<usize> {
-    if key.is_empty() || (key.len() > 1 && key.starts_with('0')) || !key.bytes().all(|c| c.is_ascii_digit()) {
+    if key.is_empty()
+        || (key.len() > 1 && key.starts_with('0'))
+        || !key.bytes().all(|c| c.is_ascii_digit())
+    {
         return None;
     }
     let n: u64 = key.parse().ok()?;
@@ -138,7 +141,10 @@ pub(crate) fn entries(v: &Yaml) -> Vec<(String, Yaml)> {
                 }
             }
             ints.sort_by_key(|e| e.0);
-            ints.into_iter().map(|(_, k, v)| (k, v)).chain(rest).collect()
+            ints.into_iter()
+                .map(|(_, k, v)| (k, v))
+                .chain(rest)
+                .collect()
         }
         Yaml::Seq(items) => items
             .iter()
@@ -149,7 +155,9 @@ pub(crate) fn entries(v: &Yaml) -> Vec<(String, Yaml)> {
             .encode_utf16()
             .enumerate()
             .map(|(i, u)| {
-                let c = char::from_u32(u as u32).map(String::from).unwrap_or_else(|| String::from("\u{fffd}"));
+                let c = char::from_u32(u as u32)
+                    .map(String::from)
+                    .unwrap_or_else(|| String::from("\u{fffd}"));
                 (i.to_string(), Yaml::Str(c))
             })
             .collect(),
@@ -172,7 +180,8 @@ pub(crate) fn number(s: &str) -> f64 {
         if p.is_empty() || !p.chars().all(|c| c.is_digit(r)) {
             return f64::NAN;
         }
-        p.chars().fold(0f64, |a, c| a * r as f64 + c.to_digit(r).unwrap() as f64)
+        p.chars()
+            .fold(0f64, |a, c| a * r as f64 + c.to_digit(r).unwrap() as f64)
     };
     if body.len() != t.len() || !body.starts_with('0') || body.len() < 2 {
         // signs are not allowed with 0x/0o/0b
@@ -224,7 +233,10 @@ pub(crate) fn number(s: &str) -> f64 {
         if txt.starts_with('.') {
             txt.insert(0, '0');
         }
-        txt.replace(".e", ".0e").replace(".E", ".0E").parse::<f64>().unwrap_or(f64::NAN)
+        txt.replace(".e", ".0e")
+            .replace(".E", ".0E")
+            .parse::<f64>()
+            .unwrap_or(f64::NAN)
     };
     if neg { -v } else { v }
 }

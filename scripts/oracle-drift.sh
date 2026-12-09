@@ -469,9 +469,11 @@ recipe() {
     gomod research/round28/purl
     ;;
   lockdiff)
-    # npm 12's Arborist (loadVirtual) re-reads every committed lockfile,
-    # node-semver re-derives the change lists and version answers, and
-    # attacks.py re-derives the tampered lockfiles from the npm fixtures.
+    # npm 12's Arborist (loadVirtual), yarn 1's and Yarn 4's lockfile readers
+    # and pnpm 8/10's readWantedLockfile re-read every committed lockfile,
+    # node-semver re-derives the change lists and version answers, the three
+    # YAML readers re-load the YAML corpus, and attacks.py re-derives the
+    # tampered lockfiles from the fixtures.
     need_python
     need_npm
     need_net registry.npmjs.org
@@ -480,7 +482,8 @@ recipe() {
     for f in "$ROOT"/crates/lockdiff/tests/data/oracle/*/*.tsv "$ROOT"/crates/lockdiff/tests/data/signals/*; do
       expect "${f#"$ROOT"/}"
     done
-    expect crates/lockdiff/tests/data/changes.tsv crates/lockdiff/tests/data/semver.tsv
+    expect crates/lockdiff/tests/data/changes.tsv crates/lockdiff/tests/data/semver.tsv \
+      crates/lockdiff/tests/data/yaml/corpus.jsonl
     npm_ci research/lockdiff
     run research/lockdiff python3 -I gen.py
     ;;

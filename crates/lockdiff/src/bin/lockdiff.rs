@@ -109,17 +109,16 @@ fn parse_opts(args: &[String]) -> Result<Opts, Fail> {
             }
             "--format" => {
                 let v = value("--format")?;
-                o.format =
-                    Some(Format::from_name(&v).ok_or_else(|| {
-                        Fail(format!(
-                            "--format: unknown format {v:?} (known: {})",
-                            lockdiff::format::FORMATS
-                                .iter()
-                                .map(|f| f.name)
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        ))
-                    })?);
+                o.format = Some(Format::from_name(&v).ok_or_else(|| {
+                    Fail(format!(
+                        "--format: unknown format {v:?} (known: {})",
+                        lockdiff::format::FORMATS
+                            .iter()
+                            .map(|f| f.name)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))
+                })?);
             }
             "--name" => o.name = Some(value("--name")?),
             "--git" => o.git = Some(value("--git")?),

@@ -204,10 +204,7 @@ fn same_project_across_lockfile_versions() {
             ("v3", "v1"),
             ("v3", "v2"),
         ] {
-            let r = lockdiff::diff(
-                &fixture(&format!("{p}-{b}")),
-                &fixture(&format!("{p}-{a}")),
-            );
+            let r = lockdiff::diff(&fixture(&format!("{p}-{b}")), &fixture(&format!("{p}-{a}")));
             assert!(r.signals.is_empty(), "{p} {b}->{a}: {:?}", r.signals);
             let same_tree = p == "basic" || (p != "sources" && b != "v1" && a != "v1");
             if same_tree {
@@ -257,7 +254,9 @@ fn same_project_across_package_managers() {
                 let unexpected: Vec<_> = r
                     .signals
                     .iter()
-                    .filter(|s| !(p == "sources" && s.kind == lockdiff::SignalKind::NonRegistrySource))
+                    .filter(|s| {
+                        !(p == "sources" && s.kind == lockdiff::SignalKind::NonRegistrySource)
+                    })
                     .collect();
                 assert!(unexpected.is_empty(), "{fb} -> {fa}: {unexpected:#?}");
                 pairs += 1;
@@ -265,5 +264,7 @@ fn same_project_across_package_managers() {
         }
     }
     assert!(pairs >= 250, "{pairs}");
-    println!("across package managers: {pairs} pairs of one project raise no signal");
+    println!(
+        "across package managers: {pairs} pairs of one project raise no signal (sources: only non-registry-source)"
+    );
 }

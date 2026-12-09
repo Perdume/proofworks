@@ -27,11 +27,11 @@
 //
 // then one "!edge  from  name  type  spec  invalid" line per workspace
 // dependency whose locked version is outside its semver range (npm's
-// node-semver, strict like Yarn's own and lockdiff's semverreq), `from` empty for the root workspace and the workspace's locator
-// otherwise, `type` prod or optional (dependenciesMeta); dependencies on
-// workspaces are not checked (their lockfile version is the placeholder
-// 0.0.0-use.local). A file Yarn refuses
-// yields "!error\t<message>"; a file without a truthy `__metadata` (not a
+// node-semver, strict like Yarn's own and lockdiff's semverreq), `from` empty
+// for the root workspace and the workspace's locator otherwise, `type` prod
+// or optional (dependenciesMeta); dependencies on workspaces are not checked
+// (their lockfile version is the placeholder 0.0.0-use.local). A file Yarn
+// refuses yields "!error\t<message>"; a file without a truthy `__metadata` (not a
 // Yarn 2+ lockfile, which Yarn would only migrate) yields "!note\tnot-berry",
 // and one that is not YAML at all "!note\tnot-yaml" (Yarn 2+ fails on it;
 // Yarn 1 may read it).

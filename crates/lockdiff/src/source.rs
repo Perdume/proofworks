@@ -275,12 +275,15 @@ pub fn normalized_semver(v: &str) -> Option<String> {
 pub fn integrity_digests(s: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for tok in s.split_ascii_whitespace() {
-        let sri = tok
-            .split_once('-')
-            .is_some_and(|(alg, _)| (alg.starts_with("sha") || alg == "md5") && alg.bytes().all(|b| b.is_ascii_alphanumeric()));
+        let sri = tok.split_once('-').is_some_and(|(alg, _)| {
+            (alg.starts_with("sha") || alg == "md5")
+                && alg.bytes().all(|b| b.is_ascii_alphanumeric())
+        });
         if !sri {
             match tok.rsplit_once('/') {
-                Some((key, hex)) if !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                Some((key, hex))
+                    if !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit()) =>
+                {
                     out.push((alloc::format!("yarn:{key}"), hex.to_ascii_lowercase()));
                     continue;
                 }
@@ -377,16 +380,34 @@ mod tests {
             classify(Some("https://github.com/u/r.git#commit=abc")),
             Source::Git
         );
-        assert_eq!(classify(Some("portal:../x::locator=a%40workspace%3A.")), Source::Link);
-        assert_eq!(classify(Some("file:local")), Source::Link);
-        assert_eq!(classify(Some("file:./local#./local::hash=84c23b&locator=f%40workspace%3A.")), Source::Link);
         assert_eq!(
-            classify(Some("file:./vendor/x-1.0.0.tgz#./vendor/x-1.0.0.tgz::hash=48dab2&locator=f%40workspace%3A.")),
+            classify(Some("portal:../x::locator=a%40workspace%3A.")),
+            Source::Link
+        );
+        assert_eq!(classify(Some("file:local")), Source::Link);
+        assert_eq!(
+            classify(Some(
+                "file:./local#./local::hash=84c23b&locator=f%40workspace%3A."
+            )),
+            Source::Link
+        );
+        assert_eq!(
+            classify(Some(
+                "file:./vendor/x-1.0.0.tgz#./vendor/x-1.0.0.tgz::hash=48dab2&locator=f%40workspace%3A."
+            )),
             Source::Local
         );
-        assert_eq!(classify(Some("file:./vendor/x-1.0.0.tgz#0ec073680b6ef7043435f53f7136ad5ad50e9205")), Source::Local);
+        assert_eq!(
+            classify(Some(
+                "file:./vendor/x-1.0.0.tgz#0ec073680b6ef7043435f53f7136ad5ad50e9205"
+            )),
+            Source::Local
+        );
         assert_eq!(classify(Some("exec:./gen.js")), Source::Local);
-        assert_eq!(classify(Some("patch:ms@npm%3A2.1.3#./p.patch")), Source::Unknown);
+        assert_eq!(
+            classify(Some("patch:ms@npm%3A2.1.3#./p.patch")),
+            Source::Unknown
+        );
     }
 
     #[test]
@@ -401,8 +422,16 @@ mod tests {
         ] {
             assert_eq!(source_key(&r), want, "{r}");
         }
-        assert_ne!(source_key(&format!("git+https://evil.example/isaacs/abbrev-js.git#{c}")), want);
-        assert_eq!(source_key("https://r.example/x/-/x-1.0.0.tgz"), "https://r.example/x/-/x-1.0.0.tgz");
+        assert_ne!(
+            source_key(&format!(
+                "git+https://evil.example/isaacs/abbrev-js.git#{c}"
+            )),
+            want
+        );
+        assert_eq!(
+            source_key("https://r.example/x/-/x-1.0.0.tgz"),
+            "https://r.example/x/-/x-1.0.0.tgz"
+        );
     }
 
     #[test]

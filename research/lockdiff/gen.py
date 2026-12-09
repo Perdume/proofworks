@@ -27,7 +27,11 @@ Writes, under crates/lockdiff/tests/data/:
                                       computed with npm's semver (changes.js)
   semver.tsv                          compare / diff / caret for every pair in
                                       semver-pairs.txt (semver.js)
-The Rust tests (tests/oracle.rs, tests/semver.rs, tests/signals.rs) compare
+  yaml/corpus.jsonl                   1000 seeded YAML documents and how
+                                      pnpm's, yarn 1's and Yarn 4's YAML
+                                      readers load each (yaml-corpus.js)
+The Rust tests (tests/oracle.rs, tests/semver.rs, tests/signals.rs, the yaml
+module's js_yaml_corpus) compare
 lockdiff with these files; `make oracle-drift.lockdiff` reruns this script
 and requires byte-identical output.
 """
@@ -144,6 +148,10 @@ def main():
     with open(os.path.join(HERE, "semver-pairs.txt")) as f:
         pairs = f.read()
     write(os.path.join(DATA, "semver.tsv"), node("semver.js", [SEMVER], pairs))
+
+    # 5. the YAML differential corpus: 1000 seeded documents, each loaded by
+    # pnpm's, yarn 1's and Yarn 4's YAML readers
+    node("yaml-corpus.js", [os.path.join(DATA, "yaml", "corpus.jsonl"), "1000", "1"], "")
 
 
 main()

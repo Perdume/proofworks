@@ -28,13 +28,12 @@
 //! uses: every entry needs a string `resolution` that parses as a locator and
 //! a string `linkType`; checksums get the `cacheKey` prefix; descriptors of
 //! lockfile versions up to 6 are normalized; package identity is Yarn's
-//! (scope and name hashed together with the reference), so two entries Yarn
-//! takes for one package are one package here, the later one winning. One
-//! [`Package`] per package except the root workspace (`workspace:.`), its id
-//! the locator (`ms@npm:2.1.3`), its name the locator's ident (for an
-//! `http(s):` tarball reference, the package a registry-form URL names),
-//! `resolved` the reference, or the `__archiveUrl` an `npm:` reference
-//! carries. Workspaces declare their `dependencies` (optional ones per
+//! own, so two entries Yarn takes for one package are one package here, the
+//! later one winning. One [`Package`] per package except the root workspace
+//! (`workspace:.`), its id the locator (`ms@npm:2.1.3`), its name the
+//! locator's ident (for an `http(s):` tarball reference, the package a
+//! registry-form URL names), `resolved` the reference, or the `__archiveUrl`
+//! an `npm:` reference carries. Workspaces declare their `dependencies` (optional ones per
 //! `dependenciesMeta`).
 
 use alloc::collections::BTreeMap;
@@ -89,8 +88,14 @@ fn is_line_terminator(c: char) -> bool {
 fn is_js_space(c: char) -> bool {
     matches!(
         c,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
-            | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202f}'
+                | '\u{205f}'
+                | '\u{3000}'
+                | '\u{feff}'
     )
 }
 
@@ -133,7 +138,8 @@ fn header_at(s: &str) -> bool {
         if t.len() == r.len() {
             return false; // `\s+` needs one
         }
-        if t.len() < word.len() || !t.as_bytes()[..word.len()].eq_ignore_ascii_case(word.as_bytes()) {
+        if t.len() < word.len() || !t.as_bytes()[..word.len()].eq_ignore_ascii_case(word.as_bytes())
+        {
             return false;
         }
         r = &t[word.len()..];
@@ -216,7 +222,13 @@ impl Arena {
                 ix.insert(key.to_string(), n - 1);
             }
             None if n > 32 => {
-                o.index = Some(o.entries.iter().enumerate().map(|(i, (k, _))| (k.clone(), i)).collect());
+                o.index = Some(
+                    o.entries
+                        .iter()
+                        .enumerate()
+                        .map(|(i, (k, _))| (k.clone(), i))
+                        .collect(),
+                );
             }
             None => {}
         }
@@ -432,7 +444,9 @@ fn json_string(val: &str) -> Result<Option<String>, String> {
                     }
                     match char::from_u32(u) {
                         Some(ch) => out.push(ch),
-                        None => return Err(String::from("a lone surrogate escape in a quoted string")),
+                        None => {
+                            return Err(String::from("a lone surrogate escape in a quoted string"));
+                        }
                     }
                 }
                 _ => return Ok(None),
@@ -476,7 +490,10 @@ impl V1Parser<'_, '_> {
                 Ok(Some(Tok::Comment(c))) => {
                     let c = js_trim(&c);
                     if let Some(d) = c.strip_prefix("yarn lockfile v") {
-                        if !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()) && js::number(d) > 1.0 {
+                        if !d.is_empty()
+                            && d.bytes().all(|b| b.is_ascii_digit())
+                            && js::number(d) > 1.0
+                        {
                             return Err(Stop::Fallback(format!(
                                 "Can't install from a lockfile of version {} as you're on an old yarn version that only supports versions up to 1",
                                 yaml::js_number(js::number(d))
@@ -523,7 +540,9 @@ impl V1Parser<'_, '_> {
                 Tok::Eof => break,
                 Tok::Str(key) => {
                     if key.is_empty() {
-                        return Err(Stop::Fallback(String::from("Invariant Violation: Expected a key")));
+                        return Err(Stop::Fallback(String::from(
+                            "Invariant Violation: Expected a key",
+                        )));
                     }
                     let mut keys = vec![key];
                     self.next()?;
@@ -557,20 +576,31 @@ impl V1Parser<'_, '_> {
                     }
                     let nested = plain.is_none();
                     let set = if let Some(v) = plain {
-                        let set: Vec<bool> = keys.iter().map(|k| self.arena.set(obj, k, v.clone())).collect();
+                        let set: Vec<bool> = keys
+                            .iter()
+                            .map(|k| self.arena.set(obj, k, v.clone()))
+                            .collect();
                         self.next()?;
                         set
                     } else if was_colon {
                         self.path.push(keys.join(", "));
                         let child = self.parse(indent + 1)?;
                         self.path.pop();
-                        keys.iter().map(|k| self.arena.set(obj, k, V::Obj(child))).collect()
+                        keys.iter()
+                            .map(|k| self.arena.set(obj, k, V::Obj(child)))
+                            .collect()
                     } else {
                         return Err(self.unexpected("Invalid value type"));
                     };
-                    let dup: Vec<&str> = keys.iter().zip(&set).filter(|(_, d)| **d).map(|(k, _)| k.as_str()).collect();
+                    let dup: Vec<&str> = keys
+                        .iter()
+                        .zip(&set)
+                        .filter(|(_, d)| **d)
+                        .map(|(k, _)| k.as_str())
+                        .collect();
                     if !dup.is_empty() && self.duplicates.len() < 200 {
-                        self.duplicates.push((self.path.clone(), dup.join(", "), self.top.clone()));
+                        self.duplicates
+                            .push((self.path.clone(), dup.join(", "), self.top.clone()));
                     }
                     if nested && indent > 0 && !matches!(self.token, Tok::Indent(_)) {
                         break;
@@ -743,7 +773,9 @@ fn v1(raw: &str, berry_unsupported: Option<ParseError>) -> Result<Lockfile, Pars
         let integrity = match arena.get(obj, "integrity") {
             Some(V::Str(x)) if !x.is_empty() => x.clone(),
             Some(V::Obj(_)) | Some(V::Arr) => {
-                return Err(err(format!("yarn.lock entry {id:?}: integrity is not a string")));
+                return Err(err(format!(
+                    "yarn.lock entry {id:?}: integrity is not a string"
+                )));
             }
             _ => sha1_sri(&resolved),
         };
@@ -752,8 +784,16 @@ fn v1(raw: &str, berry_unsupported: Option<ParseError>) -> Result<Lockfile, Pars
             id,
             name,
             version,
-            resolved: if resolved.is_empty() { None } else { Some(resolved) },
-            integrity: if integrity.is_empty() { None } else { Some(integrity) },
+            resolved: if resolved.is_empty() {
+                None
+            } else {
+                Some(resolved)
+            },
+            integrity: if integrity.is_empty() {
+                None
+            } else {
+                Some(integrity)
+            },
             ..Package::default()
         });
     }
@@ -763,7 +803,11 @@ fn v1(raw: &str, berry_unsupported: Option<ParseError>) -> Result<Lockfile, Pars
 
 /// `Lockfile#getLocked(pattern)`: the entry a key reaches through string
 /// aliases, with the pattern that finally names it.
-fn get_locked(arena: &Arena, root: usize, key: &str) -> Result<Option<(String, usize)>, ParseError> {
+fn get_locked(
+    arena: &Arena,
+    root: usize,
+    key: &str,
+) -> Result<Option<(String, usize)>, ParseError> {
     let mut pattern = key.to_string();
     let mut seen: Vec<String> = Vec::new();
     loop {
@@ -804,7 +848,9 @@ fn to_str(v: Option<&V>, id: &str, field: &str) -> Result<String, ParseError> {
         Some(V::Num(n)) => yaml::js_number(*n),
         Some(V::Bool(b)) => String::from(if *b { "true" } else { "false" }),
         Some(V::Obj(_)) | Some(V::Arr) => {
-            return Err(err(format!("yarn.lock entry {id:?}: {field} is not a string")));
+            return Err(err(format!(
+                "yarn.lock entry {id:?}: {field} is not a string"
+            )));
         }
     })
 }
@@ -816,10 +862,21 @@ pub(crate) fn normalize_pattern(pattern: &str) -> (String, String) {
         None => (false, pattern),
     };
     let (name, range) = match body.split_once('@') {
-        Some((n, r)) => (n, if r.is_empty() { String::from("*") } else { r.to_string() }),
+        Some((n, r)) => (
+            n,
+            if r.is_empty() {
+                String::from("*")
+            } else {
+                r.to_string()
+            },
+        ),
         None => (body, String::from("latest")),
     };
-    let name = if scoped { format!("@{name}") } else { name.to_string() };
+    let name = if scoped {
+        format!("@{name}")
+    } else {
+        name.to_string()
+    };
     (name, range)
 }
 
@@ -830,12 +887,17 @@ fn sha1_sri(resolved: &str) -> String {
         || resolved.starts_with("git+")
         || resolved.starts_with("git:")
         || resolved.starts_with("git@")
-        || ["github:", "gitlab:", "bitbucket:"].iter().any(|p| resolved.starts_with(p))
+        || ["github:", "gitlab:", "bitbucket:"]
+            .iter()
+            .any(|p| resolved.starts_with(p))
     {
         return String::new();
     }
     let b = resolved.as_bytes();
-    if b.len() < 41 || b[b.len() - 41] != b'#' || !b[b.len() - 40..].iter().all(u8::is_ascii_hexdigit) {
+    if b.len() < 41
+        || b[b.len() - 41] != b'#'
+        || !b[b.len() - 40..].iter().all(u8::is_ascii_hexdigit)
+    {
         return String::new();
     }
     let hex = &resolved[resolved.len() - 40..];
@@ -866,7 +928,13 @@ fn base64(data: &[u8]) -> String {
 /// The real package of an entry: the aliased package of an `npm:` alias
 /// pattern, the package a registry-form tarball URL names when a pattern's
 /// range is that URL, else Yarn's own name.
-fn lockdiff_name(arena: &Arena, keys: &[String], obj: usize, name: &V, id: &str) -> Result<String, ParseError> {
+fn lockdiff_name(
+    arena: &Arena,
+    keys: &[String],
+    obj: usize,
+    name: &V,
+    id: &str,
+) -> Result<String, ParseError> {
     for k in keys {
         let (_, range) = normalize_pattern(k);
         if let Some(rest) = range.strip_prefix("npm:") {
@@ -924,7 +992,11 @@ fn tarball_name(url: &str) -> Option<String> {
     }
     let segs = split_slash_or_2f(pre);
     let project = *segs.last()?;
-    let scope = if segs.len() >= 2 { Some(segs[segs.len() - 2]) } else { None };
+    let scope = if segs.len() >= 2 {
+        Some(segs[segs.len() - 2])
+    } else {
+        None
+    };
     if !base.starts_with(&format!("{project}-")) {
         return None;
     }
@@ -966,7 +1038,7 @@ struct Ident {
 }
 
 impl Ident {
-    /// Yarn's identity for the ident (what it hashes into `identHash`).
+    /// The key Yarn's `identHash` is computed from.
     fn hash_key(&self) -> String {
         format!("{}{}", self.scope.as_deref().unwrap_or(""), self.name)
     }
@@ -1019,7 +1091,9 @@ fn split_descriptor(s: &str, strict: bool) -> Option<(Option<&str>, &str, Option
 /// `makeIdent`'s scope check.
 fn checked_scope(scope: Option<&str>) -> Result<Option<String>, String> {
     match scope {
-        Some(s) if s.starts_with('@') => Err(String::from("Invalid scope: don't prefix it with '@'")),
+        Some(s) if s.starts_with('@') => {
+            Err(String::from("Invalid scope: don't prefix it with '@'"))
+        }
         s => Ok(s.map(String::from)),
     }
 }
@@ -1040,7 +1114,8 @@ fn parse_descriptor(s: &str, strict: bool) -> Result<Ident, String> {
 
 /// `structUtils.parseLocator(s, true)`
 fn parse_locator(s: &str) -> Result<Ident, String> {
-    let (scope, name, range) = split_descriptor(s, true).ok_or_else(|| format!("Invalid locator ({s})"))?;
+    let (scope, name, range) =
+        split_descriptor(s, true).ok_or_else(|| format!("Invalid locator ({s})"))?;
     if range == Some("unknown") {
         return Err(format!("Invalid reference ({s})"));
     }
@@ -1076,7 +1151,8 @@ fn normalize_dependency(mut d: Ident) -> Ident {
     let range_ok = !r.contains(':') && semverreq::valid_range(r);
     let tag = !r.is_empty()
         && !r.starts_with(['v', 'V'])
-        && r.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
+        && r.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
     if range_ok || tag {
         d.range = format!("npm:{}", d.range);
     }
@@ -1316,12 +1392,21 @@ fn query_param(qs: &str, want: &str) -> Option<String> {
         };
         let encoded = |s: &str| {
             let b = s.as_bytes();
-            (0..b.len()).any(|i| b[i] == b'%' && i + 2 < b.len() && is_hex(b[i + 1]) && is_hex(b[i + 2]))
+            (0..b.len())
+                .any(|i| b[i] == b'%' && i + 2 < b.len() && is_hex(b[i + 1]) && is_hex(b[i + 2]))
         };
         let k2 = k.replace('+', " ");
         let v2 = v.replace('+', " ");
-        let key = if !k2.is_empty() && encoded(k) { decode(&k2) } else { k2 };
-        let val = if !v2.is_empty() && encoded(v) { decode(&v2) } else { v2 };
+        let key = if !k2.is_empty() && encoded(k) {
+            decode(&k2)
+        } else {
+            k2
+        };
+        let val = if !v2.is_empty() && encoded(v) {
+            decode(&v2)
+        } else {
+            v2
+        };
         if key == want {
             found.push(val);
         }
@@ -1330,11 +1415,7 @@ fn query_param(qs: &str, want: &str) -> Option<String> {
             break;
         }
     }
-    if found.len() == 1 {
-        found.pop()
-    } else {
-        None
-    }
+    if found.len() == 1 { found.pop() } else { None }
 }
 
 /// `structUtils.parseRange(ref).params?.__archiveUrl` for an `npm:`
@@ -1422,7 +1503,11 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
     let schema = match version {
         Some(v) => {
             let n = js::number(&js::string(Some(v)));
-            if n >= 0.0 && n <= u32::MAX as f64 && (n as u32) as f64 == n { n as u32 } else { 0 }
+            if n >= 0.0 && n <= u32::MAX as f64 && (n as u32) as f64 == n {
+                n as u32
+            } else {
+                0
+            }
         }
         None => 0,
     };
@@ -1437,7 +1522,11 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
         }
         let entry = Some(&a);
         let resolution = match &a {
-            Yaml::Null => return Err(fail(String::from("Cannot read properties of null (reading 'resolution')"))),
+            Yaml::Null => {
+                return Err(fail(String::from(
+                    "Cannot read properties of null (reading 'resolution')",
+                )));
+            }
             _ => js::prop(entry, "resolution"),
         };
         let resolution = match resolution {
@@ -1447,16 +1536,32 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
                 )));
             }
             Some(Yaml::Str(s)) => s,
-            Some(Yaml::Null) => return Err(fail(String::from("Cannot read properties of null (reading 'match')"))),
+            Some(Yaml::Null) => {
+                return Err(fail(String::from(
+                    "Cannot read properties of null (reading 'match')",
+                )));
+            }
             Some(_) => return Err(fail(String::from("t.match is not a function"))),
         };
         let locator = parse_locator(resolution).map_err(fail)?;
         let manifest = manifest_load(&a).map_err(fail)?;
         match js::prop(entry, "linkType") {
             Some(Yaml::Str(_)) => {}
-            None => return Err(fail(String::from("Cannot read properties of undefined (reading 'toUpperCase')"))),
-            Some(Yaml::Null) => return Err(fail(String::from("Cannot read properties of null (reading 'toUpperCase')"))),
-            Some(_) => return Err(fail(String::from("A.linkType.toUpperCase is not a function"))),
+            None => {
+                return Err(fail(String::from(
+                    "Cannot read properties of undefined (reading 'toUpperCase')",
+                )));
+            }
+            Some(Yaml::Null) => {
+                return Err(fail(String::from(
+                    "Cannot read properties of null (reading 'toUpperCase')",
+                )));
+            }
+            Some(_) => {
+                return Err(fail(String::from(
+                    "A.linkType.toUpperCase is not a function",
+                )));
+            }
         }
         let key = format!("{}\u{0}{}", locator.hash_key(), locator.range);
         let checksum = js::prop(entry, "checksum");
@@ -1465,7 +1570,9 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
             let prefix = cache_key.is_some()
                 && !match checksum {
                     Some(Yaml::Str(s)) => s.contains('/'),
-                    Some(Yaml::Seq(items)) => items.iter().any(|i| matches!(i, Yaml::Str(x) if x == "/")),
+                    Some(Yaml::Seq(items)) => {
+                        items.iter().any(|i| matches!(i, Yaml::Str(x) if x == "/"))
+                    }
                     _ => return Err(fail(String::from("A.checksum.includes is not a function"))),
                 };
             let value = if prefix {
@@ -1543,7 +1650,10 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
                 version: p.version.clone().unwrap_or_default(),
                 detail: format!(
                     "entries {} resolve to one package for yarn; it keeps the last",
-                    ks.iter().map(|k| format!("{k:?}")).collect::<Vec<_>>().join(", ")
+                    ks.iter()
+                        .map(|k| format!("{k:?}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 ),
             });
         }
@@ -1574,7 +1684,11 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
                 id: p.locator.full(),
                 name,
                 version,
-                resolved: if resolved.is_empty() { None } else { Some(resolved) },
+                resolved: if resolved.is_empty() {
+                    None
+                } else {
+                    Some(resolved)
+                },
                 integrity: checksums.get(key).cloned().filter(|c| !c.is_empty()),
                 conditional: p.conditional,
                 ..Package::default()
@@ -1583,7 +1697,11 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
         if !reference.starts_with("workspace:") {
             continue;
         }
-        let from = if reference == "workspace:." { String::new() } else { p.locator.full() };
+        let from = if reference == "workspace:." {
+            String::new()
+        } else {
+            p.locator.full()
+        };
         for (_, d) in &p.manifest.dependencies {
             let norm = normalize_dependency(d.clone());
             let target = resolutions
@@ -1601,7 +1719,11 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
                 from: from.clone(),
                 name,
                 spec: d.range.clone(),
-                kind: if optional { DepKind::Optional } else { DepKind::Prod },
+                kind: if optional {
+                    DepKind::Optional
+                } else {
+                    DepKind::Prod
+                },
                 resolved_id,
             });
         }
@@ -1612,7 +1734,9 @@ fn berry(doc: &yaml::Doc) -> Result<Lockfile, ParseError> {
 
 /// `key.split(/ *, */g)`
 fn split_keys(key: &str) -> Vec<&str> {
-    key.split(',').map(|p| p.trim_matches(' ')).collect::<Vec<_>>()
+    key.split(',')
+        .map(|p| p.trim_matches(' '))
+        .collect::<Vec<_>>()
 }
 
 #[cfg(test)]
@@ -1622,7 +1746,9 @@ mod tests {
     #[test]
     fn legacy() {
         assert!(legacy_header("# yarn lockfile v1\n"));
-        assert!(legacy_header("# THIS IS AN AUTOGENERATED FILE.\n# yarn lockfile v1\n\n"));
+        assert!(legacy_header(
+            "# THIS IS AN AUTOGENERATED FILE.\n# yarn lockfile v1\n\n"
+        ));
         assert!(legacy_header("#\tYARN  Lockfile v1\r\n"));
         assert!(!legacy_header("# yarn lockfile v1"));
         assert!(!legacy_header("\n# yarn lockfile v1\n"));
@@ -1632,29 +1758,45 @@ mod tests {
     #[test]
     fn descriptors() {
         let d = parse_descriptor("@a/b@npm:^1.0.0", false).unwrap();
-        assert_eq!((d.scope.as_deref(), d.name.as_str(), d.range.as_str()), (Some("a"), "b", "npm:^1.0.0"));
+        assert_eq!(
+            (d.scope.as_deref(), d.name.as_str(), d.range.as_str()),
+            (Some("a"), "b", "npm:^1.0.0")
+        );
         assert!(parse_descriptor("@a/b@unknown", false).is_err());
         assert!(parse_locator("ms").is_err());
-        assert_eq!(parse_locator("ms@npm:2.1.3").unwrap().full(), "ms@npm:2.1.3");
+        assert_eq!(
+            parse_locator("ms@npm:2.1.3").unwrap().full(),
+            "ms@npm:2.1.3"
+        );
         assert!(parse_ident("@@a/b").is_err());
         assert_eq!(split_keys("a@^1 , b@^2,c"), ["a@^1", "b@^2", "c"]);
         assert_eq!(patch_fix("patch:ms@2.1.3#x"), "npm%3A2.1.3#x");
-        assert_eq!(patch_fix("patch:ms@npm%3A2.1.3#x"), "patch:ms@npm%3A2.1.3#x");
+        assert_eq!(
+            patch_fix("patch:ms@npm%3A2.1.3#x"),
+            "patch:ms@npm%3A2.1.3#x"
+        );
     }
 
     #[test]
     fn sha1() {
         assert_eq!(
-            sha1_sri("https://registry.yarnpkg.com/ms/-/ms-2.1.2.tgz#5f2c3bd6c9a17b0ef3fbf9ef2c7e3ff7ad8f1b9a"),
+            sha1_sri(
+                "https://registry.yarnpkg.com/ms/-/ms-2.1.2.tgz#5f2c3bd6c9a17b0ef3fbf9ef2c7e3ff7ad8f1b9a"
+            ),
             "sha1-Xyw71smhew7z+/nvLH4/962PG5o="
         );
-        assert_eq!(sha1_sri("git+https://x/y.git#5f2c3bd6c9a17b0ef3fbf9ef2c7e3ff7ad8f1b9a"), "");
+        assert_eq!(
+            sha1_sri("git+https://x/y.git#5f2c3bd6c9a17b0ef3fbf9ef2c7e3ff7ad8f1b9a"),
+            ""
+        );
     }
 
     #[test]
     fn archive() {
         assert_eq!(
-            archive_url("npm:1.0.0::__archiveUrl=https%3A%2F%2Fr.example%2Fa-1.0.0.tgz").unwrap().as_deref(),
+            archive_url("npm:1.0.0::__archiveUrl=https%3A%2F%2Fr.example%2Fa-1.0.0.tgz")
+                .unwrap()
+                .as_deref(),
             Some("https://r.example/a-1.0.0.tgz")
         );
         assert_eq!(archive_url("npm:1.0.0").unwrap(), None);

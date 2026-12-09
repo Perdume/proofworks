@@ -69,7 +69,11 @@ struct Importer {
 
 impl Importer {
     fn specifier(&self, name: &str) -> Option<&Yaml> {
-        self.specifiers.iter().rev().find(|(k, _)| k == name).and_then(|(_, v)| v.as_ref())
+        self.specifiers
+            .iter()
+            .rev()
+            .find(|(k, _)| k == name)
+            .and_then(|(_, v)| v.as_ref())
     }
 }
 
@@ -124,7 +128,11 @@ fn extract_main_document(s: &str) -> &str {
 
 /// `(lockfile.lockfileVersion ?? 0).toString()`
 fn version_text(v: Option<&Yaml>) -> String {
-    if js::nullish(v) { String::from("0") } else { js::string(v) }
+    if js::nullish(v) {
+        String::from("0")
+    } else {
+        js::string(v)
+    }
 }
 
 fn yaml_says_v9(text: &str) -> bool {
@@ -142,7 +150,9 @@ fn version_ok(v: Option<&Yaml>, majors: &[u64]) -> Result<(u64, bool), Fail> {
     let sv = js::comver_to_semver(&version_text(v));
     match js::semver_major(&sv) {
         Some(m) => Ok((m, majors.contains(&m))),
-        None => Err(Fail::Other(format!("pnpm-lock.yaml: Invalid Version: {sv}"))),
+        None => Err(Fail::Other(format!(
+            "pnpm-lock.yaml: Invalid Version: {sv}"
+        ))),
     }
 }
 
@@ -150,8 +160,16 @@ fn version_ok(v: Option<&Yaml>, majors: &[u64]) -> Result<(u64, bool), Fail> {
 
 fn read_v9(text: &str) -> Result<Option<Model>, Fail> {
     let main = extract_main_document(text);
-    let broken = |m: String| if is_diff(main) { Fail::Conflict } else { Fail::Broken(m) };
-    let root = yaml::parse(main, Flavor::Pnpm).map_err(|e| broken(e.to_string()))?.root;
+    let broken = |m: String| {
+        if is_diff(main) {
+            Fail::Conflict
+        } else {
+            Fail::Broken(m)
+        }
+    };
+    let root = yaml::parse(main, Flavor::Pnpm)
+        .map_err(|e| broken(e.to_string()))?
+        .root;
     let (packages, importers) = convert_v9(&root).map_err(broken)?;
     let (major, ok) = version_ok(js::prop(Some(&root), "lockfileVersion"), &[9])?;
     if !ok {
@@ -168,13 +186,19 @@ fn read_v9(text: &str) -> Result<Option<Model>, Fail> {
 /// convertToLockfileObject.
 fn convert_v9(root: &Yaml) -> Result<(Snapshots, Vec<Importer>), String> {
     if matches!(root, Yaml::Null) {
-        return Err(String::from("Cannot destructure the lockfile: it is empty or null"));
+        return Err(String::from(
+            "Cannot destructure the lockfile: it is empty or null",
+        ));
     }
     let r = Some(root);
     let pkg_info = js::Props::new(js::prop(r, "packages"));
     let mut out = Vec::new();
     let snaps = js::prop(r, "snapshots");
-    let snap_entries = if js::nullish(snaps) { Vec::new() } else { js::entries(snaps.unwrap()) };
+    let snap_entries = if js::nullish(snaps) {
+        Vec::new()
+    } else {
+        js::entries(snaps.unwrap())
+    };
     for (dp, snap) in snap_entries {
         if matches!(snap, Yaml::Null) {
             return Err(String::from("Cannot convert undefined or null to object"));
@@ -190,13 +214,19 @@ fn convert_v9(root: &Yaml) -> Result<(Snapshots, Vec<Importer>), String> {
             }
         }
         // enrichGitHostedFlag
-        if let Some(Yaml::Map(res)) = merged.iter().rev().find(|(k, _)| k == "resolution").map(|(_, v)| v) {
+        if let Some(Yaml::Map(res)) = merged
+            .iter()
+            .rev()
+            .find(|(k, _)| k == "resolution")
+            .map(|(_, v)| v)
+        {
             let res = Yaml::Map(res.clone());
             let rr = Some(&res);
             if js::prop(rr, "type").is_none() && js::nullish(js::prop(rr, "gitHosted")) {
                 if let Some(t) = js::prop(rr, "tarball") {
                     if !matches!(t, Yaml::Null) {
-                        let t = js::str(Some(t)).ok_or_else(|| String::from("url.toLowerCase is not a function"))?;
+                        let t = js::str(Some(t))
+                            .ok_or_else(|| String::from("url.toLowerCase is not a function"))?;
                         if git_hosted_lower(t) {
                             let mut m = match res {
                                 Yaml::Map(m) => m,
@@ -232,7 +262,9 @@ fn set(m: &mut Vec<(String, Yaml)>, k: &str, v: Yaml) {
 /// specifiers and references (the same in pnpm 8 and 10).
 fn revert_project_snapshot(id: String, from: &Yaml) -> Result<Importer, String> {
     if matches!(from, Yaml::Null) {
-        return Err(String::from("Cannot read properties of null (reading 'dependencies')"));
+        return Err(String::from(
+            "Cannot read properties of null (reading 'dependencies')",
+        ));
     }
     let mut specifiers: Vec<(String, Option<Yaml>)> = Vec::new();
     let mut fields = Vec::new();
@@ -252,7 +284,11 @@ fn revert_project_snapshot(id: String, from: &Yaml) -> Result<Importer, String> 
             }
             let spec = js::prop(Some(&val), "specifier").cloned();
             let version = js::prop(Some(&val), "version").cloned();
-            let existing = specifiers.iter().rev().find(|(k, _)| *k == name).and_then(|(_, v)| v.clone());
+            let existing = specifiers
+                .iter()
+                .rev()
+                .find(|(k, _)| *k == name)
+                .and_then(|(_, v)| v.clone());
             if !js::nullish(existing.as_ref()) && !js::strict_eq(existing.as_ref(), spec.as_ref()) {
                 return Err(format!(
                     "Project snapshot lists the same dependency more than once with conflicting versions: {name}"
@@ -264,15 +300,27 @@ fn revert_project_snapshot(id: String, from: &Yaml) -> Result<Importer, String> 
         }
         fields.push((kind, resolved));
     }
-    Ok(Importer { id, specifiers, fields })
+    Ok(Importer {
+        id,
+        specifiers,
+        fields,
+    })
 }
 
 // --- pnpm 8: lockfileVersion 5.x and 6.x ---------------------------------------
 
 fn read_v5_v6(text: &str) -> Result<Model, ParseError> {
     let r = (|| -> Result<Model, Fail> {
-        let broken = |m: String| if is_diff(text) { Fail::Conflict } else { Fail::Broken(m) };
-        let root = yaml::parse(text, Flavor::Pnpm).map_err(|e| broken(e.to_string()))?.root;
+        let broken = |m: String| {
+            if is_diff(text) {
+                Fail::Conflict
+            } else {
+                Fail::Broken(m)
+            }
+        };
+        let root = yaml::parse(text, Flavor::Pnpm)
+            .map_err(|e| broken(e.to_string()))?
+            .root;
         let lf = convert_v5_v6(root).map_err(broken)?;
         let (major, ok) = version_ok(lf.version.as_ref(), &[5, 6])?;
         if !ok {
@@ -306,15 +354,28 @@ fn convert_v5_v6(root: Yaml) -> Result<V8, String> {
     let mut lf: Vec<(String, Yaml)> = match root {
         Yaml::Map(m) => m,
         Yaml::Seq(_) => Vec::new(),
-        _ => return Err(String::from("Cannot create property 'importers' on a non-object lockfile")),
+        _ => {
+            return Err(String::from(
+                "Cannot create property 'importers' on a non-object lockfile",
+            ));
+        }
     };
     if !lf.iter().any(|(k, _)| k == "importers") {
-        let get = |lf: &Vec<(String, Yaml)>, k: &str| lf.iter().rev().find(|(x, _)| x == k).map(|(_, v)| v.clone());
+        let get = |lf: &Vec<(String, Yaml)>, k: &str| {
+            lf.iter()
+                .rev()
+                .find(|(x, _)| x == k)
+                .map(|(_, v)| v.clone())
+        };
         let mut imp: Vec<(String, Yaml)> = Vec::new();
         let specs = get(&lf, "specifiers");
         imp.push((
             String::from("specifiers"),
-            if js::nullish(specs.as_ref()) { Yaml::Map(Vec::new()) } else { specs.unwrap() },
+            if js::nullish(specs.as_ref()) {
+                Yaml::Map(Vec::new())
+            } else {
+                specs.unwrap()
+            },
         ));
         for f in ["optionalDependencies", "dependencies", "devDependencies"] {
             if let Some(v) = get(&lf, f) {
@@ -323,17 +384,28 @@ fn convert_v5_v6(root: Yaml) -> Result<V8, String> {
                 }
             }
         }
-        lf.retain(|(k, _)| !matches!(k.as_str(), "specifiers" | "optionalDependencies" | "dependencies" | "devDependencies"));
-        lf.push((String::from("importers"), Yaml::Map(alloc::vec![(String::from("."), Yaml::Map(imp))])));
+        lf.retain(|(k, _)| {
+            !matches!(
+                k.as_str(),
+                "specifiers" | "optionalDependencies" | "dependencies" | "devDependencies"
+            )
+        });
+        lf.push((
+            String::from("importers"),
+            Yaml::Map(alloc::vec![(String::from("."), Yaml::Map(imp))]),
+        ));
     }
     let lfy = Yaml::Map(lf);
     let r = Some(&lfy);
     let lv = js::prop(r, "lockfileVersion");
     if js::nullish(lv) {
-        return Err(String::from("Cannot read properties of undefined (reading 'toString')"));
+        return Err(String::from(
+            "Cannot read properties of undefined (reading 'toString')",
+        ));
     }
     let lv_s = js::string(lv);
-    let inline = lv_s.starts_with("6.") || (js::str(lv).is_some() && lv_s.ends_with("-inlineSpecifiers"));
+    let inline =
+        lv_s.starts_with("6.") || (js::str(lv).is_some() && lv_s.ends_with("-inlineSpecifiers"));
     let raw_packages = js::prop(r, "packages");
     let raw_importers = js::prop(r, "importers");
     if !inline {
@@ -347,7 +419,10 @@ fn convert_v5_v6(root: Yaml) -> Result<V8, String> {
         let packages = if js::nullish(raw_packages) {
             Vec::new()
         } else {
-            js::entries(raw_packages.unwrap()).into_iter().map(|(k, v)| (k.clone(), k, v)).collect()
+            js::entries(raw_packages.unwrap())
+                .into_iter()
+                .map(|(k, v)| (k.clone(), k, v))
+                .collect()
         };
         return Ok(V8 {
             version: lv.cloned(),
@@ -355,7 +430,8 @@ fn convert_v5_v6(root: Yaml) -> Result<V8, String> {
             importers,
         });
     }
-    let lv_str = js::str(lv).ok_or_else(|| String::from("lockfileVersion.replace is not a function"))?;
+    let lv_str =
+        js::str(lv).ok_or_else(|| String::from("lockfileVersion.replace is not a function"))?;
     let orig = lv_str.replacen("-inlineSpecifiers", "", 1);
     if js::number(&orig).is_nan() {
         return Err(format!(
@@ -375,13 +451,19 @@ fn convert_v5_v6(root: Yaml) -> Result<V8, String> {
         for imp in &mut importers {
             for (_, deps) in &mut imp.fields {
                 for (_, r) in deps.iter_mut() {
-                    let s = js::str(r.as_ref()).ok_or_else(|| String::from("oldRef.startsWith is not a function"))?;
+                    let s = js::str(r.as_ref())
+                        .ok_or_else(|| String::from("oldRef.startsWith is not a function"))?;
                     *r = Some(Yaml::Str(new_ref_to_old(s)));
                 }
             }
         }
-        let entries = if js::nullish(raw_packages) { Vec::new() } else { js::entries(raw_packages.unwrap()) };
-        let mut at: alloc::collections::BTreeMap<String, usize> = alloc::collections::BTreeMap::new();
+        let entries = if js::nullish(raw_packages) {
+            Vec::new()
+        } else {
+            js::entries(raw_packages.unwrap())
+        };
+        let mut at: alloc::collections::BTreeMap<String, usize> =
+            alloc::collections::BTreeMap::new();
         for (dp, snap) in entries {
             let mut m: Vec<(String, Yaml)> = match &snap {
                 Yaml::Map(m) => m.clone(),
@@ -393,7 +475,9 @@ fn convert_v5_v6(root: Yaml) -> Result<V8, String> {
                     if !matches!(slot.1, Yaml::Null) {
                         let mut conv = Vec::new();
                         for (n, r) in js::entries(&slot.1) {
-                            let s = js::str(Some(&r)).ok_or_else(|| String::from("oldRef.startsWith is not a function"))?;
+                            let s = js::str(Some(&r)).ok_or_else(|| {
+                                String::from("oldRef.startsWith is not a function")
+                            })?;
                             conv.push((n, Yaml::Str(new_ref_to_old(s))));
                         }
                         slot.1 = Yaml::Map(conv);
@@ -414,7 +498,10 @@ fn convert_v5_v6(root: Yaml) -> Result<V8, String> {
             }
         }
     } else if !js::nullish(raw_packages) {
-        packages = js::entries(raw_packages.unwrap()).into_iter().map(|(k, v)| (k.clone(), k, v)).collect();
+        packages = js::entries(raw_packages.unwrap())
+            .into_iter()
+            .map(|(k, v)| (k.clone(), k, v))
+            .collect();
     }
     let version = if lv_str.ends_with("-inlineSpecifiers") {
         Some(Yaml::Num(yaml::js_number(js::number(&orig))))
@@ -435,7 +522,10 @@ fn v5_importer(id: String, imp: &Yaml) -> Importer {
     let specifiers = if js::nullish(specs) {
         Vec::new()
     } else {
-        js::entries(specs.unwrap()).into_iter().map(|(k, v)| (k, Some(v))).collect()
+        js::entries(specs.unwrap())
+            .into_iter()
+            .map(|(k, v)| (k, Some(v)))
+            .collect()
     };
     let mut fields = Vec::new();
     for (field, kind) in [
@@ -445,10 +535,20 @@ fn v5_importer(id: String, imp: &Yaml) -> Importer {
     ] {
         let b = js::prop(i, field);
         if !js::nullish(b) {
-            fields.push((kind, js::entries(b.unwrap()).into_iter().map(|(k, v)| (k, Some(v))).collect()));
+            fields.push((
+                kind,
+                js::entries(b.unwrap())
+                    .into_iter()
+                    .map(|(k, v)| (k, Some(v)))
+                    .collect(),
+            ));
         }
     }
-    Importer { id, specifiers, fields }
+    Importer {
+        id,
+        specifiers,
+        fields,
+    }
 }
 
 // --- the model ------------------------------------------------------------------
@@ -456,7 +556,11 @@ fn v5_importer(id: String, imp: &Yaml) -> Importer {
 fn build(m: Model) -> Result<Lockfile, ParseError> {
     let mut packages = Vec::new();
     for (dp, id, snap) in &m.packages {
-        let row = if m.v9 { package_v9(dp, snap) } else { package_v8(dp, snap) };
+        let row = if m.v9 {
+            package_v9(dp, snap)
+        } else {
+            package_v8(dp, snap)
+        };
         let (name, version, res) = row.map_err(err)?;
         let s = Some(snap);
         let resolved = resolved_of(&res);
@@ -470,7 +574,11 @@ fn build(m: Model) -> Result<Lockfile, ParseError> {
             id: id.clone(),
             name,
             version,
-            resolved: if resolved.is_empty() { None } else { Some(resolved) },
+            resolved: if resolved.is_empty() {
+                None
+            } else {
+                Some(resolved)
+            },
             integrity,
             dev: matches!(js::prop(s, "dev"), Some(Yaml::Bool(true))),
             optional: matches!(js::prop(s, "optional"), Some(Yaml::Bool(true))),
@@ -481,14 +589,28 @@ fn build(m: Model) -> Result<Lockfile, ParseError> {
     packages.sort_by(|a, b| a.id.cmp(&b.id));
     let mut declared = Vec::new();
     for imp in &m.importers {
-        let from = if imp.id == "." { String::new() } else { imp.id.clone() };
+        let from = if imp.id == "." {
+            String::new()
+        } else {
+            imp.id.clone()
+        };
         for (kind, deps) in &imp.fields {
             for (name, r) in deps {
-                let Some(spec) = js::str(imp.specifier(name)) else { continue };
+                let Some(spec) = js::str(imp.specifier(name)) else {
+                    continue;
+                };
                 let resolved_id = js::str(r.as_ref()).and_then(|r| {
-                    let dp = if m.v9 { ref_to_relative_v9(r, name) } else { ref_to_relative_v8(r, name) };
+                    let dp = if m.v9 {
+                        ref_to_relative_v9(r, name)
+                    } else {
+                        ref_to_relative_v8(r, name)
+                    };
                     let dp = dp.unwrap_or_else(|| String::from("null"));
-                    m.packages.iter().rev().find(|(k, _, _)| *k == dp).map(|(_, id, _)| id.clone())
+                    m.packages
+                        .iter()
+                        .rev()
+                        .find(|(k, _, _)| *k == dp)
+                        .map(|(_, id, _)| id.clone())
                 });
                 declared.push(Declared {
                     from: from.clone(),
@@ -526,7 +648,13 @@ fn spread(v: Option<&Yaml>) -> Vec<(String, Yaml)> {
 fn resolved_of(res: &Yaml) -> String {
     let r = Some(res);
     let ty = js::prop(r, "type");
-    let or_empty = |v: Option<&Yaml>| if js::nullish(v) { String::new() } else { js::string(v) };
+    let or_empty = |v: Option<&Yaml>| {
+        if js::nullish(v) {
+            String::new()
+        } else {
+            js::string(v)
+        }
+    };
     if js::str(ty) == Some("git") {
         let repo = or_empty(js::prop(r, "repo"));
         let b = repo.as_bytes();
@@ -552,7 +680,9 @@ fn starts_with(t: Option<&Yaml>, p: &str) -> Result<bool, String> {
     }
     match js::str(t) {
         Some(s) => Ok(s.starts_with(p)),
-        None => Err(String::from("resolution.tarball.startsWith is not a function")),
+        None => Err(String::from(
+            "resolution.tarball.startsWith is not a function",
+        )),
     }
 }
 
@@ -566,26 +696,44 @@ fn package_v9(dp: &str, snap: &Yaml) -> Result<Row, String> {
         _ => parsed.version.clone().map(Yaml::Str),
     };
     // assertRegistryShapedResolution
-    if parsed.name.is_some() && parsed.version.is_some() && parsed.non_semver.is_none() && !registry_shaped(js::prop(s, "resolution")) {
+    if parsed.name.is_some()
+        && parsed.version.is_some()
+        && parsed.non_semver.is_none()
+        && !registry_shaped(js::prop(s, "resolution"))
+    {
         return Err(format!(
             "Cannot use the lockfile entry of \"{dp}\": its registry-style dependency path is backed by a non-registry resolution (pnpm 10 refuses it)"
         ));
     }
     let res = js::prop(s, "resolution");
     if js::nullish(res) {
-        return Err(format!("{dp}: Cannot read properties of undefined (reading 'type')"));
+        return Err(format!(
+            "{dp}: Cannot read properties of undefined (reading 'type')"
+        ));
     }
     let ty = js::prop(res, "type");
     let tarball = js::prop(res, "tarball");
     // A registry tarball without integrity (pnpm 10's
     // MISSING_TARBALL_INTEGRITY at fetch time) is still listed, with the
     // tarball it would fetch; the integrity-missing signal reports it.
-    if js::truthy(ty) || starts_with(tarball, "file:")? || matches!(js::prop(res, "gitHosted"), Some(Yaml::Bool(true))) {
-        return Ok((name.unwrap_or_default(), version_string(version.as_ref()), res.unwrap().clone()));
+    if js::truthy(ty)
+        || starts_with(tarball, "file:")?
+        || matches!(js::prop(res, "gitHosted"), Some(Yaml::Bool(true)))
+    {
+        return Ok((
+            name.unwrap_or_default(),
+            version_string(version.as_ref()),
+            res.unwrap().clone(),
+        ));
     }
     let url = if !js::truthy(tarball) {
-        let (Some(n), true) = (name.as_deref().filter(|n| !n.is_empty()), js::truthy(version.as_ref())) else {
-            return Err(format!("Couldn't get tarball URL from dependency path {dp}"));
+        let (Some(n), true) = (
+            name.as_deref().filter(|n| !n.is_empty()),
+            js::truthy(version.as_ref()),
+        ) else {
+            return Err(format!(
+                "Couldn't get tarball URL from dependency path {dp}"
+            ));
         };
         npm_tarball_url(n, version.as_ref().unwrap())?
     } else {
@@ -593,13 +741,19 @@ fn package_v9(dp: &str, snap: &Yaml) -> Result<Row, String> {
     };
     let mut out = spread(res);
     set(&mut out, "tarball", Yaml::Str(url));
-    Ok((name.unwrap_or_default(), version_string(version.as_ref()), Yaml::Map(out)))
+    Ok((
+        name.unwrap_or_default(),
+        version_string(version.as_ref()),
+        Yaml::Map(out),
+    ))
 }
 
 /// pnpm 8's nameVerFromPkgSnapshot + pkgSnapshotToResolution.
 fn package_v8(dp: &str, snap: &Yaml) -> Result<Row, String> {
     if matches!(snap, Yaml::Null) {
-        return Err(format!("{dp}: Cannot read properties of null (reading 'name')"));
+        return Err(format!(
+            "{dp}: Cannot read properties of null (reading 'name')"
+        ));
     }
     let s = Some(snap);
     let sname = js::prop(s, "name");
@@ -609,18 +763,32 @@ fn package_v8(dp: &str, snap: &Yaml) -> Result<Row, String> {
         let p = dp_parse_v8(dp)?;
         (p.name.map(Yaml::Str), p.version.map(Yaml::Str))
     };
-    let name_s = if js::nullish(name.as_ref()) { String::new() } else { js::string(name.as_ref()) };
+    let name_s = if js::nullish(name.as_ref()) {
+        String::new()
+    } else {
+        js::string(name.as_ref())
+    };
     let res = js::prop(s, "resolution");
     if js::nullish(res) {
-        return Err(format!("{dp}: Cannot read properties of undefined (reading 'type')"));
+        return Err(format!(
+            "{dp}: Cannot read properties of undefined (reading 'type')"
+        ));
     }
     let tarball = js::prop(res, "tarball");
     let keep = js::truthy(js::prop(res, "type")) || starts_with(tarball, "file:")? || {
-        let t = if js::nullish(tarball) { "" } else { js::str(tarball).ok_or_else(|| String::from("url.startsWith is not a function"))? };
+        let t = if js::nullish(tarball) {
+            ""
+        } else {
+            js::str(tarball).ok_or_else(|| String::from("url.startsWith is not a function"))?
+        };
         git_hosted_lower_case_sensitive(t)
     };
     if keep {
-        return Ok((name_s, version_string(version.as_ref()), res.unwrap().clone()));
+        return Ok((
+            name_s,
+            version_string(version.as_ref()),
+            res.unwrap().clone(),
+        ));
     }
     if !js::nullish(name.as_ref()) && js::str(name.as_ref()).is_none() {
         return Err(String::from("name.startsWith is not a function"));
@@ -629,7 +797,11 @@ fn package_v8(dp: &str, snap: &Yaml) -> Result<Row, String> {
         let p = dp_parse_v8(dp)?;
         match (p.name.filter(|n| !n.is_empty()), p.version) {
             (Some(n), Some(v)) => npm_tarball_url(&n, &Yaml::Str(v))?,
-            _ => return Err(format!("Couldn't get tarball URL from dependency path {dp}")),
+            _ => {
+                return Err(format!(
+                    "Couldn't get tarball URL from dependency path {dp}"
+                ));
+            }
         }
     } else {
         join_url(&js::string(tarball))?
@@ -640,7 +812,11 @@ fn package_v8(dp: &str, snap: &Yaml) -> Result<Row, String> {
 }
 
 fn version_string(v: Option<&Yaml>) -> String {
-    if js::nullish(v) { String::new() } else { js::string(v) }
+    if js::nullish(v) {
+        String::new()
+    } else {
+        js::string(v)
+    }
 }
 
 /// `new URL(tarball, registry).toString()`
@@ -655,7 +831,10 @@ fn npm_tarball_url(name: &str, version: &Yaml) -> Result<String, String> {
     let scopeless = if !name.starts_with('@') {
         String::from(name)
     } else {
-        name.split('/').nth(1).map(String::from).unwrap_or_else(|| String::from("undefined"))
+        name.split('/')
+            .nth(1)
+            .map(String::from)
+            .unwrap_or_else(|| String::from("undefined"))
     };
     let v = match version {
         Yaml::Str(s) => match s.find('+') {
@@ -663,7 +842,9 @@ fn npm_tarball_url(name: &str, version: &Yaml) -> Result<String, String> {
             None => s.clone(),
         },
         // arrays have indexOf but not substring
-        Yaml::Seq(items) if !items.iter().any(|i| matches!(i, Yaml::Str(s) if s == "+")) => js::string(Some(version)),
+        Yaml::Seq(items) if !items.iter().any(|i| matches!(i, Yaml::Str(s) if s == "+")) => {
+            js::string(Some(version))
+        }
         _ => return Err(String::from("version.indexOf is not a function")),
     };
     Ok(format!("{REGISTRY}{name}/-/{scopeless}-{v}.tgz"))
@@ -672,7 +853,9 @@ fn npm_tarball_url(name: &str, version: &Yaml) -> Result<String, String> {
 /// assertRegistryShapedResolution's lowercase test.
 fn git_hosted_lower(url: &str) -> bool {
     let l = url.to_lowercase();
-    (l.starts_with("https://codeload.github.com/") || l.starts_with("https://bitbucket.org/") || l.starts_with("https://gitlab.com/"))
+    (l.starts_with("https://codeload.github.com/")
+        || l.starts_with("https://bitbucket.org/")
+        || l.starts_with("https://gitlab.com/"))
         && l.contains("tar.gz")
 }
 
@@ -683,7 +866,9 @@ fn git_hosted_lower_case_sensitive(url: &str) -> bool {
 
 /// pkgSnapshotToResolution's own isGitHostedTarballUrl (pnpm 10).
 fn git_hosted_prefix(url: &str) -> bool {
-    url.starts_with("https://codeload.github.com/") || url.starts_with("https://bitbucket.org/") || url.starts_with("https://gitlab.com/")
+    url.starts_with("https://codeload.github.com/")
+        || url.starts_with("https://bitbucket.org/")
+        || url.starts_with("https://gitlab.com/")
 }
 
 /// isRegistryShapedResolution (pnpm 10).
@@ -697,7 +882,9 @@ fn registry_shaped(res: Option<&Yaml>) -> bool {
     let ty = js::prop(res, "type");
     if js::str(ty) == Some("variations") {
         return match js::prop(res, "variants") {
-            Some(Yaml::Seq(vs)) => vs.iter().all(|v| registry_shaped(js::prop(Some(v), "resolution"))),
+            Some(Yaml::Seq(vs)) => vs
+                .iter()
+                .all(|v| registry_shaped(js::prop(Some(v), "resolution"))),
             _ => false,
         };
     }
@@ -713,7 +900,9 @@ fn registry_shaped(res: Option<&Yaml>) -> bool {
             let b = t.as_bytes();
             let scheme = b[0].is_ascii_alphabetic() && {
                 let mut i = 1;
-                while i < b.len() && (b[i].is_ascii_alphanumeric() || matches!(b[i], b'+' | b'.' | b'-')) {
+                while i < b.len()
+                    && (b[i].is_ascii_alphanumeric() || matches!(b[i], b'+' | b'.' | b'-'))
+                {
                     i += 1;
                 }
                 i < b.len() && b[i] == b':'
@@ -743,7 +932,9 @@ struct U16 {
 
 impl U16 {
     fn new(s: &str) -> U16 {
-        U16 { u: s.encode_utf16().collect() }
+        U16 {
+            u: s.encode_utf16().collect(),
+        }
     }
     fn len(&self) -> usize {
         self.u.len()
@@ -818,9 +1009,15 @@ struct Parsed {
 
 /// pnpm 10 dependency-path parse.
 fn dp_parse_v9(dp: &str) -> Parsed {
-    let none = Parsed { name: None, version: None, non_semver: None };
+    let none = Parsed {
+        name: None,
+        version: None,
+        non_semver: None,
+    };
     let s = U16::new(dp);
-    let Some(sep) = s.index_of("@", 1) else { return none };
+    let Some(sep) = s.index_of("@", 1) else {
+        return none;
+    };
     let name = s.sub(0, sep);
     let v = U16::new(&s.from(sep + 1));
     if v.len() == 0 {
@@ -833,9 +1030,17 @@ fn dp_parse_v9(dp: &str) -> Parsed {
         (Some(_), Some(ph)) => v.sub(0, ph),
     };
     if js::semver_valid(&version) {
-        Parsed { name: Some(name), version: Some(version), non_semver: None }
+        Parsed {
+            name: Some(name),
+            version: Some(version),
+            non_semver: None,
+        }
     } else {
-        Parsed { name: Some(name), version: None, non_semver: Some(version) }
+        Parsed {
+            name: Some(name),
+            version: None,
+            non_semver: Some(version),
+        }
     }
 }
 
@@ -849,13 +1054,21 @@ fn dp_parse_v8(dp: &str) -> Result<Parsed, String> {
     if is_absolute && !parts.is_empty() {
         parts.remove(0); // host
     }
-    let none = Parsed { name: None, version: None, non_semver: None };
+    let none = Parsed {
+        name: None,
+        version: None,
+        non_semver: None,
+    };
     if parts.is_empty() {
         return Ok(none);
     }
     let first = parts.remove(0);
     let name = if first.starts_with('@') {
-        let second = if parts.is_empty() { String::from("undefined") } else { parts.remove(0) };
+        let second = if parts.is_empty() {
+            String::from("undefined")
+        } else {
+            parts.remove(0)
+        };
         format!("{first}/{second}")
     } else {
         first
@@ -870,7 +1083,11 @@ fn dp_parse_v8(dp: &str) -> Result<Parsed, String> {
             version.truncate(i);
         }
         if js::semver_valid(&version) {
-            return Ok(Parsed { name: Some(name), version: Some(version), non_semver: None });
+            return Ok(Parsed {
+                name: Some(name),
+                version: Some(version),
+                non_semver: None,
+            });
         }
     }
     if !is_absolute {
@@ -887,7 +1104,9 @@ fn ref_to_relative_v9(r: &str, name: &str) -> Option<String> {
     if r.starts_with('@') {
         return Some(String::from(r));
     }
-    let Some(at) = r.find('@') else { return Some(format!("{name}@{r}")) };
+    let Some(at) = r.find('@') else {
+        return Some(format!("{name}@{r}"));
+    };
     let colon = r.find(':');
     let bracket = r.find('(');
     if colon.is_none_or(|c| at < c) && bracket.is_none_or(|b| at < b) {

@@ -244,7 +244,13 @@ impl St {
     }
 
     /// captureSegment: append input[start..end] to the scalar being read.
-    fn capture(&self, out: &mut String, start: usize, end: usize, check_json: bool) -> Result<(), ParseError> {
+    fn capture(
+        &self,
+        out: &mut String,
+        start: usize,
+        end: usize,
+        check_json: bool,
+    ) -> Result<(), ParseError> {
         if start < end {
             let seg = &self.input[start..end];
             for c in seg.chars() {
@@ -331,11 +337,18 @@ impl St {
         false
     }
 
-    fn read_plain_scalar(&mut self, node_indent: isize, within_flow: bool) -> Result<bool, ParseError> {
+    fn read_plain_scalar(
+        &mut self,
+        node_indent: isize,
+        within_flow: bool,
+    ) -> Result<bool, ParseError> {
         let mut c = self.ch(self.pos);
         if is_ws_or_eol(c)
             || is_flow_indicator(c)
-            || matches!(c, b'#' | b'&' | b'*' | b'!' | b'|' | b'>' | b'\'' | b'"' | b'%' | b'@' | b'`')
+            || matches!(
+                c,
+                b'#' | b'&' | b'*' | b'!' | b'|' | b'>' | b'\'' | b'"' | b'%' | b'@' | b'`'
+            )
         {
             return Ok(false);
         }
@@ -352,7 +365,8 @@ impl St {
         // js-yaml's `_line`, `_lineStart`, `_lineIndent`: set at each line
         // break before they are read
         #[allow(unused_assignments)]
-        let (mut l_line, mut l_line_start, mut l_line_indent) = (self.line, self.line_start, self.line_indent);
+        let (mut l_line, mut l_line_start, mut l_line_indent) =
+            (self.line, self.line_start, self.line_indent);
         while c != 0 {
             if c == b':' {
                 let f = self.ch(self.pos + 1);
@@ -364,7 +378,9 @@ impl St {
                 if is_ws_or_eol(p) {
                     break;
                 }
-            } else if self.pos == self.line_start && self.test_document_separator() || within_flow && is_flow_indicator(c) {
+            } else if self.pos == self.line_start && self.test_document_separator()
+                || within_flow && is_flow_indicator(c)
+            {
                 break;
             } else if is_eol(c) {
                 l_line = self.line;
@@ -440,7 +456,9 @@ impl St {
                 cap_start = self.pos;
                 cap_end = self.pos;
             } else if self.pos == self.line_start && self.test_document_separator() {
-                return Err(self.err("unexpected end of the document within a single quoted scalar"));
+                return Err(
+                    self.err("unexpected end of the document within a single quoted scalar")
+                );
             } else {
                 self.pos += 1;
                 if !(self.flavor == Flavor::Berry && is_ws(c)) {
@@ -495,7 +513,12 @@ impl St {
                     }
                     match char::from_u32(v) {
                         Some(ch) => out.push(ch),
-                        None => return Err(not_supported(self.pos, "escapes of surrogates or past U+10FFFF")),
+                        None => {
+                            return Err(not_supported(
+                                self.pos,
+                                "escapes of surrogates or past U+10FFFF",
+                            ));
+                        }
                     }
                     self.pos += 1;
                 } else {
@@ -510,7 +533,9 @@ impl St {
                 cap_start = self.pos;
                 cap_end = self.pos;
             } else if self.pos == self.line_start && self.test_document_separator() {
-                return Err(self.err("unexpected end of the document within a double quoted scalar"));
+                return Err(
+                    self.err("unexpected end of the document within a double quoted scalar")
+                );
             } else {
                 self.pos += 1;
                 if !(self.flavor == Flavor::Berry && is_ws(c)) {
@@ -584,7 +609,11 @@ impl St {
             c = self.ch(self.pos);
             if c == terminator {
                 self.pos += 1;
-                self.result = if is_mapping { Yaml::Map(map) } else { Yaml::Seq(seq) };
+                self.result = if is_mapping {
+                    Yaml::Map(map)
+                } else {
+                    Yaml::Seq(seq)
+                };
                 self.plain = false;
                 self.merge = false;
                 return Ok(true);
@@ -618,7 +647,14 @@ impl St {
                 self.store_pair(&mut map, &mut seen, key, key_merge, value, key_pos)?;
             } else if is_pair {
                 let mut one = Vec::new();
-                self.store_pair(&mut one, &mut BTreeSet::new(), key, key_merge, value, key_pos)?;
+                self.store_pair(
+                    &mut one,
+                    &mut BTreeSet::new(),
+                    key,
+                    key_merge,
+                    value,
+                    key_pos,
+                )?;
                 seq.push(Yaml::Map(one));
             } else {
                 seq.push(key);
@@ -709,7 +745,15 @@ impl St {
             }
             if self.line_indent < text_indent {
                 if chomping == KEEP {
-                    push_n(&mut out, '\n', if did_read_content { 1 + empty_lines } else { empty_lines });
+                    push_n(
+                        &mut out,
+                        '\n',
+                        if did_read_content {
+                            1 + empty_lines
+                        } else {
+                            empty_lines
+                        },
+                    );
                 } else if chomping == CLIP && did_read_content {
                     out.push('\n');
                 }
@@ -718,7 +762,15 @@ impl St {
             if folding {
                 if is_ws(c) {
                     at_more_indented = true;
-                    push_n(&mut out, '\n', if did_read_content { 1 + empty_lines } else { empty_lines });
+                    push_n(
+                        &mut out,
+                        '\n',
+                        if did_read_content {
+                            1 + empty_lines
+                        } else {
+                            empty_lines
+                        },
+                    );
                 } else if at_more_indented {
                     at_more_indented = false;
                     push_n(&mut out, '\n', empty_lines + 1);
@@ -730,7 +782,15 @@ impl St {
                     push_n(&mut out, '\n', empty_lines);
                 }
             } else {
-                push_n(&mut out, '\n', if did_read_content { 1 + empty_lines } else { empty_lines });
+                push_n(
+                    &mut out,
+                    '\n',
+                    if did_read_content {
+                        1 + empty_lines
+                    } else {
+                        empty_lines
+                    },
+                );
             }
             did_read_content = true;
             detected_indent = true;
@@ -790,7 +850,11 @@ impl St {
         Ok(false)
     }
 
-    fn read_block_mapping(&mut self, node_indent: isize, flow_indent: isize) -> Result<bool, ParseError> {
+    fn read_block_mapping(
+        &mut self,
+        node_indent: isize,
+        flow_indent: isize,
+    ) -> Result<bool, ParseError> {
         if self.v4() && self.first_tab_in_line.is_some() {
             return Ok(false);
         }
@@ -837,7 +901,9 @@ impl St {
                     key = core::mem::replace(&mut self.result, Yaml::Null);
                     key_merge = self.merge;
                 } else if detected {
-                    return Err(self.err("can not read an implicit mapping pair; a colon is missed"));
+                    return Err(
+                        self.err("can not read an implicit mapping pair; a colon is missed")
+                    );
                 } else {
                     // a scalar or flow collection, not a mapping: keep it
                     return Ok(true);
@@ -875,7 +941,13 @@ impl St {
         Ok(detected)
     }
 
-    fn compose_node(&mut self, parent_indent: isize, ctx: Ctx, allow_to_seek: bool, allow_compact: bool) -> Result<bool, ParseError> {
+    fn compose_node(
+        &mut self,
+        parent_indent: isize,
+        ctx: Ctx,
+        allow_to_seek: bool,
+        allow_compact: bool,
+    ) -> Result<bool, ParseError> {
         self.depth += 1;
         if self.depth > MAX_DEPTH {
             return Err(self.err("YAML nested deeper than 256 levels"));
@@ -904,11 +976,16 @@ impl St {
             allow_block_collections = at_new_line || allow_compact;
         }
         if indent_status == 1 || ctx == Ctx::BlockOut {
-            let flow_indent = if ctx == Ctx::FlowIn || ctx == Ctx::FlowOut { parent_indent } else { parent_indent + 1 };
+            let flow_indent = if ctx == Ctx::FlowIn || ctx == Ctx::FlowOut {
+                parent_indent
+            } else {
+                parent_indent + 1
+            };
             let block_indent = self.column();
             if indent_status == 1 {
                 if allow_block_collections
-                    && (self.read_block_sequence(block_indent)? || self.read_block_mapping(block_indent, flow_indent)?)
+                    && (self.read_block_sequence(block_indent)?
+                        || self.read_block_mapping(block_indent, flow_indent)?)
                     || self.read_flow_collection(flow_indent)?
                 {
                     has_content = true;
@@ -957,7 +1034,11 @@ impl St {
         if self.line_indent == 0 && self.ch(self.pos) == b'%' {
             return Err(not_supported(self.pos, "YAML directives"));
         }
-        if self.line_indent == 0 && self.ch(self.pos) == b'-' && self.ch(self.pos + 1) == b'-' && self.ch(self.pos + 2) == b'-' {
+        if self.line_indent == 0
+            && self.ch(self.pos) == b'-'
+            && self.ch(self.pos + 1) == b'-'
+            && self.ch(self.pos + 2) == b'-'
+        {
             self.pos += 3;
             self.skip_separation_space(true)?;
         }
@@ -1106,7 +1187,11 @@ fn yaml_int(data: &str) -> Option<String> {
     let neg = d[0] == b'-';
     let clean: String = data.chars().filter(|c| *c != '_').collect();
     let body = clean.trim_start_matches(['-', '+']);
-    let body = if clean.starts_with(['-', '+']) { &clean[1..] } else { body };
+    let body = if clean.starts_with(['-', '+']) {
+        &clean[1..]
+    } else {
+        body
+    };
     let v: f64 = if body == "0" {
         0.0
     } else if radix != 10 {
@@ -1125,7 +1210,10 @@ fn parse_radix(s: &str, radix: u32) -> f64 {
     for c in s.chars() {
         let d = c.to_digit(radix).unwrap_or(0);
         if !overflow {
-            match exact.checked_mul(radix as u128).and_then(|v| v.checked_add(d as u128)) {
+            match exact
+                .checked_mul(radix as u128)
+                .and_then(|v| v.checked_add(d as u128))
+            {
                 Some(v) => exact = v,
                 None => {
                     overflow = true;
@@ -1185,7 +1273,12 @@ fn is_timestamp(raw: &str) -> bool {
             false
         }
     };
-    if !(digits(&mut i, 4, 4) && lit(&mut i, b'-') && digits(&mut i, 1, 2) && lit(&mut i, b'-') && digits(&mut i, 1, 2)) {
+    if !(digits(&mut i, 4, 4)
+        && lit(&mut i, b'-')
+        && digits(&mut i, 1, 2)
+        && lit(&mut i, b'-')
+        && digits(&mut i, 1, 2))
+    {
         return false;
     }
     if i == b.len() {
@@ -1203,7 +1296,12 @@ fn is_timestamp(raw: &str) -> bool {
             return false;
         }
     }
-    if !(digits(&mut i, 1, 2) && lit(&mut i, b':') && digits(&mut i, 2, 2) && lit(&mut i, b':') && digits(&mut i, 2, 2)) {
+    if !(digits(&mut i, 1, 2)
+        && lit(&mut i, b':')
+        && digits(&mut i, 2, 2)
+        && lit(&mut i, b':')
+        && digits(&mut i, 2, 2))
+    {
         return false;
     }
     if lit(&mut i, b'.') {
@@ -1228,7 +1326,6 @@ fn is_timestamp(raw: &str) -> bool {
     }
     i == b.len()
 }
-
 
 /// The finite-number alternatives of js-yaml's YAML_FLOAT_PATTERN.
 fn float_shape(b: &[u8]) -> bool {
@@ -1276,7 +1373,11 @@ fn float_shape(b: &[u8]) -> bool {
 
 /// JavaScript `parseFloat` on an already validated float text.
 fn parse_float_prefix(s: &str) -> Option<f64> {
-    let t = if s.starts_with('.') { format!("0{s}") } else { s.to_string() };
+    let t = if s.starts_with('.') {
+        format!("0{s}")
+    } else {
+        s.to_string()
+    };
     let t = if t.ends_with('.') { format!("{t}0") } else { t };
     let t = t.replace(".e", ".0e");
     t.parse::<f64>().ok()
@@ -1332,7 +1433,6 @@ pub(crate) fn js_number(v: f64) -> String {
     out
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1374,28 +1474,59 @@ mod tests {
 
     #[test]
     fn pnpm_shapes() {
-        let y = p("lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      debug:\n        specifier: ^4.3.4\n        version: 4.4.3(supports-color@7.2.0)\n\npackages:\n\n  '@esbuild/aix-ppc64@0.20.2':\n    resolution: {integrity: sha512-D+E==, tarball: https://r.example/x.tgz}\n    cpu: [ppc64]\n    engines: {node: '>=12'}\n\n  is-number@7.0.0: {}\n");
+        let y = p(
+            "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      debug:\n        specifier: ^4.3.4\n        version: 4.4.3(supports-color@7.2.0)\n\npackages:\n\n  '@esbuild/aix-ppc64@0.20.2':\n    resolution: {integrity: sha512-D+E==, tarball: https://r.example/x.tgz}\n    cpu: [ppc64]\n    engines: {node: '>=12'}\n\n  is-number@7.0.0: {}\n",
+        );
         assert_eq!(y.get("lockfileVersion"), Some(&Yaml::Str("9.0".into())));
         let imp = y.get("importers").unwrap().get(".").unwrap();
         let d = imp.get("dependencies").unwrap().get("debug").unwrap();
-        assert_eq!(d.get("version").unwrap().str(), Some("4.4.3(supports-color@7.2.0)"));
-        let pk = y.get("packages").unwrap().get("@esbuild/aix-ppc64@0.20.2").unwrap();
+        assert_eq!(
+            d.get("version").unwrap().str(),
+            Some("4.4.3(supports-color@7.2.0)")
+        );
+        let pk = y
+            .get("packages")
+            .unwrap()
+            .get("@esbuild/aix-ppc64@0.20.2")
+            .unwrap();
         let r = pk.get("resolution").unwrap();
         assert_eq!(r.get("integrity").unwrap().str(), Some("sha512-D+E=="));
-        assert_eq!(r.get("tarball").unwrap().str(), Some("https://r.example/x.tgz"));
-        assert_eq!(pk.get("cpu"), Some(&Yaml::Seq(alloc::vec![Yaml::Str("ppc64".into())])));
-        assert_eq!(y.get("packages").unwrap().get("is-number@7.0.0"), Some(&Yaml::Map(alloc::vec![])));
-        assert_eq!(p("lockfileVersion: 5.4\n").get("lockfileVersion"), Some(&Yaml::Num("5.4".into())));
+        assert_eq!(
+            r.get("tarball").unwrap().str(),
+            Some("https://r.example/x.tgz")
+        );
+        assert_eq!(
+            pk.get("cpu"),
+            Some(&Yaml::Seq(alloc::vec![Yaml::Str("ppc64".into())]))
+        );
+        assert_eq!(
+            y.get("packages").unwrap().get("is-number@7.0.0"),
+            Some(&Yaml::Map(alloc::vec![]))
+        );
+        assert_eq!(
+            p("lockfileVersion: 5.4\n").get("lockfileVersion"),
+            Some(&Yaml::Num("5.4".into()))
+        );
     }
 
     #[test]
     fn berry_shapes() {
         let src = "# comment\n__metadata:\n  version: 10\n  cacheKey: 10c0\n\n\"ms@npm:2.1.3, ms@npm:^2.1.3\":\n  version: 2.1.3\n  resolution: \"ms@npm:2.1.3\"\n  conditions: os=aix & cpu=ppc64\n  dependenciesMeta:\n    \"@esbuild/aix-ppc64\":\n      optional: true\n";
         let y = parse(src, FAILSAFE).unwrap().root;
-        assert_eq!(y.get("__metadata").unwrap().get("version").unwrap().str(), Some("10"));
+        assert_eq!(
+            y.get("__metadata").unwrap().get("version").unwrap().str(),
+            Some("10")
+        );
         let e = y.get("ms@npm:2.1.3, ms@npm:^2.1.3").unwrap();
-        assert_eq!(e.get("conditions").unwrap().str(), Some("os=aix & cpu=ppc64"));
-        let m = e.get("dependenciesMeta").unwrap().get("@esbuild/aix-ppc64").unwrap();
+        assert_eq!(
+            e.get("conditions").unwrap().str(),
+            Some("os=aix & cpu=ppc64")
+        );
+        let m = e
+            .get("dependenciesMeta")
+            .unwrap()
+            .get("@esbuild/aix-ppc64")
+            .unwrap();
         assert_eq!(m.get("optional").unwrap().str(), Some("true"));
     }
 
@@ -1403,7 +1534,10 @@ mod tests {
     fn duplicates() {
         let d = parse("a:\n  b: 1\n  b: 2\n", FAILSAFE).unwrap();
         assert_eq!(d.root.get("a").unwrap().get("b").unwrap().str(), Some("2"));
-        assert_eq!(d.duplicates, alloc::vec![(alloc::vec![String::from("a")], String::from("b"))]);
+        assert_eq!(
+            d.duplicates,
+            alloc::vec![(alloc::vec![String::from("a")], String::from("b"))]
+        );
         let e = parse("a: 1\na: 2\n", CORE).unwrap_err();
         assert!(e.message.contains("duplicated mapping key"), "{e}");
         // keys compare after resolution, as js-yaml's String(key)
@@ -1413,19 +1547,63 @@ mod tests {
     #[test]
     fn scalars_and_blocks() {
         assert_eq!(p("a: 'it''s'\n").get("a").unwrap().str(), Some("it's"));
-        assert_eq!(p("a: \"x\\u0041\\ty\"\n").get("a").unwrap().str(), Some("xA\ty"));
-        assert_eq!(p("a: \"one\n  two\"\n").get("a").unwrap().str(), Some("one two"));
+        assert_eq!(
+            p("a: \"x\\u0041\\ty\"\n").get("a").unwrap().str(),
+            Some("xA\ty")
+        );
+        assert_eq!(
+            p("a: \"one\n  two\"\n").get("a").unwrap().str(),
+            Some("one two")
+        );
         assert_eq!(p("a: plain # c\n").get("a").unwrap().str(), Some("plain"));
-        assert_eq!(p("a: one\n  two\nb: 1\n").get("a").unwrap().str(), Some("one two"));
-        assert_eq!(p("a: |-\n  l1\n  l2\nb: x\n").get("a").unwrap().str(), Some("l1\nl2"));
-        assert_eq!(p("a: |\n  l1\n\n  l2\n").get("a").unwrap().str(), Some("l1\n\nl2\n"));
-        assert_eq!(p("a: >\n  l1\n  l2\n\n  l3\n").get("a").unwrap().str(), Some("l1 l2\nl3\n"));
-        assert_eq!(p("a:\n- x\n- y\nb: z\n").get("a"), Some(&Yaml::Seq(alloc::vec![Yaml::Str("x".into()), Yaml::Str("y".into())])));
-        assert_eq!(p("a:\n  - k: v\n    j: w\n").get("a"), Some(&Yaml::Seq(alloc::vec![Yaml::Map(alloc::vec![(String::from("k"), Yaml::Str("v".into())), (String::from("j"), Yaml::Str("w".into()))])])));
-        assert_eq!(p("a: {x: [1, 2],\n  y: 'z'}\n").get("a").unwrap().get("y").unwrap().str(), Some("z"));
+        assert_eq!(
+            p("a: one\n  two\nb: 1\n").get("a").unwrap().str(),
+            Some("one two")
+        );
+        assert_eq!(
+            p("a: |-\n  l1\n  l2\nb: x\n").get("a").unwrap().str(),
+            Some("l1\nl2")
+        );
+        assert_eq!(
+            p("a: |\n  l1\n\n  l2\n").get("a").unwrap().str(),
+            Some("l1\n\nl2\n")
+        );
+        assert_eq!(
+            p("a: >\n  l1\n  l2\n\n  l3\n").get("a").unwrap().str(),
+            Some("l1 l2\nl3\n")
+        );
+        assert_eq!(
+            p("a:\n- x\n- y\nb: z\n").get("a"),
+            Some(&Yaml::Seq(alloc::vec![
+                Yaml::Str("x".into()),
+                Yaml::Str("y".into())
+            ]))
+        );
+        assert_eq!(
+            p("a:\n  - k: v\n    j: w\n").get("a"),
+            Some(&Yaml::Seq(alloc::vec![Yaml::Map(alloc::vec![
+                (String::from("k"), Yaml::Str("v".into())),
+                (String::from("j"), Yaml::Str("w".into()))
+            ])]))
+        );
+        assert_eq!(
+            p("a: {x: [1, 2],\n  y: 'z'}\n")
+                .get("a")
+                .unwrap()
+                .get("y")
+                .unwrap()
+                .str(),
+            Some("z")
+        );
         assert_eq!(p("---\na: 1\n...\n").get("a"), Some(&Yaml::Num("1".into())));
         assert_eq!(p("a:\nb: 1\n").get("a"), Some(&Yaml::Null));
-        assert_eq!(p("local-dir@file:local:\n  x: 1\n").get("local-dir@file:local").unwrap().get("x"), Some(&Yaml::Num("1".into())));
+        assert_eq!(
+            p("local-dir@file:local:\n  x: 1\n")
+                .get("local-dir@file:local")
+                .unwrap()
+                .get("x"),
+            Some(&Yaml::Num("1".into()))
+        );
         assert_eq!(p(""), Yaml::Null);
     }
 
@@ -1565,7 +1743,9 @@ mod corpus {
                     (Err(_), _) => false,
                 };
                 if !ok {
-                    fails.push(format!("{mode}: {src:?}\n  js-yaml: {want}\n  lockdiff: {got:?}"));
+                    fails.push(format!(
+                        "{mode}: {src:?}\n  js-yaml: {want}\n  lockdiff: {got:?}"
+                    ));
                 }
             }
         }
@@ -1574,17 +1754,27 @@ mod corpus {
 
     #[test]
     fn js_yaml_corpus() {
-        let mut corpora = alloc::vec![(String::from("committed"), String::from(include_str!("../../tests/data/yaml/corpus.jsonl")))];
+        let mut corpora = alloc::vec![(
+            String::from("yaml corpus"),
+            String::from(include_str!("../../tests/data/yaml/corpus.jsonl"))
+        )];
         if let Ok(p) = std::env::var("LOCKDIFF_YAML_CORPUS") {
             corpora.push((p.clone(), std::fs::read_to_string(&p).unwrap()));
         }
         for (name, c) in corpora {
             let (n, refused, fails) = check(&c);
-            println!("{name}: {n} documents x 3 readers, {refused} refusals, {} mismatches", fails.len());
+            println!(
+                "{name}: {n} documents x 3 readers, {refused} refusals, {} mismatches",
+                fails.len()
+            );
             for f in fails.iter().take(15) {
                 println!("{f}");
             }
-            assert!(fails.is_empty(), "{} mismatches with js-yaml in {name}", fails.len());
+            assert!(
+                fails.is_empty(),
+                "{} mismatches with js-yaml in {name}",
+                fails.len()
+            );
         }
     }
 }

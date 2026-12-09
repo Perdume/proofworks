@@ -220,7 +220,7 @@ YARN1 = {
     'integrity-missing': (y1_integrity_missing, ['integrity-missing']),
 }
 
-# --- Yarn 2+ (Yarn 4.19.0, __metadata version 8, cacheKey 10c0) ---------------
+# --- Yarn 2+ (Yarn 4.19.0, __metadata version 10, cacheKey 10c0) -------------
 
 def berry_block(text, key):
     start = text.index(f'\n"{key}":\n') + 1

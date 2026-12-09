@@ -8,11 +8,11 @@ popular repositories, picked by collect.py: every lockfileVersion transition,
 then dependency-bot updates and ordinary commits spread over each history;
 and 12 changes of yarn.lock (Yarn 1 and Yarn 2+, one project moving from
 Yarn 1 to Yarn 2+) and pnpm-lock.yaml (lockfile v5.4, v6 and v9, two
-projects moving from v6 to v9) between release tags of 7 projects, picked by
+projects moving from v6 to v9) between release tags of 8 projects, picked by
 hand. This script
 
-1. fetches the 286 lockfiles from raw.githubusercontent.com at their commits
-   or tags (cached by sha256 under target/oracle-cache/lockdiff-corpus/, each
+1. fetches the 282 distinct lockfiles from raw.githubusercontent.com at their
+   commits or tags (cached by sha256 under target/oracle-cache/lockdiff-corpus/, each
    checked against the sha256 in pairs.tsv);
 2. reads every file with its package manager (../inventory.js: npm's
    Arborist.loadVirtual, the code behind `npm ls --all --package-lock-only`;

@@ -107,13 +107,25 @@ fn identical_lockfiles_report_nothing() {
 #[test]
 fn yarn_duplicates_name_the_entry_yarn_keeps() {
     let r = report("yarn/basic-yarn1.lock", "signals/yarn1-duplicate-key.lock");
-    let dup = r.signals.iter().find(|s| s.kind == SignalKind::DuplicateKey).unwrap();
+    let dup = r
+        .signals
+        .iter()
+        .find(|s| s.kind == SignalKind::DuplicateKey)
+        .unwrap();
     assert_eq!((dup.name.as_str(), dup.version.as_str()), ("ms", "2.1.3"));
     assert_eq!(dup.id, "[\"ms@2.1.3, ms@^2.1.3\"]");
-    let host = r.signals.iter().find(|s| s.kind == SignalKind::NewHost).unwrap();
+    let host = r
+        .signals
+        .iter()
+        .find(|s| s.kind == SignalKind::NewHost)
+        .unwrap();
     assert_eq!(host.after.as_deref(), Some("evil.example"));
     let r = report("yarn/basic-berry4.lock", "signals/berry-duplicate-key.lock");
-    let dup = r.signals.iter().find(|s| s.kind == SignalKind::DuplicateKey).unwrap();
+    let dup = r
+        .signals
+        .iter()
+        .find(|s| s.kind == SignalKind::DuplicateKey)
+        .unwrap();
     assert_eq!(dup.id, "[\"ms@npm:2.1.3, ms@npm:^2.1.3\"]");
 }
 
