@@ -787,6 +787,89 @@ fn commands_git_runs_without_a_shell() {
 }
 
 #[test]
+fn signing_that_cannot_work() {
+    let s = Scenario {
+        name: "signing",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[commit]\n\tgpgSign = true\n[tag]\n\tgpgSign = true\n[gpg]\n\tformat = ssh\n\
+                 \tprogram = no-such-gpg\n[gpg \"openpgp\"]\n\tprogram = signer\n",
+            ),
+            ("bin/signer", "#!/bin/sh\n"),
+        ],
+        dirs: &["exec"],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join("bin/signer");
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let run = || {
+        let out = command(BIN, &s, &root).arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    // gpg.openpgp.program comes last, so git never runs gpg.program's
+    // missing command; ssh signing needs ssh-keygen and a key.
+    let tag = "making a tag dies, even git tag NAME (tag.gpgSign makes every new tag annotated \
+               and signed)";
+    let no_key = "(\"either user.signingkey or gpg.ssh.defaultKeyCommand needs to be configured\")";
+    assert_eq!(
+        run(),
+        format!(
+            "{{root}}/home/.gitconfig:2: MissingCommand: commit.gpgSign = true signs with \
+             ssh-keygen (gpg.format = ssh), which is not installed (not on PATH): every git \
+             commit dies (\"cannot run ssh-keygen\")\n\
+             {{root}}/home/.gitconfig:2: NoSigningKey: commit.gpgSign = true with gpg.format = \
+             ssh, and neither user.signingKey nor gpg.ssh.defaultKeyCommand is set: every git \
+             commit dies {no_key}\n\
+             {{root}}/home/.gitconfig:4: MissingCommand: tag.gpgSign = true signs with \
+             ssh-keygen (gpg.format = ssh), which is not installed (not on PATH): {tag} \
+             (\"cannot run ssh-keygen\")\n\
+             {{root}}/home/.gitconfig:4: NoSigningKey: tag.gpgSign = true with gpg.format = ssh, \
+             and neither user.signingKey nor gpg.ssh.defaultKeyCommand is set: {tag} {no_key}\n"
+        )
+    );
+    // openpgp with the default program, gpg, not installed; the program
+    // key that comes last is missing.
+    let config = root.join("home/.gitconfig");
+    std::fs::write(
+        &config,
+        "[commit]\n\tgpgSign\n[gpg \"openpgp\"]\n\tprogram = signer\n[gpg]\n\tprogram = no-such-gpg\n",
+    )
+    .unwrap();
+    assert_eq!(
+        run(),
+        "{root}/home/.gitconfig:6: MissingCommand: gpg.program runs no-such-gpg, which is not \
+         installed (not on PATH): signing (commit -S, commit.gpgSign, tag -s) dies\n"
+    );
+    std::fs::write(
+        &config,
+        "[commit]\n\tgpgSign = yes\n[tag]\n\tgpgSign = false\n",
+    )
+    .unwrap();
+    assert_eq!(
+        run(),
+        "{root}/home/.gitconfig:2: MissingCommand: commit.gpgSign = true signs with gpg \
+         (gpg.format = openpgp, the default), which is not installed (not on PATH): every git \
+         commit dies (\"cannot run gpg\")\n"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn valueless_crash() {
     let s = Scenario {
         name: "valueless",

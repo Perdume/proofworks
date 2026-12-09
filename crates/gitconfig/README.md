@@ -260,7 +260,9 @@ By default it shows three kinds of findings:
   git runs without a shell and so not as written (`gpg.program = gpg2
   --batch` looks for a program called `gpg2 --batch`; git 2.50 and older
   do not expand `~/` in `gpg.program`, and no release does in
-  `core.askPass`);
+  `core.askPass`); signing that cannot work (`commit.gpgSign = true`
+  without gpg, ssh signing without `user.signingKey`, `gpg.format =
+  SSH`, which git refuses only when it signs);
 - what git silently ignores: a misspelt key, with the key it most likely
   means; a key in a file git does not read it from (`safe.directory` in a
   repository's config, `core.worktree` in `~/.gitconfig` or an included
