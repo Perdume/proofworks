@@ -1,0 +1,44 @@
+=== Round 27: npm semver range satisfaction -- faithful node-semver replication ===
+Date: 2026-12-09
+Self-directed target (coordinator's named seeds exhausted). Extends round 25
+(verdiff, version-string acceptance) to version *range* matching.
+
+Oracle (runnable reference implementation):
+  - node-semver (`semver`), satisfies(version, range), default options
+    (loose=false, includePrerelease=false). The npm reference.
+
+gen.py builds 9274 unique (version, range) pairs -- crafted edge cases across
+every operator/rule, plus ~8000 fuzzed over npm's full range grammar -- records
+node-semver's range validity + satisfaction, and emits
+crates/semverreq/tests/corpus.rs. A third party reruns gen.py (make verify-full,
+needs `npm install semver`).
+
+semverreq (crates/semverreq): a faithful port of node-semver's range pipeline --
+  * whitespace normalize, split on `||`;
+  * per set: strip build metadata, hyphen-range replace (`a - b`), operator trim
+    (`> 1.2.3` -> `>1.2.3`), then per token caret -> tilde -> x-range -> star
+    replacement, >=0.0.0 -> ANY, parse into primitive comparators;
+  * per-set null-set collapse and Range-level reduction (a null-set `||` branch
+    is dropped; a lone-ANY branch reduces the whole range to `*`);
+  * testSet: every comparator passes AND node's prerelease rule (a prerelease
+    version only satisfies a set when a comparator pins the same M.m.p).
+SemVer precedence (compare) is reused from round 25.
+
+Fuzz-found subtleties, each pinned to node's source:
+  - replaceStars: a bare `*`/`x`/`X` must collapse to the empty (ANY) comparator
+    *after* x-range expansion (I initially omitted it -> 2054 ranges mis-rejected).
+  - Range-level reduction: `... || ~*` makes the whole range `*`, and a bare `*`
+    rejects a prerelease version (no comparator pins its tuple) -> the single
+    remaining sat mismatch, fixed by porting the constructor's set reduction.
+  - caret on 0.x/0.0.x and prerelease lower bounds (`^1.2.3-alpha` ->
+    `>=1.2.3-alpha <2.0.0-0`), tilde partials, hyphen partial expansion.
+
+RESULT: valid_range + satisfies == node-semver on all 9274 cases (0 mismatches;
+1509 satisfied). Robustness: 200k random (version, range) pairs never panic and
+are deterministic; an invalid range is never satisfied.
+
+Red-team: every polyglot supply-chain tool that reads package.json ranges needs
+npm semantics, but Rust's `semver` crate is Cargo-only -- it cannot parse `||`,
+hyphen, or x-ranges, and its prerelease/caret rules differ. No no_std, zero-dep
+Rust crate offered npm range matching. Oracle is a runnable reference; a third
+party reruns gen.py. SURVIVES.
