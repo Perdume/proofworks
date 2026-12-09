@@ -4,7 +4,7 @@ use alloc::borrow::Cow;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::build::{DEL, HID, INS, MAX_CELLS, NOTEREF, ParaBuf, Sink, cell_text, expand, visible};
+use crate::build::{Carry, DEL, HID, INS, MAX_CELLS, NOTEREF, ParaBuf, Sink, cell_text, expand, visible};
 use crate::numfmt::{Fmt, bullet};
 use crate::parts::{self, Parts};
 use crate::xml::{Dom, NodeId, Ns};
@@ -424,7 +424,7 @@ impl<'d, 's> Walker<'d, 's> {
         if nest > MAX_NEST {
             return Ok(());
         }
-        let mut carry: Option<ParaBuf> = None;
+        let mut carry: Option<Carry> = None;
         for c in dom.children(id) {
             let n = dom.node(c);
             if n.ns == Ns::Mc && n.local == "AlternateContent" {
@@ -470,9 +470,10 @@ impl<'d, 's> Walker<'d, 's> {
         Ok(())
     }
 
-    fn flush_carry(&mut self, carry: &mut Option<ParaBuf>, sink: &mut Sink) {
-        if let Some(buf) = carry.take() {
-            sink.push(Block::Para(buf.into_para(0, 0, String::new())));
+    fn flush_carry(&mut self, carry: &mut Option<Carry>, sink: &mut Sink) {
+        if let Some(c) = carry.take() {
+            let (s, l, label) = c.look.unwrap_or_default();
+            sink.push(Block::Para(c.buf.into_para(s, l, label)));
         }
     }
 
@@ -533,7 +534,7 @@ impl<'d, 's> Walker<'d, 's> {
         dom: &Dom,
         id: NodeId,
         sink: &mut Sink,
-        carry: &mut Option<ParaBuf>,
+        carry: &mut Option<Carry>,
         nest: usize,
     ) -> Result<Option<NodeId>, Error> {
         let ppr = dom.child(id, Ns::W, "pPr");
@@ -565,9 +566,12 @@ impl<'d, 's> Walker<'d, 's> {
         let mut buf = ParaBuf::default();
         self.inline(dom, id, 0, &mut buf, sink, nest)?;
         let mark_hidden = mark_hidden.unwrap_or(self.para_vanish);
-        if let Some(mut prev) = carry.take() {
-            prev.append(buf);
-            buf = prev;
+        let mut look = None;
+        if let Some(prev) = carry.take() {
+            let mut b = prev.buf;
+            b.append(buf);
+            buf = b;
+            look = prev.look;
         }
         let merge = match self.opts.revisions {
             Revisions::Accept => mark_del,
@@ -575,13 +579,31 @@ impl<'d, 's> Walker<'d, 's> {
             Revisions::Show => false,
         };
         if merge && sect.is_none() {
-            *carry = Some(buf);
+            if look.is_none() && !buf.text.is_empty() {
+                look = Some(self.look(pstyle, num, outline));
+            }
+            *carry = Some(Carry { buf, look });
             return Ok(None);
         }
         if mark_hidden && buf.text.is_empty() && self.opts.hidden == Hidden::Drop {
             sink.blocks.append(&mut sink.pending);
             return Ok(sect);
         }
+        let (style_level, list_level, label) = match look {
+            Some(l) => l,
+            None => self.look(pstyle, num, outline),
+        };
+        sink.push(Block::Para(buf.into_para(style_level, list_level, label)));
+        Ok(sect)
+    }
+
+    /// Heading level, list level and list label of a paragraph (counting it in its list).
+    fn look(
+        &mut self,
+        pstyle: Option<&str>,
+        num: Option<(Option<u32>, Option<u8>)>,
+        outline: Option<u8>,
+    ) -> (u8, u8, String) {
         // heading level
         let level = outline.or_else(|| self.styles.chain(pstyle).find_map(|s| s.outline)).or_else(|| {
             self.styles.chain(pstyle).find_map(|s| {
@@ -625,8 +647,7 @@ impl<'d, 's> Walker<'d, 's> {
                 list_level = l as u8 + 1;
             }
         }
-        sink.push(Block::Para(buf.into_para(style_level, list_level, label)));
-        Ok(sect)
+        (style_level, list_level, label)
     }
 
     fn inline(
@@ -714,7 +735,16 @@ impl<'d, 's> Walker<'d, 's> {
                 continue;
             }
             let text: Option<Cow<str>> = match n.local {
-                "t" | "delText" => Some(Cow::Owned(dom.text(c))),
+                "t" | "delText" => {
+                    // without xml:space="preserve", Word and LibreOffice drop the
+                    // white space at both ends
+                    let t = dom.text(c);
+                    if dom.attr(c, Ns::Xml, "space") == Some("preserve") {
+                        Some(Cow::Owned(t))
+                    } else {
+                        Some(Cow::Owned(t.trim_matches([' ', '\t', '\n', '\r']).into()))
+                    }
+                }
                 "tab" | "ptab" => Some(Cow::Borrowed("\t")),
                 "br" => match dom.attr(c, Ns::W, "type") {
                     Some("page" | "column") => None,

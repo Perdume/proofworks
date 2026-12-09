@@ -1,7 +1,8 @@
 # What fastdate found
 
-Two kinds of results: a proof about a published algorithm, and a measured
-comparison of how widely used date libraries read RFC 3339 and HTTP-date.
+Two kinds of results: proofs about published algorithms (Joffe's 64-bit date
+algorithm, section 1, and the rest of his date and time series, section 6), and a
+measured comparison of how widely used date libraries read RFC 3339 and HTTP-date.
 
 **Disclosure status: nothing here has been reported upstream.** This repository
 is private; whether and how to report the parser behaviours below is the
@@ -153,3 +154,67 @@ parsing) produce the same SHA-256 digests from fastdate and from chrono 0.4.45 /
 jiff 0.2.46 / httpdate 1.0.3. The digests are committed
 (`tests/data/oracle_digests.txt`), so `cargo test` checks fastdate against them
 without network access.
+
+## 6. Joffe's date and time series: every stated range settled
+
+Ben Joffe's articles after the 64-bit date algorithm (day of week, safe-date, leap
+year, time of day, and the draft on ordinal dates) state ranges for over 300
+functions; the day-of-week repository tests its 8- to 32-bit claims exhaustively and
+samples the 64-bit ones. All of them are settled here ([`PROOF.md`](PROOF.md) part II, table
+[`proofs/series.tsv`](proofs/series.tsv), 64-bit certificate
+[`proofs/series64.cert`](proofs/series64.cert), code pinned in
+[`research/fastdate/joffe-series/SOURCES.md`](../../research/fastdate/joffe-series/SOURCES.md)).
+
+| | |
+|---|---|
+| Stated ranges | 307 exact (right on the range, and wrong just outside it unless the range is the whole input type), 0 right beyond the stated range, 2 wrong |
+| 64-bit claims | the 56 64-bit day-of-week ranges are now proved, not sampled: residue-class certificate, re-derived by a black-box Rust checker (0.2 s) and a Python checker (1.2 s) |
+| Without a stated range | 20 functions get their exact range (below) |
+| Mutants | 236 single-unit changes of day-of-week constants: 127 break the range, 109 keep it; prover and checker agree on all |
+
+**One defect: the article's month-and-day pseudo-code.** "Fast Month & Day from
+Year/Ordinal/Leap" in the draft
+[fast-ordinal-date](https://www.benjoffe.com/fast-ordinal-date) (2026-01-03) chooses
+the shift with `ordinal < 59 + leap`. That puts the last day of February in March's
+branch:
+
+| input | article's pseudo-code | right |
+|---|---|---|
+| ordinal 59, common year | February 30 | February 28 |
+| ordinal 60, leap year | February 30 | February 29 |
+
+Both `SCALE = 1` and `SCALE = 2`; every other input of the 731 is right. The code in
+the article's repository (`benjoffe_ordinal_alternative.hpp`, revision `e35f46b8`)
+has `ordinal <= 59 + leap` and is right on all 731 inputs, so the defect is in the
+article's text only. `fastdate::month_day_from_ordinal` uses the repository version.
+Not reported upstream (see the disclosure note above).
+
+**Exact ranges where the series states none.**
+
+| function | right on exactly | note |
+|---|---|---|
+| `isleap64_benjoffe` (64-bit fuzzy century, `leap_tests.cpp`) | every `i64` | now `fastdate::is_leap_year` |
+| `isleap16_benjoffe` | every `i16` | |
+| Hüffner `u64` | `0..=5,965,232,499` (stated), wrong on 5,965,232,500 | cannot be widened to more of `u64` or to `i64` with these constants |
+| ordinal date 64-bit, `i64` input, published `ERAS = 5e9` | `-730,485,000,719,528..=650,569,433,287,357` (-2,000,000,000,000-01-01 to 1,781,198,611,899-12-31) | next day: a common century year reported as leap |
+| the same, `ERAS = 4,726,498,260` | `-690,527,217,010,748..=690,527,216,996,137` | balanced around 1970; now `fastdate::ordinal_from_days` |
+| ordinal date 64-bit, `int32_t` input as published | every `i32` | |
+| time of day `ns1`, `ns4` | `0..=2,255,818,999,999,999` ns (26.1 days) | |
+| `ns2` | every `u64` | |
+| `ns3` | `0..=2,167,199,999,991,807` ns (25.1 days) | |
+| `ns5` | `0..=94,559,031,295,487` ns (26.3 hours) | ends where `(t >> 9) * 99881871` wraps |
+| `ns6` | `0..=233,500,999,999,487` ns (64.9 hours) | |
+| V3b, V3c, V3 64-bit b | `0..=2,255,818`, `0..=2,257,198`, `0..=2,257,198` s | |
+| `ds1`, `cs1`, `cs2`, `ms1` | `0..=1,187,998` ds, `0..=13,055,998` cs, `0..=225,581,899` cs, `0..=2,257,198,999` ms | |
+| leap-second version 2 | `0..=86,400` | |
+| Neri fixed point | `0..=97,612,918` s | |
+
+**In fastdate.** Three proved functions replace the previous code, each faster in the
+same-process benchmark (`fastdate series-bench`, median of per-round ratios, 4 vCPU
+Xeon):
+
+| function | before | now | ns per value |
+|---|---|---|---|
+| `Weekday::from_days` | `rem_euclid(7)` | Joffe `get_weekday_64e3`, every `i64` | 1.29 -> 0.86 (Hinnant 3.07) |
+| `is_leap_year` | Neri-Schneider v1 | 64-bit fuzzy century, every `i64` | 0.98 -> 0.96 (textbook 2.02) |
+| `ordinal_from_days` (new) | civil date + cumulative table | Joffe ordinal64, balanced | 3.71 -> 2.11 (Hinnant + table 9.59) |

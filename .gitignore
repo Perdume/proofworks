@@ -47,3 +47,5 @@ node_modules/
 # datefmt .NET oracle build output (research/datefmt/record.sh)
 /research/datefmt/oracles/dotnet/obj/
 /research/datefmt/oracles/dotnet/bin/
+# yamlguard reader oracles (research/yamlguard/readers/install.sh)
+/research/yamlguard/readers/bin/

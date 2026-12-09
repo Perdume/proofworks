@@ -37,7 +37,7 @@ make cli          # 바이너리 전부를 빌드하고 아래 규칙을 하나�
 예외는 git과 똑같이 동작하는 것이 목적인 두 도구다. [gitconfig](crates/gitconfig)는 git config의 결과 코드(0, 1, 3, 128)를,
 [ignorespec](crates/ignorespec)의 `check`/`why`는 git check-ignore의 결과 코드(0 무시됨, 1 하나도 무시 안 됨, 128 오류)를
 그대로 쓴다. 두 도구도 사용 오류만은 git의 129 대신 2로 통일했다. [satkit](crates/satkit)은 SAT 대회 관례(`solve` 10 sat,
-20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다. [seatplan](crates/seatplan) `solve`는 시간 안에 배치를 못 찾으면 3이다. [hwp5read](crates/hwp5read)는 암호·배포용·보안(DRM) 문서를 3으로 따로 알린다(손상·한글 문서 아님은 1).
+20 unsat, 0 unknown, `maxsat` 30 optimum)를 따르고 사용 오류만 2다. [seatplan](crates/seatplan) `solve`는 시간 안에 배치를 못 찾으면 3이다. [proctor](crates/proctor) `solve`도 같다(0 배정, 1 규칙 충돌, 3 작업량 초과; `check`는 0 모두 지킴, 1 어김). [hwp5read](crates/hwp5read)는 암호·배포용·보안(DRM) 문서를 3으로 따로 알린다(손상·한글 문서 아님은 1).
 
 ## 오류 메시지
 
@@ -110,7 +110,7 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
   `src/cli_std.rs`로 복사한다. 복사본이 원본과 다르면 `make cli`가 실패한다. 고칠 때는 `scripts/cli_std.rs`를 고치고 `scripts/cli-sync.sh`를 돌린다.
 - proofkit은 자체 CLI 계층을 쓰지만 같은 검사(도움말, 버전, 사용 오류, 터미널, JSON)를 통과해야 한다.
 - [scripts/cli-conformance.py](scripts/cli-conformance.py)는 바이너리마다 표준입력을 열어 둔 파이프, 터미널(pty), `/dev/null` 세 가지로
-  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 57개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
+  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 62개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
 
 ## 이번 통일로 바뀐 동작
 
@@ -128,6 +128,8 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - [img2pdf](crates/img2pdf): `--json`과 `inspect` 줄 앞에 `input`, `ok`, `findings`가 붙었고, 거절된 그림도 `--json`이면 한 줄을 쓴다.
 - [stampcut](crates/stampcut): `--json`과 `inspect` 줄 앞에 `input`, `ok`, `findings`가 붙었다. 읽을 수 없는 그림과 잉크가 없는 그림은 종료 1(이전 2), `--json`이면 `ok: false` 한 줄.
 - [inkmask](crates/inkmask) `--json`: 보고서 앞에 `input`, `ok`, `findings`(잉크가 없으면 `inkmask/no-ink`)가 붙었고, 그림이 아닌 입력도 `ok: false` 한 줄을 쓴다(종료 1 그대로).
+- [drawproof](crates/drawproof) `--json`: `input`, `ok`, `findings`가 앞에 붙었다. `verify --json`의 맨 앞 `ok`는 공통 필드가 됐고 실패한 검사는 `drawproof/<id>` finding이다. `--version`과 다른 인자 뒤의 `--help`를 이제 받는다.
+- [ramsey](crates/ramsey): 도움말에 사용법·종료 코드 절이 생겼고 `--version`과 다른 인자 뒤의 `--help`를 받는다.
 - [sheetform](crates/sheetform) `--json`(inspect, form, convert): 보고서 앞에 `input`, `ok`, `findings`(convert는 확인할 값마다 `sheetform/<종류>`, 빈 필수 칸은 `high`)가 붙었고, 거절된 파일·레시피도 `ok: false` 한 줄을 쓴다.
 - [sheetdiff](crates/sheetdiff) `--json`: 비교 결과 앞에 `input`(두 파일), `ok`(같음), `findings`(추가·삭제·바뀐 줄, 열 변화, 겹치는 키는 `high`)가 붙었다.
 - [wdiff](crates/wdiff) `--json`: `stats`, `hunks` 앞에 `input`(두 파일), `ok`(바뀐 것 없음), `findings`(바뀐 종류마다 하나, 금액·날짜·기간·비율·조항은 `high`)가 붙었다.

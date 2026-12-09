@@ -9,8 +9,8 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::diff::Names;
-use crate::source::{self, DEFAULT_REGISTRY_HOSTS, Source};
-use crate::{HazardKind, Lockfile, Package, Signal, SignalKind};
+use crate::source::{self, Source};
+use crate::{Format, HazardKind, Lockfile, Package, Signal, SignalKind, Versioning};
 
 /// At most this many signals of one kind are listed; the rest are counted.
 pub const PER_KIND: usize = 20;
@@ -48,20 +48,17 @@ pub(crate) fn signals(
     }
 
     // --- integrity-changed / integrity-removed / integrity-missing -----------
+    let sep = after.format.hash_separator();
+    let expects_integrity = expects_integrity(after);
     let mut seen_nv: BTreeSet<(&str, &str)> = BTreeSet::new();
     for p in after.packages.iter().filter(|p| real(p)) {
         if !seen_nv.insert((p.name.as_str(), p.version.as_str())) {
             continue;
         }
         match b_nv.get(&(p.name.as_str(), p.version.as_str())) {
-            Some(old) => match (&old.integrity, &p.integrity) {
-                (Some(x), Some(y)) if x != y => {
-                    let dx = source::integrity_digests(x);
-                    let dy = source::integrity_digests(y);
-                    let changed = dx
-                        .iter()
-                        .any(|(alg, d)| dy.iter().any(|(alg2, d2)| alg == alg2 && d != d2));
-                    if changed {
+            Some(old) => {
+                match (&old.integrity, &p.integrity) {
+                    (Some(x), Some(y)) if x != y && source::hashes_differ(x, y, sep) => {
                         out.push(sig(
                             SignalKind::IntegrityChanged,
                             p,
@@ -69,17 +66,44 @@ pub(crate) fn signals(
                             Some(y.clone()),
                         ));
                     }
+                    (Some(x), None)
+                        if !p.bundled
+                            && matches!(p.source(), Source::Registry | Source::Tarball) =>
+                    {
+                        out.push(sig(SignalKind::IntegrityRemoved, p, Some(x.clone()), None));
+                    }
+                    _ => {}
                 }
-                (Some(x), None)
-                    if !p.bundled && matches!(p.source(), Source::Registry | Source::Tarball) =>
-                {
-                    out.push(sig(SignalKind::IntegrityRemoved, p, Some(x.clone()), None));
+                // per file: the same file name with another hash
+                for f in &p.files {
+                    let Some(of) = old.files.iter().find(|o| o.name == f.name) else {
+                        continue;
+                    };
+                    match (&of.hash, &f.hash) {
+                        (Some(x), Some(y)) if x != y && source::hashes_differ(x, y, ':') => {
+                            out.push(sig(
+                                SignalKind::IntegrityChanged,
+                                p,
+                                Some(format!("{} {x}", f.name)),
+                                Some(format!("{} {y}", f.name)),
+                            ));
+                        }
+                        (Some(x), None) => {
+                            out.push(sig(
+                                SignalKind::IntegrityRemoved,
+                                p,
+                                Some(format!("{} {x}", f.name)),
+                                None,
+                            ));
+                        }
+                        _ => {}
+                    }
                 }
-                _ => {}
-            },
+            }
             None => {
-                if after.schema >= 2
+                if expects_integrity
                     && p.integrity.is_none()
+                    && p.files.iter().all(|f| f.hash.is_none())
                     && !p.bundled
                     && p.source() == Source::Registry
                 {
@@ -95,7 +119,11 @@ pub(crate) fn signals(
     }
 
     // --- resolved-mismatch ---------------------------------------------------
+    let pep440 = after.format.versioning() == Versioning::Pep440;
     let mismatch = |p: &Package| -> Option<String> {
+        if pep440 {
+            return python_file_mismatch(p);
+        }
         let r = p.resolved.as_deref()?;
         let (n, v) = source::registry_tarball(r)?;
         let want_v = source::normalized_semver(&p.version).unwrap_or_else(|| p.version.clone());
@@ -115,9 +143,14 @@ pub(crate) fn signals(
         if let Some(names) = mismatch(p) {
             if !old_mismatch.contains(&(p.name.as_str(), p.version.as_str(), p.resolved.as_deref()))
             {
+                let after_text = if pep440 {
+                    names
+                } else {
+                    format!("{names} ({})", p.resolved.as_deref().unwrap_or(""))
+                };
                 out.push(Signal {
                     before: Some(format!("{}@{}", p.name, p.version)),
-                    after: Some(format!("{names} ({})", p.resolved.as_deref().unwrap_or(""))),
+                    after: Some(after_text),
                     ..sig(SignalKind::ResolvedMismatch, p, None, None)
                 });
             }
@@ -125,21 +158,32 @@ pub(crate) fn signals(
     }
 
     // --- new-host --------------------------------------------------------------
-    let mut known: BTreeSet<String> = DEFAULT_REGISTRY_HOSTS
+    let mut known: BTreeSet<String> = after
+        .format
+        .default_hosts()
         .iter()
+        .chain(before.format.default_hosts())
         .map(|h| h.to_string())
         .collect();
     for p in &before.packages {
-        if let Some(h) = p.resolved.as_deref().and_then(source::host) {
-            known.insert(h);
+        for u in p.urls() {
+            if let Some(h) = source::host(u) {
+                known.insert(h);
+            }
         }
     }
     let mut by_host: BTreeMap<String, Vec<&Package>> = BTreeMap::new();
     for p in after.packages.iter().filter(|p| real(p)) {
-        if let Some(h) = p.resolved.as_deref().and_then(source::host) {
-            if !known.contains(&h) {
-                by_host.entry(h).or_default().push(p);
+        let mut hosts: BTreeSet<String> = BTreeSet::new();
+        for u in p.urls() {
+            if let Some(h) = source::host(u) {
+                if !known.contains(&h) {
+                    hosts.insert(h);
+                }
             }
+        }
+        for h in hosts {
+            by_host.entry(h).or_default().push(p);
         }
     }
     for (h, ps) in by_host {
@@ -182,9 +226,16 @@ pub(crate) fn signals(
     let before_has_packages = before.packages.iter().any(real);
     if !before.records_install_scripts && before_has_packages {
         if after.records_install_scripts {
-            notes.push(String::from(
-                "install scripts not compared: the old lockfile is npm lockfileVersion 1, which does not record them",
-            ));
+            notes.push(if before.format == Format::Npm {
+                String::from(
+                    "install scripts not compared: the old lockfile is npm lockfileVersion 1, which does not record them",
+                )
+            } else {
+                format!(
+                    "install scripts not compared: the old lockfile ({}) does not record them",
+                    before.format.label(before.schema)
+                )
+            });
         }
     } else if after.records_install_scripts {
         let had: BTreeSet<&str> = before
@@ -228,11 +279,26 @@ pub(crate) fn signals(
         .collect();
     let mut done: BTreeSet<(&str, Option<&str>)> = BTreeSet::new();
     for p in after.packages.iter().filter(|p| real(p) && !p.bundled) {
-        if !matches!(p.source(), Source::Git | Source::Tarball | Source::Local) {
+        if !matches!(
+            p.source(),
+            Source::Git | Source::Tarball | Source::Local | Source::Replaced
+        ) {
             continue;
         }
         let key = (p.name.as_str(), p.resolved.as_deref());
         if old_sources.contains(&key) || !done.insert(key) {
+            continue;
+        }
+        // the project's own code (a Cargo workspace member or path
+        // dependency, a uv project member): the diff shows it, unless the
+        // name came from somewhere else before
+        if p.origin == Some(Source::Local)
+            && p.resolved.is_none()
+            && !b.instances.get(p.name.as_str()).is_some_and(|ps| {
+                ps.iter()
+                    .any(|q| q.source() != Source::Local || q.resolved.is_some())
+            })
+        {
             continue;
         }
         let prev = b
@@ -271,24 +337,23 @@ pub(crate) fn signals(
     }
 
     // --- insecure-url ------------------------------------------------------------
-    let old_urls: BTreeSet<&str> = before
-        .packages
-        .iter()
-        .filter_map(|p| p.resolved.as_deref())
-        .collect();
+    let old_urls: BTreeSet<&str> = before.packages.iter().flat_map(|p| p.urls()).collect();
     let mut by_scheme: BTreeMap<String, Vec<&Package>> = BTreeMap::new();
     for p in after.packages.iter().filter(|p| real(p)) {
-        let Some(r) = p.resolved.as_deref() else {
-            continue;
-        };
-        if old_urls.contains(r) {
-            continue;
-        }
-        if let Some(s) = source::scheme(r) {
-            if s == "http" || s == "git" || s == "git+http" {
-                let h = source::host(r).unwrap_or_default();
-                by_scheme.entry(format!("{s}://{h}")).or_default().push(p);
+        let mut keys: BTreeSet<String> = BTreeSet::new();
+        for r in p.urls() {
+            if old_urls.contains(r) {
+                continue;
             }
+            if let Some(s) = source::scheme(r) {
+                if s == "http" || s == "git" || s == "git+http" {
+                    let h = source::host(r).unwrap_or_default();
+                    keys.insert(format!("{s}://{h}"));
+                }
+            }
+        }
+        for k in keys {
+            by_scheme.entry(k).or_default().push(p);
         }
     }
     for (k, ps) in by_scheme {
@@ -371,6 +436,27 @@ pub fn range_mismatches(lock: &Lockfile) -> Vec<((String, String, String), &Pack
                 None => continue,
             }
         }
+        if lock.format.versioning() == Versioning::Pep440 {
+            // a PEP 508 specifier set; pre-releases allowed, since the
+            // resolver may have been told to take them
+            let spec = d.spec.trim();
+            if spec.is_empty() {
+                continue;
+            }
+            let Ok(set) = verdiff::pep440::SpecifierSet::parse(spec) else {
+                continue;
+            };
+            if verdiff::pep440::parse(&p.version).is_none() {
+                continue;
+            }
+            if !set.contains(&p.version, Some(true)) {
+                out.push(((d.from.clone(), d.name.clone(), d.spec.clone()), p));
+            }
+            continue;
+        }
+        if lock.format != Format::Npm {
+            continue; // Cargo and Go record no ranges
+        }
         let range = match d.spec.strip_prefix("npm:") {
             Some(rest) => {
                 let at = if let Some(r) = rest.strip_prefix('@') {
@@ -396,4 +482,39 @@ pub fn range_mismatches(lock: &Lockfile) -> Vec<((String, String, String), &Pack
         }
     }
     out
+}
+
+/// Whether every registry package of this lockfile should carry a hash, so a
+/// new one without any is worth a signal.
+fn expects_integrity(lock: &Lockfile) -> bool {
+    match lock.format {
+        Format::Npm => lock.schema >= 2,
+        Format::Cargo | Format::Poetry | Format::Uv | Format::Pdm => true,
+        // pip's hash-checking mode is all or nothing
+        Format::Pip => lock.packages.iter().any(|p| p.integrity.is_some()),
+        _ => false,
+    }
+}
+
+/// A Python package whose wheel or sdist file name names another project or
+/// version: `requests 2.32.3` with `evil-1.0-py3-none-any.whl`.
+fn python_file_mismatch(p: &Package) -> Option<String> {
+    for f in &p.files {
+        let Some((project, version)) = crate::format::python_file_name(&f.name) else {
+            continue;
+        };
+        let same_name =
+            crate::format::canonical_name(&project) == crate::format::canonical_name(&p.name);
+        let same_version = match (
+            verdiff::pep440::parse(&version),
+            verdiff::pep440::parse(&p.version),
+        ) {
+            (Some(a), Some(b)) => verdiff::pep440::compare(&a, &b) == core::cmp::Ordering::Equal,
+            _ => version == p.version,
+        };
+        if !same_name || !same_version {
+            return Some(f.name.clone());
+        }
+    }
+    None
 }
