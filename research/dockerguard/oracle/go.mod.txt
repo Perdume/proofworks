@@ -1,0 +1,5 @@
+module dockerguard-oracle
+
+go 1.24
+
+require github.com/moby/buildkit v0.35.1

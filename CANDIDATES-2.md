@@ -109,7 +109,7 @@ Ben Joffe의 ["A Very Fast 64-Bit Date Algorithm"](https://benjoffe.com/fast-dat
 - 실용 축: Rust의 RFC 3339 포맷은 jiff 22.2 ns, chrono `to_rfc3339()` 26.4 ns, chrono `format()` 248.7 ns다(아래). 로그, 직렬화, CSV·JSON 내보내기, Arrow 문자열 변환이 모두 이 경로를 탄다.
 - 경쟁: `rfc3339-fast`(SIMD 파싱·포맷, serde 선택 의존)가 있어 도구 축은 (1) △다. 차별점은 증명된 변환 커널, `no_std` 무의존, HTTP-date와 엄격 파서, 배치 API다. Joffe 페이지가 소개한 Rust 구현 `fasttime`도 확인 대상이다.
 
-**3) Micro-PoC 실측과 병목** (`research/round2/fastdate/LOG.txt`)
+**3) Micro-PoC 실측과 병목** (`research/fastdate/LOG_round2.txt`, 구현 후 `research/fastdate/`로 옮김)
 - int32 전 범위(2^32개 일수, 약 ±1,170만 년) Hinnant 레퍼런스와 전수 비교: 불일치 0, 4스레드 9.7초.
 - 주장 범위(±6.9×10^14일)에서 2,000만 개 표본: 불일치 0.
 - 속도: Hinnant 6.69 ns/날짜, Joffe 3.61 ns/날짜 (1.85배).

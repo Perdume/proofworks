@@ -1,0 +1,36 @@
+toml-test corpus @ 96fd088 (776 files with UTF-8 text; 9 invalid-UTF-8 files skipped)
+parsers run with default options; 'value' = accepted with a different value
+
+parser                             targets  | TOML 1.0.0 list             | TOML 1.1.0 list            
+                                            | valid ok  invalid rejected  | valid ok  invalid rejected 
+tomlguard (pinned per list)        both     | 208/208   500/500         | 218/218   493/493         
+python tomllib (3.13 stdlib)       1.0      | 208/208   500/500         | 207/218   493/493         
+python tomli 2.5.0                 1.1      | 208/208   491/500         | 218/218   493/493         
+python tomlkit 0.15.3              1.1      | 208/208   483/500         | 218/218   485/493         
+python toml 0.10.2 (uiri)          0.5      | 178/208   395/500         | 177/218   386/493         
+go BurntSushi/toml v1.6.0          1.1      | 207/208   475/500         | 216/218   477/493         
+go pelletier/go-toml/v2 v2.4.3     1.1      | 208/208   491/500         | 218/218   493/493         
+rust toml 0.8.23                   1.0      | 208/208   500/500         | 207/218   493/493         
+rust toml 1.2.3+spec-1.1.0         1.1      | 208/208   491/500         | 218/218   493/493         
+js @iarna/toml 2.2.5               0.5      | 189/208   473/500         | 188/218   465/493         
+js smol-toml 1.9.1                 1.1      | 207/208   485/500         | 217/218   487/493         
+js js-toml 2.0.2                   1.1      | 208/208   491/500         | 218/218   493/493         
+js @ltd/j-toml 1.38.0              1.0      | 208/208   492/500         | 207/218   485/493         
+js toml 5.0.1                      1.1      | 207/208   491/500         | 217/218   493/493         
+
+files on which two parsers disagree about accept/reject (of 776):
+            tomlgu tomlli  tomli tomlki pytoml burnts gotoml toml08 toml12  iarna   smol jstoml  jtoml npmtom
+tomlguard        0     20      0      8    152     18      0     20      0     71      7      0     28      1
+tomllib         20      0     20     28    132     38     20      0     20     53     27     20      8     21
+tomli            0     20      0      8    152     18      0     20      0     71      7      0     28      1
+tomlkit          8     28      8      0    144     26      8     28      8     79     15      8     36      9
+pytoml         152    132    152    144      0    152    152    132    152    139    159    152    128    153
+burntsushi      18     38     18     26    152      0     18     38     18     77     25     18     46     19
+gotoml           0     20      0      8    152     18      0     20      0     71      7      0     28      1
+toml08          20      0     20     28    132     38     20      0     20     53     27     20      8     21
+toml12           0     20      0      8    152     18      0     20      0     71      7      0     28      1
+iarna           71     53     71     79    139     77     71     53     71      0     66     71     49     72
+smol             7     27      7     15    159     25      7     27      7     66      0      7     35      6
+jstoml           0     20      0      8    152     18      0     20      0     71      7      0     28      1
+jtoml           28      8     28     36    128     46     28      8     28     49     35     28      0     29
+npmtoml          1     21      1      9    153     19      1     21      1     72      6      1     29      0

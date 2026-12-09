@@ -1,0 +1,37 @@
+TOML parser conformance / integer-boundary probe — round 11
+============================================================
+Ground truth: TOML v1.0.0 spec (integers are 64-bit signed: [-2^63, 2^63-1];
+mixed-type arrays are VALID in 1.0). Reference-grade: python tomllib (stdlib),
+go BurntSushi/toml 1.6. Under test additionally: js @iarna/toml, js smol-toml.
+
+Corpus: 52 adversarial docs (int/float/datetime forms, escapes, dotted-key and
+inline-table conflicts, array-of-tables, duplicate tables). 21/52 show some
+cross-parser divergence; filtering formatting noise, the CONCRETE defects:
+
+  CONCRETE BUGS (unambiguous vs spec):
+  * smol-toml REJECTS 9223372036854775807 (= i64 MAX, a VALID integer):
+      "integer value cannot be represented" -> false rejection of valid TOML.
+  * @iarna/toml SILENTLY OVERFLOWS 9223372036854775808 (out of range) to
+      -9223372036854775808 -> data corruption instead of an error.
+  * @iarna/toml REJECTS mixed-type array [1, "x"] -> valid in TOML 1.0 (it
+      enforces the obsolete 0.x single-type rule).
+
+  VERSION DRIFT (1.0 vs 1.1-draft):
+  * \x62 hex escape in a basic string: only BurntSushi accepts (1.1 draft);
+      tomllib / iarna / smol reject (1.0).
+  * extend an inline table via dotted key (a={b=1}\n a.c=2): only BurntSushi
+      accepts; others reject.
+
+  LENIENCY:
+  * tomllib accepts 9223372036854775808 as a Python bigint (arbitrary precision)
+      -> technically out of the TOML i64 range.
+
+Conclusion: no two of the four major TOML parsers agree on the valid/invalid
+boundary, and the dominant JS parsers have concrete integer defects (smol rejects
+max i64; iarna silently overflows). A zero-dep/no_std Rust TOML 1.0 parser with
+spec-exact 64-bit integer semantics + a version-pinned differential conformance
+linter is a useful hardening drop-in, esp. for the JS ecosystem and CI config
+validation (pyproject.toml / Cargo.toml). Oracle-verifiable in seconds.
+NOTE (honest): python tomllib and rust toml/toml_edit are largely conformant; the
+differentiator is no_std + spec-exact boundaries + the JS-ecosystem defects +
+the cross-version linter, not a brand-new parser. SURVIVES (scoped).

@@ -1,0 +1,46 @@
+IDNA / UTS-46 domain processing divergence — round 10
+======================================================
+Oracle: Unicode official IdnaTestV2.txt (UTS #46 v19.0.0), nontransitional
+toASCII column == what current browsers compute for a domain.
+Under test (how backends normalize/validate a domain string):
+  python stdlib  "d".encode("idna")         (IDNA2003 - the built-in codec)
+  python idna lib idna.encode(uts46=True)    (IDNA2008)
+
+6396 unique cases.
+  python stdlib (IDNA2003): 2812 diverge from UTS-46;
+      1619 produce a DIFFERENT non-error ASCII domain (silent wrong resolution)
+  python idna lib (IDNA2008): 5478 diverge, 0 "both non-error different"
+      -> it mostly ERRORS where UTS-46 succeeds (stricter; rejects valid names)
+
+stdlib: same input resolves to a DIFFERENT domain than the browser (homoglyph /
+allowlist bypass / domain confusion):
+  faß.de        browser xn--fa-hia.de   python fass.de        (sharp s -> ss)
+  FAẞ.de        browser xn--fa-hia.de   python xn--fa-64s.de  (capital sharp s)
+  βόλος.com     browser xn--nxasmm1c.com python xn--nxasmq6b.com (Greek final sigma)
+  a<ZWNJ>b      browser xn--ab-j1t      python ab             (ZWNJ stripped -> collapses)
+  a<ZWJ>b       browser xn--ab-m1t      python ab
+  ...1619 such cases.
+
+Impact: a backend that normalizes/validates a domain with Python's stdlib idna
+codec (very common) resolves to a DIFFERENT registrable domain than the browser
+that will actually navigate — an allowlist entry for fass.de is bypassed by
+faß.de (and ZWNJ/ZWJ/sigma homoglyphs collapse differently). Neither Python
+option matches browsers: stdlib silently mis-resolves, the idna lib rejects
+valid-per-UTS46 names.
+
+Tool: a zero-dep/no_std Rust UTS-46 processor (embedded mapping table) that
+matches browsers exactly, PLUS a multi-standard disagreement detector that flags
+domains whose IDNA2003 / IDNA2008 / UTS-46 results differ (confusion risk).
+NOTE (honest): Rust's servo `idna` crate is already UTS-46 conformant; the
+differentiator here is zero-dep/no_std + the cross-standard disagreement detector
++ the backend-parity framing, not a brand-new parser. Oracle-verifiable in
+seconds against IdnaTestV2.txt. SURVIVES (scoped novelty). Engine for the
+urlguard/ipresolve security suite's host-normalization step.
+
+ERRATUM (2026-12-09, idnaguard implementation): the counts above read the
+toAsciiN column without its status column, so UTS-46 error rows were counted
+as browser results, and the a<ZWNJ>b / a<ZWJ>b examples fail in browsers too
+([C1]/[C2]). Corrected over 6394 distinct sources of IdnaTestV2 18.0.0:
+URL Standard browser accepts 2890; python stdlib silent different domain 145,
+browser ok/py err 262, browser err/py ok 2462; idna lib 0 / 2453 / 21.
+See crates/idnaguard/FINDINGS.md and research/idnaguard/parity_python.py.

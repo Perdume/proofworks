@@ -1,0 +1,19 @@
+[package]
+name = "dataurlguard"
+version = "0.1.0"
+description = "WHATWG-exact data: URL parser (what browsers decode) and a detector for data: URLs that backend parsers decode differently"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "dataurlguard"
+required-features = ["std"]
