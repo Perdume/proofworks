@@ -228,14 +228,10 @@ Behaviour the corpus pins down, each reproduced by `datefmt compare`:
   rounds to a quarter hour (`-05:00`, and `+05:15` for Madras' +5:21:10);
   .NET shifts the wall clock to whole minutes from the standard offset
   (`04:11:07 -04:57` instead of `04:12:05`).
-- moment drops line breaks outside brackets (a pattern of nothing else
-  throws a `TypeError`), reads `w|` and `W|` as one token that prints as
-  typed (its token pattern `w[o|w]?` has `|` in a character class), and
-  prints nothing for `z` without moment-timezone.
-- PHP `date()` copies a trailing backslash as the NUL byte that ends the
-  format string; PostgreSQL ignores `TH` on `TZM`; MySQL prints an unknown
-  `%q` as `q`; a .NET `F` run that prints nothing also removes the `.`
-  before it, and en-US time patterns put U+202F before `tt`.
+- moment prints nothing for `z` without moment-timezone; PostgreSQL ignores
+  `TH` on `TZM`; MySQL prints an unknown `%q` as `q`; a .NET `F` run that
+  prints nothing also removes the `.` before it, and en-US time patterns put
+  U+202F before `tt`.
 
 ## Layout
 
