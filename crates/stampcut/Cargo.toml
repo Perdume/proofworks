@@ -1,0 +1,27 @@
+[package]
+name = "stampcut"
+version = "0.1.0"
+description = "도장·서명 배경 제거: turn a scan or photo of a seal or signature into a transparent PNG of a set size in millimetres, DPI recorded. CLI and a WebAssembly module for the offline single-file web app (engines: inkmask, jpegmeta, zipkit)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/stampcut"
+publish = false
+keywords = ["stamp", "signature", "background-removal", "png", "wasm"]
+categories = ["multimedia::images", "command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+inkmask = { version = "0.1.0", path = "../inkmask", default-features = false }
+jpegmeta = { version = "0.1.0", path = "../jpegmeta" }
+zipkit = { version = "0.1.0", path = "../zipkit" }
+
+[[bin]]
+name = "stampcut"
+path = "src/main.rs"

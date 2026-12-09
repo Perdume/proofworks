@@ -1,0 +1,10 @@
+# Upstream inputs of the generated tables and the checked-in test data.
+# fetch.sh downloads them into a data directory and checks these hashes.
+# sha256  file  url
+0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950  UnicodeData.txt  https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt
+98ac7f67d985fe781e317f6182e885e94cabb0c314769e6dd73e48b226931ccd  DerivedNormalizationProps.txt  https://www.unicode.org/Public/18.0.0/ucd/DerivedNormalizationProps.txt
+c759b100e9ae8960ae6b50fc5765950a7581fd9f30d4ef95f68f25a6d97e818e  CompositionExclusions.txt  https://www.unicode.org/Public/18.0.0/ucd/CompositionExclusions.txt
+ef6b2611cfb660dba3f6b458b9eb4b05f44ed2417302ee7749d7f0f348793121  DerivedCombiningClass.txt  https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedCombiningClass.txt
+58b04334e3a31f9612694bbc3f6bff4a302b7d424565bca9c47e30aa74f8dbac  DerivedAge.txt  https://www.unicode.org/Public/18.0.0/ucd/DerivedAge.txt
+25a50d816764b04abfb4a646d3eb2b2a803284c3873d9a06757b94fe4513dde3  NormalizationTest.txt  https://www.unicode.org/Public/18.0.0/ucd/NormalizationTest.txt
+5019ffd530751a741900c849c0e010332f142a3612234639bd200b82138a87db  NormalizationTest-17.0.0.txt  https://www.unicode.org/Public/17.0.0/ucd/NormalizationTest.txt

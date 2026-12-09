@@ -1,0 +1,24 @@
+[package]
+name = "wdiff"
+version = "0.1.0"
+description = "Zero-dependency no_std document comparison for Korean text: paragraph patience alignment, eojeol-level Myers diff, character detail, moved paragraphs, and amount/date/period/ratio/clause classification of each change"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/wdiff"
+publish = false
+keywords = ["diff", "korean", "document", "contract", "compare"]
+categories = ["algorithms", "text-processing", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "wdiff"
+path = "src/bin/wdiff.rs"
+required-features = ["std"]

@@ -3,6 +3,9 @@ use jpegmeta::{ExifMode, Id, StripOptions};
 use std::io::Write;
 use std::process::ExitCode;
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "jpegmeta: read and remove photo metadata without re-encoding (JPEG, PNG, WebP; zero dependencies)
 
 usage:
@@ -156,6 +159,7 @@ fn run(args: &[String]) -> Result<(), Fail> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,

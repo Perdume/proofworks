@@ -6,6 +6,9 @@ use std::process::ExitCode;
 use hanenc::cp949::Fallback;
 use hanenc::{Confidence, Encoding, Reason, cp949, detect, normalize, utf8, utf16, winname};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
 hanenc: Korean text encodings without guesswork
 
@@ -23,6 +26,10 @@ usage:
       Normalize UTF-8 text from FILE or stdin to stdout.
   hanenc winname NAME...
       What Windows refuses in each file name, and a name it accepts.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
 
 exit status: 0 ok, 1 findings (convert: unmappable characters; winname: refused
 names; detect: low confidence or decoding errors), 2 usage or I/O error";
@@ -235,6 +242,7 @@ fn cmd_winname(names: &[String]) -> Result<u8, String> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("detect") => cmd_detect(&args[1..]),
