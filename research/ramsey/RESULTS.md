@@ -60,7 +60,7 @@
 | 7 | 3 | 22 | UNSAT (plain), 66.64 s, 1760121 lemmas |
 | 7 | 2 | 29 | UNSAT (deg+sb), 2.87 s, 769 lemmas; also lemma F1 |
 | 7 | 1 | 36 | UNSAT (deg+sb), 6.56 s, 8065 lemmas; also lemma F1 |
-| 5 | 8 | 3 | open (not tried) |
+| 5 | 8 | 3 | UNSAT (deg+sb3, cube-and-conquer: 215 cubes, 27 by propagation), 14999 CPU-s, 82406638 lemmas |
 | 5 | 7 | 8 | UNSAT (deg+sb2), 140.17 s, 1439186 lemmas |
 | 5 | 6 | 13 | UNSAT (deg+sb2), 18.69 s, 564449 lemmas |
 | 5 | 5 | 18 | UNSAT (deg+sb2), 9.88 s, 367975 lemmas |
@@ -104,7 +104,7 @@
 | 2 | 2 | 39 | lemma F2 |
 | 2 | 1 | 41 | lemma F2 |
 
-41 of 65 cycle types closed.
+42 of 65 cycle types closed.
 <!-- /TABLE -->
 
 ## 해석과 한계
