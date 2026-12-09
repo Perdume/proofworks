@@ -124,6 +124,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [k8squantity](crates/k8squantity) | Kubernetes resource.Quantity를 apimachinery와 비트 단위로 재현(+ [C ABI/WASM](crates/k8squantity-ffi)) |
 | [patchguard](crates/patchguard) | 모호한 hunk를 거부하는 unified diff 적용기 + 유일 위치 diff 생성기 |
 | [codeowners](crates/codeowners) | GitHub·gitignore 두 방언으로 CODEOWNERS 소유자를 해석하고 갈리는 곳 표시 |
+| [ghaflow](crates/ghaflow) | GitHub Actions `strategy.matrix` 전개: 실제 실행과 같은 작업 순서·값·체크 이름, 거부되는 매트릭스, include/exclude 함정 |
 
 ### AI 에이전트 도구 (MCP)
 
