@@ -52,7 +52,7 @@ photosort zip  [--folders ...] [--keep-identical] [--zone +HH:MM] PATH... -o OUT
 - `src/fname.rs`: 파일 이름의 시각. `src/when.rs`: 달력 계산(1800~2999년), EXIF·ISO 8601 시각.
 - `src/dhash.rs`: 확실한 비트 마스크가 있는 회전 대응 dHash와 거리. `src/plan.rs`: 이름·폴더·묶음·목록.
 - `src/zipplan.rs`: 내용을 쥐지 않는 ZIP 머리말·중앙 디렉터리 작성(CRC는 [zipkit](../zipkit)).
-- `src/sha256.rs`: FIPS 180-4 SHA-256(drawproof의 것을 옮김; 그 크레이트가 병합되면 바꿀 예정).
+- `src/sha256.rs`: FIPS 180-4 SHA-256(drawproof의 것을 옮김; drawproof가 이 모듈을 공개하지 않아 사본을 둠).
 - `src/lib.rs`: 연산 `probe`·`hash`(조각으로 이어 계산)·`dhash`·`plan`·`zip`. `src/wasm.rs`: `mem_alloc`·`mem_free`·`op_*`.
 - `src/main.rs`: CLI.
 

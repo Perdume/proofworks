@@ -1,7 +1,8 @@
-//! SHA-256 (FIPS 180-4): a copy of drawproof's `sha256` module (R3-08, PR 222),
-//! the workspace's designated SHA-256, with the same API (`Sha256::new`,
-//! `update`, `finish`, `sha256`). It stands in until drawproof merges; then
-//! photosort depends on drawproof and this file goes.
+//! SHA-256 (FIPS 180-4): a copy of drawproof's `sha256` module (R3-08), the
+//! workspace's designated SHA-256, with the same API (`Sha256::new`,
+//! `update`, `finish`, `sha256`). drawproof keeps that module private, so
+//! photosort carries this copy; if drawproof exports it, photosort can depend
+//! on it and drop this file.
 //!
 //! Checked here against the FIPS 180-2 examples and, in `make verify`, against
 //! Python's `hashlib` on every fixture (`tests/golden.rs`).
