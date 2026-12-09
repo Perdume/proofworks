@@ -1,0 +1,16 @@
+# format: android-ko
+# encoding: utf-8
+# room: 반 모임
+# saved: 2024년 1월 5일 오전 10:00
+# unparsed:
+line	last	date	time	sender	kind	doubt	text
+5	5	2024-01-04	14:00	김민수	text		회의 시작합니다
+6	6	2024-01-04	15:10	이 서연	text		어제 대화 붙여요
+7	7	2024-01-03	17:00	박[팀장]	text	order,date,name	금요일까지 제출
+8	8	2024-01-04	15:11	이 서연	text		확인
+9	9	2024-01-04	15:12	김민수	text		방금 거 다시
+10	10	2024-01-04	15:11	이 서연	text	order	확인
+11	13	2024-01-04	15:20	최: 지우	text		다른 방 대화\n다른 방 님과 카카오톡 대화\n저장한 날짜 : 2024년 1월 4일 오후 3:19
+14	14	2024-01-04	15:19	낯선이	text	order,trail,name	안녕하세요
+15	15	2024-01-04	15:20	낯선이	text	name	같은 분
+16	16	2024-01-04	15:25	김민수	text		이어서 진행

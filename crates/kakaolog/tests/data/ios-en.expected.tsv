@@ -1,0 +1,14 @@
+# format: ios-en
+# encoding: utf-8
+# room: Study Group
+# saved: Jun 1, 2024 at 9:00 PM
+# unparsed:
+line	last	date	time	sender	kind	doubt	text
+5	5	2024-05-31	23:59	Jay	text		almost midnight
+7	7	2024-06-01	00:00	Jay	text		midnight 🌙
+8	8	2024-06-01	12:00		system		Kim: Lee joined this chatroom.
+9	9	2024-06-01	12:00	Kim: Lee	text		noon, with a colon in my name
+10	10	2024-06-01	12:05	[Bot]	photo		Photo
+11	12	2024-06-01	12:06	Jay	text		two\nlines
+13	13	2024-06-01	14:30	Jay	text		24-hour clock line
+14	14	2024-06-01	14:31	Jay	text		narrow no-break space before PM
