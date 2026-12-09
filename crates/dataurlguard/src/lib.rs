@@ -33,6 +33,6 @@ pub mod url;
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;
 
-pub use guard::{Encoding, Finding, Kind, Quirk, Report, Severity, canonical, canonicalize, check, chromium_quirks};
+pub use guard::{Encoding, Finding, Kind, Quirk, Report, Severity, analyze, canonical, canonicalize, check, chromium_quirks};
 pub use mime::MimeType;
 pub use process::{DataUrl, Error, parse, process};

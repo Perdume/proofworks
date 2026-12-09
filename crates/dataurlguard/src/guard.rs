@@ -165,6 +165,11 @@ pub fn is_active_type(essence: &str) -> bool {
     ) || essence.ends_with("+xml")
 }
 
+/// Same as [`check`]; named to match `urlguard::analyze` and `mimeguard::analyze`.
+pub fn analyze(input: &str) -> Report {
+    check(input)
+}
+
 /// Decode `input` as a browser and as every modelled backend; report the
 /// differences.
 pub fn check(input: &str) -> Report {
