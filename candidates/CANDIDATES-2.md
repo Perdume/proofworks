@@ -3,7 +3,7 @@
 - 작성: 2026-12-08, 2차 발굴 스레드 ("실용적인 난제·도구 추가 발굴")
 - 사용자 요청: "사람들에게 도움이 될법한 난제나 도구", "가능한 난제나 도구를 최대한으로 발굴", "개발쪽으로도 도움이 됐으면". 그래서 이번 라운드는 후보 수에 상한을 두지 않고, 레드팀을 통과한 후보는 모두 구현 대상으로 넘긴다. 1차와 같은 이중 조건(검증 가능한 결과 + 외부 의존성 0 도구)은 그대로 지킨다.
 - 1차에서 이미 끝난 것(`tarsync`, `covarr`, `medianet`, `sortnet`)과 겹치는 후보는 뺐다.
-- 실측 근거: [`research/round2/`](research/round2/README.md). 원문 로그는 각 폴더의 `LOG.txt`.
+- 실측 근거: [`research/round2/`](../research/round2/README.md). 원문 로그는 각 폴더의 `LOG.txt`.
 - 환경: 4 vCPU Intel Xeon 2.3GHz (AVX2, AVX-512), 15 GB, rustc 1.97, Go 1.26, Node 22.23, Python 3.13, git 2.43, ripgrep 14.1, GNU patch 2.7.6, dpkg 1.22.6, bash 5.2, dash. IPv6 소켓 없음. npm, PyPI, Go 모듈 프록시, crates.io 모두 동작.
 
 ---

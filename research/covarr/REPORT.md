@@ -2,7 +2,7 @@
 
 covarr는 외부 의존성 없는 t-wise 조합 테스트 생성기다. 핵심 엔진은 커버링 어레이 CA(N;t,k,v)의 상한 탐색이고, 모든 결과는 누구나 몇 초 안에 다시 셀 수 있는 인증서(`.ca`)로 나온다. 코드는 `crates/covarr/`, 탐색·프로브·베이스라인은 `research/covarr/`에 있다.
 
-## 게이트 결과 (CANDIDATES.md §2.2)
+## 게이트 결과 (candidates/CANDIDATES.md §2.2)
 
 | # | 게이트 | 결과 | 근거 |
 |---|---|---|---|

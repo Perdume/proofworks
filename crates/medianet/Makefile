@@ -36,7 +36,7 @@ tests:
 
 verify-full: verify perf certs
 
-# 5x5 u8 throughput floor from CANDIDATES.md (probe baseline on this 4 vCPU machine).
+# 5x5 u8 throughput floor from candidates/CANDIDATES.md (probe baseline on this 4 vCPU machine).
 perf:
 	$(CARGO) run -q --release -p medianet --bin medianet -- perf-gate 396
 

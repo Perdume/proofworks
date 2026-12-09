@@ -25,7 +25,7 @@
 //! bounded-exhaustive grammar plus random archives, and requires that every
 //! accepted archive is read identically (kind, path, link target, size,
 //! permission bits, content hash, uid, gid, device numbers; not mtime) by all
-//! of them, without errors. See `CANDIDATES.md` §2.1 and
+//! of them, without errors. See `candidates/CANDIDATES.md` §2.1 and
 //! `crates/tarsync/README.md`.
 //!
 //! `no_std` + `alloc`, no dependencies, no `unsafe`.

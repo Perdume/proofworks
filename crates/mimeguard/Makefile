@@ -1,4 +1,4 @@
-# mimeguard gates (CANDIDATES-7.md §4). Run from the repository root as
+# mimeguard gates (candidates/CANDIDATES-7.md §4). Run from the repository root as
 # `make verify.mimeguard`, or here as `make verify`.
 #
 # verify (quick, no network, no runtimes; ~25 s on 4 vCPU from a cold build):

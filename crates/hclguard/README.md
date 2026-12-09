@@ -8,7 +8,7 @@ Security scanners such as Checkov, and many other tools, parse `.tf` files
 with their own HCL parsers. When such a parser rejects a file that Terraform
 accepts, the scanner typically logs a parsing error, reports no findings for
 that file, and exits 0. One valid line can therefore hide every
-misconfiguration in a file. [CANDIDATES-4.md](../../CANDIDATES-4.md) has the
+misconfiguration in a file. [CANDIDATES-4.md](../../candidates/CANDIDATES-4.md) has the
 measured case: Checkov 3.4.14 fails `tests/bypass/base.tf` (a public-read S3
 bucket and SSH open to the world) on 11 checks, and on 0 once
 `retry_ms = 1e3` or an empty heredoc is added, both of which Terraform

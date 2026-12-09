@@ -1,4 +1,4 @@
-# Phase 0 4차 발굴 프로브 (CANDIDATES-4.md의 실측 근거)
+# Phase 0 4차 발굴 프로브 (candidates/CANDIDATES-4.md의 실측 근거)
 
 모든 프로브는 2026-12-09 같은 컨테이너(4 vCPU Xeon 2.3GHz, rustc 1.97, Go 1.27, Node 22, Python 3.13)에서 돌렸고, 원문 출력은 각 폴더의 `LOG.txt`에 있다. 외부 의존성 0 규칙에 따라 오라클은 저장소에 넣지 않고 `oracles/`에 소스 스냅샷만 둔다(`.go.txt`, `.rs`).
 

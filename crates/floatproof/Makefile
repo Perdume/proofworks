@@ -1,4 +1,4 @@
-# floatproof gates (CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
+# floatproof gates (candidates/CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
 #
 #   make verify       quick gate, about 15 s of checks on 4 vCPU after the build
 #   make verify-full  verify + the real zmij/half/std/numpy oracles, the f64 corpus

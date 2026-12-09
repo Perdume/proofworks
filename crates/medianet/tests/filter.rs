@@ -109,7 +109,7 @@ fn rejects_bad_buffers() {
     );
 }
 
-/// CANDIDATES.md gate 4: 1,000 random images (random sizes, value ranges and window
+/// candidates/CANDIDATES.md gate 4: 1,000 random images (random sizes, value ranges and window
 /// sizes, including 1-pixel-wide and constant images) match the reference byte for byte.
 #[test]
 fn thousand_random_images() {
