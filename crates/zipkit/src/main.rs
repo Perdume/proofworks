@@ -7,6 +7,50 @@ use zipkit::read::{Archive, Source};
 use zipkit::rewrite::{Edit, Piece, RewriteOptions, rewrite};
 use zipkit::write::{FileOptions, Method, Writer};
 
+const USAGE: &str = "zipkit: read, rewrite and write ZIP archives (zero dependencies)
+
+usage:
+  zipkit list <zip>                 one line per entry: index, flags, method, sizes, crc, name (hex), name (lossy)
+  zipkit test <zip>                 decompress every entry and check CRC-32
+  zipkit cat <zip> <index>          write one entry's data to stdout
+  zipkit deflate [level] < in > out raw DEFLATE (default level 6)
+  zipkit inflate < in > out         raw DEFLATE decode (limit 4 GiB)
+  zipkit zip <out.zip> <file>...    new archive (UTF-8 names, auto method)
+  zipkit rewrite <in.zip> <out.zip> <plan.tsv>
+                                    plan lines: <index>\\tkeep | drop | utf8:<hexname> | raw:<hexname>
+  zipkit -h | --help                this text
+  zipkit -V | --version             version
+
+exit status: 0 ok, 1 input rejected (not a ZIP, corrupt, CRC mismatch), 2 usage or I/O error";
+
+/// Exit 1: the input was read and rejected. Exit 2: usage or I/O error.
+struct Fail(u8, String);
+
+impl From<String> for Fail {
+    fn from(s: String) -> Self {
+        Fail(2, s)
+    }
+}
+impl From<&str> for Fail {
+    fn from(s: &str) -> Self {
+        Fail(2, s.to_string())
+    }
+}
+impl From<zipkit::Error> for Fail {
+    fn from(e: zipkit::Error) -> Self {
+        Fail(1, e.to_string())
+    }
+}
+impl From<std::io::Error> for Fail {
+    fn from(e: std::io::Error) -> Self {
+        Fail(2, e.to_string())
+    }
+}
+
+fn usage() -> Fail {
+    Fail(2, USAGE.to_string())
+}
+
 struct FileSrc(File, u64);
 impl Source for FileSrc {
     fn size(&self) -> u64 {
@@ -21,9 +65,9 @@ impl Source for FileSrc {
     }
 }
 
-fn open(path: &str) -> Result<FileSrc, String> {
+fn open(path: &str) -> Result<FileSrc, Fail> {
     let f = File::open(path).map_err(|e| format!("{path}: {e}"))?;
-    let n = f.metadata().map_err(|e| e.to_string())?.len();
+    let n = f.metadata()?.len();
     Ok(FileSrc(f, n))
 }
 
@@ -31,32 +75,27 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn unhex(s: &str) -> Result<Vec<u8>, String> {
-    if s.len() % 2 != 0 {
-        return Err("odd hex length".into());
+fn unhex(s: &str) -> Result<Vec<u8>, Fail> {
+    let bad = || Fail::from("bad hex name in plan");
+    if s.len() % 2 != 0 || !s.is_ascii() {
+        return Err(bad());
     }
     (0..s.len())
         .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| e.to_string()))
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|_| bad()))
         .collect()
 }
 
-const USAGE: &str = "usage:
-  zipkit list <zip>                 one line per entry: index, flags, method, sizes, crc, name (hex), name (lossy)
-  zipkit test <zip>                 decompress every entry and check CRC-32
-  zipkit cat <zip> <index>          write one entry's data to stdout
-  zipkit deflate [level] < in > out raw DEFLATE (default level 6)
-  zipkit inflate < in > out         raw DEFLATE decode (limit 4 GiB)
-  zipkit zip <out.zip> <file>...    new archive (UTF-8 names, auto method)
-  zipkit rewrite <in.zip> <out.zip> <plan.tsv>
-                                    plan lines: <index>\\tkeep | drop | utf8:<hexname> | raw:<hexname>";
+fn arg(args: &[String], i: usize) -> Result<&str, Fail> {
+    args.get(i).map(String::as_str).ok_or_else(usage)
+}
 
-fn run(args: &[String]) -> Result<(), String> {
+fn run(args: &[String]) -> Result<(), Fail> {
     let cmd = args.first().map(String::as_str).unwrap_or("");
     match cmd {
         "list" => {
-            let s = open(args.get(1).ok_or(USAGE)?)?;
-            let a = Archive::open(&s).map_err(|e| e.to_string())?;
+            let s = open(arg(args, 1)?)?;
+            let a = Archive::open(&s)?;
             let mut o = std::io::stdout().lock();
             writeln!(
                 o,
@@ -65,8 +104,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 a.zip64,
                 a.prefix,
                 hex(&a.comment)
-            )
-            .ok();
+            )?;
             for (i, e) in a.entries.iter().enumerate() {
                 writeln!(
                     o,
@@ -78,14 +116,13 @@ fn run(args: &[String]) -> Result<(), String> {
                     e.crc32,
                     hex(&e.name),
                     String::from_utf8_lossy(&e.name)
-                )
-                .ok();
+                )?;
             }
             Ok(())
         }
         "test" => {
-            let s = open(args.get(1).ok_or(USAGE)?)?;
-            let a = Archive::open(&s).map_err(|e| e.to_string())?;
+            let s = open(arg(args, 1)?)?;
+            let a = Archive::open(&s)?;
             let mut bad = 0;
             for (i, e) in a.entries.iter().enumerate() {
                 if e.is_encrypted() {
@@ -100,36 +137,33 @@ fn run(args: &[String]) -> Result<(), String> {
             if bad == 0 {
                 Ok(())
             } else {
-                Err("CRC or format errors".into())
+                Err(Fail(1, format!("{bad} entries failed")))
             }
         }
         "cat" => {
-            let s = open(args.get(1).ok_or(USAGE)?)?;
-            let i: usize = args.get(2).ok_or(USAGE)?.parse().map_err(|_| USAGE)?;
-            let a = Archive::open(&s).map_err(|e| e.to_string())?;
+            let s = open(arg(args, 1)?)?;
+            let i: usize = arg(args, 2)?.parse().map_err(|_| usage())?;
+            let a = Archive::open(&s)?;
             let e = a.entries.get(i).ok_or("no such entry")?;
-            let d = a.extract(&s, e, 1 << 32).map_err(|e| e.to_string())?;
-            std::io::stdout().write_all(&d).map_err(|e| e.to_string())
+            let d = a.extract(&s, e, 1 << 32)?;
+            Ok(std::io::stdout().write_all(&d)?)
         }
         "deflate" | "inflate" => {
+            let level = match args.get(1) {
+                Some(l) => l.parse::<u8>().map_err(|_| usage())?,
+                None => 6,
+            };
             let mut inp = Vec::new();
-            std::io::stdin()
-                .read_to_end(&mut inp)
-                .map_err(|e| e.to_string())?;
+            std::io::stdin().read_to_end(&mut inp)?;
             let out = if cmd == "deflate" {
-                let level = args
-                    .get(1)
-                    .map(|l| l.parse().map_err(|_| USAGE))
-                    .transpose()?
-                    .unwrap_or(6u8);
                 zipkit::deflate::deflate(&inp, level)
             } else {
-                zipkit::inflate::inflate(&inp, 1 << 32).map_err(|e| e.to_string())?
+                zipkit::inflate::inflate(&inp, 1 << 32).map_err(|e| Fail(1, e.to_string()))?
             };
-            std::io::stdout().write_all(&out).map_err(|e| e.to_string())
+            Ok(std::io::stdout().write_all(&out)?)
         }
         "zip" => {
-            let out = args.get(1).ok_or(USAGE)?;
+            let out = arg(args, 1)?;
             let mut w = Writer::new();
             for f in &args[2..] {
                 let data = std::fs::read(f).map_err(|e| format!("{f}: {e}"))?;
@@ -137,24 +171,16 @@ fn run(args: &[String]) -> Result<(), String> {
                     method: Method::Auto(6),
                     ..FileOptions::default()
                 };
-                w.add_file(f.trim_start_matches("./").as_bytes(), &data, &opt)
-                    .map_err(|e| e.to_string())?;
+                w.add_file(f.trim_start_matches("./").as_bytes(), &data, &opt)?;
             }
-            std::fs::write(out, w.finish(b"")).map_err(|e| e.to_string())
+            Ok(std::fs::write(out, w.finish(b""))?)
         }
         "rewrite" => {
-            let (inp, outp, planp) = (
-                args.get(1).ok_or(USAGE)?,
-                args.get(2).ok_or(USAGE)?,
-                args.get(3).ok_or(USAGE)?,
-            );
+            let (inp, outp, planp) = (arg(args, 1)?, arg(args, 2)?, arg(args, 3)?);
             let s = open(inp)?;
-            let a = Archive::open(&s).map_err(|e| e.to_string())?;
+            let a = Archive::open(&s)?;
             let mut edits = vec![Edit::Keep; a.entries.len()];
-            for line in std::fs::read_to_string(planp)
-                .map_err(|e| e.to_string())?
-                .lines()
-            {
+            for line in std::fs::read_to_string(planp)?.lines() {
                 let Some((i, what)) = line.split_once('\t') else {
                     continue;
                 };
@@ -171,16 +197,15 @@ fn run(args: &[String]) -> Result<(), String> {
                         name: unhex(&w[4..])?,
                         utf8: false,
                     },
-                    _ => return Err(format!("bad plan line: {line}")),
+                    _ => return Err(format!("bad plan line: {line}").into()),
                 };
             }
-            let plan =
-                rewrite(&a, &edits, &RewriteOptions::default()).map_err(|e| e.to_string())?;
-            let mut o = std::io::BufWriter::new(File::create(outp).map_err(|e| e.to_string())?);
+            let plan = rewrite(&a, &edits, &RewriteOptions::default())?;
+            let mut o = std::io::BufWriter::new(File::create(outp)?);
             let mut buf = vec![0u8; 1 << 20];
             for p in &plan.pieces {
                 match p {
-                    Piece::Bytes(b) => o.write_all(b).map_err(|e| e.to_string())?,
+                    Piece::Bytes(b) => o.write_all(b)?,
                     Piece::Copy { offset, len } => {
                         let mut done = 0u64;
                         while done < *len {
@@ -188,25 +213,34 @@ fn run(args: &[String]) -> Result<(), String> {
                             if !s.read_at(offset + done, &mut buf[..k]) {
                                 return Err("read failed".into());
                             }
-                            o.write_all(&buf[..k]).map_err(|e| e.to_string())?;
+                            o.write_all(&buf[..k])?;
                             done += k as u64;
                         }
                     }
                 }
             }
-            o.flush().map_err(|e| e.to_string())
+            Ok(o.flush()?)
         }
-        _ => Err(USAGE.into()),
+        "" => Err(usage()),
+        _ => Err(format!("unknown command '{cmd}'\nTry 'zipkit --help'.").into()),
     }
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "-h" || a == "--help") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    if args.iter().any(|a| a == "-V" || a == "--version") {
+        println!("zipkit {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("zipkit: {e}");
-            ExitCode::FAILURE
+        Err(Fail(code, msg)) => {
+            eprintln!("zipkit: {msg}");
+            ExitCode::from(code)
         }
     }
 }
