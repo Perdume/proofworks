@@ -665,6 +665,16 @@ pub fn scalar(tag: Option<&str>, value: &str, style: ScalarStyle) -> Result<Valu
     Err(format!("cannot construct {rtag} `{value}` as a {t}"))
 }
 
+/// A plain scalar as go-yaml decodes it into an `interface{}`.
+pub fn scalar_plain(value: &str) -> Result<Value, String> {
+    scalar(None, value, ScalarStyle::Plain)
+}
+
+/// The tag go-yaml resolves a plain scalar to (`!!str`, `!!int`, `!!null`, …).
+pub fn resolve_tag(s: &str) -> &'static str {
+    resolve_plain("", s).0
+}
+
 fn resolve_plain(tag: &str, s: &str) -> (&'static str, Value) {
     let hint = match s.as_bytes().first() {
         None => b'N',
