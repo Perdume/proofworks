@@ -38,6 +38,7 @@
 | 25 | verdiff | 무의존 버전 문자열 교차-생태계 차분 코어 (SemVer 2.0.0 / PEP 440 / Go 수용·순서 + Hazard 분류) | node-semver · Python packaging · golang.org/x/mod/semver (실행 가능 레퍼런스 3종) | **구현됨 (crates/verdiff, 이 스레드, accepts 1155 문자열 0 불일치·compare 96쌍 0 불일치, make verify 통과)** |
 | 26 | codeowners | 무의존 CODEOWNERS 매처 + GitHub/gitignore 방언 불일치 탐지기 (소유권 리뷰 게이트 갭) | github.com/hmarr/codeowners(Go, GitHub) · codeowners-utils(npm `ignore`, gitignore) | **구현됨 (crates/codeowners, 이 스레드, 양 오라클 5352 케이스 0 불일치·307 방언-불일치, make verify 통과)** |
 | 27 | semverreq | 무의존 npm 호환 semver 범위 매처 (`satisfies` — ^·~·x-range·하이픈·`||` + 프리릴리즈 규칙) | node-semver `satisfies` (npm 레퍼런스) | **구현됨 (crates/semverreq, 이 스레드, node-semver 9274 케이스 0 불일치, make verify 통과)** |
+| 28 | purl | 무의존 Package URL(purl) 파서/정규화기/캐노니컬 인코더 (SBOM·취약점 피드 공통 식별자) | packageurl-go v0.1.7 (Syft/Grype 내장) | **구현됨 (crates/purl, 이 스레드, 6989 케이스(1441 유효) 0 불일치·50만 퍼즈 무패닉·멱등, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -80,7 +81,7 @@
 
 ## 구현 현황 요약 (2026-12-09)
 
-- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref·ecfg·verdiff·codeowners·semverreq**(이 스레드).
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref·ecfg·verdiff·codeowners·semverreq·purl**(이 스레드).
 - **진행중(-core 브랜치)**: b64strict.
 - **multiguard**(15차): 구현됨 (crates/multiguard). 48개 규칙, 11개 실제 파서 차분에서 타깃별 위반 0. formidable 결함 3건(동명 파일 순서 뒤섞임, boundary 키워드로 파서 오선택) 등 FINDINGS 18건, 가용성 문제 1건은 메인테이너 통지 전까지 공개 보류.
 - **요청됨(스레드 대기)**: idnaguard, cookieguard.
@@ -107,8 +108,9 @@
 | 크레이트 | 레이어 | 대표 불일치 |
 |---|---|---|
 | imgref | 이미지 레퍼런스 정규화(공급망) | `nginx` → distribution/containerd `docker.io` / go-containerregistry `index.docker.io`; `nginx:1.2@sha256:…` → distribution 태그 유지 / containerd·gcr 태그 버림; `MyReg/nginx` → distribution 호스트 수용 / gcr 거부 |
+| purl (28차) | Package URL 파싱/정규화(SBOM·취약점 피드 공통 식별자) | 오라클 packageurl-go v0.1.7(Syft/Grype 내장). 스킴·슬래시·서브패스/쿼리 분리·우측-우선 `@`/`/` 분할·세그먼트별 percent·타입별 규칙(pypi `_`→`-`, mlflow databricks, chrome-extension/cpan/julia/swift…) 바이트 단위 재현. crates.io `packageurl`의 percent-encoding·phf 의존 제거(의존성 0). no_std·wasm. 6989 케이스(1441 유효) 0 불일치 |
 
-남은 미소유 시드: CODEOWNERS 매칭(GitHub vs GitLab), 버전 범위 번역(npm/cargo/pip/maven). glob(ignorespec PR #56)·보안 스위트는 소유됨.
+남은 미소유/인접 시드: 버전 범위 번역(cargo/pip/maven; npm은 27차 semverreq 완료), SPDX license-expression 파싱, CycloneDX/CPE↔purl 매핑, VERS 버전 범위 스펙. glob(ignorespec PR #56)·보안 스위트는 소유됨.
 
 ## 개발 설정 레이어 (24차~)
 
