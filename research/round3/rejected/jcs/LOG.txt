@@ -1,0 +1,8 @@
+# JCS probe (2026-12-09T00:17:18Z); oracle npm canonicalize 5.1.0 (RFC 8785 author)
+npm json-canonicalize                      different bytes    0 ( 0.0%)  errors 0
+python jcs 0.3.0                           different bytes    0 ( 0.0%)  errors 0
+python canonicaljson 2.0 (Matrix, not JCS) different bytes 1292 (43.1%)  errors 0
+go cyberphone (RFC author)                 different bytes 1229 (41.0%)  errors 1229
+go gowebpki/jcs                            different bytes    0 ( 0.0%)  errors 0
+rust serde_jcs 0.4 (serde_json parse)      different bytes    0 ( 0.0%)  errors 0
+note: cyberphone Go errors only on top-level scalars ("Expected '{'"), by design; canonicaljson is the Matrix format, not JCS

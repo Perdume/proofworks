@@ -1,0 +1,30 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+
+	cyber "github.com/cyberphone/json-canonicalization/go/src/webpki.org/jsoncanonicalizer"
+	gw "github.com/gowebpki/jcs"
+)
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r3/jcs/docs.json")
+	var docs []string
+	json.Unmarshal(b, &docs)
+	out := map[string][]string{}
+	for _, d := range docs {
+		if r, err := cyber.Transform([]byte(d)); err != nil {
+			out["go cyberphone (RFC author)"] = append(out["go cyberphone (RFC author)"], "ERR")
+		} else {
+			out["go cyberphone (RFC author)"] = append(out["go cyberphone (RFC author)"], string(r))
+		}
+		if r, err := gw.Transform([]byte(d)); err != nil {
+			out["go gowebpki/jcs"] = append(out["go gowebpki/jcs"], "ERR")
+		} else {
+			out["go gowebpki/jcs"] = append(out["go gowebpki/jcs"], string(r))
+		}
+	}
+	o, _ := json.Marshal(out)
+	os.WriteFile("/tmp/probe_r3/jcs/o_go.json", o, 0644)
+}
