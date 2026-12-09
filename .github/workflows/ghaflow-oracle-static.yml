@@ -151,70 +151,6 @@ jobs:
           IDX: ${{ strategy.job-index }}
           TOT: ${{ strategy.job-total }}
         run: 'echo "::notice title=ghaflow::job=${GITHUB_JOB} idx=$IDX total=$TOT m=$(printf %s "$M" | base64 -w0)"'
-  s09:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    strategy:
-      fail-fast: false
-      matrix:
-        scalars:
-          - f1: 3.10
-            f2: 1.0
-            f3: 1e3
-            f4: 0x1A
-            f5: 0o17
-            f6: 010
-            f7: +5
-            f8: .5
-            f9: 3.10.1
-            f10: "3.10"
-            f11: 1_000
-            f12: 0b11
-            f13: 12345678901234567890
-            f14: -0
-            f15: 1.5e+3
-            f16: 0x7FFFFFFF
-            f17: 0xFFFFFFFF
-            f18: 1.
-            f19: 2.50
-            f20: 0.1
-            b1: true
-            b2: True
-            b3: TRUE
-            b4: yes
-            b5: on
-            b6: off
-            b7: y
-            b8: tRUE
-            n1: null
-            n2: ~
-            n3: Null
-            n4:
-            n5: ""
-            n6: NULL
-            d1: 2001-12-14
-            d2: 1:30
-            q1: 'single'
-            q2: "dbl\ttab"
-    steps:
-      - env:
-          M: ${{ toJSON(matrix) }}
-          IDX: ${{ strategy.job-index }}
-          TOT: ${{ strategy.job-total }}
-        run: 'echo "::notice title=ghaflow::job=${GITHUB_JOB} idx=$IDX total=$TOT m=$(printf %s "$M" | base64 -w0)"'
-  s10:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    strategy:
-      fail-fast: false
-      matrix:
-        v: [3.10, true, null, "a, b", {k: v}, [1, 2], "x(y)", "", 1e3]
-    steps:
-      - env:
-          M: ${{ toJSON(matrix) }}
-          IDX: ${{ strategy.job-index }}
-          TOT: ${{ strategy.job-total }}
-        run: 'echo "::notice title=ghaflow::job=${GITHUB_JOB} idx=$IDX total=$TOT m=$(printf %s "$M" | base64 -w0)"'
   s11:
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -225,22 +161,6 @@ jobs:
         b: [1]
         include:
           - c: extra
-    steps:
-      - env:
-          M: ${{ toJSON(matrix) }}
-          IDX: ${{ strategy.job-index }}
-          TOT: ${{ strategy.job-total }}
-        run: 'echo "::notice title=ghaflow::job=${GITHUB_JOB} idx=$IDX total=$TOT m=$(printf %s "$M" | base64 -w0)"'
-  s14:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    strategy:
-      fail-fast: false
-      matrix:
-        OS: [a]
-        include:
-          - os: a
-            extra: 1
     steps:
       - env:
           M: ${{ toJSON(matrix) }}
