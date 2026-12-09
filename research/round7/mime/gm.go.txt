@@ -1,0 +1,33 @@
+package main
+
+import (
+	"encoding/json"
+	"mime"
+	"os"
+	"strings"
+)
+
+type Case struct {
+	Input string `json:"input"`
+}
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r7/mime/cases.json")
+	var cases []Case
+	json.Unmarshal(b, &cases)
+	out := []any{}
+	for _, c := range cases {
+		mt, params, err := mime.ParseMediaType(c.Input)
+		if err != nil {
+			out = append(out, map[string]any{"essence": "ERR", "charset": nil})
+			continue
+		}
+		var cs any
+		if v, ok := params["charset"]; ok {
+			cs = v
+		}
+		out = append(out, map[string]any{"essence": strings.ToLower(mt), "charset": cs})
+	}
+	o, _ := json.Marshal(map[string]any{"go mime.ParseMediaType": out})
+	os.WriteFile("/tmp/probe_r7/mime/o_go.json", o, 0644)
+}
