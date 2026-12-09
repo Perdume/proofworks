@@ -1,0 +1,21 @@
+{
+  "name": "proofworks",
+  "description": "Skills that make Claude run a verified tool instead of guessing how git, cron, Kubernetes, npm and friends behave. Each skill's examples are executed in CI against the real binaries.",
+  "author": {
+    "name": "Perdume",
+    "url": "https://github.com/Perdume"
+  },
+  "homepage": "https://github.com/Perdume/proofworks/tree/main/skills",
+  "repository": "https://github.com/Perdume/proofworks",
+  "license": "MIT OR Apache-2.0",
+  "keywords": [
+    "skills",
+    "cron",
+    "crontab",
+    "kubernetes",
+    "github-actions",
+    "quartz",
+    "eventbridge"
+  ],
+  "skills": "./"
+}
