@@ -99,7 +99,9 @@ pub enum Hazard {
     /// the file.
     ByteOrderMark,
     /// A `url` or `pushurl` value with a password (`scheme://user:pass@`),
-    /// whether or not the rest of the URL is well formed.
+    /// whether or not the rest of the URL is well formed; or a
+    /// `credential.<url>`, `http.<url>` or `url.<base>` header with one
+    /// (git ignores the password when it matches `credential.<url>`).
     PlaintextPassword,
     /// An `http.<url>.*` variable whose URL git's normalizer rejects (no
     /// `scheme://`, a bad port or `%` escape, `..` above the root): git never
@@ -255,6 +257,14 @@ pub enum Hazard {
     /// rule of the same prefix (see [`crate::remote::shadowed_rules`]; the
     /// CLI's `doctor` also compares the rules across files).
     ShadowedInsteadOf,
+    /// A `credential.<url>` with a `*` in its host but no `scheme://`
+    /// (`[credential "*.example.com"]`). git cannot normalize it, so it
+    /// reads it as a partial URL and compares the host byte for byte: the
+    /// `*` matches only a `*`, and the helper or user name never applies.
+    /// `https://*.example.com` matches one name component, as for
+    /// `http.<url>` (research/gitconfig/credential; see
+    /// [`crate::credential`]).
+    CredentialGlob,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -283,7 +293,7 @@ impl Hazard {
             }
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope
-            | ShadowedInsteadOf => Severity::Silent,
+            | ShadowedInsteadOf | CredentialGlob => Severity::Silent,
             PlaintextPassword => Severity::Secret,
             _ => Severity::Portability,
         }
@@ -361,6 +371,9 @@ impl Hazard {
             WrongScope => "git does not read this key from this file: it has no effect here",
             RewritesEveryUrl => "empty insteadOf: git rewrites every URL to start with the base",
             ShadowedInsteadOf => "an earlier url.<base> has the same prefix: git never uses this",
+            CredentialGlob => {
+                "* without scheme://: git compares the host as text and never matches"
+            }
         }
     }
 }
@@ -530,8 +543,19 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if !e.key().contains(&b'.') {
             push(at, Hazard::NoSection);
         }
-        if matches!(e.name(), b"url" | b"pushurl") && e.value().is_some_and(has_password) {
+        if matches!(e.name(), b"url" | b"pushurl") && e.value().is_some_and(has_password)
+            || matches!(e.section(), b"credential" | b"http" | b"url")
+                && e.subsection().is_some_and(has_password)
+        {
             push(at, Hazard::PlaintextPassword);
+        }
+        if let (b"credential", Some(sub)) = (e.section(), e.subsection()) {
+            if crate::urlmatch::Url::parse_pattern(sub).is_err()
+                && crate::credential::partial_url(sub)
+                    .is_ok_and(|r| r.host.is_some_and(|h| h.contains(&b'*')))
+            {
+                push(at, Hazard::CredentialGlob);
+            }
         }
         if let (b"http", Some(sub)) = (e.section(), e.subsection()) {
             if crate::urlmatch::Url::parse_pattern(sub).is_err() {
@@ -1985,6 +2009,7 @@ mod tests {
             WrongScope,
             RewritesEveryUrl,
             ShadowedInsteadOf,
+            CredentialGlob,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -2053,6 +2078,23 @@ mod tests {
         assert!(got.contains(&(2, Hazard::PlaintextPassword)));
         assert!(!got.contains(&(3, Hazard::PlaintextPassword)));
         assert!(got.contains(&(5, Hazard::IgnoredUrlSection)));
+        let f = lint(
+            b"[credential \"*.example.com\"]\n\thelper = store\n\
+              [credential \"https://*.example.com\"]\n\thelper = store\n\
+              [credential \"https://me:tok@example.com\"]\n\thelper = store\n\
+              [credential \"example.com\"]\n\thelper = store\n\
+              [url \"https://me:tok@example.com/\"]\n\tinsteadOf = gh:\n",
+        )
+        .unwrap();
+        let got: Vec<(usize, Hazard)> = f.iter().map(|f| (f.line, f.hazard)).collect();
+        assert_eq!(
+            got,
+            [
+                (2, Hazard::CredentialGlob),
+                (6, Hazard::PlaintextPassword),
+                (10, Hazard::PlaintextPassword),
+            ]
+        );
         assert!(
             !got.iter()
                 .any(|&(l, h)| l == 7 && h == Hazard::IgnoredUrlSection)
