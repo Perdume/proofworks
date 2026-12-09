@@ -13,8 +13,8 @@
 //!
 //! Every function is checked against es-hangul itself: its own test suite's calls and a seeded
 //! random corpus, both recorded from the published npm package (`research/hangulkit/`). Where
-//! es-hangul's answer is an artifact of JavaScript (half a surrogate pair, the text `undefined`,
-//! `Object.prototype` names), hangulkit answers sensibly instead; FINDINGS.md lists each case.
+//! hangulkit's answer differs by design (whole characters, plain decimal numbers, amounts whose
+//! words read back), the tests check a property of hangulkit's answer instead.
 //!
 //! ```
 //! use hangulkit::*;

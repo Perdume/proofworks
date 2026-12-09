@@ -20,8 +20,8 @@ pub enum ErrorKind {
     OutOfRange,
     /// Not a number (`NaN`), or not a positive integer where one is needed (`seosusa`).
     InvalidNumber,
-    /// A number whose JavaScript spelling uses an exponent (`1e+21`, `1e-7`). es-hangul reads
-    /// those digit by digit and returns text with `undefined` in it; hangulkit refuses instead.
+    /// A number whose JavaScript spelling uses an exponent (`1e+21`, `1e-7`); hangulkit reads
+    /// numbers only in plain decimal spelling.
     Unsupported,
     /// A josa pair that is not one of es-hangul's fourteen.
     UnknownJosa,

@@ -154,8 +154,7 @@ pub(crate) fn combine_opt(cho: Option<&str>, jung: Option<&str>, jong: Option<&s
         return Err(invalid_jamo(cho, jung, jong));
     }
     let ci = CHOSEONGS.iter().position(|x| single(c) == Some(*x)).unwrap_or(0);
-    // es-hangul looks the medial up among the disassembled spellings only, so a one-jamo compound
-    // vowel (`ㅘ`) gets index -1 and a wrong character (`combineCharacter('ㄱ','ㅘ')` is `ꯤ`).
+    // The medial may be spelled composed (`ㅘ`) or disassembled (`ㅗㅏ`).
     // hangulkit accepts both spellings.
     let vi = JUNGSEONGS
         .iter()
@@ -220,8 +219,7 @@ pub fn has_batchim(s: &str, only: BatchimKind) -> bool {
 /// `removeLastCharacter`: drop the last jamo of the text (`일요일` → `일요이`, `값` → `갑`,
 /// `ㅘ` → `ㅗ`); a non-Hangul last character goes entirely.
 ///
-/// es-hangul indexes UTF-16 code units, so for a last character outside the BMP (an emoji) it
-/// leaves half of a surrogate pair behind; hangulkit drops the whole character.
+/// A last character outside the BMP (an emoji) goes as a whole character.
 pub fn remove_last_character(words: &str) -> String {
     let Some(last) = words.chars().next_back() else { return String::new() };
     let mut out = String::from(&words[..words.len() - last.len_utf8()]);
@@ -368,8 +366,8 @@ pub fn binary_assemble(source: &str, next: &str) -> Result<String, Error> {
     }
     match binary_assemble_characters(last, next) {
         Ok(s) => Ok([rest, &s].concat()),
-        // es-hangul throws here when a syllable-less compound vowel meets a consonant
-        // (`ㅞ` + `ㄷ`, so `convertQwertyToHangul('npe')` throws); hangulkit writes them side by side.
+        // A consonant that cannot join a syllable-less compound vowel (`ㅞ` + `ㄷ`) is written
+        // after it, as after a simple vowel.
         Err(e) if e.kind() == ErrorKind::InvalidJamo => Ok([source, next].concat()),
         Err(e) => Err(e),
     }
@@ -379,7 +377,7 @@ pub fn binary_assemble(source: &str, next: &str) -> Result<String, Error> {
 /// (`["아버지가", " ", "방ㅇ", "ㅔ ", "들ㅇ", "ㅓ갑니다"]` → `아버지가 방에 들어갑니다`).
 ///
 /// Empty input is an error, as in es-hangul (`reduce` of an empty array). Jamo that cannot
-/// combine stay as they are (`ㅞㄷ`), where es-hangul throws.
+/// combine stay as they are (`ㅞㄷ`).
 pub fn assemble<S: AsRef<str>>(fragments: &[S]) -> Result<String, Error> {
     let mut joined = String::new();
     for f in fragments {

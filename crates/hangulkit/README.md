@@ -17,10 +17,12 @@ wasm32. The same engine is exposed to C and JavaScript by [hangulkit-ffi](../han
 - **Keyboard**: `convert_qwerty_to_hangul` (`dkssud` → `안녕`), `convert_hangul_to_qwerty`
 
 Every function is checked against es-hangul itself: every call its own test suite makes and a
-seeded random corpus, both recorded from the published npm package, must give the same answer.
-Where es-hangul's answer is a bug that changes the meaning (an amount that reads as a different
-amount, a thrown error on ordinary typing, half an emoji), hangulkit gives the right answer and
-[FINDINGS.md](FINDINGS.md) documents each case with a reproduction.
+seeded random corpus, both recorded from the published npm package, must give the same answer,
+except in a few cases where hangulkit answers differently by design and the tests check a
+property of its answer instead: it works on whole characters, reads numbers only in plain
+decimal spelling, keeps the unit of every non-zero amount group (its words always read back to
+the amount), composes `combineCharacter` with either spelling of a compound vowel, and writes a
+consonant that cannot join the syllable before it after that syllable.
 
 ## Rust
 
@@ -52,7 +54,7 @@ message and `Error::kind()` says which kind of failure it is.
 | `hasBatchim(s, { only })` | `has_batchim(s, BatchimKind::{Any, Single, Double})` | |
 | `josa(word, pair)`, `josa.pick` | `josa(word, Josa)`, `josa_pick` | `Josa` has the 14 pairs; `"이/가".parse()` |
 | `numberToHangul(n, { spacing })`, `numberToHangulMixed` | `number_to_hangul(n, spacing)`, `number_to_hangul_mixed` | |
-| `amountToHangul` | `amount_to_hangul(&str)`, `amount_to_hangul_number(f64)` | keeps the units es-hangul drops (FINDINGS D6) |
+| `amountToHangul` | `amount_to_hangul(&str)`, `amount_to_hangul_number(f64)` | every non-zero group keeps its unit |
 | `days`, `susa(n, classifier)`, `seosusa` | `days`, `susa`, `seosusa` | |
 | `standardizePronunciation(s, { hardConversion })`, `romanize` | `standardize_pronunciation(s, hard_conversion)`, `romanize` | |
 | `convertQwertyToHangul`, `convertQwertyToAlphabet`, `convertHangulToQwerty` | same names in snake case | |
@@ -121,8 +123,8 @@ silla
 `make verify.hangulkit` (about 25 s on 4 vCPU from a cold build, no network):
 
 - es-hangul's own spec calls (965) and the seeded random corpus (9,000 calls over every
-  function): identical, or a divergence FINDINGS.md documents and the harness checks
-  (the class's shape and hangulkit's property, such as the words reading back to the amount)
+  function): identical, or one of the deliberate differences above, each checked for
+  hangulkit's property (such as the words reading back to the amount)
 - all 11,172 syllables round-trip through disassemble/assemble, combine and the extractors;
   280,000 josa calls on random text are deterministic and well-formed; 30,000 numbers read back
   from their words; NFD equals Node's on every Unicode scalar value; random input never panics

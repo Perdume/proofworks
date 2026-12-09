@@ -26,9 +26,8 @@ fn unsupported(x: f64) -> Error {
 /// digit and before each group unit, but not before a later `십`/`백`/`천` in the same group
 /// (`1100` → `일천백`); for the spelling with every `일`, see [`gongmun_words`].
 ///
-/// One deliberate difference: es-hangul drops the unit of a group whose only digits are such
-/// unwritten 1s, which changes the amount (`110000000` → `일억천`, i.e. 100,001,000);
-/// hangulkit writes `일억천만`.
+/// Every non-zero group keeps its unit, so the words always read back to the amount
+/// (`110000000` → `일억천만`; see [`hangul_to_number`]).
 pub fn amount_to_hangul(amount: &str) -> Result<String, Error> {
     let cleaned: String = amount.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
     let mut parts = cleaned.split('.');
@@ -58,9 +57,8 @@ pub fn amount_to_hangul(amount: &str) -> Result<String, Error> {
                     pronounce_unit = true;
                 }
             }
-            // es-hangul sets this only when it writes a digit, so a group whose only digits are
-            // 1s it leaves unwritten (`1000`, `0100`, `0010`) loses its unit and the amount
-            // changes: 110000000 comes out `일억천` (100,001,000). hangulkit keeps the unit.
+            // Any non-zero digit makes the group's unit due, including 1s written without
+            // their numeral (`1000` in the 만 group is `천만`).
             if b[i] != b'0' {
                 pronounce_unit = true;
             }
@@ -198,8 +196,7 @@ fn chunks(int: &str) -> Vec<(&str, usize)> {
 /// `-1.5` → `마이너스일점오`); `spacing` puts a space after each group unit
 /// (`일만 이천삼백사십오`).
 ///
-/// Errors: `NaN`; and numbers JavaScript writes with an exponent (`>= 1e21`, `< 1e-6`), where
-/// es-hangul returns text with `undefined` in it.
+/// Errors: `NaN`; and numbers JavaScript writes with an exponent (`>= 1e21`, `< 1e-6`).
 pub fn number_to_hangul(input: impl Into<f64>, spacing: bool) -> Result<String, Error> {
     let input = input.into();
     if input.is_nan() {

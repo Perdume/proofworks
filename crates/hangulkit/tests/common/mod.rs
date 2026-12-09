@@ -1,6 +1,6 @@
 //! Shared harness: read es-hangul call records ({"fn", "args", "ok" | "err"}, one JSON object per
-//! line), run the same call through hangulkit, and sort every record into exact match, documented
-//! divergence, skipped (JavaScript-only helper), or failure.
+//! line), run the same call through hangulkit, and sort every record into exact match, deliberate
+//! difference, skipped (JavaScript-only helper), or failure.
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
@@ -469,9 +469,9 @@ fn same(want: &V, got: &V) -> bool {
     }
 }
 
-/// es-hangul's amountToHangul loses a group unit: a group that is neither the first nor the
-/// last, not zero, with a zero units digit and only 1s elsewhere.
-pub fn amount_unit_dropped(int: &str) -> bool {
+/// A group that is neither the first nor the last, not zero, with a zero units digit and only
+/// 1s elsewhere: its digits are all written without a numeral (`1000` → `천`).
+pub fn inner_ones_group(int: &str) -> bool {
     let b = int.as_bytes();
     let n = b.len();
     (1..n.div_ceil(4)).any(|p| {
@@ -487,42 +487,42 @@ fn js_exponent(x: f64) -> bool {
     x.is_finite() && x != 0.0 && hangulkit::js::number_to_string(x.abs()).contains('e')
 }
 
-/// A difference FINDINGS.md documents, with the reason; `None` when the difference is a bug.
+/// A deliberate difference, named by the property hangulkit's answer has instead; `None` when the
+/// difference is a bug.
 fn divergence(f: &str, a: &[V], want: &Result<V, String>, got: &Out) -> Option<&'static str> {
-    // es-hangul answers with half of a surrogate pair; hangulkit drops the whole character.
+    // hangulkit works on whole characters: its answer is the recorded one without the half pair.
     if let Ok(w) = want {
         if w.lone() {
             if let (V::Str(ws, _), Out::Ok(V::Str(gs, _))) = (w, got) {
                 if ws.replace('\u{FFFD}', "") == *gs {
-                    return Some("D1 lone surrogate in es-hangul's answer");
+                    return Some("D1 whole characters only");
                 }
             }
         }
     }
-    // Numbers JavaScript writes with an exponent: es-hangul reads the exponent's characters as
-    // digits; hangulkit refuses.
+    // Numbers JavaScript writes with an exponent: hangulkit reads plain decimals only.
     if matches!(f, "numberToHangul" | "numberToHangulMixed" | "seosusa") {
         if let Some(x) = num_arg(a, 0) {
             if js_exponent(x) && matches!(got, Out::Err(m) if m.contains("exponent")) {
-                return Some("D2 exponent-notation number");
+                return Some("D2 exponent-notation number refused");
             }
         }
     }
-    // combineCharacter with a one-jamo compound vowel: es-hangul computes index -1.
+    // combineCharacter with a composed compound vowel: hangulkit composes the syllable.
     if f == "combineCharacter" {
         if let (Some(c), Some(v)) = (str_arg(a, 0), str_arg(a, 1)) {
             if v.chars().count() == 1 && can_be_jungseong(v) && !JUNGSEONGS.contains(&v) {
                 let jong = str_arg(a, 2).unwrap_or("");
                 if let Ok(right) = combine_character(c, v, jong) {
                     if *got == Out::Ok(V::s(right.to_string())) {
-                        return Some("D3 combineCharacter with a one-jamo compound vowel");
+                        return Some("D3 combineCharacter takes a composed compound vowel");
                     }
                 }
             }
         }
     }
-    // es-hangul throws when a syllable-less compound vowel meets a consonant (`ㅞ` + `ㄷ`);
-    // hangulkit appends, and must keep every jamo in order.
+    // A consonant after a syllable-less compound vowel (`ㅞ` + `ㄷ`): hangulkit appends it, and
+    // must keep every jamo in order.
     if matches!(f, "assemble" | "binaryAssemble" | "convertQwertyToHangul") {
         if let (Err(w), Out::Ok(V::Str(g, _))) = (want, got) {
             let input: String = match f {
@@ -534,12 +534,12 @@ fn divergence(f: &str, a: &[V], want: &Result<V, String>, got: &Out) -> Option<&
                 _ => convert_qwerty_to_alphabet(str_arg(a, 0).unwrap_or("")),
             };
             if w.starts_with("Invalid hangul Characters") && disassemble(g) == disassemble(&input) {
-                return Some("D5 es-hangul throws on a syllable-less compound vowel before a consonant");
+                return Some("D5 consonant after a lone compound vowel appended");
             }
         }
     }
-    // amountToHangul drops the unit of a non-leading group holding only inner 1s
-    // (110000000 → 일억천); hangulkit keeps it, so its words read back to the amount.
+    // amountToHangul with a non-leading group of inner 1s (`110000000`): hangulkit writes the
+    // group's unit, and its words must read back to the amount.
     if f == "amountToHangul" {
         if let (Ok(V::Str(w, _)), Out::Ok(V::Str(g, _))) = (want, got) {
             let s = match a.first() {
@@ -552,14 +552,14 @@ fn divergence(f: &str, a: &[V], want: &Result<V, String>, got: &Out) -> Option<&
             let wi = w.split('점').next().unwrap_or("");
             let gi = g.split('점').next().unwrap_or("");
             let reads_right = int.len() > 38 || hangul_to_number(gi) == int.parse::<i128>().ok();
-            if amount_unit_dropped(&int) && reads_right && w.split('점').nth(1) == g.split('점').nth(1) && wi != gi {
-                return Some("D6 amountToHangul drops a group unit (110000000 → 일억천)");
+            if inner_ones_group(&int) && reads_right && w.split('점').nth(1) == g.split('점').nth(1) && wi != gi {
+                return Some("D6 every non-zero amount group keeps its unit");
             }
         }
     }
-    // canBeJungseong uses `in`, which sees Object.prototype.
+    // canBeJungseong of a name that is not a jamo (`toString`): hangulkit answers false.
     if f == "canBeJungseong" && *got == Out::Ok(V::Bool(false)) && want == &Ok(V::Bool(true)) {
-        return Some("D4 Object.prototype name");
+        return Some("D4 canBeJungseong of a non-jamo name");
     }
     None
 }
@@ -688,7 +688,7 @@ impl Tally {
 
     pub fn summary(&self, name: &str) -> String {
         let mut s = format!(
-            "{name}: {} calls, {} identical to es-hangul, {} documented divergences, {} skipped, {} failures",
+            "{name}: {} calls, {} identical to es-hangul, {} deliberate differences, {} skipped, {} failures",
             self.total,
             self.exact,
             self.diverged.values().sum::<usize>(),
@@ -696,7 +696,7 @@ impl Tally {
             self.failures.len()
         );
         for (k, v) in &self.diverged {
-            let _ = write!(s, "\n  {name}: divergence {k}: {v}");
+            let _ = write!(s, "\n  {name}: difference {k}: {v}");
         }
         for (k, v) in &self.skipped {
             let _ = write!(s, "\n  {name}: skipped ({k}): {v}");

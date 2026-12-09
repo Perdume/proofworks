@@ -96,7 +96,7 @@ function amountString() {
   if (r < 0.7) return int(10 ** (1 + int(9))).toLocaleString('en-US') + pick(['원', '', ' 원', '.00', '.50', '.05']);
   if (r < 0.8) return '0'.repeat(int(4)) + int(1000) + (rnd() < 0.5 ? '.' + int(1000) : '');
   if (r < 0.85) return pick(['', '.', '0', '000', '.000', '0.0', '1.2.3', 'abc', '₩1,000', '１２３', '9'.repeat(81), '1' + '0'.repeat(79), '1e21']);
-  // groups of inner 1s only, where es-hangul drops the group unit (110000000 → 일억천)
+  // amounts with a middle group of inner 1s only (110000000)
   if (r < 0.9) return pick(['110000000', '210000000', '101000000', '100100000', '5130010089266335', '111110000', '1000010000', '31100000000', '1' + '0110'.repeat(1 + int(6)) + '0000']);
   return text(6, { syl: 0.2, jamo: 0.1 }) + int(100000);
 }
@@ -161,7 +161,7 @@ const v1cases = {
     try {
       q = rnd() < 0.6 ? h.assemble([part]) : pick([jamoText(), syllable(), '', 'ㄱ']);
     } catch {
-      q = part; // es-hangul's assemble throws on some jamo runs; search for the raw jamo then
+      q = part; // a jamo run assemble does not take; search for the raw jamo then
     }
     return [t, q];
   },

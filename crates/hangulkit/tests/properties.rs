@@ -123,17 +123,21 @@ fn number_words_read_back() {
         }
         n += 1;
     }
-    // es-hangul writes these with a group unit missing (FINDINGS.md); hangulkit's words read back.
-    for (v, es) in [
-        (110_000_000i128, "일억천"),
-        (210_000_000, "이억천"),
-        (101_000_000, "일억백"),
-        (5_130_010_089_266_335, "오천백삼십조백팔천구백이십육만육천삼백삼십오"),
+    // Groups of inner 1s keep their unit; without it the words would name another amount.
+    for (v, want, unitless) in [
+        (110_000_000i128, "일억천만", "일억천"),
+        (210_000_000, "이억천만", "이억천"),
+        (101_000_000, "일억백만", "일억백"),
+        (
+            5_130_010_089_266_335,
+            "오천백삼십조백억팔천구백이십육만육천삼백삼십오",
+            "오천백삼십조백팔천구백이십육만육천삼백삼십오",
+        ),
     ] {
         let a = amount_to_hangul(&v.to_string()).unwrap();
-        assert_ne!(a, es);
+        assert_eq!(a, want);
         assert_eq!(hangul_to_number(&a), Some(v), "{a}");
-        assert_ne!(hangul_to_number(es), Some(v), "{es}");
+        assert_ne!(hangul_to_number(unitless), Some(v), "{unitless}");
     }
     for bad in ["", "점", "천천", "만억", "일이", "십백", "abc", "금원", "1만12345", "영일"] {
         assert_eq!(hangul_to_number(bad), None, "{bad}");

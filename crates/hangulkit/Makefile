@@ -8,7 +8,8 @@
 #                     builds to hangulkit_ffi.wasm
 #     test            cargo test --release:
 #                     - spec: every call es-hangul 2.4.0's own spec files make (tests/data/spec-cases.jsonl),
-#                       byte for byte, or a documented divergence (FINDINGS.md D1-D6)
+#                       byte for byte, or one of six deliberate differences that tests/common
+#                       classifies (D1-D6), each checked for a property of hangulkit's answer
 #                     - random: the seeded 9,000-call differential corpus (tests/data/random.jsonl)
 #                     - properties: all 11,172 syllables round-trip; 280,000 josa calls deterministic;
 #                       number words read back; official-document amount vectors (and the gongmun
