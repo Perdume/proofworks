@@ -1,0 +1,15 @@
+N=15 k=18 found 17:03:32
+N=14 k=17 not found in 240s 17:07:32
+N=17 k=23 found 17:07:32
+N=15 k=19 not found in 240s 17:07:32
+N=18 k=24 found 17:07:32
+N=18 k=25 found 17:07:33
+N=18 k=26 found 17:07:33
+N=17 k=24 found 17:07:33
+N=18 k=27 found 17:07:33
+N=18 k=28 found 17:07:33
+N=18 k=29 found 17:07:48
+N=17 k=25 found 17:08:13
+N=16 k=20 found 17:08:24
+N=16 k=21 found 17:08:25
+N=16 k=22 not found in 300s 17:13:25

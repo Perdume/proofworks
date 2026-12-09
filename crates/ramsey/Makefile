@@ -24,9 +24,9 @@
 #
 # cubes-rebuild (not part of either gate; needs python-sat): re-solve every leaf of every
 # recipe with its recorded seed (CaDiCaL is deterministic, so the proofs come back byte for
-# byte) in $(ROOT)/target/cubes/, then check the certificate with `cube-check`. 3:10 takes
-# about 15 CPU-minutes to rebuild and 20 to check, 3:11 about 80 and 95; the proofs need
-# 1 GB and 9 GB of disk.
+# byte) in $(ROOT)/target/cubes/ and stream the certificate into `cube-check`. Solver CPU
+# to rebuild / checker CPU / disk: 3:10 5 min / 21 min / 1 GB, 3:11 27 min / 95 min /
+# 4.5 GB, 5:8 70 min / 4.4 h / 11 GB.
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
@@ -105,8 +105,8 @@ cubes-rebuild: build
 	@for r in certs/cubes/*.tree; do \
 	  set -- $$(head -1 $$r); opts=$$(sed 's/.*options //' <<<"$$(head -1 $$r)"); \
 	  w=$(ROOT)/target/cubes/$$(basename $$r .tree); mkdir -p $$w; \
-	  python3 $(ROOT)/research/ramsey/cube.py rebuild --recipe $$r --dir $$w --out $$w/cert.cubes || exit 1; \
-	  out=$$($(BIN) cube-check $$6 $$8 $${10} $${12} $${14} $$w/cert.cubes $$opts | tail -1); \
+	  out=$$(python3 $(ROOT)/research/ramsey/cube.py rebuild --recipe $$r --dir $$w --out - | \
+	    $(BIN) cube-check $$6 $$8 $${10} $${12} $${14} - $$opts | tail -1); \
 	  echo "  $$r: $$out"; case "$$out" in VERIFIED*) ;; *) exit 1;; esac; done
 
 swap2: build

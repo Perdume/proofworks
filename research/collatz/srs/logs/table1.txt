@@ -1,0 +1,108 @@
+claim: T-minus f0>0f | 10 rules
+  step 1: natural d=5 b=1 L removes B1>Bff (309.7s, 13228 vars, 45738 clauses)
+  step 2: natural d=4 b=1 L removes B0>Bt (40.5s, 5680 vars, 19589 clauses)
+  step 3: natural d=2 b=1 L removes B2>Bft (0.1s, 942 vars, 3025 clauses)
+  step 4: natural d=1 b=1 R removes fE>E (0.0s, 165 vars, 520 clauses)
+  step 5: natural d=1 b=1 L removes tE>2E (0.0s, 169 vars, 530 clauses)
+  step 6: natural d=1 b=2 R removes f1>0t f2>1f t0>1t t1>2f t2>2t (0.0s, 591 vars, 1917 clauses)
+PROVED in 350.4s, 6 steps
+wrote certs/T-minus-f0_0f.cert
+claim: T-minus fE>E | 10 rules
+  step 1: natural d=2 b=2 R removes B0>Bt (0.7s, 4641 vars, 16509 clauses)
+  step 2: natural d=2 b=1 L removes B2>Bft (0.1s, 1150 vars, 3728 clauses)
+  step 3: natural d=2 b=2 R removes tE>2E (0.4s, 4034 vars, 14288 clauses)
+  step 4: natural d=1 b=1 L removes B1>Bff (0.0s, 195 vars, 617 clauses)
+  step 5: natural d=1 b=2 L removes f0>0f t0>1t t1>2f (0.0s, 705 vars, 2299 clauses)
+  step 6: natural d=1 b=1 L removes f1>0t (0.0s, 92 vars, 277 clauses)
+  step 7: natural d=1 b=1 L removes f2>1f (0.0s, 63 vars, 186 clauses)
+  step 8: natural d=1 b=3 L removes t2>2t (0.0s, 231 vars, 780 clauses)
+PROVED in 1.4s, 8 steps
+wrote certs/T-minus-fE_E.cert
+claim: T-minus tE>2E | 10 rules
+  step 1: natural d=1 b=1 R removes B0>Bt B1>Bff B2>Bft (0.0s, 263 vars, 839 clauses)
+  step 2: natural d=1 b=1 R removes fE>E (0.0s, 179 vars, 566 clauses)
+  step 3: natural d=1 b=2 L removes f0>0f t0>1t t1>2f (0.0s, 705 vars, 2299 clauses)
+  step 4: natural d=1 b=1 L removes f1>0t (0.0s, 92 vars, 277 clauses)
+  step 5: natural d=1 b=1 L removes f2>1f (0.0s, 63 vars, 186 clauses)
+  step 6: natural d=1 b=3 L removes t2>2t (0.0s, 231 vars, 780 clauses)
+PROVED in 0.2s, 6 steps
+wrote certs/T-minus-tE_2E.cert
+claim: T-minus f1>0t | 10 rules
+  step 1: natural d=1 b=2 L removes t0>1t t1>2f B0>Bt B1>Bff (0.0s, 1104 vars, 3631 clauses)
+  step 2: natural d=1 b=1 L removes f2>1f (0.0s, 153 vars, 472 clauses)
+  step 3: natural d=1 b=3 L removes f0>0f (0.0s, 1016 vars, 3536 clauses)
+  step 4: natural d=2 b=1 L removes B2>Bft (0.1s, 390 vars, 1231 clauses)
+  step 5: natural d=1 b=1 L removes fE>E (0.0s, 72 vars, 217 clauses)
+  step 6: natural d=1 b=1 L removes tE>2E (0.0s, 55 vars, 167 clauses)
+  step 7: natural d=1 b=3 L removes t2>2t (0.0s, 231 vars, 780 clauses)
+PROVED in 0.3s, 7 steps
+wrote certs/T-minus-f1_0t.cert
+claim: T-minus f2>1f | 10 rules
+  step 1: natural d=1 b=1 R removes t1>2f B0>Bt B1>Bff (0.0s, 249 vars, 793 clauses)
+  step 2: natural d=1 b=2 R removes t0>1t (0.0s, 743 vars, 2411 clauses)
+  step 3: natural d=1 b=1 R removes f1>0t (0.0s, 144 vars, 445 clauses)
+  step 4: natural d=1 b=3 L removes f0>0f (0.0s, 1016 vars, 3536 clauses)
+  step 5: natural d=2 b=2 L removes fE>E tE>2E t2>2t (0.1s, 1547 vars, 5465 clauses)
+  step 6: natural d=1 b=1 L removes B2>Bft (0.0s, 30 vars, 78 clauses)
+PROVED in 0.3s, 6 steps
+wrote certs/T-minus-f2_1f.cert
+claim: T-minus t0>1t | 10 rules
+  step 1: natural d=3 b=1 L removes t1>2f (2.6s, 3383 vars, 11160 clauses)
+  step 2: natural d=3 b=1 L removes B2>Bft (2.1s, 2942 vars, 9692 clauses)
+  step 3: natural d=1 b=2 R removes fE>E f1>0t f2>1f (0.0s, 823 vars, 2682 clauses)
+  step 4: natural d=1 b=1 R removes B1>Bff (0.0s, 134 vars, 410 clauses)
+  step 5: natural d=1 b=1 L removes tE>2E (0.0s, 100 vars, 304 clauses)
+  step 6: natural d=1 b=1 R removes B0>Bt (0.0s, 86 vars, 259 clauses)
+  step 7: natural d=1 b=3 L removes f0>0f (0.0s, 461 vars, 1558 clauses)
+  step 8: natural d=1 b=3 L removes t2>2t (0.0s, 231 vars, 780 clauses)
+PROVED in 4.9s, 8 steps
+wrote certs/T-minus-t0_1t.cert
+claim: T-minus t1>2f | 10 rules
+  step 1: natural d=3 b=2 R removes t0>1t (30.2s, 11426 vars, 41751 clauses)
+  step 2: natural d=3 b=1 L removes B2>Bft (1.8s, 2942 vars, 9692 clauses)
+  step 3: natural d=1 b=2 R removes fE>E f1>0t f2>1f (0.0s, 823 vars, 2682 clauses)
+  step 4: natural d=1 b=1 L removes B1>Bff (0.0s, 123 vars, 374 clauses)
+  step 5: natural d=1 b=1 L removes tE>2E (0.0s, 100 vars, 304 clauses)
+  step 6: natural d=1 b=1 R removes B0>Bt (0.0s, 86 vars, 259 clauses)
+  step 7: natural d=1 b=2 R removes t2>2t (0.0s, 245 vars, 770 clauses)
+  step 8: natural d=1 b=3 L removes f0>0f (0.0s, 231 vars, 780 clauses)
+PROVED in 32.2s, 8 steps
+wrote certs/T-minus-t1_2f.cert
+claim: T-minus t2>2t | 10 rules
+  step 1: arctic d=2 b=2 L removes B0>Bt (2.2s, 3065 vars, 10165 clauses)
+  step 2: natural d=2 b=1 L removes B2>Bft (0.1s, 1058 vars, 3420 clauses)
+  step 3: natural d=3 b=1 L removes fE>E (1.4s, 2885 vars, 9445 clauses)
+  step 4: natural d=2 b=1 L removes tE>2E (0.1s, 897 vars, 2879 clauses)
+  step 5: natural d=1 b=1 L removes B1>Bff (0.0s, 168 vars, 527 clauses)
+  step 6: natural d=1 b=2 L removes f1>0t f2>1f t0>1t (0.0s, 591 vars, 1917 clauses)
+  step 7: natural d=1 b=1 R removes t1>2f (0.0s, 65 vars, 187 clauses)
+  step 8: natural d=1 b=3 L removes f0>0f (0.0s, 231 vars, 780 clauses)
+PROVED in 3.9s, 8 steps
+wrote certs/T-minus-t2_2t.cert
+claim: T-minus B0>Bt | 10 rules
+  step 1: natural d=2 b=1 L removes B2>Bft (0.1s, 1193 vars, 3868 clauses)
+  step 2: natural d=3 b=1 L removes B1>Bff (1.4s, 3326 vars, 10913 clauses)
+  step 3: natural d=1 b=1 L removes fE>E (0.0s, 211 vars, 669 clauses)
+  step 4: natural d=1 b=1 R removes tE>2E (0.0s, 187 vars, 592 clauses)
+  step 5: natural d=1 b=3 L removes f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t (0.0s, 1339 vars, 4663 clauses)
+PROVED in 1.6s, 5 steps
+wrote certs/T-minus-B0_Bt.cert
+claim: T-minus B1>Bff | 10 rules
+  step 1: natural d=4 b=1 L removes B0>Bt (55.8s, 6546 vars, 22619 clauses)
+  step 2: natural d=2 b=1 R removes fE>E (0.1s, 1057 vars, 3410 clauses)
+  step 3: natural d=2 b=1 L removes B2>Bft (0.1s, 1034 vars, 3333 clauses)
+  step 4: natural d=1 b=1 R removes tE>2E (0.0s, 187 vars, 592 clauses)
+  step 5: natural d=1 b=3 L removes f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t (0.0s, 1339 vars, 4663 clauses)
+PROVED in 56.1s, 5 steps
+wrote certs/T-minus-B1_Bff.cert
+claim: T-minus B2>Bft | 10 rules
+  step 1: arctic d=4 b=2 L removes fE>E (611.0s, 25629 vars, 84643 clauses)
+  step 2: natural d=2 b=2 R removes B0>Bt (0.6s, 4270 vars, 15132 clauses)
+  step 3: natural d=2 b=2 R removes tE>2E (0.4s, 4034 vars, 14288 clauses)
+  step 4: natural d=1 b=1 L removes B1>Bff (0.0s, 195 vars, 617 clauses)
+  step 5: natural d=1 b=2 L removes f0>0f t0>1t t1>2f (0.0s, 705 vars, 2299 clauses)
+  step 6: natural d=1 b=1 L removes f1>0t (0.0s, 92 vars, 277 clauses)
+  step 7: natural d=1 b=1 L removes f2>1f (0.0s, 63 vars, 186 clauses)
+  step 8: natural d=1 b=2 L removes t2>2t (0.0s, 123 vars, 386 clauses)
+PROVED in 612.1s, 8 steps
+wrote certs/T-minus-B2_Bft.cert

@@ -1,0 +1,26 @@
+[package]
+name = "locarr"
+version = "0.1.0"
+description = "Zero-dependency locating arrays: test suites whose pass/fail results name the interaction that caused a failure (generator, verifier, locator)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/locarr"
+publish = false
+keywords = ["locating-array", "combinatorial-testing", "fault-localization", "pairwise", "covering-array"]
+categories = ["development-tools::testing", "mathematics"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds wall-clock budgets, worker threads and the CLI. The core (arrays,
+# verifier, bounds, annealer, locator, text formats) is no_std + alloc and
+# builds for wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "locarr"
+path = "src/bin/locarr.rs"
+required-features = ["std"]

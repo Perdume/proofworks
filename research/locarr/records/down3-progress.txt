@@ -1,0 +1,11 @@
+2^22 N=16 found 18:04:38
+2^22 N=15 not found in 600s 18:14:38
+3^7 N=21 found 18:14:40
+3^7 N=20 not found in 600s 18:24:40
+3^8 N=23 found 18:24:40
+3^8 N=22 not found in 600s 18:34:40
+3^9 N=24 found 18:34:43
+3^9 N=23 not found in 600s 18:44:43
+3^10 N=25 found 18:44:45
+3^10 N=24 not found in 600s 18:54:45
+stopped 18:54:48

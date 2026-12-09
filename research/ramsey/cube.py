@@ -6,7 +6,7 @@ a certificate that `ramsey cube-check` verifies.
     python3 research/ramsey/cube.py status --dir D
     python3 research/ramsey/cube.py pack   --dir D --out cert.cubes
     python3 research/ramsey/cube.py recipe --dir D --out case.tree
-    python3 research/ramsey/cube.py rebuild --recipe case.tree --dir W --out cert.cubes [--jobs 4]
+    python3 research/ramsey/cube.py rebuild --recipe case.tree --dir W --out - [--jobs 4] | ramsey cube-check ... -
 
 `solve` keeps a decision tree over the orbit variables in D/tree.json. A leaf
 is either refuted by unit propagation from the formula, refuted by CaDiCaL on
@@ -94,11 +94,13 @@ class Prop:
         ok, lits = self.s.propagate(assumptions=assumptions, phase_saving=0)
         return ok, lits
 
-    def split_var(self, cube, orbit_vars):
+    def split_var(self, cube, orbit_vars, orbit_only=False):
         ok, base = self.up(cube)
         if not ok:
             return None, "conflict"
         fixed = {abs(x) for x in base}
+        count = (lambda lits: sum(1 for x in lits if abs(x) <= orbit_vars)) if orbit_only else len
+        nb = count(base)
         best, best_score = None, -1
         for v in range(1, orbit_vars + 1):
             if v in fixed:
@@ -108,7 +110,7 @@ class Prop:
             if not okp or not okn:
                 # One side fails by propagation: splitting here makes that side a free leaf.
                 return v, "failed-literal"
-            score = (len(lp) - len(base) + 1) * (len(ln) - len(base) + 1)
+            score = (count(lp) - nb + 1) * (count(ln) - nb + 1)
             if score > best_score:
                 best, best_score = v, score
         return best, best_score
@@ -158,7 +160,7 @@ def solve(a):
         split again, so every call ends with two open leaves (or none)."""
         while True:
             nd = nodes[nid]
-            v, why = prop.split_var(nd["cube"], st["orbit_vars"])
+            v, why = prop.split_var(nd["cube"], st["orbit_vars"], a.score == "orbit")
             if v is None:
                 nd["state"] = "up"
                 return
@@ -272,7 +274,8 @@ def status(a):
 # ---------------------------------------------------------------- packing
 
 def pack(a):
-    """Write the certificate: for each leaf a `c cube L.. 0` header and its proof."""
+    """Write the certificate (to stdout with --out /dev/stdout): for each leaf a
+    `c cube L.. 0` header and its proof. Statistics go to stderr."""
     st = load(a.dir)
     nodes = st["nodes"]
     bad = [nid for nid, nd in nodes.items() if nd["state"] not in ("split", "up", "unsat")]
@@ -297,7 +300,7 @@ def pack(a):
                 for line in fh:
                     out.write(line)
             stats["proof_bytes"] += nd["proof_bytes"]
-    print(json.dumps(stats), flush=True)
+    print(json.dumps(stats), file=sys.stderr, flush=True)
 
 
 # ---------------------------------------------------------------- recipes
@@ -365,7 +368,8 @@ def rebuild(a):
         time.sleep(0.5)
         for pr in [pr for pr in running if pr.poll() is not None]:
             running.remove(pr)
-    with open(a.out, "w") as out:
+    out = sys.stdout if a.out == "-" else open(a.out, "w")
+    with out:
         for i, (c, sd) in enumerate(leaves):
             out.write("c cube " + " ".join(map(str, c + [0])) + "\n")
             if sd == "up":
@@ -375,7 +379,7 @@ def rebuild(a):
                 for line in fh:
                     out.write(line)
     print(json.dumps({"leaves": len(leaves), "solved": sum(1 for _, sd in leaves if sd != "up"),
-                      "wall_s": round(time.time() - t0)}), flush=True)
+                      "wall_s": round(time.time() - t0)}), file=sys.stderr, flush=True)
 
 
 def main():
@@ -399,6 +403,8 @@ def main():
     ap.add_argument("--leaf-limit", type=float, default=60.0, help="solver limit per leaf attempt (doubles per retry)")
     ap.add_argument("--tries", type=int, default=1, help="attempts per leaf before it is split")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--score", choices=["all", "orbit"], default="all",
+                    help="lookahead score counts all propagated literals or only orbit variables")
     ap.add_argument("--budget", type=float, default=570.0, help="wall-clock seconds for this run")
     ap.add_argument("--out")
     a = ap.parse_args()

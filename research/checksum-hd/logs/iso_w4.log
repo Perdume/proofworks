@@ -1,0 +1,5 @@
+### 2026-12-09T16:45:12Z $ zech 0x000000000000001b 4 6082600 4
+zech poly=0x1b w=4 N=6082600 m1=1 m2=1 |L1|=6.083e6 |L2|=6.083e6 (tables 0.4s)
+HIT w=4 D=6082561 exps=0,1875713,4499460,6082561
+FOUND weight=4 count=1 min_degree=6082561
+RESULT poly=0x1b width=64 w=4 N=6082600 L_w=6082561 (exact: every weight-4 multiple of degree < 6082600 enumerated) secs=15.4 candidates=10

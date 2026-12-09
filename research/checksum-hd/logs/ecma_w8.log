@@ -1,0 +1,5 @@
+### 2026-12-09T17:05:21Z $ crtlog 0x42f0e1eba9ea3693 8 1851 4 8 64
+crtlog poly=0x42f0e1eba9ea3693 factors [deg1^2 deg15^1 deg15^1 deg15^1 deg17^1] w=8 N=1851 m=3 elements=1.054e9 passes=8 threads=4 (setup 0.0s)
+HIT w=8 D=1403 exps=0,153,509,1008,1162,1251,1286,1403
+FOUND weight=8 count=2 min_degree=1403
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=8 N=1851 L_w=1403 (exact: every weight-8 multiple of degree < 1851 enumerated) secs=559.6 candidates=493

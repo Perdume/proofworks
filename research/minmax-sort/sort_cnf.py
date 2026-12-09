@@ -21,12 +21,93 @@ THR_k to THR_{n+1-k}) whenever K is closed under k -> n+1-k (true for sorting):
 Because `distinct` excludes padded programs, a lower bound G needs every h in [|K|, G-1]
 refuted separately (h < |K| is impossible: the |K| outputs are distinct gates).
 
-usage: sort_cnf.py n g [--ranks 1,2,...] [-o OUT.cnf] [-m MAP.json]
+Restriction counting (--restrict TABLE, research/minmax-sort/fsearch/METHOD.md R1): for a subset J of
+the target ranks and a restriction (inputs F fixed to c, o ones), the care rows are the rows of
+weight k-1 and k (k in J) that agree with c. On them a min/max program for the ranks in J
+restricts to one for the ranks {k-o} of n-|F| values, so at least M_{n-|F|}({k-o}) gates have a
+value vector there that is not constant, not a free input and not an earlier gate's ("new").
+TABLE lines are "m mask value" with proven lower bounds (mask bit k-1 = rank k); the problem
+itself (F empty, J = all ranks) is never used.
+
+usage: sort_cnf.py n g [--ranks 1,2,...] [--restrict TABLE] [--rdepth 1] [-o OUT.cnf] [-m MAP.json]
 """
 import argparse, itertools, json, sys
 
 
-def build(n, g, ranks):
+def load_table(path):
+    tab = {}
+    for line in open(path):
+        line = line.split("#")[0].split()
+        if len(line) >= 3:
+            tab[int(line[0]), int(line[1])] = max(tab.get((int(line[0]), int(line[1])), 0), int(line[2]))
+    return tab
+
+
+def add_restrictions(n, g, ranks, rows, x, gates, table, depth, new, add):
+    R = len(rows)
+    D = {}
+
+    def diff(j, m, row):
+        key = (j, m, row)
+        if key not in D:
+            d = new()
+            add([-d, x[j][row], x[m][row]])
+            add([-d, -x[j][row], -x[m][row]])
+            D[key] = d
+        return D[key]
+
+    gl = list(gates)
+    nsets = 0
+    for f in range(0, depth + 1):
+        for F in itertools.combinations(range(n), f):
+            for c in itertools.product((0, 1), repeat=f):
+                o, m = sum(c), n - f
+                if m < 2:
+                    continue
+                valid = [k for k in ranks if 1 <= k - o <= m]
+                for size in range(1, len(valid) + 1):
+                    for J in itertools.combinations(valid, size):
+                        if f == 0 and sorted(J) == sorted(ranks):
+                            continue
+                        s = table.get((m, sum(1 << (k - o - 1) for k in J)), 0)
+                        if s <= 0:
+                            continue
+                        nsets += 1
+                        if s > g:
+                            v = new(); add([v]); add([-v]); continue
+                        S = [row for row in range(R) if all(rows[row][a] == b for a, b in zip(F, c))
+                             and any(sum(rows[row]) in (k - 1, k) for k in J)]
+                        free = [a for a in range(n) if a not in F]
+                        newv = []
+                        for j in gl:
+                            v = new(); newv.append(v)
+                            add([-v] + [x[j][row] for row in S])
+                            add([-v] + [-x[j][row] for row in S])
+                            for a in free:
+                                add([-v] + [(-x[j][row] if rows[row][a] else x[j][row]) for row in S])
+                            for mm in gl:
+                                if mm >= j:
+                                    break
+                                add([-v] + [diff(j, mm, row) for row in S])
+                        M = g - s
+                        lits = [-v for v in newv]
+                        if M == 0:
+                            for v in newv:
+                                add([v])
+                            continue
+                        reg = [[new() for _ in range(M)] for _ in lits]
+                        for i, lit in enumerate(lits):
+                            add([-lit, reg[i][0]])
+                            if i > 0:
+                                for b in range(M):
+                                    add([-reg[i - 1][b], reg[i][b]])
+                                for b in range(1, M):
+                                    add([-lit, -reg[i - 1][b - 1], reg[i][b]])
+                                add([-lit, -reg[i - 1][M - 1]])
+    return nsets
+
+
+def build(n, g, ranks, table=None, rdepth=1):
     rows = list(itertools.product((0, 1), repeat=n))
     R = len(rows)
     selfdual = sorted(ranks) == sorted(n + 1 - k for k in ranks)
@@ -141,6 +222,8 @@ def build(n, g, ranks):
                 for row in range(R):
                     add([-d[row], x[i][row], x[a][row]]); add([-d[row], -x[i][row], -x[a][row]])
                 add(d)
+    if table:
+        add_restrictions(n, g, ranks, rows, x, gates, table, rdepth, new, add)
     meta = {"n": n, "g": g, "ranks": ranks, "rows": R, "l": l, "r": r, "t": t, "o": o}
     return nv[0], clauses, meta
 
@@ -150,11 +233,13 @@ if __name__ == "__main__":
     ap.add_argument("n", type=int)
     ap.add_argument("g", type=int)
     ap.add_argument("--ranks", help="comma-separated k (k-th largest, 1 = max); default all")
+    ap.add_argument("--restrict", help="table of proven lower bounds 'm mask value'")
+    ap.add_argument("--rdepth", type=int, default=1)
     ap.add_argument("-o", "--out")
     ap.add_argument("-m", "--map")
     a = ap.parse_args()
     ranks = [int(k) for k in a.ranks.split(",")] if a.ranks else list(range(1, a.n + 1))
-    nvars, cls, meta = build(a.n, a.g, ranks)
+    nvars, cls, meta = build(a.n, a.g, ranks, load_table(a.restrict) if a.restrict else None, a.rdepth)
     out = open(a.out, "w") if a.out else sys.stdout
     out.write(f"c min/max exact synthesis n={a.n} g={a.g} ranks={ranks} rows={meta['rows']}\n")
     out.write(f"p cnf {nvars} {len(cls)}\n")
