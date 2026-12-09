@@ -10,6 +10,8 @@
 //!   day-of-month limits, leap-second policy, `-00:00` unknown offset).
 //! * [`httpdate`]: RFC 9110 HTTP-date: IMF-fixdate formatting, strict parsing, and
 //!   the obsolete RFC 850 / asctime forms that recipients must accept.
+//! * [`db`]: what PostgreSQL, SQLite, DuckDB and MariaDB store and print for a date,
+//!   with ranges checked against each database's own conversion code on every day.
 //! * [`batch`]: slice APIs; on x86-64 with AVX2 the RFC 3339 batch formatter runs a
 //!   SIMD kernel whose 32-bit arithmetic is verified exhaustively on its whole domain.
 //! * `proof` (feature `std`): the piecewise proof and its independent checker.
@@ -22,6 +24,7 @@ extern crate std;
 
 pub mod batch;
 pub mod civil;
+pub mod db;
 pub mod httpdate;
 #[cfg(feature = "std")]
 pub mod proof;

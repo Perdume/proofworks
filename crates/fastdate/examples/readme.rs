@@ -30,6 +30,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     fastdate::batch::format_rfc3339_utc(&secs, &mut out)?;
     assert_eq!(&out[..20], b"2023-11-14T22:13:20Z");
 
+    use fastdate::db::{Db, days_of};
+    let d = days_of(-43, 3, 15).unwrap();
+    assert_eq!(Db::Postgres.text(d).unwrap().to_string(), "0044-03-15 BC");
+    assert_eq!(Db::Sqlite.text(d).unwrap().to_string(), "-0043-03-15");
+    assert_eq!(Db::DuckDb.store(d), Some(d));
+    assert_eq!(Db::MariaDb.store(d), None);
+
     let lenient = ParseOptions { space_separator: true, leap_seconds: LeapSeconds::Syntax, ..ParseOptions::default() };
     parse_with(b"2024-01-01 12:00:60Z", &lenient)?;
     println!("README examples: ok ({})", fastdate::batch::kernel_name());

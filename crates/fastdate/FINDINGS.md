@@ -1,7 +1,8 @@
 # What fastdate found
 
-Two kinds of results: a proof about a published algorithm, and a measured
-comparison of how widely used date libraries read RFC 3339 and HTTP-date.
+Three kinds of results: a proof about a published algorithm, a measured
+comparison of how widely used date libraries read RFC 3339 and HTTP-date, and
+an every-input check of the date conversions inside four databases (section 6).
 
 **Disclosure status: nothing here has been reported upstream.** This repository
 is private; whether and how to report the parser behaviours below is the
@@ -153,3 +154,30 @@ parsing) produce the same SHA-256 digests from fastdate and from chrono 0.4.45 /
 jiff 0.2.46 / httpdate 1.0.3. The digests are committed
 (`tests/data/oracle_digests.txt`), so `cargo test` checks fastdate against them
 without network access.
+
+## 6. Database date conversions on every input (OP-18)
+
+PostgreSQL 19.0, SQLite 3.55.0, DuckDB 2.0.1 and MariaDB 13.1.2: their
+day-count <-> date functions cut out of the release sources byte for byte,
+compiled with each project's release flags, and run on every input of their
+ranges against this crate's proved kernel (37.5 billion day-level inputs plus
+every microsecond of the day). Details, commands and hashes:
+[`research/fastdate/db/RESULTS.md`](../../research/fastdate/db/RESULTS.md).
+
+| database | documented range | wrong inside it | is the range maximal? |
+|---|---|---|---|
+| PostgreSQL `date` | 4714-11-24 BC ..= 5874897-12-31 | 0 (both directions) | no: `j2date`/`date2j` are right from 4801-03-01 BC to 5874898-06-03; input accepts exactly the documented range |
+| PostgreSQL `timestamp` | 4714-11-24 BC ..= 294276-12-31 23:59:59.999999 | 0 | input accepts exactly it; output is right up to the end of `int64` |
+| SQLite `date()` | 0000-01-01 ..= 9999-12-31 | 0 | top yes; the code goes down to -4713-11-25 (JD 0.0 is noon of -4713-11-24, so that date is NULL) |
+| DuckDB `DATE` | 5877642-06-25 (BC) ..= 5881580-07-10 | 0 | yes, exactly: the next codes are ±infinity |
+| DuckDB `TIMESTAMP` | 290309-12-22 (BC) ..= 294247-01-10 04:00:54.775806 | 0 | the conversions are right on every finite `int64` value |
+| MariaDB `TO_DAYS`/`FROM_DAYS` | 0000-01-01 ..= 9999-12-31 | 60: 0000-01-01 ..= 0000-02-29 count one more (MariaDB's year 0 is a common year, by design) | `FROM_DAYS` exactly 0001-01-01 ..= 9999-12-31 |
+
+The excerpts agree with the running servers (PostgreSQL 16.15, SQLite 3.55.0,
+DuckDB 2.0.1) on 3,000 random inputs per check plus every range end, both
+directions.
+
+`fastdate::db` turns the verified ranges into a library and the
+`fastdate db-check` command: for a date, whether each database stores it, the
+integer it keeps and the exact text it prints. Its answers equal the excerpts on
+every day of each range and the servers' text on every sampled date.
