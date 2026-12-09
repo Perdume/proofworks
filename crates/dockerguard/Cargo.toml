@@ -1,0 +1,19 @@
+[package]
+name = "dockerguard"
+version = "0.1.0"
+description = "Zero-dependency Dockerfile parser that matches moby/buildkit byte for byte, plus a linter for Dockerfiles that scanners misread"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "dockerguard"
+required-features = ["std"]

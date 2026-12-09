@@ -1,0 +1,61 @@
+package main
+
+// Extracts Dockerfile-looking string literals from buildkit's Go tests.
+import (
+	"encoding/binary"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+var from = regexp.MustCompile(`(?mi)^\s*FROM\s+\S`)
+
+func main() {
+	root, out := os.Args[1], os.Args[2]
+	var files []string
+	filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
+		if err == nil && strings.HasSuffix(p, "_test.go") {
+			files = append(files, p)
+		}
+		return nil
+	})
+	sort.Strings(files)
+	seen := map[string]bool{}
+	var docs []string
+	for _, f := range files {
+		fs := token.NewFileSet()
+		af, err := parser.ParseFile(fs, f, nil, 0)
+		if err != nil {
+			continue
+		}
+		ast.Inspect(af, func(n ast.Node) bool {
+			bl, ok := n.(*ast.BasicLit)
+			if !ok || bl.Kind != token.STRING {
+				return true
+			}
+			s, err := strconv.Unquote(bl.Value)
+			if err != nil || !from.MatchString(s) || seen[s] {
+				return true
+			}
+			seen[s] = true
+			docs = append(docs, s)
+			return true
+		})
+	}
+	w, _ := os.Create(out)
+	defer w.Close()
+	for _, d := range docs {
+		var h [4]byte
+		binary.LittleEndian.PutUint32(h[:], uint32(len(d)))
+		w.Write(h[:])
+		w.WriteString(d)
+	}
+	fmt.Println(len(files), "test files,", len(docs), "dockerfile literals")
+}
