@@ -153,7 +153,20 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             let r = Roster::from_json(&m, &read(&pos[1])?).map_err(|e| format!("{}: {e}", pos[1]))?;
             let rep = check(&m, &r).map_err(|e| e.to_string())?;
             if flag("--json") {
-                println!("{}", rep.to_json(&m));
+                // One line (CLI.md): hard rules broken are high, soft ones medium.
+                let found: Vec<String> = rep
+                    .violations
+                    .iter()
+                    .map(|v| {
+                        let base = cli::finding_json(
+                            &format!("rostermodel/{}", v.kind.as_str().replace('_', "-")),
+                            if v.hard { "high" } else { "medium" },
+                            &v.message,
+                        );
+                        format!("{},\"hard\":{},\"cost\":{}}}", &base[..base.len() - 1], v.hard, v.cost)
+                    })
+                    .collect();
+                println!("{}", cli::json_line(&pos[1], rep.violations.is_empty(), &found, &rep.to_json(&m)));
             } else {
                 for v in &rep.violations {
                     let tag = if v.hard { "반드시".to_string() } else { format!("비용 {}", v.cost) };
@@ -173,7 +186,12 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             let m = model(&pos[0])?;
             let c = capacity(&m).map_err(|e| e.to_string())?;
             if flag("--json") {
-                println!("{}", rostermodel::json::to_string(&c.to_value()));
+                let found: Vec<String> = if c.bound == 0 {
+                    Vec::new()
+                } else {
+                    vec![cli::finding_json("rostermodel/not-enough-people", "high", &c.message())]
+                };
+                println!("{}", cli::json_line(&pos[0], c.bound == 0, &found, &rostermodel::json::to_string(&c.to_value())));
             } else {
                 println!("{}", c.message());
             }

@@ -1,0 +1,233 @@
+# git version 2.52.0: value, command, exit status, first error or message
+main	init	0	
+main	init -b main	0	
+main	clone	0	
+main	clone empty	0	warning: You appear to have cloned an empty repository.
+main	var GIT_DEFAULT_BRANCH	0	
+main	status	0	
+main	init, commit, status	0	
+main	fetch	0	
+trunk	init	0	
+trunk	init -b main	0	
+trunk	clone	0	
+trunk	clone empty	0	warning: You appear to have cloned an empty repository.
+trunk	var GIT_DEFAULT_BRANCH	0	
+trunk	status	0	
+trunk	init, commit, status	0	
+trunk	fetch	0	
+feature/x	init	0	
+feature/x	init -b main	0	
+feature/x	clone	0	
+feature/x	clone empty	0	warning: You appear to have cloned an empty repository.
+feature/x	var GIT_DEFAULT_BRANCH	0	
+feature/x	status	0	
+feature/x	init, commit, status	0	
+feature/x	fetch	0	
+ü	init	0	
+ü	init -b main	0	
+ü	clone	0	
+ü	clone empty	0	warning: You appear to have cloned an empty repository.
+ü	var GIT_DEFAULT_BRANCH	0	
+ü	status	0	
+ü	init, commit, status	0	
+ü	fetch	0	
+(none)	init	128	error: missing value for 'init.defaultbranch'
+(none)	init -b main	0	
+(none)	clone	0	
+(none)	clone empty	0	warning: You appear to have cloned an empty repository.
+(none)	var GIT_DEFAULT_BRANCH	128	error: missing value for 'init.defaultbranch'
+(none)	status	0	
+(none)	init, commit, status	128	error: missing value for 'init.defaultbranch'
+(none)	fetch	0	
+	init	128	fatal: invalid branch name: init.defaultBranch =
+	init -b main	0	
+	clone	0	
+	clone empty	0	warning: You appear to have cloned an empty repository.
+	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch =
+	status	0	
+	init, commit, status	128	fatal: invalid branch name: init.defaultBranch =
+	fetch	0	
+foo bar	init	128	fatal: invalid branch name: init.defaultBranch = foo bar
+foo bar	init -b main	0	
+foo bar	clone	0	
+foo bar	clone empty	0	warning: You appear to have cloned an empty repository.
+foo bar	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = foo bar
+foo bar	status	0	
+foo bar	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = foo bar
+foo bar	fetch	0	
+a..b	init	128	fatal: invalid branch name: init.defaultBranch = a..b
+a..b	init -b main	0	
+a..b	clone	0	
+a..b	clone empty	0	warning: You appear to have cloned an empty repository.
+a..b	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = a..b
+a..b	status	0	
+a..b	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = a..b
+a..b	fetch	0	
+-x	init	0	
+-x	init -b main	0	
+-x	clone	0	
+-x	clone empty	0	warning: You appear to have cloned an empty repository.
+-x	var GIT_DEFAULT_BRANCH	0	
+-x	status	0	
+-x	init, commit, status	0	
+-x	fetch	0	
+HEAD	init	0	
+HEAD	init -b main	0	
+HEAD	clone	0	
+HEAD	clone empty	0	warning: You appear to have cloned an empty repository.
+HEAD	var GIT_DEFAULT_BRANCH	0	
+HEAD	status	0	
+HEAD	init, commit, status	0	warning: refname 'HEAD' is ambiguous.
+HEAD	fetch	0	
+@	init	0	
+@	init -b main	0	
+@	clone	0	
+@	clone empty	0	warning: You appear to have cloned an empty repository.
+@	var GIT_DEFAULT_BRANCH	0	
+@	status	0	
+@	init, commit, status	0	
+@	fetch	0	
+x.lock	init	128	fatal: invalid branch name: init.defaultBranch = x.lock
+x.lock	init -b main	0	
+x.lock	clone	0	
+x.lock	clone empty	0	warning: You appear to have cloned an empty repository.
+x.lock	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x.lock
+x.lock	status	0	
+x.lock	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x.lock
+x.lock	fetch	0	
+x/	init	128	fatal: invalid branch name: init.defaultBranch = x/
+x/	init -b main	0	
+x/	clone	0	
+x/	clone empty	0	warning: You appear to have cloned an empty repository.
+x/	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x/
+x/	status	0	
+x/	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x/
+x/	fetch	0	
+/x	init	128	fatal: invalid branch name: init.defaultBranch = /x
+/x	init -b main	0	
+/x	clone	0	
+/x	clone empty	0	warning: You appear to have cloned an empty repository.
+/x	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = /x
+/x	status	0	
+/x	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = /x
+/x	fetch	0	
+a//b	init	128	fatal: invalid branch name: init.defaultBranch = a//b
+a//b	init -b main	0	
+a//b	clone	0	
+a//b	clone empty	0	warning: You appear to have cloned an empty repository.
+a//b	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = a//b
+a//b	status	0	
+a//b	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = a//b
+a//b	fetch	0	
+~x	init	128	fatal: invalid branch name: init.defaultBranch = ~x
+~x	init -b main	0	
+~x	clone	0	
+~x	clone empty	0	warning: You appear to have cloned an empty repository.
+~x	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = ~x
+~x	status	0	
+~x	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = ~x
+~x	fetch	0	
+x^	init	128	fatal: invalid branch name: init.defaultBranch = x^
+x^	init -b main	0	
+x^	clone	0	
+x^	clone empty	0	warning: You appear to have cloned an empty repository.
+x^	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x^
+x^	status	0	
+x^	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x^
+x^	fetch	0	
+x:y	init	128	fatal: invalid branch name: init.defaultBranch = x:y
+x:y	init -b main	0	
+x:y	clone	0	
+x:y	clone empty	0	warning: You appear to have cloned an empty repository.
+x:y	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x:y
+x:y	status	0	
+x:y	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x:y
+x:y	fetch	0	
+x?	init	128	fatal: invalid branch name: init.defaultBranch = x?
+x?	init -b main	0	
+x?	clone	0	
+x?	clone empty	0	warning: You appear to have cloned an empty repository.
+x?	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x?
+x?	status	0	
+x?	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x?
+x?	fetch	0	
+x*	init	128	fatal: invalid branch name: init.defaultBranch = x*
+x*	init -b main	0	
+x*	clone	0	
+x*	clone empty	0	warning: You appear to have cloned an empty repository.
+x*	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x*
+x*	status	0	
+x*	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x*
+x*	fetch	0	
+x[y	init	128	fatal: invalid branch name: init.defaultBranch = x[y
+x[y	init -b main	0	
+x[y	clone	0	
+x[y	clone empty	0	warning: You appear to have cloned an empty repository.
+x[y	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x[y
+x[y	status	0	
+x[y	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x[y
+x[y	fetch	0	
+x\\y	init	128	fatal: invalid branch name: init.defaultBranch = x\y
+x\\y	init -b main	0	
+x\\y	clone	0	
+x\\y	clone empty	0	warning: You appear to have cloned an empty repository.
+x\\y	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x\y
+x\\y	status	0	
+x\\y	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x\y
+x\\y	fetch	0	
+.x	init	128	fatal: invalid branch name: init.defaultBranch = .x
+.x	init -b main	0	
+.x	clone	0	
+.x	clone empty	0	warning: You appear to have cloned an empty repository.
+.x	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = .x
+.x	status	0	
+.x	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = .x
+.x	fetch	0	
+x.	init	128	fatal: invalid branch name: init.defaultBranch = x.
+x.	init -b main	0	
+x.	clone	0	
+x.	clone empty	0	warning: You appear to have cloned an empty repository.
+x.	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x.
+x.	status	0	
+x.	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x.
+x.	fetch	0	
+a/.b	init	128	fatal: invalid branch name: init.defaultBranch = a/.b
+a/.b	init -b main	0	
+a/.b	clone	0	
+a/.b	clone empty	0	warning: You appear to have cloned an empty repository.
+a/.b	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = a/.b
+a/.b	status	0	
+a/.b	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = a/.b
+a/.b	fetch	0	
+@{x}	init	128	fatal: invalid branch name: init.defaultBranch = @{x}
+@{x}	init -b main	0	
+@{x}	clone	0	
+@{x}	clone empty	0	warning: You appear to have cloned an empty repository.
+@{x}	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = @{x}
+@{x}	status	0	
+@{x}	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = @{x}
+@{x}	fetch	0	
+refs/heads/x	init	0	
+refs/heads/x	init -b main	0	
+refs/heads/x	clone	0	
+refs/heads/x	clone empty	0	warning: You appear to have cloned an empty repository.
+refs/heads/x	var GIT_DEFAULT_BRANCH	0	
+refs/heads/x	status	0	
+refs/heads/x	init, commit, status	0	
+refs/heads/x	fetch	0	
+"x "	init	128	fatal: invalid branch name: init.defaultBranch = x
+"x "	init -b main	0	
+"x "	clone	0	
+"x "	clone empty	0	warning: You appear to have cloned an empty repository.
+"x "	var GIT_DEFAULT_BRANCH	128	fatal: invalid branch name: init.defaultBranch = x
+"x "	status	0	
+"x "	init, commit, status	128	fatal: invalid branch name: init.defaultBranch = x
+"x "	fetch	0	
+"x;y"	init	0	
+"x;y"	init -b main	0	
+"x;y"	clone	0	
+"x;y"	clone empty	0	warning: You appear to have cloned an empty repository.
+"x;y"	var GIT_DEFAULT_BRANCH	0	
+"x;y"	status	0	
+"x;y"	init, commit, status	0	
+"x;y"	fetch	0	

@@ -137,7 +137,7 @@ aidoc fixtures: 7 answers x 3 forms -> 42 files read back as the model says (139
 aidoc deep: 8 inputs nested 3,000-10,000 deep, 3 forms, on a 512 KiB stack, packages valid
 aidoc robustness: 600 mutated answers x 2 readers x 3 forms without a panic; 150 x 3 forms read back exactly
 aidoc oracle: 21 .docx read by python-docx and LibreOffice (HTML + text): 39 headings, 166 list items, 184 paragraphs, 24 tables (285 cells) as the model says; 21 .hwpx valid for python-hwpx 7.3.1 (package, schema, open safety, ids) and read back line by line (410 lines, 7799 characters' look); clean text without Markdown marks; 6 Markdown/HTML pairs read alike
-aidoc app: dist is fresh: aidoc.html 859,572 B, aidoc.artifact.html 859,386 B (WASM 619,356 B, budget 1,500,000 B)
+aidoc app: dist is fresh: aidoc.html 861,304 B, aidoc.artifact.html 861,118 B (WASM 620,655 B, budget 1,500,000 B)
 app engine (dist/aidoc.html WASM + glue in Node): 7 answers × 5 option sets: 35 descriptions identical to `aidoc show --json` and `aidoc text`, 70 files byte-identical to the CLI; 12 broken inputs answered
 ```
 

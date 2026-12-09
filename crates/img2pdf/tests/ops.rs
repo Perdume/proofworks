@@ -363,6 +363,11 @@ fn cli() {
         meta.contains("\"gps_removed\":true") && meta.contains("\"orientation\":6"),
         "{meta}"
     );
+    assert!(
+        meta.starts_with("{\"input\":[")
+            && meta.contains("\"ok\":true,\"findings\":[{\"rule\":\"img2pdf/location-removed\""),
+        "{meta}"
+    );
     let pdf = std::fs::read(&out).unwrap();
     assert!(pdf.starts_with(b"%PDF-1.7") && pdf.ends_with(b"%%EOF\n"));
     // the golden case, through the CLI, is the same file

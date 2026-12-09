@@ -1,0 +1,22 @@
+yyyy-MM-dd'T'HH:mm:ss.SSS
+YYYY-'W'ww-e
+Y w W e c
+YY
+uuuu-DDD
+D F
+EEE EEEE EEEEE
+MMM MMMM MMMMM LLL
+a h hh K k H
+z
+zzzz
+v
+vvvv
+O OOOO
+XXX X x xx
+Z ZZZZZ
+VV
+B
+b
+QQQ QQQQ q
+g
+A

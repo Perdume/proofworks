@@ -1,0 +1,31 @@
+[package]
+name = "sheetdiff"
+version = "0.1.0"
+description = "엑셀 비교: added rows, removed rows and changed cells between two versions of an .xlsx or CSV list, with a colour-marked .xlsx report. CLI and a WebAssembly module for the offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/sheetdiff"
+publish = false
+keywords = ["xlsx", "excel", "diff", "csv", "wasm"]
+categories = ["command-line-utilities", "wasm"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let a
+# publish dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+hanenc = { version = "=0.1.0", path = "../hanenc" }
+zipkit = { version = "=0.1.0", path = "../zipkit" }
+csvguard = { version = "=0.1.0", path = "../csvguard" }
+ooxml = { version = "=0.1.0", path = "../ooxml" }
+tablediff = { version = "=0.1.0", path = "../tablediff" }
+
+[[bin]]
+name = "sheetdiff"
+path = "src/main.rs"
