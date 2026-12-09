@@ -1150,7 +1150,8 @@ pub struct Skipped {
 }
 
 /// Rewrite the given text items (index into `report.texts`, new full text).
-/// Cells become plain text cells (a formula in a masked cell is dropped, so the
+/// Cells become plain text cells, or stay number cells when they were numbers
+/// and the new text is a number (a formula in a masked cell is dropped, so the
 /// value cannot come back on recalculation); shared strings left unused by the
 /// change are blanked.
 pub fn mask(pkg: &Package, report: &Report, changes: &[(usize, String)]) -> (Outcome, Vec<Skipped>) {
@@ -1191,6 +1192,9 @@ pub fn mask(pkg: &Package, report: &Report, changes: &[(usize, String)]) -> (Out
                 let Some(cell) = text.get(*cell_start as usize..*cell_end as usize) else { continue };
                 let Some(tag_end) = cell.find('>') else { continue };
                 let attrs = attrs_of(&cell[..tag_end + 1]);
+                // A number cell masked with a number stays a number cell, so a
+                // number format that hides it (`;;;`) still hides it.
+                let numeric = attrs.iter().all(|(k, v)| k != "t" || v == "n") && is_plain_number(new);
                 let q = |n: &str| if prefix.is_empty() { String::from(n) } else { format!("{prefix}:{n}") };
                 let mut out = format!("<{}", q("c"));
                 for (k, v) in attrs {
@@ -1199,13 +1203,17 @@ pub fn mask(pkg: &Package, report: &Report, changes: &[(usize, String)]) -> (Out
                     }
                     out.push_str(&format!(" {k}=\"{v}\""));
                 }
-                out.push_str(&format!(
-                    " t=\"inlineStr\"><{is}><{tt} xml:space=\"preserve\">{}</{tt}></{is}></{c}>",
-                    escape_text(new),
-                    is = q("is"),
-                    tt = q("t"),
-                    c = q("c")
-                ));
+                if numeric {
+                    out.push_str(&format!("><{v}>{new}</{v}></{c}>", v = q("v"), c = q("c")));
+                } else {
+                    out.push_str(&format!(
+                        " t=\"inlineStr\"><{is}><{tt} xml:space=\"preserve\">{}</{tt}></{is}></{c}>",
+                        escape_text(new),
+                        is = q("is"),
+                        tt = q("t"),
+                        c = q("c")
+                    ));
+                }
                 w.edit(&p).replace(*cell_start as usize, *cell_end as usize, out);
                 masked_cells.insert(*idx);
                 if *formula {
@@ -1230,6 +1238,38 @@ pub fn mask(pkg: &Package, report: &Report, changes: &[(usize, String)]) -> (Out
     let wr = core::mem::take(&mut w.warnings);
     let package = w.finish(&orphans);
     (Outcome { package, done: d, warnings: wr, kept_sheets: Vec::new() }, skipped)
+}
+
+/// `-12`, `3.5`, `1E+21`: what a number cell may hold.
+pub fn is_plain_number(s: &str) -> bool {
+    let b = s.as_bytes();
+    let mut i = usize::from(b.first() == Some(&b'-'));
+    let digits = |i: &mut usize| {
+        let s = *i;
+        while *i < b.len() && b[*i].is_ascii_digit() {
+            *i += 1;
+        }
+        *i > s
+    };
+    let int = digits(&mut i);
+    let mut frac = false;
+    if i < b.len() && b[i] == b'.' {
+        i += 1;
+        frac = digits(&mut i);
+    }
+    if !(int || frac) {
+        return false;
+    }
+    if i < b.len() && (b[i] == b'E' || b[i] == b'e') {
+        i += 1;
+        if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+            i += 1;
+        }
+        if !digits(&mut i) {
+            return false;
+        }
+    }
+    i == b.len()
 }
 
 /// Structural checks of a package (used on cleaned copies): every XML part parses,

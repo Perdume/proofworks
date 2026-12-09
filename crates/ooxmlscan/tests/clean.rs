@@ -103,3 +103,55 @@ fn mask_rewrites_every_maskable_marker() {
     println!("mask: {masked} items rewritten across the fixtures");
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
+
+#[test]
+fn masked_numbers_stay_hidden_numbers() {
+    // A number hidden by `;;;` masked with a number must stay a number, or the
+    // format no longer hides it (`;;;` has no text section). The first digit is
+    // kept: a zero hidden by a format is not hidden information, so the scanner
+    // reports zeros as visible.
+    let mut checked = 0;
+    for name in fixture_names() {
+        let pkg = load_dir(&fixtures_dir().join(&name));
+        let before = scan(&pkg);
+        let changes: Vec<(usize, String)> = before
+            .texts
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.place == Place::InvisibleFormat && clean::is_plain_number(&t.text))
+            .map(|(i, t)| {
+                (i, t.text.char_indices().map(|(j, c)| if j > 0 && c.is_ascii_digit() { '0' } else { c }).collect())
+            })
+            .collect();
+        if changes.is_empty() {
+            continue;
+        }
+        let (out, _) = clean::mask(&pkg, &before, &changes);
+        let after = scan(&out.package);
+        for (i, new) in &changes {
+            let at = before.location(&before.texts[*i]);
+            let t = after.texts.iter().find(|t| after.location(t) == at).expect("masked cell still there");
+            assert_eq!((&t.text, t.place), (new, Place::InvisibleFormat), "{name} {at}");
+            checked += 1;
+        }
+    }
+    assert!(checked > 0);
+    for (s, ok) in [
+        ("0", true),
+        ("-12", true),
+        ("3.5", true),
+        (".5", true),
+        ("1E+21", true),
+        ("1e-3", true),
+        ("", false),
+        ("-", false),
+        ("1.", true),
+        ("1E", false),
+        ("12a", false),
+        ("9001011******", false),
+        ("[이름]", false),
+    ] {
+        assert_eq!(clean::is_plain_number(s), ok, "{s}");
+    }
+    println!("mask: {checked} hidden number cells masked with numbers stay hidden");
+}
