@@ -27,6 +27,8 @@ Groups (the number after each is the case count):
             upgrade-insecure-requests, fetch()/sendBeacon() checked before and
             after it, XMLHttpRequest/EventSource/WebSocket, <object>/<embed>
             documents (object-src, then frame-src), redirects
+  media     <video> loads, which Chromium checks like fetch(): before and
+            after upgrade-insecure-requests
 
 A redirect never meets an enforced upgrade-insecure-requests: the oracle's
 redirects are Playwright responses, which Chromium follows without the
@@ -599,6 +601,37 @@ def group_steps(n):
         add("steps", page, load, csp=csp, ro=ro)
 
 
+def group_media(n):
+    """<video> loads: every policy on the URL as written, then enforced
+    policies after upgrade-insecure-requests."""
+    add("media", "http://a.test/p", {"kind": "media", "url": tag("http://b.test/r/v.mp4")}, csp=["media-src https://b.test; " + UIR])
+    add("media", "http://a.test/p", {"kind": "media", "url": tag("http://b.test/r/v.mp4")}, csp=[UIR], ro=["media-src https://b.test"])
+    while sum(1 for c in CASES if c["group"] == "media") < n:
+        page = R.choice(PAGES[:3])
+        scheme = "https" if page.startswith("https:") or R.random() < 0.2 else "http"
+        host = R.choice(["b.test", "b.test", "b.test:8000", "a.test", "c.test"])
+        load = {"kind": "media"}
+        upgrade = R.random() < 0.6
+        if not upgrade and R.random() < 0.25:
+            load["url"] = tag("%s://b.test/go" % scheme)
+            load["redirect"] = R.choice(["%s://c.test/r/v.mp4" % scheme, "%s://b.test:8000/r/v.mp4" % scheme])
+        else:
+            load["url"] = tag("%s://%s/r/v.mp4" % (scheme, host))
+        csp, ro = [], []
+        if R.random() < 0.7:
+            csp.append(policy_for("media", R.choice(STEP_LISTS)))
+        if R.random() < 0.7:
+            ro.append(policy_for("media", R.choice(STEP_LISTS)))
+        if upgrade:
+            if csp and R.random() < 0.5:
+                csp[0] = UIR + "; " + csp[0]
+            else:
+                csp.append(UIR)
+        if not csp and not ro:
+            continue
+        add("media", page, load, csp=csp, ro=ro)
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../crates/cspguard/tests/data/cases.jsonl")
     group_match(2600)
@@ -612,6 +645,7 @@ def main():
     group_misc(60)
     group_extra(200)
     group_steps(400)
+    group_media(80)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         for c in CASES:
             f.write(json.dumps(c, ensure_ascii=False, sort_keys=True) + "\n")

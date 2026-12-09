@@ -533,9 +533,12 @@ impl Page {
     /// policy, and this follows it. Where `upgrade-insecure-requests` changes
     /// the URL:
     ///
-    /// - subresources (scripts, styles, images, fonts, media, `<object>`
-    ///   images, workers, `XMLHttpRequest`, `EventSource`): report-only
-    ///   policies see the URL as written, enforced policies the upgraded URL;
+    /// - subresources (scripts, styles, images, fonts, `<object>` images,
+    ///   workers, `XMLHttpRequest`, `EventSource`): report-only policies see
+    ///   the URL as written, enforced policies the upgraded URL;
+    /// - `<audio>`/`<video>` (media) are checked like `fetch()`, see
+    ///   [`Page::check_fetch`]: first every policy on the URL as written,
+    ///   then the enforced policies on the upgraded URL;
     /// - WebSocket handshakes (`ws:`/`wss:` connect): every policy sees the
     ///   upgraded URL;
     /// - frame navigations: report-only policies see the URL as written,
@@ -547,6 +550,9 @@ impl Page {
     /// [`Page::check_fetch`], for an `<object>` or `<embed>` that shows a
     /// document [`Page::check_object_document`].
     pub fn check_request(&self, req: &Request) -> Verdict {
+        if req.destination == Destination::Media && !req.redirected {
+            return self.check_twice(req);
+        }
         let upgraded = self.upgrade(req.destination, req.url);
         let mut out = Vec::new();
         self.request_checks(req, upgraded.as_ref(), &mut out);
@@ -562,11 +568,18 @@ impl Page {
     /// https://api.example` blocks `fetch("http://api.example/")` even with
     /// `upgrade-insecure-requests`, which `XMLHttpRequest` and WebSocket
     /// would be allowed. A redirect target (`redirected`) is checked like any
-    /// other request ([`Page::check_request`]).
+    /// other request ([`Page::check_request`]). Media elements are checked
+    /// the same way (`check_request` does it for [`Destination::Media`]).
     pub fn check_fetch(&self, req: &Request) -> Verdict {
         if req.redirected {
             return self.check_request(req);
         }
+        self.check_twice(req)
+    }
+
+    /// Every policy on the URL as written, then, if nothing blocked and the
+    /// upgrade changed the URL, the enforced policies on the upgraded URL.
+    fn check_twice(&self, req: &Request) -> Verdict {
         let upgraded = self.upgrade(req.destination, req.url);
         let mut out: Vec<PolicyVerdict> =
             self.policies.iter().enumerate().map(|(i, p)| self.check_one(i, p, req, req.url, false)).collect();
@@ -1037,6 +1050,15 @@ mod tests {
         let v = p.check_fetch(&Request::new(Destination::Connect, &u));
         assert!(!v.allowed);
         assert!(!v.policies[0].is_violation() && v.policies[1].blocks() && v.policies[1].upgraded);
+    }
+
+    #[test]
+    fn media_is_checked_like_fetch() {
+        let p = Page::new(Url::parse("http://a.test/").unwrap())
+            .header("media-src https://b.test; upgrade-insecure-requests");
+        let u = Url::parse("http://b.test/v.mp4").unwrap();
+        let v = p.check_request(&Request::new(Destination::Media, &u));
+        assert!(!v.allowed && !v.policies[0].upgraded);
     }
 
     #[test]
