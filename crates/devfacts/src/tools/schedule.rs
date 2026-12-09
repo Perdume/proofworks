@@ -1016,6 +1016,9 @@ fn license_check(args: &Json) -> ToolResult {
     let mut bad: Vec<String> = Vec::new();
     for a in &approved {
         match spdx::parse(a) {
+            Ok(spdx::Expr::Simple { .. }) if spdx::satisfies(a, &[a]).is_err() => {
+                bad.push(format!("{a:?} needs upper-case WITH and no WITH after a LicenseRef (spdx-satisfies parses with the older spdx-expression-parse 3.0.1)"))
+            }
             Ok(spdx::Expr::Simple { .. }) => {}
             Ok(_) => bad.push(format!("{a:?} is an AND/OR expression; list each license separately")),
             Err(_) => {
@@ -1082,8 +1085,26 @@ fn license_check(args: &Json) -> ToolResult {
                 notes.push("`+` after an id that already says -only or -or-later is accepted by npm but contradictory; write the -or-later id alone.".into());
             }
             problems = Vec::new();
-            if approved_given {
-                let ok = spdx::satisfies(expr, &approved).unwrap_or(false);
+            let verdict = if approved_given { Some(spdx::satisfies(expr, &approved)) } else { None };
+            if let Some(Err(_)) = verdict {
+                if spdx::satisfies(expr, &[]).is_err() {
+                    notes.push(format!(
+                        "npm's policy check (spdx-satisfies 6.0.1) parses with the older spdx-expression-parse 3.0.1, which requires upper-case AND/OR/WITH and allows no WITH after a LicenseRef, so it throws on this expression; write it as `{}`.",
+                        normalized.as_deref().unwrap_or("")
+                    ));
+                } else {
+                    let mut odd: Vec<String> = simple.iter().map(|(id, _, _)| id.clone()).collect();
+                    odd.extend(approved.iter().map(|a| a.to_string()));
+                    odd.retain(|id| id.ends_with("-invariants-or-later"));
+                    odd.sort();
+                    odd.dedup();
+                    notes.push(format!(
+                        "npm's policy check (spdx-satisfies 6.0.1) throws when it compares {} with a different license (spdx-compare cannot turn that id into a version range), so there is no npm verdict; decide this one by hand.",
+                        if odd.is_empty() { "a GFDL-*-invariants-or-later license".to_string() } else { and_list(&odd) }
+                    ));
+                }
+            }
+            if let Some(Ok(ok)) = verdict {
                 satisfies = Some(ok);
                 match dnf(e, 64) {
                     Some(groups) => {

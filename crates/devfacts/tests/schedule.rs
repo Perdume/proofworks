@@ -421,9 +421,15 @@ fn license_check_matches_npm_satisfies() {
         } else if r.is_error {
             errors += 1; // an approved entry is an AND/OR expression or invalid
         } else {
-            let out = r.structured.unwrap();
-            assert!(!bo(&out, &["valid"]), "{:?}: the oracle threw but the tool evaluated it", c.expr);
-            assert_eq!(get(&out, &["satisfies"]), &Json::Null);
+            // spdx-satisfies threw: either the expression is invalid, or it is
+            // valid for npm's parser 5.0.0 but not for the 3.0.1 parser that
+            // spdx-satisfies uses (lower-case operators), or spdx-compare threw
+            // on a GFDL-*-invariants-or-later id; no verdict either way.
+            let out = call("license_check", args);
+            assert_eq!(get(&out, &["satisfies"]), &Json::Null, "{:?}: the oracle threw but the tool evaluated it", c.expr);
+            if bo(&out, &["valid"]) {
+                assert!(arr(&out, &["notes"]).iter().any(|n| json::as_str(n).unwrap().contains("spdx-satisfies 6.0.1")), "{:?}", c.expr);
+            }
         }
         n += 1;
     }
@@ -471,6 +477,22 @@ fn license_check_explains_the_documented_mistakes() {
     // A bad policy is a tool error naming the entry.
     assert!(call_err("license_check", o(vec![("expression", json::s("MIT")), ("approved", json::strs(["MIT OR ISC"]))])).contains("MIT OR ISC"));
     assert!(call_err("license_check", o(vec![("expression", json::s("MIT")), ("approved", json::strs(["mit"]))])).contains("did you mean MIT"));
+    assert!(call_err("license_check", o(vec![("expression", json::s("MIT")), ("approved", json::strs(["GPL-2.0 with Classpath-exception-2.0"]))]))
+        .contains("upper-case WITH"));
+    // Valid for npm's package.json check, but npm's policy check throws on lower-case operators.
+    let out = call("license_check", o(vec![("expression", json::s("MIT or ISC")), ("approved", json::strs(["MIT"]))]));
+    assert!(bo(&out, &["valid"]));
+    assert_eq!(get(&out, &["satisfies"]), &Json::Null);
+    assert!(arr(&out, &["notes"]).iter().any(|n| json::as_str(n).unwrap().contains("`MIT OR ISC`")));
+    // spdx-satisfies throws when it compares a GFDL invariants range with any other license.
+    let out = call("license_check", o(vec![("expression", json::s("MIT")), ("approved", json::strs(["GFDL-1.3-invariants-or-later"]))]));
+    assert_eq!(get(&out, &["satisfies"]), &Json::Null);
+    assert!(arr(&out, &["notes"]).iter().any(|n| json::as_str(n).unwrap().contains("compares GFDL-1.3-invariants-or-later")));
+    let out = call(
+        "license_check",
+        o(vec![("expression", json::s("GFDL-1.3-invariants-or-later")), ("approved", json::strs(["GFDL-1.3-invariants-or-later"]))]),
+    );
+    assert_eq!(get(&out, &["satisfies"]), &Json::Bool(true));
 }
 
 // ---------------------------------------------------------------------------
@@ -603,5 +625,29 @@ fn tools_are_registered_with_schemas_and_hints() {
         assert!(t.output_schema.is_some(), "{name}: outputSchema is required");
         assert!(t.annotations.read_only && t.annotations.idempotent && !t.annotations.destructive && !t.annotations.open_world);
         assert!(t.description.len() > 200, "{name}: the description must say when to call it");
+        check_closed_objects(name, "inputSchema", &t.input_schema);
+        check_closed_objects(name, "outputSchema", t.output_schema.as_ref().unwrap());
+    }
+}
+
+/// Every object schema that lists `properties` also says whether others are
+/// allowed, so a client never has to guess (the devfacts schema rule).
+fn check_closed_objects(tool: &str, path: &str, schema: &Json) {
+    match schema {
+        Json::Object(members) => {
+            let has = |k: &str| members.iter().any(|(key, _)| key == k);
+            if has("properties") {
+                assert!(has("additionalProperties"), "{tool}: {path} lists properties without additionalProperties");
+            }
+            for (key, value) in members {
+                check_closed_objects(tool, &format!("{path}.{key}"), value);
+            }
+        }
+        Json::Array(items) => {
+            for (i, item) in items.iter().enumerate() {
+                check_closed_objects(tool, &format!("{path}[{i}]"), item);
+            }
+        }
+        _ => {}
     }
 }
