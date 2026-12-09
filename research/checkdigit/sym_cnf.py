@@ -85,5 +85,5 @@ with open(out, 'w') as f:
     f.write(''.join(' '.join(map(str, c)) + ' 0\n' for c in sorted(cls, key=len)))
 # orbit map for decoding
 with open(out + '.map', 'w') as f:
-    for w in words: f.write(''.join(map(str, w)) + f' {orb[w]}\n')
+    for w in words: f.write(' '.join(map(str, w)) + f' {orb[w]}\n')
 print(f"|G|={len(G)} rev={rev} orbits={nv} clauses={len(cls)}")
