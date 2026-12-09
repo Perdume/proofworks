@@ -18,10 +18,12 @@ bundle = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-hanenc = { version = "0.1.0", path = "../hanenc" }
-zipkit = { version = "0.1.0", path = "../zipkit" }
-csvguard = { version = "0.1.0", path = "../csvguard" }
-ooxml = { version = "0.1.0", path = "../ooxml" }
+# `=` pins: `ooxml` is also a name on crates.io, and a caret range would let a
+# publish dry run resolve to that crate instead of this workspace's (GAPS.md G4)
+hanenc = { version = "=0.1.0", path = "../hanenc" }
+zipkit = { version = "=0.1.0", path = "../zipkit" }
+csvguard = { version = "=0.1.0", path = "../csvguard" }
+ooxml = { version = "=0.1.0", path = "../ooxml" }
 
 [[bin]]
 name = "sheetdiff"
