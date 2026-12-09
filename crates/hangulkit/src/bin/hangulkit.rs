@@ -1,15 +1,22 @@
 //! `hangulkit` command line: one es-hangul function per subcommand, over arguments or stdin lines.
+//! Options, `--help`, `--version`, errors and exit codes follow the repository's CLI.md.
 
-use std::io::{self, BufRead, Write};
+use std::io::{self, Write};
 use std::process::ExitCode;
 
 use hangulkit::*;
+
+// A byte-for-byte copy of scripts/cli_std.rs (scripts/cli-sync.sh); not reformatted here.
+#[rustfmt::skip]
+#[path = "../cli_std.rs"]
+mod cli;
 
 const USAGE: &str = "\
 hangulkit — Hangul toolkit (es-hangul 2.4.0 behaviour)
 
 usage: hangulkit <command> [options] [text...]
-  with no text, each line of stdin is one input
+       hangulkit --help | --version
+  each text argument is one input; with none, each non-blank line of stdin is one
 
 jamo
   disassemble            값 → ㄱㅏㅂㅅ
@@ -36,6 +43,10 @@ pronunciation
 keyboard
   qwerty                 dkssud → 안녕
   to-qwerty              안녕 → dkssud
+
+exit status: 0 every input converted (search: a line matched), 1 an input was refused
+(the message is on stderr, es-hangul's where es-hangul throws; search: nothing matched),
+2 usage error
 ";
 
 const COMMANDS: &[&str] = &[
@@ -60,6 +71,18 @@ const COMMANDS: &[&str] = &[
     "qwerty",
     "to-qwerty",
 ];
+
+/// The options each command takes.
+fn options(cmd: &str) -> &'static [&'static str] {
+    match cmd {
+        "choseong" => &["--keep"],
+        "number" | "mixed" => &["--spacing"],
+        "gongmun" => &["--words"],
+        "susa" => &["--classifier"],
+        "pronounce" => &["--soft"],
+        _ => &[],
+    }
+}
 
 fn num(s: &str) -> Result<f64, String> {
     s.trim().replace(',', "").parse::<f64>().map_err(|_| format!("not a number: {s}"))
@@ -109,40 +132,59 @@ fn run(cmd: &str, flags: &[String], extra: Option<&str>, input: &str) -> Result<
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(cmd) = args.first() else {
-        eprint!("{USAGE}");
-        return ExitCode::from(2);
-    };
-    if cmd == "-h" || cmd == "--help" {
-        print!("{USAGE}");
-        return ExitCode::SUCCESS;
+    cli::std_flags(USAGE);
+    let mut args = cli::args().skip(1);
+    let Some(cmd) = args.next() else { cli::usage_error("missing command") };
+    if cmd.starts_with('-') && cmd != "-" {
+        cli::usage_error(format_args!("unknown option '{cmd}'"));
     }
     if !COMMANDS.contains(&cmd.as_str()) {
-        eprint!("hangulkit: unknown command: {cmd}\n\n{USAGE}");
-        return ExitCode::from(2);
+        cli::usage_error(format_args!("unknown command '{cmd}'"));
     }
-    let (flags, mut rest): (Vec<String>, Vec<String>) = args[1..].iter().cloned().partition(|a| a.starts_with("--"));
+    let known = options(&cmd);
+    let (mut flags, mut ops) = (Vec::new(), Vec::new());
+    while let Some(a) = args.next() {
+        if a == "--" {
+            ops.extend(args.by_ref());
+        } else if known.contains(&a.as_str()) {
+            flags.push(a);
+        } else {
+            cli::reject_option(&a);
+            ops.push(a);
+        }
+    }
     let extra = if matches!(cmd.as_str(), "josa" | "search") {
-        if rest.is_empty() { None } else { Some(rest.remove(0)) }
+        if ops.is_empty() {
+            cli::usage_error(format_args!(
+                "{cmd} needs {}",
+                if cmd == "josa" { "a pair such as 이/가" } else { "a query" }
+            ));
+        }
+        Some(ops.remove(0))
     } else {
         None
     };
-    let inputs: Vec<String> =
-        if rest.is_empty() { io::stdin().lock().lines().map_while(Result::ok).collect() } else { vec![rest.join(" ")] };
+    if cmd == "josa" {
+        if let Err(e) = extra.as_deref().unwrap_or("").parse::<Josa>() {
+            cli::usage_error(e);
+        }
+    }
+    let inputs = cli::operands_or_lines(ops, USAGE);
     let mut out = io::stdout().lock();
-    let mut failed = false;
+    let (mut failed, mut matched) = (false, false);
     for input in &inputs {
-        match run(cmd, &flags, extra.as_deref(), input) {
+        match run(&cmd, &flags, extra.as_deref(), input) {
             Ok(Some(s)) => {
+                matched = true;
                 let _ = writeln!(out, "{s}");
             }
             Ok(None) => {}
             Err(m) => {
-                eprintln!("hangulkit: {m}");
+                eprintln!("{}: {m}", cli::tool());
                 failed = true;
             }
         }
     }
-    if failed { ExitCode::from(1) } else { ExitCode::SUCCESS }
+    let _ = out.flush();
+    if failed || (cmd == "search" && !matched) { ExitCode::from(1) } else { ExitCode::SUCCESS }
 }

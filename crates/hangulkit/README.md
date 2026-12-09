@@ -116,7 +116,9 @@ $ hangulkit romanize 신라
 silla
 ```
 
-`hangulkit --help` lists every command. With no text arguments each line of stdin is one input.
+`hangulkit --help` lists every command. Each text argument is one input; with none, each
+non-blank line of stdin is one. Exit status 0 means every input converted (for `search`: a line
+matched), 1 that an input was refused, with the reason on stderr, and 2 a usage error.
 
 ## Gates
 

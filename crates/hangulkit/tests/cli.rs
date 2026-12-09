@@ -65,6 +65,27 @@ fn stdin_lines_and_search() {
 }
 
 #[test]
+fn conventions() {
+    let (ok, help, err) = run(&["--help"], None);
+    assert!(ok && help.contains("usage: hangulkit") && help.contains("exit status") && err.is_empty());
+    assert_eq!(run(&["romanize", "--help"], None).1, help);
+    let v = format!("hangulkit {}\n", env!("CARGO_PKG_VERSION"));
+    assert_eq!(run(&["--version"], None).1, v);
+    assert_eq!(run(&["-V"], None).1, v);
+    let (ok, out, err) = run(&["romanize", "--no-such-option"], None);
+    assert!(
+        !ok && out.is_empty()
+            && err.contains("unknown option '--no-such-option'")
+            && err.contains("Try 'hangulkit --help'.")
+    );
+    // `--` makes the rest values; each argument is one input.
+    assert_eq!(run(&["disassemble", "--", "--값"], None).1, "--ㄱㅏㅂㅅ\n");
+    assert_eq!(run(&["romanize", "백마", "신라"], None).1, "baengma\nsilla\n");
+    let (ok, out, _) = run(&["search", "ㄱㅅ"], Some("사과\n"));
+    assert!(!ok && out.is_empty(), "search with no match exits 1");
+}
+
+#[test]
 fn errors() {
     for args in
         [&["days", "31"][..], &["josa", "이/를", "사과"], &["gongmun", "1.5"], &["gongmun", "-5"], &["nope", "x"]]
