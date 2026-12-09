@@ -13,6 +13,7 @@
 | `rejected/ssrfguard/` | SSRF 호스트 판정 | 탈락 | 연결 시점 필터 2종은 36/36 차단. 문자열 판정 결함은 이미 CVE가 있는 `ip`(110건), `private-ip`(51건)에 몰림 |
 
 .env 후보(`dotenv-canon`)는 1차 트랙 B 프로브(`research/track-b/dotenv-portable/`, 6개 구현 2,000개 중 55.0% 불일치)를 그대로 근거로 쓴다.
+구현은 `crates/dotenv-canon/`(이식 가능한 문법, 엄격 파서, 포매터, 린트, 적합성 스위트), 오라클·검증 스크립트와 결과는 `research/dotenv-canon/README.md`에 있다. 1차의 6개 구현 2,000개 프로브를 91,364개 코퍼스로 넓혀 다시 재면 70.5%가 불일치한다.
 
 ## 재현
 
