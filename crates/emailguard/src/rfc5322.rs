@@ -219,19 +219,24 @@ impl P<'_> {
         true
     }
     fn comment(&mut self) -> R<()> {
-        // at "("
-        let open = self.i;
+        // at "(". Comments nest as deep as the input likes (the RFC sets no
+        // limit), so the open ones are kept in a list, not on the call stack.
+        let mut open = Vec::new();
+        open.push(self.i);
         self.i += 1;
-        loop {
+        while let Some(&innermost) = open.last() {
             let mut sink = String::new();
             self.fws(&mut sink);
             match self.peek() {
-                None => return Err(Error { at: open, kind: ErrorKind::UnterminatedComment }),
+                None => return Err(Error { at: innermost, kind: ErrorKind::UnterminatedComment }),
                 Some(')') => {
                     self.i += 1;
-                    return Ok(());
+                    open.pop();
                 }
-                Some('(') => self.comment()?,
+                Some('(') => {
+                    open.push(self.i);
+                    self.i += 1;
+                }
                 Some('\\') => {
                     self.quoted_pair()?;
                 }
@@ -239,6 +244,7 @@ impl P<'_> {
                 Some(_) => return self.err(ErrorKind::Char),
             }
         }
+        Ok(())
     }
     fn quoted_pair(&mut self) -> R<char> {
         // at "\"

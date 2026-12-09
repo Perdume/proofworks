@@ -16,6 +16,11 @@
 #                - desync: every string that two models read as different
 #                  mailboxes has a hazard; 40,000 plain addresses agree; the
 #                  published CVE-2023-27043 and PortSwigger reproducers
+#                - nesting: the two Python models give CPython's answers on
+#                  comments and groups nested up to 100 deep
+#                  (tests/data/nesting-record.tsv) and are "unmodeled" beyond;
+#                  RFC 5322 comments nest to any depth; no input takes more
+#                  stack than another (200,000 repetitions on 256 KiB)
 #                - cli, unit tests (Punycode RFC 3492 samples, hazards, ...)
 #
 # verify-full (needs network for the first oracle build, plus go, python3,
@@ -30,6 +35,8 @@
 #                emailguard's verdicts (about 4 minutes)
 #   tables       regenerate src/tables.rs from PHP's PCRE2 and the JDK (must be
 #                identical)
+#   nesting      re-run CPython on the nested addresses and measure again where
+#                it raises RecursionError (must equal tests/data/nesting-record.tsv)
 # Output files are overwritten on every run.
 
 SHELL := /bin/bash
@@ -40,7 +47,7 @@ R := $(ROOT)/research/emailguard
 ORACLES ?= /tmp/emailguard-oracles
 GATE := /tmp/emailguard-gate
 
-.PHONY: verify verify-full hygiene wasm test oracles record spec tables
+.PHONY: verify verify-full hygiene wasm test oracles record spec tables nesting
 
 verify: hygiene wasm test
 
@@ -55,14 +62,14 @@ wasm:
 	@echo 'emailguard: wasm32-unknown-unknown no_std build ok'
 
 LOG := $(ROOT)/target/emailguard-test.log
-SUMMARY := (models:|spec:|desync\[|cli:)
+SUMMARY := (models:|spec:|desync\[|nesting:|cli:)
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p emailguard -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '^[.i]*$(SUMMARY).*' $(LOG) | sed -E 's/^[.i]*$(SUMMARY)/\1/'
 	@echo "emailguard: $$(grep -oE '^test result: ok\. [0-9]+ passed' $(LOG) | awk '{s+=$$4} END {print s}') tests passed"
 
-verify-full: verify oracles record spec tables
+verify-full: verify oracles record spec tables nesting
 
 oracles:
 	$(R)/oracles/build.sh $(ORACLES)
@@ -99,3 +106,10 @@ tables:
 	$(PY) -I $(R)/tables/gen_tables.py > $(GATE)/tables/tables.rs
 	@cmp -s $(GATE)/tables/tables.rs src/tables.rs || { echo 'emailguard: src/tables.rs is stale (gen_tables.py)'; exit 1; }
 	@echo 'emailguard: src/tables.rs == PHP PCRE2 and JDK character sets'
+
+nesting:
+	@mkdir -p $(GATE)/nesting
+	$(ORACLES)/venv/bin/python -I $(R)/oracles/nesting.py > $(GATE)/nesting/record.tsv
+	@cmp -s <(grep -v '^#' $(GATE)/nesting/record.tsv) <(grep -v '^#' tests/data/nesting-record.tsv) \
+	  || { echo 'emailguard: CPython on nested comments and groups differs from tests/data/nesting-record.tsv'; exit 1; }
+	@echo "emailguard: CPython reproduces the $$(grep -c '^answer' tests/data/nesting-record.tsv) recorded answers on nested comments and groups, and raises RecursionError where recorded"
