@@ -1,0 +1,21 @@
+[package]
+name = "fnv"
+version = "0.1.0"
+description = "Zero-dependency FNV-1 / FNV-1a hash (32/64/128-bit) matching Go hash/fnv; incremental + one-shot, core::hash::Hasher impls, no_std + wasm"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["fnv", "hash", "fnv-1a", "hasher", "no_std"]
+categories = ["algorithms", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "fnv"
+required-features = ["std"]
