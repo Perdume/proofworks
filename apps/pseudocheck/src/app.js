@@ -371,7 +371,8 @@
     const R = S.search;
     show('step-cands', true);
     if (!R || !R.candidates.length) {
-      $('cand-summary').textContent = '목표를 맞추는 방법이 없어요. 지울 수 있는 행을 늘리거나, 열마다 둔 제한을 풀거나, k를 줄여 보세요.';
+      $('cand-summary').textContent = R && R.refused ? R.refused :
+        '목표를 맞추는 방법이 없어요. 지울 수 있는 행을 늘리거나, 열마다 둔 제한을 풀거나, k를 줄여 보세요.';
       $('cands').innerHTML = '';
       show('step-preview', false);
       show('step-save', false);

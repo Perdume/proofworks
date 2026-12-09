@@ -1,0 +1,8 @@
+### 2026-12-09T17:53:35Z $ hdsearch mitm 0xad93d23594c935a9 64 12 217
+mitm w=12 N=217 a=5 (1+4) b=6 (2+4) kbits=16 |A|=3.740e9 |B|=1.315e11 |A_t|~57064 U-overhead=1.54e9 mode=hash-probe threads=4
+tables built in 8.1s (U_a=216, V_a=88201170, U_b=23220, V_b=88201170)
+RESULT poly=0xad93d23594c935a9 width=64 w=12 N=217 L_w>=217 (none of degree < 217) secs=1145.4 probes=131513824548
+### 2026-12-09T21:36:39Z $ hdsearch mitm 0xad93d23594c935a9 64 12 296
+mitm w=12 N=296 a=5 (2+3) b=6 (3+3) kbits=14 |A|=1.799e10 |B|=8.697e11 |A_t|~1098276 U-overhead=7.01e10 mode=hash-probe threads=4
+tables built in 0.3s (U_a=43365, V_a=4235315, U_b=4235315, V_b=4235315)
+RESULT poly=0xad93d23594c935a9 width=64 w=12 N=296 L_w>=296 (none of degree < 296) secs=4274.0 probes=869717699935

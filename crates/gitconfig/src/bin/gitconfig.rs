@@ -772,16 +772,16 @@ fn list_includes(path: &str, dialect: Dialect, nul: bool, origin: bool) -> ExitC
     }
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(USAGE);
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = cli::args().skip(1).collect();
     let dialect = if take_flag(&mut args, "--git244") {
         Dialect::Git244
     } else {
         Dialect::Git245
     };
     if args.is_empty() {
-        eprint!("{USAGE}");
+        eprint!("{}", cli::usage_text(USAGE));
         return ExitCode::from(2);
     }
     let cmd = args.remove(0);

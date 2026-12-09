@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: pip-ranges-in-package-json
+expected_outcome: |
+  Finds that npm rejects ">=8.0, <9.0" (comma is not npm syntax, npm install fails) and that
+  npm silently reads "~=3.22" as ~3.22, i.e. only 3.22.x, while pip's ~=3.22 admits every 3.x
+  from 3.22. Shows both with semverreq, replaces them with npm ranges such as ">=8.0.0 <9.0.0"
+  (or ^8.0.0) and ">=3.22.0 <4.0.0" (or ^3.22.0), and tests the new ranges. Answers in Korean.

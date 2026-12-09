@@ -224,7 +224,7 @@ fn stdin_values() -> io::Result<Vec<Vec<u8>>> {
 
 fn run() -> Result<ExitCode, String> {
     cli::std_flags(HELP);
-    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    let args: Vec<std::ffi::OsString> = cli::args_os().skip(1).collect();
     let Some(cmd) = args.first().and_then(|a| a.to_str()) else {
         cli::stdin_or_usage(HELP);
         cli::usage_error("missing command");
@@ -340,7 +340,7 @@ fn run() -> Result<ExitCode, String> {
     Ok(if failed { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     match run() {
         Ok(c) => c,
         Err(e) => {

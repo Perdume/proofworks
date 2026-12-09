@@ -263,9 +263,9 @@ fn parse_cmd(args: &[String]) {
     }
 }
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = cli::args().skip(1).collect();
     if args.is_empty() {
         cli::stdin_or_usage(USAGE);
     }

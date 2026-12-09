@@ -1,0 +1,15 @@
+# (1bar,2)-LA(12; 2^12): minimum size (Konishi et al. 2019; 11 rows fail the counting bound)
+# found by kissat 4.0.4 on research/locarr/encode_la.py 12 12
+la 12 12 1 2 bar
+0 0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 1 1 1 1 1 1
+0 0 0 1 1 1 0 0 0 1 1 1
+0 0 1 0 1 1 0 1 1 0 0 1
+0 1 0 1 1 1 1 0 1 0 0 0
+0 1 1 0 0 1 1 0 0 1 1 0
+0 1 1 1 0 0 0 1 0 0 1 1
+1 0 1 1 0 1 0 0 1 0 1 0
+1 1 0 0 0 1 1 1 0 0 0 1
+1 1 0 0 1 1 0 1 1 1 1 0
+1 1 0 1 0 0 0 0 1 1 0 1
+1 1 1 0 1 0 1 0 1 0 1 1

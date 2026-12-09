@@ -1,0 +1,6 @@
+# Exact claims: "no binary (1bar,2)-LA with N rows and k columns" (result UNSAT).
+# The formula is research/locarr/encode_la.py k N (its SHA-256 below); the proof is the DRAT file kissat
+# wrote, checked by drat-trim (VERIFIED) and then deleted (its size and SHA-256 are kept).
+# A claim with cubes=<file> was split by research/locarr/cubes.py; the per-cube table is that file.
+k	N	result	cnf_sha256	solver	seconds	proof_bytes	proof_sha256	checked
+8	10	UNSAT	7b117402f0cbe9a5ac7f908408c41d267d32c0c9a4cc45938fecedc1ecf8f25e	kissat 4.0.4	8	9810033	143d823f96e3039528940175f9fd9406ab507948e9f86f3cf9656f4b2b89f319	drat-trim VERIFIED 2026-12-09 (re-derives Konishi et al. 2019, U at 10)

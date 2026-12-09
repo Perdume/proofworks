@@ -38,20 +38,19 @@ because it looks strict.** Run the value through the readers, then report what t
    ```
 
    There is no MCP tool for multipart bodies or tar archives yet.
-2. **The `proofkit` CLI**, and for request bodies and archives `multiguard` and `tarsync`.
-   Each is one binary without dependencies. If one is missing and `cargo` is available:
+2. **The `proofkit` CLI**, and for request bodies and archives its `proofkit multiguard` and
+   `proofkit tarsync`. One binary without dependencies. If it is missing and `cargo` is
+   available:
 
    ```sh
    cargo install --git https://github.com/Perdume/proofworks proofkit
-   cargo install --git https://github.com/Perdume/proofworks multiguard
-   cargo install --git https://github.com/Perdume/proofworks tarsync
    ```
 
    `proofkit check <kind> [--json] [--lines] VALUE...` shows who reads what;
    `proofkit explain <rule>` explains a finding; `proofkit canon <form> TEXT` gives the
    spelling every reader agrees on; `proofkit list` lists kinds, forms and rules.
-   `multiguard verify -b BOUNDARY FILE` and `tarsync verify FILE` accept a body or an
-   archive only if every parser they model reads it the same way. When the input is a
+   `proofkit multiguard verify -b BOUNDARY FILE` and `proofkit tarsync verify FILE` accept a
+   body or an archive only if every parser they model reads it the same way. When the input is a
    file that two programs read (a `.env` read by python-dotenv and by Node, a Dockerfile
    read by `docker build` and by a scanner, Terraform read by Terraform and by Checkov),
    `proofkit scan FILE` (MCP: `scan_files`, `scan_text`) makes the same comparison with
@@ -299,7 +298,7 @@ Multipart parsers disagree on what a filename is, and tar extractors on what lan
 application unchanged by some form parsers and cut to its last component by others:
 
 ```console
-$ multiguard filename '../../etc/cron.d/x' 'a\b.txt' 'avatar.png'
+$ proofkit multiguard filename '../../etc/cron.d/x' 'a\b.txt' 'avatar.png'
 "../../etc/cron.d/x": unsafe (path separator); safe form "x"
 "a\\b.txt": unsafe (path separator); safe form "b.txt"
 "avatar.png": safe

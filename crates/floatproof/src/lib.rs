@@ -23,6 +23,9 @@ extern crate alloc;
 
 pub mod bigint;
 pub mod cert;
+pub mod conv;
+#[cfg(feature = "std")]
+pub mod conv_cert;
 pub mod corpus;
 pub mod format;
 pub mod gouscale;
@@ -33,6 +36,9 @@ pub mod render_cert;
 pub mod small;
 pub mod sqlite;
 pub mod sqlite_cert;
+pub mod swiftdtoa;
+pub mod swiftdtoa_cert;
+pub mod swiftdtoa_tables;
 pub mod types;
 pub mod xjb;
 pub mod xjb_cert;

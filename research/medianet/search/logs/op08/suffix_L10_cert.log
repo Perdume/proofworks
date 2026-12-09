@@ -1,0 +1,12 @@
+# median25 suffix L=10 (last 10 ops of crates/medianet/kernels/median25.mm, 7 cut values, 18 patterns):
+# suffix_probe.py DUMP CNFs (synth2.py: no dead gates, distinct values), kissat 4.0.4 --unsat + drat-trim 2e3b2dc;
+# reproduce: make -C crates/medianet suffix-cert (same CNF hashes)
+g=1 cnf=eddddfe77bd872b3 kissat_rc=20 solve=.007967783s check=.160152309s drat=363 s VERIFIED
+g=2 cnf=eb61012a14184b60 kissat_rc=20 solve=.011962822s check=.116190211s drat=703 s VERIFIED
+g=3 cnf=8da6229148c64eb3 kissat_rc=20 solve=.042852633s check=.116109432s drat=18261 s VERIFIED
+g=4 cnf=e8f00d7acd03fdee kissat_rc=20 solve=.063279473s check=.113023244s drat=24151 s VERIFIED
+g=5 cnf=d756545621315399 kissat_rc=20 solve=.088063870s check=.196210172s drat=54445 s VERIFIED
+g=6 cnf=f0f29a2bc49fcf51 kissat_rc=20 solve=.526879725s check=.257237661s drat=694000 s VERIFIED
+g=7 cnf=49be145b78da2d00 kissat_rc=20 solve=3.170667207s check=2.387910624s drat=3512396 s VERIFIED
+g=8 cnf=319a3b18d65fc38a kissat_rc=20 solve=20.660291215s check=18.083847371s drat=21143406 s VERIFIED
+g=9 cnf=82a72bbb7b571048 kissat_rc=20 solve=285.778169195s check=405.053994148s drat=234237601 s VERIFIED

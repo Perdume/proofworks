@@ -1,0 +1,69 @@
+srscert 1
+# S-minus tD>2D
+claim S-minus tD>2D
+startsym B
+endsym D
+rule ffD 0D
+rule tfD D
+rule f0 0f
+rule f1 0t
+rule f2 1f
+rule t0 1t
+rule t1 2f
+rule t2 2t
+rule B0 Bt
+rule B1 Bff
+rule B2 Bft
+step natural 1 L
+remove tfD>D B0>Bt
+sym 0 mat 1 ; 2
+sym 1 mat 1 ; 2
+sym 2 mat 1 ; 2
+sym B row 1
+sym D vec 3
+sym f mat 1 ; 1
+sym t mat 1 ; 1
+endstep
+step natural 1 R
+remove B1>Bff B2>Bft
+sym 0 mat 3 ; 0
+sym 1 mat 3 ; 1
+sym 2 mat 3 ; 2
+sym B vec 0
+sym D row 1
+sym f mat 2 ; 0
+sym t mat 2 ; 1
+endstep
+step natural 1 L
+remove ffD>0D
+sym 0 mat 1 ; 1
+sym 1 mat 1 ; 1
+sym 2 mat 1 ; 1
+sym D vec 1
+sym f mat 1 ; 1
+sym t mat 1 ; 1
+endstep
+step natural 1 L
+remove f0>0f f2>1f t0>1t t2>2t
+sym 0 mat 2 ; 2
+sym 1 mat 2 ; 1
+sym 2 mat 2 ; 2
+sym f mat 2 ; 0
+sym t mat 2 ; 0
+endstep
+step natural 1 L
+remove t1>2f
+sym 0 mat 1 ; 0
+sym 1 mat 1 ; 1
+sym 2 mat 1 ; 0
+sym f mat 1 ; 0
+sym t mat 1 ; 1
+endstep
+step natural 1 L
+remove f1>0t
+sym 0 mat 1 ; 0
+sym 1 mat 1 ; 1
+sym f mat 1 ; 1
+sym t mat 1 ; 0
+endstep
+qed

@@ -44,6 +44,24 @@ class TempDir(unittest.TestCase):
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
+class BinsIn(unittest.TestCase):
+    BINS = {"proofkit": "proofkit", "globdiff": "globdiff", "cronspec": "cronspec"}
+
+    def test_words_that_name_a_binary(self):
+        self.assertEqual(sc.bins_in("globdiff '*.js' a.js | cronspec next", self.BINS), {"globdiff", "cronspec"})
+        self.assertEqual(sc.bins_in("echo $(globdiff x y)", self.BINS), {"globdiff"})
+
+    def test_a_proofkit_subcommand_needs_only_proofkit(self):
+        self.assertEqual(sc.bins_in("proofkit globdiff '*.js' a.js", self.BINS), {"proofkit"})
+        self.assertEqual(sc.bins_in("proofkit globdiff x y; cronspec next '0 0 * * *'", self.BINS), {"proofkit", "cronspec"})
+        self.assertEqual(sc.bins_in("proofkit check url x | globdiff x y", self.BINS), {"proofkit", "globdiff"})
+
+    def test_a_python_module_is_not_a_binary(self):
+        bins = dict(self.BINS, shlex="shlex")
+        self.assertEqual(sc.bins_in("python3 -c 'import shlex, sys; print(shlex.join(sys.argv[1:]))' a b", bins), set())
+        self.assertEqual(sc.bins_in("python3 -c 'from shlex import join' && shlex split x", bins), {"shlex"})
+
+
 class MatchOutput(unittest.TestCase):
     def test_exact_and_trailing_spaces(self):
         self.assertTrue(sc.match_output(["a", "b  "], ["a  ", "b"]))

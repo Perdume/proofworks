@@ -28,9 +28,9 @@ options:
 exit status: 0 success, 1 the input does not transcode, 2 usage or I/O error
 ";
 
-fn main() {
+pub fn main() {
     cli::std_flags(USAGE);
-    let args = cli::operands(std::env::args().skip(1).collect());
+    let args = cli::operands(cli::args().skip(1).collect());
     let mode = match args.as_slice() {
         [m] if m == "enc" || m == "dec" => m.clone(),
         [] => {

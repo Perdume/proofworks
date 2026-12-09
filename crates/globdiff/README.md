@@ -6,8 +6,10 @@ minimatch 9.0.9 / 10.2.6 / 11.0.12, picomatch 4.0.7 / 4.0.3 / 2.3.2, bash 5.3
 (`globstar`), one `.gitignore` line (git 2.56), an EditorConfig section name
 (EditorConfig core 0.17), Python's `fnmatch`, `PurePath.match` (3.11, 3.12
 and 3.13+ differ), `PurePath.full_match` and `glob.glob(recursive=True)`,
-Go's `path.Match` and `filepath.Match`, and one `.dockerignore` line as
-BuildKit applies it. Zero dependencies outside this workspace, `no_std` +
+Go's `path.Match` and `filepath.Match`, one `.dockerignore` line as
+BuildKit applies it, and on GitHub a workflow's `paths` / `branches` /
+`tags` filter and a CODEOWNERS line, both recorded on github.com itself.
+Zero dependencies outside this workspace, `no_std` +
 `alloc`, `forbid(unsafe_code)`, builds for `wasm32`.
 
 ```console
@@ -31,15 +33,23 @@ x[!a]  vs  xa
   yes    gopath        Go path.Match
   yes    gofilepath    Go filepath.Match (Unix)
   yes    dockerignore  .dockerignore (BuildKit)
+  throws gha           GitHub Actions filter: GitHub refuses the workflow: `!` inside `[]` (only ASCII letters and digits)
+  throws codeowners    CODEOWNERS (GitHub): codeowners: GitHub refuses an unescaped `[` or `]`
   => DIFFER
 ```
 
 (picomatch with its default options reads `[!a]` as the JavaScript class
 "`!` or `a`", and Go has no `[!...]` negation at all, so `.dockerignore`
 reads it the same way; fast-glob and tinyglobby pass picomatch
-`posix: true`, which globdiff models as `--posix`.
-[FINDINGS.md](FINDINGS.md) has 25 such cases, each answered by the real
-tools.)
+`posix: true`, which globdiff models as `--posix`. GitHub refuses the
+workflow file outright. [FINDINGS.md](FINDINGS.md) has 25 such cases, each
+answered by the real tools, and 21 rows recorded on github.com.)
+
+```console
+$ globdiff list -d gha --filter paths -p '**/README.md' xREADME.md
+included	xREADME.md	line 1: **/README.md
+=> runs (paths)
+```
 
 ## Library
 
@@ -60,6 +70,11 @@ for (dialect, answer) in compare("**/*.js", "a.js", &o) {
 // others any line matches.
 let list = PatternList::new(Dialect::Gitignore, &["*.log", "!keep.log"]);
 assert!(!list.decide("keep.log", &o).unwrap().selected);
+
+// Does a workflow with this `paths:` filter run for a push that changed
+// these files? (`paths-ignore`: pass `true`.)
+let paths = ["sub-project/**".to_string(), "!sub-project/docs/**".to_string()];
+assert_eq!(globdiff::dialect::gha::triggers(&paths, false, &["sub-project/docs/a.md"]), Ok(false));
 ```
 
 `matches` returns `Err(PatternError::Rejected(_))` where the tool itself
@@ -88,6 +103,8 @@ instead of guessing (below).
 | Go `path.Match` (Go 1.16+) | `gopath` | – |
 | Go `filepath.Match` on Unix (Go 1.16+) | `gofilepath` | – |
 | `.dockerignore`, BuildKit v0.35 (moby/patternmatcher 0.6.1 + fsutil) | `dockerignore` | – |
+| GitHub Actions `paths`, `paths-ignore`, `branches`, `tags` filters (github.com) | `gha` | – |
+| CODEOWNERS on GitHub | `codeowners` | – |
 
 Each dialect is one module, `src/dialect/<name>.rs`, plus one row of the
 table in `src/dialect/mod.rs`. minimatch and picomatch are ported from their
@@ -99,7 +116,16 @@ on: an alternation of four or more branches dispatches on the next unit
 (branches that cannot start with it are skipped; order and captures are
 unchanged), which makes twitter-text's 1,800-way TLD list cheap. minimatch 11
 has no RegExp and is ported with its matcher. bash and gitignore reuse
-[`ignorespec`](../ignorespec), EditorConfig reuses [`ecfg`](../ecfg).
+[`ignorespec`](../ignorespec), EditorConfig reuses [`ecfg`](../ecfg),
+CODEOWNERS reuses [`codeowners`](../codeowners) (a port of
+hmarr/codeowners) behind GitHub's own syntax check. The GitHub Actions
+matcher is closed source; what it does was recorded (below) and `gha` is a
+small regular-expression matcher that reproduces it: GitHub checks the
+pattern, turns `*` into `[^/]*`, `**` into `.*`, `**/` into `.*/?`, keeps
+`?`, `+`, `[…]` and `\x` as Go `regexp` syntax, quotes every other
+character, and searches the path with `^…$`. A `paths:` list is read in
+order and the last match decides (`!` excludes); `paths-ignore` reads its
+list the same way.
 
 The Python dialects are ported from CPython's `fnmatch`, `pathlib` and
 `glob` and run on a small backtracking engine with the semantics of the
@@ -131,6 +157,11 @@ line could re-include something below it.
   pattern line longer than 64 KiB (Go's line scanner stops) and a pattern
   that still starts with U+FEFF after the first line's byte-order mark is
   removed.
+- GitHub Actions: `\Q…\E` and `\pL` / `\p{Greek}` Unicode classes (GitHub
+  accepts them; their matching was not recorded), a `\` before a carriage
+  return, and an empty path.
+- CODEOWNERS: `\#`, `\[`, `\]`, and characters GitHub accepts but the
+  reference implementation refuses (`!`, `~`, `{`, `,`, non-ASCII letters).
 
 ## CLI
 
@@ -138,8 +169,15 @@ line could re-include something below it.
 globdiff [compare] [OPTIONS] PATTERN PATH...    every dialect; exit 0 when they agree
 globdiff match -d DIALECT [OPTIONS] PATTERN PATH...   exit 0 when every PATH matches
 globdiff list -d DIALECT (-f FILE | -p PATTERN...) PATH...   pattern-file semantics
+globdiff list -d gha --filter KEY (-f FILE | -p PATTERN...) PATH...
 globdiff dialects [--json]
 ```
+
+`list -d gha --filter KEY` answers for a workflow filter: with `paths` or
+`paths-ignore` the PATHs are the files one push changed and the answer is
+whether the workflow runs (exit 0) or not (1); with `branches`, `tags` and
+their `-ignore` forms each PATH is a ref name (`main`, `v1.2`), one answer
+each. `-f` reads the list one pattern per line, blank lines skipped.
 
 Options: `--dot`, `--nocase`, `--match-base`, `--posix`, `--dir`, `--json`
 (JSON Lines, one object per path: `input`, `ok`, then the answers). With no
@@ -181,6 +219,25 @@ of them. CPython 3.14.6 and 3.15.0b4 give the 3.13 answer for every
 runs 20,000 random patterns through every dialect (no panic, same answer
 when asked twice).
 
+GitHub's matchers run on github.com, so the oracle is GitHub itself
+([research/globdiff/github](../../research/globdiff/github/README.md)):
+420 workflows, one per case, pushed on throwaway branches of this
+repository, and a case matched when GitHub created a run (1,247 runs, jobs
+`if: false` so no runner time). `tests/github.rs` replays them; a Go
+`regexp` model of the matcher that reproduces every recorded answer then
+answers a seeded random corpus, and globdiff gives the model's answer on all
+of it.
+
+| Corpus (`tests/github.rs`) | Patterns | Recorded answers | globdiff differs |
+|---|---:|---:|---:|
+| workflows GitHub loaded or refused | 420 | 413 | 0 |
+| pushes: did the workflow run? | 420 | 8,195 | 0 |
+| Go-regexp model, seeded random patterns × paths | 3,000 | 36,000 | 0 |
+| CODEOWNERS lines through GitHub's syntax check | 62 | 62 | 0 |
+
+The 7 workflows and 1,212 model answers with `\Q` or `\p` escapes are
+declined (`Unsupported`, above).
+
 ## Gates
 
 ```sh
@@ -188,7 +245,10 @@ make verify.globdiff        # hygiene, wasm32 build, tests (about 30 s)
 make verify-full.globdiff   # + oracle-drift: re-record the corpora, diff
 ```
 
-`scripts/oracle-drift.sh globdiff` checks out the pinned test-suite commits
+`scripts/oracle-drift.sh globdiff` rebuilds the GitHub corpora from the
+stored API answers, requires the Go model (Go 1.24) to agree with every
+recorded run and to re-derive `github-model.txt`, checks out the pinned
+test-suite commits
 (`scripts/oracle-pins.env`), re-extracts the cases, builds bash and git,
 installs the pinned CPython interpreters (`research/globdiff/pins.env`,
 with uv) and the Go 1.27.5 toolchain, re-runs every oracle and requires the

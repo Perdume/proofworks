@@ -15,18 +15,27 @@
 #   certs      every DRAT certificate in certs/sym/MANIFEST: the formula is rebuilt from its
 #              parameters and the proof is checked (no CNF file is trusted)
 #   negative   the checker rejects a valid proof against a satisfiable formula, and a truncated one
+#   cubes      cube-and-conquer: a small certificate (certs/cubes/*.cubes.xz) passes `cube-check`,
+#              the same with a cube left out or with a section emptied is rejected, and the cubes
+#              of every recorded recipe (certs/cubes/*.tree) form a complete decision tree
 #
 # verify-full: verify + the 2-swap neighbourhood (about 40 s) and the 3-swap neighbourhood
 # (about 11 min on 4 vCPU), compared with research/ramsey/RESULTS.md.
+#
+# cubes-rebuild (not part of either gate; needs python-sat): re-solve every leaf of every
+# recipe with its recorded seed (CaDiCaL is deterministic, so the proofs come back byte for
+# byte) in $(ROOT)/target/cubes/ and stream the certificate into `cube-check`. Solver CPU
+# to rebuild / checker CPU / disk: 3:10 5 min / 21 min / 1 GB, 3:11 27 min / 95 min /
+# 4.5 GB, 5:8 70 min / 4.4 h / 11 GB.
 SHELL := /bin/bash
 CARGO ?= cargo
 ROOT := ../..
 BIN := $(ROOT)/target/release/ramsey
 DATA := data/r55_42some.g6
 
-.PHONY: verify verify-full audit wasm build test known extend swap1 certs certs-full negative swap2 swap3
+.PHONY: verify verify-full audit wasm build test known extend swap1 certs certs-full negative cubes cubes-rebuild swap2 swap3
 
-verify: audit wasm test known extend swap1 certs negative
+verify: audit wasm test known extend swap1 certs negative cubes
 
 audit:
 	@grep -qx '#!\[forbid(unsafe_code)\]' src/lib.rs || { echo 'ramsey: missing #![forbid(unsafe_code)]'; exit 1; }
@@ -80,6 +89,25 @@ negative: build
 	  case "$$out" in REJECTED*) ;; *) exit 1;; esac
 	@out=$$(xz -dc certs/sym/n43_p43_k1.drat.xz | grep -v '^0$$' | $(BIN) sym-check 43 5 5 43 1 - | tail -1); echo "  same proof without its empty clause: $$out"; \
 	  case "$$out" in REJECTED*) ;; *) exit 1;; esac
+
+CUBE19 := certs/cubes/n43_p19_k2.cubes.xz
+cubes: build
+	@out=$$(xz -dc $(CUBE19) | $(BIN) cube-check 43 5 5 19 2 - | tail -1); echo "  19:2 in 4 cubes: $$out"; \
+	  case "$$out" in VERIFIED*) ;; *) exit 1;; esac
+	@out=$$(xz -dc $(CUBE19) | awk '/^c cube -1 -2 0/{exit} {print}' | $(BIN) cube-check 43 5 5 19 2 - | tail -1); \
+	  echo "  same without its last cube: $$out"; case "$$out" in REJECTED*) ;; *) exit 1;; esac
+	@out=$$(xz -dc $(CUBE19) | awk '/^c cube -1 -2 0/{print; print "0"; exit} {print}' | $(BIN) cube-check 43 5 5 19 2 - | tail -1); \
+	  echo "  same with the last cube's proof replaced by an empty clause: $$out"; case "$$out" in REJECTED*) ;; *) exit 1;; esac
+	@for r in certs/cubes/*.tree; do out=$$($(BIN) cube-cover $$r); echo "  $$r: $$out"; \
+	  case "$$out" in COMPLETE*) ;; *) exit 1;; esac; done
+
+cubes-rebuild: build
+	@for r in certs/cubes/*.tree; do \
+	  set -- $$(head -1 $$r); opts=$$(sed 's/.*options //' <<<"$$(head -1 $$r)"); \
+	  w=$(ROOT)/target/cubes/$$(basename $$r .tree); mkdir -p $$w; \
+	  out=$$(python3 $(ROOT)/research/ramsey/cube.py rebuild --recipe $$r --dir $$w --out - | \
+	    $(BIN) cube-check $$6 $$8 $${10} $${12} $${14} - $$opts | tail -1); \
+	  echo "  $$r: $$out"; case "$$out" in VERIFIED*) ;; *) exit 1;; esac; done
 
 swap2: build
 	@out=$$($(BIN) swap 2 5 5 $(DATA) 2>/dev/null); echo "$$out"; \

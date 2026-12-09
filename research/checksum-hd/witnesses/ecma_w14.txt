@@ -1,0 +1,6 @@
+# ecma: shortest weight-14 multiple of the CRC polynomial
+# found by: hdsearch mitm 0x42f0e1eba9ea3693 64 14 176  (2026-12-09T19:41:16Z, 3779.2 s)
+# exhaustive: every weight-14 multiple with lowest term x^0 and degree < 176 was enumerated;
+# the minimum degree among them is 152, so a 14-bit error is undetected from data length 89 bits
+poly=0x42f0e1eba9ea3693 width=64 weight=14 degree=152 bound=176
+exps=0,11,16,35,36,94,113,117,124,126,130,141,143,152
