@@ -183,7 +183,9 @@ fn take_format(args: &mut Vec<String>) -> Result<Format, ExitCode> {
         None | Some("text") => Ok(Format::Text),
         Some("json") => Ok(Format::Json),
         Some("github") => Ok(Format::Github),
-        Some(other) => cli::usage_error(format_args!("unknown --format '{other}' (text, json or github)")),
+        Some(other) => cli::usage_error(format_args!(
+            "unknown --format '{other}' (text, json or github)"
+        )),
     }
 }
 
@@ -288,7 +290,9 @@ impl<W: Write> Report<W> {
 /// How much a finding doctor makes itself matters, by its kind.
 fn doctor_severity(kind: &str) -> lint::Severity {
     match kind {
-        "ShadowedAlias" | "ShadowedInsteadOf" | "WrongScope" => lint::Severity::Silent,
+        "ShadowedAlias" | "ShadowedInsteadOf" | "WrongScope" | "PlatformMismatch" => {
+            lint::Severity::Silent
+        }
         "MissingInclude" => lint::Severity::Portability,
         // MissingCommand, MissingHelper, MissingPath, NoSigningKey,
         // UnknownTool, and git refusing the file.
@@ -1604,6 +1608,30 @@ fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
     text + "; give it a value or remove the line"
 }
 
+/// Whether the file system at `dir` tells upper and lower case apart: the
+/// name of `dir` (or of the nearest parent with a letter in it) with its
+/// case flipped names nothing.
+fn case_sensitive(dir: &std::path::Path) -> Option<bool> {
+    for d in dir.ancestors() {
+        let name = d.file_name()?.to_str()?;
+        if !name.bytes().any(|b| b.is_ascii_alphabetic()) {
+            continue;
+        }
+        let flipped: String = name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_lowercase() {
+                    c.to_ascii_uppercase()
+                } else {
+                    c.to_ascii_lowercase()
+                }
+            })
+            .collect();
+        return Some(std::fs::symlink_metadata(d.with_file_name(flipped)).is_err());
+    }
+    None
+}
+
 /// A key as `http.sslCAInfo` or `http.<url>.sslCAInfo`, in the case git
 /// documents (`name`), with the entry's URL.
 fn http_key(e: &gitconfig::Entry, name: &str) -> String {
@@ -2072,6 +2100,69 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 place.describe()
             ),
         ));
+    }
+    // core.* keys git init writes into every repository (a system or
+    // global value never applies there), and values for another kind of
+    // machine where they apply (research/gitconfig/initkeys).
+    {
+        use include::Scope;
+        let mut effective: std::collections::BTreeMap<&'static str, include::Located<'_>> =
+            std::collections::BTreeMap::new();
+        for loc in loaded.entries() {
+            let Some(k) = lint::init_key(loc.entry.key()) else {
+                continue;
+            };
+            let scope = roots[loc.root].0;
+            if k.written && matches!(scope, Scope::System | Scope::Global) {
+                let file = match (scope, loc.included) {
+                    (Scope::System, false) => "the system config",
+                    (Scope::System, true) => "a file the system config includes",
+                    (_, false) => "the global config",
+                    (_, true) => "a file the global config includes",
+                };
+                path_notes.push((
+                    loc.path.to_vec(),
+                    loc.entry.span().start,
+                    format!(
+                        "WrongScope: {name} in {file} never applies in a repository git made: \
+                         git init and git clone write {name} into every repository's config, \
+                         which wins; set it in the repository (git config {name} ...)",
+                        name = k.name
+                    ),
+                ));
+            }
+            effective.insert(k.name, loc);
+        }
+        for (name, loc) in effective {
+            let Some((foreign, effect)) = lint::init_key(name.as_bytes()).and_then(|k| k.foreign)
+            else {
+                continue;
+            };
+            // core.autocrlf also takes `input`, which is not a boolean.
+            if value::boolean(loc.entry.value()) != Ok(foreign == "true") {
+                continue;
+            }
+            let why = match name {
+                "core.ignoreCase" => {
+                    let here = std::env::current_dir().ok();
+                    if here.as_deref().and_then(case_sensitive) != Some(true) {
+                        continue;
+                    }
+                    "the file system here tells upper and lower case apart"
+                }
+                "core.symlinks" if cfg!(unix) => "this system has symbolic links",
+                "core.autocrlf" if !cfg!(windows) => {
+                    "text files here end lines with LF (true is Windows' setting; input or false \
+                     keeps LF)"
+                }
+                _ => continue,
+            };
+            path_notes.push((
+                loc.path.to_vec(),
+                loc.entry.span().start,
+                format!("PlatformMismatch: {name} = {foreign}, but {why}: {effect}"),
+            ));
+        }
     }
     // insteadOf rules that a rule in another file shadows (lint reports
     // those within one file).
