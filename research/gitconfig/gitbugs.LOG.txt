@@ -51,7 +51,24 @@ $ git config -f b2 --remove-section b
 fatal: no such section: b
 [exit 128]
 
-## 1d a failed remove-section still rewrites the file
+## 1d subsections containing ]: IPv6 URLs, branch names
+$ git config -f v6 --list
+http.https://[::1]:8443/.sslverify=false
+[exit 0]
+$ git config -f v6 --remove-section http.https://[::1]:8443/
+fatal: no such section: http.https://[::1]:8443/
+[exit 128]
+$ git branch fix]1
+[exit 0]
+$ git config branch.fix]1.description my notes
+[exit 0]
+$ git branch -m fix]1 fix-2
+[exit 0]
+$ git config --local --get-regexp ^branch
+branch.fix]1.description my notes
+[exit 0]
+
+## 1e a failed remove-section still rewrites the file
 $ git config -f n6 --list
 a.b=1
 c.d=2

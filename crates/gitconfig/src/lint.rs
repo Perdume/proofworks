@@ -20,8 +20,8 @@ pub enum Hazard {
     /// A line the line-based scanner behind `git config --rename-section`,
     /// `--remove-section` and `git branch -m/-c` classifies differently from
     /// git's parser: a continuation line starting with `[` (rewritten as if
-    /// it were a header, which changes or deletes values), or a header that
-    /// does not start its line (missed).
+    /// it were a header, which changes or deletes values), a header that
+    /// does not start its line, or a subsection holding `]` (both missed).
     SectionScanner,
     /// A NUL byte. git cuts names and values at it, and the section
     /// rename/remove scanner drops the rest of the line, newline included.
@@ -124,6 +124,15 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         }
         if ev.plain_header && name.contains(&b'.') {
             push(ev.begin, Hazard::DottedSubsection);
+        }
+        // git's section scanner stops at the first `]`, so it never matches
+        // a subsection that contains one (`[http "https://[::1]/"]`).
+        let close = input[ev.begin..ev.end]
+            .iter()
+            .rposition(|&c| c == b']')
+            .map_or(ev.end, |p| ev.begin + p);
+        if input[ev.begin..close].contains(&b']') {
+            push(ev.begin, Hazard::SectionScanner);
         }
     }
     // Headers as git's section rename/remove scanner sees them.

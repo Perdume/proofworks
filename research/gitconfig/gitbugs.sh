@@ -2,8 +2,8 @@
 # Reproducers for FINDINGS.md §1-2 (git's own section editor vs its parser,
 # and the 2.43 --fixed-value crash). Runs in a scratch directory.
 set -u
-export GIT_CONFIG_NOSYSTEM=1 HOME=/nonexistent LC_ALL=C
-d="$(mktemp -d)"; cd "$d"
+export GIT_CONFIG_NOSYSTEM=1 LC_ALL=C
+d="$(mktemp -d)"; cd "$d"; export HOME="$d"
 echo "# $(git --version)"
 step() { echo; echo "## $*"; }
 run() { echo "\$ $*"; "$@" 2>&1; echo "[exit $?]"; }
@@ -45,7 +45,18 @@ printf '[a] [b]\n\tx = 1\n' > b2
 run git config -f b2 --list
 run git config -f b2 --remove-section b
 
-step "1d a failed remove-section still rewrites the file"
+step "1d subsections containing ]: IPv6 URLs, branch names"
+printf '[http "https://[::1]:8443/"]\n\tsslVerify = false\n' > v6
+run git config -f v6 --list
+run git config -f v6 --remove-section 'http.https://[::1]:8443/'
+git init -q r && cd r && GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@b GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@b git commit -q --allow-empty -m x
+run git branch 'fix]1'
+run git config 'branch.fix]1.description' 'my notes'
+run git branch -m 'fix]1' fix-2
+run git config --local --get-regexp '^branch'
+cd ..
+
+step "1e a failed remove-section still rewrites the file"
 printf '[a]\n\tb = 1 ;x\0yz\n[c]\n\td = 2\n' > n6
 run git config -f n6 --list
 run git config -f n6 --remove-section zzz

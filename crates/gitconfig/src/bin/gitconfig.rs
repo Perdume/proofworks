@@ -20,8 +20,12 @@ usage: gitconfig [--git244] <command> FILE [args]
   replace-all FILE KEY VALUE [--fixed-value V]
   unset FILE KEY [--fixed-value V]
   unset-all FILE KEY [--fixed-value V]
-  rename-section FILE OLD NEW
-  remove-section FILE NAME
+  rename-section [--git-scanner] FILE OLD NEW
+  remove-section [--git-scanner] FILE NAME
+                                   by default these use git's parser and
+                                   touch exactly the named section;
+                                   --git-scanner reproduces git byte for
+                                   byte, including its scanner bugs
   canonical FILE                   rewrite in canonical form to stdout
   lint FILE...                     report constructs other readers misread
 
@@ -253,17 +257,24 @@ fn main() -> ExitCode {
             }
         }
         "rename-section" | "remove-section" => {
+            let scanner = take_flag(&mut args, "--git-scanner");
             let input = match args.first().map(|p| read(p)) {
                 Some(Ok(b)) => b,
                 Some(Err(c)) => return c,
                 None => return die(USAGE, 129),
             };
-            let res = match &args[..] {
-                [_, old, new] if cmd == "rename-section" => {
+            let res = match (&args[..], scanner) {
+                ([_, old, new], true) if cmd == "rename-section" => {
                     edit::rename_section(input.as_deref(), old, new)
                 }
-                [_, name] if cmd == "remove-section" => {
+                ([_, old, new], false) if cmd == "rename-section" => {
+                    edit::rename_section_parsed(input.as_deref(), old, new)
+                }
+                ([_, name], true) if cmd == "remove-section" => {
                     edit::remove_section(input.as_deref(), name)
+                }
+                ([_, name], false) if cmd == "remove-section" => {
+                    edit::remove_section_parsed(input.as_deref(), name)
                 }
                 _ => return die(USAGE, 129),
             };
