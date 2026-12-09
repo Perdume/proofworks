@@ -140,7 +140,7 @@ Most sites override `vcl_recv` to strip cookies, which removes the first protect
   explicit freshness is fresh *forever*, so a wrong permanent redirect stays in visitors'
   browsers until they clear the cache; an `Expires` with `+0000` or in ISO 8601 is read as a
   date (RFC 9111: an invalid date means already expired); `max-age="600"` in quotes is not read.
-  `httpcache --compare` shows the `Pragma` difference for http-cache-semantics, which shares it.
+  `proofkit httpcache --compare` shows the `Pragma` difference for http-cache-semantics, which shares it.
 - **Purging a CDN does not reach browsers.** What a browser stored with `max-age=N` stays until it
   expires or the user clears it; the only fix for an already shipped long `max-age` on a fixed URL
   is a new URL (a content hash in the file name).

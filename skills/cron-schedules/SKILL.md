@@ -18,16 +18,16 @@ generic "cron explainer" for them.** Run the tool, then report what it printed.
 1. **MCP tool `cron_schedule`** of the proofkit server (`proofkit mcp`; the plugin registers it), if it is connected: arguments `expression`,
    `dialect` (`cronie` | `k8s` | `quartz` | `github` | `aws`), `timezone`, `from`, `count`.
    It returns the runs, the field-by-field reading and the cross-dialect warnings below.
-2. **`cronspec` CLI** (same engine). If it is not on `PATH` and `cargo` is, install it
-   (one binary, no dependencies):
+2. **`proofkit cronspec`** (same engine, on the command line). If `proofkit` is not on `PATH`
+   and `cargo` is, install it (one binary with every tool of this workspace, no dependencies):
 
    ```sh
-   cargo install --git https://github.com/Perdume/proofworks cronspec
+   cargo install --git https://github.com/Perdume/proofworks proofkit
    ```
 
-   `cronspec next|prev [-d DIALECT] [-z ZONE] [--from TIME] [-n N] EXPR`,
-   `cronspec lint [-d D1,D2] [-z ZONE] [--from TIME] [--years N] EXPR... | --crontab FILE`,
-   `cronspec explain [-d DIALECT] EXPR`. Without `--from` it starts from now.
+   `proofkit cronspec next|prev [-d DIALECT] [-z ZONE] [--from TIME] [-n N] EXPR`,
+   `proofkit cronspec lint [-d D1,D2] [-z ZONE] [--from TIME] [--years N] EXPR... | --crontab FILE`,
+   `proofkit cronspec explain [-d DIALECT] EXPR`. Without `--from` it starts from now.
 3. **Neither is available**: say plainly that the run times are unverified, give the user the
    install command and the traps below that apply, and do not present hand-computed dates as
    fact. Libraries are not a substitute: croniter, cron-parser, croner, gronx and robfig/cron
@@ -69,7 +69,7 @@ Field tables, special characters and per-scheduler facts are in
 ### 2. Compute the runs
 
 ```console
-$ cronspec next -d github -z Asia/Seoul --from 2026-01-01T00:00:00Z -n 3 '0 9 * * 1-5'
+$ proofkit cronspec next -d github -z Asia/Seoul --from 2026-01-01T00:00:00Z -n 3 '0 9 * * 1-5'
 2026-01-02T00:00:00Z  2026-01-02T09:00:00+09:00
 2026-01-05T00:00:00Z  2026-01-05T09:00:00+09:00
 2026-01-06T00:00:00Z  2026-01-06T09:00:00+09:00
@@ -80,7 +80,7 @@ uses (step 1) for `-z`, and show the user the times in *their* zone as well. `pr
 "when should it last have run" when debugging a missed run:
 
 ```console
-$ cronspec prev -d k8s -z America/New_York --from 2026-03-08T12:00:00Z -n 2 '30 2 * * *'
+$ proofkit cronspec prev -d k8s -z America/New_York --from 2026-03-08T12:00:00Z -n 2 '30 2 * * *'
 2026-03-07T07:30:00Z  2026-03-07T02:30:00-05:00
 2026-03-06T07:30:00Z  2026-03-06T02:30:00-05:00
 ```
@@ -110,7 +110,7 @@ When both day fields are restricted, crontab and Kubernetes run on days that mat
 *and* on every Monday:
 
 ```console
-$ cronspec next --from 2026-01-01T00:00:00Z -n 5 '0 8 1-7 * 1'
+$ proofkit cronspec next --from 2026-01-01T00:00:00Z -n 5 '0 8 1-7 * 1'
 2026-01-01T08:00:00Z  2026-01-01T08:00:00+00:00
 2026-01-02T08:00:00Z  2026-01-02T08:00:00+00:00
 2026-01-03T08:00:00Z  2026-01-03T08:00:00+00:00
@@ -129,7 +129,7 @@ Which field counts as "restricted" differs too: crontab treats any field startin
 exactly `*`, `?` or `*/1`:
 
 ```console
-$ cronspec lint --from 2026-01-01T00:00:00Z '0 8 */3 * 1'
+$ proofkit cronspec lint --from 2026-01-01T00:00:00Z '0 8 */3 * 1'
 0 8 */3 * 1
   warning[runs-differ] runs differently: [cronie, github] (day-of-month AND day-of-week) vs [k8s] (day-of-month OR day-of-week): cronie and GitHub treat a day field that starts with `*` (such as `*/2`) as unrestricted and AND the two day fields; robfig/cron does that only for exactly `*`, `?` or `*/1`, otherwise it ORs them
     after 2026-01-01T00:00:00+00:00 (UTC):
@@ -145,7 +145,7 @@ A job in the skipped hour of a spring-forward day runs late under cron and GitHu
 all under Kubernetes:
 
 ```console
-$ cronspec lint -z America/New_York --from 2026-03-01T00:00:00Z --years 1 '30 2 * * *'
+$ proofkit cronspec lint -z America/New_York --from 2026-03-01T00:00:00Z --years 1 '30 2 * * *'
 30 2 * * *
   warning[dst-differs] America/New_York 2026-03-08: wall-clock 02:00-03:00 is skipped; cronie: 1 match runs once when the gap ends (fixed-time job) -> 2026-03-08T03:00:00-04:00; k8s: 1 match skipped; github: 1 match runs when the gap ends -> 2026-03-08T03:00:00-04:00
     after 2026-03-07T20:00:00-05:00 (America/New_York):
@@ -157,7 +157,7 @@ $ cronspec lint -z America/New_York --from 2026-03-01T00:00:00Z --years 1 '30 2 
 In the repeated hour of a fall-back day, Kubernetes runs a fixed-time job **twice**:
 
 ```console
-$ cronspec lint -z America/New_York --from 2026-10-01T00:00:00Z --years 1 '30 1 * * *'
+$ proofkit cronspec lint -z America/New_York --from 2026-10-01T00:00:00Z --years 1 '30 1 * * *'
 30 1 * * *
   warning[dst-differs] America/New_York 2026-11-01: wall-clock 01:00-02:00 is repeated; cronie: 1 match runs in the first pass only (fixed-time job) -> 2026-11-01T01:30:00-04:00; k8s: 1 match runs in both passes -> 2026-11-01T01:30:00-04:00, 2026-11-01T01:30:00-05:00; github: 1 match runs in the first pass only -> 2026-11-01T01:30:00-04:00
     after 2026-11-01T01:30:00-04:00 (America/New_York):
@@ -186,7 +186,7 @@ on:
 ```
 
 ```console
-$ cronspec lint -d github --from 2026-01-01T00:00:00Z '*/2 * * * *'
+$ proofkit cronspec lint -d github --from 2026-01-01T00:00:00Z '*/2 * * * *'
 */2 * * * *
   warning[github-interval] github: runs more often than every 5 minutes; GitHub Actions runs schedules at most every 5 minutes
 ```
@@ -200,7 +200,7 @@ repository activity; `@daily`-style macros are not supported.
 ### Sunday is 0, and only sometimes 7
 
 ```console
-$ cronspec lint --from 2026-01-01T00:00:00Z '0 9 * * 7'
+$ proofkit cronspec lint --from 2026-01-01T00:00:00Z '0 9 * * 7'
 0 9 * * 7
   warning[rejected] k8s rejects it: day-of-week field: `7`: weekdays are 0-6 or SUN-SAT (7 is not accepted)
   warning[rejected] github rejects it: day-of-week field: `7`: weekdays are 0-6 or SUN-SAT (7 is not accepted)
@@ -212,7 +212,7 @@ everywhere so the reader does not have to know.
 ### Kubernetes: the zone goes in `.spec.timeZone`, not in the schedule
 
 ```console
-$ cronspec lint -d k8s 'CRON_TZ=Asia/Seoul 0 9 * * *'
+$ proofkit cronspec lint -d k8s 'CRON_TZ=Asia/Seoul 0 9 * * *'
 CRON_TZ=Asia/Seoul 0 9 * * *
   warning[k8s-tz-prefix] k8s: Kubernetes rejects CRON_TZ=/TZ= in .spec.schedule; set .spec.timeZone instead
 ```
@@ -234,7 +234,7 @@ file's `CRON_TZ=` line: pass the same zone with `-z` (and `-z`, `-d` also turn o
 informational findings):
 
 ```console
-$ cronspec lint -z America/New_York --from 2026-01-01T00:00:00Z --years 1 --crontab crontab
+$ proofkit cronspec lint -z America/New_York --from 2026-01-01T00:00:00Z --years 1 --crontab crontab
 crontab:3: 30 2 * * *
   warning[dst-differs] America/New_York 2026-03-08: wall-clock 02:00-03:00 is skipped; cronie: 1 match runs once when the gap ends (fixed-time job) -> 2026-03-08T03:00:00-04:00; k8s: 1 match skipped; github: 1 match runs when the gap ends -> 2026-03-08T03:00:00-04:00
     after 2026-03-07T20:00:00-05:00 (America/New_York):

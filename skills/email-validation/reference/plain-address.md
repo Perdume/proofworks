@@ -178,5 +178,5 @@ The gate accepts ASCII only. That is the right default for an allow-list: a comp
 domain is usually ASCII, and an IDN domain should be compared as its `xn--` form after the
 same IDNA conversion the mailer applies (Django, for example, sends `user@bücher.de` as
 `RCPT TO:<user@xn--bcher-kva.de>`). Non-ASCII local parts need SMTPUTF8 at every hop;
-accept them only for a format check, with `emailguard check --smtputf8` to see what is
+accept them only for a format check, with `proofkit emailguard check --smtputf8` to see what is
 valid.

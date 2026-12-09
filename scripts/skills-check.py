@@ -292,8 +292,21 @@ WORD = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
 
 def bins_in(command, bins):
-    """Workspace binaries a shell command line may run (any word equal to a bin name)."""
-    return {w for w in WORD.findall(command) if w in bins}
+    """Workspace binaries a shell command line may run (any word equal to a bin name).
+
+    A word right after `proofkit` is a proofkit subcommand: `proofkit globdiff`
+    runs globdiff inside the proofkit binary (crates/proofkit/src/tools.rs), so
+    it needs proofkit installed, not globdiff. A word right after `import` or
+    `from` is a module in inline Python (`python3 -c 'import shlex'`)."""
+    used = set()
+    prev = None
+    for m in WORD.finditer(command):
+        w = m.group(0)
+        after = prev.group(0) if prev is not None and not command[prev.end():m.start()].strip() else None
+        if w in bins and after not in ("proofkit", "import", "from"):
+            used.add(w)
+        prev = m
+    return used
 
 
 # ---------------------------------------------------------------------------

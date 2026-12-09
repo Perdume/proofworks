@@ -12,7 +12,7 @@ when that line is a negation:
 
 | Order | Source | Who it affects | How to find it |
 |---|---|---|---|
-| 1 | the `.gitignore` in the path's own directory, then each parent's, up to the top | everyone (committed) | `ignorespec why` names the file |
+| 1 | the `.gitignore` in the path's own directory, then each parent's, up to the top | everyone (committed) | `proofkit ignorespec why` names the file |
 | 2 | `.git/info/exclude` | this clone only | `git rev-parse --git-path info/exclude` (in a linked worktree it is the main repository's) |
 | 3 | the global excludes file: `core.excludesFile`, or when unset `$XDG_CONFIG_HOME/git/ignore`, else `~/.config/git/ignore` | this user, every repository | `git config --show-origin --get core.excludesFile` |
 
@@ -24,7 +24,7 @@ $ sh make-example-repo.sh
 $ printf '*.map\n' >> .gitignore
 $ printf '!index.js.map\n' >> packages/web/.gitignore
 $ touch packages/web/index.js.map packages/web/app.js.map
-$ ignorespec why packages/web/index.js.map packages/web/app.js.map
+$ proofkit ignorespec why packages/web/index.js.map packages/web/app.js.map
 packages/web/index.js.map: not ignored
   re-included by packages/web/.gitignore:2: !index.js.map
     overrides .gitignore:16: *.map for packages/web/index.js.map
@@ -38,7 +38,7 @@ excludes:
 ```console
 $ sh make-example-repo.sh
 $ printf '!notes.swp\n' >> .gitignore
-$ ignorespec why notes.swp
+$ proofkit ignorespec why notes.swp
 notes.swp: not ignored
   re-included by .gitignore:16: !notes.swp
     overrides .git/info/exclude:1: *.swp for notes.swp
@@ -69,7 +69,7 @@ Also:
 $ sh make-example-repo.sh
 $ touch logs2
 $ printf 'logs2/\n' >> .gitignore
-$ ignorespec why logs2
+$ proofkit ignorespec why logs2
 logs2: not ignored
   no pattern matches it.
 $ git status --short -uall
@@ -98,7 +98,7 @@ $ git status --short -uall
 $ sh make-example-repo.sh
 $ printf '*.bak # editor backups\n' >> .gitignore
 $ touch config.bak
-$ ignorespec why config.bak
+$ proofkit ignorespec why config.bak
 config.bak: not ignored
   no pattern matches it.
 ```
@@ -108,13 +108,13 @@ A UTF-16 `.gitignore` starts with the bytes `ff fe` (or `fe ff`); convert it to 
 ```console
 $ sh make-example-repo.sh
 $ printf '\xff\xfe*\x00.\x00t\x00m\x00p\x00\r\x00\n\x00' > .gitignore
-$ ignorespec why cache.tmp
+$ proofkit ignorespec why cache.tmp
 cache.tmp: not ignored
   no pattern matches it.
 $ head -c 2 .gitignore | od -An -tx1
  ff fe
 $ iconv -f UTF-16 -t UTF-8 .gitignore > .git/gitignore.utf8 && mv .git/gitignore.utf8 .gitignore
-$ ignorespec why cache.tmp
+$ proofkit ignorespec why cache.tmp
 cache.tmp: ignored
   matched by .gitignore:1: *.tmp
 $ cat -et .gitignore
@@ -152,12 +152,12 @@ the same `.gitignore` gives different answers on different machines. `ignorespec
 ```console
 $ sh make-example-repo.sh
 $ printf 'tmp/cache**/data\n' >> .gitignore
-$ ignorespec why tmp/cache/v2/data tmp/cache-v2/data
+$ proofkit ignorespec why tmp/cache/v2/data tmp/cache-v2/data
 tmp/cache/v2/data: not ignored
   no pattern matches it.
 tmp/cache-v2/data: ignored
   matched by .gitignore:16: tmp/cache**/data
-$ ignorespec --before-2.52 why tmp/cache/v2/data
+$ proofkit ignorespec --before-2.52 why tmp/cache/v2/data
 tmp/cache/v2/data: ignored
   matched by .gitignore:16: tmp/cache**/data
 ```
@@ -176,11 +176,11 @@ and fails in Linux CI, or the reverse:
 $ sh make-example-repo.sh
 $ printf 'Docs/_build/\n' >> .gitignore
 $ mkdir -p docs/_build && touch docs/_build/index.html
-$ ignorespec --ignore-case why docs/_build/index.html
+$ proofkit ignorespec --ignore-case why docs/_build/index.html
 docs/_build/index.html: ignored
   the directory docs/_build/ is excluded by .gitignore:16: Docs/_build/
   git does not look inside an excluded directory, so everything below it is ignored.
-$ ignorespec --no-ignore-case why docs/_build/index.html
+$ proofkit ignorespec --no-ignore-case why docs/_build/index.html
 docs/_build/index.html: not ignored
   no pattern matches it.
 $ git config --get core.ignoreCase; echo "exit=$?"
@@ -213,11 +213,11 @@ uppercase letter (`\A`) or one alone in brackets (`[A]`) still compares as writt
 
 | Question | ignorespec | git |
 |---|---|---|
-| Why is this path (not) ignored? | `ignorespec why PATH...` | `git check-ignore -v --no-index PATH...` (rule only) |
+| Why is this path (not) ignored? | `proofkit ignorespec why PATH...` | `git check-ignore -v --no-index PATH...` (rule only) |
 | Is it tracked? | `why` says `tracked` | `git ls-files -- PATH` |
 | Which tracked files do the rules match? | | `git ls-files -ci --exclude-standard` |
-| Which untracked files are ignored? | `ignorespec ls -i [--directory]` | `git ls-files -oi --exclude-standard [--directory]`, `git status --short --ignored` |
-| Which untracked files are not ignored? | `ignorespec ls` | `git ls-files -o --exclude-standard` |
+| Which untracked files are ignored? | `proofkit ignorespec ls -i [--directory]` | `git ls-files -oi --exclude-standard [--directory]`, `git status --short --ignored` |
+| Which untracked files are not ignored? | `proofkit ignorespec ls` | `git ls-files -o --exclude-standard` |
 | What would an edit change? | `ls -i` before and after, then `diff` (SKILL.md step 3) | the same with `git ls-files -oi --exclude-standard` |
 | What would `git clean -X` delete? | | `git clean -ndX` (`-n`: dry run; never run `-X` without it first) |
 | Where are the other rule files? | `why` names them | `git rev-parse --git-path info/exclude`, `git config --show-origin --get core.excludesFile` |
