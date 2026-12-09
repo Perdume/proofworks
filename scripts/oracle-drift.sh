@@ -34,9 +34,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 CRATES=(
   base32 base85 cbor checksum codeowners ecfg floatparse fnv hexguard httpdate
-  imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard pctguard
-  punycode purl qprint qsguard semverreq sfield shlex spdx uriref uritemplate
-  uucode verdiff
+  imgref ipcanon jcs jsonguard jsonpatch maildate mimeword numguard pathguard
+  pctguard punycode purl qprint qsguard semverreq sfield shlex spdx uriref
+  uritemplate uucode verdiff
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -115,6 +115,23 @@ need_node() {
     fi
   fi
   ORACLES+=("Node $v")
+}
+need_java() {
+  command -v java >/dev/null || unverified "java not found (pinned JDK $ORACLE_JAVA)"
+  local v
+  v="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.version = //p')"
+  [ -n "$v" ] || unverified "could not read the java version"
+  pin_check java "$v" "$ORACLE_JAVA"
+  ORACLES+=("JDK $v")
+  # sun.jnu.encoding follows the locale; under POSIX/C it is ASCII and
+  # non-ASCII path strings would become '?'.
+  export LC_ALL=C.UTF-8
+}
+# rustc runs std::path probes. Not pinned: Path::join / components on Unix
+# have not changed since Rust 1.0; the version is recorded in the report.
+need_rustc() {
+  command -v rustc >/dev/null || unverified "rustc not found (needed for the std::path probes)"
+  ORACLES+=("$(rustc --version | cut -d' ' -f1-2)")
 }
 need_npm() {
   need_node
@@ -480,6 +497,35 @@ recipe() {
     run "$dir" node node_probe.js
     run "$dir" go run go_probe.go
     run "$dir" python3 -I compare.py
+    ;;
+  pathguard)
+    # Path APIs of five languages over cases.txt, then each language replays
+    # the escape-check idioms over idiom_cases.tsv (committed input: the
+    # witnesses pathguard's own search found, see research/pathguard/README.md).
+    # Go's Windows filepath is re-extracted from the pinned GOROOT first.
+    local dir=research/pathguard data=crates/pathguard/tests/data
+    need_python
+    need_go
+    need_node
+    need_java
+    need_rustc
+    stage "$dir"
+    expect "$dir/cases.txt" "$dir/go/winpath/winpath.go" \
+      "$data/py.tsv" "$data/node.tsv" "$data/go.tsv" "$data/java.tsv" "$data/rust.tsv" \
+      "$data/idioms-py.tsv" "$data/idioms-node.tsv" "$data/idioms-go.tsv" \
+      "$data/idioms-java.tsv" "$data/idioms-rust.tsv"
+    run "$dir" python3 -I cases.py
+    run "$dir" python3 -I py_probe.py
+    run "$dir" node node_probe.js
+    run "$dir/go" go run ./extract
+    run "$dir/go" go run .
+    run "$dir" java Probe.java
+    runsh "$dir" 'rustc -O -o rust_probe rust_probe.rs && ./rust_probe'
+    run "$dir" python3 -I idioms.py
+    run "$dir" node idioms.js
+    run "$dir/go" go run ./idioms
+    run "$dir" java Idioms.java
+    runsh "$dir" 'rustc -O -o idioms_rs idioms.rs && ./idioms_rs'
     ;;
   imgref)
     need_python

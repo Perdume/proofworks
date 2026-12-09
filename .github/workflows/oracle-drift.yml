@@ -2,7 +2,8 @@
 # against a recorded oracle corpus re-runs that oracle with the pinned
 # toolchain and packages (scripts/oracle-pins.env, lockfiles under research/)
 # in a scratch directory and fails on any byte difference. One job per crate,
-# so a failure names the crate. No Rust toolchain is needed.
+# so a failure names the crate. Only pathguard needs rustc (the runner's
+# preinstalled stable) and a JDK.
 #
 # Python/Go/Node are pinned to a major.minor line, not a patch: each run gets
 # the newest patch, so a stdlib behaviour change in a patch release surfaces
@@ -36,13 +37,14 @@ jobs:
       python: ${{ steps.list.outputs.python }}
       go: ${{ steps.list.outputs.go }}
       node: ${{ steps.list.outputs.node }}
+      java: ${{ steps.list.outputs.java }}
     steps:
       - uses: actions/checkout@v7
       - id: list
         run: |
           echo "crates=$(scripts/oracle-drift.sh --list | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
           . scripts/oracle-pins.env
-          { echo "python=$ORACLE_PYTHON"; echo "go=$ORACLE_GO"; echo "node=$ORACLE_NODE"; } >> "$GITHUB_OUTPUT"
+          { echo "python=$ORACLE_PYTHON"; echo "go=$ORACLE_GO"; echo "node=$ORACLE_NODE"; echo "java=$ORACLE_JAVA"; } >> "$GITHUB_OUTPUT"
 
   drift:
     needs: list
@@ -65,6 +67,11 @@ jobs:
         with:
           node-version: ${{ needs.list.outputs.node }}
           package-manager-cache: false
+      - uses: actions/setup-java@v5
+        if: matrix.crate == 'pathguard'
+        with:
+          distribution: temurin
+          java-version: ${{ needs.list.outputs.java }}
       - name: make oracle-drift.${{ matrix.crate }}
         run: make oracle-drift.${{ matrix.crate }}
 

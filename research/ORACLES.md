@@ -1,6 +1,6 @@
 # Oracle drift
 
-31 crates claim "0 mismatches against the reference implementation". Each such
+32 crates claim "0 mismatches against the reference implementation". Each such
 claim rests on a corpus that a reference implementation (the *oracle*) produced
 and that the crate's tests compare against. `make oracle-drift.<crate>` (also
 the last step of `make verify-full.<crate>`) re-runs that oracle and checks
@@ -8,7 +8,7 @@ the committed corpus is exactly what it produces today.
 
 ```
 make oracle-drift.base32      # one crate
-make oracle-drift             # all 31 (about 20 s with warm caches)
+make oracle-drift             # all 32 (about 25 s with warm caches)
 scripts/oracle-drift.sh --list
 ```
 
@@ -37,8 +37,9 @@ official suites from the default branch instead of the pinned commit,
 
 ## Pins
 
-- Interpreters: `scripts/oracle-pins.env` (CPython 3.13, Go 1.24, Node 22, as
-  major.minor lines; imgref's module oracles need Go 1.25, so that probe runs
+- Interpreters: `scripts/oracle-pins.env` (CPython 3.13, Go 1.24, Node 22, JDK
+  21, as major.minor lines; pathguard's `std::path` probes run on whatever
+  `rustc` is installed and record its version; imgref's module oracles need Go 1.25, so that probe runs
   on the exact go1.25.0 toolchain the go command downloads).
 - C library probes: compiled with `-std=gnu17` (`ORACLE_CSTD`). The first CI run
   found why this matters: gcc 15 defaults to C23, and glibc >= 2.38 then maps
@@ -80,6 +81,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | maildate | CPython `email.utils`; Go `net/mail` cross-check | `tests/corpus.rs` |
 | mimeword | CPython `email.header` | `tests/corpus.rs` |
 | numguard | Go `Atoi`/`ParseInt`, Python `int`, Node `parseInt`/`Number`, C17 `strtol` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
+| pathguard | CPython `posixpath`/`ntpath`/`pathlib`, Node `path.posix`/`path.win32`, Go `path/filepath` (Windows code extracted from GOROOT), JDK `java.nio.file`/`URLDecoder`, Rust `std::path`; the same five run the escape checks | `cases.txt`, `winpath.go`, 5 API tables, 5 idiom replay tables |
 | pctguard | Go `QueryUnescape`/`PathUnescape`, Python `unquote`, Node `decodeURIComponent` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | punycode | CPython `punycode` codec | `tests/corpus.rs` |
 | purl | Go packageurl-go v0.1.7 | `tests/corpus.rs` |
@@ -105,3 +107,6 @@ by all three parsers); it is back in the test.
 Checked on 2026-12-09 (CPython 3.13.18, Go 1.24.7, Node 22.23.5, gcc 13 /
 glibc 2.39): all 31 `VERIFIED`; changing one byte in any of the 91 compared
 files makes its check exit 1 with the diff.
+
+pathguard joined on 2026-12-09 (JDK 21.0.13.1, rustc 1.97.0 added to the
+above): `VERIFIED`, 12 files.
