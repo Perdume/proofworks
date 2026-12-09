@@ -262,7 +262,11 @@ By default it shows three kinds of findings:
   do not expand `~/` in `gpg.program`, and no release does in
   `core.askPass`); signing that cannot work (`commit.gpgSign = true`
   without gpg, ssh signing without `user.signingKey`, `gpg.format =
-  SSH`, which git refuses only when it signs);
+  SSH`, which git refuses only when it signs); a `merge.tool` or
+  `diff.tool` that git does not know (`vimdif`: git says so, then guesses
+  another tool or stops; `vscode` before git 2.47; `kompare` for merges)
+  or whose program is not installed (`meld` without `meld` stops `git
+  mergetool` and `git difftool`);
 - what git silently ignores: a misspelt key, with the key it most likely
   means; a key in a file git does not read it from (`safe.directory` in a
   repository's config, `core.worktree` in `~/.gitconfig` or an included
