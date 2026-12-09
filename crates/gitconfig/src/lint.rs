@@ -131,7 +131,10 @@ pub enum Hazard {
     /// key that takes one of a list (`push.default = currnet`,
     /// research/gitconfig/enums), and a refspec git cannot parse at
     /// `remote.<name>.fetch` or `.push` (`+refs/heads/*:refs/remotes/origin`
-    /// stops `git status`, research/gitconfig/refspecs).
+    /// stops `git status`, research/gitconfig/refspecs). Also a key git
+    /// needs a value for, written with no `=` (`url.<base>.insteadOf`
+    /// stops `git fetch` with "missing value";
+    /// see [`valueless_dies`]).
     BadValue,
     /// A number git parses and then refuses (a range check):
     /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
@@ -538,6 +541,13 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if e.value().is_none() && valueless_crash(e.key()).is_some() {
             push(at, Hazard::ValuelessCrash);
         }
+        // ValuelessCrash already says what git 2.52.0 does instead.
+        if e.value().is_none()
+            && valueless_dies(e.key()).is_some()
+            && valueless_crash(e.key()).is_none()
+        {
+            push(at, Hazard::BadValue);
+        }
         if let Some(h) = typed_value(e.key(), e.value())
             .or_else(|| choice_value(e.key(), e.value()))
             .or_else(|| refspec_value(e.key(), e.value()))
@@ -745,6 +755,70 @@ pub struct ValuelessCrash {
     pub git_2_52_instead: &'static str,
 }
 
+/// A key git dies on when it has no value (`url.<base>.insteadOf` with no
+/// `=`: "missing value for 'url.x.insteadof'"), and where, as measured on
+/// git 2.43 and 2.52.0 with 52 commands (research/gitconfig/valueless).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ValuelessDies {
+    /// The key as git documents it (`url.<base>.insteadOf`).
+    pub name: &'static str,
+    /// The commands git 2.43 dies in (empty when it does not, or when
+    /// `every_2_43`).
+    pub git_2_43: &'static [&'static str],
+    /// git 2.43 dies in every command.
+    pub every_2_43: bool,
+    /// The commands git 2.52.0 dies in, as for `git_2_43`.
+    pub git_2_52: &'static [&'static str],
+    /// git 2.52.0 dies in every command.
+    pub every_2_52: bool,
+    /// git's message (git 2.52.0's when it dies, else git 2.43's), with
+    /// `{key}` where git names the key.
+    pub message: &'static str,
+}
+
+/// The [`ValuelessDies`] for a key (as [`Entry::key`] spells it), by its
+/// own name or with any subsection.
+///
+/// ```
+/// use gitconfig::lint::valueless_dies;
+/// let d = valueless_dies(b"url.git@github.com:.insteadof").unwrap();
+/// assert!(d.git_2_52.contains(&"fetch"));
+/// assert!(valueless_dies(b"core.bare").is_none()); // no value is true
+/// ```
+///
+/// [`Entry::key`]: crate::Entry::key
+pub fn valueless_dies(key: &[u8]) -> Option<&'static ValuelessDies> {
+    lookup(valueless::DIES, key)
+}
+
+/// An entry of a table sorted by key, by the key's own name or with any
+/// subsection (`section.*.name`), or any name (`section.*`) for a key
+/// without one.
+fn lookup<T>(table: &'static [(&'static [u8], T)], key: &[u8]) -> Option<&'static T> {
+    let find = |k: &[u8]| {
+        table
+            .binary_search_by(|(c, _)| (*c).cmp(k))
+            .ok()
+            .map(|i| &table[i].1)
+    };
+    if let Some(c) = find(key) {
+        return Some(c);
+    }
+    let (sec, sub, name) = crate::key::split3(key);
+    let mut star = [0u8; 96];
+    if sub.is_none() {
+        let buf = star.get_mut(..sec.len() + 2)?;
+        buf[..sec.len()].copy_from_slice(sec);
+        buf[sec.len()..].copy_from_slice(b".*");
+        return find(buf);
+    }
+    let buf = star.get_mut(..sec.len() + 3 + name.len())?;
+    buf[..sec.len()].copy_from_slice(sec);
+    buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
+    buf[sec.len() + 3..].copy_from_slice(name);
+    find(buf)
+}
+
 /// The [`ValuelessCrash`] for a key (as [`Entry::key`] spells it: section
 /// and name in lower case), by its own name or with any subsection.
 ///
@@ -758,29 +832,7 @@ pub struct ValuelessCrash {
 ///
 /// [`Entry::key`]: crate::Entry::key
 pub fn valueless_crash(key: &[u8]) -> Option<&'static ValuelessCrash> {
-    let find = |k: &[u8]| {
-        valueless::CRASHES
-            .binary_search_by(|(c, _)| (*c).cmp(k))
-            .ok()
-            .map(|i| &valueless::CRASHES[i].1)
-    };
-    if let Some(c) = find(key) {
-        return Some(c);
-    }
-    let (sec, sub, name) = crate::key::split3(key);
-    let mut star = [0u8; 96];
-    if sub.is_none() {
-        // `remotes.<group>`: any name.
-        let buf = star.get_mut(..sec.len() + 2)?;
-        buf[..sec.len()].copy_from_slice(sec);
-        buf[sec.len()..].copy_from_slice(b".*");
-        return find(buf);
-    }
-    let buf = star.get_mut(..sec.len() + 3 + name.len())?;
-    buf[..sec.len()].copy_from_slice(sec);
-    buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
-    buf[sec.len() + 3..].copy_from_slice(name);
-    find(buf)
+    lookup(valueless::CRASHES, key)
 }
 
 /// One of the places a setting can come from, as research/gitconfig/scopes

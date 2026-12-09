@@ -69,6 +69,9 @@
 #             - valueless crashes: lint's ValuelessCrash is exactly the keys
 #               with no `=` that git 2.43 or 2.52.0 died of a signal on,
 #               of 1,173 keys in 52 commands (research/gitconfig/valueless)
+#             - valueless dies: lint's BadValue covers every key that git
+#               2.43 or 2.52.0 stopped on with no `=` ("missing value for"),
+#               with the commands it stopped in
 #             - scoped keys: lint::scoped_key places each key exactly where
 #               git 2.52.0 used it, of the system, global, repository and
 #               worktree config, their includes, -c and GIT_CONFIG_COUNT
@@ -130,7 +133,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|scoped keys|url rewriting|url rewriting lint|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|refspecs|commands|valueless crashes|valueless dies|scoped keys|url rewriting|url rewriting lint|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 
