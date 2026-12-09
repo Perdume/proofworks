@@ -438,6 +438,43 @@ fn word(b: &[u8], s: usize, e: usize, out: &mut Vec<Finding>) {
     }
 }
 
+/// GitHub App installation token in its newer form, `ghs_<app id>_<JWT>`
+/// (hundreds of characters; the dots of the JWT end a word, so the token is
+/// followed here through its three parts). Returns where it ends.
+fn github_app(b: &[u8], s: usize, e: usize, out: &mut Vec<Finding>) -> Option<usize> {
+    let w = &b[s..e];
+    let rest = w.strip_prefix(b"ghs_")?;
+    let digits = rest.iter().take_while(|c| c.is_ascii_digit()).count();
+    if digits == 0 || !rest[digits..].starts_with(b"_eyJ") {
+        return None;
+    }
+    // the JWT part: word `.` word `.` word
+    let run = |mut i: usize| {
+        while i < b.len() && is_word(b[i]) {
+            i += 1;
+        }
+        i
+    };
+    let mut end = e;
+    for _ in 0..2 {
+        if b.get(end) != Some(&b'.') {
+            return None;
+        }
+        end = run(end + 1);
+    }
+    if end - s < 100 {
+        return None;
+    }
+    let token = &b[s..end];
+    out.push(format_only(
+        s..end,
+        Kind::GitHub,
+        token,
+        "GitHub 앱 설치 토큰 형식(ghs_앱번호_JWT)이에요",
+    ));
+    Some(end)
+}
+
 /// Standard or URL-safe base64, whitespace and `\n` escapes skipped. `None` on
 /// any other character.
 fn base64_decode(s: &[u8]) -> Option<Vec<u8>> {
@@ -912,6 +949,8 @@ pub fn scan(text: &str) -> Vec<Finding> {
         }
         if b[s..i].starts_with(b"eyJ") {
             i = jwt(b, s, i, &mut all);
+        } else if let Some(end) = github_app(b, s, i, &mut all) {
+            i = end;
         } else {
             word(b, s, i, &mut all);
         }
