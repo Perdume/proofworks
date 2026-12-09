@@ -63,7 +63,8 @@ pub fn run(quick: bool) -> ExitCode {
     let days: Vec<i64> = ts.iter().map(|t| t.div_euclid(86_400)).collect();
     let mut rows: Vec<(&str, f64)> = vec![];
 
-    rows.push(("civil_from_days: Hinnant (baseline)", best(reps, passes, || days.iter().map(|&d| hinnant(black_box(d)).0 as u64).sum())));
+    let baseline = best(reps, passes, || days.iter().map(|&d| hinnant(black_box(d)).0 as u64).sum());
+    rows.push(("civil_from_days: Hinnant (baseline)", baseline));
     rows.push(("civil_from_days: Joffe64 (proved)", best(reps, passes, || days.iter().map(|&d| joffe(black_box(d)).0 as u64).sum())));
     let ymd: Vec<(i64, u8, u8)> = days.iter().map(|&d| civil_from_days(d)).collect();
     rows.push(("days_from_civil", best(reps, passes, || ymd.iter().map(|&(y, m, d)| days_from_civil(black_box(y), m, d) as u64).sum())));
@@ -147,8 +148,13 @@ pub fn run(quick: bool) -> ExitCode {
     let speedup = batch_scalar / batch_best;
     println!("  batch speedup over the scalar batch loop: {speedup:.2}x ({:.2}x over format_utc_secs)", fmt_utc / batch_best);
     if quick {
-        // Gate (this 4 vCPU 2.3 GHz Xeon; generous to absorb noisy neighbours). The
-        // SIMD threshold depends on the kernel the CPU (or FASTDATE_SIMD) selects.
+        // Gates are ratios to the Hinnant baseline timed in the same run, so they
+        // hold on any machine: absolute floors (8 ns / 14 ns, set on a 4 vCPU
+        // 2.3 GHz Xeon where the baseline is ~5.9 ns) failed on GitHub runners
+        // that are ~1.45x slower across the board, baseline included. The
+        // ratios keep the old headroom: format 0.61x and parse 1.72x on the
+        // Xeon, 0.62x and 1.70-1.76x on the runners. The SIMD threshold depends
+        // on the kernel the CPU (or FASTDATE_SIMD) selects.
         let kernel = batch::kernel_name();
         let (min_speedup, label) = if kernel.contains("AVX-512") {
             (1.8, "batch AVX-512 >= 1.8x scalar batch")
@@ -157,8 +163,16 @@ pub fn run(quick: bool) -> ExitCode {
         } else {
             (0.0, "batch (no SIMD on this CPU)")
         };
-        let checks =
-            [("scalar RFC 3339 format <= 8 ns", fmt_utc <= 8.0), ("RFC 3339 parse (20 B) <= 14 ns", parse_utc <= 14.0), (label, speedup >= min_speedup)];
+        println!(
+            "  relative to the Hinnant baseline: format {:.2}x, parse {:.2}x",
+            fmt_utc / baseline,
+            parse_utc / baseline
+        );
+        let checks = [
+            ("scalar RFC 3339 format <= 1.35x baseline", fmt_utc <= 1.35 * baseline),
+            ("RFC 3339 parse (20 B) <= 2.4x baseline", parse_utc <= 2.4 * baseline),
+            (label, speedup >= min_speedup),
+        ];
         let mut ok = true;
         for (name, pass) in checks {
             println!("  gate: {name}: {}", if pass { "ok" } else { "FAIL" });
