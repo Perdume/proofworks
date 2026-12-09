@@ -1002,6 +1002,68 @@ fn default_branch(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
     (!refspec::refname_ok(&name, false)).then_some(Hazard::BadValue)
 }
 
+/// A `core.*` key that `git init` and `git clone` either write into every
+/// new repository's config or leave to the file system's kind, as
+/// measured on git 2.43 and 2.52.0 (research/gitconfig/initkeys). The CLI's
+/// `doctor` reports a written key in the system or global config (it never
+/// applies in a repository git made) and a platform value on a machine of
+/// another kind (where it applies, and does harm).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InitKey {
+    /// The key as documented (`core.fileMode`).
+    pub name: &'static str,
+    /// `git init` and `git clone` write the key into every new repository's
+    /// config, which wins over the system and global config.
+    pub written: bool,
+    /// For a key git does not write: the value that belongs to another
+    /// kind of machine (`false` for `core.symlinks`), and what it does
+    /// where it applies.
+    pub foreign: Option<(&'static str, &'static str)>,
+}
+
+/// The keys of [`InitKey`]. git init also writes `core.bare` and
+/// `core.repositoryFormatVersion`, which git reads only from a
+/// repository's own config anyway ([`scoped_key`]).
+pub const INIT_KEYS: [InitKey; 4] = [
+    InitKey {
+        name: "core.fileMode",
+        written: true,
+        foreign: None,
+    },
+    InitKey {
+        name: "core.ignoreCase",
+        written: false,
+        foreign: Some((
+            "true",
+            "git takes names that differ only in case for one file: an untracked readme \
+             beside a tracked README is never shown",
+        )),
+    },
+    InitKey {
+        name: "core.symlinks",
+        written: false,
+        foreign: Some((
+            "false",
+            "git checks out symbolic links as plain files that hold the link's target",
+        )),
+    },
+    InitKey {
+        name: "core.autocrlf",
+        written: false,
+        foreign: Some((
+            "true",
+            "git writes CRLF line endings into every text file it checks out",
+        )),
+    },
+];
+
+/// The [`InitKey`] for a key (any case).
+pub fn init_key(key: &[u8]) -> Option<&'static InitKey> {
+    INIT_KEYS
+        .iter()
+        .find(|k| k.name.as_bytes().eq_ignore_ascii_case(key))
+}
+
 /// The TLS libraries libcurl can be built with, by the names
 /// `curl_global_sslset` takes (in any case) for `http.sslBackend`: those of
 /// curl 8 and the older `nss`, `gskit`, `mesalink`, `axtls`, `polarssl` and

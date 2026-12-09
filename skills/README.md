@@ -12,6 +12,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | [glob-dialects](glob-dialects/SKILL.md) | writing or debugging a glob in `.gitignore`, `.dockerignore`, `.prettierignore`, ESLint `ignores`, tsconfig `include`, Jest `testMatch`, GitHub Actions `paths`, CODEOWNERS or package.json `files`: "why does this pattern not match", "why is this file in my image" | [globdiff](../crates/globdiff), [codeowners](../crates/codeowners) |
 | [parser-mismatch-review](parser-mismatch-review/SKILL.md) | reviewing code where one component checks untrusted input and another parses it again: SSRF filters and URL allow-lists, redirect checks, IP deny-lists, duplicate cookies or query parameters, signed JSON, base64 tokens, upload filenames, tar extraction | [proofkit](../crates/proofkit), [multiguard](../crates/multiguard), [tarsync](../crates/tarsync) |
 | [dependency-update-review](dependency-update-review/SKILL.md) | reviewing a Dependabot or Renovate PR, a "bump X from A to B" PR or any lockfile change: what really changed, which majors break the code, tampering signals (same version with a new hash, a URL on another host, a new install script), the official changelogs, a merge verdict | [lockdiff](../crates/lockdiff) |
+| [date-format-strings](date-format-strings/SKILL.md) | writing, converting or reviewing a date format string (Java `DateTimeFormatter`, `SimpleDateFormat`, ICU/Swift, date-fns, strftime in C, Python, Ruby, PHP; recorded outputs for moment, Day.js, Luxon, Go, PHP `date()`, PostgreSQL); `YYYY` vs `yyyy`, "the year is wrong in late December", timestamps for logs and file names | [datefmt](../crates/datefmt) |
 
 ## Install
 
@@ -41,6 +42,7 @@ cargo install --git https://github.com/Perdume/proofworks multiguard
 cargo install --git https://github.com/Perdume/proofworks tarsync
 cargo install --git https://github.com/Perdume/proofworks lockdiff
 cargo install --git https://github.com/Perdume/proofworks ignorespec
+cargo install --git https://github.com/Perdume/proofworks datefmt
 ```
 
 The plugin also registers the [devfacts](../crates/devfacts) MCP server (`devfacts mcp`), the

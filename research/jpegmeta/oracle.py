@@ -152,10 +152,11 @@ if BIN:
         except ValueError as e:
             fail("%s: inspect --json is not JSON: %s" % (name, e))
             continue
-        if name.endswith(".heic"):
+        if name.endswith(".heic"):  # Pillow cannot open HEIC; the fixture tests check them
             jsons += 1
             continue
-        fmt, w, h, o, dx, dy, has, lat, lon = pillow_facts(p)
+        pf = pillow_facts(p)
+        fmt, w, h, o, dx, has = pf["format"], pf["width"], pf["height"], pf["orientation"], pf["dpi_x"], pf["exif_gps"]
         if j["format"] != fmt or (fmt not in ("avif",) and (j["width"], j["height"]) != (w, h)):
             fail("%s: json format/size %s %sx%s vs Pillow %s %sx%s" % (name, j["format"], j["width"], j["height"], fmt, w, h))
         if (j["orientation"] if j["orientation"] is not None else "-") != o:
@@ -165,6 +166,10 @@ if BIN:
             fail("%s: json dpi %s vs Pillow %s" % (name, jd, dx))
         if has and not j["has_gps"]:
             fail("%s: Pillow sees GPS, json does not" % name)
+        for key, pk in (("taken", "taken"), ("taken_tag", "taken_tag"), ("taken_subsec_ms", "subsec_ms"), ("make", "make"), ("model", "model")):
+            got = "-" if j[key] is None else j[key]
+            if str(got) != str(pf[pk]):
+                fail("%s: json %s %r vs Pillow %r" % (name, key, got, pf[pk]))
         jsons += 1
 
 print(

@@ -31,6 +31,11 @@ node_modules/
 # `claude plugin eval` results (skills/README.md)
 /skills/*/evals/results/
 /evals/results/
+# ramsey campaign scratch (research/ramsey/sym_campaign.py): formulas are rebuilt
+# from their parameters; proofs that matter are copied to crates/ramsey/certs/
+/research/ramsey/sym/*.cnf
+/research/ramsey/sym/proofs/
+/research/ramsey/sym/*.g6
 # Lean build output (lean/README.md)
 /lean/.lake/
 # yamlguard oracles (research/yamlguard/oracles/install.sh)
