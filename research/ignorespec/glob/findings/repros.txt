@@ -1,0 +1,135 @@
+# Minimal reproducers for the glob findings (crates/ignorespec/FINDINGS.md,
+# section "Glob layer"). The expect sections are bash 5.3's answers
+# (bashoracle.py fill); expected.json holds what each library answered.
+
+### G1-bracket-negation
+--- glob
+[!a]
+--- tree
+!
+a
+b
+--- expect
+!
+b
+
+### G2-negated-bracket-with-close-bracket
+--- glob
+[!]a]
+--- tree
+]
+a
+b
+--- expect
+b
+
+### G3-leading-period-negated-bracket
+--- glob
+[!x]?
+--- tree
+.h
+ab
+--- expect
+ab
+
+### G4-trailing-slash
+--- glob
+*/
+--- tree
+d/x
+f
+--- expect
+d/
+
+### G5-bracket-matches-dot-entry
+--- glob
+[.]
+--- tree
+a
+--- expect
+
+### G6-question-mark-directory
+--- glob
+?/*
+--- tree
+d/x
+--- expect
+d/x
+
+### G7-file-as-directory-error
+--- glob
+f/*
+--- tree
+f
+--- expect
+
+### G8-file-slash-globstar
+--- glob
+f/**
+--- tree
+f
+d/x
+--- expect
+
+### G9-brace-sequence-step-zero
+--- glob
+{1..2..0}
+--- tree
+1
+2
+--- expect
+1
+2
+
+### G10-class-then-hyphen
+--- glob
+[[:alpha:]]-x
+--- tree
+a-x
+--- expect
+a-x
+
+### G11-globstar-hidden-directory
+--- glob
+**/.?
+--- tree
+.h/.A
+--- expect
+.h
+
+### G12-print-class
+--- glob
+[[:print:]]
+--- tree
+a
+b
+--- expect
+a
+b
+
+### G13-negated-close-bracket-and-class
+--- glob
+[^][[:graph:]]
+--- tree
+]
+a
+b
+--- expect
+
+### G14-bash-5.3-unknown-collating-symbol
+--- glob
+[[.bogus.]]
+--- tree
+⟨ff⟩
+a
+--- expect
+⟨ff⟩
+
+### G15-bash-5.2-equivalence-class
+--- glob
+[[=a=]]
+--- tree
+[a]
+a
+--- expect
+a

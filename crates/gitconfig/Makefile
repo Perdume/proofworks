@@ -8,12 +8,14 @@
 #             (zero external dependencies is checked by the root Makefile)
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
-#             - recorded git verdicts: 129,909 generated cases (every value
+#             - recorded git verdicts: 187,130 generated cases (every value
 #               up to 5 bytes and every header up to 4 bytes over the grammar's
-#               byte classes, random and mutated files, typed --get, and
+#               byte classes, random and mutated files, typed --get,
 #               set/add/unset/unset-all/replace-all/--fixed-value/rename-section/
-#               remove-section edits) whose git 2.43 outcomes (exit status,
-#               stdout, resulting file bytes, "bad config line N") are
+#               remove-section edits, and --get-urlmatch for every URL up to
+#               4 bytes, every config key URL up to 3 bytes and random
+#               configs) whose git 2.43 outcomes (exit status, stdout,
+#               resulting file bytes, "bad config line N", URL error) are
 #               recorded as one digest per 500 cases; gitconfig must predict
 #               every block
 #             - include verdicts: 34,061 generated directory trees (a
@@ -33,7 +35,7 @@
 #             - documented corners and README examples, doctests
 #
 # verify-full (needs git 2.43.x, the recorded oracle; GIT=/path/to/git):
-#   check     re-run git on all 129,909 cases: 0 mismatches
+#   check     re-run git on all 187,130 cases: 0 mismatches
 #   record    re-record and compare with tests/data byte for byte (oracle drift)
 #   fresh     FRESH_N cases from a seed never recorded: 0 mismatches
 #   inc-*     the same three for the 34,061 include trees (inc-fresh also

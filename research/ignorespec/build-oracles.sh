@@ -10,6 +10,11 @@
 #   Go harness: go-git v5.19.4, sabhiram/go-gitignore, git-pkgs/gitignore v1.4.0 (go.sum)
 #   Rust harness: ignore 0.4.35, gix-ignore 0.25.0;  benchmark: ignore 0.4.35
 #   Linux 6.19 .gitignore files and 100,000 paths for the benchmark
+# and for the glob layer (research/ignorespec/glob):
+#   bash 5.3 with patches 001-020    built from the ftp.gnu.org tarball + patches
+#   Node: picomatch 4.0.7, micromatch 4.0.8, minimatch 11.0.12, fast-glob 3.3.3,
+#         tinyglobby 0.2.17, glob 15.0.3;  Python: wcmatch 13.0
+#   Go harness: doublestar v4.10.7 (go.sum);  Rust harness: glob 0.3.4, globset 0.4.22
 #
 # Needs a C toolchain and make, python3 with pip, node with npm, go, cargo,
 # and the network once. Steps already done are skipped; rerun after a failure.
@@ -49,10 +54,36 @@ cargo_bin() {  # NAME SRC_DIR -> $O/bin/NAME
     cp "$dir/target/release/$(sed -n 's/^name = "\(.*\)"/\1/p' "$dir/Cargo.toml" | head -1)" "$O/bin/$name"
 }
 cargo_bin rs-harness "$here/impls/rs"
+cargo_bin glob-rs-harness "$here/glob/impls/rs"
+
+build_bash() {  # bash 5.3 + every official patch, as the glob oracle
+    [ -x "$O/bash-5.3/bin/bash" ] && return
+    local tb="$O/src/bash-5.3.tar.gz" pd="$O/src/bash53-patches" i
+    [ -f "$tb" ] || curl -sSfL -o "$tb" https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz
+    echo "0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba  $tb" | sha256sum -c --quiet
+    mkdir -p "$pd"
+    for i in $(seq -w 1 20); do
+        [ -f "$pd/bash53-0$i" ] || curl -sSfL -o "$pd/bash53-0$i" "https://ftp.gnu.org/gnu/bash/bash-5.3-patches/bash53-0$i"
+    done
+    echo "67aa3c11559c91dde818a8466a6a0b312de5f42b0c3f6b90cdd61ec4b7c8fd4d  -" > "$pd/SHA256"
+    cat "$pd"/bash53-0* | sha256sum -c --quiet "$pd/SHA256"
+    rm -rf "$O/src/bash-5.3" && tar -xzf "$tb" -C "$O/src"
+    (cd "$O/src/bash-5.3" && for i in "$pd"/bash53-0*; do patch -s -p0 < "$i"; done \
+        && ./configure -q --prefix="$O/bash-5.3" > "$O/src/bash-5.3.log" 2>&1 \
+        && make -s -j"$(nproc)" >> "$O/src/bash-5.3.log" 2>&1 && make -s install >> "$O/src/bash-5.3.log" 2>&1) \
+        || { tail -20 "$O/src/bash-5.3.log"; exit 1; }
+}
+build_bash
+[ -d "$O/glob-node/node_modules/tinyglobby" ] || (mkdir -p "$O/glob-node" && cd "$O/glob-node" \
+    && echo '{"private":true}' > package.json && npm install -s --no-audit --no-fund picomatch@4.0.7 \
+    micromatch@4.0.8 minimatch@11.0.12 fast-glob@3.3.3 tinyglobby@0.2.17 glob@15.0.3)
+[ -d "$O/py-glob/wcmatch" ] || python3 -m pip install -q --target "$O/py-glob" wcmatch==13.0
+(cd "$here/glob/impls/go" && go build -o "$O/bin/go-glob-harness" .)
 cargo_bin ignorespec-bench "$here/bench"
 [ -f "$O/kernel/paths.txt" ] || "$here/bench/kernel.sh" "$O/kernel"
 
 echo "oracles in $O:"
 "$O/git-2.56.1/bin/git" --version
 "$O/git-2.43.0/bin/git" --version
+"$O/bash-5.3/bin/bash" -c 'echo bash $BASH_VERSION'
 ls "$O/bin"

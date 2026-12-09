@@ -346,6 +346,131 @@ impl Case {
     }
 }
 
+/// A glob conformance case (`spec/glob/*.txt`), filled by
+/// `research/ignorespec/glob/bashoracle.py`:
+///
+/// ```text
+/// ### id
+/// config dotglob               (optional; also nocaseglob, noglobstar)
+/// --- glob
+/// a/**/*.[ch]                  (one word of shell source)
+/// --- tree
+/// a/b/x.c                      (files; a trailing / is an empty directory)
+/// e/
+/// --- expect
+/// a/b/x.c                      (the words bash printed, in order;
+/// ```                           `⟨⟩` is an empty word)
+#[derive(Clone, Debug, Default)]
+pub struct GlobCase {
+    pub id: String,
+    pub opts: crate::glob::Options,
+    pub word: Vec<u8>,
+    pub tree: Vec<Vec<u8>>,
+    pub expect: Option<Vec<Vec<u8>>>,
+}
+
+impl GlobCase {
+    /// Parse a file of `### id` glob cases (`#` lines before the first case
+    /// are comments).
+    pub fn parse_many(text: &str) -> Result<Vec<GlobCase>, String> {
+        let mut out: Vec<GlobCase> = Vec::new();
+        let mut section = String::new();
+        for line in text.split('\n') {
+            if let Some(id) = line.strip_prefix("### ") {
+                out.push(GlobCase {
+                    id: id.trim_end().into(),
+                    ..GlobCase::default()
+                });
+                section.clear();
+                continue;
+            }
+            let Some(c) = out.last_mut() else { continue };
+            if let Some(name) = line.strip_prefix("--- ") {
+                section = name.trim_end().into();
+                match section.as_str() {
+                    "expect" => c.expect = Some(Vec::new()),
+                    "glob" | "tree" => {}
+                    n => return Err(format!("{}: unknown section {n:?}", c.id)),
+                }
+            } else if section.is_empty() {
+                match line.trim_end() {
+                    "" => {}
+                    "config dotglob" => c.opts.dotglob = true,
+                    "config nocaseglob" => c.opts.nocaseglob = true,
+                    "config noglobstar" => c.opts.globstar = false,
+                    l => return Err(format!("{}: unknown line {l:?}", c.id)),
+                }
+            } else if !line.is_empty() {
+                // `⟨⟩` is the empty word
+                let b = if line == "\u{27E8}\u{27E9}" {
+                    Vec::new()
+                } else {
+                    unescape(line)?
+                };
+                match section.as_str() {
+                    "glob" => c.word = b,
+                    "tree" => c.tree.push(b),
+                    _ => c.expect.get_or_insert_with(Vec::new).push(b),
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Every path of the tree, files and directories, as (path, is_dir).
+    pub fn universe(&self) -> Vec<(Vec<u8>, bool)> {
+        let mut all: Vec<(Vec<u8>, bool)> = Vec::new();
+        for f in &self.tree {
+            let (f, dir) = match f.strip_suffix(b"/") {
+                Some(d) => (d, true),
+                None => (&f[..], false),
+            };
+            for (i, &c) in f.iter().enumerate() {
+                if c == b'/' {
+                    all.push((f[..i].to_vec(), true));
+                }
+            }
+            all.push((f.to_vec(), dir));
+        }
+        all.sort();
+        all.dedup();
+        all
+    }
+
+    /// The tree as a [`MemTree`](crate::glob::MemTree).
+    pub fn mem_tree(&self) -> crate::glob::MemTree {
+        let u = self.universe();
+        crate::glob::MemTree::new(u.iter().map(|(p, d)| (&p[..], *d)))
+    }
+
+    /// What [`expand`](crate::glob::expand) gives for this case.
+    pub fn run(&self) -> Vec<Vec<u8>> {
+        crate::glob::expand(&self.word, self.opts, &self.mem_tree())
+    }
+
+    /// One message if the result differs from the expect section.
+    pub fn check(&self) -> Option<String> {
+        let want = self.expect.as_ref()?;
+        let got = self.run();
+        if &got == want {
+            return None;
+        }
+        let show = |v: &[Vec<u8>]| v.iter().map(|w| escape(w)).collect::<Vec<_>>().join(" ");
+        Some(format!(
+            "{}: {}{}: bash says [{}], ignorespec says [{}]",
+            self.id,
+            escape(&self.word),
+            if self.opts == crate::glob::Options::default() {
+                String::new()
+            } else {
+                format!(" {:?}", self.opts)
+            },
+            show(want),
+            show(&got)
+        ))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

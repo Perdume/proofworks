@@ -1,0 +1,23 @@
+// hex line in -> hex of norm.NFC.String out
+package main
+
+import (
+	"bufio"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"strings"
+
+	"golang.org/x/text/unicode/norm"
+)
+
+func main() {
+	in := bufio.NewScanner(os.Stdin)
+	in.Buffer(make([]byte, 1<<20), 1<<26)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for in.Scan() {
+		b, _ := hex.DecodeString(strings.TrimSpace(in.Text()))
+		fmt.Fprintln(w, hex.EncodeToString([]byte(norm.NFC.String(string(b)))))
+	}
+}

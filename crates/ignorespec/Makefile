@@ -10,7 +10,10 @@
 #             plain scan), the 32 SPEC.md examples, spec/cases (2,929 cases
 #             with git's recorded answers: flat, hierarchies, ignoreCase, odd
 #             bytes, 2.52 prefix rule, git 2.43 legacy, FINDINGS reproducers),
-#             and 550 working trees on disk through `ignorespec check`
+#             550 working trees on disk through `ignorespec check`, spec/glob
+#             (bash 5.3's recorded expansions; the per-path matcher checked
+#             against the expansion) and 946 of them on disk through
+#             `ignorespec glob`
 #
 # verify-full (needs a C toolchain, python3 + pip, node + npm, go, cargo, and
 # the network on the first oracle build; about 3 min after `oracles`):
@@ -28,6 +31,16 @@
 #             each of the 14 other implementations its recorded answer
 #   bench     Linux 6.19: 398 .gitignore files x 100,000 paths; ignorespec at
 #             least as fast as the `ignore` crate, same answers as git
+# and for the glob layer (GLOB.md), with bash 5.3 + patches built from source:
+#   glob-recheck   bash 5.3 still gives every recorded answer in spec/glob
+#   glob-fresh     GLOB_FRESH_N random words (full profile) + half as many
+#                  portable ones from a fresh seed, answered by bash: 0 mismatches
+#   glob-cli       GLOB_CLI_N fresh trees on disk: `ignorespec glob -z` against
+#                  bash itself in the same directory, identical words
+#   glob-findings  every glob reproducer of FINDINGS.md: bash gives the recorded
+#                  answer and each library its recorded answer
+# glob-diff (not part of verify-full) reprints the table of FINDINGS.md: 17
+# library configurations against bash on spec/glob/portable.txt.
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -43,8 +56,14 @@ FRESH_SEED ?= 20261209
 FRESH_N ?= 4000
 CLI_N ?= 200
 JOBS ?= $(shell nproc)
+BASH53 := $(ORACLES)/bash-5.3/bin/bash
+G := $(R)/glob
+GLOB_FRESH := /tmp/ignorespec-fresh-glob
+GLOB_FRESH_N ?= 4000
+GLOB_CLI_N ?= 1000
 
-.PHONY: verify verify-full hygiene wasm test oracles recheck spec fresh cli findings bench bin
+.PHONY: verify verify-full hygiene wasm test oracles recheck spec fresh cli findings bench bin \
+	glob-recheck glob-fresh glob-cli glob-findings glob-diff
 
 verify: hygiene wasm test
 
@@ -64,7 +83,7 @@ test:
 	$(CARGO) test -q --release -p ignorespec -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(conformance|cli): .*' $(LOG)
 
-verify-full: verify oracles bin recheck spec fresh cli findings bench
+verify-full: verify oracles bin recheck spec fresh cli findings bench glob-recheck glob-fresh glob-cli glob-findings
 
 oracles:
 	$(R)/build-oracles.sh
@@ -101,3 +120,24 @@ bench:
 	  HOME=/nonexistent XDG_CONFIG_HOME=/nonexistent GIT_CONFIG_NOSYSTEM=1 \
 	  $(GIT) check-ignore --stdin < ../paths.txt > ../git-ignored.txt || [ $$? = 1 ]
 	$(ORACLES)/bin/ignorespec-bench $(KERNEL)/tree $(KERNEL)/paths.txt 5 $(KERNEL)/git-ignored.txt
+
+glob-recheck:
+	$(PY) -I $(G)/bashoracle.py recheck --bash $(BASH53) spec/glob/*.txt $(G)/findings/repros.txt
+
+glob-fresh: bin
+	@rm -rf $(GLOB_FRESH) && mkdir -p $(GLOB_FRESH)
+	@$(PY) -I $(G)/bashoracle.py gen --seed $(FRESH_SEED) --n $(GLOB_FRESH_N) --jobs $(JOBS) \
+	  --bash $(BASH53) --out $(GLOB_FRESH)/full.txt 2> /dev/null
+	@$(PY) -I $(G)/bashoracle.py gen --profile portable --seed $(FRESH_SEED) --n $$(( $(GLOB_FRESH_N) / 2 )) \
+	  --jobs $(JOBS) --bash $(BASH53) --out $(GLOB_FRESH)/portable.txt 2> /dev/null
+	@out=$$($(BIN) conform-glob $(GLOB_FRESH)/*.txt); echo "glob fresh (bash 5.3, seed $(FRESH_SEED)): $$out"; \
+	  [[ "$$out" == *"mismatching cases 0" ]]
+
+glob-cli: bin
+	$(PY) -I $(G)/bashoracle.py cli --bin $(BIN) --bash $(BASH53) --seed $(FRESH_SEED) --n $(GLOB_CLI_N) --jobs $(JOBS)
+
+glob-findings:
+	set -o pipefail; $(PY) -I $(G)/findings/check.py | tail -1
+
+glob-diff:
+	$(PY) -I $(G)/diff.py spec/glob/portable.txt

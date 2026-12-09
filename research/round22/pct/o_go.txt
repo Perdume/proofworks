@@ -1,0 +1,15 @@
+GO	"a%20b"	Query="a b"	Path="a b"
+GO	"a+b"	Query="a b"	Path="a+b"
+GO	"%2"	Query=ERR	Path=ERR
+GO	"%"	Query=ERR	Path=ERR
+GO	"%gg"	Query=ERR	Path=ERR
+GO	"%2G"	Query=ERR	Path=ERR
+GO	"%E2%82%AC"	Query="€"	Path="€"
+GO	"%ff"	Query="\xff"	Path="\xff"
+GO	"%C0%80"	Query="\xc0\x80"	Path="\xc0\x80"
+GO	"100%"	Query=ERR	Path=ERR
+GO	"%%20"	Query=ERR	Path=ERR
+GO	"a%2fb"	Query="a/b"	Path="a/b"
+GO	"%2e%2e%2f"	Query="../"	Path="../"
+GO	"abc"	Query="abc"	Path="abc"
+GO	"%41"	Query="A"	Path="A"

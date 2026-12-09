@@ -7,6 +7,7 @@
 #![allow(dead_code)]
 
 pub mod inc;
+pub mod url;
 
 use gitconfig::Dialect;
 use gitconfig::edit::{self, EditError, ValuePattern};
@@ -78,6 +79,13 @@ pub enum Op {
     Rename { old: Vec<u8>, new: Vec<u8> },
     /// `git config -f F --remove-section NAME`
     Remove { name: Vec<u8> },
+    /// `git config -f F [--type T] [-z] --get-urlmatch NAME URL`
+    UrlMatch {
+        name: Vec<u8>,
+        url: Vec<u8>,
+        ty: Option<&'static str>,
+        nul: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,6 +161,18 @@ impl Case {
                 a.push(b"--".to_vec());
                 a.push(name.clone());
             }
+            Op::UrlMatch { name, url, ty, nul } => {
+                if let Some(t) = ty {
+                    a.push(format!("--type={t}").into_bytes());
+                }
+                if *nul {
+                    a.push(b"-z".to_vec());
+                }
+                a.push(b"--get-urlmatch".to_vec());
+                a.push(b"--".to_vec());
+                a.push(name.clone());
+                a.push(url.clone());
+            }
         }
         a
     }
@@ -167,6 +187,8 @@ pub struct Outcome {
     pub file: Option<Vec<u8>>,
     /// N from `bad config line N`, if git said that.
     pub bad_line: Option<usize>,
+    /// The URL error git died with (`--get-urlmatch` only).
+    pub url_err: Option<String>,
 }
 
 impl Outcome {
@@ -187,6 +209,12 @@ impl Outcome {
             h,
             &(self.bad_line.map_or(0, |l| l as u64 + 1)).to_le_bytes(),
         );
+        // Only digested when present, so the older families' digests
+        // stay as they were.
+        if let Some(e) = &self.url_err {
+            fnv(h, &[0xfc]);
+            fnv(h, e.as_bytes());
+        }
     }
 }
 
@@ -202,6 +230,7 @@ pub fn predict(case: &Case) -> Outcome {
                     stdout: Vec::new(),
                     file: None,
                     bad_line: None,
+                    url_err: None,
                 };
             };
             let (stdout, res) = gitconfig::list(input, DIALECT, true);
@@ -211,12 +240,14 @@ pub fn predict(case: &Case) -> Outcome {
                     stdout,
                     file: unchanged,
                     bad_line: None,
+                    url_err: None,
                 },
                 Err(e) => Outcome {
                     status: 128,
                     stdout,
                     file: unchanged,
                     bad_line: Some(e.line()),
+                    url_err: None,
                 },
             }
         }
@@ -226,6 +257,7 @@ pub fn predict(case: &Case) -> Outcome {
                 stdout: Vec::new(),
                 file: unchanged.clone(),
                 bad_line,
+                url_err: None,
             };
             if gitconfig::Key::parse(key).is_err() {
                 return fail(1, None);
@@ -268,6 +300,7 @@ pub fn predict(case: &Case) -> Outcome {
                 stdout,
                 file: unchanged,
                 bad_line: None,
+                url_err: None,
             }
         }
         Op::Set {
@@ -290,12 +323,16 @@ pub fn predict(case: &Case) -> Outcome {
                     stdout: Vec::new(),
                     file: unchanged,
                     bad_line: None,
+                    url_err: None,
                 };
             }
             edit_outcome(r, unchanged)
         }
         Op::Rename { old, new } => section_outcome(edit::rename_section(doc, old, new), doc),
         Op::Remove { name } => section_outcome(edit::remove_section(doc, name), doc),
+        Op::UrlMatch { name, url, ty, nul } => {
+            url::predict_urlmatch(doc, name, url, *ty, *nul, unchanged)
+        }
     }
 }
 
@@ -318,6 +355,7 @@ fn edit_outcome(r: Result<Vec<u8>, EditError>, unchanged: Option<Vec<u8>>) -> Ou
             stdout: Vec::new(),
             file: Some(out),
             bad_line: None,
+            url_err: None,
         },
         Err(e) => {
             let bad_line = match &e {
@@ -329,6 +367,7 @@ fn edit_outcome(r: Result<Vec<u8>, EditError>, unchanged: Option<Vec<u8>>) -> Ou
                 stdout: Vec::new(),
                 file: unchanged,
                 bad_line,
+                url_err: None,
             }
         }
     }
@@ -999,6 +1038,24 @@ pub fn families() -> Vec<Family> {
             name: "edit",
             len: 20_000,
             make: |i, s| edit_case(&mut Rng::new(s ^ 4, i as u64)),
+        },
+        Family {
+            name: "urlq<=4",
+            len: exhaustive(url::URL_ALPHABET, 4).len(),
+            make: |i, _| url::query_case(&exhaustive_nth(url::URL_ALPHABET, 4, i)),
+        },
+        Family {
+            name: "urlp<=3",
+            len: exhaustive(url::URL_ALPHABET, 3).len() * url::PATTERN_QUERIES.len(),
+            make: |i, _| {
+                let q = url::PATTERN_QUERIES.len();
+                url::pattern_case(&exhaustive_nth(url::URL_ALPHABET, 3, i / q), i % q)
+            },
+        },
+        Family {
+            name: "urlmatch",
+            len: 12_000,
+            make: |i, s| url::random_case(&mut Rng::new(s ^ 6, i as u64)),
         },
     ]
 }

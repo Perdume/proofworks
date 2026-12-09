@@ -1,0 +1,24 @@
+git version 2.43.0
+
+## http://<N spaces>@h/.. : ".." above the root must be rejected
+N=0 exit=128 fatal: invalid '..' path segment
+N=1 exit=128 fatal: invalid '..' path segment
+N=2 exit=128 fatal: invalid '..' path segment
+N=3 exit=128 fatal: invalid '..' path segment
+N=4 exit=0 slash
+N=5 exit=128 fatal: invalid '..' path segment
+N=6 exit=128 fatal: invalid '..' path segment
+N=7 exit=128 fatal: invalid '..' path segment
+N=8 exit=128 fatal: invalid '..' path segment
+N=12 exit=128 fatal: invalid '..' path segment
+N=20 exit=128 fatal: invalid '..' path segment
+
+## the same URL with the spaces already escaped (no buffer growth)
+exit=128 fatal: invalid '..' path segment
+
+## transfer.credentialsInUrl=die only sees URLs that git can normalize
+## (127.0.0.1:1 refuses connections: "unable to access" means git went ahead)
+http://u:pass@127.0.0.1:1/x.git -> fatal: URL 'http://u:<redacted>@127.0.0.1:1/x.git' uses plaintext credentials
+http://u:pa%ss@127.0.0.1:1/x.git -> fatal: unable to access 'http://127.0.0.1:1/x.git/': Failed to connect to 127.0.0.1 port 1 after 0 ms: Couldn't connect to server
+http://u:pass@127.0.0.1:1/../x.git -> fatal: unable to access 'http://127.0.0.1:1/../x.git/': Failed to connect to 127.0.0.1 port 1 after 0 ms: Couldn't connect to server
+http://u:pass@127.0.0.1:1/x.git#% -> fatal: unable to access 'http://127.0.0.1:1/x.git#%/': Failed to connect to 127.0.0.1 port 1 after 0 ms: Couldn't connect to server

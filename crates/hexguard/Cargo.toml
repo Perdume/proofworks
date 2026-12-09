@@ -1,0 +1,23 @@
+[package]
+name = "hexguard"
+version = "0.1.0"
+description = "Zero-dependency strict hex decoder with a detector for input Go/Python/Node decode differently (whitespace, odd length, truncation)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["hex", "decode", "validation", "security", "no_std"]
+categories = ["encoding", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the `hexguard` CLI. The decoder and the divergence detector are
+# no_std + alloc and build for wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "hexguard"
+required-features = ["std"]

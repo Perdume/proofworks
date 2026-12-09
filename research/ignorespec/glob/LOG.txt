@@ -1,0 +1,97 @@
+# Glob layer gate run, 2026-12-09 (4 vCPU), branch claude/ignorespec-glob
+
+$ make -C crates/ignorespec verify   (test output)
+cli: 550 working trees on disk, check -v -n -z --stdin agrees with recorded git answers
+cli: 946 glob cases on disk, ignorespec glob -z gives bash's words
+conformance: SPEC.md 32 examples, 0 mismatches
+conformance: spec/cases 2929 cases, 53715 paths (9765 matched by a pattern), 0 mismatches
+conformance: spec/glob 9007 cases, 15494 words, 0 mismatches; Glob::matches agrees on 12075 patterns
+
+$ make -C crates/ignorespec glob-recheck glob-fresh glob-cli glob-findings
+python3 -I ../../research/ignorespec/glob/bashoracle.py recheck --bash /tmp/ignorespec-oracles/bash-5.3/bin/bash spec/glob/*.txt ../../research/ignorespec/glob/findings/repros.txt
+spec/glob/basics.txt: 146 cases, 0 differences
+spec/glob/portable.txt: 3996 cases, 0 differences
+spec/glob/random.txt: 4865 cases, 0 differences
+../../research/ignorespec/glob/findings/repros.txt: 15 cases, 0 differences
+cargo build -q --release -p ignorespec
+glob fresh (bash 5.3, seed 20261209): glob cases 5888, mismatching cases 0
+python3 -I ../../research/ignorespec/glob/bashoracle.py cli --bin ../../target/release/ignorespec --bash /tmp/ignorespec-oracles/bash-5.3/bin/bash --seed 20261209 --n 1000 --jobs 4
+cli: 970 random cases on disk (bash 5.3.20(1)-release), 0 differences
+set -o pipefail; python3 -I ../../research/ignorespec/glob/findings/check.py | tail -1
+glob findings: 36 recorded library answers, 0 changed
+real	1m16.401s
+user	0m59.503s
+sys	0m28.293s
+
+$ make -C crates/ignorespec glob-diff
+python3 -I ../../research/ignorespec/glob/diff.py spec/glob/portable.txt
+# 3996 cases, default options (globstar on, no dotglob), bash 5.3 recorded answers
+implementation                  differs  categories (cases)
+doublestar                1034 (25.9%)  dotfiles 572, ** 390, [:class:] 311, plain 214, rejects the pattern 198, {} 162
+doublestar WithNoHidden    563 (14.1%)  [:class:] 311, rejects the pattern 198, {} 140, ** 122, [! 109, dotfiles 101
+fast-glob                  374 ( 9.4%)  dotfiles 130, ** 94, plain 82, {} 80, [:class:] 76, trailing / 76
+glob                         8 ( 0.2%)  ** 5, {} 3, [=equiv=] [.sym.] 3, ] first in bracket 2, ** inside a segment 2, [^ 1
+globset                    930 (23.3%)  dotfiles 559, ** 444, rejects the pattern 223, plain 215, {} 158, [:class:] 156
+go filepath.Glob          1655 (41.4%)  ** 581, dotfiles 346, rejects the pattern 340, [:class:] 323, {} 320, trailing / 281
+micromatch                 370 ( 9.3%)  [! 224, dotfiles 113, ** 107, {} 87, [:class:] 82, [^ 55
+micromatch {posix:true}    197 ( 4.9%)  dotfiles 124, ** 77, [:class:] 57, {} 56, [! 51, [^ 43
+minimatch                  105 ( 2.6%)  ** 101, {} 19, [:class:] 17, [! 13, dotfiles 8, [^ 6
+node:fs.globSync            80 ( 2.0%)  rejects the pattern 55, [:class:] 47, {} 45, ** 31, trailing / 14, ** inside a segment 14
+picomatch                  367 ( 9.2%)  [! 224, dotfiles 115, ** 107, {} 87, [:class:] 79, [^ 55
+picomatch {posix:true}     190 ( 4.8%)  dotfiles 127, ** 76, {} 57, [:class:] 51, [! 47, [^ 43
+python glob.glob           603 (15.1%)  {} 257, [:class:] 256, [^ 176, ** 115, dotfiles 87, [! 87
+python pathlib.glob       1076 (26.9%)  dotfiles 560, ** 374, {} 258, [:class:] 256, plain 180, [^ 177
+rust glob                 1360 (34.0%)  ** 706, rejects the pattern 480, {} 410, [:class:] 357, ** inside a segment 317, [^ 216
+tinyglobby                 460 (11.5%)  trailing / 276, dotfiles 170, ** 149, {} 84, [:class:] 79, [^ 67
+wcmatch.glob                 3 ( 0.1%)  [=equiv=] [.sym.] 3, ** 2, ** inside a segment 2, trailing / 1
+doublestar               '*': bash ['%', '-'], doublestar ['%', '-', '.h']
+doublestar               '*': bash ['%', 'a.'], doublestar ['%', '.b', 'a.']
+doublestar               '*': bash ['=a'], doublestar ['..a', '.A', '=a']
+doublestar WithNoHidden  '_/': bash [], doublestar WithNoHidden ['_']
+doublestar WithNoHidden  '0/': bash [], doublestar WithNoHidden ['0']
+doublestar WithNoHidden  'Ab/': bash [], doublestar WithNoHidden ['Ab']
+fast-glob                '_/': bash [], fast-glob ['_']
+fast-glob                '0/': bash [], fast-glob ['0']
+fast-glob                '?/': bash [], fast-glob ENOTDIR: not a directory, scandir '/tmp/globdiffu3tl8x5r/c970/?'
+glob                     '**[[.a.]]': bash [], glob ['[a]']
+glob                     '{a/b,c}/**': bash [], glob ['c']
+glob                     '.a/**': bash [], glob ['.a']
+globset                  '*': bash ['%', '-'], globset ['%', '-', '.h']
+globset                  '*': bash ['%', 'a.'], globset ['%', '.b', 'a.']
+globset                  '*': bash ['=a'], globset ['..a', '.A', '=a']
+go filepath.Glob         '*': bash ['%', '-'], go filepath.Glob ['%', '-', '.h']
+go filepath.Glob         '*': bash ['%', 'a.'], go filepath.Glob ['%', '.b', 'a.']
+go filepath.Glob         '*': bash ['=a'], go filepath.Glob ['..a', '.A', '=a']
+micromatch               '[!.]': bash [']', 'c'], micromatch []
+micromatch               '*/**': bash ['0', '0/cc', '0/cc/c', 'aB', 'aB/]', 'cc', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a'], micromatch ['0/cc', '0/cc/c', 'aB/]', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a']
+micromatch               '*/**': bash ['c', 'c/ab', '{a,b}', '{a,b}/a.'], micromatch ['c/ab', '{a,b}/a.']
+micromatch {posix:true}  '*/**': bash ['0', '0/cc', '0/cc/c', 'aB', 'aB/]', 'cc', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a'], micromatch {posix:true} ['0/cc', '0/cc/c', 'aB/]', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a']
+micromatch {posix:true}  '*/**': bash ['c', 'c/ab', '{a,b}', '{a,b}/a.'], micromatch {posix:true} ['c/ab', '{a,b}/a.']
+micromatch {posix:true}  '?*/**': bash ['a', 'a/%', 'ba', 'ba/a]'], micromatch {posix:true} ['a/%', 'ba/a]']
+minimatch                '?/**': bash ['0', '0/:', '0/:/B', 'b', 'b/-', 'b/-/:'], minimatch ['0/:', '0/:/B', 'b/-', 'b/-/:']
+minimatch                '*/**': bash ['0', '0/cc', '0/cc/c', 'aB', 'aB/]', 'cc', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a'], minimatch ['0/cc', '0/cc/c', 'aB/]', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a']
+minimatch                '*/**': bash ['c', 'c/ab', '{a,b}', '{a,b}/a.'], minimatch ['c/ab', '{a,b}/a.']
+node:fs.globSync         '**/.?': bash ['.a', '.h'], node:fs.globSync ['.a', '.h', '.h/.A']
+node:fs.globSync         '**[[.a.]]': bash [], node:fs.globSync ['[a]']
+node:fs.globSync         '{1..2..0}/1a': bash [], node:fs.globSync Invalid array length
+picomatch                '[!.]': bash [']', 'c'], picomatch []
+picomatch                '*/**': bash ['0', '0/cc', '0/cc/c', 'aB', 'aB/]', 'cc', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a'], picomatch ['0/cc', '0/cc/c', 'aB/]', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a']
+picomatch                '*/**': bash ['c', 'c/ab', '{a,b}', '{a,b}/a.'], picomatch ['c/ab', '{a,b}/a.']
+picomatch {posix:true}   '*/**': bash ['0', '0/cc', '0/cc/c', 'aB', 'aB/]', 'cc', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a'], picomatch {posix:true} ['0/cc', '0/cc/c', 'aB/]', 'cc/X.C', 'cc/X.C/a.c', 'cc/X.C/a.c/cc', 'cc/ab', 'cc/ab/a.b.c', 'cc/ab/a.b.c/=a']
+picomatch {posix:true}   '*/**': bash ['c', 'c/ab', '{a,b}', '{a,b}/a.'], picomatch {posix:true} ['c/ab', '{a,b}/a.']
+picomatch {posix:true}   '?*/**': bash ['a', 'a/%', 'ba', 'ba/a]'], picomatch {posix:true} ['a/%', 'ba/a]']
+python glob.glob         '[^a]': bash ['0', ']'], python glob.glob []
+python glob.glob         '[^b]': bash ['@', 'a', 'c'], python glob.glob []
+python glob.glob         '{_,x}': bash ['_'], python glob.glob []
+python pathlib.glob      '*': bash ['%', '-'], python pathlib.glob ['%', '-', '.h']
+python pathlib.glob      '*': bash ['%', 'a.'], python pathlib.glob ['%', '.b', 'a.']
+python pathlib.glob      '*': bash ['=a'], python pathlib.glob ['..a', '.A', '=a']
+rust glob                '**': bash ['!a', '!a/ba', '%', '%/a*', '%/a*/=a', '-', '-/ba'], rust glob ['!a', '%', '%/a*', '-']
+rust glob                '**': bash ['!a', '0'], rust glob []
+rust glob                '**': bash ['%', '%/X.C', '^b', '^b/_', '^b/_/!a', 'ab'], rust glob ['%', '^b', '^b/_', 'ab']
+tinyglobby               '*/': bash [], tinyglobby ['^b', 'x.c']
+tinyglobby               '*/': bash [], tinyglobby ['a b']
+tinyglobby               '*/': bash ['@'], tinyglobby ['@', ']', 'x']
+wcmatch.glob             '**[[.a.]]': bash [], wcmatch.glob ['[a]']
+wcmatch.glob             '[[=a=]]**/': bash ['a'], wcmatch.glob []
+wcmatch.glob             '[[=a=]]/*': bash ['a/?'], wcmatch.glob []

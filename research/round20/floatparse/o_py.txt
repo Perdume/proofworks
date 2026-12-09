@@ -1,0 +1,22 @@
+PY	'1.5'	1.5
+PY	'1e5'	100000.0
+PY	' 1.5 '	1.5
+PY	'1.'	1.0
+PY	'.5'	0.5
+PY	'1_000.5'	1000.5
+PY	'0x1p4'	ERR
+PY	'inf'	inf
+PY	'Inf'	inf
+PY	'Infinity'	inf
+PY	'nan'	nan
+PY	'NaN'	nan
+PY	'1e999'	inf
+PY	'-0.0'	-0.0
+PY	'0.1'	0.1
+PY	'1,5'	ERR
+PY	''	ERR
+PY	'abc'	ERR
+PY	'1.5abc'	ERR
+PY	'0b101'	ERR
+PY	'1.5e'	ERR
+PY	'00.5'	0.5
