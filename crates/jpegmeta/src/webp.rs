@@ -1,6 +1,6 @@
 //! WebP: RIFF chunk walk, metadata classification and removal (VP8X flags and RIFF size rewritten).
 use crate::tiff;
-use crate::{Error, ExifMode, Format, GpsPos, Id, Info, Kind, StripOptions, Stripped, Warning, push, xmp_has_gps};
+use crate::{Error, ExifMode, Format, Id, Info, Kind, StripOptions, Stripped, Warning, push, xmp_has_gps};
 use alloc::vec::Vec;
 
 const FLAG_ICC: u8 = 0x20;
@@ -33,7 +33,7 @@ fn exif_tiff(data: &[u8]) -> &[u8] {
     data.strip_prefix(b"Exif\0\0").unwrap_or(data)
 }
 
-pub(crate) fn inspect(d: &[u8]) -> Result<Info, Error> {
+pub(crate) fn inspect(d: &[u8], prefix: bool) -> Result<Info, Error> {
     let n = d.len();
     if n < 12 || &d[0..4] != b"RIFF" || &d[8..12] != b"WEBP" {
         return Err(Error::UnknownFormat);
@@ -41,6 +41,9 @@ pub(crate) fn inspect(d: &[u8]) -> Result<Info, Error> {
     let mut info = crate::basic(d, Format::WebP);
     push(&mut info.segments, Kind::Header, Id::Chunk(*b"RIFF"), 0, 12)?;
     let riff_end = 8usize.saturating_add(le32(d, 4) as usize);
+    if riff_end < 12 {
+        return Err(Error::Corrupt("RIFF size smaller than the WEBP header"));
+    }
     let end = if riff_end > n {
         info.warnings.push(Warning::Truncated);
         n
@@ -53,12 +56,27 @@ pub(crate) fn inspect(d: &[u8]) -> Result<Info, Error> {
     let mut exif_read = false;
     while p < end {
         if p + 8 > end {
+            if prefix {
+                let ty = d.get(p..p + 4).map_or([0; 4], |t| [t[0], t[1], t[2], t[3]]);
+                push(&mut info.segments, classify(&ty), Id::Chunk(ty), p, end - p)?;
+                if !info.warnings.contains(&Warning::Truncated) {
+                    info.warnings.push(Warning::Truncated);
+                }
+                break;
+            }
             return Err(Error::Truncated("WebP chunk header"));
         }
         let ty = [d[p], d[p + 1], d[p + 2], d[p + 3]];
         let size = le32(d, p + 4) as usize;
         let data_end = p.checked_add(8 + size).ok_or(Error::Corrupt("WebP chunk size"))?;
         if data_end > end {
+            if prefix {
+                push(&mut info.segments, classify(&ty), Id::Chunk(ty), p, end - p)?;
+                if !info.warnings.contains(&Warning::Truncated) {
+                    info.warnings.push(Warning::Truncated);
+                }
+                break;
+            }
             return Err(Error::Truncated("WebP chunk"));
         }
         let padded = (data_end + (size & 1)).min(end);
@@ -81,12 +99,7 @@ pub(crate) fn inspect(d: &[u8]) -> Result<Info, Error> {
             b"EXIF" => {
                 exif_read = true;
                 match tiff::facts(exif_tiff(data)) {
-                    Some(f) => {
-                        info.orientation = f.orientation;
-                        info.has_gps |= f.gps;
-                        info.gps = f.gps_pos.map(|(lat, lon)| GpsPos { lat, lon });
-                        info.has_thumbnail = f.thumbnail;
-                    }
+                    Some(f) => crate::apply_exif(&mut info, f),
                     None => info.warnings.push(Warning::BadExif { offset: p }),
                 }
             }
