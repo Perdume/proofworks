@@ -3,7 +3,9 @@
 #   o_go.txt    go run gp.go > o_go.txt            Go strconv.Atoi / ParseInt(s, 0, 64)
 #   o_py.txt    python3 -I py_probe.py             Python int(s) / int(s, 0)
 #   o_node.txt  node node_probe.js                 Node parseInt(s, 10) / parseInt(s) / Number(s)
-#   o_c.txt     gcc cp.c -o cp && ./cp > o_c.txt   C strtol(s, 0) / strtol(s, 10) (prefix value)
+#   o_c.txt     gcc -std=gnu17 cp.c -o cp && ./cp > o_c.txt
+#                                                  C17 strtol(s, 0) / strtol(s, 10) (prefix value;
+#                                                  C23 strtol(s, 0) also takes 0b, see ORACLE_CSTD)
 # A case is divergent when the nine results are not all equal. Rejection
 # (Go error, Python ValueError, Node NaN, strtol consuming nothing) is one
 # value; numbers compare with == (so -0 equals 0 and 1e+22 is not 10^22 - 1).

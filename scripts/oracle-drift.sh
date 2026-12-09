@@ -124,7 +124,7 @@ need_cc() {
   command -v gcc >/dev/null || unverified "gcc not found (the C library oracle is built with gcc)"
   local libc
   libc="$(getconf GNU_LIBC_VERSION 2>/dev/null || echo 'libc unknown')"
-  ORACLES+=("gcc $(gcc -dumpversion) / $libc")
+  ORACLES+=("gcc $(gcc -dumpversion) -std=$ORACLE_CSTD / $libc")
 }
 need_net() { # host...
   command -v curl >/dev/null || unverified "curl not found"
@@ -295,7 +295,7 @@ probes() { # research-dir crate [c]
   runsh "$dir" 'go run gp.go > o_go.txt'
   run "$dir" python3 -I py_probe.py
   run "$dir" node node_probe.js
-  if [ "$with_c" = c ]; then runsh "$dir" 'gcc -O0 -o cprobe cp.c && ./cprobe > o_c.txt'; fi
+  if [ "$with_c" = c ]; then runsh "$dir" "gcc -std=$ORACLE_CSTD -O0 -o cprobe cp.c && ./cprobe > o_c.txt"; fi
   run "$dir" python3 -I gen.py
 }
 

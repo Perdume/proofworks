@@ -40,6 +40,11 @@ official suites from the default branch instead of the pinned commit,
 - Interpreters: `scripts/oracle-pins.env` (CPython 3.13, Go 1.24, Node 22, as
   major.minor lines; imgref's module oracles need Go 1.25, so that probe runs
   on the exact go1.25.0 toolchain the go command downloads).
+- C library probes: compiled with `-std=gnu17` (`ORACLE_CSTD`). The first CI run
+  found why this matters: gcc 15 defaults to C23, and glibc >= 2.38 then maps
+  `strtol` to the C23 version, whose base-0 parse also accepts a `0b` prefix
+  (`"0b101"` -> 5 instead of 0). `"0b101"` is divergent under both, but the
+  recorded output is the C17 one.
 - npm packages: `package.json` + `package-lock.json` next to each probe, installed
   with `npm ci --ignore-scripts`.
 - Go modules: `go.mod` + `go.sum` next to each probe (`GOFLAGS=-mod=readonly`,
@@ -63,7 +68,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | checksum | Go `hash/*` + CPython `zlib` | `tests/corpus.rs` |
 | codeowners | Go hmarr/codeowners v1.2.1 + npm codeowners-utils 1.0.2 | `tests/corpus.rs` |
 | ecfg | PyPI editorconfig 0.17.1 + editorconfig-core-test@895b3a6 | `tests/corpus.rs` |
-| floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
+| floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C17 `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | fnv | Go `hash/fnv` | `tests/corpus.rs` |
 | hexguard | Go `encoding/hex`, Python `bytes.fromhex`, Node `Buffer` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | httpdate | Go `net/http` | `tests/corpus.rs` |
@@ -74,7 +79,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | jsonpatch | RFC 6902 suite, json-patch/json-patch-tests@2a928f9; npm json-merge-patch 1.0.2 | 2 suite files, `out.json`, `tests/corpus.rs`, `tests/merge_corpus.rs` |
 | maildate | CPython `email.utils`; Go `net/mail` cross-check | `tests/corpus.rs` |
 | mimeword | CPython `email.header` | `tests/corpus.rs` |
-| numguard | Go `Atoi`/`ParseInt`, Python `int`, Node `parseInt`/`Number`, C `strtol` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
+| numguard | Go `Atoi`/`ParseInt`, Python `int`, Node `parseInt`/`Number`, C17 `strtol` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | pctguard | Go `QueryUnescape`/`PathUnescape`, Python `unquote`, Node `decodeURIComponent` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | punycode | CPython `punycode` codec | `tests/corpus.rs` |
 | purl | Go packageurl-go v0.1.7 | `tests/corpus.rs` |

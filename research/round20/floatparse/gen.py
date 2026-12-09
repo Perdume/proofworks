@@ -3,7 +3,7 @@
 #   o_go.txt    go run gp.go > o_go.txt          Go strconv.ParseFloat
 #   o_py.txt    python3 -I py_probe.py           Python float()
 #   o_node.txt  node node_probe.js               Node Number() and parseFloat()
-#   o_c.txt     gcc cp.c -o cp && ./cp > o_c.txt C strtod() (prefix value)
+#   o_c.txt     gcc -std=gnu17 cp.c -o cp && ./cp > o_c.txt   C17 strtod() (prefix value)
 # A case is divergent when the five results are not all equal: rejection
 # (Go error, Python ValueError, Node NaN, strtod consuming nothing) is one
 # value, numbers compare with == (so -0 equals 0, NaN equals NaN).
