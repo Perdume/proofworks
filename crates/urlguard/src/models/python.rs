@@ -13,6 +13,12 @@ pub struct PyUrl {
     pub scheme: String,
     /// `.netloc`
     pub netloc: String,
+    /// `.path`
+    pub path: String,
+    /// `.query`
+    pub query: String,
+    /// `.fragment`
+    pub fragment: String,
 }
 
 /// Why `urlsplit` raises `ValueError`.
@@ -112,6 +118,7 @@ pub fn urlsplit(url: &str) -> Result<PyUrl, PyError> {
         let r = &rest[2..];
         let end = r.find(['/', '?', '#']).unwrap_or(r.len());
         netloc = String::from(&r[..end]);
+        rest = &r[end..];
         let (lb, rb) = (netloc.contains('['), netloc.contains(']'));
         if lb != rb {
             return Err(PyError::InvalidIpv6Url);
@@ -120,8 +127,10 @@ pub fn urlsplit(url: &str) -> Result<PyUrl, PyError> {
             check_bracketed_netloc(&netloc)?;
         }
     }
+    let (rest, _, fragment) = partition(rest, '#');
+    let (path, _, query) = partition(rest, '?');
     check_netloc(&netloc)?;
-    Ok(PyUrl { scheme, netloc })
+    Ok(PyUrl { scheme, netloc, path: path.into(), query: query.into(), fragment: fragment.into() })
 }
 
 fn check_netloc(netloc: &str) -> Result<(), PyError> {
@@ -331,6 +340,17 @@ impl PyUrl {
                 }
                 let n: u32 = if v.is_empty() { 0 } else { v.parse().map_err(|_| PyError::Port)? };
                 if n > 65535 { Err(PyError::Port) } else { Ok(Some(n as u16)) }
+            }
+        }
+    }
+
+    /// `(.username, .password)`.
+    pub fn userinfo(&self) -> (Option<&str>, Option<&str>) {
+        match self.netloc.rfind('@') {
+            None => (None, None),
+            Some(i) => {
+                let (u, p, w) = partition(&self.netloc[..i], ':');
+                (Some(u), if p { Some(w) } else { None })
             }
         }
     }

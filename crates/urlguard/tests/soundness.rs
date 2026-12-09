@@ -1,5 +1,6 @@
 //! Soundness of `check`: every URL it accepts is read identically (host
-//! and effective port) by WHATWG, Go net/url and Python urllib — checked
+//! and effective port) by WHATWG, Go net/url, Python urllib, urllib3 and
+//! the destination of Python requests — checked
 //! with the parser models (bit-exact against the real libraries, see
 //! tests/models.rs) on a bounded-exhaustive authority grammar and on random
 //! URLs, and against the *recorded real parsers* on the oracle record.
@@ -71,8 +72,8 @@ fn random_urls() {
     println!("soundness random: {n} URLs, {accepted} accepted, 0 disagreements");
 }
 
-/// Accepted inputs of the oracle record: the *real* node, go and python
-/// readings must agree with each other and with `check`.
+/// Accepted inputs of the oracle record: the *real* node, go, python,
+/// urllib3 and requests readings must agree with each other and with `check`.
 #[test]
 fn recorded_real_parsers_agree_on_accepted() {
     let mut accepted = 0;
@@ -86,11 +87,15 @@ fn recorded_real_parsers_agree_on_accepted() {
         assert_eq!(r[1], host, "node hostname on {input:?}");
         assert_eq!(r[4].to_ascii_lowercase(), bare, "go Hostname on {input:?}");
         assert_eq!(r[6], bare, "python hostname on {input:?}");
+        assert_eq!(r[8].trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase(), bare, "urllib3 host on {input:?}");
+        assert_eq!(r[10], bare, "requests destination on {input:?}");
         let def = if c.url.scheme() == "https" { 443 } else { 80 };
         let node_port: u16 = if r[2].is_empty() { def } else { r[2].parse().unwrap() };
         let go_port: u16 = if r[5].is_empty() { def } else { r[5].parse().unwrap() };
         let py_port: u16 = if r[7] == "\\N" { def } else { r[7].parse().unwrap() };
-        assert_eq!((node_port, go_port, py_port), (c.port, c.port, c.port), "ports on {input:?}");
+        let u3_port: u16 = if r[9] == "\\N" { def } else { r[9].parse().unwrap() };
+        let rq_port: u16 = r[11].parse().unwrap();
+        assert_eq!([node_port, go_port, py_port, u3_port, rq_port], [c.port; 5], "ports on {input:?}");
     }
-    println!("soundness vs recorded real parsers: {accepted} of {} recorded inputs accepted, all read identically by node, go, python", rows.len());
+    println!("soundness vs recorded real parsers: {accepted} of {} recorded inputs accepted, all read identically by node, go, python, urllib3 and requests", rows.len());
 }

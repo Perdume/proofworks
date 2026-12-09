@@ -1,9 +1,10 @@
-//! The Go and Python models against the recorded real parsers
+//! The backend models against the recorded real parsers
 //! (tests/data/oracle-record.tsv: go1.24.7 net/url, CPython 3.13.18
-//! urllib.parse, node 22 WHATWG URL), input by input.
+//! urllib.parse, urllib3 2.8.0, requests 2.34.2, node 22 WHATWG URL),
+//! input by input.
 mod common;
 use common::{esc_bytes, esc_rec, rows, unesc};
-use urlguard::models::{go, python};
+use urlguard::models::{go, python, requests, urllib3};
 use urlguard::Url;
 
 const E: &str = "\\E";
@@ -58,6 +59,103 @@ fn go_and_python_models_match_recorded_parsers() {
     println!("go model: {}/{} inputs identical to go1.24.7 net/url", rows.len() - gbad.len(), rows.len());
     println!("python model: {}/{} inputs identical to CPython 3.13.18 urllib", rows.len() - pbad.len(), rows.len());
     assert!(gbad.is_empty() && pbad.is_empty());
+}
+
+fn u3_reading(input: &str) -> (String, String) {
+    match urllib3::parse_url(input) {
+        Ok(u) => (
+            u.host.as_deref().map(esc_rec).unwrap_or_else(|| N.into()),
+            u.port.map(|p| p.to_string()).unwrap_or_else(|| N.into()),
+        ),
+        Err(_) => (E.into(), E.into()),
+    }
+}
+
+fn rq_reading(input: &str) -> (String, String) {
+    match requests::destination(input) {
+        Ok(d) => (esc_rec(&d.host), d.port.to_string()),
+        Err(_) => (E.into(), E.into()),
+    }
+}
+
+#[test]
+fn urllib3_and_requests_models_match_recorded_clients() {
+    let rows = rows("oracle-record.tsv");
+    let (mut ubad, mut rbad) = (Vec::new(), Vec::new());
+    let mut connects = 0;
+    for r in &rows {
+        let input = unesc(&r[0]).unwrap();
+        let u = u3_reading(&input);
+        if (u.0.as_str(), u.1.as_str()) != (r[8].as_str(), r[9].as_str()) {
+            ubad.push(format!("{}: model {:?}, urllib3 {:?}", r[0], u, (&r[8], &r[9])));
+        }
+        let q = rq_reading(&input);
+        if (q.0.as_str(), q.1.as_str()) != (r[10].as_str(), r[11].as_str()) {
+            rbad.push(format!("{}: model {:?}, requests {:?}", r[0], q, (&r[10], &r[11])));
+        }
+        connects += usize::from(r[10] != E);
+    }
+    for f in ubad.iter().take(15).chain(rbad.iter().take(15)) {
+        println!("  {f}");
+    }
+    println!("urllib3 model: {}/{} inputs identical to urllib3 2.8.0 parse_url", rows.len() - ubad.len(), rows.len());
+    println!(
+        "requests model: {}/{} inputs identical to requests 2.34.2 (getaddrinfo host and port; {connects} connect)",
+        rows.len() - rbad.len(),
+        rows.len()
+    );
+    assert!(ubad.is_empty() && rbad.is_empty());
+}
+
+#[test]
+fn urllib3_idna2008_model_matches_recorded_clients() {
+    let rows = rows("pyclients-idna-record.tsv");
+    let mut bad = Vec::new();
+    let (mut xn, mut err) = (0, 0);
+    for r in &rows {
+        let input = unesc(&r[0]).unwrap();
+        let (u, q) = (u3_reading(&input), rq_reading(&input));
+        if (u.0.as_str(), u.1.as_str(), q.0.as_str(), q.1.as_str()) != (r[1].as_str(), r[2].as_str(), r[3].as_str(), r[4].as_str()) {
+            bad.push(format!("{}: model {:?} {:?}, real {:?}", r[0], u, q, &r[1..5]));
+        }
+        xn += usize::from(r[1].contains("xn--"));
+        err += usize::from(r[1] == E);
+    }
+    for f in bad.iter().take(25) {
+        println!("  {f}");
+    }
+    println!(
+        "urllib3+idna model: {}/{} IDNA inputs identical to urllib3 2.8.0 + idna 3.20 and requests 2.34.2 ({xn} A-labels, {err} rejected)",
+        rows.len() - bad.len(),
+        rows.len()
+    );
+    assert!(bad.is_empty());
+}
+
+/// The numeric hosts requests connects to: `key_of_resolved` (glibc
+/// inet_aton / inet_pton rules) against the address the real
+/// `getaddrinfo(host, AI_NUMERICHOST)` returned (column rq.addr).
+#[test]
+fn resolver_numeric_hosts_match_getaddrinfo() {
+    let mut n = (0, 0);
+    for (file, host, addr) in [("oracle-record.tsv", 10, 12), ("pyclients-idna-record.tsv", 3, 5)] {
+        for r in rows(file) {
+            if r[host] == E {
+                continue;
+            }
+            let h = unesc(&r[host]).unwrap();
+            let got = urlguard::key_of_resolved(&h);
+            let numeric = matches!(got, urlguard::HostKey::Ipv4(_) | urlguard::HostKey::Ipv6(_));
+            if r[addr] == N {
+                assert!(!numeric || h.contains('%'), "{h:?}: model reads {got}, getaddrinfo says not numeric");
+            } else {
+                assert_eq!(got, urlguard::key_of_text(r[addr].as_bytes()), "{h:?} vs getaddrinfo {}", r[addr]);
+                n.1 += 1;
+            }
+            n.0 += 1;
+        }
+    }
+    println!("resolver model: {} requests destinations, {} numeric, all as glibc getaddrinfo reads them", n.0, n.1);
 }
 
 /// Node 22 implements an older URL Standard. Every difference must be one
