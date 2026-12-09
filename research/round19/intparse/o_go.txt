@@ -1,0 +1,22 @@
+GO	"10"	Atoi=10	ParseInt0=10
+GO	" 10"	Atoi=ERR	ParseInt0=ERR
+GO	"10 "	Atoi=ERR	ParseInt0=ERR
+GO	" 10 "	Atoi=ERR	ParseInt0=ERR
+GO	"+10"	Atoi=10	ParseInt0=10
+GO	"-10"	Atoi=-10	ParseInt0=-10
+GO	"010"	Atoi=10	ParseInt0=8
+GO	"0x10"	Atoi=ERR	ParseInt0=16
+GO	"0X1F"	Atoi=ERR	ParseInt0=31
+GO	"0o17"	Atoi=ERR	ParseInt0=15
+GO	"0b101"	Atoi=ERR	ParseInt0=5
+GO	"1_000"	Atoi=ERR	ParseInt0=1000
+GO	"10abc"	Atoi=ERR	ParseInt0=ERR
+GO	"0xg"	Atoi=ERR	ParseInt0=ERR
+GO	"abc"	Atoi=ERR	ParseInt0=ERR
+GO	""	Atoi=ERR	ParseInt0=ERR
+GO	"9999999999999999999999"	Atoi=ERR	ParseInt0=ERR
+GO	"-0"	Atoi=0	ParseInt0=0
+GO	"  -5  "	Atoi=ERR	ParseInt0=ERR
+GO	"１２３"	Atoi=ERR	ParseInt0=ERR
+GO	"١٢٣"	Atoi=ERR	ParseInt0=ERR
+GO	"0000"	Atoi=0	ParseInt0=0

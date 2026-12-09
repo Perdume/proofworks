@@ -1,0 +1,22 @@
+PY	'10'	int=10	int0=10
+PY	' 10'	int=10	int0=10
+PY	'10 '	int=10	int0=10
+PY	' 10 '	int=10	int0=10
+PY	'+10'	int=10	int0=10
+PY	'-10'	int=-10	int0=-10
+PY	'010'	int=10	int0=ERR
+PY	'0x10'	int=ERR	int0=16
+PY	'0X1F'	int=ERR	int0=31
+PY	'0o17'	int=ERR	int0=15
+PY	'0b101'	int=ERR	int0=5
+PY	'1_000'	int=1000	int0=1000
+PY	'10abc'	int=ERR	int0=ERR
+PY	'0xg'	int=ERR	int0=ERR
+PY	'abc'	int=ERR	int0=ERR
+PY	''	int=ERR	int0=ERR
+PY	'9999999999999999999999'	int=9999999999999999999999	int0=9999999999999999999999
+PY	'-0'	int=0	int0=0
+PY	'  -5  '	int=-5	int0=-5
+PY	'１２３'	int=123	int0=123
+PY	'١٢٣'	int=123	int0=123
+PY	'0000'	int=0	int0=0

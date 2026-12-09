@@ -1,0 +1,23 @@
+[package]
+name = "numguard"
+version = "0.1.0"
+description = "Zero-dependency strict integer-string parser with a detector for values Go/Python/Node/C parse differently (numeric input-validation bypass)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["integer", "parse", "validation", "security", "no_std"]
+categories = ["parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+# std adds the `numguard` CLI. The strict parser and the divergence detector are
+# no_std + alloc and build for wasm32-unknown-unknown.
+std = []
+
+[[bin]]
+name = "numguard"
+required-features = ["std"]
