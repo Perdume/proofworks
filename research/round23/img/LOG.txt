@@ -1,0 +1,43 @@
+=== Round 23: container image reference parsing — 3-way differential ===
+Date: 2026-12-09
+Oracles (real reference implementations, fetched via go get through proxy):
+  - github.com/distribution/reference v0.6.0   (OCI de-facto standard; docker CLI, registry)
+  - github.com/containerd/containerd/reference/docker v1.7.36  (containerd/k8s CRI)
+  - github.com/google/go-containerregistry/pkg/name v0.22.1    (crane, ko, kaniko, buildpacks)
+52 inputs. Canonical oracle chosen = distribution (ParseNormalizedNamed + TagNameOnly).
+SURVIVOR: imgref. golden.tsv columns: input, distribution, containerd, go-containerregistry.
+
+=== DIVERGENCE CLASSES ===
+1. DockerHubRegistry (docker.io vs index.docker.io):
+   EVERY Docker Hub ref -> distribution/containerd emit "docker.io", go-containerregistry emits "index.docker.io".
+   e.g. "nginx" -> docker.io/library/nginx:latest  vs  index.docker.io/library/nginx:latest
+   Impact: auth-config lookup, registry-mirror matching, image dedup keyed on the domain STRING mismatch.
+
+2. TagAndDigest (tag dropped when digest present):
+   "nginx:1.25@sha256:<64>" -> distribution KEEPS :1.25 ; containerd & go-containerregistry DROP the tag.
+   Impact: "same image?" string comparison and tag-based policy diverge.
+
+3. UppercaseRegistry (dot-less uppercase first component):
+   "MyReg/nginx","UPPER/nginx" -> distribution/containerd treat the first component as a REGISTRY HOST
+   (MyReg/nginx:latest), because a path component must be lowercase so the parser falls back to host.
+   go-containerregistry REJECTS it (ERR). (With a dot, e.g. CAPS.EXAMPLE.COM/img, all three accept.)
+
+ImpliedRegistry footgun (parsers AGREE, but a latent misconfig):
+   "company/app" (dot-less, lowercase first component) silently becomes docker.io/company/app, NOT a
+   private registry. All three resolve to Docker Hub; the hazard is the user intent, not a parser split.
+
+go-containerregistry over-permissiveness (distribution/containerd REJECT, gcr ACCEPTS):
+   "a..b/nginx", "/nginx" (-> //), "nginx/", "reg.io/a//b", "reg.io:5000:6000/x", "a-/img", "-a/img".
+   These are refs crane/ko/kaniko accept but the registry/docker CLI reject -> build-vs-runtime split.
+
+CONVERGENT (all three identical, not flagged): fully-qualified refs with a dotted registry and a single
+   tag or digest, e.g. quay.io/prometheus/node-exporter, ghcr.io/owner/repo:main, registry.k8s.io/pause:3.9,
+   sub.reg.io:5000/a/b/nginx:tag, 192.168.0.1:5000/nginx, CAPS.EXAMPLE.COM/img.
+
+Red-team: image-reference parsing is the supply-chain front door (every CI, k8s admission controller,
+SBOM/scanner, registry client). The docker.io/index.docker.io split and the tag-drop-on-digest behaviour
+cause real "which image did we actually pull/scan/sign?" mismatches. No no_std Rust lib both produces the
+distribution-canonical form AND flags where containerd/crane would disagree. Tool = no_std canonical
+normalizer (one answer = distribution) + cross-tool divergence detector. Invariant: for refs distribution
+accepts, hazards() flags a divergence class iff containerd's or go-containerregistry's canonical form differs.
+SURVIVES.
