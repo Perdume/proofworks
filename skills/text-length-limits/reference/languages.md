@@ -25,7 +25,7 @@ OpenJDK 21, Go 1.24, Ruby 3.3, PHP 8.3, Perl 5.38 and Rust 1.97
 C# and Swift were not run here; their rows follow the vendors' documentation
 ([.NET 5 change](https://learn.microsoft.com/en-us/dotnet/core/compatibility/globalization/5.0/uax29-compliant-grapheme-enumeration),
 [Swift book](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/stringsandcharacters/#Counting-Characters)).
-For a quick count, prefer `textmeasure TEXT`, which gives all of them at once.
+For a quick count, prefer `proofkit textmeasure TEXT`, which gives all of them at once.
 
 ## What the usual cut does
 
@@ -38,19 +38,19 @@ Each cut asked for the first 3 to 6 units of `👍🏽한글é`:
 | Rust `&s[..6]` | panics (not a char boundary); `s.get(..6)` is `None` |
 | Python `s[:5]`, Ruby `s[0, 5]`, PHP `mb_substr($s, 0, 5)`, Go `string([]rune(s)[:5])`, Rust `s.chars().take(5)`, JavaScript `[...s].slice(0, 5)` | valid text that silently drops the accent: `👍🏽한글e` |
 | Python `s[:1]` | `👍` without its skin tone |
-| `textmeasure fit`, the functions below | `👍🏽한` (5 UTF-16 units), `👍🏽한글` (5 code points), `👍🏽한글é` (5 clusters) |
+| `proofkit textmeasure fit`, the functions below | `👍🏽한` (5 UTF-16 units), `👍🏽한글` (5 code points), `👍🏽한글é` (5 clusters) |
 
 ## Cut between grapheme clusters
 
 Each function returns the longest start of `text` at most `max` long in a unit you choose,
 cut between grapheme clusters, and stops at the first cluster that does not fit. They were
-compared with `textmeasure fit` on 2,788 cuts (17 texts, 4 units, every limit 0 to 40):
+compared with `proofkit textmeasure fit` on 2,788 cuts (17 texts, 4 units, every limit 0 to 40):
 JavaScript, Python and PHP gave the same cut every time; Java and Go differed only on texts
 with the Devanagari conjunct `क्षि`, which their Unicode 15.0 data splits in two
 ([cut.LOG.txt](https://github.com/Perdume/proofworks/blob/main/research/text-length-limits/cut.LOG.txt)).
 
 Additive units only (bytes, UTF-16 units, code points, clusters, CP949 bytes). For X use
-`textmeasure fit --unit x` (a URL weighs 23 once it is complete); for SMS use `--unit sms`.
+`proofkit textmeasure fit --unit x` (a URL weighs 23 once it is complete); for SMS use `--unit sms`.
 
 JavaScript (`Intl.Segmenter`, in browsers and Node.js 16+; the Unicode version is the
 engine's ICU):
@@ -172,7 +172,7 @@ assert_eq!(&title[..f.end], "가나다"); // f.complete is false: it had to cut
 
 ```toml
 [dependencies]
-textmeasure = { git = "https://github.com/Perdume/proofworks" }
+proofkit textmeasure = { git = "https://github.com/Perdume/proofworks" }
 ```
 
 ## Grapheme APIs and Unicode versions

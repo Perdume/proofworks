@@ -1,7 +1,7 @@
 # devfacts gate. Run from the repository root as `make verify.devfacts`, or
 # here as `make verify`.
 #
-# verify (quick, no network; needs git and python3 on PATH; about 20 s warm):
+# verify (quick, no network; needs git and python3 on PATH; about 25 s warm):
 #   hygiene   forbid(unsafe_code) in the library and the binary, no `unsafe`
 #             in src/. The root gate (scripts/hygiene.sh, bundle rule) checks
 #             that every dependency is a crate of this workspace.
@@ -71,6 +71,16 @@
 #               5,483 file names (packaging 26.3), 2,336 real tag strings x 34
 #               environments ranked as pip 26.3 ranks them, and the wheel 38
 #               `pip install --dry-run` scenarios picked
+#             - oracle (git configuration): gitconfig_explain against git
+#               2.43 on PATH, run in throwaway homes: every value and its
+#               file and line against `git config --list --show-origin
+#               --show-scope` on 120 random homes with includes and
+#               includeIf, and which includes git read; insteadOf and
+#               pushInsteadOf results against `git ls-remote --get-url` and
+#               `git remote get-url [--push] --all` (420 cases); the credential
+#               helpers git runs, traced (300 cases); alias failures
+#               against git's exit status and message (150 cases); author
+#               and committer against `git var` (140 cases)
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP
