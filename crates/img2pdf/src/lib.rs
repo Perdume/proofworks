@@ -3,8 +3,8 @@
 //!
 //! The product around two engines: [`jpegmeta`] reads which way up a photo is
 //! and removes its metadata (location, camera, date) without touching the
-//! picture bytes, and `pdfpages` (R5-02; [`pdfpages`] is a stand-in written to
-//! its contract until it merges) puts JPEG and PNG data into PDF pages as it is.
+//! picture bytes, and [`pdfpages`] puts JPEG and PNG data into PDF pages as it
+//! is.
 //!
 //! Three operations, shared by the command line and the WebAssembly module of
 //! the offline web app:
@@ -23,7 +23,6 @@
 #![deny(unsafe_code)]
 
 pub mod json;
-pub mod pdfpages;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 

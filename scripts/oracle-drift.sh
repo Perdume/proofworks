@@ -33,8 +33,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/oracle-pins.env"
 
 CRATES=(
-  base32 base85 cbor checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
-  hexguard httpdate
+  base32 base85 cbor checkdigit checksum codeowners corsguard datefmt ecfg floatparse fnv ghaflow globdiff
+  hexguard httpcache httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
   punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
   uritemplate uucode verdiff unorm yamlguard
@@ -365,6 +365,16 @@ recipe() {
     ;;
   httpdate) go_then_py research/round42/httpdate crates/httpdate/tests/corpus.rs ;;
   checksum) go_then_py research/round43/checksum crates/checksum/tests/corpus.rs ;;
+  checkdigit)
+    # python-stdnum 2.2 (research/checkdigit/oracle/requirements.txt) and the formulas in gen.py
+    # re-derive the validation corpus and every profile count (Python brute force + pair-state program).
+    need_python
+    need_net pypi.org files.pythonhosted.org
+    stage research/checkdigit
+    py_venv research/checkdigit/oracle/requirements.txt
+    expect crates/checkdigit/tests/data/oracle.tsv crates/checkdigit/tests/data/profiles.tsv
+    run research/checkdigit/oracle python3 -I gen.py
+    ;;
   uriref) go_then_py research/round41/uriref crates/uriref/tests/corpus.rs ;;
 
   cbor)
@@ -635,6 +645,32 @@ recipe() {
     ORACLES+=("Chromium $got")
     ;;
 
+  httpcache)
+    # npm http-cache-semantics (package-lock) over the generated scenarios, and
+    # Playwright's Chromium (package-lock pins playwright, which pins the
+    # browser build) over the representative cases.
+    local lib=research/httpcache/oracle chr=research/httpcache/chromium data=../../../crates/httpcache/tests/data got
+    need_python
+    need_npm
+    need_net registry.npmjs.org
+    stage research/httpcache
+    expect crates/httpcache/tests/data/corpus.jsonl crates/httpcache/tests/data/hcs.jsonl \
+      crates/httpcache/tests/data/chromium-cases.jsonl crates/httpcache/tests/data/chromium.jsonl
+    npm_ci "$lib"
+    npm_ci "$chr"
+    if ! (cd "$TMP/$chr" && node -e "process.exit(require('fs').existsSync(require('playwright').chromium.executablePath()) ? 0 : 1)"); then
+      (cd "$TMP/$chr" && npx --no-install playwright install --with-deps chromium) >"$TMP/.pw.log" 2>&1 \
+        || { tail -5 "$TMP/.pw.log"; unverified "could not install Playwright's Chromium"; }
+    fi
+    run "$lib" python3 -I gen.py "$data/corpus.jsonl"
+    run "$lib" env TZ=UTC node run.js "$data/corpus.jsonl" "$data/hcs.jsonl"
+    run "$chr" python3 -I cases.py "$data/chromium-cases.jsonl"
+    run "$chr" node run.mjs "$data/chromium-cases.jsonl" "$data/chromium.jsonl"
+    got="$(head -1 "$TMP/crates/httpcache/tests/data/chromium.jsonl" | sed -E 's/.*"chromium": ?"([^"]*)".*/\1/')"
+    [ "$got" = "$ORACLE_CHROMIUM" ] || unverified "Chromium $got is not the pinned $ORACLE_CHROMIUM (scripts/oracle-pins.env)"
+    ORACLES+=("Chromium $got")
+    ;;
+
   robotsguard)
     # google/robotstxt at a pinned commit (CMake build, abseil pinned) and
     # five CPython interpreters: the 3.13 pin plus 3.12.13, 3.13.13, 3.14.4
@@ -677,6 +713,31 @@ recipe() {
     runsh research/textmeasure/oracle "node segment.js < '$TMP/$d/corpus.txt' > '$TMP/$d/icu_graphemes.txt'"
     runsh research/textmeasure/oracle "python3 -I wcwidth_strings.py < '$TMP/$d/corpus.txt' > '$TMP/$d/wcwidth_strings.txt'"
     runsh research/textmeasure/oracle "python3 -I wcwidth_codepoints.py > '$TMP/$d/wcwidth_codepoints.txt'"
+    # Platform units (research/textmeasure/platforms): twitter-text 3.1.0 with
+    # twemoji-parser, sms-segments-calculator and split-sms (npm, package-lock),
+    # CPython's cp949/euc_kr codecs, twitter-text's conformance/validate.yml at
+    # the pinned commit, and the expressions twitter-text builds (x_tables.rs).
+    # The database results (db_*.txt) need Docker: `make -C crates/textmeasure
+    # db-oracle`; the Chromium form bytes: research/textmeasure/probes.
+    need_npm
+    need_net registry.npmjs.org raw.githubusercontent.com
+    stage research/textmeasure/platforms
+    expect $d/platform_corpus.jsonl $d/x_twitter_text.txt $d/sms_calculators.txt $d/legacy_python.txt \
+      $d/x_conformance.txt crates/textmeasure/src/x_tables.rs
+    npm_ci research/textmeasure/platforms
+    py_venv research/textmeasure/platforms/requirements.txt
+    local tt="${SUITE_TWITTER_TEXT%@*}" tref="${SUITE_TWITTER_TEXT#*@}"
+    [ "${ORACLE_DRIFT_UPSTREAM:-0}" = 1 ] && tref=HEAD
+    run research/textmeasure/platforms curl -fsSL --retry 3 --max-time 60 -o validate.yml \
+      "https://raw.githubusercontent.com/$tt/$tref/conformance/validate.yml"
+    ORACLES+=("$tt@${tref:0:12} conformance/validate.yml")
+    local p=research/textmeasure/platforms
+    runsh $p "python3 -I corpus.py 8000 23 > '$TMP/$d/platform_corpus.jsonl'"
+    runsh $p "node x_oracle.js v3 < '$TMP/$d/platform_corpus.jsonl' > '$TMP/$d/x_twitter_text.txt'"
+    runsh $p "node sms_oracle.js < '$TMP/$d/platform_corpus.jsonl' > '$TMP/$d/sms_calculators.txt'"
+    runsh $p "python3 -I legacy_python.py < '$TMP/$d/platform_corpus.jsonl' > '$TMP/$d/legacy_python.txt'"
+    run $p python3 -I x_conformance.py validate.yml "$TMP/$d/x_conformance.txt"
+    run $p node gen_x_tables.js "$TMP/crates/textmeasure/src/x_tables.rs"
     ;;
 
   unorm)

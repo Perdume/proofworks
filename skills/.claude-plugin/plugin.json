@@ -45,6 +45,12 @@
       "args": [
         "mcp"
       ]
+    },
+    "proofkit": {
+      "command": "proofkit",
+      "args": [
+        "mcp"
+      ]
     }
   }
 }

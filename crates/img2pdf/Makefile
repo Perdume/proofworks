@@ -5,9 +5,8 @@
 #   hygiene    deny(unsafe_code) in lib.rs; `unsafe` only in src/wasm.rs (the
 #              exported functions); bundle depends on workspace crates only
 #              (checked by the root Makefile)
-#   test       cargo test: the pdfpages stand-in (JPEG SOFn and Adobe APP14,
-#              PNG IHDR / PLTE / tRNS, the eight orientation matrices, layout,
-#              numbers); the six cases in apps/img2pdf/tests/golden.json equal
+#   test       cargo test (the photo engine itself is pdfpages, gated by
+#              make verify.pdfpages): the six cases in apps/img2pdf/tests/golden.json equal
 #              apps/img2pdf/tests/expected/*.pdf byte for byte; every JPEG
 #              fixture's stream is the jpegmeta-stripped file with the same
 #              picture segments and no EXIF, XMP, GPS, comment or trailer; PNG
@@ -60,7 +59,7 @@ hygiene:
 test:
 	@mkdir -p $(ROOT)/target
 	@$(CARGO) test -q -p img2pdf > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@echo "img2pdf: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: stand-in, golden PDFs, operations and CLI)"
+	@echo "img2pdf: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: golden PDFs, operations and CLI)"
 
 wasm:
 	$(CARGO) build -q --release -p img2pdf --lib --target wasm32-unknown-unknown

@@ -186,6 +186,15 @@ copied from Windows or macOS applies on Linux, and checks symbolic links
 out as plain files, hides new files that differ in case, or writes CRLF.
 `doctor` reports these (`WrongScope`, `PlatformMismatch`; FINDINGS.md §31).
 
+A global `author.email` beats the `user.email` a repository sets for
+itself, and `author.email` without `user.email` gives every commit an
+empty committer email (`Ann <>`); `author.name` without `user.name` stops
+`git commit` (FINDINGS.md §32, git 2.43 and 2.52.0 alike). `doctor`
+reports these (`ShadowedIdent`, `EmptyEmail`, `IdentDies`) and `lint`
+reports names and emails git changes (`user.email = Ann <ann@example.com>`
+becomes `Ann ann@example.com`, `IdentValue`) or dies on (`BadValue`).
+`gitconfig::ident` predicts the author and committer of a commit.
+
 An `init.defaultBranch` that is no branch name (`foo bar`, `main/`, an
 empty value) makes `git init` die, and on git 2.43 every `git clone` too
 (FINDINGS.md §30); `lint` reports it as `BadValue`.

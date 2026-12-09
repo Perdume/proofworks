@@ -1,0 +1,9 @@
+{
+  "name": "httpcache-chromium-oracle",
+  "private": true,
+  "description": "Chromium oracle for crates/httpcache: run.mjs drives Playwright's Chromium (playwright 1.63.0 = Chromium 158.0.8127.88) through representative HTTP cache cases.",
+  "type": "module",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

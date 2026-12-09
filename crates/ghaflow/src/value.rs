@@ -194,13 +194,15 @@ pub fn format_number(x: f64) -> String {
         return s.into();
     }
     if x == 0.0 {
-        return if x.is_sign_negative() { "-0".into() } else { "0".into() };
+        return "0".into(); // -0 included (observed: YAML `-0` shows as 0)
     }
     let (digits, exp) = sci_parts(x.abs(), Some(15));
     dotnet_general(x < 0.0, &digits, exp, 15)
 }
 
-/// A number as GitHub's `toJSON` writes it.
+/// A number as GitHub's `toJSON` writes it: integral values in the Int64
+/// range as integers, anything else in `G15` (`1.23456789012346E+19` was
+/// observed for 12345678901234567890).
 pub fn format_json_number(x: f64) -> String {
     if let Some(s) = special(x) {
         return s.into();
@@ -209,9 +211,27 @@ pub fn format_json_number(x: f64) -> String {
         // Int32 / Int64 path; -0.0 becomes 0.
         return alloc::format!("{}", x as i64);
     }
-    let (digits, exp) = sci_parts(x.abs(), None);
-    let s = dotnet_general(x < 0.0, &digits, exp, 15);
-    if s.contains(['.', 'E']) { s } else { s + ".0" }
+    format_number(x)
+}
+
+/// `x` rounded to 15 significant digits. Matrix values reach a job only
+/// after this rounding (observed: 12345678901234567890 arrives as
+/// 1.23456789012346E+19).
+pub fn round15(x: f64) -> f64 {
+    if !x.is_finite() || x == 0.0 {
+        return x;
+    }
+    alloc::format!("{:.14e}", x).parse().unwrap_or(x)
+}
+
+/// A copy of `v` with every number rounded by [`round15`].
+pub fn round_numbers(v: &Value) -> Value {
+    match v {
+        Value::Number(n) => Value::Number(round15(*n)),
+        Value::Array(a) => Value::Array(a.iter().map(round_numbers).collect()),
+        Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), round_numbers(x))).collect()),
+        other => other.clone(),
+    }
 }
 
 fn libm_floor(x: f64) -> f64 {
@@ -504,7 +524,8 @@ mod tests {
         assert_eq!(format_json_number(-0.0), "0");
         assert_eq!(format_json_number(1e21), "1E+21");
         assert_eq!(format_json_number(1.5e-7), "1.5E-07");
-        assert_eq!(format_json_number(123456789012345678.0), "123456789012345680");
+        assert_eq!(format_json_number(round15(12345678901234567890.0)), "1.23456789012346E+19");
+        assert_eq!(round15(0.1), 0.1);
     }
 
     #[test]

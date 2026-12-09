@@ -5,11 +5,12 @@
 #                     (zero external dependencies is checked by the root Makefile)
 #     nostd, wasm     the library builds without std, and for wasm32-unknown-unknown
 #     test            cargo test (the test profile: optimized, integer overflow checks on):
-#                     - fixtures: 37 readings of 13 documents in tests/data equal what a reader
+#                     - fixtures: 43 readings of 15 documents in tests/data equal what a reader
 #                       of the source sees: LibreOffice-saved DOCX and ODT and python-hwpx HWPX
 #                       from research/doctext's random models, and hand-written DOCX (strict and
 #                       UTF-16 too), HWPX and ODT with numbering, fields, tracked changes, hidden
-#                       text, merged and nested cells, notes, text boxes, headers and footers
+#                       text, merged and nested cells, notes, text boxes, headers and footers, and
+#                       one contract as DOCX and ODT with changes across paragraph boundaries
 #                     - api: part lookup, detection, plain text, JSON UTF-16 offsets, errors,
 #                       old formats; every fixture in 24 option sets keeps marks in bounds and
 #                       the readings consistent (show minus deleted = accept, minus inserted =
@@ -22,8 +23,10 @@
 #                     documents (fresh seed) against the source model and python-hwpx's text
 #   make verify-full  verify + the live oracles:
 #     office          500 random documents (fresh seed) through LibreOffice headless as DOCX and
-#                     ODT, in three readings of tracked changes, against the source model, and
-#                     against LibreOffice's own text export of the same file
+#                     ODT, in three readings of tracked changes (inside paragraphs and across
+#                     them: inserted, deleted and joined paragraphs), against the source model,
+#                     against LibreOffice's own text export of the same file, and for 200 of
+#                     them against LibreOffice's own Accept All / Reject All (through UNO)
 #     hwpx            300 random python-hwpx documents (fresh seed)
 #     fuzz            100,000 damaged packages with a random seed
 #   make fixtures     rewrite tests/data (hand-written fixtures, and the oracles' seed 20261209)
@@ -72,7 +75,7 @@ verify-full: verify office hwpx fuzz
 office:
 	@command -v soffice >/dev/null || command -v libreoffice >/dev/null || { echo 'doctext: verify-full needs LibreOffice (soffice)'; exit 1; }
 	$(CARGO) build -q --release -p doctext
-	$(PY) $(R)/oracle.py $(BIN) $(WORK)-office --n 500 | tail -1
+	$(PY) $(R)/oracle.py $(BIN) $(WORK)-office --n 500 --uno 200 | tail -1
 
 hwpx:
 	@$(has_hwpx) || { echo 'doctext: verify-full needs python3 with python-hwpx'; exit 1; }

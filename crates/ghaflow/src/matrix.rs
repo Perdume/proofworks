@@ -12,9 +12,11 @@
 //!    entries never extend.
 //! 4. More than 256 jobs is an error.
 //!
-//! Keys are compared ASCII case-insensitively. Value comparison follows
-//! [`values_match`]. Every rule above is checked against real workflow runs
-//! (research/ghaflow/oracle/observed.json).
+//! Keys are compared ASCII case-insensitively and keep the vector's spelling.
+//! Value comparison follows [`values_match`]. Numbers are rounded to 15
+//! significant digits first. Default job names show the vector values (or
+//! every value of an include-created job), flattened. Checked against real
+//! workflow runs (research/ghaflow/oracle/observed.json).
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -33,6 +35,10 @@ pub struct Job {
     /// The `matrix` context of the job, in `toJSON(matrix)` order.
     pub values: Vec<(String, Value)>,
     pub origin: Origin,
+    /// How many leading entries of `values` appear in the default job name:
+    /// the vector values of a product job (values an `include` added are not
+    /// shown), every value of a job an `include` created.
+    pub named: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -55,29 +61,57 @@ impl Job {
     /// The name GitHub shows for this job (and uses as the check-run name in
     /// branch protection): `<job> (<v1>, <v2>, ...)`.
     pub fn default_name(&self, job: &str) -> String {
-        default_name(job, &self.values)
+        default_name(job, &self.values[..self.named])
+    }
+
+    /// The values that appear in the default name.
+    pub fn named_values(&self) -> &[(String, Value)] {
+        &self.values[..self.named]
     }
 }
+
+/// Longest display name GitHub keeps; longer names end in `...` at this length.
+pub const MAX_NAME: usize = 100;
 
 /// The default display name of a matrix job: the job's `name` (or id)
-/// followed by every matrix value in order.
+/// followed by the leaf values of `values` (objects and arrays flattened,
+/// nulls and empty strings left out); no parentheses when nothing is left.
 pub fn default_name(job: &str, values: &[(String, Value)]) -> String {
-    if values.is_empty() {
-        return job.into();
+    let mut parts = Vec::new();
+    for (_, v) in values {
+        name_leaves(v, &mut parts);
     }
     let mut s = String::from(job);
-    s.push_str(" (");
-    for (i, (_, v)) in values.iter().enumerate() {
-        if i > 0 {
-            s.push_str(", ");
-        }
-        s.push_str(&name_part(v));
+    if !parts.is_empty() {
+        s.push_str(" (");
+        s.push_str(&parts.join(", "));
+        s.push(')');
     }
-    s.push(')');
-    s
+    truncate_name(s)
 }
 
-/// How one value appears inside a default job name.
+/// Cut a display name to [`MAX_NAME`] characters, ending in `...`.
+pub fn truncate_name(s: String) -> String {
+    if s.chars().count() <= MAX_NAME {
+        return s;
+    }
+    let mut t: String = s.chars().take(MAX_NAME - 3).collect();
+    t.push_str("...");
+    t
+}
+
+/// The texts a value contributes to a default name.
+pub fn name_leaves(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::Null => {}
+        Value::String(s) if s.is_empty() => {}
+        Value::Array(a) => a.iter().for_each(|x| name_leaves(x, out)),
+        Value::Object(m) => m.iter().for_each(|(_, x)| name_leaves(x, out)),
+        other => out.push(name_part(other)),
+    }
+}
+
+/// How a value converts to a string (`${{ }}` in a name, `format()`).
 pub fn name_part(v: &Value) -> String {
     match v {
         Value::Null => String::new(),
@@ -192,6 +226,7 @@ fn find(vals: &[(String, Value)], key: &str) -> Option<usize> {
 /// Expand a matrix given as a value (a parsed workflow mapping or the result
 /// of `fromJSON`).
 pub fn expand(matrix: &Value) -> Result<Expansion, MatrixError> {
+    let matrix = &crate::value::round_numbers(matrix);
     let Value::Object(entries) = matrix else {
         return Err(MatrixError::NotAMapping { found: matrix.type_name() });
     };
@@ -269,7 +304,8 @@ pub fn expand(matrix: &Value) -> Result<Expansion, MatrixError> {
             if !excluded {
                 kept += 1;
                 if jobs.len() <= MAX_JOBS {
-                    jobs.push(Job { values: combo, origin: Origin::Product { extended_by: Vec::new() } });
+                    let named = combo.len();
+                    jobs.push(Job { values: combo, origin: Origin::Product { extended_by: Vec::new() }, named });
                 }
             }
             // advance the odometer (last key fastest)
@@ -354,7 +390,7 @@ pub fn expand(matrix: &Value) -> Result<Expansion, MatrixError> {
                 let missing: Vec<String> = vectors.iter().filter(|(vk, _)| !m.iter().any(|(k, _)| eq_ignore_case(k, vk))).map(|(vk, _)| String::from(*vk)).collect();
                 notes.push(Note::IncludeAddedJob { index: ii, conflicts, missing });
             }
-            jobs.push(Job { values: m.clone(), origin: Origin::Include(ii) });
+            jobs.push(Job { values: m.clone(), origin: Origin::Include(ii), named: m.len() });
         }
     }
 

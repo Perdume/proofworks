@@ -14,7 +14,10 @@ fn show(lines: &[Line]) -> String {
 pub fn roundtrip(doc: &Doc, opts: &Options) -> Result<(), String> {
     let parts = write(doc, opts);
     let names: Vec<&str> = parts.iter().map(|p| p.name.as_str()).collect();
-    if names != PART_NAMES {
+    if names.len() < PART_NAMES.len()
+        || names[..PART_NAMES.len()] != PART_NAMES
+        || !names[PART_NAMES.len()..].iter().enumerate().all(|(i, n)| n.starts_with(&format!("word/media/image{}.", i + 1)))
+    {
         return Err(format!("part names {names:?}"));
     }
     let bad = check::check(&parts);
@@ -53,7 +56,8 @@ fn random_documents_round_trip() {
     let t = Instant::now();
     let n = 1000u64;
     let mut lines = 0usize;
-    let mut kinds = [0usize; 8];
+    let mut kinds = [0usize; 10];
+    let mut spans = 0usize;
     let mut deepest = 0u8;
     let mut page_breaks = 0usize;
     for seed in 0..n {
@@ -76,20 +80,27 @@ fn random_documents_round_trip() {
                 Kind::Code => 4,
                 Kind::Rule => 5,
                 Kind::Table { .. } => 6,
-                Kind::Cell { .. } => 7,
+                Kind::Cell { rows, cols, .. } => {
+                    spans += usize::from(rows > 1 || cols > 1);
+                    7
+                }
+                Kind::Aligned(_) => 8,
+                Kind::Image { .. } => 9,
             }] += 1;
         }
     }
     assert_eq!(deepest, 8, "the generator reaches Word's ninth list level");
     println!(
-        "roundtrip: {n} random documents, {lines} lines (heading {}, para {}, quote {}, item {} to level {}, code {}, rule {}, table {}, cell {}, {page_breaks} page breaks): package rules hold and read back equal, {:.1} s",
+        "roundtrip: {n} random documents, {lines} lines (heading {}, para {}, aligned {}, quote {}, item {} to level {}, code {}, rule {}, picture {}, table {}, cell {} ({spans} merged), {page_breaks} page breaks): package rules hold and read back equal, {:.1} s",
         kinds[0],
         kinds[1],
+        kinds[8],
         kinds[2],
         kinds[3],
         deepest + 1,
         kinds[4],
         kinds[5],
+        kinds[9],
         kinds[6],
         kinds[7],
         t.elapsed().as_secs_f64()
@@ -117,7 +128,7 @@ fn edge_documents() {
         Doc { title: String::new(), blocks: vec![Block::Table(Table::default())] },
         Doc {
             title: String::new(),
-            blocks: vec![Block::Table(Table { align: vec![], header: None, rows: vec![vec![], vec![]] })],
+            blocks: vec![Block::Table(Table { align: vec![], header: None, rows: vec![vec![], vec![]], ..Table::default() })],
         },
         Doc {
             title: String::new(),
