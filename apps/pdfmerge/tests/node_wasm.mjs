@@ -30,7 +30,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pdfmerge-node-'));
 let infos = 0;
 for (const f of fs.readdirSync(fixtures).filter((f) => f.endsWith('.pdf')).sort()) {
   const { meta } = pdfmergeCall(ex, 'info', new Uint8Array(fs.readFileSync(path.join(fixtures, f))), {});
-  const want = JSON.parse(run(['info', '--json', path.join(fixtures, f)]));
+  // The CLI line adds "input" and "ok" (CLI.md); the report itself is the engine's.
+  const { input, ok, ...want } = JSON.parse(run(['info', '--json', path.join(fixtures, f)]));
+  if (ok !== !meta.error || input !== path.join(fixtures, f)) throw new Error(`${f}: CLI line ${input} ${ok}`);
   if (JSON.stringify(meta) !== JSON.stringify(want)) throw new Error(`${f}: info differs: ${JSON.stringify(meta)} vs ${JSON.stringify(want)}`);
   infos++;
 }
@@ -56,7 +58,8 @@ for (const [mode, extra, opt] of [['every', ['--every', '4'], { split: 'every', 
   const s = pdfmergeCall(ex, 'split', pdfmergePack(bytes), { picks, ...opt, base: '증빙 묶음.pdf', mtime: 1765000000 });
   if (s.meta.error) throw new Error(s.meta.error);
   const out = path.join(tmp, mode + '.zip');
-  const cliJson = JSON.parse(run(['split', '--plan', plan, ...paths, ...extra, '--base', '증빙 묶음.pdf', '--mtime', '1765000000', '-o', out, '--json']));
+  const { ok, output, ...cliJson } = JSON.parse(run(['split', '--plan', plan, ...paths, ...extra, '--base', '증빙 묶음.pdf', '--mtime', '1765000000', '-o', out, '--json']));
+  if (ok !== true || output !== out) throw new Error(`split ${mode}: CLI line ${ok} ${output}`);
   same(s.data, fs.readFileSync(out), 'split ' + mode);
   if (JSON.stringify(s.meta) !== JSON.stringify(cliJson)) throw new Error('split meta ' + mode);
   const p = pdfmergeCall(ex, 'plan', new Uint8Array(0), { ...opt, count: picks.length, base: '증빙 묶음.pdf' });

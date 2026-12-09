@@ -2,6 +2,9 @@
 use pdfmerge::{Error, Pick, SplitBy, info, json, merge, merged_name, select, split, zip_parts};
 use std::process::ExitCode;
 
+#[path = "cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "pdfmerge: merge and split PDF pages without uploading them anywhere
 
 usage:
@@ -18,7 +21,10 @@ usage:
 
 options for merge and split:
   --plan <cards>  the page list directly, as file:page[@turn] items (1-based), e.g. 1:1,2:3@90,1:2-4
-  --json          print what was written as JSON
+  --json          print what was written as one JSON object ('ok', 'output', then the report)
+
+A file named - is standard input; after -- every argument is a file name.
+info --json writes JSON Lines: one object per file with 'input', 'ok', and the pages or 'error'.
 
 page lists: 1-3, 5, 8-   (8- runs to the last page, 5-3 runs backwards, ~ works as -)
 split --ranges: one part per item, e.g. \"1-3, 4-6, 7-\"
@@ -26,25 +32,34 @@ split --ranges: one part per item, e.g. \"1-3, 4-6, 7-\"
 exit status: 0 ok, 1 a PDF was refused (encrypted, damaged, not a PDF) or a page list
 does not fit, 2 usage or I/O error";
 
-struct Fail(u8, String);
+/// Why a command stopped: a usage error (exit 2 with a --help hint), an
+/// I/O failure (exit 2), or a refused PDF or page list (exit 1).
+enum Fail {
+    Usage(String),
+    Io(String),
+    Refused(String),
+}
 impl From<Error> for Fail {
     fn from(e: Error) -> Self {
         match e {
-            Error::Usage(s) => Fail(2, s),
-            e => Fail(1, e.to_string()),
+            Error::Usage(s) => Fail::Usage(s),
+            e => Fail::Refused(e.to_string()),
         }
     }
 }
 fn usage(s: impl Into<String>) -> Fail {
-    Fail(2, s.into())
+    Fail::Usage(s.into())
 }
 
 fn read(path: &str) -> Result<Vec<u8>, Fail> {
-    std::fs::read(path).map_err(|e| usage(format!("{path}: {e}")))
+    if path == "-" {
+        return Ok(cli::read_stdin(USAGE));
+    }
+    std::fs::read(path).map_err(|e| Fail::Io(format!("{path}: {e}")))
 }
 
 fn write(path: &str, data: &[u8]) -> Result<(), Fail> {
-    std::fs::write(path, data).map_err(|e| usage(format!("{path}: {e}")))
+    std::fs::write(path, data).map_err(|e| Fail::Io(format!("{path}: {e}")))
 }
 
 fn orientation(w: f64, h: f64, rot: u16) -> &'static str {
@@ -58,9 +73,32 @@ fn orientation(w: f64, h: f64, rot: u16) -> &'static str {
     }
 }
 
+/// `{"input":..,"ok":..,` in front of a report object's own fields.
+fn with_input(input: &str, ok: bool, report: &str) -> String {
+    format!(
+        "{{\"input\":{},\"ok\":{ok},{}",
+        json::string(input),
+        report.strip_prefix('{').unwrap_or(report)
+    )
+}
+
 fn cmd_info(args: &[String]) -> Result<u8, Fail> {
-    let as_json = args.iter().any(|a| a == "--json");
-    let files: Vec<&String> = args.iter().filter(|a| *a != "--json").collect();
+    let mut as_json = false;
+    let mut files: Vec<&String> = Vec::new();
+    let mut rest = false;
+    for a in args {
+        if rest {
+            files.push(a);
+        } else if a == "--" {
+            rest = true;
+        } else if a == "--json" {
+            as_json = true;
+        } else if a.starts_with('-') && a.len() > 1 {
+            return Err(usage(format!("unknown option '{a}'")));
+        } else {
+            files.push(a);
+        }
+    }
     if files.is_empty() {
         return Err(usage("info: no files"));
     }
@@ -68,7 +106,7 @@ fn cmd_info(args: &[String]) -> Result<u8, Fail> {
     for (k, f) in files.iter().enumerate() {
         let b = read(f)?;
         match info(&b) {
-            Ok(i) if as_json => println!("{}", json::info(&i)),
+            Ok(i) if as_json => println!("{}", with_input(f, true, &json::info(&i))),
             Ok(i) => {
                 println!(
                     "{f}: {} pages, PDF {}{}",
@@ -95,7 +133,7 @@ fn cmd_info(args: &[String]) -> Result<u8, Fail> {
             Err(e) => {
                 status = 1;
                 if as_json {
-                    println!("{}", json::pdf_error(&e, k));
+                    println!("{}", with_input(f, false, &json::pdf_error(&e, k)));
                 } else {
                     eprintln!("{f}: {e}");
                 }
@@ -295,7 +333,12 @@ fn cmd_split(args: &[String]) -> Result<u8, Fail> {
         .unwrap_or_else(|| format!("{} (나눔).zip", stem(&p.paths[0])));
     write(&out, &zip)?;
     if p.json {
-        println!("{}", json::parts(&parts, zip.len()));
+        let report = json::parts(&parts, zip.len());
+        println!(
+            "{{\"ok\":true,\"output\":{},{}",
+            json::string(&out),
+            &report[1..]
+        );
     } else {
         for x in &parts {
             println!(
@@ -311,26 +354,23 @@ fn cmd_split(args: &[String]) -> Result<u8, Fail> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
-        None | Some("-h") | Some("--help") => {
-            println!("{USAGE}");
-            Ok(0)
-        }
-        Some("-V") | Some("--version") => {
-            println!("pdfmerge {}", env!("CARGO_PKG_VERSION"));
-            Ok(0)
-        }
+        None => Err(usage("missing command (info, merge or split)")),
         Some("info") => cmd_info(&args[1..]),
         Some("merge") => cmd_merge(&args[1..]),
         Some("split") => cmd_split(&args[1..]),
-        Some(other) => Err(usage(format!("unknown command {other:?} (try --help)"))),
+        Some(other) if other.starts_with('-') => Err(usage(format!("unknown option '{other}'"))),
+        Some(other) => Err(usage(format!("unknown command '{other}'"))),
     };
     match r {
         Ok(code) => ExitCode::from(code),
-        Err(Fail(code, msg)) => {
-            eprintln!("pdfmerge: {msg}");
-            ExitCode::from(code)
+        Err(Fail::Usage(msg)) => cli::usage_error(msg),
+        Err(Fail::Io(msg)) => cli::fatal(msg),
+        Err(Fail::Refused(msg)) => {
+            eprintln!("{}: {msg}", cli::NAME);
+            ExitCode::from(1)
         }
     }
 }
