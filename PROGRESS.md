@@ -40,6 +40,7 @@
 | 27 | semverreq | 무의존 npm 호환 semver 범위 매처 (`satisfies` — ^·~·x-range·하이픈·`||` + 프리릴리즈 규칙) | node-semver `satisfies` (npm 레퍼런스) | **구현됨 (crates/semverreq, 이 스레드, node-semver 9274 케이스 0 불일치, make verify 통과)** |
 | 28 | purl | 무의존 Package URL(purl) 파서/정규화기/캐노니컬 인코더 (SBOM·취약점 피드 공통 식별자) | packageurl-go v0.1.7 (Syft/Grype 내장) | **구현됨 (crates/purl, 이 스레드, 6989 케이스(1441 유효) 0 불일치·50만 퍼즈 무패닉·멱등, make verify 통과)** |
 | 29 | spdx | 무의존 SPDX 라이선스 표현식 파서/검증기 (매니페스트·SBOM `license` 필드) | npm spdx-expression-parse v5.0.0 (npm 자체 검증기) | **구현됨 (crates/spdx, 이 스레드, 11471 케이스(3785 유효) 0 불일치·전 734+66 ID·40만 퍼즈 무패닉, make verify 통과)** |
+| 30 | spdx::satisfies | 무의존 SPDX 라이선스 만족 판정 (라이선스 정책 게이트; 29차 spdx 크레이트 확장) | npm spdx-satisfies v6.0.1 (+ spdx-ranges 2.1.1) | **구현됨 (crates/spdx에 satisfies 추가, 이 스레드, 8028 케이스(923 만족) 0 불일치, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -111,6 +112,7 @@
 | imgref | 이미지 레퍼런스 정규화(공급망) | `nginx` → distribution/containerd `docker.io` / go-containerregistry `index.docker.io`; `nginx:1.2@sha256:…` → distribution 태그 유지 / containerd·gcr 태그 버림; `MyReg/nginx` → distribution 호스트 수용 / gcr 거부 |
 | purl (28차) | Package URL 파싱/정규화(SBOM·취약점 피드 공통 식별자) | 오라클 packageurl-go v0.1.7(Syft/Grype 내장). 스킴·슬래시·서브패스/쿼리 분리·우측-우선 `@`/`/` 분할·세그먼트별 percent·타입별 규칙(pypi `_`→`-`, mlflow databricks, chrome-extension/cpan/julia/swift…) 바이트 단위 재현. crates.io `packageurl`의 percent-encoding·phf 의존 제거(의존성 0). no_std·wasm. 6989 케이스(1441 유효) 0 불일치 |
 | spdx (29차) | SPDX 라이선스 표현식 파싱/검증(매니페스트·SBOM `license` 필드) | 오라클 npm spdx-expression-parse v5.0.0(npm이 package.json 검증에 사용) + spdx-license-ids 3.0.24 + spdx-exceptions 2.5.0. 연산자 대소문자 무시/ID 민감, `+`/공백 규칙, `AND`>`OR` 우결합, 괄호=구조, LicenseRef/DocumentRef를 바이트 단위 재현. ID 테이블(734+66) 임베드. cargo-deny의 crates.io `spdx`(smallvec 의존) 대비 의존성 0. no_std·wasm. 11471 케이스(3785 유효) 0 불일치 |
+| spdx::satisfies (30차) | SPDX 라이선스 만족 판정(정책 게이트) | 오라클 npm spdx-satisfies v6.0.1 + spdx-ranges 2.1.1(동일 ID 버전 해석). replace_gpl(`-or-later`/`-only`) + DNF 전개 + 범위 호환성(예외 일치·4-케이스 plus·spdx-ranges 인덱스) 재현. 29차 크레이트 확장(파서 재사용 → 의존성 0 유지). range 테이블(36) 임베드. no_std·wasm. 8028 케이스(923 만족) 0 불일치 |
 
 남은 미소유/인접 시드: 버전 범위 번역(cargo/pip/maven; npm은 27차 semverreq 완료), 라이선스 표현식 호환성/정규화(합·교·포함), CPE(cpe:2.3) 파싱·바인딩, CycloneDX/CPE↔purl 매핑, VERS 버전 범위 스펙. glob(ignorespec PR #56)·보안 스위트는 소유됨.
 
