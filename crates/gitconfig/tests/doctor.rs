@@ -737,3 +737,47 @@ fn valueless_crash() {
     );
     assert_eq!(code, 1);
 }
+
+#[test]
+fn keys_in_the_wrong_file() {
+    let s = Scenario {
+        name: "scopes",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[safe]\n\tdirectory = *\n[core]\n\tworktree = /elsewhere\n",
+            ),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[core]\n\tbare = false\n[safe]\n\tdirectory = *\n[trace2]\n\
+                 \teventTarget = /tmp/trace\n[include]\n\tpath = more\n",
+            ),
+            ("repo/.git/more", "[extensions]\n\tobjectFormat = sha256\n"),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:4: WrongScope: core.worktree names the work tree, but git reads \
+         it only from the repository's own config and config.worktree, not from a file they \
+         include: in the global config it has no effect\n\
+         {root}/repo/.git/config:4: WrongScope: safe.directory lets git work in a repository \
+         someone else owns, but git reads it only from the system and global config and the \
+         command line (a repository cannot vouch for itself): in the repository's config it has \
+         no effect\n\
+         {root}/repo/.git/config:6: WrongScope: trace2.eventtarget sets up trace2 tracing, but \
+         git reads it only from the system and global config, which git reads before it finds \
+         the repository (not even from git -c): in the repository's config it has no effect\n\
+         {root}/repo/.git/more:2: WrongScope: extensions.objectformat turns on a repository \
+         extension, but git reads it only from the repository's own config, not from \
+         config.worktree or a file it includes: in a file the repository's config includes it \
+         has no effect\n"
+    );
+    assert_eq!(code, 1);
+}

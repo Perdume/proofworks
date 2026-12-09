@@ -897,3 +897,37 @@ reported upstream from here.
 for keys only git 2.43 crashes on, what 2.52.0 does instead;
 `tests/valueless.rs` holds it to the records and checks that no key is
 reported once it has a value.
+
+## 18. Keys in the wrong file: `safe.directory` in a repository's config, `core.worktree` in `~/.gitconfig`
+
+Most keys mean the same in any of git's config files. A few do not: git
+reads them only from some files and ignores them elsewhere, without a
+word. `research/gitconfig/scopes/probe.py` sets each such key in one
+place at a time (the system, global, repository and worktree config, a
+file each of them includes, `git -c`, `GIT_CONFIG_COUNT`) and runs a
+command whose result shows whether git used it, with an ordinary key
+(`core.abbrev`, used everywhere) for comparison. Results, the same on git
+2.43 and 2.52.0 but for one key:
+
+| key | git reads it from | ignored in |
+|---|---|---|
+| `safe.directory`, `safe.bareRepository` | system and global config and their includes, `git -c`, `GIT_CONFIG_COUNT` | the repository's config, `config.worktree`, their includes |
+| `init.templateDir` | the same | the same on 2.52.0; git 2.43 read the repository's config when `git init` ran again in it |
+| `uploadpack.packObjectsHook` | system and global config and their includes | the repository's config; `git -c` on `git clone` too (it does not reach the upload-pack the clone starts) |
+| `trace2.*` | system and global config and their includes | everything else, `git -c` included: git reads them before it finds the repository |
+| `core.bare`, `core.worktree` | the repository's own `config` and `config.worktree` | system and global config, every included file, `git -c` |
+| `core.repositoryFormatVersion`, `extensions.*` | the repository's own `config` | everything else, `config.worktree` and included files too |
+
+The first group is git's "protected" configuration: a repository cannot
+vouch for itself, so `git config safe.directory /path` run inside it (no
+`--global`) does nothing. The last two read the repository's format from
+its own file only: `core.worktree` in a file the repository's config
+includes is never used, and `extensions.objectFormat = sha256` in
+`~/.gitconfig` does not make new repositories SHA-256 (measured;
+`init.defaultObjectFormat = sha256` does on git 2.52.0, and git 2.43
+does not know it).
+
+`doctor`, which knows which file is which (`StdEnv::config_scopes`, and
+`include::Located::root` and `included` for each entry), reports such a
+key as `WrongScope` (silently ignored), with where git reads it
+(`lint::scoped_key`); `tests/scopes.rs` holds the table to the records.

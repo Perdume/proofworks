@@ -231,12 +231,33 @@ pub struct Located<'a> {
     pub path: &'a [u8],
     /// The entry; its span and line refer to that file.
     pub entry: &'a Entry,
+    /// Which of the files given to [`load`] it comes from, by index:
+    /// that file itself, or a file it includes.
+    pub root: usize,
+    /// Whether the file is an included one, not the top-level file.
+    pub included: bool,
+}
+
+/// Which of git's config files a file is (`git config --show-scope`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Scope {
+    /// `/etc/gitconfig` or `$GIT_CONFIG_SYSTEM`.
+    System,
+    /// `~/.gitconfig`, `~/.config/git/config` or `$GIT_CONFIG_GLOBAL`.
+    Global,
+    /// The repository's `config`.
+    Local,
+    /// A worktree's `config.worktree`.
+    Worktree,
 }
 
 /// The configuration with includes resolved.
 #[derive(Clone, Debug)]
 pub struct Loaded {
     files: Vec<Vec<u8>>,
+    /// For each file: the index of its top-level file, and whether it is
+    /// included.
+    origins: Vec<(usize, bool)>,
     entries: Vec<(usize, Entry)>,
     missing: Vec<(Vec<u8>, usize, Vec<u8>)>,
     result: Result<(), LoadError>,
@@ -250,6 +271,8 @@ impl Loaded {
         self.entries.iter().map(move |(f, e)| Located {
             path: &self.files[*f],
             entry: e,
+            root: self.origins[*f].0,
+            included: self.origins[*f].1,
         })
     }
 
@@ -355,7 +378,9 @@ pub fn load<E: Env + ?Sized>(env: &mut E, files: &[&[u8]], opts: Options) -> Loa
         env,
         opts,
         roots: files,
+        root: 0,
         files: Vec::new(),
+        origins: Vec::new(),
         entries: Vec::new(),
         missing: Vec::new(),
         urls: None,
@@ -368,6 +393,7 @@ pub fn load<E: Env + ?Sized>(env: &mut E, files: &[&[u8]], opts: Options) -> Loa
     let result = w.roots(&mut pass, Sink::Main);
     Loaded {
         files: w.files,
+        origins: w.origins,
         entries: w.entries,
         missing: w.missing,
         result,
@@ -396,7 +422,10 @@ struct Walk<'a, E: Env + ?Sized> {
     env: &'a mut E,
     opts: Options,
     roots: &'a [&'a [u8]],
+    /// The top-level file being read.
+    root: usize,
     files: Vec<Vec<u8>>,
+    origins: Vec<(usize, bool)>,
     entries: Vec<(usize, Entry)>,
     missing: Vec<(Vec<u8>, usize, Vec<u8>)>,
     urls: Option<Vec<Vec<u8>>>,
@@ -419,7 +448,11 @@ fn is_remote_url(key: &[u8]) -> bool {
 
 impl<E: Env + ?Sized> Walk<'_, E> {
     fn roots(&mut self, pass: &mut Pass, sink: Sink) -> Result<(), LoadError> {
-        for &root in self.roots {
+        // A `hasconfig:` condition reads all the files again, from within
+        // one of them.
+        let outer = self.root;
+        for (i, &root) in self.roots.iter().enumerate() {
+            self.root = i;
             match self.env.fetch(root) {
                 Fetch::Found(bytes) => self.file(pass, root, &bytes, sink)?,
                 Fetch::Missing => {}
@@ -428,6 +461,7 @@ impl<E: Env + ?Sized> Walk<'_, E> {
                 }
             }
         }
+        self.root = outer;
         Ok(())
     }
 
@@ -446,6 +480,7 @@ impl<E: Env + ?Sized> Walk<'_, E> {
         let index = self.files.len();
         if sink == Sink::Main {
             self.files.push(path.to_vec());
+            self.origins.push((self.root, pass.depth > 0));
         }
         for e in entries {
             let key = e.key.clone();

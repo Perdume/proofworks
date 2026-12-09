@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::vec::Vec;
 
-use super::{Env, Fetch, GitDir};
+use super::{Env, Fetch, GitDir, Scope};
 
 #[cfg(unix)]
 fn os(p: &[u8]) -> PathBuf {
@@ -251,8 +251,23 @@ impl StdEnv {
     /// that is not a boolean.
     pub fn config_files(
         &mut self,
-        mut var: impl FnMut(&str) -> Option<Vec<u8>>,
+        var: impl FnMut(&str) -> Option<Vec<u8>>,
     ) -> std::io::Result<Vec<Vec<u8>>> {
+        Ok(self
+            .config_scopes(var)?
+            .into_iter()
+            .map(|(_, p)| p)
+            .collect())
+    }
+
+    /// [`config_files`](Self::config_files), each with its scope: which
+    /// file it is decides which settings git reads from it (a repository's
+    /// `config` cannot set `safe.directory`; only it can set
+    /// `core.worktree`; see [`lint::scoped_key`](crate::lint::scoped_key)).
+    pub fn config_scopes(
+        &mut self,
+        mut var: impl FnMut(&str) -> Option<Vec<u8>>,
+    ) -> std::io::Result<Vec<(Scope, Vec<u8>)>> {
         let mut out = Vec::new();
         let no_system = match var("GIT_CONFIG_NOSYSTEM") {
             None => false,
@@ -267,35 +282,38 @@ impl StdEnv {
             })?,
         };
         if !no_system {
-            out.push(match var("GIT_CONFIG_SYSTEM") {
-                Some(v) => v,
-                None if self.prefix == b"/usr" => b"/etc/gitconfig".to_vec(),
-                None => {
-                    let mut p = self.prefix.clone();
-                    p.extend_from_slice(b"/etc/gitconfig");
-                    p
-                }
-            });
+            out.push((
+                Scope::System,
+                match var("GIT_CONFIG_SYSTEM") {
+                    Some(v) => v,
+                    None if self.prefix == b"/usr" => b"/etc/gitconfig".to_vec(),
+                    None => {
+                        let mut p = self.prefix.clone();
+                        p.extend_from_slice(b"/etc/gitconfig");
+                        p
+                    }
+                },
+            ));
         }
         match var("GIT_CONFIG_GLOBAL") {
-            Some(v) => out.push(v),
+            Some(v) => out.push((Scope::Global, v)),
             None => {
                 let home = self.home.clone();
                 match var("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
                     Some(mut x) => {
                         x.extend_from_slice(b"/git/config");
-                        out.push(x);
+                        out.push((Scope::Global, x));
                     }
                     None => {
                         if let Some(mut h) = home.clone() {
                             h.extend_from_slice(b"/.config/git/config");
-                            out.push(h);
+                            out.push((Scope::Global, h));
                         }
                     }
                 }
                 if let Some(mut h) = home {
                     h.extend_from_slice(b"/.gitconfig");
-                    out.push(h);
+                    out.push((Scope::Global, h));
                 }
             }
         }
@@ -328,9 +346,9 @@ impl StdEnv {
                 .and_then(|c| c.get_bool("extensions.worktreeconfig"))
                 .is_some_and(|r| r == Ok(true))
         });
-        out.push(bytes(&config));
+        out.push((Scope::Local, bytes(&config)));
         if worktree_config {
-            out.push(bytes(&git_dir.join("config.worktree")));
+            out.push((Scope::Worktree, bytes(&git_dir.join("config.worktree"))));
         }
         Ok(out)
     }
