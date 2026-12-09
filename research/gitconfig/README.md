@@ -91,6 +91,11 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `pushurl` lines, with what `git remote get-url [--push] --all` and
   `git ls-remote --get-url` print; `crates/gitconfig/tests/insteadof.rs`
   holds `gitconfig::remote` to it. FINDINGS.md §19.
+- `credential/probe.py` → `credential-git-*.tsv`: 4,176 configs of
+  `credential.*` / `credential.<url>.*` entries (48 patterns against 24
+  URLs, then random lists) with the helpers `git credential fill` ran,
+  the lines each got, and git's stderr; `crates/gitconfig/tests/credential.rs`
+  holds `gitconfig::credential` to it. FINDINGS.md §21.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.
