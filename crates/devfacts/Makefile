@@ -27,9 +27,13 @@
 #               against the `covarr gen` / `covarr check` command line (built
 #               into target/devfacts-oracle) and generated tables through
 #               `covarr verify` and covarr's Python verify_ca.py
+#             - oracle (lockfiles): lockdiff's 18 npm 6/8/12 lockfile pairs
+#               (node-semver change lists) through lockfile_diff as texts,
+#               commit vs working tree and commit vs commit; its 12 tampered
+#               lockfiles raise exactly their signals through git
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
-#               cannot be left, whatif writes nothing, the binary speaks MCP
+#               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP
 #               over stdio, the command line keeps its exit statuses, every
 #               console example in README.md reproduces byte for byte
 # No wasm32 build: the tools read the file system and the binary serves
