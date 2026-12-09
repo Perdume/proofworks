@@ -375,7 +375,17 @@ recipe() {
     expect crates/checkdigit/tests/data/oracle.tsv crates/checkdigit/tests/data/profiles.tsv
     run research/checkdigit/oracle python3 -I gen.py
     ;;
-  uriref) go_then_py research/round41/uriref crates/uriref/tests/corpus.rs ;;
+  uriref)
+    go_then_py research/round41/uriref crates/uriref/tests/corpus.rs
+    # The python / go join models: CPython urljoin and Go ResolveReference
+    # on the same pairs (research/uriref/join).
+    stage research/uriref/join
+    expect crates/uriref/tests/join_corpus.rs
+    run research/uriref/join python3 -I gen_cases.py
+    run research/uriref/join python3 -I oracle_py.py
+    run research/uriref/join go run oracle.go
+    run research/uriref/join python3 -I build.py
+    ;;
 
   cbor)
     need_python

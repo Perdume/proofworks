@@ -22,6 +22,10 @@
 #               satisfies/desugar/maxSatisfying; license_check on npm
 #               spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1;
 #               k8s_quantity on apimachinery v0.37.3 parse/String()/Cmp
+#             - oracle: url_resolve on uriref's join corpus (10,421 pairs; real
+#               CPython 3.13 urljoin and go1.24.7 ResolveReference answers),
+#               every cause checked against the readers' answers there and on
+#               random pairs
 #             - oracle: test_matrix check against a brute-force count over every
 #               valid row of random constrained models; generate and check
 #               against the `covarr gen` / `covarr check` command line (built

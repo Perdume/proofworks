@@ -1,6 +1,6 @@
 # devfacts
 
-**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm and Kubernetes actually do**, instead of letting it guess. One binary, no third-party code.
+**An MCP server that tells an AI agent what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes and URL resolvers actually do**, instead of letting it guess. One binary, no third-party code.
 
 Ask a model whether a file is ignored, who has to review a path, or what indentation a file uses, and it answers from a mental model of the tool. The model is wrong in exactly the cases that matter:
 
@@ -11,11 +11,12 @@ Ask a model whether a file is ignored, who has to review a path, or what indenta
 - in robots.txt `Disallow: /private` also blocks `/private-notes`, a `User-agent: GPTBot` group replaces the `*` group for GPTBot instead of adding to it, and Googlebot takes the longest matching rule while Python's `urllib.robotparser` before 3.13.14 takes the first;
 - the cron line `0 0 1 * MON` runs on the 1st **and** on every Monday, and a 02:30 job on a DST night runs at 03:00 under cronie but not at all in a Kubernetes CronJob;
 - npm's `^0.2.3` stops before 0.3.0 and never picks `0.2.4-beta.1`; `Apache 2.0` and `mit` are not SPDX ids; Kubernetes stores `0.5` as `500m`, and `1G` is less than `1Gi`;
-- a hand-made pairwise table that puts every browser on two systems still misses pairs, a Safari-on-Linux row tests nothing when Safari runs only on macOS, and a constraint naming `"Mac OS"` instead of `"macOS"` silently does nothing.
+- a hand-made pairwise table that puts every browser on two systems still misses pairs, a Safari-on-Linux row tests nothing when Safari runs only on macOS, and a constraint naming `"Mac OS"` instead of `"macOS"` silently does nothing;
+- Python's `urljoin("s3://bucket/a/b", "../c")` is just `../c`, `http:faq` on an https page is the host `faq` to a browser but a separate URI to Go, `x//y` loses a slash in `urljoin`, and an empty `href` keeps the page's `#fragment` in Go and Python but not in browsers.
 
 Each devfacts tool answers from an engine of this workspace that is checked against the real program, and names the rule that decided.
 
-> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값을 알려 주고, 조합 테스트(pairwise·t-wise) 표를 만들거나 기존 테스트 표가 빠뜨린 값 조합과 제약을 어긴 행을 찾아 줍니다(돌려주는 표는 매번 전수 재검). 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
+> 한국어 요약: AI 에이전트가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes의 동작을 추측하지 않고 정답을 받도록 하는 MCP 서버입니다. 경로가 무시되는지와 그 이유(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기, CODEOWNERS 소유자(마지막 일치 규칙, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성, robots.txt가 크롤러(Googlebot, GPTBot 등)의 URL 접근을 막는지와 Google·Python 파서가 엇갈리는지, cron 식이 스케줄러(cronie·Kubernetes·Quartz·GitHub Actions·AWS)별로 실제 언제 도는지(시간대·서머타임 포함), npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인 목록 충족 여부, Kubernetes 수량이 저장되는 값을 알려 주고, 조합 테스트(pairwise·t-wise) 표를 만들거나 기존 테스트 표가 빠뜨린 값 조합과 제약을 어긴 행을 찾아 주고(돌려주는 표는 매번 전수 재검), 상대 URL(링크, 리디렉션 Location)이 브라우저(WHATWG)·RFC 3986·Python urljoin·Go에서 각각 어디로 풀리는지와 서로 다른 이유를 알려 줍니다. 각 도구의 엔진은 실제 프로그램과 대조 검증됐고, 외부 의존성은 없습니다.
 
 ## Install and register
 
@@ -50,6 +51,7 @@ Paths are relative to the project root: the tool's `root` argument, else `$CLAUD
 | `license_check` | whether a package.json `license` is valid for npm, each problem with a suggested fix, the parsed tree, deprecated ids, and whether it satisfies an approved list exactly as npm spdx-satisfies decides, through which alternative | `Apache 2.0`, `mit`, `GPL-2.0 +`; treating `GPL-2.0` as a current id; "MIT OR GPL-3.0 needs GPL approved" |
 | `k8s_quantity` | whether the Kubernetes API server accepts each quantity, what it stores (`String()`), the exact value, `Value()`/`MilliValue()`, and the order of the quantities | `0.5` CPU is kept as written; `1G` equals `1Gi`; `1e3` and `1k` differ |
 | `test_matrix` | `generate`: a small table in which every combination of values of every 2 (or 3, 4) parameters appears, every row satisfies the PICT constraints and given rows are kept; `check`: the combinations an existing table misses, the rows that break a constraint, the fewest rows any complete table needs, constraints that remove a value or do nothing. Every table is recounted before it is returned | "this table covers every pair"; counting a row that cannot run; a misspelled value in a constraint that silently removes or keeps combinations |
+| `url_resolve` | what each relative reference resolves to against a base in the WHATWG URL Standard (browsers, `new URL()`), RFC 3986 §5.2, Python's `urljoin` and Go's `ResolveReference`; where they disagree, the components that differ and the mechanism behind it | "`urljoin` works like a browser"; "`http:faq` is a relative link"; "an empty `href` is the same page without the fragment everywhere" |
 
 Every result carries a one-sentence `summary` and a structured result that matches the tool's `outputSchema`; clients that do not read structured content get the same JSON as a second text block.
 
@@ -203,6 +205,24 @@ $ devfacts call test_matrix '{"mode":"generate","parameters":{"OS":["Linux","mac
 constraints[1]: IF [OS] = "Mac OS" THEN [Browser] <> "Edge" excludes no row: it holds for every combination (is a value or parameter in its condition misspelled?)
 ```
 
+Relative URLs need no files either. Python's `urljoin` resolves only for the schemes it lists, so against an `s3://` base it hands the reference back:
+
+```console
+$ devfacts call --summary url_resolve '{"base":"s3://bucket/reports/2026/q4.csv","references":["../summary.csv"]}'
+The readers disagree on `../summary.csv`: whatwg, rfc3986 and go give `s3://bucket/reports/summary.csv`; python gives `../summary.csv`. Python's urljoin resolves only against the schemes in urllib.parse.uses_relative (http, https, ftp, file, ws, wss, sftp, svn and a few more); the base's scheme `s3:` is not one of them, so urljoin returns the reference unchanged.
+$ devfacts call url_resolve '{"base":"https://example.com/docs/guide/intro.html#setup","references":["","http:faq","..\\api/"," next.html","%2e%2e/faq","x//y"]}' | python3 -c 'import json,sys; [print(repr(r["reference"]), *[a["reader"] + "=" + str(a["result"]) for a in r["answers"]]) for r in json.load(sys.stdin)["results"]]'
+'' whatwg=https://example.com/docs/guide/intro.html rfc3986=https://example.com/docs/guide/intro.html python=https://example.com/docs/guide/intro.html#setup go=https://example.com/docs/guide/intro.html#setup
+'http:faq' whatwg=http://faq/ rfc3986=http:faq python=http:faq go=http:faq
+'..\\api/' whatwg=https://example.com/docs/api/ rfc3986=https://example.com/docs/guide/..\api/ python=https://example.com/docs/guide/..\api/ go=https://example.com/docs/guide/..%5Capi/
+' next.html' whatwg=https://example.com/docs/guide/next.html rfc3986=https://example.com/docs/guide/ next.html python=https://example.com/docs/guide/next.html go=https://example.com/docs/guide/%20next.html
+'%2e%2e/faq' whatwg=https://example.com/docs/faq rfc3986=https://example.com/docs/guide/%2e%2e/faq python=https://example.com/docs/guide/%2e%2e/faq go=https://example.com/docs/guide/%2e%2e/faq
+'x//y' whatwg=https://example.com/docs/guide/x//y rfc3986=https://example.com/docs/guide/x//y python=https://example.com/docs/guide/x/y go=https://example.com/docs/guide/x//y
+$ devfacts call --summary url_resolve '{"base":"http://example.com/files/","references":["100%.html"]}'
+The readers disagree on `100%.html`: whatwg, rfc3986 and python give `http://example.com/files/100%.html`; go fails (url.Parse (reference): invalid URL escape). Go's url.Parse rejects a `%` that is not followed by two hex digits (and, in a host, any escape of an ASCII byte other than %25); the other readers keep the `%` as written.
+```
+
+Each result also lists the components that differ (`scheme`, `authority`, `path`, `query`, `fragment`, with `same_after` when the values only differ in percent-encoding, letter case or a default port) and every cause that applies, such as `backslash`, `whitespace` and `encoded-dot-segment` for the browser's readings above.
+
 ## Command line
 
 ```console
@@ -217,6 +237,7 @@ semver_check          Which versions an npm range accepts
 license_check         Is this license expression valid and approved
 k8s_quantity          What Kubernetes stores for a quantity
 test_matrix           Pairwise / t-wise test table (generate or check)
+url_resolve           What a relative URL resolves to in browsers, RFC 3986, Python and Go
 ```
 
 - `devfacts mcp`: serve MCP over stdin/stdout, one JSON-RPC message per line (protocol layer: [mcpserve](../mcpserve), the 2026-07-28 stateless protocol and the `initialize` handshake of 2024-11-05 to 2025-11-25).
@@ -236,6 +257,7 @@ test_matrix           Pairwise / t-wise test table (generate or check)
 - **license_check against npm**: 11,471 expressions (validity and tree) recorded from spdx-expression-parse 5.0.0 and 8,047 policy cases from spdx-satisfies 6.0.1, including where spdx-satisfies throws (it parses with spdx-expression-parse 3.0.1, so lower-case `or` and `LicenseRef-x WITH y` throw there): the tool then gives no verdict and says why.
 - **k8s_quantity against apimachinery v0.37.3**: 40,713 strings (accepted or not, `String()`, `Value()`, `MilliValue()`, exact value) and 7,183 `Cmp` pairs recorded from `k8s.io/apimachinery/pkg/api/resource`.
 - **test_matrix against brute force and covarr**: on 147 random constrained models with random tables (some rows partial, some breaking a constraint), `check` equals a brute-force count that enumerates every valid row: required and missing combinations (the full list), excluded combinations, invalid and incomplete rows, the lower bound; `generate` with those rows keeps them and covers everything, or names the first row no valid row extends. Every generated table in the tests is recounted with covarr's `verify_space` outside the tool. `generate` equals `covarr gen` byte for byte on 10 models (the PICT user guide's disk model, covarr's documented model with aliases, a negative value, a sub-model and `LIKE`, uniform models, covarr's constrained benchmark models) and with seed rows; `check` equals `covarr check` on 17 tables; uniform tables for t = 2 to 4 pass `covarr verify` and covarr's independent Python `verify_ca.py` as certificates.
+- **url_resolve against CPython and Go**: all 10,421 (base, reference) pairs of uriref's join corpus (hand-picked bases and references, the RFC 3986 §5.4 table and random pairs built from trap pieces) go through the tool grouped by base; the python answers equal CPython 3.13.18 `urllib.parse.urljoin` and the go answers go1.24.7 `url.Parse` + `ResolveReference` + `String()` on every pair, errors included. The whatwg answers come from urlguard (all 979 WPT `urltestdata` entries) and the rfc3986 answers from `uriref::resolve` (the RFC 3986 §5.4 table). Every cause the tool gives is checked against the readers' own answers on every pair it is given for, often by resolving the input again with the cause undone (the reference with `\` turned into `/` must give the browser the same URL), there and on 60,000 random pairs; 8,324 of the 8,331 disagreeing corpus pairs carry a named cause, an error message or an equivalence. The uriref models are also compared with the real CPython and Go on fresh random pairs in uriref's `make verify-full`.
 - **Live, beyond the recordings** (`make verify-full`, needs node, npm and Go): random ranges, versions, SPDX expressions and policies sent to `devfacts mcp` over stdio and compared with the real semver 7.8.6, spdx-expression-parse 5.0.0 and spdx-satisfies 6.0.1 (13,000 ranges and 13,000 expressions with policies over six seeds while building this, all equal), and fresh quantities and pairs labelled by the pinned apimachinery oracle (60,000 strings and 8,467 `Cmp` pairs over three seeds, all equal).
 - **Contract**: every structured result in every test matches the tool's `outputSchema`; every schema stays inside the subset `mcpserve::schema::validate` checks; arguments outside the schema are tool errors; `..`, outside absolute paths and escaping symbolic links are refused by every tool; `gitignore_whatif` writes nothing; the binary answers `initialize`, `tools/list` and `tools/call` over stdio; every console example in this README reproduces.
 
@@ -251,4 +273,5 @@ test_matrix           Pairwise / t-wise test table (generate or check)
 - `semver_check` follows npm only (node-semver with default options, no `includePrerelease` or `loose`); Cargo, pip and Go ranges read differently and the tool says where.
 - `license_check` uses the license list bundled with npm's packages (spdx-license-ids 3.0.24, spdx-exceptions 2.5.0); it does not read license files or decide compatibility between licenses.
 - `k8s_quantity` takes at most 100 quantities per call.
+- `url_resolve` resolves at most 500 references per call, each and the base at most 8,192 characters; it computes and fetches nothing. The WHATWG reading is the current URL Standard; shipping engines (a given Chrome, Safari or Node release) can lag it in rare corners. The Python reading is CPython 3.13 (3.12 and earlier differ in how `urlunsplit` writes an empty host); the Go reading is Go 1.24.
 - `test_matrix` takes strengths 2 to 4 (sub-models `{A, B} @ n` for more on some parameters) and models of at most 20,000,000 required combinations. The search stops at its move budget (default 1,000,000, `budget.moves`) or after 10 s (`budget.seconds`, at most 60); a table the clock stopped is still recounted but may differ between runs (`search.deterministic: false`). Tables are small, not proven minimal: `lower_bound` is the proven floor. Parameter and value names from `parameters` may not contain `,`, `|`, `:` (names) or tabs, since PICT models cannot express them.
