@@ -272,6 +272,10 @@ JSON_CASES = [
     ("checkdigit", ["gen", "-s", "iban", "--json", "GBWEST12345698765432", NASTY]),
     ("checkdigit", ["profile", "-s", "luhn", "-n", "4..5", "--json"]),
     ("checkdigit", ["code", "--json", "{r:research/checkdigit/codes/q10_L3_all.txt}"]),
+    ("httpcache", ["--json", "--compare", "-R", "Cache-Control: max-age=60, " + NASTY, "-R", "Set-Cookie: " + NASTY, "--after", "90"]),
+    ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
+    ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
+                                                               "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
