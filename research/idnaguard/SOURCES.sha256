@@ -1,0 +1,18 @@
+# Upstream inputs of the generated tables and the checked-in test data.
+# fetch.sh downloads them into a data directory and checks these hashes.
+# sha256  file  url
+a03b1eb38032268c696406a83f0972d6a815acd2c8d4151d42ec0fda70ffced1  IdnaMappingTable.txt  https://www.unicode.org/Public/18.0.0/idna/IdnaMappingTable.txt
+0236b75c5b20dfd857b3b5cf75509887959d6ab00d6c7bda9b7dc3df518c1fde  IdnaTestV2.txt  https://www.unicode.org/Public/18.0.0/idna/IdnaTestV2.txt
+d99cba9b2c4cb418f68cfa2e43447cdbff1bfd8b64209ab8eec83f3b131d284d  Idna2008.txt  https://www.unicode.org/Public/18.0.0/idna/Idna2008.txt
+0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950  UnicodeData.txt  https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt
+98ac7f67d985fe781e317f6182e885e94cabb0c314769e6dd73e48b226931ccd  DerivedNormalizationProps.txt  https://www.unicode.org/Public/18.0.0/ucd/DerivedNormalizationProps.txt
+ef6b2611cfb660dba3f6b458b9eb4b05f44ed2417302ee7749d7f0f348793121  DerivedCombiningClass.txt  https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedCombiningClass.txt
+d9e23222522551348ea1ccfbb4f62efbf98982afb95840f8959c08ed992c5607  DerivedBidiClass.txt  https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedBidiClass.txt
+e2408ff2c92b175b0f7bf62c989bbb54c7b077528fe31f8d69b96fa09e7d61ed  DerivedJoiningType.txt  https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedJoiningType.txt
+d6b151d2d40ee9b1876d26f417980f45ffae47b6055ccf7203cb31f07a030f94  DerivedGeneralCategory.txt  https://www.unicode.org/Public/18.0.0/ucd/extracted/DerivedGeneralCategory.txt
+0071fd81b6aeae25f6e8bce8efec3066a6476a91b49bdb2f52dc76e817862a6a  Scripts.txt  https://www.unicode.org/Public/18.0.0/ucd/Scripts.txt
+25a50d816764b04abfb4a646d3eb2b2a803284c3873d9a06757b94fe4513dde3  NormalizationTest.txt  https://www.unicode.org/Public/18.0.0/ucd/NormalizationTest.txt
+5e444028b6e76d96f9dc509609c5e3222bf609056f35e5fcde7e6fb8a58cd446  UnicodeData-3.2.0.txt  https://www.unicode.org/Public/3.2-Update/UnicodeData-3.2.0.txt
+1d3a450d0f39902710df4972ac4a60ec31fbcb54ffd4d53cd812fc1200c732cb  CompositionExclusions-3.2.0.txt  https://www.unicode.org/Public/3.2-Update/CompositionExclusions-3.2.0.txt
+eb722fa698fb7e8823b835d9fd263e4cdb8f1c7b0d234edf7f0e3bd2ccbb2c79  rfc3454.txt  https://www.rfc-editor.org/rfc/rfc3454.txt
+84de621e5239676e59e5a3e68ef3e2b1acde9da5480a633d2ef446ef03238b76  wpt_IdnaTestV2.json  https://raw.githubusercontent.com/web-platform-tests/wpt/master/url/resources/IdnaTestV2.json

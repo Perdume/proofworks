@@ -1,0 +1,16 @@
+# Oracle harness for idnaguard (not part of the workspace: external dependencies).
+# build.sh copies this to /tmp/idnaguard-oracle/Cargo.toml and fills in IDNAGUARD_PATH.
+[package]
+name = "idnaguard-oracle"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+idna = "=1.1.0"
+idnaguard = { path = "IDNAGUARD_PATH" }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
