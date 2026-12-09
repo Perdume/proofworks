@@ -1,0 +1,23 @@
+[package]
+name = "sheetmap"
+version = "0.1.0"
+description = "Recipe engine that turns one table into another form (order sheet → courier upload form): a versioned JSON recipe of output columns and row steps, Korean phone/postal-code/date/number normalizers, warnings instead of silent changes, and a plain-Korean explanation of every recipe"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/sheetmap"
+publish = false
+keywords = ["spreadsheet", "korean", "csv", "transform", "no_std"]
+categories = ["text-processing", "no-std", "command-line-utilities"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "sheetmap"
+path = "src/main.rs"
+required-features = ["std"]

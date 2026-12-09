@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=32 (coset union (8 cosets of a balanced 2-dim. code, 1 zero columns, 32 rows))
-# moves=8400896 lower_bound=16
+# moves=8607744 lower_bound=16
 ca 32 4 13 2
 0000000000000
 0101101101101

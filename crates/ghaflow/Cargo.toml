@@ -1,0 +1,22 @@
+[package]
+name = "ghaflow"
+version = "0.1.0"
+description = "Zero-dependency GitHub Actions matrix expansion: the exact jobs, values and check names a strategy.matrix produces (include, exclude, 256-job limit, fromJSON), checked against real workflow runs"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/ghaflow"
+publish = false
+keywords = ["github-actions", "matrix", "workflow", "ci", "no_std"]
+categories = ["development-tools", "parser-implementations", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "ghaflow"
+required-features = ["std"]
