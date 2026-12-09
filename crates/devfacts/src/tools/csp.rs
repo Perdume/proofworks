@@ -10,7 +10,7 @@
 //!   re-checked before it is offered; and the policies' lint.
 //!
 //! Engine: `cspguard` (Chromium 158's CSP checks, compared with Chromium itself
-//! on 6,670 recorded cases on every gate run). The console messages and
+//! on 6,750 recorded cases on every gate run). The console messages and
 //! JavaScript errors are compared with the ones Chromium printed for the same
 //! cases (`tests/csp_oracle.rs`).
 
@@ -565,8 +565,9 @@ pub fn run(page: &Page, load: &Load) -> Vec<Step> {
                 redirected: false,
             };
             // fetch(), sendBeacon() and <audio>/<video> check the URL as
-            // written before upgrade-insecure-requests, then again after; an
-            // object that shows a document checks object-src, then its
+            // written before upgrade-insecure-requests, then again after
+            // (check_request does the same for media since cspguard #393);
+            // an object that shows a document checks object-src, then its
             // nested frame against frame-src.
             let fetch = (d == Destination::Connect
                 && matches!(url.scheme(), "http" | "https")

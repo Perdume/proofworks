@@ -1,6 +1,6 @@
 //! csp_check against Chromium.
 //!
-//! cspguard's oracle corpus (crates/cspguard/tests/data/cases.jsonl: 6,670
+//! cspguard's oracle corpus (crates/cspguard/tests/data/cases.jsonl: 6,750
 //! pages with their policies and one thing to try) was run in Chromium 158 by
 //! research/devfacts/csp/console.js, which recorded every console message of
 //! a violation, the error the page's JavaScript got, whether the code ran and
