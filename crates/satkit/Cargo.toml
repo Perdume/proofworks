@@ -1,0 +1,24 @@
+[package]
+name = "satkit"
+version = "0.1.0"
+description = "Zero-dependency no_std SAT and MaxSAT solver for the browser: CDCL with assumptions and unsat cores, DRAT proofs and a proof checker, cardinality and pseudo-Boolean encodings, weighted MaxSAT (OLL and linear search), DIMACS CNF/WCNF"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/satkit"
+publish = false
+keywords = ["sat", "maxsat", "cdcl", "drat", "no_std"]
+categories = ["algorithms", "mathematics", "no-std", "wasm"]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "satkit"
+path = "src/bin/satkit.rs"
+required-features = ["std"]
