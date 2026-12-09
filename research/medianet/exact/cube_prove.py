@@ -32,11 +32,21 @@ def sha(path):
     return h.hexdigest()[:16]
 
 
+def cnf_bytes(nvars, clauses, extra, comment):
+    return (f"c {comment}\np cnf {nvars} {len(clauses) + len(extra)}\n"
+            + "".join(" ".join(map(str, c)) + " 0\n" for c in clauses)
+            + "".join(" ".join(map(str, c)) + " 0\n" for c in extra)).encode()
+
+
 def write_cnf(path, nvars, clauses, extra, comment):
-    with open(path, "w") as f:
-        f.write(f"c {comment}\np cnf {nvars} {len(clauses) + len(extra)}\n")
-        f.write("".join(" ".join(map(str, c)) + " 0\n" for c in clauses))
-        f.write("".join(" ".join(map(str, c)) + " 0\n" for c in extra))
+    with open(path, "wb") as f:
+        f.write(cnf_bytes(nvars, clauses, extra, comment))
+
+
+def cnf_comment(k, n, h, restrict, rdepth, structural):
+    return (f"THR_{k}^{n} exactly {h} gates, maj_cnf.py"
+            + (f" --restrict {os.path.basename(restrict)} --rdepth {rdepth}" if restrict else "")
+            + (" --structural" if structural else ""))
 
 
 def refute(job):
@@ -67,24 +77,33 @@ def refute(job):
     return row
 
 
-def enum_cubes(n, depth, meta, clauses, nvars):
-    from pysat.solvers import Solver
-    l, r, t = meta["l"], meta["r"], meta["t"]
-    cubes = []
-    with Solver(name="m22", bootstrap_with=clauses) as S:
-        def rec(i, prefix):
-            if i == n + depth:
-                cubes.append(prefix)
-                return
-            for b in range(1, i):
-                for a in range(0, b):
-                    for ty in (0, 1):
-                        lits = [l[i][a], r[i][b], t[i] if ty else -t[i]]
-                        ok, _ = S.propagate(assumptions=prefix + lits)
-                        if ok:
-                            rec(i + 1, prefix + lits)
-        rec(n, [])
-    return cubes
+class Cuber:
+    """Unit-propagation-filtered enumeration of operand/type choices, one gate at a time."""
+
+    def __init__(self, n, meta, clauses):
+        from pysat.solvers import Solver
+        self.n, self.l, self.r, self.t = n, meta["l"], meta["r"], meta["t"]
+        self.S = Solver(name="m22", bootstrap_with=clauses)
+
+    def extend(self, prefix):
+        i = self.n + len(prefix) // 3
+        out = []
+        if i not in self.l:
+            return out
+        for b in range(1, i):
+            for a in range(0, b):
+                for ty in (0, 1):
+                    lits = [self.l[i][a], self.r[i][b], self.t[i] if ty else -self.t[i]]
+                    ok, _ = self.S.propagate(assumptions=prefix + lits)
+                    if ok:
+                        out.append(prefix + lits)
+        return out
+
+    def cubes(self, depth):
+        level = [[]]
+        for _ in range(depth):
+            level = [c for p in level for c in self.extend(p)]
+        return level
 
 
 def main():
@@ -92,67 +111,138 @@ def main():
     ap.add_argument("n", type=int); ap.add_argument("h", type=int); ap.add_argument("out")
     ap.add_argument("-k", type=int)
     ap.add_argument("--restrict"); ap.add_argument("--rdepth", type=int, default=1)
+    ap.add_argument("--structural", action="store_true")
     ap.add_argument("--depth", type=int, default=3)
     ap.add_argument("-j", type=int, default=os.cpu_count())
     ap.add_argument("--timeout", type=float, default=None)
+    ap.add_argument("--split", type=float, default=None,
+                    help="a cube still open after this many seconds is split on the next gate "
+                         "(its sub-cubes plus a cover proof replace it)")
+    ap.add_argument("--max-depth", type=int, default=8)
     ap.add_argument("--sample", type=int, default=0)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--lrat", action="store_true", help="CaDiCaL + LRAT instead of kissat + DRAT")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     table = maj_cnf.thr_size_table(a.restrict) if a.restrict else None
-    nvars, clauses, meta = maj_cnf.build(a.n, a.h, k=a.k, restrict=table, rdepth=a.rdepth)
+    nvars, clauses, meta = maj_cnf.build(a.n, a.h, k=a.k, restrict=table, rdepth=a.rdepth,
+                                         structural=a.structural)
     k = meta["k"]
-    name = f"THR{k}_{a.n}_g{a.h}" + (f"_r{a.rdepth}" if table else "")
+    name = f"THR{k}_{a.n}_g{a.h}" + (f"_r{a.rdepth}" if table else "") + ("s" if a.structural else "")
     base = os.path.join(a.out, name + "_base.cnf")
-    comment = (f"THR_{k}^{a.n} exactly {a.h} gates, maj_cnf.py"
-               + (f" --restrict {os.path.basename(a.restrict)} --rdepth {a.rdepth}" if table else ""))
+    comment = cnf_comment(k, a.n, a.h, a.restrict, a.rdepth, a.structural)
     write_cnf(base, nvars, clauses, [], comment)
     base_sha = sha(base)
     t0 = time.time()
-    cubes = enum_cubes(a.n, a.depth, meta, clauses, nvars)
+    cuber = Cuber(a.n, meta, clauses)
+    cubes = cuber.cubes(a.depth)
     t_enum = time.time() - t0
     cfile = os.path.join(a.out, name + f"_d{a.depth}.cubes")
-    with open(cfile, "w") as f:
-        f.write("".join(" ".join(map(str, c)) + " 0\n" for c in cubes))
     print(f"{name}: base {base_sha}, {len(cubes)} cubes (depth {a.depth}) in {t_enum:.1f}s", flush=True)
+
+    allcubes = {}          # tag -> literals (every cube ever created, for the cubes file)
+    status = {}            # tag -> "UNSAT" (verified) | "SPLIT" | other
+    children = {}          # tag -> list of sub-cube tags
+    rows = []
+    pool = Pool(a.j)
+    pending = [0]
+    t_start = time.time()
+
+    def submit(kind, tag, lits, subs, timeout):
+        p = os.path.join(a.out, f"{name}_{tag}.cnf")
+        if kind == "cube":
+            extra = [[x] for x in lits]
+        else:                                   # cover of `lits` by `subs`
+            extra = [[x] for x in lits] + [[-x for x in c] for c in subs]
+        write_cnf(p, nvars, clauses, extra, comment + f", {kind} {tag}")
+        pending[0] += 1
+        pool.apply_async(refute, ((f"{kind}:{tag}", p, timeout, a.lrat),), callback=done)
+
+    results = []
+
+    def done(row):
+        results.append(row)
+
+    def handle(row):
+        kind, tag = row["tag"].split(":", 1)
+        st = {10: "SAT", 20: "UNSAT", 124: "TIMEOUT"}.get(row["rc"], f"rc{row['rc']}")
+        if st == "UNSAT" and not row.get("verified"):
+            st = "UNSAT-UNCHECKED"
+        lits = allcubes.get(tag, [])
+        if kind == "cube" and st == "TIMEOUT" and a.split and len(lits) // 3 < a.max_depth and not a.sample:
+            subs = cuber.extend(lits)
+            ctags = []
+            for j, c in enumerate(subs):
+                ct = f"{tag}.{j}"
+                allcubes[ct] = c
+                ctags.append(ct)
+            children[tag] = ctags
+            st = "SPLIT"
+            submit("cover", tag, lits, subs, None)
+            for ct in ctags:
+                submit("cube", ct, allcubes[ct], None, None if (len(allcubes[ct]) // 3 >= a.max_depth) else a.split)
+        row["status"] = st
+        row["kind"] = kind
+        if kind == "cube":
+            status[tag] = st
+        else:
+            status["cover:" + tag] = st
+        rows.append(row)
+        print(f"[{time.time() - t_start:8.1f}s] {kind:5} {tag:>14} {st:8} {row['solve']:9.2f}s"
+              + (f" (+{row.get('check', 0)}s check)" if 'check' in row else ""), flush=True)
+
     idx = list(range(len(cubes)))
     if a.sample:
         random.Random(a.seed).shuffle(idx)
         idx = sorted(idx[: a.sample])
-    jobs = []
     for i in idx:
-        p = os.path.join(a.out, f"{name}_c{i}.cnf")
-        write_cnf(p, nvars, clauses, [[x] for x in cubes[i]], comment + f", cube {i}")
-        jobs.append((f"cube{i}", p, a.timeout, a.lrat))
+        allcubes[f"c{i}"] = cubes[i]
+        submit("cube", f"c{i}", cubes[i], None, a.split or a.timeout)
     if not a.sample:
-        p = os.path.join(a.out, f"{name}_cover.cnf")
-        write_cnf(p, nvars, clauses, [[-x for x in c] for c in cubes], comment + ", cover")
-        jobs.append(("cover", p, a.timeout, a.lrat))
-    rows = []
-    t0 = time.time()
-    with Pool(a.j) as pool:
-        for row in pool.imap_unordered(refute, jobs):
-            rows.append(row)
-            st = {10: "SAT", 20: "UNSAT", 124: "TIMEOUT"}.get(row["rc"], f"rc{row['rc']}")
-            print(f"[{time.time() - t0:8.1f}s] {row['tag']:>9} {st:7} {row['solve']:9.2f}s "
-                  f"{'verified' if row.get('verified') else ''}", flush=True)
-    rows.sort(key=lambda r: (r["tag"] == "cover", int(r["tag"][4:]) if r["tag"] != "cover" else 0))
-    allok = (not a.sample) and all(r["rc"] == 20 and r.get("verified") for r in rows)
+        allcubes["top"] = []
+        submit("cover", "top", [], cubes, None)
+    while pending[0]:
+        while results:
+            row = results.pop(0)
+            pending[0] -= 1
+            handle(row)
+        time.sleep(0.2)
+    pool.close(); pool.join()
+
+    with open(cfile, "w") as f:
+        for tag in sorted(allcubes, key=lambda t: [int(x) if x.isdigit() else -1 for x in t.lstrip("c").replace("top", "-1").split(".")]):
+            f.write(tag + "  " + " ".join(map(str, allcubes[tag])) + " 0\n")
+
+    def resolved(tag):
+        st = status.get(tag)
+        if st == "UNSAT":
+            return True
+        if st == "SPLIT":
+            return status.get("cover:" + tag) == "UNSAT" and all(resolved(c) for c in children[tag])
+        return False
+
+    allok = (not a.sample) and status.get("cover:top") == "UNSAT" and all(resolved(f"c{i}") for i in range(len(cubes)))
     cert = os.path.join(a.out, name + (f"_d{a.depth}.cert" if not a.sample else f"_d{a.depth}_sample.cert"))
     with open(cert, "w") as f:
-        f.write(f"# {comment}: cube-and-conquer, research/medianet/exact/cube_prove.py --depth {a.depth}\n")
-        f.write(f"# base_cnf_sha256 {base_sha}  cubes {len(cubes)}  cubes_sha256 {sha(cfile)}\n")
+        f.write(f"# {comment}: cube-and-conquer, research/medianet/exact/cube_prove.py --depth {a.depth}"
+                + (f" --split {a.split:g} --max-depth {a.max_depth}" if a.split else "") + "\n")
+        f.write(f"# base_cnf_sha256 {base_sha}  cubes {len(cubes)} (+{len(allcubes) - len(cubes) - 1} from splits)"
+                f"  cubes_sha256 {sha(cfile)}\n")
         f.write("# solver: " + ("cadical --lrat, lrat-check" if a.lrat else "kissat --unsat, drat-trim") + "\n")
-        f.write("# columns: tag  status  solve_s  check_s  cnf_sha256  proof_sha256  checker\n")
-        for r in rows:
-            st = {10: "SAT", 20: "UNSAT", 124: "TIMEOUT"}.get(r["rc"], f"rc{r['rc']}")
-            f.write(f"{r['tag']}  {st}  {r['solve']:.2f}  {r.get('check', '-')}  {r['cnf']}  "
-                    f"{r.get('proof', '-')}  {'VERIFIED' if r.get('verified') else '-'}\n")
+        f.write("# a SPLIT cube is replaced by its sub-cubes <tag>.<j> plus 'cover <tag>' (cube AND no sub-cube)\n")
+        f.write("# columns: kind  tag  status  solve_s  check_s  cnf_sha256  proof_sha256\n")
+        def key(r):
+            t = r["tag"].split(":", 1)[1]
+            return (t == "top", [int(x) for x in t.lstrip("c").split(".")] if t != "top" else [], r["kind"] == "cover")
+        for r in sorted(rows, key=key):
+            f.write(f"{r['kind']}  {r['tag'].split(':', 1)[1]}  {r['status']}  {r['solve']:.2f}  {r.get('check', '-')}  "
+                    f"{r['cnf']}  {r.get('proof', '-')}\n")
         tot = sum(r["solve"] for r in rows)
-        f.write(f"# total solve {tot:.0f}s over {len(rows)} CNFs\n")
+        f.write(f"# total solve {tot:.0f}s over {len(rows)} CNFs, wall {time.time() - t_start:.0f}s on {a.j} jobs\n")
         if allok:
-            f.write(f"THR_{k}^{a.n}: exactly {a.h} gates refuted (all cubes and cover UNSAT, proofs verified)\n")
+            f.write(f"THR_{k}^{a.n}: exactly {a.h} gates refuted (all cubes and covers UNSAT, proofs verified)\n")
+        elif not a.sample:
+            f.write(f"THR_{k}^{a.n}: exactly {a.h} gates NOT refuted\n")
     print(open(cert).read().splitlines()[-1])
     sys.exit(0 if allok or a.sample else 1)
 

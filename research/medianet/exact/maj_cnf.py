@@ -30,7 +30,8 @@ decode_circuit.py turn a model into a .mm program.
 import argparse, itertools, json, os, sys
 
 
-def build(n, g, distinct=True, input_order=True, cube=None, k=None, restrict=None, rdepth=1):
+def build(n, g, distinct=True, input_order=True, cube=None, k=None, restrict=None, rdepth=1,
+          structural=False):
     if k is None:
         assert n % 2 == 1 and n >= 3
         k = (n + 1) // 2
@@ -170,7 +171,7 @@ def build(n, g, distinct=True, input_order=True, cube=None, k=None, restrict=Non
         for lit in cube:
             add([lit])
     if restrict:
-        add_restrictions(n, g, k, rows, x, gates, restrict, rdepth, new, add)
+        add_restrictions(n, g, k, rows, x, gates, restrict, rdepth, new, add, l, r, t, structural)
     meta = {"n": n, "g": g, "k": k, "rows": R, "l": {i: l[i] for i in gates}, "r": {i: r[i] for i in gates},
             "t": t, "vars": nv[0], "clauses": len(clauses)}
     return nv[0], clauses, meta
@@ -186,7 +187,7 @@ def thr_size_table(path):
     return tab
 
 
-def add_restrictions(n, g, k, rows, x, gates, table, depth, new, add):
+def add_restrictions(n, g, k, rows, x, gates, table, depth, new, add, l=None, r=None, t=None, structural=False):
     """Restriction counting constraints (gate elimination made exact by small known sizes).
 
     Fix a set F of inputs (|F| <= depth) to constants c, with o ones. The circuit then computes
@@ -240,6 +241,24 @@ def add_restrictions(n, g, k, rows, x, gates, table, depth, new, add):
                         if m >= j:
                             break
                         add([-v] + [diff(j, m, row) for row in S])
+                if structural:
+                    # Selector-level shortcuts of the same fact. On S a fixed input is a constant;
+                    # Z[j] marks gates that are that constant on S through a chain of ANDs (fixed 0)
+                    # or ORs (fixed 1) starting at a fixed input. A gate reading a fixed input or a
+                    # Z gate is constant or a copy of its other operand on S, so it is not new.
+                    for a, b in zip(F, c):
+                        Z = {}
+                        for jj, j in enumerate(gl):
+                            Z[j] = new()
+                            same = -t[j] if b == 1 else t[j]       # literal "j is NOT the absorbing type"
+                            reads = []
+                            for src in [a] + [m for m in gl if m < j]:
+                                for sv in ([l[j][src]] if src in l[j] else []) + ([r[j][src]] if src in r[j] else []):
+                                    reads.append((sv, None if src == a else Z[src]))
+                            for sv, z in reads:
+                                cond = [-sv] + ([-z] if z is not None else [])
+                                add(cond + [-newv[jj]])            # reads a constant: not new
+                                add(cond + [same, Z[j]])           # absorbing gate: constant too
                 # at least s of newv true  <=>  at most M = g - s of them false (sequential counter)
                 M = g - s
                 lits = [-v for v in newv]
@@ -277,16 +296,19 @@ if __name__ == "__main__":
     ap.add_argument("--restrict", help="file of proven THR size lower bounds 'n k size' -> add "
                     "restriction counting constraints (see add_restrictions)")
     ap.add_argument("--rdepth", type=int, default=1, help="fix up to this many inputs (default 1)")
+    ap.add_argument("--structural", action="store_true", help="selector-level clauses for the "
+                    "restriction constraints (gates reading a fixed input, or an AND/OR of one, are not new)")
     a = ap.parse_args()
     table = thr_size_table(a.restrict) if a.restrict else None
     nvars, cls, meta = build(a.n, a.g, distinct=not a.no_distinct, input_order=not a.no_input_order,
-                             k=a.k, restrict=table, rdepth=a.rdepth)
+                             k=a.k, restrict=table, rdepth=a.rdepth, structural=a.structural)
     out = open(a.out, "w") if a.out else sys.stdout
     if a.k is None and not table:
         title = f"MAJ_{a.n} exact synthesis"
     else:
         title = f"THR_{meta['k']}^{a.n} exact synthesis"
-    extra = f", restrict={os.path.basename(a.restrict)} depth {a.rdepth}" if table else ""
+    extra = (f", restrict={os.path.basename(a.restrict)} depth {a.rdepth}" + (" structural" if a.structural else "")
+             if table else "")
     write_dimacs(out, nvars, cls, f"{title}, AND/OR fan-in 2, exactly {a.g} gates, "
                  f"distinct={not a.no_distinct}, input_order={not a.no_input_order}, care rows={meta['rows']}{extra}")
     if a.map:

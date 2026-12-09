@@ -71,6 +71,15 @@ new-indicators that imply the three "differs" conditions) removes no circuit tha
 THR_k^n. When s(...) > h the CNF gets a unit contradiction. The table may contain only proven
 lower bounds; `certs/THR_table.txt` lists each entry with the certificate it comes from.
 
+**Selector-level form (`--structural`).** The same fact, stated on operand choices so that it
+fires before any value is fixed: on R(F, c) a fixed input is a constant b. Call a gate *absorbed*
+if it is an AND (b = 0) or OR (b = 1) that reads a fixed input or an absorbed gate; by induction an
+absorbed gate is the constant b on R(F, c). A gate that reads a fixed input or an absorbed gate is
+constant or equal to its other operand on R(F, c), so it is not new. The CNF has one indicator
+per (fixed input, gate) that is forced true for absorbed gates, and clauses "reads a fixed input
+or an absorbed gate => not new". A real circuit satisfies them with the indicators set exactly on
+the absorbed gates, so no circuit is removed.
+
 **Sanity checks.** `restrict_profile.py` counts the new gates of known circuits under every 1-
 and 2-input restriction; every count is at or above the table value (median7: 15..17 new gates
 under one fixed input, 10..12 under two; median5_exact: 7 and 2/4). On MAJ_5 the restricted
