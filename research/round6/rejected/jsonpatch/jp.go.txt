@@ -1,0 +1,65 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+
+	jsonpatch "github.com/evanphx/json-patch/v5"
+)
+
+type T struct {
+	Doc      json.RawMessage `json:"doc"`
+	Patch    json.RawMessage `json:"patch"`
+	Expected json.RawMessage `json:"expected"`
+	Error    *string         `json:"error"`
+	Comment  string          `json:"comment"`
+	Disabled bool            `json:"disabled"`
+}
+
+func main() {
+	var all []T
+	for _, f := range []string{"tests.json", "spec_tests.json"} {
+		b, _ := os.ReadFile("/tmp/probe_r6/jsonpatch/" + f)
+		var ts []T
+		json.Unmarshal(b, &ts)
+		all = append(all, ts...)
+	}
+	match, div := 0, 0
+	for _, t := range all {
+		if t.Doc == nil || t.Patch == nil || t.Disabled {
+			continue
+		}
+		expectErr := t.Error != nil
+		p, err := jsonpatch.DecodePatch(t.Patch)
+		var res []byte
+		if err == nil {
+			res, err = p.Apply(t.Doc)
+		}
+		gotErr := err != nil
+		ok := false
+		if expectErr {
+			ok = gotErr
+		} else if !gotErr {
+			if t.Expected == nil {
+				ok = true
+			} else {
+				var a, b any
+				json.Unmarshal(res, &a)
+				json.Unmarshal(t.Expected, &b)
+				x, _ := json.Marshal(a)
+				y, _ := json.Marshal(b)
+				ok = string(x) == string(y)
+			}
+		}
+		if ok {
+			match++
+		} else {
+			div++
+			if div <= 20 {
+				fmt.Printf("  expect_err=%v gotErr=%v  %s\n", expectErr, gotErr, t.Comment)
+			}
+		}
+	}
+	fmt.Printf("go evanphx/json-patch v5: %d match, %d divergent\n", match, div)
+}

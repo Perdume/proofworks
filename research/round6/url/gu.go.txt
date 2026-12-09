@@ -1,0 +1,50 @@
+package main
+
+import (
+	"encoding/json"
+	"net/url"
+	"os"
+)
+
+type Case struct {
+	Input string `json:"input"`
+	Base  string `json:"base"`
+}
+
+func host(input, base string) string {
+	var u *url.URL
+	var err error
+	if base != "" {
+		b, e := url.Parse(base)
+		if e != nil {
+			return "ERR"
+		}
+		u, err = b.Parse(input)
+	} else {
+		u, err = url.Parse(input)
+	}
+	if err != nil {
+		return "ERR"
+	}
+	return u.Hostname()
+}
+
+func main() {
+	var cases []Case
+	b, _ := os.ReadFile("/tmp/probe_r6/url/cases.json")
+	json.Unmarshal(b, &cases)
+	var conf []string
+	c, _ := os.ReadFile("/tmp/probe_r6/url/conf.json")
+	json.Unmarshal(c, &conf)
+
+	oc := make([]string, len(cases))
+	for i, cs := range cases {
+		oc[i] = host(cs.Input, cs.Base)
+	}
+	ocf := make([]string, len(conf))
+	for i, s := range conf {
+		ocf[i] = host(s, "")
+	}
+	o, _ := json.Marshal(map[string]any{"cases": oc, "conf": ocf})
+	os.WriteFile("/tmp/probe_r6/url/o_go.json", o, 0644)
+}
