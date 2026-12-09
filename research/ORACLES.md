@@ -70,6 +70,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | ecfg | PyPI editorconfig 0.17.1 + editorconfig-core-test@895b3a6 | `tests/corpus.rs` |
 | floatparse | Go `ParseFloat`, Python `float`, Node `Number`/`parseFloat`, C17 `strtod` | `o_{go,py,node,c}.txt`, `tests/oracle.rs` |
 | fnv | Go `hash/fnv` | `tests/corpus.rs` |
+| ghaflow | github.com workflow runs (recorded once; re-run by hand, research/ghaflow/README.md) | `research/ghaflow/oracle/{cases.json,workflows/*.yml,observed.json}` re-derived from `cases.py` and the stored API answers in `raw/` |
 | globdiff | npm minimatch 9.0.9/10.2.6/11.0.12, picomatch 4.0.7/4.0.3/2.3.2 (Node 22); bash 5.3 + patches 001-020 and git 2.56.1 built from release tarballs; PyPI editorconfig 0.17.1 | `tests/corpus/{random,suites,findings}.txt` |
 | hexguard | Go `encoding/hex`, Python `bytes.fromhex`, Node `Buffer` | `o_{go,py,node}.txt`, `tests/oracle.rs` |
 | httpdate | Go `net/http` | `tests/corpus.rs` |
@@ -86,14 +87,14 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | purl | Go packageurl-go v0.1.7 | `tests/corpus.rs` |
 | qprint | CPython `binascii` | `tests/corpus.rs` |
 | qsguard | Go `ParseQuery`, Python `parse_qs`, Node `querystring` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs` |
-| semverreq | npm semver 7.8.6 | `tests/corpus.rs` |
+| semverreq | npm semver 7.8.6 | `tests/corpus.rs`, `tests/data/desugar.tsv` |
 | sfield | RFC 8941 suite, httpwg/structured-field-tests@d263143 | 11 suite files, `tests/corpus.rs` |
 | shlex | CPython `shlex` | `tests/corpus.rs` |
 | spdx | npm spdx-expression-parse 5.0.0, spdx-satisfies 6.0.1 (spdx-license-ids 3.0.24) | `tests/corpus.rs`, `tests/satisfies_corpus.rs`, `src/data.rs`, `src/ranges.rs` |
 | uriref | Go `net/url` | `tests/corpus.rs` |
 | uritemplate | RFC 6570 suite, uri-templates/uritemplate-test@4171dac | 4 suite files, `tests/corpus.rs` |
 | uucode | CPython `binascii` | `tests/corpus.rs` |
-| verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs` |
+| verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv` |
 
 The seven crates whose tests used hand-transcribed tables (floatparse,
 hexguard, imgref, jsonguard, numguard, pctguard, qsguard) now have a generated

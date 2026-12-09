@@ -104,3 +104,18 @@ fn ca_pipeline_reaches_32_for_4_13_2() {
         assert!(out.start_how.starts_with("coset union"), "{}", out.start_how);
     }
 }
+
+#[test]
+fn ca_pipeline_starts_from_a_cphf_when_it_is_smaller() {
+    // CA(159; 4, 10, 3) from a CPHF(2; 10, 3, 4) in Sherwood's affine form
+    // (2 * (81 - 3) + 3 rows), against 195 for the Bush-based construction.
+    let o = Options { max_moves: 1, structured_moves: 0, coset_work: 0, ..Default::default() };
+    let out = generate(&Problem::uniform(4, 10, 3), &o, &mut NoStop).unwrap();
+    assert!(verify_uniform(&out.array, 4).ok());
+    assert!(out.start_how.starts_with("covering perfect hash family"), "{}", out.start_how);
+    assert!(out.array.rows() <= 159, "{} rows: {}", out.array.rows(), out.start_how);
+    // With the stage off the start is the algebraic construction again.
+    let o = Options { cphf_work: 0, ..o };
+    let out = generate(&Problem::uniform(4, 10, 3), &o, &mut NoStop).unwrap();
+    assert!(!out.start_how.contains("perfect hash"), "{}", out.start_how);
+}
