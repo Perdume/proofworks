@@ -75,6 +75,11 @@
 #               helpers git runs, traced (300 cases); alias failures
 #               against git's exit status and message (150 cases); author
 #               and committer against `git var` (140 cases)
+#             - oracle (Docker Compose): composespec's recorded corpus (4,627
+#               cases, docker compose v5.8.1's own config command) written to
+#               disk and asked through compose_config: the tool equals the
+#               engine on every case and docker compose on all 4,596 that the
+#               engine supports and a root can ask
 #             - contract: every structured result matches its outputSchema,
 #               every schema stays in mcpserve's validator subset, the root
 #               cannot be left, whatif and lockfile_diff write nothing, the binary speaks MCP
