@@ -22,7 +22,7 @@
 
 use crate::prefix::Prefix;
 use crate::set_cookie::MAX_NAME_VALUE;
-use crate::text::{is_forbidden_ctl, is_wsp, trim_wsp};
+use crate::text::{is_cookie_octet, is_forbidden_ctl, is_tchar, is_wsp, trim_wsp};
 use alloc::vec::Vec;
 
 /// How a piece of a `Cookie` header can have come from a browser.
@@ -143,12 +143,95 @@ pub enum Finding {
         /// Index of the piece.
         piece: usize,
     },
-    /// A `%XX` escape in a name or value. Cookie values are opaque bytes, but
-    /// several frameworks percent-decode them.
+    /// A `%XX` escape or a `+` in a name or value. Cookie values are opaque
+    /// bytes, but several frameworks percent-decode them, and Rack also turns
+    /// `+` into a space.
     Percent {
         /// Index of the piece.
         piece: usize,
     },
+    /// A name that is not an RFC 9110 token (§4.1.1 `cookie-name`), such as
+    /// `a b` or `a[0]`. Browsers send such names; strict parsers drop the
+    /// cookie, others keep it, and PHP renames it.
+    NameSyntax {
+        /// Index of the piece.
+        piece: usize,
+    },
+    /// A value outside the §4.1.1 `cookie-value` grammar (`cookie-octet`s,
+    /// optionally in double quotes): spaces, commas, backslashes, inner
+    /// quotes or non-ASCII bytes. Browsers send such values; parsers drop
+    /// the cookie, cut the value, or decode it differently.
+    ValueSyntax {
+        /// Index of the piece.
+        piece: usize,
+    },
+    /// A name that is also a `Set-Cookie` attribute name (`Path`, `Domain`,
+    /// `Expires`, `Max-Age`, `Secure`, `HttpOnly`, `SameSite`, `Version`,
+    /// `Comment`, `Partitioned`, in any case). Python's `http.cookies` takes it
+    /// as an attribute of the cookie before it and hides it.
+    Attribute {
+        /// Index of the piece.
+        piece: usize,
+    },
+    /// A name with `.`: PHP turns `.` (and spaces and `[`) into `_`, so the
+    /// application sees another name.
+    Dot {
+        /// Index of the piece.
+        piece: usize,
+    },
+    /// A name that is also a property of every JavaScript object
+    /// (`constructor`, `toString`, `__proto__`, ...). Parsers that fill a
+    /// plain object skip or mishandle it.
+    ObjectKey {
+        /// Index of the piece.
+        piece: usize,
+    },
+    /// The header is not valid UTF-8. Stacks that need text reject the whole
+    /// header or replace bytes; others pass the bytes through.
+    NotUtf8 {
+        /// Offset of the first invalid byte.
+        at: usize,
+    },
+}
+
+impl Finding {
+    /// A short description.
+    pub fn describe(&self) -> &'static str {
+        match self {
+            Finding::Separator { .. } => "separator other than \"; \" (browsers always send \"; \")",
+            Finding::EmptyPiece { .. } => "empty piece (Python's http.cookies stops here)",
+            Finding::Control { .. } => "control character",
+            Finding::Impossible { .. } => "piece no browser sends",
+            Finding::Nameless { .. } => "nameless cookie (no '=')",
+            Finding::Duplicate { .. } => "same name more than once (first-wins and last-wins parsers disagree)",
+            Finding::PrefixCase { .. } => "__Secure-/__Host- prefix in another case",
+            Finding::UnicodeSpace { makes_prefix: true, .. } => {
+                "Unicode space before a prefix: trimming parsers see a prefixed name the browser never checked"
+            }
+            Finding::UnicodeSpace { .. } => "Unicode space at the edge of a name or value",
+            Finding::Legacy { .. } => "RFC 2109 $-attribute",
+            Finding::Quoted { .. } => "quoted value (parsers keep, strip or unescape the quotes)",
+            Finding::Comma { .. } => "comma (RFC 2965 parsers split there)",
+            Finding::Percent { .. } => "%XX or '+' (decoded by some frameworks)",
+            Finding::NameSyntax { .. } => "name is not a token (strict parsers drop the cookie)",
+            Finding::ValueSyntax { .. } => "value outside cookie-octet (parsers drop, cut or decode it)",
+            Finding::Attribute { .. } => "name is a Set-Cookie attribute name (Python's http.cookies hides it)",
+            Finding::Dot { .. } => "name with '.' (PHP renames it)",
+            Finding::ObjectKey { .. } => "name is a JavaScript Object.prototype property",
+            Finding::NotUtf8 { .. } => "not UTF-8 (text-based stacks reject or replace bytes)",
+        }
+    }
+
+    /// Only a non-browser client can send a header with this finding.
+    pub fn is_structural(&self) -> bool {
+        matches!(
+            self,
+            Finding::Separator { .. }
+                | Finding::EmptyPiece { .. }
+                | Finding::Control { .. }
+                | Finding::Impossible { .. }
+        )
+    }
 }
 
 /// The result of reading a `Cookie` header.
@@ -164,15 +247,7 @@ impl<'a> Audit<'a> {
     /// A conforming browser could have sent exactly this header (for some set
     /// of stored cookies).
     pub fn from_browser(&self) -> bool {
-        !self.findings.iter().any(|f| {
-            matches!(
-                f,
-                Finding::Separator { .. }
-                    | Finding::EmptyPiece { .. }
-                    | Finding::Control { .. }
-                    | Finding::Impossible { .. }
-            )
-        })
+        !self.findings.iter().any(Finding::is_structural)
     }
 
     /// The value of the cookie named `name` when there is exactly one.
@@ -282,6 +357,40 @@ pub(crate) fn trim_unicode(mut s: &[u8]) -> &[u8] {
     }
 }
 
+/// Attribute names that Python's `http.cookies` reserves.
+const ATTRIBUTES: [&[u8]; 10] = [
+    b"expires",
+    b"path",
+    b"comment",
+    b"domain",
+    b"max-age",
+    b"secure",
+    b"httponly",
+    b"version",
+    b"samesite",
+    b"partitioned",
+];
+
+/// Properties of `Object.prototype` (and `__proto__`).
+const OBJECT_KEYS: [&[u8]; 12] = [
+    b"__proto__",
+    b"constructor",
+    b"hasOwnProperty",
+    b"isPrototypeOf",
+    b"propertyIsEnumerable",
+    b"toLocaleString",
+    b"toString",
+    b"valueOf",
+    b"__defineGetter__",
+    b"__defineSetter__",
+    b"__lookupGetter__",
+    b"__lookupSetter__",
+];
+
+fn is_object_key(name: &[u8]) -> bool {
+    OBJECT_KEYS.contains(&name)
+}
+
 /// Classify one trimmed, non-empty piece.
 fn classify(raw: &[u8]) -> (&[u8], &[u8], Origin, Option<&'static str>) {
     let nameless_ok = Prefix::of_ci(raw).is_none() && raw.len() <= MAX_NAME_VALUE;
@@ -325,6 +434,9 @@ pub fn audit(header: &[u8]) -> Audit<'_> {
             a.findings.push(Finding::Control { at });
         }
     }
+    if let Err(e) = core::str::from_utf8(header) {
+        a.findings.push(Finding::NotUtf8 { at: e.valid_up_to() });
+    }
     if header.first().is_some_and(|&b| is_wsp(b)) {
         a.findings.push(Finding::Separator { at: 0 });
     }
@@ -347,7 +459,7 @@ pub fn audit(header: &[u8]) -> Audit<'_> {
                 a.findings.push(Finding::EmptyPiece { at: start });
             }
         } else {
-            if end == header.len() && seg.last().is_some_and(|&b| is_wsp(b)) {
+            if seg.last().is_some_and(|&b| is_wsp(b)) {
                 a.findings.push(Finding::Separator { at: end - 1 });
             }
             let (name, value, origin, why) = classify(raw);
@@ -387,8 +499,27 @@ pub fn audit(header: &[u8]) -> Audit<'_> {
             a.findings.push(Finding::Comma { piece: i });
         }
         let pct = |s: &[u8]| s.windows(3).any(|w| w[0] == b'%' && w[1].is_ascii_hexdigit() && w[2].is_ascii_hexdigit());
-        if pct(p.name) || pct(p.value) {
+        if pct(p.name) || pct(p.value) || p.name.contains(&b'+') || p.value.contains(&b'+') {
             a.findings.push(Finding::Percent { piece: i });
+        }
+        if p.origin != Origin::Nameless {
+            if p.name.is_empty() || !p.name.iter().all(|&b| is_tchar(b)) {
+                a.findings.push(Finding::NameSyntax { piece: i });
+            }
+            let v = p.value;
+            let inner = if v.len() >= 2 && v[0] == b'"' && v[v.len() - 1] == b'"' { &v[1..v.len() - 1] } else { v };
+            if !inner.iter().all(|&b| is_cookie_octet(b)) {
+                a.findings.push(Finding::ValueSyntax { piece: i });
+            }
+            if ATTRIBUTES.iter().any(|a| p.name.eq_ignore_ascii_case(a)) {
+                a.findings.push(Finding::Attribute { piece: i });
+            }
+            if p.name.contains(&b'.') {
+                a.findings.push(Finding::Dot { piece: i });
+            }
+            if is_object_key(p.name) {
+                a.findings.push(Finding::ObjectKey { piece: i });
+            }
         }
     }
     // Duplicates, by first occurrence.

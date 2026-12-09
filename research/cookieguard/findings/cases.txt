@@ -1,0 +1,31 @@
+# Reproducers for FINDINGS.md: one Cookie header per line, with \xHH escapes.
+# Every line runs through the real parsers (findings.py) and the models.
+# F1 empty piece: Python's http.cookies stops and hides the rest
+a=b; ; c=d
+# F2 a space in a value: Python's http.cookies drops every cookie, Werkzeug and Tomcat drop that one
+sid=1; a=x y
+# F2b a UTF-8 value: Go and Python drop the cookie
+sid=1; c=\xc3\xa9
+# F3 quoted value swallows the next cookies (cookie sandwich)
+a="x; sid=secret; b=y"; c=1
+$Version=1; a="x; sid=secret; b=y"
+# F4 Unicode space before a prefix: a __Host- name the browser never checked
+__Host-sid=real; \xe2\x80\x80__Host-sid=evil
+\xe2\x80\x80__Host-sid=evil; __Host-sid=real
+__Host-sid=real; \xa0__Host-sid=evil
+# F5 duplicate names: first wins or last wins
+sid=from-longest-path; sid=from-shorter-path
+# F6 one invalid UTF-8 byte loses the whole header in the Rust cookie crate
+a=\xff; sid=1
+# F7 percent and plus decoding
+a=x+y%41
+# F8 name mangling and arrays in PHP
+a.b=1; a b=2; a[x]=3; __Host.x=4
+# F9 attribute names as cookie names in Python
+sid=1; path=/x; b=2
+# F10 escapes inside quotes
+a="\\101\\"q"
+# F11 legacy $-attributes and commas
+$Version=1; a=1, b=2
+# F12 nameless cookie
+a; sid=1

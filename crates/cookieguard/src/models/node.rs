@@ -98,8 +98,7 @@ pub(super) fn parse(s: &[u8], v: Version) -> Vec<Pair> {
         return Vec::new();
     }
     let mut index = 0;
-    loop {
-        let Some(eq) = index_of(s, b'=', index) else { break };
+    while let Some(eq) = index_of(s, b'=', index) {
         let end = index_of(s, b';', index).unwrap_or(len);
         if eq > end {
             // Backtrack on the prior semicolon.

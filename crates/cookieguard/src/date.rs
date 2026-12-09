@@ -243,7 +243,7 @@ mod tests {
         assert_eq!(d("06 Nov 1994"), None);
         assert_eq!(d("31 Apr 2000 00:00:00"), None);
         assert_eq!(d("29 Feb 2001 00:00:00"), None);
-        assert_eq!(d("29 Feb 2000 00:00:00").is_some(), true);
+        assert!(d("29 Feb 2000 00:00:00").is_some());
         assert_eq!(d("1 Jan 1600 00:00:00"), None);
         assert_eq!(d("1 Jan 2000 24:00:00"), None);
         // Trailing junk after a production is allowed; a third digit is not.

@@ -71,10 +71,11 @@ def diff(oracle, model, corpus, limit=20):
     print(f"{len(bad)} of {len(o)} differ")
     for i in bad[:limit]:
         print(f"#{i} {c[i]!r}\n   real  {show(o[i])}\n   model {show(m[i])}")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "digest":
         digest(sys.argv[2])
     else:
-        diff(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]) if len(sys.argv) > 5 else 20)
+        sys.exit(diff(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]) if len(sys.argv) > 5 else 20))

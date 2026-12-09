@@ -150,6 +150,11 @@ impl Rng {
 /// 1 to 10 tokens, then `pairs` headers of well-formed-looking pairs with one
 /// random token mixed in.
 pub fn corpus(max: usize, random: usize, pairs: usize) -> Vec<Vec<u8>> {
+    corpus_with(max, random, pairs, 0x6265_6973_2d32_3221)
+}
+
+/// [`corpus`] with another seed for the random parts.
+pub fn corpus_with(max: usize, random: usize, pairs: usize, seed: u64) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = vec![Vec::new()];
     let mut layer: Vec<Vec<u8>> = vec![Vec::new()];
     for _ in 0..max {
@@ -164,7 +169,7 @@ pub fn corpus(max: usize, random: usize, pairs: usize) -> Vec<Vec<u8>> {
         out.extend(next.iter().cloned());
         layer = next;
     }
-    let mut rng = Rng::new(0x6265_6973_2d32_3221);
+    let mut rng = Rng::new(seed);
     for _ in 0..random {
         let n = 1 + rng.below(10);
         let mut h = Vec::new();
@@ -198,6 +203,12 @@ pub fn corpus(max: usize, random: usize, pairs: usize) -> Vec<Vec<u8>> {
 /// The corpus the gate uses.
 pub fn standard() -> Vec<Vec<u8>> {
     corpus(4, 60_000, 20_000)
+}
+
+/// The corpus of `make verify-full`: every header of up to 5 bytes over
+/// `SMALL`, and 520,000 random headers from another seed (586,430 headers).
+pub fn deep() -> Vec<Vec<u8>> {
+    corpus_with(5, 400_000, 120_000, 0x7665_7269_6679_2d66)
 }
 
 pub fn hex(b: &[u8]) -> String {

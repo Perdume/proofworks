@@ -194,7 +194,7 @@ fn wpt() {
     let bugs_hit = fails.len() - unexpected;
     assert_eq!(bugs_hit, WPT_BUGS.len(), "a WPT_BUGS entry passes now");
     println!(
-        "wpt: {pass} of {} WPT cookie tests pass ({} are WPT bugs); chrome 158 passes {}, firefox 161 {}, safari 27.2 {}",
+        "wpt: {pass} of {} WPT cookie tests pass (the rest: {} WPT bug that every browser fails too); chrome 158 passes {}, firefox 161 {}, safari 27.2 {}",
         pass + fails.len(),
         bugs_hit,
         passes[0],

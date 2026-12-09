@@ -19,7 +19,10 @@ fn sp(b: u8) -> bool {
 }
 
 /// One match at `pos`: (key, value, end).
-fn matches(s: &[u8], pos: usize) -> Option<((usize, usize), Option<(usize, usize)>, usize)> {
+/// Key span, value span (if any), end of the match.
+type Match = ((usize, usize), Option<(usize, usize)>, usize);
+
+fn matches(s: &[u8], pos: usize) -> Option<Match> {
     let mut i = pos;
     while i < s.len() && sp(s[i]) {
         i += 1;

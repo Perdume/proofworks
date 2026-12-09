@@ -172,7 +172,7 @@ impl Model {
         let mut it = out.pairs().iter().filter(|(n, _)| n == name);
         let p = match self.lookup() {
             Lookup::First => it.next(),
-            Lookup::Last => it.last(),
+            Lookup::Last => it.next_back(),
         }?;
         Some(p.1.as_deref())
     }

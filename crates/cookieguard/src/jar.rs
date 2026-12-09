@@ -335,7 +335,7 @@ impl Jar {
         let parsed = set_cookie::parse(line).map_err(Rejected::Parse)?;
         let cookie = self.check(&parsed, origin, ctx, now)?;
         self.evict_expired(now);
-        Ok(self.insert(cookie, ctx, now)?)
+        self.insert(cookie, ctx, now)
     }
 
     /// §5.7 steps 2 to 22 for a parsed cookie: the cookie that would be stored,
