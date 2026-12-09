@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Exact B2 size of every symmetric function of n inputs, with LRAT-checked
+lower bounds.
+
+Classes are taken up to output complement and input complement (profile
+reversal); both are free in B2. Two phases per class:
+
+  find     s = 1, 2, ... without proofs until a cube is satisfiable; the
+           circuit is evaluated on every row. This gives C = size(f) as an
+           upper bound and a guess for the lower bound.
+  certify  every s' in 1..C-1 again, every cube with an LRAT proof checked by
+           lrat-check. Only then is C recorded as exact.
+
+usage: table.py N [--depth M] [--jobs J] [--out results/symN.jsonl] [--only P,P]
+                  [--phase find|certify|both]
+"""
+import argparse
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from run import decide  # noqa: E402
+
+
+def classes(n):
+    seen, out = set(), []
+    for v in range(1 << (n + 1)):
+        p = [(v >> i) & 1 for i in range(n + 1)]
+        cands = [tuple(x ^ c for x in q) for q in (p, p[::-1]) for c in (0, 1)]
+        rep = min(cands)
+        if rep in seen:
+            continue
+        seen.add(rep)
+        if len(set(rep)) == 1:
+            continue  # constant
+        out.append("".join(map(str, rep)))
+    return out
+
+
+def load(out):
+    done = {}
+    if os.path.exists(out):
+        for line in open(out):
+            r = json.loads(line)
+            done[(r["profile"], r["s"], r["proof"])] = r
+    return done
+
+
+def record(out, r):
+    r["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    with open(out, "a") as fh:
+        fh.write(json.dumps(r) + "\n")
+
+
+def find(n, prof, a, out, done, cubelog):
+    s = 1
+    while True:
+        r = done.get((prof, s, False)) or done.get((prof, s, True))
+        if r is None or r["verdict"] == "UNKNOWN":
+            r = decide(n, prof, s, depth=min(a.depth, s), jobs=a.jobs, log=cubelog,
+                       stop_on_sat=True, echo=False, proof=False)
+            record(out, r)
+        print("find", prof, s, r["verdict"], r["wall"], flush=True)
+        if r["verdict"] == "SAT":
+            return s
+        if r["verdict"] != "UNSAT":
+            return None
+        s += 1
+
+
+def certify(n, prof, C, a, out, done, cubelog):
+    for s in range(1, C):
+        r = done.get((prof, s, True))
+        if r is None or r["verdict"] != "UNSAT":
+            r = decide(n, prof, s, depth=min(a.depth, s), jobs=a.jobs, check=True,
+                       log=cubelog, echo=False, proof=True)
+            record(out, r)
+        print("certify", prof, s, r["verdict"], r["wall"], flush=True)
+        if r["verdict"] != "UNSAT":
+            return False
+    return True
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("n", type=int)
+    ap.add_argument("--depth", type=int, default=4)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--out")
+    ap.add_argument("--only")
+    ap.add_argument("--phase", default="both")
+    a = ap.parse_args()
+    out = a.out or f"results/sym{a.n}.jsonl"
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    cubelog = out.replace(".jsonl", ".cubes.jsonl")
+    todo = a.only.split(",") if a.only else classes(a.n)
+    sizes = {}
+    if a.phase in ("find", "both"):
+        for prof in todo:
+            sizes[prof] = find(a.n, prof, a, out, load(out), cubelog)
+    if a.phase in ("certify", "both"):
+        for prof in todo:
+            C = sizes.get(prof)
+            if C is None:
+                C = min((r["s"] for r in load(out).values()
+                         if r["profile"] == prof and r["verdict"] == "SAT"), default=None)
+            if C is None:
+                print("certify", prof, "no upper bound yet", flush=True)
+                continue
+            ok = certify(a.n, prof, C, a, out, load(out), cubelog)
+            print("EXACT" if ok else "OPEN", prof, C, flush=True)
+
+
+if __name__ == "__main__":
+    main()
