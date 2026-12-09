@@ -38,3 +38,5 @@ PROVED in 887.6s, 8 steps
 wrote certs/avoid_4_6.cert
 claim: avoid 4 Ceven 12 | 17 rules
   step 1: natural d=4 b=1 L [cadical195-neg] removes fttfE>fttE (60.9s, 18156 vars, 67158 clauses)
+NOT PROVED after 900.1s; 1 steps found; remaining: ffffE>fffE fftfE>fftE ftffE>ftfE tfffE>tffE tftfE>tftE tttfE>tttE tE>2fE f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft
+claim: avoid 4 Todd 7,9 | 16 rules

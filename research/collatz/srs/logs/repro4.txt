@@ -1,0 +1,17 @@
+claim: avoid 4 Todd 7,9 | 16 rules
+NOT PROVED after 900.1s; 0 steps found; remaining: ffftE>0ftfE ffttE>0tftE ftftE>1fffE tfttE>2fftE ttftE>2tffE ttttE>2tttE fE>E f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft
+claim: avoid 3 C 0,1 | 15 rules
+  step 1: natural d=4 b=1 L [cadical195-neg] removes tffE>tfE (71.2s, 14305 vars, 52338 clauses)
+  step 2: natural d=3 b=1 L [cadical195] removes tftE>2fffE (23.0s, 7679 vars, 27049 clauses)
+  step 3: natural d=3 b=1 L [cadical195-neg] removes ftfE>ftE (23.2s, 6499 vars, 22602 clauses)
+  step 4: natural d=3 b=1 L [cadical195-neg] removes fttE>1ftfE (22.0s, 6187 vars, 21518 clauses)
+  step 5: natural d=3 b=2 R [kissat404] removes ttfE>ttE B0>Bt (72.5s, 25133 vars, 96548 clauses)
+  step 6: natural d=2 b=1 L [cadical195-neg] removes B2>Bft (0.3s, 1551 vars, 5189 clauses)
+  step 7: natural d=2 b=1 L [cadical195-neg] removes B1>Bff (0.3s, 1433 vars, 4788 clauses)
+  step 8: natural d=1 b=2 L [cadical195-neg] removes f0>0f t0>1t t1>2f (0.0s, 1129 vars, 3820 clauses)
+  step 9: natural d=1 b=2 L [cadical195-neg] removes tttE>2ttfE f1>0t f2>1f t2>2t (0.0s, 787 vars, 2674 clauses)
+PROVED in 212.7s, 9 steps
+wrote certs/avoid_3_0_1.cert
+claim: avoid 3 Todd 3 | 13 rules
+  step 1: natural d=5 b=1 L [cadical195-neg] removes tftE>2ffE (159.3s, 23432 vars, 84819 clauses)
+NOT PROVED after 900.1s; 1 steps found; remaining: fftE>0tfE tttE>2ttE fE>E f0>0f f1>0t f2>1f t0>1t t1>2f t2>2t B0>Bt B1>Bff B2>Bft
