@@ -191,3 +191,103 @@ file starts with a comment header naming the zmij version.
   f32, subnormal and irregular paths, which this certificate covers. The two
   results are independent and agree where they overlap in method, not in
   constants.
+
+## 7. The xjb certificates
+
+`proofs/xjb_f64.cert`, `proofs/xjb_f32_x64.cert` and
+`proofs/xjb_f32_aarch64.cert` apply the same argument to xjb
+(github.com/xjb714/xjb, commit `455270ae07ebef7e260ea20bc3b626e207bc95c2`,
+2026-11-19), the printer behind ssrJSON. The model is
+[`src/xjb.rs`](src/xjb.rs), the derivation [`src/xjb_cert.rs`](src/xjb_cert.rs),
+the independent Python derivation
+[`tools/check_xjb_cert.py`](tools/check_xjb_cert.py).
+
+**Statement.** For every finite nonzero f64 and f32, `xjb64` and `xjb32` in
+`src/ftoa.cpp` and in `src/ftoa_json.cpp`, on both their x86-64 and aarch64
+code paths, choose the decimal that section 1 specifies. ssrJSON 0.0.26's
+copy (`src/xjb/xjb.cpp`) has the same decision code; it differs only in the
+strings for NaN and infinity.
+
+**What xjb computes.** The decision part is scalar code; SIMD only turns
+the chosen digits into ASCII and counts trailing zeros
+(research/floatproof/xjb/README.md lists where).
+
+* f64: the table entry for `10^(-k-1)` is a 128-bit `(hi, lo)` built at
+  compile time by multiplying a 192-bit approximation of `10^-293` by ten with
+  truncation and adding one to the low word (and to `hi` for `10^0..10^27`,
+  which makes those entries exact). With `k = floor(q * 78913 / 2^18)`,
+  `h7 = h + 10`:
+
+      Q = floor(c * ((hi * 2^64 + lo) << h7) / 2^73),  integral = Q >> 64,  dot_one = Q mod 2^64
+
+  `up` iff `dot_one + half_ulp >= 2^64`, `down` iff `half_ulp > dot_one`,
+  `one = floor((10 * dot_one + 2^63 + 6) / 2^64)`, and `one = 2` when
+  `dot_one == 2^62`, with `half_ulp = (hi >> (10 - h7)) + even`. This is
+  zmij's shape with xjb's own table and offset 9 (zmij: 6).
+* f32: one 64-bit entry `p`, `Q = floor(c * (p << h37) / 2^64)`, `F = 36`.
+  xjb computes `m_up = (Q + half_ulp) >> 36` and `up_down = m_up > (Q -
+  half_ulp) >> 36`, which equal `integral + up` and `up or down` as above when
+  `Q >= half_ulp` (checked in every section: the smallest `Q` of the binade
+  is at least `half_ulp + 1`). The digit has a fraction-dependent bias:
+  `floor((5 * dot + 2^34 - 7 + floor(dot / 2^32)) / 2^35)` on x86-64,
+  `floor((10 * dot + 2^35 - 7 + floor(dot / 2^32)) / 2^36)` on aarch64. The
+  two differ by up to 8 units of `2^-36` near each digit step, so each gets
+  its own certificate.
+* Powers of two take a separate branch (`I` lines, checked one by one for
+  both files and both architectures), and 2^-1074 is printed from the fixed
+  string `5e-324` (`V` line).
+
+**Model-side cuts.** For zmij the thresholds are written out by hand. Here
+they are found on the model: `up` and the digit never decrease as the
+fraction grows and `down` never increases (each is a floor or comparison of a
+non-decreasing expression of `dot`), so the first fraction where each changes
+is found by bisection (`xjb_cert::model_cuts`); the f64 fraction `2^62` gets
+a cut on each side. `tools/check_xjb_cert.py` computes the same points in
+closed form (`2^F - h`, `h`, `ceil((j * 2^64 - 2^63 - 6) / 10)`, and for
+f32 the smallest `f` with `5f + floor(f / 2^32) >= j * 2^35 - 2^34 + 7`),
+so the two derivations agree only if every threshold is where the formulas
+say. A unit test samples monotonicity around every cut.
+
+**Arithmetic preconditions** checked per section: `c << h7` and `c << h37`
+fit in 64 bits, shift counts are in range, `half_ulp < 2^36` (f32), no wrap in
+`Q - half_ulp` and no overflow in `Q + half_ulp` (f32), `10^k <= 2^e <
+10^(k+1)`, and the aarch64 formula for `k` (a 128-bit product) gives the same
+`k` as the x86-64 one. The error bound `|s_max * kappa| < 1` holds with at
+least 11 spare bits for f64 and 4 for f32 (186 f64 and 93 f32 binades are
+exact).
+
+| | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| sections | 2,047 | 255 | 255 |
+| gap evaluations (x 2 parities) | 26,607 | 3,311 | 3,311 |
+| boundary significands checked one by one | 5,439 | 3,317 | 3,317 |
+| residue classes | 357 (20,045,079,245,699,048 significands) | 114 (37,333,537) | 114 (37,333,537) |
+| powers of two | 2,046 x 2 files x 2 architectures | 254 | 254 |
+| failures | 0 | 0 | 0 |
+
+The f64 counts equal zmij's because the cuts (half-ulp from the same `hi`
+words, the same digit bias and special fraction) coincide; the error terms,
+table words and shifts differ.
+
+**Mutation test** (`floatproof xjb-cert mutate`, failures per certificate):
+
+| mutation | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| f64 `half = 2^63` (drop xjb's `+6`) | 2 | 0 | 0 |
+| drop the f64 `dot_one == 2^62` special case | 557 | 0 | 0 |
+| drop `+ even` from `half_ulp` | 1,242 | 553 | 553 |
+| f32: drop the `- 7` from the digit constant | 0 | 525 | 525 |
+| `down = half_ulp >= dot_one` | 621 | 276 | 276 |
+| f64 `h7` one too large | 2,051 | 0 | 0 |
+| f32: drop the `dot >> 32` term of the digit | 0 | 525 | 525 |
+| f32: drop the `++one` for the three special powers of two | 0 | 3 | 3 |
+
+**Tie to the real code.** The model is a transcription, tied to the C++ by
+running it (research/floatproof/xjb, `make verify-full`): 14 builds (SSE2,
+SSSE3, SSE4.1, AVX-512 IFMA/VBMI, scalar, `-fPIC`, aarch64 scalar paths
+compiled on x86-64, assertions on; ftoa_modify.cpp; ftoa_json.cpp on both
+paths; ssrJSON's copy scalar and SSSE3) print exactly the certified decimal,
+in xjb's layout, for all 2^32 f32 bit patterns, every value the certificates
+name (both signs), the boundary corpus and 1,250,000 seeded random inputs.
+Rendering is tested, not proved; for f64 `ftoa.cpp`'s layout is Python's
+`repr`, and Python itself is used as a second oracle.

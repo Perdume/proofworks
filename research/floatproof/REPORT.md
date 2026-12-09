@@ -6,6 +6,8 @@ floatproof는 외부 의존성 없는 실수 출력 라이브러리이자 검사
 2. serde_json 1.0.157이 쓰는 zmij 1.0.23의 f64/f32 출력이 모든 유한값에서 최단 왕복 + 짝수 동률임을 보이는 지수별 인증서. Rust와 Python이 각자 다시 유도해 바이트 단위로 같아야 통과한다.
 3. 판정 경계에 가장 가까운 값만 모은 코퍼스. 이 코퍼스로 Rust 실수 포맷터 9종을 돌려 lexical-core와 teju의 결함을 찾았다.
 
+4. (OP-06, 2026-12-09) ssrJSON이 쓰는 C++ 출력기 xjb의 f64/f32 결정 코드에 대한 같은 방식의 인증서와, 실제 C++ 14개 빌드를 링크해 대조하는 하네스. 아래 "xjb" 절.
+
 코드는 `crates/floatproof/`, 실제 crate를 돌리는 하네스와 오라클은 `research/floatproof/`에 있다. 증명 방법은 [crates/floatproof/PROOF.md](../../crates/floatproof/PROOF.md).
 
 ## 게이트 결과 (CANDIDATES-3.md §1)
@@ -81,15 +83,60 @@ f16, bf16을 f32로 넓혀 출력한다. 왕복은 되지만 f16 비영 유한�
 
 업스트림에 이슈를 올리는 것은 사용자 승인 뒤에 한다. 재현은 `make -C crates/floatproof findings`.
 
+## xjb (OP-06, 2026-12-09)
+
+대상: [xjb](https://github.com/xjb714/xjb) 커밋 `455270ae07ebef7e260ea20bc3b626e207bc95c2`(2026-11-19)의 `src/ftoa.cpp`(일반)와 `src/ftoa_json.cpp`(JSON). 저장소 README의 "algorithm correctness proof" 절은 `bench`의 `make check` 실행을 가리키고 증명 문서는 "추후"라고 적혀 있다(2026-12-09 확인). 논문(preprints.org 202511.1698 v2)은 f32를 2^32 전수로, f64는 무작위 표본으로 확인했고, 한 단계의 증명이 "not-so-perfect"하다고 스스로 적었으며 2의 거듭제곱과 비정규수는 소스로 미뤘다.
+
+사용처(2026-12-09 확인): ssrJSON 0.0.26(`src/xjb/xjb.cpp`, 커밋 `37f1da7`)이 이 코드를 싣는다. NaN/무한대 문자열만 바꿨고 결정 코드는 `ftoa.cpp`와 글자까지 같다. jsoniter-scala(`JsonWriter.scala`, 커밋 `dda4a67`)는 xjb를 출처로 밝히지만 상수가 다른 자체 Scala 이식(오프셋 6, 2의 거듭제곱용 `e10` 식, 짧은 십진수용 부동소수점 빠른 경로)이라 이 인증서 밖이고, Scala 도구가 없어 돌리지 않았다.
+
+### 결과
+
+| 무엇 | 결과 | 근거 |
+|---|---|---|
+| 결정 코드 인증서 | f64, f32(x86-64 자릿수 식), f32(aarch64 자릿수 식) 세 파일, 실패 0 | `floatproof xjb-cert check`(1.3초), Python 독립 검사기 `tools/check_xjb_cert.py`(2.7초)가 바이트 단위로 같음 |
+| 변이 시험 | 8/8 거부 | `floatproof xjb-cert mutate` |
+| SIMD의 역할 | 결정(어떤 십진수를 고르나)에는 관여하지 않음. 자릿수의 ASCII 변환과 끝 0 세기에만 쓰임 | `research/floatproof/xjb/README.md`에 줄 번호 |
+| 실제 C++와 모델 | 14개 빌드 모두 인증서가 지목한 값 28,456개(부호 둘), 경계 코퍼스 54,424개, 무작위 125만 개에서 불일치 0 | `floatproof-xjb-harness cert/corpus/random` |
+| f32 전수 | 13개 빌드(디버그 빌드 제외) 각각 2^32 비트 패턴 전부, 불일치 0. x86-64와 aarch64 모델의 결과 차이 0. 4 vCPU에서 655초. `verify-full`은 이 중 5개 빌드만 돈다 | `floatproof-xjb-harness f32` |
+| `ftoa.cpp`의 f64 문자열 | Python `repr()`과 1,112,793개(무작위, 표기 클래스 전부, 코퍼스) 모두 같음. ssrJSON 사본도 같음 | `floatproof-xjb-harness pyrepr` |
+| `ftoa_json.cpp`와 ECMAScript | 1,112,793개 중 1,051,914개 같음. 다른 것은 정수값 60,877개(`123.0` 대 `123`)와 0 두 개(`0.0`/`-0.0` 대 `0`)뿐, 그 밖의 차이 0 | `floatproof-xjb-harness ecma`, 기준은 `crates/jcs`와 Node 22 `String(x)`(둘 사이 차이 0) |
+
+인증서 수치(PROOF.md 7절):
+
+| | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| 구간 | 2,047 | 255 | 255 |
+| 갭 평가(× 짝홀 2) | 26,607 | 3,311 | 3,311 |
+| 하나씩 확인한 경계 가수 | 5,439 | 3,317 | 3,317 |
+| 잉여류 | 357류, 20,045,079,245,699,048개 | 114류, 37,333,537개 | 같음 |
+| 2의 거듭제곱 | 2,046 × 파일 2 × 아키텍처 2 | 254 | 254 |
+| 오차 여유(최소) | 11비트 | 4비트 | 4비트 |
+| 실패 | 0 | 0 | 0 |
+
+### 판정
+
+- **최단·최근접·짝수 동률**: 결함 없음. 모든 유한 f64·f32에서 xjb의 결정 코드(두 파일, 두 아키텍처 경로)가 명세의 십진수를 고른다는 인증서가 있고, 실제 C++가 그 십진수를 찍는 것을 위 시험으로 연결했다.
+- **`ftoa_json.cpp`의 "ECMAScript 표준 만족" 주장**: 지수 표기 경계(1e21, 1e-7)와 지수 모양(`e+21`, `e-7`)은 ECMAScript와 같지만, 1e21 미만의 정수값에 `.0`을 붙이고 0을 `0.0`/`-0.0`으로 쓴다. RFC 8259 JSON으로는 유효하지만 `Number::toString`/`JSON.stringify`와 같은 문자열은 아니다. 차이 집합은 정확히 "절댓값이 1e21 미만인 정수값과 ±0"이다(표기 클래스 전부와 무작위 100만 개에서 그 밖의 차이 0). 업스트림 제출은 사용자 승인 뒤.
+- **두 아키텍처의 f32 자릿수 식**: x86-64는 `floor((5d + 2^34 - 7 + floor(d/2^32)) / 2^35)`, aarch64는 `floor((10d + 2^35 - 7 + floor(d/2^32)) / 2^36)`로 다르다. 각자 인증서가 있고, 2^32 전수에서 두 모델의 결과가 같다.
+- **`ftoa_json.cpp`의 irregular 분기**: `dot_one == 2^62` 검사가 분기 뒤에 있어 분기 안에서 새로 선언한 `dot_one`이 아니라 정칙 경로의 값을 본다(`ftoa.cpp`는 분기 안에서 검사). 2의 거듭제곱 2,046개 전부에서 두 파일 모두 명세와 같으므로 지금 상수에서는 출력에 영향이 없다.
+
+### 남은 일 (xjb)
+
+- 렌더링(십진수 → 문자열)은 시험이다(f32 전수, f64 Python 대조). 증명하지 않았다.
+- aarch64는 스칼라 경로를 x86-64에서 컴파일해 돌렸다. NEON 자릿수 변환은 aarch64 기계가 없어 돌리지 않았다.
+- jsoniter-scala의 Scala 이식은 다루지 않았다.
+
 ## 재현 경로
 
 | 무엇 | 명령 | 시간(4 vCPU) |
 |---|---|---|
-| 빠른 게이트 | `make verify.floatproof` | 23초 |
-| 전체 게이트 | `make verify-full.floatproof` | 2분 43초 |
+| 빠른 게이트 | `make verify.floatproof` | 약 40초(xjb 인증서·변이·Python 검사 포함) |
+| 전체 게이트 | `make verify-full.floatproof` | 2분 43초 + xjb 하네스 5분 6초 |
 | 외부 결함 재측정 | `make -C crates/floatproof findings` | 약 2분 |
 | 인증서 재생성 | `floatproof zmij-cert gen proofs` | 1초 |
 | 코퍼스 재생성 | `floatproof corpus corpus` | 28초 |
+| xjb 인증서 재생성 | `floatproof xjb-cert gen proofs` | 1.3초 |
+| xjb 하네스(실제 C++) | `make -C crates/floatproof harness-xjb` | 5분 6초(f32 전수 5개 빌드 294초 포함) |
 
 ## 남은 일
 

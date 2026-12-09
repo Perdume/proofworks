@@ -1,9 +1,10 @@
 # floatproof gates (CANDIDATES-3.md §1). Run from crates/floatproof (the root Makefile does).
 #
-#   make verify       quick gate, about 15 s of checks on 4 vCPU after the build
+#   make verify       quick gate, about 30 s of checks on 4 vCPU after the build
 #   make verify-full  verify + the real zmij/half/std/numpy oracles, the f64 corpus
-#                     rebuild and the formatter differential (needs crates.io and
-#                     python3 with numpy + ml_dtypes; about 4 min on 4 vCPU)
+#                     rebuild, the formatter differential (needs crates.io and
+#                     python3 with numpy + ml_dtypes) and the real xjb C++ harness
+#                     (needs g++; about 10 min on 4 vCPU in all)
 #   make findings     re-measure the third-party defects listed in research/floatproof/REPORT.md
 CARGO ?= cargo
 PY ?= python3
@@ -12,11 +13,14 @@ RESEARCH := ../../research/floatproof
 HARNESS := $(RESEARCH)/harness
 HBIN := $(HARNESS)/target/release
 TMP := $(or $(TMPDIR),/tmp)/floatproof-gate
+XJB := $(RESEARCH)/xjb
+CXX ?= g++
 
 .PHONY: verify verify-full findings build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
-	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench
+	corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
+	cert-xjb mutate-xjb pycheck-xjb harness-xjb
 
-verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32
+verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 cert-xjb mutate-xjb pycheck-xjb
 	@echo "floatproof: all quick gates passed"
 
 build:
@@ -54,13 +58,26 @@ mutate: build
 pycheck:
 	@$(PY) tools/check_cert.py proofs
 
+# Gate 6a (xjb, PROOF.md section 7): re-derive the three xjb certificates
+# (f64; f32 x86-64 and aarch64 digit formulas) and compare them byte for byte.
+cert-xjb: build
+	@$(BIN) xjb-cert check proofs
+
+# Gate 6b: each of the 8 injected xjb defects must make certification fail.
+mutate-xjb: build
+	@$(BIN) xjb-cert mutate
+
+# Gate 6c: independent Python re-derivation of the xjb certificates.
+pycheck-xjb:
+	@$(PY) tools/check_xjb_cert.py proofs
+
 # Gate 7: the f32 boundary-hard corpus is reproducible.
 corpus32: build
 	@mkdir -p $(TMP)/corpus
 	@$(BIN) corpus $(TMP)/corpus f32 > /dev/null
 	@cmp corpus/f32_hard.tsv $(TMP)/corpus/f32_hard.tsv && echo "gate: corpus/f32_hard.tsv reproduced"
 
-verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench
+verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench harness-xjb
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -101,6 +118,21 @@ std-f16:
 # Gate 15: numpy / ml_dtypes round-trips, shortness and closeness; numpy Dragon4 for f16.
 numpy: build
 	@$(PY) $(RESEARCH)/oracles/check_small.py $(abspath $(BIN))
+
+# Gate 16: the real xjb C++ (14 builds, research/floatproof/xjb) prints the
+# certified decimal in xjb's layout on every certificate value, the corpus,
+# 1,250,000 random inputs and all 2^32 f32 (five builds); ftoa.cpp equals
+# Python repr(); ftoa_json.cpp equals ECMAScript except for integers (".0").
+harness-xjb:
+	@if command -v $(CXX) >/dev/null 2>&1; then \
+	  cd $(XJB) && $(CARGO) build -q --release --locked && \
+	  target/release/floatproof-xjb-harness cert $(CURDIR)/proofs && \
+	  target/release/floatproof-xjb-harness corpus $(CURDIR)/corpus && \
+	  target/release/floatproof-xjb-harness random 1000000 && \
+	  target/release/floatproof-xjb-harness pyrepr 1000000 $(CURDIR)/corpus && \
+	  target/release/floatproof-xjb-harness ecma 1000000 $(CURDIR)/corpus && \
+	  target/release/floatproof-xjb-harness f32 ftoa_sse2 ftoa_avx512 ftoa_arm json_sse2 ssr_ssse3; \
+	else echo "harness-xjb: UNVERIFIED (no C++ compiler $(CXX))"; fi
 
 bench: $(HBIN)/floatproof-harness
 	@cd $(HARNESS) && target/release/floatproof-harness bench
