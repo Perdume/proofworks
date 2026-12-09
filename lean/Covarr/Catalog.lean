@@ -13,7 +13,10 @@ import Covarr.Catalog.CA_27_3_4_3
 import Covarr.Catalog.CA_32_4_13_2
 import Covarr.Catalog.CA_363_4_30_3
 import Covarr.Catalog.CA_45_3_14_3
+import Covarr.Catalog.CA_46_4_24_2
 import Covarr.Catalog.CA_4_2_3_2
+import Covarr.Catalog.CA_50_4_25_2
+import Covarr.Catalog.CA_56_4_29_2
 import Covarr.Catalog.CA_5_2_4_2
 import Covarr.Catalog.CA_6_2_10_2
 import Covarr.Catalog.CA_7_2_15_2
