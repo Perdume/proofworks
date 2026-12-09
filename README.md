@@ -101,6 +101,10 @@ claude mcp add devfacts -- devfacts mcp
   `SimpleDateFormat`, ICU, date-fns, C·Python·Ruby·PHP strftime)을 쓰거나 바꾸거나 리뷰할 때 글자 뜻을 추측하지
   않고 `datefmt`로 12월 말·ISO 53주·자정 같은 함정 시각에 렌더링해 확인. moment·Day.js·Luxon·Go·PHP `date()`·
   PostgreSQL은 실제 라이브러리로 기록한 출력표를 씀
+- [text-length-limits](skills/text-length-limits/SKILL.md): 글자 수·바이트 수를 모델이 직접 세지 않고 `textmeasure`로
+  재서 단위(UTF-8 바이트, UTF-16 단위, 코드 포인트, 자소 클러스터, 표시 폭)와 함께 답하게 함. `maxlength`와 서버 검사가
+  어긋나는 이유(단위 차이, 줄바꿈 CRLF), DB 컬럼별 한도(MySQL·PostgreSQL·SQL Server·Oracle), 이모지·한글을 자소 경계에서
+  자르기, X 가중 길이, 한국 문자 90바이트(EUC-KR)와 생기부 바이트(`neiscount`)
 
 ```sh
 claude plugin marketplace add Perdume/proofworks
