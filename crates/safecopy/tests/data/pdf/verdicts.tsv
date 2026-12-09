@@ -1,0 +1,15 @@
+# file	trap|ok	P33 check() kinds
+ok-highlight	ok	-
+ok-pixels-masked	ok	-
+ok-pixels-masked-box	ok	-
+ok-shaded-table	ok	-
+ok-text-removed	ok	-
+trap-black-box	trap	covered-text
+trap-box-over-scan	trap	image-under-cover
+trap-incremental	trap	old-revision
+trap-libreoffice-shape	trap	covered-text
+trap-ocr-layer	trap	invisible-text
+trap-redact-annot	trap	unapplied-redact
+trap-semi-black	trap	semi-cover
+trap-square-annot	trap	covered-text
+trap-white-box	trap	covered-text
