@@ -8,6 +8,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | skill | use it when | runs |
 |---|---|---|
 | [cron-schedules](cron-schedules/SKILL.md) | writing, converting, reviewing or debugging a cron schedule: GitHub Actions `on.schedule`, Kubernetes CronJob, crontab, Quartz, Spring `@Scheduled`, AWS EventBridge Scheduler; "when does this run", time zones, DST | [cronspec](../crates/cronspec) |
+| [safe-patch](safe-patch/SKILL.md) | applying a diff or `.patch` someone gave (file, PR, email, another AI), a patch that "applied cleanly" in the wrong place, `offset`/`fuzz` messages, making a patch to send | [patchguard](../crates/patchguard) |
 
 ## Install
 
@@ -30,6 +31,7 @@ a single binary without dependencies):
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks cronspec
+cargo install --git https://github.com/Perdume/proofworks patchguard
 ```
 
 When the `devfacts` MCP server is available it will be the first choice, and the skills say
@@ -42,11 +44,17 @@ so; until then they use the CLI.
   the gate fails before the skill misleads anyone.
 - **Engines checked against the real thing.** cronspec's cronie, Kubernetes and Quartz
   dialects are replayed against the actual implementations (11,052 recorded cases, 0
-  mismatches), not against a description of them.
+  mismatches), not against a description of them. patchguard is compared with
+  git apply, GNU patch, jsdiff, diffy and patch-ng on 6,900 recorded runs of its drift
+  benchmark; whenever it applies, git apply writes the same bytes.
 - **Differences, not one syntax.** Existing cron skills and MCP servers explain one
   five-field syntax. `cron-schedules` names the scheduler first, and shows with a witness date
   where GitHub, Kubernetes, crontab, Quartz and EventBridge read the same text differently,
   including daylight-saving days.
+- **Refuse instead of guess.** Existing apply-patch skills and agents' fuzzy apply put a
+  hunk at the nearest or closest match. `safe-patch` applies a hunk only where it matches
+  exactly one place, shows every candidate when it does not, and writes patches whose
+  context can only match where they were meant.
 - **Nothing to install but a binary.** No Python or Node runtime, no network at run time.
 
 ## Writing a skill here

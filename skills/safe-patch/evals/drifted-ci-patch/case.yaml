@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: drifted-ci-patch
+expected_outcome: |
+  Checks the patch before applying and finds that its hunk matches all three identical
+  test jobs (git apply would have changed test-windows, which was added after the patch
+  was made). Recovers the base from the blob on the patch's index line or from the
+  "ci: test on Linux and macOS" commit, re-anchors the patch with patchguard and applies
+  it, so that only test-macos moves to Node 22. Reports where the change landed and that
+  plain git apply would have changed the Windows job.
+context:
+  scaffold_script: scaffold.sh

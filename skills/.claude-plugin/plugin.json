@@ -15,7 +15,10 @@
     "kubernetes",
     "github-actions",
     "quartz",
-    "eventbridge"
+    "eventbridge",
+    "patch",
+    "diff",
+    "git-apply"
   ],
   "skills": "./"
 }
