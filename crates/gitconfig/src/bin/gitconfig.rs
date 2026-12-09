@@ -621,9 +621,6 @@ fn main() -> ExitCode {
 /// [`lint::Hazard::UnknownKey`].
 fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> String {
     let summary = f.hazard.summary();
-    if f.hazard != lint::Hazard::UnknownKey {
-        return summary.to_string();
-    }
     // Findings name the line an entry starts on.
     let start = |e: &gitconfig::Entry| {
         1 + input[..e.span().start]
@@ -631,18 +628,26 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             .filter(|&&c| c == b'\n')
             .count()
     };
-    let guess = cfg.and_then(|c| {
-        c.entries()
-            .iter()
-            .filter(|e| start(e) == f.line)
-            .find_map(|e| lint::suggest(e.key()))
-    });
-    match guess {
-        Some(k) => format!(
-            "{}: did you mean {k}?",
-            summary.trim_end_matches(" (a misspelling?)")
-        ),
-        None => summary.to_string(),
+    let at_line = || {
+        cfg.into_iter()
+            .flat_map(|c| c.entries())
+            .filter(move |e| start(e) == f.line)
+    };
+    match f.hazard {
+        lint::Hazard::UnknownKey => match at_line().find_map(|e| lint::suggest(e.key())) {
+            Some(k) => format!(
+                "{}: did you mean {k}?",
+                summary.trim_end_matches(" (a misspelling?)")
+            ),
+            None => summary.to_string(),
+        },
+        lint::Hazard::BadValue => {
+            match at_line().find_map(|e| lint::suggest_value(e.key(), e.value()?)) {
+                Some(w) => format!("{summary}: did you mean '{w}'?"),
+                None => summary.to_string(),
+            }
+        }
+        _ => summary.to_string(),
     }
 }
 

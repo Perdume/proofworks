@@ -1,0 +1,186 @@
+add.ignoreErrors	add.ignore-errors add.ignoreerrors
+advice.addEmbeddedRepo	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.addEmptyPathspec	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.addIgnoredFile	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.amWorkDir	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.ambiguousFetchRefspec	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.checkoutAmbiguousRemoteBranchName	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.commitBeforeMerge	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.detachedHead	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.diverging	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.fetchShowForcedUpdates	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.graftFileDeprecated	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.ignoredHook	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.implicitIdentity	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.nestedTag	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.objectNameWarning	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.pushAlreadyExists	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.pushFetchFirst	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.pushNeedsForce	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.pushNonFFCurrent	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.pushNonFFMatching	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.pushNonFastForward	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.pushRefNeedsUpdate	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.pushUnqualifiedRefName	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.pushUpdateRejected	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.resetNoRefresh	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.resolveConflict	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.rmHints	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.sequencerInUse	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.setUpstreamFailure	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.skippedCherryPicks	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.statusAheadBehindWarning	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.statusHints	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.statusUoption	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.submoduleAlternateErrorStrategyDie	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.submodulesNotUpdated	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.suggestDetachingHead	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.updateSparsePath	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.waitingForEditor	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+advice.worktreeAddOrphan	0 checkout.defaultRemote die false pushAlreadyExists pushFetchFirst pushNeedsForce pushNonFFCurrent pushNonFFMatching pushRefNeedsUpdate status.aheadBehind
+blame.date	blame.coloring blame.date blame.ignorerevsfile blame.markignoredlines blame.markunblamablelines color.blame.highlightrecent color.blame.repeatedLines color.blame.repeatedlines highlightRecent none repeatedLines
+blame.ignoreRevsFile	blame.coloring blame.ignorerevsfile blame.markignoredlines blame.markunblamablelines color.blame.highlightrecent color.blame.repeatedLines color.blame.repeatedlines highlightRecent none repeatedLines
+branch.autoSetupRebase	always branch.autoSetupMerge branch.autosetuprebase current local mailmap.blob mailmap.file matching never nothing push.default remote simple tracking upstream
+branch.master.rebase	CHERRY_PICK_HEAD GIT_CHERRY_PICK_HELP HEAD REBASE_HEAD REVERT_HEAD commit depth dissociate fixup format i interactive jobs m merge merges pick post-rewrite progress pull.rebase rebase receive-pack recommend-shallow ref-format reference reflog refs remote remote-ext remote-fd repack replace replay repo require-init rerere reset restore ret rev-list rev-parse revert rm send-pack shortlog show show-branch show-index show-ref single-branch sparse-checkout squash stage stash status stripspace submodule--helper switch symbolic-ref tag unpack-file unpack-objects update update-index update-ref update-server-info upload-archive upload-archive--writer upload-pack var verify-commit verify-pack verify-tag version whatchanged worktree write-tree
+branch.sort	branch branch.sort color.branch color.branch. column. submodule.propagateBranches submodule.recurse
+column.branch	column.ui
+column.clean	column.ui
+column.status	column.ui
+column.tag	column.ui
+column.ui	always auto column dense never nodense plain row
+commit.cleanup	author commit commit.cleanup commit.gpgsign commit.verbose core.commentChar date edit file fixup gpg-sign gpg.mintrustlevel key-id merge.autostash merge.defaulttoupstream merge.ff message only pull.twohead reedit-message reset-author reuse-message revert.reference scissors signoff squash status strip template trailer verbatim whitespace
+commitGraph.readChangedPaths	commitgraph.changedpathsversion commitgraph.readchangedpaths consecutive core.multipackindex core.untrackedcache core.usereplacerefs default fetch.negotiationalgorithm fetch.writecommitgraph gc.writecommitgraph index.skiphash index.sparse index.version keep noop pack.readreverseindex pack.usebitmapboundarytraversal pack.usepathwalk pack.usesparse skipping
+core.bigFileThreshold	always big binary core.bigfilethreshold core.hookspath core.logallrefupdates core.sharedrepository core.warnambiguousrefs g k m
+core.commentChar	HOME auto batch cherry-pick commentChar commentString commit core.askpass core.commentChar core.commentString core.commentchar core.commentstring core.excludesfile core.fsync core.fsyncmethod core.whitespace fixup fsync git-commit merge prepare-commit-msg rebase revert squash tag writeout-only
+core.commitGraph	commitgraph.changedpathsversion commitgraph.generationversion commitgraph.readchangedpaths consecutive core.commitgraph core.multipackindex core.untrackedcache core.usereplacerefs default fetch.negotiationalgorithm fetch.writecommitgraph gc.writecommitgraph index.skiphash index.sparse index.version keep noop pack.readreverseindex pack.usebitmapboundarytraversal pack.usepathwalk pack.usesparse skipping
+core.createObject	core.createobject core.maxtreedepth core.precomposeunicode core.protecthfs core.protectntfs core.sparsecheckout core.sparsecheckoutcone i18n.commitencoding link rename
+core.logAllRefUpdates	0 1 4 CoNfIg HEAD always commitGraph.changedPaths commitGraph.generationVersion core.autoCRLF core.fsmonitor core.hookspath core.ignorecase core.logAllRefUpdates core.logallrefupdates core.safeCRLF core.sharedrepository core.symlinks core.warnambiguousrefs core.worktree created credential.validate false feature.experimental feature.manyFiles fetch.showForcedUpdates fetch.unpackLimit fetch.writeCommitGraph gc.auto gui.GCWarning http.sslBackend index.skipHash index.threads index.version log.excludeDecoration merge.renames merge.stat pack.useBitmaps pack.usePathWalk pack.useSparse receive.autoGC scalar schannel status.aheadBehind tXXXXXX testing true
+core.multiPackIndex	0 1 4 commitGraph.changedPaths commitGraph.generationVersion consecutive core.autoCRLF core.fsmonitor core.logAllRefUpdates core.multiPackIndex core.multipackindex core.preloadIndex core.safeCRLF core.untrackedCache core.untrackedcache core.usereplacerefs credential.validate default false feature.experimental feature.manyFiles fetch.negotiationalgorithm fetch.showForcedUpdates fetch.unpackLimit fetch.writeCommitGraph gc.auto gui.GCWarning http.sslBackend index.skipHash index.skiphash index.sparse index.threads index.version keep merge.renames merge.stat noop pack.readreverseindex pack.useBitmaps pack.usePathWalk pack.useSparse pack.usebitmapboundarytraversal receive.autoGC schannel skipping status.aheadBehind true
+core.notesRef	GIT_NOTES_REF core.notesref
+core.sharedRepository	0022 0640 0660 0xxx all core.sharedrepository everybody false group receive.denyNonFastforwards true umask world
+core.useReplaceRefs	consecutive core.deltabasecachelimit core.packedgitwindowsize core.untrackedcache core.usereplacerefs default false fetch.negotiationalgorithm index.version keep noop skipping
+core.warnAmbiguousRefs	core.hookspath core.sharedrepository core.warnambiguousrefs
+diff.algorithm	GIT_MERGE_VERBOSITY color.diff. default diff.algorithm diff.color. diff.context diff.dirstat diff.interHunkContext diff.renamelimit diff.suppress-blank-empty diff.suppressblankempty diff.wserrorhighlight histogram interactive.singlekey minimal myers patience
+diff.colorMoved	diff.autorefreshindex diff.colormoved diff.colormovedws diff.context diff.dstprefix diff.interhunkcontext diff.mnemonicprefix diff.noprefix diff.relative diff.renames diff.srcprefix diff.statnamewidth false true
+diff.colorMovedWS	diff.autorefreshindex diff.colorMoved diff.colormovedws diff.context diff.dstprefix diff.external diff.interhunkcontext diff.mnemonicprefix diff.noprefix diff.relative diff.renames diff.srcprefix diff.statgraphwidth diff.statnamewidth
+diff.external	GIT_EXTERNAL_DIFF color.diff. diff.algorithm diff.color. diff.external diff.ignoresubmodules diff.orderfile diff.renamelimit diff.submodule diff.trustexitcode diff.wordregex
+diff.ignoreSubmodules	HEAD all checkout.guess color.diff. diff diff.algorithm diff.color. diff.ignoresubmodules diff.renamelimit diff.submodule diff.wserrorhighlight status.submoduleSummary submodule.
+diff.orderFile	color.diff. diff.algorithm diff.color. diff.ignoresubmodules diff.orderFile diff.orderfile diff.renamelimit diff.submodule diff.wserrorhighlight
+diff.renames	GIT_MERGE_VERBOSITY ahead-behind all branch conflict copies copy diff.algorithm diff.autorefreshindex diff.dstprefix diff.external diff.ignoresubmodules diff.mnemonicprefix diff.noprefix diff.orderfile diff.relative diff.renames diff.srcprefix diff.statgraphwidth diff.statnamewidth diff.submodule diff.trustexitcode diff.wordregex false ignored long merge.directoryrenames merge.renames mode null porcelain short show-stash status.renames traditional true untracked-files version
+diff.suppressBlankEmpty	GIT_EXTERNAL_DIFF diff.dirstat diff.suppress-blank-empty diff.suppressblankempty false
+diff.wsErrorHighlight	all color.diff.whitespace context default diff.dirstat diff.suppress-blank-empty diff.suppressblankempty diff.wserrorhighlight new none old
+diff.x.binary	3way PRIuMAX action algorithm all binary break-rewrites cachetextconv color command continue default-prefix diff directory dst-prefix exclude find-renames format full-index ignore-space-change ignore-whitespace include inter-hunk-context irreversible-delete keep keep-cr keep-non-patch line-prefix message-id n no-prefix nothing num output-indicator-context output-indicator-new output-indicator-old patch-format path quoted-cr reject resolved resolvemsg root scissors signoff src-prefix textconv true trustexitcode unchanged utf8 whitespace wordregex ws-error-highlight
+diff.x.cachetextconv	algorithm cachetextconv diff true wordregex
+feature.manyFiles	1 4 commitGraph.changedPaths commitGraph.generationVersion commitgraph.changedpathsversion commitgraph.generationversion commitgraph.readchangedpaths core.autoCRLF core.commitgraph core.fsmonitor core.multipackindex core.safeCRLF core.untrackedcache core.usereplacerefs created exists false feature.experimental feature.manyFiles feature.manyfiles fetch.showForcedUpdates fetch.unpackLimit fetch.writeCommitGraph fetch.writecommitgraph gc.writecommitgraph http.sslBackend index.skiphash index.sparse index.version keep log.excludeDecoration pack.readreverseindex pack.usePathWalk pack.usebitmapboundarytraversal pack.usepathwalk pack.usesparse scalar schannel status.aheadBehind true
+fetch.negotiationAlgorithm	consecutive core.bigfilethreshold core.deltabasecachelimit core.packedgitlimit core.packedgitwindowsize default feature.experimental fetch.negotiationalgorithm noop skipping
+fetch.output	compact fetch.output full
+fetch.recurseSubmodules	compact fetch.output fetch.parallel fetch.recursesubmodules full on-demand submodule.fetchjobs
+fetch.writeCommitGraph	1 commitGraph.changedPaths commitGraph.generationVersion consecutive core.autoCRLF core.fsmonitor core.multipackindex core.safeCRLF core.untrackedcache core.usereplacerefs created default exists false fetch.negotiationalgorithm fetch.showForcedUpdates fetch.writeCommitGraph fetch.writecommitgraph http.sslBackend index.skiphash index.sparse index.version keep log.excludeDecoration maintenance noop pack.readreverseindex pack.usePathWalk pack.usebitmapboundarytraversal pack.usepathwalk pack.usesparse scalar schannel skipping status.aheadBehind true
+format.coverFromDescription	diff.noprefix format.coverfromdescription format.mboxrd format.noprefix w
+format.from	diff.noprefix format.coverfromdescription format.forceinbodyfrom format.from format.mboxrd format.noprefix format.notes
+format.pretty	color.decorate. format.encodeemailheaders format.filenamemaxlength format.pretty format.subjectprefix log.abbrevcommit log.date log.decorate log.diffmerges log.follow log.mailmap log.showroot log.showsignature
+format.signatureFile	auto format.coverfromdescription format.coverletter format.forceinbodyfrom format.from format.mboxrd format.noprefix format.notes format.outputdirectory format.signaturefile format.useautobase whenAble
+fsck.badDate	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badDateOverflow	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badEmail	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badFilemode	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badName	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badObjectSha1	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badParentSha1	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badTagName	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badTimezone	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badTree	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badTreeSha1	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.badType	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.duplicateEntries	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.emptyName	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.extraHeaderEntry	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.fullPathname	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitattributesBlob	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitattributesLarge	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitattributesLineLength	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitattributesMissing	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitattributesSymlink	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitignoreSymlink	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitmodulesBlob	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitmodulesLarge	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitmodulesMissing	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitmodulesName	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitmodulesParse	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitmodulesPath	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitmodulesSymlink	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitmodulesUpdate	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.gitmodulesUrl	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.hasDot	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.hasDotdot	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.hasDotgit	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.largePathname	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.mailmapSymlink	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingAuthor	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingCommitter	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingEmail	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingNameBeforeEmail	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingObject	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingSpaceBeforeDate	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingSpaceBeforeEmail	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingTag	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingTagEntry	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingTaggerEntry	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingTree	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingType	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.missingTypeEntry	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.multipleAuthors	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.nulInCommit	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.nulInHeader	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.nullSha1	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.skipList	color.ui core.editor fetch.fsck.skipList fsck. fsck.skipList fsck.skiplist receive.fsck.skipList
+fsck.treeNotSorted	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.unknownType	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.unterminatedHeader	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.zeroPaddedDate	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+fsck.zeroPaddedFilemode	color.ui core.editor error fsck.skipList ignore transfer.fsckObjects warn
+gc.logExpiry	1.day core.deltabasecachelimit daily gc.bigpackthreshold gc.logExpiry gc.logexpiry gc.pruneExpire gc.repackfilter gc.repackfilterto hourly pack.deltacachesize weekly
+gc.packRefs	core.deltabasecachelimit gc.aggressivedepth gc.aggressivewindow gc.auto gc.autodetach gc.autopacklimit gc.bigpackthreshold gc.cruftpacks gc.logexpiry gc.maxcruftsize gc.packrefs gc.pruneexpire gc.reflogexpire gc.reflogexpireunreachable gc.repackfilter gc.repackfilterto gc.worktreepruneexpire notbare pack.deltacachesize true
+gc.pruneExpire	NOTES core.deltabasecachelimit daily gc.bigpackthreshold gc.cruftPacks gc.logexpiry gc.pruneexpire gc.repackfilter gc.repackfilterto gc.worktreepruneexpire hourly never now pack.deltacachesize weekly
+gc.reflogExpire	core.deltabasecachelimit daily gc.aggressivedepth gc.aggressivewindow gc.auto gc.autodetach gc.autopacklimit gc.bigpackthreshold gc.cruftpacks gc.logexpiry gc.maxcruftsize gc.pruneexpire gc.reflogexpire gc.reflogexpireunreachable gc.repackfilter gc.repackfilterto gc.worktreepruneexpire hourly never now pack.deltacachesize
+gc.worktreePruneExpire	core.deltabasecachelimit daily gc.bigpackthreshold gc.logexpiry gc.repackfilter gc.repackfilterto gc.worktreepruneexpire hourly never now pack.deltacachesize weekly
+gc.writeCommitGraph	consecutive core.multipackindex core.untrackedcache core.usereplacerefs default fetch.negotiationalgorithm fetch.writecommitgraph gc.writecommitgraph index.skiphash index.sparse index.version keep noop pack.readreverseindex pack.usebitmapboundarytraversal pack.usepathwalk pack.usesparse skipping
+grep.patternType	basic color.grep color.grep. color.grep.match color.grep.matchcontext color.grep.matchselected default extended fixed grep.column grep.extendedRegexp grep.fullname grep.linenumber grep.patterntype perl
+index.skipHash	1 4 commitGraph.changedPaths commitGraph.generationVersion consecutive core.autoCRLF core.deltabasecachelimit core.fsmonitor core.safeCRLF core.untrackedcache core.usereplacerefs created default exists false feature.experimental feature.manyFiles fetch.negotiationalgorithm fetch.showForcedUpdates fetch.unpackLimit fetch.writeCommitGraph http.sslBackend index.skipHash index.skiphash index.threads index.version keep log.excludeDecoration merge.renames merge.stat noop pack.readreverseindex pack.useBitmaps pack.usePathWalk pack.useSparse pack.usebitmapboundarytraversal receive.autoGC scalar schannel skipping status.aheadBehind true
+index.sparse	GIT_TEST_SPARSE_INDEX GIT_TEST_SPLIT_INDEX consecutive core.deltabasecachelimit core.sparseCheckout core.sparseCheckoutCone core.untrackedcache core.usereplacerefs default false fetch.negotiationalgorithm index.skiphash index.sparse index.version keep noop pack.readreverseindex pack.usebitmapboundarytraversal skipping true
+log.date	HEAD color.decorate. default foo log log.date log.decorate log.diffmerges log.follow log.mailmap log.showroot log.showsignature
+log.diffMerges	HEAD color.decorate. log.diffmerges log.follow log.mailmap log.showroot log.showsignature on separate
+merge.conflictStyle	diff3 merge merge.conflictstyle zdiff3
+merge.log	merge.branchdesc merge.log merge.summary merge.suppressdest
+merge.stat	1 ORIG_HEAD commit.cleanup commit.gpgsign commitGraph.changedPaths commitGraph.generationVersion compact core.autoCRLF core.fsmonitor core.safeCRLF created diffstat exists false feature.experimental feature.manyFiles fetch.showForcedUpdates fetch.unpackLimit fetch.writeCommitGraph gpg.mintrustlevel http.sslBackend log.excludeDecoration merge.autostash merge.defaulttoupstream merge.ff merge.renames merge.stat merge.verifysignatures only pack.useBitmaps pack.usePathWalk pack.useSparse pull.octopus pull.twohead receive.autoGC scalar schannel status.aheadBehind true
+pack.allowPackReuse	multi pack.allowPackReuse pack.allowpackreuse pack.indexversion pack.threads pack.writereverseindex single uploadpack.blobpackfileuri
+pack.readReverseIndex	consecutive core.deltabasecachelimit core.untrackedcache core.usereplacerefs default fetch.negotiationalgorithm index.version keep noop pack.readreverseindex pack.usebitmapboundarytraversal skipping
+pack.useBitmapBoundaryTraversal	consecutive core.deltabasecachelimit core.packedgitwindowsize core.untrackedcache core.usereplacerefs default fetch.negotiationalgorithm index.version keep noop pack.usebitmapboundarytraversal skipping
+pack.useSparse	1 commitGraph.changedPaths commitGraph.generationVersion consecutive core.autoCRLF core.fsmonitor core.multipackindex core.safeCRLF core.untrackedcache core.usereplacerefs created default exists false feature.experimental feature.manyFiles fetch.negotiationalgorithm fetch.showForcedUpdates fetch.unpackLimit fetch.writeCommitGraph http.sslBackend index.skiphash index.sparse index.version keep log.excludeDecoration noop pack.readreverseindex pack.usePathWalk pack.useSparse pack.usebitmapboundarytraversal pack.usepathwalk pack.usesparse receive.autoGC scalar schannel skipping status.aheadBehind true
+protocol.allow	GIT_PROTOCOL_FROM_USER ext git http https protocol.allow ssh
+protocol.version	0 1 2 negotiated-version protocol.version transfer
+pull.rebase	HEAD gpg.mintrustlevel i interactive m merges pull.autostash pull.rebase r rebase.autostash submodule.recurse
+pull.twohead	commit.cleanup commit.gpgsign gpg.mintrustlevel merge.autostash merge.defaulttoupstream merge.ff only pull.octopus pull.twohead revert.reference
+push.default	attr.tree current mailmap.blob mailmap.file maint master matching nothing origin push.default simple tracking upstream
+push.gpgSign	all color.push color.push. exec git-receive-pack if-asked push.gpgsign push.pushoption push.recursesubmodules push.useforceifincludes receive-pack remote submodule.recurse
+push.recurseSubmodules	all branches check color.push color.push. delete dry-run force force-with-lease mirror no on-demand only porcelain push.pushoption push.recursesubmodules push.useforceifincludes repo repository submodule.recurse tags true
+remote.origin.fetch	always branch checkout create default fetch fetch-pack fetch_count fmt-merge-msg followremotehead for-each-ref for-each-repo format-patch fsck fsck-objects fsmonitor--daemon gc get-tar-commit-id grep hash-object help hook index-pack init init-db interpret-trailers last-modified log ls-files ls-remote ls-tree mailinfo mailsplit maintenance master merge merge-base merge-file merge-index merge-ours merge-recursive merge-recursive-ours merge-recursive-theirs merge-subtree merge-tree mirror mktag mktree multi-pack-index mv name-rev never notes pack-objects pack-redundant pack-refs patch-id pickaxe promisor promisor.quiet proxy proxyauthmethod prune prune-packed pull push range-diff read-tree rebase receive-pack receivepack reflog refs refspec serveroption tagopt tags track true uploadpack vcs w warn warn-if-not-
+remote.origin.mirror	atomic fetch force force-with-lease helper-status mirror progress proxy proxyauthmethod prune prunetags push push-option pushurl receivepack server-specific signed skipdefaultupdate skipfetchall stateless-rpc stdin tagopt thin true uploadpack url vcs
+remote.origin.promisor	fetch_count partialclonefilter promisor
+remote.origin.prune	default fetch fetch.prune followremotehead proxy proxyauthmethod prune prune-packed prunetags pull push pushurl range-diff read-tree rebase receive-pack receivepack reflog refs remote remote-ext remote-fd repack replace replay repo rerere reset restore rev-list rev-parse revert rm send-pack serveroption shortlog show show-branch show-index show-ref sparse-checkout stage stash status stripspace submodule--helper switch symbolic-ref tag tagopt unpack-file unpack-objects update update-index update-ref update-server-info upload-archive upload-archive--writer upload-pack uploadpack url var vcs verify-commit verify-pack verify-tag version whatchanged worktree write-tree
+remote.origin.pruneTags	fetch fetch.prune fetch.pruneTags followremotehead never proxy proxyauthmethod prunetags push pushurl receivepack serveroption tagopt uploadpack url vcs
+remote.origin.pushurl	create fetch followremotehead never proxy proxyauthmethod push pushurl receivepack serveroption tagopt uploadpack vcs warn
+remote.origin.receivepack	always create followremotehead never proxy proxyauthmethod receivepack serveroption tagopt uploadpack vcs warn warn-if-not-
+remote.origin.skipDefaultUpdate	fetch proxy proxyauthmethod prune prunetags push pushurl receivepack skipdefaultupdate skipfetchall tagopt uploadpack url vcs
+remote.origin.skipFetchAll	fetch proxy proxyauthmethod prune prunetags push pushurl receivepack serveroption skipfetchall tagopt update uploadpack url vcs
+remote.origin.uploadpack	always create followremotehead never proxy proxyauthmethod serveroption tagopt uploadpack vcs warn warn-if-not-
+remote.origin.url	add branch create depth dissociate fetch followremotehead format insteadof mirror name never partialCloneFilter progress promisor-remote promisor.advertise proxy proxyauthmethod prune prunetags push pushdefault pushinsteadof pushurl receivepack ref-format reference remote repo require-init serveroption single-branch skipdefaultupdate skipfetchall string submodule.active tagopt token true uploadpack url vcs
+remote.origin.vcs	always create followremotehead never serveroption vcs warn warn-if-not-
+repack.updateServerInfo	repack.cruftdepth repack.cruftthreads repack.cruftwindow repack.cruftwindowmemory repack.midxmustcontaincruft repack.updateserverinfo
+repack.writeBitmaps	pack.writebitmaps repack.cruftdepth repack.cruftthreads repack.cruftwindow repack.cruftwindowmemory repack.midxmustcontaincruft repack.updateserverinfo repack.usedeltaislands repack.writebitmaps
+status.renames	ahead-behind all branch copies copy false ignore-submodules ignored long mode null porcelain short show-stash status.renames traditional true untracked-files version when
+status.showUntrackedFiles	GIT_DISABLE_UNTRACKED_CACHE ahead-behind all branch diff.renamelimit diff.renames directories-visited false long modes no none normal null path porcelain read_directory short show-stash status.renamelimit status.renames status.showuntrackedfiles true version
+submodule.fetchJobs	1 compact fetch fetch.output fetch.parallel fetch.recursesubmodules full rev-list submodule.fetchjobs
+submodule.propagateBranches	submodule.propagateBranches true
+tag.sort	column. git-tag tag tag.forcesignannotated tag.sort
+transfer.credentialsInUrl	allow die hidepid stderr transfer.credentialsInUrl transfer.credentialsinurl warn
