@@ -1,23 +1,25 @@
 # globdiff gate. Run from the repository root as `make verify.globdiff`, or here as `make verify`.
 #
-# verify (quick, no network; about 20 s):
+# verify (quick, no network; about 30 s):
 #   hygiene   no_std + alloc, forbid(unsafe_code), no `unsafe` in src/
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
 #             - corpus: every dialect gives the answer the real program gave:
-#               2,400 random groups (398,302 answers), 1,296 groups from the
-#               minimatch/picomatch test files (76,703), the FINDINGS.md cases
-#               (411); FINDINGS.md's table is that recorded corpus
+#               2,400 random groups (788,037 answers), 1,296 groups from the
+#               minimatch/picomatch test files (151,105), the FINDINGS.md cases
+#               (1,003); FINDINGS.md's tables are that recorded corpus
 #             - robustness: 20,000 random patterns through every dialect never
 #               panic and answer the same when asked twice
 #             - cli: the binary's exit codes and error format
 #
 # verify-full also runs oracle-drift (scripts/oracle-drift.sh globdiff): the
 # pinned oracles (npm packages, bash 5.3 + patches, git 2.56.1, PyPI
-# editorconfig, the upstream test-file commits) re-derive the committed corpus
+# editorconfig, CPython 3.11-3.15, Go 1.27.5 with moby/patternmatcher, the
+# upstream test-file commits) re-derive the committed corpus
 # in a scratch directory and any byte difference fails (exit 1); an oracle that
 # cannot run here fails as UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env
-# and the lockfiles under research/globdiff; table in research/ORACLES.md.
+# and the lockfiles and pins.env under research/globdiff; table in
+# research/ORACLES.md.
 
 SHELL := /bin/bash
 CARGO ?= cargo
