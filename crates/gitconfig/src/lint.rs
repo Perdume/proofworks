@@ -53,6 +53,15 @@ pub enum Hazard {
     NoSection,
     /// A UTF-8 byte order mark at the start. git skips it.
     ByteOrderMark,
+    /// A `url` or `pushurl` value with a password (`scheme://user:pass@`).
+    /// git's `transfer.credentialsInUrl` guard only sees it when git can
+    /// normalize the URL; a raw `%` in the password, or a `..` above the
+    /// root, slips through (FINDINGS.md §7).
+    PlaintextPassword,
+    /// An `http.<url>.*` variable whose URL git's normalizer rejects (no
+    /// `scheme://`, a bad port or `%` escape, `..` above the root): git never
+    /// applies it, without a warning.
+    IgnoredUrlSection,
 }
 
 /// One finding.
@@ -177,8 +186,62 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if !e.key().contains(&b'.') {
             push(at, Hazard::NoSection);
         }
+        if matches!(e.name(), b"url" | b"pushurl") && e.value().is_some_and(has_password) {
+            push(at, Hazard::PlaintextPassword);
+        }
+        if let (b"http", Some(sub)) = (e.section(), e.subsection()) {
+            if crate::urlmatch::Url::parse_pattern(sub).is_err() {
+                push(at, Hazard::IgnoredUrlSection);
+            }
+        }
     }
     out.sort();
     out.dedup();
     Ok(out)
+}
+
+/// `scheme://user:password@...`: a `:` in the user information, which ends
+/// at the first `@` before the first `/`, `?` or `#`.
+fn has_password(url: &[u8]) -> bool {
+    let Some(i) = url.windows(3).position(|w| w == b"://") else {
+        return false;
+    };
+    if i == 0
+        || !url[..i]
+            .iter()
+            .all(|&c| c.is_ascii_alphanumeric() || b"+.-".contains(&c))
+    {
+        return false;
+    }
+    let rest = &url[i + 3..];
+    let end = rest
+        .iter()
+        .position(|c| b"/?#".contains(c))
+        .unwrap_or(rest.len());
+    match rest[..end].iter().position(|&c| c == b'@') {
+        Some(at) => rest[..at].contains(&b':'),
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn urls() {
+        let f = lint(
+            b"[remote \"o\"]\n\turl = https://u:pa%ss@h/r.git\n\turl = https://tok@h/r\n\
+              [http \"example.com\"]\n\tsslVerify = false\n[http \"https://ok.example\"]\n\tproxy = x\n",
+        )
+        .unwrap();
+        let got: Vec<(usize, Hazard)> = f.iter().map(|f| (f.line, f.hazard)).collect();
+        assert!(got.contains(&(2, Hazard::PlaintextPassword)));
+        assert!(!got.contains(&(3, Hazard::PlaintextPassword)));
+        assert!(got.contains(&(5, Hazard::IgnoredUrlSection)));
+        assert!(
+            !got.iter()
+                .any(|&(l, h)| l == 7 && h == Hazard::IgnoredUrlSection)
+        );
+    }
 }
