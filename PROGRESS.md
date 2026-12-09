@@ -180,11 +180,15 @@
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1 | `crates/proofkit`: 단일 바이너리 CLI. `check` 10종(url·base64·hex·int·float·percent·json·query·image·version), `canon` 5종, 코덱 13종, 체크섬 10종, 셸 단어 분리·인용, `explain`·`list`, `--json`·`--lines`·`--fail-on`, 종료 코드 0/1/2 | 완료 |
-| 1.5 | httpguard 흡수: ip·도메인·Content-Type·data: URL·쿠키·멀티파트 검사 | 예정 |
-| 2 | `scan`: 저장소 파일(Dockerfile·.env·TOML·CSV·git 설정·Terraform) 검사, 줄 번호가 붙은 결과 | 예정 |
+| 1.5 | httpguard 흡수: `check` 5종 추가(ip·domain·cookie·content-type·data-url), 합계 15종. ip에는 URL 파서 행을 더해 `127.0.0.1.`·`①②⑦.0.0.1`·`%31%32%37.0.0.1`처럼 URL 파서만 주소로 읽는 호스트를 잡는다 | 완료 |
+| 2 | `scan`: 저장소 파일(Dockerfile·.env·TOML·CSV·git 설정·Terraform) 검사, 줄 번호가 붙은 결과. 요청 단위 `http` 검사(URL·Host·쿠키·Content-Type·쿼리·본문 JSON·멀티파트를 한 번에) | 예정 |
 | 3 | `mcp`: 같은 검사를 MCP 서버로 제공 | 예정 |
 | 4 | 브라우저 플레이그라운드(같은 라이브러리의 wasm 빌드) | 예정 |
 
-1단계 게이트(`make verify.proofkit`): 생성 입력 40,643건에서 판정이 엔진 판정과 일치, 적대적 입력 55,894건에서 패닉 없음·출력 안전·JSON 유효, 정규형 3,684건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 18개 바이트 단위 재현. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다.
+게이트(`make verify.proofkit`, 1.5단계 기준 약 20초): 생성 입력 64,038건에서 판정이 엔진 판정과 일치(15종 중 12종), 적대적 입력 79,289건에서 패닉 없음·출력 안전·JSON 유효, 정규형 4,793건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 21개 바이트 단위 재현, ip의 URL 파서 행은 Node.js 22 기록 4,000건(`crates/proofkit/tests/data/whatwg-host.tsv`, 생성기 `research/proofkit/whatwg-host.mjs`)과 대조. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다(엔진 25개). 1단계 수치는 40,643건·55,894건·3,684건·예시 18개였다.
+
+proofkit은 엔진을 `version = "=0.1.0"`으로 정확히 고정한다. README 예시와 판정 대조가 엔진 출력과 바이트 단위로 묶여 있고, `make publish-check`의 dry run이 crates.io에 이미 있는 같은 이름의 다른 크레이트(예: `shlex` 0.1.1)로 해석되는 것을 막기 위해서다. 엔진의 `version`을 올리면 `crates/proofkit/Cargo.toml`의 해당 줄도 같이 올려야 워크스페이스가 풀린다.
+
+Node 대조에서 드러난 표준 판본 차이(urlguard README에 이미 적혀 있던 것 하나, 새로 본 것 하나): ASCII 도메인의 잘못된 `xn--` 라벨은 2026년 URL 표준에서 소문자화만 하고 통과시키지만 Node 22는 거부한다(72건). 비ASCII 도메인에서 ASCII로만 풀리는 `xn--` 라벨은 UTS #46 현행 규칙으로는 오류인데 Node 22는 받아들인다(1건). 두 경우 모두 ip 검사의 해당 행에 문구로 표시하고, 주소 판정에는 영향이 없다.
 
 묶는 과정에서 드러난 엔진 쪽 빈틈(해당 스레드로 전달): verdiff의 Go 판정은 `v` 접두사를 뺀 문자열을 받는다(`v1.2.3`을 그대로 넣으면 무효로 나옴, proofkit 어댑터에서 보정). verdiff는 `1.2.3-post.1`·`-rev1`·`-dev1`처럼 SemVer는 프리릴리스로, PEP 440은 post/dev 릴리스로 읽어 순서가 달라지는 경우를 잡지 못한다. spdx의 `canonical`은 표기가 아니라 S-식 AST라 정규 표기로 쓸 수 없다.

@@ -6,11 +6,12 @@ Two programs that read the same text do not always read the same thing:
 
 - a browser sends `http://127.0.0.1:80\@example.com/` to `127.0.0.1`, while Python's `urllib` says the host is `example.com`;
 - PHP and Node decode the base64 text `aGk=aGk=` to different bytes, and most other decoders reject it;
-- `010` is ten for Go and Python and eight for C's `strtol`.
+- `010` is ten for Go and Python and eight for C's `strtol`;
+- `①②⑦.0.0.1` is not an IP address for Python or Go, and it is `127.0.0.1` for Node and for any browser that follows the URL Standard.
 
 Each of these is how an allow-list, a signature check or a limit gets bypassed: one layer validates what it read, and the next layer acts on what *it* read. For a given value, proofkit shows **who reads what**, explains why it matters, and gives the one spelling every reader agrees on.
 
-> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점(URL, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)을 찾아 주는 단일 바이너리입니다. 값 하나를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. 외부 의존성은 없습니다.
+> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)을 찾아 주는 단일 바이너리입니다. 값 하나를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. 외부 의존성은 없습니다.
 
 ## See it
 
@@ -70,6 +71,100 @@ Decoders accept this string and return 2 different byte strings.
     Two components that both decode this string successfully hold different data
     afterwards. A signature, token or checksum verified by one decoder does not cover
     what the other one uses.
+
+  more: proofkit explain <rule>
+```
+
+The same question for the address a host string leads to, and for the cookies a server hands to the application:
+
+```console
+$ proofkit check ip 0177.0.0.1
+DIVERGENT  ip  0177.0.0.1
+Readers do not take the same address from this host string.
+
+  who reads what
+    Python ipaddress, Go netip (strict)   not an IP address
+    WHATWG URL parser (browsers, Node)    reads 127.0.0.1
+    glibc getaddrinfo (connect, curl)     dials 127.0.0.1
+    musl getaddrinfo (Alpine)             dials 127.0.0.1
+    musl getaddrinfo, 32-bit              dials 127.0.0.1
+    glibc inet_aton, inet_addr            reads 127.0.0.1
+
+  findings
+    high    ip/legacy-form
+            the C library dials 127.0.0.1; strict parsers say this is not an IP address
+    low     ip/not-public
+            127.0.0.1 is loopback, not a public address
+
+  what it means  (ip/legacy-form)
+    Octal or hexadecimal parts, fewer than four parts, or leading zeros: 0177.0.0.1,
+    0x7f.1, 2130706433 and 127.1 are all 127.0.0.1 for getaddrinfo, and so for
+    connect(), curl and requests. Python's ipaddress, Go's net.ParseIP and Rust's IpAddr
+    parser reject these spellings, so a filter built on them concludes "not an IP
+    address, so a host name, so allowed" and the connection goes to the address anyway.
+    Canonicalize or reject legacy forms before any allow-list decision.
+
+  more: proofkit explain <rule>
+
+$ proofkit check ip '①②⑦.0.0.1'
+DIVERGENT  ip  ①②⑦.0.0.1
+Readers do not take the same address from this host string.
+
+  who reads what
+    Python ipaddress, Go netip (strict)   not an IP address
+    WHATWG URL parser (browsers, Node)    reads 127.0.0.1
+    glibc getaddrinfo (connect, curl)     asks DNS for the name
+    musl getaddrinfo (Alpine)             asks DNS for the name
+    musl getaddrinfo, 32-bit              asks DNS for the name
+    glibc inet_aton, inet_addr            rejects
+
+  findings
+    high    ip/url-parser-address
+            a WHATWG URL parser reads 127.0.0.1; the C library asks DNS for the name
+
+  what it means  (ip/url-parser-address)
+    Before it looks for an address, a parser that follows the WHATWG URL Standard
+    (browsers, Node) percent-decodes the host, applies IDNA mapping (fullwidth and
+    circled digits become ASCII digits) and drops one trailing dot. 127.0.0.1.,
+    ①②⑦.0.0.1 and %31%32%37.0.0.1 are all 127.0.0.1 there. Code that reads the raw
+    string with a strict IP parser, or hands it to getaddrinfo, sees a host name. A
+    filter on one side and a fetch on the other then disagree about where the request
+    goes. Decide on the host the URL parser returns, not on the text it was given.
+
+$ proofkit check cookie 'sid="a;b"; x=1'
+DIVERGENT  cookie  sid="a;b"; x=1
+Server stacks do not hand the same cookies to the application.
+
+  who reads what
+    sid="a | x=1  (4 of 10)
+        node-cookie-0.7, node-cookie-2, tomcat, rust-cookie
+    sid=a;b | x=1  (2 of 10)
+        python, werkzeug
+    x=1  (1 of 10)
+        go
+    =b" | sid="a | x=1  (1 of 10)
+        django
+    b" (no value) | sid="a | x=1  (1 of 10)
+        rack
+    b"= | sid="a | x=1  (1 of 10)
+        php
+
+  findings
+    high    cookie/hidden
+            sid: cookie hidden from the application (go)
+    high    cookie/hidden
+            cookie hidden from the application (go, python, werkzeug, node-cookie-0.7,
+            node-cookie-2, rack, tomcat, php, rust-cookie)
+    high    cookie/value
+            sid: application sees another value (python, werkzeug)
+    high    cookie/phantom
+            b": application sees a cookie the header does not carry (rack, php)
+
+  what it means  (cookie/hidden)
+    One layer sees the cookie and another does not: a WAF that never sees the payload,
+    or a CSRF or session check that never sees the token. A request usually crosses
+    several parsers (CDN or WAF, proxy, framework, a second service), and they have to
+    agree for a check in one of them to mean anything.
 
   more: proofkit explain <rule>
 ```
@@ -153,13 +248,18 @@ Rust 1.85 or newer. The build downloads nothing from crates.io: every dependency
 | kind | the question | readers |
 |---|---|---|
 | `url` | which host and port does each parser extract? | WHATWG (browsers, `fetch`, Node), Go `net/url`, Python `urllib.parse`, urllib3, and where Python `requests` connects |
+| `ip` | which address does a host string lead to? | Python `ipaddress` and Go `netip` (strict); the WHATWG URL host parser (browsers, Node); `getaddrinfo` and `inet_aton` of glibc and musl |
+| `domain` | which ASCII domain does each IDNA standard produce? | UTS #46 (browsers), IDNA2008 (libidn2, curl, Python `idna`), IDNA2003 (Python's codec, Java) |
+| `query` | which parameters does each parser see? | Go `net/url`, Python `parse_qs`, Node `URLSearchParams` |
+| `cookie` | which cookies does each server stack hand to the application? | Go, Python, Django, Flask, Express, Rack, Tomcat, PHP, Rust `cookie` |
+| `content-type` | which type and charset does each parser read? | browsers (WHATWG MIME Sniffing), Go `mime`, Python `email.message` |
+| `data-url` | which type and body does each client decode? | browsers (WHATWG Fetch), Python `urllib`, PHP, axios, node-fetch, Rust `data-url` |
 | `base64` | which bytes does each decoder return? | 25 decoder calls across Python, Go, Node, browsers, Java, Ruby, PHP and Perl |
 | `hex` | which bytes does each decoder return? | Go `encoding/hex`, Python `bytes.fromhex`, Node `Buffer` |
+| `percent` | what does each percent-decoder return? | Python `unquote`, JavaScript `decodeURIComponent`, Go `QueryUnescape` |
 | `int` | which integer does each parser read? | Go `strconv`, Python `int()`, JavaScript `parseInt`/`Number`, C `strtol` |
 | `float` | which number does each parser read? | Go `strconv.ParseFloat`, Python `float()`, JavaScript `Number`/`parseFloat`, C `strtod` |
-| `percent` | what does each percent-decoder return? | Python `unquote`, JavaScript `decodeURIComponent`, Go `QueryUnescape` |
 | `json` | do parsers agree on the document's value? | Go `encoding/json`, Python `json`, JavaScript `JSON.parse` |
-| `query` | which parameters does each parser see? | Go `net/url`, Python `parse_qs`, Node `URLSearchParams` |
 | `image` | how do container tools resolve the reference? | distribution, containerd, go-containerregistry |
 | `version` | do package ecosystems agree on the version? | SemVer 2.0.0 (node-semver), PEP 440 (packaging), Go modules (a leading `v` is how Go writes versions, not a difference) |
 
@@ -265,6 +365,11 @@ proofkit adds wording, not judgement. Every check is a thin adapter over an engi
 | kind | engine | compared with |
 |---|---|---|
 | `url` | [`urlguard`](../urlguard) | models of the WHATWG URL Standard, Go 1.24 `net/url`, CPython 3.13 `urllib.parse`, urllib3 2.8 and requests 2.34 |
+| `ip` | [`ipresolve`](../ipresolve), [`ipcanon`](../ipcanon), [`urlguard`](../urlguard) | `getaddrinfo` and `inet_aton` of glibc 2.39 and musl 1.2 (64- and 32-bit); CPython `ipaddress` and Go `netip`; the URL parser of Node.js 22 |
+| `domain` | [`idnaguard`](../idnaguard) | the official UTS #46 test file (IdnaTestV2, Unicode 18), plus IDNA2008 and IDNA2003 engines as libidn2, Python and Java apply them |
+| `cookie` | [`cookieguard`](../cookieguard) | ten server stacks: Go 1.24, Python 3.13, Django 6.1, Werkzeug 3.1, npm `cookie` 0.7 and 2.0, Rack 3.2, Tomcat 11, PHP 8.3, Rust `cookie` 0.18 |
+| `content-type` | [`mimeguard`](../mimeguard) | the web-platform-tests MIME suite, Go `mime.ParseMediaType` and Python `email.message` |
+| `data-url` | [`dataurlguard`](../dataurlguard) | the WHATWG `data:` URL processor, CPython 3.13 `urllib`, PHP 8.3, axios 1.22, node-fetch 3.3 and the Rust `data-url` crate 0.3 |
 | `base64` | [`b64strict`](../b64strict) | 25 decoder calls in CPython 3.13, Go 1.24, Node.js 22, OpenJDK 21, Ruby 3.3, PHP 8.3 and Perl 5.38, plus the WHATWG forgiving-base64 algorithm |
 | `hex`, `percent`, `json`, `query` | [`hexguard`](../hexguard), [`pctguard`](../pctguard), [`jsonguard`](../jsonguard), [`qsguard`](../qsguard) | differential tests against Go, Python and Node |
 | `int`, `float` | [`numguard`](../numguard), [`floatparse`](../floatparse) | differential tests against Go, Python, Node and C |
@@ -273,18 +378,20 @@ proofkit adds wording, not judgement. Every check is a thin adapter over an engi
 
 Each engine's README says how its corpus was produced and how to regenerate it.
 
-proofkit's own gate (`make verify.proofkit`) adds three things:
+proofkit's own gate (`make verify.proofkit`) adds four things:
 
 1. on tens of thousands of generated inputs, every verdict equals the judgement of the engine behind it;
 2. hostile bytes never panic a check, every report is printable and valid JSON, and every canonical form it offers is itself read consistently and is its own canonical form;
-3. every console example in this README is run and compared byte for byte.
+3. the one row proofkit derives itself, what a URL parser makes of a host string in `check ip`, is compared with a record of Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs));
+4. every console example in this README is run and compared byte for byte.
 
 The whole build is `#![forbid(unsafe_code)]` and contains no third-party code.
 
 ### What it does not claim
 
 - The engines describe the parser versions listed above. A newer release of a runtime can change behaviour.
-- `url`, `base64`, `query` and `version` run a model of each reader and print what each one returns. The other kinds report behaviours measured for the listed parsers as findings; they do not print a per-reader table yet.
+- The URL parser row of `check ip` follows the URL Standard and UTS #46 as of December 2026. Node.js 22 is behind that text in two corners of `xn--` label handling; the row says so where it applies, and addresses are not affected.
+- `url`, `ip`, `domain`, `query`, `cookie`, `content-type`, `data-url`, `base64` and `version` run a model of each reader and print what each one returns. `hex`, `percent`, `int`, `float`, `json` and `image` report behaviours measured for the listed parsers as findings; they do not print a per-reader table yet.
 - `version` compares which ecosystems accept the string and flags the reinterpretations listed under `proofkit list rules`. It does not compare the full ordering of two versions across ecosystems.
 - An `OK` verdict means the listed readers agree. It says nothing about a parser that is not listed.
 

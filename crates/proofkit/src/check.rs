@@ -30,6 +30,48 @@ pub const KINDS: &[Kind] = &[
         run: url,
     },
     Kind {
+        name: "ip",
+        about: "which address a host string leads to",
+        readers: "Python ipaddress and Go netip (strict); the WHATWG URL host parser; getaddrinfo of glibc 2.39 and musl 1.2 (64- and 32-bit)",
+        example: "0177.0.0.1",
+        run: crate::guards::ip,
+    },
+    Kind {
+        name: "domain",
+        about: "which ASCII domain each IDNA standard converts a name to",
+        readers: "UTS #46 (browsers), IDNA2008 (libidn2, curl, Python idna), IDNA2003 (Python codec, Java)",
+        example: "faß.de",
+        run: crate::guards::domain,
+    },
+    Kind {
+        name: "query",
+        about: "which parameters each query-string parser sees",
+        readers: "Go net/url, Python parse_qs, Node URLSearchParams",
+        example: "a=1;b=2&c",
+        run: query,
+    },
+    Kind {
+        name: "cookie",
+        about: "which cookies each server stack hands to the application",
+        readers: "Go, Python, Django, Flask, Express (cookie 0.7 and 2), Rack, Tomcat, PHP, Rust cookie",
+        example: "a=1; a=2",
+        run: crate::guards::cookie,
+    },
+    Kind {
+        name: "content-type",
+        about: "which type and charset each parser reads from a Content-Type value",
+        readers: "browsers (WHATWG MIME Sniffing), Go mime.ParseMediaType, Python email.message",
+        example: "text/html;test;charset=gbk",
+        run: crate::guards::content_type,
+    },
+    Kind {
+        name: "data-url",
+        about: "which type and body each client decodes from a data: URL",
+        readers: "browsers (WHATWG Fetch), Python urllib, PHP, axios, node-fetch, Rust data-url",
+        example: "data:text/html; BASE64,PGI+",
+        run: crate::guards::data_url,
+    },
+    Kind {
         name: "base64",
         about: "which bytes each base64 decoder returns",
         readers: "25 decoder calls: Python, Go, Node, browsers, Java, Ruby, PHP, Perl",
@@ -42,6 +84,13 @@ pub const KINDS: &[Kind] = &[
         readers: "Go encoding/hex, Python bytes.fromhex, Node Buffer",
         example: "dead beef",
         run: hex,
+    },
+    Kind {
+        name: "percent",
+        about: "what each percent-decoder returns",
+        readers: "Python unquote, JavaScript decodeURIComponent, Go QueryUnescape",
+        example: "a+b%ff",
+        run: percent,
     },
     Kind {
         name: "int",
@@ -58,25 +107,11 @@ pub const KINDS: &[Kind] = &[
         run: float,
     },
     Kind {
-        name: "percent",
-        about: "what each percent-decoder returns",
-        readers: "Python unquote, JavaScript decodeURIComponent, Go QueryUnescape",
-        example: "a+b%ff",
-        run: percent,
-    },
-    Kind {
         name: "json",
         about: "whether JSON parsers agree on a document's value",
         readers: "Go encoding/json, Python json, JavaScript JSON.parse",
         example: "{\"id\": 9007199254740993}",
         run: json,
-    },
-    Kind {
-        name: "query",
-        about: "which parameters each query-string parser sees",
-        readers: "Go net/url, Python parse_qs, Node URLSearchParams",
-        example: "a=1;b=2&c",
-        run: query,
     },
     Kind {
         name: "image",
@@ -113,23 +148,23 @@ pub fn check(kind: &str, input: &[u8]) -> Result<Report, String> {
 
 // ---- helpers -----------------------------------------------------------------
 
-fn text<'a>(kind: &str, input: &'a [u8]) -> Result<&'a str, String> {
+pub(crate) fn text<'a>(kind: &str, input: &'a [u8]) -> Result<&'a str, String> {
     core::str::from_utf8(input).map_err(|_| format!("{kind}: the input is not valid UTF-8 text"))
 }
 
-fn lossy(input: &[u8]) -> String {
+pub(crate) fn lossy(input: &[u8]) -> String {
     String::from_utf8_lossy(input).into_owned()
 }
 
 /// A finding whose rule is named after the engine's own name for the hazard.
-fn finding(kind: &str, debug: &str, message: Option<String>) -> Finding {
+pub(crate) fn finding(kind: &str, debug: &str, message: Option<String>) -> Finding {
     let rule = format!("{kind}/{}", rules::name_of(debug));
     let (severity, title) = rules::describe(&rule);
     Finding { rule, severity, message: message.unwrap_or(title), line: None }
 }
 
 /// Low findings are notes; anything stronger is a disagreement.
-fn disagrees(report: &Report) -> bool {
+pub(crate) fn disagrees(report: &Report) -> bool {
     report.findings.iter().any(|f| f.severity > Severity::Low)
 }
 
@@ -495,6 +530,14 @@ mod tests {
     fn plain_values_are_consistent() {
         for (kind, input) in [
             ("url", "https://example.com/path?q=1"),
+            ("ip", "93.184.216.34"),
+            ("ip", "2001:db8::1"),
+            ("ip", "example.com"),
+            ("domain", "example.com"),
+            ("domain", "bücher.example"),
+            ("content-type", "text/html; charset=utf-8"),
+            ("data-url", "data:text/plain,hello"),
+            ("cookie", "sid=abc; theme=dark"),
             ("base64", "aGVsbG8="),
             ("hex", "deadbeef"),
             ("int", "42"),
@@ -513,7 +556,7 @@ mod tests {
 
     #[test]
     fn nonsense_is_rejected() {
-        for (kind, input) in [("url", "not a url"), ("base64", "!"), ("hex", "xyz!"), ("int", "abc"), ("float", "abc"), ("json", "{"), ("image", "UPPER/Case:tag:tag"), ("version", "not-a-version")] {
+        for (kind, input) in [("url", "not a url"), ("ip", "exa mple"), ("domain", "a..b"), ("data-url", "http://x/"), ("base64", "!"), ("hex", "xyz!"), ("int", "abc"), ("float", "abc"), ("json", "{"), ("image", "UPPER/Case:tag:tag"), ("version", "not-a-version")] {
             let report = run(kind, input);
             assert_ne!(report.verdict, Verdict::Consistent, "{kind} {input:?}: {}", report.summary);
         }
@@ -559,6 +602,67 @@ mod tests {
         assert_eq!(report.canonical.as_deref(), Some("docker.io/library/nginx:1.25"));
         assert!(report.findings.iter().all(|f| f.severity == Severity::Low));
         assert!(!report.findings.is_empty());
+    }
+
+    #[test]
+    fn the_c_library_dials_what_strict_parsers_refuse() {
+        for input in ["0177.0.0.1", "0x7f.1", "2130706433", "127.1"] {
+            let report = run("ip", input);
+            assert_eq!(report.verdict, Verdict::Divergent, "{input}");
+            assert_eq!(report.findings[0].rule, "ip/legacy-form", "{input}");
+            assert_eq!(report.readings[0].result, "not an IP address", "{input}");
+            assert_eq!(report.readings[1].result, "reads 127.0.0.1", "{input}");
+            assert_eq!(report.readings[2].result, "dials 127.0.0.1", "{input}");
+        }
+        // Loopback written strictly: everyone agrees, and it is still worth a note.
+        let loopback = run("ip", "127.0.0.1");
+        assert_eq!(loopback.verdict, Verdict::Consistent);
+        assert_eq!(rules_of(&loopback), ["ip/not-public"]);
+        assert_eq!(run("ip", "169.254.169.254").findings[0].message, "169.254.169.254 is link local, not a public address");
+    }
+
+    #[test]
+    fn a_url_parser_reads_an_address_the_resolver_does_not() {
+        // Trailing dot, IDNA-mapped digits, percent-encoded digits.
+        for input in ["127.0.0.1.", "\u{2460}\u{2461}\u{2466}.0.0.1", "\u{ff11}\u{ff12}\u{ff17}.0.0.1", "%31%32%37.0.0.1"] {
+            let report = run("ip", input);
+            assert_eq!(report.verdict, Verdict::Divergent, "{input}");
+            assert_eq!(rules_of(&report), ["ip/url-parser-address"], "{input}");
+            assert_eq!(report.findings[0].message, "a WHATWG URL parser reads 127.0.0.1; the C library asks DNS for the name", "{input}");
+        }
+        // A name that ends in a number and is no address for anyone.
+        let report = run("ip", "1.2.3.4.5");
+        assert_eq!(report.verdict, Verdict::Divergent);
+        assert_eq!(rules_of(&report), ["ip/numeric-name"]);
+        // A zone id is not URL syntax; the readers that accept it agree.
+        let zoned = run("ip", "fe80::1%eth0");
+        assert_eq!(zoned.verdict, Verdict::Consistent);
+        assert_eq!(zoned.readings[1].result, "rejects (invalid IPv6 address)");
+        // An address every layer reads the same way.
+        let plain = run("ip", "2606:4700:4700::1111");
+        assert_eq!(plain.verdict, Verdict::Consistent);
+        assert!(plain.readings.iter().take(5).all(|r| r.result.ends_with("2606:4700:4700::1111")), "{:?}", plain.readings);
+        assert_eq!(run("ip", "[::1]").summary, "Brackets are URL syntax: check the address inside them, or the whole URL with `proofkit check url`.");
+    }
+
+    #[test]
+    fn one_name_two_hosts() {
+        let report = run("domain", "faß.de");
+        assert_eq!(report.verdict, Verdict::Divergent);
+        assert_eq!(report.findings[0].rule, "domain/different-ascii");
+        assert_eq!(report.readings[0].result, "xn--fa-hia.de");
+        assert_eq!(report.readings[4].result, "fass.de");
+        assert_eq!(run("domain", "BÜCHER.example").canonical.as_deref(), Some("xn--bcher-kva.example"));
+    }
+
+    #[test]
+    fn repeated_cookie_names_split_the_stacks() {
+        let report = run("cookie", "a=1; a=2");
+        assert_eq!(rules_of(&report), ["cookie/resolution"]);
+        let first: Vec<&str> = report.readings.iter().filter(|r| r.result == "a=1").map(|r| r.reader.as_str()).collect();
+        let last: Vec<&str> = report.readings.iter().filter(|r| r.result == "a=2").map(|r| r.reader.as_str()).collect();
+        assert_eq!(first, ["go", "werkzeug", "node-cookie-0.7", "node-cookie-2", "rack", "tomcat", "php"]);
+        assert_eq!(last, ["python", "django", "rust-cookie"]);
     }
 
     #[test]
