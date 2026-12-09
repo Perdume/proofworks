@@ -185,7 +185,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [globdiff](crates/globdiff) | 이 글롭이 이 경로에 맞는가: minimatch 9/10/11·picomatch 2/4·bash·gitignore·EditorConfig 각각의 답(실제 프로그램 47.5만 답과 일치) + 불일치 표 |
 | [dotenv-canon](crates/dotenv-canon) | 6개 .env 로더가 같게 읽는 문법: 엄격 파서, 정규 포매터, 런타임별 린트 |
 | [tomlguard](crates/tomlguard) | TOML 1.0/1.1 버전 고정 파서 + 1.1→1.0 다운그레이드 + 이식성 린트 |
-| [yamlguard](crates/yamlguard) | yaml-test-suite 402개 사례를 전부 맞히는 YAML 1.2 파서(이벤트·노드 트리·core schema JSON) + 별칭 폭탄·깊이 한도, 참조 파서·libfyaml·eemeli/yaml과 차분 검증 |
+| [yamlguard](crates/yamlguard) | yaml-test-suite 402개 사례를 전부 맞히는 YAML 1.2 파서(이벤트·노드 트리·core schema JSON) + 별칭 폭탄·깊이 한도, 참조 파서·libfyaml·eemeli/yaml과 차분 검증. `yamlguard readers`: PyYAML·Psych·SnakeYAML·go-yaml·kubectl·compose·js-yaml·GitHub Actions 등 리더 13종이 같은 파일을 어떻게 다르게 읽는지(`no`, `010`, `1:30`, 날짜, `<<`, 중복 키, `on:`) 위치별로 보고, 실제 라이브러리 기록 49,452건 중 49,449건과 바이트 단위 일치 |
 | [cronspec](crates/cronspec) | cronie·Kubernetes·Quartz·GitHub Actions·EventBridge 방언별 cron 엔진·린트 |
 | [datefmt](crates/datefmt) | 날짜 형식 문자열을 java.time·SimpleDateFormat·ICU·date-fns·C·Python·Ruby·PHP가 읽는 그대로 풀이·렌더링(실제 라이브러리 출력 33만 건과 바이트 일치)·방언 간 번역·함정 린트(`YYYY`, `DD`, `mm`, `%G`, `%s`) |
 | [dockerguard](crates/dockerguard) | buildkit과 바이트 단위로 같은 Dockerfile 파서 + 스캐너 오독 린터 |
