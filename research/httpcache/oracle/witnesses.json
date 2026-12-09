@@ -1,0 +1,1270 @@
+[
+ {
+  "id": "w-age-ignores-date",
+  "quirk": "age-ignores-date",
+  "note": "Date one hour before receipt, max-age=60: RFC age 3600 (stale), library age 0 (fresh)",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Wed, 31 Dec 2025 23:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=60"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225600,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-must-revalidate-while-fresh",
+  "quirk": "must-revalidate-while-fresh",
+  "note": "fresh max-age=3600, must-revalidate: RFC reuses, library revalidates",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=3600, must-revalidate"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-no-cache-is-zero-lifetime",
+  "quirk": "no-cache-is-zero-lifetime",
+  "note": "no-cache, max-age=3600 and a request with max-stale: RFC validates, library serves it stale",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "no-cache, max-age=3600"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": [
+    [
+     "cache-control",
+     "max-stale"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w-stale-despite-prohibition",
+  "quirk": "stale-despite-prohibition",
+  "note": "shared cache, s-maxage=60 with stale-while-revalidate=600, 120 s later: RFC validates (s-maxage forbids stale), library serves stale",
+  "cache": "shared",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "s-maxage=60, stale-while-revalidate=600"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225720,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-same-method-only",
+  "quirk": "same-method-only",
+  "note": "stored GET, fresh, next request HEAD: RFC answers from cache, library revalidates",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=3600"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "HEAD",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-non-safe-from-cache",
+  "quirk": "non-safe-from-cache",
+  "note": "stored POST response with max-age and Content-Location, next POST: RFC writes through, library answers from cache",
+  "cache": "private",
+  "request": {
+   "method": "POST",
+   "headers": [],
+   "url": "https://example.com/r"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=3600"
+    ],
+    [
+     "content-location",
+     "https://example.com/r"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "POST",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-response-pragma",
+  "quirk": "response-pragma",
+  "note": "response Pragma: no-cache without Cache-Control, Last-Modified 10 days old: RFC heuristic 86400 s, library no-cache",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "pragma",
+     "no-cache"
+    ],
+    [
+     "last-modified",
+     "Mon, 22 Dec 2025 00:00:00 GMT"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-request-pragma-always",
+  "quirk": "request-pragma-always",
+  "note": "request with Cache-Control: max-stale and Pragma: no-cache: RFC ignores Pragma, library revalidates",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=3600"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": [
+    [
+     "cache-control",
+     "max-stale"
+    ],
+    [
+     "pragma",
+     "no-cache"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w-set-cookie-zero-in-shared",
+  "quirk": "set-cookie-zero-in-shared",
+  "note": "shared cache, max-age=3600 with Set-Cookie: RFC fresh, library lifetime 0",
+  "cache": "shared",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=3600"
+    ],
+    [
+     "set-cookie",
+     "sid=1"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-proxy-revalidate-zero",
+  "quirk": "proxy-revalidate-zero",
+  "note": "shared cache, max-age=3600, proxy-revalidate: RFC fresh, library lifetime 0",
+  "cache": "shared",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=3600, proxy-revalidate"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-immutable-min-ttl",
+  "quirk": "immutable-min-ttl",
+  "note": "public, immutable without max-age: RFC lifetime 0, library 86,400,000 s (1000 days)",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "public, immutable"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1768089600,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-immutable-min-ttl-expires",
+  "quirk": "immutable-min-ttl",
+  "note": "immutable with Expires 60 s ahead: RFC 60 s, library 86,400,000 s",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "immutable"
+    ],
+    [
+     "expires",
+     "Thu, 01 Jan 2026 00:01:00 GMT"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225720,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-vary-star-zero-lifetime",
+  "quirk": "vary-star-zero-lifetime",
+  "note": "max-age=3600 with Vary: *: RFC lifetime 3600 (never matches), library lifetime 0",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=3600"
+    ],
+    [
+     "vary",
+     "*"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-understood-statuses-only",
+  "quirk": "understood-statuses-only",
+  "note": "500 with max-age=60: RFC storable, library not",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 500,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=60"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-private-not-a-cacheable-mark",
+  "quirk": "private-not-a-cacheable-mark",
+  "note": "private cache, 302 with only Cache-Control: private: RFC storable, library not",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 302,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "private"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-max-stale-exclusive",
+  "quirk": "max-stale-exclusive",
+  "note": "max-age=60, 70 s later, request max-stale=10 (exactly 10 s stale): RFC serves it, library revalidates",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=60"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225670,
+  "next": {
+   "method": "GET",
+   "headers": [
+    [
+     "cache-control",
+     "max-stale=10"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w-vary-exact-bytes",
+  "quirk": "vary-exact-bytes",
+  "note": "Vary: Accept-Encoding, stored 'gzip, br', next 'gzip,br': RFC matches, library does not",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "headers": [
+    [
+     "accept-encoding",
+     "gzip, br"
+    ]
+   ],
+   "url": "https://example.com/r"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=3600"
+    ],
+    [
+     "vary",
+     "Accept-Encoding"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": [
+    [
+     "accept-encoding",
+     "gzip,br"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w-weak-validators-dropped",
+  "quirk": "weak-validators-dropped",
+  "note": "stored HEAD with weak ETag and Last-Modified, no-cache: RFC sends both validators, library none",
+  "cache": "private",
+  "request": {
+   "method": "HEAD",
+   "headers": [],
+   "url": "https://example.com/r"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "no-cache"
+    ],
+    [
+     "etag",
+     "W/\"v1\""
+    ],
+    [
+     "last-modified",
+     "Wed, 31 Dec 2025 00:00:00 GMT"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "HEAD",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-post-without-content-location",
+  "quirk": "post-without-content-location",
+  "note": "POST response with max-age but no Content-Location: RFC not storable, library storable",
+  "cache": "private",
+  "request": {
+   "method": "POST",
+   "headers": [],
+   "url": "https://example.com/r"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=3600"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-must-understand-ignored",
+  "quirk": "must-understand-ignored",
+  "note": "200 with must-understand, no-store, max-age=60: RFC stores (status understood), library does not",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "must-understand, no-store, max-age=60"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-only-if-cached-ignored",
+  "quirk": "only-if-cached-ignored",
+  "note": "stale response, request only-if-cached: RFC answers 504, library revalidates",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=60"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225720,
+  "next": {
+   "method": "GET",
+   "headers": [
+    [
+     "cache-control",
+     "only-if-cached"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w-naive-directives-case",
+  "quirk": "naive-directives",
+  "note": "Max-Age=3600: RFC 3600 s (names are case-insensitive), library ignores it",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "Max-Age=3600"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-naive-directives-repeat",
+  "quirk": "naive-directives",
+  "note": "max-age=60, max-age=3600: RFC uses the first (60), library the last (3600)",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=60, max-age=3600"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225720,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-naive-directives-quoted-comma",
+  "quirk": "naive-directives",
+  "note": "x-note=\"a,max-age=3600\": the library splits inside the quoted argument and finds max-age=3600",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "public, x-note=\"a,max-age=3600\""
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225601,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-naive-directives-empty-private",
+  "quirk": "naive-directives",
+  "note": "shared cache, private= (empty argument): RFC private (not storable), library ignores it",
+  "cache": "shared",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "private=, max-age=60"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-lenient-numbers",
+  "quirk": "lenient-numbers",
+  "note": "max-age=60abc: RFC invalid (stale), library 60",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=60abc"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-lenient-numbers-cap",
+  "quirk": "lenient-numbers",
+  "note": "max-age=99999999999: RFC caps at 2^31, library keeps it",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "cache-control",
+     "max-age=99999999999"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-v8-dates-zone",
+  "quirk": "v8-dates",
+  "note": "Expires with +0000 instead of GMT: RFC invalid (expired), library 3600 s",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "expires",
+     "Thu, 01 Jan 2026 01:00:00 +0000"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-v8-dates-last-modified-0",
+  "quirk": "v8-dates",
+  "note": "Last-Modified: 0: RFC invalid (no heuristic), library reads the year 2000 (fresh for 2.6 years)",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "last-modified",
+     "0"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767312000,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-empty-field-absent",
+  "quirk": "empty-field-absent",
+  "note": "Expires with an empty value and a Last-Modified: RFC already expired, library heuristic",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "expires",
+     ""
+    ],
+    [
+     "last-modified",
+     "Mon, 22 Dec 2025 00:00:00 GMT"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225610,
+  "next": {
+   "method": "GET",
+   "headers": []
+  }
+ },
+ {
+  "id": "w-merge-only-existing-fields",
+  "quirk": "merge-only-existing-fields",
+  "note": "304 brings Cache-Control: max-age=60 to a response that had none: RFC lifetime 60, library keeps the heuristic",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ],
+    [
+     "last-modified",
+     "Mon, 22 Dec 2025 00:00:00 GMT"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767325600,
+  "next": {
+   "method": "GET",
+   "headers": []
+  },
+  "validation": {
+   "status": 304,
+   "headers": [
+    [
+     "date",
+     "Fri, 02 Jan 2026 03:46:40 GMT"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ],
+    [
+     "cache-control",
+     "max-age=60"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w-strong-matches-weak-stored",
+  "quirk": "strong-matches-weak-stored",
+  "note": "stored ETag W/\"v1\", 304 with strong \"v1\": RFC does not update, library does",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "etag",
+     "W/\"v1\""
+    ],
+    [
+     "cache-control",
+     "max-age=60"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767225720,
+  "next": {
+   "method": "GET",
+   "headers": []
+  },
+  "validation": {
+   "status": 304,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:02:00 GMT"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w-no-date-added",
+  "quirk": "no-date-added",
+  "note": "304 without Date for a response fresh by Expires: RFC dates it now (expired), library keeps the old Date (fresh again)",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ],
+    [
+     "expires",
+     "Thu, 01 Jan 2026 01:00:00 GMT"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767232800,
+  "next": {
+   "method": "GET",
+   "headers": []
+  },
+  "validation": {
+   "status": 304,
+   "headers": [
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w-keeps-stored-age",
+  "quirk": "keeps-stored-age",
+  "note": "stored Age: 100, 304 without Age: RFC age restarts at 0, library still 100",
+  "cache": "private",
+  "request": {
+   "method": "GET",
+   "url": "https://example.com/r",
+   "headers": []
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 00:00:00 GMT"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ],
+    [
+     "age",
+     "100"
+    ],
+    [
+     "cache-control",
+     "max-age=3600"
+    ]
+   ]
+  },
+  "request_time": 1767225600,
+  "response_time": 1767225600,
+  "now": 1767229600,
+  "next": {
+   "method": "GET",
+   "headers": []
+  },
+  "validation": {
+   "status": 304,
+   "headers": [
+    [
+     "date",
+     "Thu, 01 Jan 2026 01:06:40 GMT"
+    ],
+    [
+     "etag",
+     "\"v1\""
+    ]
+   ]
+  }
+ }
+]
