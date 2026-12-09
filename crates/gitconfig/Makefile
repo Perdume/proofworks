@@ -60,6 +60,10 @@
 #             - aliases: lint's ShadowedAlias is exactly the built-in
 #               commands whose alias git 2.43 or 2.52.0 never ran
 #               (research/gitconfig/aliases)
+#             - path keys: lint::path_key holds the path-valued keys git
+#               2.43 and 2.52.0 die on or ignore when the path is missing,
+#               as recorded (research/gitconfig/paths), and the keys where
+#               2.52.0 crashes on a missing `:(optional)` path
 #             - key typos: git 2.43 and 2.52.0 ignore every one of 1,667
 #               misspellings lint reports as UnknownKey while dying on the
 #               keys themselves (research/gitconfig/keys); no key git
@@ -109,7 +113,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|color slots|typed values|choice values|aliases|onbranch patterns|path keys|includeIf conditions|key typos|doctor files|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh doctor
 

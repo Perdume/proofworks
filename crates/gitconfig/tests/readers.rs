@@ -203,6 +203,9 @@ fn portable_writer() {
         Hazard::UnknownKey,
         Hazard::ShadowedAlias,
         Hazard::OnbranchPattern,
+        Hazard::OptionalPath,
+        Hazard::MissingPath,
+        Hazard::IgnoredPath,
     ];
     let mut seen = HashSet::new();
     let mut stream = Vec::new();

@@ -662,6 +662,18 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             ),
             None => summary.to_string(),
         },
+        lint::Hazard::OptionalPath => match at_line().find_map(|e| lint::path_key(e.key())) {
+            Some(k) if k.optional_crashes => format!(
+                "git 2.52.0 crashes here when the file does not exist (it frees a path it never \
+                 set); git 2.51 and older take ':(optional)' for part of the path: {}",
+                k.effect
+            ),
+            Some(k) => format!(
+                "':(optional)' is new in git 2.52; older git takes it for part of the path: {}",
+                k.effect
+            ),
+            None => summary.to_string(),
+        },
         lint::Hazard::IgnoredUrlSection => {
             let fix = at_line().find_map(|e| {
                 let sub = e.subsection()?;
@@ -768,6 +780,69 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
             Err(e) => die(&format!("fatal: {e}"), e.exit_code() as u8),
         };
     }
+    // Path-valued keys that name nothing, keyed by (file, entry start): only
+    // the value git uses counts (the last one; for blame.ignoreRevsFile,
+    // which collects a list, every one after the last empty value).
+    let mut path_notes: Vec<(Vec<u8>, usize, String)> = Vec::new();
+    {
+        let mut last: Vec<(&'static lint::PathKey, include::Located<'_>)> = Vec::new();
+        for loc in loaded.entries() {
+            let Some(k) = lint::path_key(loc.entry.key()) else {
+                continue;
+            };
+            let list = k.name == "blame.ignoreRevsFile";
+            if !list || loc.entry.value() == Some(b"".as_slice()) {
+                last.retain(|(o, _)| o.name != k.name);
+            }
+            last.push((k, loc));
+        }
+        for (k, loc) in last {
+            let Some(value) = loc.entry.value().filter(|v| !v.is_empty()) else {
+                continue;
+            };
+            let optional = value.starts_with(b":(optional)");
+            let bare = value.strip_prefix(b":(optional)").unwrap_or(value);
+            let shown_value = String::from_utf8_lossy(value);
+            let note = match env.config_path(bare) {
+                None => Some(format!(
+                    "MissingPath: git cannot expand '{shown_value}': every command that reads \
+                     {} dies",
+                    k.name
+                )),
+                // git 2.52 skips a missing `:(optional)` path; lint reports
+                // the prefix itself.
+                Some(_) if optional => None,
+                Some(p) => {
+                    let problem = match std::fs::metadata(&p) {
+                        Ok(m) if k.directory && !m.is_dir() => Some("is not a directory"),
+                        Ok(_) => None,
+                        Err(e) => matches!(
+                            e.kind(),
+                            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                        )
+                        .then_some("does not exist"),
+                    };
+                    problem.map(|what| {
+                        let kind = if k.dies { "MissingPath" } else { "IgnoredPath" };
+                        let hint = if k.dies && !k.optional_crashes {
+                            format!(" (git 2.52 and later skip ':(optional){shown_value}')")
+                        } else {
+                            String::new()
+                        };
+                        format!(
+                            "{kind}: {} names {}, which {what}: {}{hint}",
+                            k.name,
+                            p.display(),
+                            k.effect
+                        )
+                    })
+                }
+            };
+            if let Some(note) = note {
+                path_notes.push((loc.path.to_vec(), loc.entry.span().start, note));
+            }
+        }
+    }
     let (mut shown, mut hidden, mut status) = (0usize, 0usize, 0u8);
     for &path in &files {
         let name = String::from_utf8_lossy(path);
@@ -809,6 +884,10 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                             ),
                         ));
                     }
+                }
+                for (_, at, note) in path_notes.iter().filter(|(f, _, _)| f == path) {
+                    let line = 1 + input[..*at].iter().filter(|&&c| c == b'\n').count();
+                    lines.push((line, note.clone()));
                 }
                 lines.sort_by_key(|&(line, _)| line);
                 for (line, text) in lines {

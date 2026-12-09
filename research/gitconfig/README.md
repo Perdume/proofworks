@@ -51,6 +51,12 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   ten everyday names, whether `git NAME` ran `alias.NAME`; `gen.py` writes
   `crates/gitconfig/src/lint/commands.rs`, which `tests/aliases.rs` holds
   to the records. FINDINGS.md §13.
+- `paths/probe.py` → `paths-git-*.tsv`: for the keys git reads as a path
+  (`git_config_pathname`), what the command that reads each does when the
+  path does not exist (absolute, relative, behind `:(optional)`, under
+  `~no-such-user/`), with a control that proves the command reads it;
+  `crates/gitconfig/tests/paths.rs` holds `lint::path_key` to it.
+  FINDINGS.md §14.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.

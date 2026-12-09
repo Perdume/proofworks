@@ -98,6 +98,47 @@ impl StdEnv {
         Ok(e)
     }
 
+    /// Where git looks for the value of a key it reads as a path
+    /// (`git_config_pathname`, such as `core.excludesFile`): `~/`, `~user/`
+    /// and `%(prefix)/` expanded, and a relative path taken from the
+    /// directory git runs in (the top of the work tree in a repository,
+    /// else the current directory). `None` when git cannot expand the path
+    /// (`~/` without `$HOME`, a user it does not know): git dies there.
+    /// Strip git 2.52's `:(optional)` prefix first.
+    pub fn config_path(&mut self, value: &[u8]) -> Option<PathBuf> {
+        let expanded = if let Some(rest) = value.strip_prefix(b"%(prefix)/") {
+            if rest.first() == Some(&b'/') {
+                rest.to_vec()
+            } else {
+                let mut p = self.prefix.clone();
+                p.push(b'/');
+                p.extend_from_slice(rest);
+                p
+            }
+        } else if value.first() == Some(&b'~') {
+            let slash = value.iter().position(|&c| c == b'/').unwrap_or(value.len());
+            let user = &value[1..slash];
+            let mut out = if user.is_empty() {
+                self.home.clone()?
+            } else {
+                Env::user_home(self, user)?
+            };
+            out.extend_from_slice(&value[slash..]);
+            out
+        } else {
+            value.to_vec()
+        };
+        let p = os(&expanded);
+        Some(if p.is_absolute() {
+            p
+        } else {
+            match &self.git {
+                Some((_, run_dir)) => run_dir.join(p),
+                None => self.cwd.join(p),
+            }
+        })
+    }
+
     /// Set `$PWD` (used for the absolute form of the git dir).
     pub fn with_pwd(mut self, pwd: Option<&[u8]>) -> StdEnv {
         self.pwd = pwd.map(<[u8]>::to_vec);

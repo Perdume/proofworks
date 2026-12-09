@@ -687,3 +687,69 @@ fallback that accepts a bare host:
 the first section on both releases. `lint` already reported such sections
 as `IgnoredUrlSection`; the CLI now gives git's reason and the `https://`
 spelling when that one parses.
+
+## 14. Paths that name nothing, and `:(optional)` crashing git 2.52.0
+
+git reads some keys as paths (`git_config_pathname`: `~/`, `~user/` and
+`%(prefix)/` expanded). When the path does not exist, it either ignores
+the setting without a word or the command that reads it dies, and which
+one depends on the key:
+
+```sh
+git config --global blame.ignoreRevsFile .git-blame-ignore-revs
+git blame README    # in a repository without that file:
+                    # fatal: could not open object name list: .git-blame-ignore-revs
+git config --global core.hooksPath ~/.githooks   # a directory that is gone
+git commit          # runs no hooks at all, not even .git/hooks, and says nothing
+```
+
+`research/gitconfig/paths/probe.py` runs the command that reads each key
+four ways: with the key unset, set to a path that exists and changes the
+output (a control that proves the command reads the key), set to a path
+that does not exist, and set to such a path behind `:(optional)` and under
+`~no-such-user/`. The records of git 2.43 and 2.52.0 agree on everything
+except `:(optional)`:
+
+- Ignored without a word: `core.excludesFile`, `core.attributesFile`,
+  `mailmap.file`, and `core.hooksPath`, which then also skips the
+  repository's `.git/hooks`.
+- The command dies: `blame.ignoreRevsFile` (`git blame`),
+  `commit.template` (`git commit` without `-m`; with `-m` git does not
+  read it), `diff.orderFile` (`git diff`), `format.signatureFile`
+  (`git format-patch`), `fsck.skipList` (`git fsck`).
+- A warning: `init.templateDir` and a `core.fsmonitor` hook path. These are
+  not reported.
+- A relative path is taken from the top of the work tree, from any
+  subdirectory.
+- `~no-such-user/file` stops every command that reads the key: git cannot
+  expand it.
+
+git 2.52.0 added `:(optional)`: a path that does not exist is then as if
+the key were unset. The release notes name `blame.ignoreRevsFile` as the
+use case, but git 2.52.0 crashes there and at `fsck.skipList` when the
+file is missing:
+
+```sh
+git -c 'blame.ignoreRevsFile=:(optional).git-blame-ignore-revs' blame README
+munmap_chunk(): invalid pointer          # Aborted (exit 134)
+git -c 'fsck.skipList=:(optional)/no/such/file' fsck   # Segmentation fault
+```
+
+When the path is missing, `git_config_pathname` returns success without
+setting the result, and both callers then use and free an uninitialized
+pointer. `commit.template`, `diff.orderFile` and
+`format.signatureFile` work, because their results start out NULL.
+This is public: it was reported and analysed on the git mailing list in
+November 2025 (`git config get --type=path` crashes the same way). git
+2.51 and older take the prefix for part of the path, so they never find
+the file.
+
+`lint` reports a `:(optional)` value at any of these keys as
+`OptionalPath`, with what goes wrong where. `doctor` resolves every such
+key the way git does, from the top of the current repository. It counts
+only the value git uses: the last one, or for `blame.ignoreRevsFile`,
+which collects a list, every one after the last empty value. It reports
+a path that names nothing as `MissingPath` when the command dies and as
+`IgnoredPath` when git ignores it. Where `:(optional)` works on 2.52, it
+suggests the prefix. `tests/paths.rs` holds `lint::path_key` to the
+records.

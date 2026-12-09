@@ -179,6 +179,28 @@ pub enum Hazard {
     /// `/` at the start, `//`, a `.` or `..` component, and a blank, `~`,
     /// `^` or `:` (which no branch name holds) match nothing.
     OnbranchPattern,
+    /// A path-valued key (see [`path_key`]) whose value starts with
+    /// `:(optional)`. git 2.52 added the prefix: a path that does not exist
+    /// is then as if the key were unset. git 2.51 and older take the prefix
+    /// for part of the path, never find the file, and act as on
+    /// [`Hazard::MissingPath`] or [`Hazard::IgnoredPath`]. At
+    /// `blame.ignoreRevsFile` and `fsck.skipList` (the release notes' own
+    /// example), git 2.52.0 crashes when the file does not exist:
+    /// `git_config_pathname` leaves the path unset and the callers free and
+    /// use it (discussed on the git list in November 2025).
+    OptionalPath,
+    /// Reported by the CLI's `doctor`, which looks at the file system: a
+    /// path-valued key names a path that does not exist, and the command
+    /// that reads it dies (`blame.ignoreRevsFile = .git-blame-ignore-revs`
+    /// in `~/.gitconfig` stops `git blame` in every repository without that
+    /// file). Also a `~user/` path git cannot expand, which stops every
+    /// command that reads the key.
+    MissingPath,
+    /// Reported by the CLI's `doctor`: a path-valued key names a path that
+    /// does not exist, and git ignores the setting without a word
+    /// (`core.hooksPath` naming a missing directory runs no hooks at all,
+    /// not even `.git/hooks`).
+    IgnoredPath,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -201,11 +223,10 @@ impl Hazard {
     pub fn severity(self) -> Severity {
         use Hazard::*;
         match self {
-            BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort => {
-                Severity::Breaks
-            }
+            BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort
+            | OptionalPath | MissingPath => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
-            | UnknownKey | ShadowedAlias | OnbranchPattern => Severity::Silent,
+            | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath => Severity::Silent,
             PlaintextPassword => Severity::Secret,
             _ => Severity::Portability,
         }
@@ -273,6 +294,11 @@ impl Hazard {
             OnbranchPattern => {
                 "onbranch: pattern that matches no ordinary branch (write main, not refs/heads/main)"
             }
+            OptionalPath => {
+                "':(optional)' needs git 2.52, and git 2.52.0 crashes on it at some keys"
+            }
+            MissingPath => "names a path that does not exist: the command that reads it dies",
+            IgnoredPath => "names a path that does not exist: git ignores the setting",
         }
     }
 }
@@ -454,6 +480,9 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, h);
             }
         }
+        if e.value().is_some_and(|v| v.starts_with(b":(optional)")) && path_key(e.key()).is_some() {
+            push(at, Hazard::OptionalPath);
+        }
         if let (b"alias", None) = (e.section(), e.subsection()) {
             if builtin_command(e.name()).is_some() {
                 push(at, Hazard::ShadowedAlias);
@@ -522,6 +551,102 @@ pub fn builtin_command(name: &[u8]) -> Option<&'static str> {
         .binary_search_by(|(n, _)| n.as_bytes().cmp(name))
         .ok()
         .map(|i| commands::BUILTINS[i].1)
+}
+
+/// A key git reads as a path (`git_config_pathname`) and uses in a local
+/// command, with what git does when the path does not exist, as measured
+/// on git 2.43 and 2.52.0 (research/gitconfig/paths). A relative path is
+/// taken from the top of the work tree; `~/`, `~user/` and `%(prefix)/`
+/// are expanded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PathKey {
+    /// The key as documented (`blame.ignoreRevsFile`).
+    pub name: &'static str,
+    /// The path names a directory, not a file.
+    pub directory: bool,
+    /// When the path does not exist, the command that reads the key dies
+    /// ([`Hazard::MissingPath`]); otherwise git ignores the setting without
+    /// a word ([`Hazard::IgnoredPath`]).
+    pub dies: bool,
+    /// What happens then ("git blame dies").
+    pub effect: &'static str,
+    /// git 2.52.0 crashes on a `:(optional)` path here when the path does
+    /// not exist (see [`Hazard::OptionalPath`]).
+    pub optional_crashes: bool,
+}
+
+const PATH_KEYS: [PathKey; 9] = [
+    PathKey {
+        name: "blame.ignoreRevsFile",
+        directory: false,
+        dies: true,
+        effect: "git blame dies",
+        optional_crashes: true,
+    },
+    PathKey {
+        name: "commit.template",
+        directory: false,
+        dies: true,
+        effect: "git commit dies unless given a message (-m)",
+        optional_crashes: false,
+    },
+    PathKey {
+        name: "core.attributesFile",
+        directory: false,
+        dies: false,
+        effect: "git applies none of its attributes, without a word",
+        optional_crashes: false,
+    },
+    PathKey {
+        name: "core.excludesFile",
+        directory: false,
+        dies: false,
+        effect: "git applies none of its ignore patterns, without a word",
+        optional_crashes: false,
+    },
+    PathKey {
+        name: "core.hooksPath",
+        directory: true,
+        dies: false,
+        effect: "git runs no hooks, not even those in .git/hooks, without a word",
+        optional_crashes: false,
+    },
+    PathKey {
+        name: "diff.orderFile",
+        directory: false,
+        dies: true,
+        effect: "git diff dies",
+        optional_crashes: false,
+    },
+    PathKey {
+        name: "format.signatureFile",
+        directory: false,
+        dies: true,
+        effect: "git format-patch dies",
+        optional_crashes: false,
+    },
+    PathKey {
+        name: "fsck.skipList",
+        directory: false,
+        dies: true,
+        effect: "git fsck dies",
+        optional_crashes: true,
+    },
+    PathKey {
+        name: "mailmap.file",
+        directory: false,
+        dies: false,
+        effect: "git maps no names from it, without a word",
+        optional_crashes: false,
+    },
+];
+
+/// The [`PathKey`] for a key (any case), if git reads it as a path and
+/// research/gitconfig/paths measured it.
+pub fn path_key(key: &[u8]) -> Option<&'static PathKey> {
+    PATH_KEYS
+        .iter()
+        .find(|p| p.name.as_bytes().eq_ignore_ascii_case(key))
 }
 
 /// Whether a `gitdir:` pattern can match no `.../.git` directory (see
@@ -1247,6 +1372,9 @@ mod tests {
             UnknownKey,
             ShadowedAlias,
             OnbranchPattern,
+            OptionalPath,
+            MissingPath,
+            IgnoredPath,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -1259,7 +1387,7 @@ mod tests {
             .iter()
             .filter(|h| h.severity() == Severity::Breaks)
             .count();
-        assert_eq!(breaks, 6);
+        assert_eq!(breaks, 8);
         assert_eq!(PlaintextPassword.severity(), Severity::Secret);
         assert_eq!(IgnoredUrlSection.severity(), Severity::Silent);
     }

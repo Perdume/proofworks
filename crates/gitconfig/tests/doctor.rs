@@ -566,3 +566,51 @@ fn aliases_git_never_runs() {
     );
     assert_eq!(out.status.code(), Some(1));
 }
+
+#[test]
+fn paths_that_name_nothing() {
+    let s = Scenario {
+        name: "paths",
+        files: &[
+            (
+                "home/.gitconfig",
+                "[core]\n\texcludesFile = ~/.gitignore_global\n\tattributesFile = ~/.gitattributes\n\
+                 \thooksPath = ~/hooks\n[blame]\n\tignoreRevsFile = .git-blame-ignore-revs\n\
+                 [commit]\n\ttemplate = ~/.gitmessage\n[diff]\n\torderFile = :(optional)~/order\n\
+                 [mailmap]\n\tfile = ~no-such-user-xyz/m\n[format]\n\
+                 \tsignatureFile = /no-such-dir-xyz/sig\n",
+            ),
+            ("home/hooks", "not a directory\n"),
+            ("home/.gitmessage", "subject\n"),
+            ("home/ignore", "*.o\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[core]\n\texcludesFile = {root}/home/ignore\n",
+            ),
+        ],
+        dirs: &["repo/sub"],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo/sub",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:3: IgnoredPath: core.attributesFile names {root}/home/.gitattributes, \
+         which does not exist: git applies none of its attributes, without a word\n\
+         {root}/home/.gitconfig:4: IgnoredPath: core.hooksPath names {root}/home/hooks, \
+         which is not a directory: git runs no hooks, not even those in .git/hooks, without a word\n\
+         {root}/home/.gitconfig:6: MissingPath: blame.ignoreRevsFile names \
+         {root}/repo/.git-blame-ignore-revs, which does not exist: git blame dies\n\
+         {root}/home/.gitconfig:10: OptionalPath: ':(optional)' is new in git 2.52; older git \
+         takes it for part of the path: git diff dies\n\
+         {root}/home/.gitconfig:12: MissingPath: git cannot expand '~no-such-user-xyz/m': \
+         every command that reads mailmap.file dies\n\
+         {root}/home/.gitconfig:14: MissingPath: format.signatureFile names /no-such-dir-xyz/sig, \
+         which does not exist: git format-patch dies (git 2.52 and later skip \
+         ':(optional)/no-such-dir-xyz/sig')\n"
+    );
+    assert_eq!(code, 1);
+}
