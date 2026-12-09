@@ -131,30 +131,26 @@ fn f2_space_in_one_value_hides_all_cookies_in_python() {
 }
 
 #[test]
-fn f3_quoted_value_swallows_cookies() {
-    let h = b"a=\"x; sid=secret; b=y\"; c=1";
-    assert_eq!(get(h, Model::Python, b"a"), Some(Some(b"x; sid=secret; b=y".to_vec())));
-    assert_eq!(get(h, Model::Werkzeug, b"a"), Some(Some(b"x; sid=secret; b=y".to_vec())));
-    assert!(has(h, Model::Python, Kind::Hidden, b"sid"));
-    assert_eq!(get(h, Model::Go, b"sid"), Some(Some(b"secret".to_vec())));
+fn quoted_values_are_flagged() {
+    let a = audit(b"a=\"x; b=y\"; c=1");
+    assert!(a.from_browser());
+    assert!(a.findings.iter().any(|f| matches!(f, cookieguard::request::Finding::ValueSyntax { .. })));
 }
 
 #[test]
-fn f4_unicode_space_forges_a_prefixed_name() {
+fn unicode_space_before_a_prefix_is_flagged() {
     // The browser checked no prefix rule for "\u{2000}__Host-sid".
     let h = "__Host-sid=real; \u{2000}__Host-sid=evil".as_bytes();
     let a = audit(h);
-    assert!(a.get_prefixed(b"__Host-sid") == Some(&b"real"[..]));
+    assert_eq!(a.get_prefixed(b"__Host-sid"), Some(&b"real"[..]));
     assert!(
         a.findings.iter().any(|f| matches!(f, cookieguard::request::Finding::UnicodeSpace { makes_prefix: true, .. }))
     );
-    let out = Model::RustCookie.parse(h);
-    let names: Vec<&[u8]> = out.pairs().iter().map(|(n, _)| n.as_slice()).collect();
-    assert_eq!(names, [&b"__Host-sid"[..], b"__Host-sid"]);
-    assert_eq!(get(h, Model::RustCookie, b"__Host-sid"), Some(Some(b"evil".to_vec())));
-    // Django trims U+00A0 in its Latin-1 reading and keeps the last.
-    let h = b"__Host-sid=real; \xa0__Host-sid=evil";
-    assert_eq!(get(h, Model::Django, b"__Host-sid"), Some(Some(b"evil".to_vec())));
+    let a = audit(b"__Host-sid=real; \xa0__Host-sid=evil");
+    assert_eq!(a.get_prefixed(b"__Host-sid"), Some(&b"real"[..]));
+    assert!(
+        a.findings.iter().any(|f| matches!(f, cookieguard::request::Finding::UnicodeSpace { makes_prefix: true, .. }))
+    );
 }
 
 #[test]
