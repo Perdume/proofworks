@@ -17,7 +17,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../../.." && pwd)"
 W="${W:-/tmp/gitconfig-readers}"
-mkdir -p "$W/src" "$W/go/readers" "$W/out" "$W/scen"
+mkdir -p "$W/src" "$W/go/readers" "$W/out" "$W/scen" "$W/port"
 
 sed "s|@REPO@|$repo|g" "$here/Cargo.toml.txt" > "$W/Cargo.toml"
 sed "s|@REPO@|$repo|g" "$here/harness.rs.txt" > "$W/src/main.rs"
@@ -54,6 +54,21 @@ if cmp -s "$W/out/readers-divergent.txt" "$repo/crates/gitconfig/tests/data/read
   echo "tests/data/readers-divergent.txt: reproduced byte for byte"
 else
   echo "tests/data/readers-divergent.txt: DIFFERS from this run ($W/out/readers-divergent.txt)"
+fi
+
+echo
+echo "## Portable writer: write_portable on every corpus file git reads, then the five libraries"
+mkdir -p "$W/port"
+"$H" portable-dump "$W/port" "$W/out" | grep -v '^LINT'
+run_readers "$W/port"
+compare report "$W/port" | grep '^===' | tee "$W/port/agree.txt"
+{ cat "$W/port/portable.txt"
+  sed -E 's/^=== (.*): agrees with git on ([0-9]+) of ([0-9]+)$/agree \2 \1/' "$W/port/agree.txt"
+} > "$W/port/readers-portable.txt"
+if cmp -s "$W/port/readers-portable.txt" "$repo/crates/gitconfig/tests/data/readers-portable.txt"; then
+  echo "tests/data/readers-portable.txt: reproduced byte for byte"
+else
+  echo "tests/data/readers-portable.txt: DIFFERS from this run ($W/port/readers-portable.txt)"
 fi
 
 echo

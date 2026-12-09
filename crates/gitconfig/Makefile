@@ -30,6 +30,9 @@
 #               dulwich, GitPython or go-git reads differently from git
 #               (recorded by research/gitconfig/thirdparty/readers) gets a
 #               lint finding or is rejected, as git rejects it
+#             - portable writer: write_portable output reads back as the
+#               same entries, is a fixed point, and matches the recorded
+#               outputs the five libraries all read as git does
 #             - canonical writer: parse(write(x)) lists like x, write is a
 #               fixed point, and both dialects read it the same
 #             - section ops: the parser-based rename/remove equal git's own
@@ -76,7 +79,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|other readers|canonical writer|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|portable writer|canonical writer|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh
 

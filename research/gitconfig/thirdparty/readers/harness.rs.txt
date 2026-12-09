@@ -399,6 +399,142 @@ fn main() {
         println!("{} documents -> {}", seen.len(), docs_path.display());
         return;
     }
+    if args[1] == "hazards" {
+        // Which lint findings come with each reader's divergences.
+        let docs = read_docs(&std::fs::read(&docs_path).unwrap());
+        let mut ext = Vec::new();
+        for spec in &args[3..] {
+            let (name, rest) = spec.split_once('=').unwrap();
+            let (file, vt) = match rest.strip_suffix(":valueless-true") {
+                Some(f) => (f, true),
+                None => (rest, false),
+            };
+            ext.push((name.to_string(), vt, read_results(&std::fs::read(file).unwrap())));
+        }
+        let names = ["libgit2", "gix", "dulwich", "GitPython", "go-git"];
+        // per reader: hazard -> (present, present & diverges, sole hazard & diverges)
+        let mut stats: Vec<BTreeMap<String, (usize, usize, usize)>> = vec![BTreeMap::new(); 5];
+        let mut sets: Vec<Vec<Vec<String>>> = vec![Vec::new(); 5];
+        for (n, doc) in docs.iter().enumerate() {
+            let Ok(f) = gitconfig::lint::lint(doc) else { continue };
+            let mut hz: Vec<String> = f.iter().map(|f| format!("{:?}", f.hazard)).collect();
+            hz.sort();
+            hz.dedup();
+            let g44 = git(doc, Dialect::Git244);
+            let g45 = git(doc, Dialect::Git245);
+            let path = outdir.join("h.cfg");
+            std::fs::write(&path, doc).unwrap();
+            let mut reads = vec![(false, libgit2(&path)), (false, gix(doc))];
+            for (_, vt, res) in &ext {
+                reads.push((*vt, res[n].clone()));
+            }
+            let reads_copy: Vec<Read> = reads.iter().map(|r| r.1.clone()).collect();
+            for (r, (vt, read)) in reads.into_iter().enumerate() {
+                let mut t = Tally::new("x", vt);
+                t.add(doc, &g44, &g45, &read);
+                let div = t.agree == 0;
+                for h in &hz {
+                    let e = stats[r].entry(h.clone()).or_default();
+                    e.0 += 1;
+                    if div {
+                        e.1 += 1;
+                        if hz.len() == 1 {
+                            e.2 += 1;
+                        }
+                    }
+                }
+                if div {
+                    sets[r].push(hz.clone());
+                    if hz.len() == 1 && std::env::var("SOLE").ok().as_deref() == Some(&format!("{}:{}", names[r], hz[0])) {
+                        let rd = &reads_copy[r];
+                        println!("  file: {}\n    git: {}\n    lib: {}", show(doc), show_read(&g45), show_read(rd));
+                    }
+                }
+            }
+        }
+        for r in 0..5 {
+            println!("== {} ({} divergent accepted files)", names[r], sets[r].len());
+            for (h, (p, d, sole)) in &stats[r] {
+                if *d > 0 {
+                    println!("  {h:<20} present {p:>6}  diverges {d:>6} ({:>5.1}%)  sole {sole}", 100.0 * *d as f64 / *p as f64);
+                }
+            }
+        }
+        return;
+    }
+    if args[1] == "portable-dump" {
+        // Rewrite every corpus file git reads with write_portable.
+        let src = std::path::PathBuf::from(&args[3]);
+        let docs = read_docs(&std::fs::read(src.join("docs.bin")).unwrap());
+        let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
+        let mut out = Vec::new();
+        let (mut ok, mut accepted, mut lint_hits, mut changed) = (0, 0, 0, 0);
+        let mut seen = HashSet::new();
+        for doc in &docs {
+            let Ok(cfg) = gitconfig::parse_with(doc, Dialect::Git245) else { continue };
+            accepted += 1;
+            let opts = gitconfig::write::Portable { valueless_as_true: true };
+            match gitconfig::write::write_portable(cfg.entries(), opts) {
+                Err(e) => *reasons.entry(format!("{:?}", e.reason)).or_default() += 1,
+                Ok(p) => {
+                    ok += 1;
+                    let want: List = cfg
+                        .entries()
+                        .iter()
+                        .map(|e| (e.key().to_vec(), Some(e.value().unwrap_or(b"true").to_vec())))
+                        .collect();
+                    if git(&p, Dialect::Git245) != Read::Ok(want.clone()) || git(&p, Dialect::Git244) != Read::Ok(want) {
+                        changed += 1;
+                        if changed < 5 {
+                            println!("CHANGED: {} -> {}", show(doc), show(&p));
+                        }
+                    }
+                    let quiet = gitconfig::lint::lint(&p)
+                        .map(|f| f.iter().all(|f| f.hazard == gitconfig::lint::Hazard::QuotedOrEscaped))
+                        .unwrap_or(false);
+                    if !quiet {
+                        for f in gitconfig::lint::lint(&p).unwrap_or_default() {
+                            if f.hazard != gitconfig::lint::Hazard::QuotedOrEscaped {
+                                *reasons.entry(format!("lint {:?}", f.hazard)).or_default() += 1;
+                            }
+                        }
+                        lint_hits += 1;
+                        if lint_hits < 5 {
+                            println!("LINT: {} -> {:?}", show(&p), gitconfig::lint::lint(&p));
+                        }
+                    }
+                    if seen.insert(p.clone()) {
+                        out.extend_from_slice(&(p.len() as u32).to_le_bytes());
+                        out.extend_from_slice(&p);
+                    }
+                }
+            }
+        }
+        let digest = {
+            let mut d: u64 = 0xcbf2_9ce4_8422_2325;
+            for &c in &out {
+                d = (d ^ c as u64).wrapping_mul(0x100_0000_01b3);
+            }
+            d
+        };
+        std::fs::write(&docs_path, out).unwrap();
+        std::fs::write(
+            outdir.join("portable.txt"),
+            format!(
+                "# gitconfig::write::write_portable(valueless_as_true) on every corpus file git reads,\n\
+                 # then every distinct output read by each library and compared with git.\n\
+                 # Written by research/gitconfig/thirdparty/readers/run.sh; checked by tests/readers.rs.\n\
+                 outputs {} {digest:016x}\n",
+                seen.len()
+            ),
+        )
+        .unwrap();
+        println!(
+            "{accepted} files git reads: {ok} written portably ({} distinct outputs, digest {digest:016x}), {changed} read back differently by git, {lint_hits} with findings other than QuotedOrEscaped; unportable: {reasons:?}",
+            seen.len()
+        );
+        return;
+    }
     if args[1] == "pack" {
         let mut out = Vec::new();
         for f in &args[3..] {

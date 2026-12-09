@@ -36,6 +36,9 @@ usage: gitconfig [--git244] <command> FILE [args]
                                    --git-scanner reproduces git byte for
                                    byte, including its scanner bugs
   canonical FILE                   rewrite in canonical form to stdout
+  portable [--valueless-true] FILE rewrite to stdout so that libgit2,
+                                   gix-config, dulwich, GitPython and
+                                   go-git read the values git reads
   lint FILE...                     report constructs other readers misread
 
   --git244   use git <= 2.44 value whitespace rules (default: 2.45+)
@@ -431,6 +434,52 @@ fn main() -> ExitCode {
                     &format!("fatal: bad config line {} in file {path}", e.line()),
                     128,
                 ),
+            }
+        }
+        "portable" => {
+            let (valueless_as_true, rest) = match &args[..] {
+                [flag, rest @ ..] if flag == "--valueless-true" => (true, rest),
+                rest => (false, rest),
+            };
+            let [path] = rest else {
+                return die(USAGE, 129);
+            };
+            let input = match read(path) {
+                Ok(b) => b.unwrap_or_default(),
+                Err(c) => return c,
+            };
+            let cfg = match gitconfig::parse_with(&input, dialect) {
+                Ok(cfg) => cfg,
+                Err(e) => {
+                    return die(
+                        &format!("fatal: bad config line {} in file {path}", e.line()),
+                        128,
+                    );
+                }
+            };
+            let opts = gitconfig::write::Portable { valueless_as_true };
+            match gitconfig::write::write_portable(cfg.entries(), opts) {
+                Ok(out) => {
+                    let _ = stdout.write_all(&out);
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    let entry = &cfg.entries()[e.index];
+                    die(
+                        &format!(
+                            "error: {path}:{}: {} {}",
+                            entry.line(),
+                            String::from_utf8_lossy(entry.key()),
+                            match e.reason {
+                                gitconfig::write::UnportableReason::Valueless => {
+                                    "has no value (go-git reads it as \"\"); --valueless-true writes `= true`"
+                                }
+                                _ => "cannot be written so that every reader agrees",
+                            }
+                        ),
+                        1,
+                    )
+                }
             }
         }
         "lint" => {

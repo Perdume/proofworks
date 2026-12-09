@@ -53,10 +53,10 @@ pub enum Hazard {
     /// header with every variable under it) becomes part of the value;
     /// dulwich drops a variable continued onto the end of the file.
     ContinuationGap,
-    /// An escaped backslash right before a double quote (`"C:\\dir\\"`).
-    /// libgit2 takes the quote for an escaped one when it looks for comments,
-    /// so a following `# comment` ends up in the value (or a quoted `;` ends
-    /// it).
+    /// An escaped backslash right before a double quote (`"C:\\dir\\"`),
+    /// followed on the same line by a comment or another quote. libgit2
+    /// takes the quote for an escaped one when it looks for comments, so a
+    /// following `# comment` ends up in the value (or a quoted `;` ends it).
     BackslashQuote,
     /// A variable on the same line as its section header (`[user] name = x`).
     /// GitPython drops it; go-git rejects the file.
@@ -233,7 +233,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, Hazard::ContinuationGap);
             }
         }
-        if backslash_quote(&input[e.span()]) {
+        if backslash_quote(input, e.span()) {
             push(at, Hazard::BackslashQuote);
         }
         let ls = starts[line_of(&starts, at) - 1];
@@ -319,12 +319,19 @@ fn continuation_gap(input: &[u8], span: core::ops::Range<usize>) -> bool {
     false
 }
 
-/// An even run of two or more backslashes right before a double quote.
-fn backslash_quote(entry: &[u8]) -> bool {
+/// An even run of two or more backslashes right before a double quote,
+/// with a `;`, `#` or `"` after it on the same line: libgit2 takes the
+/// quote for an escaped one when it looks for the comment.
+fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
     let mut run = 0;
-    for &c in entry {
+    for i in span.start..span.end.min(input.len()) {
+        let c = input[i];
         if c == b'"' && run >= 2 && run % 2 == 0 {
-            return true;
+            let rest = &input[i + 1..];
+            let eol = rest.iter().position(|&c| c == b'\n').unwrap_or(rest.len());
+            if rest[..eol].iter().any(|c| b";#\"".contains(c)) {
+                return true;
+            }
         }
         run = if c == b'\\' { run + 1 } else { 0 };
     }

@@ -26,7 +26,9 @@ git's own tokenizer and editor, checked against the git binary.
 - Edits (`set`, `add`, `unset`, `unset-all`, `replace-all`,
   `--fixed-value`, `rename-section`, `remove-section`) produce the same
   bytes as `git config`, so comments and layout survive.
-- A canonical writer whose output git reads back unchanged.
+- A canonical writer whose output git reads back unchanged, and a portable
+  writer whose output libgit2, gix-config, dulwich, GitPython and go-git
+  all read as git does.
 - A linter for the constructs on which readers (and git's own section
   editor) disagree: on the 135,844 files of the differential corpus, every
   file that libgit2, gix-config, dulwich, GitPython or go-git reads
@@ -112,8 +114,54 @@ gitconfig replace-all FILE KEY VALUE [--fixed-value V]
 gitconfig rename-section [--git-scanner] FILE OLD NEW
 gitconfig remove-section [--git-scanner] FILE NAME
 gitconfig canonical FILE
+gitconfig portable [--valueless-true] FILE     # every library reads what git reads
 gitconfig lint FILE...                         # exit 1 if anything found
 ```
+
+## Writing a config every library reads the same
+
+`write::write_portable` (CLI: `gitconfig portable`) rewrites a config so
+that git and libgit2, gix-config, dulwich, GitPython and go-git get the
+same values from it: one header per section run, `name = value` lines, and
+any value that is not plain written whole in double quotes (the only
+quoting all of them handle) with `\\`, `\"`, `\n` and `\t` escapes.
+Continuations, inline comments and the header shapes some of them reject
+are gone. What cannot be made portable is refused with the reason: a
+variable before the first section, a carriage return in a value (go-git
+drops it even in quotes), a subsection that is empty (go-git) or needs an
+escape (dulwich), a section name not starting with a letter (go-git),
+non-UTF-8 bytes (GitPython), and a valueless variable unless you accept
+`= true` (`--valueless-true`; go-git reads a bare `bare` as false).
+
+```
+$ cat config
+[alias]
+	st = status -sb  ; short status
+[core]
+	bare
+	editor = "code --wait"
+	pager = less	-R
+[remote.origin]
+	url = https://example.com/r.git
+$ gitconfig portable --valueless-true config
+[alias]
+	st = status -sb
+[core]
+	bare = true
+	editor = code --wait
+	pager = "less\t-R"
+[remote "origin"]
+	url = https://example.com/r.git
+```
+
+(go-git rejects the original file because of `[remote.origin]` and reads
+`bare` as false; the unquoted tab reads as a space in git 2.44 and earlier.)
+
+Checked on the corpus: 66,801 of the 80,710 files git reads are portable,
+git reads every output back as the same entries in both dialects, and all
+five libraries read each of the 30,462 distinct outputs as git does
+(`research/gitconfig/thirdparty/readers`; `make verify` holds the writer
+to that recorded set).
 
 ## What "same as git" means and how it is checked
 

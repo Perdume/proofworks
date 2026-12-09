@@ -13,6 +13,8 @@
 //!   make, producing the same bytes, so comments and layout survive.
 //! - [`write::write_canonical`] serializes entries so git reads them back
 //!   unchanged.
+//! - [`write::write_portable`] writes entries so that libgit2, gix-config,
+//!   dulwich, GitPython and go-git all read the values git reads.
 //! - [`include::load`] follows `include.path` and `includeIf` like
 //!   `git config --includes`, with [`wildmatch`] as git's matcher.
 //! - [`Config::get_urlmatch`] answers `http.<url>.*` lookups like

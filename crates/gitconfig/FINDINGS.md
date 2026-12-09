@@ -265,7 +265,7 @@ counts as agreeing.
 |---|---|---|
 | libgit2 1.9.7 (git2 0.21, vendored) | 111,824 | continuations (8a), comments after `\\"`, `\v`/`\f`, files git rejects |
 | gix-config 0.63.0 | 126,595 | only variables before the first section, a CR without LF, `\v`/`\f` |
-| dulwich 1.2.22 | 112,564 | continuation at end of file, header spacing, `[a.B]` case, blanks in continued values |
+| dulwich 1.2.22 | 112,564 | backslash ending a comment, continuation at end of file, header spacing, `[a.B]` case |
 | GitPython 3.2.1 | 71,535 | quotes and escapes inside values, header lines, many files git rejects |
 | go-git v5.19.4 | 97,382 | line feeds kept in continued values, BOM, `[a.b]`, valueless variables |
 
@@ -286,6 +286,7 @@ as the reference (`=` means the same as git):
 | `[core]`<br>`bare` | true | = | = | = | = | `""` (false) |
 | `[remote<TAB>"origin"]` | read | = | = | **file rejected** | = | = |
 | `[user] name = Ada` | `user.name=Ada` | = | = | = | **missing** | **file rejected** |
+| `editor = vim ; was C:\tools\`<br>`pager = less` | `editor=vim`, `pager=less` | = | = | **no `pager`** | = | = |
 | `todo = grep -n "TODO"` | `grep -n TODO` | = | = | = | `grep -n "TODO"` | = |
 | `cols = log --format=%h\t%s` | tab | = | = | = | `\t` kept | = |
 
@@ -326,11 +327,14 @@ feed (git treats it as a blank; gix rejects the file), and on `\v`/`\f`.
 
 ### 8c. dulwich, GitPython, go-git
 
-- dulwich drops a variable continued onto the end of the file, rejects
-  the whole file when a tab or several blanks separate the section name
-  from its subsection, or when two headers share a line, keeps the case of
-  `[a.B]` subsections (git lower-cases them), and collapses blanks inside
-  continued values.
+- dulwich takes a backslash at the end of an inline comment for a
+  continuation, so the next line disappears into the comment
+  (`editor = vim ; was C:\tools\` followed by `pager = less`: no
+  `core.pager`). It also drops a variable continued onto the end of the
+  file, rejects the whole file when a tab or several blanks separate the
+  section name from its subsection, or when two headers share a line,
+  keeps the case of `[a.B]` subsections (git lower-cases them), and
+  collapses blanks inside continued values.
 - GitPython keeps double quotes that do not enclose the whole value and
   backslash escapes outside quotes, drops a variable on its header's line,
   takes a comment after a header for part of the section name, keeps
@@ -342,6 +346,12 @@ feed (git treats it as a blank; gix rejects the file), and on `\v`/`\f`.
   (false), and rejects a variable on its header's line.
 
 ### 8d. What `gitconfig lint` does with this
+
+`write::write_portable` (CLI `gitconfig portable`) goes the other way:
+it writes entries in the one form all five read as git does, and refuses,
+with the reason, what has no such form (README, "Writing a config every
+library reads the same"). On the corpus, all five libraries read every one
+of its 30,462 distinct outputs as git does.
 
 Each of these has a `lint` finding (`ContinuationGap`, `BackslashQuote`,
 `HeaderLineVariable`, `HeaderComment`, `UnusualHeader`, `SubsectionEscape`,

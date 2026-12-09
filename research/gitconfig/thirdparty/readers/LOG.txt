@@ -1,8 +1,8 @@
-# 2026-12-09T03:01:30Z git version 2.43.0, go1.24.7, Python 3.13.18
+# 2026-12-09T03:28:00Z git version 2.43.0, go1.24.7, Python 3.13.18
 
 ## Corpus: every file of gitconfig's differential corpus
 135844 documents -> /tmp/gitconfig-readers/out/docs.bin
-135844 distinct config files from gitconfig's corpus (git reads 80710); 3.4s
+135844 distinct config files from gitconfig's corpus (git reads 80710); 3.5s
 === libgit2 1.9.7: agrees with git on 111824 of 135844
     lint-silent divergences: 0
 --- A: \v or \f taken as whitespace: 210
@@ -65,6 +65,15 @@
 --- valueless vs empty: 8532
 tests/data/readers-divergent.txt: reproduced byte for byte
 
+## Portable writer: write_portable on every corpus file git reads, then the five libraries
+80710 files git reads: 66801 written portably (30462 distinct outputs, digest 895da3e093a45e83), 0 read back differently by git, 7654 with findings other than QuotedOrEscaped; unportable: {"CarriageReturn": 2772, "NoSection": 6099, "NotUtf8": 22, "SectionName": 206, "Subsection": 4810, "lint ControlWhitespace": 86, "lint IgnoredUrlSection": 12614, "lint LoneCarriageReturn": 10, "lint SectionScanner": 2178}
+=== libgit2 1.9.7: agrees with git on 30462 of 30462
+=== gix-config 0.63.0: agrees with git on 30462 of 30462
+=== dulwich 1.2.22: agrees with git on 30462 of 30462
+=== GitPython 3.2.1: agrees with git on 30462 of 30462
+=== go-git v5.19.4: agrees with git on 30462 of 30462
+tests/data/readers-portable.txt: reproduced byte for byte
+
 ## Scenarios (scenarios/): the git 2.43 binary first, then each library against git; "git:" is the 2.45+ reading (2.43 turns unquoted tabs into spaces; a library matching either counts as same)
 01-blank-line-after-trailing-backslash.gitconfig: alias.lg=log --graph --oneline |user.name=Ada|user.email=ada@example.com|
 02-comment-line-after-continuation.gitconfig: alias.st=status |alias.co=checkout|
@@ -92,6 +101,8 @@ tests/data/readers-divergent.txt: reproduced byte for byte
 24-escape-outside-quotes.gitconfig: alias.cols=log --format=%h	%s|
 25-quotes-mid-value.gitconfig: alias.todo=grep -n TODO|
 26-semicolon-comment.gitconfig: remote.origin.url=https://example.com/r.git|
+27-comment-ending-in-backslash.gitconfig: core.editor=vim|core.pager=less|
+28-comment-line-ending-in-backslash.gitconfig: core.pager=less|
 
 ### 01-blank-line-after-trailing-backslash.gitconfig
     file: [alias]\n\tlg = log --graph --oneline \\\n\n[user]\n\tname = Ada\n\temail = ada@example.com\n
@@ -296,6 +307,22 @@ tests/data/readers-divergent.txt: reproduced byte for byte
 ### 26-semicolon-comment.gitconfig
     file: [remote "origin"]\n\turl = https://example.com/r.git ; mirror\n
     git:  remote.origin.url="https://example.com/r.git"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: same
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 27-comment-ending-in-backslash.gitconfig
+    file: [core]\n\teditor = vim ; was C:\\tools\\\n\tpager = less\n
+    git:  core.editor="vim" | core.pager="less"
+    libgit2 1.9.7: same
+    gix-config 0.63.0: same
+    dulwich 1.2.22: DIFFERENT: core.editor="vim"
+    GitPython 3.2.1: same
+    go-git v5.19.4: same
+### 28-comment-line-ending-in-backslash.gitconfig
+    file: [core]\n\t# old: C:\\tools\\\n\tpager = less\n
+    git:  core.pager="less"
     libgit2 1.9.7: same
     gix-config 0.63.0: same
     dulwich 1.2.22: same

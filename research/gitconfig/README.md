@@ -17,11 +17,12 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   (an exact host only outranks a `*` host pattern when it is longer).
   FINDINGS.md §6. The reproducers for §7 are held back.
 - `thirdparty/readers/`: libgit2 1.9.7, gix-config 0.63.0, dulwich 1.2.22,
-  GitPython 3.2.1 and go-git v5.19.4 over all 135,844 corpus files and 26
+  GitPython 3.2.1 and go-git v5.19.4 over all 135,844 corpus files and 28
   everyday scenario files (`run.sh` → `LOG.txt`, `REPORT.txt`; the harness
   sources are kept as `.txt`). The run also checks that it reproduces
   `crates/gitconfig/tests/data/readers-divergent.txt`, the set
-  `tests/readers.rs` holds `lint` to. FINDINGS.md §8.
+  `tests/readers.rs` holds `lint` to, and feeds every `write_portable`
+  output to the five (`readers-portable.txt`). FINDINGS.md §8.
 - The differential runner itself is `crates/gitconfig/examples/oracle.rs`
   (`cargo run --release -p gitconfig --example oracle -- check`, and
   `inc-check` for includes).

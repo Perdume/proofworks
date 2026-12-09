@@ -1,0 +1,3 @@
+[core]
+	# old: C:\tools\
+	pager = less
