@@ -1,0 +1,57 @@
+# Go time package date conversions: full-range certificate (OP-10, PROOF.md section 11).
+# Re-derive with either checker; both print the same fields:
+#   cargo run --release -p fastdate --bin fastdate -- check-gotime crates/fastdate/proofs/gotime.cert
+#   python3 research/fastdate/gotime/check_gotime.py crates/fastdate/proofs/gotime.cert
+# Ranges are inclusive. Dates are proleptic Gregorian, astronomical years (year 0 exists).
+format = fastdate-gotime-1
+go_releases = go1.24.0 ..= go1.27.5 (date arithmetic unchanged; excerpts of go1.24.7 and go1.27.5 pinned)
+sha256_go1.24.7 = 5df1052213f969bc3b01d786925eee8ceacec786b3758fb35d47aabeae8a3eb5
+sha256_go1.27.5 = 010533df3a6e70f50eb1868f8fac2c641832f0f17c0a38bcaf812ee885482923
+sha256_constants = a6d1ebaf23cff8bd098d1f0d72729e820f38735ca6fbf5c907b165fde3d1a314
+const_absolute_years = 292277022400
+const_march_thru_december = 306
+const_split_div = 146097
+const_split_mod = 146097
+const_cyear_mul = 2939745
+const_ayday_div = 2939745
+const_amonth_mul = 2141
+const_amonth_add = 197913
+const_amonth_shift = 16
+const_mday_div = 2141
+const_ayday_from_amonth_mul = 979
+const_ayday_from_amonth_sub = 2919
+const_ayday_from_amonth_shift = 5
+const_cday_mul = 1461
+const_centurydays_mul = 146097
+const_yday_offset = 60
+const_weekday_mod = 7
+const_unix_to_internal_years = 1969
+unix_to_absolute = 9223372028741760000
+era_walk_sha256 = b38dadec0afb0387780784aa1cbef205d27d914bb67f6459b41d968214a85f26
+k1_days = 0 ..= 4611686018427387903
+k1_iso_week_days = 0 ..= 4611686018427387900
+k1_reachable_days = 0 ..= 213503982334601 (floor((2^64 - 1) / 86400), every absSeconds)
+k1_residues = 146097
+k1_evaluations = 584388
+k1_mismatches = 0
+k1_outputs_sha256 = b1fdfa82eb78bdc1759fa59aa814a5215474ae33bbb5386a4fed174a6d9d0d17
+k1_first_wrong = 4611686018427387904: go -292277022400-03-01, calendar 12626075186860877-06-13
+k2_dates = -292277022400-03-01 ..= 12626075186860900-02-28
+k2_residues = 146097
+k2_mismatches = 0
+k2_outputs_sha256 = bec58565c213ce2fbabc3bccb34c356a20c1a0c2e48ee689e448ae5edf5461d4
+k2_first_wrong_above = 12626075186860900-03-01: go 8296, calendar 4611686018427396200
+k2_first_wrong_below = -292277022400-02-29: go 4473335437874566266, calendar -1
+t1_unix_seconds = -9223372028741760000 ..= 9223372036854775807
+t1_instants = -292277022400-03-01T00:00:00Z ..= 292277026596-12-04T15:30:07Z
+t1_epoch = absolute day 0 = Unix day -106751991073400 = -292277022400-03-01T00:00:00Z
+t1_below = 8113015808 int64 seconds below the range, calendar years -292277022657 ..= -292277022400: all wrong (the absolute seconds wrap, Go's years are positive)
+t1_boundary_mismatches = 0
+t2_instants = -292277022400-03-01T00:00:00Z ..= 292277026596-12-04T15:30:07Z
+t2_mismatches = 0
+t2_pre_epoch_residues = 146097
+t2_pre_epoch_correct = 0
+t2_pre_epoch_period_mismatches = 0
+t2_pre_epoch_delta_sha256 = 882db1538c02bd286a66f68768426395eb40d24a66837f7bd4d1daccf5394600
+side_conditions = ok
+digest = a0cf329ce27449f762361c3f3b2475a2915d5f26799b535dc012e51c9c0062bb

@@ -2,6 +2,9 @@
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 use drawproof::{
     Announcement, BeaconFormat, Draw, Kind, Plan, Roster, Tier, commitment, hex, json, parse_hex32, sha256, verify,
     verify_published,
@@ -26,7 +29,8 @@ usage:
                                    announcement is the one announced (16+ hex digits)
   drawproof sha256 [FILE]          SHA-256 of a file
 
-  FILE may be - for standard input. --json gives machine-readable output.
+  FILE may be - for standard input. --json writes one JSON line (CLI.md): input, ok,
+  findings (verify: failed checks and notes; roster: repeated names), then the report.
 exit status: 0 = done (verify: every check passed), 1 = verify found a problem, 2 = trouble
 ";
 
@@ -115,6 +119,7 @@ fn out(s: &str) {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match real_main(&args) {
         Ok(code) => ExitCode::from(code),
@@ -158,7 +163,16 @@ fn real_main(args: &[String]) -> Result<u8, String> {
             if o.flag("print") {
                 out(&r.canonical());
             } else if as_json {
-                out(&format!("{}\n", json::roster(&r)));
+                let found: Vec<String> = r
+                    .duplicates()
+                    .iter()
+                    .map(|g| {
+                        let nums: Vec<String> = g.iter().map(|n| format!("#{n}")).collect();
+                        let msg = format!("same name: {} ({})", nums.join(" = "), r.entries()[g[0] as usize - 1]);
+                        cli::finding_json("drawproof/same-name", "medium", &msg)
+                    })
+                    .collect();
+                out(&format!("{}\n", cli::json_line(path, true, &found, &json::roster(&r))));
             } else {
                 out(&format!("{} entries\nsha256 {}\n", r.len(), hex(&r.sha256())));
                 for g in r.duplicates() {
@@ -227,7 +241,7 @@ fn real_main(args: &[String]) -> Result<u8, String> {
             };
             let a = Announcement::new(&plan, &roster, slots.as_ref(), commit).map_err(|e| e.to_string())?;
             if as_json {
-                out(&format!("{}\n", json::announcement(&a)));
+                out(&format!("{}\n", cli::json_line(o.need("roster")?, true, &[], &json::announcement(&a))));
             } else {
                 out(&a.text());
                 eprintln!("announcement sha256 {}", hex(&a.sha256()));
@@ -246,7 +260,7 @@ fn real_main(args: &[String]) -> Result<u8, String> {
             let d = Draw::new(&a, &roster, slots.as_ref(), o.need("secret")?, o.get("beacon-value"))
                 .map_err(|e| e.to_string())?;
             if as_json {
-                out(&format!("{}\n", json::draw(&d)));
+                out(&format!("{}\n", cli::json_line(path, true, &[], &json::draw(&d))));
             } else {
                 out(&d.record());
             }
@@ -260,7 +274,21 @@ fn real_main(args: &[String]) -> Result<u8, String> {
                 None => verify(&text),
             };
             if as_json {
-                out(&format!("{}\n", json::verdict(&v)));
+                let mut found: Vec<String> = v
+                    .checks
+                    .iter()
+                    .filter(|c| !c.ok)
+                    .map(|c| cli::finding_json(&format!("drawproof/{}", c.id), "high", &c.detail))
+                    .collect();
+                found.extend(v.warnings.iter().map(|w| {
+                    cli::finding_json(&format!("drawproof/{}", w.code), "low", &w.detail)
+                }));
+                // The verdict's own leading "ok" is the line's ok.
+                let verdict = json::verdict(&v);
+                let report = verdict
+                    .strip_prefix(&format!("{{\"ok\":{},", v.ok))
+                    .map_or(verdict.clone(), |rest| format!("{{{rest}"));
+                out(&format!("{}\n", cli::json_line(path, v.ok, &found, &report)));
             } else {
                 for c in &v.checks {
                     out(&format!("{} {}: {}\n", if c.ok { "ok  " } else { "FAIL" }, c.id, c.detail));

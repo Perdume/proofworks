@@ -1,10 +1,13 @@
 # What fastdate found
 
-Two kinds of results: a proof about a published algorithm, and a measured
-comparison of how widely used date libraries read RFC 3339 and HTTP-date.
+Three kinds of results: proofs about published algorithms (Joffe's 64-bit date
+algorithm, section 1, the rest of his date and time series, section 6, and the date
+code of Go's `time` package, section 8), a measured comparison of how widely used
+date libraries read RFC 3339 and HTTP-date, and an every-input check of the date
+conversions inside four databases (section 7).
 
 **Disclosure status: nothing here has been reported upstream.** This repository
-is private; whether and how to report the parser behaviours below is the
+is public; whether and how to report the parser behaviours below is the
 repository owner's decision. Several of them are documented choices, not bugs,
 and are marked as such.
 
@@ -153,3 +156,122 @@ parsing) produce the same SHA-256 digests from fastdate and from chrono 0.4.45 /
 jiff 0.2.46 / httpdate 1.0.3. The digests are committed
 (`tests/data/oracle_digests.txt`), so `cargo test` checks fastdate against them
 without network access.
+
+## 6. Joffe's date and time series: every stated range settled
+
+Ben Joffe's articles after the 64-bit date algorithm (day of week, safe-date, leap
+year, time of day, and the draft on ordinal dates) state ranges for over 300
+functions; the day-of-week repository tests its 8- to 32-bit claims exhaustively and
+samples the 64-bit ones. All of them are settled here ([`PROOF.md`](PROOF.md) part II, table
+[`proofs/series.tsv`](proofs/series.tsv), 64-bit certificate
+[`proofs/series64.cert`](proofs/series64.cert), code pinned in
+[`research/fastdate/joffe-series/SOURCES.md`](../../research/fastdate/joffe-series/SOURCES.md)).
+
+| | |
+|---|---|
+| Stated ranges | 307 exact (right on the range, and wrong just outside it unless the range is the whole input type), 0 right beyond the stated range, 2 wrong |
+| 64-bit claims | the 56 64-bit day-of-week ranges are now proved, not sampled: residue-class certificate, re-derived by a black-box Rust checker (0.2 s) and a Python checker (1.2 s) |
+| Without a stated range | 20 functions get their exact range (below) |
+| Mutants | 236 single-unit changes of day-of-week constants: 127 break the range, 109 keep it; prover and checker agree on all |
+
+**One defect: the article's month-and-day pseudo-code.** "Fast Month & Day from
+Year/Ordinal/Leap" in the draft
+[fast-ordinal-date](https://www.benjoffe.com/fast-ordinal-date) (2026-01-03) chooses
+the shift with `ordinal < 59 + leap`. That puts the last day of February in March's
+branch:
+
+| input | article's pseudo-code | right |
+|---|---|---|
+| ordinal 59, common year | February 30 | February 28 |
+| ordinal 60, leap year | February 30 | February 29 |
+
+Both `SCALE = 1` and `SCALE = 2`; every other input of the 731 is right. The code in
+the article's repository (`benjoffe_ordinal_alternative.hpp`, revision `e35f46b8`)
+has `ordinal <= 59 + leap` and is right on all 731 inputs, so the defect is in the
+article's text only. `fastdate::month_day_from_ordinal` uses the repository version.
+Not reported upstream (see the disclosure note above).
+
+**Exact ranges where the series states none.**
+
+| function | right on exactly | note |
+|---|---|---|
+| `isleap64_benjoffe` (64-bit fuzzy century, `leap_tests.cpp`) | every `i64` | now `fastdate::is_leap_year` |
+| `isleap16_benjoffe` | every `i16` | |
+| Hüffner `u64` | `0..=5,965,232,499` (stated), wrong on 5,965,232,500 | cannot be widened to more of `u64` or to `i64` with these constants |
+| ordinal date 64-bit, `i64` input, published `ERAS = 5e9` | `-730,485,000,719,528..=650,569,433,287,357` (-2,000,000,000,000-01-01 to 1,781,198,611,899-12-31) | next day: a common century year reported as leap |
+| the same, `ERAS = 4,726,498,260` | `-690,527,217,010,748..=690,527,216,996,137` | balanced around 1970; now `fastdate::ordinal_from_days` |
+| ordinal date 64-bit, `int32_t` input as published | every `i32` | |
+| time of day `ns1`, `ns4` | `0..=2,255,818,999,999,999` ns (26.1 days) | |
+| `ns2` | every `u64` | |
+| `ns3` | `0..=2,167,199,999,991,807` ns (25.1 days) | |
+| `ns5` | `0..=94,559,031,295,487` ns (26.3 hours) | ends where `(t >> 9) * 99881871` wraps |
+| `ns6` | `0..=233,500,999,999,487` ns (64.9 hours) | |
+| V3b, V3c, V3 64-bit b | `0..=2,255,818`, `0..=2,257,198`, `0..=2,257,198` s | |
+| `ds1`, `cs1`, `cs2`, `ms1` | `0..=1,187,998` ds, `0..=13,055,998` cs, `0..=225,581,899` cs, `0..=2,257,198,999` ms | |
+| leap-second version 2 | `0..=86,400` | |
+| Neri fixed point | `0..=97,612,918` s | |
+
+**In fastdate.** Three proved functions replace the previous code, each faster in the
+same-process benchmark (`fastdate series-bench`, median of per-round ratios, 4 vCPU
+Xeon):
+
+| function | before | now | ns per value |
+|---|---|---|---|
+| `Weekday::from_days` | `rem_euclid(7)` | Joffe `get_weekday_64e3`, every `i64` | 1.29 -> 0.86 (Hinnant 3.07) |
+| `is_leap_year` | Neri-Schneider v1 | 64-bit fuzzy century, every `i64` | 0.98 -> 0.96 (textbook 2.02) |
+| `ordinal_from_days` (new) | civil date + cumulative table | Joffe ordinal64, balanced | 3.71 -> 2.11 (Hinnant + table 9.59) |
+
+## 7. Database date conversions on every input (OP-18)
+
+PostgreSQL 19.0, SQLite 3.55.0, DuckDB 2.0.1 and MariaDB 13.1.2: their
+day-count <-> date functions cut out of the release sources byte for byte,
+compiled with each project's release flags, and run on every input of their
+ranges against this crate's proved kernel (37.5 billion day-level inputs plus
+every microsecond of the day). Details, commands and hashes:
+[`research/fastdate/db/RESULTS.md`](../../research/fastdate/db/RESULTS.md).
+
+| database | documented range | wrong inside it | is the range maximal? |
+|---|---|---|---|
+| PostgreSQL `date` | 4714-11-24 BC ..= 5874897-12-31 | 0 (both directions) | no: `j2date`/`date2j` are right from 4801-03-01 BC to 5874898-06-03; input accepts exactly the documented range |
+| PostgreSQL `timestamp` | 4714-11-24 BC ..= 294276-12-31 23:59:59.999999 | 0 | input accepts exactly it; output is right up to the end of `int64` |
+| SQLite `date()` | 0000-01-01 ..= 9999-12-31 | 0 | top yes; the code goes down to -4713-11-25 (JD 0.0 is noon of -4713-11-24, so that date is NULL) |
+| DuckDB `DATE` | 5877642-06-25 (BC) ..= 5881580-07-10 | 0 | yes, exactly: the next codes are ±infinity |
+| DuckDB `TIMESTAMP` | 290309-12-22 (BC) ..= 294247-01-10 04:00:54.775806 | 0 | the conversions are right on every finite `int64` value |
+| MariaDB `TO_DAYS`/`FROM_DAYS` | 0000-01-01 ..= 9999-12-31 | 60: 0000-01-01 ..= 0000-02-29 count one more (MariaDB's year 0 is a common year, by design) | `FROM_DAYS` exactly 0001-01-01 ..= 9999-12-31 |
+
+The excerpts agree with the running servers (PostgreSQL 16.15, SQLite 3.55.0,
+DuckDB 2.0.1) on 3,000 random inputs per check plus every range end, both
+directions. Run again with `-fsanitize=undefined` on every input (PostgreSQL
+without `-fwrapv`), no excerpt reports undefined behaviour inside any of these
+ranges.
+
+`fastdate::db` turns the verified ranges into a library and the
+`fastdate db-check` command: for a date, whether each database stores it, the
+integer it keeps and the exact text it prints. Its answers equal the excerpts on
+every day of each range and the servers' text on every sampled date.
+
+## 8. Go's `time` package: correct on its whole range (OP-10)
+
+The date code that every Go program runs since go1.24.0 (CL 586257, Neri-Schneider
+arithmetic; unchanged through go1.27.5, the newest release on 2026-12-09) is proved
+against the proleptic Gregorian calendar on its whole range. Go's own tests cover one
+million consecutive days and January 1 of 9,999 years. Argument: [`PROOF.md`](PROOF.md)
+part III; certificate: [`proofs/gotime.cert`](proofs/gotime.cert); commands and logs:
+[`research/fastdate/gotime/README.md`](../../research/fastdate/gotime/README.md).
+
+| | |
+|---|---|
+| `t.Date()`, `Year`, `Month`, `Day`, `YearDay`, `Weekday`, `ISOWeek`, `Clock` of `time.Unix(s, ns)` | right for every local second from `-292277022400-03-01T00:00:00` up; in UTC every `int64` Unix second from `-9223372028741760000` to `math.MaxInt64` (`292277026596-12-04T15:30:07Z`) |
+| `time.Date(...).Unix()` | right from `-292277022400-03-01T00:00:00` (local) to `292277026596-12-04T15:30:07Z` |
+| maximal | yes, to the second: all 8,113,015,808 `int64` seconds before the lower end, and every date before it, are wrong; Go's source says dates before its absolute epoch "will not compute correctly" |
+| kernel `absDays.date` | right on `0 ..= 2^62 - 1` (wraps at `2^62`); a `Time` only reaches `0 ..= 213,503,982,334,601` |
+| cases | one era (146,097 residues) per direction, because the 64-bit day count is only divided exactly by 146097; 1,899,288 evaluations, Rust 0.1 s, Python 5 s, same digest |
+| real Go | go1.24.7 and go1.27.5 agree with the transcription on 462 boundary cases and 10,000,000 generated cases (identical SHA-256); inside the range all 5,963,503 calendar-checkable cases are right, outside all 3,333,873 are wrong |
+| independent of the proof | the first and last 2^32 reachable days exhaustively, 0 mismatches |
+| mutants | each of the 18 constants moved by one: 29 of 36 give a counterexample, 6 are equivalent on the whole range (slack in the Neri-Schneider constants), `absoluteYears - 400` moves the range |
+
+The range is asymmetric (-2.92277022400e11 to +2.92277026596e11 years), not the
+"±292,277,022,399 years" one might read off `absoluteYears`. `time.Unix(math.MaxInt64, 0)`,
+which Go's documentation names as a value with no corresponding time, still has the
+right date. How Go behaves outside the range is kept out of this repository; nothing
+has been reported upstream.

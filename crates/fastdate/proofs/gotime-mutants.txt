@@ -1,0 +1,36 @@
+absolute_years -400: correct, other range (k1_first_wrong, k2_dates, t1_instants)
+absolute_years +400: counterexample  t1: below the range Go gives years -292277022657 ..= 292277026454, the calendar -292277022657 ..= 292277026454
+march_thru_december -1: counterexample  k1: days 305 (p 305, q 0): go [-292277022399, 0, 31, 0, 0, -292277022400, 52], calendar [-292277022400, 12, 31, 366, 0, -292277022400, 52], invariant true
+march_thru_december +1: counterexample  k1: days 306 (p 306, q 0): go [-292277022400, 13, 1, 367, 1, -292277022399, 1], calendar [-292277022399, 1, 1, 1, 1, -292277022399, 1], invariant true
+split_div -1: counterexample  k1: days 1091080443229874496 (p 0, q 7468191976768): go [2987004961039900, 3, 1, 60, 3, 2987004961039900, 9], calendar [2986984513684800, 3, 1, 61, 3, 2986984513684800, 9], invariant false
+split_div +1: counterexample  k1: days 1091080443229874496 (p 0, q 7468191976768): go [2986964066609600, 3, 1, 61, 3, 2986964066609600, 9], calendar [2986984513684800, 3, 1, 61, 3, 2986984513684800, 9], invariant false
+split_mod -1: counterexample  k1: days 1091080443229874496 (p 0, q 7468191976768): go [2986984513684800, 4, 14, 105, 3, 2986984513684800, 16], calendar [2986984513684800, 3, 1, 61, 3, 2986984513684800, 9], invariant false
+split_mod +1: counterexample  k1: days 1091080443229874496 (p 0, q 7468191976768): go [2986984513684812, 11, 29, 334, 3, 2986984513684812, 48], calendar [2986984513684800, 3, 1, 61, 3, 2986984513684800, 9], invariant false
+cyear_mul -1: counterexample  k1: days 1095 (p 1095, q 0): go [-292277022397, 2, 29, 60, 6, -292277022397, 9], calendar [-292277022397, 3, 1, 60, 6, -292277022397, 9], invariant true
+cyear_mul +1: equivalent on the whole range
+ayday_div -1: equivalent on the whole range
+ayday_div +1: counterexample  k1: days 1207 (p 1207, q 0): go [-292277022397, 6, 20, 171, 6, -292277022397, 25], calendar [-292277022397, 6, 21, 172, 6, -292277022397, 25], invariant true
+amonth_mul -1: counterexample  k1: days 275 (p 275, q 0): go [-292277022400, 11, 31, 336, 5, -292277022400, 48], calendar [-292277022400, 12, 1, 336, 5, -292277022400, 48], invariant true
+amonth_mul +1: counterexample  k1: days 30 (p 30, q 0): go [-292277022400, 4, 1, 91, 5, -292277022400, 13], calendar [-292277022400, 3, 31, 91, 5, -292277022400, 13], invariant true
+amonth_add -1: equivalent on the whole range
+amonth_add +1: counterexample  k1: days 30 (p 30, q 0): go [-292277022400, 4, 1, 91, 5, -292277022400, 13], calendar [-292277022400, 3, 31, 91, 5, -292277022400, 13], invariant true
+amonth_shift -1: counterexample  k1: days 0 (p 0, q 0): go [-292277022400, 6, 1, 61, 3, -292277022400, 9], calendar [-292277022400, 3, 1, 61, 3, -292277022400, 9], invariant true
+amonth_shift +1: counterexample  k1: days 0 (p 0, q 0): go [-292277022400, 1, 1, 61, 3, -292277022400, 9], calendar [-292277022400, 3, 1, 61, 3, -292277022400, 9], invariant true
+mday_div -1: counterexample  k1: days 31 (p 31, q 0): go [-292277022400, 4, 2, 92, 6, -292277022400, 13], calendar [-292277022400, 4, 1, 92, 6, -292277022400, 13], invariant true
+mday_div +1: equivalent on the whole range
+ayday_from_amonth_mul -1: counterexample  k2: -292277022400-09-01: go 183, calendar 184
+ayday_from_amonth_mul +1: counterexample  k2: -292277022400-07-01: go 123, calendar 122
+ayday_from_amonth_sub -1: equivalent on the whole range
+ayday_from_amonth_sub +1: equivalent on the whole range
+ayday_from_amonth_shift -1: counterexample  k2: -292277022400-03-01: go 1, calendar 0
+ayday_from_amonth_shift +1: counterexample  k2: -292277022400-04-01: go 15, calendar 31
+cday_mul -1: counterexample  k2: -292277022396-03-01: go 1460, calendar 1461
+cday_mul +1: counterexample  k2: -292277022398-03-01: go 731, calendar 730
+centurydays_mul -1: counterexample  k2: 6138195350338800-03-01: go 2242021221017404688, calendar 2242036567236473091
+centurydays_mul +1: counterexample  k2: 7784755799064400-03-01: go 2843449884550323266, calendar 2843430421930133049
+yday_offset -1: counterexample  k1: days 0 (p 0, q 0): go [-292277022400, 3, 1, 60, 3, -292277022400, 9], calendar [-292277022400, 3, 1, 61, 3, -292277022400, 9], invariant true
+yday_offset +1: counterexample  k1: days 0 (p 0, q 0): go [-292277022400, 3, 1, 62, 3, -292277022400, 9], calendar [-292277022400, 3, 1, 61, 3, -292277022400, 9], invariant true
+weekday_mod -1: counterexample  k1: days 859565467259669585 (p 2, q 5883525789439): go [2353118038753200, 3, 3, 63, 2, 2353118038753200, 10], calendar [2353118038753200, 3, 3, 63, 5, 2353118038753200, 9], invariant true
+weekday_mod +1: counterexample  k1: days 4611686018427359676 (p 0, q 31565918659708): go [12626075186860800, 3, 1, 61, 7, 12626075186860800, 9], calendar [12626075186860800, 3, 1, 61, 3, 12626075186860800, 9], invariant true
+unix_to_internal_years -1: counterexample  t2: -292277022400-03-01: go -9223372028710224000, calendar -9223372028741760000
+unix_to_internal_years +1: counterexample  t2: -292277022400-03-01: go -9223372028773296000, calendar -9223372028741760000

@@ -79,7 +79,7 @@ code units (JavaScript string indexes).
 | list labels | `numbering.xml`: `abstractNum`/`num`, `lvlOverride`/`startOverride`, `%N` templates, `isLgl`, number formats decimal, zero-padded, full-width, roman, letters, `ganada`, `chosung`, Korean digital, counting and legal, CJK ideographs, circled, ordinal; numbering from paragraph styles; Symbol and Wingdings bullets mapped to Unicode | `hh:numbering` `paraHead` `^N` templates (outline numbering of the section, `NUMBER` paragraphs), `hh:bullet` characters | outline style and list styles: `num-format` (`1 a A i I 가`…), prefix, suffix, `display-levels`, `start-value`, `loext:num-list-format`; `continue-numbering`, `continue-list`, list headers |
 | counters | per abstract numbering; a level never used before a deeper one counts as its start value (`1.1.` then `2.`), as Word and LibreOffice show | per numbering, per section chain | per list, shared by continued lists |
 | tables | `gridSpan`, `gridBefore`/`gridAfter`, `vMerge`, rows through `sdt`, inserted and deleted rows | `cellAddr` grid, `cellSpan` | `number-rows-repeated`, `number-columns-repeated`, covered cells, header rows and row groups |
-| tracked changes | `w:ins`, `w:del`, `moveFrom`/`moveTo`, deleted paragraph marks (paragraphs join in the accepted reading) | `insertBegin`/`End`, `deleteBegin`/`End` | `text:tracked-changes` regions, inline and whole paragraphs |
+| tracked changes | `w:ins`, `w:del`, `moveFrom`/`moveTo`, deleted and inserted paragraph marks (paragraphs join in the accepted or rejected reading) | `insertBegin`/`End`, `deleteBegin`/`End` | `text:tracked-changes` regions inside and across paragraphs: an insertion still open at a paragraph's end joins it to the next one when rejected; restored deleted paragraphs are paragraphs again |
 | hidden | `w:vanish` direct, through character and paragraph styles and the document defaults | (not marked: OWPML hides by character shape, not read) | `text:display="none"` styles with parents, `text:hidden-text` |
 | also | fields (result text, not the code), `fldSimple`, content controls, `mc:AlternateContent`, text boxes, `w:sym`, math text, ruby base, soft and non-breaking hyphens | text boxes (`drawText`), tab, line break, non-breaking and fixed-width spaces | text boxes in frames, sections and indexes, ruby base, `text:s`/`tab`/`line-break` with whitespace collapsed |
 
@@ -100,13 +100,17 @@ The expectations do not come from doctext:
 - **LibreOffice oracle** (`research/doctext/oracle.py`): a random document
   model (headings 1–3 with outline numbering `I.`/`1.1.`/`가.`, paragraphs with
   tabs, line breaks, footnotes, endnotes, hidden text, insertions and
-  deletions, empty paragraphs, lists three deep in numbered and bullet styles,
-  tables with merged cells, headers and footers) is written once as flat ODF,
-  saved by LibreOffice headless as `.docx` and `.odt`, and read back. Each file
-  in each of the three readings must equal what the model says a reader sees
-  (computed in Python without doctext), and its text must equal LibreOffice's
-  own text export of that file. **500 documents, 3,000 extractions and 1,000
-  text comparisons: 0 differences** (plus 200 and 100 more with other seeds).
+  deletions inside paragraphs and across them (inserted, deleted and joined
+  paragraphs before body text or headings), empty paragraphs, lists three deep
+  in numbered and bullet styles, tables with merged cells, headers and footers)
+  is written once as flat ODF, saved by LibreOffice headless as `.docx` and
+  `.odt`, and read back. Each file in each of the three readings must equal
+  what the model says a reader sees (computed in Python without doctext), its
+  text must equal LibreOffice's own text export of that file, and every body
+  paragraph's text and outline level must equal what LibreOffice itself holds
+  after **Accept All** and **Reject All** (run through UNO,
+  `research/doctext/lo_revisions.py`). **500 documents, 3,000 extractions, 1,000
+  text comparisons and 800 accept/reject comparisons: 0 differences.**
 - **python-hwpx oracle** (`research/doctext/hwpx_oracle.py`): random HWPX files
   written by python-hwpx 7.3 (headings with outline numbers, tabs, line breaks,
   footnotes, endnotes, insertions and deletions, merged cells, headers and
@@ -119,9 +123,12 @@ The expectations do not come from doctext:
   hidden text through styles; HWPX numbering and bullets, circled footnote
   numbers, a second section; ODT outline and list numbering, continued lists,
   start values, hidden paragraphs, block deletions, repeated cells, frames and
-  page headers. LibreOffice's text export was checked against the DOCX and ODT
-  ones.
-- `tests/`: the 37 recorded readings of 13 fixtures; 312 option sets over them
+  page headers; one contract as DOCX and as ODT (written the way LibreOffice
+  saves it) with an inserted, a deleted and a moved paragraph, a deleted
+  paragraph mark and an insertion running from inside a paragraph to the next
+  heading. LibreOffice's text export, and its own Accept All / Reject All, were
+  checked against them.
+- `tests/`: the 43 recorded readings of 15 fixtures; 360 option sets over them
   with consistent marks and readings; 4,000 damaged packages per run with
   integer overflow checks on (180,000 more in development, no panic, slowest
   11 ms); 160 nested tables, 500 nested spans and 250 nested lists on a
@@ -162,3 +169,11 @@ the engine takes parts, so the CLI takes a directory (the bundles unzip).
 - Labels of a list item whose number Word computes from a level that never
   appears before it follow LibreOffice's reading (an unused level counts as its
   start value).
+- When a reading removes a paragraph mark, the joined paragraph keeps the first
+  paragraph's look (heading level, list label) if some of its text stays, and
+  the next one's look otherwise, as LibreOffice Writer does. A deleted
+  paragraph restored in an `.odt` keeps the look stored with it (as the `.docx`
+  of the same document has it); LibreOffice restores one in front of a heading
+  with the heading's look.
+- In `w:t` without `xml:space="preserve"`, white space at both ends is dropped,
+  as Word and LibreOffice do.

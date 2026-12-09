@@ -1,0 +1,824 @@
+1	0020 0020 20000 1F600 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	20000 FEFF FFFF 005A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1		oracle_byte:null oracle_char:null oracle_nvarchar2:null
+1	4E00 20000 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F1F0 1F1F7 000C FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	007F	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	4E00	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+1	FFFF 000B D55C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0000 1F44D 1F3FD 2603 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	FFFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+1	000B 0065 0301 1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	000A FEFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	00A0 1D11E 00E9 20AC	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F1F0 1F1F7	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	FEFF 00DF FFFF 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0065 0301 1F468 200D 1F469 200D 1F467	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	2603	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+1	FFFF 001C 00E9	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0065 0301 1F600 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	3000 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0020 0030 000D 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+1	1D11E 4E00 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	20AC	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+1	005A 00E9 D55C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0030	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	4E00 D55C 1112 1161 11AB	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	3042 1F1F0 1F1F7 4E00 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	3000 20AC 1F468 200D 1F469 200D 1F467 4E00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0020 1F468 200D 1F469 200D 1F467 FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	00DF 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	3000 0000 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0061	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	00E9	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+1	00E9 00E9	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+1	1F600 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	20000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+1	20000 20000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+1	3000 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0000	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	0000 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	FFFF FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0061 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0061 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0009	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0061 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+1	0061 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0061 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	000A	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	0061 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	000D	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	0061 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	000B	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	0061 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	000C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	0061 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	001C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+1	0061 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+1	0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	AC00 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	1F600 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+1	0061 0020 0020 0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	FFFF 000D 000A 005A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F468 200D 1F469 200D 1F467 200B 00E9 0065 0301 00DF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	000A FEFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	000D 0009 1F468 200D 1F469 200D 1F467 D55C 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2		oracle_byte:null oracle_char:null oracle_nvarchar2:null
+2	4E00 4E00 007F	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	000D	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	1F1F0 1F1F7 00DF AC00 0030 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	001C 0085 1F44D 1F3FD 0020 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	4E00 1F468 200D 1F469 200D 1F467	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	00DF	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	D55C 00A0 20AC 1F468 200D 1F469 200D 1F467 1D11E	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1D11E	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	4E00	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	4E00 20AC 20AC	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F1F0 1F1F7 1F468 200D 1F469 200D 1F467 FEFF 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1112 1161 11AB 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	00DF 0020 0020 20AC 0020 0020 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1112 1161 11AB	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0030	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	1D11E 1F468 200D 1F469 200D 1F467	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0020 0020 1F600 00A0 1F1F0 1F1F7 FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	3000 1D11E	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	3000 000C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	00E9 000B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	AC00 000D 005A 007F 4E00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1112 1161 11AB 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1112 1161 11AB 1112 1161 11AB FEFF 007F 200B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	000D 0020 D55C 3042	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	20000 1F468 200D 1F469 200D 1F467 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	000B 001C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	20AC	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	4E00 4E00 1112 1161 11AB 3042	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F44D 1F3FD 0030 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0065 0301 0061 2603	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F1F0 1F1F7 FEFF 1F44D 1F3FD 0020 0020 3042	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0061	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	00E9 00E9	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	00E9 00E9 00E9	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	20000 20000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	20000 20000 20000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	3000 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	3000 3000 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0000 0000	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	0000 0000 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	FFFF FFFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	FFFF FFFF FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0061 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	1F600 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0061 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0009	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	1F600 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0061 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	1F600 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	1F600 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0061 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 000A	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	1F600 000A	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 000D	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	1F600 000D	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 000B	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	1F600 000B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 000C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	1F600 000C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 001C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	1F600 001C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2	1F600 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	0061 0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	AC00 AC00 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 1F600 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	1F600 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0020 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+2	0020 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 0061 0020 0020 0020 0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2	0061 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+2	1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0030	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+3	00DF 200B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	1F468 200D 1F469 200D 1F467 0065 0301 000C 0085 00DF 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0065 0301 005A 0030	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	FEFF 00DF FFFF 0061 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	FEFF 0000 D55C 1F468 200D 1F469 200D 1F467 D55C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	20AC	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	2603 005A 0009 1F1F0 1F1F7 2603 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 20AC 001C 000C 000C 00E9	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1112 1161 11AB 1F1F0 1F1F7 1D11E 3042	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F468 200D 1F469 200D 1F467 1112 1161 11AB	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	3042 1112 1161 11AB 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 1D11E 20AC 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	005A 3042 007F 000D 000A AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	20000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	3000 D55C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	000D 1F600 005A 1F44D 1F3FD FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	000C 000C 000D 0030 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	4E00	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1F468 200D 1F469 200D 1F467 0065 0301 00E9 005A 20000 007F	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0030	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1112 1161 11AB 000C 20AC 000B 0065 0301 4E00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	000C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	3042 005A 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	1F468 200D 1F469 200D 1F467 D55C 1F1F0 1F1F7	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	000D 000A 3042	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0065 0301 200B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	005A 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	1D11E 007F 000D 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	2603 2603 1F468 200D 1F469 200D 1F467 20000 0009 1F1F0 1F1F7	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	000B 0065 0301 005A 4E00 4E00 000D 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	005A 00DF 1D11E 3042 005A 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1D11E 005A 4E00 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	00DF AC00 0020 FFFF 1F1F0 1F1F7 FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0030 00E9 1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	20000 000D 000A 000A 2603 200B 1D11E	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0061	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	00E9 00E9 00E9	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	00E9 00E9 00E9 00E9	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	AC00 AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	20000 20000 20000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+3	20000 20000 20000 20000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	3000 3000 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	3000 3000 3000 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0000 0000 0000	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	0000 0000 0000 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	FFFF FFFF FFFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	FFFF FFFF FFFF FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0061 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1F600 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 0020 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+3	0061 0061 0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0061 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0009	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1F600 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 0020 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+3	0061 0061 0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 0009 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+3	0061 0061 0061 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	1F600 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	1F600 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 0020 0061	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+3	0061 0061 0061 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 000A	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1F600 000A	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 000D	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1F600 000D	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 000B	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1F600 000B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 000C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1F600 000C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 001C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3	1F600 001C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	1F600 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+3	0061 0061 0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	AC00 AC00 AC00 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 1F600 1F600 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	1F600 0020 0000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+3	0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0020 0020 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+3		oracle_byte:null oracle_char:null oracle_nvarchar2:null
+3	0020 0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 0061 0020 0020 0020 0020 0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+3	0061 0061 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+3	1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	1F1F0 1F1F7 000C 200B 0030 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0020 2603 001C 1F600 0085 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	2603 005A 1F468 200D 1F469 200D 1F467 0020 1D11E AC00 007F	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	005A 0085 1F1F0 1F1F7	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	1F44D 1F3FD 000D 000A 1F1F0 1F1F7 0065 0301	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	3042 005A 20000 000B 0030 1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0030 00DF	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	1112 1161 11AB 0085 3042 0065 0301 0030 00E9 20000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	3042 0061 20000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	3000 FFFF 1F44D 1F3FD 0030 0020 1F468 200D 1F469 200D 1F467 000D 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0020 000C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	1F468 200D 1F469 200D 1F467 FFFF 0030 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0065 0301 D55C 1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	00E9 0085 200B 000B 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0020 0020 000D	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	00DF 20000 001C 20000 D55C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	000C 1D11E 0065 0301 000C 000C 005A 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1112 1161 11AB 1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	000C 000C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	4E00 2603	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	1F468 200D 1F469 200D 1F467 000D 000A 200B 1D11E 0020 0020 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	20AC 005A 0030 0000 001C 0000 1F468 200D 1F469 200D 1F467	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0030 20000 FFFF 2603	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	3042 0030 000A 000C 2603	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	D55C 200B 0020 000D 000A 1F1F0 1F1F7 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0065 0301 1F1F0 1F1F7 000D 20000 3000 007F	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	2603 1F600 1F468 200D 1F469 200D 1F467	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	20000 FFFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	1F600 0020 FEFF 0061 0020 0020 0065 0301	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1D11E 0061 0065 0301 007F 00A0 4E00 1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0085 000B 00DF 000D 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	001C 0009 000D 0009	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	4E00 2603 1D11E 00DF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0000 D55C 1F1F0 1F1F7 00E9	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	00A0 1F600 20AC 1F44D 1F3FD FEFF 4E00 2603	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0020 000D 000A 00E9 0065 0301	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	200B 000D 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	20AC 005A 005A D55C 0009 0061 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0085	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	3000 20AC D55C 0085 3042 0030	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	0061 0061 0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	00E9 00E9 00E9 00E9	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	00E9 00E9 00E9 00E9 00E9	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	AC00 AC00 AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	20000 20000 20000 20000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	20000 20000 20000 20000 20000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	3000 3000 3000 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	3000 3000 3000 3000 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0000 0000 0000 0000	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	0000 0000 0000 0000 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	FFFF FFFF FFFF FFFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	FFFF FFFF FFFF FFFF FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 0020 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0009	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 0020 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 0009 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 0020 0061	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 000A	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 000A	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 000D	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 000D	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 000B	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 000B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 000C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 000C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 001C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 001C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+4	1F600 1F600 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	AC00 AC00 AC00 AC00 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 1F600 1F600 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	1F600 1F600 0020 0000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	0020 0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0020 0020 0020 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+4		oracle_byte:null oracle_char:null oracle_nvarchar2:null
+4	0020 0061 0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 0061 0020 0020 0020 0020 0020 0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+4	0061 0061 0061 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+4	1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	AC00 1112 1161 11AB 200B 2603 0020 0020 1D11E 00A0 200B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	000A 3042 0085 00DF 20000 00DF 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1112 1161 11AB D55C 200B 0030 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	3042 000B 1F1F0 1F1F7 1F44D 1F3FD 2603 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	FEFF 0000 20AC 1F468 200D 1F469 200D 1F467 000D 000A 1112 1161 11AB 20AC	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0065 0301 FFFF 0065 0301 4E00 00E9 0000 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 20000 000C 0000 2603 00DF 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 1F600 20000 1112 1161 11AB 4E00 0020 FEFF 4E00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	4E00 3042 D55C 000A	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	0085 1D11E FFFF 1F1F0 1F1F7 0030 20000 00A0 1F468 200D 1F469 200D 1F467 FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	00DF 005A 1F468 200D 1F469 200D 1F467 0030 1F1F0 1F1F7 1F468 200D 1F469 200D 1F467 1D11E 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F1F0 1F1F7 000B 0085 000B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	FEFF 0065 0301 0000 001C 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	0000 0009 200B 000D 0030	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	007F AC00 0065 0301 3042 FFFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	001C 000B 0085 001C 20AC 3042 1F44D 1F3FD 2603 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F468 200D 1F469 200D 1F467 001C 007F 0020 D55C 0009 AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0000 0061 000C 005A AC00 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	FEFF 0009 0061 0061 4E00 00E9 007F	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1112 1161 11AB 005A 00E9 007F FEFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0030 1F1F0 1F1F7 0030 0020 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	00DF 00DF 0065 0301 0030	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	000C 001C 1F44D 1F3FD 000A 000B 000D 000A 1F468 200D 1F469 200D 1F467 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F468 200D 1F469 200D 1F467 AC00 000C 0061 2603 1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0085 20000 1D11E 000D 2603 00A0 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	000A 00A0 3000 001C 1F44D 1F3FD 1F468 200D 1F469 200D 1F467 1F600 D55C FEFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0020 3000 2603 0061 0009 00DF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	0000 000C 0020 3042 1F44D 1F3FD 00DF 20AC 00DF 007F	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	000D 000A 200B 0000 00DF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	007F 005A 000D 000A 20000 001C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0009 3042 000C 007F 001C 000D 005A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0085 1112 1161 11AB 0020 0000 2603 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	000A 005A FEFF 00E9 0000 000B 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0020 0020 4E00 20AC 005A 1F468 200D 1F469 200D 1F467 2603 D55C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F44D 1F3FD 0061 0030 AC00 1F600 00E9 3042	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	20AC 000C 1D11E 000D 000A 0020 0020 000D 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	000B 0061 0030 000B 000C 0085 20000 007F 1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	20000 0061 000A 001C 1112 1161 11AB 000C 0020 0020 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 20AC 4E00 2603	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	005A 1D11E 000D 0061 000D 000A	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6	0061 0061 0061 0061 0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	00E9 00E9 00E9 00E9 00E9 00E9	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	00E9 00E9 00E9 00E9 00E9 00E9 00E9	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	AC00 AC00 AC00 AC00 AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	20000 20000 20000 20000 20000 20000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	20000 20000 20000 20000 20000 20000 20000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	3000 3000 3000 3000 3000 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	3000 3000 3000 3000 3000 3000 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0000 0000 0000 0000 0000 0000	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6	0000 0000 0000 0000 0000 0000 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	FFFF FFFF FFFF FFFF FFFF FFFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	FFFF FFFF FFFF FFFF FFFF FFFF FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 0020 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0009	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 0020 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 0009 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 0020 0061	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 000A	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 000A	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 000D	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 000D	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 000B	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 000B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 000C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 000C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 001C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 001C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+6	1F600 1F600 1F600 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	AC00 AC00 AC00 AC00 AC00 AC00 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 1F600 1F600 1F600 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600 0020 0000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	0020 0020 0020 0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0020 0020 0020 0020 0020 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+6		oracle_byte:null oracle_char:null oracle_nvarchar2:null
+6	0020 0061 0061 0061 0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 0061 0020 0020 0020 0020 0020 0020 0020 0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+6	0061 0061 0061 0061 0061 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+6	1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+10	0065 0301 000C 00E9 000D 3042 00E9 AC00 0030 00DF 1D11E 4E00 000D 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	3000 3042 0061 3000 001C 1F44D 1F3FD 0000 200B 0000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0000 000B 0065 0301 0020 0020 3000 4E00 00DF 3042 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	00A0 00E9 0085 0065 0301 20AC FFFF 4E00 0020 FEFF 000D 001C 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	000B 4E00 001C 20AC 00DF 20000 0065 0301 0061	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+10	00DF 0061 000C D55C AC00 20AC 0065 0301 200B FFFF 0065 0301	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 D55C 1D11E 20AC FFFF 200B FFFF 000B FEFF 001C 000C 1F468 200D 1F469 200D 1F467	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0065 0301 1F44D 1F3FD 007F 1D11E 1F1F0 1F1F7 20000 0020 000D 000A 000D 000A 0065 0301	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F1F0 1F1F7 1F600 00E9 1F468 200D 1F469 200D 1F467 00DF 1F600 3000 20AC 1F1F0 1F1F7 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0020 0020 0085 00E9 1D11E 000D 0065 0301 2603 000B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	001C D55C 000D 007F 0020 1F44D 1F3FD 20AC 1F44D 1F3FD 00E9 000D 000A 007F 00DF 200B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0065 0301 20AC 200B FFFF 0030 007F 005A 1F1F0 1F1F7 1D11E 000D 000A 200B 005A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	00A0 001C 1F1F0 1F1F7 1F44D 1F3FD 200B 0020 0020 0030 000D 2603 1F44D 1F3FD FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0085 005A 0085 000D 000A 1112 1161 11AB 000D 0065 0301 1F468 200D 1F469 200D 1F467	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0030 00A0 0085 0000 0009 0065 0301 1F1F0 1F1F7 0065 0301 000D 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	D55C 0020 0020 0009 1D11E 005A 000D 000A 1F1F0 1F1F7 0065 0301 0030	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1112 1161 11AB 005A 0061 3000 1112 1161 11AB 007F 00E9 0020 0020 000C D55C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	D55C 000A 00A0 0020 0020 1112 1161 11AB 1F600 FEFF 000B 000B 0020 000C 200B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	000A 0085 1D11E 3042 001C 000B 1D11E 0009 4E00 0000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	000A 000C D55C FEFF 1F1F0 1F1F7 20AC 00DF 00E9	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	1F1F0 1F1F7 000A 000C 1D11E 000D 000A 0085 3000 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	20AC 000C FEFF D55C D55C 0000 000B 0020 1F1F0 1F1F7 AC00 3000 1F1F0 1F1F7	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F44D 1F3FD 007F FEFF FEFF D55C 0030 0061 FFFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	000D 000A 0065 0301 AC00 2603 001C 000C 00DF AC00 4E00 00E9 1F44D 1F3FD 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	001C 1F1F0 1F1F7 0020 000D 001C 1D11E 200B 000D 0000 D55C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	FFFF 0020 1F600 1112 1161 11AB 4E00 1F1F0 1F1F7 0009 000B 00A0 0065 0301 007F 000A 1F44D 1F3FD	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	00DF 00DF 1F1F0 1F1F7 0085 AC00 00E9 200B 000D 000A	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	D55C 000B 00E9 0020 0020 1F44D 1F3FD 1D11E 1F600 20AC 2603 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F468 200D 1F469 200D 1F467 00A0 3000 000B AC00 200B 0009 007F 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F44D 1F3FD 005A 3042 1F468 200D 1F469 200D 1F467 1112 1161 11AB 1F1F0 1F1F7 3042 0009 3042 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	000D 000A 00A0 20000 3000 000D 1112 1161 11AB 20AC 0020 1112 1161 11AB AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	000C 001C 00E9 20AC 1112 1161 11AB 0020 0061 00E9 00A0 1112 1161 11AB 0009 FEFF 00DF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	3042 20000 0020 0020 1112 1161 11AB 000D 000A 00E9 00A0 000D FEFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0020 0020 2603 20000 00DF AC00 200B 1112 1161 11AB 0020 00DF 0020 0020 007F	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	000B 1F468 200D 1F469 200D 1F467 1F600 000D 000B 00DF D55C 0009 000D 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0020 0020 1D11E 3042 2603 001C 1F44D 1F3FD 00E9 000D	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 2603 000D 20000 1F44D 1F3FD 001C 000D 000A 005A 20AC FEFF 3000 2603 1F1F0 1F1F7	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1112 1161 11AB 0061 00E9 2603 0030 0009 0020 20000 AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	2603 1D11E 3000 00A0 001C 1112 1161 11AB 1F44D 1F3FD 20000 FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	FEFF 4E00 005A 1112 1161 11AB 0020 0020 005A 001C 001C 000C 20000 FEFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	00E9 00E9 00E9 00E9 00E9 00E9 00E9 00E9 00E9 00E9	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+10	00E9 00E9 00E9 00E9 00E9 00E9 00E9 00E9 00E9 00E9 00E9	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	20000 20000 20000 20000 20000 20000 20000 20000 20000 20000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	20000 20000 20000 20000 20000 20000 20000 20000 20000 20000 20000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	3000 3000 3000 3000 3000 3000 3000 3000 3000 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+10	3000 3000 3000 3000 3000 3000 3000 3000 3000 3000 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0000 0000 0000 0000 0000 0000 0000 0000 0000 0000	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10	0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	FFFF FFFF FFFF FFFF FFFF FFFF FFFF FFFF FFFF FFFF	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+10	FFFF FFFF FFFF FFFF FFFF FFFF FFFF FFFF FFFF FFFF FFFF	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 0020 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 0020 0020 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0009	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0009	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 0020 0009	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0009 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 0009 0020	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 00A0	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 00A0	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 3000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 3000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 0020 0061	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 000A	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 000A	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 000A	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 000D	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 000D	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 000D	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 000B	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 000B	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 000B	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 000C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 000C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 000C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 001C	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 001C	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 001C	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 0085	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+10	1F600 1F600 1F600 1F600 1F600 0085	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0000	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600 0020 0000	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	0020 0020 0020 0020 0020 0020 0020 0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0020 0020 0020 0020 0020 0020 0020 0020 0020 0020	oracle_byte:stored oracle_char:stored oracle_nvarchar2:stored
+10		oracle_byte:null oracle_char:null oracle_nvarchar2:null
+10	0020 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0020 0020 0020 0020 0020 0020 0020 0020 0020 0020 0020 0020 0020 0020 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+10	0061 0061 0061 0061 0061 0061 0061 0061 0061 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:error:-12899
+10	1F600 1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2000	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2000	AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00 AC00	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:stored
+2000	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:stored oracle_nvarchar2:stored
+2000	1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600 1F600	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2000	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0020	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899
+2000	0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061 0061	oracle_byte:error:-12899 oracle_char:error:-12899 oracle_nvarchar2:error:-12899

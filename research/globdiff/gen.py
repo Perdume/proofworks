@@ -15,13 +15,34 @@ answer for each path comes from the real program:
   editorconfig  the EditorConfig Python core (requirements.txt): the pattern is
             the only section of a root .editorconfig; a path matches when the
             section's property is in get_properties()
+  fnmatch, pathlib313, fullmatch
+            CPython 3.13 (this interpreter): pyprobe.py, fnmatch.fnmatchcase,
+            PurePosixPath.match and .full_match (case_sensitive from nocase)
+  pathlib311, pathlib312
+            PurePosixPath.match of CPython 3.11 / 3.12 (pins.env, --py311,
+            --py312): pyprobe.py under that interpreter
+  pyglob    glob.glob(pattern, root_dir=TREE, recursive=True,
+            include_hidden=dot) of this interpreter over the laid-out tree;
+            not recorded for a pattern that leaves the tree (absolute, or a
+            `..` component)
+  gopath, gofilepath, dockerignore
+            go/main.go (go.mod pins moby/patternmatcher and tonistiigi/fsutil
+            at the versions BuildKit v0.35.1 uses; --go is the built binary):
+            path.Match, filepath.Match, and the tree with the pattern as the
+            only line of its .dockerignore walked the way BuildKit sends a
+            build context ('1': the path is left out)
 
 Usage:
-  python3 -I gen.py --bash BASH --git GIT [--only random|suites|findings] [--check]
+  python3 -I gen.py --bash BASH --git GIT --py311 PY311 --py312 PY312 --go GOORACLE
+                    [--compare-python PY...] [--only random|suites|findings] [--out DIR]
+
+pythons.sh installs the pinned interpreters of pins.env and prints their paths;
+--compare-python runs pyprobe.py under further interpreters (3.14, 3.15) and
+fails when one answers differently from 3.13. oracle-drift
+(scripts/oracle-drift.sh globdiff) runs all of it.
 
 Corpus files: tests/corpus/random.txt (seeded generator), suites.txt (the
 libraries' own test suites, suites/*.json), findings.txt (FINDINGS.md cases).
---check regenerates into a temporary directory and compares instead of writing.
 """
 import argparse
 import json
@@ -39,7 +60,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(ROOT, 'crates', 'globdiff', 'tests', 'corpus')
 NPM = ['minimatch9', 'minimatch10', 'minimatch11', 'picomatch4', 'picomatch403', 'picomatch2']
-DIALECTS = NPM + ['bash', 'gitignore', 'editorconfig']
+PYTHON = ['fnmatch', 'pathlib311', 'pathlib312', 'pathlib313', 'fullmatch', 'pyglob']
+GO = ['gopath', 'gofilepath', 'dockerignore']
+DIALECTS = NPM + ['bash', 'gitignore', 'editorconfig'] + PYTHON + GO
 
 # ---------------------------------------------------------------- escaping
 
@@ -389,6 +412,56 @@ def run_editorconfig(groups, work):
     return out
 
 
+def pyglob_pattern_ok(p):
+    """Patterns whose glob results stay inside the tree (gen.py and globdiff's
+    pyglob dialect agree on this rule)."""
+    return bool(p) and not p.startswith('/') and '..' not in p.split('/') and '\0' not in p
+
+
+def lay_out_trees(groups, work):
+    """One directory per group holding its paths, and a .dockerignore whose
+    only line is the pattern. Returns (glob dir, dockerignore dir) per group,
+    '' where not recorded."""
+    dirs = []
+    for gi, g in enumerate(groups):
+        tree = tree_of(g['f'])
+        if not tree:
+            dirs.append(('', ''))
+            continue
+        d = os.path.join(work, 't%d' % gi)
+        os.makedirs(d)
+        lay_out(d, tree)
+        dk = ''
+        if '\n' not in g['p']:
+            with open(os.path.join(d, '.dockerignore'), 'wb') as f:
+                f.write(g['p'].encode('utf-8') + b'\n')
+            dk = d
+        dirs.append((d if pyglob_pattern_ok(g['p']) else '', dk))
+    return dirs
+
+
+def run_pyprobe(groups, dirs, python):
+    data = ''.join(json.dumps({'p': g['p'], 'o': g['o'], 'f': g['f'], 'dir': d[0]}, ensure_ascii=False) + '\n'
+                   for g, d in zip(groups, dirs))
+    out = subprocess.run([python, '-I', os.path.join(HERE, 'pyprobe.py')], input=data.encode(), capture_output=True)
+    if out.returncode != 0:
+        sys.exit('pyprobe.py under %s failed: %s' % (python, out.stderr.decode()[-2000:]))
+    rows = [json.loads(l) for l in out.stdout.decode().splitlines()]
+    assert len(rows) == len(groups)
+    return rows
+
+
+def run_go(groups, dirs, go, work):
+    data = ''.join(json.dumps({'p': g['p'], 'f': g['f'], 'dir': d[1]}, ensure_ascii=False) + '\n'
+                   for g, d in zip(groups, dirs))
+    out = subprocess.run([go], input=data.encode(), capture_output=True, env={'PATH': '/usr/bin:/bin', 'HOME': work})
+    if out.returncode != 0:
+        sys.exit('go oracle failed: ' + out.stderr.decode()[-2000:])
+    rows = [json.loads(l) for l in out.stdout.decode().splitlines()]
+    assert len(rows) == len(groups)
+    return rows
+
+
 # ---------------------------------------------------------------- output
 
 def write(path, title, groups, results):
@@ -408,15 +481,60 @@ def write(path, title, groups, results):
         f.write(data)
 
 
+def compare_python(name, groups, dirs, base, exe):
+    """Report (stdout) where another CPython answers differently from 3.13;
+    returns the number of differing answers."""
+    rows = run_pyprobe(groups, dirs, exe)
+    v = rows[0]['version'] if rows else exe
+    total = 0
+    for key in ('fnmatch', 'match', 'full_match', 'glob'):
+        n = bad = 0
+        shown = []
+        for g, r0, r1 in zip(groups, base, rows):
+            if key not in r1:
+                break
+            for p, x, y in zip(g['f'], r0[key], r1[key]):
+                if x == '-' or y == '-':
+                    continue
+                n += 1
+                if x != y:
+                    bad += 1
+                    if len(shown) < 5:
+                        shown.append('%r %r: 3.13 %s, %s %s' % (g['p'], p, x, v, y))
+        print('compare %s: CPython %s %s: %d answers, %d differ from 3.13' % (name, v, key, n, bad))
+        for s in shown:
+            print('    ' + s)
+        total += bad
+    return total
+
+
+def go_version(go):
+    out = subprocess.run(['go', 'version', '-m', go], capture_output=True, text=True)
+    if out.returncode != 0:
+        sys.exit('gen.py: `go version -m %s` failed: %s' % (go, out.stderr))
+    lines = out.stdout.splitlines()
+    ver = lines[0].split(':', 1)[1].strip()
+    deps = [l.split()[1] + '@' + l.split()[2] for l in lines if l.strip().startswith('dep') and
+            l.split()[1] in ('github.com/moby/patternmatcher', 'github.com/tonistiigi/fsutil')]
+    return ver + ' (' + ', '.join(deps) + ')'
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--bash', required=True)
     ap.add_argument('--git', required=True)
+    ap.add_argument('--py311', required=True)
+    ap.add_argument('--py312', required=True)
+    ap.add_argument('--go', required=True)
+    ap.add_argument('--compare-python', nargs='*', default=[], metavar='PY',
+                    help='also run pyprobe.py under these interpreters and report where they differ from 3.13')
     ap.add_argument('--only', choices=['random', 'suites', 'findings'])
     ap.add_argument('--out', default=OUT)
     a = ap.parse_args()
     bver = subprocess.run([a.bash, '-c', 'echo $BASH_VERSION'], capture_output=True, text=True).stdout.strip()
     gver = subprocess.run([a.git, '--version'], capture_output=True, text=True).stdout.strip()
+    if sys.version_info[:2] != (3, 13):
+        sys.exit('gen.py: run it with CPython 3.13 (fnmatch, pathlib313, fullmatch, pyglob are recorded from it)')
     sets = [('random', 'random patterns and paths, seed 20261209', lambda: random_groups(20261209, 2400)),
             ('suites', "patterns from the libraries' own test suites (suites/*.json)", suite_groups),
             ('findings', 'the cases of FINDINGS.md (findings.json)', findings_groups)]
@@ -431,6 +549,13 @@ def main():
             bash = run_bash(groups, a.bash, work)
             git = run_git(groups, a.git, work)
             ec = run_editorconfig(groups, work)
+            dirs = lay_out_trees(groups, work)
+            py = {v: run_pyprobe(groups, dirs, exe) for v, exe in (('3.11', a.py311), ('3.12', a.py312), ('3.13', sys.executable))}
+            go = run_go(groups, dirs, a.go, work)
+            differ = sum(compare_python(name, groups, dirs, py['3.13'], exe) for exe in a.compare_python)
+            if differ:
+                sys.exit('gen.py: %d answers of --compare-python interpreters differ from 3.13; '
+                         'crates/globdiff/README.md says they agree' % differ)
         finally:
             shutil.rmtree(work, ignore_errors=True)
         results = []
@@ -439,9 +564,20 @@ def main():
             r['bash'] = bash[i]
             r['gitignore'] = git[i]
             r['editorconfig'] = ec[i]
+            r['fnmatch'] = py['3.13'][i]['fnmatch']
+            r['pathlib311'] = py['3.11'][i]['match']
+            r['pathlib312'] = py['3.12'][i]['match']
+            r['pathlib313'] = py['3.13'][i]['match']
+            r['fullmatch'] = py['3.13'][i]['full_match']
+            r['pyglob'] = py['3.13'][i]['glob']
+            for d in GO:
+                r[d] = go[i][d]
             results.append(r)
-        write(os.path.join(a.out, name + '.txt'), '%s; bash %s, %s, editorconfig %s' % (
-            title, bver, gver, __import__('editorconfig').__version__), groups, results)
+        # 3.13 is pinned by its line (scripts/oracle-pins.env), so the record
+        # names the line, not the patch release that ran.
+        pyv = ', '.join('CPython ' + (v if v == '3.13' else py[v][0]['version']) for v in sorted(py)) if groups else ''
+        write(os.path.join(a.out, name + '.txt'), '%s; bash %s, %s, editorconfig %s, %s, %s' % (
+            title, bver, gver, __import__('editorconfig').__version__, pyv, go_version(a.go)), groups, results)
         n = sum(len(g['f']) for g in groups)
         print('%s: %d groups, %d paths, %d answers' % (name, len(groups), n, n * len(DIALECTS)))
 

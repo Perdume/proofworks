@@ -4,7 +4,7 @@ use alloc::borrow::Cow;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::build::{Counters, DEL, HID, INS, MAX_CELLS, NOTEREF, ParaBuf, Sink, cell_text, expand, visible};
+use crate::build::{Carry, Counters, DEL, HID, INS, MAX_CELLS, NOTEREF, ParaBuf, Sink, cell_text, expand, visible};
 use crate::numfmt::{Fmt, bullet};
 use crate::parts::{self, Parts};
 use crate::xml::{Dom, NodeId, Ns};
@@ -169,6 +169,12 @@ struct Walker<'s> {
     outline: Counters,
     lists: Vec<ListInst>,
     ins: u32,
+    /// Text of paragraphs whose paragraph mark this reading drops (an inserted
+    /// mark in the rejected reading): it joins the next paragraph.
+    carry: Option<Carry>,
+    /// Paragraphs finished inside the current one, where restored deleted
+    /// content holds paragraph breaks; they go before it.
+    split: Vec<Block>,
     has_revisions: bool,
     has_hidden: bool,
 }
@@ -196,6 +202,8 @@ pub(crate) fn extract(parts: &Parts, opts: &Options) -> Result<Doc, Error> {
         outline: Counters::default(),
         lists: Vec::new(),
         ins: 0,
+        carry: None,
+        split: Vec::new(),
         has_revisions: false,
         has_hidden: false,
     };
@@ -219,6 +227,7 @@ pub(crate) fn extract(parts: &Parts, opts: &Options) -> Result<Doc, Error> {
         }
     }
     w.blocks(&dom, body, &mut sink, None, 0)?;
+    w.flush_carry(&mut sink);
     Ok(Doc { blocks: sink.finish(), has_revisions: w.has_revisions, has_hidden: w.has_hidden })
 }
 
@@ -297,7 +306,10 @@ impl Walker<'_> {
                 (Ns::Text, "p") => self.para(dom, c, sink, None, list, false, nest)?,
                 (Ns::Text, "h") => self.para(dom, c, sink, None, list, true, nest)?,
                 (Ns::Text, "list") => self.list(dom, c, sink, list, nest)?,
-                (Ns::Table, "table") => self.table(dom, c, sink, nest)?,
+                (Ns::Table, "table") => {
+                    self.flush_carry(sink);
+                    self.table(dom, c, sink, nest)?
+                }
                 (Ns::Text, "section" | "index-body" | "index-title")
                 | (
                     Ns::Text,
@@ -357,6 +369,49 @@ impl Walker<'_> {
         let ch = self.changes.iter().find(|x| x.0 == id)?;
         self.has_revisions = true;
         ch.2
+    }
+
+    /// A paragraph left waiting for the next one (none came): on its own.
+    fn flush_carry(&mut self, sink: &mut Sink) {
+        if let Some(c) = self.carry.take() {
+            if !c.buf.text.is_empty() {
+                let (s, l, label) = c.look.unwrap_or_default();
+                sink.push(Block::Para(c.buf.into_para(s, l, label)));
+            }
+        }
+    }
+
+    /// A separate text flow (a note, a cell, a text box): paragraphs do not join
+    /// across its edges.
+    fn flow(&mut self, dom: &Dom, id: NodeId, sink: &mut Sink, nest: usize) -> Result<(), Error> {
+        let carry = self.carry.take();
+        let split = core::mem::take(&mut self.split);
+        self.blocks(dom, id, sink, None, nest)?;
+        self.flush_carry(sink);
+        self.carry = carry;
+        self.split = split;
+        Ok(())
+    }
+
+    /// Heading level and outline label of `p` (a `text:h` outside lists), counting it.
+    fn heading(&mut self, dom: &Dom, p: NodeId) -> (u8, String) {
+        let style_level =
+            dom.attr(p, Ns::Text, "outline-level").and_then(|v| v.parse::<u8>().ok()).unwrap_or(1).clamp(1, 10);
+        if dom.attr(p, Ns::Text, "is-list-header") == Some("true") {
+            return (style_level, String::new());
+        }
+        let l = style_level as usize - 1;
+        if dom.attr(p, Ns::Text, "restart-numbering") == Some("true") {
+            let v = dom.attr(p, Ns::Text, "start-value").and_then(|v| v.parse::<i64>().ok());
+            self.outline.restart(l);
+            if let Some(v) = v {
+                self.outline.restart_to(l, v.saturating_sub(1));
+            }
+        }
+        let ol = &self.styles.outline;
+        let start_of = |l: usize| ol.levels[l].as_ref().map_or(1, |s| s.start);
+        self.outline.bump(l, start_of(l), start_of);
+        (style_level, label_for(&self.styles.outline, &self.outline, l))
     }
 
     fn change(&mut self, dom: &Dom, c: NodeId, start: bool) {
@@ -461,36 +516,65 @@ impl Walker<'_> {
         heading: bool,
         nest: usize,
     ) -> Result<(), Error> {
-        let mut flags = if self.ins > 0 { INS } else { 0 };
+        // Inserted and deleted text is flagged run by run (change-start/end can
+        // sit anywhere); the paragraph itself only carries hidden.
+        let mut flags = 0;
         if let Some(st) = dom.attr(p, Ns::Text, "style-name") {
             if self.styles.hidden(st) {
                 flags |= HID;
             }
         }
-        let mut buf = ParaBuf::default();
+        let outer_split = core::mem::take(&mut self.split);
+        let (mut buf, mut look) = match self.carry.take() {
+            Some(c) => (c.buf, c.look),
+            None => (ParaBuf::default(), None),
+        };
         let mut ws = true;
         let mut after = Sink::default();
         self.inline(dom, p, flags, &mut buf, &mut after, &mut ws, nest)?;
-        if self.ins > 0 && flags & INS == 0 {
-            // insertion started inside the paragraph: nothing to do, marks are per text
+        let splits = core::mem::replace(&mut self.split, outer_split);
+        for b in splits {
+            sink.push(b);
         }
+        let pending = core::mem::take(&mut after.blocks);
+        sink.pending.extend(after.pending);
+        sink.pending.extend(pending);
+        // An insertion still open at the paragraph's end holds its paragraph mark:
+        // rejected, the paragraph joins the next one.
+        if self.ins > 0 {
+            self.has_revisions = true;
+            if self.opts.revisions == Revisions::Reject {
+                if look.is_none() && !buf.text.is_empty() {
+                    look = Some(self.look(dom, p, item, heading));
+                }
+                self.carry = Some(Carry { buf, look });
+                return Ok(());
+            }
+        }
+        let (style_level, list_level, label) = match look {
+            Some(l) => l,
+            None => self.look(dom, p, item, heading),
+        };
+        if flags & HID != 0 && !buf.text.is_empty() {
+            self.has_hidden = true;
+        }
+        if flags & HID != 0 && self.opts.hidden == crate::Hidden::Drop && buf.text.is_empty() {
+            sink.blocks.append(&mut sink.pending);
+            return Ok(());
+        }
+        sink.push(Block::Para(buf.into_para(style_level, list_level, label)));
+        Ok(())
+    }
+
+    /// Heading level, list level and label of paragraph `p` (counting it).
+    fn look(&mut self, dom: &Dom, p: NodeId, item: Option<(ListPos, bool)>, heading: bool) -> (u8, u8, String) {
         let (mut style_level, mut list_level, mut label) = (0u8, 0u8, String::new());
         if heading {
-            style_level =
-                dom.attr(p, Ns::Text, "outline-level").and_then(|v| v.parse::<u8>().ok()).unwrap_or(1).clamp(1, 10);
-            if item.is_none() && dom.attr(p, Ns::Text, "is-list-header") != Some("true") {
-                let l = style_level as usize - 1;
-                if dom.attr(p, Ns::Text, "restart-numbering") == Some("true") {
-                    let v = dom.attr(p, Ns::Text, "start-value").and_then(|v| v.parse::<i64>().ok());
-                    self.outline.restart(l);
-                    if let Some(v) = v {
-                        self.outline.restart_to(l, v.saturating_sub(1));
-                    }
-                }
-                let ol = &self.styles.outline;
-                let start_of = |l: usize| ol.levels[l].as_ref().map_or(1, |s| s.start);
-                self.outline.bump(l, start_of(l), start_of);
-                label = label_for(&self.styles.outline, &self.outline, l);
+            if item.is_none() {
+                (style_level, label) = self.heading(dom, p);
+            } else {
+                style_level =
+                    dom.attr(p, Ns::Text, "outline-level").and_then(|v| v.parse::<u8>().ok()).unwrap_or(1).clamp(1, 10);
             }
         }
         if let Some((pos, first)) = item {
@@ -506,22 +590,7 @@ impl Walker<'_> {
                 }
             }
         }
-        if flags & HID != 0 && !buf.text.is_empty() {
-            self.has_hidden = true;
-        }
-        let pending = core::mem::take(&mut after.blocks);
-        sink.pending.extend(after.pending);
-        sink.pending.extend(pending);
-        if !visible(flags & !HID, &self.opts) && buf.text.is_empty() {
-            sink.blocks.append(&mut sink.pending);
-            return Ok(());
-        }
-        if flags & HID != 0 && self.opts.hidden == crate::Hidden::Drop && buf.text.is_empty() {
-            sink.blocks.append(&mut sink.pending);
-            return Ok(());
-        }
-        sink.push(Block::Para(buf.into_para(style_level, list_level, label)));
-        Ok(())
+        (style_level, list_level, label)
     }
 
     /// Paragraph content. `ws`: the last character was white space (or the paragraph start).
@@ -585,7 +654,7 @@ impl Walker<'_> {
                         if let Some(nb) = dom.child(c, Ns::Text, "note-body") {
                             let saved = self.ins;
                             self.ins = 0;
-                            self.blocks(dom, nb, &mut sub, None, nest + 1)?;
+                            self.flow(dom, nb, &mut sub, nest + 1)?;
                             self.ins = saved;
                         }
                         let kind = if endnote { NoteKind::Endnote } else { NoteKind::Footnote };
@@ -595,23 +664,34 @@ impl Walker<'_> {
                 (Ns::Text, "change-start") => self.change(dom, c, true),
                 (Ns::Text, "change-end") => self.change(dom, c, false),
                 (Ns::Text, "change") => {
+                    // Deleted content restored at this point. Its paragraphs are
+                    // paragraphs: the text so far ends with the first one (in its
+                    // look), the middle ones stand alone, the last one goes on
+                    // with the rest of this paragraph.
                     if let Some(del) = self.deletion(dom, c) {
                         if self.opts.revisions != Revisions::Accept {
                             let saved = self.ins;
                             self.ins = 0;
-                            let mut first = true;
-                            for dp in dom.children(del) {
-                                if dom.is(dp, Ns::Text, "p") || dom.is(dp, Ns::Text, "h") {
-                                    if !first {
-                                        self.push(buf, "\n", flags | DEL);
-                                    }
-                                    first = false;
-                                    let mut dws = false;
-                                    self.inline(dom, dp, flags | DEL, buf, sink, &mut dws, nest + 1)?;
+                            let dps: Vec<NodeId> = dom
+                                .children(del)
+                                .filter(|&d| dom.is(d, Ns::Text, "p") || dom.is(d, Ns::Text, "h"))
+                                .collect();
+                            for (i, &dp) in dps.iter().enumerate() {
+                                let mut dws = *ws;
+                                self.inline(dom, dp, flags | DEL, buf, sink, &mut dws, nest + 1)?;
+                                *ws = dws;
+                                if i + 1 < dps.len() {
+                                    let (level, label) = if dom.is(dp, Ns::Text, "h") {
+                                        self.heading(dom, dp)
+                                    } else {
+                                        (0, String::new())
+                                    };
+                                    let done = core::mem::take(buf);
+                                    self.split.push(Block::Para(done.into_para(level, 0, label)));
+                                    *ws = true;
                                 }
                             }
                             self.ins = saved;
-                            *ws = false;
                         }
                     }
                 }
@@ -683,7 +763,7 @@ impl Walker<'_> {
         });
         if has_text {
             let mut sub = Sink::default();
-            self.blocks(dom, id, &mut sub, None, nest + 1)?;
+            self.flow(dom, id, &mut sub, nest + 1)?;
             sink.pending.extend(sub.finish());
         }
         for c in dom.children(id) {
@@ -741,7 +821,7 @@ impl Walker<'_> {
                             .max(1);
                         let text = if cn.local == "table-cell" {
                             let mut sub = Sink::default();
-                            self.blocks(dom, cell, &mut sub, None, nest + 1)?;
+                            self.flow(dom, cell, &mut sub, nest + 1)?;
                             let (nn, other): (Vec<Block>, Vec<Block>) =
                                 sub.finish().into_iter().partition(|b| matches!(b, Block::Note(_)));
                             notes.extend(nn);

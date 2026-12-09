@@ -18,7 +18,9 @@
 //! - tables flow across pages with the header row repeated;
 //! - quotes and code blocks have their own styles ("인용", "코드");
 //! - links are Hangul hyperlink fields, with the address in brackets after the
-//!   text unless [`Options::link_urls`] is off.
+//!   text unless [`Options::link_urls`] is off;
+//! - for converters: aligned paragraphs, run sizes and fonts, merged cells,
+//!   cells holding blocks (nested tables too) and pictures (`BinData/`).
 //!
 //! [`check`] verifies the package rules on written parts; [`readback`] reads
 //! the body back into a flat outline that tests compare with [`outline`].
@@ -32,6 +34,7 @@ extern crate std;
 pub mod check;
 pub mod demo;
 mod header;
+pub mod image;
 pub mod json;
 pub mod model;
 pub mod options;
@@ -42,7 +45,7 @@ mod section;
 pub mod xml;
 pub mod zip;
 
-pub use model::{Align, Block, Cell, Doc, Inline, List, ListItem, Style, Table};
+pub use model::{Align, Block, BlockCell, Cell, Doc, Image, Inline, List, ListItem, ParaAlign, Span, Style, Table};
 pub use options::{Fonts, ListNumbers, Options, Page};
 pub use outline::outline;
 pub use package::MIMETYPE;
@@ -56,23 +59,25 @@ pub struct Part {
     /// Path inside the ZIP (`Contents/section0.xml`).
     pub name: String,
     pub data: Vec<u8>,
-    /// May be deflated. `false` only for `mimetype`, which must be stored.
+    /// May be deflated. `false` for `mimetype`, which must be stored, and for
+    /// pictures (`BinData/`), which Hangul stores as they are.
     pub compress: bool,
 }
 
 impl Part {
     fn new(name: &str, data: Vec<u8>) -> Part {
-        Part { compress: name != "mimetype", name: String::from(name), data }
+        Part { compress: name != "mimetype" && !name.starts_with("BinData/"), name: String::from(name), data }
     }
 }
 
 /// The parts of the package for `doc`, in Hangul's order: `mimetype`,
-/// `version.xml`, `Contents/header.xml`, `Contents/section0.xml`,
+/// `version.xml`, `Contents/header.xml`, the pictures `BinData/image<n>.<ext>`
+/// (if any), `Contents/section0.xml`,
 /// `Preview/PrvText.txt`, `settings.xml`, `META-INF/container.rdf`,
 /// `Contents/content.hpf`, `META-INF/container.xml`, `META-INF/manifest.xml`.
 pub fn write(doc: &Doc, opts: &Options) -> Vec<Part> {
     let body = section::Body::new(opts);
-    let (section, defs, preview, refs) = body.finish(&doc.blocks);
+    let (section, defs, preview, refs, media) = body.finish(&doc.blocks);
     let header = defs.xml(opts, &refs);
     let mut prv = String::new();
     // cut at a character boundary under the cap
@@ -82,18 +87,25 @@ pub fn write(doc: &Doc, opts: &Options) -> Vec<Part> {
         }
         prv.push(c);
     }
-    alloc::vec![
+    let formats: Vec<image::Format> = media.iter().map(|m| m.format).collect();
+    let mut parts = alloc::vec![
         Part::new("mimetype", MIMETYPE.as_bytes().to_vec()),
         Part::new("version.xml", package::VERSION_XML.as_bytes().to_vec()),
         Part::new("Contents/header.xml", header.into_bytes()),
+    ];
+    for (i, m) in media.into_iter().enumerate() {
+        parts.push(Part::new(&alloc::format!("BinData/image{}.{}", i + 1, m.format.ext()), m.data));
+    }
+    parts.extend([
         Part::new("Contents/section0.xml", section.into_bytes()),
         Part::new("Preview/PrvText.txt", prv.into_bytes()),
         Part::new("settings.xml", package::SETTINGS_XML.as_bytes().to_vec()),
         Part::new("META-INF/container.rdf", package::CONTAINER_RDF.as_bytes().to_vec()),
-        Part::new("Contents/content.hpf", package::content_hpf(&doc.title, opts).into_bytes()),
+        Part::new("Contents/content.hpf", package::content_hpf(&doc.title, opts, &formats).into_bytes()),
         Part::new("META-INF/container.xml", package::CONTAINER_XML.as_bytes().to_vec()),
         Part::new("META-INF/manifest.xml", package::MANIFEST_XML.as_bytes().to_vec()),
-    ]
+    ]);
+    parts
 }
 
 /// [`write`] packed with [`zip::stored_zip`]: a complete `.hwpx` file.

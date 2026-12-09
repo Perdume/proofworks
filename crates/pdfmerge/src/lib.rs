@@ -9,16 +9,14 @@
 //! PDFs. Page ranges are typed the way people type them: `1-3, 5, 8-`.
 //!
 //! The PDF work (reading cross-reference data, walking the page tree, writing
-//! only the objects the kept pages reach) is the `pdfpages` engine's
-//! contract; until that crate merges, [`engine`] stands in for it.
+//! only the objects the kept pages reach) is done by the [`pdfpages`] engine.
 #![deny(unsafe_code)]
 
-pub mod engine;
 pub mod json;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
-pub use engine::{Doc, PageInfo};
+pub use pdfpages::{Doc, PageInfo};
 use zipkit::write::{FileOptions, Method, Writer, dos_datetime};
 
 /// One page card: which file, which page (0-based), and how much to turn it
@@ -41,7 +39,7 @@ pub enum Error {
         /// Index into the file list.
         file: usize,
         /// Why.
-        err: engine::Error,
+        err: pdfpages::Error,
     },
     /// A page range did not parse or names a page that does not exist.
     Range(RangeError),
@@ -50,7 +48,7 @@ pub enum Error {
 }
 
 impl Error {
-    /// A stable id: the engine's (`encrypted`, `not-pdf`, `damaged`, `too-large`), `range-*`, or `usage`.
+    /// A stable id: the engine's (`encrypted`, `not-pdf`, `damaged`, `too-large`, `unsupported`), `range-*`, or `usage`.
     pub fn code(&self) -> String {
         match self {
             Error::Pdf { err, .. } => err.code().into(),
@@ -221,7 +219,7 @@ pub struct FileInfo {
 }
 
 /// Read a file's pages (size and rotation of each).
-pub fn info(pdf: &[u8]) -> Result<FileInfo, engine::Error> {
+pub fn info(pdf: &[u8]) -> Result<FileInfo, pdfpages::Error> {
     let d = Doc::open(pdf)?;
     Ok(FileInfo {
         pages: (0..d.page_count()).map(|i| d.page_info(i)).collect(),
@@ -277,7 +275,7 @@ fn assemble(o: &Opened, picks: &[Pick]) -> Result<Vec<u8>, Error> {
         .iter()
         .map(|p| (o.at[p.file], p.page, p.rotate))
         .collect();
-    engine::assemble(&o.docs, &list).map_err(|e| Error::Usage(e.to_string()))
+    pdfpages::assemble(&o.docs, &list).map_err(|e| Error::Usage(e.to_string()))
 }
 
 /// Every page of every file, in order, unturned (the cards right after a drop).
