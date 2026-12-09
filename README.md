@@ -49,6 +49,7 @@ proofkit --help
 - `check`: URL, 호스트·IP, 도메인(IDNA), 쿼리 문자열, 쿠키, Content-Type, data: URL, base64, hex, percent, 정수, 실수, JSON, 컨테이너 이미지, 버전 문자열을 실제 파서들이 어떻게 읽는지 비교 (15종)
 - `canon`: 모두가 똑같이 읽는 정규 표기(JSON, URL, IP, CIDR, 이미지 참조)
 - `encode` / `decode` / `hash` / `sh`: 레퍼런스와 바이트 단위로 같은 코덱·체크섬·셸 단어 처리
+- `mcp`: 같은 검사를 MCP 서버로 제공한다. `claude mcp add proofkit -- proofkit mcp` 한 줄이면 Claude Code가 파서 동작을 추측하지 않고 물어본다. 도구는 전부 읽기 전용이고, 파일은 프로젝트 루트 아래만 읽는다
 - `--json`, `--lines`, `--fail-on`, 종료 코드 0/1/2로 스크립트와 CI에서 바로 쓴다
 
 proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존성은 여전히 0이다

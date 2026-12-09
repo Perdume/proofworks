@@ -24,7 +24,9 @@ fn main() -> ExitCode {
     let run = move || {
         let tty = io::stdout().is_terminal();
         let color = tty && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty()) && std::env::var_os("TERM").is_none_or(|v| v != "dumb");
-        let terminal = proofkit::cli::Terminal { stdin_tty: io::stdin().is_terminal(), tty, color };
+        // Claude Code names the project of an MCP server it starts.
+        let project_dir = std::env::var("CLAUDE_PROJECT_DIR").ok().filter(|dir| !dir.is_empty());
+        let terminal = proofkit::cli::Terminal { stdin_tty: io::stdin().is_terminal(), tty, color, project_dir };
         let mut out = io::BufWriter::new(io::stdout().lock());
         let code = proofkit::cli::run(&args, &mut io::stdin().lock(), &mut out, &mut io::stderr().lock(), &terminal);
         // A reader that went away (`| head`) is not our failure.

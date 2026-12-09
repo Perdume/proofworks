@@ -21,11 +21,15 @@
 #               offered is itself consistent and its own canonical form; files
 #               built to exhaust a parser end in a report on a 1 MiB stack; a
 #               value marked in a generated file never reaches a finding; a
-#               damaged git index is never taken for a whole one.
+#               damaged git index is never taken for a whole one; every call
+#               of an MCP tool, whatever its arguments, is answered with a
+#               result inside the tool's schema.
 #             - documented: codecs round-trip and hit known answers; the
 #               command line keeps its exit statuses, JSON shape and messages
-#               (tests/cli.rs, tests/scan.rs); every console example in
-#               README.md reproduces byte for byte.
+#               (tests/cli.rs, tests/scan.rs); the MCP server holds a
+#               conversation in both generations of the protocol and reads
+#               nothing outside its root (tests/mcp.rs); every console
+#               example in README.md reproduces byte for byte.
 #
 # verify-full is the same gate: the engines' own verify-full targets re-derive
 # their oracles from the real parsers.

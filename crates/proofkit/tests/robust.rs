@@ -492,3 +492,137 @@ fn files_built_to_exhaust_the_stack_end_in_a_report() {
     assert!(not_checked > 50, "{not_checked}");
     println!("robustness: {total} files built to exhaust a parser, on a 1 MiB stack: every one ends in a report ({not_checked} as not-checked)");
 }
+
+// ---- the MCP server (proofkit mcp) ---------------------------------------------
+
+/// What a tool call came to: the summary, the structured result (`Null`
+/// when there is none) and whether the tool reported an error. A call that
+/// the server could not answer with a result (a handler that panicked, a
+/// result outside the tool's own output schema) fails the test here.
+fn tool_call(server: &mut mcpserve::Server, tool: &str, arguments: json::Json) -> (String, json::Json, bool) {
+    let version = json::obj(vec![("io.modelcontextprotocol/protocolVersion", json::s("2026-07-28"))]);
+    let params = json::obj(vec![("_meta", version), ("name", json::s(tool)), ("arguments", arguments)]);
+    let request = json::obj(vec![("jsonrpc", json::s("2.0")), ("id", json::n(1)), ("method", json::s("tools/call")), ("params", params)]);
+    let request = json::to_string(&request);
+    let reply = server.handle(&request).expect("a request is answered");
+    assert!(!reply.contains('\n'), "{tool}: an answer is one line");
+    let message = json::parse(&reply).unwrap_or_else(|| panic!("{tool}: the answer is not JSON: {reply}"));
+    let result = json::get(&message, "result").unwrap_or_else(|| panic!("{tool}: no result for {request}: {reply}"));
+    let content = json::get(result, "content").and_then(json::as_array).expect("content");
+    let summary = json::get(&content[0], "text").and_then(json::as_str).expect("a summary").to_string();
+    let structured = json::get(result, "structuredContent").cloned().unwrap_or(json::Json::Null);
+    (summary, structured, json::get(result, "isError").and_then(json::as_bool).expect("isError"))
+}
+
+fn printable(text: &str) -> bool {
+    text.chars().all(|c| !c.is_control()) && !text.contains('\u{202e}')
+}
+
+#[test]
+fn any_tool_call_is_answered_within_its_schema() {
+    let mut server = proofkit::mcp::server(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/demo"))).expect("the demo directory");
+    let (mut calls, mut refused) = (0, 0);
+
+    // check_value says what `check` says.
+    for kind in KINDS {
+        for input in inputs(kind.name, kind.example, 1500) {
+            let Ok(value) = String::from_utf8(input) else { continue };
+            let (summary, structured, is_error) = tool_call(&mut server, "check_value", json::obj(vec![("kind", json::s(kind.name)), ("value", json::s(value.as_str()))]));
+            let report = check(kind.name, value.as_bytes()).expect("text is checked");
+            assert!(!is_error && printable(&summary), "{} {value:?}: {summary:?}", kind.name);
+            assert_eq!(json::get(&structured, "verdict").and_then(json::as_str), Some(report.verdict.as_str()), "{} {value:?}", kind.name);
+            assert_eq!(json::get(&structured, "ok").and_then(json::as_bool), Some(!report.fails(Severity::Medium)), "{} {value:?}", kind.name);
+            assert_eq!(json::get(&structured, "findings").and_then(json::as_array).map(<[json::Json]>::len), Some(report.findings.len()));
+            calls += 1;
+        }
+    }
+
+    // scan_text finds what `scan` finds.
+    for kind in FILE_KINDS {
+        for file in files(kind.name, 1200) {
+            let Ok(content) = String::from_utf8(file) else { continue };
+            for show_values in [false, true] {
+                let arguments = json::obj(vec![("kind", json::s(kind.name)), ("content", json::s(content.as_str())), ("show_values", json::Json::Bool(show_values))]);
+                let (summary, structured, is_error) = tool_call(&mut server, "scan_text", arguments);
+                assert!(!is_error && printable(&summary), "{} {content:?}: {summary:?}", kind.name);
+                let report = FileReport::new("text", kind, content.as_bytes(), show_values);
+                let listed = json::get(&structured, "findings").and_then(json::as_array).expect("findings");
+                assert_eq!(listed.len(), report.findings.len(), "{} {content:?}", kind.name);
+                for (shown, found) in listed.iter().zip(&report.findings) {
+                    assert_eq!(json::get(shown, "rule").and_then(json::as_str), Some(found.rule.as_str()));
+                    assert_eq!(json::get(shown, "message").and_then(json::as_str), Some(found.message.as_str()));
+                    assert!(printable(&found.message), "{}: {:?}", found.rule, found.message);
+                }
+                assert_eq!(json::get(&structured, "ok").and_then(json::as_bool), Some(!report.fails(Severity::Medium)));
+                calls += 1;
+            }
+        }
+    }
+
+    // canonical_form gives a form or a reason.
+    for (form, kind) in [("json", "json"), ("url", "url"), ("ip", "ip"), ("cidr", "ip"), ("image", "image")] {
+        let example = KINDS.iter().find(|k| k.name == kind).expect("a kind").example;
+        for input in inputs(kind, example, 1200) {
+            let Ok(mut value) = String::from_utf8(input) else { continue };
+            if form == "cidr" {
+                value.push_str(["/8", "/64", "/129", "/", ""][value.len() % 5]);
+            }
+            let (summary, structured, is_error) = tool_call(&mut server, "canonical_form", json::obj(vec![("form", json::s(form)), ("text", json::s(value.as_str()))]));
+            assert!(printable(&summary), "{form} {value:?}: {summary:?}");
+            match proofkit::canon::canonicalize(form, &value) {
+                Ok(canonical) => assert_eq!((is_error, json::get(&structured, "canonical").and_then(json::as_str)), (false, Some(canonical.as_str())), "{form} {value:?}"),
+                Err(_) => {
+                    assert!(is_error && summary.starts_with(&format!("{form}: no canonical form: ")), "{form} {value:?}: {summary}");
+                    refused += 1;
+                }
+            }
+            calls += 1;
+        }
+    }
+
+    // explain_rule knows every rule that can be reported, and says so when it does not know one.
+    let rules = scan::all_rules();
+    for rule in &rules {
+        let (summary, structured, is_error) = tool_call(&mut server, "explain_rule", json::obj(vec![("rule", json::s(rule.id.as_str()))]));
+        assert!(!is_error && summary.starts_with(&rule.id), "{summary}");
+        assert_eq!(json::get(&structured, "rules").and_then(json::as_array).map(<[json::Json]>::len), Some(1));
+        let mangled: String = rule.id.chars().rev().collect();
+        for id in [mangled, format!("{}/*", rule.id.split('/').next().unwrap()), format!("{}\u{202e}\u{1b}[31m", rule.id), "/*".to_string(), String::new()] {
+            let (summary, _, _) = tool_call(&mut server, "explain_rule", json::obj(vec![("rule", json::s(id.as_str()))]));
+            assert!(printable(&summary), "{id:?}: {summary:?}");
+            calls += 1;
+        }
+        calls += 1;
+    }
+
+    // Arguments of any shape are for the model to fix: a tool error, never a failed request.
+    let mut rng = Rng(2026);
+    let pieces = [
+        json::Json::Null,
+        json::Json::Bool(true),
+        json::n(0),
+        json::n(1 << 40),
+        json::s(""),
+        json::s("url"),
+        json::s("../../.."),
+        json::s("\u{202e}\u{1b}[31m\0"),
+        json::arr(vec![]),
+        json::arr(vec![json::s("."), json::n(1)]),
+        json::arr(vec![json::s("/"), json::s("..")]),
+        json::arr(vec![json::s("csv/*"), json::s("x/y")]),
+        json::obj(vec![("a", json::n(1))]),
+    ];
+    let keys = ["kind", "value", "content", "show_values", "paths", "only", "exclude", "disable", "notes", "limit", "form", "text", "rule", "extra"];
+    for round in 0..6000 {
+        let tool = ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"][round % 5];
+        let arguments: Vec<(&str, json::Json)> = (0..rng.below(4)).map(|_| (keys[rng.below(keys.len())], pieces[rng.below(pieces.len())].clone())).collect();
+        let (summary, _, is_error) = tool_call(&mut server, tool, json::obj(arguments));
+        // Arguments outside the schema are refused by the protocol layer, in
+        // its words: it escapes control characters and quotes the rest.
+        let by_the_layer = summary.starts_with("Invalid arguments for tool ");
+        assert!(if by_the_layer { is_error && summary.chars().all(|c| !c.is_control()) } else { printable(&summary) }, "{tool}: {summary:?}");
+        refused += usize::from(is_error);
+        calls += 1;
+    }
+    println!("robustness: {calls} tool calls of the MCP server ({refused} refused with a reason): every one answered with a result inside the tool's schema, as the command line answers");
+}

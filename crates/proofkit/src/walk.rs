@@ -59,6 +59,10 @@ pub struct Options<'a> {
     /// Leave out what these `.gitignore`-style patterns match. They are
     /// anchored at each directory that is named.
     pub exclude: &'a [String],
+    /// The directory that a relative root is relative to, when it is not
+    /// the current one. A file is still shown by the root it was found
+    /// under.
+    pub base: Option<&'a Path>,
 }
 
 /// The files under `roots`.
@@ -70,7 +74,8 @@ pub fn collect(roots: &[&str], options: Options) -> Walk {
         patterns
     });
     for root in roots {
-        let path = Path::new(root);
+        let path = options.base.map_or_else(|| PathBuf::from(root), |base| base.join(root));
+        let path = path.as_path();
         match fs::metadata(path) {
             Err(error) => walk.errors.push((root.to_string(), error)),
             Ok(meta) if meta.is_dir() => {

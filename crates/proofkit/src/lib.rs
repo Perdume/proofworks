@@ -17,6 +17,9 @@
 //! - [`codec::encode`] / [`codec::decode`]: strict, reference-exact codecs;
 //! - [`hash::hash`]: CRC, Adler and FNV checksums;
 //! - [`shell`]: POSIX shell word splitting and quoting;
+//! - [`scan`]: whole files (Dockerfile, `.env`, Terraform, TOML, JSON, CSV,
+//!   git config), with findings by line; [`walk`] finds them as git does;
+//! - [`mcp`]: the same checks as tools of a Model Context Protocol server;
 //! - [`rules`]: what every finding means.
 //!
 //! ```
@@ -42,6 +45,7 @@ pub mod codec;
 mod guards;
 pub mod hash;
 pub mod json;
+pub mod mcp;
 pub mod report;
 pub mod rules;
 pub mod scan;

@@ -2,8 +2,8 @@
 //! functions, so the MCP server and the tests exercise the same code.
 
 use crate::json::{self, Json};
-use crate::report::{wrap, Report, Severity, Verdict, WIDTH};
-use crate::{canon, check, codec, hash, rules, scan, shell, walk};
+use crate::report::{wrap, Report, Severity, WIDTH};
+use crate::{canon, check, codec, hash, mcp, rules, scan, shell, walk};
 use std::io::{self, Read, Write};
 
 /// Every reader agrees.
@@ -16,7 +16,7 @@ pub const EXIT_USAGE: u8 = 2;
 /// `scan` leaves out a larger file that it finds in a directory, and says
 /// so. Configuration is small; a file this size is data. A file that is
 /// named on the command line is read whatever its size.
-pub const SCAN_MAX_BYTES: u64 = 4 << 20;
+pub const SCAN_MAX_BYTES: u64 = scan::MAX_BYTES;
 
 /// What the process is attached to.
 pub struct Terminal {
@@ -27,6 +27,10 @@ pub struct Terminal {
     pub tty: bool,
     /// Use ANSI colour.
     pub color: bool,
+    /// The project directory, when the program that started this one
+    /// names it (`CLAUDE_PROJECT_DIR` in the environment): the root of
+    /// `proofkit mcp` unless `--root` is given.
+    pub project_dir: Option<String>,
 }
 
 enum Failure {
@@ -71,6 +75,8 @@ struct Flags {
     disable: Vec<String>,
     /// The first option given that only `scan` takes.
     scan_option: Option<&'static str>,
+    /// mcp: the directory `scan_files` reads below.
+    root: Option<String>,
 }
 
 /// Run the command line. `args` excludes the program name. Returns the exit
@@ -126,6 +132,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
         exclude: Vec::new(),
         disable: Vec::new(),
         scan_option: None,
+        root: None,
     };
     let mut words: Vec<&str> = Vec::new();
     let mut literal = false;
@@ -162,11 +169,16 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
                     "--format" => ("--format", "a format: text, json, github or sarif"),
                     "--exclude" => ("--exclude", "a pattern, as in .gitignore"),
                     "--disable" => ("--disable", "rule ids, separated by commas"),
+                    "--root" => ("--root", "a directory"),
                     _ => return Err(Failure::Usage(format!("unknown option '{other}'"))),
                 };
                 let Some(value) = attached.or_else(|| args.next().cloned()) else {
                     return Err(Failure::Usage(format!("{option} needs {wants}")));
                 };
+                if option == "--root" {
+                    flags.root = Some(value);
+                    continue;
+                }
                 match option {
                     "--as" => flags.as_kind = Some(value),
                     "--format" => flags.format = Some(value),
@@ -199,7 +211,11 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
     if let (Some(option), true) = (flags.scan_option, command != "scan") {
         return Err(Failure::Usage(format!("{option} is an option of 'proofkit scan'")));
     }
+    if flags.root.is_some() && command != "mcp" {
+        return Err(Failure::Usage("--root is an option of 'proofkit mcp'".into()));
+    }
     match command {
+        "mcp" => cmd_mcp(rest, &flags, stdin, out, terminal),
         "check" => cmd_check(rest, &flags, stdin, out, terminal),
         "scan" => cmd_scan(rest, &flags, stdin, out, err, terminal),
         "encode" | "decode" => cmd_codec(command, rest, &flags, stdin, out, terminal),
@@ -246,12 +262,6 @@ fn severity(level: &str) -> Result<Severity, Failure> {
     }
 }
 
-/// Whether a report fails the run: a rejected input always does; otherwise
-/// a finding at or above the `--fail-on` level does.
-fn fails(report: &Report, fail_on: Severity) -> bool {
-    report.verdict == Verdict::Rejected || worst(report).is_some_and(|w| w >= fail_on) || (report.verdict == Verdict::Divergent && fail_on <= Severity::Medium)
-}
-
 fn text(data: Vec<u8>) -> Result<String, Failure> {
     String::from_utf8(data).map_err(|_| Failure::Input(None, "the input is not valid UTF-8 text".into()))
 }
@@ -295,7 +305,7 @@ fn cmd_check(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn W
             }
             Err(message) => return Err(Failure::Input(None, message)),
         };
-        let failed = fails(&report, flags.fail_on);
+        let failed = report.fails(flags.fail_on);
         if failed {
             code = EXIT_FINDINGS;
         }
@@ -360,7 +370,7 @@ fn cmd_scan(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Wr
         return Err(Failure::Usage(format!("scan: '-' reads standard input and needs --as KIND ({})", kinds())));
     }
     let paths: Vec<&str> = roots.iter().copied().filter(|root| *root != "-").collect();
-    let found = walk::collect(&paths, walk::Options { honor_ignore: !flags.no_ignore, exclude: &flags.exclude });
+    let found = walk::collect(&paths, walk::Options { honor_ignore: !flags.no_ignore, exclude: &flags.exclude, base: None });
     for warning in &found.warnings {
         let _ = writeln!(err, "proofkit: warning: {}", crate::report::visible(warning, 400));
     }
@@ -410,21 +420,12 @@ fn cmd_scan(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Wr
         if !only.is_empty() && !only.contains(&kind.name) {
             continue;
         }
-        let megabytes = SCAN_MAX_BYTES >> 20;
-        if !file.named && file.size > SCAN_MAX_BYTES {
-            // Reported where no real file is that large; mentioned where data is.
-            match kind.too_large(megabytes) {
-                Some(finding) => emit(scan::FileReport::of(&file.shown, kind.name, vec![finding]), out)?,
-                None => skip(scan::Skipped { path: file.shown.clone(), kind: kind.name, why: format!("over {megabytes} MiB") }, out)?,
-            }
-            continue;
-        }
-        match std::fs::read(&file.path) {
+        // A file that is named is read whatever its size.
+        let limits = (!file.named).then_some("; name the file to check it");
+        match scan::read(&file.path, &file.shown, file.size, kind, limits, flags.show_values) {
             Err(error) => problems.push((file.shown.clone(), error.to_string())),
-            Ok(content) => match kind.too_much(&content).filter(|_| !file.named) {
-                Some(why) => skip(scan::Skipped { path: file.shown.clone(), kind: kind.name, why }, out)?,
-                None => emit(scan::FileReport::new(&file.shown, kind, &content, flags.show_values), out)?,
-            },
+            Ok(scan::Outcome::Skipped(file)) => skip(file, out)?,
+            Ok(scan::Outcome::Checked(report)) => emit(report, out)?,
         }
     }
 
@@ -614,6 +615,57 @@ fn cmd_sh(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Writ
     }
 }
 
+// ---- mcp ---------------------------------------------------------------------
+
+fn cmd_mcp(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Write, terminal: &Terminal) -> Result<u8, Failure> {
+    let root = flags.root.as_deref().or(terminal.project_dir.as_deref()).unwrap_or(".");
+    let mut server = mcp::server(std::path::Path::new(root)).map_err(|error| Failure::Usage(format!("mcp: the root {}: {error}", crate::report::visible(root, 200))))?;
+    match rest {
+        // Serve until the client closes standard input.
+        [] => {
+            if flags.stdin_tty {
+                return Err(Failure::Usage("mcp: this is a server for an MCP client to start (it reads JSON-RPC on standard input); 'proofkit mcp --help' shows how to add it to one, 'proofkit mcp call TOOL JSON' runs one tool".into()));
+            }
+            server.serve(io::BufReader::new(stdin), out)?;
+            Ok(EXIT_OK)
+        }
+        ["tools"] => {
+            let definitions = server.tool_definitions();
+            if flags.json {
+                writeln!(out, "{}", json::to_string(&definitions))?;
+            } else {
+                let rows = server.tools().iter().map(|tool| (tool.name.clone(), tool.title.clone()));
+                out.write_all(table(rows).as_bytes())?;
+            }
+            Ok(EXIT_OK)
+        }
+        ["call", tool, arguments @ ..] if arguments.len() <= 1 => {
+            let arguments = String::from_utf8(value(arguments.first().copied(), stdin, true, flags)?).map_err(|_| Failure::Usage("mcp call: the arguments are not UTF-8 text".into()))?;
+            let Some(arguments) = json::parse(&arguments).filter(|parsed| matches!(parsed, Json::Object(_))) else {
+                return Err(Failure::Usage("mcp call: the arguments must be one JSON object, for example '{\"kind\":\"int\",\"value\":\"010\"}'".into()));
+            };
+            let Ok(result) = server.call(tool, &arguments) else {
+                return Err(Failure::Usage(format!("mcp call: no tool '{}' ({})", crate::report::visible(tool, 100), names(server.tools().iter().map(|tool| tool.name.as_str())))));
+            };
+            // What a client hands to the model: the sentence, then the data.
+            if flags.json {
+                let mut pairs = vec![("isError", Json::Bool(result.is_error)), ("summary", json::s(result.summary.as_str()))];
+                if let Some(structured) = result.structured {
+                    pairs.push(("structuredContent", structured));
+                }
+                writeln!(out, "{}", json::to_string(&json::obj(pairs)))?;
+            } else {
+                out.write_all(wrap(&result.summary, 0, WIDTH).as_bytes())?;
+                if let Some(structured) = &result.structured {
+                    writeln!(out, "{}", json::to_string_pretty(structured))?;
+                }
+            }
+            Ok(if result.is_error { EXIT_FINDINGS } else { EXIT_OK })
+        }
+        _ => Err(Failure::Usage("mcp: 'proofkit mcp' serves, 'proofkit mcp tools' lists the tools, 'proofkit mcp call TOOL [JSON]' runs one".into())),
+    }
+}
+
 // ---- explain, list -----------------------------------------------------------
 
 fn cmd_explain(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, Failure> {
@@ -622,12 +674,12 @@ fn cmd_explain(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, 
     };
     let Some(rule) = scan::explain(id) else {
         let prefix = format!("{}/", id.split('/').next().unwrap_or(""));
-        let nearby: Vec<String> = all_rules().into_iter().filter(|r| r.id.starts_with(&prefix)).map(|r| r.id).collect();
+        let nearby: Vec<String> = scan::all_rules().into_iter().filter(|r| r.id.starts_with(&prefix)).map(|r| r.id).collect();
         let hint = if nearby.is_empty() { "'proofkit list rules' prints every rule".to_string() } else { format!("rules for {}: {}", prefix.trim_end_matches('/'), nearby.join(", ")) };
         return Err(Failure::Usage(format!("explain: no rule '{id}' ({hint})")));
     };
     if flags.json {
-        writeln!(out, "{}", json::to_string(&rule_json(&rule)))?;
+        writeln!(out, "{}", json::to_string(&rule.to_json()))?;
     } else {
         // A file rule has the severity of the finding it is reported with.
         let severity = rule.severity.map(|s| s.as_str()).unwrap_or("severity depends on the finding");
@@ -637,23 +689,6 @@ fn cmd_explain(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, 
         out.write_all(wrap(&rule.detail, 2, WIDTH).as_bytes())?;
     }
     Ok(EXIT_OK)
-}
-
-/// Every rule: the documented ones, then the file rules the engines document.
-fn all_rules() -> Vec<scan::Explanation> {
-    let mut all: Vec<scan::Explanation> = rules::RULES.iter().filter_map(|rule| scan::explain(rule.id)).collect();
-    all.extend(scan::rule_texts().into_iter().filter_map(|(id, _)| scan::explain(&id)));
-    all
-}
-
-fn rule_json(rule: &scan::Explanation) -> Json {
-    let mut pairs = vec![("rule", json::s(rule.id.as_str()))];
-    if let Some(severity) = rule.severity {
-        pairs.push(("severity", json::s(severity.as_str())));
-    }
-    pairs.push(("title", json::s(rule.title.as_str())));
-    pairs.push(("detail", json::s(rule.detail.as_str())));
-    json::obj(pairs)
 }
 
 fn cmd_list(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, Failure> {
@@ -683,7 +718,7 @@ fn cmd_list(rest: &[&str], flags: &Flags, out: &mut dyn Write) -> Result<u8, Fai
             pairs.push(("forms", json::arr(canon::FORMS.iter().map(|f| named(f.name, f.about)).collect())));
         }
         if wanted("rules") {
-            pairs.push(("rules", json::arr(all_rules().iter().map(rule_json).collect())));
+            pairs.push(("rules", json::arr(scan::all_rules().iter().map(scan::Explanation::to_json).collect())));
         }
         writeln!(out, "{}", json::to_string(&json::obj(pairs)))?;
         return Ok(EXIT_OK);
@@ -758,6 +793,8 @@ USAGE
   proofkit sh quote [WORD...]
   proofkit explain <rule>            what a finding means and why it matters
   proofkit list [SECTION]            kinds, files, forms, codecs, checksums, rules
+  proofkit mcp                       the checks as an MCP server, for a coding
+                                     assistant to call
 
   The value comes from the argument, or from standard input when the argument
   is missing or \"-\". Put \"--\" before a value that starts with two dashes.
@@ -780,7 +817,7 @@ OPTIONS
   -h, --help        this text; after a command, help for that command
   -V, --version     the version
 
-  scan has options of its own: proofkit scan --help
+  scan and mcp have options of their own: proofkit scan --help, proofkit mcp --help
 
 EXIT STATUS
   0  every reader agrees
@@ -904,6 +941,61 @@ EXAMPLES
             );
             text
         }
+        "mcp" => {
+            let mut text = String::from(
+                "proofkit mcp [--root DIR]
+proofkit mcp tools
+proofkit mcp call TOOL [JSON]
+
+Serves the checks to a coding assistant over the Model Context Protocol, on
+standard input and output, so that it asks how parsers read something
+instead of guessing.
+
+TOOLS
+",
+            );
+            if let Ok(server) = mcp::server(std::path::Path::new(".")) {
+                text.push_str(&table(server.tools().iter().map(|tool| (tool.name.clone(), tool.title.clone()))));
+            }
+            text.push_str(
+                "
+WHAT THE SERVER CAN TOUCH
+  scan_files checks files below one directory, the root, and refuses a path
+  that leads out of it. The other tools read nothing. No tool writes, runs a
+  program or opens a connection, and values from .env, CSV and JSON files on
+  disk are never part of a result.
+
+  The root is --root DIR; without it, the project directory that the client
+  names (Claude Code sets CLAUDE_PROJECT_DIR); without that, the directory
+  the server is started in.
+
+ADD IT TO A CLIENT
+  Claude Code
+      claude mcp add proofkit -- proofkit mcp
+  a project's .mcp.json (Claude Code and others)
+      {\"mcpServers\": {\"proofkit\": {\"command\": \"proofkit\", \"args\": [\"mcp\"]}}}
+  VS Code, .vscode/mcp.json
+      {\"servers\": {\"proofkit\": {\"type\": \"stdio\", \"command\": \"proofkit\",
+       \"args\": [\"mcp\"]}}}
+
+WITHOUT A CLIENT
+  proofkit mcp tools            the tools; with --json their definitions, as
+                                the server sends them
+  proofkit mcp call TOOL JSON   one call, and what the assistant would get: a
+                                sentence, then the data (--json: on one line).
+                                Exit status 1 when the tool reports an error.
+
+EXAMPLES
+  proofkit mcp call check_value '{\"kind\":\"int\",\"value\":\"010\"}'
+  proofkit mcp call scan_files '{\"only\":[\"env\",\"dockerfile\"]}'
+  proofkit mcp call explain_rule '{\"rule\":\"env/*\"}'
+
+The server speaks MCP 2026-07-28 and, for older clients, the initialize
+handshake of 2024-11-05 to 2025-11-25.
+",
+            );
+            text
+        }
         "explain" => "proofkit explain <rule>\n\nDescribes one rule: what was found, who reads it how, and why it matters.\n'proofkit list rules' prints every rule id.\n".to_string(),
         "list" => "proofkit list [kinds|files|forms|codecs|checksums|rules]\n\nPrints what proofkit knows. Without a section: everything except the rules.\n".to_string(),
         _ => help(),
@@ -912,7 +1004,7 @@ EXAMPLES
 
 /// Worst severity among a report's findings, for callers that gate on it.
 pub fn worst(report: &Report) -> Option<Severity> {
-    report.findings.iter().map(|f| f.severity).max()
+    report.worst()
 }
 
 #[cfg(test)]
@@ -922,7 +1014,7 @@ mod tests {
     fn cli(args: &[&str], stdin: &str) -> (u8, String, String) {
         let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code = run(&args, &mut stdin.as_bytes(), &mut out, &mut err, &Terminal { stdin_tty: false, tty: false, color: false });
+        let code = run(&args, &mut stdin.as_bytes(), &mut out, &mut err, &Terminal { stdin_tty: false, tty: false, color: false, project_dir: None });
         (code, String::from_utf8_lossy(&out).into_owned(), String::from_utf8(err).unwrap())
     }
 
@@ -956,7 +1048,7 @@ mod tests {
     fn a_missing_value_at_a_terminal_is_a_usage_error() {
         let args = ["check".to_string(), "hex".to_string()];
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let terminal = Terminal { stdin_tty: true, tty: true, color: false };
+        let terminal = Terminal { stdin_tty: true, tty: true, color: false, project_dir: None };
         assert_eq!(run(&args, &mut "ignored".as_bytes(), &mut out, &mut err, &terminal), EXIT_USAGE);
         assert!(String::from_utf8(err).unwrap().contains("no value given"));
         // "-" asks for standard input explicitly.

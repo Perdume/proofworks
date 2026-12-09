@@ -13,7 +13,7 @@ Each of these is how an allow-list, a signature check or a limit gets bypassed: 
 
 Files are input too. A `USER app` line inside a heredoc is an instruction to a Dockerfile scanner and plain text to `docker build`; `DB_PASS=p@ss#word` is nine characters for python-dotenv and four for Node. `proofkit scan` walks a repository and reports these with file and line.
 
-> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. 외부 의존성은 없습니다.
+> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 합니다. 외부 의존성은 없습니다.
 
 ## See it
 
@@ -390,6 +390,84 @@ Exit status: `0` no finding at or above `--fail-on`, `1` at least one, `2` a usa
 
 A good first run is `proofkit scan --fail-on high`: it fails only where readers already read different things.
 
+## Use it from a coding assistant (MCP)
+
+`proofkit mcp` serves the same checks over the [Model Context Protocol](https://modelcontextprotocol.io), so that an assistant asks how parsers read something instead of answering from memory.
+
+```sh
+claude mcp add proofkit -- proofkit mcp
+```
+
+That line is for Claude Code. For any other client the server is the command `proofkit` with the argument `mcp`, on standard input and output. In a project's `.mcp.json`:
+
+```json
+{ "mcpServers": { "proofkit": { "command": "proofkit", "args": ["mcp"] } } }
+```
+
+VS Code reads `.vscode/mcp.json`, with `"servers"` in place of `"mcpServers"` and `"type": "stdio"` in the entry.
+
+| tool | what the assistant gets | the command it mirrors |
+|---|---|---|
+| `check_value` | who reads a value how, the findings, the spelling every reader agrees on | `proofkit check` |
+| `scan_files` | findings by file and line, for files below the root | `proofkit scan` |
+| `scan_text` | the same for text it is about to write, without the disk | `proofkit scan --as KIND -` |
+| `canonical_form` | the canonical spelling of a value | `proofkit canon` |
+| `explain_rule` | what a rule id means | `proofkit explain` |
+
+`proofkit mcp call` runs one tool from the shell and prints what the assistant would get: a sentence, then the data.
+
+```console
+$ proofkit mcp call check_value '{"kind":"int","value":"010"}'
+DIVERGENT: Go, Python, JavaScript and C do not read this the same way. Findings:
+int/leading-zero-octal (high).
+{
+  "kind": "int",
+  "ok": false,
+  "verdict": "divergent",
+  "summary": "Go, Python, JavaScript and C do not read this the same way.",
+  "findings": [
+    {
+      "rule": "int/leading-zero-octal",
+      "severity": "high",
+      "message": "A leading zero before other digits",
+      "detail": "C's strtol with base 0 and other base-detecting parsers read \"010\" as octal 8; Go's Atoi and Python's int() read decimal 10. The same text is two different numbers."
+    }
+  ],
+  "readings": [],
+  "canonical": null
+}
+
+$ proofkit mcp call scan_text '{"kind":"env","content":"DB_PASS=p@ss#word\n"}'
+1 finding: 1 high.
+{
+  "kind": "env",
+  "ok": false,
+  "counts": {
+    "high": 1,
+    "medium": 0,
+    "low": 0
+  },
+  "findings": [
+    {
+      "line": 1,
+      "severity": "high",
+      "rule": "env/unquoted-hash",
+      "message": "DB_PASS: python, godotenv, compose, dotenvy read 9 characters; npm, node read 4 characters"
+    }
+  ]
+}
+```
+
+### What the server can touch
+
+- `scan_files` checks files below one directory, the root, and no others. The root is `--root DIR`; without it, the project directory that the client names (Claude Code sets `CLAUDE_PROJECT_DIR`); without that, the directory the server is started in. A path that leads out of the root is refused, whether it is absolute, goes through `..` or goes through a symbolic link. To walk the root as git sees it, the walk also reads git's ignore rules and index when the root is inside a repository; nothing of those is part of a result. The other tools read nothing.
+- No tool writes a file, runs a program or opens a connection. Every tool is declared read-only and idempotent.
+- Values from `.env`, CSV and JSON files on disk are never part of a result, and the caller cannot ask for them. `scan_text` can quote values, from text that the caller sent.
+- One call does a bounded amount of work: at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`.
+- Arguments are checked against the tool's schema before anything runs; a call that does not fit comes back as an error that names the field, for the assistant to correct.
+
+The protocol layer is [`mcpserve`](../mcpserve), a crate of this repository: MCP 2026-07-28 and, for older clients, the `initialize` handshake of 2024-11-05 to 2025-11-25, checked against the official schemas of each revision.
+
 ## What it checks
 
 `proofkit check <kind> [VALUE...]`. `proofkit check --help` lists the readers behind each kind and an input to try.
@@ -550,7 +628,8 @@ proofkit's own gate (`make verify.proofkit`) adds these:
 4. on generated `.env`, CSV, JSON and git config files that carry a marked value, no finding quotes it;
 5. the reader of git's index lists exactly what `git ls-files` lists for index files that git wrote (format versions 2, 3 and 4, SHA-1 and SHA-256), refuses a split index, and takes no damaged file for a whole one ([`research/proofkit/git-index.sh`](../../research/proofkit/git-index.sh) records them and compares the whole walk with git in a live repository);
 6. the one row proofkit derives itself, what a URL parser makes of a host string in `check ip`, is compared with a record of Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs));
-7. every console example in this README is run and compared byte for byte.
+7. the MCP server, started as a client starts it: both generations of the protocol, every way out of the root refused (absolute paths, `..`, symbolic links), the limits of one call, no value from a file on disk in a result; and in process, tens of thousands of tool calls with generated and hostile arguments, each answered with a result inside the tool's output schema and equal to what the command line says;
+8. every console example in this README is run and compared byte for byte.
 
 Outside the gate, [`research/proofkit/sarif-validate.py`](../../research/proofkit/sarif-validate.py) validates the SARIF output against the OASIS schema.
 
@@ -569,10 +648,10 @@ The whole build is `#![forbid(unsafe_code)]` and contains no third-party code.
 - A file kind is recognised by its name. YAML, Compose files, Kubernetes manifests and `package.json` semantics are not checked; `*.json` is checked as JSON whatever it describes, and a `.json` file with comments (`tsconfig.json`) is read as JSONC with a note.
 - For a file that is not valid for its main reader (TOML that is not TOML 1.1, a git config that git refuses, a Dockerfile that `docker build` stops at), `scan` reports a note and compares nothing. A lenient reader that accepts such a file is outside the model.
 - CSV is compared as comma-separated text against the RFC 4180 reading. A file that another character splits into a regular table gets a note and no comparison.
+- The MCP server gives an assistant the answers of the command line; it does not decide what the assistant does with them. Findings quote names from the files they are about (a key, an instruction), so text from a file can reach the assistant's context, as with any tool that reads files.
 - The walk takes ignore rules and the list of committed files from the repository on disk. With a split index, or an index version other than 2 to 4, it says so on standard error and falls back to ignore rules alone. Case-insensitive matching of committed paths (`core.ignoreCase`) is not applied.
 
 ## Roadmap
 
-- `proofkit check http`: a whole request (URL, `Host`, cookies, `Content-Type`, query, body) checked in one go.
-- `proofkit mcp`: the same checks as a Model Context Protocol server, so a coding assistant can call them.
+- `proofkit check http`: a whole request (URL, `Host`, cookies, `Content-Type`, query, body) checked in one go, on the command line and as an MCP tool.
 - A browser playground built from the same library.

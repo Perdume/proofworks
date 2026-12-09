@@ -100,8 +100,10 @@ impl FileKind {
     /// its size. A lock file or a data file can be large, and is only
     /// mentioned; no real Dockerfile, .env, Terraform or git config file is,
     /// so one that size is a finding.
-    pub fn too_large(&self, megabytes: u64) -> Option<Finding> {
-        matches!(self.name, "dockerfile" | "env" | "terraform" | "gitconfig").then(|| not_checked(self.name, format_args!("larger than {megabytes} MiB; name the file to check it"), None))
+    /// `advice` ends the message: how to have the file checked anyway, if
+    /// there is a way.
+    pub fn too_large(&self, megabytes: u64, advice: &str) -> Option<Finding> {
+        matches!(self.name, "dockerfile" | "env" | "terraform" | "gitconfig").then(|| not_checked(self.name, format_args!("larger than {megabytes} MiB{advice}"), None))
     }
 
     /// Why a file of this kind is left out of a walk although it is small
@@ -117,6 +119,40 @@ impl FileKind {
 
 /// A CSV file with more cells than this is left out of a walk.
 pub const CSV_MAX_CELLS: usize = 250_000;
+
+/// A file larger than this is not read when it is found in a directory.
+pub const MAX_BYTES: u64 = 4 << 20;
+
+/// What became of a file that was to be checked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// It was read and checked (or reported as not checked).
+    Checked(FileReport),
+    /// It was left alone.
+    Skipped(Skipped),
+}
+
+/// Read the file at `path` and check it as `kind`; `shown` is its path in
+/// the report and `size` its size in bytes. With `limits`, a file over
+/// [`MAX_BYTES`] or with too many cells is not checked: it is reported as
+/// `not-checked` where no real file is that large, and left alone where
+/// data is; the text of `limits` ends such a finding with the way around
+/// the limit, if there is one. Without `limits` the file is read whatever
+/// its size. `Err` when it cannot be read.
+pub fn read(path: &std::path::Path, shown: &str, size: u64, kind: &'static FileKind, limits: Option<&str>, show_values: bool) -> std::io::Result<Outcome> {
+    let megabytes = MAX_BYTES >> 20;
+    if let (Some(advice), true) = (limits, size > MAX_BYTES) {
+        return Ok(match kind.too_large(megabytes, advice) {
+            Some(finding) => Outcome::Checked(FileReport::of(shown, kind.name, vec![finding])),
+            None => Outcome::Skipped(Skipped { path: shown.to_string(), kind: kind.name, why: format!("over {megabytes} MiB") }),
+        });
+    }
+    let content = std::fs::read(path)?;
+    Ok(match kind.too_much(&content).filter(|_| limits.is_some()) {
+        Some(why) => Outcome::Skipped(Skipped { path: shown.to_string(), kind: kind.name, why }),
+        None => Outcome::Checked(FileReport::new(shown, kind, &content, show_values)),
+    })
+}
 
 /// `1234567` as `1,234,567`.
 fn thousands(number: usize) -> String {
@@ -1343,6 +1379,28 @@ pub struct Explanation {
     pub detail: String,
 }
 
+impl Explanation {
+    /// The machine-readable form: `rule`, `severity` when the rule has just
+    /// one, `title` and `detail`.
+    pub fn to_json(&self) -> Json {
+        let mut pairs = vec![("rule", json::s(self.id.as_str()))];
+        if let Some(severity) = self.severity {
+            pairs.push(("severity", json::s(severity.as_str())));
+        }
+        pairs.push(("title", json::s(self.title.as_str())));
+        pairs.push(("detail", json::s(self.detail.as_str())));
+        json::obj(pairs)
+    }
+}
+
+/// Every rule: the ones proofkit words itself, then the file rules in the
+/// words of their engines.
+pub fn all_rules() -> Vec<Explanation> {
+    let mut all: Vec<Explanation> = rules::RULES.iter().filter_map(|rule| explain(rule.id)).collect();
+    all.extend(rule_texts().into_iter().filter_map(|(id, _)| explain(&id)));
+    all
+}
+
 /// The explanation of any rule id `check` or `scan` can report.
 pub fn explain(id: &str) -> Option<Explanation> {
     if let Some(rule) = rules::find(id) {
@@ -1596,9 +1654,9 @@ mod tests {
         }
 
         // A file left unread for its size: a finding where no real file is that large.
-        assert!(find("dockerfile").unwrap().too_large(4).is_some_and(|f| f.rule == "dockerfile/not-checked" && f.severity == Severity::Medium));
-        assert!(find("env").unwrap().too_large(4).is_some());
-        assert!(find("json").unwrap().too_large(4).is_none() && find("csv").unwrap().too_large(4).is_none() && find("toml").unwrap().too_large(4).is_none());
+        assert!(find("dockerfile").unwrap().too_large(4, "").is_some_and(|f| f.rule == "dockerfile/not-checked" && f.severity == Severity::Medium && f.message == "not checked: larger than 4 MiB"));
+        assert!(find("env").unwrap().too_large(4, "; name the file to check it").is_some_and(|f| f.message == "not checked: larger than 4 MiB; name the file to check it"));
+        assert!(find("json").unwrap().too_large(4, "").is_none() && find("csv").unwrap().too_large(4, "").is_none() && find("toml").unwrap().too_large(4, "").is_none());
 
         // JSON with comments that nests deeper than the engine reads.
         let deep = format!("// c\n{}1{}", "[".repeat(200), "]".repeat(200));
