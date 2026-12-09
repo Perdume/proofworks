@@ -85,7 +85,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | purl | Go packageurl-go v0.1.7 | `tests/corpus.rs` |
 | qprint | CPython `binascii` | `tests/corpus.rs` |
 | qsguard | Go `ParseQuery`, Python `parse_qs`, Node `querystring` | `cases.json`, `o_{go,py,node}.json`, `tests/oracle.rs` |
-| semverreq | npm semver 7.8.6 | `tests/corpus.rs` |
+| semverreq | npm semver 7.8.6 | `tests/corpus.rs`, `tests/data/desugar.tsv` |
 | sfield | RFC 8941 suite, httpwg/structured-field-tests@d263143 | 11 suite files, `tests/corpus.rs` |
 | shlex | CPython `shlex` | `tests/corpus.rs` |
 | spdx | npm spdx-expression-parse 5.0.0, spdx-satisfies 6.0.1 (spdx-license-ids 3.0.24) | `tests/corpus.rs`, `tests/satisfies_corpus.rs`, `src/data.rs`, `src/ranges.rs` |

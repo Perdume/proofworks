@@ -8,6 +8,7 @@ the repository's gate, so a skill cannot quietly drift from what the tool prints
 | skill | use it when | runs |
 |---|---|---|
 | [cron-schedules](cron-schedules/SKILL.md) | writing, converting, reviewing or debugging a cron schedule: GitHub Actions `on.schedule`, Kubernetes CronJob, crontab, Quartz, Spring `@Scheduled`, AWS EventBridge Scheduler; "when does this run", time zones, DST | [cronspec](../crates/cronspec) |
+| [parser-mismatch-review](parser-mismatch-review/SKILL.md) | reviewing code where one component checks untrusted input and another parses it again: SSRF filters and URL allow-lists, redirect checks, IP deny-lists, duplicate cookies or query parameters, signed JSON, base64 tokens, upload filenames, tar extraction | [proofkit](../crates/proofkit), [multiguard](../crates/multiguard), [tarsync](../crates/tarsync) |
 | [pairwise-tests](pairwise-tests/SKILL.md) | designing combination tests (browser x OS x locale, config and feature-flag matrices, table-driven and parametrized tests) and finding the combinations an existing test table misses; "too many combinations", "pairwise", PICT models | [covarr](../crates/covarr) |
 
 ## Install
@@ -30,8 +31,11 @@ The skills call the workspace's command-line tools. Install the ones a skill nam
 a single binary without dependencies):
 
 ```sh
-cargo install --git https://github.com/Perdume/proofworks cronspec   # cron-schedules
-cargo install --git https://github.com/Perdume/proofworks covarr     # pairwise-tests
+cargo install --git https://github.com/Perdume/proofworks cronspec     # cron-schedules
+cargo install --git https://github.com/Perdume/proofworks proofkit     # parser-mismatch-review
+cargo install --git https://github.com/Perdume/proofworks multiguard   # parser-mismatch-review
+cargo install --git https://github.com/Perdume/proofworks tarsync      # parser-mismatch-review
+cargo install --git https://github.com/Perdume/proofworks covarr       # pairwise-tests
 ```
 
 When the `devfacts` MCP server is available it will be the first choice, and the skills say

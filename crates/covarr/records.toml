@@ -12,12 +12,17 @@
 #   source = "where the previous bound is published"
 #   certificate = "catalog/records/CA_74_3_20_3.ca"
 #
-# Status (2026-12-08): no entries. Nothing covarr has produced so far is
-# smaller than a bound we could cite. Results that match the best published
-# size are kept in catalog/anchors and listed in bench/BENCH.md, not here:
+# Status (2026-12-09): no entries. The reference is now
+# research/covarr/bounds.tsv: best known sizes for t = 3, 4 and v = 2, 3, 4
+# from the living covering array table (baseline: Colbourn's tables of
+# November 2024, which are behind a sign-in page here). Nothing covarr has
+# produced is smaller; research/covarr/records/README.md lists every
+# instance compared and the gap (coset unions, symbol groups, an exhaustive
+# search of cyclic binary strength-4 arrays for n = 16..34, column extension
+# of published best arrays). Results that match the best known size are kept
+# in catalog/anchors, not here:
 #   CA(15;2,13,3)  CAN = 15             (arXiv:2510.17596)
 #   CA(18;3,20,2)  CAN = 18             (arXiv:2510.17596)
-#   CA(45;3,14,3)  best known 45        (arXiv:2510.17596)
-#   CA(32;4,13,2)  CAN = 32             (arXiv:1711.10040; see catalog/anchors)
-# The best-known tables (Colbourn's CA tables) were not reachable from the
-# build environment, so instances beyond those papers are not compared.
+#   CA(45;3,14,3)  CAN = 45             (cited in arXiv:2510.17596)
+#   CA(32;4,13,2)  CAN = 32             (arXiv:1711.10040; plain `covarr ca`)
+#   CA(46;4,24,2), CA(50;4,25,2), CA(56;4,29,2)  best known (bounds.tsv)

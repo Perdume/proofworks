@@ -1,6 +1,6 @@
 {
   "name": "proofworks",
-  "description": "Skills that make Claude run a verified tool instead of guessing how git, cron, Kubernetes, npm and friends behave, or which test combinations cover all pairs. Each skill's examples are executed in CI against the real binaries.",
+  "description": "Skills that make Claude run a verified tool instead of guessing how git, cron, Kubernetes, npm, URL and cookie parsers and friends behave, or which test combinations cover all pairs. Each skill's examples are executed in CI against the real binaries.",
   "author": {
     "name": "Perdume",
     "url": "https://github.com/Perdume"
@@ -16,6 +16,11 @@
     "github-actions",
     "quartz",
     "eventbridge",
+    "ssrf",
+    "parser-differential",
+    "security-review",
+    "multipart",
+    "tar",
     "pairwise",
     "combinatorial-testing",
     "pict"

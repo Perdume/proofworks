@@ -37,9 +37,18 @@ assert!(!satisfies("1.2.4-alpha", "^1.2.3-alpha.1"));
 * `satisfies(version, range) -> bool` — the npm `satisfies`. Invalid version or
   range → `false`.
 * `valid_range(range) -> bool` — does the range parse (the strings node accepts)?
-* `Version::parse(&str) -> Option<Version>` — a strict SemVer 2.0.0 version.
+* `Version::parse(&str) -> Option<Version>` — a strict SemVer 2.0.0 version, as
+  node's `new SemVer(v)` reads it (surrounding whitespace trimmed, one `v`
+  prefix, at most 256 characters, components at most 2^53 − 1). `Version` is
+  `Ord` (node's `compare`; build metadata ignored) and `Display` prints node's
+  `version` string (`v1.2.3-rc.1+b5` → `1.2.3-rc.1`).
 * `Range::parse(&str) -> Option<Range>` + `Range::test(&Version)` — parse once,
-  test many versions.
+  test many versions. `Display` prints node's `new Range(r).range`: the range
+  desugared into primitive comparators (`^0.2.3` → `>=0.2.3 <0.3.0-0`,
+  `1.2 - 2` → `>=1.2.0 <3.0.0-0`, `*` → empty string).
+* `Range::test_comparators(&Version)` — the comparators alone, without node's
+  prerelease rule: `test_comparators(v) && !test(v)` says a prerelease was
+  excluded only by that rule (`1.3.0-beta` against `^1.2.0`).
 
 A `semverreq` CLI (feature `std`) prints `<version>\t<satisfies>` per version.
 
@@ -50,11 +59,15 @@ A `semverreq` CLI (feature `std`) prints `<version>\t<satisfies>` per version.
 * **hygiene** — `no_std`, `forbid(unsafe_code)`, zero dependencies, wasm build;
 * **oracle** — `valid_range` + `satisfies` equal [node-semver] on 9274 cases
   (crafted edge cases + fuzz over npm's full range grammar; 1509 satisfied);
+* **printing and ordering** — `Range`'s `Display` equals node's `range` on 3088
+  ranges (including `v`/`=` prefixes, build metadata, whitespace and invalid
+  forms), `Version`'s `Display` on 51 versions, `Ord` on 1764 pairs, and the
+  max-by-`Ord` of satisfying versions node's `maxSatisfying` on 2983 pools;
 * **robustness** — 200k random `(version, range)` pairs never panic and are
   deterministic; an invalid range is never satisfied.
 
-The corpus is regenerated from node-semver by `research/round27/ver/gen.py`
-(`make verify-full` re-derives it with the pinned `semver` 7.8.6 and fails on
+The corpora are regenerated from node-semver by `research/round27/ver/gen.py`
+and `desugar.js` (`make verify-full` re-derives it with the pinned `semver` 7.8.6 and fails on
 any byte difference; see research/ORACLES.md).
 
 ## Scope
