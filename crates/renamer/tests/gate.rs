@@ -131,6 +131,15 @@ fn cases() -> Vec<(&'static str, String, Option<Vec<&'static str>>)> {
                 .into(),
             None,
         ),
+        (
+            "roster_column_named_like_a_builtin",
+            r#"{"target":"windows","files":["박지호 독후감.hwp","이민수_독후감.hwp","최예린.hwp","메모.txt"],
+                "rules":[{"type":"template","pattern":"{번호}번_{이름}_{과제}"}],"vars":{"과제":"독후감"},
+                "roster":[{"name":"이민수","fields":{"번호":"2"}},{"name":"김서연","fields":{"번호":"3"}},
+                {"name":"박지호","fields":{"번호":"5"}},{"name":"최예린","fields":{"번호":"6"}}]}"#
+                .into(),
+            Some(vec!["5번_박지호_독후감.hwp", "2번_이민수_독후감.hwp", "6번_최예린_독후감.hwp", "메모.txt"]),
+        ),
         // The app's own cases: the page's presets.
         (
             "homework_tidy",
@@ -502,7 +511,6 @@ fn hanenc_encode(t: &str) -> Vec<u8> {
 fn tables_from_files() {
     let m = meta(&run("table", &fixture("명단.xlsx"), br#"{"as":"roster"}"#));
     assert_eq!(field(&m, &["header_row"]), &Value::Int(1));
-    assert_eq!(json::to_string(field(&m, &["renamed"])), r#"[{"column":"번호","field":"출석번호"}]"#);
     let people = field(&m, &["people"]).clone();
     let Value::Arr(ps) = &people else { panic!() };
     assert_eq!(ps.len(), 7);
@@ -510,7 +518,7 @@ fn tables_from_files() {
     // the roster from the .xlsx plans the teacher folder as the hand-written one does
     let files = r#"["이민수_독후감 최종(1).hwp","독후감_10203_김서연.hwp","김서연 독후감.hwp","박지호 - 복사본.hwp","yerin-report.docx"]"#;
     let req = format!(
-        r#"{{"target":"windows","files":{files},"rules":[{{"type":"template","pattern":"{{출석번호}}번_{{이름}}_{{과제}}"}}],"roster":{},"vars":{{"과제":"독후감"}}}}"#,
+        r#"{{"target":"windows","files":{files},"rules":[{{"type":"template","pattern":"{{번호}}번_{{이름}}_{{과제}}"}}],"roster":{},"vars":{{"과제":"독후감"}}}}"#,
         json::to_string(&people)
     );
     let p = meta(&run("plan", req.as_bytes(), b"{}"));

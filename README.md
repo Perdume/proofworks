@@ -58,7 +58,7 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 
 ## devfacts: AI 에이전트용 MCP 서버
 
-[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·날짜 형식 문자열·URL 해석·pip 의존성 지정자·wheel 태그·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
+[devfacts](crates/devfacts)는 AI가 git·GitHub·EditorConfig·robots.txt·cron·npm·Kubernetes·브라우저 CORS·HTTP 캐시·날짜 형식 문자열·URL 해석·pip 의존성 지정자·wheel 태그·글자 수 한도의 동작을 추측하지 않고 정답을 받게 하는 MCP 서버다.
 경로가 무시되는지와 결정한 규칙(추적 중인 파일, 제외된 디렉터리 안의 `!`), `.gitignore` 수정의 영향 미리보기,
 CODEOWNERS 소유자(마지막 일치 줄, GitHub와 gitignore 방언 차이), 파일의 실효 EditorConfig 속성과 출처,
 robots.txt가 크롤러의 URL 접근을 막는지(Googlebot과 Python `urllib.robotparser` 릴리스별 판정, 결정한 줄, 엇갈림)를 알려 준다.
@@ -69,10 +69,11 @@ npm 버전 범위가 받는 버전, SPDX 라이선스 식의 유효성과 승인
 lockfile 변경(npm·Cargo·uv·Poetry·PDM·requirements·go.mod·go.sum, git 기준 판과 작업 트리, 두 판, 두 파일)을 패키지 관리자가 읽는 그대로 요약해 추가·제거·semver 단계별 업그레이드·직접 의존성과
 같은 버전의 integrity 변경, 새 호스트, 새 설치 스크립트 같은 변조 신호를 알려 준다(`lockfile_diff`, 엔진 [lockdiff](crates/lockdiff)).
 교차 출처 `fetch()`를 Chrome이 CORS로 막는지(preflight 여부와 이유, 막힌 단계, Chromium 콘솔 메시지, 고칠 응답 헤더, JavaScript가 읽을 수 있는 헤더)도 판정한다(`cors_check`, 엔진 [corsguard](crates/corsguard)).
+응답을 CDN(공유 캐시)과 브라우저(개인 캐시)가 저장하는지, 신선 기간과 그 출처, 몇 초 뒤 같은 요청이 캐시에서 나가는지 재검증되는지(보낼 `If-None-Match`·`If-Modified-Since`)와 그 답이 바뀌는 시점, npm http-cache-semantics·Chromium과 다른 곳도 알려 준다(`http_cache_check`, 엔진 [httpcache](crates/httpcache)).
 상대 URL·리다이렉트가 브라우저(WHATWG)·RFC 3986·Python `urljoin`·Go `net/url`에서 각각 어디로 풀리는지와 그 이유도 답한다(`url_resolve`, 엔진 [urlguard](crates/urlguard)·[uriref](crates/uriref)).
 Python 의존성 줄(PEP 508)과 버전 지정자가 pip에서 받는 버전과 고를 버전, 마커가 주어진 Python·플랫폼에서 참인지와 비교마다 적용된 규칙(`python_version in` 부분 문자열, 문자열 `<`·`>`는 항상 거짓)도 답한다(`python_requirement_check`, 엔진 [verdiff](crates/verdiff)의 `pep508`). wheel이 주어진 Python·머신이나 `pip --platform`에서 설치되는지와 안 되는 이유, 여러 wheel 중 pip가 고르는 것도 답한다(`wheel_compat`, 엔진 [wheeltags](crates/wheeltags)).
 글자 수를 단위마다(UTF-8 바이트·UTF-16·코드 포인트·자소 클러스터·터미널 폭) 세고, X 게시물·SMS·CP949/EUC-KR·MySQL/PostgreSQL/SQL Server/Oracle 컬럼에 들어가는지(오류 코드, 저장 못 하는 문자, 끝 공백 버림)와 한도 안으로 자를 위치(자소 경계, 바이트·JavaScript·Python 인덱스)를 알려 준다(`text_measure`, 엔진 [textmeasure](crates/textmeasure)).
-각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
+각 도구는 실제 git·Python(packaging 포함)·node-semver·npm SPDX 패키지·apimachinery·Chromium·http-cache-semantics·날짜 라이브러리 8종·Go·Intl.Segmenter·twitter-text·데이터베이스 4종과 엔진의 기록 사례로 대조 검증된다.
 
 devfacts의 도구는 proofkit MCP 서버에 그대로 들어 있다. `proofkit mcp` 하나가 proofkit의 파서 검사와 devfacts 도구를 함께
 제공하므로 서버를 둘 등록할 필요가 없다. `devfacts` 바이너리는 이미 등록해 둔 환경을 위해 남겨 둔다.
@@ -294,6 +295,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [vidshrink](crates/vidshrink) | **동영상 용량 줄이기**: 휴대폰 동영상을 과제·공모전·보험 청구·메신저의 "n MB 이하"에 맞게. 브라우저 WebCodecs로 다시 압축(H.264)하고 소리(AAC)는 다시 압축하지 않고 원본 그대로 복사, 세로 영상의 회전과 장면 시각(가변 프레임 포함)을 지키는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/vidshrink/dist/vidshrink.html)) + 계획·점검 CLI. 아이폰 HEVC는 브라우저가 풀 수 있을 때만, ffprobe·ffmpeg로 검증 |
 | [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
 | [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
+| [pdftext](crates/pdftext) | PDF **글자·표 꺼내기** 엔진: 내용 스트림을 해석해 글자마다 유니코드·위치·크기·방향(ToUnicode, UniKS·CP949(UHC) 같은 미리 정의된 CMap, Differences, 표준 14 글꼴 폭), 줄·낱말, 테두리 선 격자와 정렬선으로 표 칸 되살리기(병합 칸은 span). 한컴 겹쳐 찍기 제거(목차 점선은 유지), 대응 없는 코드는 지어내지 않고 개수만. 가린 PDF 검사용 칠하기 기록(maskcheck 판정 P33 15/15). 정답 1,441/1,441, 표 칸 100%, 공개 한컴 PDF 234쪽 pdftotext와 글자 99.99% 이상, 네이티브 550만·wasm 520만 글자/초. `no_std`·wasm |
 | [lockkit](crates/lockkit) | 암호를 **아는** 파일 열기·걸기 엔진: 엑셀·워드·파워포인트(MS-OFFCRYPTO Agile·Standard 열기, 엑셀 2010+ 방식 AES-256·SHA-512 10만 회·HMAC 걸기), 압축파일 WinZip AES(AE-1·AE-2 열기·걸기, 옛 ZipCrypto 열기), PDF 표준 보안 R2~R6(RC4·AES-128·AES-256 열기, AES-256·AES-128 걸기, pdfpages 암호 훅). AES·SHA-1/2·MD5·RC4·HMAC·PBKDF2 직접 구현(FIPS·RFC 시험값 307개). MS 오피스·LibreOffice·libarchive·Info-ZIP·pypdf가 만든 파일을 열고, 엔진이 건 파일을 LibreOffice·poppler·pypdf가 연다. 암호 추측·복구·권한 제한 벗기기는 하지 않음. wasm32에서 SHA-512 10만 회 36~47 ms. `no_std`·wasm |
 | [photosort](crates/photosort) | **사진 정리**: 휴대폰·카메라·카톡·캡처에서 모인 사진과 동영상을 찍은 시각(EXIF·HEIC·아이폰 MOV·MP4·파일 이름·수정 시각, 근거 표시)으로 `2026-03-02_143015.jpg`처럼 이름 짓고 연/월 폴더로 나누고, 똑같은 파일(SHA-256)과 비슷한 사진(돌려도 찾는 dHash)을 골라 남길 것을 고른 뒤 정리된 사본을 ZIP으로(크롬은 폴더에 바로) 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/photosort/dist/photosort.html)) + CLI. 원본은 건드리지 않음, Pillow·ffprobe로 검증 |
 | [maskcheck](crates/maskcheck) | **가린 사진·PDF가 정말 가려졌나** 판정 엔진: 사진 상자가 불투명인지(JPEG 잡음 문턱 1.3), 아니면 반투명·모자이크(블록 크기)·흐림인지, 손대지 않은 상자 찾기, 가리기 전 EXIF 썸네일 대조. PDF 칠하기 기록에서 덮개 밑 글자·반투명 덮개·그림 위 덮개(픽셀 남음)·가린 스캔 위 OCR 글자층·적용 안 한 Redact, 증분 저장 이전 판(difflib와 같은 단계). 숨은 글자는 돌려주지 않고 자리와 개수만. P32·P33 고정 파일 17/17, 카드 100장 불투명 판정 1,100/1,100. `no_std`·wasm |
