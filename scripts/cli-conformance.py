@@ -177,6 +177,8 @@ JSON_CASES = [
     ("datefmt", ["translate", "--from", "c", "--to", "java", "--json", "%G " + NASTY, "%F"]),
     ("datefmt", ["lint", "-d", "java", "--json", "YYYY-MM-dd'" + NASTY.replace("'", "") + "'", "yyyy"]),
     ("datefmt", ["compare", "--json", "%s " + NASTY, "YYYY-ww"]),
+    ("fname", ["check", "--json", "--target", "windows", NASTY, "CON.txt", "보고서.hwp"]),
+    ("fname", ["match", "--json", "--roster", "{f:학번,이름\n10201,이민\n10202,이민수\n}", NASTY, "10201_이민.hwp"]),
     # Tools that joined after the first round; they keep their report fields
     # after input, ok and findings.
     ("csvfix", ["check", "--json", "{f:id,name\n007," + NASTY + "\n}"]),
