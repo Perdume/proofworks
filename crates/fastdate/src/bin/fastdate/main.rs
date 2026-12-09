@@ -19,6 +19,7 @@ mod bench;
 #[path = "../../cli_std.rs"]
 mod cli;
 mod gotime;
+mod javatime;
 mod series;
 mod tools;
 
@@ -48,12 +49,21 @@ Joffe's date and time series (PROOF.md part II):
   fastdate series-mutants | ord64-range | series-digest
   fastdate series-bench [--quick]               same-process speed of the proved replacements
 
-Go's time package, go1.24 .. go1.27 (PROOF.md section 11):
+Go's time package, go1.24 .. go1.27 (PROOF.md part III):
   fastdate gotime-cert | check-gotime [CERT]    full-range certificate: derive / re-derive
   fastdate gotime-mutants | gotime-boundaries   constant mutants / the harness's boundary cases
   fastdate gotime-model random N SEED [--print] | lines FILE
                                                 the transcription on harness cases
   fastdate gotime-exhaustive LO HI              absDays LO..=HI against a stepped calendar
+
+java.time.LocalDate epoch days, JDK 21 .. 27 (PROOF.md part IV):
+  fastdate javatime-cert | check-javatime [CERT]
+                                                full-range certificate: derive / re-derive
+  fastdate javatime-mutants | javatime-boundaries
+                                                constant mutants / the harness's boundary cases
+  fastdate javatime-model random N SEED [--jdk21] [--print] | lines FILE [--jdk21]
+                                                the transcription on harness cases
+  fastdate javatime-exhaustive LO HI            epochDay LO..=HI against a stepped calendar
 
 FILE '-' or no FILE reads standard input. RFC-OPTION: --abnf, --no-lowercase,
 --allow-space, --any-leap-second, --no-leap-second, --exact-fraction.
@@ -374,6 +384,12 @@ fn main() -> ExitCode {
         "gotime-mutants" => return gotime::mutants(),
         "gotime-boundaries" => return gotime::boundaries(),
         "gotime-exhaustive" => return gotime::exhaustive(&argv.collect::<Vec<_>>()),
+        "javatime-model" => return javatime::model(&argv.collect::<Vec<_>>()),
+        "javatime-cert" => return javatime::gen_cert(),
+        "check-javatime" => return javatime::check_cert(argv.next().as_deref().unwrap_or("proofs/javatime.cert")),
+        "javatime-mutants" => return javatime::mutants(),
+        "javatime-boundaries" => return javatime::boundaries(),
+        "javatime-exhaustive" => return javatime::exhaustive(&argv.collect::<Vec<_>>()),
         _ => {}
     }
     let a = parse_args(argv);

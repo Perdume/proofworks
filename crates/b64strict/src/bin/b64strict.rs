@@ -200,9 +200,9 @@ fn model_list(ms: &[Model]) -> String {
     ms.iter().map(|m| m.name()).collect::<Vec<_>>().join(", ")
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     cli::std_flags(HELP);
-    let mut args = std::env::args_os().skip(1);
+    let mut args = cli::args_os().skip(1);
     let Some(cmd) = args.next() else {
         cli::stdin_or_usage(HELP);
         return usage("no command");

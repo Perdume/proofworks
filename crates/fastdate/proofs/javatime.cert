@@ -1,0 +1,45 @@
+# java.time LocalDate.ofEpochDay / toEpochDay: full-domain certificate (OP-10, PROOF.md part IV).
+# Re-derive with either checker; both print the same fields:
+#   cargo run --release -p fastdate --bin fastdate -- check-javatime crates/fastdate/proofs/javatime.cert
+#   python3 research/fastdate/javatime/check_javatime.py crates/fastdate/proofs/javatime.cert
+# Ranges are inclusive. Dates are proleptic Gregorian (ISO), astronomical years.
+format = fastdate-javatime-1
+jdk_releases = jdk-21.0.13, jdk-25.0.5, jdk-27.0.1 (same epoch-day arithmetic; leap test textbook in 21, mask16 in 25+)
+sha256_jdk-21.0.13 = a0d7799e5224a0d277947d204f34d6984e15b2e040872770c964c2a3fe02ad2c
+sha256_jdk-25.0.5 = dfada527a22c8be8cdea0998b3b3d9244501ed7499c2b765efb3056c382c60e8
+sha256_jdk-27.0.1 = a3ca2988ae2b6d856d667b5a6bf2d1dd3bc9b1f71646471cdb7c6fc19a578fec
+sha256_constants = 8ad5e28394e083229237ee64d84e6f9834889826c3ef45f77f1896421c9e5417
+const_days_per_cycle = 146097
+const_days_0000_to_1970 = 719528
+const_march_shift = 60
+const_year_est_mul = 400
+const_year_est_add = 591
+const_month_mul = 5
+const_month_add = 2
+const_month_div = 153
+const_dom_mul = 306
+const_dom_add = 5
+const_dom_div = 10
+const_jan_doy = 306
+const_to_month_mul = 367
+const_to_month_sub = 362
+const_to_month_div = 12
+const_epoch_day_min = -365243219162
+const_epoch_day_max = 365241780471
+const_year_min = -999999999
+const_year_max = 999999999
+j1_epoch_days = -365243219162 ..= 365241780471
+j1_dates = -999999999-01-01 ..= 999999999-12-31
+j1_residues = 146097
+j1_mismatches = 0
+j1_outputs_sha256 = 7791546438fe1ac01e21f79d65344f6b9ef838d834e38583094c2b1b765f6606
+j1_outside_rejected = 4 of 4 (epochDay min-1, max+1, Long.MIN_VALUE, Long.MAX_VALUE throw)
+j2_dates = -999999999-01-01 ..= 999999999-12-31
+j2_residues = 146097 dates x 2 sign branches x 2 leap tests
+j2_mismatches = 0
+j2_outputs_sha256_jdk21 = 0805e75fa9587aabcc5252eeb3beeb463f40762fb8cc6d48c123335cfeae91cd
+j2_outputs_sha256_jdk25 = 0805e75fa9587aabcc5252eeb3beeb463f40762fb8cc6d48c123335cfeae91cd
+j2_invalid_rejected = 14 of 14 (years out of range, Feb 29 of 1900, April 31, month 13 and 0, day 0; both leap tests)
+leap_tests = textbook (jdk21) and mask16 (jdk25+) equal the Gregorian rule on years -400..=399 and the four extreme longs: 0 mismatches
+side_conditions = ok
+digest = c6d541e71df5e0cfb123e8bc8a2a2cac2abb4ea666429b9ffb6cbd7056292543
