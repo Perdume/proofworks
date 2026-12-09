@@ -19,7 +19,8 @@
 //! (`[[book, sheet, row], …]`), `exclude` (`[[book, sheet], …]`); `joins` (`[[keep, other], …]`),
 //! `drops` (`[u, …]`), `renames` (`[[u, "name"], …]`) by the plan's column numbers or names;
 //! `source_col` (a name, or `false` for none), `dedupe`, `skip_blank`, `skip_total` (bools),
-//! `target` (`xlsx`, `excel-csv`, `legacy-csv`), `preview_rows`.
+//! `target` (`xlsx`, `excel-csv`, `legacy-csv`), `preview_rows`, `dry` (summary and preview
+//! only, no file).
 #![allow(unsafe_code)]
 
 use std::sync::Mutex;
@@ -147,7 +148,18 @@ pub fn merge_json(books: &[Book], opts: &str) -> Result<(String, Vec<u8>), Strin
     let e = edits(&j, &p.alignment.union);
     let m = merge(p, &e, &merge_settings(&j))?;
     let target = j.get("target").and_then(Json::as_str).and_then(Target::from_code).unwrap_or_default();
-    let o = write(&m, target);
+    let o = if j.get("dry").and_then(Json::as_bool).unwrap_or(false) {
+        // a preview: everything but the file
+        let text_columns = if target == Target::Xlsx { m.text_columns() } else { Vec::new() };
+        crate::Output {
+            filename: crate::output_name(&m, target),
+            mime: target.mime(),
+            text_columns,
+            ..Default::default()
+        }
+    } else {
+        write(&m, target)
+    };
     let preview = j.get("preview_rows").and_then(Json::as_usize).unwrap_or(50).min(1000);
     Ok((report::merge_json(&m, &o, preview), o.bytes))
 }

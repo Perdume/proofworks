@@ -358,6 +358,47 @@ def archive():
     s.expect([['성명'], ['소속'], ['연락처']])
 
 
+# ---------------------------------------------------------------- many (twenty files, the e2e set)
+def many():
+    s = Scenario('many', {'sheets': 'first', 'joins': [['연락처', '전화번호']]})
+    H = ['주문번호', '주문일', '고객명', '연락처', '수량', '금액']
+    items = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임']
+    for k in range(1, 21):
+        name = f'지점{k:02d}'
+        head = list(H)
+        if k == 7:
+            head[3] = '전화번호'
+        rows = []
+        for j in range(1, 3 + k % 3):
+            rows.append([f'{k:02d}{j:04d}', f'2024-04-{(k + j) % 28 + 1:02d}', items[(k + j) % 10] + '고객',
+                         f'010-{k:04d}-{j:04d}', str(j), str(1000 * k + j * 10)])
+        if k == 18:
+            rows.insert(1, [''] * 6)
+        if k == 12:
+            rows.append(['합계', '', '', '', str(sum(int(r[4]) for r in rows)), ''])
+        order = list(range(6))
+        if k == 15:
+            order = [2, 0, 5, 1, 4, 3]
+        hd = [head[i] for i in order]
+        rw = [[r[i] for i in order] for r in rows]
+        if k % 2:
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = '주문'
+            if k % 5 == 0 or k in (3, 9):
+                ws.append([f'{name} 4월 주문'])
+                ws.append([])
+            for r in [hd] + rw:
+                ws.append([None if v == '' else v for v in r])
+            save(wb, s.path(f'{name}.xlsx'))
+            s.table(f'{name}.xlsx', hd, rw)
+        else:
+            enc = ['utf-8', 'cp949'][k % 4 // 2]
+            write_csv(s.path(f'{name}.csv'), [hd] + rw, enc, bom=(k % 8 == 0))
+            s.table(f'{name}.csv', hd, rw)
+    s.expect([['주문번호'], ['주문일'], ['고객명'], ['연락처', '전화번호'], ['수량'], ['금액']])
+
+
 def main():
     if os.path.isdir(OUT):
         for name in os.listdir(OUT):
@@ -365,7 +406,7 @@ def main():
             if os.path.isdir(p) and os.path.exists(os.path.join(p, 'expect.tsv')):
                 shutil.rmtree(p)
     os.makedirs(OUT, exist_ok=True)
-    for f in (branches, months, same_sheet, dupes, encodings, archive):
+    for f in (branches, months, same_sheet, dupes, encodings, archive, many):
         f()
     print(f'sheetmerge fixtures: {OUT}')
 
