@@ -34,6 +34,7 @@
 | 20 | floatparse | strict float 문자열 파서 + 4자 불일치 탐지기 | Go ParseFloat · Python float() · Node Number · C strtod | **구현됨 (crates/floatparse, 이 스레드, make verify 통과)** |
 | 21 | hexguard | strict hex 디코더 + 3자 불일치 탐지기 | Go encoding/hex · Python bytes.fromhex · Node Buffer.from | **구현됨 (crates/hexguard, 이 스레드, make verify 통과)** |
 | 22 | pctguard | strict percent(`%XX`) 디코더 + 3자 불일치 탐지기 | Python unquote · Node decodeURIComponent · Go QueryUnescape/PathUnescape | **구현됨 (crates/pctguard, 이 스레드, make verify 통과)** |
+| 23 | imgref | distribution 정규형 이미지 레퍼런스 파서 + 3자 불일치 탐지기 (공급망) | distribution/reference · containerd · go-containerregistry (실제 Go 라이브러리) | **구현됨 (crates/imgref, 이 스레드, golden 52행 0 불일치, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -76,7 +77,7 @@
 
 ## 구현 현황 요약 (2026-12-09)
 
-- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard**(이 스레드).
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref**(이 스레드).
 - **진행중(-core 브랜치)**: b64strict·multiguard.
 - **요청됨(스레드 대기)**: idnaguard, cookieguard.
 - **csvguard**(12차): 구현 완료 (claude/csvguard-core). 8개 CSV 리더 실행 모델 + 이식성 프로필 19규칙 + lint/fmt CLI.
@@ -94,3 +95,13 @@
 | floatparse | 실수 문자열 | `0x1p4` → Go·C =16 / Python·Node 거부; `Number("")`=0 |
 | hexguard | hex 디코딩 | `dead beef` → Python deadbeef(ws skip) / Go 거부 / Node dead(절삭); `dea` → Node de |
 | pctguard | percent(`%XX`) 디코딩 | `%2`·`100%` → Python 리터럴 유지 / Node throw / Go 거부; `%C0%80` → Python U+FFFD / Node throw / Go raw 바이트 |
+
+## 공급망 레이어 (23차~)
+
+입력-값 파싱(값→타입) 광맥이 22차로 완결된 뒤, 코디네이터 지정 미소유 시드 중 **컨테이너 이미지 레퍼런스**로 이동했다. 오라클이 "3개 stdlib 파서"가 아니라 **3개 레퍼런스 구현**(실제 Go 라이브러리)인 광맥.
+
+| 크레이트 | 레이어 | 대표 불일치 |
+|---|---|---|
+| imgref | 이미지 레퍼런스 정규화(공급망) | `nginx` → distribution/containerd `docker.io` / go-containerregistry `index.docker.io`; `nginx:1.2@sha256:…` → distribution 태그 유지 / containerd·gcr 태그 버림; `MyReg/nginx` → distribution 호스트 수용 / gcr 거부 |
+
+남은 미소유 시드: CODEOWNERS 매칭(GitHub vs GitLab), 버전 범위 번역(npm/cargo/pip/maven), .editorconfig 해석. glob(ignorespec PR #56)·보안 스위트는 소유됨.
