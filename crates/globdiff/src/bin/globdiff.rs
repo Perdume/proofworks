@@ -26,10 +26,10 @@ Usage:
   globdiff match -d DIALECT [OPTIONS] PATTERN PATH...
         one dialect; exit 0 when every PATH matches
   globdiff list -d DIALECT [OPTIONS] (-f FILE | -p PATTERN...) PATH...
-        a pattern file with the dialect's list rule (gitignore, gha: the
-        last matching line decides, `!` re-includes; codeowners: the file,
-        the last matching line decides, a line without owners unowns;
-        others: any line matches)
+        a pattern file with the dialect's list rule (gitignore,
+        dockerignore, gha: the last matching line decides, `!` re-includes;
+        codeowners: the file, the last matching line decides, a line
+        without owners unowns; others: any line matches)
   globdiff list -d gha --filter KEY (-f FILE | -p PATTERN...) PATH...
         does a workflow with this filter run for a push that changed these
         PATHs (KEY paths, paths-ignore) or for this ref (branches,
@@ -40,8 +40,9 @@ Usage:
 Options:
   -d, --dialect IDS   dialects to ask, comma-separated (default: all)
       --dot           match names starting with `.` (minimatch/picomatch dot,
-                      bash dotglob)
-      --nocase        ignore case (nocase, nocaseglob, core.ignoreCase)
+                      bash dotglob, Python glob include_hidden)
+      --nocase        ignore case (nocase, nocaseglob, core.ignoreCase,
+                      pathlib case_sensitive=False)
       --match-base    a pattern without `/` matches the last path component
                       (minimatch/picomatch matchBase)
       --posix         picomatch `posix: true`, as fast-glob and tinyglobby pass

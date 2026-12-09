@@ -4,6 +4,7 @@
 //!   fastdate conv [VALUE...]                         epoch s/ms/us/ns, RFC 3339 or HTTP-date -> all forms
 //!   fastdate lint [--http] [--abnf ...] [FILE...]    every line must be one valid date-time
 //!   fastdate scan [--strict-space] [--allow-local] [FILE...]   find invalid RFC 3339 in any text
+//!   fastdate db-check [--db LIST] [DATE...]           can PostgreSQL/SQLite/DuckDB/MariaDB store DATE, and how they print it
 //!   fastdate gen-cert  [--threads N]                 closed-form prover, prints the certificate
 //!   fastdate check-cert [--threads N] FILE           black-box checker, re-derives and compares
 //!   fastdate exhaustive [--lo D] [--hi D] [--threads N]
@@ -20,7 +21,7 @@ mod cli;
 mod series;
 mod tools;
 
-const USAGE: &str = "\
+pub(crate) const USAGE: &str = "\
 fastdate - date/time kernel with a full-range proof: everyday conversion and
 linting, plus certificate generation and checking, exhaustive checks, benchmarks
 
@@ -29,6 +30,10 @@ usage:
                                                 (no VALUE: lines of standard input, or now on a terminal)
   fastdate lint [--http] [RFC-OPTION...] [FILE...]   every non-empty line must be one valid date-time
   fastdate scan [--strict-space] [--allow-local] [FILE...]   find invalid RFC 3339 in any text
+  fastdate db-check [--db LIST] [DATE...]       whether PostgreSQL, SQLite, DuckDB and MariaDB store
+                                                DATE (YYYY-MM-DD, -YYYY-MM-DD or YYYY-MM-DD BC), the
+                                                integer they keep and the text they print; LIST is
+                                                e.g. postgres,sqlite (default: all four)
   fastdate gen-cert [--threads N]               closed-form prover, prints the certificate
   fastdate check-cert [--threads N] [FILE]      black-box checker, re-derives and compares
   fastdate exhaustive [--lo D] [--hi D] [--threads N]
@@ -354,6 +359,7 @@ fn main() -> ExitCode {
         "conv" => return tools::conv(&argv.collect::<Vec<_>>()),
         "lint" => return tools::lint(&argv.collect::<Vec<_>>()),
         "scan" => return tools::scan(&argv.collect::<Vec<_>>()),
+        "db-check" => return tools::db_check(&argv.collect::<Vec<_>>()),
         _ => {}
     }
     let a = parse_args(argv);

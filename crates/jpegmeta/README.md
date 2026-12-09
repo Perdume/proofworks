@@ -42,6 +42,10 @@ let clean = jpegmeta::strip(&bytes, &StripOptions::location_only())?;
 // keep the photo upright but drop everything else from EXIF
 let o = StripOptions { exif: ExifMode::OrientationOnly, ..StripOptions::default() };
 
+// the EXIF thumbnail (IFD1 JPEG) as a byte range of the file: JPEG APP1, PNG eXIf, WebP EXIF.
+// Editors that keep EXIF keep the thumbnail made before a cover; decode it and compare.
+if let Some(r) = jpegmeta::thumbnail(&bytes) { let thumb_jpeg = &bytes[r]; }
+
 let printed = set_dpi(&clean, 300)?;  // JPEG and PNG
 assert_eq!(pixel_bytes(&printed)?, pixel_bytes(&bytes)?);
 let json = info.to_json();            // for the WASM glue
@@ -127,6 +131,14 @@ pHYs as `round(dpi / 0.0254)` pixels per metre, which reads back as
   fixed point of strip. GPS values are gone from the bytes, not only unlinked.
   A kept secondary image is still found through the rewritten MPF index.
 - `set_dpi(300)` reads back as 300; JFIF and EXIF agree.
+- `thumbnail` gives the Samsung-style fixture's 16 × 12 thumbnail where
+  Pillow's IFD1 offset puts it, the same bytes from that TIFF block in a PNG
+  `eXIf` chunk (bare and with the `Exif\0\0` prefix) and in a WebP `EXIF`
+  chunk, nothing after the default strip, the same bytes after
+  location-only; every mutated file's range lies in the file and starts with
+  SOI. The fresh files below read their thumbnail back through the CLI byte
+  for byte as built (about 1 in 7 JPEGs carries one), and files built without
+  one exit 1.
 - Every truncated prefix of every fixture (95,023 files), 120,000 mutated
   files (bit flips, truncation, lying length fields, inserted markers), EXIF
   loops, 65,535-entry IFDs, overflowing counts, 400 KB of fake SOIs after EOI,
@@ -154,6 +166,7 @@ jpegmeta strip [options] <in> <out>
     --keep-xmp --keep-iptc --keep-comments --keep-trailer --keep-other --drop-icc
 jpegmeta dpi <dpi> <in> <out>      JPEG JFIF + EXIF, PNG pHYs
 jpegmeta pixels <file>             length and CRC-32 of the image-data bytes
+jpegmeta thumbnail <in> <out>      the EXIF thumbnail JPEG as stored (range to stderr), exit 1 if none
 ```
 
 Exit status 0 ok, 1 input rejected, 2 usage or I/O error. `<out>` may be `-`.

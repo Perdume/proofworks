@@ -34,8 +34,9 @@ file, then ask globdiff (for the glob libraries it models) or the tool's own dry
    ```
 
    `globdiff [-d IDS] PATTERN PATH...` compares dialects, `globdiff match -d ID PATTERN
-   PATH...` answers for one, `globdiff list -d gitignore -f FILE PATH...` applies a whole
-   pattern file (last match wins, `!` re-includes), `globdiff dialects` lists the ids.
+   PATH...` answers for one, `globdiff list -d gitignore -f FILE PATH...` (or
+   `-d dockerignore`) applies a whole pattern file (last match wins, `!` re-includes),
+   `globdiff dialects` lists the ids.
    Options `--dot`, `--nocase`, `--match-base`, `--posix`, `--dir`, `--json`.
    `globdiff list -d gha --filter paths -p PATTERN... CHANGED_FILE...` says whether a
    workflow with that `paths:` list runs for a push of those files (also `paths-ignore`,
@@ -44,9 +45,11 @@ file, then ask globdiff (for the glob libraries it models) or the tool's own dry
    tools read the file.
 3. **The tool itself**, always the last word for the user's project, because it adds rules
    no glob library has (base directory, which ignore files count, defaults). Each has a
-   dry run that lists what it selects; they are in the table below. globdiff does not yet
-   model `.dockerignore`, Python's `fnmatch`/`pathlib` or Go's `path.Match`: for those,
-   use the dry run or the documentation linked in
+   dry run that lists what it selects; they are in the table below. globdiff also models
+   `.dockerignore` (BuildKit), Python's `fnmatch`, `PurePath.match` (3.11, 3.12, 3.13+),
+   `full_match` and `glob.glob`, Go's `path.Match` / `filepath.Match`, and GitHub's
+   workflow filters (`-d gha`, recorded on github.com); for anything else, use the dry run
+   or the documentation linked in
    [reference/dialects.md](reference/dialects.md), and say that the answer is not
    tool-checked when you could not run anything.
 
@@ -163,7 +166,9 @@ file and line that decides, and a path that is already tracked is not affected b
 
 Recorded with the matcher `docker build` uses (moby/patternmatcher 0.6.1 through fsutil, the
 versions BuildKit pins; the cases are in
-[results.md](https://github.com/Perdume/proofworks/blob/main/research/glob-dialects/results.md)):
+[results.md](https://github.com/Perdume/proofworks/blob/main/research/glob-dialects/results.md);
+`globdiff list -d dockerignore -f .dockerignore PATH...` gives the same answers and names
+the deciding line):
 
 | `.dockerignore` | excluded from the context |
 |---|---|

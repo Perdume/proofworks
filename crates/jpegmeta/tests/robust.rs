@@ -119,11 +119,24 @@ fn check(d: &[u8], ctx: &str) -> (bool, bool) {
     if let Ok(p) = jpegmeta::inspect_prefix(d) {
         let _ = p.to_json();
         if p.format.editable() {
-            assert_eq!(p.segments.iter().map(|s| s.len).sum::<usize>(), d.len(), "{ctx}: prefix segments tile ({:?}, {:?})", p.format, p.segments.iter().map(|s| (s.id.name(), s.offset, s.len)).collect::<Vec<_>>());
+            assert_eq!(
+                p.segments.iter().map(|s| s.len).sum::<usize>(),
+                d.len(),
+                "{ctx}: prefix segments tile ({:?}, {:?})",
+                p.format,
+                p.segments.iter().map(|s| (s.id.name(), s.offset, s.len)).collect::<Vec<_>>()
+            );
         }
     }
     let Ok(info) = inspect(d) else { return (false, false) };
     let _ = info.to_json();
+    if let Some(r) = jpegmeta::thumbnail(d) {
+        assert!(
+            r.start < r.end && r.end <= d.len() && d[r.start..r.start + 2] == [0xFF, 0xD8],
+            "{ctx}: thumbnail range {r:?}"
+        );
+        assert!(info.has_thumbnail, "{ctx}: a thumbnail range without has_thumbnail");
+    }
     if info.format.editable() {
         assert_eq!(info.segments.iter().map(|s| s.len).sum::<usize>(), d.len(), "{ctx}: segments tile");
     }

@@ -49,6 +49,7 @@ impl PatternList {
         match dialect::row(self.dialect).list {
             ListRule::LastMatchWins => match self.dialect {
                 Dialect::Gitignore => dialect::gitignore::decide(&self.patterns, path, options),
+                Dialect::Dockerignore => dialect::dockerignore::decide(&self.patterns, path, options),
                 Dialect::GithubActions => dialect::gha::decide(&self.patterns, path, options),
                 Dialect::Codeowners => dialect::codeowners::decide(&self.patterns, path, options),
                 d => Err(PatternError::Unsupported(alloc::format!("no list reader for {}", d.id()))),
