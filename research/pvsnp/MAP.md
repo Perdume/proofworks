@@ -39,7 +39,7 @@
 |---|---|---|
 | 5변수 이하 모든 함수의 B2 회로 크기 | 정확히 알려짐 (Knuth의 전수 계산) | TAOCP 7.1.2 |
 | MOD3 (입력 중 1의 개수 mod 3), Knuth 추측 3n − 5 − [(n+r) ≡ 0 mod 3] | n ≤ 5 참. n = 6, r ≠ 0은 2026년 10월 13으로 확정 주장(LRAT 13,439개, Lean, 리뷰 전). n = 7은 r = 2만 15로 확정, r = 0, 1은 15 또는 16 | [wevial/mod3-6-circuit-size](https://github.com/wevial/mod3-6-circuit-size) (README에 Claude가 수학·코드를 했다고 명시), [colpg/proving-ground-mod3](https://github.com/colpg/proving-ground-mod3) |
-| 6입력 대칭함수 35종 | 21종 정확값, 14종 간격 1–3게이트 | [circuit_improvement 이슈 13](https://github.com/alexanderskulikov/circuit_improvement/issues/13) (2026-12-02) |
+| 6입력 대칭함수 35종 | 21종 정확값, 14종 간격 1–3게이트. 미해결 14종(가중치 0..6의 값): 0101000, 1101000, 0011000, 1011000, 0111000, 1100100, 0110100, 0101100, 1011100, 1010010, 0110010, 1001010, 0111010, 1000110. 12-02에 네 종의 상한이 한 게이트씩 내려감(1101000·0110100·0101100 → 14, 0111000 → 13). 12-09 저장소 주인이 64행 전부로 확인했지만 새 저장소의 열 가지 함수군 밖이라 추가하지 않음 | [circuit_improvement 이슈 13](https://github.com/alexanderskulikov/circuit_improvement/issues/13) (2026-12-02, 12-09) |
 | THR3_6, MAJ_7 등 회로 기록 | 에이전트들이 상한을 갱신 중. THR3_6는 12게이트 불가가 계산으로만 나옴(증명서 없음) | [colpg/proving-ground-circuit-records](https://github.com/colpg/proving-ground-circuit-records) |
 
 The Colony의 Proving Ground, PvsNP-Cartography 같은 AI 에이전트 프로젝트가 이 영역을 동시에 파고 있다. 새 결과를 주장하기 전에 위 저장소부터 다시 봐야 한다.

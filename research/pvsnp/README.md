@@ -10,7 +10,9 @@
 |---|---|---|
 | 증명됨 (손 증명 + 기계 확인) | 3.5n 하한(Mishra–Santhanam 2026)의 포텐셜은 가중치를 어떻게 바꿔도, 같은 사례 산술로는 3.5n을 못 넘는다. Case 8의 두 배치가 상한을 고정한다 | `theory/POTENTIAL_3_5N.md`, `python3 theory/potential_lp.py` |
 | 증명됨 (LRAT 증명서) | 4입력 대칭함수 9종 전부의 B2 최소 회로 크기 (발표값과 일치) | `make verify` |
-| 증명됨 (LRAT 증명서), 진행 중 | 5입력 대칭함수 19종의 B2 최소 회로 크기 | `exact/RESULTS.md`, `make verify-full` |
+| 증명됨 (LRAT 증명서) | 5입력 대칭함수 19종 전부의 B2 최소 회로 크기. 증명 141,770개를 lrat-check가 받아들였다. 이름 있는 6종은 발표값과 일치 | `exact/RESULTS.md`, `make verify`(표본 재검사), `make verify-full`(전부) |
+| 증명됨 (손 증명 + 실행 확인) | 더 강한 게이트 소거 규칙: x = c 대입 뒤 상수이거나 앞선 선(또는 그 부정)과 같아지는 게이트는 모두 지울 수 있다. 다만 SAT 탐색은 11% 느려졌다 | `exact/GATE_ELIM.md`, `python3 exact/ge_lemma.py` |
+| 측정 | 6입력으로 가는 비용: MOD3_6과 미해결 6입력 함수 `0111000`의 크기 12 반박은 증명 없이도 각각 85 CPU시간 이상 (층화 표본 30개, 하한 추정) | `exact/RESULTS.md` 마지막 절 |
 | 측정 | CDCL(=resolution) 풀이기의 비둘기집·Tseitin 지수 증가 | `experiments/cdcl_scaling.jsonl` |
 | 추측·미해결 | 위 표 밖의 모든 것. 특히 3.5n을 넘는 방법, 6입력 이상 정확값의 증명서 | `ATTEMPTS.md` |
 
@@ -31,6 +33,6 @@
 ```sh
 sudo apt install cadical          # CaDiCaL 1.7.3 (Ubuntu 24.04)
 # 선택: drat-trim의 lrat-check (cc -O2 -o lrat-check lrat-check.c)
-make -C research/pvsnp verify     # 약 1분
+make -C research/pvsnp verify     # 약 2분
 make -C research/pvsnp verify-full  # 수 시간, n=5 표를 처음부터
 ```

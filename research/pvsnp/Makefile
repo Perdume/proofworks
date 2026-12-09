@@ -1,6 +1,6 @@
 # research/pvsnp quick and full gates.
 #
-#   make verify        about 3 minutes: n=4 exact table re-solved with LRAT proofs
+#   make verify        about 2 minutes: n=4 exact table re-solved with LRAT proofs
 #                      (lrat-check + independent lratcheck.py), must-fail controls,
 #                      stored circuits re-evaluated, n=5 certificates spot-checked
 #                      (CNF hash + fresh proof), gate-elimination lemma executed on

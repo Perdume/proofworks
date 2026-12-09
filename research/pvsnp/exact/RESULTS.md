@@ -15,11 +15,47 @@
 
 ## n = 4
 
-REPORT4
+| class (weights 0..4) | function | size | certified lower bound | status | LRAT proofs checked | proof bytes | CPU s (find + certify) | published |
+|---|---|---|---|---|---|---|---|---|
+| `00001` | AND4 (at least 4 of 4) | 3 | 3 | EXACT | 5 | 0 MB | 0 | 3 |
+| `00010` | exactly 3 of 4 (= exactly 1) | 7 | 7 | EXACT | 78 | 14 MB | 4 | 7 |
+| `00011` | at least 3 of 4 (= at least 2) | 7 | 7 | EXACT | 78 | 13 MB | 4 | 7 |
+| `00100` | exactly 2 of 4 (MOD3 r=2) | 6 | 6 | EXACT | 57 | 1 MB | 1 | 6 |
+| `00101` | weight in {2,4} | 6 | 6 | EXACT | 57 | 1 MB | 1 |  |
+| `00110` | weight in {2,3} | 6 | 6 | EXACT | 57 | 1 MB | 2 |  |
+| `01001` | MOD3 r=1 (= r=0) | 7 | 7 | EXACT | 78 | 7 MB | 3 | 7 |
+| `01010` | parity | 3 | 3 | EXACT | 5 | 0 MB | 0 | 3 |
+| `01110` | not all equal (= NOT MOD4 r=0) | 5 | 5 | EXACT | 36 | 0 MB | 1 | 5 |
 
 ## n = 5
 
-REPORT5
+| class (weights 0..5) | function | size | certified lower bound | status | LRAT proofs checked | proof bytes | CPU s (find + certify) | published |
+|---|---|---|---|---|---|---|---|---|
+| `000001` | AND5 | 4 | 4 | EXACT | 53 | 0 MB | 1 |  |
+| `000010` | exactly 4 of 5 (= exactly 1) | 10 | 10 | EXACT | 9515 | 7765 MB | 2375 |  |
+| `000011` | at least 2 of 5 (= at least 4) | 10 | 10 | EXACT | 9515 | 7747 MB | 2301 | 10 |
+| `000100` | exactly 2 of 5 (= exactly 3) | 9 | 9 | EXACT | 7701 | 78 MB | 338 | 9 |
+| `000101` |  | 10 | 10 | EXACT | 9515 | 3532 MB | 2156 |  |
+| `000110` |  | 10 | 10 | EXACT | 9515 | 3415 MB | 912 |  |
+| `000111` | majority (at least 3 of 5) | 9 | 9 | EXACT | 7701 | 74 MB | 335 | 9 |
+| `001001` | MOD3 r=0 (= r=2) | 10 | 10 | EXACT | 9515 | 2451 MB | 829 | 10 |
+| `001010` |  | 8 | 8 | EXACT | 5887 | 51 MB | 207 |  |
+| `001011` |  | 9 | 9 | EXACT | 7701 | 307 MB | 363 |  |
+| `001100` |  | 8 | 8 | EXACT | 5887 | 49 MB | 219 |  |
+| `001101` |  | 10 | 10 | EXACT | 9515 | 2799 MB | 2380 |  |
+| `001110` |  | 10 | 10 | EXACT | 9515 | 3274 MB | 997 |  |
+| `010001` | MOD4 r=0 | 9 | 9 | EXACT | 7701 | 83 MB | 317 | 9 |
+| `010010` | MOD3 r=1 | 9 | 9 | EXACT | 7701 | 74 MB | 326 | 9 |
+| `010101` | parity | 4 | 4 | EXACT | 53 | 0 MB | 1 |  |
+| `010110` |  | 11 | 11 | EXACT | 12946 | 151599 MB | 19658 |  |
+| `011001` |  | 9 | 9 | EXACT | 7701 | 301 MB | 295 |  |
+| `011110` | not all equal | 7 | 7 | EXACT | 4073 | 40 MB | 160 |  |
+
+19종 모두 EXACT. 합계: lrat-check가 받아들인 LRAT 증명 141,770개(증명 파일 합계 184 GB, 검사 직후 삭제하고 CNF 해시만 `results/sym5.cubes.jsonl.gz`에 남김), 풀이와 검사 CPU 7.4시간(4 vCPU). 가장 무거운 `010110`(가중치 {1,3,4}, 크기 11)의 크기 10 반박이 큐브 2,045개, 벽시계 79분, 증명 152 GB로 전체의 대부분이다.
+
+`make verify`는 매번 EXACT 19종마다 크기 C − 1의 큐브 2개를 무작위로 골라 처음부터 CNF를 다시 만들고, 그 해시가 기록과 같은지, 새로 만든 LRAT 증명을 두 검사기가 받아들이는지 본다.
+
+처음 인증 실행에서 예산이 음수(e < 0)인 작은 크기에 빈 절을 넣었더니 lrat-check가 "Verification incomplete"로 거부해 판정이 UNKNOWN으로 남았다(`sym5.jsonl`에 그대로 기록돼 있다). 빈 절 대신 "많아야 0개"를 넣어 반박을 증명 안에서 도출하게 고친 뒤 다시 돌렸다. 검사기가 실제로 걸러 낸 사례다.
 
 "published" 열: n = 4는 [boolean-circuits](https://github.com/alexanderskulikov/boolean-circuits)의 굵은 글씨(SAT로 증명된 값), n = 5는 같은 표의 값(Knuth 전수 계산)과 Kulikov–Pechenev–Slezkin(2022)의 MOD3 값. 빈칸은 그 표에 없는 함수다.
 
@@ -45,4 +81,16 @@ REPORT5
 
 ## n = 6으로 가면
 
-N6COST
+같은 파이프라인(규칙 1 게이트 소거, `--refine 2 --refine1 3`, 큐브 2,737개)으로 크기 12 반박의 비용을 표본으로 쟀다. 큐브 종류(입력-입력 게이트 블록의 크기)별로 무작위 6개(가장 큰 층은 12개), 큐브당 5분 제한, 증명 없이 돌렸다. 5분을 넘긴 큐브는 5분으로 셌으므로 아래 추정은 **하한**이다. (`n6cost.py`, `results/n6cost.jsonl`, `results/n6cost.cubes.jsonl`)
+
+| 함수 | 예산 (C0, C1) | 블록 1게이트 (349개) | 블록 2게이트 (348개) | 블록 3게이트 (2,019개) | 열린 블록 (21개) | 추정 CPU |
+|---|---|---|---|---|---|---|
+| MOD3_6 r ≠ 0 (`0010010`), 주장된 값 13 | (10, 9) | 6개 중 4개 초과, 나머지 192초 | 6개 중 4개 초과 | 12개 중 1개 초과, 중앙값 0.1초 | 6개 중 2개 초과 | 85시간 이상 |
+| 미해결 `0111000` (= `0001110`), 상한 13 | (9, 10) | 6개 모두 초과 | 6개 모두 초과 | 초과 없음, 최대 239초 | 6개 중 2개 초과 | 85시간 이상 |
+
+해석.
+
+- 4 vCPU로는 증명 없이도 하루 이상이 걸리고, LRAT 증명과 검사를 붙이면 n = 5에서 본 것처럼 그 몇 배다. 이 세션에서는 시도하지 않았다.
+- 비용은 거의 전부 입력-입력 게이트가 한두 개뿐인 블록에서 나온다. 블록이 세 게이트인 큐브는 대부분 게이트 소거 예산만으로 0.1초 안에 끝난다.
+- `0111000`의 크기 12가 UNSAT이면 새 정확값 13이 된다(이슈 13의 미해결 14종 가운데 하나). 표본 30개에서 SAT 큐브는 없었지만, 그것은 크기 12 회로가 없다는 증명이 아니다.
+- 다음에 해 볼 것: 한두 게이트 블록만 두세 단계 더 쪼개 병렬로 돌리기, 그 큐브들에만 규칙 2 적용해 비교하기.
