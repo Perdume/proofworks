@@ -51,10 +51,10 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-pub use civil::{Instant, Moment, WeekRule, MAX_SECS, MIN_SECS};
-pub use lint::{lint, Finding, Severity};
+pub use civil::{Instant, MAX_SECS, MIN_SECS, Moment, WeekRule};
+pub use lint::{Finding, Severity, lint, lint_in};
 pub use spec::{Case, NumField, OffsetStyle, Pad, PeriodRule, Sign, Spec, TextField, Weeks, Width, ZoneStyle};
-pub use translate::{translate, Translation, Untranslatable};
+pub use translate::{Translation, Untranslatable, check as check_translation, translate};
 pub use tz::{Zone, ZoneError, ZoneState};
 
 /// A pattern language.
@@ -251,7 +251,8 @@ impl fmt::Display for PatternError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RenderError {
     Pattern(PatternError),
-    /// The instant is outside 1583-01-01T00:00:00Z..=9999-12-31T23:59:59Z.
+    /// The instant is outside 1583-01-01T00:00:00Z..=9999-12-31T23:59:59Z,
+    /// or its local date in the zone is outside 1583-01-01..=9999-12-31.
     OutOfRange,
     /// The library throws while formatting (java.time pad overflow).
     Format(String),
@@ -261,7 +262,7 @@ impl fmt::Display for RenderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             RenderError::Pattern(e) => e.fmt(f),
-            RenderError::OutOfRange => f.write_str("instant outside the supported range 1583-01-01T00:00:00Z..9999-12-31T23:59:59Z"),
+            RenderError::OutOfRange => f.write_str("outside the supported range: local dates 1583-01-01 to 9999-12-31"),
             RenderError::Format(m) => write!(f, "formatting fails: {m}"),
         }
     }
@@ -295,6 +296,11 @@ pub fn render(dialect: Dialect, pattern: &str, at: Instant, zone: &Zone, locale:
         return Err(RenderError::OutOfRange);
     }
     let m = Moment::new(at, zone);
+    // Local dates past 9999 (east of UTC on 9999-12-31) were not recorded,
+    // and Python cannot represent them.
+    if !(1583..=9999).contains(&m.year) {
+        return Err(RenderError::OutOfRange);
+    }
     match dialect.family() {
         Family::Ldml => ldml::render(dialect, pattern, &m, locale),
         Family::Strftime => strftime::render(dialect, pattern, &m, locale),

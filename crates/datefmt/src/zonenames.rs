@@ -968,7 +968,5 @@ pub(crate) const NAMES: &[(u8, u8, u8, u8, &str)] = &[
 /// ICU generic names (v, vvvv) switch to a partial-location form while the
 /// zone's offset differs from its metazone's reference zone: (zone index,
 /// token, locale bits, reference zone POSIX rule, name).
-pub(crate) const PARTIAL: &[(u8, u8, u8, &str, &str)] = &[
-    (0, 8, 4, "EET-2EEST,M3.5.0/3,M10.5.0/4", "EET (Egypt)"),
-    (0, 9, 7, "EET-2EEST,M3.5.0/3,M10.5.0/4", "Eastern European Time (Egypt)"),
-];
+pub(crate) const PARTIAL: &[(u8, u8, u8, &str, &str)] =
+    &[(0, 8, 4, "EET-2EEST,M3.5.0/3,M10.5.0/4", "EET (Egypt)"), (0, 9, 7, "EET-2EEST,M3.5.0/3,M10.5.0/4", "Eastern European Time (Egypt)")];

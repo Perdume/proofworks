@@ -6,8 +6,8 @@
 use alloc::format;
 use alloc::string::String;
 
-use crate::civil::{Moment, WeekRule};
 use crate::Locale;
+use crate::civil::{Moment, WeekRule};
 
 /// Which week numbering a week field follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -226,14 +226,29 @@ pub enum Spec {
     Literal(String),
     /// A number: at least `min` digits padded with `pad` (no padding when
     /// `pad` is `None`), `two_digits` keeps only the last two digits.
-    Num { field: NumField, min: u8, pad: Option<Pad>, two_digits: bool, sign: Sign },
+    Num {
+        field: NumField,
+        min: u8,
+        pad: Option<Pad>,
+        two_digits: bool,
+        sign: Sign,
+    },
     /// The number with an English ordinal suffix (date-fns `do`: `29th`).
     Ordinal(NumField),
-    Text { field: TextField, width: Width, standalone: bool, case: Case, names: Names },
+    Text {
+        field: TextField,
+        width: Width,
+        standalone: bool,
+        case: Case,
+        names: Names,
+    },
     /// Fraction of a second, `digits` long, truncated. `precision` is how
     /// many digits the dialect's clock has (9 java.time, 6 Python, 3 for
     /// `java.util.Date`-based APIs); further digits print as `0`.
-    Fraction { digits: u8, precision: u8 },
+    Fraction {
+        digits: u8,
+        precision: u8,
+    },
     Offset(OffsetStyle),
     /// Zone text; `names` picks the library's name table for the CLDR styles.
     Zone(ZoneStyle, ZoneNames),
@@ -341,7 +356,16 @@ impl Spec {
     /// Whether the token's output depends on the locale (names, week rules).
     pub fn locale_dependent(&self) -> bool {
         match self {
-            Spec::Text { .. } | Spec::Zone(ZoneStyle::SpecificShort | ZoneStyle::SpecificLong | ZoneStyle::GenericShort | ZoneStyle::GenericLong | ZoneStyle::City | ZoneStyle::GenericLocation, _) => true,
+            Spec::Text { .. }
+            | Spec::Zone(
+                ZoneStyle::SpecificShort
+                | ZoneStyle::SpecificLong
+                | ZoneStyle::GenericShort
+                | ZoneStyle::GenericLong
+                | ZoneStyle::City
+                | ZoneStyle::GenericLocation,
+                _,
+            ) => true,
             Spec::Num { field, .. } | Spec::Ordinal(field) => {
                 matches!(field, NumField::WeekYear(Weeks::Locale) | NumField::WeekOfYear(Weeks::Locale) | NumField::WeekOfMonth | NumField::LocalWeekday)
             }
@@ -784,6 +808,8 @@ impl Spec {
     pub fn canonical(&self) -> Spec {
         match self.clone() {
             Spec::Num { field, min, pad, two_digits, sign } => {
+                // Years of era and proleptic years agree from year 1 on.
+                let field = if field == NumField::YearOfEra { NumField::Year } else { field };
                 let (mut min, mut pad, mut sign) = (min, pad, sign);
                 if two_digits {
                     return Spec::Num { field, min: 2, pad: Some(Pad::Zero), two_digits, sign: Sign::Normal };

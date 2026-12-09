@@ -12,12 +12,11 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::civil::Moment;
-use crate::spec::{fmt_offset, Case, Names, NumField, OffsetStyle, Pad, Sign, Spec, TextField, Weeks, Width, ZoneNames, ZoneStyle};
+use crate::spec::{Case, Names, NumField, OffsetStyle, Pad, Sign, Spec, TextField, Weeks, Width, ZoneNames, ZoneStyle, fmt_offset};
 use crate::{Dialect, Locale, PatternError, RenderError, Token, TokenKind};
 
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS: [&str; 12] =
-    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /// What the C library sees in `struct tm` (plus what `mktime` returns).
 struct Tm<'a> {
@@ -618,17 +617,9 @@ fn ruby(f: &[char], m: &Moment, out: &mut String) -> Result<(), ()> {
                         2 => p = if precision <= 9 { 2 } else { precision - 7 },
                         3 => {
                             p = if off % 3600 == 0 {
-                                if precision <= 3 {
-                                    2
-                                } else {
-                                    precision - 1
-                                }
+                                if precision <= 3 { 2 } else { precision - 1 }
                             } else if off % 60 == 0 {
-                                if precision <= 6 {
-                                    2
-                                } else {
-                                    precision - 4
-                                }
+                                if precision <= 6 { 2 } else { precision - 4 }
                             } else if precision <= 9 {
                                 2
                             } else {

@@ -13,9 +13,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::civil::Moment;
-use crate::spec::{
-    Case, Names, NumField, OffsetStyle, Pad, PeriodRule, Sign, Spec, TextField, Weeks, Width, ZoneNames, ZoneStyle,
-};
+use crate::spec::{Case, Names, NumField, OffsetStyle, Pad, PeriodRule, Sign, Spec, TextField, Weeks, Width, ZoneNames, ZoneStyle};
 use crate::{Dialect, Locale, PatternError, RenderError, Token, TokenKind};
 
 /// One lexical item of a pattern with its byte span in the original.
@@ -31,7 +29,11 @@ pub(crate) struct Item {
 #[derive(Clone, Debug)]
 pub(crate) enum ItemKind {
     Lit(String),
-    Field { letter: char, count: usize, ordinal: bool },
+    Field {
+        letter: char,
+        count: usize,
+        ordinal: bool,
+    },
     /// java.time `p` run.
     Pad(usize),
     /// java.time `[` or `]`.
@@ -168,13 +170,7 @@ fn spec_java(letter: char, count: usize) -> Result<Spec, String> {
         'Y' => match count {
             2 => year_java(NumField::WeekYear(Weeks::Locale), 2),
             1..=3 => Spec::num(NumField::WeekYear(Weeks::Locale), count),
-            _ => Spec::Num {
-                field: NumField::WeekYear(Weeks::Locale),
-                min: count as u8,
-                pad: Some(Pad::Zero),
-                two_digits: false,
-                sign: Sign::ExceedsPad,
-            },
+            _ => Spec::Num { field: NumField::WeekYear(Weeks::Locale), min: count as u8, pad: Some(Pad::Zero), two_digits: false, sign: Sign::ExceedsPad },
         },
         'Q' | 'q' | 'M' | 'L' => {
             let field = if matches!(letter, 'Q' | 'q') { TextField::Quarter } else { TextField::Month };

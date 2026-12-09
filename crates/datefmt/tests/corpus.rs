@@ -2,7 +2,7 @@
 //! pattern at every context must render byte-identically, and every pattern
 //! a library rejects must be rejected.
 
-use datefmt::{render, tokens_in, Dialect, Instant, Locale, RenderError, Zone};
+use datefmt::{Dialect, Instant, Locale, RenderError, Zone, render, tokens_in};
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
 
