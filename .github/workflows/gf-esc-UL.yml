@@ -1,0 +1,14 @@
+# globdiff GitHub filter oracle (research/globdiff/github/cases.py): case esc-UL
+name: gf-esc-UL
+on:
+  push:
+    branches: ["oracle/gha-filters-canary3"]
+    paths:
+      - "zz/\\L"
+      - "README"
+jobs:
+  j:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
