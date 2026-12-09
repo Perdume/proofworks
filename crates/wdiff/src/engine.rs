@@ -481,9 +481,13 @@ fn find_moves(sa: &Side, sb: &Side, ppairs: &[(u32, u32)]) -> Vec<Move> {
             k += 1;
         }
         if k < by_id.len() && by_id[k].0 == id {
-            used_a[by_id[k].1] = true;
+            let p = by_id[k].1;
+            used_a[p] = true;
             used_b[q] = true;
-            found.push((by_id[k].1, q, false));
+            // Equal tokens, but a number may be written differently: then show it as an edit.
+            let (x, y) = (&sa.text[sa.para_range(p)], &sb.text[sb.para_range(q)]);
+            let same = x.chars().filter(|&c| !is_space(c)).eq(y.chars().filter(|&c| !is_space(c)));
+            found.push((p, q, !same));
         }
     }
     // Edited: movable pairs in different regions (within one region the token diff shows the

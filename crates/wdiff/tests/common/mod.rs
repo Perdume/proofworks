@@ -464,12 +464,13 @@ pub fn check(a: &str, b: &str, d: &Diff, opts: &Options) -> Result<(), String> {
                 if ra.is_empty() == rb.is_empty() || o.a_range.is_empty() == ra.is_empty() {
                     return Err(format!("hunk {k}: move halves malformed"));
                 }
-                if h.parts.is_empty()
-                    && h.a_range.is_empty()
-                    && strip_ws(&a[o.a_range.clone()]) != strip_ws(&b[rb.clone()])
-                {
-                    // Exact move: same words (spacing aside).
-                    return Err(format!("hunk {k}: unedited move with different text"));
+                if h.parts.is_empty() && h.a_range.is_empty() {
+                    // Unedited move: the texts differ at most in what the options ignore.
+                    let inner = wdiff::diff(&a[o.a_range.clone()], &b[rb.clone()], &Options::EXACT);
+                    let allowed = |c: Class| c == Class::Space || (c == Class::Format && opts.ignore_number_format);
+                    if inner.hunks.iter().any(|x| !allowed(x.class)) {
+                        return Err(format!("hunk {k}: unedited move with different text"));
+                    }
                 }
             }
             _ => {}
