@@ -14,6 +14,7 @@ a person first types the command. Exit 0 when every binary passes.
 import concurrent.futures
 import json
 import os
+import re
 import pty
 import subprocess
 import sys
@@ -57,6 +58,21 @@ def run(path, args, stdin):
             os.close(k)
 
 
+# A usage section: "usage:" or a "USAGE" heading at the start of a line.
+USAGE = re.compile(r"^\s*usage\b", re.I | re.M)
+
+
+def uses_cli_std(crate_dir):
+    """True when some source file of the crate includes cli_std.rs."""
+    for dirpath, _, files in os.walk(os.path.join(crate_dir, "src")):
+        for f in files:
+            if f.endswith(".rs") and f != "cli_std.rs":
+                with open(os.path.join(dirpath, f), encoding="utf-8") as src:
+                    if "cli_std.rs\"" in src.read():
+                        return True
+    return False
+
+
 def check(binary, crate, version, crate_dir, bindir):
     path = os.path.join(bindir, binary)
     fails = []
@@ -68,9 +84,9 @@ def check(binary, crate, version, crate_dir, bindir):
     rc, help_out, err = run(path, ["--help"], "block")
     expect(rc is not None, "--help hangs (reads standard input before handling --help)")
     expect(rc == 0, f"--help exits {rc}, want 0")
-    expect("usage:" in help_out, "--help prints no 'usage:' on stdout")
+    expect(USAGE.search(help_out), "--help prints no usage section on stdout")
     expect(binary in help_out, f"--help does not name '{binary}'")
-    expect("exit status" in help_out, "--help does not describe the exit status")
+    expect("exit status" in help_out.lower(), "--help does not describe the exit status")
     expect(err == "", "--help writes to stderr")
 
     rc, out, _ = run(path, ["-h"], "block")
@@ -91,14 +107,19 @@ def check(binary, crate, version, crate_dir, bindir):
     rc, out, err = run(path, [], "tty")
     expect(rc is not None, "no arguments on a terminal: waits for input")
     expect(rc == 2, f"no arguments on a terminal exits {rc}, want 2")
-    expect("usage:" in err, "no arguments on a terminal: no usage on stderr")
+    expect(USAGE.search(err) or f"Try '{binary} --help'" in err,
+           "no arguments on a terminal: neither usage nor a --help hint on stderr")
 
     rc, _, _ = run(path, [], "null")
     expect(rc is not None, "no arguments with empty standard input: hangs")
     expect(rc in (0, 1, 2), f"no arguments with empty standard input exits {rc}, want 0, 1 or 2")
 
+    # Crates that include the shared module must carry an exact copy. A crate
+    # with its own CLI layer (proofkit) is held to the behavior checks above.
     copy = os.path.join(crate_dir, "src", "cli_std.rs")
-    if not os.path.exists(copy):
+    if not uses_cli_std(crate_dir):
+        pass
+    elif not os.path.exists(copy):
         fails.append(f"{os.path.relpath(copy, ROOT)} is missing (run scripts/cli-sync.sh)")
     elif open(copy, "rb").read() != open(STD, "rb").read():
         fails.append(f"{os.path.relpath(copy, ROOT)} differs from scripts/cli_std.rs (run scripts/cli-sync.sh)")
@@ -111,6 +132,9 @@ def check(binary, crate, version, crate_dir, bindir):
 # NASTY (or the named content); {d} a temporary directory.
 NASTY = 'a"b\\c\x01\x1f\x7f\t\u00e9\u2028z'
 JSON_CASES = [
+    ("proofkit", ["check", "url", "--json", "http://" + NASTY + "@x/"]),
+    ("proofkit", ["check", "int", "--json", "010", NASTY]),
+    ("proofkit", ["check", "json", "--json", '{"a":1e999,"' + NASTY + '":1}']),
     ("numguard", ["parse", "--json", NASTY]), ("numguard", ["detect", "--json", NASTY]),
     ("floatparse", ["parse", "--json", NASTY]), ("floatparse", ["detect", "--json", NASTY]),
     ("hexguard", ["decode", "--json", NASTY]), ("hexguard", ["detect", "--json", NASTY]),

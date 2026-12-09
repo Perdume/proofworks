@@ -6,6 +6,7 @@
 
 - 56개 크레이트, 전부 `cargo tree -e normal` 한 줄(외부 의존성 0). 대부분 `no_std` + `wasm32` 빌드.
 - 크레이트마다 CLI 하나와 `README.md`, `Makefile`(`verify` / `verify-full` 게이트).
+- 모든 바이너리가 같은 명령줄 규칙(`--help`, `--version`, 종료 코드 0/1/2, `--json` JSON Lines)을 따른다: [CLI.md](CLI.md).
 - 아직 알려진 빈틈과 후속 작업은 [GAPS.md](GAPS.md), 발굴 라운드별 기록은 [PROGRESS.md](PROGRESS.md).
 
 ## proofkit: 한 바이너리로 쓰기
@@ -154,6 +155,7 @@ make verify.<크레이트>  # 한 크레이트만, 예: make verify.tarsync
 make verify-full      # 느린 게이트 (긴 탐색, 큰 코퍼스, 오라클 재실행)
 make hygiene          # 외부 의존성 0 확인
 make list             # 게이트에 참여하는 크레이트 목록
+make cli              # 모든 바이너리의 명령줄 규칙 검사 (CLI.md)
 ```
 
 필요한 도구: Rust stable(1.85 이상)과 `rustup target add wasm32-unknown-unknown`, Python 3.
