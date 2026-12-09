@@ -127,7 +127,11 @@ pub enum Hazard {
     /// and so on for the keys in research/gitconfig/typed. git does not
     /// skip it: the command that reads the key dies
     /// (`fatal: bad boolean config value 'maybe' for 'core.bare'`), and for
-    /// `core.*` that is every command.
+    /// `core.*` that is every command. Also a word git does not know at a
+    /// key that takes one of a list (`push.default = currnet`,
+    /// research/gitconfig/enums), and a refspec git cannot parse at
+    /// `remote.<name>.fetch` or `.push` (`+refs/heads/*:refs/remotes/origin`
+    /// stops `git status`, research/gitconfig/refspecs).
     BadValue,
     /// A number git parses and then refuses (a range check):
     /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
@@ -464,8 +468,9 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, Hazard::IgnoredUrlSection);
             }
         }
-        if let Some(h) =
-            typed_value(e.key(), e.value()).or_else(|| choice_value(e.key(), e.value()))
+        if let Some(h) = typed_value(e.key(), e.value())
+            .or_else(|| choice_value(e.key(), e.value()))
+            .or_else(|| refspec_value(e.key(), e.value()))
         {
             push(at, h);
         }
@@ -758,6 +763,7 @@ mod choices;
 mod commands;
 mod keys;
 mod known;
+mod refspec;
 
 /// A key whose value git checks against a list of words
 /// (research/gitconfig/enums).
@@ -795,6 +801,47 @@ fn choice(key: &[u8]) -> Option<&'static Choice> {
     buf[sec.len()..sec.len() + 3].copy_from_slice(b".*.");
     buf[sec.len() + 3..].copy_from_slice(name);
     find(buf)
+}
+
+/// Whether `key` holds refspecs: `Some(true)` for `remote.<name>.fetch`,
+/// `Some(false)` for `remote.<name>.push`.
+fn refspec_key(key: &[u8]) -> Option<bool> {
+    match crate::key::split3(key) {
+        (b"remote", Some(_), b"fetch") => Some(true),
+        (b"remote", Some(_), b"push") => Some(false),
+        _ => None,
+    }
+}
+
+/// [`Hazard::BadValue`] for a refspec git cannot parse at
+/// `remote.<name>.fetch` or `remote.<name>.push` (`+refs/heads/*:refs/remotes/origin`,
+/// a pattern on one side only): `git status`, `branch`, `fetch` and `push`
+/// die with "invalid refspec".
+fn refspec_value(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    let fetch = refspec_key(key)?;
+    let v = parse::cstr(value?);
+    (!refspec::refspec_ok(v, fetch)).then_some(Hazard::BadValue)
+}
+
+/// For a refspec git cannot parse at `remote.<name>.fetch` or
+/// `remote.<name>.push`, one close to it that git parses: blanks removed,
+/// or `/*` added to the side of a pattern that lacks it.
+///
+/// ```
+/// use gitconfig::lint::suggest_refspec;
+/// assert_eq!(
+///     suggest_refspec(b"remote.origin.fetch", b"+refs/heads/*:refs/remotes/origin").as_deref(),
+///     Some(&b"+refs/heads/*:refs/remotes/origin/*"[..])
+/// );
+/// assert_eq!(suggest_refspec(b"remote.origin.fetch", b"+refs/heads/*:refs/remotes/origin/*"), None);
+/// ```
+pub fn suggest_refspec(key: &[u8], value: &[u8]) -> Option<Vec<u8>> {
+    let fetch = refspec_key(key)?;
+    let v = parse::cstr(value);
+    if refspec::refspec_ok(v, fetch) {
+        return None;
+    }
+    refspec::repair(v, fetch)
 }
 
 /// [`Hazard::BadValue`] for a value git does not accept at a [`Choice`]

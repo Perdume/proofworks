@@ -139,6 +139,10 @@ measured on git 2.43 and 2.52.0 (FINDINGS.md §12): `push.default = currnet`
 or `advice.detachedHead = flase` stops every git command, and `lint`
 reports it as `BadValue` with the word it most likely means
 (`lint::suggest_value`; the CLI prints "did you mean 'current'?").
+It also parses `remote.<name>.fetch` and `.push` as git does (FINDINGS.md
+§15): `fetch = +refs/heads/*:refs/remotes/origin`, with the `/*` missing,
+stops `git status`, `branch`, `fetch` and `push`, and the CLI offers
+`+refs/heads/*:refs/remotes/origin/*` (`lint::suggest_refspec`).
 
 `lint` reports settings git ignores without a word (FINDINGS.md §11): a key
 git does not know that is one or two edits from one it does (`UnknownKey`;

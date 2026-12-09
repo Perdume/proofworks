@@ -57,6 +57,12 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   `~no-such-user/`), with a control that proves the command reads it;
   `crates/gitconfig/tests/paths.rs` holds `lint::path_key` to it.
   FINDINGS.md §14.
+- `refspecs/probe.py` → `refspecs-git-*.tsv`: 6,446 refspecs (every
+  string up to 4 characters over `a * : + ^ / . @`, common refspecs and
+  mutations of them), each as `remote.origin.fetch` and as
+  `remote.origin.push` in `git status`: whether git died with "invalid
+  refspec". `crates/gitconfig/tests/refspecs.rs` holds lint to it.
+  FINDINGS.md §15.
 - `keys/`: `run.sh` → `keys-git-2.43.txt`, `keys-git-2.52.txt`
   (`git help --config`) and `keys-source-2.52.txt` (`extract.py` over the
   2.52.0 sources); `gen.py` writes `crates/gitconfig/src/lint/keys.rs`.

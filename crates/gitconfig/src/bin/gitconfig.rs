@@ -644,6 +644,18 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             None => summary.to_string(),
         },
         lint::Hazard::BadValue => {
+            let refspec = at_line().find(|e| {
+                matches!(e.section(), b"remote")
+                    && e.subsection().is_some()
+                    && matches!(e.name(), b"fetch" | b"push")
+            });
+            if let Some(e) = refspec {
+                let base = "git cannot parse this refspec: git status, branch, fetch and push die";
+                return match e.value().and_then(|v| lint::suggest_refspec(e.key(), v)) {
+                    Some(r) => format!("{base}: did you mean '{}'?", String::from_utf8_lossy(&r)),
+                    None => base.to_string(),
+                };
+            }
             match at_line().find_map(|e| lint::suggest_value(e.key(), e.value()?)) {
                 Some(w) => format!("{summary}: did you mean '{w}'?"),
                 None => summary.to_string(),
