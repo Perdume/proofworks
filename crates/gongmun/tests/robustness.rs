@@ -281,6 +281,37 @@ fn linear_time() {
             "{u:?}: x4 input took x{ratio:.1} time ({a:.4}s -> {b:.4}s)"
         );
     }
+    // JSON with UTF-16 offsets for many findings in a long text
+    let busy = "장소:본관 2026.12.9 ".repeat(20_000);
+    let found = check(&busy, &Options::default());
+    let t = Instant::now();
+    let json = gongmun::findings_json(&busy, &found);
+    let js = t.elapsed().as_secs_f64();
+    assert!(
+        js < 1.0,
+        "findings_json took {js:.2}s for {} findings",
+        found.len()
+    );
+    // offsets agree with counting from the start, also for unsorted input
+    let mut rev = found.clone();
+    rev.reverse();
+    let tail = &rev[..50];
+    let one: String = tail
+        .iter()
+        .map(|f| gongmun::findings_json(&busy, core::slice::from_ref(f)))
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(
+        gongmun::findings_json(&busy, tail),
+        format!(
+            "[{}]",
+            one.replace("],[", ",")
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+        )
+    );
+    assert!(json.len() > busy.len());
+    let busy_count = found.len();
     // a long realistic document
     let doc = "1. 일시: 2026. 12. 9.(수) 14:00~16:00\n  가. 장소: 본관 3층, 회의실\n  나. 예산: 금113,560원(금일십일만삼천오백육십원)\n".repeat(5_000);
     let t = Instant::now();
@@ -288,7 +319,9 @@ fn linear_time() {
     let secs = t.elapsed().as_secs_f64();
     assert!(secs < 2.0);
     println!(
-        "linear time: 21 adversarial patterns, x4 input -> at most x{worst:.1} time; {:.1} MB document checked in {:.0} ms ({} findings)",
+        "linear time: 21 adversarial patterns, x4 input -> at most x{worst:.1} time; findings_json for {} findings in {:.0} ms; {:.1} MB document checked in {:.0} ms ({} findings)",
+        busy_count,
+        js * 1000.0,
         doc.len() as f64 / 1e6,
         secs * 1000.0,
         found.len()
