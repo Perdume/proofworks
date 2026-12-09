@@ -5,8 +5,7 @@ sheet into a courier's invoice upload form, a staff list into another system's f
 and an offline single-file web app (안올림 · 양식 변환기) built from the same Rust code. No
 dependency outside this workspace: [`zipkit`](../zipkit) (ZIP), [`hanenc`](../hanenc) (CP949
 and encoding detection), [`csvguard`](../csvguard) (CSV), [`ooxml`](../ooxml) (.xlsx writer),
-[`sheetmap`](../sheetmap) (recipes), and for now a stand-in for `xlsxread`, which has not merged
-yet (see [Stand-ins](#stand-ins)).
+[`sheetmap`](../sheetmap) (recipes) and [`xlsxread`](../xlsxread) (cells as Excel shows them).
 
 ## 사용법
 
@@ -112,19 +111,6 @@ The `wasm32` build exports `mem_alloc`, `mem_free` and `op_open`, `op_form`, `op
 as `--json` after its `input`, `ok` and `findings` ([CLI.md](../../CLI.md); `convert` lists each
 value to check as a `sheetform/<kind>` finding, an empty required cell `high`). Only `src/wasm.rs` has `unsafe`.
 
-## Stand-ins
-
-One engine this product bundles has not merged yet. `src/standin/` holds a stand-in with the
-API of its contract, so the product, its gate and the app work now; when it merges, the module
-goes away and `lib.rs` imports the crate.
-
-| Module | Engine | Contract |
-|---|---|---|
-| `standin::xlsxread` | `xlsxread` (brief R2-01) | `Workbook::open(parts)`, `sheets()`, `read(i) -> Table { rows: Vec<Vec<Cell>>, merged, max_col }`, `Cell { value, display, formula }` |
-
-The stand-in reads what this product needs and is tested only through it; the engine's
-own gate (thousands of generated workbooks against openpyxl and LibreOffice) is its own.
-
 ## How it is checked
 
 `make verify.sheetform` (no network, no LibreOffice):
@@ -133,9 +119,9 @@ own gate (thousands of generated workbooks against openpyxl and LibreOffice) is 
 fixtures: 6 pairs (3 order-sheet shapes x 2 forms), 561 cells and 14 findings as expected; recipes round-trip; outputs read back; deterministic
 forms and suggestions: 2 forms read; 15 suggested columns as a person would pick them, 운임구분 (no source column) left empty
 sheetform robustness: 14000 mutated sources, forms and recipes, no panic
-sheetform 100,000 rows: CSV 13.0 MB -> .xlsx 4.7 MB in 1666 ms (read, recipe, write, zip), read back equal
+sheetform 100,000 rows: CSV 13.0 MB -> .xlsx 4.8 MB in 1668 ms (read, recipe, write, zip), read back equal
 sheetform readers: 1,122 cells read back as expected by openpyxl, pandas, python csv
-sheetform app: dist is fresh: sheetform.html 885,269 B, sheetform.artifact.html 885,083 B (WASM 623,992 B, budget 1,500,000 B)
+sheetform app: dist is fresh: sheetform.html 1,087,441 B, sheetform.artifact.html 1,087,255 B (WASM 775,622 B, budget 1,500,000 B)
 app engine (dist/sheetform.html WASM + glue in Node): 6 files byte-identical to the CLI with identical reports; open, form, suggest, recipe round trip identical; garbage refused
 ```
 

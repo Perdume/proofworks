@@ -17,16 +17,14 @@
 //!   keep their zeros) or CSV (UTF-8 with BOM, or CP949 for older upload pages).
 //!
 //! Engines: `zipkit` (ZIP), `hanenc` (CP949, encodings), `csvguard` (CSV), `ooxml` (.xlsx
-//! writer), `sheetmap` (recipes), and `xlsxread` (a stand-in in [`standin`] until it merges).
+//! writer), `sheetmap` (recipes) and `xlsxread` (cells as Excel shows them).
 #![deny(unsafe_code)]
 
 pub mod json;
-pub mod standin;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
 pub use sheetmap;
-use standin::xlsxread;
 
 use json::Json;
 use sheetmap::{ColRef, PhoneStyle, Recipe, Step, Table};
