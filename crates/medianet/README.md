@@ -58,8 +58,13 @@ sorted columns: it sorts the three columns of one vector of pixels in registers,
 left and right neighbour columns by shifting those sorted vectors one pixel against the
 previous and next vector (`valignq` + `vpalignr` and friends), runs `sel3x3`, and writes
 the row. Each source row is loaded three times (from cache) and each output row stored once; the row two
-below is prefetched. The other windows and the portable path sort columns into an
-L1-sized strip buffer and select from it.
+below is prefetched. The 5x5 filter on AVX-512 and AVX2 sorts the five rows of each column
+of a 1 KiB strip into five rank rows that stay in L1, then runs `sel5x5` on unaligned loads
+of them, which the CPU folds into the min/max instructions: no spills, no shuffles, and
+almost nothing but the 104 min/max ops per vector on the two vector ALU ports (keeping the
+5x5 column sorts in registers like 3x3 spills 34 times per vector on AVX2;
+`research/medianet/RESULTS.md` 4.3). 7x7 and the portable path sort columns into a row
+buffer and select from it.
 
 The 7x7 kernel cannot be checked on all 2^49 inputs. It is verified compositionally:
 `sort7` is a sorting network (2^7 vectors) and `sel7x7` returns the median for every input
@@ -81,21 +86,29 @@ One thread, Mpix/s, 4096x4096, on a 4 vCPU KVM guest of an Intel Xeon (Granite R
 arrays. This shared VM drifts by 15-30% from minute to minute, so
 [`research/medianet/bench/interleaved.py`](../../research/medianet/bench/interleaved.py)
 `--rounds 7` alternates the contenders case by case; the table keeps each contender's best
-round and gives the per-round ratio's median in parentheses. OpenCV has no AVX-512 code for
-`medianBlur` and does not use IPP for it here (same speed with either disabled), so the
-AVX2 column is the like-for-like comparison.
+round and gives the per-round ratio's median in parentheses.
 
-| window | type | OpenCV 5.1 | medianet AVX-512 | ratio | medianet AVX2 | ratio |
-|---|---|---:|---:|---:|---:|---:|
-| 3x3 | u8  | 5,733 | 9,772 | 1.70 (1.74) | 9,342 | 1.63 (1.66) |
-| 3x3 | u16 | 3,668 | 4,708 | 1.28 (1.26) | 4,543 | 1.24 (1.19) |
-| 3x3 | f32 | 1,364 | 1,513 | 1.11 (1.07) | 1,603 | 1.17 (1.08) |
-| 5x5 | u8  | 1,097 | 2,063 | 1.88 (1.84) | 1,902 | 1.73 (1.71) |
-| 5x5 | u16 |   593 |   924 | 1.56 (1.54) |   872 | 1.47 (1.45) |
-| 5x5 | f32 |   436 |   459 | 1.05 (1.06) |   389 | 0.89 (0.90) |
-| 7x7 | u8  |  31.3 |   800 | 25.6 (26.6) |   754 | 24.1 (25.0) |
-| 7x7 | u16 | n/a (8-bit only) | 383 | | 356 | |
-| 7x7 | f32 | n/a | 234 | | 160 | |
+OpenCV dispatches `medianBlur` to AVX-512 on this CPU. The AVX-512 columns compare with
+OpenCV as installed; the AVX2 columns compare with the same OpenCV restricted to AVX2 by
+`OPENCV_CPU_DISABLE=AVX512-SKX,AVX512-CLX` (a separate run, so its OpenCV column differs).
+(An earlier version of this table assumed OpenCV had no AVX-512 path and set the AVX2
+column against OpenCV's AVX-512 code; `RESULTS.md` 4.3 has the details.)
+
+| window | type | OpenCV AVX-512 | medianet AVX-512 | ratio | OpenCV AVX2 | medianet AVX2 | ratio |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 3x3 | u8  | 5,711 | 9,685 | 1.70 (1.70) | 3,970 | 12,439 | 3.13 (3.07) |
+| 3x3 | u16 | 3,938 | 6,762 | 1.72 (1.26) | 3,877 | 5,950 | 1.53 (1.52) |
+| 3x3 | f32 | 1,992 | 2,946 | 1.48 (1.13) | 1,488 | 2,172 | 1.46 (1.38) |
+| 5x5 | u8  | 1,117 | 2,208 | 1.98 (2.00) | 1,004 | 2,313 | 2.30 (2.28) |
+| 5x5 | u16 |   599 | 1,135 | 1.90 (1.90) |   577 | 1,034 | 1.79 (1.78) |
+| 5x5 | f32 |   456 |   692 | 1.52 (1.50) |   263 |   504 | 1.91 (1.90) |
+| 7x7 | u8  |  30.5 |   849 | 27.8 (27.0) |  30.9 |   761 | 24.6 (24.7) |
+| 7x7 | u16 | n/a (8-bit only) | 383 | | n/a | 356 | |
+| 7x7 | f32 | n/a | 234 | | n/a | 160 | |
+
+Measured 2026-12-09 13:12-13:17 UTC. The medianet AVX2 path is also ahead of OpenCV's
+AVX-512 code in every cell (same run as the AVX-512 columns, median per-round ratio): 3x3
+u8 1.59, u16 1.23, f32 1.14; 5x5 u8 2.01, u16 1.89, f32 1.19; 7x7 u8 25.2.
 
 The 7x7 `u16`/`f32` cells come from `medianet bench 4096 4096`. Smaller images fit in L2
 and the 3x3 ratios grow; larger ones are bound by memory bandwidth that other tenants of
@@ -111,7 +124,7 @@ before the prefetch was added). 3x3, AVX-512, median per-round ratio, 7 rounds:
 
 Outputs are byte-identical to OpenCV for every `u8` and `u16` cell above (checked by the
 same script before timing). All four cores (`median_filter_threads`, AVX-512, `u8`):
-3x3 20,975, 5x5 5,349, 7x7 2,412 Mpix/s.
+3x3 20,975, 5x5 6,751 (5,349 before the strip rows), 7x7 2,412 Mpix/s.
 
 Rust alternatives for comparison: `imageproc::filter::median_filter` uses a sliding
 histogram (Huang, O(r) per pixel); the phase-0 probe measured that family at 36-44 Mpix/s
@@ -123,8 +136,9 @@ for 5x5 `u8` on this machine.
 unsafe audit, `no_std` and `wasm32` builds, exhaustive verification of every kernel with
 its live-op header rechecked, and the differential tests against the sort-based reference:
 every type x size x method x ISA path, every 3x3 width from 1 to 200 (each vector-tail
-case) and widths up to 5,000 (strip boundaries), threaded against single-threaded, plus
-1,000 random images. `make verify-full` adds
+case) and widths up to 5,000 (strip boundaries), every 5x5 width from 1 to 300 (`f32` with
+ties, signed zeros and infinities, and `u8`), 5x5 rows across the 1 KiB strips of the x86
+rows for all seven types, threaded against single-threaded, plus 1,000 random images. `make verify-full` adds
 the throughput floor (5x5 `u8` >= 396 Mpix/s) and re-proves the DRAT lower-bound
 certificates of `research/medianet/exact/certs/`.
 

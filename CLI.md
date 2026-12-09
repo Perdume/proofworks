@@ -84,8 +84,8 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - 목록을 보여 주는 명령(`gongmun rules`, `neiscount limits`·`rules`, `devfacts tools`)은 입력이 없으므로 각자의 JSON을 그대로 쓴다. `sheetmerge --opts`는 웹 페이지와 같은 입출력이 목적이라 페이지가 받는 JSON 그대로다.
 - `tablediff merge --json`은 표를 표준출력에 쓰므로 `-o`가 없으면 JSON 줄을 표준오류에 쓴다.
 - `mdparse --json`과 `hwp5read --json`은 보고서가 아니라 읽은 문서 자체(출력 형식)다.
+- `aidoc show --json`은 보고서가 아니라 웹 페이지가 보여 주는 답변 설명(미리보기 HTML, 깨끗한 글, 요약, 공문 점검) 그대로이고, 페이지의 WASM이 주는 객체와 같다.
 - `xlsxread --json`도 보고서가 아니라 통합문서의 시트와 셀(출력 형식)이다. 실행 전체에 객체 하나(`date1904`, `sheets`)를 쓰고, 읽을 수 없는 통합문서는 종료 1과 표준오류 한 줄이다.
-- 이번 통일 뒤에 들어온 img2pdf, inkmask, sheetform, stampcut의 `--json`은 아직 각자의 보고서 모양이다.
 
 `make cli`는 `--help`에 `--json`이 있는 바이너리마다 위 형식을 실제로 확인하는 사례가 있는지 본다. 사례가 없고
 위 예외 목록(`scripts/cli-conformance.py`의 `JSON_OWN`)에도 없으면 실패하므로, 새 도구는 처음부터 이 형식으로 들어온다.
@@ -110,7 +110,7 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
   `src/cli_std.rs`로 복사한다. 복사본이 원본과 다르면 `make cli`가 실패한다. 고칠 때는 `scripts/cli_std.rs`를 고치고 `scripts/cli-sync.sh`를 돌린다.
 - proofkit은 자체 CLI 계층을 쓰지만 같은 검사(도움말, 버전, 사용 오류, 터미널, JSON)를 통과해야 한다.
 - [scripts/cli-conformance.py](scripts/cli-conformance.py)는 바이너리마다 표준입력을 열어 둔 파이프, 터미널(pty), `/dev/null` 세 가지로
-  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 48개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
+  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 52개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
 
 ## 이번 통일로 바뀐 동작
 
@@ -125,6 +125,10 @@ U+2028/U+2029까지 이스케이프하므로 어떤 입력이 들어와도 한 �
 - [dockerguard](crates/dockerguard)·[hclguard](crates/hclguard) `lint --json`: 배열 하나 대신 파일마다 한 줄(JSON Lines), rule 이름은 `dockerguard/runs-as-root`처럼 도구 접두사 + 케밥 이름(기존 코드 `DG201`은 `code` 필드에 남음).
 - [multiguard](crates/multiguard)·[tarsync](crates/tarsync)·[mimeguard](crates/mimeguard)·[urlguard](crates/urlguard)·[dataurlguard](crates/dataurlguard)·[ipresolve](crates/ipresolve) `--json`: 기존 필드는 그대로 두고 `input`, `ok`, `findings`를 추가했다. ipresolve가 `\xNN`처럼 JSON이 아닌 이스케이프를 쓰던 문제도 고쳤다.
 - 나중에 들어온 15개 도구의 `--json`: 보고서 앞에 `input`, `ok`, `findings`가 붙었다. 이름이 겹친 필드는 옮겼다(ooxmlscan `findings`→`places`, gongmun·neiscount `check`의 목록→`details`). [kmask](crates/kmask) `scan`은 파일마다 한 줄(이전엔 항목마다 한 줄)이고 개인정보를 찾으면 종료 1(이전 0). [secretmask](crates/secretmask) `--check --json`은 비밀이 있는 파일마다 한 줄이고 끝의 요약 객체가 없어졌다(요약은 표준오류). [jpegmeta](crates/jpegmeta)·[zipfix](crates/zipfix)는 읽지 못한 파일도 `{"input","ok":false,"error"}` 한 줄을 쓴다.
+- [img2pdf](crates/img2pdf): `--json`과 `inspect` 줄 앞에 `input`, `ok`, `findings`가 붙었고, 거절된 그림도 `--json`이면 한 줄을 쓴다.
+- [stampcut](crates/stampcut): `--json`과 `inspect` 줄 앞에 `input`, `ok`, `findings`가 붙었다. 읽을 수 없는 그림과 잉크가 없는 그림은 종료 1(이전 2), `--json`이면 `ok: false` 한 줄.
+- [inkmask](crates/inkmask) `--json`: 보고서 앞에 `input`, `ok`, `findings`(잉크가 없으면 `inkmask/no-ink`)가 붙었고, 그림이 아닌 입력도 `ok: false` 한 줄을 쓴다(종료 1 그대로).
+- [sheetform](crates/sheetform) `--json`(inspect, form, convert): 보고서 앞에 `input`, `ok`, `findings`(convert는 확인할 값마다 `sheetform/<종류>`, 빈 필수 칸은 `high`)가 붙었고, 거절된 파일·레시피도 `ok: false` 한 줄을 쓴다.
 - [sheetdiff](crates/sheetdiff) `--json`: 비교 결과 앞에 `input`(두 파일), `ok`(같음), `findings`(추가·삭제·바뀐 줄, 열 변화, 겹치는 키는 `high`)가 붙었다.
 - [wdiff](crates/wdiff) `--json`: `stats`, `hunks` 앞에 `input`(두 파일), `ok`(바뀐 것 없음), `findings`(바뀐 종류마다 하나, 금액·날짜·기간·비율·조항은 `high`)가 붙었다.
 - 값을 하나씩 받는 도구는 인자가 없으면 표준입력 줄을 값으로 읽는다(`fastdate conv`는 터미널에서도 인자를 받으면 바로 출력).

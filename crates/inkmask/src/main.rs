@@ -23,7 +23,8 @@ options:
   --recolor #rrggbb   paint all kept ink this colour
   --trim              write only the box around the ink
   --mask              write the alpha plane as PGM (P5) instead
-  --json              print a JSON report on stdout (on stderr when <out> is -)
+  --json              one JSON line on stdout (on stderr when <out> is -): input, ok,
+                      findings, then the ink, paper, threshold and box found
   -h, --help          this text
   -V, --version       version
   --                  what follows is a file name, even if it starts with -
@@ -251,13 +252,23 @@ fn run(a: &Args) -> Result<(), Failure> {
         std::fs::write(&a.output, &file).map_err(|e| Failure::Io(format!("{}: {e}", a.output)))?;
     }
     if a.json {
-        if a.output == "-" {
-            eprintln!("{}", report(&o));
+        let found = if o.ink_pixels == 0 {
+            vec![cli::finding_json("inkmask/no-ink", "medium", "no ink was found: the output is all transparent")]
         } else {
-            println!("{}", report(&o));
-        }
+            Vec::new()
+        };
+        json_out(a, &cli::json_line(&a.input, true, &found, &report(&o)));
     }
     Ok(())
+}
+
+/// A `--json` line: standard output, or standard error when the picture goes there.
+fn json_out(a: &Args, line: &str) {
+    if a.output == "-" {
+        eprintln!("{line}");
+    } else {
+        println!("{line}");
+    }
 }
 
 fn main() {
@@ -272,6 +283,11 @@ fn main() {
         Ok(()) => {}
         Err(Failure::Io(e)) => cli::fatal(e),
         Err(Failure::Picture(e)) => {
+            if a.json {
+                // Not a picture is a line too (CLI.md), still exit 1.
+                let f = cli::finding_json("inkmask/not-a-picture", "high", &e);
+                json_out(&a, &cli::json_line(&a.input, false, &[f], &format!("{{\"error\":{}}}", cli::json_str(&e))));
+            }
             eprintln!("inkmask: {e}");
             std::process::exit(cli::EXIT_FAIL);
         }

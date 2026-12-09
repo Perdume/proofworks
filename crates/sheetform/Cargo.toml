@@ -23,3 +23,4 @@ hanenc = { version = "=0.1.0", path = "../hanenc" }
 csvguard = { version = "=0.1.0", path = "../csvguard" }
 ooxml = { version = "=0.1.0", path = "../ooxml", default-features = false }
 sheetmap = { version = "=0.1.0", path = "../sheetmap", default-features = false }
+xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false }

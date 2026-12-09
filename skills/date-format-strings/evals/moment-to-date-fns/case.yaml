@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: moment-to-date-fns
+expected_outcome: |
+  Maps the moment tokens to date-fns: YYYY to yyyy and DD to dd (date-fns throws on YYYY and
+  DD, where they would mean week-year and day of year), MM, mm unchanged. Points out that hh is a
+  12-hour clock with no AM/PM marker in the original, so 01:05 and 13:05 print the same, and
+  proposes HH:mm (or hh:mm a). Checks the date-fns pattern with datefmt (render or lint with -d
+  date-fns) or the date_format tool.

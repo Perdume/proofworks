@@ -173,6 +173,7 @@ JSON_CASES = [
     ("multiguard", ["verify", "--json", "-b", "x", "{f:" + NASTY + "}"]),
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
+    ("yamlguard", ["check", "--json", "{f:k: [v, &a w, *a]\n}", "{f:k: '" + NASTY.replace("'", "''") + "'\n" + NASTY + ": x\n}", "{f:" + NASTY + "}"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
     ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
     ("textmeasure", ["--json", NASTY, "a\u200d\U0001F600"]), ("textmeasure", ["--json", "--unit", "js", "--max", "3", NASTY]),
@@ -221,10 +222,30 @@ JSON_CASES = [
         {"lockfileVersion": 3, "packages": {"": {}, "node_modules/" + NASTY: {"version": "1.0.0" + NASTY}}}) + "}"]),
     ("wdiff", ["--json", "{f:계약금 1,000,000원 " + NASTY + "\n}", "{f:계약금 2,000,000원 " + NASTY + "\n}"]),
     ("wdiff", ["--json", "{f:" + NASTY + "}", "{f:" + NASTY + "}"]),
+    ("saenggibu", ["--json", "--area", "behavior", "{f:" + NASTY + " 토익 900점\n}"]),
+    ("saenggibu", ["--batch", "{r:apps/saenggibu/tests/fixtures/class-high.xlsx}", "--json"]),
+    ("saenggibu", ["--batch", "{f:이름,세특\n" + NASTY.replace('"', "'") + ",\"" + NASTY.replace('"', '""') + "\"\n}", "--json"]),
     ("sheetdiff", ["--json", "{r:apps/sheetdiff/tests/fixtures/stock-old.xlsx}",
                    "{r:apps/sheetdiff/tests/fixtures/stock-new.xlsx}", "--key", "품번"]),
     ("sheetdiff", ["--json", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}", "{f:이름,값\n" + NASTY.replace(",", "") + ",1\n}"]),
+    ("img2pdf", ["inspect", "{r:apps/img2pdf/tests/fixtures/phone-samsung.jpg}", "{f:" + NASTY + "}"]),
+    ("img2pdf", ["--json", "{r:apps/img2pdf/tests/fixtures/phone-samsung.jpg}", "-o", "{f:}"]),
+    ("img2pdf", ["--json", "{r:apps/img2pdf/tests/fixtures/lossy.webp}", "-o", "{f:}"]),
+    ("stampcut", ["{r:apps/stampcut/tests/fixtures/seal-round-scan.png}", "--json", "-o", "{f:}"]),
+    ("stampcut", ["{f:" + NASTY + "}", "--json", "-o", "{f:}"]),
+    ("stampcut", ["inspect", "{r:apps/stampcut/tests/fixtures/seal-square-photo.jpg}"]),
+    ("inkmask", ["{f:P5\n4 4\n255\n" + "\x7f" * 5 + "\x05\x05\x7f\x7f\x05\x05" + "\x7f" * 5 + "}", "{f:}", "--json"]),
+    ("inkmask", ["{f:" + NASTY + "}", "{f:}", "--json"]),
+    ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}",
+                   "{r:crates/sheetform/tests/data/recipes/b-upload.json}", "-o", "{f:}", "--json"]),
+    ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}", "{f:" + NASTY + "}", "--json"]),
+    ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
+    ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
+    ("doctext", ["--json", "--revisions", "show", "{r:crates/doctext/tests/data/hand-word.docx}",
+                 "{r:crates/doctext/tests/data/old-word.doc}"]),
+    ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),
+    ("doctext", ["--sniff", "--json", "{f:" + NASTY + "}", "{r:crates/doctext/tests/data/hand-hangul.hwpx}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary
@@ -236,8 +257,7 @@ JSON_OWN = {
     "hwp5read": "--json is the document read from the .hwp file, an output format, not a report",
     "xlsxread": "--json is the workbook's sheets and cells, an output format, not a report",
     "devfacts": "tools --json is the MCP tools/list catalog; there is no input",
-    # Joined after the second round; their reports still have their own shape.
-    "img2pdf": "pending", "inkmask": "pending", "sheetform": "pending", "stampcut": "pending",
+    "aidoc": "show --json is what the page shows (preview, clean text, summary, 공문 check), the WASM's own object",
 }
 
 
