@@ -138,6 +138,7 @@ def check(binary, crate, version, crate_dir, bindir):
 # likely to break a hand-written JSON writer. {f:TEXT} is a temporary file
 # holding TEXT; {r:PATH} a file of this repository.
 NASTY = 'a"b\\c\x01\x1f\x7f\t\u00e9\u2028z'
+PRINTABLE = 'a"b\\c \u00e9\u2028z'
 JSON_CASES = [
     ("proofkit", ["check", "url", "--json", "http://" + NASTY + "@x/"]),
     ("proofkit", ["check", "int", "--json", "010", NASTY]),
@@ -244,6 +245,11 @@ JSON_CASES = [
     ("sheetform", ["convert", "{r:crates/sheetform/tests/data/sources/b-legacy.csv}", "{f:" + NASTY + "}", "--json"]),
     ("sheetform", ["inspect", "--json", "{f:이름," + NASTY.replace(",", "") + "\n1,2\n}"]),
     ("sheetform", ["form", "--json", "{r:crates/sheetform/tests/data/forms/invoice-form.xlsx}"]),
+    # Rosters and titles refuse control characters (exit 2), so these carry the rest.
+    ("drawproof", ["roster", "--json", "{f:김민준\n" + PRINTABLE + "\n김민준\n}"]),
+    ("drawproof", ["verify", "--json", "{f:" + NASTY + "}"]),
+    ("drawproof", ["announce", "--json", "--title", PRINTABLE, "--roster", "{f:a\nb\n}",
+                   "--secret", "00112233445566778899aabbccddeeff", "--order"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
     ("pdfpages", ["info", "--json", "{r:crates/pdfpages/tests/data/bad-offsets.pdf}"]),
     ("pdfpages", ["info", "--json", "{f:" + NASTY + "}"]),
