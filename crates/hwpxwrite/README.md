@@ -10,7 +10,7 @@ it into the parts of an HWPX package, and the bundle packs them with `zipkit`.
 
 | model | in Hangul |
 |---|---|
-| `Heading { level: 1..=6 }` | paragraph styles **개요 1 .. 개요 6** (outline level 1..6): shows in the outline pane and in a generated table of contents. `Options::report()` / `gongmun()` number them through Hangul's outline numbering `1.` `가.` `1)` `가)` `(1)` `(가)`; numbered headings are at most one level below the heading before (the first is level 1), so an answer that starts at `###` reads `1.`, not `1)` under an invisible `1.` (the same rule as `docxwrite`) |
+| `Heading { level: 1..=6 }` | paragraph styles **개요 1 .. 개요 6** (outline level 1..6): shows in the outline pane and in a generated table of contents. `Options::report()` / `gongmun()` number them through Hangul's outline numbering `1.` `가.` `1)` `가)` `(1)` `(가)`; a numbered heading's level is its depth among the open headings (`###` `###` `####` `##` → levels 1 1 2 1), so an answer that starts at `###` reads `1.`, not `1)` under an invisible `1.` |
 | `Paragraph` | style **본문** (no indent), justified |
 | runs: bold, italic, underline, strike, super/subscript | character shapes (`hh:bold`, `hh:italic`, underline `BOTTOM`, strikeout `SOLID`, `hh:supscript` / `hh:subscript`) |
 | inline `code` | code font (Courier New / 함초롬돋움) on a light shade |

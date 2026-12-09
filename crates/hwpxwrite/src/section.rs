@@ -45,10 +45,20 @@ pub(crate) struct Body<'a> {
     next_obj_id: u32,
     sec_pr_pending: bool,
     page_break: bool,
-    /// Level of the last heading (0 before the first), for numbered headings.
-    heading: u8,
+    /// Model levels of the open headings, for numbered headings.
+    open_headings: Vec<u8>,
     /// Plain text for the preview part.
     pub preview: String,
+}
+
+/// Close the open headings at `level` or deeper, open this one, and return its
+/// depth: `###`, `###`, `####`, `##` → 1, 1, 2, 1.
+fn nest_heading(open: &mut Vec<u8>, level: u8) -> u8 {
+    while open.last().is_some_and(|&l| l >= level) {
+        open.pop();
+    }
+    open.push(level);
+    open.len() as u8
 }
 
 /// Display width of text in table sizing (wide characters count 2).
@@ -164,7 +174,7 @@ impl<'a> Body<'a> {
             next_obj_id: 1,
             sec_pr_pending: true,
             page_break: false,
-            heading: 0,
+            open_headings: Vec::new(),
             preview: String::new(),
         }
     }
@@ -247,10 +257,9 @@ impl<'a> Body<'a> {
             Block::Heading { level, content } => {
                 let mut level = (*level).clamp(1, 6);
                 if self.opts.heading_numbers {
-                    // No numbered heading under an invisible parent: at most one
-                    // level below the heading before it, the first at level 1.
-                    level = level.min(self.heading + 1);
-                    self.heading = level;
+                    // No numbered heading under an invisible parent: the level is
+                    // the heading's depth among the open headings.
+                    level = nest_heading(&mut self.open_headings, level);
                 }
                 let size = self.opts.heading_size(level);
                 let mut p = self.base_para(ctx);

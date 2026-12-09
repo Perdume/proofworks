@@ -132,17 +132,22 @@ fn deep_nesting_is_bounded_in_indent() {
 
 #[test]
 fn numbered_headings_never_skip_a_level() {
-    // An answer that starts at ### and later has #: with heading numbers the
-    // first heading is level 1 and each is at most one below the one before
-    // (docxwrite numbers the same model the same way); basic keeps the levels.
+    // An answer that starts at ### and later has #: with heading numbers a
+    // heading's level is its depth among the open headings; siblings stay
+    // siblings (no 1, 2, 3 staircase); basic keeps the levels.
     let doc = Doc {
         title: String::new(),
         blocks: vec![
             Block::heading(3, "a"),
+            Block::heading(3, "a2"),
             Block::heading(5, "b"),
             Block::Quote(vec![Block::heading(6, "c")]),
+            Block::heading(4, "c2"),
+            Block::heading(5, "c3"),
             Block::heading(1, "d"),
             Block::heading(4, "e"),
+            Block::heading(4, "e2"),
+            Block::heading(2, "e3"),
             Block::heading(0, "f"),
         ],
     };
@@ -154,7 +159,7 @@ fn numbered_headings_never_skip_a_level() {
             .filter_map(|l| if let Kind::Heading(n) = l.kind { Some(n) } else { None })
             .collect()
     };
-    assert_eq!(levels(&Options::basic()), [3, 5, 6, 1, 4, 1]);
-    assert_eq!(levels(&Options::report()), [1, 2, 3, 1, 2, 1]);
-    assert_eq!(levels(&Options::gongmun()), [1, 2, 3, 1, 2, 1]);
+    assert_eq!(levels(&Options::basic()), [3, 3, 5, 6, 4, 5, 1, 4, 4, 2, 1]);
+    assert_eq!(levels(&Options::report()), [1, 1, 2, 3, 2, 3, 1, 2, 2, 2, 1]);
+    assert_eq!(levels(&Options::gongmun()), [1, 1, 2, 3, 2, 3, 1, 2, 2, 2, 1]);
 }

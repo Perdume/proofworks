@@ -192,7 +192,7 @@ class Expect:
         self.chars = []      # (char, look) for body paragraphs
         self.pb = False
         self.lists = 0
-        self.heading = 0     # last heading level, for numbered headings
+        self.open_heads = []  # model levels of the open headings, for numbered headings
 
     def look(self, font, size, bold=False, italic=False, underline=False, strike=False, sup=False, sub=False,
              color=BLACK):
@@ -256,9 +256,11 @@ class Expect:
         if t == "heading":
             lvl = min(max(int(b.get("level", 1)), 1), 6)
             if self.p["numbered"]:
-                # numbered headings never sit under an invisible parent
-                lvl = min(lvl, self.heading + 1)
-                self.heading = lvl
+                # numbered headings never sit under an invisible parent: level = depth
+                while self.open_heads and self.open_heads[-1] >= lvl:
+                    self.open_heads.pop()
+                self.open_heads.append(lvl)
+                lvl = len(self.open_heads)
             text, links, chars = self.runs(b.get("content"), self.p["heading"], self.p["hsizes"][lvl - 1], True)
             self.push(("H", lvl), text, links, chars)
         elif t == "paragraph":
