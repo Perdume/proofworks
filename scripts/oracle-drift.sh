@@ -36,7 +36,7 @@ CRATES=(
   base32 base85 cbor checksum codeowners datefmt ecfg floatparse fnv ghaflow globdiff
   hexguard httpdate
   imgref ipcanon jcs jsonguard jsonpatch lockdiff maildate mimeword numguard pctguard
-  punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx uriref
+  punycode purl qprint qsguard robotsguard semverreq sfield shlex spdx textmeasure uriref
   uritemplate uucode verdiff unorm
 )
 
@@ -618,6 +618,29 @@ recipe() {
     say "$(grep -h '^run.py:' "$TMP"/.step*.log | tail -1)"
     run research/robotsguard python3 -I record.py run.out
     run research/robotsguard python3 -I gen_tables.py
+    ;;
+
+  textmeasure)
+    # Unicode 17.0 GraphemeBreakTest.txt (unicode.org), Intl.Segmenter of Node 22
+    # with ICU 78 (Unicode 17.0), and Python wcwidth 0.8.3 (the last release on
+    # Unicode 17.0) over the deterministic corpus (research/textmeasure/oracle).
+    need_python
+    need_node
+    local uv
+    uv="$(node -p process.versions.unicode)"
+    [ "$uv" = 17.0 ] || unverified "node's ICU implements Unicode $uv; the corpus is Unicode 17.0 (ICU 78)"
+    need_net www.unicode.org pypi.org files.pythonhosted.org
+    stage research/textmeasure/oracle
+    py_venv research/textmeasure/oracle/requirements.txt
+    local d=crates/textmeasure/tests/data
+    expect $d/GraphemeBreakTest.txt $d/corpus.txt $d/icu_graphemes.txt $d/wcwidth_strings.txt $d/wcwidth_codepoints.txt
+    run research/textmeasure/oracle curl -fsSL --retry 3 -o "$TMP/$d/GraphemeBreakTest.txt" \
+      https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt
+    ORACLES+=("unicode.org UCD 17.0.0 GraphemeBreakTest.txt" "Node ICU $(node -p process.versions.icu)")
+    runsh research/textmeasure/oracle "python3 -I corpus.py 15000 17 > '$TMP/$d/corpus.txt'"
+    runsh research/textmeasure/oracle "node segment.js < '$TMP/$d/corpus.txt' > '$TMP/$d/icu_graphemes.txt'"
+    runsh research/textmeasure/oracle "python3 -I wcwidth_strings.py < '$TMP/$d/corpus.txt' > '$TMP/$d/wcwidth_strings.txt'"
+    runsh research/textmeasure/oracle "python3 -I wcwidth_codepoints.py > '$TMP/$d/wcwidth_codepoints.txt'"
     ;;
 
   unorm)

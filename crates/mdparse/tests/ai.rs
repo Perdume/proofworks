@@ -207,3 +207,68 @@ fn document_model() {
     assert!(j.starts_with("{\"type\":\"document\",\"children\":[{\"type\":\"heading\",\"level\":1"));
     assert_eq!(j.matches('{').count() - j.matches("\"{").count(), j.matches('}').count() - j.matches("}\"").count());
 }
+
+#[test]
+fn korean_ranges_keep_single_tildes() {
+    let ai = Options::ai();
+    let gfm = Options::gfm();
+    let md = "14:00~16:00 수업, 1~3학년";
+    assert_eq!(html(md, &gfm), "<p>14:00<del>16:00 수업, 1</del>3학년</p>\n");
+    assert_eq!(html(md, &ai), "<p>14:00~16:00 수업, 1~3학년</p>\n");
+    assert_eq!(html("~~취소~~와 ~한 개~", &ai), "<p><del>취소</del>와 ~한 개~</p>\n");
+    // As in cmark-gfm, opener and closer must have the same length.
+    assert_eq!(html("~~a~ b~~~", &ai), "<p>~~a~ b~~~</p>\n");
+    let only = Options { strikethrough_double_tilde: true, ..Options::gfm() };
+    assert_eq!(html("~a~ ~~b~~", &only), "<p>~a~ <del>b</del></p>\n");
+}
+
+#[test]
+fn bare_links_stop_before_korean_particles() {
+    let ai = Options::ai();
+    let gfm = Options::gfm();
+    let a = |u: &str, t: &str| format!("<a href=\"{u}\">{t}</a>");
+    // GFM itself links up to the next space.
+    assert_eq!(
+        html("(www.weather.go.kr)에서 확인", &gfm),
+        format!("<p>({} 확인</p>\n", a("http://www.weather.go.kr)%EC%97%90%EC%84%9C", "www.weather.go.kr)에서"))
+    );
+    let cases = [
+        ("(www.weather.go.kr)에서 확인", format!("({})에서 확인", a("http://www.weather.go.kr", "www.weather.go.kr"))),
+        ("www.example.com에서", format!("{}에서", a("http://www.example.com", "www.example.com"))),
+        (
+            "https://example.com/a.html을 보세요",
+            format!("{}을 보세요", a("https://example.com/a.html", "https://example.com/a.html")),
+        ),
+        ("https://example.com。", format!("{}。", a("https://example.com", "https://example.com"))),
+        ("（https://example.com）", format!("（{}）", a("https://example.com", "https://example.com"))),
+        // Korean after / = ? & # % + - _ . is part of the link.
+        (
+            "https://ko.wikipedia.org/wiki/서울_특별시 참고",
+            format!(
+                "{} 참고",
+                a(
+                    "https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8_%ED%8A%B9%EB%B3%84%EC%8B%9C",
+                    "https://ko.wikipedia.org/wiki/서울_특별시"
+                )
+            ),
+        ),
+        (
+            "https://search.naver.com/search?query=날씨&x=비 보기",
+            format!(
+                "{} 보기",
+                a(
+                    "https://search.naver.com/search?query=%EB%82%A0%EC%94%A8&amp;x=%EB%B9%84",
+                    "https://search.naver.com/search?query=날씨&amp;x=비"
+                )
+            ),
+        ),
+        ("https://한국.kr/정부", a("https://%ED%95%9C%EA%B5%AD.kr/%EC%A0%95%EB%B6%80", "https://한국.kr/정부")),
+        // Nothing left to link.
+        ("www에서.kr", "www에서.kr".to_string()),
+        // Email addresses already stop at non-ASCII letters.
+        ("help@example.com으로", format!("{}으로", a("mailto:help@example.com", "help@example.com"))),
+    ];
+    for (md, want) in cases {
+        assert_eq!(html(md, &ai), format!("<p>{want}</p>\n"), "{md}");
+    }
+}

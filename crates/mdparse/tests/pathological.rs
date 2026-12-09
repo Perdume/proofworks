@@ -279,6 +279,16 @@ fn ai_extension_cases() {
         |o, _| o.contains("<section class=\"footnotes\""),
     );
     case("unresolved footnote references", &ai, 20000, |n| rep("[^a] ", n), |o, n| o == p(rep("[^a] ", n).trim_end()));
+    case("bare links cut before Korean", &ai, 20000, |n| rep("(www.a.b에", n), |o, _| o.contains("http://www.a.b\""));
+    case("url cut before Korean", &ai, 20000, |n| rep("http://ab에", n), |o, _| o.contains("http://ab\""));
+    case(
+        "bare link then many )",
+        &ai,
+        20000,
+        |n| "www.a.b".to_string() + &rep(")", n) + "에",
+        |o, _| o.contains("http://www.a.b\""),
+    );
+    case("many single tildes", &ai, 20000, |n| rep("1~2 ", n), |o, n| o == p(rep("1~2 ", n).trim_end()));
 }
 
 #[test]
