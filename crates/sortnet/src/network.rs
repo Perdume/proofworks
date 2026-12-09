@@ -382,6 +382,67 @@ impl Network {
         v
     }
 
+    /// Remove input channels fixed to `+inf` (`true`) or `-inf` (`false`) from a standard network
+    /// that sorts every input with those values, giving a standard network on `n - k` channels
+    /// with no more layers or comparators. A comparator meeting an infinite value either does
+    /// nothing or only moves the other key to the other wire; the move is absorbed by relabeling
+    /// the rest of the network, and the generalized result is untangled. Returns `None` if the
+    /// infinite values do not end on the extreme channels (then `self` does not sort those
+    /// inputs). The caller still has to verify the result.
+    pub fn remove_fixed_channels(&self, fixed: &[(usize, bool)]) -> Option<Network> {
+        assert!(self.is_standard());
+        let n = self.n;
+        // rank of the content held by each working channel: 0 = -inf, 1 = key, 2 = +inf
+        let mut rank = vec![1u8; n];
+        for &(c, v) in fixed {
+            rank[c] = if v { 2 } else { 0 };
+        }
+        // lab[x] = working channel holding what channel x of `self` holds now
+        let mut lab: Vec<u8> = (0..n as u8).collect();
+        let mut layers = Vec::with_capacity(self.layers.len());
+        for l in &self.layers {
+            let mut nl = Vec::new();
+            for &(a, b) in l {
+                let (i, j) = (lab[a as usize], lab[b as usize]); // min -> a, max -> b
+                let (ri, rj) = (rank[i as usize], rank[j as usize]);
+                if ri == 1 && rj == 1 {
+                    nl.push((i, j));
+                } else if ri > rj {
+                    // the contents trade wires: keep them where they are, rename instead
+                    lab.swap(a as usize, b as usize);
+                }
+            }
+            layers.push(nl);
+        }
+        // channel x of `self` ends on working channel lab[x]; relabel back so outputs line up
+        let mut inv = vec![0u8; n];
+        for (x, &w) in lab.iter().enumerate() {
+            inv[w as usize] = x as u8;
+        }
+        let lo = fixed.iter().filter(|f| !f.1).count();
+        let hi = n - fixed.iter().filter(|f| f.1).count();
+        for w in 0..n {
+            let end = inv[w] as usize;
+            let ok = match rank[w] {
+                0 => end < lo,
+                2 => end >= hi,
+                _ => (lo..hi).contains(&end),
+            };
+            if !ok {
+                return None;
+            }
+        }
+        let layers = layers
+            .into_iter()
+            .map(|l| {
+                l.into_iter()
+                    .map(|(i, j)| (inv[i as usize] - lo as u8, inv[j as usize] - lo as u8))
+                    .collect()
+            })
+            .collect();
+        Some(Network { n: hi - lo, layers }.untangle().compact())
+    }
+
     /// Remove the bottom channel (`bottom = true`, fixed to `+inf`) or the top channel (fixed to
     /// `-inf`). In a standard network an extreme value on an extreme channel never moves, so every
     /// comparator touching that channel is a no-op: the result sorts `n-1` keys whenever `self`
@@ -526,5 +587,42 @@ mod tests {
         let u = g.untangle();
         assert!(u.is_standard());
         assert_eq!((u.depth(), u.size()), (net.depth(), net.size()));
+    }
+
+    fn sorts(net: &Network) -> bool {
+        let n = net.channels();
+        (0..1u64 << n).all(|v| {
+            let w = net.apply_bits(v);
+            w == ((1u64 << n) - 1) & !((1u64 << (n - v.count_ones() as usize)) - 1)
+        })
+    }
+
+    #[test]
+    fn remove_fixed_channels_keeps_sorting() {
+        for base in [batcher_odd_even(10), bitonic(8)] {
+            let n = base.channels();
+            assert!(sorts(&base));
+            for c in 0..n {
+                for v in [false, true] {
+                    let r = base.remove_fixed_channels(&[(c, v)]).unwrap();
+                    assert_eq!(r.channels(), n - 1);
+                    assert!(r.is_standard() && r.depth() <= base.depth());
+                    assert!(sorts(&r), "n={n} c={c} v={v}");
+                }
+                for d in 0..n {
+                    if d != c {
+                        let r = base
+                            .remove_fixed_channels(&[(c, true), (d, false)])
+                            .unwrap();
+                        assert!(r.channels() == n - 2 && sorts(&r), "c={c} d={d}");
+                        let r = base.remove_fixed_channels(&[(c, true), (d, true)]).unwrap();
+                        assert!(r.channels() == n - 2 && sorts(&r), "c={c} d={d} both +inf");
+                    }
+                }
+            }
+        }
+        // a network that does not sort: the infinity can end in the wrong place
+        let bad = Network::from_layers(3, vec![vec![(0, 1)]]).unwrap();
+        assert!(bad.remove_fixed_channels(&[(0, true)]).is_none());
     }
 }
