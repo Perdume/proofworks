@@ -35,7 +35,7 @@ cargo install --git https://github.com/Perdume/proofworks proofkit
 claude mcp add proofkit -- proofkit mcp          # Claude Code
 ```
 
-The `devfacts` binary serves only these tools and stays for setups that already register it:
+proofkit's server is read-only by promise, so it carries every devfacts tool except `patch_apply`, the one that writes files. To let an agent apply patches, register `devfacts` (alone or next to proofkit). The `devfacts` binary serves only these tools, all of them:
 
 ```sh
 cargo install --git https://github.com/Perdume/proofworks devfacts
