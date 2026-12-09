@@ -15,7 +15,8 @@ so Excel opens it). Tables (.csv,
 .tsv, or text whose first row names personal-data columns) are read by column.
 mask writes OUT (default: standard output); with --style token (the default) it
 also writes the pseudonym table TABLE (default: OUT.kmask-table.txt), which
-restore needs. Keep the table private: it undoes the masking.
+restore needs; an existing TABLE is continued (its values keep their
+pseudonyms). Keep the table private: it undoes the masking.
 --suggested also masks low-confidence findings (the app shows them unchecked).
 --kinds: comma-separated ids (rrn,frn,phone,email,card,account,bizno,passport,
 license,plate,ip,address,name); default: all but bizno.";
@@ -119,11 +120,27 @@ fn run() -> Result<(), String> {
                 fj.push_str(&format!("[{},{},\"{}\",{}]", a[0].as_usize().unwrap(), a[1].as_usize().unwrap(), a[2].as_str().unwrap(), a[5].as_usize().unwrap_or(0)));
             }
             fj.push(']');
-            let opts = format!("{{\"style\":\"{style}\",\"findings\":{fj}}}");
+            // token style: an existing table file is continued, so earlier
+            // pseudonyms keep their values and the file restores both texts
+            let table_path = if style == "token" {
+                Some(table.or(out.as_ref().map(|o| format!("{o}.kmask-table.txt"))).ok_or("--style token needs --table TABLE or -o OUT")?)
+            } else {
+                None
+            };
+            let base = match &table_path {
+                Some(p) if std::path::Path::new(p).exists() => std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?,
+                _ => String::new(),
+            };
+            let mut opts = format!("{{\"style\":\"{style}\",\"findings\":{fj},\"base\":");
+            kmask::json::push_str(&mut opts, &base);
+            opts.push('}');
             let m = kmask::run("mask", text.as_bytes(), opts.as_bytes());
             let mm = kmask::json::parse(&m.meta).map_err(|e| e.to_string())?;
             if let Some(e) = mm.get("message").and_then(Json::as_str) {
-                return Err(e.to_string());
+                return Err(match &table_path {
+                    Some(p) if mm.get("error").and_then(Json::as_str) == Some("base") => format!("{p}: 대응표 파일이 아니에요 ({e})"),
+                    _ => e.to_string(),
+                });
             }
             let mut body = Vec::new();
             // a BOM keeps Excel from reading UTF-8 as the old encoding
@@ -136,10 +153,10 @@ fn run() -> Result<(), String> {
                 Some(o) => std::fs::write(o, &body).map_err(|e| format!("{o}: {e}"))?,
                 None => std::io::Write::write_all(&mut std::io::stdout(), &body).map_err(|e| e.to_string())?,
             }
-            if let Some(t) = mm.get("table").and_then(Json::as_str) {
-                let path = table.or(out.as_ref().map(|o| format!("{o}.kmask-table.txt"))).ok_or("--style token needs --table TABLE or -o OUT")?;
-                std::fs::write(&path, t).map_err(|e| format!("{path}: {e}"))?;
-                eprintln!("kmask: {}건을 가렸어요. 대응표: {path} (외부에 보내지 마세요)", findings.len());
+            if let (Some(t), Some(path)) = (mm.get("table").and_then(Json::as_str), &table_path) {
+                std::fs::write(path, t).map_err(|e| format!("{path}: {e}"))?;
+                let kept = if base.is_empty() { String::new() } else { " (기존 대응표에 이어 썼어요)".to_string() };
+                eprintln!("kmask: {}건을 가렸어요. 대응표: {path}{kept} (외부에 보내지 마세요)", findings.len());
             } else {
                 eprintln!("kmask: {}건을 가렸어요.", findings.len());
             }

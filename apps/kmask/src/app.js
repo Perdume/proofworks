@@ -51,6 +51,7 @@
     })();
     return {
       ready,
+      get mode() { return worker ? 'worker' : direct ? 'page' : 'starting'; },
       async call(op, bytes, opts) {
         await ready;
         if (direct) return direct(op, bytes, opts);
@@ -260,7 +261,11 @@
     const my = ++maskSeq;
     if (!S.bytes.length) return;
     const findings = S.items.filter(active).map((x) => [x.s, x.e, x.kind, x.detail]);
-    const r = await engine.call('mask', S.bytes, { style: S.style, findings });
+    // one table per tab: values masked earlier keep their pseudonyms, so an
+    // answer about an earlier text still restores after a new one is masked
+    const opts = { style: S.style, findings };
+    if (S.style === 'token' && S.tableText) opts.base = S.tableText;
+    const r = await engine.call('mask', S.bytes, opts);
     if (my !== maskSeq) return;
     if (r.meta.error) { setStatus('mask-status', r.meta.message, 'warn'); return; }
     S.masked = r.data;
@@ -269,8 +274,8 @@
     $('tablenote').hidden = S.style !== 'token';
     if (S.style === 'token') {
       S.tableText = r.meta.table;
-      S.tableFrom = 'mask';
-      setStatus('table-status', '이 탭의 대응표(' + r.meta.entries + '개)를 쓰고 있어요.', 'ok');
+      if (S.tableFrom !== 'file') S.tableFrom = 'mask';
+      setStatus('table-status', (S.tableFrom === 'file' ? '불러온 대응표에 이어 쓰고 있어요(' : '이 탭의 대응표(') + r.meta.entries + '개)' + (S.tableFrom === 'file' ? '.' : '를 쓰고 있어요.'), 'ok');
       restoreNow();
     }
     setStatus('mask-status', r.meta.count + '건을 가렸어요.', 'ok');
@@ -310,7 +315,6 @@
 
   // ---------------------------------------------------------------- output
   function baseName() {
-    if (!S.name) return '가린글';
     const i = S.name.lastIndexOf('.');
     return i > 0 ? S.name.slice(0, i) : S.name;
   }
@@ -383,19 +387,19 @@
     if (!S.masked) return;
     const csvish = S.table || /\.(csv|tsv)$/i.test(extName());
     const bytes = S.bom || S.converted || csvish ? withBom(S.masked) : S.masked;
-    saveFile(baseName() + '_가림' + extName(), bytes, csvish ? 'text/csv' : 'text/plain');
+    saveFile(S.name ? baseName() + '_가림' + extName() : '가린글.txt', bytes, csvish ? 'text/csv' : 'text/plain');
     setStatus('mask-status', '파일로 저장했어요.', 'ok');
   };
   $('savetable').onclick = () => {
     if (!S.tableText) return;
-    saveFile('대응표_' + baseName() + '.kmask.txt', enc.encode(S.tableText), 'text/plain');
+    saveFile(S.name ? '대응표_' + baseName() + '.kmask.txt' : '대응표.kmask.txt', enc.encode(S.tableText), 'text/plain');
     setStatus('mask-status', '대응표를 저장했어요. 이 파일은 보내지 마세요.', 'warn');
   };
   $('reply').addEventListener('input', debounce(restoreNow, 200));
   $('loadtable').onclick = () => $('tablefile').click();
   $('tablefile').onchange = (e) => e.target.files[0] && loadTable(e.target.files[0]);
   $('copy2').onclick = () => copy($('restored').value);
-  $('download2').onclick = () => S.restored && saveFile(baseName() + '_되돌림.txt', S.restored, 'text/plain');
+  $('download2').onclick = () => S.restored && saveFile(S.name ? baseName() + '_되돌림.txt' : '되돌린글.txt', S.restored, 'text/plain');
 
   engine.ready.catch((err) => {
     $('summary').textContent = '이 브라우저에서 검사 엔진을 시작하지 못했어요: ' + err;

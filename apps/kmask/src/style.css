@@ -67,6 +67,7 @@ textarea:focus, button:focus-visible, .preview:focus-visible, mark:focus-visible
 .drop.over { border-color: var(--accent); background: var(--soft); }
 .drop textarea { border: none; background: transparent; min-height: 170px; }
 .drop-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 4px 2px; color: var(--muted); font-size: 15px; }
+[hidden] { display: none !important; }
 .filebox { display: flex; align-items: center; gap: 12px; padding: 14px; }
 .fileicon { font-size: 28px; }
 button {

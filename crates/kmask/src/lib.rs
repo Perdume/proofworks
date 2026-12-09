@@ -51,13 +51,20 @@ pub struct Input {
 
 /// Read a file of any Korean encoding into text.
 pub fn read_text(input: &[u8]) -> Input {
-    let d = hanenc::detect(input);
-    let bom = d.bom_len > 0;
-    if matches!(d.encoding, hanenc::Encoding::Ascii | hanenc::Encoding::Utf8) {
-        if let Ok(s) = std::str::from_utf8(&input[d.bom_len..]) {
-            return Input { text: s.to_owned(), bom, encoding: d.encoding.name(), errors: 0 };
+    // fast path: valid UTF-8 without NUL bytes (BOM-less UTF-16 has them) is
+    // UTF-8 whatever else it might be; hanenc decides everything else
+    if let Ok(s) = std::str::from_utf8(input) {
+        if !input.contains(&0) {
+            let (text, bom) = match s.strip_prefix('\u{feff}') {
+                Some(t) => (t, true),
+                None => (s, false),
+            };
+            let encoding = if text.is_ascii() { "ascii" } else { "utf-8" };
+            return Input { text: text.to_owned(), bom, encoding, errors: 0 };
         }
     }
+    let d = hanenc::detect(input);
+    let bom = d.bom_len > 0;
     let r = hanenc::decode_as(input, d.encoding);
     Input { text: r.text, bom, encoding: d.encoding.name(), errors: r.errors }
 }
@@ -115,6 +122,24 @@ pub fn scan_options(o: &Json) -> Options {
 ///   "findings":[[start,end,"kind","confidence","reason",detail],..],
 ///   "reasons":{"code":"설명",..},"labels":{"kind":"이름",..}}`; the bytes are
 /// the decoded UTF-8 text the offsets refer to (pass it to [`apply`]).
+/// Appends a decimal number without the formatting machinery (the scan
+/// metadata holds one per finding boundary).
+fn push_num(out: &mut String, mut n: usize) {
+    let mut buf = [0u8; 20];
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    for &b in &buf[i..] {
+        out.push(b as char);
+    }
+}
+
 pub fn scan(input: &[u8], opts: &Json) -> Output {
     let inp = read_text(input);
     let text = inp.text.as_str();
@@ -163,15 +188,18 @@ pub fn scan(input: &[u8], opts: &Json) -> Output {
         if i > 0 {
             m.push(',');
         }
-        m.push_str(&format!(
-            "[{},{},\"{}\",\"{}\",\"{}\",{}]",
-            f.start,
-            f.end,
-            f.kind.id(),
-            f.confidence.id(),
-            f.reason.code(),
-            f.detail
-        ));
+        m.push('[');
+        push_num(&mut m, f.start);
+        m.push(',');
+        push_num(&mut m, f.end);
+        for s in [f.kind.id(), f.confidence.id(), f.reason.code()] {
+            m.push_str(",\"");
+            m.push_str(s);
+            m.push('"');
+        }
+        m.push(',');
+        push_num(&mut m, f.detail);
+        m.push(']');
         if !reasons.contains(&f.reason) {
             reasons.push(f.reason);
         }
@@ -230,7 +258,16 @@ pub fn apply(input: &[u8], opts: &Json) -> Output {
         Ok(f) => f,
         Err(e) => return error("findings", &e),
     };
-    let r = kpii::mask(text, &f, style);
+    // "base": the table so far in this tab (or a loaded table file); its
+    // values keep their pseudonyms and new ones continue the numbering
+    let base = match opts.get("base").and_then(Json::as_str) {
+        Some(t) if !t.is_empty() => match Table::from_text(t) {
+            Ok(t) => t,
+            Err(e) => return error("base", e),
+        },
+        _ => Table::default(),
+    };
+    let r = kpii::mask_with(text, &f, style, &base);
     let mut m = format!("{{\"count\":{},\"spans\":[", f.len());
     for (i, (s, e)) in r.spans.iter().enumerate() {
         if i > 0 {
