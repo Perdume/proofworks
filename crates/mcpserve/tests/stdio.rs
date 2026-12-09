@@ -10,12 +10,18 @@ use std::time::{Duration, Instant};
 use mcpserve::json::{self, Json};
 
 fn demo_binary() -> PathBuf {
-    // target/<profile>/deps/stdio-<hash> -> target/<profile>/examples/demo
+    // `cargo test` builds examples into target/<profile>/examples/. The test
+    // binary lives below target/<profile>/ too, at a depth that depends on the
+    // Cargo version (deps/ in the classic layout, build/<pkg>/<hash>/deps/ in
+    // the build-dir layout), so look upward from it.
     let exe = std::env::current_exe().unwrap();
-    let profile_dir = exe.parent().and_then(|deps| deps.parent()).unwrap();
-    let path = profile_dir.join("examples").join(format!("demo{}", std::env::consts::EXE_SUFFIX));
-    assert!(path.is_file(), "{} not built (cargo test builds examples; run `cargo test -p mcpserve`)", path.display());
-    path
+    let name = format!("demo{}", std::env::consts::EXE_SUFFIX);
+    exe.ancestors()
+        .map(|dir| dir.join("examples").join(&name))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| {
+            panic!("examples/{name} not found above {} (cargo test builds examples; run `cargo test -p mcpserve`)", exe.display())
+        })
 }
 
 #[test]
