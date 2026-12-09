@@ -86,7 +86,7 @@ selectors with operand-value auxiliaries cut clauses 47,527 -> 13,462 (g = 10); 
 `search/resynth.py` on the 20-op Dobbelaere program, windows up to 14 ops (14 inputs), 30 min,
 590 windows: no smaller program (it also accepts equal-size moves, so it walked the plateau).
 
-### 2.3 MAJ_7 with 18 gates: refuted
+### 2.3 MAJ_7 with 18 gates: refuted; 19 gates open
 
 `cube_prove.py 7 18 -k 4 --restrict table7_s15.txt --rdepth 2 --structural --depth 3 --split 120`
 cubes on the operands and types of the first three gates (95 cubes that survive unit
@@ -111,7 +111,16 @@ comparator prefix: c0 (AND(0,1), OR(0,1), ...) alone needed 14 re-splits down to
 `THR4_7.cert` chains h = 1..17 (monolithic, DRAT) with this record; `check_certs.py` regenerates
 all 2,767 CNFs (with the 110 timed-out ones) from the committed encoder and compares hashes (25 s).
 
-**h = 19** (would decide 19 vs 20): see below.
+**h = 19** (would decide 19 vs 20) is out of reach for this encoding on 4 cores. Same encoding
+and cubing, 146 top-level cubes (base CNF sha256 `b7feca3a39d04bab`); a random sample of 8
+(`cube_prove.py 7 19 -k 4 --restrict table7_s15.txt --rdepth 2 --structural --depth 3 --sample 8
+--timeout 600 --lrat`, seed 1): c9 refuted in 143 s, c49, c57, c77, c111, c118, c125 and c139 not
+finished after 600 s each. At h = 18, 68 of the 95 top-level cubes finished within 120 s and the
+median leaf took 3.6 s, so h = 19 looks at least two orders of magnitude harder (the
+restriction counts lose one unit of slack: 19 - 15 = 4 gates may vanish under one fixed input
+instead of 3). Next ideas: a lemma that removes the comparator-prefix cubes (c0-c2, the
+hardest region at both h = 17 and 18) up front, a gate-elimination lemma for the output gate,
+or a cluster budget (by the sample, well over 1,000 CPU-hours for this encoding).
 
 ## 3. Kernels shipped in `crates/medianet/kernels/`
 

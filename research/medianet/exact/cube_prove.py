@@ -273,7 +273,7 @@ def main():
     with open(cert, "w") as f:
         f.write(f"# {comment}: cube-and-conquer, research/medianet/exact/cube_prove.py --depth {a.depth}"
                 + (f" --split {a.split:g} --max-depth {a.max_depth}" if a.split else "") + "\n")
-        f.write(f"# base_cnf_sha256 {base_sha}  cubes {len(cubes)} (+{len(allcubes) - len(cubes) - 1} from splits)"
+        f.write(f"# base_cnf_sha256 {base_sha}  cubes {len(idx)} (+{len(allcubes) - len(idx) - 1} from splits)"
                 f"  cubes_sha256 {sha(cfile)}\n")
         used = collections.Counter(r.get("checker", "drat-trim") for r in rows if "check" in r)
         f.write("# solver: " + (", ".join(f"{SOLVER_OF[c]} ({used[c]} proofs)" for c in sorted(used)) if used
