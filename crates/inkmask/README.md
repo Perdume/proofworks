@@ -73,7 +73,9 @@ $ magick seal.pam seal.png
 Input is 8-bit Netpbm (PAM with or without alpha, PPM, PGM); output is PAM
 RGB_ALPHA, or the alpha plane as PGM with `--mask`. `--ink`, `--threshold`,
 `--softness`, `--no-flatten`, `--min-speck`, `--recolor` set the options.
-Exit status 0 done, 1 unreadable input, 2 bad usage.
+Without file names it reads standard input and writes standard output.
+Exit status 0 done, 1 the input is not a picture inkmask reads (format,
+size), 2 bad usage or a file that cannot be read or written.
 
 ## Gate (`make verify.inkmask`, about 40 s cold on 4 vCPU)
 

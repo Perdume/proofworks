@@ -1,15 +1,18 @@
-//! `inkmask` command line: Netpbm in, PAM with alpha out.
+//! `inkmask` command line: Netpbm in, PAM with alpha out (conventions: CLI.md).
+#[rustfmt::skip]
+#[path = "cli_std.rs"]
+mod cli;
+
 use inkmask::{Ink, Options, Output, extract};
-use std::io::{Read, Write};
-use std::process::ExitCode;
+use std::io::{IsTerminal, Read, Write};
 
 const HELP: &str = "\
 inkmask: keep the ink of a scanned or photographed seal or signature, make the paper transparent
 
-usage: inkmask [options] <in> <out>
-  <in>    8-bit PAM (P7: RGB, RGB_ALPHA, GRAYSCALE, GRAYSCALE_ALPHA), PPM (P6) or PGM (P5); - for stdin
-          (convert a photo with e.g. `magick photo.jpg pam:-`)
-  <out>   PAM RGB_ALPHA, straight alpha; - for stdout
+usage: inkmask [options] [<in> [<out>]]
+  <in>    8-bit PAM (P7: RGB, RGB_ALPHA, GRAYSCALE, GRAYSCALE_ALPHA), PPM (P6) or PGM (P5);
+          - or left out: standard input (convert a photo with e.g. `magick photo.jpg pam:-`)
+  <out>   PAM RGB_ALPHA, straight alpha; - or left out: standard output
 
 options:
   --ink auto|red|blue|black|#rrggbb   which ink to keep (default auto)
@@ -23,8 +26,10 @@ options:
   --json              print a JSON report on stdout (on stderr when <out> is -)
   -h, --help          this text
   -V, --version       version
+  --                  what follows is a file name, even if it starts with -
 
-exit status: 0 done, 1 unreadable input or picture, 2 bad usage
+exit status: 0 done, 1 the input is not a picture inkmask reads (format, size),
+             2 bad usage or a file that cannot be read or written
 ";
 
 struct Args {
@@ -45,18 +50,17 @@ fn hex(s: &str) -> Option<[u8; 3]> {
     Some([(v >> 16) as u8, (v >> 8) as u8, v as u8])
 }
 
-fn parse(args: &[String]) -> Result<Option<Args>, String> {
+fn parse(args: &[String]) -> Result<Args, String> {
     let mut opts = Options::default();
     let (mut trim, mut mask, mut json) = (false, false, false);
     let mut pos = Vec::new();
     let mut it = args.iter();
     while let Some(a) = it.next() {
-        let mut val = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
+        let mut val = |name: &str| it.next().cloned().ok_or_else(|| format!("option '{name}' needs a value"));
         match a.as_str() {
-            "-h" | "--help" => return Ok(None),
-            "-V" | "--version" => {
-                println!("inkmask {}", env!("CARGO_PKG_VERSION"));
-                std::process::exit(0);
+            "--" => {
+                pos.extend(it.by_ref().cloned());
+                break;
             }
             "--ink" => {
                 let v = val("--ink")?;
@@ -86,16 +90,24 @@ fn parse(args: &[String]) -> Result<Option<Args>, String> {
             "--trim" => trim = true,
             "--mask" => mask = true,
             "--json" => json = true,
-            s if s.starts_with("--") => return Err(format!("unknown option {s}")),
+            s if s.len() > 1 && s.starts_with('-') => return Err(format!("unknown option '{s}'")),
             s => pos.push(s.to_string()),
         }
     }
-    if pos.len() != 2 {
-        return Err("expected <in> and <out>".into());
+    if pos.len() > 2 {
+        return Err(format!("unexpected argument '{}'", pos[2]));
     }
-    let output = pos.pop().unwrap_or_default();
-    let input = pos.pop().unwrap_or_default();
-    Ok(Some(Args { opts, trim, mask, json, input, output }))
+    let mut pos = pos.into_iter();
+    let input = pos.next().unwrap_or_else(|| "-".into());
+    let output = pos.next().unwrap_or_else(|| "-".into());
+    Ok(Args { opts, trim, mask, json, input, output })
+}
+
+/// Why nothing was written: the input is not a picture (exit 1), or a file
+/// could not be read or written (exit 2).
+enum Failure {
+    Picture(String),
+    Io(String),
 }
 
 /// 8-bit Netpbm (P5, P6, P7) to RGBA.
@@ -203,16 +215,18 @@ fn report(o: &Output) -> String {
     )
 }
 
-fn run(a: &Args) -> Result<(), String> {
+fn run(a: &Args) -> Result<(), Failure> {
     let data = if a.input == "-" {
+        cli::stdin_or_usage(HELP);
         let mut v = Vec::new();
-        std::io::stdin().read_to_end(&mut v).map_err(|e| format!("stdin: {e}"))?;
+        std::io::stdin().read_to_end(&mut v).map_err(|e| Failure::Io(format!("cannot read standard input: {e}")))?;
         v
     } else {
-        std::fs::read(&a.input).map_err(|e| format!("{}: {e}", a.input))?
+        std::fs::read(&a.input).map_err(|e| Failure::Io(format!("{}: {e}", a.input)))?
     };
-    let (w, h, rgba) = read_netpbm(&data).map_err(|e| format!("{}: {e}", a.input))?;
-    let o = extract(w, h, &rgba, &a.opts).map_err(|e| e.to_string())?;
+    let name = if a.input == "-" { "standard input" } else { a.input.as_str() };
+    let (w, h, rgba) = read_netpbm(&data).map_err(|e| Failure::Picture(format!("{name}: {e}")))?;
+    let o = extract(w, h, &rgba, &a.opts).map_err(|e| Failure::Picture(format!("{name}: {e}")))?;
     let (x0, y0, ow, oh) = match (a.trim, o.bbox) {
         (true, Some(b)) => b,
         (true, None) => (0, 0, 1, 1),
@@ -232,9 +246,9 @@ fn run(a: &Args) -> Result<(), String> {
         }
     }
     if a.output == "-" {
-        std::io::stdout().write_all(&file).map_err(|e| format!("stdout: {e}"))?;
+        std::io::stdout().write_all(&file).map_err(|e| Failure::Io(format!("cannot write standard output: {e}")))?;
     } else {
-        std::fs::write(&a.output, &file).map_err(|e| format!("{}: {e}", a.output))?;
+        std::fs::write(&a.output, &file).map_err(|e| Failure::Io(format!("{}: {e}", a.output)))?;
     }
     if a.json {
         if a.output == "-" {
@@ -246,23 +260,20 @@ fn run(a: &Args) -> Result<(), String> {
     Ok(())
 }
 
-fn main() -> ExitCode {
+fn main() {
+    cli::std_flags(HELP);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match parse(&args) {
-        Ok(None) => {
-            print!("{HELP}");
-            ExitCode::SUCCESS
+    let a = parse(&args).unwrap_or_else(|e| cli::usage_error(e));
+    if a.input == "-" && args.is_empty() && std::io::stdin().is_terminal() {
+        // nothing given on a terminal: say how, do not wait for a picture
+        cli::stdin_or_usage(HELP);
+    }
+    match run(&a) {
+        Ok(()) => {}
+        Err(Failure::Io(e)) => cli::fatal(e),
+        Err(Failure::Picture(e)) => {
+            eprintln!("inkmask: {e}");
+            std::process::exit(cli::EXIT_FAIL);
         }
-        Err(e) => {
-            eprintln!("inkmask: {e}\n(see inkmask --help)");
-            ExitCode::from(2)
-        }
-        Ok(Some(a)) => match run(&a) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("inkmask: {e}");
-                ExitCode::from(1)
-            }
-        },
     }
 }

@@ -95,14 +95,17 @@ fn exit_codes() {
     let code = |args: &[&str]| bin().args(args).output().unwrap().status.code();
     assert_eq!(code(&["--help"]), Some(0));
     assert_eq!(code(&["--version"]), Some(0));
-    assert_eq!(code(&[]), Some(2));
+    // No arguments reads standard input, here empty: not a picture.
+    assert_eq!(code(&[]), Some(1));
+    // A file that cannot be opened is an I/O error.
     assert_eq!(code(&["a"]), Some(2));
     assert_eq!(code(&["--bogus", "a", "b"]), Some(2));
     assert_eq!(code(&["--softness", "101", "a", "b"]), Some(2));
     assert_eq!(code(&["--ink", "purple", "a", "b"]), Some(2));
     assert_eq!(code(&["--threshold"]), Some(2));
     let missing = tmp("nope.ppm");
-    assert_eq!(code(&[missing.to_str().unwrap(), "-"]), Some(1));
+    assert_eq!(code(&[missing.to_str().unwrap(), "-"]), Some(2));
+    assert_eq!(code(&["--", missing.to_str().unwrap()]), Some(2));
     for (name, data) in [
         ("empty", &b""[..]),
         ("png", &b"\x89PNG\r\n\x1a\n"[..]),
@@ -117,5 +120,5 @@ fn exit_codes() {
         std::fs::write(&p, data).unwrap();
         assert_eq!(code(&[p.to_str().unwrap(), "-"]), Some(1), "{name}");
     }
-    println!("cli: exit 0 done, 1 unreadable input, 2 bad usage");
+    println!("cli: exit 0 done, 1 not a picture inkmask reads, 2 bad usage or I/O error");
 }
