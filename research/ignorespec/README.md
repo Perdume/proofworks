@@ -2,7 +2,8 @@
 
 Everything here talks to git or to other implementations; none of it is a
 dependency of `crates/ignorespec`. The crate's `make verify-full` runs these
-scripts against oracles installed by `build-oracles.sh`.
+scripts against oracles installed by `build-oracles.sh`. The glob layer's
+scripts (bash 5.3 and 13 glob libraries) are in [`glob/`](glob/README.md).
 
 ## Oracles
 
@@ -20,9 +21,11 @@ research/ignorespec/build-oracles.sh          # into /tmp/ignorespec-oracles, or
 | `ignore`, gix-ignore | 0.4.35, 0.25.0 | `impls/rs/Cargo.toml.txt` (exact pins) |
 | Linux 6.19 `.gitignore` files + 100,000 paths | 6.19 | cdn.kernel.org tarball, sha256 checked (`bench/kernel.sh`) |
 | ripgrep | 14.1.0 | the system package; `findings.py` uses `rg` from PATH if present |
+| bash, glob libraries | 5.3 + 20 patches, see `glob/README.md` | ftp.gnu.org (sha256 checked), npm, pip, Go and Cargo pins |
 
 Needs a C toolchain and make, python3 with pip, node with npm, go and cargo,
-and the network on the first run (about 6 minutes, most of it building git).
+and the network on the first run (several minutes, most of it building git
+and bash).
 
 ## Scripts
 
