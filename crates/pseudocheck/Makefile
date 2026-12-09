@@ -5,14 +5,13 @@
 #   hygiene    deny(unsafe_code) in lib.rs; `unsafe` only in src/wasm.rs (the
 #              exported functions); the bundle depends on workspace crates only
 #              (checked by the root Makefile)
-#   test       cargo test: the stand-in risk engine's minimal nodes = brute force
-#              (k, l, suppression), hierarchies (age, date spellings, region
-#              spellings, postcode, occupation, mask); the 300-person fixtures
+#   test       cargo test (the engine, kanon, has its own gate): the 300-person fixtures
 #              (.xlsx with a title row and date cells, CP949 CSV, numbers
 #              already masked) read alike, roles suggested, every operation the
 #              page calls, the processed .xlsx read back (every class >= k and
 #              l, 처리 내역 counts), the .hwpx/.docx reports through the writers'
 #              package checks and read back by doctext, star mode, problems
+#              (unread regions, a lattice too large refused with its reason)
 #   wasm       crates/pseudocheck builds for wasm32-unknown-unknown
 #   dist       apps/pseudocheck/build.py --check: both committed pages are what
 #              the sources build, the engine did not change since, 1.5 MB budget
@@ -75,7 +74,7 @@ dist: wasm
 bin:
 	$(CARGO) build -q --release -p pseudocheck --bin pseudocheck
 
-$(T)/truth.json: $(R)/gen.py
+$(T)/truth.json: $(R)/gen.py $(ROOT)/crates/kanon/src/region_table.rs
 	@mkdir -p $(T)
 	@python3 -I $(R)/gen.py $(T) 10000
 	@echo 'pseudocheck: 10,000-person P34 records written (.xlsx, CP949 CSV, truth)'
