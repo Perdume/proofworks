@@ -1,0 +1,9 @@
+{
+  "name": "cookieguard-node-oracle",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "cookie": "2.0.2",
+    "cookie07": "npm:cookie@0.7.2"
+  }
+}

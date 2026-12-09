@@ -1,0 +1,21 @@
+[package]
+name = "cookieguard"
+version = "0.1.0"
+description = "RFC 6265bis cookies without dependencies: the Set-Cookie algorithm and cookie store as browsers run them, a Cookie-header reader that knows what a browser can send, __Host-/__Secure- enforcement, and verified models of ten server cookie parsers to find headers they read differently"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["cookie", "rfc6265", "security", "no_std", "parser"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "cookieguard"
+path = "src/bin/cookieguard.rs"
+required-features = ["std"]
