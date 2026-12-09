@@ -48,17 +48,8 @@ def connect():
 
 
 def cells(table):
-    rows = []
-    for r in range(table.Rows.Count):
-        row = []
-        for c in range(table.Columns.Count):
-            name = table.getCellNames()
-            row.append(None)
-        rows.append(row)
-    out = []
-    for name in table.getCellNames():
-        out.append((name, table.getCellByName(name).getString()))
-    return out
+    """(cell name, text) of every cell, in the table's own order."""
+    return [(name, table.getCellByName(name).getString()) for name in table.getCellNames()]
 
 
 def blocks(doc):
@@ -69,8 +60,7 @@ def blocks(doc):
         if el.supportsService("com.sun.star.text.TextTable"):
             out.append(["table", [[n, t] for n, t in cells(el)]])
         elif el.supportsService("com.sun.star.text.Paragraph"):
-            label = el.ListLabelString if el.NumberingIsNumber is not None or True else ""
-            out.append(["p", int(el.OutlineLevel), label or "", el.getString()])
+            out.append(["p", int(el.OutlineLevel), el.ListLabelString or "", el.getString()])
     return out
 
 
