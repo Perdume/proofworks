@@ -1,0 +1,53 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"strings"
+
+	"github.com/moby/buildkit/frontend/dockerfile/parser"
+)
+
+// Flatten AST to a list of (instruction, value) where value is the joined
+// "original minus the command word" for each top-level node.
+func flatten(d string) any {
+	res, err := parser.Parse(bytes.NewReader([]byte(d)))
+	if err != nil {
+		return "ERR:" + err.Error()[:min(40, len(err.Error()))]
+	}
+	out := [][]string{}
+	for _, n := range res.AST.Children {
+		cmd := strings.ToUpper(n.Value)
+		// Collect argument values in order.
+		args := []string{}
+		for c := n.Next; c != nil; c = c.Next {
+			args = append(args, c.Value)
+		}
+		// Heredocs attached?
+		for _, h := range n.Heredocs {
+			args = append(args, "<<HEREDOC:"+h.Name+">>"+h.Content)
+		}
+		out = append(out, append([]string{cmd}, args...))
+	}
+	return out
+}
+
+func main() {
+	b, _ := os.ReadFile("/tmp/probe_r5/docker/docs.json")
+	var docs []string
+	json.Unmarshal(b, &docs)
+	res := []any{}
+	for _, d := range docs {
+		res = append(res, flatten(d))
+	}
+	o, _ := json.Marshal(map[string]any{"go buildkit v0.35.1 parser (oracle)": res})
+	os.WriteFile("/tmp/probe_r5/docker/o_go.json", o, 0644)
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
