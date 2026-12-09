@@ -26,7 +26,8 @@ mod cli;
 
 const USAGE: &str = "\
 floatproof - shortest round-trip formatting for f16, bf16 and FP8 proved over
-every bit pattern, and a certificate checker for the zmij 1.0.23 f32/f64 formatter
+every bit pattern, and certificate checkers for the zmij 1.0.23 and xjb f32/f64
+formatters
 
 usage:
   floatproof exhaustive [FMT...]          every bit pattern vs the big-integer reference
@@ -38,6 +39,8 @@ usage:
   floatproof zmij-cert mutate             every injected defect must be rejected
   floatproof zmij-render gen|check|mutate [DIR]
                                           the writer's class certificate (proofs/zmij_render.cert)
+  floatproof xjb-cert gen|check|mutate [DIR]
+                                          the same for xjb, ssrJSON's printer (proofs/xjb_*.cert)
   floatproof corpus [DIR] [f32|f64]       boundary-hard f32/f64 corpus with expected outputs (corpus/)
 
 FMT is one of f16, bf16, e4m3, e5m2.
@@ -357,6 +360,9 @@ fn main() -> ExitCode {
         "zmij-cert" => zmij_cert(&args[1..]),
         "zmij-render" => zmij_render(&args[1..]),
         "xjb-cert" => {
+            if !matches!(args.get(1).map(String::as_str), Some("gen" | "check" | "mutate")) {
+                cli::usage_error("xjb-cert needs gen, check or mutate");
+            }
             if floatproof::xjb_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "corpus" => corpus(&args[1..]),
