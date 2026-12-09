@@ -179,6 +179,13 @@ changes git's environment: write `!git --no-pager log`), an unclosed
 quote, only options (`-c k=v`), an empty value or a quoted leading space,
 `--exec-path` at the start, recursion and loops through other aliases.
 
+`git config --global core.fileMode false` never applies: `git init` and
+`git clone` write `core.fileMode` into every repository. A global
+`core.symlinks = false`, `core.ignoreCase = true` or `core.autocrlf = true`
+copied from Windows or macOS applies on Linux, and checks symbolic links
+out as plain files, hides new files that differ in case, or writes CRLF.
+`doctor` reports these (`WrongScope`, `PlatformMismatch`; FINDINGS.md §31).
+
 An `init.defaultBranch` that is no branch name (`foo bar`, `main/`, an
 empty value) makes `git init` die, and on git 2.43 every `git clone` too
 (FINDINGS.md §30); `lint` reports it as `BadValue`.

@@ -1190,6 +1190,71 @@ fn tls_proxy_pins_and_cookies() {
 }
 
 #[test]
+fn init_keys_and_platform_values() {
+    // research/gitconfig/initkeys: git init writes core.fileMode into each
+    // repository; a global core.symlinks, core.ignoreCase or core.autocrlf
+    // applies.
+    let global = "[core]\n\tfileMode = false\n\tsymlinks = false\n\tignoreCase = true\n\
+                  \tautocrlf = true\n";
+    let scenario = |name: &'static str, repo_config: &'static str| Scenario {
+        name,
+        files: Box::leak(Box::new([
+            ("home/.gitconfig", global),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            ("repo/.git/config", repo_config),
+        ])),
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    // What git init writes on Linux.
+    let s = scenario(
+        "init keys",
+        "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n\
+         \tlogallrefupdates = true\n",
+    );
+    let root = build(&s);
+    // The same test doctor makes: the directory's name in the other case.
+    let sensitive = !root.join("REPO").exists();
+    let _ = std::fs::remove_dir_all(&root);
+    let (out, _, code) = doctor(&s, &[]);
+    let mut want = String::from(
+        "{root}/home/.gitconfig:2: WrongScope: core.fileMode in the global config never applies \
+         in a repository git made: git init and git clone write core.fileMode into every \
+         repository's config, which wins; set it in the repository (git config core.fileMode \
+         ...)\n",
+    );
+    if cfg!(unix) {
+        want += "{root}/home/.gitconfig:3: PlatformMismatch: core.symlinks = false, but this \
+                 system has symbolic links: git checks out symbolic links as plain files that \
+                 hold the link's target\n";
+    }
+    if sensitive {
+        want += "{root}/home/.gitconfig:4: PlatformMismatch: core.ignoreCase = true, but the file \
+                 system here tells upper and lower case apart: git takes names that differ only \
+                 in case for one file: an untracked readme beside a tracked README is never \
+                 shown\n";
+    }
+    if !cfg!(windows) {
+        want += "{root}/home/.gitconfig:5: PlatformMismatch: core.autocrlf = true, but text files \
+                 here end lines with LF (true is Windows' setting; input or false keeps LF): git \
+                 writes CRLF line endings into every text file it checks out\n";
+    }
+    assert_eq!(out, want);
+    assert_eq!(code, 1);
+    // The repository's own values win.
+    let s = scenario(
+        "init keys overridden",
+        "[core]\n\tfilemode = true\n\tsymlinks = true\n\tignorecase = false\n\
+         \tautocrlf = input\n",
+    );
+    let (out, _, _) = doctor(&s, &[]);
+    assert!(!out.contains("PlatformMismatch"), "{out}");
+}
+
+#[test]
 fn valueless_crash() {
     let s = Scenario {
         name: "valueless",
