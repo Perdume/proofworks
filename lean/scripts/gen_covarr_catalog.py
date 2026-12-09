@@ -66,12 +66,17 @@ def render(subdir, name, path):
         "namespace Covarr.Catalog",
         "",
     ]
-    if len(rows) > 200:
-        # a long list literal nests one `List.cons` per row
+    if len(rows) > 200 or max(len(r) for r in rows) > 100:
+        # a long list literal nests one `List.cons` per row (and per entry
+        # of a long row)
         out += ["set_option maxRecDepth 100000 in"]
+    # The proofs only need the kernel to unfold the rows. A very large list is
+    # also too much for the code generator (it times out compiling the
+    # literal), so it gets no compiled code.
+    kw = "noncomputable def" if len(rows) * max(len(r) for r in rows) > 20000 else "def"
     out += [
         "/-- The rows of `%s`. -/" % rel,
-        "def %s : List (List Nat) := [\n%s]" % (i, body),
+        "%s %s : List (List Nat) := [\n%s]" % (kw, i, body),
         "",
     ]
     if uniform:

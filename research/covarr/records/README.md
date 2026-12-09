@@ -134,3 +134,56 @@ CA(157;3,100,3) and CA(127;3,20,4) (the best known size for that instance)
 in about a second, where greedy needs seconds for 695, and as a start it
 moved the benchmark (u3-20-4 172 -> 127, u4-10-3 170 -> 159, u4-15-3
 255 -> 237).
+
+## 8. Records at strength 2: extension chains (`extend2.rs`)
+
+The strength-3 and 4 jumps are real (section 6), but at strength 2 many
+table entries sit at the k of a construction (products of PCAs,
+projection) and the next few k simply inherit the next entry's size. A
+published array often takes another column at the same size: the tabu step
+finds a new column that leaves nothing uncovered. Chaining `extend2` from
+every strength-2 array in the table (303 starts, targets for the next 60
+columns, stopped once a step drifts above the table) gave arrays below
+the best known sizes; the same step is now the `covarr extend` command
+(`covarr extend CA_360_2_21_18.txt -t 2 --add 1 --moves 3000000` gives the
+CA(416;2,22,18) below). The 20 records are listed in
+`crates/covarr/records.toml` with certificates in
+`crates/covarr/catalog/records/` (both verifiers, and a Lean kernel proof
+each in `lean/Covarr/Catalog/`):
+
+| array | best known | start (living table) |
+|---|---|---|
+| CA(25;2,228,3) | 26 | CA(24;2,209,3) |
+| CA(26;2,297,3) | 27 | CA(26;2,296,3) |
+| CA(31;2,1259,3) | 32 | CA(31;2,1252,3), 7 columns at 31 rows |
+| CA(36;2,69,4) | 37 | CA(36;2,66,4) |
+| CA(37;2,73,4) | 38 | CA(37;2,72,4) |
+| CA(53;2,55,5) | 54 | CA(53;2,54,5) |
+| CA(54;2,57,5) | 55 | CA(53;2,54,5) |
+| CA(58;2,79,5) | 59 | CA(58;2,77,5) |
+| CA(59;2,85,5) | 60 | CA(58;2,77,5) |
+| CA(73;2,324,5) | 75 | CA(73;2,312,5), 12 columns at 73 rows |
+| CA(74;2,334,5) | 75 | CA(73;2,312,5) |
+| CA(119;2,112,7) | 121 | CA(117;2,111,7) |
+| CA(120;2,113,7) | 121 | CA(117;2,111,7) |
+| CA(261;2,20,14) | 272 | CA(246;2,18,14) |
+| CA(356;2,22,17) | 357 | CA(353;2,21,17) |
+| CA(391;2,23,17) | 442 | CA(353;2,21,17) |
+| CA(427;2,24,17) | 467 | CA(353;2,21,17) |
+| CA(463;2,25,17) | 469 | CA(353;2,21,17) |
+| CA(416;2,22,18) | 442 | CA(360;2,21,18), one `covarr extend` step |
+| CA(464;2,23,18) | 482 | CA(360;2,21,18), then the reducer |
+
+Every row of the table is the strongest entry for its size: a CA(N; 2, k, v)
+also gives every smaller k, so CA(73;2,324,5) improves k = 313..324 from 75
+to 73 and CA(74;2,334,5) k = 325..334 to 74. The largest gaps are at 17 and
+18 symbols with 23 or 24 columns (22 for 18 symbols), where the table's
+entry comes from a generic construction (adding a symbol to a smaller array,
+projection, simulated annealing): extending the 21-column array one column
+at a time is 26 to 51 rows smaller.
+
+Not every start gives anything: with 10 symbols, one-step `covarr extend`
+from the table's CA(116;2,12,10) reaches 120 rows at 13 columns, equal to the
+table, and the next steps (and the starts at 136, 145, 220, 225, 228 rows)
+land 4 to 13 rows above it. The chains are still running on the larger
+starts; new entries go to follow-up pull requests.

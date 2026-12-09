@@ -21,16 +21,23 @@ fn cli() {
     let (c, o, _) = run(&["count"], "가나다 abc\n");
     assert_eq!((c, o.as_str()), (0, "14 바이트, 8 글자, 2 줄\n"));
     let (c, o, _) = run(&["count", "--newline", "2", "--json"], "가\r\n나");
-    assert_eq!((c, o.trim()), (0, r#"{"bytes":8,"chars":3,"lines":2,"unspecified":0}"#));
+    assert_eq!((c, o.trim()), (0, r#"{"input":"-","ok":true,"findings":[],"bytes":8,"chars":3,"lines":2,"unspecified":0}"#));
     let (c, o, _) = run(&["count", "--area", "behavior", "--json"], &"가".repeat(301));
-    assert_eq!((c, o.trim()), (1, r#"{"bytes":903,"chars":301,"lines":1,"unspecified":0,"limit":900,"over":3}"#));
+    assert_eq!(
+        (c, o.trim()),
+        (
+            1,
+            r#"{"input":"-","ok":false,"findings":[{"rule":"neiscount/over-limit","severity":"high","message":"한도 900 바이트를 3 바이트 넘습니다"}],"bytes":903,"chars":301,"lines":1,"unspecified":0,"limit":900,"over":3}"#
+        )
+    );
     let (c, o, _) = run(&["count", "--area", "behavior", "--year", "2025"], &"가".repeat(301));
     assert!(c == 0 && o.contains("597 바이트 남았습니다"), "{o}");
 
     let (c, o, _) = run(&["check", "--json"], "토익 점수를 받음.");
     assert_eq!(c, 1);
     assert!(
-        o.starts_with(r#"[{"start":0,"end":6,"char_start":0,"char_end":2,"utf16_start":0,"utf16_end":2,"text":"토익","rule":"lang-test""#),
+        o.starts_with(r#"{"input":"-","ok":false,"findings":[{"rule":"neiscount/lang-test","severity":"high","#)
+            && o.contains(r#""details":[{"start":0,"end":6,"char_start":0,"char_end":2,"utf16_start":0,"utf16_end":2,"text":"토익","rule":"lang-test""#),
         "{o}"
     );
     let (c, o, _) = run(&["check"], "수학 개념을 탐구함.");
@@ -48,7 +55,7 @@ fn cli() {
     let (c, o, _) = run(&["trim", "--limit", "20", "--json"], text);
     assert_eq!(
         (c, o.trim()),
-        (0, r#"{"cut":14,"kept":14,"total":47,"boundary":"sentence","sentence":14,"word":14,"hard":18}"#)
+        (0, r#"{"input":"-","ok":true,"findings":[],"cut":14,"kept":14,"total":47,"boundary":"sentence","sentence":14,"word":14,"hard":18}"#)
     );
 
     let (c, o, _) = run(&["limits", "--level", "middle"], "");
