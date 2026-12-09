@@ -4,6 +4,7 @@
 use mcpserve::Tool;
 
 pub mod cache;
+pub mod compose;
 pub mod cors;
 pub mod dates;
 pub mod gitconfig;
@@ -35,5 +36,6 @@ pub fn all() -> Vec<Tool> {
     tools.extend(python::tools());
     tools.extend(wheel::tools());
     tools.extend(gitconfig::tools());
+    tools.extend(compose::tools());
     tools
 }

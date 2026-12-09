@@ -134,3 +134,43 @@ fn every_accepted_archive_of_b_is_read_identically_by_all_six_reader_models() {
     assert_eq!(total, n);
     assert_eq!(cex, 0, "accepted archives of B that some reader model reads differently");
 }
+
+/// The random generator of the soundness record (`archgen::random`), on
+/// seeds never recorded: every archive tarsync accepts must be read
+/// identically by the six models. `make model-fresh` runs millions of seeds
+/// (`examples/bounded.rs random`); this keeps a slice of it in the quick gate.
+#[test]
+fn random_archives_tarsync_accepts_are_read_identically_by_all_six_reader_models() {
+    const START: u64 = 5_000_000;
+    const COUNT: u64 = 100_000;
+    let threads = std::thread::available_parallelism().map_or(4, |p| p.get()).min(16) as u64;
+    let parts: Vec<(u64, Vec<String>)> = std::thread::scope(|s| {
+        let hs: Vec<_> = (0..threads)
+            .map(|k| {
+                s.spawn(move || {
+                    let (mut acc, mut cex) = (0u64, Vec::new());
+                    let mut seed = START + k;
+                    while seed < START + COUNT {
+                        let a = common::generate("r", seed);
+                        if let Ok(c) = verify_with(&a, Policy::AMBIGUITY_ONLY) {
+                            acc += 1;
+                            let want = common::listing_text(&a, &c);
+                            for ((letter, _), l) in models::READERS.iter().zip(&models::run_all(&a)) {
+                                if l.err.is_some() || models::listing_text(l) != want {
+                                    cex.push(format!("r{seed}: {letter}"));
+                                }
+                            }
+                        }
+                        seed += threads;
+                    }
+                    (acc, cex)
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let acc: u64 = parts.iter().map(|p| p.0).sum();
+    let cex: Vec<&String> = parts.iter().flat_map(|p| &p.1).collect();
+    eprintln!("random model check: {COUNT} archives, {acc} accepted, {} counterexamples against six reader models", cex.len());
+    assert!(cex.is_empty(), "{cex:?}");
+}
