@@ -1,0 +1,15 @@
+example.com/local	v0.0.0	local			
+github.com/google/uuid	v1.6.0	registry			
+go	1.23rc1	registry			
+golang.org/x/mod	v0.22.0	registry			
+golang.org/x/text	v0.21.0	registry			
+rsc.io/quote	v1.5.2	registry			
+rsc.io/sampler	v1.3.0	replaced			
+toolchain	go1.24.7	registry			
+!direct	example.com/local	v0.0.0
+!direct	github.com/google/uuid	v1.6.0
+!direct	go	1.23rc1
+!direct	golang.org/x/mod	v0.22.0
+!direct	golang.org/x/text	v0.21.0
+!direct	rsc.io/quote	v1.5.2
+!direct	toolchain	go1.24.7

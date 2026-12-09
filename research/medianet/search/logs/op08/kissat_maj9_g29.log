@@ -1,0 +1,4 @@
+# kissat 4.0.4 -q on maj_cnf.py 9 29 --structural --restrict certs/table9_op08.txt --rdepth 1
+# 236118 vars, 1267465 clauses; sha256 ce5c9fbf94400b33 (e1d1e3c07944a4f9 with the table's earlier file name in the comment line)
+# started 2026-12-09 16:18 UTC under timeout 9000, shared 4 vCPU
+exit 124 after 9000s

@@ -1,0 +1,33 @@
+[package]
+name = "tplfill"
+version = "0.1.0"
+description = "Zero-dependency no_std template filler for Word (.docx) and Hangul (.hwpx): {{key}} placeholders cut across runs, MERGEFIELD, content controls, click-here fields and pictures, one file per person and a combined file for printing; wasm-ready"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/tplfill"
+publish = false
+autobins = false
+keywords = ["docx", "hwpx", "mail-merge", "template", "no_std"]
+categories = ["text-processing", "no-std", "wasm"]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[dependencies]
+
+[dev-dependencies]
+# Tests only: unpack fixtures (zipkit), read filled files back with an
+# independent reader (doctext) and check Hangul package rules (hwpxwrite).
+# The library itself depends on nothing.
+zipkit = { path = "../zipkit" }
+doctext = { path = "../doctext" }
+hwpxwrite = { path = "../hwpxwrite" }
+
+[[bin]]
+name = "tplfill"
+path = "src/bin/tplfill.rs"
+required-features = ["std"]

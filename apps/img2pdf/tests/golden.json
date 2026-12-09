@@ -1,0 +1,24 @@
+{
+  "about": "Cases built by crates/img2pdf (tests/golden.rs, native) and by the WebAssembly engine in the page (tests/dist.test.js); the PDFs must equal tests/expected/<name>.pdf byte for byte. research/img2pdf/oracle.py checks those PDFs with pypdf and poppler. turns: quarter turns clockwise after the EXIF orientation.",
+  "cases": [
+    {"name": "orient", "files": ["orient-1.jpg", "orient-2.jpg", "orient-3.jpg", "orient-4.jpg", "orient-5.jpg", "orient-6.jpg", "orient-7.jpg", "orient-8.jpg"],
+     "turns": [0, 0, 0, 0, 0, 0, 0, 0], "opts": {"paper": "a4", "margin_mm": 10, "fit": "contain", "orient": "auto"}},
+    {"name": "turns", "files": ["orient-1.jpg", "orient-1.jpg", "orient-6.jpg", "orient-5.jpg"],
+     "turns": [1, 3, 2, 1], "opts": {"paper": "a4", "margin_mm": 0, "fit": "contain", "orient": "auto"}},
+    {"name": "phones", "files": ["phone-samsung.jpg", "phone-iphone.jpg", "restart-xmpgps.jpg", "motion-photo.jpg", "meta.png"],
+     "turns": [0, 0, 0, 0, 0], "opts": {"paper": "a4", "margin_mm": 10, "fit": "contain", "orient": "auto"}},
+    {"name": "mixed", "files": ["cmyk-adobe-iptc.jpg", "progressive.jpg", "plain-grey.jpg", "rgb.png", "gray.png", "gray16.png"],
+     "turns": [0, 1, 0, 2, 3, 0], "opts": {"paper": "letter", "margin_mm": 5, "fit": "contain", "orient": "portrait"}},
+    {"name": "original", "files": ["scan300.jpg", "progressive.jpg", "orient-6.jpg"],
+     "turns": [0, 0, 0], "opts": {"paper": "original", "margin_mm": 0, "fit": "contain", "orient": "auto"}},
+    {"name": "cover", "files": ["orient-6.jpg", "rgb.png"],
+     "turns": [0, 0], "opts": {"paper": "a4", "margin_mm": 10, "fit": "cover", "orient": "portrait"}}
+  ],
+  "refused": [
+    {"file": "lossy.webp", "reason": "format"},
+    {"file": "header-only.heic", "reason": "format"},
+    {"file": "shot-rgba.png", "reason": "alpha"},
+    {"file": "palette-trns.png", "reason": "alpha"},
+    {"file": "interlaced.png", "reason": "interlaced"}
+  ]
+}

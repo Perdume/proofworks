@@ -1,0 +1,3 @@
+k=1: 300 random subgraphs, 0 mismatches; one-vertex extensions 396, re-extensions 396 (unordered), 0 extensions to 43 on both sides
+k=2: 300 random subgraphs, 0 mismatches; one-vertex extensions 1150, re-extensions 557 (unordered), 0 extensions to 43 on both sides
+k=3: 100 random subgraphs, 0 mismatches; one-vertex extensions 862, re-extensions 248 (unordered), 0 extensions to 43 on both sides

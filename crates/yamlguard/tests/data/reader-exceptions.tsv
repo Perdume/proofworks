@@ -1,0 +1,4 @@
+# case	reader	reason (reviewed: the model is right about the library and the recorded run differs for a reason outside the reader)
+3798	compose	compose-go rewrites `ports` to the long syntax (transform.Canonical) after reading the YAML; the model stops at the YAML layer
+3800	compose	compose-go rewrites `ports` to the long syntax (transform.Canonical) after reading the YAML; the model stops at the YAML layer
+3801	compose	compose-go replaces the top-level `name` with the project name it is given (the driver sets one and leaves it out); the model keeps the file's `name`, as the YAML layer reads it

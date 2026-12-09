@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: python-to-java-log-timestamp
+expected_outcome: |
+  Gives yyyy-MM-dd'T'HH:mm:ss.SSSSSSxxxx (uuuu also acceptable), obtained with datefmt
+  translate or the date_format tool, and explains that %f is six fraction digits (SSSSSS in
+  java.time, not SimpleDateFormat) and that %z prints the offset without a colon (+0900, +0000
+  at UTC), which xxxx reproduces including offset seconds; xx is acceptable if the response
+  says it drops the seconds that Python prints for historical offsets.

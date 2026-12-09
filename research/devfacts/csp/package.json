@@ -1,0 +1,10 @@
+{
+  "name": "devfacts-csp-oracle",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Chromium console messages for crates/devfacts csp_check: console.js runs cspguard's oracle cases in Playwright's Chromium",
+  "license": "MIT OR Apache-2.0",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

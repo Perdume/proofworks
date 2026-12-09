@@ -3,6 +3,7 @@ H01-r1112.tar	H01	witness	7+8 | p ; error: g+o+r+i
 H02-x7776.tar	H02	witness	g+p+o+i | 7+8 ; error: r
 H03-base256-2p53.tar	H03	witness	p+o+r | g+i | 7 | 8
 H03-checksum-8-digits.tar	H03	witness	g+p+o+r+i | 7+8
+H03-size-space-after-nul.tar	H03	witness	g+p+o+r+7+i ; error: 8
 H03-x8025.tar	H03	witness	g+p+o+7+8+i ; error: r
 H04-r7639.tar	H04	witness	g+p+o+r+i | 7+8
 H05-r10707.tar	H05	witness	g+p+o+8+i | r+7
@@ -18,6 +19,7 @@ M03-r7990.tar	M03	witness	g+7+8+i | p+o+r
 M04-x7377.tar	M04	witness	g+p+o+7+8+i | r
 M05-longname-with-linkname.tar	M05	witness	g+p+o+r+8+i | 7
 M05-r794.tar	M05	witness	g+8+i | p+o+r | 7
+M06-link-field-empty-pax-linkpath.tar	M06	witness	g+p+o+r+8+i | 7
 M06-r15525.tar	M06	witness	p+o+r | g+i | 7+8
 M07-r3120.tar	M07	witness	g+p+o+r+7+8 ; error: i
 M08-r56.tar	M08	witness	p+o+r+7+8 ; error: g+i

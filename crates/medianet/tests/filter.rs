@@ -193,3 +193,84 @@ fn k3_wide_rows_cross_strips() {
     check::<f32>(&mut |r| (r.next() % 1000) as f32 - 500.0, &widths.map(|w| (w, 2)), 13);
     check::<f64>(&mut |r| (r.next() % 1000) as f64 / 7.0, &widths.map(|w| (w, 2)), 14);
 }
+
+/// 5x5 only, every method and code path, against the reference.
+fn check5<T: Pixel>(src: &[T], w: usize, h: usize, what: &str) {
+    let mut want = vec![T::default(); w * h];
+    median_filter_ref(src, &mut want, w, h, KernelSize::K5);
+    for &method in METHODS {
+        for &isa in ISAS {
+            let mut got = vec![T::default(); w * h];
+            match median_filter_on(src, w, &mut got, w, w, h, KernelSize::K5, method, isa) {
+                Ok(()) => {}
+                Err(medianet::Error::Unsupported) => continue,
+                Err(e) => panic!("{e}"),
+            }
+            for (i, (g, e)) in got.iter().zip(&want).enumerate() {
+                assert!(
+                    g.partial_cmp(e) == Some(core::cmp::Ordering::Equal),
+                    "{what} {w}x{h} {method:?} {isa}: pixel ({},{}) got {g:?} want {e:?}",
+                    i % w,
+                    i / w
+                );
+            }
+        }
+    }
+}
+
+/// 5x5 on every code path for every width from 1 to 300 and heights 1 to 6: each position
+/// of the right edge inside a 4- to 64-lane vector, the f32 strip boundary of the x86 5x5
+/// rows (256 pixels), and floats with ties, signed zeros and infinities.
+#[test]
+fn k5_every_width_to_300() {
+    let mut rng = Rng(51);
+    for w in 1..=300 {
+        for h in 1..=6 {
+            if h > 2 && w % 7 != 0 && w > 70 {
+                continue; // tall cases on a sample of the wide widths keep the test fast
+            }
+            let range = [2u64, 5, 1000][(w + h) % 3];
+            let src: Vec<f32> = (0..w * h)
+                .map(|_| match rng.next() % 16 {
+                    0 => -0.0,
+                    1 => f32::INFINITY,
+                    2 => f32::NEG_INFINITY,
+                    _ => (rng.next() % range) as f32 - (range / 2) as f32,
+                })
+                .collect();
+            check5(&src, w, h, "f32");
+            let src: Vec<u8> = (0..w * h).map(|_| (rng.next() % range) as u8).collect();
+            check5(&src, w, h, "u8");
+        }
+    }
+}
+
+/// Rows that cross the strips of the x86 5x5 rows (1 KiB of pixels: 1024 u8, 512 u16/i16,
+/// 256 u32/i32/f32, 128 f64 per strip), just below, at and above each multiple.
+#[test]
+fn k5_rows_cross_strips() {
+    let mut rng = Rng(52);
+    let mut widths = Vec::new();
+    for s in [128usize, 256, 512, 1024] {
+        for k in [1, 2, 3] {
+            for d in [-65i64, -64, -33, -32, -17, -9, -8, -3, -2, -1, 0, 1, 2, 3, 7, 8, 9, 31, 64] {
+                let w = (s * k) as i64 + d;
+                if w > 0 && !widths.contains(&(w as usize)) {
+                    widths.push(w as usize);
+                }
+            }
+        }
+    }
+    for &w in &widths {
+        let h = 2 + w % 4;
+        let n = w * h;
+        let v: Vec<u64> = (0..n).map(|_| rng.next()).collect();
+        check5(&v.iter().map(|&x| x as u8).collect::<Vec<_>>(), w, h, "u8");
+        check5(&v.iter().map(|&x| x as u16).collect::<Vec<_>>(), w, h, "u16");
+        check5(&v.iter().map(|&x| x as i16).collect::<Vec<_>>(), w, h, "i16");
+        check5(&v.iter().map(|&x| x as u32).collect::<Vec<_>>(), w, h, "u32");
+        check5(&v.iter().map(|&x| x as i32).collect::<Vec<_>>(), w, h, "i32");
+        check5(&v.iter().map(|&x| (x % 4001) as f32 - 2000.0).collect::<Vec<_>>(), w, h, "f32");
+        check5(&v.iter().map(|&x| (x % 4001) as f64 / 3.0).collect::<Vec<_>>(), w, h, "f64");
+    }
+}

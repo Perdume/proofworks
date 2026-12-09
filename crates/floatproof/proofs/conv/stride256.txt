@@ -1,0 +1,15 @@
+# floatproof: every 256-th 32-bit argument (0, 256, 2*256, ...) of the conversions that take 32 bits,
+# model vs specification (`floatproof conv-cert exhaustive DIR 256`); the full sweep is exhaustive32.txt.
+# digest = FNV-1a over the per-2^24-block FNV-1a digests of the little-endian result bytes.
+u32->f32 __floatunsisf arguments=16777216 mismatches=0 faults=0 digest=82b7ae48d162e4d8
+u32->f64 __floatunsidf arguments=16777216 mismatches=0 faults=0 digest=8164560fee39197f
+u32->f128 __floatunsitf arguments=16777216 mismatches=0 faults=0 digest=bab91384af3841e6
+i32->f32 __floatsisf arguments=16777216 mismatches=0 faults=0 digest=1f1de81d5cae6210
+i32->f64 __floatsidf arguments=16777216 mismatches=0 faults=0 digest=604547b73c883e5b
+i32->f128 __floatsitf arguments=16777216 mismatches=0 faults=0 digest=340ca3844b473db4
+f32->u32 __fixunssfsi arguments=16777216 mismatches=0 faults=0 digest=76a3d4ccc4c50f04
+f32->u64 __fixunssfdi arguments=16777216 mismatches=0 faults=0 digest=db158e5d9dcd6653
+f32->u128 __fixunssfti arguments=16777216 mismatches=0 faults=0 digest=3fcf44562638f81b
+f32->i32 __fixsfsi arguments=16777216 mismatches=0 faults=0 digest=a7077ea39102d5f5
+f32->i64 __fixsfdi arguments=16777216 mismatches=0 faults=0 digest=0530be2c82746cc1
+f32->i128 __fixsfti arguments=16777216 mismatches=0 faults=0 digest=7f7f4793f43dc375

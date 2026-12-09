@@ -59,7 +59,7 @@ pub(super) fn refspec_ok(spec: &[u8], fetch: bool) -> bool {
 
 /// `check_refname_format(name, REFNAME_ALLOW_ONELEVEL)`, with
 /// `REFNAME_REFSPEC_PATTERN` (one `*` allowed) when `pattern`.
-fn refname_ok(name: &[u8], mut pattern: bool) -> bool {
+pub(super) fn refname_ok(name: &[u8], mut pattern: bool) -> bool {
     if name == b"@" {
         return false;
     }

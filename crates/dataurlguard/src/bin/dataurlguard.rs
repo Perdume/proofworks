@@ -16,10 +16,31 @@ use std::process::ExitCode;
 
 use dataurlguard::{Encoding, Kind, Quirk, Severity, canonicalize, check};
 
-const USAGE: &str = "usage: dataurlguard [--json] [--fail-on low|medium|high] [URL...]
-       dataurlguard --canon [--base64|--percent] [URL...]
-       dataurlguard --decode URL
-Without URLs, reads one URL per line from standard input.";
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+dataurlguard - data: URLs exactly as browsers decode them (WHATWG), and the
+ones backend parsers decode differently
+
+usage:
+  dataurlguard [--json] [--fail-on low|medium|high] [URL...]   check each URL
+  dataurlguard --canon [--base64|--percent] [URL...]           print the canonical form
+  dataurlguard --decode URL                                    write the decoded body
+
+Without URL, reads one URL per line from standard input (blank lines skipped).
+
+options:
+  --json         print one JSON object per URL: {\"input\", \"ok\", \"browser\",
+                 \"canonical\", \"backends\", \"findings\": [{\"rule\", \"severity\",
+                 \"message\", \"backend\", \"kind\", \"detail\"}], ...}
+  --fail-on L    exit 1 when a finding reaches L: low, medium (default) or high
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 every URL passes, 1 a finding reached --fail-on (or --canon or
+--decode got a URL browsers do not load), 2 usage or I/O error
+";
 
 enum Mode {
     Check,
@@ -27,12 +48,13 @@ enum Mode {
     Decode,
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let mut mode = Mode::Check;
     let mut json = false;
     let mut fail_on = Severity::Medium;
     let mut urls: Vec<String> = Vec::new();
-    let mut args = std::env::args().skip(1);
+    let mut args = cli::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--json" => json = true,
@@ -47,19 +69,16 @@ fn main() -> ExitCode {
                     Some("low") => Severity::Low,
                     Some("medium") => Severity::Medium,
                     Some("high") => Severity::High,
-                    _ => return usage(),
+                    _ => cli::usage_error("--fail-on needs low, medium or high"),
                 }
             }
-            "-h" | "--help" => {
-                println!("{USAGE}");
-                return ExitCode::SUCCESS;
-            }
             "--" => urls.extend(args.by_ref()),
-            s if s.starts_with("--") => return usage(),
+            s if s.starts_with("--") => cli::usage_error(format_args!("unknown option '{s}'")),
             _ => urls.push(a),
         }
     }
     if urls.is_empty() {
+        cli::stdin_or_usage(USAGE);
         for line in io::stdin().lock().lines() {
             match line {
                 Ok(l) if !l.is_empty() => urls.push(l),
@@ -77,7 +96,7 @@ fn main() -> ExitCode {
     match mode {
         Mode::Decode => {
             if urls.len() != 1 {
-                return usage();
+                cli::usage_error("--decode takes exactly one URL");
             }
             match dataurlguard::parse(&urls[0]) {
                 Ok(d) => {
@@ -113,20 +132,15 @@ fn main() -> ExitCode {
         Mode::Check => {
             for u in &urls {
                 let r = check(u);
-                if r.max_severity().is_some_and(|s| s >= fail_on) {
-                    failed = true;
-                }
-                let _ = if json { write_json(&mut out, u, &r) } else { write_text(&mut out, u, &r) };
+                let fails = r.max_severity().is_some_and(|s| s >= fail_on);
+                failed |= fails;
+                let _ = if json { write_json(&mut out, u, &r, !fails) } else { write_text(&mut out, u, &r) };
             }
         }
     }
     if failed { ExitCode::from(1) } else { ExitCode::SUCCESS }
 }
 
-fn usage() -> ExitCode {
-    eprintln!("{USAGE}");
-    ExitCode::from(2)
-}
 
 fn sev(s: Severity) -> &'static str {
     match s {
@@ -201,7 +215,7 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn write_json(out: &mut impl Write, u: &str, r: &dataurlguard::Report) -> io::Result<()> {
+fn write_json(out: &mut impl Write, u: &str, r: &dataurlguard::Report, ok: bool) -> io::Result<()> {
     let browser = match &r.browser {
         Ok(d) => format!(
             "{{\"ok\":true,\"type\":{},\"essence\":{},\"base64\":{},\"body_hex\":\"{}\"}}",
@@ -235,11 +249,11 @@ fn write_json(out: &mut impl Write, u: &str, r: &dataurlguard::Report) -> io::Re
                 Kind::BackendRejects => "backend-rejects",
                 Kind::BrowserRejects => "browser-rejects",
             };
+            let detail = jstr(&describe(&f.kind));
             format!(
-                "{{\"backend\":{},\"kind\":\"{kind}\",\"severity\":\"{}\",\"detail\":{}}}",
-                jstr(f.backend.name()),
+                "{{\"rule\":\"dataurlguard/{kind}\",\"severity\":\"{}\",\"message\":{detail},\"backend\":{},\"kind\":\"{kind}\",\"detail\":{detail}}}",
                 sev(f.severity),
-                jstr(&describe(&f.kind))
+                jstr(f.backend.name()),
             )
         })
         .collect();
@@ -249,7 +263,7 @@ fn write_json(out: &mut impl Write, u: &str, r: &dataurlguard::Report) -> io::Re
     };
     writeln!(
         out,
-        "{{\"input\":{},\"browser\":{browser},\"canonical\":{},\"canonical_form\":{canon},\"backends\":{{{}}},\"findings\":[{}],\"chromium_quirks\":[{}]}}",
+        "{{\"input\":{},\"ok\":{ok},\"browser\":{browser},\"canonical\":{},\"canonical_form\":{canon},\"backends\":{{{}}},\"findings\":[{}],\"chromium_quirks\":[{}]}}",
         jstr(u),
         r.canonical,
         backends.join(","),

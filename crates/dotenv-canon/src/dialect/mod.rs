@@ -9,7 +9,7 @@
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 
-mod compose;
+pub(crate) mod compose;
 mod dotenvy;
 mod godotenv;
 mod node;

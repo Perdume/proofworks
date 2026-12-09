@@ -21,23 +21,40 @@ because it looks strict.** Run the value through the readers, then report what t
 
 ## Tools, in order of preference
 
-1. **An MCP tool for these checks.** There is none yet: the devfacts MCP server leaves them
-   to proofkit, and a `proofkit mcp` server is on proofkit's roadmap. If one is connected,
-   use it the same way as the CLI below.
-2. **The `proofkit` CLI**, and for request bodies and archives `multiguard` and `tarsync`.
-   Each is one binary without dependencies. If one is missing and `cargo` is available:
+1. **The proofkit MCP server**, if it is connected (Claude Code:
+   `claude mcp add proofkit -- proofkit mcp`). `check_value` takes `{"kind", "value"}`, one
+   value per call, and returns the same verdict, `findings`, `readings` (`reader`,
+   `result`) and `canonical` as `proofkit check --json`; `canonical_form` and
+   `explain_rule` mirror `canon` and `explain`. The value travels in JSON, so a backslash
+   is written `\\`. `proofkit mcp call` prints what the tool returns:
+
+   ```console
+   $ proofkit mcp call check_value '{"kind":"url","value":"http://127.0.0.1:80\\@example.com/"}' | grep -A1 -E '"reader": "Python (urllib\.parse|requests)'
+         "reader": "Python urllib.parse",
+         "result": "example.com port 80 (userinfo)"
+   --
+         "reader": "Python requests connects to",
+         "result": "127.0.0.1 port 80"
+   ```
+
+   There is no MCP tool for multipart bodies or tar archives yet.
+2. **The `proofkit` CLI**, and for request bodies and archives its `proofkit multiguard` and
+   `proofkit tarsync`. One binary without dependencies. If it is missing and `cargo` is
+   available:
 
    ```sh
    cargo install --git https://github.com/Perdume/proofworks proofkit
-   cargo install --git https://github.com/Perdume/proofworks multiguard
-   cargo install --git https://github.com/Perdume/proofworks tarsync
    ```
 
    `proofkit check <kind> [--json] [--lines] VALUE...` shows who reads what;
    `proofkit explain <rule>` explains a finding; `proofkit canon <form> TEXT` gives the
    spelling every reader agrees on; `proofkit list` lists kinds, forms and rules.
-   `multiguard verify -b BOUNDARY FILE` and `tarsync verify FILE` accept a body or an
-   archive only if every parser they model reads it the same way.
+   `proofkit multiguard verify -b BOUNDARY FILE` and `proofkit tarsync verify FILE` accept a
+   body or an archive only if every parser they model reads it the same way. When the input is a
+   file that two programs read (a `.env` read by python-dotenv and by Node, a Dockerfile
+   read by `docker build` and by a scanner, Terraform read by Terraform and by Checkov),
+   `proofkit scan FILE` (MCP: `scan_files`, `scan_text`) makes the same comparison with
+   file and line.
 3. **None is available**: say plainly that the readings are unverified, give the install
    lines, name the trap below that applies, and offer the hostile inputs as test cases for
    the user to run against their real stack. Do not present a guess as a finding.
@@ -281,7 +298,7 @@ Multipart parsers disagree on what a filename is, and tar extractors on what lan
 application unchanged by some form parsers and cut to its last component by others:
 
 ```console
-$ multiguard filename '../../etc/cron.d/x' 'a\b.txt' 'avatar.png'
+$ proofkit multiguard filename '../../etc/cron.d/x' 'a\b.txt' 'avatar.png'
 "../../etc/cron.d/x": unsafe (path separator); safe form "x"
 "a\\b.txt": unsafe (path separator); safe form "b.txt"
 "avatar.png": safe
