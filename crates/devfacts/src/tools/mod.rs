@@ -6,6 +6,7 @@ use mcpserve::Tool;
 pub mod cache;
 pub mod compose;
 pub mod cors;
+pub mod csp;
 pub mod dates;
 pub mod gitconfig;
 pub mod glob;
@@ -30,6 +31,7 @@ pub fn all() -> Vec<Tool> {
     tools.extend(matrix::tools());
     tools.extend(lockfile::tools());
     tools.extend(cors::tools());
+    tools.extend(csp::tools());
     tools.extend(cache::tools());
     tools.extend(dates::tools());
     tools.extend(url::tools());
