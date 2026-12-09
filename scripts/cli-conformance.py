@@ -105,6 +105,77 @@ def check(binary, crate, version, crate_dir, bindir):
     return binary, crate, fails
 
 
+# --json invocations checked for valid JSON Lines. Every value carries quotes,
+# a backslash, control characters, DEL and non-ASCII text, the bytes most
+# likely to break a hand-written JSON writer. {f} is a temporary file holding
+# NASTY (or the named content); {d} a temporary directory.
+NASTY = 'a"b\\c\x01\x1f\x7f\t\u00e9\u2028z'
+JSON_CASES = [
+    ("numguard", ["parse", "--json", NASTY]), ("numguard", ["detect", "--json", NASTY]),
+    ("floatparse", ["parse", "--json", NASTY]), ("floatparse", ["detect", "--json", NASTY]),
+    ("hexguard", ["decode", "--json", NASTY]), ("hexguard", ["detect", "--json", NASTY]),
+    ("pctguard", ["decode", "--json", "%22%5c%01%ff"]), ("pctguard", ["detect", "--json", NASTY]),
+    ("jsonguard", ["parse", "--json", NASTY]), ("jsonguard", ["detect", "--json", '{"a":1e999,"' + NASTY + '":NaN}']),
+    ("imgref", ["norm", "--json", NASTY]), ("imgref", ["detect", "--json", "nginx:1@sha256:" + "a" * 64]),
+    ("qsguard", ["parse", "--json", NASTY + "=1;x&y"]), ("qsguard", ["detect", "--json", NASTY + ";x"]),
+    ("verdiff", ["--json", NASTY]), ("verdiff", ["--json", "1.2.3-1"]),
+    ("purl", ["--json", NASTY, "pkg:npm/a@1"]), ("spdx", ["--json", NASTY, "MIT"]),
+    ("semverreq", ["--json", "^1", NASTY, "1.2.3"]), ("uritemplate", ["--json", "{x}" + NASTY, "x=" + NASTY]),
+    ("codeowners", ["--json", "{f:* @a\n/docs/ @b\n}", NASTY, "docs/x"]),
+    ("ecfg", ["--json", NASTY]),
+    ("dataurlguard", ["--json", "data:," + NASTY, "data:text/plain;base64,aGk="]),
+    ("dockerguard", ["lint", "--json", "{f:FROM a\nUSER root\nRUN echo " + NASTY + "\n}"]),
+    ("hclguard", ["lint", "--json", "{f:a = 1e5\nb = \"" + NASTY + "\"\n}"]),
+    ("ipresolve", ["--json", NASTY, "127.1"]),
+    ("mimeguard", ["check", "--json", NASTY]), ("mimeguard", ["headers", "--json", "text/html", NASTY]),
+    ("multiguard", ["verify", "--json", "-b", "x", "{f:" + NASTY + "}"]),
+    ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
+    ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
+    ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
+]
+
+
+def check_json(binary, args, bindir, tmp):
+    import tempfile
+    argv = []
+    for a in args:
+        if a.startswith("{f:") and a.endswith("}"):
+            fd, path = tempfile.mkstemp(dir=tmp)
+            os.write(fd, a[3:-1].encode())
+            os.close(fd)
+            argv.append(path)
+        else:
+            argv.append(a)
+    rc, out, err = run(os.path.join(bindir, binary), argv, "null")
+    shown = " ".join(args)[:60]
+    if rc not in (0, 1):
+        return [f"--json {shown!r}: exit {rc}, want 0 or 1 ({err.strip()[:120]})"]
+    fails = []
+    # Split on "\n" only: U+2028 and U+2029 may appear raw inside JSON strings.
+    lines = [l for l in out.split("\n") if l]
+    oks = []
+    if not lines:
+        fails.append(f"--json {shown!r}: no output")
+    for line in lines:
+        try:
+            obj = json.loads(line)
+        except ValueError as e:
+            fails.append(f"--json {shown!r}: not JSON ({e}): {line[:120]}")
+            continue
+        oks.append(isinstance(obj, dict) and obj.get("ok") is True)
+        if not isinstance(obj, dict) or not isinstance(obj.get("ok"), bool) or "input" not in obj:
+            fails.append(f"--json {shown!r}: a line without \"input\" and a boolean \"ok\": {line[:120]}")
+        for f in obj.get("findings", []) if isinstance(obj, dict) else []:
+            if not (isinstance(f, dict) and f.get("severity") in ("low", "medium", "high")
+                    and isinstance(f.get("rule"), str) and "/" in f["rule"] and isinstance(f.get("message"), str)):
+                fails.append(f"--json {shown!r}: a finding without rule, severity low|medium|high, message: {f}")
+    if oks and rc == 1 and all(oks):
+        fails.append(f"--json {shown!r}: exit 1 but every line says ok")
+    if oks and rc == 0 and not all(oks):
+        fails.append(f"--json {shown!r}: exit 0 but a line says not ok")
+    return fails
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     build = "--no-build" not in sys.argv
@@ -117,6 +188,13 @@ def main():
         sys.exit(f"unknown binaries: {' '.join(sorted(set(args) - known))}")
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         results = list(ex.map(lambda b: check(*b, bindir), bins))
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        names = {b[0] for b in bins}
+        for binary, crate, fails in results:
+            for b, a in JSON_CASES:
+                if b == binary and b in names:
+                    fails.extend(check_json(b, a, bindir, tmp))
     bad = 0
     for binary, crate, fails in results:
         if fails:

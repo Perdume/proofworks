@@ -155,6 +155,9 @@ pub fn json_str(s: &str) -> String {
             '\n' => o.push_str("\\n"),
             '\r' => o.push_str("\\r"),
             '\t' => o.push_str("\\t"),
+            // Valid in JSON, but line breaks to JavaScript and Python splitlines().
+            '\u{2028}' => o.push_str("\\u2028"),
+            '\u{2029}' => o.push_str("\\u2029"),
             c if (c as u32) < 0x20 || c == '\u{7f}' => {
                 o.push_str(&format!("\\u{:04x}", c as u32));
             }
