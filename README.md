@@ -46,6 +46,9 @@ proofkit은 워크스페이스 크레이트만 묶는 번들이라 외부 의존
 검증된 엔진을 실행해서 답하게 하는 skill 모음이다. skill 안의 `console` 예시는 `make skills`가 실제
 바이너리로 실행해 출력까지 대조한다. 첫 skill은 [cron-schedules](skills/cron-schedules/SKILL.md)
 (GitHub Actions·Kubernetes·crontab·Quartz·EventBridge의 방언 차이와 DST를 `cronspec`으로 확인).
+[parser-mismatch-review](skills/parser-mismatch-review/SKILL.md)는 SSRF 필터·리다이렉트 검사·쿠키·JSON 서명·업로드
+파일명·tar 압축 해제처럼 검사기와 사용처가 같은 입력을 따로 파싱하는 코드를 리뷰할 때, 두 파서가 실제로 다르게
+읽는 입력을 `proofkit`·`multiguard`·`tarsync`로 찾아 재현 입력과 함께 보고하게 한다.
 
 ```sh
 claude plugin marketplace add Perdume/proofworks
