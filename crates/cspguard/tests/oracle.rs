@@ -1,6 +1,6 @@
 //! The engine against Chromium on the recorded oracle corpus.
 //!
-//! `tests/data/cases.jsonl` (research/cspguard/gen.py) holds 6,670 cases: a
+//! `tests/data/cases.jsonl` (research/cspguard/gen.py) holds 6,750 cases: a
 //! document URL, its policies and one thing to try. `tests/data/chromium.jsonl`
 //! (research/cspguard/oracle.js) is what Chromium did with each. For every case
 //! the engine must give
@@ -135,8 +135,8 @@ struct Outcome {
 
 /// Add the violations of `v` as Chromium reports them. `twice`: Chromium
 /// makes this check a second time on the way and reports the report-only
-/// violation again (fetch(): FetchManager, then the resource fetcher; frames:
-/// at request start and at response; media elements load twice).
+/// violation again (fetch() and media elements: their own check, then the
+/// resource fetcher's; frames: at request start and at response).
 fn record(page: &Page, v: &Verdict, eval: bool, twice: &dyn Fn(&PolicyVerdict) -> bool, out: &mut Outcome) {
     for pv in v.violations() {
         let pol = &page.policies[pv.policy];
@@ -253,6 +253,8 @@ fn engine(case: &Json) -> Outcome {
         let fetch = dest == Destination::Connect
             && matches!(url.scheme(), "http" | "https")
             && matches!(via, "" | "fetch" | "beacon");
+        // Media elements are checked the same way (check_request does it).
+        let twice_checked = fetch || dest == Destination::Media;
         let document = dest == Destination::Object && object_document(load);
         let redirect = get(load, "redirect").map(|_| s(load, "redirect"));
         let check = |r: &Request| {
@@ -269,16 +271,17 @@ fn engine(case: &Json) -> Outcome {
             dest == Destination::Frame || (document && pv.effective == cspguard::DirectiveName::FrameSrc)
         };
         let twice = |pv: &PolicyVerdict| {
-            if fetch {
-                // FetchManager's check of the URL as written, then the
-                // resource fetcher's report-only check of the same URL.
+            if twice_checked {
+                // FetchManager's (the media element's) check of the URL as
+                // written, then the resource fetcher's report-only check of
+                // the same URL.
                 !v.policies.iter().any(|p| !p.upgraded && p.blocks())
             } else if frame_like(pv) {
                 // At request start and when the response arrives, unless
                 // the URL changed in between (upgrade, redirect).
                 v.allowed && v.upgraded_url.is_none() && redirect.is_none() && (document || network(raw))
             } else {
-                dest == Destination::Media && v.allowed
+                false
             }
         };
         record(&page, &v, false, &twice, &mut out);
