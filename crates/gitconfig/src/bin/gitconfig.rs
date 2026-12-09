@@ -874,13 +874,14 @@ fn main() -> ExitCode {
                 match lint::lint(&input) {
                     Ok(findings) => {
                         let cfg = gitconfig::parse(&input).ok();
+                        let ctx = Context::new(&input, cfg.as_ref());
                         for f in &findings {
                             let _ = writeln!(
                                 stdout,
                                 "{path}:{}: {:?}: {}",
                                 f.line,
                                 f.hazard,
-                                explain(&input, cfg.as_ref(), f)
+                                explain(&ctx, f)
                             );
                         }
                         if !findings.is_empty() {
@@ -909,23 +910,96 @@ fn main() -> ExitCode {
     }
 }
 
+/// What [`explain`] looks up for the findings of one file, worked out
+/// once so that a file with many findings takes linear time: the line each
+/// entry starts on, the entries on each line, the insteadOf rules git
+/// never applies, and each alias's last definition and what git does
+/// with it.
+struct Context<'a> {
+    entries: &'a [gitconfig::Entry],
+    /// Where each line feed is.
+    newlines: Vec<usize>,
+    lines: Vec<usize>,
+    by_line: std::collections::BTreeMap<usize, Vec<usize>>,
+    shadowed: Vec<(usize, usize)>,
+    aliases: std::collections::BTreeMap<Vec<u8>, usize>,
+    runs: std::cell::OnceCell<std::collections::BTreeMap<Vec<u8>, Option<lint::AliasRun>>>,
+}
+
+impl<'a> Context<'a> {
+    fn new(input: &[u8], cfg: Option<&'a gitconfig::Config>) -> Self {
+        let entries = cfg.map(|c| c.entries()).unwrap_or_default();
+        let newlines: Vec<usize> = input
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &c)| (c == b'\n').then_some(i))
+            .collect();
+        let lines: Vec<usize> = entries
+            .iter()
+            .map(|e| 1 + newlines.partition_point(|&p| p < e.span().start))
+            .collect::<Vec<usize>>();
+        let mut by_line = std::collections::BTreeMap::<usize, Vec<usize>>::new();
+        for (i, &l) in lines.iter().enumerate() {
+            by_line.entry(l).or_default().push(i);
+        }
+        let mut aliases = std::collections::BTreeMap::new();
+        for (i, e) in entries.iter().enumerate() {
+            if (e.section(), e.subsection()) == (b"alias", None) {
+                aliases.insert(e.name().to_ascii_lowercase(), i);
+            }
+        }
+        Context {
+            entries,
+            newlines,
+            lines,
+            by_line,
+            shadowed: gitconfig::remote::shadowed_rules(entries),
+            aliases,
+            runs: std::cell::OnceCell::new(),
+        }
+    }
+
+    /// The line (from 1) holding the byte at `offset`.
+    fn line_of(&self, offset: usize) -> usize {
+        1 + self.newlines.partition_point(|&p| p < offset)
+    }
+
+    /// An alias's value, the last definition's (names compare ignoring case).
+    fn alias(&self, name: &[u8]) -> Option<&'a [u8]> {
+        let entries = self.entries;
+        self.aliases
+            .get(&name.to_ascii_lowercase())
+            .and_then(|&i| entries[i].value())
+    }
+
+    /// [`lint::alias_run`] for an alias, all of them worked out at once.
+    fn alias_run(&self, name: &[u8]) -> Option<lint::AliasRun> {
+        let runs = self.runs.get_or_init(|| {
+            let names: Vec<&[u8]> = self
+                .aliases
+                .values()
+                .map(|&i| self.entries[i].name())
+                .collect();
+            let found = lint::alias_runs(|n| self.alias(n), &names, false);
+            self.aliases.keys().cloned().zip(found).collect()
+        });
+        runs.get(&name.to_ascii_lowercase()).cloned().flatten()
+    }
+}
+
 /// A finding's one-line summary, with the key it misspells for
 /// [`lint::Hazard::UnknownKey`], the word for [`lint::Hazard::BadValue`],
 /// the command for [`lint::Hazard::ShadowedAlias`] and the URL for
 /// [`lint::Hazard::IgnoredUrlSection`].
-fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> String {
+fn explain(ctx: &Context<'_>, f: &lint::Finding) -> String {
     let summary = f.hazard.summary();
     // Findings name the line an entry starts on.
-    let start = |e: &gitconfig::Entry| {
-        1 + input[..e.span().start]
-            .iter()
-            .filter(|&&c| c == b'\n')
-            .count()
-    };
     let at_line = || {
-        cfg.into_iter()
-            .flat_map(|c| c.entries())
-            .filter(move |e| start(e) == f.line)
+        ctx.by_line
+            .get(&f.line)
+            .into_iter()
+            .flatten()
+            .map(|&i| &ctx.entries[i])
     };
     match f.hazard {
         lint::Hazard::UnknownKey => match at_line().find_map(|e| lint::suggest(e.key())) {
@@ -1013,25 +1087,26 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             }
         }
         lint::Hazard::ShadowedInsteadOf => {
-            let winner = cfg.and_then(|c| {
-                let all = c.entries();
-                gitconfig::remote::shadowed_rules(all)
-                    .into_iter()
-                    .find(|&(s, _)| start(&all[s]) == f.line)
-                    .map(|(_, w)| &all[w])
-            });
+            let winner = ctx
+                .shadowed
+                .iter()
+                .find(|&&(s, _)| ctx.lines[s] == f.line)
+                .map(|&(_, w)| w);
             match winner {
-                Some(w) => format!(
-                    "url.{}.{} on line {} has the same prefix and git met that base first: git \
+                Some(wi) => {
+                    let w = &ctx.entries[wi];
+                    format!(
+                        "url.{}.{} on line {} has the same prefix and git met that base first: git \
                      never uses this rule",
-                    String::from_utf8_lossy(w.subsection().unwrap_or_default()),
-                    if w.name() == b"insteadof" {
-                        "insteadOf"
-                    } else {
-                        "pushInsteadOf"
-                    },
-                    start(w)
-                ),
+                        String::from_utf8_lossy(w.subsection().unwrap_or_default()),
+                        if w.name() == b"insteadof" {
+                            "insteadOf"
+                        } else {
+                            "pushInsteadOf"
+                        },
+                        ctx.lines[wi]
+                    )
+                }
                 None => summary.to_string(),
             }
         }
@@ -1059,20 +1134,10 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             }
         }
         lint::Hazard::BadAlias => {
-            let alias = |n: &[u8]| {
-                cfg.into_iter()
-                    .flat_map(|c| c.entries())
-                    .rev()
-                    .find(|x| {
-                        x.section() == b"alias"
-                            && x.subsection().is_none()
-                            && x.name().eq_ignore_ascii_case(n)
-                    })
-                    .and_then(|x| x.value())
-            };
+            let alias = |n: &[u8]| ctx.alias(n);
             let found = at_line()
                 .find(|e| e.section() == b"alias")
-                .and_then(|e| Some((e, lint::alias_run(alias, e.name(), false)?)));
+                .and_then(|e| Some((e, ctx.alias_run(e.name())?)));
             match found {
                 Some((e, r)) => {
                     let name = String::from_utf8_lossy(e.name());
@@ -1223,6 +1288,12 @@ fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
 /// `lib/git-core` next to the `git` found on `PATH`, else the usual
 /// install locations.
 fn exec_dirs() -> Vec<std::path::PathBuf> {
+    // The same for every program doctor looks up.
+    static DIRS: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
+    DIRS.get_or_init(find_exec_dirs).clone()
+}
+
+fn find_exec_dirs() -> Vec<std::path::PathBuf> {
     use std::path::PathBuf;
     let mut dirs: Vec<PathBuf> = Vec::new();
     if let Some(exec) = std::env::var_os("GIT_EXEC_PATH") {
@@ -1734,12 +1805,13 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                 // (line, text): lint's findings, and aliases named after a
                 // program git finds before them.
                 let mut lines: Vec<(usize, String)> = Vec::new();
+                let ctx = Context::new(&input, cfg.as_ref());
                 for f in findings {
                     if !all && f.hazard.severity() == Severity::Portability {
                         hidden += 1;
                         continue;
                     }
-                    let text = explain(&input, cfg.as_ref(), &f);
+                    let text = explain(&ctx, &f);
                     lines.push((f.line, format!("{:?}: {text}", f.hazard)));
                 }
                 for e in cfg.iter().flat_map(|c| c.entries()) {
@@ -1750,10 +1822,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                         continue;
                     }
                     if let Some(prog) = git_program(e.name()) {
-                        let line = 1 + input[..e.span().start]
-                            .iter()
-                            .filter(|&&c| c == b'\n')
-                            .count();
+                        let line = ctx.line_of(e.span().start);
                         lines.push((
                             line,
                             format!(
@@ -1765,8 +1834,7 @@ fn doctor(mut args: Vec<String>, dialect: Dialect) -> ExitCode {
                     }
                 }
                 for (_, at, note) in path_notes.iter().filter(|(f, _, _)| f == path) {
-                    let line = 1 + input[..*at].iter().filter(|&&c| c == b'\n').count();
-                    lines.push((line, note.clone()));
+                    lines.push((ctx.line_of(*at), note.clone()));
                 }
                 lines.sort_by_key(|&(line, _)| line);
                 for (line, text) in lines {
