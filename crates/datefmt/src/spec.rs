@@ -3,6 +3,7 @@
 //! Two tokens with equal `Spec`s print the same text for every instant in the
 //! supported range (years 1583..=9999), which is what `translate` relies on.
 
+use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
 
@@ -16,12 +17,16 @@ pub enum Weeks {
     Locale,
     /// ISO 8601 (Monday + 4 days).
     Iso,
+    /// Sunday first, week 1 begins on the year's first Sunday (MySQL `%V`
+    /// and `%X`, mode 2 of `WEEK()`).
+    FirstSunday,
 }
 
 impl Weeks {
     pub fn rule(self, locale: Locale) -> WeekRule {
         match self {
             Weeks::Iso => WeekRule::ISO,
+            Weeks::FirstSunday => WeekRule { first: 7, min_days: 7 },
             Weeks::Locale => locale.week_rule(),
         }
     }
@@ -46,6 +51,10 @@ pub enum NumField {
     WeekOfYearSunday0,
     /// `%W`: as `%U` with Monday.
     WeekOfYearMonday0,
+    /// MySQL `%u`: ISO weeks counted within the calendar year, 0..=53: the
+    /// January days of the previous year's last week are week 0, the
+    /// December days of next year's week 1 stay in week 53.
+    WeekOfYearIsoZero,
     /// `W`: week of month under the locale's rule (can be 0).
     WeekOfMonth,
     DayOfMonth,
@@ -54,6 +63,8 @@ pub enum NumField {
     DayOfWeekInMonth,
     /// `e`, `c`: 1 = the locale's first day of the week.
     LocalWeekday,
+    /// moment `e`: 0 = the locale's first day of the week.
+    LocalWeekday0,
     /// `%u`, date-fns `i`, SimpleDateFormat `u`: 1 = Monday .. 7 = Sunday.
     IsoWeekday,
     /// `%w`: 0 = Sunday .. 6 = Saturday.
@@ -90,8 +101,47 @@ pub enum NumField {
     EpochMillis,
     /// java.time `g`: Modified Julian Day of the local date.
     ModifiedJulianDay,
-    /// ICU `g`: Julian Day Number of the local date.
+    /// ICU `g`, PostgreSQL `J`: Julian Day Number of the local date.
     JulianDay,
+    /// PHP `z`: day of the year counted from 0.
+    DayOfYear0,
+    /// PHP `t`: number of days in the month.
+    DaysInMonth,
+    /// PHP `L`: 1 in a leap year, else 0.
+    LeapYear,
+    /// PHP `I`: 1 while daylight-saving time is in force (the larger of the
+    /// zone's two offsets, so Europe/Dublin's summer), else 0.
+    Dst,
+    /// PHP `Z`: UTC offset in seconds, east positive.
+    OffsetSeconds,
+    /// PostgreSQL `TZM`: the minutes of the UTC offset, 0..=59, unsigned.
+    OffsetMinutes,
+    /// PHP `B`: Swatch Internet time, 0..=999 beats of the day in UTC+1.
+    Swatch,
+    /// PostgreSQL `CC`: the century as counted, 2025 is in the 21st.
+    CenturyCount,
+    /// PostgreSQL `Y,YYY`: year / 1000.
+    YearThousands,
+    /// PostgreSQL `YYY`: the last three digits of the year.
+    YearMod1000,
+    /// PostgreSQL `Y`: the last digit of the year.
+    YearMod10,
+    /// PostgreSQL `IYY`: the last three digits of the ISO week-based year.
+    IsoYearMod1000,
+    /// PostgreSQL `I`: the last digit of the ISO week-based year.
+    IsoYearMod10,
+    /// PostgreSQL `D`: 1 = Sunday .. 7 = Saturday.
+    Weekday1,
+    /// PostgreSQL `WW`: (day of year - 1) / 7 + 1, weeks counted from
+    /// January 1 whatever its weekday.
+    WeekOfYearFromJan1,
+    /// PostgreSQL `IDDD`: day of the ISO week-based year, 1..=371.
+    IsoDayOfYear,
+    /// PostgreSQL `SSSS`: seconds since local midnight.
+    SecondOfDay,
+    /// The first `n` digits of the fraction of a second as a number
+    /// (PostgreSQL `FF1`..`FF6` with `TH`).
+    FractionDigits(u8),
 }
 
 /// Padding of a numeric field up to its minimum width.
@@ -120,6 +170,12 @@ pub enum TextField {
     Quarter,
     /// AM/PM marker.
     AmPm,
+    /// `A.M.` / `P.M.` (PostgreSQL `A.M.`, `a.m.` with lower case).
+    AmPmDotted,
+    /// `A.D.` (PostgreSQL `A.D.`, .NET `g`).
+    EraDotted,
+    /// Month in Roman numerals, `I`..`XII` (PostgreSQL `RM`).
+    RomanMonth,
     /// `b` / `B`: AM/PM with noon (and midnight), or flexible day periods
     /// ("in the morning", "at night"); each library draws the lines
     /// differently.
@@ -190,8 +246,20 @@ pub enum OffsetStyle {
     /// ISO 8601: `Z` (or `+00`) for zero when `z_for_zero`; `colon` between
     /// fields; `minutes`: 0 = only when non-zero (`+09`, `+0530`),
     /// 1 = always, 2 = never (SimpleDateFormat `X` prints `-03` for -03:30);
-    /// `seconds`: 0 = never, 1 = when non-zero.
+    /// `seconds`: 0 = never, 1 = when non-zero, 2 = always (Go `-07:00:00`).
     Iso { z_for_zero: bool, colon: bool, minutes: u8, seconds: u8 },
+    /// .NET `z`: the signed hours without padding (`+9`, `-5`, `-3` for
+    /// -03:30).
+    Hour,
+    /// dayjs `Z` / `ZZ`: the offset in whole minutes (truncated) rounded to
+    /// the nearest quarter hour, `+HH:MM` or `+HHMM`.
+    Quarter { colon: bool },
+    /// PHP `p`: `Z` when the zone's abbreviation is `UTC`, else `+HH:MM`
+    /// (Europe/London in winter prints `+00:00`).
+    UtcZ,
+    /// PostgreSQL `OF`: `+HH` (`+H` with `FM`), then `:MM` whenever the
+    /// offset is not a whole number of hours.
+    WholeHours { pad: bool },
     /// Localized GMT: `GMT+9` (short) or `GMT+09:00` (long). `gmt_for_zero`:
     /// java.time prints plain `GMT` for a zero offset, ICU and date-fns
     /// print `GMT+0` / `GMT+00:00`.
@@ -205,6 +273,8 @@ pub enum OffsetStyle {
 pub enum ZoneStyle {
     /// tz database abbreviation (`%Z`): `EST`, `KST`, `+0530`.
     Abbreviation,
+    /// The abbreviation in lower case (PostgreSQL `tz`: `est`).
+    AbbreviationLower,
     /// Zone identifier (`VV`): `America/New_York`.
     Id,
     /// CLDR names, looked up per dialect: specific short `z` (`EST`,
@@ -252,6 +322,22 @@ pub enum Spec {
     Offset(OffsetStyle),
     /// Zone text; `names` picks the library's name table for the CLDR styles.
     Zone(ZoneStyle, ZoneNames),
+    /// The English ordinal suffix (`st`, `nd`, `rd`, `th`) of a number,
+    /// without the number (PHP `S`, PostgreSQL `TH`).
+    OrdinalSuffix(NumField, Case),
+    /// Fraction of a second as Go `.999` and .NET `FFF` print it: `digits`
+    /// truncated digits with trailing zeros removed, after `separator`;
+    /// nothing at all (not even the separator) when every digit is zero.
+    FractionTrimmed {
+        digits: u8,
+        separator: Option<char>,
+    },
+    /// The inner field right-padded with spaces to `width` characters
+    /// (PostgreSQL `Month`, `Day`, `RM` without `FM`).
+    Padded(Box<Spec>, u8),
+    /// The inner field of the instant in UTC rather than in the zone (.NET
+    /// `r` and `u`).
+    Utc(Box<Spec>),
 }
 
 impl Spec {
@@ -286,6 +372,9 @@ impl Spec {
                     TextField::Weekday => "weekday name",
                     TextField::Quarter => "quarter name",
                     TextField::AmPm => "AM/PM marker",
+                    TextField::AmPmDotted => "A.M./P.M. marker",
+                    TextField::EraDotted => "era with dots (A.D.)",
+                    TextField::RomanMonth => "month in Roman numerals",
                     TextField::DayPeriod(PeriodRule::DateFnsNoon | PeriodRule::IcuNoon { .. }) => "AM/PM/noon marker",
                     TextField::DayPeriod(_) => "day period (in the morning, at night)",
                 };
@@ -324,6 +413,8 @@ impl Spec {
                     });
                     if *seconds == 1 {
                         d.push_str(if *colon { "[:SS]" } else { "[SS]" });
+                    } else if *seconds == 2 {
+                        d.push_str(if *colon { ":SS" } else { "SS" });
                     }
                     if *z_for_zero {
                         d.push_str(", 'Z' for zero");
@@ -338,9 +429,16 @@ impl Spec {
                     d
                 }
                 OffsetStyle::Minimal => String::from("UTC offset +HH[:MM[:SS]]"),
+                OffsetStyle::Hour => String::from("UTC offset hours +H (unpadded, minutes dropped)"),
+                OffsetStyle::UtcZ => String::from("UTC offset +HH:MM, 'Z' when the zone is UTC itself"),
+                OffsetStyle::WholeHours { pad } => String::from(if *pad { "UTC offset +HH[:MM]" } else { "UTC offset +H[:MM] (hours unpadded)" }),
+                OffsetStyle::Quarter { colon } => {
+                    String::from(if *colon { "UTC offset +HH:MM rounded to a quarter hour" } else { "UTC offset +HHMM rounded to a quarter hour" })
+                }
             },
             Spec::Zone(z, _) => String::from(match z {
                 ZoneStyle::Abbreviation => "time zone abbreviation from the tz database (EST, KST)",
+                ZoneStyle::AbbreviationLower => "time zone abbreviation in lower case (est, kst)",
                 ZoneStyle::Id => "time zone ID (America/New_York)",
                 ZoneStyle::SpecificShort => "short specific zone name (EST, or GMT-5 when the locale has none)",
                 ZoneStyle::SpecificLong => "long specific zone name (Eastern Standard Time)",
@@ -350,6 +448,16 @@ impl Spec {
                 ZoneStyle::City => "exemplar city (New York)",
                 ZoneStyle::GenericLocation => "generic location name (New York Time)",
             }),
+            Spec::OrdinalSuffix(f, case) => {
+                let c = if *case == Case::Upper { "ST, ND, RD, TH" } else { "st, nd, rd, th" };
+                format!("English ordinal suffix ({c}) of the {}", num_name(*f))
+            }
+            Spec::FractionTrimmed { digits, separator } => match separator {
+                Some(c) => format!("'{c}' and fraction of second, up to {digits} digits, trailing zeros removed (nothing when zero)"),
+                None => format!("fraction of second, up to {digits} digits, trailing zeros removed"),
+            },
+            Spec::Padded(inner, w) => format!("{}, padded with spaces to {w} characters", inner.describe()),
+            Spec::Utc(inner) => format!("{} (in UTC)", inner.describe()),
         }
     }
 
@@ -366,9 +474,17 @@ impl Spec {
                 | ZoneStyle::GenericLocation,
                 _,
             ) => true,
-            Spec::Num { field, .. } | Spec::Ordinal(field) => {
-                matches!(field, NumField::WeekYear(Weeks::Locale) | NumField::WeekOfYear(Weeks::Locale) | NumField::WeekOfMonth | NumField::LocalWeekday)
+            Spec::Num { field, .. } | Spec::Ordinal(field) | Spec::OrdinalSuffix(field, _) => {
+                matches!(
+                    field,
+                    NumField::WeekYear(Weeks::Locale)
+                        | NumField::WeekOfYear(Weeks::Locale)
+                        | NumField::WeekOfMonth
+                        | NumField::LocalWeekday
+                        | NumField::LocalWeekday0
+                )
             }
+            Spec::Padded(inner, _) | Spec::Utc(inner) => inner.locale_dependent(),
             _ => false,
         }
     }
@@ -380,18 +496,22 @@ pub(crate) fn num_name(f: NumField) -> &'static str {
         NumField::YearOfEra => "year of era",
         NumField::WeekYear(Weeks::Locale) => "week-based year (locale weeks)",
         NumField::WeekYear(Weeks::Iso) => "ISO week-based year",
+        NumField::WeekYear(Weeks::FirstSunday) => "year of the Sunday weeks that begin on the first Sunday",
         NumField::Century => "century (year / 100)",
         NumField::Quarter => "quarter",
         NumField::Month => "month",
         NumField::WeekOfYear(Weeks::Locale) => "week of week-based year (locale weeks)",
         NumField::WeekOfYear(Weeks::Iso) => "ISO week number",
+        NumField::WeekOfYear(Weeks::FirstSunday) => "week number, Sunday weeks, week 1 begins on the first Sunday",
         NumField::WeekOfYearSunday0 => "week of year, Sunday first, 00 before the first Sunday",
         NumField::WeekOfYearMonday0 => "week of year, Monday first, 00 before the first Monday",
+        NumField::WeekOfYearIsoZero => "ISO week of the calendar year, 00 for days before week 1, never wraps to next year",
         NumField::WeekOfMonth => "week of month (locale weeks)",
         NumField::DayOfMonth => "day of month",
         NumField::DayOfYear => "day of year",
         NumField::DayOfWeekInMonth => "day-of-week occurrence in month (2nd Tuesday = 2)",
         NumField::LocalWeekday => "weekday number, 1 = locale's first day",
+        NumField::LocalWeekday0 => "weekday number, 0 = locale's first day",
         NumField::IsoWeekday => "weekday number, 1 = Monday .. 7 = Sunday",
         NumField::Weekday0 => "weekday number, 0 = Sunday .. 6 = Saturday",
         NumField::Hour23 => "hour 0-23",
@@ -410,6 +530,24 @@ pub(crate) fn num_name(f: NumField) -> &'static str {
         NumField::EpochMillis => "milliseconds since 1970-01-01T00:00Z",
         NumField::ModifiedJulianDay => "Modified Julian Day",
         NumField::JulianDay => "Julian Day Number",
+        NumField::DayOfYear0 => "day of year counted from 0",
+        NumField::DaysInMonth => "number of days in the month",
+        NumField::LeapYear => "1 in a leap year, else 0",
+        NumField::Dst => "1 in daylight-saving time, else 0",
+        NumField::OffsetSeconds => "UTC offset in seconds",
+        NumField::OffsetMinutes => "minutes of the UTC offset",
+        NumField::Swatch => "Swatch Internet time (beats)",
+        NumField::CenturyCount => "century as counted (2025 is in the 21st)",
+        NumField::YearThousands => "year / 1000",
+        NumField::YearMod1000 => "last three digits of the year",
+        NumField::YearMod10 => "last digit of the year",
+        NumField::IsoYearMod1000 => "last three digits of the ISO week-based year",
+        NumField::IsoYearMod10 => "last digit of the ISO week-based year",
+        NumField::Weekday1 => "weekday number, 1 = Sunday .. 7 = Saturday",
+        NumField::WeekOfYearFromJan1 => "week of year in 7-day blocks from January 1",
+        NumField::IsoDayOfYear => "day of the ISO week-based year",
+        NumField::SecondOfDay => "seconds since midnight",
+        NumField::FractionDigits(_) => "fraction of second as a number",
     }
 }
 
@@ -436,11 +574,22 @@ pub(crate) fn num_value(f: NumField, m: &Moment, locale: Locale, precision: u8) 
         NumField::WeekOfYear(w) => m.week_date(w.rule(locale)).1 as i64,
         NumField::WeekOfYearSunday0 => m.week_sunday0() as i64,
         NumField::WeekOfYearMonday0 => m.week_monday0() as i64,
+        NumField::WeekOfYearIsoZero => {
+            let (y, w) = m.week_date(crate::civil::WeekRule::ISO);
+            if y < m.year {
+                0
+            } else if y > m.year {
+                53
+            } else {
+                w as i64
+            }
+        }
         NumField::WeekOfMonth => m.week_of_month(locale.week_rule()) as i64,
         NumField::DayOfMonth => m.day as i64,
         NumField::DayOfYear => m.yday as i64,
         NumField::DayOfWeekInMonth => (m.day as i64 - 1) / 7 + 1,
         NumField::LocalWeekday => m.local_wday(locale.week_rule()) as i64,
+        NumField::LocalWeekday0 => m.local_wday(locale.week_rule()) as i64 - 1,
         NumField::IsoWeekday => m.wday as i64,
         NumField::Weekday0 => (m.wday % 7) as i64,
         NumField::Hour23 => m.hour as i64,
@@ -474,6 +623,31 @@ pub(crate) fn num_value(f: NumField, m: &Moment, locale: Locale, precision: u8) 
         NumField::EpochMillis => m.secs * 1000 + ms(m),
         NumField::ModifiedJulianDay => m.days + 40_587,
         NumField::JulianDay => m.days + 2_440_588,
+        NumField::DayOfYear0 => m.yday as i64 - 1,
+        NumField::DaysInMonth => crate::civil::days_in_month(m.year, m.month) as i64,
+        NumField::LeapYear => crate::civil::is_leap(m.year) as i64,
+        NumField::Dst => m.summer as i64,
+        NumField::OffsetSeconds => m.offset as i64,
+        NumField::OffsetMinutes => (m.offset.unsigned_abs() % 3600 / 60) as i64,
+        NumField::CenturyCount => (m.year - 1).div_euclid(100) + 1,
+        NumField::YearThousands => m.year / 1000,
+        NumField::YearMod1000 => m.year % 1000,
+        NumField::YearMod10 => m.year % 10,
+        NumField::IsoYearMod1000 => m.week_date(crate::civil::WeekRule::ISO).0 % 1000,
+        NumField::IsoYearMod10 => m.week_date(crate::civil::WeekRule::ISO).0 % 10,
+        NumField::Weekday1 => (m.wday % 7) as i64 + 1,
+        NumField::WeekOfYearFromJan1 => (m.yday as i64 - 1) / 7 + 1,
+        NumField::IsoDayOfYear => (m.week_date(crate::civil::WeekRule::ISO).1 as i64 - 1) * 7 + m.wday as i64,
+        NumField::SecondOfDay => m.second_of_day() as i64,
+        NumField::FractionDigits(n) => (m.nanos / 10u32.pow(9 - n.min(9) as u32)) as i64,
+        NumField::Swatch => {
+            // PHP: ((sse % 86400) + 3600) * 10, C remainder, wrapped once.
+            let mut r = (m.secs % 86_400 + 3_600) * 10;
+            if r < 0 {
+                r += 864_000;
+            }
+            (r / 864) % 1000
+        }
     }
 }
 
@@ -523,10 +697,10 @@ pub(crate) fn fmt_offset(style: OffsetStyle, off: i32) -> String {
             }
             let c = if colon { ":" } else { "" };
             let mut out = format!("{sign}{h:02}");
-            if minutes == 1 || (minutes == 0 && (m != 0 || (seconds == 1 && s != 0))) {
+            if minutes == 1 || (minutes == 0 && (m != 0 || (seconds >= 1 && s != 0))) {
                 out.push_str(&format!("{c}{m:02}"));
             }
-            if seconds == 1 && s != 0 {
+            if seconds == 2 || (seconds == 1 && s != 0) {
                 out.push_str(&format!("{c}{s:02}"));
             }
             out
@@ -551,6 +725,32 @@ pub(crate) fn fmt_offset(style: OffsetStyle, off: i32) -> String {
                 }
                 out
             }
+        }
+        OffsetStyle::Hour => format!("{sign}{h}"),
+        OffsetStyle::UtcZ => format!("{sign}{h:02}:{m:02}"),
+        OffsetStyle::WholeHours { pad } => {
+            let mut out = if pad { format!("{sign}{h:02}") } else { format!("{sign}{h}") };
+            if a % 3600 != 0 {
+                out.push_str(&format!(":{m:02}"));
+            }
+            out
+        }
+        OffsetStyle::Quarter { colon } => {
+            // dayjs: -Math.round(getTimezoneOffset() / 15) * 15, where V8's
+            // getTimezoneOffset() is in whole minutes truncated toward zero.
+            let tzo = -(off / 60) as i64;
+            let q = tzo as f64 / 15.0;
+            let mut r = q as i64;
+            if q - r as f64 >= 0.5 {
+                r += 1;
+            } else if r as f64 - q > 0.5 {
+                r -= 1;
+            }
+            let mins = -r * 15;
+            let sign = if mins < 0 { '-' } else { '+' };
+            let a = mins.unsigned_abs();
+            let c = if colon { ":" } else { "" };
+            format!("{sign}{:02}{c}{:02}", a / 60, a % 60)
         }
         OffsetStyle::Minimal => {
             let mut out = format!("{sign}{h:02}");
@@ -682,6 +882,15 @@ fn text(field: TextField, width: Width, names: Names, locale: Locale, m: &Moment
             }
         }
         TextField::AmPm => ampm_text(m.hour >= 12, width, names, locale),
+        TextField::AmPmDotted => {
+            if m.hour >= 12 {
+                "P.M."
+            } else {
+                "A.M."
+            }
+        }
+        TextField::EraDotted => "A.D.",
+        TextField::RomanMonth => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"][mi],
         TextField::DayPeriod(rule) => match period(rule, m) {
             Period::Am => ampm_text(false, width, names, locale),
             Period::Pm => ampm_text(true, width, names, locale),
@@ -796,10 +1005,36 @@ impl Spec {
                 s.truncate(*digits as usize);
                 s
             }
+            Spec::Offset(OffsetStyle::UtcZ) if m.abbr == "UTC" => String::from("Z"),
             Spec::Offset(o) => fmt_offset(*o, m.offset),
             Spec::Zone(ZoneStyle::Abbreviation, _) => m.abbr.clone(),
+            Spec::Zone(ZoneStyle::AbbreviationLower, _) => m.abbr.to_ascii_lowercase(),
             Spec::Zone(ZoneStyle::Id, _) => m.zone_id.clone(),
             Spec::Zone(style, names) => zone_name(*style, *names, locale, m).unwrap_or_else(|| zone_fallback(*style, *names, m)),
+            Spec::OrdinalSuffix(f, case) => {
+                let s = crate::names::ordinal_suffix(num_value(*f, m, locale, 9));
+                if *case == Case::Upper { s.to_ascii_uppercase() } else { String::from(s) }
+            }
+            Spec::FractionTrimmed { digits, separator } => {
+                let mut s = format!("{:09}", m.nanos);
+                s.truncate((*digits).min(9) as usize);
+                while s.ends_with('0') {
+                    s.pop();
+                }
+                match (separator, s.is_empty()) {
+                    (_, true) => s,
+                    (Some(c), false) => format!("{c}{s}"),
+                    (None, false) => s,
+                }
+            }
+            Spec::Padded(inner, w) => {
+                let mut s = inner.render(m, locale);
+                for _ in s.chars().count()..*w as usize {
+                    s.push(' ');
+                }
+                s
+            }
+            Spec::Utc(inner) => inner.render(&m.in_utc(), locale),
         }
     }
 
@@ -812,7 +1047,8 @@ impl Spec {
                 let field = if field == NumField::YearOfEra { NumField::Year } else { field };
                 let (mut min, mut pad, mut sign) = (min, pad, sign);
                 if two_digits {
-                    return Spec::Num { field, min: 2, pad: Some(Pad::Zero), two_digits, sign: Sign::Normal };
+                    let pad = if pad.is_none() { None } else { Some(Pad::Zero) };
+                    return Spec::Num { field, min: 2, pad, two_digits, sign: Sign::Normal };
                 }
                 if min <= 1 || pad.is_none() {
                     min = 1;
@@ -826,6 +1062,9 @@ impl Spec {
                 Spec::Num { field, min, pad, two_digits, sign }
             }
             Spec::Fraction { digits, precision } => Spec::Fraction { digits, precision: precision.min(digits) },
+            Spec::FractionTrimmed { digits, separator } => Spec::FractionTrimmed { digits: digits.min(9), separator },
+            Spec::Padded(inner, w) => Spec::Padded(Box::new(inner.canonical()), w),
+            Spec::Utc(inner) => Spec::Utc(Box::new(inner.canonical())),
             Spec::Text { field, width, standalone: _, case, names } => {
                 // English stand-alone and format forms are identical.
                 let width = match (field, width) {

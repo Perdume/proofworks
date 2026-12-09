@@ -9,7 +9,10 @@ mod cli;
 const USAGE: &str = "jpegmeta: read and remove photo metadata without re-encoding (JPEG, PNG, WebP; zero dependencies)
 
 usage:
-  jpegmeta inspect [--json] <file>   format, size, orientation, DPI, GPS, every segment
+  jpegmeta inspect [--json] [--prefix] <file>
+                                     format, size, orientation, DPI, GPS, capture time, camera,
+                                     every segment; --prefix reads the first part of a file
+                                     (a cut segment ends the walk instead of failing)
   jpegmeta strip [options] <in> <out>
                                      remove metadata; image data copied byte for byte
       --exif=remove|gps|orientation|keep
@@ -19,6 +22,8 @@ usage:
       --keep-xmp --keep-iptc --keep-comments --keep-trailer --keep-other --drop-icc
   jpegmeta dpi <dpi> <in> <out>      write the resolution (JPEG JFIF + EXIF, PNG pHYs)
   jpegmeta pixels <file>             length and CRC-32 of the image-data bytes (equal before and after strip)
+  jpegmeta thumbnail <in> <out>      write the EXIF thumbnail JPEG (IFD1) as stored; its byte range
+                                     in <in> goes to stderr; exit 1 when there is none
   jpegmeta -h | --help               this text
   jpegmeta -V | --version            version
 
@@ -51,13 +56,19 @@ fn id_name(id: &Id) -> String {
 }
 
 fn inspect(args: &[String]) -> Result<(), Fail> {
-    let (json, path) = match args {
-        [f] => (false, f),
-        [j, f] if j == "--json" => (true, f),
-        _ => return Err(usage()),
-    };
+    let (mut json, mut prefix, mut files) = (false, false, Vec::new());
+    for a in args {
+        match a.as_str() {
+            "--json" => json = true,
+            "--prefix" => prefix = true,
+            s if s.starts_with("--") => return Err(Fail(2, format!("unknown option {s}\n\n{USAGE}"))),
+            _ => files.push(a),
+        }
+    }
+    let [path] = files[..] else { return Err(usage()) };
     let d = read(path)?;
-    let i = match jpegmeta::inspect(&d) {
+    let read = if prefix { jpegmeta::inspect_prefix(&d) } else { jpegmeta::inspect(&d) };
+    let i = match read {
         Ok(i) => i,
         Err(e) if json => {
             // A rejected file is a line too (CLI.md), still exit 1.
@@ -88,6 +99,12 @@ fn inspect(args: &[String]) -> Result<(), Fail> {
             writeln!(o, "position\t{:.6},{:.6}", g.lat, g.lon)?;
         }
         writeln!(o, "thumbnail\t{}", i.has_thumbnail)?;
+        match &i.taken {
+            Some(t) => writeln!(o, "taken\t{}\t{}", t.iso(), t.tag.name())?,
+            None => writeln!(o, "taken\t-")?,
+        }
+        writeln!(o, "make\t{}", i.make.as_deref().unwrap_or("-"))?;
+        writeln!(o, "model\t{}", i.model.as_deref().unwrap_or("-"))?;
         for w in &i.warnings {
             writeln!(o, "warning\t{w:?}")?;
         }
@@ -160,6 +177,16 @@ fn run(args: &[String]) -> Result<(), Fail> {
             let [_, f] = args else { return Err(usage()) };
             let p = jpegmeta::pixel_bytes(&read(f)?)?;
             println!("{}\t{:08x}", p.len(), jpegmeta::crc32::crc32(&p));
+            Ok(())
+        }
+        "thumbnail" => {
+            let [_, inp, outp] = args else { return Err(usage()) };
+            let d = read(inp)?;
+            jpegmeta::inspect(&d)?;
+            let r =
+                jpegmeta::thumbnail(&d).ok_or_else(|| Fail(1, format!("jpegmeta: {inp}: no EXIF JPEG thumbnail")))?;
+            write(outp, &d[r.clone()])?;
+            eprintln!("thumbnail\t{}\t{}", r.start, r.end);
             Ok(())
         }
         _ => Err(usage()),

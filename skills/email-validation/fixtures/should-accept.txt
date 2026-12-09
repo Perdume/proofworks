@@ -1,0 +1,5 @@
+o'brien@corp.example
+first.last+newsletter@corp.example
+alice@mail.corp.co.kr
+bob@studio.photography
+x@corp.example

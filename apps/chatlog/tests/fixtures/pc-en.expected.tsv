@@ -1,0 +1,15 @@
+line	last	date	time	sender	kind	doubt	text
+5	5	2024-04-01	09:00	Mina Park	text		Next book is The Overstory
+6	6	2024-04-01	~09:00		system		Sora Lee joined this chatroom.
+7	7	2024-04-01	09:02	Sora Lee	text		Hi everyone, new here!
+8	8	2024-04-01	09:03	Mina Park	text		Welcome Sora 👋
+9	9	2024-04-01	12:30	Jun	photo		Photo
+10	11	2024-04-01	12:31	Jun	text		chapter list for June\n1-3 by Friday
+12	12	2024-04-01	23:59	Sora Lee	text		my number is 010-3456-7890 if needed
+14	14	2024-04-02	00:00	Mina Park	file		File: schedule.pdf
+15	15	2024-04-02	07:15	Jun	emoticon		Emoticon
+16	16	2024-04-02	20:00	Sora Lee	deleted		This message was deleted.
+17	17	2024-04-02	20:05	Jun	text		copying what Mina said
+18	18	2024-04-02	09:03	Mina Park	text	order	Welcome Sora 👋
+19	19	2024-04-02	20:06	Jun	text		see above
+20	20	2024-04-02	~20:06		system		Sora Lee left this chatroom.

@@ -1,0 +1,622 @@
+{
+ "conclusion": "success",
+ "head_sha": "51c0481330b30eb5ad887a1bea63143a269506c5",
+ "id": 48303094371,
+ "jobs": [
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s06 idx=1 total=2 m=ewogICJzaXRlIjogInN0YWdpbmciLAogICJkYXRhY2VudGVyIjogInNpdGUtYiIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300297812,
+   "name": "s06 (staging, site-b)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s12 idx=1 total=2 m=ewogICJvcyI6ICJiIgp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298269,
+   "name": "Build (b)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s04 idx=2 total=4 m=ewogICJvcyI6ICJ1YnVudHUtbGF0ZXN0IiwKICAibm9kZSI6IDE0Cn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298281,
+   "name": "s04 (ubuntu-latest, 14)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s04 idx=0 total=4 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgIm5vZGUiOiAxNAp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298303,
+   "name": "s04 (windows-latest, 14)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s04 idx=3 total=4 m=ewogICJvcyI6ICJ1YnVudHUtbGF0ZXN0IiwKICAibm9kZSI6IDE2Cn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298316,
+   "name": "s04 (ubuntu-latest, 16)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s11 idx=0 total=1 m=ewogICJhIjogIngiLAogICJiIjogMSwKICAiYyI6ICJleHRyYSIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298358,
+   "name": "s11 (x, 1)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s03 idx=7 total=9 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgInZlcnNpb24iOiAxNCwKICAiZW52aXJvbm1lbnQiOiAic3RhZ2luZyIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298372,
+   "name": "s03 (windows-latest, 14, staging)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=0 total=10 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJ2ZXJzaW9uIjogMTIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298398,
+   "name": "s05 (macos-latest, 12)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s07 idx=1 total=4 m=ewogICJvcyI6ICJ1YnVudHUtbGF0ZXN0IiwKICAibm9kZSI6IHsKICAgICJ2ZXJzaW9uIjogMjAsCiAgICAiZW52IjogIk5PREVfT1BUSU9OUz0tLW9wZW5zc2wtbGVnYWN5LXByb3ZpZGVyIgogIH0KfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298434,
+   "name": "s07 (ubuntu-latest, 20, NODE_OPTIONS=--openssl-legacy-provider)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s07 idx=0 total=4 m=ewogICJvcyI6ICJ1YnVudHUtbGF0ZXN0IiwKICAibm9kZSI6IHsKICAgICJ2ZXJzaW9uIjogMTQKICB9Cn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298446,
+   "name": "s07 (ubuntu-latest, 14)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s06 idx=0 total=2 m=ewogICJzaXRlIjogInByb2R1Y3Rpb24iLAogICJkYXRhY2VudGVyIjogInNpdGUtYSIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298453,
+   "name": "s06 (production, site-a)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s04 idx=1 total=4 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgIm5vZGUiOiAxNiwKICAibnBtIjogNgp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298486,
+   "name": "s04 (windows-latest, 16)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s03 idx=5 total=9 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgInZlcnNpb24iOiAxMiwKICAiZW52aXJvbm1lbnQiOiAic3RhZ2luZyIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298487,
+   "name": "s03 (windows-latest, 12, staging)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s07 idx=2 total=4 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJub2RlIjogewogICAgInZlcnNpb24iOiAxNAogIH0KfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298522,
+   "name": "s07 (macos-latest, 14)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s15 idx=0 total=1 m=ewogICJ2IjogImxvbmctbG9uZy1sb25nLWxvbmctbG9uZy1sb25nLWxvbmctbG9uZy1sb25nLWxvbmctbG9uZy1sb25nLWxvbmctbG9uZy1sb25nLWxvbmctbG9uZy1sb25nLWxvbmctbG9uZy1sb25nLWxvbmctbG9uZy1sb25nLWxvbmctbG9uZy1sb25nLWxvbmctbG9uZy1sb25nLSIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298543,
+   "name": "s15 (long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-lo..."
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s07 idx=3 total=4 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJub2RlIjogewogICAgInZlcnNpb24iOiAyMCwKICAgICJlbnYiOiAiTk9ERV9PUFRJT05TPS0tb3BlbnNzbC1sZWdhY3ktcHJvdmlkZXIiCiAgfQp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298560,
+   "name": "s07 (macos-latest, 20, NODE_OPTIONS=--openssl-legacy-provider)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s01 idx=0 total=6 m=ewogICJ2ZXJzaW9uIjogMTAsCiAgIm9zIjogInVidW50dS1sYXRlc3QiCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298615,
+   "name": "s01 (10, ubuntu-latest)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s12 idx=0 total=2 m=ewogICJvcyI6ICJhIgp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298631,
+   "name": "Build (a)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s01 idx=5 total=6 m=ewogICJ2ZXJzaW9uIjogMTQsCiAgIm9zIjogIndpbmRvd3MtbGF0ZXN0Igp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298651,
+   "name": "s01 (14, windows-latest)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s01 idx=1 total=6 m=ewogICJ2ZXJzaW9uIjogMTAsCiAgIm9zIjogIndpbmRvd3MtbGF0ZXN0Igp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298686,
+   "name": "s01 (10, windows-latest)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s02 idx=1 total=6 m=ewogICJmcnVpdCI6ICJhcHBsZSIsCiAgImFuaW1hbCI6ICJkb2ciLAogICJjb2xvciI6ICJncmVlbiIsCiAgInNoYXBlIjogImNpcmNsZSIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298722,
+   "name": "s02 (apple, dog)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s01 idx=4 total=6 m=ewogICJ2ZXJzaW9uIjogMTQsCiAgIm9zIjogInVidW50dS1sYXRlc3QiCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298768,
+   "name": "s01 (14, ubuntu-latest)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s08 idx=1 total=4 m=ewogICJ2ZXJzaW9uIjogNywKICAiZXhwZXJpbWVudGFsIjogZmFsc2UKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298813,
+   "name": "s08 (7, false)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s01 idx=3 total=6 m=ewogICJ2ZXJzaW9uIjogMTIsCiAgIm9zIjogIndpbmRvd3MtbGF0ZXN0Igp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298837,
+   "name": "s01 (12, windows-latest)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s02 idx=2 total=6 m=ewogICJmcnVpdCI6ICJwZWFyIiwKICAiYW5pbWFsIjogImNhdCIsCiAgImNvbG9yIjogInBpbmsiCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298874,
+   "name": "s02 (pear, cat)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s08 idx=2 total=4 m=ewogICJ2ZXJzaW9uIjogOCwKICAiZXhwZXJpbWVudGFsIjogZmFsc2UKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298895,
+   "name": "s08 (8, false)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s03 idx=4 total=9 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJ2ZXJzaW9uIjogMTYsCiAgImVudmlyb25tZW50IjogInByb2R1Y3Rpb24iCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298926,
+   "name": "s03 (macos-latest, 16, production)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=9 total=10 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgInZlcnNpb24iOiAxNwp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298965,
+   "name": "s05 (windows-latest, 17)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s02 idx=0 total=6 m=ewogICJmcnVpdCI6ICJhcHBsZSIsCiAgImFuaW1hbCI6ICJjYXQiLAogICJjb2xvciI6ICJwaW5rIiwKICAic2hhcGUiOiAiY2lyY2xlIgp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300298994,
+   "name": "s02 (apple, cat)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=6 total=10 m=ewogICJvcyI6ICJ1YnVudHUtbGF0ZXN0IiwKICAidmVyc2lvbiI6IDEyCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299004,
+   "name": "s05 (ubuntu-latest, 12)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s02 idx=3 total=6 m=ewogICJmcnVpdCI6ICJwZWFyIiwKICAiYW5pbWFsIjogImRvZyIsCiAgImNvbG9yIjogImdyZWVuIgp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299017,
+   "name": "s02 (pear, dog)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s01 idx=2 total=6 m=ewogICJ2ZXJzaW9uIjogMTIsCiAgIm9zIjogInVidW50dS1sYXRlc3QiCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299020,
+   "name": "s01 (12, ubuntu-latest)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s13 idx=1 total=2 m=ewogICJvcyI6ICJiIgp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299066,
+   "name": "Build b"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s03 idx=0 total=9 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJ2ZXJzaW9uIjogMTIsCiAgImVudmlyb25tZW50IjogInN0YWdpbmciCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299086,
+   "name": "s03 (macos-latest, 12, staging)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=8 total=10 m=ewogICJvcyI6ICJ1YnVudHUtbGF0ZXN0IiwKICAidmVyc2lvbiI6IDE2Cn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299094,
+   "name": "s05 (ubuntu-latest, 16)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=4 total=10 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgInZlcnNpb24iOiAxNAp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299133,
+   "name": "s05 (windows-latest, 14)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=3 total=10 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgInZlcnNpb24iOiAxMgp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299146,
+   "name": "s05 (windows-latest, 12)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=2 total=10 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJ2ZXJzaW9uIjogMTYKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299159,
+   "name": "s05 (macos-latest, 16)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s08 idx=0 total=4 m=ewogICJ2ZXJzaW9uIjogNiwKICAiZXhwZXJpbWVudGFsIjogZmFsc2UKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299165,
+   "name": "s08 (6, false)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s03 idx=8 total=9 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgInZlcnNpb24iOiAxNCwKICAiZW52aXJvbm1lbnQiOiAicHJvZHVjdGlvbiIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299166,
+   "name": "s03 (windows-latest, 14, production)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=5 total=10 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgInZlcnNpb24iOiAxNgp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299185,
+   "name": "s05 (windows-latest, 16)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s02 idx=5 total=6 m=ewogICJmcnVpdCI6ICJiYW5hbmEiLAogICJhbmltYWwiOiAiY2F0Igp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299213,
+   "name": "s02 (banana, cat)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s02 idx=4 total=6 m=ewogICJmcnVpdCI6ICJiYW5hbmEiCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299215,
+   "name": "s02 (banana)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=1 total=10 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJ2ZXJzaW9uIjogMTQKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299264,
+   "name": "s05 (macos-latest, 14)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s03 idx=2 total=9 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJ2ZXJzaW9uIjogMTQsCiAgImVudmlyb25tZW50IjogInByb2R1Y3Rpb24iCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299291,
+   "name": "s03 (macos-latest, 14, production)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s08 idx=3 total=4 m=ewogICJ2ZXJzaW9uIjogOSwKICAiZXhwZXJpbWVudGFsIjogdHJ1ZQp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299296,
+   "name": "s08 (9, true)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s13 idx=0 total=2 m=ewogICJvcyI6ICJhIgp9",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299303,
+   "name": "Build a"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s05 idx=7 total=10 m=ewogICJvcyI6ICJ1YnVudHUtbGF0ZXN0IiwKICAidmVyc2lvbiI6IDE0Cn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299310,
+   "name": "s05 (ubuntu-latest, 14)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s03 idx=3 total=9 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJ2ZXJzaW9uIjogMTYsCiAgImVudmlyb25tZW50IjogInN0YWdpbmciCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299405,
+   "name": "s03 (macos-latest, 16, staging)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s03 idx=6 total=9 m=ewogICJvcyI6ICJ3aW5kb3dzLWxhdGVzdCIsCiAgInZlcnNpb24iOiAxMiwKICAiZW52aXJvbm1lbnQiOiAicHJvZHVjdGlvbiIKfQ==",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299543,
+   "name": "s03 (windows-latest, 12, production)"
+  },
+  {
+   "annotations": [
+    {
+     "level": "notice",
+     "message": "job=s03 idx=1 total=9 m=ewogICJvcyI6ICJtYWNvcy1sYXRlc3QiLAogICJ2ZXJzaW9uIjogMTQsCiAgImVudmlyb25tZW50IjogInN0YWdpbmciCn0=",
+     "title": "ghaflow"
+    }
+   ],
+   "conclusion": "success",
+   "id": 148300299630,
+   "name": "s03 (macos-latest, 14, staging)"
+  }
+ ],
+ "name": "ghaflow-oracle-static",
+ "path": ".github/workflows/ghaflow-oracle-static.yml",
+ "status": "completed"
+}

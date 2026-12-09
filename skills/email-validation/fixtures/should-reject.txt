@@ -1,0 +1,5 @@
+.alice@corp.example
+alice..smith@corp.example
+alice.@corp.example
+alice@corp..example
+alice@-corp.example

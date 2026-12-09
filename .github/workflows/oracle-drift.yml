@@ -39,6 +39,7 @@ jobs:
       java: ${{ steps.list.outputs.java }}
       ruby: ${{ steps.list.outputs.ruby }}
       php: ${{ steps.list.outputs.php }}
+      dotnet: ${{ steps.list.outputs.dotnet }}
     steps:
       - uses: actions/checkout@v7
       - id: list
@@ -47,6 +48,7 @@ jobs:
           . scripts/oracle-pins.env
           { echo "python=$ORACLE_PYTHON"; echo "go=$ORACLE_GO"; echo "node=$ORACLE_NODE"; } >> "$GITHUB_OUTPUT"
           { echo "java=$ORACLE_JAVA"; echo "ruby=$ORACLE_RUBY"; echo "php=$ORACLE_PHP"; } >> "$GITHUB_OUTPUT"
+          echo "dotnet=$ORACLE_DOTNET" >> "$GITHUB_OUTPUT"
 
   drift:
     needs: list
@@ -70,7 +72,8 @@ jobs:
           node-version: ${{ needs.list.outputs.node }}
           package-manager-cache: false
       # datefmt also records java.time / SimpleDateFormat / ICU4J (JDK),
-      # Ruby and PHP strftime.
+      # Ruby and PHP strftime, PHP date(), .NET formats (SDK) and PostgreSQL /
+      # MySQL in the runner's Docker (images pinned in oracle-pins.env).
       - if: matrix.crate == 'datefmt'
         uses: actions/setup-java@v4
         with:
@@ -85,6 +88,10 @@ jobs:
         with:
           php-version: ${{ needs.list.outputs.php }}
           coverage: none
+      - if: matrix.crate == 'datefmt'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ needs.list.outputs.dotnet }}.x
       - name: make oracle-drift.${{ matrix.crate }}
         run: make oracle-drift.${{ matrix.crate }}
 

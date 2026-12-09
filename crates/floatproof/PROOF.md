@@ -587,3 +587,145 @@ different decomposition: a lemma about Go's own `uscale` that holds off two
 windows of width `2^-64`, a count of the calls that land in those windows,
 and two short lemmas for the steps after scaling. See
 [GOUSCALE.md](GOUSCALE.md).
+
+## 11. Integer <-> float conversions (compiler-builtins)
+
+### 11.1 Statement
+
+For each of the 36 conversion functions of `compiler_builtins` 0.1.160,
+`src/float/conv.rs` (crates.io tarball SHA-256 `6376049c...83612895`; the
+copy in rustc 1.97's `library/compiler-builtins` differs only in one `use`
+line), and for every argument:
+
+* integer -> float (`__float{un,}{si,di,ti}{sf,df,tf}`: u32/u64/u128 and
+  i32/i64/i128 to f32/f64/f128): the result is the float nearest to the
+  integer, ties to the even significand, overflowing to +-infinity
+  (IEEE 754 roundTiesToEven); 0 gives +0.0;
+* float -> integer (`__fix{uns,}{sf,df,tf}{si,di,ti}`): Rust's `as`,
+  truncation toward zero, NaN -> 0, below `MIN` -> `MIN`, above `MAX` ->
+  `MAX` (unsigned: every negative value -> 0);
+* no `<<`, `>>`, `+`, `-`, unary `-` or `cast_from` on the path taken
+  overflows, so a build with debug assertions would not panic either.
+
+These are the functions Rust calls for `as` when the target has no
+instruction: every 128-bit integer <-> float conversion and every `f128`
+conversion on x86-64, and the 64-bit ones on 32-bit targets.
+
+### 11.2 One transcription, three readings
+
+`src/conv.rs` transcribes the pinned source line by line over a trait
+`Dom` whose operations are the Rust operators of the source with their
+debug-build meaning (`wrapping_shl`, `wrapping_neg` and `as` wrap; the
+others report an overflow). The same text runs on concrete values
+(`Concrete`), on BDD bit vectors (`conv_cert::Sym`) and on SMT-LIB terms
+(`conv_cert::Smt`). Branches are closures, so each reading sees the path
+condition: concrete runs only the branch taken, the BDD reading merges both
+branches with `ite` when the condition is not constant, and the SMT reading
+guards every overflow obligation with its path condition.
+
+### 11.3 The case split
+
+A class is a cube of the argument space:
+
+* integer -> float: the leading one of the magnitude at bit `k` (higher bits
+  0, bit `k` 1, lower bits free), and zero. Signed functions use the sign
+  and a cube on the magnitude `a`; the argument is `a` or its two's
+  complement, built inside the BDD (so `unsigned_abs` is checked, not
+  assumed), plus the class `-min` (`a = 2^(B-1)`).
+* float -> integer: sign and exponent field. Every exponent from `EXP_BIAS`
+  to `EXP_BIAS + B` is its own class; exponents below and above are cut into
+  aligned blocks (high exponent bits fixed, low ones free); the all-ones
+  exponent is one class (infinities and NaNs, separated by the BDD).
+
+Inside a class every shift amount of the transcription is a constant: it is
+`leading_zeros` of a word whose leading one is fixed, or a function of the
+fixed exponent bits. Shifts, casts and masks then move BDDs around, and
+`+`, `-`, comparisons and branches are computed exactly by ripple-carry and
+comparator circuits over BDDs. Nothing is approximated, so the result
+vector is the exact Boolean function of the free argument bits. If a shift
+amount were not constant the run would report it; none is.
+
+### 11.4 The specification over the same variables
+
+The specification is built from its definition, not from the code:
+
+* integer -> float: with `p = SIG_BITS + 1` and `d = k - (p - 1)` dropped
+  bits, `H` = the top `p` bits, `T` = the low `d` bits; round up iff
+  `T > 2^(d-1)` or `T = 2^(d-1)` and `H` is odd (comparators against the
+  constant half ulp); `H + up` by an adder; a carry out moves to exponent
+  `k + 1` with a zero fraction, and an exponent reaching `EXP_SAT` gives
+  the infinity pattern. For `k < p` the value is exact and the fraction is
+  the magnitude's bits placed under the leading one. Negative arguments set
+  the sign bit (roundTiesToEven is symmetric).
+* float -> integer: per class, from the exponent range: all `|v| < 1` ->
+  0; unsigned and negative -> 0; `|v| >= 2^B` (unsigned) or `2^(B-1)`
+  (signed) -> saturate by sign; in range -> `(2^SIG + frac)` placed at
+  shift `E - BIAS - SIG` (bits below the binary point fall off), negated by
+  a subtractor for negative signed values; the all-ones exponent ->
+  saturate if the fraction is 0, else 0.
+
+Reduced ordered BDDs with a fixed variable order (argument bits, most
+significant first) are canonical, so "model == specification on the class"
+is equality of node ids, bit by bit. The certificate records, per class,
+the cube, its number of free bits and the node count of the shared result
+BDD (canonical, hence the same in any correct implementation). The Python
+checker (`tools/check_conv.py`) has its own transcription (operator
+overloading, so it reads like the Rust source), its own BDDs, its own
+specification and checks coverage by interval arithmetic instead of BDDs;
+it reprints the certificate byte for byte.
+
+### 11.5 Coverage
+
+For each function the classes are disjoint and cover the argument space:
+the Rust checker builds each cube as a BDD predicate, checks it does not
+meet the union of the earlier ones, and that the union is everything (per
+sign, for signed integers: magnitudes `[0, 2^(B-1))` and `[1, 2^(B-1)]`,
+which two's complement maps one to one onto all `B`-bit patterns); the
+cube sizes sum to `2^B`. The Python checker sorts the classes as intervals
+and checks they tile the same ranges.
+
+### 11.6 The second proof: SMT
+
+`floatproof conv-cert smt` runs the transcription over SMT-LIB terms and
+writes one query per function (`proofs/conv/*.smt2`, regenerated byte for
+byte by the quick gate). The specification there is the SMT-LIB
+floating-point theory: `((_ to_fp_unsigned eb sb) RNE x)` or
+`((_ to_fp eb sb) RNE x)`, and for float -> integer `fp.isNaN`, comparisons
+with `+-2^B` and `((_ fp.to_ubv B) RTZ v)` / `fp.to_sbv`. Each query has
+two `check-sat`: the result differs, and some guarded overflow obligation
+holds. z3 5.5.0 answers `unsat` to all 72 (3 min 39 s on 4 vCPU; the
+longest is i128 -> f128, 168 s).
+
+### 11.7 Mutations, exhaustive sweeps, the real code
+
+* 11 injected defects (ties away, ties down, three sticky masks, the round
+  bit position, an exponent off by one, the saturation bound, NaN
+  saturating, negative saturation to `MAX`, the sign shift) are each
+  rejected by the certificate (`conv-cert mutate`, 2 s) and by z3
+  (`tools/run_z3_conv.py --mutants`).
+* The 12 functions with 32-bit arguments run on all 2^32 arguments against
+  `conv::reference` (plain integer arithmetic; checked against Rust's
+  native casts in the unit tests): 0 mismatches, 0 faults, digests in
+  `proofs/conv/exhaustive32.txt`. The quick gate re-runs every 256th
+  argument (`stride256.txt`).
+* `research/floatproof/intconv` compiles the pinned tarball (Cargo.lock
+  holds its SHA-256; `run.sh` checks that the compiled `conv.rs` is the
+  transcribed one, and that the toolchain's in-tree copy differs only in
+  `use` lines) and calls, for every function, the pinned crate, the
+  running toolchain's own unmangled symbol (the code `as` links) and the
+  `as` cast itself (x86-64 instructions for 64-bit and narrower integers
+  with f32/f64), on every class boundary argument and 100,000,000 random
+  arguments per function: 0 mismatches against the specification.
+
+### 11.8 Trust base and scope
+
+Trusted: the Rust compiler for the checker and the BDD package (both
+written here, cross-checked by the independent Python implementation and
+by z3 on the same transcription with a different specification), and the
+transcription's fidelity (link: the differential harness against the
+compiled pinned source and the toolchain's binary code on the boundary
+arguments of every class). Not covered: the ARM VFP assembly variants
+(`arm/*.S`, used only on ARM with the `c` feature), the C `compiler-rt`
+fallbacks, code generation for other targets, and LLVM's own saturation
+selects around the libcall for `as` (tested by the harness, not proved).
+`conv.rs` has no `f16` conversions, so none are covered.

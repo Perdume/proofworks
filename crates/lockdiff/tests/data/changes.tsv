@@ -171,3 +171,58 @@ sources-v2>peers-v2	removed	local	0.1.0			false
 sources-v2>peers-v2	removed	lodash	4.17.21			false
 sources-v2>peers-v2	removed	ms	2.1.2			false
 sources-v2>peers-v2	removed	vendored	1.0.0			false
+yarn/basic-old-yarn1>yarn/basic-yarn1	removed	lru-cache	6.0.0			false
+yarn/basic-old-yarn1>yarn/basic-yarn1	removed	yallist	4.0.0			false
+yarn/basic-old-yarn1>yarn/basic-yarn1	upgraded	chalk	3.0.0	4.1.2	major	true
+yarn/basic-old-yarn1>yarn/basic-yarn1	upgraded	debug	4.3.1	4.4.3	minor	false
+yarn/basic-old-yarn1>yarn/basic-yarn1	upgraded	ms	2.1.2	2.1.3	patch	false
+yarn/basic-old-yarn1>yarn/basic-yarn1	upgraded	semver	7.5.0	7.8.6	minor	false
+yarn/basic-old-berry3>yarn/basic-berry3	removed	lru-cache	6.0.0			false
+yarn/basic-old-berry3>yarn/basic-berry3	removed	yallist	4.0.0			false
+yarn/basic-old-berry3>yarn/basic-berry3	upgraded	chalk	3.0.0	4.1.2	major	true
+yarn/basic-old-berry3>yarn/basic-berry3	upgraded	debug	4.3.1	4.4.3	minor	false
+yarn/basic-old-berry3>yarn/basic-berry3	upgraded	ms	2.1.2	2.1.3	patch	false
+yarn/basic-old-berry3>yarn/basic-berry3	upgraded	semver	7.5.0	7.8.6	minor	false
+yarn/basic-old-berry4>yarn/basic-berry4	removed	lru-cache	6.0.0			false
+yarn/basic-old-berry4>yarn/basic-berry4	removed	yallist	4.0.0			false
+yarn/basic-old-berry4>yarn/basic-berry4	upgraded	chalk	3.0.0	4.1.2	major	true
+yarn/basic-old-berry4>yarn/basic-berry4	upgraded	debug	4.3.1	4.4.3	minor	false
+yarn/basic-old-berry4>yarn/basic-berry4	upgraded	ms	2.1.2	2.1.3	patch	false
+yarn/basic-old-berry4>yarn/basic-berry4	upgraded	semver	7.5.0	7.8.6	minor	false
+yarn/workspaces-yarn1>yarn/workspaces-berry4	added	@fx/a				false
+yarn/workspaces-yarn1>yarn/workspaces-berry4	added	@fx/b				false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	removed	lru-cache	6.0.0			false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	removed	yallist	4.0.0			false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	upgraded	chalk	3.0.0	4.1.2	major	true
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	upgraded	debug	4.3.1	4.4.3	minor	false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	upgraded	ms	2.1.2	2.1.3	patch	false
+pnpm/basic-old-pnpm8>pnpm/basic-pnpm8	upgraded	semver	7.5.0	7.8.6	minor	false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	removed	lru-cache	6.0.0			false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	removed	yallist	4.0.0			false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	upgraded	chalk	3.0.0	4.1.2	major	true
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	upgraded	debug	4.3.1	4.4.3	minor	false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	upgraded	ms	2.1.2	2.1.3	patch	false
+pnpm/basic-old-pnpm10>pnpm/basic-pnpm10	upgraded	semver	7.5.0	7.8.6	minor	false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-aix-ppc64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-darwin-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-darwin-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-freebsd-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-freebsd-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-arm		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-loong64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-mips64el		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-ppc64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-riscv64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-s390x		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-linux-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-netbsd-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-netbsd-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-openbsd-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-openbsd-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-sunos-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-win32-arm64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	@typescript/typescript-win32-x64		7.0.2		false
+npm/peers-v3>pnpm/peers-pnpm10	added	typescript		7.0.2		false
+yarn/workspaces-berry4>pnpm/workspaces-pnpm10	removed	@fx/a				false
+yarn/workspaces-berry4>pnpm/workspaces-pnpm10	removed	@fx/b				false

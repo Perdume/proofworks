@@ -1,0 +1,36 @@
+[package]
+name = "photosort"
+version = "0.1.0"
+description = "사진 정리: name photos and videos by the moment they were taken (EXIF, HEIC, MP4/MOV, file name, modified time), sort them into year/month folders, find exact (SHA-256) and near (rotation-aware dHash) duplicates, and write the organised copies as a ZIP without touching the originals. CLI and a WebAssembly module for the offline single-file web app (engines: jpegmeta, zipkit)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/photosort"
+publish = false
+keywords = ["photo", "exif", "duplicates", "rename", "wasm"]
+categories = ["command-line-utilities", "multimedia::images", "filesystem", "wasm"]
+
+# photosort is a product: it bundles jpegmeta (where the EXIF and XMP of a
+# JPEG, PNG or WebP are) and zipkit (CRC-32, ZIP reading for its own checks),
+# and carries stand-ins written to their contracts until those merge: the
+# capture time and camera that jpegmeta::inspect will report (requested from
+# R2-11) in src/exif.rs, and drawproof's SHA-256 (R3-08) in src/sha256.rs.
+# It may depend on crates inside this workspace and on nothing else;
+# scripts/hygiene.sh enforces that for crates marked `bundle`.
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jpegmeta = { version = "=0.1.0", path = "../jpegmeta" }
+zipkit = { version = "=0.1.0", path = "../zipkit", default-features = false }
+
+[dev-dependencies]
+zipkit = { path = "../zipkit" }
+
+[[bin]]
+name = "photosort"
+path = "src/main.rs"

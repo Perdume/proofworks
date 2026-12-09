@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="설문 결과 보고서: 구글 설문지·네이버 폼·엑셀로 받은 설문 결과를 넣으면 문항별 표와 막대, 학년별(또는 아무 문항별) 교차표를 만들어 한글(.hwpx)·워드(.docx)·엑셀(.xlsx) 보고서로 내는 오프라인 도구. 쉼표가 든 체크박스 보기도 바르게 세고, 자유 응답의 전화번호는 가려요.">
+<title>설문 결과 보고서 · 안올림</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="suite">안올림 <span>파일을 올리지 않는 사무 도구</span></p>
+    <h1>설문 결과 보고서</h1>
+    <p class="promise"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 5a3 3 0 0 1 6 0v3H9V7Z"/></svg>파일이 이 컴퓨터 밖으로 나가지 않아요</p>
+    <p class="lede">구글 설문지·네이버 폼에서 내려받은 결과를 넣으면, 문항마다 표와 막대를 만들고 학년별(또는 아무 문항별) 교차표를 붙여 한글·워드·엑셀 보고서로 드려요.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" id="step-file" aria-labelledby="h-file">
+    <h2 id="h-file"><span class="num">1</span>설문 결과 파일을 놓으세요</h2>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="설문 결과 파일 고르기 또는 끌어 놓기">
+      <span class="drop-icon" aria-hidden="true">📊</span>
+      <span class="drop-text">구글 설문지 CSV, 네이버 폼 엑셀(.xlsx)을<br>끌어 놓거나 눌러서 고르세요</span>
+    </div>
+    <input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls" hidden>
+    <div class="fileinfo" id="fileinfo" hidden></div>
+    <p id="file-status" class="status" aria-live="polite"></p>
+    <p class="hint">구글 설문지: 응답 탭 → ⋮ → 응답 다운로드(.csv). 네이버 폼: 결과 → 엑셀 다운로드. 엑셀에서 다시 저장한 CSV(옛 한글 형식)도 읽어요.</p>
+  </section>
+
+  <section class="card" id="step-questions" aria-labelledby="h-questions" hidden>
+    <h2 id="h-questions"><span class="num">2</span>문항을 확인하세요</h2>
+    <p class="hint">응답 모양을 보고 문항마다 유형을 정해 두었어요. 틀린 것만 고치세요. 체크박스 보기에 쉼표가 들어 있으면(예: <q>기타(학원, 과외 등)</q>) 응답에서 보기를 배워 바르게 나눠요. 확실하지 않으면 <b>보기 붙여 넣기</b>로 설문지 편집 화면의 보기 목록을 넣어 주세요. 이름·연락처 같은 열은 보고서에서 빼 두었어요.</p>
+    <p id="q-summary" class="summary" aria-live="polite"></p>
+    <div class="qlist" id="questions"></div>
+  </section>
+
+  <section class="card" id="step-cross" aria-labelledby="h-cross" hidden>
+    <h2 id="h-cross"><span class="num">3</span>교차 기준을 고르세요</h2>
+    <p class="hint">학년, 응답자 구분처럼 집단을 나누는 문항을 고르면, 다른 문항마다 집단별 표를 만들어요. 응답자가 5명 미만인 집단은 <b>응답 적음</b>으로 표시해요.</p>
+    <div class="goal">
+      <label class="field" for="group"><span>교차 기준 문항</span><select id="group"></select></label>
+    </div>
+    <label class="check"><input type="checkbox" id="hide-small"> 응답 적음 집단의 숫자는 숨기기 (학급별처럼 집단이 작을 때)</label>
+  </section>
+
+  <section class="card" id="step-settings" aria-labelledby="h-settings" hidden>
+    <h2 id="h-settings"><span class="num">4</span>보고서 설정</h2>
+    <div class="goal">
+      <label class="field" for="title"><span>제목</span><input type="text" id="title" placeholder="2026 학교 교육활동 만족도 조사"></label>
+      <label class="field" for="org"><span>기관명</span><input type="text" id="org" placeholder="○○초등학교"></label>
+      <label class="field" for="period"><span>조사 기간</span><input type="text" id="period" placeholder="2026-03-02 ~ 2026-03-16"></label>
+    </div>
+    <p id="settings-note" class="hint"></p>
+    <fieldset class="opts">
+      <legend>자유 응답(의견)</legend>
+      <label><input type="radio" name="texts" value="all"> 전부 싣기</label>
+      <label><input type="radio" name="texts" value="limit" checked> 30개까지</label>
+      <label><input type="radio" name="texts" value="none"> 싣지 않기 (개수만)</label>
+      <label class="sep"><input type="checkbox" id="longest"> 긴 의견부터</label>
+    </fieldset>
+    <p class="hint">문항 순서는 2단계 표의 ↑ ↓ 단추로 바꿔요.</p>
+  </section>
+
+  <section class="card" id="step-preview" aria-labelledby="h-preview" hidden>
+    <h2 id="h-preview"><span class="num">5</span>미리보기</h2>
+    <p id="pv-summary" class="summary" aria-live="polite"></p>
+    <ul id="pv-notes" class="notes"></ul>
+    <div id="preview"></div>
+  </section>
+
+  <section class="card" id="step-save" aria-labelledby="h-save" hidden>
+    <h2 id="h-save"><span class="num">6</span>보고서 받기</h2>
+    <p class="muted">한글·워드 보고서에는 조사 개요, 문항별 표와 막대(■ 하나 = 10%), 교차표가 들어 있어요. 엑셀에는 문항마다 시트가 하나씩 있고, 교차표 시트와 원자료 시트(뺀 열 없이, 개인정보는 가림)가 있어요. 막대는 글자로 그려서 어느 프로그램에서 열어도 깨지지 않아요.</p>
+    <div class="actions">
+      <button type="button" id="dl-hwpx" class="primary">한글 보고서 (.hwpx)</button>
+      <button type="button" id="dl-docx">워드 보고서 (.docx)</button>
+      <button type="button" id="dl-xlsx">엑셀 보고서 (.xlsx)</button>
+      <span id="save-status" class="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <details class="card more">
+    <summary>자세히: 어떻게 세나요</summary>
+    <h3>체크박스 보기에 쉼표가 있으면</h3>
+    <p>구글 설문지는 고른 보기를 <q>, </q>(쉼표와 띄어쓰기)로 이어서 한 칸에 적어요. 그래서 <q>기타(학원, 과외 등)</q>나 <q>상담, 진로 지도</q>처럼 보기 안에 쉼표가 있으면, 엑셀에서 쉼표로 나누면 보기가 둘로 쪼개져 틀린 숫자가 나와요. 합성 설문 30개(체크박스 응답 6,603칸)로 재 보니 쉼표로 나누면 46.0%가 틀렸어요. 이 도구는 응답에서 보기를 배워(괄호가 안 닫힌 조각, 늘 같은 조각이 뒤따르는 조각은 붙임) 나누고, 같은 자료에서 틀린 칸은 0이었어요. 보기 목록을 붙여 넣으면 그 목록이 우선이고, 목록에 없는 응답은 <b>기타 응답</b>으로 모아요.</p>
+    <h3>문항 유형</h3>
+    <p>응답 시각, 객관식, 체크박스, 말 척도(매우 그렇다 … 전혀 그렇지 않다), 숫자 척도(1~5, 1~10), 그리드(<q>질문 [행]</q> 모양의 열 묶음), 숫자, 자유 응답, 날짜. 유형 추정은 합성 자료로만 쟀어요. 그래서 늘 표에서 확인하고 고칠 수 있어요.</p>
+    <h3>비율과 평균</h3>
+    <p>비율의 분모는 그 문항에 답한 사람 수이고, 무응답은 따로 세요. 비율은 소수 첫째 자리, 평균은 소수 둘째 자리까지이고 0.5는 올려요. 말 척도는 매우 그렇다 5점 … 전혀 그렇지 않다 1점이에요(방향은 바꿀 수 있어요). 표준편차는 표본 표준편차(n−1)예요. 체크박스의 <q>응답자 대비</q>는 고른 사람 ÷ 답한 사람, <q>응답 대비</q>는 고른 보기 ÷ 고른 보기 전체예요.</p>
+    <h3>개인정보</h3>
+    <p>이름·연락처·학번 같은 열은 보고서에서 빼 두어요(넣을 수도 있어요). 자유 응답과 기타 응답에 적힌 전화번호·주민번호·이메일·이름은 <q>010-****-5678</q>처럼 가리고 몇 건 가렸는지 알려 드려요. 교차표에서 응답자가 5명 미만인 집단은 누구의 응답인지 드러날 수 있어서 <b>응답 적음</b>으로 표시해요.</p>
+    <h3>어떻게 동작하나요</h3>
+    <p>이 페이지 하나에 계산 엔진(WebAssembly)이 들어 있어 인터넷 없이 동작해요. 고른 파일은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요. 옛 엑셀 형식(.xls)은 아직 직접 읽지 못해요. 엑셀에서 .xlsx로 저장하거나 CSV로 내려받아 넣어 주세요. 엔진과 검증 기록은 오픈소스(proofworks의 surveyreport)로 공개되어 있어요.</p>
+  </details>
+</main>
+
+<footer class="wrap foot">안올림 · 설문 결과 보고서 · 인터넷 연결 없이 동작해요</footer>
+
+<script id="glue">/*GLUE*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
