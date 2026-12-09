@@ -73,6 +73,10 @@ claude mcp add devfacts -- devfacts mcp
 - [dependency-update-review](skills/dependency-update-review/SKILL.md): Dependabot·Renovate 같은 의존성 업데이트
   PR을 리뷰할 때 수천 줄 lockfile diff를 읽지 않고 `lockdiff`로 요약한 뒤, 변조 신호(같은 버전의 해시 변경, 다른
   호스트의 URL, 새 설치 스크립트)·메이저 변경·새 전이 의존성만 깊게 보고 공식 changelog 링크와 병합 판단을 내게 함
+- [date-format-strings](skills/date-format-strings/SKILL.md): 날짜 형식 문자열(Java `DateTimeFormatter`·
+  `SimpleDateFormat`, ICU, date-fns, C·Python·Ruby·PHP strftime)을 쓰거나 바꾸거나 리뷰할 때 글자 뜻을 추측하지
+  않고 `datefmt`로 12월 말·ISO 53주·자정 같은 함정 시각에 렌더링해 확인. moment·Day.js·Luxon·Go·PHP `date()`·
+  PostgreSQL은 실제 라이브러리로 기록한 출력표를 씀
 
 ```sh
 claude plugin marketplace add Perdume/proofworks
