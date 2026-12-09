@@ -1,54 +1,63 @@
 //! The small rules, case by case.
 use aidoc::form::{address_suffix, capped_levels, item_symbol, strip_number};
-use aidoc::md::{autolink_end, single_tildes};
 use aidoc::{Block, Inline, Input, file_stem, looks_like_html};
+
+/// The first paragraph of a Markdown answer.
+fn para(md: &str) -> Vec<Inline> {
+    match aidoc::md::read(md).blocks.into_iter().next() {
+        Some(Block::Paragraph(p)) => p,
+        b => panic!("{b:?}"),
+    }
+}
 
 #[test]
 fn tildes() {
-    let cases = [
-        ("09:00~15:00", "09:00\\~15:00"),
-        ("1~3학년 ~~취소~~", "1\\~3학년 ~~취소~~"),
-        ("`a~b` ~", "`a~b` \\~"),
-        ("``a`~`b`` ~", "``a`~`b`` \\~"),
-        ("https://a.kr/~me", "https://a.kr/~me"),
-        ("\\~ 이미", "\\~ 이미"),
-        ("~~~\nx~y\n~~~\nz~w", "~~~\nx~y\n~~~\nz\\~w"),
-        (
-            "```js\nlet a = b ~ c;\n```\n~",
-            "```js\nlet a = b ~ c;\n```\n\\~",
-        ),
-        ("    ~~~~\n~", "    ~~~~\n\\~"),
-        ("없음", "없음"),
-    ];
-    for (i, o) in cases {
-        assert_eq!(single_tildes(i), o, "{i:?}");
-    }
-    // and the parse keeps every tilde of a Korean range
-    let d = aidoc::md::read("14:00~16:00, 1~3학년, 3월 2일~5일");
+    // a single `~` is a Korean range; `~~` still strikes through
+    let p = para("14:00~16:00, 1~3학년, 3월 2일~5일 ~~취소~~");
     assert_eq!(
-        aidoc::model::plain(match &d.blocks[0] {
-            Block::Paragraph(p) => p,
-            b => panic!("{b:?}"),
-        }),
-        "14:00~16:00, 1~3학년, 3월 2일~5일"
+        aidoc::model::plain(&p),
+        "14:00~16:00, 1~3학년, 3월 2일~5일 취소"
+    );
+    assert!(
+        p.iter()
+            .any(|i| matches!(i, Inline::Text { text, style } if text == "취소" && style.strike))
+    );
+    assert!(
+        !p.iter().any(
+            |i| matches!(i, Inline::Text { text, style } if text.contains('~') && style.strike)
+        )
     );
 }
 
 #[test]
 fn bare_link_end() {
-    let cases = [
-        ("www.weather.go.kr)에서", Some("www.weather.go.kr")),
-        ("www.naver.com에서", Some("www.naver.com")),
-        ("https://a.kr/path.에서", Some("https://a.kr/path")),
-        ("https://ko.wikipedia.org/wiki/대한민국", None),
-        ("https://a.kr/?q=검색", None),
-        ("https://a.kr/(x)에서", Some("https://a.kr/(x)")),
-        ("help@example.kr", None),
-        ("www.a.kr", None),
-    ];
-    for (t, want) in cases {
-        assert_eq!(autolink_end(t).map(|k| &t[..k]), want, "{t:?}");
-    }
+    // the particle after a bare address stays outside the link; Hangul in a path stays in
+    let link = |md: &str| -> Vec<(String, Option<String>)> {
+        para(md)
+            .into_iter()
+            .filter_map(|i| match i {
+                Inline::Text { text, style } => Some((text, style.link)),
+                _ => None,
+            })
+            .collect()
+    };
+    let l = link("기상청 누리집(www.weather.go.kr)에서 확인");
+    assert!(
+        l.iter()
+            .any(|(t, u)| t == "www.weather.go.kr"
+                && u.as_deref() == Some("http://www.weather.go.kr")),
+        "{l:?}"
+    );
+    assert!(
+        l.iter().any(|(t, u)| t.starts_with(")에서") && u.is_none()),
+        "{l:?}"
+    );
+    let l = link("https://ko.wikipedia.org/wiki/대한민국 참고");
+    assert!(
+        l.iter()
+            .any(|(t, u)| t == "https://ko.wikipedia.org/wiki/대한민국" && u.is_some()),
+        "{l:?}"
+    );
 }
 
 fn text(s: &str) -> Vec<Inline> {

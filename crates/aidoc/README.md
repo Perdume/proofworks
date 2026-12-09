@@ -41,10 +41,10 @@ official-letter rules) and [`zipkit`](../zipkit) (the ZIP container).
 
 ## What it does
 
-**Reading.** Markdown goes through `mdparse` with the AI profile (GFM tables, task lists,
-strikethrough, footnotes, `$…$` / `$$…$$` math kept as TeX); two Korean fixes ride on top until
-mdparse ships them as options: a single `~` is a range (`14:00~16:00`, `1~3학년`), not
-strikethrough, and a bare `www.a.kr에서` ends its link before the particle. A copied page is read
+**Reading.** Markdown goes through `mdparse` with its AI profile (GFM tables, task lists,
+strikethrough, footnotes, `$…$` / `$$…$$` math kept as TeX), which reads Korean answers as they
+are meant: a single `~` is a range (`14:00~16:00`, `1~3학년`), only `~~` strikes through, and a
+bare `www.a.kr에서` ends its link before the particle. A copied page is read
 by a tolerant HTML tokenizer: ChatGPT's and Claude's clipboard shapes (inline styles, Prism
 spans, a language label and a copy button outside `<pre>`, KaTeX with its TeX annotation,
 MathML, task-list checkboxes, footnote sections, a table inside `<pre>`, `colspan`, `<caption>`),
@@ -137,7 +137,7 @@ aidoc fixtures: 7 answers x 3 forms -> 42 files read back as the model says (139
 aidoc deep: 8 inputs nested 3,000-10,000 deep, 3 forms, on a 512 KiB stack, packages valid
 aidoc robustness: 600 mutated answers x 2 readers x 3 forms without a panic; 150 x 3 forms read back exactly
 aidoc oracle: 21 .docx read by python-docx and LibreOffice (HTML + text): 39 headings, 166 list items, 184 paragraphs, 24 tables (285 cells) as the model says; 21 .hwpx valid for python-hwpx 7.3.1 (package, schema, open safety, ids) and read back line by line (410 lines, 7799 characters' look); clean text without Markdown marks; 6 Markdown/HTML pairs read alike
-aidoc app: dist is fresh: aidoc.html 863,515 B, aidoc.artifact.html 863,329 B (WASM 622,442 B, budget 1,500,000 B)
+aidoc app: dist is fresh: aidoc.html 859,572 B, aidoc.artifact.html 859,386 B (WASM 619,356 B, budget 1,500,000 B)
 app engine (dist/aidoc.html WASM + glue in Node): 7 answers × 5 option sets: 35 descriptions identical to `aidoc show --json` and `aidoc text`, 70 files byte-identical to the CLI; 12 broken inputs answered
 ```
 

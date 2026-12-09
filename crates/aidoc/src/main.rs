@@ -1,7 +1,10 @@
-//! `aidoc` command line.
+//! `aidoc` command line (CLI.md conventions through the shared `cli_std.rs`).
 use aidoc::{Form, Input, Options};
-use std::io::{Read, Write};
+use std::io::Write;
 use std::process::ExitCode;
+
+#[path = "cli_std.rs"]
+mod cli;
 
 const USAGE: &str = "aidoc: AI answers (Markdown or copied web page HTML) to Hangul and Word documents
 
@@ -13,7 +16,7 @@ usage:
   aidoc model <answer> [options]                  the document model as JSON (docxwrite / hwpxwrite JSON)
   aidoc -h | --help | -V | --version
 
-<answer> is a file, or - for standard input. Default output: the title of the
+<answer> is a file, or - (or nothing, from a pipe) for standard input. Default output: the title of the
 answer (its first heading or line) with .hwpx / .docx, in the current folder.
 
 options:
@@ -27,36 +30,36 @@ options:
 
 exit status: 0 ok, 2 usage or I/O error";
 
-fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("aidoc: {msg}");
-    ExitCode::from(2)
-}
-
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args.iter().any(|a| a == "-h" || a == "--help") {
-        println!("{USAGE}");
-        return if args.is_empty() {
-            ExitCode::from(2)
+    let Some(cmd) = args.first().map(String::as_str) else {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("no command given (hwpx, docx, text, show or model)");
+    };
+    if !matches!(cmd, "hwpx" | "docx" | "text" | "show" | "model") {
+        let what = if cmd.starts_with('-') {
+            "option"
         } else {
-            ExitCode::SUCCESS
+            "command"
         };
+        cli::usage_error(format_args!("unknown {what} '{cmd}'"));
     }
-    if args[0] == "-V" || args[0] == "--version" {
-        println!("aidoc {}", aidoc::version());
-        return ExitCode::SUCCESS;
-    }
-    let cmd = args[0].as_str();
     let mut opts = Options::default();
     let mut input: Option<String> = None;
     let mut out: Option<String> = None;
     let mut as_json = false;
     let mut it = args[1..].iter();
+    let mut operand = |s: &str| {
+        if input.replace(s.to_string()).is_some() {
+            cli::usage_error("one answer at a time");
+        }
+    };
     while let Some(a) = it.next() {
         match a.as_str() {
             "--form" => match it.next().and_then(|f| Form::from_name(f)) {
                 Some(f) => opts.form = f,
-                None => return fail("--form takes basic, report or gongmun"),
+                None => cli::usage_error("--form takes basic, report or gongmun"),
             },
             "--md" => opts.input = Input::Markdown,
             "--html" => opts.input = Input::Html,
@@ -65,35 +68,31 @@ fn main() -> ExitCode {
             "--no-fix" => opts.fix_notation = false,
             "--title" => match it.next() {
                 Some(t) => opts.title = t.clone(),
-                None => return fail("--title takes a text"),
+                None => cli::usage_error("--title takes a text"),
             },
             "--json" => as_json = true,
             "-o" => match it.next() {
                 Some(o) => out = Some(o.clone()),
-                None => return fail("-o takes a file name"),
+                None => cli::usage_error("-o takes a file name"),
             },
-            s if s.starts_with('-') && s != "-" => {
-                return fail(format!("unknown option {s}\n\n{USAGE}"));
-            }
-            s => {
-                if input.replace(s.to_string()).is_some() {
-                    return fail("one answer at a time");
+            "--" => {
+                for rest in it.by_ref() {
+                    operand(rest);
                 }
             }
+            s if s.starts_with('-') && s != "-" => {
+                cli::usage_error(format_args!("unknown option '{s}'"))
+            }
+            s => operand(s),
         }
     }
-    let Some(input) = input else {
-        return fail(format!("no answer given\n\n{USAGE}"));
+    let raw = match input.as_deref() {
+        None | Some("-") => cli::read_stdin(USAGE),
+        Some(path) => match std::fs::read(path) {
+            Ok(b) => b,
+            Err(e) => cli::fatal(format_args!("{path}: {e}")),
+        },
     };
-    let mut raw = Vec::new();
-    let read = if input == "-" {
-        std::io::stdin().read_to_end(&mut raw).map(|_| ())
-    } else {
-        std::fs::read(&input).map(|b| raw = b)
-    };
-    if let Err(e) = read {
-        return fail(format!("{input}: {e}"));
-    }
     let src = String::from_utf8_lossy(&raw).into_owned();
     let (doc, notes) = aidoc::convert(&src, &opts);
     let look = aidoc::look(&opts);
@@ -106,7 +105,7 @@ fn main() -> ExitCode {
             };
             let path = out.unwrap_or_else(|| format!("{}.{cmd}", aidoc::file_stem(&doc.title)));
             if let Err(e) = std::fs::write(&path, &bytes) {
-                return fail(format!("{path}: {e}"));
+                cli::fatal(format_args!("{path}: {e}"));
             }
             let s = aidoc::summary(&doc);
             eprintln!(
@@ -164,7 +163,7 @@ fn main() -> ExitCode {
             }
         }
         "model" => println!("{}", docxwrite::json::to_json(&doc)),
-        other => return fail(format!("unknown command {other}\n\n{USAGE}")),
+        _ => unreachable!("commands are checked above"),
     }
     ExitCode::SUCCESS
 }

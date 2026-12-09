@@ -36,8 +36,9 @@ enum Holder {
 
 /// Parse Markdown into the model.
 pub fn read(src: &str) -> Doc {
-    let src = single_tildes(src);
-    let md = mdparse::parse(&src, &mdparse::Options::ai());
+    // Options::ai(): a single `~` is a Korean range (`14:00~16:00`), not
+    // strikethrough, and a bare link ends before a Korean particle
+    let md = mdparse::parse(src, &mdparse::Options::ai());
     let mut stack: Vec<(NodeId, Frame)> = Vec::new();
     let mut nest = 0usize;
     let mut skip: Option<NodeId> = None;
@@ -397,76 +398,10 @@ pub(crate) fn inlines(md: &Document, id: NodeId) -> Vec<Inline> {
                 r.text
             }
         };
-        // a bare link written against Korean text (`(www.a.kr)에서`): GFM takes
-        // the particle into the link; cut it off as the chat pages do
-        if let Some(l) = r.link {
-            if let NodeKind::Link(k) = md.kind(l) {
-                if k.autolink {
-                    if let Some(cut) = autolink_end(&text) {
-                        let rest = String::from(&text[cut..]);
-                        let mut t = text;
-                        t.truncate(cut);
-                        let mut url =
-                            String::from(&k.url[..k.url.len().saturating_sub(rest.len())]);
-                        if !k.url.ends_with(rest.as_str()) {
-                            url = k.url.clone();
-                        }
-                        style.link = Some(url);
-                        let plain = Style {
-                            link: None,
-                            ..style.clone()
-                        };
-                        crate::model::push_text(&mut out, t, style);
-                        crate::model::push_text(&mut out, rest, plain);
-                        continue;
-                    }
-                }
-            }
-        }
         crate::model::push_text(&mut out, text, style);
     }
     crate::model::trim_inlines(&mut out);
     out
-}
-
-/// Where a bare link's address really ends when Korean text follows it with
-/// no space: before the first Hangul letter that does not follow `/`, `=`,
-/// `?`, `&`, `#`, `_`, `-` or `%` (a path or query in Hangul is kept), and
-/// before an unmatched `)` or trailing punctuation in front of it.
-pub fn autolink_end(text: &str) -> Option<usize> {
-    let mut prev = ' ';
-    let mut cut = None;
-    for (k, c) in text.char_indices() {
-        if is_hangul(c)
-            && !matches!(prev, '/' | '=' | '?' | '&' | '#' | '_' | '-' | '%')
-            && !is_hangul(prev)
-        {
-            cut = Some(k);
-            break;
-        }
-        prev = c;
-    }
-    let mut end = cut?;
-    loop {
-        let head = &text[..end];
-        let last = head.chars().next_back()?;
-        let unmatched_paren = last == ')' && head.matches('(').count() < head.matches(')').count();
-        if unmatched_paren
-            || matches!(
-                last,
-                '.' | ',' | ';' | ':' | '!' | '?' | '\'' | '"' | '*' | '_' | '~'
-            )
-        {
-            end -= last.len_utf8();
-        } else {
-            break;
-        }
-    }
-    if end == 0 { None } else { Some(end) }
-}
-
-fn is_hangul(c: char) -> bool {
-    matches!(c, '\u{ac00}'..='\u{d7a3}' | '\u{1100}'..='\u{11ff}' | '\u{3130}'..='\u{318f}')
 }
 
 /// `[그림: alt]` for an image (the file itself is not fetched).
@@ -479,85 +414,4 @@ pub(crate) fn image_text(alt: &str) -> String {
     }
     s.push(']');
     s
-}
-
-/// Escape every `~` that is not part of `~~`, outside code: Korean answers
-/// write ranges with one tilde (`09:00~15:00`, `1~3학년`), and GFM reads two
-/// of them as strikethrough (`~16:00 … 1~` struck out, the tildes gone).
-/// `~~struck~~` stays strikethrough. A tilde right after `/` (an address
-/// path, `/~user`) and tildes in fenced code blocks and code spans are kept.
-pub fn single_tildes(src: &str) -> alloc::borrow::Cow<'_, str> {
-    use alloc::borrow::Cow;
-    if !src.contains('~') {
-        return Cow::Borrowed(src);
-    }
-    let mut out = String::with_capacity(src.len() + 16);
-    let mut fence: Option<(u8, usize)> = None;
-    for line in src.split_inclusive('\n') {
-        let t = line.trim_start_matches(' ');
-        let indent = line.len() - t.len();
-        let b = t.as_bytes();
-        let run = |c: u8| b.iter().take_while(|&&x| x == c).count();
-        if let Some((c, n)) = fence {
-            out.push_str(line);
-            if indent < 4
-                && !b.is_empty()
-                && b[0] == c
-                && run(c) >= n
-                && t[run(c)..].trim().is_empty()
-            {
-                fence = None;
-            }
-            continue;
-        }
-        if indent < 4 && !b.is_empty() && (b[0] == b'`' || b[0] == b'~') && run(b[0]) >= 3 {
-            let c = b[0];
-            if !(c == b'`' && t[run(c)..].contains('`')) {
-                fence = Some((c, run(c)));
-                out.push_str(line);
-                continue;
-            }
-        }
-        // outside fences: skip code spans (backtick runs of equal length)
-        let lb = line.as_bytes();
-        let mut i = 0;
-        let mut seg = 0;
-        while i < lb.len() {
-            match lb[i] {
-                b'`' => {
-                    let n = lb[i..].iter().take_while(|&&x| x == b'`').count();
-                    // find the closing run of the same length
-                    let mut j = i + n;
-                    let mut close = None;
-                    while j < lb.len() {
-                        if lb[j] == b'`' {
-                            let m = lb[j..].iter().take_while(|&&x| x == b'`').count();
-                            if m == n {
-                                close = Some(j + m);
-                                break;
-                            }
-                            j += m;
-                        } else {
-                            j += 1;
-                        }
-                    }
-                    i = close.unwrap_or(i + n);
-                }
-                b'~' => {
-                    let n = lb[i..].iter().take_while(|&&x| x == b'~').count();
-                    let escaped = i > 0 && lb[i - 1] == b'\\';
-                    let after_slash = i > 0 && lb[i - 1] == b'/';
-                    if n == 1 && !escaped && !after_slash {
-                        out.push_str(&line[seg..i]);
-                        out.push_str("\\~");
-                        seg = i + 1;
-                    }
-                    i += n;
-                }
-                _ => i += 1,
-            }
-        }
-        out.push_str(&line[seg..]);
-    }
-    Cow::Owned(out)
 }
