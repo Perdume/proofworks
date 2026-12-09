@@ -62,14 +62,67 @@ def canonical_blocks(n, M):
     return levels
 
 
-def cubes(n, s, M):
-    """List of (block, closed)."""
+def block_automorphisms(n, H, perms):
+    """Input permutations fixing the pair list H (as a sorted list)."""
+    L = [key(e) for e in H]
+    return [p for p in perms if [key(e) for e in relabel(H, p)] == L]
+
+
+def orbit_min(n, H, pair, auts):
+    """N6 filter for the first gate after a closed, parallel-free block H:
+    its pair must be lexicographically least (key (k, j)) in its orbit under
+    Aut(H) acting on inputs and, through the sorted block, on block wires."""
+    m = len(H)
+    idx = {e: i for i, e in enumerate(H)}
+    for p in auts:
+        def img(w):
+            if w < n:
+                return p[w]
+            if w < n + m:
+                a, b = H[w - n]
+                a, b = p[a], p[b]
+                return n + idx[(a, b) if a < b else (b, a)]
+            return w
+        a, b = img(pair[0]), img(pair[1])
+        q = (a, b) if a < b else (b, a)
+        if key(q) < key(pair):
+            return False
+    return True
+
+
+def cubes(n, s, M, refine=0):
+    """List of (pairs, closed_at). pairs fixes the first len(pairs) gates;
+    closed_at = m means gate m (if not fixed) reads a gate wire.
+    refine > 0 splits each closed cube on the pairs of the next `refine`
+    gates (exhaustive, so always sound), with the N6 orbit filter on the
+    first of them when the block has no parallel edges."""
     levels = canonical_blocks(n, min(M, s))
+    perms = list(itertools.permutations(range(n)))
     out = []
     for m in range(1, min(M, s) + 1):
         closed = m < M or m == s
         for H in levels[m]:
-            out.append((H, closed))
+            if not closed or refine == 0 or m >= s:
+                out.append((list(H), m if closed else None))
+                continue
+            auts = block_automorphisms(n, H, perms) if len(set(H)) == len(H) else None
+            frontier = [list(H)]
+            for lev in range(min(refine, s - m)):
+                g = m + lev
+                nxt = []
+                for P in frontier:
+                    last = key(P[-1])
+                    for k in range(n, n + g):
+                        for j in range(k):
+                            pr = (j, k)
+                            if key(pr) < last:
+                                continue
+                            if lev == 0 and auts is not None and not orbit_min(n, H, pr, auts):
+                                continue
+                            nxt.append(P + [pr])
+                frontier = nxt
+            for P in frontier:
+                out.append((P, m))
     return out
 
 

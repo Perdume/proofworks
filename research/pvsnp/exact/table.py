@@ -39,6 +39,44 @@ def classes(n):
     return out
 
 
+def canon(prof):
+    p = [int(ch) for ch in prof]
+    return "".join(map(str, min(tuple(x ^ c for x in q) for q in (p, p[::-1]) for c in (0, 1))))
+
+
+def certified_sizes(n):
+    """Exact sizes of symmetric n-input classes whose every smaller size was
+    refuted with checked LRAT proofs (results/sym{n}.jsonl)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", f"sym{n}.jsonl")
+    if not os.path.exists(path):
+        return {}
+    unsat, sat = {}, {}
+    for line in open(path):
+        r = json.loads(line)
+        if r["verdict"] == "UNSAT" and r["proof"]:
+            unsat.setdefault(r["profile"], set()).add(r["s"])
+        if r["verdict"] == "SAT":
+            sat[r["profile"]] = min(sat.get(r["profile"], 99), r["s"])
+    return {p: C for p, C in sat.items() if set(range(1, C)) <= unsat.get(p, set())}
+
+
+def restriction_sizes(prof, sizes):
+    """(C0, C1) for f|x=0 and f|x=1, from certified (n-1)-input sizes.
+    Constant restrictions cost 0. Missing data -> None."""
+    out = []
+    for q in (prof[:-1], prof[1:]):
+        if len(set(q)) == 1:
+            out.append(0)
+        elif len(q) == 2:   # one input left: a literal, size 0
+            out.append(0)
+        else:
+            c = sizes.get(canon(q))
+            if c is None:
+                return None
+            out.append(c)
+    return tuple(out)
+
+
 def load(out):
     done = {}
     if os.path.exists(out):
@@ -60,7 +98,8 @@ def find(n, prof, a, out, done, cubelog):
         r = done.get((prof, s, False)) or done.get((prof, s, True))
         if r is None or r["verdict"] == "UNKNOWN":
             r = decide(n, prof, s, depth=min(a.depth, s), jobs=a.jobs, log=cubelog,
-                       stop_on_sat=True, echo=False, proof=False)
+                       stop_on_sat=True, echo=False, proof=False, rsizes=a.rs.get(prof),
+                       refine=a.refine)
             record(out, r)
         print("find", prof, s, r["verdict"], r["wall"], flush=True)
         if r["verdict"] == "SAT":
@@ -75,7 +114,8 @@ def certify(n, prof, C, a, out, done, cubelog):
         r = done.get((prof, s, True))
         if r is None or r["verdict"] != "UNSAT":
             r = decide(n, prof, s, depth=min(a.depth, s), jobs=a.jobs, check=True,
-                       log=cubelog, echo=False, proof=True)
+                       log=cubelog, echo=False, proof=True, rsizes=a.rs.get(prof),
+                       refine=a.refine)
             record(out, r)
         print("certify", prof, s, r["verdict"], r["wall"], flush=True)
         if r["verdict"] != "UNSAT":
@@ -91,11 +131,20 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--only")
     ap.add_argument("--phase", default="both")
+    ap.add_argument("--refine", type=int, default=0)
+    ap.add_argument("--ge", action="store_true",
+                    help="gate-elimination budgets from the certified (n-1)-input table")
     a = ap.parse_args()
     out = a.out or f"results/sym{a.n}.jsonl"
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     cubelog = out.replace(".jsonl", ".cubes.jsonl")
     todo = a.only.split(",") if a.only else classes(a.n)
+    a.rs = {}
+    if a.ge:
+        prev = certified_sizes(a.n - 1)
+        for prof in todo:
+            a.rs[prof] = restriction_sizes(prof, prev)
+            print("rsizes", prof, a.rs[prof], flush=True)
     sizes = {}
     if a.phase in ("find", "both"):
         for prof in todo:

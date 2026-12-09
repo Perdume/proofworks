@@ -29,14 +29,24 @@ LRATCHECK = os.environ.get("LRATCHECK", "lrat-check")
 _E = None
 
 
-def init(n, prof, s):
+def ge_budgets(n, s, rsizes):
+    """rsizes = (C0, C1): proven lower bounds on size(f|x=0), size(f|x=1),
+    the same for every input x because f is symmetric."""
+    if not rsizes:
+        return None
+    return {(x, c): s - rsizes[c] for x in range(n) for c in (0, 1)}
+
+
+def init(n, prof, s, rsizes=None):
     global _E
-    _E = Enc(n, symmetric(n, prof), s)
+    _E = Enc(n, symmetric(n, prof), s, ge=ge_budgets(n, s, rsizes))
 
 
-def solve(idx, block, closed, timeout, keep, check, proof=True):
+def solve(idx, block, closed_at, timeout, keep, check, proof=True, stopfile=None):
     E = _E
-    units = E.cube_units(block, closed)
+    if stopfile and os.path.exists(stopfile):
+        return {"cube": idx, "block": block, "closed_at": closed_at, "result": "CANCELLED", "secs": 0}
+    units = E.cube_units(block, closed_at)
     text = E.dimacs(units)
     sha = hashlib.sha256(text.encode()).hexdigest()
     d = keep or tempfile.mkdtemp(prefix="cube")
@@ -51,7 +61,7 @@ def solve(idx, block, closed, timeout, keep, check, proof=True):
         cmd = [CADICAL, "-q", "-t", str(timeout), cnf]
     p = subprocess.run(cmd, capture_output=True, text=True)
     dt = time.time() - t0
-    rec = {"cube": idx, "block": block, "closed": closed, "sha256": sha,
+    rec = {"cube": idx, "block": block, "closed_at": closed_at, "sha256": sha,
            "vars": E.nv, "clauses": len(E.clauses) + len(units), "secs": round(dt, 2)}
     if p.returncode == 20:
         rec["result"] = "UNSAT"
@@ -87,9 +97,10 @@ def solve(idx, block, closed, timeout, keep, check, proof=True):
 
 
 def decide(n, profile, s, depth=3, jobs=4, timeout=0, keep=None, check=False,
-           log=None, only=None, stop_on_sat=False, echo=True, proof=True):
+           log=None, only=None, stop_on_sat=False, echo=True, proof=True, rsizes=None,
+           refine=0):
     """Run every cube of (n, profile, s). Returns the summary dict."""
-    cs = cubes(n, s, depth)
+    cs = cubes(n, s, depth, refine)
     idxs = list(range(len(cs))) if only is None else list(only)
     if keep:
         os.makedirs(keep, exist_ok=True)
@@ -98,13 +109,17 @@ def decide(n, profile, s, depth=3, jobs=4, timeout=0, keep=None, check=False,
     summary = {"UNSAT": 0, "SAT": 0, "UNKNOWN": 0, "CANCELLED": 0}
     circuit = None
     cpu = 0.0
-    with ProcessPoolExecutor(jobs, initializer=init, initargs=(n, profile, s)) as ex:
-        futs = [ex.submit(solve, i, cs[i][0], cs[i][1], timeout, keep, check, proof) for i in idxs]
+    with ProcessPoolExecutor(jobs, initializer=init, initargs=(n, profile, s, rsizes)) as ex:
+        stopfile = os.path.join(tempfile.gettempdir(), f"pvsnp-stop-{os.getpid()}-{time.time_ns()}")
+        futs = [ex.submit(solve, i, cs[i][0], cs[i][1], timeout, keep, check, proof, stopfile)
+                for i in idxs]
         for fu in as_completed(futs):
             if fu.cancelled():
                 continue
             rec = fu.result()
-            rec.update({"n": n, "profile": profile, "s": s, "depth": depth})
+            rec.update({"n": n, "profile": profile, "s": s, "depth": depth, "refine": refine})
+            if rsizes:
+                rec["rsizes"] = list(rsizes)
             summary[rec["result"]] += 1
             cpu += rec["secs"] + rec.get("check_secs", 0)
             rec["proof"] = proof
@@ -122,19 +137,25 @@ def decide(n, profile, s, depth=3, jobs=4, timeout=0, keep=None, check=False,
                 print(line, flush=True)
             if stop_on_sat and circuit is not None and not summary.get("_stopped"):
                 summary["_stopped"] = 1
+                open(stopfile, "w").close()
                 for g in futs:
                     if g.cancel():
                         summary["CANCELLED"] += 1
+                # stop the solvers still running in the workers
+                for p in list(getattr(ex, "_processes", {}).values()):
+                    subprocess.run(["pkill", "-TERM", "-P", str(p.pid)], capture_output=True)
         # cancelled futures leave workers running only for cubes already started
     wall = time.time() - t0
-    summary.pop("_stopped", None)
+    if summary.pop("_stopped", None):
+        os.remove(stopfile)
     if summary["SAT"]:
         verdict = "SAT"
     elif summary["UNKNOWN"] == 0 and summary["CANCELLED"] == 0 and len(idxs) == len(cs):
         verdict = "UNSAT"
     else:
         verdict = "UNKNOWN"
-    res = {"n": n, "profile": profile, "s": s, "depth": depth, "proof": proof, "cubes": len(idxs), **summary,
+    res = {"n": n, "profile": profile, "s": s, "depth": depth, "refine": refine, "proof": proof,
+           "rsizes": list(rsizes) if rsizes else None, "cubes": len(idxs), **summary,
            "verdict": verdict, "wall": round(wall, 1), "cpu": round(cpu, 1)}
     if circuit is not None:
         res["circuit"] = circuit
@@ -154,11 +175,15 @@ def main():
     ap.add_argument("--log")
     ap.add_argument("--stop-on-sat", action="store_true")
     ap.add_argument("--no-proof", action="store_true")
+    ap.add_argument("--refine", type=int, default=0)
+    ap.add_argument("--rsizes", help="C0,C1: proven sizes of f|x=0 and f|x=1 (GATE_ELIM.md)")
     ap.add_argument("--only", help="comma list of cube indices")
     a = ap.parse_args()
     only = None if not a.only else [int(x) for x in a.only.split(",")]
     res = decide(a.n, a.profile, a.s, a.depth, a.jobs, a.timeout, a.keep, a.check,
-                 a.log, only, a.stop_on_sat, proof=not a.no_proof)
+                 a.log, only, a.stop_on_sat, proof=not a.no_proof,
+                 rsizes=tuple(int(v) for v in a.rsizes.split(",")) if a.rsizes else None,
+                 refine=a.refine)
     print(json.dumps(res), flush=True)
 
 

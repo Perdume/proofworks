@@ -33,8 +33,13 @@ import sys
 
 
 class Enc:
-    def __init__(self, n, f, s):
-        """f: list of 2**n output bits, row r has input i = bit i of r."""
+    def __init__(self, n, f, s, ge=None):
+        """f: list of 2**n output bits, row r has input i = bit i of r.
+
+        ge: optional {(x, c): e} gate-elimination budgets (GATE_ELIM.md): fixing
+        input x to c may remove at most e gates, because size(f|x=c) >= s - e.
+        """
+        self.ge = ge or {}
         self.n, self.s = n, s
         self.rows = 1 << n
         assert len(f) == self.rows
@@ -51,6 +56,63 @@ class Enc:
             for r in range(self.rows):
                 self.v[(w, r)] = self.new()
         self.build()
+        for (x, c), e in sorted(self.ge.items()):
+            self.add_ge(x, c, e)
+
+    def at_most(self, xs, k):
+        """Sequential counter: at most k of xs are true."""
+        if k >= len(xs):
+            return
+        if k == 0:
+            for x in xs:
+                self.add([-x])
+            return
+        prev = None
+        for i, x in enumerate(xs):
+            cur = [self.new() for _ in range(k)]  # cur[j]: at least j+1 true among xs[..i]
+            self.add([-x, cur[0]])
+            if prev:
+                for j in range(k):
+                    self.add([-prev[j], cur[j]])
+                for j in range(1, k):
+                    self.add([-x, -prev[j - 1], cur[j]])
+                self.add([-x, -prev[k - 1]])
+            prev = cur
+
+    def add_ge(self, x, c, e):
+        """Gates removed when input x is fixed to c: every reader of x, and every
+        consumer of a reader that becomes constant. At most e of them."""
+        n, s = self.n, self.s
+        d = [self.new() for _ in range(s)]      # d[g]: gate g is removed (forced side only)
+        kc = [self.new() for _ in range(s)]     # kc[g]: g reads x and is constant once x = c
+        for g in range(s):
+            t = self.t[g]
+            for (j, k), sx in self.sel[g].items():
+                if x not in (j, k):
+                    continue
+                self.add([-sx, d[g]])
+                if j == x:   # x is argument a; restricted values T(c,0), T(c,1)
+                    if c == 0:   # T(0,0)=0, T(0,1)=t1
+                        self.add([-sx, t[1], kc[g]])
+                    else:        # T(1,0)=t2, T(1,1)=t3
+                        self.add([-sx, t[2], t[3], kc[g]])
+                        self.add([-sx, -t[2], -t[3], kc[g]])
+                else:        # x is argument b; restricted values T(0,c), T(1,c)
+                    if c == 0:   # T(0,0)=0, T(1,0)=t2
+                        self.add([-sx, t[2], kc[g]])
+                    else:        # T(0,1)=t1, T(1,1)=t3
+                        self.add([-sx, t[1], t[3], kc[g]])
+                        self.add([-sx, -t[1], -t[3], kc[g]])
+        for g in range(s):
+            w = n + g
+            for h in range(g + 1, s):
+                for (j, k), sx in self.sel[h].items():
+                    if w in (j, k):
+                        self.add([-sx, -kc[g], d[h]])
+        if e < 0:
+            self.add([])
+            return
+        self.at_most(d, e)
 
     def new(self):
         self.nv += 1
@@ -139,14 +201,14 @@ class Enc:
                         cl.append(-tb[i + 1] if cb[i] else tb[i + 1])
                     self.add(cl)
 
-    def cube_units(self, block, closed):
-        """Unit clauses fixing the first len(block) gates' pairs; if closed,
-        the next gate (if any) reads at least one gate wire."""
+    def cube_units(self, pairs, closed_at):
+        """Unit clauses fixing the first len(pairs) gates' pairs; if closed_at
+        is m, gate m reads at least one gate wire (end of the input block)."""
         units = []
-        for g, (j, k) in enumerate(block):
+        for g, (j, k) in enumerate(pairs):
             units.append(self.sel[g][(j, k)])
-        m = len(block)
-        if closed and m < self.s:
+        m = closed_at
+        if m is not None and len(pairs) <= m < self.s:
             # gate m must have k >= n: forbid all input-input pairs
             for (j, k), x in self.sel[m].items():
                 if k < self.n:
@@ -154,10 +216,11 @@ class Enc:
         return units
 
     def dimacs(self, extra_units=()):
-        out = [f"p cnf {self.nv} {len(self.clauses) + len(extra_units)}"]
-        out.extend(" ".join(map(str, c)) + " 0" for c in self.clauses)
-        out.extend(f"{u} 0" for u in extra_units)
-        return "\n".join(out) + "\n"
+        if getattr(self, "_body", None) is None or self._body_len != len(self.clauses):
+            self._body = "".join(" ".join(map(str, c)) + " 0\n" for c in self.clauses)
+            self._body_len = len(self.clauses)
+        head = f"p cnf {self.nv} {len(self.clauses) + len(extra_units)}\n"
+        return head + self._body + "".join(f"{u} 0\n" for u in extra_units)
 
     def decode(self, model):
         """model: set of true vars -> list of (j, k, table4) ; table4 bit c=2a+b"""
