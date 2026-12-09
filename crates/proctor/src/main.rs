@@ -10,9 +10,8 @@ mod cli;
 const USAGE: &str = "proctor - 시험 감독 배정: exam proctoring timetables that keep every rule
 
 usage:
-  proctor solve PROBLEM.json [--seed N] [--effort N] [--polls N] [--json]
-                             [--xlsx OUT.xlsx] [--ics OUT.zip] [--title T]
-  proctor check PROBLEM.json DUTIES.json
+  proctor solve PROBLEM.json [--seed N] [--effort N] [--polls N] [--json] [FILES]
+  proctor check PROBLEM.json DUTIES.json [FILES]
   proctor read FILE [--kind timetable|teachers|rooms]
   proctor template OUT.xlsx
 
@@ -26,7 +25,12 @@ PROBLEM.json is the exam (crates/proctor/README.md):
 solve prints each teacher's duties and every rule checked, or the rules that cannot hold
 together (exit 0 assigned, 1 clash, 3 out of time). DUTIES.json is solve --json output
 (or any {\"duties\": [{\"slot\": 0, \"place\": 3, \"role\": \"chief\", \"teacher\": 5}, ...]});
-check exits 0 when every rule holds. read prints what a workbook, CSV or pasted table holds;
+check exits 0 when every rule holds. FILES are written for the duties found or given:
+  --xlsx OUT.xlsx    the two sheets to print (by teacher, by room)
+  --ics OUT          every teacher's calendar in a .zip, or one teacher's .ics with --teacher N
+  --title T          the title on the sheets and the calendar entries
+  --stamp S          DTSTAMP of the calendar entries (default 20260101T000000Z)
+read prints what a workbook, CSV or pasted table holds;
 template writes the blank workbook to fill in.
 
 options:
@@ -37,7 +41,40 @@ exit status: solve 0 assigned, 1 the rules clash, 3 out of time; check 0 every r
 holds, 1 not; 2 usage or input error";
 
 /// Long options any command accepts; anything else starting with `--` is a usage error.
-const KNOWN: &[&str] = &["--seed", "--effort", "--polls", "--json", "--xlsx", "--ics", "--title", "--kind"];
+/// Those in [`VALUED`] take a value.
+const KNOWN: &[&str] = &["--seed", "--effort", "--polls", "--json", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp"];
+
+/// Options that take a value: the next argument, or `--name=value`.
+const VALUED: &[&str] = &["--seed", "--effort", "--polls", "--xlsx", "--ics", "--title", "--kind", "--teacher", "--stamp"];
+
+/// The options given (with their values) and the operands.
+fn args() -> (Vec<(String, Option<String>)>, Vec<String>) {
+    let (mut flags, mut ops) = (Vec::new(), Vec::new());
+    let mut it = std::env::args().skip(1);
+    while let Some(a) = it.next() {
+        if a == "--" {
+            ops.extend(it.by_ref());
+            break;
+        }
+        let (name, inline) = match a.split_once('=') {
+            Some((n, v)) if n.starts_with("--") => (n.to_string(), Some(v.to_string())),
+            _ => (a.clone(), None),
+        };
+        if VALUED.contains(&name.as_str()) {
+            let v = inline.or_else(|| it.next()).unwrap_or_else(|| cli::usage_error(format_args!("{name} needs a value")));
+            flags.push((name, Some(v)));
+        } else if KNOWN.contains(&name.as_str()) {
+            if inline.is_some() {
+                cli::usage_error(format_args!("{name} takes no value"));
+            }
+            flags.push((name, None));
+        } else {
+            cli::reject_option(&a);
+            ops.push(a);
+        }
+    }
+    (flags, ops)
+}
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
     if path == "-" {
@@ -92,10 +129,37 @@ fn table(problem: &Json, res: &Json) -> Result<String, String> {
     Ok(out)
 }
 
+/// The Excel workbook and the calendar files asked for with --xlsx and --ics.
+fn write_files(flag: &dyn Fn(&str) -> Option<String>, ptext: &str, problem: &Json, duties: &Json) -> Result<(), String> {
+    let title = flag("--title").or_else(|| problem.get("title").and_then(Json::as_str).map(str::to_string)).unwrap_or_default();
+    let mut body = format!("{{\"problem\":{ptext},\"duties\":");
+    json::write(&mut body, duties);
+    body.push_str(",\"title\":");
+    json::push_str(&mut body, &title);
+    if let Some(s) = flag("--stamp") {
+        body.push_str(",\"stamp\":");
+        json::push_str(&mut body, &s);
+    }
+    if let Some(t) = flag("--teacher") {
+        let t: usize = t.parse().map_err(|_| "--teacher: a number (the row in the teacher list, from 0)")?;
+        body.push_str(&format!(",\"teacher\":{t}"));
+    }
+    body.push('}');
+    for (op, f) in [("xlsx", "--xlsx"), ("ics", "--ics")] {
+        if let Some(out) = flag(f) {
+            let o = proctor::run(op, body.as_bytes(), b"");
+            meta(&o)?;
+            std::fs::write(&out, &o.data).map_err(|e| format!("{out}: {e}"))?;
+            eprintln!("wrote {out} ({} bytes)", o.data.len());
+        }
+    }
+    Ok(())
+}
+
 fn run() -> Result<u8, String> {
-    let (flags, pos) = cli::flags_and_operands(KNOWN);
-    let flag = |k: &str| flags.iter().position(|a| a == k).and_then(|i| flags.get(i + 1)).cloned();
-    let has = |k: &str| flags.iter().any(|a| a == k);
+    let (flags, pos) = args();
+    let flag = |k: &str| flags.iter().rev().find(|(a, _)| a == k).and_then(|(_, v)| v.clone());
+    let has = |k: &str| flags.iter().any(|(a, _)| a == k);
     let Some(cmd) = pos.first().cloned() else { cli::usage_error("a command is needed (solve, check, read, template)") };
     let pos = &pos[1..];
     match cmd.as_str() {
@@ -140,24 +204,7 @@ fn run() -> Result<u8, String> {
                             println!("  · 정한 작업량 안에서 찾은 가장 고른 배정이에요(--polls를 늘리면 더 찾아요)");
                         }
                     }
-                    let title = flag("--title").or_else(|| problem.get("title").and_then(Json::as_str).map(str::to_string)).unwrap_or_default();
-                    let mut body = format!("{{\"problem\":{ptext},\"duties\":");
-                    json::write(&mut body, res.get("duties").unwrap_or(&Json::Arr(Vec::new())));
-                    body.push_str(",\"title\":");
-                    json::push_str(&mut body, &title);
-                    body.push('}');
-                    if let Some(out) = flag("--xlsx") {
-                        let o = proctor::run("xlsx", body.as_bytes(), b"");
-                        meta(&o)?;
-                        std::fs::write(&out, &o.data).map_err(|e| format!("{out}: {e}"))?;
-                        eprintln!("wrote {out} ({} bytes)", o.data.len());
-                    }
-                    if let Some(out) = flag("--ics") {
-                        let o = proctor::run("ics", body.as_bytes(), b"");
-                        meta(&o)?;
-                        std::fs::write(&out, &o.data).map_err(|e| format!("{out}: {e}"))?;
-                        eprintln!("wrote {out} ({} bytes)", o.data.len());
-                    }
+                    write_files(&flag, &ptext, &problem, res.get("duties").unwrap_or(&Json::Arr(Vec::new())))?;
                     Ok(0)
                 }
                 "conflict" => {
@@ -199,6 +246,7 @@ fn run() -> Result<u8, String> {
             let body = format!("{{\"problem\":{p},\"duties\":{duties}}}");
             let res = meta(&proctor::run("check", body.as_bytes(), b""))?;
             print!("{}", report(&res));
+            write_files(&flag, &p, &json::parse(&p)?, dj.get("duties").unwrap_or(&dj))?;
             Ok(if res.get("ok").and_then(Json::as_bool) == Some(true) { 0 } else { 1 })
         }
         "read" => {
