@@ -21,7 +21,7 @@
 | 7 | mimeguard | WHATWG 일치 Content-Type 파서 (charset/XSS) | WPT mime-types | 구현됨 (crates/mimeguard) |
 | 8 | dataurlguard | WHATWG 일치 data: URL 파서 (CSP/XSS) | WPT data-urls | 구현됨 (crates/dataurlguard) |
 | 9 | ipresolve | OS connect()(glibc·musl) 일치 IP/호스트 해석기 + SSRF 판정 | 실제 glibc 2.39·musl 64/32비트 (FFI 오라클) | **구현됨 (crates/ipresolve, PR #49, 라이브 차분 7,500만 × 3 libc 0 불일치, make verify 통과)** |
-| 10 | idnaguard | UTS-46(브라우저) 일치 IDNA 처리기 (호모글리프) | Unicode IdnaTestV2 | 요청됨 |
+| 10 | idnaguard | UTS-46(브라우저) 일치 IDNA 처리기 (호모글리프) | Unicode IdnaTestV2 | 구현됨 (crates/idnaguard, IdnaTestV2 전 줄 통과, make verify 통과) |
 | 11 | tomlguard | TOML 1.0/1.1 버전 핀 스펙 정확 파서 + 최소 버전 판정·1.1→1.0 다운그레이드·이식성 린터 | toml-test 공식 러너(1.0·1.1) + 13개 파서 기록 | 구현됨 (crates/tomlguard, toml-test 1.0·1.1 0 실패, FINDINGS 7건) |
 | 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 8개 리더 불일치 린터·이식성 검사·정규 포매터 | 실제 리더 8종(CPython csv·pandas·Go·Rust csv·papaparse·csv-parse·Ruby·PHP) 320,062건 기록 | **구현됨 (crates/csvguard, 모델 8종 0 불일치, 이식 문서 24만 건 실제 리더 0 불일치, FINDINGS 17건+, make verify 통과)** |
 | 13 | b64strict | RFC 4648 정규형 전용 base64 코덱(전단사 전수 검증) + 실제 디코더 25종 모델·lint·가변성 측정 | CPython·Go·Node·JDK·Ruby·PHP·Perl 실제 런타임 61만 문자열 기록 | **구현됨 (crates/b64strict, PR #42, FINDINGS 10건, make verify 통과)** |
@@ -104,9 +104,9 @@
 ## 구현 현황 요약 (2026-12-09)
 
 - **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref·ecfg·verdiff·codeowners·semverreq·purl·spdx(+satisfies)·uritemplate·sfield·cbor·jsonpatch**(이 스레드).
-- **진행중(-core 브랜치)**: b64strict.
 - **multiguard**(15차): 구현됨 (crates/multiguard). 48개 규칙, 11개 실제 파서 차분에서 타깃별 위반 0. formidable 결함 3건(동명 파일 순서 뒤섞임, boundary 키워드로 파서 오선택) 등 FINDINGS 18건, 가용성 문제 1건은 메인테이너 통지 전까지 공개 보류.
-- **요청됨(스레드 대기)**: idnaguard, cookieguard.
+- **idnaguard**(10차)·**b64strict**(13차): 구현 완료 (crates/, main 병합).
+- **남은 빈틈과 후속 작업**: [GAPS.md](GAPS.md) (2026-12-09 감사).
 - **csvguard**(12차): 구현 완료 (claude/csvguard-core). 8개 CSV 리더 실행 모델 + 이식성 프로필 19규칙 + lint/fmt CLI.
 - qsguard(16차)·jsonguard(17차)·numguard(19차)·floatparse(20차)는 구현 스레드가 없던 미할당 후보라 이 발굴 스레드에서 직접 구현했다(모두 make verify 통과). 나머지 보안 스위트는 각 `-core` 스레드가 담당하며, 전원 착지 후 `httpguard` 통합이 다음 단계.
 

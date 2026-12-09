@@ -12,7 +12,7 @@
 
 CRATES := $(sort $(patsubst crates/%/Makefile,%,$(wildcard crates/*/Makefile)))
 
-.PHONY: verify verify-full hygiene list
+.PHONY: verify verify-full hygiene list toolchain
 verify: $(CRATES:%=verify.%)
 verify-full: $(CRATES:%=verify-full.%)
 hygiene: $(CRATES:%=hygiene.%)
@@ -23,12 +23,20 @@ list:
 hygiene.%:
 	@scripts/hygiene.sh $*
 
-verify.%: hygiene.%
+# Every crate gate except sortnet builds the library for wasm32. Without the
+# target installed that step fails with an opaque "can't find crate for `core`",
+# so say what is missing before any crate runs.
+WASM_LIBDIR := $(shell rustc --print sysroot 2>/dev/null)/lib/rustlib/wasm32-unknown-unknown
+toolchain:
+	@command -v cargo >/dev/null || { echo 'toolchain: cargo not found (install Rust 1.85+ via rustup)'; exit 1; }
+	@test -d "$(WASM_LIBDIR)" || { echo 'toolchain: the wasm32-unknown-unknown target is not installed; run: rustup target add wasm32-unknown-unknown'; exit 1; }
+
+verify.%: hygiene.% toolchain
 	@echo "==> verify $*"
 	@$(MAKE) --no-print-directory -C crates/$* verify
 	@echo "==> verify $*: PASS"
 
-verify-full.%: hygiene.%
+verify-full.%: hygiene.% toolchain
 	@echo "==> verify-full $*"
 	@$(MAKE) --no-print-directory -C crates/$* verify-full
 	@echo "==> verify-full $*: PASS"
