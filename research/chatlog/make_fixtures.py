@@ -6,7 +6,8 @@
 Every name, number and message is made up. Real exports are personal data and
 never go into the repository. The shapes follow the R5-05 kakaolog SPEC
 (PC `[이름] [오후 3:04] 내용` under day dividers, Android
-`2024년 1월 1일 오후 3:04, 이름 : 내용`, iPhone `2024. 1. 1. 오후 3:04, 이름 : 내용`).
+`2024년 1월 1일 오후 3:04, 이름 : 내용`, iPhone `2024. 1. 1. 오후 3:04, 이름 : 내용`,
+the English PC export, the PC/Mac `.csv`).
 
 Each fixture has a hand-written expected table next to it
 (`<name>.expected.tsv`): what `chatlog --list` prints. Those are not written
@@ -89,6 +90,42 @@ PC_KO_CP949 = """동아리 님과 카카오톡 대화
 [가람] [오후 3:02] 오후 4시요
 """
 
+PC_EN = """KakaoTalk Chats with Book Club 📚
+Date Saved : 2024-04-03 20:45:12
+
+--------------- Monday, April 1, 2024 ---------------
+[Mina Park] [9:00 AM] Next book is The Overstory
+Sora Lee joined this chatroom.
+[Sora Lee] [9:02 AM] Hi everyone, new here!
+[Mina Park] [9:03 AM] Welcome Sora 👋
+[Jun] [12:30 PM] Photo
+[Jun] [12:31 PM] chapter list for June
+1-3 by Friday
+[Sora Lee] [11:59 PM] my number is 010-3456-7890 if needed
+--------------- Tuesday, April 2, 2024 ---------------
+[Mina Park] [12:00 AM] File: schedule.pdf
+[Jun] [7:15 AM] Emoticon
+[Sora Lee] [8:00 PM] This message was deleted.
+[Jun] [8:05 PM] copying what Mina said
+[Mina Park] [9:03 AM] Welcome Sora 👋
+[Jun] [8:06 PM] see above
+Sora Lee left this chatroom.
+"""
+
+# the PC/Mac "CSV로 저장": quoted fields, seconds, a deleted row without sender
+CSV = """﻿Date,User,Message
+2024-07-01 09:00:00,"한별","이번 주 당번 정리해요"
+2024-07-01 09:00:41,"서준 (총무)","월: 한별, 화: 서준 ""확정""\"
+2024-07-01 09:01:10,"한별","확인했어요
+수요일은 제가 할게요"
+2024-07-01 12:00:00,"서준 (총무)","사진"
+2024-07-01 18:30:05,"윤아","연락처 010-5555-1234 입니다"
+,,"삭제된 메시지입니다."
+2024-07-02 07:45:00,"윤아","[오후 3:04] 이런 줄도
+2024년 7월 1일 오후 3:04, 한별 : 그대로 글자예요"
+2024-07-02 08:00:00,"서준 (총무)","파일: 당번표.xlsx"
+"""
+
 NOT_CHAT = """3월 회의록
 1. 안건: 봄 산행
 2. 참석: 7명
@@ -102,6 +139,8 @@ def main():
         "android-ko.txt": ANDROID_KO.encode("utf-8"),
         "ios-ko.txt": IOS_KO.encode("utf-8"),
         "pc-ko-cp949.txt": PC_KO_CP949.encode("cp949"),
+        "pc-en.txt": PC_EN.encode("utf-8"),
+        "pc.csv": CSV.encode("utf-8"),
         "not-chat.txt": NOT_CHAT.encode("utf-8"),
     }
     for name, data in files.items():
