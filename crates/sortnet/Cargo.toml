@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/sortnet"
 publish = false
+keywords = ["sorting-network", "sorting", "simd", "sat", "verification"]
+categories = ["algorithms", "mathematics"]
 
 [dependencies]
 

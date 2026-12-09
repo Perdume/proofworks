@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/uriref"
 publish = false
 keywords = ["uri", "url", "rfc3986", "resolve", "no_std"]
 categories = ["parser-implementations", "web-programming", "no-std"]

@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/jcs"
 publish = false
 keywords = ["jcs", "rfc8785", "json", "canonicalization", "no_std"]
 categories = ["encoding", "parser-implementations", "no-std"]

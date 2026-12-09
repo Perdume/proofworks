@@ -172,3 +172,19 @@
 | 크레이트 | 레이어 | 오라클 / 핵심 |
 |---|---|---|
 | codeowners | CODEOWNERS 소유권 해석 | github.com/hmarr/codeowners(Go, GitHub) · codeowners-utils(npm `ignore`, gitignore). GitHub 매처 = hmarr 충실 포팅, gitignore 매처 = `ignore` 조상-디렉터리 드라이버 역설계. `Hazard`로 GithubUnowned/GitignoreUnowned/DifferentOwner 분류. no_std·wasm. 양 오라클 5352 케이스(307 방언-불일치) 0 불일치 |
+
+## 통합 제품 레이어 (51차~): proofkit
+
+51차부터는 작은 크레이트를 더 늘리지 않고, 지금까지의 엔진을 한 제품으로 묶는다. GAPS.md §G8의 `httpguard` 통합도 별도 크레이트가 아니라 proofkit의 모듈로 흡수한다.
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| 1 | `crates/proofkit`: 단일 바이너리 CLI. `check` 10종(url·base64·hex·int·float·percent·json·query·image·version), `canon` 5종, 코덱 13종, 체크섬 10종, 셸 단어 분리·인용, `explain`·`list`, `--json`·`--lines`·`--fail-on`, 종료 코드 0/1/2 | 완료 |
+| 1.5 | httpguard 흡수: ip·도메인·Content-Type·data: URL·쿠키·멀티파트 검사 | 예정 |
+| 2 | `scan`: 저장소 파일(Dockerfile·.env·TOML·CSV·git 설정·Terraform) 검사, 줄 번호가 붙은 결과 | 예정 |
+| 3 | `mcp`: 같은 검사를 MCP 서버로 제공 | 예정 |
+| 4 | 브라우저 플레이그라운드(같은 라이브러리의 wasm 빌드) | 예정 |
+
+1단계 게이트(`make verify.proofkit`): 생성 입력 40,643건에서 판정이 엔진 판정과 일치, 적대적 입력 55,894건에서 패닉 없음·출력 안전·JSON 유효, 정규형 3,684건 재검사(정규형은 다시 넣어도 일치 판정이고 자기 자신이 정규형), README 콘솔 예시 18개 바이트 단위 재현. 외부 의존성 0은 번들 규칙(워크스페이스 내부 경로 의존만 허용)으로 확인한다.
+
+묶는 과정에서 드러난 엔진 쪽 빈틈(해당 스레드로 전달): verdiff의 Go 판정은 `v` 접두사를 뺀 문자열을 받는다(`v1.2.3`을 그대로 넣으면 무효로 나옴, proofkit 어댑터에서 보정). verdiff는 `1.2.3-post.1`·`-rev1`·`-dev1`처럼 SemVer는 프리릴리스로, PEP 440은 post/dev 릴리스로 읽어 순서가 달라지는 경우를 잡지 못한다. spdx의 `canonical`은 표기가 아니라 S-식 AST라 정규 표기로 쓸 수 없다.

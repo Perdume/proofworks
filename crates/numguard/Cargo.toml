@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/numguard"
 publish = false
 keywords = ["integer", "parse", "validation", "security", "no_std"]
 categories = ["parser-implementations", "no-std"]

@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/floatproof"
 publish = false
 keywords = ["float", "f16", "bf16", "fp8", "dtoa"]
 categories = ["value-formatting", "no-std", "mathematics"]
