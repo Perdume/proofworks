@@ -28,6 +28,7 @@ xlsxread = { version = "=0.1.0", path = "../xlsxread", default-features = false 
 kpii = { version = "=0.1.0", path = "../kpii", default-features = false }
 hwpxwrite = { version = "=0.1.0", path = "../hwpxwrite", default-features = false }
 docxwrite = { version = "=0.1.0", path = "../docxwrite", default-features = false }
+kanon = { version = "=0.1.0", path = "../kanon", default-features = false }
 
 [[bin]]
 name = "pseudocheck"

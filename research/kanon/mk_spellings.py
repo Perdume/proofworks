@@ -17,8 +17,10 @@ Spellings (a fixed seed picks units across every 시도):
   일반구 alone when unique), a bare unique 시군구, a postcode in front, the
   abolished 시도 names and codes (강원도 42, 전라북도 45, 광주광역시 29,
   전라남도 46), 인천 남구, 경북 군위군, 인천 동구, 인천 중구/서구 with and
-  without a 동; and values that must stay unread (a bare ambiguous name such
-  as 중구 or 고성군, a 시도 alone, words that are no place).
+  without a 동, an 일반구 with its 시도 in brackets, "광주시" + a 자치구 of
+  광주 or a 읍·면 of 경기 광주시; and values that must stay unread (a bare
+  ambiguous name such as 중구, 고성군 or 광주시, a 시도 alone, words that
+  are no place).
 """
 import csv
 import random
@@ -66,6 +68,8 @@ def main():
     for c, (p, city, g) in gu.items():
         names.setdefault(g, set()).add(p)
         names.setdefault(city + g, set()).add(p)
+    # 광주광역시 is written "광주시" too: the bare name is not 경기 광주시's alone
+    names.setdefault("광주시", set()).add("광주광역시")
 
     R = random.Random(20261209)
     out = []
@@ -108,6 +112,7 @@ def main():
         full, short, lab = sido_full[c[:2]], SHORT[c[:2]], label(p)
         add([f"{full} {city} {g} {ROADS[i % 5]}", f"{short} {city}{g}", f"{city} {g}"][i % 3], lab, short)
         add(c, lab, short)
+        add(f"{g}({short})", lab, short)
         if len(names.get(g, ())) == 1:
             add(g, lab, short)
     # abolished 시도 names and codes
@@ -145,6 +150,15 @@ def main():
                 add(f"인천광역시 {oname} {d}", label(hits[0]), "인천")
         add(f"인천광역시 {oname} {ROADS[0]}", f"인천 {oname}(옛)", "인천")
         add(old, f"인천 {oname}(옛)", "인천")
+    # "광주시" + a 자치구 of 광주 is 광주광역시 (now 전남광주); + a 읍·면 is 경기 광주시
+    gj = sorted(c for c, n in units.items() if c[:2] == "12" and n.endswith("구"))
+    for i, c in enumerate(gj):
+        add(f"광주시 {units[c]} {ROADS[i % 5]}", label(c), SHORT["12"])
+    gg = [c for c, n in units.items() if c[:2] == "41" and n == "광주시"][0]
+    for c10, d in sorted(dongs[gg]):
+        if d.endswith("읍") or d.endswith("면"):
+            add(f"광주시 {d}", label(gg), SHORT["41"])
+    add("광주시 경안로 1", "-", "-")
     # must stay unread at the 시군구 level
     for name, ns in sorted(names.items()):
         if len(ns) > 1:
