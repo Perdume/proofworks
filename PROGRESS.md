@@ -24,6 +24,7 @@
 | 10 | idnaguard | UTS-46(브라우저) 일치 IDNA 처리기 (호모글리프) | Unicode IdnaTestV2 | 요청됨 |
 | 11 | tomlguard | TOML 1.0 스펙 정확 파서 + 적합성 린터 | TOML 1.0 스펙 | 요청됨 |
 | 12 | csvguard | RFC 4180 축자 보존 CSV 리더 + 불일치 린터 | RFC 4180 | 요청됨 |
+| 13 | b64strict | RFC 4648 정규형 전용 base64 코덱(전단사 전수 검증) + 실제 디코더 25종 모델·lint·가변성 측정 | CPython·Go·Node·JDK·Ruby·PHP·Perl 실제 런타임 61만 문자열 기록 | 구현됨 (crates/b64strict, FINDINGS 10건) |
 
 ## 보안 파서 패리티 스위트
 
