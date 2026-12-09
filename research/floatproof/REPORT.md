@@ -302,7 +302,7 @@ swift-6.4.3-RELEASE의 binary64 경로. 세 파일 모두 SHA-256으로 고정�
 | 닫힌 지수 필드 | 2,047 / 2,047 | 32,767 / 32,767 (닫히지 않은 지수 없음) |
 | 하나씩 확인한 가수 | 컷 근처 11,238, 잉여류 1,150, 비정규 2^24 미만 16,777,215 | 컷 근처 6,100, 잉여류 1,490, 비정규 2^10 미만 1,023 |
 | 간격 대표(해시) | 85,539 | 1,375,779 |
-| 재유도 | Rust 2.3초, 독립 Python 0.8초(바이트 일치) | Rust 24초 |
+| 재유도 | Rust 2.3초, 독립 Python 1초(바이트 일치) | Rust 24초, 독립 Python 33초(바이트 일치) |
 | 변이 | 6/6 거부 | |
 | 실제 코드 대조 | C 6.2.4(g++)와 Swift 6.4.3 `Double.description`: 1,272,443건 | C 6.2.4: 2,417,127건 |
 
@@ -333,7 +333,7 @@ float80 인증서는 C 파일이 대상이다.
 | 정수 <-> 실수 z3 질의 | `python3 -I crates/floatproof/tools/run_z3_conv.py crates/floatproof/proofs/conv` | 3분 39초 |
 | 32비트 변환 전수 | `floatproof conv-cert exhaustive proofs/conv` | 5분 38초 |
 | compiler-builtins 하네스 | `sh research/floatproof/intconv/run.sh` | 51초 + 빌드 |
-| SwiftDtoa 인증서 재유도 | `floatproof swiftdtoa-cert check proofs all` | binary64 2.3초, float80 24초 (Python binary64 0.8초) |
+| SwiftDtoa 인증서 재유도 | `floatproof swiftdtoa-cert check proofs all`, `python3 tools/check_swiftdtoa.py proofs [--f80]` | Rust binary64 2.3초, float80 24초; Python 1초, 33초 |
 | SwiftDtoa 실제 코드 대조 | `make -C crates/floatproof harness-swiftdtoa` (`SWIFTC=.../swiftc`) | 약 35초 + 빌드 |
 
 ## 남은 일

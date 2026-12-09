@@ -253,7 +253,7 @@ swift-6.4.3) for binary64.
 |---|---|---|
 | exponent fields closed | 2,047 of 2,047 | 32,767 of 32,767 |
 | significands checked one by one | 11,238 near cuts, 1,150 residue classes, 16,777,215 subnormals | 6,100 near cuts, 1,490 residue classes, 1,023 denormals |
-| re-derivation | Rust 2.3 s, Python 0.8 s | Rust 24 s |
+| re-derivation (two independent checkers) | Rust 2.3 s, Python 1 s | Rust 24 s, Python 33 s |
 | mutations rejected | 6 of 6 | |
 | real code, same text | C 6.2.4 and Swift 6.4.3: 1,272,443 values | C 6.2.4: 2,417,127 values |
 

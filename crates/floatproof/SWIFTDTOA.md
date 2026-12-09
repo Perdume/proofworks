@@ -13,7 +13,7 @@ Code: [`src/swiftdtoa.rs`](src/swiftdtoa.rs) (integer model, both formats),
 [`src/swiftdtoa_tables.rs`](src/swiftdtoa_tables.rs) (the power-of-ten
 tables, generated), [`src/swiftdtoa_cert.rs`](src/swiftdtoa_cert.rs)
 (derivation, gates), [`tools/check_swiftdtoa.py`](tools/check_swiftdtoa.py)
-(independent Python re-derivation of the binary64 certificate),
+(independent Python re-derivation of both certificates),
 [`proofs/swiftdtoa_f64.cert`](proofs/swiftdtoa_f64.cert) and
 [`proofs/swiftdtoa_f80.cert`](proofs/swiftdtoa_f80.cert), and
 [`research/floatproof/swiftdtoa/`](../../research/floatproof/swiftdtoa)
@@ -245,13 +245,14 @@ order (cuts ascending, wrap-around gap last, even before odd).
 | gap representatives | 85,539 | 1,375,779 |
 | brute force | 16,777,215 subnormals | 1,023 denormals |
 | derivation (4 vCPU) | 2.3 s | 24 s |
-| independent checker | Python, byte for byte, 0.8 s | Rust only |
+| independent checker | Python, byte for byte, 1 s | Python, byte for byte, 33 s |
 
 * `floatproof swiftdtoa-cert check proofs [f80]` re-derives a certificate
   and compares it byte for byte (`make verify` binary64, `verify-full`
-  float80); `tools/check_swiftdtoa.py` re-derives the binary64 one without
-  any Rust code (own transcription of the C routine, tables read from the
-  pinned source, own floor sum and first-hit search).
+  float80); `tools/check_swiftdtoa.py [--f80]` re-derives either one without
+  any Rust code (own transcription of the C routines, tables read from the
+  pinned source, own floor sum and first-hit search); `make verify` runs it
+  on binary64 and every 64th float80 block, `verify-full` on all of float80.
 * Six injected defects are each rejected (`swiftdtoa-cert mutate`):
   power-of-ten upper bound not widened, last-digit adjustment without its
   two-candidate guard, skew not halved, eight integer digits instead of seven,

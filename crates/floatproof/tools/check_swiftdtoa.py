@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""Independent re-derivation of the SwiftDtoa binary64 certificate.
+"""Independent re-derivation of the SwiftDtoa certificates (binary64, float80).
 
 Shares no code with the Rust crate. The power-of-ten tables are read from the
-pinned SwiftDtoa.cpp (swift-6.2.4-RELEASE) directly, the binary64 routine
-`swift_dtoa_optimal_binary64_p` is transcribed again from that file with
-Python integers, modular counting uses its own floor_sum and its own
-first-hit search (Euclid descent instead of the crate's bisection), and the
-check of Theorem A (round trip + shortest) uses exact integer cross products.
-The derivation follows SWIFTDTOA.md; the script prints the certificate
-text and compares it byte for byte with proofs/swiftdtoa_f64.cert.
+pinned SwiftDtoa.cpp (swift-6.2.4-RELEASE) directly, the routines
+`swift_dtoa_optimal_binary64_p` and `swift_dtoa_optimal_float80_p` with
+`_swift_dtoa_256bit_backend` are transcribed again from that file with Python
+integers, modular counting uses its own floor_sum and its own first-hit
+search (Euclid descent instead of the crate's bisection), and the check of
+Theorem A (round trip + shortest) uses exact integer cross products. The
+derivation follows SWIFTDTOA.md; the script prints the certificate text and
+compares it byte for byte with proofs/swiftdtoa_f64.cert or
+proofs/swiftdtoa_f80.cert.
 
-The 16,777,215 subnormals below 2^24 that the Rust gate checks one by one are
-checked here on every 997th significand (plus both ends); every other line is
-re-derived in full.
+The 16,777,215 binary64 subnormals below 2^24 that the Rust gate checks one by
+one are checked here on every 997th significand (plus both ends); every other
+line is re-derived in full.
 
-usage: check_swiftdtoa.py PROOFS_DIR [--jobs N] [--stride S]
-  --stride S   re-derive only the exponents divisible by S (and compare only
-               those lines); the full check is --stride 1 (the default)
+usage: check_swiftdtoa.py PROOFS_DIR [--f80] [--jobs N] [--stride S]
+  --f80        the float80 certificate (about 35 s on 4 vCPU) instead of binary64 (1 s)
+  --stride S   re-derive only every S-th exponent (binary64) or block of 64
+               exponent fields (float80) and compare only those lines
 """
+
 import hashlib
 import os
 import re
@@ -49,10 +53,11 @@ def load_tables():
         m = re.search(r"static const uint64_t " + name + r"\[[^\]]*\]\s*=\s*\{(.*?)\};", src, re.S)
         return [int(x, 16) for x in re.findall(r"0x([0-9a-fA-F]+)", m.group(1))]
 
-    return table("powersOf10_Exact128"), table("powersOf10_Binary64")
+    return table("powersOf10_Exact128"), table("powersOf10_Binary64"), table("powersOf10_Binary128")
 
 
-EXACT, BIN64 = load_tables()
+EXACT, BIN64, BIN128 = load_tables()
+M256 = (1 << 256) - 1
 
 
 # ------------------------------------------------- SwiftDtoa.cpp, binary64
@@ -175,6 +180,91 @@ def swift_dtoa64(bits, swift=False):
             else:
                 out[-1] = (out[-1] - (((skew + (one >> 1)) & M64) >> 60)) & 0xFF
     if out[0] != ord("0") or any(not 48 <= b <= 57 for b in out):
+        return "not a decimal"
+    digits = int(bytes(out[1:]).decode())
+    e = b10 + 1 - (len(out) - 1)
+    if digits == 0:
+        return "zero"
+    while digits % 10 == 0:
+        digits //= 10
+        e += 1
+    return digits, e
+
+
+# ------------------------------------------- SwiftDtoa.cpp, float80
+def pow10_interval256(p):  # intervalContainingPowerOf10_Binary128: lower, upper, exponent, low-word wrap
+    if 0 <= p <= 55:
+        v = (EXACT[2 * p + 1] << 192) | (EXACT[2 * p] << 128)
+        return v, v, bexp10(p), False
+    index = p + 4984
+    w = BIN128[(index // 56) * 4:(index // 56) * 4 + 4]
+    lower = (w[3] << 192) | (w[2] << 128) | (w[1] << 64) | w[0]
+    extra = index % 56
+    e = bexp10(p - extra)
+    if extra > 0:
+        lower = (lower * ((EXACT[2 * extra + 1] << 64) | EXACT[2 * extra])) >> 128
+        e += bexp10(extra)
+    wrap = (lower & M64) + 2 > M64
+    upper = (lower & ~M64) | ((lower + 2) & M64)  # upper->low += 2, no carry
+    return lower, upper, e, wrap
+
+
+def swift_dtoa80(se, sig):
+    """(digits, exponent) of swift_dtoa_optimal_float80_p, or an error."""
+    expo = se & 0x7FFF
+    boundary = (sig & ((1 << 63) - 1)) == 0
+    if expo == 0x7FFF:
+        return "special"
+    if expo == 0:
+        if sig == 0:
+            return "zero"
+        be = 1 - 16382
+    elif sig >> 63:
+        be = expo - 16382
+    else:
+        return "nan"
+    upper = (sig << 64) | (1 << 63)
+    lower = (((sig - 1) & M64) << 64) | ((3 << 62) if boundary else (1 << 63))
+    b10 = dexp2(be)
+    pd, pu, pe, _ = pow10_interval256(-b10)
+    sh = 14 - (be + pe)
+    if not 0 <= sh < 32:
+        return "shift"
+    down = lambda a, m: ((a * m) >> 128) >> sh
+    up = lambda a, m: -(-(-(-(a * m) >> 128)) >> sh)
+    if sig & 1:
+        u, l = down(pd, upper), up(pu, lower)
+    else:
+        u, l = up(pu, upper), down(pd, lower)
+    while (u >> 192) < (1 << 50):
+        b10 -= 1
+        l, u = (l * 10) & M256, (u * 10) & M256
+    mask = (1 << 242) - 1
+    t, delta = u, (u - l) & M256
+    out = [48, 48 + (t >> 242)]
+    t &= mask
+    d0, t0 = (delta * 10000) & M256, (t * 10000) & M256
+    d1234 = t0 >> 242
+    t0 &= mask
+    while d0 < t0:
+        out += [48 + int(ch) for ch in str(d1234).rjust(4, "0")]
+        t, delta = t0, d0
+        d0, t0 = (d0 * 10000) & M256, (t0 * 10000) & M256
+        d1234 = t0 >> 242
+        t0 &= mask
+    while delta < t:
+        delta, t = (delta * 10) & M256, (t * 10) & M256
+        out.append(48 + (t >> 242))
+        t &= mask
+    dh, th = delta >> 192, t >> 192
+    one = 1 << 50
+    if dh >= th + one:
+        skew = ((dh - dh // 3 - th) if boundary else (dh // 2 - th)) & M64
+        if skew & (one - 1) == one >> 1:
+            out[-1] = ((out[-1] - (skew >> 50)) & 0xFF) & ~1
+        else:
+            out[-1] = (out[-1] - (((skew + (one >> 1)) & M64) >> 50)) & 0xFF
+    if any(not 48 <= b <= 57 for b in out):
         return "not a decimal"
     digits = int(bytes(out[1:]).decode())
     e = b10 + 1 - (len(out) - 1)
@@ -348,16 +438,66 @@ def tag(dec):
 
 
 # ------------------------------------------------------------ one section
-def section(expo):
-    q = -1074 if expo == 0 else expo - 1075
-    be = -1021 if expo == 0 else expo - 1022
-    c_lo, c_hi = (SUB_BRUTE, (1 << 52) - 1) if expo == 0 else ((1 << 52) + 1, (1 << 53) - 1)
+F80_SUB_BRUTE = 1 << 10
+F80_BLOCK = 64
+
+
+class Fmt:
+    def __init__(self, f80):
+        self.f80 = f80
+        if f80:
+            self.max_exp, self.hidden, self.width, self.fb, self.mbits = 32766, 1 << 63, 256, 242, 128
+            self.smax, self.v2m, self.lim, self.norm = 32, 63, 10 << 242, 1 << 242
+        else:
+            self.max_exp, self.hidden, self.width, self.fb, self.mbits = 2046, 1 << 52, 128, 96, 64
+            self.smax, self.v2m, self.lim, self.norm = 64, 10, (10 ** 7) << 96, (10 ** 6) << 96
+
+    def q(self, e):
+        if self.f80:
+            return -16445 if e == 0 else e - 16446
+        return -1074 if e == 0 else e - 1075
+
+    def be(self, e):
+        if self.f80:
+            return -16381 if e == 0 else e - 16382
+        return -1021 if e == 0 else e - 1022
+
+    def rng(self, e):
+        if e == 0:
+            return (F80_SUB_BRUTE if self.f80 else SUB_BRUTE), self.hidden - 1
+        return self.hidden + 1, (1 << 64) - 1 if self.f80 else (1 << 53) - 1
+
+    def half(self, c):
+        return (c << 64) + (1 << 63) if self.f80 else (c << 11) + (1 << 10)
+
+    def power(self, b0):
+        if self.f80:
+            p = -b0
+            pd, pu, pe, wrap = pow10_interval256(p)
+        else:
+            p = 6 - b0
+            (pd, pu, pe), wrap = pow10_interval(p), False
+        return p, pd, pu, pe, wrap
+
+    def shift(self, be, pe):
+        return (14 if self.f80 else 32) - (be + pe)
+
+    def model(self, e, c, swift=False):
+        if self.f80:
+            return swift_dtoa80(e, c)
+        return swift_dtoa64((e << 52) | (c & ((1 << 52) - 1)), swift)
+
+
+def section(job):
+    f80, expo = job
+    F = Fmt(f80)
+    q, be = F.q(expo), F.be(expo)
+    c_lo, c_hi = F.rng(expo)
     k = k_of(q)
     N, D = ratio25(q - k - 1, -(k + 1))
     b0 = dexp2(be)
-    p = 6 - b0
-    pd, pu, pe = pow10_interval(p)
-    s = 32 - (be + pe)
+    p, pd, pu, pe, wrap = F.power(b0)
+    s = F.shift(be, pe)
     why = []
 
     def cmp10(a, e2):  # sign of a*2^e2 - 10^p
@@ -372,17 +512,18 @@ def section(expo):
             l *= 10 ** (-p)
         return (l > r) - (l < r)
 
-    if cmp10(pd, pe - 128) > 0 or cmp10(pu, pe - 128) < 0 or pu < pd or pu - pd > 2:
+    w = F.width
+    if cmp10(pd, pe - w) > 0 or cmp10(pu, pe - w) < 0 or pu < pd or pu - pd > 2 or wrap:
         why.append("power interval")
-    if not 0 <= s < 64:
+    if not 0 <= s < F.smax:
         return [f"U {expo} shift {s}"], 0, 0, 0
-    half = lambda c: (c << 11) + (1 << 10)
-    up1 = -(-(pu * half(c_hi)) // (1 << 64))
+    half = F.half
+    up1 = -(-(pu * half(c_hi)) // (1 << F.mbits))
     u_max = -(-up1 // (1 << s))
-    if u_max >= (10 ** 7) << 96 or up1 + (1 << s) - 1 >= 1 << 128:
+    if u_max >= F.lim or (not f80 and up1 + (1 << s) - 1 >= 1 << 128):
         why.append("upper bound")
-    u_min = (pd * half(c_lo)) >> (64 + s)
-    norm = (10 ** 6) << 96
+    u_min = (pd * half(c_lo)) >> (F.mbits + s)
+    norm = F.norm
 
     def zc(u):
         z = 0
@@ -420,7 +561,7 @@ def section(expo):
     if l > r:
         why.append("first scale too wide")
     e = -p - k - 1
-    l, r = 3 << 60, 1 << 96
+    l, r = 3 << 60, 1 << F.fb
     if e >= 0:
         l *= 10 ** e
     else:
@@ -428,14 +569,14 @@ def section(expo):
     if l > r:
         why.append("radius")
     tz = (pd & -pd).bit_length() - 1
-    exact = 0 <= p <= 55 and pd == pu and tz + 10 >= 64 + s
+    exact = 0 <= p <= 55 and pd == pu and tz + F.v2m >= F.mbits + s
     if why:
         return [f"U {expo} {','.join(why)}"], 0, 0, 0
     e10 = -p - k - 1
     if e10 >= 0:
-        rnum, rden = 60 * D * 10 ** e10, 1 << 96
+        rnum, rden = 60 * D * 10 ** e10, 1 << F.fb
     else:
-        rnum, rden = 60 * D, (1 << 96) * 10 ** (-e10)
+        rnum, rden = 60 * D, (1 << F.fb) * 10 ** (-e10)
     d20 = 20 * D
     modp = d20 * rden
     per = 20 * rden
@@ -497,7 +638,7 @@ def section(expo):
                 if c is None:
                     continue
                 reps += 1
-                dec = swift_dtoa64((expo << 52) | (c & ((1 << 52) - 1)))
+                dec = F.model(expo, c)
                 bad = theorem_a(c, q, k, False, N, D, dec)
                 if bad:
                     return [f"U {expo} gap {c:x} {bad}"], 0, 0, 0
@@ -507,28 +648,28 @@ def section(expo):
         f"D={D.bit_length()} cuts={len(cuts)} pts={len(points)} cls={len(classes)} reps={reps} h={h:016x}"
     ]
     for c in sorted(points):
-        dec = swift_dtoa64((expo << 52) | (c & ((1 << 52) - 1)))
+        dec = F.model(expo, c)
         bad = theorem_a(c, q, k, False, N, D, dec)
         lines.append(f"U {expo} point {c:x} {bad}" if bad else f"S {c:x} {tag(dec)}")
     for t, odd, c in sorted(classes):
-        dec = swift_dtoa64((expo << 52) | (c & ((1 << 52) - 1)))
+        dec = F.model(expo, c)
         bad = theorem_a(c, q, k, False, N, D, dec)
         lines.append(f"U {expo} class {t} {c:x} {bad}" if bad else f"K {t} {odd} {c:x} {tag(dec)}")
     if expo == 0:
-        Ns, Ds = N, D
-        sample = list(range(1, SUB_BRUTE, SAMPLE)) + [SUB_BRUTE - 1]
+        top = F80_SUB_BRUTE if f80 else SUB_BRUTE
+        sample = list(range(1, top)) if f80 else list(range(1, SUB_BRUTE, SAMPLE)) + [SUB_BRUTE - 1]
         bad = None
         for c in sample:
-            r = theorem_a(c, q, k, False, Ns, Ds, swift_dtoa64(c))
+            r = theorem_a(c, q, k, False, N, D, F.model(0, c))
             if r:
                 bad = f"U 0 B {c:x} {r}"
                 break
-        lines.append(bad or f"B 0 1..{SUB_BRUTE - 1} ok")
+        lines.append(bad or f"B 0 1..{top - 1} ok")
     else:
-        c = 1 << 52
+        c = F.hidden
         line = f"I {expo}"
-        for swift in (False, True):
-            dec = swift_dtoa64(expo << 52, swift)
+        for swift in ((False,) if f80 else (False, True)):
+            dec = F.model(expo, c, swift)
             bad = theorem_a(c, q, k, expo >= 2, N, D, dec)
             if bad:
                 line = f"U {expo} boundary I {expo} {bad}"
@@ -536,6 +677,10 @@ def section(expo):
             line += " " + tag(dec)
         lines.append(line)
     return lines, len(points), len(classes), reps
+
+
+def fnv_line(h, line):
+    return fnv(fnv(h, line), "\n")
 
 
 def main():
@@ -547,11 +692,14 @@ def main():
         jobs = int(args[args.index("--jobs") + 1])
     if "--stride" in args:
         stride = int(args[args.index("--stride") + 1])
+    f80 = "--f80" in args
+    if f80:
+        return main80(args[0], jobs, stride)
     path = os.path.join(args[0], "swiftdtoa_f64.cert")
     stored = open(path).read().splitlines()
     exps = [e for e in range(0, 2047) if e % stride == 0]
     with Pool(jobs) as pool:
-        results = pool.map(section, exps, chunksize=4)
+        results = pool.map(section, [(False, e) for e in exps], chunksize=4)
     # stored lines grouped by section: an E/U line starts a section, I/B ends it
     groups, cur = {}, None
     for line in stored:
@@ -587,6 +735,62 @@ def main():
     print(
         f"check_swiftdtoa: {len(exps)} of 2047 binary64 exponents re-derived byte for byte "
         f"(points={tot[0]} classes={tot[1]} reps={tot[2]}; subnormals below 2^24 sampled every {SAMPLE})"
+    )
+
+
+def main80(proofs, jobs, stride):
+    """float80: whole blocks of 64 exponent fields (the X lines), every stride-th block."""
+    stored = open(os.path.join(proofs, "swiftdtoa_f80.cert")).read().splitlines()
+    nblocks = (32766 + F80_BLOCK) // F80_BLOCK
+    blocks = [b for b in range(nblocks) if b % stride == 0]
+    exps = [e for b in blocks for e in range(b * F80_BLOCK, min((b + 1) * F80_BLOCK, 32767))]
+    with Pool(jobs) as pool:
+        results = dict(zip(exps, pool.map(section, [(True, e) for e in exps], chunksize=8)))
+    # stored text per block: the X line and the lines after it
+    sblocks, cur = {}, None
+    for line in stored:
+        if line.startswith("#") or line.startswith("T "):
+            continue
+        if line.startswith("X "):
+            cur = int(line.split()[1].split("..")[0]) // F80_BLOCK
+            sblocks[cur] = []
+        sblocks[cur].append(line)
+    bad = 0
+    tot = [0, 0, 0]
+    for b in blocks:
+        lo, hi = b * F80_BLOCK, min((b + 1) * F80_BLOCK, 32767) - 1
+        h, bt, kept = 0xCBF29CE484222325, [0, 0, 0], []
+        for e in range(lo, hi + 1):
+            lines, *t = results[e]
+            for j in range(3):
+                bt[j] += t[j]
+            for line in lines:
+                if line.startswith("E ") or line.startswith("I "):
+                    h = fnv_line(h, line)
+                else:
+                    kept.append(line)
+        for j in range(3):
+            tot[j] += bt[j]
+        mine = [f"X {lo}..{hi} pts={bt[0]} cls={bt[1]} reps={bt[2]} h={h:016x}"] + kept
+        if sblocks.get(b) != mine:
+            bad += 1
+            if bad <= 5:
+                print(f"block {lo}..{hi}: python and stored lines differ")
+                for a, c in zip(mine, sblocks.get(b, [])):
+                    if a != c:
+                        print(f"    python: {a}\n    stored: {c}")
+                        break
+    if stride == 1:
+        want = f"T exponents=32767 points={tot[0]} classes={tot[1]} reps={tot[2]} unclosed=0"
+        if stored[-1] != want:
+            print(f"summary differs:\n    python: {want}\n    stored: {stored[-1]}")
+            bad += 1
+    if bad:
+        print(f"check_swiftdtoa: {bad} float80 blocks differ")
+        sys.exit(1)
+    print(
+        f"check_swiftdtoa: {len(blocks)} of {nblocks} float80 blocks ({len(exps)} exponent fields) "
+        f"re-derived byte for byte (points={tot[0]} classes={tot[1]} reps={tot[2]})"
     )
 
 

@@ -121,9 +121,11 @@ mutate-swiftdtoa: build
 	@$(BIN) swiftdtoa-cert mutate
 
 # Gate 6u: independent Python re-derivation of the binary64 certificate (own
-# transcription of SwiftDtoa.cpp, tables read from the pinned source).
+# transcription of SwiftDtoa.cpp, tables read from the pinned source) and of
+# every 64th block of the float80 certificate (all of it in verify-full).
 pycheck-swiftdtoa:
 	@$(PY) -I tools/check_swiftdtoa.py proofs
+	@$(PY) -I tools/check_swiftdtoa.py proofs --f80 --stride 64
 
 # Gate 6j (SQLite 3.55.0, SQLITE.md): re-derive the REAL <-> TEXT certificate
 # byte for byte (table facts, lemma W's premises per power, every printing
@@ -269,9 +271,10 @@ harness-gouscale: build
 	@sh $(RESEARCH)/gouscale/run_go.sh $(abspath $(BIN)) $(CURDIR)/proofs full
 
 # Gate 6v (SwiftDtoa): re-derive the float80 certificate (all 32,767 exponent
-# fields, about 25 s on 4 vCPU) byte for byte.
+# fields) byte for byte in Rust (about 25 s on 4 vCPU) and Python (35 s).
 cert-swiftdtoa-f80: build
 	@$(BIN) swiftdtoa-cert check proofs f80
+	@$(PY) -I tools/check_swiftdtoa.py proofs --f80
 
 # Gate 6w (SwiftDtoa): the pinned SwiftDtoa.cpp built with g++ prints the
 # model's text on every certificate input (1,690,092) and 1,000,000 random
