@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/multiguard"
 publish = false
+keywords = ["multipart", "form-data", "upload", "http", "no_std"]
+categories = ["web-programming", "parser-implementations", "no-std"]
 
 [dependencies]
 

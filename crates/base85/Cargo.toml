@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/base85"
 publish = false
 keywords = ["ascii85", "base85", "rfc1924", "codec", "no_std"]
 categories = ["encoding", "no-std"]

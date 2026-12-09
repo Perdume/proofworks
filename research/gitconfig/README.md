@@ -77,7 +77,9 @@ Evidence behind `crates/gitconfig` (CANDIDATES-5.md ②).
   only git 2.43 crashed. `gen.py` writes
   `crates/gitconfig/src/lint/valueless.rs`;
   `crates/gitconfig/tests/valueless.rs` holds lint to the records.
-  FINDINGS.md §17.
+  FINDINGS.md §17. `dies.py` → `dies-git-*.tsv`: the commands whose exit
+  status changed with the key written with no value, and git's message
+  (FINDINGS.md §20).
 - `scopes/probe.py` → `scopes-git-*.tsv`: for the keys git reads only
   from some config files, each set in one place at a time (system,
   global, repository, worktree, a file each includes, `git -c`,

@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/k8squantity"
 publish = false
+keywords = ["kubernetes", "k8s", "quantity", "resource", "no_std"]
+categories = ["parser-implementations", "value-formatting", "no-std"]
 
 [dependencies]
 

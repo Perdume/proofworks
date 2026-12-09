@@ -6,7 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/csvguard"
 publish = false
+keywords = ["csv", "rfc4180", "lint", "pandas", "no_std"]
+categories = ["encoding", "parser-implementations", "no-std"]
 
 [dependencies]
 

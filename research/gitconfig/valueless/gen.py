@@ -1,19 +1,33 @@
 #!/usr/bin/env python3
 """Generate crates/gitconfig/src/lint/valueless.rs: the keys git crashes on
-when they have no value, from probe.py's records, and what git 2.52.0 does
-instead for the keys only git 2.43 crashes on (fixed.py).
+when they have no value, from probe.py's records, what git 2.52.0 does
+instead for the keys only git 2.43 crashes on (fixed.py), and the keys git
+dies on with no value (dies.py).
 
-    gen.py OUT.rs valueless-git-2.43.tsv valueless-git-2.52.tsv fixed-git-2.52.tsv
+    gen.py OUT.rs valueless-git-2.43.tsv valueless-git-2.52.tsv fixed-git-2.52.tsv \
+        dies-git-2.43.tsv dies-git-2.52.tsv
 
 A key the probe wrote with a filled placeholder (`remote.origin.tagOpt`)
 becomes `remote.*.tagopt`, matching any subsection; section and name are
 lower-cased as git's parser leaves them. A key that crashes every command
-the probe runs is marked `every`."""
+the probe runs is marked `every`. A command dies on a key when its exit
+status changed and git's first error names the key (written `{key}` in
+the message) ("missing value for
+'url.x.insteadof'", "bad numeric config value '' for 'core.abbrev'"); a
+changed status for another reason is what the key does when it is true
+(`pull.rebase` with no value rebases), not an error."""
 import re, sys
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from probe import COMMANDS, FILL
 
-out_rs, f243, f252, ffixed = sys.argv[1:5]
+out_rs, f243, f252, ffixed, d243, d252 = sys.argv[1:7]
+
+# How git's documentation names the subsection placeholder, by section.
+PLACEHOLDER = {"url": "<base>", "diff": "<driver>", "merge": "<driver>", "filter": "<driver>",
+               "difftool": "<tool>", "mergetool": "<tool>", "man": "<tool>", "browser": "<tool>",
+               "gc": "<pattern>", "credential": "<url>", "http": "<url>", "trailer": "<keyAlias>",
+               "maintenance": "<task>", "gpg": "<format>", "uploadpackfilter": "<filter>",
+               "bundle": "<id>", "sendemail": "<identity>"}
 
 def norm(key):
     sec, _, rest = key.partition(".")
@@ -23,7 +37,8 @@ def norm(key):
         return f"{sec.lower()}.*", f"{sec}.<{'group' if sec == 'remotes' else 'name'}>"
     if sub is not None and sub == FILL.get(sec.lower()):
         sub = "*"
-    spelled = f"{sec}.{'<name>' if sub == '*' else sub}.{name}" if sub is not None else key
+    holder = PLACEHOLDER.get(sec.lower(), "<name>")
+    spelled = f"{sec}.{holder if sub == '*' else sub}.{name}" if sub is not None else key
     return (f"{sec.lower()}.{sub}.{name.lower()}" if sub is not None
             else f"{sec.lower()}.{name.lower()}"), spelled
 
@@ -46,9 +61,35 @@ def instead(path):
         out[norm(key)[0]] = what
     return out
 
+KEY = re.compile(r"^[A-Za-z][A-Za-z0-9-]*\.")
+
+def read_dies(path):
+    dies = {}
+    for line in open(path, encoding="utf-8"):
+        if line.startswith("#"):
+            continue
+        key, cmd, rc, msg = (line.rstrip("\n").split("\t") + [""])[:4]
+        if not KEY.match(key):
+            continue
+        sec, _, rest = key.partition(".")
+        name = rest.rsplit(".", 1)[-1]
+        sub = rest[: -len(name) - 1] if "." in rest else None
+        named = (f"{sec}.{sub}.{name}" if sub is not None else f"{sec}.{name}").lower()
+        if named not in msg.lower():
+            continue
+        msg = re.sub(r" in file .*?(: |$)", r"\1", msg).rstrip(": ")
+        # The key as the user wrote it goes where the probe's key was.
+        i = msg.lower().index(named)
+        msg = msg[:i] + "{key}" + msg[i + len(named):]
+        k, spelled = norm(key)
+        entry = dies.setdefault(k, [spelled, [], msg])
+        entry[1].append(cmd)
+    return dies
+
 order = [c[0] for c in COMMANDS]
 total = len(order)
 a, b, fixed = read(f243), read(f252), instead(ffixed)
+da, db = read_dies(d243), read_dies(d252)
 keys = sorted(set(a) | set(b))
 
 def cmds(lst):
@@ -65,7 +106,7 @@ with open(out_rs, "w") as f:
 // valueless-git-2.43.tsv, valueless-git-2.52.tsv and fixed-git-2.52.tsv
 // ({total} commands per key). Do not edit.
 
-use super::ValuelessCrash;
+use super::{{ValuelessCrash, ValuelessDies}};
 
 /// Sorted by key: `section.name` or `section.subsection.name`, `*` for
 /// any subsection.
@@ -84,4 +125,23 @@ pub(super) static CRASHES: &[(&[u8], ValuelessCrash)] = &[
     }}),
 """)
     f.write("];\n")
+    f.write("""
+/// The keys git dies on with no value, sorted like [`CRASHES`].
+pub(super) static DIES: &[(&[u8], ValuelessDies)] = &[
+""")
+    for k in sorted(set(da) | set(db)):
+        spelled = (db.get(k) or da.get(k))[0]
+        c43, e43 = cmds(da[k][1]) if k in da else ("&[]", "false")
+        c52, e52 = cmds(db[k][1]) if k in db else ("&[]", "false")
+        msg = (db.get(k) or da.get(k))[2]
+        f.write(f"""    (b"{rs(k)}", ValuelessDies {{
+        name: "{rs(spelled)}",
+        git_2_43: {c43}, every_2_43: {e43},
+        git_2_52: {c52}, every_2_52: {e52},
+        message: "{rs(msg)}",
+    }}),
+""")
+    f.write("];\n")
+print(f"{len(set(da) | set(db))} keys die with no value: {len(da)} on git 2.43, {len(db)} on git 2.52.0",
+      file=sys.stderr)
 print(f"{len(keys)} keys: {len(a)} crash git 2.43, {len(b)} crash git 2.52.0", file=sys.stderr)

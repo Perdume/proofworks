@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/gitconfig"
 publish = false
 keywords = ["git", "gitconfig", "config", "parser", "no_std"]
 categories = ["parser-implementations", "development-tools", "no-std"]

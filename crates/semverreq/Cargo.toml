@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/semverreq"
 publish = false
 keywords = ["semver", "npm", "node-semver", "version-range", "no_std"]
 categories = ["parser-implementations", "no-std"]

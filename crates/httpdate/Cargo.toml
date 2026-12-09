@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/httpdate"
 publish = false
 keywords = ["http", "date", "rfc9110", "imf-fixdate", "no_std"]
 categories = ["date-and-time", "web-programming", "no-std"]
