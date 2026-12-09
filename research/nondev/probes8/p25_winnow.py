@@ -26,7 +26,7 @@ def fingerprints(s):
     return fp
 t0 = time.perf_counter(); N = [norm(d)[0] for d in docs]; F = [fingerprints(s) for s in N]
 pn = norm(prompt)[0]; common = {int.from_bytes(hashlib.blake2b(pn[i:i + K].encode(), digest_size=8).digest(), "big") for i in range(len(pn) - K + 1)}
-# 과제 안내문은 지문이 아니라 모든 k-글자 해시를 뺀다: 지문만 빼면 경계 창에서 다른 최소값이 골라져 새어 나온다(첫 시도에서 242쌍 거짓 일치)
+# 과제 안내문은 지문이 아니라 모든 k-글자 해시를 뺀다: 지문만 빼면 경계 창에서 다른 최소값이 골라져 새어 나온다(그렇게 했던 첫 시도: 268쌍 중 242쌍이 거짓 일치)
 pairs = {}
 for a, b in itertools.combinations(range(40), 2):
     sh = (F[a] & F[b]) - common
