@@ -248,6 +248,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [mp4kit](crates/mp4kit) | 동영상 그릇(MP4·MOV) 엔진: 프레임·소리 조각마다 위치·크기·시각·키프레임을 표에서 읽고(B 프레임, 회전, 편집 목록, 조각 MP4·크롬 녹화 파일, HEVC .mov), 재생 시각을 ffprobe와 패킷 단위로 똑같이 계산. 브라우저가 다시 부호화한 H.264와 원본 AAC를 목차(moov)가 앞에 오는 MP4로 담는다(4GB 넘으면 co64). 압축을 풀거나 부호화하지는 않음 |
 | [chatlog](crates/chatlog) | **카톡 대화 정리**: 카카오톡 대화 내보내기 파일(PC·안드로이드·아이폰 .txt, .csv, 휴대폰 .zip)을 사람·기간·낱말·종류로 찾고 참여도를 보며, 원래 줄 번호와 원본 SHA-256·만든 시각이 붙은 증거용 문서(인쇄용 HTML, 엑셀)로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/chatlog/dist/chatlog.html)) + CLI. 붙여 넣은 대화일 수 있는 메시지는 지우지 않고 "원본 N번째 줄 확인"으로 표시, 이름·전화번호 가리기 |
 | [pdfpages](crates/pdfpages) | PDF 페이지 엔진: 페이지를 그리지 않고 객체 그대로 합치기·나누기·고르기·순서 바꾸기·돌리기(글자는 글자로, 글꼴·그림은 바이트 그대로, 400쪽 5 ms), 사진(JPEG 무손실 통과, Adobe CMYK, PNG)을 PDF로, 그림 목록·교체, 객체·내용 스트림 읽기(Flate·LZW·A85·AHx·RL), 증분 저장 판 목록, 암호 훅. 손상 파일 복구 스캔, 퍼징·메모리 상한, pypdf·poppler(pdfunite·pdfseparate·pdfimages)로 검증. `no_std`·wasm |
+| [photosort](crates/photosort) | **사진 정리**: 휴대폰·카메라·카톡·캡처에서 모인 사진과 동영상을 찍은 시각(EXIF·HEIC·아이폰 MOV·MP4·파일 이름·수정 시각, 근거 표시)으로 `2026-03-02_143015.jpg`처럼 이름 짓고 연/월 폴더로 나누고, 똑같은 파일(SHA-256)과 비슷한 사진(돌려도 찾는 dHash)을 골라 남길 것을 고른 뒤 정리된 사본을 ZIP으로(크롬은 폴더에 바로) 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/photosort/dist/photosort.html)) + CLI. 원본은 건드리지 않음, Pillow·ffprobe로 검증 |
 
 #### 보내기 전 30초 점검
 
@@ -268,6 +269,10 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 #### AI 답변을 한글·워드 문서로
 
 AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`](apps/aidoc/dist/aidoc.html)을 내려받아 더블클릭하고, 답변 아래 "복사" 단추로 복사한 글(또는 답변을 끌어 선택해 복사한 화면)을 위 칸에 붙여넣는다. 미리보기에서 기본·보고서·공문 양식을 고르고 **한글 문서 받기**(.hwpx)나 **워드 문서 받기**(.docx)를 누른다. 표는 표로, 목록은 목록으로, 코드는 고정폭 글꼴로 들어가고 `**`, `#`, `|---|` 같은 기호는 남지 않는다. 공문 양식은 제목을 1. 가. 1) 항목으로 바꾸고 끝에 "끝."을 붙이며 날짜·시각·금액 표기를 고친다. 메일이나 메신저에는 **깨끗한 글로 복사**. 명령줄에서는 `aidoc hwpx 답변.md --form gongmun`.
+
+#### 사진 정리
+
+흩어진 사진 폴더를 정리할 때 [`apps/photosort/dist/photosort.html`](apps/photosort/dist/photosort.html)을 내려받아 더블클릭하고 사진 폴더를 끌어다 놓는다(파일 여러 개도 된다). 인터넷이 없어도 되고 사진은 그 컴퓨터 밖으로 나가지 않는다. 표에서 파일마다 새 이름(`2026/03/2026-03-02_143015.jpg`)과 찍은 시각의 근거(사진 정보, 동영상 정보, 파일 이름, 수정한 시각)를 확인하고, 폴더 나누기와 비슷한 사진 기준을 고른다. 똑같은 파일은 하나만 넣고, 비슷한 사진 묶음은 미리보기를 보며 남길 것을 고르거나 "추천만 넣기"를 누른다. **zip 받기**를 누르면 정리된 사본과 `정리 목록.csv`가 든 ZIP이 내려받아지고 원본은 그대로다(크롬·엣지는 폴더에 바로 쓸 수도 있다). 명령줄에서는 `photosort zip 사진폴더 -o 정리.zip`.
 
 #### 엑셀 여러 개를 한 표로
 
