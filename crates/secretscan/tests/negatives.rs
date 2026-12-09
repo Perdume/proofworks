@@ -216,8 +216,8 @@ fn documented_examples_are_invalid() {
         assert_eq!(m.text, c, "invalid findings are shown, not masked");
         n += f.len();
     }
-    // references are not findings at all
-    for c in [
+    // references, status words and code are not findings at all
+    let quiet = [
         "password: ${DB_PASSWORD}",
         "token = os.environ[\"TOKEN\"]",
         "api_key: \"{{ .Values.apiKey }}\"",
@@ -225,12 +225,25 @@ fn documented_examples_are_invalid() {
         "password: str",
         "fn login(password: &str)",
         "token_type: bearer",
+        "password: required",
+        "password: optional",
+        "password: none",
+        "password: hidden",
+        "password: masked",
+        "password: N/A",
+        "password: TBD",
+        "password: unset",
+        "password: empty",
+        "password: Required.",
+        "\"password\": \"none\"",
+        "client_secret: optional.",
         "max_tokens: 4096",
         "secretName: my-app-secret",
         "password = getpass()",
         "login(user, password=pw)",
         "DB_PASSWORD=<your-password>",
-    ] {
+    ];
+    for c in quiet {
         let f = scan(c, &Options::default());
         assert!(
             f.is_empty(),
@@ -241,7 +254,8 @@ fn documented_examples_are_invalid() {
         );
     }
     println!(
-        "documented: {n} examples and placeholders from {} snippets all Invalid and left as they are; 12 references, templates and code snippets not reported",
-        cases.len()
+        "documented: {n} examples and placeholders from {} snippets all Invalid and left as they are; {} references, status words (required, N/A, TBD), templates and code snippets not reported",
+        cases.len(),
+        quiet.len()
     );
 }
