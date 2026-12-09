@@ -746,6 +746,36 @@ fn split_items(p: &[Inline]) -> Option<(Vec<Inline>, List, u32)> {
     Some((head, list, count))
 }
 
+/// A numbered task item (`1. [ ] 할 일`, or a task list the 공문 form
+/// numbered) carries its box in the text, `☐ 할 일`: Hangul's numbered
+/// paragraph has no place for a box (hwpxwrite draws boxes as bullets only),
+/// so both files and the preview show the same thing. Returns the boxes moved.
+pub fn boxes_in_numbered(blocks: &mut [Block]) -> u32 {
+    let mut n = 0;
+    for b in blocks.iter_mut() {
+        match b {
+            Block::List(l) => {
+                for it in l.items.iter_mut() {
+                    if l.ordered {
+                        if let Some(c) = it.checked.take() {
+                            let mark = Inline::text(if c { "☑ " } else { "☐ " });
+                            match it.blocks.first_mut() {
+                                Some(Block::Paragraph(p)) => p.insert(0, mark),
+                                _ => it.blocks.insert(0, Block::Paragraph(vec![mark])),
+                            }
+                            n += 1;
+                        }
+                    }
+                    n += boxes_in_numbered(&mut it.blocks);
+                }
+            }
+            Block::Quote(bs) => n += boxes_in_numbered(bs),
+            _ => {}
+        }
+    }
+    n
+}
+
 /// 공문: a bullet list that holds a numbered list becomes numbered, so the
 /// numbers below it keep the official order level by level. Returns whether
 /// `blocks` hold a numbered list.
@@ -761,9 +791,6 @@ fn promote_bullets(blocks: &mut [Block]) -> bool {
                 if inner && !l.ordered {
                     l.ordered = true;
                     l.start = 1;
-                    for it in l.items.iter_mut() {
-                        it.checked = it.checked.take();
-                    }
                 }
                 any |= l.ordered;
             }

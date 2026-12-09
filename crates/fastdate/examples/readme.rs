@@ -5,6 +5,10 @@ use fastdate::{Offset, Timestamp, httpdate, rfc3339};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(fastdate::civil_from_days(19_723), (2024, 1, 1));
     assert_eq!(fastdate::days_from_civil(2024, 1, 1), 19_723);
+    assert_eq!(fastdate::Weekday::from_days(19_723), fastdate::Weekday::Monday);
+    assert!(fastdate::is_leap_year(2024) && !fastdate::is_leap_year(2100));
+    assert_eq!(fastdate::ordinal_from_days(19_723 + 59), (2024, 60, true));
+    assert_eq!(fastdate::month_day_from_ordinal(60, true), (2, 29));
 
     let mut buf = [0u8; 20];
     rfc3339::format_utc_secs(1_700_000_000, &mut buf)?;

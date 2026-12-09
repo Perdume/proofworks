@@ -64,6 +64,8 @@ cannot exhaust the stack.
   first symbol, and runs the gongmun engine's notation rules (date, weekday, time, range, amount,
   colon, comma, bracket spacing, spelling, spacing) on text outside code and links; the result
   passes the gongmun checker with 0 item / 끝 / 붙임 findings;
+- a numbered task item (`1. [ ] 할 일`) keeps its box in the text (`1. ☐ 할 일`), since Hangul
+  draws boxes only as bullets;
 - link addresses are written into the text once (` (https://…)`, or `(…)` against the word in
   공문), not when the text already is the address.
 
@@ -133,11 +135,12 @@ viewer's downloads capability). The WASM (about 620 KB) runs in a Web Worker.
 ```
 aidoc gongmun: 7 answers in the 공문 form, 0 item / 끝 / 붙임 findings by the gongmun engine
 aidoc parity: 2 answers, Markdown = copied page HTML in all 3 forms
+aidoc doctext: 42 files (.docx and .hwpx) read by doctext = the clean text (960 lines with list numbers), 78 headings at the model's levels and numbered alike in Word and Hangul, 48 tables
 aidoc fixtures: 7 answers x 3 forms -> 42 files read back as the model says (1393 outline lines), models, clean text and file digests as recorded
 aidoc deep: 8 inputs nested 3,000-10,000 deep, 3 forms, on a 512 KiB stack, packages valid
 aidoc robustness: 600 mutated answers x 2 readers x 3 forms without a panic; 150 x 3 forms read back exactly
-aidoc oracle: 21 .docx read by python-docx and LibreOffice (HTML + text): 39 headings, 166 list items, 184 paragraphs, 24 tables (285 cells) as the model says; 21 .hwpx valid for python-hwpx 7.3.1 (package, schema, open safety, ids) and read back line by line (410 lines, 7799 characters' look); clean text without Markdown marks; 6 Markdown/HTML pairs read alike
-aidoc app: dist is fresh: aidoc.html 861,304 B, aidoc.artifact.html 861,118 B (WASM 620,655 B, budget 1,500,000 B)
+aidoc oracle: 21 .docx read by python-docx and LibreOffice (HTML + text): 39 headings, 166 list items, 184 paragraphs, 24 tables (285 cells) as the model says; 21 .hwpx valid for python-hwpx 7.3.1 (package, schema, open safety, ids) and read back line by line (410 lines, 7803 characters' look); clean text without Markdown marks; 6 Markdown/HTML pairs read alike
+aidoc app: dist is fresh: aidoc.html 862,116 B, aidoc.artifact.html 861,930 B (WASM 621,263 B, budget 1,500,000 B)
 app engine (dist/aidoc.html WASM + glue in Node): 7 answers × 5 option sets: 35 descriptions identical to `aidoc show --json` and `aidoc text`, 70 files byte-identical to the CLI; 12 broken inputs answered
 ```
 
@@ -146,7 +149,10 @@ plan (Markdown, and the HTML Chrome on Windows puts on the clipboard), a Claude 
 math, a task list, a table and a footnote (Markdown, and Chrome-on-macOS HTML with Claude's
 markup), a 공문 draft, and Markdown / HTML edge cases. `tests/data/expected/` records each
 model, its clean text and the digest of every file; `AIDOC_RECORD=1 cargo test -p aidoc --test
-fixtures` rewrites them, `AIDOC_DUMP=<dir>` writes the files out. The reader oracle
+fixtures` rewrites them, `AIDOC_DUMP=<dir>` writes the files out. Every file is also read
+back by [`doctext`](../doctext), a reader that shares no code with the writers: the text
+with the list numbers and bullets Word and Hangul show equals the clean text, and the headings
+have the model's levels and the same numbers in both files. The reader oracle
 (`research/aidoc/oracle.py`) reuses the docxwrite and hwpxwrite oracles, which compute the
 expected structure from the model in Python, independently of the Rust writers.
 

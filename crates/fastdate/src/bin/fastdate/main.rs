@@ -17,6 +17,7 @@ use std::time::Instant;
 mod bench;
 #[path = "../../cli_std.rs"]
 mod cli;
+mod series;
 mod tools;
 
 const USAGE: &str = "\
@@ -33,6 +34,13 @@ usage:
   fastdate exhaustive [--lo D] [--hi D] [--threads N]
   fastdate bench [--quick]                      scalar/batch throughput
   fastdate simd-proof | mutants | margins | variants [--threads N]
+
+Joffe's date and time series (PROOF.md part II):
+  fastdate series [--quick] [ARTICLE]           derive the range table (TSV)
+  fastdate series-verify [--quick] [TSV]        compare with proofs/series.tsv
+  fastdate series-cert | check-series [CERT]    64-bit certificate: prove / re-derive
+  fastdate series-mutants | ord64-range | series-digest
+  fastdate series-bench [--quick]               same-process speed of the proved replacements
 
 FILE '-' or no FILE reads standard input. RFC-OPTION: --abnf, --no-lowercase,
 --allow-space, --any-leap-second, --no-leap-second, --exact-fraction.
@@ -421,6 +429,14 @@ fn main() -> ExitCode {
         "mutants" => mutants(a.threads),
         "margins" => margins(a.threads),
         "variants" => variants(a.threads),
+        "series" => series::table(a.quick, a.threads, a.rest.first().map(String::as_str)),
+        "ord64-range" => series::ord64_range(a.threads),
+        "series-cert" => series::gen_cert(a.threads),
+        "series-mutants" => series::mutants(a.threads),
+        "series-digest" => series::digest(),
+        "series-bench" => bench::series(a.quick),
+        "series-verify" => series::verify(a.rest.first().map(String::as_str).unwrap_or("proofs/series.tsv"), a.quick, a.threads),
+        "check-series" => series::check_cert(a.rest.first().map(String::as_str).unwrap_or("proofs/series64.cert"), a.threads),
         c => cli::usage_error(format_args!("unknown command '{c}'")),
     }
 }
