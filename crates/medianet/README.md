@@ -119,8 +119,8 @@ u8 1.59, u16 1.23, f32 1.14; 5x5 u8 2.01, u16 1.89, f32 1.19; 7x7 u8 25.2.
 
 All 7x7 cells were measured with the 250-op `sel7x7` (`u16`/`f32` by `medianet bench 4096
 4096`); the 240-op kernel of OP-02 was A/B-timed against it in one process (`research/medianet/bench/ab_kernels.py`,
-2048x2048, 7 rounds, median per-round ratio, AVX-512 / AVX2): `u8` 1.036 / 1.052, `u16`
-1.037 / 1.034, `f32` 1.007 / 1.012. Smaller images fit in L2
+2048x2048, 7 rounds, median per-round ratio, AVX-512 / AVX2): `u8` 1.026 / 1.058, `u16`
+1.031 / 1.029, `f32` 1.028 / 1.016. Smaller images fit in L2
 and the 3x3 ratios grow; larger ones are bound by memory bandwidth that other tenants of
 this VM share, so their ratios move between sessions (1080p `u8` ranged from 0.9x to 1.6x
 before the prefetch was added). 3x3, AVX-512, median per-round ratio, 7 rounds:

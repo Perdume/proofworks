@@ -202,16 +202,18 @@ splices had raised the program's register pressure (up to 51 values live at once
 inputs counted from first to last use; the 250-op kernel: 50, mean 25.5), and `build.rs`
 emits the ops in file order. `tools/reorder.py` (greedy list scheduling) brought it to 30
 (mean 20.4). The shipped 240-op kernel against the 250-op one, `bench/ab_kernels.py`, one
-process, 2048x2048, 7 rounds, median per-round ratio (best Mpix/s A -> B):
+process, 2048x2048, 7 rounds, median per-round ratio (best Mpix/s A -> B), on the code
+after the OP-03 merge (a run before it gave 1.036 / 1.052, 1.037 / 1.034, 1.007 / 1.012):
 
 | case | AVX-512 | AVX2 |
 |---|---:|---:|
-| 7x7 u8  | 1.036 (815 -> 851) | 1.052 (766 -> 794) |
-| 7x7 u16 | 1.037 (393 -> 408) | 1.034 (382 -> 393) |
-| 7x7 f32 | 1.007 (246 -> 240) | 1.012 (161 -> 163) |
+| 7x7 u8  | 1.026 (817 -> 839) | 1.058 (765 -> 809) |
+| 7x7 u16 | 1.031 (397 -> 405) | 1.029 (373 -> 384) |
+| 7x7 f32 | 1.028 (238 -> 241) | 1.016 (163 -> 169) |
 
-Against OpenCV 5.1 (`bench/interleaved.py --rounds 7 --cases 7u8`, 4096x4096): 30.8 vs 813
-(AVX-512, median round 26.75x) and 759 (AVX2, 25.03x).
+Against OpenCV 5.1 (`bench/interleaved.py --rounds 7 --cases 7u8`, 4096x4096, before the
+OP-03 merge, OpenCV on its AVX-512 path): 30.8 vs 813 (medianet AVX-512, median round
+26.75x) and 759 (medianet AVX2, 25.03x).
 
 ## 4. Filter throughput
 
