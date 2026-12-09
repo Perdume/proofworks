@@ -166,9 +166,17 @@ JSON_CASES = [
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
     ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
+    ("textmeasure", ["--json", NASTY, "a\u200d\U0001F600"]), ("textmeasure", ["--json", "--unit", "js", "--max", "3", NASTY]),
+    ("textmeasure", ["scan", "--json", NASTY + "\u200b\U000E0041", "ok"]), ("textmeasure", ["graphemes", "--json", NASTY]),
+    ("textmeasure", ["fit", "--json", "--unit", "width", "--max", "2", NASTY, "a"]),
     ("unorm", ["compare", "--json", NASTY, "a"]), ("unorm", ["explain", "-f", "nfd", "--json", NASTY + "\u00e9"]),
     ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
     ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
+    ("datefmt", ["tokens", "-d", "java", "--json", "yyyy'" + NASTY.replace("'", "") + "'", "q{"]),
+    ("datefmt", ["render", "-d", "python", "--json", "%Y " + NASTY, "%c"]),
+    ("datefmt", ["translate", "--from", "c", "--to", "java", "--json", "%G " + NASTY, "%F"]),
+    ("datefmt", ["lint", "-d", "java", "--json", "YYYY-MM-dd'" + NASTY.replace("'", "") + "'", "yyyy"]),
+    ("datefmt", ["compare", "--json", "%s " + NASTY, "YYYY-ww"]),
     # Tools that joined after the first round; they keep their report fields
     # after input, ok and findings.
     ("csvfix", ["check", "--json", "{f:id,name\n007," + NASTY + "\n}"]),
@@ -210,7 +218,8 @@ JSON_OWN = {
     "patchguard": "apply --json is all or nothing: one object for the run",
     "mdparse": "--json is the parsed document tree, an output format, not a report",
     # Joined after the second round; their reports still have their own shape.
-    "img2pdf": "pending", "inkmask": "pending", "sheetform": "pending", "stampcut": "pending",
+    "img2pdf": "pending", "inkmask": "pending", "sheetdiff": "pending", "sheetform": "pending",
+    "stampcut": "pending", "wdiff": "pending",
 }
 
 
