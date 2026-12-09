@@ -151,6 +151,62 @@ fn edge_documents() {
     assert!(n.contains(r#"<w:start w:val="32767"/>"#) && n.contains(r#"<w:start w:val="0"/>"#));
 }
 
+/// Written levels by definition: a heading's parent is the nearest earlier
+/// heading with a smaller model level, and its level is its parent's plus 1.
+fn outline_levels(model: &[u8]) -> Vec<u8> {
+    let m: Vec<u8> = model.iter().map(|l| (*l).clamp(1, 6)).collect();
+    let mut out: Vec<u8> = Vec::new();
+    for i in 0..m.len() {
+        let parent = (0..i).rev().find(|&j| m[j] < m[i]);
+        out.push(parent.map_or(1, |j| out[j] + 1));
+    }
+    out
+}
+
+fn heading_levels(doc: &Doc, opts: &Options) -> Vec<u8> {
+    outline(doc, opts)
+        .iter()
+        .filter_map(|l| match l.kind {
+            Kind::Heading(n) => Some(n),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn numbered_headings_follow_the_outline() {
+    let heads = |levels: &[u8]| Doc {
+        title: String::new(),
+        blocks: levels.iter().enumerate().map(|(i, l)| Block::heading(*l, &format!("h{i}"))).collect(),
+    };
+    // "### A / ### B / ### C / #### D / ## E": siblings stay siblings
+    let d = heads(&[3, 3, 3, 4, 2]);
+    for name in ["report", "gongmun"] {
+        let o = Options::preset(name).unwrap();
+        assert_eq!(heading_levels(&d, &o), [1, 1, 1, 2, 1], "{name}");
+        roundtrip(&d, &o).unwrap();
+        let x = String::from_utf8(write(&d, &o)[2].data.clone()).unwrap();
+        let styles: Vec<&str> = x.match_indices("w:pStyle w:val=\"").map(|(i, _)| &x[i + 16..i + 24]).collect();
+        assert_eq!(styles, ["Heading1", "Heading1", "Heading1", "Heading2", "Heading1"]);
+    }
+    // unnumbered headings keep their (clamped) levels
+    assert_eq!(heading_levels(&heads(&[3, 3, 0, 9, 2]), &Options::basic()), [3, 3, 1, 6, 2]);
+    // clean outlines are unchanged
+    let clean = [1, 2, 3, 2, 3, 4, 5, 6, 1, 2, 1];
+    assert_eq!(heading_levels(&heads(&clean), &Options::report()), clean);
+    // random level sequences against the definition
+    let mut r = common::Rng(0x5eed_1e7e1);
+    let o = Options::report();
+    for _ in 0..20_000 {
+        let n = r.below(14) as usize;
+        let m: Vec<u8> = (0..n).map(|_| r.below(9) as u8).collect();
+        let want = outline_levels(&m);
+        assert_eq!(heading_levels(&heads(&m), &o), want, "model levels {m:?}");
+        assert!(want.first().is_none_or(|l| *l == 1));
+        assert!(want.windows(2).all(|w| w[1] <= w[0] + 1));
+    }
+}
+
 #[test]
 fn deep_nesting_does_not_grow_the_stack() {
     // 20,000 nested quotes and 20,000 nested lists, written on a 256 KiB stack

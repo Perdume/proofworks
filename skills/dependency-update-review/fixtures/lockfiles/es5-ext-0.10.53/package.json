@@ -1,0 +1,8 @@
+{
+  "name": "legacy-build",
+  "version": "2.0.0",
+  "private": true,
+  "dependencies": {
+    "es5-ext": "0.10.53"
+  }
+}

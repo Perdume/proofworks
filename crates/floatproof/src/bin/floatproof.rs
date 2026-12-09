@@ -6,7 +6,9 @@
 //!   floatproof show FMT HEXBITS...     one value in every style
 //!   floatproof zmij-cert gen [DIR]     derive the zmij 1.0.23 certificates into DIR (proofs/)
 //!   floatproof zmij-cert check [DIR]   re-derive and compare with the stored ones
+//!   floatproof xjb-cert gen|check|mutate [DIR]   the same for xjb (github.com/xjb714/xjb)
 //!   floatproof zmij-render gen|check|mutate [DIR]   the writer's class certificate (proofs/zmij_render.cert)
+//!   floatproof gouscale-cert gen|check|mutate|f32-all|values [DIR]   Go's uscale printing/parsing (GOUSCALE.md)
 //!   floatproof corpus [DIR] [f32|f64]  boundary-hard f32/f64 corpus with expected outputs (corpus/)
 //!
 //! FMT is one of f16, bf16, e4m3, e5m2.
@@ -25,7 +27,8 @@ mod cli;
 
 const USAGE: &str = "\
 floatproof - shortest round-trip formatting for f16, bf16 and FP8 proved over
-every bit pattern, and a certificate checker for the zmij 1.0.23 f32/f64 formatter
+every bit pattern, certificate checkers for the zmij 1.0.23 and xjb f32/f64
+formatters, and for Go 1.27's strconv printing and parsing
 
 usage:
   floatproof exhaustive [FMT...]          every bit pattern vs the big-integer reference
@@ -37,6 +40,12 @@ usage:
   floatproof zmij-cert mutate             every injected defect must be rejected
   floatproof zmij-render gen|check|mutate [DIR]
                                           the writer's class certificate (proofs/zmij_render.cert)
+  floatproof xjb-cert gen|check|mutate [DIR]
+                                          the same for xjb, ssrJSON's printer (proofs/xjb_*.cert)
+  floatproof gouscale-cert gen|check|mutate|values [DIR]
+                                          Go 1.27 strconv printing and parsing (proofs/gouscale_*.cert)
+  floatproof gouscale-cert f32-all [DIGEST] | random [N]
+                                          Go model on every f32 / random lines (for the Go oracle)
   floatproof corpus [DIR] [f32|f64]       boundary-hard f32/f64 corpus with expected outputs (corpus/)
 
 FMT is one of f16, bf16, e4m3, e5m2.
@@ -355,6 +364,21 @@ fn main() -> ExitCode {
         }
         "zmij-cert" => zmij_cert(&args[1..]),
         "zmij-render" => zmij_render(&args[1..]),
+        "xjb-cert" => {
+            if !matches!(args.get(1).map(String::as_str), Some("gen" | "check" | "mutate")) {
+                cli::usage_error("xjb-cert needs gen, check or mutate");
+            }
+            if floatproof::xjb_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        "gouscale-cert" => {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("gen" | "check" | "mutate" | "values" | "f32-all" | "random")
+            ) {
+                cli::usage_error("gouscale-cert needs gen, check, mutate, values, f32-all or random");
+            }
+            if floatproof::gouscale_cert::run(&args[1..]) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
         "corpus" => corpus(&args[1..]),
         "dump" => {
             let Some(fmt) = args.get(1).and_then(|s| parse_fmt(s)) else {

@@ -161,6 +161,20 @@ JSON_CASES = [
     ("tarsync", ["verify", "--json", "{f:" + NASTY + "}"]),
     ("urlguard", ["diff", "--json", "http://a/" + NASTY]), ("urlguard", ["check", "--json", "http://a\\b/"]),
     ("urlguard", ["parse", "--json", "http://a/" + NASTY, NASTY]),
+    ("unorm", ["check", "--json", NASTY, "\u1112\u1161\u11ab"]), ("unorm", ["nfkc", "--json", NASTY]),
+    ("textmeasure", ["--json", NASTY, "a\u200d\U0001F600"]), ("textmeasure", ["--json", "--unit", "js", "--max", "3", NASTY]),
+    ("textmeasure", ["scan", "--json", NASTY + "\u200b\U000E0041", "ok"]), ("textmeasure", ["graphemes", "--json", NASTY]),
+    ("textmeasure", ["fit", "--json", "--unit", "width", "--max", "2", NASTY, "a"]),
+    ("unorm", ["compare", "--json", NASTY, "a"]), ("unorm", ["explain", "-f", "nfd", "--json", NASTY + "\u00e9"]),
+    ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
+    ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
+    ("datefmt", ["tokens", "-d", "java", "--json", "yyyy'" + NASTY.replace("'", "") + "'", "q{"]),
+    ("datefmt", ["render", "-d", "python", "--json", "%Y " + NASTY, "%c"]),
+    ("datefmt", ["translate", "--from", "c", "--to", "java", "--json", "%G " + NASTY, "%F"]),
+    ("datefmt", ["lint", "-d", "java", "--json", "YYYY-MM-dd'" + NASTY.replace("'", "") + "'", "yyyy"]),
+    ("datefmt", ["compare", "--json", "%s " + NASTY, "YYYY-ww"]),
+    ("fname", ["check", "--json", "--target", "windows", NASTY, "CON.txt", "보고서.hwp"]),
+    ("fname", ["match", "--json", "--roster", "{f:학번,이름\n10201,이민\n10202,이민수\n}", NASTY, "10201_이민.hwp"]),
 ]
 
 
