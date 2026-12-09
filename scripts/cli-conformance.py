@@ -165,6 +165,8 @@ JSON_CASES = [
     ("unorm", ["compare", "--json", NASTY, "a"]), ("unorm", ["explain", "-f", "nfd", "--json", NASTY + "\u00e9"]),
     ("emailguard", ["check", "--json", NASTY + "@x.example", "a@b.example"]),
     ("emailguard", ["desync", "--json", NASTY + "@x.example", "INFO@localhost.COM", "a@b.example"]),
+    ("fname", ["check", "--json", "--target", "windows", NASTY, "CON.txt", "보고서.hwp"]),
+    ("fname", ["match", "--json", "--roster", "{f:학번,이름\n10201,이민\n10202,이민수\n}", NASTY, "10201_이민.hwp"]),
 ]
 
 
