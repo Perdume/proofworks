@@ -11,7 +11,10 @@ use unitdist::graph::{Graph, PointSet};
 use unitdist::split::{Star, canonical_words, check_cover, check_tree};
 
 const USAGE: &str = "\
-unitdist graph FILE [--exact-all-pairs]        vertices, exact unit edges, triangles, coloring check
+unitdist graph FILE [--exact-all-pairs] [--colors K]
+                                               vertices, exact unit edges, triangles, coloring check;
+                                               --colors K: the file must hold a proper coloring with
+                                               at most K colors
 unitdist edges FILE                            print the edge list (i j per line)
 unitdist rotation FILE --step K                is rotation by xi^K an automorphism? orbit sizes
 unitdist cnf FILE --colors K [--units 'L..']   k-coloring formula (DIMACS) on stdout
@@ -86,17 +89,33 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             if let Some(o) = ps.origin() {
                 writeln!(out, "origin is vertex {o} (degree {})", g.adj[o].len()).ok();
             }
-            if let Some(c) = &ps.colors {
-                let mut used: Vec<u32> = c.clone();
-                used.sort_unstable();
-                used.dedup();
-                match g.improper_edge(c) {
-                    None => writeln!(out, "coloring: proper, {} colors", used.len()).ok(),
-                    Some((i, j)) => {
+            let limit: Option<usize> = match opt(args, "--colors") {
+                Some(_) => Some(num(args, "--colors")?),
+                None => None,
+            };
+            match &ps.colors {
+                Some(c) => {
+                    let mut used: Vec<u32> = c.clone();
+                    used.sort_unstable();
+                    used.dedup();
+                    if let Some((i, j)) = g.improper_edge(c) {
                         writeln!(out, "coloring: NOT proper, edge {i}-{j} has color {} at both ends", c[i]).ok();
                         return Ok(ExitCode::from(1));
                     }
-                };
+                    writeln!(out, "coloring: proper, {} colors", used.len()).ok();
+                    if let Some(k) = limit {
+                        if used.len() > k {
+                            writeln!(out, "coloring: uses {} colors, more than --colors {k}", used.len()).ok();
+                            return Ok(ExitCode::from(1));
+                        }
+                        writeln!(out, "chromatic number <= {k} (certified by the coloring above)").ok();
+                    }
+                }
+                None if limit.is_some() => {
+                    writeln!(out, "coloring: --colors given but the file has no coloring").ok();
+                    return Ok(ExitCode::from(1));
+                }
+                None => {}
             }
             Ok(ExitCode::SUCCESS)
         }

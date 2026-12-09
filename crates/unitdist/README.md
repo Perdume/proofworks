@@ -10,11 +10,12 @@
 
 | 명령 | 확인하는 것 |
 |---|---|
-| `unitdist graph FILE [--exact-all-pairs]` | 점이 서로 다른지, 거리 1인 쌍(정확 계산), 삼각형 수, 최대 차수, 파일에 든 색칠이 올바른지 |
+| `unitdist graph FILE [--exact-all-pairs] [--colors K]` | 점이 서로 다른지, 거리 1인 쌍(정확 계산), 삼각형 수, 최대 차수, 파일에 든 색칠이 올바른지. `--colors K`는 색칠이 K색 이하인지까지 요구한다(χ ≤ K 인증서) |
 | `unitdist rotation FILE --step K` | `ξ^K` 회전이 점 집합을 자기 자신으로 보내는 그래프 자기동형인지, 궤도 크기 |
 | `unitdist star FILE --colors K --step R --ring-start U --cubes CUBES` | 대칭 케이스 분할이 모든 색칠을 덮는지 (아래), 각 케이스의 단위 리터럴 |
 | `unitdist cnf FILE --colors K [--units '...']` | k-색칠 CNF (G449 저장소의 `build.py`와 같은 변수 번호 `k·v + c`) |
-| `unitdist drup CNF PROOF\|- [--core OUT]` | DRUP/DRAT 증명이 빈 절을 유도하는지. `--core`는 반박에 실제로 쓰인 CNF 절 번호 |
+| `unitdist drup CNF PROOF\|- [--core OUT] [--trim OUT]` | DRUP/DRAT 증명이 빈 절을 유도하는지. `--core`는 반박에 실제로 쓰인 CNF 절 번호, `--trim`은 쓰인 보조정리만 남긴 증명 |
+| `unitdist critical FILE --colors K --step R --certs CERTS` | 정점-임계성 인증서: 각 줄 `v c_0 … c_{V-1}`이 G − v의 올바른 K-색칠인지, 회전 `ξ^R`로 옮긴 인증서가 모든 정점을 덮는지 |
 
 좌표 파일 형식은 G449 저장소의 `.k21` 형식을 일반화한 것이다: 첫 줄 `<이름> <n> <d> <D> <V>`, 이어서 V줄에 정수 d개(와 선택적으로 색). 한 줄이 점 `(c_0 + c_1 ξ + … + c_{d-1} ξ^{d-1}) / D`, `ξ = exp(2πi/n)`, `d = φ(n)`이다.
 
@@ -31,6 +32,7 @@
 
 1. `forbid(unsafe_code)` 확인, `cargo test` (원분 다항식, 단위근, DRUP 양성·음성 사례, RAT, 바이너리 형식, 코어, 대칭 단어 수에 대한 번사이드 계산, 분할 트리)
 2. 모저 스핀들을 `Q(ζ_33)`에서 처음부터 만든 `examples/moser.k33`: 간선 11개·삼각형 4개, 3-색칠 CNF의 손으로 쓴 DRUP 반박 통과, 같은 증명이 4-색칠 CNF는 반박하지 못함
-3. G449(커밋·SHA-256 고정으로 내려받음): 모든 쌍 정확 판정 2198 간선, 7회 회전 자기동형(궤도 1 + 64×7), 53개 케이스가 모든 4-색칠을 덮음
+3. G449(커밋·SHA-256 고정으로 내려받음): 모든 쌍 정확 판정 2198 간선, 7회 회전 자기동형(궤도 1 + 64×7), 53개 케이스가 모든 4-색칠을 덮음, 정점-임계성 인증서 65개가 449개 정점을 모두 덮음
+4. 탐욕 확장 P27·P35·P50의 5-색칠 인증서(간선을 정확 산술로 다시 계산), 5-색칠이 4-색 인증서로 통과하지 않는 음성 검사
 
 `make verify-full`: 53개 케이스를 CaDiCaL(pysat)로 다시 풀어 DRUP 증명을 만들고 이 crate의 검사기로 전부 확인한다(4 vCPU에서 수 시간, 증명 약 8 GB). 결과와 수치는 `research/hadwiger-nelson/RESULTS.md`.

@@ -42,10 +42,13 @@ g449: build
 	$(BIN) critical $(RES)/data/G449.k21 --colors 4 --step 6 --certs $(RES)/results/g449-critical.txt
 
 # 3. Certificates written by research/hadwiger-nelson (each re-derived exactly here):
-#    P35 and P50 of the greedy closure are 5-colorable.
+#    P27, P35 and P50 of the greedy closure are 5-colorable, so none of them is a 6-chromatic
+#    unit-distance graph; a 5-coloring must not pass as a 4-coloring.
 certificates: build
-	$(BIN) graph $(RES)/results/P35-5col.k21
-	$(BIN) graph $(RES)/results/P50-5col.k21
+	$(BIN) graph $(RES)/results/P27-5col.k21 --colors 5
+	$(BIN) graph $(RES)/results/P35-5col.k21 --colors 5
+	$(BIN) graph $(RES)/results/P50-5col.k21 --colors 5
+	sh $(RES)/expect_fail.sh $(BIN) graph $(RES)/results/P35-5col.k21 --colors 4
 
 wasm:
 	$(CARGO) build -q --release -p unitdist --lib --target wasm32-unknown-unknown
