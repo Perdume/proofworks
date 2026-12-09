@@ -24,10 +24,7 @@ fn find(b: &[u8], from: usize, pat: &[u8]) -> Option<usize> {
     let first = pat[0];
     let mut i = from;
     while i + pat.len() <= b.len() {
-        match b[i..].iter().position(|&c| c == first) {
-            None => return None,
-            Some(k) => i += k,
-        }
+        i += b[i..].iter().position(|&c| c == first)?;
         if b[i..].starts_with(pat) {
             return Some(i);
         }
@@ -40,7 +37,10 @@ fn find(b: &[u8], from: usize, pat: &[u8]) -> Option<usize> {
 /// (p points after `-----BEGIN ` or `-----END `).
 fn label_at(b: &[u8], p: usize) -> Option<(&[u8], usize)> {
     let mut q = p;
-    while q < b.len() && q - p <= 40 && (b[q].is_ascii_uppercase() || b[q].is_ascii_digit() || b[q] == b' ') {
+    while q < b.len()
+        && q - p <= 40
+        && (b[q].is_ascii_uppercase() || b[q].is_ascii_digit() || b[q] == b' ')
+    {
         q += 1;
     }
     if q == p || !b[q..].starts_with(b"-----") {
@@ -89,7 +89,15 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
         let c = match complete {
             Some((e, after)) => {
                 let (verdict, code, why) = check_block(label, &b[body_start..e]);
-                Cand { start: pos, end: after, kind: Kind::PrivateKey, verdict, code, why, prio: 100 }
+                Cand {
+                    start: pos,
+                    end: after,
+                    kind: Kind::PrivateKey,
+                    verdict,
+                    code,
+                    why,
+                    prio: 100,
+                }
             }
             None => {
                 // truncated: the BEGIN line and the base64 lines that follow
@@ -113,7 +121,8 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
                         kind: Kind::PrivateKey,
                         verdict: Verdict::Unverifiable,
                         code: "truncated",
-                        why: "끝 줄(END)이 없는 잘린 개인 키: 일부만으로도 위험할 수 있어 가림".into(),
+                        why: "끝 줄(END)이 없는 잘린 개인 키: 일부만으로도 위험할 수 있어 가림"
+                            .into(),
                         prio: 100,
                     }
                 }
@@ -133,7 +142,11 @@ fn truncated_end(b: &[u8], start: usize) -> usize {
     let mut first = true;
     while q < b.len() && q - start < MAX_BLOCK {
         let s0 = q;
-        while q < b.len() && b[q] != b'\n' && !(b[q] == b'\\' && b.get(q + 1) == Some(&b'n')) && q - start < MAX_BLOCK {
+        while q < b.len()
+            && b[q] != b'\n'
+            && !(b[q] == b'\\' && b.get(q + 1) == Some(&b'n'))
+            && q - start < MAX_BLOCK
+        {
             q += 1;
         }
         let (mut a, mut z) = (s0, q);
@@ -148,7 +161,10 @@ fn truncated_end(b: &[u8], start: usize) -> usize {
             if !first && lines > 0 {
                 break;
             }
-        } else if seg.iter().all(|&c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'=')) {
+        } else if seg
+            .iter()
+            .all(|&c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'='))
+        {
             last = z;
             lines += 1;
         } else if lines == 0 && seg.contains(&b':') && seg.len() < 128 {
@@ -259,13 +275,19 @@ fn check_block(label: &[u8], body: &[u8]) -> Check {
                 if crc24(&raw) == want {
                     ok("crc24", "OpenPGP 비밀 키: 본문 CRC-24 체크섬 일치")
                 } else {
-                    bad("crc24-mismatch", "OpenPGP 체크섬 불일치: 예시이거나 글자가 바뀐 키")
+                    bad(
+                        "crc24-mismatch",
+                        "OpenPGP 체크섬 불일치: 예시이거나 글자가 바뀐 키",
+                    )
                 }
             }
             _ => unv("format", "OpenPGP 비밀 키 (체크섬 줄 없음)"),
         };
     }
-    let encrypted = body.headers.iter().any(|h| h.starts_with(b"Proc-Type:") && h.ends_with(b"ENCRYPTED"));
+    let encrypted = body
+        .headers
+        .iter()
+        .any(|h| h.starts_with(b"Proc-Type:") && h.ends_with(b"ENCRYPTED"));
     let Some(der) = b64_decode(&body.data) else {
         return bad("base64", "본문이 올바른 base64가 아님 (잘렸거나 바뀜)");
     };
@@ -273,7 +295,10 @@ fn check_block(label: &[u8], body: &[u8]) -> Check {
         return bad("empty", "개인 키 본문이 비어 있음");
     }
     if encrypted {
-        return unv("encrypted", "암호로 잠긴 개인 키 (내용 확인 불가, 그래도 가림)");
+        return unv(
+            "encrypted",
+            "암호로 잠긴 개인 키 (내용 확인 불가, 그래도 가림)",
+        );
     }
     match label {
         b"RSA PRIVATE KEY" => whole(&der, rsa_pkcs1),
@@ -308,13 +333,27 @@ fn rsa_pkcs1(seq: &[u8]) -> Check {
     if v != 0 || !d.done() {
         return broken();
     }
-    let [n, e, dd, p, q, dp, dq, qi] = <[Big; 8]>::try_from(ints).unwrap_or_else(|_| unreachable!());
+    let [n, e, dd, p, q, dp, dq, qi] =
+        <[Big; 8]>::try_from(ints).unwrap_or_else(|_| unreachable!());
     rsa_math(&n, &e, Some(&dd), &p, &q, Some((&dp, &dq)), &qi)
 }
 
 /// The RSA identities that tie every field together.
-fn rsa_math(n: &Big, e: &Big, d: Option<&Big>, p: &Big, q: &Big, dpq: Option<(&Big, &Big)>, qinv: &Big) -> Check {
-    let fail = || bad("rsa-math", "RSA 키 수식이 맞지 않음: 예시이거나 글자가 바뀐 키");
+fn rsa_math(
+    n: &Big,
+    e: &Big,
+    d: Option<&Big>,
+    p: &Big,
+    q: &Big,
+    dpq: Option<(&Big, &Big)>,
+    qinv: &Big,
+) -> Check {
+    let fail = || {
+        bad(
+            "rsa-math",
+            "RSA 키 수식이 맞지 않음: 예시이거나 글자가 바뀐 키",
+        )
+    };
     let one = Big::from_u64(1);
     if p.cmp(&one).is_le() || q.cmp(&one).is_le() || e.cmp(&one).is_le() {
         return fail();
@@ -322,7 +361,9 @@ fn rsa_math(n: &Big, e: &Big, d: Option<&Big>, p: &Big, q: &Big, dpq: Option<(&B
     if p.mul(q) != *n {
         return fail();
     }
-    let (Some(p1), Some(q1)) = (p.dec(), q.dec()) else { return fail() };
+    let (Some(p1), Some(q1)) = (p.dec(), q.dec()) else {
+        return fail();
+    };
     let (dp, dq) = match (dpq, d) {
         (Some((dp, dq)), Some(d)) => {
             if d.rem(&p1).as_ref() != Some(dp) || d.rem(&q1).as_ref() != Some(dq) {
@@ -336,7 +377,9 @@ fn rsa_math(n: &Big, e: &Big, d: Option<&Big>, p: &Big, q: &Big, dpq: Option<(&B
         },
         _ => return fail(),
     };
-    if e.mul(&dp).rem(&p1).as_ref().is_none_or(|r| !r.is_one()) || e.mul(&dq).rem(&q1).as_ref().is_none_or(|r| !r.is_one()) {
+    if e.mul(&dp).rem(&p1).as_ref().is_none_or(|r| !r.is_one())
+        || e.mul(&dq).rem(&q1).as_ref().is_none_or(|r| !r.is_one())
+    {
         return fail();
     }
     if qinv.cmp(p).is_ge() || qinv.mul(q).rem(p).as_ref().is_none_or(|r| !r.is_one()) {
@@ -345,7 +388,10 @@ fn rsa_math(n: &Big, e: &Big, d: Option<&Big>, p: &Big, q: &Big, dpq: Option<(&B
     (
         Verdict::Valid,
         "rsa-math",
-        format!("RSA {}비트 개인 키: n = p·q, e·d ≡ 1, q⁻¹ 모두 일치 (실제로 쓸 수 있는 키)", n.bits()),
+        format!(
+            "RSA {}비트 개인 키: n = p·q, e·d ≡ 1, q⁻¹ 모두 일치 (실제로 쓸 수 있는 키)",
+            n.bits()
+        ),
     )
 }
 
@@ -362,7 +408,9 @@ const OID_ED448: &[u8] = &[0x2B, 0x65, 0x71];
 fn pkcs8(der: &[u8]) -> Check {
     let broken = || bad("der", "PKCS#8 구조가 깨짐 (잘렸거나 바뀐 키)");
     let mut outer = Der::new(der);
-    let Some(seq) = outer.expect(0x30) else { return broken() };
+    let Some(seq) = outer.expect(0x30) else {
+        return broken();
+    };
     if !outer.done() {
         return broken();
     }
@@ -371,8 +419,12 @@ fn pkcs8(der: &[u8]) -> Check {
     if v > 1 {
         return broken();
     }
-    let Some(alg) = d.expect(0x30) else { return broken() };
-    let Some(key) = d.expect(0x04) else { return broken() };
+    let Some(alg) = d.expect(0x30) else {
+        return broken();
+    };
+    let Some(key) = d.expect(0x04) else {
+        return broken();
+    };
     // optional [0] attributes, [1] public key
     while !d.done() {
         match d.any() {
@@ -381,7 +433,9 @@ fn pkcs8(der: &[u8]) -> Check {
         }
     }
     let mut a = Der::new(alg);
-    let Some(oid) = a.expect(0x06) else { return broken() };
+    let Some(oid) = a.expect(0x06) else {
+        return broken();
+    };
     let params = if a.done() { None } else { a.any() };
     if !a.done() {
         return broken();
@@ -399,16 +453,29 @@ fn pkcs8(der: &[u8]) -> Check {
             _ => unv("structure", "EC 개인 키 (구조 정상, 수식 검사 없음)"),
         },
         OID_ED25519 | OID_X25519 | OID_ED448 | OID_X448 => {
-            let want = if oid == OID_ED448 || oid == OID_X448 { 57 } else { 32 };
+            // RFC 8410: Ed448 keys are 57 bytes, X448 keys 56 (RFC 7748)
+            let want = match oid {
+                OID_ED448 => 57,
+                OID_X448 => 56,
+                _ => 32,
+            };
             let mut k = Der::new(key);
             match k.expect(0x04) {
-                Some(s) if k.done() && s.len() == want && params.is_none() => {
-                    unv("structure", if want == 32 { "Ed25519/X25519 개인 키 (구조 정상, 수식 검사 없음)" } else { "Ed448/X448 개인 키 (구조 정상)" })
-                }
+                Some(s) if k.done() && s.len() == want && params.is_none() => unv(
+                    "structure",
+                    if want == 32 {
+                        "Ed25519/X25519 개인 키 (구조 정상, 수식 검사 없음)"
+                    } else {
+                        "Ed448/X448 개인 키 (구조 정상)"
+                    },
+                ),
                 _ => broken(),
             }
         }
-        OID_DSA => unv("structure", "DSA 개인 키 (PKCS#8에는 공개값이 없어 구조만 확인)"),
+        OID_DSA => unv(
+            "structure",
+            "DSA 개인 키 (PKCS#8에는 공개값이 없어 구조만 확인)",
+        ),
         _ => unv("structure", "알 수 없는 알고리즘의 개인 키 (구조만 확인)"),
     }
 }
@@ -447,8 +514,19 @@ fn dsa(seq: &[u8]) -> Check {
     }
     let (p, q, g, y, x) = (&v[0], &v[1], &v[2], &v[3], &v[4]);
     let one = Big::from_u64(1);
-    let fail = || bad("dsa-math", "DSA 키 수식이 맞지 않음: 예시이거나 글자가 바뀐 키");
-    if p.bits() > 4096 || q.bits() > 512 || p.cmp(&one).is_le() || q.cmp(&one).is_le() || x.cmp(q).is_ge() || x.is_zero() {
+    let fail = || {
+        bad(
+            "dsa-math",
+            "DSA 키 수식이 맞지 않음: 예시이거나 글자가 바뀐 키",
+        )
+    };
+    if p.bits() > 4096
+        || q.bits() > 512
+        || p.cmp(&one).is_le()
+        || q.cmp(&one).is_le()
+        || x.cmp(q).is_ge()
+        || x.is_zero()
+    {
         return fail();
     }
     let Some(p1) = p.dec() else { return fail() };
@@ -458,14 +536,21 @@ fn dsa(seq: &[u8]) -> Check {
     if !g.modpow(q, p).is_one() || g.modpow(x, p) != *y {
         return fail();
     }
-    (Verdict::Valid, "dsa-math", format!("DSA {}비트 개인 키: y = g^x mod p 일치", p.bits()))
+    (
+        Verdict::Valid,
+        "dsa-math",
+        format!("DSA {}비트 개인 키: y = g^x mod p 일치", p.bits()),
+    )
 }
 
 /// EncryptedPrivateKeyInfo: algorithm and ciphertext.
 fn encrypted_pkcs8(seq: &[u8]) -> Check {
     let mut d = Der::new(seq);
     match (d.expect(0x30), d.expect(0x04)) {
-        (Some(_), Some(c)) if d.done() && !c.is_empty() => unv("encrypted", "암호로 잠긴 개인 키 (내용 확인 불가, 그래도 가림)"),
+        (Some(_), Some(c)) if d.done() && !c.is_empty() => unv(
+            "encrypted",
+            "암호로 잠긴 개인 키 (내용 확인 불가, 그래도 가림)",
+        ),
         _ => bad("der", "암호화된 개인 키 구조가 깨짐"),
     }
 }
@@ -508,27 +593,43 @@ fn openssh(raw: &[u8]) -> Check {
     if !raw.starts_with(MAGIC) {
         return broken();
     }
-    let mut r = Ssh { b: raw, p: MAGIC.len() };
-    let (Some(cipher), Some(_kdf), Some(_opts), Some(nkeys)) = (r.string(), r.string(), r.string(), r.u32()) else {
+    let mut r = Ssh {
+        b: raw,
+        p: MAGIC.len(),
+    };
+    let (Some(cipher), Some(_kdf), Some(_opts), Some(nkeys)) =
+        (r.string(), r.string(), r.string(), r.u32())
+    else {
         return broken();
     };
     if nkeys != 1 {
         return broken();
     }
-    let Some(pubblob) = r.string() else { return broken() };
-    let Some(private) = r.string() else { return broken() };
+    let Some(pubblob) = r.string() else {
+        return broken();
+    };
+    let Some(private) = r.string() else {
+        return broken();
+    };
     if r.p != raw.len() {
         return broken();
     }
     if cipher != b"none" {
-        return unv("encrypted", "암호로 잠긴 OpenSSH 개인 키 (내용 확인 불가, 그래도 가림)");
+        return unv(
+            "encrypted",
+            "암호로 잠긴 OpenSSH 개인 키 (내용 확인 불가, 그래도 가림)",
+        );
     }
     let mut s = Ssh { b: private, p: 0 };
-    let (Some(c1), Some(c2)) = (s.u32(), s.u32()) else { return broken() };
+    let (Some(c1), Some(c2)) = (s.u32(), s.u32()) else {
+        return broken();
+    };
     if c1 != c2 {
         return bad("checkint", "OpenSSH 확인값 두 개가 다름: 바뀐 키");
     }
-    let Some(kt) = s.string() else { return broken() };
+    let Some(kt) = s.string() else {
+        return broken();
+    };
     let mut pb = Ssh { b: pubblob, p: 0 };
     if pb.string() != Some(kt) {
         return bad("structure", "OpenSSH 공개 부분과 비밀 부분의 형식이 다름");
@@ -538,20 +639,35 @@ fn openssh(raw: &[u8]) -> Check {
             let f: Option<Vec<Big>> = (0..6).map(|_| s.mpint()).collect();
             let Some(f) = f else { return broken() };
             let (n, e, d, iqmp, p, q) = (&f[0], &f[1], &f[2], &f[3], &f[4], &f[5]);
-            if pb.mpint().as_ref() != Some(e) || pb.mpint().as_ref() != Some(n) || pb.p != pubblob.len() {
+            if pb.mpint().as_ref() != Some(e)
+                || pb.mpint().as_ref() != Some(n)
+                || pb.p != pubblob.len()
+            {
                 return bad("structure", "OpenSSH 공개 키와 비밀 키가 맞지 않음");
             }
             rsa_math(n, e, Some(d), p, q, None, iqmp)
         }
         b"ssh-ed25519" => {
-            let (Some(pk), Some(sk)) = (s.string(), s.string()) else { return broken() };
-            if pk.len() != 32 || sk.len() != 64 || &sk[32..] != pk || pb.string() != Some(pk) || pb.p != pubblob.len() {
+            let (Some(pk), Some(sk)) = (s.string(), s.string()) else {
+                return broken();
+            };
+            if pk.len() != 32
+                || sk.len() != 64
+                || &sk[32..] != pk
+                || pb.string() != Some(pk)
+                || pb.p != pubblob.len()
+            {
                 return bad("structure", "Ed25519 공개 키 사본이 서로 다름: 바뀐 키");
             }
-            unv("structure", "OpenSSH Ed25519 개인 키 (공개 키 사본 일치, 비밀 부분 수식 검사 없음)")
+            unv(
+                "structure",
+                "OpenSSH Ed25519 개인 키 (공개 키 사본 일치, 비밀 부분 수식 검사 없음)",
+            )
         }
         t if t.starts_with(b"ecdsa-sha2-") => {
-            let (Some(curve), Some(qpt), Some(_d)) = (s.string(), s.string(), s.mpint()) else { return broken() };
+            let (Some(curve), Some(qpt), Some(_d)) = (s.string(), s.string(), s.mpint()) else {
+                return broken();
+            };
             if pb.string() != Some(curve) || pb.string() != Some(qpt) || pb.p != pubblob.len() {
                 return bad("structure", "ECDSA 공개 키 사본이 서로 다름: 바뀐 키");
             }

@@ -9,7 +9,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::check::{b64_decode, bech32_bytes, bech32_ok, crc62_check, placeholder, Crc62};
+use crate::check::{Crc62, b64_decode, bech32_bytes, bech32_ok, crc62_check, placeholder};
 use crate::jwt;
 use crate::{Cand, Kind, Verdict};
 
@@ -61,7 +61,12 @@ pub struct Runs<'a> {
 
 impl<'a> Runs<'a> {
     pub fn new(b: &'a [u8]) -> Runs<'a> {
-        Runs { b, cache: [(usize::MAX, 0); NCLASS], dots: jwt::Dots::new(b), jwt_skip: 0 }
+        Runs {
+            b,
+            cache: [(usize::MAX, 0); NCLASS],
+            dots: jwt::Dots::new(b),
+            jwt_skip: 0,
+        }
     }
     /// A JWT at `i` in the B64ud run ending at `e`.
     fn jwt(&mut self, i: usize, e: usize) -> Option<(usize, Result<String, &'static str>)> {
@@ -120,21 +125,43 @@ fn crc_token(b: &[u8], p: usize, e: usize, who: &str, longer_ok: bool) -> Option
     }
     if n == 36 {
         return Some(match crc62_check(body) {
-            Crc62::Ok => (e, Verdict::Valid, "crc32", format!("{who}: 끝 6자 CRC-32 체크섬 일치 (실제 발급 형식)")),
+            Crc62::Ok => (
+                e,
+                Verdict::Valid,
+                "crc32",
+                format!("{who}: 끝 6자 CRC-32 체크섬 일치 (실제 발급 형식)"),
+            ),
             Crc62::OneEdit(_, _) => (
                 e,
                 Verdict::Unverifiable,
                 "one-edit",
-                format!("{who}: 체크섬은 틀리지만 한 글자만 바꾸면 맞음. 오타 난 진짜 토큰은 쉽게 복원되므로 가림"),
+                format!(
+                    "{who}: 체크섬은 틀리지만 한 글자만 바꾸면 맞음. 오타 난 진짜 토큰은 쉽게 복원되므로 가림"
+                ),
             ),
-            Crc62::Bad => (e, Verdict::Invalid, "crc32-mismatch", format!("{who}: CRC-32 체크섬 불일치 (문서 예시이거나 바뀐 토큰)")),
+            Crc62::Bad => (
+                e,
+                Verdict::Invalid,
+                "crc32-mismatch",
+                format!("{who}: CRC-32 체크섬 불일치 (문서 예시이거나 바뀐 토큰)"),
+            ),
         });
     }
     if n < 36 {
-        return v(e, Verdict::Unverifiable, "truncated", "앞 30자가 있으면 체크섬으로 나머지를 다시 만들 수 있는 잘린 토큰");
+        return v(
+            e,
+            Verdict::Unverifiable,
+            "truncated",
+            "앞 30자가 있으면 체크섬으로 나머지를 다시 만들 수 있는 잘린 토큰",
+        );
     }
     if longer_ok {
-        return v(e, Verdict::Unverifiable, "format", "길이가 다른 GitHub 토큰 형식");
+        return v(
+            e,
+            Verdict::Unverifiable,
+            "format",
+            "길이가 다른 GitHub 토큰 형식",
+        );
     }
     None
 }
@@ -152,8 +179,19 @@ fn ghs_jwt(b: &[u8], runs: &mut Runs, p: usize) -> Option<Out> {
     let e = runs.end(s, Class::B64ud);
     let (end, j) = runs.jwt(s, e)?;
     let (verdict, code, why) = match j {
-        Ok(alg) => (Verdict::Unverifiable, "jwt", format!("GitHub 앱 설치 토큰 (앱 {}번, JWT alg={alg}): 서명은 오프라인 확인 불가", core::str::from_utf8(&b[p..q]).unwrap_or("?"))),
-        Err(w) => (Verdict::Invalid, "jwt-structure", format!("GitHub 앱 토큰 모양이지만 {w}")),
+        Ok(alg) => (
+            Verdict::Unverifiable,
+            "jwt",
+            format!(
+                "GitHub 앱 설치 토큰 (앱 {}번, JWT alg={alg}): 서명은 오프라인 확인 불가",
+                core::str::from_utf8(&b[p..q]).unwrap_or("?")
+            ),
+        ),
+        Err(w) => (
+            Verdict::Invalid,
+            "jwt-structure",
+            format!("GitHub 앱 토큰 모양이지만 {w}"),
+        ),
     };
     Some((end, verdict, code, why))
 }
@@ -245,19 +283,36 @@ fn pypi(b: &[u8], p: usize, e: usize) -> Option<Out> {
         return Some(o);
     }
     if !body.starts_with(b"Ag") {
-        return v(e, Verdict::Invalid, "structure", "PyPI 토큰은 마카롱 v2(AgE…)로 시작해야 함");
+        return v(
+            e,
+            Verdict::Invalid,
+            "structure",
+            "PyPI 토큰은 마카롱 v2(AgE…)로 시작해야 함",
+        );
     }
     let Some(raw) = b64_decode(body) else {
-        return v(e, Verdict::Invalid, "base64", "PyPI 토큰 본문이 올바른 base64가 아님 (잘렸거나 바뀜)");
+        return v(
+            e,
+            Verdict::Invalid,
+            "base64",
+            "PyPI 토큰 본문이 올바른 base64가 아님 (잘렸거나 바뀜)",
+        );
     };
     Some(match macaroon(&raw) {
         Ok((loc, cav)) => (
             e,
             Verdict::Unverifiable,
             "macaroon",
-            format!("PyPI 토큰: 마카롱 구조 정상 (발급처 {loc}, 제한 조건 {cav}개). 서명은 오프라인 확인 불가"),
+            format!(
+                "PyPI 토큰: 마카롱 구조 정상 (발급처 {loc}, 제한 조건 {cav}개). 서명은 오프라인 확인 불가"
+            ),
         ),
-        Err(w) => (e, Verdict::Invalid, "macaroon", format!("PyPI 토큰 모양이지만 {w} (잘렸거나 바뀜)")),
+        Err(w) => (
+            e,
+            Verdict::Invalid,
+            "macaroon",
+            format!("PyPI 토큰 모양이지만 {w} (잘렸거나 바뀜)"),
+        ),
     })
 }
 
@@ -266,14 +321,27 @@ fn age(b: &[u8], p: usize, e: usize) -> Option<Out> {
     if body.len() != 58 {
         return None;
     }
-    if !body.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) {
+    if !body
+        .iter()
+        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+    {
         return None;
     }
     let ok = bech32_ok(b"age-secret-key-", body);
     let bytes = bech32_bytes(&body[..52]);
     match (ok, bytes) {
-        (Some(true), Some(k)) if k.len() == 32 => v(e, Verdict::Valid, "bech32", "age 비밀 키: Bech32 체크섬 일치"),
-        (Some(_), _) => v(e, Verdict::Invalid, "bech32-mismatch", "age 비밀 키 모양이지만 Bech32 체크섬 불일치 (예시이거나 바뀜)"),
+        (Some(true), Some(k)) if k.len() == 32 => v(
+            e,
+            Verdict::Valid,
+            "bech32",
+            "age 비밀 키: Bech32 체크섬 일치",
+        ),
+        (Some(_), _) => v(
+            e,
+            Verdict::Invalid,
+            "bech32-mismatch",
+            "age 비밀 키 모양이지만 Bech32 체크섬 불일치 (예시이거나 바뀜)",
+        ),
         (None, _) => None,
     }
 }
@@ -321,9 +389,19 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
                 } else if let Some(o) = ph(e, body) {
                     Some(o)
                 } else if body.len() == 82 && body[22] == b'_' {
-                    v(e, Verdict::Unverifiable, "format", "GitHub 세분화 토큰 (22+59자 형식 일치, 체크섬 공개 안 됨)")
+                    v(
+                        e,
+                        Verdict::Unverifiable,
+                        "format",
+                        "GitHub 세분화 토큰 (22+59자 형식 일치, 체크섬 공개 안 됨)",
+                    )
                 } else {
-                    v(e, Verdict::Unverifiable, "format", "GitHub 세분화 토큰 (길이가 다름)")
+                    v(
+                        e,
+                        Verdict::Unverifiable,
+                        "format",
+                        "GitHub 세분화 토큰 (길이가 다름)",
+                    )
                 }
             });
             if starts(b, i, b"ghs_") {
@@ -331,16 +409,52 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
                     return Some((Kind::Github, o));
                 }
             }
-            for (pre, who) in [(&b"ghp_"[..], "GitHub 개인 토큰"), (b"gho_", "GitHub OAuth 토큰"), (b"ghu_", "GitHub 앱 사용자 토큰"), (b"ghs_", "GitHub 앱 설치 토큰(옛 형식)"), (b"ghr_", "GitHub 갱신 토큰")] {
+            for (pre, who) in [
+                (&b"ghp_"[..], "GitHub 개인 토큰"),
+                (b"gho_", "GitHub OAuth 토큰"),
+                (b"ghu_", "GitHub 앱 사용자 토큰"),
+                (b"ghs_", "GitHub 앱 설치 토큰(옛 형식)"),
+                (b"ghr_", "GitHub 갱신 토큰"),
+            ] {
                 rule!(pre, Class::Alnum, Kind::Github, |p, e| {
-                    if b.get(e) == Some(&b'_') && pre == b"ghs_" { None } else { crc_token(b, p, e, who, pre == b"ghr_") }
+                    if b.get(e) == Some(&b'_') && pre == b"ghs_" {
+                        None
+                    } else {
+                        crc_token(b, p, e, who, pre == b"ghr_")
+                    }
                 });
             }
-            for pre in [&b"glpat-"[..], b"gldt-", b"glrt-", b"glptt-", b"glcbt-", b"glimt-", b"gloas-", b"glsoat-", b"glft-", b"glagent-", b"glffct-", b"glwt-"] {
-                rule!(pre, Class::B64ud, Kind::Gitlab, |p, e| plain(b, p, e, 20, 512, "GitLab 토큰 (형식만 확인)"));
+            for pre in [
+                &b"glpat-"[..],
+                b"gldt-",
+                b"glrt-",
+                b"glptt-",
+                b"glcbt-",
+                b"glimt-",
+                b"gloas-",
+                b"glsoat-",
+                b"glft-",
+                b"glagent-",
+                b"glffct-",
+                b"glwt-",
+            ] {
+                rule!(pre, Class::B64ud, Kind::Gitlab, |p, e| plain(
+                    b,
+                    p,
+                    e,
+                    20,
+                    512,
+                    "GitLab 토큰 (형식만 확인)"
+                ));
             }
         }
-        b'n' => rule!(b"npm_", Class::Alnum, Kind::Npm, |p, e| crc_token(b, p, e, "npm 토큰", false)),
+        b'n' => rule!(b"npm_", Class::Alnum, Kind::Npm, |p, e| crc_token(
+            b,
+            p,
+            e,
+            "npm 토큰",
+            false
+        )),
         b'p' => rule!(b"pypi-", Class::B64any, Kind::Pypi, |p, e| pypi(b, p, e)),
         b'x' => {
             for pre in [
@@ -368,7 +482,12 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
                     } else if !body.iter().any(u8::is_ascii_digit) {
                         None
                     } else {
-                        v(e, Verdict::Unverifiable, "format", "Slack 토큰 (형식만 확인)")
+                        v(
+                            e,
+                            Verdict::Unverifiable,
+                            "format",
+                            "Slack 토큰 (형식만 확인)",
+                        )
                     }
                 });
             }
@@ -380,21 +499,60 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
                 (b"sk_test_", "Stripe 비밀 키 (테스트 환경)"),
                 (b"rk_test_", "Stripe 제한 키 (테스트 환경)"),
             ] {
-                rule!(pre, Class::Alnum, Kind::Stripe, |p, e| plain(b, p, e, 20, 255, why));
+                rule!(pre, Class::Alnum, Kind::Stripe, |p, e| plain(
+                    b, p, e, 20, 255, why
+                ));
             }
-            rule!(b"sk_org_", Class::Word, Kind::Stripe, |p, e| plain(b, p, e, 20, 255, "Stripe 조직 키"));
+            rule!(b"sk_org_", Class::Word, Kind::Stripe, |p, e| plain(
+                b,
+                p,
+                e,
+                20,
+                255,
+                "Stripe 조직 키"
+            ));
             rule!(b"sk-ant-", Class::B64u, Kind::Anthropic, |p, e| {
                 let body = &b[p..e];
-                let full = body.len() == 101 && body.starts_with(b"api03-") && body.ends_with(b"AA");
-                plain(b, p, e, 32, 512, if full { "Anthropic API 키 (api03 형식 일치)" } else { "Anthropic 키 (형식만 확인)" })
+                let full =
+                    body.len() == 101 && body.starts_with(b"api03-") && body.ends_with(b"AA");
+                plain(
+                    b,
+                    p,
+                    e,
+                    32,
+                    512,
+                    if full {
+                        "Anthropic API 키 (api03 형식 일치)"
+                    } else {
+                        "Anthropic 키 (형식만 확인)"
+                    },
+                )
             });
             for pre in [&b"sk-proj-"[..], b"sk-svcacct-", b"sk-admin-", b"sk-None-"] {
                 rule!(pre, Class::B64u, Kind::Openai, |p, e| {
                     let marker = e - p <= 512 && b[p..e].windows(8).any(|w| w == b"T3BlbkFJ");
-                    plain(b, p, e, 20, 512, if marker { "OpenAI 키 (T3BlbkFJ 표지 있음)" } else { "OpenAI 키 (형식만 확인)" })
+                    plain(
+                        b,
+                        p,
+                        e,
+                        20,
+                        512,
+                        if marker {
+                            "OpenAI 키 (T3BlbkFJ 표지 있음)"
+                        } else {
+                            "OpenAI 키 (형식만 확인)"
+                        },
+                    )
                 });
             }
-            rule!(b"sk-or-v1-", Class::Alnum, Kind::ApiKey, |p, e| plain(b, p, e, 64, 64, "OpenRouter API 키"));
+            rule!(b"sk-or-v1-", Class::Alnum, Kind::ApiKey, |p, e| plain(
+                b,
+                p,
+                e,
+                64,
+                64,
+                "OpenRouter API 키"
+            ));
             // other `sk-` keys (DeepSeek, Moonshot, …): letters and digits only,
             // so slugs like `sk-hynix-…` and `task-…` are not keys
             rule!(b"sk-", Class::B64u, Kind::ApiKey, |p, e| {
@@ -404,35 +562,83 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
                 } else if body.windows(8).any(|w| w == b"T3BlbkFJ") {
                     plain(b, p, e, 32, 256, "OpenAI 키 (옛 형식, T3BlbkFJ 표지)")
                 } else if body.iter().all(u8::is_ascii_alphanumeric) && has_digit_and_letter(body) {
-                    plain(b, p, e, 32, 256, "sk- 형식 API 키 (공급자 불명, 형식만 확인)")
+                    plain(
+                        b,
+                        p,
+                        e,
+                        32,
+                        256,
+                        "sk- 형식 API 키 (공급자 불명, 형식만 확인)",
+                    )
                 } else {
                     None
                 }
             });
         }
-        b'w' => rule!(b"whsec_", Class::Alnum, Kind::Stripe, |p, e| plain(b, p, e, 24, 128, "Stripe 웹훅 서명 비밀")),
+        b'w' => rule!(b"whsec_", Class::Alnum, Kind::Stripe, |p, e| plain(
+            b,
+            p,
+            e,
+            24,
+            128,
+            "Stripe 웹훅 서명 비밀"
+        )),
         b'A' => {
-            rule!(b"AIza", Class::B64u, Kind::Google, |p, e| plain(b, p, e, 35, 35, "Google API 키 (형식만 확인)"));
+            rule!(b"AIza", Class::B64u, Kind::Google, |p, e| plain(
+                b,
+                p,
+                e,
+                35,
+                35,
+                "Google API 키 (형식만 확인)"
+            ));
             for pre in [&b"AKIA"[..], b"ASIA", b"ABIA", b"ACCA"] {
                 rule!(pre, Class::Upper, Kind::AwsKeyId, |p, e| {
                     let body = &b[p..e];
                     if body.len() != 16 {
                         None
                     } else if body.ends_with(b"EXAMPLE") {
-                        v(e, Verdict::Invalid, "example", "AWS 문서의 예시 키 (…EXAMPLE)")
+                        v(
+                            e,
+                            Verdict::Invalid,
+                            "example",
+                            "AWS 문서의 예시 키 (…EXAMPLE)",
+                        )
                     } else if let Some(o) = ph(e, body) {
                         Some(o)
                     } else {
-                        v(e, Verdict::Unverifiable, "format", if pre == b"ASIA" { "AWS 임시 액세스 키 ID" } else { "AWS 액세스 키 ID" })
+                        v(
+                            e,
+                            Verdict::Unverifiable,
+                            "format",
+                            if pre == b"ASIA" {
+                                "AWS 임시 액세스 키 ID"
+                            } else {
+                                "AWS 액세스 키 ID"
+                            },
+                        )
                     }
                 });
             }
-            rule!(b"AGE-SECRET-KEY-1", Class::Upper, Kind::Age, |p, e| age(b, p, e));
+            rule!(b"AGE-SECRET-KEY-1", Class::Upper, Kind::Age, |p, e| age(
+                b, p, e
+            ));
         }
-        b'G' => rule!(b"GOCSPX-", Class::B64u, Kind::Google, |p, e| plain(b, p, e, 24, 64, "Google OAuth 클라이언트 비밀")),
+        b'G' => rule!(b"GOCSPX-", Class::B64u, Kind::Google, |p, e| plain(
+            b,
+            p,
+            e,
+            24,
+            64,
+            "Google OAuth 클라이언트 비밀"
+        )),
         b'h' => {
             rule!(b"hf_", Class::Alnum, Kind::Huggingface, |p, e| {
-                if e - p >= 30 && e - p <= 64 { plain(b, p, e, 30, 64, "Hugging Face 토큰") } else { None }
+                if e - p >= 30 && e - p <= 64 {
+                    plain(b, p, e, 30, 64, "Hugging Face 토큰")
+                } else {
+                    None
+                }
             });
             if starts(b, i, b"https://hooks.slack.com/") {
                 let mut q = i + 24;
@@ -440,15 +646,26 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
                     if starts(b, q, seg) {
                         q += seg.len();
                         let mut e = q;
-                        while e < b.len() && (b[e].is_ascii_alphanumeric() || b[e] == b'/') && e - q < 256 {
+                        while e < b.len()
+                            && (b[e].is_ascii_alphanumeric() || b[e] == b'/')
+                            && e - q < 256
+                        {
                             e += 1;
                         }
                         while e > q && b[e - 1] == b'/' {
                             e -= 1;
                         }
-                        let parts = b[q..e].split(|&c| c == b'/').filter(|s| !s.is_empty()).count();
+                        let parts = b[q..e]
+                            .split(|&c| c == b'/')
+                            .filter(|s| !s.is_empty())
+                            .count();
                         if parts >= 2 && e - q >= 20 {
-                            let o = ph(e, &b[q..e]).unwrap_or((e, Verdict::Unverifiable, "format", "Slack 웹훅 주소 (아는 사람은 누구나 메시지를 보낼 수 있음)".into()));
+                            let o = ph(e, &b[q..e]).unwrap_or((
+                                e,
+                                Verdict::Unverifiable,
+                                "format",
+                                "Slack 웹훅 주소 (아는 사람은 누구나 메시지를 보낼 수 있음)".into(),
+                            ));
                             return Some((Kind::SlackWebhook, o));
                         }
                     }
@@ -457,24 +674,35 @@ fn at(b: &[u8], i: usize, runs: &mut Runs) -> Option<(Kind, Out)> {
         }
         b'S' => rule!(b"SG.", Class::B64ud, Kind::Sendgrid, |p, e| {
             let body = &b[p..e];
-            if body.len() == 66 && body[22] == b'.' && body.iter().filter(|&&c| c == b'.').count() == 1 {
+            if body.len() == 66
+                && body[22] == b'.'
+                && body.iter().filter(|&&c| c == b'.').count() == 1
+            {
                 plain(b, p, e, 66, 66, "SendGrid API 키 (형식 일치)")
             } else {
                 None
             }
         }),
-        b'e' => {
-            if starts(b, i, b"eyJ") {
-                let e = runs.end(i, Class::B64ud);
-                if let Some((end, j)) = runs.jwt(i, e) {
-                    return Some((
-                        Kind::Jwt,
-                        match j {
-                            Ok(alg) => (end, Verdict::Unverifiable, "jwt", format!("JWT (alg={alg}): 구조 정상, 서명은 오프라인 확인 불가")),
-                            Err(w) => (end, Verdict::Invalid, "jwt-structure", format!("JWT 모양이지만 {w}")),
-                        },
-                    ));
-                }
+        b'e' if starts(b, i, b"eyJ") => {
+            let e = runs.end(i, Class::B64ud);
+            if let Some((end, j)) = runs.jwt(i, e) {
+                return Some((
+                    Kind::Jwt,
+                    match j {
+                        Ok(alg) => (
+                            end,
+                            Verdict::Unverifiable,
+                            "jwt",
+                            format!("JWT (alg={alg}): 구조 정상, 서명은 오프라인 확인 불가"),
+                        ),
+                        Err(w) => (
+                            end,
+                            Verdict::Invalid,
+                            "jwt-structure",
+                            format!("JWT 모양이지만 {w}"),
+                        ),
+                    },
+                ));
             }
         }
         _ => {}
@@ -516,7 +744,10 @@ const EXAMPLES: [&str; 3] = [
         "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
     ),
     // GitHub docs example fine-grained token shape
-    concat!("github_pat_", "11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab"),
+    concat!(
+        "github_pat_",
+        "11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab"
+    ),
 ];
 
 /// Find every prefixed token and JWT.
@@ -535,20 +766,54 @@ pub fn scan(text: &str, out: &mut Vec<Cand>) {
         }
         if let Some((kind, (end, mut verdict, mut code, mut why))) = at(b, i, &mut runs) {
             if EXAMPLES.iter().any(|e| e.as_bytes() == &b[i..end]) {
-                (verdict, code, why) = (Verdict::Invalid, "example", String::from("공식 문서에 실린 예시 값"));
+                (verdict, code, why) = (
+                    Verdict::Invalid,
+                    "example",
+                    String::from("공식 문서에 실린 예시 값"),
+                );
             }
-            out.push(Cand { start: i, end, kind, verdict, code, why, prio: if kind == Kind::Jwt { 95 } else if kind == Kind::ApiKey { 80 } else { 90 } });
+            out.push(Cand {
+                start: i,
+                end,
+                kind,
+                verdict,
+                code,
+                why,
+                prio: if kind == Kind::Jwt {
+                    95
+                } else if kind == Kind::ApiKey {
+                    80
+                } else {
+                    90
+                },
+            });
             if kind == Kind::AwsKeyId && end >= aws_done {
                 if let Some((s, e)) = aws_secret_after(b, end, &mut ahead) {
                     let body = &b[s..e];
                     let (verdict, code, why) = if body.ends_with(b"EXAMPLEKEY") {
-                        (Verdict::Invalid, "example", String::from("AWS 문서의 예시 비밀 키 (…EXAMPLEKEY)"))
+                        (
+                            Verdict::Invalid,
+                            "example",
+                            String::from("AWS 문서의 예시 비밀 키 (…EXAMPLEKEY)"),
+                        )
                     } else if let Some(w) = placeholder(body) {
                         (Verdict::Invalid, "placeholder", String::from(w))
                     } else {
-                        (Verdict::Unverifiable, "near-key-id", String::from("AWS 액세스 키 ID 가까이에 있는 40자 비밀 키"))
+                        (
+                            Verdict::Unverifiable,
+                            "near-key-id",
+                            String::from("AWS 액세스 키 ID 가까이에 있는 40자 비밀 키"),
+                        )
                     };
-                    out.push(Cand { start: s, end: e, kind: Kind::AwsSecret, verdict, code, why, prio: 70 });
+                    out.push(Cand {
+                        start: s,
+                        end: e,
+                        kind: Kind::AwsSecret,
+                        verdict,
+                        code,
+                        why,
+                        prio: 70,
+                    });
                     aws_done = e;
                 }
             }

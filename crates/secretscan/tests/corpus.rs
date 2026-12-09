@@ -5,7 +5,7 @@
 //! tests/data/fp-limits.tsv (masked = what would be hidden, all = also Invalid).
 mod common;
 use common::*;
-use secretscan::{scan, Options, Verdict};
+use secretscan::{Options, Verdict, scan};
 use std::collections::BTreeMap;
 
 fn line(r: &mut Rng) -> String {
@@ -54,7 +54,14 @@ fn line(r: &mut Rng) -> String {
 
 fn uuid_like(r: &mut Rng) -> String {
     let h = r.from(HEX, 32);
-    format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
+    format!(
+        "{}-{}-{}-{}-{}",
+        &h[..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..]
+    )
 }
 
 #[test]
@@ -71,7 +78,12 @@ fn false_alarms() {
             if f.verdict != Verdict::Invalid {
                 *masked.entry(f.kind.id().into()).or_default() += 1;
                 if examples.len() < 8 {
-                    examples.push(format!("{}: {:?} in {:?}", f.kind.id(), &l[f.span.clone()], l));
+                    examples.push(format!(
+                        "{}: {:?} in {:?}",
+                        f.kind.id(),
+                        &l[f.span.clone()],
+                        l
+                    ));
                 }
             }
         }
@@ -81,7 +93,10 @@ fn false_alarms() {
         .filter(|l| !l.starts_with('#') && !l.is_empty())
         .map(|l| {
             let c: Vec<&str> = l.split('\t').collect();
-            (c[0].to_string(), (c[1].parse().unwrap(), c[2].parse().unwrap()))
+            (
+                c[0].to_string(),
+                (c[1].parse().unwrap(), c[2].parse().unwrap()),
+            )
         })
         .collect();
     // baseline: detect-secrets style entropy rules (base64 >= 20 chars with
@@ -95,7 +110,11 @@ fn false_alarms() {
             .any(|w| {
                 w.len() >= 20 && {
                     let h = secretscan::check::entropy(w.as_bytes());
-                    if w.bytes().all(|c| c.is_ascii_hexdigit()) { h > 3.0 } else { h > 4.5 }
+                    if w.bytes().all(|c| c.is_ascii_hexdigit()) {
+                        h > 3.0
+                    } else {
+                        h > 4.5
+                    }
                 }
             });
         baseline += flagged as usize;
@@ -105,11 +124,17 @@ fn false_alarms() {
     for (k, &v) in &all {
         let (lm, la) = limits.get(k).copied().unwrap_or((0, 0));
         let m = masked.get(k).copied().unwrap_or(0);
-        assert!(m <= lm && v <= la, "{k}: {m} masked / {v} reported, ceiling {lm} / {la}\n{}", examples.join("\n"));
+        assert!(
+            m <= lm && v <= la,
+            "{k}: {m} masked / {v} reported, ceiling {lm} / {la}\n{}",
+            examples.join("\n")
+        );
     }
     println!(
         "false alarms by kind: {total_masked} would be masked, {total_all} reported in {n} ordinary lines (hashes, SHAs, UUIDs, base64 images, digests, k8s, code, certificates): {:?}",
         masked
     );
-    println!("baseline: entropy rules (detect-secrets defaults) flag {baseline} of the same {n} lines");
+    println!(
+        "baseline: entropy rules (detect-secrets defaults) flag {baseline} of the same {n} lines"
+    );
 }

@@ -2,7 +2,9 @@
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
-use secretscan::{mask_opts, partial, restore, scan, Kind, KindSet, Map, MaskOptions, Mode, Options, Verdict};
+use secretscan::{
+    Kind, KindSet, Map, MaskOptions, Mode, Options, Verdict, mask_opts, partial, restore, scan,
+};
 
 const USAGE: &str = "usage:
   secretscan scan    [--kinds LIST] [FILE]
@@ -39,7 +41,9 @@ fn run() -> Result<u8, String> {
         let a = args[i].as_str();
         let mut val = || -> Result<String, String> {
             i += 1;
-            args.get(i).cloned().ok_or_else(|| format!("{a} needs a value"))
+            args.get(i)
+                .cloned()
+                .ok_or_else(|| format!("{a} needs a value"))
         };
         match a {
             "--kinds" => {
@@ -49,7 +53,9 @@ fn run() -> Result<u8, String> {
                 } else {
                     let mut s = KindSet::EMPTY;
                     for k in v.split(',') {
-                        s = s.with(Kind::from_id(k.trim()).ok_or_else(|| format!("unknown kind {k}"))?);
+                        s = s.with(
+                            Kind::from_id(k.trim()).ok_or_else(|| format!("unknown kind {k}"))?,
+                        );
                     }
                     s
                 };
@@ -64,7 +70,9 @@ fn run() -> Result<u8, String> {
                 println!("{USAGE}");
                 return Ok(0);
             }
-            _ if a.starts_with('-') && a != "-" => return Err(format!("unknown option {a}\n{USAGE}")),
+            _ if a.starts_with('-') && a != "-" => {
+                return Err(format!("unknown option {a}\n{USAGE}"));
+            }
             _ => file = Some(a.to_string()),
         }
         i += 1;
@@ -72,7 +80,9 @@ fn run() -> Result<u8, String> {
     let mut input = Vec::new();
     match file.as_deref() {
         None | Some("-") => {
-            std::io::stdin().read_to_end(&mut input).map_err(|e| e.to_string())?;
+            std::io::stdin()
+                .read_to_end(&mut input)
+                .map_err(|e| e.to_string())?;
         }
         Some(f) => input = std::fs::read(f).map_err(|e| format!("{f}: {e}"))?,
     }
@@ -101,15 +111,22 @@ fn run() -> Result<u8, String> {
         }
         "mask" => {
             if mo.mode == Mode::Token && map_path.is_none() {
-                return Err("--mode token needs --map OUT (the map undoes the masking; keep it private)".into());
+                return Err(
+                    "--mode token needs --map OUT (the map undoes the masking; keep it private)"
+                        .into(),
+                );
             }
             let base = match &map_path {
-                Some(p) if std::path::Path::new(p).exists() => Map::from_text(&std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?).map_err(|e| format!("{p}: {e}"))?,
+                Some(p) if std::path::Path::new(p).exists() => {
+                    Map::from_text(&std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?)
+                        .map_err(|e| format!("{p}: {e}"))?
+                }
                 _ => Map::default(),
             };
             let f = scan(&text, &opts);
             let m = mask_opts(&text, &f, &mo, &base);
-            out.write_all(m.text.as_bytes()).map_err(|e| e.to_string())?;
+            out.write_all(m.text.as_bytes())
+                .map_err(|e| e.to_string())?;
             if let (Mode::Token, Some(p)) = (mo.mode, &map_path) {
                 std::fs::write(p, m.map.to_text()).map_err(|e| format!("{p}: {e}"))?;
             }
@@ -117,11 +134,17 @@ fn run() -> Result<u8, String> {
         }
         "restore" => {
             let p = map_path.ok_or("restore needs --map MAP")?;
-            let map = Map::from_text(&std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"))?).map_err(|e| format!("{p}: {e}"))?;
+            let map =
+                Map::from_text(&std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"))?)
+                    .map_err(|e| format!("{p}: {e}"))?;
             let r = restore(&text, &map);
-            out.write_all(r.text.as_bytes()).map_err(|e| e.to_string())?;
+            out.write_all(r.text.as_bytes())
+                .map_err(|e| e.to_string())?;
             if !r.unknown.is_empty() {
-                eprintln!("secretscan: {} token(s) not in the map were left as they are", r.unknown.len());
+                eprintln!(
+                    "secretscan: {} token(s) not in the map were left as they are",
+                    r.unknown.len()
+                );
             }
             Ok(0)
         }

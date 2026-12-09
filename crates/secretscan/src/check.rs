@@ -10,7 +10,11 @@ const fn crc32_table() -> [u32; 256] {
         let mut c = i as u32;
         let mut k = 0;
         while k < 8 {
-            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
             k += 1;
         }
         t[i] = c;
@@ -157,7 +161,13 @@ fn bech32_val(c: u8) -> Option<u8> {
 }
 
 fn polymod(values: impl Iterator<Item = u8>) -> u32 {
-    const G: [u32; 5] = [0x3b6a_57b2, 0x2650_8e6d, 0x1ea1_19fa, 0x3d42_33dd, 0x2a14_62b3];
+    const G: [u32; 5] = [
+        0x3b6a_57b2,
+        0x2650_8e6d,
+        0x1ea1_19fa,
+        0x3d42_33dd,
+        0x2a14_62b3,
+    ];
     let mut chk: u32 = 1;
     for v in values {
         let b = chk >> 25;
@@ -180,7 +190,12 @@ pub fn bech32_ok(hrp: &[u8], data: &[u8]) -> Option<bool> {
         vals.push(bech32_val(c)?);
     }
     let hl = hrp.iter().map(|c| c.to_ascii_lowercase());
-    let e = hl.clone().map(|c| c >> 5).chain(core::iter::once(0)).chain(hl.map(|c| c & 31)).chain(vals.iter().copied());
+    let e = hl
+        .clone()
+        .map(|c| c >> 5)
+        .chain(core::iter::once(0))
+        .chain(hl.map(|c| c & 31))
+        .chain(vals.iter().copied());
     let p = polymod(e);
     Some(p == 1 || p == 0x2bc8_30a3)
 }
@@ -277,7 +292,8 @@ fn log2(x: f32) -> f32 {
     // ln(m) via atanh series: ln(m) = 2 atanh((m-1)/(m+1))
     let y = (m - 1.0) / (m + 1.0);
     let y2 = y * y;
-    let ln = 2.0 * y * (1.0 + y2 / 3.0 + y2 * y2 / 5.0 + y2 * y2 * y2 / 7.0 + y2 * y2 * y2 * y2 / 9.0);
+    let ln =
+        2.0 * y * (1.0 + y2 / 3.0 + y2 * y2 / 5.0 + y2 * y2 * y2 / 7.0 + y2 * y2 * y2 * y2 / 9.0);
     exp as f32 + ln * core::f32::consts::LOG2_E
 }
 
@@ -317,17 +333,39 @@ pub fn placeholder(v: &[u8]) -> Option<&'static str> {
         return Some("연속된 글자(1234…, abcd…)로 만든 예시");
     }
     const WORDS: [&[u8]; 14] = [
-        b"example", b"placeholder", b"redacted", b"dummy", b"your_", b"your-", b"yourkey", b"yourtoken", b"yourapi", b"yoursecret", b"insert", b"replace_me", b"replaceme", b"changeme_",
+        b"example",
+        b"placeholder",
+        b"redacted",
+        b"dummy",
+        b"your_",
+        b"your-",
+        b"yourkey",
+        b"yourtoken",
+        b"yourapi",
+        b"yoursecret",
+        b"insert",
+        b"replace_me",
+        b"replaceme",
+        b"changeme_",
     ];
     for w in WORDS {
         if contains_ci(v, w) {
             return Some("예시·자리표시 낱말이 들어 있음");
         }
     }
-    if matches!(v[0], b'<' | b'{' | b'[') || v.starts_with(b"${") || v.starts_with(b"$(") || v.starts_with(b"%(") {
+    if matches!(v[0], b'<' | b'{' | b'[')
+        || v.starts_with(b"${")
+        || v.starts_with(b"$(")
+        || v.starts_with(b"%(")
+    {
         return Some("괄호로 감싼 자리표시자");
     }
-    if v.iter().all(|&c| matches!(c, b'*' | b'x' | b'X' | b'.' | b'#' | b'-' | b'_' | b'?' | b'0')) {
+    if v.iter().all(|&c| {
+        matches!(
+            c,
+            b'*' | b'x' | b'X' | b'.' | b'#' | b'-' | b'_' | b'?' | b'0'
+        )
+    }) {
         return Some("가려진 값");
     }
     None

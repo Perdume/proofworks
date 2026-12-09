@@ -31,11 +31,16 @@
 //! `\[GITHUB_TOKEN_1\]`. Invalid findings are left as they are unless
 //! [`MaskOptions::mask_invalid`] is set.
 //!
-//! `no_std` + `alloc`, no `unsafe`, no dependencies, linear time.
+//! `no_std` + `alloc`, memory-safe Rust only, no dependencies, linear time.
 #![no_std]
 #![forbid(unsafe_code)]
 
 extern crate alloc;
+
+// the README example is compiled and run as a doctest
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;
 #[cfg(feature = "std")]
 extern crate std;
 
@@ -55,7 +60,9 @@ mod mask;
 mod resolve;
 mod tokens;
 
-pub use mask::{mask, mask_opts, mask_with, partial, restore, Entry, Map, MaskOptions, Masked, Mode, Restored};
+pub use mask::{
+    Entry, Map, MaskOptions, Masked, Mode, Restored, mask, mask_opts, mask_with, partial, restore,
+};
 
 /// What a finding is.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
@@ -115,21 +122,56 @@ const KINDS: [(Kind, &str, &str, &str); 22] = [
     (Kind::Npm, "npm", "npm 토큰", "NPM_TOKEN"),
     (Kind::Pypi, "pypi", "PyPI 토큰", "PYPI_TOKEN"),
     (Kind::Slack, "slack", "Slack 토큰", "SLACK_TOKEN"),
-    (Kind::SlackWebhook, "slack_webhook", "Slack 웹훅 주소", "SLACK_WEBHOOK"),
+    (
+        Kind::SlackWebhook,
+        "slack_webhook",
+        "Slack 웹훅 주소",
+        "SLACK_WEBHOOK",
+    ),
     (Kind::Stripe, "stripe", "Stripe 키", "STRIPE_KEY"),
     (Kind::Openai, "openai", "OpenAI 키", "OPENAI_KEY"),
-    (Kind::Anthropic, "anthropic", "Anthropic 키", "ANTHROPIC_KEY"),
+    (
+        Kind::Anthropic,
+        "anthropic",
+        "Anthropic 키",
+        "ANTHROPIC_KEY",
+    ),
     (Kind::Google, "google", "Google 키", "GOOGLE_KEY"),
-    (Kind::AwsKeyId, "aws_key_id", "AWS 액세스 키 ID", "AWS_KEY_ID"),
-    (Kind::AwsSecret, "aws_secret", "AWS 비밀 액세스 키", "AWS_SECRET"),
-    (Kind::Huggingface, "huggingface", "Hugging Face 토큰", "HF_TOKEN"),
+    (
+        Kind::AwsKeyId,
+        "aws_key_id",
+        "AWS 액세스 키 ID",
+        "AWS_KEY_ID",
+    ),
+    (
+        Kind::AwsSecret,
+        "aws_secret",
+        "AWS 비밀 액세스 키",
+        "AWS_SECRET",
+    ),
+    (
+        Kind::Huggingface,
+        "huggingface",
+        "Hugging Face 토큰",
+        "HF_TOKEN",
+    ),
     (Kind::Sendgrid, "sendgrid", "SendGrid 키", "SENDGRID_KEY"),
     (Kind::Age, "age", "age 비밀 키", "AGE_KEY"),
     (Kind::ApiKey, "api_key", "API 키", "API_KEY"),
     (Kind::Jwt, "jwt", "JWT 토큰", "JWT"),
     (Kind::PrivateKey, "private_key", "개인 키", "PRIVATE_KEY"),
-    (Kind::DbPassword, "db_password", "DB 접속 비밀번호", "DB_PASSWORD"),
-    (Kind::UrlPassword, "url_password", "주소 속 비밀번호", "URL_PASSWORD"),
+    (
+        Kind::DbPassword,
+        "db_password",
+        "DB 접속 비밀번호",
+        "DB_PASSWORD",
+    ),
+    (
+        Kind::UrlPassword,
+        "url_password",
+        "주소 속 비밀번호",
+        "URL_PASSWORD",
+    ),
     (Kind::Password, "password", "비밀번호", "PASSWORD"),
     (Kind::Secret, "secret", "비밀 값", "SECRET"),
 ];
@@ -164,7 +206,10 @@ impl Kind {
     /// Kinds found from a name and a value (assignments, URLs) rather than
     /// from the value's own format.
     pub fn is_contextual(self) -> bool {
-        matches!(self, Kind::DbPassword | Kind::UrlPassword | Kind::Password | Kind::Secret)
+        matches!(
+            self,
+            Kind::DbPassword | Kind::UrlPassword | Kind::Password | Kind::Secret
+        )
     }
 }
 
@@ -260,7 +305,9 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Options {
-        Options { kinds: KindSet::all() }
+        Options {
+            kinds: KindSet::all(),
+        }
     }
 }
 

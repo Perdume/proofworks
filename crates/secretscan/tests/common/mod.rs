@@ -36,7 +36,9 @@ impl Rng {
         v[self.below(v.len() as u64) as usize]
     }
     pub fn from(&mut self, alphabet: &[u8], n: usize) -> String {
-        (0..n).map(|_| alphabet[self.below(alphabet.len() as u64) as usize] as char).collect()
+        (0..n)
+            .map(|_| alphabet[self.below(alphabet.len() as u64) as usize] as char)
+            .collect()
     }
     pub fn bytes(&mut self, n: usize) -> Vec<u8> {
         (0..n).map(|_| self.next() as u8).collect()
@@ -49,10 +51,16 @@ pub const UPPER: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 pub const HEX: &[u8] = b"0123456789abcdef";
 
 pub fn b64(data: &[u8], url: bool, pad: bool) -> String {
-    let a: &[u8] = if url { b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" } else { b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" };
+    let a: &[u8] = if url {
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    } else {
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    };
     let mut s = String::new();
     for ch in data.chunks(3) {
-        let n = (ch[0] as u32) << 16 | (*ch.get(1).unwrap_or(&0) as u32) << 8 | *ch.get(2).unwrap_or(&0) as u32;
+        let n = (ch[0] as u32) << 16
+            | (*ch.get(1).unwrap_or(&0) as u32) << 8
+            | *ch.get(2).unwrap_or(&0) as u32;
         for k in 0..=ch.len() {
             s.push(a[(n >> (18 - 6 * k) & 63) as usize] as char);
         }
@@ -73,7 +81,13 @@ pub fn crc_token(r: &mut Rng, prefix: &str) -> String {
 }
 
 fn polymod(v: &[u8]) -> u32 {
-    const G: [u32; 5] = [0x3b6a_57b2, 0x2650_8e6d, 0x1ea1_19fa, 0x3d42_33dd, 0x2a14_62b3];
+    const G: [u32; 5] = [
+        0x3b6a_57b2,
+        0x2650_8e6d,
+        0x1ea1_19fa,
+        0x3d42_33dd,
+        0x2a14_62b3,
+    ];
     let mut chk: u32 = 1;
     for &x in v {
         let b = chk >> 25;
@@ -114,7 +128,10 @@ pub fn age_key(r: &mut Rng) -> String {
     for i in 0..6 {
         vals.push(((m >> (5 * (5 - i))) & 31) as u8);
     }
-    let data: String = vals.iter().map(|&v| CH[v as usize].to_ascii_uppercase() as char).collect();
+    let data: String = vals
+        .iter()
+        .map(|&v| CH[v as usize].to_ascii_uppercase() as char)
+        .collect();
     format!("AGE-SECRET-KEY-1{data}")
 }
 
@@ -136,13 +153,27 @@ fn field(t: u8, d: &[u8]) -> Vec<u8> {
 
 fn uuid(r: &mut Rng) -> String {
     let h = r.from(HEX, 32);
-    format!("{}-{}-4{}-a{}-{}", &h[..8], &h[8..12], &h[13..16], &h[17..20], &h[20..32])
+    format!(
+        "{}-{}-4{}-a{}-{}",
+        &h[..8],
+        &h[8..12],
+        &h[13..16],
+        &h[17..20],
+        &h[20..32]
+    )
 }
 
 /// A PyPI token: macaroon v2 with location, identifier, caveats, signature.
 pub fn pypi_token(r: &mut Rng) -> String {
     let mut m = vec![2u8];
-    m.extend(field(1, if r.chance(0.8) { b"pypi.org" } else { b"test.pypi.org" }));
+    m.extend(field(
+        1,
+        if r.chance(0.8) {
+            b"pypi.org"
+        } else {
+            b"test.pypi.org"
+        },
+    ));
     m.extend(field(2, uuid(r).as_bytes()));
     m.push(0);
     for _ in 0..r.range(0, 3) {
@@ -161,17 +192,35 @@ pub fn pypi_token(r: &mut Rng) -> String {
 
 pub fn jwt(r: &mut Rng) -> String {
     let alg = r.pick(&["HS256", "RS256", "ES256", "EdDSA", "PS384"]);
-    let h = if r.chance(0.5) { format!("{{\"alg\":\"{alg}\",\"typ\":\"JWT\"}}") } else { format!("{{\"typ\":\"JWT\",\"alg\":\"{alg}\",\"kid\":\"{}\"}}", r.from(HEX, 16)) };
-    let p = format!("{{\"sub\":\"{}\",\"iat\":{},\"exp\":{},\"scope\":\"read write\"}}", r.from(ALNUM, 10), r.range(1_600_000_000, 1_800_000_000), r.range(1_800_000_000, 1_900_000_000));
+    let h = if r.chance(0.5) {
+        format!("{{\"alg\":\"{alg}\",\"typ\":\"JWT\"}}")
+    } else {
+        format!(
+            "{{\"typ\":\"JWT\",\"alg\":\"{alg}\",\"kid\":\"{}\"}}",
+            r.from(HEX, 16)
+        )
+    };
+    let p = format!(
+        "{{\"sub\":\"{}\",\"iat\":{},\"exp\":{},\"scope\":\"read write\"}}",
+        r.from(ALNUM, 10),
+        r.range(1_600_000_000, 1_800_000_000),
+        r.range(1_800_000_000, 1_900_000_000)
+    );
     let sig = r.bytes(if alg.starts_with("HS") { 32 } else { 64 });
-    format!("{}.{}.{}", b64(h.as_bytes(), true, false), b64(p.as_bytes(), true, false), b64(&sig, true, false))
+    format!(
+        "{}.{}.{}",
+        b64(h.as_bytes(), true, false),
+        b64(p.as_bytes(), true, false),
+        b64(&sig, true, false)
+    )
 }
 
 // ---------- keys ----------
 
 const SMALL_PRIMES: [u32; 60] = [
-    3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151,
-    157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281, 283,
+    3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97,
+    101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193,
+    197, 199, 211, 223, 227, 229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281, 283,
 ];
 
 fn rand_big(r: &mut Rng, bits: usize) -> Big {
@@ -269,7 +318,16 @@ pub fn rsa(r: &mut Rng, bits: usize) -> Rsa {
         let dp = d.rem(&p1).unwrap();
         let dq = d.rem(&q1).unwrap();
         let qi = modinv(&q, &p);
-        return Rsa { n: p.mul(&q), e, d, p, q, dp, dq, qi };
+        return Rsa {
+            n: p.mul(&q),
+            e,
+            d,
+            p,
+            q,
+            dp,
+            dq,
+            qi,
+        };
     }
 }
 
@@ -279,7 +337,12 @@ pub fn tlv(tag: u8, c: &[u8]) -> Vec<u8> {
     if n < 0x80 {
         v.push(n as u8);
     } else {
-        let bytes: Vec<u8> = n.to_be_bytes().iter().copied().skip_while(|&x| x == 0).collect();
+        let bytes: Vec<u8> = n
+            .to_be_bytes()
+            .iter()
+            .copied()
+            .skip_while(|&x| x == 0)
+            .collect();
         v.push(0x80 | bytes.len() as u8);
         v.extend(bytes);
     }
@@ -305,7 +368,10 @@ pub fn pkcs1(k: &Rsa) -> Vec<u8> {
 
 pub fn pkcs8_rsa(k: &Rsa) -> Vec<u8> {
     let mut c = der_int(&Big::default());
-    let mut alg = tlv(0x06, &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01]);
+    let mut alg = tlv(
+        0x06,
+        &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01],
+    );
     alg.extend([0x05, 0x00]);
     c.extend(tlv(0x30, &alg));
     c.extend(tlv(0x04, &pkcs1(k)));
@@ -385,7 +451,10 @@ pub fn pkcs8_ed25519(r: &mut Rng) -> Vec<u8> {
 pub fn sec1_p256(r: &mut Rng) -> Vec<u8> {
     let mut c = der_int(&Big::from_u64(1));
     c.extend(tlv(0x04, &r.bytes(32)));
-    c.extend(tlv(0xA0, &tlv(0x06, &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07])));
+    c.extend(tlv(
+        0xA0,
+        &tlv(0x06, &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07]),
+    ));
     let mut pt = vec![0u8, 4];
     pt.extend(r.bytes(64));
     c.extend(tlv(0xA1, &tlv(0x03, &pt)));
@@ -404,7 +473,11 @@ pub fn dsa(r: &mut Rng) -> Dsa {
     let q = prime(r, 160);
     loop {
         let k = rand_big(r, 512 - 160);
-        let k = if k.bit(0) { k.add(&Big::from_u64(1)) } else { k };
+        let k = if k.bit(0) {
+            k.add(&Big::from_u64(1))
+        } else {
+            k
+        };
         let p = k.mul(&q).add(&Big::from_u64(1));
         if !is_probable_prime(r, &p, 12) {
             continue;
@@ -475,14 +548,46 @@ pub struct Secret {
 }
 
 fn s(text: String, kind: Kind, verdict: Verdict, name: &'static str) -> Secret {
-    Secret { text, kind, verdict, name }
+    Secret {
+        text,
+        kind,
+        verdict,
+        name,
+    }
 }
 
 /// Every token format, cheap ones (no keys).
 pub const FORMATS: [&str; 30] = [
-    "ghp", "gho", "ghu", "ghr", "ghs-jwt", "github_pat", "npm", "pypi", "slack-bot", "slack-user", "slack-app", "slack-webhook", "stripe-live",
-    "stripe-test", "stripe-rk", "whsec", "openai-proj", "openai-legacy", "anthropic", "google", "gocspx", "aws-pair", "gitlab", "huggingface",
-    "sendgrid", "age", "jwt", "openrouter", "pgp", "sk-generic",
+    "ghp",
+    "gho",
+    "ghu",
+    "ghr",
+    "ghs-jwt",
+    "github_pat",
+    "npm",
+    "pypi",
+    "slack-bot",
+    "slack-user",
+    "slack-app",
+    "slack-webhook",
+    "stripe-live",
+    "stripe-test",
+    "stripe-rk",
+    "whsec",
+    "openai-proj",
+    "openai-legacy",
+    "anthropic",
+    "google",
+    "gocspx",
+    "aws-pair",
+    "gitlab",
+    "huggingface",
+    "sendgrid",
+    "age",
+    "jwt",
+    "openrouter",
+    "pgp",
+    "sk-generic",
 ];
 
 pub fn format_secret(r: &mut Rng, name: &str) -> Secret {
@@ -493,42 +598,167 @@ pub fn format_secret(r: &mut Rng, name: &str) -> Secret {
         "gho" => s(crc_token(r, "gho_"), Github, Valid, "gho"),
         "ghu" => s(crc_token(r, "ghu_"), Github, Valid, "ghu"),
         "ghr" => s(crc_token(r, "ghr_"), Github, Valid, "ghr"),
-        "ghs-jwt" => s(format!("ghs_{}_{}", r.range(10000, 9_999_999), jwt(r)), Github, Unverifiable, "ghs-jwt"),
-        "github_pat" => s(format!("github_pat_{}_{}", r.from(ALNUM, 22), r.from(ALNUM, 59)), Github, Unverifiable, "github_pat"),
+        "ghs-jwt" => s(
+            format!("ghs_{}_{}", r.range(10000, 9_999_999), jwt(r)),
+            Github,
+            Unverifiable,
+            "ghs-jwt",
+        ),
+        "github_pat" => s(
+            format!("github_pat_{}_{}", r.from(ALNUM, 22), r.from(ALNUM, 59)),
+            Github,
+            Unverifiable,
+            "github_pat",
+        ),
         "npm" => s(crc_token(r, "npm_"), Npm, Valid, "npm"),
         "pypi" => s(pypi_token(r), Pypi, Unverifiable, "pypi"),
-        "slack-bot" => s(format!("xoxb-{}-{}-{}", r.range(1e9 as u64, 9e12 as u64), r.range(1e9 as u64, 9e12 as u64), r.from(ALNUM, 24)), Slack, Unverifiable, "slack-bot"),
+        "slack-bot" => s(
+            format!(
+                "xoxb-{}-{}-{}",
+                r.range(1e9 as u64, 9e12 as u64),
+                r.range(1e9 as u64, 9e12 as u64),
+                r.from(ALNUM, 24)
+            ),
+            Slack,
+            Unverifiable,
+            "slack-bot",
+        ),
         "slack-user" => s(
-            format!("xoxp-{}-{}-{}-{}", r.range(1e9 as u64, 9e12 as u64), r.range(1e9 as u64, 9e12 as u64), r.range(1e9 as u64, 9e12 as u64), r.from(HEX, 32)),
+            format!(
+                "xoxp-{}-{}-{}-{}",
+                r.range(1e9 as u64, 9e12 as u64),
+                r.range(1e9 as u64, 9e12 as u64),
+                r.range(1e9 as u64, 9e12 as u64),
+                r.from(HEX, 32)
+            ),
             Slack,
             Unverifiable,
             "slack-user",
         ),
-        "slack-app" => s(format!("xapp-1-A{}-{}-{}", r.from(UPPER, 10), r.range(1e9 as u64, 9e12 as u64), r.from(HEX, 64)), Slack, Unverifiable, "slack-app"),
+        "slack-app" => s(
+            format!(
+                "xapp-1-A{}-{}-{}",
+                r.from(UPPER, 10),
+                r.range(1e9 as u64, 9e12 as u64),
+                r.from(HEX, 64)
+            ),
+            Slack,
+            Unverifiable,
+            "slack-app",
+        ),
         "slack-webhook" => s(
-            format!("https://hooks.slack.com/services/T{}/B{}/{}", r.from(UPPER, 10), r.from(UPPER, 10), r.from(ALNUM, 24)),
+            format!(
+                "https://hooks.slack.com/services/T{}/B{}/{}",
+                r.from(UPPER, 10),
+                r.from(UPPER, 10),
+                r.from(ALNUM, 24)
+            ),
             SlackWebhook,
             Unverifiable,
             "slack-webhook",
         ),
-        "stripe-live" => s(format!("sk_live_{}", { let n = r.pick(&[24, 99]) as usize; r.from(ALNUM, n) }), Stripe, Unverifiable, "stripe-live"),
-        "stripe-test" => s(format!("sk_test_{}", { let n = r.pick(&[24, 99]) as usize; r.from(ALNUM, n) }), Stripe, Unverifiable, "stripe-test"),
-        "stripe-rk" => s(format!("rk_live_{}", r.from(ALNUM, 99)), Stripe, Unverifiable, "stripe-rk"),
-        "whsec" => s(format!("whsec_{}", r.from(ALNUM, 32)), Stripe, Unverifiable, "whsec"),
-        "openai-proj" => s(format!("sk-proj-{}T3BlbkFJ{}", r.from(B64U, 74), r.from(B64U, 74)), Openai, Unverifiable, "openai-proj"),
-        "openai-legacy" => s(format!("sk-{}T3BlbkFJ{}", r.from(ALNUM, 20), r.from(ALNUM, 20)), ApiKey, Unverifiable, "openai-legacy"),
-        "anthropic" => s(format!("sk-ant-api03-{}AA", r.from(B64U, 93)), Anthropic, Unverifiable, "anthropic"),
-        "google" => s(format!("AIza{}", r.from(B64U, 35)), Google, Unverifiable, "google"),
-        "gocspx" => s(format!("GOCSPX-{}", r.from(B64U, 28)), Google, Unverifiable, "gocspx"),
-        "aws-pair" => s(format!("AKIA{}", r.from(UPPER, 16)), AwsKeyId, Unverifiable, "aws-pair"),
-        "gitlab" => s(format!("glpat-{}", r.from(B64U, 20)), Gitlab, Unverifiable, "gitlab"),
-        "huggingface" => s(format!("hf_{}", r.from(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 34)), Huggingface, Unverifiable, "huggingface"),
-        "sendgrid" => s(format!("SG.{}.{}", r.from(B64U, 22), r.from(B64U, 43)), Sendgrid, Unverifiable, "sendgrid"),
+        "stripe-live" => s(
+            format!("sk_live_{}", {
+                let n = r.pick(&[24, 99]) as usize;
+                r.from(ALNUM, n)
+            }),
+            Stripe,
+            Unverifiable,
+            "stripe-live",
+        ),
+        "stripe-test" => s(
+            format!("sk_test_{}", {
+                let n = r.pick(&[24, 99]) as usize;
+                r.from(ALNUM, n)
+            }),
+            Stripe,
+            Unverifiable,
+            "stripe-test",
+        ),
+        "stripe-rk" => s(
+            format!("rk_live_{}", r.from(ALNUM, 99)),
+            Stripe,
+            Unverifiable,
+            "stripe-rk",
+        ),
+        "whsec" => s(
+            format!("whsec_{}", r.from(ALNUM, 32)),
+            Stripe,
+            Unverifiable,
+            "whsec",
+        ),
+        "openai-proj" => s(
+            format!("sk-proj-{}T3BlbkFJ{}", r.from(B64U, 74), r.from(B64U, 74)),
+            Openai,
+            Unverifiable,
+            "openai-proj",
+        ),
+        "openai-legacy" => s(
+            format!("sk-{}T3BlbkFJ{}", r.from(ALNUM, 20), r.from(ALNUM, 20)),
+            ApiKey,
+            Unverifiable,
+            "openai-legacy",
+        ),
+        "anthropic" => s(
+            format!("sk-ant-api03-{}AA", r.from(B64U, 93)),
+            Anthropic,
+            Unverifiable,
+            "anthropic",
+        ),
+        "google" => s(
+            format!("AIza{}", r.from(B64U, 35)),
+            Google,
+            Unverifiable,
+            "google",
+        ),
+        "gocspx" => s(
+            format!("GOCSPX-{}", r.from(B64U, 28)),
+            Google,
+            Unverifiable,
+            "gocspx",
+        ),
+        "aws-pair" => s(
+            format!("AKIA{}", r.from(UPPER, 16)),
+            AwsKeyId,
+            Unverifiable,
+            "aws-pair",
+        ),
+        "gitlab" => s(
+            format!("glpat-{}", r.from(B64U, 20)),
+            Gitlab,
+            Unverifiable,
+            "gitlab",
+        ),
+        "huggingface" => s(
+            format!(
+                "hf_{}",
+                r.from(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 34)
+            ),
+            Huggingface,
+            Unverifiable,
+            "huggingface",
+        ),
+        "sendgrid" => s(
+            format!("SG.{}.{}", r.from(B64U, 22), r.from(B64U, 43)),
+            Sendgrid,
+            Unverifiable,
+            "sendgrid",
+        ),
         "age" => s(age_key(r), Age, Valid, "age"),
         "jwt" => s(jwt(r), Jwt, Unverifiable, "jwt"),
-        "openrouter" => s(format!("sk-or-v1-{}", r.from(HEX, 64)), ApiKey, Unverifiable, "openrouter"),
+        "openrouter" => s(
+            format!("sk-or-v1-{}", r.from(HEX, 64)),
+            ApiKey,
+            Unverifiable,
+            "openrouter",
+        ),
         "pgp" => s(pgp_block(r), PrivateKey, Valid, "pgp"),
-        "sk-generic" => s(format!("sk-{}", r.from(HEX, 32)), ApiKey, Unverifiable, "sk-generic"),
+        "sk-generic" => s(
+            format!("sk-{}", r.from(HEX, 32)),
+            ApiKey,
+            Unverifiable,
+            "sk-generic",
+        ),
         _ => panic!("{name}"),
     }
 }
@@ -540,15 +770,73 @@ pub fn key_secret(r: &mut Rng, which: usize, rsa_keys: &[Rsa], dsa_keys: &[Dsa])
     let nl = if r.chance(0.3) { "\\n" } else { "\n" };
     let k = &rsa_keys[r.below(rsa_keys.len() as u64) as usize];
     match which % 8 {
-        0 => s(pem("RSA PRIVATE KEY", &pkcs1(k), nl, &[]), PrivateKey, Valid, "rsa-pkcs1"),
-        1 => s(pem("PRIVATE KEY", &pkcs8_rsa(k), nl, &[]), PrivateKey, Valid, "rsa-pkcs8"),
-        2 => s(pem("OPENSSH PRIVATE KEY", &openssh_rsa(r, k, "user@host"), nl, &[]), PrivateKey, Valid, "rsa-openssh"),
-        3 => s(pem("OPENSSH PRIVATE KEY", &openssh_ed25519(r, "me@laptop"), nl, &[]), PrivateKey, Unverifiable, "ed25519-openssh"),
-        4 => s(pem("PRIVATE KEY", &pkcs8_ed25519(r), nl, &[]), PrivateKey, Unverifiable, "ed25519-pkcs8"),
-        5 => s(pem("EC PRIVATE KEY", &sec1_p256(r), nl, &[]), PrivateKey, Unverifiable, "ec-sec1"),
-        6 => s(pem("DSA PRIVATE KEY", &dsa_der(&dsa_keys[r.below(dsa_keys.len() as u64) as usize]), nl, &[]), PrivateKey, Valid, "dsa"),
+        0 => s(
+            pem("RSA PRIVATE KEY", &pkcs1(k), nl, &[]),
+            PrivateKey,
+            Valid,
+            "rsa-pkcs1",
+        ),
+        1 => s(
+            pem("PRIVATE KEY", &pkcs8_rsa(k), nl, &[]),
+            PrivateKey,
+            Valid,
+            "rsa-pkcs8",
+        ),
+        2 => s(
+            pem(
+                "OPENSSH PRIVATE KEY",
+                &openssh_rsa(r, k, "user@host"),
+                nl,
+                &[],
+            ),
+            PrivateKey,
+            Valid,
+            "rsa-openssh",
+        ),
+        3 => s(
+            pem(
+                "OPENSSH PRIVATE KEY",
+                &openssh_ed25519(r, "me@laptop"),
+                nl,
+                &[],
+            ),
+            PrivateKey,
+            Unverifiable,
+            "ed25519-openssh",
+        ),
+        4 => s(
+            pem("PRIVATE KEY", &pkcs8_ed25519(r), nl, &[]),
+            PrivateKey,
+            Unverifiable,
+            "ed25519-pkcs8",
+        ),
+        5 => s(
+            pem("EC PRIVATE KEY", &sec1_p256(r), nl, &[]),
+            PrivateKey,
+            Unverifiable,
+            "ec-sec1",
+        ),
+        6 => s(
+            pem(
+                "DSA PRIVATE KEY",
+                &dsa_der(&dsa_keys[r.below(dsa_keys.len() as u64) as usize]),
+                nl,
+                &[],
+            ),
+            PrivateKey,
+            Valid,
+            "dsa",
+        ),
         _ => s(
-            pem("RSA PRIVATE KEY", &r.bytes(1190), nl, &["Proc-Type: 4,ENCRYPTED", "DEK-Info: AES-128-CBC,0123456789ABCDEF0123456789ABCDEF"]),
+            pem(
+                "RSA PRIVATE KEY",
+                &r.bytes(1190),
+                nl,
+                &[
+                    "Proc-Type: 4,ENCRYPTED",
+                    "DEK-Info: AES-128-CBC,0123456789ABCDEF0123456789ABCDEF",
+                ],
+            ),
             PrivateKey,
             Unverifiable,
             "rsa-encrypted",
@@ -559,8 +847,30 @@ pub fn key_secret(r: &mut Rng, which: usize, rsa_keys: &[Rsa], dsa_keys: &[Dsa])
 // ---------- documents ----------
 
 const WORDS: [&str; 24] = [
-    "request", "failed", "retrying", "connection", "user", "deploy", "build", "cache", "timeout", "배포", "실패", "다시", "시도", "설정", "서버",
-    "로그", "ok", "warn", "error", "info", "upstream", "worker", "queue", "done",
+    "request",
+    "failed",
+    "retrying",
+    "connection",
+    "user",
+    "deploy",
+    "build",
+    "cache",
+    "timeout",
+    "배포",
+    "실패",
+    "다시",
+    "시도",
+    "설정",
+    "서버",
+    "로그",
+    "ok",
+    "warn",
+    "error",
+    "info",
+    "upstream",
+    "worker",
+    "queue",
+    "done",
 ];
 
 pub fn filler(r: &mut Rng) -> String {
@@ -569,7 +879,12 @@ pub fn filler(r: &mut Rng) -> String {
     for _ in 0..n {
         match r.below(6) {
             0 => s.push_str(&format!("{} ", r.range(0, 99999))),
-            1 => s.push_str(&format!("2026-12-{:02}T{:02}:{:02}:00Z ", r.range(1, 28), r.range(0, 23), r.range(0, 59))),
+            1 => s.push_str(&format!(
+                "2026-12-{:02}T{:02}:{:02}:00Z ",
+                r.range(1, 28),
+                r.range(0, 23),
+                r.range(0, 59)
+            )),
             _ => {
                 s.push_str(r.pick(&WORDS));
                 s.push(' ');
@@ -595,8 +910,14 @@ pub fn embed(r: &mut Rng, secret: &str, multiline: bool) -> (String, std::ops::R
             1 => ("  token: ".into(), "".into()),
             2 => ("{\"value\": \"".into(), "\", \"ok\": true}".into()),
             3 => ("ERROR auth failed for ".into(), " (401)".into()),
-            4 => ("curl -H \"X-Debug: ".into(), "\" https://api.example.com/v1/items".into()),
-            5 => ("설정 파일에 ".into(), " 값이 그대로 들어 있었습니다.".into()),
+            4 => (
+                "curl -H \"X-Debug: ".into(),
+                "\" https://api.example.com/v1/items".into(),
+            ),
+            5 => (
+                "설정 파일에 ".into(),
+                " 값이 그대로 들어 있었습니다.".into(),
+            ),
             6 => ("client = Client(key=\"".into(), "\")".into()),
             7 => ("`".into(), "`".into()),
             8 => ("value=".into(), "&next=1".into()),
@@ -612,22 +933,41 @@ pub fn embed(r: &mut Rng, secret: &str, multiline: bool) -> (String, std::ops::R
 /// A context secret: document piece, value range, kind, verdict.
 pub fn context_secret(r: &mut Rng) -> (String, std::ops::Range<usize>, Kind) {
     let pw = loop {
-        let p = { let n = r.range(8, 20) as usize; r.from(b"abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@%^*-_+", n) };
+        let p = {
+            let n = r.range(8, 20) as usize;
+            r.from(
+                b"abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@%^*-_+",
+                n,
+            )
+        };
         if secretscan::check::placeholder(p.as_bytes()).is_none() && !p.contains("://") {
             break p;
         }
     };
-    let tok = { let n = r.range(24, 48) as usize; r.from(ALNUM, n) };
+    let tok = {
+        let n = r.range(24, 48) as usize;
+        r.from(ALNUM, n)
+    };
     let host = r.pick(&["db.internal", "10.0.3.7", "localhost", "pg.example.com"]);
     let user = r.pick(&["admin", "app", "svc_user", "postgres"]);
     let (doc, vs, kind) = match r.below(16) {
         0 => {
             let pw = pw.replace('@', "A");
-            (format!("DATABASE_URL=postgres://{user}:{pw}@{host}:5432/app"), pw, Kind::DbPassword)
+            (
+                format!("DATABASE_URL=postgres://{user}:{pw}@{host}:5432/app"),
+                pw,
+                Kind::DbPassword,
+            )
         }
         1 => {
             let pw = pw.replace('@', "A");
-            (format!("mongodb+srv://{user}:{pw}@cluster0.abcde.mongodb.net/test?retryWrites=true"), pw, Kind::DbPassword)
+            (
+                format!(
+                    "mongodb+srv://{user}:{pw}@cluster0.abcde.mongodb.net/test?retryWrites=true"
+                ),
+                pw,
+                Kind::DbPassword,
+            )
         }
         2 => {
             let pw = pw.replace('@', "A");
@@ -635,20 +975,61 @@ pub fn context_secret(r: &mut Rng) -> (String, std::ops::Range<usize>, Kind) {
         }
         3 => {
             let pw = pw.replace('@', "A");
-            (format!("git clone https://{user}:{pw}@git.example.com/team/repo.git"), pw, Kind::UrlPassword)
+            (
+                format!("git clone https://{user}:{pw}@git.example.com/team/repo.git"),
+                pw,
+                Kind::UrlPassword,
+            )
         }
         4 => (format!("DB_PASSWORD={pw}"), pw, Kind::Password),
         5 => (format!("  password: \"{pw}\""), pw, Kind::Password),
-        6 => (format!("{{\"username\": \"{user}\", \"password\": \"{pw}\"}}"), pw, Kind::Password),
-        7 => (format!("mysql --user={user} --password={pw} -h {host}"), pw, Kind::Password),
-        8 => (format!("Server={host};Database=app;User Id={user};Password={pw};"), pw, Kind::Password),
+        6 => (
+            format!("{{\"username\": \"{user}\", \"password\": \"{pw}\"}}"),
+            pw,
+            Kind::Password,
+        ),
+        7 => (
+            format!("mysql --user={user} --password={pw} -h {host}"),
+            pw,
+            Kind::Password,
+        ),
+        8 => (
+            format!("Server={host};Database=app;User Id={user};Password={pw};"),
+            pw,
+            Kind::Password,
+        ),
         9 => (format!("<password>{pw}</password>"), pw, Kind::Password),
         10 => (format!("api_key = \"{tok}\""), tok, Kind::Secret),
         11 => (format!("CLIENT_SECRET={tok}"), tok, Kind::Secret),
-        12 => (format!("curl -H \"Authorization: Bearer {tok}\" https://api.example.com"), tok, Kind::Secret),
-        13 => (format!("Authorization: Basic {}", b64(format!("{user}:{pw}").as_bytes(), false, true)), b64(format!("{user}:{pw}").as_bytes(), false, true), Kind::Secret),
-        14 => (format!("aws_secret_access_key = {}", r.from(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", 40)), String::new(), Kind::AwsSecret),
-        _ => (format!("비밀번호: {}", pw.replace([',', '"', '\''], "x")), String::new(), Kind::Password),
+        12 => (
+            format!("curl -H \"Authorization: Bearer {tok}\" https://api.example.com"),
+            tok,
+            Kind::Secret,
+        ),
+        13 => (
+            format!(
+                "Authorization: Basic {}",
+                b64(format!("{user}:{pw}").as_bytes(), false, true)
+            ),
+            b64(format!("{user}:{pw}").as_bytes(), false, true),
+            Kind::Secret,
+        ),
+        14 => (
+            format!(
+                "aws_secret_access_key = {}",
+                r.from(
+                    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+                    40
+                )
+            ),
+            String::new(),
+            Kind::AwsSecret,
+        ),
+        _ => (
+            format!("비밀번호: {}", pw.replace([',', '"', '\''], "x")),
+            String::new(),
+            Kind::Password,
+        ),
     };
     let vs = if vs.is_empty() {
         // value is the tail after the separator

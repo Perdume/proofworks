@@ -21,7 +21,11 @@ pub struct Dots<'a> {
 
 impl<'a> Dots<'a> {
     pub fn new(b: &'a [u8]) -> Dots<'a> {
-        Dots { b, q: VecDeque::new(), scanned: 0 }
+        Dots {
+            b,
+            q: VecDeque::new(),
+            scanned: 0,
+        }
     }
     /// Forget dots before `p` (no query will ask about them again).
     pub fn forget_before(&mut self, p: usize) {
@@ -40,7 +44,10 @@ impl<'a> Dots<'a> {
             }
             // scan forward to the next dot (or lim)
             let from = self.scanned.max(p.min(self.scanned));
-            match self.b[from..lim.min(self.b.len())].iter().position(|&c| c == b'.') {
+            match self.b[from..lim.min(self.b.len())]
+                .iter()
+                .position(|&c| c == b'.')
+            {
                 Some(k) => {
                     self.q.push_back(from + k);
                     self.scanned = from + k + 1;
@@ -101,24 +108,43 @@ pub struct Parsed {
 
 /// Parse a JWT starting at `i` within a base64url-and-dots run ending at `e`.
 pub fn parse_at(b: &[u8], i: usize, e: usize, dots: &mut Dots) -> Parsed {
-    let none = |h| Parsed { result: None, end: i, header_end: h };
-    let Some(d1) = dots.next(i, e.min(i + MAX_HEADER)) else { return none(e) };
-    let Some(d2) = dots.next(d1 + 1, e.min(d1 + 1 + MAX_PART)) else { return none(d1) };
+    let none = |h| Parsed {
+        result: None,
+        end: i,
+        header_end: h,
+    };
+    let Some(d1) = dots.next(i, e.min(i + MAX_HEADER)) else {
+        return none(e);
+    };
+    let Some(d2) = dots.next(d1 + 1, e.min(d1 + 1 + MAX_PART)) else {
+        return none(d1);
+    };
     let lim3 = e.min(d2 + 1 + MAX_PART);
     let d3 = dots.next(d2 + 1, lim3).unwrap_or(lim3);
     let (h, p, s) = (&b[i..d1], &b[d1 + 1..d2], &b[d2 + 1..d3]);
     if h.len() < 10 || p.is_empty() {
         return none(d1);
     }
-    let some = |r, end| Parsed { result: Some(r), end, header_end: d1 };
-    let Some(hd) = b64_decode(h) else { return some(Err("머리말이 base64url이 아님 (잘렸거나 바뀜)"), d3) };
+    let some = |r, end| Parsed {
+        result: Some(r),
+        end,
+        header_end: d1,
+    };
+    let Some(hd) = b64_decode(h) else {
+        return some(Err("머리말이 base64url이 아님 (잘렸거나 바뀜)"), d3);
+    };
     if !is_object(&hd) {
         return some(Err("머리말이 JSON이 아님"), d3);
     }
-    let Some(alg) = json_string_field(&hd, b"alg") else { return some(Err("머리말에 alg가 없음"), d3) };
+    let Some(alg) = json_string_field(&hd, b"alg") else {
+        return some(Err("머리말에 alg가 없음"), d3);
+    };
     if hd.windows(5).any(|w| w == b"\"enc\"") {
         // JWE: five parts
-        let Some(d4) = (d3 < e).then(|| dots.next(d3 + 1, e.min(d3 + 1 + MAX_PART))).flatten() else {
+        let Some(d4) = (d3 < e)
+            .then(|| dots.next(d3 + 1, e.min(d3 + 1 + MAX_PART)))
+            .flatten()
+        else {
             return some(Err("암호화 JWT의 부분이 모자람"), d3);
         };
         let lim5 = e.min(d4 + 1 + MAX_PART);

@@ -4,10 +4,13 @@
 //! masked); random look-alikes are Invalid (shown, not masked).
 mod common;
 use common::*;
-use secretscan::{mask, scan, Kind, Mode, Options, Verdict};
+use secretscan::{Kind, Mode, Options, Verdict, mask, scan};
 
 fn verdicts(doc: &str) -> Vec<(Kind, Verdict, &'static str)> {
-    scan(doc, &Options::default()).into_iter().map(|f| (f.kind, f.verdict, f.code)).collect()
+    scan(doc, &Options::default())
+        .into_iter()
+        .map(|f| (f.kind, f.verdict, f.code))
+        .collect()
 }
 
 #[test]
@@ -31,20 +34,34 @@ fn random_lookalikes_never_valid() {
         }
     }
     for _ in 0..20_000 {
-        let t = format!("AGE-SECRET-KEY-1{}", r.from(b"QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L", 58));
+        let t = format!(
+            "AGE-SECRET-KEY-1{}",
+            r.from(b"QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L", 58)
+        );
         let v = verdicts(&t);
         assert!(v.len() == 1 && v[0].1 == Verdict::Invalid, "{t}: {v:?}");
         n += 1;
         invalid += 1;
     }
     // the probe's look-alikes: prefix + 36 of one letter, digits, the alphabet
-    for t in ["ghp_".to_string() + &"x".repeat(36), "ghp_".to_string() + &"X".repeat(36), "ghp_".to_string() + &"0".repeat(36), "ghp_1234567890abcdefghijklmnopqrstuvwxyz".into()] {
+    for t in [
+        "ghp_".to_string() + &"x".repeat(36),
+        "ghp_".to_string() + &"X".repeat(36),
+        "ghp_".to_string() + &"0".repeat(36),
+        "ghp_1234567890abcdefghijklmnopqrstuvwxyz".into(),
+    ] {
         let v = verdicts(&t);
         assert!(v.len() == 1 && v[0].1 == Verdict::Invalid, "{t}: {v:?}");
     }
-    let m = mask(&format!("a ghp_{} b", "x".repeat(36)), &scan(&format!("a ghp_{} b", "x".repeat(36)), &Options::default()), Mode::Token);
+    let m = mask(
+        &format!("a ghp_{} b", "x".repeat(36)),
+        &scan(&format!("a ghp_{} b", "x".repeat(36)), &Options::default()),
+        Mode::Token,
+    );
     assert!(m.map.entries.is_empty() && m.skipped.len() == 1);
-    println!("false valid: 0 of {n} random look-alikes (ghp_, npm_, age); {invalid} Invalid, {one_edit} one edit from a valid token by chance");
+    println!(
+        "false valid: 0 of {n} random look-alikes (ghp_, npm_, age); {invalid} Invalid, {one_edit} one edit from a valid token by chance"
+    );
     assert!(one_edit < 5);
 }
 
@@ -63,7 +80,10 @@ fn one_char_edits() {
         }
         let e = String::from_utf8(b).unwrap();
         let v = verdicts(&e);
-        assert!(v.len() == 1 && v[0].1 == Verdict::Unverifiable && v[0].2 == "one-edit", "{e}: {v:?}");
+        assert!(
+            v.len() == 1 && v[0].1 == Verdict::Unverifiable && v[0].2 == "one-edit",
+            "{e}: {v:?}"
+        );
         edits += 1;
         // and the real one is Valid
         assert_eq!(verdicts(&t)[0].1, Verdict::Valid);
@@ -105,7 +125,11 @@ fn one_char_edits() {
         }
         let e = String::from_utf8(e).unwrap();
         for (kind, verdict, code) in verdicts(&e) {
-            assert!(!(kind == Kind::PrivateKey && verdict == Verdict::Valid), "{} edit at {k} still valid ({code})", sec.name);
+            assert!(
+                !(kind == Kind::PrivateKey && verdict == Verdict::Valid),
+                "{} edit at {k} still valid ({code})",
+                sec.name
+            );
         }
         key_edits += 1;
     }
@@ -122,10 +146,15 @@ fn one_char_edits() {
         let mut ls: Vec<String> = lines.iter().map(|x| x.to_string()).collect();
         ls[li] = String::from_utf8(l).unwrap();
         let e = ls.join("\n");
-        assert!(verdicts(&e).iter().all(|v| v.1 != Verdict::Valid), "pgp edit valid");
+        assert!(
+            verdicts(&e).iter().all(|v| v.1 != Verdict::Valid),
+            "pgp edit valid"
+        );
         key_edits += 1;
     }
-    println!("one-edit: {edits} single-character edits of GitHub/npm/age tokens never Valid (GitHub/npm: all recognized as one edit from a real token and masked); {key_edits} edits of RSA/DSA/PGP keys never Valid");
+    println!(
+        "one-edit: {edits} single-character edits of GitHub/npm/age tokens never Valid (GitHub/npm: all recognized as one edit from a real token and masked); {key_edits} edits of RSA/DSA/PGP keys never Valid"
+    );
 }
 
 #[test]
@@ -135,7 +164,12 @@ fn documented_examples_are_invalid() {
     let stripe = format!("sk_{}_{}", "live", "x".repeat(24));
     let slack = format!("xox{}-0000000000-0000000000-{}", "b", "x".repeat(24));
     let stripe_doc = format!("sk_{}_{}", "test", "4eC39HqLyjWDarjtT1zdp7dc");
-    let jwt_io = ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ", "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"].join(".");
+    let jwt_io = [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+        "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ",
+        "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+    ]
+    .join(".");
     let cases = [
         "AKIAIOSFODNN7EXAMPLE",
         "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
@@ -162,16 +196,45 @@ fn documented_examples_are_invalid() {
         let f = scan(c, &Options::default());
         assert!(!f.is_empty(), "nothing found in {c}");
         for x in &f {
-            assert_eq!(x.verdict, Verdict::Invalid, "{c}: {:?} {} {}", x.kind, x.code, x.why);
+            assert_eq!(
+                x.verdict,
+                Verdict::Invalid,
+                "{c}: {:?} {} {}",
+                x.kind,
+                x.code,
+                x.why
+            );
         }
         let m = mask(c, &f, Mode::Partial);
         assert_eq!(m.text, c, "invalid findings are shown, not masked");
         n += f.len();
     }
     // references are not findings at all
-    for c in ["password: ${DB_PASSWORD}", "token = os.environ[\"TOKEN\"]", "api_key: \"{{ .Values.apiKey }}\"", "DB_PASSWORD=$DB_PASSWORD", "password: str", "fn login(password: &str)", "token_type: bearer", "max_tokens: 4096", "secretName: my-app-secret", "password = getpass()", "login(user, password=pw)", "DB_PASSWORD=<your-password>"] {
+    for c in [
+        "password: ${DB_PASSWORD}",
+        "token = os.environ[\"TOKEN\"]",
+        "api_key: \"{{ .Values.apiKey }}\"",
+        "DB_PASSWORD=$DB_PASSWORD",
+        "password: str",
+        "fn login(password: &str)",
+        "token_type: bearer",
+        "max_tokens: 4096",
+        "secretName: my-app-secret",
+        "password = getpass()",
+        "login(user, password=pw)",
+        "DB_PASSWORD=<your-password>",
+    ] {
         let f = scan(c, &Options::default());
-        assert!(f.is_empty(), "{c}: {:?}", f.iter().map(|x| (x.kind, x.verdict, &x.why)).collect::<Vec<_>>());
+        assert!(
+            f.is_empty(),
+            "{c}: {:?}",
+            f.iter()
+                .map(|x| (x.kind, x.verdict, &x.why))
+                .collect::<Vec<_>>()
+        );
     }
-    println!("documented: {n} examples and placeholders from {} snippets all Invalid and left as they are; 12 references, templates and code snippets not reported", cases.len());
+    println!(
+        "documented: {n} examples and placeholders from {} snippets all Invalid and left as they are; 12 references, templates and code snippets not reported",
+        cases.len()
+    );
 }

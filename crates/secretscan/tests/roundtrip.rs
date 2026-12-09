@@ -4,7 +4,7 @@
 //! and Markdown rewrite them.
 mod common;
 use common::*;
-use secretscan::{mask_opts, partial, restore, scan, Map, MaskOptions, Mode, Options};
+use secretscan::{Map, MaskOptions, Mode, Options, mask_opts, partial, restore, scan};
 
 const TOKEN_LIKE: [&str; 12] = [
     "[GITHUB_TOKEN_1]",
@@ -80,7 +80,10 @@ fn rewrite(text: &str, spans: &[std::ops::Range<usize>], r: &mut Rng) -> String 
 
 #[test]
 fn roundtrip() {
-    let docs: usize = std::env::var("SECRETSCAN_DOCS").ok().and_then(|x| x.parse().ok()).unwrap_or(100_000);
+    let docs: usize = std::env::var("SECRETSCAN_DOCS")
+        .ok()
+        .and_then(|x| x.parse().ok())
+        .unwrap_or(100_000);
     let mut r = Rng::new(42);
     let opts = Options::default();
     let mut tokens = 0;
@@ -90,9 +93,16 @@ fn roundtrip() {
     for i in 0..docs {
         let d = doc(&mut r);
         let f = scan(&d, &opts);
-        let mo = MaskOptions { mode: Mode::Token, mask_invalid: r.chance(0.5) };
+        let mo = MaskOptions {
+            mode: Mode::Token,
+            mask_invalid: r.chance(0.5),
+        };
         // a fresh map, or one carried over a session of documents
-        let mut base = if i % 3 == 0 { Map::default() } else { session.clone() };
+        let mut base = if i % 3 == 0 {
+            Map::default()
+        } else {
+            session.clone()
+        };
         // A text that already holds a token the map knows (an earlier answer
         // pasted back) is restored to that token's value, by design: the
         // round trip is exact for texts the map knows no token of.
@@ -105,11 +115,22 @@ fn roundtrip() {
         // no secret survives in the masked text
         for (k, x) in f.iter().enumerate() {
             if !m.skipped.contains(&k) && x.span.len() >= 12 {
-                assert!(!m.text.contains(&d[x.span.clone()]), "secret left in masked text: {:?}\n{}", &d[x.span.clone()], m.text);
+                assert!(
+                    !m.text.contains(&d[x.span.clone()]),
+                    "secret left in masked text: {:?}\n{}",
+                    &d[x.span.clone()],
+                    m.text
+                );
             }
         }
         let back = restore(&m.text, &m.map);
-        assert_eq!(back.text, d, "round trip failed\nmasked: {}\nmap: {}", m.text, m.map.to_text());
+        assert_eq!(
+            back.text,
+            d,
+            "round trip failed\nmasked: {}\nmap: {}",
+            m.text,
+            m.map.to_text()
+        );
         assert_eq!(back.replaced, m.spans.len());
         if i % 4 == 0 {
             let w = rewrite(&m.text, &m.spans, &mut r);
@@ -118,7 +139,15 @@ fn roundtrip() {
             rewritten += 1;
         }
         // partial and full never panic and never contain the secret
-        let p = mask_opts(&d, &f, &MaskOptions { mode: Mode::Partial, mask_invalid: true }, &Map::default());
+        let p = mask_opts(
+            &d,
+            &f,
+            &MaskOptions {
+                mode: Mode::Partial,
+                mask_invalid: true,
+            },
+            &Map::default(),
+        );
         for x in &f {
             let pv = partial(x.kind, &d[x.span.clone()]);
             assert!(x.span.len() < 12 || !pv.contains(&d[x.span.clone()]));
@@ -127,5 +156,7 @@ fn roundtrip() {
         session = Map::from_text(&m.map.to_text()).unwrap();
         assert_eq!(session, m.map);
     }
-    println!("roundtrip: restore(mask(x)) == x on {docs} documents ({tokens} tokens; {rewritten} also after assistant-style rewrites; maps carried across documents, {carried_conflicts} documents already holding a known token started a fresh map; token maps survive their text form)");
+    println!(
+        "roundtrip: restore(mask(x)) == x on {docs} documents ({tokens} tokens; {rewritten} also after assistant-style rewrites; maps carried across documents, {carried_conflicts} documents already holding a known token started a fresh map; token maps survive their text form)"
+    );
 }

@@ -10,6 +10,26 @@ use core::cmp::Ordering;
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Big(pub Vec<u32>);
 
+impl Ord for Big {
+    fn cmp(&self, o: &Big) -> Ordering {
+        if self.0.len() != o.0.len() {
+            return self.0.len().cmp(&o.0.len());
+        }
+        for i in (0..self.0.len()).rev() {
+            if self.0[i] != o.0[i] {
+                return self.0[i].cmp(&o.0[i]);
+            }
+        }
+        Ordering::Equal
+    }
+}
+
+impl PartialOrd for Big {
+    fn partial_cmp(&self, o: &Big) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+
 impl Big {
     fn norm(mut v: Vec<u32>) -> Big {
         while v.last() == Some(&0) {
@@ -64,18 +84,6 @@ impl Big {
     /// Bit `i`.
     pub fn bit(&self, i: usize) -> bool {
         self.0.get(i / 32).is_some_and(|w| (w >> (i % 32)) & 1 == 1)
-    }
-    /// Compare.
-    pub fn cmp(&self, o: &Big) -> Ordering {
-        if self.0.len() != o.0.len() {
-            return self.0.len().cmp(&o.0.len());
-        }
-        for i in (0..self.0.len()).rev() {
-            if self.0[i] != o.0[i] {
-                return self.0[i].cmp(&o.0[i]);
-            }
-        }
-        Ordering::Equal
     }
     /// `self + o`.
     pub fn add(&self, o: &Big) -> Big {
@@ -234,7 +242,11 @@ fn shr(v: &[u32], s: u32) -> Vec<u32> {
     }
     let mut out = vec![0u32; v.len()];
     for i in 0..v.len() {
-        let hi = if i + 1 < v.len() { v[i + 1] << (32 - s) } else { 0 };
+        let hi = if i + 1 < v.len() {
+            v[i + 1] << (32 - s)
+        } else {
+            0
+        };
         out[i] = (v[i] >> s) | hi;
     }
     out

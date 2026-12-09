@@ -2,7 +2,7 @@
 //! few lines.
 mod common;
 use common::*;
-use secretscan::{mask, scan, Mode, Options};
+use secretscan::{Mode, Options, mask, scan};
 use std::time::Instant;
 
 pub fn corpus(mb: usize) -> String {
@@ -36,7 +36,13 @@ fn throughput() {
     let m = mask(&text, &f, Mode::Token);
     let dt2 = t2.elapsed().as_secs_f64();
     let mbs = text.len() as f64 / 1e6 / dt;
-    println!("throughput: scan {:.1} MB/s, token mask {:.1} MB/s, native ({} findings in {:.1} MB)", mbs, text.len() as f64 / 1e6 / dt2, f.len(), text.len() as f64 / 1e6);
+    println!(
+        "throughput: scan {:.1} MB/s, token mask {:.1} MB/s, native ({} findings in {:.1} MB)",
+        mbs,
+        text.len() as f64 / 1e6 / dt2,
+        f.len(),
+        text.len() as f64 / 1e6
+    );
     assert!(m.map.entries.len() > 1000);
     assert!(mbs > 5.0, "scan too slow: {mbs:.1} MB/s");
 }
