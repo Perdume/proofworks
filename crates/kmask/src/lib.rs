@@ -37,7 +37,32 @@ fn error(code: &str, message: &str) -> Output {
     Output { meta: m, data: Vec::new() }
 }
 
-/// Decode input bytes: UTF-8 with or without a byte order mark.
+/// A file read with [`hanenc`]: UTF-8, CP949 (옛 한글 형식) or UTF-16, detected.
+pub struct Input {
+    /// The text.
+    pub text: String,
+    /// The file started with a byte order mark.
+    pub bom: bool,
+    /// `ascii`, `utf-8`, `cp949`, `utf-16le`, `utf-16be` or `mixed`.
+    pub encoding: &'static str,
+    /// Characters that could not be decoded (became U+FFFD).
+    pub errors: usize,
+}
+
+/// Read a file of any Korean encoding into text.
+pub fn read_text(input: &[u8]) -> Input {
+    let d = hanenc::detect(input);
+    let bom = d.bom_len > 0;
+    if matches!(d.encoding, hanenc::Encoding::Ascii | hanenc::Encoding::Utf8) {
+        if let Ok(s) = std::str::from_utf8(&input[d.bom_len..]) {
+            return Input { text: s.to_owned(), bom, encoding: d.encoding.name(), errors: 0 };
+        }
+    }
+    let r = hanenc::decode_as(input, d.encoding);
+    Input { text: r.text, bom, encoding: d.encoding.name(), errors: r.errors }
+}
+
+/// Decode UTF-8 input with or without a byte order mark.
 pub fn decode(input: &[u8]) -> Result<(&str, bool), ()> {
     let (b, bom) = match input.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         Some(r) => (r, true),
@@ -85,15 +110,14 @@ pub fn scan_options(o: &Json) -> Options {
     }
 }
 
-/// Find personal data. Metadata:
-/// `{"table":bool,"delimiter":",","header":[..],"columns":[kind|null],
+/// Find personal data in a file of any Korean encoding. Metadata:
+/// `{"encoding":"utf-8|cp949|..","bom":bool,"errors":n,"table":bool,"delimiter":",","header":[..],"columns":[kind|null],
 ///   "findings":[[start,end,"kind","confidence","reason",detail],..],
 ///   "reasons":{"code":"설명",..},"labels":{"kind":"이름",..}}`; the bytes are
-/// the decoded text the offsets refer to.
+/// the decoded UTF-8 text the offsets refer to (pass it to [`apply`]).
 pub fn scan(input: &[u8], opts: &Json) -> Output {
-    let Ok((text, _bom)) = decode(input) else {
-        return error("encoding", "UTF-8 텍스트가 아니에요");
-    };
+    let inp = read_text(input);
+    let text = inp.text.as_str();
     let o = scan_options(opts);
     let table = match opts.get("table").and_then(Json::as_bool) {
         Some(true) => Some(kpii::cells(text).0),
@@ -108,7 +132,7 @@ pub fn scan(input: &[u8], opts: &Json) -> Output {
         None => (None, kpii::scan(text, &o)),
     };
     let mut m = String::with_capacity(64 + findings.len() * 48);
-    m.push_str("{\"table\":");
+    m.push_str(&format!("{{\"encoding\":\"{}\",\"bom\":{},\"errors\":{},\"table\":", inp.encoding, inp.bom, inp.errors));
     m.push_str(if layout.is_some() { "true" } else { "false" });
     if let Some(l) = &layout {
         m.push_str(",\"delimiter\":");

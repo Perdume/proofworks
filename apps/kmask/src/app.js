@@ -65,6 +65,7 @@
 
   // ---------------------------------------------------------------- state
   const S = {
+    raw: null,                // file bytes as dropped (any encoding)
     bytes: new Uint8Array(0), // UTF-8 text the findings refer to
     name: null,               // file name, null for pasted text
     bom: false,
@@ -90,32 +91,15 @@
   function setStatus(id, text, cls) { const el = $(id); el.textContent = text; el.className = 'status' + (cls ? ' ' + cls : ''); }
 
   // ---------------------------------------------------------------- input
-  function decodeFile(buf) {
-    let b = new Uint8Array(buf);
-    let bom = false;
-    if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) { b = b.subarray(3); bom = true; }
-    try {
-      new TextDecoder('utf-8', { fatal: true }).decode(b);
-      return { bytes: b, bom, converted: false };
-    } catch (e) {
-      // 옛 한글 형식 (CP949 / EUC-KR, WHATWG decoder)
-      const text = new TextDecoder('euc-kr').decode(b);
-      return { bytes: enc.encode(text), bom: false, converted: true };
-    }
-  }
-
   async function loadFile(file) {
-    const buf = await file.arrayBuffer();
-    const d = decodeFile(buf);
+    // the engine detects the encoding (UTF-8, CP949, UTF-16) and returns UTF-8
+    S.raw = new Uint8Array(await file.arrayBuffer());
     S.name = file.name;
-    S.bytes = d.bytes;
-    S.bom = d.bom;
-    S.converted = d.converted;
     $('src').hidden = true;
     show('filebox', true);
     $('fname').textContent = file.name;
     $('fsize').textContent = '(' + sizeText(file.size) + ')';
-    $('fnote').textContent = d.converted ? '옛 한글 형식(CP949)으로 저장된 파일이라 바꿔 읽었어요. 결과는 엑셀에서 열리는 UTF-8로 저장해요.' : '';
+    $('fnote').textContent = '';
     const lower = file.name.toLowerCase();
     await analyze(lower.endsWith('.csv') || lower.endsWith('.tsv') ? true : null);
   }
@@ -128,6 +112,7 @@
 
   function clearFile() {
     S.name = null;
+    S.raw = null;
     S.bytes = new Uint8Array(0);
     $('src').hidden = false;
     $('src').value = '';
@@ -143,12 +128,9 @@
   let scanSeq = 0;
   async function analyze(tableFlag) {
     const my = ++scanSeq;
-    if (!S.name) {
-      S.bytes = enc.encode($('src').value);
-      S.bom = false;
-      S.converted = false;
-    }
-    if (S.bytes.length === 0) {
+    const input = S.name ? S.raw : enc.encode($('src').value);
+    if (input.length === 0) {
+      S.bytes = input;
       show('step-review', false);
       show('step-mask', false);
       S.items = [];
@@ -156,12 +138,21 @@
     }
     const opts = { min: 'low', year: YEAR };
     if (tableFlag !== null && tableFlag !== undefined) opts.table = tableFlag;
-    const r = await engine.call('scan', S.bytes, opts);
+    const r = await engine.call('scan', input, opts);
     if (my !== scanSeq) return;
     if (r.meta.error) {
       $('summary').textContent = r.meta.message;
       show('step-review', true);
       return;
+    }
+    S.bytes = r.data;
+    S.bom = r.meta.bom;
+    S.converted = r.meta.encoding !== 'utf-8' && r.meta.encoding !== 'ascii';
+    if (S.name) {
+      const names = { cp949: '옛 한글 형식(CP949)', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16', mixed: 'UTF-8과 옛 한글이 섞인 형식' };
+      $('fnote').textContent = S.converted
+        ? names[r.meta.encoding] + '으로 저장된 파일이라 바꿔 읽었어요. 결과는 엑셀에서 열리는 UTF-8로 저장해요.' + (r.meta.errors ? ' 읽지 못한 글자 ' + r.meta.errors + '개는 �로 바뀌었어요.' : '')
+        : '';
     }
     S.meta = r.meta;
     S.table = r.meta.table;

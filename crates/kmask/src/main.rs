@@ -9,7 +9,9 @@ const USAGE: &str = "개인정보 가리개 (kmask)
   kmask restore FILE --table TABLE [-o OUT]
   kmask scan FILE [--json]
 
-FILE is a UTF-8 text or CSV/TSV file (`-` for standard input). Tables (.csv,
+FILE is a text or CSV/TSV file in UTF-8, CP949 (옛 한글) or UTF-16 (`-` for
+standard input); output is UTF-8 (with a BOM when the input had one or was CP949,
+so Excel opens it). Tables (.csv,
 .tsv, or text whose first row names personal-data columns) are read by column.
 mask writes OUT (default: standard output); with --style token (the default) it
 also writes the pseudonym table TABLE (default: OUT.kmask-table.txt), which
@@ -62,9 +64,6 @@ fn run() -> Result<(), String> {
     } else {
         std::fs::read(&file).map_err(|e| format!("{file}: {e}"))?
     };
-    if kmask::decode(&input).is_err() {
-        return Err(format!("{file}: UTF-8 텍스트가 아니에요. 엑셀의 'CSV UTF-8' 형식으로 저장하거나 웹 앱(옛 한글 형식도 읽음)을 쓰세요."));
-    }
     let lower = file.to_ascii_lowercase();
     let table_flag = if lower.ends_with(".csv") || lower.ends_with(".tsv") { "true" } else { "null" };
     let kinds_json = match &kinds {
@@ -76,6 +75,9 @@ fn run() -> Result<(), String> {
     let meta = kmask::json::parse(&scanned.meta).map_err(|e| e.to_string())?;
     if let Some(e) = meta.get("message").and_then(Json::as_str) {
         return Err(e.to_string());
+    }
+    if let Some(enc) = meta.get("encoding").and_then(Json::as_str).filter(|e| !matches!(*e, "utf-8" | "ascii")) {
+        eprintln!("kmask: {file}: {enc}로 읽었어요 (읽지 못한 글자 {}개)", meta.get("errors").and_then(Json::as_usize).unwrap_or(0));
     }
     let findings: Vec<&Json> = meta
         .get("findings")
@@ -124,7 +126,9 @@ fn run() -> Result<(), String> {
                 return Err(e.to_string());
             }
             let mut body = Vec::new();
-            if kmask::decode(&input).map(|d| d.1).unwrap_or(false) {
+            // a BOM keeps Excel from reading UTF-8 as the old encoding
+            let enc = meta.get("encoding").and_then(Json::as_str).unwrap_or("utf-8");
+            if meta.get("bom").and_then(Json::as_bool) == Some(true) || !matches!(enc, "utf-8" | "ascii") {
                 body.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
             }
             body.extend_from_slice(&m.data);
@@ -142,6 +146,7 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         "restore" => {
+            let input = scanned.data.clone();
             let tp = table.ok_or("restore needs --table TABLE")?;
             let t = std::fs::read_to_string(&tp).map_err(|e| format!("{tp}: {e}"))?;
             let mut o = String::from("{\"table\":");

@@ -1,7 +1,7 @@
 [package]
 name = "kmask"
 version = "0.1.0"
-description = "개인정보 가리개: mask Korean personal data before text goes to a chat assistant or a contractor, and put it back afterwards. CLI and a WebAssembly module for the offline single-file web app (engine: kpii)"
+description = "개인정보 가리개: mask Korean personal data before text goes to a chat assistant or a contractor, and put it back afterwards. CLI and a WebAssembly module for the offline single-file web app (engines: kpii, hanenc)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -19,6 +19,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 kpii = { version = "0.1.0", path = "../kpii" }
+hanenc = { version = "0.1.0", path = "../hanenc" }
 
 [[bin]]
 name = "kmask"
