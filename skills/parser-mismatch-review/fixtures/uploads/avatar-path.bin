@@ -1,0 +1,6 @@
+--X
+Content-Disposition: form-data; name="avatar"; filename="../../etc/cron.d/x"
+Content-Type: text/plain
+
+x
+--X--

@@ -1290,3 +1290,112 @@ So it no longer reports a missing program that a later key overrides.
 `tests/signing.rs` holds lint and doctor's quoted messages to the
 records.
 
+## 27. `merge.tool = vimdif`: git says so, then picks a tool of its own
+
+`merge.tool` and `diff.tool` travel in dotfiles to machines without the
+tool. `research/gitconfig/tools/probe.py` lists the tools `git mergetool
+--tool-help` and `git difftool --tool-help` know, then runs each listed
+name, and names git does not know, on a conflict and on a change, with
+PATH holding only git and the utilities its scripts use. Then it installs
+each program git looked for alone, as a stub. It ran on git 2.43 and
+2.52.0.
+
+- **35 tools, each with its own programs.** git 2.52.0 knows 34 names
+  for merges and 25 for diffs; 2.43 knows one fewer of each, because
+  `vscode` (which runs `code`) came in 2.47. `kompare` works only for
+  diffs, `tortoisemerge` and the numbered vimdiff variants
+  (`vimdiff1`..`3`, also `gvimdiff`, `nvimdiff`) only for merges. Some
+  tools take one of several programs: `bc`, `bc3` and `bc4` run `bcomp` or
+  `bcompare`, `kdiff3` runs `kdiff3` or `kdiff3.exe`, `tortoisemerge` runs
+  `tortoisegitmerge` or `tortoisemerge`. `codecompare` runs `CodeMerge`
+  for merges and `CodeCompare` for diffs. Names compare exactly: `Meld`
+  and `VIMDIFF` are unknown.
+- **An unknown configured tool:** `git mergetool` says "git config
+  option merge.tool set to unknown tool: vimdif", then "Resetting to
+  default...", and uses the first tool it finds on PATH (vimdiff, emerge,
+  ...) or stops with exit 1 when there is none. `git difftool` does the
+  same with `merge.tool` when `diff.tool` is unset, and names
+  `diff.tool` in its message even then. `git mergetool` never reads
+  `diff.tool`.
+- **A known tool whose program is missing:** git dies: "The merge tool
+  meld is not available as 'meld'" (exit 1), "The diff tool meld is not
+  available as 'meld'" (exit 128). Where a tool takes several programs,
+  git names the last one it tried (`bcompare`, `kdiff3.exe`).
+- **A tool of one's own:** `mergetool.<tool>.cmd` serves both commands,
+  `difftool.<tool>.cmd` only `git difftool`. `mergetool.<tool>.path`
+  replaces the program in both, `difftool.<tool>.path` only in `git
+  difftool`. With `-t NAME`, git 2.52.0 says "mergetool.NAME.cmd not set
+  for tool 'NAME'" for a name it does not know; 2.43's `git mergetool -t
+  vimdif` exits 1 without a word.
+
+`doctor` reports, on the `merge.tool` or `diff.tool` line that names the
+tool, with the commands it breaks and git's own message:
+- `UnknownTool` for a name git does not know and no `cmd` defines, with
+  the tool it most likely means (`vimdif` gives `vimdiff`), for a tool
+  the other command can use only (`merge.tool = kompare`), and for
+  `vscode`, which git before 2.47 does not know;
+- `MissingCommand` when none of the tool's programs (or its `path`) is
+  installed.
+
+`tests/tools.rs` holds `lint::TOOLS` to both releases' `--tool-help`
+lists, the program each names when missing, and every stub that ran.
+
+## 28. `http.sslBackend = openssl` stops every fetch on Ubuntu, though the documentation says it is ignored
+
+Corporate setups put TLS settings in `~/.gitconfig`: a CA bundle
+(`http.sslCAInfo`), a client certificate and key (`http.sslCert`,
+`http.sslKey`), and on Windows `http.sslBackend = schannel` to use the
+system's certificate store. These files travel in dotfiles to machines
+without the bundle, and to other platforms.
+`research/gitconfig/ssl/probe.py` makes a CA, a server and a client
+certificate with the `openssl` command, serves 404 over TLS and over plain
+HTTP on 127.0.0.1, and runs `git ls-remote` under 44 configurations from
+a global config file. It ran on git 2.43 (Ubuntu's, linked to
+`libcurl-gnutls`) and on git 2.52.0 built against libcurl with OpenSSL.
+
+- **`http.sslBackend`: git dies where libcurl lacks the library.** git's
+  documentation says the option "is ignored if cURL lacks support for
+  choosing the SSL backend at runtime". Measured, git passes it to
+  `curl_global_sslset`, which a libcurl built with one TLS library answers
+  with "unknown backend" for every other name, and git dies: "fatal:
+  Unsupported SSL backend 'openssl'. Supported SSL backends: gnutls". This
+  happens before any connection, for plain `http://` too, in every fetch,
+  pull, push, clone and `ls-remote`. Ubuntu's git 2.43 takes only `gnutls`
+  (and `GnuTLS`: names compare in any case); the OpenSSL build takes only
+  `openssl`. `schannel` and `secure-transport` die on both, and so does an
+  empty value. With no `=`, git sets no backend. `http.<url>.sslBackend`
+  applies to that URL.
+- **A CA file that names nothing kills HTTPS.** A missing
+  `http.sslCAInfo`, a directory or an empty value: "Problem with the SSL
+  CA cert (path? access rights?)" (GnuTLS) or "error setting certificate
+  file: PATH" (OpenSSL). `http.sslVerify = false`, `GIT_SSL_NO_VERIFY`
+  and `GIT_SSL_CAINFO` (when it names a file that exists) each rescue it.
+  `http.<url>.sslCAInfo` and `http.<url>.sslVerify` apply to that URL
+  only, over `http.*`. A missing `http.sslCAPath` changes nothing: with no
+  CA file, git fails as with neither set; with one, it succeeds.
+- **A client certificate or key that names nothing kills HTTPS.**
+  GnuTLS: "error reading X.509 key or certificate file". OpenSSL: git
+  takes the failure for an encrypted certificate, asks for its password
+  and, with no terminal, stops: "refusing to work with credential missing
+  host field". `http.sslVerify = false` does not help; `GIT_SSL_CERT` and
+  `GIT_SSL_KEY` replace the files. A key without a certificate is never
+  read, so a missing one is harmless.
+- **`:(optional)`** behaves as for the other path keys (§14): git 2.52.0
+  skips a missing file; 2.43 takes the prefix for part of the path and
+  dies.
+
+`lint` reports every `http.sslBackend` as a portability note
+(`SslBackend`). It reports as `BadValue` an empty one, a name no libcurl
+has ever known (`opensll`; `lint::SSL_BACKENDS` lists the 14 names curl
+has taken), and an empty `http.sslCAInfo` or `http.sslCert`.
+`lint::path_key` now holds `http.sslCAInfo`, `http.sslCert` and
+`http.sslKey`, also as `http.<url>.*`. `doctor` reports such a file that
+names nothing (`MissingPath`). It skips what git skips: the CA file when
+`http.sslVerify` is off for that URL or a `GIT_SSL_*` variable is set,
+the key when no certificate applies. It also reports `UnsupportedBackend`
+when this machine's `git-remote-https` links `libcurl-gnutls` and the
+backend is not `gnutls`, and `schannel` off Windows.
+
+`tests/ssl.rs` holds both releases' records to this: each file git died
+on, in the TLS library's words quoted by `path_key`, each rescue, the
+backends each release took, and lint's finding for every backend row.

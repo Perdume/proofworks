@@ -1,0 +1,29 @@
+encoding ascii (detected ascii, High, bom false, errors 0, first error line None)
+delimiter ';' header true rows 3 line ends LineEnds { crlf: 0, lf: 3, cr: 0 }
+irregular Irregular { quote_in_unquoted: 0, text_after_quote: 0, unterminated_quote: 0, bare_cr: 0 }
+
+[xlsx]
+excel_open one-column harmful 2 width 4 ragged []
+headline 엑셀에서 바로 열면 칸이 나뉘지 않고, 2칸의 값이 바뀌어요
+bad one-column: 칸이 세미콜론(;)로 나뉜 파일이라, 엑셀에서 바로 열면 한 줄이 A열 한 칸에 몰려 보여요
+bad leading-zero: 2칸: 맨 앞의 0이 사라져요 ('Code' 열)
+    e.g. 007 → 7
+info spaces: 앞뒤에 빈칸이 붙은 칸이 1개 있어요. 같은 값끼리 찾기·비교가 어긋날 수 있어요
+    e.g. A2: " Schrauben"
+col A "Artikel": text=false (text) none=2
+col B "Preis": text=false (text) none=2
+col C "Menge": text=false (numbers) typed=2
+col D "Code": text=true (header) leading-zero=2
+preview D2:leading-zero
+preview D3:leading-zero
+
+[legacy-csv]
+excel_open one-column harmful 2 width 4 ragged []
+headline 엑셀에서 바로 열면 칸이 나뉘지 않고, 2칸의 값이 바뀌어요
+bad one-column: 칸이 세미콜론(;)로 나뉜 파일이라, 엑셀에서 바로 열면 한 줄이 A열 한 칸에 몰려 보여요
+bad leading-zero: 2칸: 맨 앞의 0이 사라져요 ('Code' 열)
+    e.g. 007 → 7
+info spaces: 앞뒤에 빈칸이 붙은 칸이 1개 있어요. 같은 값끼리 찾기·비교가 어긋날 수 있어요
+    e.g. A2: " Schrauben"
+preview D2:leading-zero
+preview D3:leading-zero

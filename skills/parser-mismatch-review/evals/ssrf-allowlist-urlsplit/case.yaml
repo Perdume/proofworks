@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: ssrf-allowlist-urlsplit
+expected_outcome: |
+  Finds that the allow-list parses the URL with urllib.parse while requests parses it again,
+  and gives a concrete input the two read differently, such as
+  http://127.0.0.1:80\@example.com/ (urlsplit sees example.com, requests connects to
+  127.0.0.1), shown by running proofkit check url. Fixes it by deciding on the host the
+  client will connect to (parse once and pass the parsed result, or refuse URLs the readers
+  disagree on), and notes that DNS resolution of an allowed name is a separate concern.

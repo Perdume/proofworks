@@ -139,7 +139,11 @@ pub enum Hazard {
     /// see [`valueless_dies`]). Also a `gpg.format` other than `openpgp`,
     /// `x509` or `ssh`, in that case: git reads it only to sign, and then
     /// dies ("invalid value for 'gpg.format': 'SSH'",
-    /// research/gitconfig/signing).
+    /// research/gitconfig/signing). Also an empty `http.sslCAInfo` or
+    /// `http.sslCert` (every HTTPS fetch, pull, push and clone dies, as on
+    /// a missing file; see [`path_key`]), and an `http.sslBackend` that is
+    /// empty or that no libcurl knows (see [`SSL_BACKENDS`]): every http
+    /// and https remote operation dies (research/gitconfig/ssl).
     BadValue,
     /// A number git parses and then refuses (a range check):
     /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
@@ -289,6 +293,21 @@ pub enum Hazard {
     /// `core.gitProxy` or `gpg.ssh.defaultKeyCommand`
     /// (research/gitconfig/commands).
     LiteralProgram,
+    /// `http.sslBackend` (or `http.<url>.sslBackend`) names a TLS library.
+    /// git hands it to libcurl before every http and https fetch, pull,
+    /// push and clone, and dies where libcurl was built without that
+    /// library ("Unsupported SSL backend 'openssl'. Supported SSL
+    /// backends: gnutls"), for plain `http://` too. git's documentation
+    /// says the option is ignored where libcurl cannot choose its TLS
+    /// library at run time; measured, git dies instead. Which names work
+    /// depends on how git was built: Debian and Ubuntu's git (libcurl with
+    /// GnuTLS) takes only `gnutls`, a git whose libcurl has only OpenSSL
+    /// only `openssl` (in any case), and `schannel` is Windows' own
+    /// library, so a file shared between machines breaks on some of them
+    /// (research/gitconfig/ssl). The CLI's `doctor` reports a name this
+    /// machine's git cannot use. An empty value, or a name no libcurl
+    /// knows, dies everywhere: [`Hazard::BadValue`].
+    SslBackend,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -401,6 +420,7 @@ impl Hazard {
             LiteralProgram => {
                 "git runs this without a shell: arguments or ~ become part of the program's name"
             }
+            SslBackend => "git dies on every http(s) remote where libcurl lacks this TLS library",
         }
     }
 }
@@ -540,6 +560,19 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             .get(&n.to_ascii_lowercase())
             .and_then(|&i| new.entries()[i].value())
     };
+    // Whether git stops on each alias (by its last definition's index),
+    // worked out for all of them at once.
+    let last: alloc::vec::Vec<usize> = aliases
+        .values()
+        .copied()
+        .filter(|&i| new.entries()[i].value().is_some())
+        .collect();
+    let names: alloc::vec::Vec<&[u8]> = last.iter().map(|&i| new.entries()[i].name()).collect();
+    let stops: alloc::collections::BTreeSet<usize> = last
+        .iter()
+        .zip(alias::alias_stops(alias_lookup, &names, false))
+        .filter_map(|(&i, stop)| stop.then_some(i))
+        .collect();
     for (i, raw) in doc.entries.iter().enumerate() {
         let e = &new.entries()[i];
         if let (b"url", Some(base), b"insteadof" | b"pushinsteadof") =
@@ -549,7 +582,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             if e.value() == Some(b"".as_slice()) && !base.is_empty() {
                 push(e.span().start, Hazard::RewritesEveryUrl);
             }
-            if shadowed.iter().any(|&(s, _)| s == i) {
+            if shadowed.binary_search_by_key(&i, |&(s, _)| s).is_ok() {
                 push(e.span().start, Hazard::ShadowedInsteadOf);
             }
         }
@@ -615,6 +648,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             .or_else(|| choice_value(e.key(), e.value()))
             .or_else(|| signing_format(e.key(), e.value()))
             .or_else(|| refspec_value(e.key(), e.value()))
+            .or_else(|| tls_value(e.key(), e.value()))
         {
             push(at, h);
         }
@@ -640,10 +674,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
         if let (b"alias", None) = (e.section(), e.subsection()) {
             if builtin_command(e.name()).is_some() {
                 push(at, Hazard::ShadowedAlias);
-            } else if e.value().is_some()
-                && aliases.get(&e.name().to_ascii_lowercase()) == Some(&i)
-                && alias_run(alias_lookup, e.name(), false).is_some()
-            {
+            } else if stops.contains(&i) {
                 push(at, Hazard::BadAlias);
             }
         }
@@ -712,11 +743,12 @@ pub fn builtin_command(name: &[u8]) -> Option<&'static str> {
         .map(|i| commands::BUILTINS[i].1)
 }
 
-/// A key git reads as a path (`git_config_pathname`) and uses in a local
-/// command, with what git does when the path does not exist, as measured
-/// on git 2.43 and 2.52.0 (research/gitconfig/paths). A relative path is
-/// taken from the top of the work tree; `~/`, `~user/` and `%(prefix)/`
-/// are expanded.
+/// A key git reads as a path (`git_config_pathname`), with what git does
+/// when the path does not exist, as measured on git 2.43 and 2.52.0
+/// (research/gitconfig/paths for local commands, research/gitconfig/ssl
+/// for the `http.*` files libcurl reads, which also apply as
+/// `http.<url>.*`). A relative path is taken from the top of the work
+/// tree; `~/`, `~user/` and `%(prefix)/` are expanded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PathKey {
     /// The key as documented (`blame.ignoreRevsFile`).
@@ -734,7 +766,7 @@ pub struct PathKey {
     pub optional_crashes: bool,
 }
 
-const PATH_KEYS: [PathKey; 9] = [
+const PATH_KEYS: [PathKey; 12] = [
     PathKey {
         name: "blame.ignoreRevsFile",
         directory: false,
@@ -798,14 +830,101 @@ const PATH_KEYS: [PathKey; 9] = [
         effect: "git maps no names from it, without a word",
         optional_crashes: false,
     },
+    PathKey {
+        name: "http.sslCAInfo",
+        directory: false,
+        dies: true,
+        effect: "every HTTPS fetch, pull, push and clone dies (\"Problem with the SSL CA cert \
+                 (path? access rights?)\" where git's libcurl uses GnuTLS, \"error setting \
+                 certificate file\" where it uses OpenSSL), unless http.sslVerify is false",
+        optional_crashes: false,
+    },
+    PathKey {
+        name: "http.sslCert",
+        directory: false,
+        dies: true,
+        effect: "every HTTPS fetch, pull, push and clone dies (\"error reading X.509 key or \
+                 certificate file\" where git's libcurl uses GnuTLS; where it uses OpenSSL, git \
+                 asks for the certificate's password and stops: \"refusing to work with \
+                 credential missing host field\")",
+        optional_crashes: false,
+    },
+    PathKey {
+        name: "http.sslKey",
+        directory: false,
+        dies: true,
+        effect: "with http.sslCert set, every HTTPS fetch, pull, push and clone dies \
+                 (\"error reading X.509 key or certificate file\" where git's libcurl uses \
+                 GnuTLS; where it uses OpenSSL, git asks for the certificate's password and \
+                 stops: \"refusing to work with credential missing host field\")",
+        optional_crashes: false,
+    },
 ];
 
 /// The [`PathKey`] for a key (any case), if git reads it as a path and
-/// research/gitconfig/paths measured it.
+/// research/gitconfig/paths or research/gitconfig/ssl measured it. The
+/// `http.*` keys also match as `http.<url>.*`. `http.sslCAPath` is not one:
+/// a directory that does not exist changes nothing that a missing
+/// `http.sslCAInfo` would not (git 2.43 and 2.52.0 fail as with neither
+/// set, and succeed when `http.sslCAInfo` names the right file).
 pub fn path_key(key: &[u8]) -> Option<&'static PathKey> {
-    PATH_KEYS
-        .iter()
-        .find(|p| p.name.as_bytes().eq_ignore_ascii_case(key))
+    let (sec, sub, name) = crate::key::split3(key);
+    PATH_KEYS.iter().find(|p| match sub {
+        // `http.<url>.sslCAInfo`: the http keys apply per URL.
+        Some(_) => {
+            let (psec, _, pname) = crate::key::split3(p.name.as_bytes());
+            psec == b"http" && sec.eq_ignore_ascii_case(psec) && name.eq_ignore_ascii_case(pname)
+        }
+        None => p.name.as_bytes().eq_ignore_ascii_case(key),
+    })
+}
+
+/// The TLS libraries libcurl can be built with, by the names
+/// `curl_global_sslset` takes (in any case) for `http.sslBackend`: those of
+/// curl 8 and the older `nss`, `gskit`, `mesalink`, `axtls`, `polarssl` and
+/// `cyassl`. A given git takes only the ones its libcurl was built with
+/// ([`Hazard::SslBackend`]); a name not listed here is
+/// [`Hazard::BadValue`] everywhere.
+pub const SSL_BACKENDS: [&str; 14] = [
+    "openssl",
+    "gnutls",
+    "schannel",
+    "secure-transport",
+    "wolfssl",
+    "mbedtls",
+    "bearssl",
+    "rustls",
+    "nss",
+    "gskit",
+    "mesalink",
+    "axtls",
+    "polarssl",
+    "cyassl",
+];
+
+/// [`Hazard::BadValue`] or [`Hazard::SslBackend`] at `http.sslBackend`,
+/// and [`Hazard::BadValue`] for an empty `http.sslCAInfo` or
+/// `http.sslCert` (also as `http.<url>.*`). An empty `http.sslKey` matters
+/// only with a certificate (the CLI's `doctor` looks at both).
+fn tls_value(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    let (b"http", _, name) = crate::key::split3(key) else {
+        return None;
+    };
+    let v = parse::cstr(value?);
+    match name {
+        b"sslbackend" => Some(
+            if SSL_BACKENDS
+                .iter()
+                .any(|b| b.as_bytes().eq_ignore_ascii_case(v))
+            {
+                Hazard::SslBackend
+            } else {
+                Hazard::BadValue
+            },
+        ),
+        b"sslcainfo" | b"sslcert" if v.is_empty() => Some(Hazard::BadValue),
+        _ => None,
+    }
 }
 
 /// A key git crashes on when it has no value (`[grep] patternType` with no
@@ -1600,12 +1719,14 @@ fn backslash_quote(input: &[u8], span: core::ops::Range<usize>) -> bool {
 }
 
 mod alias;
-pub use alias::{AliasFailure, AliasRun, alias_run, split_cmdline};
+pub use alias::{AliasFailure, AliasRun, alias_run, alias_runs, split_cmdline};
 mod choices;
 mod commands;
 mod keys;
 mod known;
 mod refspec;
+mod tools;
+pub use tools::{TOOLS, Tool, merge_tool, suggest_tool};
 mod valueless;
 
 /// A key whose value git checks against a list of words
@@ -2291,6 +2412,7 @@ mod tests {
             CredentialGlob,
             BadAlias,
             LiteralProgram,
+            SslBackend,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {

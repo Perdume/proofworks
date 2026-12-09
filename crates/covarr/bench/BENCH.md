@@ -9,15 +9,15 @@ re-run with `make verify-full`.
 ## Gate 3 result
 
 ```
-bench: 39 instances, 35 with a greedy baseline; geomean covarr/best-greedy = 0.796 (gate <= 0.90); vs lattice-engine = 0.928 (informational)
+bench: 39 instances, 35 with a greedy baseline; geomean covarr/best-greedy = 0.781 (gate <= 0.90); vs lattice-engine = 0.912 (informational)
 gate: benchmark passed
 ```
 
 * covarr is at or below the best of IPOG-F, AETG and allpairspy on all 35
-  instances that have one of them, and 20.4 % smaller in geometric mean.
+  instances that have one of them, and 21.9 % smaller in geometric mean.
 * It is also at or below pict-engine and lattice-engine on every one of the
-  39 instances (lattice-engine is the strongest baseline; covarr is 7.2 %
-  smaller in geometric mean, equal on 11, smaller on 28).
+  39 instances (lattice-engine is the strongest baseline; covarr is 8.8 %
+  smaller in geometric mean, equal on 9, smaller on 30).
 * Every unconstrained number is a certificate in `catalog/bench/<id>.ca`
   (checked by both verifiers). Every constrained number is a TSV in
   `bench/constrained/<id>.tsv`, re-checked by the independent
@@ -59,15 +59,15 @@ Bold: covarr at or below every other tool.
 | u3-30-3 | 3 | 3^30 | no | 106 | 106 | - | 110 | 96 | **93** | 0.877 | 0.969 |
 | u3-16-2 | 3 | 2^16 | no | 22 | 23 | - | 23 | 18 | **18** | 0.818 | 1.000 |
 | u3-20-2 | 3 | 2^20 | no | 25 | 26 | - | 25 | 21 | **18** | 0.720 | 0.857 |
-| u3-50-2 | 3 | 2^50 | no | 36 | 38 | - | 40 | 31 | **31** | 0.861 | 1.000 |
+| u3-50-2 | 3 | 2^50 | no | 36 | 38 | - | 40 | 31 | **30** | 0.833 | 0.968 |
 | u3-10-4 | 3 | 4^10 | no | 155 | 149 | - | 156 | 140 | **112** | 0.752 | 0.800 |
-| u3-20-4 | 3 | 4^20 | no | 215 | 212 | - | 224 | 200 | **184** | 0.868 | 0.920 |
+| u3-20-4 | 3 | 4^20 | no | 215 | 212 | - | 224 | 200 | **127** | 0.599 | 0.635 |
 | u3-10-5 | 3 | 5^10 | no | 299 | 287 | - | 308 | 277 | **225** | 0.784 | 0.812 |
-| u4-13-2 | 4 | 2^13 | no | 49 | 48 | - | 53 | 34 | **34** | 0.708 | 1.000 |
+| u4-13-2 | 4 | 2^13 | no | 49 | 48 | - | 53 | 34 | **32** | 0.667 | 0.941 |
 | u4-20-2 | 4 | 2^20 | no | 65 | 61 | - | 67 | 56 | **39** | 0.639 | 0.696 |
 | u4-30-2 | 4 | 2^30 | no | 80 | 76 | - | 81 | 71 | **58** | 0.763 | 0.817 |
-| u4-10-3 | 4 | 3^10 | no | 228 | 220 | - | 230 | 200 | **183** | 0.832 | 0.915 |
-| u4-15-3 | 4 | 3^15 | no | 302 | 288 | - | 314 | 280 | **255** | 0.885 | 0.911 |
+| u4-10-3 | 4 | 3^10 | no | 228 | 220 | - | 230 | 200 | **159** | 0.723 | 0.795 |
+| u4-15-3 | 4 | 3^15 | no | 302 | 288 | - | 314 | 280 | **237** | 0.823 | 0.846 |
 | m2-a | 2 | 5^1 3^8 2^2 | no | - | 21 | 24 | 21 | 15 | **15** | 0.714 | 1.000 |
 | m2-b | 2 | 7^1 6^1 5^1 4^5 3^8 2^3 | no | - | 54 | 42 | 50 | 42 | **42** | 1.000 | 1.000 |
 | m2-c | 2 | 5^1 4^4 3^11 2^5 | no | - | 32 | 29 | 32 | 23 | **22** | 0.759 | 0.957 |
@@ -107,13 +107,30 @@ Bold: covarr at or below every other tool.
     (Roux doubling of Bush orthogonal arrays), u4-20-2 39 vs 56 (Hadamard(20)
     fold-over, 40 rows, then one row removed by annealing), u3-20-2 18 vs 21
     (Roux doubling of PB12).
+* **Covering perfect hash families.** For strength 3 and up with a
+  prime-power number of symbols, `covarr ca` tries a CPHF right after the
+  greedy and algebraic starts (`cphf::construct`, a deterministic work
+  budget of 3e7, well under a second here). It gives the start of u3-20-4
+  (CPHF(2; 20, 4, 3), 127 rows, was 172: the best known size), u4-10-3
+  (CPHF(2; 10, 3, 4) in Sherwood's affine form, 159, was 170) and u4-15-3
+  (CPHF(3; 15, 3, 4), 237, was 255). On u3-30-3 its 99-row start shrinks
+  the coset-union budget split, and the run ends at 93 (coset union, no row
+  deleted in time) instead of 92.
+* **Coset unions (since GAPS.md G3).** For strength 3 and up with a prime
+  number of symbols, `covarr ca` first runs a portfolio of coset unions of
+  balanced linear codes (`coset::portfolio`, tabu over the coset leaders,
+  at most 15 % of the time). It gives the start of u4-13-2 (32 = CAN(4,13,2),
+  was 34), u3-30-3 (93) and u3-50-2 (32, final 30, was 31); before the CPHF
+  stage it also gave u4-10-3 (171, final 170).
 * **Literature, honestly.** These are test-generation baselines, not the
-  best known covering arrays. The best-known tables (Colbourn's CA tables)
-  were behind a sign-in wall from the build container, so the table does not
-  claim any instance beats a published bound; `records.toml` is empty for
-  that reason. u4-13-2 is 34 here against CAN(4,13,2) = 32
-  (arXiv:1711.10040): `covarr ca` does not try coset unions, whose time to
-  success varies too much by seed for a 60 s run; `covarr coset 4 13 2 2 8`
-  finds 32 (see `catalog/anchors/README.md`).
+  best known covering arrays. The best known sizes (Colbourn's tables as of
+  November 2024 plus the living table that continues them) are in
+  [`research/covarr/bounds.tsv`](../../../research/covarr/bounds.tsv). Of
+  the 13 strength-3 and 4 instances it covers, covarr equals the best known
+  size on 5 (u3-12-3 45, u3-20-2 18, u4-13-2 32 = CAN(4,13,2), u4-20-2 39,
+  u3-20-4 127) and is above it on 8 (u3-16-2 18 vs 17, u3-50-2 30 vs 28,
+  u4-30-2 58 vs 56, u3-10-4 112 vs 100, u4-10-3 159 vs 156, u3-30-3 93 vs
+  79, u4-15-3 237 vs 219, u3-20-3 75 vs 59). `records.toml` lists nothing
+  because nothing here is smaller.
 * Wall-clock note: time-limited runs depend on machine speed; the fixed
   `--moves`/`--group-moves` budgets are deterministic (gate 5).
