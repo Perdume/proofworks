@@ -1,0 +1,8 @@
+{
+  "name": "httpcache-oracle",
+  "private": true,
+  "description": "Pinned oracle for crates/httpcache: http-cache-semantics (used by got, make-fetch-happen/npm, cacheable-request)",
+  "dependencies": {
+    "http-cache-semantics": "4.3.0"
+  }
+}

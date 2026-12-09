@@ -2,8 +2,15 @@
 
 use hwpxwrite::*;
 
+/// The demo with a picture added.
 fn parts() -> Vec<Part> {
-    write(&demo::demo(), &Options::basic())
+    let mut d = demo::demo();
+    let png = [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
+    ];
+    d.blocks.push(Block::Image(Image { data: png.to_vec(), width: 0, height: 0, alt: String::new() }));
+    write(&d, &Options::basic())
 }
 
 fn edit(parts: &mut [Part], name: &str, from: &str, to: &str) {
@@ -75,6 +82,12 @@ fn each_broken_rule_is_reported() {
             }),
         ),
         ("secCnt", Box::new(|p| edit(p, "Contents/header.xml", r#"secCnt="1""#, r#"secCnt="2""#))),
+        ("is not a picture in the manifest", Box::new(|p| edit(p, "Contents/section0.xml", r#"binaryItemIDRef="image1""#, r#"binaryItemIDRef="image9""#))),
+        ("media-type", Box::new(|p| edit(p, "Contents/content.hpf", r#"media-type="image/png""#, r#"media-type="image/gif""#))),
+        ("is not in the manifest", Box::new(|p| p.push(Part { name: "BinData/image7.png".into(), data: vec![0x89], compress: false }))),
+        ("is not a picture", Box::new(|p| p.iter_mut().find(|x| x.name == "BinData/image1.png").unwrap().data = b"text".to_vec())),
+        ("overlaps another cell", Box::new(|p| edit(p, "Contents/section0.xml", r#"<hp:cellSpan colSpan="1" rowSpan="1"/>"#, r#"<hp:cellSpan colSpan="2" rowSpan="1"/>"#))),
+        ("marked stored", Box::new(|p| p.iter_mut().find(|x| x.name == "Contents/section0.xml").unwrap().compress = false)),
     ];
     for (want, f) in cases {
         let mut p = parts();

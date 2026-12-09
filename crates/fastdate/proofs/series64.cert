@@ -1,0 +1,953 @@
+# fastdate series64 certificate (format 1). Regenerate: fastdate series-cert; check: fastdate check-series FILE
+# OP-09: the 64-bit range claims of Ben Joffe's date/time articles. PROOF.md sections 6-9.
+# [function]: residue classes x = period*t + s, v = c + d*t (mod 2^width), correct iff v in [a, b);
+#   classes_sha256 hashes the 104-byte class records (s, c, d, a, b, t_lo, t_hi) in s order.
+# [ordinal64]: pieces (p, q_lo..=q_hi) with constant (A, ijy, B, O); pieces_sha256 hashes the 45-byte records.
+format = 1
+
+[function get_weekday_64]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 144115188075855872
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 4ac7565febae4b24faa200114c8c7bddf1504a0755542f049b41a2b71f7e2ef3
+verdict = exact
+
+[function get_weekday_64e1]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 2882303761517117440
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 7f6532c083973b8cbb5a234de4ef324cab0ec5e35ce8a8b9b06b69cb3ce4436c
+verdict = exact
+
+[function get_weekday_64e2]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 5476377146882523136
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = b02dface1f1ab09902581bd7de0fe270366fbf9f1fbff5b1cf3228b3d6cfcb16
+verdict = exact
+
+[function get_weekday_64e3]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 8070450532247928832
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 2884ccf046723ef00ce0600faca0e9b81ffcf4cd7a3cd3c4d6bb2b2372f68e05
+verdict = exact
+
+[function get_weekday_64unix]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 10664523917613334528
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 17e533346a90ce3d8e954b82a77865e04bae56eae3fdd4ae3f011830312aea5b
+verdict = exact
+
+[function get_weekday_64e5]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 13402712491054596096
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 9770fee9c730cf4cdc1816d5b4ab72109e93eb41d673f6d3db2e18a03f04b220
+verdict = exact
+
+[function get_weekday_64e6]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 15924728282382073856
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 628f32aab8a1c940be3a7b43e0a97276347f3c665f1c4868b017131d92337cdf
+verdict = exact
+
+[function get_weekday_u64]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 144115188075855872
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 2b21b335519bd9da1b4c625d74a16c1e15fdf3ec994fafe2d437a9cbc2dd2d3f
+verdict = exact
+
+[function get_weekday_u64e1]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 2882303761517117440
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 64a60dae28478639f1947170db4301282cb05974c6877b522a47d0be3ae9b620
+verdict = exact
+
+[function get_weekday_u64e2]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 5476377146882523136
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = baa8a8204538b8eaaf54dd989da29fa72fde0d0a24329d70b849db749c60c71a
+verdict = exact
+
+[function get_weekday_u64e3]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 8070450532247928832
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = ad9a018243a8583aba312d23fcc55ecac05c13a017390acac3ec82234422ddbd
+verdict = exact
+
+[function get_weekday_u64unix]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 10664523917613334528
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 2640c40d2ac4999fb9c3d744682ac56a1c2410158ea388d9c70fc0a970441e4e
+verdict = exact
+
+[function get_weekday_u64e5]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 13402712491054596096
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 2ef7374aa898cfe92afab3c80aac0fca0e0474bc6603bd901b734e9d8f76b905
+verdict = exact
+
+[function get_weekday_u64e6]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 15924728282382073856
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 932e14d8fd5a6b19be965786b0a6db6be8bddb39d0ec29dea3bcae2cdccdb81d
+verdict = exact
+
+[function get_weekday_64iso7]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 18374686479671623680
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 3357364f1bf8bd550b1e482d19bfb715cb63dc4c18199ef17b989f0537050dfa
+verdict = exact
+
+[function get_weekday_64iso1]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 2449958197289549824
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 8991103bd79de582b0f6bd187fca86065ebf917626c7bc4b77ceeeee529f28aa
+verdict = exact
+
+[function get_weekday_64iso2]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 5188146770730811392
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = f6bf3cd9b0aa84a7d47b5bfcaf87bbea74525c26a4b0fdfe0f66f5bc0d471256
+verdict = exact
+
+[function get_weekday_64iso3]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 7782220156096217088
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 62d227214c798f06e20b0ab688be461b9f239f33d601d64dd5efa5bd377e4f99
+verdict = exact
+
+[function get_weekday_64iso]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 10376293541461622784
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 4c16c87d8a4ce2ac080f20a03eb973bb8a95128c564ae760018d460d82a4aaaa
+verdict = exact
+
+[function get_weekday_64iso5]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 12970366926827028480
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 1cc59c7c1eb16c7e7c54d94bfd823541bc9df04cab6cd30d0b76108c2d3a3511
+verdict = exact
+
+[function get_weekday_64iso6]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 15708555500268290048
+shifts = 2,5
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -9223372036854775808..=9223372036854775807
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = 01c57f2c756f3d6c26477cee0248ba761a89ed12ddc9d79b0d6a6863b9c97d24
+verdict = exact
+
+[function get_weekday_u64iso7]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 18374686479671623680
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 0d271bfd7af9cc87ae636aa9bc0f7909a566c29e02e012d0ec1bb7e9a6950da1
+verdict = exact
+
+[function get_weekday_u64iso1]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 2449958197289549824
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 371a9941e2a71857189aaf92ec1d00d2022a068fabc84d4963400911813df1f3
+verdict = exact
+
+[function get_weekday_u64iso2]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 5188146770730811392
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = d0009a5e858cb85a50bfb412b62ae45be40e2fcc0c23a0f98da240f8e926d451
+verdict = exact
+
+[function get_weekday_u64iso3]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 7782220156096217088
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 9dcf87c7d7907e0db7a7f47a7a7031add7fd51586646f313dbe0c3b5f7c453f0
+verdict = exact
+
+[function get_weekday_u64iso]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 10376293541461622784
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 332edc65525ba750bc541709b352302921aca087553abdc7bc243eb9e5baaee4
+verdict = exact
+
+[function get_weekday_u64iso5]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 12970366926827028480
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 96f26cfe5c0fa16da3a97acbc290aede2f72259028c20c443c3caf76967ed776
+verdict = exact
+
+[function get_weekday_u64iso6]
+article = fast-day-of-week
+width = 64
+period = 224
+m = 2635249153387078802
+z = 15708555500268290048
+shifts = 2,5
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=18446744073709551615
+proved = 0..=18446744073709551615
+fail_below = -
+fail_above = -
+classes_sha256 = 426dc4980c433e3c4d62f89ae02d287bc50759d058846844650bcb91e544edc2
+verdict = exact
+
+[function get_weekday_64_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 164662861375733760
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230528005926027270..=230640595916711531
+proved = -230528005926027270..=230640595916711531
+fail_below = -230528005926027271
+fail_above = 230640595916711532
+classes_sha256 = 651679abfc4515cb8bb3100a861da627b36338b2bbe7b7a43e077dcf4d4ddaa3
+verdict = exact
+
+[function get_weekday_64e1_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 2799831593340895232
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230415415935343002..=230753185907395792
+proved = -230415415935343002..=230753185907395792
+fail_below = -230415415935343003
+fail_above = 230753185907395793
+classes_sha256 = e90262b1d696a077be3b7d5bda0ca36c255bfe44803d4ad163537e41bd4bef47
+verdict = exact
+
+[function get_weekday_64e2_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 5435281800282767360
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230696890912053658..=230471710930685136
+proved = -230696890912053658..=230471710930685136
+fail_below = -230696890912053659
+fail_above = 230471710930685137
+classes_sha256 = 9e7399fd8e6fd0658e2081c2acd6cf60134f99ff2a310ee5f616c2b10d75aed3
+verdict = exact
+
+[function get_weekday_64e3_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 8070450532247928832
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230584300921369397..=230584300921369397
+proved = -230584300921369397..=230584300921369397
+fail_below = -230584300921369398
+fail_above = 230584300921369398
+classes_sha256 = b210dfdceca6ac31bf96aee985a8c7c058df7b5804299c966859d7051dc3ebdd
+verdict = exact
+
+[function get_weekday_64unix_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 10705619264213090304
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230471710930685136..=230696890912053658
+proved = -230471710930685136..=230696890912053658
+fail_below = -230471710930685137
+fail_above = 230696890912053659
+classes_sha256 = 054599d257c1bf57c0254bbfaebbbe1cdf45208586266ce2dd227ce326a79115
+verdict = exact
+
+[function get_weekday_64e5_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 13341069471154962432
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230753185907395792..=230415415935343002
+proved = -230753185907395792..=230415415935343002
+fail_below = -230753185907395793
+fail_above = 230415415935343003
+classes_sha256 = 5ae4c587974484e0cd99663bf830b8c6bbb5e3f490074322711f991b9403d313
+verdict = exact
+
+[function get_weekday_64e6_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 15976238203120123904
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230640595916711531..=230528005926027263
+proved = -230640595916711531..=230528005926027263
+fail_below = -230640595916711532
+fail_above = 230528005926027264
+classes_sha256 = 10b430402102ae68bb4eddf7e657fb3b4f16c85b3e9ef5e90b463ad18bf0451f
+verdict = exact
+
+[function get_weekday_u64_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 0
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461168601842738795
+proved = 0..=461168601842738795
+fail_below = -
+fail_above = 461168601842738796
+classes_sha256 = 52d52ea9fa445050ab60abf7b38b04a5afb34610de96620514f6092a6b274b77
+verdict = exact
+
+[function get_weekday_u64e1_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 2635249153387078798
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461168601842738801
+proved = 0..=461168601842738801
+fail_below = -
+fail_above = 461168601842738802
+classes_sha256 = d59c67fbae5e6c1ec961b33562765a1759143a7bde5561b0d4aee4dfb48ff3e7
+verdict = exact
+
+[function get_weekday_u64e2_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 5270498306774157601
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461168601842738800
+proved = 0..=461168601842738800
+fail_below = -
+fail_above = 461168601842738801
+classes_sha256 = aff8779ce1938a66079b982a691250dce810cc160dfb96c8523b2a5733311914
+verdict = exact
+
+[function get_weekday_u64e3_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 7905747460161236404
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461168601842738799
+proved = 0..=461168601842738799
+fail_below = -
+fail_above = 461168601842738800
+classes_sha256 = ed5ee539146c95f21317acf5be2a5c81f236c33b737e1e233d42ad87b27d65b0
+verdict = exact
+
+[function get_weekday_u64unix_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 10540996613548315207
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461168601842738798
+proved = 0..=461168601842738798
+fail_below = -
+fail_above = 461168601842738799
+classes_sha256 = 24cad6f2b332ee8131d2d23f0685a9022edf01d1746aaee14c51e060277c8e69
+verdict = exact
+
+[function get_weekday_u64e5_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 13176245766935394010
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461168601842738797
+proved = 0..=461168601842738797
+fail_below = -
+fail_above = 461168601842738798
+classes_sha256 = 0253a33326e5cf3353f7ed7d38753c74b0e1d35ef2a385f2dc1332da0f030b31
+verdict = exact
+
+[function get_weekday_u64e6_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 15811494920322472813
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461168601842738796
+proved = 0..=461168601842738796
+fail_below = -
+fail_above = 461168601842738797
+classes_sha256 = 600bfa862c267a17382ed69dbdf3b82696463c3c3b569d94c89e72c935ddf8f1
+verdict = exact
+
+[function get_weekday_64iso7_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 18282081212333817856
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230640595916711531..=230528005926027263
+proved = -230640595916711531..=230528005926027263
+fail_below = -230640595916711532
+fail_above = 230528005926027264
+classes_sha256 = b174463aa75f06b97b786653c21901c4e4dc101d712a1b3af266c5de480c7dae
+verdict = exact
+
+[function get_weekday_64iso1_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 2470505870589427712
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230528005926027270..=230640595916711531
+proved = -230528005926027270..=230640595916711531
+fail_below = -230528005926027271
+fail_above = 230640595916711532
+classes_sha256 = 832c2dbf000bc49854bc142ef201512841ff4f1808a979139e1c9e0c7e7a241e
+verdict = exact
+
+[function get_weekday_64iso2_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 5105674602554589184
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230415415935343002..=230753185907395792
+proved = -230415415935343002..=230753185907395792
+fail_below = -230415415935343003
+fail_above = 230753185907395793
+classes_sha256 = 3a1ad552099dd3c10f42e9aa9ff9b48992e36691955622db1a1155151afdf574
+verdict = exact
+
+[function get_weekday_64iso3_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 7741124809496461312
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230696890912053658..=230471710930685136
+proved = -230696890912053658..=230471710930685136
+fail_below = -230696890912053659
+fail_above = 230471710930685137
+classes_sha256 = 0a17d8a366fd6c8c2760e8ee4dc64f981e76396446f77f48c8cb8d1969ea4e5b
+verdict = exact
+
+[function get_weekday_64iso_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 10376293541461622784
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230584300921369397..=230584300921369397
+proved = -230584300921369397..=230584300921369397
+fail_below = -230584300921369398
+fail_above = 230584300921369398
+classes_sha256 = 67a67392824944fef4f57f0cd9526ffc7909ac3479054661309a0bfda41178e4
+verdict = exact
+
+[function get_weekday_64iso5_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 13011462273426784256
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230471710930685136..=230696890912053658
+proved = -230471710930685136..=230696890912053658
+fail_below = -230471710930685137
+fail_above = 230696890912053659
+classes_sha256 = 66b42d44012c05628fcbd8f6ba4efaa4da7a44597622697e53cd05e8d48a8b2f
+verdict = exact
+
+[function get_weekday_64iso6_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 15646912480368656384
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -230753185907395792..=230415415935343002
+proved = -230753185907395792..=230415415935343002
+fail_below = -230753185907395793
+fail_above = 230415415935343003
+classes_sha256 = 0a88954fcdf0c2b43cade3d9566d2e5a27a089df9186195bf47d65aea1f73956
+verdict = exact
+
+[function get_weekday_u64iso7_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 18117418350958084096
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461056011852054527
+proved = 0..=461056011852054527
+fail_below = -
+fail_above = 461056011852054528
+classes_sha256 = 9b3e47da9e254d1507f12a2f324453fe6fb985c5e776351129b0bd6e405e7167
+verdict = exact
+
+[function get_weekday_u64iso1_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 2305843009213693952
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461168601842738795
+proved = 0..=461168601842738795
+fail_below = -
+fail_above = 461168601842738796
+classes_sha256 = 673a2616a2e9b0e8c6703e40f80c1afb064de86175b5543a2e5144ff2e843294
+verdict = exact
+
+[function get_weekday_u64iso2_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 4941293216155566080
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=460887126866028139
+proved = 0..=460887126866028139
+fail_below = -
+fail_above = 460887126866028140
+classes_sha256 = 2183e08cc38c637d7457b8e1f9f78a1c1cac53ec45a0007f468581cd2bb94eaf
+verdict = exact
+
+[function get_weekday_u64iso3_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 7576461948120727552
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=460999716856712400
+proved = 0..=460999716856712400
+fail_below = -
+fail_above = 460999716856712401
+classes_sha256 = 4b11638a992f1182a536d3a960335186ce14ec05271dfacd56558fc6e66cda78
+verdict = exact
+
+[function get_weekday_u64iso_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 10211630680085889024
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=461112306847396661
+proved = 0..=461112306847396661
+fail_below = -
+fail_above = 461112306847396662
+classes_sha256 = c64d28a962c44aa7a9e895699c4817a20572732a1fa44b6e2c0c061579fa0320
+verdict = exact
+
+[function get_weekday_u64iso5_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 12847080887027761152
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=460830831870686005
+proved = 0..=460830831870686005
+fail_below = -
+fail_above = 460830831870686006
+classes_sha256 = a50cb4a885c1d343a57e030fb0be96104548171e2fab5c3d885b1b5462278045
+verdict = exact
+
+[function get_weekday_u64iso6_narrow]
+article = fast-day-of-week
+width = 64
+period = 7
+m = 2635249153387078803
+z = 15482249618992922624
+shifts = -
+domain = 0..=18446744073709551615
+x0 = 0
+claim = 0..=460943421861370266
+proved = 0..=460943421861370266
+fail_below = -
+fail_above = 460943421861370267
+classes_sha256 = b63e10a068c48f7225ece42e9a548aabc243ce0bb21f7bbbcebf471bb145095b
+verdict = exact
+
+[function isleap64_benjoffe (sporule)]
+article = fast-leap-year
+width = 64
+period = 400
+m = 1106804644422573097
+z = 368934881474191032
+shifts = -
+domain = -9223372036854775808..=9223372036854775807
+x0 = 0
+claim = -
+proved = -9223372036854775808..=9223372036854775807
+fail_below = -
+fail_above = -
+classes_sha256 = e2f9425ce8bc9f97b238c9f667beaca0e1d4f992c800e60f205877a46f9f8e87
+verdict = no claim
+
+[ordinal64 published]
+eras = 5000000000
+cen_mul = 505054698555331
+jul_mul = 50504432782230121
+cen_cut = 184341179655139940
+r1 = 13357
+e2 = 317
+d_shift = 730485000719528
+y_shift = 2000000000000
+proved = -730485000719528..=650569433287357
+days = 1381054434006886
+pieces = 146098
+pieces_sha256 = c661884b1c64e1711e7ba32d36314d709239e22b6cedfedbbec8544c99180b82
+wrong_pieces = 0
+below_min = -730485000719529 gives (-962926697012, 131, true) calendar (-2000000000001, 365, false)
+above_max = 650569433287358 gives (1781198611900, 1, true) calendar (1781198611900, 1, false)
+
+[ordinal64 fastdate]
+eras = 4726498260
+cen_mul = 505054698555331
+jul_mul = 50504432782230121
+cen_cut = 184341179655139940
+r1 = 13357
+e2 = 317
+d_shift = 690527217010748
+y_shift = 1890599304000
+proved = -690527217010748..=690527216996137
+days = 1381054434006886
+pieces = 146098
+pieces_sha256 = c661884b1c64e1711e7ba32d36314d709239e22b6cedfedbbec8544c99180b82
+wrong_pieces = 0
+below_min = -690527217010749 gives (-853526001012, 131, true) calendar (-1890599304001, 365, false)
+above_max = 690527216996138 gives (1890599307900, 1, true) calendar (1890599307900, 1, false)
+

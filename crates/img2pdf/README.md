@@ -44,11 +44,8 @@ WebP·HEIC·투명 PNG처럼 그대로 넣을 수 없는 파일은 이유와 함
 
 ## 구조
 
-- `src/pdfpages.rs`: **pdfpages(R5-02) 엔진의 가짜 구현**. 엔진이 병합되기 전 API 계약대로
-  `images_to_pdf(&[Image], &ImageOpts)`와 `probe`를 구현했습니다. `Image { data, orientation (EXIF 1~8), dpi }`,
-  `ImageOpts { paper, margin, fit, orient }` 모양은 R5-02 스레드와 합의했습니다. 엔진이 병합되면 이 파일이
-  엔진을 부르는 얇은 어댑터가 되고 다른 파일은 바뀌지 않습니다(PDF 문법은 이 파일에만 있음).
-  Adobe CMYK JPEG은 `/Decode [1 0 1 0 1 0 1 0]`을 붙입니다(5회차 P14 함정).
+- 엔진: [pdfpages](../pdfpages)가 JPEG·PNG를 다시 압축하지 않고 PDF 쪽에 넣습니다(`images_to_pdf`, `probe`,
+  EXIF 방향 1~8, Adobe CMYK JPEG의 `/Decode`). [jpegmeta](../jpegmeta)가 방향을 읽고 메타데이터를 지웁니다.
 - `src/lib.rs`: 제품 연산 `inspect`(형식·방향·위치정보·그대로 넣을 수 있는지), `build`(메타데이터 제거 → 방향 합성 → PDF),
   `png`(캔버스 RGBA → 흰 바탕 합성, 회색이면 1채널, 줄마다 필터 선택, [zipkit](../zipkit) deflate).
 - `src/wasm.rs`: `mem_alloc`·`mem_free`·`op_inspect`·`op_build`·`op_png`(안올림 공통 WASM 규약).
@@ -56,7 +53,7 @@ WebP·HEIC·투명 PNG처럼 그대로 넣을 수 없는 파일은 이유와 함
 
 ## 게이트
 
-`make verify.img2pdf`(약 25초): 가짜 엔진 단위 시험, 골든 PDF 6건(`apps/img2pdf/tests/golden.json`) 바이트 일치(네이티브와
+`make verify.img2pdf`(약 25초): 골든 PDF 6건(`apps/img2pdf/tests/golden.json`) 바이트 일치(네이티브와
 페이지에 든 WASM 둘 다), JPEG 픽스처마다 스트림 = jpegmeta로 벗긴 파일이고 그림 세그먼트 일치, 거절 이유, PNG 작성기 왕복,
 잘리고 바뀐 파일 3,000여 개 무패닉, CLI, dist 두 판이 소스와 일치(같은 rustc면 엔진 바이트까지), 처리량 하한 60 MB/s(측정 약 350 MB/s).
 
