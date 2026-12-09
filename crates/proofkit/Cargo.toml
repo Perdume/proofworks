@@ -39,6 +39,7 @@ idnaguard = { path = "../idnaguard", version = "=0.1.0", default-features = fals
 mimeguard = { path = "../mimeguard", version = "=0.1.0", default-features = false }
 dataurlguard = { path = "../dataurlguard", version = "=0.1.0", default-features = false }
 cookieguard = { path = "../cookieguard", version = "=0.1.0", default-features = false }
+emailguard = { path = "../emailguard", version = "=0.1.0", default-features = false }
 # codecs
 base32 = { path = "../base32", version = "=0.1.0", default-features = false }
 base85 = { path = "../base85", version = "=0.1.0", default-features = false }

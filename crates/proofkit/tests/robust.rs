@@ -44,6 +44,7 @@ fn alphabet(kind: &str) -> &'static [u8] {
         "query" => b"a=b&c;d%20+=&&x",
         "image" => b"abcXYZ019./:@-_sha256",
         "version" => b"0123456789.v-+abrcpostdev!",
+        "email" => "ab@.c\"()<>,;:\\[] %!=?-_INFOinfo1\t\r\né\u{ff20}\u{3002}xn--".as_bytes(),
         _ => b"abc",
     }
 }
@@ -105,8 +106,10 @@ fn any_input_gives_a_printable_report_and_valid_json() {
                 Verdict::Divergent => assert!(worst >= Some(Severity::Medium) || kind.name == "query", "{} {:?}: divergent without a reason", kind.name, input),
                 Verdict::Consistent => assert!(worst <= Some(Severity::Low), "{} {:?}: consistent with {:?}", kind.name, input, worst),
                 Verdict::Rejected => {}
-                // Only the JSON check has a limit below its readers', and it names it.
-                Verdict::NotChecked => assert!(kind.name == "json" && report.findings.iter().any(|f| f.rule == "json/not-checked"), "{} {:?}: not checked without saying why", kind.name, input),
+                // Only the JSON and email checks have a limit below their readers', and they name it.
+                Verdict::NotChecked => {
+                    assert!(matches!(kind.name, "json" | "email") && report.findings.iter().any(|f| f.rule == format!("{}/not-checked", kind.name)), "{} {:?}: not checked without saying why", kind.name, input)
+                }
             }
             total += 1;
         }
@@ -174,6 +177,20 @@ fn the_verdict_is_the_engines_verdict() {
                     let lint = b64strict::lint::lint(&input);
                     // Text no strict codec takes, which some decoder still accepts.
                     !lint.canonical() && lint.readings.iter().any(|r| r.bytes.is_some())
+                }
+                "email" => {
+                    use emailguard::desync::Verdict as V;
+                    use emailguard::models::Reading;
+                    let text = core::str::from_utf8(&input).unwrap();
+                    let analysis = emailguard::desync::analyze(text);
+                    let accepted = analysis.accepting().count();
+                    let refused = analysis.views.iter().filter(|view| view.reading == Reading::Reject).count();
+                    let split = matches!(analysis.verdict(), V::LocalSplit | V::DomainSplit);
+                    let hazard = emailguard::hazards::scan(text).iter().any(|hazard| hazard.kind.severity() >= emailguard::hazards::Severity::Medium);
+                    // Somebody reads it, and: two read different mailboxes, or a
+                    // parser does not read its own answer back, or somebody
+                    // refuses it, or it has what mail software treats in its own way.
+                    accepted > 0 && (split || !analysis.unstable().is_empty() || refused > 0 || hazard)
                 }
                 _ => continue,
             };
@@ -493,6 +510,43 @@ fn files_built_to_exhaust_the_stack_end_in_a_report() {
     }
     assert!(not_checked > 50, "{not_checked}");
     println!("robustness: {total} files built to exhaust a parser, on a 1 MiB stack: every one ends in a report ({not_checked} as not-checked)");
+}
+
+#[test]
+fn addresses_built_to_exhaust_the_stack_end_in_a_verdict() {
+    // The email engine goes one level down for every nested comment and for
+    // every colon. proofkit runs it on at most 1,024 bytes; here every such
+    // address made of one or two repeated characters is checked on a stack
+    // of 512 KiB, half of the smallest a program or a WebAssembly module has.
+    fn on_a_small_stack(values: Vec<String>) -> Vec<Verdict> {
+        let run = move || values.iter().map(|value| check("email", value.as_bytes()).expect("text").verdict).collect();
+        std::thread::Builder::new().stack_size(512 << 10).spawn(run).expect("a thread").join().expect("no panic")
+    }
+    let special = "()<>[]:;@,.\\\" \t\r\na=?%!";
+    let mut units: Vec<String> = special.chars().map(String::from).collect();
+    units.extend(special.chars().flat_map(|a| special.chars().map(move |b| format!("{a}{b}"))));
+    let mut values = Vec::new();
+    for unit in &units {
+        let filled = unit.repeat(1000 / unit.len());
+        // Alone, in front of an address, behind one, inside angle brackets, and closed again.
+        values.push(filled.clone());
+        values.push(format!("{filled}a@b.c"));
+        values.push(format!("a@b.c{filled}"));
+        values.push(format!("x <{filled}a@b.c>"));
+        if unit == "(" {
+            values.push(format!("{}{}a@b.c", "(".repeat(500), ")".repeat(500)));
+            values.push(format!("a@b.c{}{}", "(".repeat(500), ")".repeat(500)));
+        }
+    }
+    assert!(values.iter().all(|value| value.len() <= 1024));
+    let count = values.len();
+    let verdicts = on_a_small_stack(values);
+    assert!(verdicts.iter().all(|verdict| *verdict != Verdict::NotChecked), "within the limit, every address is compared");
+    // Past the limit nothing is run, whatever the shape, on the same stack.
+    let past: Vec<String> = units.iter().map(|unit| format!("{}a@b.c", unit.repeat(3_000_000 / unit.len()))).collect();
+    let past_count = past.len();
+    assert!(on_a_small_stack(past).iter().all(|verdict| *verdict == Verdict::NotChecked));
+    println!("robustness: {count} addresses of repeated characters at the 1,024-byte limit, on a 512 KiB stack: every one ends in a verdict; {past_count} of three million bytes are not checked");
 }
 
 #[test]

@@ -127,6 +127,13 @@ pub const KINDS: &[Kind] = &[
         example: "1.2.3-1",
         run: version,
     },
+    Kind {
+        name: "email",
+        about: "which mailbox each library reads in an email address",
+        readers: "Python email.utils and email-validator, Django, Go net/mail, validator.js, PHP filter_var, Jakarta Mail, Ruby URI::MailTo, Chromium <input type=email>",
+        example: "alice@example.org)<bob@example.org>",
+        run: email,
+    },
 ];
 
 /// The kind with this name.
@@ -520,6 +527,170 @@ fn version(input: &[u8]) -> Result<Report, String> {
     Ok(report)
 }
 
+// ---- email -------------------------------------------------------------------
+
+/// The longest address the readers are run on. SMTP carries 256 octets of
+/// address (RFC 5321 section 4.5.3.1.3); a header mailbox with a display name
+/// and comments is longer, and none that a person wrote comes near this. The
+/// engine goes one level down for every nested comment and for every colon,
+/// so the length is also what keeps a value from exhausting the stack.
+pub(crate) const EMAIL_MAX_BYTES: usize = 1024;
+
+/// A library as a row of the table names it, and as a finding does.
+fn email_reader(model: emailguard::models::Model) -> (&'static str, &'static str) {
+    use emailguard::models::Model as M;
+    match model {
+        M::Python => ("Python email.utils.parseaddr", "Python"),
+        M::PythonLegacy => ("Python parseaddr before the CVE-2023-27043 fix", "Python before the fix"),
+        M::EmailValidator => ("Python email-validator", "email-validator"),
+        M::Django => ("Django EmailValidator", "Django"),
+        M::Go => ("Go net/mail", "Go"),
+        M::ValidatorJs => ("validator.js isEmail", "validator.js"),
+        M::Php => ("PHP filter_var", "PHP"),
+        M::PhpUnicode => ("PHP filter_var with FILTER_FLAG_EMAIL_UNICODE", "PHP with the Unicode flag"),
+        M::Jakarta => ("Jakarta Mail InternetAddress", "Jakarta Mail"),
+        M::JakartaValidate => ("Jakarta Mail InternetAddress.validate()", "Jakarta Mail validate()"),
+        M::Ruby => ("Ruby URI::MailTo", "Ruby"),
+        M::Chromium => ("Chromium <input type=email>", "Chromium"),
+    }
+}
+
+fn email(input: &[u8]) -> Result<Report, String> {
+    use emailguard::desync::{self, Verdict as V};
+    use emailguard::hazards::Severity as S;
+    use emailguard::models::Reading as R;
+    use emailguard::{html, rfc5321, rfc5322};
+    let text = text("email", input)?;
+    if text.len() > EMAIL_MAX_BYTES {
+        let summary = format!("Longer than the {EMAIL_MAX_BYTES} bytes proofkit compares. SMTP carries 256 octets of address, and libraries differ on what they do with more; the readers were not run.");
+        let mut report = Report::new("email", text, Verdict::NotChecked, summary);
+        report.push(Finding { rule: "email/not-checked".into(), severity: Severity::Medium, message: format!("not checked: longer than {EMAIL_MAX_BYTES} bytes"), line: None });
+        return Ok(report);
+    }
+    let analysis = desync::analyze(text);
+    let mut report = Report::new("email", text, Verdict::Consistent, "");
+    let mailbox = |local: &str, domain: Option<&str>| match domain {
+        Some(domain) => format!("local part \"{}\", domain \"{}\"", crate::report::visible(local, 80), crate::report::visible(domain, 80)),
+        None => format!("local part \"{}\", no domain", crate::report::visible(local, 80)),
+    };
+    let names = |models: &[emailguard::models::Model]| models.iter().map(|&model| email_reader(model).1).collect::<Vec<_>>().join(", ");
+
+    // Who reads what: the twelve libraries, then the three grammars.
+    let (mut accepting, mut rejecting, mut left_out) = (0, 0, Vec::new());
+    for view in &analysis.views {
+        let result = match (&view.reading, &view.local) {
+            (R::Accept(_), Some(local)) => {
+                accepting += 1;
+                let again = if view.stable == Some(false) { "; parsed again, its answer is another mailbox" } else { "" };
+                format!("{}{again}", mailbox(local, view.domain.as_deref()))
+            }
+            (R::Unmodeled, _) => {
+                left_out.push(view.model);
+                "not compared: the model does not cover this input".to_string()
+            }
+            _ => {
+                rejecting += 1;
+                "rejects".to_string()
+            }
+        };
+        report.readings.push(Reading { reader: email_reader(view.model).0.into(), result });
+    }
+    let smtp = rfc5321::parse_mailbox(text, rfc5321::Options::default());
+    // Each grammar answers in words of its own, so that the table keeps the
+    // three apart from each other and from the libraries.
+    let smtp_reading = match &smtp {
+        Ok(_) => "a valid Mailbox".to_string(),
+        Err(_) if rfc5321::parse_mailbox(text, rfc5321::Options { smtputf8: true, ..Default::default() }).is_ok() => "a valid Mailbox only with SMTPUTF8 (RFC 6531)".to_string(),
+        Err(error) => format!("not a Mailbox: {error}"),
+    };
+    report.readings.push(Reading { reader: "RFC 5321 (what SMTP carries)".into(), result: smtp_reading });
+    let header = |utf8: bool| {
+        let options = rfc5322::Options { obsolete: true, utf8 };
+        match rfc5322::parse_addr_spec(text, options) {
+            Ok(address) => Some(if address.obsolete { "an addr-spec in the obsolete syntax" } else { "an addr-spec" }),
+            Err(_) => rfc5322::parse_mailbox(text, options).ok().map(|mailbox| if mailbox.addr.obsolete { "a mailbox in the obsolete syntax" } else { "a mailbox (a display name or angle brackets around the address)" }),
+        }
+    };
+    let header_reading = match (header(false), header(true)) {
+        (Some(form), _) => form.to_string(),
+        (None, Some(form)) => format!("{form}, only with UTF-8 headers (RFC 6532)"),
+        (None, None) => "neither an addr-spec nor a mailbox".to_string(),
+    };
+    report.readings.push(Reading { reader: "RFC 5322 (a message header)".into(), result: header_reading });
+    report.readings.push(Reading { reader: "HTML Standard".into(), result: if html::is_valid_email(text) { "a valid email address" } else { "not a valid email address" }.to_string() });
+
+    // Where the libraries part ways.
+    match analysis.verdict() {
+        V::DomainSplit => {
+            let domains: Vec<String> = analysis.domains().iter().map(|(domain, models)| format!("{} ({})", domain.map_or("no domain".to_string(), |d| format!("\"{}\"", crate::report::visible(d, 80))), names(models))).collect();
+            report.push(finding("email", "DomainSplit", Some(format!("different domains: {}", domains.join("; ")))));
+        }
+        V::LocalSplit => {
+            let mailboxes: Vec<String> = analysis.mailboxes().iter().map(|((local, _), models)| format!("\"{}\" ({})", crate::report::visible(local, 80), names(models))).collect();
+            report.push(finding("email", "LocalSplit", Some(format!("different local parts: {}", mailboxes.join("; ")))));
+        }
+        V::Agree | V::Rejected => {}
+    }
+    let unstable = analysis.unstable();
+    if !unstable.is_empty() {
+        report.push(finding("email", "UnstableReparse", Some(format!("{}: the address it returns is another mailbox when it parses that address again", names(&unstable)))));
+    }
+    if accepting > 0 && rejecting > 0 {
+        let rejects: Vec<emailguard::models::Model> = analysis.views.iter().filter(|view| view.reading == R::Reject).map(|view| view.model).collect();
+        report.push(finding("email", "AcceptanceDiverges", Some(format!("{accepting} of {} libraries accept it; rejected by {}", accepting + rejecting, names(&rejects)))));
+    }
+    // What mail software is known to route, rewrite or show in its own way.
+    let mut seen = Vec::new();
+    for hazard in emailguard::hazards::scan(text) {
+        if seen.contains(&hazard.kind) {
+            continue;
+        }
+        seen.push(hazard.kind);
+        let severity = match hazard.kind.severity() {
+            S::Low => Severity::Low,
+            S::Medium => Severity::Medium,
+            S::High => Severity::High,
+        };
+        report.push(Finding { rule: format!("email/{}", hazard.kind.name()), severity, message: format!("{} (byte {})", hazard.kind.describe(), hazard.at), line: None });
+    }
+    if !left_out.is_empty() {
+        report.push(finding("email", "ReaderNotModelled", Some(format!("{} was not compared: its model covers {}", names(&left_out), left_out[0].scope().unwrap_or("other input")))));
+    }
+
+    let compared = accepting + rejecting;
+    let count = |n: usize| match n {
+        12 => "twelve".to_string(),
+        11 => "eleven".to_string(),
+        n => n.to_string(),
+    };
+    if accepting == 0 {
+        report.verdict = Verdict::Rejected;
+        report.summary = format!("None of the {} libraries compared accepts this as an email address.", count(compared));
+    } else if disagrees(&report) {
+        report.verdict = Verdict::Divergent;
+        report.summary = match analysis.verdict() {
+            V::DomainSplit => "Libraries read different domains in this address: a check on one is not a check on where the mail goes.",
+            V::LocalSplit => "Libraries read different mailboxes of the same domain in this address.",
+            _ if !unstable.is_empty() => "A parser hands back an address that it reads as another mailbox when it parses it again.",
+            _ if rejecting > 0 => "Some libraries accept this address and others reject it.",
+            _ => "The libraries compared here agree; mail software is known to route, rewrite or show this address in its own way.",
+        }
+        .to_string();
+    } else {
+        report.summary = format!("The {} libraries compared accept this address and read the same mailbox.", count(compared));
+        // The preferred form of RFC 5321, and the domain in lowercase: every
+        // library here compares domains without regard to case.
+        report.canonical = smtp.ok().map(|mailbox| {
+            let preferred = mailbox.canonical();
+            match preferred.rfind('@') {
+                Some(at) => format!("{}{}", &preferred[..at], preferred[at..].to_ascii_lowercase()),
+                None => preferred,
+            }
+        });
+    }
+    Ok(report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -571,11 +742,116 @@ mod tests {
             ("query", "a=1&b=2"),
             ("image", "ghcr.io/owner/app:1.2.3"),
             ("version", "1.2.3"),
+            ("email", "user.name+tag@example.com"),
         ] {
             let report = run(kind, input);
             assert_eq!(report.verdict, Verdict::Consistent, "{kind} {input:?}: {}", report.summary);
             assert!(!disagrees(&report), "{kind} {input:?}: {:?}", rules_of(&report));
         }
+    }
+
+    #[test]
+    fn email_names_who_reads_which_mailbox() {
+        // Everybody, and the same mailbox.
+        let report = run("email", "User.Name+tag@Example.COM");
+        assert_eq!(report.verdict, Verdict::Consistent);
+        assert!(report.findings.is_empty());
+        assert_eq!(report.readings.len(), 15, "twelve libraries and three grammars");
+        assert_eq!(report.readings.iter().filter(|r| r.result == "local part \"User.Name+tag\", domain \"example.com\"").count(), 12);
+        assert_eq!(report.canonical.as_deref(), Some("User.Name+tag@example.com"));
+        assert_eq!(report.summary, "The twelve libraries compared accept this address and read the same mailbox.");
+
+        // CVE-2023-27043: Python before the fix takes an address out of what is none.
+        let report = run("email", "alice@example.org)<bob@example.org>");
+        assert_eq!(report.verdict, Verdict::Divergent);
+        assert_eq!(rules_of(&report), ["email/acceptance-diverges", "email/comment", "email/angle-bracket"]);
+        let before_the_fix = report.readings.iter().find(|r| r.reader == "Python parseaddr before the CVE-2023-27043 fix").expect("a row for it");
+        assert_eq!(before_the_fix.result, "local part \"alice\", domain \"example.org\"");
+        assert_eq!(report.readings.iter().filter(|r| r.result == "rejects").count(), 11);
+        assert!(report.findings[0].message.starts_with("1 of 12 libraries accept it; rejected by Python, email-validator, Django, Go,"), "{}", report.findings[0].message);
+        assert!(report.canonical.is_none());
+
+        // PortSwigger's "splitting the email atom": no domain for the one that reads it.
+        let report = run("email", "collab%psres.net(@example.com");
+        assert!(report.readings.iter().any(|r| r.result == "local part \"collab%psres.net\", no domain"));
+        assert_eq!((report.findings[0].rule.as_str(), report.findings[0].severity), ("email/percent-hack", Severity::High));
+        assert!(report.findings[0].message.ends_with("(byte 6)"), "{}", report.findings[0].message);
+
+        // A role name: email-validator hands it back in lowercase.
+        let report = run("email", "INFO@example.com");
+        assert_eq!(rules_of(&report), ["email/local-split"]);
+        assert!(report.findings[0].message.ends_with("\"info\" (email-validator)"), "{}", report.findings[0].message);
+        assert_eq!(report.summary, "Libraries read different mailboxes of the same domain in this address.");
+
+        // Go hands back the local part without its quotes, and does not read that.
+        let report = run("email", "\"Fred Bloggs\"@example.com");
+        assert_eq!(rules_of(&report), ["email/unstable-reparse", "email/acceptance-diverges", "email/quoted-local"]);
+        assert!(report.findings[0].message.starts_with("Go: "));
+        assert!(report.readings.iter().any(|r| r.reader == "RFC 5321 (what SMTP carries)" && r.result == "a valid Mailbox"));
+        assert!(report.readings.iter().any(|r| r.reader == "RFC 5322 (a message header)" && r.result == "an addr-spec"));
+        assert!(report.readings.iter().any(|r| r.reader == "HTML Standard" && r.result == "not a valid email address"));
+
+        // What a header holds: the parsers take the address out, the validators refuse.
+        let report = run("email", "John Doe <jdoe@example.com>");
+        assert_eq!(report.readings.iter().filter(|r| r.result == "local part \"jdoe\", domain \"example.com\"").count(), 5);
+        assert!(report.readings.iter().any(|r| r.reader == "RFC 5322 (a message header)" && r.result.starts_with("a mailbox")));
+        assert!(report.readings.iter().any(|r| r.reader == "RFC 5321 (what SMTP carries)" && r.result.starts_with("not a Mailbox: ")));
+
+        // Nobody.
+        for nothing in ["", "@", "a@b@c", "<>"] {
+            let report = run("email", nothing);
+            assert_eq!(report.verdict, Verdict::Rejected, "{nothing:?}");
+            assert_eq!(report.summary, "None of the twelve libraries compared accepts this as an email address.");
+        }
+
+        // One library is not modelled outside plain ASCII, and the report says so.
+        let report = run("email", "user@xn--bcher-kva.de");
+        assert_eq!(report.verdict, Verdict::Consistent);
+        assert_eq!(rules_of(&report), ["email/punycode", "email/reader-not-modelled"]);
+        assert!(report.summary.starts_with("The eleven libraries compared accept"));
+        assert!(report.readings.iter().any(|r| r.reader == "Python email-validator" && r.result.starts_with("not compared")));
+        let report = run("email", "é@example.com");
+        assert!(report.readings.iter().any(|r| r.result == "a valid Mailbox only with SMTPUTF8 (RFC 6531)"));
+        assert!(report.readings.iter().any(|r| r.result == "an addr-spec, only with UTF-8 headers (RFC 6532)"));
+        assert!(text("email", b"\xff@example.com").is_err());
+    }
+
+    #[test]
+    fn email_longer_than_the_libraries_are_run_on_is_not_checked() {
+        let padded = |bytes: usize| format!("{}@example.com", "a".repeat(bytes - "@example.com".len()));
+        assert_ne!(run("email", &padded(EMAIL_MAX_BYTES)).verdict, Verdict::NotChecked);
+        // One byte more; and what the engine would go one level down for with every byte.
+        for long in [padded(EMAIL_MAX_BYTES + 1), format!("{}a@b.c", "(".repeat(3_000_000)), format!("{}a@b.c;", "a:".repeat(1_000_000))] {
+            let report = run("email", &long);
+            assert_eq!(report.verdict, Verdict::NotChecked, "{} bytes", long.len());
+            assert_eq!(rules_of(&report), ["email/not-checked"]);
+            assert_eq!(report.findings[0].message, "not checked: longer than 1024 bytes");
+            assert!(report.readings.is_empty() && report.canonical.is_none());
+            for level in [Severity::Low, Severity::Medium, Severity::High] {
+                assert!(report.fails(level), "what was not compared passes at no level");
+            }
+        }
+        assert!(rules::find("email/not-checked").is_some_and(|rule| rule.detail.contains("1,024 bytes")));
+    }
+
+    #[test]
+    fn every_email_hazard_of_the_engine_has_its_rule_and_its_severity() {
+        use emailguard::hazards::{HazardKind, Severity as S};
+        for kind in HazardKind::ALL {
+            let id = format!("email/{}", kind.name());
+            let rule = rules::find(&id).unwrap_or_else(|| panic!("{id} has no entry in rules.rs"));
+            let severity = match kind.severity() {
+                S::Low => Severity::Low,
+                S::Medium => Severity::Medium,
+                S::High => Severity::High,
+            };
+            assert_eq!(rule.severity, severity, "{id}");
+        }
+        for id in ["email/domain-split", "email/local-split", "email/unstable-reparse", "email/acceptance-diverges", "email/reader-not-modelled", "email/not-checked"] {
+            assert!(rules::find(id).is_some(), "{id}");
+        }
+        // Six rules of the comparison and one for each hazard: nothing else is an email rule.
+        assert_eq!(rules::RULES.iter().filter(|rule| rule.id.starts_with("email/")).count(), 6 + HazardKind::ALL.len());
     }
 
     #[test]

@@ -13,7 +13,7 @@ Each of these is how an allow-list, a signature check or a limit gets bypassed: 
 
 Files are input too. A `USER app` line inside a heredoc is an instruction to a Dockerfile scanner and plain text to `docker build`; `DB_PASS=p@ss#word` is nine characters for python-dotenv and four for Node. `proofkit scan` walks a repository and reports these with file and line.
 
-> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS)도 함께 제공합니다. 외부 의존성은 없습니다.
+> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전, 이메일 주소)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS)도 함께 제공합니다. 외부 의존성은 없습니다.
 
 ## See it
 
@@ -257,7 +257,48 @@ Package ecosystems do not agree on what this version string means.
   what it means  (version/pep440-post-not-pre)
     For a version like 1.2.3-1, SemVer sorts it before 1.2.3 and PEP 440 sorts it after.
     "Is this newer than the fixed version?" has opposite answers in the two ecosystems.
+
+$ proofkit check email 'alice@example.org)<bob@example.org>'
+DIVERGENT  email  alice@example.org)<bob@example.org>
+Some libraries accept this address and others reject it.
+
+  who reads what
+    local part "alice", domain "example.org"  (1 of 15)
+        Python parseaddr before the CVE-2023-27043 fix
+    not a Mailbox: character not allowed here (at byte 17)  (1 of 15)
+        RFC 5321 (what SMTP carries)
+    neither an addr-spec nor a mailbox  (1 of 15)
+        RFC 5322 (a message header)
+    not a valid email address  (1 of 15)
+        HTML Standard
+    rejects  (11 of 15)
+        Python email.utils.parseaddr, Python email-validator, Django EmailValidator, Go
+        net/mail, validator.js isEmail, PHP filter_var, PHP filter_var with
+        FILTER_FLAG_EMAIL_UNICODE, Jakarta Mail InternetAddress, Jakarta Mail
+        InternetAddress.validate(), Ruby URI::MailTo, Chromium <input type=email>
+
+  findings
+    medium  email/acceptance-diverges
+            1 of 12 libraries accept it; rejected by Python, email-validator, Django,
+            Go, validator.js, PHP, PHP with the Unicode flag, Jakarta Mail, Jakarta Mail
+            validate(), Ruby, Chromium
+    medium  email/comment
+            a comment, which parsers drop, keep, or stop at (byte 17)
+    medium  email/angle-bracket
+            '<' or '>': a display-name form, not a bare address (byte 18)
+
+  what it means  (email/acceptance-diverges)
+    A form validator that accepts what the mail library refuses lets a sign-up through
+    that can never be mailed; the reverse turns away an address that works. The
+    libraries that parse headers (Python email.utils, Go net/mail, Jakarta Mail) also
+    accept a display name, comments and angle brackets around an address, which
+    validators refuse: a string that only they accept is a header field, not an address
+    to store. Validate with the rule of the component that will use the address.
+
+  more: proofkit explain <rule>
 ```
+
+(That string is CVE-2023-27043: Python before the fix reads an address in text that is none.)
 
 And when everybody agrees, it says so and exits 0:
 
@@ -494,6 +535,7 @@ The protocol layer is [`mcpserve`](../mcpserve), a crate of this repository: MCP
 | `json` | do parsers agree on the document's value? | Go `encoding/json`, Python `json`, JavaScript `JSON.parse` |
 | `image` | how do container tools resolve the reference? | distribution, containerd, go-containerregistry |
 | `version` | do package ecosystems agree on the version? | SemVer 2.0.0 (node-semver), PEP 440 (packaging), Go modules (a leading `v` is how Go writes versions, not a difference) |
+| `email` | which mailbox does each library read in the address? | Python `email.utils` (before and after the fix of CVE-2023-27043) and `email-validator`, Django, Go `net/mail`, validator.js, PHP `filter_var`, Jakarta Mail, Ruby `URI::MailTo`, Chromium `<input type=email>`; beside them RFC 5321, RFC 5322 and the HTML Standard |
 
 A check ends in one of four verdicts:
 
@@ -504,7 +546,7 @@ A check ends in one of four verdicts:
 | `REJECTED` | not valid input of this kind; there is nothing to disagree about | 1 |
 | `NOT CHECKED` | readers may well accept the value, and it is beyond what the engine reads: nothing was compared, so nothing is claimed | 1 |
 
-`NOT CHECKED` is the answer of `check json` to a document nested deeper than 128 levels, or one whose bytes are not UTF-8. Go reads 10,000 levels, Python about as many and Node far more, so calling such a document invalid would be wrong, and calling it fine would make nesting a way around the check. Like `REJECTED` it fails at every `--fail-on` level; `proofkit explain json/not-checked` has the measurements.
+`NOT CHECKED` is the answer of `check json` to a document nested deeper than 128 levels, or one whose bytes are not UTF-8. Go reads 10,000 levels, Python about as many and Node far more, so calling such a document invalid would be wrong, and calling it fine would make nesting a way around the check. It is also the answer of `check email` to an address longer than 1,024 bytes, four times what SMTP carries: the libraries are not run on it. Like `REJECTED` it fails at every `--fail-on` level; `proofkit explain json/not-checked` has the measurements.
 
 Every finding has a stable rule id, and `proofkit explain <rule>` describes it:
 
@@ -618,6 +660,7 @@ proofkit adds wording, not judgement. Every check is a thin adapter over an engi
 | `int`, `float` | [`numguard`](../numguard), [`floatparse`](../floatparse) | differential tests against Go, Python, Node and C |
 | `image` | [`imgref`](../imgref) | distribution, containerd and go-containerregistry |
 | `version` | [`verdiff`](../verdiff) | node-semver, Python `packaging` and `golang.org/x/mod/semver` |
+| `email` | [`emailguard`](../emailguard) | twelve library calls: CPython 3.13 `email.utils.parseaddr` (strict and not), email-validator 2.4, Django 6.1, Go 1.24 `net/mail`, validator.js 13.15, PHP 8.3 `filter_var` (with and without the Unicode flag), Jakarta Mail 2.1 (with and without `validate()`), Ruby 3.3 and Chromium 158, each model equal to the real library on 110,618 strings; the RFC 5321, RFC 5322 and HTML judgements against the ABNF of the texts |
 
 The file kinds of `scan` are adapters of the same sort:
 
@@ -638,7 +681,7 @@ proofkit's own gate (`make verify.proofkit`) adds these:
 
 1. on tens of thousands of generated inputs, every verdict equals the judgement of the engine behind it; on generated files of every kind, every finding is the engine's (same rule, same line), and a file inside an engine's proven-portable profile has none;
 2. hostile bytes never panic a check or a scan, every report is printable and valid JSON, every finding has an explanation, and every canonical form offered is itself read consistently and is its own canonical form;
-3. files and values built to exhaust a parser (millions of levels of nesting, a hundred thousand parts in one key, a comment block that never ends) end in a report, on a stack of 1 MiB;
+3. files and values built to exhaust a parser (millions of levels of nesting, a hundred thousand parts in one key, a comment block that never ends) end in a report, on a stack of 1 MiB; an email address is run through the libraries up to 1,024 bytes, and at that length every address made of one or two repeated characters ends in a verdict on a stack of 512 KiB;
 4. on generated `.env`, CSV, JSON and git config files that carry a marked value, no finding quotes it;
 5. the reader of git's index lists exactly what `git ls-files` lists for index files that git wrote (format versions 2, 3 and 4, SHA-1 and SHA-256), refuses a split index, and takes no damaged file for a whole one ([`research/proofkit/git-index.sh`](../../research/proofkit/git-index.sh) records them and compares the whole walk with git in a live repository);
 6. what proofkit derives itself is compared with records of the real readers: which words `sh quote` must quote although no character in them needs it, with dash 0.5, bash 5.2, zsh 5.9, ksh 93u+m, mksh R59, busybox 1.36 and yash 2.55, each given 9,729 words bare and quoted, as an argument and as the name of the command ([`tests/data/sh-bare-words.tsv`](tests/data/sh-bare-words.tsv), written by [`research/proofkit/sh-bare-words`](../../research/proofkit/sh-bare-words)); what a URL parser makes of a host string in `check ip`, with Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs)); and who accepts a JSON document at all (everybody, Python alone because of a `NaN` or `Infinity` where a value stands, everybody but Go because of a number beyond a float64, or nobody), with CPython 3.13, Go 1.24 and Node.js 22 on 4,000 documents, for `check json` and for `scan` ([`tests/data/json-accept.tsv`](tests/data/json-accept.tsv), written by [`research/proofkit/json-readers`](../../research/proofkit/json-readers));
