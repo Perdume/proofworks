@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=225 (Roux doubling [Bush OA(q=5, t=3)] + (v-1)[Bush OA(q=5, t=2)])
-# moves=19247104 lower_bound=125
+# moves=23525376 lower_bound=125
 ca 225 3 10 5
 0000000000
 1111111111

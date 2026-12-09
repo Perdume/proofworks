@@ -130,6 +130,12 @@ rules! {
     /// bytes after the end marker (stale buffer contents, padding) are
     /// accepted.
     DataAfterEnd = "S05", "data-after-end";
+    /// The first block is a v7 header (no ustar or GNU magic) that starts
+    /// with a compression signature (compress, gzip, bzip2, lzip, lzma, lzop,
+    /// xz or zstd; the name `]` is the lzma one). GNU tar sniffs the first
+    /// block, runs the decompressor on the archive and fails; the other
+    /// readers read it as tar.
+    CompressionMagic = "S06", "compression-magic";
 
     /// The stored checksum is not the unsigned byte sum of the header.
     /// Lenient readers (node-tar) skip such a block and resynchronize inside
@@ -140,11 +146,14 @@ rules! {
     /// resynchronizes inside the member data.
     ChecksumSigned = "H02", "checksum-signed";
     /// A numeric field is not plain octal (optional leading spaces, digits,
-    /// then only NUL/space), positive base-256 where GNU allows it, or
-    /// all-NUL where real writers leave it empty (uid, gid, mtime, devmajor,
-    /// devminor). Parsers
-    /// disagree on leading NULs, garbage after the terminator, `+` signs and
-    /// on which high bit marks base-256.
+    /// then only NUL/space), positive base-256 below 2^53 where GNU allows
+    /// it, or all-NUL where real writers leave it empty (uid, gid, mtime,
+    /// devmajor, devminor); or the checksum field fills all eight bytes
+    /// without a NUL or space terminator. Parsers disagree on leading NULs,
+    /// garbage after the terminator, `+` signs and on which high bit marks
+    /// base-256; node-tar reads numbers as JavaScript doubles and drops a
+    /// member whose base-256 value is 2^53 or more, and reads the checksum
+    /// as twelve bytes, into the typeflag and link name.
     NumericField = "H03", "numeric-field";
     /// A string field has non-NUL bytes after its NUL terminator. The one
     /// exception is the star/node-tar layout of the POSIX prefix field
@@ -177,7 +186,10 @@ rules! {
     /// every other reader applies them.
     ExtensionMagic = "H10", "extension-magic";
 
-    /// The resolved member name is empty.
+    /// The resolved member name is empty, or an extension header (`x`, `g`,
+    /// `L`, `K`) has an empty name field. node-tar 7 drops any header without
+    /// a name as invalid, losing the path an extension header carries, and
+    /// reads its data blocks as headers.
     EmptyName = "M01", "empty-name";
     /// A name or link target is not valid UTF-8. node-tar decodes it lossily
     /// (U+FFFD), byte-oriented readers keep the bytes.
@@ -190,7 +202,8 @@ rules! {
     /// parsed as headers by one side only.
     SizeOnNonFile = "M04", "size-on-non-file";
     /// A non-link member carries a link target (linkname, pax `linkpath` or
-    /// GNU `K`). node-tar 7 rejects the header and resynchronizes.
+    /// GNU `K`), or a GNU `L`/`K` header has a link name field. node-tar 7
+    /// rejects the header and resynchronizes.
     LinkOnNonLink = "M05", "link-on-non-link";
     /// A hard or symbolic link has an empty target.
     EmptyLinkTarget = "M06", "empty-link-target";
@@ -202,10 +215,16 @@ rules! {
     /// the member (or strips the prefix), CPython's `data` filter refuses,
     /// the listing readers keep it.
     ParentComponent = "M08", "parent-component";
+    /// A uid or gid, in the header or in a pax record, above 4294967295.
+    /// GNU tar refuses the archive (its uid_t and gid_t are 32 bits wide,
+    /// and it checks the header field even when a pax record overrides it);
+    /// node-tar rounds or drops values above 2^53.
+    OwnerRange = "M09", "owner-range";
 
     /// A pax extended header record is malformed: length not a canonical
     /// decimal, length not matching the record, missing `=` or newline, empty
-    /// key, or bytes after the last record.
+    /// key, a key that starts with a space or tab (GNU tar skips the blanks,
+    /// node-tar 8 drops the record), or bytes after the last record.
     PaxSyntax = "X01", "pax-syntax";
     /// The same key appears twice in one pax header. Readers keep the first or
     /// the last one.
@@ -233,7 +252,10 @@ rules! {
     /// Readers disagree on precedence and on which header the pax
     /// record applies to (CVE-2026-53655).
     MetaMixed = "X09", "meta-mixed";
-    /// An `x`/`L`/`K` header not followed by a member header.
+    /// An `x`/`L`/`K` header not followed by a member header, or a global
+    /// `g` header with no member after it before the end marker (CPython
+    /// reads the next header as part of the `g` one and fails on the end
+    /// marker; the other readers ignore the header).
     MetaDangling = "X10", "meta-dangling";
     /// An extension header's data is larger than 64 KiB. Go and node-tar cap
     /// such headers at 1 MiB, others do not.

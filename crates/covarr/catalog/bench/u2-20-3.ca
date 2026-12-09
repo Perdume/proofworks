@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=21 (product [Bush OA(q=3, t=2)] x [product [full factorial 3^2] x [Bush OA(q=3, t=2)] minus 2 redundant rows])
-# moves=98928640 lower_bound=9
+# moves=128763904 lower_bound=9
 ca 17 2 20 3
 20122100102001112102
 10020012200120011102

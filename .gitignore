@@ -36,3 +36,5 @@ node_modules/
 /research/ramsey/sym/*.cnf
 /research/ramsey/sym/proofs/
 /research/ramsey/sym/*.g6
+# Lean build output (lean/README.md)
+/lean/.lake/
