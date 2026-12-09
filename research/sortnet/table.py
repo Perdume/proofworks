@@ -66,6 +66,8 @@ def main():
         elif r.get("note"):
             verified = r["note"]
         total = int(pd) + int(sd) if pd.isdigit() and sd.isdigit() else "?"
+        if "--merge-last" in flags and total != "?":
+            total -= 1  # the first suffix layer completes the prefix's partial last layer
         out.append((int(n) if n.isdigit() else 0, total, r["status"], g("outputs"), g("vectors"), r["clauses"], flags,
                     r["solve_s"], name, verified, r.get("time", "")))
     if merged:
