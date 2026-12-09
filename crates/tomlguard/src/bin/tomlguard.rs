@@ -8,7 +8,13 @@ use std::{eprintln, format, print, println};
 
 use tomlguard::{Rule, Version, downgrade, json, lint, parse_bytes, parse_detect};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
+tomlguard - spec-exact TOML 1.0/1.1 parser with version pinning, a 1.1-to-1.0
+downgrader and a cross-parser portability lint
+
 usage: tomlguard <command> [options] [FILE...]   (no FILE or - reads stdin)
 
 commands:
@@ -19,9 +25,17 @@ commands:
   json [--toml V] [--tagged] FILE   print the document as JSON
   decode [--toml V]                 toml-test decoder: TOML on stdin, tagged JSON on stdout
   rules                             list lint rules
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 valid / clean, 1 a file is invalid or has a lint finding,
+2 usage or I/O error
 ";
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(code) => code,
@@ -56,7 +70,11 @@ fn opts(args: &[String]) -> Result<Opts, String> {
                 let r = args.get(i).ok_or("--allow needs a rule")?;
                 o.allow.push(Rule::from_code(r).ok_or_else(|| format!("unknown rule {r:?} (see `tomlguard rules`)"))?);
             }
-            _ if a.starts_with("--") => return Err(format!("unknown option {a}\n{USAGE}")),
+            "--" => {
+                o.files.extend(args[i + 1..].iter().cloned());
+                break;
+            }
+            _ if a.starts_with("--") => cli::usage_error(format_args!("unknown option '{a}'")),
             _ => o.files.push(a.to_string()),
         }
         i += 1;
@@ -69,6 +87,7 @@ fn opts(args: &[String]) -> Result<Opts, String> {
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
     if path == "-" {
+        cli::stdin_or_usage(USAGE);
         let mut buf = Vec::new();
         std::io::stdin().read_to_end(&mut buf).map_err(|e| format!("stdin: {e}"))?;
         Ok(buf)
@@ -79,9 +98,12 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
 
 fn run(args: &[String]) -> Result<ExitCode, String> {
     let Some(cmd) = args.first() else {
-        print!("{USAGE}");
-        return Ok(ExitCode::from(2));
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command");
     };
+    if !matches!(cmd.as_str(), "check" | "version" | "lint" | "downgrade" | "json" | "decode" | "rules" | "help") {
+        cli::usage_error(format_args!("unknown command '{cmd}'"));
+    }
     let o = opts(&args[1..])?;
     let mut failed = false;
     match cmd.as_str() {
@@ -185,8 +207,8 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 println!("{:28} {}", r.code(), r.message());
             }
         }
-        "-h" | "--help" | "help" => print!("{USAGE}"),
-        _ => return Err(format!("unknown command {cmd:?}\n{USAGE}")),
+        "help" => print!("{USAGE}"),
+        _ => unreachable!("command checked above"),
     }
     Ok(if failed { ExitCode::from(1) } else { ExitCode::SUCCESS })
 }
