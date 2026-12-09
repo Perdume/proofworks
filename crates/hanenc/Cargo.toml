@@ -1,0 +1,24 @@
+[package]
+name = "hanenc"
+version = "0.1.0"
+description = "Zero-dependency no_std Korean text encodings: detect UTF-8/UTF-16/CP949 with a reason, CP949 (WHATWG euc-kr) codec that reports unmappable characters, Unicode 17 NFC/NFD/NFKC/NFKD, and Windows file name checks"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/hanenc"
+publish = false
+keywords = ["cp949", "euc-kr", "encoding", "nfc", "korean"]
+categories = ["encoding", "text-processing", "internationalization", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error impls and the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "hanenc"
+path = "src/bin/hanenc.rs"
+required-features = ["std"]

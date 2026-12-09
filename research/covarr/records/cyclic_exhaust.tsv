@@ -1,0 +1,77 @@
+n	fixed_col	const_rows	N	k	base_rows	best_N	verdict	seconds
+16	0	0	32	16	0	35	none exists (would beat best)	0.0
+16	0	1	34	16	0	35	none exists (would beat best)	0.0
+16	1	0	32	17	0	35	none exists (would beat best)	0.0
+16	1	1	34	17	0	35	none exists (would beat best)	0.0
+17	0	0	34	17	0	35	none exists (would beat best)	0.0
+17	0	1	36	17	0	35	none exists	0.0
+17	1	0	34	18	0	36	none exists (would beat best)	0.0
+17	1	1	36	18	0	36	none exists (best is not of this form)	0.0
+18	0	0	36	18	0	36	none exists (best is not of this form)	0.0
+18	0	1	38	18	0	36	none exists	0.0
+18	1	0	36	19	0	39	none exists (would beat best)	0.0
+18	1	1	38	19	0	39	none exists (would beat best)	0.0
+19	0	0	38	19	0	39	none exists (would beat best)	0.0
+19	0	1	40	19	38	39	above best	0.0
+19	1	0	38	20	0	39	none exists (would beat best)	0.0
+19	1	1	40	20	38	39	above best	0.0
+20	0	0	40	20	0	39	none exists	0.0
+20	0	1	42	20	0	39	none exists	0.0
+20	1	0	40	21	0	42	none exists (would beat best)	0.0
+20	1	1	42	21	0	42	none exists (best is not of this form)	0.0
+21	0	0	42	21	42	42	equals best	0.0
+21	0	1	44	21	378	42	above best	0.0
+21	1	0	42	22	0	44	none exists (would beat best)	0.0
+21	1	1	44	22	138	44	equals best	0.0
+22	0	0	44	22	0	44	none exists (best is not of this form)	0.0
+22	0	1	46	22	220	44	above best	0.0
+22	1	0	44	23	0	46	none exists (would beat best)	0.0
+22	1	1	46	23	100	46	equals best	0.0
+23	0	0	46	23	552	46	equals best	0.0
+23	0	1	48	23	1564	46	above best	0.0
+23	1	0	46	24	46	46	equals best	0.0
+23	1	1	48	24	706	46	above best	0.0
+24	0	0	48	24	768	46	above best	0.0
+24	0	1	50	24	1344	46	above best	0.0
+24	1	0	48	25	0	50	none exists (would beat best)	0.0
+24	1	1	50	25	664	50	equals best	0.0
+25	0	0	50	25	1500	50	equals best	0.1
+25	0	1	52	25	6500	50	above best	0.2
+25	1	0	50	26	0	51	none exists (would beat best)	0.1
+25	1	1	52	26	3840	51	above best	0.2
+26	0	0	52	26	1872	51	above best	0.1
+26	0	1	54	26	6136	51	above best	0.1
+26	1	0	52	27	0	53	none exists (would beat best)	0.1
+26	1	1	54	27	3640	53	above best	0.2
+27	0	0	54	27	14580	53	above best	0.5
+27	0	1	56	27	41796	53	above best	0.8
+27	1	0	54	28	486	53	above best	0.5
+27	1	1	56	28	22104	53	above best	0.7
+28	0	0	56	28	7056	53	above best	0.4
+28	0	1	58	28	26880	53	above best	0.6
+28	1	0	56	29	1008	56	equals best	0.4
+28	1	1	58	29	17268	56	above best	0.6
+29	0	0	58	29	96686	56	above best	2.6
+29	0	1	60	29	204682	56	above best	3.9
+29	1	0	58	30	13050	56	above best	2.2
+29	1	1	60	30	121214	56	above best	3.8
+30	0	0	60	30	65040	56	above best	2.2
+30	0	1	62	30	198360	56	above best	3.8
+30	1	0	60	31	9960	58	above best	1.7
+30	1	1	62	31	122044	58	above best	3.4
+31	0	0	62	31	476222	58	above best	12.6
+31	0	1	64	31	1171552	58	above best	20.3
+31	1	0	62	32	95852	58	above best	9.7
+31	1	1	64	32	765892	58	above best	19.7
+32	0	0	64	32	276480	58	above best	8.9
+32	0	1	66	32	949760	58	above best	17.4
+32	1	0	64	33	55296	61	above best	7.2
+32	1	1	66	33	639488	61	above best	17.1
+33	0	0	66	33	3076722	61	above best	67.6
+33	0	1	68	33	6606468	61	above best	107.6
+33	1	0	66	34	653070	63	above best	39.5
+33	1	1	68	34	4155032	63	above best	94.3
+34	0	0	68	34	2458880	63	above best	59.1
+34	0	1	70	34	6769536	63	above best	113.7
+34	1	0	68	35	631040	64	above best	44.6
+34	1	1	70	35	4787376	64	above best	111.6
