@@ -118,6 +118,18 @@ impl Report {
         self.verdict == Verdict::Consistent && self.findings.is_empty()
     }
 
+    /// The severity of the worst finding.
+    pub fn worst(&self) -> Option<Severity> {
+        self.findings.iter().map(|f| f.severity).max()
+    }
+
+    /// Whether the report fails a run at this threshold: a rejected input
+    /// always does, readers that disagree do unless only `high` counts,
+    /// and otherwise a finding at or above `fail_on` does.
+    pub fn fails(&self, fail_on: Severity) -> bool {
+        self.verdict == Verdict::Rejected || self.worst().is_some_and(|worst| worst >= fail_on) || (self.verdict == Verdict::Divergent && fail_on <= Severity::Medium)
+    }
+
     /// Add a finding and keep the list ordered most-severe first (stable).
     pub fn push(&mut self, finding: Finding) {
         self.findings.push(finding);

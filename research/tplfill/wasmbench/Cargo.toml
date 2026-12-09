@@ -1,0 +1,26 @@
+# WASM timing harness for tplfill (not a workspace member, not shipped). Builds tplfill for
+# wasm32-unknown-unknown behind a minimal export surface so node can time what the browser
+# page would run: unzip the template (zipkit), 300 people filled and each zipped again
+# (deflate), and one combined file. `bench.mjs` drives it; `make verify-full` in
+# crates/tplfill runs both.
+[package]
+name = "tplfill-wasmbench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+tplfill = { path = "../../../crates/tplfill", default-features = false }
+zipkit = { path = "../../../crates/zipkit", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

@@ -6,8 +6,11 @@ use mimeguard::python::PyOutcome;
 use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const HELP: &str = "\
-mimeguard: Content-Type values as browsers, Go and Python read them
+mimeguard - Content-Type values as browsers, Go and Python read them
 
 usage:
   mimeguard check   [--json] [--escaped] [VALUE...]  what each parser sees; exit 1 if any disagree
@@ -18,6 +21,17 @@ usage:
 
 Without VALUE, check/canon/parse read one value per line from stdin (raw bytes).
 --escaped reads \\xHH, \\t, \\r, \\n and \\\\ in values, for control and non-ASCII bytes.
+
+options:
+  --json         check and headers: one JSON object per value (per message for
+                 headers): {\"input\", \"ok\", \"browser\", \"go\", \"python\",
+                 \"consistent\", \"findings\": [{\"rule\", \"severity\", \"message\", \"parser\"}]}
+  --escaped      read escapes in VALUE (see above)
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 the parsers agree / the value is accepted, 1 they disagree or
+the value is refused, 2 usage or I/O error
 ";
 
 fn unescape(s: &[u8]) -> Result<Vec<u8>, String> {
@@ -116,9 +130,22 @@ fn report_json(values: &[&[u8]], r: &Report) -> String {
             format!("{{\"content_type\":{},\"charset\":{}}}", json_str(content_type), json_opt(charset.as_deref()))
         }
     };
-    let findings: Vec<String> = r.findings.iter().map(|f| json_str(f.to_string().as_bytes())).collect();
+    let findings: Vec<String> = r
+        .findings
+        .iter()
+        .map(|f| {
+            format!(
+                "{{\"rule\":\"mimeguard/{}\",\"severity\":\"medium\",\"message\":{},\"parser\":\"{}\"}}",
+                f.kind.name(),
+                json_str(f.to_string().as_bytes()),
+                f.parser.name()
+            )
+        })
+        .collect();
+    let input = if vals.len() == 1 { vals[0].clone() } else { format!("[{}]", vals.join(",")) };
     format!(
-        "{{\"values\":[{}],\"browser\":{},\"go\":{},\"python\":{},\"consistent\":{},\"findings\":[{}]}}",
+        "{{\"input\":{input},\"ok\":{},\"values\":[{}],\"browser\":{},\"go\":{},\"python\":{},\"consistent\":{},\"findings\":[{}]}}",
+        r.is_consistent(),
         vals.join(","),
         browser,
         go,
@@ -196,18 +223,22 @@ fn stdin_values() -> io::Result<Vec<Vec<u8>>> {
 }
 
 fn run() -> Result<ExitCode, String> {
-    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    cli::std_flags(HELP);
+    let args: Vec<std::ffi::OsString> = cli::args_os().skip(1).collect();
     let Some(cmd) = args.first().and_then(|a| a.to_str()) else {
-        print!("{HELP}");
-        return Ok(ExitCode::from(2));
+        cli::stdin_or_usage(HELP);
+        cli::usage_error("missing command");
     };
     let mut json = false;
     let mut escaped = false;
     let mut values: Vec<Vec<u8>> = Vec::new();
-    for a in &args[1..] {
+    let mut rest = args[1..].iter();
+    while let Some(a) = rest.next() {
         match a.to_str() {
             Some("--json") => json = true,
             Some("--escaped") => escaped = true,
+            Some("--") => values.extend(rest.by_ref().map(|a| a.as_encoded_bytes().to_vec())),
+            Some(o) if o.len() > 2 && o.starts_with("--") => cli::usage_error(format_args!("unknown option '{o}'")),
             _ => values.push(a.as_encoded_bytes().to_vec()),
         }
     }
@@ -216,6 +247,7 @@ fn run() -> Result<ExitCode, String> {
     }
     let need_values = |values: &mut Vec<Vec<u8>>| -> Result<(), String> {
         if values.is_empty() {
+            cli::stdin_or_usage(HELP);
             *values = stdin_values().map_err(|e| e.to_string())?;
             if escaped {
                 *values = values.iter().map(|v| unescape(v)).collect::<Result<_, _>>()?;
@@ -226,7 +258,7 @@ fn run() -> Result<ExitCode, String> {
     let mut out = io::stdout().lock();
     let mut failed = false;
     match cmd {
-        "help" | "--help" | "-h" => {
+        "help" => {
             print!("{HELP}");
             return Ok(ExitCode::SUCCESS);
         }
@@ -303,12 +335,12 @@ fn run() -> Result<ExitCode, String> {
                 out.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
             }
         }
-        other => return Err(format!("unknown command {other:?}; run `mimeguard help`")),
+        other => cli::usage_error(format_args!("unknown command '{other}'")),
     }
     Ok(if failed { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     match run() {
         Ok(c) => c,
         Err(e) => {

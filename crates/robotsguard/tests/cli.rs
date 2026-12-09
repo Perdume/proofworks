@@ -29,9 +29,9 @@ fn help_and_version() {
         assert_eq!(code, 0);
         assert!(out.contains("usage:") && err.is_empty());
     }
-    let (code, out, _) = run(&[], b"");
-    assert_eq!(code, 0);
-    assert!(out.contains("usage:"));
+    let (code, out, err) = run(&[], b"");
+    assert_eq!(code, 2);
+    assert!(out.is_empty() && err.contains("usage:"));
     let (code, out, _) = run(&["--version"], b"");
     assert_eq!((code, out.trim()), (0, concat!("robotsguard ", env!("CARGO_PKG_VERSION"))));
 }
@@ -85,9 +85,11 @@ fn check_json() {
     assert_eq!(code, 1);
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2);
-    assert!(lines[0].starts_with(
-        "{\"url\":\"/x?a=\\\"1\\\"\",\"agent\":\"Googlebot\",\"agree\":true,\"answers\":[{\"dialect\":\"google\""
+    assert!(lines[0].starts_with("{\"input\":\"/x?a=\\\"1\\\"\",\"ok\":false,\"findings\":[{\"rule\":\"robotsguard/disallowed\""));
+    assert!(lines[0].contains(
+        "\"url\":\"/x?a=\\\"1\\\"\",\"agent\":\"Googlebot\",\"agree\":true,\"answers\":[{\"dialect\":\"google\""
     ));
+    assert!(lines[1].starts_with("{\"input\":\"/y\",\"ok\":true,\"findings\":[],"));
     assert!(lines[0].contains("\"why\":\"rule\",\"line\":2,\"rule\":\"Disallow: /x\",\"rule_allows\":false"));
     assert!(lines[1].contains("\"crawl_delay\":5"));
     assert!(lines[1].contains("\"why\":\"no_matching_rule\""));
@@ -103,7 +105,11 @@ fn lint_output() {
     assert!(out.ends_with("1 warning(s), 1 note(s)\n"));
     let (code, out, _) = run(&["lint", "--json", "-"], b"User-agent: *\nCrawl-delay: 3\n");
     assert_eq!(code, 0);
-    assert!(out.starts_with("{\"line\":2,\"severity\":\"note\",\"id\":\"unknown-key\""));
+    assert!(
+        out.starts_with("{\"input\":\"-\",\"ok\":true,\"findings\":[{\"rule\":\"robotsguard/unknown-key\",\"severity\":\"low\",")
+            && out.ends_with(",\"line\":2}]}\n"),
+        "{out}"
+    );
     let (code, out, _) = run(&["dialects"], b"");
     assert_eq!(code, 0);
     assert_eq!(out.lines().count(), 6);

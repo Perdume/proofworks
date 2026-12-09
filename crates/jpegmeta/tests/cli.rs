@@ -22,7 +22,8 @@ fn cli() {
     let (c, out, _) = run(&["inspect", "--json", phone]);
     assert_eq!(c, 0);
     assert!(
-        out.starts_with("{\"format\":\"jpeg\",\"width\":64,\"height\":48,") && out.contains("\"has_gps\":true"),
+        out.starts_with("{\"input\":") && out.contains("\"ok\":true,\"findings\":[],\"format\":\"jpeg\",\"width\":64,\"height\":48,")
+            && out.contains("\"has_gps\":true"),
         "{out}"
     );
 

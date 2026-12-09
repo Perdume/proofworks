@@ -66,12 +66,21 @@ def render(subdir, name, path):
         "namespace Covarr.Catalog",
         "",
     ]
-    if len(rows) > 200:
-        # a long list literal nests one `List.cons` per row
+    if len(rows) * max(len(r) for r in rows) > 40000:
+        # elaborating a literal this size takes more than the default
+        # 200000 heartbeats (CA(249;2,1319,9) has 328,431 entries)
+        out += ["set_option maxHeartbeats 0", ""]
+    if len(rows) > 200 or max(len(r) for r in rows) > 90 or len(rows) * max(len(r) for r in rows) > 5000:
+        # a long list literal nests one `List.cons` per row (and per entry
+        # of a long row); CA(109;2,93,7) already needs it
         out += ["set_option maxRecDepth 100000 in"]
+    # The proofs only need the kernel to unfold the rows. A very large list is
+    # also too much for the code generator (it times out compiling the
+    # literal), so it gets no compiled code.
+    kw = "noncomputable def" if len(rows) * max(len(r) for r in rows) > 20000 else "def"
     out += [
         "/-- The rows of `%s`. -/" % rel,
-        "def %s : List (List Nat) := [\n%s]" % (i, body),
+        "%s %s : List (List Nat) := [\n%s]" % (kw, i, body),
         "",
     ]
     if uniform:
@@ -98,15 +107,27 @@ def render(subdir, name, path):
     return i, "\n".join(out)
 
 
+# Certificates with more cells than this get no Lean copy: elaborating the
+# literal and evaluating the checker in the kernel take minutes and gigabytes
+# (CA(133;2,518,7), 68,894 cells, was killed after five minutes). Both
+# checkers of the covarr gate still verify them.
+MAX_CELLS = 50000
+
+
 def main():
     check = "--check" in sys.argv[1:]
     files = {}
+    skipped = 0
     for subdir in sorted(os.listdir(CATALOG)):
         d = os.path.join(CATALOG, subdir)
         if not os.path.isdir(d):
             continue
         for name in sorted(os.listdir(d)):
             if name.endswith(".ca"):
+                (n, _, levels, _), _ = parse(os.path.join(d, name))
+                if n * len(levels) > MAX_CELLS:
+                    skipped += 1
+                    continue
                 i, text = render(subdir, name, os.path.join(d, name))
                 files[i] = text
     index = ["import Covarr.Catalog." + i for i in sorted(files)]
@@ -124,13 +145,13 @@ def main():
     if check:
         have = {f[:-5] for f in os.listdir(OUT) if f.endswith(".lean")}
         extra = have - set(files)
-        bad += ["lean/Covarr/Catalog/%s.lean (no certificate)" % e for e in sorted(extra)]
+        bad += ["lean/Covarr/Catalog/%s.lean (no certificate, or one over MAX_CELLS)" % e for e in sorted(extra)]
         if bad:
             print("covarr catalog and lean/Covarr/Catalog differ (run lean/scripts/gen_covarr_catalog.py):")
             for b in bad:
                 print("  " + b)
             sys.exit(1)
-        print("lean: %d covarr certificates match their Lean copies" % (len(files) - 1))
+        print("lean: %d covarr certificates match their Lean copies (%d over %d cells have none)" % (len(files) - 1, skipped, MAX_CELLS))
     else:
         print("wrote %d files" % len(files))
 

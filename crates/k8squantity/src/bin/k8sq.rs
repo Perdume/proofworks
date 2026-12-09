@@ -15,10 +15,13 @@ use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: k8sq show|canon|cmp|sum|lint|oracle ... (see k8sq help)";
+#[path = "../cli_std.rs"]
+mod cli;
 
-const HELP: &str = "k8sq: Kubernetes resource quantities, bit-identical to apimachinery v0.37.3
+const HELP: &str = "\
+k8sq - Kubernetes resource quantities, bit-identical to apimachinery v0.37.3
 
+usage:
   k8sq show <q>...           String(), format, exact value, Value(), MilliValue()
   k8sq canon                 read quantities from stdin, print String() per line
   k8sq cmp <a> <b>           print -1, 0 or 1 (exact numeric comparison)
@@ -29,13 +32,23 @@ const HELP: &str = "k8sq: Kubernetes resource quantities, bit-identical to apima
                              requests.*/limits.*, sizeLimit) and report findings;
                              exit 1 on errors (with -w: on warnings too)
   k8sq oracle <mode>         parse|pairs|mul|json differential-test lines on stdin
+
+Put '--' before a quantity that starts with '--'.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 success / clean, 1 an invalid quantity or a finding (lint: errors,
+with -w warnings too), 2 usage or I/O error
 ";
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub fn main() -> ExitCode {
+    cli::std_flags(HELP);
+    let args = cli::operands(cli::args().skip(1).collect());
     let Some(cmd) = args.first() else {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
+        cli::stdin_or_usage(HELP);
+        cli::usage_error("missing command");
     };
     let rest = &args[1..];
     match cmd.as_str() {
@@ -46,14 +59,11 @@ fn main() -> ExitCode {
         "lint" => lint_cmd(rest),
         "check" => check_cmd(rest),
         "oracle" => oracle(rest),
-        "help" | "-h" | "--help" => {
+        "help" => {
             print!("{HELP}");
             ExitCode::SUCCESS
         }
-        _ => {
-            eprintln!("{USAGE}");
-            ExitCode::from(2)
-        }
+        _ => cli::usage_error(format_args!("unknown command '{cmd}'")),
     }
 }
 
@@ -84,6 +94,7 @@ fn show(args: &[String]) -> ExitCode {
 }
 
 fn canon() -> ExitCode {
+    cli::stdin_or_usage(HELP);
     let stdin = io::stdin();
     let mut out = io::BufWriter::new(io::stdout().lock());
     let mut code = ExitCode::SUCCESS;
@@ -105,8 +116,7 @@ fn canon() -> ExitCode {
 
 fn cmp(args: &[String]) -> ExitCode {
     if args.len() != 2 {
-        eprintln!("usage: k8sq cmp <a> <b>");
-        return ExitCode::from(2);
+        cli::usage_error("cmp needs two quantities");
     }
     match (Quantity::parse(&args[0]), Quantity::parse(&args[1])) {
         (Ok(a), Ok(b)) => {
@@ -143,10 +153,10 @@ fn sum(args: &[String]) -> ExitCode {
 
 fn oracle(args: &[String]) -> ExitCode {
     let Some(mode) = args.first() else {
-        eprintln!("usage: k8sq oracle parse|pairs|mul|json < lines");
-        return ExitCode::from(2);
+        cli::usage_error("oracle needs parse, pairs, mul or json");
     };
     let mut input = String::new();
+    cli::stdin_or_usage(HELP);
     if io::stdin().read_to_string(&mut input).is_err() {
         eprintln!("stdin is not UTF-8 (escape non-ASCII bytes as \\xHH)");
         return ExitCode::from(2);
@@ -159,7 +169,7 @@ fn oracle(args: &[String]) -> ExitCode {
 
 fn check_cmd(args: &[String]) -> ExitCode {
     let values: Vec<String> =
-        if args.is_empty() { io::stdin().lock().lines().map_while(Result::ok).collect() } else { args.to_vec() };
+        if args.is_empty() { cli::operands_or_lines(Vec::new(), HELP) } else { args.to_vec() };
     let mut worst = Severity::Info;
     for v in &values {
         let findings = lint::check(v);

@@ -479,3 +479,263 @@ subnormal loop bound of `threshold / 10`.
 configuration (about 5 s on 4 vCPU, build included); `make verify-full` runs the
 other five configurations. Without the cargo cache or network the link gate
 fails as UNVERIFIED rather than passing.
+
+## 9. The xjb certificates
+
+`proofs/xjb_f64.cert`, `proofs/xjb_f32_x64.cert` and
+`proofs/xjb_f32_aarch64.cert` apply the same argument to xjb
+(github.com/xjb714/xjb, commit `455270ae07ebef7e260ea20bc3b626e207bc95c2`,
+2026-11-19), the printer behind ssrJSON. The model is
+[`src/xjb.rs`](src/xjb.rs), the derivation [`src/xjb_cert.rs`](src/xjb_cert.rs),
+the independent Python derivation
+[`tools/check_xjb_cert.py`](tools/check_xjb_cert.py).
+
+**Statement.** For every finite nonzero f64 and f32, `xjb64` and `xjb32` in
+`src/ftoa.cpp` and in `src/ftoa_json.cpp`, on both their x86-64 and aarch64
+code paths, choose the decimal that section 1 specifies. ssrJSON 0.0.26's
+copy (`src/xjb/xjb.cpp`) has the same decision code; it differs only in the
+strings for NaN and infinity.
+
+**What xjb computes.** The decision part is scalar code; SIMD only turns
+the chosen digits into ASCII and counts trailing zeros
+(research/floatproof/xjb/README.md lists where).
+
+* f64: the table entry for `10^(-k-1)` is a 128-bit `(hi, lo)` built at
+  compile time by multiplying a 192-bit approximation of `10^-293` by ten with
+  truncation and adding one to the low word (and to `hi` for `10^0..10^27`,
+  which makes those entries exact). With `k = floor(q * 78913 / 2^18)`,
+  `h7 = h + 10`:
+
+      Q = floor(c * ((hi * 2^64 + lo) << h7) / 2^73),  integral = Q >> 64,  dot_one = Q mod 2^64
+
+  `up` iff `dot_one + half_ulp >= 2^64`, `down` iff `half_ulp > dot_one`,
+  `one = floor((10 * dot_one + 2^63 + 6) / 2^64)`, and `one = 2` when
+  `dot_one == 2^62`, with `half_ulp = (hi >> (10 - h7)) + even`. This is
+  zmij's shape with xjb's own table and offset 9 (zmij: 6).
+* f32: one 64-bit entry `p`, `Q = floor(c * (p << h37) / 2^64)`, `F = 36`.
+  xjb computes `m_up = (Q + half_ulp) >> 36` and `up_down = m_up > (Q -
+  half_ulp) >> 36`, which equal `integral + up` and `up or down` as above when
+  `Q >= half_ulp` (checked in every section: the smallest `Q` of the binade
+  is at least `half_ulp + 1`). The digit has a fraction-dependent bias:
+  `floor((5 * dot + 2^34 - 7 + floor(dot / 2^32)) / 2^35)` on x86-64,
+  `floor((10 * dot + 2^35 - 7 + floor(dot / 2^32)) / 2^36)` on aarch64. The
+  two differ by up to 8 units of `2^-36` near each digit step, so each gets
+  its own certificate.
+* Powers of two take a separate branch (`I` lines, checked one by one for
+  both files and both architectures), and 2^-1074 is printed from the fixed
+  string `5e-324` (`V` line).
+
+**Model-side cuts.** For zmij the thresholds are written out by hand. Here
+they are found on the model: `up` and the digit never decrease as the
+fraction grows and `down` never increases (each is a floor or comparison of a
+non-decreasing expression of `dot`), so the first fraction where each changes
+is found by bisection (`xjb_cert::model_cuts`); the f64 fraction `2^62` gets
+a cut on each side. `tools/check_xjb_cert.py` computes the same points in
+closed form (`2^F - h`, `h`, `ceil((j * 2^64 - 2^63 - 6) / 10)`, and for
+f32 the smallest `f` with `5f + floor(f / 2^32) >= j * 2^35 - 2^34 + 7`),
+so the two derivations agree only if every threshold is where the formulas
+say. A unit test samples monotonicity around every cut.
+
+**Arithmetic preconditions** checked per section: `c << h7` and `c << h37`
+fit in 64 bits, shift counts are in range, `half_ulp < 2^36` (f32), no wrap in
+`Q - half_ulp` and no overflow in `Q + half_ulp` (f32), `10^k <= 2^e <
+10^(k+1)`, and the aarch64 formula for `k` (a 128-bit product) gives the same
+`k` as the x86-64 one. The error bound `|s_max * kappa| < 1` holds with at
+least 11 spare bits for f64 and 4 for f32 (186 f64 and 93 f32 binades are
+exact).
+
+| | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| sections | 2,047 | 255 | 255 |
+| gap evaluations (x 2 parities) | 26,607 | 3,311 | 3,311 |
+| boundary significands checked one by one | 5,439 | 3,317 | 3,317 |
+| residue classes | 357 (20,045,079,245,699,048 significands) | 114 (37,333,537) | 114 (37,333,537) |
+| powers of two | 2,046 x 2 files x 2 architectures | 254 | 254 |
+| failures | 0 | 0 | 0 |
+
+The f64 counts equal zmij's because the cuts (half-ulp from the same `hi`
+words, the same digit bias and special fraction) coincide; the error terms,
+table words and shifts differ.
+
+**Mutation test** (`floatproof xjb-cert mutate`, failures per certificate):
+
+| mutation | f64 | f32 x64 | f32 aarch64 |
+|---|---:|---:|---:|
+| f64 `half = 2^63` (drop xjb's `+6`) | 2 | 0 | 0 |
+| drop the f64 `dot_one == 2^62` special case | 557 | 0 | 0 |
+| drop `+ even` from `half_ulp` | 1,242 | 553 | 553 |
+| f32: drop the `- 7` from the digit constant | 0 | 525 | 525 |
+| `down = half_ulp >= dot_one` | 621 | 276 | 276 |
+| f64 `h7` one too large | 2,051 | 0 | 0 |
+| f32: drop the `dot >> 32` term of the digit | 0 | 525 | 525 |
+| f32: drop the `++one` for the three special powers of two | 0 | 3 | 3 |
+
+**Tie to the real code.** The model is a transcription, tied to the C++ by
+running it (research/floatproof/xjb, `make verify-full`): 14 builds (SSE2,
+SSSE3, SSE4.1, AVX-512 IFMA/VBMI, scalar, `-fPIC`, aarch64 scalar paths
+compiled on x86-64, assertions on; ftoa_modify.cpp; ftoa_json.cpp on both
+paths; ssrJSON's copy scalar and SSSE3) print exactly the certified decimal,
+in xjb's layout, for all 2^32 f32 bit patterns, every value the certificates
+name (both signs), the boundary corpus and 1,250,000 seeded random inputs.
+Rendering is tested, not proved; for f64 `ftoa.cpp`'s layout is Python's
+`repr`, and Python itself is used as a second oracle.
+
+## 10. Go's printing and parsing
+
+The certificates for Go 1.27's `strconv` (fast unrounded scaling) use a
+different decomposition: a lemma about Go's own `uscale` that holds off two
+windows of width `2^-64`, a count of the calls that land in those windows,
+and two short lemmas for the steps after scaling. See
+[GOUSCALE.md](GOUSCALE.md).
+
+## 11. Integer <-> float conversions (compiler-builtins)
+
+### 11.1 Statement
+
+For each of the 36 conversion functions of `compiler_builtins` 0.1.160,
+`src/float/conv.rs` (crates.io tarball SHA-256 `6376049c...83612895`; the
+copy in rustc 1.97's `library/compiler-builtins` differs only in one `use`
+line), and for every argument:
+
+* integer -> float (`__float{un,}{si,di,ti}{sf,df,tf}`: u32/u64/u128 and
+  i32/i64/i128 to f32/f64/f128): the result is the float nearest to the
+  integer, ties to the even significand, overflowing to +-infinity
+  (IEEE 754 roundTiesToEven); 0 gives +0.0;
+* float -> integer (`__fix{uns,}{sf,df,tf}{si,di,ti}`): Rust's `as`,
+  truncation toward zero, NaN -> 0, below `MIN` -> `MIN`, above `MAX` ->
+  `MAX` (unsigned: every negative value -> 0);
+* no `<<`, `>>`, `+`, `-`, unary `-` or `cast_from` on the path taken
+  overflows, so a build with debug assertions would not panic either.
+
+These are the functions Rust calls for `as` when the target has no
+instruction: every 128-bit integer <-> float conversion and every `f128`
+conversion on x86-64, and the 64-bit ones on 32-bit targets.
+
+### 11.2 One transcription, three readings
+
+`src/conv.rs` transcribes the pinned source line by line over a trait
+`Dom` whose operations are the Rust operators of the source with their
+debug-build meaning (`wrapping_shl`, `wrapping_neg` and `as` wrap; the
+others report an overflow). The same text runs on concrete values
+(`Concrete`), on BDD bit vectors (`conv_cert::Sym`) and on SMT-LIB terms
+(`conv_cert::Smt`). Branches are closures, so each reading sees the path
+condition: concrete runs only the branch taken, the BDD reading merges both
+branches with `ite` when the condition is not constant, and the SMT reading
+guards every overflow obligation with its path condition.
+
+### 11.3 The case split
+
+A class is a cube of the argument space:
+
+* integer -> float: the leading one of the magnitude at bit `k` (higher bits
+  0, bit `k` 1, lower bits free), and zero. Signed functions use the sign
+  and a cube on the magnitude `a`; the argument is `a` or its two's
+  complement, built inside the BDD (so `unsigned_abs` is checked, not
+  assumed), plus the class `-min` (`a = 2^(B-1)`).
+* float -> integer: sign and exponent field. Every exponent from `EXP_BIAS`
+  to `EXP_BIAS + B` is its own class; exponents below and above are cut into
+  aligned blocks (high exponent bits fixed, low ones free); the all-ones
+  exponent is one class (infinities and NaNs, separated by the BDD).
+
+Inside a class every shift amount of the transcription is a constant: it is
+`leading_zeros` of a word whose leading one is fixed, or a function of the
+fixed exponent bits. Shifts, casts and masks then move BDDs around, and
+`+`, `-`, comparisons and branches are computed exactly by ripple-carry and
+comparator circuits over BDDs. Nothing is approximated, so the result
+vector is the exact Boolean function of the free argument bits. If a shift
+amount were not constant the run would report it; none is.
+
+### 11.4 The specification over the same variables
+
+The specification is built from its definition, not from the code:
+
+* integer -> float: with `p = SIG_BITS + 1` and `d = k - (p - 1)` dropped
+  bits, `H` = the top `p` bits, `T` = the low `d` bits; round up iff
+  `T > 2^(d-1)` or `T = 2^(d-1)` and `H` is odd (comparators against the
+  constant half ulp); `H + up` by an adder; a carry out moves to exponent
+  `k + 1` with a zero fraction, and an exponent reaching `EXP_SAT` gives
+  the infinity pattern. For `k < p` the value is exact and the fraction is
+  the magnitude's bits placed under the leading one. Negative arguments set
+  the sign bit (roundTiesToEven is symmetric).
+* float -> integer: per class, from the exponent range: all `|v| < 1` ->
+  0; unsigned and negative -> 0; `|v| >= 2^B` (unsigned) or `2^(B-1)`
+  (signed) -> saturate by sign; in range -> `(2^SIG + frac)` placed at
+  shift `E - BIAS - SIG` (bits below the binary point fall off), negated by
+  a subtractor for negative signed values; the all-ones exponent ->
+  saturate if the fraction is 0, else 0.
+
+Reduced ordered BDDs with a fixed variable order (argument bits, most
+significant first) are canonical, so "model == specification on the class"
+is equality of node ids, bit by bit. The certificate records, per class,
+the cube, its number of free bits and the node count of the shared result
+BDD (canonical, hence the same in any correct implementation). The Python
+checker (`tools/check_conv.py`) has its own transcription (operator
+overloading, so it reads like the Rust source), its own BDDs, its own
+specification and checks coverage by interval arithmetic instead of BDDs;
+it reprints the certificate byte for byte.
+
+### 11.5 Coverage
+
+For each function the classes are disjoint and cover the argument space:
+the Rust checker builds each cube as a BDD predicate, checks it does not
+meet the union of the earlier ones, and that the union is everything (per
+sign, for signed integers: magnitudes `[0, 2^(B-1))` and `[1, 2^(B-1)]`,
+which two's complement maps one to one onto all `B`-bit patterns); the
+cube sizes sum to `2^B`. The Python checker sorts the classes as intervals
+and checks they tile the same ranges.
+
+### 11.6 The second proof: SMT
+
+`floatproof conv-cert smt` runs the transcription over SMT-LIB terms and
+writes one query per function (`proofs/conv/*.smt2`, regenerated byte for
+byte by the quick gate). The specification there is the SMT-LIB
+floating-point theory: `((_ to_fp_unsigned eb sb) RNE x)` or
+`((_ to_fp eb sb) RNE x)`, and for float -> integer `fp.isNaN`, comparisons
+with `+-2^B` and `((_ fp.to_ubv B) RTZ v)` / `fp.to_sbv`. Each query has
+two `check-sat`: the result differs, and some guarded overflow obligation
+holds. z3 5.5.0 answers `unsat` to all 72 (3 min 39 s on 4 vCPU; the
+longest is i128 -> f128, 168 s).
+
+### 11.7 Mutations, exhaustive sweeps, the real code
+
+* 11 injected defects (ties away, ties down, three sticky masks, the round
+  bit position, an exponent off by one, the saturation bound, NaN
+  saturating, negative saturation to `MAX`, the sign shift) are each
+  rejected by the certificate (`conv-cert mutate`, 2 s) and by z3
+  (`tools/run_z3_conv.py --mutants`).
+* The 12 functions with 32-bit arguments run on all 2^32 arguments against
+  `conv::reference` (plain integer arithmetic; checked against Rust's
+  native casts in the unit tests): 0 mismatches, 0 faults, digests in
+  `proofs/conv/exhaustive32.txt`. The quick gate re-runs every 256th
+  argument (`stride256.txt`).
+* `research/floatproof/intconv` compiles the pinned tarball (Cargo.lock
+  holds its SHA-256; `run.sh` checks that the compiled `conv.rs` is the
+  transcribed one, and that the toolchain's in-tree copy differs only in
+  `use` lines) and calls, for every function, the pinned crate, the
+  running toolchain's own unmangled symbol (the code `as` links) and the
+  `as` cast itself (x86-64 instructions for 64-bit and narrower integers
+  with f32/f64), on every class boundary argument and 100,000,000 random
+  arguments per function: 0 mismatches against the specification.
+
+### 11.8 Trust base and scope
+
+Trusted: the Rust compiler for the checker and the BDD package (both
+written here, cross-checked by the independent Python implementation and
+by z3 on the same transcription with a different specification), and the
+transcription's fidelity (link: the differential harness against the
+compiled pinned source and the toolchain's binary code on the boundary
+arguments of every class). Not covered: the ARM VFP assembly variants
+(`arm/*.S`, used only on ARM with the `c` feature), the C `compiler-rt`
+fallbacks, code generation for other targets, and LLVM's own saturation
+selects around the libcall for `as` (tested by the harness, not proved).
+`conv.rs` has no `f16` conversions, so none are covered.
+
+## 12. Swift's SwiftDtoa v2
+
+The binary64 and float80 certificates for Swift's float printer
+(`SwiftDtoa.cpp` of swift-6.2.4 and its Swift port in 6.4.3) use the cut and
+window machinery of section 4 with a different decision lemma: the code's
+output is fixed by which multiples of `10^(k+1)` and `10^k` lie in its scaled
+interval, so the cuts are the 20 points where an interval end crosses a
+multiple of `1/10`, and the claim is round trip + shortest (not closeness).
+See [SWIFTDTOA.md](SWIFTDTOA.md).

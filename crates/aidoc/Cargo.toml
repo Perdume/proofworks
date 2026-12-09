@@ -1,0 +1,29 @@
+[package]
+name = "aidoc"
+version = "0.1.0"
+description = "AI answers (Markdown or copied web page) to Hangul (.hwpx) and Word (.docx) documents with tables, lists and code kept; basic, report and official-letter forms; CLI and an offline single-file web app"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/aidoc"
+publish = false
+keywords = ["markdown", "hwpx", "docx", "korean", "chatgpt"]
+categories = ["command-line-utilities", "text-processing"]
+
+[package.metadata.proofworks]
+bundle = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mdparse = { version = "0.1.0", path = "../mdparse", default-features = false }
+docxwrite = { version = "0.1.0", path = "../docxwrite", default-features = false }
+hwpxwrite = { version = "0.1.0", path = "../hwpxwrite", default-features = false }
+zipkit = { version = "0.1.0", path = "../zipkit" }
+gongmun = { version = "0.1.0", path = "../gongmun", default-features = false }
+
+[dev-dependencies]
+# read the written files back with an independent reader (R3-02)
+doctext = { version = "0.1.0", path = "../doctext" }

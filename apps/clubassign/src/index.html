@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--CSP-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>동아리 희망 배정</title>
+<meta name="claude:search" content="동아리·방과후·고교학점제 선택과목 희망 배정 도구. 구글 설문지·네이버 폼 응답이나 엑셀 명단(학번, 이름, 1~3지망)과 동아리별 정원을 넣으면, 미배정 최소 또는 1지망 최대 정책에서 가장 좋은 배정을 만들고 학교에서 흔한 1지망 추첨 후 남은 자리 방식, 추첨 순서대로 고르기와 나란히 비교한다. 철자가 조금 다른 동아리 이름 합치기, 고정 배정(운동부), 작년과 같은 동아리 금지, 학년 우선, 공개 시드 추첨. 동아리별 시트가 있는 엑셀, 한글 명단, CSV, 최선임을 확인하는 증명서. 명단은 컴퓨터 밖으로 나가지 않는다.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top band">
+  <div class="brand"><span class="suite">안올림</span><span class="sep" aria-hidden="true">·</span><h1>동아리 희망 배정</h1></div>
+  <p class="promise"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="9" width="12" height="9" rx="2" fill="currentColor"/></svg>명단이 이 컴퓨터 밖으로 나가지 않아요</p>
+</header>
+
+<main class="band">
+  <p class="lead">동아리·방과후·선택과목 희망 조사(구글 설문지, 네이버 폼, 엑셀 명단)와 정원을 넣으면, 정한 규칙에서 <b>가장 좋은 배정</b>을 만들고 우리 학교 방식과 나란히 보여 줘요.
+    <button type="button" class="link" id="sample">예시 자료로 해 보기</button></p>
+
+  <section class="step">
+    <h2><span class="num">1</span>희망 조사</h2>
+    <label class="drop" data-slot="survey">
+      <input type="file" id="s-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <span class="big">희망 조사 파일을 여기에 놓으세요</span>
+      <span class="small">구글 설문지·네이버 폼 응답(CSV, 엑셀) 그대로, 또는 엑셀 명단 · 열: 학번(또는 학년·반·번호), 이름, 1지망, 2지망, 3지망</span>
+    </label>
+    <p class="alt"><button type="button" class="link" data-paste="survey">붙여넣기</button></p>
+    <p class="status" id="s-status" role="status"></p>
+    <div id="cols" class="cols" hidden>
+      <p class="summary" id="cols-summary"></p>
+      <details id="cols-edit"><summary>열 짝짓기 바꾸기</summary>
+        <div class="colgrid" id="cols-grid"></div>
+        <div class="colgrid" id="choice-grid"></div>
+        <p class="hint-p" id="cols-hint"></p>
+      </details>
+      <ul class="notes" id="s-notes"></ul>
+    </div>
+  </section>
+
+  <section class="step" id="step-caps" hidden>
+    <h2><span class="num">2</span>정원</h2>
+    <div id="merge" class="merge" hidden>
+      <h3>이름이 비슷한 동아리</h3>
+      <p class="hint-p">띄어쓰기나 철자만 다른 이름을 찾았어요. 같은 동아리면 체크한 채로 두세요.</p>
+      <ul id="merge-list"></ul>
+    </div>
+    <div class="tools">
+      <label>모든 동아리 정원 <input type="number" id="cap-all" min="0" max="100000" value="20"> 명</label>
+      <button type="button" class="secondary small-btn" id="cap-all-go">모두 채우기</button>
+      <label class="drop tiny-drop" data-slot="caps">
+        <input type="file" id="c-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <span>정원 표 파일 넣기</span>
+      </label>
+      <button type="button" class="link" data-paste="caps">정원 붙여넣기</button>
+    </div>
+    <p class="status" id="c-status" role="status"></p>
+    <div class="scroll caps"><table class="list"><thead><tr><th>동아리</th><th class="r">1지망</th><th class="r">전체 지망</th><th class="r">정원</th></tr></thead><tbody id="caps"></tbody></table></div>
+    <p class="capsum" id="cap-sum" role="status"></p>
+  </section>
+
+  <section class="step" id="step-cond" hidden>
+    <h2><span class="num">3</span>조건 <span class="opt">(선택)</span></h2>
+    <div class="pair">
+      <div>
+        <label class="drop small-drop" data-slot="fixed">
+          <input type="file" id="f-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <span class="mid">고정 배정</span>
+          <span class="small">운동부처럼 미리 정해진 학생 · 열: 학번(또는 이름), 동아리</span>
+        </label>
+        <p class="alt"><button type="button" class="link" data-paste="fixed">붙여넣기</button> <button type="button" class="link quiet" data-clear="fixed" hidden>지우기</button></p>
+        <p class="status" id="f-status" role="status"></p>
+      </div>
+      <div>
+        <label class="drop small-drop" data-slot="forbid">
+          <input type="file" id="l-file" accept=".xlsx,.csv,.tsv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <span class="mid">작년 명단</span>
+          <span class="small">작년과 같은 동아리에는 넣지 않아요 · 열: 학번(또는 이름), 동아리</span>
+        </label>
+        <p class="alt"><button type="button" class="link" data-paste="forbid">붙여넣기</button> <button type="button" class="link quiet" data-clear="forbid" hidden>지우기</button></p>
+        <p class="status" id="l-status" role="status"></p>
+      </div>
+    </div>
+    <div class="rules">
+      <label class="check"><input type="checkbox" id="prio-on"> 학년 우선</label>
+      <label>순서 <input type="text" id="prio" value="3,2,1" maxlength="20" aria-label="학년 우선 순서"></label>
+      <span class="hint" id="prio-hint">앞 학년의 결과를 먼저 가장 좋게 만들고, 그다음 학년을 봐요</span>
+    </div>
+  </section>
+
+  <section class="step" id="step-go" hidden>
+    <h2><span class="num">4</span>정책과 추첨</h2>
+    <div class="policy" role="radiogroup" aria-label="정책">
+      <label class="pcard"><input type="radio" name="policy" value="min-unassigned" checked>
+        <span><b>미배정 최소</b> <span class="tag">기본</span><br>아무 데도 못 들어가는 학생을 최소로. 그다음 1지망을 최대로.</span></label>
+      <label class="pcard"><input type="radio" name="policy" value="rank-maximal">
+        <span><b>1지망 최대</b><br>1지망에 들어가는 학생을 최대로. 그다음 1·2지망을 최대로.</span></label>
+    </div>
+    <div class="rules">
+      <label class="wide">공개 시드 <input type="text" id="seed" maxlength="200" placeholder="예: 2026-03-05 동아리 배정 4721"></label>
+      <label>제목 <input type="text" id="title" value="동아리 배정 결과" maxlength="80"></label>
+    </div>
+    <p class="hint-p">공개 시드는 같은 조건의 학생들 사이 순서를 정하는 추첨의 씨앗이에요. 배정 날짜와 담당 교사가 정한 수처럼 미리 알리고 쓰면, 같은 파일·같은 시드로 누구나 같은 결과를 다시 얻을 수 있어요.</p>
+    <button type="button" class="primary" id="go" disabled>배정하기</button>
+    <p class="status" id="go-status" role="status"></p>
+  </section>
+
+  <section class="step" id="result" hidden>
+    <h2><span class="num">5</span>결과</h2>
+    <div id="unassigned" class="unfilled" hidden></div>
+    <div class="cards">
+      <div class="card" id="c-none"><span class="k">미배정</span><span class="v" id="v-none">0</span></div>
+      <div class="card"><span class="k">1지망</span><span class="v" id="v-first">0</span></div>
+      <div class="card"><span class="k" id="k-top">1~3지망</span><span class="v" id="v-top">0</span></div>
+    </div>
+    <p class="compare" id="compare"></p>
+    <div class="viz-root">
+      <h3>네 가지 방식 비교 <span class="opt" id="methods-sub"></span></h3>
+      <div class="methods" id="methods" role="img"></div>
+      <ul class="legend" id="methods-legend"></ul>
+      <details class="tech"><summary>표로 보기</summary><div class="scroll"><table class="list" id="methods-table"></table></div></details>
+      <h3>동아리별 정원 대비 인원</h3>
+      <div class="loads" id="loads"></div>
+      <div class="tip" id="tip" role="tooltip" hidden></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="primary" id="xlsx">엑셀로 받기 (.xlsx)</button>
+      <button type="button" class="secondary" id="hwpx">한글 명단 받기 (.hwpx)</button>
+      <button type="button" class="secondary" id="csv">결과 CSV</button>
+    </div>
+    <p class="status" id="dl-status" role="status"></p>
+    <ul class="notes" id="notes"></ul>
+    <h3>학생별 결과</h3>
+    <input type="search" id="filter" placeholder="학번·이름·동아리로 찾기" aria-label="학생별 결과 찾기">
+    <div class="scroll"><table class="list"><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+    <details class="tech" id="tech"><summary>자세히</summary><div id="tech-body"></div></details>
+  </section>
+
+  <section class="step" id="step-verify">
+    <h2><span class="num">6</span>이 배정이 최선인지 확인</h2>
+    <p class="lead">받은 결과 엑셀 파일을 다시 넣으면 안에 든 증명서로 확인해요. 학부모 문의에 이 파일 하나로 답할 수 있어요. 학생을 다른 동아리로 옮긴 파일은 "바뀐 결과"로 나와요.</p>
+    <label class="drop small-drop" data-slot="verify">
+      <input type="file" id="v-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <span class="mid">결과 엑셀 파일을 여기에 놓으세요</span>
+      <span class="small">이 프로그램이 만든 .xlsx (정렬·필터는 괜찮아요)</span>
+    </label>
+    <p class="alt"><button type="button" class="link" id="v-self" hidden>방금 만든 결과 확인하기</button></p>
+    <div id="verdict" class="verdict" role="status" hidden></div>
+  </section>
+
+  <details class="help">
+    <summary>도움말: 두 정책, 거짓 지망, 추첨</summary>
+    <p><b>미배정 최소</b>는 "아무 데도 못 들어가는 학생을 최소로" 만들어요. 그 수가 같은 배정 가운데 1지망이 가장 많은 것, 그다음 1·2지망이 가장 많은 것을 골라요.</p>
+    <p><b>1지망 최대</b>는 "1지망에 들어가는 학생을 최대로" 만들어요. 그다음 1·2지망, 마지막에 배정되는 학생 수를 봐요. 1지망 수는 1지망 추첨 방식과 같고, 그 아래 지망과 미배정이 더 좋아요.</p>
+    <p><b>1지망 추첨 후 남은 자리</b>는 학교에서 흔한 방식이에요. 1지망끼리 추첨해 정원을 채우고, 떨어진 학생은 남은 자리에 2지망, 3지망 순서로 넣어요. 2·3지망이 이미 다른 학생의 1지망으로 차 있는 일이 많아 미배정이 많이 생겨요.</p>
+    <p><b>추첨 순서대로 고르기</b>는 추첨 순서대로 한 명씩 남은 자리 중 가장 앞 지망을 골라요.</p>
+    <p><b>거짓 지망</b>: 진짜 바라는 순서 대신 "붙을 만한 곳"을 1지망에 쓰면 결과가 달라질 수 있어요. 두 최적 정책과 1지망 추첨 방식 모두 그래요. 거짓 지망으로 이득을 볼 수 없는(전략에 안전한) 방식은 추첨 순서대로 고르기예요. 안내문에 "바라는 순서대로 쓰세요"라고 적어 두기를 권해요.</p>
+    <p><b>추첨</b>: 공개 시드 글자 앞에 <code>clubassign/1</code>과 줄바꿈을 붙여 SHA-256을 구하고, 그 값으로 학번 순 명단을 섞어요(drawproof의 Fisher–Yates, 치우침 없는 뽑기). 같은 조건의 학생들 사이에서는 추첨이 앞선 학생에게 더 앞 지망이 가요. 결과 엑셀의 '추첨 순번' 열에 각자의 순번이 있어요.</p>
+    <p><b>증명서</b>: 결과 엑셀의 '증명서' 시트에 든 수(포텐셜)는 이 배정보다 정책상 더 좋은 배정이 없다는 증거예요. 배정기 없이 누구나 확인할 수 있어요.</p>
+  </details>
+
+  <dialog id="paste-dlg" aria-labelledby="paste-title">
+    <form method="dialog">
+      <h2 id="paste-title">붙여넣기</h2>
+      <p class="hint-p" id="paste-hint">엑셀에서 머리글까지 범위를 복사해 붙여 넣으세요.</p>
+      <textarea id="paste-text" rows="10" aria-label="붙여넣을 표"></textarea>
+      <div class="actions"><button type="submit" class="primary" value="ok">이 표 쓰기</button><button type="submit" class="secondary" value="cancel">닫기</button></div>
+    </form>
+  </dialog>
+</main>
+<footer class="band foot">
+  <p>같은 파일·같은 시드면 누구나 같은 결과를 얻어요. 배정마다 <b>최적 증명서</b>가 함께 나오고, 결과 파일로 다시 확인할 수 있어요. 인터넷 연결 없이 이 파일 하나로 동작해요.</p>
+</footer>
+<script>/*JS*/</script>
+</body>
+</html>

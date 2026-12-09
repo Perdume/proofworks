@@ -7,30 +7,50 @@
 //! If <base> has no scheme (not an absolute URI) the program exits non-zero.
 use std::io::{self, BufRead, Write};
 
-fn main() {
-    let base = match std::env::args().nth(1) {
-        Some(b) => b,
-        None => {
-            eprintln!("usage: uriref <base>   (references on stdin, one per line)");
-            std::process::exit(2);
-        }
+#[path = "cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+uriref - RFC 3986 reference resolution (section 5.2, strict), matching Go net/url
+
+usage:
+  uriref BASE [REFERENCE...]
+
+Resolves each REFERENCE against BASE, which must be an absolute URI, and
+prints the result, or 'invalid'. With no REFERENCE, reads one reference per
+line from standard input.
+
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 success, 2 usage error (including a BASE without a scheme) or I/O error
+";
+
+pub fn main() {
+    cli::std_flags(USAGE);
+    let args = cli::operands(cli::args().skip(1).collect());
+    let Some(base) = args.first() else {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing BASE")
     };
-    if uriref::resolve(&base, "").is_none() {
-        eprintln!("uriref: base {base:?} is not an absolute URI (no scheme)");
-        std::process::exit(2);
+    if uriref::resolve(base, "").is_none() {
+        cli::usage_error(format_args!("base {base:?} is not an absolute URI (no scheme)"));
     }
-    let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = stdout.lock();
+    let mut emit = |r: &str| {
+        let s = uriref::resolve(base, r).unwrap_or_else(|| "invalid".to_string());
+        let _ = writeln!(out, "{s}");
+    };
+    if args.len() > 1 {
+        args[1..].iter().for_each(|r| emit(r));
+        return;
+    }
+    cli::stdin_or_usage(USAGE);
+    let stdin = io::stdin();
     for line in stdin.lock().lines() {
         let Ok(line) = line else { break };
-        match uriref::resolve(&base, &line) {
-            Some(r) => {
-                let _ = writeln!(out, "{r}");
-            }
-            None => {
-                let _ = writeln!(out, "invalid");
-            }
-        }
+        emit(&line);
     }
 }

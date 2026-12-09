@@ -49,8 +49,8 @@ $ gongmunapp op check --opts '{"petition":true}' 공문.txt   # 화면이 쓰는
 | `diff` | 처음 글 | `after` | `segments`(`[부호, 글]`), `changes` | — |
 | `rules` | — | — | `rules`, `edition`, `guide` | — |
 
-오류도 메타데이터다: `{"error": 코드, "message": 쉬운 한국어}`. `findings`의 JSON은 엔진의 `gongmun::findings_json`과
-글자 하나까지 같지만(무작위 3,000건 대조) 한 번에 훑어 만들어서, 문제가 많은 긴 글에서도 시간이 글 길이에 비례한다.
+오류도 메타데이터다: `{"error": 코드, "message": 쉬운 한국어}`. `findings`는 엔진의 `gongmun::findings_json` 그대로이고,
+UTF-16 위치를 앞 문제에서 이어 세어 문제가 많은 긴 글에서도 시간이 글 길이에 비례한다.
 
 ## 게이트
 

@@ -1,0 +1,183 @@
+== pg.j2date
+inputs     Julian day jd (int) in -2147483648..=2147483647 (4294967296 checked)
+documented 0..=2147483493 (-4713-11-24 ..= 5874897-12-31, "4713 BC .. 5874897 AD"): 0 wrong, 0 rejected
+all ok on  -32044..=2147483647 (upper end = scan bound)
+below      -32045: j2date gives -4559-08-16, calendar -4800-02-29
+totals     2147451604 wrong, 0 rejected
+wrong from -2147483648: j2date gives 5874898-06-04, calendar -5884323-05-15
+wrong to   -32045: j2date gives -4559-08-16, calendar -4800-02-29
+
+== pg.date2j
+inputs     every date whose Julian day fits int in -2147483648..=2147483647 (4294967296 checked)
+documented 0..=2147483493 (-4713-11-24 ..= 5874897-12-31, "4713 BC .. 5874897 AD"): 0 wrong, 0 rejected
+all ok on  -32044..=2147483647 (upper end = scan bound)
+below      -32045: date2j(-4800-02-29) = -32044, calendar -32045
+totals     1627040809 wrong, 0 rejected
+wrong from -2147483648: date2j(-5884323-05-15) = -2147483647, calendar -2147483648
+wrong to   -32045: date2j(-4800-02-29) = -32044, calendar -32045
+
+== pg.date_in_range
+inputs     every date whose Julian day fits int in -2147483648..=2147483647 (4294967296 checked)
+documented 0..=2147483493 (-4713-11-24 ..= 5874897-12-31, "4713 BC .. 5874897 AD"): 0 wrong, 0 rejected
+all ok on  0..=2147483493
+below      -1: -4713-11-23 rejected (date out of range)
+above      2147483494: 5874898-01-01 rejected (date out of range)
+totals     0 wrong, 2147483802 rejected
+
+== pg.timestamp2tm
+inputs     day k (first and last microsecond) in -106751992..=106751991 (213503984 checked)
+documented -2451545..=106751982 (days from 2000-01-01; -4713-11-24 ..= 294276-12-31, "4713 BC .. 294276 AD"): 0 wrong, 0 rejected
+all ok on  -2451545..=106751991 (upper end = scan bound)
+below      -2451546: timestamp2tm(-211813574400000000) = -1 (timestamp out of range); calendar [-4713, 11, 23, 0, 0, 0, 0]
+totals     0 wrong, 104300447 rejected
+
+== pg.tm2timestamp
+inputs     every date whose Julian day fits int in -2147483648..=2147483647 (4294967296 checked)
+documented 0..=109203527 (-4713-11-24 ..= 294276-12-31): 0 wrong, 0 rejected
+all ok on  0..=109203527
+below      -1: tm2timestamp(-4713-11-23 00:00:00) = -1 (timestamp out of range)
+above      109203528: tm2timestamp(294277-01-01 00:00:00) = -1 (timestamp out of range)
+totals     0 wrong, 4185763768 rejected
+
+== pg.timestamp ends
+timestamp2tm(-9223372036854775808) = None  IS_VALID_TIMESTAMP = false
+timestamp2tm(-211813488000000001) = None  IS_VALID_TIMESTAMP = false
+timestamp2tm(-211813488000000000) = Some([-4713, 11, 24, 0, 0, 0, 0])  IS_VALID_TIMESTAMP = true
+timestamp2tm(9223371331199999999) = Some([294276, 12, 31, 23, 59, 59, 999999])  IS_VALID_TIMESTAMP = true
+timestamp2tm(9223371331200000000) = Some([294277, 1, 1, 0, 0, 0, 0])  IS_VALID_TIMESTAMP = false
+timestamp2tm(9223372036854775807) = Some([294277, 1, 9, 4, 0, 54, 775807])  IS_VALID_TIMESTAMP = false
+
+== pg.dt2time+time2t
+inputs     second of the day (all 1,000,000 microseconds each) in 0..=86399 (86400 checked)
+documented 0..=86399 (00:00:00 ..= 23:59:59.999999): 0 wrong, 0 rejected
+all ok on  0..=86399 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+
+== sqlite.computeYMD
+inputs     Julian day number (first and last ms) in -727..=5373850 (5374578 checked)
+documented 1721060..=5373484 (0000-01-01 ..= 9999-12-31): 0 wrong, 0 rejected
+all ok on  1..=5373484
+below      0: computeYMD(iJD -43200000) = NULL, computeYMD(iJD 43199999) = -4713-11-24; calendar -4713-11-24
+above      5373485: computeYMD(iJD 464269060800000) = NULL, computeYMD(iJD 464269147199999) = NULL; calendar 10000-01-01
+totals     0 wrong, 1094 rejected
+
+== sqlite.computeJD
+inputs     every date (Julian day number) in -727..=5373850 (5374578 checked)
+documented 1721060..=5373484 (0000-01-01 ..= 9999-12-31): 0 wrong, 0 rejected
+all ok on  -327..=5373484
+below      -328: computeJD(-4714-12-31) = error; calendar -28382400000
+above      5373485: computeJD(10000-01-01) = error; calendar 464269060800000
+totals     0 wrong, 766 rejected
+
+== sqlite.date_roundtrip
+inputs     every date (Julian day number) in -727..=5373850 (5374578 checked)
+documented 1721060..=5373484 (0000-01-01 ..= 9999-12-31): 0 wrong, 0 rejected
+all ok on  1..=5373484
+below      0: date('-4713-11-24') = NULL
+above      5373485: date('10000-01-01') = NULL
+totals     0 wrong, 1094 rejected
+
+== sqlite.computeJD_dd31
+inputs     (Y, M, D) with Y -4713..=9999, D 1..=31 (index) in 0..=5473235 (5473236 checked)
+documented 0..=5473235 (every Y-M-D the parser accepts): 0 wrong, 0 rejected
+all ok on  0..=5473235 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+
+== sqlite.computeHMS+JD
+inputs     millisecond of the day in 0..=86399999 (86400000 checked)
+documented 0..=86399999 (00:00:00.000 ..= 23:59:59.999): 0 wrong, 0 rejected
+all ok on  0..=86399999 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+
+== sqlite.iJD ends
+iJD -1: computeYMD NULL, computeHMS 11:59:59.999
+iJD 0: computeYMD -4713-11-24, computeHMS 12:00:00.000
+iJD 43199999: computeYMD -4713-11-24, computeHMS 23:59:59.999
+iJD 43200000: computeYMD -4713-11-25, computeHMS 00:00:00.000
+iJD 464269060799999: computeYMD 9999-12-31, computeHMS 23:59:59.999
+iJD 464269060800000: computeYMD NULL, computeHMS 00:00:00.000
+
+== duckdb.Date::Convert
+inputs     date_t days (int32) in -2147483648..=2147483647 (4294967296 checked)
+documented -2147483646..=2147483646 (-5877641-06-25 ..= 5881580-07-10, "5877642-06-25 (BC) .. 5881580-07-10"): 0 wrong, 0 rejected
+all ok on  -2147483648..=2147483647 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+
+== duckdb.Date::TryFromDate
+inputs     every date whose day count fits int32 in -2147483648..=2147483647 (4294967296 checked)
+documented -2147483646..=2147483646 (-5877641-06-25 ..= 5881580-07-10, "5877642-06-25 (BC) .. 5881580-07-10"): 0 wrong, 0 rejected
+all ok on  -2147483646..=2147483646
+below      -2147483647: TryFromDate(-5877641-06-24) = None
+above      2147483647: TryFromDate(5881580-07-11) = None
+totals     0 wrong, 3 rejected
+
+== duckdb.Time::Convert+FromTime
+inputs     second of the day (all 1,000,000 microseconds each; 24:00:00) in 0..=86400 (86401 checked)
+documented 0..=86400 (00:00:00 ..= 24:00:00): 0 wrong, 0 rejected
+all ok on  0..=86400 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+
+== duckdb.Timestamp
+inputs     day k (first and last finite microsecond) in -106751992..=106751991 (213503984 checked)
+documented -106751991..=106751991 (290309-12-22 (BC) ..= 294247-01-10): 0 wrong, 0 rejected
+all ok on  -106751992..=106751991 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+
+== duckdb.timestamp ends
+Convert(-9223372036854775807) throws (infinite timestamp)
+Convert(-9223372036854775806) = -290308-12-21 19:59:05.224194; TryFromDatetime back = ok (-9223372036854775806)
+Convert(-9223372022400000000) = -290308-12-22 00:00:00.000000; TryFromDatetime back = ok (-9223372022400000000)
+Convert(9223372036854775806) = 294247-01-10 04:00:54.775806; TryFromDatetime back = ok (9223372036854775806)
+Convert(9223372036854775807) throws (infinite timestamp)
+
+== mariadb.calc_daynr
+inputs     every date from 0000-01-01 (unix day) in -719528..=2154211222 (2154930751 checked)
+documented -719528..=2932896 (0000-01-01 ..= 9999-12-31): 60 wrong, 0 rejected
+not ok in documented range: 1 run(s)
+  -719528..=-719469: calc_daynr(0-01-01) = 1, calendar 0 .. calc_daynr(0-02-29) = 60, calendar 59
+ok beyond  the documented range: below none, above 2932897..=2148190865
+above      2148190866: calc_daynr(5883516-10-29) = -2146056902, calendar 2148910394
+totals     6020417 wrong, 0 rejected
+wrong from -719528: calc_daynr(0-01-01) = 1, calendar 0
+wrong to   2154211222: calc_daynr(5900000-01-01) = -2140036546, calendar 2154930750
+
+== mariadb.get_date_from_daynr
+inputs     day number (int32 window) in -2147483648..=2147483647 (4294967296 checked)
+documented 366..=3652424 (366 ..= 3652424, 0001-01-01 ..= 9999-12-31): 0 wrong, 0 rejected
+all ok on  366..=3652424
+below      365: get_date_from_daynr(365) = error (FROM_DAYS gives 0000-00-00); calendar 0-12-31
+above      3652425: get_date_from_daynr(3652425) = error (FROM_DAYS gives 0000-00-00); calendar 10000-01-01
+totals     0 wrong, 4291315237 rejected
+
+== mariadb.year0
+calc_daynr(0000-01-01) = 1  proleptic Gregorian 0
+calc_daynr(0000-02-28) = 59  proleptic Gregorian 58
+calc_daynr(0000-02-29) = 60  proleptic Gregorian 59
+calc_daynr(0000-03-01) = 60  proleptic Gregorian 60
+calc_daynr(0000-12-31) = 365  proleptic Gregorian 365
+calc_daynr(0001-01-01) = 366  proleptic Gregorian 366
+
+== fastdate::db postgres
+inputs     unix day in -2151924236..=2145043059 (4296967296 checked)
+documented -2440588..=2145042905 (the module's range): 0 wrong, 0 rejected
+all ok on  -2151924236..=2145043059 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+
+== fastdate::db sqlite
+inputs     unix day in -4371587..=3932896 (8304484 checked)
+documented -2440587..=2932896 (the module's range): 0 wrong, 0 rejected
+all ok on  -4371587..=3932896 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+
+== fastdate::db duckdb
+inputs     unix day in -2148483648..=2148483647 (4296967296 checked)
+documented -2147483646..=2147483646 (the module's range): 0 wrong, 0 rejected
+all ok on  -2148483648..=2148483647 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+
+== fastdate::db mariadb
+inputs     unix day in -1084770..=3298140 (4382911 checked)
+documented -719528..=2932896 (the module's range): 0 wrong, 0 rejected
+all ok on  -1084770..=3298140 (lower end = scan bound) (upper end = scan bound)
+totals     0 wrong, 0 rejected
+

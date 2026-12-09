@@ -6,6 +6,9 @@ use std::process::ExitCode;
 use robotsguard::lint::{self, Severity};
 use robotsguard::{Answer, Dialect, Options, Why, line_text};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "robotsguard: robots.txt answered the way Googlebot and Python's urllib.robotparser answer it
 
 usage:
@@ -29,7 +32,8 @@ ROBOTS is a file path, or '-' for standard input.
 --no-size-limit
         Google: read the whole file (Googlebot stops at 500 KiB; the
         google/robotstxt library itself does not).
---json  One JSON object per URL (check) or per finding (lint).
+--json  One JSON object per URL (check) or for the file (lint), each with
+        \"input\", \"ok\" and \"findings\".
 
 Exit status: check 0 when every URL is allowed under every chosen dialect,
 1 when one is disallowed or a reader fails; lint 0 without warnings, 1 with;
@@ -37,7 +41,7 @@ Exit status: check 0 when every URL is allowed under every chosen dialect,
 
 fn usage_error(msg: &str) -> ExitCode {
     eprintln!("robotsguard: {msg}");
-    eprintln!("Try 'robotsguard --help'.");
+    eprintln!("Try '{} --help'.", cli::invocation());
     ExitCode::from(2)
 }
 
@@ -245,13 +249,28 @@ fn cmd_check(args: &[String]) -> ExitCode {
             all_allowed = false;
         }
         if json {
+            // One line per URL (CLI.md): disallowed or failed readers and a
+            // disagreement between readers are its findings.
+            let mut found: Vec<String> = Vec::new();
+            for a in &answers {
+                let (rule, severity, msg) = match a.allowed {
+                    Some(true) => continue,
+                    Some(false) => ("robotsguard/disallowed", "medium", format!("{} disallows it for {agent}", a.dialect.name())),
+                    None => ("robotsguard/reader-fails", "high", format!("{} cannot answer: {}", a.dialect.name(), explain(a, &robots, &agent))),
+                };
+                found.push(cli::finding_json(rule, severity, &msg));
+            }
+            if !agree {
+                found.push(cli::finding_json("robotsguard/readers-disagree", "high", "the readers do not agree on this URL"));
+            }
             let body = answers.iter().map(|a| answer_json(a, &robots)).collect::<Vec<_>>().join(",");
-            let _ = writeln!(
-                out,
+            let report = format!(
                 "{{\"url\":{},\"agent\":{},\"agree\":{agree},\"answers\":[{body}]}}",
                 json_str(url),
                 json_str(&agent)
             );
+            let ok = answers.iter().all(|a| a.allowed == Some(true));
+            let _ = writeln!(out, "{}", cli::json_line(url, ok, &found, &report));
             continue;
         }
         let _ = writeln!(out, "{url}  (user-agent: {agent})");
@@ -299,19 +318,21 @@ fn cmd_lint(args: &[String]) -> ExitCode {
     let findings = lint::lint(&robots);
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
-    for f in &findings {
-        if json {
-            let _ = writeln!(
-                out,
-                "{{\"line\":{},\"severity\":{},\"id\":{},\"message\":{}}}",
-                f.line,
-                json_str(f.severity.name()),
-                json_str(f.id),
-                json_str(&f.message)
-            );
-        } else {
-            let _ = writeln!(out, "{name}:{}: {} [{}] {}", f.line, f.severity.name(), f.id, f.message);
-        }
+    if json {
+        // One line for the file (CLI.md): warning -> medium, note -> low.
+        let found: Vec<String> = findings
+            .iter()
+            .map(|f| {
+                let severity = if f.severity == Severity::Warning { "medium" } else { "low" };
+                let base = cli::finding_json(&format!("robotsguard/{}", f.id), severity, &f.message);
+                format!("{},\"line\":{}}}", &base[..base.len() - 1], f.line)
+            })
+            .collect();
+        let ok = !findings.iter().any(|f| f.severity == Severity::Warning);
+        let _ = writeln!(out, "{}", cli::json_line(&pos[0], ok, &found, "{}"));
+    }
+    for f in findings.iter().filter(|_| !json) {
+        let _ = writeln!(out, "{name}:{}: {} [{}] {}", f.line, f.severity.name(), f.id, f.message);
     }
     if !json {
         let w = findings.iter().filter(|f| f.severity == Severity::Warning).count();
@@ -320,19 +341,20 @@ fn cmd_lint(args: &[String]) -> ExitCode {
     if findings.iter().any(|f| f.severity == Severity::Warning) { ExitCode::from(1) } else { ExitCode::SUCCESS }
 }
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+pub fn main() -> ExitCode {
+    cli::std_flags(USAGE);
+    let args: Vec<String> = cli::args().skip(1).collect();
     let Some(cmd) = args.first() else {
-        println!("{USAGE}");
-        return ExitCode::SUCCESS;
+        eprintln!("{}", cli::usage_text(USAGE));
+        return ExitCode::from(2);
     };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
-            println!("{USAGE}");
+            println!("{}", cli::usage_text(USAGE));
             ExitCode::SUCCESS
         }
         "-V" | "--version" => {
-            println!("robotsguard {}", env!("CARGO_PKG_VERSION"));
+            println!("{} {}", cli::invocation(), cli::VERSION);
             ExitCode::SUCCESS
         }
         "check" => cmd_check(&args[1..]),
