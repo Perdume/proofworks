@@ -7,10 +7,12 @@ use std::process::ExitCode;
 
 use mdparse::{Event, NodeKind, Options, RawHtml, RunKind};
 
-const USAGE: &str = "usage: mdparse [--commonmark|--gfm|--ai] [--html|--json|--runs] [--safe|--escape|--pass-html] [FILE]
+const USAGE: &str =
+    "usage: mdparse [--commonmark|--gfm|--ai] [--html|--json|--runs] [--safe|--escape|--pass-html] [FILE]
   --commonmark  CommonMark 0.31.2 only (default)
   --gfm         GitHub Flavored Markdown: tables, strikethrough, autolinks, task lists, tag filter
-  --ai          GFM + footnotes + math + CJK-friendly emphasis, raw HTML escaped
+  --ai          GFM + footnotes + math + CJK-friendly emphasis, ~~double~~ strikethrough only,
+                bare links end before Korean particles, raw HTML escaped
   --html        write HTML (default)
   --json        write the document tree as JSON
   --runs        write one line per paragraph, heading or cell: its styled runs
