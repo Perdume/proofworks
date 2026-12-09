@@ -26,6 +26,9 @@ fixtures: build
 	$(BIN) drup $(WORK)-moser3.cnf examples/moser3.drup
 	$(BIN) cnf examples/moser.k33 --colors 4 > $(WORK)-moser4.cnf
 	sh ../../research/hadwiger-nelson/expect_fail.sh $(BIN) drup $(WORK)-moser4.cnf examples/moser3.drup
+	$(BIN) critical examples/moser.k33 --colors 3 --step 0 --certs examples/moser-critical.txt
+	head -7 examples/moser-critical.txt > $(WORK)-moser-crit6.txt
+	sh ../../research/hadwiger-nelson/expect_fail.sh $(BIN) critical examples/moser.k33 --colors 3 --step 0 --certs $(WORK)-moser-crit6.txt
 
 # 2. G449 (fetched at a pinned commit, SHA-256 checked): every pair decided exactly, the 7-fold
 #    rotation is an automorphism, and the 53 cubes cover every 4-coloring up to symmetry.

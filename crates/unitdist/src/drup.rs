@@ -94,6 +94,8 @@ pub struct Checker {
     qhead: usize,
     clauses: Vec<Clause>,
     watches: Vec<Vec<Watch>>,
+    /// Binary clauses: for a literal `l`, the pairs `(other, cref)` of clauses `l v other`.
+    bins: Vec<Vec<(u32, u32)>>,
     table: HashMap<u64, Vec<u32>>,
     mark: Vec<bool>,
     inconsistent: bool,
@@ -160,6 +162,7 @@ impl Checker {
             qhead: 0,
             clauses: Vec::new(),
             watches: vec![Vec::new(), Vec::new()],
+            bins: vec![Vec::new(), Vec::new()],
             table: HashMap::new(),
             mark: vec![false; 2],
             inconsistent: false,
@@ -294,6 +297,7 @@ impl Checker {
             self.val.resize(need, 0);
             self.mark.resize(need, false);
             self.watches.resize_with(need, Vec::new);
+            self.bins.resize_with(need, Vec::new);
             self.reason.resize(var as usize + 1, NONE);
             self.seen.resize(var as usize + 1, false);
         }
@@ -338,6 +342,43 @@ impl Checker {
             let p = self.trail[self.qhead];
             self.qhead += 1;
             let fl = p ^ 1; // the literal that just became false
+            // binary clauses first: (fl v other) with fl false implies other
+            let mut bs = std::mem::take(&mut self.bins[fl as usize]);
+            let mut bconf = NONE;
+            let mut bi = 0;
+            let mut bj = 0;
+            while bi < bs.len() {
+                let (other, cref) = bs[bi];
+                bi += 1;
+                if self.clauses[cref as usize].deleted {
+                    continue;
+                }
+                bs[bj] = (other, cref);
+                bj += 1;
+                match self.val[other as usize] {
+                    1 => {}
+                    -1 => {
+                        bconf = cref;
+                        while bi < bs.len() {
+                            bs[bj] = bs[bi];
+                            bi += 1;
+                            bj += 1;
+                        }
+                        break;
+                    }
+                    _ => {
+                        self.val[other as usize] = 1;
+                        self.val[(other ^ 1) as usize] = -1;
+                        self.reason[(other >> 1) as usize] = cref;
+                        self.trail.push(other);
+                    }
+                }
+            }
+            bs.truncate(bj);
+            self.bins[fl as usize] = bs;
+            if bconf != NONE {
+                return bconf;
+            }
             let mut ws = std::mem::take(&mut self.watches[fl as usize]);
             let mut i = 0;
             let mut j = 0;
@@ -456,6 +497,11 @@ impl Checker {
                         self.final_deps = Some(self.analyze(Some(k), &[]));
                     }
                 }
+            }
+            2 if lits.len() == 2 => {
+                self.bins[lits[0] as usize].push((lits[1], cref));
+                self.bins[lits[1] as usize].push((lits[0], cref));
+                self.clauses.push(Clause { lits, deleted: false });
             }
             _ => {
                 self.watches[lits[0] as usize].push(Watch { cref, blocker: lits[1] });

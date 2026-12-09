@@ -18,6 +18,11 @@ unitdist cnf FILE --colors K [--units 'L..']   k-coloring formula (DIMACS) on st
 unitdist star FILE --colors K --step R --ring-start U [--center C] [--cubes CUBES]
                                                check a rotation star split; with CUBES, check that
                                                its cubes cover every case and print their units
+unitdist critical FILE --colors K --step R --certs CERTS
+                                               check vertex-criticality certificates: each line
+                                               `v c_0 ... c_{V-1}` is a proper K-coloring of G - v
+                                               (c_v ignored); with the rotation xi^R every vertex
+                                               must lie in the orbit of a certified v
 unitdist drup CNF PROOF|- [--core OUT] [--trim OUT]
                                                check a DRUP/DRAT proof that CNF is unsatisfiable;
                                                --core writes the 1-based indices of the CNF clauses
@@ -197,6 +202,53 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                     }
                 }
             }
+            Ok(ExitCode::SUCCESS)
+        }
+        "critical" => {
+            let (ps, g) = load(args.get(1).ok_or(USAGE)?)?;
+            let k: u32 = num(args, "--colors")?;
+            let step: i64 = num(args, "--step")?;
+            let path = opt(args, "--certs").ok_or("missing --certs")?;
+            let map = ps.rotation_map(step).map_err(|e| e.to_string())?.ok_or("rotation is not a symmetry")?;
+            if !g.is_automorphism(&map) {
+                return Err("rotation is not an automorphism".into());
+            }
+            let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+            let mut certified = vec![false; g.n];
+            let mut count = 0;
+            for (ln, line) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty() && !l.starts_with('#')) {
+                let vals: Vec<i64> = line.split_whitespace().map(|t| t.parse().map_err(|_| format!("line {}: bad integer", ln + 1))).collect::<Result<_, _>>()?;
+                if vals.len() != g.n + 1 || vals[0] < 0 || vals[0] as usize >= g.n {
+                    return Err(format!("line {}: expected a vertex and {} colors", ln + 1, g.n));
+                }
+                let v = vals[0] as usize;
+                let col: Vec<i64> = vals[1..].to_vec();
+                for (u, &c) in col.iter().enumerate() {
+                    if u != v && !(0..k as i64).contains(&c) {
+                        return Err(format!("line {}: vertex {u} has color {c}, not in 0..{k}", ln + 1));
+                    }
+                }
+                if let Some(&(a, b)) = g.edges.iter().find(|&&(a, b)| a != v && b != v && col[a] == col[b]) {
+                    writeln!(out, "certificate for v={v}: NOT proper, edge {a}-{b}").ok();
+                    return Ok(ExitCode::from(1));
+                }
+                // the rotation maps G - v onto G - rho^i(v)
+                let mut x = v;
+                loop {
+                    certified[x] = true;
+                    x = map[x];
+                    if x == v {
+                        break;
+                    }
+                }
+                count += 1;
+            }
+            let missing: Vec<usize> = (0..g.n).filter(|&x| !certified[x]).collect();
+            if !missing.is_empty() {
+                writeln!(out, "critical: {count} certificates, but no certificate covers vertices {:?}", &missing[..missing.len().min(10)]).ok();
+                return Ok(ExitCode::from(1));
+            }
+            writeln!(out, "critical: {count} proper {k}-colorings of G - v; with the rotation they cover all {} vertices, so every proper induced subgraph is {k}-colorable", g.n).ok();
             Ok(ExitCode::SUCCESS)
         }
         "drup" => {
