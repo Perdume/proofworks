@@ -6,7 +6,7 @@
 #              exported functions); cli_std.rs is scripts/cli_std.rs byte for
 #              byte; bundle depends on workspace crates only (root Makefile)
 #   test       cargo test: the 14 P33 PDFs (research/safecopy/mk_pdfs.py) give
-#              P33's kinds through the paint-log stand-in and maskcheck, the 5
+#              P33's kinds through pdftext's paint log and maskcheck, the 5
 #              correct ones nothing, no report carries the hidden text; P32
 #              photo facts (GPS, EXIF thumbnail bytes, bytes after IEND); box
 #              verdicts and thumbnail comparison through `run`; the check
@@ -61,7 +61,7 @@ hygiene:
 test:
 	@mkdir -p $(ROOT)/target
 	@$(CARGO) test -q -p safecopy > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@echo "safecopy: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: P33 PDFs, copies and checks, CLI, stand-ins)"
+	@echo "safecopy: cargo test ok ($$(grep -c '^test result: ok' $(LOG)) suites: P33 PDFs and images through forms, copies and checks, CLI)"
 
 wasm:
 	$(CARGO) build -q --release -p safecopy --lib --target wasm32-unknown-unknown
