@@ -120,8 +120,8 @@ fn check_value() -> Tool {
     let output = format!(
         r#"{{"type":"object","properties":{{
             "kind":{{"type":"string"}},
-            "ok":{{"type":"boolean","description":"false when readers disagree, the input is rejected, or a finding is medium or high"}},
-            "verdict":{{"type":"string","enum":["consistent","divergent","rejected"]}},
+            "ok":{{"type":"boolean","description":"false when readers disagree, the input is rejected or was not checked, or a finding is medium or high"}},
+            "verdict":{{"type":"string","enum":["consistent","divergent","rejected","not-checked"]}},
             "summary":{{"type":"string"}},
             "findings":{{"type":"array","items":{{"type":"object","properties":{{"rule":{{"type":"string"}},"severity":{SEVERITY_SCHEMA},"message":{{"type":"string"}},"detail":{{"type":"string","description":"what the rule means and what to do"}}}},"required":["rule","severity","message"]}}}},
             "readings":{{"type":"array","description":"what each reader makes of the value, when the check models readers one by one","items":{{"type":"object","properties":{{"reader":{{"type":"string"}},"result":{{"type":"string"}}}},"required":["reader","result"]}}}},
@@ -133,7 +133,7 @@ fn check_value() -> Tool {
         "Check how parsers read a value",
         "How real parsers read one value, and whether they disagree. Call this instead of reasoning from memory when code validates a value with one parser and uses it with another: an allow-list for URLs or hosts (SSRF, open redirect), a signature or token check over base64 or hex, a numeric limit, cookies or a Content-Type header behind a proxy, JSON passed between services, an image reference or a version compared across tools. \
          Returns what each reader reads, findings with rule ids and what they mean, and the spelling every reader agrees on when there is one. \
-         verdict: consistent (the readers agree), divergent (they read different things, or some accept what others reject), rejected (not valid input of this kind).",
+         verdict: consistent (the readers agree), divergent (they read different things, or some accept what others reject), rejected (not valid input of this kind), not-checked (the readers may accept it and it is beyond what the engine reads, such as JSON nested deeper than 128 levels: nothing was compared, so do not treat it as safe).",
         &input,
         |args| {
             let (kind, value) = (text(args, "kind"), text(args, "value"));
@@ -584,6 +584,14 @@ mod tests {
             assert_eq!(json::get(&structured, key), json::get(&report, key), "{key}");
         }
         assert_eq!(json::get(&structured, "input"), None);
+
+        // What the engine does not read is said, and is not `ok`.
+        let deep = format!(r#"{{"kind":"json","value":"{}{}"}}"#, "[".repeat(300), "]".repeat(300));
+        let unread = call(&server, "check_value", &deep);
+        assert!(!unread.is_error && unread.summary.starts_with("NOT CHECKED: Nested deeper than the 128 levels") && unread.summary.contains("json/not-checked (medium)"), "{}", unread.summary);
+        let structured = unread.structured.expect("structured content");
+        assert_eq!(json::get(&structured, "verdict").and_then(json::as_str), Some("not-checked"));
+        assert_eq!(json::get(&structured, "ok").and_then(json::as_bool), Some(false));
 
         let agreed = call(&server, "check_value", r#"{"kind":"url","value":"HTTPS://Example.COM:443/a"}"#);
         assert_eq!(agreed.summary, "OK: Browsers and the server-side parsers extract the same host and port. Canonical form: https://example.com/a");

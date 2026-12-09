@@ -14,12 +14,16 @@
 #               same line (the adapter adds wording, never judgement). The
 #               reader of git's index lists what `git ls-files` lists for
 #               index files that git wrote (tests/data/git-index, recorded by
-#               research/proofkit/git-index.sh).
+#               research/proofkit/git-index.sh). Who accepts a JSON document
+#               (all, Python alone, all but Go, none) is what CPython, Go and
+#               Node did on 4,000 documents (tests/data/json-accept.tsv,
+#               recorded by research/proofkit/json-readers/accept.py).
 #             - robustness: hostile bytes never panic a check or a scan; every
 #               report is printable (no control or direction-override
 #               characters) and valid JSON or SARIF; every canonical form
 #               offered is itself consistent and its own canonical form; files
-#               built to exhaust a parser end in a report on a 1 MiB stack; a
+#               and values built to exhaust a parser end in a report on a 1 MiB
+#               stack (what an engine does not read is "not checked"); a
 #               value marked in a generated file never reaches a finding; a
 #               damaged git index is never taken for a whole one; every call
 #               of an MCP tool, whatever its arguments, is answered with a

@@ -847,12 +847,15 @@ fn help_for(command: &str) -> String {
 
 Reads each value the way real parsers do and reports whether they agree.
 
-  OK         every reader accepts it and reads the same thing
-  DIVERGENT  readers disagree: different values, or some accept what others reject
-  REJECTED   not valid input of this kind; nothing to disagree about
+  OK           every reader accepts it and reads the same thing
+  DIVERGENT    readers disagree: different values, or some accept what others reject
+  REJECTED     not valid input of this kind; nothing to disagree about
+  NOT CHECKED  readers may accept it and it is beyond what proofkit reads (JSON
+               nested deeper than 128 levels, or not UTF-8): nothing was compared
 
 Low-severity findings on an OK verdict are notes: they do not change the exit
 status unless --fail-on low is given. --fail-on high lets medium findings pass.
+REJECTED and NOT CHECKED fail at every level.
 
 KINDS (and the readers behind each)
 ",
@@ -1040,6 +1043,15 @@ mod tests {
         // A high one fails at every level; so does rejected input.
         assert_eq!(cli(&["check", "hex", "dead beef", "--fail-on", "high"], "").0, EXIT_FINDINGS);
         assert_eq!(cli(&["check", "hex", "zz", "--fail-on", "high"], "").0, EXIT_FINDINGS);
+        // And input that was not checked: its finding is medium, and what
+        // was not compared still does not pass.
+        let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+        let (code, out, _) = cli(&["check", "json", "--json", "--fail-on", "high"], &deep);
+        assert_eq!(code, EXIT_FINDINGS);
+        assert!(out.contains("\"ok\":false,\"kind\":\"json\",\"verdict\":\"not-checked\"") && out.contains("\"rule\":\"json/not-checked\",\"severity\":\"medium\""), "{out}");
+        let (code, out, _) = cli(&["check", "json"], &deep);
+        assert_eq!(code, EXIT_FINDINGS);
+        assert!(out.starts_with("NOT CHECKED  json  [[[[") && out.contains("\n    medium  json/not-checked\n            not checked: nested deeper than 128 levels\n"), "{out}");
         assert_eq!(cli(&["check", "hex", "aa", "--fail-on", "never"], "").0, EXIT_USAGE);
         assert_eq!(cli(&["check", "hex", "aa", "--fail-on"], "").0, EXIT_USAGE);
     }

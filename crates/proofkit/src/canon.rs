@@ -12,12 +12,24 @@ pub struct Form {
 
 /// Every canonical form, in the order `proofkit list` prints them.
 pub const FORMS: &[Form] = &[
-    Form { name: "json", about: "RFC 8785 JSON Canonicalization Scheme (sorted keys, shortest numbers)", run: |t| jcs::canonicalize(t).map_err(|_| "not well-formed JSON".to_string()) },
+    Form { name: "json", about: "RFC 8785 JSON Canonicalization Scheme (sorted keys, shortest numbers)", run: json },
     Form { name: "url", about: "WHATWG URL serialization, as a browser's location.href", run: |t| urlguard::Url::parse(t).map(|u| u.href()).map_err(|e| e.to_string()) },
     Form { name: "ip", about: "RFC 5952 text of an IPv6 address; strict dotted-quad IPv4", run: |t| ipcanon::canonical(t).ok_or_else(|| "not an IP address in strict form".to_string()) },
     Form { name: "cidr", about: "address/prefix with the address in canonical text", run: |t| ipcanon::canonical_prefix(t).ok_or_else(|| "not an address/prefix with a network address".to_string()) },
     Form { name: "image", about: "container image reference as distribution resolves it (registry, library/, :latest)", run: |t| imgref::normalize(t).map(|r| r.canonical()).map_err(|e| crate::words(&e)) },
 ];
+
+/// RFC 8785 of a document the strict parser reads. That parser stops at 128
+/// levels and the canonicalizer has no limit of its own, so it is only handed
+/// what passed: a document nested a million deep is an error, not a crash.
+fn json(text: &str) -> Result<String, String> {
+    use crate::scan::{json_reading, JsonReading, JSON_TOO_DEEP};
+    match json_reading(text.as_bytes()) {
+        JsonReading::Strict => jcs::canonicalize(text).map_err(|_| "not well-formed JSON".to_string()),
+        JsonReading::TooDeep(_) => Err(format!("{JSON_TOO_DEEP}, which is as far as proofkit reads")),
+        JsonReading::PythonOnly | JsonReading::Invalid(_) => Err("not well-formed JSON".to_string()),
+    }
+}
 
 /// The canonical spelling of `text` as a value of kind `form`.
 pub fn canonicalize(form: &str, text: &str) -> Result<String, String> {
@@ -53,6 +65,18 @@ mod tests {
             let once = canonicalize(form, input).unwrap();
             assert_eq!(canonicalize(form, &once).as_deref(), Ok(once.as_str()), "{form}");
         }
+    }
+
+    #[test]
+    fn json_nested_too_deep_is_an_error_and_says_so() {
+        let nested = |levels: usize| format!("{}{}", "[".repeat(levels), "]".repeat(levels));
+        assert_eq!(canonicalize("json", &nested(128)).as_deref(), Ok(nested(128).as_str()));
+        for levels in [130, 1_000, 3_000_000] {
+            assert_eq!(canonicalize("json", &nested(levels)).unwrap_err(), "json: nested deeper than 128 levels, which is as far as proofkit reads", "{levels}");
+        }
+        // Without the closing brackets it is still the depth that stops the reading.
+        assert!(canonicalize("json", &"[".repeat(3_000_000)).unwrap_err().contains("nested deeper"));
+        assert_eq!(canonicalize("json", "[NaN]").unwrap_err(), "json: not well-formed JSON");
     }
 
     #[test]

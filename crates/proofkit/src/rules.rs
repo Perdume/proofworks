@@ -631,8 +631,8 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: "json/not-checked",
         severity: Medium,
-        title: "The file was not checked",
-        detail: NOT_CHECKED,
+        title: "The document was not checked",
+        detail: "The parsers compared here may well read this document, and the engine behind the check does not take it in, so nothing in it was compared. It is reported instead of passed: otherwise nesting or padding a document would be a way around the check. Two things lead here. Nesting deeper than 128 levels: JSON sets no limit and lets every parser set its own (RFC 8259, section 9), and they differ. Measured for this rule, Go 1.24 reads 10,000 levels and refuses the next, CPython 3.13 on Linux reads 9,998, and Node 22 read 50,000,000. A document nested that deep is therefore itself one that some programs read and others refuse. And bytes that are not UTF-8: Go puts U+FFFD where a byte inside a string is wrong and reads the rest, JavaScript does the same when the bytes are decoded the usual way (Buffer.toString, Response.json), and Python's json module refuses the bytes. If the document is meant to look like this, leave it out of the check; if it arrived in a change or a request you are reviewing, look at why.",
     },
     Rule {
         id: "gitconfig/not-checked",

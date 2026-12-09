@@ -368,30 +368,55 @@ fn percent(input: &[u8]) -> Result<Report, String> {
 // ---- json --------------------------------------------------------------------
 
 fn json(input: &[u8]) -> Result<Report, String> {
-    let hazards: Vec<String> = jsonguard::hazards(input).iter().map(|h| format!("{h:?}")).collect();
-    let valid = jsonguard::parse(input).is_ok();
-    let mut report = Report::new("json", &lossy(input), Verdict::Consistent, "");
-    if valid {
-        for debug in &hazards {
-            report.push(finding("json", debug, None));
+    use crate::scan::{json_reading, JsonReading, JSON_TOO_DEEP};
+    // Text that is not UTF-8 is read as the readers that decode it anyway
+    // read it, with U+FFFD where a byte is wrong.
+    let text = String::from_utf8_lossy(input);
+    let utf8 = matches!(text, std::borrow::Cow::Borrowed(_));
+    let mut report = Report::new("json", &text, Verdict::Consistent, "");
+    // The engine reads neither of these, and the parsers it models may: the
+    // answer is that nothing was compared, never that the document is fine
+    // or that it is refused.
+    let not_checked = |report: &mut Report, why: &str, summary: &str| {
+        report.push(Finding { rule: "json/not-checked".to_string(), severity: Severity::Medium, message: format!("not checked: {why}"), line: None });
+        report.verdict = Verdict::NotChecked;
+        report.summary = summary.to_string();
+    };
+    match json_reading(text.as_bytes()) {
+        JsonReading::TooDeep(_) => not_checked(
+            &mut report,
+            JSON_TOO_DEEP,
+            "Nested deeper than the 128 levels proofkit compares. Parsers read much further, so this may well be read; nothing in it was compared.",
+        ),
+        JsonReading::Invalid(_) => {
+            report.verdict = Verdict::Rejected;
+            report.summary = "Not valid JSON (RFC 8259).".to_string();
         }
-        if disagrees(&report) {
-            report.verdict = Verdict::Divergent;
-            report.summary = "Go, Python and JavaScript do not read the same value from this document.".to_string();
-        } else {
-            report.summary = "Valid JSON; Go, Python and JavaScript read the same value.".to_string();
-            if report.findings.is_empty() {
-                report.canonical = core::str::from_utf8(input).ok().and_then(|t| jcs::canonicalize(t).ok());
+        JsonReading::Strict | JsonReading::PythonOnly if !utf8 => not_checked(
+            &mut report,
+            "the value is not UTF-8 text",
+            "The bytes are not UTF-8. Readers differ on that alone (Go puts U+FFFD where a byte in a string is wrong, Python's json module refuses the bytes); nothing else was compared.",
+        ),
+        JsonReading::Strict => {
+            for hazard in jsonguard::hazards(input) {
+                report.push(finding("json", &format!("{hazard:?}"), None));
+            }
+            if disagrees(&report) {
+                report.verdict = Verdict::Divergent;
+                report.summary = "Go, Python and JavaScript do not read the same value from this document.".to_string();
+            } else {
+                report.summary = "Valid JSON; Go, Python and JavaScript read the same value.".to_string();
+                if report.findings.is_empty() {
+                    report.canonical = jcs::canonicalize(&text).ok();
+                }
             }
         }
-    } else if hazards.iter().any(|h| h == "NanInfinityLiteral") {
-        // Not JSON, but Python's json module reads NaN and Infinity by default.
-        report.push(finding("json", "NanInfinityLiteral", None));
-        report.verdict = Verdict::Divergent;
-        report.summary = "Not valid JSON, but Python's json module accepts NaN and Infinity literals.".to_string();
-    } else {
-        report.verdict = Verdict::Rejected;
-        report.summary = "Not valid JSON (RFC 8259).".to_string();
+        JsonReading::PythonOnly => {
+            // Not JSON, but Python's json module reads NaN and Infinity by default.
+            report.push(finding("json", "NanInfinityLiteral", None));
+            report.verdict = Verdict::Divergent;
+            report.summary = "Not valid JSON, but Python's json module accepts NaN and Infinity literals.".to_string();
+        }
     }
     Ok(report)
 }
@@ -551,6 +576,58 @@ mod tests {
             assert_eq!(report.verdict, Verdict::Consistent, "{kind} {input:?}: {}", report.summary);
             assert!(!disagrees(&report), "{kind} {input:?}: {:?}", rules_of(&report));
         }
+    }
+
+    #[test]
+    fn json_nested_deeper_than_the_engine_reads_is_not_checked() {
+        let nested = |levels: usize, inside: &str| format!("{}{inside}{}", "[".repeat(levels), "]".repeat(levels));
+        // The engine reads a value 128 levels down, and an empty array one further.
+        assert_eq!(run("json", &nested(128, "1")).verdict, Verdict::Consistent);
+        assert_eq!(run("json", &nested(129, "")).verdict, Verdict::Consistent);
+        assert_eq!(run("json", &nested(128, "9007199254740993")).verdict, Verdict::Divergent);
+        for document in [nested(129, "1"), nested(130, ""), nested(1_000, "1"), nested(3_000_000, ""), "{\"a\":".repeat(200) + "1" + &"}".repeat(200), nested(200, "NaN"), format!("[NaN,{}]", nested(200, "1")), "[".repeat(3_000_000)] {
+            let report = run("json", &document);
+            assert_eq!(report.verdict, Verdict::NotChecked, "{:.40}: {}", document, report.summary);
+            assert_eq!(rules_of(&report), ["json/not-checked"]);
+            assert_eq!(report.findings[0].message, "not checked: nested deeper than 128 levels");
+            assert!(rules::find("json/not-checked").is_some_and(|rule| rule.detail.contains("10,000 levels")));
+            assert!(report.canonical.is_none());
+            for level in [Severity::Low, Severity::Medium, Severity::High] {
+                assert!(report.fails(level), "what was not compared passes at no level");
+            }
+        }
+        // Never closed and not that deep: nobody reads it.
+        assert_eq!(run("json", &"[".repeat(129)).verdict, Verdict::Rejected);
+    }
+
+    #[test]
+    fn json_only_python_reads_is_told_from_json_nobody_reads() {
+        // NaN, Infinity and -Infinity where a value stands: Python's json reads them.
+        for document in ["NaN", "[NaN]", "-Infinity", " Infinity\n", "[NaN,Infinity,-Infinity]", "{\"a\":NaN,\"b\":9007199254740993}", "{\"a\":[1e999,-Infinity]}"] {
+            let report = run("json", document);
+            assert_eq!(report.verdict, Verdict::Divergent, "{document}");
+            assert_eq!(rules_of(&report), ["json/nan-infinity-literal"], "{document}");
+        }
+        // Anywhere else Python refuses them like everybody else.
+        for document in ["NaN1", "1NaN", "[1NaN]", "-NaN", "+Infinity", "[1.NaN]", "[1e+NaN]", "[1-Infinity]", "--Infinity", "- Infinity", "{NaN:1}", "{\"a\":NaN,}", "NaNNaN", "[NaN Infinity]", "nan", "[NaN] //x", "[\"a\"NaN]", "[NaN[]]", "-Infinity1"] {
+            let report = run("json", document);
+            assert_eq!(report.verdict, Verdict::Rejected, "{document}: {}", report.summary);
+            assert!(report.findings.is_empty(), "{document}");
+        }
+    }
+
+    #[test]
+    fn json_that_is_not_utf8_is_not_checked() {
+        // Go reads these (U+FFFD for the wrong byte), Python refuses the bytes.
+        for document in [&b"[\"a\xffb\"]"[..], b"{\"k\":\"\xe2\x82\"}", b"[\"\xff\",9007199254740993]"] {
+            let report = check("json", document).unwrap();
+            assert_eq!(report.verdict, Verdict::NotChecked, "{document:?}");
+            assert_eq!(report.findings[0].message, "not checked: the value is not UTF-8 text");
+            assert!(report.canonical.is_none());
+        }
+        // A wrong byte outside a string: nobody reads that.
+        assert_eq!(check("json", b"[1,\xff2]").unwrap().verdict, Verdict::Rejected);
+        assert_eq!(check("json", b"\xff").unwrap().verdict, Verdict::Rejected);
     }
 
     #[test]

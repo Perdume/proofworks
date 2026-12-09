@@ -362,6 +362,8 @@ A file that readers may accept and an engine cannot take in is reported as mediu
 - text that is not UTF-8 in a `.env`, TOML or JSON file that is otherwise read (some readers refuse such a file, others replace the bytes);
 - a Dockerfile, `.env`, Terraform or git config file over 4 MiB that is found in a directory.
 
+A value is treated the same way: `check json` ends in `NOT CHECKED`, not in `OK` or `REJECTED`, for a document nested deeper than 128 levels or one that is not UTF-8 (see [the verdicts](#what-it-checks)).
+
 Data is allowed to be large. A JSON, TOML or CSV file over 4 MiB, and a CSV file of more than 250,000 cells, is left alone when it is found in a directory and listed on the last line; name the file to check it anyway. A rule that fires thousands of times in one file is listed a hundred times and counted.
 
 ### In CI
@@ -490,13 +492,16 @@ The protocol layer is [`mcpserve`](../mcpserve), a crate of this repository: MCP
 | `image` | how do container tools resolve the reference? | distribution, containerd, go-containerregistry |
 | `version` | do package ecosystems agree on the version? | SemVer 2.0.0 (node-semver), PEP 440 (packaging), Go modules (a leading `v` is how Go writes versions, not a difference) |
 
-A check ends in one of three verdicts:
+A check ends in one of four verdicts:
 
 | verdict | meaning | exit status |
 |---|---|---|
 | `OK` | every reader accepts the value and reads the same thing | 0 |
 | `DIVERGENT` | readers disagree: different values, or some accept what others reject | 1 |
 | `REJECTED` | not valid input of this kind; there is nothing to disagree about | 1 |
+| `NOT CHECKED` | readers may well accept the value, and it is beyond what the engine reads: nothing was compared, so nothing is claimed | 1 |
+
+`NOT CHECKED` is the answer of `check json` to a document nested deeper than 128 levels, or one whose bytes are not UTF-8. Go reads 10,000 levels, Python about as many and Node far more, so calling such a document invalid would be wrong, and calling it fine would make nesting a way around the check. Like `REJECTED` it fails at every `--fail-on` level; `proofkit explain json/not-checked` has the measurements.
 
 Every finding has a stable rule id, and `proofkit explain <rule>` describes it:
 
@@ -581,7 +586,7 @@ $ proofkit check int --json 010
 {"input":"010","ok":false,"kind":"int","verdict":"divergent","summary":"Go, Python, JavaScript and C do not read this the same way.","findings":[{"rule":"int/leading-zero-octal","severity":"high","message":"A leading zero before other digits","detail":"C's strtol with base 0 and other base-detecting parsers read \"010\" as octal 8; Go's Atoi and Python's int() read decimal 10. The same text is two different numbers."}],"readings":[],"canonical":null}
 ```
 
-Keys of a check result: `input`, `ok`, `kind`, `verdict` (`consistent`, `divergent`, `rejected`), `summary`, `findings` (each with `rule`, `severity`, `message`, and `detail` when the rule is documented), `readings` (each with `reader`, `result`) and `canonical` (or `null`).
+Keys of a check result: `input`, `ok`, `kind`, `verdict` (`consistent`, `divergent`, `rejected`, `not-checked`), `summary`, `findings` (each with `rule`, `severity`, `message`, and `detail` when the rule is documented), `readings` (each with `reader`, `result`) and `canonical` (or `null`).
 
 `scan` has its own formats and options: see [In CI](#in-ci) above.
 
@@ -624,10 +629,10 @@ proofkit's own gate (`make verify.proofkit`) adds these:
 
 1. on tens of thousands of generated inputs, every verdict equals the judgement of the engine behind it; on generated files of every kind, every finding is the engine's (same rule, same line), and a file inside an engine's proven-portable profile has none;
 2. hostile bytes never panic a check or a scan, every report is printable and valid JSON, every finding has an explanation, and every canonical form offered is itself read consistently and is its own canonical form;
-3. files built to exhaust a parser (a million levels of nesting, a hundred thousand parts in one key, a comment block that never ends) end in a report, on a stack of 1 MiB;
+3. files and values built to exhaust a parser (millions of levels of nesting, a hundred thousand parts in one key, a comment block that never ends) end in a report, on a stack of 1 MiB;
 4. on generated `.env`, CSV, JSON and git config files that carry a marked value, no finding quotes it;
 5. the reader of git's index lists exactly what `git ls-files` lists for index files that git wrote (format versions 2, 3 and 4, SHA-1 and SHA-256), refuses a split index, and takes no damaged file for a whole one ([`research/proofkit/git-index.sh`](../../research/proofkit/git-index.sh) records them and compares the whole walk with git in a live repository);
-6. the one row proofkit derives itself, what a URL parser makes of a host string in `check ip`, is compared with a record of Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs));
+6. what proofkit derives itself is compared with records of the real readers: what a URL parser makes of a host string in `check ip`, with Node.js 22 on 4,000 host strings ([`tests/data/whatwg-host.tsv`](tests/data/whatwg-host.tsv), written by [`research/proofkit/whatwg-host.mjs`](../../research/proofkit/whatwg-host.mjs)); and who accepts a JSON document at all (everybody, Python alone because of a `NaN` or `Infinity` where a value stands, everybody but Go because of a number beyond a float64, or nobody), with CPython 3.13, Go 1.24 and Node.js 22 on 4,000 documents, for `check json` and for `scan` ([`tests/data/json-accept.tsv`](tests/data/json-accept.tsv), written by [`research/proofkit/json-readers`](../../research/proofkit/json-readers));
 7. the MCP server, started as a client starts it: both generations of the protocol, every way out of the root refused (absolute paths, `..`, symbolic links), the limits of one call, no value from a file on disk in a result; and in process, tens of thousands of tool calls with generated and hostile arguments, each answered with a result inside the tool's output schema and equal to what the command line says;
 8. every console example in this README is run and compared byte for byte.
 

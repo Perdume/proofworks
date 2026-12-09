@@ -1,5 +1,13 @@
 //! Readings that proofkit derives itself, checked against the real reader.
 //!
+//! `tests/data/json-accept.tsv` records which of Python's json.loads, Go's
+//! json.Unmarshal and Node's JSON.parse accept each of 4,000 documents
+//! (`research/proofkit/json-readers/accept.py` writes it). The engine behind
+//! the JSON checks knows strict JSON and which numbers Go refuses; that a
+//! document is one only Python reads (NaN, Infinity or -Infinity where a
+//! value stands) is worked out here, and so is every "nobody reads this".
+//! `check json` and `scan` must say about each document what the three do.
+//!
 //! `tests/data/whatwg-host.tsv` records what Node's URL parser makes of 4,000
 //! host strings (`research/proofkit/whatwg-host.mjs` writes it). Whenever
 //! `check ip` shows a "WHATWG URL parser" row, the row must say what Node says:
@@ -9,6 +17,8 @@
 
 use core::net::IpAddr;
 use proofkit::check::check;
+use proofkit::report::Verdict;
+use proofkit::scan;
 
 const CORPUS: &str = include_str!("data/whatwg-host.tsv");
 
@@ -69,4 +79,57 @@ fn the_url_parser_row_is_what_node_reads() {
     }
     assert!(addresses > 300 && names > 300 && refusals > 300 && stale_names > 10, "the corpus no longer exercises the row: {addresses} addresses, {names} names, {stale_names} xn-- names, {refusals} refusals");
     println!("oracle: {rows} host strings: the WHATWG row equals Node's URL parser ({addresses} addresses, {names} names, {stale_names} names only Node 22 refuses, {refusals} refusals)");
+}
+
+const JSON_ACCEPT: &str = include_str!("data/json-accept.tsv");
+
+#[test]
+fn json_is_accepted_by_whom_the_reports_say() {
+    let (mut all, mut python_only, mut go_refuses, mut none) = (0, 0, 0, 0);
+    for line in JSON_ACCEPT.lines().filter(|line| !line.starts_with('#')) {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [hex, python, go, node] = fields[..] else { panic!("malformed corpus line {line:?}") };
+        let doc: Vec<u8> = (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).expect("hex")).collect();
+        let shown = String::from_utf8_lossy(&doc).into_owned();
+        // (Python, Go, Node)
+        let accepts = (python == "1", go == "1", node == "1");
+
+        // The value check. Go refuses a number beyond the range of a float64
+        // that Python and Node read as infinity: the engine's overflow rule.
+        let report = check("json", &doc).expect("json takes any bytes");
+        let has = |rule: &str| report.findings.iter().any(|f| f.rule == rule);
+        let says = match report.verdict {
+            Verdict::Rejected => (false, false, false),
+            Verdict::Consistent => (true, true, true),
+            Verdict::Divergent if has("json/nan-infinity-literal") => (true, false, false),
+            Verdict::Divergent => (true, !has("json/overflow"), true),
+            Verdict::NotChecked => panic!("{shown:?}: not checked, and the corpus has nothing the engine cannot read"),
+        };
+        assert_eq!(says, accepts, "check json {shown:?}: {} ({:?}), and (Python, Go, Node) accept {accepts:?}", report.verdict.label(), report.findings.iter().map(|f| f.rule.as_str()).collect::<Vec<_>>());
+
+        // The file check says the same of a file with these bytes. A file
+        // with comments or trailing commas is one a JSONC reader takes and
+        // none of the three does.
+        let findings = scan::scan("json", &doc, false).expect("a known kind");
+        let found = |rule: &str| findings.iter().any(|f| f.rule == rule);
+        assert!(!found("json/not-checked"), "scan {shown:?}: not checked");
+        let says = if found("json/invalid") || found("json/not-strict") {
+            (false, false, false)
+        } else if found("json/nan-infinity-literal") {
+            (true, false, false)
+        } else {
+            (true, !found("json/overflow"), true)
+        };
+        assert_eq!(says, accepts, "scan {shown:?}: {:?}, and (Python, Go, Node) accept {accepts:?}", findings.iter().map(|f| f.rule.as_str()).collect::<Vec<_>>());
+
+        match accepts {
+            (true, true, true) => all += 1,
+            (true, false, false) => python_only += 1,
+            (true, false, true) => go_refuses += 1,
+            (false, false, false) => none += 1,
+            other => panic!("{shown:?}: (Python, Go, Node) accept {other:?}, a difference the checks have no words for"),
+        }
+    }
+    assert!(all > 500 && python_only > 500 && go_refuses > 100 && none > 1500, "the corpus no longer exercises the checks: {all} read by all, {python_only} by Python only, {go_refuses} refused by Go, {none} refused by all");
+    println!("oracle: {} JSON documents: check json and scan say who accepts each as Python, Go and Node do ({all} read by all three, {python_only} by Python only, {go_refuses} refused by Go alone, {none} refused by all three)", all + python_only + go_refuses + none);
 }
