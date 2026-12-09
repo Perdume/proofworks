@@ -36,8 +36,10 @@ tool printed.**
    about a repeat request N seconds later (`-N` for its headers); `--cache shared|private`
    (default both); `--compare` adds where npm `http-cache-semantics` 4.3.0 (used by got,
    cacheable-request and npm's own fetch) decides differently; `--expect` and `--json` for tests.
-   Every line names its RFC clause
-   ([README](https://github.com/Perdume/proofworks/blob/main/crates/httpcache/README.md)).
+   Every line names its RFC clause. Its model of http-cache-semantics agrees with the library on
+   all 6,036 recorded scenarios, and 59 cases were replayed in Chromium 158's HTTP cache
+   ([README](https://github.com/Perdume/proofworks/blob/main/crates/httpcache/README.md),
+   [FINDINGS](https://github.com/Perdume/proofworks/blob/main/crates/httpcache/FINDINGS.md)).
 3. **What the cache in front does differently**: [reference/cdns.md](reference/cdns.md)
    (Cloudflare, CloudFront, Fastly, Vercel, Netlify, nginx `proxy_cache`, Varnish, Chrome). The
    tool gives the standard's answer; that file says where each of them stores more or less.
@@ -427,7 +429,8 @@ findings
 ```
 
 RFC 9111 gives `Pragma` no meaning in responses, so a standard cache applies the heuristic; Chrome
-and http-cache-semantics treat it as `no-cache`. Send `Cache-Control: no-cache` and drop `Pragma`.
+and http-cache-semantics treat it as `no-cache`, Chrome even next to `max-age=600`. Send
+`Cache-Control: no-cache` and drop `Pragma`.
 
 ## Diagnosing the two common reports
 

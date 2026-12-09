@@ -130,13 +130,17 @@ Most sites override `vcl_recv` to strip cookies, which removes the first protect
 
 ## Browsers
 
-- **Chrome's HTTP cache** follows RFC 9111 with three differences
-  ([`GetFreshnessLifetimes`](https://source.chromium.org/chromium/chromium/src/+/main:net/http/http_response_headers.cc)):
-  `Pragma: no-cache` in a *response* counts as `no-cache` (RFC 9111 gives it no meaning); the
-  10% heuristic applies only to 200, 203 and 206 without `must-revalidate` (RFC 9111 allows it
-  for 404, 405, 410 and others too); and a 300, 301, 308 or 410 without explicit freshness is
-  fresh *forever*, so a wrong permanent redirect stays in visitors' browsers until they clear the
-  cache. `httpcache --compare` shows the first difference for http-cache-semantics, which shares it.
+- **Chrome's HTTP cache** follows RFC 9111 apart from these
+  ([`GetFreshnessLifetimes`](https://source.chromium.org/chromium/chromium/src/+/main:net/http/http_response_headers.cc);
+  replayed in Chromium 158 in httpcache's
+  [FINDINGS](https://github.com/Perdume/proofworks/blob/main/crates/httpcache/FINDINGS.md#chromium-158)):
+  `Pragma: no-cache` in a *response* counts as `no-cache`, even next to `max-age=600` (RFC 9111
+  gives it no meaning); the 10% heuristic applies only to 200, 203 and 206 without
+  `must-revalidate` (RFC 9111 allows it for 404 and others too); a 300, 301, 308 or 410 without
+  explicit freshness is fresh *forever*, so a wrong permanent redirect stays in visitors'
+  browsers until they clear the cache; an `Expires` with `+0000` or in ISO 8601 is read as a
+  date (RFC 9111: an invalid date means already expired); `max-age="600"` in quotes is not read.
+  `httpcache --compare` shows the `Pragma` difference for http-cache-semantics, which shares it.
 - **Purging a CDN does not reach browsers.** What a browser stored with `max-age=N` stays until it
   expires or the user clears it; the only fix for an already shipped long `max-age` on a fixed URL
   is a new URL (a content hash in the file name).
