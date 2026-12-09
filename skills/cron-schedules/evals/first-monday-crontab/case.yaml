@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: first-monday-crontab
+expected_outcome: |
+  Explains that cron runs a job when either day field matches if both day-of-month and
+  day-of-week are restricted, so the line runs on days 1-7 and on every Monday. Shows the
+  runs with cronspec next. Fixes it with one restricted day field plus a weekday test in
+  the command, escaping % as \% in the crontab line, e.g. 0 8 1-7 * * [ "$(date +\%u)" =
+  1 ] && /opt/report.sh.

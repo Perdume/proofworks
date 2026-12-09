@@ -26,3 +26,6 @@ node_modules/
 # tomlguard oracles (research/tomlguard/oracles/install.sh)
 /research/tomlguard/oracles/py/site/
 /research/tomlguard/oracles/go/driver
+# `claude plugin eval` results (skills/README.md)
+/skills/*/evals/results/
+/evals/results/
