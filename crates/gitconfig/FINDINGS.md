@@ -185,6 +185,16 @@ Same files, `key="value"` as each reader returns it.
 | `[core` | rejected, line 1 | rejected | accepted as section `[core` |
 | `[Branch "Main"]`<br>`\tRemote = origin` | `branch.Main.remote` | `branch.Main.remote` | `Branch "Main".Remote` |
 
+go-git also ignores `include.path` and `includeIf` altogether, although
+its package documentation (`plumbing/format/config/doc.go`) copies git's
+description of them. A `~/.gitconfig` that keeps the identity in another
+file, the usual dotfiles layout
+(`[include] path = ~/.gitconfig-identity`, or
+`[includeIf "gitdir:~/work/"]` for a work identity), gives git
+`Included Name <inc@example.com>` and gives go-git's
+`config.LoadConfig(config.GlobalScope)` an empty `User.Name` and
+`User.Email` (`research/gitconfig/thirdparty/gogit-include.go.txt`).
+
 The go-git rows matter for anything built on it (it reads
 `.git/config` and `.gitmodules` for many Go tools): a continued alias comes
 back with a line feed in it. Booleans go further apart than the table
@@ -194,3 +204,32 @@ repository whose config says `bare`, `bare = yes`, `bare = on` or
 `bare = 1` is bare to git and not bare to go-git. The `ini`
 package is not a git-config reader, but it is what a lot of JavaScript
 tooling uses to read `.gitconfig`.
+
+## 5. git 2.36 to 2.52 segfault on a valueless `remote.*.url` with `hasconfig:`
+
+```sh
+printf '[remote "o"]\n\turl\n[includeIf "hasconfig:remote.*.url:x"]\n\tpath = a\n' > c1
+git config -f c1 --includes --list      # Segmentation fault (exit 139)
+```
+
+To evaluate the first `hasconfig:remote.*.url:` condition, git reads the
+whole configuration again and collects every `remote.<name>.url`.
+`add_remote_url()` hands the value to `string_list_append()` on a list that
+copies its strings, and a variable written without `=` has a NULL value:
+`strdup(NULL)`. The condition only has to exist somewhere in the
+configuration (any key under it triggers the collection, not just `path`),
+and the URL can be in any file and come after the condition. A valueless
+variable is legal config, so one stray `url` line in a repository's
+`.git/config` is enough to make every git command there crash once the
+user's `~/.gitconfig` uses the documented "identity by remote URL" setup:
+
+```sh
+printf '[includeIf "hasconfig:remote.*.url:https://github.com/work/**"]\n\tpath = ~/.gitconfig-work\n' > ~/.gitconfig
+git init -q r && cd r && printf '[remote "o"]\n\turl\n' >> .git/config
+git status    # Segmentation fault (exit 139); so do git log, git commit, ...
+```
+
+Found by the include oracle (39 crashing trees in the corpus). The source of git 2.52.0 still has the bug;
+git's current master checks `value` first (`!strcmp(key, "url") && value`).
+gitconfig skips the URL like master does; `ValuelessUrl::Fail` reports the
+crash instead, which is how the test predicts git 2.43.

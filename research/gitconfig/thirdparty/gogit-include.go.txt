@@ -1,0 +1,23 @@
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/go-git/go-git/v5/config"
+)
+
+func main() {
+	// HOME points at a directory whose .gitconfig includes another file.
+	cfg, err := config.LoadConfig(config.GlobalScope)
+	if err != nil {
+		fmt.Println("error:", err)
+		os.Exit(1)
+	}
+	fmt.Printf("user.name=%q user.email=%q\n", cfg.User.Name, cfg.User.Email)
+	for _, s := range cfg.Raw.Sections {
+		for _, o := range s.Options {
+			fmt.Printf("raw %s.%s=%s\n", s.Name, o.Key, o.Value)
+		}
+	}
+}

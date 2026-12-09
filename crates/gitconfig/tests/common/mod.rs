@@ -6,6 +6,8 @@
 //! only needs one digest per block of cases.
 #![allow(dead_code)]
 
+pub mod inc;
+
 use gitconfig::Dialect;
 use gitconfig::edit::{self, EditError, ValuePattern};
 use gitconfig::value::{self, BoolOrInt};

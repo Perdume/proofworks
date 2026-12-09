@@ -3,7 +3,8 @@
 #
 # verify (quick, no git needed; about 40 s on 4 vCPU from a cold build,
 # under 15 s warm):
-#   hygiene   no_std + alloc, forbid(unsafe_code), no `unsafe` in src/
+#   hygiene   no_std + alloc, forbid(unsafe_code), no `unsafe` in src/,
+#             src/wildmatch.rs identical to ignorespec's (one verified port)
 #             (zero external dependencies is checked by the root Makefile)
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
@@ -15,6 +16,14 @@
 #               stdout, resulting file bytes, "bad config line N") are
 #               recorded as one digest per 500 cases; gitconfig must predict
 #               every block
+#             - include verdicts: 34,061 generated directory trees (a
+#               repository, configs including each other through relative,
+#               absolute, ~/, %(prefix)/ and symlinked paths, cycles,
+#               directories, includeIf gitdir:/gitdir/i:/onbranch:/
+#               hasconfig:remote.*.url: with $PWD/$HOME variations) whose
+#               `git config -f TOP --includes --show-origin --list [-z]`
+#               outcomes are recorded per 500 trees; gitconfig's
+#               include::load + StdEnv must predict every block
 #             - canonical writer: parse(write(x)) lists like x, write is a
 #               fixed point, and both dialects read it the same
 #             - section ops: the parser-based rename/remove equal git's own
@@ -27,6 +36,8 @@
 #   check     re-run git on all 129,909 cases: 0 mismatches
 #   record    re-record and compare with tests/data byte for byte (oracle drift)
 #   fresh     FRESH_N cases from a seed never recorded: 0 mismatches
+#   inc-*     the same three for the 34,061 include trees (inc-fresh also
+#             uses bare relative gitdir: patterns, which the record avoids)
 
 SHELL := /bin/bash
 CARGO ?= cargo
@@ -36,8 +47,11 @@ FRESH_N ?= 20000
 FRESH_SEED ?= 5eed2026
 ORACLE := $(ROOT)/target/release/examples/oracle
 REC := tests/data/oracle-git-2.43.tsv
+INC_REC := tests/data/oracle-includes-git-2.43.tsv
+INC_FRESH_N ?= 10000
+INC_FRESH_SEED ?= 1c1dbeef
 
-.PHONY: verify verify-full hygiene wasm test oracle-bin git-version check record fresh
+.PHONY: verify verify-full hygiene wasm test oracle-bin git-version check record fresh inc-check inc-record inc-fresh
 
 verify: hygiene wasm test
 
@@ -45,7 +59,8 @@ hygiene:
 	@grep -qx '#!\[no_std\]' src/lib.rs || { echo 'gitconfig: src/lib.rs is not #![no_std]'; exit 1; }
 	@grep -qx '#!\[forbid(unsafe_code)\]' src/lib.rs || { echo 'gitconfig: missing #![forbid(unsafe_code)]'; exit 1; }
 	@! grep -rnw unsafe src --include=*.rs | grep -v 'no `unsafe`' || { echo 'gitconfig: unsafe in src/'; exit 1; }
-	@echo 'gitconfig: no_std, forbid(unsafe_code), no unsafe blocks'
+	@cmp -s src/wildmatch.rs ../ignorespec/src/wildmatch.rs || { echo 'gitconfig: src/wildmatch.rs differs from ignorespec/src/wildmatch.rs'; exit 1; }
+	@echo 'gitconfig: no_std, forbid(unsafe_code), no unsafe blocks, wildmatch shared with ignorespec'
 
 wasm:
 	$(CARGO) build -q -p gitconfig --lib --no-default-features --target wasm32-unknown-unknown
@@ -55,9 +70,9 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|canonical writer|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|canonical writer|section ops|robustness|linear time):.*' $(LOG)
 
-verify-full: verify git-version check record fresh
+verify-full: verify git-version check record fresh inc-check inc-record inc-fresh
 
 oracle-bin:
 	$(CARGO) build -q --release -p gitconfig --example oracle
@@ -77,3 +92,15 @@ record: oracle-bin
 
 fresh: oracle-bin
 	GIT=$(GIT) $(ORACLE) fresh $(FRESH_N) $(FRESH_SEED)
+
+inc-check: oracle-bin
+	GIT=$(GIT) $(ORACLE) inc-check
+
+inc-record: oracle-bin
+	GIT=$(GIT) $(ORACLE) inc-record /tmp/gitconfig-inc-record.tsv > /tmp/gitconfig-inc-record.log 2>&1 || { tail -20 /tmp/gitconfig-inc-record.log; exit 1; }
+	@cmp -s <(grep -v '^#' /tmp/gitconfig-inc-record.tsv) <(grep -v '^#' $(INC_REC)) \
+	  || { echo 'gitconfig: git --includes outcomes differ from $(INC_REC) (oracle drift?)'; exit 1; }
+	@echo 'gitconfig: recorded git --includes outcomes reproduce byte for byte'
+
+inc-fresh: oracle-bin
+	GIT=$(GIT) $(ORACLE) inc-fresh $(INC_FRESH_N) $(INC_FRESH_SEED)

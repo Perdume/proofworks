@@ -13,6 +13,8 @@
 //!   make, producing the same bytes, so comments and layout survive.
 //! - [`write::write_canonical`] serializes entries so git reads them back
 //!   unchanged.
+//! - [`include::load`] follows `include.path` and `includeIf` like
+//!   `git config --includes`, with [`wildmatch`] as git's matcher.
 //!
 //! ```
 //! let text = b"[core]\n\tbare = false\n\teditor = \"vim -f\" ; quoted\n\
@@ -45,10 +47,12 @@ extern crate alloc;
 extern crate std;
 
 pub mod edit;
+pub mod include;
 mod key;
 pub mod lint;
 mod parse;
 pub mod value;
+pub mod wildmatch;
 pub mod write;
 
 pub use key::{Key, KeyError};
@@ -238,17 +242,21 @@ pub fn list(input: &[u8], dialect: Dialect, nul: bool) -> (Vec<u8>, Result<(), E
 fn list_entries(entries: &[Entry], nul: bool) -> Vec<u8> {
     let mut out = Vec::new();
     for e in entries {
-        out.extend_from_slice(&e.key);
-        match &e.value {
-            Some(v) => {
-                out.push(if nul { b'\n' } else { b'=' });
-                out.extend_from_slice(v);
-                out.push(if nul { 0 } else { b'\n' });
-            }
-            None => out.push(if nul { 0 } else { b'\n' }),
-        }
+        push_listed(&mut out, e, nul);
     }
     out
+}
+
+pub(crate) fn push_listed(out: &mut Vec<u8>, e: &Entry, nul: bool) {
+    out.extend_from_slice(&e.key);
+    match &e.value {
+        Some(v) => {
+            out.push(if nul { b'\n' } else { b'=' });
+            out.extend_from_slice(v);
+            out.push(if nul { 0 } else { b'\n' });
+        }
+        None => out.push(if nul { 0 } else { b'\n' }),
+    }
 }
 
 impl Config {

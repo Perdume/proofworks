@@ -1,0 +1,78 @@
+# gitconfig --includes differential record: one FNV-1a digest of git's outcomes per block of 500 trees
+# oracle: git version 2.43.0
+# family block cases digest
+inc-curated 0 61 a31ebd54507b0848
+# inc-curated 61 cases, git exit 0 on 46
+inc-graph 0 500 524862a217030df5
+inc-graph 1 500 bd934c54263ac28e
+inc-graph 2 500 9594d02d5d2b6367
+inc-graph 3 500 657756e79d362fe9
+inc-graph 4 500 b9a870047c8d5ee8
+inc-graph 5 500 c557bf3764626732
+inc-graph 6 500 a0b8c42ea772a0af
+inc-graph 7 500 ba75c1634e612bfb
+inc-graph 8 500 a7a70b6d23ff746e
+inc-graph 9 500 ab06ff4af86d5a49
+inc-graph 10 500 30b7624a567c733e
+inc-graph 11 500 efe99fa2c52a702a
+inc-graph 12 500 59270d4536c056e2
+inc-graph 13 500 e92a04fbaefc4076
+inc-graph 14 500 21ab822872847ba7
+inc-graph 15 500 652f57333cf96cbf
+# inc-graph 8000 cases, git exit 0 on 5143
+inc-gitdir 0 500 2071c22e1512f7e0
+inc-gitdir 1 500 b995495d95a98381
+inc-gitdir 2 500 a44b542f17dce0aa
+inc-gitdir 3 500 cea01e0d3f734e94
+inc-gitdir 4 500 35ef9037fe867250
+inc-gitdir 5 500 4f86eaae8f3094f2
+inc-gitdir 6 500 d1c1b71311b35b60
+inc-gitdir 7 500 c64f038ad028619c
+inc-gitdir 8 500 bffff975582176f2
+inc-gitdir 9 500 0a8240018bdff48b
+inc-gitdir 10 500 e324416ba46589db
+inc-gitdir 11 500 13547adae03bcbdd
+inc-gitdir 12 500 c678b6aacfb0e0b0
+inc-gitdir 13 500 8afbbeaf288e3197
+inc-gitdir 14 500 25253d4968fc0fef
+inc-gitdir 15 500 cee366eba0974eaa
+# inc-gitdir 8000 cases, git exit 0 on 7476
+inc-branch 0 500 745d7979d29f8343
+inc-branch 1 500 4cec1f6c61f8b2b5
+inc-branch 2 500 04916752809d368c
+inc-branch 3 500 f481213a0b2e864a
+inc-branch 4 500 a0a348dfaf22f8cb
+inc-branch 5 500 435c8a0edf8cc278
+inc-branch 6 500 f6594e11a1bee333
+inc-branch 7 500 7466107fde39d97b
+# inc-branch 4000 cases, git exit 0 on 4000
+inc-url 0 500 a482d72c0ca4c249
+inc-url 1 500 f7c9ee126aca05e8
+inc-url 2 500 6bc0beb7c802aad6
+inc-url 3 500 08d03ffa2ce1ba52
+inc-url 4 500 f8f13dae5e7911b9
+inc-url 5 500 951be2e869247a31
+inc-url 6 500 e2592cb81cd6e3fe
+inc-url 7 500 caafe1d9d4d558f7
+inc-url 8 500 c14c496f21cc383b
+inc-url 9 500 f895604ed6b29ff3
+inc-url 10 500 1487aa2c31ec3b35
+inc-url 11 500 57c1fcff34f62a6a
+inc-url 12 500 b4329a5877a00bb1
+inc-url 13 500 60a1403f67a6b6de
+inc-url 14 500 e8f2c6e08cd438e0
+inc-url 15 500 9b34afb02e1e1c24
+inc-url 16 500 b1487a04217569eb
+inc-url 17 500 77f1bac455fbc44a
+inc-url 18 500 986b01b197a52cee
+inc-url 19 500 a7a5105a7c4a242f
+# inc-url 10000 cases, git exit 0 on 10000
+inc-hasconfig 0 500 278a5cdf5e65b0cb
+inc-hasconfig 1 500 8dd199bed9a25dd8
+inc-hasconfig 2 500 8f4657fcf07541c5
+inc-hasconfig 3 500 24c3ee2be926c9c7
+inc-hasconfig 4 500 f00e8a3cbd1a1158
+inc-hasconfig 5 500 34ead36ac37c2898
+inc-hasconfig 6 500 179af91ea5ae9ac1
+inc-hasconfig 7 500 783a25f9d2870a64
+# inc-hasconfig 4000 cases, git exit 0 on 2981
