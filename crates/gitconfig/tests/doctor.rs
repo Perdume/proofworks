@@ -869,6 +869,112 @@ fn signing_that_cannot_work() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// merge.tool and diff.tool that git does not know or cannot run
+/// (research/gitconfig/tools, FINDINGS.md §27).
+#[test]
+fn merge_tools() {
+    let s = Scenario {
+        name: "merge tools",
+        files: &[
+            ("home/.gitconfig", ""),
+            ("bin/code", "#!/bin/sh\n"),
+            ("bin/kompare", "#!/bin/sh\n"),
+            ("bin/bcomp", "#!/bin/sh\n"),
+            ("bin/mine-tool", "#!/bin/sh\n"),
+        ],
+        dirs: &["exec"],
+        env: &[
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("PATH", "{root}/bin"),
+            ("GIT_EXEC_PATH", "{root}/exec"),
+        ],
+        cwd: "home",
+        top: "home",
+        expect: &[],
+    };
+    let root = build(&s);
+    #[cfg(unix)]
+    for p in ["code", "kompare", "bcomp", "mine-tool"] {
+        use std::os::unix::fs::PermissionsExt;
+        let p = root.join("bin").join(p);
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let config = root.join("home/.gitconfig");
+    let run = |text: &str| {
+        std::fs::write(&config, text).unwrap();
+        let out = command(BIN, &s, &root).arg("doctor").output().unwrap();
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .replace(&*root.to_string_lossy(), "{root}")
+    };
+    let guess = "then uses the first tool it finds instead (vimdiff, emerge, ...) or stops";
+    // A typo, and a tool that is not installed.
+    assert_eq!(
+        run("[merge]\n\ttool = vimdif\n[diff]\n\ttool = meld\n"),
+        format!(
+            "{{root}}/home/.gitconfig:2: UnknownTool: merge.tool = vimdif: git knows no such \
+             tool and no mergetool.vimdif.cmd is set: git mergetool says \"git config option \
+             merge.tool set to unknown tool: vimdif\", {guess}; did you mean 'vimdiff'?\n\
+             {{root}}/home/.gitconfig:4: MissingCommand: diff.tool = meld runs meld, which is \
+             not installed (not on PATH): git difftool dies (\"The diff tool meld is not \
+             available as 'meld'\")\n"
+        )
+    );
+    // git difftool falls back to merge.tool.
+    assert_eq!(
+        run("[merge]\n\ttool = meld\n"),
+        "{root}/home/.gitconfig:2: MissingCommand: merge.tool = meld runs meld, which is not \
+         installed (not on PATH): git mergetool and git difftool die (\"The merge tool meld is \
+         not available as 'meld'\", \"The diff tool meld is not available as 'meld'\")\n"
+    );
+    // ... and to mergetool.<tool>.path, where git mergetool never reads
+    // difftool.<tool>.path.
+    assert_eq!(
+        run(
+            "[merge]\n\ttool = meld\n[mergetool \"meld\"]\n\tpath = /no/such/meld\n\
+             [difftool \"meld\"]\n\tpath = mine-tool\n"
+        ),
+        "{root}/home/.gitconfig:2: MissingCommand: merge.tool = meld runs /no/such/meld, which \
+         is not installed (not on PATH): git mergetool dies (\"The merge tool meld is not \
+         available as '/no/such/meld'\")\n"
+    );
+    // A tool only the other command can use.
+    assert_eq!(
+        run("[merge]\n\ttool = kompare\n[diff]\n\ttool = tortoisemerge\n"),
+        format!(
+            "{{root}}/home/.gitconfig:2: UnknownTool: merge.tool = kompare: git mergetool \
+             cannot use kompare and no mergetool.kompare.cmd is set: git mergetool says \"git \
+             config option merge.tool set to unknown tool: kompare\", {guess}; kompare works \
+             only with git difftool (diff.tool)\n\
+             {{root}}/home/.gitconfig:4: UnknownTool: diff.tool = tortoisemerge: git difftool \
+             cannot use tortoisemerge and no mergetool.tortoisemerge.cmd is set: git difftool \
+             says \"git config option diff.tool set to unknown tool: tortoisemerge\", {guess}; \
+             tortoisemerge works only with git mergetool (merge.tool)\n"
+        )
+    );
+    // vscode came in git 2.47.
+    assert_eq!(
+        run("[merge]\n\ttool = vscode\n"),
+        "{root}/home/.gitconfig:2: UnknownTool: merge.tool = vscode: git before 2.47 does not \
+         know vscode: there git mergetool says \"git config option merge.tool set to unknown \
+         tool: vscode\", git difftool says \"git config option diff.tool set to unknown tool: \
+         vscode\", then uses the first tool it finds instead or stops; set \
+         mergetool.vscode.cmd for older releases\n"
+    );
+    // Any one of a tool's programs will do, and a tool of one's own is
+    // the command's business (MissingCommand checks it).
+    assert_eq!(run("[merge]\n\ttool = bc4\n"), "");
+    assert_eq!(
+        run("[merge]\n\ttool = mine\n[mergetool \"mine\"]\n\tcmd = mine-tool \"$MERGED\"\n"),
+        ""
+    );
+    assert_eq!(
+        run("[diff]\n\ttool = Meld\n[difftool \"Meld\"]\n\tcmd = mine-tool\n"),
+        ""
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn valueless_crash() {
     let s = Scenario {
