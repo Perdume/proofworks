@@ -277,8 +277,8 @@ median circuit.
 **Result: no smaller program, for either kernel; the shipped kernels are unchanged.** Along the
 way: the window search is shown to reach only small windows, the last 10 ops of OpenCV's
 5x5 network are proved optimal for the values they read, and median9 programs that begin by
-sorting disjoint groups are proved to need 30 ops for 8 group shapes (7 new ones and OP-02's
-3,3,3); the 3 finer shapes tried are open.
+sorting disjoint groups are proved to need 30 ops for 9 group shapes (8 new ones and OP-02's
+3,3,3); the 2 finer shapes tried (4,3,2 and 2,2,2,2,1) are open.
 
 ### Searches (all on this 4 vCPU VM, usually 4-7 jobs at once; logs in `search/logs/op08/`)
 
@@ -366,8 +366,8 @@ restriction lemma of 3.1 on `MAJ7_lb18.cert`).
   | 6,1,1,1 | 24 | >= 6 | `GRP_6_1_1_1_lb6.cert` |
   | 6,2,1 | 26 | >= 4 | `GRP_6_2_1_lb4.cert` |
   | 5,4 | 28 | >= 2 | `GRP_5_4_lb2.cert` |
-  | 4,3,2 | 18 | ? (needs >= 12) | h = 11 not decided: kissat 50 min, then 90 min each with `--sat` and `--unsat` |
-  | 5,1,1,1,1 | 18 | >= 12 (h = 11 UNSAT, kissat 1,499 s; DRAT record pending) | `search/logs/op08/exact_probes.log` |
+  | 4,3,2 | 18 | ? (needs >= 12) | h = 11 not decided: kissat 15 min, then 50 min; then 49 min each with `--sat --seed=1` and `--sat --seed=2` and 41 min with `--unsat` (a planned 90 min `--sat`/`--unsat` pair was cut after 12 min by a container restart) |
+  | 5,1,1,1,1 | 18 | >= 12 | `GRP_5_1_1_1_1_lb12.cert` (h = 11: kissat 981 s, drat-trim 1,586 s) |
   | 2,2,2,2,1 (Dobbelaere's first layer) | 8 | ? (needs >= 22) | kissat found neither 22 (satisfiable: the network's own rest) nor 21 in 42 min each |
 
   So no median9 program of these shapes has fewer than 30 ops (groups of 5 and 6 sorted by networks;

@@ -23,3 +23,4 @@ GRP_5_4_lb2.cert            chain  9  2    -  --heights 5,4
 GRP_6_2_1_lb4.cert          chain  9  4    -  --heights 6,2,1
 GRP_5_3_1_lb6.cert          chain  9  6    -  --heights 5,3,1
 GRP_6_1_1_1_lb6.cert        chain  9  6    -  --heights 6,1,1,1
+GRP_5_1_1_1_1_lb12.cert     chain  9  12   -  --heights 5,1,1,1,1
