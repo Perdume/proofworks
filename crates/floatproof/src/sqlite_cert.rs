@@ -925,11 +925,67 @@ mod run {
                 true
             }
             "values" => {
-                // Lines for the C harness: every R-line endpoint, every power of two.
+                // Lines for the C harness (`harness lines`): every R-line
+                // endpoint and power of two (R), the Z and K strings (P), and
+                // the text of every R value read back (P).
+                let mut fails = Vec::new();
                 for s in sections() {
-                    for m in [s.m0, s.m0 + 1, s.m1 - 1] {
-                        let bits = if s.sub_len == 0 { ((s.tag_raw as u64) << 52) | (m - (1 << 52)) } else { m };
-                        println!("R {bits:016x}");
+                    for l in render_lines(&t, &s, &mut fails) {
+                        let rng = l.split("m=").nth(1).unwrap().split(' ').next().unwrap();
+                        let (a, b) = rng.split_once("..").unwrap();
+                        let a = u64::from_str_radix(a, 16).unwrap();
+                        let b = u64::from_str_radix(b, 16).unwrap();
+                        for m in [a, b - 1] {
+                            let bits = if s.sub_len == 0 { ((s.tag_raw as u64) << 52) | (m - (1 << 52)) } else { m };
+                            println!("R {bits:016x}");
+                            println!("P {}", sq::real_to_text(&t, bits));
+                            println!("R {:016x}", bits | 1 << 63);
+                        }
+                    }
+                }
+                for r in 1..=2046u64 {
+                    println!("R {:016x}", r << 52);
+                }
+                for w in 1..=9u64 {
+                    for e in -350i64..=350 {
+                        println!("P {w}e{e}");
+                        println!("P {}e{}", 10 * w, e - 1);
+                    }
+                }
+                for n in 1..=17usize {
+                    let digs: Vec<u8> = (0..n).map(|i| b'1' + (i % 9) as u8).collect();
+                    for idp in -330i32..=320 {
+                        let fd = sq::FpDecode { neg: idp % 2 == 0, digits: digs.clone(), idp, special: 0 };
+                        println!("P {}", sq::format_g(&fd, 17, true));
+                    }
+                }
+                for x in ["0.0", "-0.0", "Inf", "-Inf", "inf", "1e999", "-1e999", "1e-999", " 1.5 ", "1.5x", "", ".", "1e", "1e+", "-"] {
+                    println!("P {x}");
+                }
+                for b in [0u64, 1 << 63, sq::INF_BITS, sq::INF_BITS | 1 << 63, 0x7ff8_0000_0000_0000] {
+                    println!("R {b:016x}");
+                }
+                fails.is_empty()
+            }
+            "lines" => {
+                // The model's answers to `harness lines` input on stdin.
+                use std::io::BufRead;
+                for line in std::io::stdin().lock().lines() {
+                    let line = line.unwrap();
+                    if let Some(h) = line.strip_prefix("R ") {
+                        let b = u64::from_str_radix(h, 16).unwrap();
+                        if f64::from_bits(b).is_nan() {
+                            // sqlite3_bind_double() stores NaN as NULL.
+                            println!("NULL");
+                        } else {
+                            println!("{}", sq::real_to_text(&t, b));
+                        }
+                    } else if let Some(x) = line.strip_prefix("P ") {
+                        let a = sq::atof(&t, x.as_bytes());
+                        println!("{:016x} {}", a.bits, a.rc);
+                    } else if line == "P" {
+                        let a = sq::atof(&t, b"");
+                        println!("{:016x} {}", a.bits, a.rc);
                     }
                 }
                 true

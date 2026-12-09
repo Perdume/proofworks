@@ -64,7 +64,13 @@ int main(int argc, char **argv){
         memcpy(&x,&b,8);
         const char *t = sqlText(x);
         sqlite3_snprintf(sizeof buf, buf, "%!.17g", x);
-        if( strcmp(t,buf)!=0 ) bad++;
+        if( t==0 ){
+          /* sqlite3_bind_double() stores NaN as NULL. */
+          if( x==x ) bad++;
+          t = "NULL";
+        }else if( strcmp(t,buf)!=0 ){
+          bad++;
+        }
         printf("%s\n", t);
         sqlite3_reset(stText);
       }else if( line[0]=='P' ){

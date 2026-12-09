@@ -387,7 +387,7 @@ fn main() -> ExitCode {
         "sqlite-cert" => {
             if !matches!(
                 args.get(1).map(String::as_str),
-                Some("gen" | "check" | "mutate" | "counts" | "values" | "render-digest" | "parse-digest")
+                Some("gen" | "check" | "mutate" | "counts" | "values" | "lines" | "render-digest" | "parse-digest")
             ) {
                 cli::usage_error("sqlite-cert needs gen, check, mutate, counts, values, render-digest or parse-digest");
             }
