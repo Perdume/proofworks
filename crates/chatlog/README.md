@@ -34,7 +34,8 @@
 
 고른 사람의 이름을 보낸 사람 칸, 메시지 안, 들어옴·나감 알림, 대화방 이름, 파일 이름에서 `[이름_1]`처럼 바꿉니다(대화에 처음 나온 순서로 번호).
 세 글자 한글 이름은 이름 부분(`김민수` → `민수야`)도 가리되, 가리지 않는 다른 사람의 이름 안에 든 글자는 건드리지 않습니다(`이민수`는 그대로).
-한 글자 이름은 보낸 사람 칸에서만 바꿉니다. 선택하면 `kpii`가 찾은 전화번호·주민등록번호·이메일·카드·계좌번호 등도 `010-****-5678`처럼 가립니다.
+`서준 (총무)`처럼 뒤에 괄호가 붙은 이름은 괄호 앞 이름(`서준`)도, `Mina Park`처럼 영문 여러 낱말 이름은 낱말마다(`Mina`, `Park`) 가립니다.
+영문 이름은 낱말 단위로만 찾습니다(`Jun`을 가려도 `June`은 그대로). 한 글자 이름은 보낸 사람 칸에서만 바꿉니다. 선택하면 `kpii`가 찾은 전화번호·주민등록번호·이메일·카드·계좌번호 등도 `010-****-5678`처럼 가립니다.
 별명이나 줄임말은 찾지 못하므로 문서를 건네기 전에 훑어봐야 합니다(화면과 README에 적음).
 
 ## 명령줄
@@ -45,11 +46,16 @@ chatlog 대화.txt --list --person 김민수 --find 회비   # 거른 메시지�
 chatlog 대화.txt --stats --from 2024-03-01 --to 2024-03-31
 chatlog 대화.txt --doubt --context 2 --html 확인할_줄.html
 chatlog 대화.zip --hide 김민수 --hide-numbers --html 증거.html --xlsx 증거.xlsx
-chatlog 대화.txt --json                            # 파일 정보, 사람, 참여도, 거른 메시지 전부
+chatlog 대화.txt --json                            # JSON 한 줄: input, ok, findings, load, query
 ```
 
 종료 코드: 0 성공, 1 카카오톡 대화 내보내기 파일이 아님, 2 사용 오류나 입출력 오류. `--list`의 열은
-`line last date time sender kind doubt text`이고, 원본에 시각이 없는 알림 줄은 앞 메시지의 시각에 `~`를 붙입니다.
+`line last date time sender kind doubt text`이고, 원본에 시각이 없는 줄은 앞 메시지의 시각에 `~`를 붙입니다.
+.csv처럼 원본에 초가 있으면 시각도 `09:00:41`로 씁니다.
+
+`--json`은 저장소의 CLI 규칙([CLI.md](../../CLI.md))대로 입력 하나에 JSON 한 줄입니다: `input`, `ok`(대화 파일로 읽었으면 `true`),
+`findings`(붙여 넣은 대화일 수 있는 줄 `chatlog/possibly-pasted` medium, 줄 번호와 이유 포함; 메시지로 읽지 못한 줄 `chatlog/unparsed-line` low;
+대화 파일이 아니면 `chatlog/not-chat` high와 `error`), 그리고 `load`(파일 정보·사람·전체 참여도)와 `query`(거른 메시지 전부, 가리기 적용).
 
 ## WebAssembly 연산 (apps/chatlog 화면이 씀)
 
@@ -66,7 +72,7 @@ chatlog 대화.txt --json                            # 파일 정보, 사람, �
 
 | 엔진 | 쓰임 |
 |---|---|
-| `kakaolog` (R5-05) | 내보내기 판독: PC·안드로이드·아이폰 .txt(한국어·영어), PC·맥 .csv, 의심 표시. **병합 전이라 `src/fake/kakaolog.rs`에 발표된 API 그대로의 대역**(한국어 .txt 세 형식과 기본 의심 규칙)을 둡니다. 픽스처 네 개의 기대 표는 PR #213의 실제 엔진으로도 한 글자까지 같게 나오는 것을 확인했습니다. 병합되면 `use` 경로만 바꿉니다 |
+| `kakaolog` (R5-05) | 내보내기 판독: PC·안드로이드·아이폰 .txt(한국어·영어, 휴대폰의 `---` 날짜 줄 형식 포함), PC·맥 .csv, UTF-8·UTF-16 판별, 의심 표시. CP949 파일은 `hanenc`로 풀어 `parse_str`에 넘깁니다 |
 | `hanenc` | 옛 한글 형식(CP949)으로 저장된 파일 |
 | `zipkit` | 휴대폰이 사진과 함께 저장한 .zip에서 대화 파일 꺼내기, 엑셀 묶기 |
 | `ooxml` | 엑셀 쓰기 |
@@ -77,7 +83,7 @@ SHA-256은 이 크레이트 안의 `src/sha256.rs`(FIPS 180-4, NIST 예제와 �
 ## 게이트
 
 `make verify.chatlog`(빠름, 네트워크 없음)과 `make verify-full.chatlog`(openpyxl·LibreOffice·Playwright)의 항목은 [Makefile](Makefile) 머리에 있습니다.
-요약하면: 형식별 합성 픽스처가 손으로 쓴 기대 표와 일치, 증거 문서의 해시가 원본과 일치(`node:crypto`, `hashlib`으로 따로 계산), 가리기 후 이름·번호가 문서·엑셀·표·화면 어디에도 남지 않음,
+요약하면: 형식별 합성 픽스처(PC·안드로이드·아이폰 한국어, CP949, 휴대폰 .zip, PC 영어, PC·맥 .csv)가 손으로 쓴 기대 표와 일치, 증거 문서의 해시가 원본과 일치(`node:crypto`, `hashlib`으로 따로 계산), 가리기 후 이름·번호가 문서·엑셀·표·화면 어디에도 남지 않음,
 dist HTML 안의 WASM을 Node로 돌려 기록값(golden.json)과 같은 결과, 브라우저에서 네트워크 요청 0건.
 
 실측(Node 22, 한 코어): 30만 건(13 MB) 대화를 읽기 약 0.2초, 거르기 0.02초, 인쇄용 문서 0.2초, 엑셀 0.4초.

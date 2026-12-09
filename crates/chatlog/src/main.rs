@@ -1,9 +1,11 @@
 //! `chatlog 대화.txt`: a KakaoTalk chat export as a table, counts and an
 //! evidence document.
+use chatlog::json::push_str;
 use chatlog::{
     ExportOptions, Filter, Kind, MaskOptions, at_text, date_text, evidence_html, evidence_xlsx, filter_text, load, load_json, parse_date,
     query_json, select, sha256, stats, table_tsv, words,
 };
+use std::fmt::Write as _;
 use std::io::{IsTerminal, Read, Write};
 use std::process::ExitCode;
 
@@ -16,7 +18,8 @@ const USAGE: &str = "사용법: chatlog 대화.txt [선택]
   --list               거른 메시지를 TSV로 출력
                        (원본 줄, 끝 줄, 날짜, 시각, 보낸 사람, 종류, 확인, 내용)
   --stats              사람별·날짜별 메시지 수 출력
-  --json               파일 정보, 사람, 거른 결과를 JSON 한 줄로 출력
+  --json               JSON 한 줄: input, ok, findings(확인이 필요한 줄),
+                       load(파일 정보·사람·집계), query(거른 메시지)
   --person 이름        이 사람의 메시지만 (여러 번 줄 수 있음)
   --from 날짜          이날부터 (2024-01-31)
   --to 날짜            이날까지
@@ -61,6 +64,50 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// `{"input":…,"ok":…,"findings":[…]` (left open for the report's fields).
+fn head(input: &str, ok: bool, findings: &[String]) -> String {
+    let mut s = String::from("{\"input\":");
+    push_str(&mut s, input);
+    let _ = write!(s, ",\"ok\":{ok},\"findings\":[{}]", findings.join(","));
+    s
+}
+
+/// One `--json` finding; `extra` is more fields (`"line":3`) or empty.
+fn finding(rule: &str, severity: &str, message: &str, extra: &str) -> String {
+    let mut s = String::from("{\"rule\":");
+    push_str(&mut s, rule);
+    let _ = write!(s, ",\"severity\":\"{severity}\",\"message\":");
+    push_str(&mut s, message);
+    if !extra.is_empty() {
+        s.push(',');
+        s.push_str(extra);
+    }
+    s.push('}');
+    s
+}
+
+/// What the evidence needs checked: a message that may be chat text pasted
+/// inside another (medium: the line must be checked in the original), a line
+/// before the first message that reads as nothing (low).
+fn findings(l: &chatlog::Loaded) -> Vec<String> {
+    let mut v = Vec::new();
+    for m in l.chat.messages.iter() {
+        let Some(d) = m.doubt else { continue };
+        let ids = chatlog::reasons(Some(d));
+        let quoted: Vec<String> = ids.iter().map(|r| format!("\"{r}\"")).collect();
+        v.push(finding(
+            "chatlog/possibly-pasted",
+            "medium",
+            &format!("line {} may be chat text pasted inside a message ({}); check it in the original file", m.line_no, ids.join(", ")),
+            &format!("\"line\":{},\"reasons\":[{}]", m.line_no, quoted.join(",")),
+        ));
+    }
+    for &n in &l.chat.unparsed {
+        v.push(finding("chatlog/unparsed-line", "low", &format!("line {n} is not a message"), &format!("\"line\":{n}")));
+    }
+    v
 }
 
 enum Fail {
@@ -163,9 +210,20 @@ fn real(args: &[String]) -> Result<ExitCode, Fail> {
     if bytes.is_empty() && file.is_none() {
         return Err(Usage("입력이 비어 있어요".into()));
     }
+    let input = file.clone().unwrap_or_else(|| "-".into());
     let l = match load(&bytes, &name) {
         Ok(l) => l,
         Err(p) => {
+            if json {
+                let rule = format!("chatlog/{}", p.code.replace('_', "-"));
+                let mut s = head(&input, false, &[finding(&rule, "high", &p.message, "")]);
+                s.push_str(",\"error\":{\"code\":");
+                push_str(&mut s, p.code);
+                s.push_str(",\"message\":");
+                push_str(&mut s, &p.message);
+                s.push_str("}}\n");
+                std::io::stdout().lock().write_all(s.as_bytes()).map_err(|e| Io(e.to_string()))?;
+            }
             eprintln!("chatlog: {}", p.message);
             return Ok(ExitCode::from(1));
         }
@@ -176,7 +234,9 @@ fn real(args: &[String]) -> Result<ExitCode, Fail> {
     let w = |out: &mut std::io::StdoutLock<'_>, s: &str| out.write_all(s.as_bytes()).map_err(|e| Io(e.to_string()));
     if json {
         let q = query_json(&l, &e.filter, &e.mask, 0, usize::MAX);
-        w(&mut out, &format!("{{\"load\":{},\"query\":{q}}}\n", load_json(&l)))?;
+        let mut s = head(&input, true, &findings(&l));
+        let _ = writeln!(s, ",\"load\":{},\"query\":{q}}}", load_json(&l));
+        w(&mut out, &s)?;
     } else if list {
         w(&mut out, &table_tsv(&l, &sel, &chatlog::Masker::new(&e.mask, &l.names())))?;
     } else if show_stats {
