@@ -63,7 +63,12 @@ fn rewrite(text: &str, spans: &[std::ops::Range<usize>], r: &mut Rng) -> String 
             1 => format!("\\[{}\\_{n}\\]", label.replace('_', "\\_")),
             2 => format!("［{}_{n}］", label.to_lowercase()),
             3 => format!("【{}-{n}】", label.replace('_', "-")),
-            4 => format!("{label}_{n}"),
+            // a bare token only where it stands alone, as an assistant writes it
+            4 if !text[..s.start].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+                && !text[s.end..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_') =>
+            {
+                format!("{label}_{n}")
+            }
             _ => t.to_string(),
         };
         out.push_str(&w);
@@ -81,13 +86,21 @@ fn roundtrip() {
     let mut tokens = 0;
     let mut session = Map::default();
     let mut rewritten = 0;
+    let mut carried_conflicts = 0;
     for i in 0..docs {
         let d = doc(&mut r);
         let f = scan(&d, &opts);
         let mo = MaskOptions { mode: Mode::Token, mask_invalid: r.chance(0.5) };
         // a fresh map, or one carried over a session of documents
-        let base = if i % 10 == 0 { Map::default() } else { session.clone() };
-        let m = mask_opts(&d, &f, &mo, &if i % 3 == 0 { Map::default() } else { base });
+        let mut base = if i % 3 == 0 { Map::default() } else { session.clone() };
+        // A text that already holds a token the map knows (an earlier answer
+        // pasted back) is restored to that token's value, by design: the
+        // round trip is exact for texts the map knows no token of.
+        if restore(&d, &base).replaced > 0 {
+            base = Map::default();
+            carried_conflicts += 1;
+        }
+        let m = mask_opts(&d, &f, &mo, &base);
         tokens += m.spans.len();
         // no secret survives in the masked text
         for (k, x) in f.iter().enumerate() {
@@ -114,5 +127,5 @@ fn roundtrip() {
         session = Map::from_text(&m.map.to_text()).unwrap();
         assert_eq!(session, m.map);
     }
-    println!("roundtrip: restore(mask(x)) == x on {docs} documents ({tokens} tokens; {rewritten} also after assistant-style rewrites; token maps survive their text form)");
+    println!("roundtrip: restore(mask(x)) == x on {docs} documents ({tokens} tokens; {rewritten} also after assistant-style rewrites; maps carried across documents, {carried_conflicts} documents already holding a known token started a fresh map; token maps survive their text form)");
 }

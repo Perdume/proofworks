@@ -171,6 +171,11 @@ pub fn mask(text: &str, findings: &[Finding], mode: Mode) -> Masked {
 /// [`mask`] continuing an earlier map: a value already in `base` keeps its
 /// token, a new value gets the next free number of its kind. One map then
 /// restores every text masked with it.
+///
+/// `restore(mask_with(x, base).text, map) == x` whenever `x` holds no token
+/// that `base` already knows. A text that does (an earlier masked answer
+/// pasted back) gets that token's value on restore, which is what the token
+/// stands for.
 pub fn mask_with(text: &str, findings: &[Finding], mode: Mode, base: &Map) -> Masked {
     mask_opts(text, findings, &MaskOptions { mode, mask_invalid: false }, base)
 }
