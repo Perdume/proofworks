@@ -1,20 +1,26 @@
-//! `jsonpatch` CLI: apply a JSON Patch to a JSON document.
+//! `jsonpatch` CLI: apply a JSON Patch (RFC 6902) or JSON Merge Patch
+//! (RFC 7386) to a JSON document.
 //!
 //! Usage:
-//!   jsonpatch '<document-json>' '<patch-json>'
+//!   jsonpatch patch '<document-json>' '<patch-json>'    # RFC 6902
+//!   jsonpatch merge '<document-json>' '<patch-json>'    # RFC 7386
 //!
-//! Prints the patched document (compact JSON) on success, or the error on
-//! stderr. Exit status is 0 on success, 1 on a patch error, 2 on bad usage.
+//! Prints the result (compact JSON) on success, or the error on stderr. Exit
+//! status is 0 on success, 1 on a patch error, 2 on bad usage.
 
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() != 3 {
-        eprintln!("usage: jsonpatch '<document-json>' '<patch-json>'");
+    if args.len() != 4 || (args[1] != "patch" && args[1] != "merge") {
+        eprintln!("usage: jsonpatch <patch|merge> '<document-json>' '<patch-json>'");
         return ExitCode::from(2);
     }
-    match jsonpatch::patch_str(&args[1], &args[2]) {
+    let result = match args[1].as_str() {
+        "patch" => jsonpatch::patch_str(&args[2], &args[3]),
+        _ => jsonpatch::merge_patch_str(&args[2], &args[3]),
+    };
+    match result {
         Ok(v) => {
             println!("{}", jsonpatch::to_string(&v));
             ExitCode::SUCCESS
