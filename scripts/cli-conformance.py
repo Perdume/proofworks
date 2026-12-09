@@ -257,6 +257,10 @@ JSON_CASES = [
                  "{r:crates/doctext/tests/data/old-word.doc}"]),
     ("doctext", ["--json", "{f:" + NASTY + "\n" + NASTY + "}"]),
     ("doctext", ["--sniff", "--json", "{f:" + NASTY + "}", "{r:crates/doctext/tests/data/hand-hangul.hwpx}"]),
+    ("tplfill", ["fields", "--json", "{r:crates/tplfill/tests/data/word-merge.docx}"]),
+    ("tplfill", ["fields", "--json", "{f:" + NASTY + "}"]),
+    ("tplfill", ["preview", "--json", "{r:crates/tplfill/tests/data/hangul-click.hwpx}",
+                 "{f:이름,보호자,비고\n\"" + NASTY.replace('"', '""') + "\",,x\n}"]),
     ("photosort", ["plan", "--json", "{r:apps/photosort/tests/fixtures/album}"]),
     ("photosort", ["plan", "--json", "--folders", "flat", "{f:" + NASTY + "}", "{r:apps/photosort/tests/fixtures/album/phone/IMG_0001.JPG}"]),
 ]
