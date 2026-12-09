@@ -1,0 +1,23 @@
+# WASM timing harness for pdftext (not a workspace member, not shipped). Builds pdftext for
+# wasm32-unknown-unknown behind a minimal export surface so node can time the same page
+# reading a browser would run. `bench.mjs` drives it; `make verify` in crates/pdftext runs both.
+[package]
+name = "pdftext-wasmbench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+pdftext = { path = "../../../crates/pdftext", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

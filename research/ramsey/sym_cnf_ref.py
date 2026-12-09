@@ -43,7 +43,7 @@ def edge_map(n, p, k):
 
 
 def build(n, p, k, deg=None, s=5, t=5, sb=False):
-    """sb: False, True (rotations + fixed points) or 2 (also cycle sorting)."""
+    """sb: False, True (rotations + fixed points), 2 (also cycle sorting) or 3 (finer cycle sorting)."""
     """Return (orbit variable count, total variable count, clause list)."""
     assert n - k * p >= 0
     E = edge_map(n, p, k)
@@ -77,12 +77,20 @@ def build(n, p, k, deg=None, s=5, t=5, sb=False):
             yb = [E[i * p][x + 1] for i in range(k)]
             nv = lex_geq(yb, ya, nv, clauses)
         # 3. (sb == 2) cycles sorted by their internal circulant vectors
-        if sb == 2 and p >= 2:
+        if sb in (2, 3) and p >= 2:
             half = p // 2
             for i in range(k - 1):
                 wa = [E[i * p][i * p + d] for d in range(1, half + 1)]
                 wb = [E[(i + 1) * p][(i + 1) * p + d] for d in range(1, half + 1)]
                 nv = lex_geq(wb, wa, nv, clauses)
+        # 4. (sb == 3) cycles 1..k-1 sorted by (internal vector, edges to cycle 0)
+        if sb == 3 and p >= 2:
+            half = p // 2
+
+            def V(j):
+                return [E[j * p][j * p + d] for d in range(1, half + 1)] + [E[0][j * p + d] for d in range(p)]
+            for j in range(1, k - 1):
+                nv = lex_geq(V(j + 1), V(j), nv, clauses)
     return nedge, nv, clauses
 
 
@@ -150,5 +158,5 @@ def to_graph6(n, edges):
 if __name__ == "__main__":
     n, p, k = map(int, sys.argv[1:4])
     deg = (18, 24) if "deg" in sys.argv[4:] else None
-    ne, nv, cls = build(n, p, k, deg, sb=2 if "sb2" in sys.argv[4:] else ("sb" in sys.argv[4:]))
+    ne, nv, cls = build(n, p, k, deg, sb=3 if "sb3" in sys.argv[4:] else (2 if "sb2" in sys.argv[4:] else ("sb" in sys.argv[4:])))
     print(f"n={n} p={p} k={k} f={n - k * p} orbit_vars={ne} vars={nv} clauses={len(cls)}")
