@@ -93,7 +93,7 @@ against upstream HEAD to show when an official suite has moved past its pin.
 | sfield | RFC 8941 suite, httpwg/structured-field-tests@d263143 | 11 suite files, `tests/corpus.rs` |
 | shlex | CPython `shlex` | `tests/corpus.rs` |
 | spdx | npm spdx-expression-parse 5.0.0, spdx-satisfies 6.0.1 (spdx-license-ids 3.0.24) | `tests/corpus.rs`, `tests/satisfies_corpus.rs`, `src/data.rs`, `src/ranges.rs` |
-| uriref | Go `net/url` | `tests/corpus.rs` |
+| uriref | Go `net/url` (go1.24.7), CPython 3.13 `urljoin` | `tests/corpus.rs`, `tests/join_corpus.rs` |
 | uritemplate | RFC 6570 suite, uri-templates/uritemplate-test@4171dac | 4 suite files, `tests/corpus.rs` |
 | uucode | CPython `binascii` | `tests/corpus.rs` |
 | verdiff | npm semver 7.8.6, PyPI packaging 26.3, Go golang.org/x/mod v0.33.0 | `tests/corpus.rs`, `tests/data/spec-{sets,contains,filter}.tsv`, `tests/data/pep440-order.tsv` |

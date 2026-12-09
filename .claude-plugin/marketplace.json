@@ -9,7 +9,7 @@
     {
       "name": "proofworks",
       "source": "./skills",
-      "description": "Skills backed by zero-dependency, conformance-checked tools: cron schedules as each scheduler reads them (GitHub Actions, Kubernetes, crontab, Quartz, EventBridge), glob patterns as the tool that reads them does (.gitignore, .dockerignore, ESLint, Jest, tsconfig, CODEOWNERS, npm files), why git ignores a file and how to fix .gitignore, security reviews that prove where two parsers read the same URL, address, cookie, JSON, upload or archive differently, dependency update reviews that summarise a lockfile change and flag tampering, date format strings rendered as each library prints them, and email address checks and domain allow-lists tested against twelve real mail libraries, with more to come.",
+      "description": "Skills backed by zero-dependency, conformance-checked tools: cron schedules as each scheduler reads them (GitHub Actions, Kubernetes, crontab, Quartz, EventBridge), glob patterns as the tool that reads them does (.gitignore, .dockerignore, ESLint, Jest, tsconfig, CODEOWNERS, npm files), why git ignores a file and how to fix .gitignore, security reviews that prove where two parsers read the same URL, address, cookie, JSON, upload or archive differently, dependency update reviews that summarise a lockfile change and flag tampering, date format strings rendered as each library prints them, text lengths counted in the unit each program, database and SMS gateway uses, and email address checks and domain allow-lists tested against twelve real mail libraries, with more to come.",
       "category": "development",
       "tags": [
         "cron",
@@ -22,7 +22,8 @@
         "dependencies",
         "supply-chain",
         "glob",
-        "date-format"
+        "date-format",
+        "text-length"
       ]
     }
   ]

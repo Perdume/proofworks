@@ -9,7 +9,7 @@ of the whole package takes about 50 s on 4 cores.
 | theorem | statement | trust |
 |---|---|---|
 | `Covarr.check_sound` | `check t levels A = true → IsCA t levels A` | kernel |
-| `Covarr.Catalog.<name>_isCA` (82 theorems) | the rows of `crates/covarr/catalog/<dir>/<name>.ca` form the covering array its header names, e.g. `IsUniformCA 363 4 30 3 CA_363_4_30_3` | kernel |
+| `Covarr.Catalog.<name>_isCA` (91 theorems) | the rows of `crates/covarr/catalog/<dir>/<name>.ca` form the covering array its header names, e.g. `IsUniformCA 363 4 30 3 CA_363_4_30_3` | kernel |
 | `Covarr.Lower.not_exists_of_unsat` | `(encode N t k v).Unsat → ¬ CAExists N t k v` | kernel |
 | `Covarr.Lower.can_*` (16 theorems) | exact covering array numbers, e.g. `∀ k, 6 ≤ k → k ≤ 11 → CANumberIs 3 k 2 12` | kernel + one `native_decide` per refutation |
 
@@ -22,7 +22,7 @@ build.
 Every certificate in `crates/covarr/catalog/` is covered: the eight anchors
 (CA(15;2,13,3), CA(18;3,20,2), CA(32;4,13,2), CA(45;3,14,3), CA(363;4,30,3), CA(46;4,24,2),
 CA(50;4,25,2), CA(56;4,29,2)), the 35 benchmark arrays (mixed-level ones included), the
-16 arrays of `catalog/exact` and the 23 arrays of `catalog/records` that are smaller than
+16 arrays of `catalog/exact` and the 32 arrays of `catalog/records` that are smaller than
 the best known sizes (`crates/covarr/records.toml`; rows longer than 100 entries also get
 `maxRecDepth 100000`). A new certificate gets its theorem by rerunning the generator
 (the covarr gate fails until it is). Each proof

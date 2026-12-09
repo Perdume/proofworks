@@ -8,12 +8,18 @@
 #             - oracle: the RFC 3986 section 5.4 examples (normal + abnormal),
 #               and a differential against Go net/url ResolveReference over
 #               authority-ful bases (research/round41).
+#             - oracle (join models): uriref::python::urljoin and
+#               uriref::go::resolve_reference against 10,421 pairs resolved by
+#               CPython 3.13 urljoin and Go 1.24 Parse + ResolveReference +
+#               String, errors included (research/uriref/join).
 #             - robustness: 2M random texts never panic, parse/recompose is the
 #               identity, and remove_dot_segments is an idempotent, dot-segment-
 #               free projection; absolute references resolve to themselves.
 #             - documented: remove_dot_segments worked examples.
 #
-# verify-full also runs oracle-drift (scripts/oracle-drift.sh uriref): the pinned
+# verify-full also runs live: fresh random pairs (seed: the current hour unless
+# ORACLE_SEED is given) resolved by the python3 and go on PATH, through both
+# join models; then oracle-drift (scripts/oracle-drift.sh uriref): the pinned
 # oracle re-derives the committed corpus in a scratch directory and any byte
 # difference fails (exit 1); an oracle that cannot run here fails as
 # UNVERIFIED (exit 2). Pins: scripts/oracle-pins.env and the lockfiles under
@@ -24,7 +30,7 @@ CARGO ?= cargo
 ROOT := ../..
 RES := $(ROOT)/research/round41/uriref
 
-.PHONY: verify verify-full hygiene wasm test oracle-drift
+.PHONY: verify verify-full hygiene wasm test live oracle-drift
 
 verify: hygiene wasm test
 
@@ -44,7 +50,15 @@ test:
 	$(CARGO) test -q --release -p uriref -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
 	@grep -oE '(oracle|robustness|documented):.*' $(LOG)
 
-verify-full: verify oracle-drift
+verify-full: verify live oracle-drift
+
+ORACLE_SEED ?= $(shell date +%Y%m%d%H)
+LIVE_N ?= 100000
+JOIN := $(abspath $(ROOT)/research/uriref/join)
+live:
+	cd $(JOIN) && python3 -I gen_cases.py --random $(ORACLE_SEED) $(LIVE_N) live && python3 -I oracle_py.py live && go run oracle.go live
+	URIREF_JOIN_LIVE=$(JOIN)/live $(CARGO) test -q --release -p uriref --test join live -- --ignored --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
+	@grep -oE 'oracle:.*' $(LOG)
 
 oracle-drift:
 	@$(ROOT)/scripts/oracle-drift.sh uriref

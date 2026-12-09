@@ -1,0 +1,12 @@
+{
+  "name": "yamlguard-readers",
+  "private": true,
+  "description": "Pinned JavaScript YAML readers for research/yamlguard/readers: js-yaml 4 and 5, eemeli/yaml, GitHub's workflow parser",
+  "dependencies": {
+    "@actions/workflow-parser": "0.3.62",
+    "js-yaml": "5.5.1",
+    "js-yaml-4.1": "npm:js-yaml@4.1.1",
+    "js-yaml-4.3": "npm:js-yaml@4.3.3",
+    "yaml": "2.9.1"
+  }
+}

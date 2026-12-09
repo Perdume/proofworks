@@ -26,7 +26,8 @@ printed.**
 
 ## Tools, in order of preference
 
-1. **No MCP server carries these checks yet** (devfacts and proofkit do not). Use the CLI.
+1. **No MCP tool carries these checks yet**: the proofkit MCP server that the plugin registers
+   has none for email addresses. Use the CLI.
 2. **`emailguard` CLI.** One binary without dependencies. If it is not on `PATH` and `cargo`
    is:
 

@@ -105,6 +105,25 @@ fn block(b: &Block) -> hwpxwrite::Block {
                 .iter()
                 .map(|r| r.iter().map(|c| inlines(c)).collect())
                 .collect(),
+            spans: t
+                .spans
+                .iter()
+                .map(|s| hwpxwrite::Span {
+                    row: s.row,
+                    col: s.col,
+                    rows: s.rows,
+                    cols: s.cols,
+                })
+                .collect(),
+            cells: t
+                .cells
+                .iter()
+                .map(|c| hwpxwrite::BlockCell {
+                    row: c.row,
+                    col: c.col,
+                    blocks: c.blocks.iter().map(block).collect(),
+                })
+                .collect(),
         }),
         Block::Quote(bs) => H::Quote(bs.iter().map(block).collect()),
         Block::Code { lang, text } => H::Code {
@@ -113,9 +132,28 @@ fn block(b: &Block) -> hwpxwrite::Block {
         },
         Block::Rule => H::Rule,
         Block::PageBreak => H::PageBreak,
-        // aidoc's readers make neither; hwpxwrite has no counterpart yet
-        Block::Aligned { content, .. } => H::Paragraph(inlines(content)),
-        Block::Image(im) => H::Paragraph(alloc::vec![hwpxwrite::Inline::text(&im.alt)]),
+        Block::Aligned { align, content } => H::Aligned {
+            align: para_align(*align),
+            content: inlines(content),
+        },
+        Block::Image(im) => H::Image(hwpxwrite::Image {
+            data: im.data.clone(),
+            width: im.width,
+            height: im.height,
+            alt: im.alt.clone(),
+        }),
+    }
+}
+
+fn para_align(a: docxwrite::ParaAlign) -> hwpxwrite::ParaAlign {
+    use docxwrite::ParaAlign as D;
+    use hwpxwrite::ParaAlign as H;
+    match a {
+        D::Left => H::Left,
+        D::Center => H::Center,
+        D::Right => H::Right,
+        D::Justify => H::Justify,
+        D::Distribute => H::Distribute,
     }
 }
 
@@ -142,6 +180,8 @@ fn inlines(v: &[Inline]) -> Vec<hwpxwrite::Inline> {
                     superscript: style.superscript,
                     subscript: style.subscript,
                     link: style.link.clone(),
+                    size: style.size,
+                    font: style.font.clone(),
                 },
             },
             Inline::Break => hwpxwrite::Inline::Break,
