@@ -1,0 +1,24 @@
+[package]
+name = "fname"
+version = "0.1.0"
+description = "Zero-dependency no_std file name engine: Windows, macOS, Linux and OneDrive name rules with sources, rename rule lines, roster matching for Korean names, and collision-free, cycle-safe rename plans with an exact undo"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/fname"
+publish = false
+keywords = ["filename", "rename", "windows", "nfc", "no_std"]
+categories = ["filesystem", "no-std", "wasm"]
+
+[features]
+default = ["std"]
+# `std` adds the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "fname"
+path = "src/bin/fname.rs"
+required-features = ["std"]

@@ -1,8 +1,11 @@
 # floatproof
 
 Shortest round-trip printing for low-precision floats, proved over every bit
-pattern, and a checked certificate that the f64/f32 printer inside serde_json
-(`zmij` 1.0.23) prints the shortest round-trip decimal for every finite input.
+pattern, checked certificates that two production f64/f32 printers, the
+one inside serde_json (`zmij` 1.0.23) and the one inside ssrJSON (`xjb`),
+print the shortest round-trip decimal for every finite input, and
+certificates that Go 1.27's float printing and parsing (`strconv`, fast
+unrounded scaling) are exact.
 No dependencies, `no_std` + `alloc`, `#![forbid(unsafe_code)]`, builds for
 wasm32.
 
@@ -107,7 +110,54 @@ proof of its regular binary64 path in August 2026 (with `extra_shift = 9`);
 the Rust port keeps `extra_shift = 6` and also has f32, subnormal and
 power-of-two paths, which these certificates cover.
 
-## 3. A corpus for anyone who writes a float printer
+## 3. A certificate for xjb (ssrJSON's float printer)
+
+[xjb](https://github.com/xjb714/xjb) is a Schubfach-derived C++ printer with
+SIMD digit output; ssrJSON 0.0.26 ships it, and its README points to
+`make check` (a test run) as its correctness proof. `proofs/xjb_f64.cert`,
+`proofs/xjb_f32_x64.cert` and `proofs/xjb_f32_aarch64.cert` cover its
+decision code at commit `455270a` for every finite f64 and f32: both source
+files (`ftoa.cpp`, and `ftoa_json.cpp` for JSON), both CPU code paths (the
+f32 last-digit formula differs between x86-64 and aarch64), the subnormals
+and all powers of two. `floatproof xjb-cert check` re-derives them byte for
+byte in about 1.5 s, [`tools/check_xjb_cert.py`](tools/check_xjb_cert.py)
+independently in about 3 s, and 8 injected defects are each rejected. Method
+and numbers: [PROOF.md](PROOF.md) section 9.
+
+The model ([`src/xjb.rs`](src/xjb.rs)) is tied to the real C++ by
+[research/floatproof/xjb](../../research/floatproof/xjb), which links 14 builds
+(SSE2 through AVX-512, scalar, aarch64 paths, ftoa_json.cpp, ssrJSON's copy)
+and finds them printing exactly the certified decimal on all 2^32 f32 bit
+patterns, every value the certificates name and 1.25 million random inputs.
+Two layout facts came out of it: `ftoa.cpp` prints exactly what Python's
+`repr()` prints (1,112,793 values, 0 differences), and `ftoa_json.cpp`
+prints exactly ECMAScript's `Number::toString` except that integer values
+below 1e21 get a trailing `.0` (`123.0` where ECMAScript writes `123`) and
+zero is `0.0` or `-0.0` (ECMAScript: `0`).
+`xjb::render` restates both layouts.
+
+## 4. Go's float printing and parsing (uscale)
+
+Go 1.27 prints and parses floats with Russ Cox's "fast unrounded scaling"
+(`internal/strconv/uscale.go`). [GOUSCALE.md](GOUSCALE.md) checks the shipped
+code, not just the published algorithm: a lemma about Go's own `uscale`
+(the `hi<<64 - lo` table form, the fast path and the `mid-mid2 > 1` sticky
+bit) says it is exact unless the scaled fraction lies within `2^-64` of an
+integer, and four certificates count and list every call that lands there.
+
+| | f64 printing | f32 printing | f64 parsing | f32 parsing |
+|---|---:|---:|---:|---:|
+| sections | 2,098 | 277 | 2,453 | 1,576 |
+| calls in a window / wrong | 0 / 0 | 0 / 0 | 932 / 0 | 111 / 0 |
+| result | every finite value certified | every finite value certified | every `d < 2^64`, `p` in -345..310 | every `d < 2^64`, `p` in -70..40 |
+
+`floatproof gouscale-cert check` re-derives them in 0.6 s and checks the lemma
+exhaustively for word sizes 2 to 8; the Python checker re-derives them
+independently; eight injected defects are each rejected. Real go1.27.5
+agrees with the model on every positive finite f32, every certificate value
+and 6,000,000 random lines (`make verify-full`). No defect found.
+
+## 5. A corpus for anyone who writes a float printer
 
 `corpus/f64_hard.tsv.gz` (48,587 values) and `corpus/f32_hard.tsv` (5,837)
 hold, for every binade, the significands whose exact decimal expansion sits
@@ -137,19 +187,26 @@ floatproof exhaustive [f16|bf16|e4m3|e5m2]   every bit pattern vs the reference
 floatproof show f16 3c00 0001                one value: digits, std style, both tie rules
 floatproof zmij-cert gen|check|mutate [DIR]  derive, re-check, mutation test
 floatproof zmij-render gen|check|mutate [DIR] rendering certificate: derive, re-check, mutation test
+floatproof xjb-cert gen|check|mutate [DIR]   the same for xjb
+floatproof gouscale-cert gen|check|mutate [DIR]   the same for Go's uscale (GOUSCALE.md)
+floatproof gouscale-cert f32-all             Go model vs certified zmij model, all f32
 floatproof corpus [DIR] [f32|f64]            rebuild the boundary-hard corpus
 ```
 
 ## Gates
 
-`make verify` (about 35 s on 4 vCPU, build included): build, `no_std` +
+`make verify` (about 60 s on 4 vCPU, build included): build, `no_std` +
 `forbid(unsafe_code)`, wasm32 build, unit tests, exhaustive small formats,
-both zmij certificates re-derived byte for byte, 6/6 mutations rejected, the
-Python checker, the f32 corpus rebuilt, the rendering certificate re-derived
-(Rust and Python) with 3/3 rendering mutations rejected, the token alignment,
-and the real zmij 1.0.23 source linked in the default configuration (needs
-the cargo cache or static.crates.io; without them it fails as UNVERIFIED).
-`make verify-full` adds the real-crate harness (zmij, half), nightly std
-`f16`, numpy/ml_dtypes, the f64 corpus rebuild, the printer differential, the
-link in the other five build configurations, and other languages' printers on
-the corpus (research/floatproof/oracles/langs).
+the zmij and xjb certificates re-derived byte for byte, 6/6 and 8/8
+mutations rejected, the Python checkers, the f32 corpus rebuilt, the
+rendering certificate re-derived (Rust and Python) with 3/3 rendering
+mutations rejected, the token alignment, the real zmij 1.0.23 source
+linked in the default configuration (needs the cargo cache or
+static.crates.io; without them it fails as UNVERIFIED), and the four Go
+certificates with lemma U, cross-checks, 8/8 mutations and their Python
+checker. `make verify-full`
+adds the real-crate harness (zmij, half), nightly std `f16`,
+numpy/ml_dtypes, the f64 corpus rebuild, the printer differential, the link
+in the other five build configurations, other languages' printers on the
+corpus (research/floatproof/oracles/langs), the xjb C++ harness and the
+real-Go oracle for the uscale certificates (go1.27.5).

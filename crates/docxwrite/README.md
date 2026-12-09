@@ -16,7 +16,7 @@ the bundle fills one model and gets both files.
 | paragraph | `Normal` | 맑은 고딕 10 pt, line 1.08, 8 pt after (Korean Word's new document) |
 | bold / italic / underline / strike / sup / sub | `w:b` `w:i` `w:u` `w:strike` `w:vertAlign` | as is |
 | inline code | Consolas (Hangul: 맑은 고딕) on a light shade | |
-| link | `w:hyperlink` + built-in `Hyperlink` character style; ` (address)` after the text | Ctrl+click opens it; printed pages keep the address |
+| link | `w:hyperlink` + built-in `Hyperlink` character style; ` (address)` after the text, unless the text already is the address (`mailto:`, `http(s)://` and a trailing `/` ignored) | Ctrl+click opens it; printed pages keep the address |
 | `#name` link | `w:hyperlink w:anchor` | jumps to a bookmark of that name |
 | numbered / bulleted list, 9 levels | `numbering.xml`: one numbering per list, items in `List Paragraph` | real Word lists: numbers restart per list and follow edits, Tab / Shift+Tab change level |
 | task item | ☐ / ☑ before the text | |
@@ -96,12 +96,18 @@ paragraph, paper and margins in twips (`options::mm`), `list_numbers`
 - **One numbering per list.** Each list gets its own `w:abstractNum` and
   `w:num`, with the list's start on its own level and its indent in the level.
   Lists that share one definition continue each other's numbers in Word.
-- **Numbered headings never skip a level.** With heading numbers on, a heading
-  is at most one level below the one before it (the first is level 1). AI
-  answers often start at `###`. Numbering an orphan level is not pinned down
-  between applications: LibreOffice counts the invisible parent, so the next
-  `#` becomes `2.` (found by the gate on 178 of 2,000 random documents), and a
-  report wants `1.` there anyway. Without heading numbers, levels are kept.
+- **Numbered headings follow the outline.** With heading numbers on, the
+  written level is the heading's depth in the outline: a heading closes every
+  open heading at its level or deeper and opens itself (`text::HeadingLevels`).
+  AI answers often start at `###`, so `### A`, `### B`, `#### C`, `## D` is
+  written as levels 1, 1, 2, 1 (`1.`, `2.`, `가.`, `3.`). Siblings stay
+  siblings, no level is skipped, and an outline that starts at `#` without
+  gaps is unchanged. Numbering an orphan level is not pinned down between
+  applications: LibreOffice counts the invisible parent, so the next `#`
+  becomes `2.` (found by the gate on 178 of 2,000 random documents). An
+  earlier rule, "at most one level below the heading before", turned siblings
+  into a staircase (`1.`, `가.`, `1)`); the aidoc bundle found it. Without
+  heading numbers, levels are kept.
 - **Tables never touch.** Word joins two tables with nothing between them, so
   an empty paragraph separates them; the body never ends with a table either.
 - **A page break is a paragraph property**, not a break character: a

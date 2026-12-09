@@ -1,0 +1,36 @@
+{
+  "name": "fixture-sources",
+  "version": "1.0.0",
+  "lockfileVersion": 1,
+  "requires": true,
+  "dependencies": {
+    "abbrev": {
+      "version": "github:isaacs/abbrev-js#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb",
+      "from": "github:isaacs/abbrev-js#v1.1.1"
+    },
+    "is-number": {
+      "version": "7.0.0",
+      "resolved": "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz",
+      "integrity": "sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng=="
+    },
+    "local-dir": {
+      "version": "file:local",
+      "requires": {
+        "is-number": "^7.0.0"
+      }
+    },
+    "lodash4": {
+      "version": "npm:lodash@4.17.21",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
+      "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg=="
+    },
+    "ms-tarball": {
+      "version": "https://registry.npmjs.org/ms/-/ms-2.1.2.tgz",
+      "integrity": "sha512-sGkPx+VjMtmA6MX27oA4FBFELFCZZ4S4XqeGOXCv68tT+jb3vk/RyaKWP0PTKyWtmLSM0b+adUTEvbs1PEaH2w=="
+    },
+    "vendored": {
+      "version": "file:vendor/vendored-1.0.0.tgz",
+      "integrity": "sha512-SNqymnzhvF3oClMjgTX9Z8e2v9rd8QC2ZCn+GGm5qnbtqOGK+IcbsdWDFk+9FRKEp15b6lN3eU/u1GCLXx8EEw=="
+    }
+  }
+}

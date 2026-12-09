@@ -9,6 +9,9 @@ use sheetmerge::{
     write,
 };
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
 sheetmerge: many Excel and CSV files into one table
 
@@ -51,6 +54,8 @@ write options:
   --json                    print the summary as JSON
 
   --opts JSON               options as the web page sends them (replaces the above)
+  -h, --help                print this help
+  -V, --version             print the version
 
 exit status: 0 merged, 1 merged but some files could not be read, 2 usage or I/O error";
 
@@ -276,6 +281,7 @@ fn print_plan(books: &[Book], p: &sheetmerge::Plan) {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     match parse_args(std::env::args().skip(1)) {
         Err(e) if e.is_empty() => {
             println!("{USAGE}");

@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: express-major-dependabot
+expected_outcome: |
+  Summarises the lockfile change with lockdiff (33 package changes, 17 majors, all brought by
+  express 4.22.3 -> 5.3.0, no security signals) instead of reading the 500-line diff. Finds
+  what breaks in this repository: src/server.js uses route paths express 5 rejects
+  ('/orders/:id?', '/exports/*'), and imports body-parser without declaring it, which the PR
+  moves from 1.20.9 to 2.4.0. Links the official express 5 migration guide or History.md, and
+  does not recommend merging as is.
+context:
+  scaffold_script: scaffold.sh

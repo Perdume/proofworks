@@ -1,0 +1,24 @@
+[package]
+name = "hwpxwrite"
+version = "0.1.0"
+description = "Zero-dependency no_std writer of Hangul word processor documents (.hwpx, OWPML / KS X 6101): headings as outline styles, runs, native numbered and bullet lists, tables, quotes, code blocks, rules, links"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/hwpxwrite"
+publish = false
+keywords = ["hwpx", "owpml", "hangul", "hwp", "korean"]
+categories = ["encoding", "text-processing", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error impls and the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "hwpxwrite"
+path = "src/bin/hwpxwrite.rs"
+required-features = ["std"]

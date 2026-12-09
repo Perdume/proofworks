@@ -52,7 +52,7 @@ fn cli() {
     let o = bin().arg("--pua-table").arg(&t).arg(&f).output().unwrap();
     assert!(String::from_utf8(o.stdout).unwrap().contains("\u{1112}\u{119E}\u{11AB}글"));
     std::fs::write(&t, "nonsense\n").unwrap();
-    assert_eq!(bin().arg("--pua-table").arg(&t).arg(&f).status().unwrap().code(), Some(1));
+    assert_eq!(bin().arg("--pua-table").arg(&t).arg(&f).status().unwrap().code(), Some(2));
 
     let d = fixture(&dir, "dist.hwp", 1 << 2);
     let o = bin().arg(&d).output().unwrap();
@@ -61,9 +61,11 @@ fn cli() {
 
     let n = dir.join("not.hwp");
     std::fs::write(&n, b"hello").unwrap();
-    assert_eq!(bin().arg(&n).status().unwrap().code(), Some(2));
-    assert_eq!(bin().arg(dir.join("missing.hwp")).status().unwrap().code(), Some(1));
-    assert_eq!(bin().arg("--bogus").status().unwrap().code(), Some(1));
+    assert_eq!(bin().arg(&n).status().unwrap().code(), Some(1));
+    assert_eq!(bin().arg(dir.join("missing.hwp")).status().unwrap().code(), Some(2));
+    assert_eq!(bin().arg("--bogus").status().unwrap().code(), Some(2));
+    assert_eq!(bin().arg(&f).arg(&n).status().unwrap().code(), Some(2));
+    assert!(bin().arg("--").arg(&f).status().unwrap().success());
     assert_eq!(bin().arg("--help").status().unwrap().code(), Some(0));
     let o = bin().arg("--version").output().unwrap();
     assert!(String::from_utf8(o.stdout).unwrap().starts_with("hwp5read "));
@@ -72,5 +74,5 @@ fn cli() {
     let o = bin().arg("-").stdin(std::fs::File::open(&f).unwrap()).output().unwrap();
     assert!(String::from_utf8(o.stdout).unwrap().starts_with("1. 제목입니다"));
     std::fs::remove_dir_all(&dir).ok();
-    println!("cli: text, json, info, pua table, refused (3), not hwp (2), usage (1), stdin");
+    println!("cli: text, json, info, pua table, refused (3), not hwp (1), usage and missing file (2), --, stdin");
 }

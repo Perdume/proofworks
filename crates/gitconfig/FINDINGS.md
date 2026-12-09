@@ -1450,3 +1450,33 @@ skips them where a `GIT_PROXY_SSL_*` variable takes precedence. It skips
 `sha256//` pins and `cookieFile = -`.
 
 `tests/ssl.rs` holds both releases' records to this.
+
+## 30. `init.defaultBranch = foo bar` stops `git init`, and every `git clone` on git 2.43
+
+`init.defaultBranch` names the branch a new repository starts on. git
+checks it with `check_refname_format("refs/heads/<name>")` whenever it
+needs a default branch, and dies on a name that fails: "fatal: invalid
+branch name: init.defaultBranch = foo bar".
+`research/gitconfig/defaultbranch/probe.py` set 29 values in a global
+config and ran eight commands on git 2.43 and 2.52.0.
+
+- **19 values are refused:** an empty value, a blank (`foo bar`, or
+  `"x "` with a trailing blank in quotes), `..`, a trailing `/` or `.`,
+  `.lock`, a leading `/` or `.`, `//`, a component starting with `.`,
+  `@{`, and `~ ^ : ? * [ \`.
+- **What dies:** `git init` and `git var GIT_DEFAULT_BRANCH` on both
+  releases. On git 2.43, `git clone` dies too, of a repository with
+  commits as much as of an empty one: a broken `~/.gitconfig` stops every
+  clone. git 2.52.0 clones without reading the name. `git init -b main`
+  works on both, and `git status` and `git fetch` in an existing
+  repository never read the key.
+- **Names git takes that `git branch` refuses:** `HEAD` and `-x` pass
+  `check_refname_format`, so `git init` starts on a branch called `HEAD`
+  or `-x`, which `git branch` and `git switch -c` would not create. After
+  the first commit on `HEAD`, git warns "refname 'HEAD' is ambiguous" in
+  every command that reads it. A value with `;` in quotes is a branch
+  name too. Unquoted, `;` starts a comment.
+
+`lint` reports a refused name as `BadValue`. The CLI quotes git's message
+and names `git init -b NAME` as the way around it.
+`tests/defaultbranch.rs` holds both records to it.
