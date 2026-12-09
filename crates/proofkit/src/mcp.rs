@@ -3,9 +3,9 @@
 //! something, or what git, GitHub, cron, npm, Kubernetes or Chrome do.
 //!
 //! The protocol is the workspace's `mcpserve` layer (standard input and
-//! output, one JSON-RPC message a line). proofkit's own five tools are thin
-//! wrappers over the functions the command line uses, so a tool and its
-//! command give the same answer:
+//! output, one JSON-RPC message a line). Five of proofkit's own seven tools
+//! are thin wrappers over the functions the command line uses, so a tool and
+//! its command give the same answer:
 //!
 //! | tool | command |
 //! |---|---|
@@ -14,6 +14,14 @@
 //! | `scan_text` | `proofkit scan --as <kind> -` |
 //! | `canonical_form` | `proofkit canon <form> <text>` |
 //! | `explain_rule` | `proofkit explain <rule>` |
+//!
+//! Two answer another question, whether a text carries a credential, with
+//! the `secretscan` engine ([`crate::secrets`]): `find_secrets` tells a
+//! secret from a documentation example by the checksum or the arithmetic the
+//! format itself carries, and `mask_secrets` returns the text without its
+//! secrets. No result of either carries a secret that was found: a finding
+//! has a masked preview, and the map that would turn numbered placeholders
+//! back into values is not kept.
 //!
 //! After them the server registers every tool of the `devfacts` crate
 //! (`gitignore_check`, `codeowners_lookup`, `cron_schedule`, `lockfile_diff`,
@@ -33,12 +41,13 @@
 //! result of `scan_files`: its caller cannot ask for them.
 //!
 //! One call does a bounded amount of work: a value and a text have a
-//! longest length, and `scan_files` stops after [`MAX_FILES`] files or
+//! longest length ([`MAX_VALUE_CHARS`], [`MAX_CONTENT_CHARS`],
+//! [`MAX_SECRET_CHARS`]), and `scan_files` stops after [`MAX_FILES`] files or
 //! [`MAX_BYTES`] bytes and says that it did.
 
 use crate::json::{self, Json};
 use crate::report::{visible, Finding, Severity, Verdict};
-use crate::{canon, check, scan, walk};
+use crate::{canon, check, scan, secrets, walk};
 use mcpserve::{Server, Tool, ToolResult};
 use std::path::{Path, PathBuf};
 
@@ -56,7 +65,15 @@ pub const MAX_VALUE_CHARS: usize = 100_000;
 /// from a file it finds.
 pub const MAX_CONTENT_CHARS: usize = 4 << 20;
 
-/// How many findings `scan_files` lists when the caller does not say.
+/// The longest `text` of `find_secrets` and `mask_secrets`, in characters.
+/// The engine takes longest over a text made of the first lines of private
+/// keys with no line break between them: 2.4 seconds for this many
+/// characters of it where this was measured, and a hundredth of that for
+/// anything else that was tried.
+pub const MAX_SECRET_CHARS: usize = 1 << 20;
+
+/// How many findings `scan_files` and `find_secrets` list when the caller
+/// does not say.
 pub const DEFAULT_LIMIT: usize = 100;
 
 /// What a client may add to the model's instructions: when these tools are
@@ -65,7 +82,8 @@ pub const INSTRUCTIONS: &str = "proofkit answers one question from recorded beha
 Use check_value when one component validates a value and another one uses it: a URL before a fetch, a host or IP address against an allow-list, a cookie or Content-Type header behind a proxy, base64 or hex under a signature, a number at a limit, JSON passed between services. \
 Use scan_files on a repository, and scan_text on file content you are about to write, for Dockerfile, .env, Terraform, TOML, JSON, CSV and git config files. \
 A finding names a rule; explain_rule says what the rule means. canonical_form gives the spelling every reader agrees on. \
-A clean result says that the listed readers agree. It does not say the input is valid or safe for a reader that is not listed.";
+A clean result says that the listed readers agree. It does not say the input is valid or safe for a reader that is not listed. \
+find_secrets and mask_secrets answer a second question with a computation instead of a guess: does this text carry a credential, and is it the form of a real one or a documentation example? Use find_secrets on text that is about to be committed, posted or pasted, and mask_secrets to pass a log or a config on without its credentials.";
 
 /// The server instructions: proofkit's own ([`INSTRUCTIONS`]), the devfacts
 /// tools' ([`devfacts::INSTRUCTIONS`]), and one line per tool.
@@ -78,10 +96,14 @@ pub fn instructions() -> String {
     text
 }
 
-/// Every tool of the server, in the order of `tools/list`: proofkit's five,
-/// then the devfacts tools with `root` defaulting to `root`.
+/// The names of proofkit's own tools, in the order of `tools/list`. The
+/// devfacts tools follow them.
+pub const OWN_TOOLS: [&str; 7] = ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets"];
+
+/// Every tool of the server, in the order of `tools/list`: proofkit's own
+/// ([`OWN_TOOLS`]), then the devfacts tools with `root` defaulting to `root`.
 fn tools(root: &Path) -> Vec<Tool> {
-    let mut tools = vec![check_value(), scan_files(root.to_path_buf()), scan_text(), canonical_form(), explain_rule()];
+    let mut tools = vec![check_value(), scan_files(root.to_path_buf()), scan_text(), canonical_form(), explain_rule(), find_secrets(), mask_secrets()];
     tools.extend(devfacts::tools::all().into_iter().map(|tool| rooted(tool, root)));
     tools
 }
@@ -591,6 +613,266 @@ fn explain_rule() -> Tool {
     .idempotent()
 }
 
+// ---- find_secrets, mask_secrets ------------------------------------------------
+
+const VERDICTS: &str = "verdict: valid = a checksum or the key's own arithmetic holds, the form of a real secret; unverifiable = the form of a secret with nothing in it to verify offline, to be treated as real; invalid = a placeholder, a documented example or a value whose checksum or structure is broken, not a secret.";
+
+const VERDICT_SCHEMA: &str = r#"{"type":"string","enum":["valid","unverifiable","invalid"]}"#;
+
+fn secret_kinds() -> String {
+    quoted(secretscan::Kind::ALL.iter().map(|kind| kind.id()))
+}
+
+fn only_schema() -> String {
+    format!(r#"{{"type":"array","items":{{"type":"string","enum":[{}]}},"description":"Look only for these kinds. Default: every kind."}}"#, secret_kinds())
+}
+
+/// A finding as a tool shows it: place, kind, verdict and a masked preview.
+/// `shown` is what stands in its place after masking.
+fn secret_json(found: &secrets::Found, shown: Option<&str>) -> Json {
+    let mut pairs = vec![
+        ("line", json::n(found.line)),
+        ("column", json::n(found.column)),
+        ("start", json::n(found.start)),
+        ("end", json::n(found.end)),
+        ("kind", json::s(found.kind.id())),
+        ("label", json::s(found.label())),
+        ("verdict", json::s(found.verdict.id())),
+        ("code", json::s(found.code)),
+        ("why", json::s(found.why())),
+    ];
+    pairs.push(match shown {
+        Some(shown) => ("as", json::s(shown)),
+        None => ("preview", json::s(found.preview.as_str())),
+    });
+    json::obj(pairs)
+}
+
+/// The schema of [`secret_json`], with `last` as its last member.
+fn secret_schema(last: &str) -> String {
+    format!(
+        r#"{{"type":"object","properties":{{
+            "line":{{"type":"integer","description":"line of its first character, from 1"}},
+            "column":{{"type":"integer","description":"character of that line, from 1"}},
+            "start":{{"type":"integer","description":"offset of its first byte in the text as UTF-8"}},
+            "end":{{"type":"integer","description":"offset after its last byte"}},
+            "kind":{{"type":"string","enum":[{kinds}]}},
+            "label":{{"type":"string"}},
+            "verdict":{VERDICT_SCHEMA},
+            "code":{{"type":"string","description":"the check behind the verdict: crc32, rsa-math, placeholder, format, ..."}},
+            "why":{{"type":"string"}},
+            {last}
+        }},"required":["line","column","start","end","kind","label","verdict","code","why"]}}"#,
+        kinds = secret_kinds(),
+    )
+}
+
+/// Counts by verdict: valid, unverifiable, invalid.
+fn by_verdict<'a>(found: impl Iterator<Item = &'a secrets::Found>) -> [usize; 3] {
+    let mut counts = [0usize; 3];
+    for one in found {
+        counts[verdict_rank(one.verdict)] += 1;
+    }
+    counts
+}
+
+fn verdict_rank(verdict: secretscan::Verdict) -> usize {
+    match verdict {
+        secretscan::Verdict::Valid => 0,
+        secretscan::Verdict::Unverifiable => 1,
+        secretscan::Verdict::Invalid => 2,
+    }
+}
+
+fn verdict_counts(counts: [usize; 3]) -> Json {
+    json::obj(vec![("valid", json::n(counts[0])), ("unverifiable", json::n(counts[1])), ("invalid", json::n(counts[2]))])
+}
+
+const VERDICT_COUNTS_SCHEMA: &str = r#"{"type":"object","properties":{"valid":{"type":"integer"},"unverifiable":{"type":"integer"},"invalid":{"type":"integer"}},"required":["valid","unverifiable","invalid"]}"#;
+
+/// `1 valid, 2 unverifiable` for the counts that are not zero.
+fn verdicts_in_words(counts: [usize; 3]) -> String {
+    let parts: Vec<String> = ["valid", "unverifiable", "invalid"].iter().zip(counts).filter(|(_, count)| *count > 0).map(|(name, count)| format!("{count} {name}")).collect();
+    parts.join(", ")
+}
+
+/// What was looked for, for a result that found none of it.
+fn looked_for(only: &[String]) -> String {
+    if only.is_empty() {
+        format!("none of the {} kinds this tool knows is in the text (provider tokens and keys, private keys, JWTs, passwords in URLs, assignments and headers)", secretscan::Kind::ALL.len())
+    } else {
+        format!("none of the kinds asked for is in the text ({})", only.join(", "))
+    }
+}
+
+const NOT_EVERY_FORM: &str = "A secret in a form that is not among them is not found.";
+
+/// What to add to a result when the caller narrowed the kinds: the rest of
+/// the text was not looked at for the others.
+fn only_looked_for(only: &[String]) -> String {
+    format!(" Looked only for: {}.", only.join(", "))
+}
+
+/// Findings beyond a list's limit, counted by kind and verdict.
+fn secrets_not_listed<'a>(cut: impl Iterator<Item = &'a secrets::Found>) -> Json {
+    let mut groups: Vec<(&secrets::Found, usize)> = Vec::new();
+    for one in cut {
+        match groups.iter_mut().find(|(group, _)| group.kind == one.kind && group.verdict == one.verdict) {
+            Some(group) => group.1 += 1,
+            None => groups.push((one, 1)),
+        }
+    }
+    groups.sort_by(|a, b| verdict_rank(a.0.verdict).cmp(&verdict_rank(b.0.verdict)).then(b.1.cmp(&a.1)).then(a.0.kind.id().cmp(b.0.kind.id())));
+    json::arr(groups.iter().map(|(group, count)| json::obj(vec![("kind", json::s(group.kind.id())), ("verdict", json::s(group.verdict.id())), ("count", json::n(*count))])).collect())
+}
+
+fn secrets_not_listed_schema() -> String {
+    format!(r#"{{"type":"array","description":"findings beyond the limit","items":{{"type":"object","properties":{{"kind":{{"type":"string"}},"verdict":{VERDICT_SCHEMA},"count":{{"type":"integer"}}}},"required":["kind","verdict","count"]}}}}"#)
+}
+
+fn find_secrets() -> Tool {
+    let input = format!(
+        r#"{{"type":"object","properties":{{
+            "text":{{"type":"string","maxLength":{MAX_SECRET_CHARS},"description":"The text to search, as it is: a file, a log, an error message, a diff, a command line."}},
+            "only":{only},
+            "limit":{{"type":"integer","minimum":1,"maximum":1000,"description":"List at most this many findings, secrets before examples. Default {DEFAULT_LIMIT}. The counts always cover every finding."}}
+        }},"required":["text"],"additionalProperties":false}}"#,
+        only = only_schema(),
+    );
+    let output = format!(
+        r#"{{"type":"object","properties":{{
+            "ok":{{"type":"boolean","description":"true when no finding is valid or unverifiable: nothing found here needs to be hidden"}},
+            "counts":{counts},
+            "findings":{{"type":"array","description":"in the order of the text; never the secret itself","items":{finding}}},
+            "not_listed":{not_listed}
+        }},"required":["ok","counts","findings"]}}"#,
+        counts = VERDICT_COUNTS_SCHEMA,
+        finding = secret_schema(r#""preview":{"type":"string","description":"the value masked: the public prefix and the last four characters of a long token, the header of a JWT, the BEGIN and END lines of a key, nothing of a password"}"#),
+        not_listed = secrets_not_listed_schema(),
+    );
+    let description = format!(
+        "Find API keys, tokens, private keys and passwords in a text, and tell the form of a real secret from a documentation example by the check the format itself carries: the CRC-32 in GitHub and npm tokens, the Bech32 checksum of age keys, the CRC-24 of PGP blocks, the arithmetic of RSA and DSA keys, the structure of JWTs and PyPI tokens. \
+         Call it on text that is about to be committed, posted or pasted (a file, a log, an error message, a config example), and instead of judging by eye whether a token is real. \
+         {VERDICTS} \
+         A finding gives the place, the kind and a masked preview, never the secret. Nothing is sent anywhere, so no verdict says whether a secret is still in use. \
+         A clean result covers the kinds listed in `only` and no other form of secret."
+    );
+    Tool::new("find_secrets", "Find secrets in a text", &description, &input, |args| {
+        let only = texts(args, "only");
+        let found = secrets::find(text(args, "text"), secrets::kinds(&only));
+        let counts = by_verdict(found.iter());
+        let secret = counts[0] + counts[1];
+        // Secrets before examples when the list is cut; the list itself in the order of the text.
+        let mut order: Vec<usize> = (0..found.len()).collect();
+        order.sort_by_key(|index| (verdict_rank(found[*index].verdict), *index));
+        let mut cut = order.split_off(order.len().min(limit_of(args)));
+        order.sort_unstable();
+        cut.sort_unstable();
+        let places = |least: usize, most: usize| {
+            let named: Vec<String> = found.iter().filter(|one| (least..=most).contains(&verdict_rank(one.verdict))).take(4).map(|one| format!("{} at {}:{}", one.kind.id(), one.line, one.column)).collect();
+            let more = if (least..=most).map(|rank| counts[rank]).sum::<usize>() > named.len() { ", ..." } else { "" };
+            format!("{}{more}", named.join(", "))
+        };
+        let mut summary = match (secret, counts[2]) {
+            (0, 0) => format!("No secret found: {}. {NOT_EVERY_FORM}", looked_for(&only)),
+            (0, 1) => format!("No secret found: the one value of a secret's form in the text is an example or a placeholder ({}; verdict invalid).", places(2, 2)),
+            (0, invalid) => format!("No secret found: the {invalid} values of a secret's form in the text are examples or placeholders ({}; verdict invalid).", places(2, 2)),
+            (_, invalid) => {
+                let also = match invalid {
+                    0 => String::new(),
+                    1 => " Also 1 example or placeholder (invalid), which is not a secret.".to_string(),
+                    _ => format!(" Also {invalid} examples or placeholders (invalid), which are not secrets."),
+                };
+                format!("{}: {} ({}).{also}", plural(secret, "secret"), verdicts_in_words([counts[0], counts[1], 0]), places(0, 1))
+            }
+        };
+        if !only.is_empty() && secret + counts[2] > 0 {
+            summary.push_str(&only_looked_for(&only));
+        }
+        let mut pairs = vec![("ok", Json::Bool(secret == 0)), ("counts", verdict_counts(counts)), ("findings", json::arr(order.iter().map(|index| secret_json(&found[*index], None)).collect()))];
+        if !cut.is_empty() {
+            pairs.push(("not_listed", secrets_not_listed(cut.iter().map(|index| &found[*index]))));
+        }
+        ToolResult::ok(summary, json::obj(pairs))
+    })
+    .output_schema(&output)
+    .read_only()
+    .idempotent()
+}
+
+fn mask_secrets() -> Tool {
+    let input = format!(
+        r#"{{"type":"object","properties":{{
+            "text":{{"type":"string","maxLength":{MAX_SECRET_CHARS},"description":"The text to mask, as it is."}},
+            "mode":{{"type":"string","enum":["partial","full","token"],"description":"What stands in a secret's place. partial (default): the public prefix and the last four characters of a long token, as a provider's dashboard shows it, and nothing of a password. full: the kind, [GITHUB_TOKEN]. token: the kind and a number, [GITHUB_TOKEN_1], the same number wherever the same value stood."}},
+            "only":{only},
+            "mask_invalid":{{"type":"boolean","description":"Also replace what the checks call invalid: placeholders, documented examples, values with a broken checksum. Default false: they are not secrets and stay readable."}}
+        }},"required":["text"],"additionalProperties":false}}"#,
+        only = only_schema(),
+    );
+    let output = format!(
+        r#"{{"type":"object","properties":{{
+            "masked":{{"type":"string","description":"the text with the replacements made"}},
+            "changed":{{"type":"boolean","description":"false when nothing was replaced"}},
+            "counts":{counts},
+            "replaced":{{"type":"array","description":"what was replaced, by its place in the text as it was sent; at most {DEFAULT_LIMIT} are listed","items":{finding}}},
+            "not_listed":{not_listed},
+            "left":{{"type":"integer","description":"invalid findings left as written; find_secrets lists them, mask_invalid replaces them too"}}
+        }},"required":["masked","changed","counts","replaced","left"]}}"#,
+        counts = VERDICT_COUNTS_SCHEMA.replacen(r#"{"type":"object","#, r#"{"type":"object","description":"what was replaced, by verdict","#, 1),
+        finding = secret_schema(r#""as":{"type":"string","description":"what stands in its place now"}"#),
+        not_listed = secrets_not_listed_schema(),
+    );
+    let description = "The same text with every secret in it replaced, to pass on a log, a config file or an error message without its credentials. \
+         What is replaced is what find_secrets calls valid or unverifiable; placeholders and documented examples stay readable unless mask_invalid is set. \
+         mode partial keeps the public prefix and the last four characters of a long token (ghp_********Ab12) and nothing of a password; full writes the kind ([GITHUB_TOKEN]); token adds a number ([GITHUB_TOKEN_1]), the same for the same value, so the text still shows which lines share a credential. \
+         No part of the result carries a replaced value, and the numbers cannot be turned back into values here. \
+         Only the kinds of find_secrets are found: a secret in another form stays in the text.";
+    Tool::new("mask_secrets", "Mask secrets in a text", description, &input, |args| {
+        let only = texts(args, "only");
+        let mode = secretscan::Mode::from_id(text(args, "mode")).unwrap_or(secretscan::Mode::Partial);
+        let masked = secrets::mask(text(args, "text"), secrets::kinds(&only), mode, flag(args, "mask_invalid"));
+        let counts = by_verdict(masked.replaced.iter().map(|(found, _)| found));
+        let (replaced, left) = (masked.replaced.len(), masked.left.len());
+        let leaving = |left: usize| if left == 1 { "1 example or placeholder is left as written".to_string() } else { format!("{left} examples or placeholders are left as written") };
+        let mut summary = match (replaced, left) {
+            (0, 0) => format!("Nothing masked: {}. {NOT_EVERY_FORM}", looked_for(&only)),
+            (0, left) => format!("Nothing masked: {} (mask_invalid: true replaces them too).", leaving(left)),
+            (replaced, left) => {
+                let rest = if left == 0 { String::new() } else { format!(" {} (mask_invalid: true replaces them too).", capitalized(&leaving(left))) };
+                format!("{} masked: {}.{rest}", plural(replaced, "value"), verdicts_in_words(counts))
+            }
+        };
+        if !only.is_empty() && replaced + left > 0 {
+            summary.push_str(&only_looked_for(&only));
+        }
+        let listed = masked.replaced.iter().take(DEFAULT_LIMIT).map(|(found, shown)| secret_json(found, Some(shown))).collect();
+        let mut pairs = vec![("masked", json::s(masked.text.as_str())), ("changed", Json::Bool(replaced > 0)), ("counts", verdict_counts(counts)), ("replaced", json::arr(listed))];
+        if replaced > DEFAULT_LIMIT {
+            pairs.push(("not_listed", secrets_not_listed(masked.replaced[DEFAULT_LIMIT..].iter().map(|(found, _)| found))));
+        }
+        pairs.push(("left", json::n(left)));
+        ToolResult::ok(summary, json::obj(pairs))
+    })
+    .output_schema(&output)
+    .read_only()
+    .idempotent()
+}
+
+/// The `limit` argument, or the default.
+fn limit_of(args: &Json) -> usize {
+    match json::get(args, "limit") {
+        Some(Json::Number(number)) => *number as usize,
+        _ => DEFAULT_LIMIT,
+    }
+}
+
+/// `text` with its first letter in upper case.
+fn capitalized(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -604,14 +886,15 @@ mod tests {
     }
 
     #[test]
-    fn the_tools_are_the_documented_five_and_read_only() {
+    fn the_tools_are_the_documented_seven_and_read_only() {
         let server = here();
         let names: Vec<&str> = server.tools().iter().map(|tool| tool.name.as_str()).collect();
-        assert_eq!(names[..5], ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule"]);
+        assert_eq!(OWN_TOOLS, ["check_value", "scan_files", "scan_text", "canonical_form", "explain_rule", "find_secrets", "mask_secrets"]);
+        assert_eq!(names[..OWN_TOOLS.len()], OWN_TOOLS);
         // Then every devfacts tool, as devfacts registers it; each declares its own hints.
         let devfacts: Vec<String> = devfacts::tools::all().into_iter().map(|tool| tool.name).collect();
-        assert_eq!(names[5..], devfacts);
-        for tool in &server.tools()[..5] {
+        assert_eq!(names[OWN_TOOLS.len()..], devfacts);
+        for tool in &server.tools()[..OWN_TOOLS.len()] {
             assert!(tool.annotations.read_only && tool.annotations.idempotent && !tool.annotations.destructive && !tool.annotations.open_world, "{}", tool.name);
             assert!(tool.output_schema.is_some(), "{}", tool.name);
             assert!(tool.description.len() < 1500, "{}: a description is read on every turn", tool.name);
@@ -684,6 +967,135 @@ mod tests {
         let cells = format!(r#"{{"kind":"csv","content":"{}"}}"#, "a\\n".repeat(scan::CSV_MAX_CELLS + 1));
         let refused = call(&server, "scan_text", &cells);
         assert!(refused.is_error && refused.summary.starts_with("not checked: the text has more than 250,000 cells"), "{}", refused.summary);
+    }
+
+    /// Whether `text` holds `secret`, or the part of it that no preview shows:
+    /// everything between the first four and the last four characters.
+    fn shows(text: &str, secret: &str) -> bool {
+        text.contains(secret) || text.contains(&secret[4..secret.len() - 4])
+    }
+
+    #[test]
+    fn secrets_are_found_with_their_place_and_never_shown() {
+        use crate::secrets::fixtures::{edited, random, token};
+        let server = here();
+        let (real, password, bearer) = (token("ghp_", 11), random(16, 12), random(40, 13));
+        let example = edited(&token("ghp_", 14));
+        let text = format!("# notes\nexport GITHUB_TOKEN={real}\n# from the docs: {example}\nDATABASE_URL=postgres://app:{password}@db.internal/app\npassword = changeme\ncurl -H \"Authorization: Bearer {bearer}\" https://api.example.com/\n");
+        let arguments = |extra: &str| format!(r#"{{"text":{}{extra}}}"#, json::to_string(&json::s(text.as_str())));
+
+        let result = call(&server, "find_secrets", &arguments(""));
+        assert!(!result.is_error);
+        assert_eq!(result.summary, "3 secrets: 1 valid, 2 unverifiable (github at 2:21, db_password at 4:29, secret at 6:32). Also 2 examples or placeholders (invalid), which are not secrets.");
+        let structured = result.structured.unwrap();
+        assert_eq!(json::get(&structured, "ok"), Some(&Json::Bool(false)));
+        assert_eq!(json::to_string(json::get(&structured, "counts").unwrap()), r#"{"valid":1,"unverifiable":2,"invalid":2}"#);
+        let findings = json::get(&structured, "findings").and_then(json::as_array).unwrap().to_vec();
+        assert_eq!(findings.len(), 5);
+        assert_eq!(
+            json::to_string(&findings[0]),
+            format!(
+                r#"{{"line":2,"column":21,"start":28,"end":68,"kind":"github","label":"GitHub token","verdict":"valid","code":"crc32","why":"the last six characters are the CRC-32 of the thirty before them, as in a token the provider issued","preview":"ghp_********{}"}}"#,
+                &real[36..]
+            )
+        );
+        let verdicts: Vec<&str> = findings.iter().filter_map(|finding| json::get(finding, "verdict").and_then(json::as_str)).collect();
+        assert_eq!(verdicts, ["valid", "invalid", "unverifiable", "invalid", "unverifiable"]);
+        // No part of the answer carries a value: not a secret, not an example.
+        let answer = format!("{} {}", result.summary, json::to_string(&structured));
+        for value in [&real, &example, &password, &bearer] {
+            assert!(!shows(&answer, value), "{value}");
+        }
+
+        // Narrowed to kinds: said so, and a clean result says what it covers.
+        let narrowed = call(&server, "find_secrets", &arguments(r#","only":["github"]"#));
+        assert_eq!(narrowed.summary, "1 secret: 1 valid (github at 2:21). Also 1 example or placeholder (invalid), which is not a secret. Looked only for: github.");
+        let none = call(&server, "find_secrets", &arguments(r#","only":["npm","age"]"#));
+        assert_eq!(none.summary, "No secret found: none of the kinds asked for is in the text (npm, age). A secret in a form that is not among them is not found.");
+        assert_eq!(json::to_string(none.structured.as_ref().unwrap()), r#"{"ok":true,"counts":{"valid":0,"unverifiable":0,"invalid":0},"findings":[]}"#);
+        let clean = call(&server, "find_secrets", r#"{"text":"fn main() {}\n"}"#);
+        assert!(clean.summary.starts_with("No secret found: none of the 22 kinds this tool knows is in the text (") && clean.summary.ends_with("A secret in a form that is not among them is not found."), "{}", clean.summary);
+        let examples = call(&server, "find_secrets", r#"{"text":"password = changeme\n"}"#);
+        assert_eq!(examples.summary, "No secret found: the one value of a secret's form in the text is an example or a placeholder (password at 1:12; verdict invalid).");
+        assert_eq!(json::get(examples.structured.as_ref().unwrap(), "ok"), Some(&Json::Bool(true)));
+    }
+
+    #[test]
+    fn a_long_list_of_secrets_is_cut_with_the_secrets_first() {
+        use crate::secrets::fixtures::token;
+        let server = here();
+        let mut text = "password = changeme\n".repeat(120);
+        let tokens: Vec<String> = (0..30).map(|seed| token("npm_", 100 + seed)).collect();
+        for token in &tokens {
+            text.push_str(&format!("//registry.npmjs.org/:_authToken={token}\n"));
+        }
+        let result = call(&server, "find_secrets", &format!(r#"{{"text":{},"limit":50}}"#, json::to_string(&json::s(text.as_str()))));
+        assert!(result.summary.starts_with("30 secrets: 30 valid (npm at 121:34, npm at 122:34, npm at 123:34, npm at 124:34, ...). Also 120 examples or placeholders (invalid)"), "{}", result.summary);
+        let structured = result.structured.unwrap();
+        let findings = json::get(&structured, "findings").and_then(json::as_array).unwrap().to_vec();
+        let lines: Vec<f64> = findings.iter().filter_map(|finding| match json::get(finding, "line") {
+            Some(Json::Number(line)) => Some(*line),
+            _ => None,
+        }).collect();
+        // Every secret, the first examples, and all of it in the order of the text.
+        assert_eq!(lines.len(), 50);
+        assert!(lines.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!((lines[19], lines[20], lines[49]), (20.0, 121.0, 150.0));
+        assert_eq!(json::to_string(json::get(&structured, "not_listed").unwrap()), r#"[{"kind":"password","verdict":"invalid","count":100}]"#);
+        assert_eq!(json::to_string(json::get(&structured, "counts").unwrap()), r#"{"valid":30,"unverifiable":0,"invalid":120}"#);
+        assert!(tokens.iter().all(|token| !shows(&json::to_string(&structured), token)));
+    }
+
+    #[test]
+    fn a_text_is_masked_and_the_values_are_gone() {
+        use crate::secrets::fixtures::{edited, random, token};
+        let server = here();
+        let (real, password) = (token("ghp_", 21), random(16, 22));
+        let example = edited(&token("ghp_", 23));
+        let text = format!("token={real}\ndocs: {example}\nredis://cache:{password}@10.0.0.5:6379/0\nagain: {real}\n");
+        let arguments = |extra: &str| format!(r#"{{"text":{}{extra}}}"#, json::to_string(&json::s(text.as_str())));
+        let masked = |result: &ToolResult| json::get(result.structured.as_ref().unwrap(), "masked").and_then(json::as_str).unwrap().to_string();
+
+        let partial = call(&server, "mask_secrets", &arguments(""));
+        assert_eq!(partial.summary, "3 values masked: 2 valid, 1 unverifiable. 1 example or placeholder is left as written (mask_invalid: true replaces them too).");
+        let last = &real[36..];
+        assert_eq!(masked(&partial), format!("token=ghp_********{last}\ndocs: {example}\nredis://cache:********@10.0.0.5:6379/0\nagain: ghp_********{last}\n"));
+        let structured = partial.structured.as_ref().unwrap();
+        assert_eq!(json::get(structured, "changed"), Some(&Json::Bool(true)));
+        assert_eq!(json::get(structured, "left"), Some(&json::n(1)));
+        let replaced = json::get(structured, "replaced").and_then(json::as_array).unwrap();
+        assert_eq!(replaced.len(), 3);
+        assert_eq!(json::get(&replaced[2], "as").and_then(json::as_str), Some(format!("ghp_********{last}").as_str()));
+        assert_eq!((json::get(&replaced[2], "line"), json::get(&replaced[2], "column")), (Some(&json::n(4)), Some(&json::n(8))));
+
+        let numbered = call(&server, "mask_secrets", &arguments(r#","mode":"token","mask_invalid":true"#));
+        assert_eq!(numbered.summary, "4 values masked: 2 valid, 1 unverifiable, 1 invalid.");
+        assert_eq!(masked(&numbered), "token=[GITHUB_TOKEN_1]\ndocs: [GITHUB_TOKEN_2]\nredis://cache:[DB_PASSWORD_1]@10.0.0.5:6379/0\nagain: [GITHUB_TOKEN_1]\n");
+        let full = call(&server, "mask_secrets", &arguments(r#","mode":"full","only":["db_password"]"#));
+        assert_eq!(full.summary, "1 value masked: 1 unverifiable. Looked only for: db_password.");
+        assert_eq!(masked(&full), format!("token={real}\ndocs: {example}\nredis://cache:[DB_PASSWORD]@10.0.0.5:6379/0\nagain: {real}\n"));
+
+        // What was replaced is nowhere in an answer; an example that was left is, in the text.
+        for result in [&partial, &numbered] {
+            let answer = format!("{} {}", result.summary, json::to_string(result.structured.as_ref().unwrap()));
+            assert!(!shows(&answer, &real) && !shows(&answer, &password));
+        }
+        assert!(masked(&partial).contains(&example) && !shows(&json::to_string(numbered.structured.as_ref().unwrap()), &example));
+        // The map from numbers to values is not offered.
+        for extra in [r#","return_map":true"#, r#","map":true"#, r#","mode":"reversible""#, r#","only":["tokens"]"#] {
+            let refused = call(&server, "mask_secrets", &arguments(extra));
+            assert!(refused.is_error && refused.structured.is_none(), "{extra}: {}", refused.summary);
+        }
+
+        let nothing = call(&server, "mask_secrets", r#"{"text":"plain text\n"}"#);
+        assert!(nothing.summary.starts_with("Nothing masked: none of the 22 kinds this tool knows is in the text"), "{}", nothing.summary);
+        assert_eq!(json::to_string(nothing.structured.as_ref().unwrap()), r#"{"masked":"plain text\n","changed":false,"counts":{"valid":0,"unverifiable":0,"invalid":0},"replaced":[],"left":0}"#);
+        // Longer than one call takes: refused, not passed.
+        let long = format!(r#"{{"text":"{}"}}"#, "a".repeat(MAX_SECRET_CHARS + 1));
+        for tool in ["find_secrets", "mask_secrets"] {
+            let refused = call(&server, tool, &long);
+            assert!(refused.is_error && refused.summary.contains("text"), "{tool}: {}", refused.summary);
+        }
     }
 
     #[test]

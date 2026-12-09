@@ -13,7 +13,7 @@ Each of these is how an allow-list, a signature check or a limit gets bypassed: 
 
 Files are input too. A `USER app` line inside a heredoc is an instruction to a Dockerfile scanner and plain text to `docker build`; `DB_PASS=p@ss#word` is nine characters for python-dotenv and four for Node. `proofkit scan` walks a repository and reports these with file and line.
 
-> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전, 이메일 주소)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS, 날짜 형식 문자열, 상대 URL 해석, 텍스트 길이)도 함께 제공합니다. 외부 의존성은 없습니다.
+> 한국어 요약: 같은 입력을 프로그램마다 다르게 읽는 지점을 찾아 주는 단일 바이너리입니다. 값 하나(URL, IP, 도메인, 쿠키, Content-Type, base64, 숫자, JSON, 쿼리 문자열, 컨테이너 이미지, 버전, 이메일 주소)를 넣으면 어떤 파서가 무엇으로 읽는지, 왜 위험한지, 모두가 똑같이 읽는 표기는 무엇인지 알려 줍니다. `proofkit scan`은 저장소의 파일(Dockerfile, `.env`, Terraform, TOML, JSON, CSV, git 설정)을 같은 방식으로 검사해 파일과 줄 번호로 알려 줍니다. `proofkit mcp`는 같은 검사를 MCP 서버로 제공해 Claude Code 같은 코딩 어시스턴트가 추측하지 않고 물어보게 하고, 같은 서버 하나가 devfacts 도구(git 무시 판정, CODEOWNERS, EditorConfig, robots.txt, cron, npm 범위, SPDX, Kubernetes 수량, 조합 테스트 표, lockfile 변경, CORS, 날짜 형식 문자열, 상대 URL 해석, 텍스트 길이)도 함께 제공합니다. 텍스트 속 비밀값(API 키, 토큰, 개인 키, 비밀번호)을 찾아 진짜 형식인지 문서 예시인지 체크섬으로 가려내고, 비밀값을 가린 텍스트를 돌려주는 도구도 같은 서버에 있습니다. 외부 의존성은 없습니다.
 
 ## See it
 
@@ -435,7 +435,7 @@ A good first run is `proofkit scan --fail-on high`: it fails only where readers 
 
 ## Use it from a coding assistant (MCP)
 
-`proofkit mcp` serves the same checks over the [Model Context Protocol](https://modelcontextprotocol.io), so that an assistant asks how parsers read something instead of answering from memory. The same server also answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, browsers, date libraries and text length limits do: it registers every tool of [devfacts](../devfacts) after its own, so one server is all an assistant needs.
+`proofkit mcp` serves the same checks over the [Model Context Protocol](https://modelcontextprotocol.io), so that an assistant asks how parsers read something instead of answering from memory. The same server also answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, browsers, date libraries and text length limits do: it registers every tool of [devfacts](../devfacts) after its own, so one server is all an assistant needs. Two of its own tools answer a different question, whether a text carries a credential: see [Secrets in a text](#secrets-in-a-text).
 
 ```sh
 claude mcp add proofkit -- proofkit mcp
@@ -456,6 +456,8 @@ VS Code reads `.vscode/mcp.json`, with `"servers"` in place of `"mcpServers"` an
 | `scan_text` | the same for text it is about to write, without the disk | `proofkit scan --as KIND -` |
 | `canonical_form` | the canonical spelling of a value | `proofkit canon` |
 | `explain_rule` | what a rule id means | `proofkit explain` |
+| `find_secrets` | the credentials in a text, each with its place, its kind and whether its checksum says it is real | none: the [secretscan](../secretscan) engine |
+| `mask_secrets` | the same text with its credentials replaced | none: the same engine |
 
 The [devfacts tools](../devfacts/README.md#tools) follow: `gitignore_check` and `gitignore_whatif` (git's verdict for a path, and what a `.gitignore` edit would change), `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `cron_schedule`, `semver_check`, `license_check`, `k8s_quantity`, `test_matrix`, `lockfile_diff`, `cors_check`, `http_cache_check`, `date_format`, `url_resolve`, `text_measure`, `python_requirement_check` and `wheel_compat`. `proofkit mcp tools` lists every tool the server has.
 
@@ -503,13 +505,102 @@ $ proofkit mcp call scan_text '{"kind":"env","content":"DB_PASS=p@ss#word\n"}'
 }
 ```
 
+### Secrets in a text
+
+`find_secrets` and `mask_secrets` are for text that is about to leave the machine or enter a repository's history: a file before a commit, a log before it goes into an issue, an error message before it is pasted into a chat. The finding and the masking are the [secretscan](../secretscan) engine's, which looks for 22 kinds of credential (provider tokens and keys, private keys, JWTs, passwords in URLs, assignments and `Authorization` headers) and makes no network call.
+
+What an assistant cannot do by reading is the part the engine computes. A GitHub or npm token ends in the CRC-32 of its thirty random characters; an age key carries a Bech32 checksum and a PGP block a CRC-24; an RSA or DSA private key holds numbers that must fit together. So every finding comes with a verdict:
+
+| verdict | what it says | `mask_secrets` |
+|---|---|---|
+| `valid` | the checksum or the key's own arithmetic holds: the form of a real secret | replaces it |
+| `unverifiable` | the form of a secret, with nothing in it that can be verified offline (a password in a URL, a Slack or Stripe key); to be treated as real | replaces it |
+| `invalid` | a placeholder, a documented example, or a value whose checksum or structure is broken: not a secret | leaves it, unless `mask_invalid` is set |
+
+A verdict is about the form. Nothing is sent anywhere, so none of them says whether a credential is still in use.
+
+```console
+$ proofkit mcp call find_secrets '{"text":"aws_access_key_id = AKIAIOSFODNN7EXAMPLE\nDATABASE_URL=postgres://app:s3cr3t-Pa55word@db.internal:5432/prod\n"}'
+1 secret: 1 unverifiable (db_password at 2:29). Also 1 example or placeholder (invalid),
+which is not a secret.
+{
+  "ok": false,
+  "counts": {
+    "valid": 0,
+    "unverifiable": 1,
+    "invalid": 1
+  },
+  "findings": [
+    {
+      "line": 1,
+      "column": 21,
+      "start": 20,
+      "end": 40,
+      "kind": "aws_key_id",
+      "label": "AWS access key ID",
+      "verdict": "invalid",
+      "code": "example",
+      "why": "a value printed in the provider's own documentation",
+      "preview": "AKIA********MPLE"
+    },
+    {
+      "line": 2,
+      "column": 29,
+      "start": 69,
+      "end": 84,
+      "kind": "db_password",
+      "label": "password in a database URL",
+      "verdict": "unverifiable",
+      "code": "url",
+      "why": "the password in the user information of a URL",
+      "preview": "********"
+    }
+  ]
+}
+
+$ proofkit mcp call mask_secrets '{"text":"aws_access_key_id = AKIAIOSFODNN7EXAMPLE\nDATABASE_URL=postgres://app:s3cr3t-Pa55word@db.internal:5432/prod\n","mode":"token"}'
+1 value masked: 1 unverifiable. 1 example or placeholder is left as written
+(mask_invalid: true replaces them too).
+{
+  "masked": "aws_access_key_id = AKIAIOSFODNN7EXAMPLE\nDATABASE_URL=postgres://app:[DB_PASSWORD_1]@db.internal:5432/prod\n",
+  "changed": true,
+  "counts": {
+    "valid": 0,
+    "unverifiable": 1,
+    "invalid": 0
+  },
+  "replaced": [
+    {
+      "line": 2,
+      "column": 29,
+      "start": 69,
+      "end": 84,
+      "kind": "db_password",
+      "label": "password in a database URL",
+      "verdict": "unverifiable",
+      "code": "url",
+      "why": "the password in the user information of a URL",
+      "as": "[DB_PASSWORD_1]"
+    }
+  ],
+  "left": 1
+}
+```
+
+The first line of that text is the key AWS prints in its documentation, and the answer says so instead of raising an alarm. A token whose checksum holds comes back as `"verdict": "valid"` with the preview `ghp_********Ab12`: the public prefix and the last four characters, as the provider's own dashboard shows it. (No such token is written on this page, or anywhere in this repository; the tests make theirs when they run.)
+
+`mask_secrets` has three modes. `partial`, the default, writes that preview and nothing of a password; `full` writes the kind, `[DB_PASSWORD]`; `token` adds a number, `[DB_PASSWORD_1]`, the same number wherever the same value stood, so a masked log still shows which lines share a credential. `only` narrows either tool to some kinds, and the answer then says that it looked for nothing else.
+
+Two limits to keep in mind. The engine finds the forms it knows, and a secret in another form stays where it is: a clean answer says which kinds it covers, never that the text is safe. And to call either tool, the text has to be in the assistant's hands already; for files that the assistant should not read at all, run the check outside it.
+
 ### What the server can touch
 
-- `scan_files` checks files below one directory, the root, and no others. The root is `--root DIR`; without it, the project directory that the client names (Claude Code sets `CLAUDE_PROJECT_DIR`); without that, the directory the server is started in. A path that leads out of the root is refused, whether it is absolute, goes through `..` or goes through a symbolic link. To walk the root as git sees it, the walk also reads git's ignore rules and index when the root is inside a repository; nothing of those is part of a result. `check_value`, `scan_text`, `canonical_form` and `explain_rule` read nothing.
+- `scan_files` checks files below one directory, the root, and no others. The root is `--root DIR`; without it, the project directory that the client names (Claude Code sets `CLAUDE_PROJECT_DIR`); without that, the directory the server is started in. A path that leads out of the root is refused, whether it is absolute, goes through `..` or goes through a symbolic link. To walk the root as git sees it, the walk also reads git's ignore rules and index when the root is inside a repository; nothing of those is part of a result. `check_value`, `scan_text`, `canonical_form`, `explain_rule`, `find_secrets` and `mask_secrets` read nothing but their arguments.
 - The devfacts tools that read the project (`gitignore_check`, `gitignore_whatif`, `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `lockfile_diff`) read below the same root unless a call names another in its `root` argument, and refuse paths that lead out of it in the same way.
-- No tool writes a file or opens a connection. The one program a tool runs is `git`, read-only (no optional locks, no hooks), when `lockfile_diff` reads a lockfile at a revision. proofkit's own five tools are declared read-only and idempotent; each devfacts tool declares its own hints.
+- No tool writes a file or opens a connection. The one program a tool runs is `git`, read-only (no optional locks, no hooks), when `lockfile_diff` reads a lockfile at a revision. proofkit's own seven tools are declared read-only and idempotent; each devfacts tool declares its own hints.
 - Values from `.env`, CSV and JSON files on disk are never part of a `scan_files` result, and the caller cannot ask for them. `scan_text` can quote values, from text that the caller sent.
-- One call does a bounded amount of work: for `scan_files`, at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`.
+- No result of `find_secrets` or `mask_secrets` carries a secret that was found. A finding has a masked preview; the numbered placeholders of `mask_secrets` come without the map that would turn them back into values, and there is no argument that asks for it.
+- One call does a bounded amount of work: for `scan_files`, at most 10,000 files or 64 MiB, and a hundred findings listed unless `limit` says otherwise (the counts always cover every finding). A run that stops early says `"complete": false` and is not `ok`. `find_secrets` and `mask_secrets` take a text of at most 1,048,576 characters; a longer one is refused, not cut.
 - Arguments are checked against the tool's schema before anything runs; a call that does not fit comes back as an error that names the field, for the assistant to correct.
 
 The protocol layer is [`mcpserve`](../mcpserve), a crate of this repository: MCP 2026-07-28 and, for older clients, the `initialize` handshake of 2024-11-05 to 2025-11-25, checked against the official schemas of each revision.

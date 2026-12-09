@@ -1052,7 +1052,9 @@ standard input and output, so that it asks how parsers read something
 instead of guessing. The same server carries the devfacts tools, which
 answer what git, GitHub, EditorConfig, robots.txt readers, cron schedulers,
 npm, pip, Kubernetes, browsers and date libraries do and how long a text is
-in each unit, so one server covers both.
+in each unit, so one server covers both. Two more tools find the credentials
+in a text, tell a real one from a documentation example by its checksum, and
+return the text without them.
 
 TOOLS
 ",
@@ -1069,7 +1071,8 @@ WHAT THE SERVER CAN TOUCH
   may name another root. No tool writes a file or opens a connection; the one
   program a tool runs is git, read-only, when lockfile_diff reads a lockfile
   at a revision. Values from .env, CSV and JSON files on disk are never part
-  of a scan_files result.
+  of a scan_files result. find_secrets and mask_secrets read the text of the
+  call and nothing else, and no result of theirs carries a secret they found.
 
   The root is --root DIR; without it, the project directory that the client
   names (Claude Code sets CLAUDE_PROJECT_DIR); without that, the directory
@@ -1096,6 +1099,7 @@ EXAMPLES
   proofkit mcp call check_value '{\"kind\":\"int\",\"value\":\"010\"}'
   proofkit mcp call scan_files '{\"only\":[\"env\",\"dockerfile\"]}'
   proofkit mcp call explain_rule '{\"rule\":\"env/*\"}'
+  proofkit mcp call find_secrets '{\"text\":\"postgres://app:s3cr3t-Pa55word@db\"}'
   proofkit mcp call gitignore_check '{\"paths\":[\"build/keep.txt\"]}'
   proofkit mcp call cron_schedule '{\"expression\":\"0 0 1 * MON\"}'
 
