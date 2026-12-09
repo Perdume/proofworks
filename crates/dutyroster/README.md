@@ -132,7 +132,7 @@ time limit ends within 10 ms of it.
 |---|---|---|
 | enough (20 people, 25,639 variables, 156,380 hard + 4,887 soft clauses) | cost 28 | cost 28 |
 | tight (16 people, 19,641 variables) | cost 467 | cost 449 |
-| short (12 people, 14,304 variables) | cost 6,166, 25 short | cost 5,397, 19 short |
+| short (12 people, 14,304 variables) | cost 6,166, 25 short | cost 5,397-5,460 (two runs), 19 short |
 
 The page's example ward (14 people, 6 seniors) reaches cost 3 in 5 s. In the "enough" ward
 the remaining cost is structural: one senior per shift needs 93 senior shifts from 5 seniors,
@@ -147,8 +147,13 @@ dutyroster xlsx  MODEL.json ROSTER.json [-o OUT.xlsx] [--title TEXT]
 dutyroster wcnf  MODEL.json [-o OUT.wcnf]      # the rules as DIMACS WCNF for any MaxSAT solver
 ```
 
-Exit status 0 when every hard rule holds, 1 when the roster breaks a hard rule or none was
-found, 2 on usage or I/O errors.
+The binary follows the workspace's command-line conventions ([CLI.md](../../CLI.md), `make
+cli`): `--help` and `--version` anywhere, `-` reads the settings from standard input, and
+`--json` writes one JSON line per run: `input`, `ok` (every hard rule holds), `findings` (one
+per violation, `dutyroster/cover-min` style, `high` for a hard rule, with `who` and `day`),
+then the report the web page gets. Exit status 0 when every hard rule holds, 1 when the
+roster breaks a hard rule, none was found, or a file is not a valid settings file or roster
+(with `--json`, a line with `error`), 2 on usage or I/O errors.
 
 ## WebAssembly
 

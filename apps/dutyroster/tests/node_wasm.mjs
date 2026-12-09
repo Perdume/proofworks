@@ -31,6 +31,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dutyroster-'));
 const cli = (...args) => execFileSync(bin, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 let fails = 0;
 const fail = (msg) => { console.error('FAIL ' + msg); fails++; };
+const strip = (o) => { const { input, ok, findings, ...rest } = o; return rest; };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const POLLS = 2000;
@@ -54,7 +55,12 @@ for (const f of wards) {
   const c = call('check', model, { rows: w.result.rows }).meta;
   let nc;
   try { nc = JSON.parse(cli('check', file, rosterFile, '--json')); } catch (e) { nc = JSON.parse(e.stdout); }
-  if (!same(c, nc)) fail(`${f}: check report differs from the CLI`);
+  if (!same(c, strip(nc))) fail(`${f}: check report differs from the CLI`);
+  // the CLI's JSON Lines head (CLI.md): ok = every hard rule holds, one finding per violation
+  for (const j of [native, nc]) {
+    const rep = j.result || j;
+    if (j.ok !== rep.valid || j.findings.length !== rep.violations.length) fail(`${f}: CLI --json head (input, ok, findings) does not match the report`);
+  }
   if (!same(c, w.result)) fail(`${f}: check report differs from the solve report`);
   // workbook bytes
   const title = '2027년 1월 근무표';

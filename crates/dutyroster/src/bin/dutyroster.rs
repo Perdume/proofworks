@@ -1,6 +1,11 @@
 //! `dutyroster`: make next month's shift roster, check a roster, write the printable .xlsx.
+//! Follows the workspace's command-line conventions (CLI.md).
 
 use std::process::ExitCode;
+
+#[rustfmt::skip]
+#[path = "../cli_std.rs"]
+mod cli;
 
 use dutyroster::legend;
 use dutyroster::model::{self, Model, Roster};
@@ -13,7 +18,8 @@ usage:
   dutyroster solve MODEL.json [--seconds S] [--polls N] [--json] [-o ROSTER.json]
       Make the roster. Prints it with what it breaks (shortfalls, unmet requests).
       --seconds  time limit (default 20); --polls N  deterministic budget instead
-      --json     the full report the web page uses
+      --json     one JSON line: input, ok, findings (every broken rule), then the
+                 full report the web page uses
       -o         write the roster as {\"rows\": [...]} for check and xlsx
   dutyroster check MODEL.json ROSTER.json [--json]
       Check a roster (for example one edited by hand) against every rule.
@@ -22,16 +28,68 @@ usage:
   dutyroster wcnf MODEL.json [-o OUT.wcnf]
       Write the rules as weighted MaxSAT (DIMACS WCNF) for any MaxSAT solver.
 
-MODEL.json is the settings file the web page saves (crates/dutyroster/README.md).
-exit status: 0 every hard rule holds, 1 the roster breaks a hard rule or none was
-found, 2 usage or I/O error";
+MODEL.json is the settings file the web page saves (crates/dutyroster/README.md);
+- reads it from standard input.
 
-fn read(path: &str) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
+options:
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 every hard rule holds, 1 the roster breaks a hard rule, none was
+found, or a file cannot be read as settings or a roster; 2 usage or I/O error";
+
+/// Why a command did not finish: bad input (the input, why; exit 1, an `error` line with
+/// `--json`) or a usage problem (exit 2).
+enum Fail {
+    Input(Vec<String>, String),
+    Usage(String),
 }
 
-fn write(path: &str, data: &[u8]) -> Result<(), String> {
-    std::fs::write(path, data).map_err(|e| format!("{path}: {e}"))
+impl From<String> for Fail {
+    fn from(e: String) -> Self {
+        Fail::Usage(e)
+    }
+}
+
+impl From<&str> for Fail {
+    fn from(e: &str) -> Self {
+        Fail::Usage(e.to_string())
+    }
+}
+
+/// A finding per violation (`dutyroster/cover-min`, high for a hard rule).
+fn findings(j: &dutyroster::json::Json) -> Vec<String> {
+    use dutyroster::json::Json;
+    let list = j.get("violations").and_then(Json::as_array).unwrap_or(&[]);
+    list.iter()
+        .map(|v| {
+            let rule = v.get("rule").and_then(Json::as_str).unwrap_or("rule").replace('_', "-");
+            let hard = v.get("hard").and_then(Json::as_bool).unwrap_or(false);
+            let text = v.get("text").and_then(Json::as_str).unwrap_or("");
+            let mut extra = Vec::new();
+            for k in ["who", "day"] {
+                if let Some(n) = v.get(k).and_then(Json::as_usize) {
+                    extra.push(format!("\"{k}\":{n}"));
+                }
+            }
+            let sev = if hard { "high" } else { "medium" };
+            cli::finding_with(&format!("dutyroster/{rule}"), sev, text, &extra.join(","))
+        })
+        .collect()
+}
+
+/// Reads a file (`-`: standard input); an I/O error ends the program with exit 2.
+fn read(path: &str) -> Result<String, Fail> {
+    if path == "-" {
+        return Ok(cli::read_stdin_text(USAGE));
+    }
+    Ok(std::fs::read_to_string(path).unwrap_or_else(|e| cli::fatal(format_args!("{path}: {e}"))))
+}
+
+/// Writes a file; an I/O error ends the program with exit 2.
+fn write(path: &str, data: &[u8]) -> Result<(), Fail> {
+    std::fs::write(path, data).unwrap_or_else(|e| cli::fatal(format_args!("{path}: {e}")));
+    Ok(())
 }
 
 fn print_roster(m: &Model, r: &Roster) {
@@ -64,20 +122,27 @@ fn print_check(m: &Model, r: &Roster) -> bool {
     c.valid()
 }
 
-fn run(args: &[String]) -> Result<bool, String> {
+fn run(args: &[String]) -> Result<bool, Fail> {
     let cmd = args.first().map(String::as_str).ok_or("give a command: solve, check, xlsx or wcnf")?;
     let mut pos: Vec<&str> = Vec::new();
     let (mut json, mut out, mut seconds, mut polls, mut title) = (false, None, None, None, None);
     let mut it = args[1..].iter();
+    let mut rest = false;
     while let Some(a) = it.next() {
+        if rest {
+            pos.push(a);
+            continue;
+        }
         let mut val = |n: &str| it.next().cloned().ok_or(format!("{n} needs a value"));
         match a.as_str() {
+            "--" => rest = true,
             "--json" => json = true,
             "-o" | "--out" => out = Some(val("-o")?),
             "--seconds" => seconds = Some(val("--seconds")?.parse::<f64>().map_err(|_| "--seconds needs a number")?),
             "--polls" => polls = Some(val("--polls")?.parse::<u64>().map_err(|_| "--polls needs a whole number")?),
             "--title" => title = Some(val("--title")?),
-            s if s.starts_with('-') => return Err(format!("unknown option {s:?}")),
+            "-" => pos.push(a),
+            s if s.starts_with('-') => cli::usage_error(format_args!("unknown option '{s}'")),
             s => pos.push(s),
         }
     }
@@ -111,14 +176,18 @@ fn run(args: &[String]) -> Result<bool, String> {
                     eprintln!("  더 나은 근무표: 벌점 {cost}");
                 }
             };
-            let report = solve_json(&src, &opts, &mut now, &mut progress)?;
-            let m = model::model_from_json(&src).map_err(|e| e.0)?;
+            let bad = |e: String| Fail::Input(vec![model_path.to_string()], e);
+            let m = model::model_from_json(&src).map_err(|e| bad(e.0))?;
+            let report = solve_json(&src, &opts, &mut now, &mut progress).map_err(bad)?;
             let j = dutyroster::json::parse(&report).ok_or("internal: report is not JSON")?;
             let rows = j.get("result").and_then(|r| r.get("rows"));
             let roster = match rows {
                 Some(rows) => {
                     let text = format!("{{\"rows\":{}}}", json_array_text(rows));
-                    Some((model::roster_from_json(&m, &text).map_err(|e| e.0)?, text))
+                    Some((
+                        model::roster_from_json(&m, &text).map_err(|e| Fail::Usage(format!("internal: {}", e.0)))?,
+                        text,
+                    ))
                 }
                 None => None,
             };
@@ -126,12 +195,11 @@ fn run(args: &[String]) -> Result<bool, String> {
                 write(path, text.as_bytes())?;
             }
             if json {
-                println!("{report}");
-                return Ok(j
-                    .get("result")
-                    .and_then(|r| r.get("valid"))
-                    .and_then(dutyroster::json::Json::as_bool)
-                    .unwrap_or(false));
+                let result = j.get("result");
+                let ok = result.and_then(|r| r.get("valid")).and_then(dutyroster::json::Json::as_bool).unwrap_or(false);
+                let fs = result.map(findings).unwrap_or_default();
+                println!("{}", cli::json_line(model_path, ok, &fs, &report));
+                return Ok(ok);
             }
             let status = j.get("status").and_then(dutyroster::json::Json::as_str).unwrap_or("");
             match &roster {
@@ -155,14 +223,17 @@ fn run(args: &[String]) -> Result<bool, String> {
         }
         ("check", [model_path, roster_path]) => {
             let (ms, rs) = (read(model_path)?, read(roster_path)?);
+            let bad = |e: String| Fail::Input(vec![model_path.to_string(), roster_path.to_string()], e);
             if json {
-                let report = check_op(&ms, &rs)?;
-                println!("{report}");
+                let report = check_op(&ms, &rs).map_err(bad)?;
                 let j = dutyroster::json::parse(&report).ok_or("internal: report is not JSON")?;
-                return Ok(j.get("valid").and_then(dutyroster::json::Json::as_bool).unwrap_or(false));
+                let ok = j.get("valid").and_then(dutyroster::json::Json::as_bool).unwrap_or(false);
+                let inputs = [model_path.to_string(), roster_path.to_string()];
+                println!("{}", cli::json_line_all(&inputs, ok, &findings(&j), &report));
+                return Ok(ok);
             }
-            let m = model::model_from_json(&ms).map_err(|e| e.0)?;
-            let r = model::roster_from_json(&m, &rs).map_err(|e| e.0)?;
+            let m = model::model_from_json(&ms).map_err(|e| bad(e.0))?;
+            let r = model::roster_from_json(&m, &rs).map_err(|e| bad(e.0))?;
             Ok(print_check(&m, &r))
         }
         ("xlsx", [model_path, roster_path]) => {
@@ -171,7 +242,8 @@ fn run(args: &[String]) -> Result<bool, String> {
                 let trimmed = rs.trim_end().trim_end_matches('}').to_string();
                 rs = format!("{trimmed},\"title\":{}}}", dutyroster::json::string(t));
             }
-            let (meta, bytes) = xlsx_op(&ms, &rs)?;
+            let (meta, bytes) =
+                xlsx_op(&ms, &rs).map_err(|e| Fail::Input(vec![model_path.to_string(), roster_path.to_string()], e))?;
             let j = dutyroster::json::parse(&meta).ok_or("internal: meta is not JSON")?;
             let name = j.get("filename").and_then(dutyroster::json::Json::as_str).unwrap_or("roster.xlsx").to_string();
             let path = out.unwrap_or(name);
@@ -180,7 +252,8 @@ fn run(args: &[String]) -> Result<bool, String> {
             Ok(true)
         }
         ("wcnf", [model_path]) => {
-            let (meta, bytes) = wcnf_op(&read(model_path)?)?;
+            let (meta, bytes) =
+                wcnf_op(&read(model_path)?).map_err(|e| Fail::Input(vec![model_path.to_string()], e))?;
             match out {
                 Some(p) => {
                     write(&p, &bytes)?;
@@ -194,7 +267,7 @@ fn run(args: &[String]) -> Result<bool, String> {
             }
             Ok(true)
         }
-        _ => Err(format!("unknown command or wrong number of files: {cmd}")),
+        _ => Err(Fail::Usage(format!("unknown command or wrong number of files: {cmd}"))),
     }
 }
 
@@ -209,24 +282,31 @@ fn json_array_text(j: &dutyroster::json::Json) -> String {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.first().map(String::as_str) {
-        None | Some("-h" | "--help" | "help") => {
-            println!("{USAGE}");
-            return ExitCode::SUCCESS;
-        }
-        Some("-V" | "--version") => {
-            println!("dutyroster {}", env!("CARGO_PKG_VERSION"));
-            return ExitCode::SUCCESS;
-        }
-        _ => {}
+    cli::std_flags(USAGE);
+    let args: Vec<String> = cli::args().skip(1).collect();
+    if args.is_empty() {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("give a command: solve, check, xlsx or wcnf");
     }
+    if args[0] != "--" && args[0] != "-" {
+        cli::reject_option(&args[0]);
+    }
+    let json = args.iter().take_while(|a| *a != "--").any(|a| a == "--json");
     match run(&args) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
-        Err(e) => {
-            eprintln!("dutyroster: {e}");
-            ExitCode::from(2)
+        Err(Fail::Input(input, e)) => {
+            if json {
+                let line = match input.as_slice() {
+                    [one] => cli::json_line(one, false, &[], "{}"),
+                    many => cli::json_line_all(many, false, &[], "{}"),
+                };
+                println!("{},\"error\":{}}}", &line[..line.len() - 1], cli::json_str(&e));
+            } else {
+                eprintln!("{}: {e}", cli::tool());
+            }
+            ExitCode::from(1)
         }
+        Err(Fail::Usage(e)) => cli::usage_error(e),
     }
 }
