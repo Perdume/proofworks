@@ -71,19 +71,51 @@ rule ghaflow now implements; `observed.json` holds every job.
 | Numbers are rounded to 15 significant digits and printed with .NET `G15` in names and in `toJSON` (`1.23456789012346E+19` for 12345678901234567890) | s09b |
 | `strategy.job-total` equals the job count, `job-index` follows the order above | all |
 
-### Still queued
+### `fromJSON` cases (43 cases: 31 ran 54 matrix jobs, 12 rejected; all equal in ghaflow)
 
-The `fromJSON` workflow (one generator job, then 45 case jobs) was still
-queued at 14:50 UTC. Until it is recorded these rules follow a best reading
-of the documentation:
+Run 48302761850 (one generator job, then one job per case) finished at
+15:44 UTC. A case GitHub rejects gets no job at all, not even a failed one:
+the jobs API and the check runs of the run only list the cases that ran, so
+`collect.py build` records every case missing from a completed dynamic run
+as a rejection.
 
-| Rule | ghaflow now | Cases that will decide it |
+| Rule | Evidence |
+|---|---|
+| include/exclude compare primitives with GitHub's expression `==` (`EvaluationResult.AbstractEqual` in actions/runner): strings ignore case, `12` matches `"12"`, `null` matches `null`, but `true` does not match `"true"` (`"true"` converts to NaN). An include that matches only loosely keeps the vector's value (`{"v": 12}`, not `"12"`) | d01, d02, d03, d04, d07, d08, d09 |
+| **An object in an include/exclude entry matches any object that has its keys** with matching values: `{"v": 20}` matches `{"v": 20, "env": "e"}`, in include and in exclude; key order does not matter | d05, d06, d42 |
+| An array never matches a string (`os: ["a"]` against `os: "a"` adds a job) | d27 |
+| Exclude keys and include keys match vector keys case-insensitively; a job an include creates keeps the include's spelling (`OS`) | d07, d29 |
+| Excluding every combination with no include does **not** fail: the job runs once, `matrix` is null, the name has no parentheses, `job-total` 1 | d18 |
+| An include that adds a job after everything was excluded gives just that job | d19 |
+| `{"os": ["a"], "OS": ["b"]}` (possible only in JSON): the first key wins, `OS` is ignored, one job. The same keys in a workflow file reject the file (e03) | d30 |
+| Exclude runs before include; the 256 limit counts the jobs left after exclude (300 combinations minus 297 excluded run as 3 jobs) | d26, d48 |
+| Duplicate jobs (`os: [a, a]`, two equal includes) both run; a later include overwrites an earlier one's added value; an include of only new keys extends every job | d12, d13, d14, d28, d49, d50, d51, d52 |
+| Include keys are added after the vector keys in first-seen order across includes | d17 |
+| Arrays and objects as vector values: names flatten them, `toJSON` keeps them | d33, d34 |
+| `toJSON` writes every number with `G15`, integers too: `1E+21`, `1.23456789012346E+17` (from 123456789012345678), `1.5E-07`; `-0` and `1.0` as `0` and `1` | d34 |
+
+Rejected (no job created):
+
+| Case | Matrix | ghaflow |
 |---|---|---|
-| string comparison in include/exclude | ASCII case-insensitive | d01, d08 |
-| number vs string, bool vs string | never equal | d02, d03, d09 |
-| object values | equal key sets, values recursively, key order ignored; no partial match inside an object | d05, d06, d42 |
-| an include of `{}` / include-only `{}` | merges into every job / one empty job | d15, d16 |
-| everything excluded, no include | rejected (`NoJobs`) | d18, d40 |
-| the 256 limit | counted after exclude and include | d25, d26 |
-| non-array vector, non-array include/exclude, `{}` matrix | rejected | d20-d24, d38 |
-| integral numbers of 16+ digits in `toJSON` | integer text | d34 |
+| d10 | `exclude: [{"nope": "a"}]` | `ExcludeUnknownKey` |
+| d15 | `include: [{}]` with vectors | `EmptyEntry` |
+| d16 | `{"include": [{}]}` | `EmptyEntry` |
+| d20 | `{}` | `NoJobs` |
+| d21 | `{"os": []}` | `EmptyVector` |
+| d22 | `{"os": "a"}` | `VectorNotArray` |
+| d23 | `include` is a mapping | `ListNotArray` |
+| d24 | `exclude` is a mapping | `ListNotArray` |
+| d25 | 257 combinations | `TooManyJobs` |
+| d38 | only `exclude` | `ExcludeUnknownKey` (no vectors) |
+| d40 | `exclude: [{}]` | `EmptyEntry` |
+| d53 | include-only matrix with an `exclude` | `ExcludeUnknownKey` |
+
+### Not observed yet
+
+| Question | ghaflow now |
+|---|---|
+| an array in an include/exclude entry against an array vector value | element by element |
+| `include: [{}]` written in a workflow file (only seen through `fromJSON`) | rejected, as with `fromJSON` |
+| case-duplicate keys inside an include entry given through `fromJSON` | the first one is used for matching |
+| `ParseNumber` details beyond the source (`0x` past 32 bits, `Infinity`) | follows actions/runner `ExpressionUtility.ParseNumber` |

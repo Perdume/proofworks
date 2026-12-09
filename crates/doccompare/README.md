@@ -89,10 +89,6 @@ pairs, LibreOffice's own text included) and the end-to-end test in Chromium (bot
 drop, list, next change, views, options, report and CSV downloads equal to the CLI's bytes, paste,
 PDF refusal, example; 0 network requests, 0 console errors).
 
-Known gap: LibreOffice .odt files read as *rejected* lose the text of a paragraph that a tracked
-change spans into (doctext); the accepted reading is right. It is left out of the equality test
-until doctext restores it.
-
 ## License
 
 MIT OR Apache-2.0.

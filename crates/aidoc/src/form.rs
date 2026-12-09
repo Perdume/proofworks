@@ -285,9 +285,9 @@ fn title_heading(blocks: &mut [Block]) -> bool {
 pub fn link_addresses(blocks: &mut [Block], tight: bool) {
     for b in blocks.iter_mut() {
         match b {
-            Block::Heading { content, .. } | Block::Paragraph(content) => {
-                link_inlines(content, tight)
-            }
+            Block::Heading { content, .. }
+            | Block::Paragraph(content)
+            | Block::Aligned { content, .. } => link_inlines(content, tight),
             Block::List(l) => {
                 for it in l.items.iter_mut() {
                     link_addresses(&mut it.blocks, tight);
@@ -301,7 +301,7 @@ pub fn link_addresses(blocks: &mut [Block], tight: bool) {
                 }
             }
             Block::Quote(bs) => link_addresses(bs, tight),
-            Block::Code { .. } | Block::Rule | Block::PageBreak => {}
+            Block::Code { .. } | Block::Rule | Block::PageBreak | Block::Image(_) => {}
         }
     }
 }
@@ -432,9 +432,9 @@ fn fix_notation(blocks: &mut [Block]) -> Vec<Fix> {
 fn collect_runs<'a>(blocks: &'a mut [Block], out: &mut Vec<&'a mut Inline>) {
     for b in blocks.iter_mut() {
         match b {
-            Block::Heading { content, .. } | Block::Paragraph(content) => {
-                out.extend(content.iter_mut())
-            }
+            Block::Heading { content, .. }
+            | Block::Paragraph(content)
+            | Block::Aligned { content, .. } => out.extend(content.iter_mut()),
             Block::List(l) => {
                 for it in l.items.iter_mut() {
                     collect_runs(&mut it.blocks, out);
@@ -448,7 +448,7 @@ fn collect_runs<'a>(blocks: &'a mut [Block], out: &mut Vec<&'a mut Inline>) {
                 }
             }
             Block::Quote(bs) => collect_runs(bs, out),
-            Block::Code { .. } | Block::Rule | Block::PageBreak => {}
+            Block::Code { .. } | Block::Rule | Block::PageBreak | Block::Image(_) => {}
         }
     }
 }

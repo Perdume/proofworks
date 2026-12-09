@@ -2,6 +2,10 @@
 //! under the 1.2 core schema. Checked against every case of the official
 //! yaml-test-suite (`data-2022-01-17`). No dependencies, `no_std` + `alloc`.
 //!
+//! [`readers`] models what 13 widely used YAML readers (PyYAML, Psych,
+//! SnakeYAML, go-yaml, kubectl, Docker Compose, js-yaml, GitHub Actions, ...)
+//! make of a stream, and where they disagree.
+//!
 //! ```
 //! use yamlguard::{parse_events, to_test_events};
 //!
@@ -39,11 +43,19 @@ pub struct Limits {
     /// "billion laughs" pattern: ten lines of anchors and aliases that expand
     /// to 10^9 nodes. Default 1,000,000.
     pub max_alias_expansion: u64,
+    /// Read as go-yaml v4 (libyaml's scanner) does where it departs from YAML
+    /// 1.2: flow content and continuation lines of quoted scalars may be indented
+    /// no deeper than the enclosing block; an implicit key stays pending across
+    /// lines (a `:` on a later line cannot use it, and a required one is
+    /// reported where it is dropped); a flow `:` no deeper than the block is an
+    /// error; only `%YAML` and `%TAG` directives exist. Off by default; tools
+    /// that must read files exactly as go-yaml does turn it on.
+    pub libyaml_indentation: bool,
 }
 
 impl Default for Limits {
     fn default() -> Limits {
-        Limits { max_depth: 512, max_alias_expansion: 1_000_000 }
+        Limits { max_depth: 512, max_alias_expansion: 1_000_000, libyaml_indentation: false }
     }
 }
 
@@ -61,6 +73,7 @@ pub fn parse_events_bytes(bytes: &[u8]) -> Result<Vec<Event>> {
 
 mod compose;
 pub mod json;
+pub mod readers;
 
 pub use compose::{Document, Node, NodeId, NodeKind, load, load_with_limits};
 pub use json::{CoreValue, resolve_scalar};

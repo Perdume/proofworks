@@ -67,6 +67,8 @@ struct Flags {
     no_ignore: bool,
     /// scan: show low-severity notes.
     notes: bool,
+    /// mcp call: print only the sentence a client shows the model.
+    summary: bool,
     /// scan: let findings quote values from the files.
     show_values: bool,
     /// scan: `.gitignore`-style patterns of what a walk leaves out.
@@ -128,6 +130,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
         format: None,
         no_ignore: false,
         notes: false,
+        summary: false,
         show_values: false,
         exclude: Vec::new(),
         disable: Vec::new(),
@@ -157,6 +160,7 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
             "--no-ignore" => (flags.no_ignore, flags.scan_option) = (true, flags.scan_option.or(Some("--no-ignore"))),
             "--notes" => (flags.notes, flags.scan_option) = (true, flags.scan_option.or(Some("--notes"))),
             "--show-values" => (flags.show_values, flags.scan_option) = (true, flags.scan_option.or(Some("--show-values"))),
+            "--summary" => flags.summary = true,
             other if other.starts_with("--") => {
                 // The scan options that take a value: `--as KIND` or `--as=KIND`.
                 let (name, attached) = match other.split_once('=') {
@@ -213,6 +217,12 @@ fn dispatch(args: &[String], stdin: &mut dyn Read, out: &mut dyn Write, err: &mu
     }
     if flags.root.is_some() && command != "mcp" {
         return Err(Failure::Usage("--root is an option of 'proofkit mcp'".into()));
+    }
+    if flags.summary && (command != "mcp" || rest.first() != Some(&"call")) {
+        return Err(Failure::Usage("--summary is an option of 'proofkit mcp call'".into()));
+    }
+    if flags.summary && flags.json {
+        return Err(Failure::Usage("--summary and --json cannot be combined".into()));
     }
     match command {
         "mcp" => cmd_mcp(rest, &flags, stdin, out, terminal),
@@ -648,7 +658,9 @@ fn cmd_mcp(rest: &[&str], flags: &Flags, stdin: &mut dyn Read, out: &mut dyn Wri
                 return Err(Failure::Usage(format!("mcp call: no tool '{}' ({})", crate::report::visible(tool, 100), names(server.tools().iter().map(|tool| tool.name.as_str())))));
             };
             // What a client hands to the model: the sentence, then the data.
-            if flags.json {
+            if flags.summary {
+                writeln!(out, "{}", result.summary)?;
+            } else if flags.json {
                 let mut pairs = vec![("isError", Json::Bool(result.is_error)), ("summary", json::s(result.summary.as_str()))];
                 if let Some(structured) = result.structured {
                     pairs.push(("structuredContent", structured));
@@ -761,6 +773,20 @@ fn names<'a>(items: impl Iterator<Item = &'a str>) -> String {
 }
 
 /// Two columns, the first padded to its widest entry.
+/// [`table`] with the second column wrapped, so that no line is longer than
+/// `width` columns.
+fn table_within(rows: impl Iterator<Item = (String, String)>, width: usize) -> String {
+    let rows: Vec<(String, String)> = rows.collect();
+    let name_width = rows.iter().map(|(name, _)| name.chars().count()).max().unwrap_or(0);
+    let indent = 2 + name_width + 2;
+    let mut out = String::new();
+    for (name, about) in rows {
+        out.push_str(&format!("  {name}{}  ", " ".repeat(name_width - name.chars().count())));
+        out.push_str(&wrap(&about, indent, width)[indent..]);
+    }
+    out
+}
+
 fn table(rows: impl Iterator<Item = (String, String)>) -> String {
     let rows: Vec<(String, String)> = rows.collect();
     let width = rows.iter().map(|(name, _)| name.chars().count()).max().unwrap_or(0);
@@ -945,25 +971,30 @@ EXAMPLES
             let mut text = String::from(
                 "proofkit mcp [--root DIR]
 proofkit mcp tools
-proofkit mcp call TOOL [JSON]
+proofkit mcp call [--json | --summary] TOOL [JSON]
 
 Serves the checks to a coding assistant over the Model Context Protocol, on
 standard input and output, so that it asks how parsers read something
-instead of guessing.
+instead of guessing. The same server answers what git, GitHub, EditorConfig,
+robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks and date
+format strings do (the devfacts tools), so one server covers both.
 
 TOOLS
 ",
             );
             if let Ok(server) = mcp::server(std::path::Path::new(".")) {
-                text.push_str(&table(server.tools().iter().map(|tool| (tool.name.clone(), tool.title.clone()))));
+                text.push_str(&table_within(server.tools().iter().map(|tool| (tool.name.clone(), tool.title.clone())), 80));
             }
             text.push_str(
                 "
 WHAT THE SERVER CAN TOUCH
   scan_files checks files below one directory, the root, and refuses a path
-  that leads out of it. The other tools read nothing. No tool writes, runs a
-  program or opens a connection, and values from .env, CSV and JSON files on
-  disk are never part of a result.
+  that leads out of it; the devfacts tools that read the project (gitignore,
+  CODEOWNERS, EditorConfig, robots.txt, lockfiles) do the same, and a call
+  may name another root. No tool writes a file or opens a connection; the one
+  program a tool runs is git, read-only, when lockfile_diff reads a lockfile
+  at a revision. Values from .env, CSV and JSON files on disk are never part
+  of a scan_files result.
 
   The root is --root DIR; without it, the project directory that the client
   names (Claude Code sets CLAUDE_PROJECT_DIR); without that, the directory
@@ -982,13 +1013,16 @@ WITHOUT A CLIENT
   proofkit mcp tools            the tools; with --json their definitions, as
                                 the server sends them
   proofkit mcp call TOOL JSON   one call, and what the assistant would get: a
-                                sentence, then the data (--json: on one line).
+                                sentence, then the data (--json: on one line;
+                                --summary: the sentence alone, unwrapped).
                                 Exit status 1 when the tool reports an error.
 
 EXAMPLES
   proofkit mcp call check_value '{\"kind\":\"int\",\"value\":\"010\"}'
   proofkit mcp call scan_files '{\"only\":[\"env\",\"dockerfile\"]}'
   proofkit mcp call explain_rule '{\"rule\":\"env/*\"}'
+  proofkit mcp call gitignore_check '{\"paths\":[\"build/keep.txt\"]}'
+  proofkit mcp call cron_schedule '{\"expression\":\"0 0 1 * MON\"}'
 
 The server speaks MCP 2026-07-28 and, for older clients, the initialize
 handshake of 2024-11-05 to 2025-11-25.

@@ -190,12 +190,6 @@ pub struct Moment {
 impl Moment {
     pub fn new(at: Instant, zone: &Zone) -> Moment {
         let st = zone.state_at(at.secs);
-        let local = at.secs + st.offset as i64;
-        let days = local.div_euclid(86_400);
-        let sod = local.rem_euclid(86_400) as u32;
-        let (year, month, day) = civil_from_days(days);
-        let yday = (days - days_from_civil(year, 1, 1)) as u32 + 1;
-        let w0 = weekday0(days);
         // The smallest offset within half a year either side is standard time.
         let mut least = st.offset;
         let mut varies = false;
@@ -205,24 +199,51 @@ impl Moment {
             least = least.min(o);
         }
         let summer = if varies { st.offset > least } else { st.dst };
+        let mut m = Moment::at_days(0);
+        m.secs = at.secs;
+        m.nanos = at.nanos;
+        m.dst = st.dst;
+        m.summer = summer;
+        m.abbr = st.abbr;
+        m.zone_id = zone.id().into();
+        m.with_offset(st.offset)
+    }
+
+    /// The same instant with the local fields recomputed for `offset`
+    /// (zone, abbreviation and DST flags kept): for libraries that apply
+    /// a different offset than the tz database's, such as .NET rounding
+    /// local mean time to whole minutes.
+    pub fn with_offset(&self, offset: i32) -> Moment {
+        let local = self.secs + offset as i64;
+        let days = local.div_euclid(86_400);
+        let sod = local.rem_euclid(86_400) as u32;
+        let (year, month, day) = civil_from_days(days);
+        let w0 = weekday0(days);
         Moment {
-            secs: at.secs,
-            nanos: at.nanos,
-            offset: st.offset,
-            dst: st.dst,
-            summer,
-            abbr: st.abbr,
-            zone_id: zone.id().into(),
+            offset,
             days,
             year,
             month,
             day,
-            yday,
+            yday: (days - days_from_civil(year, 1, 1)) as u32 + 1,
             wday: if w0 == 0 { 7 } else { w0 },
             hour: sod / 3600,
             minute: sod / 60 % 60,
             second: sod % 60,
+            abbr: self.abbr.clone(),
+            zone_id: self.zone_id.clone(),
+            ..*self
         }
+    }
+
+    /// The instant in UTC (offset 0, zone `UTC`, no daylight saving).
+    pub fn in_utc(&self) -> Moment {
+        let mut m = self.with_offset(0);
+        m.dst = false;
+        m.summer = false;
+        m.abbr = String::from("UTC");
+        m.zone_id = String::from("UTC");
+        m
     }
 
     /// Seconds since local midnight.

@@ -3,10 +3,16 @@
 
 use mcpserve::Tool;
 
+pub mod cors;
+pub mod dates;
+pub mod lockfile;
 pub mod matrix;
+pub mod python;
 pub mod repo;
 pub mod robots;
 pub mod schedule;
+pub mod text;
+pub mod url;
 
 /// Every tool, in registration order (the order of `tools/list`).
 pub fn all() -> Vec<Tool> {
@@ -15,5 +21,11 @@ pub fn all() -> Vec<Tool> {
     tools.extend(robots::tools());
     tools.extend(schedule::tools());
     tools.extend(matrix::tools());
+    tools.extend(lockfile::tools());
+    tools.extend(cors::tools());
+    tools.extend(dates::tools());
+    tools.extend(url::tools());
+    tools.extend(text::tools());
+    tools.extend(python::tools());
     tools
 }

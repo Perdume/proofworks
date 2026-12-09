@@ -20,6 +20,12 @@
 #               agreement, the depth limit, JSON output, UTF-16/32 decoding
 #             - resource limits (billion laughs, recursive aliases, 200,000
 #               nested brackets), API, command-line tool, doc tests
+#             - reader models: 3,804 recorded streams read by 13 pinned YAML
+#               readers (tests/data/readers.tsv); for every (case, reader)
+#               the model gives the library's canonical result, except the
+#               3 reviewed rows of tests/data/reader-exceptions.tsv; and the
+#               node-by-node readings behind `yamlguard readers` match the
+#               same recordings on every one-entry case
 #
 # verify-full (needs python3, node + npm, git, cmake, a C compiler; network
 # on the first run):
@@ -27,8 +33,11 @@
 #   record    re-run them over the 3,000 mutants: byte-identical record
 #   survey    20,000 fresh mutants (seed 2): at most 10 where yamlguard agrees
 #             with none of the three parsers
+#   readers   install the 13 pinned YAML readers (research/yamlguard/readers;
+#             also needs go, java 21 and ruby 3.3) and re-record
+#             tests/data/readers.tsv: byte-identical
 #   drift     scripts/oracle-drift.sh yamlguard (suite re-vendored from the
-#             pinned commit, record re-derived in a scratch tree)
+#             pinned commit, both records re-derived in a scratch tree)
 #   mutants   the property test with FULL_MUTANTS mutants (default 5,000,000)
 
 SHELL := /bin/bash
@@ -40,7 +49,7 @@ R := $(ROOT)/research/yamlguard
 MUTANTS ?= 300000
 FULL_MUTANTS ?= 5000000
 
-.PHONY: verify verify-full hygiene wasm test oracles record survey drift mutants
+.PHONY: verify verify-full hygiene wasm test oracles record survey readers drift mutants
 
 verify: hygiene wasm test
 
@@ -58,14 +67,16 @@ LOG := $(ROOT)/target/yamlguard-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	YAMLGUARD_MUTANTS=$(MUTANTS) $(CARGO) test -q --release -p yamlguard -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(suite|differential|properties|limits): .*' $(LOG)
+	@grep -oE '(suite|differential|properties|limits|reader models|node readings): .*' $(LOG)
 	@grep -qE 'suite: yaml-test-suite data-2022-01-17: 402 cases \(308 valid, 94 error\), 0 mismatches' $(LOG) || { echo 'yamlguard: suite summary missing'; exit 1; }
 	@grep -qE 'suite: yaml-test-suite in.json: 279 cases, 0 mismatches' $(LOG) || { echo 'yamlguard: in.json summary missing'; exit 1; }
 	@grep -qE 'suite: 1582 vendored files match MANIFEST, 0 problems' $(LOG) || { echo 'yamlguard: manifest summary missing'; exit 1; }
 	@grep -qE 'differential: 3000 mutants; .*, 0 problems' $(LOG) || { echo 'yamlguard: differential summary missing'; exit 1; }
 	@grep -qE 'properties: [0-9]+ inputs .*; 0 violations' $(LOG) || { echo 'yamlguard: property summary missing'; exit 1; }
+	@grep -qE 'reader models: 49452 \(case, reader\) results checked, 49449 match the real library, 3 reviewed exceptions, 0 mismatches' $(LOG) || { echo 'yamlguard: reader model summary missing'; exit 1; }
+	@grep -qE 'node readings: [0-9]+ \(case, reader\) results checked, 0 mismatches' $(LOG) || { echo 'yamlguard: node reading summary missing'; exit 1; }
 
-verify-full: verify oracles record survey drift mutants
+verify-full: verify oracles record survey readers drift mutants
 
 oracles:
 	$(R)/oracles/install.sh
@@ -77,6 +88,10 @@ record:
 survey:
 	$(CARGO) build -q --release -p yamlguard
 	$(PY) $(R)/diff/survey.py
+
+readers:
+	$(R)/readers/install.sh
+	$(PY) -I $(R)/readers/record.py --check
 
 drift:
 	$(ROOT)/scripts/oracle-drift.sh yamlguard

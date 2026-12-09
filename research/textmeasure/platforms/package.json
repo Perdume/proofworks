@@ -1,0 +1,10 @@
+{
+  "name": "textmeasure-platform-oracles",
+  "private": true,
+  "description": "Pinned oracles for textmeasure's platform units (scripts/oracle-drift.sh textmeasure)",
+  "dependencies": {
+    "twitter-text": "3.1.0",
+    "sms-segments-calculator": "1.3.1",
+    "split-sms": "0.1.7"
+  }
+}
