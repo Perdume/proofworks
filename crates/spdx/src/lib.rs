@@ -76,6 +76,60 @@ impl Expr {
         s
     }
 
+    /// Canonical infix form: a valid SPDX expression with `AND`/`OR`/`WITH`
+    /// upper-cased, single spaces, and only the parentheses the tree needs.
+    /// Every spelling that parses to the same tree gets the same string, and
+    /// `parse(&e.infix()) == Ok(e)` (operands are never reordered).
+    ///
+    /// ```
+    /// let e = spdx::parse("((MIT) or (Apache-2.0 and BSD-3-Clause))").unwrap();
+    /// assert_eq!(e.infix(), "MIT OR Apache-2.0 AND BSD-3-Clause");
+    /// let e = spdx::parse("(MIT OR ISC) and GPL-2.0+ with Classpath-exception-2.0").unwrap();
+    /// assert_eq!(e.infix(), "(MIT OR ISC) AND GPL-2.0+ WITH Classpath-exception-2.0");
+    /// ```
+    pub fn infix(&self) -> String {
+        let mut s = String::new();
+        self.write_infix(&mut s);
+        s
+    }
+
+    fn write_infix(&self, out: &mut String) {
+        // AND binds tighter than OR, and both are right-associative, so a
+        // left operand needs parentheses when it is the same or a looser
+        // operator, and a right operand only when it is looser.
+        fn child(e: &Expr, parens: bool, out: &mut String) {
+            if parens {
+                out.push('(');
+                e.write_infix(out);
+                out.push(')');
+            } else {
+                e.write_infix(out);
+            }
+        }
+        match self {
+            Expr::And(l, r) => {
+                child(l, !matches!(**l, Expr::Simple { .. }), out);
+                out.push_str(" AND ");
+                child(r, matches!(**r, Expr::Or(..)), out);
+            }
+            Expr::Or(l, r) => {
+                child(l, matches!(**l, Expr::Or(..)), out);
+                out.push_str(" OR ");
+                child(r, false, out);
+            }
+            Expr::Simple { id, plus, exception } => {
+                out.push_str(id);
+                if *plus {
+                    out.push('+');
+                }
+                if let Some(e) = exception {
+                    out.push_str(" WITH ");
+                    out.push_str(e);
+                }
+            }
+        }
+    }
+
     fn write_canonical(&self, out: &mut String) {
         match self {
             Expr::And(l, r) => {
@@ -495,6 +549,17 @@ pub fn is_valid(source: &str) -> bool {
 /// Parse then re-emit the canonical S-expression, or `None` if invalid.
 pub fn canonical(source: &str) -> Option<String> {
     parse(source).ok().map(|e| e.canonical())
+}
+
+/// Parse then re-emit the canonical infix form ([`Expr::infix`]), or `None`
+/// if invalid.
+///
+/// ```
+/// assert_eq!(spdx::infix("( MIT  or  Apache-2.0 )").as_deref(), Some("MIT OR Apache-2.0"));
+/// assert_eq!(spdx::infix("MIT OR"), None);
+/// ```
+pub fn infix(source: &str) -> Option<String> {
+    parse(source).ok().map(|e| e.infix())
 }
 
 /// Whether `id` is a known SPDX license identifier (current or deprecated).

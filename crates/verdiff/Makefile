@@ -5,8 +5,9 @@
 #   wasm      the library builds for wasm32-unknown-unknown without std
 #   test      cargo test --release:
 #             - oracle: accepts() == node-semver / Python packaging / Go
-#               x/mod/semver on 1155 version strings (923 acceptance-divergent),
-#               and compare() == node-semver on 96 pairs (research/round25)
+#               x/mod/semver on 1176 version strings (921 acceptance-divergent),
+#               pep440::parse() == packaging str(Version), and compare() ==
+#               node-semver on 112 pairs (research/round25)
 #             - robustness: 300k random strings never panic; accepts
 #               deterministic; SemVer precedence antisymmetric
 #
