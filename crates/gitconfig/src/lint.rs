@@ -145,7 +145,9 @@ pub enum Hazard {
     /// `http.sslCert` (every HTTPS fetch, pull, push and clone dies, as on
     /// a missing file; see [`path_key`]), and an `http.sslBackend` that is
     /// empty or that no libcurl knows (see [`SSL_BACKENDS`]): every http
-    /// and https remote operation dies (research/gitconfig/ssl).
+    /// and https remote operation dies (research/gitconfig/ssl). Also an
+    /// `init.defaultBranch` that is no branch name (`foo bar`, `x/`):
+    /// `git init` dies (research/gitconfig/defaultbranch).
     BadValue,
     /// A number git parses and then refuses (a range check):
     /// `core.compression = 10` (zlib levels are -1 to 9), `core.abbrev = 3`
@@ -676,6 +678,7 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
             .or_else(|| signing_format(e.key(), e.value()))
             .or_else(|| refspec_value(e.key(), e.value()))
             .or_else(|| tls_value(e.key(), e.value()))
+            .or_else(|| default_branch(e.key(), e.value()))
         {
             push(at, h);
         }
@@ -982,6 +985,21 @@ pub fn path_key(key: &[u8]) -> Option<&'static PathKey> {
         }
         None => p.name.as_bytes().eq_ignore_ascii_case(key),
     })
+}
+
+/// [`Hazard::BadValue`] for an `init.defaultBranch` that is no branch
+/// name (`check_refname_format("refs/heads/<name>")` fails: a blank, `..`,
+/// a trailing `/` or `.lock`, `~^:?*[\\`, an empty value): `git init`
+/// dies ("invalid branch name: init.defaultBranch = foo bar"), and git
+/// 2.43's `git clone` too, also of a repository with commits; git 2.52.0
+/// clones (research/gitconfig/defaultbranch).
+fn default_branch(key: &[u8], value: Option<&[u8]>) -> Option<Hazard> {
+    if key != b"init.defaultbranch" {
+        return None;
+    }
+    let mut name = b"refs/heads/".to_vec();
+    name.extend_from_slice(parse::cstr(value?));
+    (!refspec::refname_ok(&name, false)).then_some(Hazard::BadValue)
 }
 
 /// The TLS libraries libcurl can be built with, by the names

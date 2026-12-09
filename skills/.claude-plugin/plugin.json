@@ -1,6 +1,6 @@
 {
   "name": "proofworks",
-  "description": "Skills that make Claude run a verified tool instead of guessing how git, cron, Kubernetes, npm, glob patterns, URL and cookie parsers and friends behave. Each skill's examples are executed in CI against the real binaries.",
+  "description": "Skills that make Claude run a verified tool instead of guessing how git, cron, Kubernetes, npm lockfiles, glob patterns, URL and cookie parsers and friends behave. Each skill's examples are executed in CI against the real binaries.",
   "author": {
     "name": "Perdume",
     "url": "https://github.com/Perdume"
@@ -21,10 +21,22 @@
     "security-review",
     "multipart",
     "tar",
+    "dependabot",
+    "renovate",
+    "lockfile",
+    "supply-chain",
     "glob",
     "gitignore",
     "dockerignore",
     "codeowners"
   ],
-  "skills": "./"
+  "skills": "./",
+  "mcpServers": {
+    "devfacts": {
+      "command": "devfacts",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
 }

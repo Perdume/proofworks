@@ -28,7 +28,7 @@
 |---|---|---|
 | 읽기 | 파일 형식, 스캔 DPI, HEIC 판별 | jpegmeta |
 | 디코딩 | JPEG·PNG·WebP → 픽셀 (EXIF 회전 반영) | 브라우저 (`createImageBitmap`) |
-| 잉크 추출 | 종이 색 추정과 조명 보정, 잉크 색 추정, 종이–잉크 선 위의 섞인 정도(알파), Otsu 자동 문턱, 부드러운 경계, 잡티 제거, 가장자리 색 되살리기 | inkmask (R3-10) — 병합 전까지 같은 API의 대역 `src/inkmask_fake.rs` |
+| 잉크 추출 | 종이 색 추정과 조명 보정, 잉크 색 추정, 종이–잉크 선 위의 섞인 정도(알파), Otsu 자동 문턱, 부드러운 경계, 잡티 제거, 가장자리 색 되살리기 | [inkmask](../inkmask) (R3-10) |
 | 자르기·회전·크기 | 잉크에 딱 맞춰 자르고, 임의 각도 회전(쌍선형), mm × DPI / 25.4 픽셀로 맞춤(줄일 땐 면적 평균, 키울 땐 쌍선형). 모두 투명도를 곱한 색으로 계산해 가장자리가 번지지 않음 | stampcut |
 | PNG | RGBA 8비트, 줄마다 필터 고르기, DEFLATE(zipkit), `pHYs`에 DPI(jpegmeta `set_dpi`). 그 밖의 메타데이터 없음 | stampcut |
 | ZIP | 여러 장을 한 파일로 (저장 방식, 한글 이름 UTF-8) | zipkit |
@@ -43,8 +43,9 @@ PNG를 브라우저 캔버스(`toBlob`)가 아니라 엔진이 직접 만드는 
   기울어진 검은 서명 사진; 크기 지정·원본 크기·자르기·회전·문턱·색 통일)가 네이티브, WASM(페이지에 든 것과 새로 빌드한 것), CLI,
   그리고 Chromium에서 화면을 조작해 받은 파일까지 모두 `tests/expected/*.png`와 **바이트 단위로 같음**. 긴 변 = round(mm × DPI / 25.4),
   `pHYs` = DPI, 청크는 IHDR·pHYs·IDAT·IEND뿐.
-- 잉크 마스크와 합성 정답의 IoU(알파 ≥ 128): 둥근 도장 0.969, 파란 서명 0.993, 검은 서명 0.982, 인쇄 글자 위 사각 도장 0.697
-  (도장의 3분의 1이 검은 인쇄 위에 있고, 토너 위의 인주는 검게 보여 어떤 엔진도 구별하지 못함). 하한을 `cases.json`에 기록.
+- 잉크 마스크와 합성 정답의 IoU(알파 ≥ 128, inkmask 기본 설정): 둥근 도장 0.937, 파란 서명 0.987, 검은 서명 0.951, 인쇄 글자 위 사각 도장 0.693
+  (도장의 3분의 1이 검은 인쇄 위에 있고, 토너 위의 인주는 검게 보여 어떤 엔진도 구별하지 못함). 틀린 점은 모두 놓친 가장자리이고 잘못 남긴 점은 0개라,
+  획이 가늘게 나오면 '남길 잉크 범위'를 왼쪽으로 옮기면 됩니다. 하한을 `cases.json`에 기록.
 - 무작위 그림·설정 300개에서 트랩 없음, 같은 입력은 같은 바이트. 12메가픽셀 사진 내보내기 약 0.7초, 1.5메가픽셀 미리보기 약 0.1초(Node WASM).
 - 브라우저: 엔진은 Web Worker에서, 네트워크 요청 0건, 콘솔 오류 0건. 아티팩트 뷰어의 저장 경로도 같은 바이트.
 
@@ -70,11 +71,3 @@ stampcut inspect 사진.jpg                                # 형식, 크기, DPI
 
 옵션(JSON): `width`, `height`(필수), `ink`(`auto`·`red`·`blue`·`black`·`#rrggbb`), `threshold`(0..255, 없으면 자동), `softness`(0..100, 기본 35),
 `flatten`(기본 true), `min_speck`, `recolor`(`#rrggbb`), `crop`(`[x, y, w, h]`), `rotate`(도, 시계 방향), `trim`(기본 true), `size_mm`(긴 변, `dpi` 필요), `dpi`.
-
-## inkmask로 바꾸기
-
-inkmask(R3-10)가 병합되면 `Cargo.toml`에 `inkmask = { path = "../inkmask" }`를 넣고 `src/lib.rs`의 `#[path = "inkmask_fake.rs"] pub mod engine;`을
-`pub use inkmask as engine;`으로 바꾼 뒤 `STAMPCUT_BLESS=1 cargo test -p stampcut --test golden`으로 기대 PNG를 다시 기록하고
-`python3 apps/stampcut/build.py`로 dist를 다시 만듭니다. 대역이 따르는 API: `extract(width, height, rgba, &Options) -> Result<Output, Error>`,
-`Options { ink: Ink, threshold: Option<u8>, softness: u8, flatten: bool, min_speck: Option<u32>, recolor: Option<[u8; 3]> }`,
-`Output { width, height, rgba, ink, paper, threshold, auto_threshold, bbox, ink_pixels }`, `Error { BadSize, TooLarge }`, `MAX_PIXELS`.

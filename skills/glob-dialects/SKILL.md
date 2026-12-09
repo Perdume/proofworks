@@ -18,9 +18,13 @@ file, then ask globdiff (for the glob libraries it models) or the tool's own dry
 
 ## Tools, in order of preference
 
-1. **devfacts MCP tool `glob_match`**, if it is connected: arguments `patterns` (in file
-   order), `paths`, optional `dialects` and `file` (a file name such as `.gitignore` picks
-   the dialect). It returns each path's answer per dialect and the line that decided.
+1. **devfacts MCP tools**, if the server is connected (the plugin registers it). For a
+   real checkout, `gitignore_check` (`paths`) gives git's verdict, the deciding file and
+   line, whether the path is tracked and rules that never apply; `gitignore_whatif` previews
+   a `.gitignore` edit; `codeowners_lookup` (`paths`) gives GitHub's owners and the deciding
+   line; `editorconfig_resolve` the effective `.editorconfig` properties. A `glob_match`
+   tool (patterns × paths × dialects) is planned; until it is listed, use the CLI below for
+   everything else.
 2. **`globdiff` CLI**, and **`codeowners`** for CODEOWNERS. One binary each, no
    dependencies. If one is missing and `cargo` is available:
 
