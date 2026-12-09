@@ -1,6 +1,6 @@
 # CANDIDATES-NONDEV-INDEX — 비개발자용 도구 작업 전체 목록
 
-2026-12-09 기준. 1~8회차에서 고른 작업 65개(엔진 30, 앱 35)를 한 표로 모았다. 근거·실측·의존 순서는 회차별 문서에 있다.
+2026-12-09 기준. 1~9회차에서 고른 작업 70개(엔진 32, 앱 38)를 한 표로 모았다. 근거·실측·의존 순서는 회차별 문서에 있다.
 브리프 원문은 프로젝트 파일 `nondev/<폴더>/`에 있고, 공통 규칙은 `nondev/briefs/_common.md`다. 진행 상태는 프로젝트의 스레드 목록에서 본다.
 
 | 회차 | 작업 | 크레이트 | 종류 | 무엇 | 브리프 |
@@ -70,13 +70,21 @@
 | [8회차](CANDIDATES-NONDEV-8.md) | R8-02 | renamer | 앱 | 파일 이름 일괄 정리 | `briefs8/R8-02-renamer.md` |
 | [8회차](CANDIDATES-NONDEV-8.md) | R8-03 | simdoc | 엔진 | 여러 글 사이 같은 구간 찾기(위노잉) | `briefs8/R8-03-simdoc.md` |
 | [8회차](CANDIDATES-NONDEV-8.md) | R8-04 | copycheck | 앱 | 과제 서로 베낀 곳 찾기 | `briefs8/R8-04-copycheck.md` |
+| [9회차](CANDIDATES-NONDEV-9.md) | R9-01 | pdftext | 엔진 | PDF 글자·위치·선 꺼내기와 표 되살리기 | `briefs9/R9-01-pdftext.md` |
+| [9회차](CANDIDATES-NONDEV-9.md) | R9-02 | pdftable | 앱 | PDF 표 → 엑셀 | `briefs9/R9-02-pdftable.md` |
+| [9회차](CANDIDATES-NONDEV-9.md) | R9-03 | piscan | 앱 | 내 PC 개인정보 파일 찾기 | `briefs9/R9-03-piscan.md` |
+| [9회차](CANDIDATES-NONDEV-9.md) | R9-04 | tplfill | 엔진 | 워드·한글 양식 자리표시 채우기·합본 | `briefs9/R9-04-tplfill.md` |
+| [9회차](CANDIDATES-NONDEV-9.md) | R9-05 | docfill | 앱 | 명단으로 문서 채우기 | `briefs9/R9-05-docfill.md` |
 
 ## 엔진을 함께 쓰는 곳
 
 - `ooxml`·`zipkit`·`hanenc`(1회차): 엑셀·워드를 쓰거나 zip을 다루는 거의 모든 앱
 - `xlsxread`(R2-01) + `xlslegacy`(R6-03): 엑셀을 읽는 앱 전부(.xlsx, 옛 .xls)
 - `satkit`(R4-01): 근무표, 자리 배치, 시험 감독 배정
-- `pdfpages`(R5-02): PDF 합치기, 사진 → PDF, 파일 암호(PDF), PDF 용량 줄이기
-- `cfbkit`(R6-01) + `lockkit`(R6-02): 파일 암호 열기·걸기, 급여명세서, 택배 양식, 한글 .hwp
-- `doctext`(R3-02) + `hwp5read`(R7-04): 문서 비교, 한글 변환, 과제 베낀 곳 찾기
+- `pdfpages`(R5-02): PDF 합치기, 사진 → PDF, 파일 암호(PDF), PDF 용량 줄이기, PDF 표 → 엑셀, 개인정보 파일 찾기
+- `pdftext`(R9-01): PDF 표 → 엑셀, 개인정보 파일 찾기, 과제 베낀 곳 찾기·문서 비교의 PDF 입력
+- `kpii`(1회차): 개인정보 가리개, 개인정보 파일 찾기
+- `tplfill`(R9-04): 명단으로 문서 채우기
+- `cfbkit`(R6-01) + `lockkit`(R6-02): 파일 암호 열기·걸기, 급여명세서, 택배 양식, 한글 .hwp, 개인정보 파일 찾기(암호 걸린 사본)
+- `doctext`(R3-02) + `hwp5read`(R7-04): 문서 비교, 한글 변환, 과제 베낀 곳 찾기, 개인정보 파일 찾기
 - `jpegmeta`(R2-11): 사진 규격, 사진 → PDF, 사진 정리, 파일 이름 정리

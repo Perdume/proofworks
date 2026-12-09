@@ -34,6 +34,32 @@ backend secure-transport	[http]; sslCAInfo = $W/ca.pem; sslBackend = secure-tran
 backend OpenSSL	[http]; sslCAInfo = $W/ca.pem; sslBackend = OpenSSL		https	128	fatal: Unsupported SSL backend 'OpenSSL'. Supported SSL backends:	-
 backend GnuTLS	[http]; sslCAInfo = $W/ca.pem; sslBackend = GnuTLS		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
 backend empty	[http]; sslCAInfo = $W/ca.pem; sslBackend =		https	128	fatal: Unsupported SSL backend ''. Supported SSL backends:	-
+proxy, no proxy CA	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P1		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': server certificate verification failed. CAfile: none CRLfile: none	-
+proxy CA	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P1; proxySSLCAInfo = $W/ca.pem		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached via proxy
+proxy CA ~	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P1; proxySSLCAInfo = ~/ca.pem		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': Problem with the SSL CA cert (path? access rights?)	-
+proxy CA :(optional)	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P1; proxySSLCAInfo = :(optional)$W/ca.pem		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': Problem with the SSL CA cert (path? access rights?)	-
+proxy CA missing	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P1; proxySSLCAInfo = $W/no-such.pem		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': Problem with the SSL CA cert (path? access rights?)	-
+proxy CA missing, no verify	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P1; proxySSLCAInfo = $W/no-such.pem; sslVerify = false		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': Problem with the SSL CA cert (path? access rights?)	-
+proxy key missing, no cert	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P1; proxySSLCAInfo = $W/ca.pem; proxySSLKey = $W/no-such.key		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached via proxy
+proxy cert missing, not asked	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P1; proxySSLCAInfo = $W/ca.pem; proxySSLCert = $W/no-such.pem		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': error reading X.509 key or certificate file	-
+client proxy, no cert	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P2; proxySSLCAInfo = $W/ca.pem		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': Send failure: Connection reset by peer	-
+client proxy cert	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P2; proxySSLCAInfo = $W/ca.pem; proxySSLCert = $W/client.pem; proxySSLKey = $W/client.key		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached via proxy
+client proxy cert ~	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P2; proxySSLCAInfo = $W/ca.pem; proxySSLCert = ~/client.pem; proxySSLKey = ~/client.key		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': error reading X.509 key or certificate file	-
+client proxy key ~	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P2; proxySSLCAInfo = $W/ca.pem; proxySSLCert = $W/client.pem; proxySSLKey = ~/client.key		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': error reading X.509 key or certificate file	-
+client proxy cert missing	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P2; proxySSLCAInfo = $W/ca.pem; proxySSLCert = $W/no-such.pem; proxySSLKey = $W/client.key		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/': error reading X.509 key or certificate file	-
+pinned file	[http]; sslCAInfo = $W/ca.pem; pinnedPubkey = $W/server.pub		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
+pinned ~	[http]; sslCAInfo = $W/ca.pem; pinnedPubkey = ~/server.pub		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
+pinned hash	[http]; sslCAInfo = $W/ca.pem; pinnedPubkey = $PIN		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
+pinned missing	[http]; sslCAInfo = $W/ca.pem; pinnedPubkey = $W/no-such.pub		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/' with http.pinnedPubkey configuration: SSL: public key does not match pinned public key	-
+pinned other key	[http]; sslCAInfo = $W/ca.pem; pinnedPubkey = $W/client.pub		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/' with http.pinnedPubkey configuration: SSL: public key does not match pinned public key	-
+pinned wrong hash	[http]; sslCAInfo = $W/ca.pem; pinnedPubkey = sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/' with http.pinnedPubkey configuration: SSL: public key does not match pinned public key	-
+pinned :(optional) missing	[http]; sslCAInfo = $W/ca.pem; pinnedPubkey = :(optional)$W/no-such.pub		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/' with http.pinnedPubkey configuration: SSL: public key does not match pinned public key	-
+pinned missing, no verify	[http]; sslVerify = false; pinnedPubkey = $W/no-such.pub		https	128	fatal: unable to access 'https://127.0.0.1:PORT/r.git/' with http.pinnedPubkey configuration: SSL: public key does not match pinned public key	-
+cookie file	[http]; sslCAInfo = $W/ca.pem; cookieFile = $W/cookies.txt		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached with cookie
+cookie ~	[http]; sslCAInfo = $W/ca.pem; cookieFile = ~/cookies.txt		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached with cookie
+cookie missing	[http]; sslCAInfo = $W/ca.pem; cookieFile = $W/no-such.txt		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
+cookie missing, save	[http]; sslCAInfo = $W/ca.pem; cookieFile = $W/no-such-dir/c.txt; saveCookies = true		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
+cookie directory	[http]; sslCAInfo = $W/ca.pem; cookieFile = $W/capath		https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
 cainfo missing	[http]; sslCAInfo = $W/no-such.pem		http	128	fatal: repository 'http://127.0.0.1:PORT/r.git/' not found	reached
 cert missing	[http]; sslCAInfo = $W/ca.pem; sslCert = $W/no-such.pem; sslKey = $W/client.key		http	128	fatal: repository 'http://127.0.0.1:PORT/r.git/' not found	reached
 backend schannel	[http]; sslCAInfo = $W/ca.pem; sslBackend = schannel		http	128	fatal: Unsupported SSL backend 'schannel'. Supported SSL backends:	-
@@ -43,3 +69,5 @@ nothing, GIT_SSL_CAINFO missing		GIT_SSL_CAINFO=$W/no-such.pem	https	128	fatal: 
 cainfo missing, GIT_SSL_NO_VERIFY	[http]; sslCAInfo = $W/no-such.pem	GIT_SSL_NO_VERIFY=1	https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
 cert missing, GIT_SSL_CERT	[http]; sslCAInfo = $W/ca.pem; sslCert = $W/no-such.pem; sslKey = $W/client.key	GIT_SSL_CERT=$W/client.pem	https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
 key missing, GIT_SSL_KEY	[http]; sslCAInfo = $W/ca.pem; sslCert = $W/client.pem; sslKey = $W/no-such.key	GIT_SSL_KEY=$W/client.key	https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached
+proxy CA missing, GIT_PROXY_SSL_CAINFO	[http]; sslCAInfo = $W/ca.pem; proxy = https://127.0.0.1:$P1; proxySSLCAInfo = $W/no-such.pem	GIT_PROXY_SSL_CAINFO=$W/ca.pem	https	128	fatal: repository 'https://127.0.0.1:PORT/r.git/' not found	reached via proxy
+cookie file over http	[http]; sslCAInfo = $W/ca.pem; cookieFile = $W/cookies.txt		http	128	fatal: repository 'http://127.0.0.1:PORT/r.git/' not found	reached with cookie

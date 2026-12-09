@@ -308,6 +308,15 @@ pub enum Hazard {
     /// machine's git cannot use. An empty value, or a name no libcurl
     /// knows, dies everywhere: [`Hazard::BadValue`].
     SslBackend,
+    /// A path that starts with `~/`, `~user/`, `%(prefix)/` or
+    /// `:(optional)` at a key git reads as a plain string although its
+    /// documentation calls it a pathname ([`PathKey::literal`]): the files
+    /// for an HTTPS proxy, `http.proxySSLCAInfo`, `http.proxySSLCert` and
+    /// `http.proxySSLKey`. libcurl gets `~/certs/proxy-ca.pem` as written
+    /// and every fetch, pull, push and clone through the proxy dies
+    /// (`error setting certificate file: ~/certs/proxy-ca.pem`), on git
+    /// 2.43 and 2.52.0 alike (research/gitconfig/ssl). Write the full path.
+    LiteralPath,
 }
 
 /// How much a [`Hazard`] matters to someone who only uses git.
@@ -332,7 +341,7 @@ impl Hazard {
         match self {
             BadColor | ShortHexColor | UnknownGrepColor | BadValue | OutOfRange | MergeAbort
             | OptionalPath | MissingPath | MissingCommand | ValuelessCrash | RewritesEveryUrl
-            | BadAlias | LiteralProgram => Severity::Breaks,
+            | BadAlias | LiteralProgram | LiteralPath => Severity::Breaks,
             IgnoredUrlSection | CommentedHexColor | NulByte | UnknownCondition | GitdirPattern
             | UnknownKey | ShadowedAlias | OnbranchPattern | IgnoredPath | WrongScope
             | ShadowedInsteadOf | CredentialGlob => Severity::Silent,
@@ -421,6 +430,7 @@ impl Hazard {
                 "git runs this without a shell: arguments or ~ become part of the program's name"
             }
             SslBackend => "git dies on every http(s) remote where libcurl lacks this TLS library",
+            LiteralPath => "git does not expand ~ or :(optional) here: the file is never found",
         }
     }
 }
@@ -663,8 +673,12 @@ pub fn lint(input: &[u8]) -> Result<Vec<Finding>, Error> {
                 push(at, h);
             }
         }
-        if e.value().is_some_and(|v| v.starts_with(b":(optional)")) && path_key(e.key()).is_some() {
-            push(at, Hazard::OptionalPath);
+        if let (Some(v), Some(k)) = (e.value(), path_key(e.key())) {
+            if k.literal && unexpanded(v) {
+                push(at, Hazard::LiteralPath);
+            } else if !k.literal && v.starts_with(b":(optional)") {
+                push(at, Hazard::OptionalPath);
+            }
         }
         if e.value()
             .is_some_and(|v| literal_program(e.key(), v).is_some())
@@ -743,8 +757,9 @@ pub fn builtin_command(name: &[u8]) -> Option<&'static str> {
         .map(|i| commands::BUILTINS[i].1)
 }
 
-/// A key git reads as a path (`git_config_pathname`), with what git does
-/// when the path does not exist, as measured on git 2.43 and 2.52.0
+/// A key git reads as a path (`git_config_pathname`, or as a string that
+/// libcurl opens where [`PathKey::literal`]), with what git does when the
+/// path does not exist, as measured on git 2.43 and 2.52.0
 /// (research/gitconfig/paths for local commands, research/gitconfig/ssl
 /// for the `http.*` files libcurl reads, which also apply as
 /// `http.<url>.*`). A relative path is taken from the top of the work
@@ -764,15 +779,20 @@ pub struct PathKey {
     /// git 2.52.0 crashes on a `:(optional)` path here when the path does
     /// not exist (see [`Hazard::OptionalPath`]).
     pub optional_crashes: bool,
+    /// git reads the value as a plain string although its documentation
+    /// calls it a pathname: `~/`, `%(prefix)/` and `:(optional)` are not
+    /// expanded (see [`Hazard::LiteralPath`]).
+    pub literal: bool,
 }
 
-const PATH_KEYS: [PathKey; 12] = [
+const PATH_KEYS: [PathKey; 17] = [
     PathKey {
         name: "blame.ignoreRevsFile",
         directory: false,
         dies: true,
         effect: "git blame dies",
         optional_crashes: true,
+        literal: false,
     },
     PathKey {
         name: "commit.template",
@@ -780,6 +800,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: true,
         effect: "git commit dies unless given a message (-m)",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "core.attributesFile",
@@ -787,6 +808,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: false,
         effect: "git applies none of its attributes, without a word",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "core.excludesFile",
@@ -794,6 +816,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: false,
         effect: "git applies none of its ignore patterns, without a word",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "core.hooksPath",
@@ -801,6 +824,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: false,
         effect: "git runs no hooks, not even those in .git/hooks, without a word",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "diff.orderFile",
@@ -808,6 +832,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: true,
         effect: "git diff dies",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "format.signatureFile",
@@ -815,6 +840,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: true,
         effect: "git format-patch dies",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "fsck.skipList",
@@ -822,6 +848,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: true,
         effect: "git fsck dies",
         optional_crashes: true,
+        literal: false,
     },
     PathKey {
         name: "mailmap.file",
@@ -829,6 +856,7 @@ const PATH_KEYS: [PathKey; 12] = [
         dies: false,
         effect: "git maps no names from it, without a word",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "http.sslCAInfo",
@@ -838,6 +866,7 @@ const PATH_KEYS: [PathKey; 12] = [
                  (path? access rights?)\" where git's libcurl uses GnuTLS, \"error setting \
                  certificate file\" where it uses OpenSSL), unless http.sslVerify is false",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "http.sslCert",
@@ -848,6 +877,7 @@ const PATH_KEYS: [PathKey; 12] = [
                  asks for the certificate's password and stops: \"refusing to work with \
                  credential missing host field\")",
         optional_crashes: false,
+        literal: false,
     },
     PathKey {
         name: "http.sslKey",
@@ -858,8 +888,66 @@ const PATH_KEYS: [PathKey; 12] = [
                  GnuTLS; where it uses OpenSSL, git asks for the certificate's password and \
                  stops: \"refusing to work with credential missing host field\")",
         optional_crashes: false,
+        literal: false,
+    },
+    PathKey {
+        name: "http.pinnedPubkey",
+        directory: false,
+        dies: true,
+        effect: "every HTTPS fetch, pull, push and clone dies (\"SSL: public key does not match \
+                 pinned public key\"), even with http.sslVerify false",
+        optional_crashes: false,
+        literal: false,
+    },
+    PathKey {
+        name: "http.cookieFile",
+        directory: false,
+        dies: false,
+        effect: "git sends none of its cookies, without a word",
+        optional_crashes: false,
+        literal: false,
+    },
+    PathKey {
+        name: "http.proxySSLCAInfo",
+        directory: false,
+        dies: true,
+        effect: "every fetch, pull, push and clone through an HTTPS proxy dies (\"Problem with \
+                 the SSL CA cert (path? access rights?)\" where git's libcurl uses GnuTLS, \
+                 \"error setting certificate file\" where it uses OpenSSL), even with \
+                 http.sslVerify false",
+        optional_crashes: false,
+        literal: true,
+    },
+    PathKey {
+        name: "http.proxySSLCert",
+        directory: false,
+        dies: true,
+        effect: "every fetch, pull, push and clone through an HTTPS proxy dies (\"error reading \
+                 X.509 key or certificate file\" where git's libcurl uses GnuTLS; where it uses \
+                 OpenSSL, git asks for the certificate's password and stops: \"refusing to work \
+                 with credential missing host field\")",
+        optional_crashes: false,
+        literal: true,
+    },
+    PathKey {
+        name: "http.proxySSLKey",
+        directory: false,
+        dies: true,
+        effect: "with http.proxySSLCert set, every fetch, pull, push and clone through an HTTPS \
+                 proxy dies (\"error reading X.509 key or certificate file\" where git's libcurl \
+                 uses GnuTLS; where it uses OpenSSL, git asks for the certificate's password and \
+                 stops: \"refusing to work with credential missing host field\")",
+        optional_crashes: false,
+        literal: true,
     },
 ];
+
+/// A value git would expand at a pathname key (`~`, `%(prefix)/`,
+/// `:(optional)`).
+fn unexpanded(v: &[u8]) -> bool {
+    let v = parse::cstr(v);
+    v.starts_with(b"~") || v.starts_with(b"%(prefix)/") || v.starts_with(b":(optional)")
+}
 
 /// The [`PathKey`] for a key (any case), if git reads it as a path and
 /// research/gitconfig/paths or research/gitconfig/ssl measured it. The
@@ -2413,6 +2501,7 @@ mod tests {
             BadAlias,
             LiteralProgram,
             SslBackend,
+            LiteralPath,
         ];
         let mut seen = alloc::vec::Vec::new();
         for h in all {
@@ -2425,7 +2514,7 @@ mod tests {
             .iter()
             .filter(|h| h.severity() == Severity::Breaks)
             .count();
-        assert_eq!(breaks, 13);
+        assert_eq!(breaks, 14);
         assert_eq!(PlaintextPassword.severity(), Severity::Secret);
         assert_eq!(IgnoredUrlSection.severity(), Severity::Silent);
     }

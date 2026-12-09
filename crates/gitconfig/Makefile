@@ -112,12 +112,14 @@
 #             - fix: on 40,000 random and mutated configs, each repair is
 #               confirmed by lint, git reads every other entry as before,
 #               a second run repairs nothing, and repairs take linear time
-#             - tls files: of 44 configurations run against a local HTTPS
-#               server on git 2.43 (GnuTLS) and 2.52.0 (OpenSSL), lint::path_key
-#               holds the CA file, certificate and key git dies on, in the
-#               TLS library's words, and what rescues them; http.sslBackend
-#               takes one library's names, and lint reports every value
-#               (research/gitconfig/ssl)
+#             - tls files: of 72 configurations run against a local HTTPS
+#               server and HTTPS proxies on git 2.43 (GnuTLS) and 2.52.0
+#               (OpenSSL), lint::path_key holds the CA file, certificate,
+#               key, pinned key and the proxy's files git dies on, in the
+#               TLS library's words, the cookie file it ignores, and what
+#               rescues them; the proxy's files are not expanded (`~/`
+#               stays, LiteralPath); http.sslBackend takes one library's
+#               names, and lint reports every value (research/gitconfig/ssl)
 #             - path keys: lint::path_key holds the path-valued keys git
 #               2.43 and 2.52.0 die on or ignore when the path is missing,
 #               as recorded (research/gitconfig/paths), and the keys where
