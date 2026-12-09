@@ -24,6 +24,9 @@
 //! | `long-names` | GNU `L` or pax `path` of length 99..1000 (8) x shape (3) x header name (4) x member type (4) |
 //! | `ustar-split` | POSIX prefix length (5) x trailing slash x name length (4) x leading slash x type (2) x magic (2) |
 //! | `meta-sizes` | extension kind (4) x data length around 512 and 1024 (8) x member (3) |
+//! | `pax-types` | the `pax-keys` menu (40 x 32) on hard links, devices, FIFOs and `\0` files (5) |
+//! | `names` | 32 unusual names (blanks, controls, ` -> `, quotes, BOM, NFD, emoji, overlong and surrogate UTF-8, U+2028) x type (3) x header / pax / `L` |
+//! | `chains4` | every chain of exactly four headers over `x` `g` `L` `K` and empty `x` (5^4) x member (5) x tail (2) |
 //!
 //! Every archive is checked by `tests/bounded.rs`: if tarsync accepts it,
 //! all six reader models must list exactly tarsync's members.
@@ -1241,6 +1244,127 @@ fn meta_sizes(i: u64) -> Vec<u8> {
     out
 }
 
+// --------------------------------------------------------------- pax-types
+
+/// The `pax-keys` menu on the member types `pax-keys` leaves out.
+fn pax_types(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let k = PAX_KEYS[m.take(PAX_KEYS.len())];
+    let v = PAX_VALUES[m.take(PAX_VALUES.len())];
+    let t = b"1346\0"[m.take(5)];
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    meta(&mut out, b'x', &pax_record(k, v), POSIX);
+    let data: &[u8] = if t == 0 { b"evil" } else { b"" };
+    let link: &[u8] = if t == b'1' { b"pre" } else { b"" };
+    member(&mut out, &Hb::new(b"m", t, data.len() as u64, POSIX).link(link), data);
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
+// --------------------------------------------------------------- names
+
+const ODD_NAMES: [&[u8]; 32] = [
+    b"a b",
+    b"a ",
+    b" a",
+    b"-a",
+    b"a\tb",
+    b"a\rb",
+    b"a\x01b",
+    b"a\x7fb",
+    b"a -> b",
+    b"a link to b",
+    b"a\\nb",
+    b"a\"b",
+    b"a'b",
+    b"a\\",
+    b"\xef\xbf\xbd",
+    b"\xef\xbb\xbfa",
+    b"e\xcc\x81",
+    b"\xc3\xa9",
+    b"\xf0\x9f\x98\x80",
+    b"\xc0\xaf",
+    b"\xed\xa0\x80",
+    b"\xf4\x90\x80\x80",
+    b"\xe2\x80\xae",
+    b"\xc2\x85",
+    b"\xe2\x80\xa8",
+    b"a/\xc3\xa9",
+    b"a//b",
+    b"a/./b",
+    b"./a/",
+    b"a/.",
+    b"%s%n",
+    b"a:b",
+];
+
+/// Unusual but valid-looking names, through the header, pax `path` and `L`.
+fn names(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let raw = ODD_NAMES[m.take(ODD_NAMES.len())];
+    let t = b"052"[m.take(3)];
+    let via = m.take(3);
+    let mut name = raw.to_vec();
+    if t == b'5' && !name.ends_with(b"/") {
+        name.push(b'/');
+    }
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    let data: &[u8] = if t == b'0' { b"evil" } else { b"" };
+    // symlinks carry the name as their target too
+    let link: Vec<u8> = if t == b'2' { name.clone() } else { Vec::new() };
+    let hname: &[u8] = match via {
+        0 => &name,
+        1 => {
+            let mut r = pax_record(b"path", &name);
+            if t == b'2' {
+                r.extend_from_slice(&pax_record(b"linkpath", &name));
+            }
+            meta(&mut out, b'x', &r, POSIX);
+            if t == b'5' { b"m/" } else { b"m" }
+        }
+        _ => {
+            meta(&mut out, b'L', &[&name[..], b"\0"].concat(), GNU);
+            if t == b'5' { b"m/" } else { b"m" }
+        }
+    };
+    let mg = if via == 2 { GNU } else { POSIX };
+    let l: &[u8] = if via == 1 { b"m" } else { &link };
+    member(&mut out, &Hb::new(hname, t, data.len() as u64, mg).link(if t == b'2' { l } else { b"" }), data);
+    file(&mut out, b"post", b"post");
+    end(&mut out);
+    out
+}
+
+// --------------------------------------------------------------- chains4
+
+/// Chains of exactly four extension headers over the letters that can
+/// still be accepted together.
+fn chains4(i: u64) -> Vec<u8> {
+    let mut m = Mix(i);
+    let mut out = Vec::new();
+    file(&mut out, b"pre", b"pre!");
+    for _ in 0..4 {
+        letter(&mut out, [3, 4, 5, 7, 9][m.take(5)]);
+    }
+    let kind = m.take(5);
+    let tail = m.take(2) == 1;
+    match kind {
+        0 => member(&mut out, &Hb::new(b"m", b'0', 4, POSIX), b"evil"),
+        1 => member(&mut out, &Hb::new(b"m/", b'5', 0, POSIX), b""),
+        2 => member(&mut out, &Hb::new(b"m", b'2', 0, POSIX).link(b"pre"), b""),
+        3 => member(&mut out, &Hb::new(b"m", b'1', 0, POSIX).link(b"pre"), b""),
+        _ => {}
+    }
+    if tail {
+        file(&mut out, b"post", b"post");
+    }
+    end(&mut out);
+    out
+}
+
 // --------------------------------------------------------------- the union
 
 pub struct Space {
@@ -1249,7 +1373,7 @@ pub struct Space {
     pub make: fn(u64) -> Vec<u8>,
 }
 
-pub const SPACES: [Space; 17] = [
+pub const SPACES: [Space; 20] = [
     Space { name: "types", count: 256 * 8 * 3 * 2 * 2, make: types },
     Space { name: "numeric", count: 7 * NUM_ENCODINGS as u64 * 16 * 4 * 3, make: numeric },
     Space { name: "checksum", count: 12 * 2 * 4, make: checksum },
@@ -1267,6 +1391,9 @@ pub const SPACES: [Space; 17] = [
     Space { name: "long-names", count: 8 * 3 * 4 * 4 * 2, make: long_names },
     Space { name: "ustar-split", count: 5 * 2 * 4 * 2 * 2 * 2, make: ustar_split },
     Space { name: "meta-sizes", count: 4 * 8 * 3, make: meta_sizes },
+    Space { name: "pax-types", count: 40 * 32 * 5, make: pax_types },
+    Space { name: "names", count: 32 * 3 * 3, make: names },
+    Space { name: "chains4", count: 5 * 5 * 5 * 5 * 5 * 2, make: chains4 },
 ];
 
 /// |B|
