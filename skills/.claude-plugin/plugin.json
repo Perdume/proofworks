@@ -16,6 +16,8 @@
     "github-actions",
     "quartz",
     "eventbridge",
+    "git",
+    "gitignore",
     "ssrf",
     "parser-differential",
     "security-review",
@@ -26,7 +28,6 @@
     "lockfile",
     "supply-chain",
     "glob",
-    "gitignore",
     "dockerignore",
     "codeowners"
   ],

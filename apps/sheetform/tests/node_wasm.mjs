@@ -28,6 +28,12 @@ const run = (args) => {
 };
 const same = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: WASM and CLI differ\n${JSON.stringify(a).slice(0, 400)}\n${JSON.stringify(b).slice(0, 400)}`); };
 
+// The command line puts input, ok and findings (CLI.md) before the report the page gets.
+function report(line, input) {
+  const { input: got, ok, findings, ...rest } = JSON.parse(line);
+  if (got !== input || ok !== true || !Array.isArray(findings)) throw new Error(`${input}: CLI line without input, ok, findings`);
+  return rest;
+}
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sheetform-node-'));
 const pairs = [['a-mall.xlsx', 'a-invoice'], ['a-mall.xlsx', 'a-upload'], ['b-legacy.csv', 'b-invoice'], ['b-legacy.csv', 'b-upload'], ['c-merged.xlsx', 'c-invoice'], ['c-merged.xlsx', 'c-upload']];
 let files = 0;
@@ -40,7 +46,7 @@ for (const [src, name] of pairs) {
   const { meta, data } = call('convert', fs.readFileSync(srcPath), { plan: checked.plan, write: true });
   if (meta.error) throw new Error(`${name}: ${meta.error}`);
   const out = path.join(tmp, `${name}.${meta.ext}`);
-  const cliMeta = JSON.parse(run(['convert', srcPath, recipePath, '-o', out, '--json']));
+  const cliMeta = report(run(['convert', srcPath, recipePath, '-o', out, '--json']), srcPath);
   if (Buffer.compare(Buffer.from(data), fs.readFileSync(out)) !== 0) throw new Error(`${name}: WASM file differs from the CLI`);
   same(meta, cliMeta, `${name} report`);
   const preview = call('convert', fs.readFileSync(srcPath), { plan: checked.plan, write: false });
@@ -49,12 +55,12 @@ for (const [src, name] of pairs) {
 }
 for (const src of ['a-mall.xlsx', 'a-mall-next.xlsx', 'b-legacy.csv', 'c-merged.xlsx']) {
   const p = path.join(fixtures, 'sources', src);
-  same(call('open', fs.readFileSync(p), {}).meta, JSON.parse(run(['inspect', p, '--json'])), `${src} open`);
+  same(call('open', fs.readFileSync(p), {}).meta, report(run(['inspect', p, '--json']), p), `${src} open`);
 }
 for (const f of ['invoice-form.xlsx', 'upload-form.csv']) {
   const p = path.join(fixtures, 'forms', f);
   const form = call('form', fs.readFileSync(p), {}).meta;
-  same(form, JSON.parse(run(['form', p, '--json'])), `${f} form`);
+  same(form, report(run(['form', p, '--json']), p), `${f} form`);
   for (const src of ['a-mall.xlsx', 'b-legacy.csv', 'c-merged.xlsx']) {
     const sp = path.join(fixtures, 'sources', src);
     const headers = call('open', fs.readFileSync(sp), {}).meta.headers;

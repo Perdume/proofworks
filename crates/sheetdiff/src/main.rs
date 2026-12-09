@@ -24,7 +24,8 @@ const USAGE: &str = "sheetdiff: 엑셀·CSV 명단의 옛 판과 새 판 비교
   --any-order             (키 없이) 줄 순서가 바뀐 것은 무시
   --xlsx 파일             비교 보고서 .xlsx 저장
   --csv 파일              비교 결과 CSV 저장
-  --json                  결과를 JSON으로 출력
+  --json                  결과를 JSON 한 줄로 출력: input(두 파일), ok(같음), findings(바뀐
+                          종류마다 하나), 그 뒤에 화면이 받는 비교 결과
   -h, --help              이 도움말
   -V, --version           버전
 
@@ -138,8 +139,24 @@ fn real(args: &[String]) -> Result<bool, String> {
         std::fs::write(&p, report_csv(&c)).map_err(|e| format!("{p}: {e}"))?;
     }
     let s = c.summary();
+    let same = s.added + s.removed + s.changed_rows == 0;
     if json {
-        println!("{}", comparison_json(&c));
+        let cols = &c.diff.columns;
+        let mut found = Vec::new();
+        let mut add = |n: usize, rule: &str, sev: &str, msg: String| {
+            if n > 0 {
+                found.push(cli::finding_with(&format!("sheetdiff/{rule}"), sev, &msg, &format!("\"count\":{n}")));
+            }
+        };
+        add(cols.added.len(), "columns-added", "medium", format!("새 판에 생긴 열 {}개", cols.added.len()));
+        add(cols.removed.len(), "columns-removed", "medium", format!("새 판에서 없어진 열 {}개", cols.removed.len()));
+        add(s.added, "rows-added", "medium", format!("추가 {}줄", s.added));
+        add(s.removed, "rows-removed", "medium", format!("삭제 {}줄", s.removed));
+        add(s.changed_rows, "rows-changed", "medium", format!("바뀐 줄 {} (칸 {})", s.changed_rows, s.changed_cells));
+        add(s.moved, "rows-moved", "low", format!("자리만 옮긴 줄 {}", s.moved));
+        add(s.dup_keys, "duplicate-keys", "high", format!("키가 겹치는 값 {}개: 짝이 틀릴 수 있어요", s.dup_keys));
+        add(s.blank_keys, "blank-keys", "medium", format!("키가 빈 줄 {}", s.blank_keys));
+        println!("{}", cli::json_line_all(&files, same, &found, &comparison_json(&c)));
     } else {
         let basis = if c.key.is_empty() {
             "줄 순서대로 비교".to_string()
@@ -155,5 +172,5 @@ fn real(args: &[String]) -> Result<bool, String> {
             println!("주의: 키가 겹치는 값이 {}개 있어요", s.dup_keys);
         }
     }
-    Ok(s.added + s.removed + s.changed_rows == 0)
+    Ok(same)
 }
