@@ -19,6 +19,16 @@
 #                all three modes, also after tokens are rewritten
 #              - oracle: CRC-32/base62, CRC-24, Bech32, bignum, base64 and PyPI
 #                macaroons agree with research/secretscan/oracle.py
+#              - frames: every secret inside an Invalid finding (a key block that
+#                does not parse, a name that starts like a token's prefix, a JWT
+#                shape) is found as it is alone; examples under a name stay Invalid
+#              - pairing: a key after a BEGIN line that is not its own (named in a
+#                sentence, left from a cut-off copy) is found and hidden
+#              - decorated, collected: a key in the lines of a diff, quoted mail,
+#                a log with times or line numbers, or behind the name a log tool
+#                gives each line, is checked as the key it is
+#              - preview: the partial preview of a key block is one of 28 written
+#                texts, nothing copied from the block
 #              - robustness: 300,000 random texts without a panic, linear time on
 #                adversarial input; throughput; cli
 #
@@ -51,7 +61,7 @@ LOG := $(ROOT)/target/secretscan-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p secretscan -- --nocapture --test-threads 4 > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recall|false valid|one-edit|documented|false alarms by kind|baseline|roundtrip|oracle|robustness|linear time|throughput|cli):.*' $(LOG)
+	@grep -oE '(recall|false valid|one-edit|documented|false alarms by kind|baseline|roundtrip|oracle|frames|pairing|decorated|collected|preview|robustness|linear time|throughput|cli):.*' $(LOG)
 
 verify-full: verify oracle-drift keys deep
 
