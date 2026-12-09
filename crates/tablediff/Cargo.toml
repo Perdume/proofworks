@@ -1,0 +1,24 @@
+[package]
+name = "tablediff"
+version = "0.1.0"
+description = "Zero-dependency no_std table comparison: key column suggestions, keyed and unkeyed row diff with cell changes, duplicate and blank keys, moved rows, header alignment across many tables, and merge with de-duplication"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/tablediff"
+publish = false
+keywords = ["diff", "table", "csv", "spreadsheet", "merge"]
+categories = ["algorithms", "text-processing", "no-std"]
+
+[features]
+default = ["std"]
+# `std` adds std::error::Error for Error and the command line tool.
+std = []
+
+[dependencies]
+
+[[bin]]
+name = "tablediff"
+path = "src/bin/tablediff.rs"
+required-features = ["std"]
