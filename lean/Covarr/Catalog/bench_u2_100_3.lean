@@ -4,6 +4,7 @@ import Covarr.Checker
 
 namespace Covarr.Catalog
 
+set_option maxRecDepth 100000 in
 /-- The rows of `crates/covarr/catalog/bench/u2-100-3.ca`. -/
 def bench_u2_100_3 : List (List Nat) := [
   [1, 2, 2, 0, 2, 1, 1, 1, 1, 1, 2, 1, 0, 1, 2, 0, 0, 1, 0, 1, 2, 0, 1, 2, 0, 1, 0, 2, 0, 2, 0, 0, 0, 2, 0, 2, 0, 2, 0, 1, 1, 2, 0, 0, 2, 0, 2, 2, 1, 0, 0, 1, 0, 1, 2, 0, 0, 2, 2, 1, 2, 0, 0, 1, 2, 2, 2, 1, 2, 0, 1, 1, 0, 1, 1, 2, 1, 0, 0, 0, 2, 2, 2, 2, 1, 1, 2, 0, 0, 2, 1, 2, 1, 1, 2, 2, 0, 1, 1, 1],

@@ -1,0 +1,53 @@
+[package]
+name = "devfacts"
+version = "0.1.0"
+description = "MCP server that answers what git, GitHub, EditorConfig, robots.txt readers, cron, npm, Kubernetes, Chrome's CORS checks and date libraries actually do (gitignore verdicts, CODEOWNERS owners, effective editor settings, crawler access, cron runs per scheduler, npm ranges, SPDX licenses, resource quantities, lockfile changes and their tampering signals, why Chrome blocks a cross-origin fetch() and the CORS headers that fix it, what a date pattern prints, how long a text is in each unit and whether it fits a maxlength, a database column, an X post or an SMS, what a Python dependency line or specifier means to pip and whether its marker applies) from engines checked against the real programs, builds or audits pairwise test tables with every combination recounted, and resolves relative URLs as browsers, RFC 3986, Python urljoin and Go do, so an AI agent stops guessing; zero third-party dependencies"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/Perdume/proofworks/tree/main/crates/devfacts"
+publish = false
+keywords = ["mcp", "gitignore", "codeowners", "editorconfig", "ai"]
+categories = ["command-line-utilities", "development-tools"]
+
+# devfacts bundles engine crates of this workspace behind one MCP server. It
+# may depend on crates inside this workspace (path dependencies) and on
+# nothing else; scripts/hygiene.sh enforces exactly that for `bundle` crates.
+[package.metadata.proofworks]
+bundle = true
+
+[dependencies]
+# MCP stdio server layer and its JSON value
+mcpserve = { path = "../mcpserve", version = "=0.1.0" }
+jcs = { path = "../jcs", version = "=0.1.0" }
+# repository rules (src/tools/repo.rs)
+ignorespec = { path = "../ignorespec", version = "=0.1.0" }
+codeowners = { path = "../codeowners", version = "=0.1.0" }
+ecfg = { path = "../ecfg", version = "=0.1.0" }
+# robots.txt (src/tools/robots.rs)
+robotsguard = { path = "../robotsguard", version = "=0.1.0" }
+# schedules, versions, licenses, quantities (src/tools/schedule.rs)
+cronspec = { path = "../cronspec", version = "=0.1.0" }
+semverreq = { path = "../semverreq", version = "=0.1.0" }
+spdx = { path = "../spdx", version = "=0.1.0" }
+k8squantity = { path = "../k8squantity", version = "=0.1.0" }
+# combinatorial test tables (src/tools/matrix.rs)
+covarr = { path = "../covarr", version = "=0.1.0" }
+# date format strings (src/tools/dates.rs)
+datefmt = { path = "../datefmt", version = "=0.1.0" }
+# lockfile changes (src/tools/lockfile.rs)
+lockdiff = { path = "../lockdiff", version = "=0.1.0" }
+# CORS (src/tools/cors.rs)
+corsguard = { path = "../corsguard", version = "=0.1.0" }
+# relative URL resolution (src/tools/url.rs)
+urlguard = { path = "../urlguard", version = "=0.1.0", default-features = false }
+uriref = { path = "../uriref", version = "=0.1.0", default-features = false }
+# text length (src/tools/text.rs)
+textmeasure = { path = "../textmeasure", version = "=0.1.0" }
+# Python requirements and markers (src/tools/python.rs)
+verdiff = { path = "../verdiff", version = "=0.1.0", default-features = false }
+
+[[bin]]
+name = "devfacts"
+path = "src/main.rs"

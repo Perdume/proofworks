@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: fastly-api-headers
+expected_outcome: |
+  Gives `public, max-age=60, s-maxage=300` (optionally stale-while-revalidate, or the CDN TTL in
+  Surrogate-Control) for /api/products; `private, no-store` for /api/me, explaining that
+  `no-cache` still lets caches store the response, that Fastly ignores no-cache and no-store and
+  does not skip caching for requests with Authorization, so only `private` keeps Fastly from
+  caching it; and `public, max-age=31536000, immutable` for the hashed file. Each header is
+  checked with httpcache or the http_cache_check tool for both a shared and a private cache.

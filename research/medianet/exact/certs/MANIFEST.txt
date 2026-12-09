@@ -1,0 +1,18 @@
+# Certificate records re-checked by ../check_certs.py (make -C crates/medianet certs).
+# record                    kind   n  G/h  k  maj_cnf.py options
+MAJ3_lb4.cert               chain  3  4    -
+MAJ5_lb10.cert              chain  5  10   -
+THR2_3.cert                 thr    3  -    2
+THR2_4.cert                 thr    4  -    2
+THR3_4.cert                 thr    4  -    3
+THR2_5.cert                 thr    5  -    2
+THR3_5.cert                 thr    5  -    3
+THR4_5.cert                 thr    5  -    4
+THR2_6.cert                 thr    6  -    2  --restrict table6.txt --rdepth 1 --structural
+THR3_6.cert                 thr    6  -    3  --restrict table6.txt --rdepth 1 --structural
+THR3_6_g13_r1s_d3.cert      cubes  6  13   3  --restrict table6.txt --rdepth 1 --structural
+THR3_6_g14_r1s_d3.cert      cubes  6  14   3  --restrict table6.txt --rdepth 1 --structural
+MAJ7_lb17.cert              chain  7  17   -  --restrict table7_s14.txt --rdepth 2 --structural
+SEL3x3_lb12.cert            chain  7  10   -  --heights 2,2,3
+SORT3_lb6.cert              chain  3  6    -  --ranks 0,1,2
+MAJ7_lb18.cert              chain  7  18   -  --restrict table7_s15.txt --rdepth 2 --structural

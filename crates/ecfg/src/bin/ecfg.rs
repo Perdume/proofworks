@@ -9,6 +9,31 @@ use std::path::{Path, PathBuf};
 
 use ecfg::{matches, resolve, EcFile};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
+const USAGE: &str = "\
+ecfg - EditorConfig properties exactly as the reference implementations
+resolve them (full glob: **, {a,b}, {1..9}, [seq]; root=true)
+
+usage:
+  ecfg [--json] PATH...                    resolve the properties of each file
+  ecfg match CONFIG-PATH PATTERN PATH      print 1 if the section PATTERN of the
+                                           .editorconfig at CONFIG-PATH matches PATH, else 0
+
+PATH is resolved against the current directory; .editorconfig files are read
+from its directory upwards until one says root=true. For each PATH prints
+KEY=VALUE lines (with several PATHs, each block starts with '# PATH').
+
+options:
+  --json         print one JSON object per PATH: {\"input\", \"ok\", \"properties\": {KEY: VALUE}}
+  -h, --help     print this help
+  -V, --version  print the version
+
+exit status: 0 success (match: the pattern matches), 1 match: it does not,
+2 usage or I/O error
+";
+
 fn collect(target: &str) -> Vec<EcFile> {
     let mut files = Vec::new();
     let mut dir = Path::new(target).parent().map(PathBuf::from);
@@ -25,19 +50,51 @@ fn collect(target: &str) -> Vec<EcFile> {
     files
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() {
-        eprintln!("usage: ecfg <path> | ecfg match <config> <pattern> <path>");
-        std::process::exit(2);
+fn absolute(p: &str) -> String {
+    if Path::new(p).is_absolute() {
+        return p.to_string();
     }
-    if args[0] == "match" && args.len() == 4 {
-        println!("{}", if matches(&args[1], &args[2], &args[3]) { 1 } else { 0 });
+    match std::env::current_dir() {
+        Ok(d) => d.join(p).to_string_lossy().into_owned(),
+        Err(e) => cli::fatal(format_args!("cannot read the current directory: {e}")),
+    }
+}
+
+fn main() {
+    cli::std_flags(USAGE);
+    let (flags, ops) = cli::flags_and_operands(&["--json"]);
+    let json = !flags.is_empty();
+    if ops.is_empty() {
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing PATH");
+    }
+    if ops[0] == "match" {
+        let [_, config, pat, path] = ops.as_slice() else {
+            cli::usage_error("want: match CONFIG-PATH PATTERN PATH");
+        };
+        let m = matches(config, pat, path);
+        println!("{}", if m { 1 } else { 0 });
+        if !m {
+            std::process::exit(cli::EXIT_FAIL);
+        }
         return;
     }
-    let target = &args[0];
-    let files = collect(target);
-    for (k, v) in resolve(target, &files) {
-        println!("{k}={v}");
+    let many = ops.len() > 1;
+    for p in &ops {
+        let target = absolute(p);
+        let files = collect(&target);
+        let props = resolve(&target, &files);
+        if json {
+            let kv: Vec<String> =
+                props.iter().map(|(k, v)| format!("{}:{}", cli::json_str(k), cli::json_str(v))).collect();
+            println!("{{\"input\":{},\"ok\":true,\"properties\":{{{}}}}}", cli::json_str(p), kv.join(","));
+            continue;
+        }
+        if many {
+            println!("# {p}");
+        }
+        for (k, v) in props {
+            println!("{k}={v}");
+        }
     }
 }

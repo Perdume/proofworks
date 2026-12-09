@@ -92,3 +92,35 @@ fn absolute_reference_is_returned_normalized() {
     }
     println!("robustness: {n} absolute-with-authority references resolve to themselves (dot-normalized)");
 }
+
+/// The Python and Go join models never panic on hostile pairs (brackets,
+/// escapes, controls, non-ASCII, the characters NFKC turns into delimiters),
+/// and an error always names the argument that could not be parsed.
+#[test]
+fn join_models_never_panic() {
+    let mut rng = Rng(0x5EED_0F10_1015);
+    let soup: &[&str] = &[
+        "a", "B", "1", "/", "//", ".", "..", ":", "?", "#", "@", "[", "]", "%", "%2", "%41", "%25", "%zz", "\\", " ",
+        "\t", "\n", "\u{0}", "\u{7f}", "é", "\u{2100}", "\u{FF0F}", "v1.", "::1", "1.2.3.4", "http:", "x:", ";", "*",
+    ];
+    let n = 300_000u64;
+    let mut errors = (0u64, 0u64);
+    for _ in 0..n {
+        let pick = |rng: &mut Rng| -> String {
+            (0..rng.below(9)).map(|_| soup[rng.below(soup.len() as u64) as usize]).collect()
+        };
+        let base = format!("{}{}", ["http://", "foo:", "file:///", "", "s3://"][rng.below(5) as usize], pick(&mut rng));
+        let r = pick(&mut rng);
+        if let Err(e) = uriref::python::urljoin(&base, &r) {
+            errors.0 += 1;
+            if e.in_base {
+                assert!(uriref::python::urlparse(&base, "").is_err(), "{base:?}");
+            }
+        }
+        if let Err(e) = uriref::go::resolve_reference(&base, &r) {
+            errors.1 += 1;
+            assert_eq!(e.in_base, uriref::go::parse(&base).is_err(), "{base:?} {r:?}");
+        }
+    }
+    println!("robustness: {n} hostile pairs through the python and go join models without a panic ({} / {} errors)", errors.0, errors.1);
+}

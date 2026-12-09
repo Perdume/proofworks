@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: npm-zero-caret-update
+expected_outcome: |
+  Says no: npm reads ^0.2.3 as >=0.2.3 <0.3.0 (a caret on 0.x pins the minor), so npm update
+  stays on 0.2.x. Shows this with semverreq (or the semver_check tool) on 0.2.x and 0.3.0,
+  proposes ^0.3.0 (or ~0.3.0 / >=0.3.0 <0.4.0) and tests it against 0.3.x and 0.4.0.

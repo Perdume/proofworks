@@ -8,6 +8,9 @@ use ghaflow::value::write_json_string as jstr;
 use ghaflow::workflow::{self, Inputs, JobReport, Outcome};
 use ghaflow::{parse_json, Value};
 
+#[path = "../cli_std.rs"]
+mod cli;
+
 const HELP: &str = "\
 ghaflow - the jobs a GitHub Actions strategy.matrix really produces
 
@@ -23,7 +26,8 @@ Commands:
            its matrix values. Exit 1 if GitHub would reject a matrix.
   check    Report matrices GitHub rejects, include entries that add a job
            instead of extending one, exclude entries that remove nothing,
-           duplicate jobs, and values such as 3.10 that GitHub reads as 3.1.
+           duplicate jobs, an exclude that removes every job, and values such
+           as 3.10 that GitHub reads as 3.1.
            Exit 1 if there is anything to report.
 
 Options:
@@ -33,7 +37,8 @@ Options:
   --set KEY=JSON    Value for one vector, include or exclude written as
                     ${{ ... }} (applies to --job, or to every job).
   --name NAME       Job name for --matrix without a workflow (default: job).
-  --json            One JSON object per job on stdout.
+  --json            One JSON line per job on stdout: input, ok, findings,
+                    then the job's matrix report.
   -h, --help        Show this help.
   -V, --version     Show the version.
 
@@ -65,8 +70,8 @@ fn usage_error(msg: &str) -> ExitCode {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        print!("{}", HELP);
-        return ExitCode::SUCCESS;
+        eprint!("{}", HELP);
+        return ExitCode::from(2);
     }
     if args.iter().any(|a| a == "-h" || a == "--help") {
         print!("{}", HELP);
@@ -234,6 +239,8 @@ fn note_parts(n: &Note, include: &[Value], exclude: &[Value]) -> (String, String
             format!("include[{}] replaces '{}' added by an earlier include in {} job{}", index, key, jobs, if *jobs == 1 { "" } else { "s" }),
         ),
         Note::DuplicateJob { first, second } => ("duplicate-job".into(), format!("jobs {} and {} have the same matrix values", first + 1, second + 1)),
+        Note::AllExcluded => ("all-excluded".into(), "exclude removes every combination, so the job runs once with a null matrix".into()),
+        Note::KeyIgnored { key, kept } => ("key-ignored".into(), format!("matrix key '{}' repeats '{}' (keys are case-insensitive); GitHub keeps the first and ignores it", key, kept)),
     }
 }
 
@@ -343,7 +350,17 @@ fn print_report(file: Option<&str>, r: &JobReport, json: bool, check: bool) -> (
             s.push('}');
         }
         s.push_str("]}");
-        println!("{}", s);
+        // The shared fields first (CLI.md): rejected matrices and warning
+        // notes are findings; a line is ok when it would not fail the run.
+        let mut found: Vec<String> = Vec::new();
+        if let Some(e) = &error {
+            found.push(cli::finding_json("ghaflow/rejected", "high", e));
+        }
+        for (k, w, m) in &notes {
+            found.push(cli::finding_json(&format!("ghaflow/{}", k), if *w { "medium" } else { "low" }, m));
+        }
+        let ok = !(rejected || (check && findings));
+        println!("{}", cli::json_line(file.unwrap_or("--matrix"), ok, &found, &s));
         return (rejected, findings);
     }
 

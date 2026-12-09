@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: old-bundle-after-deploy
+expected_outcome: |
+  Explains that index.html has no Cache-Control or Expires but has Last-Modified, so browsers
+  give it heuristic freshness (about 10% of the time since it was last modified: 3 days for a
+  page modified 30 days before), and keep using the old index.html, which imports hashed chunks
+  the deploy removed. The hashed assets are fine (one year, immutable). Fix: send
+  `Cache-Control: no-cache` (stored, revalidated with the ETag on every use) for index.html and
+  other un-hashed entry points, keep `public, max-age=31536000, immutable` only for hashed
+  files, and keep the previous build's assets on the server for a while after a deploy. Verdicts
+  computed with httpcache or the http_cache_check tool.
