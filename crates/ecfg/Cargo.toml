@@ -1,0 +1,21 @@
+[package]
+name = "ecfg"
+version = "0.1.0"
+description = "Zero-dependency EditorConfig core: parse .editorconfig, match target paths (full glob: **, {a,b}, {1..9}, [seq]), walk root=true, and resolve properties exactly as the reference implementations do"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+keywords = ["editorconfig", "glob", "config", "formatter", "no_std"]
+categories = ["parser-implementations", "config", "no-std"]
+
+[dependencies]
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "ecfg"
+required-features = ["std"]

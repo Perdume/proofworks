@@ -34,6 +34,7 @@
 | 21 | hexguard | strict hex 디코더 + 3자 불일치 탐지기 | Go encoding/hex · Python bytes.fromhex · Node Buffer.from | **구현됨 (crates/hexguard, 이 스레드, make verify 통과)** |
 | 22 | pctguard | strict percent(`%XX`) 디코더 + 3자 불일치 탐지기 | Python unquote · Node decodeURIComponent · Go QueryUnescape/PathUnescape | **구현됨 (crates/pctguard, 이 스레드, make verify 통과)** |
 | 23 | imgref | distribution 정규형 이미지 레퍼런스 파서 + 3자 불일치 탐지기 (공급망) | distribution/reference · containerd · go-containerregistry (실제 Go 라이브러리) | **구현됨 (crates/imgref, 이 스레드, golden 52행 0 불일치, make verify 통과)** |
+| 24 | ecfg | 무의존 EditorConfig 코어 (글롭 `**`·`{a,b}`·`{1..9}`·`[seq]` + root 워크 + 속성 전처리) | 공식 EditorConfig Python core v0.17.1 (적합성 스위트 통과) | **구현됨 (crates/ecfg, 이 스레드, 레퍼런스 대조 1099케이스 0 불일치, make verify 통과)** |
 
 ## 보안 파서 패리티 스위트
 
@@ -76,7 +77,7 @@
 
 ## 구현 현황 요약 (2026-12-09)
 
-- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref**(이 스레드).
+- **구현 완료(crates/, main 병합)**: covarr·medianet·sortnet·tarsync(1차), ignorespec·cronspec·patchguard·dotenv-canon(2차), fastdate·floatproof(3차), k8squantity(+ffi)·hclguard·dockerguard·gitconfig·tomlguard, urlguard·mimeguard·dataurlguard·ipresolve, **qsguard·jsonguard·numguard·floatparse·hexguard·pctguard·imgref·ecfg**(이 스레드).
 - **진행중(-core 브랜치)**: b64strict.
 - **multiguard**(15차): 구현됨 (crates/multiguard). 48개 규칙, 11개 실제 파서 차분에서 타깃별 위반 0. formidable 결함 3건(동명 파일 순서 뒤섞임, boundary 키워드로 파서 오선택) 등 FINDINGS 18건, 가용성 문제 1건은 메인테이너 통지 전까지 공개 보류.
 - **요청됨(스레드 대기)**: idnaguard, cookieguard.
@@ -104,4 +105,12 @@
 |---|---|---|
 | imgref | 이미지 레퍼런스 정규화(공급망) | `nginx` → distribution/containerd `docker.io` / go-containerregistry `index.docker.io`; `nginx:1.2@sha256:…` → distribution 태그 유지 / containerd·gcr 태그 버림; `MyReg/nginx` → distribution 호스트 수용 / gcr 거부 |
 
-남은 미소유 시드: CODEOWNERS 매칭(GitHub vs GitLab), 버전 범위 번역(npm/cargo/pip/maven), .editorconfig 해석. glob(ignorespec PR #56)·보안 스위트는 소유됨.
+남은 미소유 시드: CODEOWNERS 매칭(GitHub vs GitLab), 버전 범위 번역(npm/cargo/pip/maven). glob(ignorespec PR #56)·보안 스위트는 소유됨.
+
+## 개발 설정 레이어 (24차~)
+
+24차부터는 "실행 가능한 레퍼런스/적합성 스위트가 있는 개발 환경 설정 포맷"으로 확장. 오라클은 공식 레퍼런스 구현 1개면 충분(Track D).
+
+| 크레이트 | 레이어 | 오라클 / 핵심 |
+|---|---|---|
+| ecfg | `.editorconfig` 속성 해석 | 공식 EditorConfig Python core v0.17.1(적합성 스위트 통과). 글롭 `**`/`{a,b}`/`{1..9}`/`[seq]` + root 워크 + indent/tab 전처리. no_std·wasm. 1099케이스 0 불일치 |
