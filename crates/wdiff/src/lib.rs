@@ -81,8 +81,13 @@ impl Default for Options {
 
 impl Options {
     /// Every difference is reported, spacing included: `apply(a, &diff(a, b, &EXACT)) == b`.
-    pub const EXACT: Options =
-        Options { ignore_space: false, ignore_number_format: false, ignore_line_breaks: false, moves: true, chars: true };
+    pub const EXACT: Options = Options {
+        ignore_space: false,
+        ignore_number_format: false,
+        ignore_line_breaks: false,
+        moves: true,
+        chars: true,
+    };
 }
 
 /// The shape of a change.

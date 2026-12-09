@@ -134,7 +134,16 @@ impl Aligner {
     /// Myers' diff of `a[alo..ahi]` and `b[blo..bhi]` (divide and conquer on the middle snake,
     /// explicit stack). Pushes the matched pairs, unsorted.
     #[allow(clippy::too_many_arguments)]
-    fn myers(&mut self, a: &[u32], b: &[u32], alo: usize, ahi: usize, blo: usize, bhi: usize, out: &mut Vec<(u32, u32)>) {
+    fn myers(
+        &mut self,
+        a: &[u32],
+        b: &[u32],
+        alo: usize,
+        ahi: usize,
+        blo: usize,
+        bhi: usize,
+        out: &mut Vec<(u32, u32)>,
+    ) {
         let mut stack = vec![(alo, ahi, blo, bhi)];
         while let Some((mut alo, mut ahi, mut blo, mut bhi)) = stack.pop() {
             while alo < ahi && blo < bhi && a[alo] == b[blo] {
@@ -227,9 +236,10 @@ impl Aligner {
     }
 }
 
-/// Removes matches that only fragment a change (the "semantic cleanup" of diff-match-patch):
-/// a run of matched items is dropped when its weight is at most the larger side of the change
-/// before it and at most the larger side of the change after it. Runs that hold an item for
+/// Removes matches that only fragment a change (after the "semantic cleanup" of
+/// diff-match-patch, but stricter): a run of matched items is dropped when its weight is at most
+/// half the larger side of the change before it and of the change after it, so two separate
+/// edits with a short word between them stay two. Runs that hold an item for
 /// which `hard` is true (a paragraph break) are kept. `pairs` must be sorted and increasing on
 /// both sides; `na`, `nb` are the sequence lengths; weights are per item. One pass with a stack:
 /// dropping a run merges the changes around it, and the run before is checked again.
@@ -252,9 +262,8 @@ pub(crate) fn cleanup(
         hard: bool,
         before: (u64, u64),
     }
-    let sum = |a0: usize, a1: usize, b0: usize, b1: usize| -> (u64, u64) {
-        ((a0..a1).map(wa).sum(), (b0..b1).map(wb).sum())
-    };
+    let sum =
+        |a0: usize, a1: usize, b0: usize, b1: usize| -> (u64, u64) { ((a0..a1).map(wa).sum(), (b0..b1).map(wb).sum()) };
     let mut kept: Vec<Run> = Vec::new();
     let mut dropped = false;
     let (mut ea, mut eb) = (0usize, 0usize);
@@ -274,8 +283,8 @@ pub(crate) fn cleanup(
             if !t.hard
                 && pre.0 + pre.1 > 0
                 && post.0 + post.1 > 0
-                && t.wa <= pre.0.max(pre.1)
-                && t.wa <= post.0.max(post.1)
+                && 2 * t.wa <= pre.0.max(pre.1)
+                && 2 * t.wa <= post.0.max(post.1)
             {
                 change = (pre.0 + t.wa + post.0, pre.1 + t.wb + post.1);
                 kept.pop();

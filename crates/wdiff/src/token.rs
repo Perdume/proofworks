@@ -84,16 +84,56 @@ fn is_letter(c: char) -> bool {
 pub(crate) fn is_open(c: char) -> bool {
     matches!(
         c,
-        '(' | '[' | '{' | '<' | '（' | '［' | '｛' | '＜' | '〈' | '《' | '「' | '『' | '【' | '〔' | '〖' | '〘' | '〚' | '“'
-            | '‘' | '«' | '‹'
+        '(' | '['
+            | '{'
+            | '<'
+            | '（'
+            | '［'
+            | '｛'
+            | '＜'
+            | '〈'
+            | '《'
+            | '「'
+            | '『'
+            | '【'
+            | '〔'
+            | '〖'
+            | '〘'
+            | '〚'
+            | '“'
+            | '‘'
+            | '«'
+            | '‹'
     )
 }
 
 pub(crate) fn is_close(c: char) -> bool {
     matches!(
         c,
-        ')' | ']' | '}' | '>' | '）' | '］' | '｝' | '＞' | '〉' | '》' | '」' | '』' | '】' | '〕' | '〗' | '〙' | '〛' | '”'
-            | '’' | '»' | '›' | '"' | '\'' | '＂' | '＇'
+        ')' | ']'
+            | '}'
+            | '>'
+            | '）'
+            | '］'
+            | '｝'
+            | '＞'
+            | '〉'
+            | '》'
+            | '」'
+            | '』'
+            | '】'
+            | '〕'
+            | '〗'
+            | '〙'
+            | '〛'
+            | '”'
+            | '’'
+            | '»'
+            | '›'
+            | '"'
+            | '\''
+            | '＂'
+            | '＇'
     )
 }
 
@@ -137,10 +177,13 @@ fn scan_number(s: &str, i: usize) -> usize {
             break;
         }
     }
-    // One decimal part, unless another `.digit` follows (a dotted date or a section number).
+    // One decimal part, unless another `.digit` follows or `digit.` precedes (a dotted date or a
+    // section number: `2026.12.9` is three numbers).
     if j < b.len() && b[j] == b'.' && digit_len(s, j + 1).is_some() {
         let k = skip_digits(s, j + 1);
-        let dotted = k < b.len() && b[k] == b'.' && digit_len(s, k + 1).is_some();
+        let after = k < b.len() && b[k] == b'.' && digit_len(s, k + 1).is_some();
+        let before = i >= 1 && b[i - 1] == b'.' && s[..i - 1].chars().next_back().and_then(digit_value).is_some();
+        let dotted = after || before;
         if !dotted {
             j = k;
         }
@@ -394,4 +437,59 @@ pub fn tokens(text: &str, ignore_line_breaks: bool) -> Vec<(Range<usize>, TokenK
 /// Number of characters that are not white space.
 pub(crate) fn visible_chars(s: &str) -> usize {
     s.chars().filter(|&c| !is_space(c)).count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::string::String;
+
+    fn toks(s: &str) -> Vec<(&str, TokenKind)> {
+        tokens(s, false).into_iter().map(|(r, k)| (&s[r], k)).collect()
+    }
+
+    #[test]
+    fn korean_tokens() {
+        use TokenKind::*;
+        assert_eq!(
+            toks("금 9,400,000원(부가세 별도)을"),
+            [
+                ("금", Word),
+                ("9,400,000", Number),
+                ("원", Word),
+                ("(", Open),
+                ("부가세", Word),
+                ("별도", Word),
+                (")", Close),
+                ("을", Word)
+            ]
+        );
+        assert_eq!(
+            toks("2026.12.9."),
+            [("2026", Number), (".", Symbol), ("12", Number), (".", Symbol), ("9", Number), (".", Symbol)]
+        );
+        assert_eq!(toks("3.5%"), [("3.5", Number), ("%", Symbol)]);
+        assert_eq!(toks("1,2,3"), [("1", Number), (",", Symbol), ("2", Number), (",", Symbol), ("3", Number)]);
+        assert_eq!(toks("①제5조"), [("①", Symbol), ("제", Word), ("5", Number), ("조", Word)]);
+        assert_eq!(toks("가\r\n\r\n나"), [("가", Word), ("\r\n\r\n", Para), ("나", Word)]);
+        assert_eq!(tokens("가\n나", true).len(), 2);
+        assert_eq!(tokens("가\n\n나", true).len(), 3);
+        assert!(toks("  가  ").len() == 1);
+    }
+
+    #[test]
+    fn keys() {
+        let mut s = String::new();
+        let mut k = |t: &str, kind| {
+            key_text(t, kind, &mut s);
+            s.clone()
+        };
+        assert_eq!(k("1,000,000", TokenKind::Number), k("1000000", TokenKind::Number));
+        assert_eq!(k("０５", TokenKind::Number), k("5", TokenKind::Number));
+        assert_eq!(k("3.50", TokenKind::Number), k("3.5", TokenKind::Number));
+        assert_eq!(k("3.0", TokenKind::Number), "#3");
+        assert_ne!(k("3.05", TokenKind::Number), k("3.5", TokenKind::Number));
+        assert_eq!(k("\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}", TokenKind::Word), k("한글", TokenKind::Word));
+        assert_eq!(k("（", TokenKind::Open), k("(", TokenKind::Open));
+    }
 }

@@ -81,11 +81,17 @@ fn run_case(seed: u64, paras: usize, edits: usize, moves: usize, templated: bool
                 let k = d
                     .hunks
                     .iter()
-                    .position(|h| h.kind == Kind::Move && h.a_range.start <= span_a.start && h.a_range.end >= span_a.end)
+                    .position(|h| {
+                        h.kind == Kind::Move && h.a_range.start <= span_a.start && h.a_range.end >= span_a.end
+                    })
                     .unwrap_or_else(|| panic!("move not found: {e:?}\n{}", ctx()));
                 let p = d.hunks[k].pair.unwrap();
                 let o = &d.hunks[p];
-                assert!(o.b_range.start <= span_b.start && o.b_range.end >= span_b.end, "move lands elsewhere\n{}", ctx());
+                assert!(
+                    o.b_range.start <= span_b.start && o.b_range.end >= span_b.end,
+                    "move lands elsewhere\n{}",
+                    ctx()
+                );
                 assert_eq!(!d.hunks[k].parts.is_empty(), *edited, "edited move parts\n{}", ctx());
                 explained[k] = true;
                 explained[p] = true;
@@ -94,13 +100,30 @@ fn run_case(seed: u64, paras: usize, edits: usize, moves: usize, templated: bool
         }
     }
     for (k, h) in d.hunks.iter().enumerate() {
-        assert!(explained[k], "hunk {k} {:?} {:?} -> {:?} matches no edit\n{}", h.kind, &a[h.a_range.clone()], h.new, ctx());
+        assert!(
+            explained[k],
+            "hunk {k} {:?} {:?} -> {:?} matches no edit\n{}",
+            h.kind,
+            &a[h.a_range.clone()],
+            h.new,
+            ctx()
+        );
     }
 }
 
 #[test]
 fn random_revisions() {
-    let mut t = Tally { cases: 0, edits: 0, found: 0, classed: 0, class_ok: 0, moves: 0, moves_found: 0, hunks: 0, as_moves: 0 };
+    let mut t = Tally {
+        cases: 0,
+        edits: 0,
+        found: 0,
+        classed: 0,
+        class_ok: 0,
+        moves: 0,
+        moves_found: 0,
+        hunks: 0,
+        as_moves: 0,
+    };
     let mut r = Rng(0x5EED_0001);
     for case in 0..3000u64 {
         let paras = r.range(1, 40);
@@ -121,7 +144,17 @@ fn random_revisions() {
 /// paragraph is similar to every other one.
 #[test]
 fn templated_revisions() {
-    let mut t = Tally { cases: 0, edits: 0, found: 0, classed: 0, class_ok: 0, moves: 0, moves_found: 0, hunks: 0, as_moves: 0 };
+    let mut t = Tally {
+        cases: 0,
+        edits: 0,
+        found: 0,
+        classed: 0,
+        class_ok: 0,
+        moves: 0,
+        moves_found: 0,
+        hunks: 0,
+        as_moves: 0,
+    };
     let mut r = Rng(0x5EED_0002);
     for case in 0..1500u64 {
         let paras = r.range(1, 60);

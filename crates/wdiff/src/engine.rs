@@ -197,8 +197,7 @@ pub(crate) fn diff(a: &str, b: &str, opts: &Options) -> Diff {
                 } else {
                     Kind::Replace
                 };
-                let parts =
-                    if kind == Kind::Replace && opts.chars { char_parts(a, b, &r.a, &r.b) } else { Vec::new() };
+                let parts = if kind == Kind::Replace && opts.chars { char_parts(a, b, &r.a, &r.b) } else { Vec::new() };
                 (kind, class, parts)
             }
         };
@@ -609,14 +608,9 @@ fn region(
         let t = &s.toks[f[i] as usize];
         if t.kind == TokenKind::Para { 0 } else { s.text[t.range()].chars().count() as u64 }
     };
-    cleanup(
-        &mut pairs,
-        fa.len(),
-        fb.len(),
-        &|i| weight(sa, &fa, i),
-        &|j| weight(sb, &fb, j),
-        &|i| sa.toks[fa[i] as usize].key == PARA_KEY,
-    );
+    cleanup(&mut pairs, fa.len(), fb.len(), &|i| weight(sa, &fa, i), &|j| weight(sb, &fb, j), &|i| {
+        sa.toks[fa[i] as usize].key == PARA_KEY
+    });
     let (mut i, mut j) = (ra.start, rb.start);
     for k in 0..=pairs.len() {
         let (ta, tb) = match pairs.get(k) {
@@ -721,19 +715,14 @@ fn tidy(sa: &Side, sb: &Side, raw: Vec<Raw>) -> Vec<Raw> {
     for mut r in raw {
         if r.mv.is_none() {
             // Common white space at the start and at the end.
-            loop {
-                let (Some(x), Some(y)) = (a[r.a.clone()].chars().next(), b[r.b.clone()].chars().next()) else { break };
+            while let (Some(x), Some(y)) = (a[r.a.clone()].chars().next(), b[r.b.clone()].chars().next()) {
                 if x != y || !is_space(x) {
                     break;
                 }
                 r.a.start += x.len_utf8();
                 r.b.start += y.len_utf8();
             }
-            loop {
-                let (Some(x), Some(y)) = (a[r.a.clone()].chars().next_back(), b[r.b.clone()].chars().next_back())
-                else {
-                    break;
-                };
+            while let (Some(x), Some(y)) = (a[r.a.clone()].chars().next_back(), b[r.b.clone()].chars().next_back()) {
                 if x != y || !is_space(x) {
                     break;
                 }

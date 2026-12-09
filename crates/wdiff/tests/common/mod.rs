@@ -46,11 +46,13 @@ pub fn commas(n: u64) -> String {
 }
 
 const SYL: &[&str] = &[
-    "가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타", "파", "하", "계", "약", "서", "명", "정", "산", "용",
-    "역", "대", "금", "지", "급", "기", "간", "해", "제", "통", "보", "책", "임", "손", "배", "상", "의", "무", "권", "리", "관",
-    "리", "검", "수", "납", "품", "설", "치", "운", "영", "유", "지", "비", "밀", "준", "수", "변", "경",
+    "가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타", "파", "하", "계", "약", "서", "명", "정",
+    "산", "용", "역", "대", "금", "지", "급", "기", "간", "해", "제", "통", "보", "책", "임", "손", "배", "상", "의",
+    "무", "권", "리", "관", "리", "검", "수", "납", "품", "설", "치", "운", "영", "유", "지", "비", "밀", "준", "수",
+    "변", "경",
 ];
-const PARTICLES: &[&str] = &["은", "는", "이", "가", "을", "를", "에", "에게", "의", "로", "으로", "와", "과", "도", ""];
+const PARTICLES: &[&str] =
+    &["은", "는", "이", "가", "을", "를", "에", "에게", "의", "로", "으로", "와", "과", "도", ""];
 const VERBS: &[&str] = &["한다.", "하여야 한다.", "할 수 있다.", "하지 아니한다.", "본다.", "정한다."];
 
 /// A word of 2–4 random syllables with an optional particle: rarely equal to another word.
@@ -107,7 +109,11 @@ impl Gen {
         let r = &mut self.r;
         let texts: Vec<(String, Option<Class>)> = match c {
             Class::Amount => match r.below(3) {
-                0 => vec![("금".into(), None), (format!("{}원(부가세", commas(r.range(1, 999) as u64 * 10_000)), Some(c)), ("별도)을".into(), None)],
+                0 => vec![
+                    ("금".into(), None),
+                    (format!("{}원(부가세", commas(r.range(1, 999) as u64 * 10_000)), Some(c)),
+                    ("별도)을".into(), None),
+                ],
                 1 => vec![(format!("{}원을", commas(r.range(1, 99_999) as u64 * 100)), Some(c))],
                 _ => vec![(format!("{}만", r.range(1, 9_999)), Some(c)), ("원으로".into(), None)],
             },
@@ -258,9 +264,7 @@ pub fn revise_with(g: &mut Gen, a: &Doc, edits: usize, moves: usize, templated: 
             if hi - lo < 3 || (lo..=hi).any(|k| touched[k]) {
                 continue;
             }
-            for k in lo..=hi {
-                touched[k] = true;
-            }
+            touched[lo..=hi].iter_mut().for_each(|t| *t = true);
             let edited = g.r.chance(0.4);
             let p = order.remove(s);
             order.insert(d, p);
@@ -327,7 +331,11 @@ pub fn revise_with(g: &mut Gen, a: &Doc, edits: usize, moves: usize, templated: 
                 // Insert words.
                 let k = g.r.range(1, len - 1);
                 let ws: Vec<Word> = (0..g.r.range(1, 3)).map(|_| g.plain()).collect();
-                out.push(Edit { expect: Expect::Change(None), a_ids: vec![], b_ids: ws.iter().map(|w| w.id).collect() });
+                out.push(Edit {
+                    expect: Expect::Change(None),
+                    a_ids: vec![],
+                    b_ids: ws.iter().map(|w| w.id).collect(),
+                });
                 for (i, w) in ws.into_iter().enumerate() {
                     b[p].insert(k + i, w);
                 }
@@ -337,17 +345,29 @@ pub fn revise_with(g: &mut Gen, a: &Doc, edits: usize, moves: usize, templated: 
                 let k = g.r.range(1, len - 2);
                 let m = g.r.range(1, 2.min(len - 1 - k));
                 let gone: Vec<Word> = b[p].drain(k..k + m).collect();
-                out.push(Edit { expect: Expect::Change(None), a_ids: gone.iter().map(|w| w.id).collect(), b_ids: vec![] });
+                out.push(Edit {
+                    expect: Expect::Change(None),
+                    a_ids: gone.iter().map(|w| w.id).collect(),
+                    b_ids: vec![],
+                });
             }
             5 => {
                 // A new paragraph after p.
                 let np = if templated { g.templated(900 + p) } else { g.paragraph(900 + p) };
-                out.push(Edit { expect: Expect::Change(None), a_ids: vec![], b_ids: np.iter().map(|w| w.id).collect() });
+                out.push(Edit {
+                    expect: Expect::Change(None),
+                    a_ids: vec![],
+                    b_ids: np.iter().map(|w| w.id).collect(),
+                });
                 inserted.push((p, np));
             }
             6 => {
                 deleted.push(p);
-                out.push(Edit { expect: Expect::Change(None), a_ids: a[p].iter().map(|w| w.id).collect(), b_ids: vec![] });
+                out.push(Edit {
+                    expect: Expect::Change(None),
+                    a_ids: a[p].iter().map(|w| w.id).collect(),
+                    b_ids: vec![],
+                });
             }
             _ => {
                 // Spacing only: join two words (a 띄어쓰기 change) — must not be reported by
@@ -414,7 +434,11 @@ pub fn check(a: &str, b: &str, d: &Diff, opts: &Options) -> Result<(), String> {
         if ra.start < pa || rb.start < pb || ra.start > ra.end || rb.start > rb.end {
             return Err(format!("hunk {k} out of order: {ra:?} {rb:?} after {pa} {pb}"));
         }
-        if !a.is_char_boundary(ra.start) || !a.is_char_boundary(ra.end) || !b.is_char_boundary(rb.start) || !b.is_char_boundary(rb.end) {
+        if !a.is_char_boundary(ra.start)
+            || !a.is_char_boundary(ra.end)
+            || !b.is_char_boundary(rb.start)
+            || !b.is_char_boundary(rb.end)
+        {
             return Err(format!("hunk {k} not on character boundaries"));
         }
         if h.new != b[rb.clone()] {
@@ -440,7 +464,10 @@ pub fn check(a: &str, b: &str, d: &Diff, opts: &Options) -> Result<(), String> {
                 if ra.is_empty() == rb.is_empty() || o.a_range.is_empty() == ra.is_empty() {
                     return Err(format!("hunk {k}: move halves malformed"));
                 }
-                if h.parts.is_empty() && h.a_range.is_empty() && strip_ws(&a[o.a_range.clone()]) != strip_ws(&b[rb.clone()]) {
+                if h.parts.is_empty()
+                    && h.a_range.is_empty()
+                    && strip_ws(&a[o.a_range.clone()]) != strip_ws(&b[rb.clone()])
+                {
                     // Exact move: same words (spacing aside).
                     return Err(format!("hunk {k}: unedited move with different text"));
                 }
@@ -448,7 +475,8 @@ pub fn check(a: &str, b: &str, d: &Diff, opts: &Options) -> Result<(), String> {
             _ => {}
         }
         if h.kind != Kind::Move {
-            if (h.class == Class::Space && opts.ignore_space) || (h.class == Class::Format && opts.ignore_number_format) {
+            if (h.class == Class::Space && opts.ignore_space) || (h.class == Class::Format && opts.ignore_number_format)
+            {
                 return Err(format!("hunk {k}: ignored class {:?} reported", h.class));
             }
             let (mut qa, mut qb) = (ra.start, rb.start);
@@ -479,8 +507,11 @@ pub fn check(a: &str, b: &str, d: &Diff, opts: &Options) -> Result<(), String> {
     Ok(())
 }
 
+/// A hunk without its move pair index.
+pub type Shape = (Range<usize>, Range<usize>, Kind, Class, String, Vec<(Range<usize>, Range<usize>)>);
+
 /// The hunks of a diff without move pair indices, for comparing two diffs.
-pub fn shape(d: &Diff) -> Vec<(Range<usize>, Range<usize>, Kind, Class, String, Vec<(Range<usize>, Range<usize>)>)> {
+pub fn shape(d: &Diff) -> Vec<Shape> {
     d.hunks
         .iter()
         .map(|h| {
