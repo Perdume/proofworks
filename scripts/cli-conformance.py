@@ -233,6 +233,10 @@ JSON_CASES = [
     ("inkmask", ["{f:P5\n4 4\n255\n" + "\x7f" * 5 + "\x05\x05\x7f\x7f\x05\x05" + "\x7f" * 5 + "}", "{f:}", "--json"]),
     ("inkmask", ["{f:" + NASTY + "}", "{f:}", "--json"]),
     ("pdfmerge", ["info", "--json", "{r:crates/pdfmerge/tests/data/lo-portrait.pdf}", "{f:" + NASTY + "}"]),
+    ("httpcache", ["--json", "--compare", "-R", "Cache-Control: max-age=60, " + NASTY, "-R", "Set-Cookie: " + NASTY, "--after", "90"]),
+    ("httpcache", ["--json", "{f:HTTP/1.1 200 OK\r\nCache-Control: no-cache=\"" + NASTY.replace('"', "") + "\"\r\nExpires: " + NASTY + "\r\n\r\n}"]),
+    ("httpcache", ["--json", "--scenario", "{f:" + json.dumps({"id": NASTY, "response": {"headers": [["Vary", NASTY], ["Cache-Control", "max-age=9"]]},
+                                                               "next": {"headers": [[NASTY, NASTY]]}, "after": 1}) + "\n{\"response\": 7}\n}"]),
 ]
 
 # Binaries whose --json keeps its own shape (CLI.md says why). Any other binary

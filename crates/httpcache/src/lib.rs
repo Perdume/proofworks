@@ -16,12 +16,11 @@
 //!    the request (`Vary` mismatch, a method that is not safe).
 //!
 //! Every decision comes with the RFC clause behind it. Besides the RFC
-//! reading ([`Model::Rfc9111`]), two real implementations are modelled
-//! exactly, each as the RFC plus a list of named [`Quirk`]s: the npm library
-//! `http-cache-semantics` 4.3.0 (used by `got`, `cacheable-request`, npm's
-//! `make-fetch-happen`), checked against the library itself on thousands of
-//! generated cases, and Chromium's HTTP cache, checked against Chromium on
-//! representative cases.
+//! reading ([`Model::Rfc9111`]), the npm library `http-cache-semantics`
+//! 4.3.0 (used by `got`, `cacheable-request`, npm's `make-fetch-happen`) is
+//! modelled exactly, as the RFC plus a list of named [`Quirk`]s, and checked
+//! against the library itself on thousands of generated cases. Chromium's
+//! HTTP cache is compared with the RFC reading on representative cases.
 //!
 //! ```
 //! use httpcache::{evaluate, CacheKind, Model, Outcome, Scenario};
@@ -188,8 +187,9 @@ pub enum Quirk {
     /// stored GET does not answer HEAD (RFC 9110 §9.3.2) and a stored POST
     /// answers POST instead of GET (RFC 9110 §9.3.3).
     SameMethodOnly,
-    /// A request with a method that is not safe (POST, PUT, DELETE, …) can be
-    /// answered from the cache instead of being written through (RFC 9111 §4).
+    /// A request with a method that is not safe (POST, PUT, DELETE, …) is
+    /// matched against stored responses like a safe one (RFC 9111 §4: such
+    /// requests are written through).
     NonSafeFromCache,
     /// A response `Pragma: no-cache` (without `Cache-Control`) acts as
     /// `no-cache` (RFC 9111 §5.4: undefined in responses).

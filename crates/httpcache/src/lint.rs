@@ -78,6 +78,45 @@ const KNOWN: [&str; 17] = [
     "pre-check",
 ];
 
+/// Edit distance counting an adjacent swap as one edit (optimal string
+/// alignment), or `max + 1` when the lengths alone rule it out.
+fn distance(a: &str, b: &str, max: usize) -> usize {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len().abs_diff(b.len()) > max {
+        return max + 1;
+    }
+    let w = b.len() + 1;
+    let mut d = alloc::vec![0usize; (a.len() + 1) * w];
+    for i in 0..=a.len() {
+        for j in 0..=b.len() {
+            d[i * w + j] = if i == 0 {
+                j
+            } else if j == 0 {
+                i
+            } else {
+                let mut v = (d[(i - 1) * w + j - 1] + usize::from(a[i - 1] != b[j - 1])).min(d[(i - 1) * w + j] + 1).min(d[i * w + j - 1] + 1);
+                if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                    v = v.min(d[(i - 2) * w + j - 2] + 1);
+                }
+                v
+            };
+        }
+    }
+    d[a.len() * w + b.len()]
+}
+
+/// The standard directive an unknown name is most likely a misspelling of.
+fn misspelling_of(lower: &str) -> Option<&'static str> {
+    if let Some((_, right)) = TYPOS.iter().find(|(t, _)| *t == lower) {
+        return Some(right);
+    }
+    let squashed: String = lower.chars().filter(|c| *c != '-' && *c != '_').collect();
+    KNOWN.iter().copied().filter(|k| *k != "pre-check").find(|k| {
+        let ks: String = k.chars().filter(|c| *c != '-').collect();
+        squashed == ks || (k.len() >= 6 && distance(lower, k, 2) <= if k.len() >= 10 { 2 } else { 1 })
+    })
+}
+
 fn header(h: &[(String, String)], name: &str) -> Option<String> {
     let mut out: Option<String> = None;
     for (k, v) in h {
@@ -108,7 +147,7 @@ pub fn lint(s: &Scenario, v: &Verdict) -> Vec<Finding> {
     let mut seen: Vec<String> = Vec::new();
     for dir in &d.list {
         let lower = dir.name.to_ascii_lowercase();
-        if let Some((_, right)) = TYPOS.iter().find(|(t, _)| *t == lower) {
+        if let Some(right) = misspelling_of(&lower).filter(|_| !KNOWN.contains(&lower.as_str())) {
             add("httpcache/unknown-directive", Severity::High, format!("'{}' is not a directive; caches ignore it. Did you mean '{right}'?", dir.name));
         } else if !KNOWN.contains(&lower.as_str()) && lower != "post-check" {
             add("httpcache/unknown-directive", Severity::Low, format!("'{}' is not a standard Cache-Control directive; caches that do not know it ignore it (RFC 9111 §5.2.3)", dir.name));
@@ -117,7 +156,7 @@ pub fn lint(s: &Scenario, v: &Verdict) -> Vec<Finding> {
             add(
                 "httpcache/directive-case",
                 Severity::Medium,
-                format!("'{}': RFC 9111 §5.2 compares directive names case-insensitively, but http-cache-semantics (got, npm) only reads '{lower}'", dir.name),
+                format!("'{}': directive names are case-insensitive (RFC 9111 §5.2), but not every cache compares them that way; write '{lower}'", dir.name),
             );
         }
         if seen.contains(&lower) && matches!(lower.as_str(), "max-age" | "s-maxage" | "stale-while-revalidate" | "stale-if-error") {
@@ -289,4 +328,31 @@ pub fn lint(s: &Scenario, v: &Verdict) -> Vec<Finding> {
         );
     }
     f
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn misspellings() {
+        for (typo, right) in [
+            ("must-revalidte", "must-revalidate"),
+            ("max_age", "max-age"),
+            ("maxage", "max-age"),
+            ("s-max-age", "s-maxage"),
+            ("no-cahce", "no-cache"),
+            ("stale-while-revalidat", "stale-while-revalidate"),
+            ("privat", "private"),
+            ("imutable", "immutable"),
+            ("nostore", "no-store"),
+        ] {
+            assert_eq!(misspelling_of(typo), Some(right), "{typo}");
+        }
+        for fine in ["x-note", "community", "pre-check", "post-check", "no-transform", "max-stale", "min-fresh"] {
+            assert!(misspelling_of(fine).is_none() || KNOWN.contains(&fine), "{fine}");
+        }
+        assert_eq!(distance("kitten", "sitting", 5), 3);
+        assert!(distance("a", "abcdef", 2) > 2);
+    }
 }

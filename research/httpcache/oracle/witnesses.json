@@ -182,7 +182,7 @@
  {
   "id": "w-non-safe-from-cache",
   "quirk": "non-safe-from-cache",
-  "note": "stored POST response with max-age and Content-Location, next POST: RFC writes through, library answers from cache",
+  "note": "a method that is not safe, repeated: RFC writes it through, the library matches it like a safe method",
   "cache": "private",
   "request": {
    "method": "POST",
