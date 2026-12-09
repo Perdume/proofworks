@@ -1,0 +1,90 @@
+{
+  "name": "fixture-sources",
+  "version": "1.0.0",
+  "lockfileVersion": 2,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "fixture-sources",
+      "version": "1.0.0",
+      "dependencies": {
+        "abbrev": "github:isaacs/abbrev-js#v1.1.1",
+        "local-dir": "file:./local",
+        "lodash4": "npm:lodash@4.17.21",
+        "ms-tarball": "https://registry.npmjs.org/ms/-/ms-2.1.2.tgz",
+        "vendored": "file:./vendor/vendored-1.0.0.tgz"
+      }
+    },
+    "local": {
+      "version": "0.1.0",
+      "dependencies": {
+        "is-number": "^7.0.0"
+      }
+    },
+    "node_modules/abbrev": {
+      "version": "1.1.1",
+      "resolved": "git+ssh://git@github.com/isaacs/abbrev-js.git#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb",
+      "license": "ISC"
+    },
+    "node_modules/is-number": {
+      "version": "7.0.0",
+      "resolved": "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz",
+      "integrity": "sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==",
+      "engines": {
+        "node": ">=0.12.0"
+      }
+    },
+    "node_modules/local-dir": {
+      "resolved": "local",
+      "link": true
+    },
+    "node_modules/lodash4": {
+      "name": "lodash",
+      "version": "4.17.21",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
+      "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg=="
+    },
+    "node_modules/ms-tarball": {
+      "name": "ms",
+      "version": "2.1.2",
+      "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.2.tgz",
+      "integrity": "sha1-0J0fNXtEP0kzgqjrPM0YOHKuYAk=",
+      "license": "MIT"
+    },
+    "node_modules/vendored": {
+      "version": "1.0.0",
+      "resolved": "file:vendor/vendored-1.0.0.tgz",
+      "integrity": "sha512-SNqymnzhvF3oClMjgTX9Z8e2v9rd8QC2ZCn+GGm5qnbtqOGK+IcbsdWDFk+9FRKEp15b6lN3eU/u1GCLXx8EEw=="
+    }
+  },
+  "dependencies": {
+    "abbrev": {
+      "version": "git+ssh://git@github.com/isaacs/abbrev-js.git#a9ee72ebc8fe3975f1b0c7aeb3a8f2a806a432eb",
+      "from": "abbrev@github:isaacs/abbrev-js#v1.1.1"
+    },
+    "is-number": {
+      "version": "7.0.0",
+      "resolved": "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz",
+      "integrity": "sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng=="
+    },
+    "local-dir": {
+      "version": "file:local",
+      "requires": {
+        "is-number": "^7.0.0"
+      }
+    },
+    "lodash4": {
+      "version": "npm:lodash@4.17.21",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
+      "integrity": "sha512-v2kDEe57lecTulaDIuNTPy3Ry4gLGJ6Z1O3vE1krgXZNrsQ+LFTGHVxVjcXPs17LhbZVGedAJv8XZ1tvj5FvSg=="
+    },
+    "ms-tarball": {
+      "version": "https://registry.npmjs.org/ms/-/ms-2.1.2.tgz",
+      "integrity": "sha1-0J0fNXtEP0kzgqjrPM0YOHKuYAk="
+    },
+    "vendored": {
+      "version": "file:vendor/vendored-1.0.0.tgz",
+      "integrity": "sha512-SNqymnzhvF3oClMjgTX9Z8e2v9rd8QC2ZCn+GGm5qnbtqOGK+IcbsdWDFk+9FRKEp15b6lN3eU/u1GCLXx8EEw=="
+    }
+  }
+}
