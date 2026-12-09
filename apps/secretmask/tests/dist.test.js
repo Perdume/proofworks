@@ -15,8 +15,10 @@ const path = require('node:path');
 
 const APP = path.join(__dirname, '..');
 // scan (including the JSON the page parses) and mask, each, on one core, on an
-// 8 MB log with a secret every ~300 bytes
-const FLOOR_MBPS = 20;
+// 8 MB log with a secret every ~300 bytes. The engine's own speed gate is in
+// crates/secretscan (native); this floor only catches a slow path in the page
+// (measured 20-22 MB/s for scan on 4 vCPU, so 10 leaves room for slower CI).
+const FLOOR_MBPS = 10;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 

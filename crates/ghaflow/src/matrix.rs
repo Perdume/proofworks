@@ -1,27 +1,32 @@
 //! `strategy.matrix` expansion as GitHub Actions does it.
 //!
 //! 1. Every key other than `include` and `exclude` is a vector (a non-empty
-//!    array). The jobs are the cartesian product, first key outermost.
+//!    array). The jobs are the cartesian product, first key outermost. A
+//!    matrix with neither vectors nor `include` entries is an error.
 //! 2. `exclude` entries are partial matches: an entry removes every
 //!    combination whose values agree on all of the entry's keys. An entry key
-//!    that is not a vector is an error.
+//!    that is not a vector is an error, and so is an empty entry.
 //! 3. `include` entries, in order: an entry is merged into every *original*
 //!    combination (from step 1-2) where it does not change an original
 //!    vector value; keys added by an earlier entry may be overwritten. An
 //!    entry that merges into none becomes a job of its own, which later
-//!    entries never extend.
-//! 4. More than 256 jobs is an error.
+//!    entries never extend. An empty entry is an error.
+//! 4. More than 256 jobs is an error. When `exclude` removed every
+//!    combination and no `include` entry added a job, the job still runs
+//!    once, with a null `matrix`.
 //!
-//! Keys are compared ASCII case-insensitively and keep the vector's spelling.
-//! Value comparison follows [`values_match`]. Numbers are rounded to 15
-//! significant digits first. Default job names show the vector values (or
-//! every value of an include-created job), flattened. Checked against real
-//! workflow runs (research/ghaflow/oracle/observed.json).
+//! Keys are compared ASCII case-insensitively and keep the vector's spelling;
+//! of two matrix keys that differ only in case the first wins (a `fromJSON`
+//! matrix can have both; a workflow file cannot). Values compare as
+//! [`values_match`] says. Numbers are rounded to 15 significant digits first.
+//! Default job names show the vector values (or every value of an
+//! include-created job), flattened. Checked against real workflow runs
+//! (research/ghaflow/oracle/observed.json).
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::value::{eq_ignore_case, format_number, Value};
+use crate::value::{eq_ignore_case, format_number, loose_equal, Value};
 
 /// GitHub's limit on jobs from one matrix.
 pub const MAX_JOBS: usize = 256;
@@ -54,7 +59,12 @@ impl Job {
         self.values.iter().find(|(k, _)| eq_ignore_case(k, key)).map(|(_, v)| v)
     }
 
+    /// The job's `matrix` context: null for the one job left when `exclude`
+    /// removed every combination (the only job without values).
     pub fn to_value(&self) -> Value {
+        if self.values.is_empty() {
+            return Value::Null;
+        }
         Value::Object(self.values.clone())
     }
 
@@ -148,6 +158,12 @@ pub enum Note {
     IncludeOverwrote { index: usize, key: String, jobs: usize },
     /// Jobs `first` and `second` have equal matrix values.
     DuplicateJob { first: usize, second: usize },
+    /// `exclude` removed every combination: the job runs once, with a null
+    /// `matrix`.
+    AllExcluded,
+    /// Matrix key `key` differs from the earlier key `kept` only in case;
+    /// GitHub ignores it (only a `fromJSON` matrix can contain both).
+    KeyIgnored { key: String, kept: String },
 }
 
 impl Note {
@@ -157,7 +173,7 @@ impl Note {
     pub fn is_warning(&self) -> bool {
         match self {
             Note::IncludeAddedJob { missing, .. } => !missing.is_empty(),
-            Note::ExcludeUnused { .. } | Note::DuplicateJob { .. } => true,
+            Note::ExcludeUnused { .. } | Note::DuplicateJob { .. } | Note::AllExcluded | Note::KeyIgnored { .. } => true,
             Note::IncludeOverwrote { .. } => false,
         }
     }
@@ -177,11 +193,14 @@ pub enum MatrixError {
     EntryNotMapping { list: &'static str, index: usize, found: &'static str },
     /// An `exclude` entry names a key that is not a vector.
     ExcludeUnknownKey { index: usize, key: String },
-    /// Two keys differ only in case.
+    /// An `include` or `exclude` entry is an empty mapping.
+    EmptyEntry { list: &'static str, index: usize },
+    /// Two keys of one mapping in a workflow file differ only in case
+    /// (reported by the workflow reader; [`expand`] keeps the first).
     DuplicateKey { key: String },
     /// More than [`MAX_JOBS`] jobs.
     TooManyJobs { count: usize },
-    /// No vectors and no includes, or everything excluded.
+    /// No vectors and no `include` entries.
     NoJobs,
 }
 
@@ -194,28 +213,32 @@ impl core::fmt::Display for MatrixError {
             MatrixError::ListNotArray { list, found } => write!(f, "matrix '{}' must be an array of mappings, found {}", list, found),
             MatrixError::EntryNotMapping { list, index, found } => write!(f, "matrix {}[{}] must be a mapping, found {}", list, index, found),
             MatrixError::ExcludeUnknownKey { index, key } => write!(f, "matrix exclude[{}] key '{}' does not match any key within the matrix", index, key),
+            MatrixError::EmptyEntry { list, index } => write!(f, "matrix {}[{}] is empty", list, index),
             MatrixError::DuplicateKey { key } => write!(f, "matrix key '{}' is defined more than once (keys are case-insensitive)", key),
             MatrixError::TooManyJobs { count } => write!(f, "the matrix produces {} jobs; GitHub allows at most {}", count, MAX_JOBS),
-            MatrixError::NoJobs => write!(f, "the matrix produces no jobs"),
+            MatrixError::NoJobs => write!(f, "the matrix has no vectors and no include entries"),
         }
     }
 }
 
-/// Do two matrix values count as equal when `include` and `exclude` compare
-/// them? Same type and same value; strings ASCII case-insensitively;
-/// arrays and objects element by element (object keys case-insensitively,
-/// in any order).
-pub fn values_match(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::Null, Value::Null) => true,
-        (Value::Bool(x), Value::Bool(y)) => x == y,
-        (Value::Number(x), Value::Number(y)) => x == y,
-        (Value::String(x), Value::String(y)) => eq_ignore_case(x, y),
-        (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| values_match(p, q)),
-        (Value::Object(x), Value::Object(y)) => {
-            x.len() == y.len() && x.iter().all(|(k, v)| y.iter().any(|(k2, v2)| eq_ignore_case(k, k2) && values_match(v, v2)))
-        }
-        _ => false,
+/// Does the matrix value `actual` match `pattern`, an `include` or
+/// `exclude` entry's value for the same key?
+///
+/// * Primitives compare with GitHub's `==` ([`loose_equal`]): strings ignore
+///   case and a number equals a string that parses to it (`12` matches
+///   `"12"`), but `true` does not match `"true"`.
+/// * An object pattern matches an object that has every key of the pattern
+///   (case-insensitively, in any order) with a matching value; extra keys
+///   are allowed (`{"v": 20}` matches `{"v": 20, "env": "e"}`).
+/// * Arrays match element by element (not checked against GitHub yet).
+///
+/// Everything but the array rule was observed on github.com
+/// (research/ghaflow/oracle, cases d01-d09, d27, d42).
+pub fn values_match(actual: &Value, pattern: &Value) -> bool {
+    match (actual, pattern) {
+        (Value::Object(a), Value::Object(p)) => p.iter().all(|(k, pv)| a.iter().find(|(ak, _)| eq_ignore_case(ak, k)).is_some_and(|(_, av)| values_match(av, pv))),
+        (Value::Array(a), Value::Array(p)) => a.len() == p.len() && a.iter().zip(p).all(|(x, y)| values_match(x, y)),
+        _ => loose_equal(actual, pattern),
     }
 }
 
@@ -227,12 +250,15 @@ fn find(vals: &[(String, Value)], key: &str) -> Option<usize> {
 /// of `fromJSON`).
 pub fn expand(matrix: &Value) -> Result<Expansion, MatrixError> {
     let matrix = &crate::value::round_numbers(matrix);
-    let Value::Object(entries) = matrix else {
+    let Value::Object(all) = matrix else {
         return Err(MatrixError::NotAMapping { found: matrix.type_name() });
     };
-    for (i, (k, _)) in entries.iter().enumerate() {
-        if entries[..i].iter().any(|(k2, _)| eq_ignore_case(k, k2)) {
-            return Err(MatrixError::DuplicateKey { key: k.clone() });
+    let mut notes = Vec::new();
+    let mut entries: Vec<&(String, Value)> = Vec::new();
+    for e in all {
+        match entries.iter().find(|(k, _)| eq_ignore_case(k, &e.0)) {
+            Some((kept, _)) => notes.push(Note::KeyIgnored { key: e.0.clone(), kept: kept.clone() }),
+            None => entries.push(e),
         }
     }
     let mut vectors: Vec<(&str, &Vec<Value>)> = Vec::new();
@@ -249,8 +275,10 @@ pub fn expand(matrix: &Value) -> Result<Expansion, MatrixError> {
         match (list, v) {
             (Some(l), Value::Array(a)) => {
                 for (i, e) in a.iter().enumerate() {
-                    if !matches!(e, Value::Object(_)) {
-                        return Err(MatrixError::EntryNotMapping { list: l, index: i, found: e.type_name() });
+                    match e {
+                        Value::Object(m) if m.is_empty() => return Err(MatrixError::EmptyEntry { list: l, index: i }),
+                        Value::Object(_) => {}
+                        _ => return Err(MatrixError::EntryNotMapping { list: l, index: i, found: e.type_name() }),
                     }
                 }
                 if l == "include" {
@@ -264,6 +292,9 @@ pub fn expand(matrix: &Value) -> Result<Expansion, MatrixError> {
             (None, Value::Array(a)) => vectors.push((k, a)),
             (None, other) => return Err(MatrixError::VectorNotArray { key: k.clone(), found: other.type_name() }),
         }
+    }
+    if vectors.is_empty() && include.is_empty() {
+        return Err(MatrixError::NoJobs);
     }
     for (i, e) in exclude.iter().enumerate() {
         if let Value::Object(m) = e {
@@ -284,7 +315,6 @@ pub fn expand(matrix: &Value) -> Result<Expansion, MatrixError> {
     if product_size > PRODUCT_CAP {
         return Err(MatrixError::TooManyJobs { count: product_size });
     }
-    let mut notes = Vec::new();
     let mut exclude_used = alloc::vec![false; exclude.len()];
     let mut jobs: Vec<Job> = Vec::new();
     let mut kept = 0usize;
@@ -395,7 +425,10 @@ pub fn expand(matrix: &Value) -> Result<Expansion, MatrixError> {
     }
 
     if jobs.is_empty() {
-        return Err(MatrixError::NoJobs);
+        // Every combination excluded, nothing included: one job, matrix null
+        // (observed, case d18).
+        notes.push(Note::AllExcluded);
+        jobs.push(Job { values: Vec::new(), origin: Origin::Product { extended_by: Vec::new() }, named: 0 });
     }
     if jobs.len() > MAX_JOBS {
         return Err(MatrixError::TooManyJobs { count: jobs.len() });

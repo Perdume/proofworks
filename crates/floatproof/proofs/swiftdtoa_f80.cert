@@ -1,4 +1,4 @@
-# SwiftDtoa v2 float80 certificate (PROOF.md section 11), Theorem A: round trip + shortest
+# SwiftDtoa v2 float80 certificate (SWIFTDTOA.md), Theorem A: round trip + shortest
 # model: crates/floatproof/src/swiftdtoa.rs; sources pinned in research/floatproof/swiftdtoa/
 # re-derive: floatproof swiftdtoa-cert check f80
 X 0..63 pts=0 cls=0 reps=2688 h=9958575fde7a0055

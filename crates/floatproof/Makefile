@@ -7,9 +7,12 @@
 #                     rebuild, the formatter differential, the zmij link in all six
 #                     build configurations, other languages' printers on the
 #                     corpus (needs crates.io and python3 with numpy + ml_dtypes)
-#                     the real xjb C++ harness, the float80 SwiftDtoa certificate
-#                     and the real SwiftDtoa C/Swift link (needs g++, swiftc
-#                     optional; about 12 min on 4 vCPU in all)
+#                     and the real xjb C++ harness (needs g++), and for the
+#                     integer <-> float conversions all 2^32 32-bit arguments,
+#                     z3 on the 36 queries and 11 mutants (z3 on PATH, else
+#                     UNVERIFIED) and the compiler_builtins harness, the float80
+#                     SwiftDtoa certificate and the real SwiftDtoa C/Swift link
+#                     (swiftc optional; about 31 min on 4 vCPU in all)
 #   make findings     re-measure the third-party defects listed in research/floatproof/REPORT.md
 CARGO ?= cargo
 PY ?= python3
@@ -27,12 +30,16 @@ CXX ?= g++
 	link-all langs \
 	cert-xjb mutate-xjb pycheck-xjb harness-xjb \
 	cert-gouscale mutate-gouscale pycheck-gouscale harness-gouscale \
+	cert-sqlite mutate-sqlite pycheck-sqlite harness-sqlite \
+	cert-conv mutate-conv pycheck-conv smt-conv sample-conv exhaustive-conv z3-conv z3-mutate-conv harness-intconv \
 	cert-swiftdtoa mutate-swiftdtoa pycheck-swiftdtoa cert-swiftdtoa-f80 harness-swiftdtoa
 
 verify: build no-unsafe wasm test exhaustive certs mutate pycheck corpus32 \
 	render render-mutate render-py link-tokens link \
 	cert-xjb mutate-xjb pycheck-xjb \
 	cert-gouscale mutate-gouscale pycheck-gouscale \
+	cert-sqlite mutate-sqlite pycheck-sqlite \
+	cert-conv mutate-conv pycheck-conv smt-conv sample-conv \
 	cert-swiftdtoa mutate-swiftdtoa pycheck-swiftdtoa
 	@echo "floatproof: all quick gates passed"
 
@@ -101,7 +108,7 @@ mutate-gouscale: build
 pycheck-gouscale:
 	@$(PY) -I tools/check_gouscale.py proofs
 
-# Gate 6j (Swift's SwiftDtoa v2, PROOF.md section 11): the power-of-ten tables
+# Gate 6s (Swift's SwiftDtoa v2, SWIFTDTOA.md): the power-of-ten tables
 # are re-extracted from the pinned Swift sources (C 6.2.4 and Swift 6.4.3 hold
 # the same words), then the binary64 certificate is re-derived byte for byte
 # (Theorem A: round trip + shortest on every finite double, both versions).
@@ -109,14 +116,58 @@ cert-swiftdtoa: build
 	@$(PY) -I $(RESEARCH)/swiftdtoa/extract_tables.py --check
 	@$(BIN) swiftdtoa-cert check proofs
 
-# Gate 6k: each of the 6 injected defects in the binary64 model must be rejected.
+# Gate 6t: each of the 6 injected defects in the binary64 model must be rejected.
 mutate-swiftdtoa: build
 	@$(BIN) swiftdtoa-cert mutate
 
-# Gate 6l: independent Python re-derivation of the binary64 certificate (own
+# Gate 6u: independent Python re-derivation of the binary64 certificate (own
 # transcription of SwiftDtoa.cpp, tables read from the pinned source).
 pycheck-swiftdtoa:
 	@$(PY) -I tools/check_swiftdtoa.py proofs
+
+# Gate 6j (SQLite 3.55.0, SQLITE.md): re-derive the REAL <-> TEXT certificate
+# byte for byte (table facts, lemma W's premises per power, every printing
+# section's 17-digit error bound and shortening cases, round trip of every
+# finite double), lemma W exhaustively at small word sizes, and the
+# cross-checks (random round trips, std on random and midpoint inputs). The
+# table file is pinned by hash (re-extracted from SQLite in harness-sqlite).
+cert-sqlite: build
+	@echo "e32b9e26e5fe19e7927702335080cdbe585d18de2f7603d709f2b71d8356fcfb  data/sqlite_pow10.txt" | sha256sum -c --quiet
+	@$(BIN) sqlite-cert check proofs
+
+# Gate 6k: each of the 8 injected defects in the SQLite model must be rejected.
+mutate-sqlite: build
+	@$(BIN) sqlite-cert mutate proofs
+
+# Gate 6l: independent Python re-derivation of the SQLite certificate.
+pycheck-sqlite:
+	@$(PY) -I tools/check_sqlite.py proofs
+
+# Gate 6m (integer <-> float conversions, PROOF.md section 11): re-derive the
+# case-split certificate of all 36 compiler_builtins 0.1.160 conversions
+# (BDDs per class; model == specification and no debug-build overflow) and
+# compare it byte for byte with proofs/conv/intconv.cert.
+cert-conv: build
+	@$(BIN) conv-cert check proofs/conv
+
+# Gate 6n: each of the 11 injected defects (rounding, sticky and round bits,
+# exponent, saturation bound, NaN, sign) must make some function fail.
+mutate-conv: build
+	@$(BIN) conv-cert mutate
+
+# Gate 6o: independent Python re-derivation (own transcription, BDDs, specification).
+pycheck-conv:
+	@$(PY) -I tools/check_conv.py proofs
+
+# Gate 6p: the committed z3 queries are what the transcription generates.
+smt-conv: build
+	@$(BIN) conv-cert smt-check proofs/conv
+
+# Gate 6q: every 256th 32-bit argument of the 12 conversions that take 32 bits,
+# model vs specification, digests as in proofs/conv/stride256.txt (the full
+# sweep, proofs/conv/exhaustive32.txt, is exhaustive-conv in verify-full).
+sample-conv: build
+	@$(BIN) conv-cert exhaustive proofs/conv 256
 
 # Gate 7: the f32 boundary-hard corpus is reproducible.
 corpus32: build
@@ -153,7 +204,8 @@ link:
 	@$(RESEARCH)/link/run.sh proofs sse2
 
 verify-full: verify corpus64 harness-cert harness-random harness-f32 harness-half harness-diff std-f16 numpy bench \
-	link-all langs harness-xjb harness-gouscale cert-swiftdtoa-f80 harness-swiftdtoa
+	link-all langs harness-xjb harness-gouscale harness-sqlite exhaustive-conv z3-conv z3-mutate-conv harness-intconv \
+	cert-swiftdtoa-f80 harness-swiftdtoa
 	@echo "floatproof: all full gates passed"
 
 # Gate 8: the f64 corpus is reproducible (compared with the committed .gz).
@@ -216,12 +268,12 @@ harness-xjb:
 harness-gouscale: build
 	@sh $(RESEARCH)/gouscale/run_go.sh $(abspath $(BIN)) $(CURDIR)/proofs full
 
-# Gate 18 (SwiftDtoa): re-derive the float80 certificate (all 32,767 exponent
+# Gate 6v (SwiftDtoa): re-derive the float80 certificate (all 32,767 exponent
 # fields, about 25 s on 4 vCPU) byte for byte.
 cert-swiftdtoa-f80: build
 	@$(BIN) swiftdtoa-cert check proofs f80
 
-# Gate 19 (SwiftDtoa): the pinned SwiftDtoa.cpp built with g++ prints the
+# Gate 6w (SwiftDtoa): the pinned SwiftDtoa.cpp built with g++ prints the
 # model's text on every certificate input (1,690,092) and 1,000,000 random
 # inputs per format; with swiftc (6.4.3) on PATH or in SWIFTC, Double.description
 # of the Swift port is compared on the binary64 lines too.
@@ -253,8 +305,34 @@ link-all:
 langs:
 	@$(RESEARCH)/oracles/langs/run.sh corpus $(TMP)/langs
 
+# Gate 19: all 2^32 arguments of the 12 conversions that take 32 bits
+# (model vs specification, digests in proofs/conv/exhaustive32.txt; ~6 min).
+exhaustive-conv: build
+	@$(BIN) conv-cert exhaustive proofs/conv
+
+# Gate 20: z3 on the 36 committed queries: both check-sat unsat (~4 min),
+# then each injected defect gives a sat query (~6 min). UNVERIFIED without z3.
+z3-conv:
+	@$(PY) -I tools/run_z3_conv.py proofs/conv
+z3-mutate-conv: build
+	@$(PY) -I tools/run_z3_conv.py proofs/conv --mutants $(abspath $(BIN))
+
+# Gate 21: the pinned compiler_builtins 0.1.160 crate, the toolchain's own
+# symbols and `as` (x86-64 instructions for 64-bit and narrower) against the
+# model and the specification: every certificate boundary argument and
+# 100,000,000 random arguments per function (research/floatproof/intconv).
+harness-intconv:
+	@sh $(RESEARCH)/intconv/run.sh
+
 findings:
 	cd $(HARNESS) && $(CARGO) build -q --release --locked --bins
 	gzip -dc corpus/f64_hard.tsv.gz > $(TMP)-f64.tsv && cd $(HARNESS) && target/release/lexical_corpus $(TMP)-f64.tsv
 	cd $(HARNESS) && target/release/lexical_f32
 	cd $(HARNESS) && target/release/teju_f32
+
+# Gate 18: real SQLite 3.55.0 (amalgamation pinned by SHA3, built twice: default
+# and SQLITE_DISABLE_INTRINSIC) prints and reads every certificate value, the
+# f64 corpus, 10,000,000 random values and 100,000,000 random decimal strings
+# as the model does (UNVERIFIED without a C compiler or the download; ~50 s).
+harness-sqlite: build
+	@sh $(RESEARCH)/sqlite/run.sh $(abspath $(BIN)) $(CURDIR)/proofs

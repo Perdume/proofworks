@@ -7,7 +7,7 @@ pinned SwiftDtoa.cpp (swift-6.2.4-RELEASE) directly, the binary64 routine
 Python integers, modular counting uses its own floor_sum and its own
 first-hit search (Euclid descent instead of the crate's bisection), and the
 check of Theorem A (round trip + shortest) uses exact integer cross products.
-The derivation follows PROOF.md section 11; the script prints the certificate
+The derivation follows SWIFTDTOA.md; the script prints the certificate
 text and compares it byte for byte with proofs/swiftdtoa_f64.cert.
 
 The 16,777,215 subnormals below 2^24 that the Rust gate checks one by one are
@@ -406,6 +406,27 @@ def section(expo):
     t1_n, t1_d = (10 ** (k + 1), 1) if k + 1 >= 0 else (1, 10 ** (-k - 1))
     if (tq_n << 20) * t1_d > t1_n * tq_d * ((1 << 20) - 1):
         why.append("width near 10^(k+1)")
+    # first examined scale at most 3/4 wide; radius at most 2^-60
+    e = p + z1
+    l, r = 4, 3
+    if q >= 0:
+        l <<= q
+    else:
+        r <<= -q
+    if e >= 0:
+        l *= 10 ** e
+    else:
+        r *= 10 ** (-e)
+    if l > r:
+        why.append("first scale too wide")
+    e = -p - k - 1
+    l, r = 3 << 60, 1 << 96
+    if e >= 0:
+        l *= 10 ** e
+    else:
+        r *= 10 ** (-e)
+    if l > r:
+        why.append("radius")
     tz = (pd & -pd).bit_length() - 1
     exact = 0 <= p <= 55 and pd == pu and tz + 10 >= 64 + s
     if why:

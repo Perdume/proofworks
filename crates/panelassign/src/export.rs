@@ -6,7 +6,7 @@
 use hwpxwrite::{Block, Doc, Inline, Options, Table};
 use ooxml::{Fill, Look, SheetOptions, Value, WorkbookWriter};
 
-use crate::alloc::Solution;
+use crate::flow::Solution;
 use crate::panel::{self, DECLARED, Policy, SAME_ORG};
 use crate::slots;
 
@@ -260,7 +260,7 @@ pub fn panel_hwpx(p: &panel::Problem, a: &panel::Answer, title: &str) -> Vec<u8>
                 r
             })
             .collect();
-        blocks.push(Block::Table(Table { align: Vec::new(), header: Some(header), rows }));
+        blocks.push(Block::Table(Table { align: Vec::new(), header: Some(header), rows, ..Table::default() }));
     }
     let doc = Doc { title: title.to_string(), blocks };
     hwpxwrite::write_hwpx(&doc, &Options::default())

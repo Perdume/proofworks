@@ -414,7 +414,7 @@ VS Code reads `.vscode/mcp.json`, with `"servers"` in place of `"mcpServers"` an
 | `canonical_form` | the canonical spelling of a value | `proofkit canon` |
 | `explain_rule` | what a rule id means | `proofkit explain` |
 
-The [devfacts tools](../devfacts/README.md#tools) follow: `gitignore_check` and `gitignore_whatif` (git's verdict for a path, and what a `.gitignore` edit would change), `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `cron_schedule`, `semver_check`, `license_check`, `k8s_quantity`, `test_matrix`, `lockfile_diff`, `cors_check` and `date_format`. `proofkit mcp tools` lists every tool the server has.
+The [devfacts tools](../devfacts/README.md#tools) follow: `gitignore_check` and `gitignore_whatif` (git's verdict for a path, and what a `.gitignore` edit would change), `codeowners_lookup`, `editorconfig_resolve`, `robots_check`, `cron_schedule`, `semver_check`, `license_check`, `k8s_quantity`, `test_matrix`, `lockfile_diff`, `cors_check`, `date_format`, `url_resolve` and `text_measure`. `proofkit mcp tools` lists every tool the server has.
 
 `proofkit mcp call` runs one tool from the shell and prints what the assistant would get: a sentence, then the data.
 

@@ -1,5 +1,5 @@
 //! Certificates for Swift's float printer (SwiftDtoa v2), binary64 and float80.
-//! Method: PROOF.md section 11. Model: [`crate::swiftdtoa`].
+//! Method: SWIFTDTOA.md. Model: [`crate::swiftdtoa`].
 //!
 //! Claim (Theorem A): for every finite nonzero input the printed decimal reads
 //! back to the same value (it lies in the rounding interval, endpoints included
@@ -13,7 +13,7 @@
 //! `frac(j/10 +- delta)`), and the code's scaled interval differs from the exact
 //! one by less than `R = 3 * 2^-B * 10^(-p-k-1)` in units of x (B = 96 or 242
 //! fraction bits, `p` the power of ten the code multiplies by). Lemma S/A2 of
-//! PROOF.md: when x is farther than R from every cut and the section's
+//! SWIFTDTOA.md: when x is farther than R from every cut and the section's
 //! preconditions hold (checked here, exactly), the code prints a member of the
 //! spec's interval of the spec's length. Every significand with x within R of
 //! a cut is enumerated (`S` lines) and checked one by one; where a window holds
@@ -171,7 +171,7 @@ fn member(c: u64, q: i32, asym: bool, digits: &Big, exp: i32) -> bool {
 
 /// Theorem A at one input: `d` is in the interval and a multiple of the
 /// coarsest power of ten `10^m` of which the interval holds a multiple (then
-/// no decimal in the interval has fewer significant digits, PROOF.md 11.1;
+/// no decimal in the interval has fewer significant digits, SWIFTDTOA.md section 2;
 /// `m >= k - 1` because the interval is at least `0.75 * 2^q` wide).
 /// `nd` is `2^q / 10^(k+1)`.
 pub fn valid(c: u64, q: i32, k: i32, asym: bool, nd: (&Big, &Big), d: &Dec) -> Result<(), &'static str> {
@@ -348,6 +348,26 @@ pub fn section(fmt: Fmt, exp: u32, c_lo: u64, c_hi: u64, m: u8) -> Section {
         // 2^q * 2^20 <= 10^(k+1) * (2^20 - 1)
         if a.mul(&b1d) > b1.mul(&ad).mul_u64((1 << 20) - 1) {
             why.push("width near 10^(k+1)");
+        }
+    }
+    // P6: the first scale the code examines is at most 3/4 wide in units of
+    // that scale (2^q * 10^(p+z) <= 3/4 for every z the section reaches).
+    {
+        let e = p + z1;
+        let (mut l, mut r) = (Big::from_u64(4), Big::from_u64(3));
+        if q >= 0 { l = l.shl(q as u32) } else { r = r.shl((-q) as u32) }
+        if e >= 0 { l = l.mul(&Big::pow(10, e as u32)) } else { r = r.mul(&Big::pow(10, (-e) as u32)) }
+        if l > r {
+            why.push("first scale too wide");
+        }
+    }
+    // P7: the radius R = 3 * 2^-fb * 10^(-p-k-1) is at most 2^-60.
+    {
+        let e = -p - k - 1;
+        let (mut l, mut r) = (Big::from_u64(3).shl(60), Big::one().shl(fb));
+        if e >= 0 { l = l.mul(&Big::pow(10, e as u32)) } else { r = r.mul(&Big::pow(10, (-e) as u32)) }
+        if l > r {
+            why.push("radius");
         }
     }
     let exact = (0..=55).contains(&p) && pd == pu && pd.trailing_zeros() + v2m >= mbits + s;
@@ -575,7 +595,7 @@ mod run_std {
     /// first failure (mutation gate).
     pub fn derive(fmt: Fmt, m: u8, threads: usize, stop_early: bool) -> (String, Vec<String>) {
         let mut head = String::new();
-        let _ = writeln!(head, "# SwiftDtoa v2 {} certificate (PROOF.md section 11), Theorem A: round trip + shortest", fmt.name());
+        let _ = writeln!(head, "# SwiftDtoa v2 {} certificate (SWIFTDTOA.md), Theorem A: round trip + shortest", fmt.name());
         let _ = writeln!(head, "# model: crates/floatproof/src/swiftdtoa.rs; sources pinned in research/floatproof/swiftdtoa/");
         let _ = writeln!(
             head,

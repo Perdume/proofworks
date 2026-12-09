@@ -1,4 +1,4 @@
-# SwiftDtoa v2 binary64 certificate (PROOF.md section 11), Theorem A: round trip + shortest
+# SwiftDtoa v2 binary64 certificate (SWIFTDTOA.md), Theorem A: round trip + shortest
 # model: crates/floatproof/src/swiftdtoa.rs; sources pinned in research/floatproof/swiftdtoa/
 # re-derive: floatproof swiftdtoa-cert check (and tools/check_swiftdtoa.py)
 E 0 q=-1074 k=-324 p=314 s=9 z=0..9 exact=0 mode=a D=752 cuts=20 pts=0 cls=0 reps=42 h=a24e395561218946

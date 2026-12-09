@@ -1,26 +1,33 @@
 #!/usr/bin/env python3
-"""lockdiff against npm 12 on real lockfile history.
+"""lockdiff against the package managers on real lockfile history.
 
   make -C crates/lockdiff realworld        (part of `make verify-full`)
 
 pairs.tsv lists 132 (commit^1, commit) changes of package-lock.json in 36
 popular repositories, picked by collect.py: every lockfileVersion transition,
-then dependency-bot updates and ordinary commits spread over each history.
-This script
+then dependency-bot updates and ordinary commits spread over each history;
+and 12 changes of yarn.lock (Yarn 1 and Yarn 2+, one project moving from
+Yarn 1 to Yarn 2+) and pnpm-lock.yaml (lockfile v5.4, v6 and v9, two
+projects moving from v6 to v9) between release tags of 8 projects, picked by
+hand. This script
 
-1. fetches the 262 lockfiles from raw.githubusercontent.com at their commits
-   (cached by sha256 under target/oracle-cache/lockdiff-corpus/, each checked
-   against the sha256 in pairs.tsv);
-2. reads every file with npm (../inventory.js: Arborist.loadVirtual, the code
-   behind `npm ls --all --package-lock-only`) and with lockdiff
+1. fetches the 282 distinct lockfiles from raw.githubusercontent.com at their
+   commits or tags (cached by sha256 under target/oracle-cache/lockdiff-corpus/, each
+   checked against the sha256 in pairs.tsv);
+2. reads every file with its package manager (../inventory.js: npm's
+   Arborist.loadVirtual, the code behind `npm ls --all --package-lock-only`;
+   ../inventory-yarn.js and ../inventory-berry.cjs: Yarn 1's Lockfile and
+   Yarn 4's Project, the latter when it claims the file; ../inventory-pnpm.js:
+   pnpm 10's and pnpm 8's readWantedLockfile) and with lockdiff
    (examples/inventory.rs), and requires identical package lists, flags and
    root/workspace invalid edges;
 3. computes each pair's change list with npm's node-semver (../changes.js) and
    with `lockdiff --json --top 0`, and requires identical rows;
-4. prints the security signals lockdiff raises on the 132 real changes.
+4. prints the security signals lockdiff raises on the 144 real changes.
 
 Needs node and `npm ci --ignore-scripts` in research/lockdiff (the pinned npm
-12.2.3), curl for the first fetch, and the release binaries
+12.2.3, yarn 1.22.22, Yarn 4.19.0, pnpm 8.15.9 and 10.34.9), curl for the
+first fetch, and the release binaries
 (`cargo build --release -p lockdiff --bins --examples`).
 Exit status: 0 identical, 1 a difference, 2 could not run.
 """
@@ -37,6 +44,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RESEARCH = os.path.dirname(HERE)
 ROOT = os.path.abspath(os.path.join(RESEARCH, "..", ".."))
 NPM = os.path.join(RESEARCH, "node_modules", "npm")
+YARN1 = os.path.join(RESEARCH, "node_modules", "yarn")
+YARN4 = os.path.join(RESEARCH, "node_modules", "@yarnpkg", "cli-dist")
 SEMVER = os.path.join(NPM, "node_modules", "semver")
 CACHE = os.environ.get("LOCKDIFF_CORPUS") or os.path.join(ROOT, "target", "oracle-cache", "lockdiff-corpus")
 BIN = os.path.join(ROOT, "target", "release", "lockdiff")
@@ -100,9 +109,12 @@ def main():
     pairs = read_pairs()
     os.makedirs(CACHE, exist_ok=True)
     files = {}
+    kind = {}  # sha256 -> npm / yarn / pnpm
     for repo, before, after, path, hb, ha in pairs:
         files.setdefault(hb, (hb, repo, before, path))
         files.setdefault(ha, (ha, repo, after, path))
+        k = {"yarn.lock": "yarn", "pnpm-lock.yaml": "pnpm"}.get(os.path.basename(path), "npm")
+        kind[hb] = kind[ha] = k
     with concurrent.futures.ThreadPoolExecutor(8) as ex:
         errors = [e for e in ex.map(fetch, files.values()) if e]
     if errors:
@@ -112,19 +124,34 @@ def main():
 
     failed = False
     with tempfile.TemporaryDirectory() as tmp:
-        listing = "".join(f"{s}\t{os.path.join(CACHE, s)}\n" for s in sorted(files))
-        npm_dir, mine_dir = os.path.join(tmp, "npm"), os.path.join(tmp, "mine")
-        r = subprocess.run(["node", os.path.join(RESEARCH, "inventory.js"), NPM, npm_dir],
-                           input=listing.encode(), capture_output=True)
-        if r.returncode != 0:
-            die("npm oracle failed: " + r.stderr.decode()[-2000:])
-        r = subprocess.run([INVENTORY, mine_dir], input=listing.encode(), capture_output=True)
+        def listing(k=None):
+            return "".join(f"{s}\t{os.path.join(CACHE, s)}\n" for s in sorted(files) if k in (None, kind[s]))
+
+        mine_dir = os.path.join(tmp, "mine")
+        for script, arg, k, sub in [("inventory.js", NPM, "npm", "npm"),
+                                    ("inventory-yarn.js", YARN1, "yarn", "yarn1"),
+                                    ("inventory-berry.cjs", YARN4, "yarn", "yarn4"),
+                                    ("inventory-pnpm.js", RESEARCH, "pnpm", "pnpm")]:
+            r = subprocess.run(["node", os.path.join(RESEARCH, script), arg, os.path.join(tmp, sub)],
+                               input=listing(k).encode(), capture_output=True)
+            if r.returncode != 0:
+                die(f"{script} failed: " + r.stderr.decode()[-2000:])
+
+        def oracle(s):
+            """The package manager's reading (Yarn 4's when it claims a yarn.lock)."""
+            if kind[s] == "yarn":
+                with open(os.path.join(tmp, "yarn4", s + ".tsv")) as f:
+                    t = f.read()
+                return os.path.join(tmp, "yarn4" if not t.startswith("!note\t") else "yarn1", s + ".tsv")
+            return os.path.join(tmp, kind[s], s + ".tsv")
+
+        r = subprocess.run([INVENTORY, mine_dir], input=listing().encode(), capture_output=True)
         if r.returncode != 0:
             die("lockdiff inventory failed: " + r.stderr.decode()[-2000:])
         same, packages, bundled = 0, 0, 0
         for s in sorted(files):
-            with open(os.path.join(npm_dir, s + ".tsv")) as f:
-                want = npm_comparable(f.read())
+            with open(oracle(s)) as f:
+                want = npm_comparable(f.read()) if kind[s] == "npm" else f.read()
             with open(os.path.join(mine_dir, s + ".tsv")) as f:
                 got = f.read()
             if want == got:
@@ -136,13 +163,15 @@ def main():
                 failed = True
                 w, g = want.splitlines(), got.splitlines()
                 i = next((k for k in range(max(len(w), len(g))) if (w[k:k+1] or [None]) != (g[k:k+1] or [None])), 0)
-                print(f"DIFFERS {s}: line {i + 1}\n  npm:      {w[i:i+1]}\n  lockdiff: {g[i:i+1]}")
-        print(f"inventories: {same}/{len(files)} identical to npm 12 "
-              f"({packages} package instances, {bundled} in bundles)")
+                print(f"DIFFERS {s}: line {i + 1}\n  {kind[s]}:     {w[i:i+1]}\n  lockdiff: {g[i:i+1]}")
+        counts = collections.Counter(kind[s] for s in files)
+        print(f"inventories: {same}/{len(files)} identical to the package managers "
+              f"({counts['npm']} package-lock.json, {counts['yarn']} yarn.lock, {counts['pnpm']} pnpm-lock.yaml; "
+              f"{packages} package instances, {bundled} in bundles)")
 
         # change lists
         ids = [f"{repo}@{after[:12]}" for repo, before, after, *_ in pairs]
-        stdin = "".join(f"{i}\t{npm_dir}/{p[4]}.tsv\t{npm_dir}/{p[5]}.tsv\n" for i, p in zip(ids, pairs))
+        stdin = "".join(f"{i}\t{oracle(p[4])}\t{oracle(p[5])}\n" for i, p in zip(ids, pairs))
         r = subprocess.run(["node", os.path.join(RESEARCH, "changes.js"), SEMVER],
                            input=stdin.encode(), capture_output=True)
         if r.returncode != 0:

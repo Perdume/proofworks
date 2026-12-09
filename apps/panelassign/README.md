@@ -36,5 +36,5 @@ LANG=C.UTF-8 node apps/panelassign/tests/e2e.js [스크린숏 폴더]   # Playwr
 ```
 
 - `panelassign.html`: 단독판(CSP 메타). `panelassign.artifact.html`: 아티팩트판(CSP 메타 없음, 내려받기는 뷰어의 downloads 기능).
-- 엔진 소스(`crates/panelassign`)가 바뀌면 `build.py`를 다시 돌리고 `PANELASSIGN_BLESS=1 cargo test -p panelassign --test golden`으로
+- 엔진 소스(`crates/panelassign`과 `choicealloc` 등 `build.py`의 `ENGINE` 목록)가 바뀌면 `build.py`를 다시 돌리고 `PANELASSIGN_BLESS=1 cargo test -p panelassign --test golden`으로
   golden.json을 새로 쓴다.
