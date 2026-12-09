@@ -52,15 +52,15 @@ lists the `L_w` behind the entries and their evidence.
 | 6 | 126,701 | exact | 126,701 |
 | 7 | 65,470 | exact | >= 32,768 |
 | 8 | 65,470 | exact | >= 32,768 |
-| 9 | <= 65,470 | upper bound | ? |
-| 10 | <= 65,470 | upper bound | ? |
-| 11 | <= 65,470 | upper bound | ? (>= 168) |
-| 12 | <= 65,470 | upper bound | ? |
-| 13 | <= 65,470 | upper bound | ? |
-| 14 | <= 65,470 | upper bound | ? |
-| 15 | <= 65,470 | upper bound | ? |
-| 16 | <= 65,470 | upper bound | ? |
-| 17 | <= 65,470 | upper bound | ? (>= 60) |
+| 9 | 1,339 | exact | ? |
+| 10 | 1,339 | exact | ? |
+| 11 | 460 | exact | ? (>= 168) |
+| 12 | 460 | exact | ? |
+| 13 | <= 460 | upper bound | ? |
+| 14 | <= 460 | upper bound | ? |
+| 15 | <= 460 | upper bound | ? |
+| 16 | <= 460 | upper bound | ? |
+| 17 | <= 460 | upper bound | ? (>= 60) |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -70,9 +70,9 @@ lists the `L_w` behind the entries and their evidence.
 | 5 | inf | odd weight, (x+1) | g |
 | 6 | 65,534 | [witness](witnesses/ecma_w6.txt), exhaustive below 65,600 |
 | 7 | inf | odd weight, (x+1) | g |
-| 8 | >= 7 | not searched |
+| 8 | 1,403 | [witness](witnesses/ecma_w8.txt), exhaustive below 1,851 |
 | 9 | inf | odd weight, (x+1) | g |
-| 10 | >= 9 | not searched |
+| 10 | 524 | [witness](witnesses/ecma_w10.txt), exhaustive below 562 |
 | 11 | inf | odd weight, (x+1) | g |
 | 12 | >= 11 | not searched |
 | 13 | inf | odd weight, (x+1) | g |
@@ -90,12 +90,12 @@ lists the `L_w` behind the entries and their evidence.
 | 6 | 76,349 | exact | 76,349 |
 | 7 | 20,947 | exact | 20,947 |
 | 8 | 4,938 | exact | ? (>= 1,024) |
-| 9 | 1,676 .. 4,938 | interval | ? |
+| 9 | 1,885 .. 4,938 | interval | ? |
 | 10 | 653 | exact | ? |
-| 11 | <= 653 | upper bound | ? (>= 163) |
-| 12 | <= 273 | upper bound | ? (>= 109) |
-| 13 | <= 273 | upper bound | ? (>= 88) |
-| 14 | <= 153 | upper bound | ? (>= 75) |
+| 11 | 273 .. 653 | interval | ? (>= 163) |
+| 12 | 273 | exact | ? (>= 109) |
+| 13 | 153 .. 273 | interval | ? (>= 88) |
+| 14 | 153 | exact | ? (>= 75) |
 | 15 | <= 153 | upper bound | ? (>= 66) |
 | 16 | <= 153 | upper bound | ? (>= 66) |
 | 17 | <= 153 | upper bound | 51 |
@@ -108,11 +108,11 @@ lists the `L_w` behind the entries and their evidence.
 | 5 | 76,413 | [witness](witnesses/jones_w5.txt), exhaustive below 76,500 |
 | 6 | 21,011 | [witness](witnesses/jones_w6.txt), exhaustive below 21,100 |
 | 7 | 5,002 | [witness](witnesses/jones_w7.txt), exhaustive below 5,521 |
-| 8 | >= 1,740 | [search](logs/jones_w8.log), none below 1,740 |
+| 8 | >= 1,949 | [search](logs/jones_w8.log), none below 1,949 |
 | 9 | 717 | [witness](witnesses/jones_w9.txt), exhaustive below 880 |
-| 10 | >= 9 | not searched |
+| 10 | >= 337 | [search](logs/jones_w10.log), none below 337 |
 | 11 | 337 | [witness](witnesses/jones_w11.txt), exhaustive below 350 |
-| 12 | >= 11 | not searched |
+| 12 | >= 217 | [search](logs/jones_w12.log), none below 217 |
 | 13 | 217 | [witness](witnesses/jones_w13.txt), exhaustive below 225 |
 | 14 | >= 13 | not searched |
 | 15 | >= 14 | not searched |
@@ -127,16 +127,16 @@ lists the `L_w` behind the entries and their evidence.
 | 5 | 3,838,716 | exact | not listed |
 | 6 | 142,570 | exact | not listed |
 | 7 | 12,998 | exact | not listed |
-| 8 | <= 12,998 | upper bound | not listed |
-| 9 | <= 12,998 | upper bound | not listed |
-| 10 | <= 12,998 | upper bound | not listed |
-| 11 | <= 12,998 | upper bound | not listed |
-| 12 | <= 12,998 | upper bound | not listed |
-| 13 | <= 12,998 | upper bound | not listed |
-| 14 | <= 12,998 | upper bound | not listed |
-| 15 | <= 12,998 | upper bound | not listed |
-| 16 | <= 12,998 | upper bound | not listed |
-| 17 | <= 12,998 | upper bound | not listed |
+| 8 | 4,434 | exact | not listed |
+| 9 | 1,015 .. 4,434 | interval | not listed |
+| 10 | 1,015 | exact | not listed |
+| 11 | 337 .. 1,015 | interval | not listed |
+| 12 | 337 | exact | not listed |
+| 13 | 149 .. 337 | interval | not listed |
+| 14 | 149 | exact | not listed |
+| 15 | <= 149 | upper bound | not listed |
+| 16 | <= 149 | upper bound | not listed |
+| 17 | <= 149 | upper bound | not listed |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
@@ -145,13 +145,13 @@ lists the `L_w` behind the entries and their evidence.
 | 4 | 3,838,780 | [witness](witnesses/nvme_w4.txt), exhaustive below 4,500,001 |
 | 5 | 142,634 | [witness](witnesses/nvme_w5.txt), exhaustive below 144,001 |
 | 6 | 13,062 | [witness](witnesses/nvme_w6.txt), exhaustive below 17,000 |
-| 7 | >= 6 | not searched |
-| 8 | >= 7 | not searched |
-| 9 | >= 8 | not searched |
-| 10 | >= 9 | not searched |
-| 11 | >= 10 | not searched |
-| 12 | >= 11 | not searched |
-| 13 | >= 12 | not searched |
+| 7 | 4,498 | [witness](witnesses/nvme_w7.txt), exhaustive below 5,249 |
+| 8 | >= 1,079 | [search](logs/nvme_w8.log), none below 1,079 |
+| 9 | 1,079 | [witness](witnesses/nvme_w9.txt), exhaustive below 1,151 |
+| 10 | >= 401 | [search](logs/nvme_w10.log), none below 401 |
+| 11 | 401 | [witness](witnesses/nvme_w11.txt), exhaustive below 407 |
+| 12 | >= 213 | [search](logs/nvme_w12.log), none below 213 |
+| 13 | 213 | [witness](witnesses/nvme_w13.txt), exhaustive below 230 |
 | 14 | >= 13 | not searched |
 | 15 | >= 14 | not searched |
 | 16 | >= 15 | not searched |
@@ -161,13 +161,13 @@ lists the `L_w` behind the entries and their evidence.
 | HD | longest data word (bits) | | Koopman 2019 |
 |---:|---:|---|---:|
 | 3 | 18,446,744,073,709,551,551 | exact | **18,446,744,073,709,551,551** |
-| 4 | <= 18,446,744,073,709,551,551 | upper bound | >= 500,000,000 |
-| 5 | <= 6,082,497 | upper bound | 6,082,497 |
+| 4 | 2,302,312,099 | exact | >= 500,000,000 |
+| 5 | 6,082,497 | exact | 6,082,497 |
 
 | w | L_w (min. degree) | evidence |
 |---:|---:|---|
 | 2 | 18,446,744,073,709,551,615 | order of x |
-| 3 | >= 2 | not searched |
+| 3 | 2,302,312,163 | [witness](witnesses/iso_w3.txt), exhaustive below 7,500,000,000 |
 | 4 | 6,082,561 | [witness](witnesses/iso_w4.txt), exhaustive below 6,082,600 |
 
 <!-- table.py end -->
@@ -200,7 +200,57 @@ hold up to exactly `65534 - 64 = 65,470` data bits.
 
 ## What was searched, and what was not
 
-RUNLOG
+Every search run, found or not (from `logs/`; a "none below N" run is the
+lower bound for that weight). Commands are in the logs and witness headers;
+`rerun.sh all` repeats the ones behind the witnesses.
+
+<!-- runlog begin -->
+
+| started (UTC) | generator | w | program | N | result | seconds |
+|---|---|---:|---|---:|---|---:|
+| 2026-12-09 15:51 | jones | 7 | hdsearch | 4,400 | none below 4,400 | 63 |
+| 2026-12-09 15:52 | jones | 7 | hdsearch | 4,929 | none below 4,929 | 75 |
+| 2026-12-09 15:53 | jones | 7 | hdsearch | 5,521 | **L = 5,002** | 126 |
+| 2026-12-09 15:55 | jones | 9 | hdsearch | 880 | **L = 717** | 107 |
+| 2026-12-09 15:57 | jones | 11 | hdsearch | 350 | **L = 337** | 168 |
+| 2026-12-09 16:00 | jones | 13 | hdsearch | 200 | none below 200 | 377 |
+| 2026-12-09 16:04 | ecma | 6 | crtlog | 20,000 | none below 20,000 | 33 |
+| 2026-12-09 16:06 | ecma | 6 | crtlog | 40,000 | none below 40,000 | 270 |
+| 2026-12-09 16:06 | jones | 13 | hdsearch | 225 | **L = 217** | 880 |
+| 2026-12-09 16:21 | jones | 8 | hdsearch | 1,740 | none below 1,740 | 2,553 |
+| 2026-12-09 16:23 | ecma | 6 | crtlog | 65,600 | **L = 65,534** | 2,227 |
+| 2026-12-09 16:35 | jones | 4 | zech | 1,626,900 | **L = 1,626,822** | 5 |
+| 2026-12-09 16:35 | jones | 6 | zech | 21,100 | **L = 21,011** | 455 |
+| 2026-12-09 16:43 | nvme | 4 | zech | 3,000,000 | none below 3,000,000 | 6 |
+| 2026-12-09 16:43 | nvme | 4 | zech | 4,500,001 | **L = 3,838,780** | 9 |
+| 2026-12-09 16:43 | nvme | 5 | hdsearch | 120,000 | none below 120,000 | 83 |
+| 2026-12-09 16:44 | nvme | 5 | hdsearch | 144,001 | **L = 142,634** | 135 |
+| 2026-12-09 16:45 | ecma | 4 | crtlog | 126,800 | **L = 126,765** | 0 |
+| 2026-12-09 16:45 | iso | 4 | zech | 6,082,600 | **L = 6,082,561** | 15 |
+| 2026-12-09 16:45 | jones | 5 | hdsearch | 76,500 | **L = 76,413** | 46 |
+| 2026-12-09 16:47 | nvme | 6 | zech | 17,000 | **L = 13,062** | 328 |
+| 2026-12-09 16:52 | nvme | 3 | hdsearch | 6,000,000,000 | **L = 3,279,135,667** | 411 |
+| 2026-12-09 17:03 | jones | 8 | hdsearch | 1,949 | none below 1,949 | 2,750 |
+| 2026-12-09 17:04 | jones | 3 | hdsearch | 2,000,000,000 | none below 2,000,000,000 | 114 |
+| 2026-12-09 17:05 | iso | 3 | hdsearch | 7,500,000,000 | **L = 2,302,312,163** | 623 |
+| 2026-12-09 17:05 | ecma | 8 | crtlog | 1,851 | **L = 1,403** | 560 |
+| 2026-12-09 17:15 | ecma | 10 | hdsearch | 562 | **L = 524** | 2,869 |
+| 2026-12-09 17:45 | nvme | 7 | hdsearch | 5,249 | **L = 4,498** | 289 |
+| 2026-12-09 17:50 | jones | 10 | hdsearch | 337 | none below 337 | 200 |
+| 2026-12-09 17:53 | jones | 12 | hdsearch | 217 | none below 217 | 1,145 |
+| 2026-12-09 18:12 | nvme | 9 | hdsearch | 1,027 | none below 1,027 | 844 |
+| 2026-12-09 18:26 | nvme | 9 | hdsearch | 1,151 | **L = 1,079** | 676 |
+| 2026-12-09 18:38 | nvme | 8 | hdsearch | 1,079 | none below 1,079 | 92 |
+| 2026-12-09 18:39 | nvme | 11 | hdsearch | 407 | **L = 401** | 416 |
+| 2026-12-09 18:46 | nvme | 10 | hdsearch | 401 | none below 401 | 155 |
+| 2026-12-09 18:49 | nvme | 13 | hdsearch | 230 | **L = 213** | 752 |
+| 2026-12-09 19:01 | nvme | 12 | hdsearch | 213 | none below 213 | 230 |
+
+37 runs, 5.6 hours of wall time in all (several ran side by side on 4 cores).
+
+<!-- runlog end -->
+
+NOTSEARCHED
 
 ## Agreement with the published values
 

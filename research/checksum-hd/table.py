@@ -155,13 +155,47 @@ def render():
     return "\n".join(md)
 
 
-BEGIN, END = "<!-- table.py begin -->", "<!-- table.py end -->"
-TARGETS = [  # file, renderer
-    (os.path.join(HERE, "RESULTS.md"), render),
-    (os.path.join(HERE, "..", "..", "crates", "checksum", "README.md"), render_readme),
+def render_runlog():
+    """Every search run, from logs/*.log, in start order."""
+    runs = []
+    for name, _, _, _ in POLYS:
+        for w in range(3, MAXW + 1):
+            p = os.path.join(HERE, "logs", f"{name}_w{w}.log")
+            if not os.path.exists(p):
+                continue
+            for block in open(p).read().split("### ")[1:]:
+                head = block.splitlines()[0]
+                start, cmd = head.split(" $ ", 1)
+                res = [l for l in block.splitlines() if l.startswith("RESULT")]
+                if not res:
+                    continue
+                r = res[-1]
+                n = int(r.split(" N=")[1].split()[0])
+                secs = float(r.split("secs=")[1].split()[0])
+                if "L_w>=" in r:
+                    out = f"none below {n:,}"
+                else:
+                    out = f"**L = {int(r.split('L_w=')[1].split()[0]):,}**"
+                runs.append((start, name, w, cmd.split()[0], n, out, secs))
+    runs.sort()
+    md = ["| started (UTC) | generator | w | program | N | result | seconds |", "|---|---|---:|---|---:|---|---:|"]
+    total = 0.0
+    for start, name, w, prog, n, out, secs in runs:
+        total += secs
+        md.append(f"| {start[:16].replace('T', ' ')} | {name} | {w} | {prog} | {n:,} | {out} | {secs:,.0f} |")
+    md.append("")
+    md.append(f"{len(runs)} runs, {total / 3600:.1f} hours of wall time in all (several ran side by side on 4 cores).")
+    return "\n".join(md)
+
+
+TARGETS = [  # file, marker, renderer
+    (os.path.join(HERE, "RESULTS.md"), "table.py", render),
+    (os.path.join(HERE, "RESULTS.md"), "runlog", render_runlog),
+    (os.path.join(HERE, "..", "..", "crates", "checksum", "README.md"), "table.py", render_readme),
 ]
 stale = []
-for path, fn in TARGETS:
+for path, marker, fn in TARGETS:
+    BEGIN, END = f"<!-- {marker} begin -->", f"<!-- {marker} end -->"
     text = fn().strip()
     cur = open(path).read()
     head, rest = cur.split(BEGIN, 1)

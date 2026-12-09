@@ -22,10 +22,14 @@ for f in "$here"/witnesses/*.txt; do
   secs="$(grep -m1 '^# found by:' "$f" | sed -n 's/.*, \([0-9.]*\) s)$/\1/p')"
   want="$(sed -n 's/^poly=.* degree=\([0-9]*\) .*/\1/p' "$f")"
   [ -n "$cmd" ] || continue
+  prog="${cmd%% *}"
+  case "$prog" in
+    hdsearch | crtlog | zech) ;;
+    *) continue ;; # not from a search (e.g. dlog.py): nothing to repeat
+  esac
   if [ "$mode" = quick ] && [ "${secs%.*}" -gt "$quick_max" ]; then
     continue
   fi
-  prog="${cmd%% *}"
   args="${cmd#* }"
   out="$("$bin/$prog" $args 2>/dev/null | grep '^RESULT' || true)"
   got="$(printf '%s\n' "$out" | sed -n 's/.* L_w=\([0-9]*\) .*/\1/p')"

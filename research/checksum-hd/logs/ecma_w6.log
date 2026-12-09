@@ -1,3 +1,9 @@
+### 2026-12-09T16:04:37Z $ crtlog 0x42f0e1eba9ea3693 6 20000 4 2
+crtlog poly=0x42f0e1eba9ea3693 factors [deg1^2 deg15^1 deg15^1 deg15^1 deg17^1] w=6 N=20000 m=2 elements=2.000e8 passes=2 threads=4 (setup 0.0s)
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=6 N=20000 L_w>=20000 (none of degree < 20000) secs=32.6 candidates=0
+### 2026-12-09T16:06:00Z $ crtlog 0x42f0e1eba9ea3693 6 40000 4 6
+crtlog poly=0x42f0e1eba9ea3693 factors [deg1^2 deg15^1 deg15^1 deg15^1 deg17^1] w=6 N=40000 m=2 elements=7.999e8 passes=6 threads=4 (setup 0.0s)
+RESULT poly=0x42f0e1eba9ea3693 width=64 w=6 N=40000 L_w>=40000 (none of degree < 40000) secs=270.5 candidates=33005
 ### 2026-12-09T16:23:25Z $ crtlog 0x42f0e1eba9ea3693 6 65600 4 15 64
 crtlog poly=0x42f0e1eba9ea3693 factors [deg1^2 deg15^1 deg15^1 deg15^1 deg17^1] w=6 N=65600 m=2 elements=2.152e9 passes=15 threads=4 (setup 0.0s)
 HIT w=6 D=65534 exps=0,5,15286,32772,48053,65534

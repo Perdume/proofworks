@@ -50,9 +50,16 @@ appears and writes the witness file; every run, found or not, is appended to
 python3 -I research/checksum-hd/verify_witnesses.py        # every witness divides (Python)
 cargo run -q -p checksum -- witness research/checksum-hd/witnesses/*.txt   # same, Rust
 python3 -I research/checksum-hd/orders.py                  # HD=3 lengths: order of x, prime certificate
-python3 -I research/checksum-hd/cross_check.py $(research/checksum-hd/build.sh)/hdsearch
+python3 -I research/checksum-hd/ecma_bch.py               # premises of the ECMA-182 weight-6 proof
 python3 -I research/checksum-hd/gen_known.py --check       # the crate's built-in table matches
+python3 -I research/checksum-hd/table.py --check           # RESULTS.md and the crate README tables match
+python3 -I research/checksum-hd/cross_check.py $(research/checksum-hd/build.sh)/hdsearch
 ```
+
+`table.py` derives every table entry from the witness files and logs (an entry
+is exact only when a witness and an exhaustive search below it meet);
+`dlog.py` (Pohlig-Hellman in pure Python) turns a published weight-3 length
+into a witness, as for Koopman's Jones HD=4 value.
 
 `cross_check.py` compares the search programs with (1) plain enumeration of every
 subset up to degree 40 on nine 8- to 16-bit CRCs, (2) an independent incremental
