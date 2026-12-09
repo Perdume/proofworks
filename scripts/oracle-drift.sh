@@ -232,7 +232,7 @@ npm_ci() {
 need_chromium() {
   local dir="$1" v
   if ! (cd "$TMP/$dir" && node -e 'require("fs").accessSync(require("playwright").chromium.executablePath())') 2>/dev/null; then
-    (cd "$TMP/$dir" && node node_modules/playwright/cli.js install chromium) >"$TMP/.chromium.log" 2>&1 \
+    (cd "$TMP/$dir" && node node_modules/playwright/cli.js install --with-deps chromium) >"$TMP/.chromium.log" 2>&1 \
       || { tail -5 "$TMP/.chromium.log"; unverified "could not download Playwright's Chromium (network?)"; }
   fi
   v="$(cd "$TMP/$dir" && node -e 'require("playwright").chromium.launch().then(async b => { console.log(b.version()); await b.close(); })' 2>"$TMP/.chromium.log")" \

@@ -7,8 +7,12 @@
 //!
 //! Exit status: 0 allowed / nothing found, 1 blocked / lint warnings,
 //! 2 usage errors.
-use std::io::{BufRead, IsTerminal, Read, Write};
+use std::io::Write;
 use std::process::ExitCode;
+
+#[rustfmt::skip] // shared copy of scripts/cli_std.rs (scripts/cli-sync.sh)
+#[path = "../cli_std.rs"]
+mod cli;
 
 use cspguard::hash::{Algorithm, source_expression};
 use cspguard::lint::{Severity, lint};
@@ -23,14 +27,18 @@ usage:
   cspguard check --page URL [POLICIES] [OPTIONS] TYPE [TARGET...]
       may the document at URL load TARGET (or run it)? one result per TARGET
   cspguard parse [POLICIES]
-      the policies as the browser reads them: directives, sources, warnings
-  cspguard lint [POLICIES]
-      what is ignored, can never match, or does not do what it seems to
+      the policies as the browser reads them: directives, sources, and what
+      the browser drops
+  cspguard lint [--fail-on LEVEL] [POLICIES]
+      what is ignored, can never match, or does not do what it seems to;
+      LEVEL low, medium (default), high or never
   cspguard hash [--alg sha256|sha384|sha512] [TEXT...]
-      the hash source expression for inline TEXT (standard input if none)
+      the hash source expression for inline TEXT (all of standard input if
+      no TEXT)
 
-POLICIES (repeatable; parse and lint read header lines from standard input
-when none is given, 'Content-Security-Policy[-Report-Only]:' prefixes allowed):
+POLICIES (repeatable; parse and lint read one header per line of standard
+input when none is given, 'Content-Security-Policy[-Report-Only]:' prefixes
+allowed):
   -p, --policy VALUE        a Content-Security-Policy header value
   -r, --report-only VALUE   a Content-Security-Policy-Report-Only header value
   -m, --meta VALUE          a <meta http-equiv=Content-Security-Policy> content
@@ -52,12 +60,19 @@ TYPE and TARGET:
   framed                             TARGETs are the ancestors' URLs,
                                      parent first
 
-  --json              one JSON object per line instead of text
+  --json              JSON Lines (CLI.md): one object per TARGET (check), per
+                      policy (parse, lint) or per TEXT (hash), with input, ok
+                      and findings (rule cspguard/<code>)
   -h, --help          this help
   -V, --version       the version
 
-exit status: 0 allowed (check) or no warnings (lint), 1 blocked or warnings,
-2 usage error";
+exit status:
+  0  check: every TARGET allowed; parse: nothing dropped; lint: no finding at
+     the --fail-on level
+  1  check: a TARGET blocked or not a URL; parse: the browser drops something
+     (a note is printed); lint: findings at the --fail-on level
+  2  usage error
+";
 
 struct Usage(String);
 
@@ -75,6 +90,7 @@ struct Opts {
     redirected: bool,
     json: bool,
     alg: Option<String>,
+    fail_on: Option<String>,
     rest: Vec<String>,
 }
 
@@ -111,6 +127,7 @@ fn parse_args(cmd: &str, args: Vec<String>) -> Result<Opts, Usage> {
             "--dynamic" if cmd == "check" && inline.is_none() => o.dynamic = true,
             "--redirected" if cmd == "check" && inline.is_none() => o.redirected = true,
             "--alg" if cmd == "hash" => o.alg = Some(value(&name)?),
+            "--fail-on" if cmd == "lint" => o.fail_on = Some(value(&name)?),
             "--json" if inline.is_none() => o.json = true,
             _ => return Err(usage_err(format!("unknown option '{name}' for '{cmd}'"))),
         }
@@ -119,19 +136,11 @@ fn parse_args(cmd: &str, args: Vec<String>) -> Result<Opts, Usage> {
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "-h" || a == "--help") {
-        println!("{USAGE}");
-        return ExitCode::SUCCESS;
-    }
-    if args.first().is_some_and(|a| a == "-V" || a == "--version") {
-        println!("cspguard {}", env!("CARGO_PKG_VERSION"));
-        return ExitCode::SUCCESS;
-    }
     if args.is_empty() {
-        eprintln!("cspguard: missing command (check, parse, lint or hash)");
-        eprintln!("Try 'cspguard --help'.");
-        return ExitCode::from(2);
+        cli::stdin_or_usage(USAGE);
+        cli::usage_error("missing command (check, parse, lint or hash)");
     }
     let cmd = args.remove(0);
     let result = match cmd.as_str() {
@@ -148,11 +157,7 @@ fn main() -> ExitCode {
     };
     match result {
         Ok(code) => ExitCode::from(code),
-        Err(Usage(msg)) => {
-            eprintln!("cspguard: {msg}");
-            eprintln!("Try 'cspguard --help'.");
-            ExitCode::from(2)
-        }
+        Err(Usage(msg)) => cli::usage_error(msg),
     }
 }
 
@@ -161,13 +166,9 @@ fn main() -> ExitCode {
 
 /// Header lines from standard input: `Name: value` or a bare value.
 fn policies_from_stdin() -> Result<Vec<(Disposition, Delivery, String)>, Usage> {
-    let stdin = std::io::stdin();
-    if stdin.is_terminal() {
-        return Err(usage_err("no policy given (use -p, -r, -m, or pipe header lines in)"));
-    }
+    let text = cli::read_stdin_text(USAGE);
     let mut out = Vec::new();
-    for line in stdin.lock().lines() {
-        let line = line.map_err(|e| usage_err(format!("standard input: {e}")))?;
+    for line in text.lines() {
         let line = line.trim_end_matches('\r');
         if line.trim().is_empty() {
             continue;
@@ -182,7 +183,7 @@ fn policies_from_stdin() -> Result<Vec<(Disposition, Delivery, String)>, Usage> 
         }
     }
     if out.is_empty() {
-        return Err(usage_err("no policy on standard input"));
+        return Err(usage_err("no policy given (use -p, -r, -m, or pipe header lines in)"));
     }
     Ok(out)
 }
@@ -249,6 +250,10 @@ fn what(t: &str) -> Option<What> {
     }))
 }
 
+/// One target of `check`: the input as given, then what was checked (the
+/// resolved target and its verdict) or why it could not be.
+type Checked = (String, Result<(String, Verdict), String>);
+
 fn check(mut o: Opts) -> Result<u8, Usage> {
     let page_text = o.page.clone().ok_or_else(|| usage_err("check needs --page URL"))?;
     let page_url = Url::parse(&page_text).map_err(|e| usage_err(format!("--page '{page_text}': {e}")))?;
@@ -261,24 +266,28 @@ fn check(mut o: Opts) -> Result<u8, Usage> {
     let ty = o.rest.remove(0);
     let w = what(&ty).ok_or_else(|| usage_err(format!("unknown TYPE '{ty}'")))?;
     let page = build(&o, page_url.clone());
-    let resolve = |t: &str| Url::join(&page_url, t).map_err(|e| usage_err(format!("TARGET '{t}': {e}")));
-    let mut results: Vec<(String, Verdict)> = Vec::new();
+    let mut results: Vec<Checked> = Vec::new();
     match w {
         What::Request(d) => {
             if o.rest.is_empty() {
                 return Err(usage_err(format!("'{ty}' needs a TARGET URL")));
             }
             for t in &o.rest {
-                let url = resolve(t)?;
-                let req = Request {
-                    destination: d,
-                    url: &url,
-                    nonce: &o.nonce,
-                    integrity: &o.integrity,
-                    parser_inserted: !o.dynamic,
-                    redirected: o.redirected,
+                let r = match Url::join(&page_url, t) {
+                    Err(e) => Err(format!("not a URL: {e}")),
+                    Ok(url) => {
+                        let req = Request {
+                            destination: d,
+                            url: &url,
+                            nonce: &o.nonce,
+                            integrity: &o.integrity,
+                            parser_inserted: !o.dynamic,
+                            redirected: o.redirected,
+                        };
+                        Ok((url.to_string(), page.check_request(&req)))
+                    }
                 };
-                results.push((url.to_string(), page.check_request(&req)));
+                results.push((t.clone(), r));
             }
         }
         What::Inline(k) => {
@@ -287,36 +296,55 @@ fn check(mut o: Opts) -> Result<u8, Usage> {
             }
             for t in &o.rest {
                 let inline = Inline { kind: k, content: t, nonce: &o.nonce, parser_inserted: !o.dynamic };
-                results.push((t.clone(), page.check_inline(&inline)));
+                results.push((t.clone(), Ok((t.clone(), page.check_inline(&inline)))));
             }
         }
         What::Eval(k) => {
             if !o.rest.is_empty() {
                 return Err(usage_err(format!("'{ty}' takes no TARGET")));
             }
-            results.push((String::new(), page.check_eval(k)));
+            results.push((ty.clone(), Ok((String::new(), page.check_eval(k)))));
         }
         What::Framed => {
             if o.rest.is_empty() {
                 return Err(usage_err("'framed' needs the parent's URL as TARGET"));
             }
-            let ancestors = o.rest.iter().map(|t| resolve(t)).collect::<Result<Vec<_>, _>>()?;
-            let shown = ancestors.iter().map(|u| u.to_string()).collect::<Vec<_>>().join(" ");
-            results.push((shown, page.check_frame_ancestors(&ancestors)));
+            let input = o.rest.join(" ");
+            let r = match o.rest.iter().map(|t| Url::join(&page_url, t)).collect::<Result<Vec<_>, _>>() {
+                Err(e) => Err(format!("not a URL: {e}")),
+                Ok(ancestors) => {
+                    let shown = ancestors.iter().map(|u| u.to_string()).collect::<Vec<_>>().join(" ");
+                    Ok((shown, page.check_frame_ancestors(&ancestors)))
+                }
+            };
+            results.push((input, r));
         }
     }
     let out = std::io::stdout();
     let mut out = out.lock();
-    let mut blocked = false;
-    for (target, v) in &results {
-        blocked |= !v.allowed;
-        if o.json {
-            let _ = writeln!(out, "{}", verdict_json(&page, &ty, target, v));
-        } else {
-            let _ = write_verdict(&mut out, &page, &ty, target, v);
+    let mut failed = false;
+    for (input, r) in &results {
+        match r {
+            Err(e) => {
+                failed = true;
+                if o.json {
+                    let report = format!("{{\"type\":{},\"error\":{}}}", cli::json_str(&ty), cli::json_str(e));
+                    let _ = writeln!(out, "{}", cli::json_line(input, false, &[], &report));
+                } else {
+                    let _ = writeln!(out, "INVALID: {ty} {input}: {e}");
+                }
+            }
+            Ok((target, v)) => {
+                failed |= !v.allowed;
+                if o.json {
+                    let _ = writeln!(out, "{}", verdict_json(&page, &ty, input, target, v));
+                } else {
+                    let _ = write_verdict(&mut out, &page, &ty, target, v);
+                }
+            }
         }
     }
-    Ok(u8::from(blocked))
+    Ok(u8::from(failed))
 }
 
 fn write_verdict(out: &mut impl Write, page: &Page, ty: &str, target: &str, v: &Verdict) -> std::io::Result<()> {
@@ -336,28 +364,59 @@ fn write_verdict(out: &mut impl Write, page: &Page, ty: &str, target: &str, v: &
             (true, Disposition::Enforce) => "blocks",
             (true, Disposition::Report) => "reports",
         };
-        let dir = match pv.directive {
-            Some(d) if d != pv.effective => format!("{} (for {})", d.as_str(), pv.effective.as_str()),
-            Some(d) => d.as_str().to_string(),
-            None => format!("no directive for {}", pv.effective.as_str()),
-        };
         writeln!(
             out,
-            "  policy {} ({} {}) {verdict}: {dir}: {}",
+            "  policy {} ({} {}) {verdict}: {}: {}",
             pv.policy + 1,
             delivery(p.delivery),
             disp(p.disposition),
+            directive_text(pv),
             pv.reason
         )?;
     }
     Ok(())
 }
 
-fn verdict_json(page: &Page, ty: &str, target: &str, v: &Verdict) -> String {
+fn directive_text(pv: &cspguard::PolicyVerdict) -> String {
+    match pv.directive {
+        Some(d) if d != pv.effective => format!("{} (for {})", d.as_str(), pv.effective.as_str()),
+        Some(d) => d.as_str().to_string(),
+        None => format!("no directive for {}", pv.effective.as_str()),
+    }
+}
+
+fn verdict_json(page: &Page, ty: &str, input: &str, target: &str, v: &Verdict) -> String {
+    let mut findings = Vec::new();
+    for pv in v.violations() {
+        let p = &page.policies[pv.policy];
+        let (sev, verb) = match pv.disposition {
+            Disposition::Enforce => ("high", "blocks"),
+            Disposition::Report => ("low", "reports"),
+        };
+        let msg = format!(
+            "policy {} ({} {}) {verb}: {}: {}",
+            pv.policy + 1,
+            delivery(p.delivery),
+            disp(p.disposition),
+            directive_text(pv),
+            pv.reason
+        );
+        findings.push(cli::finding_with(
+            &format!("cspguard/{}", pv.reason.code()),
+            sev,
+            &msg,
+            &format!("\"policy\":{}", pv.policy + 1),
+        ));
+    }
     let mut s = String::new();
-    s.push_str(&format!("{{\"type\":{},\"target\":{},\"allowed\":{}", js(ty), js(target), v.allowed));
+    s.push_str(&format!(
+        "{{\"type\":{},\"target\":{},\"allowed\":{}",
+        cli::json_str(ty),
+        cli::json_str(target),
+        v.allowed
+    ));
     match &v.upgraded_url {
-        Some(u) => s.push_str(&format!(",\"upgraded\":{}", js(&u.to_string()))),
+        Some(u) => s.push_str(&format!(",\"upgraded\":{}", cli::json_str(&u.to_string()))),
         None => s.push_str(",\"upgraded\":null"),
     }
     s.push_str(",\"policies\":[");
@@ -369,13 +428,13 @@ fn verdict_json(page: &Page, ty: &str, target: &str, v: &Verdict) -> String {
         let detail = match &pv.reason {
             cspguard::Reason::Source(x)
             | cspguard::Reason::Hash(x)
-            | cspguard::Reason::StrictDynamicIgnoresHosts(x) => js(x),
+            | cspguard::Reason::StrictDynamicIgnoresHosts(x) => cli::json_str(x),
             _ => "null".to_string(),
         };
         s.push_str(&format!(
             "{{\"policy\":{},\"text\":{},\"disposition\":\"{}\",\"delivery\":\"{}\",\"effective\":\"{}\",\"directive\":{},\"violation\":{},\"reason\":\"{}\",\"detail\":{},\"message\":{}}}",
-            pv.policy,
-            js(&p.text),
+            pv.policy + 1,
+            cli::json_str(&p.text),
             disp(p.disposition),
             delivery(p.delivery),
             pv.effective.as_str(),
@@ -383,11 +442,11 @@ fn verdict_json(page: &Page, ty: &str, target: &str, v: &Verdict) -> String {
             pv.is_violation(),
             pv.reason.code(),
             detail,
-            js(&pv.reason.to_string())
+            cli::json_str(&pv.reason.to_string())
         ));
     }
     s.push_str("]}");
-    s
+    cli::json_line(input, v.allowed, &findings, &s)
 }
 
 // ---------------------------------------------------------------------------
@@ -408,6 +467,44 @@ fn token_kind(k: TokenKind) -> String {
     }
 }
 
+fn policy_json(p: &Policy) -> String {
+    let mut s = format!(
+        "{{\"disposition\":\"{}\",\"delivery\":\"{}\",\"directives\":[",
+        disp(p.disposition),
+        delivery(p.delivery)
+    );
+    for (j, d) in p.directives.iter().enumerate() {
+        if j > 0 {
+            s.push(',');
+        }
+        s.push_str(&format!("{{\"name\":\"{}\",\"value\":{}", d.name.as_str(), cli::json_str(&d.raw_value)));
+        match &d.value {
+            Value::Sources(l) => {
+                s.push_str(",\"sources\":[");
+                for (k, t) in l.tokens.iter().enumerate() {
+                    if k > 0 {
+                        s.push(',');
+                    }
+                    s.push_str(&format!(
+                        "{{\"text\":{},\"kind\":{}}}",
+                        cli::json_str(&t.text),
+                        cli::json_str(&token_kind(t.kind))
+                    ));
+                }
+                s.push(']');
+            }
+            Value::Tokens(t) => {
+                s.push_str(",\"tokens\":[");
+                s.push_str(&t.iter().map(|x| cli::json_str(x)).collect::<Vec<_>>().join(","));
+                s.push(']');
+            }
+        }
+        s.push('}');
+    }
+    s.push_str("]}");
+    s
+}
+
 fn parse(mut o: Opts) -> Result<u8, Usage> {
     if !o.rest.is_empty() {
         return Err(usage_err(format!("unexpected argument '{}'", o.rest[0])));
@@ -415,60 +512,23 @@ fn parse(mut o: Opts) -> Result<u8, Usage> {
     let policies = policies_for(&mut o)?;
     let out = std::io::stdout();
     let mut out = out.lock();
+    let dropped = policies.iter().any(|p| !p.diagnostics.is_empty());
     if o.json {
-        let mut s = String::from("{\"policies\":[");
-        for (i, p) in policies.iter().enumerate() {
-            if i > 0 {
-                s.push(',');
-            }
-            s.push_str(&format!(
-                "{{\"text\":{},\"disposition\":\"{}\",\"delivery\":\"{}\",\"directives\":[",
-                js(&p.text),
-                disp(p.disposition),
-                delivery(p.delivery)
-            ));
-            for (j, d) in p.directives.iter().enumerate() {
-                if j > 0 {
-                    s.push(',');
-                }
-                s.push_str(&format!("{{\"name\":\"{}\",\"value\":{}", d.name.as_str(), js(&d.raw_value)));
-                match &d.value {
-                    Value::Sources(l) => {
-                        s.push_str(",\"sources\":[");
-                        for (k, t) in l.tokens.iter().enumerate() {
-                            if k > 0 {
-                                s.push(',');
-                            }
-                            s.push_str(&format!("{{\"text\":{},\"kind\":{}}}", js(&t.text), js(&token_kind(t.kind))));
-                        }
-                        s.push(']');
-                    }
-                    Value::Tokens(t) => {
-                        s.push_str(",\"tokens\":[");
-                        s.push_str(&t.iter().map(|x| js(x)).collect::<Vec<_>>().join(","));
-                        s.push(']');
-                    }
-                }
-                s.push('}');
-            }
-            s.push_str("],\"diagnostics\":[");
-            for (j, d) in p.diagnostics.iter().enumerate() {
-                if j > 0 {
-                    s.push(',');
-                }
-                s.push_str(&format!(
-                    "{{\"code\":\"{}\",\"directive\":{},\"text\":{},\"message\":{}}}",
-                    d.kind.code(),
-                    d.directive.as_deref().map(js).unwrap_or_else(|| "null".into()),
-                    js(&d.text),
-                    js(&d.to_string())
-                ));
-            }
-            s.push_str("]}");
+        for p in &policies {
+            let findings: Vec<String> = p
+                .diagnostics
+                .iter()
+                .map(|d| {
+                    let extra = match &d.directive {
+                        Some(x) => format!("\"directive\":{}", cli::json_str(x)),
+                        None => String::new(),
+                    };
+                    cli::finding_with(&format!("cspguard/{}", d.kind.code()), "medium", &d.to_string(), &extra)
+                })
+                .collect();
+            let _ = writeln!(out, "{}", cli::json_line(&p.text, p.diagnostics.is_empty(), &findings, &policy_json(p)));
         }
-        s.push_str("]}");
-        let _ = writeln!(out, "{s}");
-        return Ok(0);
+        return Ok(u8::from(dropped));
     }
     for (i, p) in policies.iter().enumerate() {
         let _ = writeln!(out, "policy {} ({} {}): {}", i + 1, delivery(p.delivery), disp(p.disposition), p.text);
@@ -494,35 +554,55 @@ fn parse(mut o: Opts) -> Result<u8, Usage> {
             let _ = writeln!(out, "  note: {d}");
         }
     }
-    Ok(0)
+    Ok(u8::from(dropped))
 }
 
 // ---------------------------------------------------------------------------
 // lint.
 
+fn level(s: Severity) -> u8 {
+    match s {
+        Severity::Info => 1,
+        Severity::Warning => 2,
+    }
+}
+
 fn run_lint(mut o: Opts) -> Result<u8, Usage> {
     if !o.rest.is_empty() {
         return Err(usage_err(format!("unexpected argument '{}'", o.rest[0])));
     }
+    // low = info and up, medium = warnings, high = nothing this linter
+    // reports (only error-level findings would count), never = report only.
+    let fail_at: u8 = match o.fail_on.as_deref().unwrap_or("medium") {
+        "low" => 1,
+        "medium" => 2,
+        "high" | "never" => u8::MAX,
+        other => return Err(usage_err(format!("--fail-on '{other}': use low, medium, high or never"))),
+    };
     let policies = policies_for(&mut o)?;
     let findings = lint(&policies);
+    let failing = |f: &cspguard::lint::Finding| level(f.severity) >= fail_at;
     let out = std::io::stdout();
     let mut out = out.lock();
     if o.json {
-        let items: Vec<String> = findings
-            .iter()
-            .map(|f| {
-                format!(
-                    "{{\"severity\":\"{}\",\"code\":\"{}\",\"policy\":{},\"directive\":{},\"message\":{}}}",
-                    if f.severity == Severity::Warning { "warning" } else { "info" },
-                    f.code,
-                    f.policy,
-                    f.directive.as_deref().map(js).unwrap_or_else(|| "null".into()),
-                    js(&f.message)
-                )
-            })
-            .collect();
-        let _ = writeln!(out, "{{\"findings\":[{}]}}", items.join(","));
+        for (i, p) in policies.iter().enumerate() {
+            let mine: Vec<_> = findings.iter().filter(|f| f.policy == i).collect();
+            let items: Vec<String> = mine
+                .iter()
+                .map(|f| {
+                    let sev = if f.severity == Severity::Warning { "medium" } else { "low" };
+                    let extra = match &f.directive {
+                        Some(x) => format!("\"code\":\"{}\",\"directive\":{}", f.code, cli::json_str(x)),
+                        None => format!("\"code\":\"{}\"", f.code),
+                    };
+                    cli::finding_with(&format!("cspguard/{}", f.code), sev, &f.message, &extra)
+                })
+                .collect();
+            let ok = !mine.iter().any(|f| failing(f));
+            let report =
+                format!("{{\"disposition\":\"{}\",\"delivery\":\"{}\"}}", disp(p.disposition), delivery(p.delivery));
+            let _ = writeln!(out, "{}", cli::json_line(&p.text, ok, &items, &report));
+        }
     } else {
         for f in &findings {
             let _ = writeln!(out, "policy {}: {f}", f.policy + 1);
@@ -531,7 +611,7 @@ fn run_lint(mut o: Opts) -> Result<u8, Usage> {
             let _ = writeln!(out, "no findings");
         }
     }
-    Ok(u8::from(findings.iter().any(|f| f.severity == Severity::Warning)))
+    Ok(u8::from(findings.iter().any(failing)))
 }
 
 // ---------------------------------------------------------------------------
@@ -544,45 +624,17 @@ fn hash(o: Opts) -> Result<u8, Usage> {
         "sha512" | "sha-512" => Algorithm::Sha512,
         other => return Err(usage_err(format!("unknown --alg '{other}' (sha256, sha384, sha512)"))),
     };
-    let texts: Vec<String> = if o.rest.is_empty() {
-        let mut stdin = std::io::stdin();
-        if stdin.is_terminal() {
-            return Err(usage_err("no TEXT given (pass it as an argument or on standard input)"));
-        }
-        let mut s = String::new();
-        stdin.read_to_string(&mut s).map_err(|e| usage_err(format!("standard input: {e}")))?;
-        vec![s]
-    } else {
-        o.rest.clone()
-    };
+    let texts: Vec<String> = if o.rest.is_empty() { vec![cli::read_stdin_text(USAGE)] } else { o.rest.clone() };
     let out = std::io::stdout();
     let mut out = out.lock();
     for t in &texts {
         let e = source_expression(alg, t).expect("sha2 digest");
         if o.json {
-            let _ = writeln!(out, "{{\"text\":{},\"source\":{}}}", js(t), js(&e));
+            let report = format!("{{\"source\":{}}}", cli::json_str(&e));
+            let _ = writeln!(out, "{}", cli::json_line(t, true, &[], &report));
         } else {
             let _ = writeln!(out, "{e}");
         }
     }
     Ok(0)
-}
-
-/// A JSON string literal.
-fn js(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 2);
-    o.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
 }
