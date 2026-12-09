@@ -29,7 +29,12 @@ What is already known, so that nothing below is claimed twice:
 |---:|---:|---:|---|---|
 | 3 | 4 | 4 | **exact** | `exact/certs/MAJ3_lb4.cert`: h = 1..3 UNSAT, DRAT VERIFIED |
 | 5 | 10 | 10 | **exact** | `exact/certs/MAJ5_lb10.cert`: h = 1..9 UNSAT, DRAT VERIFIED (h = 9: 5.6 s solve, 5.9 s check, 7.6 MB proof); 10-op program `crates/medianet/kernels/median5_exact.mm` |
-| 7 | 20 | **18** | open (18..20) | `exact/certs/MAJ7_lb18.cert`: h = 1..17 UNSAT, DRAT VERIFIED (h = 17: 1.1 s solve); upper bound: Dobbelaere 13-CE network, cost 20 |
+| 7 | 20 | **19** | open (19..20) | `exact/certs/THR4_7.cert`: h = 1..17 UNSAT, DRAT VERIFIED (h = 17: 1.1 s solve); h = 18 UNSAT by cube-and-conquer, `exact/certs/THR4_7_g18_r2s_d3.cert` (2,657 sub-problems, every proof checked); upper bound: Dobbelaere 13-CE network, cost 20 |
+
+**MAJ_7 >= 19 (2026-12-09, OP-01).** No min/max program with 18 or fewer operations returns the
+median of 7. The 18-gate case was split into 2,657 sub-problems (2,546 cubes and 111 cover
+CNFs), each refuted with a checked proof; 14.7 CPU-hours on 4 cores (section 2.3).
+Whether 19 operations suffice is open; the best known program has 20.
 
 **MAJ_7 >= 18 (2026-12-09, OP-01).** No min/max program with 17 or fewer operations returns the
 median of 7 (first step, `MAJ7_lb17.cert`, used s(3,6) >= 14; the second uses s(3,6) = 15). The plain encoding did not get there: kissat ran "exactly 17/18/19 gates" for
@@ -53,7 +58,7 @@ is the expensive part: 13 gates refuted by 280 cubes (105 s of solving), 14 gate
 on 3 cores, every proof checked by drat-trim; the hardest region is the comparator prefix
 AND(0,1), OR(0,1), AND/OR(2,3)). With s(3,6) = 15, h = 17 for MAJ_7 takes 1.1 s.
 
-Still open: h = 18 and 19 for MAJ_7 (the median of 7 in 18 or 19 ops). See 2.3.
+Still open: h = 19 for MAJ_7 (the median of 7 in 19 ops). See 2.3.
 
 ### 2.1 Exact sizes of small threshold functions (k-th largest of n)
 
@@ -63,6 +68,7 @@ Still open: h = 18 and 19 for MAJ_7 (the median of 7 in 18 or 19 ops). See 2.3.
 | 4 | 3 | **7** | **7** | 3 | |
 | 5 | 4 | **10** | **10** | **10** | 4 |
 | 6 | 5 | 12..13 | **15** | **15** | 12..13 |
+| 7 | 6 | | | 19..20 | |
 
 Bold: exact (DRAT-checked refutations of every smaller h plus a circuit checked on all 2^n
 inputs, `exact/circuits/`). Asymptotics are known (Sergeev, Diskretnaya Matematika 32(1), 2020:
@@ -80,13 +86,41 @@ selectors with operand-value auxiliaries cut clauses 47,527 -> 13,462 (g = 10); 
 `search/resynth.py` on the 20-op Dobbelaere program, windows up to 14 ops (14 inputs), 30 min,
 590 windows: no smaller program (it also accepts equal-size moves, so it walked the plateau).
 
-### 2.3 MAJ_7 with 18 gates (in progress)
+### 2.3 MAJ_7 with 18 gates: refuted; 19 gates open
 
 `cube_prove.py 7 18 -k 4 --restrict table7_s15.txt --rdepth 2 --structural --depth 3 --split 120`
-(95 cubes on the first three gates). State at 16:50 UTC: all 95 top-level cubes tried, 63 refuted
-directly, 32 re-split after 120 s (about 30 sub-cubes each), 1.8 h of solving so far; continuing
-on 4 cores with `--resume` (journal of finished jobs). A refutation of h = 18 would give
-MAJ_7 >= 19; h = 19 would then decide between 19 and 20.
+cubes on the operands and types of the first three gates (95 cubes that survive unit
+propagation). A cube not refuted within 120 s is replaced by its extensions on the next gate plus a
+cover CNF (the cube AND none of its extensions), which must also be UNSAT.
+
+| level | cubes | refuted directly | re-split |
+|---:|---:|---:|---:|
+| 0 (gates 1-3) | 95 | 68 | 27 |
+| 1 (gate 4) | 668 | 609 | 59 |
+| 2 (gate 5) | 1,400 | 1,377 | 23 |
+| 3 (gate 6) | 481 | 480 | 1 |
+| 4 (gate 7) | 12 | 12 | 0 |
+
+2,546 cube leaves + 111 covers = 2,657 UNSAT CNFs, all proofs checked: the first 121 with kissat
+--unsat + drat-trim, the rest with CaDiCaL --lrat + lrat-check after switching mid-run
+(`--resume`), because drat-trim took 1-3x the solve time and lrat-check about 0.1x
+(cube c17.8: 35 s solve + 67 s drat-trim vs 34 s solve + 2.6 s lrat-check). Median leaf 3.6 s,
+slowest leaf 120 s (c68.6). CPU: 12.7 h solving (3.7 h of it on the 110 attempts that hit the
+120 s limit) + 2.0 h checking; about 5 h wall on 4 cores. The hard region is again the
+comparator prefix: c0 (AND(0,1), OR(0,1), ...) alone needed 14 re-splits down to level 4.
+`THR4_7.cert` chains h = 1..17 (monolithic, DRAT) with this record; `check_certs.py` regenerates
+all 2,767 CNFs (with the 110 timed-out ones) from the committed encoder and compares hashes (25 s).
+
+**h = 19** (would decide 19 vs 20) is out of reach for this encoding on 4 cores. Same encoding
+and cubing, 146 top-level cubes (base CNF sha256 `b7feca3a39d04bab`); a random sample of 8
+(`cube_prove.py 7 19 -k 4 --restrict table7_s15.txt --rdepth 2 --structural --depth 3 --sample 8
+--timeout 600 --lrat`, seed 1): c9 refuted in 143 s, c49, c57, c77, c111, c118, c125 and c139 not
+finished after 600 s each. At h = 18, 68 of the 95 top-level cubes finished within 120 s and the
+median leaf took 3.6 s, so h = 19 looks at least two orders of magnitude harder (the
+restriction counts lose one unit of slack: 19 - 15 = 4 gates may vanish under one fixed input
+instead of 3). Next ideas: a lemma that removes the comparator-prefix cubes (c0-c2, the
+hardest region at both h = 17 and 18) up front, a gate-elimination lemma for the output gate,
+or a cluster budget (by the sample, well over 1,000 CPU-hours for this encoding).
 
 ## 3. Kernels shipped in `crates/medianet/kernels/`
 
@@ -150,7 +184,7 @@ optimal. Summary (min/max ops = AND/OR gates on 0-1 inputs):
 | sel3x3 | 12 | 12 | **12 (exact)** | `exact/certs/SEL3x3_lb12.cert` = restriction lemma + DRAT refutations |
 | sort3 (min, median and max together) | 6 | 6 | **6 (exact)** | `exact/certs/SORT3_lb6.cert` |
 | sel5x5 | 86 | 86 | 30 | restriction lemma + `MAJ5_lb10.cert` |
-| sel7x7 | 250 | 240 | 59 | restriction lemma + `MAJ7_lb17.cert` (OP-01) |
+| sel7x7 | 250 | 240 | 61 | restriction lemma + `THR4_7.cert` (MAJ_7 >= 19, OP-01) |
 
 ### The restriction lemma
 
@@ -201,11 +235,12 @@ note in `crates/medianet/README.md`.
 middle entries with no order between them, MAJ_5, which needs 10 (`MAJ5_lb10.cert`). So
 sel5x5 >= 30. For 7x7, `sel_reduction.py 7 0:7,7:0,3:3,3:3,3:3,3:3,3:3 10` fixes one column to
 +inf, one to -inf and three at each end of the other five (44 inputs), again leaving MAJ_5:
-sel7x7 >= 54. With OP-01's MAJ_7 >= 17 (`MAJ7_lb17.cert`) this improves:
-`sel_reduction.py 7 3:3,3:3,3:3,3:3,3:3,3:3,3:3 17` fixes three entries at each end of every
-column (42 inputs) and leaves the median of the 7 middle entries, MAJ_7, so sel7x7 >= 59. The
+sel7x7 >= 54. With OP-01's MAJ_7 >= 19 (`THR4_7.cert`) this improves:
+`sel_reduction.py 7 3:3,3:3,3:3,3:3,3:3,3:3,3:3 19` fixes three entries at each end of every
+column (42 inputs) and leaves the median of the 7 middle entries, MAJ_7, so sel7x7 >= 61
+(59 with the earlier MAJ_7 >= 17). The
 bound is 25 + s or 49 + s, s = L - n of the restricted problem; s = 5 for MAJ_5 is the largest
-found for 5x5 and s = 10 for MAJ_7 for 7x7 (5x5 has only 5 columns, so no restriction leaves
+found for 5x5 and s = 12 for MAJ_7 for 7x7 (5x5 has only 5 columns, so no restriction leaves
 7 unordered inputs). Other restricted problems tried (kissat, 120 s per h): T(5,2) 10
 (s = 5), T(4,2) 7 (s = 3), columns 2,1,1,1,1 with threshold 3 or 4 >= 10 (s >= 4), T(6,3)
 >= 11 (s >= 5). A restricted problem with s = 6 would need a refutation near h = 12 on 7 or
@@ -333,8 +368,8 @@ removed), neither window resynthesis (150 s, 46 windows) nor CGP with neutral dr
 `selhunt.cpp`'s randomized CE search finds a 30-op median9 network in milliseconds (388 distinct
 ones from 400 seeds). The CE optima sit deep in local optima of these free-fan-out
 neighbourhoods, so "no gain" above is weak evidence that 30 and 146 are optimal. The proven
-lower bound for median9 is 20 (fix one input to -inf and one to +inf: MAJ_9 >= MAJ_7 + 2,
-restriction lemma of 3.1 on `MAJ7_lb18.cert`).
+lower bound for median9 is 21 (fix one input to -inf and one to +inf: MAJ_9 >= MAJ_7 + 2,
+restriction lemma of 3.1 on `THR4_7.cert`, MAJ_7 >= 19; it was 20 with `MAJ7_lb18.cert`).
 
 ### Exact synthesis for median9
 

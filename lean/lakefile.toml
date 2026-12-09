@@ -5,7 +5,7 @@
 # No dependencies (no Mathlib): core Lean and Std only.
 name = "proofworks"
 version = "0.1.0"
-defaultTargets = ["Sortnet", "Covarr", "Medianet"]
+defaultTargets = ["Sortnet", "Covarr", "Medianet", "Srscert"]
 
 [leanOptions]
 autoImplicit = false
@@ -18,3 +18,6 @@ name = "Covarr"
 
 [[lean_lib]]
 name = "Medianet"
+
+[[lean_lib]]
+name = "Srscert"

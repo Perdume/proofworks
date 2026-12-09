@@ -1,0 +1,6 @@
+hunt 3^13 t=2 rows=28: 1.5s, 1417172 moves (0.96 M/s), 1 restarts, best cost 0
+hunt 3^13 t=2 rows=27: 600.0s, 535715840 moves (0.89 M/s), 1 restarts, best cost 2
+hunt 3^12 t=2 rows=27: 2.1s, 2408904 moves (1.14 M/s), 1 restarts, best cost 0
+hunt 3^12 t=2 rows=26: 600.0s, 650997760 moves (1.08 M/s), 1 restarts, best cost 2
+hunt 3^11 t=2 rows=26: 9.3s, 8714128 moves (0.94 M/s), 1 restarts, best cost 0
+hunt 3^11 t=2 rows=25: 600.0s, 583409664 moves (0.97 M/s), 1 restarts, best cost 3

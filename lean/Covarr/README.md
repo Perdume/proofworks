@@ -22,10 +22,10 @@ build.
 Every certificate in `crates/covarr/catalog/` with at most 50,000 cells is covered: the eight anchors
 (CA(15;2,13,3), CA(18;3,20,2), CA(32;4,13,2), CA(45;3,14,3), CA(363;4,30,3), CA(46;4,24,2),
 CA(50;4,25,2), CA(56;4,29,2)), the 35 benchmark arrays (mixed-level ones included), the
-16 arrays of `catalog/exact` and 36 of the 47 arrays of `catalog/records` that are smaller
+16 arrays of `catalog/exact` and 36 of the 53 arrays of `catalog/records` that are smaller
 than the best known sizes (`crates/covarr/records.toml`; long rows and lists also get
-`maxRecDepth 100000`, lists over 40,000 entries `maxHeartbeats 0`). The other 11 records
-(CA(133;2,518,7) to CA(254;2,1321,9), 68,894 to 335,534 cells) get no Lean copy: elaborating
+`maxRecDepth 100000`, lists over 40,000 entries `maxHeartbeats 0`). The other 17 records
+(CA(133;2,518,7) to CA(253;2,1326,9), 68,894 to 335,478 cells) get no Lean copy: elaborating
 the literal and evaluating the checker in the kernel took more than five minutes and several
 gigabytes each, and the build was killed. Both checkers of the covarr gate verify them.
 A new certificate gets its theorem by rerunning the generator
