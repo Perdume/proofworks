@@ -27,6 +27,7 @@ extern crate alloc;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::cmp::Ordering;
+use core::fmt;
 
 // ---------------------------------------------------------------------------
 // Version (strict SemVer 2.0.0, node's default `new SemVer(..)` grammar).
@@ -34,12 +35,38 @@ use core::cmp::Ordering;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Ident {
+    /// A numeric identifier below 2^53 - 1 (node stores it as a number).
     Num(u64),
+    /// A numeric identifier of 2^53 - 1 or more: node keeps the digit string
+    /// but still compares it numerically (as a double).
+    Big(String),
     Str(String),
 }
 
+/// `Number.MAX_SAFE_INTEGER`: node-semver rejects larger major/minor/patch.
+const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+
+/// node-semver's `MAX_LENGTH`: longer version strings are rejected.
+const MAX_LENGTH: usize = 256;
+
+/// ECMAScript `\s` (WhiteSpace + LineTerminator), what node's `trim()` and
+/// `/\s+/` see. Differs from `char::is_whitespace` on U+0085 and U+FEFF.
+fn is_js_space(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n' | '\u{0b}' | '\u{0c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
+            | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+    )
+}
+
+fn js_trim(s: &str) -> &str {
+    s.trim_matches(is_js_space)
+}
+
 /// A parsed SemVer version. Build metadata is parsed but ignored in ordering.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// Equality is SemVer precedence (node-semver's `eq`), consistent with `Ord`.
+#[derive(Clone, Debug)]
 pub struct Version {
     pub major: u64,
     pub minor: u64,
@@ -62,6 +89,11 @@ fn parse_numeric_id(s: &str) -> Option<u64> {
     s.parse::<u64>().ok()
 }
 
+// A main version component: a numeric identifier no larger than 2^53 - 1.
+fn parse_core_id(s: &str) -> Option<u64> {
+    parse_numeric_id(s).filter(|&n| n <= MAX_SAFE_INTEGER)
+}
+
 // A prerelease identifier: numeric (no leading zero) or `\d*[a-zA-Z-][a-zA-Z0-9-]*`.
 fn parse_pre_ident(s: &str) -> Option<Ident> {
     if s.is_empty() {
@@ -71,7 +103,10 @@ fn parse_pre_ident(s: &str) -> Option<Ident> {
         if s.len() > 1 && s.as_bytes()[0] == b'0' {
             return None;
         }
-        return s.parse::<u64>().ok().map(Ident::Num);
+        return Some(match s.parse::<u64>() {
+            Ok(n) if n < MAX_SAFE_INTEGER => Ident::Num(n),
+            _ => Ident::Big(s.to_string()),
+        });
     }
     // non-numeric: must contain only [a-zA-Z0-9-] and at least one non-digit
     if s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
@@ -96,9 +131,14 @@ fn valid_build(s: &str) -> bool {
 }
 
 impl Version {
-    /// Parse a strict SemVer version (optionally `v`-prefixed, as node allows).
+    /// Parse a strict SemVer version as node-semver's `new SemVer(input)`:
+    /// surrounding whitespace is trimmed, one `v` prefix is allowed, the input
+    /// is at most 256 UTF-16 units and major/minor/patch at most 2^53 - 1.
     pub fn parse(input: &str) -> Option<Version> {
-        let mut s = input;
+        if input.len() > MAX_LENGTH && input.encode_utf16().count() > MAX_LENGTH {
+            return None;
+        }
+        let mut s = js_trim(input);
         if let Some(rest) = s.strip_prefix('v') {
             s = rest;
         }
@@ -118,9 +158,9 @@ impl Version {
             None => (s, None),
         };
         let mut it = core.split('.');
-        let major = parse_numeric_id(it.next()?)?;
-        let minor = parse_numeric_id(it.next()?)?;
-        let patch = parse_numeric_id(it.next()?)?;
+        let major = parse_core_id(it.next()?)?;
+        let minor = parse_core_id(it.next()?)?;
+        let patch = parse_core_id(it.next()?)?;
         if it.next().is_some() {
             return None;
         }
@@ -136,6 +176,11 @@ impl Version {
         })
     }
 
+    /// True if the version has a prerelease tag (`1.2.3-beta.1`).
+    pub fn is_prerelease(&self) -> bool {
+        self.has_pre()
+    }
+
     fn has_pre(&self) -> bool {
         !self.pre.is_empty()
     }
@@ -145,12 +190,69 @@ impl Version {
     }
 }
 
+/// SemVer precedence, as node-semver's `compare` (build metadata is not
+/// stored, so it never affects ordering).
+impl Ord for Version {
+    fn cmp(&self, other: &Version) -> Ordering {
+        compare(self, other)
+    }
+}
+
+impl PartialOrd for Version {
+    fn partial_cmp(&self, other: &Version) -> Option<Ordering> {
+        Some(compare(self, other))
+    }
+}
+
+impl PartialEq for Version {
+    fn eq(&self, other: &Version) -> bool {
+        compare(self, other) == Ordering::Equal
+    }
+}
+
+impl Eq for Version {}
+
+/// node-semver's `version` string: `major.minor.patch[-prerelease]`, without
+/// a `v` prefix or build metadata.
+///
+/// ```
+/// let v = semverreq::Version::parse("v1.2.3-beta.01a.2+build.5").unwrap();
+/// assert_eq!(v.to_string(), "1.2.3-beta.01a.2");
+/// ```
+impl fmt::Display for Version {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)?;
+        for (i, id) in self.pre.iter().enumerate() {
+            f.write_str(if i == 0 { "-" } else { "." })?;
+            match id {
+                Ident::Num(n) => write!(f, "{n}")?,
+                Ident::Big(s) | Ident::Str(s) => f.write_str(s)?,
+            }
+        }
+        Ok(())
+    }
+}
+
+// node's compareIdentifiers: numeric identifiers sort before alphanumeric
+// ones and compare as doubles (`+a`), so two digit strings above 2^53 can be
+// equal; alphanumeric ones compare by UTF-16 code unit (= byte order for ASCII).
 fn cmp_pre_ident(a: &Ident, b: &Ident) -> Ordering {
+    fn num(i: &Ident) -> Option<f64> {
+        match i {
+            Ident::Num(n) => Some(*n as f64),
+            Ident::Big(s) => s.parse::<f64>().ok(),
+            Ident::Str(_) => None,
+        }
+    }
     match (a, b) {
         (Ident::Num(x), Ident::Num(y)) => x.cmp(y),
-        (Ident::Num(_), Ident::Str(_)) => Ordering::Less,
-        (Ident::Str(_), Ident::Num(_)) => Ordering::Greater,
         (Ident::Str(x), Ident::Str(y)) => x.cmp(y),
+        _ => match (num(a), num(b)) {
+            (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
+            (Some(_), None) => Ordering::Less,
+            (None, Some(_)) => Ordering::Greater,
+            (None, None) => Ordering::Equal,
+        },
     }
 }
 
@@ -267,6 +369,49 @@ impl Range {
     pub fn test(&self, version: &Version) -> bool {
         self.sets.iter().any(|set| test_set(set, version))
     }
+
+    /// Does some comparator set accept `version` by its comparators alone,
+    /// ignoring node's prerelease rule? For a prerelease version,
+    /// `test_comparators(v) && !test(v)` means the version is inside the
+    /// numeric bounds but excluded because no comparator in that set pins the
+    /// same `major.minor.patch` with a prerelease (`1.3.0-beta` and `^1.2.0`).
+    ///
+    /// ```
+    /// use semverreq::{Range, Version};
+    /// let r = Range::parse("^1.2.0").unwrap();
+    /// let v = Version::parse("1.3.0-beta").unwrap();
+    /// assert!(r.test_comparators(&v) && !r.test(&v));
+    /// ```
+    pub fn test_comparators(&self, version: &Version) -> bool {
+        self.sets.iter().any(|set| set.iter().all(|c| c.test(version)))
+    }
+}
+
+/// The range as node-semver's `new Range(r).range` prints it: comparator sets
+/// joined by `||`, comparators by a space, every `^`/`~`/x-range/hyphen
+/// desugared into primitive comparators (`=` and the any-version comparator
+/// print without an operator).
+///
+/// ```
+/// let r = semverreq::Range::parse("^0.2.3 || 1.x || 2.0.0 - 2.1").unwrap();
+/// assert_eq!(r.to_string(), ">=0.2.3 <0.3.0-0||>=1.0.0 <2.0.0-0||>=2.0.0 <2.2.0-0");
+/// assert_eq!(semverreq::Range::parse("*").unwrap().to_string(), "");
+/// ```
+impl fmt::Display for Range {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (i, set) in self.sets.iter().enumerate() {
+            if i > 0 {
+                f.write_str("||")?;
+            }
+            for (k, c) in set.iter().enumerate() {
+                if k > 0 {
+                    f.write_str(" ")?;
+                }
+                f.write_str(&comparator_value(c))?;
+            }
+        }
+        Ok(())
+    }
 }
 
 // node's testSet: all comparators pass, then the prerelease rule.
@@ -309,8 +454,8 @@ fn normalize_ws(s: &str) -> String {
     // trim and collapse all whitespace runs to a single space
     let mut out = String::new();
     let mut prev_space = false;
-    for ch in s.trim().chars() {
-        if ch.is_whitespace() {
+    for ch in js_trim(s).chars() {
+        if is_js_space(ch) {
             if !prev_space {
                 out.push(' ');
                 prev_space = true;
@@ -324,24 +469,32 @@ fn normalize_ws(s: &str) -> String {
 }
 
 fn strip_build(s: &str) -> String {
-    // remove `+<build>` occurrences (build cannot bleed into a comparator)
+    // node's BUILDSTRIPRE: remove every `+id(.id)*` (id = [0-9A-Za-z-]+); a
+    // `+` not followed by an identifier stays and makes the comparator invalid.
+    let id = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
     let mut out = String::new();
     let bytes = s.as_bytes();
     let mut i = 0;
+    let mut kept = 0;
     while i < bytes.len() {
-        if bytes[i] == b'+' {
-            // skip build identifier chars
+        if bytes[i] == b'+' && i + 1 < bytes.len() && id(bytes[i + 1]) {
+            out.push_str(&s[kept..i]);
             i += 1;
-            while i < bytes.len()
-                && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'-' || bytes[i] == b'.')
-            {
+            while i < bytes.len() && id(bytes[i]) {
                 i += 1;
             }
+            while i + 1 < bytes.len() && bytes[i] == b'.' && id(bytes[i + 1]) {
+                i += 1;
+                while i < bytes.len() && id(bytes[i]) {
+                    i += 1;
+                }
+            }
+            kept = i;
         } else {
-            out.push(bytes[i] as char);
             i += 1;
         }
     }
+    out.push_str(&s[kept..]);
     out
 }
 
@@ -374,16 +527,16 @@ fn tokens_to_comparators(seg: &str) -> Option<Vec<Comparator>> {
     let joined = expanded.join(" ");
     let mut comps = Vec::new();
     let mut saw = Vec::new();
-    for tok in joined.split_whitespace() {
-        let tok = replace_gte0(tok);
-        let c = parse_primitive(tok)?;
-        // if any comparator is the null set, the whole set is just the null set
+    // node builds every Comparator first (any invalid one throws), then
+    // reduces the set: a null-set comparator makes the whole set the null set
+    let parsed = joined.split_whitespace().map(|t| parse_primitive(replace_gte0(t))).collect::<Option<Vec<_>>>()?;
+    for c in parsed {
         if is_null_set(&c) {
             return Some(alloc::vec![c]);
         }
-        let key = (c.op, c.ver.clone());
+        let key = comparator_value(&c);
         if !saw.contains(&key) {
-            saw.push(key.clone());
+            saw.push(key);
             comps.push(c);
         }
     }
@@ -481,8 +634,11 @@ fn is_wild(x: Option<XId>) -> bool {
 }
 
 fn xnum(x: Option<XId>) -> u64 {
+    // Anything above 2^53 - 1 makes every comparator built from it invalid
+    // (node: "Invalid major version"), so clamping keeps `+ 1` from
+    // overflowing without changing a verdict.
     match x {
-        Some(XId::Num(n)) => n,
+        Some(XId::Num(n)) => n.min(MAX_SAFE_INTEGER + 1),
         _ => 0,
     }
 }
@@ -662,24 +818,21 @@ fn replace_xrange(gtlt: &str, p: &Partial, orig: &str) -> String {
 
     let mut mv = xnum(p.m);
     let mut mnv = xnum(p.mn);
-    let mut pv = xnum(p.p);
     let mut op = gtlt.to_string();
     let mut pr = String::new();
 
     if !gtlt.is_empty() && any_x {
+        // the patch is a wildcard here, so it becomes 0
         if x_mn {
             mnv = 0;
         }
-        pv = 0;
         if gtlt == ">" {
             op = String::from(">=");
             if x_mn {
                 mv += 1;
                 mnv = 0;
-                pv = 0;
             } else {
                 mnv += 1;
-                pv = 0;
             }
         } else if gtlt == "<=" {
             op = String::from("<");
@@ -692,16 +845,16 @@ fn replace_xrange(gtlt: &str, p: &Partial, orig: &str) -> String {
         if op == "<" {
             pr = String::from("-0");
         }
-        return alloc::format!("{op}{mv}.{mnv}.{pv}{pr}");
+        return alloc::format!("{op}{mv}.{mnv}.0{pr}");
     } else if x_mn {
         return alloc::format!(">={mv}.0.0 <{}.0.0-0", mv + 1);
     } else if x_p {
         return alloc::format!(">={mv}.{mnv}.0 <{mv}.{}.0-0", mnv + 1);
     }
 
-    // no wildcard: a plain primitive `gtlt + M.m.p[-pre]`
-    let pre = fmt_pre(&p.pre);
-    alloc::format!("{op}{mv}.{mnv}.{pv}{pre}")
+    // no wildcard: node returns the comparator text unchanged, so the strict
+    // comparator grammar decides (`=v1.2.3` is valid, `v=1.2.3` is not)
+    orig.to_string()
 }
 
 // Parse a primitive comparator token `(<|>)?=? FULLVERSION` or empty -> ANY.
@@ -794,6 +947,25 @@ fn hyphen_replace(seg: &str) -> Option<String> {
     };
 
     Some(alloc::format!("{from} {to}").trim().to_string())
+}
+
+// node's `comparator.value`: operator (none for `=`) + printed version, or
+// the empty string for the any-version comparator.
+fn comparator_value(c: &Comparator) -> String {
+    match &c.ver {
+        None => String::new(),
+        Some(v) => alloc::format!("{}{v}", op_str(c.op)),
+    }
+}
+
+fn op_str(op: Op) -> &'static str {
+    match op {
+        Op::Eq => "",
+        Op::Lt => "<",
+        Op::Lte => "<=",
+        Op::Gt => ">",
+        Op::Gte => ">=",
+    }
 }
 
 // A comparator is the null set `<0.0.0-0` (matches nothing).

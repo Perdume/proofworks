@@ -1,0 +1,5665 @@
+# gen --cases 400 --seed 1
+=== case 0
+[[rule]]
+a = [  ]
+id = false
+"a b" = +1
+
+[rule]
+a = true
+"quoted" = 1500
+item = [
+  [
+  '차',
+  "]※Y글=나_\U0001F600",
+  "생바0가Y",
+  "ca\f=생부",
+
+] ,
+ # comment
+ [
+  ] ,
+ # comment
+ -9223372036854775808,
+]
+
+
+=== expect
+error
+=== case 1
+x_1 = 9223372036854775807
+[rule]
+1 = ""
+"" = "\n"
+
+=== expect
+{"rule":{"":"\n","1":""},"x_1":9223372036854775807}
+=== case 2
+1 = false	
+[[meta]]
+
+[[meta]]
+item = [[ '', "", "9,\f90.특_", "",
+],"기'X=",[-3 ,
+ # comment
+ -3 ,
+ # comment
+ "글세[사=\uAC00" ,
+ # comment
+ "=",
+],true
+]
+
+
+=== expect
+{"1":false,"meta":[{},{"item":[["","","9,\f90.특_",""],"기'X=",[-3,-3,"글세[사=가","="],true]}]}
+=== case 3
+chars = "=\b기"  # c
+terms = "[부"  # c
+=== expect
+{"chars":"=\b기","terms":"[부"}
+=== case 4
+"키" = 2_026  # c
+1 = "나부b-라0"	
+[bytes]
+1 = ''
+'리터럴' = false
+
+[[meta]]
+
+
+=== expect
+{"1":"나부b-라0","bytes":{"1":"","리터럴":false},"meta":[{}],"키":2026}
+=== case 5
+[limit]
+"quoted" = false
+page = "자한부"
+'리터럴' = [ 
+]
+"" = " "
+
+[[limit]]
+item = +1
+
+
+=== expect
+error
+=== case 6
+"a b" = "바마[생="
+id = [ [ "하a\t" ,
+ # comment
+ '=한]카글특=' ,
+ # comment
+ true ,
+ # comment
+ 7,
+],42,",\t글,9_[","\uAC00",
+]  # c
+"" = "·세=마사,\""  # c
+[[meta]]
+id = 1
+
+[rule]
+'lit' = "]]카"
+# between
+
+=== expect
+{"":"·세=마사,\"","a b":"바마[생=","id":[["하a\t","=한]카글특=",true,7],42,",\t글,9_[","가"],"meta":[{"id":1}],"rule":{"lit":"]]카"}}
+=== case 7
+# header comment
+'리터럴' = "\"=a세자차"
+levels = [
+  [ 123456789,
+],"'",false ]	
+"quoted" = 1500
+[[meta]]
+1 = 1
+id = [
+  true, [
+  -9223372036854775808, "\b9생파", "=,,아-",
+], "\n\r자\U0001F600=한", 123456789,
+ ]
+terms = true
+near = false
+# between
+[bytes]
+page = ["1_차_=세\U0001F600c","\u00e9,가=※",]
+# between
+[limit]
+near = 2026
+"quoted" = "사\u00e9아글#세"
+"키" = -9223372036854775808
+chars = false
+
+=== expect
+{"bytes":{"page":["1_차_=세😀c","é,가=※"]},"levels":[[123456789],"'",false],"limit":{"chars":false,"near":2026,"quoted":"사é아글#세","키":-9223372036854775808},"meta":[{"1":1,"id":[true,[-9223372036854775808,"\b9생파","=,,아-"],"\n\r자😀=한",123456789],"near":false,"terms":true}],"quoted":1500,"리터럴":"\"=a세자차"}
+=== case 8
+'lit' = [-3,
+  "'",
+  [
+  '[]특가마=', "특'", "자\U0001F600",],
+
+]  # c
+[bytes]
+page = "세-"
+chars = -9_223372036854775808
+# between
+[meta]
+# between
+[bytes]
+
+a = 1__0
+
+=== expect
+error
+=== case 9
+# header comment
+"키" = "="  # c
+
+=== expect
+{"키":"="}
+=== case 10
+# header comment
+"quoted" = "자'파자마파,하"	
+chars = [ [ 7,
+  "※[\t생하부차,",
+  "카\f9카[",
+  123456789,
+],
+  [
+   ],
+  2026,
+  false, ]	
+'lit' = ' 라하='
+[[rule]]
+# between
+[rule]
+near = -3
+
+
+[t]
+x = 1
+[t]
+
+=== expect
+error
+=== case 11
+# header comment
+"a b" = "X\\[a\U0001F600"  # c
+levels = [ 0,
+  "-라=,",
+  [ "9=-1",
+  9_223372036854775807,
+  "",
+  true, ],
+  [ ], ]	
+"quoted" = [
+  1, "[=", ["하0글글]\\사#" ,
+ # comment
+ "b바" ,
+ # comment
+ "",
+],
+
+]  # c
+
+=== expect
+{"a b":"X\\[a😀","levels":[0,"-라=,",["9=-1",9223372036854775807,"",true],[]],"quoted":[1,"[=",["하0글글]\\사#","b바",""]]}
+=== case 12
+# header comment
+[rule]
+# between
+
+=== expect
+{"rule":{}}
+=== case 13
+b-c = "_생기글.X"	
+1 = "특.'자"
+[[limit]]
+1 = 0
+
+[[meta]]
+item = 123456789
+levels = [
+  true, 'c.#글b', "특_바X", +2026,]
+page = "생라마마a"
+
+[[rule]]
+id = "파"
+# between
+=== expect
+{"1":"특.'자","b-c":"_생기글.X","limit":[{"1":0}],"meta":[{"item":123456789,"levels":[true,"c.#글b","특_바X",2026],"page":"생라마마a"}],"rule":[{"id":"파"}]}
+=== case 14
+'lit' = "·다"	
+"quoted" = -9223372036854775808
+[[limit]]
+page = "가자[0\uAC00기"
+x_1 = true
+b-c = true
+levels = '.[차'
+
+[[meta]]
+item = true
+id = [
+  "'.-※파a나_"]
+chars = 9223372036854775807
+"a b" = [
+  "#나[_특'0차","9카※",123456789,"",]
+
+a = 'x
+
+=== expect
+error
+=== case 15
+a = 'x
+
+=== expect
+error
+=== case 16
+# header comment
+"" = 42
+item = [ "가c0.#생" ]	
+"a b" = -3
+[limit]
+terms = [
+  [""
+],true,"특다-'#\"[",true,
+ ]
+"quoted" = [-3,
+  2026,
+  7, ]
+
+[[bytes]]
+id = "#부"
+a = true
+# between
+[[limit]]
+"키" = 1
+a = 'c9'
+
+
+=== expect
+error
+=== case 17
+near = "기생"
+"키" = "."	
+chars = ",'"	
+[[limit]]
+page = [ true ,
+ # comment
+ ["", "9Y바※X[", "-#가a", "['나]바X]X", ] ,
+ # comment
+ "[ "
+]
+"" = "※글차Z\r"
+
+
+=== expect
+{"chars":",'","limit":[{"":"※글차Z\r","page":[true,["","9Y바※X[","-#가a","['나]바X]X"],"[ "]}],"near":"기생","키":"."}
+=== case 18
+
+=== expect
+{}
+=== case 19
+# header comment
+chars = [ ]	
+x_1 = "=바[부라··카"	
+[rule]
+"" = [
+  +9223372036854775807 ,
+ # comment
+ false ,
+ # comment
+ '특사'
+]
+
+[limit]
+# between
+
+=== expect
+{"chars":[],"limit":{},"rule":{"":[9223372036854775807,false,"특사"]},"x_1":"=바[부라··카"}
+=== case 20
+# header comment
+chars = [ 
+]
+
+=== expect
+{"chars":[]}
+=== case 21
+near = [ ".한세\t" ,
+ # comment
+ 0 ,
+ # comment
+ "아\\c생한글Z특" ,
+ # comment
+ 42,
+ ]
+[rule]
+a = [ "X",
+  [ -9223372036854775808,
+  9223372036854775807,
+  7,
+  9223372036854775807,],
+  0,
+  "_Z-하라가기\u00e9",
+]
+"키" = '특'
+"" = [ "" ,
+ # comment
+ true ,
+ # comment
+ [false ,
+ # comment
+ "9']=아X" ,
+ # comment
+ "\u00e9\uAC00" ,
+ # comment
+ false,
+] ,
+ # comment
+ "Z= 특기"]
+terms = 9223372036854775807
+
+[[meta]]
+levels = -9_223372036854775808
+
+[rule]
+
+=== expect
+error
+=== case 22
+
+=== expect
+{}
+=== case 23
+# header comment
+[[meta]]
+x_1 = "파#,"
+a = "b\t"
+
+a = 'x
+
+=== expect
+error
+=== case 24
+a = 'x
+
+=== expect
+error
+=== case 25
+item = []	
+[[rule]]
+# between
+=== expect
+{"item":[],"rule":[{}]}
+=== case 26
+[[t]]
+[t]
+
+=== expect
+error
+=== case 27
+"" = [ "\r파아]#b하" ,
+ # comment
+ 1500, ]  # c
+[[rule]]
+levels = "\n특c세타c글하"
+b-c = [
+  true,]
+
+[limit]
+chars = [
+  1500 ,
+ # comment
+ [
+  ] ,
+ # comment
+ '파나차a' ,
+ # comment
+ [
+  "아부※=",
+] ]
+terms = "\n\"타"
+
+[rule]
+1 = false
+
+=== expect
+error
+=== case 28
+
+
+=== expect
+{}
+=== case 29
+chars = false	
+levels = "b특'[자"  # c
+"quoted" = ""	
+[[rule]]
+'lit' = ' 바타타 X한'
+page = "다생1"
+# between
+[[meta]]
+x_1 = ["타]특Y]", "나=", [0 ,
+ # comment
+ 123456789 ,
+ # comment
+ "자바바,Y하9" ,
+ # comment
+ "=#마·'__한",],
+]
+near = "9'"
+'리터럴' = 2026
+
+
+=== expect
+{"chars":false,"levels":"b특'[자","meta":[{"near":"9'","x_1":["타]특Y]","나=",[0,123456789,"자바바,Y하9","=#마·'__한"]],"리터럴":2026}],"quoted":"","rule":[{"lit":" 바타타 X한","page":"다생1"}]}
+=== case 30
+
+=== expect
+{}
+=== case 31
+"키" = "하9파0=\bZ"
+page = [ [ '1',
+ ] ]	
+[bytes]
+a = "글마9카"
+"" = false
+# between
+[[meta]]
+"a b" = "세'\r\uAC00a타※0"
+'리터럴' = [
+  "c특[.※다","\u00e9가'"
+]
+
+[[limit]]
+1 = [ ['##', ],
+  +1500,
+  [
+  "a'글c마타]"],
+  ""
+]
+terms = [ ]
+# between
+
+=== expect
+{"bytes":{"":false,"a":"글마9카"},"limit":[{"1":[["##"],1500,["a'글c마타]"],""],"terms":[]}],"meta":[{"a b":"세'\r가a타※0","리터럴":["c특[.※다","é가'"]}],"page":[["1"]],"키":"하9파0=\bZ"}
+=== case 32
+# header comment
+a = "#마가파 "
+x_1 = "[·타[ac"	
+[[rule]]
+terms = '[차'
+# between
+[[rule]]
+b-c = -9_223372036854775808
+1 = false
+x_1 = [
+  [ 'b세[타사',
+  true,
+  "#글 Y나a",
+  123456789,
+],]
+"quoted" = 9223372036854775807
+# between
+
+=== expect
+{"a":"#마가파 ","rule":[{"terms":"[차"},{"1":false,"b-c":-9223372036854775808,"quoted":9223372036854775807,"x_1":[["b세[타사",true,"#글 Y나a",123456789]]}],"x_1":"[·타[ac"}
+=== case 33
+'리터럴' = +42
+terms = [[ "#마'_Zc\".", "특생 b _※",
+
+], '',
+]
+item = [
+  "사타",]  # c
+[rule]
+id = "].사\""
+'리터럴' = [
+  'c#나한사', "글※=차차#\U0001F600.", 0,
+]
+
+=== expect
+{"item":["사타"],"rule":{"id":"].사\"","리터럴":["c#나한사","글※=차차#😀.",0]},"terms":[["#마'_Zc\".","특생 b _※"],""],"리터럴":42}
+=== case 34
+# header comment
+terms = "\r 9'·"
+
+=== expect
+{"terms":"\r 9'·"}
+=== case 35
+[[bytes]]
+terms = "9\""
+"키" = [ "다",[
+  ],[
+  "#0]X※YZ",""," ","[#"
+],
+]
+item = 123456789
+
+=== expect
+{"bytes":[{"item":123456789,"terms":"9\"","키":["다",[],["#0]X※YZ",""," ","[#"]]}]}
+=== case 36
+[[meta]]
+"키" = "한라\u00e9"
+# between
+[[bytes]]
+terms = "한\f "
+x_1 = ''
+levels = "타나가·"
+
+=== expect
+{"bytes":[{"levels":"타나가·","terms":"한\f ","x_1":""}],"meta":[{"키":"한라é"}]}
+=== case 37
+[a]]
+
+=== expect
+error
+=== case 38
+# header comment
+1 = [
+]
+[limit]
+
+[[limit]]
+levels = "파자기파9b글c"
+
+[[rule]]
+chars = "\r9'\"하9"
+page = '=부기9#글'
+# between
+
+a = "unterminated
+
+=== expect
+error
+=== case 39
+# header comment
+
+=== expect
+{}
+=== case 40
+# header comment
+1 = [ [
+   ] ,
+ # comment
+ 1500 ,
+ # comment
+ "파부세# Z하"]	
+[[meta]]
+
+=== expect
+{"1":[[],1500,"파부세# Z하"],"meta":[{}]}
+=== case 41
+near = "\t0생차"	
+1 = 7
+[[bytes]]
+"quoted" = true
+levels = ''
+item = '_aZ아나생마#'
+
+[[limit]]
+levels = 0
+'리터럴' = ""
+"quoted" = "카a하하기9"
+# between
+[[limit]]
+"" = [
+  [ "기,\t", '파', "c'라바", +123456789,
+
+] ,
+ # comment
+ 1500 ,
+ # comment
+ [ "아]0※\U0001F600c","'.=#특","생,사",
+ ],]
+id = "파 "
+chars = [ "", [
+  true, '자', -9223372036854775808, "·파b\uAC00",
+ ],
+]
+
+
+=== expect
+{"1":7,"bytes":[{"item":"_aZ아나생마#","levels":"","quoted":true}],"limit":[{"levels":0,"quoted":"카a하하기9","리터럴":""},{"":[["기,\t","파","c'라바",123456789],1500,["아]0※😀c","'.=#특","생,사"]],"chars":["",[true,"자",-9223372036854775808,"·파b가"]],"id":"파 "}],"near":"\t0생차"}
+=== case 42
+# header comment
+'리터럴' = true	
+"quoted" = [
+  ]	
+=== expect
+{"quoted":[],"리터럴":true}
+=== case 43
+"" = ''  # c
+levels = "\b\r"	
+1 = ' c한기,특'	
+[[bytes]]
+# between
+[[bytes]]
+terms = ""
+"키" = 7
+
+[[limit]]
+# between
+=== expect
+{"":"","1":" c한기,특","bytes":[{},{"terms":"","키":7}],"levels":"\b\r","limit":[{}]}
+=== case 44
+# header comment
+chars = "=X부·[]"	
+=== expect
+{"chars":"=X부·[]"}
+=== case 45
+terms = ""	
+levels = [ 1 ,
+ # comment
+ "※\""
+]
+[[rule]]
+levels = "'글마"
+
+[meta]
+id = -9223372036854775808
+page = "]\n1자"
+a = ",#자카자c자"
+# between
+=== expect
+{"levels":[1,"※\""],"meta":{"a":",#자카자c자","id":-9223372036854775808,"page":"]\n1자"},"rule":[{"levels":"'글마"}],"terms":""}
+=== case 46
+item = 42	
+[[limit]]
+
+[[bytes]]
+levels = [
+  [ "※]글[\\",
+  "X\f",
+  "b부글00,",
+  "차'[\u00e9=마9"
+] ,
+ # comment
+ ["차카[한","\U0001F600부카차라,\n","_다가a자",42 ],
+
+]
+item = ""
+# between
+
+=== expect
+{"bytes":[{"item":"","levels":[["※]글[\\","X\f","b부글00,","차'[é=마9"],["차카[한","😀부카차라,\n","_다가a자",42]]}],"item":42,"limit":[{}]}
+=== case 47
+[meta]
+"a b" = 123456789
+
+[[meta]]
+
+=== expect
+error
+=== case 48
+# header comment
+"quoted" = "\b자c파"	
+id = false
+[[limit]]
+1 = -3
+
+[meta]
+# between
+
+=== expect
+{"id":false,"limit":[{"1":-3}],"meta":{},"quoted":"\b자c파"}
+=== case 49
+a = true
+[rule]
+1 = true
+item = [
+  false,
+ ]
+page = [0
+]
+# between
+=== expect
+{"a":true,"rule":{"1":true,"item":[false],"page":[0]}}
+=== case 50
+item = ""	
+a = "·사자[c"  # c
+[[meta]]
+b-c = "카,1\U0001F600"
+levels = true
+# between
+
+=== expect
+{"a":"·사자[c","item":"","meta":[{"b-c":"카,1😀","levels":true}]}
+=== case 51
+# header comment
+=== expect
+{}
+=== case 52
+"키" = ['아]마',
+  "한#글c사",
+  [],]  # c
+near = "Y\n"
+'lit' = 42  # c
+[rule]
+1 = "_=다"
+# between
+
+=== expect
+{"lit":42,"near":"Y\n","rule":{"1":"_=다"},"키":["아]마","한#글c사",[]]}
+=== case 53
+levels = -9223372036854775808
+'lit' = [ false,"[c나=-\r마9","아다·",
+ ]	
+
+=== expect
+{"levels":-9223372036854775808,"lit":[false,"[c나=-\r마9","아다·"]}
+=== case 54
+"a b" = "아c_바'※9"
+'리터럴' = "aa,"	
+[rule]
+near = 7
+# between
+[[rule]]
+# between
+
+=== expect
+error
+=== case 55
+[limit]
+page = 1500
+
+[limit]
+levels = [
+  
+]
+
+[[meta]]
+"키" = [
+  '_파.파차',]
+a = "특카"
+id = ""
+# between
+
+=== expect
+error
+=== case 56
+"" = [ [  ]]  # c
+page = "a마]\n[세"
+[[limit]]
+chars = "_#"
+item = "\"한"
+a = "타\uAC00"
+
+
+=== expect
+{"":[[]],"limit":[{"a":"타가","chars":"_#","item":"\"한"}],"page":"a마]\n[세"}
+=== case 57
+id = "특파,0세사카"
+x_1 = "\f.\U0001F600※세"
+b-c = +123456789	
+[[bytes]]
+a = 9223372036854775807
+x_1 = false
+# between
+[[rule]]
+
+
+=== expect
+{"b-c":123456789,"bytes":[{"a":9223372036854775807,"x_1":false}],"id":"특파,0세사카","rule":[{}],"x_1":"\f.😀※세"}
+=== case 58
+x_1 = 7	
+
+=== expect
+{"x_1":7}
+=== case 59
+# header comment
+"quoted" = 42
+[[bytes]]
+'리터럴' = "글타c사타생0c"
+x_1 = 0
+id = "카#하나"
+# between
+[[meta]]
+item = false
+a = 1
+
+[[rule]]
+id = '['
+
+
+=== expect
+{"bytes":[{"id":"카#하나","x_1":0,"리터럴":"글타c사타생0c"}],"meta":[{"a":1,"item":false}],"quoted":42,"rule":[{"id":"["}]}
+=== case 60
+a = ''  # c
+[limit]
+'리터럴' = "글자※[\r\\한"
+near = ["다,부\f_※글한" ,
+ # comment
+ false ,
+ # comment
+ "[한1,Y" ]
+1 = false
+# between
+[[limit]]
+near = 'a0다'
+a = [ "차'\u00e9\u00e99마",
+ ]
+
+[[rule]]
+item = [
+  
+]
+
+
+=== expect
+error
+=== case 61
+
+=== expect
+{}
+=== case 62
+"quoted" = ""  # c
+1 = 0
+[[rule]]
+a = '나]['
+b-c = -3
+x_1 = '하'
+'lit' = "세라#c["
+
+[[bytes]]
+
+[meta]
+x_1 = [
+  ['차특',
+ ],
+  [
+   ],
+  "--Y-0자",
+  "파-아",
+
+]
+'리터럴' = [
+  []]
+"a b" = 0
+
+
+=== expect
+{"1":0,"bytes":[{}],"meta":{"a b":0,"x_1":[["차특"],[],"--Y-0자","파-아"],"리터럴":[[]]},"quoted":"","rule":[{"a":"나][","b-c":-3,"lit":"세라#c[","x_1":"하"}]}
+=== case 63
+chars = "=''세\t바※"  # c
+[bytes]
+item = ""
+near = "특=X"
+id = 42
+
+[meta]
+
+
+=== expect
+{"bytes":{"id":42,"item":"","near":"특=X"},"chars":"=''세\t바※","meta":{}}
+=== case 64
+# header comment
+
+=== expect
+{}
+=== case 65
+item = "[.\b라파-차1"
+x_1 = [ -9223372036854775808,
+ ]
+=== expect
+{"item":"[.\b라파-차1","x_1":[-9223372036854775808]}
+=== case 66
+
+=== expect
+{}
+=== case 67
+b-c = [
+  false,
+  ",생\\",
+  [
+  "" ],
+  "Z#,#"
+]
+"" = true	
+a = [
+  [ ],
+  "마\U0001F600",
+  [ 
+], ]	
+[bytes]
+
+[[meta]]
+x_1 = 0
+b-c = -9223372036854775808
+# between
+=== expect
+{"":true,"a":[[],"마😀",[]],"b-c":[false,",생\\",[""],"Z#,#"],"bytes":{},"meta":[{"b-c":-9223372036854775808,"x_1":0}]}
+=== case 68
+# header comment
+"a b" = "c아\u00e9c"  # c
+=== expect
+{"a b":"c아éc"}
+=== case 69
+# header comment
+x_1 = [
+  [
+  "",false,"0","Y생기카", ],
+  7,
+  [
+  "#\U0001F600-기마","·1.","a특","\uAC00]한세" ],
+ ]  # c
+'리터럴' = 2026  # c
+near = [[ '다 Z',
+ ] ,
+ # comment
+ "" ,
+ # comment
+ 1, ]  # c
+[[limit]]
+"키" = "특1=글'"
+
+[bytes]
+id = "부차하"
+chars = [
+  "차부자카한", "b한",]
+
+[[bytes]]
+"" = "a.한"
+a = "나파_"
+page = "111_"
+# between
+=== expect
+error
+=== case 70
+"키" = false
+[limit]
+# between
+[rule]
+
+[[bytes]]
+chars = "특_\b기10"
+1 = [
+  [
+  
+],'바 ]0파' ]
+levels = ".아"
+
+=== expect
+{"bytes":[{"1":[[],"바 ]0파"],"chars":"특_\b기10","levels":".아"}],"limit":{},"rule":{},"키":false}
+=== case 71
+# header comment
+"quoted" = -9_223372036854775808  # c
+"" = 0
+[[meta]]
+x_1 = ","
+'lit' = false
+a = ['·글#타바b',
+  1,
+  1_500,
+  "※Y'마바자]",
+ ]
+"quoted" = false
+# between
+
+=== expect
+{"":0,"meta":[{"a":["·글#타바b",1,1500,"※Y'마바자]"],"lit":false,"quoted":false,"x_1":","}],"quoted":-9223372036854775808}
+=== case 72
+near = [["", "a특한",
+
+], "'cZ", 1500 ]  # c
+[bytes]
+'lit' = "가[a나자차"
+"quoted" = "타"
+
+
+=== expect
+{"bytes":{"lit":"가[a나자차","quoted":"타"},"near":[["","a특한"],"'cZ",1500]}
+=== case 73
+# header comment
+chars = +1
+"" = "=특라,1"
+"quoted" = "※세"	
+[[meta]]
+1 = [7,
+
+]
+chars = ["Za\n9\u00e9", ]
+
+[[bytes]]
+
+[[limit]]
+x_1 = "마세\U0001F600_.="
+
+
+=== expect
+{"":"=특라,1","bytes":[{}],"chars":1,"limit":[{"x_1":"마세😀_.="}],"meta":[{"1":[7],"chars":["Za\n9é"]}],"quoted":"※세"}
+=== case 74
+id = -9223372036854775808	
+a = false
+[[bytes]]
+# between
+
+=== expect
+{"a":false,"bytes":[{}],"id":-9223372036854775808}
+=== case 75
+# header comment
+=== expect
+{}
+=== case 76
+"" = "아0_사 라"
+x_1 = "\uAC00하[]한특'."  # c
+[[rule]]
+id = [
+  ',Z.',
+  [ '타', ],
+  [
+   ],
+  "]자a자\t \t다", ]
+
+[[meta]]
+x_1 = [ [ '한' ,
+ # comment
+ "글나마0a9 " ,
+ # comment
+ "·a기c]카9'" ,
+ # comment
+ 1500 ],[
+  ],-3,true
+]
+
+
+=== expect
+{"":"아0_사 라","meta":[{"x_1":[["한","글나마0a9 ","·a기c]카9'",1500],[],-3,true]}],"rule":[{"id":[",Z.",["타"],[],"]자a자\t \t다"]}],"x_1":"가하[]한특'."}
+=== case 77
+# header comment
+chars = "기"  # c
+levels = 7	
+'리터럴' = false	
+=== expect
+{"chars":"기","levels":7,"리터럴":false}
+=== case 78
+# header comment
+'lit' = '[사9'
+1 = '[.세※파'
+[bytes]
+page = ['0부,',
+]
+
+[[bytes]]
+"a b" = "#-한차한나\t·"
+"" = ",\t글#-Z"
+near = "하=한사사X·\r"
+chars = 1
+
+
+=== expect
+error
+=== case 79
+# header comment
+x_1 = "아하\b"
+'리터럴' = "a아카-=[ "  # c
+chars = false
+[meta]
+page = [ ]
+"quoted" = [ [ "사#",1,"]]",
+], "",
+]
+
+[[meta]]
+chars = "\f_]#"
+
+[meta]
+a = '바='
+# between
+
+=== expect
+error
+=== case 80
+id = "타.파글차글"  # c
+[limit]
+1 = "차1,"
+
+[meta]
+a = "X,가글[b'["
+
+
+=== expect
+{"id":"타.파글차글","limit":{"1":"차1,"},"meta":{"a":"X,가글[b'["}}
+=== case 81
+
+=== expect
+{}
+=== case 82
+"quoted" = '차가'  # c
+'리터럴' = [ [
+  "카\rZ사생\f가",1,
+
+],1500 ]
+b-c = 'b다·=]_'	
+[[limit]]
+"quoted" = [[
+  "9나아-자",true,"=\u00e91\n"
+] ,
+ # comment
+ 2_026 ,
+ # comment
+ 7 ,
+ # comment
+ 1500,
+]
+"키" = "\U0001F600바하나'기"
+a = 1
+page = [
+  "생파0나0c", "0가", "\U0001F600특#차나", "#\b타부가"]
+
+[[bytes]]
+terms = -9223372036854775808
+# between
+[meta]
+b-c = 9223372036854775807
+item = ''
+near = false
+
+=== expect
+{"b-c":"b다·=]_","bytes":[{"terms":-9223372036854775808}],"limit":[{"a":1,"page":["생파0나0c","0가","😀특#차나","#\b타부가"],"quoted":[["9나아-자",true,"=é1\n"],2026,7,1500],"키":"😀바하나'기"}],"meta":{"b-c":9223372036854775807,"item":"","near":false},"quoted":"차가","리터럴":[["카\rZ사생\f가",1],1500]}
+=== case 83
+# header comment
+levels = [ true,
+]
+[meta]
+item = "카자9,특다생"
+
+[limit]
+# between
+[[rule]]
+b-c = "9한-타Z바\"X"
+near = 1500
+"키" = true
+item = "세카 \u00e9"
+# between
+
+=== expect
+{"levels":[true],"limit":{},"meta":{"item":"카자9,특다생"},"rule":[{"b-c":"9한-타Z바\"X","item":"세카 é","near":1500,"키":true}]}
+=== case 84
+item = 1
+a = false	
+'리터럴' = true	
+[[meta]]
+terms = "자\uAC00"
+b-c = "\fa0-\rc"
+
+[[rule]]
+
+=== expect
+{"a":false,"item":1,"meta":[{"b-c":"\fa0-\rc","terms":"자가"}],"rule":[{}],"리터럴":true}
+=== case 85
+'lit' = true	
+page = false  # c
+[[bytes]]
+levels = 1
+page = '9'
+# between
+[[bytes]]
+x_1 = "다[Y[-\t9"
+item = "b\U0001F600[나타글,-"
+a = false
+
+[rule]
+terms = 42
+# between
+
+=== expect
+{"bytes":[{"levels":1,"page":"9"},{"a":false,"item":"b😀[나타글,-","x_1":"다[Y[-\t9"}],"lit":true,"page":false,"rule":{"terms":42}}
+=== case 86
+item = ""  # c
+levels = "·다0"  # c
+'리터럴' = "aZ글바"	
+[[meta]]
+"quoted" = ""
+page = "'"
+b-c = 9223372036854775807
+# between
+[[meta]]
+terms = "기부[0,c"
+levels = "타.#["
+"" = "바c타세나1,기"
+# between
+[meta]
+near = "\uAC00],타다기-부"
+"키" = "'"
+
+=== expect
+error
+=== case 87
+# header comment
+b-c = [ ]  # c
+[rule]
+# between
+
+=== expect
+{"b-c":[],"rule":{}}
+=== case 88
+# header comment
+"키" = "사특X"  # c
+chars = "세Z한\n자※"
+[limit]
+"" = 0
+
+=== expect
+{"chars":"세Z한\n자※","limit":{"":0},"키":"사특X"}
+=== case 89
+# header comment
+page = "기0#특\f"	
+x_1 = "_카 '"	
+chars = 42	
+[[meta]]
+"quoted" = "\n \u00e9"
+# between
+[[meta]]
+item = 42
+
+[[rule]]
+1 = "사1.#차"
+page = [
+  [ -9223372036854775808, '01바11', ],
+ ]
+
+
+=== expect
+{"chars":42,"meta":[{"quoted":"\n é"},{"item":42}],"page":"기0#특\f","rule":[{"1":"사1.#차","page":[[-9223372036854775808,"01바11"]]}],"x_1":"_카 '"}
+=== case 90
+[[meta]]
+"키" = "\t"
+"a b" = [
+  42, '부카b글',
+]
+1 = 42
+levels = +2_026
+
+
+=== expect
+{"meta":[{"1":42,"a b":[42,"부카b글"],"levels":2026,"키":"\t"}]}
+=== case 91
+item = 7  # c
+
+=== expect
+{"item":7}
+=== case 92
+'리터럴' = [
+  "·X",-3
+]	
+chars = ",\"'X타'바"	
+=== expect
+{"chars":",\"'X타'바","리터럴":["·X",-3]}
+=== case 93
+[limit]
+id = [2026 ,
+ # comment
+ "Z\n-\uAC00나마0" ,
+ # comment
+ 1_23456789 ,
+ # comment
+ [
+  ''
+]]
+a = "※"
+# between
+=== expect
+{"limit":{"a":"※","id":[2026,"Z\n-가나마0",123456789,[""]]}}
+=== case 94
+1 = "-c\f-"
+a = "'바9"	
+[[meta]]
+1 = "."
+id = "카\n]차"
+
+=== expect
+{"1":"-c\f-","a":"'바9","meta":[{"1":".","id":"카\n]차"}]}
+=== case 95
+# header comment
+terms = "#\b-\r.Y\b부"
+item = false  # c
+'lit' = "다#-하사\u00e9마#"  # c
+=== expect
+{"item":false,"lit":"다#-하사é마#","terms":"#\b-\r.Y\b부"}
+=== case 96
+# header comment
+[[rule]]
+# between
+=== expect
+{"rule":[{}]}
+=== case 97
+[meta]
+'리터럴' = [ -9223372036854775808,
+  true,
+  "\u00e9타생_기[#\b",
+  [
+  '세0생_0세특',] ]
+
+[[bytes]]
+terms = true
+a = true
+
+[bytes]
+"a b" = 7
+'lit' = [
+  true, ]
+1 = "=,\""
+
+
+=== expect
+error
+=== case 98
+# header comment
+'리터럴' = "부#파차"	
+chars = [ '=아=]Z기' ,
+ # comment
+ true ,
+ # comment
+ false ,
+ # comment
+ "··Z]",
+]	
+
+=== expect
+{"chars":["=아=]Z기",true,false,"··Z]"],"리터럴":"부#파차"}
+=== case 99
+# header comment
+=== expect
+{}
+=== case 100
+1 = "]["  # c
+terms = "b \\특X_마"  # c
+[[limit]]
+
+=== expect
+{"1":"][","limit":[{}],"terms":"b \\특X_마"}
+=== case 101
+id = false
+1 = ''	
+page = 2026  # c
+[[rule]]
+item = [ ]
+"a b" = "=\"b\rc기Z"
+near = 123456789
+# between
+
+=== expect
+{"1":"","id":false,"page":2026,"rule":[{"a b":"=\"b\rc기Z","item":[],"near":123456789}]}
+=== case 102
+'리터럴' = [ ]
+levels = [
+   ]  # c
+'lit' = ' 다바한'
+[meta]
+near = [ true ]
+
+[meta]
+'lit' = 1
+1 = [ "0Z생",-9223372036854775808,'', ]
+'리터럴' = 1
+
+[limit]
+
+
+=== expect
+error
+=== case 103
+[rule]
+'리터럴' = "\\"
+levels = ''
+'lit' = -3
+
+[[bytes]]
+page = "9'\uAC00,,글,마"
+"a b" = "\f"
+
+
+=== expect
+{"bytes":[{"a b":"\f","page":"9'가,,글,마"}],"rule":{"levels":"","lit":-3,"리터럴":"\\"}}
+=== case 104
+item = '=차자#한'  # c
+1 = "1"  # c
+
+=== expect
+{"1":"1","item":"=차자#한"}
+=== case 105
+'lit' = '바#특'  # c
+chars = '기-'  # c
+[rule]
+
+=== expect
+{"chars":"기-","lit":"바#특","rule":{}}
+=== case 106
+"키" = "한기차Z부※"	
+page = '=.ba_,b'	
+near = "특,=\\Z사'※"	
+[[rule]]
+terms = "#부\U0001F600생"
+
+[[rule]]
+# between
+
+=== expect
+{"near":"특,=\\Z사'※","page":"=.ba_,b","rule":[{"terms":"#부😀생"},{}],"키":"한기차Z부※"}
+=== case 107
+# header comment
+[bytes]
+levels = [ '[Z a',
+  [ -3 ,
+ # comment
+ 7,
+],
+ ]
+near = "_"
+"" = '라기.b '
+'lit' = 123456789
+
+[limit]
+
+
+=== expect
+{"bytes":{"":"라기.b ","levels":["[Z a",[-3,7]],"lit":123456789,"near":"_"},"limit":{}}
+=== case 108
+"a b" = true	
+[[rule]]
+1 = [
+  "\f아#※\u00e9c",
+
+]
+page = '마하한]'
+
+
+=== expect
+{"a b":true,"rule":[{"1":["\f아#※éc"],"page":"마하한]"}]}
+=== case 109
+id = [false, 123456789]
+page = "나차바부[_라"	
+[[meta]]
+b-c = "마\\※※바"
+x_1 = "자글"
+id = -3
+
+[[rule]]
+'lit' = "타\"하한a="
+terms = ""
+# between
+[[meta]]
+id = "카=글\u00e9[]차"
+terms = true
+
+=== expect
+{"id":[false,123456789],"meta":[{"b-c":"마\\※※바","id":-3,"x_1":"자글"},{"id":"카=글é[]차","terms":true}],"page":"나차바부[_라","rule":[{"lit":"타\"하한a=","terms":""}]}
+=== case 110
+[[rule]]
+levels = "1Y글라특\\글a"
+x_1 = 0
+id = -9_223372036854775808
+a = "1\U0001F600a"
+# between
+[[rule]]
+near = ['기b', false,
+]
+item = 7
+
+[limit]
+terms = 2_026
+near = 9223372036854775807
+1 = -9223372036854775808
+"a b" = '가,'
+
+=== expect
+{"limit":{"1":-9223372036854775808,"a b":"가,","near":9223372036854775807,"terms":2026},"rule":[{"a":"1😀a","id":-9223372036854775808,"levels":"1Y글라특\\글a","x_1":0},{"item":7,"near":["기b",false]}]}
+=== case 111
+[[limit]]
+b-c = " =#\n\r마가b"
+
+[rule]
+"quoted" = "\b다특하"
+near = '라자타라'
+'lit' = "카"
+# between
+[[meta]]
+terms = [ '생생바가',
+  [
+  "]=" ,
+ # comment
+ "바카[" ,
+ # comment
+ true],
+  7 ]
+id = [
+  123456789 ,
+ # comment
+ false,
+ ]
+b-c = "#Y차\""
+
+
+=== expect
+{"limit":[{"b-c":" =#\n\r마가b"}],"meta":[{"b-c":"#Y차\"","id":[123456789,false],"terms":["생생바가",["]=","바카[",true],7]}],"rule":{"lit":"카","near":"라자타라","quoted":"\b다특하"}}
+=== case 112
+# header comment
+x_1 = [ ]  # c
+b-c = 2026
+[[limit]]
+a = '#나#'
+id = false
+# between
+=== expect
+{"b-c":2026,"limit":[{"a":"#나#","id":false}],"x_1":[]}
+=== case 113
+# header comment
+"키" = 42
+[[rule]]
+"키" = "\b"
+"a b" = "'\u00e9 카부차생자"
+
+[[limit]]
+"" = "\\한나글Xa아"
+# between
+[[bytes]]
+
+
+=== expect
+{"bytes":[{}],"limit":[{"":"\\한나글Xa아"}],"rule":[{"a b":"'é 카부차생자","키":"\b"}],"키":42}
+=== case 114
+# header comment
+a = ''	
+[[bytes]]
+1 = "다카기Y"
+"" = [
+  -3]
+x_1 = [
+  
+]
+# between
+[[limit]]
+terms = [ [ "c0" ,
+ # comment
+ "\f차 1나#글=",
+ ],-3,0, ]
+near = "자\t나사카\u00e9"
+
+[[limit]]
+1 = "a라사\uAC00부"
+"quoted" = -3
+'lit' = ".1"
+
+=== expect
+{"a":"","bytes":[{"":[-3],"1":"다카기Y","x_1":[]}],"limit":[{"near":"자\t나사카é","terms":[["c0","\f차 1나#글="],-3,0]},{"1":"a라사가부","lit":".1","quoted":-3}]}
+=== case 115
+[limit]
+item = "-가 "
+levels = 1500
+# between
+[bytes]
+a = [[ ],
+  ". -"
+]
+# between
+[limit]
+'리터럴' = "9="
+'lit' = "b"
+
+
+=== expect
+error
+=== case 116
+# header comment
+'lit' = ''  # c
+'리터럴' = "부자0=Y생#"
+near = -9223372036854775808	
+
+=== expect
+{"lit":"","near":-9223372036854775808,"리터럴":"부자0=Y생#"}
+=== case 117
+'리터럴' = 7
+[[limit]]
+# between
+[bytes]
+item = [ '글',
+ ]
+'lit' = "나바한가0"
+# between
+[bytes]
+1 = "'"
+chars = ["\\'·",
+  "1\"_아c=\tZ",
+  "하바#세.사\U0001F600",
+]
+"a b" = "[\uAC000아"
+"" = -9223372036854775808
+
+
+=== expect
+error
+=== case 118
+chars = "Y'한\t글·마b"	
+[[bytes]]
+1 = true
+"a b" = "9\u00e9※[a"
+id = "※※#]\uAC000"
+
+=== expect
+{"bytes":[{"1":true,"a b":"9é※[a","id":"※※#]가0"}],"chars":"Y'한\t글·마b"}
+=== case 119
+a = ["\uAC00바#아·"
+]  # c
+[[rule]]
+
+[[rule]]
+chars = true
+"a b" = [ 
+]
+terms = false
+
+[meta]
+
+=== expect
+{"a":["가바#아·"],"meta":{},"rule":[{},{"a b":[],"chars":true,"terms":false}]}
+=== case 120
+page = "·파0타[글"
+near = [
+  ]  # c
+'리터럴' = [
+  
+]
+[[limit]]
+'리터럴' = "생XX_기차나·"
+b-c = 123456789
+
+[meta]
+terms = "특나"
+page = "[사차"
+
+
+=== expect
+{"limit":[{"b-c":123456789,"리터럴":"생XX_기차나·"}],"meta":{"page":"[사차","terms":"특나"},"near":[],"page":"·파0타[글","리터럴":[]}
+=== case 121
+# header comment
+x_1 = "-c."  # c
+id = [
+]	
+chars = 1	
+
+=== expect
+{"chars":1,"id":[],"x_1":"-c."}
+=== case 122
+a = 0  # c
+1 = "["	
+[[limit]]
+levels = ["타파[한기\t\n",true
+]
+a = [
+  "파다\r'Y카,"
+]
+page = 1500
+
+[[rule]]
+# between
+=== expect
+{"1":"[","a":0,"limit":[{"a":["파다\r'Y카,"],"levels":["타파[한기\t\n",true],"page":1500}],"rule":[{}]}
+=== case 123
+'lit' = [+7,"\\a",false,"나#"
+]  # c
+[[bytes]]
+levels = [ "1카카.#",123456789,[
+  "Z,_=자0=[","Y세글타,",+9_223372036854775807,1500
+],
+]
+x_1 = '.사'
+
+[[meta]]
+1 = [ ["cb'한다c", ], [ "\r-[카부0카",'','#_세0=아',
+],
+ ]
+near = 7
+
+[[bytes]]
+'lit' = "카라"
+1 = "9마차['"
+page = ""
+# between
+
+=== expect
+{"bytes":[{"levels":["1카카.#",123456789,["Z,_=자0=[","Y세글타,",9223372036854775807,1500]],"x_1":".사"},{"1":"9마차['","lit":"카라","page":""}],"lit":[7,"\\a",false,"나#"],"meta":[{"1":[["cb'한다c"],["\r-[카부0카","","#_세0=아"]],"near":7}]}
+=== case 124
+[[rule]]
+near = 7
+"a b" = [
+  42,
+ ]
+levels = '#생'
+'lit' = 7
+
+
+=== expect
+{"rule":[{"a b":[42],"levels":"#생","lit":7,"near":7}]}
+=== case 125
+# header comment
+"quoted" = "·\U0001F600"
+'lit' = "X파나"	
+
+=== expect
+{"lit":"X파나","quoted":"·😀"}
+=== case 126
+"키" = ''	
+[[meta]]
+page = "a]\f\u00e9라]"
+# between
+=== expect
+{"meta":[{"page":"a]\fé라]"}],"키":""}
+=== case 127
+1 = ''	
+[[bytes]]
+chars = [ 2026 ,
+ # comment
+ [ "X\U0001F600나마#X" ,
+ # comment
+ 1500 ,
+ # comment
+ "사a\u00e9차부다",
+] ,
+ # comment
+ "]"]
+"" = " "
+1 = true
+
+=== expect
+{"1":"","bytes":[{"":" ","1":true,"chars":[2026,["X😀나마#X",1500,"사aé차부다"],"]"]}]}
+=== case 128
+# header comment
+x_1 = +42	
+=== expect
+{"x_1":42}
+=== case 129
+[[meta]]
+# between
+=== expect
+{"meta":[{}]}
+=== case 130
+page = +1_500  # c
+'리터럴' = true  # c
+[[bytes]]
+terms = "9부,#\u00e9Z차특"
+'lit' = []
+
+[meta]
+'lit' = 1500
+
+[[bytes]]
+
+=== expect
+{"bytes":[{"lit":[],"terms":"9부,#éZ차특"},{}],"meta":{"lit":1500},"page":1500,"리터럴":true}
+=== case 131
+# header comment
+[[meta]]
+
+[[t]]
+[t]
+
+=== expect
+error
+=== case 132
+"quoted" = 1	
+"a b" = "a부\b파#'사a"	
+"키" = [
+  "\n생카", "0차타세c\n바", 9223372036854775807, '-]바[',
+ ]  # c
+[bytes]
+terms = "\n"
+
+[limit]
+x_1 = "'=,\b\U0001F600부"
+b-c = "\bc타X생바"
+levels = true
+
+
+[t]
+x = 1
+[t]
+
+=== expect
+error
+=== case 133
+chars = true  # c
+"키" = ""  # c
+[[bytes]]
+"키" = 1500
+item = '기X라=.카'
+
+[meta]
+id = ["아", false, 1500, ["다다특\f바\n하", "9]타마가#", "=1카한", "타,#다]Y9",
+],]
+x_1 = 42
+chars = [
+  "" ,
+ # comment
+ "\r[" ,
+ # comment
+ false, ]
+# between
+
+=== expect
+{"bytes":[{"item":"기X라=.카","키":1500}],"chars":true,"meta":{"chars":["","\r[",false],"id":["아",false,1500,["다다특\f바\n하","9]타마가#","=1카한","타,#다]Y9"]],"x_1":42},"키":""}
+=== case 134
+# header comment
+a = ""
+[[meta]]
+id = "_하\uAC00[자특부나"
+# between
+[bytes]
+"a b" = ""
+chars = [[ "=.바=a\f바사" ,
+ # comment
+ "1※.하부※" ,
+ # comment
+ "나라카cY" ] ,
+ # comment
+ 123456789,
+]
+
+
+=== expect
+{"a":"","bytes":{"a b":"","chars":[["=.바=a\f바사","1※.하부※","나라카cY"],123456789]},"meta":[{"id":"_하가[자특부나"}]}
+=== case 135
+1 = "\"사,파\uAC00한a'"	
+a = "unterminated
+
+=== expect
+error
+=== case 136
+a = 1
+a = 2
+
+=== expect
+error
+=== case 137
+a = 1_
+
+=== expect
+error
+=== case 138
+b-c = +123456789  # c
+[bytes]
+item = 9223372036854775807
+"키" = "#c#"
+
+
+=== expect
+{"b-c":123456789,"bytes":{"item":9223372036854775807,"키":"#c#"}}
+=== case 139
+[[limit]]
+1 = [ 1500,"[자9.=바"
+]
+
+[rule]
+chars = "0b"
+
+[[limit]]
+id = "_#="
+b-c = []
+item = 'c글b※생'
+
+
+=== expect
+{"limit":[{"1":[1500,"[자9.=바"]},{"b-c":[],"id":"_#=","item":"c글b※생"}],"rule":{"chars":"0b"}}
+=== case 140
+"키" = "타'Z"  # c
+id = "부'바한"	
+[rule]
+1 = [ "-=\\Z라파", [
+  9223372036854775807,
+  -3,
+  0], 123456789, ]
+"" = true
+page = 42
+"a b" = "\f"
+
+[[meta]]
+chars = "=한기a\U0001F600·0부"
+1 = "c=카'##차"
+"quoted" = true
+# between
+[[limit]]
+a = 2026
+"" = [
+]
+
+=== expect
+{"id":"부'바한","limit":[{"":[],"a":2026}],"meta":[{"1":"c=카'##차","chars":"=한기a😀·0부","quoted":true}],"rule":{"":true,"1":["-=\\Z라파",[9223372036854775807,-3,0],123456789],"a b":"\f","page":42},"키":"타'Z"}
+=== case 141
+[a]]
+
+=== expect
+error
+=== case 142
+# header comment
+"" = false
+[[bytes]]
+'리터럴' = [[ ], false, [
+  ] ]
+
+
+=== expect
+{"":false,"bytes":[{"리터럴":[[],false,[]]}]}
+=== case 143
+# header comment
+1 = "cZ_Y1b타"
+[meta]
+a = 123456789
+near = 9223372036854775807
+x_1 = "부\nb"
+
+
+=== expect
+{"1":"cZ_Y1b타","meta":{"a":123456789,"near":9223372036854775807,"x_1":"부\nb"}}
+=== case 144
+"a b" = [ 7,[],
+]	
+[rule]
+'리터럴' = "\U0001F600'9세특"
+page = true
+item = "부"
+# between
+[[rule]]
+page = "\b부"
+chars = "X"
+
+
+=== expect
+error
+=== case 145
+# header comment
+"a b" = [".\b 라 ",]  # c
+[meta]
+# between
+[[meta]]
+"키" = false
+"" = ""
+
+[bytes]
+
+=== expect
+error
+=== case 146
+# header comment
+a = 2_026	
+'lit' = [
+  ]  # c
+[[meta]]
+terms = [
+  [ 
+], [
+], "사0.]기_", '',
+
+]
+"" = "아'\f나cZ\f세"
+# between
+[rule]
+id = 7
+a = 1
+"quoted" = "\"-"
+page = +7
+# between
+[[bytes]]
+chars = 1
+a = [-9223372036854775808,]
+
+
+=== expect
+{"a":2026,"bytes":[{"a":[-9223372036854775808],"chars":1}],"lit":[],"meta":[{"":"아'\f나cZ\f세","terms":[[],[],"사0.]기_",""]}],"rule":{"a":1,"id":7,"page":7,"quoted":"\"-"}}
+=== case 147
+# header comment
+"quoted" = "1\u00e9타바"  # c
+x_1 = "]라="  # c
+1 = ""	
+[[bytes]]
+b-c = "Z'"
+terms = ",\t'기a\uAC00자'"
+'lit' = ""
+# between
+[rule]
+page = "_0바\n부가"
+"a b" = [ [ 7,1,"한세부","바\\다Z특",
+ ],[ 1,
+ ],"생나#바타",
+]
+# between
+[bytes]
+terms = '글.특한0]기카'
+id = [
+  "특부마#]다마" ,
+ # comment
+ "생글카타.기\r9" ,
+ # comment
+ false]
+1 = [[
+  ],false]
+near = ["]마※a",]
+
+=== expect
+error
+=== case 148
+'lit' = "[X#"
+terms = "9]글Y사특"  # c
+[[rule]]
+page = -3
+a = [
+  "나,]\bc" ,
+ # comment
+ 42,
+
+]
+# between
+[[meta]]
+"a b" = "마다"
+
+=== expect
+{"lit":"[X#","meta":[{"a b":"마다"}],"rule":[{"a":["나,]\bc",42],"page":-3}],"terms":"9]글Y사특"}
+=== case 149
+page = "\U0001F600다사자\rc[카"
+[meta]
+"키" = "\f생\U0001F600._=마"
+# between
+[meta]
+"quoted" = "]"
+id = 1_500
+terms = [
+  [ ",c"
+],"c바하\n",
+]
+"키" = ["_\f","다'a· \n","'",[
+  
+],
+ ]
+
+
+=== expect
+error
+=== case 150
+item = true	
+page = "파"  # c
+chars = [  ]	
+[[rule]]
+near = '파Y'
+b-c = 42
+item = "[["
+
+[limit]
+"a b" = "b=\t"
+"" = '가자차'
+chars = [-3, "[타\"라\tX-#",
+]
+
+[meta]
+# between
+=== expect
+{"chars":[],"item":true,"limit":{"":"가자차","a b":"b=\t","chars":[-3,"[타\"라\tX-#"]},"meta":{},"page":"파","rule":[{"b-c":42,"item":"[[","near":"파Y"}]}
+=== case 151
+levels = true
+"" = [ ]
+[rule]
+id = [ true,
+]
+chars = 0
+page = true
+'lit' = ".\n#아하"
+# between
+[[meta]]
+"키" = 2026
+# between
+=== expect
+{"":[],"levels":true,"meta":[{"키":2026}],"rule":{"chars":0,"id":[true],"lit":".\n#아하","page":true}}
+=== case 152
+'리터럴' = false  # c
+'lit' = 123456789  # c
+[[limit]]
+near = false
+
+=== expect
+{"limit":[{"near":false}],"lit":123456789,"리터럴":false}
+=== case 153
+"quoted" = [
+  false,
+  -3,
+]
+[[meta]]
+
+[[rule]]
+page = "=사특c\n하가a"
+chars = ""
+terms = ",자ac\u00e9Z"
+# between
+=== expect
+{"meta":[{}],"quoted":[false,-3],"rule":[{"chars":"","page":"=사특c\n하가a","terms":",자acéZ"}]}
+=== case 154
+"" = "파"  # c
+[meta]
+"" = ','
+
+[[rule]]
+1 = [ 9223372036854775807,
+]
+"a b" = true
+x_1 = 1
+id = [false]
+# between
+[limit]
+
+=== expect
+{"":"파","limit":{},"meta":{"":","},"rule":[{"1":[9223372036854775807],"a b":true,"id":[false],"x_1":1}]}
+=== case 155
+# header comment
+'lit' = ''	
+[limit]
+
+
+=== expect
+{"limit":{},"lit":""}
+=== case 156
+
+
+=== expect
+{}
+=== case 157
+# header comment
+x_1 = "b"
+'lit' = 1_23456789	
+item = ["기마0자b", "",
+]
+[bytes]
+"a b" = " "
+b-c = [ '가바 #c ','글=가마#·',"마#기라","한기,",
+]
+"" = false
+'lit' = -3
+# between
+[limit]
+near = 0
+a = "0다- 파\u00e9파사"
+# between
+[[meta]]
+
+
+=== expect
+{"bytes":{"":false,"a b":" ","b-c":["가바 #c ","글=가마#·","마#기라","한기,"],"lit":-3},"item":["기마0자b",""],"limit":{"a":"0다- 파é파사","near":0},"lit":123456789,"meta":[{}],"x_1":"b"}
+=== case 158
+# header comment
+"quoted" = "[,특※]"  # c
+'lit' = "바b자차\t※생자"	
+[rule]
+1 = ''
+b-c = true
+page = "b'\"다1]가"
+
+[rule]
+page = ["부파1]생" ]
+
+
+a = "x" b = 1
+
+=== expect
+error
+=== case 159
+near = [
+  "\t" ,
+ # comment
+ true ,
+ # comment
+ "세,"
+]
+id = +2_026
+[rule]
+levels = "카_[.='_"
+a = [ false,1_23456789,9223372036854775807,
+]
+chars = 42
+# between
+[[rule]]
+1 = 1500
+"키" = "부"
+
+[rule]
+page = "카특기1카아'나"
+item = "a "
+terms = ".타다하'=="
+a = 9223372036854775807
+# between
+=== expect
+error
+=== case 160
+[[bytes]]
+"a b" = "cc아"
+"키" = [
+  "아·Xb#세c한" ,
+ # comment
+ 42
+]
+# between
+[[limit]]
+
+
+=== expect
+{"bytes":[{"a b":"cc아","키":["아·Xb#세c한",42]}],"limit":[{}]}
+=== case 161
+# header comment
+'리터럴' = [1500, "하카마]세기\b,", -3]  # c
+b-c = [ 1500, "", "X마-a바'",
+
+]
+
+=== expect
+{"b-c":[1500,"","X마-a바'"],"리터럴":[1500,"하카마]세기\b,",-3]}
+=== case 162
+"키" = []  # c
+[limit]
+chars = [ false,
+]
+a = [
+  -3 ,
+ # comment
+ [ true, "차", true, ] ,
+ # comment
+ 1, ]
+item = "글\uAC00생0라Z글"
+b-c = "사b타[·파"
+
+
+=== expect
+{"limit":{"a":[-3,[true,"차",true],1],"b-c":"사b타[·파","chars":[false],"item":"글가생0라Z글"},"키":[]}
+=== case 163
+[bytes]
+
+[[limit]]
+
+=== expect
+{"bytes":{},"limit":[{}]}
+=== case 164
+# header comment
+levels = -9223372036854775808
+"quoted" = '파-,'	
+[meta]
+page = [
+  "1하c※차acc",42,"bY","Z\u00e9=※가바 부",
+]
+1 = "1\n세#_="
+# between
+a = "unterminated
+
+=== expect
+error
+=== case 165
+[meta]
+levels = "1\f=-"
+'리터럴' = [
+  "나글특차#,나타", "Z",
+]
+page = "##사· c"
+a = [+1_500, ]
+
+[[rule]]
+"quoted" = "\uAC00※기=.·라"
+1 = "Y#하"
+
+
+t = 1
+[t]
+
+=== expect
+{"meta":{"a":[1500],"levels":"1\f=-","page":"##사· c","리터럴":["나글특차#,나타","Z"]},"rule":[{"1":"Y#하","quoted":"가※기=.·라","t":1}],"t":{}}
+=== case 166
+# header comment
+[rule]
+# between
+[[limit]]
+
+
+=== expect
+{"limit":[{}],"rule":{}}
+=== case 167
+b-c = 9223372036854775807	
+[[bytes]]
+'lit' = ",·나c"
+# between
+=== expect
+{"b-c":9223372036854775807,"bytes":[{"lit":",·나c"}]}
+=== case 168
+id = "\f차_아"
+
+=== expect
+{"id":"\f차_아"}
+=== case 169
+t = 1
+[t]
+
+=== expect
+error
+=== case 170
+x_1 = [
+  9223372036854775807,
+]  # c
+[rule]
+a = " -아 ※"
+"a b" = '사다'
+
+[[limit]]
+'리터럴' = [false,"#라\U0001F600다c","사자마=세마'",""]
+x_1 = 123456789
+"" = "\f글."
+# between
+=== expect
+{"limit":[{"":"\f글.","x_1":123456789,"리터럴":[false,"#라😀다c","사자마=세마'",""]}],"rule":{"a":" -아 ※","a b":"사다"},"x_1":[9223372036854775807]}
+=== case 171
+x_1 = "글"  # c
+id = -3	
+[[bytes]]
+'리터럴' = "=바="
+chars = 2026
+# between
+[[meta]]
+near = [ ["Y,'",
+ ],",_1자"]
+"" = "0부※"
+'리터럴' = [ "",[false ,
+ # comment
+ 7, ],[ "'_X.파마"
+],-9223372036854775808 ]
+id = true
+
+[[bytes]]
+"a b" = "바c'"
+# between
+
+=== expect
+{"bytes":[{"chars":2026,"리터럴":"=바="},{"a b":"바c'"}],"id":-3,"meta":[{"":"0부※","id":true,"near":[["Y,'"],",_1자"],"리터럴":["",[false,7],["'_X.파마"],-9223372036854775808]}],"x_1":"글"}
+=== case 172
+page = '[라차]'  # c
+'리터럴' = "카다·c\U0001F600"
+
+a = "x" b = 1
+
+=== expect
+error
+=== case 173
+[rule]
+1 = 1500
+"a b" = "\"생'아"
+near = "==Y마\uAC00][c"
+levels = true
+
+
+=== expect
+{"rule":{"1":1500,"a b":"\"생'아","levels":true,"near":"==Y마가][c"}}
+=== case 174
+# header comment
+'리터럴' = -9223372036854775808  # c
+chars = "-"  # c
+"키" = ["라나", 42, [""
+], "글다",]	
+=== expect
+{"chars":"-","리터럴":-9223372036854775808,"키":["라나",42,[""],"글다"]}
+=== case 175
+# header comment
+"quoted" = "나"	
+page = [ " 99타", false, '' ]  # c
+"키" = [ "",
+]  # c
+[[rule]]
+near = "하c.가Z바"
+'리터럴' = "1다타세가"
+levels = true
+b-c = [ [
+  '.X글c', ],"#",-9223372036854775808,"", ]
+# between
+[[meta]]
+terms = [
+  [ "'특하", ' 가나파]Z가사', "생0하 세1a", "c\uAC00글\f라,=※",
+], 'Y-]특=,카※', 0, [ "※생9아",
+  false ],
+ ]
+
+
+=== expect
+{"meta":[{"terms":[["'특하"," 가나파]Z가사","생0하 세1a","c가글\f라,=※"],"Y-]특=,카※",0,["※생9아",false]]}],"page":[" 99타",false,""],"quoted":"나","rule":[{"b-c":[[".X글c"],"#",-9223372036854775808,""],"levels":true,"near":"하c.가Z바","리터럴":"1다타세가"}],"키":[""]}
+=== case 176
+"a b" = '바Z카Y0'	
+'리터럴' = 123456789	
+=== expect
+{"a b":"바Z카Y0","리터럴":123456789}
+=== case 177
+# header comment
+chars = [ ]
+[rule]
+"" = true
+
+[[bytes]]
+'리터럴' = true
+b-c = true
+"키" = 0
+# between
+=== expect
+{"bytes":[{"b-c":true,"리터럴":true,"키":0}],"chars":[],"rule":{"":true}}
+=== case 178
+chars = "글"
+b-c = "기\t= 9세자라"
+page = +9_223372036854775807  # c
+[[rule]]
+a = ""
+x_1 = "차b=부]-[특"
+"quoted" = [ ]
+
+[bytes]
+"a b" = true
+page = 7
+1 = "카바1]0\\아※"
+"" = 9223372036854775807
+
+[[limit]]
+x_1 = 7
+# between
+=== expect
+{"b-c":"기\t= 9세자라","bytes":{"":9223372036854775807,"1":"카바1]0\\아※","a b":true,"page":7},"chars":"글","limit":[{"x_1":7}],"page":9223372036854775807,"rule":[{"a":"","quoted":[],"x_1":"차b=부]-[특"}]}
+=== case 179
+'리터럴' = ''	
+id = [ [
+  "\uAC00\"" ,
+ # comment
+ "\t기" ,
+ # comment
+ "0특타특카",],7,
+]
+[limit]
+item = "아부마차"
+'리터럴' = false
+
+[[bytes]]
+
+
+=== expect
+{"bytes":[{}],"id":[["가\"","\t기","0특타특카"],7],"limit":{"item":"아부마차","리터럴":false},"리터럴":""}
+=== case 180
+# header comment
+[meta]
+
+[rule]
+# between
+[[meta]]
+item = false
+
+
+a = 1_
+
+=== expect
+error
+=== case 181
+item = false
+1 = [ "b가" ,
+ # comment
+ "#바1기Y]",]	
+id = 2_026  # c
+=== expect
+{"1":["b가","#바1기Y]"],"id":2026,"item":false}
+=== case 182
+# header comment
+a = [
+  "#,·b타\r\f" ,
+ # comment
+ "글기" ,
+ # comment
+ "" ]	
+[limit]
+page = "\uAC00=※다글\\ 파"
+b-c = 9223372036854775807
+# between
+[limit]
+
+=== expect
+error
+=== case 183
+[[limit]]
+item = "1 Z글한\"Y"
+
+[[bytes]]
+item = true
+
+[limit]
+'lit' = 7
+"a b" = -9223372036854775808
+"quoted" = "한자생다세"
+b-c = "Z한\n자세c,"
+
+=== expect
+error
+=== case 184
+
+=== expect
+{}
+=== case 185
+a = ["_=차'부.",
+  "'\n다바특",
+]
+[[rule]]
+page = "기a"
+# between
+[[rule]]
+1 = false
+# between
+[meta]
+# between
+
+=== expect
+{"a":["_=차'부.","'\n다바특"],"meta":{},"rule":[{"page":"기a"},{"1":false}]}
+=== case 186
+"a b" = [
+  "", false,
+ ]	
+=== expect
+{"a b":["",false]}
+=== case 187
+# header comment
+levels = ""	
+=== expect
+{"levels":""}
+=== case 188
+1 = "자c\uAC00아한[글"
+[limit]
+"키" = [[
+  "cY특",
+  '',
+  '아#',
+], "c#=바\U0001F600 가Y", "=#,타", "]\U0001F600c\u00e9]마세",
+ ]
+item = ""
+
+[rule]
+
+[[limit]]
+1 = "=b"
+'lit' = [
+  [
+  0,"1b", ],
+  '글',
+  "",
+  [ "카[자#세\r사," ,
+ # comment
+ false ,
+ # comment
+ "" ,
+ # comment
+ "-XX·0,나하", ],
+]
+item = "바"
+terms = "Z부c'기 "
+# between
+=== expect
+error
+=== case 189
+# header comment
+'lit' = 42  # c
+[[rule]]
+page = "글마"
+"" = [true,"세\uAC00글", ]
+"a b" = ""
+'lit' = -3
+# between
+[[bytes]]
+"quoted" = "\n아0\r\\글=아"
+levels = "a가라하'"
+
+=== expect
+{"bytes":[{"levels":"a가라하'","quoted":"\n아0\r\\글=아"}],"lit":42,"rule":[{"":[true,"세가글"],"a b":"","lit":-3,"page":"글마"}]}
+=== case 190
+
+
+=== expect
+{}
+=== case 191
+"키" = [ '',true,[
+  true ,
+ # comment
+ "" ,
+ # comment
+ "\r_\"\f" ,
+ # comment
+ true,],]
+"quoted" = 123456789	
+[[rule]]
+x_1 = [[
+  
+] ,
+ # comment
+ 9223372036854775807 ,
+ # comment
+ "[글",]
+b-c = " X\n=바나"
+1 = "\f['부특_생"
+
+
+=== expect
+{"quoted":123456789,"rule":[{"1":"\f['부특_생","b-c":" X\n=바나","x_1":[[],9223372036854775807,"[글"]}],"키":["",true,[true,"","\r_\"\f",true]]}
+=== case 192
+# header comment
+x_1 = 1  # c
+levels = true
+page = [
+  ]  # c
+[bytes]
+chars = ""
+near = [
+  7,1500,
+
+]
+"" = [9223372036854775807, "#부b.나"]
+
+[meta]
+item = "= Z나-"
+
+[[bytes]]
+# between
+=== expect
+error
+=== case 193
+'lit' = 7
+levels = "※파나\u00e9부"  # c
+[[limit]]
+near = 1500
+
+[[meta]]
+"" = [ ["0'\U0001F600",
+  " ",
+  "사가글세Y_※,",
+  1500,
+] ,
+ # comment
+ true, ]
+
+[limit]
+"quoted" = "※\n"
+# between
+
+=== expect
+error
+=== case 194
+[[rule]]
+id = [
+  "[",1_500,"글[하특※한',",
+ ]
+x_1 = ""
+
+
+=== expect
+{"rule":[{"id":["[",1500,"글[하특※한',"],"x_1":""}]}
+=== case 195
+# header comment
+
+=== expect
+{}
+=== case 196
+# header comment
+"quoted" = [
+  true,[ '=마[]파사카' ,
+ # comment
+ "차" ,
+ # comment
+ '#타0[_',]
+]  # c
+[[limit]]
+near = -9223372036854775808
+
+[meta]
+page = false
+"키" = true
+b-c = -9223372036854775808
+"" = [[
+  2026 ],
+  '',
+  2026,
+  "", ]
+# between
+[[bytes]]
+terms = true
+levels = false
+
+=== expect
+{"bytes":[{"levels":false,"terms":true}],"limit":[{"near":-9223372036854775808}],"meta":{"":[[2026],"",2026,""],"b-c":-9223372036854775808,"page":false,"키":true},"quoted":[true,["=마[]파사카","차","#타0[_"]]}
+=== case 197
+"키" = ["라]한파Y1 ", ]
+terms = '하'
+a = "다-_#\U0001F600_"	
+[[bytes]]
+"quoted" = +1
+"키" = +1_23456789
+near = "특\b기[1c["
+
+[bytes]
+b-c = +2026
+'리터럴' = -9223372036854775808
+"a b" = "="
+# between
+
+=== expect
+error
+=== case 198
+
+=== expect
+{}
+=== case 199
+# header comment
+levels = 2026
+id = [
+  -9223372036854775808 ,
+ # comment
+ "한·파" ,
+ # comment
+ false,]	
+[[limit]]
+
+=== expect
+{"id":[-9223372036854775808,"한·파",false],"levels":2026,"limit":[{}]}
+=== case 200
+item = '다9Z차아#['	
+near = true
+a = true	
+[limit]
+"" = [
+  "생바0타세" ,
+ # comment
+ false ,
+ # comment
+ "\t생\u00e9ZZ가부특"
+]
+
+[rule]
+levels = ",Z※XX"
+"키" = "가\n"
+
+[rule]
+near = "하\t아다마아라글"
+
+
+=== expect
+error
+=== case 201
+chars = true
+1 = '0세]'
+"quoted" = '사=바Z'	
+[[bytes]]
+"a b" = true
+x_1 = "라c타하."
+
+=== expect
+{"1":"0세]","bytes":[{"a b":true,"x_1":"라c타하."}],"chars":true,"quoted":"사=바Z"}
+=== case 202
+"키" = "파'나X"  # c
+chars = +1_23456789	
+[rule]
+levels = 'c]'
+page = "=X[a바다\u00e9"
+id = [ "가Y" ,
+ # comment
+ [] ,
+ # comment
+ "\f\\·자·\\[생" ,
+ # comment
+ [123456789 ,
+ # comment
+ "" ,
+ # comment
+ "" ],
+
+]
+b-c = '차#'
+# between
+[[meta]]
+'lit' = "'\uAC00[Z다\n한가"
+
+=== expect
+{"chars":123456789,"meta":[{"lit":"'가[Z다\n한가"}],"rule":{"b-c":"차#","id":["가Y",[],"\f\\·자·\\[생",[123456789,"",""]],"levels":"c]","page":"=X[a바다é"},"키":"파'나X"}
+=== case 203
+# header comment
+terms = "\n글]카X"	
+
+=== expect
+{"terms":"\n글]카X"}
+=== case 204
+# header comment
+id = "c\U0001F6009"  # c
+'리터럴' = true  # c
+
+=== expect
+{"id":"c😀9","리터럴":true}
+=== case 205
+# header comment
+
+=== expect
+{}
+=== case 206
+[meta]
+
+=== expect
+{"meta":{}}
+=== case 207
+id = "#=타\uAC00라\U0001F600."	
+page = "자9\\생라0세Z"	
+
+=== expect
+{"id":"#=타가라😀.","page":"자9\\생라0세Z"}
+=== case 208
+chars = "부"	
+"a b" = 2_026	
+[[limit]]
+'lit' = [ "나a",
+  "기9아9라한0'",
+  [ "",
+] ]
+chars = "=b"
+item = 7
+
+=== expect
+{"a b":2026,"chars":"부","limit":[{"chars":"=b","item":7,"lit":["나a","기9아9라한0'",[""]]}]}
+=== case 209
+"키" = '.자X부'	
+chars = -3	
+[[limit]]
+id = '※ '
+x_1 = "9'1,'특사타"
+
+[[limit]]
+"키" = "\\타"
+b-c = [ "차차파'=",]
+
+
+=== expect
+{"chars":-3,"limit":[{"id":"※ ","x_1":"9'1,'특사타"},{"b-c":["차차파'="],"키":"\\타"}],"키":".자X부"}
+=== case 210
+# header comment
+'lit' = 1  # c
+1 = [
+  "나다'사'사=Z" ,
+ # comment
+ "a한·카,Y카" ,
+ # comment
+ ['#부바',
+  9223372036854775807 ],
+]	
+[meta]
+a = "사c"
+# between
+[limit]
+levels = "하한"
+
+
+=== expect
+{"1":["나다'사'사=Z","a한·카,Y카",["#부바",9223372036854775807]],"limit":{"levels":"하한"},"lit":1,"meta":{"a":"사c"}}
+=== case 211
+# header comment
+b-c = false	
+[[meta]]
+1 = "\uAC00b"
+id = 2026
+levels = "a]"
+
+[[bytes]]
+1 = false
+"quoted" = "['파라마·b"
+id = "타자-\t"
+a = "한카9"
+# between
+[rule]
+item = false
+x_1 = false
+
+=== expect
+{"b-c":false,"bytes":[{"1":false,"a":"한카9","id":"타자-\t","quoted":"['파라마·b"}],"meta":[{"1":"가b","id":2026,"levels":"a]"}],"rule":{"item":false,"x_1":false}}
+=== case 212
+a = "아"
+page = "가a글"  # c
+near = [ false,"가",",차가※X",false]
+[[limit]]
+1 = "자라생차1."
+"키" = [  ]
+page = "생_9c생#"
+b-c = [
+  "사\n※기Y※"
+]
+
+[[rule]]
+page = "차\b바\r생-·0"
+# between
+[meta]
+b-c = '.'
+terms = 123456789
+a = 1
+
+
+a = 1
+a = 2
+
+=== expect
+error
+=== case 213
+"quoted" = 9223372036854775807
+x_1 = 0  # c
+[meta]
+
+[[meta]]
+levels = "부카"
+"a b" = ""
+# between
+
+=== expect
+error
+=== case 214
+# header comment
+'lit' = "X특마\rb"	
+b-c = true
+[rule]
+terms = "라Y차특#=마마"
+"quoted" = [[
+  "1바",',[',+1,
+],42,1_23456789,
+ ]
+levels = [
+  "[']9자X세" ,
+ # comment
+ "_=X0특='=" ,
+ # comment
+ "==가한b라※Y",
+]
+# between
+[[meta]]
+page = "\uAC00마\U0001F600-#="
+levels = [
+  false,
+ ]
+"a b" = false
+"quoted" = ""
+
+
+=== expect
+{"b-c":true,"lit":"X특마\rb","meta":[{"a b":false,"levels":[false],"page":"가마😀-#=","quoted":""}],"rule":{"levels":["[']9자X세","_=X0특='=","==가한b라※Y"],"quoted":[["1바",",[",1],42,123456789],"terms":"라Y차특#=마마"}}
+=== case 215
+[rule]
+terms = "\uAC00,["
+chars = true
+id = [
+  "Y]기",[
+  
+] ]
+'lit' = [
+  ["하]=다1",
+  -3,
+  '',
+  "\b",
+], [
+  '-1]·1]a]'],
+ ]
+
+=== expect
+{"rule":{"chars":true,"id":["Y]기",[]],"lit":[["하]=다1",-3,"","\b"],["-1]·1]a]"]],"terms":"가,["}}
+=== case 216
+b-c = "ba ·0"  # c
+"키" = "b= 특"	
+[[meta]]
+a = 9223372036854775807
+b-c = 0
+
+[[bytes]]
+
+[[meta]]
+"a b" = [ 7,
+  42,
+  [1_500 ,
+ # comment
+ false, ],
+  "특",
+]
+a = [
+]
+# between
+
+=== expect
+{"b-c":"ba ·0","bytes":[{}],"meta":[{"a":9223372036854775807,"b-c":0},{"a":[],"a b":[7,42,[1500,false],"특"]}],"키":"b= 특"}
+=== case 217
+# header comment
+"a b" = "\b"
+[[bytes]]
+"키" = [ ]
+terms = [ ["차'","",".#0\\타'",
+
+], ]
+a = "·하세[사자특,"
+chars = true
+
+[limit]
+near = [  ]
+levels = ["", ]
+
+[limit]
+1 = false
+item = "."
+
+
+=== expect
+error
+=== case 218
+[[meta]]
+1 = 9223372036854775807
+'리터럴' = ""
+
+[[rule]]
+item = " ※Z다나부\b"
+'lit' = true
+
+[[limit]]
+"키" = 'b9X'
+item = 2026
+'lit' = ""
+# between
+=== expect
+{"limit":[{"item":2026,"lit":"","키":"b9X"}],"meta":[{"1":9223372036854775807,"리터럴":""}],"rule":[{"item":" ※Z다나부\b","lit":true}]}
+=== case 219
+# header comment
+"" = [ "b아Yc", ["'=_ 라"], "카글#]\"a-b", "[사차-b10#",
+ ]  # c
+terms = "\uAC00타"
+x_1 = "세"  # c
+[bytes]
+"quoted" = "\uAC00]#,파특"
+"키" = ''
+
+
+=== expect
+{"":["b아Yc",["'=_ 라"],"카글#]\"a-b","[사차-b10#"],"bytes":{"quoted":"가]#,파특","키":""},"terms":"가타","x_1":"세"}
+=== case 220
+terms = 42	
+"" = ","  # c
+'리터럴' = ["X아Z#",
+]	
+[meta]
+# between
+[[meta]]
+chars = '-ab'
+item = 7
+"quoted" = true
+1 = "'가글나,\\"
+# between
+=== expect
+error
+=== case 221
+# header comment
+levels = "\t_사_"	
+[meta]
+chars = false
+'리터럴' = '마가'
+
+
+=== expect
+{"levels":"\t_사_","meta":{"chars":false,"리터럴":"마가"}}
+=== case 222
+'리터럴' = [
+  [ 42, ',※c',
+], "Z1.X", ["세",
+  "\"",
+  false,
+  "",
+ ], [ "하※9X=",2_026,"]\f_마]카",
+ ]
+]
+"키" = 7  # c
+a = false	
+[[limit]]
+"a b" = false
+levels = "다=\n.1"
+
+=== expect
+{"a":false,"limit":[{"a b":false,"levels":"다=\n.1"}],"리터럴":[[42,",※c"],"Z1.X",["세","\"",false,""],["하※9X=",2026,"]\f_마]카"]],"키":7}
+=== case 223
+'lit' = "차"  # c
+id = [
+  ".",
+]  # c
+[[limit]]
+
+[bytes]
+id = [-3,
+ ]
+# between
+[[limit]]
+levels = [ "타카",-3,"다'","한",
+]
+id = ["\r자#다", '특바', ",",
+
+]
+terms = [['파91',"라","글하",
+ ]
+]
+"키" = 1500
+
+
+=== expect
+{"bytes":{"id":[-3]},"id":["."],"limit":[{},{"id":["\r자#다","특바",","],"levels":["타카",-3,"다'","한"],"terms":[["파91","라","글하"]],"키":1500}],"lit":"차"}
+=== case 224
+'lit' = "자바라"  # c
+levels = "기"  # c
+[meta]
+chars = false
+1 = [
+   ]
+'리터럴' = true
+x_1 = "특,\U0001F600-·b=자"
+
+[[bytes]]
+page = "※1#"
+"키" = -3
+'리터럴' = "기.aZ라\t"
+
+[meta]
+"키" = "\"사1카한\u00e9'"
+# between
+=== expect
+error
+=== case 225
+[[meta]]
+
+[[rule]]
+levels = [ "",
+ ]
+page = 7
+1 = [ ]
+
+[[bytes]]
+x_1 = -9223372036854775808
+
+
+=== expect
+{"bytes":[{"x_1":-9223372036854775808}],"meta":[{}],"rule":[{"1":[],"levels":[""],"page":7}]}
+=== case 226
+# header comment
+levels = 1  # c
+b-c = 2_026  # c
+[[meta]]
+
+[[rule]]
+near = '차사a#=하YX'
+'lit' = "생"
+x_1 = 'X'
+levels = [ 1500,
+]
+
+
+=== expect
+{"b-c":2026,"levels":1,"meta":[{}],"rule":[{"levels":[1500],"lit":"생","near":"차사a#=하YX","x_1":"X"}]}
+=== case 227
+1 = 42
+item = 42  # c
+x_1 = "※Z\r"	
+[[bytes]]
+a = ""
+1 = "1"
+# between
+
+=== expect
+{"1":42,"bytes":[{"1":"1","a":""}],"item":42,"x_1":"※Z\r"}
+=== case 228
+[[meta]]
+b-c = -3
+
+[[limit]]
+page = 2_026
+near = "\\글"
+
+[[limit]]
+1 = "차생,\\"
+
+
+=== expect
+{"limit":[{"near":"\\글","page":2026},{"1":"차생,\\"}],"meta":[{"b-c":-3}]}
+=== case 229
+'lit' = [
+  "",
+  [  ],
+  "부\u00e9가라", ]  # c
+terms = [ "라세" ,
+ # comment
+ "X특나\t]]※X"
+]	
+[meta]
+1 = ''
+levels = "바한,세\uAC00"
+page = "생="
+near = 9223372036854775807
+
+a = 1_
+
+=== expect
+error
+=== case 230
+# header comment
+"키" = '마'  # c
+[[limit]]
+"quoted" = -9223372036854775808
+
+[[bytes]]
+'lit' = "_,b"
+"a b" = 'X1가'
+1 = ",,가'[마]Z"
+page = "세부\uAC00Z,="
+
+[bytes]
+"키" = 0
+"quoted" = "X특=\nX"
+levels = "하\b#\U0001F600사카Y"
+x_1 = []
+
+
+=== expect
+error
+=== case 231
+# header comment
+levels = "Z 타Y\r"  # c
+terms = 42  # c
+=== expect
+{"levels":"Z 타Y\r","terms":42}
+=== case 232
+# header comment
+page = true  # c
+a = [1, 2
+
+=== expect
+error
+=== case 233
+item = +2_026
+page = [
+  "하0아", ["·1\U0001F600", 123456789, "]·'-X", 1,], "1b", "a다", ]  # c
+[bytes]
+terms = [ "부다=" ,
+ # comment
+ 2026 ,
+ # comment
+ [ 
+] ]
+near = '타'
+
+[meta]
+near = +1_23456789
+'리터럴' = "아,]"
+a = [ [9223372036854775807,42,"9,a",
+ ],123456789,
+]
+
+[bytes]
+a = "특,"
+"a b" = "아다1Z"
+
+
+=== expect
+error
+=== case 234
+b-c = "한XZ"
+a = -3  # c
+[meta]
+
+[meta]
+'리터럴' = "가_',="
+a = ""
+levels = false
+near = [true,
+  true,
+  "b=0_'1자'",
+  [ ],
+]
+# between
+[meta]
+# between
+=== expect
+error
+=== case 235
+# header comment
+
+=== expect
+{}
+=== case 236
+# header comment
+terms = "0 =차다Y"	
+b-c = true	
+[rule]
+page = +1500
+terms = "라b\f1,아"
+
+=== expect
+{"b-c":true,"rule":{"page":1500,"terms":"라b\f1,아"},"terms":"0 =차다Y"}
+=== case 237
+page = [ 1 ]	
+=== expect
+{"page":[1]}
+=== case 238
+page = 42
+near = '한],=나'	
+[[bytes]]
+near = -3
+"키" = "\bY타]다타'"
+1 = [
+  [true,
+  42,
+  '',
+  "아_세·라다아Y",
+],
+  '0b·생생,',
+  false,
+  true, ]
+
+[meta]
+chars = 1_500
+a = [ -9223372036854775808,[
+  '특', "#한0", "나]", true], ]
+# between
+[[rule]]
+near = "Y카라타1,"
+# between
+=== expect
+{"bytes":[{"1":[[true,42,"","아_세·라다아Y"],"0b·생생,",false,true],"near":-3,"키":"\bY타]다타'"}],"meta":{"a":[-9223372036854775808,["특","#한0","나]",true]],"chars":1500},"near":"한],=나","page":42,"rule":[{"near":"Y카라타1,"}]}
+=== case 239
+# header comment
+=== expect
+{}
+=== case 240
+chars = "Y생※]부[#세"
+x_1 = 42
+'lit' = [ ]  # c
+[[limit]]
+
+
+=== expect
+{"chars":"Y생※]부[#세","limit":[{}],"lit":[],"x_1":42}
+=== case 241
+"" = ' 하바사 ,※기'
+1 = [
+   ]  # c
+
+=== expect
+{"":" 하바사 ,※기","1":[]}
+=== case 242
+'lit' = ',b#ba글'	
+"" = [
+  "" ,
+ # comment
+ "=마" ,
+ # comment
+ "Y.,·\f9b",
+]	
+item = [ [
+  7,true,true,false],"기,]Z부aZ","]",true]  # c
+[bytes]
+near = true
+id = -9223372036854775808
+'리터럴' = 1_500
+
+[[rule]]
+a = []
+'리터럴' = '마아글X'
+# between
+=== expect
+{"":["","=마","Y.,·\f9b"],"bytes":{"id":-9223372036854775808,"near":true,"리터럴":1500},"item":[[7,true,true,false],"기,]Z부aZ","]",true],"lit":",b#ba글","rule":[{"a":[],"리터럴":"마아글X"}]}
+=== case 243
+b-c = ""
+"a b" = "\uAC00카\f한[※"	
+1 = ",, ]"
+[meta]
+a = 2026
+
+[[limit]]
+# between
+
+=== expect
+{"1":",, ]","a b":"가카\f한[※","b-c":"","limit":[{}],"meta":{"a":2026}}
+=== case 244
+# header comment
+'lit' = false
+[bytes]
+"" = [ -3 ]
+
+[[rule]]
+
+[[limit]]
+chars = "9#바c_b-나"
+# between
+
+a = 'x
+
+=== expect
+error
+=== case 245
+# header comment
+x_1 = "['"	
+item = "바9차차0,Y"
+chars = "기아사아"	
+[bytes]
+x_1 = true
+# between
+[rule]
+"quoted" = 2026
+a = '['
+
+
+=== expect
+{"bytes":{"x_1":true},"chars":"기아사아","item":"바9차차0,Y","rule":{"a":"[","quoted":2026},"x_1":"['"}
+=== case 246
+1 = ""
+item = true  # c
+=== expect
+{"1":"","item":true}
+=== case 247
+"키" = [
+  123456789, -3, "] 기마=[", ["-,타#라세타기",
+  "a마",
+  -3,
+  9223372036854775807, ],
+
+]
+[limit]
+id = "나"
+levels = "자,[파\nb"
+b-c = ",사특[\U0001F600Z아["
+"quoted" = "특.=0다\f"
+
+[[meta]]
+item = "라차9'"
+1 = [
+  ]
+# between
+
+[t]
+x = 1
+[t]
+
+=== expect
+error
+=== case 248
+# header comment
+near = -3  # c
+id = "\uAC00생한"  # c
+b-c = "'a가"	
+=== expect
+{"b-c":"'a가","id":"가생한","near":-3}
+=== case 249
+page = 42
+a = [
+  "X자타", [ 9223372036854775807,
+  false,
+  42,
+  "-※하·\"·아,"], [".\b" ,
+ # comment
+ "기'글_마=9",
+
+], false,
+]
+[[rule]]
+near = true
+page = '가-특Yc'
+a = "사\uAC000바마'"
+"키" = [[ 0 ],[ ],"특나생",]
+
+[rule]
+
+[bytes]
+"키" = 7
+item = "가.a자\t나"
+chars = +1500
+
+=== expect
+error
+=== case 250
+# header comment
+levels = '바글0,#다'  # c
+[[rule]]
+'리터럴' = 0
+# between
+
+=== expect
+{"levels":"바글0,#다","rule":[{"리터럴":0}]}
+=== case 251
+page = false
+=== expect
+{"page":false}
+=== case 252
+# header comment
+"키" = 9223372036854775807  # c
+[[rule]]
+x_1 = "자"
+near = ["'=",true,"아나_"]
+b-c = [
+  [
+  
+], [
+  "[Z",
+
+], "", [true, ".0라차※한=", "]'=]=", 1_23456789, ]]
+1 = [
+]
+
+=== expect
+{"rule":[{"1":[],"b-c":[[],["[Z"],"",[true,".0라차※한=","]'=]=",123456789]],"near":["'=",true,"아나_"],"x_1":"자"}],"키":9223372036854775807}
+=== case 253
+a = 1_
+
+=== expect
+error
+=== case 254
+x_1 = "1 "  # c
+'리터럴' = "'·라특\fY"	
+
+=== expect
+{"x_1":"1 ","리터럴":"'·라특\fY"}
+=== case 255
+'lit' = "·특0].cb"	
+1 = "\f특"
+
+=== expect
+{"1":"\f특","lit":"·특0].cb"}
+=== case 256
+# header comment
+[[limit]]
+# between
+=== expect
+{"limit":[{}]}
+=== case 257
+# header comment
+[[limit]]
+page = [[ "" ,
+ # comment
+ "c" ,
+ # comment
+ ".아0부]기라생",
+],
+]
+id = 1500
+'리터럴' = [
+  false,[ ],[ false ,
+ # comment
+ "",
+ ],
+]
+x_1 = 1500
+
+[[limit]]
+near = true
+levels = '파·라1,특'
+page = [ "\U0001F600카차.Y",
+  1,
+  "\nc\\"
+]
+# between
+=== expect
+{"limit":[{"id":1500,"page":[["","c",".아0부]기라생"]],"x_1":1500,"리터럴":[false,[],[false,""]]},{"levels":"파·라1,특","near":true,"page":["😀카차.Y",1,"\nc\\"]}]}
+=== case 258
+chars = 2026	
+near = "[한자※"
+[[rule]]
+page = "·"
+near = "·a,"
+a = 9223372036854775807
+
+[[rule]]
+
+
+=== expect
+{"chars":2026,"near":"[한자※","rule":[{"a":9223372036854775807,"near":"·a,","page":"·"},{}]}
+=== case 259
+item = "하한[\bX사자."	
+near = ""
+a = "※9타가\r글\u00e9"	
+[[rule]]
+1 = "#나[_'파"
+levels = false
+chars = false
+# between
+=== expect
+{"a":"※9타가\r글é","item":"하한[\bX사자.","near":"","rule":[{"1":"#나[_'파","chars":false,"levels":false}]}
+=== case 260
+a = 2026
+id = [
+  [ "Y하",
+  "아-=\u00e9'생부",
+  "※a=바가a",],
+  "세사라",
+
+]	
+[meta]
+"quoted" = ["부 ※#",
+  true,
+  "사c.]", ]
+
+
+=== expect
+{"a":2026,"id":[["Y하","아-=é'생부","※a=바가a"],"세사라"],"meta":{"quoted":["부 ※#",true,"사c.]"]}}
+=== case 261
+[[t]]
+[t]
+
+=== expect
+error
+=== case 262
+"" = [
+  true,
+  1500,
+  '※.',
+  "]차아아바",
+]
+item = [
+  +1_500,
+  [ ] ]
+"quoted" = false	
+[[limit]]
+a = [[
+  "#'바a라바'","#0차]=,=c",".,  _\\",2026,
+ ],"=","", ]
+'lit' = "9라차아"
+"키" = +1_23456789
+item = "기부라Y글다기"
+
+[limit]
+near = "다Z1]-"
+"a b" = "다]"
+levels = 123456789
+
+[[rule]]
+'lit' = "."
+
+
+=== expect
+error
+=== case 263
+"quoted" = 0
+'리터럴' = []	
+[[meta]]
+a = "b다X\f특]"
+"키" = -3
+"" = [ '0,b',
+  "X"
+]
+
+[bytes]
+"quoted" = ''
+'lit' = 2026
+# between
+[bytes]
+"" = 123456789
+
+
+=== expect
+error
+=== case 264
+id = '1[ 기'  # c
+[[rule]]
+'리터럴' = [
+  ]
+"a b" = 2026
+terms = "##나아글"
+b-c = ""
+
+
+=== expect
+{"id":"1[ 기","rule":[{"a b":2026,"b-c":"","terms":"##나아글","리터럴":[]}]}
+=== case 265
+t = 1
+[t]
+
+=== expect
+error
+=== case 266
+[[limit]]
+"키" = 0
+b-c = [ [ "[자", "기나가=]]",
+
+],[ 42 ,
+ # comment
+ "1※마마사타_" ,
+ # comment
+ "0 하1\\Z,",
+], ]
+page = "나다 타-\u00e9_\f"
+
+=== expect
+{"limit":[{"b-c":[["[자","기나가=]]"],[42,"1※마마사타_","0 하1\\Z,"]],"page":"나다 타-é_\f","키":0}]}
+=== case 267
+terms = 123456789	
+'lit' = [ [
+  "※b"
+],
+
+]
+[[meta]]
+item = ",[91c"
+x_1 = true
+near = -9223372036854775808
+
+[[bytes]]
+1 = [
+  "※기'",[false ],
+
+]
+page = [
+  "Y다-[" ,
+ # comment
+ ["",
+] ,
+ # comment
+ [ ] ,
+ # comment
+ [
+  -9_223372036854775808,
+]
+]
+# between
+
+=== expect
+{"bytes":[{"1":["※기'",[false]],"page":["Y다-[",[""],[],[-9223372036854775808]]}],"lit":[["※b"]],"meta":[{"item":",[91c","near":-9223372036854775808,"x_1":true}],"terms":123456789}
+=== case 268
+# header comment
+id = +1_500	
+levels = false	
+page = "나"	
+[[rule]]
+a = ["다\t자" ,
+ # comment
+ false
+]
+terms = "\uAC00가'-자"
+levels = [
+  "1글X,카글아_",'_ #생카카사자',"","'글#"
+]
+b-c = [
+  false,[
+  '다# 1생#.·',
+ ],]
+
+=== expect
+{"id":1500,"levels":false,"page":"나","rule":[{"a":["다\t자",false],"b-c":[false,["다# 1생#.·"]],"levels":["1글X,카글아_","_ #생카카사자","","'글#"],"terms":"가가'-자"}]}
+=== case 269
+# header comment
+=== expect
+{}
+=== case 270
+# header comment
+[[rule]]
+'리터럴' = ''
+# between
+[[bytes]]
+x_1 = "Z"
+"quoted" = [0,["#X사Y",
+  true,
+  "b" ],"아※0특",]
+id = [123456789,
+  42]
+
+[[rule]]
+item = '·라='
+x_1 = [
+  '',
+
+]
+
+=== expect
+{"bytes":[{"id":[123456789,42],"quoted":[0,["#X사Y",true,"b"],"아※0특"],"x_1":"Z"}],"rule":[{"리터럴":""},{"item":"·라=","x_1":[""]}]}
+=== case 271
+"" = +1_500	
+item = false
+[[rule]]
+'리터럴' = -9223372036854775808
+near = "0[\t다·#"
+# between
+[rule]
+# between
+
+=== expect
+error
+=== case 272
+[[meta]]
+
+[meta]
+"quoted" = [
+  "특자a아9자Z",
+  "Z.YX카글",
+  -9223372036854775808 ]
+item = 0
+
+
+=== expect
+error
+=== case 273
+# header comment
+terms = "기c생b'글한 "
+near = true  # c
+[[rule]]
+"키" = ""
+terms = ""
+page = [ 
+]
+# between
+=== expect
+{"near":true,"rule":[{"page":[],"terms":"","키":""}],"terms":"기c생b'글한 "}
+=== case 274
+= 1
+
+=== expect
+error
+=== case 275
+"a b" = ""
+b-c = [
+  
+]  # c
+[meta]
+'리터럴' = "차생"
+a = 42
+# between
+
+=== expect
+{"a b":"","b-c":[],"meta":{"a":42,"리터럴":"차생"}}
+=== case 276
+x_1 = [[ ] ,
+ # comment
+ true]
+"키" = [
+  true ,
+ # comment
+ "나아Z=\uAC00아," ]
+chars = "특#9"  # c
+[meta]
+b-c = [ ',한-a',
+  "'",
+  false, ]
+
+
+=== expect
+{"chars":"특#9","meta":{"b-c":[",한-a","'",false]},"x_1":[[],true],"키":[true,"나아Z=가아,"]}
+=== case 277
+# header comment
+'lit' = [ false,"",[
+  "1카1X\f",',세',-9223372036854775808,"''"],"가c#한"
+]	
+"" = "cZ\uAC00글"  # c
+[rule]
+chars = [9_223372036854775807 ,
+ # comment
+ 1 ,
+ # comment
+ "\uAC00X특차라한\f." ,
+ # comment
+ "카X[※부생",]
+1 = "나"
+
+[meta]
+x_1 = [
+  [
+  
+],]
+1 = [0,123456789, ]
+
+
+=== expect
+{"":"cZ가글","lit":[false,"",["1카1X\f",",세",-9223372036854775808,"''"],"가c#한"],"meta":{"1":[0,123456789],"x_1":[[]]},"rule":{"1":"나","chars":[9223372036854775807,1,"가X특차라한\f.","카X[※부생"]}}
+=== case 278
+# header comment
+[rule]
+
+
+=== expect
+{"rule":{}}
+=== case 279
+'리터럴' = ""	
+[[meta]]
+
+=== expect
+{"meta":[{}],"리터럴":""}
+=== case 280
+"quoted" = "\\가\U0001F600·"	
+1 = [
+]	
+item = "\"\uAC00#바차"	
+[meta]
+chars = ["]]\uAC00",
+
+]
+"quoted" = "0\t.라#하타\\"
+page = [
+  true,"\\라타",42,9223372036854775807,]
+terms = 1500
+
+[[meta]]
+item = "#"
+a = [
+  -9223372036854775808 ,
+ # comment
+ 7 ,
+ # comment
+ [
+   ]
+]
+id = 2026
+terms = "\U0001F600,특·생기\b"
+
+[rule]
+item = "]\\한가\fX타"
+
+
+=== expect
+error
+=== case 281
+'리터럴' = +1_500  # c
+page = true  # c
+[[limit]]
+"quoted" = [ 
+]
+'리터럴' = ["9\U0001F600.바", ["글0·특파생\\Z" ], "[b'·'= ", 'Z부타']
+
+[bytes]
+"quoted" = "라\u00e91카"
+page = +1
+
+[[rule]]
+
+
+=== expect
+{"bytes":{"page":1,"quoted":"라é1카"},"limit":[{"quoted":[],"리터럴":["9😀.바",["글0·특파생\\Z"],"[b'·'= ","Z부타"]}],"page":true,"rule":[{}],"리터럴":1500}
+=== case 282
+"a b" = 123456789	
+
+=== expect
+{"a b":123456789}
+=== case 283
+# header comment
+chars = " [1하\t_생"	
+item = "가a'#c기"  # c
+levels = ""	
+
+=== expect
+{"chars":" [1하\t_생","item":"가a'#c기","levels":""}
+=== case 284
+[[bytes]]
+x_1 = "#X'"
+
+[[limit]]
+terms = "라9X라\b바 "
+'lit' = [
+  "한마사 ,a",",바부\tY다[.",'#다1X한#',
+]
+
+[[limit]]
+a = "b[카'"
+b-c = ""
+terms = -9223372036854775808
+"a b" = "=]다 \U0001F600생"
+
+a = 'x
+
+=== expect
+error
+=== case 285
+1 = [
+  "0생차마타", "c", [ 0,"다라'9",],
+
+]
+"키" = ""	
+'lit' = "특글._#"
+[[rule]]
+page = "바Xc차다b[\\"
+a = 0
+# between
+=== expect
+{"1":["0생차마타","c",[0,"다라'9"]],"lit":"특글._#","rule":[{"a":0,"page":"바Xc차다b[\\"}],"키":""}
+=== case 286
+a = ["한 '\uAC00._"
+]
+"키" = -9_223372036854775808	
+item = "\"·하\t가하"  # c
+[[bytes]]
+# between
+[[bytes]]
+a = -9223372036854775808
+x_1 = [ 42,"한_생",[
+  ",-생=",
+  "특\b",
+  "]",
+ ],[7 ,
+ # comment
+ 1500 ,
+ # comment
+ "라\u00e9세세차\b",
+], ]
+terms = "\r기[\n사아"
+
+=== expect
+{"a":["한 '가._"],"bytes":[{},{"a":-9223372036854775808,"terms":"\r기[\n사아","x_1":[42,"한_생",[",-생=","특\b","]"],[7,1500,"라é세세차\b"]]}],"item":"\"·하\t가하","키":-9223372036854775808}
+=== case 287
+[[meta]]
+terms = "··_아\r,특"
+near = 0
+"" = [
+  [],"",
+]
+# between
+=== expect
+{"meta":[{"":[[],""],"near":0,"terms":"··_아\r,특"}]}
+=== case 288
+[rule]
+x_1 = ",카'바#하"
+b-c = [
+  ',Y마특-',"생마]하※\\",true,['차]', "가0\t,,\uAC00"],
+
+]
+# between
+[rule]
+a = "9자생X.바"
+chars = "사[''나"
+
+
+=== expect
+error
+=== case 289
+"a b" = 123456789
+"키" = 9223372036854775807
+[[meta]]
+"a b" = 42
+page = true
+item = "]=X한세1"
+id = true
+
+[[meta]]
+
+[meta]
+
+=== expect
+error
+=== case 290
+[rule]
+chars = -3
+id = '부c'
+
+
+a =
+
+=== expect
+error
+=== case 291
+"a b" = true	
+b-c = -3	
+[[bytes]]
+
+=== expect
+{"a b":true,"b-c":-3,"bytes":[{}]}
+=== case 292
+1 = "\b"  # c
+"quoted" = 2026	
+[rule]
+levels = [42, " 1\f",
+]
+b-c = -9223372036854775808
+near = ""
+x_1 = [[ "01", "부0※",
+],
+  -9223372036854775808,
+  7,
+  123456789 ]
+
+[[meta]]
+
+[bytes]
+"quoted" = [
+  [
+  "\"세특·=생글차",
+  1500,
+  "",
+  ""
+],
+  ",마다자타",
+]
+item = 7
+chars = "\b]Y하 타\uAC00라"
+"a b" = 1
+# between
+
+=== expect
+{"1":"\b","bytes":{"a b":1,"chars":"\b]Y하 타가라","item":7,"quoted":[["\"세특·=생글차",1500,"",""],",마다자타"]},"meta":[{}],"quoted":2026,"rule":{"b-c":-9223372036854775808,"levels":[42," 1\f"],"near":"","x_1":[["01","부0※"],-9223372036854775808,7,123456789]}}
+=== case 293
+# header comment
+id = false  # c
+[[bytes]]
+1 = "--,c"
+# between
+
+=== expect
+{"bytes":[{"1":"--,c"}],"id":false}
+=== case 294
+# header comment
+'리터럴' = "라'Y파타바Y한"	
+near = 1500
+=== expect
+{"near":1500,"리터럴":"라'Y파타바Y한"}
+=== case 295
+levels = -9223372036854775808
+terms = [ "1",
+  '',
+  +9_223372036854775807 ]	
+[[rule]]
+id = 2026
+
+[[bytes]]
+'리터럴' = "\\사하"
+a = "생9타마한생]부"
+levels = "\uAC00Z한\U0001F600b0글·"
+near = "9기b"
+
+
+=== expect
+{"bytes":[{"a":"생9타마한생]부","levels":"가Z한😀b0글·","near":"9기b","리터럴":"\\사하"}],"levels":-9223372036854775808,"rule":[{"id":2026}],"terms":["1","",9223372036854775807]}
+=== case 296
+# header comment
+[[rule]]
+id = "Y※["
+
+[[rule]]
+levels = "마파\t특"
+1 = " 하\f사\tY"
+# between
+[bytes]
+"키" = "\U0001F600YZ'#사."
+id = "]"
+terms = ""
+near = "-"
+# between
+a = 'x
+
+=== expect
+error
+=== case 297
+'lit' = 1  # c
+terms = "자\uAC00"  # c
+a = 2_026	
+[rule]
+"키" = ".생"
+
+[[limit]]
+'lit' = 42
+
+[meta]
+"" = ",ac\n-"
+
+
+=== expect
+{"a":2026,"limit":[{"lit":42}],"lit":1,"meta":{"":",ac\n-"},"rule":{"키":".생"},"terms":"자가"}
+=== case 298
+# header comment
+terms = "0다하생한마=아"
+chars = ''
+[limit]
+x_1 = 0
+"a b" = 7
+
+[[meta]]
+id = 0
+
+[[rule]]
+id = '라Xc '
+
+
+=== expect
+{"chars":"","limit":{"a b":7,"x_1":0},"meta":[{"id":0}],"rule":[{"id":"라Xc "}],"terms":"0다하생한마=아"}
+=== case 299
+"키" = "카_파\uAC00]한글마"	
+1 = "차마Z\nX[  "  # c
+[[rule]]
+'리터럴' = '다-세부'
+x_1 = "다"
+id = "-"
+chars = [ "세\t\"차1c글Z",'생',2026,1,
+
+]
+# between
+[[rule]]
+"" = "타카=타"
+a = [ [ 42
+],[
+  1 ,
+ # comment
+ "1자]자]생" ,
+ # comment
+ true ,
+ # comment
+ 1500
+],"·사나",["부=","", ], ]
+# between
+
+=== expect
+{"1":"차마Z\nX[  ","rule":[{"chars":["세\t\"차1c글Z","생",2026,1],"id":"-","x_1":"다","리터럴":"다-세부"},{"":"타카=타","a":[[42],[1,"1자]자]생",true,1500],"·사나",["부=",""]]}],"키":"카_파가]한글마"}
+=== case 300
+id = true  # c
+terms = [
+  ' 나-[,_]다',
+]
+
+=== expect
+{"id":true,"terms":[" 나-[,_]다"]}
+=== case 301
+[[meta]]
+# between
+[[bytes]]
+1 = [[
+  "\r\n※Z90_\u00e9", "Y\n", "파다 파나기", "'사"], ["생=세#\\1기",
+  1500,
+  '',
+  0], 7]
+a = "하0"
+levels = "차"
+b-c = ", 마.한파_"
+
+
+=== expect
+{"bytes":[{"1":[["\r\n※Z90_é","Y\n","파다 파나기","'사"],["생=세#\\1기",1500,"",0],7],"a":"하0","b-c":", 마.한파_","levels":"차"}],"meta":[{}]}
+=== case 302
+
+
+=== expect
+{}
+=== case 303
+# header comment
+levels = "b"
+"키" = 9223372036854775807	
+1 = "·한차"
+[meta]
+chars = 2026
+# between
+[limit]
+
+=== expect
+{"1":"·한차","levels":"b","limit":{},"meta":{"chars":2026},"키":9223372036854775807}
+=== case 304
+# header comment
+id = '마0차-차세'
+"키" = 'Y파'
+levels = ""	
+[[limit]]
+
+[bytes]
+"" = false
+"a b" = 'c'
+1 = 1
+page = "c아'"
+
+
+=== expect
+{"bytes":{"":false,"1":1,"a b":"c","page":"c아'"},"id":"마0차-차세","levels":"","limit":[{}],"키":"Y파"}
+=== case 305
+# header comment
+near = false
+item = "\""  # c
+[limit]
+"" = 1
+b-c = [ [ "·YY타" ,
+ # comment
+ 9223372036854775807 ,
+ # comment
+ 0 ],"",[  ],"c파a9''",
+ ]
+item = 7
+"quoted" = "세\t카0"
+# between
+
+[[t]]
+[t]
+
+=== expect
+error
+=== case 306
+item = false
+"quoted" = ['#]',0,"사1',[부",[
+  ], ]	
+[[rule]]
+x_1 = '부기'
+chars = []
+# between
+[[bytes]]
+1 = '.바·'
+terms = "0a바##자나"
+id = [
+  1_500 ,
+ # comment
+ ",파다생타나'\t" ,
+ # comment
+ "Y\f사a=Y"
+]
+
+[[bytes]]
+
+=== expect
+{"bytes":[{"1":".바·","id":[1500,",파다생타나'\t","Y\f사a=Y"],"terms":"0a바##자나"},{}],"item":false,"quoted":["#]",0,"사1',[부",[]],"rule":[{"chars":[],"x_1":"부기"}]}
+=== case 307
+"" = "0사["	
+a = "차_\n"  # c
+[rule]
+"a b" = "기카\U0001F600사aXZ"
+'리터럴' = "글#X카#파"
+
+[[rule]]
+"" = "[타파\f"
+
+[[bytes]]
+'lit' = "-\"기바[부=차"
+# between
+
+=== expect
+error
+=== case 308
+"quoted" = 1500
+a = "Z"
+[bytes]
+near = true
+chars = [
+  [ 2026,"바a타aY기"
+], "[자0",
+]
+
+[rule]
+1 = false
+a = 2026
+# between
+[[bytes]]
+1 = [ "X글\uAC00#\n" ,
+ # comment
+ [ "X\r_한",",]",
+],
+
+]
+item = true
+page = [
+  
+]
+
+
+=== expect
+error
+=== case 309
+'lit' = "#,,"	
+id = ["마타" ,
+ # comment
+ "\u00e9,※" ,
+ # comment
+ '마='
+]  # c
+a = -3
+[bytes]
+# between
+[rule]
+levels = "다"
+
+[[limit]]
+levels = "\uAC00타#특라["
+terms = 0
+
+
+=== expect
+{"a":-3,"bytes":{},"id":["마타","é,※","마="],"limit":[{"levels":"가타#특라[","terms":0}],"lit":"#,,","rule":{"levels":"다"}}
+=== case 310
+t = 1
+[t]
+
+=== expect
+error
+=== case 311
+levels = -9223372036854775808	
+id = "\U0001F600=[파"	
+"quoted" = [+1500,true,false,"생파", ]	
+[limit]
+chars = false
+item = 1
+a = "바#하타,특"
+# between
+[[bytes]]
+
+[rule]
+1 = [ "·b카파1",
+  ["",
+  "9※자\uAC00카-가파",
+  -3,
+  "0.'※ \\",
+],
+  "_Y9-",
+  [true,
+  "카",
+  '],',
+  "생생",
+],
+ ]
+x_1 = "라\f카가"
+'lit' = "세."
+
+=== expect
+{"bytes":[{}],"id":"😀=[파","levels":-9223372036854775808,"limit":{"a":"바#하타,특","chars":false,"item":1},"quoted":[1500,true,false,"생파"],"rule":{"1":["·b카파1",["","9※자가카-가파",-3,"0.'※ \\"],"_Y9-",[true,"카","],","생생"]],"lit":"세.","x_1":"라\f카가"}}
+=== case 312
+# header comment
+x_1 = "자·\uAC00\r기차"  # c
+[[limit]]
+b-c = ""
+terms = "자아Y#"
+x_1 = 2026
+a = 2026
+# between
+
+=== expect
+{"limit":[{"a":2026,"b-c":"","terms":"자아Y#","x_1":2026}],"x_1":"자·가\r기차"}
+=== case 313
+"quoted" = "자자타-#9"
+item = [
+  '' ,
+ # comment
+ " '차",
+
+]  # c
+b-c = "라,\U0001F600baY9"  # c
+[[bytes]]
+page = -9223372036854775808
+'lit' = ['' ,
+ # comment
+ '.' ,
+ # comment
+ "Z생[" ,
+ # comment
+ [
+  "Xc#.,\u00e9_", true, ']9'
+],
+
+]
+levels = "c'라=\t\r="
+
+=== expect
+{"b-c":"라,😀baY9","bytes":[{"levels":"c'라=\t\r=","lit":["",".","Z생[",["Xc#.,é_",true,"]9"]],"page":-9223372036854775808}],"item":[""," '차"],"quoted":"자자타-#9"}
+=== case 314
+a = 00
+
+=== expect
+error
+=== case 315
+terms = -9223372036854775808
+[bytes]
+terms = [
+  "[#", "한부사부'#부#", true,
+ ]
+b-c = "마부-바"
+
+
+=== expect
+{"bytes":{"b-c":"마부-바","terms":["[#","한부사부'#부#",true]},"terms":-9223372036854775808}
+=== case 316
+x_1 = true
+a = "\\"  # c
+=== expect
+{"a":"\\","x_1":true}
+=== case 317
+# header comment
+levels = ",_,Y글\f0기"  # c
+'lit' = "=자하,글\f"  # c
+terms = "#사세타."  # c
+[[limit]]
+"quoted" = ''
+# between
+[[limit]]
+chars = -3
+"키" = "[\f사=]한부파"
+1 = [ [ "나=_카생X가,","'##한카아\rX",],[1 ,
+ # comment
+ "\n차\fb..b\\"
+],[
+  9223372036854775807
+],"파"
+]
+
+=== expect
+{"levels":",_,Y글\f0기","limit":[{"quoted":""},{"1":[["나=_카생X가,","'##한카아\rX"],[1,"\n차\fb..b\\"],[9223372036854775807],"파"],"chars":-3,"키":"[\f사=]한부파"}],"lit":"=자하,글\f","terms":"#사세타."}
+=== case 318
+[rule]
+item = [[ +1500 ,
+ # comment
+ '' ,
+ # comment
+ "" ,
+ # comment
+ -9223372036854775808 ] ,
+ # comment
+ 42 ,
+ # comment
+ ",기c] " ,
+ # comment
+ "\f파[[[글"
+]
+"quoted" = 0
+chars = [ 7,
+  +2_026,
+  0,
+  true ]
+
+[bytes]
+# between
+=== expect
+{"bytes":{},"rule":{"chars":[7,2026,0,true],"item":[[1500,"","",-9223372036854775808],42,",기c] ","\f파[[[글"],"quoted":0}}
+=== case 319
+a = 1__0
+
+=== expect
+error
+=== case 320
+id = "가'c#9'"  # c
+"" = ']a,파-,'  # c
+[[limit]]
+page = -9223372036854775808
+'리터럴' = "\n특카기0"
+id = '※'
+terms = "다세\"파바"
+
+[[meta]]
+chars = '생Z한b'
+x_1 = false
+
+[[limit]]
+
+
+=== expect
+{"":"]a,파-,","id":"가'c#9'","limit":[{"id":"※","page":-9223372036854775808,"terms":"다세\"파바","리터럴":"\n특카기0"},{}],"meta":[{"chars":"생Z한b","x_1":false}]}
+=== case 321
+x_1 = "아"	
+"" = false  # c
+[meta]
+levels = ""
+id = 9223372036854775807
+'lit' = [ true,
+  [
+  false, ],
+  "다\f",
+]
+a = 1
+# between
+
+=== expect
+{"":false,"meta":{"a":1,"id":9223372036854775807,"levels":"","lit":[true,[false],"다\f"]},"x_1":"아"}
+=== case 322
+"키" = "나·나[,"  # c
+near = "_\r차기=1"
+"" = +1_23456789  # c
+[[rule]]
+a = [ [ ],
+  1500,
+  [ ],
+  "글다1Z",
+ ]
+id = "=0타]c"
+page = [
+  [
+  '[]한자나', "]", "c한#세\"\u00e9", "b",], ]
+
+
+[a]]
+
+=== expect
+error
+=== case 323
+# header comment
+chars = [ "=='특",
+  "기#마생[다타",
+]  # c
+page = ""
+[[meta]]
+1 = 7
+"" = [ ]
+"키" = +42
+
+[rule]
+terms = ",Z[하"
+# between
+
+=== expect
+{"chars":["=='특","기#마생[다타"],"meta":[{"":[],"1":7,"키":42}],"page":"","rule":{"terms":",Z[하"}}
+=== case 324
+"" = 7  # c
+
+=== expect
+{"":7}
+=== case 325
+'리터럴' = "[#사타\n글.X"	
+page = "사아\"사마기."	
+b-c = [ ]  # c
+[[rule]]
+page = '아]]=,가]'
+
+[[meta]]
+
+[[rule]]
+terms = 1
+
+
+=== expect
+{"b-c":[],"meta":[{}],"page":"사아\"사마기.","rule":[{"page":"아]]=,가]"},{"terms":1}],"리터럴":"[#사타\n글.X"}
+=== case 326
+[t]
+x = 1
+[t]
+
+=== expect
+error
+=== case 327
+"a b" = "\u00e9부"	
+x_1 = 1500  # c
+levels = [ true, ]
+[limit]
+"" = "※'타,사"
+b-c = "\b#"
+
+[[bytes]]
+id = false
+'리터럴' = "나파'\t,·'사"
+# between
+
+=== expect
+{"a b":"é부","bytes":[{"id":false,"리터럴":"나파'\t,·'사"}],"levels":[true],"limit":{"":"※'타,사","b-c":"\b#"},"x_1":1500}
+=== case 328
+# header comment
+page = "마="	
+a = +1500  # c
+[[meta]]
+# between
+[[bytes]]
+'lit' = [
+  "\uAC00카#9",
+  0,
+  [ "_파기,9\"\"[",+9_223372036854775807, ],
+  [ ]
+]
+b-c = "\U0001F600[ "
+# between
+=== expect
+{"a":1500,"bytes":[{"b-c":"😀[ ","lit":["가카#9",0,["_파기,9\"\"[",9223372036854775807],[]]}],"meta":[{}],"page":"마="}
+=== case 329
+x_1 = ""	
+chars = 42
+[[limit]]
+page = "Z,,-b"
+
+[[rule]]
+terms = [ "a\t·기나글라가",
+  0,
+  "=파0c\b가-"
+]
+"키" = 0
+levels = [0,
+]
+# between
+[[rule]]
+chars = [[1
+] ,
+ # comment
+ true ,
+ # comment
+ ['[=마',] ,
+ # comment
+ "기=",
+]
+# between
+
+=== expect
+{"chars":42,"limit":[{"page":"Z,,-b"}],"rule":[{"levels":[0],"terms":["a\t·기나글라가",0,"=파0c\b가-"],"키":0},{"chars":[[1],true,["[=마"],"기="]}],"x_1":""}
+=== case 330
+
+
+=== expect
+{}
+=== case 331
+# header comment
+"quoted" = [
+  123456789,"바\\Y#"]	
+a = "[글·'·["	
+=== expect
+{"a":"[글·'·[","quoted":[123456789,"바\\Y#"]}
+=== case 332
+# header comment
+
+=== expect
+{}
+=== case 333
+a = "1사=세X하-1"
+x_1 = "나\r9\"차·-"
+[[bytes]]
+'lit' = ""
+1 = 'X'
+'리터럴' = ["1부\\,",
+  "카\r,파",
+ ]
+# between
+=== expect
+{"a":"1사=세X하-1","bytes":[{"1":"X","lit":"","리터럴":["1부\\,","카\r,파"]}],"x_1":"나\r9\"차·-"}
+=== case 334
+# header comment
+page = [
+  [ ],"'가부※.\r]","0\r자세다-"]	
+'lit' = "글##"	
+"a b" = [ [ "\b]※'0'" ,
+ # comment
+ 9223372036854775807,
+] ,
+ # comment
+ -9223372036854775808 ,
+ # comment
+ [
+  "마",
+],
+]
+[limit]
+"a b" = "타"
+"" = false
+a = [
+  "X카기",-9223372036854775808,'a[바#['
+]
+'lit' = "파a#카]"
+# between
+=== expect
+{"a b":[["\b]※'0'",9223372036854775807],-9223372036854775808,["마"]],"limit":{"":false,"a":["X카기",-9223372036854775808,"a[바#["],"a b":"타","lit":"파a#카]"},"lit":"글##","page":[[],"'가부※.\r]","0\r자세다-"]}
+=== case 335
+"quoted" = []
+"키" = "\u00e9특-\\차"	
+[rule]
+1 = "'마"
+
+[[limit]]
+"quoted" = "파파"
+b-c = '.※한생글]=·'
+
+[[rule]]
+"키" = "ab라Z["
+terms = true
+b-c = "\f\n"
+
+
+=== expect
+error
+=== case 336
+levels = ""
+'lit' = 1500  # c
+1 = [ false ,
+ # comment
+ '사-타세Y' ,
+ # comment
+ -9223372036854775808 ,
+ # comment
+ 1500,
+]  # c
+[rule]
+
+[[limit]]
+"" = +2026
+1 = '※'
+# between
+
+=== expect
+{"1":[false,"사-타세Y",-9223372036854775808,1500],"levels":"","limit":[{"":2026,"1":"※"}],"lit":1500,"rule":{}}
+=== case 337
+
+
+=== expect
+{}
+=== case 338
+
+a = 1__0
+
+=== expect
+error
+=== case 339
+x_1 = "1가]바c\n9"
+=== expect
+{"x_1":"1가]바c\n9"}
+=== case 340
+# header comment
+terms = true  # c
+x_1 = 'Z=191자차='  # c
+=== expect
+{"terms":true,"x_1":"Z=191자차="}
+=== case 341
+chars = ""  # c
+"quoted" = 9223372036854775807  # c
+"a b" = [
+  "1,글1.Y" ,
+ # comment
+ 123456789 ]  # c
+[[limit]]
+page = [
+  0,
+  7,
+  '기카기#사세타=',
+  false]
+near = +9223372036854775807
+
+[[limit]]
+levels = "_"
+x_1 = "차사c[b]\n\f"
+b-c = " 부나하c차※"
+id = ''
+
+
+=== expect
+{"a b":["1,글1.Y",123456789],"chars":"","limit":[{"near":9223372036854775807,"page":[0,7,"기카기#사세타=",false]},{"b-c":" 부나하c차※","id":"","levels":"_","x_1":"차사c[b]\n\f"}],"quoted":9223372036854775807}
+=== case 342
+terms = "글Z"  # c
+[[bytes]]
+near = [
+  "[Y_.", 2026, 7, "9아특\t마=",]
+x_1 = 1
+item = "※생"
+'lit' = [
+  [ "\u00e9#·#X글.기" ,
+ # comment
+ true ,
+ # comment
+ +1_23456789,
+ ] ,
+ # comment
+ [ ] ,
+ # comment
+ +1_500 ,
+ # comment
+ "사'특c가",
+]
+
+
+=== expect
+{"bytes":[{"item":"※생","lit":[["é#·#X글.기",true,123456789],[],1500,"사'특c가"],"near":["[Y_.",2026,7,"9아특\t마="],"x_1":1}],"terms":"글Z"}
+=== case 343
+chars = "'기YY바'차c"
+[[meta]]
+"" = "한\f\\"
+page = [
+  [ ],
+  false,]
+terms = "9_#세#X,마"
+x_1 = "세하다라"
+
+
+=== expect
+{"chars":"'기YY바'차c","meta":[{"":"한\f\\","page":[[],false],"terms":"9_#세#X,마","x_1":"세하다라"}]}
+=== case 344
+# header comment
+b-c = ''
+[bytes]
+terms = "부Z]특타[X차"
+b-c = '자나b'
+# between
+[[meta]]
+
+
+=== expect
+{"b-c":"","bytes":{"b-c":"자나b","terms":"부Z]특타[X차"},"meta":[{}]}
+=== case 345
+levels = "\t타가,마1"	
+b-c = -3  # c
+[[meta]]
+id = "\"=1사사\uAC00"
+# between
+
+=== expect
+{"b-c":-3,"levels":"\t타가,마1","meta":[{"id":"\"=1사사가"}]}
+=== case 346
+id = "\U0001F600생\"차부"	
+near = 7	
+[limit]
+'리터럴' = "가\uAC00,바,.바자"
+1 = [
+  9223372036854775807 ,
+ # comment
+ false ,
+ # comment
+ true,
+
+]
+"a b" = [
+  -3 ,
+ # comment
+ 0 ,
+ # comment
+ 123456789, ]
+
+[[meta]]
+# between
+=== expect
+{"id":"😀생\"차부","limit":{"1":[9223372036854775807,false,true],"a b":[-3,0,123456789],"리터럴":"가가,바,.바자"},"meta":[{}],"near":7}
+=== case 347
+[[limit]]
+'리터럴' = false
+# between
+=== expect
+{"limit":[{"리터럴":false}]}
+=== case 348
+"" = '타특'
+[[limit]]
+id = true
+x_1 = "X#바="
+terms = "]\uAC00Y0"
+# between
+[limit]
+levels = [ [ "c한]1",
+  "'c9[",
+ ] ]
+a = 2026
+chars = -9223372036854775808
+# between
+[[rule]]
+page = [ -3,
+]
+b-c = "자파9Y[파생"
+chars = +7
+terms = [
+  '타',
+  true ]
+# between
+=== expect
+error
+=== case 349
+id = "·.="	
+[[bytes]]
+id = "0[1파"
+b-c = '·X 바다'
+near = ['카차라', "Z\"a", 123456789,]
+1 = "마#"
+
+[[bytes]]
+near = "파Y가특\uAC00타#바"
+"" = 0
+chars = 9223372036854775807
+x_1 = "c\"가Z_글아파"
+# between
+[rule]
+'lit' = 0
+
+
+=== expect
+{"bytes":[{"1":"마#","b-c":"·X 바다","id":"0[1파","near":["카차라","Z\"a",123456789]},{"":0,"chars":9223372036854775807,"near":"파Y가특가타#바","x_1":"c\"가Z_글아파"}],"id":"·.=","rule":{"lit":0}}
+=== case 350
+"a b" = [
+  ["라가\"하바",1500,".","X\r1·카",
+],
+  [  ],
+  "차생차 .=", ]
+item = "바 한=·c"
+[rule]
+levels = 0
+1 = 0
+chars = "카a\"생바"
+# between
+[[bytes]]
+'리터럴' = ["마=가" ,
+ # comment
+ -9223372036854775808 ,
+ # comment
+ "[" ,
+ # comment
+ "",
+]
+terms = [
+  "=자특",
+ ]
+near = 0
+x_1 = "=차#]가='\""
+# between
+
+=== expect
+{"a b":[["라가\"하바",1500,".","X\r1·카"],[],"차생차 .="],"bytes":[{"near":0,"terms":["=자특"],"x_1":"=차#]가='\"","리터럴":["마=가",-9223372036854775808,"[",""]}],"item":"바 한=·c","rule":{"1":0,"chars":"카a\"생바","levels":0}}
+=== case 351
+item = '0[1나'
+=== expect
+{"item":"0[1나"}
+=== case 352
+[a]]
+
+=== expect
+error
+=== case 353
+[[rule]]
+
+[limit]
+a = "[c\b생파#자"
+"" = "'9\b마_한"
+"quoted" = "나글#0"
+"키" = ""
+
+=== expect
+{"limit":{"":"'9\b마_한","a":"[c\b생파#자","quoted":"나글#0","키":""},"rule":[{}]}
+=== case 354
+# header comment
+id = 0
+levels = "카생X한"	
+"키" = ""	
+[limit]
+"a b" = [
+  "아b,사부",
+]
+chars = [0, true, 7,
+
+]
+# between
+[[bytes]]
+
+=== expect
+{"bytes":[{}],"id":0,"levels":"카생X한","limit":{"a b":["아b,사부"],"chars":[0,true,7]},"키":""}
+=== case 355
+terms = [ [
+  "]XZ1\\",
+
+],"",0,[  ],]
+a = [ '자바]a[다' ]
+[[bytes]]
+near = [123456789, 123456789
+]
+'lit' = "#라"
+
+
+=== expect
+{"a":["자바]a[다"],"bytes":[{"lit":"#라","near":[123456789,123456789]}],"terms":[["]XZ1\\"],"",0,[]]}
+=== case 356
+# header comment
+[bytes]
+terms = "-Y타\uAC00사'"
+x_1 = "[가\r카,바]"
+near = [-3 ,
+ # comment
+ 9223372036854775807 ,
+ # comment
+ ["X라-," ,
+ # comment
+ -3,
+] ,
+ # comment
+ "X\uAC00"]
+
+[[meta]]
+"" = "\\bZ]\rb"
+
+
+=== expect
+{"bytes":{"near":[-3,9223372036854775807,["X라-,",-3],"X가"],"terms":"-Y타가사'","x_1":"[가\r카,바]"},"meta":[{"":"\\bZ]\rb"}]}
+=== case 357
+[meta]
+
+
+=== expect
+{"meta":{}}
+=== case 358
+page = true	
+[[bytes]]
+chars = "\u00e9다사"
+b-c = 7
+'리터럴' = "바바b9"
+# between
+=== expect
+{"bytes":[{"b-c":7,"chars":"é다사","리터럴":"바바b9"}],"page":true}
+=== case 359
+id = "[-"  # c
+1 = "기"
+=== expect
+{"1":"기","id":"[-"}
+=== case 360
+"키" = [-3]	
+terms = [ "'세[","특",true,"[-\"_생",
+]  # c
+[bytes]
+"" = "사아글사"
+item = [",기,'\uAC00기" ,
+ # comment
+ "·'"]
+x_1 = ''
+
+
+=== expect
+{"bytes":{"":"사아글사","item":[",기,'가기","·'"],"x_1":""},"terms":["'세[","특",true,"[-\"_생"],"키":[-3]}
+=== case 361
+# header comment
+[[rule]]
+chars = '부※·]차Z특자'
+page = '※파아'
+'lit' = 7
+"키" = -9223372036854775808
+# between
+
+=== expect
+{"rule":[{"chars":"부※·]차Z특자","lit":7,"page":"※파아","키":-9223372036854775808}]}
+=== case 362
+"" = 42
+near = ""  # c
+
+=== expect
+{"":42,"near":""}
+=== case 363
+[[t]]
+[t]
+
+=== expect
+error
+=== case 364
+"키" = 2026	
+[meta]
+page = [
+]
+"" = [
+  +9_223372036854775807, "9=[기.", "글차바하",
+ ]
+'lit' = 'a하a나한'
+x_1 = "다\n]아"
+
+[limit]
+b-c = 7
+page = "자"
+"quoted" = ""
+
+=== expect
+{"limit":{"b-c":7,"page":"자","quoted":""},"meta":{"":[9223372036854775807,"9=[기.","글차바하"],"lit":"a하a나한","page":[],"x_1":"다\n]아"},"키":2026}
+=== case 365
+# header comment
+[meta]
+'lit' = -3
+b-c = 7
+x_1 = "1'가["
+
+[bytes]
+# between
+=== expect
+{"bytes":{},"meta":{"b-c":7,"lit":-3,"x_1":"1'가["}}
+=== case 366
+# header comment
+'리터럴' = false
+terms = [ true ,
+ # comment
+ "a\"']cY]'",
+ ]	
+[[meta]]
+near = 0
+
+[[bytes]]
+b-c = "[다다사라#"
+"quoted" = [
+  "파 \n-a·\"Z" ,
+ # comment
+ 2026,
+ ]
+'lit' = "바'X"
+# between
+[[rule]]
+levels = -9_223372036854775808
+x_1 = [
+  [ "'=다9" ,
+ # comment
+ "가\r·.타]·" ,
+ # comment
+ 2026 ,
+ # comment
+ '생타차_다',
+], "특차글\uAC00한", ["기Y'카아", "한_ 파]", ",한부하나]", "Ya차사글cZ",
+ ], "세부라=※타차사",
+
+]
+# between
+=== expect
+{"bytes":[{"b-c":"[다다사라#","lit":"바'X","quoted":["파 \n-a·\"Z",2026]}],"meta":[{"near":0}],"rule":[{"levels":-9223372036854775808,"x_1":[["'=다9","가\r·.타]·",2026,"생타차_다"],"특차글가한",["기Y'카아","한_ 파]",",한부하나]","Ya차사글cZ"],"세부라=※타차사"]}],"terms":[true,"a\"']cY]'"],"리터럴":false}
+=== case 367
+
+=== expect
+{}
+=== case 368
+# header comment
+page = ''
+1 = [  ]
+[[limit]]
+1 = ""
+terms = ""
+
+[[rule]]
+terms = [ 9223372036854775807,
+  [
+  "",2026,1_500, ],
+  " 사"]
+'lit' = '#Z-]'
+# between
+
+=== expect
+{"1":[],"limit":[{"1":"","terms":""}],"page":"","rule":[{"lit":"#Z-]","terms":[9223372036854775807,["",2026,1500]," 사"]}]}
+=== case 369
+[[limit]]
+
+=== expect
+{"limit":[{}]}
+=== case 370
+
+
+=== expect
+{}
+=== case 371
+[[rule]]
+1 = [-9223372036854775808,",#",-9223372036854775808,
+ ]
+
+[bytes]
+id = -3
+near = "차'마Y"
+1 = ["-특1라다", [ ],
+ ]
+# between
+=== expect
+{"bytes":{"1":["-특1라다",[]],"id":-3,"near":"차'마Y"},"rule":[{"1":[-9223372036854775808,",#",-9223372036854775808]}]}
+=== case 372
+a = "아글b' "
+
+=== expect
+{"a":"아글b' "}
+=== case 373
+[limit]
+b-c = "아"
+chars = [ ".한[자",
+]
+page = [ 9223372036854775807,[
+  '부부',
+  " 자·다=다\u00e91",
+  true,
+  2026,],
+]
+
+
+=== expect
+{"limit":{"b-c":"아","chars":[".한[자"],"page":[9223372036854775807,["부부"," 자·다=다é1",true,2026]]}}
+=== case 374
+item = [ 
+]  # c
+[meta]
+terms = false
+x_1 = [
+  "사\u00e9"]
+
+
+=== expect
+{"item":[],"meta":{"terms":false,"x_1":["사é"]}}
+=== case 375
+"a b" = [ ']특',[ "나다c\"",
+
+],["나=","카0-타아Z\U0001F600,",
+
+] ]
+chars = "#생a"	
+[[limit]]
+levels = true
+"quoted" = [
+  true,
+  "-[특-아" ]
+terms = false
+b-c = true
+
+[[rule]]
+near = "다=][c"
+"a b" = "#※나\U0001F600\uAC001"
+
+
+=== expect
+{"a b":["]특",["나다c\""],["나=","카0-타아Z😀,"]],"chars":"#생a","limit":[{"b-c":true,"levels":true,"quoted":[true,"-[특-아"],"terms":false}],"rule":[{"a b":"#※나😀가1","near":"다=][c"}]}
+=== case 376
+# header comment
+chars = "="  # c
+[bytes]
+'lit' = ''
+1 = '타0b생글'
+chars = "aa특라 Z#"
+levels = "글\U0001F600특나1\\"
+# between
+[[rule]]
+"키" = 0
+terms = ""
+page = "c세"
+
+[t]
+x = 1
+[t]
+
+=== expect
+error
+=== case 377
+near = [  ]	
+[[bytes]]
+near = [
+  "·']9\n0※,", '사]c=하마자사', -3, ]
+"quoted" = "마 _ZY자]"
+
+[[bytes]]
+page = 1
+
+
+=== expect
+{"bytes":[{"near":["·']9\n0※,","사]c=하마자사",-3],"quoted":"마 _ZY자]"},{"page":1}],"near":[]}
+=== case 378
+'lit' = " 라\r0\n.b·"	
+id = "]하\f1"
+'리터럴' = 1
+[[bytes]]
+
+[[limit]]
+# between
+[[meta]]
+b-c = [-9223372036854775808,[
+   ],0 ]
+"키" = "9라"
+'lit' = "09"
+# between
+
+=== expect
+{"bytes":[{}],"id":"]하\f1","limit":[{}],"lit":" 라\r0\n.b·","meta":[{"b-c":[-9223372036854775808,[],0],"lit":"09","키":"9라"}],"리터럴":1}
+=== case 379
+# header comment
+page = "카=\" "
+near = 1
+chars = [
+  [
+  -9223372036854775808,],]	
+
+=== expect
+{"chars":[[-9223372036854775808]],"near":1,"page":"카=\" "}
+=== case 380
+terms = "※다\r0사\""	
+[meta]
+'리터럴' = ["X\f _",]
+near = true
+item = [
+  2026 ,
+ # comment
+ [0, "aX9"] ,
+ # comment
+ "생0. ,10", ]
+chars = [
+]
+
+[meta]
+levels = " [기"
+x_1 = [ 
+]
+# between
+=== expect
+error
+=== case 381
+# header comment
+[[bytes]]
+a = "1나\u00e9c0"
+"" = "\n0Xa"
+near = -3
+
+[limit]
+levels = [
+  [
+  "\\c- 9\n\".",
+ ],
+
+]
+# between
+
+=== expect
+{"bytes":[{"":"\n0Xa","a":"1나éc0","near":-3}],"limit":{"levels":[["\\c- 9\n\"."]]}}
+=== case 382
+[limit]
+item = "c"
+'lit' = "\"Z="
+"quoted" = true
+id = "_[한_사기한"
+
+
+a = "unterminated
+
+=== expect
+error
+=== case 383
+# header comment
+
+=== expect
+{}
+=== case 384
+"키" = [false ,
+ # comment
+ false ,
+ # comment
+ 1]
+'리터럴' = false
+[[meta]]
+terms = "[b\t'자글"
+# between
+[bytes]
+chars = "·'아9기c"
+id = [  ]
+"키" = [ 1500 ,
+ # comment
+ true ,
+ # comment
+ [ true ,
+ # comment
+ "b'X",
+] ,
+ # comment
+ "\r]카" ]
+
+a = [1, 2
+
+=== expect
+error
+=== case 385
+"a b" = false	
+item = ",'"
+[[limit]]
+item = "#XY"
+chars = 7
+# between
+[[meta]]
+"" = "글특9라"
+a = "YY\u00e9[ 부마생"
+# between
+=== expect
+{"a b":false,"item":",'","limit":[{"chars":7,"item":"#XY"}],"meta":[{"":"글특9라","a":"YYé[ 부마생"}]}
+=== case 386
+a = "0\u00e9b,"
+=== expect
+{"a":"0éb,"}
+=== case 387
+a = 1_
+
+=== expect
+error
+=== case 388
+'lit' = +2026
+x_1 = "[\t바1X라"
+"a b" = -9223372036854775808	
+[meta]
+# between
+
+=== expect
+{"a b":-9223372036854775808,"lit":2026,"meta":{},"x_1":"[\t바1X라"}
+=== case 389
+"quoted" = 2026
+[[limit]]
+
+[limit]
+levels = "바a"
+item = [ ",'9가0]\uAC00카" ,
+ # comment
+ -9223372036854775808 ,
+ # comment
+ 9223372036854775807 ]
+
+
+=== expect
+error
+=== case 390
+# header comment
+"키" = -9223372036854775808	
+1 = "'1=Z차'나"
+near = 42  # c
+[[bytes]]
+'리터럴' = 1_500
+# between
+[[bytes]]
+b-c = "하Z#"
+"" = "].·아9_"
+
+[[bytes]]
+"키" = "글\"카"
+
+=== expect
+{"1":"'1=Z차'나","bytes":[{"리터럴":1500},{"":"].·아9_","b-c":"하Z#"},{"키":"글\"카"}],"near":42,"키":-9223372036854775808}
+=== case 391
+levels = ""  # c
+terms = false
+[[rule]]
+1 = [
+  ",Y아사-\b",
+ ]
+page = 1
+
+=== expect
+{"levels":"","rule":[{"1":[",Y아사-\b"],"page":1}],"terms":false}
+=== case 392
+"a b" = 42
+x_1 = ["마\u00e9a.생세부", 2026, 0, "=#",
+]  # c
+[[meta]]
+"" = "마"
+'리터럴' = ""
+"quoted" = "특0=c=하마 "
+1 = ""
+
+[[bytes]]
+page = "Z=\u00e9"
+# between
+[[rule]]
+"quoted" = "['·자"
+near = 0
+terms = "["
+b-c = 1500
+
+
+=== expect
+{"a b":42,"bytes":[{"page":"Z=é"}],"meta":[{"":"마","1":"","quoted":"특0=c=하마 ","리터럴":""}],"rule":[{"b-c":1500,"near":0,"quoted":"['·자","terms":"["}],"x_1":["마éa.생세부",2026,0,"=#"]}
+=== case 393
+# header comment
+"" = true	
+[meta]
+"a b" = "Y\uAC00자=타가"
+id = [
+  
+]
+b-c = "부"
+"" = "9자"
+
+=== expect
+{"":true,"meta":{"":"9자","a b":"Y가자=타가","b-c":"부","id":[]}}
+=== case 394
+# header comment
+"a b" = 42  # c
+[bytes]
+b-c = ""
+id = 7
+"키" = ['#특파#마[자' ,
+ # comment
+ "\\사세" ,
+ # comment
+ 42,
+]
+
+[[limit]]
+x_1 = 42
+1 = 123456789
+near = -3
+# between
+=== expect
+{"a b":42,"bytes":{"b-c":"","id":7,"키":["#특파#마[자","\\사세",42]},"limit":[{"1":123456789,"near":-3,"x_1":42}]}
+=== case 395
+# header comment
+chars = '[부'  # c
+terms = "=9기라파부"  # c
+[[limit]]
+terms = [ false,
+  "#1Z\f",
+
+]
+chars = +1_500
+
+[[rule]]
+1 = [
+  ]
+item = +1
+'리터럴' = "a]=Y="
+
+[[meta]]
+b-c = "9"
+id = ["'",
+  [
+  9223372036854775807, 7, "생9-_하==",
+ ],
+  '0다',
+  ["Y자카" ] ]
+# between
+=== expect
+{"chars":"[부","limit":[{"chars":1500,"terms":[false,"#1Z\f"]}],"meta":[{"b-c":"9","id":["'",[9223372036854775807,7,"생9-_하=="],"0다",["Y자카"]]}],"rule":[{"1":[],"item":1,"리터럴":"a]=Y="}],"terms":"=9기라파부"}
+=== case 396
+x_1 = "'[아Z_하다하"
+'리터럴' = "글아"	
+[[bytes]]
+chars = -9223372036854775808
+"quoted" = "하"
+# between
+[rule]
+a = +1_23456789
+x_1 = "_라카"
+1 = "부Z1'0'파"
+
+[[rule]]
+'lit' = [ true, false, "차#라[",]
+levels = 42
+'리터럴' = +1500
+
+=== expect
+error
+=== case 397
+# header comment
+a = 9_223372036854775807	
+page = []
+'리터럴' = "\\파\u00e9글아※["  # c
+[bytes]
+# between
+[bytes]
+chars = 1
+"quoted" = 1500
+
+=== expect
+error
+=== case 398
+'lit' = true  # c
+[[bytes]]
+
+
+t = 1
+[t]
+
+=== expect
+{"bytes":[{"t":1}],"lit":true,"t":{}}
+=== case 399
+levels = '카_,_Y'	
+1 = "가\f0]생바마"  # c
+"quoted" = "하기\uAC00다사"  # c
+[[bytes]]
+levels = 0
+'lit' = 42
+'리터럴' = [ "[\fZ",
+  "바.※·9글YY",
+  "",
+  true,
+ ]
+
+[[rule]]
+page = ""
+near = +1
+b-c = 7
+
+[meta]
+# between
+=== expect
+{"1":"가\f0]생바마","bytes":[{"levels":0,"lit":42,"리터럴":["[\fZ","바.※·9글YY","",true]}],"levels":"카_,_Y","meta":{},"quoted":"하기가다사","rule":[{"b-c":7,"near":1,"page":""}]}

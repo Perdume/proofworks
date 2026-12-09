@@ -1,5 +1,5 @@
 # covarr 0.1.0 ca seed=1 start=45 (symbol-group search (affine+constant rows, 45 rows))
-# moves=30121984 lower_bound=27
+# moves=31524864 lower_bound=27
 ca 45 3 12 3
 120102000211
 002222001212
