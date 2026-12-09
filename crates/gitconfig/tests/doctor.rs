@@ -706,3 +706,34 @@ fn commands_not_installed() {
     assert!(out.contains("filter.lfs.process"), "{out}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn valueless_crash() {
+    let s = Scenario {
+        name: "valueless",
+        files: &[
+            ("home/.gitconfig", "[trace2]\n\tnormalTarget\n"),
+            ("repo/.git/HEAD", "ref: refs/heads/main\n"),
+            (
+                "repo/.git/config",
+                "[remote \"origin\"]\n\turl = ../up.git\n\tfollowRemoteHEAD\n",
+            ),
+        ],
+        dirs: &[],
+        env: &[("GIT_CONFIG_NOSYSTEM", "1")],
+        cwd: "repo",
+        top: "repo",
+        expect: &[],
+    };
+    let (out, _, code) = doctor(&s, &[]);
+    assert_eq!(
+        out,
+        "{root}/home/.gitconfig:2: ValuelessCrash: no '=': git 2.43 crashes (SIGSEGV) in every \
+         command; git 2.52.0 dies instead (error: missing value for 'trace2.normaltarget'); give \
+         it a value or remove the line\n\
+         {root}/repo/.git/config:3: ValuelessCrash: no '=': git 2.52.0 crashes (SIGSEGV) in git \
+         status, git branch, git remote, git fetch and 10 more (git 2.43 does not crash); give it \
+         a value or remove the line\n"
+    );
+    assert_eq!(code, 1);
+}

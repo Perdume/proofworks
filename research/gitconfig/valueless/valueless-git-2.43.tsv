@@ -1,0 +1,967 @@
+# git version 2.43.0: 1173 keys x 52 commands; key with no value, command, signal, git's last message
+blame.coloring	blame	11	
+blame.coloring	blame with color	11	
+branch.main.mergeOptions	pull	11	error: merge died of signal 11
+branch.main.mergeOptions	merge	11	
+clone.defaultRemoteName	clone	11	
+color.blame.highlightRecent	blame	11	
+color.blame.highlightRecent	blame with color	11	
+color.blame.repeatedLines	blame	11	
+color.blame.repeatedLines	blame with color	11	
+color.diff.context	add -p with color	11	
+color.diff.context	add -i with color	11	
+color.diff.frag	add -p with color	11	
+color.diff.frag	add -i with color	11	
+color.diff.new	add -p with color	11	
+color.diff.new	add -i with color	11	
+color.diff.old	add -p with color	11	
+color.diff.old	add -i with color	11	
+color.diff.plain	add -p with color	11	
+color.diff.plain	add -i with color	11	
+color.interactive.error	add -p with color	11	
+color.interactive.error	add -i with color	11	
+color.interactive.header	add -p with color	11	
+color.interactive.header	add -i with color	11	
+color.interactive.help	add -p with color	11	
+color.interactive.help	add -i with color	11	
+color.interactive.prompt	add -p with color	11	
+color.interactive.prompt	add -i with color	11	
+core.alternateRefsCommand	rev-list --alternate-refs	11	
+core.alternateRefsCommand	fetch	11	error: rev-list died of signal 11
+core.alternateRefsCommand	pull	11	error: fetch died of signal 11
+core.alternateRefsCommand	fetch (remote group)	11	error: could not fetch origin
+core.alternateRefsCommand	fetch --all	11	error: rev-list died of signal 11
+core.alternateRefsCommand	pull --rebase	11	error: fetch died of signal 11
+core.alternateRefsPrefixes	rev-list --alternate-refs	11	
+core.alternateRefsPrefixes	fetch	11	error: rev-list died of signal 11
+core.alternateRefsPrefixes	pull	11	error: fetch died of signal 11
+core.alternateRefsPrefixes	fetch (remote group)	11	error: could not fetch origin
+core.alternateRefsPrefixes	fetch --all	11	error: rev-list died of signal 11
+core.alternateRefsPrefixes	pull --rebase	11	error: fetch died of signal 11
+core.checkRoundtripEncoding	status	11	
+core.checkRoundtripEncoding	log	11	
+core.checkRoundtripEncoding	show	11	
+core.checkRoundtripEncoding	diff	11	
+core.checkRoundtripEncoding	grep	11	
+core.checkRoundtripEncoding	blame	11	
+core.checkRoundtripEncoding	branch	11	
+core.checkRoundtripEncoding	tag	11	
+core.checkRoundtripEncoding	describe	11	
+core.checkRoundtripEncoding	shortlog	11	
+core.checkRoundtripEncoding	for-each-ref	11	
+core.checkRoundtripEncoding	format-patch	11	
+core.checkRoundtripEncoding	rev-list --alternate-refs	11	
+core.checkRoundtripEncoding	fsck	11	
+core.checkRoundtripEncoding	worktree list	11	
+core.checkRoundtripEncoding	archive	11	
+core.checkRoundtripEncoding	add -p	11	
+core.checkRoundtripEncoding	stash	11	
+core.checkRoundtripEncoding	commit	11	
+core.checkRoundtripEncoding	fetch	11	
+core.checkRoundtripEncoding	pull	11	
+core.checkRoundtripEncoding	rebase -i	11	
+core.checkRoundtripEncoding	cherry-pick	11	
+core.checkRoundtripEncoding	merge	11	
+core.checkRoundtripEncoding	notes	11	
+core.checkRoundtripEncoding	switch	11	
+core.checkRoundtripEncoding	reflog expire	11	
+core.checkRoundtripEncoding	commit-graph	11	
+core.checkRoundtripEncoding	gc	11	
+core.checkRoundtripEncoding	push	11	
+core.checkRoundtripEncoding	clone	11	
+core.checkRoundtripEncoding	rev-parse in a bare repository	11	
+core.checkRoundtripEncoding	repack -adb in a bare repository	11	
+core.checkRoundtripEncoding	interpret-trailers	11	
+core.checkRoundtripEncoding	fetch (remote group)	11	
+core.checkRoundtripEncoding	fetch --all	11	
+core.checkRoundtripEncoding	pull --rebase	11	
+core.checkRoundtripEncoding	log --pretty	11	
+core.checkRoundtripEncoding	apply --check	11	
+core.checkRoundtripEncoding	credential fill	11	
+core.checkRoundtripEncoding	maintenance run	11	
+core.checkRoundtripEncoding	hash-object	11	
+core.checkRoundtripEncoding	status with color	11	
+core.checkRoundtripEncoding	log with color	11	
+core.checkRoundtripEncoding	grep with color	11	
+core.checkRoundtripEncoding	branch with color	11	
+core.checkRoundtripEncoding	blame with color	11	
+core.checkRoundtripEncoding	add -p with color	11	
+core.checkRoundtripEncoding	add -i with color	11	
+core.checkStat	status	11	
+core.checkStat	log	11	
+core.checkStat	show	11	
+core.checkStat	diff	11	
+core.checkStat	grep	11	
+core.checkStat	blame	11	
+core.checkStat	branch	11	
+core.checkStat	tag	11	
+core.checkStat	describe	11	
+core.checkStat	shortlog	11	
+core.checkStat	for-each-ref	11	
+core.checkStat	format-patch	11	
+core.checkStat	rev-list --alternate-refs	11	
+core.checkStat	fsck	11	
+core.checkStat	worktree list	11	
+core.checkStat	archive	11	
+core.checkStat	add -p	11	
+core.checkStat	stash	11	
+core.checkStat	commit	11	
+core.checkStat	fetch	11	
+core.checkStat	pull	11	
+core.checkStat	rebase -i	11	
+core.checkStat	cherry-pick	11	
+core.checkStat	merge	11	
+core.checkStat	notes	11	
+core.checkStat	switch	11	
+core.checkStat	reflog expire	11	
+core.checkStat	commit-graph	11	
+core.checkStat	gc	11	
+core.checkStat	push	11	
+core.checkStat	clone	11	
+core.checkStat	rev-parse in a bare repository	11	
+core.checkStat	repack -adb in a bare repository	11	
+core.checkStat	interpret-trailers	11	
+core.checkStat	fetch (remote group)	11	
+core.checkStat	fetch --all	11	
+core.checkStat	pull --rebase	11	
+core.checkStat	log --pretty	11	
+core.checkStat	apply --check	11	
+core.checkStat	credential fill	11	
+core.checkStat	maintenance run	11	
+core.checkStat	hash-object	11	
+core.checkStat	status with color	11	
+core.checkStat	log with color	11	
+core.checkStat	grep with color	11	
+core.checkStat	branch with color	11	
+core.checkStat	blame with color	11	
+core.checkStat	add -p with color	11	
+core.checkStat	add -i with color	11	
+core.createObject	status	11	
+core.createObject	log	11	
+core.createObject	show	11	
+core.createObject	diff	11	
+core.createObject	grep	11	
+core.createObject	blame	11	
+core.createObject	branch	11	
+core.createObject	tag	11	
+core.createObject	describe	11	
+core.createObject	shortlog	11	
+core.createObject	for-each-ref	11	
+core.createObject	format-patch	11	
+core.createObject	rev-list --alternate-refs	11	
+core.createObject	fsck	11	
+core.createObject	worktree list	11	
+core.createObject	archive	11	
+core.createObject	add -p	11	
+core.createObject	stash	11	
+core.createObject	commit	11	
+core.createObject	fetch	11	
+core.createObject	pull	11	
+core.createObject	rebase -i	11	
+core.createObject	cherry-pick	11	
+core.createObject	merge	11	
+core.createObject	notes	11	
+core.createObject	switch	11	
+core.createObject	reflog expire	11	
+core.createObject	commit-graph	11	
+core.createObject	gc	11	
+core.createObject	push	11	
+core.createObject	clone	11	
+core.createObject	rev-parse in a bare repository	11	
+core.createObject	repack -adb in a bare repository	11	
+core.createObject	interpret-trailers	11	
+core.createObject	fetch (remote group)	11	
+core.createObject	fetch --all	11	
+core.createObject	pull --rebase	11	
+core.createObject	log --pretty	11	
+core.createObject	apply --check	11	
+core.createObject	credential fill	11	
+core.createObject	maintenance run	11	
+core.createObject	hash-object	11	
+core.createObject	status with color	11	
+core.createObject	log with color	11	
+core.createObject	grep with color	11	
+core.createObject	branch with color	11	
+core.createObject	blame with color	11	
+core.createObject	add -p with color	11	
+core.createObject	add -i with color	11	
+core.notesRef	status	11	
+core.notesRef	log	11	
+core.notesRef	show	11	
+core.notesRef	diff	11	
+core.notesRef	grep	11	
+core.notesRef	blame	11	
+core.notesRef	branch	11	
+core.notesRef	tag	11	
+core.notesRef	describe	11	
+core.notesRef	shortlog	11	
+core.notesRef	for-each-ref	11	
+core.notesRef	format-patch	11	
+core.notesRef	rev-list --alternate-refs	11	
+core.notesRef	fsck	11	
+core.notesRef	worktree list	11	
+core.notesRef	archive	11	
+core.notesRef	add -p	11	
+core.notesRef	stash	11	
+core.notesRef	commit	11	
+core.notesRef	fetch	11	
+core.notesRef	pull	11	
+core.notesRef	rebase -i	11	
+core.notesRef	cherry-pick	11	
+core.notesRef	merge	11	
+core.notesRef	notes	11	
+core.notesRef	switch	11	
+core.notesRef	reflog expire	11	
+core.notesRef	commit-graph	11	
+core.notesRef	gc	11	
+core.notesRef	push	11	
+core.notesRef	clone	11	
+core.notesRef	rev-parse in a bare repository	11	
+core.notesRef	repack -adb in a bare repository	11	
+core.notesRef	interpret-trailers	11	
+core.notesRef	fetch (remote group)	11	
+core.notesRef	fetch --all	11	
+core.notesRef	pull --rebase	11	
+core.notesRef	log --pretty	11	
+core.notesRef	apply --check	11	
+core.notesRef	credential fill	11	
+core.notesRef	maintenance run	11	
+core.notesRef	hash-object	11	
+core.notesRef	status with color	11	
+core.notesRef	log with color	11	
+core.notesRef	grep with color	11	
+core.notesRef	branch with color	11	
+core.notesRef	blame with color	11	
+core.notesRef	add -p with color	11	
+core.notesRef	add -i with color	11	
+diff.colorMovedWS	status	11	
+diff.colorMovedWS	log	11	
+diff.colorMovedWS	show	11	
+diff.colorMovedWS	diff	11	
+diff.colorMovedWS	format-patch	11	
+diff.colorMovedWS	commit	11	
+diff.colorMovedWS	pull	11	error: merge died of signal 11
+diff.colorMovedWS	merge	11	
+diff.colorMovedWS	log --pretty	11	
+diff.colorMovedWS	status with color	11	
+diff.colorMovedWS	log with color	11	
+diff.dirstat	status	11	
+diff.dirstat	log	11	
+diff.dirstat	show	11	
+diff.dirstat	diff	11	
+diff.dirstat	format-patch	11	
+diff.dirstat	add -p	11	error: could not parse diff
+diff.dirstat	stash	11	
+diff.dirstat	commit	11	
+diff.dirstat	pull	11	error: merge died of signal 11
+diff.dirstat	cherry-pick	11	
+diff.dirstat	merge	11	
+diff.dirstat	log --pretty	11	
+diff.dirstat	status with color	11	
+diff.dirstat	log with color	11	
+diff.dirstat	add -p with color	11	error: could not parse diff
+diff.ignoreSubmodules	status	11	
+diff.ignoreSubmodules	log	11	
+diff.ignoreSubmodules	show	11	
+diff.ignoreSubmodules	diff	11	
+diff.ignoreSubmodules	format-patch	11	
+diff.ignoreSubmodules	commit	11	
+diff.ignoreSubmodules	pull	11	error: merge died of signal 11
+diff.ignoreSubmodules	merge	11	
+diff.ignoreSubmodules	switch	11	
+diff.ignoreSubmodules	log --pretty	11	
+diff.ignoreSubmodules	status with color	11	
+diff.ignoreSubmodules	log with color	11	
+diff.submodule	status	11	
+diff.submodule	log	11	
+diff.submodule	show	11	
+diff.submodule	diff	11	
+diff.submodule	commit	11	
+diff.submodule	pull	11	error: merge died of signal 11
+diff.submodule	merge	11	
+diff.submodule	log --pretty	11	
+diff.submodule	status with color	11	
+diff.submodule	log with color	11	
+diff.wsErrorHighlight	status	11	
+diff.wsErrorHighlight	log	11	
+diff.wsErrorHighlight	show	11	
+diff.wsErrorHighlight	diff	11	
+diff.wsErrorHighlight	format-patch	11	
+diff.wsErrorHighlight	add -p	11	error: could not parse diff
+diff.wsErrorHighlight	stash	11	
+diff.wsErrorHighlight	commit	11	
+diff.wsErrorHighlight	pull	11	error: merge died of signal 11
+diff.wsErrorHighlight	cherry-pick	11	
+diff.wsErrorHighlight	merge	11	
+diff.wsErrorHighlight	log --pretty	11	
+diff.wsErrorHighlight	status with color	11	
+diff.wsErrorHighlight	log with color	11	
+diff.wsErrorHighlight	add -p with color	11	error: could not parse diff
+fsck.badDate	fsck	11	
+fsck.badDateOverflow	fsck	11	
+fsck.badEmail	fsck	11	
+fsck.badFilemode	fsck	11	
+fsck.badName	fsck	11	
+fsck.badObjectSha1	fsck	11	
+fsck.badParentSha1	fsck	11	
+fsck.badTagName	fsck	11	
+fsck.badTimezone	fsck	11	
+fsck.badTree	fsck	11	
+fsck.badTreeSha1	fsck	11	
+fsck.badType	fsck	11	
+fsck.duplicateEntries	fsck	11	
+fsck.emptyName	fsck	11	
+fsck.extraHeaderEntry	fsck	11	
+fsck.fullPathname	fsck	11	
+fsck.gitattributesBlob	fsck	11	
+fsck.gitattributesLarge	fsck	11	
+fsck.gitattributesLineLength	fsck	11	
+fsck.gitattributesMissing	fsck	11	
+fsck.gitattributesSymlink	fsck	11	
+fsck.gitignoreSymlink	fsck	11	
+fsck.gitmodulesBlob	fsck	11	
+fsck.gitmodulesLarge	fsck	11	
+fsck.gitmodulesMissing	fsck	11	
+fsck.gitmodulesName	fsck	11	
+fsck.gitmodulesParse	fsck	11	
+fsck.gitmodulesPath	fsck	11	
+fsck.gitmodulesSymlink	fsck	11	
+fsck.gitmodulesUpdate	fsck	11	
+fsck.gitmodulesUrl	fsck	11	
+fsck.hasDot	fsck	11	
+fsck.hasDotdot	fsck	11	
+fsck.hasDotgit	fsck	11	
+fsck.largePathname	fsck	11	
+fsck.mailmapSymlink	fsck	11	
+fsck.missingAuthor	fsck	11	
+fsck.missingCommitter	fsck	11	
+fsck.missingEmail	fsck	11	
+fsck.missingNameBeforeEmail	fsck	11	
+fsck.missingObject	fsck	11	
+fsck.missingSpaceBeforeDate	fsck	11	
+fsck.missingSpaceBeforeEmail	fsck	11	
+fsck.missingTag	fsck	11	
+fsck.missingTagEntry	fsck	11	
+fsck.missingTaggerEntry	fsck	11	
+fsck.missingTree	fsck	11	
+fsck.missingType	fsck	11	
+fsck.missingTypeEntry	fsck	11	
+fsck.multipleAuthors	fsck	11	
+fsck.nulInCommit	fsck	11	
+fsck.nulInHeader	fsck	11	
+fsck.nullSha1	fsck	11	
+fsck.treeNotSorted	fsck	11	
+fsck.unknownType	fsck	11	
+fsck.unterminatedHeader	fsck	11	
+fsck.zeroPaddedDate	fsck	11	
+fsck.zeroPaddedFilemode	fsck	11	
+grep.patternType	log	11	
+grep.patternType	show	11	
+grep.patternType	grep	11	
+grep.patternType	format-patch	11	
+grep.patternType	log --pretty	11	
+grep.patternType	log with color	11	
+grep.patternType	grep with color	11	
+log.diffMerges	log	11	
+log.diffMerges	show	11	
+log.diffMerges	format-patch	11	
+log.diffMerges	log --pretty	11	
+log.diffMerges	log with color	11	
+notes.rewriteRef	pull --rebase	11	[KSuccessfully rebased and updated refs/heads/new.
+rebase.missingCommitsCheck	rebase -i	11	
+remote.origin.tagOpt	status	11	
+remote.origin.tagOpt	branch	11	
+remote.origin.tagOpt	remote	11	
+remote.origin.tagOpt	fetch	11	
+remote.origin.tagOpt	pull	11	error: fetch died of signal 11
+remote.origin.tagOpt	switch	11	
+remote.origin.tagOpt	push	11	
+remote.origin.tagOpt	clone	11	
+remote.origin.tagOpt	fetch (remote group)	11	error: could not fetch origin
+remote.origin.tagOpt	fetch --all	11	
+remote.origin.tagOpt	pull --rebase	11	
+remote.origin.tagOpt	ls-remote	11	
+remote.origin.tagOpt	status with color	11	
+remote.origin.tagOpt	branch with color	11	
+remotes.grp	fetch (remote group)	11	
+safe.bareRepository	rev-parse in a bare repository	11	
+safe.bareRepository	repack -adb in a bare repository	11	
+trace2.configParams	status	11	
+trace2.configParams	log	11	
+trace2.configParams	show	11	
+trace2.configParams	diff	11	
+trace2.configParams	grep	11	
+trace2.configParams	blame	11	
+trace2.configParams	branch	11	
+trace2.configParams	tag	11	
+trace2.configParams	remote	11	
+trace2.configParams	describe	11	
+trace2.configParams	shortlog	11	
+trace2.configParams	for-each-ref	11	
+trace2.configParams	format-patch	11	
+trace2.configParams	rev-list --alternate-refs	11	
+trace2.configParams	fsck	11	
+trace2.configParams	worktree list	11	
+trace2.configParams	submodule status	11	
+trace2.configParams	archive	11	
+trace2.configParams	add -p	11	
+trace2.configParams	stash	11	
+trace2.configParams	commit	11	
+trace2.configParams	fetch	11	
+trace2.configParams	pull	11	
+trace2.configParams	rebase -i	11	
+trace2.configParams	cherry-pick	11	
+trace2.configParams	merge	11	
+trace2.configParams	notes	11	
+trace2.configParams	switch	11	
+trace2.configParams	reflog expire	11	
+trace2.configParams	commit-graph	11	
+trace2.configParams	gc	11	
+trace2.configParams	push	11	
+trace2.configParams	clone	11	
+trace2.configParams	rev-parse in a bare repository	11	
+trace2.configParams	repack -adb in a bare repository	11	
+trace2.configParams	interpret-trailers	11	
+trace2.configParams	fetch (remote group)	11	
+trace2.configParams	fetch --all	11	
+trace2.configParams	pull --rebase	11	
+trace2.configParams	ls-remote	11	
+trace2.configParams	log --pretty	11	
+trace2.configParams	apply --check	11	
+trace2.configParams	credential fill	11	
+trace2.configParams	maintenance run	11	
+trace2.configParams	hash-object	11	
+trace2.configParams	status with color	11	
+trace2.configParams	log with color	11	
+trace2.configParams	grep with color	11	
+trace2.configParams	branch with color	11	
+trace2.configParams	blame with color	11	
+trace2.configParams	add -p with color	11	
+trace2.configParams	add -i with color	11	
+trace2.destinationDebug	status	11	
+trace2.destinationDebug	log	11	
+trace2.destinationDebug	show	11	
+trace2.destinationDebug	diff	11	
+trace2.destinationDebug	grep	11	
+trace2.destinationDebug	blame	11	
+trace2.destinationDebug	branch	11	
+trace2.destinationDebug	tag	11	
+trace2.destinationDebug	remote	11	
+trace2.destinationDebug	describe	11	
+trace2.destinationDebug	shortlog	11	
+trace2.destinationDebug	for-each-ref	11	
+trace2.destinationDebug	format-patch	11	
+trace2.destinationDebug	rev-list --alternate-refs	11	
+trace2.destinationDebug	fsck	11	
+trace2.destinationDebug	worktree list	11	
+trace2.destinationDebug	submodule status	11	
+trace2.destinationDebug	archive	11	
+trace2.destinationDebug	add -p	11	
+trace2.destinationDebug	stash	11	
+trace2.destinationDebug	commit	11	
+trace2.destinationDebug	fetch	11	
+trace2.destinationDebug	pull	11	
+trace2.destinationDebug	rebase -i	11	
+trace2.destinationDebug	cherry-pick	11	
+trace2.destinationDebug	merge	11	
+trace2.destinationDebug	notes	11	
+trace2.destinationDebug	switch	11	
+trace2.destinationDebug	reflog expire	11	
+trace2.destinationDebug	commit-graph	11	
+trace2.destinationDebug	gc	11	
+trace2.destinationDebug	push	11	
+trace2.destinationDebug	clone	11	
+trace2.destinationDebug	rev-parse in a bare repository	11	
+trace2.destinationDebug	repack -adb in a bare repository	11	
+trace2.destinationDebug	interpret-trailers	11	
+trace2.destinationDebug	fetch (remote group)	11	
+trace2.destinationDebug	fetch --all	11	
+trace2.destinationDebug	pull --rebase	11	
+trace2.destinationDebug	ls-remote	11	
+trace2.destinationDebug	log --pretty	11	
+trace2.destinationDebug	apply --check	11	
+trace2.destinationDebug	credential fill	11	
+trace2.destinationDebug	maintenance run	11	
+trace2.destinationDebug	hash-object	11	
+trace2.destinationDebug	status with color	11	
+trace2.destinationDebug	log with color	11	
+trace2.destinationDebug	grep with color	11	
+trace2.destinationDebug	branch with color	11	
+trace2.destinationDebug	blame with color	11	
+trace2.destinationDebug	add -p with color	11	
+trace2.destinationDebug	add -i with color	11	
+trace2.envVars	status	11	
+trace2.envVars	log	11	
+trace2.envVars	show	11	
+trace2.envVars	diff	11	
+trace2.envVars	grep	11	
+trace2.envVars	blame	11	
+trace2.envVars	branch	11	
+trace2.envVars	tag	11	
+trace2.envVars	remote	11	
+trace2.envVars	describe	11	
+trace2.envVars	shortlog	11	
+trace2.envVars	for-each-ref	11	
+trace2.envVars	format-patch	11	
+trace2.envVars	rev-list --alternate-refs	11	
+trace2.envVars	fsck	11	
+trace2.envVars	worktree list	11	
+trace2.envVars	submodule status	11	
+trace2.envVars	archive	11	
+trace2.envVars	add -p	11	
+trace2.envVars	stash	11	
+trace2.envVars	commit	11	
+trace2.envVars	fetch	11	
+trace2.envVars	pull	11	
+trace2.envVars	rebase -i	11	
+trace2.envVars	cherry-pick	11	
+trace2.envVars	merge	11	
+trace2.envVars	notes	11	
+trace2.envVars	switch	11	
+trace2.envVars	reflog expire	11	
+trace2.envVars	commit-graph	11	
+trace2.envVars	gc	11	
+trace2.envVars	push	11	
+trace2.envVars	clone	11	
+trace2.envVars	rev-parse in a bare repository	11	
+trace2.envVars	repack -adb in a bare repository	11	
+trace2.envVars	interpret-trailers	11	
+trace2.envVars	fetch (remote group)	11	
+trace2.envVars	fetch --all	11	
+trace2.envVars	pull --rebase	11	
+trace2.envVars	ls-remote	11	
+trace2.envVars	log --pretty	11	
+trace2.envVars	apply --check	11	
+trace2.envVars	credential fill	11	
+trace2.envVars	maintenance run	11	
+trace2.envVars	hash-object	11	
+trace2.envVars	status with color	11	
+trace2.envVars	log with color	11	
+trace2.envVars	grep with color	11	
+trace2.envVars	branch with color	11	
+trace2.envVars	blame with color	11	
+trace2.envVars	add -p with color	11	
+trace2.envVars	add -i with color	11	
+trace2.eventBrief	status	11	
+trace2.eventBrief	log	11	
+trace2.eventBrief	show	11	
+trace2.eventBrief	diff	11	
+trace2.eventBrief	grep	11	
+trace2.eventBrief	blame	11	
+trace2.eventBrief	branch	11	
+trace2.eventBrief	tag	11	
+trace2.eventBrief	remote	11	
+trace2.eventBrief	describe	11	
+trace2.eventBrief	shortlog	11	
+trace2.eventBrief	for-each-ref	11	
+trace2.eventBrief	format-patch	11	
+trace2.eventBrief	rev-list --alternate-refs	11	
+trace2.eventBrief	fsck	11	
+trace2.eventBrief	worktree list	11	
+trace2.eventBrief	submodule status	11	
+trace2.eventBrief	archive	11	
+trace2.eventBrief	add -p	11	
+trace2.eventBrief	stash	11	
+trace2.eventBrief	commit	11	
+trace2.eventBrief	fetch	11	
+trace2.eventBrief	pull	11	
+trace2.eventBrief	rebase -i	11	
+trace2.eventBrief	cherry-pick	11	
+trace2.eventBrief	merge	11	
+trace2.eventBrief	notes	11	
+trace2.eventBrief	switch	11	
+trace2.eventBrief	reflog expire	11	
+trace2.eventBrief	commit-graph	11	
+trace2.eventBrief	gc	11	
+trace2.eventBrief	push	11	
+trace2.eventBrief	clone	11	
+trace2.eventBrief	rev-parse in a bare repository	11	
+trace2.eventBrief	repack -adb in a bare repository	11	
+trace2.eventBrief	interpret-trailers	11	
+trace2.eventBrief	fetch (remote group)	11	
+trace2.eventBrief	fetch --all	11	
+trace2.eventBrief	pull --rebase	11	
+trace2.eventBrief	ls-remote	11	
+trace2.eventBrief	log --pretty	11	
+trace2.eventBrief	apply --check	11	
+trace2.eventBrief	credential fill	11	
+trace2.eventBrief	maintenance run	11	
+trace2.eventBrief	hash-object	11	
+trace2.eventBrief	status with color	11	
+trace2.eventBrief	log with color	11	
+trace2.eventBrief	grep with color	11	
+trace2.eventBrief	branch with color	11	
+trace2.eventBrief	blame with color	11	
+trace2.eventBrief	add -p with color	11	
+trace2.eventBrief	add -i with color	11	
+trace2.eventNesting	status	11	
+trace2.eventNesting	log	11	
+trace2.eventNesting	show	11	
+trace2.eventNesting	diff	11	
+trace2.eventNesting	grep	11	
+trace2.eventNesting	blame	11	
+trace2.eventNesting	branch	11	
+trace2.eventNesting	tag	11	
+trace2.eventNesting	remote	11	
+trace2.eventNesting	describe	11	
+trace2.eventNesting	shortlog	11	
+trace2.eventNesting	for-each-ref	11	
+trace2.eventNesting	format-patch	11	
+trace2.eventNesting	rev-list --alternate-refs	11	
+trace2.eventNesting	fsck	11	
+trace2.eventNesting	worktree list	11	
+trace2.eventNesting	submodule status	11	
+trace2.eventNesting	archive	11	
+trace2.eventNesting	add -p	11	
+trace2.eventNesting	stash	11	
+trace2.eventNesting	commit	11	
+trace2.eventNesting	fetch	11	
+trace2.eventNesting	pull	11	
+trace2.eventNesting	rebase -i	11	
+trace2.eventNesting	cherry-pick	11	
+trace2.eventNesting	merge	11	
+trace2.eventNesting	notes	11	
+trace2.eventNesting	switch	11	
+trace2.eventNesting	reflog expire	11	
+trace2.eventNesting	commit-graph	11	
+trace2.eventNesting	gc	11	
+trace2.eventNesting	push	11	
+trace2.eventNesting	clone	11	
+trace2.eventNesting	rev-parse in a bare repository	11	
+trace2.eventNesting	repack -adb in a bare repository	11	
+trace2.eventNesting	interpret-trailers	11	
+trace2.eventNesting	fetch (remote group)	11	
+trace2.eventNesting	fetch --all	11	
+trace2.eventNesting	pull --rebase	11	
+trace2.eventNesting	ls-remote	11	
+trace2.eventNesting	log --pretty	11	
+trace2.eventNesting	apply --check	11	
+trace2.eventNesting	credential fill	11	
+trace2.eventNesting	maintenance run	11	
+trace2.eventNesting	hash-object	11	
+trace2.eventNesting	status with color	11	
+trace2.eventNesting	log with color	11	
+trace2.eventNesting	grep with color	11	
+trace2.eventNesting	branch with color	11	
+trace2.eventNesting	blame with color	11	
+trace2.eventNesting	add -p with color	11	
+trace2.eventNesting	add -i with color	11	
+trace2.eventTarget	status	11	
+trace2.eventTarget	log	11	
+trace2.eventTarget	show	11	
+trace2.eventTarget	diff	11	
+trace2.eventTarget	grep	11	
+trace2.eventTarget	blame	11	
+trace2.eventTarget	branch	11	
+trace2.eventTarget	tag	11	
+trace2.eventTarget	remote	11	
+trace2.eventTarget	describe	11	
+trace2.eventTarget	shortlog	11	
+trace2.eventTarget	for-each-ref	11	
+trace2.eventTarget	format-patch	11	
+trace2.eventTarget	rev-list --alternate-refs	11	
+trace2.eventTarget	fsck	11	
+trace2.eventTarget	worktree list	11	
+trace2.eventTarget	submodule status	11	
+trace2.eventTarget	archive	11	
+trace2.eventTarget	add -p	11	
+trace2.eventTarget	stash	11	
+trace2.eventTarget	commit	11	
+trace2.eventTarget	fetch	11	
+trace2.eventTarget	pull	11	
+trace2.eventTarget	rebase -i	11	
+trace2.eventTarget	cherry-pick	11	
+trace2.eventTarget	merge	11	
+trace2.eventTarget	notes	11	
+trace2.eventTarget	switch	11	
+trace2.eventTarget	reflog expire	11	
+trace2.eventTarget	commit-graph	11	
+trace2.eventTarget	gc	11	
+trace2.eventTarget	push	11	
+trace2.eventTarget	clone	11	
+trace2.eventTarget	rev-parse in a bare repository	11	
+trace2.eventTarget	repack -adb in a bare repository	11	
+trace2.eventTarget	interpret-trailers	11	
+trace2.eventTarget	fetch (remote group)	11	
+trace2.eventTarget	fetch --all	11	
+trace2.eventTarget	pull --rebase	11	
+trace2.eventTarget	ls-remote	11	
+trace2.eventTarget	log --pretty	11	
+trace2.eventTarget	apply --check	11	
+trace2.eventTarget	credential fill	11	
+trace2.eventTarget	maintenance run	11	
+trace2.eventTarget	hash-object	11	
+trace2.eventTarget	status with color	11	
+trace2.eventTarget	log with color	11	
+trace2.eventTarget	grep with color	11	
+trace2.eventTarget	branch with color	11	
+trace2.eventTarget	blame with color	11	
+trace2.eventTarget	add -p with color	11	
+trace2.eventTarget	add -i with color	11	
+trace2.maxFiles	status	11	
+trace2.maxFiles	log	11	
+trace2.maxFiles	show	11	
+trace2.maxFiles	diff	11	
+trace2.maxFiles	grep	11	
+trace2.maxFiles	blame	11	
+trace2.maxFiles	branch	11	
+trace2.maxFiles	tag	11	
+trace2.maxFiles	remote	11	
+trace2.maxFiles	describe	11	
+trace2.maxFiles	shortlog	11	
+trace2.maxFiles	for-each-ref	11	
+trace2.maxFiles	format-patch	11	
+trace2.maxFiles	rev-list --alternate-refs	11	
+trace2.maxFiles	fsck	11	
+trace2.maxFiles	worktree list	11	
+trace2.maxFiles	submodule status	11	
+trace2.maxFiles	archive	11	
+trace2.maxFiles	add -p	11	
+trace2.maxFiles	stash	11	
+trace2.maxFiles	commit	11	
+trace2.maxFiles	fetch	11	
+trace2.maxFiles	pull	11	
+trace2.maxFiles	rebase -i	11	
+trace2.maxFiles	cherry-pick	11	
+trace2.maxFiles	merge	11	
+trace2.maxFiles	notes	11	
+trace2.maxFiles	switch	11	
+trace2.maxFiles	reflog expire	11	
+trace2.maxFiles	commit-graph	11	
+trace2.maxFiles	gc	11	
+trace2.maxFiles	push	11	
+trace2.maxFiles	clone	11	
+trace2.maxFiles	rev-parse in a bare repository	11	
+trace2.maxFiles	repack -adb in a bare repository	11	
+trace2.maxFiles	interpret-trailers	11	
+trace2.maxFiles	fetch (remote group)	11	
+trace2.maxFiles	fetch --all	11	
+trace2.maxFiles	pull --rebase	11	
+trace2.maxFiles	ls-remote	11	
+trace2.maxFiles	log --pretty	11	
+trace2.maxFiles	apply --check	11	
+trace2.maxFiles	credential fill	11	
+trace2.maxFiles	maintenance run	11	
+trace2.maxFiles	hash-object	11	
+trace2.maxFiles	status with color	11	
+trace2.maxFiles	log with color	11	
+trace2.maxFiles	grep with color	11	
+trace2.maxFiles	branch with color	11	
+trace2.maxFiles	blame with color	11	
+trace2.maxFiles	add -p with color	11	
+trace2.maxFiles	add -i with color	11	
+trace2.normalBrief	status	11	
+trace2.normalBrief	log	11	
+trace2.normalBrief	show	11	
+trace2.normalBrief	diff	11	
+trace2.normalBrief	grep	11	
+trace2.normalBrief	blame	11	
+trace2.normalBrief	branch	11	
+trace2.normalBrief	tag	11	
+trace2.normalBrief	remote	11	
+trace2.normalBrief	describe	11	
+trace2.normalBrief	shortlog	11	
+trace2.normalBrief	for-each-ref	11	
+trace2.normalBrief	format-patch	11	
+trace2.normalBrief	rev-list --alternate-refs	11	
+trace2.normalBrief	fsck	11	
+trace2.normalBrief	worktree list	11	
+trace2.normalBrief	submodule status	11	
+trace2.normalBrief	archive	11	
+trace2.normalBrief	add -p	11	
+trace2.normalBrief	stash	11	
+trace2.normalBrief	commit	11	
+trace2.normalBrief	fetch	11	
+trace2.normalBrief	pull	11	
+trace2.normalBrief	rebase -i	11	
+trace2.normalBrief	cherry-pick	11	
+trace2.normalBrief	merge	11	
+trace2.normalBrief	notes	11	
+trace2.normalBrief	switch	11	
+trace2.normalBrief	reflog expire	11	
+trace2.normalBrief	commit-graph	11	
+trace2.normalBrief	gc	11	
+trace2.normalBrief	push	11	
+trace2.normalBrief	clone	11	
+trace2.normalBrief	rev-parse in a bare repository	11	
+trace2.normalBrief	repack -adb in a bare repository	11	
+trace2.normalBrief	interpret-trailers	11	
+trace2.normalBrief	fetch (remote group)	11	
+trace2.normalBrief	fetch --all	11	
+trace2.normalBrief	pull --rebase	11	
+trace2.normalBrief	ls-remote	11	
+trace2.normalBrief	log --pretty	11	
+trace2.normalBrief	apply --check	11	
+trace2.normalBrief	credential fill	11	
+trace2.normalBrief	maintenance run	11	
+trace2.normalBrief	hash-object	11	
+trace2.normalBrief	status with color	11	
+trace2.normalBrief	log with color	11	
+trace2.normalBrief	grep with color	11	
+trace2.normalBrief	branch with color	11	
+trace2.normalBrief	blame with color	11	
+trace2.normalBrief	add -p with color	11	
+trace2.normalBrief	add -i with color	11	
+trace2.normalTarget	status	11	
+trace2.normalTarget	log	11	
+trace2.normalTarget	show	11	
+trace2.normalTarget	diff	11	
+trace2.normalTarget	grep	11	
+trace2.normalTarget	blame	11	
+trace2.normalTarget	branch	11	
+trace2.normalTarget	tag	11	
+trace2.normalTarget	remote	11	
+trace2.normalTarget	describe	11	
+trace2.normalTarget	shortlog	11	
+trace2.normalTarget	for-each-ref	11	
+trace2.normalTarget	format-patch	11	
+trace2.normalTarget	rev-list --alternate-refs	11	
+trace2.normalTarget	fsck	11	
+trace2.normalTarget	worktree list	11	
+trace2.normalTarget	submodule status	11	
+trace2.normalTarget	archive	11	
+trace2.normalTarget	add -p	11	
+trace2.normalTarget	stash	11	
+trace2.normalTarget	commit	11	
+trace2.normalTarget	fetch	11	
+trace2.normalTarget	pull	11	
+trace2.normalTarget	rebase -i	11	
+trace2.normalTarget	cherry-pick	11	
+trace2.normalTarget	merge	11	
+trace2.normalTarget	notes	11	
+trace2.normalTarget	switch	11	
+trace2.normalTarget	reflog expire	11	
+trace2.normalTarget	commit-graph	11	
+trace2.normalTarget	gc	11	
+trace2.normalTarget	push	11	
+trace2.normalTarget	clone	11	
+trace2.normalTarget	rev-parse in a bare repository	11	
+trace2.normalTarget	repack -adb in a bare repository	11	
+trace2.normalTarget	interpret-trailers	11	
+trace2.normalTarget	fetch (remote group)	11	
+trace2.normalTarget	fetch --all	11	
+trace2.normalTarget	pull --rebase	11	
+trace2.normalTarget	ls-remote	11	
+trace2.normalTarget	log --pretty	11	
+trace2.normalTarget	apply --check	11	
+trace2.normalTarget	credential fill	11	
+trace2.normalTarget	maintenance run	11	
+trace2.normalTarget	hash-object	11	
+trace2.normalTarget	status with color	11	
+trace2.normalTarget	log with color	11	
+trace2.normalTarget	grep with color	11	
+trace2.normalTarget	branch with color	11	
+trace2.normalTarget	blame with color	11	
+trace2.normalTarget	add -p with color	11	
+trace2.normalTarget	add -i with color	11	
+trace2.perfBrief	status	11	
+trace2.perfBrief	log	11	
+trace2.perfBrief	show	11	
+trace2.perfBrief	diff	11	
+trace2.perfBrief	grep	11	
+trace2.perfBrief	blame	11	
+trace2.perfBrief	branch	11	
+trace2.perfBrief	tag	11	
+trace2.perfBrief	remote	11	
+trace2.perfBrief	describe	11	
+trace2.perfBrief	shortlog	11	
+trace2.perfBrief	for-each-ref	11	
+trace2.perfBrief	format-patch	11	
+trace2.perfBrief	rev-list --alternate-refs	11	
+trace2.perfBrief	fsck	11	
+trace2.perfBrief	worktree list	11	
+trace2.perfBrief	submodule status	11	
+trace2.perfBrief	archive	11	
+trace2.perfBrief	add -p	11	
+trace2.perfBrief	stash	11	
+trace2.perfBrief	commit	11	
+trace2.perfBrief	fetch	11	
+trace2.perfBrief	pull	11	
+trace2.perfBrief	rebase -i	11	
+trace2.perfBrief	cherry-pick	11	
+trace2.perfBrief	merge	11	
+trace2.perfBrief	notes	11	
+trace2.perfBrief	switch	11	
+trace2.perfBrief	reflog expire	11	
+trace2.perfBrief	commit-graph	11	
+trace2.perfBrief	gc	11	
+trace2.perfBrief	push	11	
+trace2.perfBrief	clone	11	
+trace2.perfBrief	rev-parse in a bare repository	11	
+trace2.perfBrief	repack -adb in a bare repository	11	
+trace2.perfBrief	interpret-trailers	11	
+trace2.perfBrief	fetch (remote group)	11	
+trace2.perfBrief	fetch --all	11	
+trace2.perfBrief	pull --rebase	11	
+trace2.perfBrief	ls-remote	11	
+trace2.perfBrief	log --pretty	11	
+trace2.perfBrief	apply --check	11	
+trace2.perfBrief	credential fill	11	
+trace2.perfBrief	maintenance run	11	
+trace2.perfBrief	hash-object	11	
+trace2.perfBrief	status with color	11	
+trace2.perfBrief	log with color	11	
+trace2.perfBrief	grep with color	11	
+trace2.perfBrief	branch with color	11	
+trace2.perfBrief	blame with color	11	
+trace2.perfBrief	add -p with color	11	
+trace2.perfBrief	add -i with color	11	
+trace2.perfTarget	status	11	
+trace2.perfTarget	log	11	
+trace2.perfTarget	show	11	
+trace2.perfTarget	diff	11	
+trace2.perfTarget	grep	11	
+trace2.perfTarget	blame	11	
+trace2.perfTarget	branch	11	
+trace2.perfTarget	tag	11	
+trace2.perfTarget	remote	11	
+trace2.perfTarget	describe	11	
+trace2.perfTarget	shortlog	11	
+trace2.perfTarget	for-each-ref	11	
+trace2.perfTarget	format-patch	11	
+trace2.perfTarget	rev-list --alternate-refs	11	
+trace2.perfTarget	fsck	11	
+trace2.perfTarget	worktree list	11	
+trace2.perfTarget	submodule status	11	
+trace2.perfTarget	archive	11	
+trace2.perfTarget	add -p	11	
+trace2.perfTarget	stash	11	
+trace2.perfTarget	commit	11	
+trace2.perfTarget	fetch	11	
+trace2.perfTarget	pull	11	
+trace2.perfTarget	rebase -i	11	
+trace2.perfTarget	cherry-pick	11	
+trace2.perfTarget	merge	11	
+trace2.perfTarget	notes	11	
+trace2.perfTarget	switch	11	
+trace2.perfTarget	reflog expire	11	
+trace2.perfTarget	commit-graph	11	
+trace2.perfTarget	gc	11	
+trace2.perfTarget	push	11	
+trace2.perfTarget	clone	11	
+trace2.perfTarget	rev-parse in a bare repository	11	
+trace2.perfTarget	repack -adb in a bare repository	11	
+trace2.perfTarget	interpret-trailers	11	
+trace2.perfTarget	fetch (remote group)	11	
+trace2.perfTarget	fetch --all	11	
+trace2.perfTarget	pull --rebase	11	
+trace2.perfTarget	ls-remote	11	
+trace2.perfTarget	log --pretty	11	
+trace2.perfTarget	apply --check	11	
+trace2.perfTarget	credential fill	11	
+trace2.perfTarget	maintenance run	11	
+trace2.perfTarget	hash-object	11	
+trace2.perfTarget	status with color	11	
+trace2.perfTarget	log with color	11	
+trace2.perfTarget	grep with color	11	
+trace2.perfTarget	branch with color	11	
+trace2.perfTarget	blame with color	11	
+trace2.perfTarget	add -p with color	11	
+trace2.perfTarget	add -i with color	11	
+trailer.t.cmd	interpret-trailers	11	
+trailer.t.command	interpret-trailers	11	
+trailer.t.key	interpret-trailers	11	
+trailer.separators	interpret-trailers	11	
+uploadpack.blobpackfileuri	gc	11	fatal: failed to run repack
+uploadpack.blobpackfileuri	repack -adb in a bare repository	11	error: pack-objects died of signal 11
+uploadpack.blobpackfileuri	maintenance run	11	error: task 'gc' failed

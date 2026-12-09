@@ -686,6 +686,12 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
             ),
             None => summary.to_string(),
         },
+        lint::Hazard::ValuelessCrash => {
+            match at_line().find_map(|e| lint::valueless_crash(e.key())) {
+                Some(c) => valueless_crash_text(c),
+                None => summary.to_string(),
+            }
+        }
         lint::Hazard::IgnoredUrlSection => {
             let fix = at_line().find_map(|e| {
                 let sub = e.subsection()?;
@@ -705,6 +711,51 @@ fn explain(input: &[u8], cfg: Option<&gitconfig::Config>, f: &lint::Finding) -> 
         }
         _ => summary.to_string(),
     }
+}
+
+/// What `explain` says for [`lint::Hazard::ValuelessCrash`]: where git
+/// 2.52.0 and 2.43 crash, and what 2.52.0 does when only 2.43 crashes.
+fn valueless_crash_text(c: &lint::ValuelessCrash) -> String {
+    let list = |cmds: &[&str], every: bool| -> String {
+        if every {
+            return "every command".into();
+        }
+        if cmds.iter().all(|c| c.ends_with(" in a bare repository")) {
+            return "every command in a bare repository git finds".into();
+        }
+        let shown: Vec<String> = cmds.iter().take(4).map(|c| format!("git {c}")).collect();
+        match cmds.len() {
+            n if n > 4 => format!("{} and {} more", shown.join(", "), n - 4),
+            _ => shown.join(", "),
+        }
+    };
+    let new = !c.git_2_52.is_empty() || c.every_2_52;
+    let old = !c.git_2_43.is_empty() || c.every_2_43;
+    let mut text = String::from("no '=': ");
+    if new {
+        text += &format!(
+            "git 2.52.0 crashes (SIGSEGV) in {}",
+            list(c.git_2_52, c.every_2_52)
+        );
+        if old && c.git_2_43 != c.git_2_52 {
+            text += &format!("; git 2.43 in {}", list(c.git_2_43, c.every_2_43));
+        } else if old {
+            text += "; git 2.43 too";
+        } else {
+            text += " (git 2.43 does not crash)";
+        }
+    } else {
+        text += &format!(
+            "git 2.43 crashes (SIGSEGV) in {}",
+            list(c.git_2_43, c.every_2_43)
+        );
+        match c.git_2_52_instead.split_once(": ") {
+            Some(("dies", msg)) => text += &format!("; git 2.52.0 dies instead ({msg})"),
+            Some(("warns", msg)) => text += &format!("; git 2.52.0 warns instead ({msg})"),
+            _ => text += "; git 2.52.0 ignores it",
+        }
+    }
+    text + "; give it a value or remove the line"
 }
 
 /// git's exec path: `$GIT_EXEC_PATH`, else `libexec/git-core` or
