@@ -52,7 +52,7 @@ Try 'tarsync --help'.
 
 ## `--json`
 
-아래 형식을 쓰는 도구는 처음 통일한 24개와 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
+아래 형식을 쓰는 도구는 처음 통일한 24개, globdiff와 proofkit이다. 입력 하나(값, 파일, URL)마다 한 줄에 객체 하나인 **JSON Lines**다.
 
 ```
 $ numguard detect --json 010
@@ -97,7 +97,7 @@ rostermodel, seatplan, secretmask, sendcheck, sheetmerge, tablediff, zipfix)은 
   `src/cli_std.rs`로 복사한다. 복사본이 원본과 다르면 `make cli`가 실패한다. 고칠 때는 `scripts/cli_std.rs`를 고치고 `scripts/cli-sync.sh`를 돌린다.
 - proofkit은 자체 CLI 계층을 쓰지만 같은 검사(도움말, 버전, 사용 오류, 터미널, JSON)를 통과해야 한다.
 - [scripts/cli-conformance.py](scripts/cli-conformance.py)는 바이너리마다 표준입력을 열어 둔 파이프, 터미널(pty), `/dev/null` 세 가지로
-  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 22개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
+  위 규칙을 확인하고(각 5초 제한), `--json`을 받는 도구 23개와 proofkit에는 까다로운 값을 넣어 JSON Lines가 맞는지 본다. CI의 `cli` 잡이 PR마다 돌린다.
 
 ## 이번 통일로 바뀐 동작
 

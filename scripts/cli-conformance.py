@@ -150,6 +150,8 @@ JSON_CASES = [
     ("semverreq", ["--json", "^1", NASTY, "1.2.3"]), ("uritemplate", ["--json", "{x}" + NASTY, "x=" + NASTY]),
     ("codeowners", ["--json", "{f:* @a\n/docs/ @b\n}", NASTY, "docs/x"]),
     ("ecfg", ["--json", NASTY]),
+    ("globdiff", ["--json", NASTY, NASTY, "a"]), ("globdiff", ["match", "-d", "picomatch4", "--json", "*", NASTY]),
+    ("globdiff", ["list", "-d", "minimatch10", "--json", "-p", NASTY, "-p", "a", NASTY, "a"]),
     ("dataurlguard", ["--json", "data:," + NASTY, "data:text/plain;base64,aGk="]),
     ("dockerguard", ["lint", "--json", "{f:FROM a\nUSER root\nRUN echo " + NASTY + "\n}"]),
     ("hclguard", ["lint", "--json", "{f:a = 1e5\nb = \"" + NASTY + "\"\n}"]),
