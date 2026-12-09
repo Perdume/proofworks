@@ -29,10 +29,12 @@ in the browser).
   --orient    auto (default: landscape pages for wide pictures), portrait, landscape
   --turn N=Q  turn picture N (1-based) Q quarter turns clockwise (Q may be negative)
   --ignore-exif  show every picture as stored, ignoring EXIF orientation
-  --json      print what each page holds (metadata removed, orientation) as JSON
+  --json      one JSON line: input (the pictures), ok, findings (locations removed,
+              or the picture that cannot go in), then what each page holds
   -h, --help     this text;  -V, --version  the version
-inspect prints one JSON object per file: format, size, orientation, location,
-and whether it goes in as it is.
+inspect prints one JSON line per file: input, ok (a picture was read), findings
+(why it cannot go in as it is, location data), then format, size, orientation,
+location and whether it goes in as it is.
 
 exit status: 0 the PDF was written (inspect: every file read); 1 a picture
 cannot go in as it is (WebP, HEIC, transparent PNG, damaged); 2 usage error
@@ -59,8 +61,18 @@ fn run() -> Result<(), Fail> {
         for f in &files {
             let d = std::fs::read(f).map_err(|e| Fail::Io(format!("{f}: {e}")))?;
             let i = img2pdf::inspect(&d);
-            refused |= i.format == "unknown";
-            println!("{}", i.to_json());
+            let unknown = i.format == "unknown";
+            refused |= unknown;
+            let mut found = Vec::new();
+            if let (false, Some(r)) = (i.direct, i.reason) {
+                let sev = if unknown { "high" } else { "medium" };
+                found.push(cli::finding_json(&format!("img2pdf/{}", cli::kebab(r)), sev, img2pdf::reason_text(r)));
+            }
+            if i.has_gps {
+                let msg = "the photo records where it was taken (removed when it goes into the PDF)";
+                found.push(cli::finding_json("img2pdf/location", "low", msg));
+            }
+            println!("{}", cli::json_line(f, !unknown, &found, &i.to_json()));
         }
         return if refused {
             Err(Fail::Refused("some files are not pictures".into()))
@@ -153,12 +165,35 @@ fn run() -> Result<(), Fail> {
     ]);
     let (o, items) = img2pdf::parse_build(&opts).map_err(|e| Fail::Usage(e.message))?;
     let built = img2pdf::build(&input, &o, &items).map_err(|e| match e.index {
-        Some(k) => Fail::Refused(format!("{}: {}", files[k], img2pdf::reason_text(e.code))),
+        Some(k) => {
+            let why = img2pdf::reason_text(e.code);
+            if as_json {
+                // A refused picture is a line too (CLI.md), still exit 1.
+                let f = cli::finding_with(
+                    &format!("img2pdf/{}", cli::kebab(e.code)),
+                    "high",
+                    why,
+                    &format!("\"file\":{}", cli::json_str(&files[k])),
+                );
+                println!("{}", cli::json_line_all(&files, false, &[f], "{}"));
+            }
+            Fail::Refused(format!("{}: {why}", files[k]))
+        }
         None => Fail::Usage(e.message),
     })?;
     std::fs::write(&out, &built.pdf).map_err(|e| Fail::Io(format!("{out}: {e}")))?;
     if as_json {
-        println!("{}", built.to_json());
+        let found: Vec<String> = built
+            .pages
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.gps_removed)
+            .map(|(k, _)| {
+                let msg = format!("{}: the location the photo recorded was removed", files[k]);
+                cli::finding_with("img2pdf/location-removed", "low", &msg, &format!("\"page\":{}", k + 1))
+            })
+            .collect();
+        println!("{}", cli::json_line_all(&files, true, &found, &built.to_json()));
     } else {
         let gps = built.pages.iter().filter(|p| p.gps_removed).count();
         let removed: usize = built.pages.iter().map(|p| p.removed_bytes).sum();
