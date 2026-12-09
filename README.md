@@ -260,6 +260,7 @@ urlguard = { git = "https://github.com/Perdume/proofworks" }
 | [kakaolog](crates/kakaolog) | 카카오톡 대화 내보내기 판독 엔진: PC·안드로이드·아이폰 `.txt`(한국어·영어)와 PC·맥 `.csv`를 메시지 표(시각·보낸 사람·종류·글·원래 줄 번호)로 읽는다. 형식은 출처 달린 데이터 표([SPEC.md](crates/kakaolog/SPEC.md)), 메시지 안에 붙여 넣은 대화 줄은 고르지 않고 의심 표시(재현율: 한 줄 인용 99%, 묶음 99%) |
 | [sheetmerge](crates/sheetmerge) | **엑셀 합치기**: 지점·반·월별 엑셀·CSV 수십 개(압축파일도)를 한 표로. 제목 줄 밑 머리글 찾기, 순서·이름이 다른 열 맞추기(`금액(원)`=`금액`, `연락처`↔`전화번호`는 물어봄), 합계·빈 줄·중복 빼기, 출처 열, 0과 긴 번호를 지키는 .xlsx나 CSV로 받는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/sheetmerge/dist/sheetmerge.html)) + CLI |
 | [seatplan](crates/seatplan) | **자리 배치·모둠 편성**: 떨어뜨리기·짝으로·앞쪽 줄·자리 고정·지난번 짝 피하기를 모두 지키고 남녀·수준을 고르게 맞춘 배치를 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 골라(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/seatplan/dist/seatplan.html)) + CLI. 다시 섞기, 손으로 바꾸기, 인쇄·엑셀·기록 파일 |
+| [proctor](crates/proctor) | **시험 감독 배정**: 시험 시간표·교사 명단(과목, 담임 반, 감면 %, 빠지는 날)·고사실(정·부감독, 복도)을 엑셀로 넣으면 자기 과목 시간·담임 반·하루 최대·연속 교시를 모두 지키고 감면 비율대로 고르게(1교시·끝 교시, 정·부도) 나눈 배정을 [satkit](crates/satkit)으로 찾고, 안 되면 부딪치는 조건만 말로(DRAT 증명 검사) 보여 주는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/proctor/dist/proctor.html)) + CLI. 칸 고치기·고정하고 다시 배정, 인쇄용 엑셀 두 시트, 교사별 .ics |
 | [panelassign](crates/panelassign) | **위원 배정·상담 시간 배정**: 지원자마다 심사위원 r명을 같은 소속·신고한 이해충돌은 빼고, 위원 정원을 지키며, 분야가 맞는 위원으로 채우는 배정(빈 자리 최소 → 분야 안 맞는 배정 최소 → 점수 합 최대 → 부담 고르게)을 최소 비용 흐름으로 찾고 최적성 증명서를 붙이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/panelassign/dist/panelassign.html)) + CLI. 못 채운 자리는 "제척 n명, 정원 찬 위원 n명"으로 이유를 대고, 손 배정(앞에서부터)과 한 줄 비교. 상담·면접 시간 배정(1~3지망이나 구글 설문 체크박스, 배정 못 받는 사람 최소·1지망 최대), 안내 문구. 증명서 시트가 든 엑셀과 위원별 명단 .hwpx |
 | [fairdraw](crates/fairdraw) | **공정한 추첨기**: 경품·주차·동호수·발표 순서·조 편성 추첨을 아무도 미리 정할 수 없고 누구나 다시 확인하게. 약속 번호를 먼저 공지하고, 추첨일 로또 번호와 주최자의 비밀을 섞어 뽑고, 검증 기록을 이 파일 하나에 붙이면 같은 결과인지·약속과 같은지 확인하는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/fairdraw/dist/fairdraw.html)) + CLI. 엑셀 명단, 전화번호 뒤 4자리, 등수별·대기 순번. [drawproof](crates/drawproof) 엔진 |
 | [img2pdf](crates/img2pdf) | **사진을 PDF로**: 서류 사진·스캔·캡처 여러 장을 PDF 하나로. JPEG은 그림 데이터를 한 바이트도 바꾸지 않고 넣고(화질 손실 0), 휴대폰 EXIF 방향대로 바로 세우고, 위치정보·촬영 정보는 빼고, 용량 상한을 주면 그 안으로 줄이는 오프라인 HTML 한 파일([내려받기](https://github.com/Perdume/proofworks/raw/main/apps/img2pdf/dist/img2pdf.html)) + CLI. 자르기·비스듬한 문서 펴기, pypdf·poppler로 검증 |
@@ -324,6 +325,10 @@ AI 답변을 보고서나 공문으로 옮길 때 [`apps/aidoc/dist/aidoc.html`]
 #### 자리 바꾸기·모둠 나누기
 
 [`apps/seatplan/dist/seatplan.html`](apps/seatplan/dist/seatplan.html)을 내려받아 더블클릭하고 명단(엑셀·CSV·붙여넣기)을 놓는다. 줄·칸·짝 단위(또는 모둠 수)를 정하고 "김민준·박지호 떨어뜨리기", "정도윤 앞쪽 2줄 안", "이서연·최유나 짝으로" 같은 조건을 더한 뒤 **자리 배치하기**를 누르면 조건을 모두 지킨 교실 그림이 나오고 조건마다 ✓가 붙는다. **다시 섞기**는 같은 조건에서 다른 배치를 찾는다. 조건끼리 부딪치면 "이 조건들은 함께 지킬 수 없어요"와 함께 부딪치는 조건만 보여 주고, 그중 어느 하나만 빼도 배치가 된다. **기록 파일로 받기**로 저장해 두었다가 다음에 넣으면 같은 명단·조건으로 시작하고 이번 짝(모둠원)과 다시 만나지 않게 한다. 명령줄에서는 `seatplan solve 2반.json`.
+
+#### 시험 감독 배정
+
+[`apps/proctor/dist/proctor.html`](apps/proctor/dist/proctor.html)을 내려받아 더블클릭하고 빈 양식(시험 시간표·교사 명단·고사실 시트)을 채워 놓거나 엑셀에서 표를 복사해 붙여넣는다. 규칙(자기 과목 시험 시간, 담임 반, 하루 최대, 연속 최대)을 고르고 "감독 배정하기"를 누르면 교사별·고사실별 감독표와 고르게 나눴는지 막대가 나온다. 칸을 눌러 바꾸면 그 자리에서 규칙을 다시 확인하고, 📌 고정한 칸은 다시 배정해도 그대로다. 인쇄, 감독표 엑셀(교사별·고사실별 두 시트), 선생님별 일정 파일(.ics), 이어서 고칠 작업 파일을 받는다. 명단은 인터넷으로 나가지 않는다.
 
 #### 심사위원 배정·상담 시간 배정
 
