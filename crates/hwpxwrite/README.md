@@ -191,6 +191,12 @@ hwpxwrite outline FILE.hwpx              package rule check + body outline (file
 The JSON model is documented in `src/json.rs` (`tests/data/demo.json` is the
 sample). `json::to_json` writes it.
 
+The binary follows the repository's [command-line rules](../../CLI.md):
+`-h`/`--help` and `-V`/`--version` anywhere, `--` before a path that starts
+with `--`, errors on stderr as `hwpxwrite: ...`. Exit status 0 ok, 1 the model
+is not valid JSON or a package fails the rule check (`outline`), 2 usage or
+I/O error.
+
 ## Limits
 
 One section; no images, footnotes, merged cells, headers/footers or page

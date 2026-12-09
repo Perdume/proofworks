@@ -5,6 +5,11 @@ use std::process::ExitCode;
 
 use hwpxwrite::{ListNumbers, Options, check, json, readback, zip};
 
+// Copied byte for byte from scripts/cli_std.rs; keep rustfmt off it.
+#[rustfmt::skip]
+#[path = "../cli_std.rs"]
+mod cli;
+
 const USAGE: &str = "\
 hwpxwrite: Hangul word processor documents (.hwpx) from a document model
 
@@ -27,8 +32,25 @@ options:
   --arabic                        list numbers 1. at every depth (default 1. 가. 1))
   --no-link-urls                  do not add (address) after link text
   --title TEXT                    document title (metadata)
+  -h, --help                      this help
+  -V, --version                   print the version
+  --                              later arguments are paths, not options
 
-exit status: 0 ok, 1 rule check failed, 2 usage or I/O error";
+exit status: 0 ok, 1 the model is not valid JSON or a package fails the
+rule check, 2 usage or I/O error
+";
+
+/// Why a command failed: a usage mistake, input that is not valid (exit 1),
+/// or a file that cannot be read or written (exit 2).
+enum Fail {
+    Usage(String),
+    Invalid(String),
+    Io(String),
+}
+
+fn usage(msg: impl Into<String>) -> Fail {
+    Fail::Usage(msg.into())
+}
 
 struct Args {
     opts: Options,
@@ -36,25 +58,30 @@ struct Args {
     rest: Vec<String>,
 }
 
-fn args(raw: &[String]) -> Result<Args, String> {
+fn args(raw: &[String]) -> Result<Args, Fail> {
     let mut a = Args { opts: Options::basic(), title: None, rest: Vec::new() };
     let mut arabic = false;
     let mut no_urls = false;
     let mut i = 0;
     while i < raw.len() {
         match raw[i].as_str() {
+            "--" => {
+                a.rest.extend(raw[i + 1..].iter().cloned());
+                break;
+            }
             "--preset" => {
                 i += 1;
-                let name = raw.get(i).ok_or("--preset needs a name")?;
-                a.opts = Options::preset(name).ok_or_else(|| format!("unknown preset {name}"))?;
+                let name = raw.get(i).ok_or_else(|| usage("option '--preset' needs a name"))?;
+                a.opts = Options::preset(name)
+                    .ok_or_else(|| usage(format!("unknown preset '{name}' (basic, report, gongmun)")))?;
             }
             "--arabic" => arabic = true,
             "--no-link-urls" => no_urls = true,
             "--title" => {
                 i += 1;
-                a.title = Some(raw.get(i).ok_or("--title needs text")?.clone());
+                a.title = Some(raw.get(i).ok_or_else(|| usage("option '--title' needs text"))?.clone());
             }
-            s if s.starts_with("--") => return Err(format!("unknown option {s}")),
+            s if s.len() > 2 && s.starts_with("--") => return Err(usage(format!("unknown option '{s}'"))),
             s => a.rest.push(s.to_string()),
         }
         i += 1;
@@ -68,21 +95,21 @@ fn args(raw: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-fn load(path: &Path, title: &Option<String>) -> Result<hwpxwrite::Doc, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut doc = json::doc_from_json(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+fn load(path: &Path, title: &Option<String>) -> Result<hwpxwrite::Doc, Fail> {
+    let bytes = std::fs::read(path).map_err(|e| Fail::Io(format!("{}: {e}", path.display())))?;
+    let mut doc = json::doc_from_json(&bytes).map_err(|e| Fail::Invalid(format!("{}: {e}", path.display())))?;
     if let Some(t) = title {
         doc.title = t.clone();
     }
     Ok(doc)
 }
 
-fn save(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+fn save(path: &Path, bytes: &[u8]) -> Result<(), Fail> {
+    std::fs::write(path, bytes).map_err(|e| Fail::Io(format!("{}: {e}", path.display())))
 }
 
-fn run(raw: &[String]) -> Result<u8, String> {
-    let cmd = raw.first().ok_or(USAGE)?;
+fn run(raw: &[String]) -> Result<u8, Fail> {
+    let cmd = raw.first().ok_or_else(|| usage("missing command (build, batch, parts, demo, outline)"))?;
     let a = args(&raw[1..])?;
     match (cmd.as_str(), a.rest.as_slice()) {
         ("build", [model, out]) => {
@@ -93,7 +120,7 @@ fn run(raw: &[String]) -> Result<u8, String> {
         ("batch", [dir]) => {
             let mut n = 0;
             let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
-                .map_err(|e| format!("{dir}: {e}"))?
+                .map_err(|e| Fail::Io(format!("{dir}: {e}")))?
                 .filter_map(|e| e.ok().map(|e| e.path()))
                 .filter(|p| p.extension().is_some_and(|x| x == "json"))
                 .collect();
@@ -113,7 +140,7 @@ fn run(raw: &[String]) -> Result<u8, String> {
             for p in &parts {
                 let target = Path::new(outdir).join(&p.name);
                 if let Some(d) = target.parent() {
-                    std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+                    std::fs::create_dir_all(d).map_err(|e| Fail::Io(format!("{}: {e}", d.display())))?;
                 }
                 save(&target, &p.data)?;
                 order.push_str(&p.name);
@@ -131,29 +158,38 @@ fn run(raw: &[String]) -> Result<u8, String> {
             Ok(0)
         }
         ("outline", [file]) => {
-            let bytes = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
-            let parts = zip::read_stored(&bytes).ok_or("not a stored ZIP (only files this tool wrote are read)")?;
+            let bytes = std::fs::read(file).map_err(|e| Fail::Io(format!("{file}: {e}")))?;
+            let parts = zip::read_stored(&bytes).ok_or_else(|| {
+                Fail::Invalid(format!("{file}: not a stored ZIP (only files this tool wrote are read)"))
+            })?;
             let bad = check::check(&parts);
             for b in &bad {
                 println!("rule: {b}");
             }
-            for line in readback::read(&parts)? {
+            for line in readback::read(&parts).map_err(|e| Fail::Invalid(format!("{file}: {e}")))? {
                 let text: String = line.runs.iter().map(|r| r.text.as_str()).collect();
                 println!("{}{:?}\t{}", if line.page_break { "[쪽] " } else { "" }, line.kind, text.replace('\n', "⏎"));
             }
             Ok(u8::from(!bad.is_empty()))
         }
-        _ => Err(USAGE.to_string()),
+        ("build" | "parts", _) => Err(usage(format!("'{cmd}' takes MODEL.json and an output path"))),
+        ("batch", _) => Err(usage("'batch' takes one directory")),
+        ("demo", _) => Err(usage("'demo' takes one output path")),
+        ("outline", _) => Err(usage("'outline' takes one .hwpx file")),
+        _ => Err(usage(format!("unknown command '{cmd}'"))),
     }
 }
 
 fn main() -> ExitCode {
+    cli::std_flags(USAGE);
     let raw: Vec<String> = std::env::args().skip(1).collect();
     match run(&raw) {
         Ok(code) => ExitCode::from(code),
-        Err(e) => {
-            eprintln!("{e}");
-            ExitCode::from(2)
+        Err(Fail::Usage(m)) => cli::usage_error(m),
+        Err(Fail::Invalid(m)) => {
+            eprintln!("{}: {m}", cli::NAME);
+            ExitCode::from(1)
         }
+        Err(Fail::Io(m)) => cli::fatal(m),
     }
 }

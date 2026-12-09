@@ -43,16 +43,28 @@ fn build_outline_parts_batch() {
 }
 
 #[test]
-fn errors_exit_2() {
+fn usage_and_io_errors_exit_2_invalid_input_exits_1() {
     let bad = tmp("bad.json");
     std::fs::write(&bad, "{").unwrap();
-    for args in [
-        vec!["build".to_string(), bad.display().to_string(), "x.hwpx".into()],
-        vec!["nope".into()],
-        vec![],
-        vec!["build".into(), "--preset".into(), "zz".into(), "a".into(), "b".into()],
+    let missing = tmp("missing.json").display().to_string();
+    for (args, code) in [
+        (vec!["build".to_string(), bad.display().to_string(), "x.hwpx".into()], 1),
+        (vec!["outline".to_string(), bad.display().to_string()], 1),
+        (vec!["build".to_string(), missing, "x.hwpx".into()], 2),
+        (vec!["nope".into()], 2),
+        (vec![], 2),
+        (vec!["build".into(), "--preset".into(), "zz".into(), "a".into(), "b".into()], 2),
+        (vec!["build".into(), "--no-such-option".into()], 2),
+        (vec!["demo".into()], 2),
     ] {
         let s = bin().args(&args).output().unwrap();
-        assert_eq!(s.status.code(), Some(2), "{args:?}");
+        assert_eq!(s.status.code(), Some(code), "{args:?}");
+        let err = String::from_utf8_lossy(&s.stderr);
+        assert!(err.starts_with("hwpxwrite: "), "{args:?}: {err}");
+        assert!(s.stdout.is_empty(), "{args:?}");
     }
+    let v = bin().arg("--version").output().unwrap();
+    assert_eq!(String::from_utf8(v.stdout).unwrap(), format!("hwpxwrite {}\n", env!("CARGO_PKG_VERSION")));
+    let h = bin().args(["build", "--help"]).output().unwrap();
+    assert!(h.status.success() && String::from_utf8(h.stdout).unwrap().contains("exit status"));
 }
