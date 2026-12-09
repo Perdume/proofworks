@@ -1,5 +1,5 @@
-# research/gitconfig/typed: git 2.43 on KEY=VALUE for each typed key that an
-# everyday command reads. `values` lists the probes (hex; - is a variable
+# research/gitconfig/typed: git 2.43 on KEY=VALUE for each typed key that
+# an everyday command reads. `values` lists the probes (hex; - is a variable
 # without '=', "" the empty string), `numbers` the extra probes of the
 # keys read as numbers; each key line has one digit per probe: 1 where
 # git's parser rejected the value (an error naming the key), 2 where git

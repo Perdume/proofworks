@@ -1,0 +1,428 @@
+add.ignore-errors	bool	nonsense	add
+add.ignore-errors	bool	true	
+am.keepcr	bool	nonsense	
+am.keepcr	bool	true	
+am.messageid	bool	nonsense	
+am.messageid	bool	true	
+am.threeway	bool	nonsense	
+am.threeway	bool	true	
+blame.blankboundary	bool	nonsense	blame
+blame.blankboundary	bool	true	
+blame.markignoredlines	bool	nonsense	blame
+blame.markignoredlines	bool	true	
+blame.markunblamablelines	bool	nonsense	blame
+blame.markunblamablelines	bool	true	
+blame.showemail	bool	nonsense	blame
+blame.showemail	bool	true	
+blame.showroot	bool	nonsense	blame
+blame.showroot	bool	true	
+branch.autosetupmerge	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+branch.autosetupmerge	bool	true	
+checkout.guess	bool	nonsense	checkout
+checkout.guess	bool	true	
+checkout.thresholdforparallelism	int	nonsense	checkout
+checkout.thresholdforparallelism	int	true	checkout
+checkout.workers	int	nonsense	checkout
+checkout.workers	int	true	checkout
+clean.requireforce	bool	nonsense	clean
+clean.requireforce	bool	true	
+clone.filtersubmodules	bool	nonsense	clone
+clone.filtersubmodules	bool	true	
+clone.rejectshallow	bool	nonsense	clone
+clone.rejectshallow	bool	true	
+color.pager	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+color.pager	bool	true	
+commit.gpgsign	bool	nonsense	commit,pull,cherry-pick,revert,rebase
+commit.gpgsign	bool	true	
+commit.status	bool	nonsense	commit
+commit.status	bool	true	
+commit.verbose	bool_or_int	nonsense	commit
+commit.verbose	bool_or_int	true	
+commitgraph.changedpaths	bool	nonsense	
+commitgraph.changedpaths	bool	true	
+commitgraph.generationversion	int	nonsense	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+commitgraph.generationversion	int	true	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+commitgraph.maxnewfilters	int	nonsense	
+commitgraph.maxnewfilters	int	true	
+core.abbrev	int	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.abbrev	int	true	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.autocrlf	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.autocrlf	bool	true	
+core.bare	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.bare	bool	true	
+core.compression	int	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.compression	int	true	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.deltabasecachelimit	ulong	nonsense	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+core.deltabasecachelimit	ulong	true	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+core.filemode	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.filemode	bool	true	
+core.filesreflocktimeout	int	nonsense	checkout,clone,pull
+core.filesreflocktimeout	int	true	checkout,clone,pull
+core.fsmonitorhookversion	int	nonsense	
+core.fsmonitorhookversion	int	true	
+core.fsyncobjectfiles	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.fsyncobjectfiles	bool	true	
+core.ignorecase	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.ignorecase	bool	true	
+core.ignorestat	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.ignorestat	bool	true	
+core.loosecompression	int	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.loosecompression	int	true	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.maxtreedepth	int	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.maxtreedepth	int	true	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.packedgitlimit	ulong	nonsense	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+core.packedgitlimit	ulong	true	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+core.packedgitwindowsize	ulong	nonsense	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+core.packedgitwindowsize	ulong	true	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+core.packedrefstimeout	int	nonsense	checkout,clone,pull,pack-refs
+core.packedrefstimeout	int	true	checkout,clone,pull,pack-refs
+core.precomposeunicode	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.precomposeunicode	bool	true	
+core.prefersymlinkrefs	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,stash,blame,describe,format-patch,shortlog,fetch,push,ls-remote,rev-parse,rev-list,cat-file,reflog,checkout,merge-base,rm,notes,worktree,fsck,repack,archive,clone,pull,cherry-pick,revert,read-tree,pack-refs,for-each-ref,range-diff
+core.prefersymlinkrefs	bool	true	
+core.preloadindex	bool	nonsense	status,diff,commit,add,checkout,rm,cherry-pick,revert,update-index
+core.preloadindex	bool	true	
+core.protecthfs	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.protecthfs	bool	true	
+core.protectntfs	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.protectntfs	bool	true	
+core.quotepath	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.quotepath	bool	true	
+core.safecrlf	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.safecrlf	bool	true	
+core.sparsecheckout	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.sparsecheckout	bool	true	
+core.sparsecheckoutcone	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.sparsecheckoutcone	bool	true	
+core.symlinks	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.symlinks	bool	true	
+core.trustctime	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+core.trustctime	bool	true	
+credentialcache.ignoresighup	bool	nonsense	
+credentialcache.ignoresighup	bool	true	
+credentialstore.locktimeoutms	int	nonsense	
+credentialstore.locktimeoutms	int	true	
+diff.autorefreshindex	bool	nonsense	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.autorefreshindex	bool	true	
+diff.context	int	nonsense	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.context	int	true	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.indentheuristic	bool	nonsense	status,log,diff,diff,show,commit,stash,blame,format-patch,reflog,pull,cherry-pick,revert,range-diff
+diff.indentheuristic	bool	true	
+diff.interhunkcontext	int	nonsense	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.interhunkcontext	int	true	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.mnemonicprefix	bool	nonsense	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.mnemonicprefix	bool	true	
+diff.noprefix	bool	nonsense	status,log,diff,diff,show,commit,reflog,pull,range-diff
+diff.noprefix	bool	true	
+diff.relative	bool	nonsense	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.relative	bool	true	
+diff.renamelimit	int	nonsense	status,log,diff,diff,show,commit,stash,format-patch,reflog,pull,cherry-pick,revert,range-diff
+diff.renamelimit	int	true	status,log,diff,diff,show,commit,stash,format-patch,reflog,pull,cherry-pick,revert,range-diff
+diff.statgraphwidth	int	nonsense	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.statgraphwidth	int	true	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.statnamewidth	int	nonsense	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.statnamewidth	int	true	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.suppress-blank-empty	bool	nonsense	status,log,diff,diff,show,commit,stash,format-patch,reflog,pull,cherry-pick,revert,range-diff
+diff.suppress-blank-empty	bool	true	
+diff.trustexitcode	bool	nonsense	status,log,diff,diff,show,commit,format-patch,reflog,pull,range-diff
+diff.trustexitcode	bool	true	
+difftool.trustexitcode	bool	nonsense	
+difftool.trustexitcode	bool	true	
+fastimport.unpacklimit	int	nonsense	
+fastimport.unpacklimit	int	true	
+feature.experimental	bool	nonsense	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+feature.experimental	bool	true	
+fetch.all	bool	nonsense	fetch,pull
+fetch.all	bool	true	
+fetch.fsckobjects	bool	nonsense	
+fetch.fsckobjects	bool	true	
+fetch.parallel	int	nonsense	fetch,pull
+fetch.parallel	int	true	fetch,pull
+fetch.prune	bool	nonsense	fetch,pull
+fetch.prune	bool	true	
+fetch.prunetags	bool	nonsense	fetch,pull
+fetch.prunetags	bool	true	
+fetch.showforcedupdates	bool	nonsense	fetch,pull
+fetch.showforcedupdates	bool	true	
+fetch.unpacklimit	int	nonsense	
+fetch.unpacklimit	int	true	
+format.coverletter	bool	nonsense	format-patch
+format.coverletter	bool	true	
+format.encodeemailheaders	bool	nonsense	log,show,format-patch,reflog,range-diff
+format.encodeemailheaders	bool	true	
+format.filenamemaxlength	int	nonsense	log,show,format-patch,reflog,range-diff
+format.filenamemaxlength	int	true	log,show,format-patch,reflog,range-diff
+format.forceinbodyfrom	bool	nonsense	format-patch
+format.forceinbodyfrom	bool	true	
+format.mboxrd	bool	nonsense	format-patch
+format.mboxrd	bool	true	
+format.numbered	bool	nonsense	format-patch
+format.numbered	bool	true	
+format.signoff	bool	nonsense	format-patch
+format.signoff	bool	true	
+format.thread	bool	nonsense	format-patch
+format.thread	bool	true	
+format.useautobase	bool	nonsense	format-patch
+format.useautobase	bool	true	
+fsmonitor.allowremote	bool	nonsense	
+fsmonitor.allowremote	bool	true	
+gc.aggressivedepth	int	nonsense	fetch,gc,pull
+gc.aggressivedepth	int	true	fetch,gc,pull
+gc.aggressivewindow	int	nonsense	fetch,gc,pull
+gc.aggressivewindow	int	true	fetch,gc,pull
+gc.auto	int	nonsense	fetch,gc,pull
+gc.auto	int	true	fetch,gc,pull
+gc.autodetach	bool	nonsense	fetch,gc,pull
+gc.autodetach	bool	true	
+gc.autopacklimit	int	nonsense	fetch,gc,pull
+gc.autopacklimit	int	true	fetch,gc,pull
+gc.bigpackthreshold	ulong	nonsense	fetch,gc,pull
+gc.bigpackthreshold	ulong	true	fetch,gc,pull
+gc.cruftpacks	bool	nonsense	fetch,gc,pull
+gc.cruftpacks	bool	true	
+gc.launchctlplistlocktimeoutms	ulong	nonsense	
+gc.launchctlplistlocktimeoutms	ulong	true	
+gc.maxcruftsize	ulong	nonsense	fetch,gc,pull
+gc.maxcruftsize	ulong	true	fetch,gc,pull
+grep.column	bool	nonsense	log,show,grep,format-patch,reflog,range-diff
+grep.column	bool	true	
+grep.extendedregexp	bool	nonsense	log,show,grep,format-patch,reflog,range-diff
+grep.extendedregexp	bool	true	
+grep.fallbacktonoindex	bool	nonsense	
+grep.fallbacktonoindex	bool	true	
+grep.fullname	bool	nonsense	log,show,grep,format-patch,reflog,range-diff
+grep.fullname	bool	true	
+grep.linenumber	bool	nonsense	log,show,grep,format-patch,reflog,range-diff
+grep.linenumber	bool	true	
+grep.threads	int	nonsense	grep
+grep.threads	int	true	grep
+http.getanyfile	bool	nonsense	
+http.getanyfile	bool	true	
+http.maxrequestbuffer	ulong	nonsense	
+http.maxrequestbuffer	ulong	true	
+index.recordendofindexentries	bool	nonsense	status,commit,checkout,cherry-pick,revert,update-index
+index.recordendofindexentries	bool	true	
+index.recordoffsettable	bool	nonsense	
+index.recordoffsettable	bool	true	
+index.threads	bool_or_int	nonsense	status,diff,diff,commit,add,grep,blame,fetch,ls-files,checkout,clean,rm,mv,fsck,repack,pull,cherry-pick,revert,update-index
+index.threads	bool_or_int	true	
+index.version	int	nonsense	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+index.version	int	true	status,log,diff,diff,show,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,worktree,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff
+interactive.singlekey	bool	nonsense	
+interactive.singlekey	bool	true	
+log.abbrevcommit	bool	nonsense	log,show,format-patch,reflog,range-diff
+log.abbrevcommit	bool	true	
+log.follow	bool	nonsense	log,show,format-patch,reflog,range-diff
+log.follow	bool	true	
+log.mailmap	bool	nonsense	log,show,format-patch,reflog,range-diff
+log.mailmap	bool	true	
+log.showroot	bool	nonsense	log,show,format-patch,reflog,range-diff
+log.showroot	bool	true	
+log.showsignature	bool	nonsense	log,show,format-patch,reflog,range-diff
+log.showsignature	bool	true	
+mailinfo.scissors	bool	nonsense	
+mailinfo.scissors	bool	true	
+maintenance.auto	bool	nonsense	fetch,pull
+maintenance.auto	bool	true	
+maintenance.autodetach	bool	nonsense	fetch,pull
+maintenance.autodetach	bool	true	
+maintenance.commit-graph.auto	int	nonsense	
+maintenance.commit-graph.auto	int	true	
+maintenance.geometric-repack.auto	int	nonsense	
+maintenance.geometric-repack.auto	int	true	
+maintenance.geometric-repack.splitfactor	int	nonsense	
+maintenance.geometric-repack.splitfactor	int	true	
+maintenance.incremental-repack.auto	int	nonsense	
+maintenance.incremental-repack.auto	int	true	
+maintenance.loose-objects.auto	int	nonsense	
+maintenance.loose-objects.auto	int	true	
+maintenance.loose-objects.batchsize	int	nonsense	
+maintenance.loose-objects.batchsize	int	true	
+maintenance.reflog-expire.auto	int	nonsense	
+maintenance.reflog-expire.auto	int	true	
+maintenance.rerere-gc.auto	int	nonsense	
+maintenance.rerere-gc.auto	int	true	
+maintenance.worktree-prune.auto	int	nonsense	
+maintenance.worktree-prune.auto	int	true	
+merge.autostash	bool	nonsense	pull
+merge.autostash	bool	true	
+merge.branchdesc	bool	nonsense	pull
+merge.branchdesc	bool	true	
+merge.defaulttoupstream	bool	nonsense	pull
+merge.defaulttoupstream	bool	true	
+merge.renamelimit	int	nonsense	cherry-pick,revert
+merge.renamelimit	int	true	cherry-pick,revert
+merge.renormalize	bool	nonsense	cherry-pick,revert
+merge.renormalize	bool	true	
+merge.summary	bool_or_int	nonsense	pull
+merge.summary	bool_or_int	true	
+merge.verbosity	int	nonsense	cherry-pick,revert
+merge.verbosity	int	true	cherry-pick,revert
+merge.verifysignatures	bool	nonsense	pull
+merge.verifysignatures	bool	true	
+options.allow-empty	bool_or_int	nonsense	
+options.allow-empty	bool_or_int	true	
+options.allow-empty-message	bool_or_int	nonsense	
+options.allow-empty-message	bool_or_int	true	
+options.allow-ff	bool_or_int	nonsense	
+options.allow-ff	bool_or_int	true	
+options.allow-rerere-auto	bool_or_int	nonsense	
+options.allow-rerere-auto	bool_or_int	true	
+options.drop-redundant-commits	bool_or_int	nonsense	
+options.drop-redundant-commits	bool_or_int	true	
+options.edit	bool_or_int	nonsense	
+options.edit	bool_or_int	true	
+options.keep-redundant-commits	bool_or_int	nonsense	
+options.keep-redundant-commits	bool_or_int	true	
+options.mainline	int	nonsense	
+options.mainline	int	true	
+options.no-commit	bool_or_int	nonsense	
+options.no-commit	bool_or_int	true	
+options.record-origin	bool_or_int	nonsense	
+options.record-origin	bool_or_int	true	
+options.signoff	bool_or_int	nonsense	
+options.signoff	bool_or_int	true	
+pack.compression	int	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+pack.compression	int	true	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+pack.deltacachelimit	int	nonsense	repack
+pack.deltacachelimit	int	true	repack
+pack.deltacachesize	int,ulong	nonsense	fetch,gc,repack,pull
+pack.deltacachesize	int,ulong	true	fetch,gc,repack,pull
+pack.depth	int,ulong	nonsense	repack
+pack.depth	int,ulong	true	repack
+pack.indexversion	int	nonsense	repack
+pack.indexversion	int	true	repack
+pack.packsizelimit	ulong	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+pack.packsizelimit	ulong	true	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+pack.threads	int	nonsense	repack
+pack.threads	int	true	repack
+pack.usebitmaps	bool	nonsense	repack
+pack.usebitmaps	bool	true	
+pack.window	int	nonsense	repack
+pack.window	int	true	repack
+pack.windowmemory	ulong	nonsense	repack
+pack.windowmemory	ulong	true	repack
+pack.writebitmaphashcache	bool	nonsense	repack
+pack.writebitmaphashcache	bool	true	
+pack.writebitmaplookuptable	bool	nonsense	repack
+pack.writebitmaplookuptable	bool	true	
+pack.writebitmaps	bool	nonsense	repack
+pack.writebitmaps	bool	true	
+pack.writereverseindex	bool	nonsense	repack
+pack.writereverseindex	bool	true	
+patchid.stable	bool	nonsense	
+patchid.stable	bool	true	
+patchid.verbatim	bool	nonsense	
+patchid.verbatim	bool	true	
+promisor.advertise	bool	nonsense	
+promisor.advertise	bool	true	
+promisor.quiet	bool	nonsense	
+promisor.quiet	bool	true	
+pull.autostash	bool	nonsense	pull
+pull.autostash	bool	true	
+push.autosetupremote	bool	nonsense	push
+push.autosetupremote	bool	true	
+push.followtags	bool	nonsense	push
+push.followtags	bool	true	
+push.negotiate	bool	nonsense	push
+push.negotiate	bool	true	
+push.usebitmaps	bool	nonsense	push
+push.usebitmaps	bool	true	
+push.useforceifincludes	bool	nonsense	push
+push.useforceifincludes	bool	true	
+rebase.abbreviatecommands	bool	nonsense	
+rebase.abbreviatecommands	bool	true	
+rebase.autosquash	bool	nonsense	rebase
+rebase.autosquash	bool	true	
+rebase.autostash	bool	nonsense	pull,rebase
+rebase.autostash	bool	true	
+rebase.forkpoint	bool	nonsense	rebase
+rebase.forkpoint	bool	true	
+rebase.maxlabellength	int	nonsense	
+rebase.maxlabellength	int	true	
+rebase.reschedulefailedexec	bool	nonsense	rebase
+rebase.reschedulefailedexec	bool	true	
+rebase.stat	bool	nonsense	rebase
+rebase.stat	bool	true	
+rebase.updaterefs	bool	nonsense	rebase
+rebase.updaterefs	bool	true	
+reftable.blocksize	ulong	nonsense	
+reftable.blocksize	ulong	true	
+reftable.geometricfactor	ulong	nonsense	
+reftable.geometricfactor	ulong	true	
+reftable.indexobjects	bool	nonsense	
+reftable.indexobjects	bool	true	
+reftable.locktimeout	int64	nonsense	
+reftable.locktimeout	int64	true	
+reftable.restartinterval	ulong	nonsense	
+reftable.restartinterval	ulong	true	
+repack.midxmustcontaincruft	bool	nonsense	repack
+repack.midxmustcontaincruft	bool	true	
+repack.packkeptobjects	bool	nonsense	repack
+repack.packkeptobjects	bool	true	
+repack.usedeltabaseoffset	bool	nonsense	repack
+repack.usedeltabaseoffset	bool	true	
+repack.usedeltaislands	bool	nonsense	repack
+repack.usedeltaislands	bool	true	
+rerere.autoupdate	bool	nonsense	
+rerere.autoupdate	bool	true	
+rerere.enabled	bool	nonsense	
+rerere.enabled	bool	true	
+revert.reference	bool	nonsense	revert
+revert.reference	bool	true	
+sparse.expectfilesoutsideofpatterns	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+sparse.expectfilesoutsideofpatterns	bool	true	
+splitindex.maxpercentchange	int	nonsense	
+splitindex.maxpercentchange	int	true	
+stash.index	bool	nonsense	stash
+stash.index	bool	true	
+stash.showincludeuntracked	bool	nonsense	stash
+stash.showincludeuntracked	bool	true	
+stash.showpatch	bool	nonsense	stash
+stash.showpatch	bool	true	
+stash.showstat	bool	nonsense	stash
+stash.showstat	bool	true	
+status.aheadbehind	bool	nonsense	status,commit
+status.aheadbehind	bool	true	
+status.branch	bool	nonsense	status,commit
+status.branch	bool	true	
+status.displaycommentprefix	bool	nonsense	status,commit
+status.displaycommentprefix	bool	true	
+status.relativepaths	bool	nonsense	status,commit
+status.relativepaths	bool	true	
+status.renamelimit	int	nonsense	status,commit
+status.renamelimit	int	true	status,commit
+status.short	bool	nonsense	status,commit
+status.short	bool	true	
+status.showstash	bool	nonsense	status,commit
+status.showstash	bool	true	
+status.submodulesummary	bool_or_int	nonsense	status,commit
+status.submodulesummary	bool_or_int	true	
+submodule.recurse	bool	nonsense	branch,grep,fetch,push,checkout,pull,read-tree
+submodule.recurse	bool	true	
+submodule.stickyrecursiveclone	bool	nonsense	
+submodule.stickyrecursiveclone	bool	true	
+tag.forcesignannotated	bool	nonsense	tag
+tag.forcesignannotated	bool	true	
+tag.gpgsign	bool	nonsense	tag
+tag.gpgsign	bool	true	
+tar.umask	int	nonsense	archive
+tar.umask	int	true	archive
+transfer.advertiseobjectinfo	bool	nonsense	
+transfer.advertiseobjectinfo	bool	true	
+transfer.advertisesid	bool	nonsense	push
+transfer.advertisesid	bool	true	
+transfer.bundleuri	bool	nonsense	clone
+transfer.bundleuri	bool	true	
+transfer.fsckobjects	bool	nonsense	
+transfer.fsckobjects	bool	true	
+transfer.unpacklimit	int	nonsense	
+transfer.unpacklimit	int	true	
+uploadarchive.allowunreachable	bool	nonsense	archive
+uploadarchive.allowunreachable	bool	true	
+user.useconfigonly	bool	nonsense	status,log,diff,diff,show,branch,tag,commit,add,stash,grep,blame,describe,format-patch,shortlog,fetch,push,rev-parse,rev-list,cat-file,ls-files,reflog,checkout,merge-base,clean,rm,mv,notes,worktree,count-objects,fsck,gc,repack,archive,apply,clone,pull,cherry-pick,revert,rebase,update-index,read-tree,pack-refs,for-each-ref,range-diff,var
+user.useconfigonly	bool	true	
+worktree.guessremote	bool	nonsense	worktree
+worktree.guessremote	bool	true	
+worktree.userelativepaths	bool	nonsense	worktree
+worktree.userelativepaths	bool	true	
