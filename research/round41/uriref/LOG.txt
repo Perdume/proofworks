@@ -1,0 +1,61 @@
+Round 41 — crates/uriref (RFC 3986 URI reference resolution) — LOG
+==================================================================
+Date: 2026-12-09
+
+Target
+------
+RFC 3986 §5.2 URI reference resolution (strict) + §5.2.4 remove_dot_segments.
+Turn a relative reference into an absolute URI against a base, as <a href>,
+HTTP Location redirects and link rewriters do. Purely syntactic: no percent
+decode/encode, no case normalization, no authority validation. Zero external
+deps, no_std + alloc, forbid(unsafe_code), wasm32.
+
+Oracle
+------
+Go net/url ResolveReference matches all 31 RFC 3986 §5.4 examples (probe
+/tmp/uritest.go: misses 0 of 31) AND equals the pure §5.2 algorithm when the
+base is authority-ful. "Strict" confirmed: resolve("http://a/b/c/d;p?q",
+"http:g") = "http:g" (probe /tmp/uritest2.go).
+
+Go net/url quirks (where it diverges from pure §5.2; scoped OUT of the corpus,
+exercised instead by the hardcoded §5.4 table):
+  - opaque refs: a scheme-ful ref with a non-absolute path (r.Opaque != "")
+    is returned verbatim, no dot-segment removal.
+  - empty authority / empty query / empty fragment and empty path segments
+    ("//") are canonicalised away by net/url.String().
+  - a base fragment is kept on an empty ref (RFC §5.2.1: base fragment is
+    irrelevant). So corpus bases carry no fragment.
+
+Corpus (gen.go -> cases.tsv -> gen.py -> crates/uriref/tests/corpus.rs)
+----------------------------------------------------------------------
+Bases: authority-ful, non-empty absolute path, no fragment. References: no
+scheme, no empty segments/authority/query/fragment, no percent. 27816
+(base, reference, resolved) cases after dedup + clean filtering. The §5.4
+table (42 examples incl. normal + abnormal + strict "http:g") is asserted
+directly in the Rust test against the authoritative RFC values.
+
+Gate (make verify.uriref)
+-------------------------
+uriref: no_std, forbid(unsafe_code), no unsafe blocks
+uriref: wasm32-unknown-unknown no_std build ok
+documented: remove_dot_segments worked examples hold
+oracle: 42 RFC 3986 section 5.4 examples (normal + abnormal), 0 mismatch
+oracle: 27816/27816 Go net/url ResolveReference cases, 0 mismatch
+robustness: 200000 absolute-with-authority references resolve to themselves (dot-normalized)
+robustness: 2000000 random texts, parse/recompose identity, remove_dot_segments idempotent and dot-segment-free, resolve no panic
+==> verify uriref: PASS
+
+CLI check
+---------
+printf 'g\n../../g\n?y\n//example.com/x\nhttp://other/p\n' | uriref 'http://a/b/c/d;p?q'
+-> http://a/b/c/g / http://a/g / http://a/b/c/d;p?y / http://example.com/x / http://other/p
+
+Iteration note
+--------------
+The §5.4 table passed on the first build. The differential first showed 1801
+divergences, all Go net/url quirks (opaque refs, empty components, empty path
+segments, base fragment on empty ref). Tightened the generator to the clean
+subset where net/url == pure §5.2 -> 27816/27816, 0 mismatch. The crate itself
+remains RFC-faithful (keeps empty query/fragment, removes dot segments for
+scheme-ful refs); those correct-but-Go-quirky cases are covered by properties,
+not the Go differential. verify-full re-runs gen.go + gen.py (needs go+python3).
