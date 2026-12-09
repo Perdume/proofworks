@@ -175,3 +175,18 @@ fn seed_rows_are_kept() {
     }
     assert!(verify_space(&out.array, &prep.space, |g| !prep.excluded[g as usize]).ok());
 }
+
+#[test]
+fn bad_seed_names_its_row() {
+    use covarr::engine::Error;
+    let src = "A: a1, a2, a3\nB: b1, b2, b3\nD: d1, d2, d3, d4\nIF [A] = \"a1\" THEN [D] <> \"d4\";\n";
+    let m = Model::parse(src, ',', false).unwrap();
+    let mut p = m.problem(2);
+    // The third seed row breaks the constraint; the first two are fine.
+    p.seeds = m.parse_rows("A\tB\tD\na2\tb3\td4\n\tb1\t\na1\t\td4\n").unwrap();
+    let o = Options { max_moves: 10_000, ..Default::default() };
+    match generate(&p, &o, &mut NoStop) {
+        Err(Error::BadSeed(i)) => assert_eq!(i, 2),
+        other => panic!("expected BadSeed(2), got {:?}", other.map(|o| o.array.rows())),
+    }
+}

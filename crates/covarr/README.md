@@ -49,10 +49,27 @@ covarr construct 3 20 2                   # algebraic construction only: CA(18;3
 covarr coset 4 13 2 2 8 --threads 4 --time 120   # CA(32;4,13,2) as 8 cosets of a [13,2] code
 covarr verify catalog/*/*.ca              # recount coverage
 covarr check model.txt other-tool.tsv -t 2   # audit any tool's output against a model
+covarr check model.txt tests.tsv --missing all   # every combination a test table misses
+covarr gen model.txt --seeds tests.tsv    # keep an existing table, add rows until it covers
 ```
 
 `gen` writes `tsv` (default), `csv`, `json` or `ca`. Statistics go to stderr:
 start size and source, lower bound, required and excluded tuples, moves, time.
+
+`check` reads a tab-separated table with a header of parameter names (PICT's
+output, a hand-written table, another tool's). It names each row that breaks a
+constraint (with the constraint's model line) or leaves a cell empty, and the
+missing tuples: one example, or up to N with `--missing N` (`--missing all`
+for every one). Exit status 0 only when every row is valid and complete and
+nothing is missing. Seed rows given to `gen --seeds` must satisfy the
+constraints: a row that does not is an error naming its line (PICT's
+[user guide](https://github.com/microsoft/pict/blob/main/doc/pict.md) says it
+skips such a row entirely).
+
+Both commands warn about model mistakes that still parse: a constraint value
+the parameter does not have (`"Linux" is not a value of [OS]`), and a value
+that no row satisfying the constraints can hold, which would otherwise never
+be tested.
 
 ## Library
 

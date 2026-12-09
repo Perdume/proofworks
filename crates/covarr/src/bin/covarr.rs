@@ -8,7 +8,7 @@ use covarr::engine::{Options, Problem};
 use covarr::model::Model;
 use covarr::par::{ParOptions, generate_parallel};
 use covarr::seeds::Constructor;
-use covarr::verify::{verify_space, verify_uniform};
+use covarr::verify::{missing_tuples, verify_space, verify_uniform};
 
 const USAGE: &str = "covarr: t-wise covering arrays / combinatorial test generation (zero dependencies)
 
@@ -33,6 +33,7 @@ OPTIONS:
                      problems (default 4000000, unlimited within 40% of --time; 0 = off)
   --threads P        worker threads (default 1; deterministic for a fixed P and --moves)
   --seeds FILE       PICT seeding file (tab-separated; rows that must appear)
+  --missing N|all    check: list up to N (or all) missing tuples instead of one example
   --format F         gen output: tsv (default), csv, json, ca
   --no-construct     do not use algebraic starting arrays
   --quiet            no statistics on stderr
@@ -47,6 +48,7 @@ struct Opts {
     time: Option<f64>,
     threads: usize,
     seeds: Option<String>,
+    missing: Option<usize>,
     format: String,
     out: Option<String>,
     levels: Option<Vec<u16>>,
@@ -67,6 +69,7 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
         time: None,
         threads: 1,
         seeds: None,
+        missing: None,
         format: "tsv".into(),
         out: None,
         levels: None,
@@ -113,6 +116,11 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
             }
             "--format" => {
                 o.format = need(i)?.clone();
+                i += 1;
+            }
+            "--missing" => {
+                let v = need(i)?;
+                o.missing = Some(if v == "all" { 0 } else { v.parse().ok().filter(|&n: &usize| n > 0).ok_or("bad --missing (a positive count or `all`)")? });
                 i += 1;
             }
             "-o" | "--out" => {
@@ -164,7 +172,58 @@ fn options(o: &Opts) -> (Options, ParOptions) {
     (opt, po)
 }
 
-fn run_problem(p: &Problem, o: &Opts) -> Result<covarr::engine::Outcome, String> {
+/// Names constraint `ci` of `m` for a message: its first source line, or the
+/// negative-value rule.
+fn constraint_desc(m: &Model, ci: usize, model_path: &str) -> String {
+    let text = &m.constraint_text[ci];
+    match text.strip_prefix("constraint at line ").and_then(|n| n.parse::<usize>().ok()) {
+        Some(n) => {
+            let src = std::fs::read_to_string(model_path).ok().and_then(|t| t.lines().nth(n - 1).map(|l| l.trim().to_string())).unwrap_or_default();
+            format!("{model_path} line {n}: {src}")
+        }
+        None => "the rule that a row has at most one negative (~) value".into(),
+    }
+}
+
+/// Mistakes in a model that still parses: constraint values the parameter
+/// does not have, and values that no row satisfying the constraints can hold
+/// (they would silently never be tested).
+fn model_warnings(m: &Model, model_path: &str) -> Vec<String> {
+    let mut out: Vec<String> = m.warnings.iter().map(|(line, w)| format!("{model_path} line {line}: {w}")).collect();
+    if m.constraints.is_empty() {
+        return out;
+    }
+    let cons = covarr::constraint::Constraints::new(&m.levels(), m.constraints.clone());
+    let mut fz = covarr::constraint::Feasibility::new(&cons);
+    if !fz.extendable(&[]) {
+        return out; // reported as an error by the engine
+    }
+    for (c, p) in m.params.iter().enumerate() {
+        for (x, v) in p.values.iter().enumerate() {
+            if !fz.extendable(&[(c, x as Sym)]) {
+                out.push(format!("{model_path}: no row that satisfies the constraints can have {}={}, so it is never tested", p.name, v.names[0]));
+            }
+        }
+    }
+    out
+}
+
+/// Error of [`run_problem`]: a seed row index or a message.
+enum RunError {
+    BadSeed(usize),
+    Other(String),
+}
+
+impl std::fmt::Display for RunError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RunError::BadSeed(i) => write!(f, "{}", covarr::engine::Error::BadSeed(*i)),
+            RunError::Other(s) => f.write_str(s),
+        }
+    }
+}
+
+fn run_problem(p: &Problem, o: &Opts) -> Result<covarr::engine::Outcome, RunError> {
     let (opt, po) = options(o);
     let t0 = Instant::now();
     let quiet = o.quiet;
@@ -173,7 +232,10 @@ fn run_problem(p: &Problem, o: &Opts) -> Result<covarr::engine::Outcome, String>
             eprintln!("covarr: {} rows after {:.2}s", pr.rows, pr.elapsed.as_secs_f64());
         }
     })
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| match e {
+        covarr::engine::Error::BadSeed(i) => RunError::BadSeed(i),
+        e => RunError::Other(e.to_string()),
+    })?;
     if !o.quiet {
         eprintln!(
             "covarr: {} rows (start {} from {}; lower bound {}; {} required tuples, {} excluded by constraints; {} moves; {:.2}s)",
@@ -202,11 +264,26 @@ fn emit(o: &Opts, text: &str) -> Result<(), String> {
 
 fn cmd_gen(o: &Opts, model_path: &str) -> Result<(), String> {
     let m = Model::parse(&read(model_path)?, o.separator, o.case_sensitive).map_err(|e| format!("{model_path}: {e}"))?;
-    let mut p = m.problem(o.t);
-    if let Some(sf) = &o.seeds {
-        p.seeds = m.parse_rows(&read(sf)?).map_err(|e| format!("{sf}: {e}"))?;
+    for w in model_warnings(&m, model_path) {
+        eprintln!("covarr: warning: {w}");
     }
-    let out = run_problem(&p, o)?;
+    let mut p = m.problem(o.t);
+    let mut seed_lines = Vec::new();
+    if let Some(sf) = &o.seeds {
+        for (line, row) in m.parse_rows_numbered(&read(sf)?).map_err(|e| format!("{sf}: {e}"))? {
+            if !row.contains(&covarr::constraint::UNSET) {
+                if let Some(&ci) = m.violations(&row).first() {
+                    return Err(format!("{sf}: line {line}: seed row breaks {}", constraint_desc(&m, ci, model_path)));
+                }
+            }
+            seed_lines.push(line);
+            p.seeds.push(row);
+        }
+    }
+    let out = match (run_problem(&p, o), &o.seeds) {
+        (Err(RunError::BadSeed(i)), Some(sf)) => return Err(format!("{sf}: line {}: seed row cannot be completed under the constraints", seed_lines[i])),
+        (r, _) => r.map_err(|e| e.to_string())?,
+    };
     let text = match o.format.as_str() {
         "tsv" => m.format_tsv(&out.array),
         "csv" => m.format_tsv(&out.array).replace('\t', ","),
@@ -258,7 +335,7 @@ fn cmd_ca(o: &Opts) -> Result<(), String> {
     };
     let t: usize = o.pos[0].parse().map_err(|_| "bad t")?;
     let p = Problem { levels, strength: t, ..Default::default() };
-    let out = run_problem(&p, o)?;
+    let out = run_problem(&p, o).map_err(|e| e.to_string())?;
     if !verify_uniform(&out.array, t).ok() {
         return Err("internal error: result failed verification".into());
     }
@@ -366,37 +443,71 @@ fn cmd_check(o: &Opts) -> Result<bool, String> {
     if o.pos.len() != 2 {
         return Err("usage: covarr check <model.txt> <tests.tsv>".into());
     }
-    let m = Model::parse(&read(&o.pos[0])?, o.separator, o.case_sensitive).map_err(|e| format!("{}: {e}", o.pos[0]))?;
-    let rows = m.parse_rows(&read(&o.pos[1])?).map_err(|e| format!("{}: {e}", o.pos[1]))?;
+    let (model_path, table_path) = (&o.pos[0], &o.pos[1]);
+    let m = Model::parse(&read(model_path)?, o.separator, o.case_sensitive).map_err(|e| format!("{model_path}: {e}"))?;
+    let rows = m.parse_rows_numbered(&read(table_path)?).map_err(|e| format!("{table_path}: {e}"))?;
     let p = m.problem(o.t);
     let prep = p.prepare().map_err(|e| e.to_string())?;
     let mut a = Array::new(m.levels());
+    // (line, what is wrong) for rows that break a constraint or leave a cell empty.
+    let mut bad: Vec<(usize, String)> = Vec::new();
     let mut invalid = 0;
     let mut incomplete = 0;
-    for r in &rows {
+    for (line, r) in &rows {
         if r.contains(&covarr::constraint::UNSET) {
             incomplete += 1;
+            let empty: Vec<&str> = r.iter().zip(&m.params).filter(|(x, _)| **x == covarr::constraint::UNSET).map(|(_, p)| p.name.as_str()).collect();
+            bad.push((*line, format!("incomplete, not counted (no value for {})", empty.join(", "))));
             continue;
         }
         if !prep.cons.is_empty() && !prep.cons.valid(r) {
             invalid += 1;
+            let why: Vec<String> = m.violations(r).into_iter().map(|ci| constraint_desc(&m, ci, model_path)).collect();
+            bad.push((*line, format!("breaks {}", why.join("; and "))));
         }
         a.push_row(r as &[Sym]);
     }
-    let rep = verify_space(&a, &prep.space, |g| prep.excluded.is_empty() || !prep.excluded[g as usize]);
+    let required = |g: u32| prep.excluded.is_empty() || !prep.excluded[g as usize];
+    let rep = verify_space(&a, &prep.space, required);
     println!(
-        "{} rows: {} violate constraints, {} incomplete; {} of {} required {}-way tuples missing (lower bound {} rows)",
+        "{} rows: {} violate constraints, {} incomplete; {} of {} required {}-way{} tuples missing (lower bound {} rows)",
         rows.len(),
         invalid,
         incomplete,
         rep.missing,
         rep.required,
         o.t,
+        if m.submodels.is_empty() { "" } else { " and sub-model" },
         prep.lower_bound
     );
-    if let Some((cols, syms)) = rep.example {
-        let desc: Vec<String> = cols.iter().zip(&syms).map(|(&c, &x)| format!("{}={}", m.params[c].name, m.params[c].values[x as usize].names[0])).collect();
-        println!("e.g. missing: {}", desc.join(", "));
+    for w in model_warnings(&m, model_path) {
+        println!("warning: {w}");
+    }
+    const SHOW_BAD: usize = 10;
+    for (line, why) in bad.iter().take(SHOW_BAD) {
+        println!("{table_path}: line {line}: {why}");
+    }
+    if bad.len() > SHOW_BAD {
+        println!("{table_path}: {} more rows with problems", bad.len() - SHOW_BAD);
+    }
+    let name = |cols: &[usize], syms: &[Sym]| -> String {
+        cols.iter().zip(syms).map(|(&c, &x)| format!("{}={}", m.params[c].name, m.params[c].values[x as usize].names[0])).collect::<Vec<_>>().join(", ")
+    };
+    match o.missing {
+        None => {
+            if let Some((cols, syms)) = &rep.example {
+                println!("e.g. missing: {}", name(cols, syms));
+            }
+        }
+        Some(limit) => {
+            let list = missing_tuples(&a, &prep.space, required, limit);
+            for (cols, syms) in &list {
+                println!("missing: {}", name(cols, syms));
+            }
+            if (list.len() as u64) < rep.missing {
+                println!("... {} more (--missing all lists every one)", rep.missing - list.len() as u64);
+            }
+        }
     }
     Ok(invalid == 0 && incomplete == 0 && rep.missing == 0)
 }
