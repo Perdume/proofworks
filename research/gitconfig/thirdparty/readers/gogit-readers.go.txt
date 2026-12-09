@@ -1,0 +1,68 @@
+// Read every document of DOCS.bin with go-git's config decoder and write
+// the results in the harness's stream format (see pyreaders.py).
+// Usage: gcbin DOCS.bin OUT.bin
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/binary"
+	"os"
+	"strings"
+
+	"github.com/go-git/go-git/v5/plumbing/format/config"
+)
+
+func put(w *bufio.Writer, b []byte) {
+	var n [4]byte
+	binary.LittleEndian.PutUint32(n[:], uint32(len(b)))
+	w.Write(n[:])
+	w.Write(b)
+}
+
+func main() {
+	data, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	f, err := os.Create(os.Args[2])
+	if err != nil {
+		panic(err)
+	}
+	w := bufio.NewWriter(f)
+	for i := 0; i < len(data); {
+		n := int(binary.LittleEndian.Uint32(data[i:]))
+		doc := data[i+4 : i+4+n]
+		i += 4 + n
+		cfg := config.New()
+		if err := config.NewDecoder(bytes.NewReader(doc)).Decode(cfg); err != nil {
+			w.WriteByte('E')
+			put(w, []byte(err.Error()))
+			continue
+		}
+		type kv struct{ k, v string }
+		var out []kv
+		for _, s := range cfg.Sections {
+			sn := strings.ToLower(s.Name)
+			for _, o := range s.Options {
+				out = append(out, kv{sn + "." + strings.ToLower(o.Key), o.Value})
+			}
+			for _, sub := range s.Subsections {
+				for _, o := range sub.Options {
+					out = append(out, kv{sn + "." + sub.Name + "." + strings.ToLower(o.Key), o.Value})
+				}
+			}
+		}
+		w.WriteByte('O')
+		var c [4]byte
+		binary.LittleEndian.PutUint32(c[:], uint32(len(out)))
+		w.Write(c[:])
+		for _, e := range out {
+			put(w, []byte(e.k))
+			w.WriteByte(1)
+			put(w, []byte(e.v))
+		}
+	}
+	w.Flush()
+	f.Close()
+}

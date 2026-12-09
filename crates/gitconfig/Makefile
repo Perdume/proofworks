@@ -26,6 +26,10 @@
 #               `git config -f TOP --includes --show-origin --list [-z]`
 #               outcomes are recorded per 500 trees; gitconfig's
 #               include::load + StdEnv must predict every block
+#             - other readers: every corpus file that libgit2, gix-config,
+#               dulwich, GitPython or go-git reads differently from git
+#               (recorded by research/gitconfig/thirdparty/readers) gets a
+#               lint finding or is rejected, as git rejects it
 #             - canonical writer: parse(write(x)) lists like x, write is a
 #               fixed point, and both dialects read it the same
 #             - section ops: the parser-based rename/remove equal git's own
@@ -72,7 +76,7 @@ LOG := $(ROOT)/target/gitconfig-test.log
 test:
 	@mkdir -p $(ROOT)/target
 	$(CARGO) test -q --release -p gitconfig -- --nocapture > $(LOG) 2>&1 || { tail -60 $(LOG); exit 1; }
-	@grep -oE '(recorded git verdicts|include verdicts|canonical writer|section ops|robustness|linear time):.*' $(LOG)
+	@grep -oE '(recorded git verdicts|include verdicts|other readers|canonical writer|section ops|robustness|linear time):.*' $(LOG)
 
 verify-full: verify git-version check record fresh inc-check inc-record inc-fresh
 

@@ -1,0 +1,2 @@
+[alias]
+	both = !echo a; echo b
